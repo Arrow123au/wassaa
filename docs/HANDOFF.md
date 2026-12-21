@@ -155,10 +155,16 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 
 ### Codex への依頼文テンプレート（コピペ用）
 ```
-あなたは FOGLINE（ブラウザ向けスマホ用見下ろし型エクストラクション・シューター、プレーンES Modules）の開発を引き継ぎます。
-まず docs/HANDOFF.md と docs/SPEC.md を読み、§0 の独自性ルール（既存ゲームの名前・キャラ・見た目を再現しない）を守ってください。
-タスク T8（2つ目のマップ「潮見製油所」）を行い、node tests/ai.test.mjs / node tests/sim.test.mjs / node --test tests/*.test.mjs / node tools/smoke.mjs / node tests/input.e2e.mjs / node tests/sync.e2e.mjs をすべて緑にしてください。
-変更は対象ファイル内に限定し、最後に変更点と各テストの結果を報告してください。
+あなたは FOGLINE（スマホ向けの見下ろし型エクストラクション・シューター。ブラウザで動くプレーンな ES Modules、ビルドなし・依存ライブラリなし）の開発を引き継ぎます。
+1. まず docs/HANDOFF.md と docs/SPEC.md を読んでください。§0 の独自性ルール（既存ゲームの名前・キャラ・マップ・見た目を再現しない）を必ず守ってください。
+2. HANDOFF.md の「T8. 2つ目のマップ『潮見製油所』」を実装してください。
+3. 守ること：
+ - js/core/save.js は変更しない。js/main.js は startRaid の mapDef の部分だけ変える。
+ - 新しい依存ライブラリや package.json を追加しない。
+ - 既存のテストを消したり、条件を緩めたりしない。
+ - 画面の文言は日本語。
+4. テスト：node --test tests/*.test.mjs、node tests/sim.test.mjs、node tests/ai.test.mjs を通してください。Playwright が使える環境なら node tools/smoke.mjs、node tests/input.e2e.mjs、node tests/sync.e2e.mjs、node tests/hideout.e2e.mjs も実行してください。使えない場合は「未実行」と書いてください（統合のときに Claude が実行します）。
+5. 最後に、変更・追加したファイルを元のフォルダ構成のまま ZIP にまとめ（GitHub で作業している場合はブランチにコミット）、変更点の要約と各テストの結果を報告してください。
 ```
 
 ## 4. Gemini に頼むタスク
