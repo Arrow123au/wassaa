@@ -1,0 +1,246 @@
+// End-to-end test for the 隠れ家 (hideout) hub tab on emulated phones (portrait 390×844, landscape 844×390 and
+// 667×375): the 7-tab bar fits, modules are built through the real buttons and confirm dialog with a dev-given budget,
+// one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
+// safe pouch lays out in the in-raid inventory and the hub stash. Pre-installed Playwright Chromium; never runs
+// `playwright install`. Needs ?dev (window.__fog).
+// Usage: node tests/hideout.e2e.mjs [--port=8994] [--shots] [--keep]   (PASS/FAIL per check; exit 1 on failure)
+//   --shots  writes .shots/hideout-<device>-<step>.png
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const { chromium } = createRequire(import.meta.url)('playwright'); // global install: ESM import ignores NODE_PATH
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => {
+  const i = a.indexOf('=');
+  return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)];
+}));
+const PORT = Number(opt.port || 8994);
+const BASE = `http://localhost:${PORT}/index.html?dev=1`;
+const SHOTS = path.join(ROOT, '.shots');
+if (opt.shots) fs.mkdirSync(SHOTS, { recursive: true });
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const DEVICES = [
+  ['portrait', { width: 390, height: 844 }],
+  ['landscape', { width: 844, height: 390 }],
+  ['se-landscape', { width: 667, height: 375 }],
+];
+
+let fails = 0, passes = 0;
+function check(name, ok, detail) {
+  if (ok) passes++; else fails++;
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined && detail !== '' ? '  [' + detail + ']' : ''));
+  return !!ok;
+}
+
+async function up(url) { try { const r = await fetch(url); return r.ok; } catch (e) { return false; } }
+let server = null;
+if (!(await up(BASE))) {
+  server = spawn(process.execPath, [path.join(ROOT, 'tools/serve.mjs'), String(PORT)], { cwd: ROOT, stdio: 'ignore' });
+  for (let i = 0; i < 50 && !(await up(BASE)); i++) await new Promise((r) => setTimeout(r, 100));
+}
+const browser = await chromium.launch();
+
+const frames = (page, n = 3) => page.evaluate((k) => new Promise((res) => { let i = 0; const f = () => (++i >= k ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+const waitFor = async (page, fn, arg, ms = 8000) => { try { await page.waitForFunction(fn, arg, { timeout: ms }); return true; } catch (e) { return false; } };
+const prof = (page, fn) => page.evaluate(`(${fn})(window.__fog.G.profile)`);
+const stashCount = (page, id) => page.evaluate((i) => {
+  let c = 0;
+  const walk = (g) => { for (const e of g.items) { if (e.it.id === i && !e.it.issued) c += e.it.n || 1; if (e.it.g) walk(e.it.g); } };
+  walk(window.__fog.G.profile.stash);
+  return c;
+}, id);
+
+/** Tap a module's build/upgrade button and accept the confirm dialog. Returns the module level afterwards. */
+async function build(page, mod) {
+  const before = await prof(page, `(p) => p.hideout.${mod}`);
+  await page.tap(`.ho-card[data-mod="${mod}"] [data-act="up"]`);
+  if (!(await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000))) return -1;
+  await page.tap('#modal.on .btn.primary');
+  await waitFor(page, (a) => window.__fog.G.profile.hideout[a[0]] > a[1], [mod, before], 3000);
+  await frames(page, 2);
+  return prof(page, `(p) => p.hideout.${mod}`);
+}
+
+try {
+  for (const [tag, viewport] of DEVICES) {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: UA });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text().slice(0, 300)); });
+    const shot = async (name) => {   // toasts from the quick test taps are hidden so the layout is visible
+      if (!opt.shots) return;
+      await page.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.style.visibility = 'hidden'; });
+      await page.screenshot({ path: path.join(SHOTS, `hideout-${tag}-${name}.png`) });
+      await page.evaluate(() => { const t = document.getElementById('toasts'); if (t) t.style.visibility = ''; });
+    };
+    const D = `[${tag}]`;
+
+    await page.goto(BASE, { waitUntil: 'load' });
+    if (!check(D + ' boots', await waitFor(page, () => window.__fogBooted === true && !!window.__fog))) { await ctx.close(); continue; }
+    // dev-given budget: a fresh profile at Lv 10 with 2M CR and the cost items in the stash
+    await page.evaluate(() => {
+      const F = window.__fog;
+      F.reset();
+      const p = F.G.profile;
+      p.flags.tutorial = false;
+      p.credits = 2000000; p.xp = 32000; p.level = 10;
+      for (const [id, n] of [['j_bolts', 6], ['j_wires', 5], ['j_tape', 2], ['bandage', 3], ['v_docs', 1], ['v_board', 1],
+        ['v_ring', 2], ['v_drive', 1], ['v_goldbar', 1], ['v_fogvial', 1]]) F.give(id, n);
+      try { localStorage.setItem('fogline.hubTab', 'deploy'); } catch (e) { /* ignore */ }
+      F.App.show('hub', 'deploy');
+    });
+    await waitFor(page, () => window.__fog.G.screen === 'hub');
+    await page.waitForTimeout(300);
+
+    // ---- tab bar: 7 tabs, all inside the bar, no scrolling, ~44 px tap targets, labels not clipped
+    const tb = await page.evaluate(() => {
+      const nav = document.querySelector('.hub-tabs');
+      const r = nav.getBoundingClientRect();
+      const tabs = [...nav.querySelectorAll('.hub-tab')].map((b) => {
+        const q = b.getBoundingClientRect(), lab = b.querySelector('span');
+        return { id: b.dataset.tab, x: q.x, y: q.y, w: q.width, h: q.height, lw: lab.scrollWidth, lh: lab.getBoundingClientRect().bottom };
+      });
+      return {
+        ids: tabs.map((t) => t.id).join(','), over: nav.scrollHeight > nav.clientHeight + 1 || nav.scrollWidth > nav.clientWidth + 1,
+        inside: tabs.every((t) => t.x >= r.x - 1 && t.y >= r.y - 1 && t.x + t.w <= r.right + 1 && t.y + t.h <= r.bottom + 1),
+        minH: Math.round(Math.min(...tabs.map((t) => t.h))), minW: Math.round(Math.min(...tabs.map((t) => t.w))),
+        clipped: tabs.filter((t) => t.lw > t.w).map((t) => t.id).join(','),
+        old: ['deploy', 'stash', 'trade', 'tasks', 'records', 'settings'].every((id) => !!document.querySelector('.hub-tab[data-tab="' + id + '"]')),
+      };
+    });
+    check(D + ' tab bar has 7 tabs incl. 隠れ家, old selectors intact', tb.ids === 'deploy,stash,hideout,trade,tasks,records,settings' && tb.old, tb.ids);
+    check(D + ' tab bar: no overflow, every tab inside the bar', !tb.over && tb.inside, JSON.stringify({ over: tb.over, inside: tb.inside }));
+    check(D + ' tab bar: tap targets >= 44 px, labels not clipped', tb.minH >= 44 && tb.minW >= 44 && !tb.clipped, `min ${tb.minW}x${tb.minH}` + (tb.clipped ? ' clipped ' + tb.clipped : ''));
+    const badge = await page.evaluate(() => { const b = document.querySelector('.hub-tab[data-tab="hideout"] .hub-badge'); return b && !b.hidden ? b.textContent : ''; });
+    check(D + ' 隠れ家 badge counts modules ready to build', Number(badge) === 4, badge);
+
+    // ---- open the tab
+    await page.tap('.hub-tab[data-tab="hideout"]');
+    check(D + ' 隠れ家 tab opens with four module cards', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-card').length === 4, null, 3000));
+    const title = await page.evaluate(() => document.querySelector('.hub-title').textContent);
+    check(D + ' header title', title === '隠れ家', title);
+    const ov = await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="hideout"]'); return { sw: el.scrollWidth, cw: el.clientWidth }; });
+    check(D + ' pane has no horizontal overflow', ov.sw <= ov.cw + 1, JSON.stringify(ov));
+    await shot('1-tab');
+
+    // ---- build 作業台 (exact cost), craft once
+    const cr0 = await prof(page, '(p) => p.credits');
+    const bolts0 = await stashCount(page, 'j_bolts');
+    check(D + ' 作業台 built through 建てる + confirm', (await build(page, 'bench')) === 1);
+    check(D + ' 作業台 cost 15,000 CR + ボルト×2', cr0 - (await prof(page, '(p) => p.credits')) === 15000 && bolts0 - (await stashCount(page, 'j_bolts')) === 2);
+    const a9 = await stashCount(page, 'a9_fmj');
+    const cr1 = await prof(page, '(p) => p.credits');
+    await page.tap('[data-act="craft"][data-id="r_a9"]');
+    await frames(page, 2);
+    check(D + ' craft: 9mm FMJ ×30 into the stash for ボルト + 銅線 + 200 CR',
+      (await stashCount(page, 'a9_fmj')) - a9 === 30 && cr1 - (await prof(page, '(p) => p.credits')) === 200);
+    // ---- 漂着網, 医務室, 金庫 ×3
+    check(D + ' 漂着網 built', (await build(page, 'net')) === 1);
+    check(D + ' 医務室 built', (await build(page, 'med')) === 1);
+    let safeLv = 0;
+    for (let i = 0; i < 3; i++) safeLv = await build(page, 'safe');
+    const pouch = await prof(page, '(p) => [p.loadout.pouch.w, p.loadout.pouch.h, p.hideout.safe].join()');
+    check(D + ' 金庫 Lv3 → safe pouch 4×3', safeLv === 3 && pouch === '4,3,3', pouch);
+    await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="hideout"]'); el.scrollTop = 0; });
+    await frames(page, 2);
+    await shot('2-built');
+    // a refused upgrade explains itself (no materials for 作業台 Lv2)
+    await page.tap('.ho-card[data-mod="bench"] [data-act="up"]', { force: true }); // aria-disabled: still tappable, explains why
+    const toast = await waitFor(page, () => [...document.querySelectorAll('#toasts *')].some((t) => /足りない物/.test(t.textContent)), null, 2000);
+    check(D + ' refused upgrade shows 足りない物 and opens no dialog', toast && !(await page.evaluate(() => !!document.querySelector('#modal.on'))));
+    await page.evaluate(() => { const el = document.querySelector('.ho-card[data-mod="bench"] .ho-sub'); if (el) el.scrollIntoView({ block: 'start' }); });
+    await frames(page, 2);
+    await shot('3-bench');
+
+    // ---- raid: med-bay HP in the HUD, the 4×3 pouch in the raid inventory, then extract → a drift-net catch
+    await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
+    if (check(D + ' raid starts', await waitFor(page, () => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid))) {
+      await page.evaluate(() => window.__fog.god(true));
+      await page.waitForTimeout(700);
+      const hp = await page.evaluate(() => ({ max: window.__fog.G.raid.player.maxHp, hp: window.__fog.G.raid.player.hp, hud: (document.querySelector('.hs-hp') || {}).textContent }));
+      check(D + ' 医務室 Lv1: raid player 110 HP, HUD shows it', hp.max === 110 && hp.hp === 110 && String(hp.hud).trim() === '110', JSON.stringify(hp));
+      await page.evaluate(() => window.__fog.InvUI.openRaid(window.__fog.G.raid));
+      await page.waitForTimeout(400);
+      const inv = await page.evaluate(() => {
+        const g = document.querySelector('#inv-overlay .igw-pouch .ig');
+        const col = document.querySelector('#inv-overlay .inv-carried');
+        const body = document.querySelector('#inv-overlay .inv-body');
+        if (!g || !col || !body) return null;
+        const a = g.getBoundingClientRect(), c = col.getBoundingClientRect();
+        return { w: Math.round(a.width), h: Math.round(a.height), inCol: a.left >= c.left - 1 && a.right <= c.right + 1, bodyOver: body.scrollWidth > body.clientWidth + 1, vw: innerWidth, right: Math.round(a.right) };
+      });
+      check(D + ' raid inventory: 4×3 pouch inside the carried column, no sideways overflow',
+        !!inv && inv.inCol && !inv.bodyOver && inv.right <= inv.vw && Math.abs(inv.w / inv.h - 4 / 3) < 0.08, JSON.stringify(inv));
+      await shot('4-raid-inv');
+      await page.evaluate(() => window.__fog.InvUI.close());
+      await page.evaluate(() => window.__fog.extract());
+      if (check(D + ' extract → result', await waitFor(page, () => window.__fog.G.screen === 'result', null, 8000))) {
+        await page.waitForTimeout(900);
+        const net = await page.evaluate(() => { const el = document.querySelector('#scr-result .rs-net'); return el ? el.textContent : ''; });
+        check(D + ' result screen lists the drift-net catch', /漂着網/.test(net), net.slice(0, 60));
+        await shot('5-result');
+      }
+      await page.evaluate(() => window.__fog.App.show('hub'));
+      await waitFor(page, () => window.__fog.G.screen === 'hub');
+      await page.waitForTimeout(300);
+    }
+    const tray = await prof(page, '(p) => p.hideout.tray.map((it) => it.id)');
+    check(D + ' tray holds one catch, hub reopens on 隠れ家', tray.length === 1 && await page.evaluate(() => !document.querySelector('.hub-pane[data-pane="hideout"]').hidden), tray.join());
+    await page.evaluate(() => { const el = document.querySelector('.ho-trayw'); if (el) el.scrollIntoView({ block: 'center' }); });
+    await frames(page, 2);
+    await shot('6-tray');
+    if (tray.length) {
+      const before = await stashCount(page, tray[0]);
+      await page.tap('.ho-trayw [data-act="take"]');
+      await frames(page, 2);
+      check(D + ' 回収 moves the catch into the stash', (await prof(page, '(p) => p.hideout.tray.length')) === 0 && (await stashCount(page, tray[0])) === before + 1);
+    }
+
+    // ---- hub stash: the 4×3 pouch lays out
+    await page.tap('.hub-tab[data-tab="stash"]');
+    await page.waitForTimeout(500);
+    const st = await page.evaluate(() => {
+      const g = document.querySelector('.hub-stash .igw-pouch .ig');
+      const pane = document.querySelector('.hub-stash');
+      if (!g) return null;
+      const a = g.getBoundingClientRect(), r = pane.getBoundingClientRect();
+      return { w: Math.round(a.width), h: Math.round(a.height), inside: a.left >= r.left - 1 && a.right <= r.right + 1, over: pane.scrollWidth > pane.clientWidth + 1 };
+    });
+    check(D + ' hub stash: 4×3 pouch inside the pane', !!st && st.inside && !st.over && Math.abs(st.w / st.h - 4 / 3) < 0.08, JSON.stringify(st));
+    await page.evaluate(() => { const el = document.querySelector('.hub-stash .igw-pouch'); if (el) el.scrollIntoView({ block: 'center' }); });
+    await frames(page, 2);
+    await shot('7-stash');
+
+    // ---- deploy tab: the loadout card's mini pouch grid is 4×3 and fits
+    await page.tap('.hub-tab[data-tab="deploy"]');
+    await page.waitForTimeout(400);
+    const dp = await page.evaluate(() => {
+      const g = document.querySelector('.hub-pane[data-pane="deploy"] .mg.pouch');
+      const card = document.querySelector('.hub-pane[data-pane="deploy"] .dp-lo');
+      if (!g || !card) return null;
+      const a = g.getBoundingClientRect(), c = card.getBoundingClientRect();
+      return { cols: g.dataset.cols, rows: g.dataset.rows, inside: a.left >= c.left - 1 && a.right <= c.right + 1 };
+    });
+    check(D + ' deploy tab: 4×3 safe pouch inside the loadout card', !!dp && dp.cols === '4' && dp.rows === '3' && dp.inside, JSON.stringify(dp));
+    await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="deploy"] .mg.pouch'); if (el) el.scrollIntoView({ block: 'center' }); });
+    await frames(page, 2);
+    await shot('8-deploy');
+
+    const err = await page.evaluate(() => { const e = document.getElementById('err'); return e && !e.hidden ? e.textContent : ''; });
+    check(D + ' no page/console errors, no error banner', !errors.length && !err, errors.slice(0, 3).join(' | ') + err);
+    await ctx.close();
+  }
+} catch (e) {
+  check('test harness', false, e.stack || e.message);
+} finally {
+  await browser.close();
+  if (server && !opt.keep) server.kill();
+}
+
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

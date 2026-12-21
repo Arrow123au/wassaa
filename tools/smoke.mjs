@@ -1,5 +1,5 @@
 // End-to-end smoke test (core): boots the game in Chromium on several devices, walks through
-// title → hub → raid → extract → result → hub → raid → death → result, and fails on any page error,
+// title → hub → 隠れ家 tab → raid → extract → result → hub → raid → death → result, and fails on any page error,
 // console error or visible #err banner. Pre-installed Playwright Chromium; never run `playwright install`.
 // Usage: node tools/smoke.mjs [--port=8799] [--devices="iPhone 13 landscape,iPhone 13,desktop"] [--shots] [--real=5000]
 import { createRequire } from 'node:module';
@@ -59,6 +59,22 @@ try {
     } else pass(dev, 'title → hub by tap');
     await page.waitForTimeout(500);
     await shot('2-hub');
+
+    // 隠れ家 tab: a real tap/click opens it; the 7-tab bar fits without scrolling
+    const tabSel = '.hub-tab[data-tab="hideout"]';
+    if (dev === 'desktop') await page.click(tabSel); else await page.tap(tabSel);
+    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-card').length === 4, null, 3000))) fail(dev, '隠れ家 tab did not open');
+    else {
+      const bar = await page.evaluate(() => {
+        const nav = document.querySelector('.hub-tabs'), r = nav.getBoundingClientRect();
+        const tabs = [...nav.querySelectorAll('.hub-tab')].map((b) => b.getBoundingClientRect());
+        return { n: tabs.length, over: nav.scrollHeight > nav.clientHeight + 1 || nav.scrollWidth > nav.clientWidth + 1,
+          inside: tabs.every((t) => t.top >= r.top - 1 && t.bottom <= r.bottom + 1 && t.left >= r.left - 1 && t.right <= r.right + 1) };
+      });
+      if (bar.n !== 7 || bar.over || !bar.inside) fail(dev, 'tab bar does not fit: ' + JSON.stringify(bar)); else pass(dev, '隠れ家 tab open, 7 tabs fit');
+    }
+    await page.waitForTimeout(300);
+    await shot('2b-hideout');
 
     // raid 1: real-time play for a few seconds, then extract
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
