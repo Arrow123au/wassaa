@@ -18,7 +18,7 @@ import {
   updateSettingsCloud, claimableCount, safe, isTouch, whenIcons, iconsLoaded,
 } from './hubparts.js';
 
-const VERSION = 'ALPHA 0.1';
+const VERSION = 'ALPHA 0.3';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };

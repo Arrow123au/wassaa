@@ -126,7 +126,8 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)`, `newItem(id, opts)`, `ite
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
   settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
-  flags: {} }
+  flags: {},
+  rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
 ### 3.5 Actors (raid, `js/raid/actor.js`, core)
@@ -365,8 +366,12 @@ export const Render = {
   stats: { ms, dpr, fps },
 };
 ```
-Camera: follows the player with look-ahead toward the aim (more while aiming/firing), smooth; zoom chosen so the
-short side of the canvas shows ~520 world px (clamp zoom 0.5–1.5); shake from `FX.getShake()`.
+Camera: follows the player with look-ahead toward the aim (more while aiming/firing), smooth; zoom (`viewZoom(w,h)`):
+portrait shows ~520 world px across the short side; landscape blends toward 680 across the (vertical) short side as
+the aspect grows (full at 1.3:1, never below zoom 0.52 from that widening), clamp 0.5–1.5. The vertical look-ahead
+keeps the player inside the HUD band (`Render.setSafeBand(top, bottom)`, set by the HUD layout: top band + 24 px ..
+weapon card − 24 px); the horizontal lead is unchanged. For 0.9 s after a touch shot the camera leads along `p.aim`.
+Shake from `FX.getShake()`.
 Fog of war: visibility polygon (vis.js, origin = player, radius = `raid.cond.visRange`) cut out of a darkness
 buffer at ½ resolution (¼ on 'low'); outside the polygon the world is dark slate with the static map faintly
 visible (memory); inside the polygon but outside the 115° view cone it is dimmed. Actors are drawn only if
@@ -463,3 +468,28 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
 - Inventory bag swaps move the contents into the new bag; the old bag goes to the new bag's spot, then the stash/loot,
   then the ground (raid). main hides `#hud` while the inventory overlay is open.
 - Present: white-tide tick shakes are throttled to one per second.
+
+## 11. QA fixes (alpha 0.3)
+Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "QA fixes (…)" commits).
+- Save sync (`js/core/save.js`): every `save()` stamps a version `{rev, wid}` (wid = page session). The cloud doc is
+  overwritten only while it still holds the version the profile descends from (`profile.sync.cloud`); the cloud
+  listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
+  runs (also a raid still running elsewhere, < 20 min), and otherwise the player picks a copy in a dialog
+  (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
+  never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync.
+  Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. `tests/sync.e2e.mjs` covers this.
+- `window.__fog` only with `?dev`. Inventory and full map are mutually exclusive. The pause menu closes at raid end.
+  Ambient audio starts once the AudioContext runs (no autoplay warnings).
+- Economy: the free kit's pistol is `issued` (sells for 0), one claim per completed raid, only when no weapon is
+  owned and credits are below the cheapest gun + ammo pack; its spare rounds and bandage go to the pockets.
+  `deployNotes(p)` gives soft notes (予備弾がない / 医療品を持っていない). Task claims are atomic. Found loot is counted
+  per item id (units), so splitting/unloading own ammo is not loot. `lostValue` excludes the safe pouch; results add
+  `foundLost`. Handover takes from the stash and loadout grids. Level-up notes name what unlocked.
+- Touch: the control layer never produces synthetic clicks (touchend preventDefault); `Input.enable(true)` after a
+  disabled state starts a 300 ms grace (no tap-shot/fire). Coach hints wait while overlays/pause/modals are open and
+  are marked seen only when shown (the 'inv' tip goes to `InvUI.hint`). The inventory shows HP, bleeding and a
+  被弾中 banner. Touch drags fall back to the finger point. Captions ≥ 11 px. `InvUI.end()` drops the raid.
+- HUD: edge chevrons for seen hostiles that are off-screen or under the HUD bands; off-screen pings; stronger pings.
+- Combat feel: touch aim assist (±10°, 60 %); `raid.aiSkill` (main sets 0.75 for a profile's first 3 raids; never the
+  boss/guards) slows AI reaction, widens spread and slows settle against the player; buckshot falloff
+  (`falloff {full:3, half:10, min:0.3}` m, `PX_PER_M` = 32); toasts for tap-shot without a target and reload when full.
