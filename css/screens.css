@@ -204,9 +204,15 @@
   .hub-pane { padding: 18px calc(var(--safe-r) + 20px) calc(var(--safe-b) + 18px) 20px; }
   .hub-xpbar { width: 160px; }
 }
-/* very short landscape (browser bars showing, e.g. 750×342): 7 tabs still fit without scrolling */
+/* short landscape (under 400 px tall: 640×360 Android fullscreen, 812×375 with the 21 px home-bar inset): the 7 tabs
+   share the column (flex: 1 1 0) and may shrink to 36 px instead of scrolling; with room (844×390, 667×375) they
+   still get ≥ 44 px */
+@media (orientation: landscape) and (max-height: 399px) {
+  .hub-tab { min-height: 36px; }
+}
+/* very short landscape (browser bars showing, e.g. 750×342): smaller label as well */
 @media (orientation: landscape) and (max-height: 359px) {
-  .hub-tab { min-height: 36px; gap: 2px; font-size: 11px; }
+  .hub-tab { gap: 2px; font-size: 11px; }
   .hub-tab .ic { width: 20px; height: 20px; }
   .hub-badge { top: 3px; }
 }

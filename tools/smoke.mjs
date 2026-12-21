@@ -1,6 +1,7 @@
 // End-to-end smoke test (core): boots the game in Chromium on several devices, walks through
-// title → hub → 隠れ家 tab → raid → extract → result → hub → raid → death → result, and fails on any page error,
-// console error or visible #err banner. Pre-installed Playwright Chromium; never run `playwright install`.
+// title → hub → 隠れ家 tab (the landscape device also checks the tab bar at 640×360 and 812×375 with a home-bar inset)
+// → raid → extract → result → hub → raid → death → result, and fails on any page error, console error or visible
+// #err banner. Pre-installed Playwright Chromium; never run `playwright install`.
 // Usage: node tools/smoke.mjs [--port=8799] [--devices="iPhone 13 landscape,iPhone 13,desktop"] [--shots] [--real=5000]
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright'); // global install: ESM import ignores NODE_PATH
@@ -75,6 +76,28 @@ try {
     }
     await page.waitForTimeout(300);
     await shot('2b-hideout');
+    // short landscape phones (SPEC §12): 640×360 (360-dp Android, fullscreen) and 812×375 with a 21 px home-bar inset
+    // (iPhone mini / X from the home screen). All 7 tabs fit, ≥ 36 px each, none under the inset.
+    if (/landscape/.test(dev)) {
+      for (const [w, h, inset] of [[640, 360, 0], [812, 375, 21]]) {
+        await page.setViewportSize({ width: w, height: h });
+        const fit = await page.evaluate(async (sb) => {
+          document.documentElement.style.setProperty('--safe-b', sb + 'px');
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const nav = document.querySelector('.hub-tabs');
+          const tabs = [...nav.querySelectorAll('.hub-tab')].map((b) => b.getBoundingClientRect());
+          return { n: tabs.length, over: nav.scrollHeight > nav.clientHeight + 1, minH: Math.round(Math.min(...tabs.map((t) => t.height)) * 10) / 10,
+            bottom: Math.round(Math.max(...tabs.map((t) => t.bottom))), limit: innerHeight - sb };
+        }, inset);
+        const at = `${w}×${h}` + (inset ? ` + ${inset} px inset` : '');
+        if (fit.n !== 7 || fit.over || fit.minH < 36 || fit.bottom > fit.limit + 1) fail(dev, 'tab bar does not fit at ' + at + ': ' + JSON.stringify(fit));
+        else pass(dev, `7 tabs fit at ${at} (${fit.minH} px each)`);
+        await shot(`2c-tabs-${w}x${h}`);
+        await page.evaluate(() => document.documentElement.style.removeProperty('--safe-b'));
+      }
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(300);
+    }
 
     // raid 1: real-time play for a few seconds, then extract
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));

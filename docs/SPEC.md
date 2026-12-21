@@ -583,5 +583,7 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 (`aria-disabled` with the reason when not possible; a tap explains it in a toast; otherwise a confirm dialog). 作業台
 lists unlocked recipes with 作る (materials have/need, fee, reason when short). 漂着網 shows the tray with 回収 /
 すべて回収. Sounds: ui_task (upgrade), ui_buy (craft), pickup (collect), ui_error (refusal). The tab bar keeps 7 tabs
-without scrolling: ≥ 44 px tap targets on 390×844, 844×390 and 667×375 (36 px minimum below 360 px height).
-`tests/hideout.e2e.mjs` (`--shots`) covers the flow on those three viewports; `tools/smoke.mjs` opens the tab.
+without scrolling: ≥ 44 px tap targets on 390×844, 844×390 and 667×375. Landscape screens under 400 px tall let the
+tabs share the column down to 36 px (640×360: 43 px; 812×375 with a 21 px home-bar inset: 42 px, all above the inset);
+under 360 px the labels also shrink to 11 px. `tests/hideout.e2e.mjs` (`--shots`) covers the flow on the three
+viewports above; `tools/smoke.mjs` opens the tab and checks the bar at 640×360 and at 812×375 with the inset.
