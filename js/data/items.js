@@ -112,6 +112,8 @@ export const ITEMS = {
     id: 'a12_buck', name: '12ga バックショット', short: '散弾', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 30,
     rarity: 1, icon: 'ammo_shell', tint: '#b8443a', desc: '8粒の鉛玉。素肌には地獄、装甲には無力。',
     caliber: '12g', dmg: 18, pen: 4, armorDmg: 0.22, pellets: 8, stack: 24, tracer: '#ffd49a',
+    // per-pellet damage vs distance from the muzzle (metres): full to `full`, ×0.5 at `half`, never below `min`
+    falloff: { full: 3, half: 10, min: 0.3 },
   },
   a12_slug: {
     id: 'a12_slug', name: '12ga スラッグ', short: 'スラッグ', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 55,

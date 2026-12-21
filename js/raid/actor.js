@@ -182,6 +182,16 @@ export class Actor {
     }
   }
 
+  /** Player-only feedback toast, throttled per message (gap s of raid time). */
+  hint(raid, msg, kind = 'info', gap = 2) {
+    if (this.kind !== 'player') return false;
+    const t = raid.t || 0, h = this.hintT || (this.hintT = {});
+    if (h[msg] != null && t - h[msg] < gap) return false;
+    h[msg] = t;
+    emit('toast', { msg, kind });
+    return true;
+  }
+
   canFire() {
     const w = this.activeWeapon();
     return !!w && !this.dead && this.fireCd <= 0 && !this.busy();
@@ -210,10 +220,12 @@ export class Actor {
     const ca = Math.cos(this.aim), sa = Math.sin(this.aim);
     let mx = this.x + ca * (this.r + 8), my = this.y + sa * (this.r + 8);
     if (!raid.map.raySight(this.x, this.y, mx, my) || raid.map.blocksMove(Math.floor(mx / 32), Math.floor(my / 32))) { mx = this.x; my = this.y; }
+    const bl = raid.bullets, n0 = bl ? bl.length : 0;
     for (let i = 0; i < pellets; i++) {
       const jitter = pellets > 1 ? (raid.rng() - 0.5) * (d.spread || 6) * 1.4 + (raid.rng() - 0.5) * spread * 0.5 : (raid.rng() - 0.5) * spread;
       raid.spawnBullet(this, mx, my, this.aim + jitter * DEG, ammo, d);
     }
+    if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
     this.bloom = Math.min(d.bloomMax || 8, this.bloom + (d.bloom || 1));
     raid.emitNoise(this.x, this.y, d.noise || NOISE.shot[d.wclass] || 900, 'shot', this);
     raid.stats && this.kind === 'player' && (raid.stats.shots += 1);
@@ -236,11 +248,8 @@ export class Actor {
     if (!w || this.dead || this.busy()) return false;
     const d = def(w);
     if (!w.ld) w.ld = { a: null, n: 0 };
-    if (w.ld.n >= d.mag) return false;
-    if (!this.infiniteAmmo && this.ammoCount(d.caliber) <= 0) {
-      if (this.kind === 'player') emit('toast', { msg: '予備弾薬がない', kind: 'warn' });
-      return false;
-    }
+    if (w.ld.n >= d.mag) { this.hint(raid, '弾倉は満タン', 'info'); return false; }
+    if (!this.infiniteAmmo && this.ammoCount(d.caliber) <= 0) { this.hint(raid, '予備弾がない', 'warn'); return false; }
     this.reload = { t: 0, total: (d.reload || 2) * this.reloadMul };
     this.wantReload = false;
     raid.emitNoise(this.x, this.y, NOISE.reload, 'reload', this);

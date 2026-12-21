@@ -1,5 +1,5 @@
 // Bullet simulation (core): swept segment vs tiles (DDA) and vs actor circles.
-import { COMBAT } from '../config.js';
+import { COMBAT, PX_PER_M } from '../config.js';
 import { emit } from '../core/events.js';
 
 /** Segment p0->p1 vs circle: smallest t in [0,1] where the segment enters the circle, or -1. */
@@ -16,6 +16,18 @@ export function segCircle(x0, y0, x1, y1, cx, cy, r) {
   const s = Math.sqrt(disc);
   const t = (-b - s) / (2 * a);
   return t >= 0 && t <= 1 ? t : -1;
+}
+
+/**
+ * Damage multiplier of a round with ammo `falloff` ({ full, half, min } in metres, see items.js) at `distPx` from
+ * the muzzle: 1 up to `full`, falling linearly to 0.5 at `half`, never below `min`. No falloff data → 1.
+ */
+export function falloffMul(f, distPx) {
+  if (!f) return 1;
+  const m = distPx / PX_PER_M;
+  if (m <= f.full) return 1;
+  const k = 1 - 0.5 * (m - f.full) / Math.max(0.1, f.half - f.full);
+  return Math.max(f.min ?? 0, k);
 }
 
 /** Distance from point to segment (for near-miss detection). */
@@ -63,7 +75,8 @@ export function updateBullets(raid, dt) {
       const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
       const ang = Math.atan2(b.vy, b.vx);
       if (b.owner === player) raid.stats.hits++;
-      const res = best.takeHit(raid, { dmg: b.dmg, pen: b.pen, armorDmg: b.armorDmg, from: b.owner, ang, x: ix, y: iy });
+      const dmg = b.falloff ? b.dmg * falloffMul(b.falloff, Math.hypot(ix - b.ox, iy - b.oy)) : b.dmg;
+      const res = best.takeHit(raid, { dmg, pen: b.pen, armorDmg: b.armorDmg, from: b.owner, ang, x: ix, y: iy });
       if (res && b.owner === player) raid.stats.dmgDealt += res.dmg;
       if (res && best === player) raid.stats.dmgTaken += res.dmg;
       list.splice(i, 1);

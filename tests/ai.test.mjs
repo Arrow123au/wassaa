@@ -442,35 +442,80 @@ const t00 = Date.now();
 {
   const md = arena(40, 24);
   const weapons = ['ar_kestrel', 'smg_wasp', 'sg_mule', 'br_vulture', 'dmr_heron', null];
-  const per = {}, all = [];
-  let died = 0, total = 0;
-  for (const w of weapons) {
-    for (let seed = 1; seed <= (QUICK ? 2 : 5); seed++) {
-      clearAll();
-      total++;
-      const raid = mkRaid(md, 4100 + seed * 17 + (w ? w.length : 0), { god: false });
-      put(raid.player, 18, 12, Math.PI);
-      const a = spawn(raid, 'warden', 8, 12, { role: 'sentry', face: 0 });
-      if (w) arm(a, w);
-      let tAlert = -1, tDeath = -1, hits = 0, shots = 0;
-      on('alert', (e) => { if (e.a === a && e.level === 'combat' && tAlert < 0) tAlert = raid.t; });
-      on('death', (e) => { if (e.a === raid.player && tDeath < 0) tDeath = raid.t; });
-      on('hit', (e) => { if (e.target === raid.player) hits++; });
-      on('shot', (e) => { if (e.a === a) shots++; });
-      for (let i = 0; i < 60 / DT && tDeath < 0; i++) raid.update(DT, null);
-      const key = a.weaponDef() ? a.weaponDef().id : '-';
-      if (tDeath > 0) {
-        died++;
-        const ttk = tDeath - tAlert;
-        all.push(ttk);
-        (per[key] = per[key] || []).push(ttk.toFixed(1) + 's/' + hits + 'h/' + shots + 's');
-      } else (per[key] = per[key] || []).push('survived');
+  /** TTK ('!' → death) of a 100 HP unarmoured player 10 tiles from a sentry. o: { skill, strafe, faction } */
+  const measure = (o = {}) => {
+    const per = {}, all = [];
+    let died = 0, total = 0;
+    for (const w of weapons) {
+      for (let seed = 1; seed <= (QUICK ? 2 : 5); seed++) {
+        clearAll();
+        total++;
+        const raid = mkRaid(md, 4100 + seed * 17 + (w ? w.length : 0), { god: false });
+        if (o.skill != null) raid.aiSkill = o.skill;
+        put(raid.player, 18, 12, Math.PI);
+        const a = spawn(raid, o.faction || 'warden', 8, 12, { role: 'sentry', face: 0 });
+        if (w) arm(a, w);
+        let tAlert = -1, tDeath = -1, hits = 0, shots = 0;
+        on('alert', (e) => { if (e.a === a && e.level === 'combat' && tAlert < 0) tAlert = raid.t; });
+        on('death', (e) => { if (e.a === raid.player && tDeath < 0) tDeath = raid.t; });
+        on('hit', (e) => { if (e.target === raid.player) hits++; });
+        on('shot', (e) => { if (e.a === a) shots++; });
+        const inp = o.strafe ? mkInput() : null;
+        for (let i = 0; i < 60 / DT && tDeath < 0; i++) {
+          // strafing: walk across the line of fire, turning every 1.2 s (±4 tiles)
+          if (inp) inp.state.move.y = Math.floor(raid.t / 1.2 + 0.5) % 2 ? 1 : -1;
+          raid.update(DT, inp);
+        }
+        const key = a.weaponDef() ? a.weaponDef().id : '-';
+        if (tDeath > 0) {
+          died++;
+          const ttk = tDeath - tAlert;
+          all.push(ttk);
+          (per[key] = per[key] || []).push(ttk.toFixed(1) + 's/' + hits + 'h/' + shots + 's');
+        } else (per[key] = per[key] || []).push('survived');
+      }
     }
-  }
+    return { per, all, died, total };
+  };
+  const ttkInfo = (all) => 'TTK min ' + f2(Math.min(...all)) + ' median ' + f2(median(all)) + ' max ' + f2(Math.max(...all)) + ' s';
+  const base = measure();
+  const { per, all, died, total } = base;
   check('8 difficulty: immobile 100 HP player at 10 tiles survives >= ~2.5 s after "!" (median), never < 2.0 s',
-    median(all) >= 2.5 && Math.min(...all) >= 2.0, 'TTK min ' + f2(Math.min(...all)) + ' median ' + f2(median(all)) + ' max ' + f2(Math.max(...all)) + ' s');
+    median(all) >= 2.5 && Math.min(...all) >= 2.0, ttkInfo(all));
   check('8 difficulty: ... and eventually dies', died === total, died + '/' + total + ' died within 60 s');
   for (const k in per) note(k.padEnd(11) + per[k].join(' '));
+  // first raids: raid.aiSkill 0.75 (slower reaction, wider spread, longer settle) buys noticeably more time
+  const soft = measure({ skill: 0.75 });
+  check('8 difficulty: raid.aiSkill 0.75 raises the immobile-player TTK median by >= 25%', median(soft.all) >= 1.25 * median(all) && soft.died === soft.total,
+    ttkInfo(soft.all) + ' (x' + f2(median(soft.all) / median(all)) + ' vs aiSkill 1), ' + soft.died + '/' + soft.total + ' died');
+  // ... but never for the boss and its guards: their reaction delay and opening spread at the '!' stay as at aiSkill 1
+  {
+    const rows = [];
+    let ok = true, n = 0;
+    for (let seed = 1; seed <= 3; seed++) {
+      clearAll();
+      const raid = mkRaid(md, 4700 + seed, { god: true });
+      raid.aiSkill = 0.75;
+      put(raid.player, 18, 12, Math.PI);
+      const boss = spawn(raid, 'boss', 8, 12, { role: 'sentry', face: 0 });
+      const guard = spawn(raid, 'warden', 8, 14, { role: 'guard', leader: boss });
+      const ward = spawn(raid, 'warden', 8, 10, { role: 'sentry', face: 0 });
+      const want = new Map([[boss, [0.75, 1.05]], [guard, [0.85, 1.3]], [ward, null]]);
+      on('alert', (e) => {
+        if (e.level !== 'combat' || !want.has(e.a) || e.a.brain.tgt !== raid.player) return;
+        const w = want.get(e.a), b = e.a.brain;
+        want.delete(e.a);
+        n++;
+        rows.push(b.kind + ' react ' + f2(b.reactT) + ' acc ' + f2(e.a.accMul));
+        if (w) { if (b.reactT > w[0] + 1e-9 || Math.abs(e.a.accMul - w[1] * 1.8) > 1e-9) ok = false; }
+        else if (b.reactT < 0.6 / 0.75 - 1e-9) ok = false;              // a plain warden is softened
+      });
+      for (let i = 0; i < 15 / DT && want.size; i++) raid.update(DT, null);
+    }
+    check('8 difficulty: raid.aiSkill does not soften the boss and its guards (wardens are)', ok && n === 9, n + '/9 at the "!": ' + rows.join(', '));
+  }
+  const str = measure({ strafe: true }), strSoft = measure({ strafe: true, skill: 0.75 });
+  note('strafing player: aiSkill 1 ' + ttkInfo(str.all) + ' (' + str.died + '/' + str.total + ' died); aiSkill 0.75 ' + ttkInfo(strSoft.all) + ' (' + strSoft.died + '/' + strSoft.total + ' died)');
 }
 
 // ───────────────────── 9. performance (ms of aiUpdate per simulated second, all spawns kept alive) ─────────────────────

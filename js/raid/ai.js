@@ -15,6 +15,7 @@
 // ~2–3.5 s of continuous sight (slower against moving targets and for one-/two-hit weapons, drained while the target
 // is out of sight); spread (a.accMul) tightens with it; extra spread at long range and against moving or sneaking
 // targets; short bursts with pauses. An immobile 100 HP player at 10 tiles survives ≈ 2.5–3 s after the '!'.
+// raid.aiSkill < 1 (a player's first raids) divides reaction, spread and settle against the player (see skillVs).
 // Budgets: perception at 8–12 Hz per AI (staggered by id, cached in between), ≤ 2 A* searches and ≤ 2 cover
 // searches per raid update across all AI (module-level queue keyed on raid.t), no per-frame allocations in the hot
 // path. Movement only through a.moveInput / a.faceTowards (positions are only written to un-stick in an emergency).
@@ -207,6 +208,7 @@ export function aiInit(raid, a, info) {
   let zone = null;
   if (info.zone) for (const z of map.zones) if (z.id === info.zone) { zone = z; break; }
   if (!zone) zone = map.zoneAt(Math.floor(a.x / T), Math.floor(a.y / T));
+  b.elite = kind === 'boss' || kind === 'guard';   // never softened by raid.aiSkill (stays so after becomeWarden)
   b.zone = zone;
   b.rect = zone ? zone.rect : [Math.floor(a.x / T) - 8, Math.floor(a.y / T) - 8, 17, 17];
   if (kind === 'boss') { b.guards = []; b.heading = a.face; }
@@ -587,6 +589,17 @@ function enterReturn(raid, a, b) {
   b.tgt = null;
 }
 
+/**
+ * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
+ * softens fights with the player only — reaction / skill, spread / skill, settle time / skill^1.5. Clamped to
+ * [0.4, 1]; never applies to the boss and its guards (b.elite).
+ */
+function skillVs(raid, b, tgt) {
+  const s = raid.aiSkill;
+  if (b.elite || !tgt || tgt.kind !== 'player' || typeof s !== 'number' || !(s < 1)) return 1;
+  return s > 0.4 ? s : 0.4;
+}
+
 function enterCombat(raid, a, b, tgt, hit) {
   const was = b.state;
   setState(raid, a, b, 'combat');
@@ -596,11 +609,12 @@ function enterCombat(raid, a, b, tgt, hit) {
   let ex = 0, ey = 0;
   if (hit) { ex = raid.rng.range(-0.8, 0.8) * T; ey = raid.rng.range(-0.8, 0.8) * T; }
   b.lkx = tgt.x + ex; b.lky = tgt.y + ey; b.lkT = raid.t; b.lvx = hit ? 0 : tgt.vx; b.lvy = hit ? 0 : tgt.vy;
-  b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) + (tgt.kind === 'player' ? 0 : AVA_REACT);
+  const sk = skillVs(raid, b, tgt);
+  b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) / sk + (tgt.kind === 'player' ? 0 : AVA_REACT);
   b.settle = 0; b.lostT = 0; b.unseenT = 0; b.burstLeft = 0; b.pauseT = 0; b.aimErrT = 0; b.engageT = raid.t; b.shotT = raid.t;
   b.wiSide = raid.rng() < 0.5 ? -1 : 1; lethality(a, b);
   b.cs = CS_NONE; b.decT = 0; b.covType = COV_NONE; b.flank = false; b.flankDone = false; b.retarget = false;
-  a.accMul = b.P.acc * 1.8;
+  a.accMul = b.P.acc * 1.8 / sk;
   a.alert = 1;
   if (was !== 'combat') emit('alert', { a, level: 'combat' });
   shout(raid, a, b);
@@ -611,7 +625,7 @@ function retarget(raid, a, b, o) {
   b.tVis = true;
   b.tD = Math.sqrt(dist2(a.x, a.y, o.x, o.y));
   b.lkx = o.x; b.lky = o.y; b.lkT = raid.t; b.lvx = o.vx; b.lvy = o.vy;
-  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5));
+  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5) / skillVs(raid, b, o));
   b.settle = Math.min(b.settle, 0.35); b.wiSide = raid.rng() < 0.5 ? -1 : 1;   // new target: the fire walks in again
   b.lostT = 0; b.unseenT = 0; b.decT = 0; b.burstLeft = 0; b.covType = COV_NONE; b.shotT = Math.max(b.shotT, raid.t - 6);
   if (b.cs === CS_FLANK) { b.cs = CS_NONE; b.flank = false; }
@@ -1079,6 +1093,7 @@ function stCombat(raid, S, a, b, dt) {
   // the target (slower against a moving target and for one-/two-hit weapons) and drains while the target is hidden
   // (a brief break in sight costs nothing: the aim stays on the spot where the target vanished for a second)
   let mv = 0;
+  const sk = skillVs(raid, b, tgt);
   lethality(a, b);
   if (b.cs !== CS_COVER) b.hiding = false;     // left cover while hiding: lostT must run again
   if (b.tVis) {
@@ -1086,14 +1101,14 @@ function stCombat(raid, S, a, b, dt) {
     mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
     if (mv > 1.2) mv = 1.2;
     // (the walk-in is a courtesy to the player: other AI are walked in on faster)
-    b.settle = Math.min(1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE)));
+    b.settle = Math.min(1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * Math.sqrt(sk))));
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;
     if (b.unseenT > 1) b.settle = Math.max(0, b.settle - dt * 0.45);
   }
   const u = 1 - b.settle;
-  let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv);         // unsettled / moving target: wider spread
+  let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv) / sk;    // unsettled / moving target: wider spread
   if (b.tVis) {
     if (tgt.sneaking) am *= 1.15;                                 // crouched: a smaller target
     const far = (b.tD - 9 * T) / (14 * T);

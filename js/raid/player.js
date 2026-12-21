@@ -5,7 +5,10 @@ import { allItems } from '../game/inventory.js';
 import { angleDiff, DEG } from '../core/util.js';
 import { emit } from '../core/events.js';
 
-const ASSIST_DEG = 9;
+const ASSIST_DEG = 9;            // gamepad stick: gentle magnetism
+const TOUCH_ASSIST_DEG = 10;     // touch aim stick: cone (±deg) in which the aim bends toward a visible hostile
+const TOUCH_ASSIST_PULL = 0.6;   // ... by this fraction of the angle (tapering to 0 over the outer 40% of the cone)
+const NO_TARGET_GAP = 5;         // s between '見えている敵がいない' toasts
 const SEMI_HOLD_INTERVAL = 0.22; // s between held-trigger shots of semi-auto weapons on touch
 const TAP_CONE = 70 * Math.PI / 180;  // tap-shot prefers targets within this angle of the facing
 
@@ -39,7 +42,7 @@ export function updatePlayer(raid, p, dt, input) {
     aiming = true;
   } else if (st.aimActive && (st.aimMag || 0) > 0.12) {
     let ang = Math.atan2(st.aim.y, st.aim.x);
-    if (settings.aimAssist !== false) ang = assist(raid, p, ang);
+    if (settings.aimAssist !== false) ang = st.touch ? touchAssist(raid, p, ang) : assist(raid, p, ang);
     p.aim = ang;
     aiming = true;
   }
@@ -70,7 +73,7 @@ export function updatePlayer(raid, p, dt, input) {
     if (tgt) {
       p.aim = p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
       fireOnce(raid, p);
-    }
+    } else p.hint(raid, '見えている敵がいない', 'info', NO_TARGET_GAP);
   }
 
   // ---- actions
@@ -85,6 +88,7 @@ function fireOnce(raid, p) {
   if (p.wantReload && p.ammoInMag() === 0 && !p.busy()) {
     const wd = p.weaponDef();
     if (wd && p.ammoCount(wd.caliber) > 0) p.startReload(raid);
+    else if (wd) p.hint(raid, '予備弾がない', 'warn', 3);
   }
   return false;
 }
@@ -117,6 +121,31 @@ function assist(raid, p, ang) {
   if (best == null) return ang;
   const k = 0.55 * (1 - bestDiff / (ASSIST_DEG * DEG));
   return ang + angleDiff(ang, best) * k;
+}
+
+/**
+ * Touch aim stick assist: bend the aim toward the nearest visible hostile within ±TOUCH_ASSIST_DEG of the stick
+ * direction and within sight/weapon range, by TOUCH_ASSIST_PULL of the angle (less near the cone edge, so the
+ * aim never jumps). Exported for tests.
+ */
+export function touchAssist(raid, p, ang) {
+  const cone = TOUCH_ASSIST_DEG * DEG;
+  const wd = p.weaponDef();
+  const range = Math.min((raid.cond && raid.cond.visRange) || 500, (wd && wd.range) || 1e9);
+  let best = null, bestD = Infinity, bestDiff = 0;
+  for (const a of raid.actors) {
+    if (a === p || a.dead || !a.seenByPlayer || !raid.hostile(p, a)) continue;
+    const dx = a.x - p.x, dy = a.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > range || d >= bestD) continue;
+    const diff = angleDiff(ang, Math.atan2(dy, dx));
+    if (Math.abs(diff) > cone) continue;
+    bestD = d; best = a; bestDiff = diff;
+  }
+  if (!best) return ang;
+  const edge = Math.abs(bestDiff) / cone;            // 0 on target .. 1 at the cone edge
+  const k = TOUCH_ASSIST_PULL * (edge <= 0.6 ? 1 : (1 - edge) / 0.4);
+  return ang + bestDiff * k;
 }
 
 /** Pick the most sensible med from carried grids and start using it. */

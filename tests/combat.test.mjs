@@ -1,0 +1,159 @@
+// Combat feel tests (QA alpha 0.2: [17], [19], touch aim assist, buckshot falloff, AI skill) — run with:
+// node --test tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Raid } from '../js/raid/raid.js';
+import { falloffMul } from '../js/raid/combat.js';
+import { touchAssist, updatePlayer } from '../js/raid/player.js';
+import { on, clearAll } from '../js/core/events.js';
+import { newProfile, beginRaid } from '../js/game/profile.js';
+import { newItem, def } from '../js/game/itemutil.js';
+import { TILE, PX_PER_M, COMBAT } from '../js/config.js';
+
+const T = TILE, DT = 1 / 60, DEG = Math.PI / 180;
+const wx = (tx) => tx * T + T / 2;
+
+function arena(w, h) {
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    let r = '';
+    for (let x = 0; x < w; x++) r += x === 0 || y === 0 || x === w - 1 || y === h - 1 ? '#' : '.';
+    rows.push(r);
+  }
+  return { id: 'arena', name: 'arena', rows, zones: [{ id: 'arena', name: 'arena', rect: [1, 1, w - 2, h - 2], tier: 2 }],
+    extracts: [], switches: [], playerSpawns: [[2, 10]], aiSpawns: [] };
+}
+
+function mkRaid(o = {}) {
+  clearAll();
+  const p = newProfile();
+  beginRaid(p);
+  if (o.primary) p.loadout.primary = newItem(o.primary, { ld: { a: o.ammo, n: def(o.primary).mag } });
+  const raid = new Raid({ mapDef: arena(40, 20), inv: p.loadout, seed: o.seed || 7, profile: p, fog: 'light', timeLimit: 1e5, dev: { god: true } });
+  const pl = raid.player;
+  pl.x = wx(4); pl.y = wx(10); pl.vx = pl.vy = 0;
+  if (o.primary) { pl.wi = 0; pl.syncFromInv(); }
+  return raid;
+}
+
+function mkInput(touch = true) {
+  const st = { move: { x: 0, y: 0 }, aim: { x: 1, y: 0 }, aimActive: false, aimMag: 0, fire: false, sprint: false, sneak: false,
+    mouse: { x: 0, y: 0, active: false }, touch };
+  const q = new Set();
+  return { state: st, pressed: (k) => (q.has(k) ? (q.delete(k), true) : false), press: (k) => q.add(k) };
+}
+
+/** A stationary unarmoured target AI dist px east of the player (brain removed so it never moves or shoots). */
+function target(raid, distPx, faction = 'stray') {
+  const p = raid.player;
+  const a = raid.spawnAI(faction, p.x + distPx, p.y, { role: 'sentry', face: Math.PI });
+  a.x = p.x + distPx; a.y = p.y;
+  a.inv.armor = a.inv.helmet = null; a.syncFromInv();
+  a.god = true; a.hp = a.maxHp = 1e6;
+  a.brain = null;
+  return a;
+}
+
+const toasts = () => { const out = []; on('toast', (e) => out.push(e.msg)); return out; };
+
+test('buckshot falloff: full to 3 m, half at 10 m, floor 0.3; slug has none', () => {
+  const f = def('a12_buck').falloff;
+  assert.ok(f, 'buckshot has falloff data');
+  assert.equal(falloffMul(f, 2 * PX_PER_M), 1);
+  assert.equal(falloffMul(f, 3 * PX_PER_M), 1);
+  assert.ok(Math.abs(falloffMul(f, 10 * PX_PER_M) - 0.5) < 1e-9);
+  const m5 = falloffMul(f, 5 * PX_PER_M);
+  assert.ok(m5 < 1 && m5 > 0.5, 'between at 5 m: ' + m5);
+  assert.equal(falloffMul(f, 30 * PX_PER_M), 0.3);
+  assert.equal(def('a12_slug').falloff, undefined);
+  assert.equal(falloffMul(undefined, 1e4), 1);
+  assert.equal(PX_PER_M, TILE);
+});
+
+test('buckshot pellets lose damage with distance when they hit; slugs do not', () => {
+  const perPellet = (ammo, m) => {
+    const raid = mkRaid({ primary: 'sg_mule', ammo, seed: 11 });
+    const a = target(raid, m * PX_PER_M);
+    const dmg = [];
+    on('hit', (e) => { if (e.target === a) dmg.push(e.dmg / COMBAT.mul[e.zone]); });
+    const p = raid.player;
+    p.aim = p.face = 0;
+    assert.ok(p.tryFire(raid), 'fired');
+    for (let i = 0; i < 60 && raid.bullets.length; i++) raid.update(DT, null);
+    return dmg;
+  };
+  const near = perPellet('a12_buck', 2), far = perPellet('a12_buck', 10), slug = perPellet('a12_slug', 10);
+  assert.ok(near.length > 0 && far.length > 0 && slug.length === 1, 'pellets hit: ' + near.length + '/' + far.length + '/' + slug.length);
+  for (const d of near) assert.ok(Math.abs(d - 18) < 1e-6, 'full damage at 2 m: ' + d);
+  for (const d of far) assert.ok(d < 18 * 0.55 && d > 18 * 0.45, 'about half at 10 m: ' + d);
+  assert.ok(Math.abs(slug[0] - 85) < 1e-6, 'slug unaffected: ' + slug[0]);
+});
+
+test('[19] reload with a full magazine / without spare ammo gives a throttled toast', () => {
+  const raid = mkRaid({ primary: 'sg_mule', ammo: 'a12_buck' });
+  const msgs = toasts();
+  const p = raid.player, inp = mkInput();
+  inp.press('reload'); updatePlayer(raid, p, DT, inp);
+  inp.press('reload'); updatePlayer(raid, p, DT, inp);
+  assert.deepEqual(msgs, ['弾倉は満タン']);
+  assert.equal(p.reload, null);
+  raid.t += 3;
+  inp.press('reload'); updatePlayer(raid, p, DT, inp);
+  assert.equal(msgs.length, 2, 'repeats after the throttle gap');
+  // empty the magazine with no spare shells anywhere
+  p.activeWeapon().ld.n = 2;
+  p.ammoCount = () => 0;
+  inp.press('reload'); updatePlayer(raid, p, DT, inp);
+  assert.equal(msgs[2], '予備弾がない');
+  assert.equal(p.reload, null);
+});
+
+test('[17] tap-shot with no visible enemy: toast once per 5 s, nothing fired', () => {
+  const raid = mkRaid({ primary: 'sg_mule', ammo: 'a12_buck' });
+  const msgs = toasts();
+  const p = raid.player, inp = mkInput();
+  const n = p.activeWeapon().ld.n;
+  for (let i = 0; i < 3; i++) { inp.press('tapshot'); updatePlayer(raid, p, DT, inp); raid.t += 1; }
+  assert.deepEqual(msgs, ['見えている敵がいない']);
+  assert.equal(p.activeWeapon().ld.n, n, 'no shot');
+  raid.t += 5;
+  inp.press('tapshot'); updatePlayer(raid, p, DT, inp);
+  assert.equal(msgs.length, 2);
+  // with a visible enemy the tap-shot still snaps and fires (unchanged)
+  const a = target(raid, 6 * T);
+  a.seenByPlayer = true;
+  p.fireCd = 0;
+  inp.press('tapshot'); updatePlayer(raid, p, DT, inp);
+  assert.equal(p.activeWeapon().ld.n, n - 1, 'fired at the visible enemy');
+  assert.equal(msgs.length, 2);
+});
+
+test('touch aim assist: bends toward a visible hostile inside ±10°, only for touch', () => {
+  const raid = mkRaid({ primary: 'sg_mule', ammo: 'a12_buck' });
+  const p = raid.player;
+  const a = target(raid, 8 * T);
+  a.seenByPlayer = true;
+  // 4° off: 60% pull
+  let got = touchAssist(raid, p, 4 * DEG);
+  assert.ok(Math.abs(got - 4 * DEG * 0.4) < 1e-9, 'pulled 60%: ' + got / DEG);
+  // 9° off: tapered, still toward the target
+  got = touchAssist(raid, p, -9 * DEG);
+  assert.ok(got > -9 * DEG && got < 0, 'tapered pull: ' + got / DEG);
+  // outside the cone: unchanged
+  assert.equal(touchAssist(raid, p, 15 * DEG), 15 * DEG);
+  // not visible: unchanged
+  a.seenByPlayer = false;
+  assert.equal(touchAssist(raid, p, 4 * DEG), 4 * DEG);
+  a.seenByPlayer = true;
+  // through updatePlayer: touch stick gets the assist, a mouse does not
+  const inp = mkInput(true);
+  inp.state.aimActive = true; inp.state.aimMag = 1;
+  inp.state.aim.x = Math.cos(4 * DEG); inp.state.aim.y = Math.sin(4 * DEG);
+  updatePlayer(raid, p, DT, inp);
+  assert.ok(Math.abs(p.aim - 1.6 * DEG) < 1e-6, 'touch aim assisted: ' + p.aim / DEG);
+  const m = mkInput(false);
+  m.state.mouse.active = true;
+  raid.screenToWorld = () => [p.x + Math.cos(4 * DEG) * 100, p.y + Math.sin(4 * DEG) * 100];
+  updatePlayer(raid, p, DT, m);
+  assert.ok(Math.abs(p.aim - 4 * DEG) < 1e-6, 'mouse aim untouched: ' + p.aim / DEG);
+});
