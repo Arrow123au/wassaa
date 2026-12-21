@@ -286,7 +286,8 @@ armour and a steel mask. 残火 wears a red fire helmet and reflective bands.
 `pistol, smg, shotgun, rifle, dmr, ammo_small, ammo_rifle, ammo_shell, vest_soft, vest_plate, vest_heavy,
 helmet_cap, helmet, helmet_heavy, rig, backpack_small, backpack, backpack_large, bandage, medkit, surgkit,
 syringe, watch, ring, lighter, drive, phone, board, battery, vial, ampoule, binoculars, camera, toolkit,
-goldbar, documents, luckycat, bottle, radio, can, bolts, wires, tape, fuelcan, keycard, reel, relay, chart, prism, mallet, axe`
+goldbar, documents, luckycat, bottle, radio, can, bolts, wires, tape, fuelcan, keycard, reel, relay, chart, prism, mallet, axe,
+hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`
 
 ## 7. Testing
 

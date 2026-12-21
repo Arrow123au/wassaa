@@ -23,6 +23,11 @@
   .card .cap b { color: var(--bone); font-weight: 600; }
   pre#out { margin: 10px 14px; padding: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(159,179,171,.2); white-space: pre-wrap; }
   .pass { color: #8fd19e; } .fail { color: var(--flare); }
+  /* ?real=1 loads the game's stylesheets: undo its fixed page, keep everything else */
+  html.real, html.real body { position: static; height: auto; overflow: visible; }
+  .stash { position: relative; margin: 4px 14px 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 14px 14px; }
+  .row .of-ic { width: 66px; height: 60px; }
 </style>
 </head>
 <body>
@@ -40,13 +45,15 @@ const CELL = Math.max(16, Math.min(160, +q.get('cell') || 48));
 const DPR = Math.max(1, Math.min(4, +q.get('dpr') || window.devicePixelRatio || 1));
 const ONLY = (q.get('only') || '').split(',').filter(Boolean);
 const root = document.getElementById('root');
-document.getElementById('info').textContent = `cell ${CELL}px · dpr ${DPR} · ${ICON_KEYS.length} keys · ?cell= ?only= ?big=1 ?items=1 ?test=1`;
+document.getElementById('info').textContent = `cell ${CELL}px · dpr ${DPR} · ${ICON_KEYS.length} keys · ?cell= ?only=key|id,… ?big=1 ?items=1 ?real=1 ?test=1`;
+const wanted = (d) => !ONLY.length || ONLY.includes(d.icon) || ONLY.includes(d.id);
 
 // Realistic sizes (mirrors js/data/items.js at the time of writing) + variants.
 const S = (icon, w, h, extra = {}) => ({ id: extra.id || icon, icon, w, h, ...extra });
 const GROUPS = [
   ['weapons', [S('pistol', 2, 1), S('smg', 3, 2), S('shotgun', 4, 2), S('rifle', 4, 2, { id: 'ar_kestrel', tint: '#4a5457', caliber: '556' }),
-    S('rifle', 5, 2, { id: 'br_vulture', tint: '#6b5b45', caliber: '762' }), S('dmr', 5, 2, { caliber: '762' }), S('rifle', 4, 1, { id: 'rifle_4x1', caliber: '556' }), S('shotgun', 5, 1)]],
+    S('rifle', 5, 2, { id: 'br_vulture', tint: '#6b5b45', caliber: '762' }), S('dmr', 5, 2, { caliber: '762' }), S('rifle', 4, 1, { id: 'rifle_4x1', caliber: '556' }), S('shotgun', 5, 1),
+    S('smg', 3, 2, { id: 'smg_tern', tint: '#69938d' }), S('shotgun', 4, 2, { id: 'sg_cormorant', tint: '#4f6a78' }), S('dmr', 4, 2, { id: 'dmr_shear', tint: '#a96b46', caliber: '556' })]],
   ['ammo', [S('ammo_small', 1, 1, { id: 'a9_fmj', tint: '#c9a15b', caliber: '9mm' }), S('ammo_small', 1, 1, { id: 'a9_ap', tint: '#4f8a8b', caliber: '9mm' }),
     S('ammo_rifle', 1, 1, { id: 'a556_fmj', tint: '#c9a15b', caliber: '556' }), S('ammo_rifle', 1, 1, { id: 'a556_ap', tint: '#4f8a8b', caliber: '556' }),
     S('ammo_rifle', 1, 1, { id: 'a762_fmj', tint: '#b07a45', caliber: '762' }), S('ammo_rifle', 1, 1, { id: 'a762_ap', tint: '#9a3d32', caliber: '762' }),
@@ -54,11 +61,12 @@ const GROUPS = [
   ['armor', [S('vest_soft', 2, 3), S('vest_plate', 3, 3), S('vest_heavy', 3, 3), S('helmet_cap', 2, 2), S('helmet', 2, 2), S('helmet_heavy', 2, 2)]],
   ['gear', [S('rig', 2, 2, { id: 'rig_chest', tint: '#6b6a4a' }), S('rig', 2, 3, { id: 'rig_assault', tint: '#3f4a4c' }), S('backpack_small', 2, 2),
     S('backpack', 2, 3), S('backpack_large', 3, 3, { id: 'bp_hiker', tint: '#4f6f78' }), S('backpack_large', 3, 4, { id: 'bp_raid', tint: '#5a5d48' })]],
-  ['meds', [S('bandage', 1, 1), S('medkit', 1, 1), S('surgkit', 2, 1), S('syringe', 1, 1), S('medkit', 1, 2), S('surgkit', 2, 2), S('syringe', 2, 1)]],
+  ['meds', [S('bandage', 1, 1), S('hemostat', 1, 1), S('medkit', 1, 1), S('surgkit', 2, 1), S('syringe', 1, 1), S('antidote', 1, 1), S('medkit', 1, 2), S('surgkit', 2, 2), S('syringe', 2, 1)]],
   ['valuables', [S('watch', 1, 1), S('ring', 1, 1), S('lighter', 1, 1), S('drive', 1, 1), S('phone', 1, 1), S('board', 2, 1), S('battery', 1, 2),
     S('vial', 1, 1), S('ampoule', 1, 1), S('binoculars', 2, 1), S('camera', 2, 1), S('toolkit', 2, 1), S('goldbar', 2, 1), S('documents', 2, 1),
-    S('luckycat', 2, 2), S('bottle', 1, 2), S('radio', 1, 2), S('can', 1, 1)]],
-  ['junk & keys', [S('bolts', 1, 1), S('wires', 1, 1), S('tape', 1, 1), S('fuelcan', 2, 2), S('keycard', 1, 1), S('unknown_key', 1, 1, { id: 'fallback' })]],
+    S('luckycat', 2, 2), S('bottle', 1, 2), S('radio', 1, 2), S('can', 1, 1), S('v_gauge', 1, 1), S('v_manifest', 2, 1), S('v_catalyst', 1, 2), S('v_flarebox', 2, 1)]],
+  ['radio finds', [S('reel', 1, 1), S('relay', 1, 1), S('prism', 1, 1), S('mallet', 1, 1), S('axe', 1, 2), S('chart', 2, 1)]],
+  ['junk & keys', [S('bolts', 1, 1), S('wires', 1, 1), S('tape', 1, 1), S('j_valve', 1, 1), S('j_filter', 1, 1), S('fuelcan', 2, 2), S('keycard', 1, 1), S('unknown_key', 1, 1, { id: 'fallback' })]],
   ['rotated (r=1)', [S('rifle', 4, 2, { id: 'ar_kestrel', tint: '#4a5457', caliber: '556', rot: 1 }), S('pistol', 2, 1, { rot: 1 }), S('battery', 1, 2, { rot: 1 }),
     S('bottle', 1, 2, { rot: 1 }), S('ammo_rifle', 1, 1, { id: 'a556_fmj', tint: '#c9a15b', caliber: '556', rot: 1 }), S('goldbar', 2, 1, { rot: 1 }), S('vest_soft', 2, 3, { rot: 1 })]],
 ];
@@ -101,7 +109,7 @@ function section(title) {
 }
 
 for (const [title, defs] of GROUPS) {
-  const list = ONLY.length ? defs.filter((d) => ONLY.includes(d.icon)) : defs;
+  const list = defs.filter(wanted);
   if (!list.length) continue;
   const sh = section(title);
   for (const d of list) card(sh, d, CELL);
@@ -114,24 +122,85 @@ if (q.get('big')) { // scale checks: tiny cells, mid and huge boxes
   for (const [k, w, h] of (ONLY.length ? ONLY.map((k) => [k, 3, 3]) : [['backpack_large', 5, 6], ['vest_plate', 5, 5], ['rifle', 6, 2], ['luckycat', 4, 4], ['helmet_heavy', 4, 4]])) card(sh2, S(k, w, h), 48);
 }
 
-if (q.get('items')) { // every real item def (dynamic import so a broken data file never breaks the sheet)
-  try {
-    const mod = await import('../js/data/items.js');
-    const sh = section('js/data/items.js');
-    for (const d of Object.values(mod.ITEMS)) card(sh, d, CELL, d.id);
-  } catch (e) { const sh = section('items.js failed: ' + e.message); }
+// every real item def (dynamic import so a broken data file never breaks the sheet)
+const DATA = await import('../js/data/items.js').catch((e) => { section('items.js failed: ' + e.message); return { ITEMS: {}, ICON_VOCAB: [] }; });
+const DEFS = Object.values(DATA.ITEMS);
+if (q.get('items')) { const sh = section('js/data/items.js'); for (const d of DEFS) card(sh, d, CELL, d.id); }
+if (q.get('real')) await realSizes(DEFS.filter(wanted));
+if (q.get('test')) runTests();
+
+/** The places a player meets an icon, built from the game's own CSS and image sizes: stash cells, 取引 list, item card, reward chips. */
+async function realSizes(defs) {
+  document.documentElement.classList.add('real');
+  await Promise.all(['screens', 'inv', 'game'].map((n) => new Promise((ok) => {   // prepended one by one: same order as in index.html
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `../css/${n}.css`; l.onload = l.onerror = ok; document.head.prepend(l);
+  })));
+  const { newItem, itemBadge } = await import('../js/game/itemutil.js');
+  const el = (cls, parent) => { const e = document.createElement('div'); e.className = cls; parent.appendChild(e); return e; };
+  const img = (cls, src, parent) => { const e = document.createElement('img'); e.className = cls; e.src = src; parent.appendChild(e); };
+  // stash: first free place, row by row, as the sort button does it
+  const cols = Math.max(5, +q.get('cols') || 20), ic = CELL <= 42 ? 40 : CELL <= 50 ? 48 : 56;   // invui.js iconCellFor
+  root.insertAdjacentHTML('beforeend', `<h2>stash, ${CELL} px cells</h2>`);
+  const ig = el('ig stash', root), used = new Set();
+  let rows = 0;
+  for (const d of defs) {
+    const free = (x, y) => { for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) if (x + i >= cols || used.has((y + j) * 100 + x + i)) return false; return true; };
+    let x = 0, y = 0;
+    while (!free(x, y)) if (++x >= cols) { x = 0; y++; }
+    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) used.add((y + j) * 100 + x + i);
+    rows = Math.max(rows, y + d.h);
+    const it = el('ii r' + d.rarity, ig);
+    it.style.cssText = `transform:translate(${x * CELL + 1}px,${y * CELL + 1}px);width:${d.w * CELL - 2}px;height:${d.h * CELL - 2}px`;
+    img('ii-i', iconURL(d, ic, 2), it);
+    it.insertAdjacentHTML('beforeend', `<span class="ii-s">${d.w > 1 || d.type === 'ammo' ? d.short : ''}</span><b class="ii-b">${itemBadge(newItem(d.id, d.stack ? { n: d.stack } : {}))}</b>`);
+  }
+  ig.style.cssText = `width:${cols * CELL}px;height:${rows * CELL}px;background-size:${CELL}px ${CELL}px`;
+  for (const [title, make] of [
+    ['取引 list', (d, r) => img('it-img', iconURL(d, 48, 2), el('of-ic r' + d.rarity, r))],
+    ['item card', (d, r) => img('', iconURL(d, 48, 2), el('icard-ic r' + d.rarity, r))],
+    ['reward chips', (d, r) => img('it-img', iconURL(d, 48, 2), el('tk-ri r' + d.rarity, r))],
+  ]) {
+    root.insertAdjacentHTML('beforeend', `<h2>${title}</h2>`);
+    const r = el('row', root);
+    for (const d of defs) make(d, r);
+  }
 }
 
-if (q.get('test')) runTests();
+/**
+ * How different two items of the same footprint look at stash size: the share of their joint silhouette where only
+ * one of them has paint, or both have clearly different colours (0 = same picture, 1 = nothing in common).
+ */
+function lookalikes() {
+  const px = 20, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  const pic = DEFS.map((d) => {
+    c.width = d.w * px; c.height = d.h * px;
+    g.imageSmoothingQuality = 'high'; g.drawImage(iconCanvas(d, 40, 2), 0, 0, c.width, c.height);
+    return g.getImageData(0, 0, c.width, c.height).data;
+  });
+  const out = [];
+  for (let i = 0; i < DEFS.length; i++) for (let j = i + 1; j < DEFS.length; j++) {
+    const a = DEFS[i], b = DEFS[j], p = pic[i], q = pic[j];
+    if (a.w !== b.w || a.h !== b.h) continue;
+    let all = 0, diff = 0;
+    for (let k = 0; k < p.length; k += 4) {
+      const ina = p[k + 3] > 150, inb = q[k + 3] > 150;   // 150: the soft shadow does not count
+      if (!ina && !inb) continue;
+      all++;
+      if (ina !== inb || Math.hypot(p[k] - q[k], p[k + 1] - q[k + 1], p[k + 2] - q[k + 2]) > 45) diff++;
+    }
+    out.push({ a: a.id, b: b.id, same: a.icon === b.icon, d: all ? diff / all : 0 });
+  }
+  return out.sort((x, y) => x.d - y.d);
+}
 
 function runTests() {
   const out = document.getElementById('out'); out.hidden = false;
   const res = []; let fail = 0;
   const ok = (cond, msg) => { res.push((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fail++; };
-  ok(ICON_KEYS.length === 45 && new Set(ICON_KEYS).size === 45, 'ICON_KEYS has 45 unique keys (§6.1)');
+  ok(new Set(ICON_KEYS).size === ICON_KEYS.length && [...ICON_KEYS].sort().join() === [...DATA.ICON_VOCAB].sort().join(), `ICON_KEYS: ${ICON_KEYS.length} unique keys, same as items.js ICON_VOCAB (§6.1)`);
   // every key draws, stays inside its box and fills it reasonably
   const c = document.createElement('canvas'); c.width = 260; c.height = 260;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });
   const boxes = [[1, 1], [2, 1], [1, 2], [2, 2]];
   for (const k of ICON_KEYS) {
     for (const [bw, bh] of boxes) {
@@ -139,7 +208,7 @@ function runTests() {
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
       g.setTransform(2, 0, 0, 2, 0, 0);
       let threw = null;
-      try { drawIcon(g, k, 0, 0, W, H, { caliber: '556' }); } catch (e) { threw = e; }
+      try { drawIcon(g, k, 0, 0, W, H, { caliber: '556', strict: true }); } catch (e) { threw = e; }
       const data = g.getImageData(0, 0, W * 2, H * 2).data;
       let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
       for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
@@ -172,10 +241,15 @@ function runTests() {
   const t0 = performance.now();
   for (const k of ICON_KEYS) iconCanvas({ id: 'perf_' + k, icon: k, w: 2, h: 2, caliber: '9mm' }, 48, 2, false);
   const ms = performance.now() - t0;
-  ok(ms < 1500, `generate 45 icons (2x2 @48 dpr2): ${ms.toFixed(0)} ms`);
+  ok(ms < 1500, `generate ${ICON_KEYS.length} icons (2x2 @48 dpr2): ${ms.toFixed(0)} ms`);
   const t1 = performance.now();
   for (let i = 0; i < 2000; i++) iconCanvas(def, 48, 2, false);
   ok(performance.now() - t1 < 50, `2000 cached lookups: ${(performance.now() - t1).toFixed(1)} ms`);
+  // two items may not pass for each other at stash size, whether they share a drawing (tint, variant) or not
+  const near = lookalikes(), say = (list) => list.map((p) => `${p.a}/${p.b} ${Math.round(p.d * 100)}%`).join(', ');
+  const odd = near.filter((p) => !p.same), same = near.filter((p) => p.same);
+  ok(!odd.length || odd[0].d > 0.35, 'different drawings, share that differs at 40 px (> 35%): ' + say(odd.slice(0, 6)));
+  ok(!same.length || same[0].d > 0.15, 'shared drawings (> 15%): ' + say(same));
   const passCount = res.filter((r) => r.startsWith('PASS')).length;
   out.innerHTML = res.map((r) => `<span class="${r.startsWith('PASS') ? 'pass' : 'fail'}">${r}</span>`).join('\n') + `\n\n${passCount} passed, ${fail} failed`;
   window.__iconTest = { fail, pass: passCount, res };

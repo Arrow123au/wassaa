@@ -20,7 +20,8 @@ const SPEC_REQUIRED = `pistol_hound smg_wasp sg_mule ar_kestrel br_vulture dmr_h
   v_ampoule v_binoc v_camera v_tools v_goldbar v_docs v_cat v_whisky v_radio v_canned j_bolts j_wires j_tape j_fuel key_vault`.split(/\s+/).filter(Boolean);
 const SPEC_ICONS = `pistol smg shotgun rifle dmr ammo_small ammo_rifle ammo_shell vest_soft vest_plate vest_heavy helmet_cap helmet
   helmet_heavy rig backpack_small backpack backpack_large bandage medkit surgkit syringe watch ring lighter drive phone board
-  battery vial ampoule binoculars camera toolkit goldbar documents luckycat bottle radio can bolts wires tape fuelcan keycard`.split(/\s+/).filter(Boolean);
+  battery vial ampoule binoculars camera toolkit goldbar documents luckycat bottle radio can bolts wires tape fuelcan keycard
+  reel relay chart prism mallet axe hemostat antidote v_gauge v_manifest v_catalyst v_flarebox j_valve j_filter`.split(/\s+/).filter(Boolean);
 
 /** Pull the id lists out of the spec so the test follows spec edits; falls back to the copies above. */
 function specLists() {
@@ -242,6 +243,51 @@ test('every weapon caliber has FMJ and AP ammo (ammoFor)', () => {
 test('icons used by items exist in the renderer (when js/render/icons.js is loadable)', (t) => {
   if (!ICONS_MOD || !Array.isArray(ICONS_MOD.ICON_KEYS)) { t.diagnostic('icons.js not loadable in node — skipped'); return; }
   for (const d of Object.values(ITEMS)) assert.ok(ICONS_MOD.ICON_KEYS.includes(d.icon), d.id + ' icon ' + d.icon);
+  assert.deepEqual([...ICONS_MOD.ICON_KEYS].sort(), [...ICON_VOCAB].sort(), 'icons.js ICON_KEYS must equal items.js ICON_VOCAB (§6.1)');
+});
+
+/** Canvas stand-in for node: counts fills and strokes, rejects NaN / Infinity coordinates. */
+function stubCtx() {
+  const n = { paints: 0 }, gradient = () => ({ addColorStop() {} });
+  const own = {
+    fill() { n.paints++; }, stroke() { n.paints++; }, createLinearGradient: gradient, createRadialGradient: gradient,
+    measureText: () => ({ width: 10 }), getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }),
+  };
+  const call = (k) => (...a) => assert.ok(a.every((v) => typeof v !== 'number' || Number.isFinite(v)), k + '(' + a.join() + ')');
+  return [new Proxy(own, { get: (o, k) => (k in o ? o[k] : call(String(k))), set: () => true }), n];
+}
+
+test('every icon has a drawing that works in all cell shapes, small items stay cheap to draw', () => {
+  const { ICON_KEYS, drawIcon, iconOpts } = ICONS_MOD;
+  const paints = (key, w, h, o) => { const [ctx, n] = stubCtx(); drawIcon(ctx, key, 0, 0, w * 40, h * 40, { ...o, strict: true }); return n.paints; };
+  assert.throws(() => paints('no_such_icon', 1, 1), /no_such_icon/, 'strict mode reports a missing drawing');
+  for (const key of ICON_KEYS) for (const [w, h] of [[1, 1], [2, 1], [1, 2], [2, 2]]) assert.ok(paints(key, w, h) >= 8, key + ' ' + w + 'x' + h);
+  for (const d of Object.values(ITEMS)) {
+    const n = paints(d.icon, d.w, d.h, iconOpts(d));
+    if (d.w * d.h <= 2) assert.ok(n <= 70, d.id + ': ' + n + ' paint calls (the stash draws dozens of these at once)');
+  }
+});
+
+test('no two items show the same picture', () => {
+  const seen = {}, own = {};
+  for (const d of Object.values(ITEMS)) {
+    const o = ICONS_MOD.iconOpts(d), pic = [d.icon, d.w, d.h, d.tint, d.caliber, o.variant].join('|');
+    assert.equal(seen[pic], undefined, d.id + ' looks like ' + seen[pic]);
+    seen[pic] = d.id;
+    (own[d.icon] = own[d.icon] || []).push(d);
+  }
+  // guns, ammo and bags may share a drawing (tint, size, caliber mark); a find has to be recognised without its label
+  for (const [icon, list] of Object.entries(own)) {
+    if (list.some((d) => ['valuable', 'junk', 'med', 'key'].includes(d.type))) assert.equal(list.length, 1, icon + ' is shared by ' + list.map((d) => d.id));
+  }
+});
+
+test('item texts: the hand flare is a 発炎筒, medicine names its number of uses', () => {
+  for (const d of Object.values(ITEMS)) {
+    assert.doesNotMatch(d.name + d.short + d.desc, /発煙筒/, d.id);
+    if (d.uses > 1) assert.ok(d.desc.includes(d.uses + '回使える'), d.id + ': ' + d.desc);
+  }
+  assert.match(ITEMS.v_flarebox.name + ITEMS.v_flarebox.desc, /発炎筒.*発炎筒/);
 });
 
 // ───────────────────────────── containers & ground ─────────────────────────────

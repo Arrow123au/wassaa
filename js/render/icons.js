@@ -19,6 +19,7 @@ export const ICON_KEYS = Object.freeze([
   'syringe', 'watch', 'ring', 'lighter', 'drive', 'phone', 'board', 'battery', 'vial', 'ampoule', 'binoculars', 'camera', 'toolkit',
   'goldbar', 'documents', 'luckycat', 'bottle', 'radio', 'can', 'bolts', 'wires', 'tape', 'fuelcan', 'keycard',
   'reel', 'relay', 'chart', 'prism', 'mallet', 'axe',
+  'hemostat', 'antidote', 'v_gauge', 'v_manifest', 'v_catalyst', 'v_flarebox', 'j_valve', 'j_filter',
 ]);
 
 // ---------------------------------------------------------------------------------------------
@@ -278,24 +279,26 @@ function drawPart(ctx, R, op) {
   }
   ctx.globalAlpha = o.alpha != null ? o.alpha : 1;
   ctx.fill('evenodd');
-  ctx.save();
-  ctx.clip('evenodd');
-  const m = 20 + bw + bh;
-  if (o.tex) { ctx.globalAlpha = 1; o.tex(ctx, R, p, sh); }
-  const inset = !!o.inset, sgn = inset ? -1 : 1;
+  const m = 20 + bw + bh, sgn = o.inset ? -1 : 1;
   const dep = o.d != null ? o.d : clamp(Math.min(bw, bh) * 0.24, R.u * 1.4, 12);
-  if (dep > 0 && o.sh !== 0) { // shadow plane: part minus itself shifted toward the light
-    ctx.beginPath(); bigRect(ctx, sh, m); sh.emit(ctx, lx * dep * sgn, ly * dep * sgn);
-    ctx.fillStyle = p.lo; ctx.globalAlpha = (o.sh != null ? o.sh : 0.85) * (o.alpha != null ? Math.max(o.alpha, 0.5) : 1);
-    ctx.fill('evenodd');
-  }
   const hw = (o.hw != null ? o.hw : clamp(0.75 + R.lod * 0.006, 1.05, 2.1)) * R.u;
-  if (o.hl !== 0 && hw > 0) { // highlight rim on light-facing edges
-    ctx.beginPath(); bigRect(ctx, sh, m); sh.emit(ctx, -lx * hw * sgn, -ly * hw * sgn);
-    ctx.fillStyle = p.hi; ctx.globalAlpha = o.hl != null ? o.hl : 0.85;
-    ctx.fill('evenodd');
+  const plane = dep > 0 && o.sh !== 0, rim = o.hl !== 0 && hw > 0;
+  if (o.tex || plane || rim) { // a flat part needs no clip (the costly step)
+    ctx.save();
+    ctx.clip('evenodd');
+    if (o.tex) { ctx.globalAlpha = 1; o.tex(ctx, R, p, sh); }
+    if (plane) { // shadow plane: part minus itself shifted toward the light
+      ctx.beginPath(); bigRect(ctx, sh, m); sh.emit(ctx, lx * dep * sgn, ly * dep * sgn);
+      ctx.fillStyle = p.lo; ctx.globalAlpha = (o.sh != null ? o.sh : 0.85) * (o.alpha != null ? Math.max(o.alpha, 0.5) : 1);
+      ctx.fill('evenodd');
+    }
+    if (rim) { // highlight rim on light-facing edges
+      ctx.beginPath(); bigRect(ctx, sh, m); sh.emit(ctx, -lx * hw * sgn, -ly * hw * sgn);
+      ctx.fillStyle = p.hi; ctx.globalAlpha = o.hl != null ? o.hl : 0.85;
+      ctx.fill('evenodd');
+    }
+    ctx.restore();
   }
-  ctx.restore();
   if (o.line !== false) {
     ctx.beginPath(); sh.emit(ctx, 0, 0);
     ctx.lineWidth = R.lw * (o.lw || 1); ctx.strokeStyle = o.lc || p.ln; ctx.globalAlpha = o.la != null ? o.la : 0.9;
@@ -426,6 +429,7 @@ export function iconOpts(def) {
   if (/_ap$|_ap_|armou?r.?pierc/i.test(id)) variant = 'ap';
   else if (/slug/i.test(id)) variant = 'slug';
   else if (id === 'smg_tern') variant = 'silenced';
+  else if (id === 'sg_cormorant') variant = 'auto';
   return { tint: def.tint, caliber: def.caliber, variant, id };
 }
 
@@ -434,13 +438,14 @@ export function iconOpts(def) {
  * @param {CanvasRenderingContext2D} ctx
  * @param {string} key icon key from ICON_KEYS (unknown → neutral parcel glyph)
  * @param {number} x @param {number} y @param {number} w @param {number} h target rect in ctx units
- * @param {object} [opts] { tint, caliber ('9mm'|'556'|'762'|'12g'), variant ('ap'|'slug'), px (ctx units per
- *   CSS px, default 1), pad (ctx units), shadow (default true), rot (radians the ctx is already rotated by,
- *   so the light stays top-left on screen) }
+ * @param {object} [opts] { tint, caliber ('9mm'|'556'|'762'|'12g'), variant ('ap'|'slug'|'silenced'|'auto'), px (ctx units
+ *   per CSS px, default 1), pad (ctx units), shadow (default true), rot (radians the ctx is already rotated by,
+ *   so the light stays top-left on screen), strict (tests: throw on an unknown key or a broken drawing) }
  */
 export function drawIcon(ctx, key, x, y, w, h, opts) {
   if (!ctx || typeof ctx.save !== 'function' || !(w > 0) || !(h > 0) || !isFinite(x + y + w + h)) return;
   const o = opts && typeof opts === 'object' ? opts : NOO;
+  if (o.strict && !(ICON_KEYS.includes(key) && D[key])) throw new Error('no drawing for icon key ' + key);
   let spec = (typeof key === 'string' && D[key]) || D._fallback;
   const px = o.px > 0 ? o.px : 1;
   const pad = o.pad != null && o.pad >= 0 ? o.pad : clamp(Math.min(w, h) * 0.085, 2 * px, 9 * px);
@@ -471,7 +476,7 @@ export function drawIcon(ctx, key, x, y, w, h, opts) {
     spec.draw(R, W, H, o);
     render(ctx, R);
   } catch (e) {
-    // never throw from the UI path; a broken icon simply renders partially
+    if (o.strict) throw e; // never throw from the UI path; a broken icon simply renders partially
   } finally {
     ctx.restore();
   }
@@ -708,11 +713,11 @@ D.smg = { w: 200, h: 100, minW: 178, maxW: 240, draw(R, W, H, o) {
 }};
 
 D.shotgun = { w: 400, h: 100, minW: 330, maxW: 470, draw(R, W, H, o) {
-  const fu = tintOr(o.tint, '#3b403a');
+  const fu = tintOr(o.tint, '#3b403a'), auto = o.variant === 'auto';
   const e = W - 330;
   const rx0 = Math.round(102 + e * 0.3), rx1 = rx0 + 70;
   const px0 = rx1 + 24 + e * 0.15, px1 = px0 + 78 + e * 0.14;
-  const mx = W - 36 - e * 0.1;
+  const mx = W - (auto ? 24 : 36) - e * 0.1;
   R.part(P().rr(rx1 - 8, 26, W - rx1 + 6, 10, 2), C.gunD, { d: 3, hw: 1.1 });
   R.part(P().rp([W - 14, 27, W - 8, 27, W - 9, 19, W - 13, 19], 1), C.gunD, { d: 1.5, line: false });
   R.part(P().rr(rx1 - 8, 38.5, mx - rx1 + 8, 11.5, 2), C.gun, { d: 3.5 });
@@ -736,7 +741,11 @@ D.shotgun = { w: 400, h: 100, minW: 330, maxW: 470, draw(R, W, H, o) {
     R.part(P().rr(x, 21.5, 8.4, 17, [2.5, 2.5, 0, 0]), '#a6402f', { d: 3, hw: 0.8 });
     R.part(P().rr(x, 38.5, 8.4, 6, [0, 0, 1.5, 1.5]), C.brass, { d: 2, hw: 0.8 });
   }
-  R.part(P().rr(px0, 35, px1 - px0, 26, 6), fu, { d: 7, tex: R.lod > 30 ? grooveTex : null });
+  if (auto) { // no pump: fixed vented handguard up to the receiver, bolt handle
+    R.part(P().rp([rx1 - 3, 23, px1 + 2, 25, px1 - 2, 57, rx1 - 3, 55], [2, 3, 8, 2]), fu, { d: 7 });
+    slots(R, rx1 + 8, px1 - 6, 31, 6.5, 16, 10);
+    R.part(P().rr(rx1 - 14, 46.5, 18, 5.5, 2.5), C.steelL, { d: 1.5, hw: 0.8, ao: 0.4 });
+  } else R.part(P().rr(px0, 35, px1 - px0, 26, 6), fu, { d: 7, tex: R.lod > 30 ? grooveTex : null });
   R.part(P().circ(mx + 2.5, 44, 2.6), C.steelD, { d: 1, line: false });
 }};
 
@@ -777,7 +786,9 @@ D.dmr = { w: 400, h: 100, minW: 340, maxW: 470, draw(R, W, H, o) {
   R.part(P().rp([12, 25, rx0 - 2, 29, rx0 + 6, 58, rx0 - 26, 62, 36, 84, 12, 86], [3, 2, 2, 8, 8, 3]), fu, { d: 8 });
   R.part(P().rp([30, 18, rx0 - 26, 21, rx0 - 22, 30, 28, 29], [4, 4, 2, 2]), shade(fu, -0.06), { d: 3, ao: 0.3 });
   R.part(P().rr(2, 22, 13, 66, 3), C.rubber, { d: 3 });
-  R.part(P().rp([mx - 1, 59, mx + 31, 59, mx + 33, 91, mx + 1, 92], [1, 1, 3, 3]), C.gunD, { d: 6, tex: R.lod > 44 ? ribsTex : null });
+  const mag = o.caliber === '556' ? P().m(mx + 1, 59).l(mx + 25, 59).q(mx + 27, 77, mx + 41, 90).l(mx + 21, 98).q(mx + 8, 81, mx + 1, 59).z()
+    : P().rp([mx - 1, 59, mx + 31, 59, mx + 33, 91, mx + 1, 92], [1, 1, 3, 3]);
+  R.part(mag, C.gunD, { d: 6, tex: R.lod > 44 ? ribsTex : null });
   R.part(P().rp([rx0 + 12, 60, rx0 + 34, 60, rx0 + 27, 98, rx0 + 4, 98], [2, 2, 5, 5]), fu, { d: 6, tex: R.lod > 44 ? stippleTex : null });
   guard(R, rx0 + 32, 60, mx + 1, 74, rc, 2.8);
   R.part(P().rp([rx0 + 45, 62, rx0 + 49, 62, rx0 + 51, 68, rx0 + 49.5, 71.5, rx0 + 46.5, 68.5], 1), C.steelD, { d: 1 });
@@ -1057,9 +1068,9 @@ function weaveTex(ctx, R, p, sh) {
   ctx.stroke();
 }
 /** Region inside ellipse E(cx,cy,rx,ry) but outside the same ellipse moved down by dy (inner back wall). */
-function crescent(cx, cy, rx, ry, dy) {
+function crescent(cx, cy, rx, ry, dy, sh = P()) {
   const t = Math.asin(clamp(dy / (2 * ry), 0, 1));
-  return P().m(cx + rx * Math.cos(Math.PI - t), cy + ry * Math.sin(Math.PI - t))
+  return sh.m(cx + rx * Math.cos(Math.PI - t), cy + ry * Math.sin(Math.PI - t))
     .e(cx, cy, rx, ry, Math.PI - t, TAU + t).e(cx, cy + dy, rx, ry, -t, t - Math.PI, true).z();
 }
 
@@ -1126,6 +1137,10 @@ function hand(cx, cy, ang, len, w, back) {
   const c = Math.cos(ang), s = Math.sin(ang), nx = -s, ny = c;
   return P().poly([cx - c * back + nx * w * 0.6, cy - s * back + ny * w * 0.6, cx + c * len, cy + s * len, cx - c * back - nx * w * 0.6, cy - s * back - ny * w * 0.6]);
 }
+/** Four-pointed star: sparkle on glass and metal, compass rose. */
+function star(cx, cy, r, t) {
+  return P().poly([cx, cy - r, cx + t, cy - t, cx + r, cy, cx + t, cy + t, cx, cy + r, cx - t, cy + t, cx - r, cy, cx - t, cy - t]);
+}
 D.watch = { w: 72, h: 100, draw(R, W, H, o) {
   const metal = tintOr(o.tint, C.gold), strap = C.leather;
   const s1 = R.part(P().rp([21, 0, 51, 0, 49, 30, 23, 30], [3, 3, 1, 1]), strap, { d: 4 });
@@ -1163,7 +1178,7 @@ D.ring = { w: 90, h: 88, draw(R, W, H, o) {
   R.fill(P().poly([27, 22, 40, 16, 45, 36]), '#8fb9b4', { a: 0.55 });
   R.fill(P().poly([63, 22, 50, 16, 45, 36]), '#5f8f8a', { a: 0.6 });
   R.line(P().m(27, 22).l(63, 22).m(40, 16).l(45, 36).m(50, 16).l(45, 36).m(36, 11).l(40, 16).m(54, 11).l(50, 16), '#3f6662', 0.7, { a: 0.6, clip: gem });
-  if (R.lod > 30) R.fill(P().poly([36, 8.5, 37.3, 13.2, 42, 14.5, 37.3, 15.8, 36, 20.5, 34.7, 15.8, 30, 14.5, 34.7, 13.2]), '#ffffff', { a: 0.95 });
+  if (R.lod > 30) R.fill(star(36, 14.5, 6, 1.3), '#ffffff', { a: 0.95 });
 }};
 
 D.lighter = { w: 64, h: 100, draw(R, W, H, o) {
@@ -1361,10 +1376,10 @@ D.luckycat = { w: 90, h: 100, draw(R, W, H, o) {
   if (R.lod > 36) R.line(P().m(77, 14).l(77, 19).m(82.5, 14).l(82.5, 19), shade(bod, -0.35), 0.8, { a: 0.8 });
   R.part(P().rp([17, 54, 71, 54, 80, 98, 9, 98], [14, 14, 7, 7]), bod, { d: 10 });
   R.part(P().rp([12, 32, 18, 4, 40, 16], [3, 2, 3]), bod, { d: 4 });
-  R.part(P().rp([48, 16, 70, 4, 76, 32], [3, 2, 3]), bod, { d: 4 });
+  R.part(P().rp([48, 16, 61, 8.6, 63.5, 14.5, 70.5, 12.5, 76, 32], [3, 1, 0, 1, 3]), bod, { d: 4 }); // chipped ear
   const head = R.part(P().ell(44, 38, 31, 26), bod, { d: 8 });
   R.fill(P().poly([19, 26, 21, 11, 33, 18]), '#c96a5a', { a: 0.9 });
-  R.fill(P().poly([55, 18, 67, 11, 69, 26]), '#c96a5a', { a: 0.9 });
+  R.fill(P().poly([55, 18, 60, 15, 63, 19, 67.4, 18, 69, 26]), '#c96a5a', { a: 0.9 });
   R.fill(P().ell(25, 21, 9, 7), '#c98b4a', { a: 0.75, clip: head });
   R.part(P().m(16, 58).q(44, 73, 72, 58).l(72, 65).q(44, 80, 16, 65).z(), red, { d: 3, hw: 0.9, ao: 0.3 });
   R.part(P().circ(44, 74, 6), gold, { d: 2.5, hw: 1 });
@@ -1461,70 +1476,284 @@ D.wires = { w: 100, h: 92, draw(R, W, H, o) {
 
 // Field finds from the 霧中通信 stations.
 D.reel = { w: 100, h: 100, draw(R, W, H, o) {
-  const rim = tintOr(o.tint, C.teal);
-  R.part(P().circ(50, 50, 46), C.steelD, { d: 8 });
-  R.part(P().circ(50, 48, 43), rim, { d: 2 });
+  const rim = tintOr(o.tint, C.teal), cx = 48, cy = 48;
+  R.tube(P().m(62, 88).c(76, 98, 84, 88, 98, 95), '#5a4032', 4.4);
+  R.part(P().circ(cx + 3, cy + 3, 46), shade(rim, -0.45), { d: 0, hl: 0 });
+  // wound tape seen through the windows of the front flange
+  R.part(P().circ(cx, cy, 40), '#5a4032', { d: 0, hl: 0, out: false, line: false });
+  R.line(P().circ(cx, cy, 34).circ(cx, cy, 29).circ(cx, cy, 24).circ(cx, cy, 19), '#c79a78', 0.7, { a: 0.4 });
+  const f = P().circ(cx, cy, 46);
   for (let i = 0; i < 3; i++) {
-    const a = i * TAU / 3 - Math.PI / 2;
-    const x = 50 + Math.cos(a) * 25, y = 48 + Math.sin(a) * 25;
-    R.part(P().circ(x, y, 12), C.rubber, { d: 1 });
-    R.line(P().circ(x, y, 9), C.leather, 2);
+    const a = i * TAU / 3 - Math.PI / 2, a0 = a - 0.66, a1 = a + 0.66;
+    f.m(cx + Math.cos(a0) * 18, cy + Math.sin(a0) * 18).l(cx + Math.cos(a0) * 36, cy + Math.sin(a0) * 36).e(cx, cy, 36, 36, a0, a1)
+      .l(cx + Math.cos(a1) * 18, cy + Math.sin(a1) * 18).e(cx, cy, 18, 18, a1, a0, true).z();
   }
-  R.part(P().circ(50, 48, 11), C.steelL, { d: 3 });
-  R.fill(P().circ(50, 48, 5), C.ink);
-  R.fill(P().rr(40, 72, 20, 10, 1), C.paper);
-  R.line(P().m(44, 77).l(56, 77), C.rust, 2);
+  R.part(f, rim, { d: 4, hw: 1.3 });
+  R.part(P().circ(cx, cy, 12), C.steelL, { d: 3.5, hw: 1 });
+  R.fill(P().circ(cx, cy, 4.6), C.ink);
+  R.line(P().m(cx, cy - 10).l(cx, cy - 6).m(cx + 8.6, cy + 5).l(cx + 5.2, cy + 3).m(cx - 8.6, cy + 5).l(cx - 5.2, cy + 3), C.ink, 1.5);
+  // label with the ship's number
+  R.part(P().rr(38, 67, 20, 13, 1.5), C.bone, { d: 2, hw: 0.7, out: false });
+  R.line(P().m(42, 71.5).l(54, 71.5).m(42, 75.5).l(50, 75.5), C.medred, 1.1);
 }};
 
-D.relay = { w: 100, h: 100, draw(R, W, H, o) {
+D.relay = { w: 96, h: 100, draw(R, W, H, o) {
   const col = tintOr(o.tint, C.copper);
-  for (const x of [24, 64]) {
-    R.part(P().rr(x, 5, 14, 21, 2), C.brass, { d: 3 });
-    R.part(P().rr(x - 3, 13, 20, 10, 2), C.steelD, { d: 2 });
+  for (const x of [20, 62]) {
+    R.part(P().rr(x, 1, 14, 18, 2.5), C.brass, { d: 3, hw: 1 });
+    if (R.lod > 30) R.line(P().m(x, 6).l(x + 14, 5).m(x, 9.5).l(x + 14, 8.5), OUTLINE, 0.8, { a: 0.5 });
+    R.part(P().rr(x - 4, 12, 22, 10, 2), C.steel, { d: 3, hw: 1 });
   }
-  R.part(P().rr(9, 21, 82, 72, 8), C.gunD, { d: 7 });
-  R.part(P().rr(14, 24, 72, 58, 6), col, { d: 3 });
-  for (const x of [24, 33, 42, 51]) R.part(P().rr(x, 36, 5, 32, 2), C.gunD, { d: 3 });
-  R.fill(P().rr(62, 35, 14, 24, 2), C.poly);
-  R.fill(P().circ(69, 43, 4), C.flare);
-  for (const x of [20, 80]) for (const y of [30, 76]) screw(R, x, y, 3);
+  R.part(P().rr(4, 19, 88, 78, 9), '#3f484a', { d: 9, hw: 1.4 });
+  const pl = R.part(P().rr(11, 26, 74, 60, 5), col, { d: 4, hw: 1.2, ao: 0.4 });
+  // scorched corner
+  R.fill(P().ell(82, 86, 40, 26, false, -0.5), '#1d120d', { a: 0.34, clip: pl });
+  R.fill(P().ell(88, 90, 28, 17, false, -0.5), '#120c09', { a: 0.5, clip: pl });
+  const sl = P();
+  for (let x = 20; x < 52; x += 9) sl.rr(x, 38, 5.4, 34, 2.7);
+  R.part(sl, '#1a2020', { d: 0, hl: 0.6, hw: 0.9, inset: true, line: false, out: false, grad: false });
+  R.part(P().rr(59, 37, 18, 18, 3), C.poly, { d: 2, hl: 0.5, inset: true, out: false });
+  R.fill(P().circ(68, 46, 8), C.flare, { a: 0.28 });
+  R.part(P().circ(68, 46, 5), C.flare, { d: 1.8, hw: 0.9, line: false, out: false });
+  R.part(P().rr(59, 63, 18, 7, 1.5), C.bone, { d: 1.5, hw: 0.7, out: false });
+  for (const x of [17, 79]) for (const y of [31.5, 80.5]) screw(R, x, y, 2.6, C.steelL);
 }};
 
 D.chart = { w: 166, h: 90, draw(R, W, H, o) {
-  R.part(P().rp([4, 13, 56, 3, 109, 13, 162, 3, 162, 77, 109, 87, 56, 77, 4, 87], 1), C.paper, { d: 4 });
-  R.fill(P().rp([9, 17, 54, 9, 104, 18, 126, 13, 98, 36, 102, 51, 70, 51, 49, 41, 38, 49, 9, 56], 2), tintOr(o.tint, C.teal));
-  R.fill(P().rp([56, 3, 109, 13, 109, 87, 56, 77], 1), C.ink, { a: 0.16 });
-  R.line(P().m(56, 5).l(56, 76).m(109, 14).l(109, 85), C.steelD, 1);
-  R.line(P().m(29, 62).l(42, 26).l(72, 38).l(92, 26).l(132, 38), C.rust, 3.5);
-  for (const [x, y] of [[29, 62], [132, 38]]) R.line(P().circ(x, y, 7), C.medred, 3);
-  R.line(P().m(121, 59).l(151, 53).m(121, 66).l(143, 62), C.steelD, 1.8);
+  const sea = tintOr(o.tint, '#7ba3a3');
+  const f = (x) => (x < 56 ? 13 - (x - 4) * 10 / 52 : x < 109 ? 3 + (x - 56) * 10 / 53 : 13 - (x - 109) * 10 / 53); // sheet folds at x = 56 and 109
+  const S = (p) => p.map((v, i) => (i % 2 ? v + f(p[i - 1]) : v));
+  for (const [a, b, k] of [[4, 56, 0], [56, 109, -0.17], [109, 162, 0.04]]) {
+    R.part(P().poly(S([a, 0, b, 0, b, 74, a, 74])), shade(C.paper, k), { d: 3 });
+    R.part(P().poly(S([Math.max(a, 9), 5, Math.min(b, 157), 5, Math.min(b, 157), 69, Math.max(a, 9), 69])), shade(sea, k), { d: 0, hl: 0, line: false, out: false });
+  }
+  // coast: the port top left, the refinery bottom right
+  const land = P().poly(S([9, 5, 45, 5, 47, 15, 37, 18, 40, 28, 27, 31, 22, 42, 9, 46])).poly(S([157, 30, 147, 32, 143, 42, 128, 44, 122, 55, 109, 58, 100, 69, 109, 69, 157, 69])).poly(S([72, 45, 80, 42, 86, 47, 78, 52]));
+  R.fill(land, shade(C.paper, -0.06));
+  R.line(land, '#3d5a5c', 0.9, { a: 0.75 });
+  if (R.lod > 30) R.line(P().pl(S([9, 54, 28, 49, 34, 37, 47, 33, 52, 5])).pl(S([90, 69, 109, 49, 118, 46, 124, 37, 138, 34, 143, 24, 157, 21])), '#3d5a5c', 0.7, { a: 0.4 });
+  // red pencil course
+  R.line(P().pl(S([41, 23, 56, 19, 70, 20, 90, 27, 109, 32, 131, 38])), '#c0392b', 2, { a: 0.95 });
+  R.line(P().circ(37, 23 + f(37), 5), '#c0392b', 1.6);
+  R.line(P().pl(S([129, 33, 139, 43])).pl(S([139, 33, 129, 43])), '#c0392b', 2);
+  R.fill(star(82, 62 + f(82), 10, 2.6), '#33474a', { a: 0.8 }); // compass rose
 }};
 
-D.prism = { w: 100, h: 96, draw(R, W, H, o) {
-  R.part(P().rp([5, 68, 37, 16, 63, 5, 95, 58, 66, 85, 34, 91], 3), tintOr(o.tint, C.amber), { d: 7 });
-  R.fill(P().rp([9, 68, 38, 20, 63, 82, 34, 87], 2), C.rust);
-  R.fill(P().rp([39, 18, 63, 7, 91, 58, 65, 80], 2), C.flare);
-  R.line(P().m(39, 18).l(66, 82).l(91, 58), C.bone, 2.5);
-  glint(R, P().rp([47, 18, 58, 13, 70, 37, 56, 43], 1), 0.65);
-  glint(R, P().rp([21, 60, 35, 34, 32, 54, 17, 69], 1), 0.4);
+D.prism = { w: 110, h: 92, draw(R, W, H, o) {
+  const br = tintOr(o.tint, C.brass);
+  R.glow(56, 42, 54, C.flare, 0.42);
+  // a thin white ray enters the glass, a warm spectrum fans out; both fade with the distance
+  R.fn((ctx) => {
+    for (const [c, x0, x1, pts] of [
+      [[255, 246, 230], 27, -3, [-3, 21.8, 27, 37.3, 27, 40.7, -3, 25.2]],
+      [[255, 208, 112], 74, 112, [74, 25, 112, 2, 112, 20]],
+      [[255, 140, 70], 74, 112, [74, 25, 112, 20, 112, 38]],
+      [[255, 74, 54], 74, 112, [74, 25, 112, 38, 112, 56]],
+    ]) {
+      const g = ctx.createLinearGradient(x0, 0, x1, 0);
+      g.addColorStop(0.6, css(c, 1)); g.addColorStop(1, css(c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); P().poly(pts).emit(ctx, 0, 0); ctx.fill();
+    }
+  });
+  // lamp bracket under the glass
+  R.part(P().rp([8, 70, 64, 79, 103, 60, 103, 73, 64, 92, 8, 82], 2), br, { d: 4, hw: 1.2 });
+  R.line(P().m(64, 79).l(64, 91), OUTLINE, 0.9, { a: 0.5 });
+  for (const [x, y] of [[18, 78], [52, 84], [84, 77]]) screw(R, x, y, 2.6, C.steelL);
+  // glass: lit side, dark front, the far edges seen through it
+  R.part(P().poly([38, 6, 71, 1, 100, 58, 64, 76]), '#ff5a45', { d: 5, hw: 1.3 });
+  const fr = R.part(P().poly([38, 6, 64, 76, 11, 68]), '#a63226', { d: 6, hw: 1.5 });
+  R.fill(P().poly([38, 6, 50, 38, 27, 58, 15, 63]), '#ff8a72', { a: 0.28, clip: fr });
+  R.line(P().m(38, 6).l(40, 53).l(11, 68).m(40, 53).l(64, 76), '#ffc9ba', 0.9, { a: 0.55, clip: fr });
+  R.fill(P().poly([48, 5, 58, 3.4, 89, 63.5, 79, 68.5]), '#ffffff', { a: 0.3 });
+  R.line(P().m(38, 6).l(64, 76).l(100, 58), '#ffe2d6', 1.3, { a: 0.9 });
+  R.line(P().m(24, 38).l(47, 33), '#ffffff', 2.2, { u: true, a: 0.75, clip: fr });
+  R.fill(star(71, 7, 8, 1.6), '#ffffff', { a: 0.95 });
 }};
 
 D.mallet = { w: 100, h: 100, draw(R, W, H, o) {
-  const wood = tintOr(o.tint, C.wood);
-  const T = () => P(-0.72, 50, 50);
-  R.part(T().rp([45, 34, 55, 34, 57, 104, 43, 104], [2, 2, 5, 5]), shade(wood, -0.18), { d: 4 });
-  R.line(T().m(46, 86).l(54, 86).m(46, 90).l(54, 90), C.leather, 2);
-  R.part(T().rr(16, 4, 68, 34, 6), wood, { d: 8 });
-  for (const x of [22, 72]) R.part(T().rr(x, 3, 7, 36, 2), C.steelD, { d: 3 });
-  R.line(T().m(34, 14).l(66, 14).m(34, 28).l(62, 28), shade(wood, -0.35), 1.4, { a: 0.6 });
+  const wood = tintOr(o.tint, C.wood), T = () => P(-Math.PI / 4, 42, 42);
+  // ash handle, wedged through the head; three notches and two
+  R.part(T().rr(37.5, 26, 9, 8, 1.5), shade(wood, 0.22), { d: 2 });
+  const hd = R.part(T().rp([37.5, 50, 46.5, 50, 48.5, 112, 35.5, 112], [1, 1, 5, 5]), shade(wood, 0.22), { d: 4, hw: 1.2 });
+  if (R.lod > 30) { const nt = T(); for (const y of [78, 82, 86, 93, 97]) nt.m(36, y).l(44, y); R.line(nt, OUTLINE, 1.2, { a: 0.6, clip: hd }); }
+  // long caulking head: thick waist, slotted arms, iron hoops
+  const b = R.part(T().rp([-6, 32, 23, 32, 29, 29, 55, 29, 61, 32, 90, 32, 90, 53, 61, 53, 55, 56, 29, 56, 23, 53, -6, 53], 2), wood, { d: 8, hw: 1.3 });
+  R.fill(T().rr(5, 40, 14, 3.6, 1.8).rr(65, 40, 14, 3.6, 1.8), '#21140c', { a: 0.85 });
+  if (R.lod > 30) R.line(T().m(30, 37).l(53, 36).m(31, 44).l(54, 44).m(66, 48).l(80, 48).m(4, 48).l(18, 48), shade(wood, -0.4), 0.8, { a: 0.55, clip: b });
+  for (const x of [-8, 82]) R.part(T().rr(x, 30, 10, 25, 2), C.steel, { d: 5, hw: 1.2, ao: 0.35 });
+  for (const x of [21, 58]) R.part(T().rr(x, 30.4, 5, 24.2, 1.2), C.steel, { d: 4, hw: 1, ao: 0.35 });
 }};
 
 D.axe = { w: 64, h: 132, draw(R, W, H, o) {
-  R.part(P().rp([28, 6, 37, 6, 39, 126, 27, 126], [3, 3, 6, 6]), C.wood, { d: 4 });
-  R.part(P().m(24, 14).l(41, 14).l(41, 44).l(24, 44).q(14, 52, 4, 58).q(-2, 32, 6, 4).q(14, 10, 24, 14).z(), tintOr(o.tint, C.steelL), { d: 5 });
-  R.line(P().m(8, 9).q(3, 32, 8, 53), C.bone, 2);
-  R.line(P().m(15, 24).l(23, 24).m(15, 32).l(23, 32), C.steelD, 1.6);
-  R.part(P().rp([30, 100, 36, 100, 48, 126, 40, 130], 2), C.medred, { d: 2 });
+  const sv = tintOr(o.tint, C.steelL);
+  R.part(P().m(31, 5).l(41, 5).c(42, 46, 39, 84, 45, 124).l(33, 126).c(29, 86, 32, 46, 31, 5).z(), '#6b3a2b', { d: 4, hw: 1.2 });
+  R.part(P().rr(30.5, 118, 16, 12, 4), sv, { d: 4, hw: 1.1 });
+  // silver head with a bright edge and the three cut lines of a launching axe
+  const hd = R.part(P().m(46, 12).l(49, 15).l(49, 38).l(46, 41).l(29, 41).q(19, 42, 8, 61).q(-4, 33, 7, 3).q(18, 13, 29, 12).z(), sv, { d: 7, hw: 1.5 });
+  R.fill(P().m(7, 3).q(-4, 33, 8, 61).l(13, 53).q(5, 33, 12, 7).z(), '#ffffff', { a: 0.5, clip: hd });
+  R.line(P().m(12, 7).q(5, 33, 13, 53), '#5d6c70', 0.9, { a: 0.7, clip: hd });
+  R.line(P().m(17, 19.5).l(29, 19.5).m(16, 26.5).l(29, 26.5).m(17, 33.5).l(29, 33.5), '#4f5e62', 1.3, { a: 0.85 });
+  R.part(P().circ(39, 26.5, 4.6), C.gold, { d: 1.8, hw: 0.9, out: false });
+  // red and white festival cord
+  R.tube(P().m(41, 52).c(58, 56, 47, 74, 54, 84), '#c23a2c', 3.6);
+  for (const i of [0, 1]) R.tube(P().m(30, 50.5 + i * 5).l(42.5, 47.5 + i * 5).m(30, 60.5 + i * 5).l(42.5, 57.5 + i * 5), i ? C.bone : '#c23a2c', 4.4, { cap: 'butt', line: !i });
+  R.part(P().rr(49, 82, 10, 6, 2), C.gold, { d: 1.6, hw: 0.8 });
+  const ts = R.part(P().rp([50, 87, 58, 87, 62, 106, 46, 106], [1, 1, 2, 2]), '#c23a2c', { d: 3, hw: 1 });
+  R.line(P().m(52, 90).l(50.5, 106).m(54, 90).l(54, 106).m(56, 90).l(57.8, 106), OUTLINE, 0.8, { a: 0.45, clip: ts });
+}};
+
+// Shipyard-era finds: medicine, plant hardware, dock paperwork.
+D.hemostat = { w: 100, h: 88, draw(R, W, H, o) {
+  const col = tintOr(o.tint, '#c8503c'), A = Math.PI, T = () => P(-0.26, 50, 44);
+  const arc = (sh, a, b, d0, d1) => sh.m(50 + 44 * Math.cos(a * A), 27 + 20 * Math.sin(a * A) + d0) // patch of the near band between two angles
+    .e(50, 27 + d0, 44, 20, a * A, b * A, true).l(50 + 44 * Math.cos(b * A), 27 + 20 * Math.sin(b * A) + d1).e(50, 27 + d1, 44, 20, b * A, a * A).z();
+  // webbing loop: inside of the far half, near band
+  R.part(crescent(50, 27, 44, 20, 32, T()), shade(col, -0.5), { d: 0, hw: 0.9, hl: 0.4 });
+  const bd = R.part(arc(T(), 1, 0, 0, 32), col, { d: 8, hw: 1.3 });
+  stitch(R, T().m(6, 31.5).e(50, 31.5, 44, 20, A, 0, true).m(6, 54.5).e(50, 54.5, 44, 20, A, 0, true), bd, 0.45);
+  // label to the right, clear of the count badge
+  R.part(arc(T(), 0.37, 0.1, 5, 26), C.bone, { d: 3, hw: 0.9, ao: 0.3, out: false });
+  R.part(P(-0.6, 84, 46).poly(crossPts(84, 46, 14, 5)), C.medred, { d: 1.2, hw: 0.7, line: false });
+  // base plate, windlass rod, clip
+  R.part(arc(T(), 0.86, 0.5, 3, 29), C.poly, { d: 4, ao: 0.4, out: false });
+  R.tube(P().m(9, 83).l(55, 33), C.steelL, 9);
+  R.part(P(-0.83, 38, 51).rr(32, 41, 11, 19, 3), C.rubber, { d: 3, hw: 0.9, ao: 0.4 });
+}};
+
+D.antidote = { w: 108, h: 100, draw(R, W, H, o) {
+  const col = tintOr(o.tint, '#589c8e'), T = () => P(0.5, 60, 50, 1, 5, 6);
+  // tilted so that the canister and the mouthpiece stay clear of the count badge; a dose of mist leaves to the left
+  R.glow(10, 48, 24, C.fog, 0.45);
+  R.fill(T().circ(7, 70, 3.4).circ(9, 60, 2.6).circ(-1, 64, 2.4).circ(0, 75, 2).circ(8, 80, 2), C.fog, { a: 0.95 });
+  R.part(T().rr(54, -8, 28, 50, [10, 10, 2, 2]), C.steelL, { d: 8, hw: 1.4 });
+  R.part(T().rect(54, 22, 28, 6), C.steelD, { d: 2, hw: 0.7, out: false });
+  // one-piece body, bone rim around the mouthpiece
+  R.part(T().rp([48, 31, 88, 31, 87, 86, 26, 86, 23, 59, 48, 55], [4, 4, 13, 3, 3, 7]), col, { d: 9, hw: 1.4 });
+  R.part(T().rp([17, 56, 27, 55, 30, 88, 20, 89], 3), C.bone, { d: 4, hw: 1.1 });
+  R.part(T().ell(19, 73, 3.8, 13, false, -0.1), '#17211f', { d: 0, hl: 0.55, inset: true, out: false });
+  R.part(T().rr(56, 40, 24, 24, 3), C.bone, { d: 3, hw: 0.9, ao: 0.25, out: false });
+  R.part(T().poly(crossPts(68, 52, 16, 5.6)), shade(col, -0.2), { d: 1.4, hw: 0.7, line: false });
+}};
+
+D.v_gauge = { w: 84, h: 100, draw(R, W, H, o) {
+  const br = tintOr(o.tint, C.brass), cx = 42, cy = 41, at = (t) => (0.75 + 1.5 * t) * Math.PI;
+  const stem = R.part(P().rr(34, 84, 16, 16, 2), shade(br, -0.14), { d: 4, hw: 1 });
+  const th = P(); for (let y = 88; y < 99; y += 3.4) th.m(33, y + 1).l(51, y - 1);
+  R.line(th, OUTLINE, 0.8, { a: 0.55, clip: stem });
+  const nut = R.part(P().rr(28, 74, 28, 12.5, 2), br, { d: 3, hw: 1 });
+  R.line(P().m(36, 74).l(36, 87).m(48, 74).l(48, 87), OUTLINE, 0.8, { a: 0.45, clip: nut });
+  R.part(P().circ(cx, cy, 40).circ(cx, cy, 31.5, true), br, { d: 8, hw: 1.5 });
+  const dial = R.part(P().circ(cx, cy, 31.5), '#ebe4cf', { d: 4, hw: 0.8, hl: 0.5, sh: 0.6, inset: true });
+  R.line(P().m(cx + 24 * Math.cos(at(0.76)), cy + 24 * Math.sin(at(0.76))).e(cx, cy, 24, 24, at(0.76), at(1)), C.medred, 6.5, { u: true, cap: 'butt' });
+  const tk = P();
+  for (let i = 0; i <= 10; i++) {
+    const a = at(i / 10), r0 = i % 5 ? 23.5 : 19.5;
+    tk.m(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0).l(cx + Math.cos(a) * 28, cy + Math.sin(a) * 28);
+  }
+  R.line(tk, '#2a2f2e', R.lod > 40 ? 1.1 : 0.9, { a: 0.9 });
+  R.fill(hand(cx, cy, at(0.62), 24, 5.5, 9), '#1d2322');
+  R.part(P().circ(cx, cy, 4.6), br, { d: 1.6, hw: 0.7, out: false });
+  glint(R, P().m(17, 34).q(21, 17, 38, 12.5).q(26, 20, 21, 38).z(), 0.5, dial);
+}};
+
+D.v_manifest = { w: 128, h: 80, draw(R, W, H, o) {
+  const col = tintOr(o.tint, '#34506a'), flat = { d: 0, hl: 0 }, T = () => P(-0.05, 64, 40);
+  R.part(T().rr(8, 12, 112, 64, 5), shade(col, -0.3), flat);
+  // index tabs, then the page block over them
+  for (const [y, c] of [[18, C.medred], [31, C.amber], [44, C.teal]]) R.part(T().rr(108, y, 19, 9.5, 2), c, flat);
+  R.fill(T().rect(109, 24.5, 17, 2.4).rect(109, 37.5, 17, 2.4).rect(109, 50.5, 17, 2.4), OUTLINE, { a: 0.3 });
+  R.part(T().rr(12, 13, 104, 59, 2), C.paper, { d: 5, hl: 0 });
+  R.line(T().m(14, 66).l(114, 66).m(14, 69).l(114, 69).m(112.5, 16).l(112.5, 63), '#3b3f3c', 0.7, { a: 0.4 });
+  // cover: spine with two brass bands, metal corners, ship label
+  R.part(T().rr(3, 3, 107, 60, [8, 4, 4, 8]), col, { d: 6, hw: 1.3 });
+  R.fill(T().rr(3, 3, 16, 60, [8, 0, 0, 8]), OUTLINE, { a: 0.22 });
+  R.line(T().m(19, 3.4).l(19, 62.6), OUTLINE, 0.9, { a: 0.6 });
+  R.line(T().m(3.6, 16).l(19, 16).m(3.6, 50).l(19, 50), C.brass, 1.6, { a: 0.9, cap: 'butt' });
+  R.part(T().poly([96, 3, 110, 3, 110, 17]).poly([96, 63, 110, 63, 110, 49]), C.brass, { d: 2, hw: 0.8, out: false });
+  R.part(T().rr(28, 14, 48, 32, 2), C.bone, { d: 3, hw: 0.9, ao: 0.25, out: false });
+  R.line(T().m(34, 38).l(70, 38), '#3b3f3c', 0.9, { a: 0.5 });
+  R.fill(T().poly([36, 26, 68, 26, 63, 34, 41, 34]).rect(47, 20, 9, 6).rect(58, 17, 3, 9), col);
+  R.part(T().rr(83, 0, 9, 77, 2), C.leather, { d: 3, hw: 0.9, ao: 0.35 });
+  R.part(T().rr(79, 25, 17, 15, 2.5).rr(83.5, 29, 8, 7, 1, true), C.brass, { d: 2.5, hw: 0.9, ao: 0.35 });
+}};
+
+D.v_catalyst = { w: 56, h: 118, draw(R, W, H, o) {
+  const pt = tintOr(o.tint, '#e9dfc0'), cx = 28;
+  R.glow(cx, 60, 52, '#ffd98a', 0.45);
+  // threaded necks: the core is screwed into a pipe
+  R.part(P().rr(21, 0, 14, 13, 2).rr(21, 106, 14, 12, 2), C.brass, { d: 4 });
+  R.line(P().m(21, 4).l(35, 4).m(21, 7.4).l(35, 7.4).m(21, 111).l(35, 111).m(21, 114.4).l(35, 114.4), OUTLINE, 0.8, { a: 0.55 });
+  // platinum honeycomb: dark cells, the amber depth of each shifted away from the light
+  R.part(P().rr(8, 26, 40, 68, 3), pt, { d: 6, hw: 1.3 });
+  const cells = (r, dx, dy) => {
+    const sh = P(0, 0, 0, 1, dx, dy);
+    for (let j = 0, y = 29.5; y < 95; j++, y += 9.97) for (let x = j % 2 ? cx - 17.25 : cx - 11.5; x < 47; x += 11.5) {
+      sh.poly([x, y - r, x + r * 0.866, y - r / 2, x + r * 0.866, y + r / 2, x, y + r, x - r * 0.866, y + r / 2, x - r * 0.866, y - r / 2]);
+    }
+    return sh;
+  };
+  R.fill(cells(4.7, 0, 0), '#3a1f0b');
+  R.fill(cells(3.7, 0.6, 0.8), '#a35c17');
+  // sight glass, cage bars, knurled caps, brass rings
+  glint(R, P().rr(13.5, 28, 3.6, 62, 1.8), 0.34);
+  R.part(P().rr(3.5, 24, 8, 72, 2).rr(44.5, 24, 8, 72, 2), C.steel, { d: 2.6, hw: 1, ao: 0.4 });
+  const cp = R.part(P().rr(2, 11, 52, 18, 4).rr(2, 90, 52, 18, 4), '#76817f', { d: 5, hw: 1.3 });
+  if (R.lod > 30) { const kn = P(); for (let x = 8; x < 52; x += 5) kn.m(x, 14).l(x, 26).m(x, 93).l(x, 105); R.line(kn, OUTLINE, 0.9, { a: 0.35, clip: cp }); }
+  R.part(P().rect(2, 25, 52, 5).rect(2, 88, 52, 5), C.brass, { d: 1.6, hw: 0.8, out: false });
+  if (R.lod > 30) R.fill(star(37, 40, 8, 1.6), '#ffffff', { a: 0.95 });
+}};
+
+D.v_flarebox = { w: 148, h: 74, draw(R, W, H, o) {
+  const col = tintOr(o.tint, '#59644c');
+  R.part(P().rp([13, 1, 135, 1, 142, 27, 6, 27], [6, 6, 1, 1]), shade(col, -0.12), { d: 3 });
+  R.part(P().rp([20, 5, 128, 5, 133, 24, 15, 24], 2), shade(col, -0.38), { d: 3, inset: true, hl: 0.5, out: false });
+  // fire placard to the right, clear of the name label
+  R.line(P().m(32, 11.5).l(64, 11.5).m(32, 17).l(54, 17), C.bone, 1.8, { a: 0.5 });
+  R.part(P().poly([106, 4.5, 117, 14.5, 106, 24.5, 95, 14.5]), C.flare, { d: 2, hw: 0.8, out: false });
+  R.fill(P().m(106.8, 7.6).q(107.2, 10.8, 109.2, 12.8).q(111.6, 15.6, 109.6, 18.4).q(108, 20.4, 105.8, 20.4).q(103.2, 20.4, 102.2, 18).q(101.2, 15.4, 103, 13).q(103.6, 14.4, 104.6, 14.6).q(104.2, 11, 106.8, 7.6).z(), C.bone);
+  R.part(P().rp([5, 25, 143, 25, 147, 62, 1, 62], 2), '#222928', { d: 4, inset: true });
+  // three hand flares: dark grip, red tube with a paper band, striker cap; one shading pass for all of them
+  const tube = P(), grip = P(), band = P(), cap = P(), lo = P(), hi = P();
+  for (const [x, y, r] of [[14, 32.6, 5.6], [18, 44.6, 5.8], [11, 56.6, 6]]) {
+    tube.rr(x + 20, y - r, 90, 2 * r, 1); grip.rr(x, y - r, 24, 2 * r, 2.6); band.rect(x + 40, y - r, 15, 2 * r); cap.rr(x + 106, y - r * 1.1, 13, r * 2.2, 2.8);
+    lo.rr(x + 1, y + r * 0.25, 117, r * 0.8, r * 0.4); hi.rr(x + 2, y - r * 0.72, 115, r * 0.3, r * 0.15);
+  }
+  const flat = { d: 0, hl: 0 };
+  R.part(tube, '#c93f2f', { d: 0, hl: 0, ao: 0.4 }); R.part(band, C.bone, flat); R.part(grip, '#2c3132', flat); R.part(cap, C.tan, flat);
+  R.fill(lo, OUTLINE, { a: 0.36 });
+  R.fill(hi, '#ffffff', { a: 0.34 });
+  R.part(P().rp([0, 60, 148, 60, 144, 74, 4, 74], [2, 2, 5, 5]), col, { d: 4, hw: 1.2, ao: 0.35 });
+  R.part(P().rr(24, 57, 14, 12, 2).rr(110, 57, 14, 12, 2), C.steel, { d: 2.5, hw: 0.8, ao: 0.35 });
+}};
+
+D.j_valve = { w: 100, h: 100, draw(R, W, H, o) {
+  const br = tintOr(o.tint, C.brass), wh = '#a8402e';
+  R.part(P().rr(14, 66, 72, 22, 3), shade(br, -0.08), { d: 7 });
+  for (const x of [1, 79]) {
+    const nt = R.part(P().rr(x, 59, 20, 36, 3), br, { d: 6, hw: 1.2 });
+    R.line(P().m(x, 69).l(x + 20, 69).m(x, 85).l(x + 20, 85), OUTLINE, 0.9, { a: 0.45, clip: nt });
+  }
+  R.part(P().rp([36, 50, 64, 50, 74, 68, 70, 94, 50, 99, 30, 94, 26, 68], [3, 3, 8, 8, 14, 8, 8]), br, { d: 9, hw: 1.3 });
+  R.part(P().rr(37, 42, 26, 12, 2.5), shade(br, 0.06), { d: 3, hw: 1 });
+  R.part(P().rr(46, 22, 8, 22, 1.5), C.steelL, { d: 2.5, hw: 0.9 });
+  R.tube(P().ell(50, 21, 38, 16), wh, 8);
+  R.tube(P().m(50, 21).l(18, 13).m(50, 21).l(82, 13).m(50, 21).l(50, 36), wh, 5);
+  R.part(P().ell(50, 19, 9, 6), br, { d: 2.5, hw: 0.9 });
+}};
+
+D.j_filter = { w: 100, h: 92, draw(R, W, H, o) {
+  const col = tintOr(o.tint, '#66724f'), T = () => P(-0.2, 50, 46);
+  const nk = R.part(T().m(72, 30).l(92, 30).e(92, 46, 6, 16, -Math.PI / 2, Math.PI / 2).l(72, 62).z(), C.steelD, { d: 5, hw: 1 });
+  const tl = T(); for (let x = 80; x < 94; x += 4.5) tl.m(x, 30).e(x, 46, 6, 16, -Math.PI / 2, Math.PI / 2);
+  R.line(tl, OUTLINE, 0.9, { a: 0.6, clip: nk });
+  const bd = R.part(T().m(34, 7).l(58, 7).e(58, 46, 27, 39, -Math.PI / 2, Math.PI / 2).l(34, 85).z(), col, { d: 9, hw: 1.3 });
+  R.line(T().m(50, 7).e(50, 46, 27, 39, -Math.PI / 2, Math.PI / 2), C.bone, 5, { u: true, a: 0.85, clip: bd });
+  R.part(T().ell(34, 46, 28, 39), shade(col, 0.1), { d: 3, hw: 1.3 });
+  R.part(T().ell(34, 46, 22.5, 32.5), shade(col, -0.18), { d: 3, hl: 0.5, inset: true, out: false });
+  const ho = T().ell(34, 46, 3, 4.4);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; ho.ell(34 + Math.cos(a) * 8.8, 46 + Math.sin(a) * 12.8, 2.8, 4.1); }
+  for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; ho.ell(34 + Math.cos(a) * 17, 46 + Math.sin(a) * 24.8, 2.5, 3.8); }
+  R.fill(ho, '#10191a', { a: 0.95 });
 }};
 
 D.tape = { w: 100, h: 80, draw(R, W, H, o) {
