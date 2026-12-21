@@ -1572,7 +1572,17 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0 };
+const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null };
+
+/** Start an ambient bed that was requested while the context could not run (no user gesture yet, or hidden). */
+function startPendingAmbient() {
+  try {
+    if (!_eng || !_pend.amb || _eng.ctx.state !== 'running') return;
+    const kind = _pend.amb;
+    _pend.amb = null;
+    _eng.startAmbient(kind);
+  } catch (e) { warn(e); }
+}
 
 function installGestureHooks() {
   if (typeof window === 'undefined' || !window.addEventListener) return;
@@ -1621,6 +1631,7 @@ export const Audio = {
       _eng.setListener(_pend.lx, _pend.ly);
       if (_pend.muffle) _eng.setMuffle(_pend.muffle);
       const eng = _eng;
+      try { ctx.addEventListener('statechange', startPendingAmbient); } catch (e) { /* old Safari: covered by unlock() */ }
       setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 0);
       setTimeout(() => { eng.startBake().catch(warn); }, 400);
       installGestureHooks();
@@ -1634,7 +1645,7 @@ export const Audio = {
       const e = live();
       if (!e) return;
       const c = e.ctx;
-      if (c.state !== 'running') { const p = c.resume(); if (p && p.catch) p.catch(() => {}); }
+      if (c.state !== 'running') { const p = c.resume(); if (p && p.then) p.then(startPendingAmbient, () => {}); }
       if (!_unlocked || c.state !== 'running') {
         const s = c.createBufferSource();
         s.buffer = c.createBuffer(1, 1, 22050);
@@ -1673,12 +1684,19 @@ export const Audio = {
 
   /** Start the ambient bed: 'port' (raid harbour) or 'hub' (safehouse). Same kind again is a no-op. */
   startAmbient(kind) {
-    try { const e = live(); if (e) e.startAmbient(kind); } catch (e) { warn(e); }
+    try {
+      const e = live();
+      if (!e) return;
+      // Sources started on a context that is not running yet only log autoplay warnings: start the bed once it runs.
+      if (e.ctx.state !== 'running') { _pend.amb = kind; return; }
+      _pend.amb = null;
+      e.startAmbient(kind);
+    } catch (e) { warn(e); }
   },
 
   /** Fade the ambient bed out. */
   stopAmbient() {
-    try { if (_eng) _eng.stopAmbient(); } catch (e) { warn(e); }
+    try { _pend.amb = null; if (_eng) _eng.stopAmbient(); } catch (e) { warn(e); }
   },
 
   /** Heartbeat loop: 0 = off, 1 = fast and loud (rate 62→140 bpm, volume scales with i). */

@@ -1,0 +1,187 @@
+// Save sync end-to-end: a fake claude.ai `db` shared by several browser contexts ("devices").
+// Usage: node tests/sync.e2e.mjs [--port=8781]   (PASS/FAIL per check; exit 1 on failure)
+// Covers: empty cloud upload, starter never uploaded, settings-only changes never beat cloud progress,
+// a late cloud answer before deploy, live follow between devices, no swap under a running raid,
+// the conflict dialog (both choices), and two tabs sharing localStorage.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = Number((process.argv.find((a) => a.startsWith('--port=')) || '--port=8781').split('=')[1]);
+const ORIGIN = `http://localhost:${PORT}`;
+const DOC = 'data/users/u1/save';
+let fails = 0;
+const check = (ok, name, info = '') => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (info ? '  ' + info : '')); };
+
+const server = spawn(process.execPath, [path.join(root, 'tools/serve.mjs'), String(PORT)], { cwd: root, stdio: 'ignore' });
+process.on('exit', () => { try { server.kill(); } catch (e) { /* gone */ } });
+process.on('uncaughtException', (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n')[0] : e)); process.exit(1); });
+process.on('unhandledRejection', (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n')[0] : e)); process.exit(1); });
+const up = async () => { try { return (await fetch(ORIGIN + '/index.html')).ok; } catch (e) { return false; } };
+for (let i = 0; i < 50 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
+
+const INIT = `(() => {
+  const snap = (r, fromCache) => ({ exists: r != null, data: () => (r == null ? undefined : JSON.parse(r)), metadata: { fromCache: !!fromCache } });
+  const subs = [];
+  window.__fakePush = async (path) => { const r = await window.__fakeDb('get', path); for (const s of subs) if (s.live && s.path === path) s.cb(snap(r, false)); };
+  const db = { doc(path) { return {
+    async get() { const r = await window.__fakeDb('get', path); return snap(r, false); },
+    async set(data) { await window.__fakeDb('set', path, JSON.stringify(data)); },
+    onSnapshot(cb) { const s = { cb, path, live: true }; subs.push(s);
+      (async () => { const cfg = await window.__fakeDb('cfg'); const r0 = await window.__fakeDb('get', path); cb(snap(r0, true));
+        await new Promise((r) => setTimeout(r, cfg.delay)); const r = await window.__fakeDb('get', path); if (s.live) cb(snap(r, false)); })();
+      return () => { s.live = false; }; },
+  }; } };
+  window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
+})();`;
+
+const browser = await chromium.launch();
+const pages = [];
+const store = { docs: new Map(), sets: [], cfg: { delay: 300 } };
+const resetStore = (delay = 300) => { store.docs.clear(); store.sets.length = 0; store.cfg.delay = delay; };
+
+async function device(label, prof, { live = true, ctx = null } = {}) {
+  const opts = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 };
+  if (!ctx) {
+    const state = prof ? { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: 'fogline.profile.v1', value: JSON.stringify(prof) }] }] } : undefined;
+    ctx = await browser.newContext(state ? { ...opts, storageState: state } : opts);
+    await ctx.exposeBinding('__fakeDb', (src, op, p, data) => {
+      if (op === 'cfg') return store.cfg;
+      if (op === 'get') return store.docs.has(p) ? store.docs.get(p) : null;
+      if (op === 'set') {
+        store.docs.set(p, data); store.sets.push(label);
+        for (const pg of pages) if (pg._label !== label && pg._live && !pg.isClosed()) setTimeout(() => pg.evaluate((q) => window.__fakePush && window.__fakePush(q), p).catch(() => {}), 60);
+        return true;
+      }
+      return null;
+    });
+    await ctx.addInitScript(INIT);
+  }
+  const page = await ctx.newPage();
+  page._label = label; page._live = live; page._errors = [];
+  page.on('pageerror', (e) => page._errors.push(e.message));
+  await page.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__fogBooted === true, null, { timeout: 10000 });
+  pages.push(page);
+  return page;
+}
+const settle = (page) => page.waitForFunction(() => window.__fog.G.cloud.status !== 'connecting', null, { timeout: 15000 }).then(() => page.waitForTimeout(1600));
+const prof = (page) => page.evaluate(() => { const p = window.__fog.G.profile; return { credits: p.credits, raids: p.stats.raids, xp: p.xp, cloud: window.__fog.G.cloud.status }; });
+const cloud = () => { const d = store.docs.get(DOC); if (!d) return null; const p = JSON.parse(JSON.parse(d).json); return { credits: p.credits, raids: p.stats.raids, xp: p.xp }; };
+const modalText = (page) => page.evaluate(() => { const m = document.getElementById('modal'); return m.classList.contains('on') ? m.textContent : ''; });
+const closeAll = async () => { for (const p of pages.splice(0)) await p.context().close().catch(() => {}); };
+const tapText = async (page, sel, text) => { const l = page.locator(sel, { hasText: text }).first(); await l.waitFor({ state: 'visible', timeout: 5000 }); await l.click(); };
+async function deployAndExtract(page) {
+  await page.evaluate(() => { window.__fog.App.startRaid(); }); // do not await: it waits for dialogs
+  for (let i = 0; i < 6; i++) { // confirm dialogs (another device mid-raid, kit warnings)
+    await page.waitForTimeout(400);
+    if (await page.evaluate(() => window.__fog.G.screen === 'raid')) break;
+    if (await page.evaluate(() => document.getElementById('modal').classList.contains('on'))) await page.locator('#modal .btn.primary').first().click();
+  }
+  await page.waitForFunction(() => window.__fog.G.screen === 'raid', null, { timeout: 12000 });
+  await page.evaluate(() => { const f = window.__fog; f.god(true); f.give('v_goldbar', 1); f.step(60 * 130, 1 / 60); f.extract(); });
+  await page.waitForFunction(() => window.__fog.G.screen === 'result', null, { timeout: 10000 });
+  await page.waitForTimeout(1500);
+}
+
+// A progressed profile, saved by an older client (no version stamps)
+const maker = await device('maker', null);
+const PROG = await maker.evaluate(() => { const p = JSON.parse(JSON.stringify(window.__fog.G.profile)); p.credits = 60109; p.xp = 5559; p.level = 4; p.stats.raids = 8; p.flags.tutorial = false; delete p.rev; delete p.wid; delete p.sync; p.savedAt = Date.now() - 60e3; return p; });
+await closeAll();
+const legacyDoc = (p) => JSON.stringify({ v: 1, savedAt: p.savedAt, json: JSON.stringify(p) });
+const variant = (over) => { const p = JSON.parse(JSON.stringify(PROG)); Object.assign(p, over); return p; };
+
+// 1. empty cloud: local progress is uploaded; an untouched starter device uploads nothing
+resetStore();
+let a = await device('A', PROG); await settle(a);
+check(cloud() && cloud().raids === 8, 'empty cloud receives local progress', JSON.stringify(cloud()));
+await closeAll(); resetStore();
+let b = await device('B', null); await settle(b);
+check(cloud() === null, 'starter profile is never uploaded', 'writes ' + JSON.stringify(store.sets));
+await closeAll();
+
+// 2. new device touches settings before the cloud answers: the cloud progress still wins
+resetStore(3000); store.docs.set(DOC, legacyDoc(PROG));
+b = await device('B', null);
+await b.evaluate(() => { window.__fog.G.profile.settings.vol = 0.3; window.__fog.App.save(); });
+await settle(b);
+check((await prof(b)).raids === 8 && cloud().raids === 8, 'settings-only change does not beat cloud progress', JSON.stringify(await prof(b)));
+await closeAll();
+
+// 3. the cloud answers late: deploy waits for it, the newer cloud copy is used and never overwritten
+resetStore(5000); store.docs.set(DOC, legacyDoc(variant({ credits: 999999, savedAt: Date.now() })));
+a = await device('A', PROG);
+await deployAndExtract(a);
+check(cloud().credits >= 999999 && (await prof(a)).credits >= 999999, 'late cloud answer is adopted before the raid', JSON.stringify(cloud()));
+await closeAll();
+
+// 4. two devices with live listeners follow each other without dialogs
+resetStore(); store.docs.set(DOC, legacyDoc(PROG));
+a = await device('A', PROG); b = await device('B', PROG); await settle(a); await settle(b);
+await deployAndExtract(a);
+await b.waitForTimeout(1200);
+check((await prof(b)).raids === 9 && !(await modalText(b)), 'idle device follows the other device\'s raid', JSON.stringify(await prof(b)));
+await b.evaluate(() => { window.__fog.G.profile.credits += 220; window.__fog.App.save(); });
+await a.evaluate(() => window.__fog.App.show('hub'));
+await a.waitForTimeout(2500);
+check((await prof(a)).credits === (await prof(b)).credits && cloud().credits === (await prof(b)).credits, 'and back', JSON.stringify([await prof(a), cloud()]));
+await closeAll();
+
+// 5. a save arriving during a raid never swaps the running profile; afterwards the player chooses
+resetStore(); store.docs.set(DOC, legacyDoc(PROG));
+a = await device('A', PROG); b = await device('B', PROG); await settle(a); await settle(b);
+await b.evaluate(() => { window.__fog.App.startRaid(); });
+await b.waitForFunction(() => window.__fog.G.screen === 'raid', null, { timeout: 12000 });
+for (let i = 0; i < 60 && !store.sets.includes('B'); i++) await new Promise((r) => setTimeout(r, 100)); // B's raid-start save is up
+await a.waitForTimeout(300);
+await deployAndExtract(a); // asks "another device is mid-raid", then plays on
+await b.waitForTimeout(1200);
+check(await b.evaluate(() => !!window.__fog.G.raid && window.__fog.G.profile.stats.raids === 9 && window.__fog.G.profile.xp === 5559), 'running raid keeps its own profile');
+await b.evaluate(() => { const f = window.__fog; f.god(true); f.step(60 * 20, 1 / 60); f.extract(); });
+await b.waitForFunction(() => window.__fog.G.screen === 'result', null, { timeout: 10000 });
+await b.waitForTimeout(1500);
+await b.evaluate(() => window.__fog.App.show('hub'));
+await b.waitForTimeout(2600);
+check(/セーブデータが2つあります/.test(await modalText(b)), 'conflict dialog after the raid', (await modalText(b)).slice(0, 60));
+const before = cloud();
+await tapText(b, '#modal .dlg-row button', 'この端末のデータ');
+await b.waitForTimeout(2500);
+check(cloud().xp === (await prof(b)).xp && cloud().xp !== before.xp && (await prof(a)).xp === cloud().xp, 'choosing this device overwrites the cloud; the other device follows', JSON.stringify([before, cloud(), await prof(a)]));
+await closeAll();
+
+// 6. a stale device (listener asleep) asks instead of overwriting; choosing the cloud adopts it
+resetStore(); store.docs.set(DOC, legacyDoc(PROG));
+a = await device('A', PROG); b = await device('B', PROG, { live: false }); await settle(a); await settle(b);
+await deployAndExtract(a);
+const aCloud = cloud();
+await b.evaluate(() => { window.__fog.G.profile.credits += 220; window.__fog.App.save(); });
+await b.waitForTimeout(3000);
+check(/セーブデータが2つあります/.test(await modalText(b)) && JSON.stringify(cloud()) === JSON.stringify(aCloud), 'stale device asks before overwriting', JSON.stringify(cloud()));
+await tapText(b, '#modal .dlg-row button', 'クラウドのデータ');
+await b.waitForTimeout(1500);
+check(JSON.stringify(await prof(b)).includes('"raids":9') && JSON.stringify(cloud()) === JSON.stringify(aCloud), 'choosing the cloud adopts it', JSON.stringify(await prof(b)));
+await closeAll();
+
+// 7. two tabs (shared localStorage, no cloud): a background tab never clobbers the other tab's raid
+{
+  const opts = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 };
+  const ctx = await browser.newContext({ ...opts, storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: 'fogline.profile.v1', value: JSON.stringify(PROG) }] }] } });
+  const open = async () => { const p = await ctx.newPage(); await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' }); await p.waitForFunction(() => window.__fogBooted === true); return p; };
+  const t1 = await open(), t2 = await open();
+  await deployAndExtract(t1);
+  await t2.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await t2.waitForTimeout(300);
+  const t3 = await open();
+  check((await t3.evaluate(() => window.__fog.G.profile.stats.raids)) === 9, 'a hidden stale tab does not overwrite the newer save');
+  await ctx.close();
+}
+
+const errs = pages.flatMap((p) => p._errors);
+check(!errs.length, 'no page errors', errs.join(' | '));
+await browser.close();
+server.kill();
+console.log(fails ? `\nSYNC FAILED (${fails})` : '\nSYNC PASSED');
+process.exit(fails ? 1 : 0);

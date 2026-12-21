@@ -3,7 +3,7 @@ import { G } from './core/state.js';
 import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
-import { loadLocal, save, flush, initCloud, resetLocal } from './core/save.js';
+import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady } from './core/save.js';
 import { newProfile, migrate, recoverInterruptedRaid, beginRaid, applyRaidResult, deployWarning, giveItems } from './game/profile.js';
 import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
@@ -19,9 +19,10 @@ import { Screens } from './ui/screens.js';
 import { initDialogs, toast, confirmDialog, modal, modalOpen } from './ui/dialog.js';
 import { initPresent, present, presentBegin } from './raid/present.js';
 import { Coach } from './ui/coach.js';
-import { esc, fmtTime } from './core/util.js';
+import { esc, fmt, fmtTime } from './core/util.js';
+import { ECON } from './config.js';
 
-const VERSION = 'ALPHA 0.1';
+const VERSION = 'ALPHA 0.3';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +34,7 @@ let inputOn = false;       // last value passed to Input.enable
 let audioUnlocked = false;
 let ending = false;        // raid_end received, waiting to show the result screen
 let errCount = 0;
+let syncCheck = 0;         // last time a waiting cloud copy was re-checked (outside raids)
 const fps = { el: null, acc: 0, n: 0, t: 0 };
 
 /** Run fn, report (not rethrow) errors so one broken module cannot stop the game loop. */
@@ -121,9 +123,20 @@ async function startRaid(opts = {}) {
   const p = G.profile;
   if (!p || G.raid || ending) return false;
   if (!opts.skipChecks) {
-    const warn = safe(() => deployWarning(p), 'deployWarning');
+    // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
+    if (G.cloud.status === 'connecting') { toast('クラウドと同期しています…', 'info', 2000); await waitCloudSettled(10000); }
+    if (hasPending()) safe(() => resolvePending(), 'sync'); // swaps in a newer copy, or asks when both changed
+    if (pendingState() === 'raid') {
+      if (!(await confirmDialog('別の端末でレイドが進行中です。\nこの端末で出撃すると、あちらのレイド結果とは別の進行になります（あとでどちらかを選びます）。', '出撃する', 'やめる'))) return false;
+      keepLocal();
+    }
+    if (hasPending()) return false;
+    if (G.cloud.status !== 'off' && !isCloudReady() &&
+      !(await confirmDialog('クラウドに接続できません。\nこのまま出撃すると進行はこの端末に保存され、つながったときに同期します。', 'このまま出撃', 'やめる'))) return false;
+    if (G.raid || ending) return false;
+    const warn = safe(() => deployWarning(G.profile), 'deployWarning');
     if (warn && !(await confirmDialog(warn + '\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
-    if (G.cloud.status === 'connecting') { toast('クラウドと同期しています…', 'info', 1500); await waitCloudSettled(4000); }
+    if (G.raid || ending || hasPending()) return false;
   }
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
@@ -145,6 +158,8 @@ async function startRaid(opts = {}) {
     toast('レイドの準備に失敗しました', 'bad', 5000);
     return false;
   }
+  // a player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it)
+  raid.aiSkill = ((prof.stats && prof.stats.raids) | 0) <= 3 ? 0.75 : 1;
   G.raid = raid;
   paused = false;
   ending = false;
@@ -162,8 +177,9 @@ async function startRaid(opts = {}) {
 
 async function abandonRaid() {
   const raid = G.raid;
-  if (!raid || raid.state !== 'play') return;
+  if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
   const ok = await confirmDialog('レイドを放棄しますか？\n持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。', '放棄する', '続ける');
+  if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
   closePause(true);
   raid.end('mia');
@@ -187,11 +203,13 @@ function onRaidEnd({ state, result }) {
   safe(() => FX.setCollider(null), 'fx');
   safe(() => InvUI.close(), 'invui.close');
   if (HUD.mapOpen && safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(G.raid), 'hud.map');
+  if (paused || modalOpen()) closePause(); // a pause menu must not survive into the result screen or the next raid
   setInput(false);
   const delay = state === 'extracted' ? 1100 : 400;
   setTimeout(() => {
     safe(() => HUD.end(), 'hud.end');
     safe(() => Render.end(), 'render.end');
+    if (InvUI.end) safe(() => InvUI.end(), 'invui.end');
     if (hudHidden) { hudHidden = false; const h = document.getElementById('hud'); if (h) h.style.visibility = ''; }
     G.raid = null;
     ending = false;
@@ -250,7 +268,10 @@ function frame(now) {
   try {
     const raid = G.raid;
     if (G.screen === 'raid' && raid) raidFrame(raid, dt);
-    else Screens.tick(dt);
+    else {
+      Screens.tick(dt);
+      if ((G.screen === 'hub' || G.screen === 'title') && now - syncCheck > 2000) { syncCheck = now; resolvePending(); }
+    }
   } catch (e) { reportError(e, 'frame'); }
   if (fps.el && !fps.el.hidden) {
     fps.acc += dt; fps.n++;
@@ -270,8 +291,9 @@ function raidFrame(raid, dt) {
     if (paused) closePause(); else if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid)); else if (safe(() => InvUI.isOpen())) toggleInventory(raid); else openPause();
   }
   if (playing && !paused) {
-    if (Input.pressed('inventory')) toggleInventory(raid);
-    if (Input.pressed('map')) safe(() => HUD.toggleMap(raid), 'hud.map');
+    // inventory and full map never stack (the map would open invisibly under the inventory)
+    if (Input.pressed('inventory')) { if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid), 'hud.map'); toggleInventory(raid); }
+    if (Input.pressed('map')) { if (safe(() => InvUI.isOpen())) toggleInventory(raid); safe(() => HUD.toggleMap(raid), 'hud.map'); }
   }
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
@@ -292,15 +314,52 @@ function raidFrame(raid, dt) {
 }
 
 // ------------------------------------------------------------------ cloud
-function onCloudNewer(cloudProfile) {
-  if (G.raid) return false; // never swap the profile under a running raid
-  const p = migrate(cloudProfile);
-  recoverInterruptedRaid(p);
+/** A profile worth keeping: raids played, XP, credits changed, or a deliberate reset. Settings alone are not. */
+function hasProgress(p) {
+  if (!p || typeof p !== 'object') return false;
+  if (p.resetAt) return true;
+  const raids = (p.stats && p.stats.raids) | 0;
+  return raids > 0 || (p.xp | 0) > 0 || (p.credits != null && p.credits !== ECON.startCredits);
+}
+
+/** The profile may be swapped only in the hub/title with no dialog open (never under a running raid). */
+const canAdopt = () => !G.raid && !ending && G.screen !== 'raid' && !modalOpen();
+
+/** Install a save from the cloud or another tab. Returns true when it changed (and must be saved again). */
+function adoptProfile(prof, from) {
+  const p = migrate(prof);
+  const recovered = from === 'cloud' ? !!recoverInterruptedRaid(p) : false;
   G.profile = p;
   applySettings();
   safe(() => Screens.refresh(), 'screens.refresh');
-  toast('クラウドのセーブデータを読み込みました', 'good');
-  return true;
+  toast(from === 'tab' ? '別のタブで進めたデータを読み込みました' : 'クラウドのセーブデータを読み込みました', 'good');
+  return recovered;
+}
+
+function saveLine(p) {
+  const d = new Date(p.savedAt || 0);
+  const when = p.savedAt ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '—';
+  return 'Lv ' + (p.level || 1) + '（' + fmt(p.xp || 0) + ' XP）・' + fmt(p.credits || 0) + ' CR・出撃 ' + ((p.stats && p.stats.raids) | 0) + ' 回' +
+    (p.inRaid ? '・レイド中' : '') + '（' + when + ' 保存）';
+}
+
+/** Both this device and the cloud changed since they last agreed: the player keeps one. null = ask later. */
+function askConflict(local, remote) {
+  if (modalOpen()) return Promise.resolve(null);
+  const score = (p) => ((p.xp | 0) + ((p.stats && p.stats.raids) | 0) * 50);
+  const preferRemote = score(remote) > score(local);
+  const html = '<div class="dlg-sync"><h2 class="dlg-title">セーブデータが2つあります</h2>' +
+    '<p class="dlg-note">別の端末（またはタブ）でも遊んだため、進行が分かれました。使う方を選んでください。選ばなかった方は消えます。</p>' +
+    '<p class="dlg-sub">この端末：' + esc(saveLine(local)) + '</p>' +
+    '<p class="dlg-sub">クラウド：' + esc(saveLine(remote)) + '</p></div>';
+  return new Promise((resolve) => {
+    let done = false;
+    const iv = setInterval(() => { if (!done && !document.querySelector('#modal .dlg-sync')) { done = true; clearInterval(iv); resolve(null); } }, 500);
+    modal(html, [
+      { label: 'この端末のデータ', value: 'local', primary: !preferRemote },
+      { label: 'クラウドのデータ', value: 'remote', primary: preferRemote },
+    ]).then((v) => { if (done) return; done = true; clearInterval(iv); resolve(v === 'local' || v === 'remote' ? v : null); });
+  });
 }
 
 // ------------------------------------------------------------------ dev helpers (QA automation)
@@ -336,7 +395,7 @@ function wireApp() {
   Object.assign(App, {
     startRaid: (o) => startRaid(o),
     abandonRaid: () => abandonRaid(),
-    save: () => { if (G.profile) { G.profile.fresh = false; save(G.profile); } },
+    save: () => { if (G.profile) save(G.profile); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),
@@ -346,10 +405,16 @@ function wireApp() {
     resetSave: async () => {
       const ok = await confirmDialog('セーブデータを初期化しますか？\n所持品・クレジット・進行状況がすべて消え、最初からになります。', '初期化する', 'やめる');
       if (!ok) return false;
+      const old = G.profile;
       resetLocal();
-      G.profile = newProfile();
-      G.profile.fresh = false; // a deliberate reset must also replace the cloud copy
-      save(G.profile);
+      const np = newProfile();
+      // a deliberate reset is a new version of the same save: it replaces the cloud copy and other devices follow it
+      np.rev = (old && old.rev) | 0;
+      np.sync = old && old.sync;
+      np.resetAt = Date.now();
+      np.fresh = false;
+      G.profile = np;
+      save(np);
       applySettings();
       show('hub');
       toast('セーブデータを初期化しました', 'info');
@@ -411,6 +476,7 @@ function boot(hotData) {
   try { p = (hotData && hotData.profile) || loadLocal(); } catch (e) { p = null; }
   p = p ? migrate(p) : newProfile();
   G.profile = p;
+  attach(p);
   const recovered = recoverInterruptedRaid(p);
   if (recovered) save(p);
   Hot.snapshot(() => ({ profile: G.profile }));
@@ -430,12 +496,12 @@ function boot(hotData) {
   const b = $('boot');
   if (b) b.remove();
   window.__fogBooted = true;
-  window.__fog = devHandle();
+  if (G.dev) window.__fog = devHandle(); // QA hooks only with ?dev
 
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
   if (recovered) setTimeout(() => toast('前回のレイドは中断されました。出撃前の装備に戻しています。', 'warn', 4500), 600);
-  initCloud(onCloudNewer).then(() => safe(() => Screens.refresh(), 'screens.refresh'));
+  initCloud({ hasProgress, canAdopt, adopt: adoptProfile, conflict: askConflict }).then(() => safe(() => Screens.refresh(), 'screens.refresh'));
   last = performance.now();
   requestAnimationFrame(frame);
   if (scene === 'raid') startRaid({ skipChecks: true });
