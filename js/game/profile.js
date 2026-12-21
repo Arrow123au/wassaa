@@ -1,7 +1,7 @@
 // Profile, economy, tasks and raid bookkeeping (core). Pure data logic — no DOM.
 import { ECON, XP, GRIDS } from '../config.js';
-import { newItem, def, itemValue } from './itemutil.js';
-import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem } from './inventory.js';
+import { newItem, def, itemValue, ownValue, issuedRounds } from './itemutil.js';
+import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
 import { BROKER } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
@@ -33,7 +33,7 @@ export function giveItems(grid, id, n = 1, opts = {}) {
     const take = d.stack ? Math.min(d.stack, left) : 1;
     const it = newItem(id, { ...opts, n: take });
     if (d.type === 'weapon' && opts.loaded) it.ld = { a: opts.loaded, n: d.mag };
-    if (!autoPlace(grid, it)) break;
+    if (!autoPlace(grid, it)) return left - take + (it.n || 1);   // a part may have topped up open stacks
     left -= take;
   }
   return left;
@@ -63,27 +63,70 @@ export function newProfile() {
   return p;
 }
 
-/** Fill missing fields of an older/partial profile (never throws). */
+// ------------------------------------------------------------------ old saves
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const kind = (x) => (x === null || (typeof x === 'number' && !Number.isFinite(x)) ? 'none' : Array.isArray(x) ? 'list' : typeof x);
+
+/** Give `o` every field of `base` that it lacks or holds in another kind (JSON turns NaN into null). Unknown fields stay. */
+function fill(o, base) {
+  for (const k of Object.keys(base)) if (base[k] === null ? o[k] === undefined : kind(o[k]) !== kind(base[k])) o[k] = base[k];
+  return o;
+}
+
+/** A stored item with every field its type needs, or null if it is none. Unknown ids stay: a newer version may know them. */
+function mendItem(it) {
+  if (!isObj(it) || typeof it.id !== 'string') return null;
+  const base = newItem(it.id);
+  fill(it, base);
+  if (base.ld) fill(it.ld, base.ld);
+  if (it.g) it.g = mendGrid(it.g, base.g || makeGrid(1, 1));
+  return it;
+}
+
+function mendGrid(g, base) {
+  if (!isObj(g)) return base;
+  fill(g, base);
+  const astray = [];
+  g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && ((Number.isInteger(e.x) && Number.isInteger(e.y)) || !astray.push(e.it)));
+  for (const it of astray) autoPlace(g, it);
+  return g;
+}
+
+function mendLoadout(lo) {
+  const base = emptyLoadout();
+  fill(lo, base);
+  for (const k of SLOTS) lo[k] = mendItem(lo[k]);
+  for (const k of ['pockets', 'pouch']) lo[k] = mendGrid(lo[k], base[k]);
+}
+
+/**
+ * Bring a save of any older version up to date: new fields get their defaults, everything it holds stays. Damaged parts
+ * are repaired or fall back to the default, because an error here would keep the game from starting (never throws).
+ */
 export function migrate(p) {
-  if (!p || typeof p !== 'object') return newProfile();
+  if (!isObj(p)) return newProfile();
   const base = newProfile();
   p.fresh = p.fresh === true; // only a profile explicitly saved as untouched stays fresh
-  for (const k of Object.keys(base)) if (p[k] === undefined) p[k] = base[k];
-  p.settings = { ...defaultSettings(), ...(p.settings || {}) };
-  p.stats = { ...base.stats, ...(p.stats || {}), kills: { ...base.stats.kills, ...((p.stats && p.stats.kills) || {}) } };
-  p.flags = { ...base.flags, ...(p.flags || {}) };
+  fill(p, base);
+  for (const k of ['settings', 'stats', 'flags']) fill(p[k], base[k]);
+  fill(p.stats.kills, base.stats.kills);
   p.flags.recordings = archived(p).map((r) => r.id);
-  p.flags.trackSignal = p.flags.trackSignal === true;
-  if (typeof p.flags.freeKitAt !== 'number' || p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
-  if (!p.loadout || !p.loadout.pockets) p.loadout = emptyLoadout();
-  if (!p.loadout.pouch) p.loadout.pouch = makeGrid(GRIDS.pouch[0], GRIDS.pouch[1], 'pouch');
-  if (!p.stash || !p.stash.items) p.stash = makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash');
+  if (p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
+  mendLoadout(p.loadout);
+  p.stash = mendGrid(p.stash, makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'));
   p.stash.k = 'stash'; p.loadout.pockets.k = 'pockets'; p.loadout.pouch.k = 'pouch';
   for (const k of ['rig', 'backpack']) { const it = p.loadout[k]; if (it && it.g) it.g.k = k === 'rig' ? 'rig' : 'bp'; }
+  if (!isObj(p.inRaid)) p.inRaid = null;
+  else if (isObj(p.inRaid.backup)) mendLoadout(p.inRaid.backup); else delete p.inRaid.backup;
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
-  p.level = levelFor(p.xp || 0);
+  p.level = levelFor(p.xp);
   p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
+  for (const t of ALL_TASKS) {
+    const s = p.tasks[t.id];
+    if (!isObj(s)) delete p.tasks[t.id];
+    else if (!['locked', 'active', 'done', 'claimed'].includes(fill(s, { state: 'locked', progress: 0 }).state)) s.state = 'locked';
+  }
   refreshTasks(p);
   return p;
 }
@@ -107,19 +150,23 @@ export function addXp(p, n) {
 // ------------------------------------------------------------------ economy
 export function buyPrice(id, n = 1) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * n); }
 
+let demand = {};   // the last hotDemand answer and what it was for: sort comparators ask for every pair
+
 /**
- * Minato's 3 rotating hot-demand item ids (+35% sell price), deterministic per raid count.
+ * Minato's 3 hot-demand item ids (+35% sell price). The raid count shuffles the whole pool; the list is the first three
+ * the player's level allows, so a level-up only slips new goods in and never reshuffles the rest.
  * @param {object} p profile
- * @returns {string[]}
+ * @returns {readonly string[]}
  */
 export function hotDemand(p) {
-  const pool = (BROKER.hotPool || []).filter((id) => !def(id).missing);
-  if (pool.length <= 3) return pool.slice();
-  const raids = ((p && p.stats && p.stats.raids) | 0);
-  const rng = makeRng((0x4d494e41 ^ Math.imul(raids + 1, 0x9e3779b1)) >>> 0);
-  const copy = pool.slice();
-  rng.shuffle(copy);
-  return copy.slice(0, 3);
+  const pool = BROKER.hotPool || [];
+  const raids = ((p && p.stats && p.stats.raids) | 0), lv = (p && p.level) || 1;
+  if (demand.pool !== pool || demand.raids !== raids || demand.lv !== lv) {
+    const order = pool.filter((o) => !def(o.id).missing);
+    makeRng((0x4d494e41 ^ Math.imul(raids + 1, 0x9e3779b1)) >>> 0).shuffle(order);
+    demand = { pool, raids, lv, ids: Object.freeze(order.filter((o) => (o.minLevel || 1) <= lv).slice(0, 3).map((o) => o.id)) };
+  }
+  return demand.ids;
 }
 
 /** True when item id is currently in Minato's +35% hot-demand list for profile `p`. */
@@ -127,22 +174,26 @@ export function isHotItem(p, id) {
   return !!(p && typeof id === 'string' && hotDemand(p).includes(id));
 }
 
+/**
+ * What the broker pays for `it`: one number for the item card, the dialogs, the trade tab and sell(). Everything goes by
+ * its own rule: free-issue goods and rounds earn nothing, hot items (with `p`) +35%, and a bag adds up its contents.
+ */
 export function sellPrice(it, p = null) {
-  const base = Math.round(Math.max(0, itemValue(it) - issuedValue(it)) * (BROKER.sellMul || ECON.sellMul));
-  if (p && it && !it.issued && isHotItem(p, it.id)) return Math.round(base * (BROKER.hotMul || 1.35));
-  return base;
-}
-
-/** Value of free-issue items (it.issued) inside `it`, itself included: the broker does not buy them. */
-export function issuedValue(it) {
   if (!it) return 0;
-  if (it.issued) return itemValue(it);
   let v = 0;
-  if (it.g) for (const e of it.g.items) v += issuedValue(e.it);
+  if (!it.issued) {
+    const free = issuedRounds(it);
+    v = Math.round((ownValue(it) - (free && free * def(it.ld.a).value)) * (BROKER.sellMul || ECON.sellMul));
+    if (isHotItem(p, it.id)) v = Math.round(v * (BROKER.hotMul || 1.35));
+  }
+  if (it.g) for (const e of it.g.items) v += sellPrice(e.it, p);
   return v;
 }
-/** Does `it` (or anything inside it) come from the free issue kit? */
-export function hasIssued(it) { return issuedValue(it) > 0 || !!(it && it.issued); }
+
+/** Does `it` come from the free issue kit, or does it hold anything (contents, loaded rounds) that does? */
+export function hasIssued(it) {
+  return !!it && (!!it.issued || issuedRounds(it) > 0 || !!(it.g && it.g.items.some((e) => hasIssued(e.it))));
+}
 
 /** A delivery can unlock as soon as the player collects an outstanding reward. Warn in both sale screens. */
 export function handoverWarning(p, it) {
@@ -205,8 +256,9 @@ export function sell(p, it, grid) {
   else if (!removeItem(grid, it)) return { ok: false, msg: '' };
   p.credits += price;
   p.stats.totalEarned = (p.stats.totalEarned || 0) + price;
-  if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった', price };
-  return { ok: true, hot, msg: def(it).name + ' を ' + price.toLocaleString('ja-JP') + ' CR で売却' + (hot ? '（特需 +35%）' : ''), price };
+  const cr = price.toLocaleString('ja-JP') + ' CR';
+  if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった' + (price ? '（中身は ' + cr + '）' : ''), price };
+  return { ok: true, hot, msg: def(it).name + ' を ' + cr + ' で売却' + (hot ? '（特需 +35%）' : ''), price };
 }
 
 /** Every item the profile owns (stash + loadout, recursing into bags). */
@@ -508,123 +560,147 @@ export function deployNotes(p) {
   return out;
 }
 
+/** Where item `id` lies in a stored grid: [{ grid, it }], loose ones before the contents of bags. */
+function stockOf(grid, id) {
+  const out = grid.items.filter((e) => e.it.id === id).map((e) => ({ grid, it: e.it }));
+  for (const e of grid.items) if (e.it.g) out.push(...stockOf(e.it.g, id));
+  return out;
+}
+
+const RESUPPLY_NO = { space: '手持ちに空きがない', credits: 'クレジットが足りない' };
+
 /**
- * Quick-resupply plan & one-tap execution for the Deploy tab:
- * tops up equipped weapons' magazines, ensures 2 spare magazines of matching ammo, at least 1 bleed-stopper
- * and 1 healing medkit in carried grids (rig -> pockets -> backpack). Pulls from the stash first (0 CR), then
- * buys standard unlocked offers from Minato if credits allow.
+ * 「補充」 on the deploy tab: one tap fills the equipped guns' magazines, two spare magazines per caliber, a bleed stopper
+ * and a healing kit. What the player owns goes first, then Minato's standard packs. What keeps it free of regrets:
+ * - Premium rounds (AP, slugs) are used when the player owns them and never bought. A magazine started with them that
+ *   nothing owned can finish stays as it is and is not "needed".
+ * - The instances themselves move, so free-issue goods stay free issue. A pack is bought only when every round of it has
+ *   a place: the magazine, the bags or the stash.
+ * - The safe pouch counts as carried and is the last source for a magazine (as in a raid); nothing is put into it.
+ * A dry run is the same code on a copy, so its numbers are the ones the real run returns.
+ * @returns {{ ok: boolean, needed: boolean, cost: number, moved: number, bought: number, msg: string }}
+ *   ok: something was supplied. needed: something was or still is missing (never premium rounds nobody has).
+ *   moved, bought: units.
  */
 export function quickResupply(p, dryRun = false) {
-  if (!p || !p.loadout) return { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: '' };
-  const sim = dryRun ? JSON.parse(JSON.stringify({ credits: p.credits, level: p.level, stash: p.stash, loadout: p.loadout })) : p;
-  const lo = sim.loadout;
-  const carry = [lo.rig && lo.rig.g, lo.pockets, lo.backpack && lo.backpack.g].filter(Boolean);
-  if (!carry.length) return { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: 'ポケットがない' };
-  const offers = offersFor(sim).filter((o) => !o.locked);
-  let cost = 0, moved = 0, bought = 0, needed = false;
+  const r = { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: '' };
+  if (!p || !p.loadout) return r;
+  const s = dryRun ? JSON.parse(JSON.stringify({ credits: p.credits, stash: p.stash, loadout: p.loadout })) : p;
+  const lo = s.loadout;
+  const bags = [lo.rig && lo.rig.g, lo.pockets, lo.backpack && lo.backpack.g].filter(Boolean);
+  const carried = [...bags, lo.pouch].filter(Boolean);
+  const guns = [lo.primary, lo.secondary].filter((w) => w && def(w).mag > 0 && ammoFor(def(w).caliber));
+  const cals = [...new Set(guns.map((w) => def(w).caliber))];
+  const offers = offersFor(p).filter((o) => !o.locked);
+  const offer = (id) => offers.find((o) => o.id === id);
+  const got = {};               // ammo / med: what was supplied; stash: some of it from there
+  let blocked = '', none = false;
+  const miss = (why) => { if (RESUPPLY_NO[why]) blocked = blocked || why; else none = true; };
 
-  const putCarry = (id, n) => {
+  /** Stash → bags: up to n units, the fullest med and free-issue goods first. Returns the units moved. */
+  const pull = (id, n) => {
+    const uses = (it) => it.q ?? def(it).uses ?? 1;
+    const from = stockOf(s.stash, id).sort((a, b) => uses(b.it) - uses(a.it) || !!b.it.issued - !!a.it.issued);
     let left = n;
-    for (const g of carry) { if (left <= 0) break; left = giveItems(g, id, left); }
+    for (const { grid, it } of from) {
+      const k = left > 0 ? moveUnits(grid, it, left, bags) : 0;
+      if (left > 0 && !k) miss('space');       // another stack may still top up one in the bags
+      left -= k;
+    }
+    if (left < n) { r.moved += n - left; got[def(id).type] = got.stash = true; }
     return n - left;
   };
-  const pullOrBuy = (id, want) => {
-    if (want <= 0) return 0;
-    needed = true;
-    let got = 0;
-    const inStash = countItem([sim.stash], id);
-    if (inStash > 0) {
-      const pull = Math.min(want, inStash);
-      const taken = takeItems([sim.stash], id, pull);
-      const placed = putCarry(id, taken);
-      if (placed < taken) giveItems(sim.stash, id, taken - placed);
-      got += placed;
-      if (placed > 0) moved += placed;
-    }
-    let rem = want - got;
-    if (rem > 0) {
-      const off = offers.find((o) => o.id === id);
-      while (rem > 0 && off && sim.credits >= off.price) {
-        const pack = off.n || 1;
-        const put = putCarry(id, Math.min(rem, pack));
-        if (put <= 0) break;
-        const extra = pack - put;
-        if (extra > 0) giveItems(sim.stash, id, extra);
-        sim.credits -= off.price;
-        cost += off.price;
-        bought += put;
-        got += put;
-        rem -= put;
-      }
-    }
-    return got;
+
+  /** Buy one pack: `load` rounds into gun w, `carry` units into the bags, the rest into the stash. '' or what it lacks. */
+  const buyPack = (id, carry, w = null, load = 0) => {
+    const o = offer(id);
+    if (!o) return 'none';
+    if (!(s.credits >= o.price)) return 'credits';
+    const fill = Math.min(load, o.n), inBags = roomFor(bags, id);
+    carry = Math.min(carry, o.n - fill, inBags);
+    if (fill + carry <= 0 || o.n - fill > inBags + roomFor([s.stash], id)) return 'space';
+    s.credits -= o.price;
+    r.cost += o.price;
+    r.bought += o.n;
+    got[o.def.type] = true;
+    if (fill) addRounds(w, id, fill);
+    let left = carry + giveItems(s.stash, id, o.n - fill - carry);
+    for (const g of bags) left = giveItems(g, id, left);
+    return '';
   };
 
-  const ws = [lo.primary, lo.secondary].filter(Boolean);
-  const calTarget = new Map();
-  for (const w of ws) {
-    const wd = def(w);
-    const ammoId = (w.ld && w.ld.a && !def(w.ld.a).missing) ? w.ld.a : (ammoFor(wd.caliber, 'fmj') || 'a9_fmj');
-    if (!w.ld) w.ld = { a: ammoId, n: 0 };
-    if (!w.ld.a) w.ld.a = ammoId;
-    if (w.ld.n < wd.mag) {
-      needed = true;
-      const miss = wd.mag - w.ld.n;
-      let fill = takeItems(carry, w.ld.a, miss);
-      if (fill < miss) fill += takeItems([sim.stash], w.ld.a, miss - fill);
-      if (fill > 0) moved += fill;
-      if (fill < miss) {
-        const stdId = w.ld.n === 0 ? (ammoFor(wd.caliber, 'fmj') || w.ld.a) : w.ld.a;
-        const off = offers.find((o) => o.id === stdId);
-        if (off && sim.credits >= off.price) {
-          if (w.ld.n === 0) w.ld.a = stdId;
-          const pack = off.n || 1;
-          const use = Math.min(miss - fill, pack);
-          sim.credits -= off.price;
-          cost += off.price;
-          bought += use;
-          fill += use;
-          if (pack - use > 0) {
-            const remPack = pack - use;
-            const pc = putCarry(stdId, remPack);
-            if (pc < remPack) giveItems(sim.stash, stdId, remPack - pc);
-          }
-        }
+  const spares = (cal) => allItems(carried).reduce((n, it) => n + (def(it).type === 'ammo' && def(it).caliber === cal ? it.n || 1 : 0), 0);
+  const sparesMissing = (cal) => 2 * Math.max(...guns.map((w) => (def(w).caliber === cal ? def(w).mag : 0))) - spares(cal);
+
+  const fillMagazine = (w, buying) => {
+    const d = def(w), std = ammoFor(d.caliber), loaded = w.ld && w.ld.a && w.ld.n > 0 ? w.ld.n : 0;
+    let id = w.ld && w.ld.a, left = d.mag - loaded;
+    if (!loaded) {
+      // empty: the type it held or the other one, whichever fills it; else standard rounds, which a pack can finish, now
+      // or after the next sale. Premium rounds that do not fill it only when there is nothing else.
+      const own = (t) => countItem([...carried, s.stash], t), o = offer(std), ap = ammoFor(d.caliber, 'ap');
+      id = (id === ap ? [ap, std] : [std, ap]).find((t) => own(t) >= d.mag) || (own(std) || !own(ap) || (o && s.credits >= o.price) ? std : ap);
+    }
+    if (left <= 0 || def(id).caliber !== d.caliber) return;
+    for (const from of [bags, [s.stash], [lo.pouch]]) {
+      const k = left > 0 ? loadRounds(w, from, id, left) : 0;
+      if (!k) continue;
+      left -= k;
+      r.moved += k;
+      got.ammo = true;
+      if (from[0] === s.stash) got.stash = true;
+    }
+    if (left > 0 && id !== std) miss('none');
+    while (buying && left > 0 && id === std) {
+      const why = buyPack(std, Math.max(0, sparesMissing(d.caliber)), w, left);
+      if (why) { miss(why); break; }
+      left = d.mag - w.ld.n;
+    }
+  };
+
+  const fillSpares = (cal, buying) => {
+    let left = sparesMissing(cal);
+    if (!buying) {
+      for (const id of new Set([...guns.map((w) => w.ld && w.ld.a), ammoFor(cal), ammoFor(cal, 'ap')])) {
+        if (left > 0 && def(id).caliber === cal) left -= pull(id, left);
       }
-      w.ld.n += fill;
+      return;
     }
-    const spareWant = wd.mag * 2;
-    calTarget.set(wd.caliber, Math.max(calTarget.get(wd.caliber) || 0, spareWant));
-  }
+    for (; left > 0; left = sparesMissing(cal)) {
+      const why = buyPack(ammoFor(cal), left);
+      if (why) { miss(why); break; }
+    }
+  };
 
-  for (const [cal, target] of calTarget) {
-    const carriedNow = allItems(carry).reduce((s, it) => { const d = def(it); return d.type === 'ammo' && d.caliber === cal ? s + (it.n || 1) : s; }, 0);
-    if (carriedNow < target) {
-      const fmj = ammoFor(cal, 'fmj');
-      const ap = ammoFor(cal, 'ap');
-      let rem = target - carriedNow;
-      if (ap && countItem([sim.stash], ap) > 0) rem -= pullOrBuy(ap, rem);
-      if (rem > 0 && fmj) pullOrBuy(fmj, rem);
+  const fillMed = (does, stock, basic, n, buying) => {
+    if (allItems(carried).some((it) => def(it).use && does(def(it).use))) return;
+    if (!buying) { stock.some(([id, k]) => pull(id, k)); return; }
+    for (let i = 0; i < n; i++) {
+      const why = buyPack(basic, 1);
+      if (why) { miss(why); break; }
+    }
+  };
+
+  // Owned goods first, then packs. Run until nothing changes: what still blocks then is the real obstacle.
+  for (let last = -1; r.moved + r.bought > last;) {
+    last = r.moved + r.bought;
+    blocked = ''; none = !guns.length;
+    for (const buying of [false, true]) {
+      for (const w of guns) fillMagazine(w, buying);
+      for (const cal of cals) fillSpares(cal, buying);
+      fillMed((u) => u.stopBleed, [['hemostat', 1], ['bandage', 2]], 'bandage', 2, buying);
+      fillMed((u) => u.heal >= 30, [['medkit', 1], ['surgkit', 1]], 'medkit', 1, buying);
     }
   }
 
-  const carriedAll = () => allItems(carry);
-  const hasBleed = carriedAll().some((it) => { const d = def(it); return d.type === 'med' && d.use && d.use.stopBleed; });
-  if (!hasBleed) {
-    if (countItem([sim.stash], 'hemostat') > 0) pullOrBuy('hemostat', 1);
-    else pullOrBuy('bandage', 2);
-  }
-  const hasHeal = carriedAll().some((it) => { const d = def(it); return d.type === 'med' && d.use && d.use.heal >= 30; });
-  if (!hasHeal) {
-    if (countItem([sim.stash], 'surgkit') > 0) pullOrBuy('surgkit', 1);
-    else pullOrBuy('medkit', 1);
-  }
-
-  const ok = moved > 0 || bought > 0;
-  const msg = !needed ? '弾薬と医薬品はすでに十分だ'
-    : !ok ? '補充できる弾薬・医薬品がない（倉庫とクレジットを確認）'
-    : '弾薬・医薬品を補充した' + (cost > 0 ? '（−' + cost.toLocaleString('ja-JP') + ' CR）' : '（倉庫から補充）');
-  return { ok, needed, cost, moved, bought, msg };
+  r.ok = r.moved + r.bought > 0;
+  r.needed = r.ok || !!blocked;
+  if (r.ok) {
+    const what = (blocked ? '一部' : [got.ammo && '弾薬', got.med && '医薬品'].filter(Boolean).join('・')) + 'を補充した';
+    r.msg = (r.cost ? what + '（−' + r.cost.toLocaleString('ja-JP') + ' CR）' : got.stash ? '倉庫から' + what : '手持ちの弾を込めた') +
+      (blocked ? '。' + RESUPPLY_NO[blocked] : '');
+  } else r.msg = RESUPPLY_NO[blocked] || (none ? '補充できる物がない' : '弾薬と医薬品はすでに十分だ');
+  return r;
 }
 
 export { findItem };

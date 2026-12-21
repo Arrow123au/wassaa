@@ -1,15 +1,24 @@
 // node --test tests/*.test.mjs — economy / progression fixes (QA alpha 0.2: [5] [6] [7] [8] [9] [10] [13] [21], task chain).
 import test from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
 import MAP from '../js/data/map_port.js';
+import { MAPS } from '../js/data/maps.js';
+import { ITEMS } from '../js/data/items.js';
+import { BROKER } from '../js/data/traders.js';
+import { RECIPES } from '../js/data/hideout.js';
+import { STATIONS } from '../js/data/signals.js';
+import { SIGNAL_TASKS } from '../js/data/tasks.js';
 import { Raid } from '../js/raid/raid.js';
 import { clearAll } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
 import {
   newProfile, migrate, beginRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
   sell, sellPrice, handover, deployWarning, deployNotes, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
+  hasIssued, hotDemand, isHotItem, offersFor, giveItems,
 } from '../js/game/profile.js';
-import { autoPlace, countItem, splitStack, allItems } from '../js/game/inventory.js';
-import { newItem, cloneItem } from '../js/game/itemutil.js';
+import { autoPlace, countItem, splitStack, allItems, makeGrid, mergeStack, sortGrid, loadRounds, unloadRounds } from '../js/game/inventory.js';
+import { newItem, cloneItem, def, itemValue, issuedRounds } from '../js/game/itemutil.js';
 
 /** An unarmed, broke runner after a lost raid. */
 function brokeRunner() {
@@ -192,4 +201,173 @@ test('signal_on → last_train: a train extraction in the same raid counts once 
   claimTask(q, 'signal_on');
   assert.equal(q.tasks.last_train.state, 'active');
   assert.ok(allItems([q.stash]).length > 0);
+});
+
+// ------------------------------------------------------------------ free-issue goods never turn into sellable ones
+test('free-issue stacks never pile up with ordinary ones, whatever moves them', () => {
+  const g = makeGrid(4, 1);
+  autoPlace(g, newItem('a9_fmj', { n: 20 }));
+  autoPlace(g, newItem('a9_fmj', { n: 25, issued: true }));
+  autoPlace(g, newItem('a9_fmj', { n: 5, issued: true }));
+  const stacks = () => g.items.map((e) => [e.it.n, !!e.it.issued]).sort();
+  assert.deepEqual(stacks(), [[20, false], [30, true]]);
+  assert.equal(mergeStack(g.items[0].it, g.items[1].it), 30, 'nothing moves across');
+  assert.deepEqual(sortGrid(g), []);
+  assert.deepEqual(stacks(), [[20, false], [30, true]]);
+  assert.equal(giveItems(g, 'a9_fmj', 200), 40, '40 top up the open stack, 120 fill the two free cells');
+  assert.equal(countItem([g], 'a9_fmj'), 210, 'what giveItems reports as left over is really not in the grid');
+});
+
+test('rounds loaded from or unloaded into the bags keep their origin', () => {
+  // the free kit's pistol: its rounds come out worthless, in old saves (no count in the magazine) as well
+  const kit = brokeRunner();
+  claimFreeKit(kit);
+  const gun = kit.loadout.secondary;
+  assert.equal('i' in gun.ld, false);
+  const out = unloadRounds(gun);
+  assert.deepEqual([out.id, out.n, out.issued, sellPrice(out), gun.ld], ['a9_fmj', 15, true, 0, { a: 'a9_fmj', n: 0, i: 0 }]);
+  // now with the player's own rounds: those stay theirs, also after shots and a second load
+  const g = makeGrid(5, 1);
+  autoPlace(g, newItem('a9_fmj', { n: 12 }));
+  assert.equal(loadRounds(gun, [g], 'a9_fmj', 15), 12);
+  assert.deepEqual([gun.ld.n, issuedRounds(gun), unloadRounds(gun).issued, gun.ld.n], [12, 0, undefined, 0]);
+  // an ordinary gun remembers how many of its rounds are free issue and sells without them
+  const own = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 4 } });
+  g.items = [];
+  autoPlace(g, out); autoPlace(g, newItem('a9_fmj', { n: 10 }));
+  assert.equal(loadRounds(own, [g], 'a9_fmj', 11), 11);
+  assert.deepEqual([own.ld, hasIssued(own), hasIssued(newItem('pistol_hound'))], [{ a: 'a9_fmj', n: 15, i: 11 }, true, false]);
+  assert.equal(sellPrice(own), sellPrice(newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 4 } })));
+  assert.equal(cloneItem(own).ld.i, 11);
+  own.ld.n = 9;                                    // six shots: the ordinary rounds went first, nine free ones are left
+  assert.equal(issuedRounds(own), 9);
+  assert.deepEqual([unloadRounds(own).issued, own.ld.n, unloadRounds(own)], [true, 0, null]);
+});
+
+// ------------------------------------------------------------------ one price everywhere
+test('the quoted price is what sell() pays: hot, free-issue and ordinary goods, stacks, bags and worn gear', () => {
+  const R = makeRng(20260612), ids = Object.keys(ITEMS), p = newProfile();
+  p.level = 6;
+  const random = (depth) => {
+    const id = R.chance(0.35) ? R.pick(hotDemand(p)) : !depth && R.chance(0.3) ? R.pick(['rig_assault', 'bp_day', 'bp_raid']) : R.pick(ids), d = def(id);
+    const it = newItem(id, { n: R.int(1, d.stack || 1), d: d.dur && R.int(1, d.dur), q: R.int(1, d.uses || 1), issued: R.chance(0.2) });
+    if (d.type === 'weapon' && R.chance(0.7)) { it.ld = { a: R.pick(['a9_fmj', 'a556_ap']), n: R.int(0, d.mag) }; if (R.chance(0.4)) it.ld.i = R.int(0, d.mag); }
+    if (it.g && depth < 2) for (let k = R.int(0, 6); k > 0; k--) autoPlace(it.g, random(depth + 1));
+    return it;
+  };
+  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones, contents one by one. */
+  const fair = (it) => {
+    const rounds = it.ld && it.ld.n ? { ...it.ld, n: it.ld.n - issuedRounds(it) } : it.ld;
+    let v = it.issued ? 0 : Math.round(itemValue({ ...it, g: undefined, ld: rounds }) * 0.55);
+    if (hotDemand(p).includes(it.id)) v = Math.round(v * 1.35);
+    return v + (it.g ? it.g.items.reduce((s, e) => s + fair(e.it), 0) : 0);
+  };
+  const seen = { hot: 0, worn: 0, mixed: 0, stack: 0, zero: 0 };
+  for (let i = 0; i < 1500; i++) {
+    p.stats.raids = i % 40;
+    const it = random(0), slot = { weapon: 'secondary', armor: 'armor', helmet: 'helmet', rig: 'rig', backpack: 'backpack' }[def(it).type];
+    const worn = slot && R.chance(0.5);
+    p.stash.items = [];
+    if (worn) p.loadout[slot] = it; else assert.ok(autoPlace(p.stash, it));
+    const quote = sellPrice(it, p), before = p.credits, earned = p.stats.totalEarned;
+    const r = sell(p, it, worn ? slot : p.stash);
+    assert.ok(r.ok);
+    assert.deepEqual([r.price, p.credits - before, p.stats.totalEarned - earned], [quote, quote, quote], it.id);
+    assert.equal(quote, fair(it), it.id + ' ' + JSON.stringify(it));
+    assert.equal(!!r.hot, !it.issued && isHotItem(p, it.id));
+    assert.ok(worn ? p.loadout[slot] === null : !p.stash.items.length);
+    const inside = it.g ? it.g.items.map((e) => e.it) : [];
+    seen.hot += !!r.hot; seen.worn += !!worn; seen.stack += (it.n || 1) > 1; seen.zero += quote === 0;
+    seen.mixed += inside.some((x) => x.issued) && inside.some((x) => !x.issued && isHotItem(p, x.id)) && inside.some((x) => !x.issued && !isHotItem(p, x.id));
+  }
+  for (const k in seen) assert.ok(seen[k] >= 20, 'the random items cover too little: ' + JSON.stringify(seen));
+  // no screen may quote without the profile: it would miss the +35%
+  for (const f of fs.readdirSync(new URL('../js/ui/', import.meta.url))) {
+    const src = fs.readFileSync(new URL('../js/ui/' + f, import.meta.url), 'utf8');
+    for (const [call, args] of src.matchAll(/\bsellPrice\(([^()]*)\)/g)) assert.match(args, /, *(G\.profile|p)$/, f + ': ' + call);
+  }
+});
+
+test('no money loop: nothing the broker sells, resold or crafted into something else, earns a profit even at +35%', () => {
+  const p = newProfile();
+  p.level = 99;
+  for (const t of SIGNAL_TASKS) p.tasks[t.id] = { state: 'claimed', progress: 1 };
+  /** The cheapest way to one unit out of the broker's stock: a pack, or crafted from such units (chains included). */
+  const cost = new Map();
+  for (const o of offersFor(p)) { assert.equal(o.locked, false); cost.set(o.id, Math.min(cost.get(o.id) ?? Infinity, o.price / o.n)); }
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const r of RECIPES) {
+      const c = (r.fee + r.in.reduce((s, [id, n]) => s + n * (cost.get(id) ?? Infinity), 0)) / r.out[1];
+      if (c < (cost.get(r.out[0]) ?? Infinity)) { cost.set(r.out[0], c); changed = true; }
+    }
+  }
+  const best = (id) => { let v = 0; for (let n = 1; n <= (def(id).stack || 1); n++) v = Math.max(v, Math.round(sellPrice(newItem(id, { n })) * BROKER.hotMul) / n); return v; };
+  assert.ok(cost.size >= BROKER.offers.length + SIGNAL_TASKS.filter((t) => t.unlock).length);
+  for (const [id, c] of cost) assert.ok(best(id) < c * 0.75, id + ': costs ' + c.toFixed(1) + ' and sells for ' + best(id) + ' when hot');
+  // found materials: crafting must not turn them into hot goods, and hot goods are found, never bought
+  const pool = BROKER.hotPool.map((o) => o.id);
+  for (const id of [...RECIPES.map((r) => r.out[0]), ...offersFor(p).map((o) => o.id)]) assert.ok(!pool.includes(id), id + ' must stay out of the hot pool');
+});
+
+// ------------------------------------------------------------------ hot demand
+test('hot demand: the last answer is kept but never stale, and nobody can change it', () => {
+  const at = (raids, level) => ({ level, stats: { raids } });
+  const all = new Map();
+  for (let raids = 0; raids < 60; raids++) for (let lv = 1; lv <= 6; lv++) all.set(raids + '/' + lv, [...hotDemand(at(raids, lv))]);
+  const R = makeRng(5), p = at(0, 1);
+  for (let i = 0; i < 2000; i++) {
+    if (R.chance(0.5)) p.stats.raids = R.int(0, 59);           // the same profile moves on …
+    if (R.chance(0.5)) p.level = R.int(1, 6);
+    const q = R.chance(0.3) ? at(R.int(0, 59), R.int(1, 6)) : p;   // … and others ask in between
+    assert.deepEqual([...hotDemand(q)], all.get(q.stats.raids + '/' + q.level));
+  }
+  assert.equal(hotDemand(p), hotDemand(p), 'the same question costs nothing');
+  assert.throws(() => hotDemand(p).push('v_goldbar'), TypeError);
+  assert.equal(hotDemand(null).length, 3);
+  assert.equal(isHotItem(null, 'v_watch'), false);
+});
+
+test('hot demand: a level only slips its own goods into the list, and every pool item gets its turn', () => {
+  const lvOf = new Map(BROKER.hotPool.map((o) => [o.id, o.minLevel || 1]));
+  assert.equal(lvOf.size, BROKER.hotPool.length, 'no item twice');
+  const came = { 1: new Set(), 6: new Set() };
+  for (let raids = 0; raids < 400; raids++) {
+    let prev = null;
+    for (let lv = 1; lv <= 6; lv++) {
+      const list = hotDemand({ level: lv, stats: { raids } });
+      assert.equal(new Set(list).size, 3);
+      for (const id of list) {
+        assert.ok(lvOf.get(id) <= lv, id + ' at level ' + lv);
+        if (prev && !prev.includes(id)) assert.equal(lvOf.get(id), lv, 'raid ' + raids + ': the level-up to ' + lv + ' reshuffled ' + id + ' in');
+        came[lv]?.add(id);
+      }
+      prev = list;
+    }
+  }
+  assert.deepEqual([...came[1]].sort(), [...lvOf.keys()].filter((id) => lvOf.get(id) === 1).sort());
+  assert.equal(came[6].size, lvOf.size);
+});
+
+test('hot demand asks only for goods a player of that level can go and find', () => {
+  const RAIDS = 40, found = {};
+  for (const id of Object.keys(MAPS)) {
+    const n = found[id] = { outer: {}, any: {} };
+    for (let seed = 1; seed <= RAIDS; seed++) {
+      const p = newProfile();
+      p.level = 6; p.xp = 1e5;
+      const r = new Raid({ mapDef: id, inv: p.loadout, profile: p, seed });
+      const open = (c) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => r.map.reachable(c.tx + x, c.ty + y));   // not behind the vault door
+      const ids = (list) => new Set(allItems(list.map((c) => c.grid)).map((it) => it.id));
+      for (const k of ids(r.containers.filter((c) => open(c) && c.tier < 3))) n.outer[k] = (n.outer[k] || 0) + 1;
+      for (const k of ids(r.containers.filter(open))) n.any[k] = (n.any[k] || 0) + 1;
+    }
+  }
+  const level = (map) => MAPS[map].minLevel || 1;
+  for (const { id, minLevel: lv = 1 } of BROKER.hotPool) {
+    const radio = Object.keys(STATIONS).find((m) => STATIONS[m].find === id);
+    if (radio) { assert.ok(level(radio) <= lv, id + ' lies on a map that opens at level ' + level(radio)); continue; }
+    if (lv === 1) assert.ok((found.port.outer[id] || 0) >= RAIDS * 0.7, id + ' is too rare in the outer zones of the port: ' + found.port.outer[id]);
+    else assert.ok(Object.keys(MAPS).some((m) => level(m) <= lv && (found[m].any[id] || 0) >= RAIDS * 0.4), id + ' is nowhere to be found at level ' + lv);
+  }
 });

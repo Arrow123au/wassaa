@@ -27,11 +27,19 @@ export const BROKER = {
     locked: ['そいつはまだ早い。もう少し顔を売ってこい。', '信用が足りない。仕事で返してくれ。'],
     levelup: ['噂は聞いてる。棚の奥の品も見せてやろう。'],
   },
-  /** Pool of valuable / industrial items eligible for Minato's rotating +35% hot-demand contracts. */
+  /**
+   * Goods the rotating +35% demand (profile.hotDemand) can ask for. minLevel (default 1) = the level from which a runner
+   * can really go and find it: without one it turns up all over the port, 2 = mostly the inner zones, 3 and 4 = rare
+   * high-tier goods; the radio finds follow their map (v_prism 製油所, v_axe 造船所).
+   */
   hotPool: [
-    'v_watch', 'v_phone', 'v_board', 'v_battery', 'v_radio', 'v_gauge', 'v_tools',
-    'v_binoc', 'v_whisky', 'v_ring', 'v_drive', 'v_camera', 'v_manifest', 'v_flarebox',
-    'v_docs', 'v_ampoule', 'v_catalyst', 'v_fogvial', 'v_chart', 'v_prism', 'v_axe',
+    { id: 'v_watch' }, { id: 'v_phone' }, { id: 'v_board' }, { id: 'v_battery' }, { id: 'v_radio' }, { id: 'v_gauge' },
+    { id: 'v_tools' }, { id: 'v_whisky' }, { id: 'v_ring' }, { id: 'v_drive' }, { id: 'v_manifest' },
+    { id: 'v_camera', minLevel: 2 }, { id: 'v_binoc', minLevel: 2 }, { id: 'v_flarebox', minLevel: 2 },
+    { id: 'v_docs', minLevel: 2 }, { id: 'v_chart', minLevel: 2 },
+    { id: 'v_ampoule', minLevel: 3 }, { id: 'v_prism', minLevel: 3 },
+    { id: 'v_catalyst', minLevel: 4 }, { id: 'v_fogvial', minLevel: 4 },
+    { id: 'v_axe', minLevel: 5 },
   ],
   hotMul: 1.35,
   offers: [

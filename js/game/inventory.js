@@ -1,6 +1,6 @@
 // Grid inventory logic (pure, core). Grid = { w, h, k?, items: [{ it, x, y }] }
 // k (grid kind) is one of 'stash' | 'pockets' | 'pouch' | 'rig' | 'bp' | 'loot' | 'ground'.
-import { def, itemSize } from './itemutil.js';
+import { def, itemSize, newItem, issuedRounds } from './itemutil.js';
 
 export function makeGrid(w, h, k = 'loot') { return { w, h, k, items: [] }; }
 
@@ -100,11 +100,13 @@ export function findSpace(grid, it) {
   return null;
 }
 
-/** Merge src stack into target stack (same id). Returns leftover count in src (src.n updated). */
+/** Do a and b pile up into one stack? Free-issue goods (worth 0 CR) never mix with ordinary ones. */
+export function stacksWith(a, b) { return a !== b && a.id === b.id && !a.issued === !b.issued && !!def(a).stack; }
+
+/** Merge src stack into target stack (see stacksWith). Returns leftover count in src (src.n updated). */
 export function mergeStack(target, src) {
-  const d = def(target);
-  if (!d.stack || target.id !== src.id || target === src) return src.n || 1;
-  const room = d.stack - (target.n || 1);
+  if (!stacksWith(target, src)) return src.n || 1;
+  const room = def(target).stack - (target.n || 1);
   const mv = Math.max(0, Math.min(room, src.n || 1));
   target.n = (target.n || 1) + mv;
   src.n = (src.n || 1) - mv;
@@ -112,7 +114,7 @@ export function mergeStack(target, src) {
 }
 
 /**
- * Put it into grid: first top up existing stacks of the same id, then find free space.
+ * Put it into grid: first top up existing stacks of the same goods, then find free space.
  * Returns true when the item is fully stored (it may have been merged away entirely).
  */
 export function autoPlace(grid, it) {
@@ -120,7 +122,7 @@ export function autoPlace(grid, it) {
   const d = def(it);
   if (d.stack) {
     for (const e of grid.items) {
-      if (e.it.id === it.id && (e.it.n || 1) < d.stack) {
+      if (stacksWith(e.it, it) && (e.it.n || 1) < d.stack) {
         if (mergeStack(e.it, it) <= 0) return true;
       }
     }
@@ -153,22 +155,80 @@ export function countItem(grids, id) {
   return c;
 }
 
-/** Remove n units of id across grids (recursing). Returns how many were removed. */
-export function takeItems(grids, id, n) {
+/**
+ * Remove n units of id across grids (only instances that pass `pred`); a bag stored in a grid is opened only when the
+ * loose units run out. Returns how many were removed.
+ */
+export function takeItems(grids, id, n, pred = null) {
   let left = n;
   const walk = (g) => {
     for (let i = g.items.length - 1; i >= 0 && left > 0; i--) {
-      const e = g.items[i];
-      if (e.it.g) walk(e.it.g);
-      if (left <= 0) break;
-      if (e.it.id !== id) continue;
-      const have = e.it.n || 1;
+      const it = g.items[i].it;
+      if (it.id !== id || (pred && !pred(it))) continue;
+      const have = it.n || 1;
       if (have <= left) { left -= have; g.items.splice(i, 1); }
-      else { e.it.n = have - left; left = 0; }
+      else { it.n = have - left; left = 0; }
     }
+    for (const e of g.items) if (e.it.g && left > 0) walk(e.it.g);
   };
   for (const g of grids) if (g && left > 0) walk(g);
   return n - left;
+}
+
+/**
+ * Move up to n units of the instance `it` out of `grid` into the first of the grids `to` with room. The instance itself
+ * moves (a part is split off): flags, remaining uses and uids stay what they are. What finds no room stays where it was.
+ * Returns the units moved.
+ */
+export function moveUnits(grid, it, n, to) {
+  const have = it.n || 1, want = Math.min(have, n);
+  const at = grid.items.findIndex((e) => e.it === it);
+  if (at < 0 || !(want > 0)) return 0;
+  const part = splitStack(it, want, newItem) || it;
+  const entry = part === it ? grid.items.splice(at, 1)[0] : null;
+  if (autoPlaceAny(to, part)) return want;
+  const rest = part.n || 1;
+  if (entry) grid.items.splice(at, 0, entry); else it.n += rest;
+  return want - rest;
+}
+
+/** Fresh units of a 1×1 item that the grids still take: room in open ordinary stacks plus free cells. */
+export function roomFor(grids, id) {
+  const per = def(id).stack || 1;
+  let n = 0;
+  for (const g of grids) {
+    n += Math.max(0, g.w * g.h - usedCells(g)) * per;
+    if (per > 1) for (const { it } of g.items) if (it.id === id && !it.issued) n += Math.max(0, per - (it.n || 1));
+  }
+  return n;
+}
+
+/** Put n rounds of ammo `id` into gun w's magazine (empty, or holding the same type); `free` of them are free issue. */
+export function addRounds(w, id, n, free = 0) {
+  const i = issuedRounds(w) + free, ld = w.ld || (w.ld = { a: null, n: 0 });
+  ld.n = (ld.a && ld.n > 0 ? ld.n : 0) + n;
+  ld.a = id;
+  if (i > 0 || w.issued) ld.i = i; else delete ld.i;
+}
+
+/** Load up to n rounds of ammo `id` from the grids into w's magazine, free-issue ones first. Returns the rounds loaded. */
+export function loadRounds(w, grids, id, n) {
+  const free = takeItems(grids, id, n, (it) => it.issued);
+  const got = free + takeItems(grids, id, n - free);
+  if (got > 0) addRounds(w, id, got, free);
+  return got;
+}
+
+/** Take one stack out of w's magazine: ordinary rounds first, then the free-issue ones. Null when it is empty. */
+export function unloadRounds(w) {
+  const ld = w && w.ld;
+  if (!ld || !ld.a || !(ld.n > 0)) return null;
+  const free = issuedRounds(w), issued = free === ld.n;
+  const n = Math.min(def(ld.a).stack || ld.n, issued ? free : ld.n - free);
+  const i = issued ? free - n : free;   // free-issue rounds that stay in
+  ld.n -= n;
+  if (i > 0 || w.issued) ld.i = i; else delete ld.i;
+  return newItem(ld.a, { n, issued });
 }
 
 /** Find the first item matching pred across grids (recursing). Returns { grid, entry } or null. */

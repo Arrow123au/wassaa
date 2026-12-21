@@ -10,8 +10,8 @@ import { G } from '../core/state.js';
 import { App } from '../core/app.js';
 import { SEARCH, PLAYER } from '../config.js';
 import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
-import { canPlace, place, findSpace, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued, handoverWarning } from '../game/profile.js';
+import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, unloadRounds } from '../game/inventory.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, isHotItem, hasIssued, handoverWarning } from '../game/profile.js';
 import { raidPerks } from '../game/hideout.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 
@@ -49,6 +49,7 @@ const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip 
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
 const POUCH_NO = 'メイン武器とアーマーはセーフポーチに入らない';   // inventory.js pouchRefuses
+const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 
 const ids = new WeakMap();
 let nextId = 1;
@@ -416,7 +417,7 @@ class Session {
     this.touched.add(g);
   }
 
-  /** Top up existing stacks of it.id inside grids (visible entries only). Returns units left in `it`. */
+  /** Top up existing stacks of the same goods inside grids (visible entries only). Returns units left in `it`. */
   mergeInto(it, grids) {
     const d = def(it);
     if (!d.stack) return it.n || 1;
@@ -425,7 +426,7 @@ class Session {
       const vis = this.visibleCount(g);
       for (let i = 0; i < g.items.length && i < vis; i++) {
         const t = g.items[i] && g.items[i].it;
-        if (t && t !== it && t.id === it.id && (t.n || 1) < d.stack) {
+        if (t && stacksWith(t, it) && (t.n || 1) < d.stack) {
           mergeStack(t, it);
           this.touched.add(g);
           if ((it.n || 0) <= 0) return 0;
@@ -600,7 +601,7 @@ class Session {
     if (!bag.g.k) bag.g.k = def(bag).type === 'rig' ? 'rig' : 'bp';
     if (!allowedIn(bag.g, it)) return false;
     const d = def(it);
-    if (d.stack) for (const e of bag.g.items) if (e.it.id === it.id && (e.it.n || 1) < d.stack) return true;
+    if (d.stack) for (const e of bag.g.items) if (stacksWith(e.it, it) && (e.it.n || 1) < d.stack) return true;
     return !!findSpace(bag.g, it);
   }
 
@@ -710,23 +711,18 @@ class Session {
   unload(it) {
     const ld = it && it.ld;
     if (!ld || !ld.a || !(ld.n > 0)) return;
-    const ad = def(ld.a);
     const loc = this.locate(it);
     let dest;
     if (this.mode === 'raid') dest = this.carriedGrids(true);
     else dest = (loc && loc.kind === 'grid' ? [loc.grid] : []).concat(this.carriedGrids(true), [this.stash]);
     dest = dest.filter((g, i) => gridOk(g) && dest.indexOf(g) === i);
-    const maxN = Math.max(1, ad.stack || ld.n);
-    let left = ld.n | 0;
-    while (left > 0) {
-      const n = Math.min(maxN, left);
-      const am = newItem(ld.a, { n });
+    let took = ld.n;
+    for (let am; (am = unloadRounds(it));) {   // free-issue rounds come out as free-issue stacks
       const rest = this.storeNew(am, dest);
-      left -= n - rest;
-      if (rest > 0) break;
+      if (rest > 0) { addRounds(it, ld.a, rest, am.issued ? rest : 0); break; }
     }
-    const took = (ld.n | 0) - left;
-    ld.n = left;
+    const left = ld.n;
+    took -= left;
     if (this.mode === 'raid') {
       const p = this.raid.player;
       if (p.reload && p.activeWeapon && p.activeWeapon() === it) p.reload = null;
@@ -794,7 +790,7 @@ class Session {
     if (this.mode !== 'hub' || !G.profile) return;
     if (!this.locate(it)) return;
     const d = def(it);
-    const price = sellPrice(it);
+    const price = sellPrice(it, G.profile);
     const full = !!(it.g && it.g.items && it.g.items.length);
     const task = handoverWarning(G.profile, it);
     const note = task ? '\n' + task : '';
@@ -1463,7 +1459,10 @@ class Session {
     row('サイズ', (d.w || 1) + '×' + (d.h || 1));
     row('価値', fmtN(val) + ' CR');
     row('1マスあたり', fmtN(val / Math.max(1, w * hh)) + ' CR');
-    if (this.mode === 'hub') row('売値', fmtN(sellPrice(it)) + ' CR' + (hasIssued(it) ? '（支給品）' : ''), 'hi');
+    if (this.mode === 'hub') {
+      const note = hasIssued(it) ? '（支給品）' : isHotItem(G.profile, it.id) ? '（特需）' : '';
+      row('売値', fmtN(sellPrice(it, G.profile)) + ' CR' + note, note ? 'hi wide' : 'hi');
+    }
     card.appendChild(dl);
     // actions
     const acts = h('div', 'icard-act');
@@ -1703,7 +1702,7 @@ class Session {
     switch (t.kind) {
       case 'cell': ok = this.moveToCell(it, loc, t.grid, t.x, t.y, t.r); break;
       case 'merge': {
-        if (t.item && t.item !== it && t.item.id === it.id) {
+        if (t.item && stacksWith(t.item, it)) {
           const left = mergeStack(t.item, it);
           if (left <= 0) this.detach(loc, it);
           this.touched.add(t.grid);
@@ -1969,16 +1968,18 @@ function hitTest(d) {
   // cell under the ghost centre: stack merge or a bag to drop into
   const ccx = Math.floor((cx - tg.gl) / c), ccy = Math.floor((cy - tg.gt) / c);
   const own = ccx >= 0 && ccy >= 0 && ccx < g.w && ccy < g.h ? cellOwner(g, ccx, ccy) : null;
+  let mixed = false;   // the same goods, but one of them is free issue
   if (own && own.it !== it) {
     const idx = g.items.indexOf(own);
     const hidden = idx >= v.vis;
     if (!hidden) {
       const ow = itemSize(own.it);
-      if (dd.stack && own.it.id === it.id && (own.it.n || 1) < dd.stack) {
+      if (stacksWith(own.it, it) && (own.it.n || 1) < dd.stack) {
         v.showHl(own.x, own.y, ow[0], ow[1], true);
         d.target = { kind: 'merge', grid: g, item: own.it, ok: true };
         return;
       }
+      mixed = !!dd.stack && own.it.id === it.id && !own.it.issued !== !it.issued;
       if (own.it.g) {
         let okb = d.bagCache.get(own.it);
         if (okb === undefined) { okb = s.bagAccepts(own.it, it); d.bagCache.set(own.it, okb); }
@@ -1995,7 +1996,7 @@ function hitTest(d) {
   if (hh <= g.h) y = Math.max(0, Math.min(g.h - hh, y));
   const ok = w <= g.w && hh <= g.h && canPlace(g, it, x, y, it, d.rot);
   v.showHl(x, y, Math.min(w, g.w), Math.min(hh, g.h), ok);
-  d.target = { kind: 'cell', grid: g, x, y, r: d.rot, ok };
+  d.target = { kind: 'cell', grid: g, x, y, r: d.rot, ok, mixed };
 }
 
 function findTarget(s, x, y) {
@@ -2059,7 +2060,7 @@ function endDrag(commit) {
     if (!ok) {
       App.sfx('ui_error');
       if (d.target.kind === 'slot') s.msg(slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : 'そこには装備できない', 'warn');
-      else if (d.target.kind === 'cell') s.msg(d.target.grid && d.target.grid.k === 'pouch' && pouchRefuses(d.it) ? POUCH_NO : 'そこには置けない', 'warn');
+      else if (d.target.kind === 'cell') s.msg(d.target.mixed ? ISSUED_NO : d.target.grid && d.target.grid.k === 'pouch' && pouchRefuses(d.it) ? POUCH_NO : 'そこには置けない', 'warn');
     }
   } else if (commit) {
     App.sfx('ui_error');
