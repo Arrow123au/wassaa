@@ -17,11 +17,13 @@ import {
   svg, MINATO_SVG, itemImg, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
   updateSettingsCloud, claimableCount, safe, isTouch, whenIcons, iconsLoaded,
 } from './hubparts.js';
+import { HideoutPane, hideoutBadge } from './hideoutui.js';
 
 const VERSION = 'ALPHA 0.3';
-const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
+const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
-const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };
+const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };
+Panes.hideout = HideoutPane;
 const TAB_KEY = 'fogline.hubTab';
 const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'] };
 const FACTION_NAMES = TaskData.FACTION_NAMES || { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
@@ -32,7 +34,7 @@ let built = false;
 let curTab = loadTab();
 let stashOn = false, stashProfile = null;
 let lastCloud = '';
-const hdr = { lv: '', xp: '', cr: '', p: -1, badge: -1, title: '' };
+const hdr = { lv: '', xp: '', cr: '', p: -1, badge: -1, hbadge: -1, title: '' };
 let resultToken = 0;
 const count = { list: [], t: 0, dur: 1.1 };
 let fogURL = null;
@@ -135,7 +137,7 @@ function buildHub(root) {
   hub = {
     root, main: q('.hub-main'), title: q('.hub-title'), lvn: q('.hub-lvn'), xp: q('.hub-xp'), bar: q('.hub-xpbar'),
     cr: q('.hub-cr b'), tabs: Array.from(root.querySelectorAll('.hub-tab')), panes: Array.from(root.querySelectorAll('.hub-pane')),
-    badge: q('.hub-tab[data-tab="tasks"] .hub-badge'),
+    badge: q('.hub-tab[data-tab="tasks"] .hub-badge'), hbadge: q('.hub-tab[data-tab="hideout"] .hub-badge'),
   };
   root.querySelector('.hub-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.hub-tab');
@@ -224,6 +226,8 @@ function updateHeader() {
   if (fp !== hdr.p) { hdr.p = fp; hub.bar.style.setProperty('--p', String(fp)); }
   const n = claimableCount(p);
   if (n !== hdr.badge) { hdr.badge = n; hub.badge.hidden = n <= 0; hub.badge.textContent = n > 0 ? String(n) : ''; }
+  const h = safe(() => hideoutBadge(p), 0) || 0;   // tray items + modules ready to build
+  if (h !== hdr.hbadge && hub.hbadge) { hdr.hbadge = h; hub.hbadge.hidden = h <= 0; hub.hbadge.textContent = h > 0 ? String(h) : ''; }
 }
 
 function showHub(arg) {
@@ -296,6 +300,12 @@ function renderResult(arg) {
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);
   if (done.length) {
     taskCard = '<div class="rs-tasks">' + svg('tasks') + '<div><b>依頼達成</b><span>' + done.map((t) => '「' + esc(t.name) + '」').join('') + '</span><small>拠点の「依頼」で報酬を受け取れる</small></div></div>';
+  }
+  // 隠れ家 drift net: what applyRaidResult put into the tray this time
+  const caught = (ap.caught || []).filter((it) => it && it.id);
+  if (caught.length) {
+    taskCard += '<div class="rs-tasks rs-net">' + svg('net') + '<div><b>漂着網にかかった</b><span>' + caught.map((it) => esc(def(it).name)).join('・') +
+      '</span><small>拠点の「隠れ家」で回収できる</small></div></div>';
   }
 
   let side = '';
@@ -489,7 +499,7 @@ function onKey(e) {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
   else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); App.sfx('ui_click'); App.show('hub'); }
-  else if (G.screen === 'hub' && e.key >= '1' && e.key <= '6') {
+  else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
     const id = TAB_IDS[Number(e.key) - 1];
     if (id && id !== curTab) { App.sfx('ui_click'); setTab(id); }
   }

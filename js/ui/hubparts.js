@@ -1,4 +1,5 @@
-// Hub building blocks for js/ui/screens.js (screens agent): the 出撃 / 取引 / 依頼 / 記録 / 設定 tab panes,
+// Hub building blocks for js/ui/screens.js (screens agent): the 出撃 / 取引 / 依頼 / 記録 / 設定 tab panes (隠れ家 lives
+// in js/ui/hideoutui.js),
 // the settings form (also used by the in-raid settings dialog), a procedural map thumbnail and the small
 // SVG icon set. Every value from items/profile goes into HTML through esc().
 import { App } from '../core/app.js';
@@ -68,6 +69,13 @@ const ICON_PATHS = {
   skull: '<path d="M6 15.5c-1.5-1.4-2.2-3.4-2.2-5.4a8.2 8.2 0 0 1 16.4 0c0 2-.7 4-2.2 5.4v3.4H6z"/><circle cx="9" cy="11.2" r="1.6"/><circle cx="15" cy="11.2" r="1.6"/><path d="M10.4 18.9v-2M13.6 18.9v-2"/>',
   star: '<path d="M12 3.8l2.5 5.3 5.7.7-4.2 3.9 1.1 5.7L12 16.6l-5.1 2.8L8 13.7 3.8 9.8l5.7-.7z"/>',
   flare: '<path d="M12 20.5V12"/><path d="M12 12c-2.2-1.6-2.4-4.2-1-6.2.5 1.3 1.4 1.8 2.1 1.6-.4-1.6.3-3.2 1.5-3.9-.3 2.1 1.9 3.3 1.9 5.7 0 1.6-1.6 2.8-4.5 2.8z"/>',
+  // 隠れ家 (hideout): a shack above the waterline; its four modules
+  hideout: '<path d="M3.5 11.2L12 4.5l8.5 6.7"/><path d="M6 9.6V17h12V9.6"/><path d="M10.4 17v-3.8h3.2V17"/><path d="M2.8 20.6c1.5-1 3.1-1 4.6 0s3.1 1 4.6 0 3.1-1 4.6 0 3.1 1 4.6 0"/>',
+  bench: '<path d="M3 12.5h18M5 12.5V20M19 12.5V20M5 16.5h14"/><path d="M7.5 10.2l5.4-5.4M11.4 3.3l4.3 4.3"/>',
+  net: '<path d="M3.5 6h17"/><path d="M5 6c.8 6.4 3.4 11 7 14 3.6-3 6.2-7.6 7-14"/><path d="M8.6 6l5.6 11.4M15.4 6L9.8 17.4M6 10.6h12M7.9 14.8h8.2"/>',
+  med: '<path d="M12 20s-7.8-4.7-7.8-10.4A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.8 2.4C19.8 15.3 12 20 12 20z"/><path d="M5.5 12.6h3.2l1.6-2.6 2.2 4.6 1.6-2h4.4"/>',
+  safe: '<rect x="3.8" y="4" width="16.4" height="14.6" rx="1.8"/><circle cx="12" cy="11.3" r="3.4"/><path d="M12 7.9v1.3M12 13.4v1.3M8.6 11.3h1.3M14.1 11.3h1.3M6.6 18.6v1.8M17.4 18.6v1.8"/>',
+  coin: '<circle cx="12" cy="12" r="8.2"/><path d="M14.6 9.3a3.4 3.4 0 1 0 0 5.4"/>',
 };
 
 /** Inline SVG icon (stroke = currentColor). */

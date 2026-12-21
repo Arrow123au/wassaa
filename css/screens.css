@@ -167,13 +167,13 @@
 .hub-cloud .cloud-tx { color: var(--mist-2); }
 
 .hub-tabs {
-  grid-area: tabs; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden;
-  padding: 6px 0 calc(var(--safe-b) + 6px) var(--safe-l); background: rgba(8, 13, 12, 0.6); border-right: 1px solid var(--line);
+  grid-area: tabs; display: flex; flex-direction: column; gap: 0; overflow-y: auto; overflow-x: hidden;
+  padding: 4px 0 calc(var(--safe-b) + 4px) var(--safe-l); background: rgba(8, 13, 12, 0.6); border-right: 1px solid var(--line);
   scrollbar-width: none;
 }
 .hub-tabs::-webkit-scrollbar { display: none; }
 .hub-tab {
-  position: relative; flex: 1 1 0; min-height: 46px; max-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  position: relative; flex: 1 1 0; min-height: 44px; max-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   border: 0; background: none; color: var(--mist-2); font: 700 12px/1 var(--f-jp); cursor: pointer; touch-action: manipulation;
   transition: color .15s;
 }
@@ -198,10 +198,17 @@
   .hub { grid-template-columns: calc(var(--safe-l) + 92px) minmax(0, 1fr); grid-template-rows: calc(var(--safe-t) + 62px) minmax(0, 1fr); }
   .hub-logo { font-size: 23px; }
   .hub-title { font-size: 22px; }
+  .hub-tabs { gap: 2px; padding-top: 6px; padding-bottom: calc(var(--safe-b) + 6px); }
   .hub-tab { max-height: 86px; font-size: 13px; }
   .hub-tab .ic { width: 26px; height: 26px; }
   .hub-pane { padding: 18px calc(var(--safe-r) + 20px) calc(var(--safe-b) + 18px) 20px; }
   .hub-xpbar { width: 160px; }
+}
+/* very short landscape (browser bars showing, e.g. 750×342): 7 tabs still fit without scrolling */
+@media (orientation: landscape) and (max-height: 359px) {
+  .hub-tab { min-height: 36px; gap: 2px; font-size: 11px; }
+  .hub-tab .ic { width: 20px; height: 20px; }
+  .hub-badge { top: 3px; }
 }
 @media (orientation: landscape) and (max-width: 760px) {
   .hub-xp { display: none; }
