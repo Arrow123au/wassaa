@@ -1,7 +1,7 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
 import { PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
-import { def, itemWeight, newItem } from '../game/itemutil.js';
-import { findItem, removeItem, takeItems, countItem, autoPlaceAny } from '../game/inventory.js';
+import { def, itemWeight } from '../game/itemutil.js';
+import { findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
 
@@ -280,16 +280,11 @@ export class Actor {
         if (!best) return;
         if (w.ld.n > 0 && w.ld.a && best !== w.ld.a) {
           // unload old type back into the bags (or the ground)
-          const back = newItem(w.ld.a, { n: w.ld.n });
-          if (!autoPlaceAny(grids, back)) raid.dropItem(back, this.x, this.y);
-          w.ld.n = 0;
+          for (let back; (back = unloadRounds(w));) if (!autoPlaceAny(grids, back)) raid.dropItem(back, this.x, this.y);
         }
         type = best;
       }
-      const need = d.mag - w.ld.n;
-      const got = takeItems(grids, type, need);
-      w.ld.a = type;
-      w.ld.n += got;
+      loadRounds(w, grids, type, d.mag - w.ld.n);   // free-issue rounds stay free issue in the magazine
       this.refreshLoad();
     }
     emit('reload', { a: this, phase: 'done' });

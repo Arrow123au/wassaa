@@ -6,8 +6,9 @@ import { Raid } from '../js/raid/raid.js';
 import { falloffMul } from '../js/raid/combat.js';
 import { touchAssist, updatePlayer } from '../js/raid/player.js';
 import { on, clearAll } from '../js/core/events.js';
-import { newProfile, beginRaid } from '../js/game/profile.js';
-import { newItem, def } from '../js/game/itemutil.js';
+import { newProfile, beginRaid, sellPrice } from '../js/game/profile.js';
+import { newItem, def, issuedRounds } from '../js/game/itemutil.js';
+import { autoPlace } from '../js/game/inventory.js';
 import { TILE, PX_PER_M, COMBAT } from '../js/config.js';
 
 const T = TILE, DT = 1 / 60, DEG = Math.PI / 180;
@@ -106,6 +107,23 @@ test('[19] reload with a full magazine / without spare ammo gives a throttled to
   inp.press('reload'); updatePlayer(raid, p, DT, inp);
   assert.equal(msgs[2], '予備弾がない');
   assert.equal(p.reload, null);
+});
+
+test('a reload in the raid keeps free-issue rounds apart from the player\'s own', () => {
+  const raid = mkRaid({ primary: 'smg_wasp', ammo: 'a9_ap' }), p = raid.player, w = p.activeWeapon(), lo = raid.profile.loadout;
+  lo.backpack = lo.rig = null; lo.pouch.items = []; lo.pockets.items = [];
+  const put = (id, n, issued) => assert.ok(autoPlace(lo.pockets, newItem(id, { n, issued })));
+  const loose = () => lo.pockets.items.map((e) => [e.it.id, e.it.n, !!e.it.issued]).sort();
+  p.syncFromInv();
+  // half a magazine of AP left, only FMJ in the pockets: the AP comes out, free-issue rounds go in first
+  w.ld.n = 12; put('a9_fmj', 20, true); put('a9_fmj', 25);
+  p.finishReload(raid);
+  assert.deepEqual([w.ld, issuedRounds(w), sellPrice(w)], [{ a: 'a9_fmj', n: 30, i: 20 }, 20, sellPrice(newItem('smg_wasp', { ld: { a: 'a9_fmj', n: 10 } }))]);
+  assert.deepEqual(loose(), [['a9_ap', 12, false], ['a9_fmj', 15, false]]);
+  // the shots use up the player's own rounds first; unloading gives back what is what
+  w.ld.n = 22; lo.pockets.items = []; put('a9_ap', 30);
+  p.finishReload(raid);
+  assert.deepEqual([w.ld, loose()], [{ a: 'a9_ap', n: 30 }, [['a9_fmj', 2, false], ['a9_fmj', 20, true]]]);
 });
 
 test('[17] tap-shot with no visible enemy: toast once per 5 s, nothing fired', () => {

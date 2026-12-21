@@ -110,18 +110,25 @@ Required ids (other modules reference them; the data agent may add more but must
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),
-  ld?: { a: ammoDefId|null, n: loaded rounds } (weapons), g?: Grid (rig/backpack contents), q?: uses left (meds) }
+  ld?: { a: ammoDefId|null, n: loaded rounds, i?: free-issue rounds among them } (weapons),
+  g?: Grid (rig/backpack contents), q?: uses left (meds), issued?: true (free issue: the broker pays 0 CR) }
 ```
-Helpers in `js/game/itemutil.js` (core): `def(it|id)`, `newItem(id, opts)`, `itemSize(it) → [w,h]`
-(rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware), `itemWeight(it)` (recursive),
-`itemLabel(it)`, `cloneItem(it)`.
+Without `ld.i` a magazine goes with its gun: all rounds of an issued gun are free issue, none of any other. Shots use up
+the ordinary rounds first.
+Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a worthless placeholder marked `missing`),
+`newItem(id, opts)`, `itemSize(it) → [w,h]` (rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware),
+`ownValue(it)` (the same without bag contents), `issuedRounds(it)`, `itemWeight(it)` (recursive), `itemLabel(it)`,
+`cloneItem(it)`.
 
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,
 `findSpace(grid,it) → {x,y,r}|null` (tries rotation), `autoPlace(grid,it) → bool` (merges stacks first),
 `gridItems(grid)`, `cellOwner(grid,x,y)`, `mergeStack(target, src) → leftover`, `splitStack(...)`,
-`countItem(grids, id)`, `takeItems(grids, id, n)`. `allowedIn(grid,it)` (checked by canPlace/findSpace/autoPlace) holds
+`countItem(grids, id)`, `takeItems(grids, id, n, pred?)` (opens stored bags last), `moveUnits(grid, it, n, to)` (moves the
+instance itself), `roomFor(grids, id)`, and for magazines `loadRounds(w, grids, id, n)`, `unloadRounds(w)`,
+`addRounds(w, id, n, free?)`. Free-issue and ordinary goods never share a stack (`stacksWith(a, b)`).
+`allowedIn(grid,it)` (checked by canPlace/findSpace/autoPlace) holds
 the content rules by grid kind `k`: a bag goes only into the stash, loot or (empty) a backpack, and the safe pouch
 (`k:'pouch'`) never takes main weapons or body armor (`pouchRefuses(it)`, §12).
 
