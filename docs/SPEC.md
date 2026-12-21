@@ -23,7 +23,7 @@ district was sealed. Contractors called ランナー (Runners) slip in to salvag
 - Player: ランナー. Currency: クレジット, written `CR` (e.g. `12,500 CR`).
 - Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
   old cordon force, good gear, guard the HQ), ライバル (Rival runners — AI runners who loot and extract),
-  boss 「鉄面」(Tetsumen, "Iron Mask"), captain of the Wardens.
+  bosses 「鉄面」 at the port and 「残火」 in the refinery control block.
 - Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
   death; no main weapons or body armor, §12).
 - UI language: Japanese. Short English accents are OK in display type (e.g. FOGLINE, KIA, MIA).
@@ -59,7 +59,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
 | js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
-| js/data/map_port.js, tools/map* | map agent | the map content |
+| js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
 | js/core/audio.js | audio agent | procedural Web Audio |
 | js/world/vis.js, js/world/path.js, tests/vis.test.mjs, tests/path.test.mjs | geometry agent | visibility polygon, A* |
@@ -130,7 +130,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
   settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
-  flags: {},
+  flags: { map: 'port'|'refinery', /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
@@ -171,7 +171,7 @@ Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(
 `raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.nearestInteractable()`,
 `raid.actorsNear(x,y,r)`.
 
-### 3.7 Map (`js/world/map.js`, core) — ASCII format used by `js/data/map_port.js`
+### 3.7 Maps (`js/world/map.js`, core) — ASCII format for both raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
 All rows have equal length (width 90–120 tiles, height 64–90 tiles). Coordinates in metadata are TILE
 coordinates. Legend (one char = one tile):
@@ -185,7 +185,7 @@ coordinates. Legend (one char = one tile):
 | `_` | indoor floor (tiles/wood) | ✓ | ✓ | ✓ |
 | `=` | indoor industrial floor | ✓ | ✓ | ✓ |
 | `+` | doorway (indoor floor) | ✓ | ✓ | ✓ |
-| `#` | concrete wall | ✗ | ✗ | full |
+| `#` | concrete wall, storage tank or flare stack | ✗ | ✗ | full |
 | `%` | brick wall | ✗ | ✗ | full |
 | `H` | shipping container wall (steel) | ✗ | ✗ | full |
 | `w` | window | ✗ | ✓ | ✓ |
@@ -193,7 +193,7 @@ coordinates. Legend (one char = one tile):
 | `~` | deep water | ✗ | ✓ | ✓ |
 | `T` | tree | ✗ | ✗ | full |
 | `v` | vehicle wreck (low cover) | ✗ | ✓ | low |
-| `c` | crates / sandbags (low cover) | ✗ | ✓ | low |
+| `c` | crates / sandbags / pipe racks (low cover) | ✗ | ✓ | low |
 | `D` | locked vault door (opens with key_vault) | ✗→✓ | ✗→✓ | full→✓ |
 | `K` | container: crate 木箱 | ✗ | ✓ | low |
 | `W` | container: weapon case 武器ケース | ✗ | ✓ | low |
@@ -211,7 +211,23 @@ Floor under container/spawn chars = the most common floor among its 4 neighbours
 Zones: `{ id, name (JP), rect:[x,y,w,h], tier:1..3 }` — loot quality and AI placement.
 Extracts: `{ id, name, rect:[x,y,w,h], kind, p? (chance), cost? (paid), switchId?, delay? (s) }`.
 Switches: `{ id, name, x, y }`. aiSpawns: `{ x, y, faction:'stray'|'warden'|'rival', n, zone }`.
-boss: `{ x, y, guards: n }`.
+boss: `{ x, y, guards: n, name? }`. The default boss name is 鉄面.
+
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90) and 潮見製油所 (`refinery`, 100×80).
+`mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
+locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
+accepts either this id or a full definition. The result records the actual map id.
+
+The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mjs` emits the collision
+grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
+`node tools/mapcheck.mjs` to validate both destinations. 西放水路 is always open. 干潮の浅瀬 opens
+with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
+連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
+
+`js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port)
+and `REFINERY_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
+`port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
+trip as its prerequisite power job. Claim the power reward first.
 
 GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes), info(code)`, `blocksMove(tx,ty)`,
 `blocksSight(tx,ty)`, `bulletBlock(tx,ty) → 0|1(low)|2(full)`, `walkable(tx,ty)`, `isIndoor(tx,ty)`,
@@ -261,8 +277,8 @@ danger / primary actions. Rust, faded container blues and teals in the world. No
 no amber-on-black HUD, no emoji icons (draw icons). Fonts: "Big Shoulders Display" (Latin/numbers),
 "Zen Kaku Gothic New" (Japanese UI), "Dela Gothic One" (big Japanese headings).
 Characters are readable top-down figures with outlines: runner = tan/khaki, strays = mismatched
-brown/olive rags, wardens = charcoal with a white armband, rivals = slate blue, boss = charcoal heavy
-armour with a steel face mask.
+brown/olive rags, wardens = charcoal with a white armband, rivals = slate blue. 鉄面 wears charcoal heavy
+armour and a steel mask. 残火 wears a red fire helmet and reflective bands.
 
 ### 6.1 Icon vocabulary (`def.icon` values; art agent draws each, data agent uses only these)
 `pistol, smg, shotgun, rifle, dmr, ammo_small, ammo_rifle, ammo_shell, vest_soft, vest_plate, vest_heavy,
@@ -450,7 +466,7 @@ export const Screens = { init(), show(name, arg), refresh(), tick(dt), openSetti
 Title (`#scr-title`: FOGLINE / フォグライン logo, procedural fog/harbour backdrop canvas, 'タップして開始',
 cloud save status, 'ALPHA' tag), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
 隠れ家 / 取引 / 依頼 / 記録 / 設定 (keys 1–7; 隠れ家 is §12)), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
-(霧浜港湾地区, 14 min, extracts), deploy button (`App.startRaid()`), free kit when the player owns no weapon,
+(destination selector, 10 min, extracts), deploy button (`App.startRaid()`), free kit when the player owns no weapon,
 first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
 from the stash (`sell`). 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: stats. 設定:
 volumes, haptics, aim assist, left-handed controls, control size, graphics quality, FPS display, reset save.

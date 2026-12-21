@@ -5,22 +5,31 @@
 //   extract_via   extract through `extract` n times    loot_value  extract with ≥ n CR of loot found in ONE raid
 // Tasks unlock when every id in `requires` is claimed and the player level ≥ minLevel.
 import { ITEMS } from './items.js';
+import { MAPS, mapById } from './maps.js';
 
-/** Extract ids the map defines (js/data/map_port.js) with their display names. */
-export const EXTRACT_NAMES = { pier: '渡し舟', tunnel: '山手隧道', gate: '旧料金所', tower: '給水塔', train: '最終貨物便' };
+// The maps own these names. Retain the original port tables for callers with no map id.
+function namesByMap(key) {
+  return Object.fromEntries(Object.values(MAPS).map((m) => [m.id, Object.fromEntries(m[key].map((p) => [p.id, p.name]))]));
+}
+export const EXTRACT_NAMES_BY_MAP = namesByMap('extracts');
+export const SWITCH_NAMES_BY_MAP = namesByMap('switches');
+export const EXTRACT_NAMES = EXTRACT_NAMES_BY_MAP.port;
+export const SWITCH_NAMES = SWITCH_NAMES_BY_MAP.port;
 /** Vehicle extracts read 「〜で脱出する」, the rest 「〜から脱出する」. */
-const BY_VEHICLE = { pier: 1, train: 1 };
-/** Switch ids the map defines with their display names. */
-export const SWITCH_NAMES = { sw_signal: '信号所の制御盤' };
+const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'] };
 /** Faction display names. */
 export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
+/** Resolve a boss in the context of a raid. */
+export function factionName(faction, map) {
+  return faction === 'boss' ? mapById(map).boss?.name || FACTION_NAMES.boss : FACTION_NAMES[faction];
+}
 /** Valid goal types. */
 export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value'];
 
 /**
- * All tasks, in recommended order (an onboarding chain that branches after the first job).
+ * Original port campaign, in recommended order. A goal without a map id belongs to the port.
  * @type {{id: string, name: string, giver: string, desc: string,
- *   goal: {type: string, faction?: string, item?: string, extract?: string, switch?: string, n: number},
+ *   goal: {type: string, map?: string, faction?: string, item?: string, extract?: string, switch?: string, n: number},
  *   reward: {cr: number, xp: number, items: [string, number][]}, requires: string[], minLevel: number}[]}
  */
 export const TASKS = [
@@ -96,8 +105,34 @@ export const TASKS = [
   },
 ];
 
-/** Tasks by id. */
-export const TASK_BY_ID = Object.fromEntries(TASKS.map((t) => [t.id, t]));
+/** The power and tug jobs can be completed on the same trip. */
+export const REFINERY_TASKS = [
+  {
+    id: 'power_on', name: '消えた誘導灯', giver: 'minato',
+    desc: '潮見の桟橋に明かりがない。中央制御棟の南東の部屋で非常電源を入れてくれ。音を聞きつけた連中には気をつけろ。',
+    goal: { map: 'refinery', type: 'switch', switch: 'sw_power', n: 1 },
+    reward: { cr: 8500, xp: 650, items: [['medkit', 1], ['j_wires', 2]] },
+    requires: [], minLevel: 3,
+  },
+  {
+    id: 'tug_home', name: '二度目の汽笛', giver: 'minato',
+    desc: '非常電源が入れば、45秒で連絡曳船が着く。東のタンカー桟橋だ。北の通路に見張りがいたら、南から回れ。',
+    goal: { map: 'refinery', type: 'extract_via', extract: 'tug', n: 1 },
+    reward: { cr: 13000, xp: 950, items: [['v_tools', 1]] },
+    requires: ['power_on'], minLevel: 3,
+  },
+  {
+    id: 'last_ember', name: '火の番人', giver: 'minato',
+    desc: '中央制御棟を仕切る「残火」は、封鎖前からあそこで火の番をしていた。赤い防火帽が目印だ。奴を倒して、通り道を確保してくれ。',
+    goal: { map: 'refinery', type: 'kill', faction: 'boss', n: 1 },
+    reward: { cr: 30000, xp: 1800, items: [['surgkit', 1], ['a556_ap', 30]] },
+    requires: [], minLevel: 3,
+  },
+];
+
+/** All campaigns, sharing a single id namespace for saves and rewards. */
+export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS];
+export const TASK_BY_ID = Object.fromEntries(ALL_TASKS.map((t) => [t.id, t]));
 
 /**
  * Short Japanese objective line for a goal, e.g. 'ストレイを5人倒す'. Never throws.
@@ -109,16 +144,17 @@ export function goalText(goal, names) {
   if (!goal || typeof goal !== 'object') return '';
   if (!names || typeof names !== 'object') names = {};
   const n = Math.max(1, Math.round(Number(goal.n) || 1));
-  const exName = (id) => (names.extractName && names.extractName(id)) || EXTRACT_NAMES[id] || id || '';
-  const swName = (id) => (names.switchName && names.switchName(id)) || SWITCH_NAMES[id] || id || '';
+  const map = mapById(goal.map).id;
+  const exName = (id) => (names.extractName && names.extractName(id)) || EXTRACT_NAMES_BY_MAP[map][id] || id || '';
+  const swName = (id) => (names.switchName && names.switchName(id)) || SWITCH_NAMES_BY_MAP[map][id] || id || '';
   switch (goal.type) {
     case 'extract': return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
     case 'kill':
-      if (goal.faction === 'boss') return '鉄面を倒す';
+      if (goal.faction === 'boss') return factionName('boss', map) + 'を倒す';
       return `${FACTION_NAMES[goal.faction] || '敵'}を${n}人倒す`;
     case 'handover': return `${(ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}個納品する`;
     case 'switch': return `${swName(goal.switch)}を起動する`;
-    case 'extract_via': return `${exName(goal.extract)}${BY_VEHICLE[goal.extract] ? 'で' : 'から'}脱出する` + (n > 1 ? `（${n}回）` : '');
+    case 'extract_via': return `${exName(goal.extract)}${BY_VEHICLE[map].includes(goal.extract) ? 'で' : 'から'}脱出する` + (n > 1 ? `（${n}回）` : '');
     case 'loot_value': return `1回の出撃で${n.toLocaleString('ja-JP')} CR分の戦利品を持ち帰る`;
     default: return '';
   }

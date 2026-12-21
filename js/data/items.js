@@ -306,7 +306,7 @@ export const ITEMS = {
   // ───────────────────────────── keys ─────────────────────────────
   key_vault: {
     id: 'key_vault', name: '保管庫カードキー', short: '保管庫', type: 'key', w: 1, h: 1, weight: 0.02, value: 15000,
-    rarity: 5, icon: 'keycard', desc: '旧検疫本部の保管庫を開けるカード。鉄面が肌身離さず持っている。',
+    rarity: 5, icon: 'keycard', desc: '旧検疫本部と潮見製油所の保管庫を開ける共通カード。鉄面と残火が持っている。',
     opens: 'vault',
   },
 };

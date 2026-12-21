@@ -3,6 +3,7 @@ import { RAID, VISION, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
 import { makeRng, angleDiff, dist2 } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
+import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems, findItem } from '../game/inventory.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGround, rollLoadout } from '../data/loot.js';
@@ -10,7 +11,7 @@ import { Actor } from './actor.js';
 import { updateBullets } from './combat.js';
 import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
-import { HOSTILE, FACTION } from '../config.js';
+import { HOSTILE } from '../config.js';
 import { raidPerks } from '../game/hideout.js';
 
 const T = TILE;
@@ -18,14 +19,15 @@ const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', s
 
 export class Raid {
   /**
-   * @param {object} o { mapDef, inv (player loadout, mutated in place), seed, profile, fog?, dev? }
+   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev? }
    */
   constructor(o) {
     this.seed = (o.seed ?? Math.floor(Math.random() * 1e9)) >>> 0;
     this.rng = makeRng(this.seed);
     const rng = this.rng;
     this.profile = o.profile || null;
-    this.map = new GameMap(o.mapDef);
+    const mapDef = typeof o.mapDef === 'string' ? mapById(o.mapDef, this.profile?.level ?? 1) : o.mapDef;
+    this.map = new GameMap(mapDef);
     this.t = 0;
     this.timeLimit = o.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
@@ -242,7 +244,9 @@ export class Raid {
       if (def(it.id).type === 'key') { inv.carry.push(it); continue; } // keys stay on the corpse's top level
       if (!autoPlaceAny([inv.rig && inv.rig.g, inv.backpack && inv.backpack.g, inv.pockets].filter(Boolean), it)) inv.carry.push(it);
     }
-    const a = new Actor({ kind: 'ai', faction, x: p[0], y: p[1], inv, face: this.rng() * Math.PI * 2 });
+    const boss = faction === 'boss' && this.map.def.boss;
+    const a = new Actor({ kind: 'ai', faction, name: boss?.name, x: p[0], y: p[1], inv, face: this.rng() * Math.PI * 2 });
+    if (boss) a.bossMap = this.map.id;
     a.infiniteAmmo = true;
     this.actors.push(a);
     try { aiInit(this, a, { ...info, home: [p[0], p[1]] }); } catch (e) { console.error(e); }
@@ -368,7 +372,7 @@ export class Raid {
     for (const a of this.actors) {
       if (!a.dead || !a.loot) continue;
       const d = Math.sqrt(dist2(p.x, p.y, a.x, a.y)) - a.r;
-      if (d < R - 10) consider('corpse', a, d, (FACTION[a.faction] && FACTION[a.faction].name || '') + 'の遺体を漁る');
+      if (d < R - 10) consider('corpse', a, d, a.name + 'の遺体を漁る');
     }
     for (const g of this.ground) {
       const d = Math.sqrt(dist2(p.x, p.y, g.x, g.y)) - 8;
@@ -428,7 +432,8 @@ export class Raid {
         for (const ex of this.extracts) if (ex.kind === 'switch' && ex.switchId === s.id) ex.openAt = this.t + (ex.delay ?? 60);
         this.emitNoise(s.x, s.y, NOISE.switch, 'switch', p);
         emit('switch', { s });
-        emit('toast', { msg: s.name + ' を起動した。列車の到着まで ' + Math.round(this.extracts.find((e) => e.switchId === s.id)?.delay ?? 60) + ' 秒', kind: 'info' });
+        const route = this.extracts.find((e) => e.switchId === s.id);
+        if (route) emit('toast', { msg: s.name + 'を起動。' + route.name + 'の到着まで ' + Math.round(route.delay ?? 60) + ' 秒', kind: 'info' });
         return true;
       }
       case 'door': {
@@ -554,7 +559,12 @@ export class Raid {
     }
     if (inEx && !this.usable(inEx) && this._closedWarned !== inEx) {
       this._closedWarned = inEx;
-      const msg = inEx.kind === 'paid' ? '通過料 ' + (inEx.cost || 0).toLocaleString('ja-JP') + ' CR が必要' : inEx.kind === 'switch' ? (inEx.openAt == null ? '信号所の制御盤を操作する必要がある' : '列車はまだ来ない') : 'この脱出口は使えない';
+      let msg = 'この脱出口は使えない';
+      if (inEx.kind === 'paid') msg = '通過料 ' + (inEx.cost || 0).toLocaleString('ja-JP') + ' CR が必要';
+      if (inEx.kind === 'switch') {
+        const sw = this.switches.find((s) => s.id === inEx.switchId);
+        msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の操作が必要' : inEx.name + 'の到着まで ' + Math.ceil(inEx.openAt - this.t) + ' 秒';
+      }
       emit('toast', { msg, kind: 'warn' });
     }
     if (!inEx) this._closedWarned = null;

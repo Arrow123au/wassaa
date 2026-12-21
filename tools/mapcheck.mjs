@@ -3,6 +3,7 @@
 // and the map-content rules (connectivity, vault, extracts, spawns, content counts).
 //
 // Usage:  node tools/mapcheck.mjs [js/data/map_port.js] [--quiet] [--json]
+// Without a path, check both shipped maps.
 // Exit code 0 = pass (warnings allowed), 1 = at least one error.
 //
 // Also importable: `import { checkMap, formatReport } from './mapcheck.mjs'` (used by tools/mapgen.mjs).
@@ -39,7 +40,8 @@ export function checkMap(map, opt = {}) {
   const err = (m) => errors.push(m);
   const warn = (m) => warnings.push(m);
   const hqRadius = opt.hqRadius ?? 25;
-  const expectW = opt.expectW ?? 120, expectH = opt.expectH ?? 90;
+  const refinery = map?.id === 'refinery';
+  const expectW = opt.expectW ?? (refinery ? 100 : 120), expectH = opt.expectH ?? (refinery ? 80 : 90);
 
   if (!map || !Array.isArray(map.rows) || !map.rows.length) {
     err('map.rows missing');
@@ -207,6 +209,9 @@ export function checkMap(map, opt = {}) {
   };
   // ---- extracts
   const exs = Array.isArray(map.extracts) ? map.extracts : [];
+  if (refinery && (exs.length !== 4 || !EXTRACT_KINDS.every((kind) => exs.some((e) => e.kind === kind)))) {
+    err('refinery needs one always, chance, paid and switch extract each');
+  }
   stats.extracts = exs.length;
   const exReach = [];
   for (const e of exs) {
@@ -468,15 +473,20 @@ const isMain = process.argv[1] && import.meta.url === pathToFileURL(path.resolve
 if (isMain) {
   const args = process.argv.slice(2);
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const file = path.resolve(args.find((a) => !a.startsWith('--')) || path.join(root, 'js/data/map_port.js'));
+  const file = args.find((a) => !a.startsWith('--'));
+  const files = file ? [path.resolve(file)] : ['port', 'refinery'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
   try {
-    const mod = await import(pathToFileURL(file).href + '?t=' + Date.now());
-    const map = mod.default;
-    const res = checkMap(map);
-    if (args.includes('--json')) console.log(JSON.stringify(res, null, 2));
-    else if (args.includes('--quiet')) console.log(res.ok ? 'PASS' : 'FAIL\n' + res.errors.join('\n'));
-    else console.log(formatReport(res, map));
-    process.exit(res.ok ? 0 : 1);
+    const reports = {};
+    for (const f of files) {
+      const { default: map } = await import(pathToFileURL(f).href);
+      const res = checkMap(map);
+      reports[map.id] = res;
+      if (!res.ok) process.exitCode = 1;
+      if (args.includes('--json')) continue;
+      if (args.includes('--quiet')) console.log(res.ok ? 'PASS' : 'FAIL\n' + res.errors.join('\n'));
+      else console.log(formatReport(res, map));
+    }
+    if (args.includes('--json')) console.log(JSON.stringify(file ? Object.values(reports)[0] : reports, null, 2));
   } catch (e) {
     console.error('mapcheck: cannot load ' + file + ': ' + (e.stack || e.message));
     process.exit(1);

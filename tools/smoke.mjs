@@ -1,6 +1,6 @@
 // End-to-end smoke test (core): boots the game in Chromium on several devices, walks through
 // title → hub → 隠れ家 tab (the landscape device also checks the tab bar at 640×360 and 812×375 with a home-bar inset)
-// → raid → extract → result → hub → raid → death → result, and fails on any page error, console error or visible
+// → port extraction → port death → unlock refinery → reload → power → tug extraction. Fails on any page error, console error or visible
 // #err banner. Pre-installed Playwright Chromium; never run `playwright install`.
 // Usage: node tools/smoke.mjs [--port=8799] [--devices="iPhone 13 landscape,iPhone 13,desktop"] [--shots] [--real=5000]
 import { createRequire } from 'node:module';
@@ -60,6 +60,10 @@ try {
     } else pass(dev, 'title → hub by tap');
     await page.waitForTimeout(500);
     await shot('2-hub');
+    const locked = await page.evaluate(() => document.querySelector('[data-map="refinery"]')?.disabled &&
+      document.querySelector('[data-map="port"]')?.getAttribute('aria-pressed') === 'true');
+    if (!locked) fail(dev, 'a new runner must have the port selected and refinery locked');
+    else pass(dev, 'refinery locked for a new runner');
 
     // 隠れ家 tab: a real tap/click opens it; the 7-tab bar fits without scrolling
     const tabSel = '.hub-tab[data-tab="hideout"]';
@@ -103,6 +107,7 @@ try {
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
     if (!(await waitFor(() => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid))) { fail(dev, 'raid did not start'); await ctx.close(); continue; }
     pass(dev, 'raid started');
+    if (!(await page.evaluate(() => window.__fog.G.raid.map.id === 'port'))) fail(dev, 'first raid must be at the port');
     await page.evaluate(() => { window.__fog.god(true); });
     await page.waitForTimeout(realMs);
     const cam = await page.evaluate(() => { const c = window.__fog.G.raid.cam; return { x: c.x, y: c.y, zoom: c.zoom, vw: c.vw, vh: c.vh }; });
@@ -144,6 +149,100 @@ try {
     await page.waitForTimeout(400);
     s = await state();
     if (s.err) fail(dev, 'error banner visible: ' + s.err);
+
+    // Third raid: re-equip the runner after death, earn Lv 3, then use the real map and deploy controls.
+    try {
+      const press = (selector) => dev === 'desktop' ? page.click(selector, { timeout: 4000 }) : page.tap(selector, { timeout: 4000 });
+      await page.evaluate(async () => {
+        const { G, App } = window.__fog;
+        const { newProfile, addXp, refreshTasks } = await import('/js/game/profile.js');
+        G.profile.loadout = newProfile().loadout;
+        addXp(G.profile, 2500 - G.profile.xp);
+        refreshTasks(G.profile);
+        App.save();
+        App.show('hub', 'deploy');
+      });
+      const portImage = await page.getAttribute('.dp-mapimg img', 'src', { timeout: 4000 });
+      await press('[data-map="refinery"]');
+      const chosen = () => window.__fog.G.profile.flags.map === 'refinery' &&
+        document.querySelector('[data-map="refinery"]')?.getAttribute('aria-pressed') === 'true' &&
+        document.querySelector('.dp-map-name')?.textContent === '潮見製油所' &&
+        document.querySelectorAll('.dp-ex li').length === 4 && document.querySelector('.dp-route')?.textContent.includes('非常電源');
+      if (!(await waitFor(chosen)) || (await page.getAttribute('.dp-mapimg img', 'src')) === portImage) throw Error('refinery preview did not update');
+      await press('[data-map="port"]');
+      if (!(await waitFor(() => window.__fog.G.profile.flags.map === 'port' && document.querySelectorAll('.dp-ex li').length === 5))) throw Error('cannot return to port');
+      await press('[data-map="refinery"]');
+      await page.goto(`http://localhost:${port}/index.html?dev=1&scene=hub&seed=12`, { waitUntil: 'load' });
+      if (!(await waitFor(() => window.__fogBooted && window.__fog?.G.screen === 'hub')) || !(await waitFor(chosen))) throw Error('map selection lost on reload');
+      pass(dev, 'Lv 3 map switch, preview and saved selection');
+      await page.waitForTimeout(350);
+      if (/landscape/.test(dev)) {
+        for (const [width, height] of [[640, 360], [844, 390], [vp.width, vp.height]]) {
+          await page.setViewportSize({ width, height });
+          const fits = await page.evaluate(async () => {
+            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const panel = document.querySelector('.dp-right').getBoundingClientRect();
+            return [...document.querySelectorAll('.dp-choice, .dp-mapimg, .dp-ex li')].every(el => {
+              const r = el.getBoundingClientRect();
+              return r.top >= panel.top - 1 && r.bottom <= panel.bottom + 1 &&
+                r.left >= panel.left - 1 && r.right <= panel.right + 1 && el.scrollWidth <= el.clientWidth + 1;
+            });
+          });
+          if (!fits) fail(dev, `refinery selector, preview and exits must fit at ${width}×${height}`);
+          else pass(dev, `refinery preview fits at ${width}×${height}`);
+        }
+      }
+      await shot('6-refinery-hub');
+      await press('[data-act="deploy"]');
+      if (!(await waitFor(() => window.__fog.G.raid?.map.id === 'refinery' && window.__fog.G.screen === 'raid'))) throw Error('refinery deploy failed');
+      await page.evaluate(() => window.__fog.god());
+      await page.waitForTimeout(700);
+      await shot('7-refinery-intro');
+      if (dev === 'desktop') await page.keyboard.press('Space');
+      else await page.touchscreen.tap(vp.width / 2, vp.height / 2);
+      await page.waitForTimeout(600);
+      await shot('7b-refinery-raid');
+      await page.evaluate(() => window.__fog.HUD.toggleMap(window.__fog.G.raid));
+      if (!(await waitFor(() => document.querySelector('.hm-title')?.textContent === '潮見製油所' &&
+        document.querySelector('.hm-switch')?.textContent === '非常電源' &&
+        getComputedStyle(document.querySelector('.hud-map')).opacity === '1'))) throw Error('wrong refinery map or switch label');
+      await shot('8-refinery-map');
+      const powered = await page.evaluate(() => {
+        const F = window.__fog, r = F.G.raid, s = r.switches[0];
+        F.HUD.toggleMap(r);
+        r.player.x = s.x; r.player.y = s.y;
+        r.updateInteract();
+        if (r.interactTarget?.type !== 'switch' || !r.interact()) return false;
+        const tug = r.extracts.find(e => e.id === 'tug');
+        if (!s.on || r.usable(tug)) return false;
+        r.player.x = tug.x + tug.w / 2; r.player.y = tug.y + tug.h / 2;
+        F.step(46 * 30, 1 / 30);
+        return tug.open && r.usable(tug);
+      });
+      if (!powered) throw Error('the power switch did not dispatch the tug');
+      await page.waitForTimeout(900);
+      await shot('9-refinery-tug');
+      await page.evaluate(() => window.__fog.step(8 * 60));
+      if (!(await waitFor(() => {
+        const { screen, lastResult, profile } = window.__fog.G;
+        return screen === 'result' && lastResult.result.state === 'extracted' && lastResult.result.exId === 'tug' &&
+          lastResult.result.map === 'refinery' && !profile.inRaid && profile.tasks.power_on.state === 'done';
+      }))) throw Error('tug extraction or switch job missing from result');
+      pass(dev, 'refinery deploy → emergency power → tug extraction → result');
+      await page.waitForTimeout(600);
+      await shot('10-refinery-result');
+      await page.evaluate(() => window.__fog.App.show('hub', 'deploy'));
+      if (!(await waitFor(chosen))) throw Error('wrong selection after extraction');
+      await press('.hub-tab[data-tab="tasks"]');
+      if (!(await waitFor(() => [...document.querySelectorAll('.tk-goal small')].filter(el => el.textContent === '潮見製油所').length === 3))) throw Error('refinery jobs missing from hub');
+      await press('[data-act="claim"][data-id="power_on"]');
+      if (!(await waitFor(() => document.querySelector('[data-act="claim"][data-id="tug_home"]')))) throw Error('same-raid tug credit lost');
+      await press('[data-act="claim"][data-id="tug_home"]');
+      if (!(await waitFor(() => window.__fog.G.profile.tasks.tug_home.state === 'claimed'))) throw Error('tug reward could not be claimed');
+      pass(dev, 'all three refinery jobs listed and two same-raid rewards claimed');
+      await press('.hub-tab[data-tab="deploy"]');
+      if ((await state()).err) fail(dev, 'error banner visible after refinery');
+    } catch (e) { fail(dev, 'refinery: ' + e.message); }
     if (errors.length) for (const e of errors.slice(0, 12)) fail(dev, e);
     else pass(dev, 'no page/console errors');
     await ctx.close();

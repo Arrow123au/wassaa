@@ -16,7 +16,7 @@ import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
 import * as TaskData from '../data/tasks.js';
 import * as ItemData from '../data/items.js';
-import MAP_PORT from '../data/map_port.js';
+import { MAPS, mapById } from '../data/maps.js';
 
 // icons.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
 let Icons = null;
@@ -27,8 +27,8 @@ export const iconsLoaded = () => !!Icons;
 
 // ------------------------------------------------------------------ small helpers
 const BROKER = TraderData.BROKER || { name: 'ミナト', greeting: [], lines: {} };
-const TASKS = TaskData.TASKS || [];
-const FACTION_NAMES = TaskData.FACTION_NAMES || { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
+const TASKS = TaskData.ALL_TASKS;
+const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: 'ボス' }; // lifetime totals combine both maps
 const TYPE_NAMES = ItemData.TYPE_NAMES || {};
 const CALIBER_NAMES = ItemData.CALIBER_NAMES || {};
 const WCLASS_NAMES = { pistol: '拳銃', smg: '短機関銃', shotgun: '散弾銃', rifle: '小銃', dmr: '精密射手銃' };
@@ -140,16 +140,21 @@ const TILE_RGB = {
   '~': [10, 22, 27], T: [32, 52, 40], v: [62, 72, 68], c: [72, 70, 56], D: [190, 80, 64],
 };
 const EX_COLOR = { always: '#8cc49a', chance: '#d8c07a', paid: '#e8e4d8', switch: '#9fb3ab' };
-let mapURL = null;
+const mapURLs = new Map();
 
-/** Data URL of a small survey-style map of 霧浜港湾地区 with numbered extracts (cached). */
-export function minimapURL() {
-  if (mapURL !== null) return mapURL;
-  mapURL = '';
+/** Show new destinations before the usual broker stock notice, including multi-level jumps. */
+export function levelNotice(before, after) {
+  const maps = Object.values(MAPS).filter(m => m.minLevel > before && m.minLevel <= after);
+  return [...maps.map(m => m.name + 'を解放'), levelUpNote(before, after)].filter(Boolean).join('。');
+}
+
+/** Survey map with numbered extracts. Cache each destination separately. */
+export function minimapURL(m = MAPS.port) {
+  if (mapURLs.has(m.id)) return mapURLs.get(m.id);
   try {
-    const m = MAP_PORT, rows = m.rows || [];
+    const rows = m.rows || [];
     const H = rows.length, W = H ? rows[0].length : 0;
-    if (!W) return mapURL;
+    if (!W) return '';
     const S = 4;
     const c = document.createElement('canvas');
     c.width = W * S; c.height = H * S;
@@ -202,19 +207,19 @@ export function minimapURL() {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(i + 1), cx, cy + 1);
     });
-    mapURL = c.toDataURL('image/png');
+    mapURLs.set(m.id, c.toDataURL('image/png'));
     c.width = c.height = 1;
-  } catch (e) { console.error('[screens] minimap', e); mapURL = ''; }
-  return mapURL;
+  } catch (e) { console.error('[screens] minimap', e); return ''; }
+  return mapURLs.get(m.id);
 }
 
-function exKindLabel(e) {
+function exKindLabel(e, map) {
   switch (e.kind) {
     case 'always': return '常時';
     case 'chance': return '不定期 ' + Math.round((e.p ?? 0.5) * 100) + '%';
     case 'paid': return '有料 ' + fmt(e.cost || 0) + ' CR';
     case 'switch': {
-      const s = (MAP_PORT.switches || []).find((w) => w.id === e.switchId);
+      const s = map.switches.find((w) => w.id === e.switchId);
       return ['要操作', s ? '（' + s.name + '）' : ''];
     }
     default: return '';
@@ -300,23 +305,33 @@ function tipsHTML(open) {
     tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b>' + esc(b) + '</span></li>').join('') + '</ol></details>';
 }
 
-function mapCardHTML() {
-  const m = MAP_PORT;
-  const url = minimapURL();
+function mapCardHTML(p, m) {
+  const url = minimapURL(m);
+  const choices = Object.values(MAPS).map((dest) => {
+    const locked = p.level < (dest.minLevel ?? 1);
+    const selected = dest === m;
+    return '<button type="button" class="dp-choice" data-act="map" data-map="' + esc(dest.id) +
+      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' +
+      (locked ? svg('lock') : selected ? svg('check') : '') +
+      '<span>' + esc(dest.name) + (locked ? '<small>Lv ' + dest.minLevel + ' で解放</small>' : '') + '</span></button>';
+  }).join('');
   const exs = (m.extracts || []).map((e, i) => {
-    const k = exKindLabel(e);
+    const k = exKindLabel(e, m);
     const [k1, k2] = Array.isArray(k) ? k : [k, ''];
     return '<li class="ex k-' + esc(e.kind) + '" title="' + esc(e.name + ' ' + k1 + k2) + '"><b class="ex-n num">' + (i + 1) + '</b>' +
       '<span class="ex-name">' + esc(e.name) + '</span><span class="ex-k">' + esc(k1) + (k2 ? '<span class="ex-kx">' + esc(k2) + '</span>' : '') + '</span></li>';
   }).join('');
   const zones = (m.zones || []).map((z) => '<span class="zn t' + (z.tier || 1) + '"><i class="zn-p" aria-hidden="true"><b></b><b></b><b></b></i>' + esc(z.name) +
     ((z.tier || 1) >= 3 ? '<em>危険</em>' : '') + '</span>').join('');
-  return '<section class="panel dp-map">' +
-    '<header class="dp-map-h"><h3 class="dp-map-name">' + esc(m.name || '') + '</h3><span class="dp-map-en">' + esc(m.nameEn || '') + '</span>' +
-    '<span class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧はランダム</span></span></header>' +
+  const route = m.extracts.find((e) => e.kind === 'switch');
+  const sw = m.switches.find((s) => s.id === route?.switchId);
+  return '<section class="panel dp-map" aria-label="出撃先">' +
+    '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + '</div>' +
     '<div class="dp-map-body">' + (url ? '<div class="dp-mapimg"><img src="' + url + '" alt="' + esc(m.name || '') + 'の地図" draggable="false"></div>' : '') +
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
+    (sw ? '<div class="dp-route">' + svg('clock') + esc(sw.name) + 'を起動して' + route.delay + '秒後に' + esc(route.name) + 'が到着</div>' : '') +
     '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
+    '<div class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧はランダム</span></div>' +
     '</section>';
 }
 
@@ -332,8 +347,10 @@ const Deploy = {
     const tot = loadoutTotals(lo);
     const kitSt = safe(() => freeKitState(p), 'armed');
     const kit = kitSt === 'ok';
+    const map = mapById(p.flags.map, p.level);
     const raids = (p.stats && p.stats.raids) || 0;
     const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
+    const card = mapCardHTML(p, map);
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
@@ -343,7 +360,7 @@ const Deploy = {
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>死んでも残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span>重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg</span></footer>' +
           '</section></div>' +
-        '<div class="dp-right scroll" data-sk="dp-r">' + tips + mapCardHTML() + '</div>' +
+        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + tips) + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れます</b><span>拳銃・9mm弾・包帯。武器も買う金もないときだけ。</span></div>' +
@@ -351,7 +368,7 @@ const Deploy = {
           : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>支給品は受け取り済み</b><span>次の出撃のあと、また受け取れる。</span></div></div>' : '') +
         '<div class="dp-go-row"><div class="dp-state ' + (warn || notes.length ? 'warn' : 'ok') + (notes.length ? ' soft' : '') + '">' + svg(warn || notes.length ? 'warn' : 'check') +
           '<span>' + (warn ? esc(warn) : notes.length ? esc(notes.join('・')) : '準備よし') + '</span></div>' +
-        '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-go-en num">DEPLOY</span>' + svg('chevron') + '</button></div>' +
+        '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
     setHTML(el, html);
@@ -359,6 +376,16 @@ const Deploy = {
   click(act, btn, ctx, e) {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
+    if (act === 'map') {
+      const id = btn.dataset.map;
+      if (deploying || id === p.flags.map || mapById(id, p.level).id !== id) return;
+      p.flags.map = id;
+      App.sfx('ui_click');
+      App.save();
+      ctx.rerender();
+      document.querySelector('.dp-choice[aria-pressed="true"]')?.focus({ preventScroll: true });
+      return;
+    }
     if (act === 'tips') {
       const d = btn.closest('details');
       if (!d) return;
@@ -636,7 +663,7 @@ function taskCard(p, t) {
   return '<article class="panel tk st-' + esc(s.state) + '">' +
     '<header class="tk-h"><h3 class="tk-name">' + esc(t.name) + '</h3><span class="tag ' + tcls + '">' + label + '</span></header>' +
     (s.state === 'locked' ? '' : '<p class="tk-desc">' + esc(t.desc || '') + '</p>') +
-    '<div class="tk-goal"><span>' + esc(goalText(t.goal)) + '</span>' + (n > 1 || t.goal.type === 'handover' ? '<b class="num">' + prog + '/' + n + '</b>' : '') + '</div>' +
+    '<div class="tk-goal"><span>' + (t.goal.type === 'handover' ? '' : '<small>' + esc(mapById(t.goal.map).name) + '</small>') + esc(goalText(t.goal)) + '</span>' + (n > 1 || t.goal.type === 'handover' ? '<b class="num">' + prog + '/' + n + '</b>' : '') + '</div>' +
     '<div class="bar tk-bar"><i data-p="' + frac.toFixed(3) + '"></i></div>' +
     '<div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (rw.cr ? '<b class="num">+' + fmt(rw.cr) + ' CR</b>' : '') + (rw.xp ? '<b class="num">+' + fmt(rw.xp) + ' XP</b>' : '') + items + '</div>' +
     (act ? '<div class="tk-act">' + act + '</div>' : '') +
@@ -679,7 +706,7 @@ const Tasks = {
         App.toast('「' + ((t && t.name) || '') + '」の報酬を受け取った', 'good');
         if (r.levelUps > 0 || p.level > lvBefore) {
           setTimeout(() => App.sfx('levelup'), 380);
-          const note = safe(() => levelUpNote(lvBefore, p.level), '') || '';
+          const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
           App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
         }
         for (const u of r.unlocked || []) {

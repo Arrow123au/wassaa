@@ -145,7 +145,7 @@ async function startRaid(opts = {}) {
   let raid;
   try {
     raid = new Raid({
-      mapDef: MAP_PORT, inv: prof.loadout, profile: prof,
+      mapDef: prof.flags?.map ?? MAP_PORT, inv: prof.loadout, profile: prof,
       seed: G.params.seed != null && G.params.seed !== '' ? Number(G.params.seed) : undefined,
       fog: G.params.fog === 'heavy' || G.params.fog === 'light' ? G.params.fog : undefined,
       timeLimit: G.params.time ? Number(G.params.time) : undefined,

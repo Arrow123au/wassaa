@@ -304,13 +304,22 @@
 
 /* map card */
 .dp-map { flex: none; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
-.dp-map-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.dp-map-name { margin: 0; color: var(--bone); font: 400 18px/1.2 var(--f-head); white-space: nowrap; }
-.dp-map-en { color: var(--mist-2); font: 700 13px/1 var(--f-num); white-space: nowrap; }
-.dp-chips { display: flex; gap: 6px; margin-left: auto; }
+.dp-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.dp-choice { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 46px; padding: 3px 4px;
+  border: 1px solid var(--line); border-radius: 6px; color: var(--bone-2); background: var(--slate-1);
+  font: 700 14px/1.35 var(--f-jp); touch-action: manipulation; cursor: pointer; }
+.dp-choice[aria-pressed="true"] { color: var(--bone); border-color: var(--good); background: rgba(140,196,154,.12); }
+.dp-choice:focus-visible { outline: 2px solid var(--bone); outline-offset: 1px; }
+.dp-choice:disabled { color: var(--mist); cursor: default; }
+.dp-choice small { display: block; font-size: 11px; font-weight: 500; }
+#scr-hub .dp-choice .ic { width: 17px; height: 17px; }
+#scr-hub .dp-choice[aria-pressed="true"] .ic { color: var(--good); }
+.dp-route { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--bone-2); }
+#scr-hub .dp-route .ic { width: 15px; height: 15px; color: var(--mist); }
+.dp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dp-map-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .dp-mapimg { align-self: start; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0a1519; aspect-ratio: 4 / 3; }
-.dp-mapimg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.dp-mapimg img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .dp-sub { margin-bottom: 4px; color: var(--mist-2); font-size: 11px; font-weight: 700; line-height: 1.2; }
 .dp-ex { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
 .ex { display: grid; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; }
@@ -329,11 +338,11 @@
 .zn-p b { width: 4px; height: 10px; border-radius: 1px; background: rgba(159, 179, 171, 0.22); }
 .zn.t1 .zn-p b:nth-child(-n+1), .zn.t2 .zn-p b:nth-child(-n+2) { background: var(--mist); }
 .zn.t3 .zn-p b { background: var(--red); }
-@container (min-width: 290px) {
+@container (min-width: 234px) {
   .dp-map-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
-@container (max-width: 420px) {
-  .dp-map-en { display: none; }
+@container (max-width: 300px) {
+  .dp-choice { font-size: 12px; gap: 3px; }
 }
 @container (min-width: 560px) {
   .dp-map-body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
@@ -357,14 +366,14 @@
 .dp-state.warn { color: var(--warn); }
 .dp-go { width: 100%; min-height: 60px; justify-content: space-between; gap: 12px; padding: 0 16px 0 22px; border-radius: 10px; box-shadow: 0 10px 28px rgba(255, 77, 58, 0.22); }
 .dp-go-jp { font: 400 22px/1 var(--f-head); }
-.dp-go-en { margin-left: auto; font-size: 15px; font-weight: 700; }
+.dp-map-name { margin-left: auto; font-size: 14px; font-weight: 700; white-space: nowrap; }
 #scr-hub .dp-go .ic { width: 24px; height: 24px; }
 
 @media (orientation: portrait) {
   .dp { display: flex; flex-direction: column; gap: 10px; }
   .dp-scroll { display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0; overflow: auto; margin: -12px -12px 0; padding: 12px 12px 4px; }
   .dp-left, .dp-right { display: contents; }
-  .dp-tips { order: -1; }
+  .dp-map, .dp-tips { order: -1; }
   .dp-cta { flex: none; padding-top: 2px; }
   .dp-go { min-height: 56px; }
   .lo-list { grid-template-columns: minmax(0, 1fr); }
@@ -380,6 +389,22 @@
   .ex-n { grid-row: auto; }
   .ex-k { padding-top: 1px; white-space: normal; }
   .ex-kx { display: none; }
+  @container (min-width: 234px) and (max-width: 335px) {
+    .dp-map-body { grid-template-columns: minmax(0, 1fr) 150px; gap: 6px; }
+    .dp-mapimg { align-self: center; }
+    .dp-ex { gap: 4px; }
+    .ex { grid-template-columns: 19px auto minmax(0, 1fr); column-gap: 4px; }
+    .ex-n { width: 19px; height: 19px; font-size: 12px; }
+    .ex-name { font-size: 12px; }
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  #scr-hub .dp-map { padding: 8px 10px; gap: 6px; }
+  .dp-mapimg { max-height: calc(100vh - 235px - var(--safe-b)); align-self: center; }
+  .dp-ex { gap: 3px; }
+  .ex { grid-template-columns: 18px auto minmax(0, 1fr); column-gap: 4px; }
+  .ex-n { width: 18px; height: 18px; font-size: 12px; }
+  .ex-name { font-size: 12px; }
 }
 
 /* ================================================================ 取引 (trade) */
@@ -467,6 +492,7 @@
 .tk-desc { margin: 0; color: var(--mist); font-size: 13px; line-height: 1.6; }
 .tk-goal { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--bone); font-size: 13px; font-weight: 700; }
 .tk-goal .num { font-size: 17px; }
+.tk-goal small { margin-right: 8px; color: var(--mist); font-size: 11px; white-space: nowrap; }
 #scr-hub .tk-bar > i { background: var(--mist); }
 .tk.st-done { border-color: rgba(140, 196, 154, 0.55); box-shadow: inset 3px 0 0 var(--good); }
 .tk.st-done .tk-bar > i { background: var(--good); }

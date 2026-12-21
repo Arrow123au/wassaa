@@ -132,6 +132,7 @@ function draw(map) {
   const label = (txt, x, y, color, bg = '#0e1514c8', size = 11) => {
     g.font = `600 ${size}px "Zen Kaku Gothic New", "IPAGothic", sans-serif`;
     const tw = g.measureText(txt).width;
+    x = Math.max(2, Math.min(x, w * S - tw - 3));
     g.fillStyle = bg; g.fillRect(x - 2, y - size + 1, tw + 4, size + 3);
     g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(txt, x, y + 1);
   };
@@ -148,9 +149,15 @@ function draw(map) {
       const [x, y, ew, eh] = e.rect;
       g.fillStyle = '#3ddc8455'; g.fillRect(x * S, y * S, ew * S, eh * S);
       g.strokeStyle = '#3ddc84'; g.lineWidth = 2; g.strokeRect(x * S + 1, y * S + 1, ew * S - 2, eh * S - 2);
-      const extra = e.kind === 'chance' ? ` ${Math.round(e.p * 100)}%` : e.kind === 'paid' ? ` ${e.cost}CR` : e.kind === 'switch' ? ` ⇐${e.switchId}` : '';
-      const lx = Math.min(x * S, w * S - 150), ly = y < 4 ? (y + eh) * S + 13 : y * S - 4;
-      label(`脱出: ${e.name} [${e.kind}${extra}]`, lx, ly, '#3ddc84');
+      let condition = '常時';
+      if (e.kind === 'chance') condition = `不定期 ${Math.round(e.p * 100)}%`;
+      if (e.kind === 'paid') condition = `有料 ${e.cost.toLocaleString('ja-JP')} CR`;
+      if (e.kind === 'switch') {
+        const sw = map.switches.find(s => s.id === e.switchId);
+        condition = `${sw?.name || 'スイッチ'}の起動から${e.delay ?? 60}秒後`;
+      }
+      const ly = y < 4 ? (y + eh) * S + 13 : y * S - 4;
+      label(`${e.name}（${condition}）`, x * S, ly, '#3ddc84');
     }
     for (const s of map.switches || []) {
       g.fillStyle = '#ffd84a'; g.fillRect(s.x * S - 2, s.y * S - 2, S + 4, S + 4);
@@ -168,7 +175,7 @@ function draw(map) {
       const cx = map.boss.x * S + S / 2, cy = map.boss.y * S + S / 2;
       g.fillStyle = '#ff4d3a'; g.strokeStyle = '#fff'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(cx, cy - S * 1.4); g.lineTo(cx + S * 1.4, cy); g.lineTo(cx, cy + S * 1.4); g.lineTo(cx - S * 1.4, cy); g.closePath(); g.fill(); g.stroke();
-      label(`鉄面 +${map.boss.guards}`, cx + S * 1.6, cy + 4, '#ff4d3a');
+      label(`${map.boss.name || '鉄面'} +${map.boss.guards}`, cx + S * 1.6, cy + 4, '#ff4d3a');
     }
     (map.playerSpawns || []).forEach((p, i) => {
       g.strokeStyle = '#e8e4d8'; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x * S + S / 2, p.y * S + S / 2, S * 1.2, 0, Math.PI * 2); g.stroke();
@@ -178,22 +185,24 @@ function draw(map) {
   g.restore();
 
   // side panel
-  document.getElementById('title').textContent = `${map.name} / ${map.nameEn}`;
-  document.getElementById('sub').innerHTML = `<code>${map.id}</code> ${w}×${h} tiles`;
+  document.getElementById('title').textContent = map.name;
+  document.getElementById('sub').innerHTML = `<code>${map.id}</code> ${w}×${h} タイル`;
   const counts = {};
   for (const r of rows) for (const c of r) counts[c] = (counts[c] || 0) + 1;
   let lg = '<h2>凡例</h2>';
+  if (map.tanks) NAMES['#'] = '壁・タンク・塔';
+  if (map.racks) NAMES.c = '配管・木箱・土のう';
   for (const c of Object.keys(COL)) lg += `<div class="row"><span class="sw" style="background:${COL[c]}"></span><code>${c === '"' ? '&quot;' : c}</code> ${NAMES[c]} <code style="margin-left:auto">${counts[c] || 0}</code></div>`;
-  lg += '<h2>マーカー</h2>' + [['#3ddc84', '脱出地点'], ['#ffd84a', 'スイッチ'], [FCOL.stray, 'ストレイ'], [FCOL.warden, 'ウォーデン'], [FCOL.rival, 'ライバル'], ['#ff4d3a', 'ボス 鉄面']]
+  lg += '<h2>マーカー</h2>' + [['#3ddc84', '脱出地点'], ['#ffd84a', 'スイッチ'], [FCOL.stray, 'ストレイ'], [FCOL.warden, 'ウォーデン'], [FCOL.rival, 'ライバル'], ['#ff4d3a', 'ボス ' + (map.boss?.name || '鉄面')]]
     .map(([c, t]) => `<div class="row"><span class="sw" style="background:${c}"></span>${t}</div>`).join('');
   document.getElementById('legend').innerHTML = lg;
   const loot = [...LOOT, 'B'].reduce((a, c) => a + (counts[c] || 0), 0);
   const walk = [...'",.:_=+BP'].reduce((a, c) => a + (counts[c] || 0), 0);
   const ai = (map.aiSpawns || []).reduce((a, s) => { a[s.faction] = (a[s.faction] || 0) + s.n; return a; }, {});
   document.getElementById('stats').textContent =
-    `containers ${loot}\n` + [...LOOT, 'B'].map((c) => `${c}:${counts[c] || 0}`).join(' ') +
-    `\nwalkable ${(100 * walk / (w * h)).toFixed(1)}%\nzones ${(map.zones || []).length}  extracts ${(map.extracts || []).length}\n` +
-    `spawns P ${(map.playerSpawns || []).length}\nAI ${JSON.stringify(ai)}`;
+    `コンテナ ${loot}\n` + [...LOOT, 'B'].map((c) => `${c}:${counts[c] || 0}`).join(' ') +
+    `\n歩行可能 ${(100 * walk / (w * h)).toFixed(1)}%\n区域 ${(map.zones || []).length}  脱出地点 ${(map.extracts || []).length}\n` +
+    `出現地点 ${(map.playerSpawns || []).length}\nストレイ ${ai.stray}　ウォーデン ${ai.warden}　ライバル ${ai.rival}`;
   window.__mapviewReady = true;
 }
 </script>

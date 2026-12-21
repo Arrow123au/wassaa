@@ -10,6 +10,7 @@ import { G } from '../core/state.js';
 import { on } from '../core/events.js';
 import { RAID, PLAYER, VISION, TILE } from '../config.js';
 import { def } from '../game/itemutil.js';
+import { factionName } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 
 /* ------------------------------------------------------------------------------------------------
@@ -27,7 +28,6 @@ const SLOW_STEP = 0.25;                         // s between low-rate refreshes 
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const FACTION_JP = { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
 const CAL_JP = { '9mm': '9mm', '556': '5.56', '762': '7.62', '12g': '12ga' };
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '操作', door: '開ける', pay: '支払う' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
@@ -233,7 +233,7 @@ function build() {
         '<div class="hm-meta"><span class="hm-time num"></span><span class="hm-cond"></span></div>' +
         '<ul class="hm-list"></ul>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
-          '<span><i class="lg lg-off"></i>使えない・不明</span><span><i class="lg lg-sw"></i>制御盤</span></div>' +
+          '<span><i class="lg lg-off"></i>使えない・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
         '<div class="hm-hint">どこかをタップで閉じる</div></div>' +
       '<div class="hm-body"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
@@ -262,6 +262,7 @@ function build() {
   E.msg = q('.hud-msg'); E.intro = q('.hud-intro');
   E.end = q('.hud-end'); E.endT = q('.he-t'); E.endS = q('.he-s'); E.endN = q('.he-n');
   E.map = q('.hud-map'); E.mTitle = q('.hm-title'); E.mEn = q('.hm-en'); E.mTime = q('.hm-time'); E.mCond = q('.hm-cond');
+  E.mSwitch = q('.hm-switch');
   E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
   E.exFg.style.strokeDasharray = RING_C.toFixed(1) + ' 999';
   E.exFg.style.strokeDashoffset = RING[0];
@@ -851,7 +852,8 @@ function updateCenter(raid, dt) {
     let big = '死亡', sub = 'KIA', note = '';
     if (k === 'kia') {
       const f = raid.stats && raid.stats.killer;
-      note = f && FACTION_JP[f] ? FACTION_JP[f] + 'に倒された' : '';
+      const name = factionName(f, raid.map.id);
+      note = name ? name + 'に倒された' : '';
     } else if (k === 'mia') {
       big = '行方不明'; sub = 'MIA';
       note = raid.tideKilled || (raid.stats && raid.stats.killer === 'tide') ? '白潮に呑まれた' : '霧の中に消えた';
@@ -937,7 +939,7 @@ function showIntro(raid) {
       '<span class="hi-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
   E.intro.innerHTML =
-    '<div class="hi-head"><span class="hi-map">' + esc(m.name || '') + '</span><span class="hi-en num">' + esc(md.nameEn || '') + '</span></div>' +
+    '<div class="hi-head"><span class="hi-map">' + esc(m.name || '') + '</span><span class="hi-en num">' + esc(md.hint || md.nameEn || '') + '</span></div>' +
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round((raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
@@ -1472,7 +1474,8 @@ function openMap(raid) {
   endIntro(true);
   try { if (!exInfo) exInfo = raid.extractInfo(); } catch (e) { exInfo = []; }
   setText(E.mTitle, raid.map.name || '地図');
-  setText(E.mEn, (raid.map.def && raid.map.def.nameEn) || '');
+  setText(E.mEn, raid.map.def?.hint || raid.map.def?.nameEn || '');
+  setText(E.mSwitch, raid.switches?.[0]?.name || '制御盤');
   setText(E.mCond, raid.cond ? raid.cond.label : '');
   E.mList._h = null; E.mTime._t = null;
   show(E.map, true);

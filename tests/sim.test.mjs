@@ -1,5 +1,7 @@
 // Headless simulation smoke tests (core). Run: node tests/sim.test.mjs
 import MAP from '../js/data/map_port.js';
+import { findPath } from '../js/world/path.js';
+import { TILE, XP } from '../js/config.js';
 import { Raid } from '../js/raid/raid.js';
 import { on, clearAll } from '../js/core/events.js';
 import { newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, buy, sell, offersFor, netWorth, claimFreeKit, canClaimFreeKit, deployWarning } from '../js/game/profile.js';
@@ -28,6 +30,43 @@ for (let seed = 1; seed <= 25; seed++) {
   const nearest = Math.min(...raid.actors.filter((a) => a !== raid.player).map((a) => Math.hypot(a.x - raid.player.x, a.y - raid.player.y)));
   ok(nearest > 300, 'no AI right at spawn seed ' + seed + ' (' + Math.round(nearest) + 'px)');
   for (const a of raid.actors) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor on walkable tile seed ' + seed + ' ' + a.faction);
+}
+
+// ---- 潮見製油所: walk from the seeded spawn to 西放水路, then hold for the normal countdown.
+for (const seed of [1, 2, 4, 5, 10]) {
+  clearAll();
+  const p = newProfile();
+  p.xp = XP.levels[2]; p.flags.map = 'refinery'; p.flags.tutorial = false;
+  migrate(p);
+  beginRaid(p);
+  const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, dev: { god: true } });
+  const tag = 'refinery seed ' + seed;
+  const a = r.player, inp = mkInput();
+  const reachable = o => r.map.reachable(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
+  ok(r.map.id === 'refinery' && r.actors.every(reachable), tag + ' reachable spawns');
+  ok(r.countAlive('boss') === 1 && r.countAlive('warden') >= 3 && r.countAlive('stray') > 0, tag + ' enemies');
+  ok(r.actors.every(o => o === a || Math.hypot(o.x - a.x, o.y - a.y) > 300), tag + ' safe spawn');
+  ok(r.containers.some(c => c.total > 0) && r.ground.length > 0 && r.ground.every(reachable), tag + ' loot');
+  const ex = r.extracts.find(e => e.kind === 'always');
+  const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, { snap: 0 });
+  ok(path?.length > 0, tag + ' route');
+  if (!path) continue;
+  let next = 0;
+  for (let i = 0; i < 30 * 75 && !r.result; i++) {
+    while (next < path.length && Math.hypot(path[next] - a.x, path[next + 1] - a.y) < 8) next += 2;
+    const dx = next < path.length ? path[next] - a.x : 0;
+    const dy = next < path.length ? path[next + 1] - a.y : 0;
+    const len = Math.hypot(dx, dy) || 1;
+    inp.state.move.x = dx / len; inp.state.move.y = dy / len;
+    r.update(1 / 30, inp);
+  }
+  ok(r.actors.every(o => !o.brainError), tag + ' AI ran without errors');
+  ok(r.result?.state === 'extracted' && r.result.map === 'refinery' && r.result.exId === 'outfall',
+    tag + ' extraction at ' + [a.x, a.y] + ' waypoint ' + next / 2);
+  if (r.result) {
+    applyRaidResult(p, r.result);
+    ok(p.stats.survived === 1 && !p.inRaid && p.flags.map === 'refinery', tag + ' result applied');
+  }
 }
 
 // ---- long simulation with random input

@@ -8,7 +8,6 @@ import { FX } from '../render/fx.js';
 import { Input } from '../core/input.js';
 import { HUD } from '../ui/hud.js';
 import { def } from '../game/itemutil.js';
-import { FACTION_NAMES } from '../data/tasks.js';
 import { TAU } from '../core/util.js';
 
 const isPlayer = (a) => !!a && a.kind === 'player';
@@ -85,7 +84,7 @@ export function initPresent() {
     fx(() => FX.decal('pool', a.x, a.y, a.face || 0));
     if (isPlayer(killer) && !isPlayer(a)) {
       hud(() => HUD.hitMarker('kill'));
-      hud(() => HUD.feed((FACTION_NAMES[a.faction] || '敵') + 'を倒した', 'good'));
+      hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good'));
     }
   });
 

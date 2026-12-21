@@ -3,7 +3,8 @@ import { ECON, XP, GRIDS } from '../config.js';
 import { newItem, def, itemValue } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem } from './inventory.js';
 import { BROKER } from '../data/traders.js';
-import { TASKS } from '../data/tasks.js';
+import { ALL_TASKS, TASK_BY_ID } from '../data/tasks.js';
+import { mapById } from '../data/maps.js';
 import { makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 
@@ -41,7 +42,7 @@ export function newProfile() {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1 }, inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
+    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port' }, inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
     hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
   };
@@ -76,6 +77,7 @@ export function migrate(p) {
   for (const k of ['rig', 'backpack']) { const it = p.loadout[k]; if (it && it.g) it.g.k = k === 'rig' ? 'rig' : 'bp'; }
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
   p.level = levelFor(p.xp || 0);
+  p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
   refreshTasks(p);
   return p;
@@ -256,13 +258,13 @@ export function fixBagKind(slot, it) {
 }
 
 // ------------------------------------------------------------------ tasks
-export function taskDef(id) { return TASKS.find((t) => t.id === id); }
+export function taskDef(id) { return Object.hasOwn(TASK_BY_ID, id) ? TASK_BY_ID[id] : undefined; }
 
 /** Unlock tasks whose requirements are met. Returns ids that became active. */
 export function refreshTasks(p) {
   const became = [];
   p.tasks = p.tasks || {};
-  for (const t of TASKS) {
+  for (const t of ALL_TASKS) {
     const s = p.tasks[t.id] || (p.tasks[t.id] = { state: 'locked', progress: 0 });
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
@@ -388,12 +390,13 @@ export function applyRaidResult(p, result, opts = {}) {
     else p.loadout = emptyLoadout(p.loadout.pouch);
   }
   // task progress
-  for (const t of TASKS) {
+  for (const t of ALL_TASKS) {
+    // Older results without a map came from the port. Use the actual raid, never the current hub selection.
+    if ((t.goal.map ?? 'port') !== (result.map ?? 'port')) continue;
     const s = p.tasks[t.id];
     if (!s) continue;
     const g = t.goal;
-    // signal_on → last_train: a train extraction counts even before the switch task is claimed (the train only
-    // runs after the switch, so making the player flip it again in a later raid would be busywork)
+    // A train or tug extraction can follow its switch in the same raid, before the first reward is claimed.
     if (s.state === 'locked' && g.type === 'extract_via' && result.state === 'extracted' && result.exId === g.extract &&
       (t.requires || []).every((r) => p.tasks[r] && (p.tasks[r].state === 'done' || p.tasks[r].state === 'claimed'))) {
       s.progress = Math.min(g.n || 1, (s.progress || 0) + 1);

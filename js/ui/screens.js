@@ -6,16 +6,16 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { XP } from '../config.js';
-import { levelFor, nextLevelXp, taskDef, levelUpNote } from '../game/profile.js';
+import { levelFor, nextLevelXp, taskDef } from '../game/profile.js';
 import { def } from '../game/itemutil.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { modalOpen } from './dialog.js';
 import { InvUI } from './invui.js';
-import * as TaskData from '../data/tasks.js';
-import MAP_PORT from '../data/map_port.js';
+import { factionName } from '../data/tasks.js';
+import { mapById } from '../data/maps.js';
 import {
   svg, MINATO_SVG, itemImg, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
-  updateSettingsCloud, claimableCount, safe, isTouch, whenIcons, iconsLoaded,
+  updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded,
 } from './hubparts.js';
 import { HideoutPane, hideoutBadge } from './hideoutui.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
@@ -27,7 +27,6 @@ const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '
 Panes.hideout = HideoutPane;
 const TAB_KEY = 'fogline.hubTab';
 const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'] };
-const FACTION_NAMES = TaskData.FACTION_NAMES || { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
 
 const R = { title: null, hub: null, result: null };
 let hub = null;                 // cached hub elements
@@ -249,7 +248,10 @@ const RS = {
 function causeText(r, kind) {
   if (kind === 'ok') return (r.exName || '脱出地点') + 'から脱出';
   if (r.killer === 'tide') return '白潮に呑まれた';
-  if (kind === 'kia') return r.killer && FACTION_NAMES[r.killer] ? FACTION_NAMES[r.killer] + 'に倒された' : '霧の中で倒れた';
+  if (kind === 'kia') {
+    const killer = factionName(r.killer, r.map);
+    return killer ? killer + 'に倒された' : '霧の中で倒れた';
+  }
   return 'レイドを放棄した';
 }
 
@@ -273,7 +275,7 @@ function renderResult(arg) {
   const kills = r.kills || {};
   let kt = 0;
   const kparts = [];
-  for (const f of ['stray', 'warden', 'rival', 'boss']) if (kills[f]) { kt += kills[f]; kparts.push(FACTION_NAMES[f] + ' ' + kills[f]); }
+  for (const f of ['stray', 'warden', 'rival', 'boss']) if (kills[f]) { kt += kills[f]; kparts.push(factionName(f, r.map) + ' ' + kills[f]); }
   const shots = r.shots || 0, hits = r.hits || 0;
   const xp = ap.xp ?? r.xp ?? 0;
   const cnt = (v, suf = '', pre = '') => '<b class="num" data-count="' + Math.max(0, Math.round(v || 0)) + '"' + (suf ? ' data-suf="' + esc(suf) + '"' : '') + (pre ? ' data-pre="' + esc(pre) + '"' : '') + '>' + esc(pre) + '0' + esc(suf) + '</b>';
@@ -293,7 +295,7 @@ function renderResult(arg) {
   let extras = '';
   if ((ap.levelUps || 0) > 0) {
     const lv = (G.profile && G.profile.level) || 0;
-    const note = lv ? safe(() => levelUpNote(lv - ap.levelUps, lv)) || '' : '';
+    const note = lv ? safe(() => levelNotice(lv - ap.levelUps, lv)) || '' : '';
     extras += '<div class="rs-lv">' + svg('star') + '<b>レベルアップ</b><span class="num">Lv ' + (lv || '') + '</span>' + (note ? '<span class="rs-lv-s">' + esc(note) + '</span>' : '') + '</div>';
   }
   // task completion sits at the top of the right column so it is visible without scrolling in landscape
@@ -335,7 +337,7 @@ function renderResult(arg) {
       '</section>';
   }
 
-  const sub = [r.mapName || MAP_PORT.name || '', fmtTime(r.time || 0), r.cond || ''].filter(Boolean);
+  const sub = [r.mapName || mapById(r.map).name, fmtTime(r.time || 0), r.cond || ''].filter(Boolean);
   root.innerHTML = '<div class="rs rs-' + kind + (tide ? ' rs-tide' : '') + '">' +
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +
@@ -382,12 +384,12 @@ function tickCount(dt) {
 function minatoPrompt(a) {
   const r = a.result, ap = a.applied || {};
   const kills = r.kills || {};
-  const kl = ['stray', 'warden', 'rival', 'boss'].filter((f) => kills[f]).map((f) => FACTION_NAMES[f] + ' ' + kills[f] + '人').join('、') || 'なし';
+  const kl = ['stray', 'warden', 'rival', 'boss'].filter((f) => kills[f]).map((f) => factionName(f, r.map) + ' ' + kills[f] + '人').join('、') || 'なし';
   const t = Math.max(0, Math.round(r.time || 0));
   let state;
   if (r.state === 'extracted') state = '脱出成功（' + (r.exName || '脱出地点') + 'から）';
   else if (r.killer === 'tide') state = '行方不明（時間切れで白潮に呑まれた）';
-  else if (r.state === 'dead') state = '死亡（' + (FACTION_NAMES[r.killer] || '何者か') + 'にやられた）';
+  else if (r.state === 'dead') state = '死亡（' + (factionName(r.killer, r.map) || '何者か') + 'にやられた）';
   else state = '行方不明（途中で放棄して逃げ帰った）';
   const agg = new Map();
   for (const f of r.found || []) agg.set(f.id, (agg.get(f.id) || 0) + (f.n || 1));

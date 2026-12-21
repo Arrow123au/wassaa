@@ -23,6 +23,7 @@
 // Chrome rasterises a path slightly differently when a clip cuts through it (not visible).
 
 import { TAU, wrapAngle } from '../core/util.js';
+import { paintRefinery } from './refinery.js';
 
 const TS = 32;                 // design tile size (SPEC TILE)
 const OUT = '#060a0a';         // outline for characters and props
@@ -1396,7 +1397,13 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
     // pass 4 — props that overhang their tile: wrecks, low cover, tree shadows, canopies
     collectGroups('v', mx0, my0, mx1, my1);
     for (let i = 0; i < _grp.length; i += 6) drawVehicle(_grp[i + 1], _grp[i + 2], _grp[i + 3], _grp[i + 4], _grp[i + 5] === 1);
-    for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'c') drawCover(tx, ty);
+    const site = map.def?.id === 'refinery' ? map.def : null;
+    for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) {
+      if (C(tx, ty) !== 'c') continue;
+      if (site?.racks.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
+      drawCover(tx, ty);
+    }
+    if (site) paintRefinery(ctx, site, TS, mx0, my0, mx1, my1);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeShadow(tx, ty);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeCanopy(tx, ty);
   } catch (e) {
@@ -1444,6 +1451,11 @@ const PAL_BOSS = pal({
   cloth: '#2c3131', cloth2: '#252a2a', pants: '#1c2020', vest: '#3b4343', vest2: '#2a3131', vestHi: '#8c9696', pouch: '#323a3a',
   helm: '#2f3535', cap: '#2f3535', pack: '#262b2b', pack2: '#1e2323', mask: '#aab3b1', skin: '#b09784',
 });
+// 残火 — red fire helmet, dark visor and reflective bands on the turnout coat.
+const PAL_EMBER = pal({
+  cloth: '#92432c', cloth2: '#603927', pants: '#242d2a', vest: '#34413f', vest2: '#222d2c', vestHi: '#cf9758', pouch: '#3e4540',
+  helm: '#c5482d', cap: '#ab3525', pack: '#393d38', pack2: '#222929', band: '#efcf79', stripe: '#f3d991',
+});
 const PAL_CIV = pal({
   cloth: '#4b5661', cloth2: '#434d57', pants: '#2f3438', vest: '#4a4f4c', vest2: '#3a3f3d', vestHi: '#5d6360', pouch: '#444947',
   helm: '#4a4a40', cap: '#3e4a52', pack: '#46443b', pack2: '#38362f', hair: '#2a2520', skin: '#b39883',
@@ -1466,7 +1478,7 @@ function palOf(a) {
     case 'stray': return PAL_STRAY[strHash(a.id) % PAL_STRAY.length];
     case 'warden': return PAL_WARDEN;
     case 'rival': return PAL_RIVAL;
-    case 'boss': return PAL_BOSS;
+    case 'boss': return a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
     case 'civ': case 'civilian': return PAL_CIV;
     default: return PAL_RUNNER;
   }
@@ -1591,6 +1603,7 @@ function headTop(g, P, ht, lightA, sd, stray) {
     g.fillStyle = OUT; g.fillRect(hx - 3, -7.6, 4.4, 15.2);
     g.fillStyle = P.helm; g.beginPath(); g.arc(hx, 0, r, 0, TAU); g.fill(); g.stroke();
     g.fillStyle = P.vest2; g.fillRect(hx - 2.4, -7.3, 3.2, 2); g.fillRect(hx - 2.4, 5.3, 3.2, 2);
+    if (P.stripe) { g.fillStyle = P.stripe; g.fillRect(hx - 5, -1, 7, 2); }
     if (P.mask) {
       g.fillStyle = P.mask; g.beginPath(); g.arc(hx, 0, r - 0.4, -1.3, 1.3); g.closePath(); g.fill(); g.stroke();
       g.strokeStyle = '#0b0f0f'; g.lineWidth = 1.1; g.beginPath();
