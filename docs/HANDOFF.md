@@ -15,7 +15,7 @@ Claude Code の利用上限に近づいたときに、作業を Codex（OpenAI�
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナルです（SPEC §0）。
 
 ## 0.5 アルファ版（claude.ai Artifact）
-- claude.ai Artifact「FOGLINE」（alpha 0.3.1、バージョン 1797847736-072b）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
+- claude.ai Artifact「FOGLINE」（alpha 0.4、バージョン 1797853666-1f5c）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
 - 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面）
 - 更新は Claude Code の publish_files で、変更ファイルだけを送る（パッチモード）。
 
