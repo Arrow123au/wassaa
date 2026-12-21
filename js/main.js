@@ -18,6 +18,7 @@ import { InvUI } from './ui/invui.js';
 import { Screens } from './ui/screens.js';
 import { initDialogs, toast, confirmDialog, modal, modalOpen } from './ui/dialog.js';
 import { initPresent, present, presentBegin } from './raid/present.js';
+import { Coach } from './ui/coach.js';
 import { esc, fmtTime } from './core/util.js';
 
 const VERSION = 'ALPHA 0.1';
@@ -149,6 +150,7 @@ async function startRaid(opts = {}) {
   safe(() => presentBegin(raid), 'present.begin');
   safe(() => Render.begin(raid), 'render.begin');
   safe(() => HUD.begin(raid), 'hud.begin');
+  safe(() => Coach.begin(raid), 'coach.begin');
   show('raid');
   safe(() => Audio.startAmbient('port'), 'audio.ambient');
   emit('raid_start', { raid });
@@ -174,6 +176,7 @@ function onRaidEnd({ state, result }) {
   p.fresh = false;
   if (p.flags) p.flags.tutorial = false;
   save(p);
+  safe(() => Coach.end(), 'coach.end');
   G.lastResult = { result, applied };
   safe(() => Audio.play(state === 'extracted' ? 'survive' : state === 'dead' ? 'kia' : 'mia'), 'audio');
   safe(() => Audio.stopAmbient(), 'audio');
@@ -191,6 +194,7 @@ function onRaidEnd({ state, result }) {
     ending = false;
     paused = false;
     show('result', G.lastResult);
+    if (applied.protected) safe(() => App.toast('初回レイド保護：持ち込んだ装備は失われなかった', 'good'), 'toast');
   }, delay);
 }
 
@@ -278,6 +282,7 @@ function raidFrame(raid, dt) {
   safe(() => present(raid, simDt, paused), 'present');
   if (safe(() => InvUI.isOpen())) safe(() => InvUI.update(raid, dt), 'invui.update');
   safe(() => HUD.update(raid, dt), 'hud.update');
+  safe(() => Coach.update(raid, dt), 'coach.update');
   safe(() => Render.draw(raid, simDt), 'render.draw');
 }
 

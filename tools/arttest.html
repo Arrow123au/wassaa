@@ -17,7 +17,8 @@
 <script type="module">
 // Art test bench for js/render/sprites.js.
 // URL params:
-//   view=all|actors|props|town|road|harbour|park   preset camera      zoom=N  cx=px cy=px  (override)
+//   view=all|actors|props|town|road|harbour|park|vault (test map) | yard|ship (map=port)   preset camera      zoom=N  cx=px cy=px  (override)
+//   map=port    paint the real raid map (js/data/map_port.js via GameMap) instead of the test map
 //   t=seconds   freeze the animation clock          chunk=N   static-layer chunk size in tiles (default 8)
 //   direct=1    paint the static layer straight to the screen every frame (no chunk canvases)
 //   fog=1       rough dusk/vision overlay (the real one lives in render.js)
@@ -61,7 +62,7 @@ const ROWS = [
   '""TT""::"""""TTf............................',
   'ffffffffffffffff............................',
 ];
-const MW = ROWS[0].length, MH = ROWS.length;
+let MW = ROWS[0].length, MH = ROWS.length;
 for (const r of ROWS) if (r.length !== MW) throw new Error('bad row length ' + r.length + ': ' + r);
 
 function makeMap(rows) {
@@ -86,8 +87,19 @@ function makeMap(rows) {
     setDoorOpen(tx, ty) { if (tiles[ty][tx] === 'D') { tiles[ty][tx] = '+'; this.version++; } },
   };
 }
-const map = makeMap(ROWS);
-if (Q.get('door') === 'open') map.setDoorOpen(35, 7);
+let map = makeMap(ROWS);
+const PORT = Q.get('map') === 'port';
+let portDef = null;
+if (PORT) {
+  try {
+    const [mm, md] = await Promise.all([import('../js/world/map.js'), import('../js/data/map_port.js')]);
+    portDef = md.default; map = new mm.GameMap(portDef); MW = map.w; MH = map.h;
+  } catch (e) { console.error('[arttest] port map failed', e); }
+}
+if (Q.get('door') === 'open') {
+  if (portDef) { for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (map.charAt(x, y) === 'D') map.setDoorOpen(x, y); }
+  else map.setDoorOpen(35, 7);
+}
 
 // ---------------------------------------------------------------- scene objects
 const KIND = { K: 'crate', W: 'weapon', M: 'med', F: 'file', X: 'tool', S: 'safe', L: 'locker', B: 'body' };
@@ -103,7 +115,7 @@ for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
 }
 // catalogue: every kind × (closed, opened with loot, searched empty) — columns at x≈36.5..39 tiles
 const KINDS = ['crate', 'weapon', 'med', 'file', 'tool', 'safe', 'locker', 'body'];
-KINDS.forEach((k, r) => {
+if (!portDef) KINDS.forEach((k, r) => {
   for (let s = 0; s < 3; s++) containers.push({ id: 'cat' + k + s, kind: k, x: 36.7 * T + s * 38, y: 16.65 * T + r * 34.5,
     opened: s > 0, searched: s === 2, grid: items(s === 2 ? 0 : 2), hi: s === 0 && r === 2 });
 });
@@ -119,7 +131,7 @@ const VARIANTS = [
   ['heal dmr',    { wclass: 'dmr', armorTier: 2, helmetTier: 0, packSize: 0, heal: { t: 1, total: 3 } }],
 ];
 const actors = [];
-FACS.forEach((f, r) => VARIANTS.forEach(([label, o], c) => {
+if (!portDef) FACS.forEach((f, r) => VARIANTS.forEach(([label, o], c) => {
   const boss = f === 'boss';
   actors.push(Object.assign({ id: f + c, faction: f, x: 23.7 * T + c * 44, y: 16.75 * T + r * 40, r: boss ? 13 : 12,
     face: -0.35, aim: -0.35, vx: 90, vy: -33, moving: false, sprinting: false, sneaking: false,
@@ -137,17 +149,18 @@ const vign = [
   { id: 's2', faction: 'stray', x: 9.3 * T, y: 23.2 * T, face: -2.0, aim: -2.0, wclass: 'pistol', armorTier: 0, helmetTier: 1, packSize: 0 },
   { id: 'xp', faction: 'runner', x: 33.9 * T, y: 23.6 * T, face: -1.6, aim: -1.6, wclass: 'smg', armorTier: 2, helmetTier: 1, packSize: 1 },
 ];
-for (const v of vign) actors.push(Object.assign({ r: 12, vx: 0, vy: 0, moving: false, reload: null, heal: null, hurtT: 99, weapons: [{ id: 'ar_kestrel' }, null], wi: 0 }, v));
-const corpses = [
+if (!portDef) for (const v of vign) actors.push(Object.assign({ r: 12, vx: 0, vy: 0, moving: false, reload: null, heal: null, hurtT: 99, weapons: [{ id: 'ar_kestrel' }, null], wi: 0 }, v));
+const corpses = portDef ? [] : [
   { id: 'dw', faction: 'warden', x: 17.2 * T, y: 13.4 * T, face: 0.4, armorTier: 3, helmetTier: 3, packSize: 1, deathT: 9 },
   { id: 'ds', faction: 'stray', x: 6.5 * T, y: 18.2 * T, face: 2.1, armorTier: 0, helmetTier: 0, packSize: 0, deathT: 9 },
   { id: 'dr', faction: 'rival', x: 27.5 * T, y: 15.4 * T, face: -2.6, armorTier: 2, helmetTier: 1, packSize: 2, deathT: 9 },
 ];
 const IDS = ['pistol_hound', 'ar_kestrel', 'a556_fmj', 'a12_buck', 'vest_plate', 'helm_combat', 'bp_day', 'medkit', 'v_watch', 'j_bolts', 'key_vault', 'mystery'];
-const ground = IDS.map((id, i) => ({ id: 'g' + i, x: 23.6 * T + i * 23, y: 23.9 * T + (i % 2) * 10, it: { id } }));
-ground.push({ id: 'gx1', x: 18.2 * T, y: 13.9 * T, it: { id: 'smg_wasp' } }, { id: 'gx2', x: 28.4 * T, y: 15.7 * T, it: { id: 'a9_fmj' } });
-const switches = [{ id: 'sw1', x: 31.5 * T, y: 10 * T + 9, on: false }, { id: 'sw2', x: 37.5 * T, y: 10 * T + 9, on: true }];
-const extracts = [
+const ground = portDef ? [] : IDS.map((id, i) => ({ id: 'g' + i, x: 23.6 * T + i * 23, y: 23.9 * T + (i % 2) * 10, it: { id } }));
+if (!portDef) ground.push({ id: 'gx1', x: 18.2 * T, y: 13.9 * T, it: { id: 'smg_wasp' } }, { id: 'gx2', x: 28.4 * T, y: 15.7 * T, it: { id: 'a9_fmj' } });
+const switches = portDef ? (portDef.switches || []).map((o) => ({ id: o.id, x: o.x * T + 16, y: o.y * T + 16, on: false }))
+  : [{ id: 'sw1', x: 31.5 * T, y: 10 * T + 9, on: false }, { id: 'sw2', x: 37.5 * T, y: 10 * T + 9, on: true }];
+const extracts = portDef ? (portDef.extracts || []).map((o, i) => ({ id: o.id, x: o.rect[0] * T, y: o.rect[1] * T, w: o.rect[2] * T, h: o.rect[3] * T, open: o.kind !== 'switch', active: i === 2 })) : [
   { id: 'e1', x: 30 * T, y: 0, w: 3 * T, h: 3 * T, open: true },
   { id: 'e2', x: 40 * T, y: 11 * T, w: 4 * T, h: 4 * T, open: false },
   { id: 'e3', x: 32 * T, y: 22 * T, w: 4 * T, h: 3 * T, open: true, active: true },
@@ -159,6 +172,7 @@ const hud = document.getElementById('hud');
 const VIEWS = {
   all: [MW * T / 2, MH * T / 2, 0], actors: [28 * T, 20 * T, 2.2], props: [37.8 * T, 20.8 * T, 2.6], town: [14 * T, 8 * T, 1.6],
   road: [16 * T, 12.5 * T, 1.7], harbour: [30 * T, 5 * T, 1.4], park: [8 * T, 20 * T, 1.8], vault: [33 * T, 7 * T, 2.6],
+  yard: [100 * T, 55 * T, 1], ship: [103 * T, 82 * T, 1],   // with map=port
 };
 const preset = VIEWS[Q.get('view')] || VIEWS.all;
 let camX = num('cx', preset[0]), camY = num('cy', preset[1]), zoom = num('zoom', preset[2]);
@@ -232,9 +246,9 @@ function frame(now) {
   for (const g of ground) drawGroundItem(ctx, g, t);
   for (const a of corpses) drawCorpse(ctx, a, t);
   for (const a of actors) drawActor(ctx, a, t);
-  if (fog) {
+  const p = fog && actors.find((a) => a.id === 'pl');
+  if (p) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const p = actors.find((a) => a.id === 'pl');
     const px = ox + p.x * S, py = oy + p.y * S;
     const gr = ctx.createRadialGradient(px, py, 120 * S, px, py, 520 * S);
     gr.addColorStop(0, 'rgba(10,18,18,0)'); gr.addColorStop(1, 'rgba(10,18,18,0.78)');
@@ -269,7 +283,7 @@ function diff(a, b) {
 }
 function seamCheck() {
   const out = {};
-  for (const S of [1, 2]) {
+  for (const S of MW * MH > 4000 ? [1] : [1, 2]) {
     const w = MW * T * S, h = MH * T * S;
     const full = canvasOf(w, h), fg = full.getContext('2d');
     fg.setTransform(S, 0, 0, S, 0, 0); paintTiles(fg, map, 0, 0, MW, MH);

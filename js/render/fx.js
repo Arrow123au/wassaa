@@ -287,6 +287,9 @@ const dX = new Float32Array(DECAL_CAP), dY = new Float32Array(DECAL_CAP), dCos =
   dAlpha = new Float32Array(DECAL_CAP);
 const dKind = new Uint8Array(DECAL_CAP), dVar = new Uint8Array(DECAL_CAP);
 let dHead = 0, dCount = 0, dCap = DECAL_CAP;
+const dSeq = new Float64Array(DECAL_CAP); // insertion order (monotonic)
+const dBake = new Uint8Array(DECAL_CAP);  // 1 = rasterised into the chunk cache (not drawn individually)
+let seqNext = 0;
 function addDecal(kind, x, y, ang, size, alpha) {
   if (DK_TINY[kind] === 1 || kind === DK_SCUFF) {
     // sustained fire piles holes onto the same spot: refresh a recent overlapping decal instead
@@ -303,6 +306,7 @@ function addDecal(kind, x, y, ang, size, alpha) {
   const i = dHead;
   dHead = dHead + 1 >= DECAL_CAP ? 0 : dHead + 1;
   if (dCount < dCap) dCount++;
+  dSeq[i] = seqNext++; dBake[i] = 0;
   dX[i] = x; dY[i] = y; dCos[i] = Math.cos(ang); dSin[i] = Math.sin(ang); dSize[i] = size; dAge[i] = 0;
   dAlpha[i] = alpha; dKind[i] = kind; dVar[i] = (rnd() * DK_VARS[kind]) | 0;
 }
@@ -985,17 +989,165 @@ function drawGround(ctx) {
   ctx.restore();
 }
 
+/* ---------------------------------------------------------------- decal chunk cache
+ * Settled decals are rasterised once into small world-space chunk canvases (CHUNK world px square, at the
+ * camera's device-px scale) and blitted with one drawImage per visible chunk, instead of one transform +
+ * drawImage per decal. Decals near the ring's tail (about to fade), growing pools and huge decals stay
+ * "live" and are drawn individually. Chunks are rebuilt only when decals leave them (in batches of
+ * LIVE_BATCH as the fade window advances) or when the camera scale changes. */
+const CHUNK = 128, CH_MAX = 40, CH_PAD = 2, LIVE_BATCH = 40;
+const chunkMap = new Map();  // key → chunk record (in use)
+const chunkRecs = [];        // every record ever created (free ones are reused)
+let DS = 0;                  // chunk raster scale (device px per world px); 0 = cache off
+let liveSeq = 0;             // decals with seq < liveSeq are never baked (fade window + batch)
+let bakeFrame = 0, liveDrawn = 0, cacheBroken = false;
+let RX0 = 0, RX1 = 0, RY0 = 0, RY1 = 0; // chunk index range of the decal last passed to dRange
+const ckey = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
+
+function dRange(i) {
+  const h = dSize[i] * 1.42 + 1;
+  RX0 = Math.floor((dX[i] - h) / CHUNK); RX1 = Math.floor((dX[i] + h) / CHUNK);
+  RY0 = Math.floor((dY[i] - h) / CHUNK); RY1 = Math.floor((dY[i] + h) / CHUNK);
+}
+/** Forget every bake (chunks are kept for reuse). */
+function freeChunks() {
+  for (let k = 0; k < chunkRecs.length; k++) chunkRecs[k].inUse = false;
+  chunkMap.clear();
+  dBake.fill(0);
+  liveSeq = 0;
+}
+/** Forget every bake and release the chunk canvases' memory (raid start / end). */
+function releaseChunks() {
+  freeChunks();
+  for (let k = 0; k < chunkRecs.length; k++) { const c = chunkRecs[k]; c.cv.width = 1; c.cv.height = 1; }
+  chunkRecs.length = 0;
+  DS = 0;
+}
+function unbake(i) {
+  dBake[i] = 0;
+  dRange(i);
+  for (let cy = RY0; cy <= RY1; cy++) for (let cx = RX0; cx <= RX1; cx++) {
+    const c = chunkMap.get(ckey(cx, cy));
+    if (c !== undefined) c.dirty = true;
+  }
+}
+function evictChunk(c) {
+  const x0 = c.cx * CHUNK, y0 = c.cy * CHUNK;
+  chunkMap.delete(ckey(c.cx, c.cy)); c.inUse = false;
+  for (let k = 0, i = dHead; k < dCount; k++) {
+    i = i === 0 ? DECAL_CAP - 1 : i - 1;
+    if (dBake[i] !== 1) continue;
+    const h = dSize[i] * 1.42 + 1;
+    if (dX[i] + h < x0 || dX[i] - h > x0 + CHUNK || dY[i] + h < y0 || dY[i] - h > y0 + CHUNK) continue;
+    unbake(i);
+  }
+}
+function getChunk(cx, cy) {
+  const key = ckey(cx, cy);
+  const have = chunkMap.get(key);
+  if (have !== undefined) return have;
+  const px = CHUNK * DS + CH_PAD * 2;
+  let c = null;
+  for (let k = 0; k < chunkRecs.length; k++) if (!chunkRecs[k].inUse) { c = chunkRecs[k]; break; }
+  if (c === null && chunkRecs.length < CH_MAX) {
+    const cv = mkCanvas(px, px);
+    const g = cv && cv.getContext ? cv.getContext('2d') : null;
+    if (!g || typeof g.drawImage !== 'function' || typeof g.clearRect !== 'function') { cacheBroken = true; return null; }
+    c = { cv, g, cx: 0, cy: 0, inUse: false, dirty: true, used: 0 };
+    chunkRecs.push(c);
+  }
+  if (c === null) { // evict the least recently drawn chunk that has been off screen for a while (no thrashing)
+    for (let k = 0; k < chunkRecs.length; k++) { const r = chunkRecs[k]; if (bakeFrame - r.used > 30 && (c === null || r.used < c.used)) c = r; }
+    if (c === null) return null;
+    evictChunk(c);
+  }
+  if (c.cv.width !== px) { c.cv.width = px; c.cv.height = px; }
+  c.cx = cx; c.cy = cy; c.inUse = true; c.dirty = true; c.used = bakeFrame;
+  chunkMap.set(key, c);
+  return c;
+}
+function paintInto(c, i) {
+  const g = c.g, kind = dKind[i], sp = SPR.decal[kind][dVar[i]];
+  const s = DS * dSize[i] / sp.r;
+  const tx = (dX[i] - c.cx * CHUNK) * DS + CH_PAD, ty = (dY[i] - c.cy * CHUNK) * DS + CH_PAD;
+  if (DK_TINY[kind] === 1) g.setTransform(s, 0, 0, s, tx, ty);
+  else g.setTransform(s * dCos[i], s * dSin[i], -s * dSin[i], s * dCos[i], tx, ty);
+  g.globalAlpha = dAlpha[i];
+  g.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, -sp.ox, -sp.oy, sp.sw, sp.sh);
+}
+function bake(i) {
+  dRange(i);
+  if ((RX1 - RX0 + 1) * (RY1 - RY0 + 1) > 4) return; // huge decal: stays live
+  const x0 = RX0, x1 = RX1, y0 = RY0, y1 = RY1;
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) if (getChunk(cx, cy) === null) return;
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+    const c = chunkMap.get(ckey(cx, cy));
+    if (c !== undefined && !c.dirty) paintInto(c, i);
+  }
+  dBake[i] = 1;
+}
+function rebuild(c, i0) {
+  const g = c.g, x0 = c.cx * CHUNK, y0 = c.cy * CHUNK;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  g.clearRect(0, 0, c.cv.width, c.cv.height);
+  for (let k = 0, i = i0; k < dCount; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) {
+    if (dBake[i] !== 1) continue;
+    const h = dSize[i] * 1.42 + 1;
+    if (dX[i] + h < x0 || dX[i] - h > x0 + CHUNK || dY[i] + h < y0 || dY[i] - h > y0 + CHUNK) continue;
+    paintInto(c, i);
+  }
+  c.dirty = false;
+}
+
 function drawDecals(ctx) {
   const n = dCount, cap = dCap;
   let i0 = dHead - n; if (i0 < 0) i0 += DECAL_CAP;
-  let lastA = -1;
-  // pass 0: rotated decals (pools, sprays, scuffs, scorch) with a composed transform each;
+  bakeFrame++; liveDrawn = 0;
+  // ---- chunk cache
+  let cache = FX.bakeDecals !== false && SPR !== null && hasM && !cacheBroken;
+  if (!cache && DS !== 0) { freeChunks(); DS = 0; }
+  if (cache) {
+    const sc = Math.sqrt(ba * ba + bb * bb);
+    const ds = sc <= 1.15 ? 1 : sc <= 1.7 ? 1.5 : 2;
+    if (ds !== DS) { freeChunks(); DS = ds; }
+    // keep the fade window (+ a batch, so chunks aren't rebuilt for every new decal) live
+    if (n >= cap) {
+      const oldest = seqNext - n;
+      if (oldest + DECAL_FADE > liveSeq) {
+        liveSeq = oldest + DECAL_FADE + LIVE_BATCH;
+        for (let k = 0, i = i0; k < n && dSeq[i] < liveSeq; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) if (dBake[i] === 1) unbake(i);
+      }
+    }
+    for (let k = 0; k < chunkRecs.length; k++) { // chunks on screen now can't be evicted this frame
+      const c = chunkRecs[k];
+      if (c.inUse && !(c.cx * CHUNK > vx1 || (c.cx + 1) * CHUNK < vx0 || c.cy * CHUNK > vy1 || (c.cy + 1) * CHUNK < vy0)) c.used = bakeFrame;
+    }
+    for (let k = 0, i = i0; k < n; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) {
+      if (dBake[i] !== 0 || dSeq[i] < liveSeq || dAlpha[i] < 0.02) continue;
+      if (dKind[i] === DK_POOL && dAge[i] < POOL_GROW) continue;
+      if (outside(dX[i], dY[i], dSize[i] * 1.5)) continue;
+      bake(i);
+      if (cacheBroken) { freeChunks(); DS = 0; cache = false; break; } // no chunk canvases: draw everything live
+    }
+  }
+  if (cache) {
+    ctx.globalAlpha = 1;
+    const cw = CHUNK * DS;
+    for (let k = 0; k < chunkRecs.length; k++) {
+      const c = chunkRecs[k];
+      if (!c.inUse || c.used !== bakeFrame) continue; // off screen
+      if (c.dirty) rebuild(c, i0);
+      ctx.drawImage(c.cv, CH_PAD, CH_PAD, cw, cw, c.cx * CHUNK, c.cy * CHUNK, CHUNK, CHUNK);
+    }
+  }
+  // ---- live decals. pass 0: rotated ones (pools, sprays, scuffs, scorch) with a composed transform each;
   // pass 1: tiny round ones (holes, drips, cracks) axis-aligned under the camera transform
+  let lastA = -1;
   for (let pass = 0; pass < 2; pass++) {
     if (pass === 1) resetT(ctx);
     for (let k = 0, i = i0; k < n; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) {
       const kind = dKind[i];
-      if (DK_TINY[kind] !== pass) continue;
+      if (DK_TINY[kind] !== pass || dBake[i] === 1) continue;
       let a = dAlpha[i];
       const room = cap - (n - 1 - k); // 1 for the oldest decal of a full ring
       if (room < DECAL_FADE) a *= room / DECAL_FADE;
@@ -1005,6 +1157,7 @@ function drawDecals(ctx) {
       const x = dX[i], y = dY[i];
       if (outside(x, y, sz * 1.5)) continue;
       if (a !== lastA) { ctx.globalAlpha = a; lastA = a; }
+      liveDrawn++;
       if (SPR !== null) {
         const sp = SPR.decal[kind][dVar[i]];
         const k2 = sz / sp.r;
@@ -1305,17 +1458,18 @@ function reset() {
   for (let i = 0; i < xN; i++) xStr[i] = '';
   xN = 0;
   dHead = 0; dCount = 0;
+  releaseChunks();
   for (let k = 0; k < LIGHT_CAP; k++) LP[k].on = false;
   lights.length = 0;
   trauma = 0; kickX = 0; kickY = 0; shakeT = 0; frameImpacts = 0;
   SHK.x = 0; SHK.y = 0; SHK.r = 0;
 }
 
-const STATS = { particles: 0, air: 0, ground: 0, decals: 0, flashes: 0, tracers: 0, texts: 0, lights: 0, trauma: 0, quality: 'high', sprites: false };
+const STATS = { particles: 0, air: 0, ground: 0, decals: 0, flashes: 0, tracers: 0, texts: 0, lights: 0, trauma: 0, quality: 'high', sprites: false, chunks: 0, liveDecals: 0 };
 function stats() {
   STATS.air = air.n; STATS.ground = ground.n; STATS.particles = air.n + ground.n; STATS.decals = dCount;
   STATS.flashes = fN; STATS.tracers = tN; STATS.texts = xN; STATS.lights = lights.length; STATS.trauma = trauma;
-  STATS.quality = Q.name; STATS.sprites = SPR !== null;
+  STATS.quality = Q.name; STATS.sprites = SPR !== null; STATS.chunks = chunkMap.size; STATS.liveDecals = liveDrawn;
   return STATS;
 }
 
@@ -1324,6 +1478,7 @@ function setQuality(level) {
   Q = QUALITY[key] || QUALITY.high;
   dCap = Q.decals;
   if (dCount > dCap) dCount = dCap;
+  freeChunks();
 }
 
 function bindEvents(on) {
@@ -1453,6 +1608,9 @@ export const FX = {
   stats,
   /** Leave decals automatically from impact()/blood() (default true). */
   autoDecals: true,
+  /** Cache settled decals in small world-space chunk canvases (default true; ~40 × 0.15–0.3 MB max).
+   *  Turn off to draw every decal individually (debugging / very low memory). */
+  bakeDecals: true,
   /** When true drawAir() skips floating text; draw it later with FX.drawText(ctx). */
   separateText: false,
   /** Screen-shake multiplier 0..2 (accessibility setting; 0 disables). */

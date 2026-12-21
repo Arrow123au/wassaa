@@ -192,6 +192,7 @@ const hints = { move: null, aim: null };
 const OWN_MOUSE = { mouse: true };
 const owners = new Map();
 let mouseFire = false;
+let mouseRefX = NaN, mouseRefY = NaN;   // first mouse sample since touch mode began (fake-move filter)
 
 // ---- presses
 const pressT = Object.create(null);
@@ -571,6 +572,7 @@ function toggleSneak() {
 function setTouchMode(on) {
   if (touchMode === on) return;
   touchMode = on; state.touch = on;
+  mouseRefX = mouseRefY = NaN;
   if (on) state.mouse.active = false;
   else releaseTouches();
   applyLayer();
@@ -670,9 +672,15 @@ function onPointerEnd(e) {
 
 function onWindowPointerMove(e) {
   if (e.pointerType !== 'mouse') return;
-  const x = e.clientX - rect.left, y = e.clientY - rect.top;
-  state.mouse.x = x; state.mouse.y = y;
-  if (!state.mouse.active || touchMode) useMouse();
+  state.mouse.x = e.clientX - rect.left; state.mouse.y = e.clientY - rect.top;
+  if (touchMode) {
+    // Browsers send synthetic mouse moves (layout changes under a parked cursor, e.g. Chromium at load):
+    // only real cursor travel (> 4 px from the first sample since touch mode began) leaves touch mode.
+    if (mouseRefX !== mouseRefX) { mouseRefX = e.clientX; mouseRefY = e.clientY; return; }
+    const dx = e.clientX - mouseRefX, dy = e.clientY - mouseRefY;
+    if (dx * dx + dy * dy < 16) return;
+    useMouse();
+  } else if (!state.mouse.active) useMouse();
 }
 
 function onWheel(e) {

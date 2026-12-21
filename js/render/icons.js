@@ -643,8 +643,7 @@ function rail(R, x0, x1, y, h, col) {
 function slots(R, x0, x1, y, h, step, w) {
   const sh = P();
   for (let x = x0; x + w <= x1; x += step) sh.rr(x, y, w, h, Math.min(w, h) / 2);
-  R.part(sh, '#141a1a', { d: 0, hl: 0, inset: true, line: false, out: false, grad: false });
-  if (R.lod > 46) R.line(P().pl([x0, y + h + 0.8, x1, y + h + 0.8]), 'rgba(255,255,255,1)', 0.6, { a: 0.0 });
+  R.part(sh, '#141a1a', { d: 0, hw: 0.8, hl: 0.5, inset: true, line: false, out: false, grad: false });
 }
 function guard(R, x0, y0, x1, y1, col, t) { // trigger guard loop with opening
   t = t || 3;
@@ -708,11 +707,12 @@ D.shotgun = { w: 400, h: 100, minW: 330, maxW: 470, draw(R, W, H, o) {
   R.part(P().rr(mx - 2, 36.5, 10, 15, 3), C.gunD, { d: 3 });
   R.part(P().rr(mx - 24, 24.5, 9, 27.5, 2), C.gunD, { d: 3 });
   // pistol-grip stock
-  const st = P().rp([rx0 + 6, 22, 44, 28, 12, 26, 8, 30, 8, 80, 16, 84, rx0 - 58, 60, rx0 - 36, 58, rx0 - 46, 94, rx0 - 22, 96, rx0 - 8, 58, rx0 + 10, 56],
-    [2, 14, 3, 3, 3, 4, 10, 3, 5, 5, 3, 2]);
-  R.part(st, fu, { d: 7, tex: R.lod > 44 ? null : null });
-  R.part(P().rp([rx0 - 44, 66, rx0 - 14, 66, rx0 - 21, 92, rx0 - 44, 90], 3), shade(fu, -0.12), { d: 2, hl: 0.35, inset: true, tex: R.lod > 44 ? stippleTex : null });
-  R.part(P().rp([0, 27, 11, 26, 13, 85, 2, 86], [3, 1, 1, 3]), C.rubber, { d: 3 });
+  const st = P().rp([rx0 + 6, 21, 40, 27, 12, 27, 9, 31, 9, 74, 16, 77, rx0 - 62, 62, rx0 - 40, 59, rx0 - 48, 93, rx0 - 24, 95, rx0 - 12, 58, rx0 + 10, 55],
+    [2, 16, 3, 3, 3, 4, 12, 3, 5, 5, 3, 2]);
+  R.part(st, fu, { d: 7 });
+  R.part(P().rp([rx0 - 44, 66, rx0 - 17, 66, rx0 - 24, 90, rx0 - 45, 88], 3), shade(fu, -0.12), { d: 2, hl: 0.35, inset: true, tex: R.lod > 44 ? stippleTex : null });
+  if (R.lod > 40) R.fill(P().rr(34, 36, 40, 6, 3), OUTLINE, { a: 0.35 });
+  R.part(P().rp([1, 27, 12, 26, 13, 78, 2, 79], [3, 1, 1, 3]), C.rubber, { d: 3 });
   guard(R, rx0 - 6, 54, rx0 + 28, 74, C.gunD, 3.4);
   R.part(P().rp([rx0 + 7, 57, rx0 + 11, 57, rx0 + 13, 65, rx0 + 11.5, 70, rx0 + 8.5, 66], 1), C.steelD, { d: 1 });
   R.part(P().rr(rx0, 19, rx1 - rx0, 37, [4, 3, 2, 3]), C.gun, { d: 9 });
@@ -781,12 +781,14 @@ D.dmr = { w: 400, h: 100, minW: 340, maxW: 470, draw(R, W, H, o) {
   const sx0 = rx0 + 4, sx1 = Math.min(rx0 + 168, hf - 30), mid = (sx0 + sx1) / 2;
   R.part(P().rr(sx0 + 30, 15, 11, 9, 1.5), C.gunD, { d: 2 });
   R.part(P().rr(sx1 - 54, 15, 11, 9, 1.5), C.gunD, { d: 2 });
-  R.part(P().rr(sx0 + 18, 7.5, sx1 - sx0 - 40, 11, 5), C.ink, { d: 3.5, hw: 1.2 });
+  R.part(P().rr(sx0 + 18, 7, sx1 - sx0 - 40, 12, 5), '#262c2d', { d: 4, hw: 1.3 });
+  glint(R, P().rr(sx0 + 24, 9.2, sx1 - sx0 - 54, 1.8, 0.9), 0.22);
   R.part(P().rr(mid - 7, 0.5, 14, 9, 2), C.gunD, { d: 2 });
   R.part(P().rr(mid - 1, 10, 12, 8, 2), C.gunD, { d: 2, ao: 0.3 });
-  R.part(P().rp([sx0, 4, sx0 + 20, 4, sx0 + 27, 7.5, sx0 + 27, 18.5, sx0 + 20, 22, sx0, 22], [2, 2, 1, 1, 2, 2]), C.ink, { d: 4, hw: 1.2 });
-  R.part(P().rp([sx1 - 36, 7.5, sx1 - 24, 1.5, sx1, 1.5, sx1, 24.5, sx1 - 24, 24.5, sx1 - 36, 18.5], [1, 2, 2, 2, 2, 1]), C.ink, { d: 5, hw: 1.2 });
-  R.fill(P().rr(sx1 - 3, 4, 2.4, 18, 1.2), '#6fb3a8', { a: 0.85 });
+  R.part(P().rp([sx0, 3.5, sx0 + 20, 3.5, sx0 + 28, 7, sx0 + 28, 19, sx0 + 20, 22.5, sx0, 22.5], [2, 2, 1, 1, 2, 2]), '#1f2526', { d: 4, hw: 1.3 });
+  R.part(P().rp([sx1 - 38, 7, sx1 - 24, 0.8, sx1, 0.8, sx1, 25.2, sx1 - 24, 25.2, sx1 - 38, 19], [1, 2, 2, 2, 2, 1]), '#1f2526', { d: 5, hw: 1.3 });
+  if (R.lod > 34) R.line(P().m(sx1 - 24, 2).l(sx1 - 24, 24).m(sx0 + 20, 5).l(sx0 + 20, 21), OUTLINE, 0.9, { a: 0.6 });
+  R.fill(P().rr(sx1 - 3.2, 3.5, 2.6, 19, 1.3), '#7cc0b4', { a: 0.9 });
   R.part(P().rr(rx0 + 60, 41, 9, 5, 1.5), C.steel, { d: 1, hw: 0.7 });
 }};
 
@@ -813,7 +815,7 @@ function pistolRound(R, cx, base, r, caseCol, ap) {
 }
 function rifleRound(R, cx, base, r, caseCol, ap) {
   const ry = r * RY, rn = r * 0.62;
-  const yb = base - r * 6.9, ys = yb - r * 0.9, mouth = ys - r * 1.15, bh = r * 3.2;
+  const yb = base - r * 5.8, ys = yb - r * 0.9, mouth = ys - r * 1.15, bh = r * 3.2;
   R.part(bulletShape(cx, mouth, rn * 0.95, bh, rn * RY * 0.6, false), C.copper, { d: r * 0.35, hw: 1 });
   if (ap) R.part(bulletShape(cx, mouth, rn * 0.95, bh, rn * RY * 0.6, false, 0.42), '#232829', { d: r * 0.25, hw: 0.9, line: false });
   const cs = P().m(cx - rn, mouth).e(cx, mouth, rn, rn * RY, Math.PI, 0, true).l(cx + rn, ys).l(cx + r, yb).l(cx + r, base)
@@ -835,21 +837,21 @@ function shell(R, cx, base, r, hull) {
 }
 D.ammo_small = { w: 100, h: 100, draw(R, W, H, o) {
   const cc = tintOr(o.tint, C.brass), ap = o.variant === 'ap';
-  pistolRound(R, 52, 70, 9.5, cc, ap);
-  pistolRound(R, 82, 66, 9.5, cc, ap);
-  pistolRound(R, 67, 92, 9.5, cc, ap);
+  pistolRound(R, 46, 72, 11.5, cc, ap);
+  pistolRound(R, 78, 70, 11.5, cc, ap);
+  pistolRound(R, 62, 96, 11.5, cc, ap);
   badge(R, o, '9');
 }};
 D.ammo_rifle = { w: 100, h: 100, draw(R, W, H, o) {
   const cc = tintOr(o.tint, C.brass), ap = o.variant === 'ap';
-  if (o.caliber === '762') { rifleRound(R, 58, 88, 8.2, cc, ap); rifleRound(R, 80, 97, 8.2, cc, ap); }
-  else { rifleRound(R, 55, 86, 6.6, cc, ap); rifleRound(R, 84, 86, 6.6, cc, ap); rifleRound(R, 69.5, 97, 6.6, cc, ap); }
+  if (o.caliber === '762') { rifleRound(R, 62, 97.5, 8.8, cc, ap); rifleRound(R, 84, 97.5, 8.8, cc, ap); }
+  else { rifleRound(R, 57, 88.5, 8, cc, ap); rifleRound(R, 87, 88.5, 8, cc, ap); rifleRound(R, 72, 98.5, 8, cc, ap); }
   badge(R, o, '5.56');
 }};
 D.ammo_shell = { w: 100, h: 100, draw(R, W, H, o) {
   const hull = tintOr(o.tint, o.variant === 'slug' ? '#3e6d8c' : '#b0402f');
-  shell(R, 80, 84, 11.5, hull);
-  shell(R, 55, 96, 11.5, hull);
+  shell(R, 84, 84, 13, hull);
+  shell(R, 58, 97, 13, hull);
   badge(R, o, '12G');
 }};
 

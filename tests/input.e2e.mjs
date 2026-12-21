@@ -446,6 +446,25 @@ try {
     await tp.upAll();
     await frames(page);
 
+    // ---- device switching: parked/synthetic mouse moves keep touch mode, real travel switches, touch returns
+    await page.mouse.move(400, 200);
+    await page.mouse.move(401, 201);
+    await frames(page, 2);
+    s = await st(page);
+    const stillTouch = s.touch;
+    await page.mouse.move(460, 240, { steps: 4 });
+    await frames(page, 2);
+    s = await st(page);
+    const mcls = await tt(page, () => document.querySelector('.tc-layer').className);
+    const toMouse = !s.touch && s.mouse.active && !/is-show/.test(mcls);
+    await tp.down(1, 150, 280); await tp.glide(1, 180, 280);
+    await frames(page, 2);
+    s = await st(page);
+    const backCls = await tt(page, () => document.querySelector('.tc-layer').className);
+    check('device switch: <4px mouse jitter keeps touch; real travel hides controls; next touch restores', stillTouch && toMouse && s.touch && !s.mouse.active && /is-show/.test(backCls) && s.move.x > 0.5, JSON.stringify({ stillTouch, toMouse, back: backCls }));
+    await tp.upAll();
+    await frames(page);
+
     // ---- enable(false)
     await page.evaluate(() => __tt.Input.enable(false));
     await frames(page);

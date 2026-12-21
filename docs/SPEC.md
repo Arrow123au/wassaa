@@ -439,3 +439,19 @@ cloud save status, 'ALPHA' tag), hub (`#scr-hub`: header with credits, level/XP,
 first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
 from the stash (`sell`). 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: stats. 設定:
 volumes, haptics, aim assist, left-handed controls, control size, graphics quality, FPS display, reset save.
+
+## 10. Core changes after wave 1 (lead)
+- `GameMap.reachable(tx, ty)`: walkable and 4-connected to a player spawn with locked doors closed (`map.reach` mask,
+  extended by `setDoorOpen`). `randomFloor` / `nearestFree` only return reachable tiles (nothing spawns in the vault).
+- AI spawn order is shuffled per raid (strays start in every zone). Keys (`type:'key'`) stay in `inv.carry`, so the
+  boss's `key_vault` is on the corpse's top level.
+- Container reveal: `raid.revealedCount(c)` is authoritative and keeps `c.grid.items` ordered visible-first. An entry
+  is visible if it was revealed by searching (`c.seen` uid set) or put there by the player (uid not in `c.orig`).
+  The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).
+- Extraction XP ramps in over the first 120 s of a raid (×0.1 … ×1), so instant extracts do not farm XP.
+- First-raid protection: while `profile.flags.tutorial` is true (the first raid only), dying/MIA restores the pre-raid
+  kit (the pouch keeps its current contents). `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
+- `js/ui/coach.js` (core): one-time contextual hints via `HUD.toast(msg, 'info')` during a profile's first 3 raids;
+  seen ids in `profile.flags.tips`. main calls `Coach.begin/update/end`.
+- Extract names: 給水塔 (tower), 旧料金所 (gate, paid), 渡し舟 (pier), 最終貨物便 (train, switch), 山手隧道 (tunnel).
+- `profile.buy()` rejects offers without a finite `price` and `n ≥ 1`. The hub's trade tab uses `profile.offersFor(p)`.

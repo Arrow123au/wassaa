@@ -102,9 +102,10 @@ for (let seed = 1; seed <= 25; seed++) {
   }
 }
 
-// ---- death loses gear except pouch
+// ---- death loses gear except pouch (after the protected first raid)
 {
   const p = newProfile();
+  p.flags.tutorial = false;
   const pouchItem = newItem('bandage');
   autoPlace(p.loadout.pouch, pouchItem);
   beginRaid(p);
@@ -118,6 +119,29 @@ for (let seed = 1; seed <= 25; seed++) {
   ok(!p.loadout.secondary && !p.loadout.backpack, 'gear lost on death');
   ok(p.loadout.pouch.items.some((e) => e.it === pouchItem), 'pouch kept on death');
   ok(canClaimFreeKit(p) || allItems([p.stash]).some((it) => def(it).type === 'weapon'), 'free kit available when no weapon');
+}
+
+// ---- first raid (tutorial flag): death keeps the pre-raid kit and the pouch, no duplicates
+{
+  const p = newProfile();
+  const sec = p.loadout.secondary && p.loadout.secondary.u;
+  beginRaid(p);
+  const raid = new Raid({ mapDef: MAP, inv: p.loadout, seed: 12, profile: p });
+  // move a backpack item into the pouch mid-raid: it must exist once afterwards
+  const bp = p.loadout.backpack && p.loadout.backpack.g;
+  const moved = bp && bp.items[0] ? bp.items[0].it : null;
+  if (moved) { bp.items.splice(0, 1); autoPlace(p.loadout.pouch, moved); }
+  let result = null; clearAll(); on('raid_end', (e) => { result = e.result; });
+  raid.player.takeHit(raid, { dmg: 9999, pen: 99, from: null, ang: 0, x: raid.player.x, y: raid.player.y });
+  const inp = mkInput();
+  for (let i = 0; i < 60 * 4 && !result; i++) raid.update(1 / 60, inp);
+  const applied = applyRaidResult(p, result);
+  ok(applied.protected === true, 'first raid death is protected');
+  ok(!sec || (p.loadout.secondary && p.loadout.secondary.u === sec), 'first raid death keeps the kit');
+  if (moved) {
+    const all = allItems([p.loadout.pockets, p.loadout.pouch, p.loadout.rig && p.loadout.rig.g, p.loadout.backpack && p.loadout.backpack.g]);
+    ok(all.filter((it) => it.u === moved.u).length === 1, 'item moved to pouch exists exactly once');
+  }
 }
 
 // ---- interrupted raid recovery

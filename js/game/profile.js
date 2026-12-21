@@ -263,13 +263,27 @@ export function recoverInterruptedRaid(p) {
   return true;
 }
 
+/** Put the pre-raid kit back but keep the current pouch (and drop kit copies of anything now in the pouch). */
+function restoreKit(p, backup) {
+  const pouch = p.loadout && p.loadout.pouch;
+  const inPouch = new Set(allItems([pouch]).map((it) => it.u));
+  const strip = (g) => { if (g && g.items) { g.items = g.items.filter((e) => !inPouch.has(e.it.u)); for (const e of g.items) if (e.it.g) strip(e.it.g); } };
+  for (const k of ['primary', 'secondary', 'armor', 'helmet', 'rig', 'backpack']) if (backup[k] && inPouch.has(backup[k].u)) backup[k] = null;
+  strip(backup.pockets); strip(backup.rig && backup.rig.g); strip(backup.backpack && backup.backpack.g);
+  if (pouch) backup.pouch = pouch;
+  p.loadout = backup;
+  migrate(p);
+}
+
 /**
  * Apply a finished raid's result to the profile (the raid mutated p.loadout in place).
  * Returns { levelUps, tasksDone: [ids], xp }.
  */
 export function applyRaidResult(p, result) {
   const done = [];
+  const backup = p.inRaid && p.inRaid.backup;
   p.inRaid = null;
+  let shielded = false;
   const k = result.kills || {};
   for (const f of Object.keys(k)) p.stats.kills[f] = (p.stats.kills[f] || 0) + k[f];
   if (result.state === 'extracted') {
@@ -280,7 +294,9 @@ export function applyRaidResult(p, result) {
   } else {
     if (result.state === 'dead') p.stats.kia++; else p.stats.mia++;
     p.stats.streak = 0;
-    p.loadout = emptyLoadout(p.loadout.pouch);
+    // first-raid protection (tutorial): the pre-raid kit comes back; loot found in the raid is still lost
+    if (p.flags && p.flags.tutorial && backup) { restoreKit(p, backup); shielded = true; }
+    else p.loadout = emptyLoadout(p.loadout.pouch);
   }
   // task progress
   for (const t of TASKS) {
@@ -297,7 +313,7 @@ export function applyRaidResult(p, result) {
   }
   const levelUps = addXp(p, result.xp || 0);
   refreshTasks(p);
-  return { levelUps, tasksDone: done, xp: result.xp || 0 };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded };
 }
 
 /** Is the loadout ready to deploy? Returns a warning string or ''. */

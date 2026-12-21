@@ -902,23 +902,84 @@ function groupRect(ch, tx, ty, segMul, segMin, wideLanes) {
 }
 
 /*
- * Multi-tile units (container stacks, vehicle wrecks) are collected from the paint rect plus a
- * 1-tile margin and drawn in anchor order (top row first, then left to right), so the draw order
- * never depends on where a chunk starts. Flat records, stride 6: key, gx, gy, gw, gh, horiz.
+ * Multi-tile units: blocks of 'H' (container stacks) and 'v' (vehicle wrecks) are cut once per map
+ * version into rectangles (greedy, row-major seeds, larger of the row-first / column-first
+ * rectangle) and those into units, so every tile of a block agrees on its unit whatever chunk is
+ * being painted. Maps without w/h fall back to the local groupRect() guess.
+ */
+const UNIT_SPLIT = { H: [2.5, 2, false], v: [2, 2, true] };
+const _units = new WeakMap();
+function unitsOf() {
+  const w = M.w | 0, h = M.h | 0;
+  if (!(w > 0 && h > 0 && w * h <= 4194304)) return null;
+  let u = null;
+  try { u = _units.get(M); } catch (e) { u = null; }
+  const ver = M.version | 0;
+  if (!u || u.ver !== ver || u.w !== w || u.h !== h) {
+    u = buildUnits(w, h, ver);
+    try { _units.set(M, u); } catch (e) { /* non-object map */ }
+  }
+  return u;
+}
+function buildUnits(w, h, ver) {
+  const n = w * h, kind = new Uint8Array(n), id = new Int32Array(n).fill(-1), rects = [];
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) { const c = C(tx, ty); kind[ty * w + tx] = c === 'H' ? 1 : c === 'v' ? 2 : 0; }
+  const free = (x, y, k) => x < w && y < h && kind[y * w + x] === k && id[y * w + x] < 0;
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+    const k = kind[ty * w + tx];
+    if (!k || id[ty * w + tx] >= 0) continue;
+    let rw = 1, rh = 1, cw = 1, chh = 1;
+    while (free(tx + rw, ty, k)) rw++;
+    for (let ok = true; ok && ty + rh < h;) { for (let x = tx; x < tx + rw; x++) if (!free(x, ty + rh, k)) { ok = false; break; } if (ok) rh++; }
+    while (free(tx, ty + chh, k)) chh++;
+    for (let ok = true; ok && tx + cw < w;) { for (let y = ty; y < ty + chh; y++) if (!free(tx + cw, y, k)) { ok = false; break; } if (ok) cw++; }
+    let gw = rw, gh = rh;
+    if (cw * chh > rw * rh || (cw * chh === rw * rh && Math.min(cw, chh) > Math.min(rw, rh))) { gw = cw; gh = chh; }
+    const sp = UNIT_SPLIT[k === 1 ? 'H' : 'v'];
+    const horiz = gw >= gh, across = horiz ? gh : gw, along = horiz ? gw : gh;
+    const lanes = Math.max(1, sp[2] ? Math.floor(across / 2) : Math.round(across / 2));
+    for (let L = 0; L < lanes; L++) {
+      const a0 = Math.floor(L * across / lanes), a1 = Math.floor((L + 1) * across / lanes), laneW = a1 - a0;
+      const nseg = Math.max(1, Math.round(along / Math.max(sp[1], laneW * sp[0])));
+      for (let j = 0; j < nseg; j++) {
+        const s0 = Math.floor(j * along / nseg), s1 = Math.floor((j + 1) * along / nseg);
+        const ux = horiz ? tx + s0 : tx + a0, uy = horiz ? ty + a0 : ty + s0, uw = horiz ? s1 - s0 : laneW, uh = horiz ? laneW : s1 - s0;
+        const uid = rects.length / 5;
+        rects.push(ux, uy, uw, uh, horiz ? 1 : 0);
+        for (let y = uy; y < uy + uh; y++) for (let x = ux; x < ux + uw; x++) id[y * w + x] = uid;
+      }
+    }
+  }
+  return { ver, w, h, id, rects: Int32Array.from(rects) };
+}
+
+/*
+ * Units touching the paint rect plus a 1-tile margin are collected and drawn in one fixed global
+ * order (unit id), so the draw order never depends on where a chunk starts.
+ * Flat records, stride 6: key, gx, gy, gw, gh, horiz.
  */
 const _done = new Set();
 const _grp = [];
 const _tmp6 = [0, 0, 0, 0, 0, 0];
-function collectGroups(ch, x0, y0, x1, y1, segMul, segMin, wide) {
+function collectGroups(ch, x0, y0, x1, y1) {
   _grp.length = 0;
   _done.clear();
+  const U = unitsOf(), sp = UNIT_SPLIT[ch];
   for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
     if (C(tx, ty) !== ch) continue;
-    groupRect(ch, tx, ty, segMul, segMin, wide);
-    const key = _gy0 * 65536 + _gx0;
-    if (_done.has(key)) continue;
-    _done.add(key);
-    _grp.push(key, _gx0, _gy0, _gw, _gh, _gHoriz ? 1 : 0);
+    const u = U && tx >= 0 && ty >= 0 && tx < U.w && ty < U.h ? U.id[ty * U.w + tx] : -1;
+    if (u >= 0) {
+      if (_done.has(u)) continue;
+      _done.add(u);
+      const r = U.rects, o = u * 5;
+      _grp.push(u, r[o], r[o + 1], r[o + 2], r[o + 3], r[o + 4]);
+    } else {
+      groupRect(ch, tx, ty, sp[0], sp[1], sp[2]);
+      const key = 1e9 + _gy0 * 65536 + _gx0;
+      if (_done.has(key)) continue;
+      _done.add(key);
+      _grp.push(key, _gx0, _gy0, _gw, _gh, _gHoriz ? 1 : 0);
+    }
   }
   _done.clear();
   // insertion sort by key (lists are short)
@@ -1326,10 +1387,10 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
       else if (c === 'f') pFence(tx, ty);
       else if (c === 'D') pVaultDoor(tx, ty);
     }
-    collectGroups('H', mx0, my0, mx1, my1, 2.5, 2, false);
+    collectGroups('H', mx0, my0, mx1, my1);
     for (let i = 0; i < _grp.length; i += 6) drawShipBox(_grp[i + 1], _grp[i + 2], _grp[i + 3], _grp[i + 4], _grp[i + 5] === 1);
     // pass 4 — props that overhang their tile: wrecks, low cover, tree shadows, canopies
-    collectGroups('v', mx0, my0, mx1, my1, 2, 2, true);
+    collectGroups('v', mx0, my0, mx1, my1);
     for (let i = 0; i < _grp.length; i += 6) drawVehicle(_grp[i + 1], _grp[i + 2], _grp[i + 3], _grp[i + 4], _grp[i + 5] === 1);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'c') drawCover(tx, ty);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeShadow(tx, ty);
