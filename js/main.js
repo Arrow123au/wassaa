@@ -163,6 +163,8 @@ async function startRaid(opts = {}) {
   G.raid = raid;
   paused = false;
   ending = false;
+  markT = 0;
+  writeMark(raid, true);
   safe(() => FX.reset(), 'fx.reset');
   safe(() => presentBegin(raid), 'present.begin');
   safe(() => Render.begin(raid), 'render.begin');
@@ -191,6 +193,7 @@ function onRaidEnd({ state, result }) {
   const p = G.profile;
   let applied = { levelUps: 0, tasksDone: [], xp: result.xp || 0 };
   try { applied = applyRaidResult(p, result) || applied; } catch (e) { reportError(e, 'applyRaidResult'); p.inRaid = null; }
+  clearMark();
   p.fresh = false;
   if (p.flags) p.flags.tutorial = false;
   save(p);
@@ -231,7 +234,8 @@ function openPause() {
   const open = ex.filter((e) => e.status === 'open').length;
   const html = '<h2 class="dlg-title">一時停止</h2>' +
     '<p class="dlg-sub">' + esc(raid.map.name || '') + '　残り ' + esc(fmtTime(raid.timeLeft)) + '　' + esc(raid.cond.label) + '</p>' +
-    '<p class="dlg-note">使える脱出地点: ' + open + ' か所。止まっている間は時間も敵も止まります。</p>';
+    '<p class="dlg-note">使える脱出地点: ' + open + ' か所。止まっている間は時間も敵も止まります。</p>' +
+    (safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（装備を失う）になります。</p>' : '');
   modal(html, [
     { label: '設定', value: 'settings' },
     { label: 'レイドを放棄', value: 'abandon' },
@@ -304,6 +308,7 @@ function raidFrame(raid, dt) {
     const sdt = simDt / n;
     for (let i = 0; i < n; i++) raid.update(sdt, Input);
   }
+  if (playing && (markT += dt) >= 0.5) { markT = 0; writeMark(raid); }
   safe(() => present(raid, simDt, paused), 'present');
   const invOpen = !!safe(() => InvUI.isOpen());
   if (invOpen !== hudHidden) { hudHidden = invOpen; const h = document.getElementById('hud'); if (h) h.style.visibility = invOpen ? 'hidden' : ''; }
@@ -312,6 +317,31 @@ function raidFrame(raid, dt) {
   safe(() => Coach.update(raid, dt), 'coach.update');
   safe(() => Render.draw(raid, simDt), 'render.draw');
 }
+
+// ------------------------------------------------------------------ interrupted raids
+// While a raid runs, this device notes whether the player is in danger (Raid.inDanger: hit or bleeding lately, badly
+// hurt, an enemy fighting them, white tide). If the page dies (reload, app closed, crash), boot() reads it back: a quiet
+// moment gives the pre-raid kit back, danger counts as MIA. Kept apart from the profile so it never syncs or uploads.
+const MARK = 'fogline.raidmark.v1';
+let markDanger = null, markT = 0;
+function writeMark(raid, force) {
+  const p = G.profile;
+  if (!raid || raid !== G.raid || raid.state !== 'play' || ending || !p || !p.inRaid) return;
+  const d = !!safe(() => raid.inDanger(), 'raid.danger');
+  if (!force && d === markDanger) return;
+  markDanger = d;
+  try { localStorage.setItem(MARK, JSON.stringify({ at: p.inRaid.at, d: d ? 1 : 0, t: Date.now() })); } catch (e) { /* storage blocked */ }
+}
+function clearMark() { markDanger = null; try { localStorage.removeItem(MARK); } catch (e) { /* storage blocked */ } }
+/** Was this profile's running raid last noted in danger on this device? */
+function markedDanger(p) {
+  try { const m = JSON.parse(localStorage.getItem(MARK) || 'null'); return !!(m && p && p.inRaid && m.at === p.inRaid.at && m.d); } catch (e) { return false; }
+}
+const RECOVER_MSG = {
+  restored: ['前回のレイドは中断されました。出撃前の装備に戻しています。', 'warn', 4500],
+  mia: ['前回のレイドは戦闘中に中断されたため、MIA（行方不明）になりました。セーフポーチの中身以外は失われています。', 'bad', 7000],
+  protected: ['前回のレイドは戦闘中に中断されました（MIA）。初回の保護で、持ち込んだ装備は戻っています。', 'warn', 6000],
+};
 
 // ------------------------------------------------------------------ cloud
 /** A profile worth keeping: raids played, XP, credits changed, or a deliberate reset. Settings alone are not. */
@@ -328,7 +358,7 @@ const canAdopt = () => !G.raid && !ending && G.screen !== 'raid' && !modalOpen()
 /** Install a save from the cloud or another tab. Returns true when it changed (and must be saved again). */
 function adoptProfile(prof, from) {
   const p = migrate(prof);
-  const recovered = from === 'cloud' ? !!recoverInterruptedRaid(p) : false;
+  const recovered = from === 'cloud' ? !!recoverInterruptedRaid(p, { danger: markedDanger(p) }) : false;
   G.profile = p;
   applySettings();
   safe(() => Screens.refresh(), 'screens.refresh');
@@ -440,6 +470,7 @@ function wireEvents() {
   document.addEventListener('visibilitychange', () => {
     hidden = document.hidden;
     if (hidden) {
+      writeMark(G.raid, true);
       flush();
       if (G.screen === 'raid' && G.raid && G.raid.state === 'play' && !paused) openPause();
       // audio.js suspends/resumes its own context on visibilitychange
@@ -449,7 +480,7 @@ function wireEvents() {
       if (G.raid) safe(() => Render.invalidateStatic(), 'render.invalidate');
     }
   });
-  window.addEventListener('pagehide', () => flush());
+  window.addEventListener('pagehide', () => { writeMark(G.raid, true); flush(); });
   let rz = 0;
   const onResize = () => {
     clearTimeout(rz);
@@ -477,7 +508,8 @@ function boot(hotData) {
   p = p ? migrate(p) : newProfile();
   G.profile = p;
   attach(p);
-  const recovered = recoverInterruptedRaid(p);
+  const recovered = recoverInterruptedRaid(p, { danger: markedDanger(p) });
+  clearMark();
   if (recovered) save(p);
   Hot.snapshot(() => ({ profile: G.profile }));
 
@@ -500,7 +532,7 @@ function boot(hotData) {
 
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
-  if (recovered) setTimeout(() => toast('前回のレイドは中断されました。出撃前の装備に戻しています。', 'warn', 4500), 600);
+  if (RECOVER_MSG[recovered]) setTimeout(() => toast(...RECOVER_MSG[recovered]), 600);
   initCloud({ hasProgress, canAdopt, adopt: adoptProfile, conflict: askConflict }).then(() => safe(() => Screens.refresh(), 'screens.refresh'));
   last = performance.now();
   requestAnimationFrame(frame);

@@ -327,15 +327,24 @@ export function beginRaid(p) {
   return p.loadout;
 }
 
-/** If the page reloaded mid-raid, give the pre-raid loadout back. Returns true if recovered. */
-export function recoverInterruptedRaid(p) {
-  if (!p.inRaid) return false;
+/**
+ * The page died mid-raid (reload, app closed, crash). In a quiet moment the pre-raid kit comes back and the raid does
+ * not count: 'restored'. With o.danger (the device noted Raid.inDanger() while the raid ran) it is an MIA like
+ * abandoning the raid: 'mia', or 'protected' when first-raid protection gave the kit back. '' when no raid was running.
+ */
+export function recoverInterruptedRaid(p, o = {}) {
+  if (!p.inRaid) return '';
+  if (o.danger) {
+    const r = applyRaidResult(p, { state: 'mia', kills: {}, xp: 0, switches: [], interrupted: true });
+    if (p.flags) p.flags.tutorial = false;
+    return r && r.protected ? 'protected' : 'mia';
+  }
   if (p.inRaid.backup) p.loadout = p.inRaid.backup;
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
   p.stats.raids = Math.max(0, p.stats.raids - 1);
   p.inRaid = null;
   migrate(p);
-  return true;
+  return 'restored';
 }
 
 /** Put the pre-raid kit back but keep the current pouch (and drop kit copies of anything now in the pouch). */
