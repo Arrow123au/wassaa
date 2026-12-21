@@ -118,6 +118,23 @@ export function issuedValue(it) {
 /** Does `it` (or anything inside it) come from the free issue kit? */
 export function hasIssued(it) { return issuedValue(it) > 0 || !!(it && it.issued); }
 
+/** A delivery can unlock as soon as the player collects an outstanding reward. Warn in both sale screens. */
+export function handoverWarning(p, it) {
+  const contents = it.g ? allItems([it.g]) : null;
+  for (const t of ALL_TASKS) {
+    if (t.goal.type !== 'handover') continue;
+    const state = p.tasks?.[t.id]?.state;
+    const next = state === 'locked' && p.level >= (t.minLevel || 1) && t.requires?.length &&
+      t.requires.every((id) => ['done', 'claimed'].includes(p.tasks[id]?.state));
+    if (!next && state !== 'active') continue;
+    const id = t.goal.item;
+    if (it.id !== id && !contents?.some((item) => item.id === id)) continue;
+    const job = (next ? '次の' : '') + '依頼「' + t.name + '」';
+    return it.id === id ? job + 'に必要な品です。' : job + 'に' + def(id).name + 'が必要です。';
+  }
+  return '';
+}
+
 /** Trader offers available to the profile (with prices). */
 export function offersFor(p) {
   const specials = SIGNAL_TASKS.filter((t) => t.unlock && p.tasks?.[t.id]?.state === 'claimed')

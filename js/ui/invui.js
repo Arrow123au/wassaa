@@ -11,7 +11,7 @@ import { App } from '../core/app.js';
 import { SEARCH, PLAYER } from '../config.js';
 import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
 import { canPlace, place, findSpace, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued } from '../game/profile.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued, handoverWarning } from '../game/profile.js';
 import { raidPerks } from '../game/hideout.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 
@@ -796,11 +796,13 @@ class Session {
     const d = def(it);
     const price = sellPrice(it);
     const full = !!(it.g && it.g.items && it.g.items.length);
+    const task = handoverWarning(G.profile, it);
+    const note = task ? '\n' + task : '';
     if (hasIssued(it)) { // the broker pays nothing for issued gear: never let it go by accident
-      const ok = await App.confirm('ミナトは支給品を買い取りません。\n' + d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で手放しますか？', '手放す', 'やめる');
+      const ok = await App.confirm('ミナトは支給品を買い取りません。\n' + d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で手放しますか？' + note, '手放す', 'やめる');
       if (!ok) return;
-    } else if (itemValue(it) >= CONFIRM_SELL || full) {
-      const ok = await App.confirm(d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で売りますか？', '売る', 'やめる');
+    } else if (itemValue(it) >= CONFIRM_SELL || full || task) {
+      const ok = await App.confirm(d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で売りますか？' + note, '売る', 'やめる');
       if (!ok) return;
     }
     const loc = this.locate(it);   // re-check: the profile may have changed while the dialog was open

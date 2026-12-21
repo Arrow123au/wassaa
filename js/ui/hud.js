@@ -144,6 +144,7 @@ let dHeal = null, dKg = -1, dKgCls = '', dArm = -2, dHlm = -2;
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
 let gEx = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
+let gReceived = -1;
 let wW = undefined, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1;
 let exOn = false, exN = -1, exProg = -1, exName = null;
 let msgT = 0, msgOn = false;
@@ -717,13 +718,12 @@ function cycleGuide() {
 }
 
 function updateSignalGuide(raid, p) {
-  const s = raid.signal, route = signalRoute(raid);
-  const dx = (route.pts[0] ?? route.to.x) - p.x, dy = (route.pts[1] ?? route.to.y) - p.y;
+  const s = raid.signal;
   const receiving = s.phase === 'receiving', inside = receiving && inSignalRange(raid);
   const name = receiving ? (inside ? '受信中' : '受信中断') : s.phase === 'located' ? '通信箱' : '受信機';
   if (gStatus !== 'signal') {
     gStatus = 'signal'; gEx = null; gManual = false; gSel = -1; gIdx = -1;
-    gLabel = null; gDist = -1; gInside = null;
+    gLabel = null; gDist = -1; gInside = null; gReceived = -1;
     E.guide.className = 'ht-guide hud-tap st-signal';
     setText(E.gLbl, '');
   }
@@ -732,14 +732,29 @@ function updateSignalGuide(raid, p) {
     E.guide.classList.toggle('receiving', inside);
     E.guide.classList.toggle('away', receiving && !inside);
   }
-  const d = inside ? Math.ceil(SIGNAL.duration - s.elapsed) : Math.round((Math.hypot(dx, dy) + route.tail) / TILE);
-  if (d !== gDist || inside !== gInside) {
-    gDist = d; gInside = inside;
-    setText(E.gDist, inside ? d + '秒' : d ? d + 'm' : 'ここ');
+  // No arrow while receiving. Avoid solving a path as the player moves around the circle.
+  if (inside) {
+    const percent = Math.floor(100 * s.elapsed / SIGNAL.duration);
+    if (percent !== gReceived) {
+      gReceived = percent;
+      E.guide.style.setProperty('--received', percent + '%');
+    }
+    const seconds = Math.ceil(SIGNAL.duration - s.elapsed);
+    if (!gInside || seconds !== gDist) {
+      gInside = true; gDist = seconds;
+      setText(E.gDist, seconds + '秒');
+    }
+    return;
+  }
+  const route = signalRoute(raid);
+  const dx = (route.pts[0] ?? route.to.x) - p.x, dy = (route.pts[1] ?? route.to.y) - p.y;
+  const d = Math.round((Math.hypot(dx, dy) + route.tail) / TILE);
+  if (d !== gDist || gInside) {
+    gDist = d; gInside = false;
+    setText(E.gDist, d ? d + 'm' : 'ここ');
   }
   const ri = (Math.round(Math.atan2(dy, dx) * 90 / Math.PI) + 180) % 180;
   if (ri !== gRot) { gRot = ri; E.arr.style.transform = ROT[ri]; }
-  if (receiving) E.guide.style.setProperty('--received', (s.elapsed / SIGNAL.duration * 100).toFixed(1) + '%');
 }
 
 function updateGuide(raid, p) {

@@ -1,4 +1,4 @@
-# FOGLINE（フォグライン）
+# FOGLINE（フォグライン）｜alpha 0.6 霧中通信
 
 スマホ向けの見下ろし型 PvE エクストラクション・シューター（アルファ版）。ブラウザで動きます。横画面推奨。
 
@@ -6,7 +6,7 @@
 死亡するとセーフポーチ以外の持ち物をすべて失います。拠点では装備の準備、取引、依頼、隠れ家（設備の強化）ができます。
 
 - 技術：プレーンな ES Modules、Canvas 2D と DOM UI。ビルド不要で、ランタイムの依存ライブラリはありません。
-- 名前・キャラクター・マップ・グラフィック・効果音はすべてオリジナルです。レイドの絵と効果音はプログラムで、タイトルの絵は Canva、無線の絵は OpenAI の画像生成で制作しました。
+- 名前、人物、地図、グラフィック、音楽と効果音はオリジナルです。レイドの絵は Canvas 2D で描画します。無線機の絵は OpenAI の画像生成、ミナトの肖像と拠点の背景は Canva で制作しました。
 - 従来の Google Fonts 3書体はゲーム内で使う文字を抜き出して同梱しています。各書体のライセンスは `assets/fonts/` 内の OFL 文書を参照してください。
 
 ## 出撃先
@@ -26,6 +26,8 @@
 
 ## 霧中通信
 
+![タイトル、無線記録、ミナト、製油所での受信](docs/qa/alpha06.png)
+
 封鎖の夜、港の名簿から消えた「十三番船」。二つの地区で無線記録を集めると、あの夜の出来事がつながります。通信は任意で、通常の脱出だけでも遊べます。
 
 1. 出撃準備の「受信機を追う」を押します。レイド中は地図でも切り替えられます。
@@ -33,6 +35,10 @@
 3. 通信箱を開けて脱出すると、拠点の「記録」に通信が1件残ります。箱の物資は自分で回収してください。死亡や行方不明で失った記録は次の出撃で再び狙えます。
 
 両地区に3件ずつ、計6件の無線記録と6件の依頼があります。各地区の最後の依頼報酬を受け取ると、「ウミツバメ C9」「ミズナギ R56」をそれぞれミナトの店で買い直せます。
+
+港の録音テープと製油所の耐熱中継器はミナトへの納品に使います。要る物を売ろうとすると、倉庫でも取引でも依頼の名前を表示します。
+
+拠点曲「十三番船の灯」は最初の操作で始まり、出撃すると止まります。「設定」の「拠点の音楽」で曲だけの音量を調整できます。
 
 ## 起動
 
@@ -52,7 +58,7 @@ node tools/serve.mjs 8080
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
 | E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs` |
-| 霧中通信の操作と音 | `node tests/signal.e2e.mjs --shots`、`node tools/audiocheck.mjs --quiet` |
+| 霧中通信の操作と音 | `node tests/signal.e2e.mjs --shots`、`node tests/presentation.e2e.mjs`、`node tools/audiocheck.mjs --quiet` |
 
 E2E は Playwright が必要です（ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます）。
 製油所の地形を編集する場合は `tools/mapgen_refinery.mjs` を変更し、`node tools/mapgen_refinery.mjs` で `js/data/map_refinery.js` を再生成してください。通常の起動に生成作業は不要です。

@@ -49,6 +49,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章）と Su
   | セーブ同期 E2E（16件。偽のクラウドを複数の「端末」で共有。中断したレイドの扱いも） | `node tests/sync.e2e.mjs` |
   | 隠れ家 E2E（100件。縦・横・小さい横の3画面で、建設・製作・回収・金庫・売却） | `node tests/hideout.e2e.mjs` |
   | 霧中通信 E2E（追跡・受信・中断・物資・脱出・保存・納品） | `node tests/signal.e2e.mjs --shots` |
+  | タイトル・消音と保存・肖像・全記録・出撃と帰還 E2E | `node tests/presentation.e2e.mjs` |
   | 音声（Web Audio の合成・音量・再生） | `node tools/audiocheck.mjs --quiet` |
 
 - Playwright はグローバルにインストール済みのものを使います。ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます。
@@ -86,12 +87,16 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 - 戦闘：タッチのエイム補助、最初の3回のレイドは敵の反応と命中を甘くした、ショットガンの距離減衰。
 - テスト：`node tests/sync.e2e.mjs`（セーブ同期）、`tests/econ.test.mjs`、`tests/coach.test.mjs`、`tests/camera.test.mjs`、`tests/combat.test.mjs` を追加。
 
-**霧中通信（開発版、SPEC §13）**
+**alpha 0.6「霧中通信」（GitHub 作業ブランチ、SPEC §13。公開中の Artifact は上記 §0.5 を参照）**
 - 受信機 → 半径3mで計12秒受信 → 通信箱を開ける → 脱出。追跡は任意で、初期設定は脱出地点の案内。操作はタッチか F。音を聞いた敵が調査に来る。
 - 「十三番船」の無線記録を各地区に3件。帰還後は「記録」で読む。通信箱の物資は別途回収。各地区の新しい依頼3件を終えると、報酬の武器を買い直せる。
 - `js/data/signals.js` に記録と局、`js/raid/signal.js` に判定と配置、`js/render/signal.js` に描画、`js/ui/signalnav.js` に経路案内、`js/ui/signals.js` に拠点と帰還の表示。無線の挿絵は `assets/signal.webp`。
 - 保存形式は v1 を継続。`migrate()` で `flags.recordings` と `flags.trackSignal` が欠けている場合を補い、重複や未知の記録を除く。レイド途中の受信状況は保存しない。
 - 次の確認は実機での視認性と製油所の難易度。Chromium の操作テストは戦闘の偶然を避けるため敵を外し、位置と時刻のみテスト用に進める。敵の反応は `tests/signal.test.mjs` で別途確認。
+- タイトルと手帳の絵は `assets/signal.webp`。取引、依頼、帰還時の寸評、全6件のあとがきには `assets/minato.webp` を使う。発炎筒のアイコンは `assets/flare.svg` を原画に 512px、180px と favicon を同梱。
+- 拠点曲「十三番船の灯」は `js/core/score.js` で演奏。72 BPM、24小節で80秒。設定の「拠点の音楽」で音量を変更できる。最初の操作で音を有効にし、出撃すると曲を止める。音声ファイルや外部サービスは不要。
+- 円内で受信中は矢印用の経路を再計算しない。ゲージは1％ごとに更新する。地図を開いた場合の案内線は継続。
+- 倉庫と取引の両方で、今の依頼か、達成報酬を受け取ると始まる次の依頼に使う品を売る前に確認する。バッグの中も対象。納品後は余りを売却できる。
 
 **alpha 0.5 で入れたもの**（Codex が実装し、Claude が統合）：
 - 2つ目のマップ「潮見製油所」（Lv 3 で解放）。出撃画面でマップを選ぶ。プロフィールにはマップの id だけを保存する（`profile.flags.map`）。
@@ -113,9 +118,9 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 - iPhone では効かない「振動」設定を隠した。
 
 **既知の課題（優先度順）**：
-1. 性能：CPU 4倍スロットルでは、画質「低」でも p95 が 16.7ms をわずかに超える。HUD のキャンバスが主因で、解像度を下げる対応は入れたが実機ではまだ確認していない。
+1. 性能：alpha 0.6 の計測例。Chromium、844×390、CPU 4倍スロットル、画質「低」、シード14、薄霧で受信機まで移動して受信。約980フレームのゲーム処理時間 p95 は港6.7ms、製油所9.7ms。描画待ちを含むフレーム間隔の p95 は港16.8ms、製油所33.4ms。特に製油所は T4 の目標に未達。実機の計測は未実施。
 2. バランス：1レイドに置かれるコンテナの総額が多め（約 90 万 CR）。死体の価値が高く、戦闘が主な収入源。レベル3〜5に1時間以内で届く。→ 隠れ家を CR の使い道にした。隠れ家の費用は机上の調整なので、実際に遊んで確かめる（特に金庫 Lv3：42万 CR＋金の延べ棒＋白潮サンプル）。
-3. `profile.settings.music` と `voice` は値があるだけで、画面には出していない（BGM が来たら実装する）。
+3. `profile.settings.voice` の設定項目は未実装。拠点の音楽は alpha 0.6 で対応済み。
 
 ## 3. Codex に頼むタスク
 
@@ -190,7 +195,7 @@ AGENTS.md のテストをすべて実行してから、プルリクエストを�
 ## 4. Gemini に頼むタスク
 
 ### G1. ブローカー「ミナト」の肖像（取引・依頼タブ用）
-- 512×512 の JPG または PNG。`assets/minato.jpg` に置く（画面側の組み込みは Claude か Codex が行う）。
+- alpha 0.6 で Canva のオリジナル肖像を組み込んだ。現在は 200×200 の WebP。表示サイズは 48〜72px。差し替えるときは `assets/minato.webp` を更新する。
 - プロンプト例：
   ```
   Portrait of an original character: a weathered harbor black-market broker in his 50s, Japanese, short grey stubble,
@@ -200,12 +205,13 @@ AGENTS.md のテストをすべて実行してから、プルリクエストを�
 - 注意：実在の人物や既存ゲームのキャラに似せないこと。
 
 ### G2. アプリアイコン
-- 512×512。霧の中の赤い発煙筒をモチーフにした、シンプルなアイコン。文字は入れない。
+- alpha 0.6 で実装。霧の中の赤い発煙筒をモチーフにした文字のないアイコン。ブラウザと iOS のホーム画面用。
 
 ### G3. 日本語テキストの校正
 - `js/data/*.js` と `js/ui/*.js` の日本語UI文言を、自然で短い表現に直す提案をしてもらう（ファイル名と行番号つき）。
 
 ## 5. Suno（BGM）
+- alpha 0.6 の標準曲は Web Audio によるオリジナル曲。以下は今後、録音を使う場合の制作案。現在の配布物に外部の録音は含まない。
 - **タイトル・拠点ループ**：
   ```
   dark ambient, cinematic, slow 70 bpm, foggy harbor at dusk, distant foghorn, low synth drones, sparse felt piano,

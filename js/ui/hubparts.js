@@ -10,7 +10,7 @@ import { def, itemValue, itemWeight, itemSize, itemBadge } from '../game/itemuti
 import { allItems, countItem } from '../game/inventory.js';
 import {
   SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
-  handover, handoverGrids, claimTask, taskDef, hasIssued, levelUpNote,
+  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote,
 } from '../game/profile.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
@@ -85,21 +85,8 @@ export function svg(name, cls = '') {
   return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICON_PATHS[name] || '') + '</svg>';
 }
 
-/** Broker Minato: an original flat-cap silhouette in fog, one flare-red pin as the accent. */
-export const MINATO_SVG = '<svg class="minato" viewBox="0 0 96 96" aria-hidden="true" focusable="false">' +
-  '<rect x="1" y="1" width="94" height="94" rx="14" fill="#121b19" stroke="rgba(159,179,171,.32)" stroke-width="1.5"/>' +
-  '<path d="M6 30h26M58 24h30M10 62h18M70 60h20" stroke="rgba(159,179,171,.18)" stroke-width="2.2" stroke-linecap="round"/>' +
-  '<path d="M14 96c1.5-17 13.5-26.5 34-26.5S80.5 79 82 96z" fill="#2b3a36"/>' +
-  '<path d="M33.5 70.5L48 86l14.5-15.5-3.4-6.4L48 74.6 36.9 64.1z" fill="#3b4d47"/>' +
-  '<path d="M48 74.6v21.4" stroke="#1a2421" stroke-width="2"/>' +
-  '<path d="M41 55.5h14v10.8L48 73l-7-6.7z" fill="#1d2926"/>' +
-  '<ellipse cx="48" cy="46" rx="11.8" ry="13.6" fill="#2c3c37"/>' +
-  '<path d="M36.2 47.5c3.6 2.6 7.6 3.8 11.8 3.8s8.2-1.2 11.8-3.8" stroke="#1d2926" stroke-width="2.4" fill="none"/>' +
-  '<path d="M33 41.2c1.4-9.6 8.2-15 16.4-15 8.4 0 14 4.6 15.4 10.6l6.4 2.7c1.3.6 1 2.5-.5 2.5H34.2c-1.1 0-1.4-.4-1.2-.8z" fill="#9fb3ab"/>' +
-  '<path d="M34.5 41.3h34.6" stroke="#0e1514" stroke-width="1.6"/>' +
-  '<path d="M37 37.6c4-1.4 8.4-2 12.6-1.8" stroke="rgba(14,21,20,.35)" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
-  '<circle cx="58.6" cy="35.8" r="2.3" fill="#ff4d3a"/>' +
-  '</svg>';
+/** 港の仲介人。人物名は各画面の見出しで示す。 */
+export const MINATO = '<img class="minato" src="assets/minato.webp" width="72" height="72" alt="" decoding="async" draggable="false">';
 
 // ------------------------------------------------------------------ item icons
 /** <img> with the procedural icon for an item def (falls back to a text chip). */
@@ -461,14 +448,6 @@ function itemMeta(d) {
   }
 }
 
-function activeHandoverFor(p, id) {
-  for (const t of TASKS) {
-    const s = p.tasks && p.tasks[t.id];
-    if (s && s.state === 'active' && t.goal && t.goal.type === 'handover' && t.goal.item === id) return t;
-  }
-  return null;
-}
-
 function offerRow(o, i, p) {
   const d = o.def || def(o.id);
   const q = Math.max(1, trade.qty[i] || 1);
@@ -493,7 +472,7 @@ function sellRow(e, p) {
   const it = e.it, d = def(it);
   const price = sellPrice(it);
   const n = d.stack ? (it.n || 1) : 1;
-  const task = activeHandoverFor(p, d.id);
+  const task = handoverWarning(p, it);
   const tags = [];
   if (it.issued) tags.push('<span class="tag">支給品</span><span class="of-note">ミナトは支給品を買い取らない</span>');
   else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
@@ -546,7 +525,7 @@ const Trade = {
       list = items.map((e) => sellRow(e, p)).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>';
     }
     const html = '<div class="tr">' +
-      '<aside class="tr-broker panel"><div class="tr-emb">' + MINATO_SVG + '</div><div class="tr-who"><span class="tr-role">' + esc(BROKER.title || 'ブローカー') + '</span>' +
+      '<aside class="tr-broker panel"><div class="tr-emb">' + MINATO + '</div><div class="tr-who"><span class="tr-role">' + esc(BROKER.title || 'ブローカー') + '</span>' +
       '<span class="tr-name">' + esc(BROKER.name || 'ミナト') + '</span></div><p class="tr-line' + (trade.lineKind === 'poor' || trade.lineKind === 'locked' ? ' sour' : '') + '">' + esc(trade.line) + '</p>' +
       '<div class="tr-cr"><span>所持</span><b class="num">' + fmt(p.credits) + '</b><small>CR</small></div></aside>' +
       '<div class="tr-main"><div class="tr-top"><div class="seg" role="tablist" aria-label="取引">' +
@@ -627,7 +606,7 @@ async function sellOne(p, u, ctx) {
   const it = e.it, d = def(it);
   const price = sellPrice(it);
   const n = d.stack ? (it.n || 1) : 1;
-  const task = activeHandoverFor(p, d.id);
+  const task = handoverWarning(p, it);
   const full = it.g && it.g.items.length > 0;
   if (price >= 5000 || (d.rarity || 1) >= 4 || full || task || hasIssued(it)) {
     App.sfx('ui_click');
@@ -635,7 +614,7 @@ async function sellOne(p, u, ctx) {
       : d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
     if (!it.issued && hasIssued(it)) msg += '\n中の支給品は買い取られません。';
     if (full) msg += '\n中に入っている物もまとめて売却されます。';
-    if (task) msg += '\n依頼「' + task.name + '」で納品できる品です。';
+    if (task) msg += '\n' + task;
     const ok = await App.confirm(msg, it.issued ? '手放す' : '売る', 'やめる');
     if (!ok) return;
   }
@@ -693,7 +672,7 @@ const Tasks = {
     }
     const sec = (key, title) => groups[key].length ? '<h3 class="tk-sec">' + title + '<span class="num">' + groups[key].length + '</span></h3><div class="tk-grid">' + groups[key].map((t) => taskCard(p, t)).join('') + '</div>' : '';
     const html = '<div class="tks">' +
-      '<div class="tks-head"><div class="tr-emb small">' + MINATO_SVG + '</div><p>依頼はすべてミナトが仲介する。達成した仕事の報酬はここで受け取れ。</p></div>' +
+      '<div class="tks-head"><div class="tr-emb small">' + MINATO + '</div><p>依頼はすべてミナトが仲介する。達成した仕事の報酬はここで受け取れ。</p></div>' +
       sec('done', '報酬あり') + sec('active', '進行中') + sec('locked', '未解放') + sec('claimed', '完了') +
       '</div>';
     setHTML(el, html);
@@ -759,7 +738,7 @@ const Records = {
     const html = '<div class="sg-tabs" role="group" aria-label="記録の種類">' +
       '<button type="button" data-act="logs" aria-pressed="true">無線記録</button>' +
       '<button type="button" data-act="stats" aria-pressed="false">戦績</button></div>' +
-      signalJournal(p) +
+      signalJournal(p, MINATO) +
       '<div class="rc" hidden>' +
       '<div class="rc-grid">' +
         tile('出撃', fmt(raids), '回') +
@@ -797,6 +776,7 @@ function settingDefs(opts) {
     { k: 'vol', type: 'range', label: '全体の音量', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'sfx', type: 'range', label: '効果音', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'amb', type: 'range', label: '環境音', min: 0, max: 1, step: 0.05, fmt: pct },
+    { k: 'music', type: 'range', label: '拠点の音楽', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'silentAudio', type: 'toggle', label: 'マナーモード中も鳴らす', note: 'iPhone向け。再生中は他アプリの音が止まる' },
     { sec: '操作' },
     { k: 'haptics', type: 'toggle', label: '振動', note: '対応している端末のみ' },
@@ -819,7 +799,7 @@ function settingDefs(opts) {
   return list;
 }
 
-const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true };
+const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true };
 function getSetting(k) {
   const s = (G.profile && G.profile.settings) || {};
   return s[k] === undefined ? SET_DEFAULT[k] : s[k];
@@ -865,7 +845,7 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">最初からやり直す<span class="st-note">所持品・クレジット・進行状況がすべて消えます</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  h += '<p class="st-credit">FOGLINE ALPHA 0.5　効果音・環境音とゲーム内のグラフィックはすべてプログラムで生成しています。タイトルのキーアートは Canva で生成しました。</p>';
+  h += '<p class="st-credit">FOGLINE ALPHA 0.6　拠点曲「十三番船の灯」と効果音はブラウザで合成。無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作しました。</p>';
   return h + '</div>';
 }
 

@@ -66,7 +66,8 @@
 .sg-entry.latest { background: #372f1e; box-shadow: inset 3px 0 #ffcf80; }
 .sg-entry p { margin: 3px 0; color: #c1d1c9; }
 .sg-station footer { color: var(--mist); font-size: 13px; line-height: 1.6; padding: 11px 16px; border-top: 1px solid var(--line); }
-.sg-finale { border-left: 3px solid #ffcf80; padding: .4em 1em; line-height: 1.7; font-size: 14px; }
+.sg-finale { display: flex; align-items: center; gap: 12px; border-left: 3px solid #ffcf80; padding: .5em 1em; line-height: 1.7; font-size: 14px; background: rgba(255,207,128,.06); }
+.sg-finale p { margin: 0; }
 .sg-finale b { color: #ffcf80; margin-right: 8px; }
 .sg-result {
   width: 100%; display: flex; align-items: center; gap: 12px; color: #ffcf80; background: #241f14dd;

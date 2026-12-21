@@ -172,6 +172,28 @@ async function exercise(width, height, map) {
     await has(() => window.__fogBooted && window.__fog.G.screen === 'hub');
     await press('.hub-tab[data-tab="records"]');
     assert.ok((await page.textContent('.sg-entry.found')).includes(entry.text));
+    // Right after a first safe return the delivery still looks locked. Both ways of selling
+    // must warn before spending the very item required by the next job.
+    await press('.hub-tab[data-tab="stash"]');
+    const cargo = STATIONS[map].cargo;
+    await has((id) => [...document.querySelectorAll('.hub-stash .ii')].some((el) => el._it?.id === id), cargo);
+    const cells = page.locator('.hub-stash .ii');
+    const cell = cells.nth(await cells.evaluateAll((els, id) => els.findIndex((el) => el._it?.id === id), cargo));
+    if (mobile) await cell.tap(); else await cell.click();
+    await press('.hub-stash [data-a="c-sell"]');
+    const msg = await page.textContent('#modal .dlg-msg');
+    assert.ok(msg.includes('次の依頼') && msg.includes('必要な品') && msg.includes(map === 'port' ? '巻き戻す夜' : '燃え残り'));
+    await press('#modal [data-r="0"]');
+    await press('.hub-stash [data-a="c-quick"]');
+    await has((id) => window.__fog.G.profile.stash.items.some((e) => e.it.id === id), cargo);
+    const uid = await page.evaluate((id) => window.__fog.G.profile.stash.items.find((e) => e.it.id === id).it.u, cargo);
+    await press('.hub-tab[data-tab="trade"]');
+    await press('[data-act="mode"][data-v="sell"]');
+    await press('[data-act="sell"][data-u="' + uid + '"]');
+    assert.ok((await page.textContent('#modal .dlg-msg')).includes('次の依頼'));
+    await page.evaluate(() => { window.__fog.G.dev = false; window.__fog.App.applySettings(); });
+    await shot('cargo');
+    await press('#modal [data-r="0"]');
     await press('.hub-tab[data-tab="tasks"]');
     const name = map === 'port' ? 'port_call' : 'tide_call';
     const next = map === 'port' ? 'port_spool' : 'tide_relay';

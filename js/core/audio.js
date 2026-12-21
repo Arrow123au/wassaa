@@ -9,11 +9,12 @@
  *   OfflineAudioContext right after init() (2-3 variants each) so in-raid playback costs ~5 nodes per
  *   voice. A sound that is not baked yet is synthesised live with the same code.
  * - Voice: source → [lowpass: distance/occlusion] → gain → [stereo pan] → bus, plus a reverb send.
- *   Buses: sfx (→ muffle lowpass), ui (never muffled), amb. All → master → peak limiter → output.
+ *   Buses: sfx (→ muffle lowpass), ui (never muffled), amb, music. All → master → limiter → output.
  *   A shared ConvolverNode with a procedural harbour slap-back IR provides the outdoor space.
  * - Never throws; everything silently no-ops without Web Audio (e.g. in node tests).
  */
 import { clamp, makeRng } from './util.js';
+import { createScore } from './score.js';
 
 const GL = typeof globalThis !== 'undefined' ? globalThis : {};
 const ACtor = () => GL.AudioContext || GL.webkitAudioContext || null;
@@ -1175,7 +1176,7 @@ class Engine {
     this.baked = Object.create(null);
     this.bk = { running: false, done: false, count: 0, failed: 0, ms: 0, bytes: 0 };
     this.stats = { played: 0, dropped: 0, stolen: 0, culled: 0, maxVoices: 0, beats: 0 };
-    this.vol = { master: 0.9, sfx: 1, amb: 0.8 };
+    this.vol = { master: 0.9, sfx: 1, amb: 0.8, music: 0.6 };
     this.muffle = 0;
     this.hb = 0; this.hbNext = 0;
     this.amb = null;
@@ -1191,6 +1192,7 @@ class Engine {
     this.sfxIn = gn(k, 1, this.muf);
     this.uiBus = gn(k, 1, this.master);
     this.ambBus = gn(k, 1, this.master);
+    this.musicBus = gn(k, 1, this.master);
     this.revIn = null;
     this.conv = null;
     try {
@@ -1218,6 +1220,7 @@ class Engine {
     setP(this.sfxOut.gain, sq(v.sfx) * (1 - 0.3 * this.muffle), t, tc);
     setP(this.uiBus.gain, sq(v.sfx), t, tc);
     setP(this.ambBus.gain, sq(v.amb), t, tc);
+    setP(this.musicBus.gain, sq(v.music), t, tc);
   }
 
   setVolumes(o) {
@@ -1226,7 +1229,9 @@ class Engine {
     if (Number.isFinite(m)) this.vol.master = clamp(m, 0, 1);
     if (Number.isFinite(s)) this.vol.sfx = clamp(s, 0, 1);
     if (Number.isFinite(a)) this.vol.amb = clamp(a, 0, 1);
-    this._applyVolumes();
+    const music = num(o.music);
+    if (Number.isFinite(music)) this.vol.music = clamp(music, 0, 1);
+    this._applyVolumes(this.offline ? 0 : 0.03);
   }
 
   setListener(x, y) {
@@ -1467,6 +1472,7 @@ class Engine {
     dl.connect(gn(k, 0.5, a.out));
     a.evIn.connect(dl);
     if (K === 'port') this._portLayers(a, t); else this._hubLayers(a, t);
+    if (K === 'hub') a.score = createScore(ctx, this.musicBus, t);
     const force = opt && opt.forceEvents;
     for (let i = 0; i < cfg.ev.length; i++) {
       const [name, mn, mx, f0, f1] = cfg.ev[i];
@@ -1533,6 +1539,7 @@ class Engine {
   _ambSchedule(now, until) {
     const a = this.amb;
     if (!a) return;
+    a.score?.schedule(now, until, !this.vol.music || !this.vol.master);
     const cfg = AMB_CFG[a.kind], r = this.rng;
     for (const e of a.ev) {
       if (e.next < now - 1) e.next = now + (e.mn + r() * (e.mx - e.mn)) * 0.5; // skip events missed while hidden
@@ -1547,6 +1554,7 @@ class Engine {
     const a = this.amb;
     if (!a) return;
     this.amb = null;
+    a.score?.stop();
     const t = this.ctx.currentTime, g = a.out.gain;
     try {
       g.cancelScheduledValues(t);
@@ -1577,7 +1585,7 @@ class Engine {
   info() {
     return {
       state: this.ctx.state, sampleRate: this.ctx.sampleRate, voices: this.activeVoices(), muffle: this.muffle,
-      heartbeat: this.hb, ambient: this.amb ? this.amb.kind : null, volumes: { ...this.vol },
+      heartbeat: this.hb, ambient: this.amb ? this.amb.kind : null, music: !!this.amb?.score, volumes: { ...this.vol },
       bake: { ...this.bk }, ...this.stats,
     };
   }

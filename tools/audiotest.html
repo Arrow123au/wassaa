@@ -382,6 +382,21 @@ async function chainChecks() {
   data.ambient = { port: { rmsDb: +ma.rmsDb.toFixed(1), peak: +ma.peak.toFixed(3), centroid: Math.round(ma.centroid) }, hub: { rmsDb: +mh.rmsDb.toFixed(1), peak: +mh.peak.toFixed(3), centroid: Math.round(mh.centroid) } };
   check(out, ma.rmsDb > -48 && ma.rmsDb < -22 && ma.peak < 0.5 && mh.rmsDb > -55 && mh.rmsDb < -24, '環境音: 控えめな音量（port/hub）', JSON.stringify(data.ambient));
   data.ambientCanvas = spectro(ap.buffer, 520, 64);
+  // Isolate the score. Even with music turned all the way up, a raid may never schedule it.
+  const music = async (kind, volume, seconds = 4) => {
+    const { buffer } = await renderScene(seconds, (e) => {
+      e.setVolumes({ master: 1, music: volume, amb: 0, sfx: 0 });
+      e.startAmbient(kind);
+    }, { seed: 9, sampleRate: 24000 });
+    return metrics(buffer);
+  };
+  const full = await music('hub', 1), half = await music('hub', .5);
+  const mute = await music('hub', 0), combat = await music('port', 1);
+  data.score = { rmsDb: +full.rmsDb.toFixed(1), peak: +full.peak.toFixed(3),
+    gainChange: +(half.rmsDb - full.rmsDb).toFixed(1), mutedPeak: mute.peak, raidPeak: combat.peak };
+  check(out, full.rmsDb > -40 && full.rmsDb < -15 && full.peak < .75 &&
+    Math.abs(data.score.gainChange + 12) < .5 && mute.peak === 0 && combat.peak === 0,
+    '拠点曲: 独立した音量調整、消音、レイド中は停止', JSON.stringify(data.score));
   // 8) steps fade quickly with distance; quiet relative to gunshots
   const s0 = metrics((await renderScene(1, (e) => e.play('step', { surface: 'concrete', mode: 'walk', x: 0, y: 0, when: 0.05 }), { seed: 4 })).buffer);
   const s1 = metrics((await renderScene(1, (e) => e.play('step', { surface: 'concrete', mode: 'walk', x: 250, y: 0, when: 0.05 }), { seed: 4 })).buffer);

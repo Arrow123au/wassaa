@@ -22,7 +22,7 @@ import { Coach } from './ui/coach.js';
 import { esc, fmt, fmtTime } from './core/util.js';
 import { ECON } from './config.js';
 
-const VERSION = 'ALPHA 0.5';
+const VERSION = 'ALPHA 0.6';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 
@@ -81,7 +81,7 @@ function setInput(want) {
 // ------------------------------------------------------------------ settings
 function applySettings() {
   const s = (G.profile && G.profile.settings) || {};
-  safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7 }), 'audio.volumes');
+  safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7, music: s.music ?? 0.6 }), 'audio.volumes');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
   // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)

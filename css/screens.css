@@ -42,7 +42,7 @@
 .cloud[data-st="err"] { color: #ffb3a8; }
 
 /* Minato emblem */
-.minato { display: block; width: 100%; height: 100%; }
+.minato { display: block; width: 100%; height: 100%; border-radius: 12px; object-fit: cover; outline: 1px solid #b9baa445; outline-offset: -1px; }
 .tr-emb { flex: none; width: 72px; height: 72px; }
 .tr-emb.small { width: 48px; height: 48px; }
 
@@ -57,13 +57,13 @@
 #scr-title { background: #0b1110; cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .ti { position: absolute; inset: 0; overflow: hidden; }
 .ti-art {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 64%;
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%;
   animation: ti-art 3.2s var(--ease) both;
 }
 .ti-shade {
   position: absolute; inset: 0;
   background:
-    linear-gradient(90deg, rgba(8, 13, 12, 0.86) 0%, rgba(8, 13, 12, 0.55) 30%, rgba(8, 13, 12, 0.08) 58%, rgba(8, 13, 12, 0) 70%),
+    linear-gradient(90deg, rgba(6, 12, 12, 0.82), rgba(6, 12, 12, 0.48) 28%, transparent 67%),
     linear-gradient(0deg, rgba(8, 13, 12, 0.8) 0%, rgba(8, 13, 12, 0) 34%),
     linear-gradient(180deg, rgba(8, 13, 12, 0.5) 0%, rgba(8, 13, 12, 0) 24%);
 }
@@ -77,12 +77,26 @@
   padding: calc(var(--safe-t) + 7vh) calc(var(--safe-r) + 5vw) calc(var(--safe-b) + 4.5vh) calc(var(--safe-l) + 5.5vw);
   pointer-events: none;
 }
-.ti-logo { animation: sc-rise .9s var(--ease) .25s both; }
+.ti-logo { animation: sc-rise .9s var(--ease) .25s both; text-shadow: 0 2px 10px #060e0d; }
+.ti-band {
+  display: flex; align-items: center; gap: 10px; margin-bottom: clamp(14px, 2.5vh, 28px);
+  font: 700 clamp(14px, 2.1vh, 19px)/1.2 var(--f-jp); color: #ffcf80; letter-spacing: .12em;
+}
+.ti-band b { font-size: 1.18em; letter-spacing: .04em; padding-left: 10px; border-left: 1px solid #ffcf8060; }
+.ti-band i {
+  position: relative; width: clamp(60px, 8vw, 140px); height: 9px;
+  background: repeating-linear-gradient(90deg, #ffdd9f80 0 1px, transparent 1px 6px);
+}
+.ti-band i::before {
+  content: ''; position: absolute; top: -3px; width: 2px; height: 15px;
+  background: #ff6048; box-shadow: 0 0 8px 1px #ff4d3a80; animation: ti-tune 9s ease-in-out infinite;
+}
+@keyframes ti-tune { 0%, 100% { left: 18%; } 25%, 52% { left: 70%; } 54% { left: 73%; } 57% { left: 70%; } }
 .ti-name {
-  margin: 0; color: var(--bone); font: 800 clamp(54px, min(14vh + 3vw, 18vw), 168px)/0.84 var(--f-num);
+  margin: 0; color: var(--bone); font: 800 clamp(54px, min(16vh + 3.5vw, 19vw), 186px)/0.84 var(--f-num);
   letter-spacing: 0; text-shadow: 0 2px 30px rgba(8, 13, 12, 0.45);
 }
-.ti-kana { margin-top: .5em; color: var(--mist); font: 400 clamp(15px, 2.2vh + 1vw, 26px)/1.2 var(--f-head); }
+.ti-kana { margin-top: .65em; color: var(--mist); letter-spacing: .23em; font: 400 clamp(14px, 2vh + .9vw, 24px)/1.2 var(--f-head); }
 .ti-tag { margin: .9em 0 0; color: var(--bone); font: 500 clamp(13px, 1.6vh + .6vw, 18px)/1.5 var(--f-jp); }
 .ti-tag::before { content: ''; display: inline-block; width: 22px; height: 2px; margin: 0 10px 0 0; vertical-align: middle; background: var(--red); }
 .ti-start {
@@ -112,13 +126,15 @@
 @keyframes ti-flare { 0%, 100% { transform: scale(1); opacity: 1; } 45% { transform: scale(.82); opacity: .8; } 60% { transform: scale(1.08); } }
 
 @media (orientation: portrait) {
-  .ti-art { object-position: 44% 50%; }
+  .ti-art { object-position: 74% 50%; }
   .ti-shade {
     background:
-      linear-gradient(180deg, rgba(8, 13, 12, 0.88) 0%, rgba(8, 13, 12, 0.5) 26%, rgba(8, 13, 12, 0) 44%),
-      linear-gradient(0deg, rgba(8, 13, 12, 0.9) 0%, rgba(8, 13, 12, 0.35) 20%, rgba(8, 13, 12, 0) 34%);
+      linear-gradient(180deg, rgba(8, 13, 12, 0.88) 0%, rgba(8, 13, 12, 0.64) 26%, rgba(8, 13, 12, 0) 44%),
+      linear-gradient(0deg, rgba(8, 13, 12, 0.95) 0%, rgba(8, 13, 12, 0.54) 16%, rgba(8, 13, 12, 0) 34%);
   }
   .ti-ui { align-items: center; text-align: center; padding-top: calc(var(--safe-t) + 9vh); }
+  .ti-band { justify-content: center; }
+  .ti-kana { color: #cad8d1; }
   .ti-tag::before { display: none; }
   .ti-start { align-self: center; }
   .ti-foot { justify-content: center; }
@@ -126,6 +142,15 @@
   .ti-fog .f1 { top: 66%; height: 30%; }
   .ti-fog .f2 { top: 40%; height: 22%; }
   .ti-fog .f3 { top: 4%; height: 26%; }
+}
+@media (orientation: landscape) and (max-height: 379px) {
+  .ti-ui { padding-top: calc(var(--safe-t) + 5vh); padding-bottom: calc(var(--safe-b) + 3vh); }
+  .ti-band { margin-bottom: 12px; }
+  .ti-foot { margin-top: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ti *, .ti *::before { animation: none !important; }
+  .ti-band i::before { left: 70%; }
 }
 
 /* ================================================================ HUB shell */

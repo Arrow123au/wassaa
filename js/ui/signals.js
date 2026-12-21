@@ -9,6 +9,12 @@ const wave = '<svg class="sg-wave" viewBox="0 0 38 20" fill="none" stroke="curre
   '<path d="M1 8v4m4-7v10m4-7v4m4-11v18m4-15v12m4-10v8m4-5v2m4-8v14m4-11v8m4-6v4"/></svg>';
 const art = '<img src="assets/signal.webp" class="sg-art" alt="" draggable="false" decoding="async">';
 
+export function signalTitle(profile) {
+  const st = STATIONS[profile?.flags?.map] || STATIONS.port;
+  return '<div class="ti-band">' + wave + '<span>霧中通信</span>' +
+    '<b class="num">' + st.frequency + ' MHz</b><i aria-hidden="true"></i></div>';
+}
+
 export function signalBanner(p, map) {
   const st = STATIONS[map.id];
   if (!st) return '';
@@ -43,14 +49,14 @@ function stationLog(p, map, all) {
   '</section>';
 }
 
-export function signalJournal(p) {
+export function signalJournal(p, portrait) {
   const all = archived(p), full = all.length === RECORDINGS.length;
   return '<section class="sg-journal" aria-label="無線記録">' +
     '<header class="sg-cover">' + art +
       '<div class="sg-kicker">' + wave + '霧中通信　無線記録 ' + all.length + ' / ' + RECORDINGS.length + '</div>' +
       '<h3>十三番船</h3><p>' + (full ? '封鎖の夜、二つの局が聞いた声。' : '封鎖の夜、名簿から消えた一隻の行方を追う。') + '</p>' +
     '</header>' +
-    (full ? '<p class="sg-finale"><b>ミナト</b>「あの船が戻った朝、俺は名簿を受け取った。最後の一行は、まだ名前の欄が空白だったよ。」</p>' :
+    (full ? '<div class="sg-finale"><div class="tr-emb small">' + portrait + '</div><p><b>ミナト</b>「あの船が戻った朝、俺は名簿を受け取った。最後の一行は、まだ名前の欄が空白だったよ。」</p></div>' :
       '<ol class="sg-how"><li><b>受信機を追う</b>出撃前かレイド中の地図で追跡を選ぶ。</li>' +
       '<li><b>円内で' + SIGNAL.duration + '秒受信</b>音が敵を呼ぶ。半径' + SIGNAL.radius / TILE + 'mを離れると中断。戻れば再開。</li>' +
       '<li><b>通信箱を開けて脱出</b>記録は自動で持ち帰る。物資は自分で拾う。</li></ol>') +

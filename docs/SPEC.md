@@ -310,7 +310,7 @@ number[]|null` (flat world-px waypoints, tile centers, start excluded, goal incl
 `nearestWalkable(grid, tx, ty, maxR) → [tx,ty]|null`.
 
 ### js/core/audio.js
-`export const Audio = { init(), unlock(), setVolumes({master,sfx,amb}), setListener(x,y),
+`export const Audio = { init(), unlock(), setVolumes({master,sfx,amb,music}), setListener(x,y),
 play(name, opts), startAmbient(kind), stopAmbient(), setHeartbeat(0..1), setMuffle(0..1) }`.
 `play` opts: `{ x, y` (world; omit = non-positional) `, vol, rate, wclass, surface, mode, occluded }`.
 Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass|asphalt|concrete|gravel|indoor|metal|water,
@@ -318,6 +318,16 @@ mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, 
 bandage, search, open, pickup, drop, zip, extract_tick, extract_done, extract_open, siren, switch,
 door_unlock, voice_alert, signal, signal_lock, ui_click, ui_buy, ui_sell, ui_error, ui_task, levelup, kia, mia, survive.
 Never throws; silently no-ops without Web Audio.
+
+### js/core/score.js
+`createScore(ctx, out, start)` returns `{ schedule(now, until, muted), stop() }`. The title and hub share
+one 24-bar, 72 BPM loop of 十三番船の灯. The opening three notes and two answers echo the story at 02:17.
+Web Audio uses the engine's existing lookahead timer and a dedicated master-fed music bus.
+The first gesture unlocks playback. Delayed ticks skip missed notes. The player can mute music without
+changing effects or wind via `profile.settings.music` (0–1, default 0.6, squared gain).
+Starting a raid fades the score in 180 ms and stops the sources after 200 ms. There is no music during
+combat or debrief. Returning to the hub restarts the piece. `Audio.info().music` reports whether the
+scheduler is attached, including while muted. Audio synthesis requires no downloads.
 
 ### js/render/icons.js
 `ICON_KEYS` (the §6.1 vocabulary), `drawIcon(ctx, key, x, y, w, h, opts)`,
@@ -463,12 +473,14 @@ icons.js `iconURL(def(it), cellPx, dpr, rotated)`. Cell size 40–48 css px on p
 ```
 export const Screens = { init(), show(name, arg), refresh(), tick(dt), openSettings() };
 ```
-Title (`#scr-title`: FOGLINE / フォグライン logo, procedural fog/harbour backdrop canvas, 'タップして開始',
-cloud save status, 'ALPHA' tag), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
+Title (`#scr-title`: FOGLINE / フォグライン logo, station frequency, radio illustration with drifting fog,
+タップで開始 or クリックで開始, save status and version), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
 隠れ家 / 取引 / 依頼 / 記録 / 設定 (keys 1–7; 隠れ家 is §12)), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
 (destination selector, 10 min, extracts), deploy button (`App.startRaid()`), free kit when the player owns no weapon,
 first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
-from the stash (`sell`). 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: stats. 設定:
+from the stash (`sell`). Both sale screens show `handoverWarning(profile, item)` for active deliveries
+and those ready to unlock by claiming completed jobs. Check bag contents too. After delivery, there is no
+task warning for spares. 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: radio journal and stats. 設定:
 volumes, haptics, aim assist, left-handed controls, control size, graphics quality, FPS display, reset save.
 
 ## 10. Core changes after wave 1 (lead)

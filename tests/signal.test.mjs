@@ -8,7 +8,7 @@ import { ITEMS } from '../js/data/items.js';
 import { STATIONS, RECORDINGS, recordingsFor, archived } from '../js/data/signals.js';
 import { SIGNAL_TASKS, goalText } from '../js/data/tasks.js';
 import { newProfile, migrate, beginRaid, recoverInterruptedRaid, applyRaidResult, claimTask, handover,
-  offersFor, buy, handoverGrids } from '../js/game/profile.js';
+  offersFor, buy, handoverGrids, handoverWarning } from '../js/game/profile.js';
 import { countItem, autoPlace } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
 import { Raid } from '../js/raid/raid.js';
@@ -159,8 +159,17 @@ for (const map of Object.keys(STATIONS)) {
     assert.equal(p.tasks[first].state, 'done');
     assert.equal(p.tasks[last].state, 'locked');
     assert.equal(p.tasks[last].progress, 3);
+    const item = newItem(st.cargo);
+    const warning = handoverWarning(p, item);
+    assert.match(warning, /^次の依頼/);
+    assert.equal(warning, '次の依頼「' + tasks[1].name + '」に必要な品です。');
+    const bagWarning = handoverWarning(p, { g: { items: [{ it: item }] } });
+    assert.equal(bagWarning, '次の依頼「' + tasks[1].name + '」に' + ITEMS[st.cargo].name + 'が必要です。');
+    assert.equal(handoverWarning(p, newItem(st.find)), '', 'ordinary valuables need no warning');
     assert.equal(claimTask(p, first).ok, true);
+    assert.match(handoverWarning(p, item), /^依頼/);
     assert.equal(handover(p, delivery).ok, true);
+    assert.equal(handoverWarning(p, item), '', 'stop warning once the cargo has been handed over');
     assert.equal(count(st.cargo), 0);
     assert.equal(claimTask(p, delivery).ok, true);
     assert.equal(p.tasks[last].state, 'done', 'no extra raids needed after the handover');
