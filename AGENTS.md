@@ -9,8 +9,8 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 - 起動：`node tools/serve.mjs 8080` → http://localhost:8080/（`?dev` でデバッグ API、`?scene=raid` ですぐレイド）
 
 ## 作業の流れ
-1. main から始める。
-2. 作業用のブランチで変更し、下の「テスト」をすべて実行する。
+1. **最新の main から始める**（`git fetch origin main` のあと `origin/main` からブランチを切る）。古い版から始めると、別の人の変更とぶつかる。
+2. 作業用のブランチで変更し、下の「テスト」をすべて実行する。途中で main が進んだら、プルリクエストの前に取り込む。
 3. プルリクエストを作る。説明欄には、変更点の要約、各テストの結果（実行できなかったものは「未実行」と理由）を書く。画面を変えたときはスクリーンショットも付ける。
 4. オーナーが GitHub でマージする。
 5. 仕様や状況が変わったら、同じプルリクエストで `docs/HANDOFF.md`（やったこと・既知の課題・次のタスク）と `docs/SPEC.md` も直す。
@@ -26,7 +26,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 
 ## 画面の文言
 - 日本語で短く、くだけすぎない。確認ダイアログは敬体（〜しますか？／〜です）。それ以外のボタン・説明・トーストは、常体か体言止め。
-- 用語：セーフポーチは「倒れても残る」、品物の助数詞は「点」、制御盤は「起動する」、体力は「HP」、「全部」は「すべて」。
+- 用語：セーフポーチは「倒れても残る」、品物の助数詞は「点」、制御盤は「起動する」、体力は「HP」、「全部」は「すべて」、赤い灯は「発炎筒」（「発煙筒」とは書かない）。
 - 狭い場所（ボタン、チップ、HUD）からはみ出さないか、`node tools/smoke.mjs --shots` の画面写真（`.shots/`）で確かめる。
 
 ## フォント
@@ -43,13 +43,16 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 内容 | コマンド |
 |---|---|
 | 単体テスト（フォント検査を含む） | `node --test tests/*.test.mjs` |
-| マップ検査（港湾地区・製油所） | `node tools/mapcheck.mjs` |
+| マップ検査（3マップ） | `node tools/mapcheck.mjs` |
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
 | E2E（Chromium で iPhone 横・縦・デスクトップ。画面写真は `.shots/`） | `node tools/smoke.mjs --shots` |
 | タッチ操作 E2E | `node tests/input.e2e.mjs` |
 | セーブ同期 E2E | `node tests/sync.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
+| 霧中通信 E2E（3マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
+| タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
+| 音（全効果音と曲の音量・途切れ） | `node tools/audiocheck.mjs --quiet` |
 
 - E2E には Playwright と Chromium が要る。リポジトリには追加しない（package.json を作らない）。
 
@@ -57,14 +60,14 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 場所 | 中身 |
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
-| `js/core/` | セーブ（save.js）、入力、音、イベント、共通処理 |
-| `js/raid/` | レイド本体（raid.js）、敵AI、戦闘、プレイヤー、演出 |
+| `js/core/` | セーブ（save.js）、入力、効果音（audio.js）、曲（music.js、score.js）、イベント、共通処理 |
+| `js/raid/` | レイド本体（raid.js）、敵AI、戦闘、プレイヤー、演出、霧中通信（signal.js）、封鎖物資箱（supply.js） |
 | `js/world/` | マップ、経路探索、視界 |
-| `js/render/` | 描画（製油所の設備は refinery.js） |
-| `js/ui/` | 拠点の画面（hubparts.js、screens.js）、HUD、持ち物、隠れ家、ダイアログ、コーチ |
-| `js/game/` | プロフィール、持ち物の格子、隠れ家の処理 |
-| `js/data/` | アイテム、依頼、取引、隠れ家、物資、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs）、マップ検査、スモーク、フォント検査 |
+| `js/render/` | 描画（製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js） |
+| `js/ui/` | 拠点の画面（hubparts.js、screens.js）、無線記録（signals.js）、HUD、持ち物、隠れ家、ダイアログ、コーチ |
+| `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、隠れ家の処理 |
+| `js/data/` | アイテム、依頼、取引、隠れ家、物資、無線記録（signals.js）、マップ（maps.js に登録） |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、スモーク、フォント検査、音の検査 |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 
