@@ -3,6 +3,7 @@ import { ECON, XP, GRIDS } from '../config.js';
 import { newItem, def, itemValue } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem } from './inventory.js';
 import { BROKER } from '../data/traders.js';
+import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
 import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
@@ -19,7 +20,7 @@ export function emptyLoadout(pouch = null) {
 }
 
 export function defaultSettings() {
-  return { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, haptics: true, aimAssist: true, leftHanded: false, quality: 'med', showFps: false, voice: false,
+  return { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, quality: 'med', showFps: false, voice: false,
     controlScale: 1, controlOpacity: 1, silentAudio: false, shake: true, fullscreen: true };
 }
 
@@ -105,7 +106,32 @@ export function addXp(p, n) {
 
 // ------------------------------------------------------------------ economy
 export function buyPrice(id, n = 1) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * n); }
-export function sellPrice(it) { return Math.round(Math.max(0, itemValue(it) - issuedValue(it)) * (BROKER.sellMul || ECON.sellMul)); }
+
+/**
+ * Minato's 3 rotating hot-demand item ids (+35% sell price), deterministic per raid count.
+ * @param {object} p profile
+ * @returns {string[]}
+ */
+export function hotDemand(p) {
+  const pool = (BROKER.hotPool || []).filter((id) => !def(id).missing);
+  if (pool.length <= 3) return pool.slice();
+  const raids = ((p && p.stats && p.stats.raids) | 0);
+  const rng = makeRng((0x4d494e41 ^ Math.imul(raids + 1, 0x9e3779b1)) >>> 0);
+  const copy = pool.slice();
+  rng.shuffle(copy);
+  return copy.slice(0, 3);
+}
+
+/** True when item id is currently in Minato's +35% hot-demand list for profile `p`. */
+export function isHotItem(p, id) {
+  return !!(p && typeof id === 'string' && hotDemand(p).includes(id));
+}
+
+export function sellPrice(it, p = null) {
+  const base = Math.round(Math.max(0, itemValue(it) - issuedValue(it)) * (BROKER.sellMul || ECON.sellMul));
+  if (p && it && !it.issued && isHotItem(p, it.id)) return Math.round(base * (BROKER.hotMul || 1.35));
+  return base;
+}
 
 /** Value of free-issue items (it.issued) inside `it`, itself included: the broker does not buy them. */
 export function issuedValue(it) {
@@ -173,13 +199,14 @@ export function buy(p, offer, packs = 1) {
 
 /** Sell an item that lives in `grid` (or an equipped slot when grid is a slot name). */
 export function sell(p, it, grid) {
-  const price = sellPrice(it);
+  const hot = !!(it && !it.issued && isHotItem(p, it.id));
+  const price = sellPrice(it, p);
   if (typeof grid === 'string') { if (p.loadout[grid] !== it) return { ok: false, msg: '' }; p.loadout[grid] = null; }
   else if (!removeItem(grid, it)) return { ok: false, msg: '' };
   p.credits += price;
   p.stats.totalEarned = (p.stats.totalEarned || 0) + price;
   if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった', price };
-  return { ok: true, msg: def(it).name + ' を ' + price.toLocaleString('ja-JP') + ' CR で売却', price };
+  return { ok: true, hot, msg: def(it).name + ' を ' + price.toLocaleString('ja-JP') + ' CR で売却' + (hot ? '（特需 +35%）' : ''), price };
 }
 
 /** Every item the profile owns (stash + loadout, recursing into bags). */
@@ -479,6 +506,125 @@ export function deployNotes(p) {
   if (!spare && ws.some((w) => w.ld && w.ld.n > 0)) out.push('予備弾がない');
   if (!carried.some((it) => def(it).type === 'med')) out.push('医薬品を持っていない');
   return out;
+}
+
+/**
+ * Quick-resupply plan & one-tap execution for the Deploy tab:
+ * tops up equipped weapons' magazines, ensures 2 spare magazines of matching ammo, at least 1 bleed-stopper
+ * and 1 healing medkit in carried grids (rig -> pockets -> backpack). Pulls from the stash first (0 CR), then
+ * buys standard unlocked offers from Minato if credits allow.
+ */
+export function quickResupply(p, dryRun = false) {
+  if (!p || !p.loadout) return { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: '' };
+  const sim = dryRun ? JSON.parse(JSON.stringify({ credits: p.credits, level: p.level, stash: p.stash, loadout: p.loadout })) : p;
+  const lo = sim.loadout;
+  const carry = [lo.rig && lo.rig.g, lo.pockets, lo.backpack && lo.backpack.g].filter(Boolean);
+  if (!carry.length) return { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: 'ポケットがない' };
+  const offers = offersFor(sim).filter((o) => !o.locked);
+  let cost = 0, moved = 0, bought = 0, needed = false;
+
+  const putCarry = (id, n) => {
+    let left = n;
+    for (const g of carry) { if (left <= 0) break; left = giveItems(g, id, left); }
+    return n - left;
+  };
+  const pullOrBuy = (id, want) => {
+    if (want <= 0) return 0;
+    needed = true;
+    let got = 0;
+    const inStash = countItem([sim.stash], id);
+    if (inStash > 0) {
+      const pull = Math.min(want, inStash);
+      const taken = takeItems([sim.stash], id, pull);
+      const placed = putCarry(id, taken);
+      if (placed < taken) giveItems(sim.stash, id, taken - placed);
+      got += placed;
+      if (placed > 0) moved += placed;
+    }
+    let rem = want - got;
+    if (rem > 0) {
+      const off = offers.find((o) => o.id === id);
+      while (rem > 0 && off && sim.credits >= off.price) {
+        const pack = off.n || 1;
+        const put = putCarry(id, Math.min(rem, pack));
+        if (put <= 0) break;
+        const extra = pack - put;
+        if (extra > 0) giveItems(sim.stash, id, extra);
+        sim.credits -= off.price;
+        cost += off.price;
+        bought += put;
+        got += put;
+        rem -= put;
+      }
+    }
+    return got;
+  };
+
+  const ws = [lo.primary, lo.secondary].filter(Boolean);
+  const calTarget = new Map();
+  for (const w of ws) {
+    const wd = def(w);
+    const ammoId = (w.ld && w.ld.a && !def(w.ld.a).missing) ? w.ld.a : (ammoFor(wd.caliber, 'fmj') || 'a9_fmj');
+    if (!w.ld) w.ld = { a: ammoId, n: 0 };
+    if (!w.ld.a) w.ld.a = ammoId;
+    if (w.ld.n < wd.mag) {
+      needed = true;
+      const miss = wd.mag - w.ld.n;
+      let fill = takeItems(carry, w.ld.a, miss);
+      if (fill < miss) fill += takeItems([sim.stash], w.ld.a, miss - fill);
+      if (fill > 0) moved += fill;
+      if (fill < miss) {
+        const stdId = w.ld.n === 0 ? (ammoFor(wd.caliber, 'fmj') || w.ld.a) : w.ld.a;
+        const off = offers.find((o) => o.id === stdId);
+        if (off && sim.credits >= off.price) {
+          if (w.ld.n === 0) w.ld.a = stdId;
+          const pack = off.n || 1;
+          const use = Math.min(miss - fill, pack);
+          sim.credits -= off.price;
+          cost += off.price;
+          bought += use;
+          fill += use;
+          if (pack - use > 0) {
+            const remPack = pack - use;
+            const pc = putCarry(stdId, remPack);
+            if (pc < remPack) giveItems(sim.stash, stdId, remPack - pc);
+          }
+        }
+      }
+      w.ld.n += fill;
+    }
+    const spareWant = wd.mag * 2;
+    calTarget.set(wd.caliber, Math.max(calTarget.get(wd.caliber) || 0, spareWant));
+  }
+
+  for (const [cal, target] of calTarget) {
+    const carriedNow = allItems(carry).reduce((s, it) => { const d = def(it); return d.type === 'ammo' && d.caliber === cal ? s + (it.n || 1) : s; }, 0);
+    if (carriedNow < target) {
+      const fmj = ammoFor(cal, 'fmj');
+      const ap = ammoFor(cal, 'ap');
+      let rem = target - carriedNow;
+      if (ap && countItem([sim.stash], ap) > 0) rem -= pullOrBuy(ap, rem);
+      if (rem > 0 && fmj) pullOrBuy(fmj, rem);
+    }
+  }
+
+  const carriedAll = () => allItems(carry);
+  const hasBleed = carriedAll().some((it) => { const d = def(it); return d.type === 'med' && d.use && d.use.stopBleed; });
+  if (!hasBleed) {
+    if (countItem([sim.stash], 'hemostat') > 0) pullOrBuy('hemostat', 1);
+    else pullOrBuy('bandage', 2);
+  }
+  const hasHeal = carriedAll().some((it) => { const d = def(it); return d.type === 'med' && d.use && d.use.heal >= 30; });
+  if (!hasHeal) {
+    if (countItem([sim.stash], 'surgkit') > 0) pullOrBuy('surgkit', 1);
+    else pullOrBuy('medkit', 1);
+  }
+
+  const ok = moved > 0 || bought > 0;
+  const msg = !needed ? '弾薬と医薬品はすでに十分だ'
+    : !ok ? '補充できる弾薬・医薬品がない（倉庫とクレジットを確認）'
+    : '弾薬・医薬品を補充した' + (cost > 0 ? '（−' + cost.toLocaleString('ja-JP') + ' CR）' : '（倉庫から補充）');
+  return { ok, needed, cost, moved, bought, msg };
 }
 
 export { findItem };

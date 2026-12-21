@@ -353,6 +353,17 @@ function surfCode(s) {
 
 /* ================================================================ spawners */
 
+function flare(x, y, dt) {
+  if (!fin(x) || !fin(y) || !(dt > 0)) return;
+  addLight(x, y, 210 + rnd() * 22, 0.84 + rnd() * 0.14, '#ff4d3a', Math.max(0.05, dt * 1.6));
+  if (Q.smoke && rnd() < Math.min(1, dt * 10)) {
+    puffs(air, P_PUFF, 1, T_BRICK, x, y, 3, -PI * 0.35, 0.7, 10, 26, 5, 9, 10, 18, 1.1, 2.0, 0.28, 0.44, 1.4);
+  }
+  if (rnd() < Math.min(1, dt * 8)) {
+    sparks(1, S_HOT, x, y, -PI * 0.5, 1.3, 28, 92, 0.08, 0.2, 4);
+  }
+}
+
 function muzzle(x, y, ang, wclass) {
   if (!fin(x) || !fin(y)) return;
   if (!fin(ang)) ang = 0;
@@ -1605,6 +1616,8 @@ export const FX = {
   getShake,
   /** Floating text that pops, rises and fades (~1 s). color = CSS color (default bone), size = px (default 13). */
   text,
+  /** Persistent burning red road flare (mid-raid supply drop): pulsing crimson light, sparks and smoke. */
+  flare,
 
   // ---- extras ----
   /** Reseed the visual PRNG (reproducible effects for tests / screenshots). */

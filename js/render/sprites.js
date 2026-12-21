@@ -24,6 +24,7 @@
 
 import { TAU, wrapAngle } from '../core/util.js';
 import { paintRefinery } from './refinery.js';
+import { paintShipyard } from './shipyard.js';
 
 const TS = 32;                 // design tile size (SPEC TILE)
 const OUT = '#060a0a';         // outline for characters and props
@@ -1398,12 +1399,15 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
     collectGroups('v', mx0, my0, mx1, my1);
     for (let i = 0; i < _grp.length; i += 6) drawVehicle(_grp[i + 1], _grp[i + 2], _grp[i + 3], _grp[i + 4], _grp[i + 5] === 1);
     const site = map.def?.id === 'refinery' ? map.def : null;
+    const yard = map.def?.id === 'shipyard' ? map.def : null;
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) {
       if (C(tx, ty) !== 'c') continue;
       if (site?.racks.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
+      if (yard?.keelBlocks?.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
       drawCover(tx, ty);
     }
     if (site) paintRefinery(ctx, site, TS, mx0, my0, mx1, my1);
+    if (yard) paintShipyard(ctx, yard, TS, mx0, my0, mx1, my1);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeShadow(tx, ty);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeCanopy(tx, ty);
   } catch (e) {
@@ -1456,6 +1460,11 @@ const PAL_EMBER = pal({
   cloth: '#92432c', cloth2: '#603927', pants: '#242d2a', vest: '#34413f', vest2: '#222d2c', vestHi: '#cf9758', pouch: '#3e4540',
   helm: '#c5482d', cap: '#ab3525', pack: '#393d38', pack2: '#222929', band: '#efcf79', stripe: '#f3d991',
 });
+// 鯨骨 — deep navy welding coat, brass welding face-shield and pale cyan shipyard band.
+const PAL_KEEL = pal({
+  cloth: '#263a49', cloth2: '#1d2d39', pants: '#1c2428', vest: '#2d3b3e', vest2: '#1f292c', vestHi: '#b88a4b', pouch: '#324145',
+  helm: '#2b3e4c', cap: '#22313c', pack: '#2a3438', pack2: '#1c2427', mask: '#c28e4e', band: '#8fd2dc', stripe: '#8fd2dc',
+});
 const PAL_CIV = pal({
   cloth: '#4b5661', cloth2: '#434d57', pants: '#2f3438', vest: '#4a4f4c', vest2: '#3a3f3d', vestHi: '#5d6360', pouch: '#444947',
   helm: '#4a4a40', cap: '#3e4a52', pack: '#46443b', pack2: '#38362f', hair: '#2a2520', skin: '#b39883',
@@ -1478,7 +1487,7 @@ function palOf(a) {
     case 'stray': return PAL_STRAY[strHash(a.id) % PAL_STRAY.length];
     case 'warden': return PAL_WARDEN;
     case 'rival': return PAL_RIVAL;
-    case 'boss': return a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
+    case 'boss': return a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
     case 'civ': case 'civilian': return PAL_CIV;
     default: return PAL_RUNNER;
   }
@@ -2052,7 +2061,22 @@ export function drawContainer(ctx, c, t, hi) {
       case 'safe': cSafe(ctx, st, loot, sd); break;
       case 'locker': cLocker(ctx, st, loot, sd); break;
       case 'body': cBody(ctx, st, loot, sd); break;
-      default: cCrate(ctx, st, loot, sd);
+      default:
+        if (c.flareDrop) {
+          cCrate(ctx, st, loot, sd);
+          ctx.fillStyle = FLARE;
+          ctx.fillRect(-11, -2, 22, 4);
+          // Burning red signal flare stick beside the blockade crate
+          ctx.save();
+          ctx.translate(12, 8);
+          ctx.rotate(0.45);
+          ctx.fillStyle = '#141818'; ctx.fillRect(-5, -2.2, 10, 4.4);
+          ctx.fillStyle = '#b63728'; ctx.fillRect(-4.2, -1.6, 8.4, 3.2);
+          const fp = 0.65 + 0.35 * Math.sin(t * 14);
+          fillCirc(ctx, 4.8, 0, 5.5 + 2.2 * fp, 'rgba(255,77,58,0.34)');
+          fillCirc(ctx, 4.8, 0, 2.8 + 0.8 * fp, '#ffd5b8');
+          ctx.restore();
+        } else cCrate(ctx, st, loot, sd);
     }
     const b = KB[kind] || KB.crate;
     if (empty) {

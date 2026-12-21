@@ -10,13 +10,14 @@ import { def, itemValue, itemWeight, itemSize, itemBadge } from '../game/itemuti
 import { allItems, countItem } from '../game/inventory.js';
 import {
   SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
-  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote,
+  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, isHotItem, quickResupply,
 } from '../game/profile.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
 import * as TaskData from '../data/tasks.js';
 import * as ItemData from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
+import { TUNES, HUB_TUNES } from '../core/music.js';
 import { signalBanner, signalJournal } from './signals.js';
 
 // icons.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
@@ -339,11 +340,15 @@ const Deploy = {
     const raids = (p.stats && p.stats.raids) || 0;
     const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
     const card = mapCardHTML(p, map);
+    const rplan = safe(() => quickResupply(p, true), { ok: false, needed: false, cost: 0 }) || { ok: false, needed: false, cost: 0 };
+    const rbtn = '<button class="btn small' + (rplan.ok ? '' : ' ghost') + ' dp-resup" type="button" data-act="resupply"' +
+      (rplan.ok ? '' : ' disabled') + ' title="倉庫から優先して弾薬と医薬品を補充し、足りない分は購入する">補充' +
+      (rplan.ok && rplan.cost > 0 ? '<span class="num">−' + fmt(rplan.cost) + '</span>' : '') + '</button>';
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
           signalBanner(p, map) +
-          '<section class="panel dp-lo"><header class="card-h"><h3>持ち込む装備</h3><button class="btn small ghost" type="button" data-act="gostash">装備を変更' + svg('chevron') + '</button></header>' +
+          '<section class="panel dp-lo"><header class="card-h"><h3>持ち込む装備</h3><div class="dp-lo-acts">' + rbtn + '<button class="btn small ghost" type="button" data-act="gostash">装備を変更' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.map((k) => slotRow(lo, k)).join('') + '</div>' +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
@@ -373,6 +378,13 @@ const Deploy = {
       ctx.rerender();
       document.querySelector('[data-act="track"]')?.focus({ preventScroll: true });
       App.toast(p.flags.trackSignal ? '出撃時に受信機を案内。地図でも切り替え可能' : '出撃時に脱出地点を案内', 'info');
+      return;
+    }
+    if (act === 'resupply') {
+      const r = safe(() => quickResupply(p, false), { ok: false, msg: '' });
+      if (r.ok) { App.sfx(r.cost > 0 ? 'ui_buy' : 'pickup'); App.save(); App.toast(r.msg, 'good'); }
+      else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
+      ctx.header(); ctx.rerender();
       return;
     }
     if (act === 'map') {
@@ -470,16 +482,18 @@ function offerRow(o, i, p) {
 
 function sellRow(e, p) {
   const it = e.it, d = def(it);
-  const price = sellPrice(it);
+  const hot = !it.issued && isHotItem(p, d.id);
+  const price = sellPrice(it, p);
   const n = d.stack ? (it.n || 1) : 1;
   const task = handoverWarning(p, it);
   const tags = [];
+  if (hot) tags.push('<span class="tag red">特需 +35%</span>');
   if (it.issued) tags.push('<span class="tag">支給品</span><span class="of-note">ミナトは支給品を買い取らない</span>');
   else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (task) tags.push('<span class="tag good">依頼の品</span>');
   if (isJunk(d)) tags.push('<span class="tag">ガラクタ</span>');
-  return '<div class="of r' + (d.rarity || 1) + '">' +
+  return '<div class="of r' + (d.rarity || 1) + (hot ? ' is-hot' : '') + '">' +
     '<div class="of-ic">' + itemImg(d, false) + '</div>' +
     '<div class="of-tx"><span class="of-name">' + esc(d.name) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' + esc(TYPE_NAMES[d.type] || '') + tags.join('') + '</span></div>' +
     '<div class="of-pr"><b class="num">' + fmt(price) + '</b><small>CR</small></div>' +
@@ -516,17 +530,25 @@ const Trade = {
       list = rows.join('') || '<p class="empty">この分類の品はない。</p>';
     } else {
       const items = p.stash.items.slice().filter((e) => trade.scat === 'all' || sellCat(def(e.it)) === trade.scat);
-      items.sort((a, b) => sellPrice(b.it) - sellPrice(a.it));
+      items.sort((a, b) => (isHotItem(p, b.it.id) - isHotItem(p, a.it.id)) || (sellPrice(b.it, p) - sellPrice(a.it, p)));
       const junk = junkPlan(p).list;   // what one tap sells (keeps the 隠れ家's next-level materials while there is more)
       let jv = 0;
-      for (const e of junk) jv += sellPrice(e.it);
+      for (const e of junk) jv += sellPrice(e.it, p);
       bar = '<div class="tr-cats" role="group" aria-label="分類">' + SELL_CATS.map(([k, l]) => '<button class="chip-btn' + (trade.scat === k ? ' on' : '') + '" type="button" data-act="scat" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
         '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '>ガラクタ一括売却' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '') + '</button>';
       list = items.map((e) => sellRow(e, p)).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>';
     }
+    const hotIds = safe(() => hotDemand(p), []) || [];
+    const hotBox = hotIds.length ? '<div class="tr-hot"><span class="tr-hot-h">' + svg('flare') + '今回の特需 <b>+35%</b></span>' +
+      '<div class="tr-hot-list">' + hotIds.map((id) => {
+        const hd = def(id);
+        const have = countItem([p.stash], id) > 0;
+        return '<span class="tr-hot-it' + (have ? ' have' : '') + '">' + esc(hd.name) + (have ? '<i>所持</i>' : '') + '</span>';
+      }).join('') + '</div></div>' : '';
     const html = '<div class="tr">' +
       '<aside class="tr-broker panel"><div class="tr-emb">' + MINATO + '</div><div class="tr-who"><span class="tr-role">' + esc(BROKER.title || 'ブローカー') + '</span>' +
       '<span class="tr-name">' + esc(BROKER.name || 'ミナト') + '</span></div><p class="tr-line' + (trade.lineKind === 'poor' || trade.lineKind === 'locked' ? ' sour' : '') + '">' + esc(trade.line) + '</p>' +
+      hotBox +
       '<div class="tr-cr"><span>所持</span><b class="num">' + fmt(p.credits) + '</b><small>CR</small></div></aside>' +
       '<div class="tr-main"><div class="tr-top"><div class="seg" role="tablist" aria-label="取引">' +
       '<button class="seg-b' + (buyMode ? ' on' : '') + '" type="button" role="tab" aria-selected="' + buyMode + '" data-act="mode" data-v="buy">買う</button>' +
@@ -583,7 +605,7 @@ async function sellJunk(p, ctx) {
   if (!plan.list.length) return;
   if (plan.ask) {
     let v = 0;
-    for (const e of plan.list) v += sellPrice(e.it);
+    for (const e of plan.list) v += sellPrice(e.it, p);
     App.sfx('ui_click');
     const ok = await App.confirm('ガラクタ ' + plan.list.length + '点を ' + fmt(v) + ' CR で売りますか？\n' + keptText(plan.kept) + ' は隠れ家の強化に必要です。', '売る', 'やめる');
     if (!ok || G.profile !== p) return;
@@ -604,7 +626,7 @@ async function sellOne(p, u, ctx) {
   const e = p.stash.items.find((x) => x.it.u === u);
   if (!e) return;
   const it = e.it, d = def(it);
-  const price = sellPrice(it);
+  const price = sellPrice(it, p);
   const n = d.stack ? (it.n || 1) : 1;
   const task = handoverWarning(p, it);
   const full = it.g && it.g.items.length > 0;
@@ -620,7 +642,7 @@ async function sellOne(p, u, ctx) {
   }
   if (G.profile !== p || !p.stash.items.includes(e)) return; // the save changed while the dialog was open
   const r = safe(() => sell(p, it, p.stash), { ok: false });
-  if (r.ok) { App.sfx('ui_sell'); App.save(); App.toast(r.msg, 'good'); say('sell'); } else App.sfx('ui_error');
+  if (r.ok) { App.sfx('ui_sell'); App.save(); App.toast(r.msg, 'good'); say(r.hot ? 'hot' : 'sell'); } else App.sfx('ui_error');
   ctx.header(); ctx.rerender();
 }
 
@@ -776,7 +798,8 @@ function settingDefs(opts) {
     { k: 'vol', type: 'range', label: '全体の音量', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'sfx', type: 'range', label: '効果音', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'amb', type: 'range', label: '環境音', min: 0, max: 1, step: 0.05, fmt: pct },
-    { k: 'music', type: 'range', label: '拠点の音楽', min: 0, max: 1, step: 0.05, fmt: pct },
+    { k: 'music', type: 'range', label: '音楽', note: '拠点と結果画面で流れる', min: 0, max: 1, step: 0.05, fmt: pct },
+    { k: 'tune', type: 'seg', label: '拠点の曲', opts: HUB_TUNES.map((id) => [id, TUNES[id].name]) },
     { k: 'silentAudio', type: 'toggle', label: 'マナーモード中も鳴らす', note: 'iPhone向け。再生中は他アプリの音が止まる' },
     { sec: '操作' },
     { k: 'haptics', type: 'toggle', label: '振動', note: '対応している端末のみ' },
@@ -799,7 +822,7 @@ function settingDefs(opts) {
   return list;
 }
 
-const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true };
+const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true };
 function getSetting(k) {
   const s = (G.profile && G.profile.settings) || {};
   return s[k] === undefined ? SET_DEFAULT[k] : s[k];
@@ -845,7 +868,7 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">最初からやり直す<span class="st-note">所持品・クレジット・進行状況がすべて消えます</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  h += '<p class="st-credit">FOGLINE ALPHA 0.6　拠点曲「十三番船の灯」と効果音はブラウザで合成。無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作しました。</p>';
+  h += '<p class="st-credit">FOGLINE ALPHA 0.7　「十三番船の灯」と効果音はブラウザで合成。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作しました。</p>';
   return h + '</div>';
 }
 

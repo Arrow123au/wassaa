@@ -69,6 +69,43 @@ for (const seed of [1, 2, 4, 5, 10]) {
   }
 }
 
+// ---- 黒崎造船所: walk from the seeded spawn to 南船台, then hold for the normal countdown.
+for (const seed of [1, 3, 6, 8, 12]) {
+  clearAll();
+  const p = newProfile();
+  p.xp = XP.levels[4]; p.flags.map = 'shipyard'; p.flags.tutorial = false;
+  migrate(p);
+  beginRaid(p);
+  const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, dev: { god: true } });
+  const tag = 'shipyard seed ' + seed;
+  const a = r.player, inp = mkInput();
+  const reachable = o => r.map.reachable(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
+  ok(r.map.id === 'shipyard' && r.actors.every(reachable), tag + ' reachable spawns');
+  ok(r.countAlive('boss') === 1 && r.countAlive('warden') >= 4 && r.countAlive('stray') > 0, tag + ' enemies');
+  ok(r.actors.every(o => o === a || Math.hypot(o.x - a.x, o.y - a.y) > 300), tag + ' safe spawn');
+  ok(r.containers.some(c => c.total > 0) && r.ground.length > 0 && r.ground.every(reachable), tag + ' loot');
+  const ex = r.extracts.find(e => e.kind === 'always');
+  const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, { snap: 0 });
+  ok(path?.length > 0, tag + ' route');
+  if (!path) continue;
+  let next = 0;
+  for (let i = 0; i < 30 * 90 && !r.result; i++) {
+    while (next < path.length && Math.hypot(path[next] - a.x, path[next + 1] - a.y) < 8) next += 2;
+    const dx = next < path.length ? path[next] - a.x : 0;
+    const dy = next < path.length ? path[next + 1] - a.y : 0;
+    const len = Math.hypot(dx, dy) || 1;
+    inp.state.move.x = dx / len; inp.state.move.y = dy / len;
+    r.update(1 / 30, inp);
+  }
+  ok(r.actors.every(o => !o.brainError), tag + ' AI ran without errors');
+  ok(r.result?.state === 'extracted' && r.result.map === 'shipyard' && r.result.exId === 'slip',
+    tag + ' extraction at ' + [a.x, a.y] + ' waypoint ' + next / 2);
+  if (r.result) {
+    applyRaidResult(p, r.result);
+    ok(p.stats.survived === 1 && !p.inRaid && p.flags.map === 'shipyard', tag + ' result applied');
+  }
+}
+
 // ---- long simulation with random input
 {
   const p = newProfile();

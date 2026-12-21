@@ -35,6 +35,7 @@ import { TILE, VISION, RAID } from '../config.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
 import { drawTug } from './refinery.js';
+import { drawBarge } from './shipyard.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
@@ -896,6 +897,7 @@ function drawWorld(raid, map, p, t, R) {
   for (let k = 0; k < exs.length; k++) {
     const ex = exs[k];
     if (ex?.id === 'tug' && map.def?.pier) drawTug(g, map.def.pier, ex, t, TILE, inView);
+    if (ex?.id === 'crane_barge' && map.def?.quay) drawBarge(g, map.def.quay, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
     ex.active = ex === exing;
     if (ex.known === false) {

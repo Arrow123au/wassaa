@@ -136,6 +136,7 @@ export function initPresent() {
   on('extract_tick', () => { play('extract_tick'); try { Input.haptic(12); } catch (err) { /* ignore */ } });
   on('extract_cancel', () => play('ui_error', { vol: 0.5 }));
   on('siren', ({ ex }) => play('siren', { x: ex.x + ex.w / 2, y: ex.y + ex.h / 2 }));
+  on('supply_drop', ({ drop }) => { if (drop) play('extract_open', { x: drop.x, y: drop.y, vol: 0.9 }); });
   on('alert', ({ a, level }) => {
     if (!a || level !== 'combat') return;
     if (d2(a.x, a.y) < 760 * 760) play('voice_alert', { x: a.x, y: a.y, occluded: occluded(a.x, a.y) });
@@ -164,7 +165,12 @@ export function present(raid, dt, paused) {
     const m = Math.round(Math.min(0.6, Math.max(0, raid.suppress - 0.5)) * 10) / 10;
     if (m !== lastMuffle) { lastMuffle = m; try { Audio.setMuffle(m); } catch (e) { /* ignore */ } }
   } else lastMuffle = -1;
-  if (dt > 0) fx(() => { FX.trails(raid.bullets); FX.update(dt); });
+  if (dt > 0) fx(() => {
+    FX.trails(raid.bullets);
+    FX.update(dt);
+    const sd = raid.supplyDrop;
+    if (sd && sd.active && typeof FX.flare === 'function') FX.flare(sd.x + 12, sd.y + 8, dt);
+  });
 }
 
 /** Per-raid setup for presentation modules (call after FX.reset at raid start). */

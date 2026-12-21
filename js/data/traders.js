@@ -22,10 +22,18 @@ export const BROKER = {
   lines: {
     buy: ['死ぬなよ。あんたは上客なんだからな。', 'いい買い物だ。使い方を間違えるなよ。', '持っていけ。霧の中じゃ道具がすべてだ。'],
     sell: ['悪くない。港の外の連中が喜ぶ。', 'いい目をしてるな。また頼む。', 'こいつは高く売れる。お互いにな。'],
+    hot: ['ちょうど客が探してた品だ。色を付けておこう。', 'そいつは今が売り時だ。いいタイミングで持ってきたな。'],
     poor: ['クレジットが足りない。ツケは利かないぞ。', '冷やかしなら霧の中でやってくれ。'],
     locked: ['そいつはまだ早い。もう少し顔を売ってこい。', '信用が足りない。仕事で返してくれ。'],
     levelup: ['噂は聞いてる。棚の奥の品も見せてやろう。'],
   },
+  /** Pool of valuable / industrial items eligible for Minato's rotating +35% hot-demand contracts. */
+  hotPool: [
+    'v_watch', 'v_phone', 'v_board', 'v_battery', 'v_radio', 'v_gauge', 'v_tools',
+    'v_binoc', 'v_whisky', 'v_ring', 'v_drive', 'v_camera', 'v_manifest', 'v_flarebox',
+    'v_docs', 'v_ampoule', 'v_catalyst', 'v_fogvial', 'v_chart', 'v_prism', 'v_axe',
+  ],
+  hotMul: 1.35,
   offers: [
     // guns
     { id: 'pistol_hound', minLevel: 1 },
@@ -62,8 +70,10 @@ export const BROKER = {
     // meds
     { id: 'bandage', minLevel: 1 },
     { id: 'medkit', minLevel: 1 },
+    { id: 'hemostat', minLevel: 3 },
     { id: 'surgkit', minLevel: 3 },
     { id: 'adrenaline', minLevel: 5 },
+    { id: 'antidote', minLevel: 5 },
   ],
   buyMul: 1.25,
   sellMul: 0.55,

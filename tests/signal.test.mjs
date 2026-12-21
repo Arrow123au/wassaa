@@ -19,7 +19,7 @@ import { signalRoute } from '../js/ui/signalnav.js';
 
 function profile(map = 'port') {
   const p = newProfile();
-  p.xp = XP.levels[2];
+  p.xp = XP.levels[MAPS[map].minLevel - 1];
   p.flags.map = map;
   return migrate(p);
 }
@@ -321,7 +321,7 @@ test('tracking guide reuses the path within a half-tile and reroutes after a doo
   assert.equal(signalRoute(r), null);
 });
 
-test('both reward weapons fire their intended ammo and have different report ranges', () => {
+test('the reward weapons fire their intended ammo and have different report ranges', () => {
   for (const [map, st] of Object.entries(STATIONS)) {
     const p = profile(map);
     p.loadout.primary = newItem(st.weapon, { ld: { a: st.ammo, n: 2 } });

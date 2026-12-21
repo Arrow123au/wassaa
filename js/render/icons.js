@@ -18,7 +18,7 @@ export const ICON_KEYS = Object.freeze([
   'helmet_cap', 'helmet', 'helmet_heavy', 'rig', 'backpack_small', 'backpack', 'backpack_large', 'bandage', 'medkit', 'surgkit',
   'syringe', 'watch', 'ring', 'lighter', 'drive', 'phone', 'board', 'battery', 'vial', 'ampoule', 'binoculars', 'camera', 'toolkit',
   'goldbar', 'documents', 'luckycat', 'bottle', 'radio', 'can', 'bolts', 'wires', 'tape', 'fuelcan', 'keycard',
-  'reel', 'relay', 'chart', 'prism',
+  'reel', 'relay', 'chart', 'prism', 'mallet', 'axe',
 ]);
 
 // ---------------------------------------------------------------------------------------------
@@ -1507,6 +1507,24 @@ D.prism = { w: 100, h: 96, draw(R, W, H, o) {
   R.line(P().m(39, 18).l(66, 82).l(91, 58), C.bone, 2.5);
   glint(R, P().rp([47, 18, 58, 13, 70, 37, 56, 43], 1), 0.65);
   glint(R, P().rp([21, 60, 35, 34, 32, 54, 17, 69], 1), 0.4);
+}};
+
+D.mallet = { w: 100, h: 100, draw(R, W, H, o) {
+  const wood = tintOr(o.tint, C.wood);
+  const T = () => P(-0.72, 50, 50);
+  R.part(T().rp([45, 34, 55, 34, 57, 104, 43, 104], [2, 2, 5, 5]), shade(wood, -0.18), { d: 4 });
+  R.line(T().m(46, 86).l(54, 86).m(46, 90).l(54, 90), C.leather, 2);
+  R.part(T().rr(16, 4, 68, 34, 6), wood, { d: 8 });
+  for (const x of [22, 72]) R.part(T().rr(x, 3, 7, 36, 2), C.steelD, { d: 3 });
+  R.line(T().m(34, 14).l(66, 14).m(34, 28).l(62, 28), shade(wood, -0.35), 1.4, { a: 0.6 });
+}};
+
+D.axe = { w: 64, h: 132, draw(R, W, H, o) {
+  R.part(P().rp([28, 6, 37, 6, 39, 126, 27, 126], [3, 3, 6, 6]), C.wood, { d: 4 });
+  R.part(P().m(24, 14).l(41, 14).l(41, 44).l(24, 44).q(14, 52, 4, 58).q(-2, 32, 6, 4).q(14, 10, 24, 14).z(), tintOr(o.tint, C.steelL), { d: 5 });
+  R.line(P().m(8, 9).q(3, 32, 8, 53), C.bone, 2);
+  R.line(P().m(15, 24).l(23, 24).m(15, 32).l(23, 32), C.steelD, 1.6);
+  R.part(P().rp([30, 100, 36, 100, 48, 126, 40, 130], 2), C.medred, { d: 2 });
 }};
 
 D.tape = { w: 100, h: 80, draw(R, W, H, o) {

@@ -5,6 +5,7 @@ import { checkMap } from '../tools/mapcheck.mjs';
 import { TILE, XP, RAID } from '../js/config.js';
 import port from '../js/data/map_port.js';
 import refinery from '../js/data/map_refinery.js';
+import shipyard from '../js/data/map_shipyard.js';
 import { MAPS, mapById } from '../js/data/maps.js';
 import { ITEMS } from '../js/data/items.js';
 import { CHAR_TO_KIND } from '../js/data/loot.js';
@@ -48,7 +49,7 @@ test('refinery passes mapcheck and has its own four routes, loot and boss', () =
 });
 
 test('a level-3 map choice survives loading, older or invalid choices safely resolve to port', () => {
-  assert.deepEqual(MAPS, { port, refinery });
+  assert.deepEqual(MAPS, { port, refinery, shipyard });
   assert.equal(mapById('refinery'), refinery);
   assert.equal(mapById('refinery', 2), port);
   assert.equal(mapById('refinery', 3), refinery);
@@ -201,16 +202,16 @@ test('the tug arrives 45s after the panel is operated, with no early extraction'
   assert.equal(claimTask(q, 'tug_home').ok, false);
 });
 
-test('job ids, rewards and Japanese goal names resolve across both maps', () => {
+test('job ids, rewards and Japanese goal names resolve across all maps', () => {
   assert.equal(new Set(ALL_TASKS.map(t => t.id)).size, ALL_TASKS.length);
   for (const map of Object.values(MAPS)) {
     for (const e of map.extracts) assert.equal(EXTRACT_NAMES_BY_MAP[map.id][e.id], e.name);
     for (const s of map.switches) assert.equal(SWITCH_NAMES_BY_MAP[map.id][s.id], s.name);
   }
-  assert.equal(REFINERY_TASKS.length, 3);
+  assert.equal(REFINERY_TASKS.length, 7);
   for (const t of REFINERY_TASKS) {
     assert.equal(t.goal.map, refinery.id);
-    assert.equal(t.minLevel, refinery.minLevel);
+    assert.ok(t.minLevel >= refinery.minLevel && t.minLevel <= 4);
     assert.equal(taskDef(t.id), t);
     for (const id of t.requires) assert.ok(ALL_TASKS.indexOf(taskDef(id)) >= 0 && ALL_TASKS.indexOf(taskDef(id)) < ALL_TASKS.indexOf(t));
     for (const [id, n] of t.reward.items) assert.ok(ITEMS[id] && Number.isInteger(n) && n > 0);

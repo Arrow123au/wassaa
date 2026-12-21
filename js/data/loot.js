@@ -167,14 +167,14 @@ export const LOOT_TABLES = {
   crate: {
     count: [[2, 3], [2, 4], [3, 5]],
     pool: [
-      ['j_bolts', 10, 6, 3], ['j_wires', 9, 6, 3], ['j_tape', 9, 5, 3], ['j_fuel', 4, 4, 3],
-      ['v_canned', 8, 4, 2], ['v_lighter', 5, 5, 3], ['v_phone', 3, 4, 4], ['v_radio', 2, 3, 3.5],
+      ['j_bolts', 10, 6, 3], ['j_wires', 9, 6, 3], ['j_tape', 9, 5, 3], ['j_valve', 5, 4, 2.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 4, 4, 3],
+      ['v_canned', 8, 4, 2], ['v_lighter', 5, 5, 3], ['v_phone', 3, 4, 4], ['v_radio', 2, 3, 3.5], ['v_gauge', 1.5, 2.5, 3],
       ['v_watch', 1, 2.5, 3.5], ['v_board', 1, 2.5, 3.5], ['v_battery', 1, 2.5, 3.5], ['v_tools', 1, 2, 3],
-      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_camera', 0, 1, 2.5], ['v_ring', 0, 0.6, 2],
-      ['v_drive', 0, 0.5, 1.5], ['v_ampoule', 0, 0.2, 0.8], ['v_cat', 0, 0.15, 0.6], ['v_goldbar', 0, 0.05, 0.35],
+      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0.2, 1.1, 2], ['v_camera', 0, 1, 2.5], ['v_ring', 0, 0.6, 2],
+      ['v_drive', 0, 0.5, 1.5], ['v_catalyst', 0, 0.25, 0.9], ['v_ampoule', 0, 0.2, 0.8], ['v_cat', 0, 0.15, 0.6], ['v_goldbar', 0, 0.05, 0.35],
       ['a9_fmj', 6, 4, 2], ['a12_buck', 4, 3, 2], ['a556_fmj', 1, 3, 3], ['a762_fmj', 0.4, 1.5, 2.5],
       ['a12_slug', 1, 1.5, 1.5], ['a9_ap', 0.4, 1, 1.5], ['a556_ap', 0, 0.5, 1.5], ['a762_ap', 0, 0.3, 1],
-      ['bandage', 3, 3, 2.5], ['medkit', 1, 1.5, 2], ['helm_cap', 1, 1, 0.5], ['rig_chest', 0.5, 1, 1],
+      ['bandage', 3, 3, 2.5], ['hemostat', 0.8, 1.5, 2], ['medkit', 1, 1.5, 2], ['helm_cap', 1, 1, 0.5], ['rig_chest', 0.5, 1, 1],
       ['bp_sling', 0.5, 0.5, 0.3],
     ],
   },
@@ -189,13 +189,14 @@ export const LOOT_TABLES = {
       ['pistol_hound', 3, 3, 2], ['a9_fmj', 3, 3, 2], ['a9_ap', 0.5, 1.5, 2], ['a556_fmj', 2, 3, 3],
       ['a556_ap', 0.2, 1, 2], ['a762_fmj', 1, 2, 3], ['a762_ap', 0, 0.6, 1.5], ['a12_buck', 2, 2, 1.5],
       ['a12_slug', 1, 1.5, 1.5], ['rig_chest', 1.5, 1.5, 1], ['rig_assault', 0.3, 1, 1.5], ['helm_combat', 0.2, 0.6, 1],
-      ['v_binoc', 1, 1, 1], ['j_tape', 1.5, 1, 0.5],
+      ['v_binoc', 1, 1, 1], ['v_flarebox', 0.3, 0.8, 1.2], ['j_tape', 1.5, 1, 0.5],
     ],
   },
   med: {
     count: [[2, 3], [2, 4], [3, 4]],
     pool: [
-      ['bandage', 10, 8, 5], ['medkit', 5, 6, 6], ['surgkit', 1, 2.5, 4], ['adrenaline', 0.6, 1.5, 3],
+      ['bandage', 9, 7, 4], ['hemostat', 3, 4, 4], ['medkit', 5, 6, 6], ['surgkit', 1, 2.5, 4], ['adrenaline', 0.6, 1.5, 3],
+      ['antidote', 0.2, 0.8, 1.8], ['j_filter', 1.5, 1.5, 1],
       ['v_ampoule', 0.3, 0.9, 1.6], ['v_fogvial', 0.1, 0.35, 0.8], ['v_canned', 2, 1, 0.5], ['j_tape', 2, 1, 0.5],
       ['v_whisky', 0.5, 0.6, 0.6], ['v_phone', 0.5, 0.5, 0.5],
     ],
@@ -203,7 +204,7 @@ export const LOOT_TABLES = {
   file: {
     count: [[1, 3], [2, 3], [2, 3]],
     pool: [
-      ['v_docs', 0.4, 1, 2], ['v_drive', 1, 2.5, 3.5], ['v_phone', 4, 4, 3.5], ['v_lighter', 3, 2.5, 2],
+      ['v_docs', 0.4, 1, 2], ['v_manifest', 0.8, 2, 3], ['v_drive', 1, 2.5, 3.5], ['v_phone', 4, 4, 3.5], ['v_lighter', 3, 2.5, 2],
       ['v_watch', 2, 2.5, 3], ['v_ring', 0.5, 1, 2], ['v_camera', 0.3, 1, 1.5], ['v_radio', 1, 1.5, 1.5],
       ['j_tape', 3, 2, 1], ['v_canned', 2, 1, 0.5], ['key_vault', 0, 0, 0.12],
     ],
@@ -211,16 +212,17 @@ export const LOOT_TABLES = {
   tool: {
     count: [[2, 3], [2, 3], [2, 4]],
     pool: [
-      ['j_bolts', 8, 6, 4], ['j_wires', 8, 6, 4], ['j_tape', 7, 5, 4], ['j_fuel', 3, 3, 3],
-      ['v_tools', 2, 3, 4], ['v_battery', 1.5, 2.5, 3], ['v_board', 1.5, 2.5, 3], ['v_radio', 1, 1.5, 2],
-      ['v_lighter', 1, 1, 1], ['v_binoc', 0.2, 0.5, 1],
+      ['j_bolts', 7, 5, 3.5], ['j_wires', 7, 5, 3.5], ['j_tape', 6, 4.5, 3.5], ['j_valve', 5, 4.5, 3.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 3, 3, 3],
+      ['v_tools', 2, 3, 4], ['v_gauge', 1.8, 2.8, 3.2], ['v_battery', 1.5, 2.5, 3], ['v_board', 1.5, 2.5, 3], ['v_radio', 1, 1.5, 2],
+      ['v_catalyst', 0, 0.4, 1.2], ['v_flarebox', 0.3, 0.8, 1.4], ['v_lighter', 1, 1, 1], ['v_binoc', 0.2, 0.5, 1],
     ],
   },
   safe: {
     count: [[1, 2], [2, 3], [2, 3]],
     pool: [
       ['v_goldbar', 0.6, 1.2, 2.2], ['v_ring', 4, 4, 3], ['v_watch', 6, 4, 3], ['v_drive', 3, 3.5, 3.5],
-      ['v_docs', 0.8, 1.5, 2.5], ['v_cat', 0.3, 0.8, 1.4], ['v_ampoule', 1, 1.5, 2], ['v_fogvial', 0.3, 0.8, 1.4],
+      ['v_docs', 0.8, 1.5, 2.5], ['v_manifest', 1, 1.6, 2], ['v_catalyst', 0.3, 0.9, 1.6],
+      ['v_cat', 0.3, 0.8, 1.4], ['v_ampoule', 1, 1.5, 2], ['v_fogvial', 0.3, 0.8, 1.4],
       ['v_camera', 1, 1.5, 1.5], ['v_lighter', 3, 1.5, 0.5], ['key_vault', 0.04, 0.08, 0.25],
     ],
   },
@@ -230,8 +232,8 @@ export const LOOT_TABLES = {
       ['helm_cap', 4, 3, 2], ['helm_combat', 0.5, 1.5, 2.5], ['vest_soft', 1.5, 2, 2], ['vest_plate', 0.2, 0.8, 1.5],
       ['rig_chest', 2, 2, 1.5], ['rig_assault', 0.2, 0.8, 1.5], ['bp_sling', 2, 1.5, 1], ['bp_day', 1, 1.5, 1.5],
       ['bp_hiker', 0.2, 0.6, 1], ['pistol_hound', 1.5, 1.5, 1], ['smg_wasp', 0.3, 0.8, 1.2], ['sg_mule', 0.8, 1, 1],
-      ['a9_fmj', 3, 2, 1.5], ['a12_buck', 2, 2, 1.5], ['a556_fmj', 0.5, 1.5, 2], ['bandage', 3, 2, 2],
-      ['medkit', 1, 1.5, 1.5], ['v_lighter', 2, 1.5, 1], ['v_whisky', 1, 1, 1], ['v_canned', 3, 2, 1],
+      ['a9_fmj', 3, 2, 1.5], ['a12_buck', 2, 2, 1.5], ['a556_fmj', 0.5, 1.5, 2], ['bandage', 2.5, 2, 1.5], ['hemostat', 0.6, 1.2, 1.5],
+      ['medkit', 1, 1.5, 1.5], ['j_filter', 1.2, 1.5, 1.5], ['v_flarebox', 0.2, 0.6, 1], ['v_lighter', 2, 1.5, 1], ['v_whisky', 1, 1, 1], ['v_canned', 3, 2, 1],
       ['v_watch', 0.5, 1, 1.5], ['v_phone', 1.5, 1.5, 1.5],
     ],
   },
@@ -240,11 +242,11 @@ export const LOOT_TABLES = {
     pool: [
       ['pistol_hound', 2, 1.5, 1], ['smg_wasp', 0.5, 1, 1.5], ['sg_mule', 1, 1, 1], ['ar_kestrel', 0.2, 0.6, 1],
       ['a9_fmj', 4, 3, 2], ['a12_buck', 2, 2, 1.5], ['a556_fmj', 1, 2, 2.5], ['a762_fmj', 0.3, 1, 1.5],
-      ['a9_ap', 0.3, 0.8, 1.2], ['bandage', 4, 3, 2.5], ['medkit', 1.5, 2, 2], ['surgkit', 0.2, 0.5, 1],
-      ['v_phone', 2, 2, 2], ['v_lighter', 2, 1.5, 1], ['v_watch', 1, 1.5, 2], ['v_ring', 0.3, 0.7, 1.2],
-      ['v_drive', 0.3, 1, 1.5], ['v_canned', 3, 2, 1], ['helm_cap', 1, 1, 0.5], ['vest_soft', 0.5, 1, 1],
+      ['a9_ap', 0.3, 0.8, 1.2], ['bandage', 3.5, 2.5, 2], ['hemostat', 0.8, 1.2, 1.5], ['medkit', 1.5, 2, 2], ['surgkit', 0.2, 0.5, 1],
+      ['v_phone', 2, 2, 2], ['v_lighter', 2, 1.5, 1], ['v_watch', 1, 1.5, 2], ['v_gauge', 0.6, 1, 1.2], ['v_ring', 0.3, 0.7, 1.2],
+      ['v_drive', 0.3, 1, 1.5], ['v_manifest', 0.2, 0.7, 1.2], ['v_canned', 3, 2, 1], ['helm_cap', 1, 1, 0.5], ['vest_soft', 0.5, 1, 1],
       ['rig_chest', 1, 1, 1], ['bp_sling', 1, 1, 0.8], ['bp_day', 0.3, 0.7, 1], ['j_tape', 2, 1.5, 1],
-      ['j_bolts', 1, 1, 0.5],
+      ['j_bolts', 1, 1, 0.5], ['j_filter', 0.8, 1, 1],
     ],
   },
 };
@@ -253,11 +255,12 @@ export const LOOT_TABLES = {
 export const GROUND_TABLE = {
   none: [0.1, 0.07, 0.05],
   pool: [
-    ['j_bolts', 6, 5, 4], ['j_wires', 5, 5, 4], ['j_tape', 5, 4, 3], ['v_canned', 6, 4, 3], ['v_lighter', 3, 3, 2.5],
+    ['j_bolts', 5, 4, 3.5], ['j_wires', 4.5, 4.5, 3.5], ['j_tape', 4.5, 3.5, 2.5], ['j_valve', 3, 3, 2.5], ['j_filter', 1.5, 2, 2],
+    ['v_canned', 6, 4, 3], ['v_lighter', 3, 3, 2.5], ['v_gauge', 0.6, 1, 1.4],
     ['v_phone', 1.5, 2, 2.5], ['v_watch', 0.3, 0.6, 1], ['v_drive', 0.05, 0.15, 0.3], ['v_radio', 0.6, 0.8, 1],
     ['v_whisky', 0.3, 0.5, 0.7], ['v_battery', 0.2, 0.5, 0.8], ['v_board', 0.2, 0.5, 0.8], ['v_ring', 0.03, 0.1, 0.2],
     ['v_ampoule', 0, 0.05, 0.15], ['a9_fmj', 4, 3, 2.5], ['a12_buck', 3, 2.5, 2], ['a556_fmj', 0.5, 1.5, 2],
-    ['a762_fmj', 0.2, 0.8, 1.2], ['bandage', 3, 2.5, 2], ['medkit', 0.3, 0.5, 0.8],
+    ['a762_fmj', 0.2, 0.8, 1.2], ['bandage', 2.5, 2, 1.5], ['hemostat', 0.5, 0.8, 1], ['medkit', 0.3, 0.5, 0.8],
   ],
 };
 
@@ -376,6 +379,29 @@ export function rollGround(tier, rng) {
   return id ? lootInstance(id, t, R, true) : null;
 }
 
+/**
+ * Roll a high-value mid-raid blockade supply drop crate (5×3 grid): always contains a signal flare box,
+ * high-tier weapon/ammo or med supplies, and rare industrial/quarantine valuables.
+ * @param {Function} rng
+ * @returns {object[]} packed item instances fitting a 5×3 crate grid
+ */
+export function rollSupplyDrop(rng) {
+  const R = asRng(rng);
+  const raw = [newItem('v_flarebox')];
+  const gunId = R.weighted([['ar_kestrel', 36], ['br_vulture', 34], ['dmr_heron', 22], ['smg_wasp', 8]]);
+  const gd = ITEMS[gunId];
+  if (gd) {
+    raw.push(loadedGun(gunId, 'ap', R));
+    raw.push(ammoStack(gd.caliber, 'ap', gd.mag, R, 1, 2));
+  }
+  raw.push(lootInstance(R.weighted([['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2]]), 3, R));
+  const valPool = [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2], ['v_goldbar', 1.2], ['key_vault', 0.45]];
+  const nVal = R.int(1, 2);
+  for (let i = 0; i < nVal; i++) raw.push(newItem(R.weighted(valPool)));
+  const [w, h] = CONTAINERS.crate.grid;
+  return packItems(mergeStacks(raw.filter(Boolean)), w, h).placed.map((e) => e.it);
+}
+
 // ───────────────────────────── AI loadouts ─────────────────────────────
 
 /**
@@ -394,8 +420,8 @@ export const LOADOUTS = {
     rig: [[null, 82], ['rig_chest', 18]],
     backpack: [[null, 78], ['bp_sling', 19], ['bp_day', 3]],
     dur: [0.3, 0.85], spare: [1, 2],
-    meds: [['bandage', 0.4], ['medkit', 0.08]],
-    extra: { n: [0, 1], pool: [['j_bolts', 3], ['j_wires', 3], ['j_tape', 3], ['v_canned', 4], ['v_lighter', 3], ['v_phone', 2], ['v_watch', 1], ['v_radio', 1]] },
+    meds: [['bandage', 0.36], ['hemostat', 0.08], ['medkit', 0.06]],
+    extra: { n: [0, 1], pool: [['j_bolts', 3], ['j_wires', 3], ['j_tape', 3], ['j_valve', 2], ['v_canned', 4], ['v_lighter', 3], ['v_phone', 2], ['v_watch', 1], ['v_radio', 1]] },
   },
   warden: {
     primary: [['ar_kestrel', 32], ['smg_wasp', 34], ['sg_mule', 24], ['br_vulture', 7], ['dmr_heron', 3]],
@@ -405,8 +431,8 @@ export const LOADOUTS = {
     rig: [[null, 20], ['rig_chest', 62], ['rig_assault', 18]],
     backpack: [[null, 78], ['bp_sling', 9], ['bp_day', 11], ['bp_hiker', 2]],
     dur: [0.35, 0.85], spare: [1, 2],
-    meds: [['bandage', 0.5], ['medkit', 0.3]],
-    extra: { n: [0, 1], pool: [['v_radio', 3], ['v_battery', 2], ['v_lighter', 2], ['v_watch', 2], ['v_canned', 2], ['v_binoc', 1.5], ['v_drive', 1], ['v_docs', 0.4]] },
+    meds: [['bandage', 0.4], ['hemostat', 0.2], ['medkit', 0.28]],
+    extra: { n: [0, 1], pool: [['v_radio', 3], ['v_battery', 2], ['v_gauge', 1.8], ['j_filter', 1.5], ['v_lighter', 2], ['v_watch', 2], ['v_canned', 2], ['v_binoc', 1.5], ['v_flarebox', 0.8], ['v_drive', 1], ['v_docs', 0.4]] },
   },
   rival: {
     primary: [['ar_kestrel', 38], ['smg_wasp', 24], ['sg_mule', 16], ['br_vulture', 12], ['dmr_heron', 10]],
@@ -416,12 +442,13 @@ export const LOADOUTS = {
     rig: [[null, 12], ['rig_chest', 50], ['rig_assault', 38]],
     backpack: [[null, 12], ['bp_sling', 18], ['bp_day', 44], ['bp_hiker', 23], ['bp_raid', 3]],
     dur: [0.4, 0.9], spare: [1, 2],
-    meds: [['bandage', 0.6], ['medkit', 0.45], ['surgkit', 0.1], ['adrenaline', 0.1]],
+    meds: [['bandage', 0.45], ['hemostat', 0.25], ['medkit', 0.45], ['surgkit', 0.1], ['adrenaline', 0.1], ['antidote', 0.08]],
     extra: {
       n: [1, 2],
       pool: [['v_watch', 3], ['v_ring', 2], ['v_drive', 2], ['v_phone', 3], ['v_board', 2], ['v_battery', 2], ['v_tools', 2],
+        ['v_gauge', 2], ['v_manifest', 1.4], ['v_flarebox', 1], ['v_catalyst', 0.6],
         ['v_camera', 1], ['v_binoc', 1.5], ['v_whisky', 1.5], ['v_ampoule', 0.6], ['v_fogvial', 0.3], ['v_docs', 0.5],
-        ['v_goldbar', 0.15], ['j_fuel', 1], ['j_wires', 1.5]],
+        ['v_goldbar', 0.15], ['j_fuel', 1], ['j_wires', 1.5], ['j_filter', 1]],
     },
   },
   boss: {
@@ -432,10 +459,10 @@ export const LOADOUTS = {
     rig: [['rig_assault', 1]],
     backpack: [['bp_raid', 1]],
     dur: [0.7, 1], spare: [1, 2],
-    meds: [['surgkit', 1], ['medkit', 0.5], ['adrenaline', 0.3]],
+    meds: [['surgkit', 1], ['medkit', 0.45], ['antidote', 0.35], ['adrenaline', 0.25]],
     extra: {
       n: [1, 2],
-      pool: [['v_goldbar', 2], ['v_cat', 1.5], ['v_fogvial', 2], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_ring', 2.5], ['v_camera', 2], ['v_drive', 2.5]],
+      pool: [['v_goldbar', 2], ['v_cat', 1.5], ['v_fogvial', 2], ['v_catalyst', 2], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 1.5], ['v_ring', 2.5], ['v_camera', 2], ['v_drive', 2.5]],
     },
     always: ['key_vault'],
   },

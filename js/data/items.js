@@ -13,7 +13,7 @@ export const ICON_VOCAB = [
   'vest_heavy', 'helmet_cap', 'helmet', 'helmet_heavy', 'rig', 'backpack_small', 'backpack', 'backpack_large',
   'bandage', 'medkit', 'surgkit', 'syringe', 'watch', 'ring', 'lighter', 'drive', 'phone', 'board', 'battery', 'vial',
   'ampoule', 'binoculars', 'camera', 'toolkit', 'goldbar', 'documents', 'luckycat', 'bottle', 'radio', 'can', 'bolts',
-  'wires', 'tape', 'fuelcan', 'keycard', 'reel', 'relay', 'chart', 'prism',
+  'wires', 'tape', 'fuelcan', 'keycard', 'reel', 'relay', 'chart', 'prism', 'mallet', 'axe',
 ];
 
 /** Display names for item types (UI filters / tooltips). */
@@ -89,6 +89,13 @@ export const ITEMS = {
     slot: 'primary', wclass: 'dmr', caliber: '556', mag: 16, rpm: 350, auto: false,
     spread: 1.25, moveSpread: 5.8, bloom: 1.5, bloomMax: 5, bloomRecover: 11,
     dmgMul: 1.05, speed: 1610, range: 930, reload: 2.4, equip: 0.65, noise: 980, kick: 0.22,
+  },
+  sg_cormorant: {
+    id: 'sg_cormorant', name: 'ウミウ K12', short: 'ウミウ', type: 'weapon', w: 4, h: 2, weight: 3.8, value: 21000,
+    rarity: 4, icon: 'shotgun', tint: '#4f6a78', desc: '黒崎の艤装工が仕立て直した半自動の散弾銃。引けばすぐ次が出る。狭い船倉では、これがいちばん速い。',
+    slot: 'primary', wclass: 'shotgun', caliber: '12g', mag: 7, rpm: 190, auto: false,
+    spread: 5.8, moveSpread: 2.6, bloom: 2.4, bloomMax: 8, bloomRecover: 10,
+    dmgMul: 0.92, speed: 1000, range: 430, reload: 3.1, equip: 0.58, noise: 930, kick: 0.42,
   },
 
   // ───────────────────────────── ammo (value per round) ─────────────────────────────
@@ -209,6 +216,11 @@ export const ITEMS = {
     rarity: 1, icon: 'bandage', desc: '止血用の包帯。出血は止まるが、傷は治らない。',
     use: { time: 2, heal: 0, stopBleed: true, stamina: false }, uses: 1,
   },
+  hemostat: {
+    id: 'hemostat', name: '圧迫止血帯', short: '止血帯', type: 'med', w: 1, h: 1, weight: 0.08, value: 1100,
+    rarity: 2, icon: 'bandage', tint: '#c8503c', desc: '片手で巻ける止血帯。大出血を素早く止め、少し傷も塞ぐ。2回使える。',
+    use: { time: 1.4, heal: 12, stopBleed: true, stamina: false }, uses: 2,
+  },
   medkit: {
     id: 'medkit', name: '救急キット', short: '救急', type: 'med', w: 1, h: 1, weight: 0.35, value: 2400,
     rarity: 2, icon: 'medkit', desc: '消毒液と縫合テープ入りの救急キット。3回使える。',
@@ -223,6 +235,11 @@ export const ITEMS = {
     id: 'adrenaline', name: 'アドレナリン注射', short: 'アドレナ', type: 'med', w: 1, h: 1, weight: 0.1, value: 4000,
     rarity: 3, icon: 'syringe', desc: '打てば息が戻り、痛みが遠のく。効き目は短い。',
     use: { time: 1, heal: 20, stopBleed: false, stamina: true }, uses: 1,
+  },
+  antidote: {
+    id: 'antidote', name: '対霧吸入器', short: '吸入器', type: 'med', w: 1, h: 1, weight: 0.15, value: 5400,
+    rarity: 4, icon: 'ampoule', tint: '#589c8e', desc: '白潮の息苦しさを和らげる携帯吸入器。呼吸と傷を立て直す。2回使える。',
+    use: { time: 1.8, heal: 45, stopBleed: false, stamina: true }, uses: 2,
   },
 
   // ───────────────────────────── valuables ─────────────────────────────
@@ -241,6 +258,14 @@ export const ITEMS = {
   v_prism: {
     id: 'v_prism', name: '誘導灯のプリズム', short: 'プリズム', type: 'valuable', w: 1, h: 1, weight: 0.4, value: 6800,
     rarity: 4, icon: 'prism', tint: '#e5b065', desc: '製油所の誘導灯から外された光学ガラス。角度を変えると、霧の中でも赤く輝く。',
+  },
+  v_mallet: {
+    id: 'v_mallet', name: '棟梁の木槌', short: '木槌', type: 'valuable', w: 1, h: 1, weight: 0.6, value: 4700,
+    rarity: 3, icon: 'mallet', tint: '#a7783f', desc: '黒崎の通信箱に残された船大工の木槌。柄に「三つと二つで漏れなし」と彫ってある。ミナトへの納品に使う。',
+  },
+  v_axe: {
+    id: 'v_axe', name: '進水式の銀斧', short: '銀斧', type: 'valuable', w: 1, h: 2, weight: 0.9, value: 8600,
+    rarity: 4, icon: 'axe', tint: '#c3ced0', desc: '進水式で船の綱を切る儀式用の斧。刃に「第十三番船」と刻まれている。船乗りは縁起物として欲しがる。',
   },
   v_watch: {
     id: 'v_watch', name: '古い腕時計', short: '腕時計', type: 'valuable', w: 1, h: 1, weight: 0.1, value: 4500,
@@ -314,6 +339,22 @@ export const ITEMS = {
     id: 'v_canned', name: 'サバ缶', short: 'サバ缶', type: 'valuable', w: 1, h: 1, weight: 0.35, value: 450,
     rarity: 1, icon: 'can', desc: '霧浜名物のサバ缶。賞味期限は気にするな。',
   },
+  v_gauge: {
+    id: 'v_gauge', name: '耐圧計器', short: '耐圧計', type: 'valuable', w: 1, h: 1, weight: 0.45, value: 3800,
+    rarity: 2, icon: 'watch', tint: '#638488', desc: '製油所やドックから外された真鍮の圧力計。まだ正確に針が動く。',
+  },
+  v_manifest: {
+    id: 'v_manifest', name: '船渠台帳', short: '台帳', type: 'valuable', w: 2, h: 1, weight: 0.35, value: 7600,
+    rarity: 3, icon: 'documents', tint: '#7a8a78', desc: '封鎖直前の入渠船と積荷が記された防水台帳。足取りを追う客がいる。',
+  },
+  v_catalyst: {
+    id: 'v_catalyst', name: '精製触媒コア', short: '触媒', type: 'valuable', w: 1, h: 2, weight: 1.4, value: 15500,
+    rarity: 4, icon: 'vial', tint: '#b88a4b', desc: '潮見の反応塔から抜かれた白金触媒。闇市場で高値がつく。',
+  },
+  v_flarebox: {
+    id: 'v_flarebox', name: '信号発煙筒ケース', short: '発煙筒', type: 'valuable', w: 2, h: 1, weight: 0.75, value: 11000,
+    rarity: 3, icon: 'toolkit', tint: '#c94a38', desc: '封鎖部隊が使っていた赤色発煙筒の防水箱。未使用の筒が詰まっている。',
+  },
 
   // ───────────────────────────── junk ─────────────────────────────
   j_bolts: {
@@ -328,6 +369,14 @@ export const ITEMS = {
     id: 'j_tape', name: 'ダクトテープ', short: 'テープ', type: 'junk', w: 1, h: 1, weight: 0.2, value: 380,
     rarity: 1, icon: 'tape', desc: 'これで直せないものはない、と誰かが言っていた。',
   },
+  j_valve: {
+    id: 'j_valve', name: '真鍮バルブ', short: 'バルブ', type: 'junk', w: 1, h: 1, weight: 0.65, value: 580,
+    rarity: 1, icon: 'bolts', tint: '#b38b4d', desc: '配管から外した重い真鍮バルブ。潰しても部品にしても値がつく。',
+  },
+  j_filter: {
+    id: 'j_filter', name: '防毒フィルター', short: '濾過缶', type: 'junk', w: 1, h: 1, weight: 0.25, value: 680,
+    rarity: 2, icon: 'can', tint: '#4f7a6e', desc: 'まだ活性炭が生きている吸収缶。霧の街では何点あっても足りない。',
+  },
   j_fuel: {
     id: 'j_fuel', name: '燃料缶', short: '燃料', type: 'junk', w: 2, h: 2, weight: 3.5, value: 1600,
     rarity: 2, icon: 'fuelcan', desc: '半分ほど残った燃料缶。発電機持ちがいつも欲しがっている。',
@@ -336,7 +385,7 @@ export const ITEMS = {
   // ───────────────────────────── keys ─────────────────────────────
   key_vault: {
     id: 'key_vault', name: '保管庫カードキー', short: '保管庫', type: 'key', w: 1, h: 1, weight: 0.02, value: 15000,
-    rarity: 5, icon: 'keycard', desc: '旧検疫本部と潮見製油所の保管庫を開ける共通カード。鉄面と残火が持っている。',
+    rarity: 5, icon: 'keycard', desc: '検疫本部・製油所・造船所の保管庫を開ける共通カード。各区域の頭が持つ。',
     opens: 'vault',
   },
 };

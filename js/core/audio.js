@@ -1,7 +1,7 @@
 /**
  * FOGLINE procedural sound engine — js/core/audio.js (owner: audio agent, SPEC §8).
  *
- * Web Audio only, no audio files. Design:
+ * Web Audio only. Every sound effect is synthesised; only two pieces of music are files (music.js). Design:
  * - Every sound is a synth function `(k, out, t, p)` that builds a small node graph on ANY
  *   BaseAudioContext (live AudioContext or OfflineAudioContext) and schedules it at time `t` into
  *   `out`. `k` is a per-context kit (shared noise buffers, curves, rng). Lengths are declared up front.
@@ -14,7 +14,7 @@
  * - Never throws; everything silently no-ops without Web Audio (e.g. in node tests).
  */
 import { clamp, makeRng } from './util.js';
-import { createScore } from './score.js';
+import { TUNES, HUB_TUNES, loadTape, openTape, createPlayer } from './music.js';
 
 const GL = typeof globalThis !== 'undefined' ? globalThis : {};
 const ACtor = () => GL.AudioContext || GL.webkitAudioContext || null;
@@ -1180,6 +1180,9 @@ class Engine {
     this.muffle = 0;
     this.hb = 0; this.hbNext = 0;
     this.amb = null;
+    this.mus = null;            // { kind, id, player, at }
+    this.tune = HUB_TUNES[0];
+    this.stinger = 0;           // end of the last survive / kia / mia sound: the debrief music waits for it
     this.timer = 0;
     this.P = { wclass: 'rifle', surface: 'concrete', mode: 'walk', i: 0.5 };
     // Master: peak limiter → destination.
@@ -1225,12 +1228,11 @@ class Engine {
 
   setVolumes(o) {
     if (!o || typeof o !== 'object') return;
-    const m = num(o.master !== undefined ? o.master : o.vol), s = num(o.sfx), a = num(o.amb);
+    const m = num(o.master !== undefined ? o.master : o.vol), s = num(o.sfx), a = num(o.amb), mu = num(o.music);
     if (Number.isFinite(m)) this.vol.master = clamp(m, 0, 1);
     if (Number.isFinite(s)) this.vol.sfx = clamp(s, 0, 1);
     if (Number.isFinite(a)) this.vol.amb = clamp(a, 0, 1);
-    const music = num(o.music);
-    if (Number.isFinite(music)) this.vol.music = clamp(music, 0, 1);
+    if (Number.isFinite(mu)) this.vol.music = clamp(mu, 0, 1);
     this._applyVolumes(this.offline ? 0 : 0.03);
   }
 
@@ -1302,6 +1304,7 @@ class Engine {
     const now = ctx.currentTime, P = this.P;
     const t = Number.isFinite(o.when) && o.when > now ? o.when : now;
     const key = normParams(name, o, P);
+    if (name === 'survive' || name === 'kia' || name === 'mia') this.stinger = t + lenOf(S, P);
     const ui = S.cat === 'ui', amb = S.cat === 'amb';
     let gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1, fc = 0, pan = 0, u = 0;
     if (!ui && !amb && Number.isFinite(o.x) && Number.isFinite(o.y)) {
@@ -1456,6 +1459,7 @@ class Engine {
   /** @param {'port'|'hub'|null} kind  @param {{forceEvents?:boolean}} [opt] (tests: fire each event early) */
   startAmbient(kind, opt) {
     const K = kind === 'hub' ? 'hub' : kind === 'none' || kind === null || kind === false ? null : 'port';
+    if (K === 'port') this.stopMusic(); // never in a raid, whatever the screens ask for
     if (this.amb && this.amb.kind === K) return;
     this.stopAmbient();
     if (!K) return;
@@ -1472,7 +1476,6 @@ class Engine {
     dl.connect(gn(k, 0.5, a.out));
     a.evIn.connect(dl);
     if (K === 'port') this._portLayers(a, t); else this._hubLayers(a, t);
-    if (K === 'hub') a.score = createScore(ctx, this.musicBus, t);
     const force = opt && opt.forceEvents;
     for (let i = 0; i < cfg.ev.length; i++) {
       const [name, mn, mx, f0, f1] = cfg.ev[i];
@@ -1539,7 +1542,6 @@ class Engine {
   _ambSchedule(now, until) {
     const a = this.amb;
     if (!a) return;
-    a.score?.schedule(now, until, !this.vol.music || !this.vol.master);
     const cfg = AMB_CFG[a.kind], r = this.rng;
     for (const e of a.ev) {
       if (e.next < now - 1) e.next = now + (e.mn + r() * (e.mx - e.mn)) * 0.5; // skip events missed while hidden
@@ -1554,7 +1556,6 @@ class Engine {
     const a = this.amb;
     if (!a) return;
     this.amb = null;
-    a.score?.stop();
     const t = this.ctx.currentTime, g = a.out.gain;
     try {
       g.cancelScheduledValues(t);
@@ -1566,26 +1567,64 @@ class Engine {
     if (!this.offline) setTimeout(() => { try { a.out.disconnect(); a.evIn.disconnect(); a.dl.disconnect(); } catch (_) { /* ignore */ } }, 1600);
   }
 
+  // ---- music ----------------------------------------------------------------------------------
+  /** 'hub' = the tune chosen in 設定, 'result' = the debrief. The same piece again keeps playing; anything else stops it. */
+  startMusic(kind) {
+    const id = kind === 'hub' ? this.tune : kind === 'result' ? 'debrief' : null;
+    if (id && this.mus && this.mus.id === id) return;
+    this.stopMusic();
+    if (!id) return;
+    const m = this.mus = { kind, id, player: null, at: Infinity };
+    const begin = (buffer) => {
+      if (this.mus !== m) return; // the screen changed while the file was loading
+      const t = this.ctx.currentTime;
+      m.at = kind === 'result' ? Math.max(t, this.stinger - 0.3) : t;
+      m.player = createPlayer(this.ctx, this.musicBus, id, buffer, m.at, kind === 'result' ? 1.6 : 0);
+      if (this.offline) this._musSchedule(0, this.horizon);
+    };
+    if (!TUNES[id].file) begin(null);
+    else m.ready = openTape(this.ctx, id).then(begin, (e) => { warn(e); if (kind === 'hub') begin(null); });
+    this._ensureTimer();
+  }
+
+  stopMusic() {
+    const m = this.mus;
+    this.mus = null;
+    if (m && m.player) m.player.stop();
+  }
+
+  setTune(id) {
+    if (!HUB_TUNES.includes(id) || id === this.tune) return;
+    this.tune = id;
+    if (this.mus && this.mus.kind === 'hub') this.startMusic('hub');
+  }
+
+  _musSchedule(now, until) {
+    if (this.mus && this.mus.player) this.mus.player.schedule(now, until, !this.vol.music || !this.vol.master);
+  }
+
   // ---- scheduler (live only) ------------------------------------------------------------------
   _ensureTimer() {
-    if (this.timer || this.offline || !(this.hb > 0 || this.amb)) return;
+    if (this.timer || this.offline || !(this.hb > 0 || this.amb || this.mus)) return;
     this.timer = setInterval(() => this._tick(), TICK_MS);
   }
 
   _tick() {
     try {
-      if (!(this.hb > 0 || this.amb)) { clearInterval(this.timer); this.timer = 0; return; }
+      if (!(this.hb > 0 || this.amb || this.mus)) { clearInterval(this.timer); this.timer = 0; return; }
       if (this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime, until = now + LOOKAHEAD;
       if (this.hb > 0) this._hbSchedule(now, until);
       if (this.amb) this._ambSchedule(now, until);
+      this._musSchedule(now, until);
     } catch (e) { warn(e); }
   }
 
   info() {
     return {
       state: this.ctx.state, sampleRate: this.ctx.sampleRate, voices: this.activeVoices(), muffle: this.muffle,
-      heartbeat: this.hb, ambient: this.amb ? this.amb.kind : null, music: !!this.amb?.score, volumes: { ...this.vol },
+      heartbeat: this.hb, ambient: this.amb ? this.amb.kind : null, volumes: { ...this.vol },
+      music: !!(this.mus && this.mus.player && this.ctx.currentTime >= this.mus.at), tune: this.mus ? this.mus.id : null,
       bake: { ...this.bk }, ...this.stats,
     };
   }
@@ -1595,15 +1634,16 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null };
+const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null };
 
-/** Start an ambient bed that was requested while the context could not run (no user gesture yet, or hidden). */
-function startPendingAmbient() {
+/** Start the ambient bed and the music requested while the context could not run (no user gesture yet, or hidden). */
+function startPending() {
   try {
-    if (!_eng || !_pend.amb || _eng.ctx.state !== 'running') return;
-    const kind = _pend.amb;
-    _pend.amb = null;
-    _eng.startAmbient(kind);
+    if (!_eng || _eng.ctx.state !== 'running') return;
+    const { amb, music } = _pend;
+    _pend.amb = _pend.music = null;
+    if (amb) _eng.startAmbient(amb);
+    if (music) _eng.startMusic(music);
   } catch (e) { warn(e); }
 }
 
@@ -1653,8 +1693,9 @@ export const Audio = {
       if (_pend.vol) _eng.setVolumes(_pend.vol);
       _eng.setListener(_pend.lx, _pend.ly);
       if (_pend.muffle) _eng.setMuffle(_pend.muffle);
+      if (_pend.tune) _eng.setTune(_pend.tune);
       const eng = _eng;
-      try { ctx.addEventListener('statechange', startPendingAmbient); } catch (e) { /* old Safari: covered by unlock() */ }
+      try { ctx.addEventListener('statechange', startPending); } catch (e) { /* old Safari: covered by unlock() */ }
       setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 0);
       setTimeout(() => { eng.startBake().catch(warn); }, 400);
       installGestureHooks();
@@ -1668,7 +1709,7 @@ export const Audio = {
       const e = live();
       if (!e) return;
       const c = e.ctx;
-      if (c.state !== 'running') { const p = c.resume(); if (p && p.then) p.then(startPendingAmbient, () => {}); }
+      if (c.state !== 'running') { const p = c.resume(); if (p && p.then) p.then(startPending, () => {}); }
       if (!_unlocked || c.state !== 'running') {
         const s = c.createBufferSource();
         s.buffer = c.createBuffer(1, 1, 22050);
@@ -1679,7 +1720,7 @@ export const Audio = {
     } catch (e) { warn(e); }
   },
 
-  /** @param {{master?:number, vol?:number, sfx?:number, amb?:number}} v 0..1 each; missing keys unchanged */
+  /** @param {{master?:number, vol?:number, sfx?:number, amb?:number, music?:number}} v 0..1 each; missing keys unchanged */
   setVolumes(v) {
     try {
       if (!v || typeof v !== 'object') return;
@@ -1720,6 +1761,31 @@ export const Audio = {
   /** Fade the ambient bed out. */
   stopAmbient() {
     try { _pend.amb = null; if (_eng) _eng.stopAmbient(); } catch (e) { warn(e); }
+  },
+
+  /** Music of the safehouse ('hub') or the debrief ('result'). Waits for the first gesture like the ambient bed. */
+  startMusic(kind) {
+    try {
+      const e = live();
+      if (!e) return;
+      if (e.ctx.state !== 'running') { _pend.music = kind; return; }
+      _pend.music = null;
+      e.startMusic(kind);
+    } catch (e) { warn(e); }
+  },
+
+  stopMusic() {
+    try { _pend.music = null; if (_eng) _eng.stopMusic(); } catch (e) { warn(e); }
+  },
+
+  /** Download the debrief music during the raid, so the result screen does not wait for it. */
+  prepareMusic() {
+    try { if (_eng) loadTape('debrief').catch(() => {}); } catch (e) { warn(e); }
+  },
+
+  /** Choose the safehouse tune (HUB_TUNES in music.js). Switches at once while it is playing. */
+  setTune(id) {
+    try { _pend.tune = id; if (_eng) _eng.setTune(id); } catch (e) { warn(e); }
   },
 
   /** Heartbeat loop: 0 = off, 1 = fast and loud (rate 62→140 bpm, volume scales with i). */
@@ -1768,7 +1834,8 @@ export async function renderSound(name, params = {}, cfg = {}) {
 /**
  * Render a scene through a full offline Engine (buses, distance model, reverb, limiter, ambient).
  * `setup(engine)` schedules things: engine.play(name, {...opts, when: seconds}), engine.setListener,
- * engine.startAmbient(kind, {forceEvents}), engine.setHeartbeat(i), engine.setMuffle(m), engine.setVolumes.
+ * engine.startAmbient(kind, {forceEvents}), engine.startMusic(kind), engine.setHeartbeat(i), engine.setMuffle(m),
+ * engine.setVolumes. It may return a promise (a recording has to be decoded first: engine.mus.ready).
  * @returns {Promise<{buffer: AudioBuffer, stats: object}|null>}
  */
 export async function renderScene(seconds, setup, cfg = {}) {
@@ -1777,7 +1844,7 @@ export async function renderScene(seconds, setup, cfg = {}) {
   const sr = cfg.sampleRate || 48000;
   const octx = new OAC(2, Math.ceil(seconds * sr), sr);
   const eng = new Engine(octx, { seed: cfg.seed ?? 1, offline: true, horizon: seconds });
-  if (typeof setup === 'function') setup(eng);
+  if (typeof setup === 'function') await setup(eng);
   const buffer = await renderOffline(octx);
   return { buffer, stats: { ...eng.stats } };
 }

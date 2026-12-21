@@ -1476,6 +1476,25 @@ function composeMap(raid) {
     c.fillStyle = sw.on ? '#8cc49a' : C_OCHRE; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
+  // mid-raid supply drop (red flare)
+  if (raid.supplyDrop) {
+    const sd = raid.supplyDrop;
+    const x = sd.x * k, y = sd.y * k, r = Math.max(5, s * 1.7);
+    c.fillStyle = sd.active ? 'rgba(255,77,58,0.28)' : 'rgba(159,179,171,0.18)';
+    c.beginPath(); c.arc(x, y, r * 2, 0, TAU); c.fill();
+    c.fillStyle = sd.active ? C_RED : C_MIST;
+    c.beginPath(); c.arc(x, y, r * 0.9, 0, TAU); c.fill();
+    c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
+    const df = clamp(Math.round(s * 3.0), 10, 13);
+    c.font = '700 ' + df + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
+    const dn = '封鎖物資箱';
+    const tw = c.measureText(dn).width;
+    const lx = clamp(x, tw / 2 + 4, cw - tw / 2 - 4), ly = y + r + df * 0.85;
+    c.fillStyle = 'rgba(5,8,7,0.82)';
+    c.fillRect(lx - tw / 2 - 4, ly - df * 0.65, tw + 8, df * 1.3);
+    c.fillStyle = sd.active ? '#ffb3a8' : C_MIST;
+    c.textAlign = 'center'; c.fillText(dn, lx, ly + 0.5);
+  }
   // extracts
   const ef = clamp(Math.round(s * 3.3), 11, 15);
   const list = exInfo || [];
@@ -1519,6 +1538,7 @@ function mapSignature(raid) {
   }
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
+  if (raid.supplyDrop) sig += '|D' + (raid.supplyDrop.active ? '1' : '0');
   return sig + (gEx ? gEx.id : '');
 }
 

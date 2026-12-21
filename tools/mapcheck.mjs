@@ -3,7 +3,7 @@
 // and the map-content rules (connectivity, vault, extracts, spawns, content counts).
 //
 // Usage:  node tools/mapcheck.mjs [js/data/map_port.js] [--quiet] [--json]
-// Without a path, check both shipped maps.
+// Without a path, check all shipped maps.
 // Exit code 0 = pass (warnings allowed), 1 = at least one error.
 //
 // Also importable: `import { checkMap, formatReport } from './mapcheck.mjs'` (used by tools/mapgen.mjs).
@@ -27,6 +27,7 @@ export const BORDER_OK = '#%HfT~';
 const EXTRACT_KINDS = ['always', 'chance', 'paid', 'switch'];
 const FACTIONS = ['stray', 'warden', 'rival'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const MAP_SIZES = { port: [120, 90], refinery: [100, 80], shipyard: [110, 84] };
 
 /**
  * Validate a map definition object.
@@ -40,8 +41,9 @@ export function checkMap(map, opt = {}) {
   const err = (m) => errors.push(m);
   const warn = (m) => warnings.push(m);
   const hqRadius = opt.hqRadius ?? 25;
-  const refinery = map?.id === 'refinery';
-  const expectW = opt.expectW ?? (refinery ? 100 : 120), expectH = opt.expectH ?? (refinery ? 80 : 90);
+  const fourKindMap = map?.id === 'refinery' || map?.id === 'shipyard';
+  const defSize = MAP_SIZES[map?.id] || MAP_SIZES.port;
+  const expectW = opt.expectW ?? defSize[0], expectH = opt.expectH ?? defSize[1];
 
   if (!map || !Array.isArray(map.rows) || !map.rows.length) {
     err('map.rows missing');
@@ -209,8 +211,8 @@ export function checkMap(map, opt = {}) {
   };
   // ---- extracts
   const exs = Array.isArray(map.extracts) ? map.extracts : [];
-  if (refinery && (exs.length !== 4 || !EXTRACT_KINDS.every((kind) => exs.some((e) => e.kind === kind)))) {
-    err('refinery needs one always, chance, paid and switch extract each');
+  if (fourKindMap && (exs.length !== 4 || !EXTRACT_KINDS.every((kind) => exs.some((e) => e.kind === kind)))) {
+    err(`${map.id} needs one always, chance, paid and switch extract each`);
   }
   stats.extracts = exs.length;
   const exReach = [];
@@ -352,8 +354,6 @@ export function checkMap(map, opt = {}) {
   const blocks = (x, y) => { const c = at(x, y); return c === '' || SIGHT_BLOCK.includes(c); };
   let segs = 0;
   const mids = [];
-  // horizontal edges between rows y-1 and y (merged runs with the same facing). Lines 0 and h are included:
-  // outside the map blocks sight, so open border tiles (fence gate, sea) make edges there too (as GameMap.buildSegments).
   for (let y = 0; y <= h; y++) {
     let run = 0, x0 = 0;
     for (let x = 0; x <= w; x++) {
@@ -371,7 +371,6 @@ export function checkMap(map, opt = {}) {
     }
   }
   stats.sightSegments = segs;
-  // densest 36x36-tile window (≈ what a visibility query around the player touches)
   let dense = 0;
   for (let wy = 0; wy + 36 <= h + 6; wy += 6) for (let wx = 0; wx + 36 <= w + 6; wx += 6) {
     let n = 0;
@@ -390,7 +389,6 @@ export function checkMap(map, opt = {}) {
       if (n === 1) dead++;
     }
   }
-  // doorway groups (connected + runs)
   const dseen = new Uint8Array(w * h);
   let doorGroups = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -399,7 +397,6 @@ export function checkMap(map, opt = {}) {
     const st = [[x, y]]; dseen[idx(x, y)] = 1;
     while (st.length) { const [cx, cy] = st.pop(); for (const [dx, dy] of DIRS) { const nx = cx + dx, ny = cy + dy; if (at(nx, ny) === '+' && !dseen[idx(nx, ny)]) { dseen[idx(nx, ny)] = 1; st.push([nx, ny]); } } }
   }
-  // doorways must join walkable tiles on opposite sides; windows must separate two non-wall tiles
   const WALL = '#%HD';
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = rows[y][x];
@@ -474,7 +471,7 @@ if (isMain) {
   const args = process.argv.slice(2);
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const file = args.find((a) => !a.startsWith('--'));
-  const files = file ? [path.resolve(file)] : ['port', 'refinery'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
+  const files = file ? [path.resolve(file)] : ['port', 'refinery', 'shipyard'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
   try {
     const reports = {};
     for (const f of files) {
