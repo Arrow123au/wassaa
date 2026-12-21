@@ -173,6 +173,11 @@
 .ht-dots { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); display: flex; gap: 4px; }
 .ht-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: rgba(232, 228, 216, .28); }
 .ht-dots i.on { background: var(--bone); }
+.ht-dots .ht-nx {
+  /* 'next' arrow after the dots: tapping the guide cycles the extracts */
+  display: block; width: 0; height: 0; margin: -1px 0 0 1px;
+  border-top: 3px solid transparent; border-bottom: 3px solid transparent; border-left: 5px solid rgba(232, 228, 216, .55);
+}
 .ht-guide.st-open { color: var(--st-open); }
 .ht-guide.st-pending, .ht-guide.st-paid { color: var(--st-cond); }
 .ht-guide.st-locked, .ht-guide.st-unknown { color: var(--mist); }
