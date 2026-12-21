@@ -14,9 +14,13 @@
 //   drawWater(ctx, x0, y0, x1, y1, t, map)   animated ripples over visible water tiles
 //
 // Static painting is deterministic (integer hashes of tile coordinates, never Math.random) and
-// seamless across chunk borders: every call clips to its own rect, the per-tile layers never leave
-// their tile and only look at neighbours through map.charAt/floorChar, and the objects that
-// overhang their tile (trees, vehicles, sandbags) are drawn from a 1-tile margin in a fixed order.
+// seamless across chunk borders: every call clips to its own rect; floors and shadows never leave
+// their tile and only look at neighbours through map.charAt; walls, container stacks, wrecks,
+// cover and trees are drawn from the rect plus a 1-tile margin in one fixed global order; multi-tile
+// units ('H' stacks, 'v' wrecks) come from a per-map partition cached by map.version, so every tile
+// of a block agrees on its unit. Verified op-for-op (whole map vs 16x16 / 7x5 / 3x4 / 2x1 / 1x1
+// chunks). Pixels can still differ by a few levels on anti-aliased edges that cross a chunk edge:
+// Chrome rasterises a path slightly differently when a clip cuts through it (not visible).
 
 import { TAU, wrapAngle } from '../core/util.js';
 
@@ -310,7 +314,7 @@ function fAsphalt(tx, ty, x, y, marks) {
   }
   if (rnd() < 0.14) crack(x, y, 'rgba(4,7,8,0.6)');
   if (rnd() < 0.03) litter(x, y);
-  if (marks && C(tx, ty) === ',') roadMarks(tx, ty, x, y);
+  if (marks && roadish(C(tx, ty))) roadMarks(tx, ty, x, y);   // also under wrecks: lines stay continuous
 }
 
 /** Lane markings on long straight road bands (centre dashes + faint edge lines). */
@@ -689,7 +693,7 @@ function aoTile(tx, ty, x, y) {
 
 const LIP = 9;
 const CW_TOP = ['#4a5653', '#4c5855', '#485451', '#4e5a57'];
-const BR_TOP = ['#5b3f35', '#634439', '#553a31', '#5e4238', '#4f372f'];
+const BR_TOP = ['#523e36', '#59433b', '#4c3932', '#544039', '#473630'];
 
 function pWall(c, tx, ty) {
   const g = X, x = tx * TS, y = ty * TS;
@@ -698,7 +702,7 @@ function pWall(c, tx, ty) {
   const topH = js ? TS : TS - LIP;
   seed(tx, ty, 21);
   if (brick) {
-    g.fillStyle = '#33231e'; g.fillRect(x, y, TS, topH);
+    g.fillStyle = '#2e221e'; g.fillRect(x, y, TS, topH);
     const vert = (jn || js) && !(je || jw);
     if (!vert) {
       for (let k = 0; k < 4; k++) {
@@ -1279,16 +1283,16 @@ function treeCanopy(tx, ty) {
     g.fillStyle = 'rgba(3,8,5,0.9)'; g.beginPath(); lobes(g, cx, cy, R + 1.5, n, rot); g.fill();
     RS = s0;
     g.fillStyle = '#1d2b23'; g.beginPath(); lobes(g, cx, cy, R, n, rot); g.fill();
-    g.fillStyle = '#28392d'; g.beginPath(); lobes(g, cx - 2.2, cy - 2.4, R * 0.7, 5, rot + 0.6); g.fill();
-    g.fillStyle = '#34493a'; g.beginPath(); lobes(g, cx - 4, cy - 4.4, R * 0.4, 4, rot + 1.2); g.fill();
-    g.fillStyle = 'rgba(176,198,164,0.12)'; g.beginPath();
+    g.fillStyle = '#2b3f31'; g.beginPath(); lobes(g, cx - 2.2, cy - 2.4, R * 0.7, 5, rot + 0.6); g.fill();
+    g.fillStyle = '#3a5241'; g.beginPath(); lobes(g, cx - 4, cy - 4.4, R * 0.4, 4, rot + 1.2); g.fill();
+    g.fillStyle = 'rgba(176,198,164,0.16)'; g.beginPath();
     for (let i = 0; i < 9; i++) { const a = rnd() * TAU, d = rnd() * R * 0.8; g.rect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1.2, 1.2); }
     g.fill();
   } else if (kind < 0.84) {
     star(g, cx, cy, R + 1.6, R * 0.66, 11, rot, 'rgba(3,8,5,0.9)');
     star(g, cx, cy, R, R * 0.62, 11, rot, '#17251e');
-    star(g, cx - 1.5, cy - 1.8, R * 0.72, R * 0.45, 9, rot + 0.3, '#203328');
-    star(g, cx - 2.6, cy - 3, R * 0.42, R * 0.26, 7, rot + 0.6, '#2b4133');
+    star(g, cx - 1.5, cy - 1.8, R * 0.72, R * 0.45, 9, rot + 0.3, '#22372b');
+    star(g, cx - 2.6, cy - 3, R * 0.42, R * 0.26, 7, rot + 0.6, '#304a39');
     fillCirc(g, cx - 0.5, cy - 0.5, 1.6, '#3a3128');
   } else {
     // dead tree: bare branches (the White Tide killed the grove)
@@ -1471,8 +1475,11 @@ function palOf(a) {
 const WCLASS_BY_PREFIX = [['pistol', 'pistol'], ['smg', 'smg'], ['sg', 'shotgun'], ['ar', 'rifle'], ['br', 'rifle'], ['dmr', 'dmr']];
 function wclassFromId(id) {
   if (typeof id !== 'string') return null;
-  const p = id.split('_')[0];
-  for (let i = 0; i < WCLASS_BY_PREFIX.length; i++) if (WCLASS_BY_PREFIX[i][0] === p) return WCLASS_BY_PREFIX[i][1];
+  const u = id.indexOf('_'), n = u < 0 ? id.length : u;   // prefix before '_', without allocating
+  for (let i = 0; i < WCLASS_BY_PREFIX.length; i++) {
+    const p = WCLASS_BY_PREFIX[i][0];
+    if (p.length === n && id.startsWith(p)) return WCLASS_BY_PREFIX[i][1];
+  }
   return 'rifle';
 }
 function wclassOf(a) {

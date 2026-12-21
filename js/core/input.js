@@ -393,8 +393,9 @@ function layout() {
     const ix = Rx - TOP_EDGE - BTN_TOP * s / 2;
     place('inventory', ix, Ty + TOP_EDGE + BTN_TOP * s / 2, s);
     place('map', ix, Ty + TOP_EDGE + BTN_TOP * s * 1.5 + 10, s);
-    hm.x = Lx + 100 * s; hm.y = By - 140 * s;
-    ha.x = Rx - 100 * s; ha.y = By - 140 * s;
+    // idle hints rest where the thumbs do, but stay above the bottom-centre HUD strip at small scales
+    hm.x = Lx + 100 * s; hm.y = Math.min(By - 140 * s, By - HUD_BOTTOM_H - rB - 4);
+    ha.x = Rx - 100 * s; ha.y = hm.y;
     const x2 = Rx - EDGE - BTN * s / 2;
     const x1 = x2 - (BTN * s / 2 + BTN_INTERACT * s / 2 + 12);
     const yb = ha.y - rB - 14 - BTN_INTERACT * s / 2;
@@ -428,7 +429,7 @@ function layout() {
     const stripL = w / 2 - HUD_BOTTOM_W / 2 - rB - 4, stripR = w / 2 + HUD_BOTTOM_W / 2 + rB + 4;
     hm.x = Math.max(Lx + rB + 4, Math.min(Lx + 140 * s, stripL)); hm.y = By - 100 * s;
     ha.x = Math.min(Rx - rB - 4, Math.max(Rx - 130 * s, stripR)); ha.y = By - 96 * s;
-    const yCap = h - HUD_BOTTOM_H - rB - 4;
+    const yCap = By - HUD_BOTTOM_H - rB - 4;
     if (hm.x > stripL) hm.y = Math.min(hm.y, yCap);
     if (ha.x < stripR) ha.y = Math.min(ha.y, yCap);
     mz.x = 0; mz.w = w * MOVE_ZONE_W; mz.y = h * (1 - MOVE_ZONE_H); mz.h = h - mz.y;
@@ -730,6 +731,11 @@ function releaseAll(keys) {
  * ---------------------------------------------------------------------------------------------- */
 function keyCode(e) { return e.code || KEY_FALLBACK[e.key] || ''; }
 
+/** True while the root is rendered (the game hides inactive screens with display:none). */
+function rootShown() {
+  return !!root && root.isConnected !== false && root.getClientRects().length > 0;
+}
+
 function onKeyDown(e) {
   if (e.isComposing || e.keyCode === 229) return;
   const t = e.target;
@@ -741,6 +747,7 @@ function onKeyDown(e) {
   const mapped = act !== undefined || dir !== undefined || isShift || isCtrl || code === 'Space';
   if (!mapped) return;
   if (e.metaKey || (e.altKey && !isCtrl)) return;            // leave OS / browser shortcuts alone
+  if (!rootShown()) return;                                   // raid screen not displayed: menus keep Tab/Space/arrows
   if (!enabled && !(act && SYSTEM[act])) return;              // disabled: only inventory / map / pause
   if (e.cancelable) e.preventDefault();                       // Tab, arrows, Space, Ctrl+key combos ...
   if (keyDown[code] || e.repeat) return;                      // auto-repeat never re-triggers
@@ -940,10 +947,10 @@ export const Input = {
   /**
    * Enable/disable gameplay input. false: hides the touch controls, releases every pointer and zeroes
    * move/aim/fire/sprint; keyboard + gamepad presses for 'inventory', 'map' and 'pause' still register.
-   * @param {boolean} on
+   * @param {boolean} [on=true]
    */
   enable(on) {
-    on = on !== false;
+    on = on === undefined ? true : !!on;
     if (on === enabled) return;
     enabled = on;
     if (!on) {

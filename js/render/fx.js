@@ -32,7 +32,7 @@ const TRACER_CAP = 160;
 const TEXT_CAP = 32;
 const LIGHT_CAP = 48;
 const DECAL_CAP = 300;
-const DECAL_FADE = 48;      // in a full decal ring the oldest N fade out progressively
+const DECAL_FADE = 32;      // in a full decal ring the oldest N fade out progressively
 
 const GRAV = 560;           // px/s² for things with height (casings, blood drops)
 const Z_LIFT = 0.55;        // screen-y lift per px of height (fake 3/4 view)
@@ -101,7 +101,7 @@ const DK_VARS = [3, 3, 2, 4, 4, 4, 2, 1, 3];
 // small, roughly round decals: drawn axis-aligned (no per-decal setTransform; variants carry the rotation)
 // and de-duplicated when they land on top of a recent one of the same kind
 const DK_TINY = new Uint8Array([0, 1, 0, 1, 1, 1, 0, 0, 1]);
-const DK_SIZE = [7, 2, 18, 3, 3, 3, 7, 26, 6];   // default half-extent (world px)
+const DK_SIZE = [7, 2, 18, 3.4, 3.4, 3.4, 7, 26, 6];   // default half-extent (world px)
 const DK_ALIAS = dict({
   blood: 0, splat: 0, spray: 0, blood_splat: 0, drip: 1, drop: 1, droplet: 1, pool: 2, blood_pool: 2, bloodpool: 2,
   hole: 3, bullet: 3, bullethole: 3, bullet_hole: 3, hole_concrete: 3, hole_brick: 3, hole_wall: 3,
@@ -183,13 +183,17 @@ function sparks(n, cls, x, y, dir, spread, v0, v1, l0, l1, drag) {
  * life l0..l1 s, peak alpha a0..a1.
  */
 function puffs(p, type, n, tint, x, y, jit, dir, spread, v0, v1, s0, s1, g0, g1, l0, l1, a0, a1, drag) {
+  // density LOD: in a crowded pool (sustained fire) keep fewer, slightly larger puffs — they overlap anyway
+  const keep = Math.min(1, Math.max(0.35, 1.45 - (p.n / p.cap) * 1.6));
+  const big = 1.4 - keep * 0.4;
+  if (keep < 1) n = (n * keep + rnd()) | 0;
   for (let k = 0; k < n; k++) {
     const i = palloc(p);
     pinit(p, i, type, tint);
     const a = dir + (rnd() * 2 - 1) * spread, sp = v0 + (v1 - v0) * rnd(), life = l0 + (l1 - l0) * rnd();
     p.x[i] = x + (rnd() * 2 - 1) * jit; p.y[i] = y + (rnd() * 2 - 1) * jit;
     p.vx[i] = Math.cos(a) * sp; p.vy[i] = Math.sin(a) * sp;
-    p.size[i] = s0 + (s1 - s0) * rnd(); p.grow[i] = g0 + (g1 - g0) * rnd();
+    p.size[i] = (s0 + (s1 - s0) * rnd()) * big; p.grow[i] = g0 + (g1 - g0) * rnd();
     p.life[i] = life; p.max[i] = life; p.a0[i] = a0 + (a1 - a0) * rnd(); p.drag[i] = drag;
   }
 }
@@ -405,7 +409,7 @@ function impact(x, y, ang, surface, nx, ny, power) {
       if (rnd() < 0.7 * pw) puffs(air, P_PUFF, 1, T_SMOKE, ex, ey, 0, back, 0.6, 15, 40, 1.5, 2.5, 10, 16, 0.35, 0.55, 0.28, 0.28, 4.2);
       addFlash(ex, ey, cb, sb, FS_IMPACT, 1, 1, 0.05, rr(9, 13));
       addLight(ex, ey, rr(44, 60), 0.6, LIGHT_SPARK, 0.07);
-      if (decals) addDecal(DK_HOLE_M, x, y, rr(0, TAU), rr(2.3, 3.0), 0.95);
+      if (decals) addDecal(DK_HOLE_M, x, y, rr(0, TAU), rr(2.9, 3.6), 0.95);
       return;
     }
     case SF_ARMOR: case SF_HELMET: {
@@ -419,7 +423,7 @@ function impact(x, y, ang, surface, nx, ny, power) {
     case SF_WOOD: {
       sparks(cnt(4, pw), S_WOOD, ex, ey, back, 1.1, 110, 260, 0.14, 0.3, 5);
       puffs(air, P_PUFF, cnt(1.5, pw), T_WOOD, ex, ey, 0, back, 0.9, 15, 45, 2, 3, 12, 18, 0.4, 0.6, 0.38, 0.5, 4.2);
-      if (decals) addDecal(DK_HOLE_W, x, y, back, rr(2.4, 3.1), 0.95);
+      if (decals) addDecal(DK_HOLE_W, x, y, back, rr(3.0, 3.7), 0.95);
       return;
     }
     case SF_GLASS: {
@@ -441,7 +445,7 @@ function impact(x, y, ang, surface, nx, ny, power) {
       puffs(air, P_PUFF, cnt(2.4, pw), brick ? T_BRICK : T_CONC, ex, ey, 0, back, 0.9, 18, 55, 2.2, 3.2, 16, 26, 0.45, 0.75, 0.42, 0.6, 4.2);
       sparks(cnt(4, pw), brick ? S_BRICK : S_CONC, ex, ey, back, 1.05, 130, 300, 0.1, 0.22, 6);
       if (rnd() < 0.3 * Q.mul * pw) sparks(1, S_HOT, ex, ey, back, 0.8, 200, 380, 0.06, 0.12, 5);
-      if (decals) addDecal(DK_HOLE_C, x, y, rr(0, TAU), rr(2.2, 3.0), 0.95);
+      if (decals) addDecal(DK_HOLE_C, x, y, rr(0, TAU), rr(3.0, 3.8), 0.95);
     }
   }
 }
@@ -531,9 +535,7 @@ function getShake() {
   return SHK;
 }
 
-const NEAR = new Int16Array(TEXT_CAP);
-/** Displayed y of floating text j (it rises 22 px with ease-out over its life). */
-function textY(j) { const t = 1 - xLife[j] / xMax[j]; return xY[j] - 22 * (1 - (1 - t) * (1 - t)); }
+const NEAR = new Int16Array(TEXT_CAP), NEARY = new Float32Array(TEXT_CAP);
 function text(x, y, str, color, size) {
   if (!fin(x) || !fin(y) || str == null) return;
   if (typeof str !== 'string') str = String(str);
@@ -545,20 +547,21 @@ function text(x, y, str, color, size) {
   let n = 0;
   for (let j = 0; j < xN; j++) {
     if (Math.abs(xX[j] - x) >= 26) continue;
-    const dy = y - textY(j);
-    if (dy > -gap && dy < gap * 2.5) NEAR[n++] = j;
-  }
-  for (let a = 1; a < n; a++) { // insertion sort: lowest on screen first
-    const j = NEAR[a], v = textY(j);
-    let b = a - 1;
-    while (b >= 0 && textY(NEAR[b]) < v) { NEAR[b + 1] = NEAR[b]; b--; }
-    NEAR[b + 1] = j;
+    const t = 1 - xLife[j] / xMax[j];
+    const cy = xY[j] - 22 * (1 - (1 - t) * (1 - t)); // displayed y (texts rise 22 px, ease-out)
+    const dy = y - cy;
+    if (dy > -gap && dy < gap * 2.5) {
+      // insertion sort while collecting: lowest on screen (largest y) first
+      let b = n - 1;
+      while (b >= 0 && NEARY[b] < cy) { NEAR[b + 1] = NEAR[b]; NEARY[b + 1] = NEARY[b]; b--; }
+      NEAR[b + 1] = j; NEARY[b + 1] = cy; n++;
+    }
   }
   let limit = y - gap;
   for (let a = 0; a < n; a++) {
-    const j = NEAR[a], cy = textY(j);
+    const j = NEAR[a], cy = NEARY[a];
     if (cy > limit) xY[j] -= cy - limit;
-    if (a >= 2 && xLife[j] > xMax[j] * 0.22) xLife[j] = xMax[j] * 0.22;
+    if (a >= 2 && xLife[j] > xMax[j] * 0.1) xLife[j] = xMax[j] * 0.1;
     limit = Math.min(cy, limit) - gap;
   }
   let i;
@@ -883,15 +886,16 @@ function paintPool(g, w, h, R) {
 }
 function paintHole(g, w, h, R, mat) {
   const c = w / 2;
+  g.fillStyle = 'rgba(6,10,9,0.3)'; disc(g, c, c, w * 0.34); // soot / impact smudge
   if (mat === 0) { // concrete: chipped light rim
     g.fillStyle = 'rgba(196,204,194,0.5)';
     for (let k = 0; k < 5; k++) { const a = R() * TAU, d = w * (0.18 + R() * 0.16); disc(g, c + Math.cos(a) * d, c + Math.sin(a) * d, w * (0.04 + R() * 0.05)); }
     g.fillStyle = 'rgba(70,82,77,0.85)'; disc(g, c, c, w * 0.22);
-    g.fillStyle = '#070b0a'; disc(g, c, c, w * 0.13);
+    g.fillStyle = '#070b0a'; disc(g, c, c, w * 0.15);
   } else if (mat === 1) { // metal: bright scraped ring
     g.strokeStyle = 'rgba(214,224,218,0.6)'; g.lineWidth = w * 0.07;
     g.beginPath(); g.arc(c, c, w * 0.2, R() * TAU, R() * TAU + 4.2); g.stroke();
-    g.fillStyle = '#0c1211'; disc(g, c, c, w * 0.13);
+    g.fillStyle = '#0c1211'; disc(g, c, c, w * 0.14);
   } else { // wood: splinters along the grain (each variant has its own direction: tiny decals aren't rotated)
     g.strokeStyle = 'rgba(190,150,100,0.65)'; g.lineWidth = w * 0.06;
     g.beginPath();
@@ -995,12 +999,12 @@ function drawGround(ctx) {
  * drawImage per decal. Decals near the ring's tail (about to fade), growing pools and huge decals stay
  * "live" and are drawn individually. Chunks are rebuilt only when decals leave them (in batches of
  * LIVE_BATCH as the fade window advances) or when the camera scale changes. */
-const CHUNK = 128, CH_MAX = 40, CH_PAD = 2, LIVE_BATCH = 40;
+const CHUNK = 128, CH_MAX = 40, CH_PAD = 2, LIVE_BATCH = 24;
 const chunkMap = new Map();  // key → chunk record (in use)
 const chunkRecs = [];        // every record ever created (free ones are reused)
 let DS = 0;                  // chunk raster scale (device px per world px); 0 = cache off
 let liveSeq = 0;             // decals with seq < liveSeq are never baked (fade window + batch)
-let bakeFrame = 0, liveDrawn = 0, cacheBroken = false;
+let bakeFrame = 0, liveDrawn = 0, cacheBroken = false, lastBake = 0;
 let RX0 = 0, RX1 = 0, RY0 = 0, RY1 = 0; // chunk index range of the decal last passed to dRange
 const ckey = (cx, cy) => (cx + 32768) * 65536 + (cy + 32768);
 
@@ -1014,7 +1018,7 @@ function freeChunks() {
   for (let k = 0; k < chunkRecs.length; k++) chunkRecs[k].inUse = false;
   chunkMap.clear();
   dBake.fill(0);
-  liveSeq = 0;
+  liveSeq = 0; lastBake = 0;
 }
 /** Forget every bake and release the chunk canvases' memory (raid start / end). */
 function releaseChunks() {
@@ -1122,12 +1126,24 @@ function drawDecals(ctx) {
       const c = chunkRecs[k];
       if (c.inUse && !(c.cx * CHUNK > vx1 || (c.cx + 1) * CHUNK < vx0 || c.cy * CHUNK > vy1 || (c.cy + 1) * CHUNK < vy0)) c.used = bakeFrame;
     }
+    // bake in batches (≥ 12 waiting or every ~0.4 s): modifying a chunk canvas forces the browser to flush it
+    // before the next blit, so we don't want to touch chunks every frame under sustained fire
+    let waiting = 0;
     for (let k = 0, i = i0; k < n; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) {
       if (dBake[i] !== 0 || dSeq[i] < liveSeq || dAlpha[i] < 0.02) continue;
       if (dKind[i] === DK_POOL && dAge[i] < POOL_GROW) continue;
       if (outside(dX[i], dY[i], dSize[i] * 1.5)) continue;
-      bake(i);
-      if (cacheBroken) { freeChunks(); DS = 0; cache = false; break; } // no chunk canvases: draw everything live
+      waiting++;
+    }
+    if (waiting >= 12 || (waiting > 0 && bakeFrame - lastBake >= 24)) {
+      lastBake = bakeFrame;
+      for (let k = 0, i = i0; k < n; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) {
+        if (dBake[i] !== 0 || dSeq[i] < liveSeq || dAlpha[i] < 0.02) continue;
+        if (dKind[i] === DK_POOL && dAge[i] < POOL_GROW) continue;
+        if (outside(dX[i], dY[i], dSize[i] * 1.5)) continue;
+        bake(i);
+        if (cacheBroken) { freeChunks(); DS = 0; cache = false; break; } // no chunk canvases: draw everything live
+      }
     }
   }
   if (cache) {
@@ -1181,7 +1197,7 @@ function drawPuffP(ctx, p, i) {
   const life = p.life[i], max = p.max[i];
   const f = life / max, t = 1 - f;
   const a = p.a0[i] * (t < 0.12 ? t / 0.12 : 1) * f;
-  if (a < 0.008) return;
+  if (a < 0.015) return;
   const s = p.size[i], x = p.x[i], y = p.y[i];
   if (outside(x, y, s)) return;
   ctx.globalAlpha = a;
@@ -1604,7 +1620,8 @@ export const FX = {
   /** Subscribe to the core event bus (pass `on` from core/events.js): shot, impact, hit, death, step.
    *  Returns an unsubscribe function. Bullet trails still need FX.trails(raid.bullets) each frame. */
   bindEvents,
-  /** Counts for debug overlays: { particles, air, ground, decals, flashes, tracers, texts, lights, trauma, quality, sprites }. */
+  /** Counts for debug overlays (same object each call): { particles, air, ground, decals, flashes, tracers, texts,
+   *  lights, trauma, quality, sprites, chunks (decal cache canvases in use), liveDecals (drawn individually last frame) }. */
   stats,
   /** Leave decals automatically from impact()/blood() (default true). */
   autoDecals: true,

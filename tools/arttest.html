@@ -23,7 +23,9 @@
 //   direct=1    paint the static layer straight to the screen every frame (no chunk canvases)
 //   fog=1       rough dusk/vision overlay (the real one lives in render.js)
 //   door=open   vault door opened (charAt returns '+')
-//   check=1     seam test: whole-map paint vs chunked paints must be pixel-identical  → window.__seam
+//   check=1     seam test → window.__seam: (1) op-level: a recording ctx proves every chunk paint issues
+//               exactly the whole-map paint's ops that can touch it, in the same order; (2) pixels:
+//               whole-map vs chunk canvases / repeated calls (tolerates Chrome's clip AA noise)
 //   bench=1     time paintTiles → window.__bench          hud=0   hide this panel
 // Drag to pan, wheel / pinch to zoom.
 import { paintTiles, drawActor, drawCorpse, drawContainer, drawGroundItem, drawSwitch, drawExtract, drawWater } from '../js/render/sprites.js';
@@ -266,10 +268,10 @@ function frame(now) {
 
 // ---------------------------------------------------------------- seam check / bench
 function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-// Chrome/Skia rasterises an anti-aliased path slightly differently when a clip cuts through its
-// bounds (measured: up to ~25/255 on edge pixels of the whole shape), so props that overhang a
-// chunk edge can never be bit-identical. "pixels" counts any channel diff > 2, "visible" counts
-// diffs > 48 — a missing or doubled overhang shows up there; AA noise does not.
+// Chrome/Skia rasterises an anti-aliased path slightly differently when the clip or the canvas edge
+// cuts through it (measured: up to ~25/255 on curved edges, ~57 on near-horizontal rotated edges),
+// so props that overhang a chunk edge are never bit-identical. "pixels" counts any channel diff > 2,
+// "visible" counts diffs > 64. The op-level check below is the exact test.
 function diff(a, b) {
   const A = a.getContext('2d').getImageData(0, 0, a.width, a.height).data, B = b.getContext('2d').getImageData(0, 0, b.width, b.height).data;
   let n = 0, vis = 0, mx = 0;
@@ -277,12 +279,88 @@ function diff(a, b) {
     const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]), Math.abs(A[i + 3] - B[i + 3]));
     if (d > mx) mx = d;
     if (d > 2) n++;
-    if (d > 48) vis++;
+    if (d > 64) vis++;
   }
   return { pixels: n, visible: vis, max: mx };
 }
+// recording 2D context: world-space bbox + signature of every drawing op (paintTiles' own outer
+// clip is ignored; inner clips narrow the bbox)
+function recorder() {
+  const ops = [], stack = [];
+  let m = [1, 0, 0, 1, 0, 0], clip = null, depth = 0, outer = false, path = [], pb = null;
+  const st = { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, globalCompositeOperation: 'source-over', lineCap: 'butt', lineJoin: 'miter', dash: '' };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const T2 = (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+  const grow = (b) => { if (!pb) pb = b.slice(); else { pb[0] = Math.min(pb[0], b[0]); pb[1] = Math.min(pb[1], b[1]); pb[2] = Math.max(pb[2], b[2]); pb[3] = Math.max(pb[3], b[3]); } };
+  const pt = (x, y) => { const [X, Y] = T2(x, y); path.push(r2(X), r2(Y)); grow([X, Y, X, Y]); };
+  const ell = (x, y, rx, ry, rot) => {
+    const c = Math.cos(rot), s = Math.sin(rot), a00 = (m[0] * c + m[2] * s) * rx, a01 = (-m[0] * s + m[2] * c) * ry, a10 = (m[1] * c + m[3] * s) * rx, a11 = (-m[1] * s + m[3] * c) * ry;
+    const hx = Math.hypot(a00, a01), hy = Math.hypot(a10, a11), [X, Y] = T2(x, y);
+    grow([X - hx, Y - hy, X + hx, Y + hy]); path.push(r2(X), r2(Y), '|');
+  };
+  const sc = () => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  const emit = (kind, b, extra) => {
+    if (!b) return;
+    b = b.slice();
+    if (clip) { b[0] = Math.max(b[0], clip[0]); b[1] = Math.max(b[1], clip[1]); b[2] = Math.min(b[2], clip[2]); b[3] = Math.min(b[3], clip[3]); if (b[0] >= b[2] || b[1] >= b[3]) return; }
+    const style = kind[0] === 's' ? st.strokeStyle + '/' + st.lineWidth + '/' + st.lineCap + '/' + st.lineJoin + '/' + st.dash : st.fillStyle;
+    ops.push({ b, sig: kind + ':' + style + ':' + st.globalAlpha + ':' + st.globalCompositeOperation + ':' + extra });
+  };
+  const g = {
+    canvas: { width: 1, height: 1 }, ops,
+    save() { stack.push([m.slice(), Object.assign({}, st), clip]); depth++; },
+    restore() { const s2 = stack.pop(); if (s2) { m = s2[0]; Object.assign(st, s2[1]); clip = s2[2]; } depth--; },
+    setTransform(a, b, c, d, e, f) { m = [a, b, c, d, e, f]; },
+    resetTransform() { m = [1, 0, 0, 1, 0, 0]; },
+    transform(a, b, c, d, e, f) { m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]; },
+    translate(x, y) { m[4] += m[0] * x + m[2] * y; m[5] += m[1] * x + m[3] * y; },
+    scale(x, y) { m[0] *= x; m[1] *= x; m[2] *= y; m[3] *= y; },
+    rotate(a) { const c = Math.cos(a), s = Math.sin(a); m = [m[0] * c + m[2] * s, m[1] * c + m[3] * s, -m[0] * s + m[2] * c, -m[1] * s + m[3] * c, m[4], m[5]]; },
+    beginPath() { path = []; pb = null; }, closePath() { path.push('z'); },
+    moveTo(x, y) { pt(x, y); path.push('m'); }, lineTo(x, y) { pt(x, y); },
+    quadraticCurveTo(a, b, x, y) { pt(a, b); pt(x, y); }, bezierCurveTo(a, b, c, d, x, y) { pt(a, b); pt(c, d); pt(x, y); },
+    arcTo(x1, y1, x2, y2) { pt(x1, y1); pt(x2, y2); },
+    rect(x, y, w, h) { pt(x, y); pt(x + w, y); pt(x, y + h); pt(x + w, y + h); path.push('r'); },
+    arc(x, y, r, a0, a1) { ell(x, y, Math.abs(r), Math.abs(r), 0); path.push(r2(a0), r2(a1)); },
+    ellipse(x, y, rx, ry, rot, a0, a1) { ell(x, y, Math.abs(rx), Math.abs(ry), rot); path.push(r2(rx), r2(ry), r2(rot), r2(a0), r2(a1)); },
+    fill() { emit('fill', pb, path.join(',')); },
+    stroke() { if (pb) { const e = st.lineWidth * sc() * (st.lineJoin === 'miter' ? 5 : 0.5); emit('stroke', [pb[0] - e, pb[1] - e, pb[2] + e, pb[3] + e], path.join(',')); } },
+    clip() { if (depth === 1 && !outer) { outer = true; return; } if (pb) clip = clip ? [Math.max(clip[0], pb[0]), Math.max(clip[1], pb[1]), Math.min(clip[2], pb[2]), Math.min(clip[3], pb[3])] : pb.slice(); },
+    fillRect(x, y, w, h) {
+      const p = [T2(x, y), T2(x + w, y), T2(x, y + h), T2(x + w, y + h)];
+      const b = [Math.min(...p.map((q) => q[0])), Math.min(...p.map((q) => q[1])), Math.max(...p.map((q) => q[0])), Math.max(...p.map((q) => q[1]))];
+      if (b[0] < b[2] && b[1] < b[3]) emit('fillRect', b, p.map((q) => r2(q[0]) + ' ' + r2(q[1])).join(','));
+    },
+    strokeRect(x, y, w, h) {
+      const p0 = T2(x, y), p1 = T2(x + w, y + h), e = st.lineWidth * sc() * 0.5;
+      emit('strokeRect', [Math.min(p0[0], p1[0]) - e, Math.min(p0[1], p1[1]) - e, Math.max(p0[0], p1[0]) + e, Math.max(p0[1], p1[1]) + e], [p0, p1].join(','));
+    },
+    clearRect() {}, setLineDash(d) { st.dash = (d || []).join(' '); }, getLineDash() { return []; },
+    createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; },
+  };
+  for (const k of Object.keys(st)) if (k !== 'dash') Object.defineProperty(g, k, { get: () => st[k], set: (v) => { st[k] = v; } });
+  return g;
+}
+function opCheck(sizes) {
+  const full = recorder();
+  paintTiles(full, map, 0, 0, MW, MH);
+  let n = 0, bad = 0, first = '';
+  for (const [cw, chh] of sizes) for (let y = 0; y < MH; y += chh) for (let x = 0; x < MW; x += cw) {
+    const w = Math.min(cw, MW - x), h = Math.min(chh, MH - y), R = [x * T, y * T, (x + w) * T, (y + h) * T];
+    const hit = (o) => o.b[0] < R[2] && o.b[2] > R[0] && o.b[1] < R[3] && o.b[3] > R[1];
+    const rc = recorder();
+    paintTiles(rc, map, x, y, w, h);
+    const a = full.ops.filter(hit), b = rc.ops.filter(hit);
+    let i = 0;
+    while (i < a.length && i < b.length && a[i].sig === b[i].sig) i++;
+    n++;
+    if (i < a.length || i < b.length) { bad++; if (!first) first = `chunk ${cw}x${chh}@${x},${y} op ${i}: ${(a[i] || b[i]).sig.slice(0, 60)}`; }
+  }
+  return { chunks: n, bad, ops: full.ops.length, first };
+}
 function seamCheck() {
   const out = {};
+  const oc = opCheck(MW * MH > 4000 ? [[16, 16], [7, 5]] : [[7, 5], [3, 4], [1, 1]]);
   for (const S of MW * MH > 4000 ? [1] : [1, 2]) {
     const w = MW * T * S, h = MH * T * S;
     const full = canvasOf(w, h), fg = full.getContext('2d');
@@ -305,8 +383,10 @@ function seamCheck() {
   }
   const vals = Object.values(out);
   const exact = vals.every((o) => !o.chunkCanvases.pixels && !o.sameCanvas.pixels);
-  out.ok = vals.every((o) => !o.chunkCanvases.visible && !o.sameCanvas.visible);
-  out.summary = (exact ? 'identical ' : out.ok ? 'OK (AA noise only) ' : 'VISIBLE SEAMS ') + JSON.stringify(Object.fromEntries(Object.entries(out).filter(([k]) => k[0] === 'S')));
+  out.ops = oc;
+  out.ok = !oc.bad && vals.every((o) => !o.chunkCanvases.visible && !o.sameCanvas.visible);
+  out.summary = (out.ok ? 'OK' : 'SEAMS') + ` · ops: ${oc.chunks - oc.bad}/${oc.chunks} chunks identical (${oc.ops} ops)${oc.first ? ' first diff ' + oc.first : ''}`
+    + ` · pixels ${exact ? 'identical' : '(AA noise > 2: counted)'} ` + JSON.stringify(Object.fromEntries(Object.entries(out).filter(([k]) => k[0] === 'S')));
   return out;
 }
 /** Debug helper: tiles whose pixels differ between a whole-map paint and a chunked paint. */

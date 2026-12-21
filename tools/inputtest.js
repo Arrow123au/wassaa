@@ -100,7 +100,7 @@ function refreshPanel() {
 }
 refreshPanel();
 
-// ------------------------------------------------------------------ readout (centre, never interactive)
+// ------------------------------------------------------------------ readout (never interactive; placed by placeFurniture)
 const readout = css(document.createElement('pre'), {
   position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', margin: '0', padding: '8px 10px',
   font: '500 11px/1.45 ui-monospace, "DejaVu Sans Mono", monospace', color: 'rgba(232,228,216,.86)',
@@ -132,16 +132,60 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+/**
+ * HUD regions the controls must avoid, in root px. Landscape: the strips from the input brief. Portrait: a 300 px
+ * top-centre strip cannot sit beside the corner buttons below ~424 px width, so the suggested adaptation (reported
+ * to the HUD agent) is: status block between the corner buttons, timer/compass strip under the corner buttons,
+ * weapon strip at the bottom. tests/input.e2e.mjs checks the same rectangles.
+ */
 function reserved() {
-  // HUD regions the controls must avoid (spec section: input brief), in root px
   const L = Input.getLayout();
   const pz = L.buttons.pause;
   const x0 = pz.x + pz.r + 8;
+  if (!L.portrait) {
+    return [
+      ['時計/方位', W / 2 - 150, 0, 300, 70],
+      ['体力/状態', x0, 0, 230, 80],
+      ['武器/弾薬', W / 2 - 140, H - 64, 280, 64],
+    ];
+  }
+  const inv = L.buttons.inventory, mp = L.buttons.map;
+  const xr = Math.min(inv.x - inv.r, mp.x - mp.r) - 8;
+  const top2 = Math.max(80, inv.y + inv.r, mp.y + mp.r) + 8;
+  const tw = Math.min(300, W - 20);
   return [
-    ['時計/方位', W / 2 - 150, 0, 300, 70],
-    ['体力/状態', x0, 0, 230, 80],
+    ['体力/状態', x0, 0, Math.min(230, xr - x0), 80],
+    ['時計/方位', W / 2 - tw / 2, top2, tw, 70],
     ['武器/弾薬', W / 2 - 140, H - 64, 280, 64],
   ];
+}
+
+// Test-page furniture (panel, readout, dummy player) is moved out of the controls' way when the layout changes.
+let furnKey = '', playerY = 0;
+function placeFurniture(L) {
+  const key = W + 'x' + H + ':' + L.portrait + ':' + L.scale.toFixed(3) + ':' + L.leftHanded + ':' + panel.style.display;
+  if (key === furnKey) return;
+  furnKey = key;
+  if (!L.portrait) {
+    css(panel, { top: 'calc(env(safe-area-inset-top, 0px) + 6px)' });
+    // readout just under the top-centre HUD strip, clear of the thumb clusters; player below it
+    css(readout, { top: 'calc(env(safe-area-inset-top, 0px) + 78px)', transform: 'translate(-50%,0)', fontSize: W < 800 ? '10px' : '11px' });
+    playerY = Math.max(H / 2, 78 + readout.offsetHeight + 28);
+    return;
+  }
+  // portrait: panel under the corner buttons, readout under the panel, player between readout and thumb cluster
+  const inv = L.buttons.inventory, mp = L.buttons.map;
+  const top2 = Math.round(Math.max(80, inv.y + inv.r, mp.y + mp.r) + 8);
+  css(panel, { top: top2 + 'px' });
+  const ph = panel.style.display === 'none' ? 0 : panel.offsetHeight + 6;
+  css(readout, { top: (top2 + ph) + 'px', transform: 'translate(-50%,0)', fontSize: W < 380 ? '9px' : '10px' });
+  let cluster = Math.min(L.hints.move.y - L.hints.move.r, L.hints.aim.y - L.hints.aim.r);
+  for (const k of ['reload', 'swap', 'heal', 'interact', 'sprint', 'sneak']) {
+    const b = L.buttons[k];
+    if (b.visible) cluster = Math.min(cluster, b.y - b.r);
+  }
+  const rb = top2 + ph + readout.offsetHeight;
+  playerY = cluster - rb > 40 ? (rb + cluster) / 2 : H * 0.4;
 }
 
 function draw() {
@@ -173,7 +217,7 @@ function draw() {
   }
   // player
   const st = Input.state;
-  const cx = W / 2, cy = H / 2 + (L.portrait ? -H * 0.1 : 0);
+  const cx = W / 2, cy = playerY || H / 2;
   let aim = null;
   if (st.mouse.active && !st.touch) aim = Math.atan2(st.mouse.y - cy, st.mouse.x - cx);
   else if (st.aimActive) aim = Math.atan2(st.aim.y, st.aim.x);
@@ -204,8 +248,8 @@ function text() {
   return [
     'move  x ' + f2(st.move.x) + ' y ' + f2(st.move.y) + '  |' + st.moveMag.toFixed(2) + '|  sprint ' + dot(st.sprint) + ' sneak ' + dot(st.sneak),
     'aim   x ' + f2(st.aim.x) + ' y ' + f2(st.aim.y) + '  |' + st.aimMag.toFixed(2) + '|  active ' + dot(st.aimActive) + ' fire ' + dot(st.fire) + ' edges ' + T.edgeCount,
-    'mouse ' + Math.round(st.mouse.x) + ',' + Math.round(st.mouse.y) + ' ' + dot(st.mouse.active) + '   touch ' + dot(st.touch),
-    'layout ' + L.w + 'x' + L.h + (L.portrait ? ' portrait' : ' landscape') + ' s ' + L.scale.toFixed(2) + (L.leftHanded ? ' left' : ''),
+    'mouse ' + Math.round(st.mouse.x) + ',' + Math.round(st.mouse.y) + ' ' + dot(st.mouse.active) + '  touch ' + dot(st.touch) +
+      '  ' + L.w + 'x' + L.h + (L.portrait ? ' portrait' : ' landscape') + ' s' + L.scale.toFixed(2) + (L.leftHanded ? ' left' : ''),
     'log   ' + (recent || '-'),
     'count ' + (counts || '-'),
   ].join('\n');
@@ -245,5 +289,6 @@ function frame(now) {
   draw();
   const t = text();
   if (t !== lastText) { lastText = t; readout.textContent = t; }
+  placeFurniture(Input.getLayout());   // after the readout has its text (its height is measured)
 }
 requestAnimationFrame((now) => { last = now; T.ready = true; frame(now); });

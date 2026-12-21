@@ -1579,7 +1579,9 @@ function installGestureHooks() {
   const kick = () => {
     if (_eng && _eng.ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) Audio.unlock();
   };
-  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'keydown', 'click']) {
+  // Only activation-granting events (brief §5): a touch pointerdown is not one, and resuming there just
+  // fails with a console warning on every first tap. mousedown already covers mouse presses.
+  for (const ev of ['pointerup', 'touchend', 'mousedown', 'keydown', 'click']) {
     window.addEventListener(ev, kick, { capture: true, passive: true });
   }
   if (typeof document === 'undefined') return;

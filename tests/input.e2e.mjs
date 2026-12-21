@@ -98,9 +98,21 @@ async function layoutProblems(page, hudRegions) {
       const h = L.hints[k];
       if (h.x - h.r < 0 || h.y - h.r < 0 || h.x + h.r > W || h.y + h.r > H) out.push(k + ' hint off-screen');
     }
-    if (hudRegions && !L.portrait) {
+    if (hudRegions) {
       const pz = L.buttons.pause;
-      const regs = [['top-centre', W / 2 - 150, 0, 300, 70], ['top-left', pz.x + pz.r + 8, 0, 230, 80], ['bottom-centre', W / 2 - 140, H - 64, 280, 64]];
+      let regs;
+      if (!L.portrait) {
+        regs = [['top-centre', W / 2 - 150, 0, 300, 70], ['top-left', pz.x + pz.r + 8, 0, 230, 80], ['bottom-centre', W / 2 - 140, H - 64, 280, 64]];
+      } else {
+        // portrait adaptation (see tools/inputtest.js reserved()): status block between the corner buttons,
+        // timer/compass strip under them (checked at default-ish scales), weapon strip at the bottom
+        const inv = L.buttons.inventory, mp = L.buttons.map;
+        const x0 = pz.x + pz.r + 8, xr = Math.min(inv.x - inv.r, mp.x - mp.r) - 8;
+        const top2 = Math.max(80, inv.y + inv.r, mp.y + mp.r) + 8, tw = Math.min(300, W - 20);
+        if (xr - x0 < 200) out.push('portrait status band only ' + (xr - x0).toFixed(0) + 'px');
+        regs = [['status', x0, 0, Math.min(230, xr - x0), 80], ['bottom-centre', W / 2 - 140, H - 64, 280, 64]];
+        if (L.scale <= 1.05) regs.push(['timer strip', W / 2 - tw / 2, top2, tw, 70]);
+      }
       for (const [k, b] of B) {
         for (const [rn, rx, ry, rw, rh] of regs) {
           const cx = Math.max(rx, Math.min(b.x, rx + rw)), cy = Math.max(ry, Math.min(b.y, ry + rh));
@@ -447,8 +459,9 @@ try {
     await frames(page);
 
     // ---- device switching: parked/synthetic mouse moves keep touch mode, real travel switches, touch returns
-    await page.mouse.move(400, 200);
-    await page.mouse.move(401, 201);
+    // (jitter around the parked cursor, which is at 0,0: Chromium may already have sent a synthetic move there)
+    await page.mouse.move(1, 1);
+    await page.mouse.move(2, 1);
     await frames(page, 2);
     s = await st(page);
     const stillTouch = s.touch;
@@ -590,7 +603,7 @@ try {
         }
       }
     }
-    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD clear (landscape)`, bad.length === 0, bad.slice(0, 6).join(' | '));
+    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD regions clear`, bad.length === 0, bad.slice(0, 6).join(' | '));
     await ctx.close();
   }
 
@@ -600,8 +613,8 @@ try {
     const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1');
     const cdp = await ctx.newCDPSession(page);
     const tp = touchpad(cdp);
-    const pl = await layoutProblems(page, false);
-    check('portrait layout: all buttons on-screen, none overlapping', pl.length === 0, pl.join('; '));
+    const pl = await layoutProblems(page, true);
+    check('portrait layout: all buttons on-screen, none overlapping, HUD bands clear', pl.length === 0, pl.join('; '));
     const dm = await domMatchesLayout(page);
     check('portrait: DOM rects match getLayout()', dm.length === 0, dm.join(','));
     const P = await tt(page, () => { const L = __tt.Input.getLayout(); return { L, rects: __tt.buttonRects() }; });
@@ -776,6 +789,21 @@ try {
     const dc = await tt(page, () => __tt.counts);
     check('enable(false): M/Tab still register, R and W do not', dc.map === 1 && dc.inventory === 1 && !dc.reload && s.moveMag === 0, JSON.stringify(dc));
     await page.evaluate(() => __tt.Input.enable(true));
+    // root hidden (the game shows another screen): keys are left to the page, menus keep Tab / Space
+    await page.evaluate(() => {
+      document.getElementById('root').style.display = 'none';
+      for (const id of ['tb1', 'tb2']) { const b = document.createElement('button'); b.id = id; b.textContent = id; document.body.appendChild(b); }
+      document.getElementById('tb1').focus();
+    });
+    await tt(page, () => __tt.reset());
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('KeyR');
+    await page.keyboard.press('KeyM');
+    await frames(page, 2);
+    const hid = await tt(page, () => ({ focus: document.activeElement && document.activeElement.id, n: Object.keys(__tt.counts).length }));
+    await page.evaluate(() => { document.getElementById('root').style.display = ''; for (const id of ['tb1', 'tb2']) document.getElementById(id).remove(); });
+    await frames(page, 3);
+    check('root hidden (other screen): keys ignored, Tab moves focus normally', hid.focus === 'tb2' && hid.n === 0, JSON.stringify(hid));
     // showOnDesktop
     await page.evaluate(() => __tt.Input.setLayout({ showOnDesktop: true }));
     await frames(page, 2);

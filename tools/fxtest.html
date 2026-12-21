@@ -41,6 +41,10 @@
 //   ?demo=0      start with the auto-demo off          ?t=2.4   deterministic freeze at t seconds (for screenshots)
 //   ?bench=1     run the 5 s heavy-fire benchmark       ?q=low|med|high   quality      ?seed=N
 //   ?lights=0    hide the FX.lights preview             ?dark=1  darkness overlay (lights cut through)
+//   ?view=520    game camera: zoom so the canvas' short side shows N world px (SPEC: ~520, zoom 0.5–1.5)
+//   ?bake=0      draw every decal individually (FX.bakeDecals = false) to compare with the chunk cache
+//   ?clip=1      perf probe: FX draws into a 1×1 clip (same canvas calls, ~no rasterisation) — approximates the
+//                main-thread cost on a GPU-rasterised phone canvas; the effects are invisible in this mode
 // window.__fxbench() → Promise<{avgMs,p95Ms,maxMs,...}> runs the benchmark (3 automatic weapons, 5 s).
 import { FX } from '../js/render/fx.js';
 import { makeRng, TAU, clamp } from '../js/core/util.js';
@@ -52,8 +56,11 @@ let demoOn = qs.get('demo') !== '0';
 let lightsOn = qs.get('lights') !== '0';
 let darkOn = qs.get('dark') === '1';
 let quality = ['low', 'med', 'high'].includes(qs.get('q')) ? qs.get('q') : 'high';
+const VIEW = Number(qs.get('view')) || 0;
+const CLIP = qs.get('clip') === '1';
 FX.setQuality(quality);
 FX.seed(SEED);
+if (qs.get('bake') === '0') FX.bakeDecals = false;
 const rng = makeRng(SEED);
 const rr = (a, b) => a + (b - a) * rng();
 
@@ -67,6 +74,7 @@ function resize() {
   VW = window.innerWidth; VH = window.innerHeight;
   cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
   zoom = Math.min(VW / WW, (VH - 8) / WH);
+  if (VIEW > 0) zoom = clamp(Math.min(VW, VH) / VIEW, 0.5, 1.5); // emulate the game's camera scale
 }
 window.addEventListener('resize', resize);
 resize();
@@ -388,6 +396,7 @@ function render(dt, doUpdate) {
   ctx.fillStyle = '#0b1110'; ctx.fillRect(0, 0, cv.width, cv.height);
   worldTransform();
   ctx.drawImage(bg, 0, 0, WW, WH);
+  if (CLIP) { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 1, 1); ctx.clip(); }
   const t2 = performance.now();
   FX.drawGround(ctx);
   const t3 = performance.now();
@@ -395,6 +404,7 @@ function render(dt, doUpdate) {
   const t4 = performance.now();
   FX.drawAir(ctx);
   const t5 = performance.now();
+  if (CLIP) ctx.restore();
   if (darkOn) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(3,7,7,0.6)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
   if (lightsOn) drawLightsPreview();
   if (bench && mode === 'bench') { bench.upd += t1 - t0; bench.gnd += t3 - t2; bench.air += t5 - t4; }
@@ -505,7 +515,7 @@ function gallery() {
   const L = (x, y, t) => labels.push([x, y, t]);
   const step = (sec) => { for (let t = 0; t < sec - 1e-6; t += 1 / 60) FX.update(Math.min(1 / 60, sec - t)); };
   // row 3: decals + settled casings (need time to grow / settle)
-  const dk = [['blood', 7], ['drip', 2.4], ['pool', 18], ['hole', 3], ['hole_metal', 3], ['hole_wood', 3], ['scuff', 7], ['scorch', 24], ['crack', 6]];
+  const dk = [['blood', 7], ['drip', 2.4], ['pool', 18], ['hole', 3.4], ['hole_metal', 3.4], ['hole_wood', 3.4], ['scuff', 7], ['scorch', 24], ['crack', 6]];
   dk.forEach(([k, sz], i) => { FX.decal(k, 40 + i * 62, 262, k === 'scuff' || k === 'blood' ? 0 : 0.4, sz); L(40 + i * 62, 296, k); });
   for (let k = 0; k < 6; k++) FX.casing(600 + (k % 3) * 8, 250 + (k >> 1) * 4, -Math.PI / 2, k < 2 ? 'pistol' : k < 4 ? 'rifle' : 'shotgun');
   L(620, 296, 'casings');

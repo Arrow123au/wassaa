@@ -7,7 +7,9 @@
 <style>
   :root { --bg0: #0e1514; --bg1: #16211f; --mist: #9fb3ab; --bone: #e8e4d8; --flare: #ff4d3a; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: radial-gradient(120% 90% at 30% 0%, #1a2725 0%, var(--bg0) 60%) fixed; color: var(--bone);
+  html { background: var(--bg0); }
+  html, body { margin: 0; min-height: 100%; color: var(--bone); }
+  body { background: radial-gradient(120% 70% at 30% 0%, #1a2725 0%, var(--bg0) 60%) no-repeat, var(--bg0);
     font: 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
   header { padding: 10px 14px 4px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
   header h1 { margin: 0; font: 800 18px/1 "Arial Narrow", Arial, sans-serif; letter-spacing: .12em; }
