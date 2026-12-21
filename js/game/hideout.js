@@ -155,12 +155,48 @@ export function upgrade(p, id) {
 /** Modules that could be built / upgraded right now (for the tab badge). */
 export function readyUpgrades(p) { return MODULE_IDS.filter((id) => upgradeCheck(p, id).ok); }
 
-/** Item ids the hideout can use now: inputs of unlocked recipes and the next level's cost of every module. */
-export function materialIds(p) {
-  const ids = new Set();
-  for (const r of unlockedRecipes(p)) for (const [id] of r.in) ids.add(id);
-  for (const m of MODULE_IDS) { const L = levelData(m, moduleLevel(p, m) + 1); if (L) for (const [id] of L.items) ids.add(id); }
-  return ids;
+/**
+ * Units of each item the next level of every module still needs (level-gated ones included), summed per item id.
+ * Recipe inputs are not counted: crafting is optional, and the bench's inputs would make every junk item "needed".
+ * @returns {Map<string, number>}
+ */
+export function upgradeNeeds(p) {
+  const need = new Map();
+  for (const m of MODULE_IDS) {
+    const L = levelData(m, moduleLevel(p, m) + 1);
+    if (L) for (const [id, n] of L.items) need.set(id, (need.get(id) || 0) + n);
+  }
+  return need;
+}
+
+/**
+ * Split stash entries offered in a bulk sale (取引 → ガラクタをまとめて売る) into what can go and what to keep so the
+ * next module levels stay payable (upgradeNeeds). Units of an id that stay in the stash anyway (in a stored bag, or not
+ * offered) count first; entries are kept or sold whole.
+ * @param {object} p profile
+ * @param {{ it: object }[]} entries top-level stash entries
+ * @returns {{ sell: object[], keep: object[], kept: [string, number][] }} kept = [itemId, units kept] per id
+ */
+export function reserveForUpgrades(p, entries) {
+  const left = new Map();
+  for (const [id, n] of upgradeNeeds(p)) {
+    let offered = 0;
+    for (const e of entries) if (payable(e.it, id)) offered += e.it.n || 1;
+    const elsewhere = Math.max(0, stashCount(p, id) - offered);
+    if (n > elsewhere) left.set(id, n - elsewhere);
+  }
+  const sell = [], keep = [], kept = new Map();
+  for (const e of entries) {
+    const id = e.it && e.it.id;
+    const want = left.get(id) || 0;
+    if (want > 0 && payable(e.it, id)) {
+      const u = e.it.n || 1;
+      keep.push(e);
+      left.set(id, want - u);
+      kept.set(id, (kept.get(id) || 0) + u);
+    } else sell.push(e);
+  }
+  return { sell, keep, kept: Array.from(kept) };
 }
 
 // ------------------------------------------------------------------ bench

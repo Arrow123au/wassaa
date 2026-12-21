@@ -14,7 +14,7 @@ import { autoPlace, place, countItem, makeGrid, canPlace, findSpace, removeItem,
 import {
   MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, NET_MIN_RAID_TIME, defaultHideout, ensureHideout, moduleLevel, stashCount,
   upgradeCheck, upgrade, craftCheck, craft, unlockedRecipes, netCatch, netEligible, collect, collectAll, trayCap, raidPerks, pouchSize,
-  readyUpgrades, materialIds,
+  readyUpgrades, upgradeNeeds, reserveForUpgrades,
 } from '../js/game/hideout.js';
 import { BROKER } from '../js/data/traders.js';
 import { ITEMS } from '../js/data/items.js';
@@ -183,14 +183,49 @@ test('upgrade pays from the stash only: issued items, partly used meds and the l
   assert.equal(q.stash.items.length, 1, 'the bag itself stays');
 });
 
-test('materialIds: what the hideout can use now (next-level costs + unlocked recipe inputs)', () => {
+test('upgradeNeeds: units the next level of every module needs, summed per item (recipe inputs not counted)', () => {
   const p = runner(1, 0);
-  assert.deepEqual([...materialIds(p)].sort(), ['bandage', 'j_bolts', 'j_wires', 'v_board', 'v_docs']);
-  p.hideout.bench = 1;
-  const m = materialIds(p);
-  assert.ok(m.has('j_tape') && m.has('v_tools') && m.has('j_bolts'), 'bench Lv1 recipes + Lv2 cost');
-  for (const id of MODULE_IDS) p.hideout[id] = 3;
-  assert.deepEqual([...materialIds(p)].sort(), [...new Set(RECIPES.flatMap((r) => r.in.map((e) => e[0])))].sort(), 'all built: only recipe inputs');
+  assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { j_bolts: 2, j_wires: 2, bandage: 3, v_docs: 1, v_board: 1 });
+  p.hideout.bench = 1; p.hideout.net = 1; p.hideout.med = 1; p.hideout.safe = 3;
+  assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { v_tools: 1, j_wires: 3, j_fuel: 1, j_tape: 4, medkit: 2 }, 'tape: 漂着ネット Lv2 + 医務室 Lv2');
+  for (const id of MODULE_IDS) p.hideout[id] = HIDEOUT_MAX;
+  assert.equal(upgradeNeeds(p).size, 0, 'all built: nothing needed (bench recipes do not reserve anything)');
+});
+
+test('reserveForUpgrades: ガラクタをまとめて売る sells the surplus, keeps the next levels\' junk, asks only for the reserve', () => {
+  const p = runner(1, 0);
+  for (const [id, n] of [['j_bolts', 5], ['j_wires', 1], ['j_tape', 3]]) assert.equal(giveItems(p.stash, id, n), 0);
+  const junk = () => p.stash.items.slice();   // the stash holds only junk here
+  const ids = (es) => es.map((e) => e.it.id).sort().join(',');
+  let r = reserveForUpgrades(p, junk());
+  assert.deepEqual(r.kept, [['j_bolts', 2], ['j_wires', 1]], 'bench Lv1 needs 2 bolts, net Lv1 2 wires (only 1 owned)');
+  assert.equal(ids(r.keep), 'j_bolts,j_bolts,j_wires');
+  assert.equal(ids(r.sell), 'j_bolts,j_bolts,j_bolts,j_tape,j_tape,j_tape', 'tape is not needed yet: sold');
+  for (const e of r.sell) removeItem(p.stash, e.it);   // what the button sells
+  r = reserveForUpgrades(p, junk());
+  assert.equal(r.sell.length, 0, 'only the reserve is left: nothing to sell without asking');
+  assert.equal(r.keep.length, 3);
+  assert.deepEqual(r.kept, [['j_bolts', 2], ['j_wires', 1]]);
+  assert.ok(upgradeCheck(p, 'bench').rows.find((x) => x.id === 'j_bolts').ok, 'the kept bolts still pay for 作業台 Lv1');
+
+  // units that stay in the stash anyway (in a stored bag, or not offered) count first
+  const q = runner(1, 0);
+  const bag = newItem('bp_sling');
+  assert.equal(giveItems(bag.g, 'j_wires', 2), 0);
+  assert.ok(autoPlace(q.stash, bag));
+  assert.equal(giveItems(q.stash, 'j_wires', 2), 0);
+  assert.equal(giveItems(q.stash, 'j_bolts', 3), 0);
+  const loose = q.stash.items.filter((e) => e.it.id !== 'bp_sling');
+  r = reserveForUpgrades(q, loose);
+  assert.deepEqual(r.kept, [['j_bolts', 2]], 'the 2 wires in the bag cover net Lv1: loose wires can go');
+  assert.equal(ids(r.sell), 'j_bolts,j_wires,j_wires');
+  r = reserveForUpgrades(q, loose.filter((e) => e.it.id === 'j_bolts').slice(0, 1));
+  assert.equal(r.sell.length, 1, 'bolts not offered still in the stash cover the need');
+
+  // everything built: no reserve at all
+  for (const id of MODULE_IDS) p.hideout[id] = HIDEOUT_MAX;
+  r = reserveForUpgrades(p, junk());
+  assert.deepEqual([r.sell.length, r.keep.length, r.kept.length], [3, 0, 0]);
 });
 
 // ------------------------------------------------------------------ bench

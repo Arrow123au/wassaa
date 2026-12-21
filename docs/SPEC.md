@@ -557,8 +557,12 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
   them to the player at spawn (`maxHp += hpBonus`, `hp = maxHp`, `actor.healMul` scales med use time, `actor.bleedMul`
   bleed damage). HUD, inventory vitals, healing caps and low-HP checks already use `maxHp`. The item card of a med
   shows the real use time (`使用時間 1.5秒（医務室 -25%）`): the raid player's `healMul` in a raid, `raidPerks(p)` in the hub.
-- `materialIds(p)`: item ids the hideout can use right now (inputs of unlocked recipes + the next level's cost items
-  of every module). 取引 → ガラクタを全部売る asks first (… は隠れ家の材料になる。) when the junk includes one.
+- `upgradeNeeds(p)`: units the next level of every module needs, summed per item (level-gated ones included; recipe
+  inputs are not reserved, or every junk item would be). `reserveForUpgrades(p, entries)` splits stash entries offered
+  in a bulk sale into `sell` and `keep` (whole entries) so those units stay; units that stay in the stash anyway (in a
+  stored bag, not offered) count first. 取引 → 売る → ガラクタをまとめて売る (the common junk) sells the surplus in one
+  tap with no dialog and the toast names what stayed (… は隠れ家用に残した); the button shows what a tap sells. Only
+  when nothing but that reserve is left does a tap offer it, and then it asks first (… は隠れ家の強化に必要。).
 - `pouchSize(p)`, `growPouch(p)`: the safe pouch (`p.loadout.pouch`, base `GRIDS.pouch` 2×2) grows in place to the
   金庫 size; items keep their cells; it never shrinks. `emptyLoadout(pouch)` (death), `restoreKit` (first-raid
   protection) and `recoverInterruptedRaid` keep the current pouch; `migrate` grows a smaller one.

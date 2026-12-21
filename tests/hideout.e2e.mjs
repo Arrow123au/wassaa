@@ -1,7 +1,8 @@
 // End-to-end test for the 隠れ家 (hideout) hub tab on emulated phones (portrait 390×844, landscape 844×390 and
 // 667×375): the 7-tab bar fits, modules are built through the real buttons and confirm dialog with a dev-given budget,
 // one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
-// safe pouch lays out in the in-raid inventory and the hub stash. On a desktop viewport a mouse drag of the equipped
+// safe pouch lays out in the in-raid inventory and the hub stash; 取引 → ガラクタをまとめて売る keeps what the next
+// module levels need and asks only when nothing else is left. On a desktop viewport a mouse drag of the equipped
 // rifle and vest onto the 4×3 pouch is refused (raid overlay and hub), and with 医務室 Lv2 the bandage card shows the
 // shortened use time. Pre-installed Playwright Chromium; never runs `playwright install`. Needs ?dev (window.__fog).
 // Usage: node tests/hideout.e2e.mjs [--port=8994] [--shots] [--keep]   (PASS/FAIL per check; exit 1 on failure)
@@ -233,24 +234,51 @@ try {
     await frames(page, 2);
     await shot('8-deploy');
 
-    // ---- 取引 → 売る → ガラクタを全部売る asks first when the junk is 隠れ家 material; cancelling sells nothing
+    // ---- 取引 → 売る → ガラクタをまとめて売る: with 作業台/漂着網/医務室 at Lv1 the next levels need 銅線×3 and
+    // テープ×4. A tap sells the surplus with no dialog and keeps those (the toast says so); once only that reserve is
+    // left, a tap asks first, cancel keeps it, 売る sells it. Start from a known junk set (the net catch may add some).
+    await page.evaluate(() => {
+      const F = window.__fog, J = ['j_bolts', 'j_wires', 'j_tape'];
+      const strip = (g) => { g.items = g.items.filter((e) => !J.includes(e.it.id)); for (const e of g.items) if (e.it.g) strip(e.it.g); };
+      strip(F.G.profile.stash);
+      for (const [id, n] of [['j_bolts', 3], ['j_wires', 4], ['j_tape', 2]]) F.give(id, n);
+    });
     await page.tap('.hub-tab[data-tab="trade"]');
     await page.waitForTimeout(300);
     await page.tap('.hub-pane[data-pane="trade"] [data-act="mode"][data-v="sell"]');
     await page.waitForTimeout(200);
-    const junk0 = await stashCount(page, 'j_bolts') + await stashCount(page, 'j_wires');
+    const junkN = async () => [await stashCount(page, 'j_bolts'), await stashCount(page, 'j_wires'), await stashCount(page, 'j_tape')].join();
+    const credits = () => page.evaluate(() => window.__fog.G.profile.credits);
+    const junkBtn = () => page.evaluate(() => {
+      const b = document.querySelector('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
+      const r = b && b.getBoundingClientRect(), pane = document.querySelector('.hub-pane[data-pane="trade"]').getBoundingClientRect();
+      return b ? { t: b.textContent, v: Number(((b.querySelector('.num') || {}).textContent || '').replace(/\D/g, '')), dis: b.disabled,
+        inside: r.left >= pane.left - 1 && r.right <= pane.right + 1, h: Math.round(r.height) } : null;
+    });
+    const jb0 = await junkBtn();
+    check(D + ' 売る: ガラクタをまとめて売る inside the pane, ≥ 44 px, value of the surplus', !!jb0 && /^ガラクタをまとめて売る/.test(jb0.t) && !jb0.dis && jb0.inside && jb0.h >= 44 && jb0.v > 0, JSON.stringify(jb0));
+    await shot('10-trade-sell');
+    const crA = await credits();
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
-    const ask = await waitFor(page, () => /隠れ家の材料/.test((document.querySelector('#modal.on') || {}).textContent || ''), null, 3000);
-    if (ask) { await page.waitForTimeout(300); await shot('10-selljunk'); await page.tap('#modal.on .btn.ghost'); }
+    const kept = await waitFor(page, () => [...document.querySelectorAll('#toasts .toast')].some((t) => /銅線の束 ×3/.test(t.textContent) && /ダクトテープ ×2/.test(t.textContent) && /隠れ家用に残した/.test(t.textContent)), null, 3000);
+    const modal1 = await page.evaluate(() => !!document.querySelector('#modal.on'));
+    if (opt.shots) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(SHOTS, `hideout-${tag}-10-selljunk-toast.png`) }); }   // toast faded in
+    const crB = await credits(), j1 = await junkN();
+    check(D + ' まとめて売る: no dialog, sells the surplus, keeps 銅線×3 + テープ×2 and the toast names them',
+      kept && !modal1 && j1 === '0,3,2' && crB - crA === jb0.v, JSON.stringify({ kept, modal1, junk: j1, gain: crB - crA, shown: jb0.v }));
+    const jb1 = await junkBtn();
+    await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
+    const ask = await waitFor(page, () => /銅線の束 ×3/.test((document.querySelector('#modal.on') || {}).textContent || '') && /隠れ家の強化に必要/.test(document.querySelector('#modal.on').textContent), null, 3000);
+    if (ask) { await page.waitForTimeout(300); await shot('11-selljunk-ask'); await page.tap('#modal.on .btn.ghost'); }
     await page.waitForTimeout(200);
-    check(D + ' sell-all-junk asks (隠れ家の材料) and cancel keeps the junk', ask && junk0 > 0 && (await stashCount(page, 'j_bolts')) + (await stashCount(page, 'j_wires')) === junk0, 'junk ' + junk0);
-    const crJ = await page.evaluate(() => window.__fog.G.profile.credits);
+    check(D + ' only the reserve left: the tap asks (隠れ家の強化に必要) and cancel keeps it', ask && (await junkN()) === '0,3,2' && (await credits()) === crB, JSON.stringify(jb1));
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
     const ask2 = await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000);
     if (ask2) await page.tap('#modal.on .btn.primary');
     await page.waitForTimeout(250);
-    const crK = await page.evaluate(() => window.__fog.G.profile.credits);
-    check(D + ' …and 売る sells it', ask2 && (await stashCount(page, 'j_bolts')) + (await stashCount(page, 'j_wires')) === 0 && crK > crJ, '+' + (crK - crJ) + ' CR');
+    const crK = await credits();
+    const jb2 = await junkBtn();
+    check(D + ' …and 売る sells it; the button is disabled with no junk left', ask2 && (await junkN()) === '0,0,0' && crK - crB === jb1.v && jb2 && jb2.dis, '+' + (crK - crB) + ' CR');
 
     // ---- a quick deploy-and-extract (< 2 min) brings nothing and the result screen says why
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));

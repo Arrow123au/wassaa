@@ -12,7 +12,7 @@ import {
   SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
   handover, handoverGrids, claimTask, taskDef, hasIssued, levelUpNote,
 } from '../game/profile.js';
-import { materialIds } from '../game/hideout.js';
+import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
 import * as TaskData from '../data/tasks.js';
 import * as ItemData from '../data/items.js';
@@ -470,6 +470,19 @@ function sellRow(e, p) {
 
 function junkEntries(p) { return p.stash.items.filter((e) => isJunk(def(e.it))); }
 
+/**
+ * What one tap on ガラクタをまとめて売る sells: the common junk minus what the next 隠れ家 module levels need
+ * (reserveForUpgrades). When only that reserve is left, the tap offers it and asks first (ask).
+ * @returns {{ list: object[], kept: [string, number][], ask: boolean }}
+ */
+function junkPlan(p) {
+  const junk = junkEntries(p);
+  const r = safe(() => reserveForUpgrades(p, junk), null) || { sell: junk, keep: [], kept: [] };
+  const ask = !r.sell.length && r.keep.length > 0;
+  return { list: ask ? r.keep : r.sell, kept: r.kept, ask };
+}
+const keptText = (kept) => kept.map(([id, n]) => def(id).name + ' ×' + n).join('・');
+
 const Trade = {
   render(el) {
     const p = G.profile;
@@ -486,11 +499,11 @@ const Trade = {
     } else {
       const items = p.stash.items.slice().filter((e) => trade.scat === 'all' || sellCat(def(e.it)) === trade.scat);
       items.sort((a, b) => sellPrice(b.it) - sellPrice(a.it));
-      const junk = junkEntries(p);
+      const junk = junkPlan(p).list;   // what one tap sells (keeps the 隠れ家's next-level materials while there is more)
       let jv = 0;
       for (const e of junk) jv += sellPrice(e.it);
       bar = '<div class="tr-cats" role="group" aria-label="分類">' + SELL_CATS.map(([k, l]) => '<button class="chip-btn' + (trade.scat === k ? ' on' : '') + '" type="button" data-act="scat" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
-        '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '>ガラクタを全部売る' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '') + '</button>';
+        '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '>ガラクタをまとめて売る' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '') + '</button>';
       list = items.map((e) => sellRow(e, p)).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空っぽだ。霧の中で何か拾ってこい。') + '</p>';
     }
     const html = '<div class="tr">' +
@@ -543,23 +556,29 @@ const Trade = {
   },
 };
 
-/** Sell every common junk item in the stash; asks first when some of it is 隠れ家 material. */
+/**
+ * ガラクタをまとめて売る: sells the common junk in one tap but keeps what the next 隠れ家 module levels need (the toast
+ * says what stayed). Only when nothing but that reserve is left does a tap offer it, and then it asks first.
+ */
 async function sellJunk(p, ctx) {
-  let junk = junkEntries(p);
-  if (!junk.length) return;
-  const mats = safe(() => materialIds(p), null) || new Set();
-  const used = Array.from(new Set(junk.filter((e) => mats.has(e.it.id)).map((e) => def(e.it).name)));
-  if (used.length) {
+  let plan = junkPlan(p);
+  if (!plan.list.length) return;
+  if (plan.ask) {
     let v = 0;
-    for (const e of junk) v += sellPrice(e.it);
+    for (const e of plan.list) v += sellPrice(e.it);
     App.sfx('ui_click');
-    const ok = await App.confirm('ガラクタ ' + junk.length + '点を ' + fmt(v) + ' CR で売りますか？\n' + used.join('・') + ' は隠れ家の材料になる。', '売る', 'やめる');
+    const ok = await App.confirm('ガラクタ ' + plan.list.length + '点を ' + fmt(v) + ' CR で売りますか？\n' + keptText(plan.kept) + ' は隠れ家の強化に必要。', '売る', 'やめる');
     if (!ok || G.profile !== p) return;
-    junk = junkEntries(p);   // the stash may have changed while the dialog was open
+    plan = { list: junkEntries(p), kept: [], ask: true };   // the stash may have changed while the dialog was open
   }
   let total = 0, count = 0;
-  for (const e of junk) { const r = safe(() => sell(p, e.it, p.stash), { ok: false }); if (r.ok) { total += r.price || 0; count++; } }
-  if (count) { App.sfx('ui_sell'); App.save(); App.toast('ガラクタ ' + count + '点を ' + fmt(total) + ' CR で売却', 'good'); say('sell'); }
+  for (const e of plan.list) { const r = safe(() => sell(p, e.it, p.stash), { ok: false }); if (r.ok) { total += r.price || 0; count++; } }
+  if (count) {
+    App.sfx('ui_sell');
+    App.save();
+    App.toast('ガラクタ ' + count + '点を ' + fmt(total) + ' CR で売却' + (plan.kept.length ? '。' + keptText(plan.kept) + ' は隠れ家用に残した' : ''), 'good');
+    say('sell');
+  }
   ctx.header(); ctx.rerender();
 }
 
