@@ -232,6 +232,25 @@ try {
     await frames(page, 2);
     await shot('8-deploy');
 
+    // ---- 取引 → 売る → ガラクタを全部売る asks first when the junk is 隠れ家 material; cancelling sells nothing
+    await page.tap('.hub-tab[data-tab="trade"]');
+    await page.waitForTimeout(300);
+    await page.tap('.hub-pane[data-pane="trade"] [data-act="mode"][data-v="sell"]');
+    await page.waitForTimeout(200);
+    const junk0 = await stashCount(page, 'j_bolts') + await stashCount(page, 'j_wires');
+    await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
+    const ask = await waitFor(page, () => /隠れ家の材料/.test((document.querySelector('#modal.on') || {}).textContent || ''), null, 3000);
+    if (ask) { await page.waitForTimeout(300); await shot('10-selljunk'); await page.tap('#modal.on .btn.ghost'); }
+    await page.waitForTimeout(200);
+    check(D + ' sell-all-junk asks (隠れ家の材料) and cancel keeps the junk', ask && junk0 > 0 && (await stashCount(page, 'j_bolts')) + (await stashCount(page, 'j_wires')) === junk0, 'junk ' + junk0);
+    const crJ = await page.evaluate(() => window.__fog.G.profile.credits);
+    await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
+    const ask2 = await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000);
+    if (ask2) await page.tap('#modal.on .btn.primary');
+    await page.waitForTimeout(250);
+    const crK = await page.evaluate(() => window.__fog.G.profile.credits);
+    check(D + ' …and 売る sells it', ask2 && (await stashCount(page, 'j_bolts')) + (await stashCount(page, 'j_wires')) === 0 && crK > crJ, '+' + (crK - crJ) + ' CR');
+
     // ---- a quick deploy-and-extract (< 2 min) brings nothing and the result screen says why
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
     if (await waitFor(page, () => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid)) {

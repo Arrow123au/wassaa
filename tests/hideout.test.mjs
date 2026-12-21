@@ -14,7 +14,7 @@ import { autoPlace, place, countItem, makeGrid } from '../js/game/inventory.js';
 import {
   MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, NET_MIN_RAID_TIME, defaultHideout, ensureHideout, moduleLevel, stashCount,
   upgradeCheck, upgrade, craftCheck, craft, unlockedRecipes, netCatch, netEligible, collect, collectAll, trayCap, raidPerks, pouchSize,
-  readyUpgrades,
+  readyUpgrades, materialIds,
 } from '../js/game/hideout.js';
 import { BROKER } from '../js/data/traders.js';
 import { ITEMS } from '../js/data/items.js';
@@ -181,6 +181,16 @@ test('upgrade pays from the stash only: issued items, partly used meds and the l
   assert.ok(upgrade(q, 'bench').ok);
   assert.equal(countItem([q.stash], 'j_bolts'), 0);
   assert.equal(q.stash.items.length, 1, 'the bag itself stays');
+});
+
+test('materialIds: what the hideout can use now (next-level costs + unlocked recipe inputs)', () => {
+  const p = runner(1, 0);
+  assert.deepEqual([...materialIds(p)].sort(), ['bandage', 'j_bolts', 'j_wires', 'v_board', 'v_docs']);
+  p.hideout.bench = 1;
+  const m = materialIds(p);
+  assert.ok(m.has('j_tape') && m.has('v_tools') && m.has('j_bolts'), 'bench Lv1 recipes + Lv2 cost');
+  for (const id of MODULE_IDS) p.hideout[id] = 3;
+  assert.deepEqual([...materialIds(p)].sort(), [...new Set(RECIPES.flatMap((r) => r.in.map((e) => e[0])))].sort(), 'all built: only recipe inputs');
 });
 
 // ------------------------------------------------------------------ bench

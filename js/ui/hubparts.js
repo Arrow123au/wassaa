@@ -12,6 +12,7 @@ import {
   SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
   handover, handoverGrids, claimTask, taskDef, hasIssued, levelUpNote,
 } from '../game/profile.js';
+import { materialIds } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
 import * as TaskData from '../data/tasks.js';
 import * as ItemData from '../data/items.js';
@@ -537,17 +538,30 @@ const Trade = {
         return;
       }
       case 'sell': sellOne(p, btn.dataset.u, ctx); return;
-      case 'selljunk': {
-        const junk = junkEntries(p);
-        if (!junk.length) return;
-        let total = 0, count = 0;
-        for (const e of junk) { const r = safe(() => sell(p, e.it, p.stash), { ok: false }); if (r.ok) { total += r.price || 0; count++; } }
-        if (count) { App.sfx('ui_sell'); App.save(); App.toast('ガラクタ ' + count + '点を ' + fmt(total) + ' CR で売却', 'good'); say('sell'); }
-        ctx.header(); ctx.rerender();
-      }
+      case 'selljunk': sellJunk(p, ctx);
     }
   },
 };
+
+/** Sell every common junk item in the stash; asks first when some of it is 隠れ家 material. */
+async function sellJunk(p, ctx) {
+  let junk = junkEntries(p);
+  if (!junk.length) return;
+  const mats = safe(() => materialIds(p), null) || new Set();
+  const used = Array.from(new Set(junk.filter((e) => mats.has(e.it.id)).map((e) => def(e.it).name)));
+  if (used.length) {
+    let v = 0;
+    for (const e of junk) v += sellPrice(e.it);
+    App.sfx('ui_click');
+    const ok = await App.confirm('ガラクタ ' + junk.length + '点を ' + fmt(v) + ' CR で売りますか？\n' + used.join('・') + ' は隠れ家の材料になる。', '売る', 'やめる');
+    if (!ok || G.profile !== p) return;
+    junk = junkEntries(p);   // the stash may have changed while the dialog was open
+  }
+  let total = 0, count = 0;
+  for (const e of junk) { const r = safe(() => sell(p, e.it, p.stash), { ok: false }); if (r.ok) { total += r.price || 0; count++; } }
+  if (count) { App.sfx('ui_sell'); App.save(); App.toast('ガラクタ ' + count + '点を ' + fmt(total) + ' CR で売却', 'good'); say('sell'); }
+  ctx.header(); ctx.rerender();
+}
 
 async function sellOne(p, u, ctx) {
   const e = p.stash.items.find((x) => x.it.u === u);

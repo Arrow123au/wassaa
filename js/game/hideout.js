@@ -155,6 +155,14 @@ export function upgrade(p, id) {
 /** Modules that could be built / upgraded right now (for the tab badge). */
 export function readyUpgrades(p) { return MODULE_IDS.filter((id) => upgradeCheck(p, id).ok); }
 
+/** Item ids the hideout can use now: inputs of unlocked recipes and the next level's cost of every module. */
+export function materialIds(p) {
+  const ids = new Set();
+  for (const r of unlockedRecipes(p)) for (const [id] of r.in) ids.add(id);
+  for (const m of MODULE_IDS) { const L = levelData(m, moduleLevel(p, m) + 1); if (L) for (const [id] of L.items) ids.add(id); }
+  return ids;
+}
+
 // ------------------------------------------------------------------ bench
 export function recipe(id) { return RECIPES.find((r) => r.id === id) || null; }
 
