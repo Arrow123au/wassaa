@@ -28,7 +28,7 @@ const C = {
   gun: '#434b4d', gunD: '#30373a', poly: '#2d3131', steel: '#8b9493', steelL: '#bcc3bf', steelD: '#5f6868',
   olive: '#5e6545', oliveD: '#464c36', ranger: '#4d5848', tan: '#aa976d', coyote: '#8c7655', khaki: '#918563',
   brass: '#bf9343', copper: '#b8693f', bone: '#e4ddcc', paper: '#ddd5bf', manila: '#c7a76a', kraft: '#9f7d52',
-  medred: '#bf3d2e', flare: '#ff4d3a', gold: '#d6a63a', goldL: '#f0cf72', wood: '#76492d', leather: '#6f4631',
+  medred: '#bf3d2e', medteal: '#238474', flare: '#ff4d3a', gold: '#d6a63a', goldL: '#f0cf72', wood: '#76492d', leather: '#6f4631',
   rubber: '#272b2b', slate: '#4b5a5d', teal: '#5d8780', blue: '#3e5d6b', rust: '#8e3f2f', fog: '#c4ebe1',
   pcb: '#2f5b46', amber: '#b4682a', ink: '#151b1b', glass: '#9fb7b2',
 };
@@ -1054,6 +1054,7 @@ D.backpack_large = { w: 84, h: 100, draw(R, W, H, o) {
 }};
 
 // ----- medical --------------------------------------------------------------------------------
+// The first-aid mark is teal, like the one on the medical lockers in a raid. A red cross on white is a protected emblem.
 function crossPts(cx, cy, L, T) {
   const a = L / 2, b = T / 2;
   return [cx - b, cy - a, cx + b, cy - a, cx + b, cy - b, cx + a, cy - b, cx + a, cy + b, cx + b, cy + b, cx + b, cy + a, cx - b, cy + a, cx - b, cy + b, cx - a, cy + b, cx - a, cy - b, cx - b, cy - b];
@@ -1077,10 +1078,10 @@ function crescent(cx, cy, rx, ry, dy, sh = P()) {
 D.bandage = { w: 100, h: 86, draw(R, W, H, o) {
   const gz = tintOr(o.tint, '#e7e1d1');
   R.part(P().rp([24, 58, 72, 58, 99, 75, 94, 86, 50, 86], [2, 2, 3, 3, 3]), shade(gz, -0.05), { d: 4, tex: weaveTex });
-  R.part(P().poly(crossPts(79, 76.5, 10, 3.6)), C.medred, { d: 1, hw: 0.6, line: false, out: false });
+  R.part(P().poly(crossPts(79, 76.5, 10, 3.6)), C.medteal, { d: 1, hw: 0.6, line: false, out: false });
   R.part(P().m(26, 14).l(70, 14).e(70, 42, 12, 28, -Math.PI / 2, Math.PI / 2).l(26, 70).e(26, 42, 12, 28, Math.PI / 2, Math.PI * 1.5).z(), gz, { d: 10, tex: weaveTex });
   R.part(P().rr(42, 14, 15, 56), shade(C.paper, -0.04), { d: 5, hw: 0.9, ao: 0.25 });
-  R.part(P().poly(crossPts(49.5, 42, 12, 4.4)), C.medred, { d: 1.2, hw: 0.7, line: false });
+  R.part(P().poly(crossPts(49.5, 42, 12, 4.4)), C.medteal, { d: 1.2, hw: 0.7, line: false });
   const face = R.part(P().ell(26, 42, 12, 28), shade(gz, -0.02), { d: 3, hl: 0.6 });
   R.line(P().ell(26, 42, 8.6, 20.5).ell(26, 42, 5.4, 13), shade(gz, -0.35), 0.8, { a: 0.7, clip: face });
   R.fill(P().ell(26, 42, 2.6, 6.4), '#3a3f3b', { a: 0.85 });
@@ -1094,7 +1095,7 @@ D.medkit = { w: 100, h: 88, draw(R, W, H, o) {
   R.line(P().m(5, 33.8).l(95, 33.8), '#ffffff', 0.8, { a: 0.35, clip: b });
   R.part(P().rr(12, 26, 11, 13, 2), C.steelD, { d: 2.5, hw: 0.8, ao: 0.3 });
   R.part(P().rr(77, 26, 11, 13, 2), C.steelD, { d: 2.5, hw: 0.8, ao: 0.3 });
-  R.part(P().rp(crossPts(50, 59, 40, 14), 1.5), C.medred, { d: 4, hw: 1, ao: 0.25 });
+  R.part(P().rp(crossPts(50, 59, 40, 14), 1.5), C.medteal, { d: 4, hw: 1, ao: 0.25 });
 }};
 
 D.surgkit = { w: 124, h: 74, draw(R, W, H, o) {
@@ -1102,7 +1103,7 @@ D.surgkit = { w: 124, h: 74, draw(R, W, H, o) {
   const b = R.part(P().rr(2, 6, 120, 66, 12), col, { d: 9 });
   zipper(R, P().rr(8, 12, 108, 54, 8), 98, 10);
   R.part(P().rr(12, 20, 34, 34, 4), C.bone, { d: 4, hw: 1, ao: 0.35 });
-  R.part(P().rp(crossPts(29, 37, 24, 8.5), 1), C.medred, { d: 2, hw: 0.8, line: false });
+  R.part(P().rp(crossPts(29, 37, 24, 8.5), 1), C.medteal, { d: 2, hw: 0.8, line: false });
   // surgical scissors lying across the case
   const a = -0.62, ox = 64, oy = 56, T = () => P(a, ox, oy);
   R.part(T().rp([ox + 26, oy - 3.4, ox + 72, oy - 0.8, ox + 72, oy + 0.6, ox + 28, oy + 1.2], 0.8), C.steelL, { d: 1.2, hw: 0.7, ao: 0.35 });
@@ -1613,7 +1614,7 @@ D.hemostat = { w: 100, h: 88, draw(R, W, H, o) {
   stitch(R, T().m(6, 31.5).e(50, 31.5, 44, 20, A, 0, true).m(6, 54.5).e(50, 54.5, 44, 20, A, 0, true), bd, 0.45);
   // label to the right, clear of the count badge
   R.part(arc(T(), 0.37, 0.1, 5, 26), C.bone, { d: 3, hw: 0.9, ao: 0.3, out: false });
-  R.part(P(-0.6, 84, 46).poly(crossPts(84, 46, 14, 5)), C.medred, { d: 1.2, hw: 0.7, line: false });
+  R.part(P(-0.6, 84, 46).poly(crossPts(84, 46, 14, 5)), C.medteal, { d: 1.2, hw: 0.7, line: false });
   // base plate, windlass rod, clip
   R.part(arc(T(), 0.86, 0.5, 3, 29), C.poly, { d: 4, ao: 0.4, out: false });
   R.tube(P().m(9, 83).l(55, 33), C.steelL, 9);
