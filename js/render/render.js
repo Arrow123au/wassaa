@@ -4,6 +4,7 @@
 //
 //   Render.init(canvas)          once at boot. Also watches the canvas with a ResizeObserver.
 //   Render.resize()              window / orientation / visualViewport changes (main calls it; cheap when unchanged)
+//   Render.setSafeBand(t, b)     HUD free band (CSS px): the vertical look-ahead keeps the player in [t + 24, b - 24]
 //   Render.setQuality(q)         'low' | 'med' | 'high' → DPR cap 1 / 1.5 / 2, fog buffer ¼ / ½ / ½ res, wisp count.
 //                                The user's setting is the upper bound: a frame-pacing watchdog steps the effective
 //                                quality down (high → med → low → 'min' = low at ¾ CSS px) when frames keep missing
@@ -43,8 +44,12 @@ const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
 const HALF_PI = Math.PI / 2;
 
-const VIEW_SHORT = 520;                 // world px across the short side of the canvas
+const VIEW_SHORT = 520;                 // world px across the short side of the canvas (portrait / square)
+const VIEW_LAND = 680;                  // landscape: world px across the (vertical) short side, so threats north and
+                                        // south inside sight range (light fog 560) come into view sooner
+const ZOOM_LAND_MIN = 0.52;             // landscape widening never zooms out past this (actors stay readable)
 const ZOOM_MIN = 0.5, ZOOM_MAX = 1.5;
+const BAND_PAD = 24;                    // CSS px the player keeps from the HUD's top band / weapon card (look-ahead)
 const CHUNK_TILES = 16;                 // preferred chunk size (tiles); halved while a chunk would exceed 1024 px
 const CHUNK_MAX_PX = 1024;
 const LRU_MIN = 12;                     // chunk canvases kept around at least
@@ -84,6 +89,33 @@ const DASH_UNKNOWN = [8, 8];
 const NO_DASH = [];
 const EMPTY = [];
 
+/**
+ * Zoom (CSS px per world px) for a w×h CSS px canvas, before chunk quantisation. Portrait: the short side shows
+ * VIEW_SHORT world px. Landscape blends toward VIEW_LAND across the short side as the aspect grows (full at 1.3:1),
+ * so the vertical half view is ~340 world px instead of ~260, without zooming a phone out past ZOOM_LAND_MIN.
+ */
+export function viewZoom(w, h) {
+  if (!(w > 0) || !(h > 0)) return 1;
+  const short = Math.min(w, h);
+  let z = short / VIEW_SHORT;
+  const k = clamp((w / h - 1) / 0.3, 0, 1);
+  if (k > 0) z = Math.max(Math.min(z, ZOOM_LAND_MIN), short / (VIEW_SHORT + (VIEW_LAND - VIEW_SHORT) * k));
+  return clamp(z, ZOOM_MIN, ZOOM_MAX);
+}
+
+/**
+ * Vertical look-ahead limits (world px) so the player's screen y stays within [bandTop + BAND_PAD, bandBottom - BAND_PAD]
+ * on a canvas vh CSS px tall at `z` CSS px per world px. → [maxNorth, maxSouth]: how far the camera may lead
+ * north (negative ty) / south (positive ty). No band (bandBottom <= bandTop) → unlimited.
+ */
+export function lookLimits(vh, z, bandTop, bandBottom, out) {
+  const o = out || [0, 0];
+  if (!(bandBottom > bandTop) || !(z > 0)) { o[0] = Infinity; o[1] = Infinity; return o; }
+  o[0] = Math.max(0, (bandBottom - BAND_PAD - vh * 0.5) / z);
+  o[1] = Math.max(0, (vh * 0.5 - bandTop - BAND_PAD) / z);
+  return o;
+}
+
 function rgbaStr(r, g, b, a) { return 'rgba(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ',' + a.toFixed(3) + ')'; }
 function fogTable(from, to) {
   const out = [];
@@ -121,6 +153,8 @@ let fogLayer = false, fogShown = false, fogCssW = -1, fogCssH = -1;
 
 // camera (world px) and the integer device translation of the world origin
 let camX = 0, camY = 0, ancX = 0, ancY = 0, lookX = 0, lookY = 0, camSnap = true;
+let bandT = 0, bandB = 0;                 // HUD free band (CSS px, from HUD via setSafeBand); bandB <= bandT: none
+const LIM = [Infinity, Infinity];
 let ox = 0, oy = 0;
 let vx0 = 0, vy0 = 0, vx1 = 0, vy1 = 0;   // world view rect of this frame
 
@@ -324,8 +358,9 @@ function readSize() {
   }
   W = nw; H = nh;
 
-  // zoom: the short side shows ~520 world px; S quantised so that a chunk is an integer number of device px
-  const z0 = clamp(Math.min(w, h) / VIEW_SHORT, ZOOM_MIN, ZOOM_MAX);
+  // zoom: see viewZoom (portrait ~520 world px across the short side, landscape wider); S quantised so that a
+  // chunk is an integer number of device px
+  const z0 = viewZoom(w, h);
   const s0 = z0 * d;
   let n = CHUNK_TILES;
   while (n > 4 && n * T * s0 > CHUNK_MAX_PX) n >>= 1;
@@ -581,11 +616,18 @@ function updateCamera(raid, dt) {
     const L = st.fire ? LOOK_FIRE : LOOK_AIM + (LOOK_AIM_FULL - LOOK_AIM) * clamp((st.aimMag - 0.12) / 0.5, 0, 1);
     tx = Math.cos(p.aim) * L; ty = Math.sin(p.aim) * L;
     kLook = 3.6;
+  } else if (st && st.touch && p.sinceShot < 0.9 && !p.dead) {
+    // just after a tap-shot (player.js snaps p.aim to the target and fires): lead toward it like the aim stick
+    tx = Math.cos(p.aim) * LOOK_AIM; ty = Math.sin(p.aim) * LOOK_AIM;
+    kLook = 3.6;
   } else if (!p.dead) {
     const L = p.moving ? (p.sprinting ? LOOK_MOVE * 1.4 : LOOK_MOVE) : LOOK_IDLE;
     tx = Math.cos(p.face) * L; ty = Math.sin(p.face) * L;
     kLook = 2.2;
   }
+  // anisotropic: full lead sideways, the vertical lead keeps the player clear of the HUD's top band and weapon card
+  lookLimits(cssH, zoom, bandT, bandB, LIM);
+  if (ty < -LIM[0]) ty = -LIM[0]; else if (ty > LIM[1]) ty = LIM[1];
   if (camSnap) {
     ancX = p.x; ancY = p.y; lookX = tx; lookY = ty;
     camSnap = false;
@@ -594,6 +636,7 @@ function updateCamera(raid, dt) {
     lookX += (tx - lookX) * a; lookY += (ty - lookY) * a;
     ancX += (p.x - ancX) * b; ancY += (p.y - ancY) * b;
   }
+  if (lookY < -LIM[0]) lookY = -LIM[0]; else if (lookY > LIM[1]) lookY = LIM[1];   // band changed (rotation)
   let cx = ancX + lookX, cy = ancY + lookY;
   // stay over the map: at most CAM_EDGE of the half view beyond its edge (spawns sit on the map edge, the
   // player must not end up under the thumb controls); outside the map is drawn as fog
@@ -1277,6 +1320,17 @@ export const Render = {
     stats.qUser = userQ.name;
     applyQual(pickQual());
     stats.q = qual.name;
+  },
+
+  /**
+   * The HUD's free band for the player (CSS px from the canvas top): the bottom of its top band (timer, extract
+   * guide, first toast row) and the top of its bottom band (the weapon card). The vertical look-ahead
+   * keeps the player's screen y within [top + 24, bottom - 24]; bottom <= top removes the limit.
+   * @param {number} top @param {number} bottom
+   */
+  setSafeBand(top, bottom) {
+    bandT = Number.isFinite(top) ? top : 0;
+    bandB = Number.isFinite(bottom) ? bottom : 0;
   },
 
   /** Effective quality now ('high'|'med'|'low'|'min'): the user's setting, lowered by the frame-pacing watchdog. */

@@ -1,9 +1,11 @@
 // FOGLINE in-raid HUD (hud agent, SPEC §9).
 // DOM for text (written only when a value changes) + one full-screen canvas for transient cues
-// (sound-direction ring, damage wedges, hit markers). Positions follow Input.getLayout() so nothing
+// (sound-direction ring + edge arcs, damage wedges, hit markers, edge chevrons toward seen hostiles that are
+// off-screen or under the HUD bands). Positions follow Input.getLayout() so nothing
 // sits under the touch controls. #hud is pointer-events:none; only the weapon card (tap = swap), the
 // extract guide (tap = next extract), the tip card and the map overlay take pointer events.
 import { Input } from '../core/input.js';
+import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
 import { RAID, PLAYER, VISION, TILE } from '../config.js';
@@ -18,6 +20,8 @@ const C_SHADE = 'rgba(4,7,6,0.62)';
 const PING_N = 32, PING_LIFE = 1.25;
 const WEDGE_N = 8, WEDGE_LIFE = 1.35;
 const HIT_N = 10;
+const CH_N = 12;                                // edge chevrons drawn at most
+const BAND_ROW = 26;                            // first toast row under the column top: part of the top band
 const HIT_LIFE = [0.3, 0.34, 0.62];              // hit, armor, kill
 const SLOW_STEP = 0.25;                         // s between low-rate refreshes (extract info, carried counts)
 const INTRO_TIME = 4.2;
@@ -96,7 +100,11 @@ let cv = null, ctx = null, cvW = 0, cvH = 0, cvDpr = 1, cvDirty = false, ro = nu
 
 // pools (typed arrays, fixed size)
 const pAng = new Float32Array(PING_N), pAge = new Float32Array(PING_N).fill(99), pLoud = new Float32Array(PING_N);
-const pCat = new Uint8Array(PING_N);
+const pCat = new Uint8Array(PING_N), pSeen = new Uint8Array(PING_N);
+const pX = new Float32Array(PING_N), pY = new Float32Array(PING_N);   // world point of the noise
+const chX = new Float32Array(CH_N), chY = new Float32Array(CH_N), chA = new Float32Array(CH_N), chK = new Uint8Array(CH_N);
+let chN = 0;
+const EP = [0, 0];                              // edgePoint() result
 const wAng = new Float32Array(WEDGE_N), wAge = new Float32Array(WEDGE_N).fill(99), wAmt = new Float32Array(WEDGE_N);
 const hX = new Float32Array(HIT_N), hY = new Float32Array(HIT_N), hAge = new Float32Array(HIT_N).fill(99);
 const hKind = new Uint8Array(HIT_N), hWorld = new Uint8Array(HIT_N);
@@ -118,6 +126,7 @@ const LZ = {
   colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
+  bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
 };
 let feedInCol = false;   // kill feed lives in the column (portrait / narrow landscape)
 let colH = 0;            // last measured column height
@@ -386,6 +395,13 @@ function syncLayout(force) {
     Bx.t = top; Bx.h = colMax - top;
     Bx.w = clamp(2 * halfFree(circ(CORNERS), Bx.t, Bx.t + Bx.h, 8), 240, 400);
   }
+  // free play area (edge chevrons, off-screen pings): below the timer / guide / first toast row, above the weapon
+  // card (landscape) or the thumb buttons (portrait). The renderer's vertical look-ahead band ends at the weapon
+  // card in both orientations (portrait keeps its long northward lead; the thumbs rest beside the player there).
+  LZ.bT = colTop + BAND_ROW;
+  LZ.bB = portrait ? colMax + 8 : wpTop;
+  LZ.sL = sf.l; LZ.sR = w - sf.r;
+  try { Render.setSafeBand(LZ.bT, wpTop); } catch (e) { /* renderer missing */ }
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
   set('--tip-w', tipW);
@@ -701,9 +717,15 @@ function updateGuide(raid, p) {
   if (ri !== gRot) { gRot = ri; E.arr.style.transform = ROT[ri]; }
   if (idx !== gIdx || n !== gN) {
     gIdx = idx;
-    if (n !== gN) { gN = n; let h = ''; for (let i = 0; i < n; i++) h += '<i></i>'; E.gDots.innerHTML = h; }
+    if (n !== gN) {
+      gN = n;
+      let h = '';
+      for (let i = 0; i < n; i++) h += '<i></i>';
+      if (n > 1) h += '<b class="ht-nx"></b>';   // small 'next' arrow: tapping the guide cycles the extracts
+      E.gDots.innerHTML = h;
+    }
     const dots = E.gDots.children;
-    for (let i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i === idx);
+    for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === idx);
     E.guide.classList.toggle('manual', gManual);
   }
   E.guide.classList.remove('none');
@@ -997,19 +1019,71 @@ function considerNoise(raid, p, n) {
   const range = cat === 1 ? Math.min(1500, Math.max(500, r * 1.25)) : cat === 0 ? clamp(r * 2.6, 110, 700) : clamp(r * 2.2, 200, 1500);
   const dx = n.x - p.x, dy = n.y - p.y, d2 = dx * dx + dy * dy;
   if (d2 > range * range || d2 < 18 * 18) return;
-  if (n.src) { if (n.src.seenByPlayer && !n.src.dead) return; }
-  else if (inView(raid, p, n.x, n.y, d2)) return;
+  // a seen source needs no ping, unless it is off-screen or under the HUD bands (landscape: north / south)
+  const seen = !!(n.src && n.src.seenByPlayer && !n.src.dead);
+  if (seen) { if (!offScreen(raid, n.x, n.y)) return; }
+  else if (!n.src && inView(raid, p, n.x, n.y, d2)) return;
   const d = Math.sqrt(d2);
-  addPing(Math.atan2(dy, dx), cat, 0.35 + 0.65 * (1 - d / range));
+  addPing(Math.atan2(dy, dx), cat, 0.5 + 0.5 * (1 - d / range), n.x, n.y, seen);
 }
 
-function addPing(ang, cat, loud) {
+/** Free play area test for a screen point (CSS px): off-screen, or under the top / bottom HUD band. */
+function offPlay(x, y, vw, vh) {
+  return x < Math.max(0, LZ.sL) || x > Math.min(vw, LZ.sR) || y < Math.max(0, LZ.bT) || y > Math.min(vh, LZ.bB);
+}
+
+/** offPlay for a world point, with the camera of the last drawn frame. */
+function offScreen(raid, wx, wy) {
+  const c = raid.cam;
+  if (!c || !(c.zoom > 0)) return false;
+  return offPlay((wx - c.x) * c.zoom + c.vw / 2, (wy - c.y) * c.zoom + c.vh / 2, c.vw, c.vh);
+}
+
+/**
+ * Where the ray from the player's screen point (sx, sy) along (c, s) leaves the free play area (inset by pad),
+ * pulled back toward the player until it clears the touch controls → EP.
+ */
+function edgePoint(sx, sy, c, s, pad, vw, vh) {
+  const x0 = Math.max(0, LZ.sL) + pad, x1 = Math.min(vw, LZ.sR) - pad;
+  const y0 = Math.max(0, LZ.bT) + pad, y1 = Math.max(y0, Math.min(vh, LZ.bB) - pad);
+  const px = clamp(sx, x0, x1), py = clamp(sy, y0, y1);
+  const tx = c > 1e-4 ? (x1 - px) / c : c < -1e-4 ? (x0 - px) / c : 1e9;
+  const ty = s > 1e-4 ? (y1 - py) / s : s < -1e-4 ? (y0 - py) / s : 1e9;
+  let t = Math.max(0, Math.min(tx, ty));
+  for (let g = 0; g < 30 && t > 48; g++) {
+    if (!ctlHit(px + c * t, py + s * t, pad)) break;
+    t -= 6;
+  }
+  EP[0] = px + c * t; EP[1] = py + s * t;
+}
+
+/** Seen, living hostiles whose screen point is outside the free play area → chevron list (chX/chY/chA/chK). */
+function collectChevrons(raid, cam, z, vw, vh, sx, sy) {
+  chN = 0;
+  const p = raid.player, acts = raid.actors;
+  if (raid.state !== 'play' || p.dead || !acts) return;
+  for (let i = 0; i < acts.length && chN < CH_N; i++) {
+    const a = acts[i];
+    if (!a || a === p || a.dead || !a.seenByPlayer) continue;
+    const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
+    if (!offPlay(x, y, vw, vh)) continue;
+    if (raid.hostile && !raid.hostile(p, a)) continue;
+    const bs = a.brain ? a.brain.state : null;
+    const k = bs === 'combat' ? 2 : (bs === 'suspicious' || bs === 'investigate' || bs === 'search' || a.alert > 0.12) ? 1 : 0;
+    const ang = Math.atan2(y - sy, x - sx);
+    edgePoint(sx, sy, Math.cos(ang), Math.sin(ang), 13, vw, vh);
+    chX[chN] = EP[0]; chY[chN] = EP[1]; chA[chN] = ang; chK[chN] = k; chN++;
+  }
+}
+
+function addPing(ang, cat, loud, wx, wy, seen) {
   let slot = -1, oldest = -1, oldAge = -1;
   for (let i = 0; i < PING_N; i++) {
     const a = pAge[i];
     if (a < PING_LIFE) {
       if (pCat[i] === cat && a < 0.35 && Math.abs(angleDiff(pAng[i], ang)) < 0.2) {
         pAge[i] = 0; pAng[i] = ang; if (loud > pLoud[i]) pLoud[i] = loud;
+        pX[i] = wx; pY[i] = wy; pSeen[i] = seen ? 1 : 0;
         return;
       }
       if (a > oldAge) { oldAge = a; oldest = i; }
@@ -1017,6 +1091,7 @@ function addPing(ang, cat, loud) {
   }
   if (slot < 0) slot = oldest;
   pAng[slot] = ang; pCat[slot] = cat; pLoud[slot] = loud; pAge[slot] = 0;
+  pX[slot] = wx; pY[slot] = wy; pSeen[slot] = seen ? 1 : 0;
 }
 
 function scanNoises(raid) {
@@ -1040,6 +1115,12 @@ function drawCues(raid, dt) {
   for (let i = 0; i < PING_N; i++) { if (pAge[i] < PING_LIFE) { pAge[i] += dt; any = true; } }
   for (let i = 0; i < WEDGE_N; i++) { if (wAge[i] < WEDGE_LIFE) { wAge[i] += dt; any = true; } }
   for (let i = 0; i < HIT_N; i++) { if (hAge[i] < HIT_LIFE[hKind[i]]) { hAge[i] += dt; any = true; } }
+  const cam = raid.cam || { x: 0, y: 0, zoom: 1, vw: cvW, vh: cvH };
+  const z = cam.zoom || 1, vw = cam.vw || cvW, vh = cam.vh || cvH;
+  const p = raid.player;
+  const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
+  collectChevrons(raid, cam, z, vw, vh, sx, sy);
+  if (chN) any = true;
   if (!any && !cvDirty) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -1047,10 +1128,6 @@ function drawCues(raid, dt) {
   if (!any) return;
   cvDirty = true;
   ctx.setTransform(cvDpr, 0, 0, cvDpr, 0, 0);
-  const cam = raid.cam || { x: 0, y: 0, zoom: 1, vw: cvW, vh: cvH };
-  const z = cam.zoom || 1, vw = cam.vw || cvW, vh = cam.vh || cvH;
-  const p = raid.player;
-  const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -1064,9 +1141,9 @@ function drawCues(raid, dt) {
     if (a > ringA) ringA = a;
   }
   if (ringA > 0.01) {
-    ctx.globalAlpha = ringA * 0.16;
+    ctx.globalAlpha = ringA * 0.3;
     ctx.strokeStyle = C_BONE;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(sx, sy, R, 0, TAU); ctx.stroke();
   }
   for (let i = 0; i < PING_N; i++) {
@@ -1080,9 +1157,9 @@ function drawCues(raid, dt) {
     if (cat === 1) {
       // shot: thick red arc + outward chevron
       const c = Math.cos(ang), s = Math.sin(ang);
-      ctx.globalAlpha = a * 0.55; ctx.strokeStyle = C_SHADE; ctx.lineWidth = 7;
+      ctx.globalAlpha = a * 0.6; ctx.strokeStyle = C_SHADE; ctx.lineWidth = 9;
       ctx.beginPath(); ctx.arc(sx, sy, r, ang - 0.21, ang + 0.21); ctx.stroke();
-      ctx.globalAlpha = a; ctx.strokeStyle = C_RED; ctx.lineWidth = 4;
+      ctx.globalAlpha = a; ctx.strokeStyle = C_RED; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(sx, sy, r, ang - 0.21, ang + 0.21); ctx.stroke();
       const r1 = r + 6, r2 = r + 15, wv = 6;
       ctx.fillStyle = C_RED;
@@ -1096,19 +1173,43 @@ function drawCues(raid, dt) {
       for (let k = -1; k <= 1; k++) {
         const aa = ang + k * 0.15;
         const x = sx + Math.cos(aa) * r, y = sy + Math.sin(aa) * r;
-        ctx.globalAlpha = a * 0.55; ctx.fillStyle = C_SHADE;
-        ctx.beginPath(); ctx.arc(x, y, 4.4, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a * 0.6; ctx.fillStyle = C_SHADE;
+        ctx.beginPath(); ctx.arc(x, y, 5.6, 0, TAU); ctx.fill();
         ctx.globalAlpha = a; ctx.fillStyle = C_BONE;
-        ctx.beginPath(); ctx.arc(x, y, 2.9, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, 3.8, 0, TAU); ctx.fill();
       }
     } else {
       // loot / doors / machinery: double thin arc
-      ctx.globalAlpha = a * 0.5; ctx.strokeStyle = C_SHADE; ctx.lineWidth = 9;
+      ctx.globalAlpha = a * 0.55; ctx.strokeStyle = C_SHADE; ctx.lineWidth = 11;
       ctx.beginPath(); ctx.arc(sx, sy, r, ang - 0.18, ang + 0.18); ctx.stroke();
-      ctx.globalAlpha = a; ctx.strokeStyle = C_OCHRE; ctx.lineWidth = 2;
+      ctx.globalAlpha = a; ctx.strokeStyle = C_OCHRE; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(sx, sy, r - 3, ang - 0.18, ang + 0.18); ctx.stroke();
       ctx.beginPath(); ctx.arc(sx, sy, r + 3, ang - 0.13, ang + 0.13); ctx.stroke();
     }
+    // source off-screen / under a HUD band and not marked by a chevron: short arc at the edge of the play area
+    if (!pSeen[i] && offPlay((pX[i] - cam.x) * z + vw / 2, (pY[i] - cam.y) * z + vh / 2, vw, vh)) {
+      const c = Math.cos(ang), s = Math.sin(ang);
+      edgePoint(sx, sy, c, s, 10, vw, vh);
+      const er = Math.hypot(EP[0] - sx, EP[1] - sy), hs = 15 / er;
+      if (er > R + 24) {   // (an edge that close to the ring adds nothing)
+        ctx.globalAlpha = a * 0.55; ctx.strokeStyle = C_SHADE; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(sx, sy, er, ang - hs, ang + hs); ctx.stroke();
+        ctx.globalAlpha = a * 0.9; ctx.strokeStyle = cat === 1 ? C_RED : cat === 0 ? C_BONE : C_OCHRE; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(sx, sy, er, ang - hs, ang + hs); ctx.stroke();
+      }
+    }
+  }
+
+  // ---- edge chevrons toward seen hostiles off-screen / under the HUD bands (colour = alert state)
+  for (let i = 0; i < chN; i++) {
+    const c = Math.cos(chA[i]), s = Math.sin(chA[i]);
+    const x = chX[i], y = chY[i];
+    ctx.globalAlpha = 0.6; ctx.fillStyle = C_SHADE;
+    chevPath(x, y, c, s, 13, 8, 12);
+    ctx.fill();
+    ctx.globalAlpha = chK[i] ? 1 : 0.85; ctx.fillStyle = chK[i] === 2 ? C_RED : chK[i] === 1 ? C_BONE : C_MIST;
+    chevPath(x, y, c, s, 10, 6, 9);
+    ctx.fill();
   }
 
   // ---- damage wedges at the screen edge toward the attacker
@@ -1204,6 +1305,16 @@ function xPath(x, y, r1, r2) {
   ctx.moveTo(x - D45 * r1, y - D45 * r1); ctx.lineTo(x - D45 * r2, y - D45 * r2);
 }
 
+/** Arrow head at (x, y) pointing along (c, s): tip ahead, two wings `back` behind, `hw` to each side. */
+function chevPath(x, y, c, s, tip, back, hw) {
+  ctx.beginPath();
+  ctx.moveTo(x + c * tip, y + s * tip);
+  ctx.lineTo(x - c * back - s * hw, y - s * back + c * hw);
+  ctx.lineTo(x - c * back * 0.25, y - s * back * 0.25);
+  ctx.lineTo(x - c * back + s * hw, y - s * back - c * hw);
+  ctx.closePath();
+}
+
 function wedgePath(sx, sy, c, s, tip, base, notch, W) {
   ctx.beginPath();
   ctx.moveTo(sx + c * tip, sy + s * tip);
@@ -1214,7 +1325,7 @@ function wedgePath(sx, sy, c, s, tip, base, notch, W) {
 }
 
 function clearCues() {
-  pAge.fill(99); wAge.fill(99); hAge.fill(99);
+  pAge.fill(99); wAge.fill(99); hAge.fill(99); chN = 0;
   hurt = 0; lastNoise = null; evPend = false;
   if (ctx && cv) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
   cvDirty = false;
@@ -1605,7 +1716,7 @@ export const HUD = {
     for (let i = 0; i < PING_N; i++) if (pAge[i] < PING_LIFE) pings++;
     for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) wedges++;
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
-    return { pings, wedges, hits, cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length };
+    return { pings, wedges, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length };
   },
 
   /** Raid over: hide everything and reset state. */
