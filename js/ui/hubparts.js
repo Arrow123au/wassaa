@@ -738,6 +738,10 @@ function settingDefs(opts) {
     { k: 'shake', type: 'toggle', label: '画面の揺れ' },
     { k: 'showFps', type: 'toggle', label: 'FPSを表示' },
   ];
+  // no vibration API (iPhone Safari): the toggle would do nothing, so it is not offered
+  let vibOk = true;
+  try { vibOk = typeof navigator.vibrate === 'function'; } catch (e) { vibOk = false; }
+  if (!vibOk && !G.dev) list.splice(list.findIndex((d) => d.k === 'haptics'), 1);
   let fsOk = false;
   try { fsOk = !!document.documentElement.requestFullscreen && isTouch() && !isIOS(); } catch (e) { fsOk = false; }
   if (fsOk || G.dev) list.push({ k: 'fullscreen', type: 'toggle', label: '開始時にフルスクリーン', note: 'Android向け。タイトル画面をタップしたときに切り替える' });
@@ -790,7 +794,7 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">最初からやり直す<span class="st-note">所持品・クレジット・進行状況がすべて消えます</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  h += '<p class="st-credit">FOGLINE ALPHA 0.3　効果音・環境音とゲーム内のグラフィックはすべてプログラムで生成しています。タイトルのキーアートは Canva で生成しました。</p>';
+  h += '<p class="st-credit">FOGLINE ALPHA 0.3.1　効果音・環境音とゲーム内のグラフィックはすべてプログラムで生成しています。タイトルのキーアートは Canva で生成しました。</p>';
   return h + '</div>';
 }
 

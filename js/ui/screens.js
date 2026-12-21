@@ -20,7 +20,7 @@ import {
 import { HideoutPane, hideoutBadge } from './hideoutui.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 
-const VERSION = 'ALPHA 0.3';
+const VERSION = 'ALPHA 0.3.1';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };

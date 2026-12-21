@@ -158,7 +158,51 @@ for (let seed = 1; seed <= 25; seed++) {
   p.loadout.secondary = null; p.credits -= 500;
   const json = JSON.parse(JSON.stringify(p));
   const q = migrate(json);
-  ok(recoverInterruptedRaid(q) && q.loadout.secondary && q.loadout.secondary.u === sec && q.credits === 25000, 'interrupted raid restores loadout and credits');
+  ok(recoverInterruptedRaid(q) === 'restored' && q.loadout.secondary && q.loadout.secondary.u === sec && q.credits === 25000, 'interrupted raid restores loadout and credits');
+  ok(q.stats.raids === 0 && !q.inRaid && recoverInterruptedRaid(q) === '', 'a restored raid does not count, and recovers once');
+}
+
+// ---- interrupted raid while in danger: MIA (closing the app is no way out of a lost fight)
+{
+  const p = newProfile();
+  p.flags.tutorial = false;
+  const pouchItem = newItem('v_ring');
+  autoPlace(p.loadout.pouch, pouchItem);
+  beginRaid(p);
+  const q = migrate(JSON.parse(JSON.stringify(p)));
+  const mia = q.stats.mia;
+  ok(recoverInterruptedRaid(q, { danger: true }) === 'mia', 'danger + interrupted raid = MIA');
+  ok(!q.inRaid && q.stats.raids === 1 && q.stats.mia === mia + 1 && q.stats.streak === 0, 'MIA counts the raid and the MIA');
+  ok(!q.loadout.primary && !q.loadout.secondary && !q.loadout.armor && !q.loadout.pockets.items.length, 'MIA loses the kit');
+  ok(q.loadout.pouch.items.some((e) => e.it.u === pouchItem.u), 'MIA keeps the safe pouch');
+  // first raid (tutorial) protection still applies
+  const t = newProfile();
+  const sec = t.loadout.secondary.u;
+  beginRaid(t);
+  const t2 = migrate(JSON.parse(JSON.stringify(t)));
+  ok(recoverInterruptedRaid(t2, { danger: true }) === 'protected' && t2.loadout.secondary && t2.loadout.secondary.u === sec && !t2.flags.tutorial, 'first-raid protection returns the kit once');
+}
+
+// ---- Raid.inDanger
+{
+  clearAll();
+  const p = newProfile();
+  beginRaid(p);
+  const raid = new Raid({ mapDef: MAP, inv: p.loadout, profile: p, seed: 7 });
+  const pl = raid.player;
+  ok(raid.inDanger() === false, 'quiet start is not danger');
+  pl.hurtT = 3; ok(raid.inDanger() === true, 'hit 3 s ago = danger');
+  pl.hurtT = 25; pl.bleed = 1; ok(raid.inDanger() === true, 'bleeding = danger');
+  pl.bleed = 0; pl.hp = pl.maxHp * 0.3; ok(raid.inDanger() === true, 'badly hurt = danger');
+  pl.hp = pl.maxHp; ok(raid.inDanger() === false, 'healed and quiet = no danger');
+  const foe = raid.actors.find((a) => a !== pl && a.brain);
+  const saved = { st: foe.brain.state, tgt: foe.brain.tgt };
+  foe.brain.state = 'combat'; foe.brain.tgt = pl;
+  ok(raid.inDanger() === true, 'an enemy fighting the player = danger');
+  foe.brain.state = saved.st; foe.brain.tgt = saved.tgt;
+  raid.timeLeft = 0; ok(raid.inDanger() === true, 'white tide = danger');
+  raid.timeLeft = 300; raid.state = 'extracted'; ok(raid.inDanger() === false, 'a finished raid is not in danger');
+  clearAll();
 }
 
 // ---- economy

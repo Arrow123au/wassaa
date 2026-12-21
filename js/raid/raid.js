@@ -165,6 +165,22 @@ export class Raid {
     return [inv.pockets, inv.pouch, eq].filter(Boolean);
   }
 
+  /**
+   * Is the player in trouble right now: hit in the last 20 s, bleeding, badly hurt, fought by an enemy, or in the
+   * white tide? main.js keeps this on the device while the raid runs; a raid the page dies in (reload, app closed)
+   * while in danger counts as MIA, so closing the app is no way out of a lost fight.
+   */
+  inDanger() {
+    const p = this.player;
+    if (!p || this.state !== 'play') return false;
+    if (p.dead || p.hurtT < 20 || (p.bleed | 0) > 0 || p.hp < p.maxHp * 0.35 || this.timeLeft <= 0) return true;
+    for (const a of this.actors) {
+      const b = a.brain;
+      if (a !== p && !a.dead && b && b.state === 'combat' && b.tgt === p) return true;
+    }
+    return false;
+  }
+
   /** Market value of everything the player carries (bags include their contents). { pouch: false } leaves the safe pouch out. */
   carriedValue(o = {}) {
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;

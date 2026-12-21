@@ -155,6 +155,7 @@ img, canvas, svg { display: block; }
 .dlg-title { margin: 0 0 4px; font: 400 22px/1.25 var(--f-head); color: var(--bone); }
 .dlg-sub { margin: 0 0 10px; color: var(--mist); font-size: 14px; }
 .dlg-note { margin: 0 0 14px; color: var(--bone-2); font-size: 13px; }
+.dlg-note.dlg-danger { color: #ffb3a8; border-left: 3px solid var(--red-2); padding-left: 8px; }
 .dlg-msg { margin: 0 0 16px; white-space: pre-line; line-height: 1.65; }
 .dlg-body { margin-bottom: 14px; }
 .dlg-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }

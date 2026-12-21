@@ -179,6 +179,46 @@ await closeAll();
   await ctx.close();
 }
 
+// 8. interrupted raids: a quiet reload gives the kit back; a reload while in danger is an MIA
+{
+  resetStore();
+  const r = await device('R', PROG);
+  await settle(r);
+  const deploy = async () => {
+    await r.evaluate(() => { window.__fog.App.startRaid(); });
+    for (let i = 0; i < 6; i++) {
+      await r.waitForTimeout(400);
+      if (await r.evaluate(() => window.__fog.G.screen === 'raid')) break;
+      if (await r.evaluate(() => document.getElementById('modal').classList.contains('on'))) await r.locator('#modal .btn.primary').first().click();
+    }
+    await r.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid && window.__fog.G.raid.state === 'play', null, { timeout: 12000 });
+  };
+  const reload = async () => {
+    await r.reload({ waitUntil: 'load' });
+    await r.waitForFunction(() => window.__fogBooted === true, null, { timeout: 10000 });
+    await r.waitForTimeout(900);
+    return r.evaluate(() => {
+      const p = window.__fog.G.profile;
+      return { raids: p.stats.raids, mia: p.stats.mia, inRaid: !!p.inRaid, kit: !!(p.loadout.primary || p.loadout.secondary),
+        toast: Array.from(document.querySelectorAll('.toast')).map((t) => t.textContent).join(' / ') };
+    });
+  };
+  const mia0 = PROG.stats.mia | 0;
+  await deploy();
+  await r.waitForTimeout(800);
+  const quiet = await reload();
+  check(quiet.raids === 8 && quiet.mia === mia0 && quiet.kit && !quiet.inRaid && /出撃前の装備に戻しています/.test(quiet.toast), 'quiet reload mid-raid gives the kit back', JSON.stringify(quiet));
+  await deploy();
+  await r.evaluate(() => { window.__fog.G.raid.player.hurtT = 0; });
+  await r.waitForTimeout(900);
+  await r.keyboard.press('Escape');
+  await r.waitForTimeout(400);
+  check(/戦闘中です/.test(await modalText(r)), 'pause menu warns while in danger', (await modalText(r)).slice(0, 80));
+  const lost = await reload();
+  check(lost.raids === 9 && lost.mia === mia0 + 1 && !lost.kit && !lost.inRaid && /MIA/.test(lost.toast), 'reload while in danger is an MIA', JSON.stringify(lost));
+  await closeAll();
+}
+
 const errs = pages.flatMap((p) => p._errors);
 check(!errs.length, 'no page errors', errs.join(' | '));
 await browser.close();
