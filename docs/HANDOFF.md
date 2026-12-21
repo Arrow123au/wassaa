@@ -200,5 +200,5 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 
 ## 6. 渡し方
 - **ZIP**：プロジェクト直下の `fogline-src.zip`（ソース一式、テスト込み）。ChatGPT（Codex）や Gemini にアップロードできます。
-- **GitHub（Codex 推奨）**：Codex のクラウド版は GitHub リポジトリで作業します。リポジトリを作る場合は Claude に頼めば作成フォームを出せます。
+- **GitHub（Codex 推奨）**：https://github.com/Arrow123au/wassaa （公開リポジトリ、既定ブランチ `main`）。Codex のクラウド版はこのリポジトリで作業し、ブランチにコミットします。
 - 作業が終わったら、変更済みファイル（または ZIP）を Claude に戻せば、Claude が統合・テスト・再公開します。
