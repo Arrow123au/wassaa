@@ -234,7 +234,7 @@ try {
       await page.evaluate(() => window.__fog.App.show('hub', 'deploy'));
       if (!(await waitFor(chosen))) throw Error('wrong selection after extraction');
       await press('.hub-tab[data-tab="tasks"]');
-      if (!(await waitFor(() => [...document.querySelectorAll('.tk-goal small')].filter(el => el.textContent === '潮見製油所').length === 3))) throw Error('refinery jobs missing from hub');
+      if (!(await waitFor(() => [...document.querySelectorAll('.tk-goal small')].filter(el => el.textContent === '潮見製油所').length >= 3))) throw Error('refinery jobs missing from hub');
       await press('[data-act="claim"][data-id="power_on"]');
       if (!(await waitFor(() => document.querySelector('[data-act="claim"][data-id="tug_home"]')))) throw Error('same-raid tug credit lost');
       await press('[data-act="claim"][data-id="tug_home"]');

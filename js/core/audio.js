@@ -1160,7 +1160,7 @@ class Engine {
     this.baked = Object.create(null);
     this.bk = { running: false, done: false, count: 0, failed: 0, ms: 0, bytes: 0 };
     this.stats = { played: 0, dropped: 0, stolen: 0, culled: 0, maxVoices: 0, beats: 0 };
-    this.vol = { master: 0.9, sfx: 1, amb: 0.8 };
+    this.vol = { master: 0.9, sfx: 1, amb: 0.8, music: 0.6 };
     this.muffle = 0;
     this.hb = 0; this.hbNext = 0;
     this.amb = null;
@@ -1207,10 +1207,11 @@ class Engine {
 
   setVolumes(o) {
     if (!o || typeof o !== 'object') return;
-    const m = num(o.master !== undefined ? o.master : o.vol), s = num(o.sfx), a = num(o.amb);
+    const m = num(o.master !== undefined ? o.master : o.vol), s = num(o.sfx), a = num(o.amb), mu = num(o.music);
     if (Number.isFinite(m)) this.vol.master = clamp(m, 0, 1);
     if (Number.isFinite(s)) this.vol.sfx = clamp(s, 0, 1);
     if (Number.isFinite(a)) this.vol.amb = clamp(a, 0, 1);
+    if (Number.isFinite(mu)) this.vol.music = clamp(mu, 0, 1);
     this._applyVolumes();
   }
 
@@ -1572,11 +1573,55 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null };
+const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null };
+const MUSIC_SRC = { hub: 'assets/bgm_hub.mp3', result: 'assets/bgm_result.mp3' };
+const _bgm = { kind: null, el: null, els: Object.create(null), master: 0.8, music: 0.6, pausedHide: false };
 
-/** Start an ambient bed that was requested while the context could not run (no user gesture yet, or hidden). */
+function syncMusicGain() {
+  const v = clamp(_bgm.master, 0, 1) * clamp(_bgm.music, 0, 1);
+  const g = clamp(Math.pow(v, 1.55) * 0.52, 0, 1);
+  if (_bgm.el) { try { _bgm.el.volume = g; } catch (_) { /* ignore */ } }
+}
+
+function playMusicNow(kind) {
+  if (typeof window === 'undefined' || typeof window.Audio !== 'function') return;
+  const src = hasOwn(MUSIC_SRC, kind) ? MUSIC_SRC[kind] : null;
+  if (!src) { stopMusicNow(); return; }
+  if (_bgm.kind === kind && _bgm.el && !_bgm.el.paused) { syncMusicGain(); return; }
+  if (_bgm.el && _bgm.kind !== kind) {
+    try { _bgm.el.pause(); _bgm.el.currentTime = 0; } catch (_) { /* ignore */ }
+  }
+  let el = _bgm.els[kind];
+  if (!el) {
+    el = new window.Audio(src);
+    el.loop = true;
+    el.preload = 'auto';
+    _bgm.els[kind] = el;
+  }
+  _bgm.kind = kind;
+  _bgm.el = el;
+  syncMusicGain();
+  if (typeof document !== 'undefined' && document.hidden) { _bgm.pausedHide = true; return; }
+  try {
+    const p = el.play();
+    if (p && typeof p.catch === 'function') p.catch(() => { _pend.music = kind; });
+  } catch (_) { _pend.music = kind; }
+}
+
+function stopMusicNow() {
+  _pend.music = null;
+  _bgm.kind = null;
+  _bgm.pausedHide = false;
+  if (_bgm.el) {
+    try { _bgm.el.pause(); _bgm.el.currentTime = 0; } catch (_) { /* ignore */ }
+    _bgm.el = null;
+  }
+}
+
+/** Start an ambient bed (and pending BGM) requested before the first user gesture. */
 function startPendingAmbient() {
   try {
+    if (_pend.music) { const mk = _pend.music; _pend.music = null; playMusicNow(mk); }
     if (!_eng || !_pend.amb || _eng.ctx.state !== 'running') return;
     const kind = _pend.amb;
     _pend.amb = null;
@@ -1600,11 +1645,15 @@ function installGestureHooks() {
       if (!_eng) return;
       const c = _eng.ctx;
       if (document.hidden) {
+        if (_bgm.el && !_bgm.el.paused) { _bgm.pausedHide = true; try { _bgm.el.pause(); } catch (_) {} }
         if (c.state === 'running') { _autoSusp = true; const p = c.suspend(); if (p && p.catch) p.catch(() => {}); }
-      } else if (_autoSusp) {
-        _autoSusp = false;
-        const p = c.resume();
-        if (p && p.catch) p.catch(() => {});
+      } else {
+        if (_bgm.pausedHide && _bgm.kind) { _bgm.pausedHide = false; playMusicNow(_bgm.kind); }
+        if (_autoSusp) {
+          _autoSusp = false;
+          const p = c.resume();
+          if (p && p.catch) p.catch(() => {});
+        }
       }
     } catch (e) { warn(e); }
   });
@@ -1642,6 +1691,8 @@ export const Audio = {
   /** Call from any user gesture: resumes the context and plays a 1-sample silent buffer (iOS unlock). */
   unlock() {
     try {
+      if (_pend.music) { const mk = _pend.music; _pend.music = null; playMusicNow(mk); }
+      else if (_bgm.kind && _bgm.el && _bgm.el.paused) playMusicNow(_bgm.kind);
       const e = live();
       if (!e) return;
       const c = e.ctx;
@@ -1661,6 +1712,10 @@ export const Audio = {
     try {
       if (!v || typeof v !== 'object') return;
       _pend.vol = Object.assign(_pend.vol || {}, v);
+      const m = num(v.master !== undefined ? v.master : v.vol), mu = num(v.music);
+      if (Number.isFinite(m)) _bgm.master = clamp(m, 0, 1);
+      if (Number.isFinite(mu)) _bgm.music = clamp(mu, 0, 1);
+      syncMusicGain();
       if (_eng) _eng.setVolumes(v);
     } catch (e) { warn(e); }
   },
@@ -1697,6 +1752,19 @@ export const Audio = {
   /** Fade the ambient bed out. */
   stopAmbient() {
     try { _pend.amb = null; if (_eng) _eng.stopAmbient(); } catch (e) { warn(e); }
+  },
+
+  /** Start non-raid BGM track ('hub' | 'result'). Raids use stopMusic() to keep silence + harbour ambient. */
+  startMusic(kind) {
+    try {
+      if (!kind) { stopMusicNow(); return; }
+      playMusicNow(kind);
+    } catch (e) { warn(e); }
+  },
+
+  /** Stop any playing BGM track immediately. */
+  stopMusic() {
+    try { stopMusicNow(); } catch (e) { warn(e); }
   },
 
   /** Heartbeat loop: 0 = off, 1 = fast and loud (rate 62→140 bpm, volume scales with i). */

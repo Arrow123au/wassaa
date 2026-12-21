@@ -29,19 +29,19 @@ const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const CAL_JP = { '9mm': '9mm', '556': '5.56', '762': '7.62', '12g': '12ga' };
-const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '操作', door: '開ける', pay: '支払う' };
+const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
 const TIPS_TOUCH = [
   '左側で移動、右側で狙う。右のスティックを外側のリングまで倒すと撃つ。',
   '箱や遺体に近づくとボタンが出る。押すと中身が少しずつ見えてくる。',
-  '上の矢印が脱出地点。中に入り、7秒じっとしていれば脱出できる。',
+  '上の矢印が脱出地点。範囲内に7秒とどまれば脱出できる。',
   '撃たれたら回復ボタン。出血は包帯で止まる。',
 ];
 const TIPS_DESK = [
   'WASDで移動、マウスで狙い、左クリックで撃つ。Shiftで走る。',
   '箱や遺体に近づいて F で調べる。中身は少しずつ見えてくる。',
-  '上の矢印が脱出地点。中に入り、7秒じっとしていれば脱出できる。',
+  '上の矢印が脱出地点。範囲内に7秒とどまれば脱出できる。',
   'H で回復。出血は包帯で止まる。',
 ];
 
@@ -1414,6 +1414,25 @@ function composeMap(raid) {
     c.fillStyle = sw.on ? '#8cc49a' : C_OCHRE; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
+  // mid-raid supply drop (red flare)
+  if (raid.supplyDrop) {
+    const sd = raid.supplyDrop;
+    const x = sd.x * k, y = sd.y * k, r = Math.max(5, s * 1.7);
+    c.fillStyle = sd.active ? 'rgba(255,77,58,0.28)' : 'rgba(159,179,171,0.18)';
+    c.beginPath(); c.arc(x, y, r * 2, 0, TAU); c.fill();
+    c.fillStyle = sd.active ? C_RED : C_MIST;
+    c.beginPath(); c.arc(x, y, r * 0.9, 0, TAU); c.fill();
+    c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
+    const df = clamp(Math.round(s * 3.0), 10, 13);
+    c.font = '700 ' + df + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
+    const dn = '封鎖物資箱';
+    const tw = c.measureText(dn).width;
+    const lx = clamp(x, tw / 2 + 4, cw - tw / 2 - 4), ly = y + r + df * 0.85;
+    c.fillStyle = 'rgba(5,8,7,0.82)';
+    c.fillRect(lx - tw / 2 - 4, ly - df * 0.65, tw + 8, df * 1.3);
+    c.fillStyle = sd.active ? '#ffb3a8' : C_MIST;
+    c.textAlign = 'center'; c.fillText(dn, lx, ly + 0.5);
+  }
   // extracts
   const ef = clamp(Math.round(s * 3.3), 11, 15);
   const list = exInfo || [];
@@ -1452,6 +1471,7 @@ function mapSignature(raid) {
   let sig = '';
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
+  if (raid.supplyDrop) sig += '|D' + (raid.supplyDrop.active ? '1' : '0');
   return sig + (gEx ? gEx.id : '');
 }
 

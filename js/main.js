@@ -22,7 +22,7 @@ import { Coach } from './ui/coach.js';
 import { esc, fmt, fmtTime } from './core/util.js';
 import { ECON } from './config.js';
 
-const VERSION = 'ALPHA 0.5';
+const VERSION = 'ALPHA 0.6';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 
@@ -67,7 +67,14 @@ function show(name, arg) {
   for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }
   document.body.dataset.screen = name;
   if (name !== 'raid') { safe(() => HUD.show(false), 'hud.show'); setInput(false); }
-  if (name === 'title' || name === 'hub') safe(() => Audio.startAmbient('hub'), 'audio.ambient');
+  if (name === 'title' || name === 'hub') {
+    safe(() => Audio.startAmbient('hub'), 'audio.ambient');
+    safe(() => Audio.startMusic('hub'), 'audio.music');
+  } else if (name === 'raid') {
+    safe(() => Audio.stopMusic(), 'audio.music');
+  } else if (name === 'result') {
+    safe(() => Audio.startMusic('result'), 'audio.music');
+  }
   safe(() => Screens.show(name, arg), 'screens.show');
   if (name === 'raid') { safe(() => Render.resize(), 'render.resize'); safe(() => HUD.show(true), 'hud.show'); }
 }
@@ -81,7 +88,7 @@ function setInput(want) {
 // ------------------------------------------------------------------ settings
 function applySettings() {
   const s = (G.profile && G.profile.settings) || {};
-  safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7 }), 'audio.volumes');
+  safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7, music: s.music ?? 0.6 }), 'audio.volumes');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
   // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)

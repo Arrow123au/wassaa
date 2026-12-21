@@ -37,7 +37,7 @@ for (let i = 0; i <= 50; i++) SCALE_X.push('scaleX(' + (i / 50) + ')');
 const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
 const GEAR_SLOTS = ['helmet', 'armor', 'rig', 'backpack'];
 const SLOT_SHORT = { backpack: 'バッグ' };   // slot tiles are narrow on phones
-const FILTERS = [['all', '全部'], ['weapon', '武器'], ['ammo', '弾薬'], ['med', '医療'], ['gear', '装備'], ['valuable', '貴重品'], ['other', 'その他']];
+const FILTERS = [['all', 'すべて'], ['weapon', '武器'], ['ammo', '弾薬'], ['med', '医薬品'], ['gear', '装備'], ['valuable', '貴重品'], ['other', 'その他']];
 const SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const SVG_ROT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 3.8v4.6H15"/></svg>';
 const SVG_SORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h11M4 17.5h6"/></svg>';
@@ -673,8 +673,8 @@ class Session {
       if (r === 'all') moved++; else left++;
     }
     if (moved) App.sfx('pickup'); else App.sfx('ui_error');
-    if (left) this.msg(moved ? moved + '個取った。入りきらない物がある' : '入りきらない', 'warn');
-    else this.msg(moved + '個取った', 'good');
+    if (left) this.msg(moved ? moved + '点取った。入りきらない物がある' : '入りきらない', 'warn');
+    else this.msg(moved + '点取った', 'good');
     this.changed();
   }
 
@@ -885,7 +885,7 @@ class Session {
     const shield = h('span', 'igw-ic');
     shield.innerHTML = SVG_SHIELD;
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
-    this.carried.pouch.el.title = '死んでも失わない。メイン武器とアーマーは入らない';
+    this.carried.pouch.el.title = '倒れても残る。メイン武器とアーマーは入らない';
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
     root.addEventListener('pointerdown', (e) => {
@@ -948,7 +948,7 @@ class Session {
     this.lootBar = h('i', '');
     this.lootProg.appendChild(this.lootBar);
     const btns = h('div', 'il-btns');
-    this.btnAll = button('btn il-b', '全部取る', 'takeall');
+    this.btnAll = button('btn il-b', 'すべて取る', 'takeall');
     this.btnVal = button('btn il-b', '貴重品だけ', 'takeval');
     this.btnSort = button('btn il-b ghost', '整理', 'sortloot');
     btns.append(this.btnAll, this.btnVal, this.btnSort);

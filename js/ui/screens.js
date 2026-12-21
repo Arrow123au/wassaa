@@ -14,13 +14,13 @@ import { InvUI } from './invui.js';
 import { factionName } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
 import {
-  svg, MINATO_SVG, itemImg, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
+  svg, MINATO_AVATAR, itemImg, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
   updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded,
 } from './hubparts.js';
 import { HideoutPane, hideoutBadge } from './hideoutui.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 
-const VERSION = 'ALPHA 0.5';
+const VERSION = 'ALPHA 0.6';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };
@@ -344,7 +344,7 @@ function renderResult(arg) {
       '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
         '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map(esc).join('<i></i>') + '</p></header>' +
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + extras +
-        '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO_SVG + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
+        '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO_AVATAR + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
         '</div><div class="rs-side">' + taskCard + side + '</div></div>' +
     '</div>' +

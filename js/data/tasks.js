@@ -16,7 +16,7 @@ export const SWITCH_NAMES_BY_MAP = namesByMap('switches');
 export const EXTRACT_NAMES = EXTRACT_NAMES_BY_MAP.port;
 export const SWITCH_NAMES = SWITCH_NAMES_BY_MAP.port;
 /** Vehicle extracts read 「〜で脱出する」, the rest 「〜から脱出する」. */
-const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'] };
+const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'], shipyard: ['crane_barge'] };
 /** Faction display names. */
 export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
 /** Resolve a boss in the context of a raid. */
@@ -105,7 +105,7 @@ export const TASKS = [
   },
 ];
 
-/** The power and tug jobs can be completed on the same trip. */
+/** Shiomi Refinery campaign (Lv 3–4). The power and tug jobs can be completed on the same trip. */
 export const REFINERY_TASKS = [
   {
     id: 'power_on', name: '消えた誘導灯', giver: 'minato',
@@ -122,16 +122,76 @@ export const REFINERY_TASKS = [
     requires: ['power_on'], minLevel: 3,
   },
   {
+    id: 'pipe_sweep', name: '配管回廊の掃除', giver: 'minato',
+    desc: '製油所の配管回廊にストレイが棲みついて、バルブや銅線を手当たり次第に剥がしてる。6人追い払ってこい。',
+    goal: { map: 'refinery', type: 'kill', faction: 'stray', n: 6 },
+    reward: { cr: 11000, xp: 750, items: [['hemostat', 2], ['a12_slug', 12]] },
+    requires: ['power_on'], minLevel: 3,
+  },
+  {
+    id: 'pressure_check', name: '生きた計器', giver: 'minato',
+    desc: '外の発電屋が耐圧計器を探してる。製油所の工具箱か木箱を漁って、針が動く奴を2点持ってきてくれ。',
+    goal: { map: 'refinery', type: 'handover', item: 'v_gauge', n: 2 },
+    reward: { cr: 14000, xp: 850, items: [['rig_assault', 1]] },
+    requires: ['power_on'], minLevel: 3,
+  },
+  {
     id: 'last_ember', name: '火の番人', giver: 'minato',
     desc: '中央制御棟を仕切る「残火」は、封鎖前からあそこで火の番をしていた。赤い防火帽が目印だ。奴を倒して、通り道を確保してくれ。',
     goal: { map: 'refinery', type: 'kill', faction: 'boss', n: 1 },
     reward: { cr: 30000, xp: 1800, items: [['surgkit', 1], ['a556_ap', 30]] },
     requires: [], minLevel: 3,
   },
+  {
+    id: 'catalyst_hunt', name: '冷えた反応塔', giver: 'minato',
+    desc: '潮見の反応塔で使われてた精製触媒コアには白金が詰まってる。1点抜いてこい。金庫か制御棟の奥にあるはずだ。',
+    goal: { map: 'refinery', type: 'handover', item: 'v_catalyst', n: 1 },
+    reward: { cr: 24000, xp: 1300, items: [['antidote', 1], ['a556_ap', 30]] },
+    requires: ['tug_home'], minLevel: 4,
+  },
+  {
+    id: 'black_gold', name: '油と霧の稼ぎ', giver: 'minato',
+    desc: '潮見の歩き方はもう掴んだろ。一度の出撃で75,000 CR分の戦利品を製油所から持ち帰ってこい。',
+    goal: { map: 'refinery', type: 'loot_value', n: 75000 },
+    reward: { cr: 22000, xp: 1500, items: [['vest_plate', 1]] },
+    requires: ['pipe_sweep'], minLevel: 4,
+  },
+];
+
+/** Kurosaki Shipyard campaign (Lv 5–6). */
+export const SHIPYARD_TASKS = [
+  {
+    id: 'flood_gate', name: '錆びた水門', giver: 'minato',
+    desc: '黒崎造船所の船体組立棟に水門制御盤がある。そいつを起動すれば外海側の水路が開く。ウォーデンの見張りに気をつけろ。',
+    goal: { map: 'shipyard', type: 'switch', switch: 'sw_flood', n: 1 },
+    reward: { cr: 14000, xp: 1100, items: [['hemostat', 2], ['a762_fmj', 40]] },
+    requires: [], minLevel: 5,
+  },
+  {
+    id: 'barge_out', name: '重い迎え', giver: 'minato',
+    desc: '水門が開けば50秒で東の艤装岸壁に起重機船が接岸する。甲板に乗れば霧の外まで運んでくれる。一度使って戻ってこい。',
+    goal: { map: 'shipyard', type: 'extract_via', extract: 'crane_barge', n: 1 },
+    reward: { cr: 20000, xp: 1400, items: [['antidote', 1], ['v_tools', 1]] },
+    requires: ['flood_gate'], minLevel: 5,
+  },
+  {
+    id: 'lost_manifest', name: '乾ドックの船籍', giver: 'minato',
+    desc: '封鎖の夜に黒崎へ入渠してた船の名を知りたがってる客がいる。事務所や組立棟から船渠台帳を2点拾ってきてくれ。',
+    goal: { map: 'shipyard', type: 'handover', item: 'v_manifest', n: 2 },
+    reward: { cr: 25000, xp: 1500, items: [['a762_ap', 20]] },
+    requires: ['flood_gate'], minLevel: 5,
+  },
+  {
+    id: 'keel_breaker', name: '鯨の墓場', giver: 'minato',
+    desc: '船体組立棟を占拠してる「鯨骨」は、元は船大工の棟梁だった男だ。真鍮の溶接面を被ってる。奴を沈めて造船所を開けてくれ。',
+    goal: { map: 'shipyard', type: 'kill', faction: 'boss', n: 1 },
+    reward: { cr: 60000, xp: 3500, items: [['dmr_heron', 1], ['a762_ap', 40]] },
+    requires: ['barge_out'], minLevel: 6,
+  },
 ];
 
 /** All campaigns, sharing a single id namespace for saves and rewards. */
-export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS];
+export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS];
 export const TASK_BY_ID = Object.fromEntries(ALL_TASKS.map((t) => [t.id, t]));
 
 /**
@@ -145,16 +205,16 @@ export function goalText(goal, names) {
   if (!names || typeof names !== 'object') names = {};
   const n = Math.max(1, Math.round(Number(goal.n) || 1));
   const map = mapById(goal.map).id;
-  const exName = (id) => (names.extractName && names.extractName(id)) || EXTRACT_NAMES_BY_MAP[map][id] || id || '';
-  const swName = (id) => (names.switchName && names.switchName(id)) || SWITCH_NAMES_BY_MAP[map][id] || id || '';
+  const exName = (id) => (names.extractName && names.extractName(id)) || (EXTRACT_NAMES_BY_MAP[map] && EXTRACT_NAMES_BY_MAP[map][id]) || id || '';
+  const swName = (id) => (names.switchName && names.switchName(id)) || (SWITCH_NAMES_BY_MAP[map] && SWITCH_NAMES_BY_MAP[map][id]) || id || '';
   switch (goal.type) {
     case 'extract': return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
     case 'kill':
       if (goal.faction === 'boss') return factionName('boss', map) + 'を倒す';
       return `${FACTION_NAMES[goal.faction] || '敵'}を${n}人倒す`;
-    case 'handover': return `${(ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}個納品する`;
+    case 'handover': return `${(ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;
     case 'switch': return `${swName(goal.switch)}を起動する`;
-    case 'extract_via': return `${exName(goal.extract)}${BY_VEHICLE[map].includes(goal.extract) ? 'で' : 'から'}脱出する` + (n > 1 ? `（${n}回）` : '');
+    case 'extract_via': return `${exName(goal.extract)}${(BY_VEHICLE[map] || []).includes(goal.extract) ? 'で' : 'から'}脱出する` + (n > 1 ? `（${n}回）` : '');
     case 'loot_value': return `1回の出撃で${n.toLocaleString('ja-JP')} CR分の戦利品を持ち帰る`;
     default: return '';
   }

@@ -23,7 +23,7 @@ district was sealed. Contractors called ランナー (Runners) slip in to salvag
 - Player: ランナー. Currency: クレジット, written `CR` (e.g. `12,500 CR`).
 - Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
   old cordon force, good gear, guard the HQ), ライバル (Rival runners — AI runners who loot and extract),
-  bosses 「鉄面」 at the port and 「残火」 in the refinery control block.
+  bosses 「鉄面」 at the port, 「残火」 in the refinery control block, and 「鯨骨」 in the shipyard hull assembly hall.
 - Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
   death; no main weapons or body armor, §12).
 - UI language: Japanese. Short English accents are OK in display type (e.g. FOGLINE, KIA, MIA).
@@ -103,7 +103,7 @@ Required ids (other modules reference them; the data agent may add more but must
 `bandage, medkit, surgkit, adrenaline,`
 `v_watch, v_ring, v_lighter, v_drive, v_phone, v_board, v_battery, v_fogvial, v_ampoule, v_binoc,`
 `v_camera, v_tools, v_goldbar, v_docs, v_cat, v_whisky, v_radio, v_canned,`
-`j_bolts, j_wires, j_tape, j_fuel, key_vault`.
+`j_bolts, j_wires, j_tape, j_fuel, key_vault`, plus Alpha 0.6 items `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
@@ -130,7 +130,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
   settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
-  flags: { map: 'port'|'refinery', /* tutorial, freeKitAt, tips, ... */ },
+  flags: { map: 'port'|'refinery'|'shipyard', /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
@@ -171,7 +171,7 @@ Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(
 `raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.nearestInteractable()`,
 `raid.actorsNear(x,y,r)`.
 
-### 3.7 Maps (`js/world/map.js`, core) — ASCII format for both raid destinations
+### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all three raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
 All rows have equal length (width 90–120 tiles, height 64–90 tiles). Coordinates in metadata are TILE
 coordinates. Legend (one char = one tile):
@@ -213,7 +213,7 @@ Extracts: `{ id, name, rect:[x,y,w,h], kind, p? (chance), cost? (paid), switchId
 Switches: `{ id, name, x, y }`. aiSpawns: `{ x, y, faction:'stray'|'warden'|'rival', n, zone }`.
 boss: `{ x, y, guards: n, name? }`. The default boss name is 鉄面.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90) and 潮見製油所 (`refinery`, 100×80).
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), and 黒崎造船所 (`shipyard`, 110×84).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.
@@ -224,8 +224,8 @@ grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the rende
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
-`js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port)
-and `REFINERY_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
+`js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port, 10),
+`REFINERY_TASKS` (refinery, 7), and `SHIPYARD_TASKS` (shipyard, 4; unlocks at Lv 5–6, boss 「鯨骨」, switch `sw_flood` → `crane_barge` after 50 s, paid `freight_gate` 5,000 CR, chance `beacon` 0.50, always `slip`). Raid goals use `goal.map`, with old goals and old results defaulting to
 `port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
 trip as its prerequisite power job. Claim the power reward first.
 
@@ -310,8 +310,8 @@ number[]|null` (flat world-px waypoints, tile centers, start excluded, goal incl
 `nearestWalkable(grid, tx, ty, maxR) → [tx,ty]|null`.
 
 ### js/core/audio.js
-`export const Audio = { init(), unlock(), setVolumes({master,sfx,amb}), setListener(x,y),
-play(name, opts), startAmbient(kind), stopAmbient(), setHeartbeat(0..1), setMuffle(0..1) }`.
+`export const Audio = { init(), unlock(), setVolumes({master,sfx,amb,music}), setListener(x,y),
+play(name, opts), startAmbient(kind), stopAmbient(), startMusic(kind), stopMusic(), setHeartbeat(0..1), setMuffle(0..1) }`.
 `play` opts: `{ x, y` (world; omit = non-positional) `, vol, rate, wclass, surface, mode, occluded }`.
 Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass|asphalt|concrete|gravel|indoor|metal|water,
 mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, whiz, hurt, death, heal,
@@ -543,9 +543,9 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; safe `
 | | 3 | 150,000 | 外科キット×1, 中和剤アンプル×1 | 6 | max HP 120, med time ×0.75, bleed damage ×0.75 |
 | 金庫 safe | 1 | 40,000 | 封鎖記録×1, 制御基板×1 | 3 | safe pouch 3×2 |
 | | 2 | 180,000 | 金の指輪×2, データドライブ×1 | 5 | 3×3 |
-| | 3 | 420,000 | 金の延べ棒×1, 白潮サンプル×1 | 7 | 4×3 |
+| | 3 | 360,000 | 金の延べ棒×1, 白潮サンプル×1 | 7 | 4×3 |
 
-Level 1 of every module costs 10–40k CR (2–4 ordinary raids); the full set is 1,200,000 CR plus the items.
+Level 1 of every module costs 10–40k CR (2–4 ordinary raids); the full set is 1,140,000 CR plus the items.
 
 Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
 1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
@@ -609,3 +609,11 @@ without scrolling: ≥ 44 px tap targets on 390×844, 844×390 and 667×375. Lan
 tabs share the column down to 36 px (640×360: 43 px; 812×375 with a 21 px home-bar inset: 42 px, all above the inset);
 under 360 px the labels also shrink to 11 px. `tests/hideout.e2e.mjs` (`--shots`) covers the flow on the three
 viewports above; `tools/smoke.mjs` opens the tab and checks the bar at 640×360 and at 812×375 with the inset.
+
+## 13. Alpha 0.6 additions
+- **3rd Raid Destination — 黒崎造船所 (`shipyard`, 110×84, Lv 5)**: Fixed-seed generator `tools/mapgen_shipyard.mjs` and procedural renderer `js/render/shipyard.js` (graving drydock 第一乾ドック with keel blocks, gantry crane rails, hull assembly hall 船体組立棟 with vault door `D`, boss 「鯨骨」 in `PAL_KEEL`). Extracts: 南船台 (`slip`, always), 防波堤灯台 (`beacon`, chance 0.50), 資材搬出門 (`freight_gate`, paid 5,000 CR), 起重機船 (`crane_barge`, switch `sw_flood` 水門制御盤, 50 s delay).
+- **Mid-Raid Tactical Event — 封鎖物資箱（赤色発煙筒）**: Seeded outdoor supply drop (`raid.supplyDropAt` 180–230 s, `raid.spawnSupplyDrop()` / `raid.updateSupplyDrop(dt)`) placing a tier-3 `crate` (`flareDrop: true`, guaranteed `v_flarebox` + high-tier loot), emitting crimson `FX.flare(x, y, t)` light/smoke/sparks, periodic AI-attracting noise pulses, and a map marker on the full-map overlay.
+- **Hub Meta & QoL**:
+  - **一括補充 (`quickResupply(p, dryRun)`)**: On the 出撃 tab, tops up equipped magazines, 2 spare magazines per caliber, bleed control (`hemostat` or `bandage×2`), and healing (`surgkit` or `medkit`) — pulling from `stash` first and buying only missing packs from Minato.
+  - **今回の特需 +35% (`hotDemand(p)`, `isHotItem(p, id)`, `sellPrice(it, p)`)**: 3 deterministic valuables rotate every raid (`p.stats.raids`) and sell to Minato for `×1.35` over base sell price (`issued` items excluded; `sellPrice(it)` without profile and `netWorth(p)` remain unchanged).
+  - **Visual & Audio Assets**: Minato portrait (`assets/minato.jpg` with SVG fallback), app icons (`assets/icon.png`, `assets/icon-192.png`, `favicon.ico`), and non-raid BGM (`assets/bgm_hub.mp3` loop for title/hub, `assets/bgm_result.mp3` for result screen; raid stays BGM-free with harbour ambient only; `BGM` slider in 設定).
