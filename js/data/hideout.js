@@ -22,7 +22,7 @@ export const MODULE_IDS = ['bench', 'net', 'med', 'safe'];
 export const MODULES = {
   bench: {
     id: 'bench', name: '作業台', icon: 'bench',
-    desc: '拾ったガラクタを弾薬や医療品に組み直す。',
+    desc: '拾ったガラクタを弾薬や医薬品に加工する。',
     levels: [
       { cr: 15000, items: [['j_bolts', 2]], minLevel: 1, effect: '9mm弾と包帯を作れる' },
       { cr: 45000, items: [['v_tools', 1], ['j_wires', 3]], minLevel: 3, effect: '5.56mm弾・散弾・救急キットも作れる' },
@@ -33,23 +33,23 @@ export const MODULES = {
     id: 'net', name: '漂着網', icon: 'net',
     desc: '岸に網を張っておく。2分以上出撃していれば、戻るたびに何かが流れ着く。',
     levels: [
-      { cr: 10000, items: [['j_wires', 2]], minLevel: 1, rolls: 1, cap: 3, table: 'shore', effect: '出撃ごとに漂着物を1つ（トレイ3枠）' },
+      { cr: 10000, items: [['j_wires', 2]], minLevel: 1, rolls: 1, cap: 3, table: 'shore', effect: '2分以上の出撃で漂着物を1点（トレイ3枠）' },
       { cr: 40000, items: [['j_fuel', 1], ['j_tape', 2]], minLevel: 3, rolls: 1, cap: 4, table: 'tide', effect: '良い品が混ざる（トレイ4枠）' },
-      { cr: 100000, items: [['v_battery', 1], ['v_radio', 1]], minLevel: 5, rolls: 2, cap: 6, table: 'tide', effect: '出撃ごとに2つ（トレイ6枠）' },
+      { cr: 100000, items: [['v_battery', 1], ['v_radio', 1]], minLevel: 5, rolls: 2, cap: 6, table: 'tide', effect: '2分以上の出撃で漂着物を2点（トレイ6枠）' },
     ],
   },
   med: {
     id: 'med', name: '医務室', icon: 'med',
-    desc: '出撃前に体を整える。効果はレイド開始時に適用。',
+    desc: '出撃前に体を整える。効果は出撃時に適用される。',
     levels: [
       { cr: 20000, items: [['bandage', 3]], minLevel: 2, hpBonus: 10, healMul: 1, bleedMul: 1, effect: '最大HP 110' },
       { cr: 60000, items: [['medkit', 2], ['j_tape', 2]], minLevel: 4, hpBonus: 10, healMul: 0.75, bleedMul: 1, effect: '最大HP 110・治療時間 -25%' },
-      { cr: 150000, items: [['surgkit', 1], ['v_ampoule', 1]], minLevel: 6, hpBonus: 20, healMul: 0.75, bleedMul: 0.75, effect: '最大HP 120・治療 -25%・出血 -25%' },
+      { cr: 150000, items: [['surgkit', 1], ['v_ampoule', 1]], minLevel: 6, hpBonus: 20, healMul: 0.75, bleedMul: 0.75, effect: '最大HP 120・治療時間 -25%・出血ダメージ -25%' },
     ],
   },
   safe: {
     id: 'safe', name: '金庫', icon: 'safe',
-    desc: 'セーフポーチを広げる。倒れても中身は残る。メイン武器とアーマーは入らない。', // inventory.js pouchRefuses
+    desc: '倒れても中身が残るセーフポーチを広げる。メイン武器とアーマーは入らない。', // inventory.js pouchRefuses
     levels: [
       { cr: 40000, items: [['v_docs', 1], ['v_board', 1]], minLevel: 3, pouch: [3, 2], effect: 'セーフポーチ 3×2' },
       { cr: 180000, items: [['v_ring', 2], ['v_drive', 1]], minLevel: 5, pouch: [3, 3], effect: 'セーフポーチ 3×3' },

@@ -163,7 +163,7 @@ export const ITEMS = {
   },
   rig_assault: {
     id: 'rig_assault', name: 'アサルトリグ', short: 'アサルト', type: 'rig', w: 2, h: 3, weight: 1.2, value: 5000,
-    rarity: 3, icon: 'rig', tint: '#3f4a4c', desc: 'ポーチを増設した突撃リグ。手の届く場所に全部ある。',
+    rarity: 3, icon: 'rig', tint: '#3f4a4c', desc: 'ポーチを増設した突撃リグ。手の届く場所にすべてある。',
     grid: [4, 2], speedMul: 0.99,
   },
 
@@ -185,7 +185,7 @@ export const ITEMS = {
   },
   bp_raid: {
     id: 'bp_raid', name: 'レイドパック', short: 'レイド', type: 'backpack', w: 3, h: 4, weight: 2.3, value: 14000,
-    rarity: 4, icon: 'backpack_large', tint: '#5a5d48', desc: 'フレーム付きの大容量パック。重さは自己責任で。',
+    rarity: 4, icon: 'backpack_large', tint: '#5a5d48', desc: 'フレーム付きの大容量パック。詰め込めば足が鈍る。',
     grid: [6, 5], speedMul: 0.95,
   },
 
@@ -202,7 +202,7 @@ export const ITEMS = {
   },
   surgkit: {
     id: 'surgkit', name: '外科キット', short: '外科', type: 'med', w: 2, h: 1, weight: 0.9, value: 6500,
-    rarity: 3, icon: 'surgkit', desc: '野戦用の外科キット。深い傷もその場で縫える。2回使える。',
+    rarity: 3, icon: 'surgkit', desc: '深い傷もその場で縫える野戦用の外科キット。2回使える。',
     use: { time: 5, heal: 70, stopBleed: true, stamina: false }, uses: 2,
   },
   adrenaline: {
@@ -258,7 +258,7 @@ export const ITEMS = {
   },
   v_tools: {
     id: 'v_tools', name: '精密工具セット', short: '工具', type: 'valuable', w: 2, h: 1, weight: 1.2, value: 5000,
-    rarity: 2, icon: 'toolkit', desc: '精密ドライバーとレンチの一式。整備屋が泣いて喜ぶ。',
+    rarity: 2, icon: 'toolkit', desc: '精密ドライバーとレンチの一式。港の整備屋が欲しがる品だ。',
   },
   v_goldbar: {
     id: 'v_goldbar', name: '金の延べ棒', short: '金塊', type: 'valuable', w: 2, h: 1, weight: 1.0, value: 30000,
@@ -270,7 +270,7 @@ export const ITEMS = {
   },
   v_cat: {
     id: 'v_cat', name: '招き猫', short: '招き猫', type: 'valuable', w: 2, h: 2, weight: 1.6, value: 24000,
-    rarity: 4, icon: 'luckycat', desc: '片耳の欠けた金塗りの招き猫。なぜか驚くほど高く売れる。',
+    rarity: 4, icon: 'luckycat', desc: '片耳の欠けた金塗りの招き猫。好事家の間で妙な高値がつく。',
   },
   v_whisky: {
     id: 'v_whisky', name: '年代物ウイスキー', short: '洋酒', type: 'valuable', w: 1, h: 2, weight: 1.1, value: 6800,

@@ -441,7 +441,7 @@ export function deployNotes(p) {
   const out = [];
   const spare = ws.some((w) => carried.some((it) => def(it).type === 'ammo' && def(it).caliber === def(w).caliber));
   if (!spare && ws.some((w) => w.ld && w.ld.n > 0)) out.push('予備弾がない');
-  if (!carried.some((it) => def(it).type === 'med')) out.push('医療品を持っていない');
+  if (!carried.some((it) => def(it).type === 'med')) out.push('医薬品を持っていない');
   return out;
 }
 

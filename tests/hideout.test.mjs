@@ -422,7 +422,7 @@ test('collect: one item or all, each all-or-nothing; a full stash keeps the item
   assert.ok(all.ok);
   assert.equal(all.n, 1);
   assert.equal(all.left, 1);
-  assert.match(all.msg, /1 個を倉庫へ（1 個は入らなかった）/);
+  assert.match(all.msg, /1点を倉庫へ（1点は入らなかった）/);
   assert.deepEqual(p.hideout.tray.map((it) => it.id), ['j_fuel']);
   assert.equal(collectAll(p).msg, '倉庫に空きがない');
   p.hideout.tray = [];

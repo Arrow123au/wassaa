@@ -77,7 +77,7 @@ test('[13] free kit puts spare rounds and the bandage in the pockets; soft deplo
   assert.deepEqual(deployNotes(p), []);
   p.loadout.pockets.items = [];
   assert.equal(deployWarning(p), '', 'soft cases never block deploy');
-  assert.deepEqual(deployNotes(p), ['予備弾がない', '医療品を持っていない']);
+  assert.deepEqual(deployNotes(p), ['予備弾がない', '医薬品を持っていない']);
   p.loadout.secondary.ld.n = 0;
   assert.equal(deployWarning(p), '弾薬を持っていない');
 });

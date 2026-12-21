@@ -1,7 +1,7 @@
 // End-to-end test for the 隠れ家 (hideout) hub tab on emulated phones (portrait 390×844, landscape 844×390 and
 // 667×375): the 7-tab bar fits, modules are built through the real buttons and confirm dialog with a dev-given budget,
 // one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
-// safe pouch lays out in the in-raid inventory and the hub stash; 取引 → ガラクタをまとめて売る keeps what the next
+// safe pouch lays out in the in-raid inventory and the hub stash; 取引 → ガラクタ一括売却 keeps what the next
 // module levels need and asks only when nothing else is left. On a desktop viewport a mouse drag of the equipped
 // rifle and vest onto the 4×3 pouch is refused (raid overlay and hub), and with 医務室 Lv2 the bandage card shows the
 // shortened use time. Pre-installed Playwright Chromium; never runs `playwright install`. Needs ?dev (window.__fog).
@@ -234,7 +234,7 @@ try {
     await frames(page, 2);
     await shot('8-deploy');
 
-    // ---- 取引 → 売る → ガラクタをまとめて売る: with 作業台/漂着網/医務室 at Lv1 the next levels need 銅線×3 and
+    // ---- 取引 → 売る → ガラクタ一括売却: with 作業台/漂着網/医務室 at Lv1 the next levels need 銅線×3 and
     // テープ×4. A tap sells the surplus with no dialog and keeps those (the toast says so); once only that reserve is
     // left, a tap asks first, cancel keeps it, 売る sells it. Start from a known junk set (the net catch may add some).
     await page.evaluate(() => {
@@ -256,7 +256,7 @@ try {
         inside: r.left >= pane.left - 1 && r.right <= pane.right + 1, h: Math.round(r.height) } : null;
     });
     const jb0 = await junkBtn();
-    check(D + ' 売る: ガラクタをまとめて売る inside the pane, ≥ 44 px, value of the surplus', !!jb0 && /^ガラクタをまとめて売る/.test(jb0.t) && !jb0.dis && jb0.inside && jb0.h >= 44 && jb0.v > 0, JSON.stringify(jb0));
+    check(D + ' 売る: ガラクタ一括売却 inside the pane, ≥ 44 px, value of the surplus', !!jb0 && /^ガラクタ一括売却/.test(jb0.t) && !jb0.dis && jb0.inside && jb0.h >= 44 && jb0.v > 0, JSON.stringify(jb0));
     await shot('10-trade-sell');
     const crA = await credits();
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
@@ -268,10 +268,10 @@ try {
       kept && !modal1 && j1 === '0,3,2' && crB - crA === jb0.v, JSON.stringify({ kept, modal1, junk: j1, gain: crB - crA, shown: jb0.v }));
     const jb1 = await junkBtn();
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
-    const ask = await waitFor(page, () => /銅線の束 ×3/.test((document.querySelector('#modal.on') || {}).textContent || '') && /隠れ家の強化に必要/.test(document.querySelector('#modal.on').textContent), null, 3000);
+    const ask = await waitFor(page, () => /銅線の束 ×3/.test((document.querySelector('#modal.on') || {}).textContent || '') && /隠れ家の強化に必要です。/.test(document.querySelector('#modal.on').textContent), null, 3000);
     if (ask) { await page.waitForTimeout(300); await shot('11-selljunk-ask'); await page.tap('#modal.on .btn.ghost'); }
     await page.waitForTimeout(200);
-    check(D + ' only the reserve left: the tap asks (隠れ家の強化に必要) and cancel keeps it', ask && (await junkN()) === '0,3,2' && (await credits()) === crB, JSON.stringify(jb1));
+    check(D + ' only the reserve left: the tap asks (隠れ家の強化に必要です。) and cancel keeps it', ask && (await junkN()) === '0,3,2' && (await credits()) === crB, JSON.stringify(jb1));
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
     const ask2 = await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000);
     if (ask2) await page.tap('#modal.on .btn.primary');

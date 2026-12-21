@@ -28,20 +28,20 @@ const SLOW_STEP = 0.25;                         // s between low-rate refreshes 
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const CAL_JP = { '9mm': '9mm', '556': '5.56', '762': '7.62', '12g': '12ga' };
+const CAL_JP = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ga' };
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '操作', door: '開ける', pay: '支払う' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
 const TIPS_TOUCH = [
-  '左側で移動、右側で狙う。右のスティックを外側のリングまで倒すと撃つ。',
+  '標準では左スティックで移動、右で照準。外側のリングまで倒すと射撃。',
   '箱や遺体に近づくとボタンが出る。押すと中身が少しずつ見えてくる。',
-  '上の矢印が脱出地点。中に入り、7秒じっとしていれば脱出できる。',
+  '上の矢印は脱出地点の方向。範囲内に7秒とどまれば脱出できる。',
   '撃たれたら回復ボタン。出血は包帯で止まる。',
 ];
 const TIPS_DESK = [
   'WASDで移動、マウスで狙い、左クリックで撃つ。Shiftで走る。',
   '箱や遺体に近づいて F で調べる。中身は少しずつ見えてくる。',
-  '上の矢印が脱出地点。中に入り、7秒じっとしていれば脱出できる。',
+  '上の矢印は脱出地点の方向。範囲内に7秒とどまれば脱出できる。',
   'H で回復。出血は包帯で止まる。',
 ];
 
@@ -233,8 +233,8 @@ function build() {
         '<div class="hm-meta"><span class="hm-time num"></span><span class="hm-cond"></span></div>' +
         '<ul class="hm-list"></ul>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
-          '<span><i class="lg lg-off"></i>使えない・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
-        '<div class="hm-hint">どこかをタップで閉じる</div></div>' +
+          '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
+        '<div class="hm-hint">タップで閉じる</div></div>' +
       '<div class="hm-body"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
     '</div>';

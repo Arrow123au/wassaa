@@ -673,8 +673,8 @@ class Session {
       if (r === 'all') moved++; else left++;
     }
     if (moved) App.sfx('pickup'); else App.sfx('ui_error');
-    if (left) this.msg(moved ? moved + '個取った。入りきらない物がある' : '入りきらない', 'warn');
-    else this.msg(moved + '個取った', 'good');
+    if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : '入りきらない', 'warn');
+    else this.msg(moved + '点回収した', 'good');
     this.changed();
   }
 
@@ -797,10 +797,10 @@ class Session {
     const price = sellPrice(it);
     const full = !!(it.g && it.g.items && it.g.items.length);
     if (hasIssued(it)) { // the broker pays nothing for issued gear: never let it go by accident
-      const ok = await App.confirm('ミナトは支給品を買い取らない。\n' + d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で手放しますか？', '手放す', 'やめる');
+      const ok = await App.confirm('ミナトは支給品を買い取りません。\n' + d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で手放しますか？', '手放す', 'やめる');
       if (!ok) return;
     } else if (itemValue(it) >= CONFIRM_SELL || full) {
-      const ok = await App.confirm(d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で売却しますか？', '売却する', 'やめる');
+      const ok = await App.confirm(d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で売りますか？', '売る', 'やめる');
       if (!ok) return;
     }
     const loc = this.locate(it);   // re-check: the profile may have changed while the dialog was open
@@ -885,7 +885,7 @@ class Session {
     const shield = h('span', 'igw-ic');
     shield.innerHTML = SVG_SHIELD;
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
-    this.carried.pouch.el.title = '死んでも失わない。メイン武器とアーマーは入らない';
+    this.carried.pouch.el.title = '倒れても中身は残る。メイン武器とアーマーは入らない';
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
     root.addEventListener('pointerdown', (e) => {
@@ -948,8 +948,8 @@ class Session {
     this.lootBar = h('i', '');
     this.lootProg.appendChild(this.lootBar);
     const btns = h('div', 'il-btns');
-    this.btnAll = button('btn il-b', '全部取る', 'takeall');
-    this.btnVal = button('btn il-b', '貴重品だけ', 'takeval');
+    this.btnAll = button('btn il-b', '全回収', 'takeall');
+    this.btnVal = button('btn il-b', '貴重品', 'takeval');
     this.btnSort = button('btn il-b ghost', '整理', 'sortloot');
     btns.append(this.btnAll, this.btnVal, this.btnSort);
     lh.append(row, this.lootProg, btns);
@@ -960,7 +960,7 @@ class Session {
     this.views.push(this.lootView);
     this.groundEl = h('div', 'il-empty');
     this.groundEl.appendChild(h('p', 'il-hint', '近くの箱や遺体を調べると、中身がここに出る。'));
-    this.groundDrop = h('div', 'il-drop', 'ここに離すと地面に置く');
+    this.groundDrop = h('div', 'il-drop', 'ここで離すと足元に置く');
     this.groundEl.appendChild(this.groundDrop);
     loot.append(lh, this.lootScroll, this.groundEl);
     this.lootCol = loot;
@@ -1214,8 +1214,8 @@ class Session {
     const vis = this.visibleCount(g);
     const n = g.items.length;
     let st, prog = -1;
-    if (c && vis < n) { st = '調べている… ' + vis + ' / ' + n; prog = n ? vis / n : 1; }
-    else if (!n) st = '空っぽ';
+    if (c && vis < n) { st = '調査中… ' + vis + ' / ' + n; prog = n ? vis / n : 1; }
+    else if (!n) st = '空';
     else st = n + '点';
     const key = (l.name || '') + '|' + st;
     if (key !== this.lootHeadKey) {
@@ -1457,8 +1457,8 @@ class Session {
     this.statRows(it, d, row);
     const [w, hh] = itemSize(it);
     const val = itemValue(it);
-    row('重さ', fmtKg(itemWeight(it)) + ' kg');
-    row('大きさ', (d.w || 1) + '×' + (d.h || 1));
+    row('重量', fmtKg(itemWeight(it)) + ' kg');
+    row('サイズ', (d.w || 1) + '×' + (d.h || 1));
     row('価値', fmtN(val) + ' CR');
     row('1マスあたり', fmtN(val / Math.max(1, w * hh)) + ' CR');
     if (this.mode === 'hub') row('売値', fmtN(sellPrice(it)) + ' CR' + (hasIssued(it) ? '（支給品）' : ''), 'hi');
@@ -1475,7 +1475,7 @@ class Session {
     if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('弾を抜く', 'unload');
     if (d.stack && (it.n || 1) > 1) add('分割', 'split');
     if (raid && owner !== 'loot') add('捨てる', 'drop', 'danger');
-    if (!raid) add('売却', 'sell', 'danger');
+    if (!raid) add('売る', 'sell', 'danger');
     card.appendChild(acts);
     if (d.stack && (it.n || 1) > 1) {
       const sp = h('div', 'icard-split');
@@ -1543,7 +1543,7 @@ class Session {
       }
       case 'ammo':
         row('口径', CALIBER_NAMES[d.caliber] || d.caliber || '-');
-        row('ダメージ', String(d.dmg || 0) + ((d.pellets || 1) > 1 ? ' ×' + d.pellets : ''));
+        row('威力', String(d.dmg || 0) + ((d.pellets || 1) > 1 ? ' ×' + d.pellets : ''));
         row('貫通力', String(d.pen || 0));
         row('対装甲', pct(d.armorDmg || 0));
         row('数量', (it.n || 1) + ' / ' + (d.stack || 1));
@@ -1575,7 +1575,7 @@ class Session {
         // with the 医務室 perk the row spans the card (no ellipsis) and comes first, so the 2-column grid keeps no gap
         if (mul < 1) row('使用時間', t + '秒（医務室 -' + Math.round((1 - mul) * 100) + '%）', 'wide hi');
         if (u.heal) row('回復', '+' + u.heal + ' HP');
-        row('止血', u.stopBleed ? 'できる' : 'できない');
+        row('止血', u.stopBleed ? '可' : '不可');
         if (u.stamina) row('スタミナ', '全回復');
         if (mul >= 1) row('使用時間', t + '秒');
         if ((d.uses || 1) > 1) row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回');
@@ -1740,7 +1740,7 @@ function onDown(s, e) {
   if (!t || !t.closest) return;
   if (t.closest('.icard, button, input')) return;
   const q = t.closest('.iq');
-  if (q) { s.msg('まだ調べている', 'info'); return; }
+  if (q) { s.msg('まだ調査中だ', 'info'); return; }
   const el = t.closest('.ii');
   if (!el || !el._it || !s.root.contains(el)) return;
   press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, it: el._it, el, timer: 0 };

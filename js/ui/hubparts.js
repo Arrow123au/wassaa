@@ -291,12 +291,12 @@ function saveTipsPref(open) { tipsPref = open; try { localStorage.setItem(TIPS_K
 
 function tipsHTML(open) {
   const ctl = isTouch()
-    ? ['左で移動、右スティックを大きく倒すと射撃。', '左を軽く倒すと忍び足。']
+    ? ['標準では左スティックで移動、右を深く倒すと射撃。', '移動スティックを軽く倒すと忍び足。']
     : ['WASDで移動、クリックで射撃。', 'Shiftで走り、Cで忍び足。'];
   const tips = [
     ['見えるのは霧の手前だけ。', '視界の外の敵は、足音と銃声で探れ。'],
     ['脱出地点に7秒とどまれば帰還。', '10分を過ぎると白潮が来る。'],
-    ['倒れたら装備はすべて失う。', 'セーフポーチの中身だけは残る。'],
+    ['初回は持ち込んだ装備を保護。', '次からは倒れるとセーフポーチの中身だけが残る。'],
     ctl,
   ];
   return '<details class="panel dp-tips"' + (open ? ' open' : '') + '>' +
@@ -331,7 +331,7 @@ function mapCardHTML(p, m) {
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
     (sw ? '<div class="dp-route">' + svg('clock') + esc(sw.name) + 'を起動して' + route.delay + '秒後に' + esc(route.name) + 'が到着</div>' : '') +
     '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
-    '<div class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧はランダム</span></div>' +
+    '<div class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧の濃さは出撃時に決定</span></div>' +
     '</section>';
 }
 
@@ -357,17 +357,17 @@ const Deploy = {
           '<section class="panel dp-lo"><header class="card-h"><h3>持ち込む装備</h3><button class="btn small ghost" type="button" data-act="gostash">装備を変更' + svg('chevron') + '</button></header>' +
           '<div class="lo-list">' + SLOTS.map((k) => slotRow(lo, k)).join('') + '</div>' +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
-          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>死んでも残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
+          '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span>重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg</span></footer>' +
           '</section></div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + tips) + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
-        (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れます</b><span>拳銃・9mm弾・包帯。武器も買う金もないときだけ。</span></div>' +
+        (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れる</b><span>拳銃・9mm弾・包帯。武器がなく、銃と弾を買えないときだけ。</span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
           : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>支給品は受け取り済み</b><span>次の出撃のあと、また受け取れる。</span></div></div>' : '') +
         '<div class="dp-go-row"><div class="dp-state ' + (warn || notes.length ? 'warn' : 'ok') + (notes.length ? ' soft' : '') + '">' + svg(warn || notes.length ? 'warn' : 'check') +
-          '<span>' + (warn ? esc(warn) : notes.length ? esc(notes.join('・')) : '準備よし') + '</span></div>' +
+          '<span>' + (warn ? esc(warn) : notes.length ? esc(notes.join('・')) : '準備完了') + '</span></div>' +
         '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
@@ -530,8 +530,8 @@ const Trade = {
       let jv = 0;
       for (const e of junk) jv += sellPrice(e.it);
       bar = '<div class="tr-cats" role="group" aria-label="分類">' + SELL_CATS.map(([k, l]) => '<button class="chip-btn' + (trade.scat === k ? ' on' : '') + '" type="button" data-act="scat" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
-        '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '>ガラクタをまとめて売る' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '') + '</button>';
-      list = items.map((e) => sellRow(e, p)).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空っぽだ。霧の中で何か拾ってこい。') + '</p>';
+        '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '>ガラクタ一括売却' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '') + '</button>';
+      list = items.map((e) => sellRow(e, p)).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>';
     }
     const html = '<div class="tr">' +
       '<aside class="tr-broker panel"><div class="tr-emb">' + MINATO_SVG + '</div><div class="tr-who"><span class="tr-role">' + esc(BROKER.title || 'ブローカー') + '</span>' +
@@ -566,7 +566,7 @@ const Trade = {
         if (r.ok) {
           App.sfx('ui_buy');
           App.save();
-          App.toast((r.msg || '購入した') + (packs > 1 ? ' ×' + packs : '') + '（−' + fmt(before - p.credits) + ' CR）', 'good');
+          App.toast((r.msg || '購入した') + '（' + (packs > 1 ? '×' + packs + '・' : '') + '−' + fmt(before - p.credits) + ' CR）', 'good');
           trade.qty[i] = 1;
           say('buy');
         } else {
@@ -594,7 +594,7 @@ async function sellJunk(p, ctx) {
     let v = 0;
     for (const e of plan.list) v += sellPrice(e.it);
     App.sfx('ui_click');
-    const ok = await App.confirm('ガラクタ ' + plan.list.length + '点を ' + fmt(v) + ' CR で売りますか？\n' + keptText(plan.kept) + ' は隠れ家の強化に必要。', '売る', 'やめる');
+    const ok = await App.confirm('ガラクタ ' + plan.list.length + '点を ' + fmt(v) + ' CR で売りますか？\n' + keptText(plan.kept) + ' は隠れ家の強化に必要です。', '売る', 'やめる');
     if (!ok || G.profile !== p) return;
     plan = { list: junkEntries(p), kept: [], ask: true };   // the stash may have changed while the dialog was open
   }
@@ -619,12 +619,12 @@ async function sellOne(p, u, ctx) {
   const full = it.g && it.g.items.length > 0;
   if (price >= 5000 || (d.rarity || 1) >= 4 || full || task || hasIssued(it)) {
     App.sfx('ui_click');
-    let msg = it.issued ? 'ミナトは支給品を買い取らない。\n' + d.name + ' を 0 CR で手放しますか？'
+    let msg = it.issued ? 'ミナトは支給品を買い取りません。\n' + d.name + ' を 0 CR で手放しますか？'
       : d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
     if (!it.issued && hasIssued(it)) msg += '\n中の支給品は買い取られません。';
     if (full) msg += '\n中に入っている物もまとめて売却されます。';
     if (task) msg += '\n依頼「' + task.name + '」で納品できる品です。';
-    const ok = await App.confirm(msg, '売る', 'やめる');
+    const ok = await App.confirm(msg, it.issued ? '手放す' : '売る', 'やめる');
     if (!ok) return;
   }
   if (G.profile !== p || !p.stash.items.includes(e)) return; // the save changed while the dialog was open
@@ -634,7 +634,7 @@ async function sellOne(p, u, ctx) {
 }
 
 // ------------------------------------------------------------------ 依頼 (tasks)
-const TASK_STATE = { active: ['進行中', ''], done: ['達成', 'good'], claimed: ['完了', ''], locked: ['ロック中', ''] };
+const TASK_STATE = { active: ['進行中', ''], done: ['達成', 'good'], claimed: ['完了', ''], locked: ['未解放', ''] };
 
 function lockText(p, t) {
   const parts = [];
@@ -655,10 +655,10 @@ function taskCard(p, t) {
   const rw = t.reward || {};
   const items = (rw.items || []).map(([id, k]) => { const d = def(id); return '<span class="tk-ri r' + (d.rarity || 1) + '" title="' + esc(d.name) + '">' + itemImg(d) + '<b class="num">×' + k + '</b></span>'; }).join('');
   let act = '';
-  if (s.state === 'done') act = '<button class="btn primary" type="button" data-act="claim" data-id="' + esc(t.id) + '">報酬を受け取る</button>';
+  if (s.state === 'done') act = '<button class="btn primary" type="button" data-act="claim" data-id="' + esc(t.id) + '">受け取る</button>';
   else if (s.state === 'active' && t.goal && t.goal.type === 'handover') {
     const have = countItem(handoverGrids(p), t.goal.item);
-    act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品する<span class="tk-have">持ち物に ' + have + '</span></button>';
+    act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品<span class="tk-have">所持 ' + have + '点</span></button>';
   } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + '<span>' + esc(lockText(p, t)) + '</span></div>';
   return '<article class="panel tk st-' + esc(s.state) + '">' +
     '<header class="tk-h"><h3 class="tk-name">' + esc(t.name) + '</h3><span class="tag ' + tcls + '">' + label + '</span></header>' +
@@ -681,8 +681,8 @@ const Tasks = {
     }
     const sec = (key, title) => groups[key].length ? '<h3 class="tk-sec">' + title + '<span class="num">' + groups[key].length + '</span></h3><div class="tk-grid">' + groups[key].map((t) => taskCard(p, t)).join('') + '</div>' : '';
     const html = '<div class="tks">' +
-      '<div class="tks-head"><div class="tr-emb small">' + MINATO_SVG + '</div><p>依頼はすべてミナトから。達成したら、ここで報酬を受け取る。</p></div>' +
-      sec('done', '報酬を受け取れる') + sec('active', '進行中') + sec('locked', 'ロック中') + sec('claimed', '完了') +
+      '<div class="tks-head"><div class="tr-emb small">' + MINATO_SVG + '</div><p>依頼はすべてミナトが仲介する。達成した仕事の報酬はここで受け取れ。</p></div>' +
+      sec('done', '報酬あり') + sec('active', '進行中') + sec('locked', '未解放') + sec('claimed', '完了') +
       '</div>';
     setHTML(el, html);
   },
@@ -739,7 +739,7 @@ const Records = {
     let last = '';
     if (lr) {
       const st = lr.state === 'extracted' ? ['脱出成功', 'good'] : lr.state === 'dead' ? ['死亡', 'red'] : ['行方不明', ''];
-      last = '<section class="panel rc-last"><header class="card-h"><h3>前回のレイド</h3><span class="tag ' + st[1] + '">' + st[0] + '</span></header>' +
+      last = '<section class="panel rc-last"><header class="card-h"><h3>前回の出撃</h3><span class="tag ' + st[1] + '">' + st[0] + '</span></header>' +
         '<p>' + esc([lr.mapName, lr.exName, fmtTime(lr.time || 0), lr.cond].filter(Boolean).join(' · ')) + '</p>' +
         '<p class="num">' + (lr.state === 'extracted' ? '戦利品の価値 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP</p></section>';
     }
@@ -751,7 +751,7 @@ const Records = {
         tile('死亡 KIA', fmt(s.kia || 0), '', s.kia ? 'red' : '') +
         tile('行方不明 MIA', fmt(s.mia || 0)) +
         tile('連続生還', fmt(s.streak || 0), '最高 ' + fmt(s.bestStreak || 0)) +
-        tile('最高の稼ぎ', fmt(s.bestHaul || 0), '戦利品の価値 CR / 1回') +
+        tile('戦利品の最高額', fmt(s.bestHaul || 0), 'CR（1回の出撃）') +
         tile('総売上', fmt(s.totalEarned || 0), 'CR') +
         tile('純資産', fmt(worth), 'CR（倉庫と装備を含む）', 'wide') +
         tile('レベル', 'Lv ' + lv, fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? ' / 次 ' + fmt(XP.levels[lv]) : ' · 最大')) +
@@ -772,7 +772,7 @@ function settingDefs(opts) {
     { k: 'vol', type: 'range', label: '全体の音量', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'sfx', type: 'range', label: '効果音', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'amb', type: 'range', label: '環境音', min: 0, max: 1, step: 0.05, fmt: pct },
-    { k: 'silentAudio', type: 'toggle', label: 'マナーモード中も鳴らす', note: 'iPhone向け。再生中はほかのアプリの音が止まります' },
+    { k: 'silentAudio', type: 'toggle', label: 'マナーモード中も鳴らす', note: 'iPhone向け。再生中は他アプリの音が止まる' },
     { sec: '操作' },
     { k: 'haptics', type: 'toggle', label: '振動', note: '対応している端末のみ' },
     { k: 'aimAssist', type: 'toggle', label: 'エイムアシスト', note: '見えている敵へ照準を少しだけ寄せる' },

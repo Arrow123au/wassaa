@@ -17,14 +17,14 @@ const MAX_TIPS_RAIDS = 3; // hints only during the first raids of a profile
 // The HUD already shows the four basic first-raid tips (move/aim/fire, looting, extracting, healing) as a card;
 // these are the situational ones it does not cover.
 const TIPS = {
-  tap: '右側をタップすると、見えている敵に自動で照準して1発撃つ',
-  inv: 'アイテムはドラッグで移動。セーフポーチの中身は死んでも失わない',
-  bleed: '出血している！「回復」で包帯を使え',
-  lowhp: '体力が少ない。物陰に隠れて回復しよう',
+  tap: '照準側をタップすると、視界内の敵を自動で狙って1発撃つ',
+  inv: '品物をドラッグ。指なら先に長押し。セーフポーチの中身は倒れても残る',
+  bleed: '出血している。「回復」で止血しろ',
+  lowhp: 'HPが残り少ない。物陰で回復しろ',
   hurt: '画面の縁の赤い印が、撃ってきた方向だ',
-  tide: '残り2分。0:00を過ぎると白潮で体力が削られる。急げ',
-  sound: '見えない敵の足音や銃声は、画面の輪の上に表示される',
-  switch: '制御盤を操作すると、しばらくして脱出の迎えが来る',
+  tide: '残り2分。0:00になると白潮でHPが減り始める',
+  sound: '周囲のリングは、視界外の足音や銃声の方向を示す',
+  switch: '制御盤か非常電源を起動すると、しばらくして迎えが来る',
   pay: '有料の脱出地点はCRを払えば通れる。払った額は戻らない',
 };
 

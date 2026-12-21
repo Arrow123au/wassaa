@@ -99,9 +99,9 @@ function buildTitle(root) {
     (fog ? '<div class="ti-fog" aria-hidden="true"><img class="f1" src="' + fog + '" alt=""><img class="f2" src="' + fog + '" alt=""><img class="f3" src="' + fog + '" alt=""></div>' : '') +
     '<div class="ti-ui">' +
       '<div class="ti-logo"><h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン</div><p class="ti-tag">霧の港から、生きて持ち帰れ。</p></div>' +
-      '<button class="ti-start" type="button"><span class="ti-start-tx">タップして開始</span></button>' +
+      '<button class="ti-start" type="button"><span class="ti-start-tx">タップで開始</span></button>' +
       '<div class="ti-foot"><span class="cloud ti-cloud" data-cloud>' + svg('cloud') + '<span class="cloud-tx"></span></span>' +
-      '<span class="ti-rot">' + svg('rotate') + '横向きで遊ぶのがおすすめ</span></div>' +
+      '<span class="ti-rot">' + svg('rotate') + '横画面でのプレイを推奨</span></div>' +
     '</div>' +
     '<span class="ti-alpha num">' + VERSION + '</span>' +
   '</div>';
@@ -252,7 +252,7 @@ function causeText(r, kind) {
     const killer = factionName(r.killer, r.map);
     return killer ? killer + 'に倒された' : '霧の中で倒れた';
   }
-  return 'レイドを放棄した';
+  return '霧の中に消えた';
 }
 
 function renderResult(arg) {
@@ -283,7 +283,7 @@ function renderResult(arg) {
   const tiles = [
     kind === 'ok'
       ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), '品物の価値（売値は約半分）', 'big good')
-      : prot ? tile('失った装備', cnt(0, ' CR'), '初回レイド保護で装備は戻った', 'big good')
+      : prot ? tile('失った装備', cnt(0, ' CR'), '初回保護で装備が戻った', 'big good')
         : tile('失った装備', cnt(r.lostValue, ' CR'), 'セーフポーチの中身は無事', 'big bad'),
     tile('獲得XP', cnt(xp, '', '+')),
     tile('撃破', cnt(kt), esc(kparts.join(' · ') || 'なし')),
@@ -307,12 +307,12 @@ function renderResult(arg) {
   // 隠れ家 drift net: what applyRaidResult put into the tray this time (or why nothing came)
   const caught = (ap.caught || []).filter((it) => it && it.id);
   if (caught.length) {
-    taskCard += '<div class="rs-tasks rs-net">' + svg('net') + '<div><b>漂着網にかかった</b><span>' + caught.map((it) => esc(def(it).name)).join('・') +
+    taskCard += '<div class="rs-tasks rs-net">' + svg('net') + '<div><b>漂着網の収穫</b><span>' + caught.map((it) => esc(def(it).name)).join('・') +
       '</span><small>拠点の「隠れ家」で回収できる</small></div></div>';
   } else if (G.profile && safe(() => moduleLevel(G.profile, 'net'), 0) > 0) {
     const tray = (G.profile.hideout && G.profile.hideout.tray) || [];
     const why = !safe(() => netEligible(r), true) ? '2分未満の出撃では何もかからない'
-      : tray.length >= (safe(() => trayCap(G.profile), 0) || 0) ? 'トレイが満杯。隠れ家で回収すると、また網にかかる' : '';
+      : tray.length >= (safe(() => trayCap(G.profile), 0) || 0) ? 'トレイが満杯。「隠れ家」で回収するまで何もかからない' : '';
     if (why) taskCard += '<div class="rs-tasks rs-net off">' + svg('net') + '<div><b>漂着網</b><span>' + why + '</span></div></div>';
   }
 
@@ -329,8 +329,8 @@ function renderResult(arg) {
       '</section>';
   } else {
     const pouch = G.profile && G.profile.loadout && G.profile.loadout.pouch;
-    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回レイド保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
-      '<p class="rs-lost-tx">' + (prot ? 'はじめての出撃なので、持ち込んだ装備は戻ってきた。次からは倒れるとすべて失う。'
+    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回出撃の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
+      '<p class="rs-lost-tx">' + (prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
         : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
       (prot && r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
       (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +

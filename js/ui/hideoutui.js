@@ -100,12 +100,12 @@ function moduleCard(p, id) {
     '<header class="ho-h"><span class="ho-ic">' + svg(m.icon) + '</span><div class="ho-t"><h3 class="ho-name">' + esc(m.name) + '</h3>' +
     '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span></div>' + pipsHTML(lv) + '</header>' +
     '<p class="ho-desc">' + esc(m.desc) + '</p>' +
-    '<dl class="ho-eff"><div class="ho-er"><dt>いま</dt><dd>' + esc(cur ? cur.effect : '未建設') + '</dd></div>' +
+    '<dl class="ho-eff"><div class="ho-er"><dt>現在</dt><dd>' + esc(cur ? cur.effect : '未建設') + '</dd></div>' +
     (next ? '<div class="ho-er nx"><dt>Lv ' + (lv + 1) + '</dt><dd>' + esc(next.effect) + '</dd></div>' : '') + '</dl>';
   if (next) {
-    const why = chk.ok ? '' : chk.code === 'level' ? chk.msg : '足りない物がある';
+    const why = chk.ok ? '' : chk.code === 'level' ? chk.msg : '材料か費用が不足';
     h += costHTML(p, next.minLevel, chk.rows || []) +
-      '<div class="ho-act">' + (why ? '<span class="ho-why">' + svg(chk.code === 'level' ? 'lock' : 'warn') + esc(why) + '</span>' : '<span class="ho-why ok">' + svg('check') + '材料がそろった</span>') +
+      '<div class="ho-act">' + (why ? '<span class="ho-why">' + svg(chk.code === 'level' ? 'lock' : 'warn') + esc(why) + '</span>' : '<span class="ho-why ok">' + svg('check') + '準備完了</span>') +
       '<button class="btn' + (chk.ok ? ' primary' : '') + ' ho-up" type="button" data-act="up" data-id="' + id + '"' + (chk.ok ? '' : ' aria-disabled="true"') + '>' + (lv ? '強化する' : '建てる') + '</button></div>';
   } else {
     h += '<div class="ho-act"><span class="tag good ho-max">' + svg('check') + '最大レベル</span></div>';
@@ -136,7 +136,7 @@ export const HideoutPane = {
     const p = G.profile;
     if (!p) return;
     const html = '<div class="ho">' +
-      '<div class="ho-head">' + svg('hideout', 'ho-head-ic') + '<p>設備は一度建てればずっと使える。材料は倉庫から使う（装備中の物は使わない）。</p></div>' +
+      '<div class="ho-head">' + svg('hideout', 'ho-head-ic') + '<p>一度建てた設備はずっと使える。材料は倉庫の品に限り、装備中の品は消費しない。</p></div>' +
       '<div class="ho-grid">' + MODULE_IDS.map((id) => safe(() => moduleCard(p, id), '')).join('') + '</div>' +
       '</div>';
     setHTML(el, html);

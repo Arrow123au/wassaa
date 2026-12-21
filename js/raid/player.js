@@ -152,7 +152,7 @@ export function touchAssist(raid, p, ang) {
 export function quickHeal(raid, p) {
   if (p.heal) { p.cancelHeal(); return false; }
   const meds = allItems(p.carriedGrids()).filter((it) => def(it).type === 'med');
-  if (!meds.length) { emit('toast', { msg: '医療品を持っていない', kind: 'warn' }); return false; }
+  if (!meds.length) { emit('toast', { msg: '医薬品を持っていない', kind: 'warn' }); return false; }
   const missing = p.maxHp - p.hp;
   const score = (it) => {
     const u = def(it).use || {};

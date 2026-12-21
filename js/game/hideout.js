@@ -294,7 +294,7 @@ export function collectAll(p) {
   for (const it of h.tray.slice()) if (collect(p, it.u).ok) n++;
   const left = h.tray.length;
   if (!n) return { ok: false, msg: '倉庫に空きがない', code: 'full', n, left };
-  return { ok: true, code: 'ok', n, left, msg: n + ' 個を倉庫へ' + (left ? '（' + left + ' 個は入らなかった）' : '') };
+  return { ok: true, code: 'ok', n, left, msg: n + '点を倉庫へ' + (left ? '（' + left + '点は入らなかった）' : '') };
 }
 
 // ------------------------------------------------------------------ med bay and safe

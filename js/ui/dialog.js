@@ -25,7 +25,7 @@ export function toast(msg, kind = 'info', ms = 2600) {
  * @param {string} [ok] confirm label
  * @param {string} [cancel] cancel label
  */
-export function confirmDialog(msg, ok = 'OK', cancel = 'キャンセル') {
+export function confirmDialog(msg, ok = 'OK', cancel = 'やめる') {
   return new Promise((resolve) => {
     if (!modalRoot) { resolve(false); return; }
     modalRoot.innerHTML = '<div class="dlg" role="dialog" aria-modal="true"><p class="dlg-msg">' + esc(msg) + '</p><div class="dlg-row">' +
