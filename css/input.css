@@ -77,13 +77,17 @@
 }
 .tc-cap {
   display: block;
-  font-size: 10px;
-  line-height: 11px;
+  font-size: 12px;
+  line-height: 13px;
   font-weight: 700;
-  letter-spacing: .03em;
+  letter-spacing: 0;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+  color: #e8e4d8;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6);
 }
+/* small buttons (sprint / sneak, inventory / map) and the 4-glyph リロード: 11 px keeps the caption inside the circle */
+.tc-btn-reload .tc-cap, .tc-btn-sprint .tc-cap, .tc-btn-sneak .tc-cap,
+.tc-btn-inventory .tc-cap, .tc-btn-map .tc-cap { font-size: 11px; line-height: 12px; }
 .tc-btn-pause .tc-ico { width: 46%; height: 46%; }
 .tc-btn-inventory .tc-ico, .tc-btn-map .tc-ico { width: 42%; height: 42%; }
 .tc-btn-sprint .tc-ico, .tc-btn-sneak .tc-ico { width: 42%; height: 42%; }
@@ -113,6 +117,7 @@
   color: #fff;
   box-shadow: 0 0 0 6px rgba(232, 228, 216, .13), 0 0 20px rgba(232, 228, 216, .3);
 }
+.tc-btn.is-act .tc-cap, .tc-btn.is-down .tc-cap { color: #fff; }
 .tc-btn.is-dis .tc-face { opacity: .38; }
 .tc-btn.is-hl .tc-face { border-color: #ff4d3a; }
 .tc-btn.is-hl::after {

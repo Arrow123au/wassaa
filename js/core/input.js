@@ -59,6 +59,7 @@ const PRESS_TTL = 1000;          // ms an unconsumed press stays pending
 const WHEEL_STEP = 40;           // accumulated wheel delta (px) per swap
 const WHEEL_GAP = 220;           // ms min between wheel swaps
 const FIRE_HAPTIC_GAP = 60;      // ms min between 'fire' vibrations
+const ENABLE_GRACE = 300;        // ms after re-enabling (an overlay closed): no tap-shot, no fire start
 const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
 
 /** Every action pressed() knows. */
@@ -132,6 +133,8 @@ let userScale = 1;
 let ctlOpacity = 1;
 let hapticsOn = true;
 let lastFireHaptic = 0;
+let enableT = 0;                 // nowMs() of the last enable(true) after a disabled spell
+let graceUntil = 0;              // ... + ENABLE_GRACE: impatient taps on 再開 / × must not shoot
 
 const rect = { left: 0, top: 0 };
 let rectTimer = 0;
@@ -178,7 +181,7 @@ function makeStick(kind) {
     bx: 0, by: 0,          // base visual centre (origin clamped inside the safe area)
     kx: 0, ky: 0,          // knob offset from the base centre
     vx: 0, vy: 0, mag: 0,  // output vector / magnitude
-    maxD: 0, wasAim: false, fire: false,
+    maxD: 0, wasAim: false, fire: false, grace: false,
     el: null, baseEl: null, knobEl: null, subEl: null, lockEl: null,
     // applied visuals
     vOn: false, vbx: 1e9, vby: 1e9, vkx: 1e9, vky: 1e9, vMode: -1, vFire: false, vLock: false,
@@ -493,6 +496,7 @@ function stickStart(st, id, x, y, t) {
   st.id = id; st.active = true; st.t0 = t;
   st.sx = st.ox = x; st.sy = st.oy = y;
   st.kx = st.ky = 0; st.vx = st.vy = st.mag = 0; st.maxD = 0; st.wasAim = false; st.fire = false;
+  st.grace = t < graceUntil;   // a tap that starts in the grace window never becomes a tap-shot
   clampBase(st);
   if (st === am) aimLinger = 0;
   else { sprintHold = 0; autoSprint = false; sprintLock = false; }
@@ -528,7 +532,7 @@ function stickMove(st, x, y) {
   } else {
     st.mag = m; st.vx = ux * m; st.vy = uy * m;
     if (m > AIM_ACTIVE) { st.wasAim = true; lastAimX = ux; lastAimY = uy; lastAimMag = m; }
-    if (!st.fire && m >= FIRE_RING) { st.fire = true; fireLatch = true; haptic('tick'); }
+    if (!st.fire && m >= FIRE_RING && nowMs() >= graceUntil) { st.fire = true; fireLatch = true; haptic('tick'); }
     else if (st.fire && m < FIRE_RING - FIRE_HYST) st.fire = false;
   }
 }
@@ -537,7 +541,7 @@ function stickEnd(st, t, cancelled) {
   if (!st.active) return;
   st.active = false; st.id = -1;
   if (st === am) {
-    const tap = !cancelled && t - st.t0 < TAP_TIME && st.maxD < TAP_MOVE;
+    const tap = !cancelled && t - st.t0 < TAP_TIME && st.maxD < TAP_MOVE && !st.grace;
     if (tap) { press('tapshot'); aimLinger = 0; }
     else if (st.wasAim) aimLinger = AIM_LINGER;
     st.fire = false;
@@ -623,6 +627,7 @@ function onPointerDown(e) {
   if (!enabled) return;
   const id = e.pointerId;
   if (owners.has(id)) return;
+  if (e.timeStamp > 0 && e.timeStamp < enableT) return;     // began while an overlay was still up
   const x = e.clientX - rect.left, y = e.clientY - rect.top;
   const ae = document.activeElement;
   if (ae && isTypingTarget(ae)) { try { ae.blur(); } catch (err) { /* ignore */ } }
@@ -632,7 +637,7 @@ function onPointerDown(e) {
     if (e.cancelable) e.preventDefault();
     const b = controlsVisible() ? hitButton(x, y) : null;
     if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
-    if (e.button === 0) { owners.set(id, OWN_MOUSE); capture(id); mouseFire = true; fireLatch = true; }
+    if (e.button === 0 && nowMs() >= graceUntil) { owners.set(id, OWN_MOUSE); capture(id); mouseFire = true; fireLatch = true; }
     return;
   }
   // touch / pen
@@ -921,6 +926,9 @@ export const Input = {
     layer.addEventListener('dragstart', onContext, nf);
     layer.addEventListener('wheel', onWheel, nf);
     layer.addEventListener('touchmove', onContext, nf);   // belt and braces vs. page pan on old WebKit
+    // control-layer touches never produce synthetic mouse events or clicks: buttons act on pointerdown and
+    // may open an overlay (inventory, loot, pause) whose buttons would then catch the ghost click
+    layer.addEventListener('touchend', onContext, nf);
     window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
     window.addEventListener('keydown', onKeyDown, nf);
     window.addEventListener('keyup', onKeyUp, { passive: true });
@@ -947,12 +955,15 @@ export const Input = {
   /**
    * Enable/disable gameplay input. false: hides the touch controls, releases every pointer and zeroes
    * move/aim/fire/sprint; keyboard + gamepad presses for 'inventory', 'map' and 'pause' still register.
+   * true after false starts a ~300 ms grace: touches that began before are ignored, touch taps that start
+   * in it never become 'tapshot', and touch / mouse fire cannot start in it (moving works at once).
    * @param {boolean} [on=true]
    */
   enable(on) {
     on = on === undefined ? true : !!on;
     if (on === enabled) return;
     enabled = on;
+    if (on) { enableT = nowMs(); graceUntil = enableT + ENABLE_GRACE; }
     if (!on) {
       releaseAll(false);
       sprintToggle = false; sprintBlocked = false;
@@ -1029,6 +1040,9 @@ export const Input = {
     }
 
     // ---- fire (latched so a click shorter than a frame still fires once)
+    if (enabled && am.active && !am.fire && am.mag >= FIRE_RING && graceUntil > 0 && nowMs() >= graceUntil) {
+      am.fire = true; fireLatch = true; graceUntil = 0;   // held past the ring through the grace window
+    }
     const f = enabled && ((am.active && am.fire) || mouseFire || padFire || fireLatch);
     fireLatch = false;
     state.fireEdge = f && !prevFire;

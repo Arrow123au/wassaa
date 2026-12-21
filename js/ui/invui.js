@@ -41,6 +41,12 @@ const SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M1
 const SVG_ROT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 3.8v4.6H15"/></svg>';
 const SVG_SORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h11M4 17.5h6"/></svg>';
 const SVG_SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l7 2.8v5.3c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z"/></svg>';
+const SVG_DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-2.9 4.1-5.6 7.3-5.6 10.6a5.6 5.6 0 0 0 11.2 0c0-3.3-2.7-6.5-5.6-10.6z"/></svg>';
+const SVG_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg>';
+const CLOSE_GUARD = 400;      // ms after opening in which a click on × needs its own pointerdown (ghost clicks)
+const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip (same as the HUD)
+const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
+const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
 
 const ids = new WeakMap();
 let nextId = 1;
@@ -277,6 +283,8 @@ class Session {
     this.touched = new Set(); this.slotsTouched = false;
     this.totW = null; this.totV = null; this.lootHeadKey = null;
     this.ro = null; this.layoutRaf = 0;
+    this.openT = 0; this.downBtn = null; this.downT = 0;
+    this.hpV = -1; this.hpMaxV = -1; this.bleedV = -1; this.hitArmed = false; this.hitT = 0;
   }
 
   // ---------------------------------------------------------- data access
@@ -875,7 +883,11 @@ class Session {
     this.carried.pouch.el.title = '死んでも失わない';
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
-    root.addEventListener('pointerdown', (e) => onDown(this, e));
+    root.addEventListener('pointerdown', (e) => {
+      this.downBtn = e.target && e.target.closest ? e.target.closest('button[data-a]') : null;
+      this.downT = performance.now();
+      onDown(this, e);
+    });
     root.addEventListener('touchmove', (e) => { if (drag && drag.s === this && e.cancelable) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('.ii, .is')) e.preventDefault(); });
     root.addEventListener('scroll', () => { if (drag && drag.s === this) this.rectsDirty = true; }, true);
@@ -897,7 +909,17 @@ class Session {
     const sv = h('span', 'inv-stat');
     this.vEl = h('b', 'num', '0');
     sv.append(this.vEl, h('small', '', 'CR'));
-    stats.append(sw, sv);
+    const hp = h('span', 'inv-stat inv-hp');
+    this.hpEl = h('b', 'num', '0');
+    this.hpMaxEl = h('small', '', '/100');
+    hp.append(h('small', 'inv-hp-l', 'HP'), this.hpEl, this.hpMaxEl);
+    this.hpChip = hp;
+    this.bleedEl = h('span', 'inv-bleed');
+    this.bleedEl.innerHTML = SVG_DROP;
+    this.bleedN = h('b', 'num', '');
+    this.bleedEl.append(h('small', '', '出血'), this.bleedN);
+    this.bleedEl.hidden = true;
+    stats.append(hp, this.bleedEl, sw, sv);
     const x = button('inv-x', '', 'close');
     x.innerHTML = SVG_X;
     x.setAttribute('aria-label', '閉じる');
@@ -941,7 +963,12 @@ class Session {
     body.append(self, loot);
     this.msgEl = h('div', 'inv-msg');
     this.flashEl = h('div', 'inv-flash');
-    root.append(head, body, this.msgEl, this.flashEl);
+    this.hitEl = h('div', 'inv-hit');
+    this.hitArrow = h('span', 'inv-hit-a');
+    this.hitArrow.innerHTML = SVG_ARROW;
+    this.hitTxt = h('span', 'inv-hit-t', '被弾中');
+    this.hitEl.append(this.hitArrow, this.hitTxt);
+    root.append(head, body, this.hitEl, this.msgEl, this.flashEl);
     host.appendChild(root);
     this.host = host;
   }
@@ -1008,6 +1035,7 @@ class Session {
       this.layoutRaf = 0;
       if (!this.root || (this.mode === 'raid' && !this.open)) return;
       if (this.applyLayout()) this.renderAll(true);
+      this.refitCard();
     });
   }
 
@@ -1253,8 +1281,10 @@ class Session {
       } else if (v.searchEl || v.vis !== Infinity && v.vis < v.grid.items.length) { v.render(); this.renderLootHead(); }
     }
     const ht = p.hurtT;
-    if (ht < this.lastHurt) this.flash();
+    if (ht < this.lastHurt) { this.flash(); this.hitBanner(p); }
     this.lastHurt = ht;
+    this.renderVitals(p);
+    if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.hitEl.classList.remove('on'); }
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.msgEl.classList.remove('on'); }
     this.sigT += dt;
     if (this.sigT >= SIG_EVERY && !drag) { this.sigT = 0; this.checkSigs(); }
@@ -1278,6 +1308,44 @@ class Session {
     }
   }
 
+  /** HP chip (current / max, red when low) and bleed count in the raid header; DOM touched on change only. */
+  renderVitals(p) {
+    if (!this.hpEl || !p) return;
+    const max = Math.max(1, Math.round(p.maxHp || 100)), hp = Math.max(0, Math.ceil(p.hp || 0));
+    if (hp !== this.hpV || max !== this.hpMaxV) {   // numbers compared: no per-frame allocation
+      this.hpV = hp; this.hpMaxV = max;
+      this.hpEl.textContent = String(hp);
+      this.hpMaxEl.textContent = '/' + max;
+      this.hpChip.classList.toggle('low', hp < max * HP_LOW);
+    }
+    const bl = p.bleed | 0;
+    if (bl !== this.bleedV) {
+      this.bleedV = bl;
+      this.bleedEl.hidden = bl <= 0;
+      if (bl > 0) this.bleedN.textContent = '×' + bl;
+    }
+  }
+
+  /** First hit while the overlay is open: short 被弾中 banner pointing toward the attacker. */
+  hitBanner(p) {
+    if (!this.hitEl || !this.hitArmed) return;
+    this.hitArmed = false;
+    const a = p.lastAttacker;
+    let ang = NaN;
+    if (a && Number.isFinite(a.x) && Number.isFinite(a.y) && (a.x !== p.x || a.y !== p.y)) ang = Math.atan2(a.y - p.y, a.x - p.x);
+    if (Number.isFinite(ang)) {
+      const sec = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+      this.hitTxt.textContent = '被弾中・' + DIR_8[sec] + 'から';
+      this.hitArrow.style.transform = 'rotate(' + Math.round(ang * 180 / Math.PI) + 'deg)';
+      this.hitArrow.hidden = false;
+    } else {
+      this.hitTxt.textContent = '被弾中';
+      this.hitArrow.hidden = true;
+    }
+    this.hitEl.classList.add('on');
+    this.hitT = HIT_BANNER;
+  }
+
   flash() {
     const el = this.flashEl;
     if (!el) return;
@@ -1288,12 +1356,12 @@ class Session {
     setTimeout(() => el.classList.remove('on'), 300);
   }
 
-  msg(text, kind = 'info') {
+  msg(text, kind = 'info', secs = 2.4) {
     if (this.mode === 'hub') { try { App.toast(text, kind); } catch (e) { /* ignore */ } return; }
     if (!this.msgEl) return;
     this.msgEl.textContent = text;
     this.msgEl.className = 'inv-msg on ' + kind;
-    this.msgT = 2.4;
+    this.msgT = secs;
   }
 
   // ---------------------------------------------------------- clicks (buttons)
@@ -1301,7 +1369,12 @@ class Session {
     const b = e.target && e.target.closest ? e.target.closest('button[data-a]') : null;
     if (!b || !this.root || !this.root.contains(b) || b.disabled) return;
     const a = b.dataset.a;
-    if (a === 'close') { InvUI.close(); return; }
+    if (a === 'close') {
+      // a click right after opening that did not start on × is a ghost of the tap that opened the overlay
+      if (performance.now() - this.openT < CLOSE_GUARD && !(this.downBtn === b && this.downT >= this.openT)) return;
+      InvUI.close();
+      return;
+    }
     if (a === 'takeall') { this.takeMany(false); return; }
     if (a === 'takeval') { this.takeMany(true); return; }
     if (a === 'sortloot') { this.sortLoot(); return; }
@@ -1320,6 +1393,24 @@ class Session {
   closeCard() {
     if (this.cardEl) { this.cardEl.remove(); this.cardEl = null; }
     this.cardIt = null;
+  }
+
+  /** After a resize / rotation: sheet mode below 560 px, otherwise re-place and clamp inside the overlay. */
+  refitCard() {
+    const card = this.cardEl, root = this.root;
+    if (!card || !root) return;
+    const W = root.clientWidth;
+    if (W < 560) {
+      if (!card.classList.contains('sheet') || card.style.left || card.style.top) {
+        card.classList.add('sheet');
+        card.style.left = ''; card.style.top = '';
+      }
+      return;
+    }
+    if (card.classList.contains('sheet')) {
+      card.classList.remove('sheet');
+      this.placeCard(card, this.cardIt ? this.elOf(this.cardIt) : null, null);
+    } else this.placeCard(card, null, { l: card.style.left, t: card.style.top, sheet: false });
   }
 
   /**
@@ -1757,8 +1848,13 @@ function startDrag() {
     s, pid: p.pid, type: p.type, it, loc, el: p.el, rot: it.r ? 1 : 0,
     x: p.x, y: p.y, left: 0, top: 0, W: 0, H: 0,
     offX: p.x0 - r.left, offY: p.y0 - r.top, fromSlot: loc.kind === 'slot',
-    target: null, hlView: null, hlSlot: null, raf: 0, bagCache: new Map(), d, edge: null,
+    target: null, hlView: null, hlSlot: null, raf: 0, bagCache: new Map(), d, edge: null, topY: -1e9,
   };
+  try {
+    // the lifted ghost stays below the overlay header (or the top of the hub pane)
+    const head = s.root.querySelector('.inv-head');
+    drag.topY = (head ? head.getBoundingClientRect().bottom : s.root.getBoundingClientRect().top) + 2;
+  } catch (e) { /* keep the full lift */ }
   p.el.classList.add('drag-src');
   s.root.classList.add('dragging');
   paintGhost();
@@ -1808,7 +1904,12 @@ function moveDrag() {
   if (!d) return;
   let gx, gy;
   if (d.type === 'mouse') { gx = d.x - d.offX; gy = d.y - d.offY; }
-  else { gx = d.x - d.W / 2; gy = d.y - Math.min(d.H, d.s.cell * 1.5) - 22; }
+  else {
+    gx = d.x - d.W / 2;
+    gy = d.y - Math.min(d.H, d.s.cell * 1.5) - 22;
+    // near the top edge the lift shrinks (never below centring the ghost on the finger)
+    if (gy < d.topY) gy = Math.max(gy, Math.min(d.topY, d.y - d.H / 2));
+  }
   d.left = gx; d.top = gy;
   ghost.style.transform = 'translate3d(' + Math.round(gx) + 'px,' + Math.round(gy) + 'px,0)';
   hitTest(d);
@@ -1818,9 +1919,14 @@ function moveDrag() {
 function hitTest(d) {
   const s = d.s;
   if (s.rectsDirty) s.measureTargets();
-  const cx = d.left + d.W / 2, cy = d.top + d.H / 2;
-  let tg = null;
-  for (const t of s.targets) if (cx >= t.l && cx < t.r && cy >= t.t && cy < t.b) { tg = t; break; }
+  let cx = d.left + d.W / 2, cy = d.top + d.H / 2, left = d.left, top = d.top;
+  let tg = findTarget(s, cx, cy);
+  if (!tg && d.type !== 'mouse') {
+    // the ghost floats above the finger: when it is over nothing (e.g. the header while the finger is on the
+    // top row of pockets), use the point under the finger, item centred on it
+    tg = findTarget(s, d.x, d.y);
+    if (tg) { cx = d.x; cy = d.y; left = d.x - d.W / 2; top = d.y - d.H / 2; }
+  }
   // clear previous highlight
   if (d.hlView && (!tg || tg.view !== d.hlView)) { d.hlView.hideHl(); d.hlView = null; }
   if (d.hlSlot && (!tg || tg.slot !== d.hlSlot)) { s.slots[d.hlSlot].el.classList.remove('drop-ok', 'drop-bad'); d.hlSlot = null; }
@@ -1866,12 +1972,17 @@ function hitTest(d) {
       }
     }
   }
-  let x = Math.round((d.left - tg.gl) / c), y = Math.round((d.top - tg.gt) / c);
+  let x = Math.round((left - tg.gl) / c), y = Math.round((top - tg.gt) / c);
   if (w <= g.w) x = Math.max(0, Math.min(g.w - w, x));
   if (hh <= g.h) y = Math.max(0, Math.min(g.h - hh, y));
   const ok = w <= g.w && hh <= g.h && canPlace(g, it, x, y, it, d.rot);
   v.showHl(x, y, Math.min(w, g.w), Math.min(hh, g.h), ok);
   d.target = { kind: 'cell', grid: g, x, y, r: d.rot, ok };
+}
+
+function findTarget(s, x, y) {
+  for (const t of s.targets) if (x >= t.l && x < t.r && y >= t.t && y < t.b) return t;
+  return null;
 }
 
 /** Auto-scroll the column under the drag near its top/bottom edge. */
@@ -1932,6 +2043,9 @@ function endDrag(commit) {
       if (d.target.kind === 'slot') s.msg(slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : 'そこには装備できない', 'warn');
       else if (d.target.kind === 'cell') s.msg('そこには置けない', 'warn');
     }
+  } else if (commit) {
+    App.sfx('ui_error');
+    s.msg('ここには置けない', 'warn');
   }
   s.clearDropHints();
   if (s.root) s.root.classList.remove('dragging');
@@ -1954,6 +2068,18 @@ function snapBack(d) {
     const a = ghost.animate([{ transform: from, opacity: 0.9 }, { transform: to, opacity: 0.35 }], { duration: 150, easing: 'ease-out' });
     a.onfinish = () => { if (!drag) ghost.classList.remove('on'); };
   } catch (e) { ghost.classList.remove('on'); }
+}
+
+/** Forget the raid a closed overlay was showing (grids, slots and drag targets hold its objects). */
+function dropRaid(s) {
+  if (s.open) return;
+  s.raid = null;
+  s.loot = undefined;
+  s.targets = [];
+  for (const v of s.views) v.setGrid(null);
+  if (s.slots) s.renderSlots();   // inv is null now: empties the slot tiles
+  if (s.root) s.root.classList.remove('looting');
+  if (s.lootCol) s.lootCol.classList.remove('has');
 }
 
 // ------------------------------------------------------------------ public API
@@ -1981,7 +2107,13 @@ export const InvUI = {
     if (s.host) s.host.classList.add('on');
     s.lastHurt = raid.player ? raid.player.hurtT : 99;
     s.loot = undefined;
-    if (!was) { s.closeCard(); s.msgT = 0; if (s.msgEl) s.msgEl.classList.remove('on'); }
+    if (!was) {
+      s.closeCard(); s.msgT = 0; if (s.msgEl) s.msgEl.classList.remove('on');
+      s.openT = performance.now(); s.downBtn = null;
+      s.hitArmed = true; s.hitT = 0; if (s.hitEl) s.hitEl.classList.remove('on');
+      s.hpV = -1; s.bleedV = -1;
+      if (raid.player) s.renderVitals(raid.player);
+    }
     s.applyLayout();
     s.renderAll(!was);
     s.applyLayout();
@@ -2003,6 +2135,26 @@ export const InvUI = {
     if (raid && raid.looting) { try { raid.closeLoot(); } catch (e) { /* ignore */ } }
     s.loot = undefined;
     if (was && raid && raid.state === 'play') { try { raid.onInventoryChanged(); } catch (e) { /* ignore */ } }
+    if (s.hitEl) { s.hitT = 0; s.hitEl.classList.remove('on'); }
+    if (raid && raid.state !== 'play') dropRaid(s);   // the raid is over: do not keep it alive from here
+  },
+
+  /** Raid over (main.js onRaidEnd): close and drop every reference to the Raid, its loot and its items. */
+  end() {
+    if (!raidS) return;
+    this.close();
+    dropRaid(raidS);
+  },
+
+  /**
+   * Show a hint in the overlay's own message line (the HUD is hidden while the overlay is open).
+   * @param {string} text @returns {boolean} whether it was shown
+   */
+  hint(text) {
+    const s = raidS;
+    if (!s || !s.open || !s.msgEl || !text) return false;
+    s.msg(String(text), 'info', Math.min(7, 2.5 + String(text).length * 0.09));
+    return true;
   },
 
   isOpen() { return !!(raidS && raidS.open); },

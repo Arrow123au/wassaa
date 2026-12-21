@@ -90,6 +90,31 @@
 .inv-stat small { font-size: 12px; color: var(--mist); }
 .inv-stat b.over { color: var(--warn); }
 .inv-stat b.over2 { color: var(--red); }
+/* vitals while the raid runs behind the overlay: HP chip (red when low) + bleed count */
+.inv-hp small.inv-hp-l { font-weight: 700; letter-spacing: .04em; }
+.inv-hp.low b, .inv-hp.low small { color: var(--red); }
+.inv-hp.low b { text-shadow: 0 0 10px rgba(255, 77, 58, 0.45); }
+.inv-bleed {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  align-self: center;
+  padding: 2px 7px 2px 5px;
+  border: 1px solid rgba(255, 77, 58, 0.6);
+  border-radius: 11px;
+  color: var(--red);
+  white-space: nowrap;
+}
+.inv-bleed[hidden] { display: none; }
+.inv-bleed svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.inv-bleed small { font-size: 11px; font-weight: 700; }
+.inv-bleed b { font: 700 16px/1 var(--f-num); font-variant-numeric: tabular-nums; }
+/* narrow portrait phones: the HP chip needs the room more than the title */
+@media (max-width: 419px) {
+  .inv-raid.port .inv-title { display: none; }
+  .inv-raid.port .inv-stats { margin-left: 0; gap: 10px; }
+  .inv-raid.port .inv-head { gap: 8px; justify-content: space-between; }
+}
 .inv-x, .icard-x {
   flex: 0 0 auto;
   display: inline-flex;
@@ -457,6 +482,36 @@
   box-shadow: inset 0 0 0 3px var(--red), inset 0 0 70px rgba(255, 77, 58, 0.32);
 }
 .inv-flash.on { opacity: 1; }
+/* first hit while the overlay is open: short banner with the direction of the shooter */
+.inv-hit {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-t) + 60px);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid var(--red);
+  border-radius: 6px;
+  background: rgba(40, 10, 8, 0.94);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 77, 58, 0.3);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -4px);
+  transition: opacity .18s, transform .18s, visibility 0s linear .18s;
+  pointer-events: none;
+}
+.inv-hit.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .12s, transform .12s; }
+.inv-hit-a { display: inline-flex; width: 20px; height: 20px; color: var(--red); }
+.inv-hit-a[hidden] { display: none; }
+.inv-hit-a svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.inv-hit.on ~ .inv-msg { top: calc(var(--safe-t) + 102px); }   /* both up: the message goes under the banner */
 
 /* ---------------------------------------------------------------- drag ghost & rotate button (in body) */
 .inv-ghost.ii {
