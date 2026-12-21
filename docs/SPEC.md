@@ -103,7 +103,9 @@ Required ids (other modules reference them; the data agent may add more but must
 `bandage, medkit, surgkit, adrenaline,`
 `v_watch, v_ring, v_lighter, v_drive, v_phone, v_board, v_battery, v_fogvial, v_ampoule, v_binoc,`
 `v_camera, v_tools, v_goldbar, v_docs, v_cat, v_whisky, v_radio, v_canned,`
-`j_bolts, j_wires, j_tape, j_fuel, key_vault`, plus Alpha 0.6 items `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
+`j_bolts, j_wires, j_tape, j_fuel, key_vault`, plus the items of alpha 0.6 and 0.7: weapons `smg_tern, dmr_shear, sg_cormorant`
+(rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`,
+`hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
@@ -220,7 +222,7 @@ accepts either this id or a full definition. The result records the actual map i
 
 The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mjs` emits the collision
 grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
-`node tools/mapcheck.mjs` to validate both destinations. 西放水路 is always open. 干潮の浅瀬 opens
+`node tools/mapcheck.mjs` to validate all three destinations. The shipyard is described in §14. 西放水路 is always open. 干潮の浅瀬 opens
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
