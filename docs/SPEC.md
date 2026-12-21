@@ -69,6 +69,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/raid/ai.js | ai agent (wave 2) | enemy behaviour |
 | js/ui/hud.js | hud agent (wave 2) | in-raid HUD |
 | js/ui/invui.js, js/ui/screens.js, css/ui.css | ui agents (wave 2) | inventory grids, hub screens |
+| js/data/hideout.js, js/game/hideout.js, js/ui/hideoutui.js, css/hideout.css | hideout (§12) | 隠れ家 data, logic, hub tab |
 
 ## 3. Data model
 
@@ -127,6 +128,7 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)`, `newItem(id, opts)`, `ite
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
   settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
   flags: {},
+  hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
@@ -444,7 +446,7 @@ export const Screens = { init(), show(name, arg), refresh(), tick(dt), openSetti
 ```
 Title (`#scr-title`: FOGLINE / フォグライン logo, procedural fog/harbour backdrop canvas, 'タップして開始',
 cloud save status, 'ALPHA' tag), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
-取引 / 依頼 / 記録 / 設定), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
+隠れ家 / 取引 / 依頼 / 記録 / 設定 (keys 1–7; 隠れ家 is §12)), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
 (霧浜港湾地区, 14 min, extracts), deploy button (`App.startRaid()`), free kit when the player owns no weapon,
 first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
 from the stash (`sell`). 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: stats. 設定:
@@ -493,3 +495,85 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
 - Combat feel: touch aim assist (±10°, 60 %); `raid.aiSkill` (main sets 0.75 for a profile's first 3 raids; never the
   boss/guards) slows AI reaction, widens spread and slows settle against the player; buckshot falloff
   (`falloff {full:3, half:10, min:0.3}` m, `PX_PER_M` = 32); toasts for tap-shot without a target and reload when full.
+
+## 12. Hideout (隠れ家)
+Permanent upgrades bought in the hub with CR + items from raids (a money and junk sink). Everything is instant (no
+timers). Data `js/data/hideout.js`, logic `js/game/hideout.js` (pure, no DOM, works on a profile), hub tab
+`js/ui/hideoutui.js` (`Panes.hideout`, registered by screens.js) + `css/hideout.css`.
+
+**Profile.** `p.hideout = { bench, net, med, safe, tray }`: module levels 0 (not built) … 3, `tray` = drift-net catches
+(plain item instances, `newItem` shape). `newProfile()` creates it; `migrate()` calls `ensureHideout(p)`, which adds it to
+old saves (nothing else changes), clamps levels to 0..3, makes `tray` an array and grows the safe pouch (below).
+
+**Data.** `MODULES[id] = { id, name, icon, desc, levels: [L1, L2, L3] }`, each level
+`{ cr, items: [[itemId, n]], minLevel, effect, …module fields }`; `MODULE_IDS = ['bench','net','med','safe']`.
+Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; safe `pouch: [w, h]`.
+`RECIPES[] = { id, bench, in: [[itemId, n]], fee, out: [itemId, n] }`. `NET_TABLES[name] = [[itemId, weight, n?]]`.
+`NET_MIN_RAID_TIME = 120` (seconds of raid time before the net can catch anything).
+
+| Module | Lv | CR | Items (stash) | Player Lv | Effect |
+|---|---|---|---|---|---|
+| 作業台 bench | 1 | 15,000 | ボルトとナット×2 | 1 | recipes: 9mm FMJ×30, ガーゼ包帯×2 |
+| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 救急キット |
+| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 外科キット |
+| 漂着網 net | 1 | 10,000 | 銅線の束×2 | 1 | 1 catch per raid of 2+ min, junk-heavy table `shore`, tray 3 |
+| | 2 | 40,000 | 燃料缶×1, ダクトテープ×2 | 3 | table `tide` (adds cheap valuables), tray 4 |
+| | 3 | 100,000 | 大容量バッテリー×1, 携帯無線機×1 | 5 | 2 catches, tray 6 |
+| 医務室 med | 1 | 20,000 | ガーゼ包帯×3 | 2 | max HP 110 |
+| | 2 | 60,000 | 救急キット×2, ダクトテープ×2 | 4 | max HP 110, med use time ×0.75 |
+| | 3 | 150,000 | 外科キット×1, 中和剤アンプル×1 | 6 | max HP 120, med time ×0.75, bleed damage ×0.75 |
+| 金庫 safe | 1 | 40,000 | 封鎖記録×1, 制御基板×1 | 3 | safe pouch 3×2 |
+| | 2 | 180,000 | 金の指輪×2, データドライブ×1 | 5 | 3×3 |
+| | 3 | 420,000 | 金の延べ棒×1, 白潮サンプル×1 | 7 | 4×3 |
+
+Level 1 of every module costs 10–40k CR (2–4 ordinary raids); the full set is 1,200,000 CR plus the items.
+
+Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
+1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
+バックショット×20; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット; 3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30;
+3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20; 3 `r_surgkit` 救急キット+テープ×2+2,400 → 外科キット.
+
+**Functions** (`js/game/hideout.js`; all results `{ ok, code, msg }` with a Japanese `msg`):
+- `defaultHideout()`, `ensureHideout(p)`, `moduleLevel(p, id)`, `levelData(id, lv)`.
+- `stashCount(p, id)` — units that can pay (what the UI shows as "have"); `costRows(p, cost)` →
+  `[{ id: 'cr'|itemId, need, have, ok }]`; `shortText(rows)` → `足りない物：あと 5,000 CR・銅線の束 ×2`.
+- `upgradeCheck(p, id)` / `upgrade(p, id)`: refusals in order 最大レベル (`max`), レベル不足（Lv N が必要） (`level`),
+  足りない物：… (`short`). Success consumes exactly the level's CR and items, sets the level, grows the pouch for 金庫.
+  `readyUpgrades(p)` = modules that can be bought now (tab badge = that count + tray items).
+- `unlockedRecipes(p)`, `craftCheck(p, rid)` / `craft(p, rid)`: `locked` (作業台 Lv N が必要), `short`, `full`
+  (倉庫に空きがない).
+- `netCatch(p, rng)`: `rolls` catches from the level's table into `p.hideout.tray`, never past `cap` (a full tray
+  catches nothing). `netEligible(result)`: the raid lasted `NET_MIN_RAID_TIME` (120 s of `result.time`) or more, so
+  deploying and quitting at once cannot farm the net. `applyRaidResult(p, result, opts)` calls it last for every
+  applied result (extracted, dead, MIA) that is eligible, with `opts.rng` or `makeRng(result.seed ^ raids)`, and
+  returns `caught`; `opts.net === false` skips it. `recoverInterruptedRaid` never calls it, so a restored raid catches
+  nothing. The result screen lists the catch (漂着網にかかった … 拠点の「隠れ家」で回収できる); with the net built and
+  nothing caught it says why (2分未満の出撃では何もかからない / トレイが満杯…).
+- `collect(p, uid)` / `collectAll(p)`: tray → stash, each item all-or-nothing (`full` keeps it in the tray).
+- `raidPerks(p)` → `{ hpBonus, healMul, bleedMul }` (no profile / no 医務室 → `{0, 1, 1}`). The Raid constructor applies
+  them to the player at spawn (`maxHp += hpBonus`, `hp = maxHp`, `actor.healMul` scales med use time, `actor.bleedMul`
+  bleed damage). HUD, inventory vitals, healing caps and low-HP checks already use `maxHp`.
+- `materialIds(p)`: item ids the hideout can use right now (inputs of unlocked recipes + the next level's cost items
+  of every module). 取引 → ガラクタを全部売る asks first (… は隠れ家の材料になる。) when the junk includes one.
+- `pouchSize(p)`, `growPouch(p)`: the safe pouch (`p.loadout.pouch`, base `GRIDS.pouch` 2×2) grows in place to the
+  金庫 size; items keep their cells; it never shrinks. `emptyLoadout(pouch)` (death), `restoreKit` (first-raid
+  protection) and `recoverInterruptedRaid` keep the current pouch; `migrate` grows a smaller one.
+
+**Invariants** (`tests/hideout.test.mjs`):
+- Costs and inputs come from the STASH only (bags stored in the stash included), never the loadout. `it.issued` items
+  never count; multi-use meds count only when full (no used medkit → fresh output loops). Filled bags never pay.
+- Every action is all-or-nothing: it runs on a JSON copy of the stash and commits only if everything worked
+  (inputs freed first, then outputs placed). Refusals change nothing.
+- No-profit crafting: for every recipe, output sell value < inputs' sell value + fee (≤ 90 %), and < the broker's price
+  for inputs he sells + fee. Crafting saves CR against buying instead.
+- The net catches only from an applied raid result of 2+ minutes, respects the level's rolls, table and tray cap;
+  seeded RNG.
+- JSON-serializable; no timers.
+
+**UI** (隠れ家 tab, 3rd of 7): one card per module — icon, name, Lv n/3 with pips, current and next effect, cost rows
+(required level, CR, items with icon and have/need from the stash; red when short) and 建てる / 強化する
+(`aria-disabled` with the reason when not possible; a tap explains it in a toast; otherwise a confirm dialog). 作業台
+lists unlocked recipes with 作る (materials have/need, fee, reason when short). 漂着網 shows the tray with 回収 /
+すべて回収. Sounds: ui_task (upgrade), ui_buy (craft), pickup (collect), ui_error (refusal). The tab bar keeps 7 tabs
+without scrolling: ≥ 44 px tap targets on 390×844, 844×390 and 667×375 (36 px minimum below 360 px height).
+`tests/hideout.e2e.mjs` (`--shots`) covers the flow on those three viewports; `tools/smoke.mjs` opens the tab.
