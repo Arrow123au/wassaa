@@ -12,13 +12,26 @@ export function sizeFor(it, rot) {
   return rot ? [d.h, d.w] : [d.w, d.h];
 }
 
-/** Can `it` legally go into grid kind `k` at all (ignoring space)? */
+/**
+ * Gear the safe pouch never takes: main weapons (slot 'primary') and body armor. The pouch keeps a few valuables,
+ * meds, ammo or a sidearm through a death; a bigger pouch (隠れ家 金庫) must not make a whole kit death-proof.
+ */
+export function pouchRefuses(it) {
+  const d = def(it);
+  return d.type === 'armor' || (d.type === 'weapon' && d.slot === 'primary');
+}
+
+/**
+ * Can `it` legally go into grid kind `k` at all (ignoring space)? Gates new placements only: an item already in a
+ * grid stays there (e.g. gear put into the pouch before pouchRefuses existed).
+ */
 export function allowedIn(grid, it) {
   if (!grid || !it) return false;
   if (it.g && it.g === grid) return false;                          // into itself
   if (it.g && it.g.items.length && NESTING_KINDS[grid.k]) return false; // filled bag into a carried grid
   if (it.g && (grid.k === 'rig' || grid.k === 'pockets' || grid.k === 'pouch')) return false; // bags only in bags/stash/loot
   if (it.g && containsGrid(it, grid)) return false;                  // into a grid nested inside it
+  if (grid.k === 'pouch' && pouchRefuses(it)) return false;          // no main weapon / body armor in the safe pouch
   return true;
 }
 

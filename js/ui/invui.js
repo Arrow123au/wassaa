@@ -10,7 +10,7 @@ import { G } from '../core/state.js';
 import { App } from '../core/app.js';
 import { SEARCH, PLAYER } from '../config.js';
 import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
-import { canPlace, place, findSpace, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells } from '../game/inventory.js';
+import { canPlace, place, findSpace, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued } from '../game/profile.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 
@@ -47,6 +47,7 @@ const CLOSE_GUARD = 400;      // ms after opening in which a click on × needs i
 const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip (same as the HUD)
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
+const POUCH_NO = 'メイン武器とアーマーはセーフポーチに入らない';   // inventory.js pouchRefuses
 
 const ids = new WeakMap();
 let nextId = 1;
@@ -883,7 +884,7 @@ class Session {
     const shield = h('span', 'igw-ic');
     shield.innerHTML = SVG_SHIELD;
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
-    this.carried.pouch.el.title = '死んでも失わない';
+    this.carried.pouch.el.title = '死んでも失わない。メイン武器とアーマーは入らない';
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
     root.addEventListener('pointerdown', (e) => {
@@ -2044,7 +2045,7 @@ function endDrag(commit) {
     if (!ok) {
       App.sfx('ui_error');
       if (d.target.kind === 'slot') s.msg(slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : 'そこには装備できない', 'warn');
-      else if (d.target.kind === 'cell') s.msg('そこには置けない', 'warn');
+      else if (d.target.kind === 'cell') s.msg(d.target.grid && d.target.grid.k === 'pouch' && pouchRefuses(d.it) ? POUCH_NO : 'そこには置けない', 'warn');
     }
   } else if (commit) {
     App.sfx('ui_error');

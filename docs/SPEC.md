@@ -24,7 +24,8 @@ district was sealed. Contractors called ランナー (Runners) slip in to salvag
 - Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
   old cordon force, good gear, guard the HQ), ライバル (Rival runners — AI runners who loot and extract),
   boss 「鉄面」(Tetsumen, "Iron Mask"), captain of the Wardens.
-- Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, survives death).
+- Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
+  death; no main weapons or body armor, §12).
 - UI language: Japanese. Short English accents are OK in display type (e.g. FOGLINE, KIA, MIA).
 
 ## 1. Tech conventions
@@ -118,7 +119,9 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)`, `newItem(id, opts)`, `ite
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,
 `findSpace(grid,it) → {x,y,r}|null` (tries rotation), `autoPlace(grid,it) → bool` (merges stacks first),
 `gridItems(grid)`, `cellOwner(grid,x,y)`, `mergeStack(target, src) → leftover`, `splitStack(...)`,
-`countItem(grids, id)`, `takeItems(grids, id, n)`.
+`countItem(grids, id)`, `takeItems(grids, id, n)`. `allowedIn(grid,it)` (checked by canPlace/findSpace/autoPlace) holds
+the content rules by grid kind `k`: a bag goes only into the stash, loot or (empty) a backpack, and the safe pouch
+(`k:'pouch'`) never takes main weapons or body armor (`pouchRefuses(it)`, §12).
 
 ### 3.4 Profile (save data, `js/game/profile.js`, core)
 ```
@@ -558,6 +561,11 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 - `pouchSize(p)`, `growPouch(p)`: the safe pouch (`p.loadout.pouch`, base `GRIDS.pouch` 2×2) grows in place to the
   金庫 size; items keep their cells; it never shrinks. `emptyLoadout(pouch)` (death), `restoreKit` (first-raid
   protection) and `recoverInterruptedRaid` keep the current pouch; `migrate` grows a smaller one.
+- What the pouch takes (`js/game/inventory.js`): `allowedIn` refuses bags and, via `pouchRefuses(it)`, main weapons
+  (`slot:'primary'`) and body armor (`type:'armor'`) at every size, so a bigger pouch keeps valuables, meds, ammo, keys,
+  a sidearm or a helmet through a death, never a whole kit. Drops, quick moves and `autoPlace` all go through it (the
+  inventory says メイン武器とアーマーはセーフポーチに入らない); it gates new placements only, so gear an older save
+  already holds in the pouch stays and can be taken out. The 金庫 card's description says so.
 
 **Invariants** (`tests/hideout.test.mjs`):
 - Costs and inputs come from the STASH only (bags stored in the stash included), never the loadout. `it.issued` items

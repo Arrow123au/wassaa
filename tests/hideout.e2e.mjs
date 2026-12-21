@@ -1,7 +1,8 @@
 // End-to-end test for the 隠れ家 (hideout) hub tab on emulated phones (portrait 390×844, landscape 844×390 and
 // 667×375): the 7-tab bar fits, modules are built through the real buttons and confirm dialog with a dev-given budget,
 // one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
-// safe pouch lays out in the in-raid inventory and the hub stash. Pre-installed Playwright Chromium; never runs
+// safe pouch lays out in the in-raid inventory and the hub stash. On a desktop viewport a mouse drag of the equipped
+// rifle and vest onto the 4×3 pouch is refused (raid overlay and hub). Pre-installed Playwright Chromium; never runs
 // `playwright install`. Needs ?dev (window.__fog).
 // Usage: node tests/hideout.e2e.mjs [--port=8994] [--shots] [--keep]   (PASS/FAIL per check; exit 1 on failure)
 //   --shots  writes .shots/hideout-<device>-<step>.png
@@ -268,6 +269,82 @@ try {
 
     const err = await page.evaluate(() => { const e = document.getElementById('err'); return e && !e.hidden ? e.textContent : ''; });
     check(D + ' no page/console errors, no error banner', !errors.length && !err, errors.slice(0, 3).join(' | ') + err);
+    await ctx.close();
+  }
+
+  // ---- desktop mouse drag: the equipped rifle and vest never go into the 4×3 safe pouch (raid overlay and hub),
+  // so a death still takes them
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push('console.error: ' + m.text().slice(0, 300)); });
+    const D = '[desktop]';
+    /** Mouse drag from the first match of `from` onto the top-left cell of the first match of `to`. */
+    const drag = async (from, to) => {
+      const a = await page.locator(from).first().boundingBox(), b = await page.locator(to).first().boundingBox();
+      if (!a || !b) return false;
+      await page.mouse.move(a.x + 12, a.y + 12);
+      await page.mouse.down();
+      for (let i = 1; i <= 10; i++) { await page.mouse.move(a.x + 12 + (b.x + 8 - a.x - 12) * i / 10, a.y + 12 + (b.y + 8 - a.y - 12) * i / 10); await page.waitForTimeout(16); }
+      await page.waitForTimeout(100);
+      await page.mouse.up();
+      await page.waitForTimeout(250);
+      return true;
+    };
+    await page.goto(BASE, { waitUntil: 'load' });
+    if (check(D + ' boots', await waitFor(page, () => window.__fogBooted === true && !!window.__fog))) {
+      await page.evaluate(async () => {
+        const F = window.__fog;
+        F.reset();
+        const H = await import('./js/game/hideout.js'), U = await import('./js/game/itemutil.js');
+        const p = F.G.profile;
+        p.flags.tutorial = false; p.xp = 32000; p.level = 10;
+        p.hideout.safe = 3; H.growPouch(p);
+        p.loadout.primary = U.newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } });
+        p.loadout.armor = U.newItem('vest_heavy');
+        F.App.show('hub', 'deploy');
+      });
+      await page.waitForTimeout(300);
+      await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
+      if (check(D + ' raid starts', await waitFor(page, () => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid))) {
+        await page.evaluate(() => { window.__fog.god(true); window.__fog.InvUI.openRaid(window.__fog.G.raid); });
+        await page.waitForTimeout(500);
+        const inv = () => page.evaluate(() => {
+          const v = window.__fog.G.raid.player.inv;
+          return { primary: v.primary && v.primary.id, armor: v.armor && v.armor.id, pouch: v.pouch.w + 'x' + v.pouch.h + ':' + v.pouch.items.map((e) => e.it.id).join(),
+            msg: (document.querySelector('#inv-overlay .inv-msg') || {}).textContent || '' };
+        });
+        const dr = await drag('#inv-overlay .is-primary .ii', '#inv-overlay .igw-pouch .ig');
+        let s = await inv();
+        check(D + ' raid: rifle dragged onto the 4×3 pouch stays equipped, the overlay says why',
+          dr && s.primary === 'ar_kestrel' && s.pouch === '4x3:' && /セーフポーチに入らない/.test(s.msg), JSON.stringify(s));
+        const dv = await drag('#inv-overlay .is-armor .ii', '#inv-overlay .igw-pouch .ig');
+        s = await inv();
+        check(D + ' raid: vest dragged onto the pouch stays equipped', dv && s.armor === 'vest_heavy' && s.pouch === '4x3:', JSON.stringify(s));
+        await page.evaluate(() => { window.__fog.InvUI.close(); window.__fog.die(); });
+        if (check(D + ' death → result', await waitFor(page, () => window.__fog.G.screen === 'result', null, 8000))) {
+          const lost = await prof(page, '(p) => [!!p.loadout.primary, !!p.loadout.armor, p.loadout.pouch.items.length].join()');
+          check(D + ' the death took the rifle and the vest (pouch empty)', lost === 'false,false,0', lost);
+        }
+      }
+      // hub 倉庫 tab: the same drag is refused with a toast
+      await page.evaluate(async () => {
+        const F = window.__fog, U = await import('./js/game/itemutil.js');
+        F.G.profile.loadout.primary = U.newItem('ar_kestrel');
+        F.App.show('hub', 'stash');
+      });
+      await page.waitForTimeout(700);
+      const dh = await drag('.hub-stash .is-primary .ii', '.hub-stash .igw-pouch .ig');
+      const hub = await page.evaluate(() => {
+        const p = window.__fog.G.profile;
+        return { primary: p.loadout.primary && p.loadout.primary.id, pouch: p.loadout.pouch.items.length, toast: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join('|') };
+      });
+      check(D + ' hub: rifle dragged onto the pouch stays equipped, a toast says why', dh && hub.primary === 'ar_kestrel' && hub.pouch === 0 && /セーフポーチに入らない/.test(hub.toast), JSON.stringify(hub));
+      const err = await page.evaluate(() => { const e = document.getElementById('err'); return e && !e.hidden ? e.textContent : ''; });
+      check(D + ' no page/console errors, no error banner', !errors.length && !err, errors.slice(0, 3).join(' | ') + err);
+    }
     await ctx.close();
   }
 } catch (e) {

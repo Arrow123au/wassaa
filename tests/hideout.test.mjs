@@ -10,7 +10,7 @@ import {
   newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, emptyLoadout, giveItems, sellPrice, buyPrice,
 } from '../js/game/profile.js';
 import { newItem, def } from '../js/game/itemutil.js';
-import { autoPlace, place, countItem, makeGrid } from '../js/game/inventory.js';
+import { autoPlace, place, countItem, makeGrid, canPlace, findSpace, removeItem, pouchRefuses } from '../js/game/inventory.js';
 import {
   MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, NET_MIN_RAID_TIME, defaultHideout, ensureHideout, moduleLevel, stashCount,
   upgradeCheck, upgrade, craftCheck, craft, unlockedRecipes, netCatch, netEligible, collect, collectAll, trayCap, raidPerks, pouchSize,
@@ -444,6 +444,50 @@ test('金庫: the pouch grows in place keeping its items, and survives migrate, 
   const t = clone(p);
   t.loadout = null;
   assert.deepEqual([migrate(t).loadout.pouch.w, t.loadout.pouch.h], [4, 3]);
+});
+
+test('金庫: no pouch size takes a main weapon or body armor (drop and autoPlace); sidearm, helmet and valuables still fit', () => {
+  const refused = Object.values(ITEMS).filter((d) => d.type === 'armor' || (d.type === 'weapon' && d.slot === 'primary')).map((d) => d.id);
+  for (const id of ['ar_kestrel', 'sg_mule', 'smg_wasp', 'vest_soft', 'vest_plate', 'vest_heavy']) assert.ok(refused.includes(id) && pouchRefuses(newItem(id)), id);
+  const p = runner(10, 2e6);
+  const fits = (g, it) => canPlace(g, it, 0, 0, null, 0) || canPlace(g, it, 0, 0, null, 1);
+  for (let lv = 0; lv <= 3; lv++) {
+    if (lv) { payFor(p, 'safe', lv); assert.ok(upgrade(p, 'safe').ok); }
+    const pouch = p.loadout.pouch;
+    assert.equal(pouch.k, 'pouch');
+    const bag = makeGrid(pouch.w, pouch.h, 'bp');   // the same space in a backpack
+    for (const id of refused) {
+      const it = newItem(id);
+      assert.equal(fits(pouch, it), false, id + ' dropped on an empty ' + pouch.w + '×' + pouch.h + ' pouch');
+      assert.equal(findSpace(pouch, it), null, id + ' findSpace');
+      assert.equal(autoPlace(pouch, it), false, id + ' autoPlace');
+      if (lv === 3 && (id === 'ar_kestrel' || id === 'vest_heavy')) assert.ok(fits(bag, it), id + ' fits the same space elsewhere: the pouch rule refuses it, not its size');
+    }
+    assert.equal(pouch.items.length, 0);
+    // what the pouch was always for still goes in
+    for (const id of ['pistol_hound', 'helm_heavy', 'v_goldbar', 'medkit', 'a556_fmj', 'key_vault']) {
+      const it = newItem(id);
+      assert.ok(autoPlace(pouch, it), id + ' into the ' + pouch.w + '×' + pouch.h + ' pouch');
+      removeItem(pouch, it);
+    }
+  }
+  // the equipped rifle dragged onto the 4×3 pouch mid-raid is refused; the raid ends in a death and the rifle is lost
+  p.loadout.primary = newItem('ar_kestrel');
+  beginRaid(p);
+  assert.equal(fits(p.loadout.pouch, p.loadout.primary), false);
+  applyRaidResult(p, { state: 'dead', xp: 0, kills: {} }, { net: false });
+  assert.equal(p.loadout.primary, null);
+  assert.equal(countItem([p.loadout.pouch], 'ar_kestrel'), 0);
+  // gear already in a pouch from an older save stays there (rule gates new placements only), and can be taken out
+  const old = newItem('vest_heavy');
+  place(p.loadout.pouch, old, 0, 0);
+  const m = migrate(clone(p));
+  assert.equal(countItem([m.loadout.pouch], 'vest_heavy'), 1, 'migrate keeps it');
+  beginRaid(p);
+  applyRaidResult(p, { state: 'dead', xp: 0, kills: {} }, { net: false });
+  assert.equal(p.loadout.pouch.items[0].it, old, 'a death keeps it');
+  assert.ok(removeItem(p.loadout.pouch, old) && autoPlace(p.stash, old), 'taken out to the stash');
+  assert.equal(autoPlace(p.loadout.pouch, old), false, '…and it cannot go back');
 });
 
 // ------------------------------------------------------------------ med bay perks

@@ -49,7 +49,7 @@ export const MODULES = {
   },
   safe: {
     id: 'safe', name: '金庫', icon: 'safe',
-    desc: 'セーフポーチを広げる。中身は倒れても失わない。',
+    desc: 'セーフポーチを広げる。倒れても中身は残る。メイン武器とアーマーは入らない。', // inventory.js pouchRefuses
     levels: [
       { cr: 40000, items: [['v_docs', 1], ['v_board', 1]], minLevel: 3, pouch: [3, 2], effect: 'セーフポーチ 3×2' },
       { cr: 180000, items: [['v_ring', 2], ['v_drive', 1]], minLevel: 5, pouch: [3, 3], effect: 'セーフポーチ 3×3' },
