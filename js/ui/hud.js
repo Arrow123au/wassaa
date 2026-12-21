@@ -41,6 +41,8 @@ const TIPS_DESK = [
   'H で回復。出血は包帯で止まる。',
 ];
 
+const TIP_CHARS = Math.max(...TIPS_TOUCH.map((t) => t.length), ...TIPS_DESK.map((t) => t.length));
+
 // precomputed style strings (no per-frame string building)
 const SX = new Array(201);
 for (let i = 0; i <= 200; i++) SX[i] = 'scaleX(' + (i / 200).toFixed(3) + ')';
@@ -82,7 +84,7 @@ const svg = (inner, cls) => '<svg class="hi' + (cls ? ' ' + cls : '') + '" viewB
 /* ------------------------------------------------------------------------------------------------
  * Module state
  * ---------------------------------------------------------------------------------------------- */
-let root = null, scr = null, invOv = null, modalEl = null;
+let root = null, scr = null, invOv = null, modalEl = null, under = null;
 let inited = false;
 let cur = null;               // raid the HUD was begun for
 let touchUI = false;          // coarse pointer device (phone / tablet)
@@ -109,6 +111,20 @@ let nMeds = 0, nAmmo = 0, cntCal = null;
 
 // layout (from Input.getLayout)
 const LY = { w: -1, h: -1, s: -1, left: null, sl: -1, sr: -1, st: -1, sb: -1, port: null, ctl: null };
+const THUMBS = ['sneak', 'sprint', 'heal', 'swap', 'reload', 'interact'];
+const CORNERS = ['pause', 'inventory', 'map'];
+/** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
+const LZ = {
+  colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0,
+  prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
+  inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
+};
+let feedInCol = false;   // kill feed lives in the column (portrait / narrow landscape)
+let colH = 0;            // last measured column height
+let lineSeq = 0;         // creation order of toast / feed lines
+let tipYield = false;    // tip card stepped aside for a toast that did not fit
+const colB = [0, 0, 0], colHW = [0, 0, 0];
+let colN = 0;            // visible column blocks (see fitColumn)
 let portrait = false;
 
 // diff caches
@@ -148,12 +164,19 @@ let mapCompose = true, mapT = 0, mapMeRot = -1, mapMeX = -1e9, mapMeY = -1e9;
 function build() {
   const pips = '<i class="hs-pips"><i></i><i></i><i></i><i></i><i></i></i>';
   root.classList.add('hud');
+  // cue canvas + full-screen tints live in a sibling layer under the touch controls (z 3 < .tc-layer 5),
+  // so vignettes and edge wedges never wash out or cover a button
+  under = document.createElement('div');
+  under.className = 'hud-under';
+  under.setAttribute('aria-hidden', 'true');
+  under.innerHTML =
+    '<canvas class="hud-cv"></canvas>' +
+    '<div class="hud-vig hv-tide"></div>' +
+    '<div class="hud-vig hv-sup"></div>' +
+    '<div class="hud-vig hv-hp"><i></i></div>' +
+    '<div class="hud-vig hv-hurt"></div>';
+  if (root.parentNode) root.parentNode.insertBefore(under, root); else root.appendChild(under);
   root.innerHTML =
-    '<canvas class="hud-cv" aria-hidden="true"></canvas>' +
-    '<div class="hud-vig hv-tide" aria-hidden="true"></div>' +
-    '<div class="hud-vig hv-sup" aria-hidden="true"></div>' +
-    '<div class="hud-vig hv-hp" aria-hidden="true"><i></i></div>' +
-    '<div class="hud-vig hv-hurt" aria-hidden="true"></div>' +
     // status (top-left, right of the pause button)
     '<div class="hud-st" aria-label="状態">' +
       '<div class="hs-row"><b class="hs-hp num">100</b><span class="hs-bars">' +
@@ -208,9 +231,10 @@ function build() {
     '</div>';
 
   const q = (s) => root.querySelector(s);
-  cv = q('.hud-cv');
+  const qu = (s) => under.querySelector(s);
+  cv = qu('.hud-cv');
   ctx = cv.getContext('2d');
-  E.vTide = q('.hv-tide'); E.vSup = q('.hv-sup'); E.vHp = q('.hv-hp'); E.vHurt = q('.hv-hurt');
+  E.vTide = qu('.hv-tide'); E.vSup = qu('.hv-sup'); E.vHp = qu('.hv-hp'); E.vHurt = qu('.hv-hurt');
   E.st = q('.hud-st'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
   E.stb = q('.hs-stb'); E.stFill = q('.hs-stb .hs-fill');
   E.bleed = q('.hs-bleed'); E.bleedN = q('.hs-bleed b');
@@ -282,79 +306,211 @@ function syncLayout(force) {
   try { L = Input.getLayout ? Input.getLayout() : null; } catch (e) { L = null; }
   if (!L || !(L.w > 0) || !(L.h > 0) || !L.buttons) return;
   const sf = L.safe || { l: 0, r: 0, t: 0, b: 0 };
-  if (!force && L.w === LY.w && L.h === LY.h && L.scale === LY.s && L.leftHanded === LY.left &&
+  const tm = !!touchCls;
+  if (!force && L.w === LY.w && L.h === LY.h && L.scale === LY.s && L.leftHanded === LY.left && tm === LY.tm &&
     sf.l === LY.sl && sf.r === LY.sr && sf.t === LY.st && sf.b === LY.sb) return;
-  LY.w = L.w; LY.h = L.h; LY.s = L.scale; LY.left = L.leftHanded; LY.sl = sf.l; LY.sr = sf.r; LY.st = sf.t; LY.sb = sf.b;
+  LY.w = L.w; LY.h = L.h; LY.s = L.scale; LY.left = L.leftHanded; LY.tm = tm; LY.sl = sf.l; LY.sr = sf.r; LY.st = sf.t; LY.sb = sf.b;
   const w = L.w, h = L.h, B = L.buttons;
   portrait = !!L.portrait;
   root.classList.toggle('is-portrait', portrait);
-  // kill feed: top-right in landscape, inside the centre column (under the toasts) in portrait
-  const feedHome = portrait ? E.col : root;
-  if (E.feed.parentNode !== feedHome) feedHome.appendChild(E.feed);
+  const set = (k, v) => root.style.setProperty(k, Math.round(v) + 'px');
   const pz = B.pause, inv = B.inventory, mp = B.map;
   const top = Math.round(sf.t + 10);
-  const stL = Math.round(pz ? pz.x + pz.r + 10 : sf.l + 64);
-  const set = (k, v) => root.style.setProperty(k, Math.round(v) + 'px');
+  const stL = Math.round(tm && pz ? pz.x + pz.r + 10 : sf.l + 12);   // right of the pause button (touch only)
+  const wpTop = h - sf.b - 8 - (w >= 1000 && h >= 600 ? 56 : 52);    // weapon card top (matches the CSS)
+  // touch-control circles that boxes must keep clear of (none in desktop mode)
+  const circ = (keys, skip) => {
+    const out = [];
+    if (tm) for (const k of keys) { const c = B[k]; if (c && c.r > 0 && k !== skip) out.push(c); }
+    return out;
+  };
+  const thumbs = circ(THUMBS);
+  // half-width of the widest centred box over rows y0..y1 that stays `pad` px clear of the circles
+  const halfFree = (list, y0, y1, pad) => {
+    let hw = w / 2 - Math.max(sf.l, sf.r) - 10;
+    for (const c of list) {
+      if (c.y + c.r + pad <= y0 || c.y - c.r - pad >= y1) continue;
+      hw = Math.min(hw, (c.x >= w / 2 ? c.x - c.r - w / 2 : w / 2 - c.x - c.r) - pad);
+    }
+    return Math.max(0, hw);
+  };
   set('--top', top);
   set('--st-l', stL);
   set('--sb', sf.b);
+  const A = LZ.inA, Bx = LZ.inB;
+  let colTop, colMax, colW, tipW, exR, exY, feedBand = false;
   if (!portrait) {
     const right = inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) - 10 : w - sf.r - 120;
     let stW = clamp(Math.round(w * 0.24), 148, 214);
-    let tcW = Math.min(300, 2 * (w / 2 - (stL + stW) - 10), 2 * (right - w / 2));
-    if (tcW < 210) { stW = Math.max(132, stW - (210 - tcW) / 2); tcW = Math.min(300, 2 * (w / 2 - (stL + stW) - 10), 2 * (right - w / 2)); }
+    const tcFit = () => Math.min(250, 2 * (w / 2 - (stL + stW) - 10), 2 * (right - w / 2));
+    let tcW = tcFit();
+    if (tcW < 210) { stW = Math.max(132, stW - (210 - tcW) / 2); tcW = tcFit(); }
+    tcW = Math.max(180, tcW);
     set('--st-w', stW);
     set('--tc-top', top);
-    set('--tc-w', Math.max(180, tcW));
-    set('--col-top', top + 78);
-    // feed: right side, under the corner buttons, left of any thumb button at that height
-    const ft = Math.round(Math.max(inv ? inv.y + inv.r : 0, mp ? mp.y + mp.r : 0) + 10);
-    let fr = w - sf.r - 10;
-    for (const k of ['swap', 'reload', 'heal', 'interact', 'sprint', 'sneak']) {
-      const b = B[k];
-      if (!b || b.x < w / 2) continue;
-      if (b.y - b.r < ft + 66 && b.y + b.r > ft) fr = Math.min(fr, b.x - b.r - 8);
-    }
-    set('--fd-t', ft);
-    set('--fd-r', w - fr);
-    set('--fd-w', clamp(fr - (w / 2 + Math.max(180, tcW) / 2) - 6, 120, 210));
-    set('--ex-y', clamp(h * 0.5 + 84, h * 0.5 + 40, h - sf.b - 120));
+    set('--tc-w', tcW);
+    colTop = top + 80;
+    // extraction countdown: centred between the player and the weapon card
+    exR = h < 360 ? 40 : 46;
+    exY = Math.min(h / 2 + 84, wpTop - 8 - exR);
+    colMax = exY - exR - 10;
+    // kill feed: top-right band between the timer strip and the corner buttons when wide enough, else in the column
+    const bandL = w / 2 + tcW / 2 + 8;
+    const bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
+    feedBand = bandR - bandL >= 160;
+    if (feedBand) { set('--fd-t', top); set('--fd-r', w - bandR); set('--fd-w', bandR - bandL); }
+    colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 200, 380);
+    // tip card: as wide as its own (shorter) band allows; the band height depends on the width (line count)
+    tipW = 400;
+    for (let k = 0; k < 4; k++) tipW = clamp(2 * halfFree(thumbs, colTop, colTop + tipH(tipW), 8), colW, 400);
+    // intro card: under the timer strip (A) or, if it does not fit there, from the top with the strip hidden (B)
+    A.t = colTop; A.h = wpTop - 10 - colTop;
+    A.w = clamp(2 * halfFree(circ(THUMBS, 'interact'), A.t, A.t + A.h, 8), 260, 440);
+    Bx.t = top; Bx.h = wpTop - 10 - top;
+    Bx.w = clamp(2 * halfFree(circ(THUMBS.concat(CORNERS), 'interact'), Bx.t, Bx.t + Bx.h, 8), 240, 440);
   } else {
     const right = Math.min(inv ? inv.x - inv.r : w, mp ? mp.x - mp.r : w) - 8;
     set('--st-w', Math.max(140, (inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL));
     const tcTop = top + 60;
     set('--tc-top', tcTop);
     set('--tc-w', Math.min(300, 2 * (right - w / 2)));
-    set('--col-top', tcTop + 78);
-    set('--ex-y', h * 0.36);
+    colTop = tcTop + 82;
+    let cTop = wpTop;
+    for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
+    colMax = cTop - 8;
+    colW = tipW = Math.min(380, w - sf.l - sf.r - 24);
+    // extraction countdown: head of the column (the column moves down while it shows)
+    exR = 46;
+    exY = colTop + exR;
+    A.t = colTop; A.h = colMax - colTop; A.w = Math.min(400, w - sf.l - sf.r - 24);
+    Bx.t = top; Bx.h = colMax - top;
+    Bx.w = clamp(2 * halfFree(circ(CORNERS), Bx.t, Bx.t + Bx.h, 8), 240, 400);
   }
-  // interact prompt: beside the interact button (touch) / above the weapon card (desktop)
+  set('--col-w', Math.max(colW, tipW));
+  set('--ln-w', colW);
+  set('--tip-w', tipW);
+  set('--ex-y', exY);
+  set('--ex-r', exR);
+  root.classList.toggle('ex-sm', exR < 46);
+  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0;
+  // kill feed home
+  feedInCol = !feedBand;
+  const feedHome = feedBand ? root : E.col;
+  if (E.feed.parentNode !== feedHome) feedHome.appendChild(E.feed);
+  // interact prompt: beside the interact button (touch landscape), above the button grid (touch portrait),
+  // above the weapon card (desktop, CSS). prY0 = its top edge; hidden while the column reaches down to it.
   const bi = B.interact;
-  if (bi) {
+  LZ.prY0 = 1e9; LZ.prW = w; LZ.prMax = w * 0.46;
+  if (!tm) { LZ.prY0 = h - sf.b - 76 - 34; LZ.prX = w / 2; LZ.prSide = 0; }
+  else if (bi) {
     if (!portrait) {
       const leftSide = bi.x > w / 2;
       set('--pr-y', bi.y);
       set('--pr-x', leftSide ? w - (bi.x - bi.r - 10) : bi.x + bi.r + 10);
       root.classList.toggle('pr-l', leftSide);
+      LZ.prY0 = bi.y - 15; LZ.prX = leftSide ? bi.x - bi.r - 10 : bi.x + bi.r + 10; LZ.prSide = leftSide ? -1 : 1;
     } else {
       const hb = B.heal || bi;
       const topY = Math.min(hb.y - hb.r, bi.y - bi.r);
-      set('--pr-y', topY - 26);
+      set('--pr-y', topY - 21);
       const rightSide = bi.x > w / 2;
-      set('--pr-x', rightSide ? w - sf.r - 12 : sf.l + 12);
+      set('--pr-x', rightSide ? sf.r + 12 : sf.l + 12);
       root.classList.toggle('pr-l', rightSide);
+      LZ.prY0 = topY - 36; LZ.prX = rightSide ? w - sf.r - 12 : sf.l + 12; LZ.prSide = rightSide ? -1 : 1;
     }
   }
+  LZ.colTopCur = -1;
+  applyColTop();
+  if (introOn) placeIntro();
   if (mapOn) mapCompose = true;
+}
+
+/** Estimated height of the tip card at width w (longest tip, 13 px text, 102 px of chrome per line). */
+function tipH(w) {
+  return Math.max(48, Math.ceil(TIP_CHARS * 13 / Math.max(60, w - 102)) * 18.85 + 12);
+}
+
+/** Column top (+ the portrait shift while the countdown / centre message holds the head), then refit. */
+function applyColTop() {
+  const t = LZ.colTop + (portrait && (exOn || msgOn) ? LZ.colShift : 0);
+  if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
+  fitColumn();
+}
+
+/**
+ * Keep the tips + toasts (+ feed) column inside its band: drop the oldest lines (never the newest toast);
+ * if the newest toast still does not fit, the tip card steps aside (its timer pauses) until the toasts are gone.
+ * Measures the column (one layout read) only when its content or the band changed, never per frame.
+ */
+function fitColumn() {
+  if (!E.col) return;
+  const lim = LZ.colMax - LZ.colTopCur;
+  if (tipYield && tips && tipIdx >= 0) { tipYield = false; show(E.tip, true); }   // try the card again
+  let h = E.col.offsetHeight;
+  for (let guard = 0; h > lim && guard < 10; guard++) {
+    let best = null, list = null;
+    const lastToast = toasts.length ? toasts[toasts.length - 1] : null;
+    for (const o of toasts) if (o !== lastToast && (!best || o.born < best.born)) { best = o; list = toasts; }
+    if (feedInCol) for (const o of feeds) if (!best || o.born < best.born) { best = o; list = feeds; }
+    if (best) { best.el.remove(); list.splice(list.indexOf(best), 1); }
+    else if (tips && !tipYield && !E.tip.hidden && toasts.length) { tipYield = true; show(E.tip, false); }
+    else break;
+    h = E.col.offsetHeight;
+  }
+  colH = h;
+  // visible blocks (tip card, toasts, column feed): bottom edge and half width, for the prompt check
+  colN = 0;
+  for (const el of [E.tip, E.toasts, feedInCol ? E.feed : null]) {
+    if (!el || el.hidden || !el.firstChild) continue;
+    const bh = el.offsetHeight;
+    if (!bh) continue;
+    colB[colN] = el.offsetTop + bh; colHW[colN] = el.offsetWidth / 2; colN++;
+  }
+}
+
+/** Would the interact prompt (estimated box) touch a visible block of the column? */
+function promptBlocked(txt) {
+  if (!colN || !LZ.prW) return false;
+  const pw = Math.min(LZ.prMax, 24 + txt.length * 13);
+  const x0 = LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2;
+  const x1 = x0 + pw;
+  for (let i = 0; i < colN; i++) {
+    if (LZ.colTopCur + colB[i] <= LZ.prY0 - 4) continue;
+    if (LZ.prW / 2 + colHW[i] + 4 > x0 && LZ.prW / 2 - colHW[i] - 4 < x1) return true;
+  }
+  return false;
+}
+
+/** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden). */
+function placeIntro() {
+  const el = E.intro;
+  const put = (b, hide) => {
+    root.style.setProperty('--in-t', Math.round(b.t) + 'px');
+    root.style.setProperty('--in-w', Math.round(b.w) + 'px');
+    root.style.setProperty('--in-h', Math.max(80, Math.round(b.h)) + 'px');
+    el.classList.toggle('narrow', b.w < 300);
+    root.classList.toggle('intro-hide', hide);
+  };
+  const need = () => el.scrollHeight;
+  el.classList.remove('compact');
+  put(LZ.inA, false);
+  if (need() <= LZ.inA.h) return;
+  el.classList.add('compact');
+  if (need() <= LZ.inA.h) return;
+  el.classList.remove('compact');
+  put(LZ.inB, true);
+  if (need() > LZ.inB.h) el.classList.add('compact');
 }
 
 /* ------------------------------------------------------------------------------------------------
  * Canvas sizing
  * ---------------------------------------------------------------------------------------------- */
+let renderQ = null; // effective render quality ('render_quality' events from the renderer's auto step-down)
 function sizeCanvas(w, h) {
   if (!cv || !(w > 1) || !(h > 1)) return;
-  const q = G.profile && G.profile.settings ? G.profile.settings.quality : 'med';
-  const dpr = Math.min(q === 'low' ? 1 : 2, window.devicePixelRatio || 1);
+  const q = renderQ || (G.profile && G.profile.settings ? G.profile.settings.quality : 'med');
+  // the full-screen cue canvas is cleared and redrawn every frame in fights: keep it cheap on slow phones
+  const dpr = Math.min(q === 'min' || q === 'low' ? 0.5 : q === 'med' ? 1 : 2, window.devicePixelRatio || 1);
   if (w === cvW && h === cvH && dpr === cvDpr) return;
   cvW = w; cvH = h; cvDpr = dpr;
   cv.width = Math.max(1, Math.round(w * dpr));
@@ -382,6 +538,12 @@ function bindEvents() {
   on('tide', (e) => { if (e && e.phase === 'start') hurt = Math.max(hurt, 0.5); });
   on('door', () => { mapImgVer = -1; });
   on('switch', () => { mapCompose = true; });
+  on('render_quality', (e) => {
+    if (!e || !e.q || e.q === renderQ) return;
+    renderQ = e.q;
+    const w = cvW, h = cvH; cvW = 0; // force a re-size at the new resolution
+    sizeCanvas(w, h);
+  });
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -606,9 +768,10 @@ function updateButtons(raid, p) {
   B_INT.label = label;
   try { Input.setButton('interact', B_INT); } catch (e) { /* input not ready */ }
   // full contextual label beside the button (or above the weapon card without touch controls)
+  if (t && introOn && introT > 0.6) endIntro(false);
   const txt = t ? t.label : null;
   if (txt !== promptTxt) { promptTxt = txt; if (txt) setText(E.promptT, txt); }
-  const pOn = !!txt;
+  const pOn = !!txt && !promptBlocked(txt);
   if (pOn !== promptOn) { promptOn = pOn; show(E.prompt, pOn); }
 
   B_HEAL.badge = nMeds > 0 ? nMeds : null;
@@ -630,13 +793,18 @@ function updateButtons(raid, p) {
 function centerMsg(text, kind, dur) {
   setText(E.msg, text);
   E.msg.className = 'hud-msg on ' + (kind || '');
-  msgT = dur || 1.4; msgOn = true;
+  msgT = dur || 1.4;
+  if (!msgOn) { msgOn = true; applyColTop(); }
 }
 
 function updateCenter(raid, dt) {
   const x = raid.state === 'play' ? raid.extracting : null;
   if (x) {
-    if (!exOn) { exOn = true; show(E.ex, true); exN = -1; exProg = -1; if (msgOn) { msgOn = false; E.msg.className = 'hud-msg'; } }
+    if (!exOn) {
+      exOn = true; show(E.ex, true); root.classList.add('ex-on'); exN = -1; exProg = -1;
+      if (msgOn) { msgOn = false; E.msg.className = 'hud-msg'; }
+      applyColTop();
+    }
     if (x.ex !== exName) { exName = x.ex; setText(E.exName, x.ex.name || ''); }
     const total = RAID.extractTime || 7;
     const left = Math.max(0, total - x.t);
@@ -644,9 +812,9 @@ function updateCenter(raid, dt) {
     if (n !== exN) { exN = n; setText(E.exN, num(n)); }
     const pr = Math.round(clamp(x.t / total, 0, 1) * 100);
     if (pr !== exProg) { exProg = pr; E.exFg.style.strokeDashoffset = RING[pr]; }
-  } else if (exOn) { exOn = false; show(E.ex, false); exName = null; }
+  } else if (exOn) { exOn = false; show(E.ex, false); root.classList.remove('ex-on'); exName = null; applyColTop(); }
 
-  if (msgOn) { msgT -= dt; if (msgT <= 0) { msgOn = false; E.msg.className = 'hud-msg'; } }
+  if (msgOn) { msgT -= dt; if (msgT <= 0) { msgOn = false; E.msg.className = 'hud-msg'; applyColTop(); } }
 
   const st = raid.state;
   let k = null;
@@ -713,18 +881,21 @@ function addLine(list, box, max, text, kind, life, icon) {
   el.innerHTML = (icon ? svg(icon, 'f') : '') + '<span class="ln-t"></span><span class="ln-n num"></span>';
   el.querySelector('.ln-t').textContent = text;
   box.appendChild(el);
-  list.push({ el, t: 0, life, msg: text, n: 1 });
+  list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
+  if (box === E.toasts || feedInCol) fitColumn();
 }
 
 function tickLines(list, dt) {
+  let gone = false;
   for (let i = list.length - 1; i >= 0; i--) {
     const o = list[i];
     o.t += dt;
-    if (o.t > o.life + 0.4) { o.el.remove(); list.splice(i, 1); }
+    if (o.t > o.life + 0.4) { o.el.remove(); list.splice(i, 1); gone = true; }
     else if (o.t > o.life && !o.out) { o.out = true; o.el.classList.add('out'); }
     else if (o.t <= o.life && o.out) { o.out = false; o.el.classList.remove('out'); }
   }
+  if (gone && (list === toasts || feedInCol)) fitColumn();
 }
 
 function clearLines(list) { for (const o of list) o.el.remove(); list.length = 0; }
@@ -753,11 +924,13 @@ function showIntro(raid) {
   E.intro.className = 'hud-intro';
   show(E.intro, true);
   introOn = true; introT = 0;
+  placeIntro();
 }
 
 function endIntro(now) {
   if (!introOn) return;
   introOn = false;
+  root.classList.remove('intro-hide');
   if (now) { show(E.intro, false); return; }
   E.intro.classList.add('out');
   setTimeout(() => { if (!introOn) show(E.intro, false); }, 320);
@@ -775,11 +948,14 @@ function nextTip() {
   void E.tip.offsetWidth; // restart the entry animation (once per tip)
   E.tip.classList.add('in');
   tipT = 0;
+  fitColumn();
 }
 
 function endTips() {
-  tips = null; tipIdx = -1; tipWait = 0;
+  const was = !!tips;
+  tips = null; tipIdx = -1; tipWait = 0; tipYield = false;
   if (E.tip) show(E.tip, false);
+  if (was && E.col) fitColumn();
 }
 
 function overlayOpen(raid) {
@@ -790,6 +966,9 @@ function tickIntroTips(raid, dt) {
   const held = overlayOpen(raid);
   if (introOn && !held) { introT += dt; if (introT >= INTRO_TIME) endIntro(false); }
   if (!tips || introOn || held) return;
+  // the card stepped aside for a toast that did not fit beside it: same tip, same time left once there is room
+  // (fitColumn retries whenever the column changes)
+  if (tipYield) return;
   if (tipIdx < 0) { tipWait -= dt; if (tipWait <= 0) nextTip(); return; }
   tipT += dt;
   if (tipT >= TIP_TIME) nextTip();
@@ -943,9 +1122,14 @@ function drawCues(raid, dt) {
     const c = Math.cos(ang), s = Math.sin(ang);
     const tx = c > 1e-4 ? (vw - m - sx) / c : c < -1e-4 ? (m - sx) / c : 1e9;
     const ty = s > 1e-4 ? (vh - m - sy) / s : s < -1e-4 ? (m - sy) / s : 1e9;
-    const t = Math.max(40, Math.min(tx, ty));
+    let t = Math.max(40, Math.min(tx, ty));
     const L = 30 + Math.min(24, wAmt[i] * 0.6) + 6 * Math.max(0, 1 - age / 0.15);
     const W = L * 0.5;
+    // pull the wedge in from the edge until it clears the touch controls
+    for (let g = 0; g < 40 && t > 40 + L; g++) {
+      if (!ctlHit(sx + c * t, sy + s * t, 8) && !ctlHit(sx + c * (t - L), sy + s * (t - L), W + 6)) break;
+      t -= 6;
+    }
     const b = t - L, nb = t - L * 0.62;
     const bx = sx + c * b, by = sy + s * b;
     ctx.globalAlpha = a * 0.45; ctx.fillStyle = C_SHADE;
@@ -987,6 +1171,28 @@ function drawCues(raid, dt) {
     }
   }
   ctx.globalAlpha = 1;
+}
+
+/** Is the screen point within `m` px of a visible touch button or an idle stick ring? */
+function ctlHit(x, y, m) {
+  if (!touchCls) return false;
+  let L = null;
+  try { L = Input.getLayout(); } catch (e) { return false; }
+  if (!L) return false;
+  const Bs = L.buttons;
+  for (const k in Bs) {
+    const b = Bs[k];
+    if (!b.visible) continue;
+    const dx = x - b.x, dy = y - b.y, rr = b.r + m;
+    if (dx * dx + dy * dy < rr * rr) return true;
+  }
+  const H = L.hints;
+  if (H) for (const k in H) {
+    const b = H[k];
+    const dx = x - b.x, dy = y - b.y, rr = b.r + m;
+    if (b.r > 0 && dx * dx + dy * dy < rr * rr) return true;
+  }
+  return false;
 }
 
 const D45 = Math.SQRT1_2;
@@ -1205,6 +1411,7 @@ function resetCaches() {
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
   endKind = null; dVig = dSup = dTideV = dHurt = -1; promptTxt = null; promptOn = null;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
+  colH = 0; colN = 0; LZ.colTopCur = -1;
 }
 
 function resetDom() {
@@ -1212,6 +1419,7 @@ function resetDom() {
   show(E.ex, false); E.msg.className = 'hud-msg';
   show(E.end, false); E.end.className = 'hud-end';
   show(E.intro, false); introOn = false;
+  root.classList.remove('ex-on', 'intro-hide');
   endTips();
   show(E.prompt, false);
   clearLines(toasts); clearLines(feeds);
@@ -1270,6 +1478,7 @@ export const HUD = {
   show(on) {
     if (!root) return;
     root.style.display = on ? '' : 'none';
+    if (under) under.style.display = on ? '' : 'none';
     if (on) { onResize(null); syncLayout(true); }
     else closeMap();
   },
@@ -1296,9 +1505,9 @@ export const HUD = {
     if (dt > 0.1) dt = 0.1;
     const p = raid.player;
     const cueDt = raid.paused ? 0 : dt;
-    syncLayout(false);
     const tm = !!(Input.state && Input.state.touch);
     if (tm !== touchCls) { touchCls = tm; root.classList.toggle('touch', tm); }
+    syncLayout(false);
     if (!cvW) onResize(null);
     slowT -= dt;
     const slow = slowT <= 0;
@@ -1375,7 +1584,10 @@ export const HUD = {
   toast(msg, kind) {
     if (!E.toasts || !msg) return;
     const k = kind || 'info';
-    addLine(toasts, E.toasts, TOAST_MAX, String(msg), k, k === 'bad' ? TOAST_LIFE + 1 : TOAST_LIFE, null);
+    const t = String(msg);
+    // long lines (first-raid coaching) stay up long enough to read
+    const life = clamp(1.2 + t.length * 0.085, TOAST_LIFE, 6) + (k === 'bad' ? 1 : 0);
+    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, null);
   },
 
   /** Open / close the full-screen map. */

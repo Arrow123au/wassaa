@@ -4,19 +4,28 @@
 //
 //   Render.init(canvas)          once at boot. Also watches the canvas with a ResizeObserver.
 //   Render.resize()              window / orientation / visualViewport changes (main calls it; cheap when unchanged)
-//   Render.setQuality(q)         'low' | 'med' | 'high' → DPR cap 1 / 1.5 / 2, fog buffer ¼ / ½ / ½ res, wisp count
+//   Render.setQuality(q)         'low' | 'med' | 'high' → DPR cap 1 / 1.5 / 2, fog buffer ¼ / ½ / ½ res, wisp count.
+//                                The user's setting is the upper bound: a frame-pacing watchdog steps the effective
+//                                quality down (high → med → low → 'min' = low at ¾ CSS px) when frames keep missing
+//                                vsync, never back up by itself; a different setting resets it. Render.quality()
+//                                returns the effective level; a step emits 'render_quality' { q, auto, slow } and
+//                                sets FX's quality to match.
 //   Render.begin(raid)           new raid: reset camera, chunk cache, fog state
 //   Render.invalidateStatic()    map tiles changed (vault door) → repaint only the touched chunks; called without a
 //                                tile change (tab came back: iOS may purge canvas memory) → repaint everything
 //   Render.draw(raid, dt)        one frame; writes raid.cam = { x, y, zoom, vw, vh } (CSS px) before anything else
 //   Render.end()                 free the chunk canvases (shrunk to 1×1)
-//   Render.stats                 { ms: smoothed CPU ms of draw(), dpr, fps }
+//   Render.stats                 live { ms: smoothed CPU ms of draw(), dpr, fps, q, qUser, autoDown, slow, chunks,
+//                                slots, slotCap, chunkPx, chunkMB, repaints, … }; Render.stats() → a plain copy
 //
 // Frame order (SPEC §9): camera → static chunks (integer device-pixel blits) → water ripples → FX.drawGround →
 // extracts / switches → loot piles → containers → corpses → actors → FX.drawAir → fog layer → light glow →
 // overlays (memory outlines, interaction highlight, aim laser, alert marks, extraction ring, crosshair).
 //
-// Fog layer: one buffer at ½ (¼ on 'low') of the device resolution, upscaled with smoothing (free blur):
+// Fog layer: one buffer at ½ (¼ on 'low') of the CSS resolution, shown as its own <canvas class="fog-cv"> right
+// above the game canvas (z 1) and upscaled by the browser's compositor (free blur, no full-screen blend on the main
+// thread; without a parent node it is drawn into the game canvas instead). Overlays drawn after it on the game canvas
+// therefore sit under the fog: remembered-container outlines get the fog thinned along their brackets.
 //   memory darkness (+ drifting wisps) → clip to the visibility polygon (vis.js) → pale haze at the edge of sight →
 //   destination-out: dimmed sight everywhere in the polygon, full sight in the 115° view cone (soft sprite rotated to
 //   p.face) and the peripheral circle → FX.lights punched out → faint veil wisps (+ white tide) on top.
@@ -26,6 +35,7 @@ import { FX } from './fx.js';
 import * as SP from './sprites.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
+import { emit } from '../core/events.js';
 
 /* ============================================================================================ constants */
 const T = TILE || 32;
@@ -45,8 +55,13 @@ const CONE_HALF = ((VISION && VISION.coneDeg) || 115) * 0.5 * DEG;
 const CONE_SOFT = 7 * DEG;
 const PERI = (VISION && VISION.peripheral) || 90;
 const EXTRACT_TIME = (RAID && RAID.extractTime) || 7;
-const SLOW_MS = 12, SLOW_SECONDS = 2;   // adaptive DPR: CPU ms of draw() above this for this long → step down
-const DPR_STEPS = [2, 1.5, 1];
+// Automatic quality ladder (one way): when frames keep missing the display's refresh, step down one rung
+// (high → med → low → 'min' = low at ¾ CSS-px resolution). Never steps back up by itself, so it cannot flip back
+// and forth; the user's setting is the upper bound and choosing a different setting resets the ladder.
+const AQ_WINDOW = 2.5;                  // s of play per verdict
+const AQ_MIN_FRAMES = 40;
+const AQ_SLOW_FRAC = 0.25;              // > this share of slow frames in two windows in a row → step down
+const AQ_WARMUP = 2.5;                  // s ignored after raid start, resize, quality change, tab return
 const WIND_X = 9, WIND_Y = -3.5;        // px/s, same breeze direction as fx.js smoke
 const PAR_B = 1.14;                     // parallax of the veil wisps (fog above the ground)
 const WISP_SPRITES = 3;
@@ -55,10 +70,12 @@ const DIM_CUT = 0.5;                    // inside the polygon but outside the co
 const TIDE_STEPS = 16;
 
 const QUAL = {
-  low: { name: 'low', dpr: 1, fog: 4, wA: 5, wB: 0 },
-  med: { name: 'med', dpr: 1.5, fog: 2, wA: 9, wB: 3 },
-  high: { name: 'high', dpr: 2, fog: 2, wA: 12, wB: 5 },
+  min: { name: 'min', fx: 'low', rank: 0, dpr: 0.75, fog: 4, wA: 4, wB: 0 },   // auto ladder only
+  low: { name: 'low', fx: 'low', rank: 1, dpr: 1, fog: 4, wA: 5, wB: 0 },
+  med: { name: 'med', fx: 'med', rank: 2, dpr: 1.5, fog: 2, wA: 9, wB: 3 },
+  high: { name: 'high', fx: 'high', rank: 3, dpr: 2, fog: 2, wA: 12, wB: 5 },
 };
+const LADDER = [QUAL.min, QUAL.low, QUAL.med, QUAL.high];
 
 const BONE = '#e8e4d8', MIST = '#9fb3ab', RED = '#ff4d3a', INK = '#0a100f', VOID = '#18221f', BASE_FLOOR = '#141c1a';
 const TIDE_VEIL = '#c4cfc9';
@@ -89,11 +106,18 @@ let cssW = 0, cssH = 0, W = 0, H = 0;
 let dpr = 1;            // device px per CSS px
 let S = 1;              // device px per world px (zoom × dpr, quantised so chunk sizes are integers)
 let zoom = 1;           // CSS px per world px
-let qual = QUAL.med, adaptCap = 2, slowT = 0, coolT = 0;
+let qual = QUAL.med;     // effective quality = min(user setting, auto rung)
+let userQ = QUAL.med, autoRank = 3;
+let aqWarm = AQ_WARMUP, aqT = 0, aqN = 0, aqSlow = 0, aqStrikes = 0;
+let aqFloor = 1e9, aqFast = 0, aqFastMin = 1e9;   // display frame period (ms): boot probe, lowered by play frames
 let needResize = true;
 
 // fog buffer
 let F = null, fctx = null, fw = 0, fh = 0, fogDiv = 2;
+// The fog buffer is shown as its own <canvas> over the game canvas (z 1, under the HUD cue layer), upscaled by the
+// browser's compositor: no full-screen bilinear blend pass on the main thread. Without a parent node (or with
+// debug.fogLayer = false) it is composited into the game canvas as before.
+let fogLayer = false, fogShown = false, fogCssW = -1, fogCssH = -1;
 
 // camera (world px) and the integer device translation of the world origin
 let camX = 0, camY = 0, ancX = 0, ancY = 0, lookX = 0, lookY = 0, camSnap = true;
@@ -132,8 +156,17 @@ const glowCache = new Map();
 
 // timing
 let lastT = 0, frameDt = 0;
-const stats = { ms: 0, dpr: 1, fps: 0, chunks: 0, slots: 0, painted: 0, repaints: 0, poly: 0 };
-const debug = { fog: true, wisps: true, adapt: true };
+// Render.stats: a live object (main reads Render.stats.ms) that is also callable: Render.stats() → plain snapshot.
+const stats = Object.assign(function snapshot() { return Object.assign({}, stats); }, {
+  ms: 0, dpr: 1, fps: 0, q: 'med', qUser: 'med', autoDown: 0, slow: 0,
+  chunks: 0, slots: 0, slotCap: 0, chunkPx: 0, chunkMB: 0, painted: 0, repaints: 0, poly: 0,
+});
+const debug = {
+  fog: true, fogLayer: true, wisps: true, adapt: true, prof: false, dpr: 0,
+  /** dev: cached static chunk canvas (i, j) or null, and the current chunk geometry */
+  chunkAt: (i, j) => { const s = i >= 0 && j >= 0 && i < cCols && j < cRows ? cGrid[j * cCols + i] : null; return s && !s.dirty ? s.cv : null; },
+  view: () => ({ S, ox, oy, chunkD, chunkN, W, H, dpr, zoom }),
+};
 
 /* ============================================================================================ sprites */
 function makeCanvas(w, h) {
@@ -246,6 +279,34 @@ function glowFor(col) {
   return s;
 }
 
+/* ============================================================================================ fog layer */
+function attachFog() {
+  fogLayer = false; fogShown = false; fogCssW = -1; fogCssH = -1;
+  if (!F || !cv || !cv.parentNode || debug.fogLayer === false) return;
+  try {
+    const st = F.style;
+    st.position = 'absolute'; st.left = '0'; st.top = '0'; st.zIndex = '1';
+    st.pointerEvents = 'none'; st.display = 'none';
+    F.className = 'fog-cv';
+    F.setAttribute('aria-hidden', 'true');
+    if (F.parentNode !== cv.parentNode || F.previousSibling !== cv) cv.parentNode.insertBefore(F, cv.nextSibling);
+    fogLayer = true;
+  } catch (e) { fogLayer = false; }
+}
+function showFog(on) {
+  if (!fogLayer || fogShown === on || !F) return;
+  fogShown = on;
+  F.style.display = on ? 'block' : 'none';
+}
+/** dev: switch between the compositor layer and the in-canvas composite (debug.fogLayer). */
+function syncFogMode() {
+  const want = debug.fogLayer !== false && !!(F && cv && cv.parentNode);
+  if (want === fogLayer) return;
+  if (want) attachFog();
+  else { showFog(false); fogLayer = false; if (F) { F.style.width = ''; F.style.height = ''; } }
+  needResize = true;
+}
+
 /* ============================================================================================ sizing */
 function readSize() {
   if (!cv) return false;
@@ -254,10 +315,13 @@ function readSize() {
   if (!(w > 1 && h > 1)) return false;
   let dev = 1;
   try { dev = window.devicePixelRatio || 1; } catch (e) { dev = 1; }
-  const d = Math.max(1, Math.min(dev, qual.dpr, adaptCap));
+  const d = debug.dpr > 0 ? debug.dpr : qual.dpr < 1 ? qual.dpr : Math.max(1, Math.min(dev, qual.dpr));
   cssW = w; cssH = h; dpr = d;
   const nw = Math.max(1, Math.round(w * d)), nh = Math.max(1, Math.round(h * d));
-  if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; }
+  if (cv.width !== nw || cv.height !== nh) {
+    cv.width = nw; cv.height = nh;
+    aqReset(Math.max(aqWarm, AQ_WARMUP));   // repainting the chunks for the new size is not a slow device
+  }
   W = nw; H = nh;
 
   // zoom: the short side shows ~520 world px; S quantised so that a chunk is an integer number of device px
@@ -265,7 +329,7 @@ function readSize() {
   const s0 = z0 * d;
   let n = CHUNK_TILES;
   while (n > 4 && n * T * s0 > CHUNK_MAX_PX) n >>= 1;
-  const cd = Math.max(8, Math.round(n * T * s0));
+  const cd = Math.max(8, Math.round(n * T * s0 / 4) * 4);   // ×4: a 128 world px FX decal chunk is whole device px too
   if (n !== chunkN || cd !== chunkD) { chunkN = n; chunkD = cd; resetChunks(); }
   S = cd / (n * T);
   zoom = S / d;
@@ -276,6 +340,10 @@ function readSize() {
   const nfw = Math.max(1, Math.ceil(W / fogDiv)), nfh = Math.max(1, Math.ceil(H / fogDiv));
   if (F && (F.width !== nfw || F.height !== nfh)) { F.width = nfw; F.height = nfh; }
   fw = nfw; fh = nfh;
+  if (fogLayer) {
+    const fcw = fw * fogDiv / d, fch = fh * fogDiv / d;   // CSS px; ≥ the canvas (the screen clips the rest)
+    if (fcw !== fogCssW || fch !== fogCssH) { fogCssW = fcw; fogCssH = fch; F.style.width = fcw + 'px'; F.style.height = fch + 'px'; }
+  }
   stats.dpr = d;
   needResize = false;
   return true;
@@ -326,24 +394,41 @@ function syncVersion(map) {
   polyMap = null;
 }
 
+/** Chunk canvases are opaque (VOID beyond the map edge): opaque blits are plain copies, no blending. */
+function chunkCtx(c) {
+  let g = null;
+  try { g = c.getContext('2d', { alpha: false }); } catch (e) { g = null; }
+  return g || c.getContext('2d');
+}
+
+let ki0 = 0, ki1 = -1, kj0 = 0, kj1 = -1;   // chunk rect kept warm this frame: the visible chunks + one ring
+function inKeep(ci) {
+  const i = ci % cCols, j = (ci / cCols) | 0;
+  return i >= ki0 && i <= ki1 && j >= kj0 && j <= kj1;
+}
+
+/** Slot for chunk ci. LRU victim: never a chunk shown this frame, preferably one outside the visible + ring zone.
+ *  A prefetch (force = false) never evicts inside that zone, so a ring larger than the spare slots cannot thrash. */
 function getSlot(ci, cap, force) {
   const have = cGrid[ci];
   if (have) return have;
   let pick = null;
   if (slots.length < cap) {
     const c = makeCanvas(chunkD, chunkD);
-    pick = { cv: c, cx: c.getContext('2d'), ci: -1, dirty: true, used: 0 };
+    pick = { cv: c, cx: chunkCtx(c), ci: -1, dirty: true, used: 0 };
     slots.push(pick);
   } else {
+    let pOut = null, pIn = null;
     for (let k = 0; k < slots.length; k++) {
       const s = slots[k];
       if (s.used === frameNo) continue;
-      if (!pick || s.used < pick.used) pick = s;
+      if (s.ci >= 0 && inKeep(s.ci)) { if (!pIn || s.used < pIn.used) pIn = s; } else if (!pOut || s.used < pOut.used) pOut = s;
     }
-    if (!pick || (!force && pick.ci >= 0 && pick.used > frameNo - 90)) {
+    pick = pOut || (force ? pIn : null);
+    if (!pick) {
       if (!force) return null;
       const c = makeCanvas(chunkD, chunkD);
-      pick = { cv: c, cx: c.getContext('2d'), ci: -1, dirty: true, used: 0 };
+      pick = { cv: c, cx: chunkCtx(c), ci: -1, dirty: true, used: 0 };
       slots.push(pick);
     }
     if (pick.ci >= 0 && cGrid[pick.ci] === pick) cGrid[pick.ci] = null;
@@ -361,7 +446,8 @@ function paintSlot(s, map) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  g.clearRect(0, 0, chunkD, chunkD);
+  g.fillStyle = VOID;
+  g.fillRect(0, 0, chunkD, chunkD);
   g.fillStyle = BASE_FLOOR;
   g.fillRect(0, 0, Math.ceil(tw * T * S), Math.ceil(th * T * S));
   g.setTransform(S, 0, 0, S, -i * chunkD, -j * chunkD);
@@ -391,18 +477,18 @@ function drawStatic(map, t0) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  // outside the map
-  const mapR = ox + Math.round(map.w * T * S), mapB = oy + Math.round(map.h * T * S);
+  // one opaque fill of the whole canvas first: the browser then discards the previous frame instead of
+  // copying it (copy-on-write after the compositor's snapshot), and it is the VOID outside the map anyway
   g.fillStyle = VOID;
-  if (ox > 0) g.fillRect(0, 0, ox, H);
-  if (mapR < W) g.fillRect(Math.max(0, mapR), 0, W - Math.max(0, mapR), H);
-  if (oy > 0) g.fillRect(0, 0, W, oy);
-  if (mapB < H) g.fillRect(0, Math.max(0, mapB), W, H - Math.max(0, mapB));
+  g.fillRect(0, 0, W, H);
   if (!cCols) return;
   const i0 = Math.max(0, Math.floor(-ox / chunkD)), i1 = Math.min(cCols - 1, Math.floor((W - 1 - ox) / chunkD));
   const j0 = Math.max(0, Math.floor(-oy / chunkD)), j1 = Math.min(cRows - 1, Math.floor((H - 1 - oy) / chunkD));
   if (i1 < i0 || j1 < j0) return;
-  const cap = Math.max(LRU_MIN, (i1 - i0 + 1) * (j1 - j0 + 1) + 6);
+  // cache size from the most chunks this canvas can ever show (+6 ring), not from this frame's count: a camera
+  // swinging over a chunk edge (aim look-ahead) must not trim and repaint the same chunks over and over
+  const cap = Math.max(LRU_MIN, (Math.ceil(W / chunkD) + 1) * (Math.ceil(H / chunkD) + 1) + 6);
+  ki0 = i0 - 1; ki1 = i1 + 1; kj0 = j0 - 1; kj1 = j1 + 1;
   let shown = 0;
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
@@ -435,7 +521,8 @@ function drawStatic(map, t0) {
     }
   }
   trimSlots(cap);
-  stats.slots = slots.length;
+  stats.slots = slots.length; stats.slotCap = cap; stats.chunkPx = chunkD;
+  stats.chunkMB = Math.round(slots.length * chunkD * chunkD * 4 / 104857.6) / 10;
 }
 
 /* ============================================================================================ visibility */
@@ -589,6 +676,42 @@ function tideK(raid) {
   return 0;
 }
 
+function punchMemory(raid, f, fs, fx, fy) {
+  const cs = raid.containers;
+  if (!cs || !cs.length) return;
+  // the outlines themselves are drawn crisp on the game canvas (drawMemory); here the fog over them is thinned
+  // along the same corner brackets (≥ 1.6 fog px wide) so they read through the darkness as before
+  f.setTransform(fs, 0, 0, fs, fx, fy);
+  f.globalCompositeOperation = 'destination-out';
+  f.lineWidth = Math.max(4.5, 1.6 / fs);
+  f.lineCap = 'round'; f.lineJoin = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    let any = false;
+    f.beginPath();
+    for (let k = 0; k < cs.length; k++) {
+      if (!seenC[k] || visC[k]) continue;
+      const c = cs[k];
+      if (!c || !inView(c.x, c.y, 24)) continue;
+      const empty = !!(c.searched && c.grid && c.grid.items && c.grid.items.length === 0);
+      if ((pass === 1) !== empty) continue;
+      bracketPath(f, c.x, c.y);
+      any = true;
+    }
+    if (any) { f.globalAlpha = pass ? 0.5 : 0.8; f.stroke(); }
+  }
+  f.globalCompositeOperation = 'source-over';
+  f.globalAlpha = 1;
+  f.lineCap = 'butt'; f.lineJoin = 'miter';
+}
+
+function bracketPath(g, cx, cy) {
+  const x0 = cx - 11, y0 = cy - 11, x1 = cx + 11, y1 = cy + 11, q = 5;
+  g.moveTo(x0, y0 + q); g.lineTo(x0, y0); g.lineTo(x0 + q, y0);
+  g.moveTo(x1 - q, y0); g.lineTo(x1, y0); g.lineTo(x1, y0 + q);
+  g.moveTo(x1, y1 - q); g.lineTo(x1, y1); g.lineTo(x1 - q, y1);
+  g.moveTo(x0 + q, y1); g.lineTo(x0, y1); g.lineTo(x0, y1 - q);
+}
+
 function drawFog(raid, p, R, t) {
   const f = fctx;
   if (!f || !SPR || fw < 2) return;
@@ -658,6 +781,9 @@ function drawFog(raid, p, R, t) {
     f.globalAlpha = 1;
   }
 
+  // remembered containers: with the fog as its own layer their outlines (game canvas) sit under it → thin it there
+  if (fogLayer) punchMemory(raid, f, fs, fx, fy);
+
   // veil: faint wisps over everything (parallax), the white tide whitening it all
   drawWisps(f, 1, fs, fx, fy, t, 1 + tk * 2.4);
   if (tk > 0.001) {
@@ -668,13 +794,17 @@ function drawFog(raid, p, R, t) {
     f.globalAlpha = 1;
   }
 
-  // composite (bilinear upscale = soft edges for free)
+  if (debug.prof) profMark(profT, 7, f);
+  // composite (bilinear upscale = soft edges for free): by the compositor (fog layer) or into the game canvas
   const g = ctx;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  g.imageSmoothingEnabled = true;
-  g.drawImage(F, 0, 0, fw, fh, 0, 0, fw * fogDiv, fh * fogDiv);
+  if (fogLayer) showFog(true);
+  else {
+    g.imageSmoothingEnabled = true;
+    g.drawImage(F, 0, 0, fw, fh, 0, 0, fw * fogDiv, fh * fogDiv);
+  }
 
   // warm additive glow of the same lights
   if (anyL) {
@@ -704,7 +834,10 @@ function drawWorld(raid, map, p, t, R) {
     const x0 = Math.max(vx0, p.x - R), y0 = Math.max(vy0, p.y - R), x1 = Math.min(vx1, p.x + R), y1 = Math.min(vy1, p.y + R);
     if (x1 > x0 && y1 > y0) { try { SP.drawWater(g, x0, y0, x1, y1, t, map); } catch (e) { /* visual only */ } }
   }
+  const pf = debug.prof ? profT : null;
+  if (pf) profMark(pf, 4);
   try { FX.drawGround(g); } catch (e) { /* visual only */ }
+  if (pf) profMark(pf, 5);
   g.setTransform(S, 0, 0, S, ox, oy);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
@@ -777,6 +910,7 @@ function drawWorld(raid, map, p, t, R) {
     g.beginPath(); g.arc(a.x, a.y, (a.r || 12) + 4 + a.hurtT * 60, 0, TAU); g.stroke();
   }
   g.globalAlpha = 1;
+  if (pf) profMark(pf, 6);
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
 }
 
@@ -796,14 +930,11 @@ function drawMemory(raid) {
       if (!c || !inView(c.x, c.y, 20)) continue;
       const empty = !!(c.searched && c.grid && c.grid.items && c.grid.items.length === 0);
       if ((pass === 1) !== empty) continue;
-      const x0 = c.x - 11, y0 = c.y - 11, x1 = c.x + 11, y1 = c.y + 11, q = 5;
-      g.moveTo(x0, y0 + q); g.lineTo(x0, y0); g.lineTo(x0 + q, y0);
-      g.moveTo(x1 - q, y0); g.lineTo(x1, y0); g.lineTo(x1, y0 + q);
-      g.moveTo(x1, y1 - q); g.lineTo(x1, y1); g.lineTo(x1 - q, y1);
-      g.moveTo(x0 + q, y1); g.lineTo(x0, y1); g.lineTo(x0, y1 - q);
+      bracketPath(g, c.x, c.y);
       any = true;
     }
-    if (any) { g.globalAlpha = pass ? 0.16 : 0.42; g.stroke(); }
+    // under the fog layer (thinned along the brackets) a little stronger, so they read as before
+    if (any) { g.globalAlpha = fogLayer ? (pass ? 0.3 : 0.62) : (pass ? 0.16 : 0.42); g.stroke(); }
   }
   g.globalAlpha = 1;
 }
@@ -981,6 +1112,7 @@ function drawOverlays(raid, map, p, t) {
 
 /* ============================================================================================ frame */
 function blank() {
+  showFog(false);
   if (!ctx || !cv) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
@@ -989,18 +1121,87 @@ function blank() {
   ctx.fillRect(0, 0, cv.width, cv.height);
 }
 
-function adapt(fd) {
-  if (!debug.adapt || !(fd > 0) || fd > 0.5) return;
-  if (coolT > 0) { coolT -= fd; return; }
-  if (stats.ms > SLOW_MS) slowT += fd;
-  else slowT = Math.max(0, slowT - fd);
-  if (slowT >= SLOW_SECONDS && dpr > 1) {
-    let next = 1;
-    for (let k = 0; k < DPR_STEPS.length; k++) if (DPR_STEPS[k] < dpr - 0.01) { next = DPR_STEPS[k]; break; }
-    adaptCap = next;
-    slowT = 0; coolT = 2;
-    needResize = true;
+/** ~0.6 s of bare rAF callbacks at boot: the display's frame period while nothing heavy runs. */
+function probeRefresh() {
+  if (typeof requestAnimationFrame !== 'function') return;
+  let last = 0;
+  const iv = [];
+  const tick = (now) => {
+    if (last > 0 && now - last >= 6) iv.push(now - last);
+    last = now;
+    if (iv.length < 40) { requestAnimationFrame(tick); return; }
+    iv.sort((a, b) => a - b);
+    const d = iv[10];                       // 25th percentile: robust to a stray short or long interval
+    if (d < aqFloor) aqFloor = d;
+  };
+  try { requestAnimationFrame(tick); } catch (e) { /* no rAF */ }
+}
+
+/** Effective quality for a user setting and the auto rung. */
+function pickQual() {
+  const r = Math.min(userQ.rank, autoRank);
+  return LADDER[r < 0 ? 0 : r];
+}
+function applyQual(nq) {
+  if (nq === qual) return false;
+  const fxChange = nq.fx !== qual.fx;
+  qual = nq;
+  stats.q = nq.name;
+  wispsReady = false;
+  needResize = true;
+  if (cv) readSize();
+  if (fxChange) { try { if (typeof FX.setQuality === 'function') FX.setQuality(nq.fx); } catch (e) { /* visual only */ } }
+  return true;
+}
+function aqReset(warm) {
+  aqWarm = warm; aqT = 0; aqN = 0; aqSlow = 0; aqFast = 0; aqFastMin = 1e9;
+  if (warm > 0) aqStrikes = 0;
+}
+/**
+ * Frame-pacing watchdog. A frame is slow when its interval exceeds 1.4× the display's frame period (and 20 ms,
+ * so a 120 Hz screen running at 60 is fine). The period comes from a short rAF probe at boot on the idle title
+ * screen (lowered later if ≥ 5 faster frames show up in a window), so a display capped at 30 Hz (iOS Low Power
+ * Mode) is not mistaken for a slow renderer, and a renderer too slow to ever make 60 Hz still is.
+ * @param {number} fd seconds since the previous draw() (hitch detection)
+ * @param {number} sdt this frame's dt from main (rAF timestamps)  @param {boolean} live raid playing, not paused
+ */
+function adapt(fd, sdt, live) {
+  if (!debug.adapt || !(fd > 0)) return;
+  if (fd > 0.25) { aqReset(Math.max(aqWarm, 1)); return; }   // hitch / tab return
+  if (!live || !(sdt > 0)) return;                            // paused
+  // sdt: main's frame step from rAF timestamps (vsync-aligned; the moment draw() runs jitters within the frame)
+  const ms = sdt * 1000;
+  if (aqWarm > 0) { aqWarm -= sdt; return; }
+  aqT += sdt; aqN++;
+  if (ms >= 6 && ms < aqFloor * 0.9) { aqFast++; if (ms < aqFastMin) aqFastMin = ms; }
+  if (ms > Math.max(20, (aqFloor < 1e8 ? aqFloor : 16.7) * 1.4)) aqSlow++;
+  if (aqT < AQ_WINDOW || aqN < AQ_MIN_FRAMES) return;
+  if (aqFast >= 5) aqFloor = aqFastMin;    // the display runs faster than measured so far (or the probe missed it)
+  const frac = aqSlow / aqN;
+  stats.slow = +frac.toFixed(2);
+  aqStrikes = frac > AQ_SLOW_FRAC ? aqStrikes + 1 : 0;
+  // stepped down: keep FX on the matching level (main re-applies the user's FX setting with the settings)
+  if (autoRank < userQ.rank && aqT > 0) {
+    try { const fs = FX.stats(); if (fs && fs.quality !== qual.fx) FX.setQuality(qual.fx); } catch (e) { /* visual only */ }
   }
+  if (aqStrikes >= 2 && qual.rank > 0) {
+    autoRank = qual.rank - 1;
+    stats.autoDown++;
+    applyQual(pickQual());
+    try { emit('render_quality', { q: qual.name, auto: true, slow: frac }); } catch (e) { /* no listeners */ }
+    aqReset(AQ_WARMUP);
+  } else aqReset(0);
+}
+
+const PROF_N = ['static', 'world', 'fog', 'over', 'water', 'ground', 'ents', 'fogbuf'];
+const profT = { t: 0, ms: new Float64Array(PROF_N.length) };
+function profMark(pf, k, g) {
+  if (!pf) return;
+  try { (g || ctx).getImageData(0, 0, 1, 1); } catch (e) { /* dev only */ }
+  const now = performance.now();
+  if (k >= 0) pf.ms[k] = pf.ms[k] * 0.95 + (now - pf.t) * 0.05;
+  pf.t = now;
+  if (k === 3) { const o = {}; for (let i = 0; i < PROF_N.length; i++) o[PROF_N[i]] = +pf.ms[i].toFixed(2); stats.prof = o; }
 }
 
 function frame(raid, dt, t0) {
@@ -1013,12 +1214,19 @@ function frame(raid, dt, t0) {
   const R = (raid.cond && raid.cond.visRange) || 560;
   updatePoly(map, p.x, p.y, R);
   const t = typeof raid.t === 'number' ? raid.t : 0;
+  const pf = debug.prof ? profT : null;   // dev: flush the canvas after each pass to time its raster
+  if (pf) profMark(pf, -1);
   drawStatic(map, t0);
+  if (pf) profMark(pf, 0);
   drawWorld(raid, map, p, t, R);
+  if (pf) profMark(pf, 1);
   if (!wispsReady || wispHeavy !== (raid.cond && raid.cond.fog === 'heavy')) initWisps(raid);
   updateWisps(dt);
   if (debug.fog) drawFog(raid, p, R, t);
+  else showFog(false);
+  if (pf) profMark(pf, 2);
   drawOverlays(raid, map, p, t);
+  if (pf) profMark(pf, 3);
   stats.painted = paints;
 }
 
@@ -1042,7 +1250,9 @@ export const Render = {
     try { ctx = cv.getContext('2d', { alpha: false }); } catch (e) { ctx = null; }
     if (!ctx) { try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; } }
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
+    attachFog();
     buildSprites();
+    probeRefresh();
     try {
       if (typeof ResizeObserver !== 'undefined' && !ro) { ro = new ResizeObserver(() => { needResize = true; readSize(); }); ro.observe(cv); }
     } catch (e) { ro = null; }
@@ -1056,18 +1266,21 @@ export const Render = {
   },
 
   /**
-   * Graphics quality from profile.settings.quality. Resets the adaptive DPR step-down when it changes.
+   * Graphics quality from profile.settings.quality: the upper bound of the effective quality. Calling it again
+   * with the same value keeps an automatic step-down; a different value resets it. When the watchdog steps down
+   * it also sets FX's quality and emits 'render_quality' { q, auto: true }.
    * @param {'low'|'med'|'high'} q
    */
   setQuality(q) {
-    const nq = QUAL[q] || QUAL.med;
-    if (nq === qual) return;
-    qual = nq;
-    adaptCap = 2; slowT = 0; coolT = 0;
-    wispsReady = false;
-    needResize = true;
-    if (cv) readSize();
+    const nq = q === 'low' || q === 'med' || q === 'high' ? QUAL[q] : QUAL.med;
+    if (nq !== userQ) { userQ = nq; autoRank = 3; aqReset(AQ_WARMUP); }   // a new setting resets the auto ladder
+    stats.qUser = userQ.name;
+    applyQual(pickQual());
+    stats.q = qual.name;
   },
+
+  /** Effective quality now ('high'|'med'|'low'|'min'): the user's setting, lowered by the frame-pacing watchdog. */
+  quality() { return qual.name; },
 
   /**
    * Start rendering a new raid: reset the camera onto the player, the chunk cache, memory and fog state.
@@ -1084,7 +1297,7 @@ export const Render = {
     const nC = raid && raid.containers ? raid.containers.length : 0;
     seenC = new Uint8Array(nC); visC = new Uint8Array(nC);
     markS.fill(0);
-    slowT = 0;
+    aqReset(AQ_WARMUP);
     stats.repaints = 0;
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
     if (cv) readSize();
@@ -1121,6 +1334,7 @@ export const Render = {
     if (!ctx) return;
     if (!raid || !raid.player || !raid.map) { blank(); return; }
     if (raid !== curRaid) this.begin(raid);
+    if ((debug.fogLayer !== false) !== fogLayer) syncFogMode();
     if (needResize || W < 2) readSize();
     if (W < 2 || H < 2) return;
     dt = dt > 0 ? (dt > 0.1 ? 0.1 : dt) : 0;
@@ -1132,7 +1346,7 @@ export const Render = {
       ctx.globalCompositeOperation = 'source-over';
       const ms = performance.now() - t0;
       stats.ms = stats.ms > 0 ? stats.ms * 0.9 + ms * 0.1 : ms;
-      adapt(frameDt);
+      adapt(frameDt, dt, raid.state === 'play');
     }
   },
 

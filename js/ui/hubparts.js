@@ -267,7 +267,15 @@ export function miniGrid(grid, cls = '') {
   return h + '</div>';
 }
 
-function tipsHTML() {
+// 「はじめての出撃」 tips: offered during the first few raids; open by default only before the first raid.
+// The player's own open/closed choice is remembered (localStorage, best effort).
+const TIPS_KEY = 'fogline.dpTips';
+const TIPS_RAIDS = 5;
+let tipsPref = loadTipsPref();          // null = automatic
+function loadTipsPref() { try { const v = localStorage.getItem(TIPS_KEY); return v === 'open' ? true : v === 'closed' ? false : null; } catch (e) { return null; } }
+function saveTipsPref(open) { tipsPref = open; try { localStorage.setItem(TIPS_KEY, open ? 'open' : 'closed'); } catch (e) { /* storage blocked */ } }
+
+function tipsHTML(open) {
   const ctl = isTouch()
     ? ['左で移動、右スティックを大きく倒すと射撃。', '左を軽く倒すと忍び足。']
     : ['WASDで移動、クリックで射撃。', 'Shiftで走り、Cで忍び足。'];
@@ -277,8 +285,10 @@ function tipsHTML() {
     ['倒れたら装備はすべて失う。', 'セーフポーチの中身だけは残る。'],
     ctl,
   ];
-  return '<section class="panel dp-tips"><header class="card-h"><h3>はじめての出撃</h3><span class="tag red">新人向け</span></header><ol>' +
-    tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b>' + esc(b) + '</span></li>').join('') + '</ol></section>';
+  return '<details class="panel dp-tips"' + (open ? ' open' : '') + '>' +
+    '<summary class="dp-tips-h" data-act="tips"><h3>はじめての出撃</h3><span class="tag red">新人向け</span>' +
+    '<span class="dp-tips-tg"><span class="t-closed">コツを見る</span><span class="t-open">たたむ</span>' + svg('chevron') + '</span></summary><ol>' +
+    tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b>' + esc(b) + '</span></li>').join('') + '</ol></details>';
 }
 
 function mapCardHTML() {
@@ -294,7 +304,7 @@ function mapCardHTML() {
     ((z.tier || 1) >= 3 ? '<em>危険</em>' : '') + '</span>').join('');
   return '<section class="panel dp-map">' +
     '<header class="dp-map-h"><h3 class="dp-map-name">' + esc(m.name || '') + '</h3><span class="dp-map-en">' + esc(m.nameEn || '') + '</span>' +
-    '<span class="dp-chips"><span class="chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="chip">' + svg('fog') + '霧はランダム</span></span></header>' +
+    '<span class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧はランダム</span></span></header>' +
     '<div class="dp-map-body">' + (url ? '<div class="dp-mapimg"><img src="' + url + '" alt="' + esc(m.name || '') + 'の地図" draggable="false"></div>' : '') +
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
     '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
@@ -311,17 +321,18 @@ const Deploy = {
     const warn = safe(() => deployWarning(p), '') || '';
     const tot = loadoutTotals(lo);
     const kit = safe(() => canClaimFreeKit(p), false);
-    const newbie = !(p.stats && p.stats.raids > 0);
+    const raids = (p.stats && p.stats.raids) || 0;
+    const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
-        '<div class="dp-left scroll" data-sk="dp-l">' + (newbie ? tipsHTML() : '') +
+        '<div class="dp-left scroll" data-sk="dp-l">' +
           '<section class="panel dp-lo"><header class="card-h"><h3>持ち込む装備</h3><button class="btn small ghost" type="button" data-act="gostash">装備を変更' + svg('chevron') + '</button></header>' +
           '<div class="lo-list">' + SLOTS.map((k) => slotRow(lo, k)).join('') + '</div>' +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>死んでも残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span>重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg</span></footer>' +
           '</section></div>' +
-        '<div class="dp-right scroll" data-sk="dp-r">' + mapCardHTML() + '</div>' +
+        '<div class="dp-right scroll" data-sk="dp-r">' + tips + mapCardHTML() + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れます</b><span>拳銃・9mm弾・包帯。武器がないときだけ。</span></div>' +
@@ -332,9 +343,18 @@ const Deploy = {
     '</div>';
     setHTML(el, html);
   },
-  click(act, btn, ctx) {
+  click(act, btn, ctx, e) {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
+    if (act === 'tips') {
+      const d = btn.closest('details');
+      if (!d) return;
+      if (e) e.preventDefault();          // toggle here so the choice can be remembered
+      d.open = !d.open;
+      saveTipsPref(d.open);
+      App.sfx('ui_click');
+      return;
+    }
     if (act === 'freekit') {
       const r = safe(() => claimFreeKit(p), { ok: false, msg: '' });
       if (r.ok) { App.sfx('ui_buy'); App.save(); App.toast(r.msg, 'good'); } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
@@ -742,6 +762,11 @@ let saveTimer = 0;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; App.save(); }, 400); }
 /** Write a pending settings save right away (dialog close). */
 export function flushSettingsSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; App.save(); } }
+// a change made just before the page is hidden or closed must not wait for the debounce
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSettingsSave(); });
+  window.addEventListener('pagehide', flushSettingsSave);
+}
 
 function setSetting(k, v) {
   const p = G.profile;

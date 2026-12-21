@@ -27,6 +27,7 @@ const $ = (id) => document.getElementById(id);
 
 let last = 0;
 let paused = false;        // pause menu open during a raid
+let hudHidden = false;
 let hidden = false;        // page hidden (tab switch, phone locked)
 let inputOn = false;       // last value passed to Input.enable
 let audioUnlocked = false;
@@ -81,7 +82,8 @@ function applySettings() {
   safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7 }), 'audio.volumes');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
-  safe(() => FX.setQuality(s.quality || 'med'), 'fx.quality');
+  // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)
+  safe(() => { const rq = Render.quality ? Render.quality() : (s.quality || 'med'); FX.setQuality(rq === 'min' ? 'low' : rq); }, 'fx.quality');
   FX.shakeScale = s.shake === false ? 0 : 1;
   if (fps.el) fps.el.hidden = !s.showFps && !G.dev;
   try { if (navigator.audioSession) navigator.audioSession.type = s.silentAudio ? 'playback' : 'auto'; } catch (e) { /* unsupported */ }
@@ -190,6 +192,7 @@ function onRaidEnd({ state, result }) {
   setTimeout(() => {
     safe(() => HUD.end(), 'hud.end');
     safe(() => Render.end(), 'render.end');
+    if (hudHidden) { hudHidden = false; const h = document.getElementById('hud'); if (h) h.style.visibility = ''; }
     G.raid = null;
     ending = false;
     paused = false;
@@ -280,7 +283,9 @@ function raidFrame(raid, dt) {
     for (let i = 0; i < n; i++) raid.update(sdt, Input);
   }
   safe(() => present(raid, simDt, paused), 'present');
-  if (safe(() => InvUI.isOpen())) safe(() => InvUI.update(raid, dt), 'invui.update');
+  const invOpen = !!safe(() => InvUI.isOpen());
+  if (invOpen !== hudHidden) { hudHidden = invOpen; const h = document.getElementById('hud'); if (h) h.style.visibility = invOpen ? 'hidden' : ''; }
+  if (invOpen) safe(() => InvUI.update(raid, dt), 'invui.update');
   safe(() => HUD.update(raid, dt), 'hud.update');
   safe(() => Coach.update(raid, dt), 'coach.update');
   safe(() => Render.draw(raid, simDt), 'render.draw');
@@ -356,6 +361,8 @@ function wireApp() {
 }
 
 function wireEvents() {
+  let qToast = false;
+  on('render_quality', (e) => { if (e && e.auto && G.raid && !qToast) { qToast = true; safe(() => HUD.toast('動作が重いため画質を自動で下げました', 'info'), 'toast'); } });
   on('raid_end', onRaidEnd);
   on('loot_open', () => { if (G.raid) safe(() => InvUI.openRaid(G.raid), 'invui.open'); });
   on('toast', ({ msg, kind }) => App.toast(msg, kind));

@@ -10,15 +10,19 @@
 //
 // Fairness: sight = range (never beyond the player's own sight range) ∧ view cone ∧ raid.los, so walls and fog
 // never leak; proximity (< 2 tiles) ignores facing but still needs LOS. Hearing reacts to the NOISE POSITION, never
-// to the live position. ≥ 0.5 s reaction before the first shot; spread (a.accMul) and an aim error both settle over
-// ~1.2 s of continuous sight and reset when sight is lost; fire discipline with bursts and pauses.
+// to the live position. ≥ 0.6 s reaction before the first shot; then the fire 'walks in': unsettled shots are aimed
+// beside the target (clean misses at first, tracers the player can read) and close in as the aim settles over
+// ~2–3.5 s of continuous sight (slower against moving targets and for one-/two-hit weapons, drained while the target
+// is out of sight); spread (a.accMul) tightens with it; extra spread at long range and against moving or sneaking
+// targets; short bursts with pauses. An immobile 100 HP player at 10 tiles survives ≈ 2.5–3 s after the '!'.
 // Budgets: perception at 8–12 Hz per AI (staggered by id, cached in between), ≤ 2 A* searches and ≤ 2 cover
 // searches per raid update across all AI (module-level queue keyed on raid.t), no per-frame allocations in the hot
 // path. Movement only through a.moveInput / a.faceTowards (positions are only written to un-stick in an emergency).
 import { findPath, smoothPath, lineWalkable } from '../world/path.js';
 import { emit } from '../core/events.js';
-import { TILE, NOISE } from '../config.js';
+import { TILE, NOISE, PLAYER } from '../config.js';
 import { angleDiff } from '../core/util.js';
+import { def } from '../game/itemutil.js';
 
 const T = TILE;
 const HT = T / 2;
@@ -31,9 +35,10 @@ const PATH_OPTS = { maxNodes: 3500, tile: T, snap: 3 };
 const REPATH2 = (2 * T) * (2 * T);     // goal moved more than 2 tiles → new path
 const DIRECT_MAX2 = (14 * T) * (14 * T);
 const ALERT_SUS = 0.35;                // meter level for '?'
+const WALK_CAP = 1.3;                  // walk-in offset cap (× the clean-miss band): early tracers pass close by
 // AI-vs-AI fights are slower to start and sloppier than fights with the player, so factions skirmish audibly
 // across the map instead of wiping each other out in the first minute (and the player stays the preferred target).
-const AVA_DETECT = 0.5, AVA_ERR = 1.7, AVA_REACT = 0.35;
+const AVA_DETECT = 0.5, AVA_ERR = 1.7, AVA_REACT = 0.35, AVA_SETTLE = 0.6;
 const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this close, when they attack, or on our turf
 const AVA_GRACE = 45;                  // s: no AI-vs-AI fights are started before this (spawn groups spread out first)
 
@@ -47,35 +52,39 @@ const COV_NONE = 0, COV_LOW = 1, COV_FULL = 2;
 /**
  * Behaviour parameters per AI kind. Angles in degrees, times in seconds, distances in tiles.
  * cone: view cone; range: × raid.cond.visRange; react: delay before the first shot after entering combat;
- * acc: settled a.accMul (spread multiplier, ×2.6 on acquisition); err0/err1: aim error amplitude (deg) unsettled /
- * settled; lead: fraction of target motion led; aimTurn/lookTurn: rad/s; speed: a.speedMul in action, patrol: extra
- * multiplier while patrolling/returning; leash: max distance from home when chasing/repositioning in combat;
+ * acc: settled a.accMul (spread multiplier); settleT: seconds of continuous sight of a still target until the aim is
+ * fully settled (× the weapon's lethality, see lethality()); walk: walk-in strength — unsettled fire is aimed
+ * beside the target and closes in as the aim settles (walk·(1−settle) ≥ 1 is a clean miss of a still target, so
+ * the first 1−1/walk of the settle time can never hit); err: small aim wander (deg); lead: fraction of target
+ * motion led; aimTurn/lookTurn: rad/s; speed: a.speedMul in action, patrol: extra multiplier while
+ * patrolling/returning; burst/burstGap: rounds per burst and pause after it (automatic weapons); semiGap: pause
+ * between aimed semi-automatic shots; leash: max distance from home when chasing/repositioning in combat;
  * invLeash: max distance from home for investigating/searching noises and sightings.
  */
 const KIND = {
   stray: {
-    cone: 90, range: 0.85, react: [0.7, 1.0], acc: 1.7, err0: 9, err1: 1.6, lead: 0.35, aimTurn: 3.3, lookTurn: 2.6,
-    speed: 0.92, patrol: 0.74, burst: [3, 5], burstGap: [0.45, 0.95], semiGap: [0.42, 0.7], leash: 34, invLeash: 40, fast: 'sprint',
+    cone: 90, range: 0.85, react: [0.75, 1.05], acc: 1.6, settleT: 2.6, walk: 2.6, err: 1.4, lead: 0.35, aimTurn: 3.3, lookTurn: 2.6,
+    speed: 0.92, patrol: 0.74, burst: [2, 4], burstGap: [0.55, 1.1], semiGap: [0.5, 0.85], leash: 34, invLeash: 40, fast: 'sprint',
     flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55,
   },
   warden: {
-    cone: 100, range: 1, react: [0.5, 0.7], acc: 1.15, err0: 7, err1: 0.8, lead: 0.7, aimTurn: 4.6, lookTurn: 2.2,
-    speed: 0.95, patrol: 0.7, burst: [3, 6], burstGap: [0.35, 0.85], semiGap: [0.35, 0.65], leash: 16, invLeash: 26, fast: 'walk',
+    cone: 100, range: 1, react: [0.6, 0.85], acc: 1.25, settleT: 2.4, walk: 2.5, err: 0.8, lead: 0.7, aimTurn: 4.6, lookTurn: 2.2,
+    speed: 0.95, patrol: 0.7, burst: [2, 4], burstGap: [0.45, 0.9], semiGap: [0.4, 0.7], leash: 16, invLeash: 26, fast: 'walk',
     flee: 0, coverP: 1, flank: true, lostMax: 2.2, farShot: 1,
   },
   guard: {
-    cone: 100, range: 1, react: [0.5, 0.7], acc: 1.2, err0: 7, err1: 0.8, lead: 0.7, aimTurn: 4.4, lookTurn: 2.2,
-    speed: 0.95, patrol: 0.8, burst: [3, 6], burstGap: [0.35, 0.85], semiGap: [0.35, 0.65], leash: 9, invLeash: 10, fast: 'walk',
+    cone: 100, range: 1, react: [0.6, 0.85], acc: 1.3, settleT: 2.4, walk: 2.5, err: 0.8, lead: 0.7, aimTurn: 4.4, lookTurn: 2.2,
+    speed: 0.95, patrol: 0.8, burst: [2, 4], burstGap: [0.45, 0.9], semiGap: [0.4, 0.7], leash: 9, invLeash: 10, fast: 'walk',
     flee: 0, coverP: 1, flank: false, lostMax: 2.2, farShot: 1,
   },
   rival: {
-    cone: 90, range: 1, react: [0.55, 0.75], acc: 1.0, err0: 6.5, err1: 0.7, lead: 0.8, aimTurn: 5.0, lookTurn: 2.6,
-    speed: 1, patrol: 0.8, burst: [3, 6], burstGap: [0.35, 0.8], semiGap: [0.35, 0.6], leash: 1e4, invLeash: 1e4, fast: 'sprint',
+    cone: 90, range: 1, react: [0.6, 0.8], acc: 1.15, settleT: 2.3, walk: 2.4, err: 0.7, lead: 0.8, aimTurn: 5.0, lookTurn: 2.6,
+    speed: 1, patrol: 0.8, burst: [2, 5], burstGap: [0.4, 0.85], semiGap: [0.4, 0.65], leash: 1e4, invLeash: 1e4, fast: 'sprint',
     flee: 0, coverP: 1, flank: true, lostMax: 2.0, farShot: 0.6,
   },
   boss: {
-    cone: 100, range: 1, react: [0.6, 0.6], acc: 1.25, err0: 6.5, err1: 0.9, lead: 0.6, aimTurn: 3.6, lookTurn: 1.8,
-    speed: 0.8, patrol: 0.7, burst: [6, 10], burstGap: [0.5, 0.9], semiGap: [0.42, 0.7], leash: 11, invLeash: 13, fast: 'walk',
+    cone: 100, range: 1, react: [0.6, 0.75], acc: 1.05, settleT: 2.3, walk: 2.6, err: 0.7, lead: 0.6, aimTurn: 3.6, lookTurn: 1.8,
+    speed: 0.8, patrol: 0.7, burst: [3, 5], burstGap: [0.55, 0.95], semiGap: [0.45, 0.75], leash: 11, invLeash: 13, fast: 'walk',
     flee: 0, coverP: 0, flank: false, lostMax: 2.5, farShot: 1,
   },
 };
@@ -209,7 +218,7 @@ export function aiInit(raid, a, info) {
     if (lead && lead.brain) b.home = lead.brain.home;
   }
   if (kind === 'warden' && role !== 'sentry') b.pts = makeLoop(raid, S, a, b);
-  if (kind === 'rival') { b.leaveAt = raid.t + raid.rng.range(240, 360); b.rphase = 'roam'; }
+  if (kind === 'rival') { b.leaveAt = raid.t + raid.rng.range(225, 330); b.rphase = 'roam'; }
   if (role === 'sentry') b.postA = info.face != null ? info.face : a.face;
   if (info.face != null) a.face = a.aim = info.face;
 }
@@ -255,6 +264,7 @@ function makeBrain(raid, a, info, kind, role) {
     // navigation
     navState: NAV_IDLE, navGX: 0, navGY: 0, endX: 0, endY: 0, navCool: 0, path: null, pathN: 0, pi: 0, dbuf: [0, 0],
     queued: false, chkT: 0, chkX: a.x, chkY: a.y, stuckT: 0, stuckN: 0, unstickT: 0, usx: 0, usy: 0, moved: false,
+    nwX: a.x, nwY: a.y, nwT: 0, nwSeen: -1,
     tired: false,
     // patrol
     hasGoal: false, goalX: a.x, goalY: a.y, waitT: 0, lookA: a.face, lookT: 0, baseA: a.face, pts: null, ptI: 0,
@@ -264,7 +274,7 @@ function makeBrain(raid, a, info, kind, role) {
     ffT: 0, ffClear: true, covType: COV_NONE, covX: 0, covY: 0, peekX: 0, peekY: 0, covT: -99, cph: 0, cphT: 0,
     hiding: false, lowX: 0, lowY: 0, flank: false, flankDone: false, flankX: 0, flankY: 0, flankEnd: 0,
     strafeDir: 1, strafeT: 0, fleeX: 0, fleeY: 0, fledT: -99, advX: 0, advY: 0, retarget: false, engageT: 0,
-    blocked: false, blockT: 0, reposT: -99, aimOff: 0, unreach: false,
+    blocked: false, blockT: 0, reposT: -99, aimOff: 0, unreach: false, wiSide: 1, leth: 1, pel: 1, missBand: 0, brg: 0, unseenT: 0, shotT: 0,
     // investigate / search
     phase: 0, phaseEnd: 0, sweepN: 0, endT: 0, sx: 0, sy: 0,
     // rival
@@ -404,6 +414,7 @@ function perceive(raid, S, a, b) {
 function engageable(raid, a, b, o, d2) {
   if (o === a.lastAttacker && a.hurtT < 12) return true;
   if (raid.t < AVA_GRACE) return false;
+  if (b.kind === 'rival' && raid.t >= b.leaveAt) return o === b.tgt || d2 < 9 * T * T;   // leaving: no new fights
   if (d2 < AVA_RANGE2) return true;
   if (o === b.tgt) return true;
   const ob = o.brain;
@@ -586,9 +597,10 @@ function enterCombat(raid, a, b, tgt, hit) {
   if (hit) { ex = raid.rng.range(-0.8, 0.8) * T; ey = raid.rng.range(-0.8, 0.8) * T; }
   b.lkx = tgt.x + ex; b.lky = tgt.y + ey; b.lkT = raid.t; b.lvx = hit ? 0 : tgt.vx; b.lvy = hit ? 0 : tgt.vy;
   b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) + (tgt.kind === 'player' ? 0 : AVA_REACT);
-  b.settle = 0; b.lostT = 0; b.burstLeft = 0; b.pauseT = 0; b.aimErrT = 0; b.engageT = raid.t;
+  b.settle = 0; b.lostT = 0; b.unseenT = 0; b.burstLeft = 0; b.pauseT = 0; b.aimErrT = 0; b.engageT = raid.t; b.shotT = raid.t;
+  b.wiSide = raid.rng() < 0.5 ? -1 : 1; lethality(a, b);
   b.cs = CS_NONE; b.decT = 0; b.covType = COV_NONE; b.flank = false; b.flankDone = false; b.retarget = false;
-  a.accMul = b.P.acc * 2.6;
+  a.accMul = b.P.acc * 1.8;
   a.alert = 1;
   if (was !== 'combat') emit('alert', { a, level: 'combat' });
   shout(raid, a, b);
@@ -600,8 +612,8 @@ function retarget(raid, a, b, o) {
   b.tD = Math.sqrt(dist2(a.x, a.y, o.x, o.y));
   b.lkx = o.x; b.lky = o.y; b.lkT = raid.t; b.lvx = o.vx; b.lvy = o.vy;
   b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5));
-  b.settle = Math.min(b.settle, 0.2);
-  b.lostT = 0; b.decT = 0; b.burstLeft = 0; b.covType = COV_NONE;
+  b.settle = Math.min(b.settle, 0.35); b.wiSide = raid.rng() < 0.5 ? -1 : 1;   // new target: the fire walks in again
+  b.lostT = 0; b.unseenT = 0; b.decT = 0; b.burstLeft = 0; b.covType = COV_NONE; b.shotT = Math.max(b.shotT, raid.t - 6);
   if (b.cs === CS_FLANK) { b.cs = CS_NONE; b.flank = false; }
 }
 
@@ -873,13 +885,18 @@ function patrolBoss(raid, S, a, b, dt) {
   }
   if (!b.hasGoal) {
     const hx = Math.floor(b.home[0] / T), hy = Math.floor(b.home[1] / T);
-    if (!pickPoint(raid, S, a, b, hx - 4, hy - 4, 9, 9, 2)) { b.goalX = b.home[0]; b.goalY = b.home[1]; }
+    if (!pickPoint(raid, S, a, b, hx - 4, hy - 4, 9, 9, 2)) {
+      // cramped spot: try again shortly before falling back to the spawn point
+      if (++b.rivalFail < 4) { b.waitT = 0.5; return; }
+      b.goalX = b.home[0]; b.goalY = b.home[1];
+    }
+    b.rivalFail = 0;
     b.hasGoal = true; navReset(b);
   }
   const st = navTo(raid, S, a, b, b.goalX, b.goalY, 'walk', dt, 12);
   faceMove(a, b, dt);
   if (a.speed > 20) b.heading = Math.atan2(a.vy, a.vx);
-  if (st === NAV_DONE || st === NAV_FAIL) { b.hasGoal = false; b.waitT = raid.rng.range(6, 12); b.lookT = 0; b.baseA = a.face; }
+  if (st === NAV_DONE || st === NAV_FAIL) { b.hasGoal = false; b.waitT = st === NAV_FAIL ? raid.rng.range(0.5, 1.5) : raid.rng.range(5, 10); b.lookT = 0; b.baseA = a.face; }
 }
 
 /** Guards: keep formation slots around the boss (≈2–3 tiles), facing outward. */
@@ -902,10 +919,13 @@ function patrolGuard(raid, S, a, b, dt) {
   if (raid.t >= b.anchorT) {
     b.anchorT = raid.t + raid.rng.range(6, 9);
     const head = L.brain ? L.brain.heading : L.face, k = b.slot % SLOT_A.length;
-    for (let i = 0; i < 4; i++) {
-      const j = raid.rng.range(-0.8, 0.8), dd = raid.rng.range(-0.5, 1.0);
+    for (let i = 0; i < 12; i++) {
+      const j = raid.rng.range(-0.8, 0.8) * (i < 4 ? 1 : i < 8 ? 2 : 4), dd = raid.rng.range(-0.5, 1.0);
       const x = L.x + Math.cos(head + SLOT_A[k] + j) * (SLOT_D[k] + dd) * T, y = L.y + Math.sin(head + SLOT_A[k] + j) * (SLOT_D[k] + dd) * T;
-      if (dist2(x, y, a.x, a.y) > 1.3 * 1.3 * T * T) { b.slotJ = j; b.slotD = dd; break; }
+      // the spot guardSlot() will actually use (snapped, in the leader's sight) must be ≥ 1.3 tiles away
+      if (!snapReach(raid, S, a, x, y, 2) || dist2(SX, SY, a.x, a.y) < 1.3 * 1.3 * T * T || !raid.los(L.x, L.y, SX, SY)) continue;
+      b.slotJ = j; b.slotD = dd; b.goalX = SX; b.goalY = SY; navReset(b);
+      break;
     }
   }
 }
@@ -934,7 +954,7 @@ function becomeWarden(raid, S, a, b) {
   setState(raid, a, b, 'patrol');
 }
 
-/** Rivals: roam between (preferably high-tier) zones, rummage through containers, extract after 4–6 min. */
+/** Rivals: roam between (preferably high-tier) zones, rummage through containers, extract after ~4–5.5 min. */
 function patrolRival(raid, S, a, b, dt) {
   if (b.rphase !== 'extract' && b.rphase !== 'leaving' && raid.t >= b.leaveAt) { b.rphase = 'extract'; b.ex = null; b.hasGoal = false; navReset(b); }
   switch (b.rphase) {
@@ -1055,16 +1075,38 @@ function stCombat(raid, S, a, b, dt) {
     if (b.seen && !b.seen.dead) { retarget(raid, a, b, b.seen); tgt = b.tgt; }
     else { a.alert = 0.6; enterSearch(raid, a, b, b.lkx, b.lky); return; }
   }
-  // sight bookkeeping (b.tVis comes from the perception cache)
+  // sight bookkeeping (b.tVis comes from the perception cache) and aim settle: it grows with continuous sight of
+  // the target (slower against a moving target and for one-/two-hit weapons) and drains while the target is hidden
+  // (a brief break in sight costs nothing: the aim stays on the spot where the target vanished for a second)
+  let mv = 0;
+  lethality(a, b);
+  if (b.cs !== CS_COVER) b.hiding = false;     // left cover while hiding: lostT must run again
   if (b.tVis) {
-    b.lostT = 0;
-    b.settle = Math.min(1, b.settle + dt / 1.2);
+    b.lostT = 0; b.unseenT = 0;
+    mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
+    if (mv > 1.2) mv = 1.2;
+    // (the walk-in is a courtesy to the player: other AI are walked in on faster)
+    b.settle = Math.min(1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE)));
   } else {
     if (!b.hiding) b.lostT += dt;
-    b.settle = Math.max(0, b.settle - dt / 0.8);
+    b.unseenT += dt;
+    if (b.unseenT > 1) b.settle = Math.max(0, b.settle - dt * 0.45);
   }
-  a.accMul = P.acc * (1 + 1.6 * (1 - b.settle));
+  const u = 1 - b.settle;
+  let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv);         // unsettled / moving target: wider spread
+  if (b.tVis) {
+    if (tgt.sneaking) am *= 1.15;                                 // crouched: a smaller target
+    const far = (b.tD - 9 * T) / (14 * T);
+    if (far > 0) am *= 1 + 0.6 * (far < 1 ? far : 1);             // long range
+  }
+  a.accMul = am;
   if (b.reactT > 0) b.reactT -= dt;
+  // fights between AI that go nowhere (nobody can shoot: low cover, angles) are broken off, and a rival whose time
+  // is up breaks contact with other AI soon to head for the exit
+  if (tgt.kind !== 'player' && b.cs !== CS_FLEE && (raid.t - b.shotT > 12
+      || (b.kind === 'rival' && raid.t >= b.leaveAt && (b.unseenT > 1.2 || raid.t - b.engageT > 15)))) {
+    a.alert = 0.5; enterReturn(raid, a, b); return;
+  }
   if (b.lostT > P.lostMax && b.cs !== CS_FLEE) {
     // lost: sweep the last known position (extrapolated a little along its last motion)
     const ex = b.lkx + clampAbs(b.lvx * 0.7, 2.5 * T), ey = b.lky + clampAbs(b.lvy * 0.7, 2.5 * T);
@@ -1508,19 +1550,61 @@ function aim(raid, a, b, dt) {
     const fl = d / ((wd && wd.speed) || 1400) * P.lead;
     ax = tgt.x + tgt.vx * fl; ay = tgt.y + tgt.vy * fl;
   } else { ax = b.lkx; ay = b.lky; }
-  // aim error: a wandering offset whose amplitude shrinks as the aim settles
+  // small wandering aim error
   b.aimErrT -= dt;
   if (b.aimErrT <= 0) {
-    const u = 1 - b.settle;
-    const amp = (P.err0 * u * u + P.err1) * DEG * (tgt.kind === 'player' ? 1 : AVA_ERR);
+    const amp = P.err * DEG * (tgt.kind === 'player' ? 1 : AVA_ERR);
     b.aimErrTo = (raid.rng() * 2 - 1) * amp;
     b.aimErrT = raid.rng.range(0.25, 0.5);
   }
   b.aimErr += (b.aimErrTo - b.aimErr) * Math.min(1, dt * 6);
+  const dx = ax - a.x, dy = ay - a.y;
+  const brg = Math.atan2(dy, dx);
+  let want = brg + b.aimErr;
+  // walk-in: unsettled fire passes beside the target by wi × band (band = the target's angular radius + dispersion +
+  // wander), so wi ≥ 1 is a clean miss of a still target, and shoot() holds fire while the muzzle is still swinging
+  // across it. The offset is capped just outside the band (tracers whiz past); its side trails a moving target and
+  // only changes between bursts.
+  let wi = P.walk * (1 - b.settle);
+  b.missBand = 0;
+  if (wi > 0.01 && wd) {
+    if (wi > WALK_CAP) wi = WALK_CAP;
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (b.burstLeft <= 0 && b.tVis) {
+      const lat = (tgt.vy * dx - tgt.vx * dy) / d;     // target speed across the line of fire (+ = clockwise)
+      if (lat > 40) b.wiSide = -1; else if (lat < -40) b.wiSide = 1;
+    }
+    const hit = Math.atan2((tgt.r || 12) + 2, d) + dispersion(a, b, wd);
+    want += b.wiSide * wi * (hit + P.err * DEG);
+    if (wi >= 1) { b.missBand = hit; b.brg = brg; }
+  }
   // aiming while moving is not allowed to drag the body around too fast
-  const want = Math.atan2(ay - a.y, ax - a.x) + b.aimErr;
   a.faceTowards(want, dt, P.aimTurn);
+  a.aim = a.face;
   b.aimOff = Math.abs(angleDiff(a.face, want));
+}
+
+/** Half-width (rad) of this AI's current shot dispersion, as Actor.tryFire spreads bullets / shotgun pellets. */
+function dispersion(a, b, wd) {
+  let mf = a.speed / PLAYER.speed.walk;
+  if (mf > 1.4) mf = 1.4;
+  const s = ((wd.spread || 3) + (wd.moveSpread || 4) * mf + a.bloom) * a.accMul;
+  return (b.pel > 1 ? 0.7 * (wd.spread || 6) + 0.25 * s : 0.5 * s) * DEG;
+}
+
+/**
+ * Aim-time multiplier of the loaded weapon → b.leth (and pellet count → b.pel): rounds that kill in two hits (or one
+ * to the head: 7.62, slugs) walk in more slowly; light semi-automatics (aimed shots spaced out anyway) a bit faster.
+ */
+function lethality(a, b) {
+  const wd = a.weaponDef(), w = a.activeWeapon();
+  const am = w && w.ld && w.ld.a ? def(w.ld.a) : null;
+  b.pel = am && am.pellets > 1 ? am.pellets : 1;
+  if (!wd) { b.leth = 1; return; }
+  const dmg = (am && am.dmg ? am.dmg : 40) * (wd.dmgMul || 1);
+  let l = b.pel > 1 ? 1.05 : dmg > 44 ? Math.pow(dmg / 44, 0.9) : 1;
+  if (!wd.auto && dmg < 50) l *= 0.85;        // (not for rounds that kill with one head hit)
+  b.leth = l < 0.8 ? 0.8 : l > 1.6 ? 1.6 : l;
 }
 
 function shoot(raid, a, b, dt) {
@@ -1537,6 +1621,7 @@ function shoot(raid, a, b, dt) {
   }
   if (b.reactT > 0 || a.busy() || a.sprinting || b.pauseT > 0) return;
   if (b.aimOff > 0.12) return;
+  if (b.missBand > 0 && Math.abs(angleDiff(a.face, b.brg)) < b.missBand) return;   // early fire must not cross the target
   const d = Math.sqrt(dist2(a.x, a.y, tgt.x, tgt.y));
   if (d > maxRange(a, wd)) return;
   if (b.cs === CS_COVER && b.cph === 1) return;     // hiding
@@ -1556,11 +1641,11 @@ function shoot(raid, a, b, dt) {
   if (wd.auto) {
     if (b.burstLeft <= 0) b.burstLeft = raid.rng.int(P.burst[0], P.burst[1]);
     if (a.tryFire(raid)) {
-      b.burstLeft--;
+      b.burstLeft--; b.shotT = raid.t;
       if (b.burstLeft <= 0) b.pauseT = raid.rng.range(P.burstGap[0], P.burstGap[1]);
     }
   } else if (a.tryFire(raid)) {
-    b.burstLeft = 0;
+    b.burstLeft = 0; b.shotT = raid.t;
     b.pauseT = raid.rng.range(P.semiGap[0], P.semiGap[1]);
   }
   if (a.ammoInMag() === 0 && !a.busy()) a.startReload(raid);
@@ -1717,21 +1802,28 @@ function navTo(raid, S, a, b, gx, gy, mode, dt, arrive) {
   move(raid, a, b, dx / d, dy / d, dt, mode);
   // progress watchdog
   b.chkT += dt;
+  let stuck = false;
   if (b.chkT >= 0.5) {
     const m2 = dist2(a.x, a.y, b.chkX, b.chkY);
     if (m2 < 6 * 6) b.stuckT += b.chkT; else b.stuckT = 0;
     b.chkT = 0; b.chkX = a.x; b.chkY = a.y;
-    if (b.stuckT >= 1.5) {
-      b.stuckT = 0;
-      b.stuckN++;
-      AI_DEBUG.unsticks++;
-      if (b.stuckN >= 4) { b.navState = NAV_FAIL; b.navCool = raid.t + 0.6; return NAV_FAIL; }
-      let sx = -dy / d, sy = dx / d;
-      if (raid.rng() < 0.5) { sx = -sx; sy = -sy; }
-      if (!freeDir(raid, a, sx, sy, 20)) { sx = -sx; sy = -sy; }
-      if (!freeDir(raid, a, sx, sy, 20)) { sx = -dx / d; sy = -dy / d; }
-      b.usx = sx; b.usy = sy; b.unstickT = raid.rng.range(0.35, 0.6);
-    }
+    if (b.stuckT >= 1.5) stuck = true;
+  }
+  // long-window watchdog: two actors pushing head-on through a one-tile gap jostle by more than 6 px per check but
+  // never get anywhere; 3 s of following a path without leaving a one-tile circle counts double
+  if (raid.t - b.nwSeen > 0.25 || dist2(a.x, a.y, b.nwX, b.nwY) > T * T) { b.nwX = a.x; b.nwY = a.y; b.nwT = raid.t; }
+  b.nwSeen = raid.t;
+  if (raid.t - b.nwT > 3) { b.nwT = raid.t; b.stuckN++; stuck = true; }
+  if (stuck) {
+    b.stuckT = 0;
+    b.stuckN++;
+    AI_DEBUG.unsticks++;
+    if (b.stuckN >= 4) { b.navState = NAV_FAIL; b.navCool = raid.t + 0.6; return NAV_FAIL; }
+    let sx = -dy / d, sy = dx / d;
+    if (raid.rng() < 0.5) { sx = -sx; sy = -sy; }
+    if (!freeDir(raid, a, sx, sy, 20)) { sx = -sx; sy = -sy; }
+    if (!freeDir(raid, a, sx, sy, 20)) { sx = -dx / d; sy = -dy / d; }
+    b.usx = sx; b.usy = sy; b.unstickT = raid.rng.range(0.35, 0.6);
   }
   return NAV_GO;
 }

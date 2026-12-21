@@ -14,6 +14,13 @@
   --fd-r: 90px;
   --fd-w: 180px;
   --ex-y: 72%;
+  --ex-r: 46px;
+  --col-w: 380px;
+  --ln-w: 380px;
+  --tip-w: 380px;
+  --in-t: 60px;
+  --in-w: 400px;
+  --in-h: 300px;
   --sb: 0px;
   --pr-x: 200px;
   --pr-y: 200px;
@@ -37,6 +44,8 @@
 #hud .hud-tap { pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; }
 
 /* ------------------------------------------------------------------ cue canvas + full-screen tints */
+/* cue canvas + tints: sibling of #hud inside #scr-raid, below the touch layer (canvas 0 < this 3 < .tc-layer 5) */
+.hud-under { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .hud-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hud-vig { position: absolute; inset: 0; opacity: 0; pointer-events: none; will-change: opacity; }
 .hv-hp { background: radial-gradient(ellipse 78% 72% at 50% 50%, rgba(70, 6, 3, 0) 52%, rgba(86, 9, 5, .5) 80%, rgba(118, 12, 6, .86) 100%); }
@@ -122,11 +131,20 @@
 .ht-clock { display: flex; align-items: baseline; justify-content: center; height: 28px; text-shadow: var(--hud-sh); }
 .ht-time { font: 800 29px/1 var(--f-num); }
 .ht-clock.warn .ht-time { color: var(--red); }
-.ht-tide { display: none; align-items: baseline; gap: 7px; color: var(--red); }
+.ht-tide {
+  display: none;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 11px 2px;
+  border: 1px solid rgba(255, 77, 58, .7);
+  border-radius: 14px;
+  background: rgba(34, 6, 4, .82);
+  color: #ff6b58;
+}
 .ht-tide b { font: 400 22px/1 var(--f-head); }
 .ht-tide .num { font: 800 21px/1 var(--f-num); }
 .ht-clock.tide .ht-time { display: none; }
-.ht-clock.tide .ht-tide { display: inline-flex; animation: hud-blink 1.4s ease-in-out infinite; }
+.ht-clock.tide .ht-tide { display: inline-flex; animation: hud-tide 1.4s ease-in-out infinite; }
 .ht-guide {
   position: relative;
   display: flex;
@@ -166,7 +184,8 @@
   position: absolute;
   left: 50%;
   top: var(--col-top);
-  width: min(380px, calc(100% - 24px));
+  width: var(--col-w);
+  max-width: calc(100% - 24px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -175,6 +194,9 @@
 }
 .hud-toasts, .hud-feed { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
 .hud-toasts:empty, .hud-feed:empty { display: none; }
+.hud-col > .hud-toasts, .hud-col > .hud-feed { max-width: min(var(--ln-w), 100%); }
+/* the column can pass over the player in landscape: lighter backing keeps the world visible through it */
+.hud-col .ln { background: rgba(8, 13, 12, .66); box-shadow: none; }
 .ln {
   display: flex;
   align-items: center;
@@ -218,7 +240,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(380px, 100%);
+  width: min(var(--tip-w), 100%);
   min-height: 48px;
   padding: 6px 2px 6px 12px;
   border-radius: 10px;
@@ -235,6 +257,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
+  margin: -4px 0;             /* 44 px target that overhangs into the card padding: the card stays 2 lines tall */
   padding: 0;
   border: 0;
   background: none;
@@ -329,9 +352,9 @@
   position: absolute;
   left: 50%;
   top: var(--ex-y);
-  width: 92px;
-  height: 92px;
-  margin: -46px 0 0 -46px;
+  width: calc(2 * var(--ex-r));
+  height: calc(2 * var(--ex-r));
+  margin: calc(-1 * var(--ex-r)) 0 0 calc(-1 * var(--ex-r));
   display: grid;
   place-items: center;
   animation: hud-fade .2s ease;
@@ -342,17 +365,19 @@
 .hx-n { position: relative; font: 800 46px/1 var(--f-num); text-shadow: var(--hud-sh); }
 .hx-l {
   position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
+  top: 50%;
+  left: calc(100% + 8px);
+  transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   font: 700 14px/1.3 var(--f-jp);
   white-space: nowrap;
   text-shadow: var(--hud-sh);
 }
 .hx-name { font-size: 12px; font-weight: 500; color: var(--mist); }
+#hud.ex-sm .hx-n { font-size: 40px; }
+#hud.ex-on .hw-act { visibility: hidden; }
 .hud-msg {
   position: absolute;
   left: 50%;
@@ -374,20 +399,32 @@
 .hud-intro {
   position: absolute;
   left: 50%;
-  top: 50%;
-  width: min(400px, calc(100% - 28px));
-  max-height: calc(100% - 20px);
+  top: var(--in-t);
+  width: var(--in-w);
+  max-width: calc(100% - 20px);
+  max-height: var(--in-h);
   overflow: hidden;
   padding: 13px 16px 12px;
   border: 1px solid rgba(159, 179, 171, .22);
   border-radius: 12px;
   background: rgba(8, 13, 12, .88);
   box-shadow: 0 18px 50px rgba(0, 0, 0, .5);
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   animation: hud-pop .3s var(--ease);
   transition: opacity .3s;
 }
 .hud-intro.out { opacity: 0; }
+/* short screens: no section title / footer, tighter rows; narrow: no kind column */
+.hud-intro.compact { padding: 10px 14px 10px; }
+.hud-intro.compact .hi-sec, .hud-intro.compact .hi-foot { display: none; }
+.hud-intro.compact .hi-meta { margin: 3px 0 6px; }
+.hud-intro.compact .hi-list li { min-height: 20px; }
+.hud-intro.narrow .hi-kd { display: none; }
+.hud-intro.narrow .hi-list li { grid-template-columns: 16px minmax(0, 1fr) 42px; }
+/* the intro card may take the top strip on very short screens: status + timer step aside meanwhile */
+.hud-st, .hud-top { transition: opacity .25s; }
+#hud.intro-hide .hud-st, #hud.intro-hide .hud-top { opacity: 0; }
+#hud.intro-hide .hud-top .hud-tap { pointer-events: none; }
 .hi-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .hi-map { font: 400 22px/1.2 var(--f-head); }
 .hi-en { font: 700 15px/1 var(--f-num); color: var(--mist); }
@@ -439,7 +476,7 @@
   display: flex;
   gap: 14px;
   padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 10px) calc(var(--safe-l) + 12px);
-  background: rgba(4, 7, 6, .95);
+  background: #040706;
   pointer-events: auto;
   touch-action: none;
   animation: hud-fade .16s ease;
@@ -490,7 +527,6 @@
 
 /* ------------------------------------------------------------------ portrait */
 #hud.is-portrait .hud-wp { width: 186px; }
-#hud.is-portrait .hud-intro { top: 46%; }
 @media (orientation: portrait) {
   .hud-map { flex-direction: column; gap: 10px; padding-top: calc(var(--safe-t) + 12px); }
   .hm-side { width: auto; padding-right: 52px; order: 0; gap: 4px; }
@@ -514,9 +550,10 @@
 /* ------------------------------------------------------------------ motion */
 @keyframes hud-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes hud-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes hud-pop { from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes hud-pop { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes hud-beat { 0%, 100% { opacity: 0; } 35% { opacity: 1; } }
 @keyframes hud-blink { 50% { opacity: .38; } }
+@keyframes hud-tide { 50% { background-color: rgba(110, 14, 8, .9); border-color: rgba(255, 120, 100, .95); } }
 @keyframes hud-drip { 50% { transform: translateY(1.5px); } }
 @keyframes hud-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {

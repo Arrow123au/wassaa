@@ -351,7 +351,7 @@ function drawStats() {
       `state ${b.state}  cs ${AI_DEBUG.csNames[b.cs] || '-'}  alert ${(a.alert || 0).toFixed(2)}`,
       `hp ${a.hp.toFixed(0)}/${a.maxHp}  ${wd ? wd.id : '-'} ${a.ammoInMag()}/${wd ? wd.mag : 0}${a.reload ? ' reloading' : ''}`,
       `tile ${(a.x / T).toFixed(1)},${(a.y / T).toFixed(1)}  speed ${a.speed.toFixed(0)}  accMul ${a.accMul.toFixed(2)}`,
-      `tgt ${b.tgt ? '#' + b.tgt.id + ' ' + b.tgt.faction : '-'}  vis ${b.tVis}  react ${(b.reactT || 0).toFixed(2)}  settle ${(b.settle || 0).toFixed(2)}`,
+      `tgt ${b.tgt ? '#' + b.tgt.id + ' ' + b.tgt.faction : '-'}  vis ${b.tVis}  react ${(b.reactT || 0).toFixed(2)}  settle ${(b.settle || 0).toFixed(2)}  walk-in ${Math.max(0, b.P.walk * (1 - (b.settle || 0))).toFixed(2)}${b.missBand ? " (miss)" : ""}  leth ${(b.leth || 1).toFixed(2)}`,
       `nav ${['idle', 'wait', 'go', 'done', 'fail'][b.navState] || '?'}  wp ${b.pi}/${b.pathN}  stuckN ${b.stuckN}`,
       `cover ${['-', 'low', 'full'][b.covType] || '-'} ph ${b.cph}  blocked ${b.blocked}`,
       b.kind === 'rival' ? `rival ${b.rphase} leaveAt ${b.leaveAt.toFixed(0)} zone ${b.rzone ? b.rzone.id : '-'}` : '',

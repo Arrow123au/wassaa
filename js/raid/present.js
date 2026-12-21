@@ -114,9 +114,14 @@ export function initPresent() {
   });
 
   on('bleed', ({ a }) => fx(() => FX.blood(a.x, a.y, Math.random() * TAU, 0.4)));
+  let lastTideShake = -1e9;
   on('tide', ({ phase }) => {
-    if (phase === 'start') { play('siren', { vol: 0.8 }); try { Input.haptic([60, 80, 60]); } catch (err) { /* ignore */ } }
-    else fx(() => FX.shake(0.12));
+    if (phase === 'start') { play('siren', { vol: 0.8 }); try { Input.haptic([60, 80, 60]); } catch (err) { /* ignore */ } return; }
+    // ticks arrive several times a second: shake at most once a second so the warning stays readable
+    const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    if (now - lastTideShake < 1000) return;
+    lastTideShake = now;
+    fx(() => FX.shake(0.12));
   });
   on('open', ({ c }) => play('open', { x: c.x, y: c.y }));
   on('search', (e) => { if (e.c) play(e.done ? 'zip' : 'search', { x: e.c.x, y: e.c.y, vol: 0.7 }); });

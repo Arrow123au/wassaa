@@ -1112,7 +1112,10 @@ function drawDecals(ctx) {
   if (!cache && DS !== 0) { freeChunks(); DS = 0; }
   if (cache) {
     const sc = Math.sqrt(ba * ba + bb * bb);
-    const ds = sc <= 1.15 ? 1 : sc <= 1.7 ? 1.5 : 2;
+    // raster at exactly the camera scale when a chunk is then a whole number of device px (render.js quantises
+    // its scale so): the blit is a 1:1 copy at integer offsets, no resampling. Otherwise the nearest bucket.
+    const cpx = CHUNK * sc, exact = bb === 0 && sc >= 0.5 && sc <= 3 && Math.abs(cpx - Math.round(cpx)) < 1e-6;
+    const ds = exact ? sc : sc <= 1.15 ? 1 : sc <= 1.7 ? 1.5 : 2;
     if (ds !== DS) { freeChunks(); DS = ds; }
     // keep the fade window (+ a batch, so chunks aren't rebuilt for every new decal) live
     if (n >= cap) {

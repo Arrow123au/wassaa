@@ -30,6 +30,7 @@ const MOUSE_SLOP = 5;         // px of mouse movement that starts a drag
 const VALUE_PER_CELL = 2500;  // CR per cell that makes an item 'valuable' for 貴重品だけ
 const CONFIRM_SELL = 5000;    // ask before selling items worth this much
 const SIG_EVERY = 0.15;       // s between checks for changes made outside the UI (reload, heal, damage)
+const EDGE_DWELL = 220;       // ms a dragged item rests near a column edge before the column auto-scrolls
 const SCALE_X = [];
 for (let i = 0; i <= 50; i++) SCALE_X.push('scaleX(' + (i / 50) + ')');
 const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
@@ -514,13 +515,57 @@ class Session {
     if (loc.kind === 'grid' && it.g && loc.grid === it.g) return false;
     const old = inv[slot] || null;
     this.detach(loc, it);
-    if (old) {
-      inv[slot] = null;
-      this.slotsTouched = true;
-      if (!this.putBack(old, loc)) { inv[slot] = old; this.restore(loc, it); return false; }
+    if (!old) { this.attachSlot(slot, it); return true; }
+    inv[slot] = null;
+    this.slotsTouched = true;
+    // bag for bag: the new one goes on first and takes over the old one's contents (as much as fits), so a
+    // swap never leaves the player's things behind in a container
+    const bags = gridOk(old.g) && gridOk(it.g);
+    let moves = null;
+    if (bags) { this.attachSlot(slot, it); moves = this.carryOver(old, it); }
+    let ok = this.putBack(old, loc), dropped = false;
+    if (!ok && this.mode === 'raid' && this.raid && this.raid.player) {   // nowhere to put it: at the player's feet
+      try { this.raid.dropItem(old, this.raid.player.x, this.raid.player.y); ok = dropped = true; } catch (e) { ok = false; }
     }
-    this.attachSlot(slot, it);
+    if (!ok) {
+      if (moves) this.undoCarry(old, it, moves);
+      inv[slot] = old;
+      this.restore(loc, it);
+      return false;
+    }
+    if (!bags) this.attachSlot(slot, it);
+    const left = bags && old.g.items.length;
+    if (dropped) this.msg(def(old).name + ' を足元に置いた' + (left ? '（中身入り）' : ''), 'info');
+    else if (left) this.msg('入りきらない物は ' + def(old).name + ' に残した', 'warn');
     return true;
+  }
+
+  /** Move the contents of bag `old` into bag `nu` where they fit. Returns the moves (for undoCarry). */
+  carryOver(old, nu) {
+    const from = old.g, to = nu.g, moves = [];
+    if (!to.k) to.k = def(nu).type === 'rig' ? 'rig' : 'bp';
+    for (const e of from.items.slice()) {
+      const x = e.it;
+      if (!x || !allowedIn(to, x)) continue;
+      const sp = findSpace(to, x);
+      if (!sp) continue;
+      const i = from.items.indexOf(e);
+      from.items.splice(i, 1);
+      moves.push({ x, ex: e.x, ey: e.y, r0: x.r ? 1 : 0, i });
+      place(to, x, sp.x, sp.y, sp.r);
+    }
+    if (moves.length) { this.touched.add(from); this.touched.add(to); }
+    return moves;
+  }
+
+  undoCarry(old, nu, moves) {
+    for (let k = moves.length - 1; k >= 0; k--) {
+      const m = moves[k];
+      const j = nu.g.items.findIndex((e) => e.it === m.x);
+      if (j >= 0) nu.g.items.splice(j, 1);
+      if (m.r0) m.x.r = 1; else delete m.x.r;
+      old.g.items.splice(Math.min(m.i, old.g.items.length), 0, { it: m.x, x: m.ex, y: m.ey });
+    }
   }
 
   /** Move to an exact cell (same or another grid). */
@@ -947,7 +992,7 @@ class Session {
   }
 
   destroy() {
-    if (drag && drag.s === this) endDrag(false);
+    if (drag && drag.s === this) { endDrag(false); if (ghost) ghost.classList.remove('on'); }
     if (press && press.s === this) cancelPress();
     this.closeCard();
     if (this.ro) { try { this.ro.disconnect(); } catch (e) { /* ignore */ } this.ro = null; }
@@ -993,7 +1038,7 @@ class Session {
       if (W >= 1020 && W >= H) {
         layout = 'wide';
         cell = Math.floor((W - 110) / (3.1 + carriedCols + 10));
-      } else if (W >= 600 && W >= H * 1.05) {
+      } else if (W >= 520 && W >= H * 1.05) {   // landscape phones (the SE's hub pane is ~590 px wide)
         layout = 'land';
         cell = Math.floor((W - 84) / (carriedCols + 10));
       } else {
@@ -1011,7 +1056,7 @@ class Session {
     if (cell !== this.cell || changed) {
       this.cell = cell;
       this.iconCell = iconCellFor(cell);
-      const tile = Math.round(cell * (layout === 'port' ? 1.75 : 1.5));
+      const tile = Math.max(this.mode === 'hub' ? 52 : 0, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
       root.style.setProperty('--cell', cell + 'px');
       root.style.setProperty('--tile', tile + 'px');
       root.style.setProperty('--ccols', String(carriedCols));
@@ -1192,7 +1237,7 @@ class Session {
     if (!this.open || !this.root) return;
     if (raid !== this.raid) { this.raid = raid; this.loot = undefined; this.renderAll(true); }
     const p = raid.player;
-    if (!p || p.dead || raid.state !== 'play') { this.close(); return; }
+    if (!p || p.dead || raid.state !== 'play') { if (this === raidS) InvUI.close(); else this.open = false; return; }
     if (raid.looting !== this.loot) this.setLoot(raid.looting);
     const v = this.lootView;
     if (this.loot && this.loot.type === 'container' && v.grid) {
@@ -1287,6 +1332,9 @@ class Session {
     if (!loc) { this.closeCard(); return; }
     const prev = this.cardEl;
     const prevPos = keep && prev ? { l: prev.style.left, t: prev.style.top, sheet: prev.classList.contains('sheet') } : null;
+    // a refresh in place keeps the split row (and its value) and the card's scroll position
+    const prevSplit = keep && prev && prev._it === it && prev._range && prev._range.offsetParent !== null ? Number(prev._range.value) || 0 : 0;
+    const prevScroll = keep && prev ? prev.scrollTop : 0;
     const d = def(it);
     const owner = this.ownerOf(loc);
     const card = h('div', 'icard r' + rarOf(d));
@@ -1348,6 +1396,12 @@ class Session {
       sp.append(rng, out, go, back);
       card.appendChild(sp);
       card._range = rng;
+      if (prevSplit) {
+        rng.value = String(Math.min(prevSplit, (it.n || 1) - 1));
+        out.textContent = rng.value;
+        sp.hidden = false;
+        acts.hidden = true;
+      }
     }
     card._it = it;
     if (prev) prev.remove();
@@ -1355,6 +1409,20 @@ class Session {
     this.cardIt = it;
     this.root.appendChild(card);
     this.placeCard(card, anchor || (prevPos ? null : this.elOf(it)), prevPos);
+    if (prevScroll) card.scrollTop = prevScroll;
+  }
+
+  /** Keep the card inside the overlay after its content changed (split row shown / hidden). */
+  fitCard(toEnd) {
+    const card = this.cardEl, root = this.root;
+    if (!card || !root) return;
+    if (!card.classList.contains('sheet')) {
+      const H = root.clientHeight, ch = card.offsetHeight;
+      const t = parseFloat(card.style.top) || 0;
+      const nt = Math.max(8, Math.min(H - ch - 8, t));
+      if (nt !== t) card.style.top = Math.round(nt) + 'px';
+    }
+    if (toEnd) card.scrollTop = card.scrollHeight;
   }
 
   /** Type-specific stat rows. */
@@ -1454,13 +1522,13 @@ class Session {
       case 'split': {
         const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
         const acts = this.cardEl && this.cardEl.querySelector('.icard-act');
-        if (sp && acts) { sp.hidden = false; acts.hidden = true; }
+        if (sp && acts) { sp.hidden = false; acts.hidden = true; this.fitCard(true); }
         break;
       }
       case 'splitback': {
         const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
         const acts = this.cardEl && this.cardEl.querySelector('.icard-act');
-        if (sp && acts) { sp.hidden = true; acts.hidden = false; }
+        if (sp && acts) { sp.hidden = true; acts.hidden = false; this.fitCard(false); }
         break;
       }
       case 'splitgo': {
@@ -1689,7 +1757,7 @@ function startDrag() {
     s, pid: p.pid, type: p.type, it, loc, el: p.el, rot: it.r ? 1 : 0,
     x: p.x, y: p.y, left: 0, top: 0, W: 0, H: 0,
     offX: p.x0 - r.left, offY: p.y0 - r.top, fromSlot: loc.kind === 'slot',
-    target: null, hlView: null, hlSlot: null, raf: 0, bagCache: new Map(), d,
+    target: null, hlView: null, hlSlot: null, raf: 0, bagCache: new Map(), d, edge: null,
   };
   p.el.classList.add('drag-src');
   s.root.classList.add('dragging');
@@ -1813,22 +1881,36 @@ function dragLoop() {
   const s = d.s;
   if (s.rectsDirty) s.measureTargets();
   const px = d.x, py = d.y;
-  const gy = d.top;
+  const hy = d.top + d.H / 2;   // the point that picks the drop target
+  let over = null;
   for (const sc of s.scrollers) {
     const r = sc && sc._r;
     if (!r || px < r.left || px >= r.right) continue;
     if (py < r.top - 60 || py > r.bottom + 80) continue;
+    over = sc;
     let v = 0;
-    const edge = 46;
-    if (gy < r.top + edge && py < r.top + r.height * 0.6) v = -Math.min(14, Math.ceil((r.top + edge - gy) / 5));
-    else if (py > r.bottom - edge) v = Math.min(14, Math.ceil((py - (r.bottom - edge)) / 5));
-    if (v) {
-      const before = sc.scrollTop;
-      sc.scrollTop = before + v;
-      if (sc.scrollTop !== before) { s.rectsDirty = true; hitTest(d); }
-    }
+    if (d.type === 'mouse') {
+      // the ghost sits under the pointer: scroll when the pointer nears an edge
+      if (py < r.top + 28) v = -Math.min(14, Math.ceil((r.top + 28 - py) / 4));
+      else if (py > r.bottom - 28) v = Math.min(14, Math.ceil((py - (r.bottom - 28)) / 4));
+    } else if (hy < r.top + 10 && py < r.top + r.height * 0.6) {
+      // touch: the ghost floats above the finger; push it over the top edge to scroll up (dropping on the
+      // top row of a scrolled column must not scroll it away)
+      v = -Math.min(14, Math.ceil((r.top + 10 - hy) / 4));
+    } else if (py > r.bottom - 46) v = Math.min(14, Math.ceil((py - (r.bottom - 46)) / 5));   // finger near the bottom
+    // scroll only after the pointer rests in the edge zone: a drag that merely passes an edge (loot pane →
+    // my grids) must not scroll the target away under the finger
+    if (!v) { d.edge = null; break; }
+    const now = performance.now();
+    const dir = v > 0;
+    if (!d.edge || d.edge.sc !== sc || d.edge.dir !== dir) { d.edge = { sc, dir, t: now }; break; }
+    if (now - d.edge.t < EDGE_DWELL) break;
+    const before = sc.scrollTop;
+    sc.scrollTop = before + v;
+    if (sc.scrollTop !== before) { s.rectsDirty = true; hitTest(d); }
     break;
   }
+  if (!over) d.edge = null;
   d.raf = requestAnimationFrame(dragLoop);
 }
 
@@ -1910,7 +1992,7 @@ export const InvUI = {
   close() {
     const s = raidS;
     if (!s) return;
-    if (drag && drag.s === s) endDrag(false);
+    if (drag && drag.s === s) { endDrag(false); if (ghost) ghost.classList.remove('on'); }   // no snap-back over the game
     if (press && press.s === s) cancelPress();
     if (lastTap && lastTap.s === s) { clearTimeout(lastTap.timer); lastTap = null; }
     s.closeCard();

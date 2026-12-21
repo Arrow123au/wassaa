@@ -259,9 +259,11 @@ function renderResult(arg) {
     return;
   }
   const r = a.result, ap = a.applied || {};
+  if (root._res !== a) { root._mnText = ''; root._mnBusy = false; }   // a new result: forget the last comment
   if (!iconsLoaded()) drewNoIcons = true;
   const kind = r.state === 'extracted' ? 'ok' : r.state === 'dead' ? 'kia' : 'mia';
   const tide = r.killer === 'tide';
+  const prot = kind !== 'ok' && !!ap.protected;      // first-raid protection gave the kit back
   const [title, en] = RS[kind];
   const kills = r.kills || {};
   let kt = 0;
@@ -274,7 +276,8 @@ function renderResult(arg) {
   const tiles = [
     kind === 'ok'
       ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), '', 'big good')
-      : tile('失った装備', cnt(r.lostValue, ' CR'), 'セーフポーチの中身は無事', 'big bad'),
+      : prot ? tile('失った装備', cnt(0, ' CR'), '初回レイド保護で装備は戻った', 'big good')
+        : tile('失った装備', cnt(r.lostValue, ' CR'), 'セーフポーチの中身は無事', 'big bad'),
     tile('獲得XP', cnt(xp, '', '+')),
     tile('撃破', cnt(kt), esc(kparts.join(' · ') || 'なし')),
     tile('命中率', '<b class="num">' + (shots ? Math.round(hits / shots * 100) + '%' : '—') + '</b>', fmt(hits) + ' / ' + fmt(shots) + ' 発'),
@@ -304,8 +307,9 @@ function renderResult(arg) {
       '</section>';
   } else {
     const pouch = G.profile && G.profile.loadout && G.profile.loadout.pouch;
-    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
-      '<p class="rs-lost-tx">持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。</p>' +
+    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回レイド保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
+      '<p class="rs-lost-tx">' + (prot ? 'はじめての出撃なので、持ち込んだ装備は戻ってきた。次からは倒れるとすべて失う。'
+        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
       (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +
       '</section>';
   }
@@ -328,13 +332,16 @@ function renderResult(arg) {
   root.querySelectorAll('[data-count]').forEach((el) => count.list.push({ el, to: Number(el.dataset.count) || 0, last: -1, suf: el.dataset.suf || '', pre: el.dataset.pre || '' }));
   count.t = -0.35;
   if ((ap.levelUps || 0) > 0) setTimeout(() => { if (token === resultToken && G.screen === 'result') App.sfx('levelup'); }, 900);
+  R.result._res = a;
   // Minato's comment: only offered when the host can sample text (never blocks the screen)
+  if (minatoOff) return;
   useCap('sample', 8000).then((cap) => {
-    if (!cap || token !== resultToken) return;
+    if (!cap || minatoOff || token !== resultToken) return;
     const b = root.querySelector('.rs-ask');
     if (b) b.hidden = false;
+    if (root._mnText) showMinato(root);          // re-render of the same result: keep the answer on screen
+    else if (root._mnBusy) minatoBusy(root);
   }).catch(() => {});
-  R.result._res = a;
 }
 
 function tickCount(dt) {
@@ -383,42 +390,71 @@ function minatoPrompt(a) {
 
 function cleanSpeech(s) {
   let t = String(s || '').replace(/\r/g, '').trim();
-  t = t.replace(/^ミナト\s*[：:]\s*/, '').replace(/^[「『"'“]+/, '').replace(/[」』"'”]+$/, '');
+  for (let i = 0; i < 2; i++) {   // 「ミナト：…」 and ミナト：「…」 both reduce to the words
+    t = t.replace(/^ミナト\s*[：:]\s*/, '').replace(/^[「『"'“]+/, '').replace(/[」』"'”]+$/, '').trim();
+  }
   t = t.replace(/\s*\n+\s*/g, '').trim();
   if (t.length > 240) t = t.slice(0, 238) + '…';
   return t;
 }
 
-async function runMinato(root) {
-  const a = root._res;
-  if (!a) return;
-  const token = resultToken;
-  const box = root.querySelector('.rs-mn');
-  const tx = root.querySelector('.rs-mn-tx');
-  const ask = root.querySelector('.rs-ask');
+// 「ミナトの寸評」: askClaude / speak run only from a click. A refusal ({code:'not_granted'}) or any failure hides the
+// control for the rest of the session (askClaude / speak resolve null / false instead of throwing).
+let minatoOff = false, ttsOff = false;
+
+/** The comment box sits under the stat tiles: bring it into view on small screens. */
+function revealBox(box) { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* old engines */ } }
+
+function minatoBusy(root, scroll = false) {
+  const box = root.querySelector('.rs-mn'), tx = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
   if (!box || !tx) return;
   box.hidden = false;
-  if (root._mnText) return; // already answered: the button just re-shows it
-  if (root._mnBusy) return;
-  root._mnBusy = true;
   box.classList.add('busy');
   tx.textContent = 'ミナトが帳簿をめくっている…';
   if (ask) ask.disabled = true;
-  let text = null;
-  try { text = await askClaude(minatoPrompt(a)); } catch (e) { text = null; }
-  if (token !== resultToken) return;
-  root._mnBusy = false;
+  if (scroll) revealBox(box);
+}
+
+function hideMinato(root) {
+  const box = root.querySelector('.rs-mn'), ask = root.querySelector('.rs-ask');
+  if (box) box.hidden = true;
+  if (ask) ask.hidden = true;
+}
+
+function showMinato(root, scroll = false) {
+  const box = root.querySelector('.rs-mn'), tx = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
+  if (!box || !tx || !root._mnText) return;
+  box.hidden = false;
   box.classList.remove('busy');
-  const clean = text ? cleanSpeech(text) : '';
-  if (!clean) { box.hidden = true; if (ask) ask.hidden = true; return; }
-  root._mnText = clean;
-  tx.textContent = clean;
+  tx.textContent = root._mnText;
   if (ask) ask.disabled = false;
+  if (scroll) revealBox(box);
+  if (ttsOff) return;
+  const token = resultToken;
   useCap('tts', 8000).then((t) => {
-    if (!t || token !== resultToken) return;
+    if (!t || ttsOff || token !== resultToken) return;
     const sb = root.querySelector('.rs-say');
     if (sb) sb.hidden = false;
+    if (scroll && sb) revealBox(box);
   }).catch(() => {});
+}
+
+async function runMinato(root) {
+  const a = root._res;
+  if (!a || minatoOff) return;
+  if (root._mnText) { showMinato(root, true); return; }   // already answered: the button just re-shows it
+  if (root._mnBusy) { minatoBusy(root, true); return; }
+  root._mnBusy = true;
+  minatoBusy(root, true);
+  let text = null;
+  try { text = await askClaude(minatoPrompt(a)); } catch (e) { text = null; }
+  const clean = text ? cleanSpeech(text) : '';
+  if (!clean) minatoOff = true;
+  if (root._res !== a) return;                      // another result is on screen now (it reset the state)
+  root._mnBusy = false;
+  if (!clean) { hideMinato(root); return; }
+  root._mnText = clean;
+  if (G.screen === 'result') showMinato(root, true);
 }
 
 function bindResult(root) {
@@ -429,9 +465,12 @@ function bindResult(root) {
     if (act === 'hub') { App.sfx('ui_click'); App.show('hub'); }
     else if (act === 'minato') { App.sfx('ui_click'); runMinato(root); }
     else if (act === 'say') {
-      if (!root._mnText) return;
+      if (!root._mnText || ttsOff) return;
       b.disabled = true;
-      Promise.resolve(speak(root._mnText)).catch(() => false).then(() => { if (b.isConnected) b.disabled = false; });
+      Promise.resolve(speak(root._mnText)).catch(() => false).then((ok) => {
+        if (!ok) { ttsOff = true; b.hidden = true; return; }   // not granted / failed: stop offering it
+        if (b.isConnected) b.disabled = false;
+      });
     }
   });
 }

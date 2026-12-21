@@ -327,7 +327,8 @@ heal, inventory, map, pause, sprint, sneak.
 Integration facts (core, already implemented):
 - `index.html` DOM: `#app > section.screen#scr-title | #scr-hub | #scr-raid | #scr-result`, plus `#modal`, `#toasts`,
   `#err`. `#scr-raid` contains `canvas#game`, `div#hud`, the input layer (`.tc-layer`, added by `Input.init`) and
-  `div#inv-overlay`. z-order inside `#scr-raid`: canvas 0 < `.tc-layer` 5 < `#hud` 10 (pointer-events:none except its
+  `div#inv-overlay`. z-order inside `#scr-raid`: canvas 0 < `canvas.fog-cv` 1 (Render's fog layer) < `.hud-under` 3 (HUD
+  tints + cue canvas, added by HUD.init) < `.tc-layer` 5 < `#hud` 10 (pointer-events:none except its
   own small controls) < `#inv-overlay` 20. `#modal` 100, `#toasts` 90 sit above every screen.
 - CSS files (each owned by one agent; index.html links all): `css/game.css` (core: variables, reset, `.btn`, `.panel`,
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
@@ -374,7 +375,10 @@ outlines once seen). Draw order: static ground layer → FX.drawGround → extra
 corpses → bullets (short bright streaks from (px,py) to (x,y)) → actors → FX.drawAir → darkness/fog layer (with
 `FX.lights` punched in additively, drifting fog wisps) → screen-space overlays (aim line/laser to max 160px,
 interaction highlight, AI alert marks '?'/'!' above seen enemies from `a.brain.state`/`a.alert`).
-Performance: DPR by quality (low 1, med ≤1.5, high ≤2) and adaptive downgrade when frame CPU > 12 ms; no
+Performance: DPR by quality (low 1, med ≤1.5, high ≤2). A frame-pacing watchdog steps high → med → low → 'min'
+(low at 0.75 CSS px) after two 2.5 s windows with > 25% missed-vsync frames, never back up by itself; the user's setting
+is the upper bound. `Render.quality()` returns the effective level; a step emits `render_quality` { q, auto, slow } (HUD
+re-sizes its cue canvas, main toasts once). The fog is its own `canvas.fog-cv` scaled by the browser. No
 shadowBlur / ctx.filter / per-frame allocations; integer coordinates for blits.
 
 ### js/raid/ai.js (ai agent) — replaces the current stub
@@ -384,7 +388,8 @@ shadowBlur / ctx.filter / per-frame allocations; integer coordinates for blits.
 suspicious → investigate → combat → search → return. Perception: 90° cone, range from `raid.cond.visRange`
 (×0.85 for strays), detection meter 0.4–2 s (faster near/central, slower in periphery; player sneaking halves it),
 hearing `raid.noises` within their radius → investigate the noise position (not the live player position). Combat:
-≥ 0.5 s reaction before the first shot, spread tightening over ~1 s (`a.accMul` decays toward base), bursts with
+≥ 0.6 s reaction; fire walks in (first shots pass beside the target) and settles over ~2–3.5 s of continuous sight
+(slower vs moving targets and heavy rounds; `a.accMul` tightens with it), bursts with
 pauses, take cover within 4 tiles (tiles next to `c`/`v`/walls that break LOS to the target), second enemy flanks,
 reload behind cover, strays may flee at low HP, wardens hold positions, boss advances with guards, rivals move
 between loot zones and toward extracts and fight anyone. Group alert within 10 tiles. Emit `alert` events on
@@ -455,3 +460,6 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
   seen ids in `profile.flags.tips`. main calls `Coach.begin/update/end`.
 - Extract names: 給水塔 (tower), 旧料金所 (gate, paid), 渡し舟 (pier), 最終貨物便 (train, switch), 山手隧道 (tunnel).
 - `profile.buy()` rejects offers without a finite `price` and `n ≥ 1`. The hub's trade tab uses `profile.offersFor(p)`.
+- Inventory bag swaps move the contents into the new bag; the old bag goes to the new bag's spot, then the stash/loot,
+  then the ground (raid). main hides `#hud` while the inventory overlay is open.
+- Present: white-tide tick shakes are throttled to one per second.

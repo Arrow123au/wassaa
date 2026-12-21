@@ -408,9 +408,12 @@ const t00 = Date.now();
     const r = spawn(raid, 'rival', 8, 12, { role: 'rival', zone: 'west' });
     on('death', (e) => { if (e.a === r) deathEvents++; });
     let lootNoise = 0, tLeft = -1;
+    // count each noise object once: noises made during aiUpdate have already aged by one step (n.t = DT, not 0)
+    // when raid.update returns, so a `t === 0` test never matched them
+    const heard = new Set();
     for (let i = 0; i < 480 / DT && tLeft < 0; i++) {
       raid.update(DT, null);
-      for (const nz of raid.noises) if (nz.src === r && nz.kind === 'loot' && nz.t === 0) lootNoise++;
+      for (const nz of raid.noises) if (nz.src === r && nz.kind === 'loot' && !heard.has(nz)) { heard.add(nz); lootNoise++; }
       if (r.left) tLeft = raid.t;
     }
     if (lootNoise > 0) looted++;
