@@ -716,6 +716,10 @@ function settingDefs(opts) {
     { k: 'shake', type: 'toggle', label: '画面の揺れ' },
     { k: 'showFps', type: 'toggle', label: 'FPSを表示' },
   ];
+  // no vibration API (iPhone Safari): the toggle would do nothing, so it is not offered
+  let vibOk = true;
+  try { vibOk = typeof navigator.vibrate === 'function'; } catch (e) { vibOk = false; }
+  if (!vibOk && !G.dev) list.splice(list.findIndex((d) => d.k === 'haptics'), 1);
   let fsOk = false;
   try { fsOk = !!document.documentElement.requestFullscreen && isTouch() && !isIOS(); } catch (e) { fsOk = false; }
   if (fsOk || G.dev) list.push({ k: 'fullscreen', type: 'toggle', label: '開始時にフルスクリーン', note: 'Android向け。タイトル画面をタップしたときに切り替える' });

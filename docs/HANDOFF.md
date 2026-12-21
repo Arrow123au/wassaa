@@ -33,11 +33,11 @@ Claude Code の利用上限に近づいたときに、作業を Codex（OpenAI�
   | 対象 | コマンド |
   |---|---|
   | 単体テスト（77件：データ・経路・視界・マップ・経済・コーチ・カメラ・戦闘） | `node --test tests/*.test.mjs` |
-  | シミュレーション（823チェック） | `node tests/sim.test.mjs` |
+  | シミュレーション（837チェック） | `node tests/sim.test.mjs` |
   | 敵AI（1件の node テストとして実行され、中に数十のチェックがある） | `node tests/ai.test.mjs` |
   | E2E（Chromium で iPhone 横・縦・デスクトップ） | `node tools/smoke.mjs --shots` |
   | タッチ操作 E2E（90件） | `node tests/input.e2e.mjs` |
-  | セーブ同期 E2E（13件。偽のクラウドを複数の「端末」で共有） | `node tests/sync.e2e.mjs` |
+  | セーブ同期 E2E（16件。偽のクラウドを複数の「端末」で共有。中断したレイドの扱いも） | `node tests/sync.e2e.mjs` |
 
 - Playwright はグローバルにインストール済みのものを使います。ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます。
 - 主なファイル：
@@ -73,12 +73,17 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 - 戦闘：タッチのエイム補助、最初の3回のレイドは敵の反応と命中を甘くした、ショットガンの距離減衰。
 - テスト：`node tests/sync.e2e.mjs`（セーブ同期）、`tests/econ.test.mjs`、`tests/coach.test.mjs`、`tests/camera.test.mjs`、`tests/combat.test.mjs` を追加。
 
+**alpha 0.4 で入れたもの（作業中）**：
+- レイド中の再読み込み・アプリ終了：戦闘中（20秒以内の被弾・出血・体力35%未満・敵と交戦中・白潮）なら MIA 扱い。静かな場面なら従来どおり出撃前の装備に戻る。一時停止メニューに警告を表示。
+  - 仕組み：レイド中は `Raid.inDanger()` の結果を端末の localStorage（`fogline.raidmark.v1`）に記録し、起動時に `recoverInterruptedRaid(p, { danger })` が判定する（`js/main.js`）。
+- 隠れ家（ハブの新タブ）：CR と持ち帰ったガラクタで設備（作業台・漂着網・医務室・金庫）を強化する。Claude の作業エージェントが別ブランチで実装中。
+- iPhone では効かない「振動」設定を隠した。
+
 **既知の課題（優先度順）**：
 1. 性能：CPU 4倍スロットルでは、画質「低」でも p95 が 16.7ms をわずかに超える。HUD のキャンバスが主因で、解像度を下げる対応は入れたが実機ではまだ確認していない。
-2. バランス：1レイドに置かれるコンテナの総額が多め（約 90 万 CR）。死体の価値が高く、戦闘が主な収入源。レベル3〜5に1時間以内で届く。
-3. レイド中にページを再読み込みすると、装備を失わずに抜けられる（仕様どおりだが抜け道になる）。
-4. `profile.settings.music` と `voice` は値があるだけで、まだ何もしていない（BGM が来たら実装する）。
-5. iOS Safari には振動 API がないので、iPhone では振動しない。
+2. バランス：1レイドに置かれるコンテナの総額が多め（約 90 万 CR）。死体の価値が高く、戦闘が主な収入源。レベル3〜5に1時間以内で届く。→ 隠れ家を CR の使い道にして様子を見る。
+3. `profile.settings.music` と `voice` は値があるだけで、画面には出していない（BGM が来たら実装する）。
+4. マップが1つしかない（→ T8）。
 
 ## 3. Codex に頼むタスク
 
@@ -122,11 +127,27 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 - 2つ目のマップ：`tools/mapgen.mjs` を参考に `js/data/map_<id>.js` を作り、`tools/mapcheck.mjs` を通す。ハブのマップ選択UIも作る。
 - 新しい依頼、新しい武器。
 
+### T8. 2つ目のマップ「潮見製油所」（Codex 向けの大きな単独タスク）
+- 目的：出撃先を選べるようにする。霧浜港湾地区とは違う遊び方（開けた構内と配管の遮蔽、狭い制御棟）にする。
+- 名前・地名・ボスなどはすべてオリジナルにする（既存ゲームのマップや配置を真似しない）。
+- 作るもの：
+  1. `js/data/map_refinery.js`（形式は `docs/SPEC.md` §3.7 と `js/data/map_port.js` と同じ）。100×80 タイル前後。
+     - 例：円形の貯蔵タンク群（通れない大きな障害物）、配管ラック（低い遮蔽）、制御棟（部屋と物資）、フレアスタック、タンカー桟橋。
+     - 脱出地点を4つ（常時1・確率1・有料または条件付き1・スイッチ1）。スイッチは「非常電源」など。
+     - 敵の湧き、コンテナ（`js/data/loot.js` の `CHAR_TO_KIND`）、地上の物資、ボスは任意（出すなら新しいオリジナルのボス）。
+  2. 生成スクリプト `tools/mapgen_refinery.mjs`（`tools/mapgen.mjs` を参考に。固定シード）と `node tools/mapcheck.mjs` が通ること。
+  3. マップ一覧 `js/data/maps.js`：`export const MAPS = { port, refinery }` と `mapById(id)`。
+  4. 出撃タブにマップ選択（`js/ui/hubparts.js` の `mapCardHTML` と出撃カード）。選んだマップは `profile.flags.map` に保存し、`migrate()` で既定値 `'port'` を入れる。製油所はプレイヤー Lv3 で解放。
+  5. `js/main.js` の `startRaid` の `mapDef: MAP_PORT` を選んだマップに替える（ここ以外の startRaid / boot / raidFrame には触らない）。
+  6. `js/data/tasks.js` の脱出地点名の表は、マップごとに引けるようにする（既存の依頼は港湾地区のまま）。製油所用の依頼を2〜3個追加。
+  7. テスト：`tests/map_port.test.mjs` にならって `tests/map_refinery.test.mjs` を作る。`tests/sim.test.mjs` に製油所で数シード生成して脱出できる確認を足す。
+- 完了条件：§1 のテストがすべて緑のまま、`node tools/smoke.mjs --shots` で両方のマップに出撃できること（スモークに製油所の出撃を1回足す）。
+
 ### Codex への依頼文テンプレート（コピペ用）
 ```
 あなたは FOGLINE（ブラウザ向けスマホ用見下ろし型エクストラクション・シューター、プレーンES Modules）の開発を引き継ぎます。
 まず docs/HANDOFF.md と docs/SPEC.md を読み、§0 の独自性ルール（既存ゲームの名前・キャラ・見た目を再現しない）を守ってください。
-タスク T1（敵AIの難易度調整）を行い、node tests/ai.test.mjs / node tests/sim.test.mjs / node --test tests/*.test.mjs / node tools/smoke.mjs / node tests/input.e2e.mjs / node tests/sync.e2e.mjs をすべて緑にしてください。
+タスク T8（2つ目のマップ「潮見製油所」）を行い、node tests/ai.test.mjs / node tests/sim.test.mjs / node --test tests/*.test.mjs / node tools/smoke.mjs / node tests/input.e2e.mjs / node tests/sync.e2e.mjs をすべて緑にしてください。
 変更は対象ファイル内に限定し、最後に変更点と各テストの結果を報告してください。
 ```
 
