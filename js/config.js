@@ -1,6 +1,7 @@
 // Tuning constants (core). Gameplay numbers live here so balance passes touch one file.
 
 export const TILE = 32;
+export const PX_PER_M = TILE;  // world scale: 1 m = 1 tile (the HUD distance readout uses the same)
 
 export const RAID = {
   timeLimit: 10 * 60,        // seconds; at 0:00 the white tide (白潮) rolls in
