@@ -6,9 +6,9 @@
 import { GRIDS } from '../config.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
-import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES } from '../data/hideout.js';
+import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
-export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES };
+export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };
 
 const fmt = (n) => Math.round(n || 0).toLocaleString('ja-JP');
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -201,6 +201,11 @@ function pick(table, rng) {
   let r = rng() * total;
   for (const e of table) { r -= e[1]; if (r < 0) return e; }
   return table[table.length - 1];
+}
+
+/** Does a finished raid's result feed the net? Any outcome counts, but only after NET_MIN_RAID_TIME seconds in the raid. */
+export function netEligible(result) {
+  return !!result && (Number(result.time) || 0) >= NET_MIN_RAID_TIME;
 }
 
 /**

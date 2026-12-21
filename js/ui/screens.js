@@ -18,6 +18,7 @@ import {
   updateSettingsCloud, claimableCount, safe, isTouch, whenIcons, iconsLoaded,
 } from './hubparts.js';
 import { HideoutPane, hideoutBadge } from './hideoutui.js';
+import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 
 const VERSION = 'ALPHA 0.3';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
@@ -301,11 +302,16 @@ function renderResult(arg) {
   if (done.length) {
     taskCard = '<div class="rs-tasks">' + svg('tasks') + '<div><b>依頼達成</b><span>' + done.map((t) => '「' + esc(t.name) + '」').join('') + '</span><small>拠点の「依頼」で報酬を受け取れる</small></div></div>';
   }
-  // 隠れ家 drift net: what applyRaidResult put into the tray this time
+  // 隠れ家 drift net: what applyRaidResult put into the tray this time (or why nothing came)
   const caught = (ap.caught || []).filter((it) => it && it.id);
   if (caught.length) {
     taskCard += '<div class="rs-tasks rs-net">' + svg('net') + '<div><b>漂着網にかかった</b><span>' + caught.map((it) => esc(def(it).name)).join('・') +
       '</span><small>拠点の「隠れ家」で回収できる</small></div></div>';
+  } else if (G.profile && safe(() => moduleLevel(G.profile, 'net'), 0) > 0) {
+    const tray = (G.profile.hideout && G.profile.hideout.tray) || [];
+    const why = !safe(() => netEligible(r), true) ? '2分未満の出撃では何もかからない'
+      : tray.length >= (safe(() => trayCap(G.profile), 0) || 0) ? 'トレイが満杯。隠れ家で回収すると、また網にかかる' : '';
+    if (why) taskCard += '<div class="rs-tasks rs-net off">' + svg('net') + '<div><b>漂着網</b><span>' + why + '</span></div></div>';
   }
 
   let side = '';

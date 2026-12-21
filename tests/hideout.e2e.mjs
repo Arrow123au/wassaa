@@ -178,7 +178,8 @@ try {
         !!inv && inv.inCol && !inv.bodyOver && inv.right <= inv.vw && Math.abs(inv.w / inv.h - 4 / 3) < 0.08, JSON.stringify(inv));
       await shot('4-raid-inv');
       await page.evaluate(() => window.__fog.InvUI.close());
-      await page.evaluate(() => window.__fog.extract());
+      // the net only catches after 2+ minutes in a raid: skip the clock forward, then extract
+      await page.evaluate(() => { window.__fog.G.raid.t = 150; window.__fog.extract(); });
       if (check(D + ' extract → result', await waitFor(page, () => window.__fog.G.screen === 'result', null, 8000))) {
         await page.waitForTimeout(900);
         const net = await page.evaluate(() => { const el = document.querySelector('#scr-result .rs-net'); return el ? el.textContent : ''; });
@@ -230,6 +231,21 @@ try {
     await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="deploy"] .mg.pouch'); if (el) el.scrollIntoView({ block: 'center' }); });
     await frames(page, 2);
     await shot('8-deploy');
+
+    // ---- a quick deploy-and-extract (< 2 min) brings nothing and the result screen says why
+    await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
+    if (await waitFor(page, () => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid)) {
+      await page.waitForTimeout(400);
+      await page.evaluate(() => window.__fog.extract());
+      if (await waitFor(page, () => window.__fog.G.screen === 'result', null, 8000)) {
+        await page.waitForTimeout(700);
+        const off = await page.evaluate(() => { const el = document.querySelector('#scr-result .rs-net.off'); return el ? el.textContent : ''; });
+        check(D + ' short raid: no catch, result explains (2分未満)', /2分未満/.test(off) && (await prof(page, '(p) => p.hideout.tray.length')) === 0, off);
+        await shot('9-result-short');
+      } else check(D + ' short raid reaches the result', false);
+      await page.evaluate(() => window.__fog.App.show('hub'));
+      await waitFor(page, () => window.__fog.G.screen === 'hub');
+    } else check(D + ' short raid starts', false);
 
     const err = await page.evaluate(() => { const e = document.getElementById('err'); return e && !e.hidden ? e.textContent : ''; });
     check(D + ' no page/console errors, no error banner', !errors.length && !err, errors.slice(0, 3).join(' | ') + err);

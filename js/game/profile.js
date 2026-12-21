@@ -5,7 +5,7 @@ import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findIt
 import { BROKER } from '../data/traders.js';
 import { TASKS } from '../data/tasks.js';
 import { makeRng } from '../core/util.js';
-import { defaultHideout, ensureHideout, netCatch } from './hideout.js';
+import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'armor', 'rig', 'backpack'];
@@ -401,9 +401,10 @@ export function applyRaidResult(p, result, opts = {}) {
   }
   const levelUps = addXp(p, result.xp || 0);
   refreshTasks(p);
-  // 漂着網: passive finds for every applied result (extracted / dead / MIA); a restored interrupted raid never gets here
+  // 漂着網: passive finds for every applied result (extracted / dead / MIA) of a raid that lasted 2+ minutes;
+  // a restored interrupted raid never gets here
   const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
-  const caught = opts.net === false ? [] : netCatch(p, opts.rng || makeRng(seed));
+  const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught };
 }
 

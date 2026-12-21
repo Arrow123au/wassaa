@@ -12,8 +12,9 @@ import {
 import { newItem, def } from '../js/game/itemutil.js';
 import { autoPlace, place, countItem, makeGrid } from '../js/game/inventory.js';
 import {
-  MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, defaultHideout, ensureHideout, moduleLevel, stashCount, upgradeCheck,
-  upgrade, craftCheck, craft, unlockedRecipes, netCatch, collect, collectAll, trayCap, raidPerks, pouchSize, readyUpgrades,
+  MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, NET_MIN_RAID_TIME, defaultHideout, ensureHideout, moduleLevel, stashCount,
+  upgradeCheck, upgrade, craftCheck, craft, unlockedRecipes, netCatch, netEligible, collect, collectAll, trayCap, raidPerks, pouchSize,
+  readyUpgrades,
 } from '../js/game/hideout.js';
 import { BROKER } from '../js/data/traders.js';
 import { ITEMS } from '../js/data/items.js';
@@ -280,9 +281,9 @@ test('no-profit invariant: no recipe turns its inputs (bought or found) into mor
 });
 
 // ------------------------------------------------------------------ drift net
-test('net: catches only when a raid result is applied (never on a restored raid), respects level and cap', () => {
+test('net: catches only when a raid result is applied (never on a restored raid or a 2-minute-short one), respects level and cap', () => {
   const p = runner(10, 0);
-  const res = (state = 'extracted') => ({ state, xp: 0, kills: {}, seed: 1 });
+  const res = (state = 'extracted', time = 300) => ({ state, xp: 0, kills: {}, seed: 1, time });
   // no net → nothing
   beginRaid(p);
   assert.deepEqual(applyRaidResult(p, res(), { rng: makeRng(3) }).caught, []);
@@ -299,6 +300,15 @@ test('net: catches only when a raid result is applied (never on a restored raid)
     const a = applyRaidResult(p, res(st), { rng: makeRng(7) });
     assert.equal(a.caught.length, 1, st);
   }
+  assert.equal(p.hideout.tray.length, 3);
+  // a raid shorter than NET_MIN_RAID_TIME (quick deploy-and-abandon) brings nothing
+  p.hideout.tray = [];
+  beginRaid(p);
+  assert.deepEqual(applyRaidResult(p, res('mia', NET_MIN_RAID_TIME - 1), { rng: makeRng(8) }).caught, []);
+  beginRaid(p);
+  assert.equal(applyRaidResult(p, res('mia', NET_MIN_RAID_TIME), { rng: makeRng(8) }).caught.length, 1);
+  assert.equal(netEligible({ state: 'extracted' }), false, 'no time → no catch');
+  for (let i = 0; i < 2; i++) { beginRaid(p); applyRaidResult(p, res(), { rng: makeRng(20 + i) }); }
   assert.equal(p.hideout.tray.length, 3);
   // full tray catches nothing
   beginRaid(p);

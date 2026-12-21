@@ -31,7 +31,7 @@ export const MODULES = {
   },
   net: {
     id: 'net', name: '漂着網', icon: 'net',
-    desc: '岸に網を張っておくと、出撃のたびに何かが流れ着く。',
+    desc: '岸に網を張っておく。2分以上出撃していれば、戻るたびに何かが流れ着く。',
     levels: [
       { cr: 10000, items: [['j_wires', 2]], minLevel: 1, rolls: 1, cap: 3, table: 'shore', effect: '出撃ごとに漂着物を1つ（トレイ3枠）' },
       { cr: 40000, items: [['j_fuel', 1], ['j_tape', 2]], minLevel: 3, rolls: 1, cap: 4, table: 'tide', effect: '良い品が混ざる（トレイ4枠）' },
@@ -74,6 +74,9 @@ export const RECIPES = [
   { id: 'r_a556ap', bench: 3, in: [['j_wires', 2], ['j_bolts', 1]], fee: 600, out: ['a556_ap', 20] },
   { id: 'r_surgkit', bench: 3, in: [['medkit', 1], ['j_tape', 2]], fee: 2400, out: ['surgkit', 1] },
 ];
+
+/** The net only catches after raids that lasted at least this long (s): quick deploy-and-abandon runs bring nothing. */
+export const NET_MIN_RAID_TIME = 120;
 
 /**
  * Drift-net catch tables: [itemId, weight, count?]. 'shore' (Lv1) is mostly junk; 'tide' (Lv2+) mixes in cheap
