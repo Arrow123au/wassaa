@@ -1,0 +1,1152 @@
+// FOGLINE — js/render/render.js (render agent)
+//
+// The raid view: camera, chunked static layer, fog of war / lighting, entity drawing, world overlays.
+//
+//   Render.init(canvas)          once at boot. Also watches the canvas with a ResizeObserver.
+//   Render.resize()              window / orientation / visualViewport changes (main calls it; cheap when unchanged)
+//   Render.setQuality(q)         'low' | 'med' | 'high' → DPR cap 1 / 1.5 / 2, fog buffer ¼ / ½ / ½ res, wisp count
+//   Render.begin(raid)           new raid: reset camera, chunk cache, fog state
+//   Render.invalidateStatic()    map tiles changed (vault door) → repaint only the touched chunks; called without a
+//                                tile change (tab came back: iOS may purge canvas memory) → repaint everything
+//   Render.draw(raid, dt)        one frame; writes raid.cam = { x, y, zoom, vw, vh } (CSS px) before anything else
+//   Render.end()                 free the chunk canvases (shrunk to 1×1)
+//   Render.stats                 { ms: smoothed CPU ms of draw(), dpr, fps }
+//
+// Frame order (SPEC §9): camera → static chunks (integer device-pixel blits) → water ripples → FX.drawGround →
+// extracts / switches → loot piles → containers → corpses → actors → FX.drawAir → fog layer → light glow →
+// overlays (memory outlines, interaction highlight, aim laser, alert marks, extraction ring, crosshair).
+//
+// Fog layer: one buffer at ½ (¼ on 'low') of the device resolution, upscaled with smoothing (free blur):
+//   memory darkness (+ drifting wisps) → clip to the visibility polygon (vis.js) → pale haze at the edge of sight →
+//   destination-out: dimmed sight everywhere in the polygon, full sight in the 115° view cone (soft sprite rotated to
+//   p.face) and the peripheral circle → FX.lights punched out → faint veil wisps (+ white tide) on top.
+// No shadowBlur, no ctx.filter, no destination-in / source-in. No allocations in the per-frame path.
+import { TILE, VISION, RAID } from '../config.js';
+import { FX } from './fx.js';
+import * as SP from './sprites.js';
+import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
+import { Input } from '../core/input.js';
+
+/* ============================================================================================ constants */
+const T = TILE || 32;
+const TAU = Math.PI * 2;
+const DEG = Math.PI / 180;
+const HALF_PI = Math.PI / 2;
+
+const VIEW_SHORT = 520;                 // world px across the short side of the canvas
+const ZOOM_MIN = 0.5, ZOOM_MAX = 1.5;
+const CHUNK_TILES = 16;                 // preferred chunk size (tiles); halved while a chunk would exceed 1024 px
+const CHUNK_MAX_PX = 1024;
+const LRU_MIN = 12;                     // chunk canvases kept around at least
+const CAM_EDGE = 0.55;                   // the camera may show up to this fraction of the half view beyond the map edge
+const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOVE = 42, LOOK_IDLE = 14;
+const LASER_LEN = 160;
+const CONE_HALF = ((VISION && VISION.coneDeg) || 115) * 0.5 * DEG;
+const CONE_SOFT = 7 * DEG;
+const PERI = (VISION && VISION.peripheral) || 90;
+const EXTRACT_TIME = (RAID && RAID.extractTime) || 7;
+const SLOW_MS = 12, SLOW_SECONDS = 2;   // adaptive DPR: CPU ms of draw() above this for this long → step down
+const DPR_STEPS = [2, 1.5, 1];
+const WIND_X = 9, WIND_Y = -3.5;        // px/s, same breeze direction as fx.js smoke
+const PAR_B = 1.14;                     // parallax of the veil wisps (fog above the ground)
+const WISP_SPRITES = 3;
+const WN = 34;                          // wisp pool size
+const DIM_CUT = 0.5;                    // inside the polygon but outside the cone: darkness × (1 - DIM_CUT)
+const TIDE_STEPS = 16;
+
+const QUAL = {
+  low: { name: 'low', dpr: 1, fog: 4, wA: 5, wB: 0 },
+  med: { name: 'med', dpr: 1.5, fog: 2, wA: 9, wB: 3 },
+  high: { name: 'high', dpr: 2, fog: 2, wA: 12, wB: 5 },
+};
+
+const BONE = '#e8e4d8', MIST = '#9fb3ab', RED = '#ff4d3a', INK = '#0a100f', VOID = '#18221f', BASE_FLOOR = '#141c1a';
+const TIDE_VEIL = '#c4cfc9';
+const MARK_FONT = '800 19px "Big Shoulders Display", "Zen Kaku Gothic New", system-ui, sans-serif';
+const DASH_UNKNOWN = [8, 8];
+const NO_DASH = [];
+const EMPTY = [];
+
+function rgbaStr(r, g, b, a) { return 'rgba(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ',' + a.toFixed(3) + ')'; }
+function fogTable(from, to) {
+  const out = [];
+  for (let i = 0; i < TIDE_STEPS; i++) {
+    const k = i / (TIDE_STEPS - 1);
+    out.push(rgbaStr(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k, from[3] + (to[3] - from[3]) * k));
+  }
+  return out;
+}
+// memory darkness: dark slate (light fog) / greyer, thicker slate (heavy fog) → pale white tide
+const MEM_LIGHT = fogTable([8, 14, 13, 0.83], [170, 184, 178, 0.9]);
+const MEM_HEAVY = fogTable([21, 30, 28, 0.87], [170, 184, 178, 0.92]);
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const sstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+/* ============================================================================================ state */
+let cv = null, ctx = null, ro = null;
+let cssW = 0, cssH = 0, W = 0, H = 0;
+let dpr = 1;            // device px per CSS px
+let S = 1;              // device px per world px (zoom × dpr, quantised so chunk sizes are integers)
+let zoom = 1;           // CSS px per world px
+let qual = QUAL.med, adaptCap = 2, slowT = 0, coolT = 0;
+let needResize = true;
+
+// fog buffer
+let F = null, fctx = null, fw = 0, fh = 0, fogDiv = 2;
+
+// camera (world px) and the integer device translation of the world origin
+let camX = 0, camY = 0, ancX = 0, ancY = 0, lookX = 0, lookY = 0, camSnap = true;
+let ox = 0, oy = 0;
+let vx0 = 0, vy0 = 0, vx1 = 0, vy1 = 0;   // world view rect of this frame
+
+// raid binding
+let curRaid = null, curMap = null;
+let seenC = new Uint8Array(0), visC = new Uint8Array(0);
+const markS = new Uint8Array(256), markT = new Float32Array(256);
+
+// static chunks
+let chunkN = CHUNK_TILES, chunkD = 512, cCols = 0, cRows = 0;
+let cGrid = [];                 // chunk index → slot | null
+const slots = [];               // { cv, cx, ci, dirty, used }
+let frameNo = 0, paintedVer = -1, tilesCopy = null, paints = 0;
+
+// visibility polygon (world px)
+const SEG_IDX = new Int32Array(16384);
+const POLY = new Float32Array(16384);
+let polyN = 0, polyX = NaN, polyY = NaN, polyR = 0, polyMap = null, polyVer = -1, polySegs = null;
+let pbx0 = 0, pby0 = 0, pbx1 = 0, pby1 = 0;
+
+// wisps (world px)
+const wX = new Float32Array(WN), wY = new Float32Array(WN), wS = new Float32Array(WN), wA = new Float32Array(WN);
+const wRot = new Float32Array(WN), wV = new Float32Array(WN), wPh = new Float32Array(WN);
+const wK = new Uint8Array(WN), wL = new Uint8Array(WN);
+let wCount = 0, wispsReady = false, wispHeavy = false;
+
+// lights scratch: 0 outside the polygon, 1 inside, 2 skipped
+const LIN = new Uint8Array(64);
+
+// sprites
+let SPR = null, spritesDirty = true;
+const glowCache = new Map();
+
+// timing
+let lastT = 0, frameDt = 0;
+const stats = { ms: 0, dpr: 1, fps: 0, chunks: 0, slots: 0, painted: 0, repaints: 0, poly: 0 };
+const debug = { fog: true, wisps: true, adapt: true };
+
+/* ============================================================================================ sprites */
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, w | 0);
+  c.height = Math.max(1, h | 0);
+  return c;
+}
+
+/** Square alpha sprite: fn(r, dx, dy) → 0..1 with r the radius normalised to the sprite's half-size. */
+function alphaSprite(size, fn, r, g, b) {
+  const c = makeCanvas(size, size), x2 = c.getContext('2d');
+  const img = x2.createImageData(size, size), d = img.data, h = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x + 0.5 - h) / h, dy = (y + 0.5 - h) / h;
+      const a = fn(Math.sqrt(dx * dx + dy * dy), dx, dy);
+      const i = (y * size + x) * 4;
+      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255;
+    }
+  }
+  x2.putImageData(img, 0, 0);
+  return c;
+}
+
+// view cone pointing east (+x): soft angular edges × radial falloff toward the range limit
+function coneAlpha(r, dx, dy) {
+  if (r >= 1) return 0;
+  const rad = 1 - sstep((r - 0.7) / 0.3);
+  if (r < 0.04) return rad;
+  const th = Math.abs(Math.atan2(dy, dx));
+  return (1 - sstep((th - CONE_HALF + CONE_SOFT) / (2 * CONE_SOFT))) * rad;
+}
+const dimAlpha = (r) => 1 - sstep((r - 0.6) / 0.4);
+const hazeAlpha = (r) => sstep((r - 0.42) / 0.38) * (1 - sstep((r - 0.82) / 0.18));
+const cutAlpha = (r) => (r >= 1 ? 0 : (1 - r * r) * (1 - r * r));
+const glowAlpha = (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.7));
+
+function hash2(ix, iy, s) {
+  let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iy | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y, s) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function fbm(x, y, s) {
+  let v = 0, amp = 0.5, f = 1;
+  for (let o = 0; o < 4; o++) { v += amp * vnoise(x * f, y * f, s + o * 17); amp *= 0.5; f *= 2.03; }
+  return v / 0.9375;
+}
+/** Soft, streaky fog wisp (elongated along the wind), pale mist colour, alpha from fractal value noise. */
+function wispSprite(seed) {
+  const w = 160, h = 112;
+  const c = makeCanvas(w, h), x2 = c.getContext('2d');
+  const img = x2.createImageData(w, h), d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const ex = (x + 0.5) / w * 2 - 1, ey = (y + 0.5) / h * 2 - 1;
+      const e = 1 - (ex * ex + ey * ey);
+      let a = 0;
+      if (e > 0) {
+        const n = fbm(x / w * 2.4 + seed * 3.7, y / h * 3.4 + seed * 1.3, seed * 31);
+        a = clamp((n - 0.33) * 2.1, 0, 1) * Math.pow(e, 1.25);
+      }
+      const i = (y * w + x) * 4;
+      d[i] = 186; d[i + 1] = 200; d[i + 2] = 194; d[i + 3] = a * 255;
+    }
+  }
+  x2.putImageData(img, 0, 0);
+  return c;
+}
+
+function buildSprites() {
+  spritesDirty = false;
+  glowCache.clear();
+  try {
+    const wisps = [];
+    for (let k = 0; k < WISP_SPRITES; k++) wisps.push(wispSprite(k + 1));
+    SPR = {
+      cone: alphaSprite(320, coneAlpha, 0, 0, 0),
+      dim: alphaSprite(192, dimAlpha, 0, 0, 0),
+      haze: alphaSprite(192, hazeAlpha, 152, 170, 163),
+      cut: alphaSprite(96, cutAlpha, 0, 0, 0),
+      wisps,
+    };
+  } catch (e) {
+    SPR = null;
+    try { console.warn('[render] sprites', e); } catch (_) { /* ignore */ }
+  }
+}
+
+/** Additive glow sprite in a light's colour (built once per colour string, at most a handful). */
+function glowFor(col) {
+  const key = typeof col === 'string' ? col : '#ffd08c';
+  let s = glowCache.get(key);
+  if (s) return s;
+  let r = 255, g = 208, b = 140;
+  try {
+    const c1 = makeCanvas(1, 1), x1 = c1.getContext('2d');
+    x1.fillStyle = key; x1.fillRect(0, 0, 1, 1);
+    const px = x1.getImageData(0, 0, 1, 1).data;
+    r = px[0]; g = px[1]; b = px[2];
+  } catch (e) { /* default colour */ }
+  s = alphaSprite(96, glowAlpha, r, g, b);
+  if (glowCache.size < 16) glowCache.set(key, s);
+  return s;
+}
+
+/* ============================================================================================ sizing */
+function readSize() {
+  if (!cv) return false;
+  let w = 0, h = 0;
+  try { const r = cv.getBoundingClientRect(); w = r.width; h = r.height; } catch (e) { w = 0; h = 0; }
+  if (!(w > 1 && h > 1)) return false;
+  let dev = 1;
+  try { dev = window.devicePixelRatio || 1; } catch (e) { dev = 1; }
+  const d = Math.max(1, Math.min(dev, qual.dpr, adaptCap));
+  cssW = w; cssH = h; dpr = d;
+  const nw = Math.max(1, Math.round(w * d)), nh = Math.max(1, Math.round(h * d));
+  if (cv.width !== nw || cv.height !== nh) { cv.width = nw; cv.height = nh; }
+  W = nw; H = nh;
+
+  // zoom: the short side shows ~520 world px; S quantised so that a chunk is an integer number of device px
+  const z0 = clamp(Math.min(w, h) / VIEW_SHORT, ZOOM_MIN, ZOOM_MAX);
+  const s0 = z0 * d;
+  let n = CHUNK_TILES;
+  while (n > 4 && n * T * s0 > CHUNK_MAX_PX) n >>= 1;
+  const cd = Math.max(8, Math.round(n * T * s0));
+  if (n !== chunkN || cd !== chunkD) { chunkN = n; chunkD = cd; resetChunks(); }
+  S = cd / (n * T);
+  zoom = S / d;
+
+  // fog buffer: its resolution follows CSS px (1/2, 'low' 1/4), not device px -- the fog is soft anyway and
+  // its passes are fill-rate bound, so a dpr-2 canvas must not quadruple their cost
+  fogDiv = qual.fog * d;
+  const nfw = Math.max(1, Math.ceil(W / fogDiv)), nfh = Math.max(1, Math.ceil(H / fogDiv));
+  if (F && (F.width !== nfw || F.height !== nfh)) { F.width = nfw; F.height = nfh; }
+  fw = nfw; fh = nfh;
+  stats.dpr = d;
+  needResize = false;
+  return true;
+}
+
+/* ============================================================================================ static chunks */
+function resetChunks() {
+  for (let k = 0; k < slots.length; k++) {
+    const s = slots[k];
+    s.ci = -1; s.dirty = true; s.used = 0;
+    if (s.cv.width !== chunkD || s.cv.height !== chunkD) { s.cv.width = chunkD; s.cv.height = chunkD; }
+  }
+  cCols = curMap ? Math.ceil(curMap.w / chunkN) : 0;
+  cRows = curMap ? Math.ceil(curMap.h / chunkN) : 0;
+  const n = cCols * cRows;
+  if (cGrid.length !== n) cGrid = new Array(n);
+  for (let k = 0; k < n; k++) cGrid[k] = null;
+}
+
+function freeChunks() {
+  for (let k = 0; k < slots.length; k++) { const s = slots[k]; s.cv.width = 1; s.cv.height = 1; }
+  slots.length = 0;
+  for (let k = 0; k < cGrid.length; k++) cGrid[k] = null;
+}
+
+function markAllDirty() { for (let k = 0; k < slots.length; k++) slots[k].dirty = true; }
+
+/** Mark the chunks whose painting can see tile (tx, ty) (neighbours + 1-tile prop overhang). */
+function dirtyAround(tx, ty) {
+  if (!cCols) return;
+  const i0 = Math.max(0, Math.floor((tx - 2) / chunkN)), i1 = Math.min(cCols - 1, Math.floor((tx + 2) / chunkN));
+  const j0 = Math.max(0, Math.floor((ty - 2) / chunkN)), j1 = Math.min(cRows - 1, Math.floor((ty + 2) / chunkN));
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const s = cGrid[j * cCols + i]; if (s) s.dirty = true; }
+}
+
+/** map.version moved on: diff the tiles and repaint only the chunks around changed tiles. */
+function syncVersion(map) {
+  const tiles = map.tiles;
+  if (tilesCopy && tiles && tilesCopy.length === tiles.length && map.w > 0) {
+    for (let i = 0; i < tiles.length; i++) {
+      if (tiles[i] !== tilesCopy[i]) { tilesCopy[i] = tiles[i]; dirtyAround(i % map.w, (i / map.w) | 0); }
+    }
+  } else {
+    markAllDirty();
+    tilesCopy = tiles ? new Uint8Array(tiles) : null;
+  }
+  paintedVer = map.version;
+  polyMap = null;
+}
+
+function getSlot(ci, cap, force) {
+  const have = cGrid[ci];
+  if (have) return have;
+  let pick = null;
+  if (slots.length < cap) {
+    const c = makeCanvas(chunkD, chunkD);
+    pick = { cv: c, cx: c.getContext('2d'), ci: -1, dirty: true, used: 0 };
+    slots.push(pick);
+  } else {
+    for (let k = 0; k < slots.length; k++) {
+      const s = slots[k];
+      if (s.used === frameNo) continue;
+      if (!pick || s.used < pick.used) pick = s;
+    }
+    if (!pick || (!force && pick.ci >= 0 && pick.used > frameNo - 90)) {
+      if (!force) return null;
+      const c = makeCanvas(chunkD, chunkD);
+      pick = { cv: c, cx: c.getContext('2d'), ci: -1, dirty: true, used: 0 };
+      slots.push(pick);
+    }
+    if (pick.ci >= 0 && cGrid[pick.ci] === pick) cGrid[pick.ci] = null;
+  }
+  pick.ci = ci; pick.dirty = true;
+  cGrid[ci] = pick;
+  return pick;
+}
+
+function paintSlot(s, map) {
+  const i = s.ci % cCols, j = (s.ci / cCols) | 0;
+  const tx0 = i * chunkN, ty0 = j * chunkN;
+  const tw = Math.min(chunkN, map.w - tx0), th = Math.min(chunkN, map.h - ty0);
+  const g = s.cx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, chunkD, chunkD);
+  g.fillStyle = BASE_FLOOR;
+  g.fillRect(0, 0, Math.ceil(tw * T * S), Math.ceil(th * T * S));
+  g.setTransform(S, 0, 0, S, -i * chunkD, -j * chunkD);
+  try { if (typeof SP.paintTiles === 'function') SP.paintTiles(g, map, tx0, ty0, tw, th); } catch (e) { /* sprites never throw */ }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  s.dirty = false;
+  paints++;
+  stats.repaints++;
+}
+
+/** Give back the memory of chunk canvases beyond the cache size that have not been shown for ~2 s
+ *  (one per frame; also shrinks the cache after an orientation or quality change). */
+function trimSlots(cap) {
+  if (slots.length <= cap) return;
+  let k0 = -1, u = frameNo - 120;
+  for (let k = 0; k < slots.length; k++) { const s = slots[k]; if (s.used < u) { u = s.used; k0 = k; } }
+  if (k0 < 0) return;
+  const s = slots[k0];
+  if (s.ci >= 0 && cGrid[s.ci] === s) cGrid[s.ci] = null;
+  s.cv.width = 1; s.cv.height = 1;
+  slots[k0] = slots[slots.length - 1];
+  slots.length--;
+}
+
+function drawStatic(map, t0) {
+  const g = ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  // outside the map
+  const mapR = ox + Math.round(map.w * T * S), mapB = oy + Math.round(map.h * T * S);
+  g.fillStyle = VOID;
+  if (ox > 0) g.fillRect(0, 0, ox, H);
+  if (mapR < W) g.fillRect(Math.max(0, mapR), 0, W - Math.max(0, mapR), H);
+  if (oy > 0) g.fillRect(0, 0, W, oy);
+  if (mapB < H) g.fillRect(0, Math.max(0, mapB), W, H - Math.max(0, mapB));
+  if (!cCols) return;
+  const i0 = Math.max(0, Math.floor(-ox / chunkD)), i1 = Math.min(cCols - 1, Math.floor((W - 1 - ox) / chunkD));
+  const j0 = Math.max(0, Math.floor(-oy / chunkD)), j1 = Math.min(cRows - 1, Math.floor((H - 1 - oy) / chunkD));
+  if (i1 < i0 || j1 < j0) return;
+  const cap = Math.max(LRU_MIN, (i1 - i0 + 1) * (j1 - j0 + 1) + 6);
+  let shown = 0;
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      const s = getSlot(j * cCols + i, cap, true);
+      s.used = frameNo;
+      if (s.dirty) paintSlot(s, map);
+      g.drawImage(s.cv, ox + i * chunkD, oy + j * chunkD);
+      shown++;
+    }
+  }
+  stats.chunks = shown;
+  // prefetch one ring chunk per frame (nearest to where the camera is heading) while the frame is cheap
+  if (paints === 0 && performance.now() - t0 < 5) {
+    const hx = camX + lookX * 2, hy = camY + lookY * 2;
+    let best = -1, bestD = Infinity;
+    for (let j = j0 - 1; j <= j1 + 1; j++) {
+      if (j < 0 || j >= cRows) continue;
+      for (let i = i0 - 1; i <= i1 + 1; i++) {
+        if (i < 0 || i >= cCols || (i >= i0 && i <= i1 && j >= j0 && j <= j1)) continue;
+        const ci = j * cCols + i, s = cGrid[ci];
+        if (s && !s.dirty) continue;
+        const cx = (i + 0.5) * chunkN * T - hx, cy = (j + 0.5) * chunkN * T - hy;
+        const d = cx * cx + cy * cy;
+        if (d < bestD) { bestD = d; best = ci; }
+      }
+    }
+    if (best >= 0) {
+      const s = getSlot(best, cap, false);
+      if (s) { s.used = frameNo; if (s.dirty) paintSlot(s, map); }
+    }
+  }
+  trimSlots(cap);
+  stats.slots = slots.length;
+}
+
+/* ============================================================================================ visibility */
+function updatePoly(map, x, y, R) {
+  if (x === polyX && y === polyY && R === polyR && map === polyMap && map.version === polyVer && map.segs === polySegs) return;
+  polyX = x; polyY = y; polyR = R; polyMap = map; polyVer = map.version; polySegs = map.segs;
+  let n = 0;
+  try {
+    const cnt = map.segsNear(x, y, R, SEG_IDX);
+    n = visibilityPolygon(map.segs, SEG_IDX, cnt, x, y, R, POLY);
+  } catch (e) { n = 0; }
+  if (!(n >= 3)) { // degrade gracefully: the whole sight square
+    POLY[0] = x - R; POLY[1] = y - R; POLY[2] = x + R; POLY[3] = y - R;
+    POLY[4] = x + R; POLY[5] = y + R; POLY[6] = x - R; POLY[7] = y + R;
+    n = 4;
+  }
+  polyN = n;
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let k = 0; k < n; k++) {
+    const px = POLY[2 * k], py = POLY[2 * k + 1];
+    if (px < a) a = px; if (px > c) c = px; if (py < b) b = py; if (py > d) d = py;
+  }
+  pbx0 = a; pby0 = b; pbx1 = c; pby1 = d;
+  stats.poly = n;
+}
+
+function inPoly(x, y) {
+  if (x < pbx0 || x > pbx1 || y < pby0 || y > pby1) return false;
+  return pointInPolygon(x, y, POLY, polyN);
+}
+
+const inView = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
+
+function extractVisible(ex, p) {
+  const x0 = ex.x, y0 = ex.y, x1 = ex.x + ex.w, y1 = ex.y + ex.h;
+  if (x1 < pbx0 || x0 > pbx1 || y1 < pby0 || y0 > pby1) return false;
+  if (x1 < vx0 || x0 > vx1 || y1 < vy0 || y0 > vy1) return false;
+  if (inPoly(clamp(p.x, x0 + 3, x1 - 3), clamp(p.y, y0 + 3, y1 - 3))) return true;
+  if (inPoly((x0 + x1) * 0.5, (y0 + y1) * 0.5)) return true;
+  return inPoly(x0 + 6, y0 + 6) || inPoly(x1 - 6, y0 + 6) || inPoly(x0 + 6, y1 - 6) || inPoly(x1 - 6, y1 - 6);
+}
+
+/* ============================================================================================ camera */
+function updateCamera(raid, dt) {
+  const p = raid.player, map = raid.map;
+  const st = Input && Input.state;
+  let tx = 0, ty = 0, kLook = 3.2;
+  if (st && st.mouse && st.mouse.active && !st.touch && raid.state === 'play' && !p.dead) {
+    // mouse: lead toward the cursor (screen offset from the view centre → world px)
+    tx = (st.mouse.x - cssW * 0.5) / zoom * 0.3;
+    ty = (st.mouse.y - cssH * 0.5) / zoom * 0.3;
+    const l = Math.sqrt(tx * tx + ty * ty);
+    if (l > LOOK_MOUSE) { tx *= LOOK_MOUSE / l; ty *= LOOK_MOUSE / l; }
+    kLook = 4.5;
+  } else if (st && st.aimActive && st.aimMag > 0.12 && !p.dead) {
+    const L = st.fire ? LOOK_FIRE : LOOK_AIM + (LOOK_AIM_FULL - LOOK_AIM) * clamp((st.aimMag - 0.12) / 0.5, 0, 1);
+    tx = Math.cos(p.aim) * L; ty = Math.sin(p.aim) * L;
+    kLook = 3.6;
+  } else if (!p.dead) {
+    const L = p.moving ? (p.sprinting ? LOOK_MOVE * 1.4 : LOOK_MOVE) : LOOK_IDLE;
+    tx = Math.cos(p.face) * L; ty = Math.sin(p.face) * L;
+    kLook = 2.2;
+  }
+  if (camSnap) {
+    ancX = p.x; ancY = p.y; lookX = tx; lookY = ty;
+    camSnap = false;
+  } else if (dt > 0) {
+    const a = 1 - Math.exp(-kLook * dt), b = 1 - Math.exp(-14 * dt);
+    lookX += (tx - lookX) * a; lookY += (ty - lookY) * a;
+    ancX += (p.x - ancX) * b; ancY += (p.y - ancY) * b;
+  }
+  let cx = ancX + lookX, cy = ancY + lookY;
+  // stay over the map: at most CAM_EDGE of the half view beyond its edge (spawns sit on the map edge, the
+  // player must not end up under the thumb controls); outside the map is drawn as fog
+  const hw = cssW * 0.5 / zoom, hh = cssH * 0.5 / zoom;
+  const mx = hw * CAM_EDGE, my = hh * CAM_EDGE;
+  const mw = map.w * T, mh = map.h * T;
+  if (mw + 2 * mx <= 2 * hw) cx = mw * 0.5; else cx = clamp(cx, hw - mx, mw + mx - hw);
+  if (mh + 2 * my <= 2 * hh) cy = mh * 0.5; else cy = clamp(cy, hh - my, mh + my - hh);
+  camX = cx; camY = cy;
+  let cam = raid.cam;
+  if (!cam) cam = raid.cam = { x: 0, y: 0, zoom: 1, vw: 1, vh: 1 };
+  cam.x = cx; cam.y = cy; cam.zoom = zoom; cam.vw = cssW; cam.vh = cssH;
+  let shx = 0, shy = 0;
+  try { const sh = FX.getShake(); if (sh) { shx = sh.x || 0; shy = sh.y || 0; } } catch (e) { /* no shake */ }
+  ox = Math.round(W * 0.5 - cx * S + shx * dpr);
+  oy = Math.round(H * 0.5 - cy * S + shy * dpr);
+  vx0 = -ox / S; vy0 = -oy / S; vx1 = (W - ox) / S; vy1 = (H - oy) / S;
+}
+
+/* ============================================================================================ wisps */
+function initWisps(raid) {
+  const heavy = !!(raid && raid.cond && raid.cond.fog === 'heavy');
+  wispHeavy = heavy;
+  const nA = Math.min(WN, Math.round(qual.wA * (heavy ? 1.5 : 1)));
+  const nB = Math.min(WN - nA, Math.round(qual.wB * (heavy ? 1.6 : 1)));
+  wCount = nA + nB;
+  const hw = Math.max(300, cssW * 0.5 / zoom), hh = Math.max(240, cssH * 0.5 / zoom);
+  for (let k = 0; k < wCount; k++) {
+    const b = k >= nA ? 1 : 0;
+    wL[k] = b;
+    wS[k] = b ? 420 + Math.random() * 380 : 280 + Math.random() * 360;
+    wA[k] = b ? (heavy ? 0.1 : 0.055) * (0.7 + Math.random() * 0.6) : (heavy ? 0.3 : 0.22) * (0.65 + Math.random() * 0.7);
+    wX[k] = camX + (Math.random() * 2 - 1) * (hw + wS[k] * 0.6);
+    wY[k] = camY + (Math.random() * 2 - 1) * (hh + wS[k] * 0.6);
+    wRot[k] = (Math.random() - 0.5) * 0.45;
+    wV[k] = 0.55 + Math.random() * 0.9;
+    wPh[k] = Math.random() * TAU;
+    wK[k] = (Math.random() * WISP_SPRITES) | 0;
+  }
+  wispsReady = true;
+}
+
+function updateWisps(dt) {
+  const hw = cssW * 0.5 / zoom, hh = cssH * 0.5 / zoom;
+  for (let k = 0; k < wCount; k++) {
+    if (dt > 0) { wX[k] += WIND_X * wV[k] * dt; wY[k] += WIND_Y * wV[k] * dt; }
+    const par = wL[k] ? PAR_B : 1, s = wS[k] * 0.6;
+    const ex = hw / par + s, ey = hh / par + s;
+    const rx = wX[k] - camX, ry = wY[k] - camY;
+    if (rx > ex) wX[k] -= 2 * ex; else if (rx < -ex) wX[k] += 2 * ex;
+    if (ry > ey) wY[k] -= 2 * ey; else if (ry < -ey) wY[k] += 2 * ey;
+  }
+}
+
+function drawWisps(f, layer, fs, fx, fy, t, aMul) {
+  if (!SPR || !debug.wisps) return;
+  const par = layer ? PAR_B : 1;
+  for (let k = 0; k < wCount; k++) {
+    if (wL[k] !== layer) continue;
+    const x = camX + (wX[k] - camX) * par, y = camY + (wY[k] - camY) * par;
+    const s = wS[k];
+    if (x + s < vx0 || x - s > vx1 || y + s < vy0 || y - s > vy1) continue;
+    let a = wA[k] * aMul * (0.72 + 0.28 * Math.sin(t * 0.33 + wPh[k]));
+    if (a <= 0.004) continue;
+    if (a > 1) a = 1;
+    const c = Math.cos(wRot[k]) * fs, sn = Math.sin(wRot[k]) * fs;
+    f.setTransform(c, sn, -sn, c, fx + x * fs, fy + y * fs);
+    f.globalAlpha = a;
+    f.drawImage(SPR.wisps[wK[k]], -s * 0.5, -s * 0.35, s, s * 0.7);
+  }
+  f.globalAlpha = 1;
+}
+
+/* ============================================================================================ fog / light */
+function tideK(raid) {
+  const td = raid.tide;
+  if (td && td.t >= 0) return 0.25 + 0.75 * sstep(td.t / 25);
+  const left = raid.timeLeft;
+  if (raid.state === 'play' && left < 40 && left >= 0) return (40 - left) / 40 * 0.22;
+  return 0;
+}
+
+function drawFog(raid, p, R, t) {
+  const f = fctx;
+  if (!f || !SPR || fw < 2) return;
+  const heavy = !!(raid.cond && raid.cond.fog === 'heavy');
+  const tk = tideK(raid);
+  const fs = S / fogDiv, fx = ox / fogDiv, fy = oy / fogDiv;
+  f.setTransform(1, 0, 0, 1, 0, 0);
+  f.globalCompositeOperation = 'source-over';
+  f.globalAlpha = 1;
+  f.clearRect(0, 0, fw, fh);
+  const ti = Math.min(TIDE_STEPS - 1, Math.round(tk * (TIDE_STEPS - 1)));
+  f.fillStyle = heavy ? MEM_HEAVY[ti] : MEM_LIGHT[ti];
+  f.fillRect(0, 0, fw, fh);
+  // fog drifting through the dark
+  drawWisps(f, 0, fs, fx, fy, t, 1 + tk * 0.6);
+
+  // sight: clip to the visibility polygon, haze at its edge, then cut the darkness out
+  const Rv = R * (1 - 0.42 * tk);
+  f.setTransform(fs, 0, 0, fs, fx, fy);
+  f.save();
+  try {
+    f.beginPath();
+    f.moveTo(POLY[0], POLY[1]);
+    for (let k = 1; k < polyN; k++) f.lineTo(POLY[2 * k], POLY[2 * k + 1]);
+    f.closePath();
+    f.clip();
+    // (the haze ends at Rv like every cut sprite: the polygon is clipped to a square of half-size R,
+    //  anything drawn past Rv would show that square's straight edges)
+    f.globalAlpha = Math.min(1, (heavy ? 0.5 : 0.38) + 0.35 * tk);
+    f.drawImage(SPR.haze, p.x - Rv, p.y - Rv, Rv * 2, Rv * 2);
+    f.globalCompositeOperation = 'destination-out';
+    f.globalAlpha = DIM_CUT;
+    f.drawImage(SPR.dim, p.x - Rv, p.y - Rv, Rv * 2, Rv * 2);
+    f.globalAlpha = 1;
+    const fc = Math.cos(p.face || 0) * fs, fsn = Math.sin(p.face || 0) * fs;
+    f.setTransform(fc, fsn, -fsn, fc, fx + p.x * fs, fy + p.y * fs);
+    f.drawImage(SPR.cone, -Rv, -Rv, Rv * 2, Rv * 2);
+    f.setTransform(fs, 0, 0, fs, fx, fy);
+    const pr = PERI * 1.4;
+    f.drawImage(SPR.dim, p.x - pr, p.y - pr, pr * 2, pr * 2);
+  } finally {
+    f.restore();
+  }
+
+  // dynamic lights (muzzle flashes, sparks) punch through the darkness; weaker behind walls
+  const L = FX.lights;
+  const nL = L ? Math.min(L.length, LIN.length) : 0;
+  let anyL = false;
+  if (nL) {
+    f.setTransform(fs, 0, 0, fs, fx, fy);
+    f.globalCompositeOperation = 'destination-out';
+    for (let k = 0; k < nL; k++) {
+      const l = L[k];
+      LIN[k] = 2;
+      if (!l || !(l.i > 0.01) || !(l.r > 0)) continue;
+      const r = l.r;
+      if (l.x + r < vx0 || l.x - r > vx1 || l.y + r < vy0 || l.y - r > vy1) continue;
+      const dx = l.x - p.x, dy = l.y - p.y;
+      const inside = dx * dx + dy * dy < 3600 || inPoly(l.x, l.y);
+      LIN[k] = inside ? 1 : 0;
+      anyL = true;
+      const rr = inside ? r : r * 0.75;
+      f.globalAlpha = Math.min(1, l.i * (inside ? 0.92 : 0.3));
+      f.drawImage(SPR.cut, l.x - rr, l.y - rr, rr * 2, rr * 2);
+    }
+    f.globalCompositeOperation = 'source-over';
+    f.globalAlpha = 1;
+  }
+
+  // veil: faint wisps over everything (parallax), the white tide whitening it all
+  drawWisps(f, 1, fs, fx, fy, t, 1 + tk * 2.4);
+  if (tk > 0.001) {
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    f.globalAlpha = 0.26 * tk;
+    f.fillStyle = TIDE_VEIL;
+    f.fillRect(0, 0, fw, fh);
+    f.globalAlpha = 1;
+  }
+
+  // composite (bilinear upscale = soft edges for free)
+  const g = ctx;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  g.imageSmoothingEnabled = true;
+  g.drawImage(F, 0, 0, fw, fh, 0, 0, fw * fogDiv, fh * fogDiv);
+
+  // warm additive glow of the same lights
+  if (anyL) {
+    g.setTransform(S, 0, 0, S, ox, oy);
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < nL; k++) {
+      if (LIN[k] === 2) continue;
+      const l = L[k];
+      const r = l.r * (LIN[k] ? 0.85 : 0.7);
+      g.globalAlpha = Math.min(1, l.i * (LIN[k] ? 0.32 : 0.16));
+      g.drawImage(glowFor(l.color), l.x - r, l.y - r, r * 2, r * 2);
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+  }
+}
+
+/* ============================================================================================ world */
+function drawWorld(raid, map, p, t, R) {
+  const g = ctx;
+  g.setTransform(S, 0, 0, S, ox, oy);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+
+  // water ripples (only around the player: elsewhere they would sit under the darkness anyway)
+  if (typeof SP.drawWater === 'function') {
+    const x0 = Math.max(vx0, p.x - R), y0 = Math.max(vy0, p.y - R), x1 = Math.min(vx1, p.x + R), y1 = Math.min(vy1, p.y + R);
+    if (x1 > x0 && y1 > y0) { try { SP.drawWater(g, x0, y0, x1, y1, t, map); } catch (e) { /* visual only */ } }
+  }
+  try { FX.drawGround(g); } catch (e) { /* visual only */ }
+  g.setTransform(S, 0, 0, S, ox, oy);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+
+  const it = raid.state === 'play' && !p.dead ? raid.interactTarget : null;
+  const hi = it ? it.obj : null;
+
+  // extracts
+  const exs = raid.extracts || EMPTY;
+  const exing = raid.extracting ? raid.extracting.ex : null;
+  for (let k = 0; k < exs.length; k++) {
+    const ex = exs[k];
+    if (!ex || !extractVisible(ex, p)) continue;
+    ex.active = ex === exing;
+    if (ex.known === false) {
+      g.globalAlpha = 0.32; g.strokeStyle = MIST; g.lineWidth = 1.5;
+      g.setLineDash(DASH_UNKNOWN);
+      g.strokeRect(ex.x + 2, ex.y + 2, ex.w - 4, ex.h - 4);
+      g.setLineDash(NO_DASH);
+      g.globalAlpha = 1;
+    } else if (typeof SP.drawExtract === 'function') SP.drawExtract(g, ex, t);
+  }
+  // switches (wall panels: test a few points around the panel)
+  const sws = raid.switches || EMPTY;
+  for (let k = 0; k < sws.length; k++) {
+    const s = sws[k];
+    if (!s || !inView(s.x, s.y, 32)) continue;
+    if (!(inPoly(s.x, s.y) || inPoly(s.x, s.y + 14) || inPoly(s.x, s.y - 14) || inPoly(s.x + 14, s.y) || inPoly(s.x - 14, s.y))) continue;
+    if (typeof SP.drawSwitch === 'function') SP.drawSwitch(g, s, t, hi === s);
+  }
+  // loot piles
+  const gr = raid.ground || EMPTY;
+  for (let k = 0; k < gr.length; k++) {
+    const gi = gr[k];
+    if (!gi || !inView(gi.x, gi.y, 24) || !inPoly(gi.x, gi.y)) continue;
+    if (typeof SP.drawGroundItem === 'function') SP.drawGroundItem(g, gi, t);
+  }
+  // containers
+  const cs = raid.containers || EMPTY;
+  if (seenC.length !== cs.length) { seenC = new Uint8Array(cs.length); visC = new Uint8Array(cs.length); }
+  visC.fill(0);
+  for (let k = 0; k < cs.length; k++) {
+    const c = cs[k];
+    if (!c || !inView(c.x, c.y, 28) || !inPoly(c.x, c.y)) continue;
+    visC[k] = 1; seenC[k] = 1;
+    if (typeof SP.drawContainer === 'function') SP.drawContainer(g, c, t, hi === c);
+  }
+  // corpses (the player's own body always)
+  const acts = raid.actors || EMPTY;
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k];
+    if (!a || !a.dead || !inView(a.x, a.y, 32)) continue;
+    if (a !== p && !inPoly(a.x, a.y)) continue;
+    if (typeof SP.drawCorpse === 'function') SP.drawCorpse(g, a, t);
+  }
+  // living actors: AI only when seen, the player last (on top)
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k];
+    if (!a || a.dead || a === p || !a.seenByPlayer || !inView(a.x, a.y, 32)) continue;
+    if (typeof SP.drawActor === 'function') SP.drawActor(g, a, t);
+  }
+  if (!p.dead && typeof SP.drawActor === 'function') SP.drawActor(g, p, t);
+  // hit flash on enemies (sprites also swap to a flash palette)
+  let ring = false;
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k];
+    if (!a || a.dead || a === p || !a.seenByPlayer || !(a.hurtT < 0.08)) continue;
+    if (!ring) { g.strokeStyle = BONE; g.lineWidth = 2.2; ring = true; }
+    g.globalAlpha = 0.9 * (1 - a.hurtT / 0.08);
+    g.beginPath(); g.arc(a.x, a.y, (a.r || 12) + 4 + a.hurtT * 60, 0, TAU); g.stroke();
+  }
+  g.globalAlpha = 1;
+  try { FX.drawAir(g); } catch (e) { /* visual only */ }
+}
+
+/* ============================================================================================ overlays */
+function drawMemory(raid) {
+  const cs = raid.containers;
+  if (!cs || !cs.length) return;
+  const g = ctx;
+  g.lineWidth = 1.4 / zoom;
+  g.strokeStyle = MIST;
+  for (let pass = 0; pass < 2; pass++) {
+    let any = false;
+    g.beginPath();
+    for (let k = 0; k < cs.length; k++) {
+      if (!seenC[k] || visC[k]) continue;
+      const c = cs[k];
+      if (!c || !inView(c.x, c.y, 20)) continue;
+      const empty = !!(c.searched && c.grid && c.grid.items && c.grid.items.length === 0);
+      if ((pass === 1) !== empty) continue;
+      const x0 = c.x - 11, y0 = c.y - 11, x1 = c.x + 11, y1 = c.y + 11, q = 5;
+      g.moveTo(x0, y0 + q); g.lineTo(x0, y0); g.lineTo(x0 + q, y0);
+      g.moveTo(x1 - q, y0); g.lineTo(x1, y0); g.lineTo(x1, y0 + q);
+      g.moveTo(x1, y1 - q); g.lineTo(x1, y1); g.lineTo(x1 - q, y1);
+      g.moveTo(x0 + q, y1); g.lineTo(x0, y1); g.lineTo(x0, y1 - q);
+      any = true;
+    }
+    if (any) { g.globalAlpha = pass ? 0.16 : 0.42; g.stroke(); }
+  }
+  g.globalAlpha = 1;
+}
+
+function highlightPath(g, kind, x, y, w, h) {
+  g.beginPath();
+  if (kind === 0) g.arc(x, y, w, 0, TAU);
+  else g.rect(x, y, w, h);
+}
+
+function drawInteract(it, t) {
+  const o = it.obj;
+  if (!o) return;
+  let kind = -1, x = 0, y = 0, w = 0, h = 0;
+  switch (it.type) {
+    case 'corpse': kind = 0; x = o.x; y = o.y; w = 23; break;
+    case 'ground': kind = 0; x = o.x; y = o.y; w = 14; break;
+    case 'door': kind = 1; x = o.tx * T - 4; y = o.ty * T - 4; w = T + 8; h = T + 8; break;
+    case 'pay': kind = 1; x = o.x + 2; y = o.y + 2; w = o.w - 4; h = o.h - 4; break;
+    default: return; // containers and switches carry their own highlight (drawn in the world pass)
+  }
+  const g = ctx;
+  const pu = 0.5 + 0.5 * Math.sin(t * 4.4);
+  g.strokeStyle = BONE;
+  g.globalAlpha = 0.16 + 0.14 * pu; g.lineWidth = 4;
+  highlightPath(g, kind, x, y, w, h); g.stroke();
+  g.globalAlpha = 0.5 + 0.4 * pu; g.lineWidth = 1.4;
+  highlightPath(g, kind, x, y, w - (kind === 0 ? 2 : 0), h); g.stroke();
+  g.globalAlpha = 1;
+}
+
+function drawLaser(map, p, st) {
+  const mouseAim = !!(st.mouse && st.mouse.active && !st.touch);
+  const stickAim = !mouseAim && !!st.aimActive && st.aimMag > 0.12;
+  if (!mouseAim && !stickAim) return;
+  if (typeof p.activeWeapon === 'function' && !p.activeWeapon()) return;
+  const c = Math.cos(p.aim), s = Math.sin(p.aim);
+  const m0 = (p.r || 12) + 8;
+  const mx = p.x + c * m0, my = p.y + s * m0;
+  let len = LASER_LEN, hitWall = false;
+  if (typeof map.rayBullet === 'function') {
+    try {
+      const h = map.rayBullet(mx, my, mx + c * LASER_LEN, my + s * LASER_LEN, p.x, p.y);
+      if (h && h.hit) { len = Math.max(0, h.t * LASER_LEN); hitWall = true; }
+    } catch (e) { /* full length */ }
+  }
+  if (len < 3) return;
+  const g = ctx;
+  const firing = !!st.fire;
+  let base = stickAim ? 0.82 : 0.4;
+  if ((typeof p.busy === 'function' && p.busy()) || p.sprinting) base *= 0.35;
+  const col = firing ? RED : BONE;
+  const lw = 1.5 / zoom;
+  g.lineCap = 'round';
+  g.strokeStyle = col;
+  g.globalAlpha = base * 0.2; g.lineWidth = lw * 3.4;
+  g.beginPath(); g.moveTo(mx, my); g.lineTo(mx + c * len, my + s * len); g.stroke();
+  g.lineWidth = lw;
+  for (let k = 0; k < 4; k++) {
+    const a0 = k * 0.25, a1 = a0 + 0.25;
+    g.globalAlpha = base * (1 - a0 * 0.85);
+    g.beginPath(); g.moveTo(mx + c * len * a0, my + s * len * a0); g.lineTo(mx + c * len * a1, my + s * len * a1); g.stroke();
+  }
+  if (hitWall) {
+    g.globalAlpha = base * 0.9;
+    g.fillStyle = col;
+    g.beginPath(); g.arc(mx + c * len, my + s * len, 2.2 / zoom, 0, TAU); g.fill();
+  }
+  g.lineCap = 'butt';
+  g.globalAlpha = 1;
+}
+
+function drawMarks(raid, t) {
+  const g = ctx, acts = raid.actors || EMPTY;
+  let ready = false;
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k];
+    if (!a || a.kind === 'player' || a.dead) continue;
+    const bs = a.brain ? a.brain.state : null;
+    const al = typeof a.alert === 'number' && a.alert > 0 ? (a.alert > 1 ? 1 : a.alert) : 0;
+    let m = bs === 'combat' ? 2 : (bs === 'suspicious' || bs === 'investigate' || bs === 'search') ? 1 : 0;
+    if (!m && al > 0.12) m = 1;
+    const slot = (a.id | 0) & 255;
+    if (markS[slot] !== m) { markS[slot] = m; markT[slot] = t; }
+    if (!m || !a.seenByPlayer) continue;
+    const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr - (a.r || 12) * zoom - 17;
+    if (sx < -24 || sx > cssW + 24 || sy < -24 || sy > cssH + 24) continue;
+    if (!ready) { g.font = MARK_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; ready = true; }
+    const age = t - markT[slot];
+    const pop = age >= 0 && age < 0.24 ? 1 + 0.55 * (1 - age / 0.24) : 1;
+    const r = 10.5 * pop;
+    g.globalAlpha = 0.84; g.fillStyle = INK;
+    g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill();
+    g.lineWidth = 2;
+    if (m === 2) {
+      g.globalAlpha = 1; g.strokeStyle = RED;
+      g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
+    } else {
+      g.globalAlpha = 0.3; g.strokeStyle = MIST;
+      g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
+      g.globalAlpha = 1; g.strokeStyle = BONE;
+      g.beginPath(); g.arc(sx, sy, r, -HALF_PI, -HALF_PI + TAU * Math.max(0.06, al)); g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.fillStyle = m === 2 ? RED : BONE;
+    if (pop !== 1) {
+      g.setTransform(dpr * pop, 0, 0, dpr * pop, sx * dpr, sy * dpr);
+      g.fillText(m === 2 ? '!' : '?', 0, 1);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else g.fillText(m === 2 ? '!' : '?', sx, sy + 1);
+  }
+}
+
+function drawExtractRing(raid, p, t) {
+  const e = raid.extracting;
+  const prog = clamp((e.t || 0) / EXTRACT_TIME, 0, 1);
+  const g = ctx;
+  const sx = (p.x * S + ox) / dpr, sy = (p.y * S + oy) / dpr;
+  const r = 27 + 7 * zoom;
+  g.lineCap = 'butt';
+  g.lineWidth = 5; g.strokeStyle = INK; g.globalAlpha = 0.55;
+  g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
+  g.lineWidth = 3; g.strokeStyle = BONE; g.globalAlpha = 0.95;
+  g.beginPath(); g.arc(sx, sy, r, -HALF_PI, -HALF_PI + TAU * prog); g.stroke();
+  const a = -HALF_PI + TAU * prog, pu = 0.5 + 0.5 * Math.sin(t * 9);
+  g.fillStyle = BONE; g.globalAlpha = 0.6 + 0.4 * pu;
+  g.beginPath(); g.arc(sx + Math.cos(a) * r, sy + Math.sin(a) * r, 3.2, 0, TAU); g.fill();
+  g.globalAlpha = 1;
+}
+
+function drawCrosshair(p, st) {
+  const x = Math.round(st.mouse.x), y = Math.round(st.mouse.y);
+  if (!(x >= 0 && y >= 0 && x <= cssW && y <= cssH)) return;
+  let gap = 6;
+  const wd = typeof p.weaponDef === 'function' ? p.weaponDef() : null;
+  if (wd) {
+    const mf = clamp((p.speed || 0) / 115, 0, 1.4);
+    let sp = (wd.spread || 3) + (wd.moveSpread || 4) * mf + (p.bloom || 0);
+    if (p.sneaking) sp *= p.moving ? 0.75 : 0.6;
+    sp *= p.accMul || 1;
+    const wx = camX + (x - cssW * 0.5) / zoom, wy = camY + (y - cssH * 0.5) / zoom;
+    const d = Math.sqrt((wx - p.x) * (wx - p.x) + (wy - p.y) * (wy - p.y));
+    gap = clamp(Math.tan(sp * 0.5 * DEG) * d * zoom, 3, 46) + 2;
+  }
+  const g = ctx, L = 7;
+  g.lineCap = 'butt';
+  g.beginPath();
+  g.moveTo(x - gap - L, y); g.lineTo(x - gap, y);
+  g.moveTo(x + gap, y); g.lineTo(x + gap + L, y);
+  g.moveTo(x, y - gap - L); g.lineTo(x, y - gap);
+  g.moveTo(x, y + gap); g.lineTo(x, y + gap + L);
+  g.strokeStyle = INK; g.globalAlpha = 0.6; g.lineWidth = 4; g.stroke();
+  g.strokeStyle = st.fire ? RED : BONE; g.globalAlpha = 0.95; g.lineWidth = 2; g.stroke();
+  g.fillStyle = st.fire ? RED : BONE;
+  g.fillRect(x - 1, y - 1, 2, 2);
+  g.globalAlpha = 1;
+}
+
+function drawOverlays(raid, map, p, t) {
+  const g = ctx;
+  const st = Input && Input.state;
+  const playing = raid.state === 'play' && !p.dead;
+  g.setTransform(S, 0, 0, S, ox, oy);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-over';
+  drawMemory(raid);
+  if (playing && raid.interactTarget) drawInteract(raid.interactTarget, t);
+  if (playing && st) drawLaser(map, p, st);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawMarks(raid, t);
+  if (raid.extracting && !p.dead) drawExtractRing(raid, p, t);
+  if (playing && st && st.mouse && st.mouse.active && !st.touch) drawCrosshair(p, st);
+  g.globalAlpha = 1;
+}
+
+/* ============================================================================================ frame */
+function blank() {
+  if (!ctx || !cv) return;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = VOID;
+  ctx.fillRect(0, 0, cv.width, cv.height);
+}
+
+function adapt(fd) {
+  if (!debug.adapt || !(fd > 0) || fd > 0.5) return;
+  if (coolT > 0) { coolT -= fd; return; }
+  if (stats.ms > SLOW_MS) slowT += fd;
+  else slowT = Math.max(0, slowT - fd);
+  if (slowT >= SLOW_SECONDS && dpr > 1) {
+    let next = 1;
+    for (let k = 0; k < DPR_STEPS.length; k++) if (DPR_STEPS[k] < dpr - 0.01) { next = DPR_STEPS[k]; break; }
+    adaptCap = next;
+    slowT = 0; coolT = 2;
+    needResize = true;
+  }
+}
+
+function frame(raid, dt, t0) {
+  const map = raid.map, p = raid.player;
+  frameNo++;
+  paints = 0;
+  if (!SPR || spritesDirty) buildSprites();
+  if (map.version !== paintedVer) syncVersion(map);
+  updateCamera(raid, dt);
+  const R = (raid.cond && raid.cond.visRange) || 560;
+  updatePoly(map, p.x, p.y, R);
+  const t = typeof raid.t === 'number' ? raid.t : 0;
+  drawStatic(map, t0);
+  drawWorld(raid, map, p, t, R);
+  if (!wispsReady || wispHeavy !== (raid.cond && raid.cond.fog === 'heavy')) initWisps(raid);
+  updateWisps(dt);
+  if (debug.fog) drawFog(raid, p, R, t);
+  drawOverlays(raid, map, p, t);
+  stats.painted = paints;
+}
+
+/* ============================================================================================ API */
+/**
+ * Raid renderer (SPEC §9). All methods are safe to call at any time and never throw on bad input.
+ */
+export const Render = {
+  /** { ms: smoothed CPU ms of draw(), dpr: current device-pixel ratio, fps: smoothed frame rate } (+ debug counts) */
+  stats,
+  /** Dev toggles (window.__fog.Render.debug): { fog, wisps }. */
+  debug,
+
+  /**
+   * Bind the raid canvas. Creates the fog buffer and the fog/light sprites; observes the canvas size.
+   * @param {HTMLCanvasElement} canvas
+   */
+  init(canvas) {
+    cv = canvas || null;
+    if (!cv) return;
+    try { ctx = cv.getContext('2d', { alpha: false }); } catch (e) { ctx = null; }
+    if (!ctx) { try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; } }
+    if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
+    buildSprites();
+    try {
+      if (typeof ResizeObserver !== 'undefined' && !ro) { ro = new ResizeObserver(() => { needResize = true; readSize(); }); ro.observe(cv); }
+    } catch (e) { ro = null; }
+    needResize = true;
+    readSize();
+  },
+
+  /** Re-read the canvas size and device-pixel ratio (call on resize / orientation change; cheap when unchanged). */
+  resize() {
+    if (!readSize()) needResize = true;
+  },
+
+  /**
+   * Graphics quality from profile.settings.quality. Resets the adaptive DPR step-down when it changes.
+   * @param {'low'|'med'|'high'} q
+   */
+  setQuality(q) {
+    const nq = QUAL[q] || QUAL.med;
+    if (nq === qual) return;
+    qual = nq;
+    adaptCap = 2; slowT = 0; coolT = 0;
+    wispsReady = false;
+    needResize = true;
+    if (cv) readSize();
+  },
+
+  /**
+   * Start rendering a new raid: reset the camera onto the player, the chunk cache, memory and fog state.
+   * @param {object} raid
+   */
+  begin(raid) {
+    curRaid = raid || null;
+    curMap = (raid && raid.map) || null;
+    camSnap = true;
+    wispsReady = false;
+    polyMap = null;
+    paintedVer = curMap ? curMap.version : -1;
+    tilesCopy = curMap && curMap.tiles ? new Uint8Array(curMap.tiles) : null;
+    const nC = raid && raid.containers ? raid.containers.length : 0;
+    seenC = new Uint8Array(nC); visC = new Uint8Array(nC);
+    markS.fill(0);
+    slowT = 0;
+    stats.repaints = 0;
+    if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
+    if (cv) readSize();
+    resetChunks();
+    if (raid && raid.player && raid.cam) { raid.cam.x = raid.player.x; raid.cam.y = raid.player.y; }
+  },
+
+  /**
+   * The static layer is stale. After a tile change (map.version moved: vault door) only the chunks around
+   * the changed tiles are repainted; otherwise (tab came back — iOS may have purged canvas memory) every
+   * chunk and the fog sprites are rebuilt. Optional (tx, ty) marks the chunks around one tile.
+   * @param {number} [tx] @param {number} [ty]
+   */
+  invalidateStatic(tx, ty) {
+    if (!curMap) { spritesDirty = true; return; }
+    if (curMap.version !== paintedVer) syncVersion(curMap);
+    else if (typeof tx === 'number' && typeof ty === 'number') dirtyAround(tx | 0, ty | 0);
+    else { markAllDirty(); spritesDirty = true; polyMap = null; }
+  },
+
+  /**
+   * Draw one frame. Writes raid.cam first (HUD and raid.screenToWorld read it).
+   * @param {object|null} raid
+   * @param {number} dt simulation dt of this frame (0 while paused)
+   */
+  draw(raid, dt) {
+    const t0 = performance.now();
+    if (lastT > 0) {
+      const fd = (t0 - lastT) / 1000;
+      frameDt = fd;
+      if (fd > 0 && fd < 1) stats.fps = stats.fps > 0 ? stats.fps * 0.9 + 0.1 / fd : 1 / fd;
+    }
+    lastT = t0;
+    if (!ctx) return;
+    if (!raid || !raid.player || !raid.map) { blank(); return; }
+    if (raid !== curRaid) this.begin(raid);
+    if (needResize || W < 2) readSize();
+    if (W < 2 || H < 2) return;
+    dt = dt > 0 ? (dt > 0.1 ? 0.1 : dt) : 0;
+    try {
+      frame(raid, dt, t0);
+    } finally {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      const ms = performance.now() - t0;
+      stats.ms = stats.ms > 0 ? stats.ms * 0.9 + ms * 0.1 : ms;
+      adapt(frameDt);
+    }
+  },
+
+  /** Raid over: free the chunk canvases and the fog buffer (shrunk to 1×1). */
+  end() {
+    freeChunks();
+    cGrid.length = 0; cCols = 0; cRows = 0;
+    curRaid = null; curMap = null; polyMap = null; tilesCopy = null;
+    if (F) { F.width = 1; F.height = 1; }
+    fw = 0; fh = 0;
+    wispsReady = false;
+    stats.chunks = 0; stats.slots = 0; stats.poly = 0; stats.painted = 0;
+    blank();
+  },
+};
+
+export default Render;
