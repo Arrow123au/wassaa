@@ -1,4 +1,4 @@
-// Real controls and save/reload across both maps. Only positions, the simulation clock and profile
+// Real controls and save/reload on every map. Only positions, the simulation clock and profile
 // level are advanced via ?dev so the same checks run on phones and a keyboard/mouse desktop.
 // node tests/signal.e2e.mjs [--shots] [--port=8996]
 import { createRequire } from 'node:module';
@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { STATIONS, recordingsFor } from '../js/data/signals.js';
+import { STATIONS, RECORDINGS, recordingsFor } from '../js/data/signals.js';
+import { MAPS } from '../js/data/maps.js';
+import { XP } from '../js/config.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -16,6 +18,12 @@ const port = Number(process.argv.find((v) => v.startsWith('--port='))?.split('='
 const shots = process.argv.includes('--shots');
 const dir = path.join(root, '.shots', 'signal');
 if (shots) mkdirSync(dir, { recursive: true });
+// The first radio job of each map and the delivery that follows it.
+const JOBS = {
+  port: { call: 'port_call', next: 'port_spool', title: '巻き戻す夜' },
+  refinery: { call: 'tide_call', next: 'tide_relay', title: '燃え残り' },
+  shipyard: { call: 'yard_call', next: 'yard_mallet', title: '三つと二つ' },
+};
 const base = 'http://localhost:' + port + '/index.html?dev=1&scene=hub&seed=73&god&fog=light';
 const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
 let browser;
@@ -54,12 +62,12 @@ async function exercise(width, height, map) {
   try {
     await page.goto(base);
     await has(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
-    await page.evaluate(() => {
+    await page.evaluate(({ level, xp }) => {
       const f = window.__fog, p = f.G.profile;
-      p.level = 3; p.xp = 2500; p.stats.raids = 5; p.flags.tutorial = false;
+      p.level = level; p.xp = xp; p.stats.raids = 5; p.flags.tutorial = false;
       p.settings.fullscreen = false; p.settings.tips = false;
       f.G.dev = false; f.App.applySettings(); f.App.show('hub', 'deploy');
-    });
+    }, { level: Math.max(3, MAPS[map].minLevel), xp: XP.levels[Math.max(3, MAPS[map].minLevel) - 1] });
     await press('[data-map="' + map + '"]');
     await has((freq) => document.querySelector('.sg-kicker').textContent.includes(freq), STATIONS[map].frequency);
     assert.equal(await page.getAttribute('[data-act="track"]', 'aria-pressed'), 'false');
@@ -73,7 +81,7 @@ async function exercise(width, height, map) {
       }), true, 'carried gun and deploy button visible together without scrolling');
     }
     await press('[data-act="journal"]');
-    assert.equal(await page.locator('.sg-entry').count(), 6);
+    assert.equal(await page.locator('.sg-entry').count(), RECORDINGS.length);
     assert.equal(await page.locator('.sg-entry.found').count(), 0);
     assert.equal(await page.locator('.rc').isVisible(), false);
     await shot('briefing');
@@ -182,7 +190,7 @@ async function exercise(width, height, map) {
     if (mobile) await cell.tap(); else await cell.click();
     await press('.hub-stash [data-a="c-sell"]');
     const msg = await page.textContent('#modal .dlg-msg');
-    assert.ok(msg.includes('次の依頼') && msg.includes('必要な品') && msg.includes(map === 'port' ? '巻き戻す夜' : '燃え残り'));
+    assert.ok(msg.includes('次の依頼') && msg.includes('必要な品') && msg.includes(JOBS[map].title));
     await press('#modal [data-r="0"]');
     await press('.hub-stash [data-a="c-quick"]');
     await has((id) => window.__fog.G.profile.stash.items.some((e) => e.it.id === id), cargo);
@@ -195,9 +203,8 @@ async function exercise(width, height, map) {
     await shot('cargo');
     await press('#modal [data-r="0"]');
     await press('.hub-tab[data-tab="tasks"]');
-    const name = map === 'port' ? 'port_call' : 'tide_call';
-    const next = map === 'port' ? 'port_spool' : 'tide_relay';
-    await press('[data-act="claim"][data-id="' + name + '"]');
+    const { call, next } = JOBS[map];
+    await press('[data-act="claim"][data-id="' + call + '"]');
     await press('[data-act="hand"][data-id="' + next + '"]');
     await has((t) => window.__fog.G.profile.tasks[t].state === 'done', next);
     assert.deepEqual(errors, []);
@@ -212,7 +219,7 @@ async function exercise(width, height, map) {
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
-  for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'port'], [1280, 800, 'refinery']]) {
+  for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'shipyard'], [1280, 800, 'refinery'], [390, 844, 'shipyard']]) {
     await exercise(w, h, map);
   }
 } finally {

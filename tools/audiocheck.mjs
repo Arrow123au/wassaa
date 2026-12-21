@@ -29,14 +29,16 @@ const log = (...a) => console.log(...a);
   let threw = 0, truthy = 0;
   const calls = [() => A.init(), () => A.unlock(), () => A.setVolumes({ master: 0.5 }), () => A.setVolumes(null),
     () => A.setListener(1, 2), () => A.play('shot', { wclass: 'rifle', x: 1, y: 2 }), () => A.play('nope'), () => A.play(),
-    () => A.startAmbient('port'), () => A.stopAmbient(), () => A.setHeartbeat(0.5), () => A.setMuffle(1), () => A.stopAll(), () => A.info(),
+    () => A.startAmbient('port'), () => A.stopAmbient(), () => A.setTune('lowtide'), () => A.setTune('nope'), () => A.startMusic('hub'),
+    () => A.startMusic('result'), () => A.startMusic('nope'), () => A.prepareMusic(), () => A.stopMusic(), () => A.setHeartbeat(0.5), () => A.setMuffle(1), () => A.stopAll(), () => A.info(),
     () => A.play('constructor'), () => A.play('__proto__', { x: 0, y: 0 }), () => A.ready];
   for (const f of calls) { try { const r = f(); if (r === true) truthy++; } catch (e) { threw++; } }
   // Tool helpers must reject Object.prototype keys too.
   const ghosts = ['constructor', '__proto__', 'toString'].filter((g) => m.soundInfo(g) !== null || m.soundVariants(g).length !== 0).length;
-  const original = m.SOUND_NAMES.filter((n) => n !== 'signal' && n !== 'signal_lock');
+  const added = ['signal', 'signal_lock', 'supply'];
+  const original = m.SOUND_NAMES.filter((n) => !added.includes(n));
   const ok = threw === 0 && truthy === 0 && ghosts === 0 && new Set(original).size === 37 &&
-    m.SOUND_NAMES.length === 39 && ['signal', 'signal_lock'].every((n) => m.SOUND_NAMES.includes(n) && m.soundInfo(n));
+    m.SOUND_NAMES.length === 40 && added.every((n) => m.SOUND_NAMES.includes(n) && m.soundInfo(n));
   log((ok ? 'PASS' : 'FAIL') + ' node: API is a silent no-op without Web Audio (threw ' + threw + ', names ' + m.SOUND_NAMES.length + ')');
   if (!ok) failed++;
 }
@@ -47,7 +49,7 @@ let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { log('FAIL playwright not available: ' + e.message); process.exit(1); }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
 let server = null, base = opt.base;
 if (!base) {
   server = http.createServer((req, res) => {

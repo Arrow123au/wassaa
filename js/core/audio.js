@@ -31,7 +31,7 @@ export const STEP_MODES = ['sneak', 'walk', 'sprint'];
 export const SOUND_NAMES = ['shot', 'dry', 'reload', 'reload_done', 'swap', 'step', 'hit_flesh', 'hit_armor',
   'hit_helmet', 'hit_wall', 'ricochet', 'whiz', 'hurt', 'death', 'heal', 'bandage', 'search', 'open', 'pickup',
   'drop', 'zip', 'extract_tick', 'extract_done', 'extract_open', 'siren', 'switch', 'door_unlock', 'voice_alert', 'signal', 'signal_lock',
-  'ui_click', 'ui_buy', 'ui_sell', 'ui_error', 'ui_task', 'levelup', 'kia', 'mia', 'survive'];
+  'supply', 'ui_click', 'ui_buy', 'ui_sell', 'ui_error', 'ui_task', 'levelup', 'kia', 'mia', 'survive'];
 /** Internal sounds (heartbeat beat, ambient one-shots). They can be played by name too. */
 export const EXTRA_SOUNDS = ['heartbeat', 'amb_foghorn', 'amb_gull', 'amb_creak', 'amb_clank', 'amb_bell', 'amb_drip'];
 
@@ -727,6 +727,22 @@ function doorUnlock(k, o, t) {
   ring(k, j(330, 0.05), [1, 1.7, 2.6], [0.16, 0.11, 0.07], [0.3, 0.2, 0.1], tc, 0.3, o);
 }
 
+// The supply case hits the ground, its chain settles, and the hand flare on it catches and burns down to a hiss.
+function supply(k, o, t) {
+  const j = jit(k);
+  tone(k, 'sine', 74, 36, 0.16, t, 0.004, 0.85, 0.12, o);
+  nz(k, 'brown', 'lowpass', 240, -3, t, 0.003, 0.9, 0.1, o);
+  nz(k, 'pink', 'bandpass', j(620), 1.2, t, 0.001, 0.7, 0.035, o);
+  ring(k, j(186, 0.05), [1, 1.53, 2.27, 3.1], [0.4, 0.28, 0.18, 0.1], [0.3, 0.2, 0.14, 0.08], t + 0.01, 0.5, o);
+  grains(k, 'white', 'bandpass', j(2300), 5, t + 0.1, 7, 0.42, 0.4, 0.012, o, 1.5);
+  const tf = t + 0.62;
+  nz(k, 'white', 'bandpass', j(1900), 0.8, tf, 0.012, 0.85, 0.07, o);
+  const burn = nz(k, 'pink', 'bandpass', 5200, 0.7, tf + 0.03, 0.16, 0.62, 0.42, o, 0.75);
+  burn.frequency.setValueAtTime(5200, tf + 0.03);
+  burn.frequency.exponentialRampToValueAtTime(2700, tf + 1.5);
+  grains(k, 'white', 'highpass', 3400, -3, tf + 0.12, 16, 1.7, 0.34, 0.006, o);
+}
+
 // ---------------------------------------------------------------------------------------------
 // UI, extraction feedback and stingers (dry, never muffled)
 // ---------------------------------------------------------------------------------------------
@@ -972,6 +988,7 @@ const SOUNDS = {
   extract_done: def(UI, { synth: extractDone, len: 1.75, lvl: 0.35, peak: 0.25, tau: 0.4 }),
   extract_open: def(SFX, { synth: extractOpen, len: 2.5, lvl: 0.5, peak: 0.4, tau: 0.5, range: 1800, r0: 500, ff: 350, send: 0.35, pj: 0.01, bake: 1 }),
   siren: def(SFX, { synth: siren, len: 7.2, lvl: 0.3, peak: 0.3, tau: 3, range: 3200, r0: 900, ff: 350, send: 0.45, pj: 0.01, vj: 0.02 }),
+  supply: def(SFX, { synth: supply, len: 3.6, lvl: 0.4, peak: 0.5, tau: 0.9, range: 2600, r0: 700, ff: 300, send: 0.4, pj: 0.01, vj: 0.02 }),
   switch: def(SFX, { synth: switchSnd, len: 1.4, lvl: 0.5, peak: 0.4, tau: 0.3, range: 900, r0: 280, send: 0.25, bake: 1 }),
   door_unlock: def(SFX, { synth: doorUnlock, len: 1.55, lvl: 0.5, peak: 0.4, tau: 0.3, range: 900, r0: 280, send: 0.25, bake: 1 }),
   voice_alert: def(SFX, { synth: voiceAlert, len: 0.6, lvl: 0.55, peak: 0.45, tau: 0.25, range: 1000, r0: 300, ff: 400, send: 0.25, pj: 0.05, bake: 3 }),

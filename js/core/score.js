@@ -56,7 +56,7 @@ notes.sort((a, b) => a[0] - b[0]);
 
 export function createScore(ctx, out, start) {
   const mix = ctx.createGain();
-  mix.gain.value = .78;
+  mix.gain.value = 1.5; // about -23 LUFS, level with the two recordings (music.js)
   mix.connect(out);
   const wet = ctx.createBiquadFilter();
   wet.type = 'lowpass';

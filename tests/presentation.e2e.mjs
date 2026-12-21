@@ -62,6 +62,14 @@ async function run(width, height) {
     assert.equal((await audio()).volumes.music, 0);
     await tab('settings');
     await setMusic(.65);
+    // The safehouse tune: the recording replaces the synthesised one at once and stays chosen after a reload.
+    assert.equal((await audio()).tune, 'lantern');
+    await press('[data-st="seg"][data-k="tune"][data-v="lowtide"]');
+    await page.waitForFunction(() => { const i = window.__fog.Audio.info(); return i.tune === 'lowtide' && i.music; });
+    await tab('deploy');
+    await page.reload();
+    await boot();
+    assert.equal((await audio()).tune, 'lowtide');
     await tab('trade');
     await page.locator('.tr-broker .minato').evaluate((img) => img.decode());
     await page.evaluate((ids) => {
@@ -81,11 +89,12 @@ async function run(width, height) {
     await page.evaluate(() => window.__fog.G.raid.end('mia'));
     await page.waitForFunction(() => window.__fog.G.screen === 'result');
     assert.equal((await audio()).music, false, 'do not mask the result sound');
+    await page.waitForFunction(() => { const i = window.__fog.Audio.info(); return i.tune === 'debrief' && i.music; });
     await press('.rs-home');
-    await page.waitForFunction(() => window.__fog.Audio.info().music);
+    await page.waitForFunction(() => { const i = window.__fog.Audio.info(); return i.tune === 'lowtide' && i.music; });
     assert.equal((await audio()).volumes.music, .65);
     assert.deepEqual(errors, []);
-    console.log('PASS', width + '×' + height, 'title → music / mute / reload → portrait → epilogue → silent raid → result → music resumes');
+    console.log('PASS', width + '×' + height, 'title → music / mute / tune / reload → portrait → epilogue → silent raid → result sound, then its music → tune resumes');
   } finally { await page.close(); }
 }
 
