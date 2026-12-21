@@ -144,6 +144,32 @@ async function domMatchesLayout(page) {
   });
 }
 
+/** Captions: >= 11 px, opaque colour, and never reaching into a neighbouring button's circle. */
+async function captionProblems(page) {
+  return page.evaluate(() => {
+    const L = __tt.Input.getLayout(), out = [];
+    const root = document.querySelector('.tc-layer').getBoundingClientRect();
+    for (const el of document.querySelectorAll('.tc-btn .tc-cap')) {
+      const a = el.closest('.tc-btn').dataset.action, b = L.buttons[a];
+      if (!b || !b.visible) continue;
+      const cs = getComputedStyle(el);
+      const fs = parseFloat(cs.fontSize);
+      const m = /rgba?\(([^)]+)\)/.exec(cs.color);
+      const alpha = m && m[1].split(',').length === 4 ? parseFloat(m[1].split(',')[3]) : 1;
+      if (fs < 11) out.push(a + ' caption ' + fs + 'px');
+      if (alpha < 1) out.push(a + ' caption alpha ' + alpha);
+      const r = el.getBoundingClientRect();
+      const l = r.left - root.left, t = r.top - root.top, rr = l + r.width, bb = t + r.height;
+      for (const [k, o] of Object.entries(L.buttons)) {
+        if (k === a || !o.visible) continue;
+        const cx = Math.max(l, Math.min(o.x, rr)), cy = Math.max(t, Math.min(o.y, bb));
+        if (Math.hypot(o.x - cx, o.y - cy) < o.r) out.push(a + ' caption reaches ' + k);
+      }
+    }
+    return out;
+  });
+}
+
 const btnCentre = (page, a) => page.evaluate((a) => { const b = __tt.Input.getLayout().buttons[a]; return { x: b.x, y: b.y, r: b.r }; }, a);
 
 try {
@@ -171,6 +197,8 @@ try {
     check('landscape layout: on-screen, no overlaps, HUD regions clear', lp.length === 0, lp.join('; '));
     const dm = await domMatchesLayout(page);
     check('DOM button rects match getLayout()', dm.length === 0, dm.join(','));
+    const cp = await captionProblems(page);
+    check('captions: >= 11 px, opaque, clear of neighbouring buttons', cp.length === 0, cp.join('; '));
 
     // ---- move stick deflection
     await tt(page, () => __tt.reset());
@@ -496,6 +524,42 @@ try {
     await tp.upAll();
     await frames(page);
 
+    // ---- re-enable grace (QA [27]): impatient taps right after an overlay closes never shoot; moving works at once
+    await page.evaluate(() => { __tt.Input.enable(false); __tt.Input.enable(true); __tt.reset(); window.__en = performance.now(); });
+    await tp.down(2, 720, 330); await tp.up(2);
+    await tp.down(1, 150, 280); await tp.glide(1, 190, 280, 3);
+    await frames(page, 2);
+    s = await st(page);
+    let g = await tt(page, () => ({ n: __tt.counts.tapshot || 0, ms: Math.round(performance.now() - window.__en) }));
+    await tp.upAll();
+    check('enable grace: tap right after enable(true) is no tap-shot; move stick works at once', (g.n === 0 || g.ms > 300) && s.move.x > 0.7, JSON.stringify(g) + ' move.x=' + r2(s.move.x));
+    await page.evaluate(() => { __tt.Input.enable(false); __tt.Input.enable(true); __tt.reset(); window.__en = performance.now(); });
+    await tp.down(2, 720, 320); await tp.glide(2, 720, 270, 3);
+    await frames(page, 2);
+    g = await tt(page, () => ({ f: __tt.fireFrames, ms: Math.round(performance.now() - window.__en) }));
+    await page.waitForTimeout(Math.max(0, 360 - g.ms));
+    await frames(page, 3);
+    s = await st(page);
+    check('enable grace: aim held past the ring fires only once the grace is over', (g.f === 0 || g.ms > 300) && s.fire, JSON.stringify(g) + ' fire after=' + s.fire);
+    await tp.upAll();
+    await frames(page, 2);
+    await tt(page, () => __tt.reset());
+    await tp.down(2, 720, 330); await tp.up(2);
+    await frames(page, 3);
+    g = await tt(page, () => __tt.counts.tapshot || 0);
+    check('enable grace: after it, a tap is a tap-shot again', g === 1, g);
+
+    // ---- ghost clicks (QA [22]): touches on the control layer never turn into click events
+    await tt(page, () => { window.__clicks = []; document.addEventListener('click', (e) => window.__clicks.push(e.target.className || e.target.tagName), true); });
+    const gb = await btnCentre(page, 'reload');
+    await tp.down(5, gb.x, gb.y); await tp.up(5);
+    await tp.down(2, 720, 330); await tp.up(2);
+    await tp.down(1, 150, 280); await tp.up(1);
+    await page.waitForTimeout(120);
+    const ghosts = await tt(page, () => window.__clicks);
+    check('touch taps on buttons / sticks produce no click events (ghost clicks)', ghosts.length === 0, JSON.stringify(ghosts));
+    await tt(page, () => __tt.reset());
+
     // ---- left-handed mirror
     await page.evaluate(() => __tt.Input.setLayout({ leftHanded: true }));
     await frames(page, 2);
@@ -600,10 +664,12 @@ try {
           n++;
           if (L.w !== w || L.h !== h) bad.push(`${w}x${h}: layout not refreshed (${L.w}x${L.h})`);
           if (p.length) bad.push(`${w}x${h} s${scale}${left ? ' L' : ''}: ${p.join(', ')}`);
+          const cp = await captionProblems(page);
+          if (cp.length) bad.push(`${w}x${h} s${scale}${left ? ' L' : ''} captions: ${cp.join(', ')}`);
         }
       }
     }
-    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD regions clear`, bad.length === 0, bad.slice(0, 6).join(' | '));
+    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD regions clear, captions readable`, bad.length === 0, bad.slice(0, 6).join(' | '));
     await ctx.close();
   }
 

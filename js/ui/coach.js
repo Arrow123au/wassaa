@@ -1,9 +1,14 @@
 // First-raid coaching (core): short contextual hints, each shown once per profile at the moment it matters.
 // Hints go through HUD.toast(msg, 'info'), at most one every few seconds (queued). Seen ids live in
 // profile.flags.tips so a hint never repeats, even across raids or devices. Pure presentation: never touches the sim.
+// Nothing is shown (and the clocks stand still) while the inventory, the full map, the pause menu or any dialog
+// covers the HUD; a hint counts as seen only once it was actually displayed. The 'inv' hint is about the
+// inventory, so it waits for the overlay and appears in the overlay's own message line (InvUI.hint).
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { HUD } from './hud.js';
+import { InvUI } from './invui.js';
+import { modalOpen } from './dialog.js';
 import { Input } from '../core/input.js';
 
 const GAP = 5.5;          // seconds between two hints
@@ -41,6 +46,21 @@ function want(id) {
   queue.push(id);
 }
 
+/** True while something covers the HUD (hints would be shown into a hidden or covered HUD). */
+function covered(r) {
+  if (r.paused) return true;
+  try { if (InvUI.isOpen && InvUI.isOpen()) return true; } catch (e) { /* ignore */ }
+  try { if (HUD.mapOpen && HUD.mapOpen()) return true; } catch (e) { /* ignore */ }
+  try {
+    if (modalOpen()) return true;
+    const m = typeof document !== 'undefined' ? document.getElementById('modal') : null;   // pause menu / settings
+    if (m && m.classList.contains('on')) return true;
+  } catch (e) { /* ignore */ }
+  return false;
+}
+
+function invOpen() { try { return !!(InvUI.isOpen && InvUI.isOpen()); } catch (e) { return false; } }
+
 function isTouch() {
   try {
     if (Input.state && Input.state.touch) return true;
@@ -66,6 +86,15 @@ export const Coach = {
   /** Per frame (after HUD.update). */
   update(r, dt) {
     if (!active || !r || r !== raid || r.state !== 'play') return;
+    if (covered(r)) {
+      // the inventory hint belongs in the inventory: show it there (not while a dialog sits on top)
+      if (invOpen() && !r.paused && !modalOpen()) {
+        if (!seen().inv && !queue.includes('inv')) want('inv');
+        const i = queue.indexOf('inv');
+        if (i >= 0 && InvUI.hint && InvUI.hint(TIPS.inv)) { queue.splice(i, 1); seen().inv = 1; }
+      }
+      return; // tRaid and the spacing timer stand still
+    }
     tRaid += dt; since += dt;
     const p = r.player;
     if (p) {
@@ -83,11 +112,13 @@ export const Coach = {
       // urgent hints jump the queue
       const urgent = ['bleed', 'lowhp', 'tide', 'hurt'];
       let i = queue.findIndex((id) => urgent.includes(id));
-      if (i < 0) i = 0;
-      const id = queue.splice(i, 1)[0];
-      seen()[id] = 1;
-      since = 0;
-      try { HUD.toast(TIPS[id], 'info'); } catch (e) { /* ignore */ }
+      if (i < 0) i = queue.findIndex((id) => id !== 'inv');   // 'inv' waits for the overlay
+      if (i >= 0) {
+        const id = queue[i];
+        let shown = false;
+        try { HUD.toast(TIPS[id], 'info'); shown = true; } catch (e) { /* stays queued */ }
+        if (shown) { queue.splice(i, 1); seen()[id] = 1; since = 0; }
+      }
     }
   },
   end() {
