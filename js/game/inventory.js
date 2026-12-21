@@ -129,7 +129,7 @@ export function splitStack(it, n, makeItem) {
   const have = it.n || 1;
   if (n <= 0 || n >= have) return null;
   it.n = have - n;
-  return makeItem(it.id, { n });
+  return makeItem(it.id, { n, issued: !!it.issued });
 }
 
 /** Count units of item id across grids (recursing into bags). */

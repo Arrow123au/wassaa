@@ -130,7 +130,10 @@ export class Raid {
       }
     }
     this.startUids = new Set(allItems(this.playerGrids(true)).map((it) => it.u));
-    this.startValue = this.carriedValue();
+    // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
+    this.startUnits = unitCounts(this.playerGrids(true));
+    this.startPouchUnits = unitCounts([this.player.inv.pouch]);
+    this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if (o.dev && o.dev.god) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
   }
@@ -155,11 +158,46 @@ export class Raid {
     return [inv.pockets, inv.pouch, eq].filter(Boolean);
   }
 
-  /** Market value of everything the player carries (bags include their contents). */
-  carriedValue() {
+  /** Market value of everything the player carries (bags include their contents). { pouch: false } leaves the safe pouch out. */
+  carriedValue(o = {}) {
+    const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
     let v = 0;
-    for (const g of this.playerGrids(true)) for (const e of g.items) v += itemValue(e.it);
+    for (const g of this.playerGrids(true)) if (o.pouch !== false || g !== pouch) for (const e of g.items) v += itemValue(e.it);
     return v;
+  }
+
+  /**
+   * Loot found in this raid: per item id, units now carried minus units carried at the start (never negative).
+   * Returns { list: [{ id, n }], value, lostValue } — lostValue is the found loot that is not kept in the safe pouch.
+   */
+  foundLoot() {
+    const grids = this.playerGrids(true);
+    const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
+    const now = unitCounts(grids), inPouch = unitCounts([pouch]);
+    const all = allItems(grids);
+    const list = [];
+    let value = 0, lostValue = 0;
+    for (const [id, n] of now) {
+      const f = n - (this.startUnits.get(id) || 0);
+      if (f <= 0) continue;
+      const d = def(id);
+      let unit;
+      if (d.stack || d.type === 'ammo') unit = () => d.value || 0;
+      else {
+        // non-stack items differ (durability, uses): value the new instances first
+        const its = all.filter((it) => it.id === id).sort((a, b) => (this.startUids.has(a.u) ? 1 : 0) - (this.startUids.has(b.u) ? 1 : 0));
+        const vals = its.slice(0, f).map(bareValue);
+        unit = (i) => vals[i] ?? (d.value || 0);
+      }
+      let v = 0;
+      for (let i = 0; i < f; i++) v += unit(i);
+      // found units sitting in the pouch beyond what the pouch held at the start are kept even on death
+      const kept = Math.min(f, Math.max(0, (inPouch.get(id) || 0) - (this.startPouchUnits.get(id) || 0)));
+      list.push({ id, n: f });
+      value += v;
+      lostValue += f ? v * (f - kept) / f : 0;
+    }
+    return { list, value: Math.round(value), lostValue: Math.round(lostValue) };
   }
 
   spawnBullet(owner, x, y, ang, ammo, wd) {
@@ -582,23 +620,37 @@ export class Raid {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     this.closeLoot();
     this.state = state;
-    const all = allItems(this.playerGrids(true));
-    const found = all.filter((it) => !this.startUids.has(it.u));
-    let lootValue = 0;
-    for (const it of found) lootValue += it.g ? itemValue(it) - it.g.items.reduce((s, e) => s + itemValue(e.it), 0) : itemValue(it);
+    const found = this.foundLoot();
+    const lootValue = found.value;
     const k = this.stats.kills;
     let xp = (k.stray || 0) * XP.kill.stray + (k.warden || 0) * XP.kill.warden + (k.rival || 0) * XP.kill.rival + (k.boss || 0) * XP.kill.boss;
     if (state === 'extracted') xp += Math.round(XP.extract * Math.min(1, Math.max(0.1, this.t / 120))) + Math.round(lootValue * XP.perCR);
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
-      time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0, lostValue: state === 'extracted' ? 0 : this.carriedValue(),
-      found: state === 'extracted' ? found.map((it) => ({ id: it.id, n: it.n || 1 })) : [],
+      time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0,
+      lostValue: state === 'extracted' ? 0 : this.carriedValue({ pouch: false }), // the safe pouch is kept
+      foundLost: state === 'extracted' ? 0 : found.lostValue,                      // picked-up loot that was lost
+      found: state === 'extracted' ? found.list : [],
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, seed: this.seed,
     };
     emit('raid_end', { state, result: this.result });
   }
 }
+
+/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds under their ammo id. */
+function unitCounts(grids) {
+  const m = new Map();
+  const add = (id, n) => m.set(id, (m.get(id) || 0) + n);
+  for (const it of allItems(grids.filter(Boolean))) {
+    add(it.id, def(it).stack ? (it.n || 1) : 1);
+    if (it.ld && it.ld.a && it.ld.n > 0) add(it.ld.a, it.ld.n);
+  }
+  return m;
+}
+
+/** Value of one item on its own: no bag contents, no loaded rounds (those are counted under their own ids). */
+function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined }); }
 
 function rectDist(px, py, rx, ry, rw, rh) {
   const cx = Math.max(rx, Math.min(px, rx + rw)), cy = Math.max(ry, Math.min(py, ry + rh));

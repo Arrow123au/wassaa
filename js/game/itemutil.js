@@ -11,7 +11,7 @@ export function def(x) {
 /**
  * Create a new item instance.
  * @param {string} id item def id
- * @param {object} [o] overrides: n (count), d (durability), ld ({a,n}), q (uses), r (rotation)
+ * @param {object} [o] overrides: n (count), d (durability), ld ({a,n}), q (uses), r (rotation), issued (free issue kit: the broker pays 0)
  */
 export function newItem(id, o = {}) {
   const d = def(id);
@@ -22,6 +22,7 @@ export function newItem(id, o = {}) {
   if ((d.type === 'rig' || d.type === 'backpack') && d.grid) it.g = o.g || { w: d.grid[0], h: d.grid[1], items: [] };
   if (d.type === 'med' && d.uses > 1) it.q = o.q ?? d.uses;
   if (o.r) it.r = 1;
+  if (o.issued) it.issued = true;
   return it;
 }
 

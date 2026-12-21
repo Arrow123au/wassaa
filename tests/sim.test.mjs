@@ -118,7 +118,13 @@ for (let seed = 1; seed <= 25; seed++) {
   applyRaidResult(p, result);
   ok(!p.loadout.secondary && !p.loadout.backpack, 'gear lost on death');
   ok(p.loadout.pouch.items.some((e) => e.it === pouchItem), 'pouch kept on death');
-  ok(canClaimFreeKit(p) || allItems([p.stash]).some((it) => def(it).type === 'weapon'), 'free kit available when no weapon');
+  ok(!canClaimFreeKit(p), 'no free kit while the runner can buy a gun and ammo (' + p.credits + ' CR)');
+  p.credits = 0;
+  ok(canClaimFreeKit(p) || allItems([p.stash]).some((it) => def(it).type === 'weapon'), 'free kit available when no weapon and broke');
+  const kit = claimFreeKit(p);
+  ok(kit.ok && p.loadout.secondary && p.loadout.secondary.issued === true, 'free kit pistol is marked issued');
+  ok(countItem([p.loadout.pockets], 'a9_fmj') === 30, 'free kit spare rounds go to the pockets');
+  ok(!canClaimFreeKit(p), 'free kit only once per raid');
 }
 
 // ---- first raid (tutorial flag): death keeps the pre-raid kit and the pouch, no duplicates

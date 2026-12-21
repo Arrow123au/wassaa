@@ -39,7 +39,7 @@ export function newProfile() {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: 0 }, inRaid: null,
+    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1 }, inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
   };
   // starter kit (equipped)
@@ -65,6 +65,7 @@ export function migrate(p) {
   p.settings = { ...defaultSettings(), ...(p.settings || {}) };
   p.stats = { ...base.stats, ...(p.stats || {}), kills: { ...base.stats.kills, ...((p.stats && p.stats.kills) || {}) } };
   p.flags = { ...base.flags, ...(p.flags || {}) };
+  if (typeof p.flags.freeKitAt !== 'number' || p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
   if (!p.loadout || !p.loadout.pockets) p.loadout = emptyLoadout();
   if (!p.loadout.pouch) p.loadout.pouch = makeGrid(GRIDS.pouch[0], GRIDS.pouch[1], 'pouch');
   if (!p.stash || !p.stash.items) p.stash = makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash');
@@ -94,7 +95,18 @@ export function addXp(p, n) {
 
 // ------------------------------------------------------------------ economy
 export function buyPrice(id, n = 1) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * n); }
-export function sellPrice(it) { return Math.round(itemValue(it) * (BROKER.sellMul || ECON.sellMul)); }
+export function sellPrice(it) { return Math.round(Math.max(0, itemValue(it) - issuedValue(it)) * (BROKER.sellMul || ECON.sellMul)); }
+
+/** Value of free-issue items (it.issued) inside `it`, itself included: the broker does not buy them. */
+export function issuedValue(it) {
+  if (!it) return 0;
+  if (it.issued) return itemValue(it);
+  let v = 0;
+  if (it.g) for (const e of it.g.items) v += issuedValue(e.it);
+  return v;
+}
+/** Does `it` (or anything inside it) come from the free issue kit? */
+export function hasIssued(it) { return issuedValue(it) > 0 || !!(it && it.issued); }
 
 /** Trader offers available to the profile (with prices). */
 export function offersFor(p) {
@@ -135,6 +147,7 @@ export function sell(p, it, grid) {
   else if (!removeItem(grid, it)) return { ok: false, msg: '' };
   p.credits += price;
   p.stats.totalEarned = (p.stats.totalEarned || 0) + price;
+  if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった', price };
   return { ok: true, msg: def(it).name + ' を ' + price.toLocaleString('ja-JP') + ' CR で売却', price };
 }
 
@@ -155,17 +168,67 @@ export function netWorth(p) {
 }
 
 export function hasAnyWeapon(p) { return ownedItems(p).some((it) => def(it).type === 'weapon'); }
-export function canClaimFreeKit(p) { return !hasAnyWeapon(p); }
 
-/** Give the free issue kit (pistol + 30 rounds + bandage). */
+/** Cheapest unlocked weapon offer plus its cheapest unlocked matching ammo pack (CR). Infinity if none. */
+export function cheapestKitPrice(p) {
+  const offers = offersFor(p).filter((o) => !o.locked);
+  let best = Infinity;
+  for (const w of offers) {
+    if (w.def.type !== 'weapon') continue;
+    for (const a of offers) if (a.def.type === 'ammo' && a.def.caliber === w.def.caliber) best = Math.min(best, w.price + a.price);
+  }
+  return best;
+}
+
+/**
+ * Free issue kit state: 'ok' (can claim) | 'armed' (owns a weapon) | 'rich' (can buy a gun and ammo)
+ * | 'cooldown' (already claimed since the last raid).
+ */
+export function freeKitState(p) {
+  if (hasAnyWeapon(p)) return 'armed';
+  if (p.credits >= cheapestKitPrice(p)) return 'rich';
+  const at = p.flags && p.flags.freeKitAt;
+  if (typeof at === 'number' && at >= 0 && !(((p.stats && p.stats.raids) || 0) > at)) return 'cooldown';
+  return 'ok';
+}
+export function canClaimFreeKit(p) { return freeKitState(p) === 'ok'; }
+
+const FREE_KIT_NO = { armed: '武器を持っている間は受け取れない', rich: '銃と弾を買えるうちは受け取れない', cooldown: '支給品は出撃1回につき1度だけ' };
+
+/** Give the free issue kit (pistol + 30 rounds + bandage). The pistol is marked issued (the broker pays 0 for it). */
 export function claimFreeKit(p) {
-  if (!canClaimFreeKit(p)) return { ok: false, msg: '武器を持っている間は受け取れない' };
-  const gun = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
+  const st = freeKitState(p);
+  if (st !== 'ok') return { ok: false, msg: FREE_KIT_NO[st] || '' };
+  const gun = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 }, issued: true });
   if (!p.loadout.secondary) p.loadout.secondary = gun; else if (!autoPlace(p.stash, gun)) return { ok: false, msg: '倉庫に空きがない' };
-  giveItems(p.stash, 'a9_fmj', 30);
-  giveItems(p.stash, 'bandage', 1);
-  p.flags.freeKitAt = Date.now();
+  // spare rounds and the bandage go where they are usable in the raid: pockets first, then the stash
+  for (const [id, n] of [['a9_fmj', 30], ['bandage', 1]]) {
+    const left = giveItems(p.loadout.pockets, id, n);
+    if (left > 0) giveItems(p.stash, id, left);
+  }
+  p.flags.freeKitAt = (p.stats && p.stats.raids) || 0;
   return { ok: true, msg: '支給品を受け取った（ハウンド P9・9mm弾・包帯）' };
+}
+
+/** Offers whose minLevel lies in (before, after]: what a level-up unlocked at the broker. */
+export function stockUnlocks(before, after) {
+  return (BROKER.offers || []).filter((o) => (o.minLevel || 1) > before && (o.minLevel || 1) <= after);
+}
+/** Lowest broker unlock level above lv, or null. */
+export function nextStockLevel(lv) {
+  let n = null;
+  for (const o of BROKER.offers || []) if ((o.minLevel || 1) > lv && (n === null || o.minLevel < n)) n = o.minLevel;
+  return n;
+}
+/** Short line for a level-up: what the broker now stocks, else the next unlock level, else ''. */
+export function levelUpNote(before, after) {
+  const u = stockUnlocks(before, after);
+  if (u.length) {
+    const names = u.slice(0, 2).map((o) => def(o.id).name);
+    return 'ミナトの品揃えが増えた：' + names.join('・') + (u.length > 2 ? ' ほか' + (u.length - 2) + '点' : '');
+  }
+  const nx = nextStockLevel(after);
+  return nx ? '次の品揃えは Lv ' + nx : '';
 }
 
 /** Which items a slot accepts. */
@@ -199,7 +262,11 @@ export function refreshTasks(p) {
     const s = p.tasks[t.id] || (p.tasks[t.id] = { state: 'locked', progress: 0 });
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
-    if (reqOk && (t.minLevel || 1) <= p.level) { s.state = 'active'; became.push(t.id); }
+    if (reqOk && (t.minLevel || 1) <= p.level) {
+      // progress credited before the unlock (see applyRaidResult) can finish the task right away
+      s.state = (s.progress || 0) >= (t.goal.n || 1) ? 'done' : 'active';
+      became.push(t.id);
+    }
   }
   return became;
 }
@@ -211,15 +278,22 @@ function progressTask(p, t, amount, out) {
   if (s.progress >= (t.goal.n || 1)) { s.state = 'done'; out.push(t.id); }
 }
 
-/** Hand over items from the stash for a handover task. */
+/** Grids a handover may take from: the stash and the loadout grids (pockets, rig, bag, safe pouch), never equipped slots. */
+export function handoverGrids(p) {
+  const lo = p.loadout || {};
+  return [p.stash, lo.pockets, lo.rig && lo.rig.g, lo.backpack && lo.backpack.g, lo.pouch].filter(Boolean);
+}
+
+/** Hand over items (stash first, then the loadout grids) for a handover task. */
 export function handover(p, taskId) {
   const t = taskDef(taskId);
   const s = p.tasks[taskId];
   if (!t || !s || s.state !== 'active' || t.goal.type !== 'handover') return { ok: false, msg: '' };
   const need = (t.goal.n || 1) - (s.progress || 0);
-  const have = countItem([p.stash], t.goal.item);
-  if (have <= 0) return { ok: false, msg: def(t.goal.item).name + ' が倉庫にない' };
-  const got = takeItems([p.stash], t.goal.item, Math.min(need, have));
+  const grids = handoverGrids(p);
+  const have = countItem(grids, t.goal.item);
+  if (have <= 0) return { ok: false, msg: def(t.goal.item).name + ' を持っていない' };
+  const got = takeItems(grids, t.goal.item, Math.min(need, have));
   const done = [];
   progressTask(p, t, got, done);
   return { ok: true, msg: def(t.goal.item).name + ' ×' + got + ' を納品', done: done.length > 0 };
@@ -231,11 +305,12 @@ export function claimTask(p, taskId) {
   const s = p.tasks[taskId];
   if (!t || !s || s.state !== 'done') return { ok: false, msg: '' };
   const r = t.reward || {};
-  // items first so a full stash doesn't eat rewards
+  // all-or-nothing like buy(): place every reward item into a copy of the stash, commit only if all fit
+  const sim = JSON.parse(JSON.stringify(p.stash));
   for (const [id, n] of r.items || []) {
-    const left = giveItems(p.stash, id, n, def(id).type === 'weapon' ? {} : {});
-    if (left > 0) return { ok: false, msg: '倉庫に空きを作ってから受け取って' };
+    if (giveItems(sim, id, n) > 0) return { ok: false, msg: '倉庫に空きを作ってから受け取って' };
   }
+  p.stash.items = sim.items;
   p.credits += r.cr || 0;
   const lv = addXp(p, r.xp || 0);
   s.state = 'claimed';
@@ -301,8 +376,16 @@ export function applyRaidResult(p, result) {
   // task progress
   for (const t of TASKS) {
     const s = p.tasks[t.id];
-    if (!s || s.state !== 'active') continue;
+    if (!s) continue;
     const g = t.goal;
+    // signal_on → last_train: a train extraction counts even before the switch task is claimed (the train only
+    // runs after the switch, so making the player flip it again in a later raid would be busywork)
+    if (s.state === 'locked' && g.type === 'extract_via' && result.state === 'extracted' && result.exId === g.extract &&
+      (t.requires || []).every((r) => p.tasks[r] && (p.tasks[r].state === 'done' || p.tasks[r].state === 'claimed'))) {
+      s.progress = Math.min(g.n || 1, (s.progress || 0) + 1);
+      continue;
+    }
+    if (s.state !== 'active') continue;
     switch (g.type) {
       case 'kill': if (k[g.faction]) progressTask(p, t, k[g.faction], done); break;
       case 'extract': if (result.state === 'extracted') progressTask(p, t, 1, done); break;
@@ -316,7 +399,7 @@ export function applyRaidResult(p, result) {
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded };
 }
 
-/** Is the loadout ready to deploy? Returns a warning string or ''. */
+/** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */
 export function deployWarning(p) {
   const lo = p.loadout;
   if (!lo.primary && !lo.secondary) return '武器を装備していない';
@@ -325,6 +408,20 @@ export function deployWarning(p) {
   const anyAmmo = ws.some((w) => (w.ld && w.ld.n > 0) || allItems(grids).some((it) => def(it).type === 'ammo' && def(it).caliber === def(w).caliber));
   if (!anyAmmo) return '弾薬を持っていない';
   return '';
+}
+
+/** Soft, non-blocking deploy notes (shown on the deploy tab only): no spare ammo, no meds. */
+export function deployNotes(p) {
+  const lo = p.loadout;
+  const ws = [lo.primary, lo.secondary].filter(Boolean);
+  if (!ws.length) return [];
+  const grids = [lo.pockets, lo.pouch, lo.rig && lo.rig.g, lo.backpack && lo.backpack.g].filter(Boolean);
+  const carried = allItems(grids);
+  const out = [];
+  const spare = ws.some((w) => carried.some((it) => def(it).type === 'ammo' && def(it).caliber === def(w).caliber));
+  if (!spare && ws.some((w) => w.ld && w.ld.n > 0)) out.push('予備弾がない');
+  if (!carried.some((it) => def(it).type === 'med')) out.push('医療品を持っていない');
+  return out;
 }
 
 export { findItem };

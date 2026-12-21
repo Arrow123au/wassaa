@@ -6,7 +6,7 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { XP } from '../config.js';
-import { levelFor, nextLevelXp, taskDef } from '../game/profile.js';
+import { levelFor, nextLevelXp, taskDef, levelUpNote } from '../game/profile.js';
 import { def } from '../game/itemutil.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { modalOpen } from './dialog.js';
@@ -275,23 +275,27 @@ function renderResult(arg) {
   const tile = (label, valueHTML, sub = '', cls = '') => '<div class="rs-t' + (cls ? ' ' + cls : '') + '"><span class="rs-l">' + label + '</span>' + valueHTML + (sub ? '<span class="rs-s">' + sub + '</span>' : '') + '</div>';
   const tiles = [
     kind === 'ok'
-      ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), '', 'big good')
+      ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), '品物の価値（売値は約半分）', 'big good')
       : prot ? tile('失った装備', cnt(0, ' CR'), '初回レイド保護で装備は戻った', 'big good')
         : tile('失った装備', cnt(r.lostValue, ' CR'), 'セーフポーチの中身は無事', 'big bad'),
     tile('獲得XP', cnt(xp, '', '+')),
     tile('撃破', cnt(kt), esc(kparts.join(' · ') || 'なし')),
     tile('命中率', '<b class="num">' + (shots ? Math.round(hits / shots * 100) + '%' : '—') + '</b>', fmt(hits) + ' / ' + fmt(shots) + ' 発'),
-    tile('与えたダメージ', cnt(r.dmgDealt)),
-    tile('受けたダメージ', cnt(r.dmgTaken)),
+    tile('与ダメージ', cnt(r.dmgDealt)),
+    tile('被ダメージ', cnt(r.dmgTaken)),
   ].join('');
 
   let extras = '';
   if ((ap.levelUps || 0) > 0) {
-    extras += '<div class="rs-lv">' + svg('star') + '<b>レベルアップ</b><span class="num">Lv ' + ((G.profile && G.profile.level) || '') + '</span><span class="rs-lv-s">ミナトの品揃えが増えた</span></div>';
+    const lv = (G.profile && G.profile.level) || 0;
+    const note = lv ? safe(() => levelUpNote(lv - ap.levelUps, lv)) || '' : '';
+    extras += '<div class="rs-lv">' + svg('star') + '<b>レベルアップ</b><span class="num">Lv ' + (lv || '') + '</span>' + (note ? '<span class="rs-lv-s">' + esc(note) + '</span>' : '') + '</div>';
   }
+  // task completion sits at the top of the right column so it is visible without scrolling in landscape
+  let taskCard = '';
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);
   if (done.length) {
-    extras += '<div class="rs-tasks">' + svg('tasks') + '<div><b>依頼達成</b><span>' + done.map((t) => '「' + esc(t.name) + '」').join('') + '</span><small>拠点の「依頼」で報酬を受け取れる</small></div></div>';
+    taskCard = '<div class="rs-tasks">' + svg('tasks') + '<div><b>依頼達成</b><span>' + done.map((t) => '「' + esc(t.name) + '」').join('') + '</span><small>拠点の「依頼」で報酬を受け取れる</small></div></div>';
   }
 
   let side = '';
@@ -310,6 +314,7 @@ function renderResult(arg) {
     side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回レイド保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
       '<p class="rs-lost-tx">' + (prot ? 'はじめての出撃なので、持ち込んだ装備は戻ってきた。次からは倒れるとすべて失う。'
         : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
+      (prot && r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
       (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +
       '</section>';
   }
@@ -323,7 +328,7 @@ function renderResult(arg) {
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + extras +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO_SVG + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
-        '</div>' + side + '</div>' +
+        '</div><div class="rs-side">' + taskCard + side + '</div></div>' +
     '</div>' +
     '<footer class="rs-foot"><button class="btn rs-ask" type="button" data-act="minato" hidden>' + svg('tasks') + 'ミナトの寸評</button>' +
       '<button class="btn primary rs-home" type="button" data-act="hub">拠点へ' + svg('chevron') + '</button></footer>' +
