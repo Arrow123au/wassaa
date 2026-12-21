@@ -555,7 +555,8 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 - `collect(p, uid)` / `collectAll(p)`: tray → stash, each item all-or-nothing (`full` keeps it in the tray).
 - `raidPerks(p)` → `{ hpBonus, healMul, bleedMul }` (no profile / no 医務室 → `{0, 1, 1}`). The Raid constructor applies
   them to the player at spawn (`maxHp += hpBonus`, `hp = maxHp`, `actor.healMul` scales med use time, `actor.bleedMul`
-  bleed damage). HUD, inventory vitals, healing caps and low-HP checks already use `maxHp`.
+  bleed damage). HUD, inventory vitals, healing caps and low-HP checks already use `maxHp`. The item card of a med
+  shows the real use time (`使用時間 1.5秒（医務室 -25%）`): the raid player's `healMul` in a raid, `raidPerks(p)` in the hub.
 - `materialIds(p)`: item ids the hideout can use right now (inputs of unlocked recipes + the next level's cost items
   of every module). 取引 → ガラクタを全部売る asks first (… は隠れ家の材料になる。) when the junk includes one.
 - `pouchSize(p)`, `growPouch(p)`: the safe pouch (`p.loadout.pouch`, base `GRIDS.pouch` 2×2) grows in place to the

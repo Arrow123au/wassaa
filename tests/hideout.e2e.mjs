@@ -2,8 +2,8 @@
 // 667×375): the 7-tab bar fits, modules are built through the real buttons and confirm dialog with a dev-given budget,
 // one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
 // safe pouch lays out in the in-raid inventory and the hub stash. On a desktop viewport a mouse drag of the equipped
-// rifle and vest onto the 4×3 pouch is refused (raid overlay and hub). Pre-installed Playwright Chromium; never runs
-// `playwright install`. Needs ?dev (window.__fog).
+// rifle and vest onto the 4×3 pouch is refused (raid overlay and hub), and with 医務室 Lv2 the bandage card shows the
+// shortened use time. Pre-installed Playwright Chromium; never runs `playwright install`. Needs ?dev (window.__fog).
 // Usage: node tests/hideout.e2e.mjs [--port=8994] [--shots] [--keep]   (PASS/FAIL per check; exit 1 on failure)
 //   --shots  writes .shots/hideout-<device>-<step>.png
 import { createRequire } from 'node:module';
@@ -293,6 +293,27 @@ try {
       await page.waitForTimeout(250);
       return true;
     };
+    /** Click the first item `id` under `root` (one click opens its card) and read the card's 使用時間 row ('…[cut]' when the value does not fit). */
+    const cardTime = async (root, id) => {
+      const at = await page.evaluate(([r, i]) => {
+        const el = [...document.querySelectorAll(r + ' .ii')].find((e) => e._it && e._it.id === i && e.offsetParent !== null);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const q = el.getBoundingClientRect();
+        return { x: q.x + q.width / 2, y: q.y + q.height / 2 };
+      }, [root, id]);
+      if (!at) return 'no ' + id;
+      await page.mouse.click(at.x, at.y);
+      await waitFor(page, (r) => !!document.querySelector(r + ' .icard'), root, 2000);
+      const t = await page.evaluate((r) => {
+        const row = [...document.querySelectorAll(r + ' .icard .icard-st > div')].find((d) => (d.querySelector('dt') || {}).textContent === '使用時間');
+        const dd = row && row.querySelector('dd');
+        return dd ? dd.textContent + (dd.scrollWidth > dd.clientWidth + 1 ? '[cut]' : '') : 'no row';
+      }, root);
+      await page.evaluate((r) => { const x = document.querySelector(r + ' .icard .icard-x'); if (x) x.click(); }, root);
+      await page.waitForTimeout(150);
+      return t;
+    };
     await page.goto(BASE, { waitUntil: 'load' });
     if (check(D + ' boots', await waitFor(page, () => window.__fogBooted === true && !!window.__fog))) {
       await page.evaluate(async () => {
@@ -302,6 +323,7 @@ try {
         const p = F.G.profile;
         p.flags.tutorial = false; p.xp = 32000; p.level = 10;
         p.hideout.safe = 3; H.growPouch(p);
+        p.hideout.med = 2;   // 医務室 Lv2: med use time ×0.75
         p.loadout.primary = U.newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } });
         p.loadout.armor = U.newItem('vest_heavy');
         F.App.show('hub', 'deploy');
@@ -323,6 +345,16 @@ try {
         const dv = await drag('#inv-overlay .is-armor .ii', '#inv-overlay .igw-pouch .ig');
         s = await inv();
         check(D + ' raid: vest dragged onto the pouch stays equipped', dv && s.armor === 'vest_heavy' && s.pouch === '4x3:', JSON.stringify(s));
+        // 医務室 Lv2: the bandage card shows the time the heal really takes
+        const real = await page.evaluate(() => {
+          const R = window.__fog.G.raid, pl = R.player, e = pl.inv.pockets.items.find((x) => x.it.id === 'bandage');
+          if (!e || !pl.startHeal(R, e.it)) return null;
+          const t = pl.heal.total;
+          pl.cancelHeal();
+          return t;
+        });
+        const rt = await cardTime('#inv-overlay', 'bandage');
+        check(D + ' raid: bandage card use time matches the 医務室 heal (1.5秒)', real === 1.5 && rt === '1.5秒（医務室 -25%）', rt + ' / heal ' + real);
         await page.evaluate(() => { window.__fog.InvUI.close(); window.__fog.die(); });
         if (check(D + ' death → result', await waitFor(page, () => window.__fog.G.screen === 'result', null, 8000))) {
           const lost = await prof(page, '(p) => [!!p.loadout.primary, !!p.loadout.armor, p.loadout.pouch.items.length].join()');
@@ -342,6 +374,17 @@ try {
         return { primary: p.loadout.primary && p.loadout.primary.id, pouch: p.loadout.pouch.items.length, toast: [...document.querySelectorAll('#toasts .toast')].map((t) => t.textContent).join('|') };
       });
       check(D + ' hub: rifle dragged onto the pouch stays equipped, a toast says why', dh && hub.primary === 'ar_kestrel' && hub.pouch === 0 && /セーフポーチに入らない/.test(hub.toast), JSON.stringify(hub));
+      const ht = await cardTime('.hub-stash', 'bandage');
+      check(D + ' hub: bandage card shows the next raid\'s use time', ht === '1.5秒（医務室 -25%）', ht);
+      if (opt.shots) {   // the card open again, for the picture
+        const at = await page.evaluate(() => {
+          const el = [...document.querySelectorAll('.hub-stash .ii')].find((e) => e._it && e._it.id === 'bandage');
+          if (!el) return null;
+          const q = el.getBoundingClientRect();
+          return { x: q.x + q.width / 2, y: q.y + q.height / 2 };
+        });
+        if (at) { await page.mouse.click(at.x, at.y); await page.waitForTimeout(450); await page.screenshot({ path: path.join(SHOTS, 'hideout-desktop-card.png') }); }
+      }
       const err = await page.evaluate(() => { const e = document.getElementById('err'); return e && !e.hidden ? e.textContent : ''; });
       check(D + ' no page/console errors, no error banner', !errors.length && !err, errors.slice(0, 3).join(' | ') + err);
     }

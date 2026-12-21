@@ -639,6 +639,7 @@
   color: var(--bone);
 }
 .icard-st .hi dd { color: var(--good); }
+.icard-st > .wide { grid-column: 1 / -1; }   /* a value with a note (医務室 use time) */
 .icard-bar {
   position: absolute;
   left: 0;

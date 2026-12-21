@@ -12,6 +12,7 @@ import { SEARCH, PLAYER } from '../config.js';
 import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
 import { canPlace, place, findSpace, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued } from '../game/profile.js';
+import { raidPerks } from '../game/hideout.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 
 // Icons come from the art module; loaded dynamically so a missing/broken icons.js only costs the pictures.
@@ -1520,6 +1521,13 @@ class Session {
     if (toEnd) card.scrollTop = card.scrollHeight;
   }
 
+  /** Med use time ×: the raid player's (set at spawn from the 隠れ家 医務室), in the hub what the next raid gets. */
+  healMul() {
+    let m = 1;
+    try { m = this.mode === 'raid' ? (this.raid && this.raid.player ? this.raid.player.healMul : 1) : raidPerks(G.profile).healMul; } catch (e) { m = 1; }
+    return Number.isFinite(m) && m > 0 ? m : 1;
+  }
+
   /** Type-specific stat rows. */
   statRows(it, d, row) {
     const pct = (v) => Math.round(v * 100) + '%';
@@ -1562,10 +1570,14 @@ class Session {
       }
       case 'med': {
         const u = d.use || {};
+        const mul = this.healMul();
+        const t = Math.round((u.time || 2) * mul * 100) / 100;   // as Actor.startHeal computes it
+        // with the 医務室 perk the row spans the card (no ellipsis) and comes first, so the 2-column grid keeps no gap
+        if (mul < 1) row('使用時間', t + '秒（医務室 -' + Math.round((1 - mul) * 100) + '%）', 'wide hi');
         if (u.heal) row('回復', '+' + u.heal + ' HP');
         row('止血', u.stopBleed ? 'できる' : 'できない');
         if (u.stamina) row('スタミナ', '全回復');
-        row('使用時間', (u.time || 0) + '秒');
+        if (mul >= 1) row('使用時間', t + '秒');
         if ((d.uses || 1) > 1) row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回');
         break;
       }
