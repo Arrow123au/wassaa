@@ -548,9 +548,10 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 - `netCatch(p, rng)`: `rolls` catches from the level's table into `p.hideout.tray`, never past `cap` (a full tray
   catches nothing). `netEligible(result)`: the raid lasted `NET_MIN_RAID_TIME` (120 s of `result.time`) or more, so
   deploying and quitting at once cannot farm the net. `applyRaidResult(p, result, opts)` calls it last for every
-  applied result (extracted, dead, MIA) that is eligible, with `opts.rng` or `makeRng(result.seed ^ raids)`, and
-  returns `caught`; `opts.net === false` skips it. `recoverInterruptedRaid` never calls it, so a restored raid catches
-  nothing. The result screen lists the catch (漂着網にかかった … 拠点の「隠れ家」で回収できる); with the net built and
+  applied result (extracted, dead, MIA) that is eligible, with `opts.rng` or
+  `makeRng((result.seed ^ Math.imul(stats.raids + 1, 0x9e3779b1)) >>> 0)`, and returns `caught`; `opts.net === false`
+  skips it. An interrupted raid never catches: `recoverInterruptedRaid` either restores the kit (no result applied) or,
+  in danger, applies an MIA result without `time`, which is not eligible. The result screen lists the catch (漂着網にかかった … 拠点の「隠れ家」で回収できる); with the net built and
   nothing caught it says why (2分未満の出撃では何もかからない / トレイが満杯…).
 - `collect(p, uid)` / `collectAll(p)`: tray → stash, each item all-or-nothing (`full` keeps it in the tray).
 - `raidPerks(p)` → `{ hpBonus, healMul, bleedMul }` (no profile / no 医務室 → `{0, 1, 1}`). The Raid constructor applies
