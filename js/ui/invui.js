@@ -11,7 +11,7 @@ import { App } from '../core/app.js';
 import { SEARCH, PLAYER } from '../config.js';
 import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
 import { canPlace, place, findSpace, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice } from '../game/profile.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued } from '../game/profile.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 
 // Icons come from the art module; loaded dynamically so a missing/broken icons.js only costs the pictures.
@@ -794,7 +794,10 @@ class Session {
     const d = def(it);
     const price = sellPrice(it);
     const full = !!(it.g && it.g.items && it.g.items.length);
-    if (itemValue(it) >= CONFIRM_SELL || full) {
+    if (hasIssued(it)) { // the broker pays nothing for issued gear: never let it go by accident
+      const ok = await App.confirm('ミナトは支給品を買い取らない。\n' + d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で手放しますか？', '手放す', 'やめる');
+      if (!ok) return;
+    } else if (itemValue(it) >= CONFIRM_SELL || full) {
       const ok = await App.confirm(d.name + (full ? '（中身ごと）' : '') + ' を ' + fmtN(price) + ' CR で売却しますか？', '売却する', 'やめる');
       if (!ok) return;
     }
@@ -1456,7 +1459,7 @@ class Session {
     row('大きさ', (d.w || 1) + '×' + (d.h || 1));
     row('価値', fmtN(val) + ' CR');
     row('1マスあたり', fmtN(val / Math.max(1, w * hh)) + ' CR');
-    if (this.mode === 'hub') row('売値', fmtN(sellPrice(it)) + ' CR', 'hi');
+    if (this.mode === 'hub') row('売値', fmtN(sellPrice(it)) + ' CR' + (hasIssued(it) ? '（支給品）' : ''), 'hi');
     card.appendChild(dl);
     // actions
     const acts = h('div', 'icard-act');
