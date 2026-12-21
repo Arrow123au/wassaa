@@ -13,7 +13,7 @@ export const ICON_VOCAB = [
   'vest_heavy', 'helmet_cap', 'helmet', 'helmet_heavy', 'rig', 'backpack_small', 'backpack', 'backpack_large',
   'bandage', 'medkit', 'surgkit', 'syringe', 'watch', 'ring', 'lighter', 'drive', 'phone', 'board', 'battery', 'vial',
   'ampoule', 'binoculars', 'camera', 'toolkit', 'goldbar', 'documents', 'luckycat', 'bottle', 'radio', 'can', 'bolts',
-  'wires', 'tape', 'fuelcan', 'keycard',
+  'wires', 'tape', 'fuelcan', 'keycard', 'reel', 'relay', 'chart', 'prism',
 ];
 
 /** Display names for item types (UI filters / tooltips). */
@@ -75,6 +75,20 @@ export const ITEMS = {
     slot: 'primary', wclass: 'dmr', caliber: '762', mag: 10, rpm: 240, auto: false,
     spread: 0.8, moveSpread: 7, bloom: 2.4, bloomMax: 6, bloomRecover: 9,
     dmgMul: 1.12, speed: 1800, range: 1100, reload: 2.6, equip: 0.8, noise: 1100, kick: 0.38,
+  },
+  smg_tern: {
+    id: 'smg_tern', name: 'ウミツバメ C9', short: 'ウミツバメ', type: 'weapon', w: 3, h: 2, weight: 2.4, value: 13700,
+    rarity: 4, icon: 'smg', tint: '#69938d', desc: '港の巡視艇に積まれていた消音短機関銃。銃声が遠くまで届きにくいが、射程は短い。',
+    slot: 'primary', wclass: 'smg', caliber: '9mm', mag: 20, rpm: 660, auto: true,
+    spread: 3.4, moveSpread: 2.1, bloom: 0.8, bloomMax: 8, bloomRecover: 14,
+    dmgMul: 0.9, speed: 1100, range: 525, reload: 1.9, equip: 0.42, noise: 390, kick: 0.12,
+  },
+  dmr_shear: {
+    id: 'dmr_shear', name: 'ミズナギ R56', short: 'ミズナギ', type: 'weapon', w: 4, h: 2, weight: 3.6, value: 19700,
+    rarity: 4, icon: 'dmr', tint: '#a96b46', desc: '潮見の高架通路で使われていた半自動の精密射手銃。反動が軽く、次の一発を素早く狙える。',
+    slot: 'primary', wclass: 'dmr', caliber: '556', mag: 16, rpm: 350, auto: false,
+    spread: 1.25, moveSpread: 5.8, bloom: 1.5, bloomMax: 5, bloomRecover: 11,
+    dmgMul: 1.05, speed: 1610, range: 930, reload: 2.4, equip: 0.65, noise: 980, kick: 0.22,
   },
 
   // ───────────────────────────── ammo (value per round) ─────────────────────────────
@@ -212,6 +226,22 @@ export const ITEMS = {
   },
 
   // ───────────────────────────── valuables ─────────────────────────────
+  v_spool: {
+    id: 'v_spool', name: '港務局の録音テープ', short: '録音', type: 'valuable', w: 1, h: 1, weight: 0.2, value: 3100,
+    rarity: 3, icon: 'reel', tint: '#7dc6b7', desc: '霧浜の通信箱に残された録音テープ。リールに船の番号がある。ミナトへの納品に使う。',
+  },
+  v_relay: {
+    id: 'v_relay', name: '耐熱中継器', short: '中継器', type: 'valuable', w: 1, h: 1, weight: 0.3, value: 3900,
+    rarity: 3, icon: 'relay', tint: '#c67b48', desc: '潮見の通信箱に残された小型の中継器。焦げたケースの中は無傷だ。ミナトへの納品に使う。',
+  },
+  v_chart: {
+    id: 'v_chart', name: '夜間航路図', short: '航路図', type: 'valuable', w: 2, h: 1, weight: 0.2, value: 5300,
+    rarity: 3, icon: 'chart', tint: '#84aaa8', desc: '防水紙に刷られた海図。港から製油所まで、赤鉛筆で細い線が引かれている。',
+  },
+  v_prism: {
+    id: 'v_prism', name: '誘導灯のプリズム', short: 'プリズム', type: 'valuable', w: 1, h: 1, weight: 0.4, value: 6800,
+    rarity: 4, icon: 'prism', tint: '#e5b065', desc: '製油所の誘導灯から外された光学ガラス。角度を変えると、霧の中でも赤く輝く。',
+  },
   v_watch: {
     id: 'v_watch', name: '古い腕時計', short: '腕時計', type: 'valuable', w: 1, h: 1, weight: 0.1, value: 4500,
     rarity: 2, icon: 'watch', desc: '止まったままの機械式腕時計。針は白潮の夜を指している。',

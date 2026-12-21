@@ -18,6 +18,7 @@ export const ICON_KEYS = Object.freeze([
   'helmet_cap', 'helmet', 'helmet_heavy', 'rig', 'backpack_small', 'backpack', 'backpack_large', 'bandage', 'medkit', 'surgkit',
   'syringe', 'watch', 'ring', 'lighter', 'drive', 'phone', 'board', 'battery', 'vial', 'ampoule', 'binoculars', 'camera', 'toolkit',
   'goldbar', 'documents', 'luckycat', 'bottle', 'radio', 'can', 'bolts', 'wires', 'tape', 'fuelcan', 'keycard',
+  'reel', 'relay', 'chart', 'prism',
 ]);
 
 // ---------------------------------------------------------------------------------------------
@@ -424,6 +425,7 @@ export function iconOpts(def) {
   let variant = '';
   if (/_ap$|_ap_|armou?r.?pierc/i.test(id)) variant = 'ap';
   else if (/slug/i.test(id)) variant = 'slug';
+  else if (id === 'smg_tern') variant = 'silenced';
   return { tint: def.tint, caliber: def.caliber, variant, id };
 }
 
@@ -697,6 +699,12 @@ D.smg = { w: 200, h: 100, minW: 178, maxW: 240, draw(R, W, H, o) {
   R.line(P().m(96, 25).l(134, 25), OUTLINE, 1.4, { a: 0.7 });
   R.part(P().rr(124, 21, 9, 8, 2), C.steel, { d: 2, hw: 0.8, ao: 0.4 });
   R.part(P().circ(76, 39, 3.2), C.steel, { d: 1.2, hw: 0.7 });
+  if (o.variant === 'silenced') {
+    R.part(P().rr(W - 36, 21, 36, 22, 4), C.poly, { d: 5 });
+    R.fill(P().rect(W - 33, 22, 5, 20), fu);
+    R.part(P().rr(80, 2, 23, 12, 3), C.gunD, { d: 3 });
+    R.fill(P().rect(99, 4, 3, 8), C.flare);
+  }
 }};
 
 D.shotgun = { w: 400, h: 100, minW: 330, maxW: 470, draw(R, W, H, o) {
@@ -1449,6 +1457,56 @@ D.wires = { w: 100, h: 92, draw(R, W, H, o) {
   R.tube(P().m(60, 70).c(63, 82, 72, 88, 82, 90), '#d9cfb6', 5);
   R.tube(P().m(93, 86).l(98.5, 88), C.copper, 2.6, { line: false });
   R.tube(P().m(82, 90).l(88, 90.5), C.copper, 2.6, { line: false });
+}};
+
+// Field finds from the 霧中通信 stations.
+D.reel = { w: 100, h: 100, draw(R, W, H, o) {
+  const rim = tintOr(o.tint, C.teal);
+  R.part(P().circ(50, 50, 46), C.steelD, { d: 8 });
+  R.part(P().circ(50, 48, 43), rim, { d: 2 });
+  for (let i = 0; i < 3; i++) {
+    const a = i * TAU / 3 - Math.PI / 2;
+    const x = 50 + Math.cos(a) * 25, y = 48 + Math.sin(a) * 25;
+    R.part(P().circ(x, y, 12), C.rubber, { d: 1 });
+    R.line(P().circ(x, y, 9), C.leather, 2);
+  }
+  R.part(P().circ(50, 48, 11), C.steelL, { d: 3 });
+  R.fill(P().circ(50, 48, 5), C.ink);
+  R.fill(P().rr(40, 72, 20, 10, 1), C.paper);
+  R.line(P().m(44, 77).l(56, 77), C.rust, 2);
+}};
+
+D.relay = { w: 100, h: 100, draw(R, W, H, o) {
+  const col = tintOr(o.tint, C.copper);
+  for (const x of [24, 64]) {
+    R.part(P().rr(x, 5, 14, 21, 2), C.brass, { d: 3 });
+    R.part(P().rr(x - 3, 13, 20, 10, 2), C.steelD, { d: 2 });
+  }
+  R.part(P().rr(9, 21, 82, 72, 8), C.gunD, { d: 7 });
+  R.part(P().rr(14, 24, 72, 58, 6), col, { d: 3 });
+  for (const x of [24, 33, 42, 51]) R.part(P().rr(x, 36, 5, 32, 2), C.gunD, { d: 3 });
+  R.fill(P().rr(62, 35, 14, 24, 2), C.poly);
+  R.fill(P().circ(69, 43, 4), C.flare);
+  for (const x of [20, 80]) for (const y of [30, 76]) screw(R, x, y, 3);
+}};
+
+D.chart = { w: 166, h: 90, draw(R, W, H, o) {
+  R.part(P().rp([4, 13, 56, 3, 109, 13, 162, 3, 162, 77, 109, 87, 56, 77, 4, 87], 1), C.paper, { d: 4 });
+  R.fill(P().rp([9, 17, 54, 9, 104, 18, 126, 13, 98, 36, 102, 51, 70, 51, 49, 41, 38, 49, 9, 56], 2), tintOr(o.tint, C.teal));
+  R.fill(P().rp([56, 3, 109, 13, 109, 87, 56, 77], 1), C.ink, { a: 0.16 });
+  R.line(P().m(56, 5).l(56, 76).m(109, 14).l(109, 85), C.steelD, 1);
+  R.line(P().m(29, 62).l(42, 26).l(72, 38).l(92, 26).l(132, 38), C.rust, 3.5);
+  for (const [x, y] of [[29, 62], [132, 38]]) R.line(P().circ(x, y, 7), C.medred, 3);
+  R.line(P().m(121, 59).l(151, 53).m(121, 66).l(143, 62), C.steelD, 1.8);
+}};
+
+D.prism = { w: 100, h: 96, draw(R, W, H, o) {
+  R.part(P().rp([5, 68, 37, 16, 63, 5, 95, 58, 66, 85, 34, 91], 3), tintOr(o.tint, C.amber), { d: 7 });
+  R.fill(P().rp([9, 68, 38, 20, 63, 82, 34, 87], 2), C.rust);
+  R.fill(P().rp([39, 18, 63, 7, 91, 58, 65, 80], 2), C.flare);
+  R.line(P().m(39, 18).l(66, 82).l(91, 58), C.bone, 2.5);
+  glint(R, P().rp([47, 18, 58, 13, 70, 37, 56, 43], 1), 0.65);
+  glint(R, P().rp([21, 60, 35, 34, 32, 54, 17, 69], 1), 0.4);
 }};
 
 D.tape = { w: 100, h: 80, draw(R, W, H, o) {

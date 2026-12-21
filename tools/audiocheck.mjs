@@ -34,7 +34,9 @@ const log = (...a) => console.log(...a);
   for (const f of calls) { try { const r = f(); if (r === true) truthy++; } catch (e) { threw++; } }
   // Tool helpers must reject Object.prototype keys too.
   const ghosts = ['constructor', '__proto__', 'toString'].filter((g) => m.soundInfo(g) !== null || m.soundVariants(g).length !== 0).length;
-  const ok = threw === 0 && truthy === 0 && ghosts === 0 && m.SOUND_NAMES.length === 37;
+  const original = m.SOUND_NAMES.filter((n) => n !== 'signal' && n !== 'signal_lock');
+  const ok = threw === 0 && truthy === 0 && ghosts === 0 && new Set(original).size === 37 &&
+    m.SOUND_NAMES.length === 39 && ['signal', 'signal_lock'].every((n) => m.SOUND_NAMES.includes(n) && m.soundInfo(n));
   log((ok ? 'PASS' : 'FAIL') + ' node: API is a silent no-op without Web Audio (threw ' + threw + ', names ' + m.SOUND_NAMES.length + ')');
   if (!ok) failed++;
 }

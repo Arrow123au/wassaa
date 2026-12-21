@@ -43,7 +43,7 @@ export function initPresent() {
     if (isPlayer(a)) {
       fx(() => FX.shake(Math.min(0.3, 0.05 + (e.kick || 0.2) * 0.35), e.ang + Math.PI));
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }
-      play('shot', { wclass: e.wclass });
+      play('shot', { wclass: e.wclass, vol: a.activeWeapon()?.id === 'smg_tern' ? 0.52 : 1 });
     } else {
       play('shot', { x: e.x, y: e.y, wclass: e.wclass, occluded: occluded(e.x, e.y) });
     }
@@ -127,6 +127,10 @@ export function initPresent() {
   on('pickup', () => { play('pickup'); try { Input.haptic('pickup'); } catch (err) { /* ignore */ } });
   on('drop', () => play('drop'));
   on('switch', ({ s }) => play('switch', { x: s.x, y: s.y }));
+  on('signal', ({ phase }) => {
+    play(phase === 'pulse' ? 'signal' : phase === 'located' ? 'signal_lock' : 'pickup');
+    if (phase === 'located') { try { Input.haptic([18, 55, 18]); } catch (e) { /* ignore */ } }
+  });
   on('door', (e) => play('door_unlock', { x: e.tx * 32 + 16, y: e.ty * 32 + 16 }));
   on('extract_open', () => play('extract_open'));
   on('extract_tick', () => { play('extract_tick'); try { Input.haptic(12); } catch (err) { /* ignore */ } });

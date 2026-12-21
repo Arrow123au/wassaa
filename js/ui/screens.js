@@ -18,6 +18,7 @@ import {
   updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded,
 } from './hubparts.js';
 import { HideoutPane, hideoutBadge } from './hideoutui.js';
+import { signalResult } from './signals.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 
 const VERSION = 'ALPHA 0.5';
@@ -236,6 +237,13 @@ function showHub(arg) {
   hdr.title = '';
   updateHeader();
   setTab(curTab);
+  if (curTab === 'records' && arg?.recording) {
+    const line = [...paneEl('records').querySelectorAll('.sg-entry.found')].find((el) => el.dataset.recording === arg.recording);
+    if (line) {
+      line.classList.add('latest');
+      line.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
 }
 
 // ------------------------------------------------------------------ result
@@ -346,7 +354,7 @@ function renderResult(arg) {
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + extras +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO_SVG + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
-        '</div><div class="rs-side">' + taskCard + side + '</div></div>' +
+        '</div><div class="rs-side">' + signalResult(G.profile, r, ap) + taskCard + side + '</div></div>' +
     '</div>' +
     '<footer class="rs-foot"><button class="btn rs-ask" type="button" data-act="minato" hidden>' + svg('tasks') + 'ミナトの寸評</button>' +
       '<button class="btn primary rs-home" type="button" data-act="hub">拠点へ' + svg('chevron') + '</button></footer>' +
@@ -486,6 +494,10 @@ function bindResult(root) {
     if (!b || b.disabled || !root.contains(b)) return;
     const act = b.dataset.act;
     if (act === 'hub') { App.sfx('ui_click'); App.show('hub'); }
+    else if (act === 'journal') {
+      App.sfx('signal');
+      App.show('hub', { tab: 'records', recording: root._res?.applied?.recording?.id });
+    }
     else if (act === 'minato') { App.sfx('ui_click'); runMinato(root); }
     else if (act === 'say') {
       if (!root._mnText || ttsOff) return;

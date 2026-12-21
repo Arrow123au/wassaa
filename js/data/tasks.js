@@ -6,6 +6,7 @@
 // Tasks unlock when every id in `requires` is claimed and the player level ≥ minLevel.
 import { ITEMS } from './items.js';
 import { MAPS, mapById } from './maps.js';
+import { STATIONS, recordingsFor } from './signals.js';
 
 // The maps own these names. Retain the original port tables for callers with no map id.
 function namesByMap(key) {
@@ -130,8 +131,56 @@ export const REFINERY_TASKS = [
   },
 ];
 
+// A signal extraction requires a distinct recording, credited even before the job unlocks.
+// The physical cargo is optional for the recording but has to be handed in separately.
+const port = STATIONS.port, refinery = STATIONS.refinery;
+export const SIGNAL_TASKS = [
+  {
+    id: 'port_call', name: '途切れた点呼', giver: 'minato',
+    desc: '港務局の古い無線が鳴ってる。受信機のそばで音を拾え。通信箱の場所が分かったら、箱を開けて生きて帰れ。',
+    goal: { map: 'port', type: 'extract', signal: true, n: 1 },
+    reward: { cr: 2500, xp: 250, items: [['medkit', 1]] },
+    requires: [], minLevel: 1,
+  },
+  {
+    id: 'port_spool', name: '巻き戻す夜', giver: 'minato',
+    desc: '声の裏に別の音が入ってる。霧浜の通信箱にある録音テープを持ってきてくれ。こっちに再生機がある。',
+    goal: { map: 'port', type: 'handover', item: port.cargo, n: 1 },
+    reward: { cr: 4500, xp: 300, items: [['a9_ap', 20]] },
+    requires: ['port_call'], minLevel: 1,
+  },
+  {
+    id: 'port_watch', name: '十三番の札', giver: 'minato',
+    desc: '点呼の続きを聞かせてくれ。港の記録がそろったら、巡視艇のウミツバメを譲ろう。その後は店にも並べる。',
+    goal: { map: 'port', type: 'extract', signal: true, n: recordingsFor('port').length },
+    reward: { cr: 5000, xp: 600, items: [[port.weapon, 1], [port.ammo, 40]] },
+    requires: ['port_spool'], minLevel: 1, unlock: port.weapon,
+  },
+  {
+    id: 'tide_call', name: '向こう岸から', giver: 'minato',
+    desc: 'あの夜、消防隊が対岸で誰かと話していたらしい。潮見の受信機を探せ。音が響くから、身を隠せる場所もな。',
+    goal: { map: 'refinery', type: 'extract', signal: true, n: 1 },
+    reward: { cr: 3500, xp: 350, items: [['adrenaline', 1]] },
+    requires: [], minLevel: 3,
+  },
+  {
+    id: 'tide_relay', name: '燃え残り', giver: 'minato',
+    desc: '消防隊の中継器は熱に強い。焼けた回路も、あれなら直せる。潮見の通信箱から一つ持ってきてくれ。',
+    goal: { map: 'refinery', type: 'handover', item: refinery.cargo, n: 1 },
+    reward: { cr: 5600, xp: 400, items: [['a556_ap', 16]] },
+    requires: ['tide_call'], minLevel: 3,
+  },
+  {
+    id: 'tide_watch', name: '夜明けの名簿', giver: 'minato',
+    desc: 'あの船がどこへ着いたのか、潮見の記録で確かめてくれ。礼にミズナギを渡す。もう一丁欲しければ店に来い。',
+    goal: { map: 'refinery', type: 'extract', signal: true, n: recordingsFor('refinery').length },
+    reward: { cr: 6500, xp: 800, items: [[refinery.weapon, 1], [refinery.ammo, 32]] },
+    requires: ['tide_relay'], minLevel: 3, unlock: refinery.weapon,
+  },
+];
+
 /** All campaigns, sharing a single id namespace for saves and rewards. */
-export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS];
+export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SIGNAL_TASKS];
 export const TASK_BY_ID = Object.fromEntries(ALL_TASKS.map((t) => [t.id, t]));
 
 /**
@@ -148,7 +197,9 @@ export function goalText(goal, names) {
   const exName = (id) => (names.extractName && names.extractName(id)) || EXTRACT_NAMES_BY_MAP[map][id] || id || '';
   const swName = (id) => (names.switchName && names.switchName(id)) || SWITCH_NAMES_BY_MAP[map][id] || id || '';
   switch (goal.type) {
-    case 'extract': return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
+    case 'extract':
+      if (goal.signal) return '無線記録を' + n + '件持ち帰る';
+      return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
     case 'kill':
       if (goal.faction === 'boss') return factionName('boss', map) + 'を倒す';
       return `${FACTION_NAMES[goal.faction] || '敵'}を${n}人倒す`;

@@ -234,12 +234,16 @@ try {
       await page.evaluate(() => window.__fog.App.show('hub', 'deploy'));
       if (!(await waitFor(chosen))) throw Error('wrong selection after extraction');
       await press('.hub-tab[data-tab="tasks"]');
-      if (!(await waitFor(() => [...document.querySelectorAll('.tk-goal small')].filter(el => el.textContent === '潮見製油所').length === 3))) throw Error('refinery jobs missing from hub');
+      if (!(await waitFor(() => {
+        const jobs = [...document.querySelectorAll('.tk-goal small')].filter(el => el.textContent === '潮見製油所')
+          .map(el => el.closest('[data-task]').dataset.task);
+        return jobs.length === 6 && ['power_on', 'tug_home', 'last_ember', 'tide_call', 'tide_relay', 'tide_watch'].every(id => jobs.includes(id));
+      }))) throw Error('refinery jobs missing from hub');
       await press('[data-act="claim"][data-id="power_on"]');
       if (!(await waitFor(() => document.querySelector('[data-act="claim"][data-id="tug_home"]')))) throw Error('same-raid tug credit lost');
       await press('[data-act="claim"][data-id="tug_home"]');
       if (!(await waitFor(() => window.__fog.G.profile.tasks.tug_home.state === 'claimed'))) throw Error('tug reward could not be claimed');
-      pass(dev, 'all three refinery jobs listed and two same-raid rewards claimed');
+      pass(dev, 'all three original and three radio jobs listed for the refinery and two same-raid rewards claimed');
       await press('.hub-tab[data-tab="deploy"]');
       if ((await state()).err) fail(dev, 'error banner visible after refinery');
     } catch (e) { fail(dev, 'refinery: ' + e.message); }

@@ -17,6 +17,7 @@ import * as TraderData from '../data/traders.js';
 import * as TaskData from '../data/tasks.js';
 import * as ItemData from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
+import { signalBanner, signalJournal } from './signals.js';
 
 // icons.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
 let Icons = null;
@@ -354,6 +355,7 @@ const Deploy = {
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
+          signalBanner(p, map) +
           '<section class="panel dp-lo"><header class="card-h"><h3>持ち込む装備</h3><button class="btn small ghost" type="button" data-act="gostash">装備を変更' + svg('chevron') + '</button></header>' +
           '<div class="lo-list">' + SLOTS.map((k) => slotRow(lo, k)).join('') + '</div>' +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
@@ -376,6 +378,16 @@ const Deploy = {
   click(act, btn, ctx, e) {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
+    if (act === 'journal') { ctx.goTab('records'); return; }
+    if (act === 'track' && !deploying) {
+      p.flags.trackSignal = !p.flags.trackSignal;
+      App.sfx(p.flags.trackSignal ? 'signal' : 'ui_click');
+      App.save();
+      ctx.rerender();
+      document.querySelector('[data-act="track"]')?.focus({ preventScroll: true });
+      App.toast(p.flags.trackSignal ? '出撃時に受信機を案内。地図でも切り替え可能' : '出撃時に脱出地点を案内', 'info');
+      return;
+    }
     if (act === 'map') {
       const id = btn.dataset.map;
       if (deploying || id === p.flags.map || mapById(id, p.level).id !== id) return;
@@ -660,10 +672,10 @@ function taskCard(p, t) {
     const have = countItem(handoverGrids(p), t.goal.item);
     act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品<span class="tk-have">所持 ' + have + '点</span></button>';
   } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + '<span>' + esc(lockText(p, t)) + '</span></div>';
-  return '<article class="panel tk st-' + esc(s.state) + '">' +
+  return '<article class="panel tk st-' + esc(s.state) + '" data-task="' + esc(t.id) + '">' +
     '<header class="tk-h"><h3 class="tk-name">' + esc(t.name) + '</h3><span class="tag ' + tcls + '">' + label + '</span></header>' +
     (s.state === 'locked' ? '' : '<p class="tk-desc">' + esc(t.desc || '') + '</p>') +
-    '<div class="tk-goal"><span>' + (t.goal.type === 'handover' ? '' : '<small>' + esc(mapById(t.goal.map).name) + '</small>') + esc(goalText(t.goal)) + '</span>' + (n > 1 || t.goal.type === 'handover' ? '<b class="num">' + prog + '/' + n + '</b>' : '') + '</div>' +
+    '<div class="tk-goal"><span>' + (t.goal.type === 'handover' && !t.goal.map ? '' : '<small>' + esc(mapById(t.goal.map).name) + '</small>') + esc(goalText(t.goal)) + '</span>' + (n > 1 || t.goal.type === 'handover' ? '<b class="num">' + prog + '/' + n + '</b>' : '') + '</div>' +
     '<div class="bar tk-bar"><i data-p="' + frac.toFixed(3) + '"></i></div>' +
     '<div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (rw.cr ? '<b class="num">+' + fmt(rw.cr) + ' CR</b>' : '') + (rw.xp ? '<b class="num">+' + fmt(rw.xp) + ' XP</b>' : '') + items + '</div>' +
     (act ? '<div class="tk-act">' + act + '</div>' : '') +
@@ -744,7 +756,11 @@ const Records = {
         '<p class="num">' + (lr.state === 'extracted' ? '戦利品の価値 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP</p></section>';
     }
     const lv = p.level || 1;
-    const html = '<div class="rc">' +
+    const html = '<div class="sg-tabs" role="group" aria-label="記録の種類">' +
+      '<button type="button" data-act="logs" aria-pressed="true">無線記録</button>' +
+      '<button type="button" data-act="stats" aria-pressed="false">戦績</button></div>' +
+      signalJournal(p) +
+      '<div class="rc" hidden>' +
       '<div class="rc-grid">' +
         tile('出撃', fmt(raids), '回') +
         tile('生還率', raids ? rate + '%' : '—', fmt(s.survived || 0) + ' 回生還', rate >= 50 && raids ? 'good' : '') +
@@ -761,6 +777,15 @@ const Records = {
       last +
     '</div>';
     setHTML(el, html);
+    el.scrollTop = 0;
+  },
+  click(act, btn) {
+    if (act !== 'logs' && act !== 'stats') return;
+    const pane = btn.closest('.hub-pane');
+    for (const b of pane.querySelectorAll('.sg-tabs button')) b.setAttribute('aria-pressed', String(b === btn));
+    pane.querySelector('.sg-journal').hidden = act !== 'logs';
+    pane.querySelector('.rc').hidden = act !== 'stats';
+    App.sfx('ui_click');
   },
 };
 

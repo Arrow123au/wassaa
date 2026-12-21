@@ -29,7 +29,7 @@ export const STEP_MODES = ['sneak', 'walk', 'sprint'];
 /** Public sound names (SPEC §8). */
 export const SOUND_NAMES = ['shot', 'dry', 'reload', 'reload_done', 'swap', 'step', 'hit_flesh', 'hit_armor',
   'hit_helmet', 'hit_wall', 'ricochet', 'whiz', 'hurt', 'death', 'heal', 'bandage', 'search', 'open', 'pickup',
-  'drop', 'zip', 'extract_tick', 'extract_done', 'extract_open', 'siren', 'switch', 'door_unlock', 'voice_alert',
+  'drop', 'zip', 'extract_tick', 'extract_done', 'extract_open', 'siren', 'switch', 'door_unlock', 'voice_alert', 'signal', 'signal_lock',
   'ui_click', 'ui_buy', 'ui_sell', 'ui_error', 'ui_task', 'levelup', 'kia', 'mia', 'survive'];
 /** Internal sounds (heartbeat beat, ambient one-shots). They can be played by name too. */
 export const EXTRA_SOUNDS = ['heartbeat', 'amb_foghorn', 'amb_gull', 'amb_creak', 'amb_clank', 'amb_bell', 'amb_drip'];
@@ -729,6 +729,19 @@ function doorUnlock(k, o, t) {
 // ---------------------------------------------------------------------------------------------
 // UI, extraction feedback and stingers (dry, never muffled)
 // ---------------------------------------------------------------------------------------------
+// A broken squelch and two short call tones. The answering phrase completes the interval.
+function signalCall(k, o, t) {
+  nz(k, 'white', 'bandpass', 1860, 1.4, t, 0.008, 0.19, 0.09, o);
+  tone(k, 'triangle', 659, 0, 0, t + 0.035, 0.005, 0.34, 0.04, o, 0.035);
+  tone(k, 'triangle', 587, 0, 0, t + 0.16, 0.006, 0.3, 0.05, o, 0.08);
+}
+
+function signalLock(k, o, t) {
+  signalCall(k, o, t);
+  tone(k, 'triangle', 880, 0, 0, t + 0.36, 0.006, 0.38, 0.12, o, 0.08);
+  tone(k, 'sine', 1320, 0, 0, t + 0.4, 0.01, 0.15, 0.14, o);
+}
+
 function extractTick(k, o, t) {
   tone(k, 'sine', 1320, 0, 0, t, 0.002, 0.6, 0.035, o);
   tone(k, 'sine', 2640, 0, 0, t, 0.001, 0.18, 0.015, o);
@@ -953,6 +966,8 @@ const SOUNDS = {
   drop: def(SFX, { synth: drop, len: 0.4, lvl: 0.45, peak: 0.3, range: 400, r0: 130, send: 0.05, bake: 3 }),
   zip: def(SFX, { synth: zip, len: 0.6, lvl: 0.35, peak: 0.22, range: 300, r0: 100, send: 0.03, bake: 2 }),
   extract_tick: def(UI, { synth: extractTick, len: 0.3, lvl: 0.35, peak: 0.2 }),
+  signal: def(UI, { synth: signalCall, len: 0.65, lvl: 0.36, peak: 0.19 }),
+  signal_lock: def(UI, { synth: signalLock, len: 1.35, lvl: 0.4, peak: 0.22 }),
   extract_done: def(UI, { synth: extractDone, len: 1.75, lvl: 0.35, peak: 0.25, tau: 0.4 }),
   extract_open: def(SFX, { synth: extractOpen, len: 2.5, lvl: 0.5, peak: 0.4, tau: 0.5, range: 1800, r0: 500, ff: 350, send: 0.35, pj: 0.01, bake: 1 }),
   siren: def(SFX, { synth: siren, len: 7.2, lvl: 0.3, peak: 0.3, tau: 3, range: 3200, r0: 900, ff: 350, send: 0.45, pj: 0.01, vj: 0.02 }),

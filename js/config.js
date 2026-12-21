@@ -51,6 +51,8 @@ export const NOISE = {
 
 export const SEARCH = { open: 0.5, base: 0.35, perCell: 0.12 };
 
+export const SIGNAL = { duration: 12, radius: 3 * TILE, pulse: 4, noise: 18 * TILE };
+
 export const XP = {
   kill: { stray: 100, warden: 250, rival: 350, boss: 1200 },
   extract: 400,

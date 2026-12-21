@@ -1,0 +1,199 @@
+// Real controls and save/reload across both maps. Only positions, the simulation clock and profile
+// level are advanced via ?dev so the same checks run on phones and a keyboard/mouse desktop.
+// node tests/signal.e2e.mjs [--shots] [--port=8996]
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { STATIONS, recordingsFor } from '../js/data/signals.js';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../', import.meta.url));
+const port = Number(process.argv.find((v) => v.startsWith('--port='))?.split('=')[1] || 8996);
+const shots = process.argv.includes('--shots');
+const dir = path.join(root, '.shots', 'signal');
+if (shots) mkdirSync(dir, { recursive: true });
+const base = 'http://localhost:' + port + '/index.html?dev=1&scene=hub&seed=73&god&fog=light';
+const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+let browser;
+
+async function exercise(width, height, map) {
+  const mobile = width < 1000, viewport = { width, height };
+  const id = width + 'x' + height + '-' + map;
+  const page = await browser.newPage({ ...(mobile ? devices['iPhone 13'] : {}), viewport, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('requestfailed', (req) => { if (!req.failure()?.errorText.includes('ABORTED')) errors.push(req.url()); });
+  page.setDefaultTimeout(8200);
+  const shot = async (name) => {
+    if (!shots) return;
+    await page.evaluate(() => document.fonts.ready);
+    await page.screenshot({ animations: 'disabled', path: path.join(dir, id + '-' + name + '.png') });
+  };
+  const has = (fn, arg) => page.waitForFunction(fn, arg);
+  const press = (sel) => mobile ? page.locator(sel).tap() : page.locator(sel).click();
+  const action = async (name, key) => {
+    if (!mobile) return page.keyboard.press(key);
+    // The touch layer owns hit testing. Its painted buttons deliberately ignore DOM events.
+    await page.waitForSelector('.tc-layer.is-show:not(.is-off) .tc-btn-' + name + ':not(.is-hide)');
+    const { x, y } = await page.evaluate((n) => window.__fog.Input.getLayout().buttons[n], name);
+    return page.touchscreen.tap(x, y);
+  };
+  const go = (key) => page.evaluate((k) => {
+    const r = window.__fog.G.raid, p = r.player, obj = r.signal[k];
+    const offset = [[-1, 0], [1, 0], [0, 1], [0, -1]].find(([x, y]) => r.map.walkable(obj.tx + x, obj.ty + y));
+    p.x = obj.x + offset[0] * 32;
+    p.y = obj.y + offset[1] * 32;
+    p.face = p.aim = Math.atan2(obj.y - p.y, obj.x - p.x);
+    r.updateInteract();
+  }, key);
+  try {
+    await page.goto(base);
+    await has(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
+    await page.evaluate(() => {
+      const f = window.__fog, p = f.G.profile;
+      p.level = 3; p.xp = 2500; p.stats.raids = 5; p.flags.tutorial = false;
+      p.settings.fullscreen = false; p.settings.tips = false;
+      f.G.dev = false; f.App.applySettings(); f.App.show('hub', 'deploy');
+    });
+    await press('[data-map="' + map + '"]');
+    await has((freq) => document.querySelector('.sg-kicker').textContent.includes(freq), STATIONS[map].frequency);
+    assert.equal(await page.getAttribute('[data-act="track"]', 'aria-pressed'), 'false');
+    await shot('hub');
+    if (width > height) {
+      assert.equal(await page.evaluate(() => {
+        const col = document.querySelector('.dp-left').getBoundingClientRect();
+        const gun = document.querySelector('.lo-row:not(.is-empty)').getBoundingClientRect();
+        const go = document.querySelector('.dp-go').getBoundingClientRect();
+        return gun.top >= col.top && gun.bottom <= col.bottom + 1 && go.bottom <= innerHeight;
+      }), true, 'carried gun and deploy button visible together without scrolling');
+    }
+    await press('[data-act="journal"]');
+    assert.equal(await page.locator('.sg-entry').count(), 6);
+    assert.equal(await page.locator('.sg-entry.found').count(), 0);
+    assert.equal(await page.locator('.rc').isVisible(), false);
+    await shot('briefing');
+    await press('[data-act="stats"]');
+    assert.equal(await page.locator('.rc').isVisible(), true);
+    assert.equal(await page.locator('.sg-journal').isVisible(), false);
+    await press('.hub-tab[data-tab="deploy"]');
+    await press('[data-act="track"]');
+    await has(() => window.__fog.G.profile.flags.trackSignal);
+    await page.reload();
+    await has(() => window.__fogBooted && window.__fog?.G.profile.flags.trackSignal);
+    assert.equal(await page.getAttribute('[data-act="track"]', 'aria-pressed'), 'true');
+    await press('.dp-go');
+    await has((m) => window.__fog.G.raid?.map.id === m && window.__fog.G.raid.signal?.tracking, map);
+    await page.evaluate(() => {
+      const f = window.__fog;
+      f.G.dev = false; f.App.applySettings(); f.god();
+      // Exclude random firefights while testing the tap target and the loot UI. AI has its own unit test.
+      const r = f.G.raid;
+      r.actors = [r.player];
+      r.nextReinforce = Infinity;
+    });
+    await page.waitForTimeout(500);
+    if (mobile) await page.touchscreen.tap(width / 2, height / 2);
+    else await page.keyboard.press('Space');
+    await has(() => document.querySelector('.hud-intro').hidden);
+    await has(() => document.querySelector('.ht-name').textContent === '受信機');
+    await action('map', 'm');
+    await page.waitForSelector('.hm-signal[aria-pressed="true"]');
+    await shot('map');
+    assert.equal(await page.evaluate(() => {
+      const e = document.querySelector('.hm-side');
+      return e.scrollHeight <= e.clientHeight + 1;
+    }), true, 'map sidebar fits');
+    await press('.hm-signal');
+    await has(() => !window.__fog.HUD.mapOpen() && !window.__fog.G.raid.signal.tracking);
+    await action('map', 'm');
+    await press('.hm-signal');
+    await has(() => window.__fog.G.raid.signal.tracking && !window.__fog.HUD.mapOpen());
+    await press('.ht-guide');
+    await has(() => !window.__fog.G.raid.signal.tracking);
+    await go('radio');
+    await has(() => window.__fog.G.raid.interactTarget?.type === 'receive');
+    await page.waitForTimeout(270);
+    await shot('radio');
+    await action('interact', 'f');
+    await has(() => document.querySelector('.ht-name').textContent === '受信中');
+    await page.evaluate(() => window.__fog.step(240));
+    await page.waitForTimeout(250);
+    await shot('receiving');
+    const pausedAt = await page.evaluate(() => {
+      const r = window.__fog.G.raid;
+      r.player.x = r.signal.cache.x; r.player.y = r.signal.cache.y;
+      return r.signal.elapsed;
+    });
+    await has(() => document.querySelector('.ht-name').textContent === '受信中断');
+    await page.evaluate(() => window.__fog.step(90));
+    assert.equal(await page.evaluate(() => window.__fog.G.raid.signal.elapsed), pausedAt);
+    await go('radio');
+    await page.evaluate(() => window.__fog.step(500));
+    await has(() => document.querySelector('.ht-name').textContent === '通信箱');
+    await go('cache');
+    await has(() => window.__fog.G.raid.interactTarget?.type === 'cache');
+    await page.waitForTimeout(330);
+    await shot('cache');
+    await action('interact', 'f');
+    await has(() => window.__fog.G.raid.looting?.name === '通信箱' && window.__fog.InvUI.isOpen());
+    await page.evaluate(() => window.__fog.step(250));
+    await has(() => window.__fog.G.raid.signal.cache.searched);
+    await shot('loot');
+    await press('#inv-overlay [data-a="takeall"]');
+    await has(() => window.__fog.G.raid.signal.cache.grid.items.length === 0);
+    await press('#inv-overlay .inv-x');
+    await has(() => !window.__fog.InvUI.isOpen());
+    assert.equal(await page.evaluate(() => window.__fog.G.profile.flags.recordings.length), 0);
+    assert.equal(await page.evaluate(() => window.__fog.G.raid.stats.shots), 0, 'no tap shots from the map or the guide');
+    await page.evaluate(() => {
+      const f = window.__fog, r = f.G.raid;
+      const e = r.extracts.find((e) => e.kind === 'always');
+      r.player.x = e.x + e.w / 2; r.player.y = e.y + e.h / 2;
+      f.step(480);
+    });
+    await has(() => window.__fog.G.screen === 'result');
+    const entry = recordingsFor(map)[0];
+    assert.ok((await page.textContent('.sg-result')).includes(entry.title));
+    await page.waitForTimeout(600);
+    await shot('result');
+    await press('.sg-result');
+    assert.equal(await page.locator('.sg-entry.found').count(), 1);
+    assert.equal(await page.locator('.sg-entry.latest').evaluate((el) => {
+      const r = el.getBoundingClientRect(), pane = el.closest('.hub-pane').getBoundingClientRect();
+      return r.top >= pane.top && r.bottom <= pane.bottom;
+    }), true, 'debrief links directly to a readable entry');
+    await shot('journal');
+    await page.reload();
+    await has(() => window.__fogBooted && window.__fog.G.screen === 'hub');
+    await press('.hub-tab[data-tab="records"]');
+    assert.ok((await page.textContent('.sg-entry.found')).includes(entry.text));
+    await press('.hub-tab[data-tab="tasks"]');
+    const name = map === 'port' ? 'port_call' : 'tide_call';
+    const next = map === 'port' ? 'port_spool' : 'tide_relay';
+    await press('[data-act="claim"][data-id="' + name + '"]');
+    await press('[data-act="hand"][data-id="' + next + '"]');
+    await has((t) => window.__fog.G.profile.tasks[t].state === 'done', next);
+    assert.deepEqual(errors, []);
+    console.log('PASS ' + id + ' • tracking, map, receiver, interruption, cache, exit, archive reload, claim and delivery');
+  } catch (err) {
+    await shot('failure');
+    console.error('FAIL ' + id, errors, await page.evaluate(() => document.body.innerText.slice(-350)));
+    throw err;
+  } finally { await page.close(); }
+}
+
+try {
+  await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
+  browser = await chromium.launch();
+  for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'port'], [1280, 800, 'refinery']]) {
+    await exercise(w, h, map);
+  }
+} finally {
+  await browser?.close();
+  server.kill();
+}

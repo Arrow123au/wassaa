@@ -41,6 +41,7 @@ Simulation events (payload fields):
  loot_open   { target }  loot_close {}
  pickup      { it }  drop { it }
  switch      { s }  door { tx, ty }
+ signal      { phase: 'pulse'|'located'|'secured', at }  霧中通信
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
  toast       { msg, kind: 'info'|'warn'|'good'|'bad' }
  alert       { a }                                     AI spotted a hostile (voice cue)

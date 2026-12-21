@@ -130,7 +130,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
   settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
-  flags: { map: 'port'|'refinery', /* tutorial, freeKitAt, tips, ... */ },
+  flags: { map: 'port'|'refinery', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
@@ -225,7 +225,7 @@ with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in th
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
 `js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port)
-and `REFINERY_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
+with `REFINERY_TASKS` and `SIGNAL_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
 `port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
 trip as its prerequisite power job. Claim the power reward first.
 
@@ -280,11 +280,11 @@ Characters are readable top-down figures with outlines: runner = tan/khaki, stra
 brown/olive rags, wardens = charcoal with a white armband, rivals = slate blue. 鉄面 wears charcoal heavy
 armour and a steel mask. 残火 wears a red fire helmet and reflective bands.
 
-### 6.1 Icon vocabulary (`def.icon` values; art agent draws each, data agent uses only these)
+### 6.1 Icon vocabulary (def.icon values, one drawing per key)
 `pistol, smg, shotgun, rifle, dmr, ammo_small, ammo_rifle, ammo_shell, vest_soft, vest_plate, vest_heavy,
 helmet_cap, helmet, helmet_heavy, rig, backpack_small, backpack, backpack_large, bandage, medkit, surgkit,
 syringe, watch, ring, lighter, drive, phone, board, battery, vial, ampoule, binoculars, camera, toolkit,
-goldbar, documents, luckycat, bottle, radio, can, bolts, wires, tape, fuelcan, keycard`
+goldbar, documents, luckycat, bottle, radio, can, bolts, wires, tape, fuelcan, keycard, reel, relay, chart, prism`
 
 ## 7. Testing
 
@@ -316,7 +316,7 @@ play(name, opts), startAmbient(kind), stopAmbient(), setHeartbeat(0..1), setMuff
 Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass|asphalt|concrete|gravel|indoor|metal|water,
 mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, whiz, hurt, death, heal,
 bandage, search, open, pickup, drop, zip, extract_tick, extract_done, extract_open, siren, switch,
-door_unlock, voice_alert, ui_click, ui_buy, ui_sell, ui_error, ui_task, levelup, kia, mia, survive.
+door_unlock, voice_alert, signal, signal_lock, ui_click, ui_buy, ui_sell, ui_error, ui_task, levelup, kia, mia, survive.
 Never throws; silently no-ops without Web Audio.
 
 ### js/render/icons.js
@@ -609,3 +609,40 @@ without scrolling: ≥ 44 px tap targets on 390×844, 844×390 and 667×375. Lan
 tabs share the column down to 36 px (640×360: 43 px; 812×375 with a 21 px home-bar inset: 42 px, all above the inset);
 under 360 px the labels also shrink to 11 px. `tests/hideout.e2e.mjs` (`--shots`) covers the flow on the three
 viewports above; `tools/smoke.mjs` opens the tab and checks the bar at 640×360 and at 812×375 with the inset.
+
+## 13. 霧中通信
+
+Both maps have one optional radio encounter per raid. The default guide points to an exit. The deploy
+banner stores the preference in `flags.trackSignal`. Tapping the chart button changes the current raid
+only. Tapping a tracked guide returns to exits. The chart and guide reuse an A* route with smoothed
+waypoints, recalculated after a half-tile move, a target change or an opened door.
+
+`createSignal(raid)` uses a private seeded stream. A bounded four-neighbour flood picks the receiver
+11–17 walking steps from the actual player spawn, then the case 18–27 steps from the receiver.
+Both must have at least three open sides and avoid exits, other loot, switches and doors.
+Unsupported test maps can return null. Neither object blocks movement.
+
+| Phase | Rule |
+|---|---|
+| idle | Use 受信 within interaction range and line of sight. This also turns tracking on. |
+| receiving | Accumulate 12 seconds inside 3 m. Moving outside pauses progress. AI hears a signal within 18 m at 0, 4 and 8 seconds of reception. |
+| located | The case appears on the chart. A nearby player with line of sight can open it. |
+| secured | Return to exit guidance. Reopening reuses the same inventory and search progress. |
+
+Opening the case supplies the next uncollected entry for the map. `Raid.end` reports its
+`recordingId`. Only `applyRaidResult` on successful extraction archives the matching map's ID.
+Death, first-run protection, MIA and interrupted sessions never bank an entry. Migration normalises
+the IDs against the six local recordings. The record uses no inventory space. The physical items use
+normal collection, pouch and loss rules. Each case has the local handover item, medical supplies,
+10–18 AP rounds and a 40% chance of a local valuable. Cases remain available after the story ends.
+
+| Station | Delivery | Optional find | Final job unlock |
+|---|---|---|---|
+| 霧浜港務局 · 84.6 MHz | v_spool | v_chart | smg_tern · ウミツバメ C9 |
+| 潮見消防隊 · 92.1 MHz | v_relay | v_prism | dmr_shear · ミズナギ R56 |
+
+Each station has a three-job chain. Extract one recording, hand over the cargo, then complete the
+three-entry collection. For `goal.type === 'extract' && goal.signal`, progress is the archive count
+for that map, including entries from before unlock. Claiming the last reward adds the weapon to
+the stash with ammunition and unlocks repeat purchases. The existing ordinary offers are unchanged.
+The unit and browser checks are `tests/signal.test.mjs` and `tests/signal.e2e.mjs`.

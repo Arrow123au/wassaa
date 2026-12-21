@@ -8,7 +8,9 @@ import { Input } from '../core/input.js';
 import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
-import { RAID, PLAYER, VISION, TILE } from '../config.js';
+import { RAID, PLAYER, VISION, TILE, SIGNAL } from '../config.js';
+import { signalTarget, inSignalRange } from '../raid/signal.js';
+import { drawSignalOnMap, signalRoute } from './signalnav.js';
 import { def } from '../game/itemutil.js';
 import { factionName } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
@@ -29,19 +31,19 @@ const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const CAL_JP = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ga' };
-const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '操作', door: '開ける', pay: '支払う' };
+const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '操作', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
 const TIPS_TOUCH = [
   '標準では左スティックで移動、右で照準。外側のリングまで倒すと射撃。',
   '箱や遺体に近づくとボタンが出る。押すと中身が少しずつ見えてくる。',
-  '上の矢印は脱出地点の方向。範囲内に7秒とどまれば脱出できる。',
+  '上の矢印をタップで案内を切り替え。脱出地点に7秒とどまれば帰還。',
   '撃たれたら回復ボタン。出血は包帯で止まる。',
 ];
 const TIPS_DESK = [
   'WASDで移動、マウスで狙い、左クリックで撃つ。Shiftで走る。',
   '箱や遺体に近づいて F で調べる。中身は少しずつ見えてくる。',
-  '上の矢印は脱出地点の方向。範囲内に7秒とどまれば脱出できる。',
+  '上の矢印をクリックで案内を切り替え。脱出地点に7秒とどまれば帰還。',
   'H で回復。出血は包帯で止まる。',
 ];
 
@@ -201,7 +203,7 @@ function build() {
     // timer + extract guide (top-centre)
     '<div class="hud-top">' +
       '<div class="ht-clock"><span class="ht-time num">0:00</span><span class="ht-tide"><b>白潮</b><span class="num"></span></span></div>' +
-      '<div class="ht-guide hud-tap" role="button" tabindex="-1" aria-label="脱出地点の案内（タップで切り替え）">' +
+      '<div class="ht-guide hud-tap" role="button" tabindex="-1" aria-label="タップで案内を切り替え">' +
         '<span class="ht-arr">' + svg(IC.arrow, 'f') + '</span><span class="ht-name"></span>' +
         '<span class="ht-dist num"></span><span class="ht-lbl"></span><span class="ht-dots"></span></div>' +
     '</div>' +
@@ -231,6 +233,7 @@ function build() {
     '<div class="hud-map" hidden role="dialog" aria-label="地図">' +
       '<div class="hm-side"><div class="hm-title"></div><div class="hm-en num"></div>' +
         '<div class="hm-meta"><span class="hm-time num"></span><span class="hm-cond"></span></div>' +
+        '<button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
         '<ul class="hm-list"></ul>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
           '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
@@ -263,6 +266,7 @@ function build() {
   E.end = q('.hud-end'); E.endT = q('.he-t'); E.endS = q('.he-s'); E.endN = q('.he-n');
   E.map = q('.hud-map'); E.mTitle = q('.hm-title'); E.mEn = q('.hm-en'); E.mTime = q('.hm-time'); E.mCond = q('.hm-cond');
   E.mSwitch = q('.hm-switch');
+  E.mSignal = q('.hm-signal'); E.mTarget = q('.hm-signal b'); E.mTrack = q('.hm-signal span:last-child');
   E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
   E.exFg.style.strokeDasharray = RING_C.toFixed(1) + ' 999';
   E.exFg.style.strokeDashoffset = RING[0];
@@ -275,12 +279,20 @@ function build() {
   });
   tap(E.guide, () => {
     if (!cur || !exInfo || !exInfo.length) return;
-    cycleGuide();
+    if (cur.signal?.tracking) trackSignal(false);
+    else cycleGuide();
   });
   tap(E.tip, (ev) => {
     if (ev && ev.target && ev.target.closest && ev.target.closest('.tp-x')) { endTips(); return; }
     nextTip();
   });
+  const toggleSignal = () => {
+    if (!mapOn || !signalTarget(cur?.signal)) return;
+    trackSignal(!cur.signal.tracking);
+    closeMap();
+  };
+  tap(E.mSignal, toggleSignal);
+  E.mSignal.addEventListener('click', (e) => { if (e.detail === 0) toggleSignal(); });
   tap(E.map, () => { if (mapOn) closeMap(); });
 }
 
@@ -686,18 +698,53 @@ function autoIndex(list) {
   return best;
 }
 
+function trackSignal(on) {
+  cur.signal.tracking = on;
+  gManual = false; gSel = -1; gIdx = -1;
+  try { Input.haptic('tick'); } catch (e) { /* ignore */ }
+}
+
 function cycleGuide() {
   const n = exInfo.length;
   const auto = autoIndex(exInfo);
   const from = gManual ? gSel : auto;
   let next = (from + 1) % n;
+  if (next === auto && signalTarget(cur.signal)) { trackSignal(true); return; }
   if (next === auto) { gManual = false; gSel = -1; }
   else { gManual = true; gSel = next; }
   gIdx = -1;
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
 
+function updateSignalGuide(raid, p) {
+  const s = raid.signal, route = signalRoute(raid);
+  const dx = (route.pts[0] ?? route.to.x) - p.x, dy = (route.pts[1] ?? route.to.y) - p.y;
+  const receiving = s.phase === 'receiving', inside = receiving && inSignalRange(raid);
+  const name = receiving ? (inside ? '受信中' : '受信中断') : s.phase === 'located' ? '通信箱' : '受信機';
+  if (gStatus !== 'signal') {
+    gStatus = 'signal'; gEx = null; gManual = false; gSel = -1; gIdx = -1;
+    gLabel = null; gDist = -1; gInside = null;
+    E.guide.className = 'ht-guide hud-tap st-signal';
+    setText(E.gLbl, '');
+  }
+  if (name !== gLabel) {
+    gLabel = name; setText(E.gName, name);
+    E.guide.classList.toggle('receiving', inside);
+    E.guide.classList.toggle('away', receiving && !inside);
+  }
+  const d = inside ? Math.ceil(SIGNAL.duration - s.elapsed) : Math.round((Math.hypot(dx, dy) + route.tail) / TILE);
+  if (d !== gDist || inside !== gInside) {
+    gDist = d; gInside = inside;
+    setText(E.gDist, inside ? d + '秒' : d ? d + 'm' : 'ここ');
+  }
+  const ri = (Math.round(Math.atan2(dy, dx) * 90 / Math.PI) + 180) % 180;
+  if (ri !== gRot) { gRot = ri; E.arr.style.transform = ROT[ri]; }
+  if (receiving) E.guide.style.setProperty('--received', (s.elapsed / SIGNAL.duration * 100).toFixed(1) + '%');
+}
+
 function updateGuide(raid, p) {
+  if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
+  if (gStatus === 'signal') { gDist = -1; gInside = null; gLabel = null; }
   if (!exInfo || !exInfo.length) { E.guide.classList.add('none'); return; }
   const n = exInfo.length;
   if (gManual && (gSel < 0 || gSel >= n)) { gManual = false; gSel = -1; }
@@ -787,7 +834,7 @@ function updateButtons(raid, p) {
   const t = playing ? raid.interactTarget : null;
   B_INT.visible = !!t;
   let label = null;
-  if (t) label = t.type === 'container' && /\(空\)$/.test(t.label) ? '空' : VERB[t.type] || t.label;
+  if (t) label = (t.type === 'container' || t.type === 'cache') && /\(空\)$/.test(t.label) ? '空' : VERB[t.type] || t.label;
   B_INT.label = label;
   try { Input.setButton('interact', B_INT); } catch (e) { /* input not ready */ }
   // full contextual label beside the button (or above the weapon card without touch controls)
@@ -1444,18 +1491,32 @@ function composeMap(raid) {
   c.beginPath(); c.moveTo(8, ch - 10); c.lineTo(8 + sb, ch - 10); c.moveTo(8, ch - 14); c.lineTo(8, ch - 6); c.moveTo(8 + sb, ch - 14); c.lineTo(8 + sb, ch - 6); c.stroke();
   c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
   c.fillText('50m', 14 + sb, ch - 10);
+  drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
   mapMeX = mapMeY = -1e9; mapMeRot = -1;
 }
 
 function mapSignature(raid) {
   let sig = '';
+  if (raid.signal) {
+    sig += raid.signal.phase;
+    if (raid.signal.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
+  }
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   return sig + (gEx ? gEx.id : '');
 }
 
 function updateMapList(raid) {
+  const s = raid.signal;
+  show(E.mSignal, !!s);
+  if (s) {
+    const secured = s.phase === 'secured';
+    E.mSignal.disabled = secured;
+    E.mSignal.setAttribute('aria-pressed', String(s.tracking));
+    setText(E.mTarget, secured ? (s.recording ? '記録確保' : '開封済み') : s.phase === 'located' ? '通信箱' : '受信機');
+    setText(E.mTrack, secured ? '脱出へ' : s.tracking ? '追跡をやめる' : '追跡する');
+  }
   let h = '';
   for (const e of exInfo || []) {
     h += '<li class="st-' + esc(e.status) + (e.ex === gEx ? ' sel' : '') + '"><i></i><span class="ml-n">' + esc(e.name) + '</span>' +

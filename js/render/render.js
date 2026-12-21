@@ -35,6 +35,7 @@ import { TILE, VISION, RAID } from '../config.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
 import { drawTug } from './refinery.js';
+import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
 import { emit } from '../core/events.js';
@@ -913,6 +914,7 @@ function drawWorld(raid, map, p, t, R) {
     if (!(inPoly(s.x, s.y) || inPoly(s.x, s.y + 14) || inPoly(s.x, s.y - 14) || inPoly(s.x + 14, s.y) || inPoly(s.x - 14, s.y))) continue;
     if (typeof SP.drawSwitch === 'function') SP.drawSwitch(g, s, t, hi === s);
   }
+  drawSignal(g, raid, t, hi, inView, inPoly);
   // loot piles
   const gr = raid.ground || EMPTY;
   for (let k = 0; k < gr.length; k++) {

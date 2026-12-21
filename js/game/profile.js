@@ -3,7 +3,8 @@ import { ECON, XP, GRIDS } from '../config.js';
 import { newItem, def, itemValue } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem } from './inventory.js';
 import { BROKER } from '../data/traders.js';
-import { ALL_TASKS, TASK_BY_ID } from '../data/tasks.js';
+import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
+import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
@@ -42,7 +43,8 @@ export function newProfile() {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port' }, inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
+    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false },
+    inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
     hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
   };
@@ -69,6 +71,8 @@ export function migrate(p) {
   p.settings = { ...defaultSettings(), ...(p.settings || {}) };
   p.stats = { ...base.stats, ...(p.stats || {}), kills: { ...base.stats.kills, ...((p.stats && p.stats.kills) || {}) } };
   p.flags = { ...base.flags, ...(p.flags || {}) };
+  p.flags.recordings = archived(p).map((r) => r.id);
+  p.flags.trackSignal = p.flags.trackSignal === true;
   if (typeof p.flags.freeKitAt !== 'number' || p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
   if (!p.loadout || !p.loadout.pockets) p.loadout = emptyLoadout();
   if (!p.loadout.pouch) p.loadout.pouch = makeGrid(GRIDS.pouch[0], GRIDS.pouch[1], 'pouch');
@@ -116,7 +120,9 @@ export function hasIssued(it) { return issuedValue(it) > 0 || !!(it && it.issued
 
 /** Trader offers available to the profile (with prices). */
 export function offersFor(p) {
-  return (BROKER.offers || []).map((o) => {
+  const specials = SIGNAL_TASKS.filter((t) => t.unlock && p.tasks?.[t.id]?.state === 'claimed')
+    .map((t) => ({ id: t.unlock, minLevel: t.minLevel }));
+  return [...BROKER.offers, ...specials].map((o) => {
     const d = def(o.id);
     const n = o.n || (d.stack ? Math.min(d.stack, 30) : 1);
     return { ...o, n, def: d, price: buyPrice(o.id, n), locked: (o.minLevel || 1) > p.level };
@@ -126,6 +132,8 @@ export function offersFor(p) {
 /** Buy an offer into the stash (all-or-nothing). Returns { ok, msg }. */
 export function buy(p, offer, packs = 1) {
   if (!offer || !Number.isFinite(offer.price) || offer.price < 0 || !(offer.n >= 1) || !(packs >= 1)) return { ok: false, msg: 'この品は買えない' };
+  const job = SIGNAL_TASKS.find((t) => t.unlock && t.unlock === offer.id);
+  if (job && p.tasks?.[job.id]?.state !== 'claimed') return { ok: false, msg: '「' + job.name + '」の完了で解放' };
   if ((offer.minLevel || 1) > p.level) return { ok: false, msg: 'レベル ' + offer.minLevel + ' で解放' };
   const price = offer.price * packs;
   if (p.credits < price) return { ok: false, msg: 'クレジットが足りない' };
@@ -266,6 +274,11 @@ export function refreshTasks(p) {
   p.tasks = p.tasks || {};
   for (const t of ALL_TASKS) {
     const s = p.tasks[t.id] || (p.tasks[t.id] = { state: 'locked', progress: 0 });
+    if (t.goal.signal && s.state !== 'claimed') {
+      // The archive is the single source of truth, including recordings found before a handover.
+      s.progress = Math.min(t.goal.n, archived(p, t.goal.map).length);
+      if (s.state !== 'locked') s.state = s.progress === t.goal.n ? 'done' : 'active';
+    }
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
     if (reqOk && (t.minLevel || 1) <= p.level) {
@@ -368,16 +381,22 @@ function restoreKit(p, backup) {
 /**
  * Apply a finished raid's result to the profile (the raid mutated p.loadout in place).
  * opts.rng: injectable rng for the drift net; opts.net === false skips the net.
- * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added] }.
+ * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added], recording }.
  */
 export function applyRaidResult(p, result, opts = {}) {
   const done = [];
   const backup = p.inRaid && p.inRaid.backup;
   p.inRaid = null;
   let shielded = false;
+  let recording = null;
   const k = result.kills || {};
   for (const f of Object.keys(k)) p.stats.kills[f] = (p.stats.kills[f] || 0) + k[f];
   if (result.state === 'extracted') {
+    const entry = RECORDINGS.find((r) => r.map === result.map && r.id === result.recordingId);
+    if (entry && !archived(p).includes(entry)) {
+      p.flags.recordings = [...archived(p).map((r) => r.id), entry.id];
+      recording = entry;
+    }
     p.stats.survived++;
     p.stats.streak = (p.stats.streak || 0) + 1;
     p.stats.bestStreak = Math.max(p.stats.bestStreak || 0, p.stats.streak);
@@ -405,7 +424,7 @@ export function applyRaidResult(p, result, opts = {}) {
     if (s.state !== 'active') continue;
     switch (g.type) {
       case 'kill': if (k[g.faction]) progressTask(p, t, k[g.faction], done); break;
-      case 'extract': if (result.state === 'extracted') progressTask(p, t, 1, done); break;
+      case 'extract': if (result.state === 'extracted' && (!g.signal || recording)) progressTask(p, t, 1, done); break;
       case 'extract_via': if (result.state === 'extracted' && result.exId === g.extract) progressTask(p, t, 1, done); break;
       case 'switch': if ((result.switches || []).includes(g.switch)) progressTask(p, t, 1, done); break;
       case 'loot_value': if (result.state === 'extracted' && (result.lootValue || 0) >= (g.n || 0)) { s.progress = g.n; s.state = 'done'; done.push(t.id); } break;
@@ -417,7 +436,7 @@ export function applyRaidResult(p, result, opts = {}) {
   // a restored interrupted raid never gets here
   const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

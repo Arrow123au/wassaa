@@ -461,7 +461,7 @@ function hear(raid, S, a, b) {
       continue;
     }
     if (raid.t < AVA_GRACE && src && src.kind === 'ai' && d > n.r * 0.25) continue;
-    const pr = k === 'shot' ? 3000 : k === 'voice' ? 2000 : k === 'switch' || k === 'door' ? 1800 : 1000;
+    const pr = k === 'shot' ? 3000 : k === 'voice' ? 2000 : k === 'switch' || k === 'door' || k === 'signal' ? 1800 : 1000;
     const sc = pr - d;
     if (sc > bestScore) { bestScore = sc; best = n; bestD = d; }
   }

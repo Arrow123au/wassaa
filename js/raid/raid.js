@@ -13,6 +13,8 @@ import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE } from '../config.js';
 import { raidPerks } from '../game/hideout.js';
+import { searchable } from './container.js';
+import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
 
 const T = TILE;
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要操作' };
@@ -71,9 +73,7 @@ export class Raid {
       try { items = rollContainer(kind, tier, rng) || []; } catch (e) { console.error(e); }
       for (const it of items) autoPlace(grid, it);
       rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
-      this.containers.push({ id: 'c' + this.containers.length, kind, name: cd.name, x: c.tx * T + T / 2, y: c.ty * T + T / 2, tx: c.tx, ty: c.ty,
-        grid, tier, searched: grid.items.length === 0, revealed: 0, total: grid.items.length, opened: false, searchT: 0,
-        orig: new Set(grid.items.map((e) => e.it.u)), seen: new Set() });
+      this.containers.push(searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier));
     }
 
     // --- loose ground loot
@@ -145,6 +145,7 @@ export class Raid {
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if (o.dev && o.dev.god) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
+    this.signal = createSignal(this);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -291,6 +292,7 @@ export class Raid {
     if (this.state === 'dying') { if (this.t >= this.endAt) this.end(this.deathState || 'dead'); return; }
 
     this.updateVisibility();
+    updateSignal(this, dt);
     this.updateInteract();
     this.updateLooting(dt);
     this.updateExtract(dt);
@@ -391,6 +393,8 @@ export class Raid {
       if (ex.kind !== 'paid' || ex.paid) continue;
       if (p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h) consider('pay', ex, 0, (ex.cost || 0).toLocaleString('ja-JP') + ' CR 払って通過');
     }
+    const signal = signalInteraction(this);
+    if (signal && (signal.d < bestD || (signal.d <= 0 && !signal.obj.opened))) best = signal;
     this.interactTarget = best;
   }
 
@@ -400,6 +404,9 @@ export class Raid {
     if (!it || this.state !== 'play') return false;
     const p = this.player;
     switch (it.type) {
+      case 'receive':
+      case 'cache':
+        return interactSignal(this, it);
       case 'container': {
         const c = it.obj;
         if (!c.opened) { c.opened = true; emit('open', { c }); }
@@ -666,6 +673,7 @@ export class Raid {
       found: state === 'extracted' ? found.list : [],
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, seed: this.seed,
+      recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
     };
     emit('raid_end', { state, result: this.result });
   }
