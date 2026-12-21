@@ -133,7 +133,7 @@ const glowCache = new Map();
 // timing
 let lastT = 0, frameDt = 0;
 const stats = { ms: 0, dpr: 1, fps: 0, chunks: 0, slots: 0, painted: 0, repaints: 0, poly: 0 };
-const debug = { fog: true, wisps: true };
+const debug = { fog: true, wisps: true, adapt: true };
 
 /* ============================================================================================ sprites */
 function makeCanvas(w, h) {
@@ -270,8 +270,9 @@ function readSize() {
   S = cd / (n * T);
   zoom = S / d;
 
-  // fog buffer
-  fogDiv = qual.fog;
+  // fog buffer: its resolution follows CSS px (1/2, 'low' 1/4), not device px -- the fog is soft anyway and
+  // its passes are fill-rate bound, so a dpr-2 canvas must not quadruple their cost
+  fogDiv = qual.fog * d;
   const nfw = Math.max(1, Math.ceil(W / fogDiv)), nfh = Math.max(1, Math.ceil(H / fogDiv));
   if (F && (F.width !== nfw || F.height !== nfh)) { F.width = nfw; F.height = nfh; }
   fw = nfw; fh = nfh;
@@ -989,7 +990,7 @@ function blank() {
 }
 
 function adapt(fd) {
-  if (!(fd > 0) || fd > 0.5) return;
+  if (!debug.adapt || !(fd > 0) || fd > 0.5) return;
   if (coolT > 0) { coolT -= fd; return; }
   if (stats.ms > SLOW_MS) slowT += fd;
   else slowT = Math.max(0, slowT - fd);
