@@ -28,6 +28,8 @@ export class Actor {
     this.maxHp = o.hp ?? f.hp ?? 100;
     this.hp = this.maxHp;
     this.bleed = 0;
+    this.healMul = 1;          // med use time × (隠れ家 医務室 perk, player only)
+    this.bleedMul = 1;         // bleed damage × (same)
     this.stamina = PLAYER.stamina.max;
     this.staminaT = 0;
     this.sprinting = false; this.sneaking = false; this.moving = false;
@@ -161,7 +163,7 @@ export class Actor {
     const wd = this.weaponDef();
     if (wd) this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * dt);
     if (this.bleed > 0) {
-      this.hp -= this.bleed * COMBAT.bleedDps * dt;
+      this.hp -= this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
       if (this.god) this.hp = Math.max(1, this.hp);
       if (this.hp <= 0) { raid.kill(this, this.lastAttacker); return; }
     }
@@ -310,7 +312,7 @@ export class Actor {
     const d = def(it);
     if (d.type !== 'med') return false;
     if (this.reload) this.reload = null;
-    this.heal = { t: 0, total: (d.use && d.use.time) || 2, it };
+    this.heal = { t: 0, total: ((d.use && d.use.time) || 2) * (this.healMul ?? 1), it };
     raid.emitNoise(this.x, this.y, NOISE.heal, 'heal', this);
     emit('heal', { a: this, phase: 'start', it });
     return true;

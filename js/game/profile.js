@@ -4,6 +4,8 @@ import { newItem, def, itemValue } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem } from './inventory.js';
 import { BROKER } from '../data/traders.js';
 import { TASKS } from '../data/tasks.js';
+import { makeRng } from '../core/util.js';
+import { defaultHideout, ensureHideout, netCatch } from './hideout.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'armor', 'rig', 'backpack'];
@@ -41,6 +43,7 @@ export function newProfile() {
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
     settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1 }, inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
+    hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -71,6 +74,7 @@ export function migrate(p) {
   if (!p.stash || !p.stash.items) p.stash = makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash');
   p.stash.k = 'stash'; p.loadout.pockets.k = 'pockets'; p.loadout.pouch.k = 'pouch';
   for (const k of ['rig', 'backpack']) { const it = p.loadout[k]; if (it && it.g) it.g.k = k === 'rig' ? 'rig' : 'bp'; }
+  ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
   p.level = levelFor(p.xp || 0);
   p.v = PROFILE_VERSION;
   refreshTasks(p);
@@ -352,9 +356,10 @@ function restoreKit(p, backup) {
 
 /**
  * Apply a finished raid's result to the profile (the raid mutated p.loadout in place).
- * Returns { levelUps, tasksDone: [ids], xp }.
+ * opts.rng: injectable rng for the drift net; opts.net === false skips the net.
+ * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added] }.
  */
-export function applyRaidResult(p, result) {
+export function applyRaidResult(p, result, opts = {}) {
   const done = [];
   const backup = p.inRaid && p.inRaid.backup;
   p.inRaid = null;
@@ -396,7 +401,10 @@ export function applyRaidResult(p, result) {
   }
   const levelUps = addXp(p, result.xp || 0);
   refreshTasks(p);
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded };
+  // 漂着網: passive finds for every applied result (extracted / dead / MIA); a restored interrupted raid never gets here
+  const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
+  const caught = opts.net === false ? [] : netCatch(p, opts.rng || makeRng(seed));
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

@@ -1,0 +1,487 @@
+// Hideout (隠れ家) tests — run with: node --test tests/*.test.mjs
+// Upgrades, bench crafting, the drift net, the safe pouch and the med-bay raid perks (docs/SPEC.md §12).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Raid } from '../js/raid/raid.js';
+import { clearAll } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
+import { XP, GRIDS, ECON } from '../js/config.js';
+import {
+  newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, emptyLoadout, giveItems, sellPrice, buyPrice,
+} from '../js/game/profile.js';
+import { newItem, def } from '../js/game/itemutil.js';
+import { autoPlace, place, countItem, makeGrid } from '../js/game/inventory.js';
+import {
+  MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, defaultHideout, ensureHideout, moduleLevel, stashCount, upgradeCheck,
+  upgrade, craftCheck, craft, unlockedRecipes, netCatch, collect, collectAll, trayCap, raidPerks, pouchSize, readyUpgrades,
+} from '../js/game/hideout.js';
+import { BROKER } from '../js/data/traders.js';
+import { ITEMS } from '../js/data/items.js';
+
+/** A runner at player level lv with cr credits and an empty stash. */
+function runner(lv = 1, cr = 0) {
+  const p = newProfile();
+  p.flags.tutorial = false;
+  p.stash.items = [];
+  p.xp = XP.levels[lv - 1];
+  p.level = lv;
+  p.credits = cr;
+  return p;
+}
+/** Give every cost item of a module level to the stash. */
+function payFor(p, id, lv) {
+  for (const [iid, n] of MODULES[id].levels[lv - 1].items) assert.equal(giveItems(p.stash, iid, n), 0);
+}
+const stashUnits = (p, id) => countItem([p.stash], id);
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+// ------------------------------------------------------------------ data
+test('data: every module has 3 levels with known items, rising costs and gates; Lv1 ≤ 40k, full set 1–1.5M CR', () => {
+  let total = 0;
+  assert.deepEqual(MODULE_IDS, ['bench', 'net', 'med', 'safe']);
+  for (const id of MODULE_IDS) {
+    const m = MODULES[id];
+    assert.equal(m.levels.length, HIDEOUT_MAX, id);
+    assert.ok(m.levels[0].cr >= 10000 && m.levels[0].cr <= 40000, id + ' Lv1 is affordable after a few raids');
+    let lastCr = 0, lastLv = 0;
+    for (const L of m.levels) {
+      assert.ok(L.cr > lastCr && L.minLevel >= lastLv, id + ' costs and gates rise');
+      lastCr = L.cr; lastLv = L.minLevel;
+      assert.ok(L.items.length >= 1 && typeof L.effect === 'string' && L.effect.length > 0);
+      for (const [iid, n] of L.items) assert.ok(ITEMS[iid] && n >= 1, id + ' cost item ' + iid);
+      total += L.cr;
+    }
+  }
+  assert.ok(total >= 1e6 && total <= 1.5e6, 'full set ' + total);
+  for (const r of RECIPES) {
+    assert.ok(ITEMS[r.out[0]] && r.out[1] >= 1 && r.bench >= 1 && r.bench <= HIDEOUT_MAX, r.id);
+    for (const [iid] of r.in) assert.ok(ITEMS[iid], r.id + ' input ' + iid);
+    assert.ok(!def(r.out[0]).stack || r.out[1] <= def(r.out[0]).stack, r.id + ' output fits one stack');
+  }
+  for (const t of Object.values(NET_TABLES)) for (const [iid, w] of t) assert.ok(ITEMS[iid] && w > 0, 'net ' + iid);
+});
+
+// ------------------------------------------------------------------ profile shape
+test('migrate adds an empty hideout to an old save and leaves everything else as it was', () => {
+  const old = migrate(newProfile()); // a save as the previous version wrote it (normalised), minus the hideout
+  delete old.hideout;
+  const saved = clone(old);
+  const p = migrate(clone(saved));
+  assert.deepEqual(p.hideout, defaultHideout());
+  assert.deepEqual([p.loadout.pouch.w, p.loadout.pouch.h], GRIDS.pouch, 'no 金庫 → the pouch stays 2×2');
+  delete p.hideout;
+  assert.deepEqual(p, saved);
+  // a new profile has it, and it survives a JSON round trip
+  const q = newProfile();
+  assert.deepEqual(q.hideout, { bench: 0, net: 0, med: 0, safe: 0, tray: [] });
+  q.hideout.net = 2;
+  q.hideout.tray.push(newItem('j_bolts'));
+  assert.deepEqual(migrate(clone(q)).hideout, clone(q.hideout));
+});
+
+test('ensureHideout repairs broken values (levels clamp to 0..3, tray becomes an array)', () => {
+  const p = newProfile();
+  p.hideout = { bench: 9, net: -2, med: '2', safe: 'x', tray: 'nope' };
+  ensureHideout(p);
+  assert.deepEqual(p.hideout, { bench: 3, net: 0, med: 2, safe: 0, tray: [] });
+  p.hideout = null;
+  assert.deepEqual(ensureHideout(p), defaultHideout());
+});
+
+// ------------------------------------------------------------------ upgrades
+test('upgrade: builds with exact CR and item consumption, then refuses at max level', () => {
+  const p = runner(10, 2e6);
+  giveItems(p.stash, 'a9_fmj', 30); // unrelated items stay
+  for (let lv = 1; lv <= 3; lv++) {
+    payFor(p, 'bench', lv);
+    const before = p.credits;
+    const r = upgrade(p, 'bench');
+    assert.ok(r.ok, r.msg);
+    assert.equal(r.lv, lv);
+    assert.equal(p.hideout.bench, lv);
+    assert.equal(p.credits, before - MODULES.bench.levels[lv - 1].cr);
+    for (const [iid] of MODULES.bench.levels[lv - 1].items) assert.equal(stashUnits(p, iid), 0, iid + ' consumed exactly');
+  }
+  assert.equal(stashUnits(p, 'a9_fmj'), 30);
+  assert.equal(upgrade(p, 'bench').msg, '最大レベル');
+  const c = upgradeCheck(p, 'bench');
+  assert.equal(c.code, 'max');
+  assert.equal(c.msg, '最大レベル');
+});
+
+test('upgrade refusals: CR short, item short, level gate — and nothing is consumed', () => {
+  // CR short
+  let p = runner(1, 14999);
+  payFor(p, 'bench', 1);
+  let snap = clone(p.stash);
+  let r = upgrade(p, 'bench');
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'short');
+  assert.match(r.msg, /足りない物：あと 1 CR/);
+  assert.equal(p.credits, 14999);
+  assert.deepEqual(p.stash, snap);
+  assert.equal(p.hideout.bench, 0);
+  // item short
+  p = runner(1, 1e5);
+  giveItems(p.stash, 'j_bolts', 1);
+  snap = clone(p.stash);
+  r = upgrade(p, 'bench');
+  assert.equal(r.ok, false);
+  assert.match(r.msg, /足りない物：ボルトとナット ×1/);
+  assert.equal(p.credits, 1e5);
+  assert.deepEqual(p.stash, snap);
+  // level gate (金庫 Lv1 needs player Lv3), checked before the costs
+  p = runner(2, 1e6);
+  payFor(p, 'safe', 1);
+  snap = clone(p.stash);
+  r = upgrade(p, 'safe');
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'level');
+  assert.match(r.msg, /レベル不足（Lv 3 が必要）/);
+  assert.deepEqual(p.stash, snap);
+  assert.equal(p.credits, 1e6);
+  p.xp = XP.levels[2]; p.level = 3;
+  assert.ok(upgrade(p, 'safe').ok);
+  // readyUpgrades lists only modules that can be bought right now
+  p = runner(1, 1e5);
+  payFor(p, 'net', 1);
+  assert.deepEqual(readyUpgrades(p), ['net']);
+});
+
+test('upgrade pays from the stash only: issued items, partly used meds and the loadout never count', () => {
+  const p = runner(10, 1e6);
+  // issued bandages in the stash and real ones in the pockets do not pay for 医務室 Lv1 (bandage ×3)
+  for (let i = 0; i < 3; i++) autoPlace(p.stash, newItem('bandage', { issued: true }));
+  giveItems(p.loadout.pockets, 'bandage', 3);
+  assert.equal(stashCount(p, 'bandage'), 0);
+  assert.equal(upgrade(p, 'med').ok, false);
+  giveItems(p.stash, 'bandage', 3);
+  assert.equal(stashCount(p, 'bandage'), 3);
+  assert.ok(upgrade(p, 'med').ok);
+  assert.equal(p.stash.items.filter((e) => e.it.id === 'bandage' && e.it.issued).length, 3, 'issued bandages untouched');
+  assert.equal(countItem([p.loadout.pockets], 'bandage'), 3, 'loadout untouched');
+  // 医務室 Lv2 wants medkit ×2: a used medkit (2/3) does not count
+  giveItems(p.stash, 'j_tape', 2);
+  autoPlace(p.stash, newItem('medkit'));
+  autoPlace(p.stash, newItem('medkit', { q: 2 }));
+  assert.equal(stashCount(p, 'medkit'), 1);
+  assert.match(upgrade(p, 'med').msg, /救急キット ×1/);
+  autoPlace(p.stash, newItem('medkit'));
+  assert.ok(upgrade(p, 'med').ok);
+  const left = p.stash.items.filter((e) => e.it.id === 'medkit');
+  assert.equal(left.length, 1);
+  assert.equal(left[0].it.q, 2, 'the used medkit is the one left');
+  // items inside a bag stored in the stash do count (it is still the stash)
+  const q = runner(1, 1e5);
+  const bag = newItem('bp_day');
+  giveItems(bag.g, 'j_bolts', 2);
+  autoPlace(q.stash, bag);
+  assert.equal(stashCount(q, 'j_bolts'), 2);
+  assert.ok(upgrade(q, 'bench').ok);
+  assert.equal(countItem([q.stash], 'j_bolts'), 0);
+  assert.equal(q.stash.items.length, 1, 'the bag itself stays');
+});
+
+// ------------------------------------------------------------------ bench
+test('craft: needs the bench level, consumes inputs and fee exactly, output lands in the stash', () => {
+  const p = runner(10, 10000);
+  giveItems(p.stash, 'j_bolts', 1);
+  giveItems(p.stash, 'j_wires', 1);
+  assert.equal(craftCheck(p, 'r_a9').code, 'locked');
+  assert.match(craft(p, 'r_a9').msg, /作業台 Lv 1 が必要/);
+  p.hideout.bench = 1;
+  assert.deepEqual(unlockedRecipes(p).map((r) => r.id), ['r_a9', 'r_bandage']);
+  const r = craft(p, 'r_a9');
+  assert.ok(r.ok, r.msg);
+  assert.equal(r.msg, '9mm FMJ弾 ×30 を作った');
+  assert.equal(p.credits, 10000 - 200);
+  assert.equal(stashUnits(p, 'j_bolts'), 0);
+  assert.equal(stashUnits(p, 'j_wires'), 0);
+  assert.equal(stashUnits(p, 'a9_fmj'), 30);
+  // a second craft is short on everything but CR
+  const c = craftCheck(p, 'r_a9');
+  assert.equal(c.code, 'short');
+  assert.match(c.msg, /ボルトとナット ×1・銅線の束 ×1/);
+  p.hideout.bench = 3;
+  assert.equal(unlockedRecipes(p).length, RECIPES.length);
+});
+
+test('craft is all-or-nothing: missing input or a full stash consumes nothing', () => {
+  // missing input
+  let p = runner(10, 1e5);
+  p.hideout.bench = 2;
+  giveItems(p.stash, 'bandage', 1);
+  giveItems(p.stash, 'j_tape', 1);
+  let snap = clone(p.stash);
+  let r = craft(p, 'r_medkit');
+  assert.equal(r.ok, false);
+  assert.match(r.msg, /ガーゼ包帯 ×1/);
+  assert.deepEqual(p.stash, snap);
+  assert.equal(p.credits, 1e5);
+  // CR short
+  p = runner(10, 199);
+  p.hideout.bench = 1;
+  giveItems(p.stash, 'j_bolts', 1);
+  giveItems(p.stash, 'j_wires', 1);
+  assert.match(craft(p, 'r_a9').msg, /あと 1 CR/);
+  assert.equal(p.credits, 199);
+  // full stash: a 2×1 外科キット cannot go where a 1×1 救急キット came out of
+  p = runner(10, 1e5);
+  p.hideout.bench = 3;
+  p.stash = makeGrid(3, 1, 'stash');
+  place(p.stash, newItem('medkit'), 0, 0);
+  place(p.stash, newItem('j_tape'), 1, 0);
+  place(p.stash, newItem('j_tape'), 2, 0);
+  // the inputs free 3 cells, so it fits: crafting frees space before placing the output
+  assert.ok(craft(p, 'r_surgkit').ok);
+  // really full: the freed cells are not next to each other, so the 2×1 output has nowhere to go
+  p.stash = makeGrid(5, 1, 'stash');
+  place(p.stash, newItem('medkit'), 0, 0);
+  place(p.stash, newItem('v_watch'), 1, 0);
+  place(p.stash, newItem('j_tape'), 2, 0);
+  place(p.stash, newItem('v_ring'), 3, 0);
+  place(p.stash, newItem('j_tape'), 4, 0);
+  snap = clone(p.stash);
+  const cr = p.credits;
+  r = craft(p, 'r_surgkit');
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'full');
+  assert.equal(r.msg, '倉庫に空きがない');
+  assert.deepEqual(p.stash, snap, 'nothing consumed');
+  assert.equal(p.credits, cr);
+});
+
+test('no-profit invariant: no recipe turns its inputs (bought or found) into more CR than they are worth', () => {
+  const sold = new Set(BROKER.offers.map((o) => o.id));
+  for (const r of RECIPES) {
+    const out = sellPrice(newItem(r.out[0], { n: r.out[1] })) * (def(r.out[0]).stack ? 1 : r.out[1]);
+    let inSell = r.fee, inBuy = r.fee;
+    for (const [id, n] of r.in) {
+      const one = sellPrice(newItem(id));
+      inSell += one * n;
+      inBuy += (sold.has(id) ? buyPrice(id, 1) : one) * n; // what the inputs cost: the broker's price, or what they would sell for
+    }
+    assert.ok(out < inSell, r.id + ': output sells for ' + out + ' ≥ inputs ' + inSell);
+    assert.ok(out < inBuy, r.id + ': output sells for ' + out + ' ≥ purchase cost ' + inBuy);
+    assert.ok(out <= inSell * 0.9, r.id + ': keep a 10% margin (' + (out / inSell).toFixed(2) + ')');
+  }
+  // end to end: craft each recipe once and compare the stash's sell value before/after (fee included)
+  const p = runner(10, 1e6);
+  p.hideout.bench = 3;
+  const worth = () => p.credits + p.stash.items.reduce((s, e) => s + sellPrice(e.it), 0);
+  for (const r of RECIPES) {
+    for (const [id, n] of r.in) giveItems(p.stash, id, n);
+    const before = worth();
+    assert.ok(craft(p, r.id).ok, r.id);
+    assert.ok(worth() < before, r.id + ' loses sell value');
+  }
+  // the broker's prices stay above what crafting can recover
+  assert.ok(ECON.sellMul < ECON.buyMul);
+});
+
+// ------------------------------------------------------------------ drift net
+test('net: catches only when a raid result is applied (never on a restored raid), respects level and cap', () => {
+  const p = runner(10, 0);
+  const res = (state = 'extracted') => ({ state, xp: 0, kills: {}, seed: 1 });
+  // no net → nothing
+  beginRaid(p);
+  assert.deepEqual(applyRaidResult(p, res(), { rng: makeRng(3) }).caught, []);
+  assert.equal(p.hideout.tray.length, 0);
+  p.hideout.net = 1;
+  assert.equal(trayCap(p), 3);
+  // restoring an interrupted raid never catches
+  beginRaid(p);
+  assert.ok(recoverInterruptedRaid(p));
+  assert.equal(p.hideout.tray.length, 0);
+  // extracted, dead and MIA all catch one item at Lv1
+  for (const st of ['extracted', 'dead', 'mia']) {
+    beginRaid(p);
+    const a = applyRaidResult(p, res(st), { rng: makeRng(7) });
+    assert.equal(a.caught.length, 1, st);
+  }
+  assert.equal(p.hideout.tray.length, 3);
+  // full tray catches nothing
+  beginRaid(p);
+  assert.deepEqual(applyRaidResult(p, res(), { rng: makeRng(9) }).caught, []);
+  assert.equal(p.hideout.tray.length, 3);
+  // Lv3: two rolls per raid, cap 6
+  p.hideout.net = 3;
+  assert.equal(trayCap(p), 6);
+  beginRaid(p);
+  assert.equal(applyRaidResult(p, res(), { rng: makeRng(11) }).caught.length, 2);
+  beginRaid(p);
+  assert.equal(applyRaidResult(p, res(), { rng: makeRng(12) }).caught.length, 1, 'only one slot left');
+  assert.equal(p.hideout.tray.length, 6);
+  // opts.net === false skips it
+  p.hideout.tray = [];
+  beginRaid(p);
+  assert.deepEqual(applyRaidResult(p, res(), { net: false }).caught, []);
+  // the tray is plain JSON
+  netCatch(p, makeRng(5));
+  assert.deepEqual(JSON.parse(JSON.stringify(p.hideout.tray)), p.hideout.tray);
+});
+
+test('net: seeded rolls are deterministic and come from the level table', () => {
+  const ids = (lv, seed, n = 300) => {
+    const p = runner(10, 0);
+    p.hideout.net = lv;
+    const rng = makeRng(seed);
+    const out = [];
+    for (let i = 0; i < n; i++) { p.hideout.tray = []; out.push(...netCatch(p, rng).map((it) => it.id)); }
+    return out;
+  };
+  assert.deepEqual(ids(1, 42, 50), ids(1, 42, 50));
+  const shore = new Set(NET_TABLES.shore.map((e) => e[0]));
+  const tide = new Set(NET_TABLES.tide.map((e) => e[0]));
+  const lv1 = ids(1, 1);
+  assert.ok(lv1.every((id) => shore.has(id)), 'Lv1 uses the junk-heavy table');
+  assert.ok(lv1.filter((id) => def(id).type === 'junk').length > lv1.length * 0.6, 'mostly junk');
+  const lv2 = ids(2, 2);
+  assert.ok(lv2.every((id) => tide.has(id)));
+  assert.ok(lv2.some((id) => id === 'v_phone' || id === 'v_radio'), 'Lv2 brings cheap valuables');
+  assert.equal(ids(3, 3, 10).length, 20, 'Lv3 rolls twice');
+});
+
+test('collect: one item or all, each all-or-nothing; a full stash keeps the item in the tray', () => {
+  const p = runner(10, 0);
+  p.hideout.net = 3;
+  p.hideout.tray = [newItem('j_bolts'), newItem('j_fuel'), newItem('v_lighter')];
+  const u = p.hideout.tray[0].u;
+  const r = collect(p, u);
+  assert.ok(r.ok, r.msg);
+  assert.equal(r.msg, 'ボルトとナット を倉庫へ');
+  assert.equal(stashUnits(p, 'j_bolts'), 1);
+  assert.equal(p.hideout.tray.length, 2);
+  assert.equal(collect(p, 'nope').ok, false);
+  // a 1×1 stash with one free cell: the 2×2 fuel can never fit, the lighter can
+  p.stash = makeGrid(2, 1, 'stash');
+  place(p.stash, newItem('v_watch'), 0, 0);
+  const fuel = p.hideout.tray.find((it) => it.id === 'j_fuel');
+  const snap = clone(p.stash);
+  const f = collect(p, fuel.u);
+  assert.equal(f.ok, false);
+  assert.equal(f.msg, '倉庫に空きがない');
+  assert.deepEqual(p.stash, snap);
+  assert.equal(p.hideout.tray.length, 2);
+  const all = collectAll(p);
+  assert.ok(all.ok);
+  assert.equal(all.n, 1);
+  assert.equal(all.left, 1);
+  assert.match(all.msg, /1 個を倉庫へ（1 個は入らなかった）/);
+  assert.deepEqual(p.hideout.tray.map((it) => it.id), ['j_fuel']);
+  assert.equal(collectAll(p).msg, '倉庫に空きがない');
+  p.hideout.tray = [];
+  assert.equal(collectAll(p).msg, 'トレイは空');
+});
+
+// ------------------------------------------------------------------ safe pouch
+test('金庫: the pouch grows in place keeping its items, and survives migrate, death, tutorial restore and recovery', () => {
+  const p = runner(10, 2e6);
+  const ring = newItem('v_ring');
+  place(p.loadout.pouch, ring, 1, 1);
+  const sizes = [];
+  for (let lv = 1; lv <= 3; lv++) {
+    payFor(p, 'safe', lv);
+    assert.ok(upgrade(p, 'safe').ok);
+    sizes.push([p.loadout.pouch.w, p.loadout.pouch.h]);
+    assert.deepEqual(pouchSize(p), MODULES.safe.levels[lv - 1].pouch);
+    assert.equal(p.loadout.pouch.items.length, 1);
+    assert.equal(p.loadout.pouch.items[0].it, ring, 'same item object, same place');
+    assert.deepEqual([p.loadout.pouch.items[0].x, p.loadout.pouch.items[0].y], [1, 1]);
+  }
+  assert.deepEqual(sizes, [[3, 2], [3, 3], [4, 3]]);
+  // migrate keeps it
+  const m = migrate(clone(p));
+  assert.deepEqual([m.loadout.pouch.w, m.loadout.pouch.h], [4, 3]);
+  assert.equal(m.loadout.pouch.items[0].it.id, 'v_ring');
+  // emptyLoadout(pouch) keeps it; a death keeps it
+  assert.equal(emptyLoadout(p.loadout.pouch).pouch, p.loadout.pouch);
+  beginRaid(p);
+  applyRaidResult(p, { state: 'dead', xp: 0, kills: {} }, { net: false });
+  assert.deepEqual([p.loadout.pouch.w, p.loadout.pouch.h], [4, 3]);
+  assert.equal(p.loadout.pouch.items[0].it.id, 'v_ring');
+  // tutorial (first-raid) protection restores the kit but keeps the current pouch
+  p.flags.tutorial = true;
+  beginRaid(p);
+  applyRaidResult(p, { state: 'dead', xp: 0, kills: {} }, { net: false });
+  assert.deepEqual([p.loadout.pouch.w, p.loadout.pouch.h], [4, 3]);
+  assert.equal(p.loadout.pouch.items[0].it.id, 'v_ring');
+  // an interrupted raid gives the backup back (same size)
+  p.flags.tutorial = false;
+  beginRaid(p);
+  p.loadout.pouch.items = [];
+  assert.ok(recoverInterruptedRaid(p));
+  assert.deepEqual([p.loadout.pouch.w, p.loadout.pouch.h], [4, 3]);
+  assert.equal(p.loadout.pouch.items[0].it.id, 'v_ring');
+  // an older 2×2 pouch grows on migrate; a bigger pouch than the 金庫 level never shrinks
+  const q = clone(p);
+  q.loadout.pouch.w = 2; q.loadout.pouch.h = 2; q.loadout.pouch.items = [];
+  assert.deepEqual([migrate(q).loadout.pouch.w, q.loadout.pouch.h], [4, 3]);
+  const s = clone(p);
+  s.hideout.safe = 1;
+  assert.deepEqual([migrate(s).loadout.pouch.w, s.loadout.pouch.h], [4, 3]);
+  // a loadout lost entirely gets a pouch of the 金庫 size
+  const t = clone(p);
+  t.loadout = null;
+  assert.deepEqual([migrate(t).loadout.pouch.w, t.loadout.pouch.h], [4, 3]);
+});
+
+// ------------------------------------------------------------------ med bay perks
+function arena(w, h) {
+  const rows = [];
+  for (let y = 0; y < h; y++) {
+    let r = '';
+    for (let x = 0; x < w; x++) r += x === 0 || y === 0 || x === w - 1 || y === h - 1 ? '#' : '.';
+    rows.push(r);
+  }
+  return { id: 'arena', name: 'arena', rows, zones: [{ id: 'arena', name: 'arena', rect: [1, 1, w - 2, h - 2], tier: 2 }],
+    extracts: [], switches: [], playerSpawns: [[2, 10]], aiSpawns: [] };
+}
+function mkRaid(p) {
+  clearAll();
+  if (p) beginRaid(p);
+  return new Raid({ mapDef: arena(40, 20), inv: p ? p.loadout : emptyLoadout(), seed: 7, profile: p, fog: 'light', timeLimit: 1e5 });
+}
+
+test('医務室 perks change the raid player: max HP, med use time, bleed damage; no profile → unchanged', () => {
+  const expect = [[100, 1, 1], [110, 1, 1], [110, 0.75, 1], [120, 0.75, 0.75]]; // [max HP, heal time ×, bleed ×]
+  for (let lv = 0; lv <= 3; lv++) {
+    const p = runner(10, 0);
+    p.hideout.med = lv;
+    const raid = mkRaid(p);
+    const pl = raid.player;
+    const [hp, healMul, bleedMul] = expect[lv];
+    const healT = 2 * healMul, bleed = 0.8 * bleedMul; // bandage use time 2 s, bleed 0.8 HP/s per stack
+    assert.equal(pl.maxHp, hp, 'Lv' + lv + ' max HP');
+    assert.equal(pl.hp, hp, 'spawns at full HP');
+    const band = newItem('bandage');
+    autoPlace(pl.inv.pockets, band);
+    assert.ok(pl.startHeal(raid, band));
+    assert.ok(Math.abs(pl.heal.total - healT) < 1e-9, 'Lv' + lv + ' bandage time ' + pl.heal.total);
+    pl.cancelHeal();
+    pl.bleed = 1;
+    const before = pl.hp;
+    for (let i = 0; i < 60; i++) pl.tick(raid, 1 / 60);
+    assert.ok(Math.abs(before - pl.hp - bleed) < 1e-6, 'Lv' + lv + ' bleed per second ' + (before - pl.hp));
+    assert.deepEqual(raidPerks(p), { hpBonus: hp - 100, healMul, bleedMul });
+  }
+  // a Raid without a profile keeps the defaults
+  const raid = mkRaid(null);
+  assert.equal(raid.player.maxHp, 100);
+  assert.equal(raid.player.healMul, 1);
+  assert.equal(raid.player.bleedMul, 1);
+  assert.deepEqual(raidPerks(null), { hpBonus: 0, healMul: 1, bleedMul: 1 });
+  // healing caps at the raised maximum
+  const p = runner(10, 0);
+  p.hideout.med = 3;
+  const r2 = mkRaid(p);
+  const pl = r2.player;
+  pl.hp = 60;
+  const kit = newItem('surgkit');
+  autoPlace(pl.inv.pockets, kit) || autoPlace(pl.inv.pouch, kit);
+  assert.ok(pl.startHeal(r2, kit));
+  for (let i = 0; i < 400 && pl.heal; i++) pl.tick(r2, 1 / 60);
+  assert.equal(pl.heal, null);
+  assert.equal(pl.hp, 120, 'heals up to 120, not 100');
+  assert.equal(moduleLevel(p, 'med'), 3);
+});

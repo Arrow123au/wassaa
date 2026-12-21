@@ -11,6 +11,7 @@ import { updateBullets } from './combat.js';
 import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE, FACTION } from '../config.js';
+import { raidPerks } from '../game/hideout.js';
 
 const T = TILE;
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要操作' };
@@ -117,6 +118,12 @@ export class Raid {
     const inv = o.inv;
     this.player = new Actor({ kind: 'player', faction: 'runner', x: free[0], y: free[1], inv, name: 'あなた' });
     this.player.infiniteAmmo = false;
+    // 隠れ家 医務室 perks (no profile or no med bay → defaults: 100 HP, normal heal time and bleed)
+    const perks = raidPerks(this.profile);
+    this.player.maxHp += perks.hpBonus;
+    this.player.hp = this.player.maxHp;
+    this.player.healMul = perks.healMul;
+    this.player.bleedMul = perks.bleedMul;
     // face toward the map center
     this.player.face = this.player.aim = Math.atan2(this.map.pxH / 2 - free[1], this.map.pxW / 2 - free[0]);
     this.actors.unshift(this.player);
