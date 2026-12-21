@@ -8,8 +8,8 @@ import { RAID, XP } from '../config.js';
 import { def, itemValue, itemWeight, itemSize, itemBadge } from '../game/itemutil.js';
 import { allItems, countItem } from '../game/inventory.js';
 import {
-  SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, canClaimFreeKit, claimFreeKit, deployWarning,
-  handover, claimTask, taskDef,
+  SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
+  handover, handoverGrids, claimTask, taskDef, hasIssued, levelUpNote,
 } from '../game/profile.js';
 import * as TraderData from '../data/traders.js';
 import * as TaskData from '../data/tasks.js';
@@ -319,8 +319,10 @@ const Deploy = {
     if (!p) return;
     const lo = p.loadout;
     const warn = safe(() => deployWarning(p), '') || '';
+    const notes = warn ? [] : safe(() => deployNotes(p), []) || [];
     const tot = loadoutTotals(lo);
-    const kit = safe(() => canClaimFreeKit(p), false);
+    const kitSt = safe(() => freeKitState(p), 'armed');
+    const kit = kitSt === 'ok';
     const raids = (p.stats && p.stats.raids) || 0;
     const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
     const html = '<div class="dp">' +
@@ -335,9 +337,11 @@ const Deploy = {
         '<div class="dp-right scroll" data-sk="dp-r">' + tips + mapCardHTML() + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
-        (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れます</b><span>拳銃・9mm弾・包帯。武器がないときだけ。</span></div>' +
-          '<button class="btn" type="button" data-act="freekit">受け取る</button></div>' : '') +
-        '<div class="dp-go-row"><div class="dp-state ' + (warn ? 'warn' : 'ok') + '">' + svg(warn ? 'warn' : 'check') + '<span>' + (warn ? esc(warn) : '準備よし') + '</span></div>' +
+        (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れます</b><span>拳銃・9mm弾・包帯。武器も買う金もないときだけ。</span></div>' +
+          '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
+          : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>支給品は受け取り済み</b><span>次の出撃のあと、また受け取れる。</span></div></div>' : '') +
+        '<div class="dp-go-row"><div class="dp-state ' + (warn || notes.length ? 'warn' : 'ok') + (notes.length ? ' soft' : '') + '">' + svg(warn || notes.length ? 'warn' : 'check') +
+          '<span>' + (warn ? esc(warn) : notes.length ? esc(notes.join('・')) : '準備よし') + '</span></div>' +
         '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-go-en num">DEPLOY</span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
@@ -443,6 +447,8 @@ function sellRow(e, p) {
   const n = d.stack ? (it.n || 1) : 1;
   const task = activeHandoverFor(p, d.id);
   const tags = [];
+  if (it.issued) tags.push('<span class="tag">支給品</span><span class="of-note">ミナトは支給品を買い取らない</span>');
+  else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (task) tags.push('<span class="tag good">依頼の品</span>');
   if (isJunk(d)) tags.push('<span class="tag">ガラクタ</span>');
@@ -543,9 +549,11 @@ async function sellOne(p, u, ctx) {
   const n = d.stack ? (it.n || 1) : 1;
   const task = activeHandoverFor(p, d.id);
   const full = it.g && it.g.items.length > 0;
-  if (price >= 5000 || (d.rarity || 1) >= 4 || full || task) {
+  if (price >= 5000 || (d.rarity || 1) >= 4 || full || task || hasIssued(it)) {
     App.sfx('ui_click');
-    let msg = d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
+    let msg = it.issued ? 'ミナトは支給品を買い取らない。\n' + d.name + ' を 0 CR で手放しますか？'
+      : d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
+    if (!it.issued && hasIssued(it)) msg += '\n中の支給品は買い取られません。';
     if (full) msg += '\n中に入っている物もまとめて売却されます。';
     if (task) msg += '\n依頼「' + task.name + '」で納品できる品です。';
     const ok = await App.confirm(msg, '売る', 'やめる');
@@ -581,8 +589,8 @@ function taskCard(p, t) {
   let act = '';
   if (s.state === 'done') act = '<button class="btn primary" type="button" data-act="claim" data-id="' + esc(t.id) + '">報酬を受け取る</button>';
   else if (s.state === 'active' && t.goal && t.goal.type === 'handover') {
-    const have = countItem([p.stash], t.goal.item);
-    act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品する<span class="tk-have">倉庫に ' + have + '</span></button>';
+    const have = countItem(handoverGrids(p), t.goal.item);
+    act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品する<span class="tk-have">持ち物に ' + have + '</span></button>';
   } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + '<span>' + esc(lockText(p, t)) + '</span></div>';
   return '<article class="panel tk st-' + esc(s.state) + '">' +
     '<header class="tk-h"><h3 class="tk-name">' + esc(t.name) + '</h3><span class="tag ' + tcls + '">' + label + '</span></header>' +
@@ -630,9 +638,15 @@ const Tasks = {
         App.toast('「' + ((t && t.name) || '') + '」の報酬を受け取った', 'good');
         if (r.levelUps > 0 || p.level > lvBefore) {
           setTimeout(() => App.sfx('levelup'), 380);
-          App.toast('レベル ' + p.level + ' に上がった。ミナトの品揃えが増えた', 'good');
+          const note = safe(() => levelUpNote(lvBefore, p.level), '') || '';
+          App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
         }
-        for (const u of r.unlocked || []) { const nt = safe(() => taskDef(u)); if (nt) App.toast('新しい依頼「' + nt.name + '」', 'info'); }
+        for (const u of r.unlocked || []) {
+          const nt = safe(() => taskDef(u));
+          if (!nt) continue;
+          if (p.tasks[u] && p.tasks[u].state === 'done') App.toast('依頼「' + nt.name + '」はもう達成している。報酬を受け取れる', 'good');
+          else App.toast('新しい依頼「' + nt.name + '」', 'info');
+        }
       } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
       ctx.header(); ctx.rerender();
     }
@@ -659,7 +673,7 @@ const Records = {
       const st = lr.state === 'extracted' ? ['脱出成功', 'good'] : lr.state === 'dead' ? ['死亡', 'red'] : ['行方不明', ''];
       last = '<section class="panel rc-last"><header class="card-h"><h3>前回のレイド</h3><span class="tag ' + st[1] + '">' + st[0] + '</span></header>' +
         '<p>' + esc([lr.mapName, lr.exName, fmtTime(lr.time || 0), lr.cond].filter(Boolean).join(' · ')) + '</p>' +
-        '<p class="num">' + (lr.state === 'extracted' ? '戦利品 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP</p></section>';
+        '<p class="num">' + (lr.state === 'extracted' ? '戦利品の価値 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP</p></section>';
     }
     const lv = p.level || 1;
     const html = '<div class="rc">' +
@@ -669,7 +683,7 @@ const Records = {
         tile('死亡 KIA', fmt(s.kia || 0), '', s.kia ? 'red' : '') +
         tile('行方不明 MIA', fmt(s.mia || 0)) +
         tile('連続生還', fmt(s.streak || 0), '最高 ' + fmt(s.bestStreak || 0)) +
-        tile('最高の稼ぎ', fmt(s.bestHaul || 0), 'CR / 1回') +
+        tile('最高の稼ぎ', fmt(s.bestHaul || 0), '戦利品の価値 CR / 1回') +
         tile('総売上', fmt(s.totalEarned || 0), 'CR') +
         tile('純資産', fmt(worth), 'CR（倉庫と装備を含む）', 'wide') +
         tile('レベル', 'Lv ' + lv, fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? ' / 次 ' + fmt(XP.levels[lv]) : ' · 最大')) +
