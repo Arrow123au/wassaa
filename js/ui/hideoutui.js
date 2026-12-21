@@ -85,7 +85,7 @@ function trayHTML(p, lv) {
   return '<section class="ho-sub ho-trayw"><header class="ho-sub-h"><h4>トレイ</h4><span class="ho-sub-s num">' + tray.length + ' / ' + cap + '</span>' +
     '<button class="btn small ho-all" type="button" data-act="takeall"' + (tray.length ? '' : ' disabled') + '>すべて回収</button></header>' +
     (tray.length ? '<ul class="ho-tray">' + items + '</ul>'
-      : '<p class="ho-note">出撃から戻るたびに、何かが網にかかっている。</p>') +
+      : '<p class="ho-note">2分以上出撃して戻ると、何かが網にかかっている。</p>') +
     (cap && tray.length >= cap ? '<p class="ho-note warn">' + svg('warn') + 'トレイが満杯。回収するまで何もかからない</p>' : '') +
     '</section>';
 }
