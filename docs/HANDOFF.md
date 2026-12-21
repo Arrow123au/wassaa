@@ -1,6 +1,6 @@
-# FOGLINE 引き継ぎ資料（Codex / Gemini / Suno 向け）
+# FOGLINE 引き継ぎ資料（Codex / Claude / Gemini / Suno 向け）
 
-Claude Code の利用上限に近づいたときに、作業を Codex（OpenAI）や Gemini（Google）へ渡すための資料です。
+Codex と Claude が交代で主に開発し、Gemini（画像・文章）と Suno（BGM）が手伝います。作業のルールはリポジトリ直下の `AGENTS.md` です（Codex は自動で読み、Claude は `CLAUDE.md` から読みます）。
 このファイルと `docs/SPEC.md` を読めば、続きから作業できるようにしています。
 
 ---
@@ -15,9 +15,16 @@ Claude Code の利用上限に近づいたときに、作業を Codex（OpenAI�
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナルです（SPEC §0）。
 
 ## 0.5 アルファ版（claude.ai Artifact）
-- claude.ai Artifact「FOGLINE」（alpha 0.4、バージョン 1797853666-1f5c）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
+- claude.ai Artifact「FOGLINE」（alpha 0.5、バージョン 1797864063-6fff）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
 - 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面）
 - 更新は Claude Code の publish_files で、変更ファイルだけを送る（パッチモード）。
+
+## 0.6 開発体制（alpha 0.5 から）
+- **Codex（主な開発）**：GitHub のリポジトリで main から作業し、プルリクエストを作る。ルールは `AGENTS.md`。
+- **オーナー**：プルリクエストを GitHub でマージする。
+- **Claude（主な開発・遊べる版）**：設計・レビュー・統合と、アーティファクトの更新（main が変わったら全テストを実行してから更新）。
+- **Gemini**：画像（ミナトの肖像・アイコン）、文章の校正、設計の下書き。Google ドライブの「FOGLINE（Gemini・Codex 用）」フォルダに説明と資料がある。
+- **Suno**：BGM（§5）。
 
 ## 1. 技術構成
 
@@ -32,8 +39,9 @@ Claude Code の利用上限に近づいたときに、作業を Codex（OpenAI�
 
   | 対象 | コマンド |
   |---|---|
-  | 単体テスト（データ・経路・視界・マップ・経済・コーチ・カメラ・戦闘・隠れ家） | `node --test tests/*.test.mjs` |
+  | 単体テスト（データ・経路・視界・マップ・経済・コーチ・カメラ・戦闘・隠れ家・フォント） | `node --test tests/*.test.mjs` |
   | マップ検査（港湾地区・製油所） | `node tools/mapcheck.mjs` |
+  | フォント検査（同梱フォントに足りない文字がないか。足りなければ AGENTS.md「フォント」） | `node tools/fontcheck.mjs` |
   | シミュレーション（製油所の5シードで西放水路まで歩いて脱出） | `node tests/sim.test.mjs` |
   | 敵AI（1件の node テストとして実行され、中に数十のチェックがある） | `node tests/ai.test.mjs` |
   | E2E（Chromium で iPhone 横・縦・デスクトップ） | `node tools/smoke.mjs --shots` |
@@ -75,6 +83,12 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 - 画面：横画面の視界を広げた。画面外の見えている敵を矢印で示す。視点の先読みで自キャラが HUD に隠れないようにした。
 - 戦闘：タッチのエイム補助、最初の3回のレイドは敵の反応と命中を甘くした、ショットガンの距離減衰。
 - テスト：`node tests/sync.e2e.mjs`（セーブ同期）、`tests/econ.test.mjs`、`tests/coach.test.mjs`、`tests/camera.test.mjs`、`tests/combat.test.mjs` を追加。
+
+**alpha 0.5 で入れたもの**（Codex が実装し、Claude が統合）：
+- 2つ目のマップ「潮見製油所」（Lv 3 で解放）。出撃画面でマップを選ぶ。プロフィールにはマップの id だけを保存する（`profile.flags.map`）。
+- 製油所の依頼3件（消えた誘導灯・二度目の汽笛・火の番人）とボス「残火」。詳細は T8 と SPEC §3.7。
+- フォントを同梱：Google Fonts の3書体を、ゲームで使う文字だけに絞って `assets/fonts/` に置いた（外部への通信なしで表示できる）。画面に新しい文字を足したら `node tools/fontcheck.mjs`（AGENTS.md「フォント」）。
+- 開発ルールを `AGENTS.md` にまとめた（Codex が自動で読む）。
 
 **alpha 0.4 で入れたもの**：
 - レイド中の再読み込み・アプリ終了：戦闘中（20秒以内の被弾・出血・体力35%未満・敵と交戦中・白潮）なら MIA 扱い。静かな場面なら従来どおり出撃前の装備に戻る。一時停止メニューに警告を表示。
@@ -157,17 +171,11 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 - 完了条件：§1 のテストがすべて緑のまま、`node tools/smoke.mjs --shots` で両方のマップに出撃できること（スモークに製油所の出撃を1回足す）。
 
 ### Codex への依頼文テンプレート（コピペ用）
+Codex はリポジトリの `AGENTS.md` を自動で読むので、依頼は「何を作るか」だけで足ります。
 ```
-あなたは FOGLINE（スマホ向けの見下ろし型エクストラクション・シューター。ブラウザで動くプレーンな ES Modules、ビルドなし・依存ライブラリなし）の開発を引き継ぎます。
-1. まず docs/HANDOFF.md と docs/SPEC.md を読んでください。§0 の独自性ルール（既存ゲームの名前・キャラ・マップ・見た目を再現しない）を必ず守ってください。
-2. HANDOFF.md の「T8. 2つ目のマップ『潮見製油所』」を実装してください。
-3. 守ること：
- - js/core/save.js は変更しない。js/main.js は startRaid の mapDef の部分だけ変える。
- - 新しい依存ライブラリや package.json を追加しない。
- - 既存のテストを消したり、条件を緩めたりしない。
- - 画面の文言は日本語。
-4. テスト：node --test tests/*.test.mjs、node tests/sim.test.mjs、node tests/ai.test.mjs を通してください。Playwright が使える環境なら node tools/smoke.mjs、node tests/input.e2e.mjs、node tests/sync.e2e.mjs、node tests/hideout.e2e.mjs も実行してください。使えない場合は「未実行」と書いてください（統合のときに Claude が実行します）。
-5. 最後に、変更・追加したファイルを元のフォルダ構成のまま ZIP にまとめ（GitHub で作業している場合はブランチにコミット）、変更点の要約と各テストの結果を報告してください。
+AGENTS.md、docs/HANDOFF.md、docs/SPEC.md を読んでから、次の作業をしてください。
+（ここに作業の内容。例：HANDOFF.md の「T○」を実装する）
+AGENTS.md のテストをすべて実行してから、プルリクエストを作ってください。説明欄には、変更点の要約と各テストの結果を書いてください。
 ```
 
 ## 4. Gemini に頼むタスク
@@ -203,5 +211,5 @@ iPhone 横・縦とデスクトップの E2E がエラー0で通っています�
 
 ## 6. 渡し方
 - **ZIP**：プロジェクト直下の `fogline-src.zip`（ソース一式、テスト込み）。ChatGPT（Codex）や Gemini にアップロードできます。
-- **GitHub（Codex 推奨）**：https://github.com/Arrow123au/wassaa （公開リポジトリ、既定ブランチ `main`）。Codex のクラウド版はこのリポジトリで作業し、ブランチにコミットします。
-- 作業が終わったら、変更済みファイル（または ZIP）を Claude に戻せば、Claude が統合・テスト・再公開します。
+- **GitHub（Codex 推奨）**：https://github.com/Arrow123au/wassaa （公開リポジトリ、既定ブランチ `main`）。Codex のクラウド版は main から作業してプルリクエストを作り、オーナーがマージします（AGENTS.md「作業の流れ」）。
+- **遊べる版**：main にマージされたら、Claude に「main をアーティファクトに反映して」と頼めば、Claude が全テストを実行してから更新します。

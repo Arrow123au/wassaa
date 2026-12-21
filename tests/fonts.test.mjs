@@ -1,0 +1,16 @@
+// The bundled fonts are subsets of the game's characters (AGENTS.md「フォント」). New UI text must not fall back.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { checkFonts, usedCodepoints, stripComments } from '../tools/fontcheck.mjs';
+
+test('the bundled fonts cover every Japanese character the game shows', () => {
+  for (const r of checkFonts()) {
+    assert.equal(String.fromCodePoint(...r.missing), '', r.file + ' lacks these characters: rebuild the subsets (AGENTS.md「フォント」)');
+  }
+});
+
+test('the scan reads the game text and skips comments', () => {
+  const used = new Set(usedCodepoints());
+  for (const ch of '霧浜港湾地区潮見製油所出撃する') assert.ok(used.has(ch.codePointAt(0)), ch);
+  assert.equal(stripComments("a(); // 鑑\n/* 鑒 */ b('https://x/y'); <!-- 鑓 -->").trim(), "a(); \n  b('https://x/y');");
+});
