@@ -73,14 +73,16 @@ export const BROKER = {
 export const TRADERS = { minato: BROKER };
 
 /**
- * Offers unlocked at a player level (level < 1 or NaN → level 1).
+ * Offers unlocked at a player level (level < 1 or NaN → level 1). Returns fresh copies with `n` always set
+ * (1 for single items) and `price` (= offerPrice), so they are safe to mutate and to pass to profile.buy().
  * @param {number} level
  * @param {object} [trader]
- * @returns {{id: string, minLevel: number, n?: number}[]}
+ * @returns {{id: string, minLevel: number, n: number, price: number}[]}
  */
 export function offersFor(level, trader = BROKER) {
   const lv = Number(level) >= 1 ? Number(level) : 1;
-  return ((trader && trader.offers) || []).filter((o) => o.minLevel <= lv && ITEMS[o.id]);
+  return ((trader && trader.offers) || []).filter((o) => o.minLevel <= lv && ITEMS[o.id])
+    .map((o) => ({ ...o, n: o.n || 1, price: offerPrice(o, trader) }));
 }
 
 /**

@@ -67,8 +67,10 @@ export class Raid {
       let items = [];
       try { items = rollContainer(kind, tier, rng) || []; } catch (e) { console.error(e); }
       for (const it of items) autoPlace(grid, it);
+      rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
       this.containers.push({ id: 'c' + this.containers.length, kind, name: cd.name, x: c.tx * T + T / 2, y: c.ty * T + T / 2, tx: c.tx, ty: c.ty,
-        grid, tier, searched: grid.items.length === 0, revealed: 0, total: grid.items.length, opened: false, searchT: 0 });
+        grid, tier, searched: grid.items.length === 0, revealed: 0, total: grid.items.length, opened: false, searchT: 0,
+        orig: new Set(grid.items.map((e) => e.it.u)), seen: new Set() });
     }
 
     // --- loose ground loot
@@ -85,7 +87,7 @@ export class Raid {
 
     // --- AI
     this.strayPoints = [];
-    for (const sp of md.aiSpawns || []) {
+    for (const sp of rng.shuffle((md.aiSpawns || []).slice())) {
       if (sp.faction === 'stray') this.strayPoints.push(sp);
       const n = sp.n || 1;
       for (let i = 0; i < n; i++) {
@@ -176,6 +178,7 @@ export class Raid {
     const inv = { primary: lo.primary || null, secondary: lo.secondary || null, armor: lo.armor || null, helmet: lo.helmet || null,
       rig: lo.rig || null, backpack: lo.backpack || null, pockets: makeGrid(4, 1, 'pockets'), pouch: null, carry: [] };
     for (const it of lo.carry || []) {
+      if (def(it.id).type === 'key') { inv.carry.push(it); continue; } // keys stay on the corpse's top level
       if (!autoPlaceAny([inv.rig && inv.rig.g, inv.backpack && inv.backpack.g, inv.pockets].filter(Boolean), it)) inv.carry.push(it);
     }
     const a = new Actor({ kind: 'ai', faction, x: p[0], y: p[1], inv, face: this.rng() * Math.PI * 2 });
@@ -416,8 +419,23 @@ export class Raid {
     for (const g of this.ground) if (g.grid.items.length) g.it = g.grid.items[0].it;
   }
 
-  /** Items of a container that are visible (revealed) to the player. */
-  revealedCount(c) { return c.searched ? c.grid.items.length : c.revealed; }
+  /**
+   * Items of a container that are visible (revealed) to the player. Visible = revealed by searching, or put there by
+   * the player. Keeps grid.items ordered visible-first (stable) so the UI can show the first N entries even after the
+   * player takes, moves or adds items mid-search.
+   */
+  revealedCount(c) {
+    if (c.searched) return c.grid.items.length;
+    const items = c.grid.items;
+    if (!c.seen) return c.revealed;
+    const isVis = (e) => c.seen.has(e.it.u) || !c.orig.has(e.it.u);
+    let vis = 0, hiddenSeen = false, sorted = true;
+    for (const e of items) { if (isVis(e)) { vis++; if (hiddenSeen) sorted = false; } else hiddenSeen = true; }
+    if (!sorted) { const a = items.filter(isVis), b = items.filter((e) => !isVis(e)); items.length = 0; items.push(...a, ...b); }
+    c.revealed = vis;
+    if (vis >= items.length) c.searched = true;
+    return vis;
+  }
 
   updateLooting(dt) {
     const l = this.looting;
@@ -430,17 +448,21 @@ export class Raid {
     if (l.type === 'container') {
       const c = l.obj;
       if (c.searched) return;
+      const vis = this.revealedCount(c);
+      if (c.searched) { emit('search', { c, done: true }); return; }
       c.searchT += dt;
       // time needed for the next reveal
-      const next = c.grid.items[c.revealed];
+      const next = c.grid.items[vis];
       if (!next) { c.searched = true; return; }
       const [w, h] = itemSize(next.it);
-      const need = (c.revealed === 0 ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * w * h;
+      const first = c.seen ? c.seen.size === 0 : vis === 0;
+      const need = (first ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * w * h;
       if (c.searchT >= need) {
         c.searchT = 0;
-        c.revealed++;
-        this.emitNoise(c.x, c.y, NOISE.search, 'loot', p);
+        if (c.seen) c.seen.add(next.it.u); else c.revealed++;
+        this.revealedCount(c);
         if (c.revealed >= c.grid.items.length) c.searched = true;
+        this.emitNoise(c.x, c.y, NOISE.search, 'loot', p);
         emit('search', { c, done: c.searched });
       }
     }
@@ -566,7 +588,7 @@ export class Raid {
     for (const it of found) lootValue += it.g ? itemValue(it) - it.g.items.reduce((s, e) => s + itemValue(e.it), 0) : itemValue(it);
     const k = this.stats.kills;
     let xp = (k.stray || 0) * XP.kill.stray + (k.warden || 0) * XP.kill.warden + (k.rival || 0) * XP.kill.rival + (k.boss || 0) * XP.kill.boss;
-    if (state === 'extracted') xp += XP.extract + Math.round(lootValue * XP.perCR);
+    if (state === 'extracted') xp += Math.round(XP.extract * Math.min(1, Math.max(0.1, this.t / 120))) + Math.round(lootValue * XP.perCR);
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
       time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0, lostValue: state === 'extracted' ? 0 : this.carriedValue(),

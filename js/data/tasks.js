@@ -7,7 +7,7 @@
 import { ITEMS } from './items.js';
 
 /** Extract ids the map defines (js/data/map_port.js) with their display names. */
-export const EXTRACT_NAMES = { pier: '第3桟橋のボート', tunnel: '旧道トンネル', gate: '北検問所', tower: '給水塔', train: '貨物列車' };
+export const EXTRACT_NAMES = { pier: '渡し舟', tunnel: '山手隧道', gate: '旧料金所', tower: '給水塔', train: '最終貨物便' };
 /** Vehicle extracts read 「〜で脱出する」, the rest 「〜から脱出する」. */
 const BY_VEHICLE = { pier: 1, train: 1 };
 /** Switch ids the map defines with their display names. */
@@ -61,7 +61,7 @@ export const TASKS = [
   },
   {
     id: 'white_band', name: '白い腕章', giver: 'minato',
-    desc: '白い腕章の連中——ウォーデンは、封鎖が解けた今も港を自分の庭だと思ってる。4人黙らせてこい。',
+    desc: '白い腕章の連中——ウォーデンは、部隊が解散した今も港を自分の庭だと思ってる。4人黙らせてこい。',
     goal: { type: 'kill', faction: 'warden', n: 4 },
     reward: { cr: 15000, xp: 1200, items: [['helm_combat', 1], ['a556_fmj', 60]] },
     requires: ['stray_cull'], minLevel: 3,
@@ -105,8 +105,9 @@ export const TASK_BY_ID = Object.fromEntries(TASKS.map((t) => [t.id, t]));
  * @param {{extractName?: (id: string) => string, switchName?: (id: string) => string}} [names] optional overrides
  * @returns {string}
  */
-export function goalText(goal, names = {}) {
+export function goalText(goal, names) {
   if (!goal || typeof goal !== 'object') return '';
+  if (!names || typeof names !== 'object') names = {};
   const n = Math.max(1, Math.round(Number(goal.n) || 1));
   const exName = (id) => (names.extractName && names.extractName(id)) || EXTRACT_NAMES[id] || id || '';
   const swName = (id) => (names.switchName && names.switchName(id)) || SWITCH_NAMES[id] || id || '';

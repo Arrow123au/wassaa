@@ -1,0 +1,299 @@
+/* FOGLINE touch controls (input agent) — class prefix tc-.
+   js/core/input.js builds the DOM, sets sizes at layout time and moves everything with transforms
+   (translate3d) only. Children never take pointer events: the layer hit-tests itself. */
+
+.tc-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  contain: layout paint style;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  color: #e8e4d8;
+  font-family: var(--f-jp, "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif);
+  --tc-alpha: 1;
+}
+.tc-layer.is-off { pointer-events: none; }
+
+/* safe-area probe: input.js reads its padding (env() insets) at layout time */
+.tc-probe {
+  position: absolute; left: 0; top: 0; width: 0; height: 0;
+  visibility: hidden; pointer-events: none;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* all visible controls; hidden in desktop mode (unless showOnDesktop) and while disabled */
+.tc-ctl {
+  position: absolute; inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .18s ease, visibility 0s linear .18s;
+}
+.tc-layer.is-show .tc-ctl {
+  opacity: var(--tc-alpha);
+  visibility: visible;
+  transition: opacity .18s ease;
+}
+.tc-ctl * { pointer-events: none; }
+
+/* ------------------------------------------------------------------ buttons */
+.tc-btn {
+  position: absolute; left: 0; top: 0;
+  width: 64px; height: 64px;
+  transition: opacity .16s ease, visibility 0s;
+}
+.tc-btn.is-hide {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .16s ease, visibility 0s linear .16s;
+}
+.tc-face {
+  position: absolute; inset: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(232, 228, 216, .55);
+  background: rgba(14, 21, 20, .45);
+  color: rgba(232, 228, 216, .88);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  transition: transform .08s ease-out, background-color .12s ease, border-color .12s ease, box-shadow .12s ease, opacity .12s ease;
+}
+.tc-ico {
+  display: block;
+  width: 40%; height: 40%;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.tc-cap {
+  display: block;
+  font-size: 10px;
+  line-height: 11px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+}
+.tc-btn-pause .tc-ico { width: 46%; height: 46%; }
+.tc-btn-inventory .tc-ico, .tc-btn-map .tc-ico { width: 42%; height: 42%; }
+.tc-btn-sprint .tc-ico, .tc-btn-sneak .tc-ico { width: 42%; height: 42%; }
+
+/* contextual interact: bigger label, stronger rim, pops in */
+.tc-btn-interact .tc-face {
+  border-width: 2px;
+  border-color: rgba(232, 228, 216, .85);
+  background: rgba(14, 21, 20, .58);
+  color: #e8e4d8;
+  gap: 2px;
+}
+.tc-btn-interact .tc-ico { width: 32%; height: 32%; }
+.tc-btn-interact .tc-cap { font-size: 13px; line-height: 15px; letter-spacing: .04em; }
+.tc-btn-interact.is-hide .tc-face { transform: scale(.72); }
+
+/* states */
+.tc-btn.is-act .tc-face {
+  background: rgba(232, 228, 216, .22);
+  border-color: rgba(232, 228, 216, .96);
+  color: #fff;
+}
+.tc-btn.is-down .tc-face {
+  transform: scale(.93);
+  background: rgba(232, 228, 216, .3);
+  border-color: #e8e4d8;
+  color: #fff;
+  box-shadow: 0 0 0 6px rgba(232, 228, 216, .13), 0 0 20px rgba(232, 228, 216, .3);
+}
+.tc-btn.is-dis .tc-face { opacity: .38; }
+.tc-btn.is-hl .tc-face { border-color: #ff4d3a; }
+.tc-btn.is-hl::after {
+  content: "";
+  position: absolute; inset: -6px;
+  border-radius: 50%;
+  border: 2px solid #ff4d3a;
+  opacity: 0;
+  animation: tc-pulse 1.2s ease-out infinite;
+}
+.tc-btn.is-deny .tc-face {
+  border-color: #ff4d3a;
+  animation: tc-deny .26s linear;
+}
+
+/* progress ring (reload / heal / search) */
+.tc-ring {
+  position: absolute;
+  left: -4px; top: -4px;
+  width: calc(100% + 8px); height: calc(100% + 8px);
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: #e8e4d8;
+  stroke-width: 5;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: opacity .12s ease;
+  overflow: visible;
+}
+.tc-btn.is-prog .tc-ring { opacity: .95; }
+.tc-btn.is-hl .tc-ring { stroke: #ff4d3a; }
+
+/* small count badge (meds left etc.) */
+.tc-badge {
+  position: absolute;
+  top: -3px; left: -4px;   /* inner (screen-centre) side; mirrored for left-handed below */
+  min-width: 18px; height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: #e8e4d8;
+  color: #0e1514;
+  font: 700 13px/18px var(--f-num, "Big Shoulders Display", "Arial Narrow", sans-serif);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  visibility: hidden;
+}
+.tc-btn.is-badge .tc-badge { visibility: visible; }
+.tc-layer.is-left .tc-badge { left: auto; right: -4px; }
+.tc-btn.is-dis .tc-badge { background: #9fb3ab; }
+
+/* ------------------------------------------------------------------ sticks */
+.tc-stick {
+  position: absolute; left: 0; top: 0;
+  width: 0; height: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .14s ease, visibility 0s linear .14s;
+  will-change: transform;
+}
+.tc-stick.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .05s ease;
+}
+.tc-base {
+  position: absolute;
+  left: -64px; top: -64px; width: 128px; height: 128px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(232, 228, 216, .5);
+  background: radial-gradient(closest-side, rgba(14, 21, 20, .16), rgba(14, 21, 20, .5));
+}
+.tc-sub {
+  position: absolute;
+  left: 50%; top: 50%;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+/* move: walk / sneak boundary (0.45) */
+.tc-stick-move .tc-sub { border: 1px dashed rgba(232, 228, 216, .34); }
+/* aim: fire ring (0.62) */
+.tc-stick-aim .tc-sub {
+  border: 2px solid rgba(232, 228, 216, .42);
+  transition: border-color .06s ease, box-shadow .06s ease;
+}
+.tc-stick-aim.is-fire .tc-sub {
+  border-color: #ff4d3a;
+  box-shadow: 0 0 12px rgba(255, 77, 58, .5), inset 0 0 8px rgba(255, 77, 58, .35);
+}
+.tc-stick-aim.is-fire .tc-base { border-color: rgba(255, 77, 58, .7); }
+
+.tc-knob {
+  position: absolute;
+  left: -28px; top: -28px; width: 56px; height: 56px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid rgba(232, 228, 216, .85);
+  background: rgba(232, 228, 216, .2);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .35);
+  will-change: transform;
+  transition: background-color .06s ease, border-color .06s ease;
+}
+.tc-dot {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 6px; height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(232, 228, 216, .9);
+}
+.tc-stick-aim.is-fire .tc-knob { border-color: #ff4d3a; background: rgba(255, 77, 58, .55); }
+.tc-stick-aim.is-fire .tc-dot { background: #fff; }
+
+/* move knob tint by gait: sneak = mist + dashed, sprint = bright */
+.tc-stick-move.m-sneak .tc-knob { border-color: #9fb3ab; border-style: dashed; background: rgba(159, 179, 171, .14); }
+.tc-stick-move.m-sneak .tc-dot { background: #9fb3ab; }
+.tc-stick-move.m-sprint .tc-knob { border-color: #fff; background: rgba(232, 228, 216, .38); }
+
+/* sprint chevron / lock target above the move base */
+.tc-lock {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(232, 228, 216, .3);
+  color: rgba(232, 228, 216, .42);
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color .1s ease, color .1s ease, border-color .1s ease;
+}
+.tc-lock-ico {
+  display: block;
+  width: 58%; height: 58%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tc-stick-move.m-sprint .tc-lock {
+  color: #e8e4d8;
+  border-style: solid;
+  border-color: rgba(232, 228, 216, .85);
+  box-shadow: 0 0 12px rgba(232, 228, 216, .3);
+}
+.tc-stick-move.is-lock .tc-lock {
+  background: #e8e4d8;
+  border-style: solid;
+  border-color: #e8e4d8;
+  color: #0e1514;
+}
+
+/* ------------------------------------------------------------------ idle hints (faint, untouched) */
+.tc-hint {
+  position: absolute; left: 0; top: 0;
+  width: 0; height: 0;
+  opacity: .22;
+  transition: opacity .2s ease;
+}
+.tc-hint-ring, .tc-hint-sub {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.tc-hint-ring { border: 1.5px solid #e8e4d8; background: rgba(14, 21, 20, .25); }
+.tc-hint-move .tc-hint-sub { border: 1px dashed #e8e4d8; }
+.tc-hint-aim .tc-hint-sub { border: 1.5px solid #ff4d3a; opacity: .8; }
+.tc-layer.is-mv .tc-hint-move,
+.tc-layer.is-am .tc-hint-aim { opacity: 0; }
+
+/* ------------------------------------------------------------------ motion */
+@keyframes tc-pulse {
+  0% { opacity: .9; transform: scale(.94); }
+  100% { opacity: 0; transform: scale(1.24); }
+}
+@keyframes tc-deny {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tc-btn.is-hl::after { animation: none; opacity: .8; }
+  .tc-btn.is-deny .tc-face { animation: none; }
+  .tc-face, .tc-stick, .tc-hint { transition: none; }
+}

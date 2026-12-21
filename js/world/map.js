@@ -79,6 +79,32 @@ export class GameMap {
     this._stamp = null;
     this._gen = 0;
     this.buildSegments();
+    // Reachability: tiles connected (4-way, locked doors closed) to any player spawn. Spawns, loose loot and
+    // nearestFree() stay inside this region so nothing lands in a sealed room. null = no seeds (test maps).
+    const seeds = this.spawnTiles.slice();
+    for (const p of mdef.playerSpawns || []) seeds.push(Array.isArray(p) ? p : [p.x, p.y]);
+    this.reach = seeds.length ? new Uint8Array(this.w * this.h) : null;
+    for (const [sx, sy] of seeds) this._flood(sx, sy);
+  }
+
+  /** Mark walkable tiles 4-connected to (tx,ty) as reachable. */
+  _flood(tx, ty) {
+    if (!this.reach || !this.walkable(tx, ty) || this.reach[ty * this.w + tx]) return;
+    const w = this.w, stack = [ty * w + tx];
+    this.reach[ty * w + tx] = 1;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i - x) / w;
+      if (x > 0 && !this.reach[i - 1] && this.walkable(x - 1, y)) { this.reach[i - 1] = 1; stack.push(i - 1); }
+      if (x < w - 1 && !this.reach[i + 1] && this.walkable(x + 1, y)) { this.reach[i + 1] = 1; stack.push(i + 1); }
+      if (y > 0 && !this.reach[i - w] && this.walkable(x, y - 1)) { this.reach[i - w] = 1; stack.push(i - w); }
+      if (y < this.h - 1 && !this.reach[i + w] && this.walkable(x, y + 1)) { this.reach[i + w] = 1; stack.push(i + w); }
+    }
+  }
+
+  /** True if the tile is walkable and connected to the player spawns (always true on maps without spawns). */
+  reachable(tx, ty) {
+    if (!this.walkable(tx, ty)) return false;
+    return !this.reach || this.reach[ty * this.w + tx] === 1;
   }
 
   inBounds(tx, ty) { return tx >= 0 && ty >= 0 && tx < this.w && ty < this.h; }
@@ -113,6 +139,11 @@ export class GameMap {
     if (d) d.open = true;
     this.version++;
     this.buildSegments();
+    // the room behind the door becomes reachable once a neighbour on the reachable side connects
+    if (this.reach) {
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      if (nb.some(([dx, dy]) => this.inBounds(tx + dx, ty + dy) && this.reach[(ty + dy) * this.w + tx + dx])) this._flood(tx, ty);
+    }
     return true;
   }
 
@@ -281,7 +312,7 @@ export class GameMap {
     const [rx, ry, rw, rh] = rect || [0, 0, this.w, this.h];
     for (let i = 0; i < tries; i++) {
       const tx = rx + Math.floor(rng() * rw), ty = ry + Math.floor(rng() * rh);
-      if (!this.walkable(tx, ty)) continue;
+      if (!this.reachable(tx, ty)) continue;
       const ch = this.charAt(tx, ty);
       if (ch === 'B' || ch === 'P') continue;
       if (indoorOnly && !this.isIndoor(tx, ty)) continue;
@@ -296,7 +327,7 @@ export class GameMap {
     for (let r = 0; r <= maxR; r++) {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        if (this.walkable(tx + dx, ty + dy)) return [(tx + dx) * TILE + TILE / 2, (ty + dy) * TILE + TILE / 2];
+        if (this.reachable(tx + dx, ty + dy)) return [(tx + dx) * TILE + TILE / 2, (ty + dy) * TILE + TILE / 2];
       }
     }
     return null;

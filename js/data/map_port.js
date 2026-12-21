@@ -112,10 +112,10 @@ export default {
   ],
   extracts: [
     { id: 'tower', name: '給水塔', rect: [4, 40, 3, 3], kind: 'chance', p: 0.55 },
-    { id: 'gate', name: '北検問所', rect: [34, 1, 4, 3], kind: 'paid', cost: 3000 },
-    { id: 'pier', name: '第3桟橋のボート', rect: [55, 85, 5, 3], kind: 'always' },
-    { id: 'train', name: '貨物列車', rect: [113, 2, 5, 3], kind: 'switch', switchId: 'sw_signal', delay: 60 },
-    { id: 'tunnel', name: '旧道トンネル', rect: [114, 34, 4, 4], kind: 'always' },
+    { id: 'gate', name: '旧料金所', rect: [34, 1, 4, 3], kind: 'paid', cost: 3000 },
+    { id: 'pier', name: '渡し舟', rect: [55, 85, 5, 3], kind: 'always' },
+    { id: 'train', name: '最終貨物便', rect: [113, 2, 5, 3], kind: 'switch', switchId: 'sw_signal', delay: 60 },
+    { id: 'tunnel', name: '山手隧道', rect: [114, 34, 4, 4], kind: 'always' },
   ],
   switches: [
     { id: 'sw_signal', name: '信号所の制御盤', x: 105, y: 17 },
@@ -148,7 +148,7 @@ export default {
     { x: 42, y: 18, faction: 'warden', n: 1, zone: 'hq' },
     { x: 77, y: 9, faction: 'warden', n: 1, zone: 'hq' },
     { x: 52, y: 14, faction: 'warden', n: 2, zone: 'hq' },
-    { x: 117, y: 9, faction: 'rival', n: 1, zone: 'railyard' },
+    { x: 104, y: 29, faction: 'rival', n: 1, zone: 'railyard' },
     { x: 2, y: 75, faction: 'rival', n: 1, zone: 'fishmarket' },
   ],
   boss: { x: 63, y: 12, guards: 3 },

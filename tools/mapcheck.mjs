@@ -153,7 +153,7 @@ export function checkMap(map, opt = {}) {
     const inVault = !adjReach(x, y, closed) && adjReach(x, y, open);
     if (inVault) vaultCont[c] = (vaultCont[c] || 0) + 1;
     else if (!adjReach(x, y, closed) && !(c === 'B' && closed[idx(x, y)])) err(`container ${c} at ${x},${y} has no reachable neighbour`);
-    if (c === 'B' && INDOOR_FLOOR.includes(floorUnder(x, y))) bodiesIndoor++;
+    if (c === 'B' && floorUnder(x, y) && INDOOR_FLOOR.includes(floorUnder(x, y))) bodiesIndoor++;
     if (!floorUnder(x, y)) warn(`container ${c} at ${x},${y} has no floor neighbour (floor under it is undefined)`);
   }
   stats.containers = containerTotal;
@@ -288,7 +288,8 @@ export function checkMap(map, opt = {}) {
     if (!z) err(`aiSpawn ${s.faction} at ${s.x},${s.y} zone ${s.zone} unknown`);
     else if (!inRect(s.x, s.y, z.rect)) warn(`aiSpawn ${s.faction} at ${s.x},${s.y} outside its zone ${s.zone}`);
     if (!(s.n >= 1)) err(`aiSpawn at ${s.x},${s.y} n=${s.n}`);
-    for (const p of ps) if (Math.hypot(p.x - s.x, p.y - s.y) < 10 && s.faction !== 'rival') warn(`aiSpawn ${s.faction} at ${s.x},${s.y} within 10 tiles of player spawn ${p.x},${p.y}`);
+    // rivals count too: raid.js picks the candidate spawn farthest from any AI, so a spawn near one is (almost) never used
+    for (const p of ps) if (Math.hypot(p.x - s.x, p.y - s.y) < 10) warn(`aiSpawn ${s.faction} at ${s.x},${s.y} within 10 tiles of player spawn ${p.x},${p.y}`);
   }
   const range = (arr, lo, hi, nlo, nhi, name) => {
     if (arr.length < lo || arr.length > hi) err(`${name} entries ${arr.length} (want ${lo}-${hi})`);
@@ -311,7 +312,8 @@ export function checkMap(map, opt = {}) {
   const nearestFree = (tx, ty, maxR) => {
     for (let r = 0; r <= maxR; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      if (WALKABLE.includes(at(tx + dx, ty + dy))) return [tx + dx, ty + dy];
+      const c = at(tx + dx, ty + dy);   // '' (outside the map) is blocked, as in GameMap.walkable
+      if (c && WALKABLE.includes(c)) return [tx + dx, ty + dy];
     }
     return null;
   };
@@ -345,8 +347,9 @@ export function checkMap(map, opt = {}) {
   const blocks = (x, y) => { const c = at(x, y); return c === '' || SIGHT_BLOCK.includes(c); };
   let segs = 0;
   const mids = [];
-  // horizontal edges between rows y-1 and y (merged runs with the same facing)
-  for (let y = 1; y < h; y++) {
+  // horizontal edges between rows y-1 and y (merged runs with the same facing). Lines 0 and h are included:
+  // outside the map blocks sight, so open border tiles (fence gate, sea) make edges there too (as GameMap.buildSegments).
+  for (let y = 0; y <= h; y++) {
     let run = 0, x0 = 0;
     for (let x = 0; x <= w; x++) {
       const a = x < w && blocks(x, y - 1), c = x < w && blocks(x, y);
@@ -354,7 +357,7 @@ export function checkMap(map, opt = {}) {
       if (t !== run) { if (run) { segs++; mids.push((x0 + x) / 2, y); } run = t; x0 = x; }
     }
   }
-  for (let x = 1; x < w; x++) {
+  for (let x = 0; x <= w; x++) {
     let run = 0, y0 = 0;
     for (let y = 0; y <= h; y++) {
       const a = y < h && blocks(x - 1, y), c = y < h && blocks(x, y);

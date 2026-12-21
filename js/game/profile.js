@@ -15,7 +15,8 @@ export function emptyLoadout(pouch = null) {
 }
 
 export function defaultSettings() {
-  return { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, haptics: true, aimAssist: true, leftHanded: false, quality: 'med', showFps: false, voice: false };
+  return { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, haptics: true, aimAssist: true, leftHanded: false, quality: 'med', showFps: false, voice: false,
+    controlScale: 1, controlOpacity: 1, silentAudio: false, shake: true, fullscreen: true };
 }
 
 /** Add n units of a (possibly stackable) item id to a grid, splitting into stacks. Returns units not placed. */
@@ -106,6 +107,7 @@ export function offersFor(p) {
 
 /** Buy an offer into the stash (all-or-nothing). Returns { ok, msg }. */
 export function buy(p, offer, packs = 1) {
+  if (!offer || !Number.isFinite(offer.price) || offer.price < 0 || !(offer.n >= 1) || !(packs >= 1)) return { ok: false, msg: 'この品は買えない' };
   if ((offer.minLevel || 1) > p.level) return { ok: false, msg: 'レベル ' + offer.minLevel + ' で解放' };
   const price = offer.price * packs;
   if (p.credits < price) return { ok: false, msg: 'クレジットが足りない' };

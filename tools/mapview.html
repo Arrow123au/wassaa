@@ -26,7 +26,7 @@
 <script type="module">
 // Standalone preview of an ASCII raid map (map agent tool). Query: ?map=port&s=8&overlay=1&grid=1
 const q = new URLSearchParams(location.search);
-const name = q.get('map') || 'port';
+const name = (q.get('map') || 'port').replace(/[^a-z0-9_]/gi, '');
 const S = Math.max(4, Math.min(16, Number(q.get('s')) || 8));
 const overlay = q.get('overlay') !== '0';
 const showGrid = q.get('grid') !== '0';

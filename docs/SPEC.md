@@ -271,7 +271,7 @@ goldbar, documents, luckycat, bottle, radio, can, bolts, wires, tape, fuelcan, k
   takes a Playwright screenshot (pre-installed Chromium; never run `playwright install`).
 - URL params: `?dev=1` dev panel + `window.__fog` debug handle, `?scene=raid` jump straight into a raid
   with a test loadout, `?seed=N` fixed raid seed, `?scene=hub`.
-- Pure modules get node tests in `tests/*.test.mjs` runnable with `node --test tests/`.
+- Pure modules get node tests in `tests/*.test.mjs` runnable with `node --test tests/*.test.mjs`.
 
 ## 8. Leaf module APIs (wave 1)
 

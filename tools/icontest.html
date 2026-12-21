@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FOGLINE — icon contact sheet</title>
+<style>
+  :root { --bg0: #0e1514; --bg1: #16211f; --mist: #9fb3ab; --bone: #e8e4d8; --flare: #ff4d3a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: radial-gradient(120% 90% at 30% 0%, #1a2725 0%, var(--bg0) 60%) fixed; color: var(--bone);
+    font: 12px/1.35 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  header { padding: 10px 14px 4px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { margin: 0; font: 800 18px/1 "Arial Narrow", Arial, sans-serif; letter-spacing: .12em; }
+  header h1 b { color: var(--flare); }
+  header span { color: var(--mist); }
+  h2 { margin: 14px 14px 6px; font: 700 11px/1 ui-monospace, monospace; letter-spacing: .16em; color: var(--mist); text-transform: uppercase; }
+  .sheet { display: flex; flex-wrap: wrap; gap: 14px 12px; padding: 4px 14px 14px; align-items: flex-end; }
+  .card { display: flex; flex-direction: column; gap: 4px; }
+  .card canvas { display: block; border-radius: 3px; box-shadow: 0 0 0 1px rgba(159,179,171,.22), 0 2px 8px rgba(0,0,0,.35); }
+  .card .cap { color: var(--mist); font-size: 10.5px; white-space: nowrap; }
+  .card .cap b { color: var(--bone); font-weight: 600; }
+  pre#out { margin: 10px 14px; padding: 10px; background: rgba(0,0,0,.35); border: 1px solid rgba(159,179,171,.2); white-space: pre-wrap; }
+  .pass { color: #8fd19e; } .fail { color: var(--flare); }
+</style>
+</head>
+<body>
+<header>
+  <h1>FOG<b>LINE</b> ICONS</h1>
+  <span id="info"></span>
+</header>
+<main id="root"></main>
+<pre id="out" hidden></pre>
+<script type="module">
+import { ICON_KEYS, drawIcon, iconCanvas, iconURL, iconOpts } from '../js/render/icons.js';
+
+const q = new URLSearchParams(location.search);
+const CELL = Math.max(16, Math.min(160, +q.get('cell') || 48));
+const DPR = Math.max(1, Math.min(4, +q.get('dpr') || window.devicePixelRatio || 1));
+const ONLY = (q.get('only') || '').split(',').filter(Boolean);
+const root = document.getElementById('root');
+document.getElementById('info').textContent = `cell ${CELL}px · dpr ${DPR} · ${ICON_KEYS.length} keys · ?cell= ?only= ?big=1 ?items=1 ?test=1`;
+
+// Realistic sizes (mirrors js/data/items.js at the time of writing) + variants.
+const S = (icon, w, h, extra = {}) => ({ id: extra.id || icon, icon, w, h, ...extra });
+const GROUPS = [
+  ['weapons', [S('pistol', 2, 1), S('smg', 3, 2), S('shotgun', 4, 2), S('rifle', 4, 2, { id: 'ar_kestrel', tint: '#4a5457', caliber: '556' }),
+    S('rifle', 5, 2, { id: 'br_vulture', tint: '#6b5b45', caliber: '762' }), S('dmr', 5, 2, { caliber: '762' }), S('rifle', 4, 1, { id: 'rifle_4x1', caliber: '556' }), S('shotgun', 5, 1)]],
+  ['ammo', [S('ammo_small', 1, 1, { id: 'a9_fmj', tint: '#c9a15b', caliber: '9mm' }), S('ammo_small', 1, 1, { id: 'a9_ap', tint: '#4f8a8b', caliber: '9mm' }),
+    S('ammo_rifle', 1, 1, { id: 'a556_fmj', tint: '#c9a15b', caliber: '556' }), S('ammo_rifle', 1, 1, { id: 'a556_ap', tint: '#4f8a8b', caliber: '556' }),
+    S('ammo_rifle', 1, 1, { id: 'a762_fmj', tint: '#b07a45', caliber: '762' }), S('ammo_rifle', 1, 1, { id: 'a762_ap', tint: '#9a3d32', caliber: '762' }),
+    S('ammo_shell', 1, 1, { id: 'a12_buck', tint: '#b8443a', caliber: '12g' }), S('ammo_shell', 1, 1, { id: 'a12_slug', tint: '#3e6d8c', caliber: '12g' })]],
+  ['armor', [S('vest_soft', 2, 3), S('vest_plate', 3, 3), S('vest_heavy', 3, 3), S('helmet_cap', 2, 2), S('helmet', 2, 2), S('helmet_heavy', 2, 2)]],
+  ['gear', [S('rig', 2, 2, { id: 'rig_chest', tint: '#6b6a4a' }), S('rig', 2, 3, { id: 'rig_assault', tint: '#3f4a4c' }), S('backpack_small', 2, 2),
+    S('backpack', 2, 3), S('backpack_large', 3, 3, { id: 'bp_hiker', tint: '#4f6f78' }), S('backpack_large', 3, 4, { id: 'bp_raid', tint: '#5a5d48' })]],
+  ['meds', [S('bandage', 1, 1), S('medkit', 1, 1), S('surgkit', 2, 1), S('syringe', 1, 1), S('medkit', 1, 2), S('surgkit', 2, 2), S('syringe', 2, 1)]],
+  ['valuables', [S('watch', 1, 1), S('ring', 1, 1), S('lighter', 1, 1), S('drive', 1, 1), S('phone', 1, 1), S('board', 2, 1), S('battery', 1, 2),
+    S('vial', 1, 1), S('ampoule', 1, 1), S('binoculars', 2, 1), S('camera', 2, 1), S('toolkit', 2, 1), S('goldbar', 2, 1), S('documents', 2, 1),
+    S('luckycat', 2, 2), S('bottle', 1, 2), S('radio', 1, 2), S('can', 1, 1)]],
+  ['junk & keys', [S('bolts', 1, 1), S('wires', 1, 1), S('tape', 1, 1), S('fuelcan', 2, 2), S('keycard', 1, 1), S('unknown_key', 1, 1, { id: 'fallback' })]],
+  ['rotated (r=1)', [S('rifle', 4, 2, { id: 'ar_kestrel', tint: '#4a5457', caliber: '556', rot: 1 }), S('pistol', 2, 1, { rot: 1 }), S('battery', 1, 2, { rot: 1 }),
+    S('bottle', 1, 2, { rot: 1 }), S('ammo_rifle', 1, 1, { id: 'a556_fmj', tint: '#c9a15b', caliber: '556', rot: 1 }), S('goldbar', 2, 1, { rot: 1 }), S('vest_soft', 2, 3, { rot: 1 })]],
+];
+
+function cellBox(c, wpx, hpx, cell) {
+  const g = c.getContext('2d');
+  g.fillStyle = '#16211f'; g.fillRect(0, 0, wpx, hpx);
+  const grd = g.createLinearGradient(0, 0, 0, hpx); grd.addColorStop(0, 'rgba(159,179,171,0.06)'); grd.addColorStop(1, 'rgba(0,0,0,0.10)');
+  g.fillStyle = grd; g.fillRect(0, 0, wpx, hpx);
+  g.strokeStyle = 'rgba(159,179,171,0.10)'; g.lineWidth = 1;
+  g.beginPath();
+  for (let x = cell; x < wpx - 1; x += cell) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, hpx); }
+  for (let y = cell; y < hpx - 1; y += cell) { g.moveTo(0, y + 0.5); g.lineTo(wpx, y + 0.5); }
+  g.stroke();
+  return g;
+}
+
+function card(parent, def, cell, label) {
+  const rot = !!def.rot;
+  const wpx = (rot ? def.h : def.w) * cell, hpx = (rot ? def.w : def.h) * cell;
+  const c = document.createElement('canvas');
+  c.width = Math.round(wpx * DPR); c.height = Math.round(hpx * DPR);
+  c.style.width = wpx + 'px'; c.style.height = hpx + 'px';
+  const g = c.getContext('2d');
+  g.scale(DPR, DPR);
+  cellBox(c, wpx, hpx, cell);
+  const ic = iconCanvas(def, cell, DPR, rot);
+  if (ic) g.drawImage(ic, 0, 0, wpx, hpx);
+  const el = document.createElement('div'); el.className = 'card';
+  el.appendChild(c);
+  const cap = document.createElement('div'); cap.className = 'cap';
+  cap.innerHTML = `<b>${label || def.icon}</b> ${def.w}×${def.h}${rot ? ' r' : ''}${def.id !== def.icon ? ' · ' + def.id : ''}`;
+  el.appendChild(cap);
+  parent.appendChild(el);
+}
+
+function section(title) {
+  const h = document.createElement('h2'); h.textContent = title; root.appendChild(h);
+  const d = document.createElement('div'); d.className = 'sheet'; root.appendChild(d); return d;
+}
+
+for (const [title, defs] of GROUPS) {
+  const list = ONLY.length ? defs.filter((d) => ONLY.includes(d.icon)) : defs;
+  if (!list.length) continue;
+  const sh = section(title);
+  for (const d of list) card(sh, d, CELL);
+}
+
+if (q.get('big')) { // scale checks: tiny cells, mid and huge boxes
+  const sh = section('scale: 1×1 @40 / @56, 6×5 / 5×2 large');
+  for (const k of (ONLY.length ? ONLY : ['ammo_rifle', 'watch', 'keycard', 'bandage', 'vial', 'tape'])) { card(sh, S(k, 1, 1, { caliber: '556' }), 40, k + '@40'); card(sh, S(k, 1, 1, { caliber: '556' }), 56, k + '@56'); }
+  const sh2 = section('large');
+  for (const [k, w, h] of (ONLY.length ? ONLY.map((k) => [k, 3, 3]) : [['backpack_large', 5, 6], ['vest_plate', 5, 5], ['rifle', 6, 2], ['luckycat', 4, 4], ['helmet_heavy', 4, 4]])) card(sh2, S(k, w, h), 48);
+}
+
+if (q.get('items')) { // every real item def (dynamic import so a broken data file never breaks the sheet)
+  try {
+    const mod = await import('../js/data/items.js');
+    const sh = section('js/data/items.js');
+    for (const d of Object.values(mod.ITEMS)) card(sh, d, CELL, d.id);
+  } catch (e) { const sh = section('items.js failed: ' + e.message); }
+}
+
+if (q.get('test')) runTests();
+
+function runTests() {
+  const out = document.getElementById('out'); out.hidden = false;
+  const res = []; let fail = 0;
+  const ok = (cond, msg) => { res.push((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) fail++; };
+  ok(ICON_KEYS.length === 45 && new Set(ICON_KEYS).size === 45, 'ICON_KEYS has 45 unique keys (§6.1)');
+  // every key draws, stays inside its box and fills it reasonably
+  const c = document.createElement('canvas'); c.width = 260; c.height = 260;
+  const g = c.getContext('2d');
+  const boxes = [[1, 1], [2, 1], [1, 2], [2, 2]];
+  for (const k of ICON_KEYS) {
+    for (const [bw, bh] of boxes) {
+      const W = bw * 48, H = bh * 48;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+      g.setTransform(2, 0, 0, 2, 0, 0);
+      let threw = null;
+      try { drawIcon(g, k, 0, 0, W, H, { caliber: '556' }); } catch (e) { threw = e; }
+      const data = g.getImageData(0, 0, W * 2, H * 2).data;
+      let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+      for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
+        if (data[(y * W * 2 + x) * 4 + 3] > 40) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      // pixels drawn outside the box?
+      const outside = g.getImageData(W * 2, 0, 4, H * 2).data.some((v, i) => i % 4 === 3 && v > 40) || g.getImageData(0, H * 2, W * 2, 4).data.some((v, i) => i % 4 === 3 && v > 40);
+      const fillW = (x1 - x0 + 1) / (W * 2), fillH = (y1 - y0 + 1) / (H * 2);
+      const fit = Math.max(fillW, fillH);
+      if (threw || outside || n < 200 || fit < 0.72) ok(false, `${k} ${bw}x${bh}: threw=${threw && threw.message} outside=${outside} px=${n} fill=${fillW.toFixed(2)}x${fillH.toFixed(2)}`);
+    }
+  }
+  ok(fail === 0, 'all keys draw inside 1x1/2x1/1x2/2x2 boxes and fill ≥72% of one axis');
+  const def = { id: 't_rifle', icon: 'rifle', w: 4, h: 2 };
+  const a = iconCanvas(def, 48, 2, false), b = iconCanvas(def, 48, 2, true);
+  ok(a && a.width === 384 && a.height === 192, 'iconCanvas 4x2 @48 dpr2 → 384×192');
+  ok(b && b.width === 192 && b.height === 384, 'rotated iconCanvas → 192×384');
+  ok(iconCanvas(def, 48, 2, false) === a, 'canvas cached (same object)');
+  ok(iconCanvas({ ...def }, 48, 2, false) === a, 'look-alike def hits the string cache');
+  const u1 = iconURL(def, 48, 2), u2 = iconURL(def, 48, 2);
+  ok(typeof u1 === 'string' && u1.startsWith('data:image/png') && u1 === u2, 'iconURL cached data URL');
+  let threw = false;
+  try {
+    iconCanvas(null); iconCanvas({}); iconCanvas({ icon: 'nope', w: 'x', h: -3 }); iconCanvas('rifle'); iconURL(undefined);
+    drawIcon(null, 'rifle', 0, 0, 10, 10); drawIcon(g, 'rifle', 0, 0, -5, 10); drawIcon(g, 'rifle', NaN, 0, 10, 10); drawIcon(g, 42, 0, 0, 40, 40, 'x');
+    drawIcon(g, 'rifle', 0, 0, 40, 40, { tint: 'not-a-colour', px: -1 });
+  } catch (e) { threw = e; }
+  ok(!threw, 'bad inputs never throw' + (threw ? ' (' + threw.message + ')' : ''));
+  ok(iconCanvas(null) && iconCanvas(null).width === 96, 'null def → 1x1 fallback canvas');
+  const t0 = performance.now();
+  for (const k of ICON_KEYS) iconCanvas({ id: 'perf_' + k, icon: k, w: 2, h: 2, caliber: '9mm' }, 48, 2, false);
+  const ms = performance.now() - t0;
+  ok(ms < 1500, `generate 45 icons (2x2 @48 dpr2): ${ms.toFixed(0)} ms`);
+  const t1 = performance.now();
+  for (let i = 0; i < 2000; i++) iconCanvas(def, 48, 2, false);
+  ok(performance.now() - t1 < 50, `2000 cached lookups: ${(performance.now() - t1).toFixed(1)} ms`);
+  const passCount = res.filter((r) => r.startsWith('PASS')).length;
+  out.innerHTML = res.map((r) => `<span class="${r.startsWith('PASS') ? 'pass' : 'fail'}">${r}</span>`).join('\n') + `\n\n${passCount} passed, ${fail} failed`;
+  window.__iconTest = { fail, pass: passCount, res };
+}
+window.__iconsReady = true;
+</script>
+</body>
+</html>

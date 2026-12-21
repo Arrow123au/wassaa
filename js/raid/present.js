@@ -42,7 +42,7 @@ export function initPresent() {
     const a = e.a;
     fx(() => { FX.muzzle(e.x, e.y, e.ang, e.wclass); FX.casing(a.x, a.y, e.ang, e.wclass); });
     if (isPlayer(a)) {
-      fx(() => FX.shake(Math.min(7, 1.2 + (e.kick || 0.2) * 6)));
+      fx(() => FX.shake(Math.min(0.3, 0.05 + (e.kick || 0.2) * 0.35), e.ang + Math.PI));
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }
       play('shot', { wclass: e.wclass });
     } else {
@@ -51,11 +51,8 @@ export function initPresent() {
   });
 
   on('impact', (e) => {
-    if (e.surface === 'water') fx(() => FX.splash(e.x, e.y));
-    else {
-      fx(() => FX.impact(e.x, e.y, e.ang, e.surface));
-      if (e.block) fx(() => FX.decal('hole', e.x, e.y, e.ang, 1));
-    }
+    if (e.surface === 'water') fx(() => FX.splash(e.x, e.y, 0.6));
+    else fx(() => FX.impact(e.x, e.y, e.ang, e.surface, e.nx, e.ny, e.block ? 1 : 0.6)); // leaves its own decal
     if (d2(e.x, e.y) < 640 * 640) {
       const ric = e.block === 2 && (e.surface === 'metal' || e.surface === 'concrete') && Math.random() < 0.25;
       play(ric ? 'ricochet' : 'hit_wall', { x: e.x, y: e.y, surface: e.surface });
@@ -70,7 +67,7 @@ export function initPresent() {
       play(snd);
       play('hurt', { vol: Math.min(1, 0.4 + e.dmg / 40) });
       try { Input.haptic('hurt'); } catch (err) { /* ignore */ }
-      fx(() => FX.shake(3 + Math.min(9, e.dmg / 5)));
+      fx(() => FX.shake(Math.min(0.7, 0.2 + e.dmg / 60), e.ang));
       const from = e.from ? Math.atan2(e.from.y - t.y, e.from.x - t.x) : e.ang + Math.PI;
       hud(() => HUD.damage(from, e.dmg));
     } else {
@@ -84,8 +81,8 @@ export function initPresent() {
 
   on('death', ({ a, killer }) => {
     play('death', { x: a.x, y: a.y, occluded: occluded(a.x, a.y) });
-    fx(() => FX.blood(a.x, a.y, a.face || 0, 3));
-    fx(() => FX.decal('blood', a.x, a.y, a.face || 0, 1.4));
+    fx(() => FX.blood(a.x, a.y, a.face || 0, 2));
+    fx(() => FX.decal('pool', a.x, a.y, a.face || 0));
     if (isPlayer(killer) && !isPlayer(a)) {
       hud(() => HUD.hitMarker('kill'));
       hud(() => HUD.feed((FACTION_NAMES[a.faction] || '敵') + 'を倒した', 'good'));
@@ -113,9 +110,14 @@ export function initPresent() {
     const a = e.a;
     if (isPlayer(a)) play('step', { surface: e.surface, mode: e.mode });
     else if (d2(e.x, e.y) < 560 * 560) play('step', { x: e.x, y: e.y, surface: e.surface, mode: e.mode, occluded: occluded(e.x, e.y) });
+    if (e.mode !== 'sneak' && d2(e.x, e.y) < 700 * 700) fx(() => FX.dust(e.x, e.y, Math.atan2(a.vy || 0, a.vx || 0), e.surface, e.mode === 'sprint' ? 1 : 0.5));
   });
 
-  on('bleed', ({ a }) => fx(() => FX.blood(a.x, a.y, Math.random() * TAU, 0.5)));
+  on('bleed', ({ a }) => fx(() => FX.blood(a.x, a.y, Math.random() * TAU, 0.4)));
+  on('tide', ({ phase }) => {
+    if (phase === 'start') { play('siren', { vol: 0.8 }); try { Input.haptic([60, 80, 60]); } catch (err) { /* ignore */ } }
+    else fx(() => FX.shake(0.12));
+  });
   on('open', ({ c }) => play('open', { x: c.x, y: c.y }));
   on('search', (e) => { if (e.c) play(e.done ? 'zip' : 'search', { x: e.c.x, y: e.c.y, vol: 0.7 }); });
   on('pickup', () => { play('pickup'); try { Input.haptic('pickup'); } catch (err) { /* ignore */ } });
@@ -154,5 +156,11 @@ export function present(raid, dt, paused) {
     const m = Math.round(Math.min(0.6, Math.max(0, raid.suppress - 0.5)) * 10) / 10;
     if (m !== lastMuffle) { lastMuffle = m; try { Audio.setMuffle(m); } catch (e) { /* ignore */ } }
   } else lastMuffle = -1;
-  if (dt > 0) fx(() => FX.update(dt));
+  if (dt > 0) fx(() => { FX.trails(raid.bullets); FX.update(dt); });
+}
+
+/** Per-raid setup for presentation modules (call after FX.reset at raid start). */
+export function presentBegin(raid) {
+  lastBeat = -1; lastMuffle = -1;
+  fx(() => FX.setCollider((x, y) => raid.map.blocksMove(Math.floor(x / 32), Math.floor(y / 32))));
 }

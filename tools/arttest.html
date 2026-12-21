@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FOGLINE — art test (sprites.js)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #070b0b; overflow: hidden; }
+  canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none; cursor: grab; }
+  #hud { position: fixed; left: 6px; bottom: 6px; color: #e8e4d8; font: 11px/1.35 ui-monospace, Menlo, monospace;
+    background: rgba(8,12,12,.74); padding: 4px 7px; border-radius: 4px; pointer-events: none; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud"></div>
+<script type="module">
+// Art test bench for js/render/sprites.js.
+// URL params:
+//   view=all|actors|props|town|road|harbour|park   preset camera      zoom=N  cx=px cy=px  (override)
+//   t=seconds   freeze the animation clock          chunk=N   static-layer chunk size in tiles (default 8)
+//   direct=1    paint the static layer straight to the screen every frame (no chunk canvases)
+//   fog=1       rough dusk/vision overlay (the real one lives in render.js)
+//   door=open   vault door opened (charAt returns '+')
+//   check=1     seam test: whole-map paint vs chunked paints must be pixel-identical  → window.__seam
+//   bench=1     time paintTiles → window.__bench          hud=0   hide this panel
+// Drag to pan, wheel / pinch to zoom.
+import { paintTiles, drawActor, drawCorpse, drawContainer, drawGroundItem, drawSwitch, drawExtract, drawWater } from '../js/render/sprites.js';
+
+const T = 32;
+const Q = new URLSearchParams(location.search);
+const num = (k, d) => (Q.has(k) && Q.get(k) !== '' && isFinite(+Q.get(k)) ? +Q.get(k) : d);
+
+// ---------------------------------------------------------------- the test map (44×26)
+// every legend char: " , . : _ = + # % H w f ~ T v c D K W M F X S L B P
+const ROWS = [
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~...~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~...~~~~~~~~~~~',
+  '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~...~~~~~~~~~~~',
+  '....c.................cc....................',
+  '.%%%ww%%%ww%%%.:::::::::HH::###########.....',
+  '.%K__M__%_F_L%.:HHHHHH::HH::#=X====#SW#.....',
+  '.%______%____%.:HHHHHH::HH::w======#__#.....',
+  '.%______+____%.:HHHHHH::HH::#======D__#.....',
+  '.%X_____%_W__%.:HHHHHH::HH::#==L===#__#.....',
+  '.%______%____%.:::::::c:::::#####+#####.....',
+  '.%%%%%%+%%%%%%..............................',
+  ',,,,,,,,,,,,,,,,,,,,vvv,,,,,,,,,,,,,,v,,,,,,',
+  ',,,,,vvvv,,,,,,,,,,,vvv,,,,,,vvvvvv,,,,,,,,,',
+  ',,,,,vvvv,,,,,,,,,,,,,,,,,,,,vvvvvv,,,,,,,,,',
+  ',,,,,,,,,,,,,,vv,,,,,,,,,,,,,vvvvvv,,,,,,,,,',
+  '............................................',
+  'ffffffff:fffffff............................',
+  '"TT""""":"""T""f.ccccc......................',
+  '"T"""""::""""""f.c..........................',
+  '""""B"":""TT"""f.c..........................',
+  '"""""":"""TTT""f....P.......................',
+  '"T""":"""""T"""f............................',
+  '""""::""""""""Tf.....c......................',
+  '"""""":""""""TTf....cc......................',
+  '""TT""::"""""TTf............................',
+  'ffffffffffffffff............................',
+];
+const MW = ROWS[0].length, MH = ROWS.length;
+for (const r of ROWS) if (r.length !== MW) throw new Error('bad row length ' + r.length + ': ' + r);
+
+function makeMap(rows) {
+  const w = rows[0].length, h = rows.length, tiles = rows.map((r) => r.split(''));
+  const FL = '",.:_=+';
+  return {
+    w, h, tile: T, version: 0, pxW: w * T, pxH: h * T,
+    charAt(tx, ty) { return tx >= 0 && ty >= 0 && tx < w && ty < h ? tiles[ty][tx] : ''; },
+    floorChar(tx, ty) {
+      const c = this.charAt(tx, ty);
+      if (!c) return '';
+      if (FL.includes(c)) return c;
+      const cnt = {}; let best = '.', bn = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = this.charAt(tx + dx, ty + dy);
+        if (!n || !FL.includes(n)) continue;
+        cnt[n] = (cnt[n] || 0) + 1;
+        if (cnt[n] > bn) { bn = cnt[n]; best = n; }
+      }
+      return best;
+    },
+    setDoorOpen(tx, ty) { if (tiles[ty][tx] === 'D') { tiles[ty][tx] = '+'; this.version++; } },
+  };
+}
+const map = makeMap(ROWS);
+if (Q.get('door') === 'open') map.setDoorOpen(35, 7);
+
+// ---------------------------------------------------------------- scene objects
+const KIND = { K: 'crate', W: 'weapon', M: 'med', F: 'file', X: 'tool', S: 'safe', L: 'locker', B: 'body' };
+const items = (n) => ({ items: Array.from({ length: n }, (_, i) => ({ it: { id: 'x' + i }, x: 0, y: 0 })) });
+const containers = [];
+let ci = 0;
+for (let ty = 0; ty < MH; ty++) for (let tx = 0; tx < MW; tx++) {
+  const ch = map.charAt(tx, ty);
+  if (!KIND[ch]) continue;
+  const st = ci++ % 3;
+  containers.push({ id: 'm' + ci, kind: KIND[ch], x: tx * T + 16, y: ty * T + 16, tx, ty,
+    opened: st > 0, searched: st === 2, grid: items(st === 2 ? 0 : 3), hi: ci === 2 });
+}
+// catalogue: every kind × (closed, opened with loot, searched empty) — columns at x≈36.5..39 tiles
+const KINDS = ['crate', 'weapon', 'med', 'file', 'tool', 'safe', 'locker', 'body'];
+KINDS.forEach((k, r) => {
+  for (let s = 0; s < 3; s++) containers.push({ id: 'cat' + k + s, kind: k, x: 36.7 * T + s * 38, y: 16.65 * T + r * 34.5,
+    opened: s > 0, searched: s === 2, grid: items(s === 2 ? 0 : 2), hi: s === 0 && r === 2 });
+});
+
+const FACS = ['runner', 'stray', 'warden', 'rival', 'boss'];
+// [label, overrides]
+const VARIANTS = [
+  ['idle rifle',  { wclass: 'rifle', armorTier: 3, helmetTier: 3, packSize: 1 }],
+  ['walk smg',    { wclass: 'smg', armorTier: 2, helmetTier: 1, packSize: 0, moving: true }],
+  ['sprint sg',   { wclass: 'shotgun', armorTier: 0, helmetTier: 0, packSize: 2, moving: true, sprinting: true }],
+  ['sneak pistol',{ wclass: 'pistol', armorTier: 4, helmetTier: 4, packSize: 1, moving: true, sneaking: true }],
+  ['reload',      { wclass: 'rifle', armorTier: 3, helmetTier: 3, packSize: 2, reload: { t: 0.9, total: 2 } }],
+  ['heal dmr',    { wclass: 'dmr', armorTier: 2, helmetTier: 0, packSize: 0, heal: { t: 1, total: 3 } }],
+];
+const actors = [];
+FACS.forEach((f, r) => VARIANTS.forEach(([label, o], c) => {
+  const boss = f === 'boss';
+  actors.push(Object.assign({ id: f + c, faction: f, x: 23.7 * T + c * 44, y: 16.75 * T + r * 40, r: boss ? 13 : 12,
+    face: -0.35, aim: -0.35, vx: 90, vy: -33, moving: false, sprinting: false, sneaking: false,
+    weapons: [{ id: 'ar_kestrel' }, { id: 'pistol_hound' }], wi: 0, reload: null, heal: null, hurtT: 99 }, o,
+    boss ? { armorTier: 4, helmetTier: 4 } : {}, (f === 'warden' && c === 1) || (f === 'stray' && c === 4) ? { hurtT: 0.05 } : {}));
+}));
+// a small firefight vignette in the town
+const vign = [
+  { id: 'pl', faction: 'runner', x: 10.4 * T, y: 14.55 * T, face: -0.95, aim: -0.95, wclass: 'rifle', armorTier: 3, helmetTier: 3, packSize: 2 },
+  { id: 'w1', faction: 'warden', x: 22.5 * T, y: 9.6 * T, face: 2.5, aim: 2.45, wclass: 'rifle', armorTier: 3, helmetTier: 3, packSize: 1 },
+  { id: 'w2', faction: 'warden', x: 24.6 * T, y: 10.4 * T, face: 2.7, aim: 2.7, wclass: 'smg', armorTier: 2, helmetTier: 3, packSize: 0, moving: true, vx: -80, vy: 20 },
+  { id: 'bs', faction: 'boss', r: 13, x: 31.5 * T, y: 7.6 * T, face: 2.2, aim: 2.2, wclass: 'dmr', armorTier: 4, helmetTier: 4, packSize: 0 },
+  { id: 'rv', faction: 'rival', x: 7.4 * T, y: 11.5 * T, face: 0.1, aim: 0.1, wclass: 'smg', armorTier: 2, helmetTier: 1, packSize: 1, moving: true, sneaking: true, vx: 40, vy: 0 },
+  { id: 's1', faction: 'stray', x: 4.5 * T, y: 21.2 * T, face: -1.2, aim: -1.2, wclass: 'shotgun', armorTier: 0, helmetTier: 0, packSize: 1, moving: true, vx: 30, vy: -100 },
+  { id: 's2', faction: 'stray', x: 9.3 * T, y: 23.2 * T, face: -2.0, aim: -2.0, wclass: 'pistol', armorTier: 0, helmetTier: 1, packSize: 0 },
+  { id: 'xp', faction: 'runner', x: 33.9 * T, y: 23.6 * T, face: -1.6, aim: -1.6, wclass: 'smg', armorTier: 2, helmetTier: 1, packSize: 1 },
+];
+for (const v of vign) actors.push(Object.assign({ r: 12, vx: 0, vy: 0, moving: false, reload: null, heal: null, hurtT: 99, weapons: [{ id: 'ar_kestrel' }, null], wi: 0 }, v));
+const corpses = [
+  { id: 'dw', faction: 'warden', x: 17.2 * T, y: 13.4 * T, face: 0.4, armorTier: 3, helmetTier: 3, packSize: 1, deathT: 9 },
+  { id: 'ds', faction: 'stray', x: 6.5 * T, y: 18.2 * T, face: 2.1, armorTier: 0, helmetTier: 0, packSize: 0, deathT: 9 },
+  { id: 'dr', faction: 'rival', x: 27.5 * T, y: 15.4 * T, face: -2.6, armorTier: 2, helmetTier: 1, packSize: 2, deathT: 9 },
+];
+const IDS = ['pistol_hound', 'ar_kestrel', 'a556_fmj', 'a12_buck', 'vest_plate', 'helm_combat', 'bp_day', 'medkit', 'v_watch', 'j_bolts', 'key_vault', 'mystery'];
+const ground = IDS.map((id, i) => ({ id: 'g' + i, x: 23.6 * T + i * 23, y: 23.9 * T + (i % 2) * 10, it: { id } }));
+ground.push({ id: 'gx1', x: 18.2 * T, y: 13.9 * T, it: { id: 'smg_wasp' } }, { id: 'gx2', x: 28.4 * T, y: 15.7 * T, it: { id: 'a9_fmj' } });
+const switches = [{ id: 'sw1', x: 31.5 * T, y: 10 * T + 9, on: false }, { id: 'sw2', x: 37.5 * T, y: 10 * T + 9, on: true }];
+const extracts = [
+  { id: 'e1', x: 30 * T, y: 0, w: 3 * T, h: 3 * T, open: true },
+  { id: 'e2', x: 40 * T, y: 11 * T, w: 4 * T, h: 4 * T, open: false },
+  { id: 'e3', x: 32 * T, y: 22 * T, w: 4 * T, h: 3 * T, open: true, active: true },
+];
+
+// ---------------------------------------------------------------- camera
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const hud = document.getElementById('hud');
+const VIEWS = {
+  all: [MW * T / 2, MH * T / 2, 0], actors: [28 * T, 20 * T, 2.2], props: [37.8 * T, 20.8 * T, 2.6], town: [14 * T, 8 * T, 1.6],
+  road: [16 * T, 12.5 * T, 1.7], harbour: [30 * T, 5 * T, 1.4], park: [8 * T, 20 * T, 1.8], vault: [33 * T, 7 * T, 2.6],
+};
+const preset = VIEWS[Q.get('view')] || VIEWS.all;
+let camX = num('cx', preset[0]), camY = num('cy', preset[1]), zoom = num('zoom', preset[2]);
+let W = 0, H = 0, dpr = 1;
+function resize() {
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  W = Math.round(innerWidth * dpr); H = Math.round(innerHeight * dpr);
+  cv.width = W; cv.height = H;
+  if (!zoom) zoom = Math.min(innerWidth / (MW * T), innerHeight / (MH * T));
+  chunks.clear();
+}
+addEventListener('resize', resize);
+
+// static layer in chunk canvases at device resolution (like render.js will do)
+const CH = Math.max(2, Math.floor(num('chunk', 8)));
+const chunks = new Map();
+let paintMs = 0, chunkCount = 0;
+function chunkCanvas(cx, cy, S) {
+  const key = cx + ',' + cy;
+  let c = chunks.get(key);
+  if (c) return c;
+  const X0 = Math.floor(cx * CH * T * S), Y0 = Math.floor(cy * CH * T * S);
+  const X1 = Math.floor((cx + 1) * CH * T * S), Y1 = Math.floor((cy + 1) * CH * T * S);
+  const can = document.createElement('canvas');
+  can.width = Math.max(1, X1 - X0); can.height = Math.max(1, Y1 - Y0);
+  const g = can.getContext('2d');
+  g.setTransform(S, 0, 0, S, -X0, -Y0);
+  const t0 = performance.now();
+  // paint one extra tile around the chunk so fractional device edges are fully covered
+  paintTiles(g, map, cx * CH - 1, cy * CH - 1, CH + 2, CH + 2);
+  paintMs += performance.now() - t0; chunkCount++;
+  c = { can, X0, Y0 };
+  chunks.set(key, c);
+  return c;
+}
+
+// pan / zoom
+let drag = null;
+cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', (e) => { if (!drag) return; camX = drag.cx - (e.clientX - drag.x) / zoom; camY = drag.cy - (e.clientY - drag.y) / zoom; });
+cv.addEventListener('pointerup', () => { drag = null; });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.3, Math.min(6, zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); chunks.clear(); }, { passive: false });
+
+// ---------------------------------------------------------------- frame
+const tFix = Q.has('t') ? num('t', 0) : null;
+const fog = Q.get('fog') === '1', direct = Q.get('direct') === '1';
+function frame(now) {
+  const t = tFix != null ? tFix : now / 1000;
+  const S = zoom * dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#070b0b'; ctx.fillRect(0, 0, W, H);
+  const ox = Math.round(W / 2 - camX * S), oy = Math.round(H / 2 - camY * S);
+  const vx0 = -ox / S, vy0 = -oy / S, vx1 = (W - ox) / S, vy1 = (H - oy) / S;
+  if (direct) {
+    ctx.setTransform(S, 0, 0, S, ox, oy);
+    const tx0 = Math.max(0, Math.floor(vx0 / T)), ty0 = Math.max(0, Math.floor(vy0 / T));
+    paintTiles(ctx, map, tx0, ty0, Math.min(MW, Math.ceil(vx1 / T)) - tx0, Math.min(MH, Math.ceil(vy1 / T)) - ty0);
+  } else {
+    const cx0 = Math.max(0, Math.floor(vx0 / (CH * T))), cy0 = Math.max(0, Math.floor(vy0 / (CH * T)));
+    const cx1 = Math.min(Math.ceil(MW / CH) - 1, Math.floor(vx1 / (CH * T))), cy1 = Math.min(Math.ceil(MH / CH) - 1, Math.floor(vy1 / (CH * T)));
+    for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) {
+      const c = chunkCanvas(cx, cy, S);
+      ctx.drawImage(c.can, ox + c.X0, oy + c.Y0);
+    }
+  }
+  ctx.setTransform(S, 0, 0, S, ox, oy);
+  drawWater(ctx, vx0, vy0, vx1, vy1, t, map);
+  for (const e of extracts) drawExtract(ctx, e, t);
+  for (const c of containers) drawContainer(ctx, c, t, !!c.hi);
+  for (const s of switches) drawSwitch(ctx, s, t, s.on);
+  for (const g of ground) drawGroundItem(ctx, g, t);
+  for (const a of corpses) drawCorpse(ctx, a, t);
+  for (const a of actors) drawActor(ctx, a, t);
+  if (fog) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const p = actors.find((a) => a.id === 'pl');
+    const px = ox + p.x * S, py = oy + p.y * S;
+    const gr = ctx.createRadialGradient(px, py, 120 * S, px, py, 520 * S);
+    gr.addColorStop(0, 'rgba(10,18,18,0)'); gr.addColorStop(1, 'rgba(10,18,18,0.78)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(159,179,171,0.07)'; ctx.fillRect(0, 0, W, H);
+  }
+  if (Q.get('hud') !== '0') {
+    const txt = `FOGLINE art test  zoom ${zoom.toFixed(2)}  cam ${camX | 0},${camY | 0}  chunks ${chunkCount} (${(paintMs / Math.max(1, chunkCount)).toFixed(1)} ms/chunk of ${CH + 2}²)`
+      + (window.__seam ? `\nseam check: ${window.__seam.summary}` : '') + (window.__bench ? `\nbench: ${window.__bench.summary}` : '');
+    if (hud.textContent !== txt) hud.textContent = txt;
+  } else hud.style.display = 'none';
+  window.__frames = (window.__frames || 0) + 1;
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- seam check / bench
+function canvasOf(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// Chrome/Skia rasterises an anti-aliased path slightly differently when a clip cuts through its
+// bounds (measured: up to ~25/255 on edge pixels of the whole shape), so props that overhang a
+// chunk edge can never be bit-identical. "pixels" counts any channel diff > 2, "visible" counts
+// diffs > 48 — a missing or doubled overhang shows up there; AA noise does not.
+function diff(a, b) {
+  const A = a.getContext('2d').getImageData(0, 0, a.width, a.height).data, B = b.getContext('2d').getImageData(0, 0, b.width, b.height).data;
+  let n = 0, vis = 0, mx = 0;
+  for (let i = 0; i < A.length; i += 4) {
+    const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]), Math.abs(A[i + 3] - B[i + 3]));
+    if (d > mx) mx = d;
+    if (d > 2) n++;
+    if (d > 48) vis++;
+  }
+  return { pixels: n, visible: vis, max: mx };
+}
+function seamCheck() {
+  const out = {};
+  for (const S of [1, 2]) {
+    const w = MW * T * S, h = MH * T * S;
+    const full = canvasOf(w, h), fg = full.getContext('2d');
+    fg.setTransform(S, 0, 0, S, 0, 0); paintTiles(fg, map, 0, 0, MW, MH);
+    // (a) odd-sized chunk canvases composited
+    const comp = canvasOf(w, h), cg = comp.getContext('2d');
+    for (const [cw, chh] of [[7, 5]]) {
+      for (let y = 0; y < MH; y += chh) for (let x = 0; x < MW; x += cw) {
+        const c = canvasOf(cw * T * S, chh * T * S), g = c.getContext('2d');
+        g.setTransform(S, 0, 0, S, -x * T * S, -y * T * S);
+        paintTiles(g, map, x, y, cw, chh);
+        cg.drawImage(c, x * T * S, y * T * S);
+      }
+    }
+    // (b) many calls into one canvas (3×4 chunks)
+    const seq = canvasOf(w, h), sg = seq.getContext('2d');
+    sg.setTransform(S, 0, 0, S, 0, 0);
+    for (let y = 0; y < MH; y += 4) for (let x = 0; x < MW; x += 3) paintTiles(sg, map, x, y, 3, 4);
+    out['S' + S] = { chunkCanvases: diff(full, comp), sameCanvas: diff(full, seq) };
+  }
+  const vals = Object.values(out);
+  const exact = vals.every((o) => !o.chunkCanvases.pixels && !o.sameCanvas.pixels);
+  out.ok = vals.every((o) => !o.chunkCanvases.visible && !o.sameCanvas.visible);
+  out.summary = (exact ? 'identical ' : out.ok ? 'OK (AA noise only) ' : 'VISIBLE SEAMS ') + JSON.stringify(Object.fromEntries(Object.entries(out).filter(([k]) => k[0] === 'S')));
+  return out;
+}
+/** Debug helper: tiles whose pixels differ between a whole-map paint and a chunked paint. */
+window.__seamTiles = (S = 1, cw = 7, chh = 5, thr = 6) => {
+  const w = MW * T * S, h = MH * T * S;
+  const full = canvasOf(w, h), fg = full.getContext('2d');
+  fg.setTransform(S, 0, 0, S, 0, 0); paintTiles(fg, map, 0, 0, MW, MH);
+  const comp = canvasOf(w, h), cg = comp.getContext('2d');
+  for (let y = 0; y < MH; y += chh) for (let x = 0; x < MW; x += cw) {
+    const c = canvasOf(cw * T * S, chh * T * S), g = c.getContext('2d');
+    g.setTransform(S, 0, 0, S, -x * T * S, -y * T * S); paintTiles(g, map, x, y, cw, chh); cg.drawImage(c, x * T * S, y * T * S);
+  }
+  const A = fg.getImageData(0, 0, w, h).data, B = cg.getImageData(0, 0, w, h).data, tiles = {};
+  for (let i = 0; i < A.length; i += 4) {
+    if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]), Math.abs(A[i + 3] - B[i + 3])) <= thr) continue;
+    const p = i / 4, px = p % w, py = (p / w) | 0, k = ((px / S / T) | 0) + ',' + ((py / S / T) | 0) + ' ' + map.charAt((px / S / T) | 0, (py / S / T) | 0);
+    tiles[k] = (tiles[k] || 0) + 1;
+  }
+  return tiles;
+};
+function bench() {
+  const r = {};
+  for (const S of [1, 2]) {
+    const c = canvasOf(16 * T * S, 16 * T * S), g = c.getContext('2d');
+    let t0 = performance.now(), n = 0;
+    for (let y = 0; y < MH; y += 16) for (let x = 0; x < MW; x += 16) { g.setTransform(S, 0, 0, S, -x * T * S, -y * T * S); paintTiles(g, map, x, y, 16, 16); n++; }
+    r['S' + S] = +((performance.now() - t0) / n).toFixed(2);
+  }
+  const ac = canvasOf(400, 400).getContext('2d');
+  let t0 = performance.now();
+  for (let i = 0; i < 2000; i++) drawActor(ac, actors[i % actors.length], i * 0.016);
+  r.actorUs = +((performance.now() - t0) / 2000 * 1000).toFixed(1);
+  r.summary = `16×16 chunk ${r.S1} ms @1x, ${r.S2} ms @2x · drawActor ${r.actorUs} µs`;
+  return r;
+}
+
+resize();
+if (Q.get('check') === '1') { try { window.__seam = seamCheck(); } catch (e) { window.__seam = { ok: false, summary: 'error ' + e.message }; } }
+if (Q.get('bench') === '1') { try { window.__bench = bench(); } catch (e) { window.__bench = { summary: 'error ' + e.message }; } }
+requestAnimationFrame(frame);
+window.__art = { map, actors, containers, corpses, ground, switches, extracts };
+</script>
+</body>
+</html>

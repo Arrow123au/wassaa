@@ -5,7 +5,7 @@
 // (1 + 1/1024) as tie-breaker (paths stay within 0.1% of optimal, far fewer expansions in open areas).
 // The open list is a binary heap over typed arrays with lazy deletion; per-node arrays are stamped with a
 // query generation so nothing is cleared between queries. walkable() results are memoised per query.
-// smoothPath()/lineWalkable(): greedy string pulling validated by sampling a circle's bounding box.
+// smoothPath()/lineWalkable(): greedy string pulling validated by an exact swept bounding-box test.
 
 const SQRT2 = Math.SQRT2;
 const DIAG_EXTRA = SQRT2 - 1;
@@ -26,6 +26,7 @@ let gen = 0;
 // per-query state (module level to keep the hot loop free of closures)
 let GRID = null, GW = 0, GH = 0, GTX = 0, GTY = 0;
 let SNAP = -1; // packed result of snap()
+let PUSHED = 0;
 
 /** Stats of the last findPath call (for tools/debug): expanded nodes, heap pushes, result. */
 export const pathStats = { expanded: 0, pushed: 0, found: false, cutoff: false };
@@ -56,7 +57,11 @@ function growHeap() {
   const ni = new Int32Array(HI.length * 2); ni.set(HI); HI = ni;
 }
 
-function hpush(f, node) {
+/** Push `node` with f = GS[node] + heuristic. Integer arguments only (no double boxing when not inlined). */
+function hpush(node, x, y) {
+  let dx = x - GTX; if (dx < 0) dx = -dx;
+  let dy = y - GTY; if (dy < 0) dy = -dy;
+  const f = GS[node] + (dx > dy ? dx + DIAG_EXTRA * dy : dy + DIAG_EXTRA * dx) * HWEIGHT;
   if (HN >= HF.length) growHeap();
   let k = HN++;
   while (k > 0) {
@@ -67,6 +72,7 @@ function hpush(f, node) {
     k = p;
   }
   HF[k] = f; HI[k] = node;
+  PUSHED++;
 }
 
 function hpop() {
@@ -100,21 +106,16 @@ function walk(x, y) {
 
 /** Plain bounds-checked walkability (no memo). */
 function walkRaw(grid, x, y) {
-  return x >= 0 && y >= 0 && x < grid.w && y < grid.h && !!grid.walkable(x, y);
+  return x >= 0 && y >= 0 && x < Math.floor(grid.w) && y < Math.floor(grid.h) && !!grid.walkable(x, y);
 }
 
-function heur(x, y) {
-  let dx = x - GTX; if (dx < 0) dx = -dx;
-  let dy = y - GTY; if (dy < 0) dy = -dy;
-  return (dx > dy ? dx + DIAG_EXTRA * dy : dy + DIAG_EXTRA * dx) * HWEIGHT;
-}
-
-function relax(node, x, y, g, from) {
+/** Relax the edge from -> node (tile x,y); diag = 1 for a diagonal step. */
+function relax(node, x, y, from, diag) {
   if (CLOSED[node] === gen) return;
+  const g = GS[from] + (diag ? SQRT2 : 1);
   if (OPEN[node] === gen && g >= GS[node]) return;
   OPEN[node] = gen; GS[node] = g; PAR[node] = from;
-  hpush(g + heur(x, y), node);
-  pathStats.pushed++;
+  hpush(node, x, y);
 }
 
 /**
@@ -123,7 +124,7 @@ function relax(node, x, y, g, from) {
  */
 function snap(grid, tx, ty, maxR) {
   SNAP = -1;
-  const w = grid.w, h = grid.h;
+  const w = Math.floor(grid.w);
   if (walkRaw(grid, tx, ty)) { SNAP = ty * w + tx; return; }
   let bestD = Infinity;
   for (let r = 1; r <= maxR; r++) {
@@ -161,8 +162,8 @@ export function nearestWalkable(grid, tx, ty, maxR = 3) {
     const r = Math.max(0, Math.min(256, Math.floor(+maxR) || 0));
     snap(grid, tx, ty, r);
     if (SNAP < 0) return null;
-    const x = SNAP % grid.w;
-    return [x, (SNAP - x) / grid.w];
+    const w = Math.floor(grid.w), x = SNAP % w;
+    return [x, (SNAP - x) / w];
   } catch (e) {
     return null;
   }
@@ -223,10 +224,11 @@ function astar(grid, sx, sy, gx, gy, opts) {
   nextGen();
   HN = 0;
 
+  PUSHED = 0;
   {
     const x = start % W, y = (start - x) / W;
     OPEN[start] = gen; GS[start] = 0; PAR[start] = -1;
-    hpush(heur(x, y), start);
+    hpush(start, x, y);
   }
   let expanded = 0;
   let found = false;
@@ -237,19 +239,18 @@ function astar(grid, sx, sy, gx, gy, opts) {
     if (cur === goal) { found = true; break; }
     if (++expanded > maxNodes) { pathStats.cutoff = true; break; }
     const cx = cur % W, cy = (cur - cx) / W;
-    const g = GS[cur];
     const wE = walk(cx + 1, cy), wW = walk(cx - 1, cy), wS = walk(cx, cy + 1), wN = walk(cx, cy - 1);
-    if (wE) relax(cur + 1, cx + 1, cy, g + 1, cur);
-    if (wW) relax(cur - 1, cx - 1, cy, g + 1, cur);
-    if (wS) relax(cur + W, cx, cy + 1, g + 1, cur);
-    if (wN) relax(cur - W, cx, cy - 1, g + 1, cur);
-    const gd = g + SQRT2;
-    if (wE && wS && walk(cx + 1, cy + 1)) relax(cur + W + 1, cx + 1, cy + 1, gd, cur);
-    if (wE && wN && walk(cx + 1, cy - 1)) relax(cur - W + 1, cx + 1, cy - 1, gd, cur);
-    if (wW && wS && walk(cx - 1, cy + 1)) relax(cur + W - 1, cx - 1, cy + 1, gd, cur);
-    if (wW && wN && walk(cx - 1, cy - 1)) relax(cur - W - 1, cx - 1, cy - 1, gd, cur);
+    if (wE) relax(cur + 1, cx + 1, cy, cur, 0);
+    if (wW) relax(cur - 1, cx - 1, cy, cur, 0);
+    if (wS) relax(cur + W, cx, cy + 1, cur, 0);
+    if (wN) relax(cur - W, cx, cy - 1, cur, 0);
+    if (wE && wS && walk(cx + 1, cy + 1)) relax(cur + W + 1, cx + 1, cy + 1, cur, 1);
+    if (wE && wN && walk(cx + 1, cy - 1)) relax(cur - W + 1, cx + 1, cy - 1, cur, 1);
+    if (wW && wS && walk(cx - 1, cy + 1)) relax(cur + W - 1, cx - 1, cy + 1, cur, 1);
+    if (wW && wN && walk(cx - 1, cy - 1)) relax(cur - W - 1, cx - 1, cy - 1, cur, 1);
   }
   pathStats.expanded = expanded;
+  pathStats.pushed = PUSHED;
   if (!found) return null;
   pathStats.found = true;
 
@@ -272,9 +273,10 @@ function astar(grid, sx, sy, gx, gy, opts) {
 }
 
 /**
- * True when a circle of `radius` can travel the straight segment (x0,y0)→(x1,y1): the segment is sampled
- * every <= tile/4 px and every tile under the circle's bounding box (its footprint corners) must be walkable.
- * Conservative near convex corners. Out-of-grid tiles count as blocked.
+ * True when a circle of `radius` can travel the straight segment (x0,y0)→(x1,y1): every tile touched by
+ * the circle's bounding box at any point of the segment must be walkable (exact swept-box test, walked
+ * column by column, so thin radii cannot slip through tile corners). Conservative near convex corners.
+ * Out-of-grid tiles count as blocked.
  * @param {{w:number,h:number,walkable:(tx:number,ty:number)=>boolean}} grid
  * @param {number} x0 world px
  * @param {number} y0 world px
@@ -288,25 +290,24 @@ export function lineWalkable(grid, x0, y0, x1, y1, radius = 0, tile = 32) {
   try {
     if (!validGrid(grid)) return false;
     if (!(tile > 0)) tile = 32;
-    const dx = x1 - x0, dy = y1 - y0;
-    const len = Math.sqrt(dx * dx + dy * dy);
-    if (!Number.isFinite(len) || !Number.isFinite(x0) || !Number.isFinite(y0)) return false;
+    if (!(Number.isFinite(x0) && Number.isFinite(y0) && Number.isFinite(x1) && Number.isFinite(y1))) return false;
     const r = radius > 1e-6 ? radius - 1e-6 : 0; // a circle that only touches a tile edge is fine
-    const steps = Math.max(1, Math.ceil(len / (tile / 4)));
-    const inv = 1 / tile;
-    let px0 = 1e9, px1 = -1e9, py0 = 1e9, py1 = -1e9; // last checked tile box
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const x = x0 + dx * t, y = y0 + dy * t;
-      const tx0 = Math.floor((x - r) * inv), tx1 = Math.floor((x + r) * inv);
-      const ty0 = Math.floor((y - r) * inv), ty1 = Math.floor((y + r) * inv);
-      if (tx0 === px0 && tx1 === px1 && ty0 === py0 && ty1 === py1) continue;
-      for (let ty = ty0; ty <= ty1; ty++) {
-        for (let tx = tx0; tx <= tx1; tx++) {
-          if (!walkRaw(grid, tx, ty)) return false;
-        }
-      }
-      px0 = tx0; px1 = tx1; py0 = ty0; py1 = ty1;
+    const W = Math.floor(grid.w), H = Math.floor(grid.h);
+    let ax = x0, ay = y0, bx = x1, by = y1; // walk left to right
+    if (bx < ax) { ax = x1; ay = y1; bx = x0; by = y0; }
+    const dx = bx - ax, dy = by - ay;
+    const cx0 = Math.floor((ax - r) / tile), cx1 = Math.floor((bx + r) / tile);
+    if (cx0 < 0 || cx1 >= W) return false;
+    for (let tx = cx0; tx <= cx1; tx++) {
+      // the part of the segment whose box [x-r, x+r] overlaps column tx, and the rows its boxes cover
+      let lo = tx * tile - r, hi = (tx + 1) * tile + r;
+      if (lo < ax) lo = ax;
+      if (hi > bx) hi = bx;
+      let ya = ay, yb = by;
+      if (dx > 0) { ya = ay + dy * ((lo - ax) / dx); yb = ay + dy * ((hi - ax) / dx); }
+      const ty0 = Math.floor(((ya < yb ? ya : yb) - r) / tile), ty1 = Math.floor(((ya < yb ? yb : ya) + r) / tile);
+      if (ty0 < 0 || ty1 >= H) return false;
+      for (let ty = ty0; ty <= ty1; ty++) if (!grid.walkable(tx, ty)) return false;
     }
     return true;
   } catch (e) {

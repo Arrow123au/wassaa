@@ -2,7 +2,8 @@
 // Usage: node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"|"desktop"|"iPhone 13"|...]
 //          [--wait=ms] [--eval="js expression run before the shot"] [--scale=1] [--logs]
 // Prints console errors/page errors to stdout; exit code 2 if any page error occurred.
-import { chromium, devices } from 'playwright';
+import { createRequire } from 'node:module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright'); // global install: ESM import ignores NODE_PATH
 
 const args = process.argv.slice(2);
 const pos = args.filter((a) => !a.startsWith('--'));

@@ -1,0 +1,782 @@
+// End-to-end test for js/core/input.js (input agent) on tools/inputtest.html.
+// Real multi-touch via CDP Input.dispatchTouchEvent on an emulated 844x390 phone, portrait 390x844 layout,
+// desktop keyboard + mouse, a mocked standard gamepad, and layout sweeps (sizes x scales x handedness).
+// Pre-installed Playwright Chromium; never runs `playwright install`.
+// Usage: node tests/input.e2e.mjs [--port=8778] [--shots] [--keep]   (prints PASS/FAIL per check; exit 1 on failure)
+//   --shots  also writes .shots/input-landscape.png, input-portrait.png, input-active.png (+ extras)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require('playwright'); } catch (e) { pw = await import('playwright'); }
+const { chromium } = pw;
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => {
+  const i = a.indexOf('=');
+  return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)];
+}));
+const PORT = Number(opt.port || 8778);
+const BASE = `http://localhost:${PORT}/tools/inputtest.html`;
+const SHOTS = path.join(ROOT, '.shots');
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+
+// ------------------------------------------------------------------ result bookkeeping
+let fails = 0, passes = 0;
+function check(name, ok, detail) {
+  if (ok) passes++; else fails++;
+  console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail !== undefined && detail !== '' ? '  [' + detail + ']' : ''));
+  return !!ok;
+}
+const near = (a, b, eps = 0.06) => Math.abs(a - b) <= eps;
+const r2 = (v) => Math.round(v * 100) / 100;
+
+// ------------------------------------------------------------------ server
+async function up(url) { try { const r = await fetch(url); return r.ok; } catch (e) { return false; } }
+let server = null;
+if (!(await up(BASE))) {
+  server = spawn(process.execPath, [path.join(ROOT, 'tools/serve.mjs'), String(PORT)], { cwd: ROOT, stdio: 'ignore' });
+  for (let i = 0; i < 50 && !(await up(BASE)); i++) await new Promise((r) => setTimeout(r, 100));
+}
+const browser = await chromium.launch();
+const pageErrors = [];
+
+async function open(ctxOpts, query = '') {
+  const ctx = await browser.newContext({ deviceScaleFactor: 1, ...ctxOpts });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => pageErrors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') pageErrors.push('console: ' + m.text()); });
+  await page.goto(BASE + query, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__tt && window.__tt.ready);
+  await frames(page, 3);
+  return { ctx, page };
+}
+function frames(page, n = 2) {
+  return page.evaluate((k) => new Promise((res) => { let i = 0; const f = () => (++i >= k ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); }), n);
+}
+const st = (page) => page.evaluate(() => JSON.parse(JSON.stringify(__tt.Input.state)));
+const tt = (page, expr) => page.evaluate(expr);
+
+/** CDP multi-touch: touchStart adds points, touchMove moves, touchEnd([p]) lifts p, touchEnd([]) lifts all. */
+function touchpad(cdp) {
+  const pts = new Map();
+  const list = () => [...pts.values()].map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 2, radiusY: 2, force: 1 }));
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  return {
+    async down(id, x, y) { pts.set(id, { id, x, y }); await send('touchStart', list()); },
+    async move(id, x, y) { const p = pts.get(id); p.x = x; p.y = y; await send('touchMove', list()); },
+    async glide(id, x, y, steps = 5) {
+      const p = pts.get(id), x0 = p.x, y0 = p.y;
+      for (let i = 1; i <= steps; i++) { p.x = x0 + (x - x0) * i / steps; p.y = y0 + (y - y0) * i / steps; await send('touchMove', list()); }
+    },
+    async up(id) { const p = pts.get(id); pts.delete(id); await send('touchEnd', [{ x: p.x, y: p.y, id: p.id }]); },
+    async upAll() { pts.clear(); await send('touchEnd', []); },
+    async cancel() { pts.clear(); await send('touchCancel', []); },
+  };
+}
+
+/** Layout sanity: visible buttons on-screen, pairwise apart, hints on-screen, clear of the HUD regions (landscape). */
+async function layoutProblems(page, hudRegions) {
+  return page.evaluate((hudRegions) => {
+    const L = __tt.Input.getLayout();
+    const W = L.w, H = L.h, out = [];
+    const B = Object.entries(L.buttons).filter(([, b]) => b.visible);
+    for (const [k, b] of B) {
+      if (b.x - b.r < -0.5 || b.y - b.r < -0.5 || b.x + b.r > W + 0.5 || b.y + b.r > H + 0.5) out.push(k + ' off-screen');
+      if (b.hitR * 2 < 44) out.push(k + ' hit < 44');
+    }
+    for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+      const [ka, a] = B[i], [kb, b] = B[j];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < a.r + b.r + 4) out.push(ka + '/' + kb + ' overlap (gap ' + (d - a.r - b.r).toFixed(1) + ')');
+    }
+    for (const k of ['move', 'aim']) {
+      const h = L.hints[k];
+      if (h.x - h.r < 0 || h.y - h.r < 0 || h.x + h.r > W || h.y + h.r > H) out.push(k + ' hint off-screen');
+    }
+    if (hudRegions && !L.portrait) {
+      const pz = L.buttons.pause;
+      const regs = [['top-centre', W / 2 - 150, 0, 300, 70], ['top-left', pz.x + pz.r + 8, 0, 230, 80], ['bottom-centre', W / 2 - 140, H - 64, 280, 64]];
+      for (const [k, b] of B) {
+        for (const [rn, rx, ry, rw, rh] of regs) {
+          const cx = Math.max(rx, Math.min(b.x, rx + rw)), cy = Math.max(ry, Math.min(b.y, ry + rh));
+          if (Math.hypot(b.x - cx, b.y - cy) < b.r + 2) out.push(k + ' in HUD ' + rn);
+        }
+      }
+      // the idle hints are faint visuals; they still keep out of the HUD strips
+      for (const k of ['move', 'aim']) {
+        const h = L.hints[k];
+        for (const [rn, rx, ry, rw, rh] of regs) {
+          const cx = Math.max(rx, Math.min(h.x, rx + rw)), cy = Math.max(ry, Math.min(h.y, ry + rh));
+          if (Math.hypot(h.x - cx, h.y - cy) < h.r) out.push(k + ' hint in HUD ' + rn);
+        }
+      }
+    }
+    return out;
+  }, hudRegions);
+}
+
+/** DOM rects of the visible buttons (client px) agree with getLayout(). */
+async function domMatchesLayout(page) {
+  return page.evaluate(() => {
+    const L = __tt.Input.getLayout(), rects = __tt.buttonRects(), bad = [];
+    for (const [k, r] of Object.entries(rects)) {
+      const b = L.buttons[k];
+      if (Math.abs(r.x + r.w / 2 - b.x) > 1.5 || Math.abs(r.y + r.h / 2 - b.y) > 1.5 || Math.abs(r.w - b.size) > 1.5) bad.push(k);
+    }
+    return bad;
+  });
+}
+
+const btnCentre = (page, a) => page.evaluate((a) => { const b = __tt.Input.getLayout().buttons[a]; return { x: b.x, y: b.y, r: b.r }; }, a);
+
+try {
+  // =================================================================== landscape phone 844x390
+  {
+    const { ctx, page } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA });
+    const cdp = await ctx.newCDPSession(page);
+    const tp = touchpad(cdp);
+    console.log('--- landscape phone 844x390 (touch)');
+
+    const init = await tt(page, () => ({
+      layers: document.querySelectorAll('.tc-layer').length,
+      cls: document.querySelector('.tc-layer').className,
+      coarse: matchMedia('(pointer: coarse)').matches, touch: __tt.Input.state.touch,
+      sameState: __tt.Input.state === __tt.Input.state,
+      interactHidden: document.querySelector('.tc-btn-interact').classList.contains('is-hide'),
+    }));
+    check('init is idempotent (one .tc-layer after two init calls)', init.layers === 1, init.layers);
+    check('coarse pointer starts in touch mode (state.touch + is-touch + is-show)', init.touch && /is-touch/.test(init.cls) && /is-show/.test(init.cls), init.cls + ' coarse=' + init.coarse);
+    check('interact hidden until setButton visible:true', init.interactHidden);
+
+    await page.evaluate(() => __tt.Input.setButton('interact', { visible: true, label: '調べる' }));
+    await frames(page);
+    const lp = await layoutProblems(page, true);
+    check('landscape layout: on-screen, no overlaps, HUD regions clear', lp.length === 0, lp.join('; '));
+    const dm = await domMatchesLayout(page);
+    check('DOM button rects match getLayout()', dm.length === 0, dm.join(','));
+
+    // ---- move stick deflection
+    await tt(page, () => __tt.reset());
+    await tp.down(1, 150, 280);
+    await frames(page);
+    let s = await st(page);
+    check('move: touch-down does not snap (move = 0)', s.moveMag === 0, s.moveMag);
+    await tp.glide(1, 190, 280);
+    await frames(page);
+    s = await st(page);
+    check('move: 40px right -> x≈0.77, y≈0', near(s.move.x, 40 / 52) && near(s.move.y, 0) && near(s.moveMag, 40 / 52), r2(s.move.x) + ',' + r2(s.move.y));
+    const knob = await tt(page, () => document.querySelector('.tc-stick-move .tc-knob').style.transform);
+    check('move: knob follows via translate3d', /translate3d\(40px, 0px/.test(knob) || /translate3d\(40px,0px/.test(knob), knob);
+    await tp.glide(1, 154, 280);
+    await frames(page);
+    s = await st(page);
+    check('move: inside the 10% dead zone (4px of 52) -> 0', s.moveMag === 0, r2(s.moveMag));
+    await tp.glide(1, 160, 280);
+    await frames(page);
+    s = await st(page);
+    check('move: small deflection 10px -> |m|≈0.19 (< 0.45 sneak band)', near(s.moveMag, 10 / 52, 0.03) && s.moveMag < 0.45, r2(s.moveMag));
+    const sneakCls = await tt(page, () => document.querySelector('.tc-stick-move').classList.contains('m-sneak'));
+    check('move: knob shows sneak gait below 0.45', sneakCls);
+    await tp.glide(1, 150, 200, 8);
+    await frames(page);
+    s = await st(page);
+    check('move: 80px up -> clamped magnitude 1, y = -1', near(s.move.y, -1, 0.02) && near(s.moveMag, 1, 0.01), r2(s.move.y));
+    await tp.up(1);
+    await frames(page);
+    s = await st(page);
+    check('move: release -> zero', s.moveMag === 0 && s.move.x === 0 && s.move.y === 0);
+    const hidden = await tt(page, () => !document.querySelector('.tc-stick-move').classList.contains('is-on'));
+    check('move: stick hidden after release', hidden);
+
+    // ---- drag-follow: finger far beyond radius + 20 drags the base
+    await tp.down(1, 150, 250);
+    await tp.glide(1, 320, 250, 10);
+    await frames(page);
+    let base = await tt(page, () => document.querySelector('.tc-stick-move').style.transform);
+    await tp.glide(1, 150, 250, 10);
+    await frames(page);
+    s = await st(page);
+    check('move: drag-follow (base moved right; coming back reverses at once)', /translate3d\((2[0-9]{2})px/.test(base) && s.move.x < -0.9, base + ' x=' + r2(s.move.x));
+    await tp.up(1);
+
+    // ---- auto-sprint
+    await tp.down(1, 150, 280);
+    await tp.glide(1, 200, 280);
+    await page.waitForTimeout(120);
+    s = await st(page);
+    const early = s.sprint;
+    await page.waitForTimeout(300);
+    await frames(page);
+    s = await st(page);
+    const chev = await tt(page, () => document.querySelector('.tc-stick-move').classList.contains('m-sprint'));
+    check('auto-sprint: >0.85 held 250ms -> sprint (not before)', !early && s.sprint && chev, 'early=' + early + ' later=' + s.sprint + ' chevron=' + chev);
+    await page.evaluate(() => __tt.Input.cancelSprint());
+    await frames(page, 3);
+    s = await st(page);
+    check('cancelSprint(): sprint off while still pushed', !s.sprint);
+    await page.waitForTimeout(350);
+    s = await st(page);
+    check('cancelSprint(): stays off until re-pushed', !s.sprint);
+    await tp.glide(1, 175, 280);
+    await frames(page, 2);
+    await tp.glide(1, 200, 280);
+    await page.waitForTimeout(400);
+    s = await st(page);
+    check('cancelSprint(): re-push re-arms auto-sprint', s.sprint);
+    await tp.up(1);
+    await frames(page);
+    s = await st(page);
+    check('auto-sprint: release ends sprint', !s.sprint);
+
+    // ---- sprint lock (drag straight up past the base into the chevron)
+    await tp.down(1, 150, 300);
+    await tp.glide(1, 150, 212, 10);
+    await frames(page);
+    const locked = await tt(page, () => document.querySelector('.tc-stick-move').classList.contains('is-lock'));
+    await tp.glide(1, 150, 270, 6);
+    await page.waitForTimeout(80);
+    s = await st(page);
+    check('sprint lock: chevron target locks; sprint stays on at reduced deflection', locked && s.sprint && s.moveMag < 0.85, 'locked=' + locked + ' m=' + r2(s.moveMag));
+    await tp.up(1);
+    await frames(page);
+    s = await st(page);
+    check('sprint lock: released with the stick', !s.sprint);
+
+    // ---- aim stick + fire ring + fireEdge + linger
+    await tt(page, () => __tt.reset());
+    await tp.down(2, 700, 320);
+    await tp.glide(2, 700, 300);
+    await frames(page);
+    s = await st(page);
+    check('aim: 20px up -> aimActive, aim≈(0,-1), no fire inside ring', s.aimActive && near(s.aim.y, -20 / 52) && !s.fire, 'mag=' + r2(s.aimMag));
+    await tp.glide(2, 700, 275);
+    await frames(page, 3);
+    s = await st(page);
+    const red = await tt(page, () => document.querySelector('.tc-stick-aim').classList.contains('is-fire'));
+    check('aim: beyond the 0.62 fire ring -> fire + red ring', s.fire && s.aimMag > 0.62 && red, 'mag=' + r2(s.aimMag) + ' red=' + red);
+    await tp.glide(2, 735, 285, 4);   // rotate while firing (still beyond the ring)
+    await frames(page, 3);
+    await tp.glide(2, 700, 305, 4);   // back inside the ring
+    await frames(page);
+    s = await st(page);
+    check('aim: back inside the ring -> fire off, still aiming', !s.fire && s.aimActive);
+    let e = await tt(page, () => __tt.edgeCount);
+    check('fireEdge: exactly one edge for one continuous trigger pull', e === 1, e);
+    await tp.glide(2, 700, 270, 3);
+    await frames(page, 3);
+    e = await tt(page, () => __tt.edgeCount);
+    check('fireEdge: a second pull -> second edge', e === 2, e);
+    await tp.up(2);
+    await frames(page, 1);
+    s = await st(page);
+    check('aim linger: after release aimActive stays (fire off) with the last vector', s.aimActive && !s.fire && s.aim.y < -0.5, JSON.stringify(s.aim));
+    await page.waitForTimeout(320);
+    s = await st(page);
+    check('aim linger: ends after ~200ms', !s.aimActive);
+
+    // ---- two simultaneous touches
+    await tt(page, () => __tt.reset());
+    await tp.down(1, 150, 280);
+    await tp.down(2, 700, 320);
+    await tp.glide(1, 190, 280);
+    await tp.glide(2, 700, 270);
+    await frames(page, 3);
+    s = await st(page);
+    check('two fingers: move and aim+fire at the same time', s.move.x > 0.7 && s.fire && s.aimActive && s.aim.y < -0.9, 'move.x=' + r2(s.move.x) + ' fire=' + s.fire);
+    // third finger on a button while both sticks are held
+    const rl = await btnCentre(page, 'reload');
+    await tp.down(3, rl.x, rl.y);
+    await frames(page, 2);
+    await tp.up(3);
+    await frames(page, 2);
+    s = await st(page);
+    const logged = await tt(page, () => __tt.counts.reload || 0);
+    check('three fingers: button press while both sticks stay active', logged === 1 && s.move.x > 0.7 && s.fire, 'reload×' + logged);
+    await tp.up(2);
+    await frames(page);
+    s = await st(page);
+    check('two fingers: lifting the aim finger keeps the move finger', s.move.x > 0.7 && !s.fire);
+    await tp.upAll();
+    await frames(page);
+
+    // ---- tap-shot
+    await page.waitForTimeout(260);
+    await tt(page, () => __tt.reset());
+    await tp.down(2, 720, 330);
+    await tp.up(2);
+    await frames(page, 3);
+    let tap = await tt(page, () => ({ n: __tt.counts.tapshot || 0, fire: __tt.fireFrames, aim: __tt.aimFrames }));
+    check('tap-shot: quick tap in the aim zone -> pressed("tapshot") once, no fire', tap.n === 1 && tap.fire === 0, JSON.stringify(tap));
+    await tt(page, () => __tt.reset());
+    await tp.down(2, 720, 330);
+    await tp.move(2, 726, 333);
+    await tp.up(2);
+    await frames(page, 3);
+    tap = await tt(page, () => ({ n: __tt.counts.tapshot || 0, fire: __tt.fireFrames }));
+    check('tap-shot: small wobble (<12px) still a tap', tap.n === 1 && tap.fire === 0, JSON.stringify(tap));
+    await tt(page, () => __tt.reset());
+    await tp.down(2, 720, 330);
+    await page.waitForTimeout(300);
+    await tp.up(2);
+    await frames(page, 3);
+    tap = await tt(page, () => __tt.counts.tapshot || 0);
+    check('tap-shot: a long press is not a tap', tap === 0, tap);
+    await tt(page, () => __tt.reset());
+    await tp.down(2, 720, 330);
+    await tp.glide(2, 720, 305, 2);
+    await tp.up(2);
+    await frames(page, 3);
+    tap = await tt(page, () => __tt.counts.tapshot || 0);
+    check('tap-shot: a quick 25px flick is not a tap', tap === 0, tap);
+    await page.waitForTimeout(260);
+
+    // ---- button press consumed once
+    await tt(page, () => { __tt.reset(); __tt.autoConsume = false; });
+    await tp.down(4, rl.x + 10, rl.y + 8);   // inside the enlarged hit area
+    await frames(page, 2);
+    await tp.up(4);
+    await frames(page, 2);
+    const once = await tt(page, () => [__tt.Input.pressed('reload'), __tt.Input.pressed('reload'), __tt.Input.pressed('swap')]);
+    check('button: pressed("reload") true once, then false (consumed)', once[0] === true && once[1] === false && once[2] === false, JSON.stringify(once));
+    await tt(page, () => { __tt.autoConsume = true; __tt.reset(); });
+    const sw = await btnCentre(page, 'swap');
+    await tp.down(4, sw.x, sw.y);
+    await frames(page, 4);
+    const downCls = await tt(page, () => document.querySelector('.tc-btn-swap').classList.contains('is-down'));
+    await tp.up(4);
+    await frames(page, 4);
+    const swn = await tt(page, () => __tt.counts.swap || 0);
+    check('button: held press shows is-down and logs exactly one swap', downCls && swn === 1, 'down=' + downCls + ' swap×' + swn);
+
+    // ---- interact contextual + disabled button
+    const it = await btnCentre(page, 'interact');
+    await page.evaluate(() => __tt.Input.setButton('interact', { visible: false }));
+    await tt(page, () => __tt.reset());
+    await tp.down(5, it.x, it.y); await tp.up(5);
+    await frames(page, 3);
+    let ic = await tt(page, () => ({ i: __tt.counts.interact || 0, t: __tt.counts.tapshot || 0 }));
+    check('interact hidden: a tap there falls through to the aim zone (tap-shot)', ic.i === 0 && ic.t === 1, JSON.stringify(ic));
+    await page.evaluate(() => __tt.Input.setButton('interact', { visible: true, label: '脱出', highlight: true }));
+    await frames(page, 2);
+    await tt(page, () => __tt.reset());
+    await page.waitForTimeout(250);
+    await tp.down(5, it.x, it.y); await tp.up(5);
+    await frames(page, 3);
+    ic = await tt(page, () => ({ i: __tt.counts.interact || 0, t: __tt.counts.tapshot || 0, label: document.querySelector('.tc-btn-interact .tc-cap').textContent, hl: document.querySelector('.tc-btn-interact').classList.contains('is-hl') }));
+    check('interact visible: press logged, label + highlight applied', ic.i === 1 && ic.t === 0 && ic.label === '脱出' && ic.hl, JSON.stringify(ic));
+    const hl = await btnCentre(page, 'heal');
+    await page.evaluate(() => __tt.Input.setButton('heal', { enabled: false }));
+    await tt(page, () => __tt.reset());
+    await tp.down(6, hl.x, hl.y);
+    await frames(page, 2);
+    const deny = await tt(page, () => document.querySelector('.tc-btn-heal').classList.contains('is-deny'));
+    await tp.up(6);
+    await frames(page, 2);
+    const hc = await tt(page, () => ({ heal: __tt.counts.heal || 0, tap: __tt.counts.tapshot || 0 }));
+    check('disabled button: swallows the touch (no heal, no tap-shot) and shows deny', hc.heal === 0 && hc.tap === 0 && deny, JSON.stringify(hc) + ' deny=' + deny);
+    await page.evaluate(() => __tt.Input.setButton('heal', { enabled: true }));
+
+    // ---- setButton touches the DOM only on change; progress ring; badge
+    const muts = await page.evaluate(async () => {
+      const I = __tt.Input;
+      I.setButton('reload', { progress: 0.5, badge: 3, label: null, visible: true, enabled: true, active: false, highlight: false });
+      await new Promise((r) => requestAnimationFrame(r));
+      let n = 0;
+      const mo = new MutationObserver((l) => { n += l.length; });
+      mo.observe(document.querySelector('.tc-layer'), { subtree: true, attributes: true, childList: true, characterData: true });
+      for (let i = 0; i < 120; i++) I.setButton('reload', { progress: 0.5, badge: 3, label: null, visible: true, enabled: true, active: false, highlight: false });
+      await new Promise((r) => setTimeout(r, 30));
+      mo.disconnect();
+      const el = document.querySelector('.tc-btn-reload');
+      const ring = el.querySelector('.tc-ring circle').style.strokeDashoffset;
+      const res = { n, prog: el.classList.contains('is-prog'), ring: parseFloat(ring), badge: el.querySelector('.tc-badge').textContent };
+      I.setButton('reload', { progress: 0, badge: null });
+      return res;
+    });
+    check('setButton: repeated identical calls cause zero DOM mutations', muts.n === 0, muts.n);
+    check('setButton: progress 0.5 draws a half ring; badge text', muts.prog && Math.abs(muts.ring - Math.PI * 46) < 1 && muts.badge === '3', JSON.stringify(muts));
+
+    // ---- toggles: sneak / sprint buttons
+    await tt(page, () => __tt.reset());
+    const sn = await btnCentre(page, 'sneak');
+    await tp.down(7, sn.x, sn.y); await tp.up(7);
+    await frames(page, 2);
+    s = await st(page);
+    const snAct = await tt(page, () => document.querySelector('.tc-btn-sneak').classList.contains('is-act'));
+    check('sneak toggle button: state.sneak on + lit', s.sneak && snAct);
+    await tp.down(1, 150, 280); await tp.glide(1, 200, 280);
+    await page.waitForTimeout(400);
+    s = await st(page);
+    check('sneak toggle: full deflection does not auto-sprint', s.sneak && !s.sprint && s.moveMag > 0.9);
+    await tp.up(1);
+    const sp = await btnCentre(page, 'sprint');
+    await tp.down(7, sp.x, sp.y); await tp.up(7);
+    await frames(page, 2);
+    s = await st(page);
+    check('sprint toggle button: sprint on, sneak off', s.sprint && !s.sneak);
+    await tp.down(1, 150, 280); await tp.glide(1, 170, 280);
+    await frames(page, 3);
+    s = await st(page);
+    const sprintMoving = s.sprint;
+    await tp.up(1);
+    await frames(page, 3);
+    s = await st(page);
+    check('sprint toggle: stays on while moving, ends when the stick is released', sprintMoving && !s.sprint);
+
+    // ---- pointercancel + blur release
+    await tp.down(1, 150, 280); await tp.glide(1, 190, 280);
+    await tp.down(2, 700, 320); await tp.glide(2, 700, 270);
+    await frames(page, 2);
+    await tp.cancel();
+    await page.waitForTimeout(260);
+    s = await st(page);
+    const onCls = await tt(page, () => document.querySelectorAll('.tc-stick.is-on').length);
+    check('pointercancel: releases move + aim + fire, sticks hidden', s.moveMag === 0 && !s.fire && !s.aimActive && onCls === 0, 'on=' + onCls);
+    await tp.down(1, 150, 280); await tp.glide(1, 190, 280);
+    await frames(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await frames(page);
+    s = await st(page);
+    check('window blur: releases the stick', s.moveMag === 0);
+    await tp.upAll();
+    await frames(page);
+
+    // ---- enable(false)
+    await page.evaluate(() => __tt.Input.enable(false));
+    await frames(page);
+    await tp.down(1, 150, 280); await tp.glide(1, 190, 280);
+    await frames(page);
+    s = await st(page);
+    const offCls = await tt(page, () => document.querySelector('.tc-layer').className);
+    check('enable(false): controls hidden, touches ignored, state zeroed', /is-off/.test(offCls) && !/is-show/.test(offCls) && s.moveMag === 0, offCls);
+    await tp.upAll();
+    await page.evaluate(() => __tt.Input.enable(true));
+    await frames(page);
+    await tp.down(1, 150, 280); await tp.glide(1, 190, 280);
+    await frames(page);
+    s = await st(page);
+    check('enable(true): touch works again', s.move.x > 0.7);
+    await tp.upAll();
+    await frames(page);
+
+    // ---- left-handed mirror
+    await page.evaluate(() => __tt.Input.setLayout({ leftHanded: true }));
+    await frames(page, 2);
+    const lh = await tt(page, () => { const L = __tt.Input.getLayout(); return { mz: L.moveZone, az: L.aimZone, reload: L.buttons.reload.x, sneak: L.buttons.sneak.x, pause: L.buttons.pause.x, map: L.buttons.map.x, cls: document.querySelector('.tc-layer').className }; });
+    check('leftHanded: zones mirrored (move right, aim left)', lh.mz.x > 400 && lh.az.x === 0 && /is-left/.test(lh.cls), JSON.stringify({ mz: lh.mz.x, az: lh.az.x }));
+    check('leftHanded: thumb buttons mirrored, system buttons stay', lh.reload < 100 && lh.sneak > 744 && lh.pause < 60 && lh.map > 780, JSON.stringify(lh));
+    await tp.down(1, 150, 300); await tp.glide(1, 150, 255);
+    await frames(page, 2);
+    s = await st(page);
+    check('leftHanded: left-side touch drives the aim stick (fires past the ring)', s.aimActive && s.fire && s.moveMag === 0, 'aim=' + r2(s.aimMag));
+    await tp.down(2, 700, 300); await tp.glide(2, 740, 300);
+    await frames(page, 2);
+    s = await st(page);
+    check('leftHanded: right-side touch drives the move stick', s.move.x > 0.7);
+    await tp.upAll();
+    await frames(page);
+    const lhp = await layoutProblems(page, true);
+    check('leftHanded layout: on-screen, no overlaps, HUD regions clear', lhp.length === 0, lhp.join('; '));
+    await page.evaluate(() => __tt.Input.setLayout({ leftHanded: false }));
+    await frames(page);
+
+    // ---- mocked gamepad (standard mapping)
+    await page.evaluate(() => {
+      const pad = { id: 'mock', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+      window.__pad = pad;
+      navigator.getGamepads = () => [pad];
+      window.dispatchEvent(new Event('gamepadconnected'));
+      __tt.reset();
+    });
+    await frames(page, 2);
+    await page.evaluate(() => { __pad.axes[0] = 0.08; __pad.axes[1] = 0.1; });
+    await frames(page, 2);
+    s = await st(page);
+    const deadOk = s.moveMag === 0;
+    await page.evaluate(() => { __pad.axes[0] = 1; __pad.axes[1] = 0; __pad.axes[2] = 0; __pad.axes[3] = -1; __pad.buttons[7].value = 1; __pad.buttons[7].pressed = true; });
+    await frames(page, 3);
+    s = await st(page);
+    check('gamepad: dead zone, left stick move, right stick aim, RT fire', deadOk && near(s.move.x, 1, 0.02) && s.aimActive && s.aim.y < -0.9 && s.fire && !s.touch, JSON.stringify({ m: s.move, a: s.aim, f: s.fire }));
+    await page.evaluate(() => { __pad.buttons[0].pressed = true; __pad.buttons[0].value = 1; });
+    await frames(page, 6);
+    await page.evaluate(() => { __pad.buttons[0].pressed = false; __pad.buttons[0].value = 0; __pad.buttons[2].pressed = true; });
+    await frames(page, 3);
+    const pc = await tt(page, () => ({ i: __tt.counts.interact || 0, r: __tt.counts.reload || 0, cls: document.querySelector('.tc-layer').className }));
+    check('gamepad: A (held 6 frames) -> interact once, X -> reload; touch controls hide', pc.i === 1 && pc.r === 1 && !/is-show/.test(pc.cls), JSON.stringify(pc));
+    await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; for (const b of __pad.buttons) { b.pressed = false; b.value = 0; } });
+    await frames(page, 2);
+    await tp.down(1, 150, 280); await tp.glide(1, 180, 280);
+    await frames(page, 2);
+    s = await st(page);
+    const back = await tt(page, () => document.querySelector('.tc-layer').className);
+    check('touch after gamepad: controls come back, touch works', s.touch && /is-show/.test(back) && s.move.x > 0.5, back);
+    await tp.upAll();
+    await frames(page);
+
+    // ---- screenshots (landscape)
+    if (opt.shots) {
+      fs.mkdirSync(SHOTS, { recursive: true });
+      const sp1 = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&demo=1&panel=0');
+      await sp1.page.waitForTimeout(700);
+      await sp1.page.screenshot({ path: path.join(SHOTS, 'input-landscape.png') });
+      const cdp2 = await sp1.ctx.newCDPSession(sp1.page);
+      const t2 = touchpad(cdp2);
+      await t2.down(1, 160, 285); await t2.glide(1, 196, 262, 6);
+      await t2.down(2, 690, 310); await t2.glide(2, 730, 278, 6);
+      await sp1.page.waitForTimeout(160);
+      await sp1.page.screenshot({ path: path.join(SHOTS, 'input-active.png') });
+      await t2.upAll();
+      await sp1.page.waitForTimeout(250);
+      await t2.down(1, 150, 300); await t2.glide(1, 150, 212, 10); await t2.glide(1, 172, 258, 5);
+      await sp1.page.waitForTimeout(400);
+      await sp1.page.screenshot({ path: path.join(SHOTS, 'input-sprintlock.png') });
+      await t2.upAll();
+      await sp1.ctx.close();
+      const sp2 = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, '?interact=1&demo=1&panel=0&left=1');
+      await sp2.page.waitForTimeout(700);
+      await sp2.page.screenshot({ path: path.join(SHOTS, 'input-lefthanded.png') });
+      await sp2.ctx.close();
+      const sp3 = await open({ viewport: { width: 750, height: 342 }, hasTouch: true, isMobile: true }, '?interact=1&demo=1&panel=0');
+      await sp3.page.waitForTimeout(700);
+      await sp3.page.screenshot({ path: path.join(SHOTS, 'input-750x342.png') });
+      await sp3.ctx.close();
+    }
+    await ctx.close();
+  }
+
+  // =================================================================== layout sweep (sizes x scales x hands)
+  {
+    console.log('--- layout sweep');
+    const { ctx, page } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, '?interact=1&panel=0');
+    const sizes = [[844, 390], [750, 342], [667, 375], [640, 360], [568, 320], [932, 430], [1024, 768], [1280, 720],
+      [390, 844], [360, 640], [375, 667], [414, 896], [390, 664], [768, 1024]];
+    const bad = [];
+    let n = 0;
+    for (const [w, h] of sizes) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const scale of [0.8, 1, 1.3]) {
+        for (const left of [false, true]) {
+          await page.evaluate(([scale, left]) => __tt.Input.setLayout({ scale, leftHanded: left }), [scale, left]);
+          await frames(page, 2);
+          const L = await tt(page, () => ({ w: __tt.Input.getLayout().w, h: __tt.Input.getLayout().h }));
+          const p = await layoutProblems(page, true);
+          n++;
+          if (L.w !== w || L.h !== h) bad.push(`${w}x${h}: layout not refreshed (${L.w}x${L.h})`);
+          if (p.length) bad.push(`${w}x${h} s${scale}${left ? ' L' : ''}: ${p.join(', ')}`);
+        }
+      }
+    }
+    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD clear (landscape)`, bad.length === 0, bad.slice(0, 6).join(' | '));
+    await ctx.close();
+  }
+
+  // =================================================================== portrait phone 390x844
+  {
+    console.log('--- portrait phone 390x844 (touch)');
+    const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1');
+    const cdp = await ctx.newCDPSession(page);
+    const tp = touchpad(cdp);
+    const pl = await layoutProblems(page, false);
+    check('portrait layout: all buttons on-screen, none overlapping', pl.length === 0, pl.join('; '));
+    const dm = await domMatchesLayout(page);
+    check('portrait: DOM rects match getLayout()', dm.length === 0, dm.join(','));
+    const P = await tt(page, () => { const L = __tt.Input.getLayout(); return { L, rects: __tt.buttonRects() }; });
+    const L = P.L;
+    check('portrait: sticks live in the lower 45% (split at the centre)', L.portrait && near(L.moveZone.y, 844 * 0.55, 1) && L.moveZone.w === 195 && L.aimZone.x === 195);
+    const grid = ['reload', 'swap', 'heal', 'interact'].every((k) => L.buttons[k].x > 195 && L.buttons[k].y < L.hints.aim.y - L.hints.aim.r);
+    const sprintAbove = ['sprint', 'sneak'].every((k) => L.buttons[k].x < 195 && L.buttons[k].y < L.hints.move.y - L.hints.move.r);
+    const tops = L.buttons.pause.y < 60 && L.buttons.inventory.y < 60 && L.buttons.map.y < 130;
+    check('portrait: 2-column grid above the right stick, sprint/sneak above the left, system buttons on top', grid && sprintAbove && tops);
+    const rectsOk = Object.values(P.rects).every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= 390 && r.y + r.h <= 844);
+    check('portrait: DOM rects inside the viewport', rectsOk);
+    await tt(page, () => __tt.reset());
+    await tp.down(1, 100, 760); await tp.glide(1, 100, 720);
+    await tp.down(2, 300, 780); await tp.glide(2, 340, 780);
+    await frames(page, 3);
+    let s = await st(page);
+    check('portrait: left-half touch moves, right-half touch aims + fires', s.move.y < -0.7 && s.aimActive && s.fire && s.aim.x > 0.7, JSON.stringify({ m: s.move, a: s.aim }));
+    await tp.upAll();
+    await frames(page);
+    await tp.down(3, 200, 250); await tp.glide(3, 240, 250);
+    await frames(page, 2);
+    s = await st(page);
+    check('portrait: touches in the upper screen are ignored', s.moveMag === 0 && !s.aimActive);
+    await tp.upAll();
+    const rl = L.buttons.reload;
+    await tt(page, () => __tt.reset());
+    await page.waitForTimeout(250);
+    await tp.down(4, rl.x, rl.y); await tp.up(4);
+    await frames(page, 3);
+    const c = await tt(page, () => __tt.counts.reload || 0);
+    check('portrait: grid button press', c === 1, c);
+    if (opt.shots) {
+      const sp = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&demo=1&panel=0');
+      await sp.page.waitForTimeout(700);
+      await sp.page.screenshot({ path: path.join(SHOTS, 'input-portrait.png') });
+      const cd = await sp.ctx.newCDPSession(sp.page);
+      const t3 = touchpad(cd);
+      await t3.down(1, 110, 730); await t3.glide(1, 140, 700, 6);
+      await t3.down(2, 290, 740); await t3.glide(2, 300, 700, 6);
+      await sp.page.waitForTimeout(160);
+      await sp.page.screenshot({ path: path.join(SHOTS, 'input-portrait-active.png') });
+      await t3.upAll();
+      await sp.ctx.close();
+      const sq = await open({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, '?interact=1&demo=1&panel=0');
+      await sq.page.waitForTimeout(700);
+      await sq.page.screenshot({ path: path.join(SHOTS, 'input-360x640.png') });
+      await sq.ctx.close();
+    }
+    await ctx.close();
+  }
+
+  // =================================================================== desktop keyboard + mouse
+  {
+    console.log('--- desktop 1280x720 (keyboard + mouse)');
+    const { ctx, page } = await open({ viewport: { width: 1280, height: 720 } });
+    let s = await st(page);
+    const cls = await tt(page, () => document.querySelector('.tc-layer').className);
+    check('desktop: starts in desktop mode, touch controls hidden', !s.touch && !/is-show/.test(cls), cls);
+
+    await page.mouse.move(900, 200);
+    await frames(page, 2);
+    s = await st(page);
+    check('mouse: position in root CSS px + active', s.mouse.active && near(s.mouse.x, 900, 0.5) && near(s.mouse.y, 200, 0.5), JSON.stringify(s.mouse));
+    await tt(page, () => __tt.reset());
+    await page.mouse.down();
+    await frames(page, 3);
+    s = await st(page);
+    const fireDown = s.fire;
+    await page.mouse.move(950, 260);
+    await frames(page, 2);
+    await page.mouse.up();
+    await frames(page, 2);
+    s = await st(page);
+    const edges = await tt(page, () => __tt.edgeCount);
+    check('mouse: LMB fire while held, one fireEdge, released on up', fireDown && !s.fire && edges === 1, 'edges=' + edges);
+    // a click shorter than a frame still fires once (latched)
+    await tt(page, () => __tt.reset());
+    await page.mouse.down(); await page.mouse.up();
+    await frames(page, 3);
+    const quick = await tt(page, () => ({ f: __tt.fireFrames, e: __tt.edgeCount }));
+    check('mouse: very short click still produces one fire frame + edge', quick.f >= 1 && quick.e === 1, JSON.stringify(quick));
+    // clicking a HUD button (above the layer) must not fire
+    const hb = await page.evaluate(() => { const r = document.querySelector('#hud button').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await tt(page, () => __tt.reset());
+    await page.mouse.move(hb.x, hb.y);
+    await page.mouse.down();
+    await frames(page, 2);
+    s = await st(page);
+    await page.mouse.up();
+    // undo the toggled panel button (left-handed) to keep the layout default
+    await page.evaluate(() => __tt.Input.setLayout({ leftHanded: false }));
+    check('mouse: press on a HUD button does not fire', !s.fire && (await tt(page, () => __tt.fireFrames)) === 0);
+    await page.mouse.move(640, 360);
+    await tt(page, () => __tt.reset());
+    await page.mouse.wheel(0, 120);
+    await frames(page, 3);
+    const wh = await tt(page, () => __tt.counts.swap || 0);
+    check('mouse wheel: swap once per notch', wh === 1, wh);
+
+    // keyboard
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    await tt(page, () => __tt.reset());
+    await page.keyboard.down('KeyW');
+    await frames(page, 2);
+    s = await st(page);
+    const up1 = near(s.move.y, -1, 0.001) && s.move.x === 0;
+    await page.keyboard.down('KeyD');
+    await frames(page, 2);
+    s = await st(page);
+    check('keyboard: W -> (0,-1); W+D -> normalised diagonal', up1 && near(s.move.x, Math.SQRT1_2, 0.001) && near(s.move.y, -Math.SQRT1_2, 0.001) && near(s.moveMag, 1, 0.001), JSON.stringify(s.move));
+    await page.keyboard.down('ShiftLeft');
+    await frames(page, 2);
+    s = await st(page);
+    const sh = s.sprint;
+    await page.keyboard.up('ShiftLeft');
+    await page.keyboard.up('KeyW'); await page.keyboard.up('KeyD');
+    await page.keyboard.down('ArrowLeft');
+    await frames(page, 2);
+    s = await st(page);
+    check('keyboard: Shift sprint while held; arrows move', sh && near(s.move.x, -1, 0.001));
+    await page.keyboard.up('ArrowLeft');
+    await frames(page);
+    await tt(page, () => __tt.reset());
+    await page.keyboard.down('KeyR');
+    await page.keyboard.down('KeyR');   // auto-repeat (repeat: true)
+    await page.keyboard.down('KeyR');
+    await page.keyboard.up('KeyR');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('KeyQ');
+    await page.keyboard.press('KeyH');
+    await page.keyboard.press('KeyF');
+    await page.keyboard.press('KeyM');
+    await page.keyboard.press('Escape');
+    await frames(page, 3);
+    const kc = await tt(page, () => ({ c: __tt.counts, focus: document.activeElement === document.body }));
+    check('keyboard: R once despite auto-repeat; Tab/Q/H/F/M/Esc map to actions', kc.c.reload === 1 && kc.c.inventory === 1 && kc.c.swap === 1 && kc.c.heal === 1 && kc.c.interact === 1 && kc.c.map === 1 && kc.c.pause === 1, JSON.stringify(kc.c));
+    check('keyboard: Tab default prevented (focus did not move)', kc.focus);
+    await page.keyboard.press('KeyC');
+    await frames(page, 2);
+    s = await st(page);
+    const cOn = s.sneak;
+    await page.keyboard.press('KeyC');
+    await page.keyboard.down('ControlLeft');
+    await frames(page, 2);
+    s = await st(page);
+    const ctrlOn = s.sneak;
+    await page.keyboard.up('ControlLeft');
+    await frames(page, 2);
+    s = await st(page);
+    check('keyboard: C toggles sneak, Ctrl sneaks while held', cOn && ctrlOn && !s.sneak);
+    // typing in an input is ignored
+    await page.evaluate(() => { const i = document.createElement('input'); i.id = 'tmpin'; document.body.appendChild(i); i.focus(); });
+    await tt(page, () => __tt.reset());
+    await page.keyboard.press('KeyR');
+    await page.keyboard.down('KeyW');
+    await frames(page, 2);
+    s = await st(page);
+    await page.keyboard.up('KeyW');
+    const typed = await tt(page, () => ({ r: __tt.counts.reload || 0, v: document.getElementById('tmpin').value }));
+    check('keyboard: ignored while typing in an <input>', typed.r === 0 && s.moveMag === 0 && typed.v === 'rw', JSON.stringify(typed));
+    await page.evaluate(() => document.getElementById('tmpin').remove());
+    // disabled: only inventory / map / pause register
+    await page.evaluate(() => __tt.Input.enable(false));
+    await tt(page, () => __tt.reset());
+    await page.keyboard.press('KeyR');
+    await page.keyboard.press('KeyM');
+    await page.keyboard.press('Tab');
+    await page.keyboard.down('KeyW');
+    await frames(page, 2);
+    s = await st(page);
+    await page.keyboard.up('KeyW');
+    const dc = await tt(page, () => __tt.counts);
+    check('enable(false): M/Tab still register, R and W do not', dc.map === 1 && dc.inventory === 1 && !dc.reload && s.moveMag === 0, JSON.stringify(dc));
+    await page.evaluate(() => __tt.Input.enable(true));
+    // showOnDesktop
+    await page.evaluate(() => __tt.Input.setLayout({ showOnDesktop: true }));
+    await frames(page, 2);
+    const sd = await tt(page, () => document.querySelector('.tc-layer').className);
+    const rb = await btnCentre(page, 'reload');
+    await tt(page, () => __tt.reset());
+    await page.mouse.move(rb.x, rb.y);
+    await page.mouse.down(); await page.mouse.up();
+    await frames(page, 3);
+    const sdc = await tt(page, () => ({ r: __tt.counts.reload || 0, f: __tt.fireFrames }));
+    check('showOnDesktop: controls visible; mouse click on a button presses it (no fire)', /is-show/.test(sd) && sdc.r === 1 && sdc.f === 0, JSON.stringify(sdc));
+    await ctx.close();
+  }
+} catch (e) {
+  check('test harness', false, e.stack || e.message);
+} finally {
+  check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));
+  await browser.close();
+  if (server && !opt.keep) server.kill();
+}
+
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

@@ -1,4 +1,4 @@
-// Content & balance tests for js/data/{items,loot,traders,tasks}.js — run: node --test tests/
+// Content & balance tests for js/data/{items,loot,traders,tasks}.js — run: node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -444,6 +444,13 @@ test('trader offers and level gates are valid', () => {
   assert.equal(offersFor(NaN).length, offersFor(1).length);
   assert.equal(offerPrice({ id: 'a9_fmj', n: 30 }), Math.round(ITEMS.a9_fmj.value * 30 * 1.25));
   assert.equal(offerPrice({ id: 'nope' }), 0);
+  // offersFor returns buy-ready copies (profile.buy reads offer.price and offer.n; NaN would corrupt credits)
+  for (const o of offersFor(10)) {
+    assert.ok(isInt(o.n) && o.n >= 1, o.id + ' offersFor n');
+    assert.ok(isInt(o.price) && o.price > 0 && o.price === offerPrice(o), o.id + ' offersFor price');
+  }
+  offersFor(10)[0].price = -1;
+  assert.equal(BROKER.offers[0].price, undefined, 'offersFor must not hand out the shared offer objects');
   // a fresh 25,000 CR profile can afford a basic kit (shotgun + ammo + soft vest + cap + rig)
   const kit = ['sg_mule', 'a12_buck', 'vest_soft', 'helm_cap', 'rig_chest'].map((id) => offerPrice(BROKER.offers.find((o) => o.id === id)));
   assert.ok(kit.reduce((a, b) => a + b, 0) <= 25000, 'starter kit affordable');
@@ -499,9 +506,11 @@ test('tasks are valid, reference real ids and form an acyclic chain', () => {
   for (const t of TASKS) for (const r of t.requires) assert.ok(TASK_BY_ID[r].minLevel <= t.minLevel, t.id + ' level gate');
   assert.equal(goalText(null), '');
   assert.equal(goalText({ type: 'kill', faction: 'stray', n: 5 }), 'ストレイを5人倒す');
-  assert.equal(goalText({ type: 'extract_via', extract: 'train', n: 1 }), '貨物列車で脱出する');
-  assert.equal(goalText({ type: 'extract_via', extract: 'tunnel', n: 1 }), '旧道トンネルから脱出する');
+  assert.equal(goalText({ type: 'extract_via', extract: 'train', n: 1 }), '最終貨物便で脱出する');
+  assert.equal(goalText({ type: 'extract_via', extract: 'tunnel', n: 1 }), '山手隧道から脱出する');
   assert.equal(goalText({ type: 'extract_via', extract: 'gate', n: 1 }, { extractName: () => 'X門' }), 'X門から脱出する');
+  assert.equal(goalText({ type: 'extract_via', extract: 'train', n: 1 }, null), '最終貨物便で脱出する', 'null names must not throw');
+  assert.equal(goalText({ type: 'switch', switch: 'sw_signal', n: 1 }, null), '信号所の制御盤を起動する');
 });
 
 test('task/map cross-check (when js/data/map_port.js is loadable)', (t) => {

@@ -152,7 +152,7 @@ function mergeStacks(items) {
         it.n = (it.n || 1) - mv;
         if (it.n <= 0) break;
       }
-      if ((it.n || 0) <= 0) continue;
+      if ((it.n ?? 1) <= 0) continue; // fully merged away (a missing n means 1, never "empty")
     }
     out.push(it);
   }

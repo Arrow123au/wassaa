@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FOGLINE — FX テスト</title>
+<style>
+  :root { --bone: #e8e4d8; --mist: #9fb3ab; --flare: #ff4d3a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b1110; color: var(--bone); overflow: hidden;
+    font: 12px/1.35 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
+  #cv { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #bar { position: fixed; top: 6px; left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right));
+    display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
+  #bar button { pointer-events: auto; font: 600 11px/1 inherit; font-family: inherit; color: var(--bone);
+    background: rgba(9, 14, 13, 0.8); border: 1px solid rgba(159, 179, 171, 0.32); border-radius: 3px; padding: 6px 8px; cursor: pointer; }
+  #bar button.on { border-color: var(--flare); box-shadow: inset 2px 0 0 var(--flare); }
+  #bar button:active { background: rgba(255, 77, 58, 0.22); }
+  #bar .sep { width: 6px; }
+  #perf { position: fixed; left: max(6px, env(safe-area-inset-left)); bottom: 6px; pointer-events: none; white-space: pre;
+    font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: rgba(8, 12, 12, 0.8);
+    padding: 5px 8px 5px 7px; border-left: 2px solid var(--flare); }
+  #title { position: fixed; right: max(8px, env(safe-area-inset-right)); bottom: 7px; pointer-events: none;
+    font: 700 13px/1 "Big Shoulders Display", system-ui, sans-serif; letter-spacing: 0.16em; color: rgba(232, 228, 216, 0.5); }
+  @media (max-height: 500px) {
+    #bar { flex-wrap: nowrap; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+    #bar::-webkit-scrollbar { display: none; }
+    #bar button { padding: 5px 7px; flex: 0 0 auto; }
+    #perf { font-size: 10px; padding: 3px 6px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="bar"></div>
+<div id="perf">…</div>
+<div id="title">FOGLINE · FX TEST</div>
+<script type="module">
+// FX test bench for js/render/fx.js (fx agent). URL params:
+//   ?demo=0      start with the auto-demo off          ?t=2.4   deterministic freeze at t seconds (for screenshots)
+//   ?bench=1     run the 5 s heavy-fire benchmark       ?q=low|med|high   quality      ?seed=N
+//   ?lights=0    hide the FX.lights preview             ?dark=1  darkness overlay (lights cut through)
+// window.__fxbench() → Promise<{avgMs,p95Ms,maxMs,...}> runs the benchmark (3 automatic weapons, 5 s).
+import { FX } from '../js/render/fx.js';
+import { makeRng, TAU, clamp } from '../js/core/util.js';
+
+const qs = new URLSearchParams(location.search);
+const SEED = Number(qs.get('seed') || 7);
+const FREEZE = qs.has('t') ? Math.max(0, Number(qs.get('t')) || 0) : null;
+let demoOn = qs.get('demo') !== '0';
+let lightsOn = qs.get('lights') !== '0';
+let darkOn = qs.get('dark') === '1';
+let quality = ['low', 'med', 'high'].includes(qs.get('q')) ? qs.get('q') : 'high';
+FX.setQuality(quality);
+FX.seed(SEED);
+const rng = makeRng(SEED);
+const rr = (a, b) => a + (b - a) * rng();
+
+/* ------------------------------------------------------------------ canvas / camera */
+const WW = 768, WH = 448;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let dpr = 1, VW = 0, VH = 0, zoom = 1;
+function resize() {
+  dpr = Math.min(3, window.devicePixelRatio || 1);
+  VW = window.innerWidth; VH = window.innerHeight;
+  cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+  zoom = Math.min(VW / WW, (VH - 8) / WH);
+}
+window.addEventListener('resize', resize);
+resize();
+function worldTransform() {
+  const s = FX.getShake();
+  const z = dpr * zoom;
+  ctx.setTransform(z, 0, 0, z, dpr * (VW / 2 + s.x) - z * WW / 2, dpr * (VH / 2 + s.y) - z * WH / 2);
+  if (s.r) { ctx.translate(WW / 2, WH / 2); ctx.rotate(s.r); ctx.translate(-WW / 2, -WH / 2); }
+}
+function screenToWorld(sx, sy) {
+  return { x: (sx - VW / 2) / zoom + WW / 2, y: (sy - VH / 2) / zoom + WH / 2 };
+}
+
+/* ------------------------------------------------------------------ scene */
+const WALLS = [
+  { x: 32, y: 32, w: 640, h: 32, surf: 'concrete' },      // north wall (window section is glass)
+  { x: 672, y: 32, w: 32, h: 256, surf: 'brick' },        // east brick wall
+  { x: 448, y: 288, w: 160, h: 64, surf: 'metal' },       // shipping container
+  { x: 64, y: 288, w: 64, h: 64, surf: 'wood' },          // crate stack
+  { x: 256, y: 200, w: 96, h: 22, surf: 'dirt' },         // sandbags (low cover)
+];
+const WINDOW = { x: 288, y: 32, w: 96, h: 32 };
+const WATER = { x: 0, y: 392, w: WW, h: 56 };
+const GRAVEL = { x: 40, y: 92, w: 150, h: 120 };
+const inR = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+function surfaceAt(x, y) {
+  if (inR(WINDOW, x, y)) return 'glass';
+  for (const w of WALLS) if (inR(w, x, y)) return w.surf;
+  if (inR(WATER, x, y)) return 'water';
+  if (inR(GRAVEL, x, y)) return 'gravel';
+  return 'concrete';
+}
+/** Outward normal of the rect face nearest to (x,y). */
+function rectNormal(r, x, y) {
+  const dl = Math.abs(x - r.x), dr = Math.abs(r.x + r.w - x), dt = Math.abs(y - r.y), db = Math.abs(r.y + r.h - y);
+  const m = Math.min(dl, dr, dt, db);
+  return m === dl ? [-1, 0] : m === dr ? [1, 0] : m === dt ? [0, -1] : [0, 1];
+}
+
+const bg = document.createElement('canvas');
+function paintBackground() {
+  const S = 2;
+  bg.width = WW * S; bg.height = WH * S;
+  const g = bg.getContext('2d');
+  g.scale(S, S);
+  const R = makeRng(99);
+  // floor tiles
+  for (let ty = 0; ty < WH / 32; ty++) for (let tx = 0; tx < WW / 32; tx++) {
+    const v = R();
+    g.fillStyle = v < 0.33 ? '#1a2523' : v < 0.66 ? '#1c2826' : '#182220';
+    g.fillRect(tx * 32, ty * 32, 32, 32);
+  }
+  g.strokeStyle = 'rgba(10,16,15,0.55)'; g.lineWidth = 1;
+  g.beginPath();
+  for (let x = 0; x <= WW; x += 32) { g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, WH); }
+  for (let y = 0; y <= WH; y += 32) { g.moveTo(0, y + 0.5); g.lineTo(WW, y + 0.5); }
+  g.stroke();
+  // stains
+  for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(8,12,11,0.22)'; g.beginPath(); g.ellipse(R() * WW, 80 + R() * 300, 10 + R() * 30, 6 + R() * 16, R() * 3, 0, TAU); g.fill(); }
+  // gravel
+  g.fillStyle = '#23271f'; g.fillRect(GRAVEL.x, GRAVEL.y, GRAVEL.w, GRAVEL.h);
+  for (let k = 0; k < 420; k++) { g.fillStyle = R() < 0.5 ? 'rgba(120,118,100,0.25)' : 'rgba(10,12,10,0.35)'; g.fillRect(GRAVEL.x + R() * GRAVEL.w, GRAVEL.y + R() * GRAVEL.h, 1.2, 1.2); }
+  // painted floor line
+  g.strokeStyle = 'rgba(232,228,216,0.12)'; g.lineWidth = 3; g.setLineDash([14, 10]);
+  g.beginPath(); g.moveTo(24, 268); g.lineTo(640, 268); g.stroke(); g.setLineDash([]);
+  // water
+  g.fillStyle = '#0c1f24'; g.fillRect(WATER.x, WATER.y, WATER.w, WATER.h);
+  g.fillStyle = '#183338'; g.fillRect(WATER.x, WATER.y, WATER.w, 3);
+  for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(160,200,195,0.06)'; g.fillRect(R() * WW, WATER.y + 8 + R() * 44, 20 + R() * 40, 1); }
+  // wall shadows
+  g.fillStyle = 'rgba(0,0,0,0.32)';
+  for (const w of WALLS) g.fillRect(w.x + 4, w.y + 6, w.w, w.h);
+  // walls
+  for (const w of WALLS) {
+    if (w.surf === 'concrete') {
+      g.fillStyle = '#36423f'; g.fillRect(w.x, w.y, w.w, w.h);
+      g.fillStyle = '#45524e'; g.fillRect(w.x, w.y, w.w, 3);
+      g.fillStyle = '#222b29'; g.fillRect(w.x, w.y + w.h - 3, w.w, 3);
+      g.strokeStyle = 'rgba(20,26,25,0.5)'; g.lineWidth = 1;
+      for (let x = w.x + 64; x < w.x + w.w; x += 64) { g.beginPath(); g.moveTo(x + 0.5, w.y); g.lineTo(x + 0.5, w.y + w.h); g.stroke(); }
+    } else if (w.surf === 'brick') {
+      g.fillStyle = '#4f3530'; g.fillRect(w.x, w.y, w.w, w.h);
+      g.strokeStyle = '#3a2622'; g.lineWidth = 1;
+      for (let y = w.y; y < w.y + w.h; y += 8) {
+        g.beginPath(); g.moveTo(w.x, y + 0.5); g.lineTo(w.x + w.w, y + 0.5); g.stroke();
+        const o = ((y - w.y) / 8) % 2 ? 8 : 0;
+        for (let x = w.x + o; x < w.x + w.w; x += 16) { g.beginPath(); g.moveTo(x + 0.5, y); g.lineTo(x + 0.5, y + 8); g.stroke(); }
+      }
+      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(w.x, w.y, 3, w.h);
+    } else if (w.surf === 'metal') {
+      g.fillStyle = '#2c4552'; g.fillRect(w.x, w.y, w.w, w.h);
+      for (let x = w.x + 4; x < w.x + w.w; x += 8) { g.fillStyle = '#34525f'; g.fillRect(x, w.y + 2, 3, w.h - 4); g.fillStyle = '#233a45'; g.fillRect(x + 3, w.y + 2, 1, w.h - 4); }
+      g.fillStyle = 'rgba(110,62,38,0.55)'; g.fillRect(w.x + 18, w.y + 30, 26, 20); g.fillRect(w.x + 120, w.y + 6, 18, 10);
+      g.strokeStyle = '#1b2c34'; g.lineWidth = 2; g.strokeRect(w.x + 1, w.y + 1, w.w - 2, w.h - 2);
+    } else if (w.surf === 'wood') {
+      for (let k = 0; k < 4; k++) {
+        const cx = w.x + (k % 2) * 32, cy = w.y + ((k / 2) | 0) * 32;
+        g.fillStyle = k === 1 ? '#5f4a33' : '#574430'; g.fillRect(cx + 1, cy + 1, 30, 30);
+        g.strokeStyle = '#3f301f'; g.lineWidth = 1;
+        for (let y = cy + 8; y < cy + 32; y += 8) { g.beginPath(); g.moveTo(cx + 1, y + 0.5); g.lineTo(cx + 31, y + 0.5); g.stroke(); }
+        g.lineWidth = 2; g.beginPath(); g.moveTo(cx + 3, cy + 3); g.lineTo(cx + 29, cy + 29); g.stroke();
+      }
+    } else if (w.surf === 'dirt') {
+      for (let x = w.x; x < w.x + w.w; x += 16) {
+        g.fillStyle = '#5c5744'; g.beginPath(); g.roundRect ? g.roundRect(x + 1, w.y + 1, 15, w.h - 2, 5) : g.rect(x + 1, w.y + 1, 15, w.h - 2); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x + 1, w.y + w.h - 6, 15, 5);
+      }
+    }
+  }
+  // window: frame + glass
+  g.fillStyle = '#26302e'; g.fillRect(WINDOW.x, WINDOW.y, WINDOW.w, WINDOW.h);
+  g.fillStyle = 'rgba(120,160,158,0.55)'; g.fillRect(WINDOW.x + 4, WINDOW.y + 12, WINDOW.w - 8, 8);
+  g.fillStyle = 'rgba(220,240,236,0.35)'; g.fillRect(WINDOW.x + 8, WINDOW.y + 13, WINDOW.w - 16, 1);
+}
+paintBackground();
+
+/* ------------------------------------------------------------------ actors & guns */
+const ACT = {
+  P:  { x: 190, y: 250, face: -0.6, col: '#b9a77e', head: '#d8c9a2', name: 'ランナー' },
+  WD: { x: 604, y: 176, face: 2.6, col: '#3a3e3d', head: '#55595a', band: true },
+  ST: { x: 336, y: 312, face: 0.4, col: '#6a6844', head: '#8a8459' },
+  R:  { x: 470, y: 118, face: 2.2, col: '#4d6178', head: '#6f8296' },
+  WK: { x: 300, y: 236, face: 0, col: '#6f5a40', head: '#8f7a5c', vx: 46 },
+};
+const TRACE = { rifle: '#fff0c2', smg: '#ff9a6a', shotgun: '#ffd49a', pistol: '#ffe2a6', dmr: '#ffd9a0' };
+const SPEED = { pistol: 1150, smg: 1200, shotgun: 1000, rifle: 1500, dmr: 1800 };
+const RPM = { pistol: 420, smg: 900, shotgun: 70, rifle: 720, dmr: 160 };
+const KICK = { pistol: 0.16, smg: 0.14, shotgun: 0.5, rifle: 0.24, dmr: 0.38 };
+
+function pickWall(r, face) { // a point on one face of a rect
+  if (face === 'bottom') return [r.x + rr(8, r.w - 8), r.y + r.h];
+  if (face === 'left') return [r.x, r.y + rr(6, r.h - 6)];
+  if (face === 'right') return [r.x + r.w, r.y + rr(6, r.h - 6)];
+  return [r.x + rr(8, r.w - 8), r.y];
+}
+const TARGETS = {
+  P: [
+    () => ({ actor: ACT.R }),
+    () => { const [x, y] = pickWall(WALLS[0], 'bottom'); return { x: Math.min(x, 270), y }; },
+    () => { const [x, y] = pickWall(WINDOW, 'bottom'); return { x, y }; },
+    () => { const [x, y] = pickWall(WALLS[2], 'left'); return { x, y }; },
+  ],
+  WD: [
+    () => { const [x, y] = pickWall(WALLS[3], 'right'); return { x, y }; },
+    () => { const [x, y] = pickWall(WALLS[4], 'right'); return { x: x - rr(0, 30), y: y + rr(0, 18) }; },
+    () => { const [x, y] = pickWall(WALLS[0], 'bottom'); return { x: rr(420, 640), y }; },
+    () => ({ actor: ACT.P, miss: 0.75 }),
+  ],
+  ST: [
+    () => ({ x: rr(250, 430), y: rr(410, 440), floor: true }),
+    () => { const [x, y] = pickWall(WALLS[2], 'left'); return { x, y }; },
+    () => { const [x, y] = pickWall(WALLS[3], 'right'); return { x, y }; },
+  ],
+};
+const GUNS = [
+  { who: 'P', w: 'rifle', cd: 0.2, left: 0, pause: 0.3, tgt: null },
+  { who: 'WD', w: 'smg', cd: 0.6, left: 0, pause: 0.7, tgt: null },
+  { who: 'ST', w: 'shotgun', cd: 1.0, left: 0, pause: 1.1, tgt: null },
+];
+let playerWeapon = 'rifle';
+
+const bullets = [];
+let shots = 0;
+function fire(gun, tx, ty, meta) {
+  const a = ACT[gun.who];
+  const w = gun.who === 'P' ? playerWeapon : gun.w;
+  const base = Math.atan2(ty - a.y, tx - a.x);
+  a.face = base;
+  const c = Math.cos(base), s = Math.sin(base);
+  const mx = a.x + c * 20, my = a.y + s * 20;
+  FX.muzzle(mx, my, base, w);
+  FX.casing(a.x + c * 6, a.y + s * 6, base, w);
+  if (gun.who === 'P') FX.shake(KICK[w] * 0.55, base);
+  shots++;
+  const pellets = w === 'shotgun' ? 8 : 1;
+  for (let k = 0; k < pellets; k++) {
+    const ang = base + (pellets > 1 ? rr(-0.11, 0.11) : rr(-0.025, 0.025));
+    const d = Math.hypot(tx - mx, ty - my) * (pellets > 1 ? rr(0.92, 1.06) : 1);
+    bullets.push({ x: mx, y: my, px: mx, py: my, vx: Math.cos(ang) * SPEED[w], vy: Math.sin(ang) * SPEED[w], dist: d, travel: 0,
+      color: TRACE[w], wclass: w, meta: meta || null, owner: gun.who });
+  }
+}
+function aimAt(gun, mode) {
+  const t = TARGETS[gun.who][Math.floor(rng() * TARGETS[gun.who].length)]();
+  if (t.actor) {
+    const miss = t.miss && rng() < t.miss;
+    const ox = miss ? rr(-40, 40) : rr(-4, 4), oy = miss ? rr(-40, 40) : rr(-4, 4);
+    return { x: t.actor.x + ox, y: t.actor.y + oy, actor: miss ? null : t.actor };
+  }
+  return t;
+}
+function runGuns(dt, bench) {
+  for (const g of GUNS) {
+    g.cd -= dt;
+    if (g.left <= 0) {
+      g.pause -= dt;
+      if (g.pause > 0) continue;
+      g.tgt = aimAt(g);
+      const w = g.who === 'P' ? playerWeapon : g.w;
+      g.left = bench ? 1e9 : w === 'shotgun' ? 1 + (rng() < 0.4 ? 1 : 0) : w === 'dmr' || w === 'pistol' ? 2 + Math.floor(rng() * 3) : 3 + Math.floor(rng() * 6);
+      g.pause = w === 'shotgun' ? rr(0.7, 1.3) : rr(0.35, 1.1);
+    }
+    const w = g.who === 'P' ? playerWeapon : g.w;
+    if (g.cd <= 0 && g.left > 0) {
+      const t = bench && rng() < 0.35 ? aimAt(g) : g.tgt;
+      fire(g, t.x + rr(-6, 6), t.y + rr(-6, 6), t);
+      g.cd += 60 / (bench ? (g.who === 'WD' ? 900 : g.who === 'ST' ? 700 : 750) : RPM[w]);
+      if (g.cd < 0) g.cd = 0;
+      g.left--;
+    }
+  }
+}
+const ZONES = ['頭部', '胴体', '脚部'];
+let rHits = 0;
+function bulletEnd(b) {
+  const m = b.meta;
+  if (m && m.actor && b.wclass !== 'shotgun' || (m && m.actor && rng() < 0.5)) {
+    const a = m.actor, ang = Math.atan2(b.vy, b.vx);
+    const hx = a.x - Math.cos(ang) * 10, hy = a.y - Math.sin(ang) * 10;
+    const roll = rng();
+    if (roll < 0.18) { FX.impact(hx, hy, ang, 'armor'); FX.text(a.x, a.y - 20, 'ブロック', '#9fb3ab', 11); }
+    else if (roll < 0.26) { FX.impact(hx, hy, ang, 'helmet'); FX.text(a.x, a.y - 20, 'ヘルメット', '#9fb3ab', 11); }
+    else {
+      const dmg = Math.round(rr(18, 48));
+      FX.blood(hx, hy, ang, dmg / 36);
+      FX.text(a.x + rr(-6, 6), a.y - 20, '-' + dmg, roll > 0.93 ? '#ff4d3a' : '#e8e4d8', roll > 0.93 ? 15 : 12);
+      if (a === ACT.P) FX.shake(0.25 + dmg / 90);
+    }
+    if (a === ACT.R && ++rHits % 9 === 0) {
+      FX.decal('pool', a.x, a.y, rr(0, TAU), rr(14, 18));
+      FX.text(a.x, a.y - 34, '撃破', '#ff4d3a', 16);
+      a.x = clamp(a.x + rr(-50, 50), 400, 560); a.y = clamp(a.y + rr(-20, 30), 96, 150);
+    }
+    return;
+  }
+  const s = surfaceAt(b.x, b.y);
+  let n = [0, 0];
+  if (s !== 'water' && s !== 'concrete' && s !== 'gravel') {
+    const r = s === 'glass' ? WINDOW : WALLS.find((w) => inR(w, b.x, b.y)) || WALLS[0];
+    n = rectNormal(r, b.x, b.y);
+  } else if (s === 'concrete' && b.y < 80) n = [0, 1];
+  FX.impact(b.x, b.y, Math.atan2(b.vy, b.vx), s === 'gravel' ? 'dirt' : s, n[0], n[1], b.wclass === 'shotgun' ? 0.45 : 1);
+}
+function moveBullets(dt) {
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i];
+    b.px = b.x; b.py = b.y;
+    const step = Math.hypot(b.vx, b.vy) * dt;
+    const remain = b.dist - b.travel;
+    const f = step >= remain ? remain / step : 1;
+    b.x += b.vx * dt * f; b.y += b.vy * dt * f; b.travel += step * f;
+    FX.tracer(b.px, b.py, b.x, b.y, b.color, b.wclass === 'shotgun' ? 0.32 : 1); // same as FX.trails(bullets)
+    if (f < 1 || b.travel >= b.dist - 0.01) { bulletEnd(b); bullets.splice(i, 1); }
+  }
+}
+let stepAcc = 0;
+function walker(dt) {
+  const a = ACT.WK;
+  a.x += a.vx * dt;
+  if (a.x > 520) { a.x = 520; a.vx = -46; }
+  if (a.x < 210) { a.x = 210; a.vx = 46; }
+  a.face = a.vx > 0 ? 0 : Math.PI;
+  stepAcc += dt;
+  if (stepAcc > 0.3) { stepAcc = 0; FX.dust(a.x + rr(-3, 3), a.y + 6, a.face, 'concrete', 0.75); }
+  // the player shuffles on gravel too
+  if (Math.floor(simT * 3) !== Math.floor((simT - dt) * 3)) FX.dust(ACT.P.x - 4, ACT.P.y + 5, Math.PI * 0.5, 'gravel', 0.35);
+}
+let simT = 0, nextLoot = 2.2;
+function step(dt, bench) {
+  simT += dt;
+  if (demoOn || bench) runGuns(dt, bench);
+  moveBullets(dt);
+  walker(dt);
+  if (!bench && demoOn && simT > nextLoot) {
+    nextLoot = simT + rr(2.5, 4);
+    FX.text(96 + rr(-10, 10), 270, '+' + Math.round(rr(8, 60) * 100).toLocaleString('ja-JP') + ' CR', '#e8e4d8', 12);
+    if (rng() < 0.5) FX.splash(rr(80, 700), rr(405, 440));
+  }
+}
+
+/* ------------------------------------------------------------------ drawing */
+function drawActor(a) {
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(2, 4, 13, 11, 0, 0, TAU); ctx.fill();
+  ctx.rotate(a.face);
+  ctx.strokeStyle = '#141a19'; ctx.lineWidth = 4; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(4, 3); ctx.lineTo(21, 3); ctx.stroke();
+  ctx.fillStyle = a.col; ctx.strokeStyle = '#0a0f0e'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, 10, 12, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  if (a.band) { ctx.fillStyle = '#e8e4d8'; ctx.fillRect(-4, -12, 6, 3); }
+  ctx.fillStyle = a.head; ctx.beginPath(); ctx.arc(1, 0, 5.5, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawLightsPreview() {
+  const L = FX.lights;
+  if (!L.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of L) {
+    const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+    g.addColorStop(0, l.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.32 * l.i;
+    ctx.fillStyle = g;
+    ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
+  }
+  ctx.restore();
+}
+const perfEl = document.getElementById('perf');
+const hist = new Float32Array(60); let hi = 0;
+let fps = 60, lastNow = performance.now(), mode = 'live', bench = null;
+let lastPerfText = '';
+
+function render(dt, doUpdate) {
+  const t0 = performance.now();
+  if (doUpdate) FX.update(dt);
+  const t1 = performance.now();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b1110'; ctx.fillRect(0, 0, cv.width, cv.height);
+  worldTransform();
+  ctx.drawImage(bg, 0, 0, WW, WH);
+  const t2 = performance.now();
+  FX.drawGround(ctx);
+  const t3 = performance.now();
+  for (const k of ['WK', 'R', 'ST', 'WD', 'P']) drawActor(ACT[k]);
+  const t4 = performance.now();
+  FX.drawAir(ctx);
+  const t5 = performance.now();
+  if (darkOn) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(3,7,7,0.6)'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+  if (lightsOn) drawLightsPreview();
+  if (bench && mode === 'bench') { bench.upd += t1 - t0; bench.gnd += t3 - t2; bench.air += t5 - t4; }
+  return (t1 - t0) + (t3 - t2) + (t5 - t4);
+}
+
+function updatePerf(ms, force) {
+  hist[hi++ % hist.length] = ms;
+  if (hi % 10 && !force) return;
+  let sum = 0, mx = 0;
+  const n = Math.min(hi, hist.length);
+  for (let i = 0; i < n; i++) { sum += hist[i]; if (hist[i] > mx) mx = hist[i]; }
+  const st = FX.stats();
+  let t = 'FX ' + (sum / n).toFixed(3) + ' ms 平均 / ' + mx.toFixed(2) + ' 最大  (update+描画)\n' +
+    '粒子 ' + st.particles + '/' + FX.CAPS.particles + '  デカール ' + st.decals + '/' + FX.CAPS.decals +
+    '  ライト ' + st.lights + '  曳光 ' + st.tracers + '  閃光 ' + st.flashes + '  文字 ' + st.texts + '\n' +
+    Math.round(fps) + ' fps  品質 ' + st.quality + (mode === 'bench' ? '  負荷テスト中…' : '');
+  if (bench && bench.result) t += '\n負荷テスト(3丁フルオート 5秒): 平均 ' + bench.result.avgMs.toFixed(3) + ' / p95 ' + bench.result.p95Ms.toFixed(3) + ' / 最大 ' + bench.result.maxMs.toFixed(2) + ' ms, 最大粒子 ' + bench.result.peakParticles;
+  if (t !== lastPerfText) { perfEl.textContent = t; lastPerfText = t; }
+}
+
+function frame(now) {
+  const real = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+  lastNow = now;
+  if (real > 0) fps = fps * 0.95 + (1 / real) * 0.05;
+  const dt = real || 1 / 60;
+  const benchOn = mode === 'bench';
+  step(dt, benchOn);
+  const ms = render(dt, true);
+  if (benchOn) {
+    bench.times.push(ms);
+    const st = FX.stats();
+    if (st.particles > bench.peak) bench.peak = st.particles;
+    if (st.decals > bench.peakDecals) bench.peakDecals = st.decals;
+    bench.t += dt;
+    if (bench.t >= 5) finishBench();
+  }
+  updatePerf(ms);
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------------------------------------------ benchmark */
+function startBench() {
+  return new Promise((resolve) => {
+    FX.reset(); FX.seed(99); bullets.length = 0;
+    for (const g of GUNS) { g.left = 0; g.pause = 0; g.cd = 0; }
+    playerWeapon = 'rifle';
+    bench = { t: 0, times: [], peak: 0, peakDecals: 0, shots0: shots, resolve, result: null, upd: 0, gnd: 0, air: 0 };
+    mode = 'bench';
+    syncButtons();
+  });
+}
+function finishBench() {
+  const ts = bench.times.slice().sort((a, b) => a - b);
+  const avg = ts.reduce((a, b) => a + b, 0) / ts.length;
+  bench.result = { frames: ts.length, avgMs: avg, p95Ms: ts[Math.floor(ts.length * 0.95)], maxMs: ts[ts.length - 1],
+    peakParticles: bench.peak, peakDecals: bench.peakDecals, shots: shots - bench.shots0, quality: FX.stats().quality,
+    updateMs: bench.upd / ts.length, groundMs: bench.gnd / ts.length, airMs: bench.air / ts.length };
+  mode = 'live';
+  for (const g of GUNS) { g.left = 0; g.pause = 0.5; }
+  console.log('[fxbench] ' + JSON.stringify(bench.result));
+  window.__fxbenchResult = bench.result;
+  bench.resolve(bench.result);
+  syncButtons();
+}
+window.__fxbench = startBench;
+window.__fx = FX;
+
+/* ------------------------------------------------------------------ UI */
+const bar = document.getElementById('bar');
+const buttons = [];
+function btn(label, fn, isOn) { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', (e) => { e.stopPropagation(); fn(); syncButtons(); }); bar.appendChild(b); buttons.push({ b, isOn }); return b; }
+function sep() { const s = document.createElement('span'); s.className = 'sep'; bar.appendChild(s); }
+function syncButtons() { for (const { b, isOn } of buttons) if (isOn) b.classList.toggle('on', !!isOn()); }
+btn('オートデモ', () => { demoOn = !demoOn; }, () => demoOn);
+btn('負荷テスト 5秒', () => { if (mode !== 'bench') startBench(); }, () => mode === 'bench');
+sep();
+for (const [w, label] of [['pistol', 'ピストル'], ['smg', 'SMG'], ['shotgun', 'ショットガン'], ['rifle', 'ライフル'], ['dmr', 'DMR']]) btn(label, () => { playerWeapon = w; }, () => playerWeapon === w);
+sep();
+btn('金属', () => { for (let k = 0; k < 6; k++) { const [x, y] = pickWall(WALLS[2], 'left'); FX.impact(x, y, rr(-0.4, 0.4), 'metal', -1, 0); } });
+btn('流血', () => { const a = ACT.R; for (let k = 0; k < 3; k++) FX.blood(a.x + rr(-6, 6), a.y + rr(-6, 6), rr(-1, 1) + 0.6, 1); });
+btn('水', () => { for (let k = 0; k < 3; k++) FX.splash(rr(100, 680), rr(408, 440)); });
+btn('薬莢', () => { const a = ACT.P; for (let k = 0; k < 12; k++) FX.casing(a.x, a.y, a.face + rr(-0.2, 0.2), k % 3 ? playerWeapon : 'shotgun'); });
+btn('文字', () => { FX.text(ACT.P.x, ACT.P.y - 26, '+12,400 CR', '#e8e4d8', 13); FX.text(ACT.R.x, ACT.R.y - 24, 'ヘッドショット', '#ff4d3a', 13); FX.text(ACT.R.x, ACT.R.y - 24, '-86', '#ff4d3a', 16); });
+btn('焦げ跡', () => { FX.decal('scorch', 400, 330, rr(0, TAU), 30); FX.shake(0.9); for (let k = 0; k < 8; k++) FX.impact(400 + rr(-10, 10), 330 + rr(-10, 10), rr(0, TAU), 'dirt', undefined, undefined, 1.5); });
+btn('揺れ', () => FX.shake(0.7));
+sep();
+btn('ライト', () => { lightsOn = !lightsOn; }, () => lightsOn);
+btn('暗所', () => { darkOn = !darkOn; }, () => darkOn);
+const qBtn = btn('品質', () => { quality = quality === 'high' ? 'med' : quality === 'med' ? 'low' : 'high'; FX.setQuality(quality); qBtn.textContent = '品質: ' + quality; });
+qBtn.textContent = '品質: ' + quality;
+btn('リセット', () => { FX.reset(); bullets.length = 0; });
+syncButtons();
+
+cv.addEventListener('pointerdown', (e) => {
+  const p = screenToWorld(e.clientX, e.clientY);
+  const s = surfaceAt(p.x, p.y);
+  const hitR = Math.hypot(p.x - ACT.R.x, p.y - ACT.R.y) < 14 ? { actor: ACT.R } : null;
+  fire(GUNS[0], p.x, p.y, hitR || { x: p.x, y: p.y, surf: s });
+});
+
+/* ------------------------------------------------------------------ gallery (?gallery=1): every effect, frozen */
+function gallery() {
+  FX.reset(); FX.seed(SEED); demoOn = false;
+  const GW = 660, GH = 400;
+  const z = Math.min(VW / GW, (VH - 40) / GH);
+  const labels = [];
+  const L = (x, y, t) => labels.push([x, y, t]);
+  const step = (sec) => { for (let t = 0; t < sec - 1e-6; t += 1 / 60) FX.update(Math.min(1 / 60, sec - t)); };
+  // row 3: decals + settled casings (need time to grow / settle)
+  const dk = [['blood', 7], ['drip', 2.4], ['pool', 18], ['hole', 3], ['hole_metal', 3], ['hole_wood', 3], ['scuff', 7], ['scorch', 24], ['crack', 6]];
+  dk.forEach(([k, sz], i) => { FX.decal(k, 40 + i * 62, 262, k === 'scuff' || k === 'blood' ? 0 : 0.4, sz); L(40 + i * 62, 296, k); });
+  for (let k = 0; k < 6; k++) FX.casing(600 + (k % 3) * 8, 250 + (k >> 1) * 4, -Math.PI / 2, k < 2 ? 'pistol' : k < 4 ? 'rifle' : 'shotgun');
+  L(620, 296, 'casings');
+  step(3);
+  // row 4: texts
+  FX.text(80, 352, '+12,400 CR', '#e8e4d8', 13); FX.text(220, 352, 'ヘッドショット', '#ff4d3a', 13); FX.text(330, 352, '-42', '#e8e4d8', 12);
+  step(0.25);
+  // row 2: impacts against little wall stubs (normal -x), aged 3 frames
+  const surf = ['concrete', 'brick', 'metal', 'wood', 'glass', 'dirt', 'water', 'armor', 'helmet', 'flesh'];
+  surf.forEach((s, i) => { const x = 46 + i * 62, y = 160; FX.impact(x, y, 0, s, -1, 0); L(x - 8, 196, s); });
+  step(0.05);
+  // row 1: muzzle flashes, first frame
+  ['pistol', 'smg', 'shotgun', 'rifle', 'dmr'].forEach((w, i) => { FX.muzzle(30 + i * 120, 70, 0, w); L(52 + i * 120, 104, w); });
+  step(1 / 120);
+  // row 4: tracers
+  FX.tracer(440, 352, 640, 340, '#fff0c2'); FX.tracer(440, 364, 640, 372, '#ff7a52'); FX.tracer(600, 380, 640, 380, '#ffd49a');
+  L(540, 392, 'tracers');
+  // draw
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0b1110'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const zz = dpr * z;
+  ctx.setTransform(zz, 0, 0, zz, dpr * (VW - GW * z) / 2, dpr * 36);
+  ctx.fillStyle = '#1a2523'; ctx.fillRect(0, 0, GW, GH);
+  ctx.strokeStyle = 'rgba(10,16,15,0.55)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = 0; x <= GW; x += 32) { ctx.moveTo(x, 0); ctx.lineTo(x, GH); } for (let y = 0; y <= GH; y += 32) { ctx.moveTo(0, y); ctx.lineTo(GW, y); } ctx.stroke();
+  surf.forEach((s, i) => { const x = 46 + i * 62; if (s === 'water') { ctx.fillStyle = '#0c1f24'; ctx.fillRect(x - 26, 140, 52, 40); } else if (!['flesh', 'armor', 'helmet'].includes(s)) { ctx.fillStyle = s === 'metal' ? '#2c4552' : s === 'brick' ? '#4f3530' : s === 'wood' ? '#574430' : s === 'glass' ? '#26302e' : s === 'dirt' ? '#5c5744' : '#36423f'; ctx.fillRect(x, 140, 14, 40); } else { ctx.fillStyle = '#4d6178'; ctx.beginPath(); ctx.arc(x + 10, 160, 10, 0, TAU); ctx.fill(); } });
+  FX.drawGround(ctx);
+  FX.drawAir(ctx);
+  if (lightsOn) drawLightsPreview();
+  ctx.font = '600 8px system-ui, sans-serif'; ctx.fillStyle = 'rgba(159,179,171,0.8)'; ctx.textAlign = 'center';
+  for (const [x, y, t] of labels) ctx.fillText(t, x, y);
+  perfEl.textContent = 'ギャラリー: 1行目 マズルフラッシュ / 2行目 着弾 (3フレーム後) / 3行目 デカール・薬莢 / 4行目 文字・曳光';
+  window.__fxFrozen = true;
+}
+
+/* ------------------------------------------------------------------ start */
+FX.prewarm(); // build the sprite atlas up front so the perf numbers exclude the one-off build
+if (qs.get('gallery') === '1') {
+  gallery();
+} else if (FREEZE !== null) {
+  // deterministic: fixed steps to the requested time, then draw that single frame
+  const dt = 1 / 60;
+  const n = Math.round(FREEZE / dt);
+  for (let k = 0; k < n; k++) { step(dt, false); FX.update(dt); }
+  render(dt, false); // warm-up draw (first-use costs: gradients, glyphs, texture upload) — not measured
+  const ms = render(dt, false);
+  updatePerf(ms, true);
+  perfEl.textContent += '\n(t=' + FREEZE.toFixed(2) + ' s 固定)';
+  window.__fxFrozen = true;
+} else {
+  if (qs.get('bench') === '1') startBench();
+  requestAnimationFrame((now) => { lastNow = now; requestAnimationFrame(frame); });
+}
+</script>
+</body>
+</html>

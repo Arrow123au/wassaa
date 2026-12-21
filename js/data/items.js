@@ -2,7 +2,7 @@
 // Field contract: docs/SPEC.md §3.1. Every name/term here is original to FOGLINE.
 //
 // Economy anchors (base `value` in CR; trader buys at ×1.25, sells at ×0.55):
-//   start 25,000 CR · starter pistol 3,000 · rifle 14,000 · plate carrier 11,000
+//   start 25,000 CR · starter pistol 2,500 · rifle 14,000 · plate carrier 11,000
 //   ammo `value` is PER ROUND · armor/helmet value scales with durability (itemutil.itemValue)
 // Grid footprints: pistols 2×1, SMG 3×2, long guns 4×2 / 5×2, vests 2×3 / 3×3, helmets 2×2,
 //   bags 2×2 / 2×3 / 3×3 / 3×4, small valuables 1×1 / 2×1 / 1×2.
@@ -26,7 +26,7 @@ export const TYPE_NAMES = {
 export const CALIBER_NAMES = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ゲージ' };
 
 /** Rarity labels 1..5 (index = rarity). */
-export const RARITY_NAMES = ['', 'ありふれた', '一般', '希少', '貴重', '伝説級'];
+export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級'];
 
 /**
  * All item definitions keyed by id (see SPEC §3.1 for fields).
@@ -114,7 +114,7 @@ export const ITEMS = {
     caliber: '12g', dmg: 18, pen: 4, armorDmg: 0.22, pellets: 8, stack: 24, tracer: '#ffd49a',
   },
   a12_slug: {
-    id: 'a12_slug', name: '12ga スラッグ', short: 'スラグ', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 55,
+    id: 'a12_slug', name: '12ga スラッグ', short: 'スラッグ', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 55,
     rarity: 2, icon: 'ammo_shell', tint: '#3e6d8c', desc: '一粒の大きな鉛弾。散弾銃を短距離の大砲に変える。',
     caliber: '12g', dmg: 85, pen: 22, armorDmg: 0.55, pellets: 1, stack: 24, tracer: '#ffc58a',
   },

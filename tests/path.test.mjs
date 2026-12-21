@@ -1,4 +1,4 @@
-// Tests for js/world/path.js — run with: node --test tests/
+// Tests for js/world/path.js — run with: node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findPath, smoothPath, lineWalkable, nearestWalkable, pathStats } from '../js/world/path.js';
@@ -276,6 +276,41 @@ test('lineWalkable', () => {
   // bad input
   assert.equal(lineWalkable(null, 0, 0, 1, 1, 0, T), false);
   assert.equal(lineWalkable(g, NaN, 0, 1, 1, 0, T), false);
+  assert.equal(lineWalkable(g, 0, 0, 1, NaN, 0, T), false);
+  // a thin line clipping a blocked tile's corner for ~5.7 px is blocked (no sampling gaps)
+  const hole = gridFrom(['...', '.#.', '...']);
+  assert.equal(lineWalkable(hole, 1, 29, 41, 69, 0, T), false);
+  assert.equal(lineWalkable(hole, 41, 69, 1, 29), false); // reversed, default radius/tile
+  assert.equal(lineWalkable(hole, 1, 33.5, 41, 73.5, 0, T), true); // passes just outside the corner (32,64)
+});
+
+test('lineWalkable is exact for the swept bounding box (randomized)', () => {
+  const rng = makeRng(31);
+  // reference: segment vs every blocked tile grown by r (open overlap, slab test)
+  const sweptHits = (grid, x0, y0, x1, y1, r) => {
+    for (let ty = -1; ty <= grid.h; ty++) for (let tx = -1; tx <= grid.w; tx++) {
+      if (grid.walkable(tx, ty)) continue;
+      let t0 = 0, t1 = 1, ok = true;
+      for (const [o, d, lo, hi] of [[x0, x1 - x0, tx * T - r, (tx + 1) * T + r], [y0, y1 - y0, ty * T - r, (ty + 1) * T + r]]) {
+        if (d === 0) { if (!(o > lo && o < hi)) ok = false; continue; }
+        const a = (lo - o) / d, b = (hi - o) / d;
+        t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+      }
+      if (ok && t1 - t0 > 1e-6) return true;
+    }
+    return false;
+  };
+  let blocked = 0;
+  for (let i = 0; i < 3000; i++) {
+    const g = randomGrid(rng, 10, 10, 0.2);
+    const r = [0, 3, 8, 12][i & 3];
+    const p = () => r + 0.5 + rng() * (10 * T - 2 * r - 1);
+    const x0 = p(), y0 = p(), x1 = p(), y1 = p();
+    const ref = !sweptHits(g, x0, y0, x1, y1, r);
+    if (!ref) blocked++;
+    assert.equal(lineWalkable(g, x0, y0, x1, y1, r, T), ref, `r=${r} ${x0},${y0} -> ${x1},${y1}`);
+  }
+  assert.ok(blocked > 300 && blocked < 2900);
 });
 
 test('bad input never throws', () => {

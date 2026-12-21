@@ -43,8 +43,6 @@ const hline = (x0, x1, y, c) => { for (let i = Math.min(x0, x1); i <= Math.max(x
 const vline = (x, y0, y1, c) => { for (let j = Math.min(y0, y1); j <= Math.max(y0, y1); j++) set(x, j, c); };
 /** Building shell: walls + floor. */
 function box(x, y, w, h, wall, floor) { fill(x, y, w, h, floor); frame(x, y, w, h, wall); }
-/** Replace only some chars inside a rect. */
-function replaceIn(x, y, w, h, from, to) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (is(i, j, from)) set(i, j, to); }
 /** Seeded speckle of `to` over tiles currently in `from`. */
 function speckle(x, y, w, h, from, to, p) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (is(i, j, from) && rng() < p) set(i, j, to); }
 /** Filled ellipse. */
@@ -107,6 +105,16 @@ const meta = { zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns
 const zone = (id, name, rect, tier) => meta.zones.push({ id, name, rect, tier });
 
 // ================================================================================================
+// Layout overview (tile coords; x → east, y → south):
+//
+//   x 0..33            x 34..37   x 38..80                 x 81..84   x 85..119
+//   霧浜団地 (y 0-21)   北検問所通り 旧検疫本部 HQ (y 0-31)       東通り     貨物ヤード rail yard (y 0-32)
+//   霧浜診療所 (y 22-34) (N road)  ── 港湾大通り avenue y 34-37 ──────────────── 旧道トンネル (E edge)
+//   臨海公園 (y 35-54)             港湾管理事務所 + plaza (y 38-62)      コンテナヤード (y 42-69)
+//   旧魚市場 (y 55-69)             中央埠頭 sheds (y 63-69) | basin x 75-80
+//   ── 岸壁通り quay lane y 70-72 (bridge over the basin), apron y 73-78 ──────────────────────
+//   sea y 79-89: 第1桟橋 x 10-13, 第3桟橋 x 55-59 (boat extract), 第2桟橋 x 83-86, cargo ship x 90-116
+//
 // 1. base terrain: concrete land, sea in the south (y >= 79)
 fill(0, 0, W, H, '.');
 fill(0, 79, W, H - 79, '~');
@@ -241,11 +249,11 @@ function fishMarket() {
 fishMarket();
 
 // ================================================================================================
-// 7. N edge: 北検問所 (north checkpoint) — barriers + warden booth straddling the HQ fence
+// 7. N edge: 旧料金所 (old toll booth, paid extract) — barriers + warden booth straddling the HQ fence
 function checkpoint() {
   hline(34, 37, 0, 'f');                          // closed gate in the cordon wall
   hline(34, 35, 6, 'c'); hline(36, 37, 9, 'c');   // chicane barriers
-  meta.extracts.push({ id: 'gate', name: '北検問所', rect: [34, 1, 4, 3], kind: 'paid', cost: 3000 });
+  meta.extracts.push({ id: 'gate', name: '旧料金所', rect: [34, 1, 4, 3], kind: 'paid', cost: 3000 });
 }
 checkpoint();
 
@@ -380,7 +388,7 @@ function quay() {
   fill(83, 79, 4, 7, '.');                                                 // 第2桟橋
   fill(60, 84, 2, 4, 'v');                                                 // the boat at pier 3
   fill(8, 81, 2, 3, 'v'); fill(14, 80, 2, 3, 'v'); fill(87, 82, 2, 3, 'v');
-  meta.extracts.push({ id: 'pier', name: '第3桟橋のボート', rect: [55, 85, 5, 3], kind: 'always' });
+  meta.extracts.push({ id: 'pier', name: '渡し舟', rect: [55, 85, 5, 3], kind: 'always' });
   // moored cargo ship (deck '=', hull 'H'), two gangways
   stamp(90, 79, [
     '            ==     ==     ',
@@ -412,7 +420,7 @@ function railYard() {
   hline(88, 89, 22, 'c'); hline(94, 95, 22, 'c'); hline(100, 101, 29, 'c'); hline(110, 111, 27, 'c');
   // loading platform beside the waiting freight train (switch extract)
   fill(113, 1, 5, 6, '.');
-  meta.extracts.push({ id: 'train', name: '貨物列車', rect: [113, 2, 5, 3], kind: 'switch', switchId: 'sw_signal', delay: 60 });
+  meta.extracts.push({ id: 'train', name: '最終貨物便', rect: [113, 2, 5, 3], kind: 'switch', switchId: 'sw_signal', delay: 60 });
   // signal box between tracks 3 and 4
   box(103, 16, 5, 6, '#', '_'); set(105, 21, '+');
   windows(103, 16, 5, 6, 'w', 'nsew');
@@ -432,7 +440,7 @@ function railYard() {
 railYard();
 
 // ================================================================================================
-// 12. E edge: 旧道トンネル (old road tunnel) cut into a wooded hill
+// 12. E edge: 山手隧道 (old hillside tunnel) cut into a wooded hill
 function tunnel() {
   // wooded hill (x ~102..118, y 28..41) that the old road tunnels into
   for (let y = 28; y <= 41; y++) for (let x = 99; x <= 118; x++) {
@@ -444,7 +452,7 @@ function tunnel() {
   hline(109, 118, 33, '#'); hline(109, 118, 38, '#');                      // tunnel walls
   fill(108, 31, 2, 3, '#'); fill(108, 38, 2, 3, '#');                      // portal face / wing walls
   fill(108, 34, 11, 4, ',');
-  meta.extracts.push({ id: 'tunnel', name: '旧道トンネル', rect: [114, 34, 4, 4], kind: 'always' });
+  meta.extracts.push({ id: 'tunnel', name: '山手隧道', rect: [114, 34, 4, 4], kind: 'always' });
   fill(104, 35, 2, 1, 'v');
 }
 tunnel();
@@ -602,7 +610,8 @@ ai(60, 28, 'warden', 2, 'hq');
 ai(42, 18, 'warden', 1, 'hq');
 ai(77, 9, 'warden', 1, 'hq');
 ai(52, 14, 'warden', 2, 'hq');
-ai(117, 9, 'rival', 1, 'railyard');
+ai(104, 29, 'rival', 1, 'railyard');   // ≥14 tiles from every P: raid.js picks the spawn farthest from AI, so a rival
+                                       // 9 tiles from P 118,18 (old spot 117,9) meant that spawn was never chosen
 ai(2, 75, 'rival', 1, 'fishmarket');
 meta.boss = { x: 63, y: 12, guards: 3 };   // antechamber south row: ±70px guard jitter can never resolve into the vault
 

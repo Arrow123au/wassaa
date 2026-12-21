@@ -1,4 +1,4 @@
-// Tests for js/world/vis.js — run with: node --test tests/
+// Tests for js/world/vis.js — run with: node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { visibilityPolygon, pointInPolygon, polygonArea, buildTileSegments } from '../js/world/vis.js';

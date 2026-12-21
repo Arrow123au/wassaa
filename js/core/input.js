@@ -1,0 +1,1151 @@
+// FOGLINE input (input agent): floating twin-stick touch controls + contextual buttons, keyboard/mouse
+// and standard-mapping gamepad, merged into one live `Input.state` object.
+//
+// Integration (raid screen):
+//   Input.init(raidRootEl)        once (idempotent). Builds <div class="tc-layer"> inside the root
+//                                 (root: position:relative/absolute, full screen, holds <canvas> + HUD).
+//   every frame: Input.update(dt) BEFORE the simulation, then raid.update(dt, Input); the HUD/main loop
+//                                 calls Input.setButton(...) (cheap: DOM is touched only on change).
+//   overlays open: Input.enable(false); closed: Input.enable(true).
+// Styles live in css/input.css (class prefix tc-). Coordinates are CSS px relative to the root's top-left,
+// screen axes (+x right, +y down). The module touches the DOM only from init() on, so importing it is
+// side-effect free. update() does not allocate (DOM transform strings are built only when a stick moves).
+import { clamp } from './util.js';
+
+/* ------------------------------------------------------------------------------------------------
+ * Tunables. Lengths are CSS px at control scale 1 (multiplied by the effective layout scale).
+ * ---------------------------------------------------------------------------------------------- */
+const STICK_BASE = 128;          // stick base diameter
+const STICK_KNOB = 56;           // knob diameter
+const STICK_RADIUS = 52;         // knob travel for full deflection (magnitude 1)
+const DEAD_ZONE = 0.10;          // move stick radial dead zone (fraction of STICK_RADIUS)
+const FOLLOW_SLACK = 20;         // finger further than radius + slack drags the stick origin along
+const SNEAK_EDGE = 0.45;         // move magnitude below this = sneak (player.js); drawn as an inner ring
+const SPRINT_EDGE = 0.85;        // auto-sprint: magnitude above this ...
+const SPRINT_HOLD = 0.25;        // ... held this long (s)
+const SPRINT_EXIT = 0.70;        // auto-sprint ends (and a cancelSprint() block clears) below this magnitude
+const LOCK_DIST = 92;            // sprint-lock chevron target: centre this far above the move base centre
+const LOCK_R = 22;               // ... radius; the finger inside it locks sprint until the stick is released
+const LOCK_LANE = 15;            // deg either side of straight up where the base does not drag-follow
+const AIM_ACTIVE = 0.12;         // aim stick magnitude for aimActive
+const FIRE_RING = 0.62;          // aim magnitude at/after which fire = true (drawn as the fire ring)
+const FIRE_HYST = 0.04;          // fire releases below FIRE_RING - FIRE_HYST (no chatter on the ring)
+const AIM_LINGER = 0.20;         // s aimActive stays on (fire off) after the aim finger lifts
+const TAP_TIME = 180;            // ms: an aim-zone touch shorter than this ...
+const TAP_MOVE = 12;             // px: ... that moved less than this = pressed('tapshot')
+const MOVE_ZONE_W = 0.45;        // landscape move zone: near 45% of the width ...
+const MOVE_ZONE_H = 0.75;        // ... x lower 75% of the height
+const AIM_ZONE_W = 0.45;         // landscape aim zone: far 45% of the width ...
+const AIM_ZONE_H = 0.65;         // ... x lower 65%
+const PORTRAIT_ZONE_H = 0.45;    // portrait: both sticks in the lower 45%, split at the centre line
+const BTN = 64;                  // reload / swap / heal
+const BTN_INTERACT = 76;         // contextual interact
+const BTN_SMALL = 52;            // sprint / sneak toggles
+const BTN_TOP = 48;              // inventory / map
+const BTN_PAUSE = 44;            // pause
+const HIT_PAD = 6;               // hit circle extends this far beyond the visual circle
+const HIT_MIN_R = 22;            // ... and is never smaller than a 44 px target
+const EDGE = 12;                 // thumb-control margin from the safe-area edges
+const TOP_EDGE = 10;             // margin of the corner system buttons
+const GAP = 10;                  // min gap between neighbouring buttons in a cluster
+const HUD_TOP_LEFT_H = 80;       // reserved HUD block (top-left, right of pause): controls stay below it
+const HUD_BOTTOM_W = 280;        // reserved bottom-centre HUD strip (weapon / ammo): idle hints keep out
+const HUD_BOTTOM_H = 64;
+const CORNER = 194;              // landscape: reload centre this far above the bottom (corner left to the aim stick)
+const PAD_DEAD = 0.15;           // gamepad stick dead zone
+const PAD_AIM = 0.25;            // right stick magnitude for aimActive
+const PAD_TRIGGER = 0.30;        // RT value for fire (releases below 0.2)
+const PRESS_TTL = 1000;          // ms an unconsumed press stays pending
+const WHEEL_STEP = 40;           // accumulated wheel delta (px) per swap
+const WHEEL_GAP = 220;           // ms min between wheel swaps
+const FIRE_HAPTIC_GAP = 60;      // ms min between 'fire' vibrations
+const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
+
+/** Every action pressed() knows. */
+const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'heal', 'inventory', 'map', 'pause', 'sprint', 'sneak', 'tapshot']);
+/** Actions that keyboard/gamepad still register while disabled (so the same key closes an overlay). */
+const SYSTEM = { inventory: 1, map: 1, pause: 1 };
+
+// Keyboard: KeyboardEvent.code -> action (press) / movement / hold.
+const KEY_PRESS = {
+  KeyR: 'reload', KeyQ: 'swap', KeyH: 'heal', KeyF: 'interact', KeyE: 'interact',
+  Tab: 'inventory', KeyI: 'inventory', KeyM: 'map', Escape: 'pause', KeyP: 'pause', KeyC: 'sneak',
+};
+const KEY_MOVE = { KeyW: 0, ArrowUp: 0, KeyS: 1, ArrowDown: 1, KeyA: 2, ArrowLeft: 2, KeyD: 3, ArrowRight: 3 };
+const KEY_SHIFT = { ShiftLeft: 1, ShiftRight: 1 };
+const KEY_CTRL = { ControlLeft: 1, ControlRight: 1 };
+// e.key fallback when e.code is empty (some virtual keyboards)
+const KEY_FALLBACK = { Escape: 'Escape', Esc: 'Escape', Tab: 'Tab', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft', Control: 'ControlLeft', ' ': 'Space' };
+
+// Gamepad (standard mapping) button index -> action.
+const PAD_PRESS = { 0: 'interact', 1: 'sneak', 2: 'reload', 3: 'inventory', 4: 'heal', 5: 'swap', 8: 'map', 9: 'pause', 10: 'sprint' };
+
+// Button visuals: [action, size, caption]. Captions are short Japanese labels inside the circle.
+const BTN_DEFS = [
+  ['reload', BTN, 'リロード'], ['swap', BTN, '持替'], ['heal', BTN, '回復'], ['interact', BTN_INTERACT, '調べる'],
+  ['sprint', BTN_SMALL, '走る'], ['sneak', BTN_SMALL, '忍び足'],
+  ['inventory', BTN_TOP, '所持品'], ['map', BTN_TOP, '地図'], ['pause', BTN_PAUSE, ''],
+];
+
+// Stroke icons, 24x24 viewBox, drawn with currentColor (no emoji, no fills).
+const ICONS = {
+  reload: '<path d="M18.06 8.5A7 7 0 1 1 12 5"/><path d="M9.3 2.3 12 5l-2.7 2.7"/>',
+  swap: '<path d="M4.8 8.4h13.4"/><path d="M15 5.2l3.2 3.2-3.2 3.2"/><path d="M19.2 15.6H5.8"/><path d="M9 12.4l-3.2 3.2L9 18.8"/>',
+  heal: '<rect x="4" y="4" width="16" height="16" rx="3.6"/><path d="M12 8.1v7.8M8.1 12h7.8"/>',
+  sprint: '<path d="M6.4 12.4 12 6.8l5.6 5.6"/><path d="M6.4 18.2 12 12.6l5.6 5.6"/>',
+  sneak: '<circle cx="15.7" cy="5.3" r="2.1"/><path d="M13.6 8.3c-2.6.5-4.6 2.1-5.4 4.8"/>' +
+    '<path d="M12.9 9.6l2.3 3.1 2.7.5"/><path d="M8.2 13.1l4.7 1.8-.8 4.7h2.5"/><path d="M8.2 13.1l-2 4.2-2.6 2.2"/>' +
+    '<path d="M3 21.4h18" opacity=".45"/>',
+  inventory: '<path d="M6.4 9.7A3.7 3.7 0 0 1 10.1 6h3.8a3.7 3.7 0 0 1 3.7 3.7v8.9a1.5 1.5 0 0 1-1.5 1.5H7.9a1.5 1.5 0 0 1-1.5-1.5z"/>' +
+    '<path d="M9.6 6V4.9A1.9 1.9 0 0 1 11.5 3h1a1.9 1.9 0 0 1 1.9 1.9V6"/><path d="M6.4 11.4h11.2"/><path d="M9.2 14.2h5.6v3.4H9.2z"/>',
+  map: '<path d="M3.6 6.3 9 4.2l6 2.1 5.4-2.1v13.5L15 19.8l-6-2.1-5.4 2.1z"/><path d="M9 4.2v13.5M15 6.3v13.5"/>',
+  pause: '<path d="M9 6.4v11.2M15 6.4v11.2" stroke-width="2.6"/>',
+  interact: '<path d="M8.4 12.3V6.5a1.4 1.4 0 0 1 2.8 0v4.7"/><path d="M11.2 11V4.9a1.4 1.4 0 0 1 2.8 0v6.2"/>' +
+    '<path d="M14 11.2V6.7a1.4 1.4 0 0 1 2.8 0v6.5c0 3.9-2.4 6.9-5.9 6.9-2.5 0-3.9-1-5.2-3.1l-2.1-3.4a1.5 1.5 0 0 1 2.5-1.6l1.6 2"/>',
+};
+
+const RING_C = 2 * Math.PI * 46;           // progress ring circumference (viewBox 100, r 46)
+const RING_DASH = [];                       // precomputed stroke-dashoffset strings, index = round(p*100)
+for (let i = 0; i <= 100; i++) RING_DASH.push((RING_C * (1 - i / 100)).toFixed(2));
+const COS_LANE = Math.cos(LOCK_LANE * Math.PI / 180);
+
+/* ------------------------------------------------------------------------------------------------
+ * Module state
+ * ---------------------------------------------------------------------------------------------- */
+/** Live input state (same object identity forever). See README of Input below. */
+const state = {
+  move: { x: 0, y: 0 }, moveMag: 0,
+  aim: { x: 0, y: 0 }, aimActive: false, aimMag: 0,
+  fire: false, fireEdge: false,
+  sprint: false, sneak: false,
+  mouse: { x: 0, y: 0, active: false },
+  touch: false,
+};
+
+let inited = false;
+let root = null, layer = null, ctl = null, probe = null, ro = null;
+let enabled = true;
+let touchMode = false;
+let showOnDesktop = false;
+let leftHanded = false;
+let userScale = 1;
+let ctlOpacity = 1;
+let hapticsOn = true;
+let lastFireHaptic = 0;
+
+const rect = { left: 0, top: 0 };
+let rectTimer = 0;
+
+/** Layout info (live, read-only for callers): positions of every control in root CSS px. */
+const layoutInfo = {
+  w: 0, h: 0, portrait: false, leftHanded: false, scale: 1,
+  safe: { l: 0, r: 0, t: 0, b: 0 },
+  moveZone: { x: 0, y: 0, w: 0, h: 0 },
+  aimZone: { x: 0, y: 0, w: 0, h: 0 },
+  hints: { move: { x: 0, y: 0, r: 0 }, aim: { x: 0, y: 0, r: 0 } },
+  stick: { base: STICK_BASE, knob: STICK_KNOB, radius: STICK_RADIUS },
+  /** action -> { x, y (centre), r (visual radius), size, hitR, visible, enabled } */
+  buttons: {},
+};
+
+// ---- buttons
+const btns = [];
+const btnBy = Object.create(null);
+for (const [action, size, caption] of BTN_DEFS) {
+  const b = {
+    action, base: size, caption,
+    el: null, face: null, cap: null, badgeEl: null, ringC: null,
+    x: 0, y: 0, size, r: size / 2, hitR: Math.max(HIT_MIN_R, size / 2 + HIT_PAD),
+    // external (setButton) state
+    visible: action !== 'interact', enabled: true, label: null, badge: null, extActive: false, pIdx: 0, highlight: false,
+    // internal
+    downN: 0, denyT: 0, intActive: false,
+    // applied DOM flags
+    fHide: false, fDis: false, fAct: false, fDown: false, fHl: false, fDeny: false, fProg: false, fBadge: false,
+    info: { x: 0, y: 0, r: size / 2, size, hitR: 0, visible: action !== 'interact', enabled: true },
+  };
+  btns.push(b);
+  btnBy[action] = b;
+  layoutInfo.buttons[action] = b.info;
+}
+
+// ---- sticks
+function makeStick(kind) {
+  return {
+    kind, id: -1, active: false, t0: 0,
+    sx: 0, sy: 0,          // touch-down point (tap detection)
+    ox: 0, oy: 0,          // neutral origin (where the finger landed; drags along)
+    bx: 0, by: 0,          // base visual centre (origin clamped inside the safe area)
+    kx: 0, ky: 0,          // knob offset from the base centre
+    vx: 0, vy: 0, mag: 0,  // output vector / magnitude
+    maxD: 0, wasAim: false, fire: false,
+    el: null, baseEl: null, knobEl: null, subEl: null, lockEl: null,
+    // applied visuals
+    vOn: false, vbx: 1e9, vby: 1e9, vkx: 1e9, vky: 1e9, vMode: -1, vFire: false, vLock: false,
+  };
+}
+const mv = makeStick('move');
+const am = makeStick('aim');
+const hints = { move: null, aim: null };
+
+// ---- pointers: pointerId -> owner (mv | am | OWN_MOUSE | button record)
+const OWN_MOUSE = { mouse: true };
+const owners = new Map();
+let mouseFire = false;
+
+// ---- presses
+const pressT = Object.create(null);
+for (const a of ACTIONS) pressT[a] = 0;
+
+// ---- keyboard
+const keyDown = Object.create(null);   // code -> true while held
+const kbDir = [0, 0, 0, 0];             // up, down, left, right held counts
+let shiftHeld = false, ctrlHeld = false;
+
+// ---- sprint / sneak
+let sprintToggle = false, sprintToggleMoved = false;
+let autoSprint = false, sprintHold = 0, sprintLock = false, sprintBlocked = false;
+let sneakToggle = false;
+
+// ---- aim linger / fire
+let aimLinger = 0, lastAimX = 0, lastAimY = 0, lastAimMag = 0;
+let fireLatch = false, prevFire = false;
+
+// ---- wheel
+let wheelAcc = 0, wheelT = 0;
+
+// ---- gamepad
+let padKnown = false, padFresh = true;
+const padPrev = new Uint8Array(24);
+let padMoveX = 0, padMoveY = 0, padMoveMag = 0;
+let padAimX = 0, padAimY = 0, padAimMag = 0;
+let padFire = false, padDirX = 1, padDirY = 0;
+
+// ---- visual flags of the layer
+let fShow = null, fTouch = null, fOff = null, fLeft = null, fPortrait = null, fMv = false, fAm = false;
+
+/* ------------------------------------------------------------------------------------------------
+ * Helpers
+ * ---------------------------------------------------------------------------------------------- */
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+
+function press(action) {
+  if (action in pressT) pressT[action] = nowMs() || 1;
+}
+
+function isTypingTarget(el) {
+  if (!el || el === document.body) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+}
+
+function cls(el, name, on) { if (el) el.classList.toggle(name, on); }
+
+function setXY(el, x, y) { el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; }
+
+function setSize(el, d, centred) {
+  el.style.width = d + 'px';
+  el.style.height = d + 'px';
+  if (centred) { el.style.left = (-d / 2) + 'px'; el.style.top = (-d / 2) + 'px'; }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * DOM
+ * ---------------------------------------------------------------------------------------------- */
+function svg(c, inner, vb) {
+  return '<svg class="' + c + '" viewBox="' + (vb || '0 0 24 24') + '" aria-hidden="true" focusable="false">' + inner + '</svg>';
+}
+
+function buildDom() {
+  layer = document.createElement('div');
+  layer.className = 'tc-layer';
+  layer.setAttribute('aria-hidden', 'true');
+  let h = '<div class="tc-probe"></div><div class="tc-ctl">';
+  h += '<div class="tc-hint tc-hint-move"><i class="tc-hint-ring"></i><i class="tc-hint-sub"></i></div>';
+  h += '<div class="tc-hint tc-hint-aim"><i class="tc-hint-ring"></i><i class="tc-hint-sub"></i></div>';
+  for (const b of btns) {
+    h += '<div class="tc-btn tc-btn-' + b.action + '" data-action="' + b.action + '"><div class="tc-face">' +
+      svg('tc-ico', ICONS[b.action]) + (b.action === 'pause' ? '' : '<span class="tc-cap"></span>') + '</div>' +
+      svg('tc-ring', '<circle cx="50" cy="50" r="46"/>', '0 0 100 100') + '<span class="tc-badge"></span></div>';
+  }
+  h += '<div class="tc-stick tc-stick-move"><div class="tc-base"><i class="tc-sub"></i></div>' +
+    '<div class="tc-lock">' + svg('tc-lock-ico', ICONS.sprint) + '</div><div class="tc-knob"><i class="tc-dot"></i></div></div>';
+  h += '<div class="tc-stick tc-stick-aim"><div class="tc-base"><i class="tc-sub"></i></div>' +
+    '<div class="tc-knob"><i class="tc-dot"></i></div></div>';
+  h += '</div>';
+  layer.innerHTML = h;
+  probe = layer.querySelector('.tc-probe');
+  ctl = layer.querySelector('.tc-ctl');
+  hints.move = layer.querySelector('.tc-hint-move');
+  hints.aim = layer.querySelector('.tc-hint-aim');
+  for (const b of btns) {
+    b.el = layer.querySelector('.tc-btn-' + b.action);
+    b.face = b.el.querySelector('.tc-face');
+    b.cap = b.el.querySelector('.tc-cap');
+    b.badgeEl = b.el.querySelector('.tc-badge');
+    b.ringC = b.el.querySelector('.tc-ring circle');
+    if (b.cap) b.cap.textContent = b.label == null ? b.caption : String(b.label);
+    b.badgeEl.textContent = b.badge == null ? '' : String(b.badge);
+    b.ringC.style.strokeDasharray = RING_C.toFixed(2) + ' 400';
+    b.ringC.style.strokeDashoffset = RING_DASH[b.pIdx];
+    applyBtn(b);
+  }
+  for (const st of [mv, am]) {
+    st.el = layer.querySelector('.tc-stick-' + st.kind);
+    st.baseEl = st.el.querySelector('.tc-base');
+    st.subEl = st.el.querySelector('.tc-sub');
+    st.knobEl = st.el.querySelector('.tc-knob');
+    st.lockEl = st.el.querySelector('.tc-lock');
+  }
+}
+
+/** Apply a button's DOM classes from its state (only touches what changed). */
+function applyBtn(b) {
+  const hide = !b.visible;
+  if (hide !== b.fHide) { b.fHide = hide; cls(b.el, 'is-hide', hide); }
+  const dis = !b.enabled;
+  if (dis !== b.fDis) { b.fDis = dis; cls(b.el, 'is-dis', dis); }
+  const act = b.extActive || b.intActive;
+  if (act !== b.fAct) { b.fAct = act; cls(b.el, 'is-act', act); }
+  const down = b.downN > 0;
+  if (down !== b.fDown) { b.fDown = down; cls(b.el, 'is-down', down); }
+  if (b.highlight !== b.fHl) { b.fHl = b.highlight; cls(b.el, 'is-hl', b.highlight); }
+  const deny = b.denyT > 0;
+  if (deny !== b.fDeny) { b.fDeny = deny; cls(b.el, 'is-deny', deny); }
+  const prog = b.pIdx > 0;
+  if (prog !== b.fProg) { b.fProg = prog; cls(b.el, 'is-prog', prog); }
+  const badge = b.badge != null;
+  if (badge !== b.fBadge) { b.fBadge = badge; cls(b.el, 'is-badge', badge); }
+}
+
+function applyLayer() {
+  if (!layer) return;
+  const show = enabled && (touchMode || showOnDesktop);
+  if (show !== fShow) { fShow = show; cls(layer, 'is-show', show); }
+  if (touchMode !== fTouch) { fTouch = touchMode; cls(layer, 'is-touch', touchMode); }
+  if (!enabled !== fOff) { fOff = !enabled; cls(layer, 'is-off', !enabled); }
+  if (leftHanded !== fLeft) { fLeft = leftHanded; cls(layer, 'is-left', leftHanded); }
+  if (layoutInfo.portrait !== fPortrait) { fPortrait = layoutInfo.portrait; cls(layer, 'is-portrait', layoutInfo.portrait); }
+}
+
+function controlsVisible() { return enabled && (touchMode || showOnDesktop); }
+
+/* ------------------------------------------------------------------------------------------------
+ * Layout
+ * ---------------------------------------------------------------------------------------------- */
+function refreshRect() {
+  if (!root) return;
+  const r = root.getBoundingClientRect();
+  rect.left = r.left; rect.top = r.top;
+}
+
+function readSafe() {
+  const s = layoutInfo.safe;
+  s.l = s.r = s.t = s.b = 0;
+  if (!probe) return;
+  try {
+    const cs = getComputedStyle(probe);
+    s.t = parseFloat(cs.paddingTop) || 0;
+    s.r = parseFloat(cs.paddingRight) || 0;
+    s.b = parseFloat(cs.paddingBottom) || 0;
+    s.l = parseFloat(cs.paddingLeft) || 0;
+  } catch (e) { /* keep zeros */ }
+}
+
+function place(action, x, y, s) {
+  const b = btnBy[action];
+  b.size = Math.round(b.base * s);
+  b.r = b.size / 2;
+  b.hitR = Math.max(HIT_MIN_R, b.r + HIT_PAD);
+  b.x = x; b.y = y;
+}
+
+/** Recompute every control position for the root's current size (called on resize / setLayout). */
+function layout() {
+  if (!root || !layer) return;
+  refreshRect();
+  const w = root.clientWidth | 0, h = root.clientHeight | 0;
+  readSafe();
+  const sf = layoutInfo.safe;
+  const Lx = sf.l, Rx = w - sf.r, Ty = sf.t, By = h - sf.b;
+  const portrait = h > w;
+  let s;
+  if (portrait) {
+    s = userScale * clamp(w / 390, 0.8, 1);
+    s = Math.min(s, (Rx - Lx - 56) / 244);                      // sprint/sneak row must clear the button grid
+  } else {
+    s = userScale * clamp(h / 390, 0.78, 1);
+    // right cluster (swap on top) must clear the top-right buttons; mirrored it must clear the top-left HUD block
+    s = Math.min(s, leftHanded ? (By - Ty - 100) / 290 : (By - Ty - 30) / 338);
+  }
+  s = clamp(s, 0.55, 1.3);
+  layoutInfo.w = w; layoutInfo.h = h; layoutInfo.portrait = portrait; layoutInfo.leftHanded = leftHanded; layoutInfo.scale = s;
+  const st = layoutInfo.stick;
+  st.base = STICK_BASE * s; st.knob = STICK_KNOB * s; st.radius = STICK_RADIUS * s;
+
+  const mz = layoutInfo.moveZone, az = layoutInfo.aimZone, hm = layoutInfo.hints.move, ha = layoutInfo.hints.aim;
+  const rB = STICK_BASE * s / 2;
+  hm.r = ha.r = rB;
+  // corner system buttons (never mirrored: the HUD is laid out around them)
+  place('pause', Lx + TOP_EDGE + BTN_PAUSE * s / 2, Ty + TOP_EDGE + BTN_PAUSE * s / 2, s);
+  if (portrait) {
+    const ix = Rx - TOP_EDGE - BTN_TOP * s / 2;
+    place('inventory', ix, Ty + TOP_EDGE + BTN_TOP * s / 2, s);
+    place('map', ix, Ty + TOP_EDGE + BTN_TOP * s * 1.5 + 10, s);
+    hm.x = Lx + 100 * s; hm.y = By - 140 * s;
+    ha.x = Rx - 100 * s; ha.y = By - 140 * s;
+    const x2 = Rx - EDGE - BTN * s / 2;
+    const x1 = x2 - (BTN * s / 2 + BTN_INTERACT * s / 2 + 12);
+    const yb = ha.y - rB - 14 - BTN_INTERACT * s / 2;
+    const yt = yb - (BTN_INTERACT * s / 2 + 12 + BTN * s / 2);
+    place('interact', x1, yb, s); place('reload', x2, yb, s);
+    place('heal', x1, yt, s); place('swap', x2, yt, s);
+    const ys = hm.y - rB - 14 - BTN_SMALL * s / 2;
+    const xs = Lx + EDGE + BTN_SMALL * s / 2;
+    place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
+    mz.x = 0; mz.w = w / 2; mz.y = h * (1 - PORTRAIT_ZONE_H); mz.h = h - mz.y;
+    az.x = w / 2; az.w = w - az.x; az.y = mz.y; az.h = mz.h;
+  } else {
+    const my = Ty + TOP_EDGE + BTN_TOP * s / 2;
+    const mx = Rx - TOP_EDGE - BTN_TOP * s / 2;
+    place('map', mx, my, s);
+    place('inventory', mx - BTN_TOP * s - 10, my, s);
+    const rX = Rx - EDGE - BTN * s / 2;
+    const ry = By - CORNER * s;
+    const half = BTN * s / 2 + GAP / 2 + 1;                   // swap/reload spacing is 2*half
+    place('reload', rX, ry, s);
+    place('swap', rX, ry - 2 * half, s);
+    const need = BTN * s + GAP;                                // centre distance heal <-> swap/reload
+    const hx = rX - Math.sqrt(need * need - half * half) - 2;
+    place('heal', hx, ry - half, s);
+    const needI = BTN * s / 2 + BTN_INTERACT * s / 2 + GAP;
+    place('interact', hx - Math.sqrt(Math.max(0, needI * needI - half * half)) - 2, ry, s);
+    const ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, By - 272 * s);
+    const xs = Lx + EDGE + BTN_SMALL * s / 2;
+    place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
+    // idle hints sit where thumbs rest, but keep out of the bottom-centre HUD strip on narrow screens
+    const stripL = w / 2 - HUD_BOTTOM_W / 2 - rB - 4, stripR = w / 2 + HUD_BOTTOM_W / 2 + rB + 4;
+    hm.x = Math.max(Lx + rB + 4, Math.min(Lx + 140 * s, stripL)); hm.y = By - 100 * s;
+    ha.x = Math.min(Rx - rB - 4, Math.max(Rx - 130 * s, stripR)); ha.y = By - 96 * s;
+    const yCap = h - HUD_BOTTOM_H - rB - 4;
+    if (hm.x > stripL) hm.y = Math.min(hm.y, yCap);
+    if (ha.x < stripR) ha.y = Math.min(ha.y, yCap);
+    mz.x = 0; mz.w = w * MOVE_ZONE_W; mz.y = h * (1 - MOVE_ZONE_H); mz.h = h - mz.y;
+    az.w = w * AIM_ZONE_W; az.x = w - az.w; az.y = h * (1 - AIM_ZONE_H); az.h = h - az.y;
+  }
+  if (leftHanded) {
+    // mirror the thumb controls (not the corner system buttons) inside the safe area
+    const m = Lx + Rx;
+    for (const a of ['reload', 'swap', 'heal', 'interact', 'sprint', 'sneak']) btnBy[a].x = m - btnBy[a].x;
+    hm.x = m - hm.x; ha.x = m - ha.x;
+    mz.x = w - mz.x - mz.w; az.x = w - az.x - az.w;
+  }
+  applyLayout();
+}
+
+function applyLayout() {
+  const s = layoutInfo.scale;
+  for (const b of btns) {
+    const el = b.el;
+    setSize(el, b.size, false);
+    setXY(el, Math.round(b.x - b.size / 2), Math.round(b.y - b.size / 2));
+    const i = b.info;
+    i.x = b.x; i.y = b.y; i.r = b.r; i.size = b.size; i.hitR = b.hitR; i.visible = b.visible; i.enabled = b.enabled;
+  }
+  const R = STICK_RADIUS * s, base = STICK_BASE * s, knob = STICK_KNOB * s;
+  for (const st of [mv, am]) {
+    setSize(st.baseEl, base, true);
+    setSize(st.knobEl, knob, true);
+    setSize(st.subEl, 2 * R * (st === mv ? SNEAK_EDGE : FIRE_RING), true);
+    st.subEl.style.left = '50%'; st.subEl.style.top = '50%';
+    st.subEl.style.marginLeft = st.subEl.style.marginTop = (-R * (st === mv ? SNEAK_EDGE : FIRE_RING)) + 'px';
+    st.vbx = st.vby = st.vkx = st.vky = 1e9;
+    if (st.active) clampBase(st);
+  }
+  setSize(mv.lockEl, 2 * LOCK_R * s, false);
+  mv.lockEl.style.left = (-LOCK_R * s) + 'px';
+  mv.lockEl.style.top = (-(LOCK_DIST + LOCK_R) * s) + 'px';
+  for (const k of ['move', 'aim']) {
+    const hEl = hints[k], hi = layoutInfo.hints[k];
+    setXY(hEl, Math.round(hi.x), Math.round(hi.y));
+    const ring = hEl.firstChild, sub = hEl.lastChild;
+    setSize(ring, base, true);
+    const subD = 2 * R * (k === 'move' ? SNEAK_EDGE : FIRE_RING);
+    setSize(sub, subD, true);
+  }
+  applyLayer();
+  refreshSticks(true);
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Sticks
+ * ---------------------------------------------------------------------------------------------- */
+function clampBase(st) {
+  const s = layoutInfo.scale, rB = STICK_BASE * s / 2, sf = layoutInfo.safe;
+  const minX = sf.l + rB, maxX = layoutInfo.w - sf.r - rB, minY = sf.t + rB, maxY = layoutInfo.h - sf.b - rB;
+  st.bx = minX <= maxX ? clamp(st.ox, minX, maxX) : layoutInfo.w / 2;
+  st.by = minY <= maxY ? clamp(st.oy, minY, maxY) : layoutInfo.h / 2;
+}
+
+function stickStart(st, id, x, y, t) {
+  st.id = id; st.active = true; st.t0 = t;
+  st.sx = st.ox = x; st.sy = st.oy = y;
+  st.kx = st.ky = 0; st.vx = st.vy = st.mag = 0; st.maxD = 0; st.wasAim = false; st.fire = false;
+  clampBase(st);
+  if (st === am) aimLinger = 0;
+  else { sprintHold = 0; autoSprint = false; sprintLock = false; }
+}
+
+function stickMove(st, x, y) {
+  const s = layoutInfo.scale, R = STICK_RADIUS * s;
+  const tx = x - st.sx, ty = y - st.sy;
+  const td = Math.sqrt(tx * tx + ty * ty);
+  if (td > st.maxD) st.maxD = td;
+  let dx = x - st.ox, dy = y - st.oy;
+  let d = Math.sqrt(dx * dx + dy * dy);
+  let lane = false;
+  if (st === mv && !sprintLock) {
+    const lx = x - st.bx, ly = y - (st.by - LOCK_DIST * s), lr = LOCK_R * s;
+    if (lx * lx + ly * ly <= lr * lr && d > R) lockSprint();
+    else if (dy < 0 && d <= (LOCK_DIST + LOCK_R) * s && -dy >= d * COS_LANE) lane = true;
+  }
+  const lim = R + FOLLOW_SLACK * s;
+  if (d > lim && !lane) {
+    const k = (d - lim) / d;
+    st.ox += dx * k; st.oy += dy * k;
+    dx = x - st.ox; dy = y - st.oy; d = lim;
+    clampBase(st);
+  }
+  let m = R > 0 ? d / R : 0;
+  if (m > 1) m = 1;
+  const ux = d > 0 ? dx / d : 0, uy = d > 0 ? dy / d : 0;
+  st.kx = ux * m * R; st.ky = uy * m * R;
+  if (st === mv) {
+    const out = m < DEAD_ZONE ? 0 : m;
+    st.mag = out; st.vx = ux * out; st.vy = uy * out;
+  } else {
+    st.mag = m; st.vx = ux * m; st.vy = uy * m;
+    if (m > AIM_ACTIVE) { st.wasAim = true; lastAimX = ux; lastAimY = uy; lastAimMag = m; }
+    if (!st.fire && m >= FIRE_RING) { st.fire = true; fireLatch = true; haptic('tick'); }
+    else if (st.fire && m < FIRE_RING - FIRE_HYST) st.fire = false;
+  }
+}
+
+function stickEnd(st, t, cancelled) {
+  if (!st.active) return;
+  st.active = false; st.id = -1;
+  if (st === am) {
+    const tap = !cancelled && t - st.t0 < TAP_TIME && st.maxD < TAP_MOVE;
+    if (tap) { press('tapshot'); aimLinger = 0; }
+    else if (st.wasAim) aimLinger = AIM_LINGER;
+    st.fire = false;
+  } else {
+    autoSprint = false; sprintLock = false; sprintHold = 0;
+  }
+  st.mag = st.vx = st.vy = 0; st.kx = st.ky = 0;
+}
+
+function lockSprint() {
+  sprintLock = true; sprintBlocked = false; sneakToggle = false;
+  press('sprint');
+  haptic('tick');
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Sprint / sneak toggles
+ * ---------------------------------------------------------------------------------------------- */
+function toggleSprint() {
+  sprintToggle = !sprintToggle; sprintToggleMoved = false;
+  if (sprintToggle) { sneakToggle = false; sprintBlocked = false; }
+  press('sprint');
+}
+function toggleSneak() {
+  sneakToggle = !sneakToggle;
+  if (sneakToggle) { sprintToggle = false; autoSprint = false; sprintLock = false; }
+  press('sneak');
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Device mode
+ * ---------------------------------------------------------------------------------------------- */
+function setTouchMode(on) {
+  if (touchMode === on) return;
+  touchMode = on; state.touch = on;
+  if (on) state.mouse.active = false;
+  else releaseTouches();
+  applyLayer();
+}
+function useMouse() { if (touchMode) setTouchMode(false); state.mouse.active = true; }
+function useKeyboard() { if (touchMode) setTouchMode(false); }
+function usePad() { if (touchMode) setTouchMode(false); state.mouse.active = false; }
+
+/* ------------------------------------------------------------------------------------------------
+ * Buttons
+ * ---------------------------------------------------------------------------------------------- */
+function hitButton(x, y) {
+  let best = null, bestD = 2;
+  for (let i = 0; i < btns.length; i++) {
+    const b = btns[i];
+    if (!b.visible) continue;
+    const dx = x - b.x, dy = y - b.y, r = b.hitR;
+    const nd = (dx * dx + dy * dy) / (r * r);
+    if (nd <= 1 && nd < bestD) { bestD = nd; best = b; }
+  }
+  return best;
+}
+
+function buttonDown(b) {
+  if (!b.enabled) {
+    b.denyT = 0.3; applyBtn(b);
+    haptic('error');
+    return;
+  }
+  b.downN++; applyBtn(b);
+  if (b.action === 'sprint') toggleSprint();
+  else if (b.action === 'sneak') toggleSneak();
+  else press(b.action);
+  haptic('tick');
+}
+
+function buttonUp(b) {
+  if (b.downN > 0) { b.downN--; applyBtn(b); }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Pointer events
+ * ---------------------------------------------------------------------------------------------- */
+function capture(id) { try { layer.setPointerCapture(id); } catch (e) { /* not capturable */ } }
+
+function onPointerDown(e) {
+  if (!enabled) return;
+  const id = e.pointerId;
+  if (owners.has(id)) return;
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const ae = document.activeElement;
+  if (ae && isTypingTarget(ae)) { try { ae.blur(); } catch (err) { /* ignore */ } }
+  if (e.pointerType === 'mouse' || !e.pointerType) {
+    useMouse();
+    state.mouse.x = x; state.mouse.y = y;
+    if (e.cancelable) e.preventDefault();
+    const b = controlsVisible() ? hitButton(x, y) : null;
+    if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
+    if (e.button === 0) { owners.set(id, OWN_MOUSE); capture(id); mouseFire = true; fireLatch = true; }
+    return;
+  }
+  // touch / pen
+  if (e.cancelable) e.preventDefault();
+  const wasVisible = controlsVisible();
+  setTouchMode(true);
+  if (wasVisible) {
+    const b = hitButton(x, y);
+    if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
+  }
+  const t = e.timeStamp || nowMs();
+  if (!mv.active && inZone(layoutInfo.moveZone, x, y)) { owners.set(id, mv); capture(id); stickStart(mv, id, x, y, t); return; }
+  if (!am.active && inZone(layoutInfo.aimZone, x, y)) { owners.set(id, am); capture(id); stickStart(am, id, x, y, t); return; }
+  // anything else: ignored (centre / top strip)
+}
+
+function inZone(z, x, y) { return x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h; }
+
+function onPointerMove(e) {
+  const o = owners.get(e.pointerId);
+  if (o === undefined) return;
+  if (o === mv || o === am) {
+    if (e.cancelable) e.preventDefault();
+    stickMove(o, e.clientX - rect.left, e.clientY - rect.top);
+  }
+}
+
+function onPointerEnd(e) {
+  const id = e.pointerId;
+  const o = owners.get(id);
+  if (o === undefined) return;
+  owners.delete(id);
+  const cancelled = e.type !== 'pointerup';
+  if (o === mv || o === am) stickEnd(o, e.timeStamp || nowMs(), cancelled);
+  else if (o === OWN_MOUSE) mouseFire = false;
+  else buttonUp(o);
+}
+
+function onWindowPointerMove(e) {
+  if (e.pointerType !== 'mouse') return;
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  state.mouse.x = x; state.mouse.y = y;
+  if (!state.mouse.active || touchMode) useMouse();
+}
+
+function onWheel(e) {
+  if (!enabled) return;
+  if (e.cancelable) e.preventDefault();
+  let dy = e.deltaY;
+  if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 400;
+  wheelAcc += dy;
+  const t = nowMs();
+  if (Math.abs(wheelAcc) >= WHEEL_STEP) {
+    wheelAcc = 0;
+    if (t - wheelT >= WHEEL_GAP) { wheelT = t; press('swap'); useMouse(); }
+  }
+}
+
+function releaseTouches() {
+  for (const [id, o] of owners) {
+    if (o === OWN_MOUSE) continue;
+    owners.delete(id);
+    try { layer.releasePointerCapture(id); } catch (e) { /* ignore */ }
+    if (o === mv || o === am) stickEnd(o, nowMs(), true);
+    else buttonUp(o);
+  }
+  aimLinger = 0;
+}
+
+/** Release every pointer, mouse button and held key (blur / hidden / disable). */
+function releaseAll(keys) {
+  for (const [id, o] of owners) {
+    owners.delete(id);
+    try { if (layer) layer.releasePointerCapture(id); } catch (e) { /* ignore */ }
+    if (o === mv || o === am) stickEnd(o, nowMs(), true);
+    else if (o === OWN_MOUSE) mouseFire = false;
+    else { o.downN = 0; applyBtn(o); }
+  }
+  mouseFire = false; fireLatch = false; aimLinger = 0;
+  autoSprint = false; sprintLock = false; sprintHold = 0;
+  if (keys) {
+    for (const k in keyDown) delete keyDown[k];
+    kbDir[0] = kbDir[1] = kbDir[2] = kbDir[3] = 0;
+    shiftHeld = false; ctrlHeld = false;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Keyboard
+ * ---------------------------------------------------------------------------------------------- */
+function keyCode(e) { return e.code || KEY_FALLBACK[e.key] || ''; }
+
+function onKeyDown(e) {
+  if (e.isComposing || e.keyCode === 229) return;
+  const t = e.target;
+  if (isTypingTarget(t) || isTypingTarget(document.activeElement)) return;
+  const code = keyCode(e);
+  const act = KEY_PRESS[code];
+  const dir = KEY_MOVE[code];
+  const isShift = KEY_SHIFT[code] === 1, isCtrl = KEY_CTRL[code] === 1;
+  const mapped = act !== undefined || dir !== undefined || isShift || isCtrl || code === 'Space';
+  if (!mapped) return;
+  if (e.metaKey || (e.altKey && !isCtrl)) return;            // leave OS / browser shortcuts alone
+  if (!enabled && !(act && SYSTEM[act])) return;              // disabled: only inventory / map / pause
+  if (e.cancelable) e.preventDefault();                       // Tab, arrows, Space, Ctrl+key combos ...
+  if (keyDown[code] || e.repeat) return;                      // auto-repeat never re-triggers
+  keyDown[code] = true;
+  useKeyboard();
+  if (dir !== undefined) { kbDir[dir]++; return; }
+  if (isShift) { shiftHeld = true; sprintBlocked = false; sneakToggle = false; press('sprint'); return; }
+  if (isCtrl) { ctrlHeld = true; return; }
+  if (act === 'sneak') { toggleSneak(); return; }
+  if (act) press(act);
+}
+
+function onKeyUp(e) {
+  const code = keyCode(e);
+  if (!keyDown[code]) return;
+  delete keyDown[code];
+  const dir = KEY_MOVE[code];
+  if (dir !== undefined) { if (kbDir[dir] > 0) kbDir[dir]--; return; }
+  if (KEY_SHIFT[code] === 1) shiftHeld = !!(keyDown.ShiftLeft || keyDown.ShiftRight);
+  if (KEY_CTRL[code] === 1) ctrlHeld = !!(keyDown.ControlLeft || keyDown.ControlRight);
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Gamepad
+ * ---------------------------------------------------------------------------------------------- */
+function pollPad() {
+  let pads = null;
+  try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { pads = null; }
+  let gp = null;
+  if (pads) {
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      if (!p || p.connected === false) continue;
+      if (!gp || (p.mapping === 'standard' && gp.mapping !== 'standard')) gp = p;
+    }
+  }
+  if (!gp) { padMoveMag = padAimMag = 0; padFire = false; padFresh = true; return; }
+  const ax = gp.axes, bt = gp.buttons;
+  // left stick (+ d-pad) -> move
+  let lx = ax.length > 1 ? ax[0] : 0, ly = ax.length > 1 ? ax[1] : 0;
+  let m = Math.sqrt(lx * lx + ly * ly);
+  if (m < PAD_DEAD) { lx = ly = 0; m = 0; } else { const k = Math.min(1, (m - PAD_DEAD) / (1 - PAD_DEAD)) / m; lx *= k; ly *= k; m = Math.min(1, m * k); }
+  const dl = padBtn(bt, 14) - padBtn(bt, 15), du = padBtn(bt, 12) - padBtn(bt, 13);
+  if (m === 0 && (dl !== 0 || du !== 0)) { lx = -dl; ly = -du; m = Math.sqrt(lx * lx + ly * ly); lx /= m; ly /= m; m = 1; }
+  padMoveX = lx; padMoveY = ly; padMoveMag = m;
+  // right stick -> aim
+  let rx = ax.length > 3 ? ax[2] : 0, ry = ax.length > 3 ? ax[3] : 0;
+  let r = Math.sqrt(rx * rx + ry * ry);
+  if (r < PAD_DEAD) { rx = ry = 0; r = 0; } else { const k = Math.min(1, (r - PAD_DEAD) / (1 - PAD_DEAD)) / r; rx *= k; ry *= k; r = Math.min(1, r * k); }
+  padAimX = rx; padAimY = ry; padAimMag = r;
+  if (r > PAD_AIM) { padDirX = rx / r; padDirY = ry / r; } else if (m > 0.3) { padDirX = lx / m; padDirY = ly / m; }
+  // RT -> fire (hysteresis)
+  const rt = bt.length > 7 && bt[7] ? (typeof bt[7] === 'object' ? bt[7].value : bt[7]) : 0;
+  const rtOn = padFire ? rt > 0.2 : rt > PAD_TRIGGER;
+  let any = false;
+  if (rtOn && !padFire) fireLatch = true;
+  padFire = rtOn;
+  // buttons (edge-triggered)
+  const n = Math.min(bt.length, padPrev.length);
+  for (let i = 0; i < n; i++) {
+    const v = padBtn(bt, i);
+    if (v && !padPrev[i] && !padFresh) {
+      any = true;
+      const act = PAD_PRESS[i];
+      if (act && (enabled || SYSTEM[act])) {
+        if (act === 'sneak') toggleSneak();
+        else if (act === 'sprint') toggleSprint();
+        else press(act);
+      }
+    }
+    padPrev[i] = v;
+  }
+  padFresh = false;
+  if (any || m > 0 || r > PAD_AIM || padFire) usePad();
+}
+
+function padBtn(bt, i) {
+  const b = bt[i];
+  if (!b) return 0;
+  if (typeof b === 'object') return b.pressed || b.value > 0.5 ? 1 : 0;
+  return b > 0.5 ? 1 : 0;
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Visual refresh (once per update; transform strings are built only when a value changes)
+ * ---------------------------------------------------------------------------------------------- */
+function refreshSticks(force) {
+  for (let i = 0; i < 2; i++) {
+    const st = i === 0 ? mv : am;
+    if (!st.el) continue;
+    if (st.active !== st.vOn) { st.vOn = st.active; cls(st.el, 'is-on', st.active); }
+    if (st.active || force) {
+      const bx = Math.round(st.bx), by = Math.round(st.by);
+      if (bx !== st.vbx || by !== st.vby) { st.vbx = bx; st.vby = by; setXY(st.el, bx, by); }
+      const kx = Math.round(st.kx), ky = Math.round(st.ky);
+      if (kx !== st.vkx || ky !== st.vky) { st.vkx = kx; st.vky = ky; setXY(st.knobEl, kx, ky); }
+    }
+    if (st === am) {
+      const f = st.active && st.fire;
+      if (f !== st.vFire) { st.vFire = f; cls(st.el, 'is-fire', f); }
+    } else {
+      // 0 idle, 1 sneak, 2 walk, 3 sprint
+      let mode = 0;
+      if (st.active && st.mag > 0) mode = state.sprint ? 3 : sneakToggle || st.mag < SNEAK_EDGE ? 1 : 2;
+      if (mode !== st.vMode) {
+        cls(st.el, 'm-sneak', mode === 1); cls(st.el, 'm-walk', mode === 2); cls(st.el, 'm-sprint', mode === 3);
+        st.vMode = mode;
+      }
+      if (sprintLock !== st.vLock) { st.vLock = sprintLock; cls(st.el, 'is-lock', sprintLock); }
+    }
+  }
+  if (mv.active !== fMv) { fMv = mv.active; cls(layer, 'is-mv', fMv); }
+  if (am.active !== fAm) { fAm = am.active; cls(layer, 'is-am', fAm); }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Public API
+ * ---------------------------------------------------------------------------------------------- */
+function onResize() { if (inited) layout(); }
+function onBlur() { releaseAll(true); }
+function onVisibility() { if (document.hidden) releaseAll(true); }
+function onContext(e) { if (e.cancelable) e.preventDefault(); }
+
+/**
+ * FOGLINE input singleton.
+ *
+ * `state` fields (live object, same identity forever; refreshed by update()):
+ *  - move {x,y} in [-1,1]^2, |move| <= 1 (screen axes); moveMag in [0,1]
+ *  - aim {x,y} unit-ish aim-stick / right-stick vector; aimActive; aimMag in [0,1]
+ *  - fire (trigger held: aim stick beyond the fire ring, LMB, gamepad RT); fireEdge (one update after false->true)
+ *  - sprint, sneak (resolved toggles / holds / auto-sprint)
+ *  - mouse {x,y,active}: CSS px relative to the root; active while a mouse is the current device
+ *  - touch: last-used device was touch/pen
+ */
+export const Input = {
+  state,
+  /** All action names pressed() understands. */
+  ACTIONS,
+
+  /**
+   * Build the touch-control layer inside `rootEl` and attach keyboard/mouse/gamepad listeners.
+   * Idempotent: a second call never double-binds (a different root just re-parents the layer).
+   * @param {HTMLElement} rootEl raid screen container (positioned, full screen; holds canvas + HUD)
+   * @returns {typeof Input}
+   */
+  init(rootEl) {
+    if (!rootEl || typeof document === 'undefined') return Input;
+    if (inited) {
+      if (rootEl !== root) {
+        releaseAll(false);
+        root = rootEl;
+        root.appendChild(layer);
+        if (ro) { ro.disconnect(); ro.observe(root); }
+        layout();
+      }
+      return Input;
+    }
+    inited = true;
+    root = rootEl;
+    buildDom();
+    root.appendChild(layer);
+    layer.style.setProperty('--tc-alpha', String(ctlOpacity));
+    const nf = { passive: false };
+    layer.addEventListener('pointerdown', onPointerDown, nf);
+    layer.addEventListener('pointermove', onPointerMove, nf);
+    layer.addEventListener('pointerup', onPointerEnd, nf);
+    layer.addEventListener('pointercancel', onPointerEnd, nf);
+    layer.addEventListener('lostpointercapture', onPointerEnd, nf);
+    layer.addEventListener('contextmenu', onContext, nf);
+    layer.addEventListener('selectstart', onContext, nf);
+    layer.addEventListener('dragstart', onContext, nf);
+    layer.addEventListener('wheel', onWheel, nf);
+    layer.addEventListener('touchmove', onContext, nf);   // belt and braces vs. page pan on old WebKit
+    window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
+    window.addEventListener('keydown', onKeyDown, nf);
+    window.addEventListener('keyup', onKeyUp, { passive: true });
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('gamepadconnected', () => { padKnown = true; padFresh = true; });
+    window.addEventListener('gamepaddisconnected', () => {
+      let n = 0;
+      try { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps || []) if (p) n++; } catch (e) { n = 0; }
+      padKnown = n > 0;
+      if (!padKnown) { padMoveMag = padAimMag = 0; padFire = false; }
+    });
+    try { if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize); } catch (e) { /* ignore */ }
+    try { if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(root); } } catch (e) { ro = null; }
+    let coarse = false;
+    try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { coarse = false; }
+    touchMode = coarse; state.touch = coarse;
+    layout();
+    return Input;
+  },
+
+  /**
+   * Enable/disable gameplay input. false: hides the touch controls, releases every pointer and zeroes
+   * move/aim/fire/sprint; keyboard + gamepad presses for 'inventory', 'map' and 'pause' still register.
+   * @param {boolean} on
+   */
+  enable(on) {
+    on = on !== false;
+    if (on === enabled) return;
+    enabled = on;
+    if (!on) {
+      releaseAll(false);
+      sprintToggle = false; sprintBlocked = false;
+      for (const a of ACTIONS) if (!SYSTEM[a]) pressT[a] = 0;
+      state.move.x = state.move.y = 0; state.moveMag = 0;
+      state.aimActive = false; state.aimMag = 0;
+      state.fire = false; state.fireEdge = false; prevFire = false;
+      state.sprint = false; state.sneak = false;
+    }
+    applyLayer();
+    refreshSticks(false);
+  },
+
+  /**
+   * Per-frame update; call once per frame BEFORE the simulation. Polls the gamepad, runs the
+   * sprint-hold / aim-linger timers, resolves all sources into `state` and refreshes visuals.
+   * Does not allocate.
+   * @param {number} dt seconds since the previous frame
+   */
+  update(dt) {
+    if (!(dt >= 0)) dt = 1 / 60;
+    if (dt > 0.25) dt = 0.25;
+    rectTimer -= dt;
+    if (rectTimer <= 0 && inited) { rectTimer = 1; refreshRect(); }
+    if (padKnown) pollPad();
+
+    // ---- move: touch stick > gamepad > keyboard
+    let mx = 0, my = 0, mag = 0;
+    if (enabled) {
+      if (mv.active) { mx = mv.vx; my = mv.vy; mag = mv.mag; }
+      else if (padMoveMag > 0) { mx = padMoveX; my = padMoveY; mag = padMoveMag; }
+      else {
+        const kx = (kbDir[3] > 0 ? 1 : 0) - (kbDir[2] > 0 ? 1 : 0);
+        const ky = (kbDir[1] > 0 ? 1 : 0) - (kbDir[0] > 0 ? 1 : 0);
+        if (kx !== 0 || ky !== 0) {
+          const k = kx !== 0 && ky !== 0 ? Math.SQRT1_2 : 1;
+          mx = kx * k; my = ky * k; mag = 1;
+        }
+      }
+    }
+    state.move.x = mx; state.move.y = my; state.moveMag = mag;
+
+    // ---- sprint
+    if (enabled && mv.active && !sneakToggle) {
+      if (mv.mag > SPRINT_EDGE) {
+        sprintHold += dt;
+        if (sprintHold >= SPRINT_HOLD && !sprintBlocked && !autoSprint) { autoSprint = true; press('sprint'); }
+      } else {
+        sprintHold = 0;
+        if (mv.mag < SPRINT_EXIT) autoSprint = false;
+      }
+    } else { sprintHold = 0; autoSprint = false; }
+    if (sprintBlocked && (mag === 0 || (mv.active && mv.mag < SPRINT_EXIT))) sprintBlocked = false;
+    if (sprintToggle) {
+      if (mag > 0.2) sprintToggleMoved = true;
+      else if (mag === 0 && sprintToggleMoved) { sprintToggle = false; sprintToggleMoved = false; }
+    }
+    state.sprint = enabled && !sprintBlocked && (autoSprint || sprintLock || sprintToggle || shiftHeld);
+    state.sneak = enabled && (sneakToggle || ctrlHeld);
+
+    // ---- aim: touch stick (+ linger) > gamepad right stick
+    if (enabled && am.active) {
+      state.aim.x = am.vx; state.aim.y = am.vy; state.aimMag = am.mag;
+      state.aimActive = am.mag > AIM_ACTIVE;
+    } else if (enabled && aimLinger > 0) {
+      aimLinger -= dt;
+      state.aim.x = lastAimX; state.aim.y = lastAimY; state.aimMag = lastAimMag; state.aimActive = true;
+    } else if (enabled && (padAimMag > PAD_AIM || (padFire && padKnown))) {
+      if (padAimMag > PAD_AIM) { state.aim.x = padAimX; state.aim.y = padAimY; state.aimMag = padAimMag; }
+      else { state.aim.x = padDirX; state.aim.y = padDirY; state.aimMag = 1; }   // RT without right stick: fire where facing/moving
+      state.aimActive = true;
+    } else {
+      state.aimActive = false; state.aimMag = 0;
+    }
+
+    // ---- fire (latched so a click shorter than a frame still fires once)
+    const f = enabled && ((am.active && am.fire) || mouseFire || padFire || fireLatch);
+    fireLatch = false;
+    state.fireEdge = f && !prevFire;
+    prevFire = f;
+    state.fire = f;
+
+    // ---- visuals
+    if (!inited) return;
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if (b.denyT > 0) { b.denyT -= dt; if (b.denyT <= 0) { b.denyT = 0; applyBtn(b); } }
+    }
+    const bs = btnBy.sprint, bn = btnBy.sneak;
+    const sa = state.sprint, na = state.sneak;
+    if (sa !== bs.intActive) { bs.intActive = sa; applyBtn(bs); }
+    if (na !== bn.intActive) { bn.intActive = na; applyBtn(bn); }
+    refreshSticks(false);
+  },
+
+  /**
+   * Edge-triggered action query: true ONCE per press (consumes it). Unconsumed presses expire after 1 s.
+   * @param {'reload'|'interact'|'swap'|'heal'|'inventory'|'map'|'pause'|'sprint'|'sneak'|'tapshot'} action
+   * @returns {boolean}
+   */
+  pressed(action) {
+    const t = pressT[action];
+    if (!t) return false;
+    pressT[action] = 0;
+    return nowMs() - t <= PRESS_TTL;
+  },
+
+  /**
+   * Partial update of a touch button; DOM is touched only when a value changes (safe to call every frame).
+   * Buttons: reload, swap, heal, interact (hidden until visible:true), sprint, sneak, inventory, map, pause.
+   * @param {string} action
+   * @param {{visible?:boolean, enabled?:boolean, label?:string|null, badge?:string|number|null,
+   *          active?:boolean, progress?:number, highlight?:boolean}} o
+   *   label: caption text (null = default caption); badge: small count text (null/''/false hides);
+   *   progress: 0..1 ring (0 hides); highlight: pulsing flare-red ring; active: lit state.
+   */
+  setButton(action, o) {
+    const b = btnBy[action];
+    if (!b || !o) return;
+    let dirty = false;
+    if (o.visible !== undefined) {
+      const v = !!o.visible;
+      if (v !== b.visible) {
+        b.visible = v; b.info.visible = v; dirty = true;
+        if (!v) for (const [id, own] of owners) if (own === b) { owners.delete(id); b.downN = 0; }
+      }
+    }
+    if (o.enabled !== undefined) { const v = !!o.enabled; if (v !== b.enabled) { b.enabled = v; b.info.enabled = v; dirty = true; } }
+    if (o.label !== undefined) {
+      const v = o.label == null || o.label === '' ? null : o.label;
+      if (v !== b.label) { b.label = v; if (b.cap) b.cap.textContent = v == null ? b.caption : String(v); }
+    }
+    if (o.badge !== undefined) {
+      const v = o.badge == null || o.badge === '' || o.badge === false ? null : o.badge;
+      if (v !== b.badge) { b.badge = v; if (b.badgeEl) b.badgeEl.textContent = v == null ? '' : String(v); dirty = true; }
+    }
+    if (o.active !== undefined) { const v = !!o.active; if (v !== b.extActive) { b.extActive = v; dirty = true; } }
+    if (o.progress !== undefined) {
+      let p = +o.progress;
+      if (!(p > 0)) p = 0; else if (p > 1) p = 1;
+      const idx = Math.round(p * 100);
+      if (idx !== b.pIdx) {
+        b.pIdx = idx; dirty = true;
+        if (b.ringC) b.ringC.style.strokeDashoffset = RING_DASH[idx];
+      }
+    }
+    if (o.highlight !== undefined) { const v = !!o.highlight; if (v !== b.highlight) { b.highlight = v; dirty = true; } }
+    if (dirty && b.el) applyBtn(b);
+  },
+
+  /**
+   * Layout / preference options (partial). Triggers a relayout.
+   * @param {{leftHanded?:boolean, scale?:number, opacity?:number, showOnDesktop?:boolean, haptics?:boolean}} o
+   *   scale: control size 0.8..1.3 (capped by the screen height in landscape); opacity: 0.3..1
+   */
+  setLayout(o) {
+    if (!o) return;
+    let re = false;
+    if (o.leftHanded !== undefined && !!o.leftHanded !== leftHanded) {
+      leftHanded = !!o.leftHanded; re = true;
+      if (inited) releaseTouches();
+    }
+    if (o.scale !== undefined && Number.isFinite(+o.scale)) {
+      const v = clamp(+o.scale, 0.8, 1.3);
+      if (v !== userScale) { userScale = v; re = true; }
+    }
+    if (o.opacity !== undefined && Number.isFinite(+o.opacity)) {
+      ctlOpacity = clamp(+o.opacity, 0.3, 1);
+      if (layer) layer.style.setProperty('--tc-alpha', String(ctlOpacity));
+    }
+    if (o.showOnDesktop !== undefined) showOnDesktop = !!o.showOnDesktop;
+    if (o.haptics !== undefined) hapticsOn = !!o.haptics;
+    if (re && inited) layout();
+    else applyLayer();
+  },
+
+  /**
+   * Vibrate (Android Chrome only; silent no-op elsewhere or when haptics are off / before a user gesture).
+   * @param {number|number[]|'fire'|'hit'|'hurt'|'pickup'|'extract'|'error'|'tick'} pattern
+   * @returns {boolean} whether a vibration was requested
+   */
+  haptic(pattern) { return haptic(pattern); },
+
+  /** Turn sprint off (toggle, auto-sprint, lock, Shift) until the move input is released or re-pushed. */
+  cancelSprint() {
+    sprintToggle = false; sprintToggleMoved = false;
+    autoSprint = false; sprintLock = false; sprintHold = 0;
+    sprintBlocked = true;
+    state.sprint = false;
+  },
+
+  /**
+   * Live layout info (read-only): control centres/radii in root CSS px, zones, scale, safe insets.
+   * Lets the HUD keep clear of the controls. Updated on every relayout.
+   */
+  getLayout() { return layoutInfo; },
+};
+
+function haptic(pattern) {
+  if (!hapticsOn) return false;
+  const nav = typeof navigator !== 'undefined' ? navigator : null;
+  if (!nav || typeof nav.vibrate !== 'function') return false;
+  try { if (nav.userActivation && !nav.userActivation.hasBeenActive) return false; } catch (e) { /* ignore */ }
+  let p = pattern;
+  if (typeof p === 'string') {
+    if (p === 'fire') { const t = nowMs(); if (t - lastFireHaptic < FIRE_HAPTIC_GAP) return false; lastFireHaptic = t; }
+    p = HAPTIC_NAMED[p];
+  }
+  if (p == null || (typeof p !== 'number' && !Array.isArray(p))) return false;
+  try { return !!nav.vibrate(p); } catch (e) { return false; }
+}

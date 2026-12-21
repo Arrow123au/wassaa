@@ -17,7 +17,7 @@ import { HUD } from './ui/hud.js';
 import { InvUI } from './ui/invui.js';
 import { Screens } from './ui/screens.js';
 import { initDialogs, toast, confirmDialog, modal, modalOpen } from './ui/dialog.js';
-import { initPresent, present } from './raid/present.js';
+import { initPresent, present, presentBegin } from './raid/present.js';
 import { esc, fmtTime } from './core/util.js';
 
 const VERSION = 'ALPHA 0.1';
@@ -63,6 +63,7 @@ function show(name, arg) {
   for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }
   document.body.dataset.screen = name;
   if (name !== 'raid') { safe(() => HUD.show(false), 'hud.show'); setInput(false); }
+  if (name === 'title' || name === 'hub') safe(() => Audio.startAmbient('hub'), 'audio.ambient');
   safe(() => Screens.show(name, arg), 'screens.show');
   if (name === 'raid') { safe(() => Render.resize(), 'render.resize'); safe(() => HUD.show(true), 'hud.show'); }
 }
@@ -79,6 +80,8 @@ function applySettings() {
   safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7 }), 'audio.volumes');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
+  safe(() => FX.setQuality(s.quality || 'med'), 'fx.quality');
+  FX.shakeScale = s.shake === false ? 0 : 1;
   if (fps.el) fps.el.hidden = !s.showFps && !G.dev;
   try { if (navigator.audioSession) navigator.audioSession.type = s.silentAudio ? 'playback' : 'auto'; } catch (e) { /* unsupported */ }
 }
@@ -143,10 +146,11 @@ async function startRaid(opts = {}) {
   paused = false;
   ending = false;
   safe(() => FX.reset(), 'fx.reset');
+  safe(() => presentBegin(raid), 'present.begin');
   safe(() => Render.begin(raid), 'render.begin');
   safe(() => HUD.begin(raid), 'hud.begin');
   show('raid');
-  safe(() => Audio.startAmbient(raid.cond.fog === 'heavy' ? 'fog' : 'harbor'), 'audio.ambient');
+  safe(() => Audio.startAmbient('port'), 'audio.ambient');
   emit('raid_start', { raid });
   last = performance.now();
   return true;
@@ -174,6 +178,8 @@ function onRaidEnd({ state, result }) {
   safe(() => Audio.play(state === 'extracted' ? 'survive' : state === 'dead' ? 'kia' : 'mia'), 'audio');
   safe(() => Audio.stopAmbient(), 'audio');
   safe(() => Audio.setHeartbeat(0), 'audio');
+  safe(() => Audio.setMuffle(0), 'audio');
+  safe(() => FX.setCollider(null), 'fx');
   safe(() => InvUI.close(), 'invui.close');
   if (HUD.mapOpen && safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(G.raid), 'hud.map');
   setInput(false);
@@ -359,10 +365,9 @@ function wireEvents() {
     if (hidden) {
       flush();
       if (G.screen === 'raid' && G.raid && G.raid.state === 'play' && !paused) openPause();
-      safe(() => Audio.setMuffle(1), 'audio');
+      // audio.js suspends/resumes its own context on visibilitychange
     } else {
       last = performance.now();
-      if (!paused) safe(() => Audio.setMuffle(0), 'audio');
       // iOS can purge canvas backing stores while hidden without a contextlost event
       if (G.raid) safe(() => Render.invalidateStatic(), 'render.invalidate');
     }
