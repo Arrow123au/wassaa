@@ -14,6 +14,11 @@ Claude Code の利用上限に近づいたときに、作業を Codex（OpenAI�
 - **拠点（ハブ）**：出撃準備、倉庫、取引（ブローカー「ミナト」）、依頼（タスク10個）、記録、設定。
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナルです（SPEC §0）。
 
+## 0.5 公開中のアルファ
+- claude.ai Artifact「FOGLINE」（alpha 0.2）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
+- 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面）
+- 更新は Claude Code の publish_files で、変更ファイルだけを送る（パッチモード）。
+
 ## 1. 技術構成
 
 - ビルド不要のプレーンな ES Modules です。Canvas 2D と DOM UI を使い、ランタイム依存はゼロです。
