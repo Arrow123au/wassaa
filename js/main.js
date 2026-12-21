@@ -1,0 +1,427 @@
+// FOGLINE — boot, main loop, screen switching, raid lifecycle and pause menu (core).
+import { G } from './core/state.js';
+import { App } from './core/app.js';
+import { on, emit } from './core/events.js';
+import { Hot } from './core/platform.js';
+import { loadLocal, save, flush, initCloud, resetLocal } from './core/save.js';
+import { newProfile, migrate, recoverInterruptedRaid, beginRaid, applyRaidResult, deployWarning, giveItems } from './game/profile.js';
+import { autoPlace } from './game/inventory.js';
+import { newItem, def } from './game/itemutil.js';
+import { Raid } from './raid/raid.js';
+import MAP_PORT from './data/map_port.js';
+import { Input } from './core/input.js';
+import { Audio } from './core/audio.js';
+import { FX } from './render/fx.js';
+import { Render } from './render/render.js';
+import { HUD } from './ui/hud.js';
+import { InvUI } from './ui/invui.js';
+import { Screens } from './ui/screens.js';
+import { initDialogs, toast, confirmDialog, modal, modalOpen } from './ui/dialog.js';
+import { initPresent, present } from './raid/present.js';
+import { esc, fmtTime } from './core/util.js';
+
+const VERSION = 'ALPHA 0.1';
+const SCREENS = ['title', 'hub', 'raid', 'result'];
+const $ = (id) => document.getElementById(id);
+
+let last = 0;
+let paused = false;        // pause menu open during a raid
+let hidden = false;        // page hidden (tab switch, phone locked)
+let inputOn = false;       // last value passed to Input.enable
+let audioUnlocked = false;
+let ending = false;        // raid_end received, waiting to show the result screen
+let errCount = 0;
+const fps = { el: null, acc: 0, n: 0, t: 0 };
+
+/** Run fn, report (not rethrow) errors so one broken module cannot stop the game loop. */
+function safe(fn, label) {
+  try { return fn(); } catch (e) { reportError(e, label); return undefined; }
+}
+
+function reportError(e, label) {
+  console.error(label || 'error', e);
+  errCount++;
+  if (errCount > 6) return; // do not spam the banner
+  const el = $('err');
+  if (!el) return;
+  const msg = (label ? label + ': ' : '') + String((e && (e.message || e.reason)) || e);
+  el.querySelector('.err-msg').textContent = msg.slice(0, 240);
+  el.hidden = false;
+}
+
+function parseParams() {
+  const params = {};
+  try { for (const [k, v] of new URLSearchParams(location.search)) params[k] = v; } catch (e) { /* sandboxed */ }
+  G.params = params;
+  G.dev = 'dev' in params;
+}
+
+// ------------------------------------------------------------------ screens
+function show(name, arg) {
+  if (!SCREENS.includes(name)) return;
+  G.screen = name;
+  for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }
+  document.body.dataset.screen = name;
+  if (name !== 'raid') { safe(() => HUD.show(false), 'hud.show'); setInput(false); }
+  safe(() => Screens.show(name, arg), 'screens.show');
+  if (name === 'raid') { safe(() => Render.resize(), 'render.resize'); safe(() => HUD.show(true), 'hud.show'); }
+}
+
+function setInput(want) {
+  if (want === inputOn) return;
+  inputOn = want;
+  safe(() => Input.enable(want), 'input.enable');
+}
+
+// ------------------------------------------------------------------ settings
+function applySettings() {
+  const s = (G.profile && G.profile.settings) || {};
+  safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7 }), 'audio.volumes');
+  safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
+  safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
+  if (fps.el) fps.el.hidden = !s.showFps && !G.dev;
+  try { if (navigator.audioSession) navigator.audioSession.type = s.silentAudio ? 'playback' : 'auto'; } catch (e) { /* unsupported */ }
+}
+
+// ------------------------------------------------------------------ audio unlock (needs a user gesture)
+function unlockAudio() {
+  if (audioUnlocked) return;
+  try {
+    const r = Audio.unlock();
+    audioUnlocked = r !== false;
+  } catch (e) { /* retry on the next gesture */ }
+}
+
+/** Try fullscreen + landscape lock on Android-like touch devices (no-op where unsupported, e.g. iOS). */
+function tryFullscreen() {
+  try {
+    const coarse = matchMedia('(pointer:coarse)').matches;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!coarse || ios || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    if (G.profile && G.profile.settings && G.profile.settings.fullscreen === false) return;
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => { try { return screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null; } catch (e) { return null; } })
+      .catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+
+// ------------------------------------------------------------------ raid lifecycle
+async function waitCloudSettled(ms) {
+  const t0 = performance.now();
+  while (G.cloud.status === 'connecting' && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100));
+}
+
+async function startRaid(opts = {}) {
+  const p = G.profile;
+  if (!p || G.raid || ending) return false;
+  if (!opts.skipChecks) {
+    const warn = safe(() => deployWarning(p), 'deployWarning');
+    if (warn && !(await confirmDialog(warn + '\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
+    if (G.cloud.status === 'connecting') { toast('クラウドと同期しています…', 'info', 1500); await waitCloudSettled(4000); }
+  }
+  unlockAudio();
+  const prof = G.profile; // may have been replaced by a cloud copy while waiting
+  beginRaid(prof);
+  save(prof);
+  let raid;
+  try {
+    raid = new Raid({
+      mapDef: MAP_PORT, inv: prof.loadout, profile: prof,
+      seed: G.params.seed != null && G.params.seed !== '' ? Number(G.params.seed) : undefined,
+      fog: G.params.fog === 'heavy' || G.params.fog === 'light' ? G.params.fog : undefined,
+      timeLimit: G.params.time ? Number(G.params.time) : undefined,
+      dev: G.dev ? { god: 'god' in G.params } : null,
+    });
+  } catch (e) {
+    reportError(e, 'raid');
+    recoverInterruptedRaid(prof);
+    save(prof);
+    toast('レイドの準備に失敗しました', 'bad', 5000);
+    return false;
+  }
+  G.raid = raid;
+  paused = false;
+  ending = false;
+  safe(() => FX.reset(), 'fx.reset');
+  safe(() => Render.begin(raid), 'render.begin');
+  safe(() => HUD.begin(raid), 'hud.begin');
+  show('raid');
+  safe(() => Audio.startAmbient(raid.cond.fog === 'heavy' ? 'fog' : 'harbor'), 'audio.ambient');
+  emit('raid_start', { raid });
+  last = performance.now();
+  return true;
+}
+
+async function abandonRaid() {
+  const raid = G.raid;
+  if (!raid || raid.state !== 'play') return;
+  const ok = await confirmDialog('レイドを放棄しますか？\n持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。', '放棄する', '続ける');
+  if (!ok) { if (paused) openPause(); return; }
+  closePause(true);
+  raid.end('mia');
+}
+
+function onRaidEnd({ state, result }) {
+  if (ending) return;
+  ending = true;
+  const p = G.profile;
+  let applied = { levelUps: 0, tasksDone: [], xp: result.xp || 0 };
+  try { applied = applyRaidResult(p, result) || applied; } catch (e) { reportError(e, 'applyRaidResult'); p.inRaid = null; }
+  p.fresh = false;
+  if (p.flags) p.flags.tutorial = false;
+  save(p);
+  G.lastResult = { result, applied };
+  safe(() => Audio.play(state === 'extracted' ? 'survive' : state === 'dead' ? 'kia' : 'mia'), 'audio');
+  safe(() => Audio.stopAmbient(), 'audio');
+  safe(() => Audio.setHeartbeat(0), 'audio');
+  safe(() => InvUI.close(), 'invui.close');
+  if (HUD.mapOpen && safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(G.raid), 'hud.map');
+  setInput(false);
+  const delay = state === 'extracted' ? 1100 : 400;
+  setTimeout(() => {
+    safe(() => HUD.end(), 'hud.end');
+    safe(() => Render.end(), 'render.end');
+    G.raid = null;
+    ending = false;
+    paused = false;
+    show('result', G.lastResult);
+  }, delay);
+}
+
+// ------------------------------------------------------------------ pause
+function openPause() {
+  const raid = G.raid;
+  if (!raid || raid.state !== 'play') return;
+  paused = true;
+  raid.paused = true;
+  setInput(false);
+  safe(() => Audio.setMuffle(0.85), 'audio');
+  const ex = raid.extractInfo ? safe(() => raid.extractInfo()) || [] : [];
+  const open = ex.filter((e) => e.status === 'open').length;
+  const html = '<h2 class="dlg-title">一時停止</h2>' +
+    '<p class="dlg-sub">' + esc(raid.map.name || '') + '　残り ' + esc(fmtTime(raid.timeLeft)) + '　' + esc(raid.cond.label) + '</p>' +
+    '<p class="dlg-note">使える脱出地点: ' + open + ' か所。止まっている間は時間も敵も止まります。</p>';
+  modal(html, [
+    { label: '設定', value: 'settings' },
+    { label: 'レイドを放棄', value: 'abandon' },
+    { label: '再開', value: 'resume', primary: true },
+  ]).then(async (v) => {
+    if (!G.raid || G.raid !== raid) return;
+    if (v === 'settings') { await Promise.resolve(safe(() => Screens.openSettings(), 'settings')); applySettings(); openPause(); return; }
+    if (v === 'abandon') { abandonRaid(); return; }
+    closePause();
+  });
+}
+
+function closePause(keepModal) {
+  const raid = G.raid;
+  paused = false;
+  if (raid) raid.paused = false;
+  safe(() => Audio.setMuffle(0), 'audio');
+  last = performance.now();
+  if (!keepModal && modalOpen()) { const m = $('modal'); m.classList.remove('on'); m.innerHTML = ''; }
+}
+
+function toggleInventory(raid) {
+  if (safe(() => InvUI.isOpen())) { safe(() => InvUI.close(), 'invui.close'); raid.closeLoot(); }
+  else safe(() => InvUI.openRaid(raid), 'invui.open');
+}
+
+// ------------------------------------------------------------------ main loop
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000;
+  last = now;
+  if (!(dt > 0)) dt = 0;
+  if (dt > 0.1) dt = 0.1;
+  try {
+    const raid = G.raid;
+    if (G.screen === 'raid' && raid) raidFrame(raid, dt);
+    else Screens.tick(dt);
+  } catch (e) { reportError(e, 'frame'); }
+  if (fps.el && !fps.el.hidden) {
+    fps.acc += dt; fps.n++;
+    if (fps.acc >= 0.5) {
+      const st = Render.stats || {};
+      fps.el.textContent = Math.round(fps.n / fps.acc) + ' fps' + (st.ms != null ? ' · ' + st.ms.toFixed(1) + ' ms' : '') + (st.dpr ? ' · ' + st.dpr + 'x' : '');
+      fps.acc = 0; fps.n = 0;
+    }
+  }
+}
+
+function raidFrame(raid, dt) {
+  safe(() => Input.update(dt), 'input.update');
+  const playing = raid.state === 'play' && !ending;
+  // global actions (keyboard works even while touch input is disabled)
+  if (Input.pressed('pause')) {
+    if (paused) closePause(); else if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid)); else if (safe(() => InvUI.isOpen())) toggleInventory(raid); else openPause();
+  }
+  if (playing && !paused) {
+    if (Input.pressed('inventory')) toggleInventory(raid);
+    if (Input.pressed('map')) safe(() => HUD.toggleMap(raid), 'hud.map');
+  }
+  const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
+  setInput(playing && !overlay && !hidden);
+
+  const simDt = paused || hidden || modalOpen() ? 0 : dt;
+  if (simDt > 0) {
+    const n = Math.max(1, Math.ceil(simDt / (1 / 30)));
+    const sdt = simDt / n;
+    for (let i = 0; i < n; i++) raid.update(sdt, Input);
+  }
+  safe(() => present(raid, simDt, paused), 'present');
+  if (safe(() => InvUI.isOpen())) safe(() => InvUI.update(raid, dt), 'invui.update');
+  safe(() => HUD.update(raid, dt), 'hud.update');
+  safe(() => Render.draw(raid, simDt), 'render.draw');
+}
+
+// ------------------------------------------------------------------ cloud
+function onCloudNewer(cloudProfile) {
+  if (G.raid) return false; // never swap the profile under a running raid
+  const p = migrate(cloudProfile);
+  recoverInterruptedRaid(p);
+  G.profile = p;
+  applySettings();
+  safe(() => Screens.refresh(), 'screens.refresh');
+  toast('クラウドのセーブデータを読み込みました', 'good');
+  return true;
+}
+
+// ------------------------------------------------------------------ dev helpers (QA automation)
+function devHandle() {
+  return {
+    G, App, Input, Render, HUD, InvUI, Screens, Audio, FX, emit, save, VERSION,
+    /** Give an item to the stash (hub) or the player's carried grids (raid). */
+    give(id, n = 1) {
+      if (!def(id) || def(id).missing) return 'unknown item ' + id;
+      if (G.raid) {
+        const grids = G.raid.player.carriedGrids();
+        const it = newItem(id, { n });
+        for (const g of grids) if (autoPlace(g, it)) { G.raid.onInventoryChanged(); return true; }
+        return false;
+      }
+      const left = giveItems(G.profile.stash, id, n);
+      save(G.profile);
+      safe(() => Screens.refresh());
+      return left === 0;
+    },
+    god(on = true) { if (G.raid) G.raid.player.god = on; return on; },
+    extract() { const r = G.raid; if (r) r.end('extracted', r.extracts.find((e) => e.open) || r.extracts[0]); },
+    die() { const r = G.raid; if (r) { r.player.god = false; r.player.takeHit(r, { dmg: 9999, pen: 99, from: null, ang: 0, x: r.player.x, y: r.player.y }); } },
+    /** Advance the simulation n fixed steps (works while the tab is hidden). */
+    step(n = 60, dt = 1 / 60) { const r = G.raid; if (!r) return 0; for (let i = 0; i < n; i++) r.update(dt, Input); return r.t; },
+    pause: () => openPause(), resume: () => closePause(),
+    reset() { resetLocal(); G.profile = newProfile(); save(G.profile); safe(() => Screens.refresh()); },
+  };
+}
+
+// ------------------------------------------------------------------ boot
+function wireApp() {
+  Object.assign(App, {
+    startRaid: (o) => startRaid(o),
+    abandonRaid: () => abandonRaid(),
+    save: () => { if (G.profile) { G.profile.fresh = false; save(G.profile); } },
+    show: (name, arg) => show(name, arg),
+    toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
+    confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),
+    sfx: (name) => safe(() => Audio.play(name), 'audio'),
+    haptic: (pattern) => safe(() => Input.haptic(pattern), 'haptic'),
+    resume: () => closePause(),
+    resetSave: async () => {
+      const ok = await confirmDialog('セーブデータを初期化しますか？\n所持品・クレジット・進行状況がすべて消え、最初からになります。', '初期化する', 'やめる');
+      if (!ok) return false;
+      resetLocal();
+      G.profile = newProfile();
+      G.profile.fresh = false; // a deliberate reset must also replace the cloud copy
+      save(G.profile);
+      applySettings();
+      show('hub');
+      toast('セーブデータを初期化しました', 'info');
+      return true;
+    },
+    openSettings: () => Screens.openSettings(),
+    applySettings: () => applySettings(),
+  });
+}
+
+function wireEvents() {
+  on('raid_end', onRaidEnd);
+  on('loot_open', () => { if (G.raid) safe(() => InvUI.openRaid(G.raid), 'invui.open'); });
+  on('toast', ({ msg, kind }) => App.toast(msg, kind));
+  on('door', () => safe(() => Render.invalidateStatic(), 'render.invalidate'));
+
+  const gesture = () => unlockAudio();
+  for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, gesture, { capture: true, passive: true });
+  window.addEventListener('pointerup', (e) => { if (G.screen === 'title' && e.pointerType === 'touch') tryFullscreen(); }, { capture: true, passive: true });
+
+  document.addEventListener('visibilitychange', () => {
+    hidden = document.hidden;
+    if (hidden) {
+      flush();
+      if (G.screen === 'raid' && G.raid && G.raid.state === 'play' && !paused) openPause();
+      safe(() => Audio.setMuffle(1), 'audio');
+    } else {
+      last = performance.now();
+      if (!paused) safe(() => Audio.setMuffle(0), 'audio');
+      // iOS can purge canvas backing stores while hidden without a contextlost event
+      if (G.raid) safe(() => Render.invalidateStatic(), 'render.invalidate');
+    }
+  });
+  window.addEventListener('pagehide', () => flush());
+  let rz = 0;
+  const onResize = () => {
+    clearTimeout(rz);
+    safe(() => Render.resize(), 'render.resize');
+    rz = setTimeout(() => safe(() => Render.resize(), 'render.resize'), 250); // iOS reports the final size late
+  };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+
+  window.addEventListener('error', (e) => reportError(e.error || e.message, 'uncaught'));
+  window.addEventListener('unhandledrejection', (e) => reportError(e.reason, 'promise'));
+  const err = $('err');
+  if (err) err.querySelector('.err-x').addEventListener('click', () => { err.hidden = true; });
+}
+
+function boot(hotData) {
+  parseParams();
+  initDialogs();
+  fps.el = $('fps');
+
+  // profile: hot-reload snapshot > local save > new
+  let p = null;
+  try { p = (hotData && hotData.profile) || loadLocal(); } catch (e) { p = null; }
+  p = p ? migrate(p) : newProfile();
+  G.profile = p;
+  const recovered = recoverInterruptedRaid(p);
+  if (recovered) save(p);
+  Hot.snapshot(() => ({ profile: G.profile }));
+
+  safe(() => Audio.init(), 'audio.init');
+  safe(() => Render.init($('game')), 'render.init');
+  safe(() => Input.init($('scr-raid')), 'input.init');
+  safe(() => HUD.init($('hud')), 'hud.init');
+  safe(() => InvUI.init(), 'invui.init');
+  safe(() => Screens.init(), 'screens.init');
+  initPresent();
+  wireApp();
+  wireEvents();
+  applySettings();
+  setInput(false);
+
+  const b = $('boot');
+  if (b) b.remove();
+  window.__fogBooted = true;
+  window.__fog = devHandle();
+
+  const scene = G.params.scene;
+  show(scene === 'hub' ? 'hub' : 'title');
+  if (recovered) setTimeout(() => toast('前回のレイドは中断されました。出撃前の装備に戻しています。', 'warn', 4500), 600);
+  initCloud(onCloudNewer).then(() => safe(() => Screens.refresh(), 'screens.refresh'));
+  last = performance.now();
+  requestAnimationFrame(frame);
+  if (scene === 'raid') startRaid({ skipChecks: true });
+}
+
+Hot.boot(boot);

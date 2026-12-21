@@ -1,0 +1,313 @@
+// FOGLINE item definitions (data agent). Plain objects only — no imports, no logic.
+// Field contract: docs/SPEC.md §3.1. Every name/term here is original to FOGLINE.
+//
+// Economy anchors (base `value` in CR; trader buys at ×1.25, sells at ×0.55):
+//   start 25,000 CR · starter pistol 3,000 · rifle 14,000 · plate carrier 11,000
+//   ammo `value` is PER ROUND · armor/helmet value scales with durability (itemutil.itemValue)
+// Grid footprints: pistols 2×1, SMG 3×2, long guns 4×2 / 5×2, vests 2×3 / 3×3, helmets 2×2,
+//   bags 2×2 / 2×3 / 3×3 / 3×4, small valuables 1×1 / 2×1 / 1×2.
+
+/** Icon keys every def may use (SPEC §6.1). Kept here so data tests can validate without the renderer. */
+export const ICON_VOCAB = [
+  'pistol', 'smg', 'shotgun', 'rifle', 'dmr', 'ammo_small', 'ammo_rifle', 'ammo_shell', 'vest_soft', 'vest_plate',
+  'vest_heavy', 'helmet_cap', 'helmet', 'helmet_heavy', 'rig', 'backpack_small', 'backpack', 'backpack_large',
+  'bandage', 'medkit', 'surgkit', 'syringe', 'watch', 'ring', 'lighter', 'drive', 'phone', 'board', 'battery', 'vial',
+  'ampoule', 'binoculars', 'camera', 'toolkit', 'goldbar', 'documents', 'luckycat', 'bottle', 'radio', 'can', 'bolts',
+  'wires', 'tape', 'fuelcan', 'keycard',
+];
+
+/** Display names for item types (UI filters / tooltips). */
+export const TYPE_NAMES = {
+  weapon: '武器', ammo: '弾薬', armor: 'ボディアーマー', helmet: 'ヘルメット', rig: 'リグ', backpack: 'バックパック',
+  med: '医薬品', valuable: '貴重品', junk: 'ガラクタ', key: '鍵',
+};
+
+/** Display names for calibers. */
+export const CALIBER_NAMES = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ゲージ' };
+
+/** Rarity labels 1..5 (index = rarity). */
+export const RARITY_NAMES = ['', 'ありふれた', '一般', '希少', '貴重', '伝説級'];
+
+/**
+ * All item definitions keyed by id (see SPEC §3.1 for fields).
+ * @type {Record<string, object>}
+ */
+export const ITEMS = {
+  // ───────────────────────────── weapons ─────────────────────────────
+  pistol_hound: {
+    id: 'pistol_hound', name: 'ハウンド P9', short: 'ハウンド', type: 'weapon', w: 2, h: 1, weight: 0.9, value: 2500,
+    rarity: 1, icon: 'pistol', desc: '港湾警備隊の払い下げ拳銃。頑丈で、弾はどこでも手に入る。',
+    slot: 'secondary', wclass: 'pistol', caliber: '9mm', mag: 15, rpm: 400, auto: false,
+    spread: 3.2, moveSpread: 3.5, bloom: 1.6, bloomMax: 7, bloomRecover: 16,
+    dmgMul: 1.0, speed: 1150, range: 620, reload: 1.6, equip: 0.35, noise: 700, kick: 0.16,
+  },
+  smg_wasp: {
+    id: 'smg_wasp', name: 'ワスプ SMG', short: 'ワスプ', type: 'weapon', w: 3, h: 2, weight: 2.7, value: 8500,
+    rarity: 2, icon: 'smg', desc: '軽く、速く、やかましい。近距離で群れを散らすならこれだ。',
+    slot: 'primary', wclass: 'smg', caliber: '9mm', mag: 30, rpm: 800, auto: true,
+    spread: 4.2, moveSpread: 2.5, bloom: 0.85, bloomMax: 9, bloomRecover: 15,
+    dmgMul: 0.95, speed: 1200, range: 640, reload: 2.2, equip: 0.5, noise: 750, kick: 0.14,
+  },
+  sg_mule: {
+    id: 'sg_mule', name: 'ミュール M12', short: 'ミュール', type: 'weapon', w: 4, h: 2, weight: 3.4, value: 5500,
+    rarity: 2, icon: 'shotgun', desc: 'ポンプ式の散弾銃。荷役馬のように地味だが、至近距離では裏切らない。',
+    slot: 'primary', wclass: 'shotgun', caliber: '12g', mag: 6, rpm: 70, auto: false,
+    spread: 6.5, moveSpread: 2.5, bloom: 2.0, bloomMax: 6, bloomRecover: 10,
+    dmgMul: 1.0, speed: 1000, range: 430, reload: 3.4, equip: 0.6, noise: 900, kick: 0.5,
+  },
+  ar_kestrel: {
+    id: 'ar_kestrel', name: 'ケストレル AR', short: 'ケストレル', type: 'weapon', w: 4, h: 2, weight: 3.3, value: 14000,
+    rarity: 3, icon: 'rifle', tint: '#4a5457', desc: '癖のない5.56mm小銃。素直な反動で、どの距離でも戦える。',
+    slot: 'primary', wclass: 'rifle', caliber: '556', mag: 30, rpm: 700, auto: true,
+    spread: 2.6, moveSpread: 5, bloom: 0.7, bloomMax: 7.5, bloomRecover: 13,
+    dmgMul: 1.0, speed: 1500, range: 860, reload: 2.5, equip: 0.65, noise: 1050, kick: 0.24,
+  },
+  br_vulture: {
+    id: 'br_vulture', name: 'ヴァルチャー BR', short: 'ヴァルチャー', type: 'weapon', w: 5, h: 2, weight: 4.4, value: 22000,
+    rarity: 4, icon: 'rifle', tint: '#6b5b45', desc: '7.62mmを吐き出す重いバトルライフル。装甲ごと叩き割る。',
+    slot: 'primary', wclass: 'rifle', caliber: '762', mag: 20, rpm: 600, auto: true,
+    spread: 2.3, moveSpread: 6, bloom: 1.15, bloomMax: 9, bloomRecover: 11,
+    dmgMul: 1.0, speed: 1600, range: 920, reload: 2.8, equip: 0.75, noise: 1050, kick: 0.34,
+  },
+  dmr_heron: {
+    id: 'dmr_heron', name: 'ヘロン DMR', short: 'ヘロン', type: 'weapon', w: 5, h: 2, weight: 4.8, value: 26000,
+    rarity: 4, icon: 'dmr', desc: '霧の切れ間を射抜く精密射手銃。連射は利かないが、一発が重い。',
+    slot: 'primary', wclass: 'dmr', caliber: '762', mag: 10, rpm: 240, auto: false,
+    spread: 0.8, moveSpread: 7, bloom: 2.4, bloomMax: 6, bloomRecover: 9,
+    dmgMul: 1.12, speed: 1800, range: 1100, reload: 2.6, equip: 0.8, noise: 1100, kick: 0.38,
+  },
+
+  // ───────────────────────────── ammo (value per round) ─────────────────────────────
+  a9_fmj: {
+    id: 'a9_fmj', name: '9mm FMJ弾', short: '9FMJ', type: 'ammo', w: 1, h: 1, weight: 0.008, value: 22,
+    rarity: 1, icon: 'ammo_small', tint: '#c9a15b', desc: '最も出回っている9mm弾。装甲には歯が立たない。',
+    caliber: '9mm', dmg: 32, pen: 12, armorDmg: 0.35, pellets: 1, stack: 60, tracer: '#ffe2a6',
+  },
+  a9_ap: {
+    id: 'a9_ap', name: '9mm AP弾', short: '9AP', type: 'ammo', w: 1, h: 1, weight: 0.008, value: 55,
+    rarity: 2, icon: 'ammo_small', tint: '#4f8a8b', desc: '鋼芯入りの9mm弾。軽装甲なら撃ち抜ける。',
+    caliber: '9mm', dmg: 28, pen: 28, armorDmg: 0.5, pellets: 1, stack: 60, tracer: '#ffb27a',
+  },
+  a556_fmj: {
+    id: 'a556_fmj', name: '5.56mm FMJ弾', short: '556FMJ', type: 'ammo', w: 1, h: 1, weight: 0.012, value: 38,
+    rarity: 1, icon: 'ammo_rifle', tint: '#c9a15b', desc: '5.56mmの標準弾。軽装の相手には十分すぎる。',
+    caliber: '556', dmg: 44, pen: 26, armorDmg: 0.42, pellets: 1, stack: 60, tracer: '#fff0c2',
+  },
+  a556_ap: {
+    id: 'a556_ap', name: '5.56mm AP弾', short: '556AP', type: 'ammo', w: 1, h: 1, weight: 0.012, value: 90,
+    rarity: 3, icon: 'ammo_rifle', tint: '#4f8a8b', desc: '硬い芯を仕込んだ5.56mm弾。プレートを抜くための一発。',
+    caliber: '556', dmg: 40, pen: 42, armorDmg: 0.58, pellets: 1, stack: 60, tracer: '#ff9a6a',
+  },
+  a762_fmj: {
+    id: 'a762_fmj', name: '7.62mm FMJ弾', short: '762FMJ', type: 'ammo', w: 1, h: 1, weight: 0.02, value: 52,
+    rarity: 2, icon: 'ammo_rifle', tint: '#b07a45', desc: '重い7.62mm弾。当たった相手はまず止まる。',
+    caliber: '762', dmg: 56, pen: 34, armorDmg: 0.5, pellets: 1, stack: 40, tracer: '#ffd9a0',
+  },
+  a762_ap: {
+    id: 'a762_ap', name: '7.62mm AP弾', short: '762AP', type: 'ammo', w: 1, h: 1, weight: 0.02, value: 125,
+    rarity: 4, icon: 'ammo_rifle', tint: '#9a3d32', desc: '重金属芯の7.62mm弾。重装甲すら貫く。',
+    caliber: '762', dmg: 52, pen: 50, armorDmg: 0.66, pellets: 1, stack: 40, tracer: '#ff7a52',
+  },
+  a12_buck: {
+    id: 'a12_buck', name: '12ga バックショット', short: '散弾', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 30,
+    rarity: 1, icon: 'ammo_shell', tint: '#b8443a', desc: '8粒の鉛玉。素肌には地獄、装甲には無力。',
+    caliber: '12g', dmg: 18, pen: 4, armorDmg: 0.22, pellets: 8, stack: 24, tracer: '#ffd49a',
+  },
+  a12_slug: {
+    id: 'a12_slug', name: '12ga スラッグ', short: 'スラグ', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 55,
+    rarity: 2, icon: 'ammo_shell', tint: '#3e6d8c', desc: '一粒の大きな鉛弾。散弾銃を短距離の大砲に変える。',
+    caliber: '12g', dmg: 85, pen: 22, armorDmg: 0.55, pellets: 1, stack: 24, tracer: '#ffc58a',
+  },
+
+  // ───────────────────────────── body armor ─────────────────────────────
+  vest_soft: {
+    id: 'vest_soft', name: 'ソフトベスト', short: 'ソフト', type: 'armor', w: 2, h: 3, weight: 2.8, value: 5000,
+    rarity: 2, icon: 'vest_soft', desc: '布地に防弾繊維を縫い込んだベスト。拳銃弾ならなんとか止まる。',
+    tier: 2, dur: 50, speedMul: 0.98,
+  },
+  vest_plate: {
+    id: 'vest_plate', name: 'プレートキャリア', short: 'プレート', type: 'armor', w: 3, h: 3, weight: 6.8, value: 11000,
+    rarity: 3, icon: 'vest_plate', desc: 'セラミック板を差したキャリア。小銃弾の最初の数発は受け止める。',
+    tier: 3, dur: 65, speedMul: 0.95,
+  },
+  vest_heavy: {
+    id: 'vest_heavy', name: '重装アーマー', short: '重装', type: 'armor', w: 3, h: 3, weight: 11.0, value: 22000,
+    rarity: 4, icon: 'vest_heavy', desc: '旧封鎖部隊の重装甲。動きは鈍るが、生きて帰れる。',
+    tier: 4, dur: 85, speedMul: 0.9,
+  },
+
+  // ───────────────────────────── helmets ─────────────────────────────
+  helm_cap: {
+    id: 'helm_cap', name: '防護キャップ', short: 'キャップ', type: 'helmet', w: 2, h: 2, weight: 0.5, value: 1400,
+    rarity: 1, icon: 'helmet_cap', desc: '樹脂製の作業用キャップ。破片よけ程度にはなる。',
+    tier: 1, dur: 25, speedMul: 1,
+  },
+  helm_combat: {
+    id: 'helm_combat', name: '戦闘ヘルメット', short: 'ヘルメ', type: 'helmet', w: 2, h: 2, weight: 1.4, value: 6000,
+    rarity: 3, icon: 'helmet', desc: '複合素材の軍用ヘルメット。頭を守るなら最低限これだ。',
+    tier: 3, dur: 40, speedMul: 0.99,
+  },
+  helm_heavy: {
+    id: 'helm_heavy', name: '重装ヘルメット', short: '重ヘル', type: 'helmet', w: 2, h: 2, weight: 2.6, value: 13000,
+    rarity: 4, icon: 'helmet_heavy', desc: '防弾バイザー付きの重装ヘルメット。視界と引き換えの安心。',
+    tier: 4, dur: 55, speedMul: 0.97,
+  },
+
+  // ───────────────────────────── rigs ─────────────────────────────
+  rig_chest: {
+    id: 'rig_chest', name: 'チェストリグ', short: 'チェスト', type: 'rig', w: 2, h: 2, weight: 0.7, value: 2000,
+    rarity: 1, icon: 'rig', tint: '#6b6a4a', desc: '胸元に弾倉と包帯をまとめる簡易リグ。',
+    grid: [3, 2], speedMul: 1,
+  },
+  rig_assault: {
+    id: 'rig_assault', name: 'アサルトリグ', short: 'アサルト', type: 'rig', w: 2, h: 3, weight: 1.2, value: 5000,
+    rarity: 3, icon: 'rig', tint: '#3f4a4c', desc: 'ポーチを増設した突撃リグ。手の届く場所に全部ある。',
+    grid: [4, 2], speedMul: 0.99,
+  },
+
+  // ───────────────────────────── backpacks ─────────────────────────────
+  bp_sling: {
+    id: 'bp_sling', name: 'スリングバッグ', short: 'スリング', type: 'backpack', w: 2, h: 2, weight: 0.4, value: 1400,
+    rarity: 1, icon: 'backpack_small', desc: '肩掛けの小さなバッグ。最低限の戦利品なら入る。',
+    grid: [3, 3], speedMul: 1,
+  },
+  bp_day: {
+    id: 'bp_day', name: 'デイパック', short: 'デイパック', type: 'backpack', w: 2, h: 3, weight: 0.9, value: 4000,
+    rarity: 2, icon: 'backpack', desc: '日帰り用のバックパック。軽くて扱いやすい。',
+    grid: [4, 4], speedMul: 0.99,
+  },
+  bp_hiker: {
+    id: 'bp_hiker', name: '登山ザック', short: 'ザック', type: 'backpack', w: 3, h: 3, weight: 1.6, value: 8000,
+    rarity: 3, icon: 'backpack_large', tint: '#4f6f78', desc: '大型の登山用ザック。欲張りなランナーの相棒。',
+    grid: [5, 5], speedMul: 0.97,
+  },
+  bp_raid: {
+    id: 'bp_raid', name: 'レイドパック', short: 'レイド', type: 'backpack', w: 3, h: 4, weight: 2.3, value: 14000,
+    rarity: 4, icon: 'backpack_large', tint: '#5a5d48', desc: 'フレーム付きの大容量パック。重さは自己責任で。',
+    grid: [6, 5], speedMul: 0.95,
+  },
+
+  // ───────────────────────────── meds ─────────────────────────────
+  bandage: {
+    id: 'bandage', name: 'ガーゼ包帯', short: '包帯', type: 'med', w: 1, h: 1, weight: 0.05, value: 400,
+    rarity: 1, icon: 'bandage', desc: '止血用の包帯。出血は止まるが、傷は治らない。',
+    use: { time: 2, heal: 0, stopBleed: true, stamina: false }, uses: 1,
+  },
+  medkit: {
+    id: 'medkit', name: '救急キット', short: '救急', type: 'med', w: 1, h: 1, weight: 0.35, value: 2400,
+    rarity: 2, icon: 'medkit', desc: '消毒液と縫合テープ入りの救急キット。3回使える。',
+    use: { time: 3, heal: 35, stopBleed: true, stamina: false }, uses: 3,
+  },
+  surgkit: {
+    id: 'surgkit', name: '外科キット', short: '外科', type: 'med', w: 2, h: 1, weight: 0.9, value: 6500,
+    rarity: 3, icon: 'surgkit', desc: '野戦用の外科キット。深い傷もその場で縫える。2回使える。',
+    use: { time: 5, heal: 70, stopBleed: true, stamina: false }, uses: 2,
+  },
+  adrenaline: {
+    id: 'adrenaline', name: 'アドレナリン注射', short: 'アドレナ', type: 'med', w: 1, h: 1, weight: 0.1, value: 4000,
+    rarity: 3, icon: 'syringe', desc: '打てば息が戻り、痛みが遠のく。効き目は短い。',
+    use: { time: 1, heal: 20, stopBleed: false, stamina: true }, uses: 1,
+  },
+
+  // ───────────────────────────── valuables ─────────────────────────────
+  v_watch: {
+    id: 'v_watch', name: '古い腕時計', short: '腕時計', type: 'valuable', w: 1, h: 1, weight: 0.1, value: 4500,
+    rarity: 2, icon: 'watch', desc: '止まったままの機械式腕時計。針は白潮の夜を指している。',
+  },
+  v_ring: {
+    id: 'v_ring', name: '金の指輪', short: '指輪', type: 'valuable', w: 1, h: 1, weight: 0.02, value: 8000,
+    rarity: 3, icon: 'ring', desc: '内側に名前が彫られた指輪。持ち主は戻らなかった。',
+  },
+  v_lighter: {
+    id: 'v_lighter', name: 'オイルライター', short: 'ライター', type: 'valuable', w: 1, h: 1, weight: 0.08, value: 1400,
+    rarity: 1, icon: 'lighter', desc: '真鍮のオイルライター。霧の中でも不思議とよく点く。',
+  },
+  v_drive: {
+    id: 'v_drive', name: 'データドライブ', short: 'ドライブ', type: 'valuable', w: 1, h: 1, weight: 0.1, value: 9000,
+    rarity: 3, icon: 'drive', desc: '暗号化された外付けドライブ。中身を欲しがる者は多い。',
+  },
+  v_phone: {
+    id: 'v_phone', name: 'ひび割れたスマホ', short: 'スマホ', type: 'valuable', w: 1, h: 1, weight: 0.2, value: 2600,
+    rarity: 2, icon: 'phone', desc: '画面の割れた端末。データ復旧屋が買い取ってくれる。',
+  },
+  v_board: {
+    id: 'v_board', name: '制御基板', short: '基板', type: 'valuable', w: 2, h: 1, weight: 0.4, value: 4200,
+    rarity: 2, icon: 'board', desc: '港湾クレーンの制御基板。部品取りに高値がつく。',
+  },
+  v_battery: {
+    id: 'v_battery', name: '大容量バッテリー', short: '電池', type: 'valuable', w: 1, h: 2, weight: 1.8, value: 5200,
+    rarity: 2, icon: 'battery', desc: '業務用の大容量バッテリー。霧の中では電気が貴重品だ。',
+  },
+  v_fogvial: {
+    id: 'v_fogvial', name: '白潮サンプル', short: '白潮瓶', type: 'valuable', w: 1, h: 1, weight: 0.3, value: 18000,
+    rarity: 4, icon: 'vial', desc: '白潮の霧を封じた試料瓶。何があっても栓を抜くな。',
+  },
+  v_ampoule: {
+    id: 'v_ampoule', name: '中和剤アンプル', short: 'アンプル', type: 'valuable', w: 1, h: 1, weight: 0.05, value: 12000,
+    rarity: 4, icon: 'ampoule', desc: '白潮の中和剤とされるアンプル。真偽は不明、値段は本物。',
+  },
+  v_binoc: {
+    id: 'v_binoc', name: '防水双眼鏡', short: '双眼鏡', type: 'valuable', w: 2, h: 1, weight: 0.8, value: 6200,
+    rarity: 3, icon: 'binoculars', desc: '港湾監視員の双眼鏡。レンズに曇りひとつない。',
+  },
+  v_camera: {
+    id: 'v_camera', name: '報道カメラ', short: 'カメラ', type: 'valuable', w: 2, h: 1, weight: 0.9, value: 9500,
+    rarity: 3, icon: 'camera', desc: '記者が残した一眼カメラ。封鎖の日の写真が残っている。',
+  },
+  v_tools: {
+    id: 'v_tools', name: '精密工具セット', short: '工具', type: 'valuable', w: 2, h: 1, weight: 1.2, value: 5000,
+    rarity: 2, icon: 'toolkit', desc: '精密ドライバーとレンチの一式。整備屋が泣いて喜ぶ。',
+  },
+  v_goldbar: {
+    id: 'v_goldbar', name: '金の延べ棒', short: '金塊', type: 'valuable', w: 2, h: 1, weight: 1.0, value: 30000,
+    rarity: 5, icon: 'goldbar', desc: '港の銀行から消えた延べ棒。重いが、それだけの価値がある。',
+  },
+  v_docs: {
+    id: 'v_docs', name: '封鎖記録', short: '封鎖記録', type: 'valuable', w: 2, h: 1, weight: 0.3, value: 14000,
+    rarity: 4, icon: 'documents', desc: '封鎖部隊の内部文書。白潮の真相に触れているらしい。',
+  },
+  v_cat: {
+    id: 'v_cat', name: '招き猫', short: '招き猫', type: 'valuable', w: 2, h: 2, weight: 1.6, value: 24000,
+    rarity: 4, icon: 'luckycat', desc: '片耳の欠けた金塗りの招き猫。なぜか驚くほど高く売れる。',
+  },
+  v_whisky: {
+    id: 'v_whisky', name: '年代物ウイスキー', short: '洋酒', type: 'valuable', w: 1, h: 2, weight: 1.1, value: 6800,
+    rarity: 3, icon: 'bottle', desc: '封の切られていない年代物。ブローカーの好物だ。',
+  },
+  v_radio: {
+    id: 'v_radio', name: '携帯無線機', short: '無線機', type: 'valuable', w: 1, h: 2, weight: 0.9, value: 3600,
+    rarity: 2, icon: 'radio', desc: '旧警備隊の無線機。雑音の向こうで、まだ誰かが話している。',
+  },
+  v_canned: {
+    id: 'v_canned', name: 'サバ缶', short: 'サバ缶', type: 'valuable', w: 1, h: 1, weight: 0.35, value: 450,
+    rarity: 1, icon: 'can', desc: '霧浜名物のサバ缶。賞味期限は気にするな。',
+  },
+
+  // ───────────────────────────── junk ─────────────────────────────
+  j_bolts: {
+    id: 'j_bolts', name: 'ボルトとナット', short: 'ボルト', type: 'junk', w: 1, h: 1, weight: 0.4, value: 300,
+    rarity: 1, icon: 'bolts', desc: '錆びたボルトとナットの詰め合わせ。どこかで役に立つ。',
+  },
+  j_wires: {
+    id: 'j_wires', name: '銅線の束', short: '銅線', type: 'junk', w: 1, h: 1, weight: 0.5, value: 500,
+    rarity: 1, icon: 'wires', desc: '剥ぎ取られた銅線の束。重さで買い取られる。',
+  },
+  j_tape: {
+    id: 'j_tape', name: 'ダクトテープ', short: 'テープ', type: 'junk', w: 1, h: 1, weight: 0.2, value: 380,
+    rarity: 1, icon: 'tape', desc: 'これで直せないものはない、と誰かが言っていた。',
+  },
+  j_fuel: {
+    id: 'j_fuel', name: '燃料缶', short: '燃料', type: 'junk', w: 2, h: 2, weight: 3.5, value: 1600,
+    rarity: 2, icon: 'fuelcan', desc: '半分ほど残った燃料缶。発電機持ちがいつも欲しがっている。',
+  },
+
+  // ───────────────────────────── keys ─────────────────────────────
+  key_vault: {
+    id: 'key_vault', name: '保管庫カードキー', short: '保管庫', type: 'key', w: 1, h: 1, weight: 0.02, value: 15000,
+    rarity: 5, icon: 'keycard', desc: '旧検疫本部の保管庫を開けるカード。鉄面が肌身離さず持っている。',
+    opens: 'vault',
+  },
+};
+
+/** All item ids in definition order. */
+export const ITEM_IDS = Object.keys(ITEMS);

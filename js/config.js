@@ -1,0 +1,79 @@
+// Tuning constants (core). Gameplay numbers live here so balance passes touch one file.
+
+export const TILE = 32;
+
+export const RAID = {
+  timeLimit: 10 * 60,        // seconds; at 0:00 the white tide (白潮) rolls in
+  tide: { base: 3, ramp: 1, every: 10 }, // tide damage HP/s: base, +ramp every `every` seconds
+  extractTime: 7,            // seconds standing in an open extract zone
+  interactRange: 46,         // px from player center to interactable
+  strayCap: 14,              // max strays alive at once (initial + reinforcements)
+  reinforceEvery: [150, 220],// seconds between stray reinforcement waves
+  groundLoot: [26, 34],      // loose items per raid
+};
+
+export const PLAYER = {
+  hp: 100,
+  radius: 12,
+  speed: { sneak: 55, walk: 115, sprint: 185 },
+  accel: 900,                // px/s^2
+  turnRate: 14,              // rad/s body turn when not aiming
+  stamina: { max: 100, sprintDrain: 22, regen: 14, regenDelay: 1.0, minToSprint: 12 },
+  weight: { soft: 25, hard: 40 }, // kg thresholds: -10% / -25% speed
+  heavyMul: [1, 0.9, 0.75],
+};
+
+export const VISION = {
+  coneDeg: 115,
+  peripheral: 90,
+  range: { light: 560, heavy: 380 },
+};
+
+export const COMBAT = {
+  zones: { head: 0.12, torso: 0.58, limbs: 0.30 },
+  mul: { head: 2.0, torso: 1.0, limbs: 0.7 },
+  bleedChance: 0.35,
+  bleedMax: 3,
+  bleedDps: 0.8,             // HP/s per stack
+  bluntMul: 0.25,
+  penDmgMul: 0.9,
+  lowCoverReach: 56,         // shooter within this distance of low cover shoots over it
+  whizRadius: 42,
+  bulletLife: 1.2,           // seconds max
+};
+
+export const NOISE = {
+  shot: { pistol: 700, smg: 750, shotgun: 900, rifle: 1050, dmr: 1100 },
+  step: { sneak: 45, walk: 140, sprint: 260 },
+  search: 110, reload: 90, heal: 60, switch: 1500, door: 200, voice: 320,
+};
+
+export const SEARCH = { open: 0.5, base: 0.35, perCell: 0.12 };
+
+export const XP = {
+  kill: { stray: 100, warden: 250, rival: 350, boss: 1200 },
+  extract: 400,
+  perCR: 1 / 100,
+  levels: [0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000],
+};
+
+export const ECON = { startCredits: 25000, buyMul: 1.25, sellMul: 0.55 };
+
+export const FACTION = {
+  runner: { hp: 100, r: 12 },
+  stray:  { hp: 85,  r: 12, name: 'ストレイ' },
+  warden: { hp: 110, r: 12, name: 'ウォーデン' },
+  rival:  { hp: 100, r: 12, name: 'ライバル' },
+  boss:   { hp: 240, r: 14, name: '鉄面' },
+};
+
+// Hostility matrix: everyone hostile to the player; strays vs wardens vs rivals also fight each other.
+export const HOSTILE = {
+  runner: { stray: 1, warden: 1, rival: 1, boss: 1 },
+  stray:  { runner: 1, warden: 1, rival: 1, boss: 1 },
+  warden: { runner: 1, stray: 1, rival: 1 },
+  boss:   { runner: 1, stray: 1, rival: 1 },
+  rival:  { runner: 1, stray: 1, warden: 1, boss: 1 },
+};
+
+export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 6], ground: [6, 4] };

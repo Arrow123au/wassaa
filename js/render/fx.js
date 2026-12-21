@@ -1,0 +1,1375 @@
+// FOGLINE — js/render/fx.js  (owner: fx agent)
+// Particles, decals, dynamic lights and screen shake. Purely visual: never touches raid state.
+//
+// Frame order (the caller owns the camera; every coordinate here is in world px):
+//   FX.update(dt)                    once per rendered frame (dt in seconds; skip or pass 0 while paused)
+//   const s = FX.getShake()          add (s.x, s.y) to the camera's screen translation (s.r = tiny roll, optional)
+//   ...apply camera transform...     world → screen (any scale / DPR is fine)
+//   static tiles → FX.drawGround(ctx) → props / corpses / actors → FX.drawAir(ctx) → lighting (reads FX.lights)
+// Spawners (muzzle, impact, blood, ...) may be called at any time — simulation step or render step.
+//
+// Contract notes
+// - Every public function tolerates bad input (NaN / undefined / unknown names are ignored or defaulted)
+//   and never throws; draw passes are guarded so a canvas error cannot kill the game loop.
+// - Fixed-size struct-of-arrays pools (600 particles, 300 decals, ...). Spawning never allocates.
+//   When a pool is full the particle closest to death is recycled; the oldest decals fade out.
+// - Visual randomness uses an internal xorshift PRNG (FX.seed(n) → reproducible). It never calls
+//   Math.random and never consumes the raid rng, so FX / quality settings cannot change the simulation.
+// - One 'lighter' composite section per frame (flashes, tracers, hot sparks). No shadowBlur / filter.
+// - Sprites (puffs, flashes, decals) are painted once into a single atlas canvas on the first draw.
+
+import { TAU, clamp, wrapAngle } from '../core/util.js';
+
+const PI = Math.PI;
+const fin = Number.isFinite;
+const dict = (o) => Object.assign(Object.create(null), o);
+
+/* ================================================================ capacities & tuning */
+const AIR_CAP = 360;        // sparks, chips, shards, drops, dust / smoke / mist puffs   (drawAir)
+const GROUND_CAP = 240;     // casings, blood drops in flight, footstep dust, ripples      (drawGround)
+const FLASH_CAP = 24;       // muzzle flashes + impact glints
+const TRACER_CAP = 160;
+const TEXT_CAP = 32;
+const LIGHT_CAP = 48;
+const DECAL_CAP = 300;
+const DECAL_FADE = 48;      // in a full decal ring the oldest N fade out progressively
+
+const GRAV = 560;           // px/s² for things with height (casings, blood drops)
+const Z_LIFT = 0.55;        // screen-y lift per px of height (fake 3/4 view)
+const WIND_X = 7, WIND_Y = -4;  // harbour breeze drifting smoke and dust (px/s)
+const FLASH_LIFE = 0.048;
+const TRACER_LIFE = 0.1;
+const TEXT_LIFE = 1.05;
+const POOL_GROW = 2.8;      // seconds for a blood pool to spread to full size
+const MAX_SHAKE = 10, MAX_ROT = 0.012, SHAKE_FREQ = 24, TRAUMA_DECAY = 2.5; // trauma 1 → 0 in 0.4 s
+const KICK_PX = 6, KICK_MAX = 6, KICK_DECAY = 16;
+const SR = 2;               // sprite pixels per world pixel in the atlas
+
+// particle types
+const P_STREAK = 1, P_PUFF = 2, P_CASING = 3, P_DROP = 4, P_GPUFF = 5, P_RIPPLE = 6;
+
+// streak classes (short motion-blurred lines)
+const S_HOT = 0, S_CONC = 1, S_BRICK = 2, S_WOOD = 3, S_GLASS = 4, S_WATER = 5, S_DIRT = 6, S_BLOOD = 7, S_COUNT = 8;
+const S_COL = ['#fff3d2', '#c3c8be', '#b57a66', '#b99466', '#e2f1ec', '#cfe6e0', '#8f8570', '#7c1f19'];
+const S_W = [1.2, 1.3, 1.3, 1.2, 1.1, 1.2, 1.4, 1.6];
+const S_LEN = [0.024, 0.016, 0.016, 0.018, 0.02, 0.022, 0.016, 0.02]; // seconds of motion blur
+const HOT_COL = ['#fff6dc', '#ffc66c', '#ff7d3a'];   // hot sparks cool from white-gold to flare orange
+const HOT_W = [1.3, 1.15, 1.0];
+const HOT_GW = [3.6, 3.0, 2.2];
+const HOT_A = [1, 0.9, 0.7];
+const BUCKET_A = [0.95, 0.62, 0.32];
+
+// puff tints
+const T_CONC = 0, T_BRICK = 1, T_DIRT = 2, T_SMOKE = 3, T_MIST = 4, T_WATER = 5, T_WOOD = 6, T_GLASS = 7, T_STEP = 8, T_COUNT = 9;
+const T_COL = ['#bfc3b8', '#a97f6d', '#8f8571', '#8d9793', '#7a1e18', '#d6eae4', '#9a8366', '#d3e6e1', '#969e92'];
+const PUFF_VARS = 3;
+
+// weapon classes (muzzle look)
+const W_PISTOL = 0, W_SMG = 1, W_SHOTGUN = 2, W_RIFLE = 3, W_DMR = 4;
+const MUZ = [
+  /* pistol  */ { len: 13, wid: 9, halo: 20, light: 150, smoke: 1, smokeSize: 0.8 },
+  /* smg     */ { len: 15, wid: 9, halo: 22, light: 160, smoke: 1, smokeSize: 0.85 },
+  /* shotgun */ { len: 20, wid: 21, halo: 34, light: 215, smoke: 3, smokeSize: 1.25 },
+  /* rifle   */ { len: 28, wid: 10, halo: 28, light: 190, smoke: 2, smokeSize: 1.0 },
+  /* dmr     */ { len: 32, wid: 11, halo: 32, light: 205, smoke: 2, smokeSize: 1.1 },
+];
+const FS_IMPACT = 5, FS_PING = 6;  // flash styles beyond weapon classes
+const LIGHT_MUZZLE = '#ffd08c', LIGHT_SPARK = '#ffb064', LIGHT_PING = '#ffe4b4';
+
+// surfaces
+const SF_CONCRETE = 0, SF_BRICK = 1, SF_METAL = 2, SF_WOOD = 3, SF_GLASS = 4, SF_WATER = 5, SF_DIRT = 6,
+  SF_FLESH = 7, SF_ARMOR = 8, SF_HELMET = 9, SF_GRASS = 10, SF_COUNT = 11;
+const SURF_CODE = dict({
+  concrete: 0, wall: 0, stone: 0, asphalt: 0, pavement: 0, indoor: 0, floor: 0, tile: 0, plaster: 0,
+  brick: 1, metal: 2, steel: 2, iron: 2, container: 2, fence: 2, vehicle: 2, car: 2, door: 2,
+  wood: 3, crate: 3, tree: 3, glass: 4, window: 4, water: 5,
+  dirt: 6, gravel: 6, sand: 6, sandbag: 6, mud: 6, ground: 6,
+  flesh: 7, body: 7, blood: 7, armor: 8, vest: 8, plate: 8, helmet: 9, grass: 10,
+});
+const CHAR_SURF = dict({
+  '#': 'concrete', '%': 'brick', H: 'metal', w: 'glass', f: 'metal', '~': 'water', T: 'wood', v: 'metal', c: 'wood',
+  D: 'metal', K: 'wood', W: 'metal', M: 'metal', F: 'metal', X: 'metal', S: 'metal', L: 'metal',
+  '"': 'grass', ',': 'asphalt', '.': 'concrete', ':': 'gravel', _: 'indoor', '=': 'metal', '+': 'indoor', B: 'concrete', P: 'concrete',
+});
+
+// decals
+const DK_BLOOD = 0, DK_DRIP = 1, DK_POOL = 2, DK_HOLE_C = 3, DK_HOLE_M = 4, DK_HOLE_W = 5, DK_SCUFF = 6,
+  DK_SCORCH = 7, DK_CRACK = 8, DK_COUNT = 9;
+const DK_NAMES = ['blood', 'drip', 'pool', 'hole', 'hole_metal', 'hole_wood', 'scuff', 'scorch', 'crack'];
+const DK_VARS = [3, 2, 2, 2, 2, 2, 2, 1, 2];
+const DK_SIZE = [7, 2, 18, 3, 3, 3, 7, 26, 6];   // default half-extent (world px)
+const DK_ALIAS = dict({
+  blood: 0, splat: 0, spray: 0, blood_splat: 0, drip: 1, drop: 1, droplet: 1, pool: 2, blood_pool: 2, bloodpool: 2,
+  hole: 3, bullet: 3, bullethole: 3, bullet_hole: 3, hole_concrete: 3, hole_brick: 3, hole_wall: 3,
+  hole_metal: 4, hole_steel: 4, hole_wood: 5, scuff: 6, scrape: 6, mark: 6, scorch: 7, burn: 7, blast: 7,
+  crack: 8, glass: 8, hole_glass: 8,
+});
+
+// quality presets (profile.settings.quality)
+const QUALITY = dict({
+  low: { name: 'low', mul: 0.45, smoke: false, stepDust: false, halo: false, casingLife: 3, decals: 140 },
+  med: { name: 'med', mul: 0.75, smoke: true, stepDust: true, halo: true, casingLife: 4, decals: 220 },
+  high: { name: 'high', mul: 1, smoke: true, stepDust: true, halo: true, casingLife: 5, decals: 300 },
+});
+let Q = QUALITY.high;
+
+/* ================================================================ PRNG (visual only) */
+let rs = 0x2f6b1d35;
+function rnd() { let s = rs; s ^= s << 13; s ^= s >>> 17; s ^= s << 5; rs = s; return (s >>> 0) / 4294967296; }
+function rr(a, b) { return a + (b - a) * rnd(); }
+/** Quality- and intensity-scaled particle count with stochastic rounding. */
+function cnt(base, m) { const v = base * Q.mul * m; const n = v | 0; return n + (rnd() < v - n ? 1 : 0); }
+
+/* ================================================================ particle pools (SoA) */
+function makePool(cap) {
+  const F = () => new Float32Array(cap);
+  return {
+    cap, n: 0, rr: 0,
+    x: F(), y: F(), z: F(), vx: F(), vy: F(), vz: F(), life: F(), max: F(), size: F(), grow: F(),
+    rot: F(), vrot: F(), a0: F(), drag: F(),
+    type: new Uint8Array(cap), sub: new Uint8Array(cap), vari: new Uint8Array(cap),
+  };
+}
+const air = makePool(AIR_CAP);
+const ground = makePool(GROUND_CAP);
+
+/** Slot for a new particle; when full, recycles the sampled particle with the least life left. */
+function palloc(p) {
+  if (p.n < p.cap) return p.n++;
+  let best = 0, bl = Infinity;
+  for (let k = 0; k < 6; k++) {
+    p.rr += 67; if (p.rr >= p.cap) p.rr -= p.cap;
+    const l = p.life[p.rr];
+    if (l < bl) { bl = l; best = p.rr; }
+  }
+  return best;
+}
+function pkill(p, i) {
+  const j = --p.n;
+  if (i === j) return;
+  p.x[i] = p.x[j]; p.y[i] = p.y[j]; p.z[i] = p.z[j]; p.vx[i] = p.vx[j]; p.vy[i] = p.vy[j]; p.vz[i] = p.vz[j];
+  p.life[i] = p.life[j]; p.max[i] = p.max[j]; p.size[i] = p.size[j]; p.grow[i] = p.grow[j];
+  p.rot[i] = p.rot[j]; p.vrot[i] = p.vrot[j]; p.a0[i] = p.a0[j]; p.drag[i] = p.drag[j];
+  p.type[i] = p.type[j]; p.sub[i] = p.sub[j]; p.vari[i] = p.vari[j];
+}
+// Spawning is done in bursts: one helper call per effect writes n particles straight into the typed
+// arrays, so no per-particle helper call boxes its float arguments.
+
+/** Reset the non-kinematic fields of slot i (integer arguments only). */
+function pinit(p, i, type, sub) {
+  p.type[i] = type; p.sub[i] = sub; p.vari[i] = (rnd() * PUFF_VARS) | 0;
+  p.z[i] = 0; p.vz[i] = 0; p.size[i] = 1; p.grow[i] = 0; p.rot[i] = 0; p.vrot[i] = 0; p.a0[i] = 1;
+}
+
+/** n motion-blurred streaks of class cls from (x,y) along dir ± spread; speed v0..v1, life l0..l1 s. */
+function sparks(n, cls, x, y, dir, spread, v0, v1, l0, l1, drag) {
+  const p = air;
+  for (let k = 0; k < n; k++) {
+    const i = palloc(p);
+    pinit(p, i, P_STREAK, cls);
+    const a = dir + (rnd() * 2 - 1) * spread, sp = v0 + (v1 - v0) * rnd(), life = l0 + (l1 - l0) * rnd();
+    p.x[i] = x; p.y[i] = y; p.vx[i] = Math.cos(a) * sp; p.vy[i] = Math.sin(a) * sp;
+    p.life[i] = life; p.max[i] = life; p.drag[i] = drag;
+  }
+}
+
+/**
+ * n soft puffs of `tint` into pool p (P_PUFF in the air, P_GPUFF on the ground): position (x,y) ± jit,
+ * velocity along dir ± spread at v0..v1 px/s, radius s0..s1 growing at g0..g1 px/s (decelerating),
+ * life l0..l1 s, peak alpha a0..a1.
+ */
+function puffs(p, type, n, tint, x, y, jit, dir, spread, v0, v1, s0, s1, g0, g1, l0, l1, a0, a1, drag) {
+  for (let k = 0; k < n; k++) {
+    const i = palloc(p);
+    pinit(p, i, type, tint);
+    const a = dir + (rnd() * 2 - 1) * spread, sp = v0 + (v1 - v0) * rnd(), life = l0 + (l1 - l0) * rnd();
+    p.x[i] = x + (rnd() * 2 - 1) * jit; p.y[i] = y + (rnd() * 2 - 1) * jit;
+    p.vx[i] = Math.cos(a) * sp; p.vy[i] = Math.sin(a) * sp;
+    p.size[i] = s0 + (s1 - s0) * rnd(); p.grow[i] = g0 + (g1 - g0) * rnd();
+    p.life[i] = life; p.max[i] = life; p.a0[i] = a0 + (a1 - a0) * rnd(); p.drag[i] = drag;
+  }
+}
+
+/** Expanding water ring on the ground. */
+function ripple(x, y, r0, grow, life, alpha) {
+  const p = ground, i = palloc(p);
+  pinit(p, i, P_RIPPLE, 0);
+  p.x[i] = x; p.y[i] = y; p.vx[i] = 0; p.vy[i] = 0;
+  p.size[i] = r0; p.grow[i] = grow; p.life[i] = life; p.max[i] = life; p.a0[i] = alpha; p.drag[i] = 0;
+}
+
+/** n blood drops thrown along dir ± spread at v0..v1 px/s from ~chest height; they land as drip decals. */
+function drops(n, x, y, dir, spread, v0, v1) {
+  const p = ground;
+  for (let k = 0; k < n; k++) {
+    const i = palloc(p);
+    pinit(p, i, P_DROP, 0);
+    const a = dir + (rnd() * 2 - 1) * spread, sp = v0 + (v1 - v0) * rnd();
+    p.x[i] = x; p.y[i] = y; p.vx[i] = Math.cos(a) * sp; p.vy[i] = Math.sin(a) * sp;
+    p.z[i] = 7 + 5 * rnd(); p.vz[i] = 10 + 40 * rnd();
+    p.life[i] = 1.6; p.max[i] = 1.6; p.drag[i] = 1.2;
+  }
+}
+
+/* ================================================================ flashes (muzzle cones, impact glints) */
+const fX = new Float32Array(FLASH_CAP), fY = new Float32Array(FLASH_CAP), fC = new Float32Array(FLASH_CAP),
+  fS = new Float32Array(FLASH_CAP), fLife = new Float32Array(FLASH_CAP), fMax = new Float32Array(FLASH_CAP),
+  fKx = new Float32Array(FLASH_CAP), fKy = new Float32Array(FLASH_CAP), fHalo = new Float32Array(FLASH_CAP);
+const fStyle = new Uint8Array(FLASH_CAP), fVar = new Uint8Array(FLASH_CAP);
+let fN = 0;
+function addFlash(x, y, c, s, style, kx, ky, life, halo) {
+  let i;
+  if (fN < FLASH_CAP) i = fN++;
+  else { i = 0; for (let k = 1; k < FLASH_CAP; k++) if (fLife[k] < fLife[i]) i = k; }
+  fX[i] = x; fY[i] = y; fC[i] = c; fS[i] = s; fStyle[i] = style; fVar[i] = rnd() < 0.5 ? 0 : 1;
+  fKx[i] = kx; fKy[i] = ky; fLife[i] = life; fMax[i] = life; fHalo[i] = halo;
+}
+function fkill(i) {
+  const j = --fN; if (i === j) return;
+  fX[i] = fX[j]; fY[i] = fY[j]; fC[i] = fC[j]; fS[i] = fS[j]; fLife[i] = fLife[j]; fMax[i] = fMax[j];
+  fKx[i] = fKx[j]; fKy[i] = fKy[j]; fHalo[i] = fHalo[j]; fStyle[i] = fStyle[j]; fVar[i] = fVar[j];
+}
+
+/* ================================================================ tracers */
+const tX0 = new Float32Array(TRACER_CAP), tY0 = new Float32Array(TRACER_CAP), tX1 = new Float32Array(TRACER_CAP),
+  tY1 = new Float32Array(TRACER_CAP), tLife = new Float32Array(TRACER_CAP), tMax = new Float32Array(TRACER_CAP),
+  tLen = new Float32Array(TRACER_CAP);
+const tCol = new Array(TRACER_CAP).fill('#ffe9b0');
+const tDone = new Uint8Array(TRACER_CAP);
+let tN = 0;
+function tkill(i) {
+  const j = --tN; if (i === j) return;
+  tX0[i] = tX0[j]; tY0[i] = tY0[j]; tX1[i] = tX1[j]; tY1[i] = tY1[j]; tLife[i] = tLife[j]; tMax[i] = tMax[j];
+  tLen[i] = tLen[j]; tCol[i] = tCol[j];
+}
+
+/* ================================================================ floating text */
+const xX = new Float32Array(TEXT_CAP), xY = new Float32Array(TEXT_CAP), xLife = new Float32Array(TEXT_CAP),
+  xMax = new Float32Array(TEXT_CAP);
+const xSize = new Uint8Array(TEXT_CAP);
+const xStr = new Array(TEXT_CAP).fill(''), xCol = new Array(TEXT_CAP).fill('#e8e4d8');
+let xN = 0;
+function xkill(i) {
+  const j = --xN; if (i === j) { xStr[j] = ''; return; }
+  xX[i] = xX[j]; xY[i] = xY[j]; xLife[i] = xLife[j]; xMax[i] = xMax[j]; xSize[i] = xSize[j]; xStr[i] = xStr[j]; xCol[i] = xCol[j];
+  xStr[j] = '';
+}
+const FONT_FAMILY = '"Big Shoulders Display", "Zen Kaku Gothic New", system-ui, sans-serif';
+const fontCache = [];
+function fontFor(px) { return fontCache[px] || (fontCache[px] = '700 ' + px + 'px ' + FONT_FAMILY); }
+
+/* ================================================================ lights */
+/** Active dynamic lights for the lighting pass: [{ x, y, r, i, color }]. Same array object forever. */
+const lights = [];
+const LP = [];
+for (let k = 0; k < LIGHT_CAP; k++) LP.push({ x: 0, y: 0, r: 0, i: 0, color: LIGHT_MUZZLE, life: 0, max: 1, i0: 0, on: false });
+function addLight(x, y, r, inten, color, life) {
+  let L = null, worst = null;
+  for (let k = 0; k < LIGHT_CAP; k++) {
+    const o = LP[k];
+    if (!o.on) { L = o; break; }
+    if (!worst || o.life < worst.life) worst = o;
+  }
+  const fresh = !!L;
+  if (!L) L = worst;
+  L.x = x; L.y = y; L.r = r; L.i0 = inten; L.i = inten; L.color = color; L.life = life; L.max = life; L.on = true;
+  if (fresh) lights.push(L); // visible immediately, whatever the call order in the frame
+}
+
+/* ================================================================ decals (ring buffer) */
+const dX = new Float32Array(DECAL_CAP), dY = new Float32Array(DECAL_CAP), dCos = new Float32Array(DECAL_CAP),
+  dSin = new Float32Array(DECAL_CAP), dSize = new Float32Array(DECAL_CAP), dAge = new Float32Array(DECAL_CAP),
+  dAlpha = new Float32Array(DECAL_CAP);
+const dKind = new Uint8Array(DECAL_CAP), dVar = new Uint8Array(DECAL_CAP);
+let dHead = 0, dCount = 0, dCap = DECAL_CAP;
+function addDecal(kind, x, y, ang, size, alpha) {
+  const i = dHead;
+  dHead = dHead + 1 >= DECAL_CAP ? 0 : dHead + 1;
+  if (dCount < dCap) dCount++;
+  dX[i] = x; dY[i] = y; dCos[i] = Math.cos(ang); dSin[i] = Math.sin(ang); dSize[i] = size; dAge[i] = 0;
+  dAlpha[i] = alpha; dKind[i] = kind; dVar[i] = (rnd() * DK_VARS[kind]) | 0;
+}
+
+/* ================================================================ shake state */
+let trauma = 0, shakeT = 0, kickX = 0, kickY = 0;
+const SHK = { x: 0, y: 0, r: 0 };
+const NOISE = new Float32Array(256);
+(() => { let s = 0x1b873593; for (let i = 0; i < 256; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; NOISE[i] = ((s >>> 0) / 4294967296) * 2 - 1; } })();
+function noise1(t) {
+  const fl = Math.floor(t), f = t - fl, i = fl & 255;
+  const a = NOISE[i], b = NOISE[(i + 1) & 255];
+  return a + (b - a) * (f * f * (3 - 2 * f));
+}
+
+/* ================================================================ misc state */
+let collider = null;     // optional (x, y) => true if solid (casings bounce off walls)
+let frameImpacts = 0;    // impacts spawned since the last update (auto LOD for shotgun clusters)
+let warned = false;
+function warn(e) { if (!warned) { warned = true; try { console.warn('[fx] draw error (further errors muted)', e); } catch (_) { /* no console */ } } }
+
+function wcode(w) {
+  switch (w) {
+    case 'smg': return W_SMG;
+    case 'shotgun': case 'sg': return W_SHOTGUN;
+    case 'rifle': case 'ar': case 'br': return W_RIFLE;
+    case 'dmr': case 'sniper': return W_DMR;
+    default: return W_PISTOL;
+  }
+}
+function surfCode(s) {
+  if (typeof s === 'string') {
+    let v = SURF_CODE[s];
+    if (v === undefined && s.length === 1) { const n = CHAR_SURF[s]; if (n) v = SURF_CODE[n]; }
+    return v === undefined ? SF_CONCRETE : v;
+  }
+  if (typeof s === 'number' && s >= 0 && s < SF_COUNT) return s | 0;
+  return SF_CONCRETE;
+}
+
+/* ================================================================ spawners */
+
+function muzzle(x, y, ang, wclass) {
+  if (!fin(x) || !fin(y)) return;
+  if (!fin(ang)) ang = 0;
+  const w = wcode(wclass), m = MUZ[w];
+  const c = Math.cos(ang), s = Math.sin(ang);
+  addFlash(x, y, c, s, w, rr(0.86, 1.2), rr(0.85, 1.15) * (rnd() < 0.5 ? -1 : 1), FLASH_LIFE, m.halo * rr(0.9, 1.1));
+  addLight(x + c * 10, y + s * 10, m.light * rr(0.92, 1.08), 1, LIGHT_MUZZLE, 0.05);
+  if (Q.smoke) {
+    const k = m.smokeSize;
+    puffs(air, P_PUFF, cnt(m.smoke, 1), T_SMOKE, x + c * 6, y + s * 6, 3, ang, 0.35, 22, 70,
+      2 * k, 3.5 * k, 13 * k, 20 * k, 0.65, 1.05, 0.15, 0.22, 2.6);
+  }
+  if (w === W_SHOTGUN) sparks(cnt(4, 1), S_HOT, x, y, ang, 0.32, 260, 480, 0.07, 0.15, 4);
+  else if (w >= W_RIFLE && rnd() < 0.6 * Q.mul) sparks(1, S_HOT, x, y, ang, 0.12, 320, 520, 0.04, 0.08, 5);
+}
+
+function tracer(x0, y0, x1, y1, color) {
+  if (!fin(x0) || !fin(y0) || !fin(x1) || !fin(y1)) return;
+  const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy;
+  if (l2 < 0.25 || l2 > 16e6) return;
+  let i;
+  if (tN < TRACER_CAP) i = tN++;
+  else { i = 0; for (let k = 1; k < TRACER_CAP; k += 3) if (tLife[k] < tLife[i]) i = k; }
+  tX0[i] = x0; tY0[i] = y0; tX1[i] = x1; tY1[i] = y1; tLen[i] = Math.sqrt(l2);
+  tLife[i] = TRACER_LIFE; tMax[i] = TRACER_LIFE;
+  tCol[i] = typeof color === 'string' && color ? color : '#ffe9b0';
+}
+
+function impact(x, y, ang, surface, nx, ny, power) {
+  if (!fin(x) || !fin(y)) return;
+  if (!fin(ang)) ang = 0;
+  const sc = surfCode(surface);
+  // spray direction: back toward the shooter, or reflected off the surface normal when known
+  let back = ang + PI;
+  let nang = NaN;
+  if (fin(nx) && fin(ny)) { if (nx !== 0 || ny !== 0) nang = Math.atan2(ny, nx); }
+  else if (fin(nx)) nang = nx; // normal given as an angle
+  if (nang === nang) { const refl = 2 * nang - ang + PI; back = refl + wrapAngle(nang - refl) * 0.45; }
+  frameImpacts++;
+  let pw = fin(power) ? clamp(power, 0.1, 2) : 1;
+  if (frameImpacts > 6) pw *= Math.max(0.2, 6 / frameImpacts);
+  const cb = Math.cos(back), sb = Math.sin(back);
+  const ex = x + cb * 1.5, ey = y + sb * 1.5; // emit just off the surface
+  const decals = FX.autoDecals !== false;
+
+  switch (sc) {
+    case SF_WATER: splash(x, y, pw); return;
+    case SF_FLESH: blood(x, y, ang, 0.7 * pw); return;
+    case SF_METAL: {
+      sparks(cnt(7, pw), S_HOT, ex, ey, back, 1.25, 170, 440, 0.1, 0.3, 3.2);
+      sparks(cnt(1.5, pw), S_HOT, ex, ey, back, 1.5, 30, 90, 0.25, 0.5, 2); // slow embers
+      if (rnd() < 0.7 * pw) puffs(air, P_PUFF, 1, T_SMOKE, ex, ey, 0, back, 0.6, 15, 40, 1.5, 2.5, 10, 16, 0.35, 0.55, 0.28, 0.28, 4.2);
+      addFlash(ex, ey, cb, sb, FS_IMPACT, 1, 1, 0.05, rr(9, 13));
+      addLight(ex, ey, rr(44, 60), 0.6, LIGHT_SPARK, 0.07);
+      if (decals) addDecal(DK_HOLE_M, x, y, rr(0, TAU), rr(2.3, 3.0), 0.95);
+      return;
+    }
+    case SF_ARMOR: case SF_HELMET: {
+      const helm = sc === SF_HELMET;
+      sparks(cnt(helm ? 6 : 4, pw), S_HOT, ex, ey, back, 1.3, 130, 340, 0.08, 0.22, 3.6);
+      if (rnd() < 0.6 * pw) puffs(air, P_PUFF, 1, T_SMOKE, ex, ey, 0, back, 0.7, 10, 30, 1.5, 2.2, 8, 12, 0.3, 0.45, 0.25, 0.25, 4.2);
+      addFlash(ex, ey, cb, sb, helm ? FS_PING : FS_IMPACT, rr(0.85, 1.15), 1, 0.06, helm ? 12 : 9);
+      addLight(ex, ey, helm ? 48 : 38, helm ? 0.6 : 0.45, helm ? LIGHT_PING : LIGHT_SPARK, 0.07);
+      return;
+    }
+    case SF_WOOD: {
+      sparks(cnt(4, pw), S_WOOD, ex, ey, back, 1.1, 110, 260, 0.14, 0.3, 5);
+      puffs(air, P_PUFF, cnt(1.5, pw), T_WOOD, ex, ey, 0, back, 0.9, 15, 45, 2, 3, 12, 18, 0.4, 0.6, 0.38, 0.5, 4.2);
+      if (decals) addDecal(DK_HOLE_W, x, y, back, rr(2.4, 3.1), 0.95);
+      return;
+    }
+    case SF_GLASS: {
+      const n = cnt(7, pw), through = (n * 0.45 + rnd()) | 0;
+      sparks(through, S_GLASS, ex, ey, ang, 0.8, 90, 260, 0.15, 0.32, 4);
+      sparks(n - through, S_GLASS, ex, ey, back, 0.8, 90, 260, 0.15, 0.32, 4);
+      if (rnd() < 0.8 * pw) puffs(air, P_PUFF, 1, T_GLASS, ex, ey, 0, back, 0.8, 10, 30, 1.5, 2.5, 10, 14, 0.3, 0.45, 0.3, 0.3, 4.2);
+      if (decals) addDecal(DK_CRACK, x, y, rr(0, TAU), rr(4.5, 6.5), 0.9);
+      return;
+    }
+    case SF_DIRT: case SF_GRASS: {
+      puffs(air, P_PUFF, cnt(2.5, pw), T_DIRT, ex, ey, 0, back, 1.0, 18, 50, 2.4, 3.4, 16, 24, 0.5, 0.8, 0.42, 0.58, 4.2);
+      sparks(cnt(3, pw), S_DIRT, ex, ey, back, 1.0, 100, 240, 0.12, 0.24, 6);
+      if (decals) addDecal(DK_SCUFF, x, y, ang, rr(5, 7.5), 0.8);
+      return;
+    }
+    default: { // concrete / brick / unknown
+      const brick = sc === SF_BRICK;
+      puffs(air, P_PUFF, cnt(2.4, pw), brick ? T_BRICK : T_CONC, ex, ey, 0, back, 0.9, 18, 55, 2.2, 3.2, 16, 26, 0.45, 0.75, 0.42, 0.6, 4.2);
+      sparks(cnt(4, pw), brick ? S_BRICK : S_CONC, ex, ey, back, 1.05, 130, 300, 0.1, 0.22, 6);
+      if (rnd() < 0.3 * Q.mul * pw) sparks(1, S_HOT, ex, ey, back, 0.8, 200, 380, 0.06, 0.12, 5);
+      if (decals) addDecal(DK_HOLE_C, x, y, rr(0, TAU), rr(2.2, 3.0), 0.95);
+    }
+  }
+}
+
+function blood(x, y, ang, amount) {
+  if (!fin(x) || !fin(y)) return;
+  if (!fin(ang)) ang = 0;
+  let a = fin(amount) ? amount : 1;
+  if (a <= 0) return;
+  if (a > 2) a = 2;
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const vm = 0.6 + a * 0.4, gm = 0.7 + a * 0.3, dm = 0.7 + a * 0.3;
+  puffs(air, P_PUFF, cnt(1 + a * 0.8, 1), T_MIST, x + c * 2, y + s * 2, 0, ang, 0.55, 25 * vm, 80 * vm,
+    1.5, 2.4, 11 * gm, 18 * gm, 0.24, 0.38, 0.45, 0.6, 5);
+  drops(cnt(1 + a * 2.2, 1), x + c * 3, y + s * 3, ang, 0.45, 50 * dm, 150 * dm);
+  if (FX.autoDecals !== false && a >= 0.3) {
+    const o = rr(4, 9);
+    addDecal(DK_BLOOD, x + c * o, y + s * o, ang + rr(-0.25, 0.25), (3.5 + 4 * a) * rr(0.85, 1.15), 0.85);
+  }
+}
+
+function casing(x, y, ang, wclass) {
+  if (!fin(x) || !fin(y)) return;
+  if (!fin(ang)) ang = 0;
+  const w = wcode(wclass);
+  const ej = ang + PI * 0.5 + 0.25 + rr(-0.35, 0.35); // to the right, slightly backwards
+  const sp = rr(45, 85), life = Q.casingLife * rr(0.9, 1.1);
+  const p = ground, i = palloc(p);
+  pinit(p, i, P_CASING, w === W_SHOTGUN ? 2 : w >= W_RIFLE ? 1 : 0);
+  p.x[i] = x; p.y[i] = y; p.vx[i] = Math.cos(ej) * sp; p.vy[i] = Math.sin(ej) * sp;
+  p.z[i] = 9; p.vz[i] = rr(55, 105); p.rot[i] = ang + rr(-0.6, 0.6); p.vrot[i] = rr(-26, 26);
+  p.life[i] = life; p.max[i] = life; p.drag[i] = 0;
+}
+
+function splash(x, y, power) {
+  if (!fin(x) || !fin(y)) return;
+  const pw = fin(power) ? clamp(power, 0.1, 2) : 1;
+  ripple(x, y, 1.5, rr(26, 32) * (0.7 + 0.3 * pw), 0.6, 0.55);
+  if (pw > 0.4) ripple(x, y, 0.5, rr(15, 19), 0.85, 0.35);
+  sparks(cnt(7, pw), S_WATER, x, y, 0, PI, 50, 150, 0.18, 0.32, 3.2);
+  puffs(air, P_PUFF, cnt(1.6, pw), T_WATER, x, y, 2, 0, PI, 0, 11, 2, 3, 13, 19, 0.3, 0.45, 0.35, 0.5, 3);
+}
+
+function dust(x, y, ang, surface, mag) {
+  if (!fin(x) || !fin(y)) return;
+  if (!fin(ang)) ang = 0;
+  const m = fin(mag) ? clamp(mag, 0, 1.5) : 0.7;
+  const sc = surface == null ? SF_CONCRETE : surfCode(surface);
+  if (sc === SF_WATER) { ripple(x, y, 1, 12 + 14 * m, 0.5, 0.25 + 0.15 * m); return; }
+  if (!Q.stepDust || sc === SF_METAL || sc === SF_GRASS || sc === SF_FLESH || m <= 0.05) return;
+  const tint = sc === SF_DIRT ? T_DIRT : sc === SF_WOOD ? T_WOOD : T_STEP;
+  const am = (0.6 + 0.5 * m) * (surface === 'indoor' ? 0.6 : 1), gm = 0.6 + 0.4 * m;
+  puffs(ground, P_GPUFF, cnt(1 + m * 0.6, 1), tint, x, y, 3, ang + PI, 0.7, 8 * m, 24 * m,
+    1.8, 2.6, 9 * gm, 14 * gm, 0.35, 0.55, 0.14 * am, 0.2 * am, 3.5);
+}
+
+function decal(kind, x, y, ang, size) {
+  if (!fin(x) || !fin(y)) return;
+  let k = -1;
+  if (typeof kind === 'string') { const v = DK_ALIAS[kind]; if (v !== undefined) k = v; }
+  else if (typeof kind === 'number' && kind >= 0 && kind < DK_COUNT) k = kind | 0;
+  if (k < 0) return;
+  if (!fin(ang)) ang = 0;
+  const sz = fin(size) && size > 0 ? Math.min(size, 256) : DK_SIZE[k];
+  addDecal(k, x, y, ang, sz, k === DK_POOL ? 0.92 : k === DK_SCORCH ? 0.85 : 0.9);
+}
+
+function shake(amount, ang) {
+  if (!fin(amount) || amount <= 0) return;
+  trauma = Math.min(1, trauma + amount);
+  if (fin(ang)) {
+    const k = Math.min(amount, 1) * KICK_PX;
+    kickX += Math.cos(ang) * k; kickY += Math.sin(ang) * k;
+    const m = Math.sqrt(kickX * kickX + kickY * kickY);
+    if (m > KICK_MAX) { kickX *= KICK_MAX / m; kickY *= KICK_MAX / m; }
+  }
+}
+
+function getShake() {
+  const sc = fin(FX.shakeScale) ? clamp(FX.shakeScale, 0, 2) : 1;
+  const t2 = trauma * trauma * sc;
+  const ph = shakeT * SHAKE_FREQ;
+  SHK.x = t2 * MAX_SHAKE * noise1(ph) + kickX * sc;
+  SHK.y = t2 * MAX_SHAKE * noise1(ph + 97.3) + kickY * sc;
+  SHK.r = t2 * MAX_ROT * noise1(ph * 0.8 + 191.7);
+  return SHK;
+}
+
+function text(x, y, str, color, size) {
+  if (!fin(x) || !fin(y) || str == null) return;
+  if (typeof str !== 'string') str = String(str);
+  if (!str) return;
+  // stack on recent texts spawned at the same spot so numbers don't overlap
+  for (let pass = 0; pass < 4; pass++) {
+    let bumped = false;
+    for (let j = 0; j < xN; j++) {
+      if (xMax[j] - xLife[j] < 0.4 && Math.abs(xX[j] - x) < 26 && Math.abs(xY[j] - y) < 11) { y -= 12; bumped = true; break; }
+    }
+    if (!bumped) break;
+  }
+  let i;
+  if (xN < TEXT_CAP) i = xN++;
+  else { i = 0; for (let k = 1; k < TEXT_CAP; k++) if (xLife[k] < xLife[i]) i = k; }
+  xX[i] = x; xY[i] = y; xLife[i] = TEXT_LIFE; xMax[i] = TEXT_LIFE;
+  xStr[i] = str; xCol[i] = typeof color === 'string' && color ? color : '#e8e4d8';
+  xSize[i] = fin(size) ? clamp(Math.round(size), 7, 48) : 13;
+}
+
+/* ================================================================ update */
+
+function update(dt) {
+  if (!(dt > 0)) dt = 0;
+  else if (dt > 0.1) dt = 0.1;
+  frameImpacts = 0;
+  shakeT += dt;
+  trauma = Math.max(0, trauma - TRAUMA_DECAY * dt);
+  const kd = Math.exp(-KICK_DECAY * dt);
+  kickX *= kd; kickY *= kd;
+  if (Math.abs(kickX) < 0.01) kickX = 0;
+  if (Math.abs(kickY) < 0.01) kickY = 0;
+  if (dt === 0) { rebuildLights(0); return; }
+  updAir(dt);
+  updGround(dt);
+  for (let i = fN - 1; i >= 0; i--) { fLife[i] -= dt; if (fLife[i] <= 0) fkill(i); }
+  for (let i = tN - 1; i >= 0; i--) { tLife[i] -= dt; if (tLife[i] <= 0) tkill(i); }
+  for (let i = xN - 1; i >= 0; i--) { xLife[i] -= dt; if (xLife[i] <= 0) xkill(i); }
+  for (let k = 0, i = dHead; k < dCount; k++) { i = i === 0 ? DECAL_CAP - 1 : i - 1; if (dAge[i] < 60) dAge[i] += dt; }
+  rebuildLights(dt);
+}
+
+function rebuildLights(dt) {
+  let n = 0;
+  for (let k = 0; k < LIGHT_CAP; k++) {
+    const L = LP[k];
+    if (!L.on) continue;
+    L.life -= dt;
+    if (L.life <= 0) { L.on = false; continue; }
+    const f = 1.6 * L.life / L.max;
+    L.i = L.i0 * (f > 1 ? 1 : f);
+    lights[n++] = L;
+  }
+  if (lights.length !== n) lights.length = n;
+}
+
+function updAir(dt) {
+  const p = air;
+  const wx = WIND_X * dt, wy = WIND_Y * dt;
+  for (let i = p.n - 1; i >= 0; i--) {
+    const life = p.life[i] - dt;
+    if (life <= 0) { pkill(p, i); continue; }
+    p.life[i] = life;
+    const f = 1 - p.drag[i] * dt, d = f > 0 ? f : 0;
+    const vx = p.vx[i] * d, vy = p.vy[i] * d;
+    p.vx[i] = vx; p.vy[i] = vy;
+    p.x[i] += vx * dt; p.y[i] += vy * dt;
+    if (p.type[i] === P_PUFF) {
+      p.x[i] += wx; p.y[i] += wy;
+      p.size[i] += p.grow[i] * dt;
+      const g = 1 - 2.4 * dt; p.grow[i] *= g > 0 ? g : 0;
+    }
+  }
+}
+
+function updGround(dt) {
+  const p = ground;
+  const wx = WIND_X * 0.5 * dt, wy = WIND_Y * 0.5 * dt;
+  for (let i = p.n - 1; i >= 0; i--) {
+    const life = p.life[i] - dt;
+    if (life <= 0) { pkill(p, i); continue; }
+    p.life[i] = life;
+    const type = p.type[i];
+    if (type === P_CASING || type === P_DROP) {
+      let z = p.z[i], vz = p.vz[i], vx = p.vx[i], vy = p.vy[i];
+      if (z > 0 || vz > 0) {
+        vz -= GRAV * dt; z += vz * dt;
+        if (type === P_DROP) { const f = 1 - p.drag[i] * dt; vx *= f; vy *= f; }
+        if (z <= 0) {
+          z = 0;
+          if (type === P_DROP) { landDrop(p.x[i], p.y[i], vx, vy); pkill(p, i); continue; }
+          if (vz < -45) { // bounce
+            vz = -vz * 0.32; vx *= 0.55; vy *= 0.55;
+            p.vrot[i] = -p.vrot[i] * 0.55 + rr(-8, 8);
+          } else vz = 0;
+        }
+      } else { // sliding on the ground
+        const f = 1 - 7 * dt, d = f > 0 ? f : 0;
+        vx *= d; vy *= d; p.vrot[i] *= d;
+        if (vx * vx + vy * vy < 0.5) { vx = 0; vy = 0; p.vrot[i] = 0; }
+      }
+      let nx = p.x[i] + vx * dt, ny = p.y[i] + vy * dt;
+      if (collider !== null && (vx !== 0 || vy !== 0)) {
+        if (collider(nx, p.y[i])) { vx = -vx * 0.35; nx = p.x[i]; }
+        if (collider(nx, ny)) { vy = -vy * 0.35; ny = p.y[i]; }
+      }
+      p.x[i] = nx; p.y[i] = ny; p.z[i] = z; p.vz[i] = vz; p.vx[i] = vx; p.vy[i] = vy;
+      p.rot[i] += p.vrot[i] * dt;
+    } else if (type === P_GPUFF) {
+      const f = 1 - p.drag[i] * dt, d = f > 0 ? f : 0;
+      p.vx[i] *= d; p.vy[i] *= d;
+      p.x[i] += p.vx[i] * dt + wx; p.y[i] += p.vy[i] * dt + wy;
+      p.size[i] += p.grow[i] * dt;
+      const g = 1 - 2.4 * dt; p.grow[i] *= g > 0 ? g : 0;
+    } else { // ripple
+      p.size[i] += p.grow[i] * dt;
+      const g = 1 - 1.4 * dt; p.grow[i] *= g > 0 ? g : 0;
+    }
+  }
+}
+
+function landDrop(x, y, vx, vy) {
+  if (FX.autoDecals === false) return;
+  if (collider !== null && collider(x, y)) return;
+  addDecal(DK_DRIP, x, y, Math.atan2(vy, vx), rr(1.3, 2.4), 0.9);
+}
+
+/* ================================================================ sprite atlas */
+let ATLAS = null;   // canvas holding every sprite
+let SPR = null;     // sprite records; null when no canvas implementation is available
+let sprTried = false;
+
+function mkCanvas(w, h) {
+  try {
+    if (typeof document !== 'undefined' && document && typeof document.createElement === 'function') {
+      const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+    }
+  } catch (_) { /* fall through */ }
+  try { if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h); } catch (_) { /* none */ }
+  return null;
+}
+function hexRgb(h) { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
+function rgba(rgb, a) { return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')'; }
+function mkRng(seed) { let s = seed | 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
+
+function buildSprites() {
+  sprTried = true;
+  try {
+    const W = 512, H = 512;
+    const atlas = mkCanvas(W, H);
+    const g = atlas && atlas.getContext ? atlas.getContext('2d') : null;
+    if (!g || typeof g.createRadialGradient !== 'function') return;
+    const R = mkRng(0x5eed);
+    let cx = 1, cy = 1, rowH = 0;
+    // shelf-pack a w×h cell, clip to it, translate to its origin and paint
+    const cell = (w, h, paint) => {
+      w = Math.ceil(w); h = Math.ceil(h);
+      if (cx + w + 1 > W) { cx = 1; cy += rowH + 2; rowH = 0; }
+      if (cy + h + 1 > H) return null;
+      const rec = { sx: cx, sy: cy, sw: w, sh: h, ox: w / 2, oy: h / 2, r: w / 2 };
+      g.save(); g.beginPath(); g.rect(cx, cy, w, h); g.clip(); g.translate(cx, cy);
+      paint(g, w, h, rec);
+      g.restore();
+      cx += w + 2; if (h > rowH) rowH = h;
+      return rec;
+    };
+    const spr = { puff: [], flash: [], halo: null, ping: null, decal: [] };
+    // big things first (shelf packing works best tallest-first)
+    for (let k = 0; k < DK_COUNT; k++) spr.decal.push([]);
+    for (let v = 0; v < DK_VARS[DK_POOL]; v++) spr.decal[DK_POOL].push(cell(96, 96, (c, w, h) => paintPool(c, w, h, R)));
+    spr.decal[DK_SCORCH].push(cell(96, 96, (c, w, h) => paintScorch(c, w, h, R)));
+    for (let cls = 0; cls <= W_DMR; cls++) {
+      const list = [];
+      for (let v = 0; v < 2; v++) list.push(makeFlash(cell, cls, R));
+      spr.flash.push(list);
+    }
+    spr.halo = cell(64, 64, paintHalo);
+    for (let v = 0; v < DK_VARS[DK_BLOOD]; v++) spr.decal[DK_BLOOD].push(cell(48, 48, (c, w, h) => paintSplat(c, w, h, R)));
+    spr.ping = cell(40, 40, paintPing);
+    for (let t = 0; t < T_COUNT; t++) {
+      const rgb = hexRgb(T_COL[t]);
+      for (let v = 0; v < PUFF_VARS; v++) spr.puff.push(cell(32, 32, (c, w, h) => paintPuff(c, w, h, rgb, R)));
+    }
+    for (let v = 0; v < DK_VARS[DK_SCUFF]; v++) spr.decal[DK_SCUFF].push(cell(32, 32, (c, w, h) => paintScuff(c, w, h, R)));
+    for (let v = 0; v < DK_VARS[DK_CRACK]; v++) spr.decal[DK_CRACK].push(cell(28, 28, (c, w, h) => paintCrack(c, w, h, R)));
+    for (let v = 0; v < DK_VARS[DK_DRIP]; v++) spr.decal[DK_DRIP].push(cell(16, 16, (c, w, h) => paintDrip(c, w, h, R)));
+    for (let v = 0; v < DK_VARS[DK_HOLE_C]; v++) spr.decal[DK_HOLE_C].push(cell(16, 16, (c, w, h) => paintHole(c, w, h, R, 0)));
+    for (let v = 0; v < DK_VARS[DK_HOLE_M]; v++) spr.decal[DK_HOLE_M].push(cell(16, 16, (c, w, h) => paintHole(c, w, h, R, 1)));
+    for (let v = 0; v < DK_VARS[DK_HOLE_W]; v++) spr.decal[DK_HOLE_W].push(cell(16, 16, (c, w, h) => paintHole(c, w, h, R, 2)));
+    // every slot must exist, otherwise fall back to primitive drawing
+    const ok = spr.halo && spr.ping && spr.puff.every(Boolean) && spr.flash.every((l) => l.every(Boolean)) &&
+      spr.decal.every((l) => l.length > 0 && l.every(Boolean));
+    if (!ok) return;
+    ATLAS = atlas; SPR = spr;
+  } catch (e) { warn(e); SPR = null; ATLAS = null; }
+}
+
+function blob(g, x, y, rx, ry, rot, stops) {
+  g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
+  const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+  for (let k = 0; k < stops.length; k += 2) gr.addColorStop(stops[k], stops[k + 1]);
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, TAU); g.fill();
+  g.restore();
+}
+function disc(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+
+function paintPuff(g, w, h, rgb, R) {
+  const c = w / 2;
+  blob(g, c, c, w * 0.47, h * 0.47, 0, [0, rgba(rgb, 0.4), 0.55, rgba(rgb, 0.2), 1, rgba(rgb, 0)]);
+  for (let k = 0; k < 4; k++) {
+    const a = R() * TAU, d = R() * w * 0.17, r = w * (0.19 + R() * 0.13);
+    blob(g, c + Math.cos(a) * d, c + Math.sin(a) * d, r, r * (0.85 + R() * 0.3), R() * TAU,
+      [0, rgba(rgb, 0.36), 0.6, rgba(rgb, 0.15), 1, rgba(rgb, 0)]);
+  }
+}
+
+// muzzle flashes: origin = muzzle at (ox, oy), +x = firing direction, painted in world units ×SR
+const HOT0 = 'rgba(255,253,246,1)', HOT1 = 'rgba(255,238,196,0.85)', HOT2 = 'rgba(255,214,140,0)';
+const FL0 = 'rgba(255,226,160,0.9)', FL1 = 'rgba(255,160,76,0.5)', FL2 = 'rgba(255,96,48,0)';
+function makeFlash(cell, cls, R) {
+  const m = MUZ[cls], L = m.len, Wd = m.wid;
+  const wide = cls === W_SHOTGUN;
+  const hw = wide ? Wd * 0.62 : Math.max(Wd * 0.62, cls >= W_RIFLE ? L * 0.42 : Wd * 0.6);
+  const w = (L * 1.12 + 6) * SR, h = (hw * 2 + 6) * SR;
+  return cell(w, h, (g, cw, ch, rec) => {
+    rec.ox = 3 * SR; rec.oy = ch / 2;
+    g.translate(rec.ox, rec.oy); g.scale(SR, SR);
+    if (wide) {
+      blob(g, L * 0.4, 0, L * 0.46, Wd * 0.46, 0, [0, 'rgba(255,214,140,0.7)', 0.6, 'rgba(255,140,64,0.3)', 1, FL2]);
+      const lobes = 5;
+      for (let k = 0; k < lobes; k++) {
+        const a = (k / (lobes - 1) - 0.5) * 0.9 + (R() - 0.5) * 0.12;
+        const d = L * (0.34 + R() * 0.14), rx = L * (0.3 + R() * 0.14);
+        blob(g, Math.cos(a) * d, Math.sin(a) * d, rx, Wd * (0.09 + R() * 0.05), a, [0, FL0, 0.5, FL1, 1, FL2]);
+      }
+      for (let k = 0; k < 7; k++) { // unburnt powder specks
+        const a = (R() - 0.5) * 0.95, d = L * (0.5 + R() * 0.55);
+        g.fillStyle = 'rgba(255,220,150,' + (0.5 + R() * 0.5).toFixed(2) + ')';
+        disc(g, Math.cos(a) * d, Math.sin(a) * d, 0.35 + R() * 0.45);
+      }
+      blob(g, L * 0.12, 0, L * 0.17, Wd * 0.2, 0, [0, HOT0, 0.5, HOT1, 1, HOT2]);
+      return;
+    }
+    blob(g, L * 0.42, 0, L * 0.48, Wd * 0.42, 0, [0, FL0, 0.45, FL1, 1, FL2]);
+    blob(g, L * 0.56, 0, L * 0.5, Wd * (0.11 + R() * 0.04), 0, [0, 'rgba(255,244,210,0.95)', 0.6, 'rgba(255,190,100,0.45)', 1, FL2]);
+    if (cls !== W_PISTOL) {
+      const petals = cls === W_DMR ? 4 : cls === W_RIFLE ? 2 : 2;
+      for (let k = 0; k < petals; k++) {
+        const side = k % 2 ? -1 : 1;
+        const a = side * (k < 2 ? 0.9 + R() * 0.25 : 1.45 + R() * 0.2);
+        const len = L * (cls === W_SMG ? 0.16 : k < 2 ? 0.26 : 0.17) * (0.85 + R() * 0.3);
+        const bx = L * 0.06;
+        blob(g, bx + Math.cos(a) * len, Math.sin(a) * len, len, Wd * 0.1, a, [0, 'rgba(255,240,200,0.9)', 0.55, FL1, 1, FL2]);
+      }
+    }
+    blob(g, L * 0.13, 0, L * 0.19, Wd * 0.27, 0, [0, HOT0, 0.55, HOT1, 1, HOT2]);
+  });
+}
+function paintHalo(g, w) {
+  const c = w / 2;
+  blob(g, c, c, c, c, 0, [0, 'rgba(255,222,160,0.8)', 0.3, 'rgba(255,176,96,0.36)', 0.65, 'rgba(255,120,60,0.1)', 1, 'rgba(255,100,50,0)']);
+}
+function paintPing(g, w) {
+  const c = w / 2;
+  blob(g, c, c, c * 0.95, c * 0.12, 0, [0, HOT0, 0.4, HOT1, 1, HOT2]);
+  blob(g, c, c, c * 0.12, c * 0.95, 0, [0, HOT0, 0.4, HOT1, 1, HOT2]);
+  blob(g, c, c, c * 0.5, c * 0.07, PI / 4, [0, HOT1, 1, HOT2]);
+  blob(g, c, c, c * 0.5, c * 0.07, -PI / 4, [0, HOT1, 1, HOT2]);
+  blob(g, c, c, c * 0.3, c * 0.3, 0, [0, HOT0, 0.5, 'rgba(255,220,160,0.5)', 1, HOT2]);
+}
+
+// decals: dark, desaturated, stylised (nothing gory)
+const BLOOD = '#5c1613', BLOOD_DARK = '#3e0e0c', POOL = '#4f1411';
+function paintSplat(g, w, h, R) {
+  const cx = w * 0.4, cy = h / 2;
+  g.fillStyle = BLOOD;
+  const n = 4 + ((R() * 3) | 0);
+  for (let k = 0; k < n; k++) disc(g, cx + (R() - 0.3) * w * 0.2, cy + (R() - 0.5) * h * 0.2, w * (0.06 + R() * 0.07));
+  const s = 3 + ((R() * 4) | 0);
+  for (let k = 0; k < s; k++) {
+    const d = w * (0.16 + R() * 0.3), off = (R() - 0.5) * h * 0.32 * (d / w + 0.3);
+    disc(g, cx + d, cy + off, w * (0.012 + R() * 0.026));
+  }
+  g.globalAlpha = 0.45; g.fillStyle = BLOOD_DARK; disc(g, cx, cy, w * 0.055); g.globalAlpha = 1;
+}
+function paintDrip(g, w, h, R) {
+  const c = w / 2;
+  g.fillStyle = BLOOD;
+  disc(g, c, c, w * (0.2 + R() * 0.08));
+  const n = 1 + ((R() * 2) | 0);
+  for (let k = 0; k < n; k++) { const a = R() * TAU, d = w * (0.28 + R() * 0.12); disc(g, c + Math.cos(a) * d, c + Math.sin(a) * d, w * (0.05 + R() * 0.05)); }
+}
+function paintPool(g, w, h, R) {
+  const c = w / 2;
+  // soft feathered rim, then the body, then a darker centre
+  const pts = [];
+  for (let k = 0; k < 9; k++) { const a = R() * TAU, d = w * R() * 0.17; pts.push([c + Math.cos(a) * d, c + Math.sin(a) * d, w * (0.13 + R() * 0.12)]); }
+  g.fillStyle = 'rgba(79,20,17,0.35)';
+  for (const p of pts) disc(g, p[0], p[1], p[2] + w * 0.035);
+  g.fillStyle = POOL;
+  for (const p of pts) disc(g, p[0], p[1], p[2]);
+  g.globalAlpha = 0.5; g.fillStyle = BLOOD_DARK; disc(g, c, c, w * 0.12); g.globalAlpha = 1;
+  g.fillStyle = 'rgba(150,60,50,0.18)'; disc(g, c - w * 0.08, c - w * 0.1, w * 0.06); // dull wet sheen
+}
+function paintHole(g, w, h, R, mat) {
+  const c = w / 2;
+  if (mat === 0) { // concrete: chipped light rim
+    g.fillStyle = 'rgba(196,204,194,0.5)';
+    for (let k = 0; k < 5; k++) { const a = R() * TAU, d = w * (0.18 + R() * 0.16); disc(g, c + Math.cos(a) * d, c + Math.sin(a) * d, w * (0.04 + R() * 0.05)); }
+    g.fillStyle = 'rgba(70,82,77,0.85)'; disc(g, c, c, w * 0.22);
+    g.fillStyle = '#070b0a'; disc(g, c, c, w * 0.13);
+  } else if (mat === 1) { // metal: bright scraped ring
+    g.strokeStyle = 'rgba(214,224,218,0.6)'; g.lineWidth = w * 0.07;
+    g.beginPath(); g.arc(c, c, w * 0.2, R() * TAU, R() * TAU + 4.2); g.stroke();
+    g.fillStyle = '#0c1211'; disc(g, c, c, w * 0.13);
+  } else { // wood: splinters along x
+    g.strokeStyle = 'rgba(190,150,100,0.65)'; g.lineWidth = w * 0.06;
+    g.beginPath();
+    for (let k = 0; k < 4; k++) { const a = (R() - 0.5) * 0.9 + (k % 2 ? PI : 0); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * w * 0.36, c + Math.sin(a) * w * 0.36); }
+    g.stroke();
+    g.fillStyle = '#1b110a'; disc(g, c, c, w * 0.15);
+  }
+}
+function paintScuff(g, w, h, R) {
+  const cy = h / 2;
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(8,12,11,0.5)';
+  for (let k = 0; k < 3; k++) {
+    g.lineWidth = h * (0.05 + R() * 0.06);
+    const o = (R() - 0.5) * h * 0.18;
+    g.beginPath(); g.moveTo(w * (0.08 + R() * 0.15), cy + o * 0.4); g.lineTo(w * (0.82 + R() * 0.1), cy + o); g.stroke();
+  }
+  g.fillStyle = 'rgba(160,170,160,0.35)'; disc(g, w * 0.88, cy, h * 0.06);
+}
+function paintScorch(g, w, h, R) {
+  const c = w / 2;
+  blob(g, c, c, c * 0.98, c * 0.98, 0, [0, 'rgba(4,6,6,0.82)', 0.45, 'rgba(6,8,8,0.55)', 1, 'rgba(6,8,8,0)']);
+  for (let k = 0; k < 7; k++) {
+    const a = R() * TAU, d = c * (0.35 + R() * 0.45), r = c * (0.12 + R() * 0.16);
+    blob(g, c + Math.cos(a) * d, c + Math.sin(a) * d, r, r, 0, [0, 'rgba(5,7,7,0.45)', 1, 'rgba(5,7,7,0)']);
+  }
+}
+function paintCrack(g, w, h, R) {
+  const c = w / 2;
+  g.strokeStyle = 'rgba(214,232,226,0.7)'; g.lineWidth = 0.9; g.lineCap = 'round';
+  g.beginPath();
+  const n = 5 + ((R() * 3) | 0);
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU + R() * 0.6, l = c * (0.5 + R() * 0.45);
+    const mx = c + Math.cos(a) * l * 0.5 + (R() - 0.5) * 2, my = c + Math.sin(a) * l * 0.5 + (R() - 0.5) * 2;
+    g.moveTo(c, c); g.lineTo(mx, my); g.lineTo(c + Math.cos(a) * l, c + Math.sin(a) * l);
+  }
+  g.stroke();
+  g.fillStyle = 'rgba(230,242,238,0.8)'; disc(g, c, c, 1.3);
+}
+
+/* ================================================================ drawing */
+// camera matrix of the current draw call + world-space view rect for culling
+let ba = 1, bb = 0, bc = 0, bd = 1, be = 0, bf = 0, hasM = false;
+let vx0 = -1e9, vy0 = -1e9, vx1 = 1e9, vy1 = 1e9;
+
+function readView(ctx) {
+  hasM = false; vx0 = -1e9; vy0 = -1e9; vx1 = 1e9; vy1 = 1e9;
+  let m = null;
+  try { m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null; } catch (_) { m = null; }
+  if (!m || !fin(m.a)) return;
+  ba = m.a; bb = m.b; bc = m.c; bd = m.d; be = m.e; bf = m.f; hasM = true;
+  const cv = ctx.canvas, W = cv ? cv.width : 0, H = cv ? cv.height : 0;
+  const det = ba * bd - bb * bc;
+  if (!(W > 0) || !(H > 0) || !det) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = 0; k < 4; k++) {
+    const dx = ((k & 1) ? W : 0) - be, dy = ((k & 2) ? H : 0) - bf;
+    const wx = (bd * dx - bc * dy) / det, wy = (ba * dy - bb * dx) / det;
+    if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wy < y0) y0 = wy; if (wy > y1) y1 = wy;
+  }
+  vx0 = x0 - 48; vy0 = y0 - 48; vx1 = x1 + 48; vy1 = y1 + 48;
+}
+/** Set world→canvas transform for a sprite at (x,y) rotated (c,s) and scaled (kx,ky); popT undoes the fallback path. */
+function pushT(ctx, x, y, c, s, kx, ky) {
+  if (hasM) ctx.setTransform(kx * (ba * c + bc * s), kx * (bb * c + bd * s), ky * (bc * c - ba * s), ky * (bd * c - bb * s), ba * x + bc * y + be, bb * x + bd * y + bf);
+  else { ctx.save(); ctx.translate(x, y); ctx.transform(c * kx, s * kx, -s * ky, c * ky, 0, 0); }
+}
+function popT(ctx) { if (!hasM) ctx.restore(); }
+function resetT(ctx) { if (hasM) ctx.setTransform(ba, bb, bc, bd, be, bf); }
+const outside = (x, y, r) => x + r < vx0 || x - r > vx1 || y + r < vy0 || y - r > vy1;
+
+// counting sort scratch (indices grouped by draw key → one path per group)
+const KEYS = new Uint8Array(Math.max(AIR_CAP, GROUND_CAP));
+const ORDER = new Uint16Array(Math.max(AIR_CAP, GROUND_CAP));
+const KCNT = new Uint16Array(64), KSTART = new Uint16Array(64), KPOS = new Uint16Array(64);
+function sortKeys(n, nk) {
+  for (let k = 0; k < nk; k++) KCNT[k] = 0;
+  for (let i = 0; i < n; i++) { const k = KEYS[i]; if (k !== 255) KCNT[k]++; }
+  let acc = 0;
+  for (let k = 0; k < nk; k++) { KSTART[k] = acc; KPOS[k] = acc; acc += KCNT[k]; }
+  for (let i = 0; i < n; i++) { const k = KEYS[i]; if (k !== 255) ORDER[KPOS[k]++] = i; }
+}
+
+function drawGround(ctx) {
+  if (!ctx || typeof ctx.save !== 'function') return;
+  if (!sprTried) buildSprites();
+  readView(ctx);
+  ctx.save();
+  try {
+    if (dCount) drawDecals(ctx);
+    if (ground.n) drawGroundParticles(ctx);
+  } catch (e) { warn(e); }
+  ctx.restore();
+}
+
+function drawDecals(ctx) {
+  const n = dCount, cap = dCap;
+  let i = dHead - n; if (i < 0) i += DECAL_CAP;
+  for (let k = 0; k < n; k++, i = i + 1 >= DECAL_CAP ? 0 : i + 1) {
+    let a = dAlpha[i];
+    const room = cap - (n - 1 - k); // 1 for the oldest decal of a full ring
+    if (room < DECAL_FADE) a *= room / DECAL_FADE;
+    if (a < 0.02) continue;
+    const kind = dKind[i];
+    let sz = dSize[i];
+    if (kind === DK_POOL) { const t = dAge[i] / POOL_GROW; if (t < 1) sz *= 0.22 + 0.78 * (1 - (1 - t) * (1 - t)); }
+    const x = dX[i], y = dY[i];
+    if (outside(x, y, sz * 1.5)) continue;
+    ctx.globalAlpha = a;
+    if (SPR !== null) {
+      const sp = SPR.decal[kind][dVar[i]];
+      const k2 = sz / sp.r;
+      pushT(ctx, x, y, dCos[i], dSin[i], k2, k2);
+      ctx.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, -sp.ox, -sp.oy, sp.sw, sp.sh);
+      popT(ctx);
+    } else {
+      ctx.fillStyle = kind <= DK_POOL ? BLOOD : '#0a0f0e';
+      ctx.beginPath(); ctx.arc(x, y, kind <= DK_POOL ? sz * 0.6 : sz * 0.4, 0, TAU); ctx.fill();
+    }
+  }
+  resetT(ctx);
+}
+
+function drawPuffP(ctx, p, i) {
+  const life = p.life[i], max = p.max[i];
+  const f = life / max, t = 1 - f;
+  const a = p.a0[i] * (t < 0.12 ? t / 0.12 : 1) * f;
+  if (a < 0.008) return;
+  const s = p.size[i], x = p.x[i], y = p.y[i];
+  if (outside(x, y, s)) return;
+  ctx.globalAlpha = a;
+  if (SPR !== null) {
+    const sp = SPR.puff[p.sub[i] * PUFF_VARS + p.vari[i]];
+    ctx.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, x - s, y - s, s * 2, s * 2);
+  } else {
+    ctx.fillStyle = T_COL[p.sub[i]];
+    ctx.beginPath(); ctx.arc(x, y, s * 0.7, 0, TAU); ctx.fill();
+  }
+}
+
+const CASE_HL = [1.15, 1.6, 2.1];          // half length per casing kind (pistol/smg, rifle, shotgun shell)
+const CASE_W = [1.7, 1.6, 2.5];
+const CASE_COL = ['#c9a24b', '#d4b05a', '#a8392b'];
+const CASE_A = [1, 0.55, 0.25];
+function drawGroundParticles(ctx) {
+  const p = ground, n = p.n;
+  // footstep dust & ripples
+  let ripples = 0, items = 0;
+  for (let i = 0; i < n; i++) {
+    const t = p.type[i];
+    if (t === P_GPUFF) drawPuffP(ctx, p, i);
+    else if (t === P_RIPPLE) ripples++;
+    else items++;
+  }
+  if (ripples) {
+    ctx.strokeStyle = '#d6eae4';
+    for (let i = 0; i < n; i++) {
+      if (p.type[i] !== P_RIPPLE) continue;
+      const f = p.life[i] / p.max[i], x = p.x[i], y = p.y[i], r = p.size[i];
+      if (outside(x, y, r)) continue;
+      ctx.globalAlpha = p.a0[i] * f;
+      ctx.lineWidth = 0.6 + 1.2 * f;
+      ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, 0, TAU); ctx.stroke();
+    }
+  }
+  if (!items) return;
+  // casings & drops: keys = kind*3 + fade bucket; drops = 9
+  for (let i = 0; i < n; i++) {
+    const t = p.type[i];
+    if (t === P_CASING) {
+      if (outside(p.x[i], p.y[i], 8)) { KEYS[i] = 255; continue; }
+      const l = p.life[i];
+      KEYS[i] = p.sub[i] * 3 + (l > 0.8 ? 0 : l > 0.4 ? 1 : 2);
+    } else KEYS[i] = t === P_DROP ? 9 : 255;
+  }
+  sortKeys(n, 10);
+  ctx.lineCap = 'butt';
+  // shadows (one pass per fade bucket)
+  ctx.strokeStyle = '#040807';
+  for (let b = 0; b < 3; b++) {
+    let any = false;
+    ctx.beginPath();
+    for (let kind = 0; kind < 3; kind++) {
+      const k = kind * 3 + b, st = KSTART[k], en = st + KCNT[k];
+      for (let j = st; j < en; j++) {
+        const i = ORDER[j], hl = CASE_HL[kind], c = Math.cos(p.rot[i]) * hl, s = Math.sin(p.rot[i]) * hl;
+        const x = p.x[i] + 0.7, y = p.y[i] + 0.9;
+        ctx.moveTo(x - c, y - s); ctx.lineTo(x + c, y + s); any = true;
+      }
+    }
+    if (!any) continue;
+    ctx.globalAlpha = 0.42 * CASE_A[b]; ctx.lineWidth = 2.2; ctx.stroke();
+  }
+  // bodies
+  for (let kind = 0; kind < 3; kind++) {
+    for (let b = 0; b < 3; b++) {
+      const k = kind * 3 + b, st = KSTART[k], en = st + KCNT[k];
+      if (st === en) continue;
+      ctx.beginPath();
+      for (let j = st; j < en; j++) {
+        const i = ORDER[j], z = p.z[i], hl = CASE_HL[kind] * (1 + z * 0.02);
+        const c = Math.cos(p.rot[i]) * hl, s = Math.sin(p.rot[i]) * hl, x = p.x[i], y = p.y[i] - z * Z_LIFT;
+        ctx.moveTo(x - c, y - s); ctx.lineTo(x + c, y + s);
+      }
+      ctx.strokeStyle = CASE_COL[kind]; ctx.lineWidth = CASE_W[kind]; ctx.globalAlpha = CASE_A[b]; ctx.stroke();
+      if (kind === 2) { // brass head of shotgun shells
+        ctx.beginPath();
+        for (let j = st; j < en; j++) {
+          const i = ORDER[j], z = p.z[i], hl = CASE_HL[2] * (1 + z * 0.02);
+          const c = Math.cos(p.rot[i]) * hl, s = Math.sin(p.rot[i]) * hl, x = p.x[i], y = p.y[i] - z * Z_LIFT;
+          ctx.moveTo(x + c * 0.45, y + s * 0.45); ctx.lineTo(x + c, y + s);
+        }
+        ctx.strokeStyle = '#d6b25c'; ctx.stroke();
+      }
+    }
+  }
+  // blood drops in flight
+  if (KCNT[9]) {
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const st = KSTART[9], en = st + KCNT[9];
+    for (let j = st; j < en; j++) {
+      const i = ORDER[j], x = p.x[i], y = p.y[i] - p.z[i] * Z_LIFT;
+      ctx.moveTo(x - p.vx[i] * 0.02, y - p.vy[i] * 0.02 + p.vz[i] * 0.01); ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = S_COL[S_BLOOD]; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9; ctx.stroke();
+  }
+}
+
+function drawAir(ctx) {
+  if (!ctx || typeof ctx.save !== 'function') return;
+  if (!sprTried) buildSprites();
+  readView(ctx);
+  ctx.save();
+  try {
+    const p = air, n = p.n;
+    // 1) puffs (normal blending)
+    for (let i = 0; i < n; i++) if (p.type[i] === P_PUFF) drawPuffP(ctx, p, i);
+    // 2) streaks grouped by class & bucket
+    let streaks = 0;
+    for (let i = 0; i < n; i++) {
+      if (p.type[i] !== P_STREAK || outside(p.x[i], p.y[i], 12)) { KEYS[i] = 255; continue; }
+      const f = p.life[i] / p.max[i];
+      const cls = p.sub[i];
+      KEYS[i] = cls * 3 + (cls === S_HOT ? (f > 0.65 ? 0 : f > 0.3 ? 1 : 2) : (f > 0.66 ? 0 : f > 0.33 ? 1 : 2));
+      streaks++;
+    }
+    ctx.lineCap = 'round';
+    if (streaks) { sortKeys(n, S_COUNT * 3); drawStreaks(ctx, false); }
+    // 3) additive section: flashes, tracers, hot sparks
+    ctx.globalCompositeOperation = 'lighter';
+    if (fN) drawFlashes(ctx);
+    if (tN) drawTracers(ctx);
+    if (streaks) drawStreaks(ctx, true);
+    ctx.globalCompositeOperation = 'source-over';
+    // 4) floating text
+    if (xN && FX.separateText !== true) drawTexts(ctx);
+  } catch (e) { warn(e); }
+  ctx.restore();
+}
+
+function streakPath(ctx, p, st, en, len) {
+  for (let j = st; j < en; j++) {
+    const i = ORDER[j], x = p.x[i], y = p.y[i];
+    let dx = p.vx[i] * len, dy = p.vy[i] * len;
+    if (dx * dx + dy * dy < 0.36) { dx = 0.6; dy = 0; }
+    ctx.moveTo(x - dx, y - dy); ctx.lineTo(x, y);
+  }
+}
+function drawStreaks(ctx, hot) {
+  const p = air;
+  for (let cls = 0; cls < S_COUNT; cls++) {
+    if ((cls === S_HOT) !== hot) continue;
+    for (let b = 0; b < 3; b++) {
+      const k = cls * 3 + b, st = KSTART[k], en = st + KCNT[k];
+      if (st === en) continue;
+      ctx.beginPath();
+      streakPath(ctx, p, st, en, S_LEN[cls]);
+      if (hot) {
+        ctx.strokeStyle = HOT_COL[b];
+        ctx.globalAlpha = 0.22 * HOT_A[b]; ctx.lineWidth = HOT_GW[b]; ctx.stroke();
+        ctx.globalAlpha = HOT_A[b]; ctx.lineWidth = HOT_W[b]; ctx.stroke();
+      } else {
+        ctx.strokeStyle = S_COL[cls]; ctx.lineWidth = S_W[cls]; ctx.globalAlpha = BUCKET_A[b]; ctx.stroke();
+      }
+    }
+  }
+}
+
+function drawFlashes(ctx) {
+  for (let i = 0; i < fN; i++) {
+    const t = 1 - fLife[i] / fMax[i];
+    const a = 1 - t * 0.5;
+    const x = fX[i], y = fY[i], c = fC[i], s = fS[i], st = fStyle[i];
+    if (outside(x, y, 48)) continue;
+    const R = fHalo[i] * (1 + t * 0.35);
+    if (SPR === null) {
+      ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#ffd9a0';
+      ctx.beginPath(); ctx.arc(x + c * R * 0.2, y + s * R * 0.2, R * 0.35, 0, TAU); ctx.fill();
+      continue;
+    }
+    const h = SPR.halo;
+    if (Q.halo || st >= FS_IMPACT) {
+      const hx = st <= W_DMR ? x + c * R * 0.3 : x, hy = st <= W_DMR ? y + s * R * 0.3 : y;
+      ctx.globalAlpha = (st <= W_DMR ? 0.5 : 0.7) * a;
+      ctx.drawImage(ATLAS, h.sx, h.sy, h.sw, h.sh, hx - R, hy - R, R * 2, R * 2);
+    }
+    if (st <= W_DMR) {
+      const sp = SPR.flash[st][fVar[i]];
+      ctx.globalAlpha = a;
+      pushT(ctx, x, y, c, s, fKx[i] * (1 + t * 0.25) / SR, fKy[i] / SR);
+      ctx.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, -sp.ox, -sp.oy, sp.sw, sp.sh);
+      popT(ctx);
+    } else if (st === FS_PING) {
+      const sp = SPR.ping, k = fKx[i] * (1 - t * 0.4) * 0.45;
+      ctx.globalAlpha = a;
+      pushT(ctx, x, y, c, s, k, k);
+      ctx.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, -sp.ox, -sp.oy, sp.sw, sp.sh);
+      popT(ctx);
+    }
+  }
+  resetT(ctx);
+}
+
+const T_MUL = [0.22, 0.55, 1];        // tail → head alpha for long tracers
+const T_BA = [0.18, 0.42, 0.68, 1];   // bucket alphas
+function tbucket(a) { return a >= 0.8 ? 3 : a >= 0.55 ? 2 : a >= 0.3 ? 1 : a >= 0.06 ? 0 : -1; }
+function drawTracers(ctx) {
+  for (let i = 0; i < tN; i++) tDone[i] = 0;
+  for (let first = 0; first < tN; first++) {
+    if (tDone[first]) continue;
+    const col = tCol[first];
+    ctx.strokeStyle = col;
+    for (let b = 0; b < 4; b++) {
+      let any = false;
+      ctx.beginPath();
+      for (let i = first; i < tN; i++) {
+        if (tDone[i] || tCol[i] !== col) continue;
+        const f = tLife[i] / tMax[i];
+        const x0 = tX0[i], y0 = tY0[i], x1 = tX1[i], y1 = tY1[i];
+        if (Math.max(x0, x1) < vx0 || Math.min(x0, x1) > vx1 || Math.max(y0, y1) < vy0 || Math.min(y0, y1) > vy1) continue;
+        if (tLen[i] < 90) {
+          if (tbucket(f) === b) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); any = true; }
+        } else {
+          const dx = (x1 - x0) / 3, dy = (y1 - y0) / 3;
+          for (let pc = 0; pc < 3; pc++) {
+            if (tbucket(f * T_MUL[pc]) !== b) continue;
+            ctx.moveTo(x0 + dx * pc, y0 + dy * pc); ctx.lineTo(x0 + dx * (pc + 1), y0 + dy * (pc + 1)); any = true;
+          }
+        }
+      }
+      if (!any) continue;
+      ctx.globalAlpha = T_BA[b] * 0.24; ctx.lineWidth = 3.4; ctx.stroke();
+      ctx.globalAlpha = T_BA[b]; ctx.lineWidth = 1.15; ctx.stroke();
+    }
+    for (let i = first; i < tN; i++) if (tCol[i] === col) tDone[i] = 1;
+  }
+}
+
+function drawTexts(ctx) {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#0b1110'; ctx.lineWidth = 3;
+  let lastFont = -1;
+  for (let i = 0; i < xN; i++) {
+    const t = 1 - xLife[i] / xMax[i];
+    const e = 1 - (1 - t) * (1 - t);
+    const x = xX[i], y = xY[i] - 22 * e;
+    if (outside(x, y, 80)) continue;
+    const a = t < 0.7 ? 1 : (1 - t) / 0.3;
+    const pop = t < 0.1 ? 1.35 - t * 3.5 : 1;
+    if (xSize[i] !== lastFont) { lastFont = xSize[i]; ctx.font = fontFor(lastFont); }
+    pushT(ctx, x, y, 1, 0, pop, pop);
+    ctx.globalAlpha = a * 0.8; ctx.strokeText(xStr[i], 0, 0);
+    ctx.globalAlpha = a; ctx.fillStyle = xCol[i]; ctx.fillText(xStr[i], 0, 0);
+    popT(ctx);
+  }
+  resetT(ctx);
+}
+
+function drawText(ctx) {
+  if (!ctx || typeof ctx.save !== 'function' || !xN) return;
+  readView(ctx);
+  ctx.save();
+  try { drawTexts(ctx); } catch (e) { warn(e); }
+  ctx.restore();
+}
+
+/* ================================================================ misc API */
+
+function reset() {
+  air.n = 0; ground.n = 0; fN = 0; tN = 0;
+  for (let i = 0; i < xN; i++) xStr[i] = '';
+  xN = 0;
+  dHead = 0; dCount = 0;
+  for (let k = 0; k < LIGHT_CAP; k++) LP[k].on = false;
+  lights.length = 0;
+  trauma = 0; kickX = 0; kickY = 0; shakeT = 0; frameImpacts = 0;
+  SHK.x = 0; SHK.y = 0; SHK.r = 0;
+}
+
+const STATS = { particles: 0, air: 0, ground: 0, decals: 0, flashes: 0, tracers: 0, texts: 0, lights: 0, trauma: 0, quality: 'high', sprites: false };
+function stats() {
+  STATS.air = air.n; STATS.ground = ground.n; STATS.particles = air.n + ground.n; STATS.decals = dCount;
+  STATS.flashes = fN; STATS.tracers = tN; STATS.texts = xN; STATS.lights = lights.length; STATS.trauma = trauma;
+  STATS.quality = Q.name; STATS.sprites = SPR !== null;
+  return STATS;
+}
+
+function setQuality(level) {
+  const key = typeof level === 'string' ? level : level && typeof level.quality === 'string' ? level.quality : 'high';
+  Q = QUALITY[key] || QUALITY.high;
+  dCap = Q.decals;
+  if (dCount > dCap) dCount = dCap;
+}
+
+function bindEvents(on) {
+  if (typeof on !== 'function') return () => {};
+  const offs = [];
+  const sub = (type, fn) => { try { const o = on(type, fn); if (typeof o === 'function') offs.push(o); } catch (_) { /* ignore */ } };
+  sub('shot', (e) => {
+    if (!e) return;
+    muzzle(e.x, e.y, e.ang, e.wclass);
+    const a = e.a;
+    if (a && fin(a.x) && fin(a.y)) casing(a.x + (e.x - a.x) * 0.35, a.y + (e.y - a.y) * 0.35, e.ang, e.wclass);
+    if (a && a.kind === 'player') shake((fin(e.kick) ? e.kick : 0.2) * 0.55, e.ang);
+  });
+  sub('impact', (e) => {
+    if (!e) return;
+    const b = e.b;
+    if (b && fin(b.x) && fin(b.y)) tracer(b.x, b.y, e.x, e.y, b.color);
+    impact(e.x, e.y, e.ang, e.surface, e.nx, e.ny, b && b.wclass === 'shotgun' ? 0.45 : 1);
+  });
+  sub('hit', (e) => {
+    if (!e) return;
+    if (e.blocked) impact(e.x, e.y, e.ang, e.zone === 'head' ? 'helmet' : 'armor');
+    else {
+      blood(e.x, e.y, e.ang, clamp((fin(e.dmg) ? e.dmg : 30) / 36, 0.3, 1.4));
+      if (e.armored) impact(e.x, e.y, e.ang, e.zone === 'head' ? 'helmet' : 'armor', undefined, undefined, 0.4);
+    }
+    const t = e.target;
+    if (t && t.kind === 'player') shake(clamp(0.22 + (fin(e.dmg) ? e.dmg : 20) / 90, 0.2, 0.75));
+    if (FX.dmgText === true && fin(e.dmg) && t && t.kind !== 'player') text(e.x, e.y - 14, Math.round(e.dmg), e.zone === 'head' ? '#ff4d3a' : '#e8e4d8');
+  });
+  sub('death', (e) => {
+    const a = e && e.a;
+    if (!a || !fin(a.x) || !fin(a.y)) return;
+    decal('pool', a.x + rr(-3, 3), a.y + rr(-3, 3), rr(0, TAU), rr(14, 19));
+  });
+  sub('step', (e) => {
+    const a = e && e.a;
+    if (!a || !(a.kind === 'player' || a.seenByPlayer)) return; // never reveal hidden actors
+    const mode = e.mode;
+    const ang = fin(a.vx) && fin(a.vy) && (a.vx !== 0 || a.vy !== 0) ? Math.atan2(a.vy, a.vx) : a.face;
+    dust(e.x, e.y, ang, e.surface, mode === 'sprint' ? 1 : mode === 'sneak' ? 0.25 : 0.6);
+  });
+  return () => { for (const o of offs) { try { o(); } catch (_) { /* ignore */ } } offs.length = 0; };
+}
+
+function trails(bullets) {
+  if (!bullets || typeof bullets.length !== 'number') return;
+  for (let i = 0; i < bullets.length; i++) {
+    const b = bullets[i];
+    if (b) tracer(b.px, b.py, b.x, b.y, b.color);
+  }
+}
+
+/* ================================================================ public object */
+
+/**
+ * FX — particles, decals, dynamic lights and screen shake (SPEC §8).
+ * All positions are world px; angles are radians (0 = east, clockwise positive).
+ */
+export const FX = {
+  /** Active dynamic lights for the lighting pass: [{ x, y, r, i (0..1), color }]. Same array object forever;
+   *  rebuilt by update(), and new lights are appended the moment they spawn. Treat as read-only. */
+  lights,
+
+  /** Clear every particle, decal, light, text and shake state (call at raid start / exit). */
+  reset,
+  /** Advance all effects by dt seconds (clamped to 0.1). Call once per rendered frame. */
+  update,
+  /** Ground pass in world coordinates: decals (blood, holes, scuffs, scorch), footstep dust, ripples, casings. */
+  drawGround,
+  /** Air pass in world coordinates: smoke/dust/mist puffs, chips, muzzle flashes, tracers, sparks, floating text. */
+  drawAir,
+  /** Floating text only (use with FX.separateText = true to draw text above fog/lighting). */
+  drawText,
+
+  /** Muzzle flash cone + core + halo, a 1–3 frame light (r 150–215), smoke wisps. (x,y) = muzzle tip, ang = aim. */
+  muzzle,
+  /** Fading bright streak, tail (x0,y0) → head (x1,y1). Call once per bullet per frame with its previous and
+   *  current position (see FX.trails), or once from muzzle to impact for an instant tracer. */
+  tracer,
+  /**
+   * Bullet impact. ang = bullet travel direction. surface: 'concrete'|'wall'|'brick'|'metal'|'wood'|'glass'|
+   * 'water'|'dirt'|'gravel'|'grass'|'flesh'|'armor'|'helmet' (or a map legend char). Optional normal (nx,ny)
+   * vector — or a single normal angle in nx — reflects the debris; power 0.1..2 scales particle counts.
+   * Leaves a bullet-hole / crack / scuff decal unless FX.autoDecals === false.
+   * @param {number} x @param {number} y @param {number} ang @param {string} surface
+   * @param {number} [nx] @param {number} [ny] @param {number} [power]
+   */
+  impact,
+  /** Blood: a little dark-red mist, a few drops that land as small decals and a spray decal. amount ~0..2. */
+  blood,
+  /** Eject a casing to the right of the aim; it arcs, bounces, settles and fades (brass; red shell for shotguns). */
+  casing,
+  /** Add a decal. kind: 'blood'|'drip'|'pool' (grows)|'hole'|'hole_metal'|'hole_wood'|'scuff'|'scorch'|'crack'.
+   *  size = half-extent in px (defaults per kind). Ring of 300; the oldest fade out. */
+  decal,
+  /** Water splash: ripples, droplets and spray. Optional power 0.1..2. */
+  splash,
+  /** Footstep dust kicked behind ang (movement dir). Optional surface (map step surface) and mag 0..1.5. */
+  dust,
+  /** Add trauma (0..1, accumulates, decays to 0 in ~0.4 s). Optional ang adds a short camera kick along ang. */
+  shake,
+  /** Current shake offset in screen px {x, y, r} (|x|,|y| ≤ ~10 + kick; r = roll in rad). Same object each call. */
+  getShake,
+  /** Floating text that pops, rises and fades (~1 s). color = CSS color (default bone), size = px (default 13). */
+  text,
+
+  // ---- extras ----
+  /** Reseed the visual PRNG (reproducible effects for tests / screenshots). */
+  seed(n) { rs = (fin(n) ? (n >>> 0) : 0) || 0x2f6b1d35; for (let k = 0; k < 4; k++) rnd(); },
+  /** 'low'|'med'|'high' (profile.settings.quality): particle counts, smoke, footstep dust, decal budget. */
+  setQuality,
+  /** Optional solid test (x, y) => bool so casings bounce off walls instead of landing on them. null to clear. */
+  setCollider(fn) { collider = typeof fn === 'function' ? fn : null; },
+  /** Map legend char → surface name usable by impact()/dust() (e.g. '#' → 'concrete', 'H' → 'metal'). */
+  surfaceForChar(ch) { return (typeof ch === 'string' && CHAR_SURF[ch]) || 'concrete'; },
+  /** One tracer per live bullet ({px,py,x,y,color}); call once per frame after bullets move. */
+  trails,
+  /** Subscribe to the core event bus (pass `on` from core/events.js): shot, impact, hit, death, step.
+   *  Returns an unsubscribe function. Bullet trails still need FX.trails(raid.bullets) each frame. */
+  bindEvents,
+  /** Counts for debug overlays: { particles, air, ground, decals, flashes, tracers, texts, lights, trauma, quality, sprites }. */
+  stats,
+  /** Leave decals automatically from impact()/blood() (default true). */
+  autoDecals: true,
+  /** When true drawAir() skips floating text; draw it later with FX.drawText(ctx). */
+  separateText: false,
+  /** Screen-shake multiplier 0..2 (accessibility setting; 0 disables). */
+  shakeScale: 1,
+  /** bindEvents only: show damage numbers on hit enemies. */
+  dmgText: false,
+  /** Capacities, for tests and tooling. */
+  CAPS: Object.freeze({ particles: AIR_CAP + GROUND_CAP, air: AIR_CAP, ground: GROUND_CAP, decals: DECAL_CAP, flashes: FLASH_CAP, tracers: TRACER_CAP, texts: TEXT_CAP, lights: LIGHT_CAP }),
+  DECAL_KINDS: Object.freeze(DK_NAMES.slice()),
+};
+
+export default FX;

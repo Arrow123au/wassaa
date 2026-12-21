@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>FOGLINE</title>
+<meta name="claude:search" content="FOGLINE フォグライン：霧の港湾地区から物資を持ち帰る、スマホ向けトップダウン脱出シューター（アルファ版）">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0e1514">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800&family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/input.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/inv.css">
+<link rel="stylesheet" href="css/screens.css">
+<script src="js/boot-guard.js"></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-screen="boot">
+<div id="app">
+  <section id="scr-title" class="screen" aria-label="タイトル"></section>
+  <section id="scr-hub" class="screen" aria-label="拠点"></section>
+  <section id="scr-raid" class="screen" aria-label="レイド">
+    <canvas id="game" aria-label="ゲーム画面"></canvas>
+    <div id="hud"></div>
+    <div id="inv-overlay"></div>
+  </section>
+  <section id="scr-result" class="screen" aria-label="レイド結果"></section>
+  <div id="boot" class="boot">
+    <div class="boot-logo">FOGLINE</div>
+    <div class="boot-sub">霧の向こうへ接続しています…</div>
+    <div class="boot-fail" hidden>読み込みに失敗しました。ページを開き直してください。</div>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal"></div>
+  <div id="err" role="alert" hidden><span class="err-msg"></span><button class="err-x" type="button" aria-label="閉じる">×</button></div>
+  <div id="fps" hidden></div>
+</div>
+<noscript><p class="noscript">このゲームを遊ぶには JavaScript を有効にしてください。</p></noscript>
+</body>
+</html>

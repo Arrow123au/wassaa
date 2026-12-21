@@ -1,0 +1,124 @@
+// Task (job) data (data agent). All tasks are given by Broker Minato; desc is written in his voice.
+// Goal semantics (implemented by core profile.js):
+//   extract       survive & extract n times            kill        kill n of `faction`
+//   handover      hand n × `item` over from the stash  switch      flip `switch` during a raid
+//   extract_via   extract through `extract` n times    loot_value  extract with ≥ n CR of loot found in ONE raid
+// Tasks unlock when every id in `requires` is claimed and the player level ≥ minLevel.
+import { ITEMS } from './items.js';
+
+/** Extract ids the map defines (js/data/map_port.js) with their display names. */
+export const EXTRACT_NAMES = { pier: '第3桟橋のボート', tunnel: '旧道トンネル', gate: '北検問所', tower: '給水塔', train: '貨物列車' };
+/** Vehicle extracts read 「〜で脱出する」, the rest 「〜から脱出する」. */
+const BY_VEHICLE = { pier: 1, train: 1 };
+/** Switch ids the map defines with their display names. */
+export const SWITCH_NAMES = { sw_signal: '信号所の制御盤' };
+/** Faction display names. */
+export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
+/** Valid goal types. */
+export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value'];
+
+/**
+ * All tasks, in recommended order (an onboarding chain that branches after the first job).
+ * @type {{id: string, name: string, giver: string, desc: string,
+ *   goal: {type: string, faction?: string, item?: string, extract?: string, switch?: string, n: number},
+ *   reward: {cr: number, xp: number, items: [string, number][]}, requires: string[], minLevel: number}[]}
+ */
+export const TASKS = [
+  {
+    id: 'first_run', name: '霧の向こうへ', giver: 'minato',
+    desc: 'まずは一度、霧の中から生きて帰ってこい。手ぶらでも構わない。帰ってくること自体が、この仕事の半分だ。',
+    goal: { type: 'extract', n: 1 },
+    reward: { cr: 4000, xp: 300, items: [['a9_fmj', 30], ['bandage', 2]] },
+    requires: [], minLevel: 1,
+  },
+  {
+    id: 'stray_cull', name: '野良の掃除', giver: 'minato',
+    desc: '港をうろつくストレイどもが、俺の運び屋を襲ってる。5人片付けてくれ。弾代くらいは持ってやる。',
+    goal: { type: 'kill', faction: 'stray', n: 5 },
+    reward: { cr: 7000, xp: 600, items: [['medkit', 1], ['a12_buck', 24]] },
+    requires: ['first_run'], minLevel: 1,
+  },
+  {
+    id: 'lost_data', name: '消えたデータ', giver: 'minato',
+    desc: '港湾管理事務所の書類棚に、封鎖前のデータドライブが眠ってるはずだ。2つ持ってきてくれ。中身は聞くな。',
+    goal: { type: 'handover', item: 'v_drive', n: 2 },
+    reward: { cr: 12000, xp: 800, items: [['rig_chest', 1]] },
+    requires: ['first_run'], minLevel: 2,
+  },
+  {
+    id: 'signal_on', name: '信号所に灯を', giver: 'minato',
+    desc: '貨物ヤードの信号所にある制御盤を入れてこい。止まってた貨物線が動けば、霧から出る道が一本増える。',
+    goal: { type: 'switch', switch: 'sw_signal', n: 1 },
+    reward: { cr: 6000, xp: 600, items: [['adrenaline', 1]] },
+    requires: ['lost_data'], minLevel: 2,
+  },
+  {
+    id: 'last_train', name: '最終列車', giver: 'minato',
+    desc: '制御盤を入れてしばらく待てば、貨物列車が出る。そいつに乗って帰ってこい。乗り遅れたら歩きだぞ。',
+    goal: { type: 'extract_via', extract: 'train', n: 1 },
+    reward: { cr: 10000, xp: 900, items: [['bp_day', 1]] },
+    requires: ['signal_on'], minLevel: 2,
+  },
+  {
+    id: 'white_band', name: '白い腕章', giver: 'minato',
+    desc: '白い腕章の連中——ウォーデンは、封鎖が解けた今も港を自分の庭だと思ってる。4人黙らせてこい。',
+    goal: { type: 'kill', faction: 'warden', n: 4 },
+    reward: { cr: 15000, xp: 1200, items: [['helm_combat', 1], ['a556_fmj', 60]] },
+    requires: ['stray_cull'], minLevel: 3,
+  },
+  {
+    id: 'fog_sample', name: '白潮の標本', giver: 'minato',
+    desc: '白潮サンプルを1本欲しがってる客がいる。診療所の棚か、本部の金庫を当たれ。何に使うのかは、俺も知りたくない。',
+    goal: { type: 'handover', item: 'v_fogvial', n: 1 },
+    reward: { cr: 20000, xp: 1000, items: [['surgkit', 1]] },
+    requires: ['lost_data'], minLevel: 3,
+  },
+  {
+    id: 'big_haul', name: '大口の荷', giver: 'minato',
+    desc: 'そろそろ腕を見せてもらおう。一度の出撃で、合計60,000 CR分の戦利品を持ち帰ってこい。',
+    goal: { type: 'loot_value', n: 60000 },
+    reward: { cr: 15000, xp: 1200, items: [['bp_hiker', 1]] },
+    requires: ['last_train'], minLevel: 3,
+  },
+  {
+    id: 'rival_runners', name: '同業者の流儀', giver: 'minato',
+    desc: 'よそのブローカーに雇われたランナーが、港を荒らして相場を崩してる。ライバルを3人、霧に沈めてこい。',
+    goal: { type: 'kill', faction: 'rival', n: 3 },
+    reward: { cr: 20000, xp: 1500, items: [['a556_ap', 30]] },
+    requires: ['white_band'], minLevel: 4,
+  },
+  {
+    id: 'iron_mask', name: '鉄面', giver: 'minato',
+    desc: 'ウォーデンの頭、鉄面。旧検疫本部の奥に陣取ってる。あの仮面の下を見た奴はいない。奴が倒れれば、港の空気が変わる。',
+    goal: { type: 'kill', faction: 'boss', n: 1 },
+    reward: { cr: 50000, xp: 3000, items: [['vest_heavy', 1]] },
+    requires: ['white_band'], minLevel: 5,
+  },
+];
+
+/** Tasks by id. */
+export const TASK_BY_ID = Object.fromEntries(TASKS.map((t) => [t.id, t]));
+
+/**
+ * Short Japanese objective line for a goal, e.g. 'ストレイを5人倒す'. Never throws.
+ * @param {object} goal task.goal
+ * @param {{extractName?: (id: string) => string, switchName?: (id: string) => string}} [names] optional overrides
+ * @returns {string}
+ */
+export function goalText(goal, names = {}) {
+  if (!goal || typeof goal !== 'object') return '';
+  const n = Math.max(1, Math.round(Number(goal.n) || 1));
+  const exName = (id) => (names.extractName && names.extractName(id)) || EXTRACT_NAMES[id] || id || '';
+  const swName = (id) => (names.switchName && names.switchName(id)) || SWITCH_NAMES[id] || id || '';
+  switch (goal.type) {
+    case 'extract': return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
+    case 'kill':
+      if (goal.faction === 'boss') return '鉄面を倒す';
+      return `${FACTION_NAMES[goal.faction] || '敵'}を${n}人倒す`;
+    case 'handover': return `${(ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}個納品する`;
+    case 'switch': return `${swName(goal.switch)}を起動する`;
+    case 'extract_via': return `${exName(goal.extract)}${BY_VEHICLE[goal.extract] ? 'で' : 'から'}脱出する` + (n > 1 ? `（${n}回）` : '');
+    case 'loot_value': return `1回の出撃で${n.toLocaleString('ja-JP')} CR分の戦利品を持ち帰る`;
+    default: return '';
+  }
+}

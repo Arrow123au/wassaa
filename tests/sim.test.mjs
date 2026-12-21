@@ -1,0 +1,170 @@
+// Headless simulation smoke tests (core). Run: node tests/sim.test.mjs
+import MAP from '../js/data/map_port.js';
+import { Raid } from '../js/raid/raid.js';
+import { on, clearAll } from '../js/core/events.js';
+import { newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, buy, sell, offersFor, netWorth, claimFreeKit, canClaimFreeKit, deployWarning } from '../js/game/profile.js';
+import { allItems, autoPlace, canPlace, place, removeItem, findSpace, makeGrid, sortGrid, countItem } from '../js/game/inventory.js';
+import { def, newItem, itemValue } from '../js/game/itemutil.js';
+import { ITEMS } from '../js/data/items.js';
+
+let fails = 0, passes = 0;
+const ok = (c, msg) => { if (c) { passes++; } else { fails++; console.log('FAIL', msg); } };
+
+const mkInput = () => {
+  const st = { move: { x: 0, y: 0 }, moveMag: 0, aim: { x: 1, y: 0 }, aimActive: false, aimMag: 0, fire: false, sprint: false, sneak: false, mouse: { x: 0, y: 0, active: false }, touch: true, fireEdge: false };
+  const q = new Set();
+  return { state: st, pressed: (a) => (q.has(a) ? (q.delete(a), true) : false), press: (a) => q.add(a) };
+};
+
+// ---- raid construction across seeds
+for (let seed = 1; seed <= 25; seed++) {
+  const p = newProfile();
+  beginRaid(p);
+  let raid;
+  try { raid = new Raid({ mapDef: MAP, inv: p.loadout, seed, profile: p }); } catch (e) { ok(false, 'construct seed ' + seed + ': ' + e.stack); continue; }
+  ok(raid.player && !raid.map.blocksMove(Math.floor(raid.player.x / 32), Math.floor(raid.player.y / 32)), 'player spawns on walkable tile, seed ' + seed);
+  ok(raid.actors.length > 5, 'AI spawned seed ' + seed + ' (' + raid.actors.length + ')');
+  ok(raid.containers.length > 10, 'containers seed ' + seed);
+  const nearest = Math.min(...raid.actors.filter((a) => a !== raid.player).map((a) => Math.hypot(a.x - raid.player.x, a.y - raid.player.y)));
+  ok(nearest > 300, 'no AI right at spawn seed ' + seed + ' (' + Math.round(nearest) + 'px)');
+  for (const a of raid.actors) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor on walkable tile seed ' + seed + ' ' + a.faction);
+}
+
+// ---- long simulation with random input
+{
+  const p = newProfile();
+  beginRaid(p);
+  const raid = new Raid({ mapDef: MAP, inv: p.loadout, seed: 7, profile: p, dev: { god: true } });
+  const inp = mkInput();
+  let shots = 0, hits = 0, deaths = 0;
+  clearAll();
+  on('shot', () => shots++); on('hit', () => hits++); on('death', () => deaths++);
+  let err = null;
+  const t0 = Date.now();
+  for (let i = 0; i < 60 * 120 && !err; i++) {
+    if (i % 90 === 0) { const a = Math.sin(i * 0.37) * Math.PI; inp.state.move.x = Math.cos(a); inp.state.move.y = Math.sin(a); }
+    inp.state.aimActive = true; inp.state.aimMag = 1; inp.state.aim.x = Math.cos(i * 0.01); inp.state.aim.y = Math.sin(i * 0.01);
+    inp.state.fire = i % 240 < 30;
+    if (i % 600 === 0) inp.press('reload');
+    if (i % 400 === 0) inp.press('interact');
+    try { raid.update(1 / 60, inp); } catch (e) { err = e; }
+    if (raid.looting && i % 50 === 0) raid.closeLoot();
+  }
+  ok(!err, 'two simulated minutes without exceptions ' + (err ? err.stack : ''));
+  const ms = Date.now() - t0;
+  console.log('sim 120s:', ms + 'ms', 'shots', shots, 'hits', hits, 'deaths', deaths, 'actors alive', raid.actors.filter((a) => !a.dead).length, 'state', raid.state);
+  ok(ms < 8000, 'simulation fast enough (' + ms + 'ms for 7200 steps)');
+  ok(shots > 0, 'player fired');
+  for (const a of raid.actors) {
+    ok(Number.isFinite(a.x) && Number.isFinite(a.y), 'finite actor pos');
+    if (!a.dead) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor not inside a wall: ' + a.faction + ' ' + Math.round(a.x) + ',' + Math.round(a.y));
+  }
+}
+
+// ---- looting a container and extracting
+{
+  const p = newProfile();
+  beginRaid(p);
+  const raid = new Raid({ mapDef: MAP, inv: p.loadout, seed: 3, profile: p, dev: { god: true } });
+  const inp = mkInput();
+  const c = raid.containers.find((cc) => cc.grid.items.length > 0);
+  // teleport next to the container
+  const spot = raid.map.nearestFree(c.x, c.y + 30, 3) || [c.x, c.y + 30];
+  raid.player.x = spot[0]; raid.player.y = spot[1];
+  raid.update(1 / 60, inp);
+  ok(raid.interactTarget && raid.interactTarget.type === 'container', 'container is interact target (' + (raid.interactTarget && raid.interactTarget.type) + ')');
+  inp.press('interact');
+  raid.update(1 / 60, inp);
+  ok(raid.looting && raid.looting.obj === c, 'looting opened');
+  for (let i = 0; i < 60 * 20; i++) raid.update(1 / 60, inp);
+  ok(c.searched, 'container fully searched within 20s');
+  // take everything
+  const grids = raid.player.carriedGrids();
+  let moved = 0;
+  for (const e of c.grid.items.slice()) { for (const g of grids) { const it = e.it; removeItem(c.grid, it); if (autoPlace(g, it)) { moved++; break; } else autoPlace(c.grid, it); } }
+  raid.onInventoryChanged();
+  raid.closeLoot();
+  // extract: walk into an open extract
+  const ex = raid.extracts.find((e) => e.kind === 'always' && e.open);
+  ok(!!ex, 'an always-open extract exists');
+  const sp = raid.map.nearestFree(ex.x + ex.w / 2, ex.y + ex.h / 2, 3);
+  raid.player.x = sp[0]; raid.player.y = sp[1];
+  let result = null; clearAll(); on('raid_end', (e) => { result = e.result; });
+  for (let i = 0; i < 60 * 9 && !result; i++) raid.update(1 / 60, inp);
+  ok(result && result.state === 'extracted', 'extracted after standing in the zone');
+  if (result) {
+    console.log('extract result:', JSON.stringify({ ...result, found: result.found.length }));
+    ok(result.found.length === moved || moved === 0 || result.found.length > 0, 'found items recorded');
+    const before = p.stats.survived;
+    const applied = applyRaidResult(p, result);
+    ok(p.stats.survived === before + 1 && !p.inRaid, 'result applied');
+    ok(applied && typeof applied.levelUps === 'number', 'applied summary');
+  }
+}
+
+// ---- death loses gear except pouch
+{
+  const p = newProfile();
+  const pouchItem = newItem('bandage');
+  autoPlace(p.loadout.pouch, pouchItem);
+  beginRaid(p);
+  const raid = new Raid({ mapDef: MAP, inv: p.loadout, seed: 11, profile: p });
+  let result = null; clearAll(); on('raid_end', (e) => { result = e.result; });
+  raid.player.takeHit(raid, { dmg: 9999, pen: 99, from: null, ang: 0, x: raid.player.x, y: raid.player.y });
+  const inp = mkInput();
+  for (let i = 0; i < 60 * 4 && !result; i++) raid.update(1 / 60, inp);
+  ok(result && result.state === 'dead', 'death ends raid as dead');
+  applyRaidResult(p, result);
+  ok(!p.loadout.secondary && !p.loadout.backpack, 'gear lost on death');
+  ok(p.loadout.pouch.items.some((e) => e.it === pouchItem), 'pouch kept on death');
+  ok(canClaimFreeKit(p) || allItems([p.stash]).some((it) => def(it).type === 'weapon'), 'free kit available when no weapon');
+}
+
+// ---- interrupted raid recovery
+{
+  const p = newProfile();
+  const sec = p.loadout.secondary.u;
+  beginRaid(p);
+  p.loadout.secondary = null; p.credits -= 500;
+  const json = JSON.parse(JSON.stringify(p));
+  const q = migrate(json);
+  ok(recoverInterruptedRaid(q) && q.loadout.secondary && q.loadout.secondary.u === sec && q.credits === 25000, 'interrupted raid restores loadout and credits');
+}
+
+// ---- economy
+{
+  const p = newProfile();
+  const offers = offersFor(p);
+  ok(offers.length > 3, 'broker has offers at level 1 (' + offers.length + ')');
+  const cheap = offers.slice().sort((a, b) => (a.price || 0) - (b.price || 0))[0];
+  const cr = p.credits;
+  const r = buy(p, cheap, 1);
+  ok(r && r.ok, 'buy cheapest offer: ' + JSON.stringify(r));
+  ok(p.credits < cr, 'credits deducted');
+  const w0 = netWorth(p);
+  const anyIt = p.stash.items[0].it;
+  const s = sell(p, anyIt, p.stash);
+  ok(s && s.ok, 'sell an item: ' + JSON.stringify(s));
+  ok(Number.isFinite(netWorth(p)) && netWorth(p) <= w0 + 1, 'net worth sane');
+  ok(typeof deployWarning(p) === 'string', 'deployWarning returns a string');
+}
+
+// ---- inventory invariants with every item
+{
+  const g = makeGrid(10, 40, 'stash');
+  let placed = 0;
+  for (const id of Object.keys(ITEMS)) { const it = newItem(id); if (autoPlace(g, it)) placed++; ok(itemValue(it) >= 0, 'value >= 0 ' + id); }
+  ok(placed > 20, 'items placed in a big grid (' + placed + ')');
+  sortGrid(g);
+  const cells = new Set();
+  let overlap = false;
+  for (const e of g.items) {
+    const d = def(e.it);
+    const w = e.it.r ? d.h : d.w, h = e.it.r ? d.w : d.h;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = (e.x + x) + ',' + (e.y + y); if (cells.has(k)) overlap = true; cells.add(k); if (e.x + x >= g.w || e.y + y >= g.h) overlap = true; }
+  }
+  ok(!overlap, 'no overlapping or out-of-bounds items after sort');
+}
+
+console.log(fails ? `\n${fails} FAILED, ${passes} passed` : `\nALL ${passes} CHECKS PASSED`);
+process.exit(fails ? 1 : 0);

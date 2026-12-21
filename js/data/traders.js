@@ -1,0 +1,96 @@
+// Trader data (data agent): Broker Minato's stock, level gates and flavour lines.
+// Prices are derived from item base values: buy = value × buyMul × n, sell = value × sellMul (core applies
+// durability/uses via itemutil.itemValue).
+import { ITEMS } from './items.js';
+
+/**
+ * The only trader in the alpha. offers[].n = pack size (ammo is sold in packs; omitted = 1 item).
+ * Offers are grouped by category (guns → ammo → armor → helmets → rigs → bags → meds), level-ascending inside.
+ */
+export const BROKER = {
+  id: 'minato',
+  name: 'ミナト',
+  title: 'ブローカー',
+  greeting: [
+    '生きて戻ったか。なら、商売の話をしよう。',
+    '霧が濃い日は稼ぎ時だ。そのぶん棺桶も近いがな。',
+    '品は確かだ。値段も……まあ、確かだ。',
+    '白潮のあとじゃ、命より弾のほうが値が張る。',
+    '拾ってきた物は全部見せろ。ガラクタかどうかは俺が決める。',
+  ],
+  /** Short reaction lines for the trade screen (optional flavour). */
+  lines: {
+    buy: ['毎度。死ぬなよ、上客なんだから。', 'いい買い物だ。使い方を間違えるなよ。', '持っていけ。霧の中じゃ道具が全てだ。'],
+    sell: ['悪くない。港の外の連中が喜ぶ。', 'いい目をしてるな。また頼む。', 'こいつは高く売れる。お互いにな。'],
+    poor: ['クレジットが足りない。ツケは利かないぞ。', '冷やかしなら霧の中でやってくれ。'],
+    locked: ['そいつはまだ早い。もう少し顔を売ってこい。', '信用が足りない。仕事で返してくれ。'],
+    levelup: ['噂は聞いてる。棚の奥の品も見せてやろう。'],
+  },
+  offers: [
+    // guns
+    { id: 'pistol_hound', minLevel: 1 },
+    { id: 'sg_mule', minLevel: 1 },
+    { id: 'smg_wasp', minLevel: 3 },
+    { id: 'ar_kestrel', minLevel: 3 },
+    { id: 'br_vulture', minLevel: 5 },
+    { id: 'dmr_heron', minLevel: 5 },
+    // ammo (packs)
+    { id: 'a9_fmj', minLevel: 1, n: 30 },
+    { id: 'a12_buck', minLevel: 1, n: 12 },
+    { id: 'a556_fmj', minLevel: 1, n: 30 },
+    { id: 'a762_fmj', minLevel: 1, n: 20 },
+    { id: 'a9_ap', minLevel: 3, n: 30 },
+    { id: 'a12_slug', minLevel: 3, n: 12 },
+    { id: 'a556_ap', minLevel: 5, n: 30 },
+    { id: 'a762_ap', minLevel: 5, n: 20 },
+    // body armor
+    { id: 'vest_soft', minLevel: 1 },
+    { id: 'vest_plate', minLevel: 3 },
+    { id: 'vest_heavy', minLevel: 5 },
+    // helmets
+    { id: 'helm_cap', minLevel: 1 },
+    { id: 'helm_combat', minLevel: 3 },
+    { id: 'helm_heavy', minLevel: 5 },
+    // rigs
+    { id: 'rig_chest', minLevel: 1 },
+    { id: 'rig_assault', minLevel: 3 },
+    // backpacks
+    { id: 'bp_sling', minLevel: 1 },
+    { id: 'bp_day', minLevel: 1 },
+    { id: 'bp_hiker', minLevel: 3 },
+    { id: 'bp_raid', minLevel: 5 },
+    // meds
+    { id: 'bandage', minLevel: 1 },
+    { id: 'medkit', minLevel: 1 },
+    { id: 'surgkit', minLevel: 3 },
+    { id: 'adrenaline', minLevel: 5 },
+  ],
+  buyMul: 1.25,
+  sellMul: 0.55,
+};
+
+/** All traders by id (only Minato in the alpha). */
+export const TRADERS = { minato: BROKER };
+
+/**
+ * Offers unlocked at a player level (level < 1 or NaN → level 1).
+ * @param {number} level
+ * @param {object} [trader]
+ * @returns {{id: string, minLevel: number, n?: number}[]}
+ */
+export function offersFor(level, trader = BROKER) {
+  const lv = Number(level) >= 1 ? Number(level) : 1;
+  return ((trader && trader.offers) || []).filter((o) => o.minLevel <= lv && ITEMS[o.id]);
+}
+
+/**
+ * Buy price of one offer (whole pack) in CR, rounded. Unknown item → 0.
+ * @param {{id: string, n?: number}} offer
+ * @param {object} [trader]
+ * @returns {number}
+ */
+export function offerPrice(offer, trader = BROKER) {
+  const d = offer && ITEMS[offer.id];
+  if (!d) return 0;
+  return Math.round((d.value || 0) * (offer.n || 1) * ((trader && trader.buyMul) || 1.25));
+}

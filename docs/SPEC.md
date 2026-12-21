@@ -1,0 +1,441 @@
+# FOGLINE — alpha spec (shared contract for all contributors)
+
+FOGLINE (フォグライン) is an ORIGINAL top-down extraction shooter for smartphone browsers.
+Genre loop: prepare a loadout in the safehouse → deploy into a fog-covered raid → loot containers
+and enemies → reach an extraction point before the timer ends → keep what you carried out.
+Die (KIA) or run out of time (MIA) and you lose everything you carried except the safe pouch.
+
+It runs as a static web page (ES modules, no build step, no bundling, no external JS libraries),
+published as a multi-file claude.ai artifact and opened on phones in landscape or portrait.
+
+## 0. Originality guardrails (hard rules)
+
+- Never use names, terms, maps, items, characters or UI styling of existing games (Escape from Tarkov,
+  Arena Breakout, Escape from Duckov, ARC Raiders, Marathon, etc.). Examples to avoid: PMC, Scav, BEAR,
+  USEC, rubles/roubles as currency, "Factory/Customs/Interchange/Reserve/Labs", LEDX, GPU/graphics card
+  as a valuable, physical bitcoin, "secure container" wording, "found in raid", "Gamma/Alpha container",
+  real gun brand/model names (AK, M4, Glock, MP5, Remington...). Use only the names in this spec or
+  new original ones.
+- Real calibers as generic words are fine (9mm, 5.56, 7.62, 12ga).
+
+World: the fictional port city 霧浜 (Kirihama). After the "白潮 (White Tide)" chemical-fog incident the
+district was sealed. Contractors called ランナー (Runners) slip in to salvage valuables.
+- Player: ランナー. Currency: クレジット, written `CR` (e.g. `12,500 CR`).
+- Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
+  old cordon force, good gear, guard the HQ), ライバル (Rival runners — AI runners who loot and extract),
+  boss 「鉄面」(Tetsumen, "Iron Mask"), captain of the Wardens.
+- Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, survives death).
+- UI language: Japanese. Short English accents are OK in display type (e.g. FOGLINE, KIA, MIA).
+
+## 1. Tech conventions
+
+- Plain ES modules under `js/`, loaded by `index.html` via `<script type="module" src="js/main.js">`.
+  Relative imports with explicit `.js` extensions. No npm runtime deps, no CDN JS. Google Fonts allowed.
+- Modern JS (ES2022). No TypeScript. Keep modules focused; JSDoc on exported functions.
+- Coordinates: world units = pixels at zoom 1. `TILE = 32`. +x east, +y south. Angles in radians,
+  0 = east, positive = clockwise (canvas convention). Time in seconds.
+- Hot paths (per-frame update/render) avoid allocations where reasonable; no per-frame DOM layout thrash
+  (update DOM text only when it changes).
+- Randomness in the raid goes through a seeded RNG (`util.js` `makeRng(seed)`), never `Math.random()`
+  in simulation code (visual-only jitter may use Math.random).
+- Page runs in a sandboxed iframe: no alert/confirm/prompt, no window.open, no downloads, storage may
+  throw (always try/catch), audio/fullscreen only from user gestures.
+- Everything must work at 360×640 portrait up to desktop; primary target 844×390 landscape phone.
+- Values shown in UI: numbers formatted with `toLocaleString('ja-JP')`.
+
+## 2. File ownership
+
+Each file has one owner. Do NOT edit files you do not own. If you need a change in someone else's file,
+write a "PATCH REQUEST" section in your final report (file, exact change, reason). Shared files listed as
+"core" are owned by the lead (integrator).
+
+| File | Owner | Purpose |
+|---|---|---|
+| index.html, css/game.css (base), js/main.js | core | boot, screens, loop |
+| js/config.js | core | tuning constants |
+| js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
+| js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
+| js/world/map.js | core | map parsing, tiles, collision, rays, segments |
+| js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
+| js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
+| js/data/map_port.js, tools/map* | map agent | the map content |
+| js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
+| js/core/audio.js | audio agent | procedural Web Audio |
+| js/world/vis.js, js/world/path.js, tests/vis.test.mjs, tests/path.test.mjs | geometry agent | visibility polygon, A* |
+| js/render/icons.js, js/render/sprites.js | art agent | procedural item icons, actor/prop sprites, tile textures |
+| js/render/fx.js | fx agent | particles, decals, lights, screen shake |
+| js/core/input.js | input agent | touch joysticks/buttons + keyboard/mouse |
+| js/render/render.js | render agent (wave 2) | camera, static layer, lighting, entity drawing |
+| js/raid/ai.js | ai agent (wave 2) | enemy behaviour |
+| js/ui/hud.js | hud agent (wave 2) | in-raid HUD |
+| js/ui/invui.js, js/ui/screens.js, css/ui.css | ui agents (wave 2) | inventory grids, hub screens |
+
+## 3. Data model
+
+### 3.1 Item definitions (`js/data/items.js`)
+`export const ITEMS = { [id]: def }` — plain objects. Common fields:
+```
+id, name (JP), short (≤6 chars for grid labels), type, w, h (grid cells), weight (kg), value (CR, base),
+rarity (1 common … 5 legendary), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
+desc (JP, one line)
+```
+Type-specific:
+- `type:'weapon'`: `slot:'primary'|'secondary'`, `wclass:'pistol'|'smg'|'shotgun'|'rifle'|'dmr'`,
+  `caliber:'9mm'|'556'|'762'|'12g'`, `mag` (rounds), `rpm`, `auto` (bool), `spread` (deg, hip base cone),
+  `moveSpread` (deg added at full speed), `bloom` (deg added per shot), `bloomMax` (deg),
+  `bloomRecover` (deg/s), `dmgMul`, `speed` (bullet px/s), `range` (px), `reload` (s), `equip` (s),
+  `noise` (px radius heard by AI), `kick` (camera shake 0..1).
+- `type:'ammo'`: `caliber`, `dmg`, `pen` (0..60), `armorDmg` (0..1), `pellets` (default 1), `stack`
+  (max per stack), `tracer` (CSS color). `value` is per round.
+- `type:'armor'|'helmet'`: `tier` (1..5), `dur` (max durability), `speedMul` (≤1).
+- `type:'rig'|'backpack'`: `grid:[w,h]`, `speedMul`.
+- `type:'med'`: `use:{ time (s), heal (HP per use), stopBleed (bool), stamina (bool refill) }`, `uses`.
+- `type:'valuable'|'junk'|'key'`: no extra fields (`key` may have `opens: 'vault'`).
+- `stack` (optional, any type): max stack count; omitted = not stackable.
+
+Required ids (other modules reference them; the data agent may add more but must keep these):
+`pistol_hound, smg_wasp, sg_mule, ar_kestrel, br_vulture, dmr_heron,`
+`a9_fmj, a9_ap, a556_fmj, a556_ap, a762_fmj, a762_ap, a12_buck, a12_slug,`
+`vest_soft, vest_plate, vest_heavy, helm_cap, helm_combat, helm_heavy,`
+`rig_chest, rig_assault, bp_sling, bp_day, bp_hiker, bp_raid,`
+`bandage, medkit, surgkit, adrenaline,`
+`v_watch, v_ring, v_lighter, v_drive, v_phone, v_board, v_battery, v_fogvial, v_ampoule, v_binoc,`
+`v_camera, v_tools, v_goldbar, v_docs, v_cat, v_whisky, v_radio, v_canned,`
+`j_bolts, j_wires, j_tape, j_fuel, key_vault`.
+
+### 3.2 Item instances (saved in profile; plain JSON)
+```
+{ u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),
+  ld?: { a: ammoDefId|null, n: loaded rounds } (weapons), g?: Grid (rig/backpack contents), q?: uses left (meds) }
+```
+Helpers in `js/game/itemutil.js` (core): `def(it|id)`, `newItem(id, opts)`, `itemSize(it) → [w,h]`
+(rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware), `itemWeight(it)` (recursive),
+`itemLabel(it)`, `cloneItem(it)`.
+
+### 3.3 Grids (`js/game/inventory.js`, core)
+`Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
+`makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,
+`findSpace(grid,it) → {x,y,r}|null` (tries rotation), `autoPlace(grid,it) → bool` (merges stacks first),
+`gridItems(grid)`, `cellOwner(grid,x,y)`, `mergeStack(target, src) → leftover`, `splitStack(...)`,
+`countItem(grids, id)`, `takeItems(grids, id, n)`.
+
+### 3.4 Profile (save data, `js/game/profile.js`, core)
+```
+{ v:1, savedAt, credits, xp, level, stash: Grid(10×40),
+  loadout: { primary, secondary, armor, helmet, rig, backpack: item|null, pockets: Grid(4×1), pouch: Grid(2×2) },
+  tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
+  stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
+  settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
+  flags: {} }
+```
+
+### 3.5 Actors (raid, `js/raid/actor.js`, core)
+Fields every module may read:
+```
+id, kind:'player'|'ai', faction:'runner'|'stray'|'warden'|'rival'|'boss', name,
+x, y, r (radius px), vx, vy, face (body/look angle), aim (weapon angle), speed (current px/s),
+hp, maxHp, bleed (0..3 stacks), stamina (0..100), sprinting, sneaking, moving,
+armor, helmet (item instances or null), weapons:[it|null, it|null], wi (active index),
+reload: null | { t, total }, heal: null | { t, total, it }, fireCd, bloom (deg),
+dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each frame),
+hurtT (seconds since last damage), lastAttacker (actor|null), alert (0..1, AI), brain (AI state object)
+```
+Methods (core): `activeWeapon()`, `ammoInMag()`, `canFire()`, `tryFire(raid)`, `startReload(raid)`,
+`swapWeapon()`, `startHeal(raid, it)`, `moveInput(raid, dx, dy, dt, mode)` (mode 'sneak'|'walk'|'sprint'),
+`faceTowards(angle, dt, turnRate)`, `takeHit(raid, hit)`.
+
+### 3.6 Raid (`js/raid/raid.js`, core)
+```
+raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
+  player: Actor, actors: Actor[] (player included), bullets: Bullet[], containers: Container[],
+  ground: GroundItem[], extracts: Extract[], switches: Switch[], noises: Noise[],
+  cond: { fog:'light'|'heavy', label, visRange },
+  stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, picked: [], startValue },
+  state: 'play'|'dead'|'extracted'|'mia', result: null|summary,
+  extracting: null|{ ex, t } }
+Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
+Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
+GroundItem = { id, x, y, it }
+Extract = { id, name, kind:'always'|'chance'|'paid'|'switch', x, y, w, h (world rect), open, cost?, switchId?,
+            openAt? (raid t when a switch-extract becomes usable), closeAt? }
+Switch  = { id, name, x, y, on }
+Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voice'|'impact' }
+```
+Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`,
+`raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.nearestInteractable()`,
+`raid.actorsNear(x,y,r)`.
+
+### 3.7 Map (`js/world/map.js`, core) — ASCII format used by `js/data/map_port.js`
+`export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
+All rows have equal length (width 90–120 tiles, height 64–90 tiles). Coordinates in metadata are TILE
+coordinates. Legend (one char = one tile):
+
+| ch | meaning | move | sight | bullets |
+|---|---|---|---|---|
+| `"` | grass | ✓ | ✓ | ✓ |
+| `,` | asphalt road | ✓ | ✓ | ✓ |
+| `.` | outdoor concrete / pavement | ✓ | ✓ | ✓ |
+| `:` | gravel / dirt | ✓ | ✓ | ✓ |
+| `_` | indoor floor (tiles/wood) | ✓ | ✓ | ✓ |
+| `=` | indoor industrial floor | ✓ | ✓ | ✓ |
+| `+` | doorway (indoor floor) | ✓ | ✓ | ✓ |
+| `#` | concrete wall | ✗ | ✗ | full |
+| `%` | brick wall | ✗ | ✗ | full |
+| `H` | shipping container wall (steel) | ✗ | ✗ | full |
+| `w` | window | ✗ | ✓ | ✓ |
+| `f` | chain-link fence | ✗ | ✓ | ✓ |
+| `~` | deep water | ✗ | ✓ | ✓ |
+| `T` | tree | ✗ | ✗ | full |
+| `v` | vehicle wreck (low cover) | ✗ | ✓ | low |
+| `c` | crates / sandbags (low cover) | ✗ | ✓ | low |
+| `D` | locked vault door (opens with key_vault) | ✗→✓ | ✗→✓ | full→✓ |
+| `K` | container: crate 木箱 | ✗ | ✓ | low |
+| `W` | container: weapon case 武器ケース | ✗ | ✓ | low |
+| `M` | container: medical cabinet 医療棚 | ✗ | ✓ | low |
+| `F` | container: filing cabinet 書類棚 | ✗ | ✓ | low |
+| `X` | container: toolbox 工具箱 | ✗ | ✓ | low |
+| `S` | container: safe 金庫 | ✗ | ✓ | low |
+| `L` | container: locker ロッカー | ✗ | ✓ | low |
+| `B` | container: dead body 遺体 (lootable, walkable) | ✓ | ✓ | ✓ |
+| `P` | player spawn point (floor) | ✓ | ✓ | ✓ |
+
+"low" cover: blocks bullets unless the shooter is within 56px of that tile (shooting over cover you lean on).
+Floor under container/spawn chars = the most common floor among its 4 neighbours.
+
+Zones: `{ id, name (JP), rect:[x,y,w,h], tier:1..3 }` — loot quality and AI placement.
+Extracts: `{ id, name, rect:[x,y,w,h], kind, p? (chance), cost? (paid), switchId?, delay? (s) }`.
+Switches: `{ id, name, x, y }`. aiSpawns: `{ x, y, faction:'stray'|'warden'|'rival', n, zone }`.
+boss: `{ x, y, guards: n }`.
+
+GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes), info(code)`, `blocksMove(tx,ty)`,
+`blocksSight(tx,ty)`, `bulletBlock(tx,ty) → 0|1(low)|2(full)`, `walkable(tx,ty)`, `isIndoor(tx,ty)`,
+`floorAt(x,y)`, `moveCircle(x,y,r,dx,dy) → {x,y}`, `raySight(x0,y0,x1,y1) → bool`,
+`segs: Float32Array [x0,y0,x1,y1,…]` (merged sight-blocking edges), `segsNear(x,y,r,out) → count`,
+`setDoorOpen(tx,ty)`, `zoneAt(tx,ty)`, `randomFloor(rect, rng, indoorOnly?)`,
+`charAt(tx,ty) → legend char ('' outside the map; an opened D reads as '+')`,
+`floorChar(tx,ty) → the floor char drawn under container/spawn chars`, `version` (increments when tiles change).
+
+## 4. Gameplay parameters (initial; tune in js/config.js)
+
+- Raid length 10:00. Extraction stand time 7 s (leaving the zone cancels). At 0:00 the white tide (白潮)
+  rolls in: `raid.tide = { t, dps }`, damage 3 HP/s +1 every 10 s; dying to it ends the raid as 'mia'
+  (`result.killer === 'tide'`). Event `tide` { phase:'start'|'tick', dmg }.
+- Player: HP 100, radius 12. Speeds: sneak 55, walk 115, sprint 185 px/s; sprint drains 22 stamina/s,
+  regen 14/s after 1 s; cannot fire while sprinting. Weight: >25 kg −10% speed, >40 kg −25%.
+- Vision: cone 115° (range 560 light fog, 380 heavy fog), plus 360° peripheral radius 90 px. Enemies
+  are only drawn when inside that area AND in line of sight. Terrain outside stays dimly visible.
+- Hit zones: head 12% (×2.0 dmg, helmet protects), torso 58% (×1.0, vest protects), limbs 30% (×0.7).
+- Penetration chance = clamp(0.5 + (pen − tier·10)·0.05 + (1 − dur/maxDur)·0.25, 0.03, 0.97).
+  Penetrated: dmg ×0.9, armor dur −= dmg·armorDmg·0.5. Blocked: blunt dmg ×0.25, dur −= dmg·armorDmg.
+- Bleeding: 35% chance per unblocked torso/limb hit, +1 stack (max 3), each stack −0.8 HP/s.
+- Noise radii (AI hearing): pistol 700, smg 750, shotgun 900, rifle 1050, dmr 1100; sprint step 260,
+  walk step 140, sneak step 45; container search 110; reload 90; heal 60.
+- Container search: open 0.5 s, then reveal items one at a time, 0.35 s + 0.12 s × cell count each.
+- Death/MIA: lose loadout and carried grids except pouch. Extract: keep all.
+- XP: stray 100, warden 250, rival 350, boss 1200, extraction 400, +1 XP per 100 CR extracted.
+  Levels at 0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000 (Lv1–Lv10).
+- Economy: trader buy price = value × 1.25, sell price = value × 0.55 (armor scaled by durability).
+  New profile: 25,000 CR + starter kit (pistol_hound, 45× a9_fmj, 2× bandage, 1× medkit, bp_sling).
+  Free issue kit (pistol_hound + 30× a9_fmj + bandage) claimable whenever the player owns no weapon.
+
+## 5. Controls (summary — exact behaviour in js/core/input.js)
+
+Touch (landscape and portrait): floating move stick on the left half (small deflection < 0.45 = sneak),
+floating aim stick on the right half (deflection ≥ 0.62 = fire; ring turns red), buttons: reload,
+swap, heal, interact (contextual, large), sprint toggle, inventory, map, pause. Aim assist: gentle
+magnetism toward visible enemies within 9° (setting). Haptics via navigator.vibrate where supported.
+Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap,
+H heal, F/E interact, Tab/I inventory, M map, Esc pause.
+
+## 6. Art direction
+
+Mood: wet harbour district at dusk drowned in pale chemical fog. Palette: deep slate-teal ground
+(#0e1514 → #243430), bone text (#e8e4d8), mist (#9fb3ab), one sharp accent: flare red (#ff4d3a) for
+danger / primary actions. Rust, faded container blues and teals in the world. No neon, no purple gradients,
+no amber-on-black HUD, no emoji icons (draw icons). Fonts: "Big Shoulders Display" (Latin/numbers),
+"Zen Kaku Gothic New" (Japanese UI), "Dela Gothic One" (big Japanese headings).
+Characters are readable top-down figures with outlines: runner = tan/khaki, strays = mismatched
+brown/olive rags, wardens = charcoal with a white armband, rivals = slate blue, boss = charcoal heavy
+armour with a steel face mask.
+
+### 6.1 Icon vocabulary (`def.icon` values; art agent draws each, data agent uses only these)
+`pistol, smg, shotgun, rifle, dmr, ammo_small, ammo_rifle, ammo_shell, vest_soft, vest_plate, vest_heavy,
+helmet_cap, helmet, helmet_heavy, rig, backpack_small, backpack, backpack_large, bandage, medkit, surgkit,
+syringe, watch, ring, lighter, drive, phone, board, battery, vial, ampoule, binoculars, camera, toolkit,
+goldbar, documents, luckycat, bottle, radio, can, bolts, wires, tape, fuelcan, keycard`
+
+## 7. Testing
+
+- `node tools/serve.mjs` serves the project on http://localhost:8765 .
+- `node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"] [--wait=ms] [--actions=...]`
+  takes a Playwright screenshot (pre-installed Chromium; never run `playwright install`).
+- URL params: `?dev=1` dev panel + `window.__fog` debug handle, `?scene=raid` jump straight into a raid
+  with a test loadout, `?seed=N` fixed raid seed, `?scene=hub`.
+- Pure modules get node tests in `tests/*.test.mjs` runnable with `node --test tests/`.
+
+## 8. Leaf module APIs (wave 1)
+
+### js/world/vis.js
+`visibilityPolygon(segs, idx, count, ox, oy, radius, out) → pointCount` — segs: Float32Array
+[x0,y0,x1,y1,…]; idx: Int32Array of segment indices to use; out: Float32Array (x,y pairs) preallocated
+(≥ 4096 floats). Polygon is clipped to the axis-aligned square of half-size `radius` around the origin,
+sorted by angle. `pointInPolygon(px, py, poly, n) → bool`.
+
+### js/world/path.js
+grid = `{ w, h, walkable(tx,ty) }`. `findPath(grid, sx, sy, gx, gy, opts={maxNodes:4000, tile:32}) →
+number[]|null` (flat world-px waypoints, tile centers, start excluded, goal included),
+`smoothPath(grid, pts, radius, tile) → number[]`, `lineWalkable(grid, x0,y0,x1,y1, radius, tile) → bool`,
+`nearestWalkable(grid, tx, ty, maxR) → [tx,ty]|null`.
+
+### js/core/audio.js
+`export const Audio = { init(), unlock(), setVolumes({master,sfx,amb}), setListener(x,y),
+play(name, opts), startAmbient(kind), stopAmbient(), setHeartbeat(0..1), setMuffle(0..1) }`.
+`play` opts: `{ x, y` (world; omit = non-positional) `, vol, rate, wclass, surface, mode, occluded }`.
+Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass|asphalt|concrete|gravel|indoor|metal|water,
+mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, whiz, hurt, death, heal,
+bandage, search, open, pickup, drop, zip, extract_tick, extract_done, extract_open, siren, switch,
+door_unlock, voice_alert, ui_click, ui_buy, ui_sell, ui_error, ui_task, levelup, kia, mia, survive.
+Never throws; silently no-ops without Web Audio.
+
+### js/render/icons.js
+`ICON_KEYS` (the §6.1 vocabulary), `drawIcon(ctx, key, x, y, w, h, opts)`,
+`iconCanvas(def, cellPx=48, dpr=2, rotated=false) → HTMLCanvasElement` (cached),
+`iconURL(def, cellPx=48, dpr=2, rotated=false) → dataURL` (cached). Takes item DEF objects (never imports items.js).
+
+### js/render/sprites.js
+All drawing in world coordinates (caller applies the camera transform).
+`paintTiles(ctx, map, tx0, ty0, tw, th)` paints the static layer for a tile rect (caller has translated
+so world px map 1:1; uses map.charAt/floorChar/w/h/tile), `drawActor(ctx, a, t)`, `drawCorpse(ctx, a, t)`,
+`drawContainer(ctx, c, t, highlight)`, `drawGroundItem(ctx, g, t)`, `drawSwitch(ctx, s, t)`,
+`drawExtract(ctx, ex, t)` (ex.open / ex.active flags), `drawWater(ctx, x0, y0, x1, y1, t, map)` (optional
+animated overlay for visible water tiles).
+
+### js/render/fx.js
+`export const FX = { reset(), update(dt), drawGround(ctx), drawAir(ctx), lights /* [{x,y,r,i,color}] */,
+muzzle(x,y,ang,wclass), tracer(x0,y0,x1,y1,color), impact(x,y,ang,surface), blood(x,y,ang,amount),
+casing(x,y,ang,wclass), decal(kind,x,y,ang,size), splash(x,y), dust(x,y,ang), shake(amount), getShake() → {x,y},
+text(x,y,str,color) }` — fixed-size pools, no allocations per particle in steady state, no shadowBlur/filters.
+
+### js/core/input.js
+`export const Input = { init(rootEl), enable(on), update(dt), state, pressed(action), setButton(action, o),
+setLayout(o), haptic(pattern) }` — see input agent brief; `state = { move:{x,y}, moveMag, aim:{x,y},
+aimActive, aimMag, fire, sprint, sneak, mouse:{x,y,active}, touch }`; actions: reload, interact, swap,
+heal, inventory, map, pause, sprint, sneak.
+
+## 9. Wave 2 module APIs (render, ai, hud, invui, screens) and integration rules
+
+Integration facts (core, already implemented):
+- `index.html` DOM: `#app > section.screen#scr-title | #scr-hub | #scr-raid | #scr-result`, plus `#modal`, `#toasts`,
+  `#err`. `#scr-raid` contains `canvas#game`, `div#hud`, the input layer (`.tc-layer`, added by `Input.init`) and
+  `div#inv-overlay`. z-order inside `#scr-raid`: canvas 0 < `.tc-layer` 5 < `#hud` 10 (pointer-events:none except its
+  own small controls) < `#inv-overlay` 20. `#modal` 100, `#toasts` 90 sit above every screen.
+- CSS files (each owned by one agent; index.html links all): `css/game.css` (core: variables, reset, `.btn`, `.panel`,
+  dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
+  `css/screens.css` (screens). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
+  `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
+- `main.js` owns: boot, the rAF loop, screen switching (`App.show`), raid lifecycle, pause menu, the global action
+  routing (`pause`, `inventory`, `map` from `Input.pressed`), settings application, saving. UI modules never import
+  main.js: they call the `App` facade (`js/core/app.js`): `startRaid, abandonRaid, save, show, toast, confirm, sfx,
+  haptic, resume, resetSave, openSettings, applySettings`.
+- Per frame during a raid main calls, in order: `Input.update(dt)`; action routing; `raid.update(dt', Input)` (1–3
+  substeps, dt' ≤ 1/30); `present(raid, dt)` (audio listener, heartbeat, FX.update); `InvUI.update(raid, dt)` if open;
+  `HUD.update(raid, dt)`; `Render.draw(raid, dt)`.
+- Ground items are piles: `raid.ground = [{ id, x, y, grid, it }]` (`it` = first item, for drawing).
+- `raid.cam = { x, y, zoom, vw, vh }` is written by `Render.draw` every frame (vw/vh in CSS px of the canvas);
+  `raid.screenToWorld(sx, sy)` and the HUD use it. World→screen: `sx = (wx - cam.x) * zoom + vw/2`.
+- Loot: `raid.interact()` opens `raid.looting = { type:'container'|'corpse'|'ground', obj, grid, name }` and emits
+  `loot_open`; main then calls `InvUI.openRaid(raid)`. Closing the inventory calls `raid.closeLoot()`. Container items
+  are hidden until revealed: show only the first `raid.revealedCount(container)` entries of `grid.items` (order is
+  reveal order); the rest are drawn as unknown placeholders with a progress shimmer. Searching continues while the
+  overlay is open; moving away (> 1.7× interact range) auto-closes the loot pane.
+- After any UI change to the player's carried items during a raid call `raid.onInventoryChanged()`; in the hub call
+  `App.save()`.
+- Events the UI may listen to (`on(name, fn)` from `js/core/events.js`): see events.js header; plus `alert`
+  `{ a, level: 'suspicious'|'combat' }` (emitted by ai.js), `loot_open`, `loot_close`, `raid_end`, `search`.
+
+### js/render/render.js (render agent)
+```
+export const Render = {
+  init(canvas), resize(), setQuality(q /* 'low'|'med'|'high' */),
+  begin(raid),          // new raid: build chunked static layers (≤1024² canvases) with sprites.paintTiles; reset camera
+  invalidateStatic(),   // map.version changed (vault door opened) → repaint affected chunks
+  draw(raid, dt),       // whole frame; sets raid.cam first
+  end(),                // free layers (shrink canvases to 1×1)
+  stats: { ms, dpr, fps },
+};
+```
+Camera: follows the player with look-ahead toward the aim (more while aiming/firing), smooth; zoom chosen so the
+short side of the canvas shows ~520 world px (clamp zoom 0.5–1.5); shake from `FX.getShake()`.
+Fog of war: visibility polygon (vis.js, origin = player, radius = `raid.cond.visRange`) cut out of a darkness
+buffer at ½ resolution (¼ on 'low'); outside the polygon the world is dark slate with the static map faintly
+visible (memory); inside the polygon but outside the 115° view cone it is dimmed. Actors are drawn only if
+`a.seenByPlayer` (or the player); corpses/containers/ground piles only inside the polygon (containers also as faint
+outlines once seen). Draw order: static ground layer → FX.drawGround → extracts/switches → piles → containers →
+corpses → bullets (short bright streaks from (px,py) to (x,y)) → actors → FX.drawAir → darkness/fog layer (with
+`FX.lights` punched in additively, drifting fog wisps) → screen-space overlays (aim line/laser to max 160px,
+interaction highlight, AI alert marks '?'/'!' above seen enemies from `a.brain.state`/`a.alert`).
+Performance: DPR by quality (low 1, med ≤1.5, high ≤2) and adaptive downgrade when frame CPU > 12 ms; no
+shadowBlur / ctx.filter / per-frame allocations; integer coordinates for blits.
+
+### js/raid/ai.js (ai agent) — replaces the current stub
+`aiInit(raid, a, info)` (info: `{ role:'patrol'|'guard'|'boss'|'rival'|'reinforce', zone, spawn, leader }`) and
+`aiUpdate(raid, a, dt)`. Uses only the Actor/Raid API (`a.moveInput`, `a.faceTowards`, `a.tryFire`,
+`a.startReload`, `raid.los`, `raid.noises`, `raid.hostile`, `raid.actorsNear`) and path.js. States: patrol →
+suspicious → investigate → combat → search → return. Perception: 90° cone, range from `raid.cond.visRange`
+(×0.85 for strays), detection meter 0.4–2 s (faster near/central, slower in periphery; player sneaking halves it),
+hearing `raid.noises` within their radius → investigate the noise position (not the live player position). Combat:
+≥ 0.5 s reaction before the first shot, spread tightening over ~1 s (`a.accMul` decays toward base), bursts with
+pauses, take cover within 4 tiles (tiles next to `c`/`v`/walls that break LOS to the target), second enemy flanks,
+reload behind cover, strays may flee at low HP, wardens hold positions, boss advances with guards, rivals move
+between loot zones and toward extracts and fight anyone. Group alert within 10 tiles. Emit `alert` events on
+state changes (suspicious/combat) for voice/HUD. Keep `a.brain.state` ('patrol'|'suspicious'|'investigate'|'combat'|
+'search'|'return') and `a.alert` (0..1) up to date. Budget: ≤ 2 A* searches per frame total (queue), LOS checks
+staggered (each AI re-evaluates perception at 8–12 Hz). Must never throw.
+
+### js/ui/hud.js (hud agent)
+```
+export const HUD = {
+  init(rootEl /* #hud */), show(on),
+  begin(raid),               // reset; show the intro card (map, time limit, fog condition, extracts)
+  update(raid, dt),          // per frame; diff-based DOM writes only; drives Input.setButton() for the contextual
+                             // interact label (raid.interactTarget), heal badge (meds carried), reload/heal progress
+  damage(fromAngle, amount), hitMarker(kind /* 'hit'|'armor'|'kill' */), feed(text, kind), toast(msg, kind),
+  toggleMap(raid), mapOpen(), end(),
+};
+```
+Contents: top-left status (HP bar + number, stamina, bleed, overweight, healing), top-center timer + compass strip
+with extract bearings/distances (`raid.extractInfo()`), extract countdown (big, center), sound pings (noises within
+hearing range that the player cannot see, drawn on a ring around the player's screen position, colour by kind),
+damage direction wedges, hit markers, low-HP vignette, bottom-center weapon panel (name, mag/reserve, action
+progress), toast line under the timer, the intro card, and the full-screen map overlay (tiles at 1–3 px per tile
+from `raid.map`, known extracts with status, switches, player position/heading; tap to close). Avoid the touch
+control regions reported by the input agent.
+
+### js/ui/invui.js (invui agent)
+```
+export const InvUI = {
+  init(),                    // builds the raid overlay inside #inv-overlay
+  openRaid(raid), close(), isOpen(), update(raid, dt), refresh(),
+  mountHub(el, opts),        // stash + loadout editor inside a hub tab element; opts { onChange }
+  unmountHub(),
+};
+```
+Grid UI for equipment slots, rig/pockets/backpack/pouch, loot (container/corpse/ground) and the stash. Interactions
+(touch-first): tap = item card (name, type, rarity, value, weight, stats, actions: use/equip/unload/split/drop/sell
+in hub), double-tap = quick move to the best destination, long-press 300 ms (or mouse drag) = drag with a ghost,
+rotate button while dragging, drop-target highlighting (valid green / invalid red). Loot pane buttons: 全部取る
+(take all), 貴重品だけ (take valuables), 整理 (sort). Uses inventory.js (canPlace, place, removeItem, autoPlace,
+mergeStack, splitStack, sortGrid, allowedIn), profile.js (slotAccepts, fixBagKind, sell, sellPrice) and
+icons.js `iconURL(def(it), cellPx, dpr, rotated)`. Cell size 40–48 css px on phones. Must handle 360×640 portrait.
+
+### js/ui/screens.js (screens agent)
+```
+export const Screens = { init(), show(name, arg), refresh(), tick(dt), openSettings() };
+```
+Title (`#scr-title`: FOGLINE / フォグライン logo, procedural fog/harbour backdrop canvas, 'タップして開始',
+cloud save status, 'ALPHA' tag), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
+取引 / 依頼 / 記録 / 設定), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
+(霧浜港湾地区, 14 min, extracts), deploy button (`App.startRaid()`), free kit when the player owns no weapon,
+first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
+from the stash (`sell`). 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: stats. 設定:
+volumes, haptics, aim assist, left-handed controls, control size, graphics quality, FPS display, reset save.

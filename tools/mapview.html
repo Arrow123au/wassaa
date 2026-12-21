@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>FOGLINE map preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #0e1514; color: #e8e4d8; font: 12px/1.35 "Zen Kaku Gothic New", "IPAGothic", "WenQuanYi Zen Hei", sans-serif; }
+  #view { display: inline-flex; gap: 14px; padding: 12px; align-items: flex-start; }
+  canvas { display: block; image-rendering: pixelated; }
+  #side { width: 230px; }
+  h1 { font-size: 16px; margin: 0 0 2px; letter-spacing: .04em; }
+  h2 { font-size: 12px; margin: 12px 0 4px; color: #9fb3ab; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  .sw { width: 14px; height: 14px; border: 1px solid #00000080; flex: none; }
+  code { font-family: ui-monospace, monospace; color: #9fb3ab; }
+  #stats { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 10.5px; color: #c8ccc2; }
+  .err { color: #ff4d3a; }
+</style>
+</head>
+<body>
+<div id="view">
+  <canvas id="c"></canvas>
+  <div id="side"><h1 id="title">…</h1><div id="sub"></div><div id="legend"></div><h2>統計</h2><div id="stats"></div></div>
+</div>
+<script type="module">
+// Standalone preview of an ASCII raid map (map agent tool). Query: ?map=port&s=8&overlay=1&grid=1
+const q = new URLSearchParams(location.search);
+const name = q.get('map') || 'port';
+const S = Math.max(4, Math.min(16, Number(q.get('s')) || 8));
+const overlay = q.get('overlay') !== '0';
+const showGrid = q.get('grid') !== '0';
+
+const COL = {
+  '"': '#2f4a33', ',': '#2a2f32', '.': '#4b5452', ':': '#5b5446', '_': '#6e6250', '=': '#48535a', '+': '#7d6f58',
+  '#': '#b8bcb3', '%': '#9a5844', 'H': '#3d6c80', 'w': '#9fd0e0', 'f': '#8d968f', '~': '#123440', 'T': '#1b3b21',
+  'v': '#6d4a3b', 'c': '#8b7b55', 'D': '#ff4d3a', 'K': '#b4884f', 'W': '#5d7f4f', 'M': '#dfe9e8', 'F': '#8f8f74',
+  'X': '#c4573a', 'S': '#2e3740', 'L': '#6b7d8f', 'B': '#a33a35', 'P': '#e8e4d8',
+};
+const NAMES = {
+  '"': '草地', ',': 'アスファルト', '.': 'コンクリート', ':': '砂利', '_': '屋内床', '=': '工業床', '+': '出入口',
+  '#': 'コンクリ壁', '%': 'レンガ壁', 'H': 'コンテナ', 'w': '窓', 'f': 'フェンス', '~': '水面', 'T': '樹木',
+  'v': '車両残骸', 'c': '木箱/土のう', 'D': '金庫室扉', 'K': '木箱', 'W': '武器ケース', 'M': '医療棚', 'F': '書類棚',
+  'X': '工具箱', 'S': '金庫', 'L': 'ロッカー', 'B': '遺体', 'P': 'スポーン',
+};
+const LOOT = 'KWMFXSL';
+const FLOOR = '",.:_=+';
+const HCOLS = ['#3d6c80', '#8a4a33', '#2f6e68', '#6b3a3a', '#4e6a46', '#58718a', '#9a6a3a'];
+const FCOL = { stray: '#a07a4a', warden: '#e8e4d8', rival: '#6f8fb8' };
+
+try {
+  const mod = await import(`../js/data/map_${name}.js?t=${Date.now()}`);
+  draw(mod.default);
+} catch (e) {
+  document.getElementById('title').textContent = 'load error';
+  document.getElementById('stats').innerHTML = '<span class="err">' + String(e && e.stack || e) + '</span>';
+  window.__mapviewReady = 'error';
+}
+
+function draw(map) {
+  const rows = map.rows, h = rows.length, w = rows[0].length;
+  const M = showGrid ? 18 : 0;
+  const cv = document.getElementById('c');
+  cv.width = w * S + M; cv.height = h * S + M;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#0e1514'; g.fillRect(0, 0, cv.width, cv.height);
+  g.save(); g.translate(M, M);
+  const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? rows[y][x] : '');
+  const floorUnder = (x, y) => {
+    const t = {}; let best = '.', n = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const c = at(x + dx, y + dy); if (c && FLOOR.includes(c)) t[c] = (t[c] || 0) + 1; }
+    for (const k in t) if (t[k] > n) { n = t[k]; best = k; }
+    return best;
+  };
+  // H components → colour per container stack
+  const hcomp = new Int32Array(w * h).fill(-1);
+  let nc = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (rows[y][x] !== 'H' || hcomp[y * w + x] >= 0) continue;
+    const st = [[x, y]]; hcomp[y * w + x] = nc;
+    while (st.length) { const [cx, cy] = st.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy; if (at(nx, ny) === 'H' && hcomp[ny * w + nx] < 0) { hcomp[ny * w + nx] = nc; st.push([nx, ny]); } } }
+    nc++;
+  }
+  // deterministic per-tile noise for texture
+  const noise = (x, y) => { let n = (x * 374761393 + y * 668265263) ^ 0x5bd1e995; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const shade = (hex, k) => { const v = parseInt(hex.slice(1), 16); const f = (c) => Math.max(0, Math.min(255, Math.round(c * k))); return `rgb(${f(v >> 16)},${f((v >> 8) & 255)},${f(v & 255)})`; };
+
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = rows[y][x];
+    const px = x * S, py = y * S;
+    let base = c;
+    if (LOOT.includes(c) || c === 'B' || c === 'P' || c === 'D') base = c === 'D' ? '=' : floorUnder(x, y);
+    if (c === 'T' || c === 'f' || c === 'v' || c === 'c' || c === 'w') base = c === 'w' ? '#' : floorUnder(x, y);
+    let col = COL[base] || '#f0f';
+    if (base === 'H') col = HCOLS[hcomp[y * w + x] % HCOLS.length];
+    g.fillStyle = shade(col, 0.92 + noise(x, y) * 0.16);
+    g.fillRect(px, py, S, S);
+    if (base === '~') { g.fillStyle = '#ffffff10'; if ((x + y) % 5 === 0) g.fillRect(px, py + S / 2, S, 1); }
+    if (base === 'H') { g.fillStyle = '#00000030'; for (let i = 1; i < S; i += 2) g.fillRect(px + i, py, 1, S); }
+    if (c === '#' || c === '%' || c === 'H') {           // wall top edge highlight
+      g.fillStyle = '#00000045';
+      if (!'#%Hw'.includes(at(x, y + 1)) && at(x, y + 1)) g.fillRect(px, py + S - 1, S, 1);
+    }
+    switch (c) {
+      case 'w': g.fillStyle = COL.w; g.fillRect(px + 1, py + S / 2 - 1, S - 2, 2); break;
+      case 'f': g.strokeStyle = COL.f; g.lineWidth = 1; g.beginPath(); g.moveTo(px, py); g.lineTo(px + S, py + S); g.moveTo(px + S, py); g.lineTo(px, py + S); g.stroke(); break;
+      case 'T': g.fillStyle = '#122a16'; g.beginPath(); g.arc(px + S / 2, py + S / 2, S * 0.62, 0, Math.PI * 2); g.fill(); g.fillStyle = '#2d5a31'; g.beginPath(); g.arc(px + S / 2 - 1, py + S / 2 - 1, S * 0.34, 0, Math.PI * 2); g.fill(); break;
+      case 'v': g.fillStyle = COL.v; g.fillRect(px + 0.5, py + 0.5, S - 1, S - 1); g.fillStyle = '#00000040'; g.fillRect(px + 2, py + 2, S - 4, S - 4); break;
+      case 'c': g.fillStyle = COL.c; g.fillRect(px + 1, py + 1, S - 2, S - 2); g.strokeStyle = '#00000060'; g.strokeRect(px + 1.5, py + 1.5, S - 3, S - 3); break;
+      case 'D': g.fillStyle = COL.D; g.fillRect(px, py, S, S); g.fillStyle = '#000'; g.fillRect(px + 2, py + S / 2 - 1, S - 4, 2); break;
+      case 'B': g.fillStyle = COL.B; g.beginPath(); g.ellipse(px + S / 2, py + S / 2, S * 0.45, S * 0.28, 0.6, 0, Math.PI * 2); g.fill(); break;
+      case 'P': g.fillStyle = COL.P; g.beginPath(); g.moveTo(px + S / 2, py); g.lineTo(px + S, py + S); g.lineTo(px, py + S); g.closePath(); g.fill(); break;
+      default:
+        if (LOOT.includes(c)) {
+          g.fillStyle = COL[c]; g.fillRect(px + 0.5, py + 0.5, S - 1, S - 1);
+          g.strokeStyle = '#000'; g.lineWidth = 1; g.strokeRect(px + 0.5, py + 0.5, S - 1, S - 1);
+          if (S >= 8) { g.fillStyle = c === 'M' ? '#222' : '#fff'; g.font = `bold ${S - 2}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c, px + S / 2, py + S / 2 + 0.5); }
+        }
+    }
+  }
+  if (showGrid) {
+    g.fillStyle = '#ffffff14';
+    for (let x = 10; x < w; x += 10) g.fillRect(x * S, 0, 1, h * S);
+    for (let y = 10; y < h; y += 10) g.fillRect(0, y * S, w * S, 1);
+    g.restore(); g.save();
+    g.fillStyle = '#9fb3ab'; g.font = '9px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let x = 0; x < w; x += 10) g.fillText(String(x), M + x * S, M / 2);
+    g.textAlign = 'right';
+    for (let y = 0; y < h; y += 10) g.fillText(String(y), M - 2, M + y * S + 4);
+    g.restore(); g.save(); g.translate(M, M);
+  }
+  const label = (txt, x, y, color, bg = '#0e1514c8', size = 11) => {
+    g.font = `600 ${size}px "Zen Kaku Gothic New", "IPAGothic", sans-serif`;
+    const tw = g.measureText(txt).width;
+    g.fillStyle = bg; g.fillRect(x - 2, y - size + 1, tw + 4, size + 3);
+    g.fillStyle = color; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(txt, x, y + 1);
+  };
+  if (overlay) {
+    for (const z of map.zones || []) {
+      const [x, y, zw, zh] = z.rect;
+      g.setLineDash([5, 4]); g.lineWidth = 1.5;
+      g.strokeStyle = ['#9fb3ab', '#d9b45a', '#ff4d3a'][z.tier - 1] || '#fff';
+      g.strokeRect(x * S + 1, y * S + 1, zw * S - 2, zh * S - 2);
+      g.setLineDash([]);
+      label(`${z.name} T${z.tier}`, x * S + 4, y * S + 14, g.strokeStyle);
+    }
+    for (const e of map.extracts || []) {
+      const [x, y, ew, eh] = e.rect;
+      g.fillStyle = '#3ddc8455'; g.fillRect(x * S, y * S, ew * S, eh * S);
+      g.strokeStyle = '#3ddc84'; g.lineWidth = 2; g.strokeRect(x * S + 1, y * S + 1, ew * S - 2, eh * S - 2);
+      const extra = e.kind === 'chance' ? ` ${Math.round(e.p * 100)}%` : e.kind === 'paid' ? ` ${e.cost}CR` : e.kind === 'switch' ? ` ⇐${e.switchId}` : '';
+      const lx = Math.min(x * S, w * S - 150), ly = y < 4 ? (y + eh) * S + 13 : y * S - 4;
+      label(`脱出: ${e.name} [${e.kind}${extra}]`, lx, ly, '#3ddc84');
+    }
+    for (const s of map.switches || []) {
+      g.fillStyle = '#ffd84a'; g.fillRect(s.x * S - 2, s.y * S - 2, S + 4, S + 4);
+      g.strokeStyle = '#000'; g.strokeRect(s.x * S - 2, s.y * S - 2, S + 4, S + 4);
+      label(s.name, s.x * S + S + 4, s.y * S + S, '#ffd84a');
+    }
+    for (const a of map.aiSpawns || []) {
+      const cx = a.x * S + S / 2, cy = a.y * S + S / 2;
+      g.fillStyle = FCOL[a.faction] || '#f0f'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(cx, cy, S * 0.9, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#000'; g.font = `bold ${S + 1}px monospace`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(a.n), cx, cy + 0.5);
+    }
+    if (map.boss) {
+      const cx = map.boss.x * S + S / 2, cy = map.boss.y * S + S / 2;
+      g.fillStyle = '#ff4d3a'; g.strokeStyle = '#fff'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(cx, cy - S * 1.4); g.lineTo(cx + S * 1.4, cy); g.lineTo(cx, cy + S * 1.4); g.lineTo(cx - S * 1.4, cy); g.closePath(); g.fill(); g.stroke();
+      label(`鉄面 +${map.boss.guards}`, cx + S * 1.6, cy + 4, '#ff4d3a');
+    }
+    (map.playerSpawns || []).forEach((p, i) => {
+      g.strokeStyle = '#e8e4d8'; g.lineWidth = 1.5; g.beginPath(); g.arc(p.x * S + S / 2, p.y * S + S / 2, S * 1.2, 0, Math.PI * 2); g.stroke();
+      label('P' + (i + 1), p.x * S + S * 1.6, p.y * S + S, '#e8e4d8', '#0e1514a0', 10);
+    });
+  }
+  g.restore();
+
+  // side panel
+  document.getElementById('title').textContent = `${map.name} / ${map.nameEn}`;
+  document.getElementById('sub').innerHTML = `<code>${map.id}</code> ${w}×${h} tiles`;
+  const counts = {};
+  for (const r of rows) for (const c of r) counts[c] = (counts[c] || 0) + 1;
+  let lg = '<h2>凡例</h2>';
+  for (const c of Object.keys(COL)) lg += `<div class="row"><span class="sw" style="background:${COL[c]}"></span><code>${c === '"' ? '&quot;' : c}</code> ${NAMES[c]} <code style="margin-left:auto">${counts[c] || 0}</code></div>`;
+  lg += '<h2>マーカー</h2>' + [['#3ddc84', '脱出地点'], ['#ffd84a', 'スイッチ'], [FCOL.stray, 'ストレイ'], [FCOL.warden, 'ウォーデン'], [FCOL.rival, 'ライバル'], ['#ff4d3a', 'ボス 鉄面']]
+    .map(([c, t]) => `<div class="row"><span class="sw" style="background:${c}"></span>${t}</div>`).join('');
+  document.getElementById('legend').innerHTML = lg;
+  const loot = [...LOOT, 'B'].reduce((a, c) => a + (counts[c] || 0), 0);
+  const walk = [...'",.:_=+BP'].reduce((a, c) => a + (counts[c] || 0), 0);
+  const ai = (map.aiSpawns || []).reduce((a, s) => { a[s.faction] = (a[s.faction] || 0) + s.n; return a; }, {});
+  document.getElementById('stats').textContent =
+    `containers ${loot}\n` + [...LOOT, 'B'].map((c) => `${c}:${counts[c] || 0}`).join(' ') +
+    `\nwalkable ${(100 * walk / (w * h)).toFixed(1)}%\nzones ${(map.zones || []).length}  extracts ${(map.extracts || []).length}\n` +
+    `spawns P ${(map.playerSpawns || []).length}\nAI ${JSON.stringify(ai)}`;
+  window.__mapviewReady = true;
+}
+</script>
+</body>
+</html>

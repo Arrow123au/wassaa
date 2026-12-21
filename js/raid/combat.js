@@ -1,0 +1,98 @@
+// Bullet simulation (core): swept segment vs tiles (DDA) and vs actor circles.
+import { COMBAT } from '../config.js';
+import { emit } from '../core/events.js';
+
+/** Segment p0->p1 vs circle: smallest t in [0,1] where the segment enters the circle, or -1. */
+export function segCircle(x0, y0, x1, y1, cx, cy, r) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const fx = x0 - cx, fy = y0 - cy;
+  const a = dx * dx + dy * dy;
+  if (a < 1e-9) return fx * fx + fy * fy <= r * r ? 0 : -1;
+  const b = 2 * (fx * dx + fy * dy);
+  const c = fx * fx + fy * fy - r * r;
+  if (c <= 0) return 0; // starts inside
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return -1;
+  const s = Math.sqrt(disc);
+  const t = (-b - s) / (2 * a);
+  return t >= 0 && t <= 1 ? t : -1;
+}
+
+/** Distance from point to segment (for near-miss detection). */
+function segDist2(x0, y0, x1, y1, px, py) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const l = dx * dx + dy * dy;
+  let t = l > 0 ? ((px - x0) * dx + (py - y0) * dy) / l : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = x0 + dx * t - px, ey = y0 + dy * t - py;
+  return ex * ex + ey * ey;
+}
+
+const SURF = { '#': 'wall', '%': 'wall', H: 'metal', T: 'wood', D: 'metal', v: 'metal', c: 'wall',
+  K: 'wood', W: 'metal', M: 'metal', F: 'metal', X: 'metal', S: 'metal', L: 'metal' };
+
+export function updateBullets(raid, dt) {
+  const map = raid.map;
+  const list = raid.bullets;
+  const player = raid.player;
+  const whiz2 = COMBAT.whizRadius * COMBAT.whizRadius;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const b = list[i];
+    b.px = b.x; b.py = b.y;
+    const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+    b.life -= dt;
+    // walls / cover
+    const hit = map.rayBullet(b.x, b.y, nx, ny, b.ox, b.oy);
+    const wallHit = hit.hit;
+    const tWall = wallHit ? hit.t : 1;
+    const hx = hit.x, hy = hit.y, htx = hit.tx, hty = hit.ty, hnx = hit.nx, hny = hit.ny, hblock = hit.block;
+    // actors
+    let best = null, bestT = tWall;
+    const acts = raid.actors;
+    for (let k = 0; k < acts.length; k++) {
+      const a = acts[k];
+      if (a.dead || a === b.owner) continue;
+      // cheap reject
+      const mx = (b.x + nx) * 0.5 - a.x, my = (b.y + ny) * 0.5 - a.y;
+      const reach = a.r + Math.abs(nx - b.x) + Math.abs(ny - b.y);
+      if (mx * mx + my * my > reach * reach) continue;
+      const t = segCircle(b.x, b.y, nx, ny, a.x, a.y, a.r);
+      if (t >= 0 && t < bestT) { bestT = t; best = a; }
+    }
+    if (best) {
+      const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
+      const ang = Math.atan2(b.vy, b.vx);
+      if (b.owner === player) raid.stats.hits++;
+      const res = best.takeHit(raid, { dmg: b.dmg, pen: b.pen, armorDmg: b.armorDmg, from: b.owner, ang, x: ix, y: iy });
+      if (res && b.owner === player) raid.stats.dmgDealt += res.dmg;
+      if (res && best === player) raid.stats.dmgTaken += res.dmg;
+      list.splice(i, 1);
+      continue;
+    }
+    // near miss on the player
+    if (!b.whizzed && player && !player.dead && b.owner !== player) {
+      if (segDist2(b.x, b.y, nx, ny, player.x, player.y) < whiz2) {
+        b.whizzed = true;
+        raid.suppress = Math.min(1, (raid.suppress || 0) + 0.25);
+        emit('whiz', { x: (b.x + nx) * 0.5, y: (b.y + ny) * 0.5 });
+      }
+    }
+    if (wallHit) {
+      const ch = map.charAt(htx, hty);
+      const surface = SURF[ch] || 'wall';
+      emit('impact', { x: hx, y: hy, ang: Math.atan2(b.vy, b.vx), nx: hnx, ny: hny, surface, block: hblock, b });
+      // audible impact near where it lands (helps AI locate incoming fire a bit)
+      raid.emitNoise(hx, hy, 160, 'impact', b.owner);
+      list.splice(i, 1);
+      continue;
+    }
+    b.x = nx; b.y = ny;
+    b.travel += Math.hypot(nx - b.px, ny - b.py);
+    if (b.life <= 0 || b.travel >= b.range) {
+      // spent bullet: water splash if it lands in water
+      const tx = Math.floor(b.x / 32), ty = Math.floor(b.y / 32);
+      if (map.isWater(tx, ty)) emit('impact', { x: b.x, y: b.y, ang: Math.atan2(b.vy, b.vx), nx: 0, ny: 0, surface: 'water', block: 0, b });
+      list.splice(i, 1);
+    }
+  }
+}
