@@ -128,6 +128,13 @@ function itemEl() {
   return el;
 }
 
+/** The name in a grid cell. Ammo leaves out its caliber: the drawing shows it, and a small cell would cut 762AP to 762. */
+function cellLabel(d, hasIcon, wCells) {
+  if (hasIcon && d.type !== 'ammo' && wCells < 2) return '';
+  const name = d.short || d.name || '?';
+  return hasIcon && d.type === 'ammo' ? name.replace(/^\d+/, '') : name;
+}
+
 /** Write an item's look into a (reused) element; only touches what changed. */
 function paintItem(el, it, s, wCells, extra) {
   const d = def(it);
@@ -140,7 +147,7 @@ function paintItem(el, it, s, wCells, extra) {
     if (src) { el._img.src = src; el._img.hidden = false; } else { el._img.removeAttribute('src'); el._img.hidden = true; }
     el._hasIcon = !!src;
   }
-  const lab = !el._hasIcon || d.type === 'ammo' || wCells >= 2 ? (d.short || d.name || '?') : '';
+  const lab = cellLabel(d, el._hasIcon, wCells);
   if (el._lt !== lab) { el._lt = lab; el._lab.textContent = lab; }
   const b = itemBadge(it);
   if (el._bt !== b) { el._bt = b; el._b.textContent = b; }
@@ -1894,7 +1901,7 @@ function paintGhost() {
   ghost.style.height = d.H + 'px';
   const src = iconSrc(dd, d.rot, s.iconCell);
   if (src) { ghost._img.src = src; ghost._img.hidden = false; } else { ghost._img.removeAttribute('src'); ghost._img.hidden = true; }
-  ghost._lab.textContent = !src || dd.type === 'ammo' || w >= 2 ? (dd.short || dd.name || '') : '';
+  ghost._lab.textContent = cellLabel(dd, !!src, w);
   ghost._b.textContent = itemBadge(d.it);
   ghost.className = 'inv-ghost ii r' + rarOf(dd) + (src ? '' : ' noic') + ' on';
   if (d.type === 'mouse') {
