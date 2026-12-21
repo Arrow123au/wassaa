@@ -129,7 +129,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   loadout: { primary, secondary, armor, helmet, rig, backpack: item|null, pockets: Grid(4×1), pouch: Grid(2×2) },
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
-  settings: { vol, sfx, amb, haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
+  settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
   flags: { map: 'port'|'refinery'|'shipyard', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
@@ -317,18 +317,28 @@ setHeartbeat(0..1), setMuffle(0..1) }`.
 Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass|asphalt|concrete|gravel|indoor|metal|water,
 mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, whiz, hurt, death, heal,
 bandage, search, open, pickup, drop, zip, extract_tick, extract_done, extract_open, siren, switch,
-door_unlock, voice_alert, signal, signal_lock, ui_click, ui_buy, ui_sell, ui_error, ui_task, levelup, kia, mia, survive.
-Never throws; silently no-ops without Web Audio.
+door_unlock, voice_alert, signal, signal_lock, supply (the supply case lands and its flare catches, §14), ui_click, ui_buy,
+ui_sell, ui_error, ui_task, levelup, kia, mia, survive. Every sound effect is synthesised; only two pieces of music are files.
+Never throws; silently no-ops without Web Audio. `Audio.info()` → `{ state, ambient, volumes, music, tune, … }`: `music` is
+true while a tune is sounding (also when its volume is 0), `tune` is its id. `node tools/audiocheck.mjs` renders every sound
+and tune offline and checks peaks, levels and gaps.
 
-### js/core/score.js
-`createScore(ctx, out, start)` returns `{ schedule(now, until, muted), stop() }`. The title and hub share
-one 24-bar, 72 BPM loop of 十三番船の灯. The opening three notes and two answers echo the story at 02:17.
-Web Audio uses the engine's existing lookahead timer and a dedicated master-fed music bus.
-The first gesture unlocks playback. Delayed ticks skip missed notes. The player can mute music without
-changing effects or wind via `profile.settings.music` (0–1, default 0.6, squared gain).
-Starting a raid fades the score in 180 ms and stops the sources after 200 ms. There is no music during
-combat or debrief. Returning to the hub restarts the piece. `Audio.info().music` reports whether the
-scheduler is attached, including while muted. Audio synthesis requires no downloads.
+### js/core/music.js, js/core/score.js
+Music plays in the safehouse (title and hub) and on the result screen. A raid has none: the player listens for footsteps.
+`main.js` `show()` calls `startMusic('hub')`, `stopMusic()` + `prepareMusic()` (downloads the debrief music during the raid)
+and `startMusic('result')`. `startAmbient('port')` also stops any music.
+
+`TUNES`: `lantern` 十三番船の灯 (synthesised by score.js, the default), `lowtide` 引き潮 (`assets/bgm_hub.mp3`) and `debrief`
+(`assets/bgm_result.mp3`). `gain` levels all three to about −23 LUFS. The recordings fade in and out, so each pass starts
+`join` seconds before the previous one ends. 設定 offers `HUB_TUNES` as 拠点の曲 (`profile.settings.tune`, default `lantern`)
+and one slider 音楽 (`profile.settings.music`, 0–1, default 0.6, squared gain) on its own bus. The debrief waits for the
+survive / KIA / MIA sound. A recording that cannot be loaded falls back to the synthesised tune in the hub and to silence on
+the result screen. Decoded audio is dropped when the music stops (a minute is 20 MB); the compressed file stays in memory.
+
+A player is `{ schedule(now, until, muted), stop() }`, driven by the engine's lookahead timer: `createPlayer(ctx, out, id,
+buffer, start, fadeIn)` plays a decoded recording, or the synthesised tune when `buffer` is null.
+`createScore(ctx, out, start)` is that tune: one 24-bar, 72 BPM loop (80 s) whose opening three notes and two answers echo
+the story at 02:17. Delayed ticks skip missed notes. Leaving the hub fades it in 180 ms and stops its sources after 200 ms.
 
 ### js/render/icons.js
 `ICON_KEYS` (the §6.1 vocabulary), `drawIcon(ctx, key, x, y, w, h, opts)`,
@@ -546,8 +556,8 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; safe `
 | Module | Lv | CR | Items (stash) | Player Lv | Effect |
 |---|---|---|---|---|---|
 | 作業台 bench | 1 | 15,000 | ボルトとナット×2 | 1 | recipes: 9mm FMJ×30, ガーゼ包帯×2 |
-| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 救急キット |
-| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 外科キット |
+| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 圧迫止血帯, 救急キット |
+| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 7.62 AP×15, 外科キット, 対霧吸入器 |
 | 漂着網 net | 1 | 10,000 | 銅線の束×2 | 1 | 1 catch per raid of 2+ min, junk-heavy table `shore`, tray 3 |
 | | 2 | 40,000 | 燃料缶×1, ダクトテープ×2 | 3 | table `tide` (adds cheap valuables), tray 4 |
 | | 3 | 100,000 | 大容量バッテリー×1, 携帯無線機×1 | 5 | 2 catches, tray 6 |
@@ -558,12 +568,14 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; safe `
 | | 2 | 180,000 | 金の指輪×2, データドライブ×1 | 5 | 3×3 |
 | | 3 | 360,000 | 金の延べ棒×1, 白潮サンプル×1 | 7 | 4×3 |
 
-Level 1 of every module costs 10–40k CR (2–4 ordinary raids); the full set is 1,140,000 CR plus the items.
+Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,140,000 CR plus the items.
 
 Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
 1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
-バックショット×20; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット; 3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30;
-3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20; 3 `r_surgkit` 救急キット+テープ×2+2,400 → 外科キット.
+バックショット×20; 2 `r_hemostat` 包帯+テープ+300 → 圧迫止血帯; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット;
+3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30; 3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20;
+3 `r_a762ap` バルブ×2+銅線×2+850 → 7.62 AP×15; 3 `r_surgkit` 救急キット+テープ×2+2,400 → 外科キット;
+3 `r_antidote` 救急キット+防毒フィルター×2+1,400 → 対霧吸入器.
 
 **Functions** (`js/game/hideout.js`; all results `{ ok, code, msg }` with a Japanese `msg`):
 - `defaultHideout()`, `ensureHideout(p)`, `moduleLevel(p, id)`, `levelData(id, lv)`.
