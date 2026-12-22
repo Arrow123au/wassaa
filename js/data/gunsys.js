@@ -57,7 +57,7 @@ export const PART_SLOTS = {
 export const FAMILIES = {
   hnd: { name: 'ハウンド系',     cls: 'pistol',  no: ['stk'] },
   kwz: { name: 'カワズ系',       cls: 'pistol',  no: ['stk', 'brl'] },
-  rvl: { name: '回転式',         cls: 'pistol',  no: ['stk', 'mag'] },
+  rvl: { name: '回転式',         cls: 'pistol',  no: ['stk', 'mag', 'brl'] },
   gul: { name: 'カモメ系',       cls: 'pistol',  no: ['stk'] },
   wsp: { name: 'ワスプ系',       cls: 'smg',     stk: 'E' },
   trn: { name: 'ウミツバメ系',   cls: 'smg',     stk: 'E', no: ['mz'] },

@@ -9,10 +9,13 @@ import { ammoFor } from '../js/data/loot.js';
 import { newProfile, emptyLoadout, levelFor, offersFor, quickResupply, deployNotes, sellPrice, giveItems } from '../js/game/profile.js';
 import { makeGrid, place, autoPlace, allItems, countItem, usedCells } from '../js/game/inventory.js';
 import { newItem, def, itemSize, issuedRounds } from '../js/game/itemutil.js';
+import { traderBase } from '../js/game/shop.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const BASICS = ['a9_fmj', 'a556_fmj', 'a762_fmj', 'a12_buck', 'bandage', 'medkit'];
 const PACK = Object.fromEntries(offersFor(newProfile()).filter((o) => BASICS.includes(o.id)).map((o) => [o.id, { n: o.n, price: o.price }]));
+// BETA 0.8: guns in twelve more calibers; the standard rounds for them are what Yoichi always has. His price follows his trust.
+const yoichi = (p) => Object.fromEntries(traderBase(p, 'yoichi').filter((o) => !PACK[o.id] && o.def.type === 'ammo').map((o) => [o.id, { n: o.n, price: o.price }]));
 const NO_SPACE = '手持ちに空きがない', NO_CREDITS = 'クレジットが足りない', STOCKED = '弾薬と医薬品はすでに十分だ', NOTHING = '補充できる物がない';
 
 /** A runner with nothing but the given loadout, stash items and credits. */
@@ -100,7 +103,7 @@ test('free-issue goods stay free issue on the way from the stash into bags and m
   assert.deepEqual(carried.filter((it) => it.id === 'a9_fmj').map((it) => [it.n, !!it.issued]), [[20, true], [10, false]], 'free-issue rounds first, never piled up with ordinary ones');
   assert.equal(worth(), before, 'nothing became sellable');
   // the gun is not free issue, its ten free rounds still earn nothing
-  assert.equal(sellPrice(p.loadout.secondary), Math.round((2500 + 5 * 22) * 0.55));
+  assert.equal(sellPrice(p.loadout.secondary), Math.round((2500 + 5 * 22) * 0.5));   // BETA 0.8: Yoichi pays 50 % for guns
 });
 
 test('the safe pouch counts as carried and nothing is put into it', () => {
@@ -306,11 +309,12 @@ test('600 random profiles: the books balance, a dry run tells the truth, one pre
     // units: everything is still there; what is new are whole packs of standard goods, paid at the offer price
     const after = census(p);
     let cost = 0, units = 0;
+    const packs = { ...yoichi(p), ...PACK };
     for (const k of new Set([...Object.keys(books), ...Object.keys(after)])) {
       const n = (after[k] || 0) - (books[k] || 0);
       if (!n) continue;
-      assert.ok(BASICS.includes(k) && n > 0 && n % PACK[k].n === 0, where + ': ' + k + ' ' + n);
-      cost += n / PACK[k].n * PACK[k].price; units += n;
+      assert.ok(packs[k] && n > 0 && n % packs[k].n === 0, where + ': ' + k + ' ' + n);
+      cost += n / packs[k].n * packs[k].price; units += n;
     }
     assert.deepEqual([r.cost, r.bought, before.credits - p.credits], [cost, units, cost], where + ': credits');
     assert.ok(p.credits >= 0, where);

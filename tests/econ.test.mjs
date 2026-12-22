@@ -85,7 +85,7 @@ test('[13] free kit puts spare rounds and the bandage in the pockets; soft deplo
   assert.equal(countItem([p.loadout.pockets], 'a9_fmj'), 30);
   assert.equal(countItem([p.loadout.pockets], 'bandage'), 1);
   assert.equal(deployWarning(p), '');
-  assert.deepEqual(deployNotes(p), []);
+  assert.deepEqual(deployNotes(p), ['大出血を止める物がない'], 'BETA 0.8: a bandage stops light bleeding only');
   p.loadout.pockets.items = [];
   assert.equal(deployWarning(p), '', 'soft cases never block deploy');
   assert.deepEqual(deployNotes(p), ['予備弾がない', '医薬品を持っていない']);
@@ -93,18 +93,27 @@ test('[13] free kit puts spare rounds and the bandage in the pockets; soft deplo
   assert.equal(deployWarning(p), '弾薬を持っていない');
   // every gun is looked at on its own: the pistol's rounds do not make up for an empty rifle
   p.loadout.pockets.items = [];
-  for (const it of [newItem('a9_fmj', { n: 30 }), newItem('bandage')]) autoPlace(p.loadout.pockets, it);
+  for (const it of [newItem('a9_fmj', { n: 30 }), newItem('hemostat')]) autoPlace(p.loadout.pockets, it);
   p.loadout.primary = newItem('ar_kestrel');
   const name = def('ar_kestrel').short;
   assert.deepEqual([deployWarning(p), deployNotes(p)], ['', [name + 'の弾がない']]);
   p.loadout.primary.ld = { a: 'a556_fmj', n: 12 };
   assert.deepEqual(deployNotes(p), [name + 'の予備弾がない']);
+  // BETA 0.8: wounds stay after a raid, and the deploy tab says so
+  autoPlace(p.loadout.pockets, newItem('a556_fmj', { n: 30 }));
+  const at = Date.now();
+  p.body = { hp: { head: 1, chest: 0.4, belly: 1, armL: 1, armR: 1, legL: 0, legR: 1 }, frac: [], w: 20, e: 90, fr: 0, at };
+  assert.deepEqual([deployWarning(p), deployNotes(p)], ['', ['重傷のまま', '喉が渇いている']]);
+  p.body = { hp: { legL: 0.8 }, frac: ['legL'], w: 90, e: 30, fr: 0, at };
+  assert.deepEqual(deployNotes(p), ['骨折したまま', '腹が減っている']);
+  p.body = null;
+  assert.deepEqual(deployNotes(p), []);
 });
 
 test('loot on the player: found by the deploy notes, moved to the stash in one go, nothing lost on the way', () => {
   const p = newProfile(), lo = p.loadout;
   lo.backpack = newItem('bp_day'); lo.rig = newItem('rig_chest');
-  const kit = [newItem('a9_fmj', { n: 40 }), newItem('bandage'), newItem('key_vault')], loot = [newItem('a556_fmj', { n: 50 }), newItem('v_gauge'), newItem('helm_combat')];
+  const kit = [newItem('a9_fmj', { n: 40 }), newItem('hemostat'), newItem('key_vault'), newItem('th_frag_tin'), newItem('food_saba')], loot = [newItem('a556_fmj', { n: 50 }), newItem('v_gauge'), newItem('helm_combat')];
   lo.pockets.items = []; p.stash.items = [];
   autoPlace(p.stash, newItem('a556_fmj', { n: 20 }));
   for (const it of [...kit, ...loot]) assert.ok(autoPlace(lo.backpack.g, it), it.id);

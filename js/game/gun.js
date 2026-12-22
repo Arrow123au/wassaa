@@ -2,6 +2,7 @@
 // js/data/gunsys.js, the parts in js/data/cat/parts_*.js. Combat, AI and the item card ask gunDef(it) instead of def(it).
 import { def, newItem, magOf, WEAR_MAX } from './itemutil.js';
 import { PART_SLOTS, socketsOf } from '../data/gunsys.js';
+import { autoPlaceAny, place, removeItem } from './inventory.js';
 
 const cache = new Map();
 const MAX = 400;
@@ -75,6 +76,60 @@ export function detach(it, slot) {
 
 /** Rounds above what the magazine holds now (after a smaller one was fitted): the caller unloads them. */
 export function overfull(it) { return Math.max(0, ((it.ld && it.ld.n) || 0) - magOf(it)); }
+
+/** Parts that are changed by hand, also in the middle of a raid; barrel, grip, stock and insides need the quiet of the hub. */
+export const FIELD_SLOTS = ['mz', 'st', 'tac', 'mag'];
+const inRaid = (o) => !!(o && o.raid);
+const HOME_ONLY = 'この部品は拠点でしか替えられない', NO_ROOM = '外した物を入れる空きがない';
+
+/** Rounds the magazine no longer holds, taken out of the gun as stacks (free-issue ones apart). */
+function spill(it) {
+  const out = [], ld = it.ld, over = overfull(it);
+  if (!over) return out;
+  const size = def(ld.a).stack || 1, ownRounds = ld.i === undefined ? (it.issued ? 0 : ld.n) : Math.max(0, ld.n - ld.i);
+  const put = (n, issued) => { for (; n > 0; n -= size) out.push(newItem(ld.a, { n: Math.min(size, n), issued })); };
+  const paid = Math.min(over, ownRounds);
+  put(paid, false); put(over - paid, true);
+  ld.n -= over;
+  if (ld.i !== undefined) ld.i = Math.min(ld.i, ld.n);
+  return out;
+}
+
+/** All or nothing: `change` works on the gun and returns what comes off; that goes into the grids, or everything is as before. */
+function rework(it, grids, change) {
+  const p = it.p ? { ...it.p } : null, ld = it.ld ? { ...it.ld } : null;
+  const was = grids.map((g) => [g, g.items.slice(), g.items.map((e) => e.it.n)]);
+  for (const x of [change(), ...spill(it)]) {
+    if (!x || autoPlaceAny(grids, x)) continue;
+    for (const [g, items, n] of was) { g.items = items; items.forEach((e, i) => { if (n[i] !== undefined) e.it.n = n[i]; }); }
+    if (p) it.p = p; else delete it.p;
+    if (ld) it.ld = ld;
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Put a part that lies in the grid `from` on a gun. What sat there, and rounds a smaller magazine does not hold, go into `from`
+ * and then the other `grids`; without room nothing happens at all. o.raid: only FIELD_SLOTS. Returns { ok, msg }.
+ */
+export function fitPart(it, part, from, grids, o) {
+  const d = def(part);
+  if (!partFits(it, part)) return { ok: false, msg: 'この銃には付かない' };
+  if (inRaid(o) && !FIELD_SLOTS.includes(d.slot)) return { ok: false, msg: HOME_ONLY };
+  const e = removeItem(from, part);
+  if (!e) return { ok: false, msg: '' };
+  if (rework(it, [from, ...grids.filter((g) => g && g !== from)], () => attach(it, part))) return { ok: true, msg: d.name + 'を取り付けた' };
+  place(from, part, e.x, e.y);
+  return { ok: false, msg: NO_ROOM };
+}
+/** Take the part of a slot off into the first of the grids with room. Returns { ok, msg }. */
+export function stripPart(it, slot, grids, o) {
+  const id = it.p && it.p[slot];
+  if (!id) return { ok: false, msg: '' };
+  if (inRaid(o) && !FIELD_SLOTS.includes(slot)) return { ok: false, msg: HOME_ONLY };
+  return rework(it, grids.filter(Boolean), () => detach(it, slot)) ? { ok: true, msg: def(id).name + 'を外した' } : { ok: false, msg: NO_ROOM };
+}
 
 /** Chance of a stoppage per shot: hardly any with a good gun, one in thirty with a worn-out one. */
 export function jamChance(it, ammo) {

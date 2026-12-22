@@ -90,12 +90,15 @@ function drawn(p, id) {
  * for what he always has), max, find }]. Minato's own list (profile.offersFor) is added by the caller, see profile.shopOffers.
  */
 export function traderStock(p, id) {
-  const T = TRADERS[id], sold = shopState(p).sold, lv = trustLevel(p, id);
-  const base = T.base.map((o) => ({ ...o, key: 'b:' + o.id, max: Infinity }));
-  return [...base, ...drawn(p, id)].map((o) => {
-    const d = def(o.id);
-    return { trader: id, ...o, def: d, price: priceAt(p, id, o.id, o.n, o.find ? 1.35 : 1), locked: (o.lv || 1) > lv, left: o.max === Infinity ? Infinity : Math.max(0, o.max - (sold[id + '/' + o.key] || 0)) };
-  });
+  const sold = shopState(p).sold, lv = trustLevel(p, id);
+  return [...traderBase(p, id), ...drawn(p, id).map((o) => ({
+    trader: id, ...o, def: def(o.id), price: priceAt(p, id, o.id, o.n, o.find ? 1.35 : 1), locked: (o.lv || 1) > lv, left: Math.max(0, o.max - (sold[id + '/' + o.key] || 0)),
+  }))];
+}
+/** What a trader always has. Reads only: no stock is drawn up for it (quickResupply tries things out on every redraw). */
+export function traderBase(p, id) {
+  const lv = trustLevel(p, id);
+  return TRADERS[id].base.map((o) => ({ trader: id, ...o, key: 'b:' + o.id, max: Infinity, def: def(o.id), price: priceAt(p, id, o.id, o.n), locked: (o.lv || 1) > lv, left: Infinity }));
 }
 /** A pack left the shelf. */
 export function noteSold(p, offer, packs = 1) {

@@ -81,7 +81,7 @@ export const BROKER = {
     // meds
     { id: 'bandage', minLevel: 1 },
     { id: 'medkit', minLevel: 1 },
-    { id: 'hemostat', minLevel: 3 },
+    { id: 'hemostat', minLevel: 1 },     // the only thing against heavy bleeding, which comes from the first raid on
     { id: 'surgkit', minLevel: 3 },
     { id: 'adrenaline', minLevel: 5 },
     { id: 'antidote', minLevel: 5 },

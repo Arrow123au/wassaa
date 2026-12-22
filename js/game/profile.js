@@ -9,8 +9,8 @@ import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
-import { addTrust, mendShop, noteSold, shopState, traderStock, trustLevel } from './shop.js';
-import { bodyAfterRaid, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
+import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
+import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES } from '../data/items.js';
 
@@ -62,7 +62,7 @@ export function newProfile() {
   fixBagKind('backpack', p.loadout.backpack);
   giveItems(p.loadout.pockets, 'a9_fmj', 45);
   giveItems(p.loadout.pockets, 'bandage', 2);
-  if (p.loadout.backpack && p.loadout.backpack.g) giveItems(p.loadout.backpack.g, 'medkit', 1);
+  if (p.loadout.backpack && p.loadout.backpack.g) for (const id of ['medkit', 'hemostat']) giveItems(p.loadout.backpack.g, id, 1);
   // stash extras
   giveItems(p.stash, 'a9_fmj', 30);
   giveItems(p.stash, 'helm_cap', 1);
@@ -654,7 +654,7 @@ export function deployWarning(p) {
   return '';
 }
 
-/** Soft, non-blocking deploy notes (shown on the deploy tab only): a gun without rounds or spares, no meds, loot still on you. */
+/** Soft, non-blocking deploy notes (shown on the deploy tab only): a gun without rounds or spares, no meds, open wounds, loot still on you. */
 export function deployNotes(p) {
   const lo = p.loadout;
   const ws = [lo.primary, lo.secondary].filter(Boolean);
@@ -667,22 +667,28 @@ export function deployNotes(p) {
   for (const w of dry) out.push(name(w) + 'の弾がない');
   if (last.length) out.push(last.length === ws.length ? '予備弾がない' : name(last[0]) + 'の予備弾がない');
   if (!carried.some((it) => def(it).type === 'med')) out.push('医薬品を持っていない');
+  else if (!carried.some((it) => def(it).use && def(it).use.bl === 2)) out.push('大出血を止める物がない');
+  const body = bodyReport(p);
+  if (body.worst === 'bad') out.push(body.parts.some((q) => q.frac) ? '骨折したまま' : '重傷のまま');
+  if (body.w < 35) out.push('喉が渇いている');
+  if (body.e < 35) out.push('腹が減っている');
   if (packedLoot(p).some((e) => e.grid !== lo.pouch)) out.push('戦利品を持ったまま');
   return out;
 }
 
 /**
- * Loot that came home on the player: everything in the pockets, rig, bag and pouch except rounds for an equipped gun,
- * medicine and keys.
+ * Loot that came home on the player: everything in the pockets, rig, bag and pouch except rounds for an equipped gun and
+ * what is taken along on purpose: medicine, food, keys, tools and things to throw.
  * @returns {{ grid: object, it: object }[]}
  */
+const KIT = new Set(['med', 'food', 'key', 'tool', 'throw']);
 export function packedLoot(p) {
   const lo = p.loadout, out = [];
   const cal = [lo.primary, lo.secondary].filter(Boolean).map((w) => def(w).caliber);
   for (const grid of [lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch]) {
     for (const { it } of grid?.items || []) {
       const d = def(it);
-      if (d.type !== 'med' && d.type !== 'key' && !(d.type === 'ammo' && cal.includes(d.caliber))) out.push({ grid, it });
+      if (!KIT.has(d.type) && !(d.type === 'ammo' && cal.includes(d.caliber))) out.push({ grid, it });
     }
   }
   return out;
@@ -709,8 +715,8 @@ function stockOf(grid, id) {
 const RESUPPLY_NO = { space: '手持ちに空きがない', credits: 'クレジットが足りない' };
 
 /**
- * 「補充」 on the deploy tab: one tap fills the equipped guns' magazines, two spare magazines per caliber, a bleed stopper
- * and a healing kit. What the player owns goes first, then Minato's standard packs. What keeps it free of regrets:
+ * 「補充」 on the deploy tab: one tap fills the equipped guns' magazines, two spare magazines per caliber, a bleed stopper (one
+ * that is good for heavy bleeding, else bandages) and a healing kit. What the player owns goes first, then Minato's standard packs. What keeps it free of regrets:
  * - Premium rounds (AP, slugs) are used when the player owns them and never bought. A magazine started with them that
  *   nothing owned can finish stays as it is and is not "needed".
  * - The instances themselves move, so free-issue goods stay free issue. A pack is bought only when every round of it has
@@ -730,7 +736,7 @@ export function quickResupply(p, dryRun = false) {
   const carried = [...bags, lo.pouch].filter(Boolean);
   const guns = [lo.primary, lo.secondary].filter((w) => w && magOf(w) > 0 && ammoFor(def(w).caliber));
   const cals = [...new Set(guns.map((w) => def(w).caliber))];
-  const offers = [...offersFor(p), ...traderStock(p, 'yoichi').filter((o) => o.left === Infinity)].filter((o) => !o.locked);
+  const offers = [...offersFor(p), ...traderBase(p, 'yoichi')].filter((o) => !o.locked);
   const offer = (id) => offers.find((o) => o.id === id);
   const got = {};               // ammo / med: what was supplied; stash: some of it from there
   let blocked = '', none = false;
@@ -828,7 +834,8 @@ export function quickResupply(p, dryRun = false) {
     for (const buying of [false, true]) {
       for (const w of guns) fillMagazine(w, buying);
       for (const cal of cals) fillSpares(cal, buying);
-      fillMed((u) => u.stopBleed, [['hemostat', 1], ['bandage', 2]], 'bandage', 2, buying);
+      fillMed((u) => u.bl === 2, [['hemostat', 1], ['surgkit', 1]], 'hemostat', 1, buying);      // heavy bleeding
+      fillMed((u) => u.stopBleed, [['bandage', 2]], 'bandage', 2, buying);                         // when that was not to be had
       fillMed((u) => u.heal >= 30, [['medkit', 1], ['surgkit', 1]], 'medkit', 1, buying);
     }
   }

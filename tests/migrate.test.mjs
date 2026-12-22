@@ -4,6 +4,8 @@ import assert from 'node:assert';
 import { Raid } from '../js/raid/raid.js';
 import { RECORDINGS, archived } from '../js/data/signals.js';
 import { ALL_TASKS } from '../js/data/tasks.js';
+import { TRADER_TASKS } from '../js/data/jobs.js';
+import { inDex } from '../js/game/dex.js';
 import { ECON } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
 import { allItems, autoPlace, countItem } from '../js/game/inventory.js';
@@ -50,16 +52,27 @@ const NEW_ACTIVE = {   // new jobs a runner of that level and progress can start
   v06radio: ['pipe_sweep', 'pressure_check', 'catalyst_hunt', 'flood_gate', 'yard_call'],
   v06yard: ['port_call', 'tide_call', 'yard_call'],
 };
+const BY_TRADER = new Set(TRADER_TASKS.map((t) => t.id));   // BETA 0.8: the jobs of the six traders
 for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, new fields get their defaults', () => {
   const old = load(name), p = migrate(load(name));
   assert.deepEqual(changed(old, p), []);
   assert.equal(p.level, old.level);
   const plus = added(old, p), jobs = Object.keys(plus).filter((k) => k.startsWith('tasks.'));
-  for (const k of jobs) assert.deepEqual(plus[k], { state: NEW_ACTIVE[name].includes(k.slice(6)) ? 'active' : 'locked', progress: 0 }, k);
+  for (const k of jobs) {
+    if (BY_TRADER.has(k.slice(6))) assert.deepEqual([['active', 'locked'].includes(plus[k].state), Number.isInteger(plus[k].progress)], [true, true], k);
+    else assert.deepEqual(plus[k], { state: NEW_ACTIVE[name].includes(k.slice(6)) ? 'active' : 'locked', progress: 0 }, k);
+  }
   assert.deepEqual(Object.keys(p.tasks).sort(), ALL_TASKS.map((t) => t.id).sort());
   assert.ok(NEW_ACTIVE[name].every((id) => jobs.includes('tasks.' + id)));
-  assert.deepEqual(Object.fromEntries(Object.entries(plus).filter(([k]) => !jobs.includes(k))),
-    { 'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }) });
+  const rest = Object.fromEntries(Object.entries(plus).filter(([k]) => !jobs.includes(k)));
+  // BETA 0.8: a stock of his own for everybody (a random number), and the things he owns are known to the 図鑑
+  assert.ok(Number.isInteger(rest['flags.shop']) && rest['flags.shop'] >= 0); delete rest['flags.shop'];
+  assert.ok(rest.dex.length > 0 && ownedItems(p).every((it) => inDex(p, it.id))); delete rest.dex;
+  assert.deepEqual(rest, {
+    'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }),
+    'loadout.aux': null, 'hideout.store': 0, 'flags.ins': false,
+    trust: {}, shop: { round: 0, sold: {}, lv: {} }, body: null, returns: [], sets: {}, rumor: null,
+  });
   // the fixtures are worth something as a test only while the player's settings differ from the defaults
   for (const k of ['vol', 'sfx', 'amb', 'music']) assert.notEqual(old.settings[k], defaultSettings()[k], k);
   assert.deepEqual(again(migrate(again(p))), again(p), 'opening it a second time changes nothing');
