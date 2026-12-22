@@ -127,7 +127,7 @@ function words(d) {
 export function finder(query, reads = null) {
   const parts = String(query ?? '').normalize('NFKC').split(/\s+/).map(fold).filter(Boolean);
   if (!parts.length) return () => 1;
-  const kana = parts.map((q) => /^[ぁ-ゖー]+$/.test(q));
+  const kana = parts.map((q) => /^[ぁ-\u3096ー]+$/.test(q));
   return (d) => {
     const w = words(d);
     let rank = 9;

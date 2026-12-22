@@ -66,7 +66,8 @@ test('coming home: extraction keeps the wounds, death and white tide leave the r
   assert.ok(q.body.hp.chest === 1 && q.body.hp.legL === 0 && Array.isArray(q.body.frac) && q.body.w === 100);
 });
 
-test('the clinic: the price follows the wounds, she treats the poor for nothing, but not the rich', () => {
+test('the clinic: the price follows the wounds, she treats the poor for nothing, but not the rich', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });   // wounds heal with the clock: two offers a moment apart would differ
   const p = runner();
   p.credits = 50000; p.body = null;
   assert.equal(clinicOffer(p), null);

@@ -205,7 +205,7 @@ export function healPick(p) {
   return { it: best, need: want.find((n) => useScore(p, u, [n]) > 0) || want[0] };
 }
 
-export const LACK = { heavy: '大出血を止める物がない', light: '止血できる物がない', surgery: '手術道具がない', frac: '骨折を固定する物がない', leg: '痛み止めも添え木もない',
+export const LACK = { heavy: '大出血を止める物がない', light: '止血できる物がない', surgery: '手術道具がない', frac: '骨折を固定する物がない', leg: '痛み止めも副木もない',
   heal: '傷を治す物がない', pain: '痛み止めがない', water: '飲み物がない', energy: '食べ物がない' };
 
 /** Use what the body needs most: medicine, food or a drink from the bags. */
