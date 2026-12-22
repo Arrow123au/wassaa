@@ -1,6 +1,6 @@
 // Profile, economy, tasks and raid bookkeeping (core). Pure data logic — no DOM.
 import { ECON, XP, GRIDS } from '../config.js';
-import { newItem, def, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
+import { newItem, def, itemSize, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
 import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
@@ -95,13 +95,24 @@ function mendItem(it) {
   return it;
 }
 
+/** Things without a place, over one another or beyond the edge get a free one (a version that did not know them took them for one cell); without room they stay as they are. */
 function mendGrid(g, base) {
   if (!isObj(g)) return base;
   fill(g, base);
-  const astray = [];
-  g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && ((Number.isInteger(e.x) && Number.isInteger(e.y)) || !astray.push(e.it)));
-  for (const it of astray) autoPlace(g, it);
+  const astray = [], taken = new Set();
+  g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && (claimCells(g, e, taken) || !astray.push(e)));
+  for (const e of astray) if (!autoPlace(g, e.it)) g.items.push({ it: e.it, x: Number.isInteger(e.x) ? e.x : 0, y: Number.isInteger(e.y) ? e.y : 0 });
   return g;
+}
+/** Take the cells of an entry; false when one of them is not there or taken already. */
+function claimCells(g, { it, x, y }, taken) {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  const [w, h] = itemSize(it), cells = [];
+  if (x < 0 || y < 0 || x + w > g.w || y + h > g.h) return false;
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) cells.push(j * g.w + i);
+  if (cells.some((c) => taken.has(c))) return false;
+  for (const c of cells) taken.add(c);
+  return true;
 }
 
 function mendLoadout(lo) {
