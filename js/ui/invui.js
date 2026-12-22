@@ -671,7 +671,7 @@ class Session {
     this.closeCard();
     App.sfx(r.ok ? 'pickup' : 'ui_error');
     if (r.msg) this.msg(r.msg, r.ok && !r.left ? 'good' : 'warn');
-    for (const v of this.views) if (v.grid) this.touched.add(v.grid);
+    for (const g of [...this.carriedGrids(true), this.stash]) this.touched.add(g);   // not the views: a filtered or listed stash shows a picture
     this.changed();
   }
 
@@ -703,6 +703,7 @@ class Session {
       if (p.reload && p.activeWeapon && p.activeWeapon() === it) p.reload = null;
     }
     if (took > 0) {
+      this.reworked(it);
       App.sfx('pickup', { kind: 'ammo' });
       this.msg(left > 0 ? took + '発抜いた。残りは入りきらない' : took + '発抜いた', left > 0 ? 'warn' : 'good');
       this.changed();

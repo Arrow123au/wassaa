@@ -126,7 +126,13 @@ async function run(browser, W, H) {
   await same('things dropped on the gun');
   await onto(await look(() => window.__inv.tool.id));
   check(D + 'a tool dropped on the gun mends it', await look(() => window.__inv.gun.d > 40), await look(() => window.__inv.gun.d));
-  await look(() => { const T = window.__inv; T.L.__invTest.look.query = ''; T.L.InvUI.refresh(); });
+  await look(() => { const T = window.__inv, s = T.L.__invTest.look; s.query = ''; s.list = true; const e = T.p.stash.items.find(({ it }) => { const d = T.U.def(it); return d.type === 'valuable' && d.w * d.h === 1; }); T.loot = e.it; T.I.removeItem(T.p.stash, e.it); T.I.autoPlace(T.p.loadout.pockets, e.it); T.L.InvUI.refresh(); });
+  await tap('.inv-hub .is-primary .ii'); await wait(350); await tap('[data-a="c-unload"]'); await wait(200);
+  check(D + 'an emptied gun shows 0 in its slot at once', await look(() => /^0\//.test(document.querySelector('.inv-hub .is-primary .ii-b').textContent) && !window.__inv.gun.ld.n), await look(() => document.querySelector('.inv-hub .is-primary .ii-b').textContent));
+  await look(() => document.querySelector('.icard')?.remove()); await tap('[data-a="stow"]'); await wait(200);
+  check(D + 'loot put away while the stash is a list is there at once', await look(() => { const T = window.__inv, line = document.querySelector('.inv-hub').textContent; return !T.p.loadout.pockets.items.some((e) => e.it === T.loot) && line.includes('使用 ' + T.I.usedCells(T.p.stash) + ' /'); }));
+  await same('the gun emptied, the loot put away');
+  await look(() => { const T = window.__inv; T.L.__invTest.look.list = false; T.L.InvUI.refresh(); });
   // ---- card and sale of many things
   await look(() => { document.querySelector('.inv-hub .is-primary').scrollIntoView({ block: 'nearest' }); });
   await tap('.inv-hub .is-primary .ii'); await wait(350); await shot('card');
