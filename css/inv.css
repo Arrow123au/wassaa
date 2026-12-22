@@ -741,7 +741,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   cursor: pointer;
   touch-action: manipulation;
 }
-.chip::after { content: ''; position: absolute; left: -3px; right: -3px; top: -4px; bottom: -4px; }
+.chip::after { content: ''; position: absolute; left: -3px; right: -3px; top: -5px; bottom: -5px; }
 .chip:hover { border-color: var(--mist-2); color: var(--bone); }
 .chip.on { border-color: var(--bone); background: var(--bone); color: var(--ink); font-weight: 700; }
 .chip:focus-visible { outline: 2px solid var(--mist); outline-offset: 2px; }

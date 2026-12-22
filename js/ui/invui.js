@@ -1129,6 +1129,12 @@ class Session {
     const sh = this.stashHead = h('div', 'ist-head');
     const tool = (name, act, label) => { const b = button('ist-t', '', act); b.innerHTML = svg(name); b.setAttribute('aria-label', label); return b; };
     this.chipBox = h('div', 'ist-chips');
+    // a finger pushes the row along; a mouse has its wheel
+    this.chipBox.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      this.chipBox.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1);
+    }, { passive: false });
     const find = this.findEl = h('div', 'ist-find'), inp = this.findIn = h('input', '');
     inp.type = 'search'; inp.placeholder = '名前・口径・効果'; inp.setAttribute('aria-label', '倉庫の中を探す'); inp.autocomplete = 'off'; inp.enterKeyHint = 'search'; inp.maxLength = 30;
     inp.addEventListener('input', () => this.setQuery(inp.value));

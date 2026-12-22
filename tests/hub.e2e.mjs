@@ -514,9 +514,22 @@ async function run(width, height, notch) {
     window.__fog.App.show('hub', 'stash');
   });
   await settle();
-  // the small names in the cells and slots are 11 px, and a long one ends in dots
-  const odd = await look(() => window.__T.rules('#scr-hub').filter((x) => !/px text|by span\.(igw-l|ii-s)$|^"スリングバッグ" over/.test(x)));
+  // the small names in the cells and slots are 11 px, and a long one ends in dots; the row of filters of a wide screen is looked at below
+  const odd = await look(() => window.__T.rules('#scr-hub').filter((x) => !/px text|by span\.(igw-l|ii-s)$|^"スリングバッグ" over|div\.ist-chips$| button\.chip/.test(x)));
   check(D + '倉庫: buttons of 44 px, no text over another, ten columns', !odd.length, odd);
+  const row = await look(() => {
+    const box = document.querySelector('.ist-chips');
+    if (!box?.checkVisibility()) return null;
+    const c = [...box.querySelectorAll('.chip')].slice(0, 2), r = box.getBoundingClientRect();
+    return { x: r.left + 60, y: r.top + r.height / 2, over: box.scrollWidth - box.clientWidth, high: c.map((e) => { const q = e.getBoundingClientRect(), x = q.left + q.width / 2; let n = 0; for (let y = q.top - 8; y < q.bottom + 8; y++) n += document.elementFromPoint(x, y) === e ? 1 : 0; return n; }) };
+  });
+  if (row) {
+    await page.mouse.move(row.x, row.y);
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(120);
+    const at = await look(() => { const b = document.querySelector('.ist-chips'), x = b.scrollLeft; b.scrollLeft = 0; return x; });
+    check(D + '倉庫: the filters take a tap 44 px high, and the wheel moves their row', row.high.every((n) => n >= 43) && (row.over < 2 || at > row.over / 2), { row, at });
+  }
   const room = await look(() => { const v = document.querySelector('.ist-scroll').getBoundingClientRect(), g = document.querySelector('.ist-scroll .ig').getBoundingClientRect(); return [(Math.min(v.bottom, innerHeight) - g.top) / (g.width / 10), g.right <= v.right + 1]; });
   check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
   for (const [n, count] of [['ケストレル AR', 5], ['デイパック', 3], ['12ga バックショット', 3]]) {
