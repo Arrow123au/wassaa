@@ -82,7 +82,7 @@ export class Raid {
       let items = [];
       try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock }) || []; } catch (e) { console.error(e); }
       for (const it of items) autoPlace(grid, it);
-      autoPlace(grid, rollGoods(this.map.id, kind, rng));
+      for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));   // what is locked up is worth the trouble
       rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
       const box = searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier);
       if (lock) box.lock = { id: lock, open: false, share: 0 };

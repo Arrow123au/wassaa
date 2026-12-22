@@ -461,20 +461,22 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
  * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md, 難度と収支).
  */
 export const MAP_GOODS = {
-  port: { chance: 0.4, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1]] },
-  refinery: { chance: 0.95, pool: [['v_catalyst', 3], ['v_ampoule', 2], ['v_gauge', 0.8], ['v_board', 0.8], ['v_battery', 0.6], ['v_tools', 0.6], ['@ind:3', 2], ['@ind:4', 2.5], ['@elec:4', 2], ['@chem:4', 2], ['@part:4', 1.2]] },
+  port: { chance: 0.5, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
+  refinery: { chance: 0.95, pool: [['v_catalyst', 3], ['v_ampoule', 2], ['v_gauge', 0.8], ['v_board', 0.8], ['v_battery', 0.6], ['v_tools', 0.6], ['@ind:3', 2], ['@ind:4', 2.5], ['@elec:4', 2], ['@chem:4', 2], ['@part:4', 1.2], ['@ind:5', 0.25], ['@elec:5', 0.25]],
+    weapon: '@part:3-4', med: '@med:3-4', body: '@jewel:3-4' },
   shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
-    ['@sea:5', 1.2], ['@jewel:5', 1.2], ['@part:5', 1.5], ['@art:5', 0.4]] },
+    ['@sea:5', 1.2], ['@jewel:5', 1.2], ['@part:5', 1.5], ['@art:5', 0.4]],
+    weapon: '@part:4', med: '@med:4', body: '@jewel:4' },
 };
-const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // not in a medicine shelf, a gun case or on a body
+const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // a medicine shelf, a gun case and a body hold their own kind of goods (or none)
 
 /** The extra find for one container of a map, or null.  */
 export function rollGoods(mapId, kind, rng) {
-  const g = own(MAP_GOODS, mapId) && GOODS_IN.includes(kind) ? MAP_GOODS[mapId] : null;
-  if (!g) return null;
+  const g = own(MAP_GOODS, mapId) ? MAP_GOODS[mapId] : null, any = GOODS_IN.includes(kind);
+  if (!g || !(any || g[kind])) return null;
   const R = asRng(rng);
   if (!R.chance(g.chance)) return null;
-  const id = R.weighted(g.pool);
+  const id = any ? R.weighted(g.pool) : g[kind];
   return id[0] === '@' ? lootInstance(pickTag(R, id, { tier: 3, map: mapId, lies: true, fit: CONTAINERS[kind].grid }), 3, R) : newItem(id);
 }
 
