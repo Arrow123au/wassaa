@@ -13,6 +13,8 @@ export const ph = (s) => '<span class="ph">' + brk(esc(s).replace(/[^\s·;|。�
 /** An item's name: a label that may also break where kanji or hiragana meets katakana; a long one also before a new word in kanji and between two loan words. */
 export const nm = (s) => ph((String(s).length > 8 ? String(s).replace(/[^|]{3,}?(?:[\u3044\u3046\u304f\u3059\u305f\u3064\u3068\u306a\u306b\u306e\u3080\u308b](?=[\u3400-\u9fff][^|])|[\u3041-ん](?=[\u3400-\u9fff]{2}))/g, '$&|')
   .replace(/(ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ)(?=[ァ-\u30f6ー]{4})/g, '$1|') : String(s)).replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])|(の)(?=[^\s|]{2})/g, '$1$2|'));
+/** Several names in a row; every one may break where a single name may. */
+export const nms = (list, sep = '・') => list.map(nm).join(sep + '<wbr>');
 /** Running text: wraps freely, but not inside a katakana word, 二つ, its last word (or its last four characters) or "1,200 CR". */
 export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);

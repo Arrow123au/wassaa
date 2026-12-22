@@ -14,7 +14,7 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
 import { signalBanner } from './signals.js';
-import { ph, tx } from './dialog.js';
+import { nms, ph, tx } from './dialog.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
@@ -97,7 +97,7 @@ const newsRow = (act, cls, pic, title, text, end = svg('chevron')) => '<button t
 /** Insured gear that has arrived stands above everything else: it waits to be taken. */
 function backHTML(p) {
   const back = safe(() => returnsReady(p).items, []);
-  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), ph(back.slice(0, 2).map((it) => def(it).name).join('・') + (back.length > 2 ? '|ほか' + (back.length - 2) + '点' : '')), '<span class="nw-go">受け取る</span>') + '</section>' : '';
+  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
 }
 function newsHTML(p) {
   if (!p.stats.raids) return '';
@@ -106,7 +106,7 @@ function newsHTML(p) {
   if (back.waiting) h += newsRow('insure', '', svg('shield'), ph('保険の装備 ' + back.waiting + '点'), ph('見つかった。次の出撃のあとに届く'));
   if (ru) h += newsRow('rumor', 'r6', itemImg(ru.d, false, '', 44, !inDex(p, ru.d.id)), ph('噂：' + ru.d.name), ph(MAPS[ru.l.map].name + '・' + ru.l.zone + '、|鍵のかかった' + ru.l.box + '。|あと' + ru.left + '回の出撃まで'));
   const hot = safe(() => hotDemand(p), []), cat = safe(() => hotCat(p));
-  if (hot.length) h += newsRow('hot', '', svg('coin'), ph('いま高く売れる品'), (cat ? ph(CAT_NAMES[cat] + 'すべて') + '、' : '') + ph(hot.map((id) => def(id).name).join('、')));
+  if (hot.length) h += newsRow('hot', '', svg('coin'), ph('いま高く売れる品'), (cat ? ph(CAT_NAMES[cat] + 'すべて') + '、' : '') + nms(hot.map((id) => def(id).name), '、'));
   return h && '<section class="panel dp-news"><header class="card-h"><h3>知らせ</h3></header>' + h + '</section>';
 }
 
