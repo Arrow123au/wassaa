@@ -304,7 +304,6 @@ export class Actor {
         if (w.ld.n > 0 && raid.rng() < jamChance(w, ammo)) {
           this.jams.add(w);
           emit('jam', { a: this, w });
-          this.hint(raid, '弾が詰まった。リロードで直す', 'warn', 6);
         }
       }
     }

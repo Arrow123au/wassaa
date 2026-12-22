@@ -2193,7 +2193,7 @@ function updateMapList(raid) {
   if (know.keys.length || know.master || know.other) {
     h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
     for (const q of know.keys) h += '<div class="hm-row k"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.box) + '</span>' + metres(q.dist) + '</div>';
-    if (know.master) h += '<p class="hm-p">合鍵は、どの錠にも使える</p>';
+    if (know.master) h += '<p class="hm-p">親鍵は、どの錠にも使える</p>';
     if (know.other) h += '<p class="hm-p">ほかの地区の鍵　' + know.other + '本</p>';
   }
   if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
