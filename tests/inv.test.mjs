@@ -1,0 +1,180 @@
+// node --test tests/*.test.mjs — the inventory: order among 1,740 kinds of things, fitting parts in a raid, the body panel.
+import test from 'node:test';
+import assert from 'node:assert';
+import { CAT_NAMES, ITEMS, TYPE_NAMES } from '../js/data/items.js';
+import { newItem, def, itemSize, itemValue, wear } from '../js/game/itemutil.js';
+import { makeGrid, autoPlace, place } from '../js/game/inventory.js';
+import { newProfile, sellPrice } from '../js/game/profile.js';
+import { SETS } from '../js/data/sets.js';
+import { usesOf } from '../js/ui/itemfacts.js';
+import {
+  SORTS, better, bestFind, bulkSale, facets, filterName, findScore, finder, fold, groupKinds, isValuable, isWanted, keepCount, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds,
+} from '../js/ui/invlist.js';
+import { reads, unread } from '../js/ui/kana.js';
+
+const KINDS = Object.keys(ITEMS);
+const everything = () => KINDS.map((id) => newItem(id));
+const names = (l) => l.map((it) => def(it).name);
+const byType = (type, f = () => true) => Object.values(ITEMS).filter((d) => d.type === type && f(d));
+
+test('filters: every type and every kind of goods has one, and together they show every item exactly once', () => {
+  const all = everything(), f = facets(all);
+  assert.equal(f.all, KINDS.length);
+  assert.deepEqual(f.types.map((r) => r[1]), Object.values(TYPE_NAMES));
+  assert.deepEqual(f.cats.map((r) => r[1]), Object.values(CAT_NAMES));
+  assert.equal(f.types.reduce((s, r) => s + r[2], 0), KINDS.length);
+  for (const [k, name, n] of [...f.types, ...f.cats]) {
+    assert.equal(all.filter(keeps(k)).length, n, k);
+    assert.equal(filterName(k), name);
+  }
+  assert.equal(all.filter(keeps('all')).length, KINDS.length);
+  assert.equal(all.filter(keeps('t:nothing of the kind')).length, 0);
+});
+
+test('filter 必要な品: what a job, a collection or an upgrade asks for, not what can only be swapped or built with', () => {
+  const p = newProfile(), all = everything();
+  const want = all.filter(keeps('want', p));
+  assert.ok(want.length > 50 && want.length < KINDS.length / 3, String(want.length));
+  for (const it of want) assert.ok(usesOf(p, it.id).some((u) => ['task', 'set', 'upgrade'].includes(u.kind)), it.id);
+  assert.equal(facets(all, p).want, want.length);
+  const set = SETS[0];
+  assert.ok(isWanted(p, set.items[0]));
+  p.sets = { ...(p.sets || {}) };
+  assert.equal(filterName('want'), '必要な品');
+});
+
+test('order: every mode keeps every item, 種類 goes by the catalogue, the others by their number', () => {
+  const all = everything();
+  for (const m of Object.keys(SORTS)) assert.equal(new Set(sortItems(all, m)).size, all.length, m);
+  const kinds = sortItems(all, 'kind');
+  for (let i = 1; i < kinds.length; i++) assert.ok(kindRank(def(kinds[i - 1])) <= kindRank(def(kinds[i])));
+  const types = [...new Set(kinds.map((it) => def(it).type))];
+  assert.deepEqual(types, Object.keys(TYPE_NAMES), 'types in the order of the filter buttons');
+  const down = (l, f) => l.every((it, i) => !i || f(l[i - 1]) >= f(it));
+  assert.ok(down(sortItems(all, 'value'), itemValue));
+  assert.ok(down(sortItems(all, 'cell'), perCell));
+  assert.ok(down(sortItems(all, 'rarity'), (it) => rarOf(def(it))));
+  assert.equal(rarOf(def(sortItems(all, 'rarity')[0])), 6, 'the 幻 items come first');
+});
+
+test('packing a grid in a given order keeps every item, fills stacks and turns nothing on its side for good', () => {
+  const g = makeGrid(10, 40, 'stash'), ammo = byType('ammo')[0];
+  for (const id of ['g_dc_unsent', 'ar_kestrel', 'bandage', 'v_watch', 'vest_plate']) if (ITEMS[id]) autoPlace(g, newItem(id));
+  autoPlace(g, newItem(ammo.id, { n: 3 })); place(g, newItem(ammo.id, { n: 4 }), 9, 39);
+  const before = g.items.length, items = sortItems(g.items.map((e) => e.it), 'value');
+  assert.deepEqual(packAs(g, items), []);
+  assert.equal(g.items.length, before - 1, 'the two stacks of the same round are one');
+  assert.equal(g.items.find((e) => e.it.id === ammo.id).it.n, 7);
+});
+
+test('a filtered stash is laid out without overlaps, without turning anything and without touching the items', () => {
+  const all = sortItems(everything(), 'kind'), r = all.map((it) => it.r), g = layOut(all, 10);
+  assert.equal(g.items.length, all.length);
+  const seen = new Set();
+  for (const { it, x, y } of g.items) {
+    const [w, h] = itemSize(it);
+    assert.ok(x >= 0 && x + w <= 10 && y >= 0 && y + h <= g.h, it.id);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (y + j) * 10 + x + i; assert.ok(!seen.has(k), it.id); seen.add(k); }
+  }
+  assert.deepEqual(all.map((it) => it.r), r);
+  assert.ok(seen.size > g.h * 10 * 0.85, 'hardly any holes: ' + seen.size + ' of ' + g.h * 10);
+});
+
+test('the same kinds stand together with their number and value; free-issue goods and filled bags apart', () => {
+  const a = newItem('bandage'), b = newItem('bandage'), c = newItem('bandage', { issued: true }), bag = newItem('bp_day'), full = newItem('bp_day');
+  autoPlace(full.g, newItem('v_watch'));
+  const l = groupKinds([a, b, c, bag, full]);
+  assert.deepEqual(l.map((g) => g.its.length), [2, 1, 1, 1]);
+  assert.equal(l[0].value, itemValue(a) * 2);
+  const many = Array.from({ length: 9 }, () => newItem('bandage')).concat(newItem('v_watch'));
+  assert.equal(sortKinds(many, 'value')[0].id, itemValue(a) * 9 > itemValue(many[9]) ? 'bandage' : 'v_watch');
+});
+
+test('search: by name, kind, caliber and effect; width, capitals and katakana do not matter; several words narrow it down', () => {
+  const all = everything(), find = (q) => names(search(all, q));
+  const gun = ITEMS.ar_kestrel.name;
+  assert.equal(find('ケストレル')[0], gun);
+  assert.deepEqual(find('けすとれる'), find('ケストレル'));
+  assert.deepEqual(find('５．５６'), find('5.56'));
+  assert.ok(find('5.56').length > 20);
+  const mags = search(all, 'ケストレル 弾倉').map((it) => def(it));
+  assert.ok(mags.length > 3 && mags.every((d) => d.name.includes('ケストレル') && d.slot === 'mag'), 'also the drum, which is a magazine without the word in its name');
+  assert.equal(search(all, '幻').filter((it) => rarOf(def(it)) === 6).length, byKind(6));
+  assert.equal(find('').length, all.length);
+  assert.equal(find('ない品物の名前').length, 0);
+  // the name counts more than what the thing is good for
+  const f = finder('止血');
+  assert.ok(f(Object.values(ITEMS).find((d) => d.name.includes('止血'))) > f(Object.values(ITEMS).find((d) => d.type === 'med' && !d.name.includes('止血') && d.use.bl)));
+  assert.equal(fold('ＡＰ弾「凪」 '), 'ap弾凪');
+});
+const byKind = (r) => Object.values(ITEMS).filter((d) => d.rarity === r).length;
+
+test('search by reading: kana find the kanji, however far they are typed', () => {
+  const all = everything(), find = (q) => names(search(all, q, reads));
+  for (const [q, re] of [['だんやく', /弾|弾薬/], ['しょうおんき', /消音器/], ['ほうたい', /包帯/], ['しけつ', /止血/], ['きゅうきゅうばこ', /救急箱/], ['かいちゅうでんとう', /懐中電灯/], ['だんそう', /弾倉/]]) {
+    const l = find(q);
+    assert.ok(l.length && l.some((n) => re.test(n)), q + ' → ' + l.slice(0, 4));
+  }
+  assert.ok(find('ほう').length >= find('ほうたい').length, 'a word can be typed half');
+  assert.ok(reads('止血帯', 'しけつたい') && reads('薬莢の箱'.replace('莢', '量'), 'やく'));
+  assert.ok(!reads('止血帯', 'ほうたい'));
+  assert.equal(find('ぬるぽっぺ').length, 0);
+});
+
+test('search by reading knows every kanji an item name is written with', () => {
+  const miss = new Set();
+  for (const d of Object.values(ITEMS)) for (const c of unread(d.name + (d.short || ''))) miss.add(c);
+  assert.deepEqual([...miss], []);
+});
+
+test('a search over the whole catalogue takes no time a player would notice', () => {
+  const all = everything();
+  search(all, 'あ', reads);
+  const t = performance.now();
+  for (const q of ['だ', 'だん', 'だんや', 'だんやく', '弾薬', '5.56']) search(all, q, reads);
+  assert.ok((performance.now() - t) / 6 < 60, 'ms per letter: ' + ((performance.now() - t) / 6).toFixed(1));
+});
+
+test('a bulk sale leaves what somebody wants, free-issue goods, filled bags and 幻 things', () => {
+  const p = newProfile(), wanted = SETS[0].items[0], loose = Object.values(ITEMS).find((d) => d.type === 'med' && d.rarity < 4 && !usesOf(p, d.id).length).id;
+  assert.ok(isWanted(p, wanted) && loose);
+  const rare = Object.values(ITEMS).find((d) => d.rarity === 6 && d.type === 'valuable').id;
+  const bag = newItem('bp_day'); autoPlace(bag.g, newItem('v_watch'));
+  const l = [newItem(wanted), newItem(wanted), newItem(loose), newItem(loose), newItem(rare), newItem('bandage', { issued: true }), bag];
+  const keep = keepCount(p, wanted);
+  assert.ok(keep >= 1);
+  const s = bulkSale(p, l);
+  assert.equal(s.keep.filter((it) => it.id === wanted).length, Math.min(2, keep));
+  assert.deepEqual(s.sell.filter((it) => it.id === loose).length, 2);
+  for (const it of [l[4], l[5], bag]) assert.ok(s.keep.includes(it), it.id);
+  assert.equal(s.cr, s.sell.reduce((n, it) => n + sellPrice(it, p), 0));
+  assert.equal(s.sell.length + s.keep.length, l.length);
+  assert.equal(s.n, s.sell.reduce((n, it) => n + (it.n || 1), 0));
+});
+
+test('the best find: value per cell, rarity and what somebody wants; scrap is not worth a word', () => {
+  const p = newProfile(), scrap = sortItems(everything().filter((it) => def(it).type === 'junk'), 'value').slice(-6);
+  assert.equal(bestFind(scrap, p), null);
+  assert.equal(bestFind([], p), null);
+  const dear = sortItems(everything().filter((it) => def(it).type === 'valuable' && rarOf(def(it)) === 5), 'cell')[0];
+  assert.equal(bestFind([...scrap, dear], p), dear);
+  const x = newItem(Object.values(ITEMS).find((d) => d.rarity === 6).id);
+  assert.equal(bestFind([dear, x], p), x);
+  const w = newItem(SETS[0].items[0]);
+  assert.ok(findScore(w, p) > findScore(w, null));
+  assert.ok(isValuable(dear) && !isValuable(scrap[5]));
+});
+
+test('better or worse than what is worn: protection, condition, room; other kinds of gear are not compared', () => {
+  const vest = (tier) => newItem(byType('armor', (d) => d.tier === tier)[0].id);
+  assert.equal(better(vest(5), vest(2)), 1);
+  assert.equal(better(vest(2), vest(5)), -1);
+  const worn = vest(4), fresh = newItem(worn.id); worn.d = wear(worn)[2] * 0.2;
+  assert.equal(better(fresh, worn), 1);
+  assert.equal(better(fresh, newItem(fresh.id)), 0);
+  assert.equal(better(vest(4), newItem(byType('helmet')[0].id)), 0);
+  assert.equal(better(vest(4), null), 0);
+  const bags = byType('backpack').sort((a, b) => a.grid[0] * a.grid[1] - b.grid[0] * b.grid[1]);
+  assert.equal(better(newItem(bags.at(-1).id), newItem(bags[0].id)), 1);
+  assert.equal(better(newItem('bandage'), newItem('bandage')), 0);
+});

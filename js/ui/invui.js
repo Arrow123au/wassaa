@@ -1,282 +1,70 @@
-// FOGLINE — inventory UI (invui agent, SPEC §9 'js/ui/invui.js').
+// FOGLINE — the inventory (docs/SPEC.md §9).
 //
 // Raid overlay (#inv-overlay, the raid keeps running behind it):
-//   equipment slots | carried grids (pockets, rig, backpack, safe pouch) | loot pane (container / corpse / ground).
-// Hub (mountHub): loadout editor beside the 10×40 stash, filter chips, sort, used-cells counter.
-// Touch first: tap = item card, double-tap = quick move, long-press 300 ms (mouse: drag) = drag a lifted ghost;
-// rotate with the floating button, R or right click; drop to place / merge stacks / put into a bag / equip.
-// Each grid is diffed on render (item elements are reused); the per-frame path while open allocates nothing.
+//   equipment and weight | carried grids (rig, pockets, safe pouch, backpack) | loot pane (container / corpse / ground).
+// Hub (mountHub): the loadout beside the stash of up to 10×80 cells, with filters, search, order, a list view and a bulk sale.
+// Touch first: tap = item card, double tap = quick move, long press of 300 ms (mouse: drag) = drag a lifted ghost; rotate with
+// the floating button, R or right click; drop to place, merge stacks, put into a bag, equip, or work on a gun (a part, rounds,
+// a tool dropped on it).
+// The pieces: invgrid.js (cells, grids, lists), invlist.js (filters, order, search, bulk sale), invcard.js (card of an item),
+// modui.js (workbench), bodyui.js (the body and what helps it), invpane.js (filter, order, sale and weight panes). This file holds the session: what moves where, and
+// the pointer. Every move is all or nothing. The path per frame while open allocates nothing.
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
-import { SEARCH, PLAYER } from '../config.js';
-import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
-import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, unloadRounds } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, isHotItem, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
+import { healSoundOf, itemSoundOf } from '../core/samples.js';
+import { def, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
+import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
+import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
+import { mendWith, toolFits, useAtHome } from '../game/care.js';
 import { raidPerks } from '../game/hideout.js';
-import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
-import { nm, tx } from './dialog.js';
-
-// Icons come from the art module; loaded dynamically so a missing/broken icons.js only costs the pictures.
-let iconURL = null;
-import('../render/icons.js').then((m) => {
-  if (!m || typeof m.iconURL !== 'function') return;
-  iconURL = m.iconURL;
-  for (const s of [raidS, hubS]) if (s && s.root) s.repaint();
-}).catch(() => { /* text labels instead of pictures */ });
+import { setPerk } from '../game/dex.js';
+import { loadEffect } from '../raid/actor.js';
+import { throwPick } from '../raid/throw.js';
+import { ITEMS } from '../data/items.js';
+import { TRADERS } from '../data/traders.js';
+import { gunsFor } from './itemfacts.js';
+import { tx } from './dialog.js';
+import {
+  GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
+} from './invgrid.js';
+import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
+import { buildCard, isGear, useWord, wornLike } from './invcard.js';
+import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
+import { bodyPane, stateWord } from './bodyui.js';
+import { focusIn, leaveTo, moveFocus, trapTab } from './invkeys.js';
+import { ModPane } from './modui.js';
+import { factLine } from './itemfacts.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
 const DBL_MS = 260;           // double-tap window (single tap opens the card after it)
 const TOUCH_SLOP = 10;        // px a finger may wander before a press becomes a scroll
 const MOUSE_SLOP = 5;         // px of mouse movement that starts a drag
-const VALUE_PER_CELL = 2500;  // CR per cell that makes an item 'valuable' for 貴重品
 const CONFIRM_SELL = 5000;    // ask before selling items worth this much
 const SIG_EVERY = 0.15;       // s between checks for changes made outside the UI (reload, heal, damage)
 const EDGE_DWELL = 220;       // ms a dragged item rests near a column edge before the column auto-scrolls
-const SCALE_X = [];
-for (let i = 0; i <= 50; i++) SCALE_X.push('scaleX(' + (i / 50) + ')');
-const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
-const GEAR_SLOTS = ['helmet', 'armor', 'rig', 'backpack'];
-const SLOT_TINY = { primary: 'メイン', secondary: 'サブ', helmet: '頭部', armor: '防具' };
-const SLOT_SHORT = { backpack: 'バッグ' };   // slot tiles are narrow on phones
-const FILTERS = [['all', 'すべて'], ['weapon', '武器'], ['ammo', '弾薬'], ['med', '医薬品'], ['gear', '装備'], ['valuable', '貴重品'], ['other', 'その他']];
-const SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const SVG_ROT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 3.8v4.6H15"/></svg>';
-const SVG_SORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h11M4 17.5h6"/></svg>';
-const SVG_STOW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5v6h16v-6"/><path d="M12 4v10M7.8 10 12 14.2 16.2 10"/></svg>';
-const SVG_SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l7 2.8v5.3c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z"/></svg>';
-const SVG_DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-2.9 4.1-5.6 7.3-5.6 10.6a5.6 5.6 0 0 0 11.2 0c0-3.3-2.7-6.5-5.6-10.6z"/></svg>';
-const SVG_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg>';
+const LOOT_COLS = 6;          // a wider grid (a corpse) is shown packed into this many columns
+const LOW = 430;              // px of height below which everything is laid out tighter (phones held sideways)
+const first = (type) => Object.values(ITEMS).find((d) => d.type === type && !d.issue && !d.missing);
+const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', aux: first('aux')?.id, armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
+const GEAR_SLOTS = ['helmet', 'aux', 'armor', 'rig', 'backpack'];
+const SLOT_TINY = { primary: 'メイン', secondary: 'サブ', helmet: '頭部', aux: '補助', armor: '防具' };
+const SLOT_SHORT = { helmet: '頭部', aux: '補助装備', backpack: 'バッグ' };   // slot tiles are narrow on phones
 const CLOSE_GUARD = 400;      // ms after opening in which a click on × needs its own pointerdown (ghost clicks)
 const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip (same as the HUD)
+const NEED_LOW = 25;          // water and energy (0..100) drawn red
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
 const POUCH_NO = 'メイン武器とアーマーはセーフポーチに入らない';   // inventory.js pouchRefuses
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
-
-const ids = new WeakMap();
-let nextId = 1;
-/** Small stable number per object (allocates only the first time an object is seen). */
-function idOf(o) { let i = ids.get(o); if (!i) { i = nextId++; ids.set(o, i); } return i; }
-
-// ------------------------------------------------------------------ small helpers
-function h(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-}
-function button(cls, label, act) {
-  const b = h('button', cls, label);
-  b.type = 'button';
-  if (act) b.dataset.a = act;
-  return b;
-}
-const rarOf = (d) => Math.max(1, Math.min(5, (d && d.rarity) | 0 || 1));
-const fmtN = (n) => Math.round(n || 0).toLocaleString('ja-JP');
-const fmtKg = (kg) => (kg > 0 && kg < 0.1 ? kg.toFixed(2) : (kg || 0).toFixed(1));
-const isGear = (d) => d.type === 'weapon' || d.type === 'armor' || d.type === 'helmet' || d.type === 'rig' || d.type === 'backpack';
-const cellsOf = (it) => { const d = def(it); return Math.max(1, (d.w || 1) * (d.h || 1)); };
+const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const gridOk = (g) => !!(g && typeof g === 'object' && (g.items || (g.items = [])) && Array.isArray(g.items));
-function catOf(d) {
-  switch (d.type) {
-    case 'weapon': return 'weapon';
-    case 'ammo': return 'ammo';
-    case 'med': return 'med';
-    case 'armor': case 'helmet': case 'rig': case 'backpack': return 'gear';
-    case 'valuable': return 'valuable';
-    default: return 'other';
-  }
-}
-/** 貴重品: rare items, or a lot of CR per occupied cell. */
-function isValuable(it) {
-  const d = def(it);
-  return rarOf(d) >= 3 || itemValue(it) / cellsOf(it) >= VALUE_PER_CELL;
-}
-function iconCellFor(cell) { return cell <= 42 ? 40 : cell <= 50 ? 48 : 56; }
-function iconDpr() { try { return (window.devicePixelRatio || 1) > 1.25 ? 2 : 1; } catch (e) { return 1; } }
-function iconSrc(d, rot, cellPx) {
-  if (!iconURL) return '';
-  try { return iconURL(d, cellPx, iconDpr(), !!rot) || ''; } catch (e) { return ''; }
-}
-/** Hash of a grid's contents (identity, position, count, ammo, uses, durability). Allocation free. */
-function gridSig(g, vis) {
-  const items = g.items;
-  let s = items.length * 7919 + (vis === Infinity ? 0 : vis * 131) + g.w * 3 + g.h * 5;
-  for (let i = 0; i < items.length; i++) {
-    const e = items[i];
-    const it = e && e.it;
-    if (!it) continue;
-    s = (s * 31 + idOf(it) * 13 + e.x * 17 + e.y * 257 + (it.n || 1) * 3 + (it.r ? 1 : 0)) | 0;
-    if (it.ld) s = (s * 31 + (it.ld.n | 0)) | 0;
-    if (it.q != null) s = (s * 31 + (it.q | 0)) | 0;
-    if (it.d != null) s = (s * 31 + Math.ceil(it.d)) | 0;
-  }
-  return s;
-}
 
-// ------------------------------------------------------------------ item elements
-function itemEl() {
-  const el = h('div', 'ii');
-  const img = h('img', 'ii-i');
-  img.alt = '';
-  img.draggable = false;
-  const lab = h('span', 'ii-s');
-  const b = h('span', 'ii-b');
-  el.append(img, lab, b);
-  el._img = img; el._lab = lab; el._b = b;
-  el._ik = el._lt = el._bt = el._cls = el._al = null;
-  el._x = el._y = el._w = el._h = -1;
-  el._it = null; el._view = null; el._slot = null;
-  return el;
-}
-
-/** The name in a grid cell. Ammo leaves out its caliber: the drawing shows it, and a small cell would cut 762AP to 762. Below 34 px not even FMJ fits. */
-function cellLabel(d, hasIcon, wCells, cell) {
-  if (hasIcon && wCells < 2 && (d.type !== 'ammo' || cell < 34)) return '';
-  const name = (hasIcon && wCells < 2 && d.cell) || d.short || d.name || '?';
-  return hasIcon && d.type === 'ammo' ? name.replace(/^\d+/, '') : name;
-}
-
-/** Write an item's look into a (reused) element; only touches what changed. */
-function paintItem(el, it, s, wCells, extra) {
-  const d = def(it);
-  const rot = it.r ? 1 : 0;
-  const ic = s.iconCell;
-  const ik = (d.id || '?') + ':' + rot + ':' + ic + ':' + (iconURL ? 1 : 0);
-  if (el._ik !== ik) {
-    el._ik = ik;
-    const src = iconSrc(d, rot, ic);
-    if (src) { el._img.src = src; el._img.hidden = false; } else { el._img.removeAttribute('src'); el._img.hidden = true; }
-    el._hasIcon = !!src;
-  }
-  const lab = cellLabel(d, el._hasIcon, wCells, s.cell);
-  if (el._lt !== lab) { el._lt = lab; el._lab.textContent = lab; }
-  const b = itemBadge(it);
-  if (el._bt !== b) { el._bt = b; el._b.textContent = b; }
-  const cls = 'ii r' + rarOf(d) + (el._hasIcon ? '' : ' noic') + (extra || '');
-  if (el._cls !== cls) { el._cls = cls; el.className = cls; }
-  if (el._al !== d.name) { el._al = d.name; el.setAttribute('aria-label', d.name || ''); }
-}
-
-function posItem(el, x, y, w, hh, c) {
-  const px = x * c + 1, py = y * c + 1, pw = w * c - 2, ph = hh * c - 2;
-  if (el._x !== px || el._y !== py) { el._x = px; el._y = py; el.style.transform = 'translate(' + px + 'px,' + py + 'px)'; }
-  if (el._w !== pw || el._h !== ph) { el._w = pw; el._h = ph; el.style.width = pw + 'px'; el.style.height = ph + 'px'; }
-}
-
-// ------------------------------------------------------------------ grid view
-class GridView {
-  /**
-   * @param {Session} s
-   * @param {string} key 'pockets'|'rig'|'bp'|'pouch'|'loot'|'stash'
-   * @param {string} label
-   */
-  constructor(s, key, label) {
-    this.s = s; this.key = key; this.grid = null;
-    this.el = h('div', 'igw igw-' + key);
-    this.head = h('div', 'igw-h');
-    this.lab = h('span', 'igw-l', label);
-    this.fill = h('span', 'igw-n');
-    this.head.append(this.lab, this.fill);
-    this.gridEl = h('div', 'ig');
-    this.hl = h('div', 'ig-hl');
-    this.gridEl.appendChild(this.hl);
-    this.el.append(this.head, this.gridEl);
-    this.map = new Map();     // item instance -> element
-    this.pool = [];           // '?' placeholders for unrevealed container items
-    this.gen = 0; this.cell = 0; this.gw = 0; this.gh = 0;
-    this.vis = Infinity; this.sig = NaN;
-    this.searchEl = null; this.need = 1; this.sweepQ = -1;
-    this.filter = null;       // (def) => bool, false dims the item (hub stash)
-    this._ft = null;
-  }
-
-  setGrid(g) {
-    if (g && !gridOk(g)) g = null;
-    if (g !== this.grid) {
-      this.grid = g;
-      for (const el of this.map.values()) el.remove();
-      this.map.clear();
-      this.sig = NaN;
-    }
-    this.el.hidden = !g;
-  }
-
-  setLabel(t) { if (this.lab.textContent !== t) this.lab.textContent = t; }
-
-  render() {
-    const g = this.grid;
-    if (!g || !gridOk(g)) { this.el.hidden = true; return; }
-    this.el.hidden = false;
-    const s = this.s, c = s.cell;
-    if (c !== this.cell || g.w !== this.gw || g.h !== this.gh) {
-      this.cell = c; this.gw = g.w; this.gh = g.h;
-      const st = this.gridEl.style;
-      st.width = (g.w * c) + 'px';
-      st.height = (g.h * c) + 'px';
-      st.backgroundSize = c + 'px ' + c + 'px';
-    }
-    const vis = s.visibleCount(g);
-    this.vis = vis;
-    const gen = ++this.gen;
-    let hid = 0;
-    this.searchEl = null;
-    const items = g.items;
-    for (let i = 0; i < items.length; i++) {
-      const e = items[i];
-      const it = e && e.it;
-      if (!it) continue;
-      const sz = itemSize(it);
-      if (i >= vis) {
-        let q = this.pool[hid];
-        if (!q) { q = h('div', 'iq'); q.appendChild(h('span', 'iq-q', '?')); q._sw = h('i', 'iq-sw'); q.appendChild(q._sw); q._x = q._y = q._w = q._h = -1; this.pool.push(q); this.gridEl.appendChild(q); }
-        q.hidden = false;
-        posItem(q, e.x, e.y, sz[0], sz[1], c);
-        const cur = i === vis;
-        q.classList.toggle('cur', cur);
-        if (cur) {
-          this.searchEl = q;
-          const cont = s.containerOf(g);
-          const first = cont && cont.seen ? cont.seen.size === 0 : vis === 0;
-          this.need = (first ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * sz[0] * sz[1];
-          this.sweepQ = -1;
-        } else q._sw.style.transform = SCALE_X[0];
-        hid++;
-        continue;
-      }
-      let el = this.map.get(it);
-      if (!el) {
-        el = itemEl();
-        el._it = it; el._view = this;
-        this.map.set(it, el);
-        this.gridEl.appendChild(el);
-      }
-      el._gen = gen;
-      const dim = this.filter && !this.filter(def(it)) ? ' dim' : '';
-      const src = drag && drag.it === it ? ' drag-src' : '';
-      paintItem(el, it, s, sz[0], dim + src);
-      posItem(el, e.x, e.y, sz[0], sz[1], c);
-    }
-    for (const [it, el] of this.map) if (el._gen !== gen) { el.remove(); this.map.delete(it); }
-    for (let k = hid; k < this.pool.length; k++) if (!this.pool[k].hidden) this.pool[k].hidden = true;
-    const ft = this.key === 'stash' ? '使用 ' + usedCells(g) + ' / ' + (g.w * g.h) : usedCells(g) + '/' + (g.w * g.h);
-    if (this._ft !== ft) { this._ft = ft; this.fill.textContent = ft; }
-    this.sig = gridSig(g, vis);
-  }
-
-  /** Force every item element to repaint (icons arrived, cell size changed). */
-  invalidate() { for (const el of this.map.values()) { el._ik = null; el._x = -1; el._w = -1; } this.cell = 0; this.sig = NaN; }
-
-  showHl(x, y, w, hh, ok) {
-    const c = this.cell, st = this.hl.style;
-    st.transform = 'translate(' + (x * c) + 'px,' + (y * c) + 'px)';
-    st.width = (w * c) + 'px';
-    st.height = (hh * c) + 'px';
-    this.hl.className = 'ig-hl ' + (ok ? 'ok' : 'bad');
-  }
-  hideHl() { if (this.hl.className !== 'ig-hl') this.hl.className = 'ig-hl'; }
-}
+whenReady(() => { for (const s of [raidS, hubS]) if (s && s.root) s.repaint(); });
+let reads = null;             // the reading matcher of the search (kana.js), loaded with the first search
+/** How the stash is shown; kept while the game runs, also when the tab is left. */
+const look = { filter: 'all', query: '', sort: 'kind', list: false };
 
 // ------------------------------------------------------------------ session (one per mode)
 class Session {
@@ -289,7 +77,9 @@ class Session {
     this.cell = 44; this.iconCell = 48; this.layout = '';
     this.loot = undefined;     // raid.looting currently shown
     this.scrollers = []; this.targets = []; this.rectsDirty = true;
-    this.filter = 'all';
+    this.pile = null;          // the loot grid packed into fewer columns (a corpse on a phone)
+    this.want = new Map();     // item id -> does a job, a collection or an upgrade ask for it (per opening)
+    this.pane = null;          // { kind, el, act?, layout?, destroy? }: workbench, filters, order, sale, weight
     this.open = false;
     this.cardEl = null; this.cardIt = null;
     this.sigT = 0; this.lastHurt = 99; this.msgT = 0; this.slotSigV = NaN;
@@ -297,7 +87,7 @@ class Session {
     this.totW = null; this.totV = null; this.lootHeadKey = null;
     this.ro = null; this.layoutRaf = 0;
     this.openT = 0; this.downBtn = null; this.downT = 0;
-    this.hpV = -1; this.hpMaxV = -1; this.bleedV = -1; this.hitArmed = false; this.hitT = 0;
+    this.hpV = -1; this.hpMaxV = -1; this.bleedV = -1; this.waterV = -1; this.energyV = -1; this.hitArmed = false; this.hitT = 0;
   }
 
   // ---------------------------------------------------------- data access
@@ -325,6 +115,40 @@ class Session {
     if (!c) return Infinity;
     try { return this.raid.revealedCount(c); } catch (e) { return c.searched ? grid.items.length : (c.revealed | 0); }
   }
+
+  /** How fast the player searches (× the time of a cell), as raid.js counts it. */
+  searchSpeed() { const p = this.raid && this.raid.player; return 1 + Math.max(-60, (p && p.feels ? p.feels('search') : 0) || 0) / 100; }
+
+  /** The element under the finger: it stays, also when its row is scrolled out of sight. */
+  get held() { return drag && drag.s === this ? drag.el : press && press.s === this ? press.el : null; }
+
+  /** Does a job, a collection or the next upgrade ask for this kind? (worked out once per opening) */
+  wanted(id) {
+    let w = this.want.get(id);
+    if (w === undefined) this.want.set(id, w = isWanted(G.profile, id));
+    return w;
+  }
+
+  /** What an item's cell shows besides the item: { cls, flags } for paintItem. */
+  lookOf(it, view) {
+    const d = def(it), loot = view && view.key === 'loot', p = this.raid && this.raid.player;
+    let cls = drag && drag.it === it ? ' drag-src' : '', flags = '';
+    if (view && !it.issued && this.wanted(it.id)) flags += svg('star');
+    if (loot) {
+      const b = better(it, wornLike(this.inv, it));
+      if (b) flags += svg(b > 0 ? 'up' : 'down');
+      else if (d.type === 'ammo' && this.uses(d.caliber)) flags += svg('arrow');
+      if (it === this.best) cls += ' best';
+    }
+    if (p && p.jams && p.jams.has(it)) flags += '<b>詰</b>';
+    if (!view && this.idleWhy(it, null)) cls += ' idle';
+    return { cls, flags };
+  }
+  /** Is one of the guns the player wears chambered for it? */
+  uses(caliber) { const inv = this.inv; return !!inv && [inv.primary, inv.secondary].some((g) => g && def(g).caliber === caliber); }
+
+  /** Text beside the name of the stash. */
+  stashLine(g) { return usedCells(g) + '/' + g.w * g.h; }
 
   /** Carried grids in quick-move priority order. */
   carriedGrids(withPouch) {
@@ -375,6 +199,105 @@ class Session {
     if (loc.grid === this.lootGrid) return 'loot';
     if (loc.grid === this.stash) return 'stash';
     return 'self';
+  }
+
+  // ---------------------------------------------------------- what the card and the workbench ask
+  /** Why nothing can be done with it right now ('' = go ahead). */
+  lockedWhy(it) {
+    const p = this.mode === 'raid' && this.raid ? this.raid.player : null;
+    if (!p) return '';
+    if (p.heal && p.heal.it === it) return '使っているところ';
+    return p.toss && p.toss.it === it ? '投げるところ' : '';
+  }
+
+  /** Why a slot is closed ('' = open): some helmets leave no room for 補助装備. */
+  slotShut(slot) {
+    const hat = slot === 'aux' && this.inv ? this.inv.helmet : null;
+    return hat && def(hat).noaux ? def(hat).name + 'を着けている間は、補助装備を使えない' : '';
+  }
+
+  /** Why something that is worn does nothing ('' = it works). */
+  idleWhy(it) {
+    const inv = this.inv, d = def(it);
+    if (!inv) return '';
+    if (inv.aux === it) return this.slotShut('aux');
+    const plates = inv.rig && inv.armor ? def(inv.rig).tier || 0 : 0;   // with both on, the better one takes the hits (actor.js)
+    if (!plates || (it !== inv.rig && it !== inv.armor)) return '';
+    const rig = plates > def(inv.armor).tier;
+    if (it === inv.armor && rig) return '弾を受けるのは、等級の高いリグ「' + def(inv.rig).name + '」の方';
+    return it === inv.rig && !rig && d.tier ? '弾を受けるのは「' + def(inv.armor).name + '」の方。両方着けても足し算にはならない' : '';
+  }
+
+  /** Would it do the player any good at home? Tried on a copy of the body. */
+  helps(it) {
+    if (this.mode !== 'hub' || !G.profile || !def(it).use) return false;
+    const p = { ...G.profile, body: G.profile.body ? JSON.parse(JSON.stringify(G.profile.body)) : null };
+    try { return useAtHome(p, { ...it }, { items: [] }).ok; } catch (e) { return false; }
+  }
+
+  /** Grids in which things at hand lie: the bags, in the hub the stash too. */
+  handGrids() { return this.mode === 'hub' ? this.carriedGrids(true).concat(this.stash || []) : this.carriedGrids(true); }
+
+  /** Guns at hand, the worn ones first. */
+  gunList() {
+    const inv = this.inv, out = [];
+    if (!inv) return out;
+    for (const k of ['primary', 'secondary']) if (inv[k]) out.push({ it: inv[k], where: SLOT_NAMES[k] });
+    for (const g of this.handGrids()) for (const e of g.items) if (def(e.it).type === 'weapon') out.push({ it: e.it, where: g === this.stash ? '倉庫' : '手持ち' });
+    return out;
+  }
+  guns() { return this.gunList().map((g) => g.it); }
+
+  /** The rounds 「弾を込める」 would take: the kind in the magazine, else what is carried, else the kind there is most of. */
+  loadsFor(gun, want = null) {
+    const d = def(gun), room = magOf(gun) - ((gun.ld && gun.ld.n) || 0), grids = this.handGrids();
+    if (room <= 0) return null;
+    const held = gun.ld && gun.ld.n > 0 ? gun.ld.a : want;
+    let best = null;
+    grids.forEach((g, i) => {
+      for (const { it } of g.items) {
+        const a = def(it);
+        if (a.type !== 'ammo' || a.caliber !== d.caliber || (held && it.id !== held) || (best && best.id === it.id)) continue;
+        const n = countItem(grids, it.id), bag = g !== this.stash ? 1e6 : 0;
+        if (!best || bag + n > best.w) best = { id: it.id, n: Math.min(n, room), grids, w: bag + n, i };
+      }
+    });
+    return best;
+  }
+
+  /** The tool to mend it with: the cheapest that fits. */
+  toolFor(it) {
+    let best = null;
+    for (const g of this.handGrids()) for (const e of g.items) if (def(e.it).fix && toolFits(e.it, it) && (!best || def(e.it).value < def(best).value)) best = e.it;
+    return best;
+  }
+
+  /** What a tool would mend: the worn piece in the worst condition, else the worst one that lies about. */
+  mendable(tool) {
+    const inv = this.inv;
+    if (!inv) return null;
+    const worst = (l) => l.filter((x) => x && toolFits(tool, x)).sort((a, b) => wear(a)[0] / wear(a)[2] - wear(b)[0] / wear(b)[2])[0] || null;
+    return worst(SLOTS.map((k) => inv[k])) || worst(this.handGrids().flatMap((g) => g.items.map((e) => e.it)));
+  }
+
+  /** What a sale of the whole kind would take from the stash (bulkSale). */
+  sameKind(it) { const st = this.stash; return st ? bulkSale(G.profile, st.items.map((e) => e.it).filter((x) => x.id === it.id)) : null; }
+
+  /** The throwable that flies next. */
+  throwId() { const e = this.raid && throwPick(this.raid.player); return e ? e.id : null; }
+
+  /** 「1.5秒」, with the 医務室 「1.5秒（医務室 -25%）」, as Actor.startHeal counts it. */
+  useTime(sec, d) {
+    const mul = d.type === 'med' ? this.healMul() : 1;
+    return Math.round((sec || 2) * mul * 100) / 100 + '秒' + (mul < 1 ? '（医務室 -' + Math.round((1 - mul) * 100) + '%）' : '');
+  }
+
+  /** What a moved item sounds like: cloth, steel, paper …, put on, picked up or laid down. */
+  moveSound(it) {
+    const loc = this.locate(it), kind = itemSoundOf(def(it));
+    if (loc && loc.kind === 'slot') App.sfx('ui.equip');
+    else if (loc && this.ownerOf(loc) !== 'self') App.sfx('drop', { kind, vol: 0.6 });
+    else App.sfx('pickup', { kind });
   }
 
   // ---------------------------------------------------------- primitive operations (no DOM)
@@ -483,7 +406,7 @@ class Session {
       if (d.slot === 'primary' && !inv.primary) return 'primary';
       return !inv.secondary ? 'secondary' : '';
     }
-    for (const k of GEAR_SLOTS) if (!inv[k] && slotAccepts(k, it)) return k;
+    for (const k of GEAR_SLOTS) if (!inv[k] && slotAccepts(k, it) && !this.slotShut(k)) return k;
     return '';
   }
 
@@ -533,10 +456,11 @@ class Session {
     const inv = this.inv;
     if (!inv || !slotAccepts(slot, it)) return false;
     if (loc.kind === 'slot' && loc.slot === slot) return true;
+    if (this.slotShut(slot)) return false;
     if (loc.kind === 'grid' && it.g && loc.grid === it.g) return false;
     const old = inv[slot] || null;
     this.detach(loc, it);
-    if (!old) { this.attachSlot(slot, it); return true; }
+    if (!old) { this.attachSlot(slot, it); this.putOn(it); return true; }
     inv[slot] = null;
     this.slotsTouched = true;
     // bag for bag: the new one goes on first and takes over the old one's contents (as much as fits), so a
@@ -558,8 +482,12 @@ class Session {
     const left = bags && old.g.items.length;
     if (dropped) this.msg(def(old).name + ' を足元に置いた' + (left ? '（中身入り）' : ''), 'info');
     else if (left) this.msg('入りきらない物は ' + def(old).name + ' に残した', 'warn');
+    this.putOn(it);
     return true;
   }
+
+  /** A piece that was just put on says when it switches another one off. */
+  putOn(it) { const why = this.inv.aux && def(it).noaux ? this.slotShut('aux') : this.idleWhy(it); if (why) this.msg(why, 'warn', 4); }
 
   /** Move the contents of bag `old` into bag `nu` where they fit. Returns the moves (for undoCarry). */
   carryOver(old, nu) {
@@ -653,7 +581,7 @@ class Session {
       }
     }
     if (res) {
-      if (this.mode === 'raid' && owner === 'loot') App.sfx('pickup'); else App.sfx('ui_click');
+      this.moveSound(it);
       if (res === 'part') this.msg('一部だけ移した', 'warn');
       this.changed();
       return true;
@@ -688,19 +616,21 @@ class Session {
       const r = this.takeToPlayer(it, loc);
       if (r === 'all') moved++; else left++;
     }
-    if (moved) App.sfx('pickup'); else App.sfx('ui_error');
+    if (moved) { this.moveSound(list[0]); if (moved > 1) App.sfx('pickup', { kind: 'cloth', delay: 0.12 }); } else App.sfx('ui_error');
     if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : '入りきらない', 'warn');
     else this.msg(moved + '点回収した', 'good');
     this.changed();
   }
 
-  /** sortGrid with a rollback (places, rotation, stack sizes) if anything would no longer fit; a second try packs by size. */
-  sortSafe(g) {
+  /** Pack a grid anew, in the order `mode` (SORTS) or by kind; everything stays as it was (places, rotation, stack sizes) if anything would no longer fit. */
+  sortSafe(g, mode = '') {
     if (!gridOk(g)) return false;
     const snap = g.items.map((e) => ({ it: e.it, x: e.x, y: e.y, r: e.it.r, n: e.it.n }));
-    for (const bySize of [false, true]) {
+    const ways = [() => sortGrid(g, false), () => sortGrid(g, true)];
+    if (mode) ways.unshift(() => packAs(g, sortItems(g.items.map((e) => e.it), mode)));
+    for (const pack of ways) {
       let rest = [];
-      try { rest = sortGrid(g, bySize) || []; } catch (e) { rest = [null]; }
+      try { rest = pack() || []; } catch (e) { rest = [null]; }
       if (!rest.length) { this.touched.add(g); return true; }
       g.items.length = 0;
       for (const e of snap) {
@@ -717,13 +647,22 @@ class Session {
     if (!g) return;
     const c = this.containerOf(g);
     if (c && this.visibleCount(g) < g.items.length) { this.msg('調べ終わってから整理できる', 'info'); return; }
-    if (this.sortSafe(g)) { App.sfx('ui_click'); this.changed(); } else this.msg('整理できなかった', 'warn');
+    if (this.sortSafe(g)) { this.pile = null; App.sfx('pickup', { kind: 'cloth' }); this.changed(); } else this.msg('整理できなかった', 'warn');
   }
 
-  sortStash() {
+  /** 「並べ替え」: the whole stash is packed in that order; filtered or as a list, only the view changes. */
+  sortStash(mode) {
     const g = this.stash;
     if (!g) return;
-    if (this.sortSafe(g)) { App.sfx('ui_click'); this.msg('倉庫を整理した', 'good'); this.changed(); } else this.msg('整理できなかった', 'warn');
+    look.sort = mode;
+    this.closePane();
+    if (this.plain()) {
+      if (!this.sortSafe(g, mode)) { App.sfx('ui_error'); this.msg('整理できなかった', 'warn'); return; }
+      App.sfx('pickup', { kind: 'cloth' });
+      this.msg('倉庫を「' + SORTS[mode] + '」の順に並べた', 'good');
+      this.changed();
+    } else { App.sfx('ui.tab'); this.syncStash(); }
+    if (this.stashScroll) this.stashScroll.scrollTop = 0;
   }
 
   /** 「戦利品を倉庫へ」: one tap for everything a raid brought home. */
@@ -764,7 +703,7 @@ class Session {
       if (p.reload && p.activeWeapon && p.activeWeapon() === it) p.reload = null;
     }
     if (took > 0) {
-      App.sfx('ui_click');
+      App.sfx('pickup', { kind: 'ammo' });
       this.msg(left > 0 ? took + '発抜いた。残りは入りきらない' : took + '発抜いた', left > 0 ? 'warn' : 'good');
       this.changed();
     } else { App.sfx('ui_error'); this.msg('弾をしまう場所がない', 'warn'); }
@@ -783,7 +722,7 @@ class Session {
     for (const g of grids) {
       if (!gridOk(g)) continue;
       const sp = findSpace(g, part);
-      if (sp) { this.attachGrid(g, part, sp.x, sp.y, sp.r); this.touched.add(loc.kind === 'grid' ? loc.grid : g); App.sfx('ui_click'); this.changed(); return true; }
+      if (sp) { this.attachGrid(g, part, sp.x, sp.y, sp.r); this.touched.add(loc.kind === 'grid' ? loc.grid : g); App.sfx('pickup', { kind: itemSoundOf(def(it)), vol: 0.7 }); this.changed(); return true; }
     }
     it.n = have;
     App.sfx('ui_error');
@@ -804,22 +743,97 @@ class Session {
     return true;
   }
 
+  /** 「使う」: in a raid it takes its time (Actor.startHeal), at home it works at once. */
   use(it) {
+    if (this.mode === 'hub') { this.useHome(it); return; }
     const raid = this.raid;
-    if (this.mode !== 'raid' || !raid) return;
+    if (!raid) return;
     const p = raid.player;
     let loc = this.locate(it);
     if (!loc) return;
-    if (p.heal) { this.msg('治療中だ', 'warn'); return; }
+    if (p.heal) { this.msg('ほかの物を使っているところ', 'warn'); return; }
     if (this.ownerOf(loc) === 'loot') {
       if (this.storeIn(it, loc, this.carriedGrids(true)) !== 'all') { this.msg('手持ちに空きがない', 'warn'); return; }
       this.changed();
       loc = this.locate(it);
     }
     let ok = false;
-    try { ok = p.startHeal(raid, it); } catch (e) { ok = false; }
-    if (ok) { this.closeCard(); this.msg(def(it).name + ' を使っている…', 'good'); }
+    try { ok = !!loc && p.startHeal(raid, it); } catch (e) { ok = false; }
+    if (ok) { this.closeCard(); if (!this.onBody()) this.msg(def(it).name + (def(it).type === 'food' ? 'を口にしている…' : 'を使っている…'), 'good'); }
     else this.msg('今は使えない', 'warn');
+  }
+
+  useHome(it) {
+    const loc = this.locate(it), d = def(it);
+    if (!loc || loc.kind !== 'grid') return;
+    const r = useAtHome(G.profile, it, loc.grid);
+    if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg || 'いまは必要ない', 'info'); return; }
+    this.touched.add(loc.grid);
+    const kind = healSoundOf(d.use, d);
+    App.sfx(kind === 'eat' || kind === 'drink' ? kind : 'heal', { kind, time: 1.2 });
+    this.msg(r.msg, 'good');
+    this.changed();
+  }
+
+  /** 「弾を込める」 in the hub. */
+  load(gun, id = null) {
+    const l = this.loadsFor(gun, id);
+    if (!l || (id && l.id !== id)) { App.sfx('ui_error'); this.msg(magOf(gun) <= ((gun.ld && gun.ld.n) || 0) ? 'もう入らない' : '同じ弾だけを足せる。先に弾を抜く', 'warn'); return false; }
+    const n = loadRounds(gun, l.grids, l.id, l.n);
+    if (!n) return false;
+    for (const g of l.grids) this.touched.add(g);
+    this.reworked(gun);
+    App.sfx('pickup', { kind: 'ammo' });
+    this.msg(def(l.id).name + 'を' + n + '発込めた', 'good');
+    this.changed();
+    return true;
+  }
+
+  /** One use of a tool on a gun or a piece of armour. */
+  mend(tool, it) {
+    const loc = tool && it ? this.locate(tool) : null;
+    if (!loc || loc.kind !== 'grid') return false;
+    const r = mendWith(tool, it, loc.grid);
+    if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'warn'); return false; }
+    this.touched.add(loc.grid);
+    this.reworked(it);
+    App.sfx('ui.repair');
+    const [now, , max] = wear(it);
+    this.msg(r.msg + '（' + Math.round(now / max * 100) + '%）', 'good');
+    this.changed();
+    return true;
+  }
+
+  /** An item changed where it lies: its slot or its grid is drawn again. */
+  reworked(it) { const at = this.locate(it); if (at && at.kind === 'slot') this.slotsTouched = true; else if (at) this.touched.add(at.grid); }
+
+  // ---------------------------------------------------------- the workbench
+  /** Open the workbench for a gun (null: the first one that takes the part). o: { part, slot } */
+  openBench(gun, o = {}) {
+    if (!this.root) return;
+    if (!gun) gun = gunsFor(o.part, this.guns())[0];
+    if (!gun) { this.msg('この部品の合う銃が手元にない', 'warn'); return; }
+    this.closeCard(); this.closePane();
+    const raid = this.mode === 'raid';
+    const all = () => { const from = this.handGrids(); return raid ? from : [this.stash, ...from].filter((g, i, l) => g && l.indexOf(g) === i); };
+    const done = (it, r) => {
+      if (r.ok) { for (const g of all()) this.touched.add(g); this.reworked(it); App.sfx('ui.equip'); this.msg(r.msg, 'good'); this.changed(); } else { App.sfx('ui_error'); if (r.msg) this.msg(r.msg, 'warn', 3.2); }
+      return r;
+    };
+    const p = raid ? this.raid.player : null, busy = (it) => {
+      if (p && p.heal) return { ok: false, msg: '手がふさがっている' };
+      if (p && p.reload && p.activeWeapon() === it) p.reload = null;   // the magazine it was about to go into may be gone
+      return null;
+    };
+    const pane = new ModPane({
+      raid, leftHanded: !!(G.profile && G.profile.settings && G.profile.settings.leftHanded), grids: () => this.handGrids(), guns: () => this.gunList(),
+      fit: (it, part, grid) => done(it, busy(it) || fitPart(it, part, grid, all(), { raid })),
+      strip: (it, slot) => done(it, busy(it) || stripPart(it, slot, all(), { raid })),
+      card: (it) => this.openCard(it, null), sfx: (n) => App.sfx(n),
+    }, gun, o);
+    this.showPane(pane);
+    pane.layout();
+    App.sfx('ui.tab');
   }
 
   async sellItem(it) {
@@ -845,9 +859,43 @@ class Session {
       if (loc.kind === 'slot') this.slotsTouched = true; else this.touched.add(loc.grid);
       App.sfx('ui_sell');
       this.msg(res.msg, 'good');
+      this.trusts([res]);
       this.closeCard();
       this.changed();
     } else { App.sfx('ui_error'); this.msg('売却できなかった', 'warn'); }
+  }
+
+  /** 「信頼が上がった」 for every trader whose trust rose with a sale. */
+  trusts(results) {
+    const up = new Map();
+    for (const r of results) if (r.trust) up.set(r.trader, r.trust);
+    for (const [id, lv] of up) this.msg(TRADERS[id].name + 'の信頼が' + lv + 'になった', 'good');
+  }
+
+  /** Sell many at once (all of them lie in the stash); called after the player said yes. */
+  sellMany(items) {
+    const st = this.stash, res = [];
+    let cr = 0;
+    for (const it of items) {
+      if (!st.items.some((e) => e.it === it)) continue;   // the profile may have changed meanwhile
+      const r = sell(G.profile, it, st);
+      if (r && r.ok) { res.push(r); cr += r.price; }
+    }
+    if (!res.length) { App.sfx('ui_error'); this.msg('売れる物がない', 'warn'); return; }
+    this.touched.add(st);
+    App.sfx('ui_sell');
+    this.msg(res.length + '点を ' + fmtN(cr) + ' CR で売却', 'good');
+    this.trusts(res);
+    this.closeCard(); this.closePane();
+    this.changed();
+  }
+
+  /** 「同じ物を n点」 of the card. */
+  async sellKind(it) {
+    const s = this.sameKind(it);
+    if (!s || !s.sell.length) return;
+    const ok = await App.confirm(def(it).name + ' ' + s.n + '点を ' + fmtN(s.cr) + ' CR で売りますか？' + (s.keep.length ? '\n依頼などで使う' + s.keep.reduce((n, x) => n + (x.n || 1), 0) + '点は残します。' : ''), '売る', 'やめる');
+    if (ok) this.sellMany(s.sell);
   }
 
   /** Card 装備 / 外す. */
@@ -857,15 +905,15 @@ class Session {
     if (loc.kind === 'slot') {
       let res = this.mode === 'hub' ? this.storeIn(it, loc, [this.stash]) : this.storeIn(it, loc, this.carriedGrids(false));
       if (!res && this.mode === 'raid' && this.lootGrid) res = this.storeIn(it, loc, [this.lootGrid]);
-      if (res) { App.sfx('ui_click'); this.closeCard(); this.changed(); return; }
+      if (res) { this.moveSound(it); this.closeCard(); this.changed(); return; }
       App.sfx('ui_error');
       this.msg(it.g && it.g.items.length && this.mode === 'raid' ? '中身の入ったバッグはしまえない' : 'しまう場所がない', 'warn');
       return;
     }
     const slot = this.equipSlotFor(it);
-    if (slot && this.equipTo(it, loc, slot)) { App.sfx('ui_click'); this.closeCard(); this.changed(); return; }
+    if (slot && this.equipTo(it, loc, slot)) { App.sfx('ui.equip'); this.closeCard(); this.changed(); return; }
     App.sfx('ui_error');
-    this.msg('入れ替える場所がない', 'warn');
+    this.msg((slot && this.slotShut(slot)) || '入れ替える場所がない', 'warn', 3.2);
   }
 
   /** After any change: re-render what was touched, notify the game. */
@@ -883,13 +931,16 @@ class Session {
       try { App.save(); } catch (e) { /* storage may throw */ }
     }
     if (!this.root) { this.touched.clear(); this.slotsTouched = false; return; }
-    const slots = this.slotsTouched;
+    const slots = this.slotsTouched, st = this.stash && this.touched.has(this.stash), loot = this.lootGrid && (slots || this.touched.has(this.lootGrid));
     this.slotsTouched = false;
     if (slots) { this.renderSlots(); this.syncCarried(); }
-    for (const v of this.views) if (v.grid && (this.touched.has(v.grid) || slots)) v.render();
+    for (const v of this.views) if (v.grid && v !== this.lootView && v !== this.stashView && (this.touched.has(v.grid) || slots)) v.render();
+    if (st) this.syncStash();
+    if (loot) this.renderLoot();
     this.touched.clear();
     this.renderTotals();
-    if (this.mode === 'raid') this.renderLootHead();
+    if (this.pane && this.pane.kind === 'mod' && !this.locate(this.pane.gun)) this.closePane();
+    if (this.onBody()) this.pane.refresh();
     if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
     else if (this.cardEl && this.cardIt) this.openCard(this.cardIt, null, true);
   }
@@ -899,16 +950,29 @@ class Session {
     this.root = root;
     this.slots = {};
     const slotBox = h('div', 'inv-slots');
+    slotBox.tabIndex = 0; slotBox.setAttribute('role', 'group'); slotBox.setAttribute('aria-label', '装備');
     for (const k of SLOTS) {
       const el = h('div', 'is is-' + k);
       el._slot = k;
       const sil = h('img', 'is-sil');
       sil.alt = ''; sil.draggable = false;
       const lab = h('span', 'is-l', SLOT_SHORT[k] || SLOT_NAMES[k] || k);
-      el.append(sil, lab);
+      const no = h('span', 'is-no');
+      no.innerHTML = svg('lock');
+      no.hidden = true;
+      el.append(sil, lab, no);
       slotBox.appendChild(el);
-      this.slots[k] = { el, sil, lab, it: null, itEl: null, silKey: null };
+      this.slots[k] = { el, sil, lab, no, it: null, itEl: null, silKey: null };
     }
+    // the last tile: what all of it weighs, and what that does
+    const ld = this.loadEl = button('is is-load', '', 'load');
+    this.wEl = h('b', 'num', '0.0');
+    this.wBar = h('i', 'ld-b');
+    this.wWord = h('span', 'ld-w', '');
+    const wn = h('span', 'ld-n');
+    wn.append(this.wEl, h('small', '', 'kg'));
+    ld.append(h('span', 'is-l', '重さ'), wn, this.wBar, this.wWord);
+    slotBox.appendChild(ld);
     this.slotBox = slotBox;
     this.carried = {
       rig: new GridView(this, 'rig', SLOT_NAMES.rig),
@@ -917,7 +981,7 @@ class Session {
       bp: new GridView(this, 'bp', SLOT_NAMES.backpack),
     };
     const shield = h('span', 'igw-ic');
-    shield.innerHTML = SVG_SHIELD;
+    shield.innerHTML = svg('shield');
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
     this.carried.pouch.el.title = '倒れても中身は残る。メイン武器とアーマーは入らない';
     this.carriedBox = h('div', 'inv-grids');
@@ -927,6 +991,7 @@ class Session {
       this.downT = performance.now();
       onDown(this, e);
     });
+    root.addEventListener('scroll', (e) => { for (const v of this.tall || []) if (v.scroller === e.target) v.scrolled(); }, { capture: true, passive: true });
     root.addEventListener('touchmove', (e) => { if (drag && drag.s === this && e.cancelable) e.preventDefault(); }, { passive: false });
     root.addEventListener('contextmenu', (e) => { if (e.target && e.target.closest && e.target.closest('.ii, .is')) e.preventDefault(); });
     root.addEventListener('scroll', () => { if (drag && drag.s === this) this.rectsDirty = true; }, true);
@@ -942,25 +1007,29 @@ class Session {
     const head = h('div', 'inv-head');
     head.appendChild(h('h2', 'inv-title', '所持品'));
     const stats = h('div', 'inv-stats');
-    const sw = h('span', 'inv-stat');
-    this.wEl = h('b', 'num', '0.0');
-    sw.append(this.wEl, h('small', '', 'kg'));
-    const sv = h('span', 'inv-stat');
+    const sv = h('span', 'inv-stat inv-worth');
     this.vEl = h('b', 'num', '0');
     sv.append(this.vEl, h('small', '', 'CR'));
+    const need = (word) => { const s = h('span', 'inv-stat inv-need'), b = h('b', 'num', ''); s.append(h('small', '', word), b); s._b = b; return s; };
+    this.waterEl = need('水分'); this.energyEl = need('栄養');
     const hp = h('span', 'inv-stat inv-hp');
     this.hpEl = h('b', 'num', '0');
     this.hpMaxEl = h('small', '', '/100');
     hp.append(h('small', 'inv-hp-l', 'HP'), this.hpEl, this.hpMaxEl);
     this.hpChip = hp;
     this.bleedEl = h('span', 'inv-bleed');
-    this.bleedEl.innerHTML = SVG_DROP;
+    this.bleedEl.innerHTML = svg('drop');
     this.bleedN = h('b', 'num', '');
-    this.bleedEl.append(h('small', '', '出血'), this.bleedN);
+    this.bleedL = h('small', '', '出血');
+    this.bleedEl.append(this.bleedL, this.bleedN);
     this.bleedEl.hidden = true;
-    stats.append(hp, this.bleedEl, sw, sv);
+    const vit = this.vitEl = button('inv-vit', '', 'body');   // the way to the body panel
+    vit.setAttribute('aria-label', '体の状態を開く');
+    vit.append(h('i', 'inv-vit-u'), hp, this.bleedEl, this.waterEl, this.energyEl);
+    vit.insertAdjacentHTML('beforeend', svg('next'));
+    stats.append(vit, sv);
     const x = button('inv-x', '', 'close');
-    x.innerHTML = SVG_X;
+    x.innerHTML = svg('x');
     x.setAttribute('aria-label', '閉じる');
     head.append(stats, x);
     const body = h('div', 'inv-body');
@@ -984,12 +1053,15 @@ class Session {
     const btns = h('div', 'il-btns');
     this.btnAll = button('btn il-b', '全回収', 'takeall');
     this.btnVal = button('btn il-b', '貴重品', 'takeval');
+    this.bestEl = button('il-best', '', 'best');
+    this.bestEl.hidden = true;
     this.btnSort = button('btn il-b ghost', '整理', 'sortloot');
     btns.append(this.btnAll, this.btnVal, this.btnSort);
-    lh.append(row, this.lootProg, btns);
+    lh.append(row, this.lootProg, btns, this.bestEl);
     this.lootScroll = h('div', 'il-scroll');
     this.lootView = new GridView(this, 'loot', '');
     this.lootView.head.hidden = true;
+    this.lootView.gridEl.setAttribute('aria-label', '箱や遺体の中身');
     this.lootScroll.appendChild(this.lootView.el);
     this.views.push(this.lootView);
     this.groundEl = h('div', 'il-empty');
@@ -1004,7 +1076,7 @@ class Session {
     this.flashEl = h('div', 'inv-flash');
     this.hitEl = h('div', 'inv-hit');
     this.hitArrow = h('span', 'inv-hit-a');
-    this.hitArrow.innerHTML = SVG_ARROW;
+    this.hitArrow.innerHTML = svg('arrow');
     this.hitTxt = h('span', 'inv-hit-t', '被弾中');
     this.hitEl.append(this.hitArrow, this.hitTxt);
     root.append(head, body, this.hitEl, this.msgEl, this.flashEl);
@@ -1018,44 +1090,54 @@ class Session {
     const body = h('div', 'inv-body');
     const self = h('div', 'inv-self');
     this.slotCol = h('section', 'inv-col inv-slotcol');
-    const sum = h('div', 'inv-sum');
-    const sw = h('span', 'inv-stat');
-    this.wEl = h('b', 'num', '0.0');
-    sw.append(h('small', '', '重量'), this.wEl, h('small', '', 'kg'));
-    const sv = h('span', 'inv-stat');
+    const sum = h('div', 'inv-sum'), sv = h('span', 'inv-stat');
     this.vEl = h('b', 'num', '0');
     sv.append(h('small', '', '価値'), this.vEl, h('small', '', 'CR'));
-    sum.append(sw, sv);
+    const bench = button('btn inv-bench', '銃の改造', 'bench');
+    const me = this.bodyBtn = button('btn inv-me', '', 'body');
+    me.innerHTML = svg('body') + '<span>体</span><b></b>';
+    sum.append(sv, me, bench);
     this.slotCol.append(sum, this.slotBox);
     this.carriedCol = h('section', 'inv-col inv-carried');
     self.append(this.slotCol, this.carriedCol);
     this.selfEl = self;
     const st = h('section', 'inv-col inv-stash');
-    const sh = h('div', 'ist-head');
-    const chips = h('div', 'ist-chips');
-    this.chipEls = [];
-    for (const [k, label] of FILTERS) {
-      const c = button('chip' + (k === this.filter ? ' on' : ''), label, 'filter');
-      c.dataset.f = k;
-      chips.appendChild(c);
-      this.chipEls.push(c);
-    }
-    const sort = button('btn ist-sort', '', 'sortstash');
-    sort.innerHTML = SVG_SORT + '<span>整理</span>';
-    sh.append(chips, sort);
+    const sh = this.stashHead = h('div', 'ist-head');
+    const tool = (name, act, label) => { const b = button('ist-t', '', act); b.innerHTML = svg(name); b.setAttribute('aria-label', label); return b; };
+    this.chipBox = h('div', 'ist-chips');
+    const find = this.findEl = h('div', 'ist-find'), inp = this.findIn = h('input', '');
+    inp.type = 'search'; inp.placeholder = '名前・口径・効果'; inp.setAttribute('aria-label', '倉庫の中を探す'); inp.autocomplete = 'off'; inp.enterKeyHint = 'search'; inp.maxLength = 30;
+    inp.addEventListener('input', () => this.setQuery(inp.value));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.stopPropagation(); } else e.stopPropagation(); });
+    find.append(inp, tool('x', 'findoff', '検索をやめる'));
+    this.viewBtn = tool('list', 'view', '');
+    this.filterBtn = tool('filter', 'filters', '絞り込み');
+    this.filterEl = h('span', 'fl');
+    this.filterBtn.appendChild(this.filterEl);
+    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.orderBtn = tool('sort', 'order', '並べ替え'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
-    this.stowEl.innerHTML = SVG_STOW + '<span></span>';
+    this.stowEl.innerHTML = svg('stow') + '<span></span>';
     this.stowEl.hidden = true;
     this.stashScroll = h('div', 'ist-scroll');
+    this.stashLn = h('div', 'ist-line');
+    this.noneEl = h('p', 'ist-none');
+    this.noneEl.hidden = true;
     st.append(sh, this.stowEl, this.stashScroll);
     this.stashCol = st;
     body.append(self, st);
     root.appendChild(body);
     this.carriedCol.appendChild(this.carriedBox);
     this.stashView = new GridView(this, 'stash', '倉庫');
-    this.stashView.filter = null;
-    this.stashScroll.appendChild(this.stashView.el);
+    this.stashView.head.hidden = true;
+    this.stashView.scroller = this.stashScroll;
+    this.listView = new ListView('inv-list', () => this.makeRow(), (el, r) => this.paintRow(el, r));
+    this.listView.scroller = this.stashScroll;
+    this.listView.el.hidden = true;
+    this.listView.el.setAttribute('aria-label', '倉庫の一覧');
+    this.tall = [this.stashView, this.listView];
+    this.stashScroll.append(this.stashLn, this.noneEl, this.stashView.el, this.listView.el);
     this.views.push(this.stashView);
+    if (look.query) { this.findIn.value = look.query; this.showFind(true); }
     el.appendChild(root);
     this.host = el;
   }
@@ -1063,7 +1145,7 @@ class Session {
   destroy() {
     if (drag && drag.s === this) { endDrag(false); if (ghost) ghost.classList.remove('on'); }
     if (press && press.s === this) cancelPress();
-    this.closeCard();
+    this.closeCard(); this.closePane();
     if (this.ro) { try { this.ro.disconnect(); } catch (e) { /* ignore */ } this.ro = null; }
     if (this.layoutRaf) { cancelAnimationFrame(this.layoutRaf); this.layoutRaf = 0; }
     if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
@@ -1078,6 +1160,7 @@ class Session {
       if (!this.root || (this.mode === 'raid' && !this.open)) return;
       if (this.applyLayout()) this.renderAll(true);
       this.refitCard();
+      if (this.pane && this.pane.layout) this.pane.layout();
     });
   }
 
@@ -1089,18 +1172,19 @@ class Session {
     const pad = getComputedStyle(root), px = (v) => parseFloat(v) || 0;
     const W = (root.clientWidth || window.innerWidth || 800) - px(pad.paddingLeft) - px(pad.paddingRight);
     const H = (root.clientHeight || window.innerHeight || 400) - px(pad.paddingTop) - px(pad.paddingBottom);
+    this.viewH = H;
     const inv = this.inv;
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
-    const carriedCols = Math.max(6, bpW, rigW + 2);
+    const carriedCols = Math.max(6, bpW, rigW);
     let layout, cell, maxCell = W >= 1000 && H >= 600 ? 56 : 48;
     if (this.mode === 'raid') {
       const lg = this.lootGrid;
-      const lootCols = lg ? Math.max(4, lg.w) : 5;
+      const lootCols = lg ? Math.max(4, Math.min(LOOT_COLS, lg.w)) : 5;
       if (W >= 560 && W >= H * 1.05) {
         layout = 'land';
         // slots column ≈ 3 cells, carried, loot; fixed px: paddings, gaps, borders
-        cell = Math.floor((W - 96) / (3.1 + carriedCols + lootCols));
+        cell = Math.floor((W - 90) / (3 + carriedCols + lootCols));
       } else {
         layout = 'port';
         cell = Math.floor((W - 32) / Math.max(carriedCols, lootCols));
@@ -1119,16 +1203,21 @@ class Session {
       }
       cell = Math.max(layout === 'land' ? 25 : 28, Math.min(maxCell, cell));
     }
-    const changed = layout !== this.layout || cell !== this.cell;
+    const low = H <= LOW && layout !== 'port';
+    if (low !== this.low) { this.low = low; root.classList.toggle('low', low); }
+    const short = this.mode === 'hub' && layout === 'port' && H < 560;   // small phones upright: the bags still show below the worn things
+    root.classList.toggle('short', short);
+    let tile = short ? 46 : Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
+    if (this.mode === 'raid' && layout === 'land') tile = Math.max(48, Math.min(tile, Math.floor((H - 96) / 4.6)));   // two guns and three rows are in sight at once
+    const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
     if (layout !== this.layout) {
       root.classList.remove('land', 'port', 'wide');
       root.classList.add(layout);
       this.layout = layout;
     }
-    if (cell !== this.cell || changed) {
-      this.cell = cell;
+    if (changed) {
+      this.cell = cell; this.tile = tile;
       this.iconCell = iconCellFor(cell);
-      const tile = Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
       root.style.setProperty('--cell', cell + 'px');
       root.style.setProperty('--tile', tile + 'px');
       root.style.setProperty('--ccols', String(carriedCols));
@@ -1160,10 +1249,11 @@ class Session {
     this.renderSlots();
     this.syncCarried();
     if (this.mode === 'raid') this.syncLoot();
-    if (this.stashView) { this.stashView.setGrid(this.stash); this.applyFilter(); }
-    for (const v of this.views) if (v.grid) v.render();
+    this.want.clear();
+    if (this.stashView) this.syncStash();
+    for (const v of this.views) if (v.grid && v !== this.stashView && v !== this.lootView) v.render();
     this.renderTotals();
-    if (this.mode === 'raid') this.renderLootHead();
+    if (force && this.pane && this.pane.kind === 'mod') { this.pane.refresh(); this.pane.layout(); }
   }
 
   repaint() { this.renderAll(true); }
@@ -1174,12 +1264,8 @@ class Session {
     for (const k of SLOTS) {
       const sl = this.slots[k];
       const it = inv ? inv[k] || null : null;
-      const sk = (iconURL ? 'i' : 't') + this.iconCell;
-      if (sl.silKey !== sk) {
-        sl.silKey = sk;
-        const src = iconSrc(def(SLOT_SIL[k]), 0, this.iconCell);
-        if (src) { sl.sil.src = src; sl.sil.hidden = false; } else { sl.sil.removeAttribute('src'); sl.sil.hidden = true; }
-      }
+      const sk = (ready() ? 'i' : 't') + this.iconCell;
+      if (!it && sl.silKey !== sk) { sl.silKey = sk; setIcon(sl.sil, def(SLOT_SIL[k]), 0, this.iconCell); }
       if (it) {
         if (!sl.itEl) { sl.itEl = itemEl(); sl.itEl._slot = k; sl.el.appendChild(sl.itEl); }
         const el = sl.itEl;
@@ -1187,13 +1273,15 @@ class Session {
         el._view = null;
         el._slot = k;
         const d = def(it);
-        paintItem(el, it, this, Math.max(2, d.w || 1), (drag && drag.it === it ? ' drag-src' : ''));
+        paintItem(el, it, this, Math.max(2, d.w || 1), this.lookOf(it, null));
         sl.el.classList.add('full');
       } else {
         if (sl.itEl) { sl.itEl.remove(); sl.itEl = null; }
         sl.el.classList.remove('full');
       }
       sl.it = it;
+      const shut = !!this.slotShut(k);
+      if (sl.no.hidden === shut) { sl.no.hidden = !shut; sl.el.classList.toggle('shut', shut); }
     }
     this.slotSigV = this.slotSig();
   }
@@ -1204,7 +1292,7 @@ class Session {
     let s = 17;
     for (let i = 0; i < SLOTS.length; i++) {
       const it = inv[SLOTS[i]];
-      s = (s * 31 + (it ? idOf(it) * 7 + Math.ceil(it.d || 0) * 3 + (it.ld ? it.ld.n | 0 : 0) : 0)) | 0;
+      s = (s * 31 + (it ? itemSig(it) : 0)) | 0;
     }
     return s;
   }
@@ -1222,20 +1310,38 @@ class Session {
     for (const k of ['pockets', 'pouch', 'rig', 'bp']) if (c[k].grid && c[k].sig !== gridSig(c[k].grid, Infinity)) c[k].render();
     // carried column width follows the widest grid
     const bpW = c.bp.grid ? c.bp.grid.w : 0, rigW = c.rig.grid ? c.rig.grid.w : 0;
-    const cols = String(Math.max(6, bpW, rigW + 2));
+    const cols = String(Math.max(6, bpW, rigW));
     if (this.root && this.root.style.getPropertyValue('--ccols') !== cols) { this.root.style.setProperty('--ccols', cols); this.scheduleLayout(); }
   }
 
   /** Bind the loot pane to raid.looting (or hide it). */
   syncLoot() {
     const l = this.raid ? this.raid.looting : null;
+    if (l !== this.loot) this.pile = null;
     this.loot = l;
     const g = l && gridOk(l.grid) ? l.grid : null;
-    this.lootView.setGrid(g);
+    if (!g) this.lootView.setGrid(null);
     this.lootCol.classList.toggle('has', !!g);
     if (this.root) this.root.classList.toggle('looting', !!g);
     this.lootHeadKey = null;
-    if (g) this.lootView.render();
+    this.renderLoot();
+  }
+
+  /** The loot grid, its best find and its head. A wide grid is shown packed: what is taken leaves a gap, nothing jumps. */
+  renderLoot() {
+    const g = this.lootGrid, v = this.lootView;
+    this.best = null;
+    if (g) {
+      if (g.w > LOOT_COLS) {
+        const its = g.items.map((e) => e.it), seen = new Set(this.pile ? this.pile.items.map((e) => e.it) : []);
+        if (!this.pile || its.some((it) => !seen.has(it))) this.pile = layOut(sortItems(its, 'cell'), LOOT_COLS, 4);
+        else this.pile.items = this.pile.items.filter((e) => its.includes(e.it));
+        v.setGrid(this.pile, g);
+      } else v.setGrid(g);
+      const vis = this.visibleCount(g);
+      this.best = bestFind(g.items.slice(0, vis === Infinity ? undefined : vis).map((e) => e.it), G.profile);
+      v.render();
+    }
     this.renderLootHead();
   }
 
@@ -1250,8 +1356,8 @@ class Session {
   renderLootHead() {
     if (this.mode !== 'raid' || !this.lootHead) return;
     const l = this.raid ? this.raid.looting : null;
-    const g = this.lootView.grid;
-    if (!l || !g) return;
+    const v0 = this.lootView, g = v0.grid;
+    if (!l || !g) { this.bestShown = undefined; return; }
     const c = this.containerOf(g);
     const vis = this.visibleCount(g);
     const n = g.items.length;
@@ -1270,44 +1376,204 @@ class Session {
       const any = vis > 0;
       this.btnAll.disabled = !any;
       this.btnVal.disabled = !any;
-      this.btnSort.disabled = !n || (!!c && vis < n);
+      this.btnSort.hidden = !!v0.real;   // a corpse is shown packed anyway
+      this.btnSort.disabled = !n || !!v0.real || (!!c && vis < n);
+    }
+    const b = this.best;
+    if (b !== this.bestShown) {
+      this.bestShown = b;
+      this.bestEl.hidden = !b;
+      if (b) {
+        const d = def(b), cells = (d.w || 1) * (d.h || 1), worth = h('span', 'il-bv num', fmtN(itemValue(b)));
+        worth.appendChild(h('i', '', ' CR'));
+        if (cells > 1) worth.appendChild(h('small', '', '1マス ' + fmtN(perCell(b))));
+        this.bestEl.className = 'il-best r' + rarOf(d);
+        this.bestEl.replaceChildren(h('b', 'il-bn', d.name), worth, h('span', 'il-bt', '取る'));
+        this.bestEl.setAttribute('aria-label', d.name + 'を取る');
+      }
     }
   }
 
+  /** Weight and value of what is carried. */
   renderTotals() {
     this.renderStow();
     if (!this.wEl) return;
-    let kg = 0, cr = 0;
-    try {
-      if (this.mode === 'raid' && this.raid) {
-        const p = this.raid.player;
-        kg = p.totalWeight();
-        cr = this.raid.carriedValue();
-      } else {
-        const inv = this.inv;
-        if (inv) {
-          for (const k of SLOTS) { const it = inv[k]; if (it) { kg += itemWeight(it); cr += itemValue(it); } }
-          for (const g of [inv.pockets, inv.pouch]) if (gridOk(g)) for (const e of g.items) { kg += itemWeight(e.it); cr += itemValue(e.it); }
-        }
-      }
-    } catch (e) { /* odd data */ }
+    const { kg, cr } = this.totals(), eff = loadEffect(kg, this.moreLoad());
     const w = fmtKg(kg), v = fmtN(cr);
-    if (w !== this.totW) {
-      this.totW = w;
+    if (w + '/' + eff.soft !== this.totW) {
+      this.totW = w + '/' + eff.soft;
+      const say = loadWords(kg, eff), top = eff.hard * 1.25;
       this.wEl.textContent = w;
-      const soft = (PLAYER.weight && PLAYER.weight.soft) || 25, hard = (PLAYER.weight && PLAYER.weight.hard) || 40;
-      const cls = kg > hard ? 'num over2' : kg > soft ? 'num over' : 'num';
-      if (this.wEl.className !== cls) this.wEl.className = cls;
+      this.wWord.textContent = this.mode === 'raid' && this.layout === 'land' ? say.tiny : say.short;
+      this.loadEl.classList.toggle('over', say.level === 1);
+      this.loadEl.classList.toggle('over2', say.level === 2);
+      this.wBar.style.setProperty('--p', Math.min(1, kg / top).toFixed(3));
+      this.wBar.style.setProperty('--s', (eff.soft / top).toFixed(3));
+      this.wBar.style.setProperty('--h', (eff.hard / top).toFixed(3));
+      this.loadEl.setAttribute('aria-label', '重さ ' + w + ' kg。' + say.word);
     }
     if (v !== this.totV) { this.totV = v; this.vEl.textContent = v; }
+    if (this.bodyBtn && G.profile) {
+      const w = stateWord(this);
+      this.bodyBtn.lastElementChild.textContent = w.t;
+      this.bodyBtn.className = 'btn inv-me ' + w.tone;
+      this.bodyBtn.setAttribute('aria-label', '体の状態：' + w.t);
+    }
   }
 
-  applyFilter() {
-    if (!this.stashView) return;
-    const f = this.filter;
-    this.stashView.filter = f === 'all' ? null : (d) => catOf(d) === f;
-    if (this.chipEls) for (const c of this.chipEls) c.classList.toggle('on', c.dataset.f === f);
+  totals() {
+    let kg = 0, cr = 0;
+    try {
+      if (this.mode === 'raid' && this.raid) return { kg: this.raid.player.totalWeight(), cr: this.raid.carriedValue() };
+      const inv = this.inv;
+      if (inv) {
+        for (const k of SLOTS) { const it = inv[k]; if (it) { kg += itemWeight(it); cr += itemValue(it); } }
+        for (const g of [inv.pockets, inv.pouch]) if (gridOk(g)) for (const e of g.items) { kg += itemWeight(e.it); cr += itemValue(e.it); }
+      }
+    } catch (e) { /* odd data */ }
+    return { kg, cr };
   }
+  /** Extra strength in kg: medicine and collections in a raid, collections at home. */
+  moreLoad() { return this.mode === 'raid' ? (this.raid && this.raid.player.fit && this.raid.player.fit.carry) || 0 : G.profile ? setPerk(G.profile, 'carry') || 0 : 0; }
+
+  // ---------------------------------------------------------- the stash: filter, search, order, list
+  /** Is the stash shown as it is (not filtered, not searched, not as a list)? */
+  plain() { return look.filter === 'all' && !look.query.trim() && !look.list; }
+
+  /** Bind the stash pane to the stash: as it is, as a packed picture of what the filter shows, or as a list of kinds. */
+  syncStash() {
+    const g = this.stash, v = this.stashView;
+    if (!v) return;
+    if (!g) { v.setGrid(null); this.listView.el.hidden = true; return; }
+    const p = G.profile, all = g.items.map((e) => e.it), f = facets(all), q = look.query.trim();
+    for (const it of all) if (this.wanted(it.id)) f.want++;   // the answers are kept for the marks on the items
+    if (look.filter !== 'all' && !all.some(keeps(look.filter, p)) && !q) look.filter = 'all';   // the last one of them is gone
+    this.renderChips(f);
+    let its = all;
+    if (!this.plain()) {
+      its = sortItems(all.filter(keeps(look.filter, p)), look.sort);
+      if (q) its = search(its, q, reads);
+    }
+    this.shown = its;
+    this.listView.el.hidden = !look.list || !its.length;
+    if (look.list) { v.setGrid(null); this.listView.setRows(q ? groupKinds(its) : sortKinds(its, look.sort)); } else {
+      if (this.plain()) v.setGrid(g); else v.setGrid(its.length ? layOut(its, g.w, 3) : null, g);
+      if (v.grid) v.render();
+    }
+    this.noneEl.hidden = its.length > 0;
+    this.bulkBtn.disabled = this.orderBtn.disabled = !all.length;
+    if (!this.noneEl.hidden) this.noneEl.innerHTML = tx(q ? '「' + q.replace(/[<>&]/g, '') + '」に合う物は倉庫にない' : all.length ? 'ここに入る物は倉庫にない' : '倉庫は空。レイドから持ち帰った物と、取引で買った物がここに入る');
+    const used = usedCells(g), size = g.w * g.h, line = [this.plain() ? '倉庫' : (q ? '「' + q + '」' : filterName(look.filter)) + ' ' + its.length + '点', '使用 ' + used + ' / ' + size];
+    this.stashLn.replaceChildren(h('span', '', line[0]), h('span', 'num' + (used > size * 0.92 ? ' full' : ''), line[1]));
+    this.viewBtn.innerHTML = svg(look.list ? 'grid' : 'list');
+    this.viewBtn.setAttribute('aria-label', look.list ? 'マス目で見る' : '一覧で見る');
+  }
+
+  /** The row of filters: everything, what is needed, and the types there are. */
+  renderChips(f) {
+    const rows = [['all', 'すべて', f.all], ...(f.want ? [['want', '必要な品', f.want]] : []), ...f.types.filter((r) => r[2])];
+    if (look.filter[0] === 'c' ) rows.splice(1, 0, f.cats.find((r) => r[0] === look.filter) || [look.filter, filterName(look.filter), 0]);
+    const key = rows.join('|') + look.filter;
+    if (key === this.chipKey) return;
+    this.chipKey = key;
+    this.filterEl.replaceChildren(filterName(look.filter), h('b', '', String((rows.find((r) => r[0] === look.filter) || [0, 0, 0])[2])));
+    this.filterBtn.classList.toggle('on', look.filter !== 'all');
+    const at = this.chipBox.childElementCount ? this.chipBox.scrollLeft : 0;   // asking for it costs a layout
+    this.chipBox.replaceChildren(...rows.map(([k, name, n]) => {
+      const c = button('chip' + (k === look.filter ? ' on' : ''), name, 'filter');
+      c.dataset.f = k; c.appendChild(h('small', 'num', String(n)));
+      c.setAttribute('aria-pressed', String(k === look.filter));
+      return c;
+    }));
+    if (at) this.chipBox.scrollLeft = at;
+  }
+  setFilter(f) {
+    look.filter = f;
+    this.closePane();
+    App.sfx('ui.tab');
+    this.syncStash();
+    this.stashScroll.scrollTop = 0;
+    const on = this.chipBox.querySelector('.on');
+    if (on) this.chipBox.scrollLeft = Math.max(0, on.offsetLeft - 40);
+  }
+  showFind(on) {
+    this.stashHead.classList.toggle('finding', on);
+    if (!on && look.query) { this.findIn.value = ''; this.setQuery(''); }
+    if (on) this.findIn.focus({ preventScroll: true }); else this.findIn.blur();
+  }
+  setQuery(q) {
+    look.query = q;
+    if (q && !reads) import('./kana.js').then((m) => { reads = m.reads; if (this.root && look.query) this.syncStash(); }).catch(() => { /* names only */ });
+    if (this.findRaf) return;
+    this.findRaf = requestAnimationFrame(() => { this.findRaf = 0; if (this.root) { this.syncStash(); this.stashScroll.scrollTop = 0; } });
+  }
+
+  /** One line of the list: a kind with its number, what it is and what all of it is worth. */
+  makeRow() {
+    const el = h('div', 'lr'); el.tabIndex = -1; el.setAttribute('role', 'button');
+    const ic = h('span', 'lr-i'), img = h('img', ''), t = h('span', 'lr-t'), n = h('b', 'lr-n'), f = h('small', 'lr-f'), v = h('span', 'lr-v'), c = h('b', 'num'), k = h('small', 'num');
+    img.alt = ''; img.draggable = false;
+    ic.appendChild(img); t.append(n, f); v.append(c, k); el.append(ic, t, v);
+    Object.assign(el, { _img: img, _n: n, _f: f, _c: c, _k: k });
+    return el;
+  }
+  paintRow(el, r) {
+    el._it = r.its[0];
+    el.className = 'lr r' + rarOf(r.d) + (drag && r.its.includes(drag.it) ? ' drag-src' : '');
+    setIcon(el._img, r.d, 0, 40);
+    el._n.innerHTML = '';
+    el._n.append(r.d.name, ...(r.n > 1 ? [h('span', 'num', '×' + r.n)] : []));
+    if (this.wanted(r.id)) el._n.insertAdjacentHTML('beforeend', svg('star'));
+    el._f.textContent = factLine(r.d);
+    el._c.textContent = fmtN(r.value);
+    el._k.textContent = r.n > 1 ? '1点 ' + fmtShort(r.value / r.n) : 'CR';
+    el.setAttribute('aria-label', r.d.name);
+  }
+
+  // ---------------------------------------------------------- panes over the inventory
+  showPane(p) {
+    this.closePane(); this.hush();
+    this.pane = p;
+    const back = h('div', 'iback ib-' + p.kind), box = h('section', 'ipane ip-' + p.kind);
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-label', p.title);
+    const x = button('icard-x', '', 'p-close');
+    x.innerHTML = svg('x'); x.setAttribute('aria-label', '閉じる');
+    if (p.kind !== 'mod') { const t = h('h3', 'ipane-t', p.title); if (p.extra) t.appendChild(p.extra); box.appendChild(t); }
+    box.append(x, p.el, ...(p.foot ? [p.foot] : []));
+    back.appendChild(box);
+    back.addEventListener('pointerdown', (e) => { if (e.target === back) { e.stopPropagation(); this.closeCard(); this.leavePane(); } });
+    back.addEventListener('scroll', (e) => { if (p.scrolled) p.scrolled(e.target); }, { capture: true, passive: true });
+    this.paneBox = back;
+    this.paneFrom = document.activeElement;
+    this.root.appendChild(back);
+    box.tabIndex = -1;
+    box.focus({ preventScroll: true });
+    watchBack();
+    if (p.shown) p.shown();
+  }
+  closePane() {
+    if (!this.pane) return;
+    const p = this.pane;
+    this.pane = null;
+    if (p.destroy) p.destroy();
+    if (this.paneBox) {
+      const held = this.paneBox.contains(document.activeElement);
+      this.paneBox.remove(); this.paneBox = null;
+      if (held) leaveTo(this.paneFrom, this.root);
+      this.paneFrom = null;
+    }
+    watchBack();
+  }
+
+  /** The pane is left by its ×, by Esc or by a tap beside it. Opened from the HUD (direct) it leads back into the raid. */
+  leavePane() {
+    const back = this.pane && this.pane.direct;
+    this.closePane();
+    if (back) InvUI.close();
+  }
+  onBody() { return !!this.pane && this.pane.kind === 'body'; }
+  showBody(direct = false) { this.closeCard(); this.showPane(Object.assign(bodyPane(this), { direct })); App.sfx('ui.tab'); }
 
   // ---------------------------------------------------------- per frame (raid)
   update(raid, dt) {
@@ -1320,19 +1586,20 @@ class Session {
     if (this.loot && this.loot.type === 'container' && v.grid) {
       const c = this.loot.obj;
       if (c && !c.searched) {
-        if (this.visibleCount(v.grid) !== v.vis) { v.render(); this.renderLootHead(); }
+        if (this.visibleCount(v.grid) !== v.vis) this.renderLoot();
         const el = v.searchEl;
         if (el) {
           let q = Math.round(((c.searchT || 0) / (v.need || 1)) * 50);
           q = q < 0 ? 0 : q > 50 ? 50 : q;
           if (q !== v.sweepQ) { v.sweepQ = q; el._sw.style.transform = SCALE_X[q]; }
         }
-      } else if (v.searchEl || v.vis !== Infinity && v.vis < v.grid.items.length) { v.render(); this.renderLootHead(); }
+      } else if (v.searchEl || v.vis !== Infinity && v.vis < v.grid.items.length) this.renderLoot();
     }
     const ht = p.hurtT;
     if (ht < this.lastHurt) { this.flash(); this.hitBanner(p); }
     this.lastHurt = ht;
     this.renderVitals(p);
+    if (this.pane && this.pane.update) this.pane.update(dt);
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.hitEl.classList.remove('on'); }
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.msgEl.classList.remove('on'); }
     this.sigT += dt;
@@ -1347,12 +1614,14 @@ class Session {
     for (let i = 0; i < this.views.length; i++) {
       const v = this.views[i];
       const g = v.grid;
+      if (v === this.lootView) { if (v.real ? v.real.items.length !== g.items.length || gridSig(g, Infinity) !== v.sig : g && gridSig(g, this.visibleCount(g)) !== v.sig) { this.renderLoot(); any = true; } continue; }
       if (!g || v.el.hidden) continue;
       if (gridSig(g, this.visibleCount(g)) !== v.sig) { v.render(); any = true; }
     }
     if (any) {
       this.renderTotals();
-      if (this.mode === 'raid') this.renderLootHead();
+      const m = this.pane && this.pane.kind === 'mod' ? this.pane : null;
+      if (m) { if (this.locate(m.gun)) m.refresh(); else this.closePane(); }
       if (this.cardEl && this.cardIt) { if (!this.locate(this.cardIt)) this.closeCard(); else this.openCard(this.cardIt, null, true); }
     }
   }
@@ -1371,8 +1640,13 @@ class Session {
     if (bl !== this.bleedV) {
       this.bleedV = bl;
       this.bleedEl.hidden = bl <= 0;
-      if (bl > 0) this.bleedN.textContent = '×' + bl;
+      if (bl > 0) { this.bleedN.textContent = '×' + bl; this.bleedL.textContent = p.body && Object.keys(p.body.heavy).length ? '大出血' : '出血'; }
     }
+    const u = p.heal ? Math.round(Math.min(1, p.heal.t / p.heal.total) * 50) : -1;   // a line under them while something is used
+    if (u !== this.usingV) { this.usingV = u; this.vitEl.classList.toggle('using', u >= 0); if (u >= 0) this.vitEl.firstElementChild.style.transform = SCALE_X[u]; }
+    const b = p.body, wa = b ? Math.ceil(b.water) : -1, en = b ? Math.ceil(b.energy) : -1;
+    if (wa !== this.waterV) { this.waterV = wa; this.waterEl.hidden = wa < 0; this.waterEl._b.textContent = String(wa); this.waterEl.classList.toggle('low', wa < NEED_LOW); }
+    if (en !== this.energyV) { this.energyV = en; this.energyEl.hidden = en < 0; this.energyEl._b.textContent = String(en); this.energyEl.classList.toggle('low', en < NEED_LOW); }
   }
 
   /** First hit while the overlay is open: short 被弾中 banner pointing toward the attacker. */
@@ -1412,6 +1686,8 @@ class Session {
     this.msgEl.className = 'inv-msg on ' + kind;
     this.msgT = secs;
   }
+  /** The message line gives way to a card or a pane: it would lie on their buttons. */
+  hush() { this.msgT = 0; if (this.msgEl) this.msgEl.classList.remove('on'); }
 
   // ---------------------------------------------------------- clicks (buttons)
   onClick(e) {
@@ -1427,22 +1703,36 @@ class Session {
     if (a === 'takeall') { this.takeMany(false); return; }
     if (a === 'takeval') { this.takeMany(true); return; }
     if (a === 'sortloot') { this.sortLoot(); return; }
-    if (a === 'sortstash') { this.sortStash(); return; }
+    if (a === 'best') { if (this.best) this.quickMove(this.best); return; }
+    if (a === 'load') { this.closeCard(); this.showPane(loadPane(this)); App.sfx('ui.tab'); return; }
+    if (a === 'body') { this.showBody(); return; }
+    if (a === 'bench') { const g = this.guns()[0]; if (g) this.openBench(g); else { App.sfx('ui_error'); this.msg('改造できる銃が手元にない', 'warn'); } return; }
+    if (a === 'filters') { this.closeCard(); this.showPane(filterPane(this, look)); App.sfx('ui.tab'); return; }
+    if (a === 'order') { this.closeCard(); this.showPane(orderPane(this, look)); App.sfx('ui.tab'); return; }
+    if (a === 'bulk') { this.closeCard(); this.showPane(salePane(this, this.shown || [], this.shownName())); App.sfx('ui.tab'); return; }
+    if (a === 'find') { this.showFind(true); App.sfx('ui.tab'); return; }
+    if (a === 'findoff') { this.showFind(false); App.sfx('ui.tab'); return; }
+    if (a === 'view') { look.list = !look.list; App.sfx('ui.tab'); this.syncStash(); this.stashScroll.scrollTop = 0; return; }
+    if (a === 'p-close') { this.leavePane(); App.sfx('ui_click'); return; }
+    if (a.startsWith('p-')) { if (this.pane && this.pane.act) this.pane.act(a.slice(2), b); return; }
     if (a === 'stow') { this.stow(); return; }
     if (a === 'filter') {
-      this.filter = b.dataset.f || 'all';
-      this.applyFilter();
-      if (this.stashView) { this.stashView.sig = NaN; this.stashView.render(); }
-      App.sfx('ui_click');
+      this.setFilter(b.dataset.f || 'all');
       return;
     }
     if (a.startsWith('c-')) this.cardAction(a.slice(2), b);
   }
 
+  /** What the stash pane shows now, in words. */
+  shownName() { return look.query.trim() ? '「' + look.query.trim() + '」で見つけた物' : look.filter === 'all' ? '倉庫のすべて' : filterName(look.filter); }
+
   // ---------------------------------------------------------- item card
   closeCard() {
+    const it = this.cardIt, held = !!this.cardEl && this.cardEl.contains(document.activeElement);
     if (this.cardEl) { this.cardEl.remove(); this.cardEl = null; }
     this.cardIt = null;
+    if (held) leaveTo(this.elOf(it), this.root);   // the keyboard goes back to the item
+    watchBack();
   }
 
   /** After a resize / rotation: sheet mode below 560 px, otherwise re-place and clamp inside the overlay. */
@@ -1472,93 +1762,28 @@ class Session {
     if (!this.root) return;
     const loc = this.locate(it);
     if (!loc) { this.closeCard(); return; }
+    if (!keep) this.hush();
     const prev = this.cardEl;
     const prevPos = keep && prev ? { l: prev.style.left, t: prev.style.top, sheet: prev.classList.contains('sheet') } : null;
     // a refresh in place keeps the split row (and its value) and the card's scroll position
     const prevSplit = keep && prev && prev._it === it && prev._range && prev._range.offsetParent !== null ? Number(prev._range.value) || 0 : 0;
-    const prevScroll = keep && prev ? prev.scrollTop : 0;
-    const d = def(it);
-    const owner = this.ownerOf(loc);
-    const card = h('div', 'icard r' + rarOf(d));
-    card.setAttribute('role', 'dialog');
-    const x = button('icard-x', '', 'c-close');
-    x.innerHTML = SVG_X;
-    x.setAttribute('aria-label', '閉じる');
-    const top = h('div', 'icard-top');
-    const ic = h('div', 'icard-ic');
-    const src = iconSrc(d, 0, 48);
-    if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); }
-    else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
-    const tt = h('div', 'icard-tt');
-    const title = h('h3', 'icard-n');
-    title.innerHTML = nm(d.name || '不明なアイテム');
-    tt.appendChild(title);
-    const sub = h('div', 'icard-t');
-    sub.appendChild(h('span', 'icard-rar', RARITY_NAMES[rarOf(d)] || ''));
-    sub.appendChild(document.createTextNode(TYPE_NAMES[d.type] || d.type || ''));
-    if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', it.issued ? '支給品' : '支給品入り'));
-    if (!it.issued && isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
-    tt.appendChild(sub);
-    const [w, hh] = itemSize(it), val = itemValue(it);
-    const worth = h('div', 'icard-val');
-    for (const [k, v] of w * hh > 1 ? [['価値', val], ['1マス', val / (w * hh)]] : [['価値', val]]) {
-      const s = h('span', '', k + ' ');
-      s.append(h('b', 'num', fmtN(v)), ' CR');
-      worth.appendChild(s);
+    const prevScroll = keep && prev ? prev.scrollTop : 0, act = keep && prev && prev.contains(document.activeElement) ? document.activeElement.dataset.a || '' : null;
+    const card = buildCard(this, it, loc);
+    if (this.low) card.classList.add('wide2');
+    if (prevSplit && card._range) {
+      card._range.value = String(Math.min(prevSplit, (it.n || 1) - 1));
+      card._num.textContent = card._range.value;
+      card.querySelector('.icard-split').hidden = false;
+      card.querySelector('.icard-act').hidden = true;
     }
-    tt.appendChild(worth);
-    top.append(ic, tt);
-    card.append(x, top);
-    if (d.desc) { const p = h('p', 'icard-d'); p.innerHTML = tx(d.desc); card.appendChild(p); }
-    const dl = h('dl', 'icard-st');
-    const row = (k, v, cls) => { const r = h('div', cls || ''); r.append(h('dt', '', k), h('dd', '', v)); dl.appendChild(r); return r; };
-    this.statRows(it, d, row);
-    row('重量', fmtKg(itemWeight(it)) + ' kg');
-    row('サイズ', (d.w || 1) + '×' + (d.h || 1));
-    card.appendChild(dl);
-    // actions
-    const acts = h('div', 'icard-act');
-    const add = (label, a, cls) => { const b = button('btn ' + (cls || ''), label, 'c-' + a); acts.appendChild(b); return b; };
-    const raid = this.mode === 'raid';
-    if (raid && owner === 'loot') add('取る', 'quick', 'primary');
-    if (raid && d.type === 'med') add('使う', 'use', owner === 'loot' ? '' : 'primary');
-    if (isGear(d)) add(loc.kind === 'slot' ? '外す' : '装備', 'equip', !raid || owner !== 'loot' ? 'primary' : '');
-    if (raid && owner !== 'loot' && this.lootGrid) add('移す', 'quick');
-    if (!raid) add(owner === 'stash' ? '装備欄へ' : '倉庫へ', 'quick');
-    if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('弾を抜く', 'unload');
-    if (d.stack && (it.n || 1) > 1) add('分割', 'split');
-    if (raid && owner !== 'loot') add('捨てる', 'drop', 'danger');
-    if (!raid) add('売る', 'sell', 'danger').appendChild(h('span', 'num', fmtN(sellPrice(it, G.profile)) + ' CR'));
-    card.appendChild(acts);
-    if (d.stack && (it.n || 1) > 1) {
-      const sp = h('div', 'icard-split');
-      sp.hidden = true;
-      const rng = h('input', 'icard-range');
-      rng.type = 'range';
-      rng.min = '1';
-      rng.max = String((it.n || 1) - 1);
-      rng.value = String(Math.max(1, Math.floor((it.n || 1) / 2)));
-      const out = h('b', 'num icard-sn', rng.value);
-      rng.addEventListener('input', () => { out.textContent = rng.value; });
-      const go = button('btn primary', '分ける', 'c-splitgo');
-      const back = button('btn ghost', '戻る', 'c-splitback');
-      sp.append(rng, out, go, back);
-      card.appendChild(sp);
-      card._range = rng;
-      if (prevSplit) {
-        rng.value = String(Math.min(prevSplit, (it.n || 1) - 1));
-        out.textContent = rng.value;
-        sp.hidden = false;
-        acts.hidden = true;
-      }
-    }
-    card._it = it;
     if (prev) prev.remove();
     this.cardEl = card;
     this.cardIt = it;
     this.root.appendChild(card);
     this.placeCard(card, anchor || (prevPos ? null : this.elOf(it)), prevPos);
     if (prevScroll) card.scrollTop = prevScroll;
+    if (act !== null) focusIn(card, act);
+    watchBack();
     card.addEventListener('scroll', () => this.cardMore(), { passive: true });
     this.cardMore();
   }
@@ -1590,70 +1815,11 @@ class Session {
     return Number.isFinite(m) && m > 0 ? m : 1;
   }
 
-  /** Type-specific stat rows. */
-  statRows(it, d, row) {
-    const pct = (v) => Math.round(v * 100) + '%';
-    switch (d.type) {
-      case 'weapon': {
-        row('口径', CALIBER_NAMES[d.caliber] || d.caliber || '-');
-        row('装弾数', (d.mag || 0) + '発');
-        row('連射速度', (d.rpm || 0) + ' RPM');
-        row('射撃', d.auto ? '連射' : '単発');
-        const ld = it.ld;
-        row('装填中', ld && ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空');
-        break;
-      }
-      case 'ammo':
-        row('口径', CALIBER_NAMES[d.caliber] || d.caliber || '-');
-        row('威力', String(d.dmg || 0) + ((d.pellets || 1) > 1 ? ' ×' + d.pellets : ''));
-        row('貫通力', String(d.pen || 0));
-        row('対装甲', pct(d.armorDmg || 0));
-        row('数量', (it.n || 1) + ' / ' + (d.stack || 1));
-        break;
-      case 'armor':
-      case 'helmet': {
-        row('防護等級', 'クラス' + (d.tier || 1));
-        const dur = d.dur || 1, cur = Math.max(0, it.d ?? dur);
-        const r = row('耐久', Math.ceil(cur) + ' / ' + dur);
-        const bar = h('i', 'icard-bar');
-        bar.style.setProperty('--p', String(Math.max(0, Math.min(1, cur / dur))));
-        r.appendChild(bar);
-        if (d.speedMul && d.speedMul < 1) row('移動速度', '-' + pct(1 - d.speedMul));
-        break;
-      }
-      case 'rig':
-      case 'backpack': {
-        const g = it.g;
-        const gw = (g && g.w) || (d.grid && d.grid[0]) || 0, gh = (g && g.h) || (d.grid && d.grid[1]) || 0;
-        row('容量', gw + '×' + gh + '（' + gw * gh + 'マス）');
-        row('中身', (g && g.items ? g.items.length : 0) + '点');
-        if (d.speedMul && d.speedMul < 1) row('移動速度', '-' + pct(1 - d.speedMul));
-        break;
-      }
-      case 'med': {
-        const u = d.use || {};
-        const mul = this.healMul();
-        const t = Math.round((u.time || 2) * mul * 100) / 100;   // as Actor.startHeal computes it
-        // with the 医務室 perk the row spans the card (no ellipsis) and comes first, so the 2-column grid keeps no gap
-        if (mul < 1) row('使用時間', t + '秒（医務室 -' + Math.round((1 - mul) * 100) + '%）', 'wide hi');
-        if (u.heal) row('回復', '+' + u.heal + ' HP');
-        row('止血', u.stopBleed ? '可' : '不可');
-        if (u.stamina) row('スタミナ', '全回復');
-        if (mul >= 1) row('使用時間', t + '秒');
-        if ((d.uses || 1) > 1) row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回');
-        break;
-      }
-      case 'key':
-        row('用途', d.opens === 'vault' ? '保管庫の扉を開ける' : '扉を開ける', 'wide');
-        break;
-      default:
-        if (d.stack) row('数量', (it.n || 1) + ' / ' + d.stack);
-    }
-  }
 
   elOf(it) {
     for (const v of this.views) { const el = v.map.get(it); if (el) return el; }
     for (const k of SLOTS) { const sl = this.slots[k]; if (sl.it === it && sl.itEl) return sl.itEl; }
+    if (this.listView && !this.listView.el.hidden) for (const el of this.listView.els) if (!el.hidden && el._row && el._row.its.includes(it)) return el;
     return null;
   }
 
@@ -1687,6 +1853,19 @@ class Session {
       case 'quick': if (this.quickMove(it)) this.closeCard(); break;
       case 'use': this.use(it); break;
       case 'equip': this.equipAction(it); break;
+      case 'bags': {
+        const loc = this.locate(it), r = loc && this.storeIn(it, loc, this.carriedGrids(true));
+        if (r) { this.moveSound(it); if (r === 'part') this.msg('一部だけ移した', 'warn'); this.closeCard(); this.changed(); } else { App.sfx('ui_error'); this.msg(it.g && it.g.items.length ? '中身の入ったバッグはしまえない' : '手持ちに空きがない', 'warn'); }
+        break;
+      }
+      case 'mod': this.openBench(it); break;
+      case 'fit': this.openBench(null, { part: it }); break;
+      case 'load': this.load(it); break;
+      case 'mend': this.mend(this.toolFor(it), it); break;
+      case 'mendwith': { const to = this.mendable(it); if (to) this.mend(it, to); break; }
+      case 'throw': this.raid.player.throwId = it.id; App.sfx('ui.equip'); this.msg('次は ' + def(it).name + ' を投げる', 'good'); this.closeCard(); break;
+      case 'cancel': try { this.raid.player.cancelHeal(); } catch (e) { /* over already */ } this.closeCard(); break;
+      case 'sellkind': this.sellKind(it); break;
       case 'unload': this.unload(it); break;
       case 'split': {
         const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
@@ -1723,8 +1902,10 @@ class Session {
       const sl = this.slots[k];
       if (!sl.el.isConnected || sl.el.offsetParent === null) continue;
       t.push({ type: 'slot', slot: k, el: sl.el, sc: this.scrollerOf(sl.el) });
-      sl.el.classList.toggle('can', slotAccepts(k, it));
+      const on = this.onto(it, sl.it);
+      sl.el.classList.toggle('can', on ? on.ok : slotAccepts(k, it) && !this.slotShut(k));
     }
+    if (this.listView && !this.listView.el.hidden) t.push({ type: 'pile', el: this.listView.el, sc: this.stashScroll });
     if (this.mode === 'raid' && !this.lootGrid && this.groundDrop && this.groundDrop.offsetParent !== null) {
       t.push({ type: 'ground', el: this.groundDrop, sc: null });
     }
@@ -1733,6 +1914,24 @@ class Session {
   }
 
   scrollerOf(el) { for (const sc of this.scrollers) if (sc && sc.contains(el)) return sc; return null; }
+
+  /**
+   * What happens when `it` is dropped on the thing `to`: a part goes on the workbench with the gun, rounds into its magazine,
+   * a tool mends. { act, ok, msg } or null (nothing of the kind).
+   */
+  onto(it, to) {
+    if (!to || to === it) return null;
+    const d = def(it), t = def(to), raid = this.mode === 'raid', at = this.locate(to);
+    if (!at || this.ownerOf(at) === 'loot') return null;
+    if (d.type === 'part' && t.type === 'weapon') {
+      if (!partFits(to, d)) return { act: 'fit', ok: false, msg: 'この銃には付かない' };
+      return raid && !FIELD_SLOTS.includes(d.slot) ? { act: 'fit', ok: false, msg: 'この部品は拠点でしか替えられない' } : { act: 'fit', ok: true };
+    }
+    if (raid) return null;
+    if (d.type === 'ammo' && t.type === 'weapon') return d.caliber !== t.caliber ? { act: 'load', ok: false, msg: 'この銃とは口径が違う' } : { act: 'load', ok: true };
+    if (d.fix && wear(to)[2]) return toolFits(it, to) ? { act: 'mend', ok: true } : { act: 'mend', ok: false, msg: wear(to)[1] - wear(to)[0] < 1 ? 'これ以上は直らない' : 'この道具では直せない' };
+    return null;
+  }
 
   measureTargets() {
     for (const sc of this.scrollers) if (sc) sc._r = sc.getBoundingClientRect();
@@ -1751,6 +1950,8 @@ class Session {
     for (const v of this.views) v.hideHl();
     if (this.slots) for (const k of SLOTS) this.slots[k].el.classList.remove('can', 'drop-ok', 'drop-bad');
     if (this.groundDrop) this.groundDrop.classList.remove('drop-ok');
+    if (this.stashScroll) this.stashScroll.classList.remove('drop-ok');
+    if (this.lootScroll) this.lootScroll.classList.remove('drop-ok');
   }
 
   /** Execute a drop. Returns true on success. */
@@ -1760,7 +1961,7 @@ class Session {
     if (!loc || loc.kind !== d.loc.kind || (loc.kind === 'slot' ? loc.slot !== d.loc.slot : loc.grid !== d.loc.grid)) return false;
     const t = d.target;
     // the raid goes on under the finger: a reload may have used up the stack we were aiming at
-    if (t.item && !(t.grid && t.grid.items.some((e) => e.it === t.item))) return false;
+    if (t.item && (t.kind === 'onto' ? !this.locate(t.item) : !(t.grid && t.grid.items.some((e) => e.it === t.item)))) return false;
     let ok = false;
     switch (t.kind) {
       case 'cell': ok = this.moveToCell(it, loc, t.grid, t.x, t.y, t.r); break;
@@ -1776,11 +1977,26 @@ class Session {
       }
       case 'bag': ok = this.intoBag(it, loc, t.item); if (ok && t.grid) this.touched.add(t.grid); break;
       case 'slot': ok = this.equipTo(it, loc, t.slot); break;
-      case 'ground': ok = this.dropToGround(it); return ok;
+      case 'ground': ok = this.dropToGround(it); if (ok) App.sfx('drop', { kind: itemSoundOf(def(it)) }); return ok;
+      case 'store': {
+        const r = this.storeIn(it, loc, [t.grid]);
+        if (r === 'part') this.msg('一部だけ移した', 'warn');
+        ok = !!r;
+        break;
+      }
+      case 'onto':
+        if (t.act === 'load') return this.load(t.item, it.id);
+        if (t.act === 'mend') return this.mend(it, t.item);
+        if (this.ownerOf(loc) === 'loot') {   // it has to be in the bags first
+          if (this.storeIn(it, loc, this.carriedGrids(true)) !== 'all') { this.msg('手持ちに空きがない', 'warn'); return false; }
+          this.moveSound(it);
+          this.changed();
+        }
+        this.openBench(t.item, { part: it });
+        return true;
     }
     if (ok) {
-      const into = t.kind === 'slot' ? 'self' : t.grid === this.lootGrid ? 'loot' : 'self';
-      App.sfx(this.mode === 'raid' && this.ownerOf(d.loc) === 'loot' && into === 'self' ? 'pickup' : 'ui_click');
+      this.moveSound(it);
       this.changed();
     }
     return ok;
@@ -1802,11 +2018,15 @@ function onDown(s, e) {
   const t = e.target;
   if (s.cardEl && !s.cardEl.contains(t)) s.closeCard();
   if (!t || !t.closest) return;
-  if (t.closest('.icard, button, input')) return;
+  if (t.closest('.icard, .iback, button, input')) return;
   const q = t.closest('.iq');
   if (q) { s.msg('まだ調査中だ', 'info'); return; }
-  const el = t.closest('.ii');
-  if (!el || !el._it || !s.root.contains(el)) return;
+  const el = t.closest('.ii, .lr');
+  if (!el || !el._it || !s.root.contains(el)) {
+    const shut = t.closest('.is.shut');
+    if (shut) s.msg(s.slotShut(shut._slot), 'info', 3.2);
+    return;
+  }
   press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, it: el._it, el, timer: 0 };
   if (press.type !== 'mouse') press.timer = setTimeout(onLongPress, LONG_MS);
   else e.preventDefault();
@@ -1890,7 +2110,7 @@ function ensureGlobals() {
   ghost.append(gi, gl, gb);
   ghost._img = gi; ghost._lab = gl; ghost._b = gb;
   rotBtn = button('inv-rot', '');
-  rotBtn.innerHTML = SVG_ROT + '<span>回転</span>';
+  rotBtn.innerHTML = svg('rot') + '<span>回転</span>';
   rotBtn.setAttribute('aria-label', '回転');
   rotBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); rotateDrag(); });
   document.body.append(ghost, rotBtn);
@@ -1903,12 +2123,46 @@ function onKey(e) {
     else if (k === 'Escape' || k === 'Esc') { endDrag(false); e.preventDefault(); e.stopPropagation(); }
     return;
   }
-  if (k !== 'Escape' && k !== 'Esc') return;
   const s = raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.isConnected ? hubS : null;
   if (!s) return;
+  if (k !== 'Escape' && k !== 'Esc') {
+    if (document.getElementById('modal')?.classList.contains('on')) return;
+    const box = s.cardEl || s.paneBox;
+    if (k === 'Tab' && (!box || s === raidS)) return;   // in a raid Tab opens and closes the bags
+    const stay = () => { e.preventDefault(); e.stopPropagation(); };
+    if (k === 'Tab') { trapTab(box, e.shiftKey); stay(); return; }
+    if (box) { if ((k === 'ArrowDown' || k === 'ArrowUp') && document.activeElement?.type !== 'range') { trapTab(box, k === 'ArrowUp'); stay(); } return; }
+    const at = document.activeElement, item = at && at.closest && at.closest('.ii, .lr');
+    if ((k === 'Enter' || k === ' ') && item && item._it && s.root.contains(item)) {
+      stay();
+      App.sfx('ui_click');
+      if (e.shiftKey) { const it = item._it; s.quickMove(it); leaveTo(s.elOf(it), s.root); } else { s.openCard(item._it, item); if (s.cardEl) focusIn(s.cardEl); }
+    } else if (k.startsWith('Arrow') && (s === raidS || (at && s.root.contains(at) && at.tagName !== 'INPUT'))) { if (moveFocus(s.root, k)) stay(); }
+    return;
+  }
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
+  if (s.pane) { s.leavePane(); e.preventDefault(); e.stopPropagation(); return; }
   if (s === raidS && !G.raid) { InvUI.close(); e.preventDefault(); e.stopPropagation(); }
   // in a raid, Esc reaches main.js as the 'pause' action, which closes the overlay
+}
+
+// ------------------------------------------------------------------ the back button of the phone
+// Where the browser offers a CloseWatcher (Chrome on Android), back closes the card, then the pane, then the bags, instead of the game.
+let watcher = null;
+function backStep() {
+  const s = raidS && raidS.open ? raidS : hubS && hubS.root ? hubS : null;
+  if (!s) return;
+  if (s.cardEl) s.closeCard(); else if (s.pane) s.leavePane(); else if (s === raidS) InvUI.close();
+}
+function watchBack() {
+  if (typeof CloseWatcher === 'undefined') return;
+  const on = !!((raidS && raidS.open) || (hubS && hubS.root && (hubS.cardEl || hubS.pane)));
+  if (on === !!watcher) return;
+  if (!on) { const w = watcher; watcher = null; w.destroy(); return; }
+  try {
+    const w = watcher = new CloseWatcher();
+    w.onclose = () => { if (watcher !== w) return; watcher = null; backStep(); watchBack(); };
+  } catch (e) { watcher = null; }
 }
 
 // ------------------------------------------------------------------ drag
@@ -1958,7 +2212,7 @@ function paintGhost() {
   const src = iconSrc(dd, d.rot, s.iconCell);
   if (src) { ghost._img.src = src; ghost._img.hidden = false; } else { ghost._img.removeAttribute('src'); ghost._img.hidden = true; }
   ghost._lab.textContent = cellLabel(dd, !!src, w, s.cell);
-  ghost._b.textContent = itemBadge(d.it);
+  ghost._b.textContent = cellBadge(d.it);
   ghost.className = 'inv-ghost ii r' + rarOf(dd) + (src ? '' : ' noic') + ' on';
   if (d.type === 'mouse') {
     d.offX = Math.max(6, Math.min(d.W - 6, d.offX));
@@ -2012,10 +2266,22 @@ function hitTest(d) {
   if (d.hlSlot && (!tg || tg.slot !== d.hlSlot)) { s.slots[d.hlSlot].el.classList.remove('drop-ok', 'drop-bad'); d.hlSlot = null; }
   if (s.groundDrop) s.groundDrop.classList.toggle('drop-ok', !!tg && tg.type === 'ground');
   d.target = null;
-  if (!tg) return;
+  if (!tg) { s.stashScroll?.classList.remove('drop-ok'); s.lootScroll?.classList.remove('drop-ok'); return; }
   const it = d.it;
+  const into = tg.type === 'pile' ? s.stash : tg.type === 'grid' && tg.view.real;   // a packed picture: no places, only 「in there」
+  s.stashScroll?.classList.toggle('drop-ok', !!into && into === s.stash && d.loc.grid !== into);
+  s.lootScroll?.classList.toggle('drop-ok', !!into && into === s.lootGrid && d.loc.grid !== into);
+  if (tg.type === 'pile') { d.target = { kind: 'store', grid: into, ok: d.loc.grid !== into, msg: PILE_NO }; return; }
   if (tg.type === 'slot') {
-    const ok = slotAccepts(tg.slot, it) && !(d.loc.kind === 'grid' && it.g && d.loc.grid === it.g);
+    const on = s.onto(it, s.slots[tg.slot].it);
+    if (on) {
+      const el = s.slots[tg.slot].el;
+      el.classList.toggle('drop-ok', on.ok); el.classList.toggle('drop-bad', !on.ok);
+      d.hlSlot = tg.slot;
+      d.target = { kind: 'onto', act: on.act, item: s.slots[tg.slot].it, ok: on.ok, msg: on.msg };
+      return;
+    }
+    const ok = slotAccepts(tg.slot, it) && !s.slotShut(tg.slot) && !(d.loc.kind === 'grid' && it.g && d.loc.grid === it.g);
     const el = s.slots[tg.slot].el;
     el.classList.toggle('drop-ok', ok);
     el.classList.toggle('drop-bad', !ok);
@@ -2039,7 +2305,7 @@ function hitTest(d) {
       const ow = itemSize(own.it);
       if (stacksWith(own.it, it) && (own.it.n || 1) < dd.stack) {
         v.showHl(own.x, own.y, ow[0], ow[1], true);
-        d.target = { kind: 'merge', grid: g, item: own.it, ok: true };
+        d.target = { kind: 'merge', grid: v.real || g, item: own.it, ok: true };
         return;
       }
       mixed = !!dd.stack && own.it.id === it.id && !own.it.issued !== !it.issued;
@@ -2048,12 +2314,19 @@ function hitTest(d) {
         if (okb === undefined) { okb = s.bagAccepts(own.it, it); d.bagCache.set(own.it, okb); }
         if (okb) {
           v.showHl(own.x, own.y, ow[0], ow[1], true);
-          d.target = { kind: 'bag', grid: g, item: own.it, ok: true };
+          d.target = { kind: 'bag', grid: v.real || g, item: own.it, ok: true };
           return;
         }
       }
+      const on = s.onto(it, own.it);
+      if (on) {
+        v.showHl(own.x, own.y, ow[0], ow[1], on.ok);
+        d.target = { kind: 'onto', act: on.act, item: own.it, ok: on.ok, msg: on.msg };
+        return;
+      }
     }
   }
+  if (v.real) { v.hideHl(); d.target = { kind: 'store', grid: v.real, ok: d.loc.grid !== v.real, msg: PILE_NO }; return; }
   let x = Math.round((left - tg.gl) / c), y = Math.round((top - tg.gt) / c);
   if (w <= g.w) x = Math.max(0, Math.min(g.w - w, x));
   if (hh <= g.h) y = Math.max(0, Math.min(g.h - hh, y));
@@ -2122,7 +2395,8 @@ function endDrag(commit) {
     }
     if (!ok) {
       App.sfx('ui_error');
-      if (d.target.kind === 'slot') s.msg(slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : 'そこには装備できない', 'warn');
+      if (d.target.msg) s.msg(d.target.msg, d.target.kind === 'store' ? 'info' : 'warn');
+      else if (d.target.kind === 'slot') s.msg(s.slotShut(d.target.slot) || (slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : 'そこには装備できない'), 'warn');
       else if (d.target.kind === 'cell') s.msg(d.target.mixed ? ISSUED_NO : d.target.grid && d.target.grid.k === 'pouch' && pouchRefuses(d.it) ? POUCH_NO : 'そこには置けない', 'warn');
     }
   } else if (commit) {
@@ -2158,6 +2432,8 @@ function dropRaid(s) {
   s.raid = null;
   s.loot = undefined;
   s.targets = [];
+  s.pile = s.best = null;
+  s.closePane();
   for (const v of s.views) v.setGrid(null);
   if (s.slots) s.renderSlots();   // inv is null now: empties the slot tiles
   if (s.root) s.root.classList.remove('looting');
@@ -2190,16 +2466,17 @@ export const InvUI = {
     s.lastHurt = raid.player ? raid.player.hurtT : 99;
     s.loot = undefined;
     if (!was) {
-      s.closeCard(); s.msgT = 0; if (s.msgEl) s.msgEl.classList.remove('on');
+      s.closeCard(); s.closePane(); s.want.clear(); s.msgT = 0; if (s.msgEl) s.msgEl.classList.remove('on');
       s.openT = performance.now(); s.downBtn = null;
       s.hitArmed = true; s.hitT = 0; if (s.hitEl) s.hitEl.classList.remove('on');
-      s.hpV = -1; s.bleedV = -1;
+      s.hpV = -1; s.bleedV = -1; s.waterV = -2; s.energyV = -2; s.usingV = -2;
       if (raid.player) s.renderVitals(raid.player);
     }
     s.applyLayout();
     s.renderAll(!was);
     s.applyLayout();
     if (!was && !raid.looting) App.sfx('zip');
+    watchBack();
   },
 
   /** Hide the overlay (also stops looting: raid.closeLoot()). */
@@ -2209,17 +2486,30 @@ export const InvUI = {
     if (drag && drag.s === s) { endDrag(false); if (ghost) ghost.classList.remove('on'); }   // no snap-back over the game
     if (press && press.s === s) cancelPress();
     if (lastTap && lastTap.s === s) { clearTimeout(lastTap.timer); lastTap = null; }
-    s.closeCard();
+    s.closeCard(); s.closePane();
     const was = s.open;
     s.open = false;
     if (s.host) s.host.classList.remove('on');
     const raid = s.raid;
     if (raid && raid.looting) { try { raid.closeLoot(); } catch (e) { /* ignore */ } }
     s.loot = undefined;
+    watchBack();
     if (was && raid && raid.state === 'play') { try { raid.onInventoryChanged(); } catch (e) { /* ignore */ } }
     if (s.hitEl) { s.hitT = 0; s.hitEl.classList.remove('on'); }
     if (raid && raid.state !== 'play') dropRaid(s);   // the raid is over: do not keep it alive from here
   },
+
+  /** Open the inventory at the body panel: in a raid from the HUD (its × leads back into the raid), else in the mounted 倉庫 tab. */
+  showBody(raid = G.raid) {
+    if (raid && raid.state === 'play') {
+      const was = this.isOpen();
+      if (!was) this.openRaid(raid);
+      if (raidS && raidS.open && !raidS.onBody()) raidS.showBody(!was);
+    } else if (hubS && hubS.root) hubS.showBody();
+  },
+
+  /** Open the workbench of the hub for a gun (the 倉庫 tab has to be mounted). */
+  openBench(it) { if (hubS && hubS.root && it) hubS.openBench(it); },
 
   /** Raid over (main.js onRaidEnd): close and drop every reference to the Raid, its loot and its items. */
   end() {
@@ -2234,7 +2524,7 @@ export const InvUI = {
    */
   hint(text) {
     const s = raidS;
-    if (!s || !s.open || !s.msgEl || !text) return false;
+    if (!s || !s.open || !s.msgEl || !text || s.cardEl || s.pane) return false;   // the coach asks again
     s.msg(String(text), 'info', Math.min(7, 2.5 + String(text).length * 0.09));
     return true;
   },
@@ -2262,8 +2552,12 @@ export const InvUI = {
     hubS.opts = opts || {};
     hubS.buildHub(el);
     hubS.applyLayout();
-    hubS.renderAll(true);
-    hubS.applyLayout();
+    // measuring now would lay the page out twice: the rows in sight are guessed, and checked in the first frame
+    const s = hubS, guess = (s.viewH || 600) * (s.layout === 'port' ? 0.55 : 0.9);
+    for (const v of s.tall) v.guess = guess;
+    s.renderAll(true);
+    for (const v of s.tall) v.guess = 0;
+    requestAnimationFrame(() => { if (s.root && !s.layoutRaf) for (const v of s.tall) v.check(); });
   },
 
   unmountHub() {
@@ -2271,8 +2565,9 @@ export const InvUI = {
     if (lastTap && lastTap.s === hubS) { clearTimeout(lastTap.timer); lastTap = null; }
     hubS.destroy();
     hubS = null;
+    watchBack();
   },
 };
 
 /** Internals for headless tests (not part of the game API). */
-export const __invTest = { Session, gridSig, isValuable, catOf };
+export const __invTest = { Session, gridSig, isValuable, look };

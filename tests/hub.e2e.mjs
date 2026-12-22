@@ -440,7 +440,7 @@ async function run(width, height, notch) {
   await settle();
   const room = await look(() => { const v = document.querySelector('.ist-scroll').getBoundingClientRect(), g = document.querySelector('.ist-scroll .ig').getBoundingClientRect(); return [(Math.min(v.bottom, innerHeight) - g.top) / (g.width / 10), g.right <= v.right + 1]; });
   check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
-  for (const [n, count] of [['ケストレル AR', 4], ['デイパック', 3], ['12ga バックショット', 3]]) {
+  for (const [n, count] of [['ケストレル AR', 5], ['デイパック', 3], ['12ga バックショット', 3]]) {
     await press('.ist-scroll .ii[aria-label="' + n + '"]');
     await page.waitForSelector('.icard');   // it waits for the second half of a double tap
     await settle();
