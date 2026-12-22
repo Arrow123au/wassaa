@@ -51,7 +51,8 @@ async function open(width, height, driverPort) {
       throw new Error('waited in vain for ' + src);
     },
     go: (url) => rq('POST', S + '/url', { url }),
-    click: async (sel) => { const e = await rq('POST', S + '/element', { using: 'css selector', value: sel }); await rq('POST', S + '/element/' + Object.values(e)[0] + '/click', {}); },
+    /** The first half second of a new screen takes no taps (TAP_GUARD in main.js). */
+    click: async (sel) => { await w.until('!document.body.classList.contains("scr-fresh")'); const e = await rq('POST', S + '/element', { using: 'css selector', value: sel }); await rq('POST', S + '/element/' + Object.values(e)[0] + '/click', {}); },
     drag: (from, to) => {
       const at = ([x, y], duration) => ({ type: 'pointerMove', x: Math.round(x), y: Math.round(y), duration });
       const mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
