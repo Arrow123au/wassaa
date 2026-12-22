@@ -204,7 +204,8 @@ function fixOf(p, note, kitSt, res) {
 }
 /** From the second raid on, until he has used the switch or closed the sheet that says it: the insurance stands with what is not in order. */
 const NO_INS = '保険をかけていない';
-const insNew = (p) => !!p.stats.raids && !p.flags.tutorial && !p.flags.ins && !p.flags.insTold && safe(() => insuranceCost(p), 0) > 0;
+const insNew = (p) => !!p.stats.raids && !p.flags.tutorial && !p.flags.ins && !p.flags.insTold && !!(p.loadout.primary || p.loadout.secondary) &&
+  safe(() => { const cr = insuranceCost(p); return cr > 0 && cr <= p.credits; }, false);   // not to somebody without a gun or without the money
 const noteList = (p, ins = insNew(p)) => {
   const w = safe(() => deployWarning(p), ''), notes = safe(() => deployNotes(p), []) || [];
   return (w ? [w] : []).concat(/弾薬/.test(w) ? notes.filter((n) => !/弾がない$/.test(n)) : notes, ins ? [NO_INS] : []);   // no round at all: not once more for each gun
