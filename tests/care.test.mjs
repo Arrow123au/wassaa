@@ -9,6 +9,8 @@ import {
 } from '../js/game/care.js';
 import { allItems, autoPlace, countItem, makeGrid } from '../js/game/inventory.js';
 import { itemValue, newItem, wear } from '../js/game/itemutil.js';
+import { partFits, stripPart } from '../js/game/gun.js';
+import { Raid } from '../js/raid/raid.js';
 import { applyRaidResult, beginRaid, giveItems, migrate, newProfile, recoverInterruptedRaid } from '../js/game/profile.js';
 import { PARTS } from '../js/raid/body.js';
 
@@ -207,6 +209,13 @@ test('insurance gives nothing twice: what the runner still has, brought home or 
   assert.ok(autoPlace(after.backpack.g, clone(before.primary)));
   const items = claimInsurance(p, [gun, vest], before, after, rng);
   assert.deepEqual(items.map((it) => it.id), ['vest_soft']);
+  // a scope that was taken off the gun lies in the pouch: the gun comes back without it, with what sat on it in the end
+  const g = newItem('sg_mule', { p: { st: 'st_iron_kae', brl: 'brl_hnd_long' } }), had = { ...clone(before), primary: g };
+  const comes = (guns) => claimInsurance(runner(), [g.u], had, null, rng, guns)[0].p;
+  assert.deepEqual(comes({ [g.u]: { st: 'st_iron_kae', brl: 'brl_hnd_long' } }), { st: 'st_iron_kae', brl: 'brl_hnd_long' });
+  assert.deepEqual(comes({ [g.u]: { brl: 'brl_hnd_long' } }), { brl: 'brl_hnd_long' });
+  assert.deepEqual(comes({ [g.u]: { st: 'st_iron_tama', brl: 'brl_hnd_long' } }), { brl: 'brl_hnd_long' }, 'a found scope is not insured');
+  assert.deepEqual(comes({}), { brl: 'brl_hnd_long' }, 'nothing known: only what cannot be taken off in a raid');
   // stowed in the stash: same answer
   const q = runner();
   autoPlace(q.stash, clone(before.primary));
@@ -222,6 +231,26 @@ test('insurance gives nothing twice: what the runner still has, brought home or 
   assert.equal(r.loadout.primary.id, 'sg_mule');
   assert.equal(r.credits, 1e5);
   assert.equal(r.trust.minato || 0, 0, 'starting and reloading does not make a friend of Minato');
+});
+
+test('a part of an insured gun cannot be doubled by way of the pouch, whether the raid ends or the app is closed', () => {
+  const st = Object.values(ITEMS).find((d) => d.type === 'part' && d.slot === 'st' && d.w * d.h <= 2 && d.zoom > 1 && partFits(newItem('ar_kestrel'), d)).id;
+  for (const closed of [false, true]) for (const strip of [false, true]) {
+    let back = 0;
+    for (let i = 0; i < 12; i++) {
+      let p = runner();
+      p.credits = 1e6; p.flags.ins = true; p.loadout.primary = newItem('ar_kestrel', { p: { st } }); p.loadout.pouch.items = [];
+      beginRaid(p);
+      const r = new Raid({ mapDef: 'port', inv: p.loadout, profile: p, seed: 100 + i });
+      if (strip) { assert.ok(stripPart(p.loadout.primary, 'st', [p.loadout.pouch], { raid: true }).ok); r.onInventoryChanged(); }
+      if (closed) { p = migrate(clone(p)); recoverInterruptedRaid(p, { danger: true }); } else { r.t = 200; r.end('dead'); applyRaidResult(p, r.result, { net: false }); }
+      const guns = p.returns.flatMap((x) => x.items).filter((it) => it.id === 'ar_kestrel'), kept = countItem([p.loadout.pouch], st);
+      back += guns.length;
+      assert.equal(kept, strip ? 1 : 0);
+      for (const g of guns) assert.equal(g.p && g.p.st === st, strip ? undefined : true, 'the scope comes back with the gun only if it stayed on it');
+    }
+    assert.ok(back > 2, 'some guns came back: ' + back);
+  }
 });
 
 test('what finds no room stays with Minato', () => {

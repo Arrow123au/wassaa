@@ -2,7 +2,7 @@
 import { PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
 import { def, itemWeight, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef, jamChance, shotWear } from '../game/gun.js';
-import { findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
+import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { CALIBERS } from '../data/gunsys.js';
@@ -402,6 +402,7 @@ export class Actor {
 
   finishHeal(raid) {
     const it = this.heal.it;
+    if (this.kind === 'player' && !allItems(this.carriedGrids()).includes(it)) { this.cancelHeal(); return; }   // put away meanwhile
     this.heal = null;
     const d = def(it);
     const u = d.use || {};

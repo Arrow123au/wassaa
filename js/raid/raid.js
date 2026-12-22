@@ -153,6 +153,7 @@ export class Raid {
       }
     }
     this.startUids = new Set(allItems(this.playerGrids(true)).map((it) => it.u));
+    this.startGuns = [this.player.inv.primary, this.player.inv.secondary].filter(Boolean);
     // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
     this.startUnits = unitCounts(this.playerGrids(true));
     // what was picked up, per item id: first-raid protection keeps so many found rounds (restoreKit in profile.js). It is part of
@@ -762,24 +763,26 @@ export class Raid {
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares],
       picked: Object.keys(this.picked), log: this.stats.log,
+      guns: Object.fromEntries(this.startGuns.map((it) => [it.u, { ...it.p }])),    // what still sits on the guns of the kit, wherever they lie
     };
     emit('raid_end', { state, result: this.result });
   }
 }
 
-/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds under their ammo id. */
+/** Units per item id across grids (recursing into bags): stack counts, 1 per other item, loaded rounds and fitted parts under their own ids. */
 function unitCounts(grids) {
   const m = new Map();
   const add = (id, n) => m.set(id, (m.get(id) || 0) + n);
   for (const it of allItems(grids.filter(Boolean))) {
     add(it.id, def(it).stack ? (it.n || 1) : 1);
     if (it.ld && it.ld.a && it.ld.n > 0) add(it.ld.a, it.ld.n);
+    if (it.p) for (const s in it.p) add(it.p[s], 1);
   }
   return m;
 }
 
-/** Value of one item on its own: no bag contents, no loaded rounds (those are counted under their own ids). */
-function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined }); }
+/** Value of one item on its own: no bag contents, no loaded rounds, no fitted parts (those are counted under their own ids). */
+function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined, p: undefined }); }
 
 /**
  * A rumour of the hub (profile.rumor: { id, map, lock }) is true: the 幻 item lies in that locked container. What finds no

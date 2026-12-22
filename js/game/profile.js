@@ -467,11 +467,11 @@ export function handoverGrids(p) {
   return [p.stash, lo.pockets, lo.rig && lo.rig.g, lo.backpack && lo.backpack.g, lo.pouch].filter(Boolean);
 }
 
-/** Ids a handover would take, the cheapest first: the one it asks for, or everything of its kind of goods. */
+/** Ids a handover would take, the cheapest first: the one it asks for, or everything of its kind of goods but the finest (rarity 5 and 6). */
 export function handoverList(p, t) {
   const g = t.goal, grids = handoverGrids(p);
   if (!g.cat) return countItem(grids, g.item) > 0 ? [g.item] : [];
-  return [...new Set(allItems(grids).filter((it) => def(it).cat === g.cat).map((it) => it.id))].sort((a, b) => def(a).value - def(b).value);
+  return [...new Set(allItems(grids).filter((it) => def(it).cat === g.cat && def(it).rarity < 5).map((it) => it.id))].sort((a, b) => def(a).value - def(b).value);
 }
 /** Units the player could hand over now. */
 export function handoverHave(p, t) { const grids = handoverGrids(p); return handoverList(p, t).reduce((n, id) => n + countItem(grids, id), 0); }
@@ -569,11 +569,22 @@ function restoreKit(p, backup, picked) {
   };
   for (const it of found) {
     if (def(it).stack) it.n = keep(it.id, it.n);
-    else if (it.ld?.a) it.ld.n = keep(it.ld.a, it.ld.n);
+    else if (def(it).type === 'part') { if (!keep(it.id, 1)) it.n = 0; }     // came off a gun of the kit, which has it again
+    else {
+      if (it.ld?.a) it.ld.n = keep(it.ld.a, it.ld.n);
+      for (const k in it.p || {}) if (!keep(it.p[k], 1)) delete it.p[k];      // put on the way onto a gun that was found
+      if (it.ld?.n > magOf(it)) it.ld.n = magOf(it);
+    }
   }
   p.loadout = backup;
   migrate(p);
   for (const it of found) if (it.n !== 0 && !autoPlace(p.loadout.pouch, it)) autoPlace(p.stash, it);
+}
+
+/** { uid: { slot: part } } of every gun that is carried, for a raid that left no result of its own. */
+function partsOnGuns(lo) {
+  const all = allItems([{ items: SLOTS.filter((k) => lo && lo[k]).map((k) => ({ it: lo[k] })) }, lo?.pockets, lo?.pouch].filter(Boolean));
+  return Object.fromEntries(all.filter((it) => def(it).type === 'weapon').map((it) => [it.u, { ...it.p }]));
 }
 
 /**
@@ -585,6 +596,7 @@ export function applyRaidResult(p, result, opts = {}) {
   const done = [];
   const { backup, picked, ins } = p.inRaid || {};
   p.inRaid = null;
+  const guns = result.guns || partsOnGuns(p.loadout);     // before the loadout is emptied
   let shielded = false;
   let recording = null;
   const k = result.kills || {};
@@ -637,7 +649,7 @@ export function applyRaidResult(p, result, opts = {}) {
   // a restored interrupted raid never gets here
   const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
   if (netEligible(result)) p.flags.demand = demandCount(p) + 1;   // a minute at the gate does not reroll the list
-  const insured = shielded ? [] : claimInsurance(p, ins, backup, p.loadout, chance);   // comes back after the next one
+  const insured = shielded ? [] : claimInsurance(p, ins, backup, p.loadout, chance, guns);   // comes back after the next one
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];

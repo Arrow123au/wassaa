@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
-import { autoPlace } from '../js/game/inventory.js';
+import { autoPlace, removeItem } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { beginRaid, newProfile } from '../js/game/profile.js';
 import {
@@ -222,6 +222,18 @@ test('a treatment: a scratch does not stop it, a real hit does, and then nothing
   assert.equal(p.heal, null);
   assert.ok(p.hp > before + 30, before + ' → ' + p.hp);
   assert.equal(it.q, uses - 1);
+});
+
+test('medicine that is put away during the treatment does nothing: no cure for free', () => {
+  const r = mkRaid(['medkit']), p = r.player, bag = p.inv.backpack.g, it = bag.items[0].it, uses = it.q;
+  p.hp = 120;
+  const before = p.hp;
+  assert.ok(p.startHeal(r, it));
+  removeItem(bag, it); r.dropItem(it, p.x, p.y); r.onInventoryChanged();
+  for (let i = 0; i < 60 * 9 && p.heal; i++) r.update(DT, null);
+  assert.equal(p.heal, null);
+  assert.ok(p.hp < before + 5, 'no more than what heals by itself: ' + p.hp);
+  assert.ok(it.q === uses && r.ground.some((g) => g.grid.items.some((e) => e.it === it)), 'and it lies there as it was');
 });
 
 test('what is kept between raids: shares of the parts, fractures, water and energy; a broken save is repaired', () => {

@@ -85,7 +85,8 @@ export function updateUnlock(raid, dt) {
   const u = raid.unlocking;
   if (!u) return;
   const p = raid.player;
-  if (p.dead || p.reload || p.heal || p.toss || p.swap || p.sprinting || p.fireCd > 0 || Math.hypot(p.x - u.x, p.y - u.y) > 12) { stopUnlock(raid); return; }
+  if (p.dead || p.reload || p.heal || p.toss || p.swap || p.sprinting || p.fireCd > 0 || Math.hypot(p.x - u.x, p.y - u.y) > 12 ||
+    (u.it && !allItems(raid.playerGrids()).includes(u.it))) { stopUnlock(raid); return; }
   u.t += dt; u.beat -= dt;
   if (u.beat <= 0 && u.way !== 'key') {
     u.beat = STEP;

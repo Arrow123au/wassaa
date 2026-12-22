@@ -7,6 +7,7 @@ import { allItems, autoPlace, removeItem } from './inventory.js';
 import { raidPerks, moduleLevel } from './hideout.js';
 import { shopRound, addTrust } from './shop.js';
 import { setPerk } from './dex.js';
+import { FIELD_SLOTS } from './gun.js';
 import { applyUse, BODY, BODY_HP, embody, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
@@ -175,8 +176,12 @@ export function payInsurance(p) {
   addTrust(p, 'minato', cr);
   return { cr, ins: insurable(p).map((e) => e.it.u) };
 }
-/** After a raid: insured gear the player no longer has is looked for. Returns what will come back. */
-export function claimInsurance(p, ins, before, after, rng) {
+/**
+ * After a raid: insured gear the player no longer has is looked for. Returns what will come back.
+ * guns: { uid: parts } what sat on the guns in the end (Raid.result.guns). A part that was taken off on the way, or changed for another
+ * one, does not come back with the gun: it may lie in the pouch. Where nothing is known, that goes for all that can be taken off in a raid.
+ */
+export function claimInsurance(p, ins, before, after, rng, guns = {}) {
   if (!ins || !ins.length || !before) return [];
   const left = new Set(after ? GEAR.map((k) => after[k]).filter(Boolean).map((it) => it.u) : []);
   if (after) for (const it of allItems([after.pockets, after.pouch, after.rig && after.rig.g, after.backpack && after.backpack.g].filter(Boolean))) left.add(it.u);
@@ -185,7 +190,9 @@ export function claimInsurance(p, ins, before, after, rng) {
   for (const k of GEAR) {
     const it = before[k];
     if (!it || !ins.includes(it.u) || left.has(it.u) || !rng.chance(comesBack(p, it))) continue;
-    const back = newItem(it.id, { d: it.d, m: it.m, p: it.p });
+    const on = guns[it.u], parts = {};
+    for (const s in it.p || {}) if (on ? on[s] === it.p[s] : !FIELD_SLOTS.includes(s)) parts[s] = it.p[s];
+    const back = newItem(it.id, { d: it.d, m: it.m, p: parts });
     const [now, , max] = wear(back);
     if (max) back.d = Math.max(1, Math.round(now * rng.range(0.7, 1)));       // it has been lying in the fog
     items.push(back);

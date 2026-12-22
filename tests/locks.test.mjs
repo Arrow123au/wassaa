@@ -6,7 +6,7 @@ import { clearAll, on } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
 import { LOCKS, LOCK_BY_ID } from '../js/data/locks.js';
 import { MAPS } from '../js/data/maps.js';
-import { autoPlace, countItem, makeGrid } from '../js/game/inventory.js';
+import { autoPlace, countItem, makeGrid, removeItem } from '../js/game/inventory.js';
 import { itemValue, newItem } from '../js/game/itemutil.js';
 import { beginRaid, newProfile } from '../js/game/profile.js';
 import { FORCE_TIME, isLocked, KEY_TIME, lockLabel, lockWay } from '../js/raid/lock.js';
@@ -135,9 +135,10 @@ test('a lock tool: faster and quieter than force, one use per lock, the quickest
   assert.equal(left ? left.it.q : 0, (fast.uses || 1) - 1);
 });
 
-test('shooting, reloading, healing or running stops the work', () => {
-  for (const f of [(r) => { r.player.fireCd = 0.1; }, (r) => { r.player.reload = { t: 0, total: 9 }; }, (r) => { r.player.heal = { t: 0, total: 9, it: newItem('bandage') }; }]) {
-    const r = start('port'), c = any(r);
+test('shooting, reloading, healing, running or putting the tool away stops the work', () => {
+  const lay = (r) => { const it = r.unlocking.it; removeItem(r.player.inv.backpack.g, it); r.dropItem(it, r.player.x, r.player.y); r.onInventoryChanged(); };
+  for (const f of [lay, (r) => { r.player.fireCd = 0.1; }, (r) => { r.player.reload = { t: 0, total: 9 }; }, (r) => { r.player.heal = { t: 0, total: 9, it: newItem('bandage') }; }]) {
+    const r = start('port', { bag: f === lay ? [newItem(Object.values(ITEMS).find((d) => d.pick && d.t > 1).id)] : [] }), c = any(r);
     assert.ok(r.interact());
     run(r, 0.5);
     assert.equal(r.unlocking.c, c);

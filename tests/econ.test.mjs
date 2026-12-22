@@ -15,12 +15,13 @@ import { makeRng } from '../js/core/util.js';
 import {
   newProfile, migrate, beginRaid, recoverInterruptedRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
   sell, sellPrice, handover, deployWarning, deployNotes, packedLoot, stowLoot, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
-  hasIssued, hotCat, hotDemand, hotLeft, isHotItem, offersFor, giveItems, handoverWarning, fixBagKind, SLOTS,
+  handoverList, hasIssued, hotCat, hotDemand, hotLeft, isHotItem, offersFor, giveItems, handoverWarning, fixBagKind, SLOTS,
 } from '../js/game/profile.js';
 import { autoPlace, place, findSpace, countItem, splitStack, allItems, makeGrid, mergeStack, sortGrid, loadRounds, unloadRounds } from '../js/game/inventory.js';
 import { G } from '../js/core/state.js';
 import { __invTest } from '../js/ui/invui.js';
 import { newItem, cloneItem, def, itemValue, issuedRounds } from '../js/game/itemutil.js';
+import { fitPart, partFits, stripPart } from '../js/game/gun.js';
 
 /** An unarmed, broke runner after a lost raid. */
 function brokeRunner() {
@@ -186,6 +187,24 @@ test('first-raid protection: own rounds put into the pouch in parts are not find
   assert.deepEqual(raid(({ stow, own }) => { const gun = stow(newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 4 } })); own.n -= 11; gun.ld.n = 15; }), [4, 4], 'own rounds in the magazine of a found pistol');
 });
 
+test('first-raid protection: a part taken off the own gun is not there twice, a found one stays, also on a found gun', () => {
+  const st = Object.values(ITEMS).find((d) => d.type === 'part' && d.slot === 'st' && d.w * d.h === 1 && partFits(newItem('ar_kestrel'), d) && partFits(newItem('pistol_hound'), d)).id;
+  const parts = (p) => { let n = 0; for (const it of allItems([{ items: SLOTS.filter((k) => p.loadout[k]).map((k) => ({ it: p.loadout[k] })) }, p.loadout.pockets, p.loadout.pouch, p.stash])) n += (it.id === st) + Object.values(it.p || {}).filter((id) => id === st).length; return n; };
+  const raid = (inside) => [false, true].map((closed) => {
+    let p = migrate(newProfile());
+    p.loadout.primary = newItem('ar_kestrel', { p: { st } }); p.loadout.pouch.items = [];
+    const was = parts(p), r = raidFor(p), lo = p.loadout;
+    inside({ gun: lo.primary, pouch: lo.pouch, stow: (it) => { assert.ok(autoPlace(lo.pouch, it)); r.onInventoryChanged(); return it; }, changed: () => r.onInventoryChanged() });
+    if (closed) { p = migrate(JSON.parse(JSON.stringify(p))); assert.equal(recoverInterruptedRaid(p, { danger: true }), 'protected'); }
+    else { r.end('dead'); assert.equal(applyRaidResult(p, r.result, { net: false }).protected, true); }
+    return parts(p) - was;
+  });
+  assert.deepEqual(raid(({ gun, pouch, changed }) => { assert.ok(stripPart(gun, 'st', [pouch], { raid: true }).ok); changed(); }), [0, 0], 'the own scope in the pouch');
+  assert.deepEqual(raid(({ stow }) => { stow(newItem(st)); }), [1, 1], 'a found scope');
+  assert.deepEqual(raid(({ gun, pouch, stow, changed }) => { stow(newItem(st)); assert.ok(stripPart(gun, 'st', [pouch], { raid: true }).ok); changed(); }), [1, 1], 'one found, one own');
+  assert.deepEqual(raid(({ gun, pouch, stow, changed }) => { assert.ok(stripPart(gun, 'st', [pouch], { raid: true }).ok); changed(); const g = stow(newItem('pistol_hound')); assert.ok(fitPart(g, pouch.items.find((e) => e.it.id === st).it, pouch, [pouch], { raid: true }).ok); changed(); }), [0, 0], 'the own scope on a found gun');
+});
+
 test('the sale warning also knows the job that the XP of a waiting reward will open', () => {
   const p = newProfile(), t = ALL_TASKS.find((x) => x.id === 'lost_data');
   p.xp = 800; p.level = 1; p.tasks.first_run = { state: 'done', progress: 1 };
@@ -214,6 +233,17 @@ test('[6] claimTask is all-or-nothing when the stash is nearly full', () => {
   p.stash.items.splice(0, 2);
   assert.equal(claimTask(p, 'stray_cull').ok, true);
   assert.equal(countItem([p.stash], 'medkit'), 1);
+});
+
+test('a handover of some kind of goods takes the cheapest first and never the finest', () => {
+  const p = newProfile(), t = ALL_TASKS.find((x) => x.goal.type === 'handover' && x.goal.cat);
+  const goods = Object.values(ITEMS).filter((d) => d.cat === t.goal.cat && !d.stack).sort((a, b) => a.value - b.value), fine = Object.values(ITEMS).filter((d) => d.cat === t.goal.cat && d.rarity >= 5);
+  p.stash.items = []; p.tasks[t.id] = { state: 'active', progress: 0 };
+  for (const d of [...fine.slice(0, 1), goods[2], goods[0]]) assert.ok(autoPlace(p.stash, newItem(d.id)));
+  assert.ok(goods[2].rarity < 5);
+  assert.deepEqual(handoverList(p, t), [goods[0].id, goods[2].id]);
+  handover(p, t.id);
+  assert.deepEqual(p.stash.items.map((e) => e.it.id), fine.slice(0, 1).map((d) => d.id));
 });
 
 test('[9] handover takes from the loadout grids too, never from equipped slots', () => {
