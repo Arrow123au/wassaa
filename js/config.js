@@ -50,6 +50,7 @@ export const NOISE = {
   shot: { pistol: 700, smg: 750, shotgun: 900, rifle: 1050, dmr: 1100, sniper: 1300, lmg: 1150 },
   step: { sneak: 45, walk: 140, sprint: 260 },
   search: 110, reload: 90, heal: 60, switch: 1500, door: 200, voice: 320,
+  force: 720,                // breaking a lock open, per blow (a tool is quieter)
 };
 
 export const SEARCH = { open: 0.5, base: 0.35, perCell: 0.12 };
@@ -97,4 +98,4 @@ export const HOSTILE = {
   rival:  { runner: 1, stray: 1, warden: 1, boss: 1 },
 };
 
-export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 6], ground: [6, 4] };
+export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 7], ground: [6, 4] };

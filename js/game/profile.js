@@ -1,21 +1,24 @@
 // Profile, economy, tasks and raid bookkeeping (core). Pure data logic — no DOM.
 import { ECON, XP, GRIDS } from '../config.js';
-import { newItem, def, itemValue, ownValue, issuedRounds } from './itemutil.js';
+import { newItem, def, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
-import { BROKER } from '../data/traders.js';
+import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
 import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
+import { addTrust, mendShop, noteSold, shopState, traderStock } from './shop.js';
+import { bodyAfterRaid, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
+import { dexAdd, dexNote, mendDex, rollRumor } from './dex.js';
 
 export const PROFILE_VERSION = 1;
-export const SLOTS = ['primary', 'secondary', 'helmet', 'armor', 'rig', 'backpack'];
-export const SLOT_NAMES = { primary: 'メイン武器', secondary: 'サブ武器', helmet: 'ヘルメット', armor: 'アーマー', rig: 'リグ', backpack: 'バックパック', pockets: 'ポケット', pouch: 'セーフポーチ' };
+export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
+export const SLOT_NAMES = { primary: 'メイン武器', secondary: 'サブ武器', helmet: 'ヘルメット', aux: '補助装備', armor: 'アーマー', rig: 'リグ', backpack: 'バックパック', pockets: 'ポケット', pouch: 'セーフポーチ' };
 
 export function emptyLoadout(pouch = null) {
-  return { primary: null, secondary: null, armor: null, helmet: null, rig: null, backpack: null,
+  return { primary: null, secondary: null, armor: null, helmet: null, aux: null, rig: null, backpack: null,
     pockets: makeGrid(GRIDS.pockets[0], GRIDS.pockets[1], 'pockets'), pouch: pouch || makeGrid(GRIDS.pouch[0], GRIDS.pouch[1], 'pouch') };
 }
 
@@ -44,10 +47,13 @@ export function newProfile() {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0 },   // demand: raids counted for hotDemand
+    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false },   // demand: raids counted for hotDemand
     inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
     hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
+    trust: {}, shop: { round: 0, sold: {} },          // traders (shop.js)
+    body: null, returns: [],                          // wounds, insured gear on its way back (care.js)
+    dex: '', sets: {}, rumor: null,                   // 図鑑, collections, a 幻 item somebody has heard of (dex.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -61,6 +67,7 @@ export function newProfile() {
   giveItems(p.stash, 'helm_cap', 1);
   giveItems(p.stash, 'bandage', 1);
   refreshTasks(p);
+  dexNote(p, ownedGrids(p));
   return p;
 }
 
@@ -78,6 +85,8 @@ function fill(o, base) {
 function mendItem(it) {
   if (!isObj(it) || typeof it.id !== 'string') return null;
   const base = newItem(it.id);
+  if (it.p !== undefined && !isObj(it.p)) delete it.p;
+  for (const k of ['d', 'm', 'q']) if (it[k] !== undefined && !Number.isFinite(it[k])) delete it[k];
   fill(it, base);
   if (base.ld) fill(it.ld, base.ld);
   if (it.g) it.g = mendGrid(it.g, base.g || makeGrid(1, 1));
@@ -121,6 +130,8 @@ export function migrate(p) {
   else if (isObj(p.inRaid.backup)) mendLoadout(p.inRaid.backup); else delete p.inRaid.backup;
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
   p.level = levelFor(p.xp);
+  mendShop(p); mendCare(p, mendItem); mendDex(p);
+  dexNote(p, ownedGrids(p));
   p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
   for (const t of ALL_TASKS) {
@@ -180,16 +191,20 @@ export function isHotItem(p, id) {
   return !!(p && typeof id === 'string' && hotDemand(p).includes(id));
 }
 
+/** Who buys `it`: the trader of its trade, for wanted goods Minato. Returns a trader id. */
+export function buyerOf(it, p = null) { return p && isHotItem(p, def(it).id) ? 'minato' : payRate(def(it))[0]; }
+
 /**
- * What the broker pays for `it`: one number for the item card, the dialogs, the trade tab and sell(). Everything goes by
- * its own rule: free-issue goods and rounds earn nothing, hot items (with `p`) +35%, and a bag adds up its contents.
+ * What the traders pay for `it`, each thing at whoever pays most (buyerOf): one number for the item card, the dialogs, the trade
+ * tab and sell(). Everything goes by its own rule: free-issue goods and rounds earn nothing, a wanted item (with `p`) goes to
+ * Minato for the best rate +35%, and a bag adds up its contents.
  */
 export function sellPrice(it, p = null) {
   if (!it) return 0;
   let v = 0;
   if (!it.issued) {
     const free = issuedRounds(it);
-    v = Math.round((ownValue(it) - (free && free * def(it.ld.a).value)) * (BROKER.sellMul || ECON.sellMul));
+    v = Math.round((ownValue(it) - (free && free * def(it.ld.a).value)) * payRate(def(it))[1]);
     if (isHotItem(p, it.id)) v = Math.round(v * (BROKER.hotMul || 1.35));
   }
   if (it.g) for (const e of it.g.items) v += sellPrice(e.it, p);
@@ -220,14 +235,21 @@ export function handoverWarning(p, it) {
   return '';
 }
 
-/** Trader offers available to the profile (with prices). */
+/** Everything a trader sells to the profile now (see shop.js traderStock); Minato's own list comes first. */
+export function shopOffers(p, id) {
+  const own = id === 'minato' ? offersFor(p) : [];
+  const have = new Set(own.map((o) => o.id));
+  return [...own, ...traderStock(p, id).filter((o) => !have.has(o.id))];
+}
+
+/** Minato's standing offers available to the profile (with prices). */
 export function offersFor(p) {
   const specials = SIGNAL_TASKS.filter((t) => t.unlock && p.tasks?.[t.id]?.state === 'claimed')
     .map((t) => ({ id: t.unlock, minLevel: t.minLevel }));
   return [...BROKER.offers, ...specials].map((o) => {
     const d = def(o.id);
     const n = o.n || (d.stack ? Math.min(d.stack, 30) : 1);
-    return { ...o, n, def: d, price: buyPrice(o.id, n), locked: (o.minLevel || 1) > p.level };
+    return { ...o, trader: 'minato', key: 'm:' + o.id, left: Infinity, n, def: d, price: buyPrice(o.id, n), locked: (o.minLevel || 1) > p.level };
   });
 }
 
@@ -237,6 +259,9 @@ export function buy(p, offer, packs = 1) {
   const job = SIGNAL_TASKS.find((t) => t.unlock && t.unlock === offer.id);
   if (job && p.tasks?.[job.id]?.state !== 'claimed') return { ok: false, msg: '「' + job.name + '」の完了で解放' };
   if ((offer.minLevel || 1) > p.level) return { ok: false, msg: 'レベル ' + offer.minLevel + ' で解放' };
+  if (offer.locked && offer.lv) return { ok: false, msg: TRADERS[offer.trader].name + 'の信頼 ' + offer.lv + ' で解放' };
+  const seller = offer.trader || 'minato';
+  if (offer.left !== undefined && offer.left < packs) return { ok: false, msg: '売り切れ。次の出撃のあとに入荷する' };
   const price = offer.price * packs;
   if (p.credits < price) return { ok: false, msg: 'クレジットが足りない' };
   const d = def(offer.id);
@@ -253,7 +278,9 @@ export function buy(p, offer, packs = 1) {
   }
   p.stash.items = sim.items;
   p.credits -= price;
-  return { ok: true, msg: d.name + ' を購入した' };
+  noteSold(p, { ...offer, trader: seller }, packs);
+  dexAdd(p, [offer.id]);
+  return { ok: true, trust: addTrust(p, seller, price), trader: seller, msg: d.name + ' を購入した' };
 }
 
 /** Sell an item that lives in `grid` (or an equipped slot when grid is a slot name). */
@@ -264,17 +291,21 @@ export function sell(p, it, grid) {
   else if (!removeItem(grid, it)) return { ok: false, msg: '' };
   p.credits += price;
   p.stats.totalEarned = (p.stats.totalEarned || 0) + price;
+  const trader = buyerOf(it, p), trust = addTrust(p, trader, price);
   const cr = price.toLocaleString('ja-JP') + ' CR';
   if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった' + (price ? '（中身は ' + cr + '）' : ''), price };
-  return { ok: true, hot, msg: def(it).name + ' を ' + cr + ' で売却' + (hot ? '（特需 +35%）' : ''), price };
+  return { ok: true, hot, trader, trust, msg: def(it).name + ' を' + TRADERS[trader].name + 'に ' + cr + ' で売却' + (hot ? '（特需 +35%）' : ''), price };
 }
 
-/** Every item the profile owns (stash + loadout, recursing into bags). */
-export function ownedItems(p) {
+/** Stash and loadout as grids (worn things in a pseudo grid; bags are reached by recursion). */
+function ownedGrids(p) {
   const lo = p.loadout;
-  const eq = { items: SLOTS.filter((k) => lo[k]).map((k) => ({ it: lo[k] })) };
-  return allItems([p.stash, lo.pockets, lo.pouch, eq]);
+  return [p.stash, lo.pockets, lo.pouch, { items: SLOTS.filter((k) => lo[k]).map((k) => ({ it: lo[k] })) }].filter(Boolean);
 }
+/** Every item the profile owns (stash + loadout, recursing into bags). */
+export function ownedItems(p) { return allItems(ownedGrids(p)); }
+/** Put everything the profile owns into the 図鑑. Returns the ids that are new there. */
+export function noteOwned(p) { return dexNote(p, ownedGrids(p)); }
 
 export function netWorth(p) {
   const lo = p.loadout;
@@ -358,6 +389,7 @@ export function slotAccepts(slot, it) {
     case 'secondary': return d.type === 'weapon';
     case 'armor': return d.type === 'armor';
     case 'helmet': return d.type === 'helmet';
+    case 'aux': return d.type === 'aux';
     case 'rig': return d.type === 'rig';
     case 'backpack': return d.type === 'backpack';
     default: return false;
@@ -445,7 +477,10 @@ export function claimTask(p, taskId) {
 /** Prepare the loadout for a raid; keeps a backup in case the page dies mid-raid. */
 export function beginRaid(p) {
   p.fresh = false;
+  settleBody(p);
   p.inRaid = { at: Date.now(), backup: JSON.parse(JSON.stringify(p.loadout)), credits: p.credits };
+  const { ins } = payInsurance(p);
+  if (ins.length) p.inRaid.ins = ins;
   p.stats.raids++;
   return p.loadout;
 }
@@ -507,7 +542,7 @@ function restoreKit(p, backup, picked) {
  */
 export function applyRaidResult(p, result, opts = {}) {
   const done = [];
-  const { backup, picked } = p.inRaid || {};
+  const { backup, picked, ins } = p.inRaid || {};
   p.inRaid = null;
   let shielded = false;
   let recording = null;
@@ -554,12 +589,17 @@ export function applyRaidResult(p, result, opts = {}) {
   }
   const levelUps = addXp(p, result.xp || 0);
   refreshTasks(p);
+  bodyAfterRaid(p, shielded ? 'extracted' : result.state, shielded ? null : result.body);
+  const chance = opts.rng || makeRng((((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 7, 0x85ebca6b)) >>> 0);
   // 漂着網: passive finds for every applied result (extracted / dead / MIA) of a raid that lasted 2+ minutes;
   // a restored interrupted raid never gets here
   const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
   if (netEligible(result)) p.flags.demand = demandCount(p) + 1;   // a minute at the gate does not reroll the list
+  const insured = shielded ? [] : claimInsurance(p, ins, backup, p.loadout, chance);   // comes back after the next one
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording };
+  if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
+  const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */
@@ -647,9 +687,9 @@ export function quickResupply(p, dryRun = false) {
   const lo = s.loadout;
   const bags = [lo.rig && lo.rig.g, lo.pockets, lo.backpack && lo.backpack.g].filter(Boolean);
   const carried = [...bags, lo.pouch].filter(Boolean);
-  const guns = [lo.primary, lo.secondary].filter((w) => w && def(w).mag > 0 && ammoFor(def(w).caliber));
+  const guns = [lo.primary, lo.secondary].filter((w) => w && magOf(w) > 0 && ammoFor(def(w).caliber));
   const cals = [...new Set(guns.map((w) => def(w).caliber))];
-  const offers = offersFor(p).filter((o) => !o.locked);
+  const offers = [...offersFor(p), ...traderStock(p, 'yoichi').filter((o) => o.left === Infinity)].filter((o) => !o.locked);
   const offer = (id) => offers.find((o) => o.id === id);
   const got = {};               // ammo / med: what was supplied; stash: some of it from there
   let blocked = '', none = false;
@@ -688,16 +728,17 @@ export function quickResupply(p, dryRun = false) {
   };
 
   const spares = (cal) => allItems(carried).reduce((n, it) => n + (def(it).type === 'ammo' && def(it).caliber === cal ? it.n || 1 : 0), 0);
-  const sparesMissing = (cal) => 2 * Math.max(...guns.map((w) => (def(w).caliber === cal ? def(w).mag : 0))) - spares(cal);
+  const sparesMissing = (cal) => 2 * Math.max(...guns.map((w) => (def(w).caliber === cal ? magOf(w) : 0))) - spares(cal);
 
   const fillMagazine = (w, buying) => {
     const d = def(w), std = ammoFor(d.caliber), loaded = w.ld && w.ld.a && w.ld.n > 0 ? w.ld.n : 0;
-    let id = w.ld && w.ld.a, left = d.mag - loaded;
+    const mag = magOf(w);
+    let id = w.ld && w.ld.a, left = mag - loaded;
     if (!loaded) {
       // empty: the type it held or the other one, whichever fills it; else standard rounds, which a pack can finish, now
       // or after the next sale. Premium rounds that do not fill it only when there is nothing else.
       const own = (t) => countItem([...carried, s.stash], t), o = offer(std), ap = ammoFor(d.caliber, 'ap');
-      id = (id === ap ? [ap, std] : [std, ap]).find((t) => own(t) >= d.mag) || (own(std) || !own(ap) || (o && s.credits >= o.price) ? std : ap);
+      id = (id === ap ? [ap, std] : [std, ap]).find((t) => own(t) >= mag) || (own(std) || !own(ap) || (o && s.credits >= o.price) ? std : ap);
     }
     if (left <= 0 || def(id).caliber !== d.caliber) return;
     for (const from of [bags, [s.stash], [lo.pouch]]) {
@@ -712,7 +753,7 @@ export function quickResupply(p, dryRun = false) {
     while (buying && left > 0 && id === std) {
       const why = buyPack(std, Math.max(0, sparesMissing(d.caliber)), w, left);
       if (why) { miss(why); break; }
-      left = d.mag - w.ld.n;
+      left = mag - w.ld.n;
     }
   };
 

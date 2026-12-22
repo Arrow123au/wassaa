@@ -1191,7 +1191,7 @@ function rivalPickContainer(raid, S, a, b) {
   const myC = compAt(S, a.x, a.y);
   let best = null, bd = 1e18, bx = 0, by = 0;
   for (const c of raid.containers) {
-    if (S.looted.has(c) || c.tx < rx || c.ty < ry || c.tx >= rx + rw || c.ty >= ry + rh || pastEntry(raid, a, b, c.x, c.y)) continue;
+    if (S.looted.has(c) || (c.lock && !c.lock.open) || c.tx < rx || c.ty < ry || c.tx >= rx + rw || c.ty >= ry + rh || pastEntry(raid, a, b, c.x, c.y)) continue;
     const d = dist2(a.x, a.y, c.x, c.y);
     if (d >= bd || d < 2 * T * T) continue;
     // a walkable tile next to the container

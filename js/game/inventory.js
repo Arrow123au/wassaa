@@ -18,7 +18,7 @@ export function sizeFor(it, rot) {
  */
 export function pouchRefuses(it) {
   const d = def(it);
-  return d.type === 'armor' || (d.type === 'weapon' && d.slot === 'primary');
+  return d.type === 'armor' || (d.type === 'rig' && d.tier > 0) || (d.type === 'weapon' && d.slot === 'primary');
 }
 
 /**
@@ -251,7 +251,7 @@ export function allItems(grids, out = []) {
   return out;
 }
 
-const SORT_ORDER = { weapon: 0, armor: 1, helmet: 2, backpack: 3, rig: 4, med: 5, ammo: 6, valuable: 7, key: 8, junk: 9 };
+const SORT_ORDER = { weapon: 0, part: 1, armor: 2, helmet: 3, aux: 4, backpack: 5, rig: 6, throw: 7, med: 8, food: 9, ammo: 10, tool: 11, key: 12, valuable: 13, junk: 14 };
 
 /**
  * Re-pack a grid: by kind, the largest of each kind first; stacks are filled up. bySize packs the largest items first

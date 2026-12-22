@@ -1,10 +1,11 @@
-// Trader data (data agent): Broker Minato's stock, level gates and flavour lines.
-// Prices are derived from item base values: buy = value × buyMul × n, sell = value × sellMul (core applies
-// durability/uses via itemutil.itemValue).
+// The six people who trade with the player: what they stock, what they pay for, and how they talk.
+// Prices are derived from item base values: buy = value × buyMul × n, sell = value × payRate (core applies
+// durability/uses via itemutil.itemValue). The logic (trust, rotating stock, barter) is in js/game/shop.js.
 import { ITEMS } from './items.js';
+import { CALIBERS } from './gunsys.js';
 
 /**
- * The only trader in the alpha. offers[].n = pack size (ammo is sold in packs; omitted = 1 item).
+ * Minato, the broker: he always has the basics, and takes everything. offers[].n = pack size (ammo is sold in packs; omitted = 1 item).
  * Offers are grouped by category (guns → ammo → armor → helmets → rigs → bags → meds), level-ascending inside.
  */
 export const BROKER = {
@@ -84,10 +85,86 @@ export const BROKER = {
     { id: 'antidote', minLevel: 5 },
   ],
   buyMul: 1.25,
-  sellMul: 0.55,
+  sellMul: 0.4,
+  /** Rotating stock (see TRADERS): a few things for the way, and one 掘り出し物 that is better than what he should have. */
+  rota: [['@food', 2, 1], ['@throw:smoke', 1, 1], ['@rig', 1, 1], ['@backpack', 1, 1]],
+  find: ['@weapon', '@armor', '@helmet', '@part', '@aux', '@key', '@jewel', '@coll'],
 };
 
-/** All traders by id (only Minato in the alpha). */
+/**
+ * Trust: turnover in CR with a trader and the player's level that each step asks for. rar: rarities of his rotating stock,
+ * mul: his price (× value).
+ */
+export const TRUST = [
+  { cr: 0, lv: 1, rar: [1, 2], mul: 1.3 },
+  { cr: 45000, lv: 4, rar: [1, 3], mul: 1.27 },
+  { cr: 200000, lv: 8, rar: [2, 4], mul: 1.24 },
+  { cr: 650000, lv: 13, rar: [2, 5], mul: 1.2 },
+];
+/** Rare goods cost more than their value says: [rarity 1 .. 6]. */
+export const RARE_MARKUP = [1, 1, 1.05, 1.25, 1.7, 2.5];
+
+/** Plain rounds of every caliber; the heavy ones only for people he knows. */
+const roundOffers = () => Object.keys(CALIBERS).filter((c) => ITEMS[CALIBERS[c].fmj])
+  .map((c) => ({ id: CALIBERS[c].fmj, n: Math.max(5, Math.round(CALIBERS[c].stack / 2 / 5) * 5), lv: { 86: 3, 127: 3, 68: 2, 762: 2 }[c] || 1 }));
+
+/**
+ * Everybody the player can trade with. buys: tags of js/data/pools.js they pay `rate` for; base: always in stock (lv = trust);
+ * rota: [tag, how many, trust from] drawn anew after every raid; service: what else they do.
+ */
+export const TRADERS = {
+  minato: { ...BROKER, base: [], buys: [], rate: BROKER.sellMul, service: 'insurance', color: '#c9a35b' },
+  yoichi: {
+    id: 'yoichi', name: 'ヨイチ', title: '銃砲屋', color: '#b8683f', service: 'guns', rate: 0.5, buys: ['weapon', 'part', 'ammo'],
+    about: '元は射撃場の主。銃と部品と弾を扱い、傷んだ銃を直す。',
+    greeting: ['引き金は軽く、口は重く。それでいい。', '撃ったら磨け。磨かない奴の銃から先に黙る。', '霧の中じゃ、最初の一発で決まる。選んでいけ。', 'その音……遊底が泣いてるな。見せてみろ。'],
+    lines: { buy: ['手入れは忘れるな。', '癖のある子だが、当たる。'], sell: ['部品取りにはなる。', 'まだ撃てるな。引き取ろう。'], poor: ['弾より軽い財布だな。'], locked: ['そいつは、もう少し腕を見てからだ。'], levelup: ['いい目になった。奥の棚を開けよう。'] },
+    base: roundOffers(),
+    rota: [['@pistol', 2, 1], ['@smg', 2, 1], ['@shotgun', 1, 1], ['@rifle', 2, 1], ['@dmr', 1, 2], ['@sniper', 1, 2], ['@lmg', 1, 3],
+      ['@ammo', 6, 1], ['@part:mag', 3, 1], ['@part:st', 2, 1], ['@part:mz', 2, 1], ['@part:grp', 1, 1], ['@part:tac', 1, 1], ['@part:stk', 1, 1], ['@part:brl', 1, 2], ['@part:inr', 1, 2]],
+  },
+  nagi: {
+    id: 'nagi', name: 'ナギ', title: '診療所の医者', color: '#4f9c92', service: 'clinic', rate: 0.5, buys: ['med', 'food', 'medsup', 'chem'],
+    about: '封鎖のあとも町に残った医者。薬と食べ物を扱い、けがを診る。',
+    greeting: ['座って。まず傷を見せて。話はそれから。', '水は飲んだ？ 霧の中では、のどの渇きに気づきにくいの。', '薬は足りてる。足りないのは、言うことを聞く患者。', 'また来たのね。歩いて来られたなら上出来。'],
+    lines: { buy: ['使い方は瓶に書いてある。読んでね。', '無理をする前に使うこと。'], sell: ['助かるわ。待っている人がいるの。', '期限は……まあ、大丈夫そう。'], poor: ['お代は次でもいい、と言いたいけれど。'], locked: ['強い薬は、知らない人には渡せない。'], levelup: ['あなたになら、強い薬も任せられそう。'] },
+    base: [],
+    rota: [['@med', 9, 1], ['@food', 8, 1], ['@medsup', 1, 1], ['@med', 2, 3]],
+  },
+  kanna: {
+    id: 'kanna', name: 'カンナ', title: '仕立て屋', color: '#8a7bb0', service: 'armor', rate: 0.5, buys: ['armor', 'helmet', 'aux', 'rig', 'backpack', 'cloth', 'sport'],
+    about: '帆布工場の跡で防具とかばんを縫う。傷んだ防具も直す。',
+    greeting: ['寸法は見れば分かる。立ってて。', '穴の空いた上着で来るの、あんたくらいだよ。', '重い鎧と速い足、どっちを取る？ 両方は高くつくよ。', '糸はある。布もある。無いのは時間だけ。'],
+    lines: { buy: ['似合う似合わないは、帰ってきてから言いな。', '縫い目は二重にしといた。'], sell: ['ほどいて使うよ。', '血は落ちる。穴はふさぐ。'], poor: ['布代にもならないね。'], locked: ['いい板は、いい客に出す。'], levelup: ['顔なじみ価格にしとくよ。'] },
+    base: [],
+    rota: [['@armor', 3, 1], ['@helmet', 4, 1], ['@aux', 2, 1], ['@rig', 3, 1], ['@backpack', 3, 1]],
+  },
+  toji: {
+    id: 'toji', name: 'トウジ', title: '修理屋', color: '#7b8f5a', service: 'tools', rate: 0.5, buys: ['kit', 'tool', 'hard', 'ind', 'build', 'sea', 'throw'],
+    about: '造船所の元工員。工具と部品、それに物騒な筒を扱う。',
+    greeting: ['壊れてんのは物か、人か。人なら隣だ。', 'ねじ一本で動くもんもある。捨てる前に持ってこい。', '缶の中身は聞くな。投げれば分かる。', '船は出ねえが、手は動かしとかねえとな。'],
+    lines: { buy: ['手をはさむなよ。', '安全な道具なんてねえ。使い手しだいだ。'], sell: ['こりゃいい鋼だ。', 'ばらせば三つは作れる。'], poor: ['ただで持ってく気か。'], locked: ['素人にゃ渡せねえ。'], levelup: ['もう素人じゃねえな。好きに見ていけ。'] },
+    base: [],
+    rota: [['@throw:frag', 2, 1], ['@throw:smoke', 1, 1], ['@throw:flash', 1, 1], ['@throw:fire', 1, 1], ['@throw:decoy', 1, 1], ['@throw:gas', 1, 2], ['@throw:flare', 1, 1], ['@kit', 6, 1], ['@hard', 2, 1], ['@tool', 1, 1], ['@ind', 1, 2]],
+  },
+  yura: {
+    id: 'yura', name: 'ユラ', title: '古物と噂', color: '#b06a86', service: 'rumor', rate: 0.5, buys: ['key', 'doc', 'elec', 'jewel', 'art', 'coll', 'souv', 'toy'],
+    about: '質屋の娘。鍵と書類と古物を扱い、幻の品の噂をどこからか聞いてくる。',
+    greeting: ['しっ。……いま、鍵の音がした。', '持ち主のいない物には、だいたい物語がついてる。', '噂は商品。でも、最初の一つはおまけ。', '本物？ 本物だと思う人がいれば、本物だよ。'],
+    lines: { buy: ['なくさないで。二本目はないから。', '開けたら、何があったか教えて。'], sell: ['ふふ、これは待ってる人がいる。', '傷も値打ちのうち。'], poor: ['物語だけなら、ただで聞かせてあげる。'], locked: ['それを知るには、まだ早い。'], levelup: ['あなたには、ほんとうの噂を話すね。'] },
+    base: [],
+    rota: [['@key', 6, 1], ['@elec', 2, 1], ['@doc', 1, 1], ['@coll', 2, 2], ['@jewel', 1, 2], ['@art', 1, 3]],
+  },
+};
+export const TRADER_IDS = Object.keys(TRADERS);
+
+const buyer = new Map();
+for (const id of TRADER_IDS) for (const tag of TRADERS[id].buys) buyer.set(tag, id);
+/** Who pays most for a kind of item: [trader id, share of the value]. Minato takes whatever nobody else wants. */
+export function payRate(d) {
+  const id = (d.cat && buyer.get(d.cat)) || buyer.get(d.type === 'tool' ? 'kit' : d.type) || 'minato';
+  return [id, TRADERS[id].rate];
+}
 
 /**
  * Offers unlocked at a player level (level < 1 or NaN → level 1). Returns fresh copies with `n` always set

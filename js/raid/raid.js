@@ -4,8 +4,8 @@ import { makeRng, angleDiff, dist2 } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
 import { mapById } from '../data/maps.js';
-import { def, itemSize, itemValue } from '../game/itemutil.js';
-import { makeGrid, autoPlace, autoPlaceAny, allItems, findItem } from '../game/inventory.js';
+import { def, itemSize, itemValue, newItem } from '../game/itemutil.js';
+import { makeGrid, autoPlace, autoPlaceAny, allItems } from '../game/inventory.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { dead as bodyDead, hurtAll, saveBody } from './body.js';
@@ -15,6 +15,7 @@ import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE } from '../config.js';
 import { raidPerks } from '../game/hideout.js';
 import { searchable } from './container.js';
+import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
 import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
@@ -50,6 +51,7 @@ export class Raid {
     this.result = null;
     this.extracting = null;
     this.looting = null;       // { type: 'container'|'corpse'|'ground', obj, grid, name }
+    this.unlocking = null;     // lock.js
     this.interactTarget = null;
     this.suppress = 0;
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };
@@ -74,13 +76,17 @@ export class Raid {
       const cd = CONTAINERS[kind] || { name: '箱', grid: [4, 3] };
       const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
       const tier = this.map.tierAt(c.tx, c.ty);
+      const lock = lockAt(this.map.id, c.tx, c.ty);
       let items = [];
-      try { items = rollContainer(kind, tier, rng) || []; } catch (e) { console.error(e); }
+      try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock }) || []; } catch (e) { console.error(e); }
       for (const it of items) autoPlace(grid, it);
       autoPlace(grid, rollGoods(this.map.id, kind, rng));
       rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
-      this.containers.push(searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier));
+      const box = searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier);
+      if (lock) box.lock = { id: lock, open: false, share: 0 };
+      this.containers.push(box);
     }
+    placeRumor(this);
 
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
@@ -90,7 +96,7 @@ export class Raid {
       const pos = this.map.randomFloor(z.rect, rng, rng() < 0.6) || this.map.randomFloor(z.rect, rng);
       if (!pos) continue;
       let it = null;
-      try { it = rollGround(z.tier || 1, rng); } catch (e) { console.error(e); }
+      try { it = rollGround(z.tier || 1, rng, this.map.id); } catch (e) { console.error(e); }
       if (it) this.dropItem(it, pos[0] + rng.range(-6, 6), pos[1] + rng.range(-6, 6), true);
     }
 
@@ -157,6 +163,7 @@ export class Raid {
     if (o.dev && o.dev.god) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     this.start = [this.player.x, this.player.y];
+    this.rares = new Set();
     this.quiet = o.quiet || 0;   // s; see updateQuiet
     this.signal = createSignal(this);
     scheduleSupply(this, o.supply !== false);
@@ -253,9 +260,9 @@ export class Raid {
     const p = this.map.nearestFree(x, y, 5);
     if (!p) return null;
     let lo = null;
-    try { lo = rollLoadout(faction, this.rng); } catch (e) { console.error(e); }
+    try { lo = rollLoadout(info.role === 'guard' ? 'guard' : faction, this.rng, { map: this.map.id }); } catch (e) { console.error(e); }
     lo = lo || {};
-    const inv = { primary: lo.primary || null, secondary: lo.secondary || null, armor: lo.armor || null, helmet: lo.helmet || null,
+    const inv = { primary: lo.primary || null, secondary: lo.secondary || null, armor: lo.armor || null, helmet: lo.helmet || null, aux: lo.aux || null,
       rig: lo.rig || null, backpack: lo.backpack || null, pockets: makeGrid(4, 1, 'pockets'), pouch: null, carry: [] };
     for (const it of lo.carry || []) {
       if (def(it.id).type === 'key') { inv.carry.push(it); continue; } // keys stay on the corpse's top level
@@ -314,6 +321,7 @@ export class Raid {
     this.updateVisibility();
     updateSignal(this, dt);
     this.updateInteract();
+    if (this.unlocking) updateUnlock(this, dt);
     this.updateLooting(dt);
     this.updateExtract(dt);
     this.updateSwitchExtracts();
@@ -413,7 +421,7 @@ export class Raid {
     const consider = (type, obj, d, label) => { if (d < bestD) { bestD = d; best = { type, obj, label, d }; } };
     for (const c of this.containers) {
       const d = rectDist(p.x, p.y, c.tx * T, c.ty * T, T, T);
-      if (d < R - 8) consider('container', c, d, c.searched && c.grid.items.length === 0 ? c.name + '（空）' : c.name + 'を調べる');
+      if (d < R - 8) consider('container', c, d, isLocked(c) ? lockLabel(this, c) : c.searched && c.grid.items.length === 0 ? c.name + '（空）' : c.name + 'を調べる');
     }
     for (const a of this.actors) {
       if (!a.dead || !a.loot) continue;
@@ -452,9 +460,8 @@ export class Raid {
       case 'cache':
         return interactSignal(this, it);
       case 'container': {
-        const c = it.obj;
-        if (!c.opened) { c.opened = true; emit('open', { c }); }
-        this.openLoot({ type: 'container', obj: c, grid: c.grid, name: c.name });
+        if (isLocked(it.obj)) return startUnlock(this, it.obj);
+        this.openContainer(it.obj);
         return true;
       }
       case 'corpse':
@@ -489,9 +496,10 @@ export class Raid {
       }
       case 'door': {
         const dr = it.obj;
-        const key = findItem(this.playerGrids(), (x) => def(x).type === 'key');
+        const key = keyFor(this, 'vault');
         if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p }); return false; }
         this.map.setDoorOpen(dr.tx, dr.ty);
+        if (def(key).lock) wearOut(this, key);   // the vault card stays, a master key loses one use
         this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
         emit('door', { tx: dr.tx, ty: dr.ty });
         emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
@@ -512,7 +520,13 @@ export class Raid {
     return false;
   }
 
+  openContainer(c) {
+    if (!c.opened) { c.opened = true; emit('open', { c }); }
+    this.openLoot({ type: 'container', obj: c, grid: c.grid, name: c.name });
+  }
+
   openLoot(l) {
+    stopUnlock(this);
     this.looting = l;
     emit('loot_open', { target: l });
   }
@@ -537,9 +551,17 @@ export class Raid {
     const now = unitCounts(this.playerGrids(true));
     for (const [id, n] of now) {
       const more = n - (this.carried.get(id) || 0);   // shots are already taken off (tryFire)
-      if (more > 0) this.picked[id] = (this.picked[id] || 0) + more;
+      if (more > 0) { this.picked[id] = (this.picked[id] || 0) + more; this.meet(id); }
     }
     this.carried = now;
+  }
+
+  /** A 幻 item came to light: once per raid and kind. */
+  meet(id) {
+    if (def(id).rarity !== 6 || this.rares.has(id) || this.startUnits.has(id)) return;
+    this.rares.add(id);
+    emit('rare', { id });
+    emit('toast', { msg: '幻の品：' + def(id).name, kind: 'rare' });
   }
 
   /**
@@ -579,10 +601,11 @@ export class Raid {
       if (!next) { c.searched = true; return; }
       const [w, h] = itemSize(next.it);
       const first = c.seen ? c.seen.size === 0 : vis === 0;
-      const need = (first ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * w * h;
+      const need = ((first ? SEARCH.open : 0) + SEARCH.base + SEARCH.perCell * w * h) / (1 + Math.max(-60, p.feels('search')) / 100);
       if (c.searchT >= need) {
         c.searchT = 0;
         if (c.seen) c.seen.add(next.it.u); else c.revealed++;
+        this.meet(next.it.id);
         this.revealedCount(c);
         if (c.revealed >= c.grid.items.length) c.searched = true;
         this.emitNoise(c.x, c.y, NOISE.search, 'loot', p);
@@ -696,7 +719,7 @@ export class Raid {
     if (a === this.player) {
       this.stats.killer = killer ? killer.faction : this.tideKilled ? 'tide' : null;
       this.deathState = this.tideKilled ? 'mia' : 'dead';
-      this.closeLoot();
+      this.closeLoot(); stopUnlock(this);
       this.state = 'dying';
       this.endAt = this.t + 2.4;
     }
@@ -705,7 +728,7 @@ export class Raid {
   buildCorpseLoot(a) {
     const inv = a.inv;
     const grid = makeGrid(GRIDS.corpse[0], GRIDS.corpse[1], 'loot');
-    const items = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.backpack, inv.rig, ...(inv.pockets ? inv.pockets.items.map((e) => e.it) : []), ...(inv.carry || [])].filter(Boolean);
+    const items = [inv.primary, inv.secondary, inv.armor, inv.helmet, inv.aux, inv.backpack, inv.rig, ...(inv.pockets ? inv.pockets.items.map((e) => e.it) : []), ...(inv.carry || [])].filter(Boolean);
     for (const it of items) {
       if (!autoPlace(grid, it)) { grid.h += 2; if (!autoPlace(grid, it)) { grid.h += 4; autoPlace(grid, it); } }
     }
@@ -732,6 +755,8 @@ export class Raid {
       switches: this.stats.switches.slice(), killer: this.stats.killer, seed: this.seed,
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
+      body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares],
+      picked: Object.keys(this.picked),
     };
     emit('raid_end', { state, result: this.result });
   }
@@ -750,6 +775,20 @@ function unitCounts(grids) {
 
 /** Value of one item on its own: no bag contents, no loaded rounds (those are counted under their own ids). */
 function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined }); }
+
+/**
+ * A rumour of the hub (profile.rumor: { id, map, lock }) is true: the 幻 item lies in that locked container. What finds no
+ * room beside it goes out.
+ */
+function placeRumor(raid) {
+  const r = raid.profile?.rumor;
+  if (!r || r.map !== raid.map.id || def(r.id).missing) return;
+  const c = raid.containers.find((x) => x.lock && x.lock.id === r.lock);
+  if (!c || c.grid.items.some((e) => e.it.id === r.id)) return;
+  const it = newItem(r.id);
+  while (!autoPlace(c.grid, it) && c.grid.items.length) c.grid.items.pop();
+  c.orig.add(it.u); c.total = c.grid.items.length; c.searched = false;
+}
 
 function rectDist(px, py, rx, ry, rw, rh) {
   const cx = Math.max(rx, Math.min(px, rx + rw)), cy = Math.max(ry, Math.min(py, ry + rh));

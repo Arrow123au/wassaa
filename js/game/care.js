@@ -1,0 +1,215 @@
+// What a raid leaves behind (core): the body between two raids, the clinic, repairs and insurance. Pure data logic, no DOM.
+//   p.body     null (well) or { hp: { part: 0..1 }, frac: [parts], w, e, at (ms) } as raid/body.js saveBody writes it
+//   p.flags.ins  true: insure the equipped gear at every start; p.inRaid.ins: uids insured in the running raid
+//   p.returns  [{ round, items }]  insured gear on its way back; it can be collected once `round` is reached
+import { def, itemValue, newItem, wear, WEAR_MAX } from './itemutil.js';
+import { allItems, autoPlace, removeItem } from './inventory.js';
+import { raidPerks, moduleLevel } from './hideout.js';
+import { shopRound, addTrust } from './shop.js';
+import { applyUse, BODY, BODY_HP, embody, PARTS, saveBody } from '../raid/body.js';
+
+// ------------------------------------------------------------------ the body between raids
+/** per minute: hp share of every part, a destroyed part starts at half of it; water and energy up to `meal`; frac: minutes until a bone holds */
+export const REST = { hp: 0.03, broken: 0.5, food: 3, meal: 70, frac: 25, perLevel: 0.5 };
+
+const well = (b) => !b.frac.length && PARTS.every((k) => b.hp[k] >= 0.995) && b.w >= REST.meal && b.e >= REST.meal;
+
+/** The body at this moment: rested since it was saved. null = nothing wrong. Does not change the profile. */
+export function bodyNow(p, now = Date.now()) {
+  const s = p.body;
+  if (!s || !s.hp) return null;
+  const min = Math.max(0, Math.min(1e5, (now - (s.at || now)) / 60000)) * (1 + REST.perLevel * moduleLevel(p, 'med'));
+  const b = { hp: {}, frac: min >= REST.frac - (s.fr || 0) ? [] : (s.frac || []).slice(), w: Math.max(s.w, Math.min(REST.meal, s.w + REST.food * min)), e: Math.max(s.e, Math.min(REST.meal, s.e + REST.food * min)), fr: (s.fr || 0) + min, at: now };
+  for (const k of PARTS) b.hp[k] = Math.min(1, (s.hp[k] ?? 1) + REST.hp * min * ((s.hp[k] ?? 1) <= 0 ? REST.broken : 1));
+  return well(b) ? null : b;
+}
+/** Write the rested body into the profile (before anything else changes it, and when a raid starts). */
+export function settleBody(p, now = Date.now()) { p.body = bodyNow(p, now); return p.body; }
+
+/** How the runner is: { hp, max (points without bonus), share, worst: 'ok'|'light'|'bad', label, parts: [{ id, name, share, frac, gone }], w, e, minutes until the wounds are healed } */
+export function bodyReport(p, now = Date.now()) {
+  const b = bodyNow(p, now);
+  const parts = PARTS.map((id) => ({ id, name: BODY[id].name, share: b ? b.hp[id] : 1, frac: !!b && b.frac.includes(id), gone: !!b && b.hp[id] <= 0 }));
+  let hp = 0, low = 1;
+  for (const q of parts) { hp += q.share * BODY[q.id].hp; low = Math.min(low, q.share); }
+  const share = hp / BODY_HP, bones = parts.some((q) => q.frac), gone = parts.some((q) => q.gone);
+  const worst = gone || bones || share < 0.5 || low < 0.25 ? 'bad' : share < 0.93 ? 'light' : 'ok';
+  const rate = 1 + REST.perLevel * moduleLevel(p, 'med');
+  const minutes = Math.ceil(Math.max((1 - low) / REST.hp, bones ? REST.frac - (b.fr || 0) : 0) / rate);
+  return { hp: Math.round(hp), max: BODY_HP, share, worst, label: { ok: '良好', light: '軽傷', bad: '重傷' }[worst], parts, w: Math.round(b ? b.w : 100), e: Math.round(b ? b.e : 100), minutes: worst === 'ok' ? 0 : minutes };
+}
+
+/** Take a medicine or eat something in the hub, from wherever it lies (`grid`). Returns { ok, msg, did }. */
+export function useAtHome(p, it, grid) {
+  const d = def(it);
+  if (!d.use) return { ok: false, msg: '' };
+  const b = settleBody(p);
+  const a = { stamina: 100, bleed: 0 };
+  embody(a, b, raidPerks(p).hpBonus);
+  const before = JSON.stringify(saveBody(a.body));
+  applyUse(a, { ...d.use, b: [], a: [] });
+  const after = saveBody(a.body);
+  if (JSON.stringify(after) === before) return { ok: false, msg: 'いまは必要ない' };
+  p.body = { ...after, fr: b ? b.fr : 0, at: Date.now() };
+  if (well(p.body)) p.body = null;
+  if (d.uses > 1 && (it.q ?? d.uses) > 1) it.q = (it.q ?? d.uses) - 1;
+  else if (it.n > 1) it.n--;
+  else removeItem(grid, it);
+  return { ok: true, msg: d.name + 'を使った' };
+}
+
+// ------------------------------------------------------------------ clinic (ナギ)
+const CLINIC = { hp: 26, frac: 1400, gone: 2200, meal: 9, poor: 6000 };
+
+/** Price list of a full treatment: { rows: [{ label, cr }], cr, free (she treats people without money, up to a point) } or null (nothing to do). */
+export function clinicOffer(p, now = Date.now()) {
+  const b = bodyNow(p, now);
+  if (!b) return null;
+  const rows = [];
+  let lack = 0, gone = 0;
+  for (const k of PARTS) { lack += (1 - b.hp[k]) * BODY[k].hp; if (b.hp[k] <= 0) gone++; }
+  if (lack >= 1) rows.push({ label: '手当て（HP +' + Math.round(lack) + '）', cr: Math.round(lack * CLINIC.hp / 10) * 10 });
+  if (gone) rows.push({ label: '手術（' + gone + 'か所）', cr: gone * CLINIC.gone });
+  if (b.frac.length) rows.push({ label: '骨折の固定（' + b.frac.length + 'か所）', cr: b.frac.length * CLINIC.frac });
+  const meal = Math.max(0, 100 - b.w) + Math.max(0, 100 - b.e);
+  if (meal >= 1) rows.push({ label: '水と食事', cr: Math.round(meal * CLINIC.meal / 10) * 10 });
+  const cr = rows.reduce((s, r) => s + r.cr, 0);
+  const rep = bodyReport(p, now);
+  return cr ? { rows, cr, free: p.credits < Math.max(CLINIC.poor, cr) && p.credits < CLINIC.poor * 2 && (rep.worst === 'bad' || rep.w < 40 || rep.e < 40) } : null;
+}
+/** Pay for the full treatment, or take the free one (bones set, every part at least 55 %, a meal). */
+export function treat(p, free = false) {
+  const o = clinicOffer(p);
+  if (!o) return { ok: false, msg: 'どこも悪くない' };
+  if (free) {
+    if (!o.free) return { ok: false, msg: '' };
+    const b = settleBody(p);
+    p.body = { hp: Object.fromEntries(PARTS.map((k) => [k, Math.max(0.55, b.hp[k])])), frac: [], w: Math.max(60, b.w), e: Math.max(60, b.e), fr: 0, at: Date.now() };
+    return { ok: true, msg: 'ナギは代金を取らずに手当てしてくれた' };
+  }
+  if (p.credits < o.cr) return { ok: false, msg: 'クレジットが足りない' };
+  p.credits -= o.cr;
+  p.body = null;
+  return { ok: true, cr: o.cr, trust: addTrust(p, 'nagi', o.cr), msg: '治療を受けた（−' + o.cr.toLocaleString('ja-JP') + ' CR）' };
+}
+
+/** After a raid. state: 'extracted' keeps the wounds, 'dead' and 'mia' bring the runner home battered. */
+export function bodyAfterRaid(p, state, body, now = Date.now()) {
+  if (state === 'extracted') p.body = body && body.hp ? { ...body, fr: 0, at: now } : null;
+  else {
+    const v = state === 'dead' ? 0.35 : 0.5;
+    p.body = { hp: Object.fromEntries(PARTS.map((k) => [k, v])), frac: [], w: 45, e: 45, fr: 0, at: now };
+  }
+  if (p.body && well(p.body)) p.body = null;
+  return p.body;
+}
+
+// ------------------------------------------------------------------ repairs
+/** What mending does to the material: loss (share of the mended points that never come back) and price factor. */
+export const MAT_CARE = {
+  aramid: { name: 'アラミド', loss: 0.1, cr: 0.9 }, poly: { name: '樹脂', loss: 0.08, cr: 0.9 }, steel: { name: '鋼', loss: 0.04, cr: 0.8 }, alu: { name: 'アルミ', loss: 0.07, cr: 0.9 },
+  ceramic: { name: 'セラミック', loss: 0.2, cr: 1.15 }, titan: { name: 'チタン', loss: 0.06, cr: 1.2 }, comp: { name: '複合材', loss: 0.09, cr: 1.1 }, gun: { name: '銃', loss: 0.05, cr: 1 },
+};
+const matOf = (it) => MAT_CARE[def(it).type === 'weapon' ? 'gun' : def(it).mat] || MAT_CARE.aramid;
+/** Who mends it: ヨイチ guns, カンナ armour. null: it does not wear. */
+export function mender(it) { return !wear(it)[2] ? null : def(it).type === 'weapon' ? 'yoichi' : 'kanna'; }
+
+/** A full repair at the trader: { by, cr, d, m (condition and maximum afterwards), loss } or null (nothing to mend). */
+export function repairOffer(it) {
+  const [now, top, max] = wear(it), by = mender(it);
+  if (!by || it.issued || top - now < 1) return null;
+  const mat = matOf(it), miss = top - now;
+  const m = Math.max(now, Math.round((top - miss * mat.loss) * 10) / 10);
+  if (m - now < 0.5) return null;
+  return { by, cr: Math.max(80, Math.round((def(it).value || 0) * miss / max * 0.42 * mat.cr / 10) * 10), d: m, m, loss: Math.round((top - m) * 10) / 10, max };
+}
+export function repair(p, it) {
+  const o = repairOffer(it);
+  if (!o) return { ok: false, msg: '直すところはない' };
+  if (p.credits < o.cr) return { ok: false, msg: 'クレジットが足りない' };
+  p.credits -= o.cr;
+  setWear(it, o.d, o.m);
+  return { ok: true, cr: o.cr, trust: addTrust(p, o.by, o.cr), msg: def(it).name + 'を直した（−' + o.cr.toLocaleString('ja-JP') + ' CR）' };
+}
+function setWear(it, d, m) {
+  const max = wear(it)[2], gun = def(it).type === 'weapon';
+  it.d = Math.min(d, m); it.m = m;
+  if (m >= max) { delete it.m; if (gun && it.d >= WEAR_MAX) delete it.d; }
+}
+/** Can this tool mend that thing? */
+export function toolFits(tool, it) {
+  const t = def(tool), kind = def(it).type === 'weapon' ? 'gun' : 'armor';
+  return t.fix === kind && mender(it) !== null && wear(it)[1] - wear(it)[0] >= 1;
+}
+/** One use of a tool on a gun or a piece of armour: `amt` points back, the maximum sinks by `loss` % of them. */
+export function mendWith(tool, it, grid) {
+  if (!toolFits(tool, it)) return { ok: false, msg: '直すところはない' };
+  const t = def(tool), [now, top, max] = wear(it), mat = matOf(it);
+  const gain = Math.min(t.amt * max / 100, top - now), m = Math.max(now + 0.5, top - gain * ((t.loss || 0) / 100 + mat.loss * 0.6));
+  setWear(it, Math.min(m, now + gain), Math.round(m * 10) / 10);
+  if (t.uses > 1 && (tool.q ?? t.uses) > 1) tool.q = (tool.q ?? t.uses) - 1; else removeItem(grid, tool);
+  return { ok: true, msg: def(it).name + 'の手入れをした' };
+}
+
+// ------------------------------------------------------------------ insurance (ミナト)
+const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
+/** Chance that insured gear comes back, by rarity: what is worth much finds another owner. */
+export const RETURN_CHANCE = [0.85, 0.75, 0.6, 0.45, 0.3, 0];
+const bare = (it) => itemValue({ ...it, g: undefined, ld: undefined });
+/** Gear that can be insured: [{ slot, it, cr, chance }] */
+export function insurable(p) {
+  return GEAR.map((slot) => ({ slot, it: p.loadout[slot] })).filter((e) => e.it && !e.it.issued && RETURN_CHANCE[(def(e.it).rarity || 1) - 1] > 0)
+    .map((e) => ({ ...e, cr: Math.max(40, Math.round(bare(e.it) * 0.09 / 10) * 10), chance: RETURN_CHANCE[(def(e.it).rarity || 1) - 1] }));
+}
+export const insuranceCost = (p) => insurable(p).reduce((s, e) => s + e.cr, 0);
+/** At the start of a raid, when the player wants it (p.flags.ins) and can pay: the uids that are insured. */
+export function payInsurance(p) {
+  const cr = insuranceCost(p);
+  if (!p.flags.ins || !cr || p.credits < cr) return { cr: 0, ins: [] };
+  p.credits -= cr;
+  addTrust(p, 'minato', cr);
+  return { cr, ins: insurable(p).map((e) => e.it.u) };
+}
+/** After a raid: insured gear the player no longer has is looked for. Returns what will come back. */
+export function claimInsurance(p, ins, before, after, rng) {
+  if (!ins || !ins.length || !before) return [];
+  const left = new Set(after ? GEAR.map((k) => after[k]).filter(Boolean).map((it) => it.u) : []);
+  if (after) for (const it of allItems([after.pockets, after.pouch, after.rig && after.rig.g, after.backpack && after.backpack.g].filter(Boolean))) left.add(it.u);
+  for (const it of allItems([p.stash])) left.add(it.u);
+  const items = [];
+  for (const k of GEAR) {
+    const it = before[k];
+    if (!it || !ins.includes(it.u) || left.has(it.u) || !rng.chance(RETURN_CHANCE[(def(it).rarity || 1) - 1])) continue;
+    const back = newItem(it.id, { d: it.d, m: it.m, p: it.p });
+    const [now, , max] = wear(back);
+    if (max) back.d = Math.max(1, Math.round(now * rng.range(0.7, 1)));       // it has been lying in the fog
+    items.push(back);
+  }
+  if (items.length) (p.returns || (p.returns = [])).push({ round: shopRound(p) + 1, items });
+  return items;
+}
+/** Insured gear that has arrived: [items]; waiting: how many are still on the way. */
+export function returnsReady(p) {
+  const now = shopRound(p), all = p.returns || [];
+  return { items: all.filter((r) => r.round <= now).flatMap((r) => r.items), waiting: all.filter((r) => r.round > now).reduce((n, r) => n + r.items.length, 0) };
+}
+/** Move what has arrived into the stash; what finds no room stays with Minato. */
+export function collectReturns(p) {
+  const now = shopRound(p);
+  let n = 0, left = 0;
+  for (const r of p.returns || []) {
+    if (r.round > now) continue;
+    r.items = r.items.filter((it) => { if (autoPlace(p.stash, it)) { n++; return false; } left++; return true; });
+  }
+  p.returns = (p.returns || []).filter((r) => r.items.length);
+  return { ok: n > 0, n, left, msg: n ? '保険で戻った' + n + '点を倉庫へ入れた' + (left ? '（' + left + '点は空き待ち）' : '') : left ? '倉庫に空きがない' : '' };
+}
+
+export function mendCare(p, mendItem) {
+  const b = p.body;
+  if (b && typeof b === 'object' && b.hp && typeof b.hp === 'object') {
+    const num = (v, d) => (Number.isFinite(v) ? v : d);
+    p.body = { hp: Object.fromEntries(PARTS.map((k) => [k, Math.max(0, Math.min(1, num(b.hp[k], 1)))])), frac: Array.isArray(b.frac) ? b.frac.filter((k) => BODY[k]) : [], w: num(b.w, 100), e: num(b.e, 100), fr: num(b.fr, 0), at: num(b.at, Date.now()) };
+  } else p.body = null;
+  p.returns = (Array.isArray(p.returns) ? p.returns : []).filter((r) => r && Array.isArray(r.items) && Number.isFinite(r.round)).map((r) => ({ round: r.round, items: r.items.filter(mendItem) }));
+}
