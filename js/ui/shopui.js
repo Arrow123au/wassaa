@@ -12,7 +12,7 @@ import { BARTER } from '../data/barter.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { PART_SLOTS, WCLASS } from '../data/gunsys.js';
 import { factLine, THROW_NAMES } from './itemfacts.js';
-import { itemCard, wantsOf, wantTags } from './itemui.js';
+import { fitNames, gunsOf, itemCard, wantsOf, wantTags } from './itemui.js';
 import { SERVICES, careOpen, resetCare, serviceClick, serviceHTML, serviceMark } from './careui.js';
 import { itemSoundOf } from '../core/samples.js';
 import { ph, tx } from './dialog.js';
@@ -76,13 +76,13 @@ const inKind = (d) => trade.kind === 'all' || kindOf[d.type] === trade.kind;
 
 // ------------------------------------------------------------------ 品物
 const lockWord = (o) => (o.trader === 'minato' && o.minLevel ? 'Lv ' + o.minLevel : '信頼 ' + o.lv);
-function offerRow(o, p, W) {
+function offerRow(o, p, W, guns) {
   const d = o.def, gone = !o.left, poor = !o.locked && !gone && o.price > p.credits, k = esc(o.key);
   const right = o.locked ? '<span class="of-lock">' + svg('lock') + lockWord(o) + '</span>' : gone ? '<span class="of-lock">売り切れ</span>'
     : '<button class="btn of-buy" type="button" data-act="buy" data-k="' + k + '"' + (poor ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(d.name) + 'を ' + fmt(o.price) + ' CR で買う"><small>買う</small><b class="num">' + fmt(o.price) + '</b></button>';
   return '<div class="of r' + d.rarity + (o.locked || gone ? ' locked' : '') + (poor ? ' poor' : '') + (o.find ? ' find' : '') + '" data-item="' + esc(d.id) + '">' +
     '<button class="of-open" type="button" data-act="offer" data-k="' + k + '"><span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span>' +
-    '<span class="of-meta">' + ph(factLine(d)) + (o.left !== Infinity && !gone && o.max > 1 ? '<span class="of-left">残り' + o.left + '</span>' : '') + wantTags(W, d.id) + '</span></span></button>' + right + '</div>';
+    '<span class="of-meta">' + ph(factLine(d)) + (o.left !== Infinity && !gone && o.max > 1 ? '<span class="of-left">残り' + o.left + '</span>' : '') + (fitNames(d, guns).length ? '<span class="tag good">手持ちの銃用</span>' : '') + wantTags(W, d.id) + '</span></span></button>' + right + '</div>';
 }
 const secHTML = (title, note, rows) => (rows.length ? '<h4 class="tr-sec">' + title + (note ? '<small>' + note + '</small>' : '') + '</h4>' + rows.join('') : '');
 
@@ -106,7 +106,7 @@ function trustGains(p, id) {
 function goodsHTML(p, id, young) {
   const all = shopOffers(p, id), W = safe(() => wantsOf(p)) || { task: new Map(), set: new Map(), up: new Map() };
   if (young) trade.kind = 'all';
-  const chips = young ? '' : kindChips(all.map((o) => o.def)), on = all.filter((o) => inKind(o.def)), row = (o) => offerRow(o, p, W);
+  const chips = young ? '' : kindChips(all.map((o) => o.def)), on = all.filter((o) => inKind(o.def)), guns = gunsOf(p), row = (o) => offerRow(o, p, W, guns);
   const always = on.filter((o) => o.left === Infinity && !o.locked).map(row), find = on.filter((o) => o.find).map(row);
   const now = on.filter((o) => !o.find && o.left !== Infinity && !o.locked).sort((a, b) => !a.left - !b.left).map(row), shut = on.filter((o) => o.locked).map(row);
   const base = secHTML('いつもの品', '', always), rota = secHTML('今回の入荷', '次の出撃のあとに入れ替わる', now), gains = young ? [] : trustGains(p, id);

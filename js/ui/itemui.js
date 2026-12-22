@@ -116,12 +116,13 @@ function useRow(u) {
 }
 const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd></div>';
 
+/** The guns the player has, and the names of those among them that a part goes on or a round is for. */
+export const gunsOf = (p) => ownedItems(p).filter((it) => def(it).type === 'weapon');
+export const fitNames = (d, guns) => [...new Set((d.type === 'part' ? gunsFor(d, guns) : d.type === 'ammo' ? guns.filter((g) => def(g).caliber === d.caliber) : []).map((g) => def(g).name))];
 /** 「手持ちのケストレル ARに付く」: how the thing goes with the guns the player has. */
 function fitHTML(p, d) {
   if (d.type !== 'part' && d.type !== 'ammo') return '';
-  const guns = ownedItems(p).filter((it) => def(it).type === 'weapon');
-  const mine = [...new Set((d.type === 'part' ? gunsFor(d, guns) : guns.filter((g) => def(g).caliber === d.caliber)).map((g) => def(g).name))];
-  const to = fitsText(d);
+  const mine = fitNames(d, gunsOf(p)), to = fitsText(d);
   return '<p class="card-fit' + (mine.length ? ' good' : '') + '">' + svg(mine.length ? 'check' : 'x') + '<span>' + ph(mine.length ? '手持ちの ' + mine.slice(0, 2).join('、') + (mine.length > 2 ? 'など' : '') + (d.type === 'part' ? ' に付く' : ' で使える') : '合う銃を持っていない') +
     (to ? '<small>' + ph('対応：' + to) + '</small>' : '') + '</span></p>';
 }

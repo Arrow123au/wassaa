@@ -376,6 +376,16 @@ async function run(width, height, notch) {
 
   // buy: the price leaves, the thing arrives, the shelf has one less
   await visit({ trader: 'yoichi', view: 'goods' });
+  const fits = await look(async () => {
+    const [{ partFits }, { ITEMS }] = await Promise.all([import('/js/game/gun.js'), import('/js/data/items.js')]);
+    const guns = window.__T.M.ownedItems(window.__fog.G.profile).filter((i) => ITEMS[i.id].type === 'weapon'), out = { yes: 0, no: 0, bad: [] };
+    for (const e of document.querySelectorAll('.of')) {
+      const d = ITEMS[e.dataset.item], fit = guns.some((g) => (d.type === 'part' ? partFits(g, d) : d.type === 'ammo' && ITEMS[g.id].caliber === d.caliber));
+      if (e.innerText.includes('手持ちの銃用') !== fit) out.bad.push(d.id); else out[fit ? 'yes' : 'no']++;
+    }
+    return out;
+  });
+  check(D + '取引: a row says what goes with a gun one has', fits.yes > 0 && fits.no > 0 && !fits.bad.length, fits);
   const offer = await look(() => {
     const T = window.__T, p = window.__fog.G.profile, o = T.M.shopOffers(p, 'yoichi').filter((x) => !x.locked && x.left !== Infinity && x.price < 15000).sort((a, b) => a.price - b.price)[0];
     return { key: o.key, id: o.def.id, price: o.price, left: o.left, cr: p.credits, trust: p.trust.yoichi, n: T.M.ownedItems(p).filter((i) => i.id === o.def.id).length };
