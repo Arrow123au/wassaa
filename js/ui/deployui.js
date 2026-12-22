@@ -139,7 +139,7 @@ function tipsHTML(open) {
 // loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
 export const AREA = {
   port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
-  refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療用品' },
+  refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療器材' },
   shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
 };
 const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b></i>'; };
