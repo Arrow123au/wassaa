@@ -304,11 +304,14 @@ The numbers live in `js/config.js`, those of the runner's body in `js/raid/body.
 ## 5. Controls (summary — exact behaviour in js/core/input.js)
 
 Touch (landscape and portrait): floating move stick on the left half (small deflection < 0.45 = sneak),
-floating aim stick on the right half (deflection ≥ 0.62 = fire; ring turns red), buttons: reload,
-swap, heal, interact (contextual, large), sprint toggle, inventory, map, pause. Aim assist: gentle
-magnetism toward visible enemies (setting): ±10°, 60 % on touch, ±9° on a gamepad. Haptics via navigator.vibrate where supported.
-Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap,
-H heal, F/E interact, Tab/I inventory, M map, Esc pause.
+floating aim stick on the right half (deflection ≥ 0.62 = fire; ring turns red), buttons: reload (also clears a stoppage),
+swap, heal (again = stop), interact (contextual, large), sprint toggle, sneak toggle, inventory, map, pause. Throwing: hold the
+button and pull away from it to aim, let go to throw, back onto the button to call it off, a tap throws ahead; the chip beside
+it takes the next kind. Aim assist: gentle magnetism toward visible enemies (setting): ±10°, 60 % on touch, ±9° on a gamepad.
+Haptics via navigator.vibrate where supported.
+Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap, H heal, G held and let go = throw
+(Esc or the right button calls it off), T next kind, F/E interact, Tab/I inventory, M map, Esc/P pause. Gamepad: `PAD_PRESS`, LT throws.
+The player reads all this in 設定 (`HOW` in js/ui/settingsui.js): change both together.
 
 ## 6. Art direction
 
@@ -491,21 +494,33 @@ Pictures of people are cached per look and put together per frame; clouds repain
 Nothing is drawn of an enemy out of sight, his laser included. To look at everything at once: `tools/arttest.html?view=gear&page=guns|wear|acts|things`,
 `tools/fxtest.html?gallery=2`.
 
-### js/raid/ai.js (ai agent) — replaces the current stub
-`aiInit(raid, a, info)` (info: `{ role:'patrol'|'guard'|'boss'|'rival'|'reinforce', zone, spawn, leader }`) and
+### js/raid/ai.js (ai agent)
+`aiInit(raid, a, info)` (info: `{ role:'patrol'|'guard'|'boss'|'rival'|'reinforce'|'sentry', zone, spawn, leader }`) and
 `aiUpdate(raid, a, dt)`. Uses only the Actor/Raid API (`a.moveInput`, `a.faceTowards`, `a.tryFire`,
 `a.startReload`, `raid.los`, `raid.noises`, `raid.hostile`) and path.js. States: patrol →
-suspicious → investigate → combat → search → return. Perception: 90° cone (100° for wardens, guards and bosses), range from `raid.cond.visRange`
-(×0.85 for strays), detection meter 0.4–2 s (faster near/central, slower in periphery; player sneaking halves it),
-hearing `raid.noises` within their radius → investigate the noise position (not the live player position). Combat:
-≥ 0.6 s reaction; fire walks in (first shots pass beside the target) and settles over ~2–3.5 s of continuous sight
-(slower vs moving targets and heavy rounds; `a.accMul` tightens with it), bursts with
-pauses, take cover within 4 tiles (tiles next to `c`/`v`/walls that break LOS to the target), second enemy flanks,
-reload behind cover, strays may flee at low HP, wardens hold positions, boss advances with guards, rivals move
-between loot zones and toward extracts and fight anyone. Group alert within 10 tiles. Emit `alert` events on
-state changes (suspicious/combat) for voice/HUD. Keep `a.brain.state` ('patrol'|'suspicious'|'investigate'|'combat'|
-'search'|'return') and `a.alert` (0..1) up to date. Budget: ≤ 2 A* searches per frame total (queue), LOS checks
-staggered (each AI re-evaluates perception at 8–12 Hz). Must never throw.
+suspicious → investigate → combat → search → return. Keep `a.brain.state` and `a.alert` (0..1) up to date and emit `alert` events on
+state changes for voice and HUD. Budget: ≤ 2 A* and ≤ 2 cover searches per raid update, all of them together; each AI
+re-evaluates perception at 8–12 Hz. Must never throw. All behaviour numbers per kind stand in `KIND`.
+
+**What it may know.** 90–100° cone, range from `raid.cond.visRange` (×0.85 for strays, never farther than the runner sees), detection
+meter 0.4–2 s (faster near and central, slower while the runner sneaks), a lamp or laser that points at it, noises of `raid.noises`
+within their radius: it goes to the place of the NOISE, never to where the runner is now.
+
+**Fire.** First shot ≥ 0.54 s after it notices (strays ≥ 0.65 s); the first shots pass beside the target and close in over 1.5–3.5 s
+of continuous sight (slower against moving targets and with heavy rounds); the first hits mostly find arms and legs (`mark`).
+`RAID.threat` makes everybody but a boss and his guards surer only once the aim has settled. `raid.aiSkill` < 1 softens the first five raids.
+
+**Together.** Who starts at one point is a squad (`joinSquad`): the first one leads, the others keep 2–3 tiles behind, the last looks
+back. In a fight one goes round while the others hold the runner down (`b.mates`, `rank`, `going`); fire at the place where he went out
+of sight (`sup`); wardens hold positions, bosses advance with their guards, strays may run when hurt or when one of them falls.
+- *Ambush* (`enterAmbush`): 45 % of the strays who hear somebody hide beside the doorway he will come through. The bolt of the gun is
+  heard when the runner is near and cannot see him: a warning every time.
+- *Radio* (`callHelp`): a warden needs `CALL_TIME` 1.7 s, does not shoot meanwhile, everybody hears it and the HUD shows it (event `radio`
+  { a, phase:'start'|'done' }). If he falls before, nobody comes. Else the two nearest free patrols go to where he saw the runner last.
+  One call in 45 s for the whole map.
+- *Wounds* (`patchUp`): out of sight, whoever carries medicine uses it and is helpless for those seconds.
+- *Throws* (`considerThrow`): only at a runner who stays behind cover, never where one of theirs stands; a live grenade makes them run.
+- *Rivals* rummage, fight anyone, leave after 4–5.5 min; 40 % of them wait at an exit for somebody with a full bag, and can be heard.
 
 Fights between the factions stay local, so that a runner who takes his time finds neither an empty map nor a dead boss:
 none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, when it attacks, or inside a guarded zone
@@ -522,9 +537,11 @@ that one of ours already stands on counts as reached.
 
 Noises other than gunfire and voices turn heads, and only a repeated one draws somebody. Three are strong at once
 (everybody within `invLeash` goes to look): the radio's pulse, a forced door, and a control panel or siren within a
-quarter of its radius. For the first 30 s no patrol and no rival walks to a place within 16 tiles of the entry point or
-past it (`ENTRY_T`, `ENTRY_R`; `pastEntry` tests the straight line to a goal and then the way that was found). Whoever
-stands closer may walk away.
+quarter of its radius.
+
+**The start.** Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol walks to a place within
+18 tiles of it or past it, no rival for 80 s within 30 (`ENTRY_T`, `ENTRY_R`, `ENTRY_T_RIVAL`, `ENTRY_R_RIVAL`; `pastEntry` tests the straight
+line to a goal and then the way that was found). Whoever stands closer may walk away.
 
 Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 105–140 s, then every 110–160 s, none in
 the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11) and,
@@ -602,15 +619,25 @@ issued goods after each: a new action belongs in there. Cell size 40–48 css px
 ```
 export const Screens = { init(), show(name, arg), refresh(), tick(dt), openSettings() };
 ```
-Title (`#scr-title`: FOGLINE / フォグライン logo, station frequency, radio illustration with drifting fog,
-タップで開始 or クリックで開始, save status and version), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
-隠れ家 / 取引 / 依頼 / 記録 / 設定 (keys 1–7; 隠れ家 is §12)), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
-(destination selector, 10 min, extracts), deploy button (`App.startRaid()`), free kit when the player has no weapon and cannot pay for one (§11),
-first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
-from the stash (`sell`). Both sale screens show `handoverWarning(profile, item)` for active deliveries
-and those ready to unlock by claiming completed jobs. Check bag contents too. After delivery, there is no
-task warning for spares. 依頼: tasks (`taskDef`, `handover`, `claimTask`, `goalText`). 記録: radio journal and stats. 設定:
-volumes, haptics, aim assist, left-handed controls, control size, graphics quality, FPS display, reset save.
+screens.js keeps the frame: title (`#scr-title`: logo, station frequency, radio picture with drifting fog, タップで開始 or クリックで開始,
+save status and version) and hub (`#scr-hub`: header with credits, level, cloud status and the way back after a link; tabs 出撃 / 倉庫 /
+隠れ家 / 取引 / 依頼 / 記録 / 設定, keys 1–7). What a tab shows is a pane of its own, an object with `render()`, `click(el, act)` and, where needed,
+`open(o)` and `visit()`:
+
+| Pane | Module | More in |
+|---|---|---|
+| 出撃 | `deployui.js`, `kitui.js` (what is worn), `mapui.js` (chart) | §14.5, §14.6 |
+| 倉庫 | `InvUI.mountHub` | above |
+| 隠れ家 | `hideoutui.js` | §12, §14.6 |
+| 取引 | `shopui.js` (goods, barter, selling), `careui.js` (clinic, repairs, insurance, keys), `faceui.js` (traders), `itemui.js` (an item's card) | SYSTEMS.md §7, §8 |
+| 依頼 | `jobsui.js` | §14.5 |
+| 記録 | `recordsui.js`, `signals.js` (無線記録), `dexui.js` (図鑑, 収集) | §14.5, SYSTEMS.md §9, §10 |
+| 設定 | `settingsui.js`, `news.js` | §14.6 |
+| result (`#scr-result`, arg `{ result, applied }`) | `resultui.js` | §14.6 |
+
+Common pieces are in `hubparts.js`, dialogs and the wrappers for texts in `dialog.js`. Free kit when the player has no weapon and cannot
+pay for one (§11). Both sale screens show `handoverWarning(profile, item)` for active deliveries and those ready to unlock by claiming
+completed jobs; bag contents count too. After delivery, there is no task warning for spares.
 
 ## 10. Core changes after wave 1 (lead)
 - `GameMap.reachable(tx, ty)`: walkable and 4-connected to a player spawn with locked doors closed (`map.reach` mask,
