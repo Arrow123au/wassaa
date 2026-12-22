@@ -13,11 +13,13 @@ import { modalOpen, ph, tx } from './dialog.js';
 import { InvUI } from './invui.js';
 import { factionName, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
-import {
-  svg, MINATO, itemImg, itemName, miniGrid, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
-  updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded, reducedMotion, reveal, resetHubState,
-} from './hubparts.js';
-import { HideoutPane, hideoutBadge } from './hideoutui.js';
+import { Panes, resetHubState } from './hubparts.js';
+import { svg, itemImg, itemName, miniGrid, post, safe, isTouch, reducedMotion, reveal } from './kitui.js';
+import { settingsHTML, bindSettings, flushSettingsSave, updateSettingsCloud } from './settingsui.js';
+import { claimableCount } from './jobsui.js';
+import { levelNotice } from './mapui.js';
+import { MINATO } from './faceui.js';
+import { hideoutBadge } from './hideoutui.js';
 import { signalResult, signalTitle } from './signals.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 
@@ -25,7 +27,6 @@ const VERSION = 'ALPHA 0.7';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };
-Panes.hideout = HideoutPane;
 const TAB_KEY = 'fogline.hubTab';
 const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'] };
 
@@ -40,7 +41,6 @@ const hdr = { lv: '', xp: '', cr: '', p: -1, badge: -1, hbadge: -1, title: '' };
 let resultToken = 0;
 const count = { list: [], t: 0, dur: 1.1 };
 let fogURL = null;
-let drewNoIcons = false;           // something was rendered before icons.js loaded
 
 function loadTab() {
   try { const t = localStorage.getItem(TAB_KEY); if (TAB_IDS.includes(t)) return t; } catch (e) { /* storage blocked */ }
@@ -189,7 +189,6 @@ function renderPane(id) {
   if (!el || !G.profile) return;
   if (id === 'stash') { mountStash(el); return; }
   const P = Panes[id];
-  if (!iconsLoaded()) drewNoIcons = true;
   if (P) safe(() => P.render(el, ctx));
   updateHeader();
 }
@@ -281,7 +280,6 @@ function renderResult(arg) {
   }
   const r = a.result, ap = a.applied || {};
   if (root._res !== a) { root._mnText = ''; root._mnBusy = false; }   // a new result: forget the last comment
-  if (!iconsLoaded()) drewNoIcons = true;
   const kind = r.state === 'extracted' ? 'ok' : r.state === 'dead' ? 'kia' : 'mia';
   const tide = r.killer === 'tide';
   const prot = kind !== 'ok' && !!ap.protected;      // first-raid protection gave the kit back
@@ -591,13 +589,6 @@ export const Screens = {
     document.body.classList.toggle('touch', isTouch());
     window.addEventListener('keydown', onKey);
     updateCloud();
-    whenIcons((ok) => {
-      // a screen drawn before the icon module arrived shows text chips: redraw it once
-      if (!ok || !drewNoIcons) return;
-      drewNoIcons = false;
-      if (G.screen === 'hub' && hub && curTab !== 'stash') renderPane(curTab);
-      else if (G.screen === 'result' && R.result && R.result._res) safe(() => renderResult(R.result._res));
-    });
   },
 
   /** Called by main for every screen change ('title' | 'hub' | 'raid' | 'result'). */
