@@ -57,7 +57,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | レイドの HUD の重なり・はみ出し（全サイズ・左右・大きさ 3 段階、`--shots=<dir>` で画像） | `node tests/hudlayout.mjs` |
 | レイドの HUD E2E（手当て・投擲・弾詰まり・警告を実際のタップで） | `node tests/hud.e2e.mjs` |
-| 持ち物の E2E（一杯の倉庫で、絞り込み・検索・整理・まとめ売り・銃の改造・ドラッグ。4つの画面サイズ） | `node tests/inv.e2e.mjs` |
+| 持ち物の E2E（一杯の倉庫で、絞り込み・検索・整理・まとめ売り・銃の改造・ドラッグ。6つの画面サイズ、文字切れ） | `node tests/inv.e2e.mjs` |
 | 音（全効果音と曲の音量・途切れ） | `node tools/audiocheck.mjs --quiet` |
 | WebKit（Safari と同じ系統のエンジン。入っていなければ飛ばす） | `node tests/webkit.e2e.mjs` |
 
