@@ -888,15 +888,24 @@ function enterReturn(raid, a, b) {
 }
 
 /**
- * Skill scalar against target tgt: how sharp the people of this map are (RAID.threat; never quicker on the trigger, only steadier), or
- * raid.aiSkill where it is below 1 (the game sets it for a player's first raids), which
+ * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
  * softens fights with the player only — reaction / skill, spread / skill, settle time / skill^1.5. Clamped to
  * [0.4, 1]; never applies to the boss and its guards (b.elite).
  */
 function skillVs(raid, b, tgt) {
   const s = raid.aiSkill;
-  if (b.elite || !tgt || tgt.kind !== 'player') return 1;
-  return typeof s === 'number' && s < 1 ? (s > 0.4 ? s : 0.4) : RAID.threat[raid.map.id] || 1;
+  if (b.elite || !tgt || tgt.kind !== 'player' || typeof s !== 'number' || !(s < 1)) return 1;
+  return s > 0.4 ? s : 0.4;
+}
+
+/**
+ * How dangerous the people of this map are to the player once their aim has settled (RAID.threat): tighter spread, shorter pauses, surer of
+ * chest and head. It grows with the settling, so the first second and a half of a fight is the same everywhere: time to get to cover.
+ */
+function edge(raid, b, tgt) {
+  if (b.elite || !tgt || tgt.kind !== 'player' || raid.aiSkill < 1) return 1;
+  const k = (b.settle - 0.6) * 2.5;
+  return k > 0 ? 1 + ((RAID.threat[raid.map.id] || 1) - 1) * k : 1;
 }
 
 function enterCombat(raid, a, b, tgt, hit) {
@@ -911,7 +920,7 @@ function enterCombat(raid, a, b, tgt, hit) {
   if (hit) { ex = raid.rng.range(-0.8, 0.8) * T; ey = raid.rng.range(-0.8, 0.8) * T; }
   b.lkx = tgt.x + ex; b.lky = tgt.y + ey; b.lkT = raid.t; b.lvx = hit ? 0 : tgt.vx; b.lvy = hit ? 0 : tgt.vy;
   const sk = skillVs(raid, b, tgt);
-  b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) / Math.min(1, sk) + (tgt.kind === 'player' ? 0 : AVA_REACT);
+  b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) / sk + (tgt.kind === 'player' ? 0 : AVA_REACT);
   b.settle = 0; b.lostT = 0; b.unseenT = 0; b.burstLeft = 0; b.pauseT = 0; b.aimErrT = 0; b.engageT = raid.t; b.shotT = raid.t;
   b.wiSide = raid.rng() < 0.5 ? -1 : 1; lethality(a, b);
   b.cs = CS_NONE; b.decT = 0; b.covType = COV_NONE;
@@ -926,7 +935,7 @@ function retarget(raid, a, b, o) {
   b.tVis = true;
   b.tD = Math.sqrt(dist2(a.x, a.y, o.x, o.y));
   b.lkx = o.x; b.lky = o.y; b.lkT = raid.t; b.lvx = o.vx; b.lvy = o.vy;
-  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5) / Math.min(1, skillVs(raid, b, o)));
+  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5) / skillVs(raid, b, o));
   b.settle = Math.min(b.settle, 0.35); b.wiSide = raid.rng() < 0.5 ? -1 : 1;   // new target: the fire walks in again
   b.lostT = 0; b.unseenT = 0; b.decT = 0; b.burstLeft = 0; b.covType = COV_NONE; b.shotT = Math.max(b.shotT, raid.t - 6);
   if (b.cs === CS_FLANK) b.cs = CS_NONE;
@@ -1651,7 +1660,7 @@ function stCombat(raid, S, a, b, dt) {
     if (b.unseenT > 1) b.settle = Math.max(0, b.settle - dt * 0.45);
   }
   const u = 1 - b.settle;
-  let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv) / sk;    // unsettled / moving target: wider spread
+  let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv) / (sk * edge(raid, b, tgt));    // unsettled / moving target: wider spread
   if (b.tVis) {
     if (tgt.sneaking) am *= 1.15;                                 // crouched: a smaller target
     const far = (b.tD - 9 * T) / (14 * T);
@@ -2266,7 +2275,8 @@ function shoot(raid, a, b, dt) {
     // (the first hits of a fight mostly find arms and legs: they are the warning, not the end)
     a.mark = M > 0 ? M * b.settle * (near > 1 ? 1 : near < 0.3 ? 0.3 : near) - (tgt.kind === 'player' && b.settle < 0.7 ? 0.8 * (1 - b.settle / 0.7) : 0) : M;
   } else a.mark = -0.3;
-  const P = b.P, slow = blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1;
+  const P = b.P, E = blind ? 1 : edge(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / E;
+  if (E > 1 && a.mark > 0) a.mark = Math.min(1, a.mark * E);
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);
     if (a.tryFire(raid)) {

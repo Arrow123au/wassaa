@@ -12,7 +12,7 @@ import { newProfile, beginRaid } from '../js/game/profile.js';
 import { newItem, def } from '../js/game/itemutil.js';
 import { findPath, smoothPath } from '../js/world/path.js';
 import { makeRng, angleDiff } from '../js/core/util.js';
-import { NOISE, SIGNAL, TILE } from '../js/config.js';
+import { RAID, NOISE, SIGNAL, TILE } from '../js/config.js';
 
 const T = TILE, DT = 1 / 60;
 const QUICK = process.argv.includes('quick');
@@ -519,6 +519,10 @@ function rivalsLeave(MAP, minutes) {
   // and legs; what matters is that there is time to run for cover)
   check('8 difficulty: immobile unarmoured player at 10 tiles survives ~2.5 s after "!" (median), hardly ever less than 1.5 s, never < 1.2 s',
     median(all) >= 2.3 && all.filter((x) => x < 1.5).length <= 2 && Math.min(...all) >= 1.2, ttkInfo(all));
+  // the harder maps are harder once the aim has settled, not at the first sign (RAID.threat)
+  RAID.threat.arena = Math.max(...Object.values(RAID.threat));
+  const sharp = measure(); delete RAID.threat.arena;
+  check('8 difficulty: the sharpest map leaves the same time at the first sign', sharp.all.filter((x) => x < 1.5).length <= 3 && Math.min(...sharp.all) >= 1.2, ttkInfo(sharp.all) + ' at threat ' + Math.max(...Object.values(RAID.threat)));
   check('8 difficulty: ... and eventually dies', died === total, died + '/' + total + ' died within 60 s');
   for (const k in per) note(k.padEnd(11) + per[k].join(' '));
   // first raids: raid.aiSkill 0.75 (slower reaction, wider spread, longer settle) buys noticeably more time
