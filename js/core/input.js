@@ -418,7 +418,7 @@ function layout() {
   if (portrait) {
     s = userScale * clamp(w / 390, 0.8, 1);
     s = Math.min(s, (Rx - Lx - 56) / 244);                      // sprint/sneak row must clear the button grid
-    s = Math.min(s, (By - Ty - 66) / 560);                      // the column over the aim stick must clear the corner buttons and the clock
+    s = Math.min(s, (By - Ty - 66) / 590);                      // the column over the aim stick must clear the corner buttons and the clock
   } else {
     s = userScale * clamp(h / 390, 0.78, 1);
     // right cluster (swap on top) must clear the top-right buttons; mirrored it must clear the top-left HUD block
