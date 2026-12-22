@@ -507,8 +507,13 @@ meter 0.4–2 s (faster near and central, slower while the runner sneaks), a lam
 within their radius: it goes to the place of the NOISE, never to where the runner is now.
 
 **Fire.** First shot ≥ 0.54 s after it notices (strays ≥ 0.65 s); the first shots pass beside the target and close in over 1.5–3.5 s
-of continuous sight (slower against moving targets and with heavy rounds); the first hits mostly find arms and legs (`mark`).
-`RAID.threat` makes everybody but a boss and his guards surer only once the aim has settled. `raid.aiSkill` < 1 softens the first five raids.
+of continuous sight (slower against moving targets and with heavy rounds; `a.accMul` tightens with it). Against the runner the first shot
+of a fight is a warning from everybody, however long he has aimed: until it has been fired nobody's aim settles beyond a clean miss
+(`OPEN`), then it takes `OPEN_T`; for `GRACE` s from the first hit nobody finds his head and hardly anybody his chest, later hits mostly
+find arms and legs (`mark`). A fight ends after `FIGHT_GAP` s without a shot at him. Out of sight for up to `HOLD_T` s the gun stays on
+the corner where he vanished: out of the same corner again he looks into a settled aim, more than `HELD` away from it he is walked in on
+anew (hint `corner`, coach.js). `RAID.threat` makes everybody but a boss and his guards surer only once the aim has settled.
+`raid.aiSkill` < 1 softens the first five raids.
 
 **Together.** Who starts at one point is a squad (`joinSquad`): the first one leads, the others keep 2–3 tiles behind, the last looks
 back. In a fight one goes round while the others hold the runner down (`b.mates`, `rank`, `going`); fire at the place where he went out
@@ -519,7 +524,9 @@ of sight (`sup`); wardens hold positions, bosses advance with their guards, stra
   { a, phase:'start'|'done' }). If he falls before, nobody comes. Else the two nearest free patrols go to where he saw the runner last.
   One call in 45 s for the whole map.
 - *Wounds* (`patchUp`): out of sight, whoever carries medicine uses it and is helpless for those seconds.
-- *Throws* (`considerThrow`): only at a runner who stays behind cover, never where one of theirs stands; a live grenade makes them run.
+- *Throws* (`considerThrow`): only at a runner who stays behind cover, never where one of theirs stands; a live grenade makes them run, but
+  some notice it late (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a third of the rivals are
+  caught by a splinter grenade thrown at somebody who stands.
 - *Rivals* rummage, fight anyone, leave after 4–5.5 min; 40 % of them wait at an exit for somebody with a full bag, and can be heard.
 
 Fights between the factions stay local, so that a runner who takes his time finds neither an empty map nor a dead boss:

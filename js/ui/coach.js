@@ -31,6 +31,7 @@ export const TIPS = {
   frac: '骨折すると脚は走れず、腕は狙いが荒れる。副木で固定する',
   body: '左上の人形は体の各部。タップすると詳しく見える',
   hurt: '画面の縁の赤い印が、撃ってきた方向だ',
+  corner: '同じ角から続けて顔を出すな。敵がそこを狙って待っている',
   tide: '残り2分。0:00になると白潮でHPが減り始める',
   sound: '周囲のリングは、視界外の足音や銃声の方向を示す',
   throw: '「投げる」を押したまま引くと狙える。離すと投げる',
@@ -114,7 +115,7 @@ export const Coach = {
     sub('shot', (e) => { if (raid && e && e.a && (e.a === raid.player || Math.hypot(e.x - raid.player.x, e.y - raid.player.y) < LOUD)) calm = 0; });
     sub('boom', (e) => { if (raid && e && Math.hypot(e.x - raid.player.x, e.y - raid.player.y) < LOUD) calm = 0; });
     sub('loot_open', () => want('inv'));
-    sub('hit', (e) => { if (raid && e && e.target === raid.player) { calm = 0; want('hurt'); want('body'); if (e.broke) want('frac'); } });
+    sub('hit', (e) => { if (raid && e && e.target === raid.player) { calm = 0; want('hurt'); want('body'); if (e.broke) want('frac'); if (e.from && e.from.brain && raid.t - e.from.brain.heldT < 1.5) want('corner'); } });
     sub('radio', (e) => { if (raid && e && e.a && e.phase === 'start' && Math.hypot(e.a.x - raid.player.x, e.a.y - raid.player.y) < 700) want('radio'); });
   },
   /** Per frame (after HUD.update). */

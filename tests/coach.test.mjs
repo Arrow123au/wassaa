@@ -130,3 +130,16 @@ test('coach: in the white tide it does not say to take cover', () => {
   assert.equal(tips().lowhp, undefined, 'still to be told, in a raid where it helps');
   Coach.end();
 });
+
+test('coach: a hit by somebody who held his gun on the corner tells why, once the fight is over', () => {
+  const { raid, ui } = setup();
+  raid.t = 100;
+  run(raid, 7);
+  emit('hit', { target: raid.player, from: { brain: { heldT: raid.t - 20 } }, dmg: 10 });
+  run(raid, 60);
+  assert.ok(!ui.toasts.includes(Coach.TIPS.corner));
+  emit('hit', { target: raid.player, from: { brain: { heldT: raid.t - 0.5 } }, dmg: 10 });
+  run(raid, 60);
+  assert.ok(ui.toasts.includes(Coach.TIPS.corner));
+  Coach.end();
+});
