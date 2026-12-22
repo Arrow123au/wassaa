@@ -1,9 +1,9 @@
 // FOGLINE in-raid HUD (hud agent, SPEC §9).
 // DOM for text (written only when a value changes) + one full-screen canvas for transient cues
 // (sound-direction ring + edge arcs, damage wedges, hit markers, edge chevrons toward seen hostiles that are
-// off-screen or under the HUD bands). A burning supply flare gets a small DOM marker at the same edge.
+// off-screen or under the HUD bands, grenades close by, the way out of fire and gas, radio calls). A burning supply flare gets a small DOM marker at the same edge.
 // Positions follow Input.getLayout() so nothing sits under the touch controls. #hud is pointer-events:none;
-// only the weapon card (tap = swap), the extract guide (tap = next extract), the tip card and the map overlay
+// only the status block (tap = the body), the weapon card (tap = swap), the extract guide (tap = next extract), the tip card and the map overlay
 // take pointer events.
 import { Input } from '../core/input.js';
 import { Render } from '../render/render.js';
@@ -303,7 +303,7 @@ function build() {
   E.st = q('.hud-st'); E.chips = q('.hs-chips'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
   E.stb = q('.hs-stb'); E.stFill = q('.hs-stb .hs-fill');
   E.wat = q('.hs-wat'); E.watF = q('.hs-wat .hs-fill'); E.ene = q('.hs-ene'); E.eneF = q('.hs-ene .hs-fill');
-  for (const c of CHIPS) { const el = q('.hs-' + c[0]); CHIP[c[0]] = { el, b: el.lastChild, v: -1, say: c[2] }; }
+  for (const c of CHIPS) { const el = q('.hs-' + c[0]); CHIP[c[0]] = { el, b: el.lastChild, v: -1, len: 0, tone: null, say: c[2] }; }
   fig = liveFigure(q('.hs-fig'));
   E.top = q('.hud-top'); E.clock = q('.ht-clock'); E.time = q('.ht-time'); E.dps = q('.ht-tide .num');
   E.guide = q('.ht-guide'); E.arr = q('.ht-arr'); E.gName = q('.ht-name'); E.gDist = q('.ht-dist'); E.gLbl = q('.ht-lbl'); E.gDots = q('.ht-dots');
@@ -404,7 +404,7 @@ function syncLayout(force) {
     if (tm) for (const k of keys) { const c = B[k]; if (c && c.r > 0 && k !== skip) out.push(c); }
     return out;
   };
-  const thumbs = circ(THUMBS);
+  const thumbs = circ(portrait ? THUMBS : THUMBS.concat('throw', 'throwNext'));   // upright they stand beside the player, below the column
   // half-width of the widest centred box over rows y0..y1 that stays `pad` px clear of the circles
   const halfFree = (list, y0, y1, pad) => {
     let hw = w / 2 - Math.max(sf.l, sf.r) - 10;
@@ -748,9 +748,9 @@ const LOW = 0.4, CRIT = 0.2, THIRST = 35, PARCHED = 15, GEAR_LOW = 0.3;
 function chip(k, v) {
   const c = CHIP[k];
   if (v === c.v) return;
-  if ((v < 0) !== (c.v < 0)) show(c.el, v >= 0);
-  if (v >= 0) c.b.textContent = c.say(v);
-  c.v = v; chipsNew = true;
+  if ((v < 0) !== (c.v < 0)) { show(c.el, v >= 0); chipsNew = true; }
+  if (v >= 0) { const t = c.say(v); c.b.textContent = t; if (t.length !== c.len) { c.len = t.length; chipsNew = true; } }   // a running clock does not measure the row anew
+  c.v = v;
 }
 
 /** Share of the durability that is left, -1 = nothing worn. */

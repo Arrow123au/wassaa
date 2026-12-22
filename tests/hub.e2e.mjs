@@ -536,7 +536,7 @@ async function run(width, height, notch) {
         return on.length;
       };
       const n = [];
-      n.push(await state('armour and helmet', () => { me.body.light = {}; me.heal = null; me.hp = me.maxHp; }));
+      n.push(await state('armour and helmet', () => { Object.assign(me.body, { light: {}, heavy: {}, frac: {}, fx: [], pk: 0 }); me.armor.d = me.helmet.d = 999; me.heal = null; me.hp = me.maxHp; }));
       n.push(await state('bleeding, heavy', () => { me.god = true; me.hp = 40; me.body.light.belly = 90; me.body.heavy.legL = 1; me.body.frac.legL = 1; me.body.hp.armR = 0; T.put('j_fuel', me.inv.backpack.g); T.put('j_fuel', me.inv.backpack.g); r.onInventoryChanged(); }));
       n.push(await state('healing too', () => { const kit = T.M.newItem('medkit'); T.M.autoPlace(me.inv.pockets, kit) || T.M.autoPlace(me.inv.rig.g, kit) || T.M.autoPlace(me.inv.backpack.g, kit); r.onInventoryChanged(); me.startHeal(r, kit); me.body.pk = 170; me.body.fx.push({ id: 'aim', v: 10, s: 80, wait: 0 }, { id: 'search', v: -10, s: 50, wait: 0 }); me.armor.d = 1; me.helmet.d = 0; }));
       return { out, n };
@@ -554,7 +554,7 @@ async function run(width, height, notch) {
       document.body.classList.remove('scr-fresh');   // of the result screen that was up for a moment
     }, [left, seed]);
     await settle();
-    if (left) check(D + 'raid: nothing of the last one, which ended during a treatment, is left in the status panel', await look(() => ![...document.querySelectorAll('.hs-chip')].some((e) => e.checkVisibility())));
+    if (left) check(D + 'raid: nothing of the last one, which ended during a treatment, is left in the status panel', await look(() => ![...document.querySelectorAll('.hs-chip:not(.hs-load)')].some((e) => e.checkVisibility())));
     await page.touchscreen.tap(width / 2, height / 2);   // puts the intro card away
     const seen = [], bad = [];
     for (let i = 0; i < 4; i++) {
