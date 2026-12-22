@@ -191,7 +191,7 @@ function resupplyHTML(p) {
 // ------------------------------------------------------------------ what is not in order: every point with the way to put it right
 /** [label, act, data] for a line of deployWarning / deployNotes. */
 function fixOf(p, note, kitSt, res) {
-  if (note === NO_INS) return ['かける <span class="num">' + fmt(insuranceCost(p)) + '</span>/回', 'ins'];
+  if (note === NO_INS) return ['<span>かける <span class="num">' + fmt(insuranceCost(p)) + '</span>/回</span>', 'ins'];
   if (/武器を装備/.test(note)) return kitSt === 'ok' ? ['支給品を受け取る', 'freekit'] : kitSt === 'rich' ? ['銃を買う', 'shop', 'yoichi:weapon'] : ['倉庫で装備する', 'gostash'];
   if (/弾|医薬品|大出血/.test(note)) {
     if (res && res.needed && res.ok) return ['補充 ' + (res.cost > 0 ? '−' + fmt(res.cost) : '0 CR'), 'resupply'];
@@ -205,7 +205,10 @@ function fixOf(p, note, kitSt, res) {
 /** From the second raid on, until he has used the switch or closed the sheet that says it: the insurance stands with what is not in order. */
 const NO_INS = '保険をかけていない';
 const insNew = (p) => !!p.stats.raids && !p.flags.tutorial && !p.flags.ins && !p.flags.insTold && safe(() => insuranceCost(p), 0) > 0;
-const noteList = (p, ins = insNew(p)) => { const w = safe(() => deployWarning(p), ''); return (w ? [w] : []).concat(safe(() => deployNotes(p), []) || [], ins ? [NO_INS] : []); };
+const noteList = (p, ins = insNew(p)) => {
+  const w = safe(() => deployWarning(p), ''), notes = safe(() => deployNotes(p), []) || [];
+  return (w ? [w] : []).concat(/弾薬/.test(w) ? notes.filter((n) => !/弾がない$/.test(n)) : notes, ins ? [NO_INS] : []);   // no round at all: not once more for each gun
+};
 function checkRows(p, tell) {
   const kitSt = safe(() => freeKitState(p)), res = safe(() => quickResupply(p, true));
   const groups = new Map();            // one 補充 pays for all it puts right: those lines share the button
