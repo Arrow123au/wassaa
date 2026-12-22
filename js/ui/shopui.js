@@ -26,7 +26,7 @@ const DEAR = 15000;     // CR from which 買う opens the card first
 let doneAt = -1e9;
 
 /** Chips over a list: [key, label, item types]. Only the kinds that are there show up. */
-const KINDS = [['weapon', '武器', ['weapon']], ['ammo', '弾薬', ['ammo']], ['part', '部品', ['part']], ['armor', '防具', ['armor', 'helmet', 'aux']], ['bag', 'バッグ', ['rig', 'backpack']],
+const KINDS = [['weapon', '武器', ['weapon']], ['ammo', '弾薬', ['ammo']], ['part', '部品', ['part']], ['armor', '装備', ['armor', 'helmet', 'aux', 'rig', 'backpack']],
   ['med', '医薬品', ['med']], ['food', '食料', ['food']], ['throw', '投げ物', ['throw']], ['tool', '整備用品', ['tool']], ['key', '鍵', ['key']], ['goods', '品物', ['valuable', 'junk']]];
 const kindOf = Object.fromEntries(KINDS.flatMap(([k, , types]) => types.map((t) => [t, k])));
 const SELL_CATS = [['all', 'すべて'], ['valuable', '貴重品'], ['junk', 'ガラクタ'], ['gear', '装備'], ['supply', '消耗品']];

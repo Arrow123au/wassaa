@@ -230,6 +230,7 @@
 .dp-body-s { margin: 0; color: var(--bone-2); font-size: 12px; line-height: 1.45; }
 .dp-body-a { display: flex; gap: 6px; margin-top: 6px; }
 #scr-hub .dp-body-a .btn { gap: 5px; padding: 0 9px; white-space: nowrap; }
+#scr-hub .dp-body-a .btn .ic { flex: none; margin: 0; }
 #scr-hub .dp-body-a .ghost { gap: 2px; padding-right: 6px; }
 
 /* ---------------------------------------------------------------- gear: empty slots together, wear, insurance */
@@ -290,10 +291,9 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .dp-check { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
 .dp-check li { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--bone); font-size: 14px; line-height: 1.4; }
 .dp-check li > .ic { flex: none; width: 18px; height: 18px; color: var(--warn); }
-.dp-check li > .btn { flex: none; min-width: 118px; margin-left: auto; }
+.dp-check li > .btn { flex: none; min-width: 118px; min-height: 44px; margin-left: auto; }
 .dp-allset { display: flex; align-items: center; gap: 8px; min-height: 60px; margin: 0 0 14px; color: var(--good); font-weight: 700; }
 .dp-allset .ic { width: 20px; height: 20px; }
 #scr-hub .dp-back { padding: 6px; }
 @container (max-width: 270px) { .lo-ghost:nth-child(n+2) { display: none; } }
 @container (max-width: 270px) { .dp-back .nw-ic { display: none; } .dp-back .nw { padding-left: 10px; } }
-@media (orientation: landscape) and (max-height: 440px) { button.dp-state { min-height: 40px; } }

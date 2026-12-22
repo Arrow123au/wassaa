@@ -325,3 +325,4 @@ p.tr-next { display: block; }
 }
 @media (max-width: 700px) { .tr-cats .chip-btn { padding: 0 9px; } }
 @media (prefers-reduced-motion: reduce) { .sw::after, .sw, .tr-f .face { transition: none; } }
+@media (max-width: 380px) { .tr-cats { gap: 0; margin: 0; } .tr-cats .chip-btn { padding: 0 6px; } }
