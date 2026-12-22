@@ -61,7 +61,7 @@ export function useAtHome(p, it, grid) {
 }
 
 // ------------------------------------------------------------------ clinic (ナギ)
-const CLINIC = { hp: 26, frac: 1400, gone: 2200, meal: 9, poor: 6000 };
+const CLINIC = { hp: 14, frac: 1000, gone: 1500, meal: 6, poor: 6000 };
 
 /** Price list of a full treatment: { rows: [{ label, cr }], cr, free (she treats people without money, up to a point) } or null (nothing to do). */
 export function clinicOffer(p, now = Date.now()) {

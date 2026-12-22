@@ -460,8 +460,8 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
  * that going there pays although fewer players come back.
  */
 export const MAP_GOODS = {
-  refinery: { chance: 0.55, pool: [['v_catalyst', 3], ['v_gauge', 3], ['v_board', 3], ['v_battery', 2], ['v_tools', 2], ['v_ampoule', 1]] },
-  shipyard: { chance: 0.6, pool: [['v_manifest', 3], ['v_flarebox', 3], ['v_binoc', 3], ['v_tools', 2], ['v_radio', 2], ['v_goldbar', 0.5]] },
+  refinery: { chance: 0.7, pool: [['v_catalyst', 3], ['v_gauge', 2], ['v_board', 2], ['v_battery', 1], ['v_tools', 1], ['v_ampoule', 1.5], ['@ind:3-4', 4], ['@elec:3-4', 3], ['@chem:3-4', 2]] },
+  shipyard: { chance: 0.85, pool: [['v_manifest', 2], ['v_flarebox', 3], ['v_binoc', 1.5], ['v_tools', 1], ['v_radio', 1], ['v_goldbar', 1.2], ['@sea:3-5', 4], ['@coll:3-5', 3], ['@jewel:3-5', 3], ['@part:4-5', 2]] },
 };
 const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // not in a medicine shelf, a gun case or on a body
 
@@ -470,7 +470,9 @@ export function rollGoods(mapId, kind, rng) {
   const g = own(MAP_GOODS, mapId) && GOODS_IN.includes(kind) ? MAP_GOODS[mapId] : null;
   if (!g) return null;
   const R = asRng(rng);
-  return R.chance(g.chance) ? newItem(R.weighted(g.pool)) : null;
+  if (!R.chance(g.chance)) return null;
+  const id = R.weighted(g.pool);
+  return id[0] === '@' ? lootInstance(pickTag(R, id, { tier: 3, map: mapId, lies: true, fit: CONTAINERS[kind].grid }), 3, R) : newItem(id);
 }
 
 /**

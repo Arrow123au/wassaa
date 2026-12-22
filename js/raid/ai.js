@@ -46,7 +46,7 @@ const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this cl
 const AVA_LEASH = 16;                  // tiles from home: how far the gunfire of other AI draws anybody
 const RIVAL_CORE = 150;                // s: until then rivals mostly keep out of the tier-3 zone
 const AVA_GRACE = 45;                  // s: no AI-vs-AI fights are started before this (spawn groups spread out first)
-const ENTRY_T = 30, ENTRY_R = 16;      // s, tiles: for so long nobody strolls to the place where the runner came in
+const ENTRY_T = 40, ENTRY_R = 18;      // s, tiles: for so long nobody strolls to the place where the runner came in
 
 const LOOT_TIME = [3, 6];             // s a rival spends at a container
 
