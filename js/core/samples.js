@@ -13,7 +13,7 @@ import { SFX_BANKS, SFX_CUES, SFX_MARK } from '../data/sfx.js';
 const GL = typeof globalThis !== 'undefined' ? globalThis : {};
 const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
 const CACHE_BYTES = 4e6;
-const TRIES = 3;
+const SLICE = 4e5;   // samples worked on in one go: a slow phone must not miss frames while a bank is unpacked
 
 /** cue → { name, bank, gain (linear), jitter, bus, loop, at: [start, length, …], n, last } */
 const cues = Object.create(null);
@@ -45,22 +45,26 @@ function decode(bytes, b) {
   return Promise.resolve().then(() => run(b.sr)).catch(() => run(44100)); // old browsers refuse low rates
 }
 
+async function sliced(n, f) {
+  for (let i = 0; i < n; i += SLICE) { f(i, Math.min(n, i + SLICE)); await new Promise((r) => setTimeout(r, 0)); }
+}
+
 /** Decoded MP3 → 16 bit PCM and the position of the marker click. */
-function pack(buf) {
-  const sr = buf.sampleRate, ch = [];
+async function pack(buf) {
+  const sr = buf.sampleRate, ch = [], pcm = [];
   for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
   let at = 0, pk = 0, all = 0;
   const x = ch[0], n = Math.min(x.length, Math.round(sr * 0.25));
   for (let i = 0; i < n; i++) { const a = Math.abs(x[i]); if (a > pk) { pk = a; at = i; } }
   const off = at - Math.round(SFX_MARK * sr);
   if (pk < 0.2 || Math.abs(off) > sr * 0.15) throw new Error('marker click not found');
-  for (const d of ch) for (let i = 0; i < d.length; i++) { const a = d[i] < 0 ? -d[i] : d[i]; if (a > all) all = a; }
-  const scale = Math.max(1, all); // MP3 overshoots a little: keep the headroom instead of clipping
-  const pcm = ch.map((d) => {
-    const y = new Int16Array(d.length), k = 32767 / scale;
-    for (let i = 0; i < d.length; i++) y[i] = d[i] * k;
-    return y;
-  });
+  for (const d of ch) await sliced(d.length, (i, e) => { for (; i < e; i++) { const a = d[i] < 0 ? -d[i] : d[i]; if (a > all) all = a; } });
+  const scale = Math.max(1, all), k = 32767 / scale; // MP3 overshoots a little: keep the headroom instead of clipping
+  for (const d of ch) {
+    const y = new Int16Array(d.length);
+    await sliced(d.length, (i, e) => { for (; i < e; i++) y[i] = d[i] * k; });
+    pcm.push(y);
+  }
   return { pcm, sr, off, scale };
 }
 
@@ -70,19 +74,19 @@ async function fetchBank(name) {
   return pack(await decode(await r.arrayBuffer(), b));
 }
 
-/** Load a bank (once). Resolves to true when it can be played; a bank that failed three times stays failed. */
+/** Load a bank (once). Resolves to true when it can be played; one that failed is fetched again when it is asked for again. */
 export function loadBank(name) {
   if (!has(SFX_BANKS, name)) return Promise.resolve(false);
   const old = banks[name];
-  if (old && (old.state !== 'failed' || old.tries >= TRIES)) return old.promise;
-  const me = banks[name] = { state: 'loading', pcm: null, sr: 0, off: 0, scale: 1, tries: old ? old.tries : 0, error: '', promise: null };
+  if (old && old.state !== 'failed') return old.promise;
+  const me = banks[name] = { state: 'loading', pcm: null, sr: 0, off: 0, scale: 1, error: '', promise: null };
   me.promise = fetchBank(name).then((d) => {
     if (banks[name] !== me) return false; // dropped meanwhile
     Object.assign(me, d);
     me.state = 'ready';
     return true;
   }).catch((e) => {
-    me.state = 'failed'; me.tries++; me.error = String(e && e.message || e);
+    me.state = 'failed'; me.error = String(e && e.message || e);
     return false;
   });
   return me.promise;
