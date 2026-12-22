@@ -461,7 +461,7 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
  * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md, 難度と収支).
  */
 export const MAP_GOODS = {
-  port: { chance: 0.5, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
+  port: { chance: 0.3, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
   refinery: { chance: 0.95, pool: [['v_catalyst', 3], ['v_ampoule', 2], ['v_gauge', 0.8], ['v_board', 0.8], ['v_battery', 0.6], ['v_tools', 0.6], ['@ind:3', 2], ['@ind:4', 2.5], ['@elec:4', 2], ['@chem:4', 2], ['@part:4', 1.2], ['@ind:5', 0.25], ['@elec:5', 0.25]],
     weapon: '@part:3-4', med: '@med:3-4', body: '@jewel:3-4' },
   shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
