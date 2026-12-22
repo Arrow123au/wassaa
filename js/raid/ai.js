@@ -348,7 +348,7 @@ function makeBrain(raid, a, info, kind, role) {
   const home = info.home && info.home.length >= 2 ? info.home : [a.x, a.y];
   const n = raid.actors.length;   // staggers the perception; not a.id, which counts on from raid to raid: a seed repeats its raid
   return {
-    kind, P: KIND[kind], role, state: 'patrol', stT: raid.t, home, zone: null, rect: null,
+    kind, no: n, P: KIND[kind], role, state: 'patrol', stT: raid.t, home, zone: null, rect: null,
     leader: null, slot: 0, guards: null, heading: 0, slotJ: 0, slotD: 0, anchorX: a.x, anchorY: a.y, anchorT: raid.t,
     // perception (cached between evaluations)
     percDt: 1 / (8 + (n % 5)), percIn: ((n * 7) % 10) / 10 * 0.1 + 0.01,
@@ -2516,7 +2516,7 @@ function stepAside(raid, a, b, o) {
   const ux = ox / l, uy = oy / l;                                // away from o
   let sx = ux, sy = uy;
   for (let k = 0; k < 2; k++) {
-    const s = (a.id & 1) === k ? 1 : -1, cx = -uy * s, cy = ux * s;
+    const s = (a.brain.no & 1) === k ? 1 : -1, cx = -uy * s, cy = ux * s;
     if (!freeDir(raid, a, cx, cy, 24)) continue;
     sx = cx * 0.9 + ux * 0.44; sy = cy * 0.9 + uy * 0.44; break;
   }
