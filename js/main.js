@@ -318,13 +318,17 @@ function frame(now) {
   }
 }
 
+/** One step back in the raid: out of the pause menu, the map or the bags, else into the pause menu. */
+function raidBack() {
+  const raid = G.raid;
+  if (paused) closePause(); else if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid)); else if (safe(() => InvUI.isOpen())) toggleInventory(raid); else openPause();
+}
+
 function raidFrame(raid, dt) {
   safe(() => Input.update(dt), 'input.update');
   const playing = raid.state === 'play' && !ending;
   // global actions (keyboard works even while touch input is disabled)
-  if (Input.pressed('pause')) {
-    if (paused) closePause(); else if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid)); else if (safe(() => InvUI.isOpen())) toggleInventory(raid); else openPause();
-  }
+  if (Input.pressed('pause')) raidBack();
   if (playing && !paused) {
     // inventory and full map never stack (the map would open invisibly under the inventory)
     if (Input.pressed('inventory')) { if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid), 'hud.map'); toggleInventory(raid); }
@@ -461,6 +465,7 @@ function devHandle() {
 // ------------------------------------------------------------------ boot
 function wireApp() {
   Object.assign(App, {
+    raidBack,
     startRaid: (o) => startRaid(o),
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
     save: () => { const p = G.profile; if (!p) return; if (!G.raid) refreshTasks(p); save(p); },

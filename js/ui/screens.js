@@ -291,6 +291,23 @@ function offerNews() {
   }, 450);                                                     // the second half of a double tap on the title is over
 }
 
+// ------------------------------------------------------------------ the back button of Android
+// It goes one step back in the game, as Escape does, instead of leaving the page: in a fight that would cost all the player
+// carries. Every touch keeps one step in the browser's history for it. Not on iOS: such a step would wake the swipe from
+// the edge, right under the left stick.
+const armBack = () => { if (history.state !== 'fog') safe(() => history.pushState('fog', '')); };
+function onBack(e) {
+  if (e.state === 'fog') return;                                             // a step forward
+  const raid = G.screen === 'raid';
+  if (raid && !modalOpen()) App.raidBack();
+  else if ((document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) && !raid) {   // nothing took the key
+    if (G.screen === 'result') Result.home();
+    else if (G.screen === 'hub' && curTab !== 'deploy') setTab('deploy');
+    else return;                                                             // nowhere to go back to: the next press leaves the game
+  }
+  armBack();
+}
+
 // ------------------------------------------------------------------ keyboard (desktop)
 function onKey(e) {
   if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -359,6 +376,10 @@ export const Screens = {
     if (R.result) Result.bind(R.result);
     document.body.classList.toggle('touch', isTouch());
     window.addEventListener('keydown', onKey);
+    if (/Android/.test(navigator.userAgent)) {
+      window.addEventListener('pointerup', armBack, { capture: true, passive: true });
+      window.addEventListener('popstate', onBack);
+    }
     updateCloud();
   },
 
