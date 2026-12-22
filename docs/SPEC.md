@@ -629,13 +629,13 @@ Permanent upgrades bought in the hub with CR + items from raids (a money and jun
 timers). Data `js/data/hideout.js`, logic `js/game/hideout.js` (pure, no DOM, works on a profile), hub tab
 `js/ui/hideoutui.js` (`Panes.hideout`, registered by screens.js) + `css/hideout.css`.
 
-**Profile.** `p.hideout = { bench, net, med, safe, tray }`: module levels 0 (not built) … 3, `tray` = drift-net catches
+**Profile.** `p.hideout = { bench, store, net, med, safe, tray }`: module levels 0 (not built) … 3, `tray` = drift-net catches
 (plain item instances, `newItem` shape). `newProfile()` creates it; `migrate()` calls `ensureHideout(p)`, which adds it to
-old saves (nothing else changes), clamps levels to 0..3, makes `tray` an array and grows the safe pouch (below).
+old saves (nothing else changes), clamps levels to 0..3, makes `tray` an array and grows the safe pouch and the stash (below).
 
 **Data.** `MODULES[id] = { id, name, icon, desc, levels: [L1, L2, L3] }`, each level
-`{ cr, items: [[itemId, n]], minLevel, effect, …module fields }`; `MODULE_IDS = ['bench','net','med','safe']`.
-Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; safe `pouch: [w, h]`.
+`{ cr, items: [[itemId, n]], minLevel, effect, …module fields }`; `MODULE_IDS = ['bench','store','med','net','safe']`.
+Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store `rows` (of the stash, 10 wide); safe `pouch: [w, h]`.
 `RECIPES[] = { id, bench, in: [[itemId, n]], fee, out: [itemId, n] }`. `NET_TABLES[name] = [[itemId, weight, n?]]`.
 `NET_MIN_RAID_TIME = 120` (seconds of raid time before the net can catch anything).
 
@@ -647,14 +647,17 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; safe `
 | 漂着網 net | 1 | 10,000 | 銅線の束×2 | 1 | 1 catch per raid of 2+ min, junk-heavy table `shore`, tray 3 |
 | | 2 | 40,000 | 燃料缶×1, ダクトテープ×2 | 3 | table `tide` (adds cheap valuables), tray 4 |
 | | 3 | 100,000 | 大容量バッテリー×1, 携帯無線機×1 | 5 | 2 catches, tray 6 |
-| 医務室 med | 1 | 20,000 | ガーゼ包帯×3 | 2 | max HP 110 |
-| | 2 | 60,000 | 救急キット×2, ダクトテープ×2 | 4 | max HP 110, med use time ×0.75 |
-| | 3 | 150,000 | 外科キット×1, 中和剤アンプル×1 | 6 | max HP 120, med time ×0.75, bleed damage ×0.75 |
+| 医務室 med | 1 | 20,000 | ガーゼ包帯×3 | 2 | every part of the body +10 % HP; wounds heal ×1.5 between raids (`REST`, SYSTEMS §8) |
+| | 2 | 60,000 | 救急キット×2, ダクトテープ×2 | 4 | +10 % HP, med use time ×0.75, rest ×2 |
+| | 3 | 150,000 | 外科キット×1, 中和剤アンプル×1 | 6 | +20 % HP, med time ×0.75, bleed damage ×0.75, rest ×2.5 |
+| 倉庫の棚 store | 1 | 25,000 | ボルトとナット×3, 銅線の束×2 | 2 | stash 50 rows (40 without) |
+| | 2 | 90,000 | 精密工具セット×2, 真鍮バルブ×3 | 4 | 62 rows |
+| | 3 | 240,000 | 制御基板×2, 船渠台帳×2 | 7 | 80 rows |
 | 金庫 safe | 1 | 40,000 | 封鎖記録×1, 制御基板×1 | 3 | safe pouch 3×2 |
 | | 2 | 180,000 | 金の指輪×2, データドライブ×1 | 5 | 3×3 |
 | | 3 | 360,000 | 金の延べ棒×1, 白潮サンプル×1 | 7 | 4×3 |
 
-Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,140,000 CR plus the items.
+Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,495,000 CR plus the items.
 
 Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
 1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
@@ -682,7 +685,7 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
   nothing caught it says why (2分未満の出撃では何もかからない / トレイが満杯…).
 - `collect(p, uid)` / `collectAll(p)`: tray → stash, each item all-or-nothing (`full` keeps it in the tray).
 - `raidPerks(p)` → `{ hpBonus, healMul, bleedMul }` (no profile / no 医務室 → `{0, 1, 1}`). The Raid constructor applies
-  them to the player at spawn (`maxHp += hpBonus`, `hp = maxHp`, `actor.healMul` scales med use time, `actor.bleedMul`
+  them to the player at spawn (`giveBody(body, hpBonus)`: every part of the body gets that many % more; `actor.healMul` scales med use time, `actor.bleedMul`
   bleed damage). HUD, inventory vitals, healing caps and low-HP checks already use `maxHp`. The item card of a med
   shows the real use time (`使用時間 1.5秒（医務室 -25%）`): the raid player's `healMul` in a raid, `raidPerks(p)` in the hub.
 - `upgradeNeeds(p)`: units the next level of every module needs, summed per item (level-gated ones included; recipe
