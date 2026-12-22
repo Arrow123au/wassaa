@@ -73,10 +73,10 @@ try {
     if (!locked) fail(dev, 'a new runner must have the port selected, the refinery and the shipyard locked');
     else pass(dev, 'refinery and shipyard locked for a new runner');
 
-    // 隠れ家 tab: a real tap/click opens it; the 7-tab bar fits without scrolling
+    // 隠れ家 tab (five modules since 0.8, 保管棚 is new): a real tap/click opens it; the 7-tab bar fits without scrolling
     const tabSel = '.hub-tab[data-tab="hideout"]';
     if (dev === 'desktop') await page.click(tabSel); else await page.tap(tabSel);
-    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-card').length === 4, null, 3000))) fail(dev, '隠れ家 tab did not open');
+    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-card').length === 5, null, 3000))) fail(dev, '隠れ家 tab did not open');
     else {
       const bar = await page.evaluate(() => {
         const nav = document.querySelector('.hub-tabs'), r = nav.getBoundingClientRect();
@@ -139,6 +139,38 @@ try {
 
     // back to hub, raid 2: die
     await page.evaluate(() => window.__fog.App.show('hub'));
+    // 取引 after the first raid: every trader with goods and a service, a purchase, a sale, all with real taps
+    try {
+      const press = (selector) => dev === 'desktop' ? page.click(selector, { timeout: 4000 }) : page.tap(selector, { timeout: 4000 });
+      await page.waitForTimeout(400);
+      await press('.hub-tab[data-tab="trade"]');
+      const seen = [];
+      for (const id of ['yoichi', 'nagi', 'kanna', 'toji', 'yura', 'minato']) {
+        await press('.tr-f[data-id="' + id + '"]');
+        if (!(await waitFor((id) => document.querySelector('.tr-f.on')?.dataset.id === id && document.querySelectorAll('.tr-list .of').length > 0, id))) throw Error(id + ' has no goods');
+        if (id !== 'minato') {
+          await press('.sub [data-v="barter"]');
+          if (!(await waitFor(() => document.querySelectorAll('.tr-list .bt').length > 0))) throw Error(id + ' swaps nothing');
+          seen.push(await page.evaluate(() => document.querySelectorAll('.tr-list .bt').length));
+        }
+        await press('.sub [data-v="service"]');
+        if (!(await waitFor(() => !!document.querySelector('.tr-list .serv')?.textContent.trim()))) throw Error(id + ' does nothing besides selling');
+        await press('.sub [data-v="goods"]');
+      }
+      if (seen.some((n) => n > 60)) throw Error('the list of swaps is not windowed: ' + seen);
+      const cr = await page.evaluate(() => (window.__fog.G.profile.credits += 5000));
+      await press('[data-act="buy"][data-k]:not([aria-disabled])');
+      if (!(await waitFor((cr) => window.__fog.G.profile.credits < cr, cr))) throw Error('nothing was bought');
+      await shot('4b-trade');
+      await press('[data-act="mode"][data-v="sell"]');
+      const had = await page.evaluate(() => { const p = window.__fog.G.profile; return [p.credits, p.stash.items.length]; });
+      await press('.wl-c:last-child .of-sell');
+      await page.waitForTimeout(400);
+      if (await page.$('#modal.on .btn.primary')) await press('#modal .btn.primary');
+      if (!(await waitFor((had) => window.__fog.G.profile.credits > had[0] && window.__fog.G.profile.stash.items.length < had[1], had))) throw Error('nothing was sold');
+      await shot('4c-sell');
+      pass(dev, '取引: six traders, swaps, services, a purchase and a sale');
+    } catch (e) { fail(dev, '取引: ' + e.message.split('\n')[0]); }
     await page.waitForTimeout(300);
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
     if (!(await waitFor(() => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid))) fail(dev, 'second raid did not start');

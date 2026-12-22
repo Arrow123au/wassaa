@@ -4,6 +4,12 @@ import assert from 'node:assert/strict';
 import { ph, tx } from '../js/ui/dialog.js';
 import { signalJournal } from '../js/ui/signals.js';
 import { RECORDINGS } from '../js/data/signals.js';
+import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
+import { newProfile } from '../js/game/profile.js';
+import { newItem } from '../js/game/itemutil.js';
+import { clinicOffer, insuranceCost, repairOffer } from '../js/game/care.js';
+import { shopRound } from '../js/game/shop.js';
+import { TRADER_IDS } from '../js/data/traders.js';
 
 const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ');
 const kept = (html) => [...html.matchAll(/<span class="nb">(.*?)<\/span>/g)].map((m) => text(m[1]));
@@ -74,4 +80,31 @@ test('journal: the steps leave only with the last recording, and the cover then 
   assert.doesNotMatch(page(all), /class="sg-how"/);
   assert.match(text(page(all)), /三つの局/);
   assert.doesNotMatch(text(page(all)), /二つの局/);
+});
+
+test('取引: every trader has a service that can be drawn, for a new player and for one in trouble', () => {
+  const p = newProfile();
+  for (const id of TRADER_IDS) { assert.ok(SERVICES[id], id); assert.ok(text(serviceHTML(p, id)).length > 10, id); assert.equal(serviceMark(p, id), '', id + ' wants nothing of a new player'); }
+  assert.match(text(serviceHTML(p, 'nagi')), /どこも悪くない/);
+  const now = shopRound(p);
+  p.loadout.primary = newItem('ar_kestrel', { d: 40 });
+  p.loadout.armor = newItem('vest_plate', { d: 5 });
+  p.body = { hp: { head: 1, chest: 0.7, belly: 1, armL: 1, armR: 1, legL: 0, legR: 1 }, frac: ['legL'], w: 40, e: 30, fr: 0, at: Date.now() };
+  p.returns = [{ round: now, items: [newItem('helm_combat')] }];
+  p.rumor = { id: 'x_bell', map: 'port', lock: 'port_09', until: now + 2 };
+  assert.deepEqual(TRADER_IDS.map((id) => serviceMark(p, id)), ['good', 'red', 'red', 'red', '', 'good']);
+  // what is written is what will be paid
+  for (const id of TRADER_IDS) assert.doesNotMatch(serviceHTML(p, id), /undefined|NaN|\[object/, id);
+  const cr = (n) => n.toLocaleString('en-US');
+  assert.ok(text(serviceHTML(p, 'yoichi')).includes(cr(repairOffer(p.loadout.primary, p).cr)));
+  assert.ok(text(serviceHTML(p, 'nagi')).includes(cr(clinicOffer(p).cr)));
+  assert.ok(text(serviceHTML(p, 'minato')).includes(cr(insuranceCost(p))));
+  assert.match(text(serviceHTML(p, 'yura')), /旧検疫本部/);
+});
+
+test('取引: a name with markup in it stays text', () => {
+  const p = newProfile();
+  p.loadout.primary = newItem('ar_kestrel', { d: 40 });
+  p.loadout.primary.u = '"><img src=x>';
+  assert.doesNotMatch(serviceHTML(p, 'yoichi'), /<img src=x/);
 });
