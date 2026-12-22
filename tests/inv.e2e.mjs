@@ -149,6 +149,7 @@ async function run(browser, W, H) {
   const wares = await look(() => window.__inv.p.loadout.pockets.items.length);
   for (let i = 0; i < 12 && await look(() => !!document.querySelector('.bh')); i++) { await tap('.bh'); await wait(60); }
   check(D + 'treatment after treatment leaves one message, not a pile on the list', await look(() => { const t = [...document.querySelectorAll('#toasts .toast')]; return t.length === 1 && /使った|食べた|飲んだ|戻した|固定|した$/.test(t[0].textContent); }), await look(() => [...document.querySelectorAll('#toasts .toast')].map((e) => e.textContent)));
+  check(D + 'a picture still being drawn leaves no white frame', await look(() => { const r = document.createElement('div'), i = document.createElement('img'); r.className = 'sr'; i.alt = ''; r.append(i); document.querySelector('.inv-hub').append(r); const a = getComputedStyle(i).visibility; r.remove(); return a === 'hidden'; }));
   const b1 = await look(() => { const p = window.__inv.p, b = p.body; return { open: !!document.querySelector('.ip-body'), left: document.querySelectorAll('.bh').length, w: b ? b.w : 100, arm: b ? b.hp.armL : 1, frac: b ? b.frac.length : 0, used: p.loadout.pockets.items.length }; });
   check(D + 'tapping the first proposal again and again makes the runner well, and uses things up', b1.open && !b1.left && b1.w > 60 && b1.arm > 0 && !b1.frac && b1.used < wares, b1);
   await page.keyboard.press('Escape');
