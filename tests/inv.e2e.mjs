@@ -205,7 +205,8 @@ let browser;
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
-  for (const s of SIZES) await run(browser, ...s).catch((e) => check('[' + s.join('x') + '] runs to the end', false, e.message.split('\n').slice(0, 2)));
+  const one = (s) => run(browser, ...s).catch((e) => check('[' + s.join('x') + '] runs to the end', false, e.message.split('\n').slice(0, 2)));
+  for (let i = 0; i < SIZES.length; i += 2) await Promise.all(SIZES.slice(i, i + 2).map(one));   // two at a time
 } finally { if (browser) await browser.close(); server.kill(); }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

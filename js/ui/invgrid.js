@@ -247,7 +247,11 @@ export function paintItem(el, it, s, wCells, o = {}) {
   const cls = 'ii r' + rarOf(d) + (el._hasIcon ? '' : ' noic') + (bar ? ' wb' : '') + (o.cls || '');
   if (el._cls !== cls) { el._cls = cls; el.className = cls; }
   const al = d.name + '|' + b;
-  if (el._al !== al) { el._al = al; el.setAttribute('aria-label', (d.name || '') + (b ? '、' + (d.stack ? b + '点' : d.type === 'weapon' ? '弾 ' + b.replace('/', '発、装弾数 ') : (d.uses > 1 ? '残り' + b + '回' : '耐久 ' + b)) : '')); }
+  if (el._al !== al) {
+    el._al = al;
+    el.setAttribute('aria-label', d.name || '');
+    el.setAttribute('aria-description', !b ? '' : d.stack ? b + '点' : d.type === 'weapon' ? '弾 ' + b.replace('/', '発、装弾数 ') : d.uses > 1 ? '残り' + b + '回' : '耐久 ' + b);
+  }
 }
 
 export function posItem(el, x, y, w, hh, c) {
