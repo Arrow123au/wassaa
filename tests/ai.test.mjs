@@ -330,13 +330,13 @@ robustness(MAPS.port);
 // ───────────────────── 5. no stuck AI while patrolling (5 minutes, player parked out of reach) ─────────────────────
 function noStuck(MAP, limit) {
   const seeds = QUICK ? 1 : 3, secs = QUICK ? 120 : 300;
-  let worst = 0, worstWho = '', minMove = 1e9, minWho = '', nAI = 0;
+  let worst = 0, worstWho = '', minMove = 1e9, minWho = '', nAI = 0, first = 0, still = 0, bosses = 0;
   for (let seed = 1; seed <= seeds; seed++) {
     clearAll();
     const raid = mkRaid(MAP, 2100 + seed * 31);
     const hs = hideSpot(raid.map);
     if (hs) put(raid.player, hs[0], hs[1]);
-    const trk = new Map();
+    const trk = new Map(), folk = raid.actors.filter((a) => a.faction === 'stray' || a.faction === 'warden');
     const n = Math.round(secs / DT);
     for (let i = 0; i < n; i++) {
       raid.update(DT, null);
@@ -351,6 +351,8 @@ function noStuck(MAP, limit) {
         else if (raid.t - k.t0 > worst) { worst = raid.t - k.t0; worstWho = '#' + a.id + ' ' + a.brain.kind + ' ' + s + ' @' + tileOf(a).join(','); }
       }
     }
+    first += folk.length; still += folk.filter((a) => !a.dead).length;
+    if (raid.actors.some((a) => a.faction === 'boss' && !a.dead)) bosses++;
     for (const [a, k] of trk) {
       if (a.dead || raid.t - k.born < 60) continue;
       nAI++;
@@ -358,6 +360,9 @@ function noStuck(MAP, limit) {
     }
   }
   check('5 ' + MAP.id + ': no AI stays within 1 tile for > ' + limit + ' s in patrol/investigate/return', worst <= limit, 'longest ' + worst.toFixed(1) + ' s ' + worstWho);
+  // a runner who takes his time must not find the map empty and the boss dead
+  check('5 ' + MAP.id + ': after ' + (secs / 60) + ' minutes a third of the strays and wardens and the boss are still there', still >= first / 3 && bosses >= seeds - 1,
+    still + ' of ' + first + ' strays and wardens, bosses ' + bosses + '/' + seeds);
   check('5 ' + MAP.id + ': every surviving AI covers distance', minMove > 20 * T, 'least travelled ' + (minMove / T).toFixed(0) + ' tiles (' + minWho + ') of ' + nAI);
 }
 noStuck(MAPS.port, 20);

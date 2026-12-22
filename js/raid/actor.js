@@ -5,6 +5,7 @@ import { findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
 
+const AI_BIND = 10;                      // s after the last hit until an enemy has stopped its bleeding
 const STRIDE = { sneak: 44, walk: 56, sprint: 70 };
 let _nextId = 1;
 
@@ -162,6 +163,7 @@ export class Actor {
     if (this.dryCd > 0) this.dryCd -= dt;
     const wd = this.weaponDef();
     if (wd) this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * dt);
+    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > AI_BIND) this.bleed = 0;   // out of the fight: they bind their wounds
     if (this.bleed > 0) {
       this.hp -= this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
       if (this.god) this.hp = Math.max(1, this.hp);

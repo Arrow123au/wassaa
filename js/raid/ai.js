@@ -42,6 +42,8 @@ const WALK_CAP = 1.3;                  // walk-in offset cap (× the clean-miss 
 // across the map instead of wiping each other out in the first minute (and the player stays the preferred target).
 const AVA_DETECT = 0.5, AVA_ERR = 1.7, AVA_REACT = 0.35, AVA_SETTLE = 0.6;
 const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this close, when they attack, or on our turf
+const AVA_LEASH = 16;                  // tiles from home: how far the gunfire of other AI draws anybody
+const RIVAL_CORE = 150;                // s: until then rivals mostly keep out of the tier-3 zone
 const AVA_GRACE = 45;                  // s: no AI-vs-AI fights are started before this (spawn groups spread out first)
 
 const LOOT_TIME = [3, 6];             // s a rival spends at a container
@@ -311,7 +313,7 @@ function makeBrain(raid, a, info, kind, role) {
     phase: 0, phaseEnd: 0, sweepN: 0, endT: 0, sx: 0, sy: 0,
     // rival
     rphase: 'roam', leaveAt: 1e9, rzone: null, cont: null, lootN: 0, lootEnd: 0, lootNoiseT: 0, ex: null, exitT: 0,
-    rivalFail: 0,
+    rivalFail: 0, curT: -1, curious: false,
     err: 0,
   };
 }
@@ -507,7 +509,9 @@ function onNoise(raid, S, a, b, n, d) {
   if (friendly) {
     const sb = src.brain;
     const x = sb.lkx, y = sb.lky;
-    if (!canInv(b, x, y)) { if (b.state === 'patrol' || b.state === 'return') enterSuspicious(raid, a, b, x, y, 'ally', false); return; }
+    // against the runner everybody helps; a skirmish with another faction only concerns those who live there
+    const near = sb.tgt && sb.tgt.kind === 'player' ? canInv(b, x, y) : leashed(b, x, y, Math.min(AVA_LEASH, b.P.invLeash));
+    if (!near) { if (b.state === 'patrol' || b.state === 'return') enterSuspicious(raid, a, b, x, y, 'ally', false); return; }
     a.alert = Math.max(a.alert, 0.5);
     if (b.state === 'investigate' && b.stimKind === 'ally' && dist2(x, y, b.stimX, b.stimY) < 9 * T * T) return;
     enterInvestigate(raid, a, b, x, y, 'ally', true, true);
@@ -524,7 +528,12 @@ function onNoise(raid, S, a, b, n, d) {
     const near = byPlayer ? d < n.r * 0.5 : d < n.r * 0.25;
     // nearby gunfire is investigated at once (at a run); distant gunfire: a moment of listening first. Shots from
     // other AI only draw some of the curious (factions skirmish without the whole map converging on every fight).
-    const go = byPlayer || near || raid.rng() < P.farShot;
+    // One decision per fight, not one per shot: a burst would talk everybody into it.
+    if (!byPlayer && !near) {
+      if (raid.t > b.curT) b.curious = raid.rng() < P.farShot && leashed(b, n.x, n.y, AVA_LEASH);
+      b.curT = raid.t + 10;
+    }
+    const go = byPlayer || near || b.curious;
     if (near && canInv(b, n.x, n.y)) { enterInvestigate(raid, a, b, n.x, n.y, 'shot', true, true); return; }
     if (b.state === 'investigate' || b.state === 'search') {
       if (go && canInv(b, n.x, n.y)) enterInvestigate(raid, a, b, n.x, n.y, 'shot', false, true);
@@ -695,7 +704,8 @@ function stSuspicious(raid, S, a, b, dt) {
   // still watching something that keeps filling the meter: keep staring a little longer
   if (b.seen && raid.t < b.susEnd + 2.5) return;
   if (b.unreach) { b.unreach = false; enterReturn(raid, a, b); return; }
-  if ((b.stimKind === 'sight' || b.stimStrong || a.alert >= 0.3) && canInv(b, b.stimX, b.stimY)) {
+  // (gunfire raises the alert of everybody who hears it, so there the decision made in onNoise counts)
+  if ((b.stimKind === 'sight' || b.stimStrong || (a.alert >= 0.3 && b.stimKind !== 'shot')) && canInv(b, b.stimX, b.stimY)) {
     enterInvestigate(raid, a, b, b.stimX, b.stimY, b.stimKind, b.stimFast, b.stimStrong || b.stimKind === 'sight');
     return;
   }
@@ -1062,12 +1072,14 @@ function pocketBest(raid, a, c) {
 
 function rivalPickZone(raid, S, a, b) {
   const zs = raid.map.zones;
+  // the guarded core draws them too, but later: whoever goes there first meets everybody who lives there
+  const w = (z) => (z === b.rzone ? 0 : (z.tier || 1) >= 3 && raid.t < RIVAL_CORE ? 1 : (z.tier || 1) * (z.tier || 1));
   let total = 0;
-  for (const z of zs) if (z !== b.rzone) total += (z.tier || 1) * (z.tier || 1);
+  for (const z of zs) total += w(z);
   let r = raid.rng() * total;
   for (const z of zs) {
     if (z === b.rzone) continue;
-    r -= (z.tier || 1) * (z.tier || 1);
+    r -= w(z);
     if (r <= 0) { b.rzone = z; b.lootN = 0; return; }
   }
   b.rzone = zs.length ? zs[0] : null; b.lootN = 0;

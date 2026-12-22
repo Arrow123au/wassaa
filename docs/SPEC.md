@@ -459,6 +459,15 @@ state changes (suspicious/combat) for voice/HUD. Keep `a.brain.state` ('patrol'|
 'search'|'return') and `a.alert` (0..1) up to date. Budget: ≤ 2 A* searches per frame total (queue), LOS checks
 staggered (each AI re-evaluates perception at 8–12 Hz). Must never throw.
 
+Fights between the factions stay local, so that a runner who takes his time finds neither an empty map nor a dead boss:
+none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, when it attacks, or inside a guarded zone
+(+2 tiles); its gunfire, and a mate fighting it, draw somebody only within 16 tiles of home (`AVA_LEASH`), decided once
+per fight (`P.farShot`). The runner's shots draw everybody within `invLeash`. Rivals mostly keep out of the tier-3 zone
+for the first 150 s (`RIVAL_CORE`). An enemy stops its bleeding 10 s after the last hit (`AI_BIND`, actor.js).
+With the runner out of reach 55–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
+boss). Two of one side who block each other in a doorway: the one with the higher id steps aside; outside combat a spot
+that one of ours already stands on counts as reached.
+
 ### js/ui/hud.js (hud agent)
 ```
 export const HUD = {
