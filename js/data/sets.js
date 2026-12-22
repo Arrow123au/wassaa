@@ -16,7 +16,7 @@ export const SETS = [
   // ---- ユラ
   { id: 'letters', name: '届かなかった手紙', by: 'yura', desc: '封鎖の夜から、行き先のない手紙ばかり集まるの。せめて一か所に。',
     items: ['g_dc_unsent', 'g_dc_bundle', 'g_dc_bottle', 'g_dc_sealed', 'g_dc_torn', 'g_dc_station'], reward: { cr: 16000, items: [['key_port_26', 1]], trust: 6000, perk: { rumor: 6 } } },
-  { id: 'souvenir', name: '三港めぐり', by: 'yura', desc: '三つの港がまだ観光地だったころの、おみやげ。全部並べてみたい。',
+  { id: 'souvenir', name: '三港めぐり', by: 'yura', desc: '三つの港がまだ観光地だったころの、おみやげ。すべて並べてみたい。',
     items: ['g_sv_globe', 'g_sv_flare', 'g_sv_kurosaki', 'g_sv_shiomi', 'g_sv_pennant', 'g_sv_crane', 'g_sv_postcard'], reward: { cr: 9000, items: [['food_bento', 2]], trust: 4000, perk: { xp: 3 } } },
   { id: 'games', name: '畳の上の勝負', by: 'yura', desc: 'うちの二階で、昔は毎晩だれかが負けてたんだって。',
     items: ['g_ty_hanafuda', 'g_ty_goban', 'g_ty_koma2', 'g_ty_dice', 'g_ty_bei', 'g_ty_koma'], reward: { cr: 15000, items: [['tool_lock_picks', 1]], trust: 6000, perk: { pry: 8 } } },
@@ -68,7 +68,7 @@ export const SETS = [
   // ---- 幻
   { id: 'ship13', name: '第十三番船の遺品', by: 'minato', desc: '名簿にない船の、名簿にない荷だ。そろったら、もう何も聞かねえ。',
     items: ['x_bell', 'x_chrono', 'x_compass', 'x_shipbottle', 'x_gougai'], reward: { cr: 900000, items: [['bp_whaleback', 1]], trust: 200000, perk: { carry: 4, ins: 10 } } },
-  { id: 'whitetide', name: '白潮を照らすもの', by: 'yura', desc: '全部がひとつの夜を指してる。そろえた人には、本当のことを話すね。',
+  { id: 'whitetide', name: '白潮を照らすもの', by: 'yura', desc: 'どれも、ひとつの夜を指してる。そろえた人には、本当のことを話すね。',
     items: ['x_fresnel', 'x_core', 'x_pearl', 'x_plate', 'x_amber'], reward: { cr: 2200000, items: [['aux_quad', 1]], trust: 300000, perk: { sight: 8, fog: 15 } } },
   { id: 'masks', name: '霧浜の蔵の奥', by: 'yura', desc: '蔵の目録には五つ書いてあるの。蔵はもう無いのにね。',
     items: ['x_screen', 'x_mask', 'x_teabowl', 'x_violin', 'x_rosewin'], reward: { cr: 1500000, items: [['helm_admiral', 1]], trust: 260000, perk: { sell: 4 } } },

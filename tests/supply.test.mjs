@@ -12,6 +12,7 @@ import { itemValue } from '../js/game/itemutil.js';
 import { newProfile, migrate, beginRaid } from '../js/game/profile.js';
 import { aiFree } from '../js/raid/ai.js';
 import { Raid } from '../js/raid/raid.js';
+import { isLocked } from '../js/raid/lock.js';
 import { supplyState, updateSupply } from '../js/raid/supply.js';
 import { FX } from '../js/render/fx.js';
 import { drawContainer } from '../js/render/sprites.js';
@@ -321,9 +322,11 @@ test('the result knows that the crate was opened, also if everything seen was ta
 test('nobody who is after somebody else is called away', () => {
   const r = ghost(start('port', 8));
   r.actors = [r.player];
+  r.nextReinforce = Infinity;                            // nobody new who would hear it too
   const d = land(r);
   run(r, 1);                                             // everybody has heard it land
   const busy = guest(r, d, 'stray', 5), free = guest(r, d, 'stray', 9);
+  run(r, DT);                                            // the enemies' map of the ground knows of the crate now
   busy.brain.state = 'investigate'; busy.brain.stimKind = 'step';
   d.calls = 1; d.callAt = 0;
   updateSupply(r, DT);
@@ -488,7 +491,7 @@ test('looting something else or dying at that moment is no problem', () => {
   const r = start('refinery', 17);
   r.actors = [r.player];
   r.nextReinforce = Infinity;
-  const c = r.containers.find((o) => o.total > 1 && [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([x, y]) => {
+  const c = r.containers.find((o) => o.total > 1 && !isLocked(o) && [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([x, y]) => {
     if (!r.map.walkable(o.tx + x, o.ty + y)) return false;
     r.player.x = o.x + x * TILE; r.player.y = o.y + y * TILE;
     r.updateInteract();

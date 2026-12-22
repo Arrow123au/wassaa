@@ -207,7 +207,7 @@ function dose(raid, c) {
   for (const a of raid.actors) {
     if (a.dead || dist2(a.x, a.y, c.x, c.y) > c.r * c.r || !raid.map.raySight(c.x, c.y, a.x, a.y)) continue;
     let n = c.dps * TICK;
-    if (c.kind === 'gas') { n *= 1 - clamp(a.kind === 'player' ? a.feels('fog') : a.helmetTier >= 4 ? 40 : 0, 0, 95) / 100; a.stun = Math.max(a.stun || 0, 0.4); }
+    if (c.kind === 'gas') { n *= 1 - clamp(a.kind === 'player' ? a.feels('fog') : a.helmetTier >= 4 ? 40 : 0, 0, 95) / 100; a.stun = Math.max(a.stun || 0, 0.4); if (a !== raid.player) a.blindT = Math.max(a.blindT || 0, 0.6); }
     if (n <= 0.05) continue;
     a.hurtT = 0;
     if (c.by && c.by !== a) a.lastAttacker = c.by;
