@@ -27,6 +27,16 @@
 .sub .n { min-width: 18px; padding: 0 5px; border-radius: 9px; background: rgba(140, 196, 154, 0.18); color: var(--good); font: 800 12px/18px var(--f-num); text-align: center; }
 .sub .n.red { background: var(--red); color: #fff; }
 
+/* 幻: a film of mother-of-pearl on whatever shows one; only the head of its card moves, and slowly */
+:is(.of, .dx-c, .tk-ri, .tk-item, .cs-p, .hd, .mg-it, .rc-g, .dx-r, .card-top, .bt-p).r6 {
+  background-image: linear-gradient(118deg, transparent 12%, rgba(201, 179, 234, 0.2) 34%, rgba(150, 214, 206, 0.13) 52%, rgba(236, 200, 214, 0.14) 66%, transparent 88%);
+}
+:is(.of, .dx-c:not(.dark), .tk-ri, .tk-item, .hd, .card-top).r6 { box-shadow: inset 0 0 0 1px rgba(201, 179, 234, 0.32); }
+.card-top.r6 { background-size: 220% 100%; animation: nacre 9s ease-in-out infinite alternate; }
+.card-top.r6 .card-pic { background: radial-gradient(closest-side, rgba(201, 179, 234, 0.24), rgba(8, 13, 12, 0.45)); }
+@keyframes nacre { from { background-position: 0 0; } to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .card-top.r6 { animation: none; } }
+
 /* how many */
 .qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.5); }
 .qty b { min-width: 26px; color: var(--bone); font-size: 17px; font-weight: 700; text-align: center; }

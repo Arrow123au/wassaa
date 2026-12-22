@@ -1,68 +1,91 @@
-// 記録 (hub): the radio journal and the numbers of a career.
+// 記録 (hub): the radio journal, the numbers of a career, and with them 図鑑 and 収集 (dexui.js).
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { XP } from '../config.js';
 import { netWorth } from '../game/profile.js';
+import { SETS } from '../game/dex.js';
 import * as TaskData from '../data/tasks.js';
+import { WCLASS } from '../data/gunsys.js';
+import { TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
+import { trustLevel } from '../game/shop.js';
 import { signalJournal } from './signals.js';
 import { ph } from './dialog.js';
 import { setHTML, safe } from './kitui.js';
-import { MINATO } from './faceui.js';
+import { face, MINATO } from './faceui.js';
+import { dexClick, dexHTML, dexMount, dexTally, openDex, resetDex, setsHTML, setsMount, setsReady, wallMoved } from './dexui.js';
 
-const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: 'ボス' }; // lifetime totals combine all maps
+const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: '頭目' }; // lifetime totals combine all maps
+const VIEWS = [['logs', '無線記録'], ['stats', '戦績'], ['dex', '図鑑'], ['sets', '収集']];
+let view = 'logs';
+export function resetRecords() { view = 'logs'; resetDex(); }
+
+const tile = (label, value, sub = '', cls = '') => '<div class="rc-t' + (cls ? ' ' + cls : '') + '"><span class="rc-l">' + label + '</span><b class="num">' + value + '</b>' + (sub ? '<span class="rc-s">' + sub + '</span>' : '') + '</div>';
+const U = (unit) => '<small>' + unit + '</small>';
+const rows = (list) => { const max = Math.max(1, ...list.map((r) => r[1])); return list.map(([name, n, cls]) => '<div class="rc-k' + (cls ? ' ' + cls : '') + '"><span class="rc-kn">' + esc(name) + '</span><span class="bar"><i data-p="' + (n / max).toFixed(3) + '"></i></span><b class="num">' + fmt(n) + '</b></div>').join(''); };
+/** 「12時間40分」 */
+export const spanText = (s) => { const m = Math.floor((s || 0) / 60), h = Math.floor(m / 60); return h ? h + '時間' + (m % 60 ? m % 60 + '分' : '') : m + '分'; };
+
+export function statsHTML(p) {
+  const s = p.stats || {}, k = s.kills || {}, raids = s.raids || 0, rate = raids ? Math.round((s.survived || 0) / raids * 100) : 0;
+  const lv = p.level || 1, t = dexTally(p), sets = SETS.filter((x) => p.sets?.[x.id] === true).length, jobs = TaskData.ALL_TASKS.filter((x) => p.tasks?.[x.id]?.state === 'claimed').length;
+  const total = Object.values(k).reduce((a, b) => a + b, 0), guns = Object.entries(s.guns || {}).map(([id, n]) => [id === 'throw' ? '投てき物' : WCLASS[id]?.name || '素手など', n]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const lr = G.lastResult && G.lastResult.result;
+  let last = '';
+  if (lr) {
+    const st = lr.state === 'extracted' ? ['脱出成功', 'good'] : lr.state === 'dead' ? ['死亡', 'red'] : ['行方不明', ''];
+    last = '<section class="panel rc-last"><header class="card-h"><h3>前回の出撃</h3><span class="tag ' + st[1] + '">' + st[0] + '</span></header>' +
+      '<p>' + ph([lr.mapName, lr.exName, fmtTime(lr.time || 0), lr.cond].filter(Boolean).join(' · ')) + '</p>' +
+      '<p class="num">' + ph((lr.state === 'extracted' ? '戦利品の価値 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP') + '</p></section>';
+  }
+  const got = (v, label, c, sub) => '<button type="button" class="rc-g' + (v === 'rare' ? ' r6' : '') + '" data-act="to" data-v="' + v + '"><span class="rc-l">' + label + '</span><span class="dx-ct"><b class="num">' + fmt(c[0]) + '</b><small class="num">/' + fmt(c[1]) + '</small></span><span class="bar"><i data-p="' + (c[0] / c[1]).toFixed(3) + '"></i></span>' + (sub ? '<span class="rc-s">' + sub + '</span>' : '') + '</button>';
+  const sec = (title, inner) => '<section class="rc-sec"><h3 class="tk-sec">' + title + '</h3><div class="rc-grid">' + inner + '</div></section>';
+  return '<div class="rc">' +
+    '<div class="rc-a">' +
+      sec('出撃', tile('出撃', fmt(raids) + U('回'), s.time >= 60 ? '霧の中に' + spanText(s.time) : '') + tile('生還率', raids ? rate + '%' : '—', fmt(s.survived || 0) + '回生還') +
+        tile('死亡 KIA', fmt(s.kia || 0) + U('回')) + tile('行方不明 MIA', fmt(s.mia || 0) + U('回')) +
+        tile('連続生還', fmt(s.streak || 0) + U('回'), '最長 ' + fmt(s.bestStreak || 0) + '回') + tile('開けた錠', fmt(s.unlocked || 0) + U('か所'))) +
+      sec('稼ぎ', tile('最高の戦利品', fmt(s.bestHaul || 0) + U('CR'), '1回の出撃で') + tile('総売上', fmt(s.totalEarned || 0) + U('CR')) + tile('純資産', fmt(safe(() => netWorth(p), p.credits)) + U('CR'), '倉庫と装備込み') +
+        tile('レベル', fmt(lv), fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? '' : '・最大'))) +
+      sec('集めたもの', got('dex', '図鑑', [t.have, t.of]) + got('sets', '収集', [sets, SETS.length]) + got('rare', '幻の品', t.rar[6]) + got('tasks', '依頼', [jobs, TaskData.ALL_TASKS.length])) +
+    '</div><div class="rc-b">' +
+      '<section class="panel rc-kills"><header class="card-h"><h3>撃破数</h3><b class="num">' + fmt(total) + '</b></header>' + rows(['stray', 'warden', 'rival', 'boss'].map((f) => [FACTION_NAMES[f] || f, k[f] || 0, f === 'boss' ? 'boss' : ''])) +
+        (s.heads || s.far ? '<p class="rc-best"><span>頭を撃って <b class="num">' + fmt(s.heads || 0) + '</b>人</span><span>最も遠い一発 <b class="num">' + fmt(s.far || 0) + '</b>m</span></p>' : '') + '</section>' +
+      (guns.length ? '<section class="panel rc-kills"><header class="card-h"><h3>倒した得物</h3></header>' + rows(guns) + '</section>' : '') +
+      '<section class="panel rc-trust"><header class="card-h"><h3>信頼</h3></header><ul>' + TRADER_IDS.map((id) => { const n = trustLevel(p, id); return '<li>' + face(id) + '<span>' + esc(TRADERS[id].name) + '</span><span class="tr-pips" role="img" aria-label="信頼 ' + n + '">' + TRUST.map((x, i) => '<i' + (i < n ? ' class="on"' : '') + '></i>').join('') + '</span></li>'; }).join('') + '</ul></section>' +
+      last + '</div></div>';
+}
 
 export const Records = {
+  /** Come here from another screen: { view: 'logs'|'stats'|'dex'|'sets', set, recording } */
+  open(o) {
+    view = o.recording ? 'logs' : o.set ? 'sets' : VIEWS.some(([k]) => k === o.view) ? o.view : 'logs';
+    if (view === 'dex' || view === 'sets') openDex(o);
+  },
   render(el) {
     const p = G.profile;
     if (!p) return;
-    const s = p.stats || {};
-    const k = s.kills || {};
-    const raids = s.raids || 0;
-    const rate = raids ? Math.round((s.survived || 0) / raids * 100) : 0;
-    const worth = safe(() => netWorth(p), p.credits);
-    const tile = (label, value, sub = '', cls = '') => '<div class="rc-t' + (cls ? ' ' + cls : '') + '"><span class="rc-l">' + label + '</span><b class="num">' + value + '</b>' + (sub ? '<span class="rc-s">' + sub + '</span>' : '') + '</div>';
-    const kmax = Math.max(1, k.stray || 0, k.warden || 0, k.rival || 0, k.boss || 0);
-    const krow = (f) => '<div class="rc-k"><span class="rc-kn">' + esc(FACTION_NAMES[f] || f) + '</span><span class="bar"><i data-p="' + ((k[f] || 0) / kmax).toFixed(3) + '"></i></span><b class="num">' + fmt(k[f] || 0) + '</b></div>';
-    const ktotal = (k.stray || 0) + (k.warden || 0) + (k.rival || 0) + (k.boss || 0);
-    const lr = G.lastResult && G.lastResult.result;
-    let last = '';
-    if (lr) {
-      const st = lr.state === 'extracted' ? ['脱出成功', 'good'] : lr.state === 'dead' ? ['死亡', 'red'] : ['行方不明', ''];
-      last = '<section class="panel rc-last"><header class="card-h"><h3>前回の出撃</h3><span class="tag ' + st[1] + '">' + st[0] + '</span></header>' +
-        '<p>' + esc([lr.mapName, lr.exName, fmtTime(lr.time || 0), lr.cond].filter(Boolean).join(' · ')) + '</p>' +
-        '<p class="num">' + (lr.state === 'extracted' ? '戦利品の価値 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP</p></section>';
-    }
-    const lv = p.level || 1;
-    const html = '<div class="sg-tabs" role="group" aria-label="記録の種類">' +
-      '<button type="button" data-act="logs" aria-pressed="true">無線記録</button>' +
-      '<button type="button" data-act="stats" aria-pressed="false">戦績</button></div>' +
-      signalJournal(p, MINATO) +
-      '<div class="rc" hidden>' +
-      '<div class="rc-grid">' +
-        tile('出撃', fmt(raids), '回') +
-        tile('生還率', raids ? rate + '%' : '—', fmt(s.survived || 0) + ' 回生還', rate >= 50 && raids ? 'good' : '') +
-        tile('死亡 KIA', fmt(s.kia || 0), '', s.kia ? 'red' : '') +
-        tile('行方不明 MIA', fmt(s.mia || 0)) +
-        tile('連続生還', fmt(s.streak || 0), '最高 ' + fmt(s.bestStreak || 0)) +
-        tile('戦利品の最高額', fmt(s.bestHaul || 0), 'CR（1回の出撃）') +
-        tile('総売上', fmt(s.totalEarned || 0), 'CR') +
-        tile('レベル', 'Lv ' + lv, fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? ' / 次 ' + fmt(XP.levels[lv]) : ' · 最大')) +
-        tile('純資産', fmt(worth), ph('CR（倉庫と|装備を含む）'), 'wide') +
-      '</div>' +
-      '<section class="panel rc-kills"><header class="card-h"><h3>撃破数</h3><b class="num">' + fmt(ktotal) + '</b></header>' +
-        ['stray', 'warden', 'rival', 'boss'].map(krow).join('') + '</section>' +
-      last +
-    '</div>';
-    setHTML(el, html);
-    el.scrollTop = 0;
+    const ready = safe(() => setsReady(p), 0), stay = el.dataset.view === view;
+    el.dataset.view = view;
+    const tabs = '<div class="sub rc-tabs" role="tablist" aria-label="記録">' + VIEWS.map(([k, l]) => '<button type="button" role="tab" data-act="' + k + '" aria-selected="' + (view === k) + '">' + l + (k === 'sets' && ready ? '<span class="n">' + ready + '</span>' : '') + '</button>').join('') + '</div>';
+    const body = view === 'dex' ? dexHTML(p) : view === 'sets' ? setsHTML(p) : view === 'stats' ? statsHTML(p) : signalJournal(p, MINATO);
+    const top = wallMoved();
+    if (!stay) el.innerHTML = '';     // another view starts at its top
+    setHTML(el, tabs + body, (pane) => { if (view === 'dex') dexMount(pane); });
+    if (top) { const w = el.querySelector('.dx-wall'); if (w) { w.scrollTop = 0; el._lists[0]?.update(); } }
+    if (!stay) el.scrollTop = 0;
+    if (view === 'sets') setsMount(el);
   },
-  click(act, btn) {
-    if (act !== 'logs' && act !== 'stats') return;
-    const pane = btn.closest('.hub-pane');
-    for (const b of pane.querySelectorAll('.sg-tabs button')) b.setAttribute('aria-pressed', String(b === btn));
-    pane.querySelector('.sg-journal').hidden = act !== 'logs';
-    pane.querySelector('.rc').hidden = act !== 'stats';
-    App.sfx('ui_click');
+  click(act, btn, ctx, e) {
+    if (VIEWS.some(([k]) => k === act)) { if (view !== act) { view = act; App.sfx('ui.tab'); ctx.rerender(); } return; }
+    if (act === 'to') {
+      const v = btn.dataset.v;
+      if (v === 'tasks') { ctx.goTab('tasks'); return; }
+      view = v === 'sets' ? 'sets' : 'dex';
+      openDex(v === 'rare' ? { rar: 6 } : { type: 'all' });
+      App.sfx('ui.tab'); ctx.rerender();
+      return;
+    }
+    dexClick(act, btn, ctx, e);
   },
 };

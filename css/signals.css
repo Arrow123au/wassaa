@@ -22,24 +22,22 @@
 .sg-wave { width: 29px; height: 18px; flex: none; }
 .sg-banner h3, .sg-cover h3 { margin: 6px 0 4px; font: 400 24px/1.25 var(--f-head); letter-spacing: .035em; }
 .sg-banner p, .sg-cover p { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.5; text-shadow: 0 1px 4px #030806, 0 1px 1px #030806; }
-.sg-actions, .sg-tabs { display: flex; gap: 7px; }
+.sg-actions { display: flex; gap: 7px; }
 .sg-actions { margin-top: 12px; }
-.sg-tabs { margin-bottom: 12px; }
-.sg-actions button, .sg-tabs button {
+.sg-actions button {
   flex: 0 1 auto; display: inline-flex; justify-content: center; align-items: center;
   min-height: 44px; min-width: 0; padding: 0 13px; border: 1px solid #55645c; border-radius: 7px;
   background: #0f1a19e6; color: var(--bone); font: 700 13px/1.2 var(--f-jp); white-space: nowrap; cursor: pointer; touch-action: manipulation;
 }
 .sg-actions button:first-child { color: #ffcf80; border-color: #c59e5d; }
-.sg-actions button[aria-pressed="true"], .sg-tabs button[aria-pressed="true"] {
+.sg-actions button[aria-pressed="true"] {
   background: #ffcf80; border-color: #ffcf80; color: #121914;
 }
-.sg-tabs button { flex-basis: 135px; font-size: 14px; }
-.sg-actions button:active, .sg-tabs button:active, .sg-result:active { filter: brightness(1.25); }
+.sg-actions button:active, .sg-result:active { filter: brightness(1.25); }
 
 /* journal: every block keeps the same distance, the stations stand side by side or one below the other, never two and one */
 .sg-journal { max-width: 1160px; display: grid; gap: 12px; container-type: inline-size; }
-.sg-journal[hidden], .rc[hidden] { display: none; }
+
 .sg-cover { padding: clamp(16px, 4vw, 42px); }
 .sg-cover h3 { font-size: clamp(26px, 5vw, 52px); margin: .2em 0; }
 .sg-cover p { max-width: 62%; font-size: clamp(13px, 1.5vw, 16px); }
@@ -138,7 +136,6 @@
   .sg-banner p { grid-area: tip; }
   .sg-banner .sg-actions { grid-area: buttons; margin-top: 0; }
   .dp-lo .lo-row.is-empty { order: 1; }
-  .sg-tabs { margin-bottom: 10px; }
   .sg-journal { gap: 10px; }
 }
 /* the frequency stands beside the heading there: a narrow banner drops the wave first, then a word */
