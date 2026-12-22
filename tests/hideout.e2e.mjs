@@ -137,7 +137,7 @@ try {
     // ---- build 作業台 (exact cost), craft once
     const cr0 = await prof(page, '(p) => p.credits');
     const bolts0 = await stashCount(page, 'j_bolts');
-    check(D + ' 作業台 built through 建てる + confirm', (await build(page, 'bench')) === 1);
+    check(D + ' 作業台 built through 設置する + confirm', (await build(page, 'bench')) === 1);
     check(D + ' 作業台 cost 15,000 CR + ボルト×2', cr0 - (await prof(page, '(p) => p.credits')) === 15000 && bolts0 - (await stashCount(page, 'j_bolts')) === 2);
     const a9 = await stashCount(page, 'a9_fmj');
     const cr1 = await prof(page, '(p) => p.credits');

@@ -605,6 +605,8 @@
 .hud-intro.compact .hi-sec, .hud-intro.compact .hi-foot { display: none; }
 .hud-intro.compact .hi-meta { margin: 3px 0 6px; }
 .hud-intro.compact .hi-list li { min-height: 20px; }
+.hud-intro.compact.narrow .hi-meta { gap: 2px 10px; }
+.hud-intro.compact.narrow .hi-meta > :nth-child(n+3) { display: none; }   /* one line: every way out is worth more than the range of sight */
 .hud-intro.narrow .hi-kd { display: none; }
 .hud-intro.narrow .hi-list li { grid-template-columns: 16px minmax(0, 1fr) 42px; }
 /* the intro card may take the top strip on very short screens: status + timer step aside meanwhile */

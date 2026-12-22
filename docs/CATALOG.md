@@ -56,7 +56,7 @@ export default [
 - Only characters of 常用漢字 and common ones; the fonts are subsets that are rebuilt from two Japanese fonts.
 
 **Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 (only in `rare`). In every group about 25 / 30 / 25 / 14 / 6 %.
-Value in CR; traders sell at ×1.25 and pay ×0.55 at most. For goods and medicine the range is fixed:
+Value in CR; traders sell at ×1.25 and pay ×0.5 at most. For goods and medicine the range is fixed:
 r1 20–3,000 · r2 80–9,000 · r3 300–24,000 · r4 1,200–60,000 · r5 6,000–180,000 · r6 90,000–1,200,000.
 Usual finds: r1 ~400, r2 ~1,600, r3 ~5,000, r4 ~14,000, r5 ~40,000. Value per cell matters: a big thing has to be worth its room.
 

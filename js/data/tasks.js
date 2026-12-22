@@ -307,7 +307,7 @@ export function goalText(goal, names) {
       return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
     case 'kill': {
       if (goal.faction === 'boss') return goal.map === 'any' ? `各地の頭目を${n}人倒す` : factionName('boss', map) + 'を倒す';
-      const how = (goal.from ? goal.from + 'm以上から' : '') + (goal.wclass ? (goal.wclass === 'throw' ? '投てき物' : WCLASS_TEXT[goal.wclass]) + 'で' : '');
+      const how = (goal.wclass ? (goal.wclass === 'throw' ? '投げ物' : WCLASS_TEXT[goal.wclass]) + 'で' : '') + (goal.from ? goal.from + 'm以上離れた' : '');
       return `${how}${FACTION_NAMES[goal.faction] || '敵'}${goal.head ? 'の頭を撃って' : 'を'}${n}人倒す`;
     }
     case 'handover': return `${goal.cat ? CAT_NAMES[goal.cat] : (ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;

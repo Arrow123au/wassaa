@@ -51,7 +51,7 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
 - Page runs in a sandboxed iframe: no alert/confirm/prompt, no window.open, no downloads, storage may
   throw (always try/catch), audio/fullscreen only from user gestures.
 - Everything must work at 360×640 portrait up to desktop; primary target 844×390 landscape phone.
-- Values shown in UI: numbers formatted with `toLocaleString('ja-JP')`.
+- Values shown in UI: numbers go through `fmt()` (`js/core/util.js`), never through `toLocaleString` or `Intl` (slow on phones).
 
 ## 2. File ownership
 
@@ -98,14 +98,16 @@ rarity (1 common … 5 legendary, 6 = 幻: one of a kind, never sold), icon (key
 desc (JP, one line)
 ```
 Type-specific:
-- `type:'weapon'`: `slot:'primary'|'secondary'`, `wclass:'pistol'|'smg'|'shotgun'|'rifle'|'dmr'`,
-  `caliber:'9mm'|'556'|'762'|'12g'`, `mag` (rounds), `rpm`, `auto` (bool), `spread` (deg, hip base cone),
+(BETA 0.8 added 7 weapon classes, 14 calibers, families and part slots in `js/data/gunsys.js`, and the types `part`, `throw`, `tool`, `aux`
+and `food`; every field of every type is described in `docs/CATALOG.md`. The core of it:)
+- `type:'weapon'`: `slot:'primary'|'secondary'`, `wclass` (a key of `WCLASS`), `fam` (a key of `FAMILIES`),
+  `caliber` (a key of `CALIBERS`), `mag` (rounds), `rpm`, `auto` (bool), `spread` (deg, hip base cone),
   `moveSpread` (deg added at full speed), `bloom` (deg added per shot), `bloomMax` (deg),
   `bloomRecover` (deg/s), `dmgMul`, `speed` (bullet px/s), `range` (px), `reload` (s), `equip` (s),
   `noise` (px radius heard by AI), `kick` (camera shake 0..1).
 - `type:'ammo'`: `caliber`, `dmg`, `pen` (0..60), `armorDmg` (0..1), `pellets` (default 1), `stack`
   (max per stack), `tracer` (CSS color). `value` is per round.
-- `type:'armor'|'helmet'`: `tier` (1..5), `dur` (max durability), `speedMul` (≤1).
+- `type:'armor'|'helmet'`: `tier` (1..6), `dur` (max durability), `speedMul` (≤1).
 - `type:'rig'|'backpack'`: `grid:[w,h]`, `speedMul`.
 - `type:'med'`: `use:{ time (s), heal (HP per use), stopBleed (bool), stamina (bool refill) }`, `uses`.
 - `type:'valuable'|'junk'|'key'`: no extra fields (`key` may have `opens: 'vault'`).
@@ -152,13 +154,13 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
 ### 3.4 Profile (save data, `js/game/profile.js`, core)
 ```
 { v:1, savedAt, credits, xp, level, stash: Grid(10×40),
-  loadout: { primary, secondary, armor, helmet, rig, backpack: item|null, pockets: Grid(4×1), pouch: Grid(2×2) },
+  loadout: { primary, secondary, armor, helmet, aux, rig, backpack: item|null, pockets: Grid(4×1), pouch: Grid(2×2) },
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
   settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps,
     voice, controlScale, controlOpacity, silentAudio, shake, fullscreen },
   flags: { map: 'port'|'refinery'|'shipyard', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
-  hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
+  hideout: { bench, store, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
@@ -424,7 +426,9 @@ Integration facts (core, already implemented):
   own small controls) < `#inv-overlay` 20. `#modal` 100, `#toasts` 90 sit above every screen.
 - CSS files (each owned by one agent; index.html links all): `css/game.css` (core: variables, reset, `.btn`, `.panel`,
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
-  `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
+  `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信),
+  `css/card.css` (item card), `css/trade.css` (取引), `css/jobs.css` (依頼), `css/deploy.css` (出撃), `css/dex.css` (図鑑), `css/result.css`
+  (result). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
 - `js/boot-guard.js` (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
   patience; a missing file, a broken script or 30 s without a new file ask the player to open the page again.
@@ -676,10 +680,10 @@ completed jobs; bag contents count too. After delivery, there is no task warning
   6 tiles from the start.
 - After a change to the title, hub or result screen taps are ignored for half a second (`body.scr-fresh`, `TAP_GUARD` in
   main.js): 拠点へ lies where 出撃する comes up.
-- `js/ui/coach.js` (core): one-time contextual hints via `HUD.toast(msg, 'info')` during a profile's first 3 raids;
-  seen ids in `profile.flags.tips`. main calls `Coach.begin/update/end`.
+- `js/ui/coach.js` (core): one-time contextual hints via `HUD.toast(msg, 'tip')`: the basics (`BASIC`) during a profile's first 3 raids, the
+  others whenever their moment comes; seen ids in `profile.flags.tips`. main calls `Coach.begin/update/end`.
 - Extract names: 給水塔 (tower), 旧料金所 (gate, paid), 渡し舟 (pier), 最終貨物便 (train, switch), 山手隧道 (tunnel).
-- `profile.buy()` rejects offers without a finite `price` and `n ≥ 1`. The hub's trade tab uses `profile.offersFor(p)`.
+- `profile.buy()` rejects offers without a finite `price` and `n ≥ 1`. The hub's trade tab uses `shopOffers(p, trader)`.
 - Inventory bag swaps move the contents into the new bag; the old bag goes to the new bag's spot, then the stash/loot,
   then the ground (raid). main hides `#hud` while the inventory overlay is open.
 - Present: white-tide tick shakes are throttled to one per second.
@@ -748,7 +752,7 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store 
 
 Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,495,000 CR plus the items.
 
-Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
+Recipes (bench level, inputs + fee → output; the broker pays ×0.4 of the value, the trader of the trade ×0.5): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
 1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
 バックショット×20; 2 `r_hemostat` 包帯+テープ+300 → 圧迫止血帯; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット;
 3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30; 3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20;
@@ -804,7 +808,7 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 - JSON-serializable; no timers.
 
 **UI** (隠れ家 tab, 3rd of 7): one card per module — icon, name, Lv n/3 with pips, current and next effect, cost rows
-(required level, CR, items with icon and have/need from the stash; red when short) and 建てる / 強化する
+(required level, CR, items with icon and have/need from the stash; red when short) and 設置する / 強化する
 (`aria-disabled` with the reason when not possible; a tap explains it in a toast; otherwise a confirm dialog). 作業台
 lists unlocked recipes with 作る (materials have/need, fee, reason when short). 漂着網 shows the tray with 回収 /
 すべて回収. Sounds: ui_task (upgrade), ui_buy (craft), pickup (collect), ui_error (refusal). The tab bar keeps 7 tabs
@@ -901,7 +905,7 @@ enemy's sight.
 
 | Extract | Kind |
 |---|---|
-| 南船台 `slip` | always |
+| 進水路 `slip` | always |
 | 防波堤灯台 `beacon` | chance 0.50 |
 | 資材搬出門 `freight_gate` | paid, 5,000 CR |
 | 起重機船 `crane_barge` | 水門制御盤 `sw_flood`, 50 s |
@@ -980,6 +984,6 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (seven screen sizes, notch inse
 - **Panes**: besides `render`, `click` and `open(o)` a pane may have `visit()`, called whenever the hub is entered from outside.
 - **Links between tabs** (`ctx.goTab(id, o)`) leave a trail of at most six steps; 「‹ 取引」 in the header, or Esc, leads back. Choosing a tab
   by hand clears it.
-- **News** (`js/ui/news.js`): `newsDue(p)` is true once for a profile with raids behind it. `showScreen('hub')` offers the card 450 ms later,
+- **News** (`js/ui/news.js`): `newsDue(p)` is true once for a profile with raids behind it. `App.show('hub')` offers the card 450 ms later,
   never over another dialog, and saves when it is closed. With `?dev` it only comes with `&news` as well. 設定 opens it again.
 - **設定**: 「操作のしかた」 puts the bindings of `js/core/input.js` into words (`HOW` in settingsui.js): change both together.

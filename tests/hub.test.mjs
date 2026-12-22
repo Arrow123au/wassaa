@@ -40,7 +40,7 @@ test('labels: the text stays the same, | and punctuation become places to break'
 });
 
 test('labels: a number keeps its word, an item its type, a quoted name its particle', () => {
-  assert.deepEqual(kept(ph('12ゲージ · 威力 18×8 · 貫通 4')), ['威力 18×8', '貫通 4']);
+  assert.deepEqual(kept(ph('12ga · 威力 18×8 · 貫通 4')), ['威力 18×8', '貫通 4']);
   assert.deepEqual(kept(ph('「霧の向こうへ」を完了・Lv 2 以上')), ['「霧の向こうへ」を', 'Lv 2 以上']);
   assert.deepEqual(kept(ph('いま受けられる依頼はない。|Lv 5 で次の依頼が開く。')), ['Lv 5']);
   assert.deepEqual(kept(ph('品揃えが増えた：ワスプ SMG・ケストレル AR ほか17点')), ['ワスプ SMG', 'ケストレル AR']);
@@ -182,7 +182,7 @@ test('記録: a raid adds locks, time outside, heads, the farthest kill and the 
   const s = p.stats;
   assert.deepEqual([s.unlocked, s.time, s.heads, s.far, s.guns], [3, 754, 1, 21, { smg: 1, throw: 1 }]);
   const html = text(statsHTML(p));
-  for (const w of ['3か所', '霧の中に12分', '短機関銃', '投てき物', '最も遠い一発 21m']) assert.ok(html.includes(w), w);
+  for (const w of ['3か所', '霧の中に12分', '短機関銃', '投げ物', '最も遠い一発 21m']) assert.ok(html.includes(w), w);
   const old = newProfile();
   for (const k of ['unlocked', 'time', 'heads', 'far', 'guns']) delete old.stats[k];
   assert.deepEqual(migrate(old).stats.guns, {});

@@ -80,7 +80,7 @@ export const XP = {
   levels: [0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000, 41000, 52000, 65000, 80000, 98000, 120000, 146000, 176000, 210000, 250000],
 };
 
-export const ECON = { startCredits: 25000, buyMul: 1.25, sellMul: 0.55 };
+export const ECON = { startCredits: 25000, buyMul: 1.25, sellMul: 0.5 };   // sellMul: the best rate of a trader (payRate in js/data/traders.js)
 
 export const FACTION = {
   runner: { hp: 300, r: 12 },     // the player: the sum of the body parts (raid/body.js)

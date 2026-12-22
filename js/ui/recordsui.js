@@ -29,7 +29,7 @@ export const spanText = (s) => { const m = Math.floor((s || 0) / 60), h = Math.f
 export function statsHTML(p) {
   const s = p.stats || {}, k = s.kills || {}, raids = s.raids || 0, rate = raids ? Math.round((s.survived || 0) / raids * 100) : 0;
   const lv = p.level || 1, t = dexTally(p), sets = SETS.filter((x) => p.sets?.[x.id] === true).length, jobs = TaskData.ALL_TASKS.filter((x) => p.tasks?.[x.id]?.state === 'claimed').length;
-  const total = Object.values(k).reduce((a, b) => a + b, 0), guns = Object.entries(s.guns || {}).map(([id, n]) => [id === 'throw' ? '投てき物' : WCLASS[id]?.name || '素手など', n]).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const total = Object.values(k).reduce((a, b) => a + b, 0), guns = Object.entries(s.guns || {}).map(([id, n]) => [id === 'throw' ? '投げ物' : WCLASS[id]?.name || '素手など', n]).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const lr = G.lastResult && G.lastResult.result;
   let last = '';
   if (lr) {
@@ -51,7 +51,7 @@ export function statsHTML(p) {
     '</div><div class="rc-b">' +
       '<section class="panel rc-kills"><header class="card-h"><h3>撃破数</h3><b class="num">' + fmt(total) + '</b></header>' + rows(['stray', 'warden', 'rival', 'boss'].map((f) => [FACTION_NAMES[f] || f, k[f] || 0, f === 'boss' ? 'boss' : ''])) +
         (s.heads || s.far ? '<p class="rc-best"><span>頭を撃って <b class="num">' + fmt(s.heads || 0) + '</b>人</span><span>最も遠い一発 <b class="num">' + fmt(s.far || 0) + '</b>m</span></p>' : '') + '</section>' +
-      (guns.length ? '<section class="panel rc-kills"><header class="card-h"><h3>倒した得物</h3></header>' + rows(guns) + '</section>' : '') +
+      (guns.length ? '<section class="panel rc-kills"><header class="card-h"><h3>武器別の撃破</h3></header>' + rows(guns) + '</section>' : '') +
       '<section class="panel rc-trust"><header class="card-h"><h3>信頼</h3></header><ul>' + TRADER_IDS.map((id) => { const n = trustLevel(p, id); return '<li>' + face(id) + '<span>' + esc(TRADERS[id].name) + '</span><span class="tr-pips" role="img" aria-label="信頼 ' + n + '">' + TRUST.map((x, i) => '<i' + (i < n ? ' class="on"' : '') + '></i>').join('') + '</span></li>'; }).join('') + '</ul></section>' +
       last + '</div></div>';
 }

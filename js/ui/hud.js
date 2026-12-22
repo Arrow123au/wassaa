@@ -512,7 +512,7 @@ function syncLayout(force) {
     exY = colTop + exR;
     A.t = colTop; A.h = colMax - colTop; A.w = Math.min(400, w - sf.l - sf.r - 24);
     Bx.t = top; Bx.h = colMax - top;
-    Bx.w = clamp(2 * halfFree(circ(CORNERS), Bx.t, Bx.t + Bx.h, 8), 240, 400);
+    Bx.w = clamp(2 * halfFree(circ(CORNERS), Bx.t, Bx.t + Bx.h, 8), 200, 400);
   }
   // free play area (edge chevrons, off-screen pings): below the timer / guide / first toast row, above the weapon
   // card (landscape) or the place where the thumbs rest (portrait); single buttons are avoided mark by mark. The
@@ -1703,8 +1703,8 @@ function drawCues(raid, dt) {
 }
 
 /* ---- what must be left at once: a grenade close by, fire or gas underfoot; and a call for help on the radio */
-const NADE_N = 3, NADE = { frag: '手榴弾', flash: '閃光弾', fire: '火炎', gas: '毒ガス' };
-const HAZ = { fire: { cls: 'fire', name: '火の中', col: '#ffa24a' }, gas: { cls: 'gas', name: '毒ガスの中', col: '#d3dc72' } };
+const NADE_N = 3, NADE = { frag: '手榴弾', flash: '閃光弾', fire: '火炎', gas: '催涙ガス' };
+const HAZ = { fire: { cls: 'fire', name: '火の中', col: '#ffa24a' }, gas: { cls: 'gas', name: '催涙ガスの中', col: '#d3dc72' } };
 const nade = new Array(NADE_N);                  // the things themselves (raid.thrown), nearest fuse first come
 let nadeN = 0, nadeTold = -1, alarm = false;
 let hzKind = '', hzX = 0, hzY = 0;

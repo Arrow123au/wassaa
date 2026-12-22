@@ -87,13 +87,13 @@ function nextHTML(p, id, lv, chk) {
   const next = levelData(id, lv + 1);
   if (!next) return '<p class="ho-note ho-max">' + svg('check') + 'これ以上は強化できない</p>';
   const lvOk = (p.level || 1) >= next.minLevel, more = id === 'bench' ? RECIPES.filter((r) => r.bench === lv + 1) : [];
-  return '<section class="ho-sub ho-next"><header class="ho-sub-h"><h4>' + (lv ? 'Lv ' + (lv + 1) + ' に強化' : '建てる') + '</h4>' +
+  return '<section class="ho-sub ho-next"><header class="ho-sub-h"><h4>' + (lv ? 'Lv ' + (lv + 1) + ' に強化' : '設置する') + '</h4>' +
       (lvOk ? '' : '<span class="ho-req short">' + svg('lock') + 'Lv ' + next.minLevel + ' から</span>') + '</header>' +
     '<p class="ho-gain">' + svg('chevron') + '<span>' + tx(next.effect) + '</span></p>' +
     (more.length ? '<div class="ho-soon">' + more.map((r) => '<button type="button" class="ho-soon-i r' + (def(r.out[0]).rarity || 1) + '" data-act="item" data-id="' + esc(r.out[0]) + '" aria-label="' + esc(def(r.out[0]).name) + '">' + itemImg(def(r.out[0]), false, '', 40) + '</button>').join('') + '</div>' : '') +
     '<div class="ho-cost">' + (chk.rows || []).map((x) => matHTML(x)).join('') + '</div>' +
     '<button class="btn' + (chk.ok ? ' primary' : '') + ' ho-up" type="button" data-act="up" data-id="' + id + '"' + (chk.ok ? '' : ' aria-disabled="true"') + '>' + (chk.ok ? '' : svg(chk.code === 'level' ? 'lock' : 'warn')) +
-      (chk.ok ? (lv ? '強化する' : '建てる') : chk.code === 'level' ? 'Lv ' + next.minLevel + (lv ? ' で強化できる' : ' で建てられる') : '材料か費用が足りない') + '</button></section>';
+      (chk.ok ? (lv ? '強化する' : '設置する') : chk.code === 'level' ? 'Lv ' + next.minLevel + (lv ? ' で強化できる' : ' で設置できる') : '材料か費用が足りない') + '</button></section>';
 }
 
 function moduleCard(p, id) {
@@ -109,7 +109,7 @@ function moduleCard(p, id) {
 function modTile(p, id, on) {
   const m = MODULES[id], lv = moduleLevel(p, id), chk = check(p, id), n = id === 'net' ? trayOf(p).length : 0;
   const mark = n ? '<b class="ho-mark num">' + n + '</b>' : chk.ok ? '<b class="ho-mark up">' + svg('plus') + '</b>' : '';
-  const say = n ? n + '点が届いた' : chk.ok ? (lv ? '強化できる' : '建てられる') : lv ? '' : '未建設';
+  const say = n ? n + '点が届いた' : chk.ok ? (lv ? '強化できる' : '設置できる') : lv ? '' : '未設置';
   return '<button type="button" class="ho-mod' + (on ? ' on' : '') + (lv ? '' : ' unbuilt') + '" role="tab" aria-selected="' + on + '" data-act="mod" data-id="' + id + '">' +
     '<span class="ho-mod-ic">' + svg(m.icon) + '</span><span class="ho-mod-tx"><b>' + ph(m.name) + '</b>' + pipsHTML(lv) + '<small' + (n || chk.ok ? ' class="good"' : '') + '>' + say + '</small></span>' + mark + '</button>';
 }
@@ -121,8 +121,8 @@ async function upgradeFlow(p, id, ctx) {
   const m = MODULES[id];
   const costs = [fmt(chk.next.cr) + ' CR'].concat((chk.next.items || []).map(([iid, n]) => def(iid).name + ' ×' + n)).join('・');
   App.sfx('ui_click');
-  const ok = await App.confirm((chk.lv ? m.name + 'を Lv ' + (chk.lv + 1) + ' に強化しますか？' : m.name + 'を建てますか？') +
-    '\n' + costs + ' を使います。\n効果：' + chk.next.effect, chk.lv ? '強化する' : '建てる', 'やめる');
+  const ok = await App.confirm((chk.lv ? m.name + 'を Lv ' + (chk.lv + 1) + ' に強化しますか？' : m.name + 'を設置しますか？') +
+    '\n' + costs + ' を使います。\n効果：' + chk.next.effect, chk.lv ? '強化する' : '設置する', 'やめる');
   if (!ok || G.profile !== p) return;           // cancelled, or the save was replaced while the dialog was open
   const r = safe(() => upgrade(p, id), { ok: false, msg: '' });
   if (r.ok) { App.sfx('ui.craft'); App.sfx('ui_task', { delay: 0.6 }); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
@@ -145,7 +145,7 @@ export const HideoutPane = {
     if (!view.mod) view.mod = firstModule(p);
     setHTML(el, '<div class="ho">' +
       '<div class="ho-mods" role="tablist" aria-label="設備">' + MODULE_IDS.map((id) => safe(() => modTile(p, id, id === view.mod), '')).join('') + '</div>' +
-      '<div class="ho-main scroll" data-sk="ho-' + view.mod + '">' + (MODULE_IDS.some((id) => moduleLevel(p, id)) ? '' : hintHTML('hideout', ph('持ち帰ったガラクタで設備を建てる。|一度建てればずっと使える'))) + safe(() => moduleCard(p, view.mod), '') + '</div>' +
+      '<div class="ho-main scroll" data-sk="ho-' + view.mod + '">' + (MODULE_IDS.some((id) => moduleLevel(p, id)) ? '' : hintHTML('hideout', ph('持ち帰ったガラクタで設備を整える。|一度設置すればずっと使える'))) + safe(() => moduleCard(p, view.mod), '') + '</div>' +
       '</div>');
     const f = view.found && el.querySelector('.ho-rc.found');
     if (f) { reveal(f, 'center'); view.found = null; }

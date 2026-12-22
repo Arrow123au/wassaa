@@ -55,7 +55,7 @@ export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '�
 export const ITEMS = {
   // ───────────────────────────── weapons ─────────────────────────────
   pistol_hound: {
-    id: 'pistol_hound', name: 'ハウンド P9', short: 'ハウンド', type: 'weapon', w: 2, h: 1, weight: 0.9, value: 2500,
+    id: 'pistol_hound', name: 'ハウンド E9', short: 'ハウンド', type: 'weapon', w: 2, h: 1, weight: 0.9, value: 2500,
     rarity: 1, icon: 'pistol', desc: '港湾警備隊の払い下げ拳銃。頑丈で、弾はどこでも手に入る。',
     slot: 'secondary', wclass: 'pistol', caliber: '9mm', mag: 15, rpm: 400, auto: false,
     spread: 3.2, moveSpread: 3.5, bloom: 1.6, bloomMax: 7, bloomRecover: 16,
@@ -69,8 +69,8 @@ export const ITEMS = {
     dmgMul: 0.95, speed: 1200, range: 640, reload: 2.2, equip: 0.5, noise: 750, kick: 0.14,
   },
   sg_mule: {
-    id: 'sg_mule', name: 'ミュール M12', short: 'ミュール', type: 'weapon', w: 4, h: 2, weight: 3.4, value: 5500,
-    rarity: 2, icon: 'shotgun', desc: 'ポンプ式の散弾銃。荷役馬のように地味だが、至近距離では裏切らない。',
+    id: 'sg_mule', name: 'ミュール N12', short: 'ミュール', type: 'weapon', w: 4, h: 2, weight: 3.4, value: 5500,
+    rarity: 2, icon: 'shotgun', desc: 'ポンプ式の散弾銃。荷運びのラバのように地味だが、至近距離では裏切らない。',
     slot: 'primary', wclass: 'shotgun', caliber: '12g', mag: 6, rpm: 70, auto: false,
     spread: 6.5, moveSpread: 2.5, bloom: 2.0, bloomMax: 6, bloomRecover: 10,
     dmgMul: 1.0, speed: 1000, range: 430, reload: 3.4, equip: 0.6, noise: 900, kick: 0.5,
@@ -112,7 +112,7 @@ export const ITEMS = {
   },
   sg_cormorant: {
     id: 'sg_cormorant', name: 'ウミウ K12', short: 'ウミウ', type: 'weapon', w: 4, h: 2, weight: 3.8, value: 21000,
-    rarity: 4, icon: 'shotgun', tint: '#4f6a78', desc: '黒崎の艤装工が仕立て直した半自動の散弾銃。狭い船倉では、これがいちばん速い。',
+    rarity: 4, icon: 'shotgun', tint: '#4f6a78', desc: '黒崎の艤装工が仕立て直した半自動の散弾銃。狭い船倉でも取り回しに困らない。',
     slot: 'primary', wclass: 'shotgun', caliber: '12g', mag: 7, rpm: 190, auto: false,
     spread: 5.8, moveSpread: 2.6, bloom: 2.4, bloomMax: 8, bloomRecover: 10,
     dmgMul: 0.92, speed: 1000, range: 430, reload: 3.1, equip: 0.58, noise: 930, kick: 0.42,
@@ -192,7 +192,7 @@ export const ITEMS = {
   },
   helm_heavy: {
     id: 'helm_heavy', name: '重装ヘルメット', short: '重ヘル', type: 'helmet', w: 2, h: 2, weight: 2.6, value: 13000,
-    rarity: 4, icon: 'helmet_heavy', desc: '防弾バイザー付きの重装ヘルメット。足は少し鈍るが、守りはいちばん堅い。',
+    rarity: 4, icon: 'helmet_heavy', desc: '防弾バイザー付きの重装ヘルメット。足は少し鈍るが、頭も顔も守れる。',
     tier: 4, dur: 55, speedMul: 0.97,
   },
 
@@ -357,7 +357,7 @@ export const ITEMS = {
   },
   v_canned: {
     id: 'v_canned', name: 'サバ缶', short: 'サバ缶', type: 'valuable', w: 1, h: 1, weight: 0.35, value: 450,
-    rarity: 1, icon: 'can', desc: '霧浜名物のサバ缶。賞味期限は気にするな。',
+    rarity: 1, icon: 'can', desc: '霧浜名物のサバ缶。ふくらんでいて食べられないが、集める客がいる。',
   },
   v_gauge: {
     id: 'v_gauge', name: '圧力計', short: '圧力計', type: 'valuable', w: 1, h: 1, weight: 0.45, value: 3800,
@@ -372,7 +372,7 @@ export const ITEMS = {
     rarity: 4, icon: 'v_catalyst', desc: '潮見の反応塔から抜かれた白金触媒。闇市場で高値がつく。',
   },
   v_flarebox: {
-    id: 'v_flarebox', name: '信号発炎筒ケース', short: '発炎筒', type: 'valuable', w: 2, h: 1, weight: 0.75, value: 11000,
+    id: 'v_flarebox', name: '信号発炎筒ケース', short: '発炎筒箱', type: 'valuable', w: 2, h: 1, weight: 0.75, value: 11000,
     rarity: 3, icon: 'v_flarebox', desc: '封鎖部隊が使っていた赤い発炎筒の防水ケース。未使用の筒が並んでいる。',
   },
 

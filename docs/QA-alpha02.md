@@ -70,7 +70,7 @@
 - The switch → train chain makes the player flip the switch twice (signal_on must be claimed before last_train activates), even though the signal_on text says to ride the train. Consider letting last_train count a train extraction from the same raid, or merging the two tasks.
 - 最高の稼ぎ / 持ち帰った戦利品 show base item value, not what the broker pays (55%). Players may expect the number to match their credits gain; consider labelling it '戦利品の価値'.
 - The free kit is offered even to rich players (by spec). With the exploit fixed, it could also be limited to when credits are below the cheapest gun plus ammo.
-- Scratch scripts for every repro (meta loop part1–5, cloud.mjs, twotabs.mjs, claimdupe.mjs, split.mjs, econ2.mjs) are in /tmp/claude-0/qa-progression/. Screenshots are /home/user/fogline/.shots/qa-progression-*.png.
+- The scratch scripts of the repros and their screenshots were not kept.
 ============================== tester findings: 10
 
 [12] (major) In landscape, enemies the game counts as seen can be off-screen, and nothing on screen points to them (no marker, no ping), but tap-shot still fires at them
@@ -183,6 +183,6 @@
 - Esc inside the in-raid settings returns to the pause menu. It works by closing the pause, then a MutationObserver re-opens it, so the muffle briefly drops. Not visible to players, but fragile. An explicit 'back to pause menu' path would be clearer.
 - Overlay stacking rules are implicit (Esc closes the map first, then the inventory, then pauses). Making the overlays mutually exclusive in raidFrame would remove the invisible-map case and simplify state.
 - Consider a short input grace period (about 250 ms) after any overlay closes. Impatient double taps on 再開 or × should not fire a shot and give away your position.
-- Measurement approach for the lead: module-private state (event-bus handlers, main.js paused/inputOn) can be read with CDP Runtime.getProperties on a function's [[Scopes]] (e.g. __fog.emit → handlers). Scripts are in /tmp/claude-0/qa-robust/ (lib.mjs, sweep.mjs, ghost.mjs, leak.mjs, settings.mjs, edges.mjs, card.mjs, mapinv.mjs, nodev.mjs, retain.mjs). Run each with `node <script>` against tools/serve.mjs on port 8903. The test server has been stopped."
+- Measurement approach for the lead: module-private state (event-bus handlers, main.js paused/inputOn) can be read with CDP Runtime.getProperties on a function's [[Scopes]] (e.g. __fog.emit → handlers). The scripts were not kept."
 
 ```

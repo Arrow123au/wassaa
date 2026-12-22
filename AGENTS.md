@@ -5,7 +5,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 
 ## このプロジェクト
 - **FOGLINE（フォグライン）**：スマホ向けの見下ろし型 PvE エクストラクション・シューター。HTML5 Canvas 2D と DOM の UI、プレーンな ES Modules。ビルドなし、依存ライブラリなし、package.json なし。画面の文言は日本語。
-- 現状・既知の課題・次のタスクは `docs/HANDOFF.md`、仕様と API は `docs/SPEC.md`。**作業を始める前に両方を読む。** 体・銃の部品・投てき物・鍵・商人・治療・保険・図鑑に触れるときは `docs/SYSTEMS.md`、アイテムを足すときは `docs/CATALOG.md`、音を足すときは `docs/SOUNDS.md` も読む。
+- 現状・既知の課題・次のタスクは `docs/HANDOFF.md`、仕様と API は `docs/SPEC.md`。**作業を始める前に両方を読む。** 体・銃の部品・投げ物・鍵・商人・治療・保険・図鑑に触れるときは `docs/SYSTEMS.md`、アイテムを足すときは `docs/CATALOG.md`、音を足すときは `docs/SOUNDS.md` も読む。
 - 起動：`node tools/serve.mjs 8080` → http://localhost:8080/（`?dev` でデバッグ API、`?scene=raid` ですぐレイド）
 
 ## 作業の流れ
@@ -68,7 +68,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
 | `js/core/` | セーブ（save.js）、入力、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
-| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投てき物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
+| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
 | `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui、settingsui）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |

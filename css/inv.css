@@ -460,6 +460,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   z-index: 54;
   width: max-content;
   max-width: min(84%, 440px);
+  text-wrap: balance;
   padding: 7px 14px;
   border-left: 3px solid var(--mist);
   border-radius: 6px;

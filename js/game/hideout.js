@@ -152,7 +152,7 @@ export function upgrade(p, id) {
   if (id === 'safe') growPouch(p);
   if (id === 'store') growStash(p);
   const name = MODULES[id].name;
-  return { ok: true, code: 'ok', lv: h[id], msg: c.lv === 0 ? name + 'を建てた' : name + 'を Lv ' + h[id] + ' に強化した' };
+  return { ok: true, code: 'ok', lv: h[id], msg: c.lv === 0 ? name + 'を設置した' : name + 'を Lv ' + h[id] + ' に強化した' };
 }
 
 /** Modules that could be built / upgraded right now (for the tab badge). */
@@ -232,6 +232,7 @@ export function craft(p, rid) {
   if (giveInto(sim, r.out[0], r.out[1]) > 0) return { ok: false, msg: '倉庫に空きがない', code: 'full' };
   p.stash.items = sim.items;
   p.credits -= r.fee || 0;
+  dexNote(p, [p.stash]);
   return { ok: true, code: 'ok', msg: def(r.out[0]).name + ' ×' + r.out[1] + ' を作った' };
 }
 

@@ -94,7 +94,7 @@ E2E は Playwright が必要です（ESM からは `createRequire(import.meta.ur
 - `AGENTS.md`：開発ルール（Codex・Claude 共通。Codex は作業の最初に自動で読む）
 - `docs/HANDOFF.md`：現状、既知の課題、作業の引き継ぎ（開発体制、Codex / Gemini / Suno 向けのタスクと依頼文）
 - `docs/SPEC.md`：仕様と API 契約
-- `docs/SYSTEMS.md`：BETA 0.8 の仕組み（体、銃の部品、投てき物、鍵、商人、治療、保険、図鑑）
+- `docs/SYSTEMS.md`：BETA 0.8 の仕組み（体、銃の部品、投げ物、鍵、商人、治療、保険、図鑑）
 - `docs/CATALOG.md`：アイテムの書き方と絵の描き方
 - `docs/SOUNDS.md`：効果音の一覧、出どころ、足し方
 - `docs/QA-alpha02.md`：alpha 0.2 の QA レポート（alpha 0.3 で全件修正済み）

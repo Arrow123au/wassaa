@@ -1243,8 +1243,8 @@ class Session {
       root.style.setProperty('--tile', tile + 'px');
       root.style.setProperty('--ccols', String(carriedCols));
       for (const v of this.views) v.invalidate();
-      const small = this.mode === 'raid' && layout === 'land' && cell < 43;
-      for (const k of SLOTS) this.slots[k].lab.textContent = (small && SLOT_TINY[k]) || SLOT_SHORT[k] || SLOT_NAMES[k] || k;
+      const small = this.mode === 'raid' && layout === 'land' && cell < 43, tiny = small || (this.mode === 'raid' && layout === 'land' && tile < 56);
+      for (const k of SLOTS) this.slots[k].lab.textContent = (tiny && SLOT_TINY[k]) || SLOT_SHORT[k] || SLOT_NAMES[k] || k;
       this.carried.pouch.lab.textContent = small ? 'ポーチ' : SLOT_NAMES.pouch;
     }
     this.scrollers = this.computeScrollers();

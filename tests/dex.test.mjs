@@ -11,10 +11,10 @@ import { TRADERS } from '../js/data/traders.js';
 import { dexAdd, dexCode, dexCount, dexNote, handIn, inDex, mendDex, perksOf, rollRumor, setPerk, setState, setsWanting } from '../js/game/dex.js';
 import { countItem, makeGrid } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
-import { applyRaidResult, beginRaid, buy, claimFreeKit, giveItems, migrate, newProfile, sellPrice, shopOffers, taskDef } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, buy, claimFreeKit, giveItems, migrate, newProfile, quickResupply, sellPrice, shopOffers, taskDef } from '../js/game/profile.js';
 import { barter, barterOf } from '../js/game/shop.js';
 import { collectReturns } from '../js/game/care.js';
-import { collectAll, ensureHideout } from '../js/game/hideout.js';
+import { collectAll, craft, ensureHideout, RECIPES } from '../js/game/hideout.js';
 import { TRADER_IDS } from '../js/data/traders.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -46,7 +46,15 @@ test('whatever comes into the stash between two raids is in the 図鑑 at once, 
   for (const t of TRADER_IDS) for (const o of shopOffers(p, t)) if (!o.locked && ITEMS[o.id].type === 'weapon' && guns < 4 && buy(p, o, 1, t).ok) { guns++; whole(p, 'bought ' + o.id); p.stash.items = []; }
   for (const t of TRADER_IDS) for (const o of barterOf(p, t)) if (swaps < 12 && !o.locked) { p.stash.items = []; for (const [id, n] of o.row.give) giveItems(p.stash, id, n); dexNote(p, [p.stash]); if (barter(p, o.row.id).ok) { swaps++; whole(p, 'swapped for ' + o.row.get[0]); } }
   assert.ok(guns > 0 && swaps > 5, guns + ' guns, ' + swaps + ' swaps');
-  p.stash.items = []; ensureHideout(p).tray = [newItem('g_compass')]; assert.ok(collectAll(p).ok); whole(p, 'made in the hideout');
+  p.stash.items = []; ensureHideout(p).tray = [newItem('g_compass')]; assert.ok(collectAll(p).ok); whole(p, 'found in the net');
+  for (const r of RECIPES) {
+    const m = someone(); m.level = 20; m.credits = 1e8; m.stash.items = []; ensureHideout(m).bench = 3;
+    for (const [id, n] of r.in) giveItems(m.stash, id, n);
+    m.dex = ''; assert.ok(craft(m, r.id).ok, r.id); assert.ok(inDex(m, r.out[0]), 'made: ' + r.out[0]);
+  }
+  const g = someone(); g.credits = 1e6; g.loadout.primary = newItem('ar_kestrel'); g.dex = '';
+  assert.ok(quickResupply(g, true).bought > 0 && g.dex === '', 'a look at the price is no purchase');
+  assert.ok(quickResupply(g).bought > 0); assert.ok(inDex(g, 'a556_fmj')); whole(g, '補充');
   p.returns = [{ round: 0, items: [newItem('vest_soft', { d: 3 })] }]; assert.ok(collectReturns(p).ok); whole(p, 'came back');
   const q = someone(); q.credits = 0; q.dex = ''; q.stash.items = []; q.loadout.pockets.items = []; for (const k of ['primary', 'secondary', 'backpack']) q.loadout[k] = null;
   assert.ok(claimFreeKit(q).ok); whole(q, 'issued');

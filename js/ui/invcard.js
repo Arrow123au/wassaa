@@ -106,7 +106,7 @@ function socketsEl(it) {
   return box;
 }
 
-/** Names of guns something is good for: 「ケストレル AR、ハウンド P9」 */
+/** Names of guns something is good for: 「ケストレル AR、ハウンド E9」 */
 const gunNames = (l) => { const n = [...new Set(l.map((g) => def(g).name))]; return n.slice(0, 2).join('、') + (n.length > 2 ? ' ほか' + (n.length - 2) + '丁' : ''); };
 
 /**

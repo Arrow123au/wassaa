@@ -3,3 +3,4 @@ node_modules/
 *.log
 fogline-src.zip
 .claude/
+__pycache__/

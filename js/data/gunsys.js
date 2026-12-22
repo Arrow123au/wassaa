@@ -19,8 +19,8 @@ export const CALIBERS = {
   '762':  { name: '7.62mm',    thread: 'L', v: 1640, stack: 40, fmj: 'a762_fmj',  form: 'ammo_rifle' },
   '86':   { name: '8.6mm',     thread: 'X', v: 1820, stack: 20, fmj: 'a86_fmj',   form: 'ammo_rifle' },
   '127':  { name: '12.7mm',    thread: 'X', v: 1860, stack: 10, fmj: 'a127_fmj',  form: 'ammo_rifle' },
-  '12g':  { name: '12ゲージ',  thread: 'G', v: 1000, stack: 24, fmj: 'a12_buck',  form: 'ammo_shell' },
-  '20g':  { name: '20ゲージ',  thread: 'G', v: 1000, stack: 30, fmj: 'a20_buck',  form: 'ammo_shell' },
+  '12g':  { name: '12ga',      thread: 'G', v: 1000, stack: 24, fmj: 'a12_buck',  form: 'ammo_shell' },
+  '20g':  { name: '20ga',      thread: 'G', v: 1000, stack: 30, fmj: 'a20_buck',  form: 'ammo_shell' },
 };
 
 /**

@@ -37,6 +37,7 @@ export async function fill() {
     if (name.startsWith('tip')) {   // the four cards of the first raid; the last one also with a countdown
       H.begin(r); for (let i = 0; i < 56 + 71 * (+name[3] - 1); i++) H.update(r, 0.1);
       r.interactTarget = { type: 'container', obj: c, label };
+      if (name === 'tip4 lock') { r.unlocking = { c, ...way, t: way.need * 0.4, from: 0 }; r.interactTarget = { type: 'container', obj: c, label }; }
       if (name === 'tip4 exit') r.extracting = { ex: [...r.extracts].sort((x, y) => y.name.length - x.name.length)[0], t: 3, last: 7 };
     }
     if (name === 'jam') { p.jams.add(p.activeWeapon()); r.interactTarget = { type: 'container', obj: c, label }; H.toast('薬の反動：狙い、息、探す速さが落ちる', 'warn'); }
@@ -137,7 +138,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
       const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: touch ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god', { first });
       const sizes = (touch ? SIZES.concat([[1280, 800]]) : [[1280, 800]]).filter(([w, h]) => !only || only === w + 'x' + h);
-      const r = await sweep(page, { touch, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit'] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (touch ? '' : '-desk') + '.png' })) });
+      const r = await sweep(page, { touch, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock'] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (touch ? '' : '-desk') + '.png' })) });
       n += r.n; bad = bad.concat(r.bad); await page.close();
     }
   } finally { await browser.close(); server.kill(); }

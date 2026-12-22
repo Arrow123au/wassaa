@@ -35,7 +35,7 @@ export default [
     stk_c_leather | 革巻き頬当て銃床     | 革巻き   | pb_stk_wood.3 #7d4c2e | 2300 | 2 | 頬の当たる所に革を編み上げてある。前の持ち主の頬の形がもう付いている。 | acc=+6 stl=+4 han=-3 2x1 kg=0.95
     stk_c_poly    | 樹脂の全長銃床       | 全長     | pb_stk_chas.3 #6d7a5c #4d5848 | 3100 | 2 | 塩にも雨にも狂わない海辺向けの銃床。頬当ては帯で締めて高さを決める。 | acc=+7 rel=+4 han=-4 kg=1.05
     stk_c_lamin   | 積層材の親指穴銃床   | 親指穴   | pb_stk_chas.2 #a6713f #4f6a5c | 8400 | 3 | 色違いの薄板を五十枚重ねて削ったもの。穴に親指を通すと手首が自然に決まる。 | acc=+11 rec=-9 han=-6 kg=1.2
-    stk_c_inlay   | 真鍮象眼の鶴銃床     | 鶴       | pb_stk_chas.0 #5a3324 #c79a4a *crane | 9800 | 3 | 網元の家に掛かっていた一挺から外した銃床。鶴の象眼は指で触れると少し温かい。 | rec=-12 stl=+8 han=-4 kg=1.15
+    stk_c_inlay   | 真鍮象眼の鶴銃床     | 鶴       | pb_stk_chas.0 #5a3324 #c79a4a *crane | 9800 | 3 | 網元の家に掛かっていた一丁から外した銃床。鶴の象眼は指で触れると少し温かい。 | rec=-12 stl=+8 han=-4 kg=1.15
     stk_c_brake   | 折り曲げ式の機関床   | 機関床   | pb_stk_prec.2 #7e8a7a #30383a | 10500 | 3 | 狙撃銃を半分にたためる金属床。鞄に入る長さになるので検問で重宝された。 | han=+13 acc=+5 rec=-4 2x1 kg=0.98 stl=-5
     stk_c_alloy   | 軽合金の一体銃座     | 一体銃座 | pb_stk_chas.1 #a4936c #343a3a | 24500 | 4 | 銃身がどこにも触れないよう、機関部をねじ二本で抱える。整備士の自信作。 | acc=+18 rec=-12 stl=+8 han=-10 kg=1.5
     stk_c_tower   | 灯台守の長距離銃座   | 灯台守   | pb_stk_chas.1 #5b7382 #6b4a34 *tower | 58000 | 5 | 沖の灯台から一発も外さなかった男の銃座。頬当ての革だけが擦り切れている。 | acc=+26 stl=+18 rec=-15 han=-12 kg=1.6
@@ -72,7 +72,7 @@ export default [
     grp_h_walnut  | 胡桃材の握り板       | 胡桃板   | pb_grp_panel.1 #8a5833 #b8923e | 700 | 1 | 家具職人が端材で作っていた一組。菱形の真鍮がそっと手のひらに触れる。 | rec=-3 stl=+3 han=-1 kg=0.07
     grp_h_alloy   | 軽合金の細身板       | 細身板   | pb_grp_panel.0 #93a0a6 #343a3a | 1700 | 2 | 薄く削って握りを一回り細くする板。小さな手の客によく出る。 | han=+7 rec=+2 kg=0.05
     grp_h_hex     | 六角目のゴムカバー   | 六角目   | pb_grp_sleeve.1 #6b7560 | 1500 | 2 | ぬれた手でも滑らない六角の凹凸。漁協の売店で包丁用に売っていた柄がもと。 | rec=-6 stl=+3 han=-2
-    grp_h_round   | 丸尻の一体握り       | 丸尻     | pb_grp_mono.0 #8a4f2e | 1600 | 2 | 回転式に似合う丸い木の握り。上着の裏地に引っかからない形をしている。 | han=+8 stl=-2 kg=0.1
+    grp_h_round   | 丸底の一体握り       | 丸底     | pb_grp_mono.0 #8a4f2e | 1600 | 2 | 回転式に似合う丸い木の握り。上着の裏地に引っかからない形をしている。 | han=+8 stl=-2 kg=0.1
     grp_h_glass   | 積層ガラスの波目板   | 波目     | pb_grp_panel.3 #41697f #b9b7a4 | 2800 | 2 | ガラス布を樹脂で固め、斜めに削って地層を出した板。海水につけても膨らまない。 | rec=-7 stl=+4 kg=0.06 han=-2
     grp_h_flare   | 裾広がりの握り筒     | 裾広がり | pb_grp_sleeve.3 #59646a #9a7a3c | 4400 | 3 | 底が漏斗のように開いていて、暗がりでも弾倉が迷わず入る。 | rld=+13 rec=-3 han=-3 kg=0.12
     grp_h_range   | 射的場の棚付き握り   | 棚付き   | pb_grp_mono.1 #a6713f | 7600 | 3 | 手首を載せる棚が付いた標的用。据わりはよいが、普通の革袋には収まらない。 | acc=+10 rec=-9 han=-8 kg=0.18
@@ -89,7 +89,7 @@ export default [
     grp_a_magnolia | 朴の木の斜め握り    | 朴の木   | pb_grp_angle.0 #b0935f #4d5557 | 720 | 1 | まな板職人の作った斜めの前握り。軽い木だが、ぬれると少し匂う。 | han=+4 rec=-2 acc=-1 kg=0.09
     grp_s_fin     | 背びれ形の指止め     | 背びれ   | pb_grp_stop.0 #59646a | 340 | 1 | 銃を引き付けるための小さな突起。手探りで握る場所がわかれば十分という者へ。 | han=+4 stl=-1 kg=0.04
     grp_p_issue   | 官給の小銃握把       | 官給     | pb_grp_pist.0 #5e6545 | 420 | 1 | 倉庫に箱ごと積まれていた純正の握把。取扱説明の小さな紙がまだ付いている。 | rec=-3 han=+2 kg=0.09
-    grp_b_light   | 組み立て二脚         | 組み立て | pb_grp_bipod.0 #7c8789 | 1300 | 1 | 三脚から足を一本もらってきたような軽い二脚。伏せれば当たる、立てば邪魔。 | stl=+8 acc=+3 han=-6 2x1 kg=0.32
+    grp_b_light   | 組み立て二脚         | 組み立て | pb_grp_bipod.0 #7c8789 | 1300 | 1 | 三脚から足を一本外したような軽い二脚。伏せれば当たる、立てば邪魔。 | stl=+8 acc=+3 han=-6 2x1 kg=0.32
     grp_w_rubber  | 溝ふさぎのゴム板     | ゴム板   | pb_grp_wrap.0 #69746c | 300 | 1 | 使わない溝を埋める二枚組のゴム。指の皮がむけなくなる、それだけで買う価値はある。 | stl=+3 kg=0.08
     grp_w_cord    | 組みひもの一巻き     | 組みひも | pb_grp_wrap.2 #8a5a3a #a4936c | 520 | 1 | 銃の前を巻いて滑りを止める組みひも。困ったときは四メートルの綱にもなる。 | rec=-3 stl=+3 han=-1 kg=0.06
     grp_v_waist   | くびれた縦握り       | くびれ   | pb_grp_vert.1 #8c7655 #4d4536 | 1700 | 2 | 真ん中のくびれに指が落ち着く。背の高い客より、手の小さな客に受ける。 | rec=-8 han=-3
@@ -163,7 +163,7 @@ export default [
     brl_kum_short | クマタカの猟師銃身   | 猟師     | pb_brl_rif.0 #6e5f4c #8c7655 | 2400 | 2 | やぶの中で振り回せる長さにそろえた銃身。褐色の仕上げは手製の薬液による。 | han=+8 mov=+4 rng=-5 kg=0.52
     brl_kum_flute | クマタカの溝彫り銃身 | 溝彫り   | pb_brl_rif.2 #7c888b #8c7655 | 7100 | 3 | 縦の溝が重さを削り、熱を逃がす。雨だれが溝を伝って落ちるのも悪くない。 | acc=+10 rng=+7 han=-4 kg=0.8
     @ slot=brl fits=vul 2x1 kg=0.85
-    brl_vul_block | ヴァルチャーの太銃身 | 太い     | pb_brl_rif.1 #59664f #7c8789 | 2700 | 2 | 七・六二ミリの熱に耐える厚肉の短銃身。床に落とすと床のほうが欠ける。 | stl=+8 rel=+4 han=-5 kg=1.05
+    brl_vul_block | ヴァルチャーの太銃身 | 太い     | pb_brl_rif.1 #59664f #7c8789 | 2700 | 2 | 7.62mm弾の熱に耐える厚肉の短銃身。床に落とすと床のほうが欠ける。 | stl=+8 rel=+4 han=-5 kg=1.05
     brl_vul_long  | ヴァルチャーの長溝銃身 | 長溝   | pb_brl_rif.2 #54687a #4d5557 | 8300 | 3 | 八百メートルの防波堤を端から端まで届かせるために作られた長い銃身。 | rng=+15 acc=+7 han=-8 3x1 kg=1.3
     brl_vul_shot  | ヴァルチャーの打ち目銃身 | 打ち目 | pb_brl_rif.5 #8d8672 #59646a | 19500 | 4 | 小さな丸いくぼみを打って震えを殺した銃身。黒崎の鍛造工は理屈を語らない。 | acc=+17 stl=+11 rng=+4 han=-6 kg=0.95
     @ slot=brl fits=yad 2x1 kg=0.7
@@ -239,7 +239,7 @@ export default [
   ...table('throw', `
     // ---- fragmentation
     @ kind=frag rad=4 fuse=3.2 thr=11 dmg=100 pen=22 kg=0.4
-    th_frag_tin   | 空き缶の手製弾       | 空き缶   | pb_th_frag.3 #9a8a5c #59664f | 850 | 1 | 桃缶に釘を巻き付けた手製品。導火線の長さは作った者の気分しだい。 | rad=3 fuse=4 thr=10 dmg=78 pen=12 kg=0.5
+    th_frag_tin   | 空き缶の手製弾       | 空き缶   | pb_th_frag.3 #9a8a5c #59664f | 850 | 1 | 桃の缶詰だったもの。いつ鳴るかは、作った者の気分しだい。 | rad=3 fuse=4 thr=10 dmg=78 pen=12 kg=0.5
     th_frag_egg   | 卵形の手榴弾         | 卵形     | pb_th_frag.0 #5e6545 #c79a4a *M | 1900 | 2 | 守備隊の標準品。黄色い帯が残っていれば、中身もたいてい生きている。 | dmg=102 pen=22
     th_frag_cast  | 鋳物の溝入り手榴弾   | 溝入り   | pb_th_frag.1 #59646a #9a4438 | 2600 | 2 | 溝に沿って割れる古い型。重いので遠くへは行かないが、近くではよく働く。 | rad=4.5 thr=9 dmg=112 pen=28 kg=0.65
     th_frag_stick | 柄付きの衝撃弾       | 柄付き   | pb_th_stick #6a7354 #9a6a3c *x | 4600 | 3 | 木の柄でよく飛ぶ。破片は少なく、狭い部屋の空気ごと殴りつける。 | rad=3.5 fuse=3.6 thr=15 dmg=128 pen=10 kg=0.6
@@ -260,14 +260,14 @@ export default [
 
     // ---- fire
     @ kind=fire rad=3 fuse=1.2 thr=10 dmg=12 dur=10 kg=0.6
-    th_fire_bottle | 火炎瓶              | 火炎瓶   | pb_th_fire.0 #5d7a56 | 900 | 1 | 酒瓶に布と燃料。割れなければただの落とし物で、風向きを読まない者から焦げる。 | dur=9
-    th_fire_can   | 燃料缶の投げ火       | 投げ火   | pb_th_fire.1 #a04a38 #343a3a | 2700 | 2 | 発炎筒を帯で縛り付けた小型の燃料缶。重くて飛ばないが、火の海は広い。 | rad=4 thr=7 dmg=13 dur=16 kg=1.1
+    th_fire_bottle | 火炎瓶              | 火炎瓶   | pb_th_fire.0 #5d7a56 | 900 | 1 | 割れなければただの落とし物。割れれば、風向きを読まない者から焦げる。 | dur=9
+    th_fire_can   | 燃料缶の投げ火       | 投げ火   | pb_th_fire.1 #a04a38 #343a3a | 2700 | 2 | 港の荷役場でいちばん嫌われる缶。重くて飛ばないが、火の海は広い。 | rad=4 thr=7 dmg=13 dur=16 kg=1.1
     th_fire_white | 白熱焼夷筒           | 焼夷筒   | pb_th_fire.2 #7a3a30 #e0c070 | 11500 | 4 | 船の鋼板を焼き切るための粉が入っている。水をかけても消えない。 | rad=2.5 dmg=30 pen=30 dur=14 fuse=2 kg=0.75
 
     // ---- decoys, irritants, light
     @ kind=decoy rad=8 fuse=2 thr=12 dur=12 kg=0.3
     th_decoy_cracker | 祭りの爆竹束      | 爆竹     | pb_th_decoy.1 #b4412f #d6a63a | 480 | 1 | 海開きの祭りの売れ残り。遠くで聞けば、撃ち合いとまず区別がつかない。 | dur=7 fuse=1.5 kg=0.12
-    th_decoy_clock | 目覚ましのおとり    | 目覚まし | pb_th_decoy.0 #5a7f86 #b8923e | 1800 | 2 | 拡声器につないだ目覚まし時計。鳴り出すまでの五秒で、反対側へ走る。 | fuse=5 thr=9 dur=18 kg=0.5
+    th_decoy_clock | 目覚ましのおとり    | おとり  | pb_th_decoy.0 #5a7f86 #b8923e | 1800 | 2 | 拡声器につないだ目覚まし時計。鳴り出すまでの五秒で、反対側へ走る。 | fuse=5 thr=9 dur=18 kg=0.5
     @ kind=gas rad=4 fuse=1.8 thr=11 dur=14 kg=0.35
     th_gas_pepper | 唐辛子玉             | 唐辛子玉 | pb_th_ball #b08a55 #9c3a2c | 3300 | 3 | 粉唐辛子を和紙で丸めた畑の獣よけ。命は取らないが、しばらく何も見えない。 | rad=3 dmg=2 fuse=1 dur=9 thr=13 kg=0.2
     th_gas_tear   | 催涙筒               | 催涙     | pb_th_can.2 #6d7a5c #c9a53e | 8400 | 4 | 港の騒ぎを追い散らすためにウォーデンが積んでいた筒。風下に立たないこと。 | dmg=3 rad=5 dur=20 kg=0.42

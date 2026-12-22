@@ -315,7 +315,7 @@ for (const l of [[21, 18, 'w'], [26, 20, 's'], [42, 9, 'e'], [55, 7, 'w'], [58, 
   [27, 61, 'w'], [36, 59, 'w'], [58, 62, 'e'], [43, 55, 'n'], [55, 55, 'n'], [70, 62, 'w'], [76, 55, 'n'], [84, 60, 'e']]) lamp(...l);
 
 const extracts = [
-  { id: 'slip', name: '南船台', rect: [3, 78, 4, 4], kind: 'always' },
+  { id: 'slip', name: '進水路', rect: [3, 78, 4, 4], kind: 'always' },
   { id: 'beacon', name: '防波堤灯台', rect: [52, 77, 5, 3], kind: 'chance', p: 0.5 },
   { id: 'freight_gate', name: '資材搬出門', rect: [47, 1, 4, 3], kind: 'paid', cost: 5000 },
   { id: 'crane_barge', name: '起重機船', rect: [99, 58, 4, 4], kind: 'switch', switchId: 'sw_flood', delay: 50 },

@@ -27,7 +27,7 @@
 | `ui.*`、`extract_*`、`survive`、`kia`、`mia` | 画面と結果 |
 | `amb.*` | 3マップと屋内と白潮のループ、遠くの単発音 |
 
-`bone`、`gas_hiss`、`eat`、`drink`、`lock_break`、`ui.repair` などには、まだ呼び出し側がない。新しい仕組みから `Audio.play(名前, { x, y })` で鳴らせる。
+どの音も `Audio.play(名前, { x, y })` で鳴らす。
 
 ## 音を足す・直す
 

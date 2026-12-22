@@ -255,7 +255,9 @@ test('what is kept between raids: shares of the parts, fractures, water and ener
 test('the first hit after a quiet time never finds the head, whoever fired it and whatever he aims at by then', () => {
   const r = mkRaid(), p = r.player, from = { mark: 1, x: 0, y: 0, faction: 'rival', kind: 'ai' }, n = { first: 0, later: 0 };
   let when = ''; const off = on('hit', (e) => { if (e.target === p && e.part === 'head') n[when]++; });
-  for (let i = 0; i < 1500; i++) for (when of ['first', 'later']) { p.hurtT = when === 'first' ? 9 : 2; p.takeHit(r, { dmg: 0.01, pen: 1, from, ang: 0, x: p.x, y: p.y }); }
+  const hit = (shot) => p.takeHit(r, { dmg: 0.01, pen: 1, from, shot, ang: 0, x: p.x, y: p.y });
+  // a fight: a shell of eight pellets, the next round of the burst, and a hit a second later
+  for (let i = 0; i < 1500; i++) { p.hurtT = 9; when = 'first'; for (let k = 0; k < 8; k++) hit(3 * i); r.t += 0.5; hit(3 * i + 1); r.t += 0.6; when = 'later'; hit(3 * i + 2); }
   if (typeof off === 'function') off();
   assert.equal(n.first, 0); assert.ok(n.later > 100, 'later hits do: ' + n.later);
 });
@@ -263,6 +265,7 @@ test('the first hit after a quiet time never finds the head, whoever fired it an
 test('in a raid: armour covers what it says, a hit reaches one part, death comes with its cause', () => {
   const r = mkRaid(), p = r.player, seen = {};
   on('hit', (e) => { if (e.target === p) seen[e.part] = (seen[e.part] || 0) + 1; });
+  p.hurtT = 1;   // in the middle of a fight: the first hits of one never find the head
   for (let i = 0; i < 400; i++) { p.takeHit(r, { dmg: 0.2, pen: 1, from: null, ang: 0, x: p.x, y: p.y }); }
   assert.deepEqual(Object.keys(seen).sort(), [...PARTS].sort(), 'every part is hit some time');
   assert.ok(seen.chest > seen.head * 2);
@@ -271,7 +274,7 @@ test('in a raid: armour covers what it says, a hit reaches one part, death comes
   assert.deepEqual(armour.cov, ['belly', 'neck', 'arms']);
   const lost = (vest) => {
     const q = mkRaid().player, raid = mkRaid();
-    q.inv.armor = vest ? newItem(vest) : null; q.syncFromInv();
+    q.inv.armor = vest ? newItem(vest) : null; q.syncFromInv(); q.hurtT = 1;
     let n = 0;
     for (let i = 0; i < 300; i++) { const h = q.hp; q.takeHit(raid, { dmg: 20, pen: 8, from: null, ang: 0, x: q.x, y: q.y }); n += h - q.hp; q.hp = q.maxHp; q.body.hp = { ...q.body.max }; q.body.light = {}; q.body.heavy = {}; if (q.inv.armor) q.inv.armor.d = def(q.inv.armor).dur; q.dead = false; }
     return n;

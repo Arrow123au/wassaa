@@ -103,7 +103,7 @@ export default {
     {"id":"mole","name":"艤装岸壁","rect":[66,51,39,31],"tier":2},
   ],
   extracts: [
-    {"id":"slip","name":"南船台","rect":[3,78,4,4],"kind":"always"},
+    {"id":"slip","name":"進水路","rect":[3,78,4,4],"kind":"always"},
     {"id":"beacon","name":"防波堤灯台","rect":[52,77,5,3],"kind":"chance","p":0.5},
     {"id":"freight_gate","name":"資材搬出門","rect":[47,1,4,3],"kind":"paid","cost":5000},
     {"id":"crane_barge","name":"起重機船","rect":[99,58,4,4],"kind":"switch","switchId":"sw_flood","delay":50},

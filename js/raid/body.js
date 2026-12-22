@@ -30,7 +30,8 @@ export const WOUND = {
   rest: 0.08, restFrom: 65,                        // slow recovery while both are above restFrom and nothing bleeds
 };
 
-const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '荷重', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', fog: '霧への備え', search: '手際', quiet: '足音', thirst: '渇き', hunger: '空腹' };
+/** What a drug or a meal changes, worded so that plus is good and minus is bad. */
+const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '持てる重さ', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', fog: '霧への備え', search: '手際', quiet: '忍び足', thirst: '水もち', hunger: '腹もち' };
 export { FX_NAMES };
 
 /**

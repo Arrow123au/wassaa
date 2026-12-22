@@ -5,7 +5,7 @@ export default [
   ...table('part', `
     // ---- silencers, pistol calibers ----
     @ slot=mz fits=S sup=1 2x1
-    mz_s_oilcan   | 油缶の消音器         | 油缶   | pa_sil.5 #b4593c #e0c98a *drop | 650   | 1 | ミシン油の缶に鋼たわしを詰めたもの。数十発で中身が焦げてくる。         | noi=-35 acc=-6 han=-7 rel=-4 kg=0.35
+    mz_s_oilcan   | 油缶の消音器         | 油缶   | pa_sil.5 #b4593c #e0c98a *drop | 650   | 1 | ミシン油の銘が残る使い捨て。数十発もすれば、もとの音に戻ってくる。 | noi=-35 acc=-6 han=-7 rel=-4 kg=0.35
     mz_s_burlap   | 麻布巻きの消音筒     | 麻巻き | pa_sil.4 #a89468 #6a4631       | 1100  | 1 | 熱で握れなくなる筒に、土のうの麻布を巻いてある。濡らすとよく冷える。     | noi=-38 han=-7 rng=-3 kg=0.42
     mz_s_asanagi  | 消音器「朝凪」       | 朝凪   | pa_sil #5a7078 #a9b4ae         | 3200  | 2 | 霧浜の旋盤屋が封鎖前から削ってきた定番。拳銃を持つ客はまずこれを買う。   | noi=-45 han=-5 kg=0.28
     mz_s_yunagi   | 消音器「夕凪」       | 夕凪   | pa_sil.1 #8a7355 #6e5a42       | 7800  | 3 | 根元の太い膨張室が最初のガスを受け止める。朝凪より低く、短く鳴る。       | noi=-52 acc=3 han=-5 kg=0.33
@@ -21,7 +21,7 @@ export default [
     mz_m_mutekidome | チタン消音器「霧笛止め」 | 霧笛止 | pa_sil.1 #a7a49a #6f8f96 *moon | 46000 | 5 | 溶接の虹色が残るチタン削り出し。隣の部屋にいても、銃声とは気づかない。 | noi=-66 acc=8 rec=-6 han=-3 kg=0.34
     // ---- silencers, full rifle calibers ----
     @ slot=mz fits=L sup=1 2x1
-    mz_l_drain    | 排水管の消音器       | 排水管 | pa_sil #8f938a #b0713c         | 1800  | 1 | 塩ビ管では一発で割れたので、鋳鉄の排水管になった。持つ手がだるい。       | noi=-35 acc=-6 han=-9 kg=0.95
+    mz_l_drain    | 排水管の消音器       | 排水管 | pa_sil #8f938a #b0713c         | 1800  | 1 | もとは排水管だった鋳鉄の筒。静かにはなるが、持つ手がだるい。 | noi=-35 acc=-6 han=-9 kg=0.95
     mz_l_shoha2   | 消波二型消音器       | 消波二 | pa_sil.2 #5d6a4e #b4682a       | 4500  | 2 | 一型を太らせて放熱ひだを切ったもの。7.62mmの熱でも曲がらない。         | noi=-44 stl=4 han=-8 kg=0.72
     mz_l_shroud   | 防熱布の大型消音器   | 防熱布 | pa_sil.4 #5f7160 #3a3f3c       | 10500 | 3 | 溶接工の耐火布で包んである。火傷も、筒の上に立つ陽炎も防いでくれる。     | noi=-51 acc=3 stl=5 han=-9 kg=0.8
     mz_l_okitei   | 長筒消音器「沖堤」   | 沖堤   | pa_sil.3 #7b8a8e #c65a3a       | 25000 | 4 | 三節をつないだ長い角筒。取り回しは悪いが、撃った方角が相手に伝わらない。 | 3x1 noi=-62 acc=6 rec=-6 han=-11 kg=0.95
@@ -153,7 +153,7 @@ export default [
     st_sc_tobi    | 可変スコープ「鳶」   | 鳶     | pa_scope.1 #8c7446 #434b4d     | 23500 | 4 | 輪を描く鳶のように、広く見てから一点へ寄る。つまみは手袋でも回る。       | zoom=1.8 acc=18 mov=5 stl=5 han=-5 kg=0.5
     st_sc_yagura  | スコープ「物見櫓」   | 物見櫓 | pa_scope.2 #6b5a4a #b0b6b0     | 24500 | 4 | 給水塔から港の端までを見張った銃のもの。横風の目盛りまで刻んである。     | 3x1 zoom=2 acc=20 rng=10 han=-12 mov=-8 kg=0.95
     st_sc_sokkyo  | 測距スコープ         | 測距   | pa_scope.5 #4a5356 #6b7450     | 26000 | 4 | 上の箱が距離を測り、窓に数字を出す。計算の苦手な狙撃手ほど手放さない。   | zoom=1.9 acc=22 rng=8 han=-11 kg=0.9
-    st_sc_misaki  | スコープ「岬」       | 岬     | pa_scope.3 #35505c #c9a14a *tower | 62000 | 5 | 灯台の硝子を磨いた工房の最高級品。霧の向こうの人影に、まつ毛まで見える。 | 3x1 zoom=2.1 acc=28 rng=14 han=-9 mov=-5 kg=0.8
+    st_sc_misaki  | スコープ「岬」       | 岬     | pa_scope.3 #35505c #c9a14a *tower | 62000 | 5 | 灯台の硝子を磨いた工房の最高級品。霧の向こうの人影の、まつ毛まで見える。 | 3x1 zoom=2.1 acc=28 rng=14 han=-9 mov=-5 kg=0.8
     // ==== light amplifying and thermal ====
     @ slot=st fits=long 2x1
     st_nt_yomawari | 増光スコープ「夜回り」 | 夜回り | pa_night                      | 10800 | 3 | 星明かりを何千倍にもして緑の像を結ぶ。電池箱が唸るので、耳元が落ち着かない。 | zoom=1.6 acc=13 mov=4 han=-9 kg=1
@@ -205,7 +205,7 @@ export default [
     mag_mul_tanso | ミュール用の炭素延長筒 | 10発 | pa_tube.2 #4a5054 #c4702f      | 14500 | 4 | 釣り竿職人が巻いた炭素繊維の長筒。十発入って、鋼の八発筒より軽い。       | 3x1 mag=10 rld=5 han=-3 kg=0.35
     @ slot=mag fits=cor kg=0.35
     mag_cor_tube  | ウミウ用の延長筒     | 9発    | pa_tube #4f6a78 #b9b2a0        | 2400  | 2 | 艤装工が船のパイプから切り出した継ぎ筒。ねじ山は船用の規格のままだ。     | 2x1 mag=9 rel=3 han=-5
-    mag_cor_hako  | ウミウ用の箱弾倉     | 10発   | pa_magsg #5f6f79 #a6402f       | 4600  | 3 | 筒をやめて箱にする改造部品。側面の窓から、赤い薬莢が覗く。               | 1x2 mag=10 rld=14 han=-7 kg=0.45
+    mag_cor_hako  | ウミウ用の箱弾倉     | 10発   | pa_magsg #5f6f79 #a6402f       | 4600  | 3 | 筒をやめて箱にする改造部品。側面の窓から、赤い薬きょうが覗く。 | 1x2 mag=10 rld=14 han=-7 kg=0.45
     mag_cor_loop  | ウミウ用の引き輪箱弾倉 | 早抜8  | pa_magsg.2 #7a7456 #3f6f8a     | 7700  | 3 | 八発の短い箱に引き輪が付く。散弾銃の弾込めに泣いた客ほど笑顔になる。     | mag=8 rld=25 han=-3 rel=-2
     mag_cor_drum  | ウミウ用の大円盤弾倉 | 20発   | pa_drum.5 #4b5a5d #b5482f      | 23500 | 4 | 二十発の散弾が時計の数字のように並ぶ。持って走るには覚悟が要る。         | 2x2 mag=20 rld=-8 han=-20 rel=-6 rec=-5 kg=1.6
     // ==== magazines: rifles ====

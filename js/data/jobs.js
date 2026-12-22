@@ -54,8 +54,8 @@ export const TRADER_TASKS = [
     reward: { cr: 12000, xp: 1200, items: [['med_rollkit', 1], ['med_in_hm1', 1]] }, requires: ['na_shelf'], minLevel: 4,
   },
   {
-    id: 'na_book', name: '観測員のけい線', giver: 'nagi',
-    desc: '白潮の前に倒れた観測員がいた。手帳に、症状が書いてあるはず。',
+    id: 'na_book', name: '観測員の走り書き', giver: 'nagi',
+    desc: '白潮の前に倒れた観測員がいた。手帳に、何か書き残してあるはず。',
     goal: { type: 'handover', item: 'g_dc_notebook', n: 1 },
     reward: { cr: 27000, xp: 1900, items: [['med_doctorbag', 1]] }, requires: ['na_return'], minLevel: 6,
   },
@@ -129,8 +129,8 @@ export const TRADER_TASKS = [
     reward: { cr: 12000, xp: 900, items: [['key_port_19', 1]] }, requires: ['yu_names'], minLevel: 3,
   },
   {
-    id: 'yu_pages', name: '図鑑のまんなか', giver: 'yura',
-    desc: '四百五十。半分には足りないけど、ここまで来た人は少ないよ。',
+    id: 'yu_pages', name: '図鑑の四分の一', giver: 'yura',
+    desc: '四百五十。やっと四分の一だけど、ここまで来た人は少ないよ。',
     goal: { type: 'dex', n: 450 },
     reward: { cr: 34000, xp: 2600, items: [['key_refinery_17', 1], ['key_shipyard_16', 1]] }, requires: ['yu_names'], minLevel: 6,
   },
@@ -149,7 +149,7 @@ export const TRADER_TASKS = [
   // ---- ミナト: for an old hand
   {
     id: 'mi_night', name: '今夜の目玉', giver: 'minato',
-    desc: '黒崎の奥には、まだ誰も手を付けてねえ棚がある。一晩で十五万。やれるか。',
+    desc: '黒崎の奥には、まだ誰も手を付けてない棚がある。一晩で十五万。やれるか。',
     goal: { type: 'loot_value', map: 'shipyard', n: 150000 },
     reward: { cr: 60000, xp: 4200, items: [['bp_alloyframe', 1]] }, requires: ['keel_breaker'], minLevel: 9,
   },
@@ -161,7 +161,7 @@ export const TRADER_TASKS = [
   },
   {
     id: 'mi_steps', name: '霧に慣れた足', giver: 'minato',
-    desc: '七回続けて帰ってきた奴を、俺は一人しか知らねえ。二人目になってみせろ。',
+    desc: '七回続けて帰ってきた奴を、俺は一人しか知らない。二人目になってみせろ。',
     goal: { type: 'streak', n: 7 },
     reward: { cr: 150000, xp: 9000, items: [['bp_overwinter', 1]] }, requires: ['mi_night'], minLevel: 12,
   },

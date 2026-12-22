@@ -14,22 +14,22 @@ export const perkText = (perk) => Object.entries(perk || {}).map(([k, v]) => (PE
 
 export const SETS = [
   // ---- ユラ
-  { id: 'letters', name: '届かなかった手紙', by: 'yura', desc: '封鎖の夜から、行き先のない手紙ばかり集まるの。せめて一か所に。',
+  { id: 'letters', name: '届かなかった手紙', by: 'yura', desc: '封鎖の夜から、行き先のない手紙や写真ばかり集まるの。せめて一か所に。',
     items: ['g_dc_unsent', 'g_dc_bundle', 'g_dc_bottle', 'g_dc_sealed', 'g_dc_torn', 'g_dc_station'], reward: { cr: 16000, items: [['key_port_26', 1]], trust: 6000, perk: { rumor: 6 } } },
   { id: 'souvenir', name: '三港めぐり', by: 'yura', desc: '三つの港がまだ観光地だったころの、おみやげ。すべて並べてみたい。',
     items: ['g_sv_globe', 'g_sv_flare', 'g_sv_kurosaki', 'g_sv_shiomi', 'g_sv_pennant', 'g_sv_crane', 'g_sv_postcard'], reward: { cr: 9000, items: [['food_bento', 2]], trust: 4000, perk: { xp: 3 } } },
   { id: 'games', name: '畳の上の勝負', by: 'yura', desc: 'うちの二階で、昔は毎晩だれかが負けてたんだって。',
     items: ['g_ty_hanafuda', 'g_ty_goban', 'g_ty_koma2', 'g_ty_dice', 'g_ty_bei', 'g_ty_koma'], reward: { cr: 15000, items: [['tool_lock_picks', 1]], trust: 6000, perk: { pry: 8 } } },
-  { id: 'stamps', name: '灯台の切手帳', by: 'yura', desc: '収集帳は見つけた。空いてる場所が四つ。気になって眠れないの。',
+  { id: 'stamps', name: '灯台の切手帳', by: 'yura', desc: '切手に収集帳、乗船券に日付印。六つそろうまで、気になって眠れないの。',
     items: ['g_co_ferry', 'g_co_beacon', 'g_co_block', 'g_co_album', 'g_co_ticket', 'g_of_dater'], reward: { cr: 22000, items: [['key_refinery_25', 1]], trust: 9000, perk: { sell: 1 } } },
-  { id: 'moon', name: '月と波の道具', by: 'yura', desc: '同じ工房の仕事。月があれば、どこかに波が隠れてる。',
+  { id: 'moon', name: '月と波の道具', by: 'yura', desc: '作り手はちがうのに、月があれば、どこかに波が隠れてる。',
     items: ['g_ar_suzuri', 'g_ar_natsume', 'g_ar_wavechar', 'g_ar_tsuba', 'g_ar_sake', 'g_jw_obidome'], reward: { cr: 86000, items: [['aux_reticle', 1]], trust: 30000, perk: { aim: 3 } } },
   // ---- ミナト
-  { id: 'watches', name: '止まらない時計', by: 'minato', desc: '霧の中じゃ電波時計は当てにならねえ。手で巻くやつを集めてくれ。',
+  { id: 'watches', name: '電気のいらない時計', by: 'minato', desc: '霧の中じゃ電波時計は当てにならない。電気のいらないやつを集めてくれ。',
     items: ['v_watch', 'g_jw_pocket', 'g_jw_nurse', 'g_jw_diver', 'g_hs_alarm', 'g_hs_sand', 'g_sp_stopwatch'], reward: { cr: 24000, items: [['bp_threeday', 1]], trust: 9000, perk: { ins: 5 } } },
-  { id: 'ledger', name: '三つの港の帳簿', by: 'minato', desc: '数字だけは嘘をつかねえ。港、製油所、造船所、三つ合わせて見てみたい。',
+  { id: 'ledger', name: '三つの港の帳簿', by: 'minato', desc: '数字だけは嘘をつかない。港、製油所、造船所、三つ合わせて見てみたい。',
     items: ['g_dc_arrival', 'v_manifest', 'g_dc_tank', 'g_dc_ration', 'g_dc_rise', 'g_dc_shift', 'g_dc_footage'], reward: { cr: 32000, items: [['rig_crane', 1]], trust: 12000, perk: { sell: 2 } } },
-  { id: 'bridge', name: '船橋の道具一式', by: 'minato', desc: '船はねえが、船橋なら組める。見通しの立つ道具をそろえてくれ。',
+  { id: 'bridge', name: '船橋の道具一式', by: 'minato', desc: '船はないが、船橋なら組める。見通しの立つ道具をそろえてくれ。',
     items: ['g_compass', 'g_sextant', 'g_charts', 'v_binoc', 'g_handcomp', 'g_siglamp', 'g_lantern'], reward: { cr: 92000, items: [['aux_spyglass', 1], ['bp_transport', 1]], trust: 32000, perk: { sight: 4 } } },
   // ---- ナギ
   { id: 'kitchen', name: '岸壁食堂の朝', by: 'nagi', desc: '薬より先に、温かい汁もの。食堂をもう一度開けたいの。',
@@ -66,7 +66,7 @@ export const SETS = [
   { id: 'orders', name: '封鎖の決まるまで', by: 'yoichi', desc: 'だれが、いつ、決めたのか。紙の順番に並べりゃ分かる。',
     items: ['g_dc_secret', 'g_dc_order', 'v_docs', 'g_dc_wall', 'g_dc_magtape', 'g_of_hotline', 'g_of_seal'], reward: { cr: 105000, items: [['ar_owashi', 1]], trust: 40000, perk: { xp: 5 } } },
   // ---- 幻
-  { id: 'ship13', name: '第十三番船の遺品', by: 'minato', desc: '名簿にない船の、名簿にない荷だ。そろったら、もう何も聞かねえ。',
+  { id: 'ship13', name: '第十三番船の遺品', by: 'minato', desc: '名簿にない船の、名簿にない荷だ。そろったら、もう何も聞かない。',
     items: ['x_bell', 'x_chrono', 'x_compass', 'x_shipbottle', 'x_gougai'], reward: { cr: 900000, items: [['bp_whaleback', 1]], trust: 200000, perk: { carry: 4, ins: 10 } } },
   { id: 'whitetide', name: '白潮を照らすもの', by: 'yura', desc: 'どれも、ひとつの夜を指してる。そろえた人には、本当のことを話すね。',
     items: ['x_fresnel', 'x_core', 'x_pearl', 'x_plate', 'x_amber'], reward: { cr: 2200000, items: [['aux_quad', 1]], trust: 300000, perk: { sight: 8, fog: 15 } } },

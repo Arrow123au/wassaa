@@ -15,7 +15,7 @@ const BOSS_AVA = 0.35;                   // of the damage other enemies do to a 
 const STRIDE = { sneak: 44, walk: 56, sprint: 70 };
 /** How fast a material wears when it is hit (× the damage it takes). */
 const MAT_WEAR = { aramid: 1, poly: 0.9, steel: 0.62, alu: 0.95, ceramic: 1.35, titan: 0.72, comp: 0.82 };
-const FIRST_HIT = 8;                      // s without a hit after which the next one never finds the player's head (a fight is over, see FIGHT_GAP in ai.js)
+const FIRST_HIT = 8, WARNING = 0.9;                      // s without a hit after which the next one never finds the player's head (a fight is over, see FIGHT_GAP in ai.js), nor does any other for WARNING s
 const FACE = 0.22, NECK = 0.25;          // of the hits to the head: into the open face of a helmet, to the neck
 const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 let _nextId = 1, _shot = 0;
@@ -68,7 +68,7 @@ export class Actor {
     this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
     this.dead = false; this.deathT = 0; this.loot = null;
     this.seenByPlayer = false;
-    this.hurtT = 99; this.lastAttacker = null; this.bledBy = null; this.byRunner = 0; this.alert = 0; this.brain = null;
+    this.hurtT = 99; this.warnT = -99; this.lastAttacker = null; this.bledBy = null; this.byRunner = 0; this.alert = 0; this.brain = null;
     this.stepAcc = 0;
     this.speedMul = 1;      // AI may lower
     this.accMul = 1;        // spread multiplier (AI skill)
@@ -492,9 +492,10 @@ export class Actor {
   /** A hit on the player: a part of the body takes it, with all that follows (body.js). */
   takeBodyHit(raid, h) {
     const rng = raid.rng, b = this.body;
-    // the first hit after a quiet time never finds the head, whoever it was meant for: h.from.mark is of now, not of the shot, and a
-    // shooter who has turned to somebody else meanwhile aims well again (ai.js sets it to -1 for the first hits of a fight)
-    const part = h.part || rollPart(rng, this.lastPart, h.shot, this.hurtT > FIRST_HIT ? -1 : h.from?.mark);
+    // the first hit after a quiet time never finds the head, nor do the other pellets of that shell or the next rounds of the burst, whoever
+    // they were meant for: h.from.mark is of now and of the one he aims at (ai.js sets it to -1 only for shooters after the player himself)
+    if (this.hurtT > FIRST_HIT) this.warnT = raid.t;
+    const part = h.part || rollPart(rng, this.lastPart, h.shot, raid.t - this.warnT < WARNING ? -1 : h.from?.mark);
     this.lastPart = { part, shot: h.shot };
     const cover = this.coverOf(rng, part), armored = !!cover;
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;

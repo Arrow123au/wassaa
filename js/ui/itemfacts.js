@@ -58,7 +58,7 @@ const senses = (d) => ['hear', 'sight', 'fog', 'flash', 'aim'].filter((k) => d[k
   .concat(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
 /** 「第二倉庫 三番棚」: where the lock of a key is. */
 export function lockPlace(lock) {
-  if (lock === 'any') return 'どの施錠箱でも';
+  if (lock === 'any') return 'どの錠でも';
   const l = LOCK_BY_ID[lock];
   return l ? (MAPS[l.map] ? MAPS[l.map].name : '') : '保管庫の扉';
 }

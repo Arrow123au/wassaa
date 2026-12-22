@@ -378,7 +378,7 @@ export function claimFreeKit(p) {
   }
   p.flags.freeKitAt = (p.stats && p.stats.raids) || 0;
   noteOwned(p);
-  return { ok: true, msg: '支給品を受け取った（ハウンド P9・9mm弾・包帯）' };
+  return { ok: true, msg: '支給品を受け取った（ハウンド E9・9mm弾・包帯）' };
 }
 
 /** Offers whose minLevel lies in (before, after]: what a level-up unlocked at the broker. */
@@ -713,7 +713,9 @@ export function deployNotes(p) {
   if (body.worst === 'bad') out.push(body.parts.some((q) => q.frac) ? '骨折したまま' : '重傷のまま');
   if (body.w < 35) out.push('喉が渇いている');
   if (body.e < 35) out.push('腹が減っている');
-  const home = ['armor', 'backpack'].filter((k) => !lo[k] && p.stash.items.some(({ it }) => def(it).type === k && !(it.d < (def(it).dur || 0) * 0.2)));   // not a vest in shreds
+  // not a vest in shreds, nor one that protects no better than the rig he wears (the better of the two takes the hits)
+  const rigTier = (lo.rig && def(lo.rig).tier) || 0;
+  const home = ['armor', 'backpack'].filter((k) => !lo[k] && p.stash.items.some(({ it }) => def(it).type === k && !(it.d < (def(it).dur || 0) * 0.2) && (k !== 'armor' || (def(it).tier || 0) > rigTier)));
   if (home.length) out.push(home.map((k) => SLOT_NAMES[k]).join('と') + 'が倉庫にある');
   if (packedLoot(p).some((e) => e.grid !== lo.pouch)) out.push('戦利品を持ったまま');
   return out;
@@ -898,6 +900,7 @@ export function quickResupply(p, dryRun = false) {
 
   r.ok = r.moved + r.bought > 0;
   r.needed = r.ok || !!blocked;
+  if (r.bought && !dryRun) noteOwned(p);
   if (r.ok) {
     const what = (blocked ? '一部' : [got.ammo && '弾薬', got.med && '医薬品'].filter(Boolean).join('・')) + 'を補充した';
     r.msg = (r.cost ? what + '（−' + fmt(r.cost) + ' CR）' : got.stash ? '倉庫から' + what : '手持ちの弾を込めた') +

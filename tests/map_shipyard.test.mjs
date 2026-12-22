@@ -58,7 +58,7 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
     ['steel', '鋼材置場', 1], ['gate', '資材搬入区', 1], ['foundry', '艤装工場', 2], ['cranes', 'クレーン軌道', 2], ['assembly', '船体組立棟', 3],
     ['drydock', '第一乾ドック', 2], ['slipway', '南船台', 1], ['paintshop', '塗装・溶接棟', 2], ['mole', '艤装岸壁', 2]]);
   assert.deepEqual(shipyard.extracts.map(({ rect, ...e }) => e), [
-    { id: 'slip', name: '南船台', kind: 'always' }, { id: 'beacon', name: '防波堤灯台', kind: 'chance', p: 0.5 },
+    { id: 'slip', name: '進水路', kind: 'always' }, { id: 'beacon', name: '防波堤灯台', kind: 'chance', p: 0.5 },
     { id: 'freight_gate', name: '資材搬出門', kind: 'paid', cost: 5000 },
     { id: 'crane_barge', name: '起重機船', kind: 'switch', switchId: 'sw_flood', delay: 50 }]);
 

@@ -28,7 +28,7 @@ export default [
     vest_stab     | 夜警の防刃ベスト     | 防刃       | ar_soft.2 #2f353a #566068| 5800 | 2 | 倉庫街の警備会社の制服。前のファスナーで素早く脱ぎ着できる。 | kg=2.7 dur=47 spd=-1
     vest_rivet    | 鋲打ちの前掛け       | 鋲前掛け   | ar_apron.1            | 6400 | 2 | 革に鉄片を五枚、鋲で留めた造船所の手仕事。座るときは気をつけろ。 | kg=4.4 dur=59 mat=steel cov=belly,legs spd=-3 map=shipyard
     vest_mud      | 泥道競技の胸甲       | 競技胸甲   | ar_shell.1 *bolt      | 6900 | 2 | 飛んでくる石を受けるための樹脂の殻。風が通るので夏でも着ていられる。 | 2x2 kg=2.2 dur=45 mat=poly spd=-1
-    vest_baleen   | 鯨ひげの胴着         | 鯨ひげ     | ar_band.3             | 8300 | 2 | しなる骨材を縦に並べて革紐で締める。捕鯨の町に残った古い仕立て。 | kg=2.5 dur=43 mat=poly cov=belly
+    vest_baleen   | 捕鯨町の胴着         | 捕鯨町     | ar_band.3             | 8300 | 2 | しなる骨材を縦に並べて革紐で締める。捕鯨の町に残った古い仕立て。 | kg=2.5 dur=43 mat=poly cov=belly
     vest_padded   | 綾縫いの防弾胴着     | 綾胴着     | ar_soft.5 #3f5a4c     | 6000 | 2 | 潮見の織り場が最後に納めた品。真ちゅうの留め具は手で磨かれている。 | kg=2.8 dur=49 cov=belly
     // tier 3: full soft armour, first plate carriers, steel by the hand of a smith
     @ 2x3 tier=3 kg=6 dur=65 spd=-4 mat=aramid
@@ -68,7 +68,7 @@ export default [
     vest_bomb     | 爆発物処理の防護服   | 処理服     | ar_suit.2 *EOD        | 52000 | 4 | 不発弾係の全身服。顎まで届く襟の中では、自分の息しか聞こえない。 | kg=15.4 dur=112 mat=aramid cov=belly,arms,legs,neck spd=-12
     vest_facet    | 面取りの複合甲       | 複合甲     | ar_shell.3 *bird      | 63000 | 4 | 弾を斜めに受け流す折り面。設計図の隅に、海鳥の印が押してあった。 | 2x3 kg=9.6 dur=98 cov=belly spd=-7
     vest_curve    | 一枚板の曲面甲       | 曲面甲     | ar_light.0 *drop      | 78000 | 5 | 継ぎ目のないチタンの殻。磁石の留め具ひとつで、片手で脱ぎ捨てられる。 | 2x3 kg=8.0 dur=92 mat=titan cov=belly spd=-6
-    vest_wrap     | 重ね合わせの着甲     | 着甲       | ar_light.1 *crane     | 58000 | 4 | 着物のように左前で合わせる複合板。体をひねっても脇腹が空かない。 | 2x3 kg=9.0 dur=88 cov=belly,neck spd=-6
+    vest_wrap     | 重ね合わせの着甲     | 着甲       | ar_light.1 *crane     | 58000 | 4 | 着物のように右前で合わせる複合板。体をひねっても脇腹が空かない。 | 2x3 kg=9.0 dur=88 cov=belly,neck spd=-6
     // tier 6
     @ 3x3 tier=6 kg=14 dur=115 spd=-10 mat=comp
     vest_abyss    | 重処理服「海溝」     | 海溝       | ar_suit.3 *wave       | 98000 | 5 | 機雷の信管を抜くための最も厚い服。着た者は歩くのではなく、沈む。 | kg=19.0 dur=140 mat=ceramic cov=belly,arms,legs,neck spd=-14
@@ -150,7 +150,7 @@ export default [
     @ 1x1 kg=0.3
     aux_earmuff   | 工場の耳当て         | 耳当て | ar_muff.0             | 1200 | 1 | 騒音だけを抑え、人の声は通す作り。銃声にすくまず引き金を引ける。 | kg=0.3 hear=-10 aim=4
     aux_hunter    | 猟師の集音耳当て     | 集音耳 | ar_muff.1             | 9800 | 3 | 大きな音を切り、小さな足音を持ち上げる。山の猟師が海辺に流した品。 | 2x2 kg=0.4 hear=20
-    aux_neckband  | 首掛けの受話器       | 首受話 | ar_muff.2 *bolt       | 3400 | 2 | 帽子と一緒に使える後ろ掛け。沖仲仕が合図を聞き分けていた。 | kg=0.25 hear=9
+    aux_neckband  | 首掛けの受話器       | 首受話 | ar_muff.2 *bolt       | 3400 | 2 | 帽子と一緒に使える後ろ掛け。荷役係が合図を聞き分けていた。 | kg=0.25 hear=9
     aux_commset   | 指揮車の大型受話器   | 大受話 | ar_muff.3             | 23000 | 4 | 厚い耳当てと伸びる空中線。床を踏む音の材質まで聞き分けられる。 | 2x2 kg=0.7 hear=32 sight=-4
     aux_boom      | 片耳の送受話器       | 片耳   | ar_muff.4             | 5200 | 2 | 起重機の運転台にあった片耳用。空いた耳で生の音も聞ける。 | kg=0.2 hear=12 aim=1
     aux_bone      | 骨伝導の通話具       | 骨伝導 | ar_muff.5             | 14500 | 3 | 頬骨を震わせて音を伝える。耳をふさがず、狙いも乱れない。 | kg=0.15 hear=16 aim=3
