@@ -13,19 +13,20 @@ import { modalOpen, ph, tx } from './dialog.js';
 import { InvUI } from './invui.js';
 import { factionName, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
-import {
-  svg, MINATO, itemImg, itemName, miniGrid, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
-  updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded, reducedMotion, reveal, resetHubState,
-} from './hubparts.js';
-import { HideoutPane, hideoutBadge } from './hideoutui.js';
+import { Panes, resetHubState } from './hubparts.js';
+import { svg, itemImg, itemName, miniGrid, post, safe, isTouch, reducedMotion, reveal } from './kitui.js';
+import { settingsHTML, bindSettings, flushSettingsSave, updateSettingsCloud } from './settingsui.js';
+import { claimableCount } from './jobsui.js';
+import { levelNotice } from './mapui.js';
+import { MINATO } from './faceui.js';
+import { hideoutBadge } from './hideoutui.js';
 import { signalResult, signalTitle } from './signals.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 
 const VERSION = 'ALPHA 0.7';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
-const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: 'ブローカー', tasks: '依頼', records: '記録', settings: '設定' };
-Panes.hideout = HideoutPane;
+const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: '取引', tasks: '依頼', records: '記録', settings: '設定' };
 const TAB_KEY = 'fogline.hubTab';
 const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'] };
 
@@ -40,7 +41,6 @@ const hdr = { lv: '', xp: '', cr: '', p: -1, badge: -1, hbadge: -1, title: '' };
 let resultToken = 0;
 const count = { list: [], t: 0, dur: 1.1 };
 let fogURL = null;
-let drewNoIcons = false;           // something was rendered before icons.js loaded
 
 function loadTab() {
   try { const t = localStorage.getItem(TAB_KEY); if (TAB_IDS.includes(t)) return t; } catch (e) { /* storage blocked */ }
@@ -146,7 +146,7 @@ function buildHub(root) {
   root.querySelector('.hub-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.hub-tab');
     if (!b) return;
-    if (b.dataset.tab !== curTab) App.sfx('ui_click');
+    if (b.dataset.tab !== curTab) App.sfx('ui.tab');
     setTab(b.dataset.tab);
   });
   hub.main.addEventListener('click', (e) => {
@@ -161,9 +161,12 @@ function buildHub(root) {
 const ctx = {
   rerender: () => renderPane(curTab),
   header: () => updateHeader(),
-  goTab: (id) => { App.sfx('ui_click'); setTab(id); },
+  /** Another tab; `o`: what to show there ({ trader, view, item … } of 取引, { task } of 依頼 …), see open() of the pane. */
+  goTab: (id, o) => { App.sfx('ui.tab'); openAt(id, o); setTab(id); },
 };
 
+/** The pane goes to its place itself: it does not start at the top then. */
+function openAt(id, o) { if (o && Panes[id] && Panes[id].open) { unseen.delete(id); safe(() => Panes[id].open(o)); } }
 function paneEl(id) { return hub && hub.panes.find((p) => p.dataset.pane === id); }
 
 function setTab(id) {
@@ -189,7 +192,6 @@ function renderPane(id) {
   if (!el || !G.profile) return;
   if (id === 'stash') { mountStash(el); return; }
   const P = Panes[id];
-  if (!iconsLoaded()) drewNoIcons = true;
   if (P) safe(() => P.render(el, ctx));
   updateHeader();
 }
@@ -238,10 +240,10 @@ function updateHeader() {
 
 function showHub(arg) {
   const want = typeof arg === 'string' ? arg : arg && typeof arg.tab === 'string' ? arg.tab : null;
-  if (want && TAB_IDS.includes(want)) curTab = want;
   unseen = new Set(TAB_IDS);   // a new visit: what changed since the last one (rewards, records) stands at the top
   hdr.title = '';
-  updateHeader();
+  updateHeader();              // another save: the panes forget theirs before one of them is told where to go
+  if (want && TAB_IDS.includes(want)) { curTab = want; if (typeof arg !== 'string') openAt(want, arg); }
   setTab(curTab);
   if (curTab === 'records' && arg?.recording) {
     const line = [...paneEl('records').querySelectorAll('.sg-entry.found')].find((el) => el.dataset.recording === arg.recording);
@@ -281,7 +283,6 @@ function renderResult(arg) {
   }
   const r = a.result, ap = a.applied || {};
   if (root._res !== a) { root._mnText = ''; root._mnBusy = false; }   // a new result: forget the last comment
-  if (!iconsLoaded()) drewNoIcons = true;
   const kind = r.state === 'extracted' ? 'ok' : r.state === 'dead' ? 'kia' : 'mia';
   const tide = r.killer === 'tide';
   const prot = kind !== 'ok' && !!ap.protected;      // first-raid protection gave the kit back
@@ -534,7 +535,7 @@ function onKey(e) {
   else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); goHome(); }
   else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
     const id = TAB_IDS[Number(e.key) - 1];
-    if (id && id !== curTab) { App.sfx('ui_click'); setTab(id); }
+    if (id && id !== curTab) { App.sfx('ui.tab'); setTab(id); }
   }
 }
 
@@ -591,13 +592,6 @@ export const Screens = {
     document.body.classList.toggle('touch', isTouch());
     window.addEventListener('keydown', onKey);
     updateCloud();
-    whenIcons((ok) => {
-      // a screen drawn before the icon module arrived shows text chips: redraw it once
-      if (!ok || !drewNoIcons) return;
-      drewNoIcons = false;
-      if (G.screen === 'hub' && hub && curTab !== 'stash') renderPane(curTab);
-      else if (G.screen === 'result' && R.result && R.result._res) safe(() => renderResult(R.result._res));
-    });
   },
 
   /** Called by main for every screen change ('title' | 'hub' | 'raid' | 'result'). */

@@ -888,8 +888,9 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   stays in place). 売る has the same button above its list.
 - **取引**: the three goods of 今回の特需 are buttons (`data-act="hot"`): one that is in the stash opens 売る at its row, one that is
   worn or packed in a bag leads to 倉庫.
-- **依頼**: finished jobs with a reward first, then the active ones. Locked jobs are folded by area and claimed ones at the end
+- **依頼** (js/ui/jobsui.js): finished jobs with a reward first, then the active ones (chips by place from seven on), locked jobs folded by trader, claimed ones at the end. A kind of goods is handed in through a sheet: `offerOf` puts what a collection, another job or a module wants last and leaves it unchosen; `handover(p, id, {itemId: n})` takes only what was chosen. For a single item the game asks only when the last spare piece is wanted elsewhere. `open({task})` leads to a job.
   (`details.tk-fold`, `data-act="fold"`).
+- **記録** has four views in one row: 無線記録, 戦績, 図鑑, 収集 (`goTab('records', {view: 'logs'|'stats'|'dex'|'sets', set, type, rar, own})`). 図鑑 and 収集 are js/ui/dexui.js: a windowed wall of all items, unknown ones as dark shapes without a name (a search by name never finds them, their card gives only clues); 26 collections, those the stash can give to first. `stats` also counts `unlocked` (locks), `heads`, `far` (m), `time` (s) and `guns` {class: kills}, added in `applyRaidResult`.
 - **記録**: the three stations stand in one column or in three. The ending comes in two steps once all nine recordings are in.
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
 - Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji

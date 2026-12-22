@@ -47,7 +47,8 @@ export function newProfile() {
   const p = {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
-    stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
+    stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0,
+      unlocked: 0, heads: 0, far: 0, time: 0, guns: {} },   // locks opened, kills to the head, farthest kill (m), seconds outside, kills by class of the gun
     settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false },   // demand: raids counted for hotDemand
     inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
@@ -476,8 +477,11 @@ export function handoverList(p, t) {
 /** Units the player could hand over now. */
 export function handoverHave(p, t) { const grids = handoverGrids(p); return handoverList(p, t).reduce((n, id) => n + countItem(grids, id), 0); }
 
-/** Hand over items (stash first, then the loadout grids) for a handover task. */
-export function handover(p, taskId) {
+/**
+ * Hand over items (stash first, then the loadout grids) for a handover task. only: { id: how many at most }, what the player
+ * chose of a kind of goods; without it the cheapest go.
+ */
+export function handover(p, taskId, only = null) {
   const t = taskDef(taskId);
   const s = p.tasks[taskId];
   if (!t || !s || s.state !== 'active' || t.goal.type !== 'handover') return { ok: false, msg: '' };
@@ -486,7 +490,8 @@ export function handover(p, taskId) {
   const list = handoverList(p, t);
   if (!list.length) return { ok: false, msg: what + 'を持っていない' };
   let got = 0;
-  for (const id of list) { if (got >= need) break; got += takeItems(grids, id, need - got); }
+  for (const id of list) { if (got >= need) break; got += takeItems(grids, id, Math.min(need - got, only ? only[id] || 0 : Infinity)); }
+  if (!got) return { ok: false, msg: '' };
   const done = [];
   progressTask(p, t, got, done);
   return { ok: true, msg: what + ' ×' + got + ' を納品', done: done.length > 0 };
@@ -601,6 +606,15 @@ export function applyRaidResult(p, result, opts = {}) {
   let recording = null;
   const k = result.kills || {};
   for (const f of Object.keys(k)) p.stats.kills[f] = (p.stats.kills[f] || 0) + k[f];
+  const st = p.stats;
+  st.unlocked = (st.unlocked || 0) + (result.unlocked || 0);
+  st.time = Math.round((st.time || 0) + (result.time || 0));
+  if (!st.guns || typeof st.guns !== 'object') st.guns = {};
+  for (const [, cls, head, m] of result.log || []) {
+    if (cls) st.guns[cls] = (st.guns[cls] || 0) + 1;
+    if (head) st.heads = (st.heads || 0) + 1;
+    if (m > (st.far || 0)) st.far = m;
+  }
   if (result.state === 'extracted') {
     const entry = RECORDINGS.find((r) => r.map === result.map && r.id === result.recordingId);
     if (entry && !archived(p).includes(entry)) {

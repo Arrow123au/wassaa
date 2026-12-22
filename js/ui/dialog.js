@@ -8,10 +8,10 @@ const nb = (h) => '<span class="nb">' + h + '</span>';
 const brk = (h) => h.replace(/([。！？]　?)(…+[\u3400-\u9fffァ-\u30f6ー]{0,4}[\u3041-ん]{0,3})/g, (m, end, open) => end + nb(open))
   .replace(/([。、・：！？]　?)(?=[^。、・：！？」）　<|]|<span)/g, '$1<wbr>');
 /** A label: a line ends only after punctuation, a dot or a | mark; "Lv 3 以上", "1,200 CR", "ケストレル AR" and 「隠れ家」で stay in one piece. */
-export const ph = (s) => '<span class="ph">' + brk(esc(s).replace(/[^\s·;|。、・「」]{1,6} \d[\d,.×]*(?: 以上)?|\d[\d,]* CR|[ァ-\u30f6ー]{2,10} [A-Z][A-Z\d]*|「[^」]*」[\u3041-ん]/g, nb))
+export const ph = (s) => '<span class="ph">' + brk(esc(s).replace(/[^\s·;|。、・「」]{1,6} \d[\d,.×]*(?: 以上| ?(?:kg|g|mm|m|x)(?![a-zA-Z]))?|\d[\d,]* CR|[ァ-\u30f6ー]{2,10} [A-Z][A-Z\d]*|「[^」]*」[\u3041-ん]|[\u3400-\u9fff]の[\u3400-\u9fff]$/g, nb))
   .replace(/ ·/g, '\u00a0·').replace(/\|/g, '<wbr>') + '</span>';
 /** An item's name: a label that may also break where kanji or hiragana meets katakana. */
-export const nm = (s) => ph(String(s).replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])/g, '$1|'));
+export const nm = (s) => ph(String(s).replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])|(の)(?=[^\s|]{2})/g, '$1$2|'));
 /** Running text: wraps freely, but not inside a katakana word, 二つ, its last word (or its last four characters) or "1,200 CR". */
 export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);

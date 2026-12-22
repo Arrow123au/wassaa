@@ -28,7 +28,7 @@ function check(name, ok, detail) {
 /** Runs in the page: builds profiles and measures the screen. */
 async function inPage() {
   const F = window.__fog, M = Object.assign({}, ...await Promise.all(['config', 'data/tasks', 'data/items', 'data/maps', 'data/signals',
-    'game/profile', 'game/itemutil', 'game/inventory'].map((f) => import('./js/' + f + '.js'))));
+    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'data/traders', 'data/barter'].map((f) => import('./js/' + f + '.js'))));
   const vis = (el) => !!el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.');
   window.__T = {
@@ -94,9 +94,6 @@ async function inPage() {
         if (!s || !vis(el)) continue;
         const fs = parseFloat(getComputedStyle(el).fontSize);
         if (fs < 11.45) out.push(fs + ' px text "' + s.slice(0, 12) + '"');
-        // ミナト's line is shown only where it fits; elsewhere it wraps out of the panel as a whole
-        const line = el.closest('.tr-broker .tr-line');
-        if (line && line.getBoundingClientRect().left >= line.parentElement.getBoundingClientRect().right) continue;
         let block = el;
         while (block !== box && getComputedStyle(block).display === 'inline') block = block.parentElement;
         range.selectNodeContents(n);
@@ -246,7 +243,7 @@ async function run(width, height, notch) {
   await look(() => {
     const T = window.__T, p = T.fresh(3, 40);
     p.loadout.pockets.items = []; p.loadout.backpack.g.items = []; p.stash.items = [];
-    for (const id of ['medkit', 'bandage', 'bandage']) T.put(id);
+    for (const id of ['medkit', 'hemostat', 'bandage', 'bandage']) T.put(id);
     T.M.giveItems(p.stash, 'a9_fmj', 120);
     window.__fog.App.show('hub', 'deploy');
   });
@@ -257,6 +254,13 @@ async function run(width, height, notch) {
   await clean();
 
   // ------------------------------------------------------------------ 取引
+  // BETA 0.8: 買う belongs to six traders, 今回の特需 stands beside 売る (a wanted item is something to sell), so it is opened there.
+  await look(() => { const T = window.__T, p = T.fresh(1, 25000); p.stats.raids = 0; for (const k of Object.keys(localStorage)) if (/hint\.|met\./.test(k)) localStorage.removeItem(k); window.__fog.App.show('hub', { tab: 'trade' }); });
+  await rules('取引 はじめて');
+  check(D + '取引: a new player sees six faces and goods, no trust, no other views', await look(() => {
+    const T = window.__T, f = [...document.querySelectorAll('.tr-f')];
+    return f.length === 6 && f.every(T.shown) && !document.querySelector('.tr-main .sub, .tr-who .tr-pips, .tr-gain') && T.shown('.of-buy');
+  }));
   const hot = await look(() => {
     const T = window.__T, F = window.__fog, p = T.fresh(6, 184000);
     // the demand with the longest names: one item lies in the stash, one in the backpack
@@ -267,14 +271,13 @@ async function run(width, height, notch) {
     for (const id of ['v_drive', 'medkit', 'ar_kestrel', ids[0]]) T.put(id);
     p.loadout.backpack = T.M.newItem('bp_raid');
     T.put(ids[1], p.loadout.backpack.g);
-    F.App.show('hub', 'trade');
+    F.App.show('hub', { tab: 'trade', mode: 'sell' });
     return ids;
   });
   await settle();
   const box = await look(() => ({ whole: window.__T.shown('.tr-hot'), items: [...document.querySelectorAll('.tr-hot-it')].map((e) => [e.textContent, e.classList.contains('have'), window.__T.shown(e)]), head: document.querySelector('.tr-hot-h').textContent }));
   check(D + '取引: the whole 今回の特需 box without scrolling', box.whole && box.items.length === 3 && box.items.every((i) => i[2]) && /^今回の特需あと3回\+35%$/.test(box.head), box);
   check(D + '取引: 所持 marks what the player owns, packed items too', box.items.map((i) => i[1]).join() === 'true,true,false' && box.items.every((i) => i[1] === /所持/.test(i[0])), box.items);
-  await rules('取引 買う');
   await press('[data-act="hot"][data-id="' + hot[0] + '"]');
   await settle();
   check(D + '取引: a hot item in the stash leads to its row in 売る', await look((id) => {
@@ -290,20 +293,132 @@ async function run(width, height, notch) {
     check(D + '倉庫: fills the space below the header', fit[2] === 'stash' && Math.abs(fit[0]) < 1.5 && Math.abs(fit[1] - (notch ? 21 : 0)) < 1.5, fit);
   }
   await clean();
+
+  // a player in the middle of it: worn gear, wounds, insurance, tools, keys, a rumour
+  const middle = (credits = 90000) => look((credits) => {
+    const T = window.__T, M = T.M, p = T.fresh(7, credits), lo = p.loadout, now = M.shopRound(p);
+    for (const id of ['minato', 'yoichi', 'nagi', 'kanna', 'toji', 'yura']) p.trust[id] = 50000;
+    lo.primary = M.newItem('ar_kestrel', { d: 52 }); lo.secondary = M.newItem('pistol_hound', { d: 80 });
+    lo.armor = M.newItem('vest_plate', { d: 20 }); lo.helmet = M.newItem('helm_combat', { d: 12 });
+    p.stash.items = [];
+    for (const id of ['tool_gun_parts', 'tool_arm_rivet', 'key_vault', 'key_port_01', 'v_docs', 'g_dc_unsent', 'j_tape']) T.put(id);
+    p.body = { hp: { head: 1, chest: 0.7, belly: 0.9, armL: 0.4, armR: 1, legL: 0.2, legR: 0.8 }, frac: ['legL'], w: 45, e: 30, fr: 0, at: Date.now() };
+    p.rumor = { id: 'x_bell', map: 'port', lock: 'port_09', until: now + 2 };
+    p.returns = [{ round: now, items: [M.newItem('helm_combat', { d: 9 }), M.newItem('smg_wasp', { d: 60 })] }, { round: now + 1, items: [M.newItem('bp_day')] }];
+    p.flags.ins = false;
+  }, credits);
+  const visit = async (o) => { await look((o) => window.__fog.App.show('hub', { tab: 'trade', ...o }), o); await settle(); };
+  await middle();
+  for (const id of ['minato', 'yoichi', 'nagi', 'kanna', 'toji', 'yura']) for (const view of ['goods', 'barter', 'service']) {
+    if (id === 'minato' && view === 'barter') continue;
+    await visit({ trader: id, view });
+    const bad = await look(() => window.__T.rules('#scr-hub')), at = await look(() => [document.querySelector('.tr-f.on')?.dataset.id, document.querySelector('.sub [aria-selected="true"]')?.dataset.v]);
+    if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-取引_' + id + '_' + view + '.png') });
+    check(D + '取引 ' + id + ' ' + view + ': shared layout rules', !bad.length && at.join() === id + ',' + view, [at, ...bad.slice(0, 5)]);
+  }
+  await clean();
+
+  // buy: the price leaves, the thing arrives, the shelf has one less
+  await visit({ trader: 'yoichi', view: 'goods' });
+  const offer = await look(() => {
+    const T = window.__T, p = window.__fog.G.profile, o = T.M.shopOffers(p, 'yoichi').filter((x) => !x.locked && x.left !== Infinity && x.price < 15000).sort((a, b) => a.price - b.price)[0];
+    return { key: o.key, id: o.def.id, price: o.price, left: o.left, cr: p.credits, trust: p.trust.yoichi, n: T.M.ownedItems(p).filter((i) => i.id === o.def.id).length };
+  });
+  await press('[data-act="buy"][data-k="' + offer.key + '"]');
+  const got = await look(({ key, id }) => { const T = window.__T, p = window.__fog.G.profile; return { cr: p.credits, left: T.M.shopOffers(p, 'yoichi').find((x) => x.key === key).left, n: T.M.ownedItems(p).filter((i) => i.id === id).length, trust: p.trust.yoichi }; }, offer);
+  check(D + '取引: 買う takes the price, brings the item, empties the shelf, raises the trust', got.cr === offer.cr - offer.price && got.left === offer.left - 1 && got.n > offer.n && got.trust > offer.trust, { offer, got });
+  await clean();
+
+  // swap: what can be swapped stands first; its pieces go, the item comes, and it can be done only so often in a round
+  const deal = await look(() => {
+    const T = window.__T, M = T.M, p = T.fresh(7), row = M.BARTER.find((b) => b.by === 'toji' && b.lv === 1);
+    p.stash.items = [];
+    for (const [id, n] of row.give) M.giveItems(p.stash, id, n);
+    window.__fog.App.show('hub', { tab: 'trade', trader: 'toji', view: 'barter' });
+    return { id: row.id, get: row.get, first: document.querySelector('.bt').dataset.row, ok: document.querySelector('.bt').classList.contains('ok'), have: [...document.querySelector('.bt').querySelectorAll('.bt-p')].every((e) => e.classList.contains('has')), n: document.querySelectorAll('.bt.ok').length };
+  });
+  await settle();
+  if (deal.first === deal.id) await press('.bt[data-row="' + deal.id + '"] [data-act="swap"]');
+  if (await page.locator('#modal.on .btn.primary').count()) { await page.waitForTimeout(320); await press('#modal .btn.primary'); }   // a piece of a collection: it asks first
+  await settle();
+  const after = await look((d) => { const p = window.__fog.G.profile; return { ids: p.stash.items.map((e) => e.it.id), ok: !!document.querySelector('.bt[data-row="' + d.id + '"].ok') }; }, deal);
+  check(D + '取引: 交換 – possible ones first, pieces for the item', deal.first === deal.id && deal.ok && deal.have && after.ids.length > 0 && after.ids.every((x) => x === deal.get[0]) && !after.ok, { deal, after });
+  await clean();
+
+  // repair: full condition under a lower maximum
+  await middle();
+  await visit({ trader: 'yoichi', view: 'service' });
+  await press('.of.sv[data-item="ar_kestrel"] [data-act="mend"]');
+  const fixed = await look(() => { const p = window.__fog.G.profile, g = p.loadout.primary; return [g.d, g.m, p.credits]; });
+  check(D + '取引: ヨイチ mends the gun, its maximum sinks', fixed[0] > 90 && fixed[0] === fixed[1] && fixed[1] < 100 && fixed[2] < 90000, fixed);
+  await visit({ trader: 'kanna', view: 'service' });
+  await press('[data-act="mendall"]');
+  check(D + '取引: カンナ mends all that is worn', await look(() => { const { armor, helmet } = window.__fog.G.profile.loadout, M = window.__T.M; return !M.repairOffer(armor) && !M.repairOffer(helmet) && !document.querySelector('.of.sv'); }));
+  // the player's own tools
+  await middle();
+  await visit({ trader: 'toji', view: 'service' });
+  await press('[data-act="tool"]:has-text("交換部品の小箱")');
+  await press('.of.sv[data-item="ar_kestrel"] [data-act="usetool"]');
+  const tooled = await look(() => { const p = window.__fog.G.profile; return [p.loadout.primary.d, p.credits, p.stash.items.find((e) => e.it.id === 'tool_gun_parts')?.it.q]; });
+  check(D + '取引: a tool of the player mends for free and wears off', tooled[0] > 90 && tooled[1] === 90000 && tooled[2] === 1, tooled);
+
+  // the clinic: paid, and free for those who have nothing
+  await visit({ trader: 'nagi', view: 'service' });
+  await press('[data-act="treat"]');
+  const paid = await look(() => [window.__fog.G.profile.body, window.__fog.G.profile.credits, !!document.querySelector('.clinic.ok')]);
+  check(D + '取引: ナギ heals for the price', paid[0] === null && paid[1] < 90000 && paid[2], paid);
+  await middle(300);
+  await visit({ trader: 'nagi', view: 'service' });
+  const poor = await look(() => document.querySelector('[data-act="treat"]').getAttribute('aria-disabled'));
+  await press('[data-act="treatfree"]');
+  const kind = await look(() => { const p = window.__fog.G.profile; return [p.credits, p.body.frac.length, Math.min(...Object.values(p.body.hp))]; });
+  check(D + '取引: ナギ treats the poor for nothing', poor === 'true' && kind[0] === 300 && kind[1] === 0 && kind[2] >= 0.55, { poor, kind });
+
+  // insurance: the switch, the price, and what came back
+  await middle();
+  await visit({ trader: 'minato', view: 'service' });
+  await press('[data-act="ins"]');
+  check(D + '取引: insurance is a switch with its price', await look(() => {
+    const p = window.__fog.G.profile, b = document.querySelector('[data-act="ins"]');
+    return p.flags.ins === true && b.getAttribute('aria-checked') === 'true' && b.textContent.replace(/\u00a0/g, ' ').includes(window.__T.M.insuranceCost(p).toLocaleString('en-US') + ' CR');
+  }));
+  await press('[data-act="fetch"]');
+  check(D + '取引: insured gear that came back goes into the stash, the rest is still on its way', await look(() => {
+    const p = window.__fog.G.profile, ids = p.stash.items.map((e) => e.it.id);
+    return ids.includes('helm_combat') && ids.includes('smg_wasp') && !ids.includes('bp_day') && p.returns.length === 1 && !document.querySelector('.sv-back') && !!document.querySelector('.sv-note.wait');
+  }));
+
+  // selling what a collection still wants asks first; the best payer gets it and trusts more
+  await clean();
+  await look(() => { const T = window.__T, p = T.fresh(5); p.stash.items = []; T.put('g_dc_unsent'); T.put('smg_wasp'); p.trust.yoichi = 44500; window.__fog.App.show('hub', { tab: 'trade', mode: 'sell' }); });
+  await settle();
+  await press('.of.sell[data-item="g_dc_unsent"] .of-sell');
+  await page.waitForSelector('#modal.on');
+  check(D + '取引: a piece of a collection is not sold without a question', await look(() => /収集/.test(document.querySelector('#modal').textContent) && window.__fog.G.profile.stash.items.length === 2));
+  await page.waitForTimeout(320);
+  await look(() => [...document.querySelectorAll('#modal .btn')].find((b) => b.textContent === 'やめる').click());
+  await press('.of.sell[data-item="smg_wasp"] .of-sell');
+  await page.waitForTimeout(320);
+  if (await page.locator('#modal.on .btn.primary').count()) await press('#modal .btn.primary');
+  await settle();
+  check(D + '取引: a sale to ヨイチ raises his trust, and it is said', await look(() => { const p = window.__fog.G.profile; return p.stash.items.length === 1 && window.__T.M.trustLevel(p, 'yoichi') === 2 && [...document.querySelectorAll('.toast')].some((t) => /ヨイチの信頼が 2/.test(t.textContent.replace(/\u00a0/g, ' '))); }), await look(() => [window.__fog.G.profile.trust.yoichi, document.querySelector('#toasts').textContent]));
+  await clean();
+
   // what the bulk sale keeps for the 隠れ家 is marked
-  await look(() => { const T = window.__T, p = T.fresh(2); p.stash.items = []; for (let i = 0; i < 9; i++) T.put('j_bolts'); window.__fog.App.show('hub', 'trade'); });
+  await look(() => { const T = window.__T, p = T.fresh(2); p.stash.items = []; for (let i = 0; i < 9; i++) T.put('j_bolts'); window.__fog.App.show('hub', { tab: 'trade', mode: 'sell' }); });
   const bulk = await look(() => { const t = [...document.querySelectorAll('.of.sell')].map((r) => /隠れ家用/.test(r.textContent)); return [t.length, t.filter(Boolean).length]; });
   await press('[data-act="selljunk"]');
   const left = await look(() => window.__fog.G.profile.stash.items.length);
   check(D + '取引: 隠れ家用 marks exactly what the bulk sale keeps', bulk[0] === 9 && bulk[1] > 0 && bulk[1] < 9 && left === bulk[1], { bulk, left });
   await clean();
 
+  await page.waitForTimeout(340);   // the bulk sale has just moved the list: it takes no tap either
   // a second tap on 売る within a moment belongs to the row that is gone
   const sold = await look(async () => {
     const T = window.__T, p = T.fresh(2), tap = () => document.querySelector('.of-sell').click();
     p.stash.items = [];
     for (let i = 0; i < 4; i++) T.put('j_tape');
-    window.__fog.App.show('hub', 'trade');
+    window.__fog.App.show('hub', { tab: 'trade', mode: 'sell' });
     tap(); tap();
     const two = p.stash.items.length;
     await new Promise((r) => setTimeout(r, 340));
@@ -377,13 +492,13 @@ async function run(width, height, notch) {
   const start = await look(() => {
     const T = window.__T, all = T.M.ALL_TASKS;
     return { jobs: [...document.querySelectorAll('[data-task]')].map((e) => e.dataset.task).sort().join() === all.map((t) => t.id).sort().join(), folds: [...document.querySelectorAll('.tk-fold')].map((d) => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.tk').length]),
-      names: Object.values(T.M.MAPS).map((m) => m.name), first: T.shown('.tk-name') };
+      names: T.M.TRADER_IDS.map((id) => T.M.TRADERS[id].name), first: T.shown('.tk-name') };
   });
-  check(D + '依頼: every job once, the locked ones folded by area', start.jobs && start.first && start.folds.length === 3 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
-  check(D + '依頼: a locked area names its level', !/Lv/.test(start.folds[0]?.[1]) && /Lv 3/.test(start.folds[1]?.[1]) && /Lv 5/.test(start.folds[2]?.[1]), start.folds);
+  check(D + '依頼: every job once, the locked ones folded by the trader who gives them', start.jobs && start.first && start.folds.length === 6 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
+  check(D + '依頼: a locked group names the level that opens its next job', /Lv 2/.test(start.folds[1]?.[1]) && /Lv 3/.test(start.folds[4]?.[1]), start.folds);
   await rules('依頼 new');
-  await press('summary[data-k="shipyard"]');
-  await page.waitForFunction(() => document.querySelector('summary[data-k="shipyard"]').parentElement.open && window.__T.shown('.tk-fold[open] .tk-name'), null, { timeout: 2000 }).then(() => check(D + '依頼: a group opens and its first job is on screen', true), () => check(D + '依頼: a group opens and its first job is on screen', false));
+  await press('summary[data-k="yoichi"]');
+  await page.waitForFunction(() => document.querySelector('summary[data-k="yoichi"]').parentElement.open && window.__T.shown('.tk-fold[open] .tk-name'), null, { timeout: 2000 }).then(() => check(D + '依頼: a group opens and its first job is on screen', true), () => check(D + '依頼: a group opens and its first job is on screen', false));
   await rules('依頼 open group');
   await look(() => {
     const p = window.__T.fresh(3, 60000), set = (id, state, progress) => { p.tasks[id] = { state, progress }; };
@@ -406,9 +521,33 @@ async function run(width, height, notch) {
   await press('summary[data-k="claimed"]');
   await press('[data-act="claim"][data-id="stray_cull"]');
   const o2 = await order();
-  check(D + '依頼: a claimed job moves to 完了, the group stays open', o2.includes('報酬あり1') && o2.includes('完了3件') && await look(() => document.querySelector('summary[data-k="claimed"]').parentElement.open && window.__fog.G.profile.tasks.stray_cull.state === 'claimed'), o2);
+  check(D + '依頼: a claimed job moves to 完了, the group stays open', o2.includes('報酬あり1') && o2.some((t) => t.startsWith('完了3件')) && await look(() => document.querySelector('summary[data-k="claimed"]').parentElement.open && window.__fog.G.profile.tasks.stray_cull.state === 'claimed'), o2);
   await press('[data-act="hand"][data-id="lost_data"]');
+  if (await look(() => !!document.querySelector('#modal .dlg-msg'))) await press('#modal .btn.primary');   // a module of the hideout wants one, too
   check(D + '依頼: handing in finishes the job', await look(() => window.__fog.G.profile.tasks.lost_data.state === 'done' && !!document.querySelector('[data-act="claim"][data-id="lost_data"]')));
+  await clean();
+  // a kind of goods: the player chooses, and what somebody else wants is not chosen for him
+  await look(() => {
+    const T = window.__T, p = T.fresh(3), set = (id, state, progress = 0) => { p.tasks[id] = { state, progress }; };
+    for (const id of ['g_steth', 'g_petri', ...Object.values(T.M.ITEMS).filter((d) => d.cat === 'medsup' && !T.M.setsWanting(p, d.id).length).slice(0, 3).map((d) => d.id)]) T.put(id);
+    set('first_run', 'claimed', 1); set('na_shelf', 'active');
+    window.__fog.App.show('hub', { tab: 'tasks', task: 'na_shelf' });
+  });
+  await settle();
+  check(D + '依頼: a link leads to the job', await look(() => { const c = document.querySelector('[data-task="na_shelf"]'), r = c.getBoundingClientRect(); return c.classList.contains('found') && r.top < innerHeight && r.bottom > 60; }));
+  await press('[data-act="hand"][data-id="na_shelf"]');
+  await page.waitForTimeout(320);
+  await rules('依頼 納品', '#modal');
+  const pickedNow = () => look(() => [...document.querySelectorAll('.hd')].map((e) => e.getAttribute('aria-pressed') + (/にも必要/.test(e.textContent) ? '!' : '')).join());
+  const before = await pickedNow();
+  check(D + '依頼: the goods nobody else wants are chosen already', before === 'true,true,true,false!,false!', before);
+  await press('.hd:last-child');
+  await press('[data-act="give"]');
+  check(D + '依頼: what was chosen is handed in, the rest stays', await look(() => window.__fog.G.profile.tasks.na_shelf.progress === 4 && window.__fog.G.profile.stash.items.filter((e) => ['g_steth', 'g_petri'].includes(e.it.id)).length === 1));
+  await clean();
+  await look(() => { const T = window.__T, p = T.fresh(9); p.trust.yoichi = 1e6; p.trust.yoichi = T.M.TRUST[1].cr - 5; p.tasks.yo_pistol = { state: 'done', progress: 6 }; window.__fog.App.show('hub', 'tasks'); document.querySelector('[data-act="claim"][data-id="yo_pistol"]').click(); });
+  check(D + '依頼: more trust is told', await look(() => [...document.querySelectorAll('.toast')].some((e) => /ヨイチの信頼が 2 に上がった/.test(e.textContent))));
+  check(D + '依頼: a job that has just opened is marked', await look(() => /新しい/.test(document.querySelector('[data-task="yo_head"].st-active .tag')?.textContent)));
   await clean();
   // the reward that opens a map also opens many jobs: the news of the map must not be pushed out
   const news = await look(() => {
@@ -451,8 +590,70 @@ async function run(width, height, notch) {
   await page.waitForFunction(() => [...document.querySelectorAll('.sg-finale p')].every((e) => getComputedStyle(e).opacity === '1'), null, { timeout: 4000 }).catch(() => {});
   check(D + '記録: … and once more when all nine are there', await look(() => { const l = [...document.querySelectorAll('.sg-finale p')]; return l.length === 2 && /真鍮の面/.test(l[1].textContent) && l.every((e) => e.checkVisibility({ opacityProperty: true })) && !document.querySelector('.sg-how'); }));
   await rules('記録 complete');
-  await press('.sg-tabs [data-act="stats"]');
+  await press('.rc-tabs [data-act="stats"]');
+  await rules('記録 戦績 new');
+
+  // ------------------------------------------------------------------ 戦績, 図鑑, 収集 of a player with a past
+  const past = (view, o = {}) => look(([view, o]) => {
+    const T = window.__T, M = T.M, p = T.fresh(12, 900000), ids = Object.keys(M.ITEMS);
+    Object.assign(p.stats, { raids: 164, survived: 98, kia: 52, mia: 14, bestHaul: 412600, totalEarned: 12412000, streak: 3, bestStreak: 11, unlocked: 163, heads: 214, far: 61, time: 251400, guns: { rifle: 312, smg: 120, throw: 14, pistol: 55, shotgun: 81, sniper: 9 }, kills: { stray: 812, warden: 344, rival: 201, boss: 23 } });
+    M.dexAdd(p, ids.filter((id, i) => i % 3 === 0 && M.ITEMS[id].rarity < 6).concat('x_bell', 'x_med_shell'));
+    p.sets = { souvenir: true, games: true, letters: ['g_dc_unsent'], yard: M.SETS.find((s) => s.id === 'yard').items.slice(1) };
+    for (const id of ['g_dc_bundle', 'g_dc_torn', 'g_prop', 'g_steth']) T.put(id);
+    M.noteOwned(p);
+    window.__fog.App.show('hub', { tab: 'records', view, ...o });
+  }, [view, o]);
+  await past('stats');
   await rules('記録 戦績');
+  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/26'].every((x) => t.includes(x)); }));
+  await past('dex');
+  await rules('記録 図鑑');
+  const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
+  check(D + '図鑑: counts everything, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
+  await settle();
+  check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.2, .5, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2)?.closest('.dx-c')); }));
+  await press('.dx-r.r6');
+  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 36/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
+  await press('.dx-c.dark >> nth=0');
+  await page.waitForTimeout(320);
+  await rules('図鑑 未入手の品', '#modal');
+  check(D + '図鑑: an unknown thing gives a clue, not its name', await look(() => /まだ見ていない品/.test(document.querySelector('.dlg.card').textContent) && document.querySelectorAll('.card-l').length > 0));
+  await press('#modal [data-close] >> nth=0');
+  await press('.dx-r.r6');
+  await page.fill('.dx-q input', 'てがみ');
+  await page.waitForTimeout(700);
+  const hits = await look(() => ({ all: document.querySelectorAll('.dx-c').length, dark: document.querySelectorAll('.dx-c.dark').length, focus: document.activeElement?.matches('.dx-q input') }));
+  check(D + '図鑑: the search finds known things and keeps the field', hits.all > 0 && !hits.dark && hits.focus, hits);
+  await page.fill('.dx-q input', '');
+  await page.waitForTimeout(300);
+  if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) {
+    await press('.dx-open'); await page.waitForTimeout(320);
+    await rules('図鑑 分類', '#modal');
+    await press('#modal .dx-k[data-k="weapon"]'); await press('#modal .dx-k[data-k="weapon"][data-v="smg"]');
+  } else { await press('.dx-k[data-k="weapon"]'); await press('.dx-k[data-k="weapon"][data-v="smg"]'); }
+  await settle();
+  check(D + '図鑑: a class of guns', await look(() => { const M = window.__T.M; return /短機関銃/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => M.ITEMS[e.dataset.id].wclass === 'smg'); }));
+  await rules('図鑑 武器');
+  await past('sets', { set: 'yard' });
+  await settle();
+  check(D + '収集: a link leads to the collection', await look(() => { const r = document.querySelector('[data-set="yard"].found').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 60; }));
+  await rules('記録 収集');
+  const order2 = await look(() => [...document.querySelectorAll('[data-pane="records"] :is(.tk-sec, .tk-fold > summary)')].map((e) => e.textContent.replace(/納めた.*/, '')));
+  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている21|そろった2組', order2);
+  check(D + '収集: the bonuses in force', await look(() => /経験値 \+3%/.test(document.querySelector('.cs-on').textContent) && /錠を外す時間 -8%/.test(document.querySelector('.cs-on').textContent)));
+  await press('[data-act="give"][data-id="yard"]');
+  await page.waitForTimeout(320);
+  await press('#modal .btn.primary');
+  await page.waitForTimeout(700);
+  await rules('収集 そろった', '#modal');
+  check(D + '収集: the last piece completes it, with reward and bonus', await look(() => { const p = window.__fog.G.profile; return p.sets.yard === true && p.credits === 948000 && /楽に持てる重さ \+2 kg/.test(document.querySelector('.cs-done').textContent); }));
+  await press('#modal [data-close] >> nth=0');
+  await clean();
+  await past('sets', { set: 'games' });
+  await settle();
+  check(D + '収集: a link opens the group of the complete ones', await look(() => document.querySelector('[data-pane="records"] .tk-fold').open));
+  await rules('収集 完了');
 
   // ------------------------------------------------------------------ 設定
   await look(() => { window.__fog.App.show('hub', 'settings'); });

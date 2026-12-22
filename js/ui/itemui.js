@@ -1,0 +1,164 @@
+// The card of an item in the hub: what it is and does, what it fits, who wants it, where it comes from – and, when it was
+// opened from an offer, the button to take it. The words come from itemfacts.js; the sheet itself from kitui.js.
+import { G } from '../core/state.js';
+import { App } from '../core/app.js';
+import { esc, fmt } from '../core/util.js';
+import { def, itemWeight } from '../game/itemutil.js';
+import { handoverList, ownedItems } from '../game/profile.js';
+import { setState } from '../game/dex.js';
+import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
+import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
+import { WCLASS } from '../data/gunsys.js';
+import { CONTAINERS, LOOT_TABLES, TAG_TABLES } from '../data/loot.js';
+import { LOCK_BY_ID } from '../data/locks.js';
+import { MAPS } from '../data/maps.js';
+import { parseTag, tagged } from '../data/pools.js';
+import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
+import { BARTER } from '../data/barter.js';
+import { ALL_TASKS } from '../data/tasks.js';
+import { SETS } from '../data/sets.js';
+import { NET_TABLES, RECIPES } from '../data/hideout.js';
+import { factRows, fitsText, gunBars, gunsFor, usesOf } from './itemfacts.js';
+import { nm, ph, tx } from './dialog.js';
+import { itemImg, safe, sheet, svg } from './kitui.js';
+
+/** 「突撃銃」 of a gun, 「貴金属・宝石」 of goods: the finest word there is for the kind of an item. */
+export const kindName = (d) => (d.type === 'weapon' ? WCLASS[d.wclass].name : CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '');
+export const rarityTag = (d) => '<span class="rar r' + d.rarity + '">' + esc(RARITY_NAMES[d.rarity] || '') + '</span>';
+/** How many the player has, wherever they lie (rounds count singly). */
+export function ownedCount(p, id) {
+  let n = 0;
+  for (const it of ownedItems(p)) if (it.id === id) n += def(it).stack ? it.n || 1 : 1;
+  return n;
+}
+
+/**
+ * What the player's jobs, collections and modules ask for at the moment: { task, set, up }, each a Map of item id → name.
+ * For lists: usesOf() of itemfacts.js answers for one item and goes through everything each time.
+ */
+export function wantsOf(p) {
+  const task = new Map(), set = new Map(), up = new Map();
+  for (const t of ALL_TASKS) if (t.goal.type === 'handover' && p.tasks[t.id]?.state === 'active') for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) task.set(id, t.name);
+  for (const s of SETS) { const st = setState(p, s.id); if (!st.done) for (const i of st.items) if (!i.given && !set.has(i.id)) set.set(i.id, s.name); }
+  for (const m of MODULE_IDS) for (const [id] of levelData(m, moduleLevel(p, m) + 1)?.items || []) up.set(id, m);
+  return { task, set, up };
+}
+/** The tags of an item on a list: 「依頼の品」 「収集」 */
+export const wantTags = (w, id) => (w.task.has(id) ? '<span class="tag good">依頼の品</span>' : '') + (w.set.has(id) ? '<span class="tag set">収集</span>' : '');
+
+// ------------------------------------------------------------------ where it comes from
+const inTag = (spec, d) => {
+  const { tag, lo, hi } = parseTag(spec), l = d.rarity <= 5 && d.rarity >= lo && d.rarity <= hi && tagged(tag);
+  return !!l && l[d.rarity - 1].includes(d.id);
+};
+const WORN = new Set(['weapon', 'armor', 'helmet', 'rig', 'backpack']);
+const fitsIn = (d, kind) => { const g = CONTAINERS[kind] && CONTAINERS[kind].grid; return !g || (d.w <= g[0] && d.h <= g[1]) || (d.h <= g[0] && d.w <= g[1]); };
+/** Names of the containers it lies in most, the likeliest first. */
+function placesOf(d) {
+  const out = [];
+  for (const kind in TAG_TABLES) {
+    if (!fitsIn(d, kind)) continue;
+    const rows = TAG_TABLES[kind], all = rows.reduce((s, r) => s + r[2], 0);
+    let w = rows.reduce((s, r) => s + (inTag(r[0], d) ? r[2] : 0), 0) / all;
+    const tbl = LOOT_TABLES[kind];
+    if (tbl && tbl.pool) { const own = tbl.pool.find((r) => r[0] === d.id); if (own) w += own[2] / tbl.pool.reduce((s, r) => s + r[2], 0); }
+    if (kind === 'weapon' && d.type === 'weapon' && d.rarity < 6) w = 1;
+    if (w > 0.02) out.push([kind === 'ground' ? '地面' : CONTAINERS[kind].name, w]);
+  }
+  return out.sort((a, b) => b[1] - a[1]).slice(0, 3).map((e) => e[0]);
+}
+/** Ways to get it: [{ kind: 'find'|'map'|'shop'|'barter'|'craft'|'net'|'task'|'set', id, text }] */
+export function sourcesOf(id) {
+  const d = def(id), out = [];
+  const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
+  if (d.rarity >= 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
+  else if (!d.issue && !d.story) {
+    const l = placesOf(d);
+    if (WORN.has(d.type) || (d.type === 'ammo' && d.rarity < 5)) l.push('倒した敵');
+    if (l.length) out.push({ kind: 'find', text: l.join('・') });
+  }
+  if (where && MAPS[where]) out.push({ kind: 'map', text: MAPS[where].name + 'だけで見つかる' });
+  for (const t of TRADER_IDS) {
+    const T = TRADERS[t], name = T.name;
+    const own = t === 'minato' ? BROKER.offers.find((o) => o.id === id) : null, base = T.base.find((o) => o.id === id);
+    if (own) { out.push({ kind: 'shop', id: t, text: name + 'がいつも売っている' + (own.minLevel > 1 ? '（Lv ' + own.minLevel + ' から）' : '') }); continue; }
+    if (base) { out.push({ kind: 'shop', id: t, text: name + 'がいつも売っている' + (base.lv > 1 ? '（信頼 ' + base.lv + ' から）' : '') }); continue; }
+    let from = 0;
+    for (const [tag, , lv] of T.rota) for (let k = Math.max(1, lv); k <= TRUST.length; k++) {
+      if (inTag('@' + tag.slice(1) + ':' + TRUST[k - 1].rar.join('-'), d)) { from = from ? Math.min(from, k) : k; break; }
+    }
+    if (from) out.push({ kind: 'shop', id: t, text: name + 'の店にときどき並ぶ' + (from > 1 ? '（信頼 ' + from + ' から）' : '') });
+    else if (T.find && T.find.some((tag) => inTag(tag + ':4-5', d))) out.push({ kind: 'shop', id: t, text: name + 'の掘り出し物にまれに' });
+  }
+  for (const b of BARTER) if (b.get[0] === id) out.push({ kind: 'barter', id: b.id, by: b.by, text: TRADERS[b.by].name + 'と交換' + (b.lv > 1 ? '（信頼 ' + b.lv + ' から）' : '') });
+  for (const r of RECIPES) if (r.out[0] === id) out.push({ kind: 'craft', id: r.id, text: '作業台で作る（Lv ' + r.bench + ' から）' });
+  if (Object.values(NET_TABLES).some((l) => l.some((r) => r[0] === id))) out.push({ kind: 'net', text: '漂着網にかかる' });
+  for (const t of ALL_TASKS) if ((t.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の報酬' });
+  for (const s of SETS) if ((s.reward.items || []).some((r) => r[0] === id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の報酬' });
+  return out;
+}
+
+/** Leads from a row of the card to the place it names. */
+export function follow(ctx, kind, id, more = {}) {
+  if (kind === 'task') ctx.goTab('tasks', { task: id });
+  else if (kind === 'set') ctx.goTab('records', { view: 'sets', set: id });
+  else if (kind === 'upgrade' || kind === 'craft' || kind === 'net') ctx.goTab('hideout', { id });
+  else if (kind === 'barter') { const b = BARTER.find((x) => x.id === id); if (b) ctx.goTab('trade', { trader: b.by, view: 'barter', row: id }); }
+  else if (kind === 'shop') ctx.goTab('trade', { trader: id, view: more.view || 'goods', item: more.item });
+}
+
+// ------------------------------------------------------------------ the card
+const USE_ICON = { task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
+const linked = (u) => (u.kind === 'find' || u.kind === 'map' ? '' : ' data-act="to" data-id="' + esc(u.id || '') + '" data-k="' + u.kind + '"' + (u.view ? ' data-v="' + u.view + '"' : ''));
+function useRow(u) {
+  const inner = svg(USE_ICON[u.kind]) + '<span>' + ph(u.text) + '</span>', to = linked(u);
+  return to ? '<button type="button" class="card-l"' + to + '>' + inner + svg('chevron', 'go') + '</button>' : '<p class="card-l">' + inner + '</p>';
+}
+const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd></div>';
+
+/** 「手持ちのケストレル ARに付く」: how the thing goes with the guns the player has. */
+function fitHTML(p, d) {
+  if (d.type !== 'part' && d.type !== 'ammo') return '';
+  const guns = ownedItems(p).filter((it) => def(it).type === 'weapon');
+  const mine = [...new Set((d.type === 'part' ? gunsFor(d, guns) : guns.filter((g) => def(g).caliber === d.caliber)).map((g) => def(g).name))];
+  const to = fitsText(d);
+  return '<p class="card-fit' + (mine.length ? ' good' : '') + '">' + svg(mine.length ? 'check' : 'x') + '<span>' + ph(mine.length ? '手持ちの ' + mine.slice(0, 2).join('、') + (mine.length > 2 ? 'など' : '') + (d.type === 'part' ? ' に付く' : ' で使える') : '合う銃を持っていない') +
+    (to ? '<small>' + ph('対応：' + to) + '</small>' : '') + '</span></p>';
+}
+
+/**
+ * Open the card of an item. Resolves with { act, n } of the button pressed, or null.
+ * @param {string|object} x id, definition or instance
+ * @param {object} ctx the hub (to follow the links)
+ * @param {object} [o] { head (html under the name), note (html above the buttons), max (packs that can be taken: a stepper),
+ *   total(n) → html, acts: [{ act, label, primary, off }], plain: no links (it would lead away from an open question) }
+ */
+export async function itemCard(x, ctx, o = {}) {
+  const p = G.profile, it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
+  const uses = safe(() => usesOf(p, d.id), []) || [], from = safe(() => sourcesOf(d.id), []) || [], have = safe(() => ownedCount(p, d.id), 0);
+  let n = 1;
+  const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量"><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
+    '</b><button class="qb" type="button" data-act="more" aria-label="増やす"' + (n >= o.max ? ' disabled' : '') + '>' + svg('plus') + '</button></div>' : '') + (o.total ? '<span class="card-sum">' + o.total(n) + '</span>' : '');
+  const bars = d.type === 'weapon' ? '<div class="card-bars">' + gunBars(it).map((b) => '<div><span>' + esc(b.k) + '</span><span class="bar" data-p="' + b.p.toFixed(3) + '"><i></i></span></div>').join('') + '</div>' : '';
+  const kind = kindName(d), rows = factRows(it).filter((r) => r.k !== '種類' && (it.u || r.k !== '数量')), goods = d.type === 'valuable' || d.type === 'junk';
+  const list = (title, l, none, max = 5) => '<section class="card-s"><h4>' + title + '</h4>' + (l.slice(0, max).map(useRow).join('') || '<p class="card-none">' + none + '</p>') + (l.length > max ? '<p class="card-none">ほか ' + (l.length - max) + ' 件</p>' : '') + '</section>';
+  const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96) + '</span><div class="card-id"><h3>' + nm(d.name) + '</h3><p>' + rarityTag(d) + '<span>' + esc(kind) + '</span><span class="num">' + itemWeight(it.n ? it : { id: d.id }).toFixed(2).replace(/0$/, '') + ' kg</span></p>' + (o.head || '') + '</div>' +
+      '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +
+    '<div class="card-body scroll"><div class="card-a"><p class="card-desc">' + tx(d.desc) + '</p>' + bars + '<dl class="card-rows">' + rows.map(factHTML).join('') + '</dl>' + fitHTML(p, d) + '</div>' +
+      '<div class="card-b">' + '<p class="card-own">' + svg('stash') + (have ? '所持 <b class="num">' + fmt(have) + '</b>' + (d.stack ? '発' : '点') : '持っていない') + '</p>' + (uses.length || goods ? list('使い道', uses, '売る以外の使い道は、いまはない') : '') + list('手に入れる', from, '店にも棚にも並ばない', 6) + '</div></div>' +
+    (o.acts || o.note ? '<footer class="card-foot">' + (o.note || '') + '<div class="card-do"><div class="card-n">' + amount() + '</div>' + (o.acts || []).map((a) => '<button type="button" class="btn' + (a.primary ? ' primary' : '') + '" data-act="do" data-v="' + a.act + '"' + (a.off ? ' aria-disabled="true"' : '') + '>' + a.label + '</button>').join('') + '</div></footer>' : ''),
+  { cls: 'card' + (o.cls ? ' ' + o.cls : ''), label: d.name, click(b, sh) {
+    const act = b.dataset.act;
+    if (act === 'less' || act === 'more') {
+      n = Math.max(1, Math.min(o.max, n + (act === 'more' ? 1 : -1)));
+      App.sfx('ui_click');
+      const box = sh.root.querySelector('.card-n');
+      box.innerHTML = amount();
+      (box.querySelector('[data-act="' + act + '"]:not(:disabled)') || box.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+    } else if (act === 'do') { if (b.getAttribute('aria-disabled') === 'true') App.sfx('ui_error'); else sh.close({ act: b.dataset.v, n }); }
+    else if (act === 'to' && ctx) sh.close({ act: 'to', kind: b.dataset.k, id: b.dataset.id, view: b.dataset.v });
+  } });
+  const r = await s.done;
+  if (r && r.act === 'to') { follow(ctx, r.kind, r.id, { view: r.view, item: d.id }); return null; }
+  return r;
+}

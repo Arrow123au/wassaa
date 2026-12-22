@@ -9,7 +9,7 @@ import {
   MODULES, MODULE_IDS, RECIPES, HIDEOUT_MAX, moduleLevel, levelData, upgradeCheck, upgrade, craftCheck, craft,
   unlockedRecipes, collect, collectAll, trayCap, readyUpgrades, shortText,
 } from '../game/hideout.js';
-import { svg, itemImg, itemName, setHTML, safe } from './hubparts.js';
+import { svg, itemImg, itemName, setHTML, safe } from './kitui.js';
 import { tx } from './dialog.js';
 
 /** Tab badge count: items waiting in the tray + modules that can be built or upgraded right now. */
