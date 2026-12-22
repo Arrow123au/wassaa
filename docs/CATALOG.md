@@ -1,0 +1,189 @@
+# FOGLINE カタログ — how the 1,600 items are written and drawn
+
+The items of BETA 0.8 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+`js/data/items.js` holds the 70 older ones and merges everything into `ITEMS`.
+
+| module | items | id prefixes | drawings (form prefix) |
+|---|---|---|---|
+| `guns` | weapons, ammunition | `pistol_ smg_ sg_ ar_ dmr_ sr_ lmg_` · `a22_ a45_ …` | `gun_` `am_` |
+| `parts_a` | muzzle, sight, magazine, light/laser | `mz_ st_ mag_ tac_` | `pa_` |
+| `parts_b` | stock, grip, barrel, internals; throwables; tools | `stk_ grp_ brl_ inr_ th_ tool_` | `pb_` |
+| `armor` | body armour, helmets, auxiliary headgear | `vest_ helm_ aux_` | `ar_` |
+| `bags` | rigs, backpacks, keys | `rig_ bp_ key_` | `bg_` `key_` |
+| `meds` | medicine, food, drink | `med_ food_ drink_` | `md_` `fd_` |
+| `goods_a` | goods: elec tool hard ind chem build medsup sea | `g_` | `ga_` |
+| `goods_b` | goods: house cloth office jewel art doc coll toy sport souv | `g_` | `gb_` |
+| `rare` | the 「幻」 items (rarity 6) of any type | `x_` | `rx_` |
+
+**Originality is a hard rule.** FOGLINE is a game of its own. No real makers, brands, model names or trademarks, and no names,
+items, looks or texts from other games, films or books. Measures of calibers (5.56mm) and plain nouns are fine. Weapons are called
+after animals and birds of the coast, places are the ones of our maps. `tools/catlint.mjs` knows a list of banned words; it is not complete.
+
+**The world.** 霧浜 is a port town that has been sealed off since the 白潮 (a white fog tide) came. Maps: 霧浜港湾地区 (`port`),
+潮見製油所 (`refinery`), 黒崎造船所 (`shipyard`). ストレイ loot, ウォーデン (the old blockade guard) patrol, ライバル are other
+smugglers. Bosses: 鉄面, 残火, 鯨骨. The broker is called ミナト. The player is 「客」 or unnamed, never 「ランナー」. Tone of the texts: dry,
+short, a little wistful, with a concrete detail (「画面の割れた端末。データ復旧屋が買い取ってくれる。」). No jokes about
+the genre, no cruelty, nothing sexual. A 発炎筒 is never called 発煙筒. No red cross on white: the medical mark is teal.
+
+## 1. A line
+
+```
+id | name | short | form[.variant] [#tint] [#tint2] [*mark] | value | rarity | description | extras
+```
+
+```js
+import { table } from './row.js';
+export default [
+  ...table('food', `
+    @ kg=0.35 t=3 e=30
+    food_saba   | サバの味噌煮缶   | 味噌煮 | fd_can.1 #a23b32 #e8dcc0 *fish | 420 | 1 | 港の缶詰工場の定番。甘い味噌が冷えた体に効く。 | e=38
+    food_ration | 防水携行食       | 携行食 | fd_brick.2 #5b6a4a            | 900 | 2 | 救命艇に積まれていた固形食。味は二の次だ。     | 2x1 e=60 kg=0.5
+  `),
+];
+```
+
+- `@ …` gives default extras for the lines that follow, until the next `@` line (which replaces them). Lines starting with `//` are
+  comments; **ASCII only** in them, because the font check reads the whole string.
+- **id** `[a-z0-9_]`, 3–24 characters, unique, never changed later (saves hold it).
+- **name** 2–16 characters, unique in the whole game. **short** is the label on the cell: at most 6 characters, and at most 4 full-width
+  ones if the item is one cell wide or high (ASCII counts .55).
+- **form** the drawing; variant 0 is the default. `#tint` main colour, `#tint2` second colour, `*mark` emblem or up to 4 characters.
+  Two items must never look the same: vary form, variant, colours and mark. Two items next to each other in a bag must be told apart at 38 px a
+  cell, so do not rely on small colour shifts.
+- **description** one Japanese line of 8–60 characters that ends with 「。」, different for every item. What is it, where does it come from,
+  why does somebody want it. Say what it does if that is not obvious. Medicine and tools with n>1 must contain 「N回使える」, food with n>1 「N回…」.
+- **extras** `2x1` = size in cells (default 1x1; a long thing lies: width first), `kg=` weight (required), then the keys of the type.
+- Only characters of 常用漢字 and common ones; the fonts are subsets that are rebuilt from two Japanese fonts.
+
+**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 (only in `rare`). In every group about 25 / 30 / 25 / 14 / 6 %.
+Value in CR; traders sell at ×1.25 and pay ×0.55 at most. For goods and medicine the range is fixed:
+r1 20–3,000 · r2 80–9,000 · r3 300–24,000 · r4 1,200–60,000 · r5 6,000–180,000 · r6 90,000–1,200,000.
+Usual finds: r1 ~400, r2 ~1,600, r3 ~5,000, r4 ~14,000, r5 ~40,000. Value per cell matters: a big thing has to be worth its room.
+
+## 2. Types and their extras
+
+### weapon — `cls cal fam mag rpm` + factors
+`cls=rifle cal=556 fam=kes mag=30 rpm=700 auto=1 acc=1.05 ctl=0.95 han=1 dmg=1 rng=1 noi=1 rel=1`
+- Classes, calibers and families are in `js/data/gunsys.js`. **Only those families**; a family shares magazines, barrels and stock mount, so
+  its weapons look alike and take the same parts. Size and slot come from the class (another size: `4x1`, `5x2` …). A pistol caliber
+  carbine is `cls=smg`. `auto=1` automatic, `burst=3` bursts, neither = one shot per pull. `sup=1` built-in silencer (then `noi=0.5`).
+  `no=mz,st` slots this weapon does not have.
+- Factors: 1 = average of the class, above 1 better (`noi`: below 1 quieter). acc accuracy, ctl recoil, han handling and reload, dmg damage,
+  rng range, rel reliability. Usual 0.82–1.22. **Every weapon has a weakness.** Sum of (factor − 1) over acc ctl han dmg rng rel:
+  r1 −.35…−.05 · r2 −.1…+.1 · r3 0…+.22 · r4 +.15…+.4 · r5 +.3…+.6 · r6 +.5…+.85.
+- Rate of fire: pistols 300–480, smg 600–1,050, pump 60–85, semi shotgun 170–260, rifles 600–850 (semi 380–500), dmr 200–380, bolt 35–55, lmg 600–850.
+- Value: see `price` of the class; r1 near the low end, r5 near the high end.
+
+### ammo — `cal dmg pen ad` + options
+`cal=45 dmg=46 pen=10 ad=36` · `ad` damage to armour in % · `n=8` pellets with `full= half= min=` (fall-off in metres and floor) ·
+`acc=` `rec=` `noi=` `spd=` changes in % · `frag=` extra chance to bleed in % · `tr=#ffe2a6` colour of the tracer. Value is **per round**. Never use 1x1 other than one cell.
+A round of `pen` ≥ tier×10 gets through that armour every second time; ±10 pen is about ±50 points of chance.
+
+| cal | plain round dmg/pen | best AP dmg/pen | best soft point dmg/pen | CR per round |
+|---|---|---|---|---|
+| 22 | 20/4 | 18/12 | 27/1 | 6–30 |
+| 9mm (exists: 32/12, AP 28/28) | – | 27/33 | 45/3 | 15–95 |
+| 45 | 44/11 | 39/27 | 62/3 | 26–120 |
+| 357 | 50/16 | 45/32 | 68/6 | 34–140 |
+| 57 | 29/24 | 27/39 | 41/9 | 38–170 |
+| 545 | 40/24 | 37/46 | 56/10 | 32–190 |
+| 556 (exists: 44/26, AP 40/42) | – | 39/50 | 60/11 | 30–210 |
+| 762s | 52/28 | 47/47 | 70/14 | 40–220 |
+| 68 | 53/36 | 50/55 | 72/20 | 62–300 |
+| 762 (exists: 56/34, AP 52/50) | – | 54/58 | 80/18 | 50–330 |
+| 86 | 92/42 | 88/63 | 125/28 | 260–900 |
+| 127 | 138/50 | 130/72 | 175/36 | 600–1,800 |
+| 12g (exists: buck 8×18/4, slug 85/22) | – | darts 10×11/26, AP slug 76/40 | 9×21/2 | 20–190 |
+| 20g | buck 7×16/3, slug 70/18 | slug 64/34 | – | 16–130 |
+
+Every caliber needs `a<cal>_fmj` and `a<cal>_ap` (20 gauge: `a20_buck`, `a20_slug`); do not touch the old ones.
+
+### part — `slot fits` + changes in %
+`slot=mz fits=M,L rec=-12 noi=+6 han=-3 kg=0.12`
+- **fits** names sockets (see `socketsOf`): `mz` S M L X G (thread of the caliber) · `st` `tac` `grp`: `hand` (pistols) or `long` · `brl` `mag`: families ·
+  `stk` A B C D E · `inr`: weapon classes. Every family, socket and class needs parts at several prices, common ones the most.
+- Changes, in % of the weapon's value: `acc` `mov` `stl` `han` `rld` `rng` `dmg` `rpm` `rel` more is better, **`rec` recoil and `noi` loudness less is better**.
+  Parts have a price: most help one or two things by 4–18 and cost something else 2–8. The best (r5) reach 25–30. `noi` of a silencer −35…−68 with `sup=1`.
+- `mag=40` capacity (magazines, always), `zoom=1.5` (sights: how far you see along the barrel; 1.1 dot … 2.1 long scope; from 1.4 on it costs `han`/`mov`),
+  `heat=8` (thermal sight: tiles), `flash=1` hides the muzzle flash, `lamp=1` light, `laser=1` laser.
+- Value: r1 300–1,800 · r2 1,200–4,500 · r3 3,500–11,000 · r4 9,000–26,000 · r5 24,000–70,000. Mostly 1x1, silencers, barrels, stocks, scopes 2x1, big ones 3x1.
+
+### armor / helmet — `tier dur spd mat`
+`tier=4 dur=80 spd=-6 mat=ceramic cov=belly,neck` · `cov` what is covered besides the chest: belly arms legs neck · `mat` aramid poly steel alu ceramic titan comp
+(ceramic breaks fast and is hard to repair, steel lasts and is heavy, titan and comp are light and dear).
+
+| tier | vest dur · kg · CR · spd | helmet dur · kg · CR · spd |
+|---|---|---|
+| 1 | 25–40 · 0.9–2.5 · 1.2–3.5k · 0…−1 | 10–24 · .3–.7 · .5–1.8k · 0 |
+| 2 | 40–60 · 2–4.5 · 4–8.5k · −1…−3 | 20–34 · .7–1.2 · 2–4.6k · 0…−1 |
+| 3 | 50–80 · 4.5–8.5 · 9–18k · −3…−6 | 30–46 · 1.1–1.7 · 4.8–10k · −1 |
+| 4 | 65–100 · 6.5–12.5 · 19–38k · −5…−10 | 40–60 · 1.6–2.8 · 11–24k · −1…−3 |
+| 5 | 75–120 · 8–16 · 40–85k · −6…−12 | 48–70 · 2.2–3.6 · 26–55k · −2…−4 |
+| 6 | 90–140 · 9–19 · 90–190k · −7…−14 | 60–85 · 3–4.6 · 60–120k · −3…−5 |
+
+Helmets also: `hear=-15` `sight=-6` in % (closed ones hear and see less), `noaux=1` no room for auxiliary gear, `face=1` covers the face.
+
+### aux — auxiliary headgear (goggles, headsets, masks …), at least one of
+`hear=+20` hearing range % · `sight=+8` view range % · `fog=30` less damage from the white tide % · `flash=60` protection against flashes % ·
+`heat=8` shows warm bodies through the fog within so many tiles (r4 and up) · `aim=+5` accuracy %. Combine and give drawbacks. 1,200–95,000 CR.
+
+### rig / backpack — `grid spd`
+`grid=4x2 spd=-1` · rig also `rld=+6` (reload %), armoured rigs `tier dur mat cov` like a vest (about every fourth; heavier and dearer, worn instead of a vest) ·
+backpack also `load=-10` (contents weigh 10 % less). The item must take fewer cells than it holds, about half.
+CR by cells — rig 4: 700, 6: 2,000, 8: 5,000, 10: 7,500, 12: 11,000, 15: 18,000, 18: 27,000, 24: 60,000; pack 6: 600, 9: 1,400, 12: 2,400, 16: 4,500, 20: 6,500,
+25: 9,500, 30: 15,000, 35: 24,000, 42: 42,000, 48: 70,000. Same size, other strengths (weight, speed, reload, footprint).
+
+### med — the body has seven parts (頭 胸 腹 両腕 両脚)
+`t=2` seconds · `n=1` uses · `hp=35` healing per use, goes to the worst parts · `bl=1` stops light bleeding, `bl=2` also heavy · `fr=1` sets a fracture ·
+`sg=40` surgery: brings a destroyed part back with 40 % · `pk=90` painkiller for so many seconds · `st=1` fills the stamina · `w=` `e=` water and energy (−40…+60) ·
+`b=stam:30:120,aim:8:60` effects `id:value:seconds`, `a=…` after-effects that start when the effects end (negative values).
+Effect ids: `stam` stamina recovery %, `run` speed %, `aim` accuracy %, `carry` kg, `reg` healing in HP a minute, `res` less damage %, `hear` `sight` %, `fog` tide protection %,
+`search` faster searching %, `quiet` quieter steps %, `thirst` `hunger` % slower. Stimulants are strong, short and have an after-effect. **Only invented drugs or plain
+medical words** (止血帯, 鎮痛剤, 生理食塩水 …), never narcotics.
+Anchors: plain bandage 400 CR (t 2, bl 1), tourniquet 1,100 (heavy), first-aid kit 2,400 (hp 35 ×3), surgery set 6,500, injector 4,000+.
+
+### food — `w e t` (+ `drink=1` for drinks)
+`w=30` water, `e=40` energy, of 100 each; may be negative (salty food makes thirsty, coffee costs water). `hp`, `st=1`, `b=`, `a=` as above, small. 60–4,000 CR.
+
+### throw — `kind rad fuse thr` + `dmg pen dur`
+`kind=frag|smoke|flash|fire|decoy|gas|flare rad=4 (tiles) fuse=3 (s) thr=11 (tiles) dmg=110 pen=25 dur=12 (s)`. 800–14,000 CR.
+
+### tool
+`fix=armor|gun amt=30 loss=6 n=3` repairs 30 points per use and lowers the maximum by up to 6 % · `pick=1 t=4 noi=40 n=5` opens a locked container in 4 s, heard
+40 % as far as breaking it open (without a tool: 9 s, 100 %).
+
+### key — `lock=port_01 n=10`
+One key per site of `js/data/locks.js` (36 per map, kind and place are in the comments there). The name says the place 「第二倉庫 三番棚の鍵」, the description helps to
+find it. `n` = number of uses 4–40. CR: tier 1 1,200–5,000 · tier 2 4,000–14,000 · tier 3 12,000–45,000, safes and weapon cases dearer.
+
+### goods — type `valuable` (somebody pays for it) or `junk` (scrap and consumables, r1–2, mostly below 1,500)
+`cat=` one of elec 電子部品 · tool 工具 · hard 金物 · ind 産業部品 · chem 薬品・燃料 · build 建材 · house 日用品 · cloth 衣類・布 · office 事務用品 · medsup 医療用品 ·
+jewel 宝飾 · art 美術・骨董 · doc 文書・情報 · coll 収集品 · toy 玩具・遊戯 · sport 運動用品 · souv 土産 · sea 船具・漁具.
+`map=port|refinery|shipyard` only found there (about every tenth). Sizes: two thirds 1x1, a quarter 2 cells, the rest up to 3x3.
+Traders take goods in exchange, the hideout and the collection need them, so every item should be a thing of its own, not a recolour with another adjective.
+
+### rare — rarity 6 「幻」
+Things people tell stories about. One drawing each, more detailed than usual and with a soft `R.glow`. 90,000–1,200,000 CR.
+
+## 3. Drawings
+
+`js/render/iconkit.js` is the kit (read its header, `Shape`, `Rec`, the helpers at the end); `js/render/icons.js` shows the style with 59 examples.
+
+```js
+import { D, P, C, OUTLINE, shade, tintOr, screw, glint, label, mark, word } from './iconkit.js';
+D.fd_can = { w: 74, h: 100, v: 3, draw(R, W, H, o) { … } };
+```
+
+- One module, own prefix (table above). Never edit another module, `icons.js` or `iconkit.js`. A form serves about 4–10 items through `o.v`, `o.tint`, `o.tint2`, `o.mark`;
+  give each tint a sensible default. `R.lod` (icon height in px) lets you drop detail when small; the grid shows 38 px a cell.
+- Light from the top left. Muted, slightly worn colours like the materials `C`; no pure white, no neon. A clear silhouette first, then two or three telling details. No outlines of
+  your own, the kit makes them. Long things lie, muzzle to the right.
+- Cost: 8–70 paint calls for items of one or two cells, up to 130 for larger ones (`part` ≈ 4, `tube` ≈ 4, `line`/`fill` 1).
+
+## 4. Check
+
+```
+node tools/catlint.mjs guns                                       # every rule above, also against the other modules
+node tools/catsheet.mjs guns $S/sheet.png --only=gun_ --port=94xx # look at it (own port for every run)
+```
+Both must be clean; look at every drawing at least once in the sheet. The font check comes later, for all modules together.
