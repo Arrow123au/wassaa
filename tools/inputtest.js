@@ -46,6 +46,7 @@ Input.setLayout({
   scale: P.has('scale') ? Number(P.get('scale')) : 1, opacity: P.has('opacity') ? Number(P.get('opacity')) : 1,
 });
 if (flag('interact', false)) Input.setButton('interact', { visible: true, label: '調べる' });
+if (flag('throw', false)) { Input.setButton('throw', { visible: true, label: '破片', badge: 3 }); Input.setButton('throwNext', { visible: true }); }
 
 // ------------------------------------------------------------------ panel (sits in the top-centre HUD strip)
 const panel = css(document.createElement('div'), {
@@ -54,7 +55,7 @@ const panel = css(document.createElement('div'), {
   pointerEvents: 'auto', zIndex: '2',
 });
 hud.appendChild(panel);
-const S = { left: flag('left', false), on: true, show: flag('show', false), interact: flag('interact', false) ? 1 : 0, prog: false, scaleI: 1, opI: 0 };
+const S = { left: flag('left', false), on: true, show: flag('show', false), interact: flag('interact', false) ? 1 : 0, throw: flag('throw', false), prog: false, scaleI: 1, opI: 0 };
 const SCALES = [0.8, 1, 1.3], OPS = [1, 0.6, 0.3];
 const INTERACT = [null, ['調べる', false], ['開く', false], ['脱出', true]];
 function pbtn(label, fn) {
@@ -73,6 +74,7 @@ const B = {
   on: pbtn('有効', () => { S.on = !S.on; Input.enable(S.on); }),
   interact: pbtn('調べる', () => { S.interact = (S.interact + 1) % INTERACT.length; applyInteract(); }),
   prog: pbtn('進捗', () => { S.prog = !S.prog; if (!S.prog) { Input.setButton('reload', { progress: 0 }); Input.setButton('heal', { badge: null }); } }),
+  throw: pbtn('投げる', () => { S.throw = !S.throw; Input.setButton('throw', { visible: S.throw, label: '破片', badge: 3 }); Input.setButton('throwNext', { visible: S.throw }); }),
   show: pbtn('PC表示', () => { S.show = !S.show; Input.setLayout({ showOnDesktop: S.show }); }),
   scale: pbtn('大きさ', () => { S.scaleI = (S.scaleI + 1) % SCALES.length; Input.setLayout({ scale: SCALES[S.scaleI] }); }),
   op: pbtn('濃さ', () => { S.opI = (S.opI + 1) % OPS.length; Input.setLayout({ opacity: OPS[S.opI] }); }),
@@ -83,7 +85,7 @@ function applyInteract() {
   else Input.setButton('interact', { visible: true, label: v[0], highlight: v[1], progress: 0 });
 }
 function refreshPanel() {
-  const st = { left: S.left, on: S.on, interact: S.interact > 0, prog: S.prog, show: S.show, scale: S.scaleI !== 1, op: S.opI !== 0 };
+  const st = { left: S.left, on: S.on, interact: S.interact > 0, throw: S.throw, prog: S.prog, show: S.show, scale: S.scaleI !== 1, op: S.opI !== 0 };
   for (const k in B) {
     const b = B[k];
     let txt = b._label;
@@ -177,7 +179,7 @@ function placeFurniture(L) {
   const ph = panel.style.display === 'none' ? 0 : panel.offsetHeight + 6;
   css(readout, { top: (top2 + ph) + 'px', transform: 'translate(-50%,0)', fontSize: W < 380 ? '9px' : '10px' });
   let cluster = Math.min(L.hints.move.y - L.hints.move.r, L.hints.aim.y - L.hints.aim.r);
-  for (const k of ['reload', 'swap', 'heal', 'interact', 'sprint', 'sneak']) {
+  for (const k of ['reload', 'swap', 'heal', 'interact', 'throw', 'sprint', 'sneak']) {
     const b = L.buttons[k];
     if (b.visible) cluster = Math.min(cluster, b.y - b.r);
   }
@@ -228,6 +230,11 @@ function draw() {
   ctx.strokeStyle = '#0e1514'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = '#0e1514'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(pl.a) * 12, cy + Math.sin(pl.a) * 12); ctx.stroke();
+  if (st.throwAim.on) {      // where it would land (the game draws this in js/render/render.js)
+    ctx.strokeStyle = '#ffce76'; ctx.lineWidth = 1.5;
+    const tx = cx + st.throwAim.x * 160, ty = cy + st.throwAim.y * 160;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(tx, ty); ctx.moveTo(tx + 26, ty); ctx.arc(tx, ty, 26, 0, Math.PI * 2); ctx.stroke();
+  }
   if (st.mouse.active && !st.touch) {
     ctx.strokeStyle = st.fire ? '#ff4d3a' : '#e8e4d8'; ctx.lineWidth = 1.5;
     const mx = st.mouse.x, my = st.mouse.y;
@@ -245,6 +252,7 @@ function text() {
   return [
     'move  x ' + f2(st.move.x) + ' y ' + f2(st.move.y) + '  |' + st.moveMag.toFixed(2) + '|  sprint ' + dot(st.sprint) + ' sneak ' + dot(st.sneak),
     'aim   x ' + f2(st.aim.x) + ' y ' + f2(st.aim.y) + '  |' + st.aimMag.toFixed(2) + '|  active ' + dot(st.aimActive) + ' fire ' + dot(st.fire) + ' edges ' + T.edgeCount,
+    'throw ' + dot(st.throwAim.on) + ' x ' + f2(st.throwAim.x) + ' y ' + f2(st.throwAim.y),
     'mouse ' + Math.round(st.mouse.x) + ',' + Math.round(st.mouse.y) + ' ' + dot(st.mouse.active) + '  touch ' + dot(st.touch) +
       '  ' + L.w + 'x' + L.h + (L.portrait ? ' portrait' : ' landscape') + ' s' + L.scale.toFixed(2) + (L.leftHanded ? ' left' : ''),
     'log   ' + (recent || '-'),

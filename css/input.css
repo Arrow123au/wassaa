@@ -88,6 +88,7 @@
 /* small buttons (sprint / sneak, inventory / map) and the 4-glyph リロード: 11 px keeps the caption inside the circle */
 .tc-btn-reload .tc-cap, .tc-btn-sprint .tc-cap, .tc-btn-sneak .tc-cap,
 .tc-btn-inventory .tc-cap, .tc-btn-map .tc-cap { font-size: 11px; line-height: 12px; }
+.tc-btn-throw .tc-cap, .tc-btn-heal .tc-cap { font-size: 11px; line-height: 12px; }
 .tc-btn-pause .tc-ico { width: 46%; height: 46%; }
 .tc-btn-inventory .tc-ico, .tc-btn-map .tc-ico { width: 42%; height: 42%; }
 .tc-btn-sprint .tc-ico, .tc-btn-sneak .tc-ico { width: 42%; height: 42%; }
@@ -133,6 +134,32 @@
   animation: tc-deny .26s linear;
 }
 
+/* the picture of the thing itself in place of the icon (throw, its chip, quick treatment) */
+.tc-pic { display: none; flex: none; width: 62%; height: 46%; background: center / contain no-repeat; }
+.tc-btn.is-pic .tc-pic { display: block; }
+.tc-btn.is-pic .tc-face > .tc-ico { display: none; }
+
+/* how urgent it is (quick treatment). calm: nothing to do; none: something is wrong and nothing in the bags helps */
+.tc-btn[data-tone="calm"] .tc-face { border-color: rgba(159, 179, 171, .34); color: rgba(159, 179, 171, .8); }
+.tc-btn[data-tone="calm"] .tc-cap { color: #b4c4bd; }
+.tc-btn[data-tone="mild"] .tc-face { border-color: #b9c9c2; background: rgba(28, 40, 37, .62); }
+.tc-btn[data-tone="warn"] .tc-face { border-color: #ffce76; background: rgba(58, 42, 14, .66); color: #ffce76; }
+.tc-btn[data-tone="warn"] .tc-cap { color: #ffdfa3; }
+.tc-btn[data-tone="bad"] .tc-face { border-color: #ff6b5a; background: rgba(66, 18, 13, .7); color: #ffb9ae; box-shadow: 0 0 14px rgba(255, 77, 58, .35); }
+.tc-btn[data-tone="bad"] .tc-cap { color: #ffcfc7; }
+.tc-btn[data-tone="none"] .tc-face { border-style: dashed; border-color: #ff8d7d; background: rgba(14, 21, 20, .3); color: rgba(255, 141, 125, .75); }
+.tc-btn[data-tone="none"] .tc-cap { color: #ffb9ae; }
+.tc-btn[data-tone="none"] .tc-face::before {
+  content: "";
+  position: absolute; left: 24%; top: 33%;
+  width: 52%; height: 2px;
+  background: #ff8d7d;
+  box-shadow: 0 0 0 1px rgba(14, 21, 20, .75);
+  transform: rotate(-38deg);
+}
+.tc-btn[data-tone="warn"] .tc-ring { stroke: #ffce76; }
+.tc-btn[data-tone="bad"] .tc-ring { stroke: #ff6b5a; }
+
 /* progress ring (reload / heal / search) */
 .tc-ring {
   position: absolute;
@@ -153,7 +180,7 @@
 /* small count badge (meds left etc.) */
 .tc-badge {
   position: absolute;
-  top: -3px; left: -4px;   /* inner (screen-centre) side; mirrored for left-handed below */
+  top: 0; left: 0;         /* on the rim, inner (screen-centre) side; mirrored for left-handed below */
   min-width: 18px; height: 18px;
   padding: 0 5px;
   box-sizing: border-box;
@@ -166,8 +193,63 @@
   visibility: hidden;
 }
 .tc-btn.is-badge .tc-badge { visibility: visible; }
-.tc-layer.is-left .tc-badge { left: auto; right: -4px; }
+.tc-layer.is-left .tc-badge { left: auto; right: 0; }
 .tc-btn.is-dis .tc-badge { background: #9fb3ab; }
+
+/* ------------------------------------------------------------------ the throw */
+/* a chip that takes the next kind in hand: its picture, and two small arrows at the rim */
+.tc-btn-throwNext .tc-face { border-color: rgba(232, 228, 216, .42); background: rgba(14, 21, 20, .58); }
+.tc-btn-throwNext .tc-pic { width: 60%; height: 60%; opacity: .92; }
+.tc-btn-throwNext.is-pic .tc-face > .tc-ico {
+  display: block;
+  position: absolute; right: -4px; bottom: -4px;
+  width: 17px; height: 17px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #c9c4b6;
+  color: #0e1514;
+  stroke-width: 2.6;
+}
+.tc-layer.is-left .tc-btn-throwNext.is-pic .tc-face > .tc-ico { right: auto; left: -4px; }
+
+/* the finger is off the button: the button itself is the way out */
+.tc-void {
+  position: absolute; inset: 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px dashed #ff8d7d;
+  background: rgba(40, 14, 11, .74);
+  color: #ffb9ae;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  font-size: 11px; line-height: 12px; font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+}
+.tc-void .tc-ico { width: 34%; height: 34%; stroke-width: 2.4; }
+.tc-btn-throw.is-aim .tc-face, .tc-btn-throw.is-void .tc-face,
+.tc-btn-throw.is-aim .tc-badge, .tc-btn-throw.is-void .tc-badge { opacity: 0; }
+.tc-btn-throw.is-aim .tc-void, .tc-btn-throw.is-void .tc-void { opacity: 1; }
+.tc-btn-throw.is-void .tc-void { border-style: solid; border-color: #fff; background: #b3301f; color: #fff; }
+
+.tc-toss {
+  position: absolute; left: 0; top: 0;
+  width: 0; height: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.tc-toss.is-on { opacity: 1; visibility: visible; }
+.tc-toss > i { position: absolute; box-sizing: border-box; }
+.tc-toss-ring { border-radius: 50%; border: 1.5px dashed rgba(255, 206, 118, .42); }
+.tc-toss-line { left: 0; top: -1px; width: 1px; height: 2px; background: rgba(255, 206, 118, .75); transform-origin: 0 50%; }
+.tc-toss-knob {
+  left: -25px; top: -25px; width: 50px; height: 50px;
+  border-radius: 50%;
+  border: 2px solid #ffce76;
+  background: rgba(255, 206, 118, .16);
+  will-change: transform;
+}
 
 /* ------------------------------------------------------------------ sticks */
 .tc-stick {
