@@ -1,0 +1,376 @@
+FOGLINE sound effects: sources
+
+Every recording below is in the public domain (CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/).
+No attribution is required; it is given with thanks. The recordings were cut, layered and mixed for the game.
+
+The Free Firearm Sound Library - Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney - CC0 1.0 - https://opengameart.org/content/the-free-firearm-sound-library
+2.wav - adcbicycle - CC0 1.0 - https://freesound.org/s/13843/
+3.wav - adcbicycle - CC0 1.0 - https://freesound.org/s/13844/
+4.wav - adcbicycle - CC0 1.0 - https://freesound.org/s/13845/
+8.wav - adcbicycle - CC0 1.0 - https://freesound.org/s/13849/
+38.wav - adcbicycle - CC0 1.0 - https://freesound.org/s/14186/
+throatslashadd.wav - Abyssmal - CC0 1.0 - https://freesound.org/s/35214/
+0129_Walking on Metal 1.wav - hello_flowers - CC0 1.0 - https://freesound.org/s/39473/
+helicopter_over_the_park.aif - Heigh-hoo - CC0 1.0 - https://freesound.org/s/43122/
+footstepswetgrass.WAV - stomachache - CC0 1.0 - https://freesound.org/s/48248/
+Metal Door Slam_SoundSmith.wav - Lunardrive - CC0 1.0 - https://freesound.org/s/48980/
+Cell Phone Interference Noise 2.wav - RutgerMuller - CC0 1.0 - https://freesound.org/s/50700/
+Footsteps on Tiles.wav - RutgerMuller - CC0 1.0 - https://freesound.org/s/50725/
+Kitchen Drawer Close 1.wav - RutgerMuller - CC0 1.0 - https://freesound.org/s/50733/
+boat_on_the_dock.wav - suonidigenova - CC0 1.0 - https://freesound.org/s/55041/
+Gull.wav - nigelcoop - CC0 1.0 - https://freesound.org/s/73497/
+Rattle1.wav - BMacZero - CC0 1.0 - https://freesound.org/s/94131/
+Clink1.wav - BMacZero - CC0 1.0 - https://freesound.org/s/96134/
+Thud2.wav - BMacZero - CC0 1.0 - https://freesound.org/s/96137/
+Thud3.wav - BMacZero - CC0 1.0 - https://freesound.org/s/96138/
+Skinnjacka.wav - Ryding - CC0 1.0 - https://freesound.org/s/97167/
+Vårjacka.wav - Ryding - CC0 1.0 - https://freesound.org/s/97171/
+foghorn.wav - tec studios - CC0 1.0 - https://freesound.org/s/99630/
+record static 2.wav - Cambra - CC0 1.0 - https://freesound.org/s/102697/
+Big Fan at Hilversum Trainstation.aif - RutgerMuller - CC0 1.0 - https://freesound.org/s/104017/
+Wooden Door Squeaking Opened Slowly 3.aif - RutgerMuller - CC0 1.0 - https://freesound.org/s/104096/
+FilingCabinet.aif - klakmart - CC0 1.0 - https://freesound.org/s/108268/
+double hit with dust fall.aiff - SoundCollectah - CC0 1.0 - https://freesound.org/s/109735/
+hit with dust fall.aiff - SoundCollectah - CC0 1.0 - https://freesound.org/s/109746/
+Old Heavy Parchment.wav - Dredile - CC0 1.0 - https://freesound.org/s/112579/
+wind_howling_01.wav - Fasolt - CC0 1.0 - https://freesound.org/s/113173/
+wind_howling_03.wav - Fasolt - CC0 1.0 - https://freesound.org/s/113175/
+wind_howling_04.wav - Fasolt - CC0 1.0 - https://freesound.org/s/113176/
+Schlonk.aif - kougloff - CC0 1.0 - https://freesound.org/s/117556/
+Velcro.wav - EverydaySounds - CC0 1.0 - https://freesound.org/s/125063/
+wood stove latch.wav - adeluc4 - CC0 1.0 - https://freesound.org/s/125343/
+AR15 chambering 2.aif - ceremonialchapstick - CC0 1.0 - https://freesound.org/people/ceremonialchapstick/sounds/142893/
+Shotgun shell ejection.aif - JohnDelayniKIng - CC0 1.0 - https://freesound.org/people/JohnDelayniKIng/sounds/147261/
+Medium Splash 1.aif - timgormly - CC0 1.0 - https://freesound.org/s/148317/
+.22 ricochet.mp3 - cedarstudios - CC0 1.0 - https://freesound.org/people/cedarstudios/sounds/148827/
+ricochet.mp3 - cedarstudios - CC0 1.0 - https://freesound.org/people/cedarstudios/sounds/148840/
+FireExtinguisher.wav - Planet-Leader - CC0 1.0 - https://freesound.org/s/155516/
+gun sounds cocking/safetry switch/handling - BenDicks - CC0 1.0 - https://freesound.org/people/BenDicks/sounds/156674/
+Mossberg 500A - 1  shot and echo - AnthonyChan0 - CC0 1.0 - https://freesound.org/s/159706/
+Thud_metallic_2.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164219/
+Thud_metallic_1.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164220/
+Clang metallic 2.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164561/
+Clang metallic 1.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164562/
+Pan impact 12.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164574/
+Pan impact 7.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164578/
+Pan impact 6.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164579/
+Pan impact 9.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164581/
+Water splash 3.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164592/
+Spray 3.wav - Adam_N - CC0 1.0 - https://freesound.org/s/164685/
+Large Drawer.wav - Alvinwhatup2 - CC0 1.0 - https://freesound.org/s/165110/
+Explosion with debris - authentic. 4kg TNT - sidohzen - CC0 1.0 - https://freesound.org/people/sidohzen/sounds/165808/
+Water_drop_4.wav - Adam_N - CC0 1.0 - https://freesound.org/s/166318/
+Frying Pan Over The Head - AlecCorday - CC0 1.0 - https://freesound.org/s/169928/
+Footsteps, Tile, Male Sneakers, Fast Pace.wav - SpliceSound - CC0 1.0 - https://freesound.org/s/170505/
+Bullet Casings.wav - swidmark - CC0 1.0 - https://freesound.org/people/swidmark/sounds/171322/
+Creaking Metal - With Metallic Reverb - EagleStealthTeam - CC0 1.0 - https://freesound.org/s/172407/
+110728_01 (2) seagull.wav - toiletrolltube - CC0 1.0 - https://freesound.org/s/174903/
+110728_01 (6) seagull.wav - toiletrolltube - CC0 1.0 - https://freesound.org/s/174905/
+Moaning Chair.aif - Housed1J - CC0 1.0 - https://freesound.org/s/175410/
+Medicine Cabinet.wav - forestclay - CC0 1.0 - https://freesound.org/s/178752/
+shipyard3 - timsc - CC0 1.0 - https://freesound.org/s/179898/
+shipyard4 - timsc - CC0 1.0 - https://freesound.org/s/179906/
+Rummaging through Luggage - DapperDaniel - CC0 1.0 - https://freesound.org/s/180686/
+Whoosh02.wav - kingsrow - CC0 1.0 - https://freesound.org/s/181578/
+Pills Handling Open Shake.wav - CapsLok - CC0 1.0 - https://freesound.org/s/181610/
+Paper Crumple.wav - CapsLok - CC0 1.0 - https://freesound.org/s/181908/
+Silenced Sniper Rifle.flac - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/182815/
+Artillery Shots.flac - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/182822/
+Sniper Shots & Reload.flac - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/184360/
+BodyFall.wav - 000600 - CC0 1.0 - https://freesound.org/s/187136/
+incoming Ricochets .wav - rakurka - CC0 1.0 - https://freesound.org/people/rakurka/sounds/187533/
+Cannon Shot - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/187767/
+Cutting tomato.wav - SpliceSound - CC0 1.0 - https://freesound.org/s/188192/
+ratchet.wav - Nomadyag - CC0 1.0 - https://freesound.org/s/193058/
+Eating Chips.wav - Agaxly - CC0 1.0 - https://freesound.org/s/194463/
+BreakingVase02.wav - kingsrow - CC0 1.0 - https://freesound.org/s/194684/
+BreakingVase01.wav - kingsrow - CC0 1.0 - https://freesound.org/s/194685/
+ANI - Wine glass - Rubbing 1a - ani_music - CC0 1.0 - https://freesound.org/s/198403/
+Paper Bag and Bottle Handling FF387.aif - martinimeniscus - CC0 1.0 - https://freesound.org/s/199418/
+Two thumps - Mafon2 - CC0 1.0 - https://freesound.org/s/203086/
+glass-shattering_04.ogg - C_Rogers - CC0 1.0 - https://freesound.org/s/203372/
+glass-shattering_05.ogg - C_Rogers - CC0 1.0 - https://freesound.org/s/203377/
+glass_shard_bounce_2.ogg - C_Rogers - CC0 1.0 - https://freesound.org/s/203378/
+glass_shard_bounce.ogg - C_Rogers - CC0 1.0 - https://freesound.org/s/203379/
+20131120_locker_ZoomH1XY.wav - Soundscape_Leuphana - CC0 1.0 - https://freesound.org/s/208766/
+20131203_Closing Locker _ZoomH2nXY.wav - Soundscape_Leuphana - CC0 1.0 - https://freesound.org/s/209656/
+Brass bullet shell casing drop onto concrete, multiple takes - GrayJoy - CC0 1.0 - https://freesound.org/people/GrayJoy/sounds/210102/
+Cell door 4.aiff - kd_jack - CC0 1.0 - https://freesound.org/s/214232/
+squeaky wooden door solid close.wav - CastIronCarousel - CC0 1.0 - https://freesound.org/s/216879/
+human grunts 2 - Halgrimm - CC0 1.0 - https://freesound.org/s/218894/
+human grunts 3 - Halgrimm - CC0 1.0 - https://freesound.org/s/218895/
+Ripping Clothing - CraigSnedeker - CC0 1.0 - https://freesound.org/s/221679/
+357 Magnum Ext 2 shots Empty Chamber Clicks.wav - klangfabrik - CC0 1.0 - https://freesound.org/people/klangfabrik/sounds/232867/
+Key In Door.mp3 - bmusic92 - CC0 1.0 - https://freesound.org/s/232918/
+Breaking Glass #3.wav - Agaxly - CC0 1.0 - https://freesound.org/s/233605/
+Breaking Glass #1.wav - Agaxly - CC0 1.0 - https://freesound.org/s/233607/
+Small Bones Breaking.wav - ProductionNow - CC0 1.0 - https://freesound.org/s/234235/
+Eating Juicy Meat.wav - ProductionNow - CC0 1.0 - https://freesound.org/s/234237/
+thunder 1.wav - FenrirFangs - CC0 1.0 - https://freesound.org/s/234737/
+Artillery Gunfire - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/239137/
+Thunder Medium/Long - Samulis - CC0 1.0 - https://freesound.org/s/242017/
+12 V cap open.wav - 961_Studios - CC0 1.0 - https://freesound.org/s/244409/
+12 V cap Close.wav - 961_Studios - CC0 1.0 - https://freesound.org/s/244410/
+duct tape unroll 6 - AlaskaRobotics - CC0 1.0 - https://freesound.org/s/245199/
+duct tape unroll 5 - AlaskaRobotics - CC0 1.0 - https://freesound.org/s/245200/
+Glass ding.wav - blukotek - CC0 1.0 - https://freesound.org/s/245858/
+opening a bottle of soda water.wav - blukotek - CC0 1.0 - https://freesound.org/s/246059/
+biting an apple.wav - blukotek - CC0 1.0 - https://freesound.org/s/249322/
+pressing a light toggle switch - hintringer - CC0 1.0 - https://freesound.org/s/249931/
+ship engine.wav - monotraum - CC0 1.0 - https://freesound.org/s/253606/
+Thunder 1 - Yoyodaman234 - CC0 1.0 - https://freesound.org/s/253953/
+glass before 2.flac - arseniiv - CC0 1.0 - https://freesound.org/s/259949/
+Staten Island Ferry Horn (Close).mp3 - nathanvladimirovich - CC0 1.0 - https://freesound.org/s/261847/
+Warning Siren / War Siren  - Trondheim Norway.mp3 - Ubehag - CC0 1.0 - https://freesound.org/s/262278/
+Gym Lights Powering Up - OBXJohn - CC0 1.0 - https://freesound.org/s/262510/
+Gun Cocking Sound.wav - ricexzeeb - CC0 1.0 - https://freesound.org/people/ricexzeeb/sounds/262598/
+AR15 Various Sounds - wadaltmon - CC0 1.0 - https://freesound.org/people/wadaltmon/sounds/263513/
+metal on concrete - zaneclampett - CC0 1.0 - https://freesound.org/s/263619/
+Footsteps Undergrowth 01 - aglinder - CC0 1.0 - https://freesound.org/s/264470/
+Bundeswehr Bag, Light, Heavy Movement, PROCESSED, 24bit96kHz_003.wav - Michael Klier - CC0 1.0 - https://freesound.org/s/264653/
+Fumbling around in toolbox - GreekIrish - CC0 1.0 - https://freesound.org/s/265311/
+Aerosols Various 01 - aglinder - CC0 1.0 - https://freesound.org/s/265579/
+Velcro - WeeJee_vdH - CC0 1.0 - https://freesound.org/s/267713/
+ASTHMA INHALER.wav - beautifuldaymonster1968 - CC0 1.0 - https://freesound.org/s/269423/
+Gun Handling.wav - danhelbling - CC0 1.0 - https://freesound.org/people/danhelbling/sounds/272394/
+lino_17c_boots_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/272556/
+lino_18c_trekkingboots_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/272557/
+paving_16c_trekkingshoes_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273106/
+paving_10c_startassneakers_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273113/
+paving_11c_sneakers_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273115/
+paving_17c_boots_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273116/
+paving_18c_trekkingboots_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273117/
+wood_10b_startassneakers_shuffle.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273384/
+wood_16c_trekkingshoes_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/273402/
+soil_16c_trekkingshoes_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/278929/
+soil_17c_boots_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/278930/
+soil_18c_trekkingboots_run.wav - sturmankin - CC0 1.0 - https://freesound.org/s/278931/
+Sea waves in a cave - Eelke - CC0 1.0 - https://freesound.org/s/279047/
+Water_Paddle_heavy_027.wav - EpicWizard - CC0 1.0 - https://freesound.org/s/316568/
+Water_Paddle_heavy_025.wav - EpicWizard - CC0 1.0 - https://freesound.org/s/316570/
+Water_Paddle_heavy_029.wav - EpicWizard - CC0 1.0 - https://freesound.org/s/316574/
+Water_Paddle_soft_021.wav - EpicWizard - CC0 1.0 - https://freesound.org/s/316577/
+Water_Paddle_soft_023.wav - EpicWizard - CC0 1.0 - https://freesound.org/s/316598/
+Big Splash.wav - Bird_man - CC0 1.0 - https://freesound.org/s/316744/
+Breathless Panting_1 - Drkvixn91 - CC0 1.0 - https://freesound.org/s/317477/
+Breathless Panting_2 - Drkvixn91 - CC0 1.0 - https://freesound.org/s/317478/
+waves_on_the shore.WAV - ivolipa - CC0 1.0 - https://freesound.org/s/317658/
+Bouncing Shell Casings (Various Sizes) - GryffDavid - CC0 1.0 - https://freesound.org/people/GryffDavid/sounds/318964/
+Ratchet.wav - KenRT - CC0 1.0 - https://freesound.org/s/319996/
+Eating a baguette.wav - inbeeld - CC0 1.0 - https://freesound.org/s/320673/
+distant explosions - Kostrava - CC0 1.0 - https://freesound.org/people/Kostrava/sounds/320788/
+Opatija Choppy Waves.WAV - freesoundjon01 - CC0 1.0 - https://freesound.org/s/323781/
+heating system - Bastard Fish - CC0 1.0 - https://freesound.org/s/326986/
+hissing_gas - zischendes gas.wav - Taberius - CC0 1.0 - https://freesound.org/s/327534/
+quick tear magazine paper - byMax - CC0 1.0 - https://freesound.org/s/327989/
+staple gun shooting.wav - aerror - CC0 1.0 - https://freesound.org/s/328768/
+GullsChatter.wav - LouisDirector - CC0 1.0 - https://freesound.org/s/331685/
+Bris-004.wav - Andre_Desartistes - CC0 1.0 - https://freesound.org/s/331913/
+Bris-017.wav - Andre_Desartistes - CC0 1.0 - https://freesound.org/s/331926/
+big thud.wav - Reitanna - CC0 1.0 - https://freesound.org/s/332661/
+big thud2.wav - Reitanna - CC0 1.0 - https://freesound.org/s/332668/
+steel_door_opened_with_keys_record20151219023838.mp3 - growlerr - CC0 1.0 - https://freesound.org/s/333035/
+Intense Sizzling 4 - Yoyodaman234 - CC0 1.0 - https://freesound.org/s/334672/
+Metal Shed Door Close 1 - Yoyodaman234 - CC0 1.0 - https://freesound.org/s/334683/
+keys 04.wav - Anthousai - CC0 1.0 - https://freesound.org/s/336195/
+Boom_01.wav - Faulkin - CC0 1.0 - https://freesound.org/s/336487/
+LowThump_01.wav - Faulkin - CC0 1.0 - https://freesound.org/s/336494/
+coins - in cloth 02.wav - Anthousai - CC0 1.0 - https://freesound.org/s/336574/
+pentax me - shutter 01.wav - Anthousai - CC0 1.0 - https://freesound.org/s/337226/
+pentax me - shutter 02.wav - Anthousai - CC0 1.0 - https://freesound.org/s/337231/
+bullet shells - handfull - consolidated.wav - Anthousai - CC0 1.0 - https://freesound.org/s/337236/
+Soft Wind Blowing.wav - Aeonemi - CC0 1.0 - https://freesound.org/s/337692/
+hammer v1.wav - blukotek - CC0 1.0 - https://freesound.org/s/337816/
+Steel_On_Steel_Impacts_Many.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340493/
+Steel_Sheet_Banging.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340495/
+Metallic_Barrel_Hits_Various.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340496/
+Light_Metal_Rattle_Medium_2.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340505/
+Metallic_Ringing_Clicks_Hits.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340523/
+Metallic_Barrel_Hits_Various_2.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340533/
+Metallic_Chain_Dropping_Onto_Wood.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340534/
+Metallic_Rattle.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340552/
+Metallic_Tapping.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340564/
+Metallic_Smash.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340566/
+Repeated_Metal_Rattles.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340576/
+Ratchet_Triple_Click_Slow.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340577/
+Compressor_Running.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340627/
+Factory_Crane_Roll_Long.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340633/
+JCB_Engine_Revving_Up.wav - mickyman5000 - CC0 1.0 - https://freesound.org/s/340685/
+Glass_Smash.wav - Brokenphono - CC0 1.0 - https://freesound.org/s/343756/
+Swig_of_Whiskey_001.wav - Brokenphono - CC0 1.0 - https://freesound.org/s/344145/
+Swig_of_Whiskey_002.wav - Brokenphono - CC0 1.0 - https://freesound.org/s/344147/
+Thump_001.wav - Brokenphono - CC0 1.0 - https://freesound.org/s/344149/
+Thump_004.wav - Brokenphono - CC0 1.0 - https://freesound.org/s/344151/
+Thump_002.wav - Brokenphono - CC0 1.0 - https://freesound.org/s/344153/
+Wrapping Paper Rustle - Eipeiknip - CC0 1.0 - https://freesound.org/s/344433/
+Male_Slow_Breathing_01 - Artmasterrich - CC0 1.0 - https://freesound.org/s/345459/
+Typewriter_samples.aif - Materjal - CC0 1.0 - https://freesound.org/s/346473/
+Body fall_04.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346692/
+Body fall_03.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346693/
+Body fall_02.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346694/
+Body fall_01.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346695/
+Chink_04.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346696/
+Chink_03.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346697/
+Chink_02.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346698/
+Chink_01.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346699/
+Chink_05.wav - Adam_N - CC0 1.0 - https://freesound.org/s/346701/
+MECH-KEYBOARD-02.wav - newagesoup - CC0 1.0 - https://freesound.org/s/348238/
+MECH-KEYBOARD-01.wav - newagesoup - CC0 1.0 - https://freesound.org/s/348239/
+PUNCH-BOXING-02.wav - newagesoup - CC0 1.0 - https://freesound.org/s/348243/
+Clatter wood_04.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349263/
+Clatter wood_02.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349265/
+Clatter wood_01.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349266/
+Clatter wood_08.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349267/
+Clatter wood_07.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349268/
+Clatter wood_05.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349270/
+Coin on coins_04.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349274/
+Coin on coins_02.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349276/
+Coin on coins_08.wav - Adam_N - CC0 1.0 - https://freesound.org/s/349278/
+Calm Wind - Equality_X12 - CC0 1.0 - https://freesound.org/s/350578/
+Wood crack - Diramus - CC0 1.0 - https://freesound.org/s/351422/
+Cruise Ship Horn, 3x - Kinoton - CC0 1.0 - https://freesound.org/s/352374/
+Woosh (stick swung in the air) - Dalesome - CC0 1.0 - https://freesound.org/s/352719/
+Small Zipper - Kinoton - CC0 1.0 - https://freesound.org/s/352849/
+place glass object.wav - milpower - CC0 1.0 - https://freesound.org/s/353105/
+Analog Stopwatch Winding - Kinoton - CC0 1.0 - https://freesound.org/s/353108/
+Ship Bell Single Ring - Sojan - CC0 1.0 - https://freesound.org/s/353233/
+drip11.mp3 - tec studios - CC0 1.0 - https://freesound.org/s/353685/
+Footsteps_6_Dirt_shoe.wav - monte32 - CC0 1.0 - https://freesound.org/s/353799/
+few small branches snapping, close up, high frequency,H6.wav - Bini_trns - CC0 1.0 - https://freesound.org/s/354103/
+splitting an old tree trunk, close up, one single crack, H6.wav - Bini_trns - CC0 1.0 - https://freesound.org/s/354104/
+Bone Crunch.wav - GreatNate98 - CC0 1.0 - https://freesound.org/s/355052/
+Metal sound 3 (mutters and screws) - chrillz3r - CC0 1.0 - https://freesound.org/s/360510/
+160928_0049 wind.wav - toiletrolltube - CC0 1.0 - https://freesound.org/s/361414/
+basement Pravdi st. 24 160928_0262.wav - AlexanderChe - CC0 1.0 - https://freesound.org/s/362429/
+basement Pravdi st. 24 160928_0260.wav - AlexanderChe - CC0 1.0 - https://freesound.org/s/362431/
+Rattling door - alegemaate - CC0 1.0 - https://freesound.org/s/364682/
+Water Waves - alegemaate - CC0 1.0 - https://freesound.org/s/364694/
+Water Splash - alegemaate - CC0 1.0 - https://freesound.org/s/364700/
+Water Splashes - alegemaate - CC0 1.0 - https://freesound.org/s/364701/
+Walk Gravel - alegemaate - CC0 1.0 - https://freesound.org/s/364702/
+Cutting with scissors.mp3 - Caitlin_100 - CC0 1.0 - https://freesound.org/s/365549/
+Flashlight clicking.wav - Marissrar - CC0 1.0 - https://freesound.org/s/366897/
+Counting coins into a bowl.wav - tec studios - CC0 1.0 - https://freesound.org/s/367273/
+161105_0175 fireworks nr.wav - toiletrolltube - CC0 1.0 - https://freesound.org/s/368586/
+VSH-06-fist-slam-concrete wall-dry.wav - newagesoup - CC0 1.0 - https://freesound.org/s/369079/
+VSH-21-fist-slam-concrete wall-long.wav - newagesoup - CC0 1.0 - https://freesound.org/s/369095/
+VSH-18-hand-slam-concrete wall-med.wav - newagesoup - CC0 1.0 - https://freesound.org/s/369114/
+VSH-38-pop-concrete wall-med.wav - newagesoup - CC0 1.0 - https://freesound.org/s/369138/
+Mosin Nagant Bolt Action Cycle - Zott820 - CC0 1.0 - https://freesound.org/people/Zott820/sounds/370345/
+Timpani - F2 (Timpani1_Hit_v3_rr1_Sum.wav) - Samulis - CC0 1.0 - https://freesound.org/s/373914/
+Timpani - A#2 (Timpani2_Hit_v4_rr1_Sum.wav) - Samulis - CC0 1.0 - https://freesound.org/s/373919/
+Timpani - F2 (Timpani1_Hit_v3_rr2_Sum.wav) - Samulis - CC0 1.0 - https://freesound.org/s/373928/
+Timpani - rolls - F2 (Timpani1_Roll_v3_rr1_Sum.wav) - Samulis - CC0 1.0 - https://freesound.org/s/373937/
+Timpani - rolls - F2 (Timpani1_Roll_v5_rr1_Sum.wav) - Samulis - CC0 1.0 - https://freesound.org/s/373943/
+Gong (gong_hit_mf.wav) - Samulis - CC0 1.0 - https://freesound.org/s/375533/
+Gong (gong_scrape_1.wav) - Samulis - CC0 1.0 - https://freesound.org/s/375550/
+Windchimes (windchimes_desc1.wav) - Samulis - CC0 1.0 - https://freesound.org/s/375627/
+13GBernardD_jiskry.wav - 13GPanska_Bernard_David - CC0 1.0 - https://freesound.org/s/376837/
+13GBernardD_vulkan.wav - 13GPanska_Bernard_David - CC0 1.0 - https://freesound.org/s/376848/
+16. Cash-register_closing.wav - 13GPanska_Jirova_Tereza - CC0 1.0 - https://freesound.org/s/378269/
+Tearing_cloth.WAV - 13FPanska_Cerny_Jan - CC0 1.0 - https://freesound.org/s/378915/
+Bone Crunching.wav - Leafs67 - CC0 1.0 - https://freesound.org/s/379342/
+oblékání a svlékání bundy - dressing and undressing jackets.wav - 13FPanska_Prochazkova_Lucie - CC0 1.0 - https://freesound.org/s/381656/
+Human Drinking Swallowing Liquid Water - deleted_user_7146007 - CC0 1.0 - https://freesound.org/s/383742/
+Anvil - Lokomo 125 kg - Hammer on 3mm steel 1 time short - ldezem - CC0 1.0 - https://freesound.org/s/386113/
+Chain pulley 750kg - Pulled up 1 short - ldezem - CC0 1.0 - https://freesound.org/s/386172/
+Chain pulley 750kg - Pulled down 1 short - ldezem - CC0 1.0 - https://freesound.org/s/386173/
+Hose - Coupler remove - ldezem - CC0 1.0 - https://freesound.org/s/386182/
+Leg vise - Clang - ldezem - CC0 1.0 - https://freesound.org/s/386196/
+Ratchet drill - Unbranded - Tighten fast and short - ldezem - CC0 1.0 - https://freesound.org/s/386209/
+Steel - Chain drop - ldezem - CC0 1.0 - https://freesound.org/s/386213/
+Steel - Angle iron drop small - ldezem - CC0 1.0 - https://freesound.org/s/386214/
+Steel - Angle iron drop big - ldezem - CC0 1.0 - https://freesound.org/s/386215/
+Steel - Combination drop short - ldezem - CC0 1.0 - https://freesound.org/s/386218/
+Steel - Drop to forge - ldezem - CC0 1.0 - https://freesound.org/s/386219/
+Torch - Ignite flame on - ldezem - CC0 1.0 - https://freesound.org/s/386379/
+Torch - Ignite flame bang - ldezem - CC0 1.0 - https://freesound.org/s/386380/
+Torch - Gas flow - ldezem - CC0 1.0 - https://freesound.org/s/386384/
+Tool-case - Close - ldezem - CC0 1.0 - https://freesound.org/s/386402/
+Tool-case - Close short - ldezem - CC0 1.0 - https://freesound.org/s/386403/
+Tool-case - Big Tool-case close - ldezem - CC0 1.0 - https://freesound.org/s/386404/
+Tool-case - Drawer open fast - ldezem - CC0 1.0 - https://freesound.org/s/386406/
+Fire -massive no cracking.wav - Aegersum - CC0 1.0 - https://freesound.org/s/387924/
+Fabric Flap.wav - akennedybrewer - CC0 1.0 - https://freesound.org/s/389170/
+Waves and Rocks - brentsimpson - CC0 1.0 - https://freesound.org/s/391974/
+METAL SFX & FOLEY, Long light Screeching metal scrapes on stone.wav - Alexbuk - CC0 1.0 - https://freesound.org/s/392055/
+Zipper, Small bag zip  fast.wav - Alexbuk - CC0 1.0 - https://freesound.org/s/392062/
+Zipper, Big long.wav - Alexbuk - CC0 1.0 - https://freesound.org/s/392065/
+Footsteps boots.wav - gpag1 - CC0 1.0 - https://freesound.org/s/392483/
+Ambience INT water drip dropping cave grotto spooky (quinta da regaleira portugal).flac - corkob - CC0 1.0 - https://freesound.org/s/392668/
+Glock 19 Handgun Pistol Slide Cocking Sounds - jackthemurray - CC0 1.0 - https://freesound.org/people/jackthemurray/sounds/393734/
+Turn crank_Squeak_Old_Metal_Machine_Loop.wav - AslakHostaker - CC0 1.0 - https://freesound.org/s/395041/
+Metal Water Bottle Movement Filling and Emptying.WAV - sgcardinal - CC0 1.0 - https://freesound.org/s/395079/
+Ventilation shut down.wav - jokallset - CC0 1.0 - https://freesound.org/s/395881/
+flame in furnace.wav - jokallset - CC0 1.0 - https://freesound.org/s/395883/
+Baltic Shipyard2.wav - FullMetalJedi - CC0 1.0 - https://freesound.org/s/396530/
+Thunder Clap And Rumble - Kinoton - CC0 1.0 - https://freesound.org/s/397952/
+Steam.wav - SukritSen - CC0 1.0 - https://freesound.org/s/398077/
+Tablets being shaken in a tub - Caitlin_100 - CC0 1.0 - https://freesound.org/s/398407/
+Ferry Horn - bone666138 - CC0 1.0 - https://freesound.org/s/398415/
+Lobster Boat Starting and Stopping - bone666138 - CC0 1.0 - https://freesound.org/s/398416/
+footsteps - gravel 01.wav - Anthousai - CC0 1.0 - https://freesound.org/s/398778/
+mints 03.wav - Anthousai - CC0 1.0 - https://freesound.org/s/398890/
+mints 01.wav - Anthousai - CC0 1.0 - https://freesound.org/s/398892/
+paper - crumple 02.wav - Anthousai - CC0 1.0 - https://freesound.org/s/398897/
+paper - crumple 01.wav - Anthousai - CC0 1.0 - https://freesound.org/s/398898/
+soda - can - crunch 03.wav - Anthousai - CC0 1.0 - https://freesound.org/s/398982/
+wrench 01.wav - Anthousai - CC0 1.0 - https://freesound.org/s/399012/
+Harmony Bell - newagesoup - CC0 1.0 - https://freesound.org/s/400605/
+Eating.mp3 - 150112 - CC0 1.0 - https://freesound.org/s/400925/
+SFX_Steps_Gravel_Run.wav - GiocoSound - CC0 1.0 - https://freesound.org/s/401346/
+Cabinet_Door_Metal_Plastic_Open_Close.wav - LamaMakesMusic - CC0 1.0 - https://freesound.org/s/403539/
+Drawer_Metallic_Open_Close.wav - LamaMakesMusic - CC0 1.0 - https://freesound.org/s/403542/
+Wood_Bones_Break_Quick_Dry - 04.wav - LamaMakesMusic - CC0 1.0 - https://freesound.org/s/403642/
+Wood_Bones_Break_Quick_Dry - 03.wav - LamaMakesMusic - CC0 1.0 - https://freesound.org/s/403643/
+Wood_Bones_Break_Quick_Dry - 02.wav - LamaMakesMusic - CC0 1.0 - https://freesound.org/s/403644/
+Wood_Bones_Break_Quick_Dry - 01.wav - LamaMakesMusic - CC0 1.0 - https://freesound.org/s/403645/
+metal clips and climbing gear handling ext rattling strap dummy victim to gurney for air lift rescue.flac - kyles - CC0 1.0 - https://freesound.org/s/405043/
+WoodType_1_Footstep_LeatherBoot.wav - monte32 - CC0 1.0 - https://freesound.org/s/405112/
+Hissing Sound.wav - Yin_Yang_Jake007 - CC0 1.0 - https://freesound.org/s/406089/
+Bullet Shells.wav - Yin_Yang_Jake007 - CC0 1.0 - https://freesound.org/s/406091/
+door metal big heavy close kinda slam thud echo offmic.wav - kyles - CC0 1.0 - https://freesound.org/s/406197/
+Camera Button_Depress_Near_mono.wav - _stubb - CC0 1.0 - https://freesound.org/s/406618/
+Eerie Wind - BenjaminNelan - CC0 1.0 - https://freesound.org/s/410369/
+singing bowl - single strike 3 - s-light - CC0 1.0 - https://freesound.org/s/411482/
+Fist Hitting Hand - Timmeh515 - CC0 1.0 - https://freesound.org/s/413292/
+Hammer Hitting a Head - WhiteLineFever - CC0 1.0 - https://freesound.org/s/416886/
+Hammer Hitting a Head - WhiteLineFever - CC0 1.0 - https://freesound.org/s/416889/
+Hammer Hitting a Head - WhiteLineFever - CC0 1.0 - https://freesound.org/s/416890/
+Fire_Wood_Crackle_Dry.WAV - 29chaza - CC0 1.0 - https://freesound.org/s/418274/
+Jump_Metal_1.wav - GiocoSound - CC0 1.0 - https://freesound.org/s/421141/
+Opening the lock with keys - seenms - CC0 1.0 - https://freesound.org/s/422262/
+Jump end.wav - BehanSean - CC0 1.0 - https://freesound.org/s/422419/
+AR15 pistol load and chamber - michorvath - CC0 1.0 - https://freesound.org/people/michorvath/sounds/427599/
+Whoosh #1 - Kinoton - CC0 1.0 - https://freesound.org/s/427823/
+punch_plastic_full.wav - StarTowerStudio - CC0 1.0 - https://freesound.org/s/431439/
+12 Gauge Shell drop - rammbostein - CC0 1.0 - https://freesound.org/people/rammbostein/sounds/436070/
+Sig Sauer P229 Handgun slide rack.wav - nikkolaus - CC0 1.0 - https://freesound.org/people/nikkolaus/sounds/442560/
+Handgun / Pistol Removing Mag and Inserting Mag Foley - e9118586020 - CC0 1.0 - https://freesound.org/people/e9118586020/sounds/456195/
+GUNMech_M1 GARAND HANDLING_MP.wav - MPierluissi - CC0 1.0 - https://freesound.org/people/MPierluissi/sounds/460850/
+BLLTShel_30CAL BULLET DROP_MP.wav - MPierluissi - CC0 1.0 - https://freesound.org/people/MPierluissi/sounds/460859/
+Double Action Revolver Empty Chamber.wav - shelbyshark - CC0 1.0 - https://freesound.org/people/shelbyshark/sounds/501562/
+M1 30 Carbine Being Loaded.wav - shelbyshark - CC0 1.0 - https://freesound.org/people/shelbyshark/sounds/508246/
+9mmFiringEmptyChamber.wav - shelbyshark - CC0 1.0 - https://freesound.org/people/shelbyshark/sounds/508247/
+Pump Action Shotgun Reload - AugustSandberg - CC0 1.0 - https://freesound.org/people/AugustSandberg/sounds/508746/
+Bolt Action Rifle Reload - AugustSandberg - CC0 1.0 - https://freesound.org/people/AugustSandberg/sounds/508747/
+Explosion, Medium Blast - Kinoton - CC0 1.0 - https://freesound.org/people/Kinoton/sounds/516914/
+Explosion_Debris_Short_Stereo.wav - Nox_Sound - CC0 1.0 - https://freesound.org/people/Nox_Sound/sounds/560510/
+Single Action Army (SAA) Various Foley - e9118586020 - CC0 1.0 - https://freesound.org/people/e9118586020/sounds/567611/
+Ammo Box, Open-Close, Moving Handle.wav - DanielPickens - CC0 1.0 - https://freesound.org/people/DanielPickens/sounds/586544/
+CTS 7290.wav - areniporgen - CC0 1.0 - https://freesound.org/people/areniporgen/sounds/693421/
+FN FNX .45 Tactical (SilencerCo Osprey).mp3 - areniporgen - CC0 1.0 - https://freesound.org/people/areniporgen/sounds/693855/
+Bullet Fly By - GO_s0unds123 - CC0 1.0 - https://freesound.org/people/GO_s0unds123/sounds/730351/
+Flashbang Open Field High Quality - modusmogulus - CC0 1.0 - https://freesound.org/people/modusmogulus/sounds/752628/
+Remington 870 12 gauge shotgun pump racking cha chock - TotallyPhilip - CC0 1.0 - https://freesound.org/people/TotallyPhilip/sounds/755495/
+Fly-by whiz SFX (subsonic) - modusmogulus - CC0 1.0 - https://freesound.org/people/modusmogulus/sounds/789222/
+Mauser 98k - bolt-action mechanism sound - Walking.With.Microphones - CC0 1.0 - https://freesound.org/people/Walking.With.Microphones/sounds/802673/
+Springfield Armory 1911 Operator (Suppressed) - areniporgen - CC0 1.0 - https://freesound.org/people/areniporgen/sounds/827945/
+SIG Sauer P226 (Suppressed) - areniporgen - CC0 1.0 - https://freesound.org/people/areniporgen/sounds/828790/
+Pushing 50 Cal BMG Round into Magazine - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/855580/
+Pulling and Releasing Barrett M82A1 Charging Handle to Load Round 1 - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/855598/
+Putting .300 Winchester Magnum Box Magazine into Sniper Rifle - qubodup - CC0 1.0 - https://freesound.org/people/qubodup/sounds/855601/
+Muffled Distant Explosion - NenadSimic - CC0 1.0 - https://opengameart.org/content/muffled-distant-explosion
+
+Many of the Freesound recordings were fetched through FSD50K (Eduardo Fonseca, Xavier Favory, Jordi Pons, Frederic Font, Xavier Serra;
+https://zenodo.org/records/4060432). The collection is CC BY 4.0; only clips that are CC0 themselves were used. Thanks to its authors.

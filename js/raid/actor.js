@@ -273,7 +273,8 @@ export class Actor {
     this.fireCd = 60 / (d.rpm || 300);
     const pellets = ammo.pellets || 1;
     const moveFrac = clamp(this.speed / PLAYER.speed.walk, 0, 1.4);
-    let spread = (d.spread || 3) + (d.moveSpread || 4) * moveFrac + this.bloom;
+    // one ball out of a smooth barrel flies much straighter than a handful of shot spreads
+    let spread = (d.spread || 3) * (pellets === 1 && d.wclass === 'shotgun' ? 0.55 : 1) + (d.moveSpread || 4) * moveFrac + this.bloom;
     if (this.sneaking && !this.moving) spread *= 0.6;
     else if (this.sneaking) spread *= 0.75;
     spread *= this.accMul / (1 + (ammo.acc || 0) / 100);
@@ -495,10 +496,11 @@ export class Actor {
     }
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
+    let got = {};
     if (!this.god) {
       const whole = !destroyed(b, part), had = this.bleed;
       hurt(b, part, dmg);
-      const got = blocked ? {} : wound(rng, b, part, dmg, h.frag || 0);
+      if (!blocked) got = wound(rng, b, part, dmg, h.frag || 0);
       if (whole && destroyed(b, part) && !BODY[part].vital) got.gone = 1;
       this.bleed = bleeds(b);
       if (this.bleed > had) emit('bleed', { a: this, part, heavy: !!got.heavy });
@@ -507,7 +509,7 @@ export class Actor {
     }
     if (this.heal && dmg > 8) this.cancelHeal();
     const zone = part === 'head' ? 'head' : BODY[part].limb ? 'limbs' : 'torso';
-    emit('hit', { target: this, from: h.from, zone, part, dmg, blocked, armored, x: h.x, y: h.y, ang: h.ang });
+    emit('hit', { target: this, from: h.from, zone, part, dmg, blocked, armored, broke: !!got.frac, x: h.x, y: h.y, ang: h.ang });
     if (bodyDead(b)) { this.diedOf = part; raid.kill(this, h.from); }
     return { zone, part, dmg, blocked };
   }

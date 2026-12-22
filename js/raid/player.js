@@ -128,10 +128,13 @@ function fireOnce(raid, p) {
   return false;
 }
 
+/** As far as the player can see at all: in the fog, through a scope, with a thermal device. */
+const sightOf = (raid) => { const v = raid.view; return v && v.R ? Math.max(v.R, v.R2, v.heat) : (raid.cond && raid.cond.visRange) || 500; };
+
 /** Visible hostile for a tap-shot: closest to the facing direction, then nearest. */
 function tapTarget(raid, p) {
   let best = null, bestScore = Infinity;
-  const range = (raid.cond && raid.cond.visRange) || 500;
+  const range = sightOf(raid);
   for (const a of raid.actors) {
     if (a === p || a.dead || !a.seenByPlayer || !raid.hostile(p, a)) continue;
     const dx = a.x - p.x, dy = a.y - p.y;
@@ -166,7 +169,7 @@ function assist(raid, p, ang) {
 export function touchAssist(raid, p, ang) {
   const cone = TOUCH_ASSIST_DEG * DEG;
   const wd = p.weaponDef();
-  const range = Math.min((raid.cond && raid.cond.visRange) || 500, (wd && wd.range) || 1e9);
+  const range = Math.min(sightOf(raid), (wd && wd.range) || 1e9);
   let best = null, bestD = Infinity, bestDiff = 0;
   for (const a of raid.actors) {
     if (a === p || a.dead || !a.seenByPlayer || !raid.hostile(p, a)) continue;

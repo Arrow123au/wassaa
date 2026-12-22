@@ -1,4 +1,9 @@
-# FOGLINE — alpha spec (shared contract for all contributors)
+# FOGLINE — spec (shared contract for all contributors)
+
+> BETA 0.8 added the body with its wounds, gun parts, thrown things, locked boxes, six traders, insurance, collections, 1,670
+> items and recorded sound. They are described in **`docs/SYSTEMS.md`** (rules and where they live), **`docs/CATALOG.md`** (how an item
+> is written and drawn) and **`docs/SOUNDS.md`** (how a sound is made and played). This file keeps the contracts between the modules;
+> where a number here differs from `js/config.js` or `js/data/`, the code is right.
 
 FOGLINE (フォグライン) is an ORIGINAL top-down extraction shooter for smartphone browsers.
 Genre loop: prepare a loadout in the safehouse → deploy into a fog-covered raid → loot containers
@@ -25,7 +30,9 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
 - Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
   old cordon force, good gear, guard the HQ), ライバル (Rivals — contractors of other brokers, AI, who loot and extract),
   bosses 「鉄面」 at the port, 「残火」 in the refinery control block, and 「鯨骨」 in the shipyard hull assembly hall.
-- Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
+- Traders: ブローカー「ミナト」(Broker Minato: goods, insurance), ヨイチ (guns), ナギ (medicine), カンナ (armour), トウジ (tools), ユラ (keys, curios, rumours).
+  Makers and places in item texts: 霧浜工廠, 黒崎精機, 汐路製作所, 三ツ瀬銃砲店; 鴎崎, 汐尾, 砂倉, 三ツ瀬. All invented.
+- Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
   death; no main weapons or body armor, §12).
 - UI language: Japanese. Short English accents are OK in display type (e.g. FOGLINE, KIA, MIA).
 
@@ -64,6 +71,9 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
+| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 1,670 items with drawings (docs/CATALOG.md) |
+| js/raid/body.js, throw.js, lock.js, js/game/gun.js, shop.js, care.js, dex.js | core | the systems of BETA 0.8 (docs/SYSTEMS.md) |
+| js/core/samples.js, js/data/sfx.js (generated), assets/sfx/, tools/sfxpack.py | audio agent | recorded sound (docs/SOUNDS.md) |
 | js/core/audio.js | audio agent | procedural Web Audio |
 | js/world/vis.js, js/world/path.js, tests/vis.test.mjs, tests/path.test.mjs | geometry agent | visibility polygon, A* |
 | js/render/icons.js, js/render/sprites.js | art agent | procedural item icons, actor/prop sprites, tile textures |
@@ -80,10 +90,11 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 ## 3. Data model
 
 ### 3.1 Item definitions (`js/data/items.js`)
-`export const ITEMS = { [id]: def }` — plain objects. Common fields:
+`export const ITEMS = { [id]: def }` — plain objects: the 70 of the alpha versions, written out here, and the catalogue of
+`js/data/cat/*.js`, written as one line per item (docs/CATALOG.md). Common fields:
 ```
 id, name (JP), short (≤6 chars for grid labels), type, w, h (grid cells), weight (kg), value (CR, base),
-rarity (1 common … 5 legendary), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
+rarity (1 common … 5 legendary, 6 = 幻: one of a kind, never sold), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
 desc (JP, one line)
 ```
 Type-specific:
@@ -115,14 +126,16 @@ Required ids (other modules reference them; the data agent may add more but must
 ### 3.2 Item instances (saved in profile; plain JSON)
 ```
 { u: 'uid', id: 'defId', n?: count (stackables), r?: 0|1 (rotated 90°), d?: durability (armor/helmet),
+  m?: the durability repairs can still reach (falls with every repair), p?: { [part slot]: part id } (weapons; a gun's d is its wear, 0..100),
   ld?: { a: ammoDefId|null, n: loaded rounds, i?: free-issue rounds among them } (weapons),
   g?: Grid (rig/backpack contents), q?: uses left (meds), issued?: true (free issue: the broker pays 0 CR) }
 ```
+**Never read the numbers of a gun from `def(it)`: `gunDef(it)` (`js/game/gun.js`) adds its parts and its wear.**
 Without `ld.i` a magazine goes with its gun: all rounds of an issued gun are free issue, none of any other. Shots use up
 the ordinary rounds first.
 Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a worthless placeholder marked `missing`),
 `newItem(id, opts)`, `itemSize(it) → [w,h]` (rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware),
-`ownValue(it)` (the same without bag contents), `issuedRounds(it)`, `itemWeight(it)` (recursive), `cloneItem(it)`.
+`ownValue(it)` (the same without bag contents), `durOf(d)`, `wear(it) → [now, top, max]`, `magOf(it)` (with the magazine that is fitted), `issuedRounds(it)`, `itemWeight(it)` (recursive), `cloneItem(it)`.
 
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
@@ -146,6 +159,8 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
     voice, controlScale, controlOpacity, silentAudio, shake, fullscreen },
   flags: { map: 'port'|'refinery'|'shipyard', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
+  trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
+  dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
@@ -155,6 +170,7 @@ Fields every module may read:
 id, kind:'player'|'ai', faction:'runner'|'stray'|'warden'|'rival'|'boss', name,
 x, y, r (radius px), vx, vy, face (body/look angle), aim (weapon angle), speed (current px/s),
 hp, maxHp, bleed (0..3 stacks), stamina (0..100), sprinting, sneaking, moving,
+body (the player only: parts, wounds, water, food, effects; hp and maxHp are then the sums), fit (what the wounds do to speed, aim and hands),
 armor, helmet (item instances or null), weapons:[it|null, it|null], wi (active index),
 reload: null | { t, total }, heal: null | { t, total, it }, fireCd, bloom (deg),
 dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each frame),
@@ -174,7 +190,8 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   quiet (s of peace left at the start, §10), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
-  signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1) }
+  signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1),
+  view: { R, R2, half, heat, zoom } (how far the player sees, with a scope raised), thrown, clouds, fires, rares, perks }
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
@@ -257,27 +274,29 @@ GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes)`, `blocksMov
 `charAt(tx,ty) → legend char ('' outside the map; an opened D reads as '+')`,
 `floorChar(tx,ty) → the floor char drawn under container/spawn chars`, `version` (increments when tiles change).
 
-## 4. Gameplay parameters (initial; tune in js/config.js)
+## 4. Gameplay parameters
 
-- Raid length 10:00. Extraction stand time 7 s (leaving the zone cancels). At 0:00 the white tide (白潮)
-  rolls in: `raid.tide = { t, dps }`, damage 3 HP/s +1 every 10 s; dying to it ends the raid as 'mia'
-  (`result.killer === 'tide'`). Event `tide` { phase:'start'|'tick', dmg }.
-- Player: HP 100, radius 12. Speeds: sneak 55, walk 115, sprint 185 px/s; sprint drains 22 stamina/s,
-  regen 14/s after 1 s; cannot fire while sprinting. Weight: >25 kg −10% speed, >40 kg −25%.
-- Vision: cone 115° (range 560 light fog, 380 heavy fog), plus 360° peripheral radius 90 px. Enemies
-  are only drawn when inside that area AND in line of sight. Terrain outside stays dimly visible.
-- Hit zones: head 12% (×2.0 dmg, helmet protects), torso 58% (×1.0, vest protects), limbs 30% (×0.7).
-- Penetration chance = clamp(0.5 + (pen − tier·10)·0.05 + (1 − dur/maxDur)·0.25, 0.03, 0.97).
-  Penetrated: dmg ×0.9, armor dur −= dmg·armorDmg·0.5. Blocked: blunt dmg ×0.25, dur −= dmg·armorDmg.
-- Bleeding: 35% chance per unblocked torso/limb hit, +1 stack (max 3), each stack −0.8 HP/s.
-- Noise radii (AI hearing): pistol 700, smg 750, shotgun 900, rifle 1050, dmr 1100; sprint step 260,
-  walk step 140, sneak step 45; container search 110; reload 90; heal 60.
+The numbers live in `js/config.js`, those of the runner's body in `js/raid/body.js` (`BODY`, `WOUND`). What they mean:
+
+- Raid length 10:00. Extraction stand time 7 s (leaving the zone cancels). At 0:00 the white tide (白潮) rolls in: `raid.tide = { t, dps }`,
+  `RAID.tide` HP/s, more every 10 s; dying to it ends the raid as 'mia' (`result.killer === 'tide'`). Event `tide`
+  { phase:'start'|'tick', dmg }.
+- The runner has seven body parts with 300 HP in all; head or chest at 0 is death (docs/SYSTEMS.md §1). Enemies have one pool of HP
+  (`FACTION`, more for bosses) and three hit zones (`COMBAT.zones`, `COMBAT.mul`).
+- Speeds: sneak 55, walk 115, sprint 185 px/s, less with wounds, armour and weight. Weight: `PLAYER.weight`: free up to `soft`, `slow` at
+  `hard`, no running above it.
+- Vision: `raid.updateView()` works out `raid.view` every frame: `R` (fog, helmet, effects), `R2` in a narrow wedge while a scope is
+  raised, `heat` for thermal sights; plus 360° peripheral radius 90 px. Whoever asks how far the player sees reads `raid.view`, not
+  `cond.visRange`. Enemies are drawn only when inside that area AND in line of sight. Terrain outside stays dimly visible.
+- Penetration chance = clamp(0.5 + (pen − tier·10)·0.05 + (1 − dur/maxDur)·0.25, 0.03, 0.97), tiers 1–6. A round that gets through does
+  `penDmgMul` of its damage; a stopped one bruises (`bluntMul` for enemies, `WOUND.blunt` for the runner). Both wear the armour down
+  (`armorDmg`). Armour protects the parts in its `cov` only.
+- Noise radii (AI hearing): `NOISE`; a silencer multiplies the radius of the gun.
 - Container search: open 0.5 s, then reveal items one at a time, 0.35 s + 0.12 s × cell count each.
-- Death/MIA: lose loadout and carried grids except pouch. Extract: keep all.
-- XP: stray 100, warden 250, rival 350, boss 1200, extraction 400, +1 XP per 100 CR extracted.
-  Levels at 0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000 (Lv1–Lv10).
-- Economy: trader buy price = value × 1.25, sell price = value × 0.55 (armor scaled by durability).
-  New profile: 25,000 CR + starter kit (pistol_hound, 45× a9_fmj, 2× bandage, 1× medkit, bp_sling).
+- Death/MIA: lose loadout and carried grids except pouch; insured goods may come back later. Extract: keep all. Wounds stay either way.
+- XP: `XP` (kills, extraction 400, +1 per 100 CR extracted, collections add a little), levels 1–20.
+- Economy: trader price = value × the trader's rate (falls with trust) × `RARE_MARKUP`; selling pays `payRate` (about half the value).
+  New profile: 25,000 CR + starter kit (pistol_hound, 45× a9_fmj, 2× bandage, medkit, hemostat, bp_sling).
   Free issue kit (pistol_hound + 30× a9_fmj + bandage), once per raid, while the player owns no weapon and cannot pay for
   the cheapest gun with a pack of ammo (§11).
 
@@ -340,7 +359,11 @@ Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass
 mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, whiz, hurt, death, heal,
 bandage, search, open, pickup, drop, zip, extract_tick, extract_done, extract_open, siren, switch,
 door_unlock, voice_alert, signal, signal_lock, supply (the supply case lands and its flare catches, §14), ui_click, ui_buy,
-ui_sell, ui_error, ui_task, levelup, kia, mia, survive. Every sound effect is synthesised; only two pieces of music are files.
+ui_sell, ui_error, ui_task, levelup, kia, mia, survive; the cue names of `js/data/sfx.js` (`hit.glass`, `amb.gull` …) work too.
+The effects are recordings (CC0) in `assets/sfx/`, see docs/SOUNDS.md. While a bank is missing, the synthesis plays instead.
+More opts: shot `set` (from `soundSetOf(def)`), `sup`, `indoor`; reload `set`, `time` (s); open, search, pickup, drop, heal `kind`;
+heal `time` (s, long treatments go on that long); any sound `delay` (s, up to 10). `stop(group)` ends the player's own `heal`, `search` or `reload` sounds.
+`setIndoor(bool)` picks the reflections, `setTide(0..1)` the white tide, `loop(key, name|null, opts)` holds a sound.
 Never throws; silently no-ops without Web Audio. `Audio.info()` → `{ state, ambient, volumes, music, tune, … }`: `music` is
 true while a tune is sounding (also when its volume is 0), `tune` is its id. `node tools/audiocheck.mjs` renders every sound
 and tune offline and checks peaks, levels and gaps.

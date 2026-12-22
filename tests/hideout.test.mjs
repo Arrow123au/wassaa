@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Raid } from '../js/raid/raid.js';
+import { BODY, PARTS, WOUND } from '../js/raid/body.js';
 import { clearAll } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { XP, GRIDS, ECON } from '../js/config.js';
@@ -39,7 +40,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 // ------------------------------------------------------------------ data
 test('data: every module has 3 levels with known items, rising costs and gates; Lv1 ≤ 40k, full set 1–1.5M CR', () => {
   let total = 0;
-  assert.deepEqual(MODULE_IDS, ['bench', 'net', 'med', 'safe']);
+  assert.deepEqual(MODULE_IDS, ['bench', 'store', 'med', 'net', 'safe']);   // BETA 0.8: 倉庫の棚, and the order of the screen
   for (const id of MODULE_IDS) {
     const m = MODULES[id];
     assert.equal(m.levels.length, HIDEOUT_MAX, id);
@@ -74,7 +75,7 @@ test('migrate adds an empty hideout to an old save and leaves everything else as
   assert.deepEqual(p, saved);
   // a new profile has it, and it survives a JSON round trip
   const q = newProfile();
-  assert.deepEqual(q.hideout, { bench: 0, net: 0, med: 0, safe: 0, tray: [] });
+  assert.deepEqual(q.hideout, { bench: 0, store: 0, net: 0, med: 0, safe: 0, tray: [] });
   q.hideout.net = 2;
   q.hideout.tray.push(newItem('j_bolts'));
   assert.deepEqual(migrate(clone(q)).hideout, clone(q.hideout));
@@ -84,7 +85,7 @@ test('ensureHideout repairs broken values (levels clamp to 0..3, tray becomes an
   const p = newProfile();
   p.hideout = { bench: 9, net: -2, med: '2', safe: 'x', tray: 'nope' };
   ensureHideout(p);
-  assert.deepEqual(p.hideout, { bench: 3, net: 0, med: 2, safe: 0, tray: [] });
+  assert.deepEqual(p.hideout, { bench: 3, store: 0, net: 0, med: 2, safe: 0, tray: [] });
   p.hideout = null;
   assert.deepEqual(ensureHideout(p), defaultHideout());
 });
@@ -185,8 +186,8 @@ test('upgrade pays from the stash only: issued items, partly used meds and the l
 
 test('upgradeNeeds: units the next level of every module needs, summed per item (recipe inputs not counted)', () => {
   const p = runner(1, 0);
-  assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { j_bolts: 2, j_wires: 2, bandage: 3, v_docs: 1, v_board: 1 });
-  p.hideout.bench = 1; p.hideout.net = 1; p.hideout.med = 1; p.hideout.safe = 3;
+  assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { j_bolts: 5, j_wires: 4, bandage: 3, v_docs: 1, v_board: 1 }, 'bolts: 作業台 2 + 倉庫の棚 3, wires: 漂着網 2 + 倉庫の棚 2');
+  p.hideout.bench = 1; p.hideout.net = 1; p.hideout.med = 1; p.hideout.safe = 3; p.hideout.store = 3;
   assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { v_tools: 1, j_wires: 3, j_fuel: 1, j_tape: 4, medkit: 2 }, 'tape: 漂着ネット Lv2 + 医務室 Lv2');
   for (const id of MODULE_IDS) p.hideout[id] = HIDEOUT_MAX;
   assert.equal(upgradeNeeds(p).size, 0, 'all built: nothing needed (bench recipes do not reserve anything)');
@@ -194,6 +195,7 @@ test('upgradeNeeds: units the next level of every module needs, summed per item 
 
 test('reserveForUpgrades: ガラクタをまとめて売る sells the surplus, keeps the next levels\' junk, asks only for the reserve', () => {
   const p = runner(1, 0);
+  p.hideout.store = HIDEOUT_MAX;   // the shelves need bolts and wires as well: not here
   for (const [id, n] of [['j_bolts', 5], ['j_wires', 1], ['j_tape', 3]]) assert.equal(giveItems(p.stash, id, n), 0);
   const junk = () => p.stash.items.slice();   // the stash holds only junk here
   const ids = (es) => es.map((e) => e.it.id).sort().join(',');
@@ -210,6 +212,7 @@ test('reserveForUpgrades: ガラクタをまとめて売る sells the surplus, k
 
   // units that stay in the stash anyway (in a stored bag, or not offered) count first
   const q = runner(1, 0);
+  q.hideout.store = HIDEOUT_MAX;
   const bag = newItem('bp_sling');
   assert.equal(giveItems(bag.g, 'j_wires', 2), 0);
   assert.ok(autoPlace(q.stash, bag));
@@ -408,9 +411,9 @@ test('collect: one item or all, each all-or-nothing; a full stash keeps the item
   assert.equal(stashUnits(p, 'j_bolts'), 1);
   assert.equal(p.hideout.tray.length, 2);
   assert.equal(collect(p, 'nope').ok, false);
-  // a 1×1 stash with one free cell: the 2×2 fuel can never fit, the lighter can
-  p.stash = makeGrid(2, 1, 'stash');
-  place(p.stash, newItem('v_watch'), 0, 0);
+  // a stash with one free cell (a smaller one would grow to its size of 10×40): the 2×2 fuel can never fit, the lighter can
+  p.stash = makeGrid(...GRIDS.stash, 'stash');
+  for (let i = 0; i < p.stash.w * p.stash.h - 1; i++) place(p.stash, newItem('v_watch'), i % p.stash.w, Math.floor(i / p.stash.w));
   const fuel = p.hideout.tray.find((it) => it.id === 'j_fuel');
   const snap = clone(p.stash);
   const f = collect(p, fuel.u);
@@ -543,30 +546,32 @@ function mkRaid(p) {
 }
 
 test('医務室 perks change the raid player: max HP, med use time, bleed damage; no profile → unchanged', () => {
-  const expect = [[100, 1, 1], [110, 1, 1], [110, 0.75, 1], [120, 0.75, 0.75]]; // [max HP, heal time ×, bleed ×]
+  // BETA 0.8: seven parts with points of their own (js/raid/body.js); the bonus is a share of each, and wounds bleed, not a counter
+  const expect = [[0, 1, 1], [10, 1, 1], [10, 0.75, 1], [20, 0.75, 0.75]]; // [max HP +%, heal time ×, bleed ×]
+  const full = (pct) => PARTS.reduce((s, k) => s + Math.round(BODY[k].hp * (1 + pct / 100)), 0);
   for (let lv = 0; lv <= 3; lv++) {
     const p = runner(10, 0);
     p.hideout.med = lv;
     const raid = mkRaid(p);
     const pl = raid.player;
-    const [hp, healMul, bleedMul] = expect[lv];
-    const healT = 2 * healMul, bleed = 0.8 * bleedMul; // bandage use time 2 s, bleed 0.8 HP/s per stack
-    assert.equal(pl.maxHp, hp, 'Lv' + lv + ' max HP');
-    assert.equal(pl.hp, hp, 'spawns at full HP');
+    const [bonus, healMul, bleedMul] = expect[lv];
+    const healT = 2 * healMul, bleed = WOUND.heavy.dps * bleedMul; // bandage use time 2 s
+    assert.equal(pl.maxHp, full(bonus), 'Lv' + lv + ' max HP');
+    assert.equal(pl.hp, full(bonus), 'spawns at full HP');
     const band = newItem('bandage');
     autoPlace(pl.inv.pockets, band);
     assert.ok(pl.startHeal(raid, band));
     assert.ok(Math.abs(pl.heal.total - healT) < 1e-9, 'Lv' + lv + ' bandage time ' + pl.heal.total);
     pl.cancelHeal();
-    pl.bleed = 1;
+    pl.body.heavy.chest = 1;
     const before = pl.hp;
     for (let i = 0; i < 60; i++) pl.tick(raid, 1 / 60);
     assert.ok(Math.abs(before - pl.hp - bleed) < 1e-6, 'Lv' + lv + ' bleed per second ' + (before - pl.hp));
-    assert.deepEqual(raidPerks(p), { hpBonus: hp - 100, healMul, bleedMul });
+    assert.deepEqual(raidPerks(p), { hpBonus: bonus, healMul, bleedMul });
   }
   // a Raid without a profile keeps the defaults
   const raid = mkRaid(null);
-  assert.equal(raid.player.maxHp, 100);
+  assert.equal(raid.player.maxHp, full(0));
   assert.equal(raid.player.healMul, 1);
   assert.equal(raid.player.bleedMul, 1);
   assert.deepEqual(raidPerks(null), { hpBonus: 0, healMul: 1, bleedMul: 1 });
@@ -575,12 +580,12 @@ test('医務室 perks change the raid player: max HP, med use time, bleed damage
   p.hideout.med = 3;
   const r2 = mkRaid(p);
   const pl = r2.player;
-  pl.hp = 60;
+  pl.hp = pl.maxHp - 20;
   const kit = newItem('surgkit');
   autoPlace(pl.inv.pockets, kit) || autoPlace(pl.inv.pouch, kit);
   assert.ok(pl.startHeal(r2, kit));
   for (let i = 0; i < 400 && pl.heal; i++) pl.tick(r2, 1 / 60);
   assert.equal(pl.heal, null);
-  assert.equal(pl.hp, 120, 'heals up to 120, not 100');
+  assert.ok(pl.hp > full(0) + 50 && pl.hp <= pl.maxHp && pl.hp > pl.maxHp - 0.5, 'heals up to the raised maximum: ' + pl.hp);
   assert.equal(moduleLevel(p, 'med'), 3);
 });

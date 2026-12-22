@@ -87,7 +87,7 @@ export function updateBullets(raid, dt) {
       if (segDist2(b.x, b.y, nx, ny, player.x, player.y) < whiz2) {
         b.whizzed = true;
         raid.suppress = Math.min(1, (raid.suppress || 0) + 0.25);
-        emit('whiz', { x: (b.x + nx) * 0.5, y: (b.y + ny) * 0.5 });
+        emit('whiz', { x: (b.x + nx) * 0.5, y: (b.y + ny) * 0.5, from: b.owner });
       }
     }
     if (wallHit) {

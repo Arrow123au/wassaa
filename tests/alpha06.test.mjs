@@ -220,16 +220,17 @@ test('quickResupply pulls from stash first, buys missing ammo and meds from brok
   assert.equal(again.cost, 0);
 });
 
-test('G5 items, G6 hideout economy total (1,140,000 CR), and BGM Audio methods satisfy contracts', () => {
+test('G5 items, G6 hideout economy total (1,140,000 CR and the shelves of BETA 0.8), and BGM Audio methods satisfy contracts', () => {
   for (const id of ['hemostat', 'antidote', 'v_gauge', 'v_manifest', 'v_catalyst', 'v_flarebox', 'j_valve', 'j_filter']) {
     assert.ok(ITEMS[id], 'missing item ' + id);
   }
   for (const rid of ['r_hemostat', 'r_a762ap', 'r_antidote']) {
     assert.ok(RECIPES.some((r) => r.id === rid), 'missing recipe ' + rid);
   }
-  const totalCr = Object.values(MODULES).reduce((sum, m) => sum + m.levels.reduce((s, l) => s + l.cr, 0), 0);
+  const total = (l) => l.reduce((sum, m) => sum + m.levels.reduce((s, x) => s + x.cr, 0), 0);
   assert.equal(MODULES.safe.levels[2].cr, 360000);
-  assert.equal(totalCr, 1140000);
+  assert.equal(total(['bench', 'net', 'med', 'safe'].map((id) => MODULES[id])), 1140000);
+  assert.equal(total([MODULES.store]), 355000);
 
   // Headless Node safety for BGM methods
   assert.doesNotThrow(() => {
