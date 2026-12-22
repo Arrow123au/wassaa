@@ -180,6 +180,7 @@ img, canvas, svg { display: block; }
 .news dt { color: var(--bone); font-weight: 700; }
 .news dd { margin: 0; color: var(--bone-2); }
 @media (max-height: 440px) { .news-dlg .dlg-sub { margin-bottom: 8px; } .news { gap: 5px 24px; margin-bottom: 10px; line-height: 1.5; } }
+@media (max-height: 370px) { .news-dlg .dlg-sub { margin-bottom: 4px; } .news { gap: 3px 20px; margin-bottom: 8px; line-height: 1.4; } }   /* 640 x 360: all of it without scrolling */
 .dlg-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 .dlg-row .btn { flex: 1 1 auto; }
 
