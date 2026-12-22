@@ -49,6 +49,7 @@ const BTN_TOP = 48;              // inventory / map
 const BTN_PAUSE = 44;            // pause
 const HIT_PAD = 6;               // hit circle extends this far beyond the visual circle
 const HIT_MIN_R = 22;            // ... and is never smaller than a 44 px target
+const SCALE_MIN = 0.66;          // small controls on a small screen: no smaller than this, or the words leave their buttons
 const EDGE = 12;                 // thumb-control margin from the safe-area edges
 const TOP_EDGE = 10;             // margin of the corner system buttons
 const GAP = 10;                  // min gap between neighbouring buttons in a cluster
@@ -416,11 +417,11 @@ function layout() {
   const portrait = h > w;
   let s;
   if (portrait) {
-    s = userScale * clamp(w / 390, 0.8, 1);
+    s = Math.max(SCALE_MIN, userScale * clamp(w / 390, 0.8, 1));
     s = Math.min(s, (Rx - Lx - 56) / 244);                      // sprint/sneak row must clear the button grid
     s = Math.min(s, (By - Ty - 66) / 590);                      // the column over the aim stick must clear the corner buttons and the clock
   } else {
-    s = userScale * clamp(h / 390, 0.78, 1);
+    s = Math.max(SCALE_MIN, userScale * clamp(h / 390, 0.78, 1));
     // right cluster (swap on top) must clear the top-right buttons; mirrored it must clear the top-left HUD block
     s = Math.min(s, leftHanded ? (By - Ty - 100) / 290 : (By - Ty - 30) / 338);
     s = Math.min(s, (By - Ty - 72) / 296);                      // the throw button must clear the clock in the middle
@@ -454,7 +455,10 @@ function layout() {
     const xt = Rx - Math.max(EDGE + rT, 62), yth = yt - (BTN * s / 2 + 12 + rT);
     place('throw', xt, yth, s);
     if (yth - rT - 8 - 2 * rN >= Ty + 100 + 2 * BTN_TOP * s) placeNext(Rx - EDGE - rN, yth - rT - 8 - rN, rN);
-    else placeNext(x1, yt - BTN * s / 2 - 8 - rN, rN);
+    else {
+      const yn = yt - BTN * s / 2 - 8 - rN, far = rT + rN + 6;
+      placeNext(Math.min(x1, xt - Math.sqrt(Math.max(0, far * far - (yn - yth) * (yn - yth)))), yn, rN);
+    }
     const ys = hm.y - rB - 14 - BTN_SMALL * s / 2;
     const xs = Lx + EDGE + BTN_SMALL * s / 2;
     place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);

@@ -441,6 +441,16 @@ function syncLayout(force) {
     return [l, r];
   };
   const about = circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
+  /** The widest place beside the buttons from row t down that has `room` px of height (0: what the tip card needs at that width). */
+  const beside = (t, room) => {
+    let best = null;
+    for (const c of about) {
+      const y1 = c.y - c.r - 8, [l, r] = gap(about, t, y1, 8), wd = Math.min(380, r - l);
+      if (y1 - t < (room || tipH(wd))) continue;
+      if (!best || wd > best.w || (wd === best.w && y1 > best.max)) best = { w: wd, dx: clamp(w / 2, l + wd / 2, r - wd / 2) - w / 2, max: y1 };
+    }
+    return best;
+  };
   let colTop, colMax, colW, colDx = 0, tipW, tipDx = 0, exR, exY, feedBand = false;
   if (!portrait) {
     const right = inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) - 10 : w - sf.r - 120;
@@ -496,8 +506,9 @@ function syncLayout(force) {
     for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
     colMax = cTop - 8;
     colW = tipW = Math.min(380, w - sf.l - sf.r - 24);
-    // extraction countdown: head of the column (the column moves down while it shows)
-    exR = 46;
+    // extraction countdown: head of the column (the column moves down while it shows), smaller where that would leave no room
+    // for a message between it and the buttons (a phone upright, with the bars of a browser)
+    for (exR = 46; exR > 30 && !beside(colTop + 2 * exR + 10, 52); exR -= 2);
     exY = colTop + exR;
     A.t = colTop; A.h = colMax - colTop; A.w = Math.min(400, w - sf.l - sf.r - 24);
     Bx.t = top; Bx.h = colMax - top;
@@ -527,18 +538,11 @@ function syncLayout(force) {
   set('--lk-w', Math.max(86, exRt - lkX - 34));   // what is left beside the ring for its words
   set('--msg-x', clamp(w / 2, exL + 58, Math.max(exL + 58, exRt - 58)));
   // upright the column stands beside the thumb buttons where there is no room above them: the widest place with room for two
-  // messages, or for the tip card while one is up (0: what the card needs at that width)
-  LZ.place = !portrait ? null : (t) => {
-    let best = null;
-    for (const room of tipUp() ? [0, 96, 52] : [96, 52]) for (const c of best ? [] : about) {
-      const y1 = c.y - c.r - 8, [l, r] = gap(about, t, y1, 8), wd = Math.min(380, r - l);
-      if (y1 - t < (room || tipH(wd))) continue;
-      if (!best || wd > best.w || (wd === best.w && y1 > best.max)) best = { w: wd, dx: clamp(w / 2, l + wd / 2, r - wd / 2) - w / 2, max: y1 };
-    }
-    return best || { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
-  };
+  // messages, or for the tip card while one is up; else for one, else for one line
+  LZ.place = !portrait ? null : (t) => (tipUp() && beside(t, 0)) || beside(t, 96) || beside(t, 52) || beside(t, 26) ||
+    { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
   set('--ex-r', exR);
-  root.classList.toggle('ex-sm', exR < 46);
+  set('--ex-n', exR < 46 ? exR : 46);
   LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop; LZ.tipW = tipW;
   if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
@@ -654,8 +658,9 @@ function promptBlocked(txt) {
   if (!LZ.prW || (!colN && !exOn)) return false;
   const pw = promptW(txt), x0 = promptX(pw), x1 = x0 + pw;
   if (exOn && x0 < LZ.exX + RING_WORDS && x1 > LZ.exX - LZ.exR - 4 && LZ.prY0 < LZ.exY + LZ.exR + 4 && LZ.prY0 + (costAt(txt) ? 46 : 34) > LZ.exY - LZ.exR) return true;
+  const y0 = LZ.prY0 - (portrait || !costAt(txt) ? 0 : 7);   // in landscape a second line makes it grow to both sides
   for (let i = 0; i < colN; i++) {
-    if (LZ.colTopCur + colB[i] <= LZ.prY0 - 4) continue;
+    if (LZ.colTopCur + colB[i] <= y0 - 4) continue;
     if (LZ.prW / 2 + colR[i] + 4 > x0 && LZ.prW / 2 + colL[i] - 4 < x1) return true;
   }
   return false;
