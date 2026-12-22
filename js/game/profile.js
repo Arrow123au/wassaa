@@ -1,6 +1,6 @@
 // Profile, economy, tasks and raid bookkeeping (core). Pure data logic — no DOM.
 import { ECON, XP, GRIDS } from '../config.js';
-import { newItem, def, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
+import { newItem, def, itemSize, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
 import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
@@ -95,13 +95,24 @@ function mendItem(it) {
   return it;
 }
 
+/** Things without a place, over one another or beyond the edge get a free one (a version that did not know them took them for one cell); without room they stay as they are. */
 function mendGrid(g, base) {
   if (!isObj(g)) return base;
   fill(g, base);
-  const astray = [];
-  g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && ((Number.isInteger(e.x) && Number.isInteger(e.y)) || !astray.push(e.it)));
-  for (const it of astray) autoPlace(g, it);
+  const astray = [], taken = new Set();
+  g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && (claimCells(g, e, taken) || !astray.push(e)));
+  for (const e of astray) if (!autoPlace(g, e.it)) g.items.push({ it: e.it, x: Number.isInteger(e.x) ? e.x : 0, y: Number.isInteger(e.y) ? e.y : 0 });
   return g;
+}
+/** Take the cells of an entry; false when one of them is not there or taken already. */
+function claimCells(g, { it, x, y }, taken) {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  const [w, h] = itemSize(it), cells = [];
+  if (x < 0 || y < 0 || x + w > g.w || y + h > g.h) return false;
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) cells.push(j * g.w + i);
+  if (cells.some((c) => taken.has(c))) return false;
+  for (const c of cells) taken.add(c);
+  return true;
 }
 
 function mendLoadout(lo) {
@@ -413,8 +424,8 @@ export function fixBagKind(slot, it) {
 // ------------------------------------------------------------------ tasks
 export function taskDef(id) { return Object.hasOwn(TASK_BY_ID, id) ? TASK_BY_ID[id] : undefined; }
 
-/** Unlock tasks whose requirements are met. Returns ids that became active. */
-export function refreshTasks(p) {
+/** Unlock tasks whose requirements are met. Returns ids that became active; `done` gets the ids of jobs that ask how the player stands and are finished now. */
+export function refreshTasks(p, done = null) {
   const became = [];
   p.tasks = p.tasks || {};
   for (const t of ALL_TASKS) {
@@ -426,7 +437,7 @@ export function refreshTasks(p) {
     }
     const at = s.state === 'locked' || s.state === 'active' ? standing(p, t.goal) : null;
     if (at !== null && at > (s.progress || 0)) s.progress = Math.min(t.goal.n || 1, at);
-    if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) s.state = 'done';
+    if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) { s.state = 'done'; if (done) done.push(t.id); }
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
     if (reqOk && (t.minLevel || 1) <= p.level) {
@@ -656,7 +667,7 @@ export function applyRaidResult(p, result, opts = {}) {
     }
   }
   const levelUps = addXp(p, result.xp || 0);
-  refreshTasks(p);
+  refreshTasks(p, done);
   bodyAfterRaid(p, shielded ? 'extracted' : result.state, shielded ? null : result.body);
   const chance = opts.rng || makeRng((((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 7, 0x85ebca6b)) >>> 0);
   // 漂着網: passive finds for every applied result (extracted / dead / MIA) of a raid that lasted 2+ minutes;
@@ -667,6 +678,7 @@ export function applyRaidResult(p, result, opts = {}) {
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];
+  if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), gone };
 }
 

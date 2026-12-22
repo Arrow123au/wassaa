@@ -221,7 +221,8 @@ export function mendCare(p, mendItem) {
   const b = p.body;
   if (b && typeof b === 'object' && b.hp && typeof b.hp === 'object') {
     const num = (v, d) => (Number.isFinite(v) ? v : d);
-    p.body = { hp: Object.fromEntries(PARTS.map((k) => [k, Math.max(0, Math.min(1, num(b.hp[k], 1)))])), frac: Array.isArray(b.frac) ? b.frac.filter((k) => BODY[k]) : [], w: num(b.w, 100), e: num(b.e, 100), fr: num(b.fr, 0), at: num(b.at, Date.now()) };
+    p.body = { hp: Object.fromEntries(PARTS.map((k) => [k, Math.max(0, Math.min(1, num(b.hp[k], 1)))])), frac: Array.isArray(b.frac) ? b.frac.filter((k) => BODY[k]) : [], w: num(b.w, 100), e: num(b.e, 100), fr: num(b.fr, 0),
+      at: Math.min(num(b.at, Date.now()), Date.now()) };   // written by a clock that was ahead: the rest counts from now on, not in hours or years
   } else p.body = null;
   p.returns = (Array.isArray(p.returns) ? p.returns : []).filter((r) => r && Array.isArray(r.items) && Number.isFinite(r.round)).map((r) => ({ round: r.round, items: r.items.filter(mendItem) }));
 }

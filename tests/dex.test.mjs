@@ -11,7 +11,7 @@ import { TRADERS } from '../js/data/traders.js';
 import { dexAdd, dexCode, dexCount, dexNote, handIn, inDex, mendDex, perksOf, rollRumor, setPerk, setState, setsWanting } from '../js/game/dex.js';
 import { countItem, makeGrid } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
-import { applyRaidResult, beginRaid, giveItems, migrate, newProfile, sellPrice } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, giveItems, migrate, newProfile, sellPrice, taskDef } from '../js/game/profile.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const someone = (level = 1) => { const p = newProfile(); p.stash.items = []; p.flags.tutorial = false; p.level = level; return p; };
@@ -146,4 +146,15 @@ test('a broken entry in a save never stops anybody', () => {
   Object.assign(p, { dex: null, sets: { x: 5, [SETS[0].id]: [SETS[0].items[0]] }, rumor: { id: RARES[0], map: 'port', lock: 'nowhere', until: 4 } });
   mendDex(p);
   assert.deepEqual([p.dex, Object.keys(p.sets), p.rumor], ['', [SETS[0].id], null]);
+});
+
+test('a job that asks how the player stands (a streak, the finds of the 図鑑) is on the result of the raid that finishes it', () => {
+  for (const id of ['na_return', 'yu_names']) {
+    const p = migrate(newProfile()), g = taskDef(id).goal, unknown = () => Object.keys(ITEMS).filter((i) => !inDex(p, i));
+    p.tasks[id] = { state: 'active', progress: 0 };
+    if (g.type === 'streak') p.stats.streak = g.n - 1; else dexAdd(p, unknown().slice(0, g.n - 1 - dexCount(p).have));
+    beginRaid(p);
+    const r = applyRaidResult(p, { state: 'extracted', map: 'port', kills: {}, xp: 0, switches: [], time: 300, seed: 1, picked: unknown().slice(0, 1) });
+    assert.deepEqual([r.tasksDone.includes(id), p.tasks[id].state, p.tasks[id].progress], [true, 'done', g.n]);
+  }
 });

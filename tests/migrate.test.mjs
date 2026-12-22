@@ -8,8 +8,9 @@ import { TRADER_TASKS } from '../js/data/jobs.js';
 import { inDex } from '../js/game/dex.js';
 import { ECON } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
-import { allItems, autoPlace, countItem } from '../js/game/inventory.js';
-import { def, itemBadge, itemWeight } from '../js/game/itemutil.js';
+import { allItems, autoPlace, canPlace, countItem } from '../js/game/inventory.js';
+import { def, itemBadge, itemWeight, newItem } from '../js/game/itemutil.js';
+import { bulkSale } from '../js/ui/invlist.js';
 import { collectAll, craft, readyUpgrades } from '../js/game/hideout.js';
 import {
   newProfile, migrate, emptyLoadout, defaultSettings, recoverInterruptedRaid, beginRaid, applyRaidResult, ownedItems, netWorth,
@@ -163,6 +164,27 @@ test('goods, jobs and records of a version this one does not know: kept or ignor
   applyRaidResult(q, raid.result);
   assert.ok(Number.isFinite(q.credits) && Number.isFinite(q.xp));
   assert.ok(ownedItems(q).some((it) => it.id === 'v_future') === false && ownedItems(q).some((it) => it.id === 'ar_future'));
+});
+
+test('a stash an older version sorted (every thing it did not know took one cell): each thing gets its own place back, nothing is lost', () => {
+  const p = newProfile(), put = (id, x, y, o) => { const it = newItem(id, o); p.stash.items.push({ it, x, y }); return it; };
+  p.stash.items = [];
+  const gun = put('ar_kestrel', 0, 0), pack = put('bp_raid', 9, 39);
+  put('vest_plate', 1, 0); put('a9_fmj', 2, 0, { n: 7 });
+  pack.g.items.push({ it: newItem('bandage'), x: 0, y: 0 }, { it: newItem('medkit'), x: 0, y: 0 });
+  p.loadout.pouch.items = [{ it: newItem('ar_kestrel'), x: 1, y: 1 }];                                 // never fits in there again: it stays where it is
+  const had = ownedItems(p).map((it) => it.u + '/' + (it.n || 1)).sort(), q = migrate(again(p));
+  assert.deepEqual(ownedItems(q).map((it) => it.u + '/' + (it.n || 1)).sort(), had);
+  for (const g of [q.stash, q.stash.items.find((e) => e.it.u === pack.u).it.g]) for (const e of g.items) {
+    const lone = { ...g, items: g.items.filter((o) => o !== e) };
+    assert.ok(canPlace(lone, e.it, e.x, e.y), e.it.id + ' has a place of its own');
+  }
+  const at = q.stash.items.find((e) => e.it.u === gun.u);
+  assert.deepEqual([at.x, at.y, q.loadout.pouch.items[0].x], [0, 0, 1], 'what lay right does not move');
+  assert.deepEqual(changed(again(q), migrate(again(q))), [], 'and it stays that way');
+  // goods of a newer version are no part of a bulk sale
+  const odd = { u: 'zz1', id: 'v_future', n: 3 };
+  assert.deepEqual([bulkSale(q, [odd]).sell, bulkSale(q, [odd]).keep], [[], [odd]]);
 });
 
 test('a damaged save always opens: the broken part is repaired or gets its default, the rest stays', () => {

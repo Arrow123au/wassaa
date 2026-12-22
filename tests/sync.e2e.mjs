@@ -179,6 +179,14 @@ await closeAll();
   await t2.waitForTimeout(300);
   const t3 = await open();
   check((await t3.evaluate(() => window.__fog.G.profile.stats.raids)) === 9, 'a hidden stale tab does not overwrite the newer save');
+  // a dialog left open in one tab while the other goes on: the next thing done there must not write the old state back
+  await t2.evaluate(() => { window.__fog.App.openSettings(); });
+  await t2.waitForTimeout(200);
+  const rich = await t3.evaluate(() => { const f = window.__fog; f.G.profile.credits += 5000; f.App.save(); return f.G.profile.credits; });
+  await t2.waitForTimeout(400);
+  await t2.evaluate(() => window.__fog.App.save());
+  const both = [await t2.evaluate(() => window.__fog.G.profile.credits), await t3.evaluate(() => JSON.parse(localStorage.getItem('fogline.profile.v1')).credits)];
+  check(both.every((c) => c === rich), 'a tab with an open dialog takes the newer save as well', JSON.stringify([rich, ...both]));
   await ctx.close();
 }
 
@@ -260,6 +268,18 @@ await closeAll();
   const stale = await update('s.at -= 600e3;');
   check(stale.mia === mia0 + 1 && !stale.kit, 'a snapshot from an update long ago saves nobody from a fight', JSON.stringify(stale));
   await closeAll();
+}
+
+// 9) no cloud and a browser that stores nothing (cookies blocked, storage full): the game says so instead of 「この端末に保存」
+for (const full of [false, true]) {
+  const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 }), p = await ctx.newPage();
+  if (full) await p.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await p.goto(ORIGIN + '/?dev=1');
+  await p.waitForFunction(() => window.__fogBooted && !/接続中/.test(document.querySelector('.ti-cloud .cloud-tx').textContent), null, { timeout: 15000 });
+  await p.waitForTimeout(300);
+  const says = await p.evaluate(() => [document.querySelector('.ti-cloud .cloud-tx').textContent, /保存できない/.test(document.body.innerText.replace(document.querySelector('.ti-cloud').innerText, ''))]);
+  check(full ? says[0] === '保存できない' && says[1] : says[0] === 'この端末に保存' && !says[1], full ? 'a browser that stores nothing: the player is told' : 'without a cloud the device keeps the save', JSON.stringify(says));
+  await ctx.close();
 }
 
 const errs = pages.flatMap((p) => p._errors);
