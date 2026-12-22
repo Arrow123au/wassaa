@@ -1230,7 +1230,8 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .inv-root.low .bd-say { gap: 4px; }
 @media (max-width: 419px) {
   .inv-raid.port .inv-vit { flex: 0 0 auto; gap: 8px; }
-  .inv-raid.port :is(.inv-hp small:not(.inv-hp-l), .inv-bleed small, .inv-worth small) { display: none; }
+  .inv-raid.port :is(.inv-hp small:not(.inv-hp-l), .inv-bleed small) { display: none; }
   .inv-raid.port .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
   .inv-raid.port .inv-worth b { font-size: 18px; }
 }
+@media (max-width: 379px) { .inv-raid.port .inv-worth small { display: none; } }
