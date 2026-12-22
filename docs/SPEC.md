@@ -874,3 +874,19 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   item card in sight (`position: sticky`) and shortens slot labels below 43 px cells in a raid held sideways (`SLOT_TINY`).
 
 Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (seven screen sizes, notch insets, reduced motion).
+
+### 14.6 Hub, result and news in BETA 0.8
+
+- **出撃** (`js/ui/deployui.js`, `css/deploy.css`): body and the minutes until it is healed (`bodyReport`), one tap to treat (or the free
+  treatment) and one to the clinic; insured gear that came back; three areas with danger, active jobs and the kinds of goods met most often
+  (measured over a dozen raids each, facts in `AREA`); insurance switch from the second raid on. Everything `deployWarning` and
+  `deployNotes` report is one line above 出撃する; it opens the sheet 「出撃の前に」 with a button for every point.
+- **隠れ家** (`js/ui/hideoutui.js`): a list of the five modules, one shown at a time. `open({ id })` takes the id of a module or a recipe.
+- **結果** (`js/ui/resultui.js`, `css/result.css`): `Result = { render, bind, home, leave, tick }`; screens.js only calls it.
+  `applyRaidResult` returns `covered` (gear was insured) and `gone` (ids of the equipped gear that was lost) for it.
+- **Panes**: besides `render`, `click` and `open(o)` a pane may have `visit()`, called whenever the hub is entered from outside.
+- **Links between tabs** (`ctx.goTab(id, o)`) leave a trail of at most six steps; 「‹ 取引」 in the header, or Esc, leads back. Choosing a tab
+  by hand clears it.
+- **News** (`js/ui/news.js`): `newsDue(p)` is true once for a profile with raids behind it. `showScreen('hub')` offers the card 450 ms later,
+  never over another dialog, and saves when it is closed. With `?dev` it only comes with `&news` as well. 設定 opens it again.
+- **設定**: 「操作のしかた」 puts the bindings of `js/core/input.js` into words (`HOW` in settingsui.js): change both together.

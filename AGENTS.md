@@ -75,5 +75,5 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 
 ## 版を上げるとき
-- 表示中の版は3か所にある：`js/main.js` と `js/ui/screens.js` の `VERSION`、`js/ui/hubparts.js` のクレジット行。まとめて変える。
+- 表示中の版は3か所にある：`js/main.js` と `js/ui/screens.js` の `VERSION`、`js/ui/settingsui.js` のクレジット行。まとめて変える。
 - `docs/HANDOFF.md` に、その版で入れたものを書く。

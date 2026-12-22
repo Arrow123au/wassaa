@@ -128,7 +128,7 @@ function buildHub(root) {
       TABS.map(([id, label]) => '<button class="hub-tab" type="button" role="tab" data-tab="' + id + '" aria-selected="false">' + svg(id) + '<span>' + label + '</span><b class="hub-badge num" hidden></b></button>').join('') +
     '</nav>' +
     '<main class="hub-main">' +
-      TABS.map(([id]) => '<section class="hub-pane ' + (id === 'stash' ? 'hub-stash' : 'scroll') + '" data-pane="' + id + '" role="tabpanel" hidden></section>').join('') +
+      TABS.map(([id]) => '<section class="hub-pane ' + (id === 'stash' ? 'hub-stash' : 'scroll') + '" data-pane="' + id + '" role="tabpanel" aria-label="' + (TAB_TITLE[id] || '') + '" hidden></section>').join('') +
     '</main>' +
   '</div>';
   const q = (s) => root.querySelector(s);
@@ -145,6 +145,14 @@ function buildHub(root) {
     setTab(b.dataset.tab);
   });
   hub.back.addEventListener('click', goBack);
+  // arrow keys walk along a row of tabs, Enter or Space opens one
+  root.addEventListener('keydown', (e) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], from = step && e.target.closest && e.target.closest('[role="tab"]');
+    if (!from) return;
+    const all = [...from.closest('[role="tablist"]').querySelectorAll('[role="tab"]')].filter((b) => b.checkVisibility ? b.checkVisibility() : true);
+    e.preventDefault();
+    all[(all.indexOf(from) + step + all.length) % all.length].focus();
+  });
   hub.main.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || !hub.main.contains(b)) return;
@@ -162,6 +170,7 @@ const ctx = {
     App.sfx('ui.tab');
     if (id !== curTab) { trail.push(curTab); if (trail.length > 6) trail.shift(); }
     openAt(id, o); setTab(id);
+    if (!hub.back.hidden) hub.back.focus({ preventScroll: true });   // the button that was tapped is gone; without this a screen reader starts over
   },
 };
 
@@ -171,6 +180,7 @@ function goBack() {
   if (!trail.length) return;
   App.sfx('ui.tab');
   setTab(trail.pop());
+  if (hub.back.hidden && (document.activeElement === hub.back || document.activeElement === document.body)) hub.tabs.find((b) => b.dataset.tab === curTab)?.focus({ preventScroll: true });
 }
 function showBack() {
   const to = trail[trail.length - 1];
