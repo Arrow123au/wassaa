@@ -209,6 +209,11 @@ async function exercise(width, height, map) {
     const { call, next } = JOBS[map];
     await press('[data-act="claim"][data-id="' + call + '"]');
     await press('[data-act="hand"][data-id="' + next + '"]');
+    // a collection wants some of these, too: the game asks before the only piece goes
+    if (await page.locator('#modal .dlg-msg').count()) {
+      assert.match(await page.textContent('#modal .dlg-msg'), /収集「.+」にも必要です。/);
+      await press('#modal .btn.primary');
+    }
     await has((t) => window.__fog.G.profile.tasks[t].state === 'done', next);
     assert.deepEqual(errors, []);
     console.log('PASS ' + id + ' • tracking, map, receiver, interruption, cache, exit, archive reload, claim and delivery');

@@ -229,7 +229,7 @@ async function handIn(p, t, ctx) {
     if (only && G.profile === p) deliver(p, t, ctx, only);
     return;
   }
-  const wish = otherWish(p, wantsOf(p), t, t.goal.item);
+  const spare = handoverHave(p, t) > (t.goal.n || 1) - (p.tasks[t.id].progress || 0), wish = spare ? '' : otherWish(p, wantsOf(p), t, t.goal.item);
   if (wish && !(await confirmDialog(def(t.goal.item).name + 'は、' + wish + 'にも必要です。\n先に「' + t.name + '」へ納品しますか？', '納品する'))) return;
   if (G.profile === p) deliver(p, t, ctx, null);
 }

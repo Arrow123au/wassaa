@@ -171,6 +171,33 @@ try {
       await shot('4c-sell');
       pass(dev, '取引: six traders, swaps, services, a purchase and a sale');
     } catch (e) { fail(dev, '取引: ' + e.message.split('\n')[0]); }
+    // 記録: its four views, one search, a piece for a collection
+    try {
+      const press = (selector) => dev === 'desktop' ? page.click(selector, { timeout: 4000 }) : page.tap(selector, { timeout: 4000 });
+      await page.waitForTimeout(400);
+      await press('.hub-tab[data-tab="records"]');
+      if (!(await waitFor(() => document.querySelectorAll('.sg-entry').length > 0))) throw Error('no journal');
+      await press('.rc-tabs [data-act="stats"]');
+      if (!(await waitFor(() => document.querySelectorAll('.rc-t').length === 10))) throw Error('numbers missing');
+      await press('.rc-tabs [data-act="dex"]');
+      if (!(await waitFor(() => { const n = document.querySelectorAll('.dx-c').length; return n > 4 && n < 140; }))) throw Error('the wall of 図鑑 is empty or not windowed');
+      await page.fill('.dx-q input', 'はうんど');
+      if (!(await waitFor(() => /ハウンド/.test(document.querySelector('.dx-c:not(.dark)')?.textContent)))) throw Error('the search finds nothing');
+      await press('.dx-c:not(.dark) >> nth=0');
+      if (!(await waitFor(() => !!document.querySelector('#modal.on .dlg.card')))) throw Error('no card');
+      await page.waitForTimeout(350);
+      await press('#modal [data-close] >> nth=0');
+      await shot('4d-dex');
+      await page.evaluate(async () => { const { newItem } = await import('./js/game/itemutil.js'), { autoPlace } = await import('./js/game/inventory.js'); const p = window.__fog.G.profile; if (!autoPlace(p.stash, newItem('g_dc_unsent'))) { p.stash.items.pop(); autoPlace(p.stash, newItem('g_dc_unsent')); } });
+      await press('.rc-tabs [data-act="sets"]');
+      if (!(await waitFor(() => document.querySelectorAll('[data-set]').length === 26))) throw Error('collections missing');
+      await press('[data-act="give"][data-id="letters"]');
+      await page.waitForTimeout(350);
+      await press('#modal .btn.primary');
+      if (!(await waitFor(() => window.__fog.G.profile.sets.letters?.length === 1))) throw Error('the piece was not handed in');
+      await shot('4e-sets');
+      pass(dev, '記録: journal, numbers, 図鑑 with a search, a piece for a collection');
+    } catch (e) { fail(dev, '記録: ' + e.message.split('\n')[0]); }
     await page.waitForTimeout(300);
     await page.evaluate(() => window.__fog.App.startRaid({ skipChecks: true }));
     if (!(await waitFor(() => window.__fog.G.screen === 'raid' && !!window.__fog.G.raid))) fail(dev, 'second raid did not start');
