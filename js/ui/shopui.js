@@ -152,7 +152,7 @@ function hotHTML(p) {
       const d = def(id), inner = '<span class="tr-hot-n">' + itemName(d) + '</span><span class="tr-hot-p"><b class="num">' + fmt(sellPrice({ id }, p)) + '</b><span class="opt"> CR</span></span>';
       return hotPlace(p, id) ? '<button type="button" class="tr-hot-it have" data-act="hot" data-id="' + esc(id) + '" aria-label="' + esc(d.name) + '、所持。売る画面で見る">' + inner + '<i>所持</i></button>'
         : '<div class="tr-hot-it">' + inner + '</div>';
-    }).join('') + '</div>' + (cat ? '<p class="tr-hot-cat">ほかに<b>' + esc(CAT_NAMES[cat]) + '</b>も高く売れる</p>' : '') + '</section>';
+    }).join('') + '</div>' + (cat ? '<p class="tr-hot-cat ph"><span class="nb">ほかに<b>' + esc(CAT_NAMES[cat]) + '</b>も</span><wbr>高く売れる</p>' : '') + '</section>';
 }
 
 function junkEntries(p) { return p.stash.items.filter((e) => isJunk(def(e.it))); }
@@ -185,7 +185,7 @@ function sellRow(r, p, W) {
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (r.kept) tags.push('<span class="tag">隠れ家用</span>');
   const open = '<span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' +
-    (who ? '<span class="of-who">' + face(who) + esc(TRADERS[who].name) + '</span>' : '') + tags.slice(0, 3).join('') + '</span></span>';
+    (who ? '<span class="of-who">' + face(who) + (tags.length < 3 ? esc(TRADERS[who].name) : '') + '</span>' : '') + tags.slice(0, 3).join('') + '</span></span>';
   return '<div class="of sell r' + d.rarity + (r.hot ? ' is-hot' : '') + (on ? ' on' : '') + (trade.found === d.id ? ' found' : '') + '" data-item="' + esc(d.id) + '">' + (trade.picked
     ? '<button class="of-open" type="button" role="checkbox" aria-checked="' + !!on + '" data-act="mark" data-u="' + u + '">' + open + '<span class="of-pr"><b class="num">' + fmt(r.price) + '</b></span><span class="of-ck">' + (on ? svg('check') : '') + '</span></button>'
     : '<button class="of-open" type="button" data-act="look" data-u="' + u + '">' + open + '</button><button class="btn of-sell" type="button" data-act="sell" data-u="' + u + '" aria-label="' + esc(d.name) + 'を ' + fmt(r.price) + ' CR で' + (it.issued ? '手放す' : '売る') + '"><small>' + (it.issued ? '手放す' : '売る') + '</small><b class="num">' + fmt(r.price) + '</b></button>') + '</div>';
