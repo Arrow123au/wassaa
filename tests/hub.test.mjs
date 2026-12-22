@@ -5,7 +5,13 @@ import { ph, tx } from '../js/ui/dialog.js';
 import { signalJournal } from '../js/ui/signals.js';
 import { RECORDINGS } from '../js/data/signals.js';
 import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
-import { newProfile } from '../js/game/profile.js';
+import { dexHTML, dexRows, dexTally, setsBy, setsHTML, setsReady } from '../js/ui/dexui.js';
+import { offerOf } from '../js/ui/jobsui.js';
+import { spanText, statsHTML } from '../js/ui/recordsui.js';
+import { applyRaidResult, beginRaid, handover, migrate, newProfile, taskDef } from '../js/game/profile.js';
+import { autoPlace } from '../js/game/inventory.js';
+import { dexAdd, dexCount, SETS } from '../js/game/dex.js';
+import { ITEMS, TYPE_NAMES } from '../js/data/items.js';
 import { newItem } from '../js/game/itemutil.js';
 import { clinicOffer, insuranceCost, repairOffer } from '../js/game/care.js';
 import { shopRound } from '../js/game/shop.js';
@@ -107,4 +113,73 @@ test('取引: a name with markup in it stays text', () => {
   p.loadout.primary = newItem('ar_kestrel', { d: 40 });
   p.loadout.primary.u = '"><img src=x>';
   assert.doesNotMatch(serviceHTML(p, 'yoichi'), /<img src=x/);
+});
+
+test('図鑑: the counters add up, and the search never names what the player has not seen', () => {
+  const p = newProfile();
+  p.dex = '';
+  dexAdd(p, ['ar_kestrel', 'v_drive', 'x_bell']);
+  const t = dexTally(p), sum = (o) => Object.values(o).reduce((s, c) => [s[0] + c[0], s[1] + c[1]], [0, 0]);
+  assert.deepEqual([t.have, t.of], [3, dexCount(p).of]);
+  assert.deepEqual(sum(t.type), [t.have, t.of]);
+  assert.deepEqual(sum(t.rar), [t.have, t.of]);
+  const all = { type: 'all', sub: '', rar: 0, own: '', q: '' }, rows = (o) => dexRows(p, { ...all, ...o });
+  assert.equal(rows({}).length, t.of);
+  assert.deepEqual(rows({ own: 'yes' }).map((o) => o.d.id).sort(), ['ar_kestrel', 'v_drive', 'x_bell']);
+  assert.equal(rows({ own: 'no' }).length, t.of - 3);
+  assert.equal(rows({ rar: 6 }).length, 36);
+  assert.ok(rows({ type: 'weapon', sub: 'smg' }).every((o) => o.d.wclass === 'smg'));
+  assert.equal(rows({ q: 'ケストレル' })[0].d.id, 'ar_kestrel');
+  assert.deepEqual(rows({ q: 'ワスプ SMG' }), []);
+});
+
+test('図鑑: every type is on the wall and the picture of an unknown thing is dark', () => {
+  const p = newProfile(), html = dexHTML(p);
+  for (const n of Object.values(TYPE_NAMES)) assert.ok(text(html).includes(n), n);
+  assert.doesNotMatch(html, /undefined|NaN/);
+});
+
+test('収集: groups, the mark on the tab and the texts of all 26', () => {
+  const p = newProfile();
+  assert.equal(setsReady(p), 0);
+  assert.equal(setsBy(p).open.length, SETS.length);
+  autoPlace(p.stash, newItem('g_dc_unsent'));
+  p.sets = { games: true };
+  const by = setsBy(p);
+  assert.deepEqual([by.give.map((s) => s.set.id), by.done.map((s) => s.set.id), setsReady(p)], [['letters'], ['games'], 1]);
+  const html = setsHTML(p);
+  for (const s of SETS) assert.ok(text(html).includes(s.name), s.id);
+  assert.match(text(html), /倉庫から1点納める/);
+  assert.doesNotMatch(html, /undefined|NaN/);
+});
+
+test('依頼: goods that somebody else wants are offered last and not chosen', () => {
+  const p = newProfile();
+  p.tasks.na_shelf = { state: 'active', progress: 2 };
+  const free = Object.values(ITEMS).filter((d) => d.cat === 'medsup' && !SETS.some((s) => s.items.includes(d.id))).slice(0, 2).map((d) => d.id);
+  for (const id of ['g_steth', ...free]) autoPlace(p.stash, newItem(id));
+  const { rows, need } = offerOf(p, taskDef('na_shelf'));
+  assert.equal(need, 3);
+  assert.deepEqual(rows.map((o) => [o.on, !!o.wish]), [[true, false], [true, false], [false, true]]);
+  // only what was chosen goes, and never more than chosen
+  assert.equal(handover(p, 'na_shelf', { [free[0]]: 1 }).ok, true);
+  assert.equal(p.tasks.na_shelf.progress, 3);
+  assert.equal(handover(p, 'na_shelf', {}).ok, false);
+  assert.equal(p.tasks.na_shelf.progress, 3);
+});
+
+test('記録: a raid adds locks, time outside, heads, the farthest kill and the guns; old saves get the fields', () => {
+  const p = newProfile();
+  beginRaid(p);
+  applyRaidResult(p, { state: 'extracted', map: 'port', kills: { stray: 2 }, xp: 0, switches: [], time: 754.4, unlocked: 3, lootValue: 0, log: [['stray', 'smg', 1, 12], ['stray', 'throw', 0, 21]] }, { net: false });
+  const s = p.stats;
+  assert.deepEqual([s.unlocked, s.time, s.heads, s.far, s.guns], [3, 754, 1, 21, { smg: 1, throw: 1 }]);
+  const html = text(statsHTML(p));
+  for (const w of ['3か所', '霧の中に12分', '短機関銃', '投てき物', '最も遠い一発 21m']) assert.ok(html.includes(w), w);
+  const old = newProfile();
+  for (const k of ['unlocked', 'time', 'heads', 'far', 'guns']) delete old.stats[k];
+  assert.deepEqual(migrate(old).stats.guns, {});
+  assert.equal(old.stats.unlocked, 0);
+  assert.equal(spanText(3600 * 5), '5時間');
+  assert.equal(spanText(59), '0分');
 });

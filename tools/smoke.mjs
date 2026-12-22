@@ -29,7 +29,7 @@ const TOURS = [
   { map: 'refinery', name: '潮見製油所', level: 3, sw: '非常電源', ride: 'tug', delay: 45, exits: 4, power: 'power_on', home: 'tug_home',
     jobs: ['power_on', 'tug_home', 'pipe_sweep', 'pressure_check', 'last_ember', 'catalyst_hunt', 'black_gold', 'tide_call', 'tide_relay', 'tide_watch'] },
   { map: 'shipyard', name: '黒崎造船所', level: 5, sw: '水門制御盤', ride: 'crane_barge', delay: 50, exits: 4, power: 'flood_gate', home: 'barge_out',
-    jobs: ['flood_gate', 'barge_out', 'lost_manifest', 'keel_breaker', 'yard_call', 'yard_mallet', 'yard_watch'] },
+    jobs: ['flood_gate', 'barge_out', 'lost_manifest', 'keel_breaker', 'yard_call', 'yard_mallet', 'yard_watch', 'mi_night', 'mi_morning'] },
 ];
 
 let failures = 0;

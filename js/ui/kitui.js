@@ -150,9 +150,21 @@ export function paintIcons(root) {
   const end = performance.now() + FRAME_MS;
   const later = list.filter((c) => { if (!drawn.has(keyOf(c)) && performance.now() > end) return true; paintNow(c); return false; });
   if (!later.length) return;
-  queue.push(later);
-  if (queue.length > 12) queue.shift();                      // a screen the player left long ago
+  if (later.length > MANY && typeof IntersectionObserver === 'function') { near ||= new IntersectionObserver(arrived, { rootMargin: '240px' }); for (const c of later) near.observe(c); return; }
+  want(later);
+}
+function want(list) {
+  queue.push(list);
+  if (queue.length > 12) queue.splice(0, 2, queue[0].concat(queue[1]).filter((c) => c.isConnected && !c._done));   // the oldest come last, those of a screen the player left never
   if (!pumping) { pumping = true; requestAnimationFrame(pump); }
+}
+// A page with hundreds of pictures (26 collections) draws those that come near the window, not all of them in the order of the page.
+const MANY = 60;
+let near = null;
+function arrived(seen) {
+  const l = seen.filter((e) => e.isIntersecting).map((e) => e.target);
+  for (const c of l) near.unobserve(c);
+  if (l.length) want(l);
 }
 
 /** Small read-only grid view (pockets / pouch). */

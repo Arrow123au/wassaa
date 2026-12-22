@@ -197,7 +197,7 @@ async function give(p, id, ctx) {
   if (!mine.length) return;
   const also = mine.filter((i) => W.task.has(i) || W.up.has(i)).map((i) => def(i).name + '（' + (W.task.has(i) ? '依頼「' + W.task.get(i) + '」' : '隠れ家の強化') + '）');
   App.sfx('ui_click');
-  if (!(await confirmDialog('「' + st.set.name + '」に' + mine.length + '点を納めます。' + (last ? 'これで全部そろいます。' : '') + '\n' + mine.map((i) => def(i).name).join('、') + '\n納めた品は戻りません。' + (also.length ? '\nほかでも必要な品：' + also.join('、') : ''), '納める'))) return;
+  if (!(await confirmDialog('「' + st.set.name + '」に' + mine.length + '点を納めます。' + (last ? 'これですべてそろいます。' : '') + '\n' + mine.map((i) => def(i).name).join('、') + '\n納めた品は戻りません。' + (also.length ? '\nほかでも必要な品：' + also.join('、') : ''), '納める'))) return;
   if (G.profile !== p) return;
   const r = safe(() => handIn(p, id), { ok: false, msg: '' });
   if (!r.ok) { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); return; }

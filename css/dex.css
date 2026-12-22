@@ -8,8 +8,11 @@
 /* ---- 戦績 */
 .rc { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; max-width: 1160px; }
 .rc-a, .rc-b { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rc-a { container-type: inline-size; }
+@container (min-width: 440px) { .rc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rc-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 560px) { .rc-grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .rc-sec .tk-sec { margin: 0 2px 7px; }
-.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 1px; border: 1px solid var(--line); border-radius: 10px; background: rgba(159, 179, 171, 0.13); overflow: hidden; }
+.rc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--line); border-radius: 10px; background: rgba(159, 179, 171, 0.13); overflow: hidden; }
 .rc-t, .rc-g { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; min-height: 76px; padding: 9px 13px; background: #121b19; text-align: left; }
 .rc-l { color: var(--mist); font-size: 12px; }
 .rc-t b, .rc-g .dx-ct b { color: var(--bone); font-size: 25px; font-weight: 700; line-height: 1.1; }
@@ -166,7 +169,6 @@
 }
 @media (orientation: portrait) {
   .rc { grid-template-columns: minmax(0, 1fr); }
-  .rc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
   .rc { grid-template-columns: minmax(0, 1fr); }

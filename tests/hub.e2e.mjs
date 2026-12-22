@@ -28,7 +28,7 @@ function check(name, ok, detail) {
 /** Runs in the page: builds profiles and measures the screen. */
 async function inPage() {
   const F = window.__fog, M = Object.assign({}, ...await Promise.all(['config', 'data/tasks', 'data/items', 'data/maps', 'data/signals',
-    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'data/traders', 'data/barter'].map((f) => import('./js/' + f + '.js'))));
+    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'data/traders', 'data/barter'].map((f) => import('./js/' + f + '.js'))));
   const vis = (el) => !!el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.');
   window.__T = {
@@ -492,13 +492,13 @@ async function run(width, height, notch) {
   const start = await look(() => {
     const T = window.__T, all = T.M.ALL_TASKS;
     return { jobs: [...document.querySelectorAll('[data-task]')].map((e) => e.dataset.task).sort().join() === all.map((t) => t.id).sort().join(), folds: [...document.querySelectorAll('.tk-fold')].map((d) => [d.open, d.querySelector('summary').textContent, d.querySelectorAll('.tk').length]),
-      names: Object.values(T.M.MAPS).map((m) => m.name), first: T.shown('.tk-name') };
+      names: T.M.TRADER_IDS.map((id) => T.M.TRADERS[id].name), first: T.shown('.tk-name') };
   });
-  check(D + '依頼: every job once, the locked ones folded by area', start.jobs && start.first && start.folds.length === 3 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
-  check(D + '依頼: a locked area names its level', !/Lv/.test(start.folds[0]?.[1]) && /Lv 3/.test(start.folds[1]?.[1]) && /Lv 5/.test(start.folds[2]?.[1]), start.folds);
+  check(D + '依頼: every job once, the locked ones folded by the trader who gives them', start.jobs && start.first && start.folds.length === 6 && start.folds.every(([open, t, n], i) => !open && t.startsWith(start.names[i] + n + '件')), start);
+  check(D + '依頼: a locked group names the level that opens its next job', /Lv 2/.test(start.folds[1]?.[1]) && /Lv 3/.test(start.folds[4]?.[1]), start.folds);
   await rules('依頼 new');
-  await press('summary[data-k="shipyard"]');
-  await page.waitForFunction(() => document.querySelector('summary[data-k="shipyard"]').parentElement.open && window.__T.shown('.tk-fold[open] .tk-name'), null, { timeout: 2000 }).then(() => check(D + '依頼: a group opens and its first job is on screen', true), () => check(D + '依頼: a group opens and its first job is on screen', false));
+  await press('summary[data-k="yoichi"]');
+  await page.waitForFunction(() => document.querySelector('summary[data-k="yoichi"]').parentElement.open && window.__T.shown('.tk-fold[open] .tk-name'), null, { timeout: 2000 }).then(() => check(D + '依頼: a group opens and its first job is on screen', true), () => check(D + '依頼: a group opens and its first job is on screen', false));
   await rules('依頼 open group');
   await look(() => {
     const p = window.__T.fresh(3, 60000), set = (id, state, progress) => { p.tasks[id] = { state, progress }; };
@@ -523,7 +523,31 @@ async function run(width, height, notch) {
   const o2 = await order();
   check(D + '依頼: a claimed job moves to 完了, the group stays open', o2.includes('報酬あり1') && o2.includes('完了3件') && await look(() => document.querySelector('summary[data-k="claimed"]').parentElement.open && window.__fog.G.profile.tasks.stray_cull.state === 'claimed'), o2);
   await press('[data-act="hand"][data-id="lost_data"]');
+  if (await look(() => !!document.querySelector('#modal .dlg-msg'))) await press('#modal .btn.primary');   // a module of the hideout wants one, too
   check(D + '依頼: handing in finishes the job', await look(() => window.__fog.G.profile.tasks.lost_data.state === 'done' && !!document.querySelector('[data-act="claim"][data-id="lost_data"]')));
+  await clean();
+  // a kind of goods: the player chooses, and what somebody else wants is not chosen for him
+  await look(() => {
+    const T = window.__T, p = T.fresh(3), set = (id, state, progress = 0) => { p.tasks[id] = { state, progress }; };
+    for (const id of ['g_steth', 'g_petri', ...Object.values(T.M.ITEMS).filter((d) => d.cat === 'medsup' && !T.M.setsWanting(p, d.id).length).slice(0, 3).map((d) => d.id)]) T.put(id);
+    set('first_run', 'claimed', 1); set('na_shelf', 'active');
+    window.__fog.App.show('hub', { tab: 'tasks', task: 'na_shelf' });
+  });
+  await settle();
+  check(D + '依頼: a link leads to the job', await look(() => { const c = document.querySelector('[data-task="na_shelf"]'), r = c.getBoundingClientRect(); return c.classList.contains('found') && r.top < innerHeight && r.bottom > 60; }));
+  await press('[data-act="hand"][data-id="na_shelf"]');
+  await page.waitForTimeout(320);
+  await rules('依頼 納品', '#modal');
+  const pickedNow = () => look(() => [...document.querySelectorAll('.hd')].map((e) => e.getAttribute('aria-pressed') + (/にも必要/.test(e.textContent) ? '!' : '')).join());
+  const before = await pickedNow();
+  check(D + '依頼: the goods nobody else wants are chosen already', before === 'true,true,true,false!,false!', before);
+  await press('.hd:last-child');
+  await press('[data-act="give"]');
+  check(D + '依頼: what was chosen is handed in, the rest stays', await look(() => window.__fog.G.profile.tasks.na_shelf.progress === 4 && window.__fog.G.profile.stash.items.filter((e) => ['g_steth', 'g_petri'].includes(e.it.id)).length === 1));
+  await clean();
+  await look(() => { const T = window.__T, p = T.fresh(9); p.trust.yoichi = 1e6; p.trust.yoichi = T.M.TRUST[1].cr - 5; p.tasks.yo_pistol = { state: 'done', progress: 6 }; window.__fog.App.show('hub', 'tasks'); document.querySelector('[data-act="claim"][data-id="yo_pistol"]').click(); });
+  check(D + '依頼: more trust is told', await look(() => [...document.querySelectorAll('.toast')].some((e) => /ヨイチの信頼が 2 に上がった/.test(e.textContent))));
+  check(D + '依頼: a job that has just opened is marked', await look(() => /新しい/.test(document.querySelector('[data-task="yo_head"].st-active .tag')?.textContent)));
   await clean();
   // the reward that opens a map also opens many jobs: the news of the map must not be pushed out
   const news = await look(() => {
@@ -566,8 +590,70 @@ async function run(width, height, notch) {
   await page.waitForFunction(() => [...document.querySelectorAll('.sg-finale p')].every((e) => getComputedStyle(e).opacity === '1'), null, { timeout: 4000 }).catch(() => {});
   check(D + '記録: … and once more when all nine are there', await look(() => { const l = [...document.querySelectorAll('.sg-finale p')]; return l.length === 2 && /真鍮の面/.test(l[1].textContent) && l.every((e) => e.checkVisibility({ opacityProperty: true })) && !document.querySelector('.sg-how'); }));
   await rules('記録 complete');
-  await press('.sg-tabs [data-act="stats"]');
+  await press('.rc-tabs [data-act="stats"]');
+  await rules('記録 戦績 new');
+
+  // ------------------------------------------------------------------ 戦績, 図鑑, 収集 of a player with a past
+  const past = (view, o = {}) => look(([view, o]) => {
+    const T = window.__T, M = T.M, p = T.fresh(12, 900000), ids = Object.keys(M.ITEMS);
+    Object.assign(p.stats, { raids: 164, survived: 98, kia: 52, mia: 14, bestHaul: 412600, totalEarned: 12412000, streak: 3, bestStreak: 11, unlocked: 163, heads: 214, far: 61, time: 251400, guns: { rifle: 312, smg: 120, throw: 14, pistol: 55, shotgun: 81, sniper: 9 }, kills: { stray: 812, warden: 344, rival: 201, boss: 23 } });
+    M.dexAdd(p, ids.filter((id, i) => i % 3 === 0 && M.ITEMS[id].rarity < 6).concat('x_bell', 'x_med_shell'));
+    p.sets = { souvenir: true, games: true, letters: ['g_dc_unsent'], yard: M.SETS.find((s) => s.id === 'yard').items.slice(1) };
+    for (const id of ['g_dc_bundle', 'g_dc_torn', 'g_prop', 'g_steth']) T.put(id);
+    M.noteOwned(p);
+    window.__fog.App.show('hub', { tab: 'records', view, ...o });
+  }, [view, o]);
+  await past('stats');
   await rules('記録 戦績');
+  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/26'].every((x) => t.includes(x)); }));
+  await past('dex');
+  await rules('記録 図鑑');
+  const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
+  check(D + '図鑑: counts everything, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
+  await settle();
+  check(D + '図鑑: the wall goes on', await look(() => [...document.querySelectorAll('.dx-c')].some((e) => window.__T.shown(e))));
+  await press('.dx-r.r6');
+  check(D + '図鑑: a rarity alone', await look(() => /2 \/ 36/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
+  await press('.dx-c.dark');
+  await page.waitForTimeout(320);
+  await rules('図鑑 未入手の品', '#modal');
+  check(D + '図鑑: an unknown thing gives a clue, not its name', await look(() => /まだ見ていない品/.test(document.querySelector('.dlg.card').textContent) && document.querySelectorAll('.card-l').length > 0));
+  await press('#modal [data-close]');
+  await press('.dx-r.r6');
+  await page.fill('.dx-q input', 'べると');
+  await page.waitForTimeout(700);
+  const hits = await look(() => ({ all: document.querySelectorAll('.dx-c').length, dark: document.querySelectorAll('.dx-c.dark').length, focus: document.activeElement?.matches('.dx-q input') }));
+  check(D + '図鑑: the search finds known things and keeps the field', hits.all > 0 && !hits.dark && hits.focus, hits);
+  await page.fill('.dx-q input', '');
+  await page.waitForTimeout(300);
+  if (await look(() => !!document.querySelector('.dx-open')?.checkVisibility())) {
+    await press('.dx-open'); await page.waitForTimeout(320);
+    await rules('図鑑 分類', '#modal');
+    await press('#modal .dx-k[data-k="weapon"]'); await press('#modal .dx-k[data-k="weapon"][data-v="smg"]');
+  } else { await press('.dx-k[data-k="weapon"]'); await press('.dx-k[data-k="weapon"][data-v="smg"]'); }
+  await settle();
+  check(D + '図鑑: a class of guns', await look(() => { const M = window.__T.M; return /短機関銃/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => M.ITEMS[e.dataset.id].wclass === 'smg'); }));
+  await rules('図鑑 武器');
+  await past('sets', { set: 'yard' });
+  await settle();
+  check(D + '収集: a link leads to the collection', await look(() => { const r = document.querySelector('[data-set="yard"].found').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 60; }));
+  await rules('記録 収集');
+  const order2 = await look(() => [...document.querySelectorAll('.tk-sec, .tk-fold > summary')].map((e) => e.textContent.replace(/納めた.*/, '')));
+  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている21|そろった2組', order2);
+  check(D + '収集: the bonuses in force', await look(() => /経験値 \+3%/.test(document.querySelector('.cs-on').textContent) && /錠を外す時間 -8%/.test(document.querySelector('.cs-on').textContent)));
+  await press('[data-act="give"][data-id="yard"]');
+  await page.waitForTimeout(320);
+  await press('#modal .btn.primary');
+  await page.waitForTimeout(700);
+  await rules('収集 そろった', '#modal');
+  check(D + '収集: the last piece completes it, with reward and bonus', await look(() => { const p = window.__fog.G.profile; return p.sets.yard === true && p.credits === 948000 && /楽に持てる重さ \+2 kg/.test(document.querySelector('.cs-done').textContent); }));
+  await press('#modal [data-close]');
+  await clean();
+  await past('sets', { set: 'games' });
+  await settle();
+  check(D + '収集: a link opens the group of the complete ones', await look(() => document.querySelector('.tk-fold').open));
+  await rules('収集 完了');
 
   // ------------------------------------------------------------------ 設定
   await look(() => { window.__fog.App.show('hub', 'settings'); });
