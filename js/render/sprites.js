@@ -24,6 +24,7 @@
 
 import { SUPPLY } from '../config.js';
 import { TAU, wrapAngle } from '../core/util.js';
+import { ITEMS } from '../data/items.js';
 import { paintRefinery } from './refinery.js';
 import { paintShipyard, paintYardGround, ownedTiles } from './shipyard.js';
 
@@ -2168,7 +2169,7 @@ function itemCat(id) {
   else if (p === 'vest' || p === 'armor') c = 'armor';
   else if (p === 'helm' || p === 'helmet') c = 'helmet';
   else if (p === 'bp' || p === 'rig' || p === 'bag') c = 'bag';
-  else if (/^(bandage|medkit|surgkit|adrenaline|med|stim)/.test(id)) c = 'med';
+  else if (ITEMS[id]?.type === 'med') c = 'med';
   else if (p === 'v') c = 'val';
   else if (p === 'j') c = 'junk';
   else if (p === 'key' || id.includes('card')) c = 'key';

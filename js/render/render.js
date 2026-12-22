@@ -923,8 +923,8 @@ function drawFog(raid, p, R, t) {
 
 /* ============================================================================================ overhead */
 // The gantry's girders hang above everybody. They are one cached bitmap (painted when first seen or when the scale
-// changes) and turn see-through as soon as the player or an enemy in sight comes under them.
-let topCv = null, topS = 0;
+// changes) and fade as soon as the player, or an enemy or a body with loot in sight, is under them.
+let topCv = null, topS = 0, topA = 1, topF = -1;
 const TOP_PAD = 48;                       // world px round the crane's tile rect (cantilevers, cab)
 function drawOverhead(g, c, acts, p) {
   const x = c.x * T - TOP_PAD, y = c.y * T - TOP_PAD, w = c.w * T + 2 * TOP_PAD, h = c.h * T + 2 * TOP_PAD;
@@ -939,10 +939,13 @@ function drawOverhead(g, c, acts, p) {
   let near = craneClearance(c, p.x, p.y);
   for (let k = 0; k < acts.length && near > 0; k++) {
     const a = acts[k];
-    if (a && !a.dead && a !== p && a.seenByPlayer) near = Math.min(near, craneClearance(c, a.x, a.y));
+    if (a && a !== p && a.seenByPlayer && (!a.dead || a.loot?.items.length)) near = Math.min(near, craneClearance(c, a.x, a.y));
   }
+  const want = 0.22 + 0.78 * sstep((near - 20) / 60);   // 1 at 80 px from the steel, 0.22 within 20 px
+  topA = frameNo - topF > 1 ? want : topA + (want - topA) * 0.16;
+  topF = frameNo;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalAlpha = 0.22 + 0.78 * sstep((near - 20) / 60);   // 1 at 80 px from the steel, 0.22 within 20 px
+  g.globalAlpha = topA;
   g.drawImage(topCv, Math.round(ox + x * S), Math.round(oy + y * S));
   g.globalAlpha = 1;
   g.setTransform(S, 0, 0, S, ox, oy);

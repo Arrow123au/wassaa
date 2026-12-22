@@ -1516,6 +1516,7 @@ function buildMapImage(raid) {
 
 /** What the labels on the chart must not cover, in its CSS px: [x0, y0, x1, y1, weight]. */
 const mapBox = [];
+let mapNames = 0;                                // area names that found a free place
 const keepClear = (x, y, hw, hh, w = 1) => mapBox.push([x - hw, y - hh, x + hw, y + hh, w]);
 
 /**
@@ -1563,30 +1564,23 @@ function composeMap(raid) {
   c.clearRect(0, 0, cw, ch);
   c.drawImage(mapImg, 0, 0, cw, ch);
   const k = s / TILE; // world px -> map css px
-  // zone names
-  const zf = clamp(Math.round(s * 3.1), 10, 15);
-  c.font = '500 ' + zf + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
-  c.textAlign = 'center'; c.textBaseline = 'middle';
+  const zf = clamp(Math.round(s * 3.1), 10, 15);   // px of the area names
+  c.textBaseline = 'middle';
   c.lineJoin = 'round';
-  for (const zn of m.zones || []) {
-    if (!zn.rect || !zn.name) continue;
-    const zx = (zn.rect[0] + zn.rect[2] / 2) * s, zy = (zn.rect[1] + zn.rect[3] / 2) * s;
-    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(zn.name, zx, zy);
-    c.fillStyle = 'rgba(200,214,208,0.78)'; c.fillText(zn.name, zx, zy);
-  }
   // switches
+  mapBox.length = mapNames = 0;
   for (const sw of raid.switches || []) {
     const x = sw.x * k, y = sw.y * k, r = Math.max(4, s * 1.4);
+    keepClear(x, y, r, r);
     c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
     c.fillStyle = sw.on ? '#8cc49a' : C_OCHRE; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
-  // Marks first, then the labels around them: extracts, the radio or its box, the supply crate, and the scale bar in the
-  // bottom corner that is free of them.
+  // Marks first, then the labels around them: switches, extracts, the radio or its box, the crate, and the scale bar in the
+  // bottom corner that is free of them. The names of the areas come last: they have room to move.
   const ef = clamp(Math.round(s * 3.3), 11, 15), sb = 30 * s;
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
   const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
-  mapBox.length = 0;
   for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
@@ -1617,6 +1611,22 @@ function composeMap(raid) {
     for (const z of m.zones || []) if (z.rect && z.name) keepClear((z.rect[0] + z.rect[2] / 2) * s, (z.rect[1] + z.rect[3] / 2) * s, z.name.length * zf / 2, zf / 2, 0.2);
     for (let r = sr + 5; r < sr + 5 + ef * 5; r += ef * 1.6) for (const [sx, sy] of AROUND) places.push([dx + sx * r, sx, dy + sy * r, sy]);
     mapLabel(c, sd.container.name + (st === 'empty' ? '（空）' : ''), clamp(Math.round(s * 3), 10, 13), burning ? '#ffb3a8' : C_MIST, cw, ch, places);
+  }
+  // each area name in the middle of its area, or some lines above or below where a label has that place
+  c.font = '500 ' + zf + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif'; c.textAlign = 'center';
+  for (const zn of m.zones || []) {
+    if (!zn.rect || !zn.name) continue;
+    const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(zn.name).width / 2, hh = zf * 0.6;
+    const x = clamp((rx + rw / 2) * s, hw, cw - hw);
+    for (const line of [0, -1, 1, -2, 2, -3, 3]) {
+      const y = (ry + rh / 2) * s + line * zf * 1.2;
+      if (y - hh < ry * s || y + hh > (ry + rh) * s) continue;
+      if (mapBox.some((b) => b[4] === 1 && b[0] < x + hw && b[2] > x - hw && b[1] < y + hh && b[3] > y - hh)) continue;
+      c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(zn.name, x, y);
+      c.fillStyle = 'rgba(200,214,208,0.78)'; c.fillText(zn.name, x, y);
+      keepClear(x, y, hw, hh); mapNames++;
+      break;
+    }
   }
   // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
   c.strokeStyle = 'rgba(232,228,216,0.75)'; c.lineWidth = 2;
@@ -1921,7 +1931,7 @@ export const HUD = {
     for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) { wedges++; wedge.push([wX[i], wY[i], wR[i]].map(Math.round)); }
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
-      flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)) };
+      flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 
   /** Raid over: hide everything and reset state. */

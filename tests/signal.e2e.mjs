@@ -216,12 +216,37 @@ async function exercise(width, height, map) {
   } finally { await page.close(); }
 }
 
+/** The raid's chart, wherever the radio and the crate lie: every area has its name, and no label or mark lies on one. */
+async function charts(width, height, map) {
+  const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width, height }, deviceScaleFactor: 1 });
+  try {
+    await page.goto(base);
+    await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
+    const names = await page.evaluate(async (id) => {
+      const { G, App, Input } = window.__fog, { HUD } = await import('/js/ui/hud.js'), out = [];
+      Object.assign(G.profile, { level: 6, xp: 11000 }); Object.assign(G.profile.flags, { map: id, tutorial: false }); G.profile.settings.tips = false;
+      for (let i = 0; i < 6; i++) {
+        G.raid = null; G.params.seed = 100 + i * 37;
+        await App.startRaid({ skipChecks: true });
+        const raid = G.raid; raid.supplyDropAt = 0;
+        for (let k = 0; k < 300 && !raid.supplyDrop; k++) raid.update(1 / 60, Input);
+        HUD.toggleMap(raid); await new Promise((r) => setTimeout(r, 200));
+        out.push(HUD._dbg().mapNames); HUD.toggleMap(raid);
+      }
+      return [G.raid.map.id, out.join(' ')];
+    }, map);
+    assert.deepEqual(names, [map, Array(6).fill(MAPS[map].zones.length).join(' ')], 'areas named on the chart');
+    console.log('PASS ' + width + 'x' + height + '-' + map + ' • chart: every area can be read in 6 raids');
+  } finally { await page.close(); }
+}
+
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
   for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'shipyard'], [1280, 800, 'refinery'], [390, 844, 'shipyard']]) {
     await exercise(w, h, map);
   }
+  for (const map of Object.keys(MAPS)) await charts(390, 844, map);
 } finally {
   await browser?.close();
   server.kill();
