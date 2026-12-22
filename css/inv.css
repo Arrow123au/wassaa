@@ -671,7 +671,8 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   pointer-events: none;
 }
 .icard.more .icard-act::before { opacity: 1; }
-.icard-act .btn .num { margin-left: 7px; font: 700 15px/1 var(--f-num); }
+.icard-act .btn.two { flex-direction: column; gap: 3px; line-height: 1.2; }
+.icard-act .btn .num { font: 700 15px/1 var(--f-num); }
 .icard-act[hidden], .icard-split[hidden] { display: none; }
 .icard-act .btn { flex: 1 1 calc(50% - 4px); min-height: 44px; padding: 0 10px; font-size: 14px; }
 @media (orientation: landscape) {   /* 568×320: one row of buttons and three columns leave room for the text */
@@ -921,11 +922,11 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 /* a narrow pane: the button of the filters says which one is on, the row of chips has no room */
 .ist-t .fl { display: none; }
 .inv-hub:not(.wide) .ist-chips { display: none; }
-.inv-hub:not(.wide) .ist-t[data-a="filters"] { flex: 1 1 auto; justify-content: flex-start; gap: 8px; width: auto; min-width: 0; margin-right: 4px; padding: 0 12px; height: 40px; border: 1px solid var(--slate-4); border-radius: 20px; }
+.inv-hub:not(.wide) .ist-t[data-a="filters"] { flex: 1 1 auto; justify-content: flex-start; gap: 8px; width: auto; min-width: 0; margin-right: 4px; padding: 0 12px; border: 1px solid var(--slate-4); border-radius: 22px; }
 .inv-hub:not(.wide) .ist-t[data-a="filters"].on { border-color: var(--bone); }
 .inv-hub:not(.wide) .ist-t .fl { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 13px/1.4 var(--f-jp); }
 .inv-hub:not(.wide) .ist-t .fl b { margin-left: 5px; font: 600 13px/1 var(--f-num); color: var(--mist); }
-.inv-hub:not(.wide) .finding .ist-t[data-a="filters"] { flex: 0 0 40px; padding: 0; justify-content: center; }
+.inv-hub:not(.wide) .finding .ist-t[data-a="filters"] { flex: 0 0 44px; padding: 0; justify-content: center; }
 .inv-hub:not(.wide) .finding .ist-t .fl { display: none; }
 
 /* ---------------------------------------------------------------- card: parts of it */
@@ -1118,7 +1119,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .port .mod-st { flex: 0 0 auto; height: min(236px, 32vh); }
 .port .ms { height: 48px; }
 
-.inv-bench { min-height: 40px; padding: 0 12px; font-size: 13px; margin-left: auto; }
+.inv-bench { min-height: 44px; padding: 0 12px; font-size: 13px; margin-left: auto; }
 .inv-sum { align-items: center; }
 
 /* ---------------------------------------------------------------- the body (js/ui/bodyui.js): the way to it, and its pane */
@@ -1132,7 +1133,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-raid .inv-worth { align-items: baseline; }
 .inv-raid.low .inv-vit { min-height: 40px; gap: 11px; padding-left: 10px; }
 .inv-raid.port .inv-vit { gap: 9px; padding-left: 9px; }
-.inv-me { min-height: 40px; padding: 0 11px 0 8px; gap: 6px; font-size: 13px; }
+.inv-me { min-height: 44px; padding: 0 11px 0 8px; gap: 6px; font-size: 13px; }
 .inv-me .ic { width: 18px; height: 18px; }
 .inv-me b { font-weight: 700; color: var(--good); }
 .inv-me.light b { color: var(--warn); }
@@ -1231,11 +1232,17 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   .inv-raid.port .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
   .inv-raid.port .inv-worth b { font-size: 18px; }
 }
-@media (max-width: 379px) { .inv-raid.port .inv-worth small { display: none; } }
-@media (max-width: 339px) {   /* the name of the filter in full; how many there are stands above the list */
+@media (max-width: 379px) { .inv-raid.port .inv-worth small:last-child { display: none; } }
+@media (max-width: 339px), (max-width: 600px) and (orientation: landscape) {   /* the name of the filter in full; how many there are stands above the list */
   .inv-hub:not(.wide) .ist-t[data-a="filters"] { gap: 5px; margin-right: 0; padding: 0 8px; }
   .inv-hub:not(.wide) .ist-t[data-a="filters"] .ic { flex: none; width: 18px; height: 18px; }
   .inv-hub:not(.wide) .ist-t .fl b { display: none; }
+}
+@media (max-width: 339px) {   /* ten columns of the stash, and what is worn, the body and the workbench in one row */
+  .inv-hub.port .inv-body { padding-left: 6px; padding-right: 6px; }
+  .inv-hub.port .inv-sum { flex-wrap: nowrap; gap: 8px; }
+  .inv-hub.port .inv-sum .inv-stat small:last-child { display: none; }
+  .inv-hub.port .inv-sum .btn { padding: 0 9px; white-space: nowrap; }
 }
 .bh-s em { margin-right: 6px; font-style: normal; font-weight: 700; color: var(--warn); }
 /* keyboard: grids and items */
@@ -1254,7 +1261,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-hub:is(.land, .wide) .inv-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; margin-bottom: 8px; }
 .inv-hub:is(.land, .wide) .inv-sum .inv-stat { grid-column: 1 / -1; }
 .inv-hub:is(.land, .wide) .inv-sum .inv-stat b { font-size: 16px; }
-.inv-hub:is(.land, .wide) .inv-sum .btn { margin: 0; padding: 0 6px; min-width: 0; white-space: nowrap; }
+.inv-hub:is(.land, .wide) .inv-sum .btn { margin: 0; padding: 0 5px; gap: 5px; min-width: 0; white-space: nowrap; }
 .inv-hub.wide .inv-sum { grid-template-columns: 1fr; }
 .ist-t:disabled { opacity: .35; }
 .il-bv i { font-style: normal; }

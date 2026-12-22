@@ -1054,18 +1054,22 @@ function drawSandbags(tx, ty, l, r, u, d) {
     }
   }
 }
+/** A crate that is cover and nothing else: grey boards, nailed shut under two iron bands. What can be opened (cCrate) is of warm wood and has a latch. */
 function crateTop(cx, cy, s, v) {
   const g = X, hs = s / 2;
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx - hs + 3, cy - hs + 4, s, s);
   g.fillStyle = OUT; g.fillRect(cx - hs - 1, cy - hs - 1, s + 2, s + 2);
-  g.fillStyle = (v & 1) ? '#55442f' : '#4d3e2b'; g.fillRect(cx - hs, cy - hs, s, s);
+  g.fillStyle = (v & 1) ? '#484a42' : '#40423b'; g.fillRect(cx - hs, cy - hs, s, s);
   g.fillStyle = 'rgba(0,0,0,0.28)';
   const pl = s / 4;
   for (let i = 1; i < 4; i++) g.fillRect(cx - hs + 2, cy - hs + i * pl, s - 4, 1);
-  g.fillStyle = '#6a5639';
-  g.fillRect(cx - hs, cy - hs, s, 2.2); g.fillRect(cx - hs, cy + hs - 2.2, s, 2.2);
-  g.fillRect(cx - hs, cy - hs, 2.2, s); g.fillRect(cx + hs - 2.2, cy - hs, 2.2, s);
-  g.strokeStyle = '#6a5639'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - hs + 2, cy - hs + 2); g.lineTo(cx + hs - 2, cy + hs - 2); g.stroke();
+  g.fillStyle = 'rgba(232,228,216,0.10)'; g.fillRect(cx - hs, cy - hs, s, 1.2); g.fillRect(cx - hs, cy - hs, 1.2, s);
+  const bw = s * 0.13;
+  for (const bx of [cx - s * 0.27, cx + s * 0.27]) {
+    g.fillStyle = '#23282a'; g.fillRect(bx - bw / 2, cy - hs, bw, s);
+    g.fillStyle = 'rgba(232,228,216,0.13)'; g.fillRect(bx - bw / 2, cy - hs, 0.8, s);
+    g.fillStyle = 'rgba(232,228,216,0.34)'; g.fillRect(bx - 0.6, cy - hs + 2.2, 1.3, 1.3); g.fillRect(bx - 0.6, cy + hs - 3.6, 1.3, 1.3);
+  }
   if ((v >>> 3) % 3 === 0) { g.fillStyle = 'rgba(232,228,216,0.18)'; g.fillRect(cx - 3, cy + hs - 7, 7, 3); }
   g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(cx - hs, cy + hs - 1, s, 1); g.fillRect(cx + hs - 1, cy - hs, 1, s);
 }
@@ -1447,6 +1451,10 @@ function cCrate(g, st, loot, sd) {
     g.fillStyle = 'rgba(232,228,216,0.16)'; g.fillRect(-4, -1, 8, 3.2);
     g.fillStyle = 'rgba(20,16,12,0.7)';
     g.fillRect(-11, -11, 1, 1); g.fillRect(10, -11, 1, 1); g.fillRect(-11, 6, 1, 1); g.fillRect(10, 6, 1, 1);
+    // the latch: a crate without one is only cover (crateTop)
+    g.fillStyle = OUT; g.fillRect(-4.6, 4.4, 9.2, 6.8);
+    g.fillStyle = '#c9c2aa'; g.fillRect(-3.8, 5.2, 7.6, 5.2);
+    g.fillStyle = '#2a2720'; g.fillRect(-1, 7, 2, 2.2);
   } else {
     // lid off, leaning on the east side
     g.save(); g.translate(13, 2); g.rotate(0.35);

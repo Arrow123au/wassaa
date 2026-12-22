@@ -147,7 +147,7 @@ class Session {
     }
     if (p && p.jams && p.jams.has(it)) flags += '<b>詰</b>';
     if (!view && this.idleWhy(it, null)) cls += ' idle';
-    return { cls, flags };
+    return { cls, flags, slot: !view };
   }
   /** Is one of the guns the player wears chambered for it? */
   uses(caliber) { const inv = this.inv; return !!inv && [inv.primary, inv.secondary].some((g) => g && def(g).caliber === caliber); }
@@ -401,6 +401,10 @@ class Session {
     const r = this.storeIn(it, loc, this.carriedGrids(false)), pouch = this.inv && this.inv.pouch;
     const p = r !== 'all' && gridOk(pouch) ? this.storeIn(it, loc, [pouch]) : '';
     if (p === 'all') this.msg((r ? '残りは' : '空きがなく、') + 'セーフポーチに入れた', 'info');
+    else if (r === 'all') {   // pockets and rig may be out of sight
+      const at = this.locate(it), g = at && at.grid, inv = this.inv;
+      if (g && g === inv.pockets) this.msg('ポケットに入れた', 'info'); else if (g && inv.rig && g === inv.rig.g) this.msg('リグに入れた', 'info');
+    }
     return p || r;
   }
 
@@ -591,7 +595,7 @@ class Session {
         const slot = isGear(def(it)) ? this.emptySlotFor(it) : '';
         if (slot && this.equipTo(it, loc, slot)) res = 'all';
         else res = this.pack(it, loc);
-        if (!res) fail = '装備欄に空きがない';
+        if (!res) fail = isGear(def(it)) ? '装備欄に空きがない' : '手持ちに空きがない';
       } else {
         res = this.storeIn(it, loc, [this.stash]);
         if (!res) fail = '倉庫に空きがない';
@@ -910,7 +914,7 @@ class Session {
     this.changed();
   }
 
-  /** 「同じ物を n点」 of the card. */
+  /** 「n点とも売る」 of the card. */
   async sellKind(it) {
     const s = this.sameKind(it);
     if (!s || !s.sell.length) return;
@@ -1029,7 +1033,7 @@ class Session {
     const stats = h('div', 'inv-stats');
     const sv = h('span', 'inv-stat inv-worth');
     this.vEl = h('b', 'num', '0');
-    sv.append(this.vEl, h('small', '', 'CR'));
+    sv.append(h('small', '', '価値'), this.vEl, h('small', '', 'CR'));
     const need = (word) => { const s = h('span', 'inv-stat inv-need'), b = h('b', 'num', ''); s.append(h('small', '', word), b); s._b = b; return s; };
     this.waterEl = need('水分'); this.energyEl = need('栄養');
     const hp = h('span', 'inv-stat inv-hp');
@@ -1217,7 +1221,7 @@ class Session {
         cell = Math.floor((W - 110) / (3.1 + carriedCols + 10));
       } else if (W >= 480 && W >= H * 1.05) {   // landscape phones (the SE's hub pane is ~590 px wide)
         layout = 'land';
-        cell = Math.floor((W - 84) / (carriedCols + 10));
+        cell = Math.floor((W - 62) / (carriedCols + 10));
       } else {
         layout = 'port';
         cell = Math.floor((W - 30) / 10);

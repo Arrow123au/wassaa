@@ -109,7 +109,7 @@ function goodsHTML(p, id, young) {
   const chips = young ? '' : kindChips(all.map((o) => o.def)), on = all.filter((o) => inKind(o.def)), guns = gunsOf(p), row = (o) => offerRow(o, p, W, guns);
   const always = on.filter((o) => o.left === Infinity && !o.locked).map(row), find = on.filter((o) => o.find).map(row);
   const now = on.filter((o) => !o.find && o.left !== Infinity && !o.locked).sort((a, b) => !a.left - !b.left).map(row), shut = on.filter((o) => o.locked).map(row);
-  const base = secHTML('いつもの品', '', always), rota = secHTML('今回の入荷', '次の出撃のあとに入れ替わる', now), gains = young ? [] : trustGains(p, id);
+  const base = secHTML('いつもの品', '', always), rota = secHTML('今回の入荷', '2分以上の出撃のあとに入れ替わる', now), gains = young ? [] : trustGains(p, id);
   return chips + (young ? '' : secHTML('掘り出し物', '一点かぎり', find)) + (id === 'minato' ? base + rota : rota + base) +
     (shut.length ? foldHTML(trade.open, 'shut', '<b>' + (id === 'minato' ? 'レベルが上がると買える品' : '信頼が上がると買える品') + '</b><span class="fold-n num">' + shut.length + '</span>', '', '<div class="fold-b">' + shut.join('') + '</div>') : '') +
     (gains.length && trade.kind === 'all' ? '<section class="tr-gain"><h4>信頼が上がると</h4>' + gains.map(([lv, l]) => '<p><b>' + lv + '</b><span>' + l.map((t) => ph(t)).join('、<wbr>') + '</span></p>').join('') + '</section>' : '');
@@ -353,14 +353,14 @@ async function offerCard(p, o, ctx) {
   App.sfx('ui_click');
   const max = o.locked || !o.left ? 1 : Math.max(1, Math.min(20, o.left, Math.floor(p.credits / Math.max(1, o.price))));
   const T = TRADERS[o.trader], poor = o.price > p.credits, off = o.locked || !o.left || poor;
-  const note = o.locked ? (o.minLevel ? 'Lv ' + o.minLevel + ' になると買える' : T.name + 'の信頼 ' + o.lv + ' で買える') : !o.left ? '売り切れ。次の出撃のあとに入荷する' : poor ? 'あと ' + fmt(o.price - p.credits) + ' CR 足りない' : '';
+  const note = o.locked ? (o.minLevel ? 'Lv ' + o.minLevel + ' になると買える' : T.name + 'の信頼 ' + o.lv + ' で買える') : !o.left ? '売り切れ。2分以上の出撃のあとに入荷する' : poor ? 'あと ' + fmt(o.price - p.credits) + ' CR 足りない' : '';
   const r = await itemCard(o.def, ctx, {
     max, note: note ? '<p class="warn">' + ph(note) + '</p>' : '', acts: [{ act: 'buy', label: '買う', primary: true, off }],
     total: (n) => '<b class="num">' + fmt(o.price * n) + '</b> CR' + (o.n > 1 ? '<br>' + o.n * n + (o.def.type === 'ammo' ? '発' : '点') : ''),
   });
   if (r && r.act === 'buy' && G.profile === p) buyNow(p, o, r.n, ctx);
 }
-const pieceNote = (o) => '<div class="bt-need"><span>' + (o.locked ? '信頼 ' + o.row.lv + ' で交換できる' : o.left <= 0 ? '次の出撃のあとにまた頼める' : '渡す品') + '</span><ul>' + give(o) + '</ul></div>';
+const pieceNote = (o) => '<div class="bt-need"><span>' + (o.locked ? '信頼 ' + o.row.lv + ' で交換できる' : o.left <= 0 ? '2分以上の出撃のあとにまた頼める' : '渡す品') + '</span><ul>' + give(o) + '</ul></div>';
 async function dealCard(p, o, ctx) {
   App.sfx('ui_click');
   const r = await itemCard(o.def, ctx, { note: pieceNote(o), acts: [{ act: 'swap', label: '交換する', primary: true, off: !o.ok }], total: () => (o.n > 1 ? '<b class="num">×' + o.n + '</b>' : '') });

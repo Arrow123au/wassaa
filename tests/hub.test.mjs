@@ -63,6 +63,17 @@ test('running text: unchanged, its last word and katakana words stay in one piec
   assert.doesNotMatch(tx('<img src=x onerror=1>'), /<img/);
 });
 
+test('running text: a line ends between phrases, never inside a word', () => {
+  const cut = (s) => tx(s).replace(/<wbr>/g, '|').replace(/<[^>]+>/g, '');
+  assert.equal(cut('弾の一発が親指より太い。落とすと足の甲を痛める。'), '弾の|一発が|親指より|太い。|落とすと|足の|甲を|痛める。');
+  assert.equal(cut('左上の細い線は水と食べ物の残り。尽きるとHPが減る。所持品から何か飲め'), '左上の|細い線は|水と|食べ物の|残り。|尽きると|HPが|減る。|所持品から|何か飲め');
+  assert.equal(cut('棚の真ん中にある取っ手を、お守りのように引き抜いた者だけが、一か所の鍵を開けられる。'), '棚の|真ん中にある|取っ手を、|お守りのように|引き抜いた|者だけが、|一か所の|鍵を|開けられる。');
+  assert.equal(cut('弾が詰まったら「直す」。傷んだ銃ほどよく詰まる。修理はヨイチの店で'), '弾が|詰まったら|「直す」。|傷んだ|銃ほどよく|詰まる。|修理は|ヨイチの店で');
+  assert.equal(cut('次は60,000 CR分の戦利品を持ち帰れ'), '次は|60,000 CR分の|戦利品を|持ち帰れ');
+  // no piece of any text of the game is so long that a narrow card has to cut it
+  for (const d of Object.values(ITEMS)) for (const s of cut(d.desc).split('|')) assert.ok(s.length <= 17, d.id + ' ' + s);
+});
+
 test('an ellipsis that opens a sentence keeps its first word, one inside a sentence may still end the line', () => {
   assert.deepEqual(kept(ph('棟梁だ。……今は真鍮の面をかぶって、誰も通さない。')), ['……今は']);
   assert.match(ph('棟梁だ。……今は真鍮の面をかぶって、誰も通さない。'), /棟梁だ。<wbr><span class="nb">……今は/);

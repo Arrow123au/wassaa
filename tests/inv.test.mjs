@@ -10,6 +10,7 @@ import { usesOf } from '../js/ui/itemfacts.js';
 import {
   SORTS, better, bestFind, bulkSale, facets, filterName, findScore, finder, fold, groupKinds, isValuable, isWanted, keepCount, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds,
 } from '../js/ui/invlist.js';
+import { oneOf } from '../js/ui/invgrid.js';
 import { reads, unread } from '../js/ui/kana.js';
 
 const KINDS = Object.keys(ITEMS);
@@ -55,6 +56,15 @@ test('order: every mode keeps every item, 種類 goes by the catalogue, the othe
   assert.ok(down(sortItems(all, 'cell'), perCell));
   assert.ok(down(sortItems(all, 'rarity'), (it) => rarOf(def(it))));
   assert.equal(rarOf(def(sortItems(all, 'rarity')[0])), 6, 'the 幻 items come first');
+});
+
+test('a flat thing in a small cell shows its name or its number, never both over each other', () => {
+  const gun = { type: 'weapon' }, med = { type: 'med' };
+  assert.deepEqual(oneOf(gun, 'アマA22', '6/7', 1, 52), ['アマA22', '']);
+  assert.deepEqual(oneOf(med, '止血パッド', '3', 1, 52), ['', '3']);
+  assert.deepEqual(oneOf(med, '包帯', '3', 1, 52), ['包帯', '3'], 'both fit');
+  assert.deepEqual(oneOf(gun, 'アマA22', '6/7', 2, 52), ['アマA22', '6/7'], 'one above the other');
+  assert.deepEqual(oneOf(gun, 'アマA22', '', 1, 52), ['アマA22', '']);
 });
 
 test('packing a grid in a given order keeps every item, fills stacks and turns nothing on its side for good', () => {

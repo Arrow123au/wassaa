@@ -74,6 +74,13 @@ export function problems(touch) {
     const x = Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left), y = Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top);
     if (x > 1 && y > 1) out.push(a[0] + ' over ' + b[0] + ' ' + Math.round(x) + '×' + Math.round(y));
   }
+  // the words of the action button do not lie over the player
+  const F = window.__fog, cam = F.G.raid.cam, me = F.G.raid.player, pr = vis(document.querySelector('#hud .hud-prompt'));
+  if (pr && cam && cam.zoom > 0) {
+    const x = (me.x - cam.x) * cam.zoom + cam.vw / 2, y = (me.y - cam.y) * cam.zoom + cam.vh / 2;
+    const d = Math.hypot(x - Math.max(pr.left, Math.min(x, pr.right)), y - Math.max(pr.top, Math.min(y, pr.bottom)));
+    if (d < 10) out.push('.hud-prompt over the player (' + Math.round(d) + ' px, prompt ' + n(pr) + ', player ' + Math.round(x) + ',' + Math.round(y) + ')');
+  }
   if (touch) {
     const B = Object.entries(L.buttons).filter(([, b]) => b.visible);
     for (const [k, b] of B) {

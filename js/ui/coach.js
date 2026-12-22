@@ -151,7 +151,7 @@ export const Coach = {
     }
     if (tRaid < 6 || !(r.timeLeft > 0)) return; // the HUD's intro card is up; in the white tide only the way out counts (no cover helps)
     if (HUD.tipsOpen && HUD.tipsOpen()) { since = Math.min(since, GAP - 2); return; }   // the card of the first raid speaks first
-    if (since >= GAP && calm >= CALM && queue.length) {
+    if (since >= GAP && calm >= CALM && queue.length && !(p && p.heal)) {   // the button a hint names would stop a treatment
       queue = queue.filter((id) => !STILL[id] || STILL[id](p, r));
       // urgent hints jump the queue
       const urgent = ['heavy', 'bleed', 'lowhp', 'jam', 'radio', 'frac', 'tide', 'lock', 'hurt'];

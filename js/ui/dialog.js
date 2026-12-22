@@ -15,14 +15,29 @@ export const nm = (s) => ph((String(s).length > 8 ? String(s).replace(/[^|]{3,}?
   .replace(/(ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ)(?=[ァ-\u30f6ー]{4})/g, '$1|') : String(s)).replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])|(の)(?=[^\s|]{2})/g, '$1$2|'));
 /** Several names in a row; every one may break where a single name may. */
 export const nms = (list, sep = '・') => list.map(nm).join(sep + '<wbr>');
-/** Running text: wraps freely, but not inside a katakana word, 二つ, its last word (or its last four characters) or "1,200 CR". */
+// Running text ends its lines between phrases (弾の|一発が|親指より|太い), so no word is cut in two. A phrase ends with hiragana before kanji,
+// katakana, a number, Latin or an opening bracket. What only looks like an end stays together: 取り出す, 真ん中, 取っ手, お守り, 一か所.
+const CJK = '\u3400-\u9fff\u3005', NEXT = '(?=[' + CJK + 'ァ-\u30f6A-Za-z\\d「（])';
+const STEM = /[きぎしじちみびぱべけげせめれえねっんお]$/, FULL = /(?:だけ|さえ|これ|それ|とき|ばん|たん|ぶん|たび|ただし|もし|しかし)$/, RI = /(?:より|[っん].り|ばかり|あまり|まわり|理やり)$/;
+const onePiece = (run, before, after) => (STEM.test(run) ? !FULL.test(run) : run.endsWith('り') ? !RI.test(run)
+  : /(?:のど[袋飴]|まつ毛|つや消|こう[側岸])$/.test(run + after) || (run === 'い' || run === 'ろ' ? /[\u3400-\u9fff]/.test(before) && /[\u3400-\u9fff]/.test(after) : run === 'か' && /[一二三四五六七八九十数]/.test(before) && /[所月国年]/.test(after)));
+const PHRASE = new RegExp('([\u3041-ん]+)' + NEXT, 'g');
+const phrases = (t) => t
+  .replace(PHRASE, (run, _, i) => (onePiece(run, t[i - 1] || '', t[i + run.length]) ? run.replace(/([はがをにでともへや])([おご])$/, '$1\u0001$2') : run + '\u0001'))
+  .replace(/([\u3041-ん](?:を|から|ので|のに|けど|ても|ては|まで|だけ))(?=[\u3041-ん]{3})(?![のもにはがをとでへやかだなしば])/g, '$1\u0001')
+  .replace(/([」）])(?=[\u3400-\u9fffァ-\u30f6「（])/g, '$1\u0001');
+/** Running text: wraps between phrases, but not inside 二つ, its last word (or its last four characters) or "1,200 CR". */
 export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);
   let at = Math.max(0, t.length - (w && w[0].length > 4 && w[0].length < 9 ? w[0].length : 4));
   if (at && /[\udc00-\udfff]/.test(t[at])) at--;   // not between the two halves of an emoji
   while (at && t.length - at < 14 && /^[ァ-\u30f6ー]{2}/.test(t.slice(at - 1))) at--;   // nor in the middle of a katakana word: 「ヨイチの店で」
   while (at && t[at - 1] === '…') at--;
-  return brk(esc(t.slice(0, at)).replace(/\d[\d,]* CR|[ァ-\u30f6ー]{3,10}(?: [A-Z][A-Z\d]*)?|[一二三]つ/g, nb) + nb(esc(t.slice(at))));
+  const m = phrases(t);   // the same text with a mark at the end of every phrase
+  let i = 0;
+  for (let k = 0; k < at; i++) if (m[i] !== '\u0001') k++;
+  if (m[i] === '\u0001') i++;
+  return '<bdi class="tx">' + brk(esc(m.slice(0, i)).replace(/\d[\d,]* CR|[ァ-\u30f6ー]{3,10}(?: [A-Z][A-Z\d]*)?|[一二三]つ/g, nb) + nb(esc(m.slice(i).replace(/\u0001/g, '')))).replace(/\u0001/g, '<wbr>') + '</bdi>';
 };
 
 let toastRoot = null, modalRoot = null;

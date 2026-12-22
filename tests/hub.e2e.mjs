@@ -509,9 +509,13 @@ async function run(width, height, notch) {
     T.M.autoPlace(p.stash, gun);
     for (const id of ['bp_day', 'v_relay', 'v_battery', 'v_tools']) T.put(id);
     T.M.giveItems(p.stash, 'a12_buck', 24);
+    T.M.autoPlace(p.stash, T.M.newItem('pistol_amagaeru', { ld: { a: 'a22_fmj', n: 6 } }));
     window.__fog.App.show('hub', 'stash');
   });
   await settle();
+  // the small names in the cells and slots are 11 px, and a long one ends in dots
+  const odd = await look(() => window.__T.rules('#scr-hub').filter((x) => !/px text|by span\.(igw-l|ii-s)$|^"スリングバッグ" over/.test(x)));
+  check(D + '倉庫: buttons of 44 px, no text over another, ten columns', !odd.length, odd);
   const room = await look(() => { const v = document.querySelector('.ist-scroll').getBoundingClientRect(), g = document.querySelector('.ist-scroll .ig').getBoundingClientRect(); return [(Math.min(v.bottom, innerHeight) - g.top) / (g.width / 10), g.right <= v.right + 1]; });
   check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
   for (const [n, count] of [['ケストレル AR', 5], ['デイパック', 3], ['12ga バックショット', 3]]) {

@@ -166,7 +166,7 @@ const CORNERS = ['pause', 'inventory', 'map'];
 /** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
 const LZ = {
   colDx: 0, colHome: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
-  prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
+  prY: 0, prX: 0, prSide: 0, prRoom: 1e9, prB: 0, prW: 0, prMax: 200,   // prompt: middle row, anchor x, side (-1 right-anchored, 0 above the weapon card), room beside its button, bottom edge above the card, root width
   exX: 0, exR: 0,   // countdown ring: middle, radius
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
@@ -202,7 +202,7 @@ let exOn = false, exN = -1, exProg = -1, exName = null;
 let msgT = 0, msgOn = false;
 let endKind = null;
 let dVig = -1, dSup = -1, dTideV = -1, dHurt = -1, dHaz = -1;
-let promptTxt = null, promptOn = null;
+let promptTxt = null, promptOn = null, promptLow = null, promptOne = null, promptThru = null;
 const FL_W = 31, FL_H = 12;                     // half size of the flare marker (matches the CSS)
 let flOn = false, flX = -1, flY = -1, flRot = -1, flDist = -1, flSide = 1;
 
@@ -550,19 +550,21 @@ function syncLayout(force) {
   feedInCol = !feedBand;
   const feedHome = feedBand ? root : E.col;
   if (E.feed.parentNode !== feedHome) feedHome.appendChild(E.feed);
-  // interact prompt: beside the interact button (touch landscape), above the button grid (touch portrait),
-  // above the weapon card (desktop, CSS). prY0 = its top edge; hidden while the column reaches down to it.
+  // interact prompt: beside the interact button (touch landscape), above the button grid (touch portrait), above the weapon card
+  // (desktop, and wherever it would lie over the player beside the button: see promptAt)
   const bi = B.interact;
-  LZ.prY0 = 1e9; LZ.prW = w; LZ.prMax = w * 0.46;
+  LZ.prW = w; LZ.prMax = w * 0.46; LZ.prSide = 0; LZ.prRoom = 1e9;
+  LZ.prB = tm ? wpTop - 8 : h - sf.b - 76;
+  set('--pr-b', h - LZ.prB);
   root.style.removeProperty('--pr-max');
-  if (!tm) { LZ.prY0 = h - sf.b - 76 - 34; LZ.prX = w / 2; LZ.prSide = 0; }
-  else if (bi) {
+  if (tm && bi) {
     if (!portrait) {
       const leftSide = bi.x > w / 2;
       set('--pr-y', bi.y);
       set('--pr-x', leftSide ? w - (bi.x - bi.r - 10) : bi.x + bi.r + 10);
       root.classList.toggle('pr-l', leftSide);
-      LZ.prY0 = bi.y - 15; LZ.prX = leftSide ? bi.x - bi.r - 10 : bi.x + bi.r + 10; LZ.prSide = leftSide ? -1 : 1;
+      LZ.prY = bi.y; LZ.prX = leftSide ? bi.x - bi.r - 10 : bi.x + bi.r + 10; LZ.prSide = leftSide ? -1 : 1;
+      LZ.prRoom = Math.abs(LZ.prX - w / 2);
     } else {
       // beside the button on the inner side, above the pair for the legs
       const rightSide = bi.x > w / 2, y = Math.min(bi.y, B.sprint.y - B.sprint.r - 8 - 21), [l, r] = gap(circ(THUMBS), y - 21, y + 21, 8);
@@ -570,7 +572,7 @@ function syncLayout(force) {
       set('--pr-x', rightSide ? w - r : l);
       set('--pr-max', r - l);
       root.classList.toggle('pr-l', rightSide);
-      LZ.prY0 = y - 21; LZ.prX = rightSide ? r : l; LZ.prSide = rightSide ? -1 : 1; LZ.prMax = r - l;
+      LZ.prY = y; LZ.prX = rightSide ? r : l; LZ.prSide = rightSide ? -1 : 1; LZ.prMax = r - l;
     }
   }
   chipsNew = true;
@@ -620,10 +622,12 @@ function applyColTop(anew = false) {
  * room, the tip card steps aside (its timer pauses) until they are gone.
  * Measures the column (one layout read) only when its content or the band changed, never per frame.
  */
+let loose = false;
 function fitColumn() {
   if (!E.col) return;
   const lim = LZ.colMax - LZ.colTopCur;
   if (tipYield && tips && tipIdx >= 0) { tipYield = false; show(E.tip, true); }   // try the card again
+  if (loose) { loose = false; E.toasts.classList.remove('loose'); }
   let h = E.col.offsetHeight;
   for (let guard = 0; h > lim && guard < 10; guard++) {
     let best = null, list = null;
@@ -632,6 +636,7 @@ function fitColumn() {
     if (feedInCol) for (const o of feeds) if (!best || o.born < best.born) { best = o; list = feeds; }
     if (best) { best.el.remove(); list.splice(list.indexOf(best), 1); }
     else if (tips && !tipYield && !E.tip.hidden && (toasts.length || LZ.colTopCur > LZ.colTop)) { tipYield = true; show(E.tip, false); }
+    else if (!loose && toasts.length) { loose = true; E.toasts.classList.add('loose'); }   // a tall toast on a small phone: its lines may end inside a phrase
     else break;
     h = E.col.offsetHeight;
   }
@@ -651,14 +656,30 @@ function fitColumn() {
 const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + (costAt(txt) > 0 ? Math.max(costAt(txt), (txt.length - costAt(txt)) * 0.93) : txt.length) * 13);
 /** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
 const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
-const promptX = (pw) => (LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2);
+/** The box of the prompt. On a phone held sideways the player stands so near to the action button that the words would lie over him and over
+ * what they name; there they go above the weapon card, as they do without touch controls. */
+const PR = { x0: 0, x1: 0, y0: 1e9, y1: 1e9, low: false, one: false };
+const PR_ROOM = 190;   // px between the middle of the screen and the button that keep every usual label beside it
+function promptAt(txt) {
+  const cost = costAt(txt), line = 32 + cost * 13 + (txt.length - cost - 2) * 12;
+  let pw = promptW(txt);
+  PR.low = LZ.prSide === 0 || LZ.prRoom < PR_ROOM || pw > LZ.prRoom - 24;
+  PR.one = touchCls && PR.low && cost > 0 && line <= LZ.prMax;   // there the price stands in the same line: the player is not far above it
+  if (PR.one) pw = line;
+  const ph = cost && !PR.one ? 46 : touchCls ? 30 : 34;
+  PR.x0 = PR.low ? (LZ.prW - pw) / 2 : LZ.prSide < 0 ? LZ.prX - pw : LZ.prX;
+  PR.x1 = PR.x0 + pw;
+  PR.y1 = PR.low ? LZ.prB : LZ.prY + ph / 2;
+  PR.y0 = PR.y1 - ph;
+}
 
 /** Would the interact prompt touch a visible block of the column, or the countdown with its words? (The button itself says what it does.) */
 function promptBlocked(txt) {
-  if (!LZ.prW || (!colN && !exOn)) return false;
-  const pw = promptW(txt), x0 = promptX(pw), x1 = x0 + pw;
-  if (exOn && x0 < LZ.exX + RING_WORDS && x1 > LZ.exX - LZ.exR - 4 && LZ.prY0 < LZ.exY + LZ.exR + 4 && LZ.prY0 + (costAt(txt) ? 46 : 34) > LZ.exY - LZ.exR) return true;
-  const y0 = LZ.prY0 - (portrait || !costAt(txt) ? 0 : 7);   // in landscape a second line makes it grow to both sides
+  if (!LZ.prW) return false;
+  promptAt(txt);
+  const { x0, x1, y0, y1 } = PR;
+  if (exOn && x0 < LZ.exX + RING_WORDS && x1 > LZ.exX - LZ.exR - 4 && y0 < LZ.exY + LZ.exR + 4 && y1 > LZ.exY - LZ.exR - 4) return true;
+  if (msgOn && PR.low && y0 < LZ.exY + 26) return true;
   for (let i = 0; i < colN; i++) {
     if (LZ.colTopCur + colB[i] <= y0 - 4) continue;
     if (LZ.prW / 2 + colR[i] + 4 > x0 && LZ.prW / 2 + colL[i] - 4 < x1) return true;
@@ -1140,8 +1161,11 @@ function updateButtons(raid, p) {
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
   const txt = t && !work ? t.label : null;
   if (txt !== promptTxt) { promptTxt = txt; if (txt) { const i = costAt(txt); setText(E.promptT, i ? txt.slice(0, i) : txt); setText(E.promptC, i ? txt.slice(i + 1, -1) : ''); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); } }
-  const pOn = !!txt && !promptBlocked(txt);
-  if (pOn !== promptOn) { promptOn = pOn; show(E.prompt, pOn); }
+  const pOn = !!txt && !promptBlocked(txt), low = pOn && PR.low;
+  if (pOn !== promptOn || low !== promptLow) { promptOn = pOn; promptLow = low; root.classList.toggle('pr-low', low); show(E.prompt, pOn); }
+  if (pOn && PR.one !== promptOne) { promptOne = PR.one; E.prompt.classList.toggle('one', PR.one); }
+  const thru = pOn && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 11 : 7);
+  if (thru !== promptThru) { promptThru = thru; E.prompt.classList.toggle('thru', thru); }
 
   // treatment: what would be used, how many are left, why, and how urgent it is
   if (p.heal) { B_HEAL.img = pickImg; B_HEAL.label = '中止'; B_HEAL.tone = 'mild'; B_HEAL.badge = null; }
@@ -1180,7 +1204,7 @@ function updateButtons(raid, p) {
 /* ------------------------------------------------------------------------------------------------
  * Work on a lock: ring, seconds, and with what (raid.unlocking)
  * ---------------------------------------------------------------------------------------------- */
-const LOCK_SAY = { key: ['鍵で|開けている', ''], pick: ['工具で|錠を|外している', '物音がする'], force: ['こじ開けている', '大きな音。敵が寄る'] };
+const LOCK_SAY = { key: ['鍵で|開けている', ''], pick: ['工具で|錠を|外している', '物音がする'], force: ['こじ開けて|いる', '大きな音。敵が寄る'] };
 function updateLock(raid) {
   const u = raid.state === 'play' && !exOn ? raid.unlocking : null;
   if (!u !== !lkOn) { lkOn = !!u; show(E.lock, lkOn); root.classList.toggle('lk-on', lkOn); lkProg = lkSec = -1; applyColTop(); }
@@ -1413,12 +1437,18 @@ function tickIntroTips(raid, dt) {
   if (tipT >= TIP_TIME) nextTip(); else if (!tipOff) seeThrough(raid);
 }
 
+/** Is the player drawn in this box of the screen, or within m px of it? */
+function standsAt(raid, x0, y0, x1, y1, m) {
+  const c = raid.cam;
+  if (!c || !(c.zoom > 0)) return false;
+  const x = (raid.player.x - c.x) * c.zoom + c.vw / 2, y = (raid.player.y - c.y) * c.zoom + c.vh / 2;
+  return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
+}
+
 /** At the edge of the map, and on the smallest phones while he walks, the runner is drawn under the tip card: it lets him through. */
 function seeThrough(raid) {
-  const c = raid.cam;
-  if (!c || !(c.zoom > 0) || !colN) return;
-  const x = (raid.player.x - c.x) * c.zoom + c.vw / 2 - LZ.prW / 2, y = (raid.player.y - c.y) * c.zoom + c.vh / 2 - LZ.colTopCur, m = tipThru ? 7 : 4;
-  const on = x > colL[0] - m && x < colR[0] + m && y > -m && y < colB[0] + m;
+  if (!raid.cam || !colN) return;
+  const mid = LZ.prW / 2, on = standsAt(raid, mid + colL[0], LZ.colTopCur, mid + colR[0], LZ.colTopCur + colB[0], tipThru ? 7 : 4);
   if (on !== tipThru) { tipThru = on; E.tip.classList.toggle('thru', on); }
 }
 
@@ -1874,8 +1904,9 @@ function drawDanger(raid, p, sx, sy, R, vw, vh) {
   }
 }
 
-/** Is the screen point (or a box of half size hw × hh around it) within `m` px of a visible touch button or an idle stick ring? */
+/** Is the screen point (or a box of half size hw × hh around it) within `m` px of the prompt, a visible touch button or an idle stick ring? */
 function ctlHit(x, y, m, hw = 0, hh = 0) {
+  if (promptOn && x + hw > PR.x0 - m && x - hw < PR.x1 + m && y + hh > PR.y0 - m && y - hh < PR.y1 + m) return true;
   if (!touchCls) return false;
   let L = null;
   try { L = Input.getLayout(); } catch (e) { return false; }
@@ -1930,10 +1961,7 @@ function flareHit(x, y) {
   for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < FL_W + 14 && Math.abs(y - chY[i]) < FL_H + 14) return true;
   const mid = Math.abs(x - LZ.prW / 2), top = y - FL_H - 4;
   for (let i = 0; i < colN; i++) if (mid < Math.max(-colL[i], colR[i]) + FL_W + 4 && top < LZ.colTopCur + colB[i]) return true;
-  if (msgOn && mid < 130 && Math.abs(y - LZ.exY) < 40) return true;
-  if (!promptOn) return false;
-  const pw = promptW(promptTxt), px = promptX(pw);
-  return x + FL_W + 4 > px && x - FL_W - 4 < px + pw && y + FL_H + 4 > LZ.prY0 && top < LZ.prY0 + 32;
+  return msgOn && mid < 130 && Math.abs(y - LZ.exY) < 40;
 }
 
 /**
@@ -2353,7 +2381,7 @@ function resetCaches() {
   pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
   lkOn = false; lkProg = lkSec = -1; lkWay = '';
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
-  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = null;
+  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null;
   flOn = false; flX = flY = flRot = flDist = -1;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
   colH = 0; colN = 0; LZ.colTopCur = LY.w = -1;   // LY: lay out anew as soon as the screen has a size, even if it is that of the last raid
@@ -2364,7 +2392,7 @@ function resetDom() {
   show(E.ex, false); show(E.lock, false); E.msg.className = 'hud-msg';
   show(E.end, false); E.end.className = 'hud-end';
   show(E.intro, false); introOn = false;
-  root.classList.remove('ex-on', 'lk-on', 'intro-hide', 'alarm'); alarm = false;
+  root.classList.remove('ex-on', 'lk-on', 'intro-hide', 'alarm', 'pr-low'); alarm = false;
   endTips();
   show(E.prompt, false);
   E.flare.classList.remove('on', 'new');

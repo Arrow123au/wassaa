@@ -55,7 +55,7 @@ export function actionsOf(s, it, loc) {
   if (!raid) {
     add('sell', '売る', { cr: sellPrice(it, G.profile) });
     const more = owner === 'stash' ? s.sameKind(it) : null;
-    if (more && more.sell.length > 1) add('sellkind', '同じ物を' + more.sell.length + '点', { cr: more.cr });
+    if (more && more.sell.length > 1) add('sellkind', more.sell.length + '点とも売る', { cr: more.cr });
   }
   return out;
 }
@@ -181,7 +181,7 @@ export function buildCard(s, it, loc) {
   const acts = h('div', 'icard-act');
   actionsOf(s, it, loc).forEach((q, i) => {
     const b = button('btn ' + (DANGER[q.a] ? 'danger' : i ? '' : 'primary'), q.t, 'c-' + q.a);
-    if (q.cr !== undefined) b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR'));
+    if (q.cr !== undefined) { b.classList.add('two'); b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR')); }
     if (q.n) b.appendChild(h('small', '', q.n));
     acts.appendChild(b);
   });

@@ -595,9 +595,11 @@ at the `|` marks of the texts (`TIP_PARTS`, `tipH()`), and below 300 px the numb
 puts one card away and the next comes in its own time, a tap on the rest of the card shows it at once. Where the camera stops
 at the edge of the map and the player comes to stand under it, it turns see-through (`seeThrough()`, class `thru`). Upright the messages stand
 beside the thumb buttons, too, under the countdown, whose ring shrinks from 46 to 30 px where they would have no room
-(`beside()`, `LZ.place`). `tests/hudlayout.mjs` lays the HUD out in 785 ways (sizes with and without the bars of a browser,
-both hands, control scales, full states) and finds overlaps, cut text and small targets: a new block has to be added
-to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
+(`beside()`, `LZ.place`). The words of the action button stand beside it; on a small phone held sideways, where they would lie
+over the player and what they name, they go above the weapon card (`promptAt()`, class `pr-low`), and the player under them
+is seen through. `tests/hudlayout.mjs` lays the HUD out in 863 ways (sizes with and without the bars of a browser,
+both hands, control scales, full states) and finds overlaps, cut text, small targets and words over the player: a new block
+has to be added to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
 ### js/ui/invui.js, css/inv.css (invui agent)
 ```
@@ -631,7 +633,9 @@ part opens the workbench, a tool mends it, a part that does not fit is refused w
 整理, and the best thing named with its value and 取る beside it. In the raid header the block with HP, water and energy
 leads to the body panel; at home the button 体 above the equipment does.
 Every move is all or nothing. `tests/invfuzz.test.mjs` does 20,000 random actions and counts things, rounds, parts and
-issued goods after each: a new action belongs in there. Cell size 40–48 css px on phones. Must handle 360×640 portrait.
+issued goods after each: a new action belongs in there. Cells on phones: 26–44 css px in the 倉庫 (all ten columns are in sight), 26–48 px in a raid; a tap only opens a card,
+and the list view of the stash has rows of 50 px. In cells below 34 px a flat thing shows its name or its number, not both (`oneOf()`).
+Must handle 320×568 and 568×320.
 
 ### js/ui/screens.js (screens agent)
 ```
@@ -960,8 +964,8 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
 - **記録**: the three stations stand in one column or in three. The ending comes in two steps once all nine recordings are in.
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
 - Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji
-  meets katakana) and running text through `tx()` (keeps the last word, katakana words and prices in one piece), all in
-  `js/ui/dialog.js`. They escape their input. `tests/hub.e2e.mjs` looks for lines that end in the wrong place.
+  meets katakana) and running text through `tx()` (its lines end between phrases, 弾の｜一発が｜親指より｜太い, and never inside a
+  word or a price), all in `js/ui/dialog.js`. They escape their input. `tests/hub.e2e.mjs` looks for lines that end in the wrong place.
 - Dialogs (`dialog.js`): `confirmDialog(msg, ok, cancel, grave)` and `modal(html, buttons, out)` answer with the button's value.
   `grave` (a loss that cannot be undone) starts on the harmless button. Escape answers `out`, without `out` nothing; Tab stays
   inside, and an Enter that was held down before is ignored. `toast(msg, kind, ms)` stays 2.6–6 s, longer for longer texts;

@@ -210,6 +210,13 @@ export function cellBadge(it, d = def(it)) {
   const [now, , max] = wear(it);
   return max ? String(Math.ceil(now)) : '';
 }
+/** Name and number of a flat item in a small cell lie over each other when they are too wide for one line. A gun keeps its name, anything else its number. */
+export function oneOf(d, lab, badge, rows, wide) {
+  if (!lab || !badge || rows > 1) return [lab, badge];
+  let w = badge.length * 6.5 + 12;
+  for (const c of lab) w += c.charCodeAt(0) > 255 ? 11 : 6.5;
+  return w <= wide ? [lab, badge] : d.type === 'weapon' ? [lab, ''] : ['', badge];
+}
 /** What the thin bar says: [share now, share it can be mended to] or null (nothing that wears or is used up; a gun as new). */
 export function cellBar(it, d = def(it)) {
   const [now, top, max] = wear(it);
@@ -233,7 +240,7 @@ function extra(el, key, cls, cache, v) {
 }
 /**
  * Write an item's look into a (reused) element; only touches what changed.
- * o: { cls (more classes), flags (HTML of small signs at the lower left), plain (no marks and no bar) }
+ * o: { slot (it is worn: the slot has a name of its own), cls (more classes), flags (HTML of small signs at the lower left), plain (no marks and no bar) }
  */
 export function paintItem(el, it, s, wCells, o = {}) {
   const d = def(it), rot = it.r ? 1 : 0, px = s.iconCell;
@@ -243,9 +250,9 @@ export function paintItem(el, it, s, wCells, o = {}) {
     setIcon(el._img, d, rot, px);
     el._hasIcon = !!iconURL;
   }
-  const lab = o.lab === undefined ? cellLabel(d, el._hasIcon, wCells, s.cell) : o.lab;
+  let lab = o.lab === undefined ? cellLabel(d, el._hasIcon, wCells, s.cell) : o.lab, b = cellBadge(it, d);
+  if (o.lab === undefined && !o.slot && s.cell < 34) [lab, b] = oneOf(d, lab, b, rot ? d.w : d.h, wCells * s.cell);
   if (el._lt !== lab) { el._lt = lab; el._lab.textContent = lab; }
-  const b = cellBadge(it, d);
   if (el._bt !== b) { el._bt = b; el._b.textContent = b; }
   const bar = cellBar(it, d), wk = bar ? Math.round(bar[0] * 100) + '/' + Math.round(bar[1] * 100) : '';
   if (el._wk !== wk) {

@@ -92,7 +92,7 @@ function insuranceHTML(p) {
   const back = returnsReady(p), on = !!p.flags.ins, list = insurable(p), cr = insuranceCost(p), by = new Map(list.map((e) => [e.slot, e]));
   const got = back.items.length ? '<section class="sv-back"><h4>' + svg('box') + '保険で戻った装備<b class="num">' + back.items.length + '</b></h4><div class="sv-pics">' + back.items.slice(0, 8).map((it) => '<span class="r' + def(it).rarity + '" title="' + esc(def(it).name) + '">' + itemImg(def(it), false, '', 44) + '</span>').join('') +
     '</div><button class="btn primary" type="button" data-act="fetch">倉庫へ入れる</button></section>' : '';
-  const wait = back.waiting ? '<p class="sv-note wait">' + svg('clock') + ph('ほかに' + back.waiting + '点が見つかった。|次の出撃のあとに届く') + '</p>' : '';
+  const wait = back.waiting ? '<p class="sv-note wait">' + svg('clock') + ph((back.items.length ? 'ほかに' : '') + back.waiting + '点が見つかった。|次の出撃のあとに届く') + '</p>' : '';
   const rows = LOADOUT.filter(([k]) => p.loadout[k]).map(([k, name]) => {
     const it = p.loadout[k], d = def(it), e = by.get(k);
     return '<div class="ins-r r' + d.rarity + (e ? '' : ' off') + '"><span class="of-ic">' + itemImg(d, false, '', 40) + '</span><span class="ins-n"><small>' + name + '</small>' + itemName(d) + '</span>' +

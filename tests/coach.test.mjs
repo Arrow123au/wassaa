@@ -70,6 +70,19 @@ test("coach: the 'inv' hint appears in the overlay's message line, never as a HU
 /** A player with a body, bags and a gun, as the hints read them. */
 const whole = (raid) => Object.assign(raid.player, { x: 0, y: 0, weight: 5, throwId: null, body: { hp: { head: 40, chest: 90 }, max: { head: 40, chest: 90 }, light: {}, heavy: {}, frac: {}, water: 90, energy: 90 } });
 
+test('coach: a wound that is being treated needs no hint, one that is left does', () => {
+  const { raid, ui } = setup();
+  const p = whole(raid);
+  run(raid, 7);
+  p.body.light.leg = 1; emit('bleed', { a: p }); p.heal = { t: 1 };
+  run(raid, 12);
+  assert.ok(!ui.toasts.includes(Coach.TIPS.bleed), 'the button it names would stop the treatment');
+  p.heal = null;
+  run(raid, 0.3);
+  assert.deepEqual(ui.toasts, [Coach.TIPS.bleed]);
+  Coach.end();
+});
+
 test('coach: a veteran gets the hints about what is new to him, not the basics', () => {
   const { raid, ui, tips } = setup();
   G.profile.stats.raids = 60;

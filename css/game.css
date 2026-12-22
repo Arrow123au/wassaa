@@ -130,7 +130,7 @@ img, canvas, svg { display: block; }
 .num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
 .muted { color: var(--mist); }
 /* wrapping of Japanese text (dialog.js ph(), tx()) */
-.ph { word-break: keep-all; overflow-wrap: anywhere; }
+.ph, .tx { word-break: keep-all; overflow-wrap: anywhere; }
 .nb { white-space: nowrap; }
 .tr-line, .tk-desc, .sg-entry p, .sg-finale p, .rs-lost-tx, .rs-mn-tx { text-wrap: pretty; }   /* evens out the last lines where supported */
 .tag {

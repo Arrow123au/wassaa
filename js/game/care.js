@@ -1,7 +1,7 @@
 // What a raid leaves behind (core): the body between two raids, the clinic, repairs and insurance. Pure data logic, no DOM.
 //   p.body     null (well) or { hp: { part: 0..1 }, frac: [parts], w, e, at (ms) } as raid/body.js saveBody writes it
 //   p.flags.ins  true: insure the equipped gear at every start; p.inRaid.ins: uids insured in the running raid
-//   p.returns  [{ round, items }]  insured gear on its way back; it can be collected once `round` is reached
+//   p.returns  [{ round, items }]  insured gear on its way back; it can be collected once `round` is reached or the next raid is over
 import { fmt } from '../core/util.js';
 import { def, itemValue, newItem, wear, WEAR_MAX } from './itemutil.js';
 import { allItems, autoPlace, removeItem } from './inventory.js';
@@ -201,6 +201,8 @@ export function claimInsurance(p, ins, before, after, rng, guns = {}) {
   if (items.length) (p.returns || (p.returns = [])).push({ round: shopRound(p) + 1, items });
   return items;
 }
+/** A raid is over, however short it was: what was on its way before it is with Minato now. */
+export function returnsArrive(p) { const now = shopRound(p); for (const r of p.returns || []) r.round = Math.min(r.round, now); }
 /** Insured gear that has arrived: [items]; waiting: how many are still on the way. */
 export function returnsReady(p) {
   const now = shopRound(p), all = p.returns || [];

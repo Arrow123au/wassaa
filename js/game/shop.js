@@ -139,7 +139,7 @@ export function barter(p, rowId) {
   const o = b && barterOf(p, b.by).find((x) => x.row === b);
   if (!o) return { ok: false, msg: '' };
   if (o.locked) return { ok: false, msg: TRADERS[b.by].name + 'の信頼 ' + b.lv + ' で解放' };
-  if (!o.left) return { ok: false, msg: '次の出撃のあとにまた頼もう' };
+  if (!o.left) return { ok: false, msg: '2分以上の出撃のあとにまた頼もう' };
   if (!o.ok) return { ok: false, msg: '交換の品が足りない' };
   const sim = JSON.parse(JSON.stringify(p.stash));
   let worth = 0;

@@ -299,6 +299,7 @@
 @keyframes hud-sheen { to { transform: translateX(100%); } }
 .ln .hi { flex: none; width: 13px; height: 13px; }
 .ln-t { min-width: 0; text-wrap: balance; }   /* never more lines, but 「封鎖物資箱」 stays in one piece on small phones */
+.hud-toasts.loose .tx { word-break: normal; }
 .hud-feed .ln-t { word-break: keep-all; overflow-wrap: anywhere; }   /* a narrow column: 「倒した」 is not cut in two */
 .ln-n { flex: none; color: var(--mist); font-size: 13px; }
 .ln-n:empty { display: none; }
@@ -404,9 +405,13 @@
 .hp-t { overflow: hidden; text-overflow: ellipsis; }
 .hp-c { font-size: 12px; font-weight: 500; }
 .hp-c:empty { display: none; }
+.hud-prompt.one .hp-l { flex-direction: row; align-items: baseline; gap: 8px; }
 #hud.pr-l .hud-prompt { left: auto; right: var(--pr-x); }
 .hp-key { display: none; }
-#hud:not(.touch) .hud-prompt { left: 50%; right: auto; top: auto; bottom: calc(var(--sb) + 76px); transform: translateX(-50%); }
+/* above the weapon card: no touch controls, or no room between the player and the button (promptAt in hud.js) */
+#hud.pr-low .hud-prompt { left: 50%; right: auto; top: auto; bottom: var(--pr-b); transform: translateX(-50%); }
+#hud.touch.pr-low :is(.hw-act, .hw-name) { visibility: hidden; }
+.hud-prompt.thru { opacity: .5; }   /* the player is under it */
 #hud:not(.touch) .hp-key {
   display: inline-block;
   min-width: 22px;

@@ -114,7 +114,7 @@ test('what goes from the stash into the bags lands in the safe pouch only for wa
   const go = (it) => { said.length = 0; return s.pack(it, s.locate(it)); };
   autoPlace(lo.pouch, newItem(small, { n: 1 }));
   const a = put(1);
-  assert.deepEqual([go(a), where(a), said.length], ['all', 'pockets', 0], 'not onto the stack in the pouch while there is room elsewhere');
+  assert.deepEqual([go(a), where(a), said.length, said[0]], ['all', 'pockets', 1, 'ポケットに入れた'], 'not onto the stack in the pouch while there is room elsewhere');
   while (autoPlace(lo.pockets, newItem('v_watch'))) { /* until they are full */ }
   a.n = def(a).stack - 1;
   const b = put(def(a).stack - 1);

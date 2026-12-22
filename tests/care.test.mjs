@@ -12,6 +12,7 @@ import { itemValue, newItem, wear } from '../js/game/itemutil.js';
 import { partFits, stripPart } from '../js/game/gun.js';
 import { Raid } from '../js/raid/raid.js';
 import { applyRaidResult, beginRaid, giveItems, migrate, newProfile, recoverInterruptedRaid } from '../js/game/profile.js';
+import { shopRound } from '../js/game/shop.js';
 import { PARTS } from '../js/raid/body.js';
 
 const MIN = 60000, T0 = 1.8e12;
@@ -191,7 +192,10 @@ test('insurance: paid at the start, part of what is lost comes back a round late
     assert.deepEqual([returnsReady(q).items.length, returnsReady(q).waiting], [0, res.insured.length], 'not at once');
     assert.equal(collectReturns(q).n, 0);
     beginRaid(q);
-    applyRaidResult(q, { state: 'extracted', xp: 0, kills: {}, time: 400, seed }, { net: false });
+    // the next raid brings it, be it one of half a minute that changes nothing in the shops
+    const round = shopRound(q);
+    applyRaidResult(q, { state: 'extracted', xp: 0, kills: {}, time: seed % 2 ? 400 : 25, seed }, { net: false });
+    assert.equal(shopRound(q), round + seed % 2);
     const ready = returnsReady(q).items;
     assert.equal(ready.length, res.insured.length);
     for (const it of ready) { assert.ok(!it.g || !it.g.items.length, 'empty'); assert.ok(!it.ld || !it.ld.n, 'unloaded'); if (wear(it)[2]) assert.ok(wear(it)[0] <= wear(it)[2]); }

@@ -10,7 +10,7 @@ import { mapById } from '../data/maps.js';
 import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
-import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
+import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 
@@ -282,7 +282,7 @@ export function buy(p, offer, packs = 1) {
   if ((offer.minLevel || 1) > p.level) return { ok: false, msg: 'レベル ' + offer.minLevel + ' で解放' };
   if (offer.locked && offer.lv) return { ok: false, msg: TRADERS[offer.trader].name + 'の信頼 ' + offer.lv + ' で解放' };
   const seller = offer.trader || 'minato';
-  if (offer.left !== undefined && offer.left < packs) return { ok: false, msg: '売り切れ。次の出撃のあとに入荷する' };
+  if (offer.left !== undefined && offer.left < packs) return { ok: false, msg: '売り切れ。2分以上の出撃のあとに入荷する' };
   const price = offer.price * packs;
   if (p.credits < price) return { ok: false, msg: 'クレジットが足りない' };
   const d = def(offer.id);
@@ -301,7 +301,7 @@ export function buy(p, offer, packs = 1) {
   p.credits -= price;
   noteSold(p, { ...offer, trader: seller }, packs);
   dexNote(p, [p.stash]);   // a gun brings its parts and rounds
-  return { ok: true, trust: addTrust(p, seller, price), trader: seller, msg: d.name + ' を購入した' };
+  return { ok: true, trust: addTrust(p, seller, price), trader: seller, msg: d.name + ' を購入して倉庫に入れた' };
 }
 
 /** Sell an item that lives in `grid` (or an equipped slot when grid is a slot name). */
@@ -676,6 +676,7 @@ export function applyRaidResult(p, result, opts = {}) {
   // a restored interrupted raid never gets here
   const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
   if (netEligible(result)) p.flags.demand = demandCount(p) + 1;   // a minute at the gate does not reroll the list
+  returnsArrive(p);
   const insured = shielded ? [] : claimInsurance(p, ins, backup, p.loadout, chance, guns);   // comes back after the next one
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
