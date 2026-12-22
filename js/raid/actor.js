@@ -5,7 +5,9 @@ import { findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
 
-const AI_BIND = 10;                      // s after the last hit until an enemy has stopped its bleeding
+// s after the last hit until an enemy has stopped its bleeding: hit by another enemy / by the runner
+const AI_BIND = 10, AI_BIND_RUNNER = 30;
+const BOSS_AVA = 0.35;                   // of the damage other enemies do to a boss: he is still there when the runner comes
 const STRIDE = { sneak: 44, walk: 56, sprint: 70 };
 let _nextId = 1;
 
@@ -163,8 +165,9 @@ export class Actor {
     if (this.dryCd > 0) this.dryCd -= dt;
     const wd = this.weaponDef();
     if (wd) this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * dt);
-    // out of the fight they bind their wounds; what the runner has hit goes on bleeding
-    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > AI_BIND && this.lastAttacker?.kind !== 'player') this.bleed = 0;
+    // out of the fight they bind their wounds. The runner's hits bleed on for longer, but a few of them do not kill a boss
+    // minutes after the runner has left.
+    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > (this.lastAttacker?.kind === 'player' ? AI_BIND_RUNNER : AI_BIND)) this.bleed = 0;
     if (this.bleed > 0) {
       this.hp -= this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
       if (this.god) this.hp = Math.max(1, this.hp);
@@ -351,7 +354,8 @@ export class Actor {
     const Z = COMBAT.zones;
     const r = rng();
     const zone = r < Z.head ? 'head' : r < Z.head + Z.torso ? 'torso' : 'limbs';
-    let dmg = h.dmg * COMBAT.mul[zone];
+    const scuffle = this.faction === 'boss' && h.from?.kind === 'ai';
+    let dmg = h.dmg * COMBAT.mul[zone] * (scuffle ? BOSS_AVA : 1);
     const armorIt = zone === 'head' ? this.helmet : zone === 'torso' ? this.armor : null;
     let blocked = false, armored = false;
     if (armorIt && (armorIt.d ?? 0) > 0) {
@@ -367,7 +371,7 @@ export class Actor {
         armorIt.d = Math.max(0, armorIt.d - h.dmg * (h.armorDmg ?? 0.4));
       }
     }
-    if (!blocked && zone !== 'head' && rng() < COMBAT.bleedChance && this.bleed < COMBAT.bleedMax) {
+    if (!blocked && !scuffle && zone !== 'head' && rng() < COMBAT.bleedChance && this.bleed < COMBAT.bleedMax) {
       this.bleed++;
       emit('bleed', { a: this });
     }

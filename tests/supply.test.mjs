@@ -1,7 +1,7 @@
 // node --test tests/supply.test.mjs — the mid-raid supply crate (封鎖物資箱) under its red hand flare
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SUPPLY, TILE, XP } from '../js/config.js';
+import { RAID, SUPPLY, TILE, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { MAPS } from '../js/data/maps.js';
@@ -263,6 +263,59 @@ test('the boss, its guards and sentries never leave their posts for it', () => {
   d.calls = 6;
   for (let i = 0; i < 6; i++) { d.callAt = 0; updateSupply(r, DT); }
   assert.ok(d.called.size === come.length && come.every((a) => d.called.has(a)), [...d.called].map((a) => a.brain.kind).join());
+});
+
+test('a rival who sees the light goes first, however near the others are', () => {
+  const r = ghost(start('port', 8));
+  r.actors = [r.player];
+  r.nextReinforce = Infinity;
+  const d = land(r);
+  run(r, 1);
+  const stray = guest(r, d, 'stray', 5), rival = guest(r, d, 'rival', 30);
+  run(r, DT);
+  d.calls = 2;
+  for (const n of [1, 2]) { d.callAt = 0; updateSupply(r, DT); assert.equal(d.called.size, n); }
+  assert.deepEqual([...d.called], [rival, stray]);
+});
+
+test('each wave of reinforcements brings a new rival if none is left, far from the player and in time for the crate', () => {
+  assert.ok(RAID.reinforceFirst[1] <= SUPPLY.at[0]);
+  for (const map of Object.keys(STAGE)) for (let seed = 1; seed <= 12; seed++) {
+    const r = start(map, seed), rivals = () => r.actors.filter((a) => a.faction === 'rival' && !a.dead);
+    const wave = () => { r.t = r.nextReinforce; r.timeLeft = r.timeLimit - r.t; r.updateReinforcements(); };
+    assert.ok(r.nextReinforce >= RAID.reinforceFirst[0] && r.nextReinforce <= RAID.reinforceFirst[1]);
+    const before = rivals();
+    assert.equal(before.length, 2);
+    wave();
+    assert.deepEqual(rivals(), before, 'one more although two are alive');
+    for (const a of before) r.kill(a, null);
+    wave();
+    const [a, more] = rivals(), p = r.player;
+    assert.ok(a && !more, map + ' seed ' + seed);
+    assert.ok(Math.hypot(a.x - p.x, a.y - p.y) > 860, 'he came in beside the player');
+    assert.ok(r.map.spawnTiles.some(([x, y]) => Math.hypot(a.x - (x + 0.5) * TILE, a.y - (y + 0.5) * TILE) < 2 * TILE), 'not at an entry');
+    assert.ok(a.brain.leaveAt > r.t + 200);
+    assert.ok(r.countAlive('stray') <= (MAPS[map].strayCap ?? RAID.strayCap));
+  }
+});
+
+test('the result knows that the crate was opened, also if everything seen was taken', () => {
+  const r = ghost(start('port', 3)), d = land(r, true), c = d.container, p = r.player;
+  r.nextReinforce = Infinity;
+  p.x = d.x + TILE; p.y = d.y;
+  r.updateInteract();
+  assert.ok(r.interact());
+  for (let i = 0; i < 200 && !c.revealed; i++) run(r, DT);
+  assert.equal(c.revealed, 1);
+  const seen = c.grid.items.find((e) => c.seen.has(e.it.u));
+  c.grid.items.splice(c.grid.items.indexOf(seen), 1);
+  r.closeLoot();
+  r.end('extracted');
+  assert.equal(r.result.supplyOpened, true);
+  const other = ghost(start('port', 3));
+  land(other, true).container.opened = true;               // a rival was there, not the player
+  other.end('extracted');
+  assert.equal(other.result.supplyOpened, false);
 });
 
 test('nobody who is after somebody else is called away', () => {

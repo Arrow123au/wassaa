@@ -215,6 +215,7 @@ const boss = { x: 48, y: 35, guards: 3, name: '残火' };
 
 const map = {
   id: 'refinery', name: '潮見製油所', nameEn: 'Shiomi Refinery', hint: '非常電源は制御棟の南東', minLevel: 3,
+  strayCap: 11,   // 28 % less floor than the port
   rows: grid.map((row) => row.join('')),
   zones, extracts, switches, playerSpawns, aiSpawns, boss, tanks, racks, flare, pier,
 };

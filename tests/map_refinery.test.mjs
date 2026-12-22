@@ -48,6 +48,16 @@ test('refinery passes mapcheck and has its own four routes, loot and boss', () =
   assert.equal(start(11, profile(1)).actors.find(a => a.faction === 'boss').name, '鉄面');
 });
 
+test('the smaller map holds fewer strays, at the start and later', () => {
+  assert.equal(refinery.strayCap, 11);
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = start(seed), n = () => r.countAlive('stray');
+    assert.ok(n() >= 8 && n() <= 9, n() + ' strays at the start');
+    for (let i = 0; i < 6; i++) { r.t = r.nextReinforce; r.timeLeft = 300; r.updateReinforcements(); }
+    assert.equal(n(), 11);
+  }
+});
+
 test('a level-3 map choice survives loading, older or invalid choices safely resolve to port', () => {
   assert.deepEqual(MAPS, { port, refinery, shipyard });
   assert.equal(mapById('refinery'), refinery);

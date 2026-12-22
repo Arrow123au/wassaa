@@ -12,7 +12,7 @@ import { newProfile, beginRaid } from '../js/game/profile.js';
 import { newItem, def } from '../js/game/itemutil.js';
 import { findPath, smoothPath } from '../js/world/path.js';
 import { makeRng, angleDiff } from '../js/core/util.js';
-import { TILE } from '../js/config.js';
+import { NOISE, SIGNAL, TILE } from '../js/config.js';
 
 const T = TILE, DT = 1 / 60;
 const QUICK = process.argv.includes('quick');
@@ -434,7 +434,7 @@ noStuck(MAPS.port, 20);
 
   if (!QUICK) rivalsLeave(MAPS.port, 7);
 }
-/** On a real map with the player parked out of reach every rival has left after some minutes. */
+/** On a real map with the player parked out of reach the rivals of the start have left after some minutes (then a wave brings a new one). */
 function rivalsLeave(MAP, minutes) {
   let surv = 0, gone = 0;
   for (let seed = 1; seed <= 2; seed++) {
@@ -442,9 +442,10 @@ function rivalsLeave(MAP, minutes) {
     const raid = mkRaid(MAP, 3300 + seed);
     const hs = hideSpot(raid.map);
     if (hs) put(raid.player, hs[0], hs[1]);
-    for (const a of raid.actors) if (a.faction === 'rival') a.god = true;   // keep them alive through faction fights
+    const rivals = raid.actors.filter((a) => a.faction === 'rival');
+    for (const a of rivals) a.god = true;                       // keep them alive through faction fights
     for (let i = 0; i < minutes * 60 / DT; i++) raid.update(DT, null);
-    for (const a of raid.actors) if (a.faction === 'rival') { surv++; if (a.left) gone++; }
+    for (const a of rivals) { surv++; if (a.left) gone++; }
   }
   check('7 ' + MAP.id + ': rivals extract within ' + minutes + ' minutes', gone === surv, gone + '/' + surv + ' left');
 }
@@ -624,6 +625,54 @@ for (const MAP of [MAPS.refinery, MAPS.shipyard]) {
   }
   check('11 two of one side meet in a doorway: both are through within 10 s and nobody walks on the spot for more than 1 s', Math.max(...took) <= 10 && Math.max(...spot) <= 1,
     'through after median ' + f2(median(took)) + ' max ' + f2(Math.max(...took)) + ' s, on the spot max ' + f2(Math.max(...spot)) + ' s');
+}
+
+// ───────────────────── 12. noises that nobody ignores ─────────────────────
+// One pulse of the radio, a forced door, a panel or siren close by: whoever lives there goes to look. The same panel far
+// away, a step or a rummage only turns heads.
+{
+  const md = arena(70, 12), seen = {};
+  const ask = [['signal', SIGNAL.noise, 12], ['door', NOISE.door, 5], ['switch', NOISE.switch, 9], ['switch far', NOISE.switch, 30], ['loot', NOISE.search, 3]];
+  for (const [name, radius, tiles] of ask) for (let seed = 1; seed <= 12; seed++) {
+    clearAll();
+    const raid = mkRaid(md, 6100 + seed * 3);
+    raid.hostile = () => false;
+    put(raid.player, 2, 1);
+    const a = spawn(raid, seed % 2 ? 'stray' : 'warden', 34, 6, { role: 'patrol' });
+    raid.emitNoise(wx(34 + tiles), wx(6), radius, name.split(' ')[0], null);
+    let went = 0;
+    for (let i = 0; i < 6 / DT && !went; i++) { raid.update(DT, null); if (a.brain.state === 'investigate') went = 1; }
+    seen[name] = (seen[name] || 0) + went;
+  }
+  check('12 the radio, a forced door and a panel close by bring somebody; a far panel and a rummage only turn heads',
+    seen.signal === 12 && seen.door === 12 && seen.switch === 12 && !seen['switch far'] && !seen.loot, JSON.stringify(seen));
+}
+
+// ───────────────────── 13. nobody strolls to the entry point at first ─────────────────────
+for (const MAP of Object.values(MAPS)) {
+  let goals = 0, near = 0, met = 0;
+  const N = QUICK ? 10 : 30;
+  for (let seed = 1; seed <= N; seed++) {
+    clearAll();
+    const raid = mkRaid(MAP, 700 + seed * 13), [x, y] = raid.start;
+    let first = 0;
+    on('alert', ({ a, level }) => { if (level === 'combat' && a.brain.tgt === raid.player) first ||= raid.t; });
+    const had = new Map();
+    while (raid.t < 29.5) {
+      raid.update(DT, null);
+      for (const a of raid.actors) {
+        const b = a.brain;
+        if (!b || a.dead || b.state !== 'patrol' || !b.hasGoal || (b.kind !== 'stray' && b.kind !== 'rival')) continue;
+        const key = b.goalX + ',' + b.goalY;
+        if (had.get(a) === key) continue;
+        had.set(a, key); goals++;
+        if (Math.hypot(b.goalX - x, b.goalY - y) < 14 * T) near++;
+      }
+    }
+    if (first && first < 20) met++;
+  }
+  check('13 [' + MAP.id + '] an idle runner is left alone for 20 s in at least nine raids of ten, no patrol heads for the entry', !near && met <= N / 10,
+    met + ' of ' + N + ' raids with a fight before 20 s, ' + near + ' of ' + goals + ' goals near the entry');
 }
 
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');

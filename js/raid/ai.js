@@ -45,6 +45,7 @@ const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this cl
 const AVA_LEASH = 16;                  // tiles from home: how far the gunfire of other AI draws anybody
 const RIVAL_CORE = 150;                // s: until then rivals mostly keep out of the tier-3 zone
 const AVA_GRACE = 45;                  // s: no AI-vs-AI fights are started before this (spawn groups spread out first)
+const ENTRY_T = 30, ENTRY_R = 16;      // s, tiles: for so long nobody strolls to the place where the runner came in
 
 const LOOT_TIME = [3, 6];             // s a rival spends at a container
 
@@ -549,8 +550,11 @@ function onNoise(raid, S, a, b, n, d) {
     if (canInv(b, n.x, n.y)) enterInvestigate(raid, a, b, n.x, n.y, k, false, b.stimStrong);
     return;
   }
-  if (b.state === 'suspicious') { b.stimX = n.x; b.stimY = n.y; return; }
+  // The radio, a door that is forced and a control panel or siren close by are no footsteps: whoever lives here goes to look.
+  const loud = k === 'signal' || k === 'door' || (k === 'switch' && d < n.r * 0.25);
+  if (b.state === 'suspicious') { b.stimX = n.x; b.stimY = n.y; if (loud) b.stimStrong = true; return; }
   enterSuspicious(raid, a, b, n.x, n.y, k, false);
+  if (loud) b.stimStrong = true;
 }
 
 /** Bullet hits: immediate combat toward the shooter. */
@@ -687,6 +691,9 @@ function canGo(b, x, y) { return leashed(b, x, y, b.P.leash); }
 /** Investigation leash: may this AI walk over to (x, y) to check a noise / sighting? */
 function canInv(b, x, y) { return leashed(b, x, y, b.P.invLeash); }
 
+/** The runner gets a moment to look around: no stroll and no rummaging leads to the entry point at first. */
+function nearEntry(raid, x, y) { return raid.t < ENTRY_T && dist2(x, y, raid.start[0], raid.start[1]) < (ENTRY_R * T) ** 2; }
+
 function leashed(b, x, y, tiles) {
   const L = tiles * T;
   let hx = b.home[0], hy = b.home[1];
@@ -816,7 +823,7 @@ function patrolWander(raid, S, a, b, dt) {
   }
   if (!b.hasGoal) {
     const r = b.rect;
-    if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 3)) { b.waitT = raid.rng.range(0.5, 1.5); hold(raid, a, b, dt); return; }
+    if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 3) || nearEntry(raid, b.goalX, b.goalY)) { b.waitT = raid.rng.range(0.5, 1.5); hold(raid, a, b, dt); return; }
     b.hasGoal = true;
     navReset(b);
   }
@@ -1097,7 +1104,7 @@ function rivalPickContainer(raid, S, a, b) {
   const myC = compAt(S, a.x, a.y);
   let best = null, bd = 1e18, bx = 0, by = 0;
   for (const c of raid.containers) {
-    if (S.looted.has(c) || c.tx < rx || c.ty < ry || c.tx >= rx + rw || c.ty >= ry + rh) continue;
+    if (S.looted.has(c) || c.tx < rx || c.ty < ry || c.tx >= rx + rw || c.ty >= ry + rh || nearEntry(raid, c.x, c.y)) continue;
     const d = dist2(a.x, a.y, c.x, c.y);
     if (d >= bd || d < 2 * T * T) continue;
     // a walkable tile next to the container

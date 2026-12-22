@@ -8,8 +8,9 @@ export const RAID = {
   tide: { base: 3, ramp: 1, every: 10 }, // tide damage HP/s: base, +ramp every `every` seconds
   extractTime: 7,            // seconds standing in an open extract zone
   interactRange: 46,         // px from player center to interactable
-  strayCap: 14,              // max strays alive at once (initial + reinforcements)
-  reinforceEvery: [150, 220],// seconds between stray reinforcement waves
+  strayCap: 14,              // max strays alive at once (initial + reinforcements); a map may set its own
+  reinforceFirst: [140, 180],// seconds until the first wave of reinforcements: before the supply crate lands ...
+  reinforceEvery: [150, 220],// ... and between the later ones: strays, and a new rival if none is left
   groundLoot: [26, 34],      // loose items per raid
 };
 

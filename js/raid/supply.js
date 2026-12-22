@@ -69,10 +69,14 @@ function land(raid) {
   return raid.supplyDrop;
 }
 
-/** The nearest one that has not been called yet goes to look. One decision per head: nobody is ever sent twice. */
+/**
+ * One more goes to look: a rival first, they live on such crates, then whoever is nearest. One decision per head: nobody
+ * is ever sent twice.
+ */
 function call(raid, drop) {
   const d2 = (a) => dist2(a.x, a.y, drop.x, drop.y);
-  const near = raid.actors.filter((a) => !drop.called.has(a) && canSee(a, drop.x, drop.y)).sort((a, b) => d2(a) - d2(b));
+  const last = (a) => a.brain.kind !== 'rival';
+  const near = raid.actors.filter((a) => !drop.called.has(a) && canSee(a, drop.x, drop.y)).sort((a, b) => last(a) - last(b) || d2(a) - d2(b));
   const a = near.find((o) => aiLure(raid, o, drop));
   if (a) { drop.called.add(a); drop.calls--; }
 }

@@ -170,8 +170,9 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   player: Actor, actors: Actor[] (player included), bullets: Bullet[], containers: Container[],
   ground: GroundItem[], extracts: Extract[], switches: Switch[], noises: Noise[],
   cond: { fog:'light'|'heavy', label, visRange },
-  stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, picked: [], startValue },
-  state: 'play'|'dead'|'extracted'|'mia', result: null|summary,
+  stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, switches: [ids], killer }, startValue (CR at stake), start: [x, y],
+  quiet (s of peace left at the start, §4), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
+  state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
   signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1) }
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
@@ -180,7 +181,8 @@ GroundItem = { id, x, y, it }
 Extract = { id, name, kind:'always'|'chance'|'paid'|'switch', x, y, w, h (world rect), open, cost?, switchId?,
             openAt? (raid t when a switch-extract becomes usable) }
 Switch  = { id, name, x, y, on }
-Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voice'|'impact' }
+Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voice'|'impact'|'reload'|'heal'|'door'|'switch'|
+            'signal'|'supply' }   // 'switch': control panel, also the siren of an exit that opens; 'signal': the radio
 ```
 Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`,
 `raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.interactTarget` (set by `updateInteract()`),
@@ -469,11 +471,21 @@ Fights between the factions stay local, so that a runner who takes his time find
 none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, when it attacks, or inside a guarded zone
 (+2 tiles); its gunfire, and a mate fighting it, draw somebody only within 16 tiles of home (`AVA_LEASH`), decided once
 per fight (`P.farShot`). The runner's shots draw everybody within `invLeash`. Rivals mostly keep out of the tier-3 zone
-for the first 150 s (`RIVAL_CORE`). Out of the fight for 10 s an enemy binds its wounds (`AI_BIND`, actor.js), except
-those the runner made.
-With the runner out of reach 55–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
+for the first 150 s (`RIVAL_CORE`). Out of the fight for 10 s an enemy binds its wounds, 30 s after a hit by the runner
+(`AI_BIND`, `AI_BIND_RUNNER`, actor.js): a few hits from afar do not bleed a boss out. Other enemies do a boss 35 % of
+their damage and never make him bleed (`BOSS_AVA`).
+With the runner out of reach 50–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
 boss). Two of one side who block each other in a doorway: the one with the higher id steps aside; outside combat a spot
 that one of ours already stands on counts as reached.
+
+Noises other than gunfire and voices turn heads, and only a repeated one draws somebody. Three are strong at once
+(everybody within `invLeash` goes to look): the radio's pulse, a forced door, and a control panel or siren within a
+quarter of its radius. For the first 30 s no patrol and no rival picks a goal within 16 tiles of the entry point
+(`ENTRY_T`, `ENTRY_R`).
+
+Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 140–180 s, then every 150–220 s, none in
+the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11) and,
+if no rival is alive, one new rival at an entry point: the two of the start rarely live longer than three minutes.
 
 ### js/ui/hud.js (hud agent)
 ```
@@ -733,8 +745,9 @@ chosen when it lands, because it depends on where the runner is by then. The cra
   medicine and one valuable. Three stages by the level the map asks for: about 26,000 / 38,000 / 54,000 CR. No AP
   rounds, battle rifle or vault key on the port.
 - **Who comes**: the landing is a noise within 40 tiles, and everybody calm looks up. Then 1–3 enemies, one every 10 s,
-  are called by `aiLure`. Strays and wardens walk over and search the place once. A rival rummages for 8–11 s and
-  carries off the best piece (it is on the body). `aiFree` says who can be called: never the boss group, a sentry,
+  are called by `aiLure`: a rival who can see the light first, then whoever is nearest. Strays and wardens walk over and
+  search the place once. A rival rummages for 8–11 s and carries off the best piece (it is on the body; if the runner stays
+  away that happens in about one raid of four). `aiFree` says who can be called: never the boss group, a sentry,
   somebody who is fighting or on a trail, or a rival on the way out. Nobody is called twice.
 - **What the player sees**: a toast, a siren, a red light with smoke for 90 s (`FX.flare`, dying down over the last 8 s),
   an edge marker with the distance until the runner has come within 4 tiles in sight of it or opened it, and a mark on
@@ -812,7 +825,13 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   (`details.tk-fold`, `data-act="fold"`).
 - **記録**: the three stations stand in one column or in three. The ending comes in two steps once all nine recordings are in.
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
-- Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark) and running text through `tx()` (keeps the last
-  word, katakana words and prices in one piece), both in `js/ui/dialog.js`. Both escape their input.
+- Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji
+  meets katakana) and running text through `tx()` (keeps the last word, katakana words and prices in one piece), all in
+  `js/ui/dialog.js`. They escape their input. `tests/hub.e2e.mjs` looks for lines that end in the wrong place.
+- Dialogs (`dialog.js`): `confirmDialog(msg, ok, cancel, grave)` and `modal(html, buttons, out)` answer with the button's value.
+  `grave` (a loss that cannot be undone) starts on the harmless button. Escape answers `out`, without `out` nothing; Tab stays
+  inside, and an Enter that was held down before is ignored. `toast(msg, kind, ms)` stays 2.6–6 s, longer for longer texts.
+- Room on the smallest phones: `InvUI.applyLayout()` takes the notch off before it chooses the cell size, keeps the buttons of an
+  item card in sight (`position: sticky`) and shortens slot labels below 43 px cells in a raid held sideways (`SLOT_TINY`).
 
 Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (seven screen sizes, notch insets, reduced motion).

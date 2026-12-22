@@ -90,6 +90,29 @@ test('buckshot pellets lose damage with distance when they hit; slugs do not', (
   assert.ok(Math.abs(slug[0] - 85) < 1e-6, 'slug unaffected: ' + slug[0]);
 });
 
+test('the boss is still there when the runner comes: others hardly hurt him, a few hits do not bleed him out', () => {
+  const raid = mkRaid(), hits = (faction, from) => {
+    const a = target(raid, 200, faction);
+    let sum = 0, bled = 0;
+    for (let i = 0; i < 1500; i++) { sum += a.takeHit(raid, { dmg: 20, pen: 10, from, ang: 0, x: a.x, y: a.y }).dmg; bled += a.bleed; a.bleed = 0; }
+    a.dead = true;
+    return [sum, bled];
+  };
+  const stray = target(raid, 100), mine = hits('boss', raid.player), theirs = hits('boss', stray), warden = hits('warden', stray);
+  assert.ok(Math.abs(theirs[0] / mine[0] - 0.35) < 0.04, 'damage ' + theirs[0] / mine[0]);
+  assert.ok(mine[1] > 300 && warden[1] > 300 && theirs[1] === 0, 'bleeding ' + [mine[1], warden[1], theirs[1]]);
+  // seconds until the bleeding stops when nobody follows up
+  const wound = (from) => {
+    const a = target(raid, 200, 'boss');
+    a.god = false; a.hp = a.maxHp = 240; a.bleed = 1; a.hurtT = 0; a.lastAttacker = from;
+    let t = 0;
+    while (a.bleed && t < 300) { a.tick(raid, DT); t += DT; }
+    return [t, 240 - a.hp];
+  };
+  const [long, lost] = wound(raid.player), [short] = wound(stray);
+  assert.ok(Math.abs(long - 30) < 0.1 && Math.abs(lost - 30 * COMBAT.bleedDps) < 0.2 && Math.abs(short - 10) < 0.1, [long, lost, short].join());
+});
+
 test('[19] reload with a full magazine / without spare ammo gives a throttled toast', () => {
   const raid = mkRaid({ primary: 'sg_mule', ammo: 'a12_buck' });
   const msgs = toasts();

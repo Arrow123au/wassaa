@@ -93,11 +93,12 @@ export class Raid {
 
     // --- AI
     this.strayPoints = [];
+    this.strayCap = md.strayCap ?? RAID.strayCap;   // a small map holds fewer
     for (const sp of rng.shuffle((md.aiSpawns || []).slice())) {
       if (sp.faction === 'stray') this.strayPoints.push(sp);
       const n = sp.n || 1;
       for (let i = 0; i < n; i++) {
-        if (sp.faction === 'stray' && this.countAlive('stray') >= RAID.strayCap - 3) break;
+        if (sp.faction === 'stray' && this.countAlive('stray') >= this.strayCap - 3) break;
         this.spawnAI(sp.faction, sp.x * T + T / 2 + rng.range(-40, 40), sp.y * T + T / 2 + rng.range(-40, 40), { role: sp.faction === 'rival' ? 'rival' : 'patrol', zone: sp.zone, spawn: sp });
       }
     }
@@ -106,7 +107,7 @@ export class Raid {
       this.spawnAI('boss', bx, by, { role: 'boss' });
       for (let i = 0; i < (md.boss.guards || 0); i++) this.spawnAI('warden', bx + rng.range(-70, 70), by + rng.range(-70, 70), { role: 'guard', leader: this.actors[this.actors.length - 1 - i] });
     }
-    this.nextReinforce = rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
+    this.nextReinforce = rng.range(RAID.reinforceFirst[0], RAID.reinforceFirst[1]);
 
     // --- player
     const spawns = (md.playerSpawns && md.playerSpawns.length ? md.playerSpawns.map((p) => Array.isArray(p) ? p : [p.x, p.y]) : this.map.spawnTiles);
@@ -389,7 +390,7 @@ export class Raid {
     for (const a of this.actors) {
       if (!a.dead || !a.loot) continue;
       const d = Math.sqrt(dist2(p.x, p.y, a.x, a.y)) - a.r;
-      if (d < R - 10) consider('corpse', a, d, a.name + 'の遺体を漁る');
+      if (d < R - 10) consider('corpse', a, d, a.name + (a.loot.items.length ? 'の遺体を漁る' : 'の遺体（空）'));
     }
     for (const g of this.ground) {
       const d = Math.sqrt(dist2(p.x, p.y, g.x, g.y)) - 8;
@@ -631,13 +632,19 @@ export class Raid {
     if (this.t < this.nextReinforce || !this.strayPoints.length) return;
     this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
     if (this.timeLeft < 90) return;
+    const p = this.player, away = (sp) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900;
+    // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own.
+    const entries = this.countAlive('rival') ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
+    if (entries.length) {
+      const at = this.rng.pick(entries);
+      this.spawnAI('rival', at.x * T + T / 2, at.y * T + T / 2, { role: 'rival' });
+    }
     const alive = this.countAlive('stray');
-    if (alive >= RAID.strayCap) return;
-    const p = this.player;
-    const far = this.strayPoints.filter((sp) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900);
+    if (alive >= this.strayCap) return;
+    const far = this.strayPoints.filter(away);
     if (!far.length) return;
     const sp = this.rng.pick(far);
-    const n = Math.min(RAID.strayCap - alive, this.rng.int(1, 2));
+    const n = Math.min(this.strayCap - alive, this.rng.int(1, 2));
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
@@ -689,7 +696,7 @@ export class Raid {
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, seed: this.seed,
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
-      supplyOpened: (this.supplyDrop?.container.revealed || 0) > 0,
+      supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
     };
     emit('raid_end', { state, result: this.result });
   }

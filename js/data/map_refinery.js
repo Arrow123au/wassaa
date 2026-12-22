@@ -5,6 +5,7 @@ export default {
   nameEn: "Shiomi Refinery",
   hint: "非常電源は制御棟の南東",
   minLevel: 3,
+  strayCap: 11,
   rows: [
     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff~~~~~~~~~~~~",
     "#:::::::::::::::::::::::::::::,,,,::::::\":,,,,:::::::::::::HHH,,,::::\"::::::::::::::::::~~~~~~~~~~~~",
