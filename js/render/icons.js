@@ -1,9 +1,18 @@
-// FOGLINE — item icons (art): the public API and the first 68 drawings. The engine and the drawing helpers are in iconkit.js,
+// FOGLINE — item icons (art): the public API and the first 59 drawings. The engine and the drawing helpers are in iconkit.js,
 // the drawings of the catalogue (js/data/cat/) in ico_*.js. No images, no emoji, no text except tiny marks on ammo and labels.
 import {
   C, D, OUTLINE, P, TAU, armsPoly, bolt, clamp, crescent, crossPts, css, glint, grooveTex, guard, hash, lathe, mx, rail, ribsTex, screw, shade, slots, star, stippleTex, stitch, sym, symR, tintOr, weaveTex, webbing, zipper,
 } from './iconkit.js';
 export { drawIcon, iconOpts, iconCanvas, iconURL, forms, formV } from './iconkit.js';
+import './ico_guns.js';
+import './ico_parts_a.js';
+import './ico_parts_b.js';
+import './ico_armor.js';
+import './ico_bags.js';
+import './ico_meds.js';
+import './ico_goods_a.js';
+import './ico_goods_b.js';
+import './ico_rare.js';
 
 /** The first forms (SPEC §6.1); the catalogue has more, see forms(). */
 export const ICON_KEYS = Object.freeze([
@@ -1108,5 +1117,3 @@ D.keycard = { w: 100, h: 72, draw(R, W, H, o) {
     R.fill(bc, '#2b3131', { a: 0.75 });
   }
 }};
-
-//@@ICONS@@
