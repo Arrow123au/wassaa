@@ -114,7 +114,7 @@ export function drawThrown(g, raid, t, sees) {
     }
     const jig = live && !still ? Math.sin(t * 60 + i) * 0.7 : 0;
     drawThrowable(g, o.d, o.x + jig, y, o.landed ? dir + 0.7 + (o.id % 5) * 0.5 : dir + t * 13, 1 + z / 110);
-    if (o.kind === 'fire' && !(o.d && o.d.iv)) flame(g, o.x + 3, y - 3, 13, t, o.id, 1);
+    if (o.kind === 'fire' && !(o.d && o.d.iv)) { g.globalCompositeOperation = 'lighter'; flame(g, o.x + 3, y - 1, 20, t, o.id, 1); flame(g, o.x + 2, y - 1, 14, t + 0.45, o.id + 3, 1); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
     if (live) { rings(g, o.x, o.y, t, col, still); continue; }
     if (o.kind === 'flare') { g.globalCompositeOperation = 'lighter'; glow(g, o.x, y, 26, 0.8, 'red'); g.globalCompositeOperation = 'source-over'; continue; }
     fuse(g, o, y, t, col, left, still);
@@ -208,33 +208,39 @@ export function drawThrowAim(g, at, p, t, zoom) {
 
 /* ------------------------------------------------------------------------------------------ fire and flares */
 let SP = null;
-/** Tongue of fire, foot at the bottom middle: outer (red to orange) or inner (yellow). */
-function tongue(seed, hot) {
-  const w = 40, h = 56, c = makeCanvas(w, h), x2 = c.getContext('2d'), img = x2.createImageData(w, h), d = img.data;
+const FLAMES = 5;
+/**
+ * One flame, foot at the bottom middle, painted for 'lighter': pale yellow at the root, orange, dark red tips with frayed edges.
+ */
+function flameSprite(seed) {
+  const w = 40, h = 60, c = makeCanvas(w, h), x2 = c.getContext('2d'), img = x2.createImageData(w, h), d = img.data;
   for (let y = 0; y < h; y++) {
+    const v = 1 - (y + 0.5) / h, sway = (fbm(v * 2.2 + seed * 3.1, seed, 11, 2) - 0.5) * 1.1 * v * (0.6 + v);
+    const wide = 1.42 * Math.pow(v + 0.03, 0.42) * Math.pow(1 - v, 0.8);
     for (let x = 0; x < w; x++) {
-      const v = 1 - (y + 0.5) / h, sway = (fbm(v * 2.6 + seed * 3, seed, 11, 2) - 0.5) * 0.9 * v;
-      const u = ((x + 0.5) / w * 2 - 1) - sway;
-      const half = 0.74 * Math.pow(Math.max(0, 1 - v), 0.62) * Math.min(1, 0.34 + v * 3.2) * (0.86 + 0.3 * fbm(v * 4 + seed, u * 1.5 + 3, 23, 2));
+      const u = ((x + 0.5) / w * 2 - 1) * 1.08 - sway;
+      const half = wide * (0.62 + 0.76 * fbm(v * 5.2 + seed * 1.7, u * 1.8 + 9, 23, 3));
       const e = 1 - Math.abs(u) / Math.max(0.02, half);
-      const a = sstep(e / 0.62) * sstep(v / 0.1 + 0.25), k = clamp(e * 1.1 - v * 0.42, 0, 1), i = (y * w + x) * 4;
-      if (hot) { d[i] = 255; d[i + 1] = 206 + 40 * k; d[i + 2] = 110 + 100 * k; } else { d[i] = 236 + 19 * k; d[i + 1] = 74 + 104 * k; d[i + 2] = 22 + 40 * k; }
-      d[i + 3] = 255 * a * (hot ? 0.9 : 0.82);
+      if (e <= 0) continue;
+      const k = clamp(e * 0.95 + (1 - v) * 0.42 - 0.3, 0, 1), a = sstep(e / 0.5) * sstep((v + 0.02) / 0.12), i = (y * w + x) * 4;
+      d[i] = 176 + 79 * sstep(k / 0.4);
+      d[i + 1] = 38 + 188 * Math.pow(k, 0.9);
+      d[i + 2] = 10 + 150 * k * k * k;
+      d[i + 3] = 255 * a * (0.34 + 0.56 * k);
     }
   }
   x2.putImageData(img, 0, 0);
   return c;
 }
-/** Ground that burns: black, with glowing cracks and a glowing rim. */
-function embers() {
-  const n = 128, c = makeCanvas(n, n), x2 = c.getContext('2d'), img = x2.createImageData(n, n), d = img.data;
+/** Burning ground under one flame: soot with coals in it. hot = the coals alone, for the glow that comes and goes. */
+function coals(seed, hot) {
+  const n = 64, c = makeCanvas(n, n), x2 = c.getContext('2d'), img = x2.createImageData(n, n), d = img.data;
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const ex = (x + 0.5) / n * 2 - 1, ey = (y + 0.5) / n * 2 - 1, r = Math.sqrt(ex * ex + ey * ey);
-      const rim = 0.8 + 0.34 * (fbm(ex * 2.6 + 5, ey * 2.6 + 8, 41, 3) - 0.5), in1 = 1 - sstep((r - rim + 0.16) / 0.16);
-      const cr = Math.abs(fbm(ex * 4.6 + 2, ey * 4.6 + 4, 67, 3) - 0.5), glowK = clamp((1 - sstep(cr / 0.05)) * 0.9 + sstep((r - rim + 0.3) / 0.16) * 0.5, 0, 1) * in1;
-      const i = (y * n + x) * 4;
-      d[i] = 18 + 237 * glowK; d[i + 1] = 14 + 104 * glowK; d[i + 2] = 12 + 28 * glowK; d[i + 3] = 255 * in1 * (0.62 + 0.38 * glowK);
+      const in1 = 1 - sstep((r - 0.42 - 0.3 * fbm(ex * 2.4 + seed, ey * 2.4, 41, 2)) / 0.3);
+      const f = fbm(ex * 5 + seed * 3, ey * 5 + 4, 67, 3), g = sstep((f - 0.5) / 0.14) * in1 * (1 - r * 0.6), i = (y * n + x) * 4;
+      if (hot) { d[i] = 255; d[i + 1] = 96 + 90 * g; d[i + 2] = 30 + 40 * g; d[i + 3] = 255 * g * 0.9; } else { d[i] = 12; d[i + 1] = 10; d[i + 2] = 9; d[i + 3] = 235 * in1; }
     }
   }
   x2.putImageData(img, 0, 0);
@@ -242,10 +248,10 @@ function embers() {
 }
 export function build() {
   try {
-    const g1 = (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.8));
+    const g1 = (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.8)), many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i + 1));
     SP = {
-      out: [tongue(1, false), tongue(2, false), tongue(3, false)], hot: [tongue(4, true), tongue(5, true)], embers: embers(),
-      red: alphaSprite(48, g1, 255, 72, 48), warm: alphaSprite(48, g1, 255, 176, 92), white: alphaSprite(48, g1, 255, 250, 236),
+      flame: many(FLAMES, flameSprite), soot: many(2, (i) => coals(i, false)), coal: many(2, (i) => coals(i, true)),
+      red: alphaSprite(48, g1, 255, 72, 48), warm: alphaSprite(48, g1, 255, 150, 66), white: alphaSprite(48, g1, 255, 250, 236),
     };
   } catch (e) { SP = null; }
 }
@@ -254,19 +260,40 @@ function glow(g, x, y, r, a, which) {
   g.globalAlpha = a;
   g.drawImage(SP[which], x - r, y - r, 2 * r, 2 * r);
 }
-/** One flame with its foot at (x, y), h px high ('source-over'; the light round it is drawn elsewhere). */
+/** One flame with its foot at (x, y), h px high: it is born, licks upward and tears off. 'lighter' is on. */
 function flame(g, x, y, h, t, id, a) {
   if (!SP) return;
-  const s = calm() ? 0.25 : 1, k = (t * (1.1 + (id % 7) * 0.09) * s + (id % 13) * 0.37) % 1;
-  const w = h * 0.62 * (0.9 + 0.2 * Math.sin(t * 9 * s + id)), hh = h * (0.82 + 0.3 * Math.sin(k * Math.PI));
-  g.globalAlpha = a * 0.92;
-  g.drawImage(SP.out[(id + ((t * 5 * s) | 0)) % 3], x - w / 2, y - hh, w, hh);
-  g.globalAlpha = a;
-  g.drawImage(SP.hot[(id + ((t * 7 * s) | 0)) % 2], x - w * 0.27, y - hh * 0.56, w * 0.54, hh * 0.58);
-  g.globalAlpha = 1;
+  const s = calm() ? 0.3 : 1, k = t * (1.15 + (id % 7) * 0.1) * s + (id % 13) * 0.077, i = Math.floor(k), f = k - i, e = Math.sin(f * Math.PI);
+  const hh = h * (0.5 + 0.62 * f), w = h * 0.66 * (0.66 + 0.4 * e), sp = SP.flame[(i + id) % FLAMES];
+  g.globalAlpha = a * Math.min(1, e * 1.5);
+  if ((i + id) & 1) { g.save(); g.translate(x, 0); g.scale(-1, 1); g.drawImage(sp, -w / 2, y - hh - f * h * 0.16, w, hh); g.restore(); } else g.drawImage(sp, x - w / 2, y - hh - f * h * 0.16, w, hh);
 }
 
-const life = (c) => Math.min(1, c.t / 0.3) * clamp((c.dur - c.t) / 1.6, 0, 1);
+// Where a fire burns: spots found once per cloud, only on ground its centre can see, so that a fire keeps to its side of a wall.
+const SPOTS = 40, FIRES = 8;
+const FIRE = Array.from({ length: FIRES }, () => ({ id: -1, used: 0, n: 0, x: new Float32Array(SPOTS), y: new Float32Array(SPOTS), d: new Float32Array(SPOTS), s: new Uint8Array(SPOTS) }));
+let fireSeq = 0;
+function spotsOf(map, c) {
+  let f = null, old = FIRE[0];
+  for (let i = 0; i < FIRES; i++) { if (FIRE[i].id === c.id && FIRE[i].cx === c.x) { f = FIRE[i]; break; } if (FIRE[i].used < old.used) old = FIRE[i]; }
+  if (!f) {
+    f = old; f.id = c.id; f.cx = c.x; f.n = 0;
+    const n = clamp(Math.round(c.R * c.R / 400), 8, SPOTS);
+    for (let k = 0; k < n; k++) {
+      const h = hash2(c.id, k, 3), h2 = hash2(k, c.id, 5), q = c.R * 0.9 * Math.sqrt((k + 0.35) / n), a = k * 2.39996 + c.id;
+      const x = c.x + Math.cos(a) * q + (h - 0.5) * 12, y = c.y + Math.sin(a) * q + (h2 - 0.5) * 12;
+      if (k && map && !(map.raySight(c.x, c.y, x, y) && map.raySight(c.x, c.y, x, y + 9))) continue;
+      // sorted from the back to the front (insertion: there are few)
+      let j = f.n++;
+      for (; j > 0 && f.y[j - 1] > y; j--) { f.x[j] = f.x[j - 1]; f.y[j] = f.y[j - 1]; f.d[j] = f.d[j - 1]; f.s[j] = f.s[j - 1]; }
+      f.x[j] = x; f.y[j] = y; f.d[j] = q; f.s[j] = (h2 * 251) | 0;
+    }
+  }
+  f.used = ++fireSeq;
+  return f;
+}
+
+const life = (c) => Math.min(1, c.t / 0.25) * clamp((c.dur - c.t) / 1.8, 0, 1);
 /** Burning ground, under the people. inView(x, y, margin) of the renderer. */
 export function drawBurning(g, raid, t, inView) {
   const cs = raid.clouds;
@@ -274,34 +301,39 @@ export function drawBurning(g, raid, t, inView) {
   const still = calm();
   for (let i = 0; i < cs.length; i++) {
     const c = cs[i];
-    if (c.kind !== 'fire' || !inView(c.x, c.y, c.r)) continue;
-    const r = c.r * 1.02, a = life(c);
-    g.save();
-    g.translate(c.x, c.y); g.rotate(c.id * 1.3);
-    g.globalAlpha = a * (still ? 0.9 : 0.86 + 0.14 * Math.sin(t * 7 + c.id));
-    g.drawImage(SP.embers, -r, -r, 2 * r, 2 * r);
-    g.restore();
+    if (c.kind !== 'fire' || !inView(c.x, c.y, c.r + 30)) continue;
+    const f = spotsOf(raid.map, c), a = life(c), reach = c.r + 6;
+    g.globalAlpha = 0.6 * a;
+    for (let k = 0; k < f.n; k++) if (f.d[k] < reach) { const r = 21 + (f.s[k] & 7); g.drawImage(SP.soot[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r); }
     g.globalCompositeOperation = 'lighter';
-    glow(g, c.x, c.y, r * 1.1, 0.34 * a, 'warm');
+    for (let k = 0; k < f.n; k++) {
+      if (f.d[k] >= reach) continue;
+      const r = 21 + (f.s[k] & 7);
+      g.globalAlpha = a * (still ? 0.7 : 0.62 + 0.34 * Math.sin(t * 3.1 + f.s[k]));
+      g.drawImage(SP.coal[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r);
+    }
+    glow(g, c.x, c.y, c.r * 1.3, 0.42 * a, 'warm');
     g.globalCompositeOperation = 'source-over';
   }
   g.globalAlpha = 1;
 }
 
-/** Flames, over the people who stand in them; from the back to the front so that they overlap rightly. */
+/** Flames, over the people who stand in them. few: lowest quality, every other flame. */
 export function drawFlames(g, raid, t, inView, few) {
   const cs = raid.clouds;
   if (!SP || !cs) return;
   for (let i = 0; i < cs.length; i++) {
     const c = cs[i];
-    if (c.kind !== 'fire' || !inView(c.x, c.y, c.r + 40)) continue;
-    const a = life(c), n = clamp(Math.round(c.r * c.r / (few ? 900 : 520)), 7, few ? 12 : 26);
-    for (let k = 0; k < n; k++) {
-      // rows from north to south, each spot jittered by its own number
-      const h = hash2(c.id, k, 3), h2 = hash2(k, c.id, 5), v = (k + 0.5) / n * 2 - 1, w = Math.sqrt(1 - v * v);
-      const x = c.x + (h * 2 - 1) * w * c.r * 0.86, y = c.y + v * c.r * 0.86 + 8;
-      flame(g, x, y, (24 + 20 * h2) * (0.55 + 0.45 * a), t + h * 7, (h2 * 97) | 0, a);
+    if (c.kind !== 'fire' || !inView(c.x, c.y, c.r + 50)) continue;
+    const f = spotsOf(raid.map, c), a = life(c), reach = c.r + 6;
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < f.n; k++) {
+      if (f.d[k] >= reach || (few && (k & 1))) continue;
+      const s = f.s[k], h = (50 + (s & 31) + (few ? 12 : 0)) * (0.55 + 0.45 * a) * (1.12 - 0.42 * f.d[k] / c.R);
+      flame(g, f.x[k], f.y[k] + 14, h, t, s, a);
+      if (!few) flame(g, f.x[k] + (s & 15) - 7, f.y[k] + 10, h * 0.72, t + 0.47, s + 3, a * 0.85);
     }
+    g.globalCompositeOperation = 'source-over';
   }
   g.globalAlpha = 1;
 }

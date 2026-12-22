@@ -1,7 +1,7 @@
 // Things that are thrown (core): grenades in flight, and what they leave behind (smoke, fire, gas, light), for the player
 // and for enemies. kinds: frag smoke flash fire decoy gas flare (def.type 'throw', docs/CATALOG.md). No DOM access.
 //   raid.thrown  [{ id, d (definition), kind, x, y, sx, sy, tx, ty, t, fly, fuse, by, spin }]  in the air or on the ground
-//   raid.clouds  [{ id, kind: 'smoke'|'fire'|'gas'|'flare', x, y, r, R, t, dur, by, dps }]     R: full radius, r: now
+//   raid.clouds  [{ id, kind: 'smoke'|'fire'|'gas'|'flare', d, x, y, r, R, t, dur, by, dps }]  R: full radius, r: now
 //   raid.blind   { t, dur } while the player sees nothing after a flash
 import { TILE, NOISE } from '../config.js';
 import { def } from '../game/itemutil.js';
@@ -143,7 +143,7 @@ function decoy(raid, g, dt) {
 }
 
 const cloud = (raid, g, kind, more) => {
-  const c = { id: _id++, kind, x: g.x, y: g.y, r: 0, R: (g.d.rad || 3) * T, t: 0, dur: g.d.dur || 12, by: g.by, dps: 0, next: 0, ...more };
+  const c = { id: _id++, kind, d: g.d, x: g.x, y: g.y, r: 0, R: (g.d.rad || 3) * T, t: 0, dur: g.d.dur || 12, by: g.by, dps: 0, next: 0, ...more };
   raid.clouds.push(c);
   return c;
 };

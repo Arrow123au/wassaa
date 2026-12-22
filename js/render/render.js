@@ -205,11 +205,12 @@ let wCount = 0, wispsReady = false, wispHeavy = false;
 // how much it is "looking through glass" (0..1), and the farthest of all incl. a thermal device
 let sR = 560, sR2 = 560, sHalf = SCOPE_REF, sZk = 0, sReach = 560;
 
-// lights of this frame: FX.lights and whatever burns in the world. LIN: 0 outside the polygon, 1 inside
+// lights of this frame: FX.lights and whatever burns in the world. LIN: 0 outside the polygon, 1 inside; LG: how much its colour
+// tints ground and fog (a flash hardly has time to, a fire does)
 const LMAX = 64;
 const LX = new Float32Array(LMAX), LY = new Float32Array(LMAX), LR = new Float32Array(LMAX), LI = new Float32Array(LMAX);
 const LC = new Array(LMAX).fill('#ffd08c');
-const LIN = new Uint8Array(LMAX);
+const LIN = new Uint8Array(LMAX), LG = new Float32Array(LMAX);
 let nLgt = 0;
 const lampK = new Float32Array(256);      // weapon lamps: how far each one is faded in, by actor id
 const lampL = new Float32Array(256);      // and how long its beam is (walls), px
@@ -858,7 +859,7 @@ function gatherLights(raid, p, t) {
   const L = FX.lights, m = L ? Math.min(L.length, LMAX) : 0;
   for (let k = 0; k < m; k++) {
     const l = L[k];
-    if (l && l.i > 0.01 && l.r > 0 && lightAt(p, n, l.x, l.y, l.r, l.i)) LC[n++] = l.color;
+    if (l && l.i > 0.01 && l.r > 0 && lightAt(p, n, l.x, l.y, l.r, l.i)) { LG[n] = 1; LC[n++] = l.color; }
   }
   const cs = raid.clouds, still = calm();
   if (cs) for (let k = 0; k < cs.length && n < LMAX; k++) {
@@ -866,7 +867,7 @@ function gatherLights(raid, p, t) {
     if (!fire && c.kind !== 'flare') continue;
     const on = Math.min(1, c.t / 0.25) * clamp((c.dur - c.t) / (fire ? 1.5 : 4), 0, 1);
     const fl = still ? 1 : 1 + 0.07 * Math.sin(t * 19 + c.id) + 0.05 * Math.sin(t * 31 + c.id * 2);
-    if (lightAt(p, n, c.x, c.y, (fire ? c.r * 1.5 + 80 : c.R * 1.25) * (0.94 + 0.06 * fl), (fire ? 0.86 : 0.95) * on * fl)) LC[n++] = fire ? '#ff9c4a' : '#ff4c3a';
+    if (lightAt(p, n, c.x, c.y, (fire ? c.r * 1.6 + 100 : c.R * 1.4) * (0.94 + 0.06 * fl), (fire ? 0.86 : 0.95) * on * fl)) { LG[n] = fire ? 1.6 : 2.1; LC[n++] = fire ? '#ff9c4a' : '#ff4c3a'; }
   }
   nLgt = n;
 }
@@ -1002,7 +1003,7 @@ function drawFog(raid, p, t) {
     f.globalCompositeOperation = 'source-over';
     for (let k = 0; k < nL; k++) {
       const rr = LR[k] * (LIN[k] ? 1.12 : 0.85);
-      f.globalAlpha = Math.min(0.3, LI[k] * (heavy ? 0.2 : 0.14) * (LIN[k] ? 1 : 0.55));
+      f.globalAlpha = Math.min(0.4, LI[k] * LG[k] * (heavy ? 0.2 : 0.14) * (LIN[k] ? 1 : 0.55));
       f.drawImage(glowFor(LC[k]), LX[k] - rr, LY[k] - rr, rr * 2, rr * 2);
     }
     f.globalAlpha = 1;
@@ -1048,7 +1049,7 @@ function drawGlow(g, acts, p) {
   g.globalCompositeOperation = 'lighter';
   for (let k = 0; k < nLgt; k++) {
     const r = LR[k] * (LIN[k] ? 0.85 : 0.7);
-    g.globalAlpha = Math.min(1, LI[k] * (LIN[k] ? 0.32 : 0.16));
+    g.globalAlpha = Math.min(1, LI[k] * LG[k] * (LIN[k] ? 0.32 : 0.16));
     g.drawImage(glowFor(LC[k]), LX[k] - r, LY[k] - r, r * 2, r * 2);
   }
   for (let k = 0; k < acts.length; k++) {

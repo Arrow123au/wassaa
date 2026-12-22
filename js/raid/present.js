@@ -40,7 +40,7 @@ export function initPresent() {
 
   on('shot', (e) => {
     const a = e.a;
-    fx(() => { FX.muzzle(e.x, e.y, e.ang, e.wclass); FX.casing(a.x, a.y, e.ang, e.wclass); });
+    fx(() => { FX.muzzle(e.x, e.y, e.ang, e.wclass, e.sup ? 2 : e.flash ? 1 : 0); FX.casing(a.x, a.y, e.ang, e.wclass); });
     if (isPlayer(a)) {
       fx(() => FX.shake(Math.min(0.3, 0.05 + (e.kick || 0.2) * 0.35), e.ang + Math.PI));
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }
@@ -58,6 +58,12 @@ export function initPresent() {
       play(ric ? 'ricochet' : 'hit_wall', { x: e.x, y: e.y, surface: e.surface });
     }
   });
+  // thrown things, burns and locks: the picture only
+  on('boom', (e) => fx(() => FX.boom(e.kind, e.x, e.y, e.r, 1 - Math.sqrt(d2(e.x, e.y)) / (e.r * 2 + 260), G.raid.map.surfaceAt(e.x, e.y))));
+  on('bounce', (e) => fx(() => FX.bounce(e.x, e.y, e.surface)));
+  on('decoy', (e) => fx(() => FX.pop(e.x, e.y)));
+  on('burn', (e) => fx(() => FX.burn(e.a.x, e.a.y, e.kind)));
+  on('unlock', (e) => fx(() => FX.pry(e.c.x, e.c.y, e.phase, e.way)));
 
   on('hit', (e) => {
     const t = e.target;

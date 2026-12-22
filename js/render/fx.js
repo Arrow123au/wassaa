@@ -101,7 +101,7 @@ const CHAR_SURF = dict({
 const DK_BLOOD = 0, DK_DRIP = 1, DK_POOL = 2, DK_HOLE_C = 3, DK_HOLE_M = 4, DK_HOLE_W = 5, DK_SCUFF = 6,
   DK_SCORCH = 7, DK_CRACK = 8, DK_COUNT = 9;
 const DK_NAMES = ['blood', 'drip', 'pool', 'hole', 'hole_metal', 'hole_wood', 'scuff', 'scorch', 'crack'];
-const DK_VARS = [3, 3, 2, 4, 4, 4, 2, 1, 3];
+const DK_VARS = [3, 3, 2, 4, 4, 4, 2, 2, 3];
 // small, roughly round decals: drawn axis-aligned (no per-decal setTransform; variants carry the rotation)
 // and de-duplicated when they land on top of a recent one of the same kind
 const DK_TINY = new Uint8Array([0, 1, 0, 1, 1, 1, 0, 0, 1]);
@@ -389,6 +389,19 @@ function flareBits(x, y, dt, k) {
 }
 
 /* ================================================================ things that go off */
+let mapRef = null;       // the map of the raid (FX.world): walls stop soot and splinters, low cover does not
+/** Is the way from (x0, y0) to (x1, y1) free of walls? */
+const reaches = (x0, y0, x1, y1) => mapRef === null || mapRef.raySight(x0, y0, x1, y1);
+/** Burnt mark of radius r, smaller when a wall is near: it must not lie on top of the wall. */
+function soot(x, y, r, alpha) {
+  let free = r;
+  for (let k = 0; k < 12 && mapRef !== null; k++) {
+    const c = Math.cos(k * TAU / 12), s = Math.sin(k * TAU / 12);
+    while (free > 10 && !reaches(x, y, x + c * free, y + s * free)) free -= 6;
+  }
+  r = Math.max(10, Math.min(r, free * 1.12 + 4));
+  addDecal(DK_SCORCH, x, y, rnd() * TAU, r, alpha);
+}
 /** Lumps of ground, splinters of the casing: they fly, bounce and lie there for a while. kind 3 stone, 4 metal still hot. */
 function debris(n, kind, x, y, v0, v1, z1) {
   for (let k = 0; k < n; k++) {
@@ -419,11 +432,16 @@ function boom(kind, x, y, r, near, surface) {
       sparks(cnt(18, 1), wet ? S_WATER : S_CONC, x, y, 0, PI, 120, 430, 0.28, 0.6, 3);
       if (!wet) { debris(cnt(12, 1), 3, x, y, 60, 210, 210); debris(cnt(7, 1), 4, x, y, 90, 260, 170); }
       const dust = wet ? T_WATER : surface === 'grass' || surface === 'gravel' || surface === 'dirt' ? T_DIRT : T_CONC;
-      puffs(air, P_PUFF, cnt(15, 1), dust, x, y, 8, 0, PI, 110, 300, 5, 9, 34, 60, 0.6, 1.15, 0.24, 0.36, 4.4);
-      puffs(air, P_PUFF, cnt(9, 1), T_DARK, x, y - 4, 10, -PI * 0.45, 1.6, 10, 52, 9, 15, 34, 58, 1.3, 2.7, 0.32, 0.48, 1.4);
+      // the dust rolls outwards in a ring, the smoke stays over the crater and drifts off
+      puffs(air, P_PUFF, cnt(20, 1), dust, x, y, 10, 0, PI, R * 0.9, R * 2.1, 12, 18, 62, 104, 0.9, 1.9, 0.26, 0.4, 4);
+      puffs(air, P_PUFF, cnt(8, 1), dust, x, y, 8, 0, PI, 30, 90, 14, 20, 50, 80, 1.2, 2.2, 0.26, 0.36, 2);
+      puffs(air, P_PUFF, cnt(10, 1), T_DARK, x, y - 6, 12, -PI * 0.45, 1.5, 12, 58, 10, 18, 44, 72, 1.6, 3.2, 0.3, 0.46, 1.3);
       if (mark) {
-        addDecal(DK_SCORCH, x, y, rnd() * TAU, R * 0.4, 0.95);
-        for (let k = 0; k < 6; k++) { const a = rnd() * TAU, d = R * rr(0.3, 0.8); addDecal(k & 1 ? DK_SCUFF : DK_HOLE_C, x + Math.cos(a) * d, y + Math.sin(a) * d, a, k & 1 ? 7 : 3, 0.8); }
+        soot(x, y, R * 0.42, 0.95);
+        for (let k = 0; k < 7; k++) {
+          const a = rnd() * TAU, d = R * rr(0.3, 0.8), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+          if (reaches(x, y, px, py)) addDecal(k & 1 ? DK_SCUFF : DK_HOLE_C, px, py, a, k & 1 ? 7 : 3, 0.8);
+        }
       }
       break;
     }
@@ -443,8 +461,8 @@ function boom(kind, x, y, r, near, surface) {
       sparks(cnt(26, 1), S_HOT, x, y, 0, PI, 90, 380, 0.25, 0.6, 3);
       puffs(air, P_PUFF, cnt(5, 1), T_DARK, x, y - 6, 12, -PI * 0.45, 0.9, 14, 46, 8, 13, 30, 46, 1.2, 2.2, 0.26, 0.38, 1.2);
       if (mark) {
-        addDecal(DK_SCORCH, x, y, rnd() * TAU, R * 0.86, 0.9);
-        for (let k = 0; k < 5; k++) { const a = rnd() * TAU, d = R * rr(0.45, 0.85); addDecal(DK_SCORCH, x + Math.cos(a) * d, y + Math.sin(a) * d, a, R * rr(0.18, 0.3), 0.7); }
+        soot(x, y, R * 0.5, 0.85);
+        for (let k = 0; k < 9; k++) { const a = k * 0.698 + rnd() * 0.5, d = R * rr(0.5, 0.8), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; if (reaches(x, y, px, py)) soot(px, py, R * rr(0.24, 0.34), 0.7); }
       }
       break;
     case 'smoke': case 'gas': {
@@ -479,6 +497,22 @@ function pop(x, y) {
   puffs(air, P_PUFF, 1, T_SMOKE, x, y, 2, -PI * 0.45, 0.5, 10, 26, 2, 4, 12, 18, 0.5, 0.8, 0.18, 0.26, 2);
 }
 
+/** Somebody stands in a fire (or in gas): sparks and a wisp off him. */
+function burn(x, y, kind) {
+  if (!fin(x) || !fin(y)) return;
+  if (kind === 'gas') { puffs(air, P_PUFF, 1, T_GAS, x, y - 4, 4, -PI * 0.45, 0.8, 10, 26, 3, 5, 14, 20, 0.5, 0.9, 0.22, 0.3, 1.6); return; }
+  sparks(cnt(5, 1), S_HOT, x, y, -PI * 0.45, 1.4, 40, 150, 0.2, 0.5, 2.2);
+  puffs(air, P_PUFF, 1, T_DARK, x, y - 6, 4, -PI * 0.45, 0.5, 16, 34, 3, 5, 14, 22, 0.7, 1.2, 0.24, 0.34, 1.2);
+}
+
+/** Work at a lock: scraping sparks with every blow, a small burst when it gives. way: key | pick | force. */
+function pry(x, y, phase, way) {
+  if (!fin(x) || !fin(y) || way === 'key' || (phase !== 'tick' && phase !== 'done')) return;
+  const n = phase === 'done' ? 12 : way === 'force' ? 6 : 3;
+  sparks(cnt(n, 1), S_HOT, x, y + 4, PI * 0.5, 1.2, 60, phase === 'done' ? 260 : 170, 0.08, 0.22, 4.5);
+  if (way === 'force') puffs(ground, P_GPUFF, 1, T_STEP, x, y + 8, 4, PI * 0.5, 0.8, 10, 26, 2, 3, 10, 14, 0.3, 0.5, 0.14, 0.2, 4);
+}
+
 // Drops of the bleeding: who bled where last, by actor id.
 const TR_X = new Float32Array(256), TR_Y = new Float32Array(256), TR_D = new Float32Array(256);
 const TR_GAP = [0, 34, 21, 11];
@@ -509,6 +543,7 @@ function trail(a, dt) {
  */
 function world(raid, dt) {
   if (!raid || !(dt > 0) || FX.autoDecals === false) return;
+  mapRef = raid.map;
   if (dt > 0.1) dt = 0.1;
   const p = raid.player, acts = raid.actors, cs = raid.clouds, th = raid.thrown;
   for (let k = 0; k < acts.length; k++) {
@@ -914,7 +949,7 @@ function buildSprites() {
     // big things first (shelf packing works best tallest-first)
     for (let k = 0; k < DK_COUNT; k++) spr.decal.push([]);
     for (let v = 0; v < DK_VARS[DK_POOL]; v++) spr.decal[DK_POOL].push(cell(96, 96, (c, w, h) => paintPool(c, w, h, R)));
-    spr.decal[DK_SCORCH].push(cell(96, 96, (c, w, h) => paintScorch(c, w, h, R)));
+    for (let v = 0; v < DK_VARS[DK_SCORCH]; v++) spr.decal[DK_SCORCH].push(cell(124, 124, (c, w, h) => paintScorch(c, w, h, R)));
     spr.ball = cell(128, 128, (c, w, h) => paintBall(c, w, h, R, false));
     spr.ballw = cell(128, 128, (c, w, h) => paintBall(c, w, h, R, true));
     for (let cls = 0; cls <= W_LAST; cls++) {
@@ -1122,11 +1157,16 @@ function paintScuff(g, w, h, R) {
 }
 function paintScorch(g, w, h, R) {
   const c = w / 2;
-  blob(g, c, c, c * 0.98, c * 0.98, 0, [0, 'rgba(4,6,6,0.82)', 0.45, 'rgba(6,8,8,0.55)', 1, 'rgba(6,8,8,0)']);
-  for (let k = 0; k < 7; k++) {
-    const a = R() * TAU, d = c * (0.35 + R() * 0.45), r = c * (0.12 + R() * 0.16);
-    blob(g, c + Math.cos(a) * d, c + Math.sin(a) * d, r, r, 0, [0, 'rgba(5,7,7,0.45)', 1, 'rgba(5,7,7,0)']);
+  // soot thrown outwards: soft body, rays of different length, crumbs at their ends
+  blob(g, c, c, c * 0.74, c * 0.74, 0, [0, 'rgba(4,5,5,0.86)', 0.4, 'rgba(6,7,7,0.62)', 1, 'rgba(8,8,8,0)']);
+  const n = 26;
+  for (let k = 0; k < n; k++) {
+    const a = (k + R() * 0.8) / n * TAU, l = c * (0.5 + R() * R() * 0.48), t = c * (0.035 + R() * 0.05);
+    blob(g, c + Math.cos(a) * l * 0.52, c + Math.sin(a) * l * 0.52, l * 0.52, t, a, [0, 'rgba(5,6,6,0.6)', 0.6, 'rgba(6,7,7,0.34)', 1, 'rgba(6,7,7,0)']);
+    if (R() < 0.6) { g.fillStyle = 'rgba(7,8,8,0.5)'; disc(g, c + Math.cos(a) * l * 1.02, c + Math.sin(a) * l * 1.02, 0.6 + R() * 1.2); }
   }
+  // the middle: burnt pale in places
+  for (let k = 0; k < 5; k++) { const a = R() * TAU, d = c * R() * 0.2, r = c * (0.04 + R() * 0.07); blob(g, c + Math.cos(a) * d, c + Math.sin(a) * d, r, r * 0.7, a, [0, 'rgba(120,112,98,0.3)', 1, 'rgba(120,112,98,0)']); }
 }
 function paintCrack(g, w, h, R) {
   const c = w / 2;
@@ -1706,7 +1746,7 @@ function reset() {
   lights.length = 0;
   trauma = 0; kickX = 0; kickY = 0; shakeT = 0; frameImpacts = 0;
   SHK.x = 0; SHK.y = 0; SHK.r = 0;
-  TR_D.fill(0);
+  TR_D.fill(0); mapRef = null;
 }
 
 const STATS = { particles: 0, air: 0, ground: 0, decals: 0, flashes: 0, tracers: 0, texts: 0, lights: 0, trauma: 0, quality: 'high', sprites: false, chunks: 0, liveDecals: 0 };
@@ -1807,6 +1847,10 @@ export const FX = {
   bounce,
   /** One crack of a decoy: (x, y). */
   pop,
+  /** Somebody burns or breathes gas: (x, y, kind). */
+  burn,
+  /** Work at a lock: (x, y, phase, way) of the event 'unlock'. */
+  pry,
   /** Once per frame with the raid: sparks and smoke of what burns, blood trails of the wounded. */
   world,
   /** Fading bright streak, tail (x0,y0) → head (x1,y1). Call once per bullet per frame with its previous and
