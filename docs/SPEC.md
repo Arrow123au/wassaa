@@ -586,8 +586,10 @@ the player knows: boxes his keys fit (numbered on the chart), the area of a rumo
 worked on here with the progress of this raid. A tap on the chart or the X closes it, a tap on the list does not.
 
 The state chips stay in one row (`fitChips()`, `CHIP_STEPS`). The card with the tips of the first raid takes the whole room
-between the buttons of both sides (`--tip-w`, `--tip-dx`); where the camera stops at the edge of the map and the player comes
-to stand under it, it turns see-through (`seeThrough()`, class `thru`). `tests/hudlayout.mjs` lays the HUD out in 257 ways
+between the buttons of both sides (`--tip-w`, `--tip-dx`), upright the widest place above the thumb buttons; its lines end only
+at the `|` marks of the texts (`TIP_PARTS`, `tipH()`), and below 300 px the number stands above the × (class `slim`). The ×
+puts one card away and the next comes in its own time, a tap on the rest of the card shows it at once. Where the camera stops
+at the edge of the map and the player comes to stand under it, it turns see-through (`seeThrough()`, class `thru`). `tests/hudlayout.mjs` lays the HUD out in 257 ways
 (sizes, both hands, control scales, full states) and finds overlaps, cut text and small targets: a new block has to be added
 to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
@@ -971,7 +973,8 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (seven screen sizes, notch inse
   `deployNotes` report is one line above 出撃する; it opens the sheet 「出撃の前に」 with a button for every point.
 - **隠れ家** (`js/ui/hideoutui.js`): a list of the five modules, one shown at a time. `open({ id })` takes the id of a module or a recipe.
 - **結果** (`js/ui/resultui.js`, `css/result.css`): `Result = { render, bind, home, leave, tick }`; screens.js only calls it.
-  `applyRaidResult` returns `covered` (gear was insured) and `gone` (ids of the equipped gear that was lost) for it.
+  `applyRaidResult` returns `covered` (gear was insured), `fee` (what that cost, shown under the title of the result) and `gone`
+  (ids of the equipped gear that was lost) for it.
 - **Panes**: besides `render`, `click` and `open(o)` a pane may have `visit()`, called whenever the hub is entered from outside.
 - **Links between tabs** (`ctx.goTab(id, o)`) leave a trail of at most six steps; 「‹ 取引」 in the header, or Esc, leads back. Choosing a tab
   by hand clears it.

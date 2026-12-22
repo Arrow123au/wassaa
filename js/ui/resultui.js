@@ -143,7 +143,7 @@ function render(root, arg) {
       '</section>';
   }
 
-  const sub = [r.mapName || mapById(r.map).name, fmtTime(r.time || 0), r.cond || ''].filter(Boolean);
+  const sub = [r.mapName || mapById(r.map).name, fmtTime(r.time || 0), r.cond || '', ap.fee > 0 ? '保険料 ' + fmt(ap.fee) + ' CR' : ''].filter(Boolean);
   root.innerHTML = '<div class="rs rs-' + kind + (tide ? ' rs-tide' : '') + '">' +
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +

@@ -43,13 +43,14 @@ const BAND_ROW = 26;                            // first toast row under the col
 const HIT_LIFE = [0.3, 0.34, 0.62];              // hit, armor, kill
 const SLOW_STEP = 0.25;                         // s between low-rate refreshes (extract info, carried counts)
 const INTRO_TIME = 4.2;
-const TIP_TIME = 7;
+const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
+const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
-// | = here a line may end: they are the first words a new player reads
+// | = here a line may end, and nowhere else: they are the first words a new player reads
 const tipSticks = (left) => (left ? '右スティックで移動、|左で照準。' : '左スティックで移動、|右で照準。') + '|外側のリングまで|倒すと射撃。';
 const TIPS_TOUCH = [   // after the sticks
   '箱や遺体に|近づくと|ボタンが出る。|押すと|中身が少しずつ|見えてくる。',
@@ -63,7 +64,8 @@ const TIPS_DESK = [
   '傷を負ったら H。|いま要る手当てを|選んで使う。',
 ];
 
-const TIP_CHARS = Math.max(...[tipSticks(false), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.replace(/\|/g, '').length));
+/** px every phrase of every tip needs (13 px text; a letter or a digit rather less). */
+const TIP_PARTS = [tipSticks(false), tipSticks(true), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.split('|').map((s) => s.length * 13));
 
 // precomputed style strings (no per-frame string building)
 const SX = new Array(201);
@@ -215,6 +217,7 @@ const B_SPRINT = { tone: '', label: null };
 // intro / tips
 let introOn = false, introT = 0;
 let tips = null, tipIdx = -1, tipT = 0, tipWait = 0;
+let tipOff = false;      // its × put the card away; the next one comes when its time is over
 
 // toasts / feed
 const toasts = [];  // { el, t, life, msg }
@@ -344,7 +347,7 @@ function build() {
     if (cur.signal?.tracking) trackSignal(false);
     else cycleGuide();
   });
-  tap(E.tip, (ev, on) => { if (on?.closest?.('.tp-x')) endTips(); else nextTip(); });
+  tap(E.tip, (ev, on) => { if (on?.closest?.('.tp-x')) dropTip(); else nextTip(); });
   const toggleSignal = () => {
     if (!mapOn || !signalTarget(cur?.signal)) return;
     trackSignal(!cur.signal.tracking);
@@ -461,13 +464,13 @@ function syncLayout(force) {
     if (feedBand) { set('--fd-t', top); set('--fd-r', w - bandR); set('--fd-w', bandR - bandL); }
     colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 180, 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
-    // have five lines and hide the player on a small phone); its band is as high as its lines, and these depend on the width
+    // have five lines and hide the player on a small phone); the lowest band that holds the lines it has at that width
     // (the throw button counts only while it is there: the first raid starts without anything to throw)
-    tipW = 400;
-    for (let k = 0; k < 4; k++) {
-      const [l, r] = gap(about, colTop, colTop + tipH(tipW), 8);
+    for (let n = 2; n < 9; n++) {
+      const bh = n * TIP_LINE + 12, [l, r] = gap(about, colTop, colTop + bh, 8);
       tipW = clamp(r - l, 200, 400);
       tipDx = clamp(w / 2, l + tipW / 2, Math.max(l + tipW / 2, r - tipW / 2)) - w / 2;
+      if (tipH(tipW) <= bh) break;
     }
     // intro card: under the timer strip (A) or, if it does not fit there, from the top with the strip hidden (B)
     A.t = colTop; A.h = wpTop - 10 - colTop;
@@ -512,13 +515,13 @@ function syncLayout(force) {
   set('--ex-x', Math.max(exL + exR, exX));
   set('--lk-x', Math.max(exL + 30, exX));
   set('--msg-x', clamp(w / 2, exL + 58, Math.max(exL + 58, exRt - 58)));
-  // upright the column stands beside the thumb buttons where there is no room above them: the widest place with room for two messages
+  // upright the column stands beside the thumb buttons where there is no room above them: the widest place with room for two
+  // messages, or for the tip card while one is up (0: what the card needs at that width)
   LZ.place = !portrait ? null : (t) => {
     let best = null;
-    for (const room of [96, 52]) for (const c of best ? [] : about) {
-      const y1 = c.y - c.r - 8;
-      if (y1 - t < room) continue;
-      const [l, r] = gap(about, t, y1, 8), wd = Math.min(380, r - l);
+    for (const room of tipUp() ? [0, 96, 52] : [96, 52]) for (const c of best ? [] : about) {
+      const y1 = c.y - c.r - 8, [l, r] = gap(about, t, y1, 8), wd = Math.min(380, r - l);
+      if (y1 - t < (room || tipH(wd))) continue;
       if (!best || wd > best.w || (wd === best.w && y1 > best.max)) best = { w: wd, dx: clamp(w / 2, l + wd / 2, r - wd / 2) - w / 2, max: y1 };
     }
     return best || { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
@@ -562,28 +565,37 @@ function syncLayout(force) {
   if (mapOn) mapCompose = true;
 }
 
+/** Is a tip card up (or aside for a message, for a moment)? */
+const tipUp = () => !!tips && tipIdx >= 0 && !tipOff;
 /** Rows the camera keeps the player in: below the tip card while one is up (landscape), else below the timer strip. */
 function tipBand() {
-  const up = tips && tipIdx >= 0 && !tipYield && !portrait;
-  try { Render.setSafeBand(up ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
+  try { Render.setSafeBand(tipUp() && !tipYield && !portrait ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
 }
-/** The words of the card. A narrow one (the smallest phones) cannot afford to end its lines early. */
-const tipHTML = () => { const t = tips[tipIdx], s = typeof t === 'function' ? t() : t; return LZ.tipW < 300 ? textHTML(s.replace(/\|/g, '')) : phrase(s); };
+/** The words of the card. */
+const tipHTML = () => { const t = tips[tipIdx]; return phrase(typeof t === 'function' ? t() : t); };
 
-/** Estimated height of the tip card at width w (longest tip, 13 px text, 102 px of chrome per line). */
+/** Height of the tip card at width w: the tip with the most lines, what stands beside the text taken off. */
 function tipH(w) {
-  return Math.max(48, Math.ceil(TIP_CHARS * 13 / Math.max(60, w - 102)) * 18.85 + 12);
+  const room = w - (w < TIP_SLIM ? 60 : 102);
+  let most = 1;
+  for (const parts of TIP_PARTS) {
+    let n = 1, x = 0;
+    for (const p of parts) { if (x && x + p > room) { n++; x = 0; } x += p; }
+    most = Math.max(most, n);
+  }
+  return Math.max(48, most * TIP_LINE + 12);
 }
 
-/** Column top (+ the portrait shift while the countdown / centre message holds the head), then refit. */
-function applyColTop() {
+/** Column top (+ the portrait shift while the countdown / centre message holds the head), then refit. anew: upright, a tip card came or went. */
+function applyColTop(anew = false) {
   const t = LZ.colTop + (portrait && (exOn || msgOn || lkOn) ? LZ.colShift : 0);
-  const at = LZ.place && t !== LZ.colTopCur ? LZ.place(t) : null;
+  const at = LZ.place && (anew || t !== LZ.colTopCur) ? LZ.place(t) : null;
   if (at) {
-    LZ.colMax = at.max; LZ.colDx = at.dx;
+    LZ.colMax = at.max; LZ.colDx = at.dx; LZ.colW = at.w;
     root.style.setProperty('--col-w', Math.round(at.w) + 'px'); root.style.setProperty('--col-dx', Math.round(at.dx) + 'px');
   } else if (!LZ.place && LZ.colDx) { LZ.colDx = 0; root.style.setProperty('--col-dx', '0px'); }
   if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
+  E.tip.classList.toggle('slim', (LZ.place ? Math.min(LZ.tipW, LZ.colW) : LZ.tipW) < TIP_SLIM);
   fitColumn();
 }
 
@@ -1336,7 +1348,7 @@ function endIntro(now) {
 
 function nextTip() {
   if (!tips) return;
-  tipIdx++;
+  tipIdx++; tipOff = false;
   if (tipIdx >= tips.length) { endTips(); return; }
   setText(E.tipN, (tipIdx + 1) + '/' + tips.length);
   E.tipT.innerHTML = tipHTML();
@@ -1345,16 +1357,26 @@ function nextTip() {
   void E.tip.offsetWidth; // restart the entry animation (once per tip)
   E.tip.classList.add('in');
   tipT = 0;
-  if (!tipIdx) tipBand();
-  fitColumn();
+  tipBand();
+  applyColTop(true);
+}
+
+/** The × puts this card away, not the ones after it: the next one still comes, in its own time. */
+function dropTip() {
+  if (!tips) return;
+  if (tipIdx >= tips.length - 1) { endTips(); return; }
+  tipOff = true; tipT = Math.min(tipT, TIP_TIME - TIP_REST);
+  show(E.tip, false);
+  tipBand();
+  applyColTop(true);
 }
 
 function endTips() {
   const was = !!tips;
-  tips = null; tipIdx = -1; tipWait = 0; tipYield = false;
+  tips = null; tipIdx = -1; tipWait = 0; tipYield = tipOff = false;
   if (was) tipBand();
   if (E.tip) show(E.tip, false);
-  if (was && E.col) fitColumn();
+  if (was && E.col) applyColTop(true);
 }
 
 function overlayOpen(raid) {
@@ -1370,7 +1392,7 @@ function tickIntroTips(raid, dt) {
   if (tipYield) return;
   if (tipIdx < 0) { tipWait -= dt; if (tipWait <= 0) nextTip(); return; }
   tipT += dt;
-  if (tipT >= TIP_TIME) nextTip(); else seeThrough(raid);
+  if (tipT >= TIP_TIME) nextTip(); else if (!tipOff) seeThrough(raid);
 }
 
 /** At the edge of the map, and on the smallest phones while he walks, the runner is drawn under the tip card: it lets him through. */
@@ -2507,7 +2529,7 @@ export const HUD = {
   },
 
   /** @returns {boolean} whether the tip card of the first raid is up or still has something to say */
-  tipsOpen() { return !!tips; },
+  tipsOpen() { return !!tips && !tipOff; },
 
   /** @returns {boolean} whether the map overlay is open */
   mapOpen() { return mapOn; },

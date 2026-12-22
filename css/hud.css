@@ -317,7 +317,7 @@
 .hud-col > .hud-feed .ln { border-right: 0; border-left: 3px solid var(--mist); }
 .hud-col > .hud-feed .ln.good { border-left-color: var(--red); }
 
-/* first-raid tips: one card at a time, tap = next, x = close all */
+/* first-raid tips: one card at a time, tap = next, x = put this one away (the next comes a little later) */
 .hud-tip {
   position: relative;
   left: var(--tip-dx, 0px);
@@ -351,6 +351,11 @@
   cursor: pointer;
 }
 .tp-x .hi { width: 18px; height: 18px; stroke-width: 2.4; }
+/* on a small phone the number stands above the x and the text gets the room: 15 characters a line at 256 px */
+.hud-tip.slim { gap: 4px; padding: 6px 0 6px 10px; }
+.slim > .tp-n { position: absolute; top: 9px; right: 0; width: 44px; font-size: 13px; text-align: center; }
+.slim > .tp-x { align-self: flex-end; place-items: end center; margin: -4px 0 -8px; padding-bottom: 11px; }
+.slim > .tp-x .hi { width: 16px; height: 16px; }
 
 /* ------------------------------------------------------------------ edge marker of a burning supply flare */
 .hud-flare {

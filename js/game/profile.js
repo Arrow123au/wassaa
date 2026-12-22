@@ -608,11 +608,11 @@ function partsOnGuns(lo) {
 /**
  * Apply a finished raid's result to the profile (the raid mutated p.loadout in place).
  * opts.rng: injectable rng for the drift net; opts.net === false skips the net.
- * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added], recording }.
+ * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
 export function applyRaidResult(p, result, opts = {}) {
   const done = [];
-  const { backup, picked, ins } = p.inRaid || {};
+  const { backup, picked, ins, fee = 0 } = p.inRaid || {};
   p.inRaid = null;
   const guns = result.guns || partsOnGuns(p.loadout);     // before the loadout is emptied
   let shielded = false;
@@ -681,7 +681,7 @@ export function applyRaidResult(p, result, opts = {}) {
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), gone };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), fee, gone };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

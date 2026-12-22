@@ -106,6 +106,26 @@ test('a helmet that leaves no room closes the slot for 補助装備; the slot op
   assert.ok(said.some((t) => t.includes('補助装備を使えない')), 'putting it on says what it switches off');
 });
 
+test('what goes from the stash into the bags lands in the safe pouch only for want of room, and the player is told', () => {
+  const { p, s } = hub(), lo = p.loadout, small = by('ammo')[0].id;
+  for (const k of ['rig', 'backpack']) lo[k] = null;
+  lo.pockets.items = []; lo.pouch.items = []; p.stash.items = [];
+  const put = (n) => { const it = newItem(small, { n }); autoPlace(p.stash, it); return it; }, where = (it) => (lo.pouch.items.some((e) => e.it === it) ? 'pouch' : lo.pockets.items.some((e) => e.it === it) ? 'pockets' : 'stash');
+  const go = (it) => { said.length = 0; return s.pack(it, s.locate(it)); };
+  autoPlace(lo.pouch, newItem(small, { n: 1 }));
+  const a = put(1);
+  assert.deepEqual([go(a), where(a), said.length], ['all', 'pockets', 0], 'not onto the stack in the pouch while there is room elsewhere');
+  while (autoPlace(lo.pockets, newItem('v_watch'))) { /* until they are full */ }
+  a.n = def(a).stack - 1;
+  const b = put(def(a).stack - 1);
+  assert.deepEqual([go(b), a.n, said.length, said[0]], ['all', def(a).stack, 1, '残りはセーフポーチに入れた']);
+  lo.pouch.items = [];
+  const c = put(2);
+  assert.deepEqual([go(c), where(c), said.length, said[0]], ['all', 'pouch', 1, '空きがなく、セーフポーチに入れた']);
+  const gun = newItem(by('weapon', (d) => d.slot === 'primary')[0].id); autoPlace(p.stash, gun);
+  assert.deepEqual([go(gun), where(gun), said.length], ['', 'stash', 0], 'what the pouch refuses stays where it is');
+});
+
 test('dropped on a gun: fitting rounds load it, fitting parts go to the workbench, the rest does nothing', () => {
   const { p, s } = hub(), g = newItem('ar_kestrel'); g.ld = { a: null, n: 0 };
   p.loadout.primary = g; p.loadout.secondary = null;

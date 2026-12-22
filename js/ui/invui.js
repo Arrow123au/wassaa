@@ -396,6 +396,14 @@ class Session {
     return (it.n || 1) < before ? 'part' : '';
   }
 
+  /** From the stash into what is worn. The safe pouch takes only what found no room elsewhere, and the player is told. Returns as storeIn(). */
+  pack(it, loc) {
+    const r = this.storeIn(it, loc, this.carriedGrids(false)), pouch = this.inv && this.inv.pouch;
+    const p = r !== 'all' && gridOk(pouch) ? this.storeIn(it, loc, [pouch]) : '';
+    if (p === 'all') this.msg((r ? '残りは' : '空きがなく、') + 'セーフポーチに入れた', 'info');
+    return p || r;
+  }
+
   /** Store a brand-new item instance (unloaded rounds, split part). Returns units that did not fit. */
   storeNew(it, grids) {
     if (this.mergeInto(it, grids) <= 0) return 0;
@@ -582,7 +590,7 @@ class Session {
       if (owner === 'stash') {
         const slot = isGear(def(it)) ? this.emptySlotFor(it) : '';
         if (slot && this.equipTo(it, loc, slot)) res = 'all';
-        else res = this.storeIn(it, loc, this.carriedGrids(true));
+        else res = this.pack(it, loc);
         if (!res) fail = '装備欄に空きがない';
       } else {
         res = this.storeIn(it, loc, [this.stash]);
@@ -1874,7 +1882,7 @@ class Session {
       case 'use': this.use(it); break;
       case 'equip': this.equipAction(it); break;
       case 'bags': {
-        const loc = this.locate(it), r = loc && this.storeIn(it, loc, this.carriedGrids(true));
+        const loc = this.locate(it), r = loc && this.pack(it, loc);
         if (r) { this.moveSound(it); if (r === 'part') this.msg('一部だけ移した', 'warn'); this.closeCard(); this.changed(); } else { App.sfx('ui_error'); this.msg(it.g && it.g.items.length ? FULL_BAG : '手持ちに空きがない', 'warn'); }
         break;
       }

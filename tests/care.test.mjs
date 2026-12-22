@@ -185,6 +185,7 @@ test('insurance: paid at the start, part of what is lost comes back a round late
     assert.equal(q.credits, 1e5 - cost);
     assert.deepEqual(q.inRaid.ins, uids);
     const res = applyRaidResult(q, { state: 'dead', xp: 0, kills: {}, time: 400, seed }, { net: false });
+    assert.equal(res.fee, cost, 'the result names the fee');
     sent += uids.length; back += res.insured.length;
     if (!res.insured.length) continue;
     assert.deepEqual([returnsReady(q).items.length, returnsReady(q).waiting], [0, res.insured.length], 'not at once');
@@ -201,6 +202,8 @@ test('insurance: paid at the start, part of what is lost comes back a round late
   }
   const share = back / sent;
   assert.ok(share > 0.6 && share < 0.85, 'comes back: ' + share);
+  p.flags.ins = false; beginRaid(p);
+  assert.equal(applyRaidResult(p, { state: 'extracted', xp: 0, kills: {}, time: 400, seed: 1 }, { net: false }).fee, 0, 'no insurance, no fee');
   assert.equal(RETURN_CHANCE.at(-1), 0, 'a 幻 item never');
 });
 
