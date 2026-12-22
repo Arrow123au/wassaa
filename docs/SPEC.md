@@ -460,20 +460,35 @@ the aspect grows (full at 1.3:1, never below zoom 0.52 from that widening), clam
 keeps the player inside the HUD band (`Render.setSafeBand(top, bottom)`, set by the HUD layout: top band + 24 px ..
 weapon card − 24 px); the horizontal lead is unchanged. For 0.9 s after a touch shot the camera leads along `p.aim`.
 Shake from `FX.getShake()`.
-Fog of war: visibility polygon (vis.js, origin = player, radius = `raid.cond.visRange`) cut out of a darkness
+Fog of war: visibility polygon (vis.js, origin = player, radius = `raid.view.R`: the weather, the scope and what he wears on his head) cut out of a darkness
 buffer at ½ resolution (¼ on 'low'); outside the polygon the world is dark slate with the static map faintly
 visible (memory); inside the polygon but outside the 115° view cone it is dimmed. Actors are drawn only if
 `a.seenByPlayer` (or the player); corpses/containers/ground piles only inside the polygon (containers also as faint
 outlines once seen). Draw order: static ground layer → FX.drawGround → extracts/switches → piles → containers →
 corpses → bullets (short bright streaks from (px,py) to (x,y)) → actors → the shipyard's crane girders → FX.drawAir → darkness/fog layer (with
 `FX.lights` punched in additively, drifting fog wisps) → screen-space overlays (aim line/laser to max 160px,
-interaction highlight, AI alert marks '?'/'!' above seen enemies from `a.brain.state`/`a.alert`).
+interaction highlight, AI alert marks '?'/'!' above seen enemies from `a.brain.state`/`a.alert`; a green cross or an amber
+bomb with a ring instead while they treat themselves (`a.heal`) or are about to throw (`a.toss`)).
 The static layer runs 14 tiles past the map border and dissolves there into a fog bank (§14.2).
 Performance: DPR by quality (low 1, med ≤1.5, high ≤2). A frame-pacing watchdog steps high → med → low → 'min'
 (low at 0.75 CSS px) after two 2.5 s windows with > 25% missed-vsync frames, never back up by itself; the user's setting
 is the upper bound. `Render.quality()` returns the effective level; a step emits `render_quality` { q, auto, slow } (HUD
 re-sizes its cue canvas, main toasts once). The fog is its own `canvas.fog-cv` scaled by the browser. No
 shadowBlur / ctx.filter / per-frame allocations; integer coordinates for blits.
+
+**What render.js draws with** (0.8; each file explains itself in its first lines):
+
+| File | Draws |
+|---|---|
+| `folk.js` | people, armour, packs, goggles and the gun in their hands with its parts, all from `a.weapons/armor/helmet/aux/inv`; `muzzleOf(a)` (end of the barrel), `laserOf(a)`; the dead; a gun lying about |
+| `thrown.js` | `raid.thrown`, the preview while the player aims a throw (`p.throwAt`), burning ground, flames, flares |
+| `haze.js` | what hangs in the air, in the fog buffer: smoke and gas (`raid.clouds`), the beam of a lamp, people seen by their warmth, the white-out (`raid.blind`) |
+| `soft.js` | helpers for soft pictures and noise; `calm()`: the player wants less motion |
+| `sprites.js`, `fx.js`, `refinery.js`, `shipyard.js`, `signal.js` | ground and walls, containers and their locks, sparks and flashes, the equipment of two maps, the radio |
+
+Pictures of people are cached per look and put together per frame; clouds repaint a picture of their own every 8 frames.
+Nothing is drawn of an enemy out of sight, his laser included. To look at everything at once: `tools/arttest.html?view=gear&page=guns|wear|acts|things`,
+`tools/fxtest.html?gallery=2`.
 
 ### js/raid/ai.js (ai agent) — replaces the current stub
 `aiInit(raid, a, info)` (info: `{ role:'patrol'|'guard'|'boss'|'rival'|'reinforce', zone, spawn, leader }`) and
