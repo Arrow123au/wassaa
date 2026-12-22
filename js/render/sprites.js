@@ -1649,7 +1649,7 @@ function rareGlow(g, t, sd, k) {
   if (!_rare) {
     if (typeof document === 'undefined') return;
     const beam = (dx, dy) => Math.max(0, 1 - Math.abs(dx)) ** 2 * Math.exp(-((dy * 26) ** 2));
-    _rare = [alphaSprite(96, (r) => Math.max(0, 1 - r) ** 2 * 0.85, 201, 179, 234), alphaSprite(128, (r, dx, dy) => beam(dx, dy) + beam(dy, dx), 236, 226, 255)];
+    _rare = [alphaSprite(96, (r) => Math.max(0, 1 - r) ** 2 * 0.85, 201, 179, 234), alphaSprite(128, (r, dx, dy) => beam(dx, dy) + beam(dy, dx), 218, 200, 252)];
   }
   const still = calm(), u = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 1.7 + (sd & 15)), a0 = g.globalAlpha;
   g.globalCompositeOperation = 'lighter';

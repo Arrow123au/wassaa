@@ -98,6 +98,7 @@ const QUAL = {
 };
 const LADDER = [QUAL.min, QUAL.low, QUAL.med, QUAL.high];
 
+const CARE = '#8fd9b8', DANGER = '#ffa03c';
 const BONE = '#e8e4d8', MIST = '#9fb3ab', RED = '#ff4d3a', INK = '#0a100f', VOID = '#18221f', BASE_FLOOR = '#141c1a';
 const BANK = '#25312e', BANK_RGB = 'rgba(37,49,46,';   // the fog bank round the map
 const TIDE_VEIL = '#c4cfc9';
@@ -313,7 +314,7 @@ function glowFor(col) {
     r = px[0]; g = px[1]; b = px[2];
   } catch (e) { /* default colour */ }
   s = alphaSprite(96, glowAlpha, r, g, b);
-  if (glowCache.size < 16) glowCache.set(key, s);
+  if (glowCache.size < 24) glowCache.set(key, s);
   return s;
 }
 
@@ -1263,7 +1264,7 @@ function drawLaser(map, p, st) {
   if (len < 3) return;
   const g = ctx;
   const firing = !!st.fire;
-  let base = stickAim ? 0.82 : 0.4;
+  let base = (stickAim ? 0.82 : 0.4) * (p.laser ? 0.45 : 1);     // a real laser is the better line
   if ((typeof p.busy === 'function' && p.busy()) || p.sprinting) base *= 0.35;
   const col = firing ? RED : BONE;
   const lw = 1.5 / zoom;
@@ -1284,6 +1285,41 @@ function drawLaser(map, p, st) {
   }
   g.lineCap = 'butt';
   g.globalAlpha = 1;
+}
+
+/**
+ * Lasers on the guns, the runner's and those of everybody in sight: a thin line from the barrel to what stops a bullet, with a
+ * dot there. It runs into the line of fire, so it also tells an enemy's aim: the one that ends on you is thicker.
+ */
+function drawLasers(raid, map, p) {
+  const g = ctx, acts = raid.actors || EMPTY, L = Math.max(sR, sR2);
+  let on = false;
+  for (let k = -1; k < acts.length; k++) {
+    const a = k < 0 ? p : acts[k];
+    if (!a || !a.laser || a.dead || (k >= 0 && (a === p || !a.seenByPlayer || a.warm)) || a.sprinting || a.busy() || !inView(a.x, a.y, 40)) continue;
+    const col = laserOf(a), m = col ? muzzleOf(a) : null;
+    if (!m) continue;
+    const mx = m.x, my = m.y, c = Math.cos(a.aim), s = Math.sin(a.aim), h = map.rayBullet(a.x, a.y, a.x + c * L, a.y + s * L, a.x, a.y);
+    let len = h && h.hit ? h.t * L : L, end = !!(h && h.hit), onYou = false;
+    for (let i = k < 0 ? 0 : -1; i < acts.length; i++) {          // people stop it as well
+      const o = i < 0 ? p : acts[i];
+      if (!o || o === a || o.dead || (o !== p && !o.seenByPlayer)) continue;
+      const dx = o.x - a.x, dy = o.y - a.y, u = dx * c + dy * s, r = (o.r || 12) - 1, v = dx * s - dy * c;
+      if (u > 8 && u < len && v < r && v > -r) { len = u - Math.sqrt(r * r - v * v); end = true; onYou = o === p; }
+    }
+    const x1 = a.x + c * len, y1 = a.y + s * len;
+    if ((x1 - mx) * c + (y1 - my) * s < 4) continue;
+    if (!on) { on = true; g.globalCompositeOperation = 'lighter'; g.lineCap = 'butt'; }
+    g.strokeStyle = col;
+    g.beginPath(); g.moveTo(mx, my); g.lineTo(x1, y1);
+    g.globalAlpha = 0.13; g.lineWidth = (onYou ? 5 : 3.6) / zoom; g.stroke();
+    g.globalAlpha = onYou ? 0.72 : 0.46; g.lineWidth = (onYou ? 1.5 : 1.05) / zoom; g.stroke();
+    if (!end) continue;
+    const gl = glowFor(col), r = 9 / zoom;
+    g.globalAlpha = 0.6; g.drawImage(gl, x1 - r, y1 - r, r * 2, r * 2);
+    g.globalAlpha = 0.95; g.fillStyle = col; g.beginPath(); g.arc(x1, y1, 1.7 / zoom, 0, TAU); g.fill();
+  }
+  if (on) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
 }
 
 /** Looking through a scope: hairlines along the wedge and range marks every 5 m, so that the longer sight reads as glass. */
@@ -1311,6 +1347,19 @@ function drawScope(p) {
   g.setTransform(S, 0, 0, S, ox, oy);
 }
 
+/** Over somebody who treats himself (cross, ring filling up) or is about to throw (a bomb in the warning colour). */
+function drawDoing(g, a, m, sx, sy, t) {
+  const w = m === 4 ? a.toss : a.heal, k = clamp((w.t || 0) / (w.total || 1), 0, 1), col = m === 4 ? DANGER : CARE;
+  const r = m === 4 ? 11.5 + (calm() ? 0 : Math.sin(t * 18) * 1.2) : 10.5;
+  g.globalAlpha = 0.84; g.fillStyle = INK; g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill();
+  g.lineWidth = 2; g.strokeStyle = col; g.globalAlpha = 0.3; g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
+  g.globalAlpha = 1; g.beginPath(); g.arc(sx, sy, r, -HALF_PI, -HALF_PI + TAU * Math.max(0.04, k)); g.stroke();
+  g.fillStyle = col;
+  if (m === 3) { g.fillRect(sx - 5, sy - 1.6, 10, 3.2); g.fillRect(sx - 1.6, sy - 5, 3.2, 10); return; }
+  g.beginPath(); g.arc(sx - 0.8, sy + 1.2, 4.2, 0, TAU); g.fill();
+  g.lineWidth = 1.6; g.beginPath(); g.moveTo(sx + 1.8, sy - 2.2); g.quadraticCurveTo(sx + 3, sy - 5.4, sx + 5.6, sy - 4.6); g.stroke();
+}
+
 function drawMarks(raid, t) {
   const g = ctx, acts = raid.actors || EMPTY;
   let ready = false;
@@ -1321,11 +1370,13 @@ function drawMarks(raid, t) {
     const al = typeof a.alert === 'number' && a.alert > 0 ? (a.alert > 1 ? 1 : a.alert) : 0;
     let m = bs === 'combat' ? 2 : (bs === 'suspicious' || bs === 'investigate' || bs === 'search') ? 1 : 0;
     if (!m && al > 0.12) m = 1;
+    if (a.toss) m = 4; else if (a.heal && a.seenByPlayer) m = 3;            // he throws; he is busy with himself
     const slot = (a.id | 0) & 255;
     if (markS[slot] !== m) { markS[slot] = m; markT[slot] = t; }
     if (!m || !a.seenByPlayer) continue;
     const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr - (a.r || 12) * zoom - 17;
     if (sx < -24 || sx > cssW + 24 || sy < -24 || sy > cssH + 24) continue;
+    if (m > 2) { drawDoing(g, a, m, sx, sy, t); continue; }
     if (!ready) { g.font = MARK_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; ready = true; }
     const age = t - markT[slot];
     const pop = age >= 0 && age < 0.24 ? 1 + 0.55 * (1 - age / 0.24) : 1;
@@ -1408,6 +1459,7 @@ function drawOverlays(raid, map, p, t) {
   if (playing && raid.interactTarget) drawInteract(raid.interactTarget, t);
   if (playing) drawScope(p);
   if (playing && p.throwAt) TH.drawThrowAim(g, p.throwAt, p, t, zoom);
+  drawLasers(raid, map, p);
   if (playing && st && !p.throwAt) drawLaser(map, p, st);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawMarks(raid, t);

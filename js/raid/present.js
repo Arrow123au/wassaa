@@ -5,6 +5,7 @@ import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { Audio, healSoundOf, itemSoundOf, soundSetOf } from '../core/audio.js';
 import { FX } from '../render/fx.js';
+import { muzzleOf } from '../render/folk.js';
 import { Input } from '../core/input.js';
 import { HUD } from '../ui/hud.js';
 import { def } from '../game/itemutil.js';
@@ -56,7 +57,7 @@ export function initPresent() {
 
   on('shot', (e) => {
     const a = e.a;
-    fx(() => { FX.muzzle(e.x, e.y, e.ang, e.wclass, e.sup ? 2 : e.flash ? 1 : 0); FX.casing(a.x, a.y, e.ang, e.wclass); });
+    fx(() => { const m = (e.x !== a.x || e.y !== a.y) && muzzleOf(a) || e; FX.muzzle(m.x, m.y, e.ang, e.wclass, e.sup ? 2 : e.flash ? 1 : 0); FX.casing(a.x, a.y, e.ang, e.wclass); });
     if (isPlayer(a)) {
       fx(() => FX.shake(Math.min(0.3, 0.05 + (e.kick || 0.2) * 0.35), e.ang + Math.PI));
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }

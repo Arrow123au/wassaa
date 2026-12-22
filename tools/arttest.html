@@ -209,7 +209,7 @@ if (gear) {
   } else if (page === 'acts') {
     const w = [it('ar_kestrel')], ai = { faction: 'warden', kind: 'ai', armorTier: 3, helmetTier: 3, packSize: 1, weapons: w };
     const use = (id) => ({ heal: { t: 1, total: 3, it: it(id) } });
-    for (const id of ['medkit', 'bandage', 'syringe', one((d) => d.icon === 'md_pill').id, one((d) => d.icon === 'fd_pet').id, one((d) => d.icon === 'fd_oni').id]) man(id, { ...ai, ...use(id) });
+    for (const id of ['medkit', 'bandage', one((d) => d.icon === 'md_inj').id, one((d) => d.icon === 'md_pill').id, one((d) => d.icon === 'fd_pet').id, one((d) => d.icon === 'fd_oni').id]) man(id, { ...ai, ...use(id) });
     for (const q of [0.05, 0.5, 0.8, 0.98]) man('throw ' + q, { ...ai, toss: { t: q, total: 1, it: it(one((d) => d.type === 'throw').id), x: 0, y: 0 } });
     for (const [l, o] of [['walk', {}], ['limp L', { fit: { legs: 1 }, body: { frac: { legL: 1 } } }], ['limp R', { fit: { legs: 1 }, body: { frac: { legR: 1 } } }], ['sneak', { sneaking: true }], ['sprint', { sprinting: true }]]) man(l, { weapons: w, moving: true, vx: 90, vy: 0, armorTier: 3, helmetTier: 2, packSize: 1, ...o });
     man('bleeds', { ...ai, bleed: 1 }); man('bleeds more', { ...ai, bleed: 3 }); man('dazzled', { ...ai, blindT: 2 }); man('reload', { ...ai, reload: { t: 0.9, total: 2 } }); man('hit', { ...ai, hurtT: 0.05 });

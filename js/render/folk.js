@@ -581,10 +581,10 @@ function howOf(it) {
 function remedy(g, how, t) {
   switch (how) {
     case ROLL: fillCirc(g, 9.6, 0, 3.1, OUT); fillCirc(g, 9.6, 0, 2.4, '#e2dccb'); fillCirc(g, 9.6, 0, 0.8, '#8f8a7c'); g.strokeStyle = '#e2dccb'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(9.6, 2.2); g.lineTo(5, 4 + Math.sin(t * 8)); g.stroke(); break;
-    case JAB: g.fillStyle = OUT; g.fillRect(4.6, -5.4, 7.4, 2.8); g.fillStyle = '#cfd8d2'; g.fillRect(5.2, -4.8, 5, 1.6); g.fillStyle = '#e0a24a'; g.fillRect(7, -4.8, 2.2, 1.6); break;
-    case PILL: fillCirc(g, 8.6, 1, 1.7, OUT); fillCirc(g, 8.6, 1, 1.1, '#e4e0d2'); break;
-    case DRINK: g.fillStyle = OUT; g.fillRect(6.6, -1.9, 7, 3.8); g.fillStyle = '#6fa3a6'; g.fillRect(7.2, -1.3, 5, 2.6); g.fillStyle = '#d6d1c2'; g.fillRect(12.2, -0.8, 1, 1.6); break;
-    case EAT: g.fillStyle = OUT; g.fillRect(6.8, -2.1, 5.2, 4.2); g.fillStyle = '#b98f56'; g.fillRect(7.4, -1.5, 4, 3); break;
+    case JAB: g.fillStyle = OUT; g.fillRect(5.6, -7.4, 8.6, 3.2); g.fillStyle = '#cfd8d2'; g.fillRect(6.2, -6.8, 6.6, 2); g.fillStyle = '#e0a24a'; g.fillRect(8, -6.8, 2.6, 2); break;
+    case PILL: fillCirc(g, 12.8, 0.4, 2, OUT); fillCirc(g, 12.8, 0.4, 1.4, '#e4e0d2'); break;
+    case DRINK: g.fillStyle = OUT; g.fillRect(10.4, -2.2, 8.2, 4.4); g.fillStyle = '#6fa3a6'; g.fillRect(12, -1.6, 6, 3.2); g.fillStyle = '#d6d1c2'; g.fillRect(11, -0.9, 1, 1.8); break;
+    case EAT: g.fillStyle = OUT; g.fillRect(10.6, -2.4, 5.8, 4.8); g.fillStyle = '#c79c60'; g.fillRect(11.2, -1.8, 4.6, 3.6); break;
     default: medPack(g, 9.8, 0);
   }
 }
@@ -628,7 +628,7 @@ function actorBody(g, a, x, y, t) {
   g.strokeStyle = RIM; g.lineWidth = 1.1; g.beginPath(); g.ellipse(-0.6, 0, 6.8, 10.4, 0, lightW - face - 0.75, lightW - face + 0.75); g.stroke();
   if (a.bleed > 0) {                                                            // the wound shows through the clothes
     const u = (sd >>> 5) & 1 ? 1 : -1;
-    g.fillStyle = 'rgba(122,20,16,0.8)'; g.beginPath(); g.ellipse(1.5, u * 6.2, 2.6, 1.9 + Math.min(1.4, a.bleed * 0.4), 0.5, 0, TAU); g.ellipse(-1.2, u * 7.6, 1.3, 1.1, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(152,30,22,0.85)'; g.beginPath(); g.ellipse(-3.4, u * 7.4, 2.6, 1.9 + Math.min(1.4, a.bleed * 0.4), 0.5, 0, TAU); g.ellipse(-0.4, u * 9, 1.3, 1.1, 0, 0, TAU); g.fill();
   }
   g.rotate(-face);
   // weapon + arms in the aim frame
@@ -661,7 +661,7 @@ function actorBody(g, a, x, y, t) {
     const how = howOf(a.heal.it), u = calm() ? 0 : Math.sin(t * 7);
     const near = how >= PILL ? -2.6 + u * 0.8 : 0;                               // to the mouth, or at work on the wound
     if (how === JAB) { lhx = 4; lhy = -7; rhx = 9.4; rhy = -3.4 + u * 0.5; }
-    else if (how >= PILL) { lhx = 6; lhy = -8; rhx = 9 + near; rhy = 2.4; }
+    else if (how >= PILL) { lhx = 6; lhy = -8; rhx = 12 + near; rhy = 3; }
     else { lhx = 8.2 + u * 1.3; lhy = -2.8; rhx = 8.2 - u * 1.3; rhy = 2.8; }
     arms(g, P, lsx, lsy, rsx, rsy, lhx, lhy, rhx, rhy, P.band);
     if (near) { g.translate(near, 0); remedy(g, how, t); g.translate(-near, 0); } else remedy(g, how, t);
