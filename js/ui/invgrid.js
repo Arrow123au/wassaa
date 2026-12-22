@@ -351,7 +351,7 @@ export class GridView {
     if (this.spare.length < 40) { el.hidden = true; this.spare.push(el); } else el.remove();
   }
 
-  setLabel(t) { if (this.lab.textContent !== t) { this.lab.textContent = t; this.gridEl.setAttribute('aria-label', t); } }
+  setLabel(t, full = t) { if (this.lab.textContent !== t || this.full !== full) { this.lab.textContent = t; this.full = full; this.gridEl.setAttribute('aria-label', full); } }
 
   render() {
     const g = this.grid;

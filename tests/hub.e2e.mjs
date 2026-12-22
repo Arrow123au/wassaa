@@ -519,7 +519,7 @@ async function run(width, height, notch) {
   });
   await settle();
   // the small names in the cells and slots are 11 px, and a long one ends in dots; the row of filters of a wide screen is looked at below
-  const odd = await look(() => window.__T.rules('#scr-hub').filter((x) => !/px text|by span\.(igw-l|ii-s)$|^"スリングバッグ" over|div\.ist-chips$| button\.chip/.test(x)));
+  const odd = await look(() => window.__T.rules('#scr-hub').filter((x) => !/px text|by span\.ii-s$|div\.ist-chips$| button\.chip/.test(x)));
   check(D + '倉庫: buttons of 44 px, no text over another, ten columns', !odd.length, odd);
   const row = await look(() => {
     const box = document.querySelector('.ist-chips');

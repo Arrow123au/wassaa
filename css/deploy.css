@@ -266,6 +266,11 @@
 .dp-mk b { color: var(--bone); font-size: 13px; }
 #scr-hub .dp-choice .dp-mk .ic { width: 13px; height: 13px; color: var(--mist); }
 #scr-hub .dp-choice .dp-mk.ru .ic { width: 14px; height: 14px; color: #c9b3ea; }
+@container (max-width: 262px) {   /* a job and a rumour on the smallest buttons */
+  .dp-choice > span > small { gap: 4px; }
+  .dp-choice .dg { gap: 1px; }
+  .dp-choice .dg b { width: 6px; }
+}
 .dp-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 0; color: var(--bone-2); font-size: 12px; line-height: 1.5; }
 .dp-facts > div { display: contents; }
 .dp-facts dt { color: var(--mist-2); font-weight: 700; white-space: nowrap; }

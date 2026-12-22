@@ -672,12 +672,13 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 }
 .icard.more .icard-act::before { opacity: 1; }
 .icard-act .btn.two { flex-direction: column; gap: 3px; line-height: 1.2; }
+.icard-act .btn.pay { flex-wrap: wrap; align-content: center; gap: 3px 10px; line-height: 1.2; }
 .icard-act .btn .num { font: 700 15px/1 var(--f-num); }
 .icard-act[hidden], .icard-split[hidden] { display: none; }
 .icard-act .btn { flex: 1 1 calc(50% - 4px); min-height: 44px; padding: 0 10px; font-size: 14px; }
 @media (orientation: landscape) {   /* 568×320: one row of buttons and three columns leave room for the text */
   .icard.sheet .icard-act .btn { flex-basis: 96px; }
-  .icard.sheet .icard-st { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .icard.sheet:not(.wide2) .icard-st { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .icard-split { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .icard-range { flex: 1 1 150px; height: 44px; margin: 0; accent-color: var(--bone); touch-action: pan-x; }
@@ -999,6 +1000,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .op-b span { font-size: 12px; line-height: 1.4; color: var(--mist); }
 
 .ip-load { width: min(400px, 100%); }
+@media (max-width: 339px) { .ip-load .icard-st { grid-template-columns: minmax(0, 1fr); } }
 .ld-top { display: flex; align-items: baseline; gap: 5px; }
 .ld-top b { font: 700 34px/1 var(--f-num); color: var(--good); }
 .ld-top p { margin: 0 0 0 10px; font-size: 13px; line-height: 1.5; }
@@ -1036,7 +1038,8 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .sr.on { color: var(--bone); }
 .sr img { flex: 0 0 48px; width: 48px; height: 38px; object-fit: contain; }
 .sr:not(.on) img { opacity: .4; }
-.sr-t { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 600px) { .sr { gap: 7px; } .sr img { flex-basis: 34px; width: 34px; } }
+.sr-t { flex: 1 1 auto; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* a long name takes two lines */
 .sr > b { flex: 0 0 auto; font: 600 15px/1 var(--f-num); }
 .sp-none { margin: 26px 0; font-size: 13px; color: var(--mist); text-align: center; }
 .sp-none[hidden] { display: none; }
@@ -1190,8 +1193,8 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .bh.dim { background: transparent; }
 .bh img { flex: 0 0 auto; width: 40px; height: 34px; object-fit: contain; pointer-events: none; }
 .bh-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
-.bh-n { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
-.bh-n b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.bh-n { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; min-width: 0; }
+.bh-n b { min-width: 0; font-weight: 700; }
 .bh-n small { flex: 0 0 auto; font-size: 12px; color: var(--mist); }
 .bh-s { font-size: 11.5px; line-height: 1.35; color: var(--mist); }
 .bh.best .bh-s { color: #b4dcbd; }
@@ -1232,11 +1235,22 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   .inv-raid.port .inv-bleed { padding: 2px 5px 2px 3px; gap: 1px; }
   .inv-raid.port .inv-worth b { font-size: 18px; }
 }
-@media (max-width: 379px) { .inv-raid.port .inv-worth small:last-child { display: none; } }
+@media (max-width: 379px) {   /* the word above the sum; what has no room beside the state of the body is left out, never laid under the × */
+  .inv-raid.port .inv-stats { flex: 1 1 auto; flex-wrap: wrap; align-content: flex-start; height: 44px; overflow: hidden; }
+  .inv-raid.port .inv-worth { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; height: 44px; }
+  .inv-raid.port .inv-worth small { font-size: 11.5px; line-height: 1; }
+  .inv-raid.port .inv-worth small:last-child { display: none; }
+}
 @media (max-width: 339px), (max-width: 600px) and (orientation: landscape) {   /* the name of the filter in full; how many there are stands above the list */
   .inv-hub:not(.wide) .ist-t[data-a="filters"] { gap: 5px; margin-right: 0; padding: 0 8px; }
   .inv-hub:not(.wide) .ist-t[data-a="filters"] .ic { flex: none; width: 18px; height: 18px; }
   .inv-hub:not(.wide) .ist-t .fl b { display: none; }
+}
+@media (max-width: 339px) {   /* bleeding takes the room of the arrow */
+  .inv-raid.port .inv-head { padding-left: 8px; }
+  .inv-raid.port .inv-stats { gap: 8px; }
+  .inv-raid.port .inv-vit.bled { gap: 5px; padding-left: 7px; }
+  .inv-raid.port .inv-vit.bled > .ic { display: none; }
 }
 @media (max-width: 339px) {   /* ten columns of the stash, and what is worn, the body and the workbench in one row */
   .inv-hub.port .inv-body { padding-left: 6px; padding-right: 6px; }

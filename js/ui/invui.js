@@ -1215,7 +1215,7 @@ class Session {
       if (W >= 560 && W >= H * 1.05) {
         layout = 'land';
         // slots column ≈ 3 cells, carried, loot; fixed px: paddings, gaps, borders
-        cell = Math.floor((W - 90) / (3 + carriedCols + lootCols));
+        cell = Math.floor((W - (H <= LOW ? 84 : 90)) / (3 + carriedCols + lootCols));   // the paddings of .low are smaller
       } else {
         layout = 'port';
         cell = Math.floor((W - 32) / Math.max(carriedCols, lootCols));
@@ -1256,6 +1256,7 @@ class Session {
       const small = this.mode === 'raid' && layout === 'land' && cell < 43, tiny = small || (this.mode === 'raid' && layout === 'land' && tile < 56);
       for (const k of SLOTS) this.slots[k].lab.textContent = (tiny && SLOT_TINY[k]) || SLOT_SHORT[k] || SLOT_NAMES[k] || k;
       this.carried.pouch.lab.textContent = small ? 'ポーチ' : SLOT_NAMES.pouch;
+      this.nameBags();
     }
     this.scrollers = this.computeScrollers();
     if (changed && drag && drag.s === this) { this.rectsDirty = true; paintGhost(); drag.bagCache.clear(); }   // turned in the middle of a drag: the ghost keeps the size of its cells
@@ -1329,6 +1330,15 @@ class Session {
     return s;
   }
 
+  /** Names above the cells of the rig and the bag: the short one where the full one has no room beside the count. */
+  nameBags() {
+    const inv = this.inv, c = this.carried;
+    for (const [v, it, none] of [[c.rig, inv && inv.rig, SLOT_NAMES.rig], [c.bp, inv && inv.backpack, SLOT_NAMES.backpack]]) {
+      const d = it && def(it), g = v.grid;
+      v.setLabel(d ? (g && d.short && [...d.name].length * 12 > g.w * this.cell - 12 - 11 * String(g.w * g.h).length ? d.short : d.name) : none, d ? d.name : none);
+    }
+  }
+
   syncCarried() {
     const inv = this.inv;
     const c = this.carried;
@@ -1337,8 +1347,7 @@ class Session {
     c.pouch.setGrid(inv && gridOk(inv.pouch) ? inv.pouch : null);
     c.rig.setGrid(inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g : null);
     c.bp.setGrid(inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g : null);
-    c.rig.setLabel(inv && inv.rig ? def(inv.rig).name : SLOT_NAMES.rig);
-    c.bp.setLabel(inv && inv.backpack ? def(inv.backpack).name : SLOT_NAMES.backpack);
+    this.nameBags();
     for (const k of ['pockets', 'pouch', 'rig', 'bp']) if (c[k].grid && c[k].sig !== gridSig(c[k].grid, Infinity)) c[k].render();
     // carried column width follows the widest grid
     const bpW = c.bp.grid ? c.bp.grid.w : 0, rigW = c.rig.grid ? c.rig.grid.w : 0;
@@ -1671,7 +1680,7 @@ class Session {
     const bl = p.bleed | 0;
     if (bl !== this.bleedV) {
       this.bleedV = bl;
-      this.bleedEl.hidden = bl <= 0;
+      this.bleedEl.hidden = bl <= 0; this.vitEl.classList.toggle('bled', bl > 0);
       if (bl > 0) { this.bleedN.textContent = '×' + bl; this.bleedL.textContent = p.body && Object.keys(p.body.heavy).length ? '大出血' : '出血'; }
     }
     const u = p.heal ? Math.round(Math.min(1, p.heal.t / p.heal.total) * 50) : -1;   // a line under them while something is used

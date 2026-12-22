@@ -15,8 +15,10 @@
 .rs-kia .rs-en, .rs-kia .rs-title { color: var(--red); }
 .rs-tide .rs-title { color: #eef2ef; }
 .rs-cause { margin: 4px 0 0; color: var(--bone); font-size: 15px; font-weight: 700; }
-.rs-sub { margin: 2px 0 0; color: var(--mist); font-size: 13px; }
-.rs-sub i { display: inline-block; width: 3px; height: 3px; margin: 0 8px; border-radius: 50%; background: var(--mist-2); vertical-align: middle; }
+.rs-sub { margin: 2px 0 0; overflow: hidden; color: var(--mist); font-size: 13px; }
+.rs-parts { display: flex; flex-wrap: wrap; margin-left: -19px; }   /* every part brings its dot; the one at the start of a line lies outside and is cut off */
+.rs-parts > span { position: relative; padding-left: 19px; white-space: nowrap; }
+.rs-parts > span::before { content: ''; position: absolute; left: 8px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: var(--mist-2); }
 .rs-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
 .rs-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 /* 4 columns: result, XP, hit rate / kills by faction, damage dealt, damage taken. Upright: result / the four small ones / kills. */

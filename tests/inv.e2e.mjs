@@ -12,7 +12,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const arg = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const port = Number(arg('port') || 9002), shots = process.argv.includes('--shots');
-const SIZES = [[640, 360], [844, 390], [390, 844], [360, 640]].filter((s) => !arg('size') || s.join('x') === arg('size'));
+const SIZES = [[640, 360], [844, 390], [390, 844], [360, 640], [320, 568], [568, 320]].filter((s) => !arg('size') || s.join('x') === arg('size'));
 let pass = 0, fail = 0;
 const check = (name, ok, more = '') => { if (ok) pass++; else fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(more).slice(0, 400))); return !!ok; };
 
@@ -38,6 +38,17 @@ async function setup() {
   T.item = (id) => { const e = [...document.querySelectorAll('.inv-root .ii, .inv-root .lr')].find((x) => x._it && x._it.id === id && x.checkVisibility()); if (e) e.scrollIntoView({ block: 'center' }); return e ? T.at(e) : null; };
   T.small = () => [...document.querySelectorAll('.inv-root button')].filter((b) => b.checkVisibility() && !b.disabled).filter((b) => { const r = b.getBoundingClientRect(); return (r.height < 34 || r.width < 38) && !b.matches('.chip'); }).map((b) => b.className + ' ' + b.textContent.slice(0, 12));
   T.wide = () => { const r = document.querySelector('.inv-hub, .inv-raid'); return [...r.querySelectorAll('button, .mr, .icard, .ipane')].filter((e) => e.checkVisibility() && !e.closest('.ist-chips')).filter((e) => { const q = e.getBoundingClientRect(); return q.right > innerWidth + 1 || q.left < -1; }).map((e) => e.className); };
+  /** Words that end in "…" or at the edge of their box, and words that lie under a button or another word. Rows of a list and pictures in the grid may shorten a name: the card says it in full. */
+  T.cut = () => {
+    const out = [], box = [...document.querySelectorAll('.inv-root, .inv-root *')].filter((e) => !e.closest('.ii, .inv-ghost, .ist-chips') && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    for (const e of box) if (!e.matches('.lr *, .mr *') && getComputedStyle(e).overflowX !== 'visible' && (e.scrollWidth > e.clientWidth + 1 || (e.matches('.sr-t') && e.scrollHeight > e.clientHeight + 2))) out.push('cut "' + e.textContent.slice(0, 24) + '" ' + e.className);
+    const head = document.querySelector('.inv-raid .inv-head');
+    if (head && head.checkVisibility()) {
+      const x = head.querySelector('.inv-x').getBoundingClientRect(), v = head.querySelector('.inv-vit').getBoundingClientRect(), w = head.querySelector('.inv-worth').getBoundingClientRect(), h = head.getBoundingClientRect();
+      if (w.top < h.bottom && (w.right > x.left + 6 || w.left < v.right)) out.push('the worth lies under the ×: ' + [v.right, w.left, w.right, x.left].map(Math.round));
+    }
+    return out;
+  };
   F.App.show('hub', 'stash');
   return { fits: !!(brl && mz && no), used: I.usedCells(p.stash), n: p.stash.items.length };
 }
@@ -50,7 +61,10 @@ async function run(browser, W, H) {
   await page.goto('http://127.0.0.1:' + port + '/?dev=1&scene=hub&seed=7');
   await page.waitForFunction(() => window.__fog && window.__fog.G.profile);
   const look = (f, a) => page.evaluate(f, a), wait = (ms = 120) => page.waitForTimeout(ms);
-  const shot = (n) => (shots ? (mkdirSync(path.join(root, '.shots'), { recursive: true }), page.screenshot({ path: path.join(root, '.shots', 'inv-' + W + 'x' + H + '-' + n + '.png') })) : null);
+  const shot = async (n) => {   // every state of the test: nothing cut off
+    const c = await look(() => window.__inv.cut()); check(D + n + ': no word is cut off or covered', !c.length, c);
+    if (shots) { mkdirSync(path.join(root, '.shots'), { recursive: true }); await page.screenshot({ path: path.join(root, '.shots', 'inv-' + W + 'x' + H + '-' + n + '.png') }); }
+  };
   const tap = async (sel) => { const at = await look((s) => { const e = window.__inv.shown(s); if (e) e.scrollIntoView({ block: 'nearest', inline: 'center' }); return window.__inv.at(s); }, sel); if (!at) return check(D + 'there is ' + sel, false); await page.touchscreen.tap(...at); await wait(); return true; };
   const cdp = await ctx.newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   /** Long press, move, let go. The ghost floats above the finger, so the finger goes below the target. */

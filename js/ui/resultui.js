@@ -148,9 +148,9 @@ function render(root, arg) {
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +
       '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
-        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') +
+        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub"><span class="rs-parts">' + sub.map((s) => '<span>' + esc(s) + '</span>').join('') + '</span>' +
         // the bar was half full and he died: the first raids say why
-        (kind === 'kia' && /head|chest/.test(r.how) && p && p.stats.raids <= 3 ? '<br>' + ph('頭か胸のHPが尽きると、|ほかが無事でも死ぬ') : '') + '</p></header>' +
+        (kind === 'kia' && /head|chest/.test(r.how) && p && p.stats.raids <= 3 ? ph('頭か胸のHPが尽きると、|ほかが無事でも死ぬ') : '') + '</p></header>' +
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + woundsHTML(p, kind) : '') +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +

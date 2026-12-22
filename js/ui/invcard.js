@@ -179,9 +179,10 @@ export function buildCard(s, it, loc) {
   card.append(x, top, body);
   // ---- actions
   const acts = h('div', 'icard-act');
-  actionsOf(s, it, loc).forEach((q, i) => {
+  const list = actionsOf(s, it, loc), both = list.filter((q) => q.cr !== undefined).length > 1;   // two prices side by side: each under its word
+  list.forEach((q, i) => {
     const b = button('btn ' + (DANGER[q.a] ? 'danger' : i ? '' : 'primary'), q.t, 'c-' + q.a);
-    if (q.cr !== undefined) { b.classList.add('two'); b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR')); }
+    if (q.cr !== undefined) { b.classList.add(both ? 'two' : 'pay'); b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR')); }
     if (q.n) b.appendChild(h('small', '', q.n));
     acts.appendChild(b);
   });

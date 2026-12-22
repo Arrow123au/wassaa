@@ -30,6 +30,8 @@ const phrases = (t) => t
 export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);
   let at = Math.max(0, t.length - (w && w[0].length > 4 && w[0].length < 9 ? w[0].length : 4));
+  const q = /（[^（）]{1,9}）[。」]*$/.exec(t);   // a short remark in brackets stays in one piece: 「（いま84点）」
+  if (q) at = Math.min(at, q.index);
   if (at && /[\udc00-\udfff]/.test(t[at])) at--;   // not between the two halves of an emoji
   while (at && t.length - at < 14 && /^[ァ-\u30f6ー]{2}/.test(t.slice(at - 1))) at--;   // nor in the middle of a katakana word: 「ヨイチの店で」
   while (at && t[at - 1] === '…') at--;
