@@ -106,7 +106,7 @@ function step(w, mode) {
       if (pairs.length) { const [x, y, q] = one(pairs); s.applyDrop({ it: x, loc: s.locate(x), target: { kind: 'merge', grid: q, item: y } }); }
       return 'merge';
     }
-    case 6: { const bags = all.filter((x) => x.g); if (bags.length) drop({ kind: 'bag', item: one(bags) }); return 'bag'; }
+    case 6: { const bags = grids.flatMap((q) => q.items.filter((e) => e.it.g).map((e) => [e.it, q])); if (bags.length) { const [item, grid] = one(bags); drop({ kind: 'bag', item, grid }); } return 'bag'; }
     case 7: drop({ kind: 'store', grid: g }); return 'store';
     case 8: { const l = all.filter((x) => x.n > 1); if (l.length) { const x = one(l); s.split(x, 1 + int(x.n)); } return 'split'; }
     case 9: if (guns.length) s.unload(one(guns)); return 'unload';
