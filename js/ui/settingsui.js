@@ -3,7 +3,7 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc } from '../core/util.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
-import { ph } from './dialog.js';
+import { ph, tx } from './dialog.js';
 import { setHTML, isTouch, isIOS, svg } from './kitui.js';
 import { showNews, NEWS } from './news.js';
 
@@ -104,7 +104,7 @@ export function settingsHTML(opts = {}) {
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
   if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('BETA ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div></section>';
-  h += '<p class="st-credit">FOGLINE BETA 0.8　「十三番船の灯」はブラウザで合成。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作。</p>';
+  h += '<p class="st-credit">' + tx('FOGLINE BETA 0.8　「十三番船の灯」はブラウザで合成。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作。') + '</p>';
   return h + '</div>';
 }
 

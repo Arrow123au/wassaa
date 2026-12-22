@@ -108,7 +108,8 @@
 .sg-result.lost .ph { color: #dcb3aa; }
 
 @media (orientation: portrait) {
-  .sg-banner { order: 1; }
+  .sg-banner { order: -2; }
+  .dp-body ~ .sg-banner { order: 1; }   /* first the wounds, then the radio */
 }
 @container (max-width: 255px) {
   .sg-result { gap: 8px; padding: 9px 10px; }

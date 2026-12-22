@@ -151,10 +151,10 @@ function mapCardHTML(p, m) {
     const selected = dest === m;
     // every map name starts with a two-character place name: a narrow button breaks there and nowhere else
     return '<button type="button" class="dp-choice" data-act="map" data-map="' + esc(dest.id) +
-      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' +
+      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : ' aria-label="' + esc(dest.name) + '、危険度' + (AREA[dest.id] || AREA.port).word + (n ? '、依頼' + n + '件' : '') + (rumor ? '、噂あり' : '') + '"') + '>' +
       '<span>' + ph(dest.name.slice(0, 2) + '|' + dest.name.slice(2)) +
-      '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) + '<span class="sr">危険度' + (AREA[dest.id] || AREA.port).word + '</span>' +
-        (n ? '<span class="dp-mk">' + svg('tasks') + '<span class="sr">依頼</span><b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '<span class="sr">噂あり</span></span>' : '')) + '</small></span></button>';
+      '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) +
+        (n ? '<span class="dp-mk">' + svg('tasks') + '<b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '</span>' : '')) + '</small></span></button>';
   }).join('');
   const exs = (m.extracts || []).map((e, i) => '<li class="ex k-' + esc(e.kind) + '"><b class="ex-n num">' + (i + 1) + '</b>' +
     '<span class="ex-name">' + esc(e.name) + '</span><span class="ex-k">' + esc(exKindLabel(e)) + '</span></li>').join('');

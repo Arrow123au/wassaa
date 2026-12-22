@@ -118,6 +118,7 @@ function buildHub(root) {
     '<div class="hub-brand"><span class="hub-logo num">FOGLINE</span></div>' +
     '<header class="hub-head">' +
       '<span class="hub-logo hub-logo-in num">FOGLINE</span>' +
+      '<button class="hub-back" type="button" hidden>' + svg('back') + '<span></span></button>' +
       '<h2 class="hub-title"></h2>' +
       '<div class="hub-lv"><b class="hub-lvn num"></b><span class="hub-xpbar"><i></i></span><span class="hub-xp num"></span></div>' +
       '<div class="hub-cr"><b class="num"></b><small>CR</small></div>' +
@@ -132,7 +133,7 @@ function buildHub(root) {
   '</div>';
   const q = (s) => root.querySelector(s);
   hub = {
-    root, main: q('.hub-main'), title: q('.hub-title'), lvn: q('.hub-lvn'), xp: q('.hub-xp'), bar: q('.hub-xpbar'),
+    root, main: q('.hub-main'), back: q('.hub-back'), backTo: q('.hub-back span'), title: q('.hub-title'), lvn: q('.hub-lvn'), xp: q('.hub-xp'), bar: q('.hub-xpbar'),
     cr: q('.hub-cr b'), tabs: Array.from(root.querySelectorAll('.hub-tab')), panes: Array.from(root.querySelectorAll('.hub-pane')),
     badge: q('.hub-tab[data-tab="tasks"] .hub-badge'), hbadge: q('.hub-tab[data-tab="hideout"] .hub-badge'),
   };
@@ -140,8 +141,10 @@ function buildHub(root) {
     const b = e.target.closest('.hub-tab');
     if (!b) return;
     if (b.dataset.tab !== curTab) App.sfx('ui.tab');
+    trail.length = 0;
     setTab(b.dataset.tab);
   });
+  hub.back.addEventListener('click', goBack);
   hub.main.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || !hub.main.contains(b)) return;
@@ -155,8 +158,26 @@ const ctx = {
   rerender: () => renderPane(curTab),
   header: () => updateHeader(),
   /** Another tab; `o`: what to show there ({ trader, view, item … } of 取引, { task } of 依頼 …), see open() of the pane. */
-  goTab: (id, o) => { App.sfx('ui.tab'); openAt(id, o); setTab(id); },
+  goTab: (id, o) => {
+    App.sfx('ui.tab');
+    if (id !== curTab) { trail.push(curTab); if (trail.length > 6) trail.shift(); }
+    openAt(id, o); setTab(id);
+  },
 };
+
+/** The way a link took (item card → the job that wants it → …): 「‹ 取引」 in the header leads back, each tab as it was left. */
+const trail = [];
+function goBack() {
+  if (!trail.length) return;
+  App.sfx('ui.tab');
+  setTab(trail.pop());
+}
+function showBack() {
+  const to = trail[trail.length - 1];
+  hub.back.hidden = !to;
+  if (to) { const n = TABS.find((t) => t[0] === to)[1]; setText(hub.backTo, n); hub.back.setAttribute('aria-label', n + 'へ戻る'); }
+  hub.root.classList.toggle('has-back', !!to);
+}
 
 /** The pane goes to its place itself: it does not start at the top then. */
 function openAt(id, o) { if (o && Panes[id] && Panes[id].open) { unseen.delete(id); safe(() => Panes[id].open(o)); } }
@@ -175,6 +196,7 @@ function setTab(id) {
   }
   for (const p of hub.panes) p.hidden = p.dataset.pane !== id;
   hub.root.dataset.tab = id;
+  showBack();
   if (hdr.title !== id) { hdr.title = id; setText(hub.title, TAB_TITLE[id] || ''); }
   renderPane(id);
   if (unseen.delete(id)) for (const s of [paneEl(id), ...paneEl(id).querySelectorAll('.scroll')]) s.scrollTop = 0;
@@ -233,6 +255,7 @@ function updateHeader() {
 
 function showHub(arg) {
   const want = typeof arg === 'string' ? arg : arg && typeof arg.tab === 'string' ? arg.tab : null;
+  trail.length = 0;
   unseen = new Set(TAB_IDS);   // a new visit: what changed since the last one (rewards, records) stands at the top
   hdr.title = '';
   for (const P of Object.values(Panes)) if (P.visit) P.visit();
@@ -267,9 +290,10 @@ function onKey(e) {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
   else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); Result.home(); }
+  else if (G.screen === 'hub' && e.key === 'Escape' && trail.length) { e.preventDefault(); goBack(); }
   else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
     const id = TAB_IDS[Number(e.key) - 1];
-    if (id && id !== curTab) { App.sfx('ui.tab'); setTab(id); }
+    if (id && id !== curTab) { App.sfx('ui.tab'); trail.length = 0; setTab(id); }
   }
 }
 
