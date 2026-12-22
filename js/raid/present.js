@@ -3,13 +3,14 @@
 // persistent entity is triggered from here.
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
-import { Audio } from '../core/audio.js';
+import { Audio, healSoundOf, itemSoundOf, soundSetOf } from '../core/audio.js';
 import { FX } from '../render/fx.js';
 import { Input } from '../core/input.js';
 import { HUD } from '../ui/hud.js';
 import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
 import { SUPPLY } from '../config.js';
+import { initSoundscape, resetSoundscape, soundscape } from './soundscape.js';
 
 const isPlayer = (a) => !!a && a.kind === 'player';
 
@@ -32,11 +33,26 @@ function play(name, opts) { try { Audio.play(name, opts); } catch (e) { /* audio
 function fx(fn) { try { fn(); } catch (e) { /* visual only */ } }
 function hud(fn) { try { fn(); } catch (e) { /* hud cue only */ } }
 
+/** Adds what the weapon in an actor's hands sounds like: sound set, suppressor, length of the reload. */
+function gunOf(a, o) {
+  try {
+    const d = a.weaponDef();
+    if (d) { o.set = soundSetOf(d); o.sup = !!d.sup; }
+    if (a.reload) o.time = a.reload.total;
+    o.indoor = G.raid.map.isIndoor(Math.floor(a.x / 32), Math.floor(a.y / 32));   // the room around the gun answers
+  } catch (e) { /* the class alone will do */ }
+  return o;
+}
+
+/** Heavy, fast rounds pass with a thump instead of a hiss. */
+const HEAVY = { dmr: 1, sniper: 1, antimat: 1, rifle_heavy: 1 };
+
 let bound = false;
 
 export function initPresent() {
   if (bound) return;
   bound = true;
+  initSoundscape();
 
   on('shot', (e) => {
     const a = e.a;
@@ -44,9 +60,9 @@ export function initPresent() {
     if (isPlayer(a)) {
       fx(() => FX.shake(Math.min(0.3, 0.05 + (e.kick || 0.2) * 0.35), e.ang + Math.PI));
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }
-      play('shot', { wclass: e.wclass, vol: a.activeWeapon()?.id === 'smg_tern' ? 0.52 : 1 });
+      play('shot', gunOf(a, { wclass: e.wclass }));
     } else {
-      play('shot', { x: e.x, y: e.y, wclass: e.wclass, occluded: occluded(e.x, e.y) });
+      play('shot', gunOf(a, { x: e.x, y: e.y, wclass: e.wclass, occluded: occluded(e.x, e.y) }));
     }
   });
 
@@ -54,7 +70,7 @@ export function initPresent() {
     if (e.surface === 'water') fx(() => FX.splash(e.x, e.y, 0.6));
     else fx(() => FX.impact(e.x, e.y, e.ang, e.surface, e.nx, e.ny, e.block ? 1 : 0.6)); // leaves its own decal
     if (d2(e.x, e.y) < 640 * 640) {
-      const ric = e.block === 2 && (e.surface === 'metal' || e.surface === 'concrete') && Math.random() < 0.25;
+      const ric = e.block === 2 && (e.surface === 'metal' || e.surface === 'concrete' || e.surface === 'wall') && Math.random() < 0.25;
       play(ric ? 'ricochet' : 'hit_wall', { x: e.x, y: e.y, surface: e.surface });
     }
   });
@@ -62,7 +78,8 @@ export function initPresent() {
   on('hit', (e) => {
     const t = e.target;
     if (!e.blocked) fx(() => FX.blood(e.x, e.y, e.ang, Math.min(3, 0.6 + e.dmg / 22)));
-    const snd = e.armored ? (e.zone === 'head' ? 'hit_helmet' : 'hit_armor') : 'hit_flesh';
+    const worn = e.armored && (e.zone === 'head' ? t.helmet : t.armor);
+    const snd = !e.armored ? 'hit_flesh' : worn && worn.d <= 0 ? 'hit.plate_break' : e.zone === 'head' ? 'hit_helmet' : 'hit_armor';
     if (isPlayer(t)) {
       play(snd);
       play('hurt', { vol: Math.min(1, 0.4 + e.dmg / 40) });
@@ -71,7 +88,7 @@ export function initPresent() {
       const from = e.from ? Math.atan2(e.from.y - t.y, e.from.x - t.x) : e.ang + Math.PI;
       hud(() => HUD.damage(from, e.dmg));
     } else {
-      play(snd, { x: e.x, y: e.y });
+      play(snd, { x: e.x, y: e.y, vol: isPlayer(e.from) ? 1.5 : 1 });   // the shooter has to hear that it landed
       if (isPlayer(e.from)) {
         hud(() => HUD.hitMarker(e.armored && e.blocked ? 'armor' : 'hit'));
         try { Input.haptic('hit'); } catch (err) { /* ignore */ }
@@ -89,27 +106,33 @@ export function initPresent() {
     }
   });
 
-  on('whiz', (e) => play('whiz', { x: e.x, y: e.y }));
-  on('dry', ({ a }) => { if (isPlayer(a)) play('dry'); });
+  on('whiz', (e) => play('whiz', { x: e.x, y: e.y, heavy: !!HEAVY[e.from ? gunOf(e.from, {}).set : ''] }));
+  on('dry', ({ a, door }) => { if (isPlayer(a)) play(door ? 'key_turn' : 'dry'); });
 
-  on('reload', ({ a, phase }) => {
-    const name = phase === 'done' ? 'reload_done' : 'reload';
-    if (isPlayer(a)) play(name);
-    else if (d2(a.x, a.y) < 420 * 420) play(name, { x: a.x, y: a.y, vol: 0.6 });
+  on('reload', ({ a, phase, clear }) => {
+    if (clear) {   // a stoppage: the bolt is worked by hand
+      if (phase === 'start') { if (isPlayer(a)) play('unjam'); else if (d2(a.x, a.y) < 300 * 300) play('unjam', { x: a.x, y: a.y, vol: 0.6 }); }
+      return;
+    }
+    const name = phase === 'done' ? 'reload_done' : 'reload', time = phase === 'done' ? 1 : 0; // 1: the magazine already went in
+    if (isPlayer(a)) play(name, gunOf(a, { time }));
+    else if (d2(a.x, a.y) < 420 * 420) play(name, gunOf(a, { x: a.x, y: a.y, vol: 0.6, time }));
   });
 
   on('swap', ({ a, phase }) => { if (phase === 'start' && isPlayer(a)) play('swap'); });
 
   on('heal', ({ a, phase, it }) => {
-    if (!isPlayer(a) || phase !== 'start' || !it) return;
-    const u = def(it).use || {};
-    play(u.stopBleed && !u.heal ? 'bandage' : 'heal');
+    if (!isPlayer(a) || !it) return;
+    if (phase === 'cancel') Audio.stop('heal');
+    if (phase !== 'start') return;
+    const kind = healSoundOf(def(it).use, def(it));
+    play(kind === 'eat' || kind === 'drink' ? kind : 'heal', { kind, time: a.heal ? a.heal.total : 0 });
   });
 
   on('step', (e) => {
     const a = e.a;
     if (isPlayer(a)) play('step', { surface: e.surface, mode: e.mode });
-    else if (d2(e.x, e.y) < 560 * 560) play('step', { x: e.x, y: e.y, surface: e.surface, mode: e.mode, occluded: occluded(e.x, e.y) });
+    else if (d2(e.x, e.y) < 560 * 560) play('step', { x: e.x, y: e.y, vol: 1.7, surface: e.surface, mode: e.mode, occluded: occluded(e.x, e.y) });   // others stand out: the ear is the only warning in the fog
     if (e.mode !== 'sneak' && d2(e.x, e.y) < 700 * 700) fx(() => FX.dust(e.x, e.y, Math.atan2(a.vy || 0, a.vx || 0), e.surface, e.mode === 'sprint' ? 1 : 0.5));
   });
 
@@ -123,10 +146,24 @@ export function initPresent() {
     lastTideShake = now;
     fx(() => FX.shake(0.12));
   });
-  on('open', ({ c }) => play('open', { x: c.x, y: c.y }));
-  on('search', (e) => { if (e.c) play(e.done ? 'zip' : 'search', { x: e.c.x, y: e.c.y, vol: 0.7 }); });
-  on('pickup', () => { play('pickup'); try { Input.haptic('pickup'); } catch (err) { /* ignore */ } });
-  on('drop', () => play('drop'));
+  on('open', ({ c }) => play('open', { x: c.x, y: c.y, kind: c.kind }));
+  // looting: the hands rummage, every find is laid open, and on it goes until the box is empty
+  on('loot_open', ({ target: l }) => {
+    if (!l) return;
+    if (l.type === 'corpse') play('open.cloth', { vol: 0.8 });
+    else if (l.type === 'container' && l.obj && !l.obj.searched) play('search', { kind: l.obj.kind, vol: 0.8, delay: 0.4 });
+  });
+  on('loot_close', () => Audio.stop('search'));
+  on('search', (e) => {
+    if (!e.c) return;
+    if (e.it) play('pickup', { kind: itemSoundOf(def(e.it)), vol: 0.45 });
+    if (!e.done) play('search', { kind: e.c.kind, vol: 0.8, delay: 0.1 });
+    else if (!e.it) play('zip', { vol: 0.7 });
+  });
+  on('raid_end', () => { Audio.loop('supply', null); for (const g of ['heal', 'search', 'reload', 'breath']) Audio.stop(g); });
+  on('pickup', ({ it }) => {
+    play('pickup', { kind: it ? itemSoundOf(def(it)) : '' }); try { Input.haptic('pickup'); } catch (err) { /* ignore */ } });
+  on('drop', ({ it }) => play('drop', { kind: it ? itemSoundOf(def(it)) : '' }));
   on('switch', ({ s }) => play('switch', { x: s.x, y: s.y }));
   on('signal', ({ phase }) => {
     play(phase === 'pulse' ? 'signal' : phase === 'located' ? 'signal_lock' : 'pickup');
@@ -145,7 +182,7 @@ export function initPresent() {
   on('ui_buy', () => play('ui_buy'));
 }
 
-let lastBeat = -1, lastMuffle = -1;
+let lastBeat = -1, lastMuffle = -1, lastTide = 0, breathT = 0, winded = false;
 
 /**
  * Per-frame presentation update (listener position, heartbeat, muffling, particles).
@@ -155,21 +192,39 @@ let lastBeat = -1, lastMuffle = -1;
  */
 export function present(raid, dt, paused) {
   const p = raid.player;
-  try { Audio.setListener(p.x, p.y); } catch (e) { /* ignore */ }
-  const frac = p.maxHp ? p.hp / p.maxHp : 1;
+  try {
+    Audio.setListener(p.x, p.y);
+    Audio.setIndoor(raid.map.isIndoor(Math.floor(p.x / 32), Math.floor(p.y / 32)));
+    const tide = raid.tide ? Math.min(1, 0.4 + raid.tide.t / 30) : 0;
+    if (Math.abs(tide - lastTide) > 0.04) { lastTide = tide; Audio.setTide(tide); }
+  } catch (e) { /* ignore */ }
+  const b = p.body;   // the head and the chest decide
+  const frac = !p.maxHp ? 1 : b ? Math.min(p.hp / p.maxHp, b.hp.head / b.max.head, b.hp.chest / b.max.chest) : p.hp / p.maxHp;
   let beat = 0;
   if (!p.dead && frac < 0.4) beat = 0.25 + (0.4 - frac) / 0.4 * 0.75;
   beat = Math.round(beat * 20) / 20;
   if (beat !== lastBeat) { lastBeat = beat; try { Audio.setHeartbeat(beat); } catch (e) { /* ignore */ } }
+  // out of breath after a sprint, or badly hurt
+  if (dt > 0 && !p.dead) {
+    const st = p.stamina ?? 100;
+    winded = st < 25 || (winded && st < 60);
+    breathT -= dt;
+    if (breathT <= 0 && (frac < 0.3 || winded)) {
+      play(frac < 0.3 ? 'breath_hurt' : 'breath', { vol: frac < 0.3 ? 1 : 0.7 + (60 - Math.min(60, st)) / 100 });
+      breathT = frac < 0.3 ? 3.5 + Math.random() * 2.5 : 1.7 + st / 60;
+    }
+  }
   // heavy suppression briefly dulls the soundscape; the pause menu handles its own muffle
+  const dull = paused ? 0 : soundscape(raid, dt);
   if (!paused) {
-    const m = Math.round(Math.min(0.6, Math.max(0, raid.suppress - 0.5)) * 10) / 10;
+    const m = Math.max(dull && Math.round(dull * 20) / 20, Math.round(Math.min(0.6, Math.max(0, raid.suppress - 0.5)) * 10) / 10);
     if (m !== lastMuffle) { lastMuffle = m; try { Audio.setMuffle(m); } catch (e) { /* ignore */ } }
   } else lastMuffle = -1;
   if (dt > 0) fx(() => {
     FX.trails(raid.bullets);
     FX.update(dt);
     const sd = raid.supplyDrop;
+    if (sd) Audio.loop('supply', sd.active ? 'flare' : null, sd);
     // it dies down over its last seconds; nothing to paint while it is far off the screen
     if (sd?.active && d2(sd.x, sd.y) < 1200 * 1200) {
       const x = sd.x + SUPPLY.flare[0], y = sd.y + SUPPLY.flare[1];
@@ -180,6 +235,6 @@ export function present(raid, dt, paused) {
 
 /** Per-raid setup for presentation modules (call after FX.reset at raid start). */
 export function presentBegin(raid) {
-  lastBeat = -1; lastMuffle = -1;
+  lastBeat = -1; lastMuffle = -1; breathT = 0; winded = false; resetSoundscape();
   fx(() => FX.setCollider((x, y) => raid.map.blocksMove(Math.floor(x / 32), Math.floor(y / 32))));
 }

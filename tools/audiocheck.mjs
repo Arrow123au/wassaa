@@ -106,6 +106,10 @@ if (!opt.quiet) {
       pad(r.endLvl > -900 ? r.endLvl.toFixed(0) : '-', 8, 1) + '  ' + (r.issues.length ? 'FAIL ' + r.issues.join(',') : r.warns.length ? 'warn ' + r.warns.join(',') : 'ok'));
   }
 }
+if (!opt.quiet) {
+  log('\n' + pad('cue', 30) + pad('bank', 14) + pad('var', 5, 1) + pad('sec', 7, 1) + pad('peak', 7, 1) + pad('level', 7, 1) + '  result');
+  for (const r of rep.cues) log(pad(r.name, 30) + pad(r.bank, 14) + pad(r.variants, 5, 1) + pad(n2(r.dur, 1), 7, 1) + pad(n2(r.peak, 2), 7, 1) + pad(n2(r.lvl, 1), 7, 1) + '  ' + (r.issues.length ? 'FAIL ' + r.issues.join(', ') : 'ok'));
+}
 const bad = rep.rows.filter((r) => r.issues.length);
 log('\nsounds: ' + rep.rows.length + ' renders, ' + bad.length + ' failing' + (bad.length ? ': ' + bad.map((r) => r.name + '[' + r.variant + '] ' + r.issues.join(',')).join('; ') : ''));
 if (bad.length) failed++;
@@ -117,7 +121,7 @@ const L = rep.live;
 if (!L.ran) { log('FAIL live engine did not run (state ' + L.state + ')'); failed++; }
 else {
   log((L.ok ? 'PASS ' : 'FAIL ') + 'live engine: bake ' + L.bake.count + ' buffers / ' + (L.bake.bytes / 1048576).toFixed(1) + ' MB in ' + L.bake.ms +
-    ' ms (failed ' + L.bake.failed + '), bad-input throws ' + L.threw + ' / unknown names played ' + L.ghostPlayed + ' / internal warnings ' + L.warned + ', after: ' + JSON.stringify(L.after) + (L.error ? ' ERROR ' + L.error : ''));
+    ' ms (failed ' + L.bake.failed + '), bad-input throws ' + L.threw + ' / unknown names played ' + L.ghostPlayed + ' / internal warnings ' + L.warned + ', banks: ' + JSON.stringify(L.banks) + ', after: ' + JSON.stringify(L.after) + (L.error ? ' ERROR ' + L.error : ''));
   if (!L.ok) failed++;
 }
 if (errors.length) { failed++; log('FAIL page errors:\n  ' + errors.join('\n  ')); }

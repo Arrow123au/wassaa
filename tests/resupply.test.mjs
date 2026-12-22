@@ -12,7 +12,7 @@ import { newItem, def, itemSize, issuedRounds } from '../js/game/itemutil.js';
 import { traderBase } from '../js/game/shop.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const BASICS = ['a9_fmj', 'a556_fmj', 'a762_fmj', 'a12_buck', 'bandage', 'medkit'];
+const BASICS = ['a9_fmj', 'a556_fmj', 'a762_fmj', 'a12_buck', 'bandage', 'medkit', 'hemostat'];   // BETA 0.8: hemostat, the only thing against heavy bleeding
 const PACK = Object.fromEntries(offersFor(newProfile()).filter((o) => BASICS.includes(o.id)).map((o) => [o.id, { n: o.n, price: o.price }]));
 // BETA 0.8: guns in twelve more calibers; the standard rounds for them are what Yoichi always has. His price follows his trust.
 const yoichi = (p) => Object.fromEntries(traderBase(p, 'yoichi').filter((o) => !PACK[o.id] && o.def.type === 'ammo').map((o) => [o.id, { n: o.n, price: o.price }]));
@@ -31,7 +31,7 @@ function runner({ credits = 0, stash = [], pockets = [], pouch = [], bag = null,
 }
 const gun = (id, a, n, o = {}) => newItem(id, { ld: { a, n }, ...o });
 const bagsOf = (p) => [p.loadout.rig?.g, p.loadout.pockets, p.loadout.backpack?.g].filter(Boolean);
-const ready = () => [newItem('medkit'), newItem('bandage')];   // meds that leave only ammunition open
+const ready = () => [newItem('medkit'), newItem('hemostat')];   // meds that leave only ammunition open
 /** The cells of a grid that are taken (checks bounds and overlaps on the way). */
 function cellsOf(g, where = '') {
   const used = new Set();
@@ -230,6 +230,14 @@ function randomProfile(seed) {
   p.stash = makeGrid(...R.pick([[2, 2], [4, 3], [10, 6], [10, 40]]), 'stash');
   if (R.chance(0.3)) { const bag = newItem('bp_day'); fill(bag.g, R.int(0, 3)); autoPlace(p.stash, bag); }
   fill(p.stash, R.int(0, 14));
+  if (R.chance(0.2)) {                                             // well prepared: BETA 0.8 knows more targets, few reach them by chance
+    lo.backpack = newItem('bp_raid');
+    for (const w of [lo.primary, lo.secondary]) {
+      const d = w && ITEMS[w.id];
+      if (d) { w.ld = { a: ammoFor(d.caliber), n: d.mag }; giveItems(lo.backpack.g, ammoFor(d.caliber), 2 * d.mag); }
+    }
+    for (const id of ['hemostat', 'medkit']) giveItems(lo.backpack.g, id, 1);
+  }
   return p;
 }
 
@@ -260,11 +268,13 @@ function openTargets(p, where) {
   const cells = (g) => g.w * g.h - usedCells(g);
   const free = bags.reduce((n, g) => n + cells(g), 0);
   const joins = (grids, id, issued) => grids.some((g) => g.items.some((e) => e.it.id === id && !!e.it.issued === issued && e.it.n < def(id).stack));
-  /** Why the broker cannot help with `id`, of which `load` units would go into a magazine: '' when he could. */
+  /** Why nobody can help with `id`, of which `load` units would go into a magazine: '' when somebody could, null when nobody sells it. */
+  const packs = { ...yoichi(p), ...PACK };
   const why = (id, load) => {
-    if (p.credits < PACK[id].price) return NO_CREDITS;
+    if (!packs[id] || (!PACK[id] && traderBase(p, 'yoichi').some((o) => o.id === id && o.locked))) return null;     // heavy calibers need Yoichi's trust
+    if (p.credits < packs[id].price) return NO_CREDITS;
     const st = def(id).stack || 1, open = (gs) => gs.reduce((n, g) => n + cells(g) * st + g.items.reduce((k, e) => k + (def(id).stack && e.it.id === id && !e.it.issued ? st - e.it.n : 0), 0), 0);
-    return (!load && !open(bags)) || open([...bags, p.stash]) < PACK[id].n - load ? NO_SPACE : '';
+    return (!load && !open(bags)) || open([...bags, p.stash]) < packs[id].n - load ? NO_SPACE : '';
   };
   for (const w of [lo.primary, lo.secondary]) {
     const d = w && def(w);
@@ -276,7 +286,7 @@ function openTargets(p, where) {
     if (type !== std) continue;                                  // premium rounds nobody has: not needed
     out.push(why(std, d.mag - n));
     // an empty gun next to premium rounds: only while the pack that fills it lacks room
-    if (!n && own(ammoFor(d.caliber, 'ap'))) assert.equal(out.at(-1), NO_SPACE, where + ': the gun could have been loaded');
+    if (!n && AMMO.some((a) => a.caliber === d.caliber && own(a.id))) assert.equal(out.at(-1), NO_SPACE, where + ': the gun could have been loaded');
   }
   for (const cal of new Set([lo.primary, lo.secondary].filter((w) => w && def(w).type === 'weapon').map((w) => def(w).caliber))) {
     const want = 2 * Math.max(...[lo.primary, lo.secondary].map((w) => (w && def(w).caliber === cal ? def(w).mag : 0)));
@@ -285,14 +295,16 @@ function openTargets(p, where) {
     for (const it of left) assert.ok(!free && !joins(bags, it.id, !!it.issued), where + ': spare rounds left in the stash');
     out.push(left.length ? NO_SPACE : why(ammoFor(cal), 0));
   }
-  for (const [does, ids, buy] of [[(u) => u.stopBleed, ['hemostat', 'bandage'], 'bandage'], [(u) => u.heal >= 30, ['medkit', 'surgkit'], 'medkit']]) {
-    if (carried.some((it) => def(it).use && does(def(it).use))) continue;
-    const left = countItem([p.stash], ids[0]) + countItem([p.stash], ids[1]);
-    if (left) assert.ok(!free || (ids[1] === 'surgkit' && !countItem([p.stash], 'medkit')), where + ': meds left in the stash');   // a surgkit needs 2 cells
-    out.push(left ? NO_SPACE : why(buy, 0));
+  // BETA 0.8: heavy bleeding is a target of its own, and every medicine of the catalogue that helps counts
+  for (const [does, buy] of [[(u) => u.bl === 2, 'hemostat'], [(u) => u.stopBleed, 'bandage'], [(u) => u.heal >= 30, 'medkit']]) {
+    const helps = (it) => def(it).type === 'med' && does(def(it).use);
+    if (carried.some(helps)) continue;
+    const left = allItems([p.stash]).filter(helps);
+    if (left.length) assert.ok(!free || left.every((it) => def(it).w * def(it).h > 1), where + ': meds left in the stash');   // some need 2 cells and more
+    out.push(left.length ? NO_SPACE : why(buy, 0));
   }
   assert.ok(!out.includes(''), where + ': a target is open for no reason ' + out);
-  return out;
+  return out.filter((x) => x !== null);
 }
 
 test('600 random profiles: the books balance, a dry run tells the truth, one press is enough', () => {
@@ -349,8 +361,9 @@ test('a starter profile and a stocked one: what the button shows on the deploy t
   const p = newProfile();
   assert.deepEqual(quickResupply(p, true), { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: STOCKED });
   p.loadout.pockets.items = []; p.loadout.backpack.g.items = [];
-  // 30 rounds and a bandage are in the stash, the kit costs 3,000 CR
-  assert.deepEqual(quickResupply(p, true), { ok: true, needed: true, cost: 3000, moved: 31, bought: 1, msg: '弾薬・医薬品を補充した（−3,000 CR）' });
+  // 30 rounds and a bandage are in the stash; the kit costs 3,000 CR, something against heavy bleeding (BETA 0.8) 1,375
+  assert.deepEqual(quickResupply(p, true), { ok: true, needed: true, cost: 4375, moved: 31, bought: 2, msg: '弾薬・医薬品を補充した（−4,375 CR）' });
+  assert.equal(giveItems(p.stash, 'hemostat', 1), 0);
   assert.equal(giveItems(p.stash, 'medkit', 1), 0);
   assert.equal(quickResupply(p, true).cost, 0);
 });
