@@ -246,7 +246,8 @@ function gunModel(cls, d, p, plain) {
     const l = z ? 6 + Math.min(1, z - 1) * 7 : top > 1.8 ? 12 : 10, r = z >= 1.7 || top > 1.8 ? 2 : 1.6, c = col(st, STEEL);
     add(sx, -r * 0.72, l, r * 1.44, c); add(sx - 0.8, -r, 2.4, r * 2, c); add(sx + l - 2.4, -r - 0.3, 2.8, r * 2 + 0.6, c); add(sx + l * 0.45, -r - 0.9, 1.8, 1.2, c);
     glass = [sx + l - 0.4, -r + 0.3, 0.9, r * 2 - 0.6];
-  } else if (z || (!st && cls === 'rifle')) { add(sx + 0.6, -1.5, z ? 3.6 : 4, 3, col(st, STEEL)); glass = [sx + (z ? 3.6 : 4), -1.1, 0.8, 2.2]; }
+  } else if (st && !z) add(sx + 1.4, -1.2, 1.6, 2.4, col(st, STEEL));           // iron sights
+  else if (z || cls === 'rifle') { add(sx + 0.6, -1.5, z ? 3.6 : 4, 3, col(st, STEEL)); glass = [sx + (z ? 3.6 : 4), -1.1, 0.8, 2.2]; }
   // lamp and laser on the left of the fore-end
   const eye = [];
   if (tac || d.lamp || d.laser) {
