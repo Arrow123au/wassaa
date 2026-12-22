@@ -231,7 +231,7 @@ export function needs(a) {
   if (light) add('light', 60 + light * 6, '出血');
   const c = condition(b);
   if (c.legs && !(b.pk > 0)) add('leg', 58, '脚を負傷');
-  if (PARTS.some((k) => destroyed(b, k))) add('surgery', 46, '部位破壊');
+  if (PARTS.some((k) => destroyed(b, k))) add('surgery', 46, '要手術');
   if (PARTS.some((k) => b.frac[k])) add('frac', 48, '骨折');
   if (vital >= 0.45 && lack > 12) add('heal', Math.min(44, 14 + lack * 0.16), '負傷');
   if (c.pain > 0.3) add('pain', 30, '痛み');
@@ -268,7 +268,7 @@ export function useScore(a, use, need, cost = 0) {
 export function tell(a, k, got) {
   if (!got || a.kind !== 'player') return;
   const n = BODY[k].name;
-  if (got.gone) emit('toast', { msg: `${n}が動かない`, kind: 'bad' });
+  if (got.gone) emit('toast', { msg: k === 'belly' ? '腹に深手。水と食べ物が早く減る' : `${n}が動かない`, kind: 'bad' });
   else if (got.frac) emit('toast', { msg: `${n}を骨折した`, kind: 'bad' });
   if (got.heavy) emit('toast', { msg: `${n}から大出血`, kind: 'bad' });
 }
