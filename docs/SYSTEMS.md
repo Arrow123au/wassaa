@@ -121,3 +121,6 @@ BETA 0.8 で、体・銃・投てき物・鍵・商人・治療・保険・図�
 | `tests/care.test.mjs` | 回復、診療所、修理、保険 |
 | `tests/dex.test.mjs` | 図鑑、収集、噂、幻 |
 | `tests/data.test.mjs` | 1,740品の名前・説明・値段・大きさ・絵 |
+| `tests/invfuzz.test.mjs` | 持ち物の2万回のでたらめな操作（拠点とレイド）。品物・弾・部品・支給品の数が変わらず、重なりもないこと |
+| `tests/invlogic.test.mjs` | 持ち物の判断：体の画面の提案、銃への落とし込み、改造台、まとめ売り |
+| `tests/folk.test.mjs` | 人と銃の絵：装備と部品が見た目に出ること、銃口の位置 |

@@ -563,22 +563,39 @@ to stand under it, it turns see-through (`seeThrough()`, class `thru`). `tests/h
 (sizes, both hands, control scales, full states) and finds overlaps, cut text and small targets: a new block has to be added
 to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
-### js/ui/invui.js (invui agent)
+### js/ui/invui.js, css/inv.css (invui agent)
 ```
 export const InvUI = {
   init(),                    // builds the raid overlay inside #inv-overlay
-  openRaid(raid), close(), isOpen(), update(raid, dt), refresh(),
+  openRaid(raid), close(), isOpen(), update(raid, dt), refresh(), end(),
+  showBody(raid = G.raid),   // the body panel: over the raid, or in the hub while 倉庫 is mounted
+  openBench(it),             // hub: the workbench for a gun, or for a part
+  hint(text),                // a hint at the lower edge; false while a card or pane is open (the coach asks again)
   mountHub(el, opts),        // stash + loadout editor inside a hub tab element; opts { onChange }
   unmountHub(),
 };
 ```
-Grid UI for equipment slots, rig/pockets/backpack/pouch, loot (container/corpse/ground) and the stash. Interactions
-(touch-first): tap = item card (name, type, rarity, value, weight, stats, actions: use/equip/unload/split/drop/sell
-in hub; the value stands in its head and the price on 売る, because the card scrolls on small screens), double-tap = quick move to the best destination, long-press 300 ms (or mouse drag) = drag with a ghost,
-rotate button while dragging, drop-target highlighting (valid green / invalid red). Loot pane buttons: 全回収
-(take all), 貴重品 (take valuables), 整理 (sort). Uses inventory.js (canPlace, place, removeItem, autoPlace,
-mergeStack, splitStack, sortGrid, allowedIn), profile.js (slotAccepts, fixBagKind, sell, sellPrice) and
-icons.js `iconURL(def(it), cellPx, dpr, rotated)`. Cell size 40–48 css px on phones. Must handle 360×640 portrait.
+invui.js holds the session (one for the raid, one for the hub): what is open, what a finger is doing, what an action does to
+the grids. The pieces are modules of their own, each explained in its first lines:
+
+| File | What |
+|---|---|
+| `invgrid.js` | cells, item pictures (drawn a few per frame), grids and lists that only build the rows in sight |
+| `invlist.js`, `kana.js` | logic: filter, search (also by reading: だんやく finds 弾薬), order, what a bulk sale leaves alone, the best find, better or worse than what is worn |
+| `invcard.js` | the card of an item: worth, who wants it, comparison, actions with the most likely first (`actionsOf` is pure logic) |
+| `invpane.js` | panes: filter, order, bulk sale with 「何を残す？」, what the weight does |
+| `modui.js` | the workbench: sockets around the gun, parts that fit, what each would change; in a raid only `FIELD_SLOTS` |
+| `bodyui.js` | the body panel: seven parts, wounds and what they do, medicine at work, what would help, the best first |
+| `invkeys.js` | arrow keys, Enter, focus in cards and panes |
+| `itemfacts.js` | what there is to say about an item (also used by 取引 and 図鑑) |
+
+Interactions (touch first): tap = card, double tap = quick move to the best destination, long press 300 ms (or mouse drag)
+= drag with a ghost, a button that turns it, valid cells green and invalid ones red. Dropped on a gun: rounds load it, a
+part opens the workbench, a tool mends it, a part that does not fit is refused with the reason. Loot pane: 全回収, 貴重品,
+整理, and the best thing named with its value and 取る beside it. In the raid header the block with HP, water and energy
+leads to the body panel; at home the button 体 above the equipment does.
+Every move is all or nothing. `tests/invfuzz.test.mjs` does 20,000 random actions and counts things, rounds, parts and
+issued goods after each: a new action belongs in there. Cell size 40–48 css px on phones. Must handle 360×640 portrait.
 
 ### js/ui/screens.js (screens agent)
 ```
