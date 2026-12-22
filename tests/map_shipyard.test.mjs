@@ -16,6 +16,7 @@ import { newProfile, migrate } from '../js/game/profile.js';
 import { GameMap } from '../js/world/map.js';
 import { lineWalkable } from '../js/world/path.js';
 import { Raid } from '../js/raid/raid.js';
+import { updateSupply } from '../js/raid/supply.js';
 import { SKIN, craneClearance, ownedTiles, paintShipyard, paintYardGround } from '../js/render/shipyard.js';
 
 const map = new GameMap(shipyard);
@@ -246,9 +247,9 @@ test('raids start fair and use all entry points; the supply crate lands where ev
     assert.ok(n.stray >= RAID.strayCap - 3 && n.stray <= RAID.strayCap - 2, n.stray + ' strays at the start');
     if (seed > 60) continue;
     r.t = r.supplyDropAt;
-    r.updateSupplyDrop(0.1);
+    updateSupply(r, 0.1);
     const { tx, ty, x, y } = r.supplyDrop;
-    assert.ok('",.:'.includes(at(tx, ty)) && r.map.reachable(tx, ty) && Math.hypot(x - p.x, y - p.y) >= 480, 'crate at ' + [tx, ty]);
+    assert.ok('",.:'.includes(at(tx, ty)) && D4.every(([dx, dy]) => r.map.reachable(tx + dx, ty + dy)) && Math.hypot(x - p.x, y - p.y) >= 480, 'crate at ' + [tx, ty]);
   }
   assert.deepEqual(new Set(Object.keys(used)), new Set(shipyard.playerSpawns.map((p) => p.x + ',' + p.y)));
   for (const [k, n] of Object.entries(used)) assert.ok(n / N < 0.25, 'entry ' + k + ' in ' + (100 * n / N).toFixed(0) + ' % of raids');

@@ -1007,7 +1007,7 @@ function drawWorld(raid, map, p, t, R) {
   }
   // containers
   const cs = raid.containers || EMPTY;
-  if (seenC.length !== cs.length) { seenC = new Uint8Array(cs.length); visC = new Uint8Array(cs.length); }
+  if (seenC.length !== cs.length) { const was = seenC; seenC = new Uint8Array(cs.length); seenC.set(was.subarray(0, cs.length)); visC = new Uint8Array(cs.length); }
   visC.fill(0);
   for (let k = 0; k < cs.length; k++) {
     const c = cs[k];

@@ -220,7 +220,7 @@ function exKindLabel(e) {
     case 'always': return '常時';
     case 'chance': return '不定期 ' + Math.round((e.p ?? 0.5) * 100) + '%';
     case 'paid': return '有料 ' + fmt(e.cost || 0) + ' CR';
-    case 'switch': return '要操作';   // the route line below the list names the panel
+    case 'switch': return '要起動';   // the route line below the list names the panel
     default: return '';
   }
 }
@@ -679,7 +679,7 @@ async function sellOne(p, u, ctx) {
   const full = it.g && it.g.items.length > 0;
   if (price >= 5000 || (d.rarity || 1) >= 4 || full || task || hasIssued(it)) {
     App.sfx('ui_click');
-    let msg = it.issued ? 'ミナトは支給品を買い取りません。\n' + d.name + ' を 0 CR で手放しますか？'
+    let msg = it.issued ? 'ミナトは支給品を買い取りません。\n' + d.name + ' を ' + fmt(price) + ' CR で手放しますか？'
       : d.name + (n > 1 ? ' ×' + n : '') + ' を ' + fmt(price) + ' CR で売りますか？';
     if (!it.issued && hasIssued(it)) msg += '\n中の支給品は買い取られません。';
     if (full) msg += '\n中に入っている物もまとめて売却されます。';
@@ -1034,7 +1034,7 @@ export const Panes = { deploy: Deploy, trade: Trade, tasks: Tasks, records: Reco
 /** Number of tasks whose rewards can be claimed (tab badge). */
 export function claimableCount(p) {
   let n = 0;
-  if (p && p.tasks) for (const k in p.tasks) if (p.tasks[k] && p.tasks[k].state === 'done') n++;
+  if (p && p.tasks) for (const t of TASKS) if (p.tasks[t.id] && p.tasks[t.id].state === 'done') n++;
   return n;
 }
 

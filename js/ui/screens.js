@@ -414,6 +414,7 @@ function minatoPrompt(a) {
     '条件: セリフの本文だけを書く。前置き、括弧書き、引用符、絵文字は使わない。実在の人物名・企業名・ゲーム名は出さない。全体で120字以内。',
     '',
     '出撃結果:',
+    '- 出撃先: ' + (r.mapName || mapById(r.map).name),
     '- 結果: ' + state,
     '- 経過時間: ' + Math.floor(t / 60) + '分' + (t % 60) + '秒',
     '- 霧: ' + (r.cond || '不明'),
@@ -421,6 +422,9 @@ function minatoPrompt(a) {
     '- 命中率: ' + (r.shots ? Math.round((r.hits || 0) / r.shots * 100) + '%' : '撃っていない'),
     '- 受けたダメージ: ' + Math.round(r.dmgTaken || 0),
     r.state === 'extracted' ? '- 持ち帰った戦利品: ' + fmt(r.lootValue || 0) + ' CR 相当' + (top ? '（主な品: ' + top + '）' : '') : '- 失った装備: ' + fmt(r.lostValue || 0) + ' CR 相当',
+    ap.recording ? '- 十三番船の無線記録「' + ap.recording.title + '」を持ち帰った' : r.recordingId && r.state !== 'extracted' ? '- 無線記録を手に入れたが、持ち帰れなかった' : '',
+    r.supplyOpened ? '- 赤い発炎筒の下に落ちた封鎖物資箱を開けた' : '',
+    (ap.tasksDone || []).length ? '- 果たした依頼: ' + ap.tasksDone.map((id) => taskDef(id)?.name).filter(Boolean).join('、') : '',
     (ap.levelUps || 0) > 0 ? '- この出撃でランナーのレベルが上がった' : '',
   ].filter(Boolean).join('\n');
 }

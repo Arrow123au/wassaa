@@ -51,8 +51,8 @@
 .tr-emb { flex: none; width: 72px; height: 72px; }
 .tr-emb.small { width: 48px; height: 48px; }
 
-/* rarity edge used by item rows / chips */
-.of-ic, .lo-ic, .rs-it-ic, .tk-ri, .mg-it { --rc: var(--mist-2); }
+/* rarity edge used by item rows / chips: .r1–.r5 on the row or the chip set the colour */
+#scr-hub, #scr-result { --rc: var(--mist-2); }
 
 @keyframes sc-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes sc-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }

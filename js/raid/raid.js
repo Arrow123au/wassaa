@@ -390,7 +390,7 @@ export class Raid {
     for (const dr of this.map.doors) {
       if (dr.open) continue;
       const d = rectDist(p.x, p.y, dr.tx * T, dr.ty * T, T, T);
-      if (d < R - 6) consider('door', dr, d, '金庫室の扉を開ける');
+      if (d < R - 6) consider('door', dr, d, '保管庫の扉を開ける');
     }
     for (const ex of this.extracts) {
       if (ex.kind !== 'paid' || ex.paid) continue;
@@ -453,7 +453,7 @@ export class Raid {
         this.map.setDoorOpen(dr.tx, dr.ty);
         this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
         emit('door', { tx: dr.tx, ty: dr.ty });
-        emit('toast', { msg: '金庫室の扉が開いた', kind: 'good' });
+        emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
         return true;
       }
       case 'pay': {
@@ -554,7 +554,7 @@ export class Raid {
     for (const ex of this.extracts) {
       if (ex.known) continue;
       const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
-      if (dist2(p.x, p.y, cx, cy) < 200 * 200) { ex.known = true; emit('toast', { msg: ex.name + (ex.open ? '：脱出可能だ' : '：今回は使えない'), kind: ex.open ? 'good' : 'warn' }); }
+      if (dist2(p.x, p.y, cx, cy) < 200 * 200) { ex.known = true; ex.knownAt = this.t; emit('toast', { msg: ex.name + (ex.open ? '：脱出可能だ' : '：今回は使えない'), kind: ex.open ? 'good' : 'warn' }); }
     }
     if (inEx && this.usable(inEx)) {
       if (!this.extracting || this.extracting.ex !== inEx) { this.extracting = { ex: inEx, t: 0, last: RAID.extractTime }; emit('extract_open', { ex: inEx }); }
@@ -569,13 +569,13 @@ export class Raid {
     }
     if (inEx && !this.usable(inEx) && this._closedWarned !== inEx) {
       this._closedWarned = inEx;
-      let msg = 'この脱出口は使えない';
+      let msg = inEx.name + '：今回は使えない';
       if (inEx.kind === 'paid') msg = '通過料 ' + (inEx.cost || 0).toLocaleString('ja-JP') + ' CR が必要';
       if (inEx.kind === 'switch') {
         const sw = this.switches.find((s) => s.id === inEx.switchId);
         msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の起動が必要' : inEx.name + 'の到着まで ' + Math.ceil(inEx.openAt - this.t) + ' 秒';
       }
-      emit('toast', { msg, kind: 'warn' });
+      if (inEx.kind !== 'chance' || this.t - inEx.knownAt > 8) emit('toast', { msg, kind: 'warn' });   // it said so on the way in
     }
     if (!inEx) this._closedWarned = null;
   }
@@ -677,6 +677,7 @@ export class Raid {
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, seed: this.seed,
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
+      supplyOpened: (this.supplyDrop?.container.revealed || 0) > 0,
     };
     emit('raid_end', { state, result: this.result });
   }
