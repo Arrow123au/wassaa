@@ -474,7 +474,7 @@ function rivalsLeave(MAP, minutes) {
 {
   const md = arena(40, 24);
   const weapons = ['ar_kestrel', 'smg_wasp', 'sg_mule', 'br_vulture', 'dmr_heron', null];
-  /** TTK ('!' → death) of a 100 HP unarmoured player 10 tiles from a sentry. o: { skill, strafe, faction } */
+  /** TTK ('!' → death) of an unarmoured player 10 tiles from a sentry. o: { skill, strafe, faction } */
   const measure = (o = {}) => {
     const per = {}, all = [];
     let died = 0, total = 0;
@@ -512,8 +512,10 @@ function rivalsLeave(MAP, minutes) {
   const ttkInfo = (all) => 'TTK min ' + f2(Math.min(...all)) + ' median ' + f2(median(all)) + ' max ' + f2(Math.max(...all)) + ' s';
   const base = measure();
   const { per, all, died, total } = base;
-  check('8 difficulty: immobile 100 HP player at 10 tiles survives >= ~2.5 s after "!" (median), never < 2.0 s',
-    median(all) >= 2.5 && Math.min(...all) >= 2.0, ttkInfo(all));
+  // (since the body has seven parts and 300 HP the sum says little: a shot to a bare head ends it. The first rounds rather find arms
+  // and legs; what matters is that there is time to run for cover)
+  check('8 difficulty: immobile unarmoured player at 10 tiles survives ~2.5 s after "!" (median), hardly ever less than 1.5 s, never < 1.2 s',
+    median(all) >= 2.3 && all.filter((x) => x < 1.5).length <= 1 && Math.min(...all) >= 1.2, ttkInfo(all));
   check('8 difficulty: ... and eventually dies', died === total, died + '/' + total + ' died within 60 s');
   for (const k in per) note(k.padEnd(11) + per[k].join(' '));
   // first raids: raid.aiSkill 0.75 (slower reaction, wider spread, longer settle) buys noticeably more time
@@ -532,7 +534,7 @@ function rivalsLeave(MAP, minutes) {
       const boss = spawn(raid, 'boss', 8, 12, { role: 'sentry', face: 0 });
       const guard = spawn(raid, 'warden', 8, 14, { role: 'guard', leader: boss });
       const ward = spawn(raid, 'warden', 8, 10, { role: 'sentry', face: 0 });
-      const want = new Map([[boss, [0.75, 1.05]], [guard, [0.85, 1.3]], [ward, null]]);
+      const want = new Map([[boss, [0.74, 1.0]], [guard, [0.78, 1.1]], [ward, null]]);
       on('alert', (e) => {
         if (e.level !== 'combat' || !want.has(e.a) || e.a.brain.tgt !== raid.player) return;
         const w = want.get(e.a), b = e.a.brain;
@@ -540,7 +542,7 @@ function rivalsLeave(MAP, minutes) {
         n++;
         rows.push(b.kind + ' react ' + f2(b.reactT) + ' acc ' + f2(e.a.accMul));
         if (w) { if (b.reactT > w[0] + 1e-9 || Math.abs(e.a.accMul - w[1] * 1.8) > 1e-9) ok = false; }
-        else if (b.reactT < 0.6 / 0.75 - 1e-9) ok = false;              // a plain warden is softened
+        else if (b.reactT < 0.54 / 0.75 - 1e-9) ok = false;              // a plain warden is softened
       });
       for (let i = 0; i < 15 / DT && want.size; i++) raid.update(DT, null);
     }

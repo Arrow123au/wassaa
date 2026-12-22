@@ -10,11 +10,11 @@
 //
 // Fairness: sight = range (never beyond the player's own sight range) ∧ view cone ∧ raid.los, so walls and fog
 // never leak; proximity (< 2 tiles) ignores facing but still needs LOS. Hearing reacts to the NOISE POSITION, never
-// to the live position. ≥ 0.6 s reaction before the first shot; then the fire 'walks in': unsettled shots are aimed
+// to the live position. ≥ 0.5 s reaction before the first shot; then the fire 'walks in': unsettled shots are aimed
 // beside the target (clean misses at first, tracers the player can read) and close in as the aim settles over
 // ~2–3.5 s of continuous sight (slower against moving targets and for one-/two-hit weapons, drained while the target
 // is out of sight); spread (a.accMul) tightens with it; extra spread at long range and against moving or sneaking
-// targets; short bursts with pauses. An immobile 100 HP player at 10 tiles survives ≈ 2.5–3 s after the '!'.
+// targets; short bursts with pauses. An immobile, unarmoured player at 10 tiles survives ≈ 2.5–3 s after the '!'.
 // raid.aiSkill < 1 (a player's first raids) divides reaction, spread and settle against the player (see skillVs).
 // Budgets: perception at 8–12 Hz per AI (staggered by id, cached in between), ≤ 2 A* searches and ≤ 2 cover
 // searches per raid update across all AI (module-level queue keyed on raid.t), no per-frame allocations in the hot
@@ -77,22 +77,22 @@ const KIND = {
     flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55, sup: 1.1, mark: -0.35,
   },
   warden: {
-    cone: 100, range: 1, react: [0.5, 0.75], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 5.0, lookTurn: 2.4,
+    cone: 100, range: 1, react: [0.54, 0.78], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 5.0, lookTurn: 2.4,
     speed: 0.98, patrol: 0.7, burst: [2, 4], burstGap: [0.4, 0.75], semiGap: [0.35, 0.6], leash: 18, invLeash: 28, fast: 'walk',
     flee: 0, coverP: 1, flank: true, lostMax: 2.4, farShot: 1, sup: 3.5, mark: 0.5,
   },
   guard: {
-    cone: 100, range: 1, react: [0.5, 0.75], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 4.8, lookTurn: 2.4,
+    cone: 100, range: 1, react: [0.54, 0.78], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 4.8, lookTurn: 2.4,
     speed: 0.98, patrol: 0.8, burst: [2, 4], burstGap: [0.4, 0.75], semiGap: [0.35, 0.6], leash: 10, invLeash: 11, fast: 'walk',
     flee: 0, coverP: 1, flank: false, lostMax: 2.6, farShot: 1, sup: 4.5, mark: 0.5,
   },
   rival: {
-    cone: 90, range: 1, react: [0.45, 0.7], acc: 1.05, settleT: 1.5, walk: 2.0, err: 0.6, lead: 0.85, aimTurn: 5.5, lookTurn: 2.8,
+    cone: 90, range: 1, react: [0.54, 0.76], acc: 1.05, settleT: 1.5, walk: 2.0, err: 0.6, lead: 0.85, aimTurn: 5.5, lookTurn: 2.8,
     speed: 1, patrol: 0.86, burst: [2, 5], burstGap: [0.35, 0.7], semiGap: [0.35, 0.55], leash: 1e4, invLeash: 1e4, fast: 'sprint',
     flee: 0, coverP: 1, flank: true, lostMax: 2.0, farShot: 0.6, sup: 2, mark: 0.7,
   },
   boss: {
-    cone: 100, range: 1, react: [0.5, 0.7], acc: 1.0, settleT: 1.7, walk: 2.2, err: 0.7, lead: 0.7, aimTurn: 4.0, lookTurn: 2.0,
+    cone: 100, range: 1, react: [0.54, 0.74], acc: 1.0, settleT: 1.7, walk: 2.2, err: 0.7, lead: 0.7, aimTurn: 4.0, lookTurn: 2.0,
     speed: 0.82, patrol: 0.7, burst: [3, 6], burstGap: [0.5, 0.85], semiGap: [0.4, 0.7], leash: 12, invLeash: 14, fast: 'walk',
     flee: 0, coverP: 0, flank: false, lostMax: 3, farShot: 1, sup: 5, mark: 0.5,
   },
@@ -1199,7 +1199,7 @@ function followLead(raid, S, a, b, L, dt) {
     if (L.speed > 12) b.folA = Math.atan2(L.vy, L.vx);
     const i = b.sq.list.indexOf(a), back = (1.6 + 0.8 * i) * T, side = (i & 1 ? 0.9 : -0.9) * T, c = Math.cos(b.folA), n = Math.sin(b.folA);
     if (!snapReach(raid, S, a, L.x - c * back - n * side, L.y - n * back + c * side, 1) || !raid.map.raySight(L.x, L.y, SX, SY)) { SX = L.x; SY = L.y; }
-    if (!b.hasGoal || dist2(SX, SY, b.goalX, b.goalY) > 1.5 * T * T) { b.goalX = SX; b.goalY = SY; b.hasGoal = true; if (b.navState === NAV_DONE || b.navState === NAV_FAIL) navReset(b); }
+    if ((!b.hasGoal || dist2(SX, SY, b.goalX, b.goalY) > 1.5 * T * T) && !pastEntry(raid, a, b, SX, SY)) { b.goalX = SX; b.goalY = SY; b.hasGoal = true; if (b.navState === NAV_DONE || b.navState === NAV_FAIL) navReset(b); }
   }
   if (b.hasGoal && d2 > (L.speed > 12 ? 5 : 11) * T * T) {
     a.speedMul = b.P.speed * (d2 > 16 * T * T ? 1 : b.P.patrol);
@@ -2262,7 +2262,8 @@ function shoot(raid, a, b, dt) {
     if (!b.ffClear) { if (b.cs === CS_HOLD || b.cs === CS_COVER) { b.cs = CS_STRAFE; b.strafeT = 0; } return; }
     // where the aim goes (body.js rollPart): a steady hand near by finds chest and head, a nervous one anything
     const M = b.P.mark, near = 1.4 - d / (16 * T);
-    a.mark = M > 0 ? M * b.settle * (near > 1 ? 1 : near < 0.3 ? 0.3 : near) : M;
+    // (the first hits of a fight mostly find arms and legs: they are the warning, not the end)
+    a.mark = M > 0 ? M * b.settle * (near > 1 ? 1 : near < 0.3 ? 0.3 : near) - (tgt.kind === 'player' && b.settle < 0.7 ? 0.8 * (1 - b.settle / 0.7) : 0) : M;
   } else a.mark = -0.3;
   const P = b.P, slow = blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1;
   if (wd.auto || wd.burst > 1) {
