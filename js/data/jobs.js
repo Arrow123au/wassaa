@@ -37,7 +37,7 @@ export const TRADER_TASKS = [
   // ---- ナギ: the clinic
   {
     id: 'na_shelf', name: '空いた薬棚', giver: 'nagi',
-    desc: '棚が空のまま患者を迎えたくないの。医療用品なら何でも助かる。',
+    desc: '棚が空のまま患者を迎えたくないの。医療器材なら何でも助かる。薬と包帯は足りてる。',
     goal: { type: 'handover', cat: 'medsup', n: 5 },
     reward: { cr: 6500, xp: 500, items: [['med_boatbox', 1]] }, requires: [], minLevel: 2,
   },

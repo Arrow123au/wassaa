@@ -35,7 +35,7 @@ export const TIPS = {
   sound: '周囲のリングは、視界外の足音や銃声の方向を示す',
   throw: '「投げる」を押したまま引くと狙える。離すと投げる',
   jam: '弾が詰まったら「直す」。傷んだ銃ほどよく詰まる。修理はヨイチの店で',
-  load: PLAYER.weight.soft + ' kg を超えると足が鈍り、' + PLAYER.weight.hard + ' kg で走れない。いらない物は置いていけ',
+  load: PLAYER.weight.hard + ' kg を超えると走れない。いらない物は置いていけ',   // the HUD has just said that the feet are slower
   water: '左上の細い線は水と食べ物の残り。尽きるとHPが減る。所持品から何か飲め',
   food: '食べ物は所持品から使う。空腹が続くとHPが減る',
   scope: '倍率つきの照準器は、狙っている間だけ前が遠くまで見える。脇は見えにくい',

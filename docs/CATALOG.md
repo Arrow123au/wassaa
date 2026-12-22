@@ -157,7 +157,7 @@ One key per site of `js/data/locks.js` (36 per map, kind and place are in the co
 find it. `n` = number of uses 4–40. CR: tier 1 1,200–5,000 · tier 2 4,000–14,000 · tier 3 12,000–45,000, safes and weapon cases dearer.
 
 ### goods — type `valuable` (somebody pays for it) or `junk` (scrap and consumables, r1–2, mostly below 1,500)
-`cat=` one of elec 電子部品 · tool 工具 · hard 金物 · ind 産業部品 · chem 薬品・燃料 · build 建材 · house 日用品 · cloth 衣類・布 · office 事務用品 · medsup 医療用品 ·
+`cat=` one of elec 電子部品 · tool 工具 · hard 金物 · ind 産業部品 · chem 薬品・燃料 · build 建材 · house 日用品 · cloth 衣類・布 · office 事務用品 · medsup 医療器材 ·
 jewel 宝飾 · art 美術・骨董 · doc 文書・情報 · coll 収集品 · toy 玩具・遊戯 · sport 運動用品 · souv 土産 · sea 船具・漁具.
 `map=port|refinery|shipyard` only found there (about every tenth). Sizes: two thirds 1x1, a quarter 2 cells, the rest up to 3x3.
 Traders take goods in exchange, the hideout and the collection need them, so every item should be a thing of its own, not a recolour with another adjective.
