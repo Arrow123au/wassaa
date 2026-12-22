@@ -24,7 +24,7 @@ export const TRADER_TASKS = [
   },
   {
     id: 'yo_long', name: '霧の向こうを撃つ', giver: 'yoichi',
-    desc: '近づかれる前に終わらせるのが、いちばん静かだ。遠くから四人。',
+    desc: '近づかれる前に終わらせるのが、いちばん静かだ。霧の薄い日に、遠くから四人。',
     goal: { type: 'kill', map: any, from: 15, n: 4 },
     reward: { cr: 26000, xp: 2200, items: [['st_sc_yagura', 1]] }, requires: ['yo_head'], minLevel: 8,
   },
