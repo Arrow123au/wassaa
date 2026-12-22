@@ -1,4 +1,4 @@
-// Smoke-test the artwork and the live music bus with a real first gesture.
+// Smoke-test the loading screen, the artwork and the live music bus with a real first gesture.
 // node tests/presentation.e2e.mjs [--port=8997]
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -98,9 +98,41 @@ async function run(width, height) {
   } finally { await page.close(); }
 }
 
+/** The loading screen: a slow connection asks for patience and the game still starts; a missing file says so at once. */
+async function loading() {
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
+  page.setDefaultTimeout(8500);
+  const line = () => page.evaluate(() => { const e = document.querySelector('#boot .boot-fail'); return e && !e.hidden ? e.textContent : ''; });
+  try {
+    await page.clock.install();
+    let go; const held = new Promise((r) => { go = r; });
+    await page.route('**/js/world/vis.js', async (r) => { await held; await r.continue(); });
+    await page.goto(base, { waitUntil: 'commit' });
+    await page.waitForSelector('.boot-fail', { state: 'attached' });
+    await page.clock.runFor(8000);
+    assert.equal(await line(), '', 'no message in the first seconds');
+    await page.clock.runFor(6000);
+    assert.match(await line(), /時間がかかっています/);
+    await page.clock.runFor(32000);
+    assert.match(await line(), /失敗しました/, 'half a minute without progress');
+    go();
+    await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title', null, { polling: 100 });
+    assert.equal(await page.locator('#boot').count(), 0, 'the game starts all the same');
+    await page.unroute('**/js/world/vis.js');
+    await page.route('**/js/world/vis.js', (r) => r.abort());
+    await page.goto(base, { waitUntil: 'commit' });
+    await page.waitForSelector('.boot-fail', { state: 'attached' });
+    await page.waitForTimeout(500);
+    await page.clock.runFor(2500);
+    assert.match(await line(), /失敗しました/, 'a missing file is reported at once');
+    console.log('PASS loading screen: slow, stalled, missing file');
+  } finally { await page.close(); }
+}
+
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
+  await loading();
   for (const wh of [[568, 320], [390, 844], [1280, 800]]) await run(...wh);
 } finally {
   await browser?.close();

@@ -223,6 +223,7 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
 .boot-logo { font: 800 clamp(40px, 9vw, 72px)/1 var(--f-num); color: var(--bone); }
 .boot-sub { color: var(--mist); font-size: 14px; }
 .boot-fail { color: var(--red); font-size: 14px; padding: 0 24px; text-align: center; }
+.boot-fail.slow { color: var(--mist); }
 .boot-fail[hidden] { display: none; }
 #err {
   display: flex;
