@@ -182,6 +182,10 @@ test('a stash an older version sorted (every thing it did not know took one cell
   const at = q.stash.items.find((e) => e.it.u === gun.u);
   assert.deepEqual([at.x, at.y, q.loadout.pouch.items[0].x], [0, 0, 1], 'what lay right does not move');
   assert.deepEqual(changed(again(q), migrate(again(q))), [], 'and it stays that way');
+  const torn = again(p), n = torn.stash.items.length;
+  Object.assign(torn.stash, { w: -1, h: 1e99 });
+  const whole = migrate(torn).stash;
+  assert.deepEqual([whole.w, whole.h, whole.items.length], [10, 40, n], 'a size no grid can have is put right');
   // goods of a newer version are no part of a bulk sale
   const odd = { u: 'zz1', id: 'v_future', n: 3 };
   assert.deepEqual([bulkSale(q, [odd]).sell, bulkSale(q, [odd]).keep], [[], [odd]]);
