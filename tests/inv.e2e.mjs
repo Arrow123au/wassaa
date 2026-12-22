@@ -201,6 +201,9 @@ async function run(browser, W, H) {
   await tap('[data-a="p-stop"]'); await wait(60); const stopped = await look(() => !window.__fog.G.raid.player.heal && window.__fog.G.raid.player.body.heavy.legL === 1);
   await tap('.bh'); await page.waitForFunction(() => !window.__fog.G.raid.player.heal, null, { timeout: 9000 }); await wait(300);
   check(D + 'using it takes its time, can be stopped, and stops the bleeding when it is done', going.heal && going.foot && stopped && await look(() => !window.__fog.G.raid.player.body.heavy.legL && !document.querySelector('.bd-p.heavy')), { going, stopped });
+  await look(() => { const T = window.__inv, R = window.__fog.G.raid, pl = R.player, b = pl.body; Object.assign(b.hp, b.max); b.light = {}; b.heavy = {}; b.frac = {}; b.water = b.energy = 100; pl.stamina = 100; T.I.autoPlace(pl.inv.backpack.g, T.U.newItem('medkit')); R.onInventoryChanged(); }); await wait(400);
+  await look(() => { const p = window.__fog.G.raid.player.body; Object.assign(p.hp, p.max); p.water = p.energy = 100; }); await tap('.bh'); await wait(100); await shot('well');
+  check(D + 'a healthy runner uses nothing up, and is told why', await look(() => !window.__fog.G.raid.player.heal && /必要ない/.test(document.querySelector('.inv-msg').textContent) && (() => { const m = document.querySelector('.inv-msg').getBoundingClientRect(), e = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2); return !!e && !!document.querySelector('.inv-msg.on') && m.top >= 0 && m.bottom <= innerHeight; })()), await look(() => [!!window.__fog.G.raid.player.heal, document.querySelector('.inv-msg').textContent, document.querySelectorAll('.bh').length]));
   await tap('.ip-body [data-a="p-close"]'); await wait(100);
   check(D + 'opened from the HUD, the × leads back into the raid', await look(() => !window.__inv.L.InvUI.isOpen()));
   // ---- the back gesture of a phone does what Escape does, and never leaves a raid (a CloseWatcher takes it)
