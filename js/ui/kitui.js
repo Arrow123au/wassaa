@@ -166,6 +166,19 @@ export function miniGrid(grid, cls = '') {
   return h + '</div>';
 }
 
+// ------------------------------------------------------------------ folded groups
+/** A group that opens on a tap; `open` (an object of the screen) remembers which are, so that a new render keeps them. */
+export function foldHTML(open, key, title, note, body, cls = '') {
+  return '<details class="panel fold' + (cls ? ' ' + cls : '') + '"' + (open[key] ? ' open' : '') + '><summary data-act="fold" data-k="' + esc(key) + '">' + title + (note ? '<span class="fold-s">' + note + '</span>' : '') + svg('chevron') + '</summary>' + body + '</details>';
+}
+/** The tap on such a group (act 'fold'). */
+export function toggleFold(open, btn, e, first) {
+  const d = btn.closest('details');
+  if (e) e.preventDefault();            // set here and not by the browser, so that `open` always knows
+  open[btn.dataset.k] = d.open = !d.open;
+  if (d.open) { paintIcons(d); if (first && d.querySelector(first)) reveal(d.querySelector(first)); }
+}
+
 // ------------------------------------------------------------------ rendering
 const CONTROL_KEYS = ['act', 'id', 'i', 'k', 'v', 'u', 'map'];
 /**
@@ -271,6 +284,54 @@ export function longList(pane, box, scroller, o) {
   return list;
 }
 function fragment(t) { const f = document.createDocumentFragment(); while (t.firstChild) f.appendChild(t.firstChild); return f; }
+
+// ------------------------------------------------------------------ a sheet over the screen
+const SETTLE = 280;   // ms in which a sheet that has just come up takes no taps: the second half of a double tap
+const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select, summary, [tabindex="0"]';
+/**
+ * A panel in #modal with content of its own: the card of an item, what a trade needs. A tap on a [data-act] inside calls
+ * click(button, sheet); [data-close], the dark around it and Escape close it.
+ * Returns { root, done: Promise of what close(value) was given (null: just closed), close }
+ */
+export function sheet(html, { cls = '', label = '', click } = {}) {
+  const m = document.getElementById('modal'), from = document.activeElement, born = performance.now();
+  if (!m) return { root: null, done: Promise.resolve(null), close() {} };
+  m.innerHTML = '<div class="dlg ' + cls + '" role="dialog" aria-modal="true" aria-label="' + esc(label) + '" tabindex="-1">' + html + '</div>';
+  m.classList.add('on');
+  const root = m.firstElementChild;
+  let resolve, over = false;
+  const s = { root, done: new Promise((r) => { resolve = r; }), close(v = null) {
+    if (over) return;
+    over = true;
+    window.removeEventListener('keydown', keys, true);
+    m.removeEventListener('click', tap);
+    gone.disconnect();
+    if (root.isConnected) { m.classList.remove('on'); m.innerHTML = ''; }
+    if (from && from.isConnected && from !== document.body) from.focus({ preventScroll: true });
+    resolve(v);
+  } };
+  const tap = (e) => {
+    if (performance.now() - born < SETTLE) return;
+    if (e.target === m || e.target.closest('[data-close]')) { s.close(); return; }
+    const b = e.target.closest('[data-act]');
+    if (b && !b.disabled && click) safe(() => click(b, s));
+  };
+  const keys = (e) => {
+    if (!root.isConnected) { s.close(); return; }                        // another dialog took its place
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); s.close(); return; }
+    if (e.key !== 'Tab') return;
+    const all = [...root.querySelectorAll(FOCUSABLE)].filter((b) => b.offsetParent), at = all.indexOf(document.activeElement);
+    if (!all.length) return;
+    if (at < 0 || (e.shiftKey ? at === 0 : at === all.length - 1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+  };
+  const gone = new MutationObserver(() => { if (!root.isConnected) s.close(); });
+  gone.observe(m, { childList: true });
+  window.addEventListener('keydown', keys, true);
+  m.addEventListener('click', tap);
+  post(root);
+  root.focus({ preventScroll: true });
+  return s;
+}
 
 // ------------------------------------------------------------------ one hint at a time
 /** A line that explains a screen once: gone for good after a tap on it. '' when it was read. */
