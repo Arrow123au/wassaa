@@ -1445,7 +1445,8 @@ class Session {
     const g = this.stash, v = this.stashView;
     if (!v) return;
     if (!g) { v.setGrid(null); this.listView.el.hidden = true; return; }
-    const p = G.profile, all = g.items.map((e) => e.it), f = facets(all, p, (id) => this.wanted(id)), q = look.query.trim();
+    const p = G.profile, all = g.items.map((e) => e.it), f = facets(all), q = look.query.trim();
+    for (const it of all) if (this.wanted(it.id)) f.want++;   // the answers are kept for the marks on the items
     if (look.filter !== 'all' && !all.some(keeps(look.filter, p)) && !q) look.filter = 'all';   // the last one of them is gone
     this.renderChips(f);
     let its = all;

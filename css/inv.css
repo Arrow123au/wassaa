@@ -1265,7 +1265,7 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .inv-hub.port.short .inv-carried { margin-top: 7px; }
 .inv-hub.port.short .inv-stash { padding-top: 4px; }
 .inv-hub.port.short .ist-head { margin-bottom: 2px; }
-.inv-hub.port.short .ist-stow { min-height: 40px; margin-bottom: 4px; }
+.inv-hub.port.short .ist-stow { margin-bottom: 4px; }
 .inv-hub.port.short .is-load .ld-n { top: auto; bottom: 5px; }
 .inv-root:not(.port) .bd.lh { grid-template-columns: 6.4fr minmax(222px, 5fr); }
 .inv-root:not(.port) .bd.lh .bd-l { order: 2; }
