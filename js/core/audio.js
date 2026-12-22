@@ -959,7 +959,7 @@ function drip(k, o, t) {
 
 /** Ears that ring after a blast: high partials that beat against each other and fade for seconds. */
 function earRing(k, o, t) {
-  for (const [f, a] of [[3480, 1], [3493, 0.8], [5230, 0.3], [2215, 0.25]]) tone(k, 'sine', f, f * 0.996, 3.5, t, 0.03, a, 1.15, o, 0.35);
+  for (const [f, a] of [[3480, 1], [3493, 0.8], [5230, 0.3], [2215, 0.25]]) tone(k, 'sine', f, f * 0.996, 3.3, t, 0.03, a, 0.85, o, 0.35);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1015,7 +1015,7 @@ const SOUNDS = {
   kia: def(UI, { synth: kia, len: 2.15, lvl: 0.5, peak: 0.5, tau: 1, pj: 0, vj: 0 }),
   mia: def(UI, { synth: mia, len: 2.1, lvl: 0.45, peak: 0.35, tau: 1, pj: 0, vj: 0 }),
   survive: def(UI, { synth: survive, len: 2.15, lvl: 0.38, peak: 0.4, tau: 1, pj: 0, vj: 0 }),
-  ear_ring: def(UI, { synth: earRing, len: 4.2, lvl: 0.05, peak: 0.05, tau: 1.2, pj: 0.02 }),
+  ear_ring: def(UI, { synth: earRing, len: 3.9, lvl: 0.05, peak: 0.05, tau: 1.2, pj: 0.02 }),
   heartbeat: def(UI, { synth: heartbeat, len: 0.65, lvl: 0.32, peak: 0.2, tau: 0.15, pj: 0.02 }),
   amb_foghorn: def(SFX, { cat: 'amb', synth: foghorn, len: 4.05, lvl: 0.3, peak: 0.2 }),
   amb_gull: def(SFX, { cat: 'amb', synth: gull, len: 1.8, lvl: 0.12, peak: 0.1 }),
