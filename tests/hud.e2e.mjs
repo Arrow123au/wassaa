@@ -50,6 +50,26 @@ await page.waitForTimeout(250);
 let w = await dbg(); ok('a grenade close by, fire underfoot and a radio call are shown', w.danger.nades === 1 && w.danger.cloud === 'fire' && w.danger.radio, w.danger);
 await page.waitForTimeout(6500);
 w = await dbg(); ok('and gone when they are over', w.danger.nades === 0 && !w.danger.cloud && !w.danger.radio, w.danger);
+// the map: where the keys fit, the rumour, the jobs
+const known = () => page.evaluate(() => { const e = document.querySelector('.hm-scroll'); return { text: document.querySelector('.hm-more').textContent, rows: document.querySelectorAll('.hm-row').length, more: e.classList.contains('more'), top: e.scrollTop, side: document.querySelector('.hm-side').scrollHeight <= document.querySelector('.hm-side').clientHeight + 1 }; });
+const told = await page.evaluate(async () => {
+  const F = window.__fog, r = F.G.raid, pr = F.G.profile, { LOCKS, LOCK_BY_ID } = await import('/js/data/locks.js'), { isLocked } = await import('/js/raid/lock.js'), id = r.map.id, { ITEMS } = await import('/js/data/items.js');
+  const [a, b2] = r.containers.filter(isLocked).filter((c) => LOCK_BY_ID[c.lock.id].tier === 1).slice(0, 2), rum = r.containers.find((c) => isLocked(c) && LOCK_BY_ID[c.lock.id].tier === 3);
+  for (const g of r.player.carriedGrids()) g.items.length = Math.min(g.items.length, 2);
+  for (const c of [a, b2]) __give((d) => d.type === 'key' && d.lock === c.lock.id);
+  __give((d) => d.type === 'key' && d.lock && !d.lock.startsWith(id) && d.lock !== 'any');
+  const it = Object.values(ITEMS).find((d) => d.rarity === 6 && !d.map); pr.rumor = { id: it.id, map: id, lock: rum.lock.id, until: 99 };
+  window.__a = a; return { name: it.name, zone: LOCK_BY_ID[rum.lock.id].zone };
+});
+const mb = await btn('map'); await page.touchscreen.tap(mb.x, mb.y); await page.waitForTimeout(500);
+let kn = await known(), kd = (await dbg()).know;
+ok('map: two boxes for the keys in the bag, one key for elsewhere, the rumour with its area, jobs', kn.rows === 2 && kn.text.includes('ほかの地区の鍵　1本') && kn.text.includes(told.name) && kn.text.includes(told.zone) && kd.keys === 2 && kd.rumor === told.zone && kd.jobs > 0, [kn, kd, told]);
+ok('map: the list scrolls and says so', kn.more && kn.side, kn);
+const sc = await page.evaluate(() => { const r = document.querySelector('.hm-scroll').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+await page.touchscreen.tap(...sc); await page.waitForTimeout(200); ok('map: a tap on the list leaves it open', (await dbg()).mapOn);
+await page.evaluate(() => { __a.lock.open = true; }); await page.waitForTimeout(500); ok('map: an opened box is gone', (await known()).rows === 1);
+const mx = await page.evaluate(() => { const r = document.querySelector('.hm-x').getBoundingClientRect(); return [r.x + 22, r.y + 22]; });
+await page.touchscreen.tap(...mx); await page.waitForTimeout(200); ok('map closed', !(await dbg()).mapOn);
 // allocation and layout per frame
 const cost = await page.evaluate(async () => { const { HUD } = await import('/js/ui/hud.js'), r = window.__fog.G.raid; let reads = 0; for (const k of ['offsetHeight', 'offsetWidth', 'clientWidth', 'scrollWidth']) { const P = k.startsWith('off') ? HTMLElement.prototype : Element.prototype, d = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(P, k, { configurable: true, get() { reads++; return d.get.call(this); } }); }
   const t0 = performance.now(); for (let i = 0; i < 3000; i++) HUD.update(r, 0.016); return { ms: (performance.now() - t0) / 3000, reads }; });
