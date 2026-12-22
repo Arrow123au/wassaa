@@ -127,7 +127,7 @@ Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a wor
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
 `makeGrid(w,h)`, `canPlace(grid,it,x,y,ignore?)`, `place(grid,it,x,y)`, `removeItem(grid,it)`,
 `findSpace(grid,it) → {x,y,r}|null` (tries rotation), `autoPlace(grid,it) → bool` (merges stacks first),
-`gridItems(grid)`, `cellOwner(grid,x,y)`, `mergeStack(target, src) → leftover`, `splitStack(...)`,
+`allItems(grids)`, `cellOwner(grid,x,y)`, `mergeStack(target, src) → leftover`, `splitStack(...)`,
 `countItem(grids, id)`, `takeItems(grids, id, n, pred?)` (opens stored bags last), `moveUnits(grid, it, n, to)` (moves the
 instance itself), `roomFor(grids, id)`, and for magazines `loadRounds(w, grids, id, n)`, `unloadRounds(w)`,
 `addRounds(w, id, n, free?)`. Free-issue and ordinary goods never share a stack (`stacksWith(a, b)`).
@@ -159,7 +159,7 @@ dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each fra
 hurtT (seconds since last damage), lastAttacker (actor|null), alert (0..1, AI), brain (AI state object)
 ```
 Methods (core): `activeWeapon()`, `ammoInMag()`, `canFire()`, `tryFire(raid)`, `startReload(raid)`,
-`swapWeapon()`, `startHeal(raid, it)`, `moveInput(raid, dx, dy, dt, mode)` (mode 'sneak'|'walk'|'sprint'),
+`startSwap(raid)`, `startHeal(raid, it)`, `moveInput(raid, dx, dy, dt, mode)` (mode 'sneak'|'walk'|'sprint'),
 `faceTowards(angle, dt, turnRate)`, `takeHit(raid, hit)`.
 
 ### 3.6 Raid (`js/raid/raid.js`, core)
@@ -176,12 +176,12 @@ Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
 Extract = { id, name, kind:'always'|'chance'|'paid'|'switch', x, y, w, h (world rect), open, cost?, switchId?,
-            openAt? (raid t when a switch-extract becomes usable), closeAt? }
+            openAt? (raid t when a switch-extract becomes usable) }
 Switch  = { id, name, x, y, on }
 Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voice'|'impact' }
 ```
 Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`,
-`raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.nearestInteractable()`,
+`raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.interactTarget` (set by `updateInteract()`),
 `raid.actorsNear(x,y,r)`.
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all three raid destinations
@@ -242,9 +242,9 @@ with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in th
 `port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
 trip as its prerequisite power job. Claim the power reward first.
 
-GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes), info(code)`, `blocksMove(tx,ty)`,
+GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes)`, `blocksMove(tx,ty)`,
 `blocksSight(tx,ty)`, `bulletBlock(tx,ty) → 0|1(low)|2(full)`, `walkable(tx,ty)`, `isIndoor(tx,ty)`,
-`floorAt(x,y)`, `moveCircle(x,y,r,dx,dy) → {x,y}`, `raySight(x0,y0,x1,y1) → bool`,
+`surfaceAt(x,y)`, `moveCircle(x,y,r,dx,dy) → {x,y}`, `raySight(x0,y0,x1,y1) → bool`,
 `segs: Float32Array [x0,y0,x1,y1,…]` (merged sight-blocking edges), `segsNear(x,y,r,out) → count`,
 `setDoorOpen(tx,ty)`, `zoneAt(tx,ty)`, `randomFloor(rect, rng, indoorOnly?)`,
 `charAt(tx,ty) → legend char ('' outside the map; an opened D reads as '+')`,
@@ -303,7 +303,7 @@ hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filt
 ## 7. Testing
 
 - `node tools/serve.mjs` serves the project on http://localhost:8765 .
-- `node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"] [--wait=ms] [--actions=...]`
+- `node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"] [--wait=ms] [--eval="js run before the shot"]`
   takes a Playwright screenshot (pre-installed Chromium; never run `playwright install`).
 - URL params: `?dev=1` dev panel + `window.__fog` debug handle, `?scene=raid` jump straight into a raid
   with a test loadout, `?seed=N` fixed raid seed, `?scene=hub`.
@@ -491,7 +491,7 @@ Grid UI for equipment slots, rig/pockets/backpack/pouch, loot (container/corpse/
 (touch-first): tap = item card (name, type, rarity, value, weight, stats, actions: use/equip/unload/split/drop/sell
 in hub), double-tap = quick move to the best destination, long-press 300 ms (or mouse drag) = drag with a ghost,
 rotate button while dragging, drop-target highlighting (valid green / invalid red). Loot pane buttons: 全回収
-(take all), 貴重品だけ (take valuables), 整理 (sort). Uses inventory.js (canPlace, place, removeItem, autoPlace,
+(take all), 貴重品 (take valuables), 整理 (sort). Uses inventory.js (canPlace, place, removeItem, autoPlace,
 mergeStack, splitStack, sortGrid, allowedIn), profile.js (slotAccepts, fixBagKind, sell, sellPrice) and
 icons.js `iconURL(def(it), cellPx, dpr, rotated)`. Cell size 40–48 css px on phones. Must handle 360×640 portrait.
 
@@ -541,7 +541,7 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   Ambient audio starts once the AudioContext runs (no autoplay warnings).
 - Economy: the free kit's pistol is `issued` (sells for 0), one claim per completed raid, only when no weapon is
   owned and credits are below the cheapest gun + ammo pack; its spare rounds and bandage go to the pockets.
-  `deployNotes(p)` gives soft notes (予備弾がない / 医療品を持っていない). Task claims are atomic. Found loot is counted
+  `deployNotes(p)` gives soft notes (予備弾がない / 医薬品を持っていない). Task claims are atomic. Found loot is counted
   per item id (units), so splitting/unloading own ammo is not loot. `lostValue` excludes the safe pouch; results add
   `foundLost`. Handover takes from the stash and loadout grids. Level-up notes name what unlocked.
 - Touch: the control layer never produces synthetic clicks (touchend preventDefault); `Input.enable(true)` after a
@@ -607,7 +607,7 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
   applied result (extracted, dead, MIA) that is eligible, with `opts.rng` or
   `makeRng((result.seed ^ Math.imul(stats.raids + 1, 0x9e3779b1)) >>> 0)`, and returns `caught`; `opts.net === false`
   skips it. An interrupted raid never catches: `recoverInterruptedRaid` either restores the kit (no result applied) or,
-  in danger, applies an MIA result without `time`, which is not eligible. The result screen lists the catch (漂着網にかかった … 拠点の「隠れ家」で回収できる); with the net built and
+  in danger, applies an MIA result without `time`, which is not eligible. The result screen lists the catch (「漂着網の収穫」); with the net built and
   nothing caught it says why (2分未満の出撃では何もかからない / トレイが満杯…).
 - `collect(p, uid)` / `collectAll(p)`: tray → stash, each item all-or-nothing (`full` keeps it in the tray).
 - `raidPerks(p)` → `{ hpBonus, healMul, bleedMul }` (no profile / no 医務室 → `{0, 1, 1}`). The Raid constructor applies
@@ -617,9 +617,9 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 - `upgradeNeeds(p)`: units the next level of every module needs, summed per item (level-gated ones included; recipe
   inputs are not reserved, or every junk item would be). `reserveForUpgrades(p, entries)` splits stash entries offered
   in a bulk sale into `sell` and `keep` (whole entries) so those units stay; units that stay in the stash anyway (in a
-  stored bag, not offered) count first. 取引 → 売る → ガラクタをまとめて売る (the common junk) sells the surplus in one
+  stored bag, not offered) count first. 取引 → 売る → ガラクタ一括売却 (the common junk) sells the surplus in one
   tap with no dialog and the toast names what stayed (… は隠れ家用に残した); the button shows what a tap sells. Only
-  when nothing but that reserve is left does a tap offer it, and then it asks first (… は隠れ家の強化に必要。).
+  when nothing but that reserve is left does a tap offer it, and then it asks first (… は隠れ家の強化に必要です。).
 - `pouchSize(p)`, `growPouch(p)`: the safe pouch (`p.loadout.pouch`, base `GRIDS.pouch` 2×2) grows in place to the
   金庫 size; items keep their cells; it never shrinks. `emptyLoadout(pouch)` (death), `restoreKit` (first-raid
   protection) and `recoverInterruptedRaid` keep the current pouch; `migrate` grows a smaller one.

@@ -42,8 +42,9 @@ Simulation events (payload fields):
  pickup      { it }  drop { it }
  switch      { s }  door { tx, ty }
  signal      { phase: 'pulse'|'located'|'secured', at }  霧中通信
+ supply_drop { drop }                                 the supply crate is down and its flare burns (raid/supply.js)
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
  toast       { msg, kind: 'info'|'warn'|'good'|'bad' }
- alert       { a }                                     AI spotted a hostile (voice cue)
+ alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  raid_end    { state, result }
 */

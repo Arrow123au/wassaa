@@ -170,7 +170,7 @@ export function upgradeNeeds(p) {
 }
 
 /**
- * Split stash entries offered in a bulk sale (取引 → ガラクタをまとめて売る) into what can go and what to keep so the
+ * Split stash entries offered in a bulk sale (取引 → ガラクタ一括売却) into what can go and what to keep so the
  * next module levels stay payable (upgradeNeeds). Units of an id that stay in the stash anyway (in a stored bag, or not
  * offered) count first; entries are kept or sold whole.
  * @param {object} p profile

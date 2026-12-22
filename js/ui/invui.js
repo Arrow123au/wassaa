@@ -28,7 +28,7 @@ const LONG_MS = 300;          // long-press to lift an item (touch / pen)
 const DBL_MS = 260;           // double-tap window (single tap opens the card after it)
 const TOUCH_SLOP = 10;        // px a finger may wander before a press becomes a scroll
 const MOUSE_SLOP = 5;         // px of mouse movement that starts a drag
-const VALUE_PER_CELL = 2500;  // CR per cell that makes an item 'valuable' for 貴重品だけ
+const VALUE_PER_CELL = 2500;  // CR per cell that makes an item 'valuable' for 貴重品
 const CONFIRM_SELL = 5000;    // ask before selling items worth this much
 const SIG_EVERY = 0.15;       // s between checks for changes made outside the UI (reload, heal, damage)
 const EDGE_DWELL = 220;       // ms a dragged item rests near a column edge before the column auto-scrolls
@@ -85,7 +85,7 @@ function catOf(d) {
     default: return 'other';
   }
 }
-/** 貴重品だけ: rare items, or a lot of CR per occupied cell. */
+/** 貴重品: rare items, or a lot of CR per occupied cell. */
 function isValuable(it) {
   const d = def(it);
   return rarOf(d) >= 3 || itemValue(it) / cellsOf(it) >= VALUE_PER_CELL;
