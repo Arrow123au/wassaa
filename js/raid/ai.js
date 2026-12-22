@@ -68,33 +68,34 @@ const COV_NONE = 0, COV_LOW = 1, COV_FULL = 2;
  * patrolling/returning; burst/burstGap: rounds per burst and pause after it (automatic weapons, see burstLen); semiGap: pause
  * between aimed semi-automatic shots; leash: max distance from home when chasing/repositioning in combat;
  * invLeash: max distance from home for investigating/searching noises and sightings; sup: seconds of fire at the place where the
- * runner went out of sight; mark: how well a settled aim finds chest and head (0: as the body is large, below: arms and legs).
+ * runner went out of sight; mark: how well a settled aim finds chest and head (0: as the body is large, below: arms and legs);
+ * daze: how late he may notice a grenade at his feet (throw.js danger).
  */
 const KIND = {
   stray: {
     cone: 90, range: 0.85, react: [0.65, 1.0], acc: 1.35, settleT: 2.1, walk: 2.5, err: 1.4, lead: 0.4, aimTurn: 3.5, lookTurn: 2.6,
     speed: 0.92, patrol: 0.74, burst: [2, 4], burstGap: [0.5, 1.0], semiGap: [0.45, 0.8], leash: 34, invLeash: 40, fast: 'sprint',
-    flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55, sup: 1.1, mark: -0.35,
+    flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55, sup: 1.1, mark: -0.35, daze: 1.4,
   },
   warden: {
     cone: 100, range: 1, react: [0.54, 0.78], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 5.0, lookTurn: 2.4,
     speed: 0.98, patrol: 0.7, burst: [2, 4], burstGap: [0.4, 0.75], semiGap: [0.35, 0.6], leash: 18, invLeash: 28, fast: 'walk',
-    flee: 0, coverP: 1, flank: true, lostMax: 2.4, farShot: 1, sup: 3.5, mark: 0.5,
+    flee: 0, coverP: 1, flank: true, lostMax: 2.4, farShot: 1, sup: 3.5, mark: 0.5, daze: 1.15,
   },
   guard: {
     cone: 100, range: 1, react: [0.54, 0.78], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 4.8, lookTurn: 2.4,
     speed: 0.98, patrol: 0.8, burst: [2, 4], burstGap: [0.4, 0.75], semiGap: [0.35, 0.6], leash: 10, invLeash: 11, fast: 'walk',
-    flee: 0, coverP: 1, flank: false, lostMax: 2.6, farShot: 1, sup: 4.5, mark: 0.5,
+    flee: 0, coverP: 1, flank: false, lostMax: 2.6, farShot: 1, sup: 4.5, mark: 0.5, daze: 1,
   },
   rival: {
     cone: 90, range: 1, react: [0.54, 0.76], acc: 1.05, settleT: 1.5, walk: 2.0, err: 0.6, lead: 0.85, aimTurn: 5.5, lookTurn: 2.8,
     speed: 1, patrol: 0.86, burst: [2, 5], burstGap: [0.35, 0.7], semiGap: [0.35, 0.55], leash: 1e4, invLeash: 1e4, fast: 'sprint',
-    flee: 0, coverP: 1, flank: true, lostMax: 2.0, farShot: 0.6, sup: 2, mark: 0.7,
+    flee: 0, coverP: 1, flank: true, lostMax: 2.0, farShot: 0.6, sup: 2, mark: 0.7, daze: 1,
   },
   boss: {
     cone: 100, range: 1, react: [0.54, 0.74], acc: 1.0, settleT: 1.7, walk: 2.2, err: 0.7, lead: 0.7, aimTurn: 4.0, lookTurn: 2.0,
     speed: 0.82, patrol: 0.7, burst: [3, 6], burstGap: [0.5, 0.85], semiGap: [0.4, 0.7], leash: 12, invLeash: 14, fast: 'walk',
-    flee: 0, coverP: 0, flank: false, lostMax: 3, farShot: 1, sup: 5, mark: 0.5,
+    flee: 0, coverP: 0, flank: false, lostMax: 3, farShot: 1, sup: 5, mark: 0.5, daze: 0.9,
   },
 };
 for (const k in KIND) { const P = KIND[k]; P.half = (P.cone / 2) * DEG; P.cosHalf = Math.cos(P.half); P.kind = k; }
@@ -135,6 +136,7 @@ function shared(raid) {
     noiseSeq: 0, shotX: 0, shotY: 0, shotT: -1e9,
     looted: new Set(),
     gaps: [], squads: [], callT: 0,          // doorways (buildGaps), who goes together (joinSquad), no radio call before
+    fire0: 0, fireT: -1e9, hit0: 0,          // the runner's fight: the first and the last shot at him, the first hit (underFire, shoot)
   };
   SHARED.set(raid, S);
   buildComps(raid, S);
@@ -465,7 +467,7 @@ function dodge(raid, a, b, dt) {
     faceMove(a, b, dt);
     return true;
   }
-  const g = danger(raid, a, b.kind === 'stray' ? 0.8 : 0.45);
+  const g = danger(raid, a, b.kind === 'stray' ? 0.8 : 0.45, b.P.daze);
   if (!g) return false;
   const away = Math.atan2(a.y - g.y, a.x - g.x);
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
@@ -608,6 +610,7 @@ function perceive(raid, S, a, b) {
     b.tVis = curVis;
     if (curVis) {
       b.tD = curD;
+      if (b.unseenT > 0.3 && dist2(cur.x, cur.y, b.lkx, b.lky) > HELD * HELD) b.settle = Math.min(b.settle, 0.35);
       b.lkx = cur.x; b.lky = cur.y; b.lkT = raid.t; b.lvx = cur.vx; b.lvy = cur.vy;
     }
     // target switching: lost the current one, or something far more pressing is in view
@@ -889,7 +892,7 @@ function enterReturn(raid, a, b) {
 
 /**
  * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
- * softens fights with the player only — reaction / skill, spread / skill, settle time / skill^1.5. Clamped to
+ * softens fights with the player only — reaction, spread and pauses / skill, settle time and grace / skill^1.5. Clamped to
  * [0.4, 1]; never applies to the boss and its guards (b.elite).
  */
 function skillVs(raid, b, tgt) {
@@ -907,6 +910,15 @@ function edge(raid, b, tgt) {
   const k = (b.settle - 0.6) * 2.5;
   return k > 0 ? 1 + ((RAID.threat[raid.map.id] || 1) - 1) * k : 1;
 }
+
+/**
+ * The first bullet of a fight is a warning, whoever fires it and however long he has had the runner in his sights: until somebody has shot at
+ * him nobody's aim settles beyond OPEN (a clean miss, see aim), then it takes OPEN_T. And for GRACE seconds from the first hit on, nobody finds
+ * his head and hardly anybody his chest (body.js rollPart). A fight is over when nothing has happened for FIGHT_GAP.
+ */
+const HOLD_T = globalThis.HOLD_T ?? 3, HELD = 2 * T;
+const OPEN = 0.45, OPEN_T = 1.5, GRACE = 0.9, FIGHT_GAP = 8;
+const underFire = (raid, S) => (raid.t - S.fireT > FIGHT_GAP ? 0 : raid.t - S.fire0);
 
 function enterCombat(raid, a, b, tgt, hit) {
   const was = b.state;
@@ -1643,7 +1655,8 @@ function stCombat(raid, S, a, b, dt) {
   }
   // sight bookkeeping (b.tVis comes from the perception cache) and aim settle: it grows with continuous sight of
   // the target (slower against a moving target and for one-/two-hit weapons) and drains while the target is hidden
-  // (a brief break in sight costs nothing: the aim stays on the spot where the target vanished for a second)
+  // (the aim stays on the spot where the target vanished for HOLD_T: whoever looks out of the same corner again soon looks
+  // into a settled gun, whoever comes out more than HELD px farther on is walked in on again)
   let mv = 0;
   const sk = skillVs(raid, b, tgt);
   lethality(a, b);
@@ -1653,11 +1666,11 @@ function stCombat(raid, S, a, b, dt) {
     mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
     if (mv > 1.2) mv = 1.2;
     // (the walk-in is a courtesy to the player: other AI are walked in on faster)
-    b.settle = Math.min(1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * Math.sqrt(sk))));
+    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, S) * sk * Math.sqrt(sk) / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * Math.sqrt(sk))));
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;
-    if (b.unseenT > 1) b.settle = Math.max(0, b.settle - dt * 0.45);
+    if (b.unseenT > HOLD_T) b.settle = Math.max(0, b.settle - dt * 0.45);
   }
   const u = 1 - b.settle;
   let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv) / (sk * edge(raid, b, tgt));    // unsettled / moving target: wider spread
@@ -1690,7 +1703,7 @@ function stCombat(raid, S, a, b, dt) {
   tactic(raid, S, a, b, dt);
   if (a.dead || b.state !== 'combat') return;
   aim(raid, a, b, dt);
-  shoot(raid, a, b, dt);
+  shoot(raid, S, a, b, dt);
 }
 
 function clampAbs(v, m) { return v > m ? m : v < -m ? -m : v; }
@@ -2238,7 +2251,7 @@ function burstLen(raid, a, b, wd) {
   return raid.rng.int(lo, hi);
 }
 
-function shoot(raid, a, b, dt) {
+function shoot(raid, S, a, b, dt) {
   const tgt = b.tgt;
   if (b.pauseT > 0) b.pauseT -= dt;
   const wd = a.weaponDef();
@@ -2275,8 +2288,13 @@ function shoot(raid, a, b, dt) {
     // (the first hits of a fight mostly find arms and legs: they are the warning, not the end)
     a.mark = M > 0 ? M * b.settle * (near > 1 ? 1 : near < 0.3 ? 0.3 : near) - (tgt.kind === 'player' && b.settle < 0.7 ? 0.8 * (1 - b.settle / 0.7) : 0) : M;
   } else a.mark = -0.3;
-  const P = b.P, E = blind ? 1 : edge(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / E;
+  const P = b.P, E = blind ? 1 : edge(raid, b, tgt), sk = skillVs(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / (E * sk);
   if (E > 1) a.mark = a.mark > 0 ? Math.min(1, a.mark * E) : Math.min(0.25, a.mark + 0.35 * (E - 1));
+  const runner = tgt.kind === 'player';
+  if (runner) {
+    if (tgt.hurtT > FIGHT_GAP) S.hit0 = raid.t;
+    if ((raid.t - S.hit0) * sk * Math.sqrt(sk) < GRACE) a.mark = -1;
+  }
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);
     if (a.tryFire(raid)) {
@@ -2287,6 +2305,7 @@ function shoot(raid, a, b, dt) {
     b.burstLeft = 0; b.shotT = raid.t;
     b.pauseT = raid.rng.range(P.semiGap[0], P.semiGap[1]) * slow;
   }
+  if (runner && b.shotT === raid.t) { if (raid.t - S.fireT > FIGHT_GAP) S.fire0 = raid.t; S.fireT = raid.t; }
   if (a.ammoInMag() === 0 && !a.busy()) a.startReload(raid);
 }
 

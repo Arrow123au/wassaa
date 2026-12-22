@@ -477,9 +477,9 @@ function rivalsLeave(MAP, minutes) {
 {
   const md = arena(40, 24);
   const weapons = ['ar_kestrel', 'smg_wasp', 'sg_mule', 'br_vulture', 'dmr_heron', null];
-  /** TTK ('!' → death) of an unarmoured player 10 tiles from a sentry. o: { skill, strafe, faction } */
+  /** TTK ('!' → death) of an unarmoured player 10 tiles from a sentry. o: { skill, strafe, faction, hold: s he looks on before he may shoot } */
   const measure = (o = {}) => {
-    const per = {}, all = [];
+    const per = {}, all = [], fromShot = [], toHit = [], first = [];
     let died = 0, total = 0;
     for (const w of weapons) {
       for (let seed = 1; seed <= (QUICK ? 2 : 5); seed++) {
@@ -490,11 +490,11 @@ function rivalsLeave(MAP, minutes) {
         put(raid.player, 18, 12, Math.PI);
         const a = spawn(raid, o.faction || 'warden', 8, 12, { role: 'sentry', face: 0 });
         if (w) arm(a, w);
-        let tAlert = -1, tDeath = -1, hits = 0, shots = 0;
-        on('alert', (e) => { if (e.a === a && e.level === 'combat' && tAlert < 0) tAlert = raid.t; });
+        let tAlert = -1, tDeath = -1, hits = 0, shots = 0, tShot = 0;
+        on('alert', (e) => { if (e.a === a && e.level === 'combat' && tAlert < 0) { tAlert = raid.t; if (o.hold) a.brain.reactT = o.hold; } });
         on('death', (e) => { if (e.a === raid.player && tDeath < 0) tDeath = raid.t; });
-        on('hit', (e) => { if (e.target === raid.player) hits++; });
-        on('shot', (e) => { if (e.a === a) shots++; });
+        on('hit', (e) => { if (e.target === raid.player && !hits++) { first.push(e.part); toHit.push(raid.t - tShot); } });
+        on('shot', (e) => { if (e.a === a && !shots++) tShot = raid.t; });
         const inp = o.strafe ? mkInput() : null;
         for (let i = 0; i < 60 / DT && tDeath < 0; i++) {
           // strafing: walk across the line of fire, turning every 1.2 s (±4 tiles)
@@ -505,12 +505,12 @@ function rivalsLeave(MAP, minutes) {
         if (tDeath > 0) {
           died++;
           const ttk = tDeath - tAlert;
-          all.push(ttk);
+          all.push(ttk); fromShot.push(tDeath - tShot);
           (per[key] = per[key] || []).push(ttk.toFixed(1) + 's/' + hits + 'h/' + shots + 's');
         } else (per[key] = per[key] || []).push('survived');
       }
     }
-    return { per, all, died, total };
+    return { per, all, died, total, fromShot, toHit, first };
   };
   const ttkInfo = (all) => 'TTK min ' + f2(Math.min(...all)) + ' median ' + f2(median(all)) + ' max ' + f2(Math.max(...all)) + ' s';
   const base = measure();
@@ -521,7 +521,29 @@ function rivalsLeave(MAP, minutes) {
     median(all) >= 2.3 && all.filter((x) => x < 1.5).length <= 2 && Math.min(...all) >= 1.2, ttkInfo(all));
   // the harder maps are harder once the aim has settled, not at the first sign (RAID.threat)
   RAID.threat.arena = Math.max(...Object.values(RAID.threat));
-  const sharp = measure(); delete RAID.threat.arena;
+  const sharp = measure();
+  // Whoever has watched him for three seconds and is sure of his aim still announces himself: the first shots pass by, the first hit is not the last
+  for (const faction of ['stray', 'warden', 'rival', 'boss']) {
+    const m = measure({ faction, hold: 3 });
+    check('8 fairness: ' + faction + ' with a settled aim: 0.3 s from the first shot to the first hit, never the head first, 1.2 s to death',
+      Math.min(...m.toHit) >= 0.3 && !m.first.includes('head') && Math.min(...m.fromShot) >= 1.2,
+      'first hit after min ' + f2(Math.min(...m.toHit)) + ' median ' + f2(median(m.toHit)) + ' s (' + m.first.join(' ') + '), death after min ' + f2(Math.min(...m.fromShot)) + ' median ' + f2(median(m.fromShot)) + ' s');
+  }
+  // He keeps his gun on the corner where the runner vanished: the same corner again is a mistake, another one is a new start
+  {
+    const same = [], other = [];
+    for (let seed = 1; seed <= 5; seed++) for (const back of [10, 5]) {
+      const r = mkRaid(arena(40, 24, (rect) => rect(17, 14, 17, 20, '#')), seed), p = r.player; p.god = true;
+      const o = spawn(r, 'warden', 9, 10, { role: 'sentry', face: 0 }); put(p, 20, 10, Math.PI);
+      const stay = (tx, ty, t) => { for (let i = 0; i < t / DT; i++) { put(p, tx, ty); put(o, 9, 10); r.update(DT, null); } };
+      stay(20, 10, 8); const held = o.brain.settle; stay(19, 17, 2); const hid = !o.brain.tVis;
+      put(p, 20, back); for (let i = 0; i < 30 && !o.brain.tVis; i++) { put(p, 20, back); put(o, 9, 10); r.update(DT, null); }
+      if (held > 0.95 && hid && o.brain.tVis) (back === 10 ? same : other).push(o.brain.settle);
+    }
+    check('8 difficulty: two seconds behind a wall: out of the same corner he looks into a settled gun, five tiles beside it he is walked in on again',
+      same.length >= 4 && other.length >= 4 && Math.min(...same) > 0.9 && Math.max(...other) < 0.45, same.map(f2).join(' ') + ' / ' + other.map(f2).join(' '));
+  }
+  delete RAID.threat.arena;
   check('8 difficulty: the sharpest map leaves the same time at the first sign', sharp.all.filter((x) => x < 1.5).length <= 3 && Math.min(...sharp.all) >= 1.2, ttkInfo(sharp.all) + ' at threat ' + Math.max(...Object.values(RAID.threat)));
   check('8 difficulty: ... and eventually dies', died === total, died + '/' + total + ' died within 60 s');
   for (const k in per) note(k.padEnd(11) + per[k].join(' '));

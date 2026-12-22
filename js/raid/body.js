@@ -112,7 +112,7 @@ export function hurtAll(b, n) {
  */
 export function rollPart(rng, last, shot, mark = 0) {
   if (last && shot != null && last.shot === shot && rng() < 0.55) return last.part;
-  const head = BODY.head.hit * (1 + mark), chest = BODY.chest.hit * (1 + 0.35 * mark), rest = (1 - head - chest) / (1 - BODY.head.hit - BODY.chest.hit);
+  const head = BODY.head.hit * (1 + mark), chest = BODY.chest.hit * (1 + (mark < 0 ? 0.7 : 0.35) * mark), rest = (1 - head - chest) / (1 - BODY.head.hit - BODY.chest.hit);
   let r = rng();
   for (const k of PARTS) { r -= k === 'head' ? head : k === 'chest' ? chest : BODY[k].hit * rest; if (r < 0) return k; }
   return 'chest';
