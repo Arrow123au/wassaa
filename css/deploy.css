@@ -218,7 +218,7 @@
   .dp-mapimg { max-height: max(100cqh - 82px, 82px); }
   .dp-ex { gap: clamp(0px, (100cqh - 172px) / 4, 8px); }
   .ex { min-height: 17px; line-height: 17px; }
-  .ex-n { width: 17px; height: 17px; font-size: 11px; }
+  .ex-n { width: 17px; height: 17px; font-size: 12px; }
 }
 
 @media (orientation: portrait) and (max-width: 380px) {
