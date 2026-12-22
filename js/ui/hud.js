@@ -19,13 +19,16 @@ import { CALIBER_NAMES } from '../data/items.js';
 import { BODY, PARTS, FX_NAMES } from '../raid/body.js';
 import { healPick } from '../raid/player.js';
 import { carriedThrows, throwPick } from '../raid/throw.js';
-import { isLocked, lockWay } from '../raid/lock.js';
+import { isLocked, lockWay, opens } from '../raid/lock.js';
+import { LOCK_BY_ID } from '../data/locks.js';
+import { allItems } from '../game/inventory.js';
+import { handoverHave, killsFor } from '../game/profile.js';
 import { iconURL } from '../render/icons.js';
 import { liveFigure } from './bodyview.js';
 import { InvUI } from './invui.js';
-import { factionName, exitParticle } from '../data/tasks.js';
+import { factionName, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
-import { tx as textHTML } from './dialog.js';
+import { tx as textHTML, ph as phrase } from './dialog.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -286,11 +289,10 @@ function build() {
     '<div class="hud-map" hidden role="dialog" aria-label="地図">' +
       '<div class="hm-side"><div class="hm-title"></div><div class="hm-en num"></div>' +
         '<div class="hm-meta"><span class="hm-time num"></span><span class="hm-cond"></span></div>' +
-        '<button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
-        '<ul class="hm-list"></ul>' +
+        '<div class="hm-scroll"><button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
+        '<ul class="hm-list"></ul><div class="hm-more"></div>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
-          '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
-        '<div class="hm-hint"></div></div>' +
+          '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div></div></div>' +
       '<div class="hm-body"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
     '</div>';
@@ -321,7 +323,7 @@ function build() {
   E.map = q('.hud-map'); E.mTitle = q('.hm-title'); E.mEn = q('.hm-en'); E.mTime = q('.hm-time'); E.mCond = q('.hm-cond');
   E.mSwitch = q('.hm-switch');
   E.mSignal = q('.hm-signal'); E.mTarget = q('.hm-signal b'); E.mTrack = q('.hm-signal span:last-child');
-  E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
+  E.mScroll = q('.hm-scroll'); E.mMore = q('.hm-more'); E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
   for (const c of [E.exFg, E.lkFg]) { c.style.strokeDasharray = RING_C.toFixed(1) + ' 999'; c.style.strokeDashoffset = RING[0]; }
 
   // ---- interactive bits (pointer events never reach the touch layer below)
@@ -347,7 +349,8 @@ function build() {
   };
   tap(E.mSignal, toggleSignal);
   E.mSignal.addEventListener('click', (e) => { if (e.detail === 0) toggleSignal(); });
-  tap(E.map, () => { if (mapOn) closeMap(); });
+  tap(E.map, (ev, on) => { if (mapOn && !on?.closest?.('.hm-scroll')) closeMap(); });   // the list is there to be read and scrolled
+  E.mScroll.addEventListener('scroll', mapFade, { passive: true });
 }
 
 /**
@@ -1923,6 +1926,60 @@ const AROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1,
 const NAME_SPOTS = [];
 for (let i = -4; i <= 4; i++) for (let j = -8; j <= 8; j++) NAME_SPOTS.push([i / 4, j / 8]);
 NAME_SPOTS.sort((a, b) => Math.hypot(a[0] * 2, a[1]) - Math.hypot(b[0] * 2, b[1]));
+const C_KEY = '#9fd4e4', C_RUMOR = '#e6a9c2';
+
+/* What the player knows about this place: where his keys fit, the rumour, his jobs. Rebuilt a few times a second while the map is open. */
+const know = { keys: [], other: 0, master: false, rumor: null, jobs: [], sw: new Set(), ex: new Set(), sig: '' };
+const RAID_GOALS = ['kill', 'unlock', 'switch', 'extract', 'extract_via', 'loot_value', 'handover'];
+const JOBS_SHOWN = 8;
+function learn(raid) {
+  const p = raid.player, prof = raid.profile || G.profile, id = raid.map.id, seen = new Set();
+  know.keys.length = know.jobs.length = 0; know.other = 0; know.master = false; know.rumor = null; know.sw.clear(); know.ex.clear();
+  const add = (it, name, box, x, y) => know.keys.push({ n: know.keys.length + 1, name, box, x, y, dist: Math.hypot(x - p.x, y - p.y) });
+  for (const it of allItems(raid.playerGrids())) {
+    const d = def(it);
+    if (d.type !== 'key' || seen.has(d.id)) continue;
+    seen.add(d.id);
+    if (d.lock === 'any') { know.master = true; continue; }
+    if (!d.lock) {   // the card of the vault doors
+      for (const dr of raid.map.doors || []) if (!dr.open && opens(it, 'vault')) add(it, d.short || d.name, '保管庫の扉', (dr.tx + 0.5) * TILE, (dr.ty + 0.5) * TILE);
+      continue;
+    }
+    const at = LOCK_BY_ID[d.lock];
+    if (!at || at.map !== id) { know.other++; continue; }
+    const c = raid.containers.find((q) => q.lock && q.lock.id === d.lock);
+    if (c && isLocked(c)) add(it, d.short || d.name, at.box, c.x, c.y);
+  }
+  const ru = prof && prof.rumor, at = ru && ru.map === id && LOCK_BY_ID[ru.lock];
+  if (at) {   // an area, not a point: the box is his to find
+    const c = raid.containers.find((q) => q.lock && q.lock.id === ru.lock);
+    if (c && isLocked(c)) know.rumor = { name: def(ru.id).name, zone: at.zone, box: at.box };
+  }
+  if (prof && prof.tasks) {
+    for (const t of ALL_TASKS) {
+      const st = prof.tasks[t.id], g = t.goal;
+      if (!st || st.state !== 'active' || !RAID_GOALS.includes(g.type) || (g.map !== 'any' && (g.map || 'port') !== id)) continue;
+      let now = st.progress || 0;
+      const of = g.type === 'loot_value' ? 1 : g.n || 1, s = raid.stats;
+      if (g.type === 'kill') now += killsFor(g, s.kills, s.log);
+      else if (g.type === 'unlock') now += s.unlocked || 0;
+      else if (g.type === 'switch') { if (s.switches.includes(g.switch)) now++; else know.sw.add(g.switch); }
+      else if (g.type === 'handover') now += handoverHave(prof, t);
+      else if (g.type === 'extract_via') know.ex.add(g.extract);
+      know.jobs.push({ here: g.map !== 'any', text: goalText(g), now: Math.min(of, now), of });
+    }
+    know.jobs.sort((a, b) => b.here - a.here || (a.now >= a.of) - (b.now >= b.of));
+  }
+  know.sig = know.keys.map((k) => k.name + k.box).join() + '|' + (know.rumor ? know.rumor.zone : '') + '|' + [...know.sw, ...know.ex].join();
+}
+
+/** Mark with a number: the box a key fits. The same number stands in the list. */
+function keyMark(c, k, x, y) {
+  c.beginPath(); c.arc(x, y, 8, 0, TAU);
+  c.fillStyle = '#0c1a1f'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = C_KEY; c.stroke();
+  c.font = '800 13px "Big Shoulders Display", sans-serif'; c.textAlign = 'center'; c.fillStyle = C_KEY; c.fillText(k.n, x, y + 0.5);
+}
+
 const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '#9fb3ab', unknown: '#9fb3ab', closed: '#6f827b' };
 
 function composeMap(raid) {
@@ -1958,6 +2015,18 @@ function composeMap(raid) {
     c.fillStyle = sw.on ? '#8cc49a' : C_OCHRE; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
+  // the rumour: its area is hatched, its name carries the word
+  const rz = know.rumor && (m.zones || []).find((z) => z.rect && z.name === know.rumor.zone);
+  if (rz) {
+    const [zx, zy, zw, zh] = rz.rect.map((v) => v * s);
+    c.save(); c.beginPath(); c.rect(zx, zy, zw, zh); c.clip();
+    c.fillStyle = 'rgba(230,169,194,0.1)'; c.fill();
+    c.beginPath(); for (let i = -zh; i < zw; i += 9) { c.moveTo(zx + i, zy + zh); c.lineTo(zx + i + zh, zy); }
+    c.lineWidth = 1; c.strokeStyle = 'rgba(230,169,194,0.26)'; c.stroke(); c.restore();
+    c.setLineDash([5, 4]); c.lineWidth = 1.6; c.strokeStyle = C_RUMOR; c.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2); c.setLineDash([]);
+  }
+  const keyAt = know.keys.map((q) => [q, clamp(q.x * k, 10, cw - 10), clamp(q.y * k, 10, ch - 10)]);
+  for (const [, x, y] of keyAt) keepClear(x, y, 9, 9);
   // Marks first, then the labels around them: switches, extracts, the radio or its box, the crate, and the scale bar in the
   // bottom corner that is free of them. The names of the areas come last: they have room to move.
   const ef = clamp(Math.round(s * 3.3), 11, 15), sb = 30 * s;
@@ -1979,9 +2048,14 @@ function composeMap(raid) {
     c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     c.setLineDash([]);
     const mx = x + w / 2, up = y - ef * 0.2, down = y + h + ef * 0.2;
-    mapLabel(c, e.name + (e.status === 'open' ? '' : '　' + e.label), ef, col, cw, ch,
+    mapLabel(c, (know.ex.has(ex.id) ? '依頼・' : '') + e.name + (e.status === 'open' ? '' : '　' + e.label), ef, col, cw, ch,
       [[mx, 0, up, -1], [mx, 0, down, 1], [x + w, 1, up, -1], [x, -1, up, -1], [x + w, 1, down, 1], [x, -1, down, 1],
         [x + w + 3, 1, y + h / 2, 0], [x - 3, -1, y + h / 2, 0]]);
+  }
+  for (const sw of raid.switches || []) {
+    if (!know.sw.has(sw.id) || sw.on) continue;
+    const x = sw.x * k, y = sw.y * k, d = Math.max(4, s * 1.4) + 4;
+    mapLabel(c, '依頼', ef, C_OCHRE, cw, ch, AROUND.map(([ax, ay]) => [x + ax * d, ax, y + ay * d, ay]));
   }
   // the supply crate: red while its flare burns, then grey, an empty ring once nothing is left in it
   if (sd) {
@@ -1998,13 +2072,14 @@ function composeMap(raid) {
   c.font = '500 ' + zf + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif'; c.textAlign = 'center';
   for (const zn of m.zones || []) {
     if (!zn.rect || !zn.name) continue;
-    const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(zn.name).width / 2, hh = zf * 0.6;
+    const told = zn === rz, name = (told ? '噂・' : '') + zn.name;
+    const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(name).width / 2, hh = zf * 0.6;
     const roomX = Math.max(0, rw * s / 2 - hw), roomY = Math.max(0, rh * s / 2 - hh);
     const free = NAME_SPOTS.map(([i, j]) => [clamp((rx + rw / 2) * s + i * roomX, hw, cw - hw), (ry + rh / 2) * s + j * roomY]).find(([x, y]) =>
       !mapBox.some((b) => b[4] === 1 && b[0] < x + hw && b[2] > x - hw && b[1] < y + hh && b[3] > y - hh));
     if (!free) continue;
-    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(zn.name, ...free);
-    c.fillStyle = 'rgba(200,214,208,0.78)'; c.fillText(zn.name, ...free);
+    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(name, ...free);
+    c.fillStyle = told ? C_RUMOR : 'rgba(200,214,208,0.78)'; c.fillText(name, ...free);
     keepClear(...free, hw, hh); mapNames++;
   }
   // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
@@ -2013,6 +2088,7 @@ function composeMap(raid) {
   c.beginPath(); c.moveTo(b0, ch - 10); c.lineTo(b1, ch - 10); c.moveTo(b0, ch - 14); c.lineTo(b0, ch - 6); c.moveTo(b1, ch - 14); c.lineTo(b1, ch - 6); c.stroke();
   c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
   c.fillText('30m', b1 + 6, ch - 10);
+  for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
   mapMeX = mapMeY = -1e9; mapMeRot = -1;
@@ -2027,7 +2103,13 @@ function mapSignature(raid) {
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
-  return sig + (gEx ? gEx.id : '');
+  return sig + (gEx ? gEx.id : '') + know.sig;
+}
+
+/** The list goes on below its edge: it fades out there. */
+function mapFade() {
+  const e = E.mScroll;
+  e.classList.toggle('more', e.scrollHeight - e.clientHeight - e.scrollTop > 6);
 }
 
 function updateMapList(raid) {
@@ -2047,6 +2129,21 @@ function updateMapList(raid) {
       '<span class="ml-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
+  const metres = (d) => '<span class="ml-d num">' + Math.max(1, Math.round(d / TILE)) + 'm</span>';
+  h = '';
+  if (know.keys.length || know.master || know.other) {
+    h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
+    for (const q of know.keys) h += '<div class="hm-row k"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.box) + '</span>' + metres(q.dist) + '</div>';
+    if (know.master) h += '<p class="hm-p">合鍵は、どの錠にも使える</p>';
+    if (know.other) h += '<p class="hm-p">ほかの地区の鍵　' + know.other + '本</p>';
+  }
+  if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
+  if (know.jobs.length) {
+    h += '<h4 class="hm-h j">依頼</h4>';
+    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + j.now + '/' + j.of + '</span>' : '') + '</div>';
+    if (know.jobs.length > JOBS_SHOWN) h += '<p class="hm-p">ほか' + (know.jobs.length - JOBS_SHOWN) + '件</p>';
+  }
+  if (h !== E.mMore._h) { E.mMore._h = h; E.mMore.innerHTML = h; mapFade(); }
   const t = raid.tide ? '白潮' : fmtTime(raid.timeLeft);
   if (t !== E.mTime._t) { E.mTime._t = t; setText(E.mTime, '残り ' + t); }
 }
@@ -2061,7 +2158,8 @@ function openMap(raid) {
   setText(E.mEn, raid.map.def?.hint || raid.map.def?.nameEn || '');
   setText(E.mSwitch, raid.switches?.[0]?.name || '制御盤');
   setText(E.mCond, raid.cond ? raid.cond.label : '');
-  E.mList._h = null; E.mTime._t = null;
+  E.mBody.style.setProperty('--ar', raid.map.w + '/' + raid.map.h);
+  E.mList._h = E.mMore._h = null; E.mTime._t = null; E.mScroll.scrollTop = 0;
   show(E.map, true);
   mapOn = true;
   root.classList.add('map-on');
@@ -2079,6 +2177,7 @@ function closeMap() {
 function updateMap(raid, dt, slow) {
   if (raid.state !== 'play') { closeMap(); return; }
   if (slow) {
+    try { learn(raid); } catch (e) { console.error('[hud]', e); }
     const sig = mapSignature(raid);
     if (sig !== mapSig) { mapSig = sig; mapCompose = true; }
     updateMapList(raid);
@@ -2141,7 +2240,6 @@ function beginRaid(raid, intro) {
   resetDom();
   clearCues();
   try { touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { touchUI = false; }
-  setText(root.querySelector('.hm-hint'), (touchUI ? 'タップ' : 'クリック') + 'で閉じる');
   touchCls = !!(Input.state && Input.state.touch);
   root.classList.toggle('touch', touchCls);
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
@@ -2316,7 +2414,7 @@ export const HUD = {
     for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) { wedges++; wedge.push([wX[i], wY[i], wR[i]].map(Math.round)); }
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
-      danger: { nades: nadeN, cloud: hzKind, radio: !!rdA },
+      danger: { nades: nadeN, cloud: hzKind, radio: !!rdA }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
       flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 

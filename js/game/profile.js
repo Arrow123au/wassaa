@@ -438,7 +438,7 @@ export function refreshTasks(p) {
 }
 
 /** Kills of a raid that count for a goal: by faction, or from the log ([faction, class of the gun, head, metres]) when it asks how. */
-function killsFor(g, kills, log) {
+export function killsFor(g, kills, log) {
   if (!g.wclass && !g.head && !g.from) return g.faction ? kills[g.faction] || 0 : Object.values(kills).reduce((s, n) => s + n, 0);
   return (log || []).filter(([f, cls, head, m]) => (!g.faction || f === g.faction) && (!g.wclass || cls === g.wclass) && (!g.head || head) && m >= (g.from || 0)).length;
 }
