@@ -16,8 +16,8 @@
   content: ""; z-index: -1;
   background: linear-gradient(95deg, #071010f5 3%, #0b1313cb 34%, #07110f20 82%), linear-gradient(0deg, #07110f94, transparent 80%);
 }
-.sg-banner { flex: none; padding: 13px 14px 12px; }
-.sg-kicker { display: flex; align-items: center; gap: 8px; color: #ffcf80; font-size: 12px; font-weight: 700; }
+.sg-banner { flex: none; padding: 13px 14px 12px; container-type: inline-size; }
+.sg-kicker { display: flex; align-items: center; gap: 8px; color: #ffcf80; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .sg-kicker .num { font-size: 16px; line-height: 1; }
 .sg-wave { width: 29px; height: 18px; flex: none; }
 .sg-banner h3, .sg-cover h3 { margin: 6px 0 4px; font: 400 24px/1.25 var(--f-head); letter-spacing: .035em; }
@@ -28,7 +28,7 @@
 .sg-actions button, .sg-tabs button {
   flex: 0 1 auto; display: inline-flex; justify-content: center; align-items: center;
   min-height: 44px; min-width: 0; padding: 0 13px; border: 1px solid #55645c; border-radius: 7px;
-  background: #0f1a19e6; color: var(--bone); font: 700 13px/1.2 var(--f-jp); cursor: pointer;
+  background: #0f1a19e6; color: var(--bone); font: 700 13px/1.2 var(--f-jp); white-space: nowrap; cursor: pointer; touch-action: manipulation;
 }
 .sg-actions button:first-child { color: #ffcf80; border-color: #c59e5d; }
 .sg-actions button[aria-pressed="true"], .sg-tabs button[aria-pressed="true"] {
@@ -36,54 +36,87 @@
 }
 .sg-tabs button { flex-basis: 135px; font-size: 14px; }
 .sg-actions button:active, .sg-tabs button:active, .sg-result:active { filter: brightness(1.25); }
-.sg-journal { max-width: 1160px; }
+
+/* journal: every block keeps the same distance, the stations stand side by side or one below the other, never two and one */
+.sg-journal { max-width: 1160px; display: grid; gap: 12px; container-type: inline-size; }
 .sg-journal[hidden], .rc[hidden] { display: none; }
 .sg-cover { padding: clamp(16px, 4vw, 42px); }
 .sg-cover h3 { font-size: clamp(26px, 5vw, 52px); margin: .2em 0; }
-.sg-cover p { max-width: 56%; font-size: clamp(13px, 1.5vw, 16px); text-wrap: balance; }
-.sg-how, .sg-channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.sg-how { list-style: none; counter-reset: radio; padding: 0; margin: 14px 0 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.sg-how li { padding: 0 6px 0 32px; position: relative; color: var(--mist); font-size: 13px; line-height: 1.55; }
+.sg-cover p { max-width: 62%; font-size: clamp(13px, 1.5vw, 16px); }
+.sg-how, .sg-channels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.sg-how { list-style: none; counter-reset: radio; margin: 2px 0; padding: 0; gap: 9px 12px; }
+.sg-how li { position: relative; padding: 0 6px 0 32px; color: var(--mist); font-size: 13px; line-height: 1.55; }
 .sg-how li::before {
   counter-increment: radio; content: "0" counter(radio); position: absolute; left: 2px; top: 1px;
   color: #ffcf80; font: 700 21px/1 var(--f-num);
 }
-.sg-how b { display: block; color: var(--bone); font-size: 14px; margin-bottom: 2px; }
-.sg-station { background: #111c1b; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.sg-station header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #1c2b28; }
+.sg-how b { display: block; color: var(--bone); font-size: 14px; }
+.sg-station { display: flex; flex-direction: column; background: #111c1b; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.sg-station header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: #1c2b28; }
 .sg-station header span { font-size: 16px; color: #ffcf80; }
-.sg-station header b { font-size: 24px; color: var(--mist); }
-.sg-station h4 { margin: 2px 0 0; font-size: 17px; }
-.sg-station ol { margin: 0; padding: 0; list-style: none; }
+.sg-station header b { font-size: 24px; color: var(--mist); white-space: nowrap; }
+.sg-station h4 { margin: 2px 0 0; font-size: 17px; line-height: 1.3; }
+.sg-station ol { flex: 1 1 auto; margin: 0; padding: 0; list-style: none; }
 .sg-entry {
-  display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line);
-  color: var(--mist); font-size: 13px;
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; min-height: 44px; padding: 9px 14px;
+  border-top: 1px solid var(--line); color: var(--mist); font-size: 13px;
 }
-.sg-entry .num { min-width: 32px; font-size: 18px; }
-.sg-entry .sg-wave { opacity: .45; margin-left: auto; }
-.sg-entry.found { align-items: baseline; font-size: 14px; line-height: 1.65; color: var(--bone); }
+.sg-entry .num { font-size: 18px; }
+.sg-entry .sg-wave { opacity: .45; }
+.sg-entry.found { align-items: baseline; color: var(--bone); font-size: 14px; line-height: 1.5; }
 .sg-entry.found .num { color: #ffcf80; }
 .sg-entry.latest { background: #372f1e; box-shadow: inset 3px 0 #ffcf80; }
-.sg-entry p { margin: 3px 0; color: #c1d1c9; }
-.sg-station footer { color: var(--mist); font-size: 13px; line-height: 1.6; padding: 11px 16px; border-top: 1px solid var(--line); }
-.sg-finale { display: flex; align-items: center; gap: 12px; border-left: 3px solid #ffcf80; padding: .5em 1em; line-height: 1.7; font-size: 14px; background: rgba(255,207,128,.06); }
+.sg-entry p { grid-column: 2 / -1; margin: 3px 0; color: #c1d1c9; line-height: 1.65; }
+.sg-station footer { display: flex; flex-direction: column; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--mist); font-size: 13px; line-height: 1.6; }
+@container (min-width: 640px) {
+  .sg-how, .sg-channels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* a third of the width: the recording runs below its time and title */
+  .sg-entry p { grid-column: 1 / -1; font-size: 13.5px; }
+}
+
+/* ending: ミナト's answer once the port and the refinery are complete, and what he adds after the last recording */
+.sg-finale {
+  position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px 14px 18px; overflow: hidden;
+  border: 1px solid #665338; border-radius: 10px; font-size: 14px; line-height: 1.75;
+  background: radial-gradient(120% 160% at 0 0, #ffcf8026, transparent 62%), #171d19;
+}
+.sg-finale::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #ffcf80; }
+.sg-finale b { display: block; margin-bottom: 2px; color: #ffcf80; line-height: 1.3; }
 .sg-finale p { margin: 0; }
-.sg-finale b { color: #ffcf80; margin-right: 8px; }
+@container (max-width: 300px) { .sg-finale { gap: 10px; padding-right: 10px; } }   /* his longest phrase keeps its one line */
+.sg-knock { display: flex; gap: 7px; margin: 10px 0 9px; }
+.sg-knock i { width: 5px; height: 13px; border-radius: 2px; background: #ffcf80; box-shadow: 0 0 9px #ffcf8066; }
+.sg-knock i:nth-child(4) { margin-left: 15px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sg-finale { animation: sc-fade .7s ease both; }
+  .sg-knock i { animation: sg-knock .5s var(--ease) .4s both; }
+  .sg-knock i:nth-child(2) { animation-delay: .6s; }
+  .sg-knock i:nth-child(3) { animation-delay: .8s; }
+  .sg-knock i:nth-child(4) { animation-delay: 1.25s; }
+  .sg-knock i:nth-child(5) { animation-delay: 1.45s; }
+  .sg-knock + p { animation: sc-fade .7s ease 1.6s both; }
+}
+@keyframes sg-knock { from { opacity: .12; transform: scaleY(.4); } 45% { opacity: 1; transform: scaleY(1.35); } to { opacity: 1; transform: none; } }
+
 .sg-result {
-  width: 100%; display: flex; align-items: center; gap: 12px; color: #ffcf80; background: #241f14dd;
-  border: 1px solid #a98951; border-radius: 10px; padding: 12px 14px; cursor: pointer;
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; color: #ffcf80; background: #241f14dd;
+  border: 1px solid #a98951; border-radius: 10px; padding: 10px 14px; cursor: pointer; touch-action: manipulation;
   text-align: left; font-size: 14px; line-height: 1.5;
 }
-.sg-result b, .sg-result span span { display: block; }
-.sg-result span span { color: var(--bone); }
+.sg-result b, .sg-result .ph { display: block; }
+.sg-result .ph { color: var(--bone); }
+.sg-result .sg-go { flex: none; margin-left: auto; }
 .sg-result.lost { font-size: 13px; cursor: default; margin: 0; color: #ffc4b8; border-color: #723f3b; background: #241a19; }
+.sg-result.lost .ph { color: #dcb3aa; }
+
 @media (orientation: portrait) {
   .sg-banner { order: -2; }
 }
+@container (max-width: 255px) {
+  .sg-result { gap: 8px; padding: 9px 10px; }
+  .sg-result:not(.lost) .sg-wave { display: none; }
+}
 @media (max-width: 700px) {
-  .sg-channels { grid-template-columns: minmax(0, 1fr); }
-  .sg-how { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .sg-how b { display: inline; padding-right: 7px; }
   .sg-cover .sg-art { object-position: 64% center; }
 }
 @media (max-height: 460px), (max-width: 374px) {
@@ -94,11 +127,10 @@
   .sg-actions button { padding: 0 10px; font-size: 12px; }
   .sg-cover { padding: 12px 16px; }
   .sg-cover h3 { font-size: 26px; }
-  .sg-how { margin: 10px 0; }
 }
 @media (orientation: landscape) and (max-height: 440px) {
   .sg-banner {
-    display: grid; grid-template-columns: max-content 1fr; align-items: center;
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center;
     grid-template-areas: "heading freq" "tip tip" "buttons buttons"; gap: 4px 10px; padding: 9px 10px;
   }
   .sg-banner .sg-kicker { grid-area: freq; gap: 6px; }
@@ -106,10 +138,12 @@
   .sg-banner p { grid-area: tip; }
   .sg-banner .sg-actions { grid-area: buttons; margin-top: 0; }
   .dp-lo .lo-row.is-empty { order: 1; }
+  .sg-tabs { margin-bottom: 10px; }
+  .sg-journal { gap: 10px; }
 }
-@media (orientation: landscape) and (max-height: 440px) and (max-width: 730px) {
-  .sg-banner .sg-wave { display: none; }
-}
+/* the frequency stands beside the heading there: a narrow banner drops the wave first, then a word */
+@container (max-width: 250px) { .sg-banner .sg-wave { display: none; } }
+@container (max-width: 206px) { .sg-banner .opt { display: none; } }
 @media (min-width: 1100px) and (min-height: 740px) {
   .sg-banner { padding: 22px; }
   .sg-banner h3 { font-size: 32px; }

@@ -46,6 +46,7 @@ html, body {
   font-family: var(--f-jp);
   font-size: 15px;
   line-height: 1.5;
+  line-break: strict;   /* no line starts with ー or a small kana */
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
@@ -125,6 +126,10 @@ img, canvas, svg { display: block; }
 }
 .num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
 .muted { color: var(--mist); }
+/* wrapping of Japanese text (dialog.js ph(), tx()) */
+.ph { word-break: keep-all; overflow-wrap: anywhere; }
+.nb { white-space: nowrap; }
+.tr-line, .tk-desc, .sg-entry p, .sg-finale p, .rs-lost-tx, .rs-mn-tx { text-wrap: pretty; }   /* evens out the last lines where supported */
 .tag {
   display: inline-block;
   padding: 1px 7px;
@@ -219,6 +224,9 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
 .boot-fail { color: var(--red); font-size: 14px; padding: 0 24px; text-align: center; }
 .boot-fail[hidden] { display: none; }
 #err {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
   position: fixed;
   left: calc(var(--safe-l) + 8px);
   right: calc(var(--safe-r) + 8px);
@@ -237,7 +245,7 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
   position: absolute;
   top: 0;
   right: 0;
-  width: 40px;
+  width: 44px;
   height: 100%;
   border: 0;
   background: none;
@@ -250,7 +258,7 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
   right: calc(var(--safe-r) + 8px);
   bottom: calc(var(--safe-b) + 4px);
   z-index: 95;
-  font: 500 11px/1 var(--f-num);
+  font: 500 12px/1 var(--f-num);
   color: var(--mist);
   pointer-events: none;
   opacity: .8;
@@ -262,5 +270,8 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
 @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
 }

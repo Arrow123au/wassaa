@@ -9,13 +9,13 @@ import { XP } from '../config.js';
 import { levelFor, nextLevelXp, taskDef } from '../game/profile.js';
 import { def } from '../game/itemutil.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
-import { modalOpen } from './dialog.js';
+import { modalOpen, ph, tx } from './dialog.js';
 import { InvUI } from './invui.js';
 import { factionName } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
 import {
-  svg, MINATO, itemImg, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
-  updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded,
+  svg, MINATO, itemImg, itemName, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
+  updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded, reducedMotion, reveal, resetHubState,
 } from './hubparts.js';
 import { HideoutPane, hideoutBadge } from './hideoutui.js';
 import { signalResult, signalTitle } from './signals.js';
@@ -33,7 +33,8 @@ const R = { title: null, hub: null, result: null };
 let hub = null;                 // cached hub elements
 let built = false;
 let curTab = loadTab();
-let stashOn = false, stashProfile = null;
+let unseen = new Set();         // tabs not opened since the hub was entered: they start at the top
+let stashOn = false, stashProfile = null, hubProfile = null;
 let lastCloud = '';
 const hdr = { lv: '', xp: '', cr: '', p: -1, badge: -1, hbadge: -1, title: '' };
 let resultToken = 0;
@@ -180,6 +181,7 @@ function setTab(id) {
   hub.root.dataset.tab = id;
   if (hdr.title !== id) { hdr.title = id; setText(hub.title, TAB_TITLE[id] || ''); }
   renderPane(id);
+  if (unseen.delete(id)) for (const s of [paneEl(id), ...paneEl(id).querySelectorAll('.scroll')]) s.scrollTop = 0;
 }
 
 function renderPane(id) {
@@ -200,7 +202,7 @@ function mountStash(el) {
     InvUI.mountHub(el, { onChange: () => { updateHeader(); } });
   } catch (e) {
     console.error('[screens] InvUI.mountHub', e);
-    el.innerHTML = '<p class="empty">倉庫を表示できませんでした。</p>';
+    el.innerHTML = '<p class="empty">倉庫を表示できない。</p>';
   }
 }
 
@@ -214,6 +216,7 @@ function unmountStash() {
 function updateHeader() {
   const p = G.profile;
   if (!hub || !p) return;
+  if (p !== hubProfile) { hubProfile = p; resetHubState(); }   // reset or cloud copy: opened groups and quantities belong to the old save
   const lv = p.level || levelFor(p.xp || 0);
   const xp = p.xp || 0;
   const next = nextLevelXp(lv);
@@ -236,6 +239,7 @@ function updateHeader() {
 function showHub(arg) {
   const want = typeof arg === 'string' ? arg : arg && typeof arg.tab === 'string' ? arg.tab : null;
   if (want && TAB_IDS.includes(want)) curTab = want;
+  unseen = new Set(TAB_IDS);   // a new visit: what changed since the last one (rewards, records) stands at the top
   hdr.title = '';
   updateHeader();
   setTab(curTab);
@@ -288,16 +292,16 @@ function renderResult(arg) {
   for (const f of ['stray', 'warden', 'rival', 'boss']) if (kills[f]) { kt += kills[f]; kparts.push(factionName(f, r.map) + ' ' + kills[f]); }
   const shots = r.shots || 0, hits = r.hits || 0;
   const xp = ap.xp ?? r.xp ?? 0;
-  const cnt = (v, suf = '', pre = '') => '<b class="num" data-count="' + Math.max(0, Math.round(v || 0)) + '"' + (suf ? ' data-suf="' + esc(suf) + '"' : '') + (pre ? ' data-pre="' + esc(pre) + '"' : '') + '>' + esc(pre) + '0' + esc(suf) + '</b>';
+  const cnt = (v, suf = '', pre = '') => '<b class="num' + ((pre + fmt(v || 0) + suf).length > 6 ? ' long' : '') + '" data-count="' + Math.max(0, Math.round(v || 0)) + '"' + (suf ? ' data-suf="' + esc(suf) + '"' : '') + (pre ? ' data-pre="' + esc(pre) + '"' : '') + '>' + esc(pre) + '0' + esc(suf) + '</b>';
   const tile = (label, valueHTML, sub = '', cls = '') => '<div class="rs-t' + (cls ? ' ' + cls : '') + '"><span class="rs-l">' + label + '</span>' + valueHTML + (sub ? '<span class="rs-s">' + sub + '</span>' : '') + '</div>';
   const tiles = [
     kind === 'ok'
-      ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), '品物の価値（売値は約半分）', 'big good')
-      : prot ? tile('失った装備', cnt(0, ' CR'), '初回保護で装備が戻った', 'big good')
-        : tile('失った装備', cnt(r.lostValue, ' CR'), 'セーフポーチの中身は無事', 'big bad'),
+      ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), ph('品物の価値。売値は約半分'), 'big good')
+      : prot ? tile('失った装備', cnt(0, ' CR'), ph('初回保護で|装備が戻った'), 'big good')
+        : tile('失った装備', cnt(r.lostValue, ' CR'), ph('セーフポーチの|中身は無事'), 'big bad'),
     tile('獲得XP', cnt(xp, '', '+')),
-    tile('撃破', cnt(kt), esc(kparts.join(' · ') || 'なし')),
-    tile('命中率', '<b class="num">' + (shots ? Math.round(hits / shots * 100) + '%' : '—') + '</b>', fmt(hits) + ' / ' + fmt(shots) + ' 発'),
+    tile('命中率', '<b class="num">' + (shots ? Math.round(hits / shots * 100) + '%' : '—') + '</b>', '<span class="nb">' + fmt(hits) + '/' + fmt(shots) + ' 発</span>'),
+    tile('撃破', cnt(kt), kparts.map((s, i) => '<span class="nb">' + esc(s) + (i < kparts.length - 1 ? ' ·' : '') + '</span>').join(' ') || 'なし', 'kills'),
     tile('与ダメージ', cnt(r.dmgDealt)),
     tile('被ダメージ', cnt(r.dmgTaken)),
   ].join('');
@@ -306,24 +310,24 @@ function renderResult(arg) {
   if ((ap.levelUps || 0) > 0) {
     const lv = (G.profile && G.profile.level) || 0;
     const note = lv ? safe(() => levelNotice(lv - ap.levelUps, lv)) || '' : '';
-    extras += '<div class="rs-lv">' + svg('star') + '<b>レベルアップ</b><span class="num">Lv ' + (lv || '') + '</span>' + (note ? '<span class="rs-lv-s">' + esc(note) + '</span>' : '') + '</div>';
+    extras += '<div class="rs-lv">' + svg('star') + '<div><b>レベルアップ<span class="num">Lv ' + (lv || '') + '</span></b>' + (note ? '<span class="rs-lv-s">' + ph(note) + '</span>' : '') + '</div></div>';
   }
   // task completion sits at the top of the right column so it is visible without scrolling in landscape
   let taskCard = '';
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);
   if (done.length) {
-    taskCard = '<div class="rs-tasks">' + svg('tasks') + '<div><b>依頼達成</b><span>' + done.map((t) => '「' + esc(t.name) + '」').join('') + '</span><small>拠点の「依頼」で報酬を受け取れる</small></div></div>';
+    taskCard = '<div class="rs-tasks">' + svg('tasks') + '<div><b>依頼達成</b><span>' + ph(done.map((t) => '「' + t.name + '」').join('|')) + '</span><small>' + ph('拠点の「依頼」で|報酬を受け取れる') + '</small></div></div>';
   }
   // 隠れ家 drift net: what applyRaidResult put into the tray this time (or why nothing came)
   const caught = (ap.caught || []).filter((it) => it && it.id);
   if (caught.length) {
-    taskCard += '<div class="rs-tasks rs-net">' + svg('net') + '<div><b>漂着網の収穫</b><span>' + caught.map((it) => esc(def(it).name)).join('・') +
-      '</span><small>拠点の「隠れ家」で回収できる</small></div></div>';
+    taskCard += '<div class="rs-tasks rs-net">' + svg('net') + '<div><b>漂着網の収穫</b><span>' + ph(caught.map((it) => def(it).name).join('・')) +
+      '</span><small>' + ph('拠点の「隠れ家」で|回収できる') + '</small></div></div>';
   } else if (G.profile && safe(() => moduleLevel(G.profile, 'net'), 0) > 0) {
     const tray = (G.profile.hideout && G.profile.hideout.tray) || [];
-    const why = !safe(() => netEligible(r), true) ? '2分未満の出撃では何もかからない'
-      : tray.length >= (safe(() => trayCap(G.profile), 0) || 0) ? 'トレイが満杯。「隠れ家」で回収するまで何もかからない' : '';
-    if (why) taskCard += '<div class="rs-tasks rs-net off">' + svg('net') + '<div><b>漂着網</b><span>' + why + '</span></div></div>';
+    const why = !safe(() => netEligible(r), true) ? '2分未満の出撃では|何もかからない'
+      : tray.length >= (safe(() => trayCap(G.profile), 0) || 0) ? 'トレイが満杯。「隠れ家」で|回収するまで|何もかからない' : '';
+    if (why) taskCard += '<div class="rs-tasks rs-net off">' + svg('net') + '<div><b>漂着網</b><span>' + ph(why) + '</span></div></div>';
   }
 
   let side = '';
@@ -333,14 +337,14 @@ function renderResult(arg) {
     const list = Array.from(agg, ([id, n]) => ({ d: def(id), n })).sort((x, y) => (y.d.value || 0) * y.n - (x.d.value || 0) * x.n);
     const shown = list.slice(0, 16);
     side = '<section class="rs-loot"><header class="card-h"><h3>持ち帰った品</h3><span class="num">' + list.length + ' 種</span></header>' +
-      (shown.length ? '<div class="rs-items">' + shown.map(({ d, n }) => '<div class="rs-it r' + (d.rarity || 1) + '" title="' + esc(d.name) + '"><span class="rs-it-ic">' + itemImg(d) + '</span><span class="rs-it-n">' + esc(d.name) + '</span>' + (n > 1 ? '<b class="num">×' + fmt(n) + '</b>' : '') + '</div>').join('') + '</div>' +
+      (shown.length ? '<div class="rs-items">' + shown.map(({ d, n }) => '<div class="rs-it r' + (d.rarity || 1) + '" title="' + esc(d.name) + '"><span class="rs-it-ic">' + itemImg(d) + '</span><span class="rs-it-n">' + itemName(d) + '</span>' + (n > 1 ? '<b class="num">×' + fmt(n) + '</b>' : '') + '</div>').join('') + '</div>' +
         (list.length > shown.length ? '<p class="rs-more">ほか ' + (list.length - shown.length) + ' 種</p>' : '')
-        : '<p class="empty">今回は手ぶらで帰ってきた。生きているだけで上出来だ。</p>') +
+        : '<p class="empty">' + ph('今回は手ぶらで帰ってきた。生きているだけで上出来だ。') + '</p>') +
       '</section>';
   } else {
     const pouch = G.profile && G.profile.loadout && G.profile.loadout.pouch;
     side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回出撃の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
-      '<p class="rs-lost-tx">' + (prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
+      '<p class="rs-lost-tx">' + tx(prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
         : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
       (prot && r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
       (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +
@@ -352,7 +356,7 @@ function renderResult(arg) {
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +
       '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
-        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map(esc).join('<i></i>') + '</p></header>' +
+        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') + '</p></header>' +
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + extras +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
@@ -363,7 +367,7 @@ function renderResult(arg) {
   '</div>';
   post(root);
   root.querySelectorAll('[data-count]').forEach((el) => count.list.push({ el, to: Number(el.dataset.count) || 0, last: -1, suf: el.dataset.suf || '', pre: el.dataset.pre || '' }));
-  count.t = -0.35;
+  count.t = reducedMotion() ? count.dur : -0.35;   // less motion: the final numbers at once
   if ((ap.levelUps || 0) > 0) setTimeout(() => { if (token === resultToken && G.screen === 'result') App.sfx('levelup'); }, 900);
   R.result._res = a;
   // Minato's comment: only offered when the host can sample text (never blocks the screen)
@@ -435,17 +439,14 @@ function cleanSpeech(s) {
 // control for the rest of the session (askClaude / speak resolve null / false instead of throwing).
 let minatoOff = false, ttsOff = false;
 
-/** The comment box sits under the stat tiles: bring it into view on small screens. */
-function revealBox(box) { try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* old engines */ } }
-
 function minatoBusy(root, scroll = false) {
-  const box = root.querySelector('.rs-mn'), tx = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
-  if (!box || !tx) return;
+  const box = root.querySelector('.rs-mn'), el = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
+  if (!box || !el) return;
   box.hidden = false;
   box.classList.add('busy');
-  tx.textContent = 'ミナトが帳簿をめくっている…';
+  el.textContent = 'ミナトが帳簿をめくっている…';
   if (ask) ask.disabled = true;
-  if (scroll) revealBox(box);
+  if (scroll) reveal(box);   // the comment sits below the stat tiles
 }
 
 function hideMinato(root) {
@@ -455,20 +456,20 @@ function hideMinato(root) {
 }
 
 function showMinato(root, scroll = false) {
-  const box = root.querySelector('.rs-mn'), tx = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
-  if (!box || !tx || !root._mnText) return;
+  const box = root.querySelector('.rs-mn'), el = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
+  if (!box || !el || !root._mnText) return;
   box.hidden = false;
   box.classList.remove('busy');
-  tx.textContent = root._mnText;
+  el.innerHTML = tx(root._mnText);
   if (ask) ask.disabled = false;
-  if (scroll) revealBox(box);
+  if (scroll) reveal(box);
   if (ttsOff) return;
   const token = resultToken;
   useCap('tts', 8000).then((t) => {
     if (!t || ttsOff || token !== resultToken) return;
     const sb = root.querySelector('.rs-say');
     if (sb) sb.hidden = false;
-    if (scroll && sb) revealBox(box);
+    if (scroll && sb) reveal(box);
   }).catch(() => {});
 }
 

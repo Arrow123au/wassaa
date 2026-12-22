@@ -10,7 +10,7 @@ import { def, itemValue, itemWeight, itemSize, itemBadge } from '../game/itemuti
 import { allItems, countItem } from '../game/inventory.js';
 import {
   SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
-  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, isHotItem, quickResupply,
+  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, isHotItem, ownedItems, quickResupply,
 } from '../game/profile.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
@@ -19,6 +19,7 @@ import * as ItemData from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
 import { signalBanner, signalJournal } from './signals.js';
+import { ph, tx } from './dialog.js';
 
 // icons.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
 let Icons = null;
@@ -30,7 +31,7 @@ export const iconsLoaded = () => !!Icons;
 // ------------------------------------------------------------------ small helpers
 const BROKER = TraderData.BROKER || { name: 'ミナト', greeting: [], lines: {} };
 const TASKS = TaskData.ALL_TASKS;
-const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: 'ボス' }; // lifetime totals combine both maps
+const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: 'ボス' }; // lifetime totals combine all maps
 const TYPE_NAMES = ItemData.TYPE_NAMES || {};
 const CALIBER_NAMES = ItemData.CALIBER_NAMES || {};
 const WCLASS_NAMES = { pistol: '拳銃', smg: '短機関銃', shotgun: '散弾銃', rifle: '小銃', dmr: '精密射手銃' };
@@ -41,6 +42,14 @@ const goalText = (goal) => { try { return TaskData.goalText ? TaskData.goalText(
 export function isTouch() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
 function isIOS() {
   try { return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch (e) { return false; }
+}
+
+/** Item name that wraps only where kanji or hiragana meet a katakana word (大容量|バッテリー). */
+export const itemName = (d) => ph(d.name.replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])/g, '$1|'));
+export const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+/** scrollIntoView that jumps instead of gliding when the player asked for less motion. */
+export function reveal(el, block = 'nearest') {
+  try { el.scrollIntoView({ block, behavior: reducedMotion() ? 'instant' : 'smooth' }); } catch (e) { /* old engines */ }
 }
 
 /** Run fn and swallow errors (UI must never take the game down). */
@@ -99,15 +108,19 @@ export function itemImg(d, rotated = false, cls = '') {
   return '<span class="' + c + ' it-ph">' + esc((d && (d.short || d.name)) || '?') + '</span>';
 }
 
-/** Replace innerHTML keeping the scroll position of the element and of children tagged data-sk. */
+const CONTROL_KEYS = ['act', 'id', 'i', 'k', 'v', 'u', 'map'];
+/** Replace innerHTML keeping the keyboard focus and the scroll position of the element and of children tagged data-sk. */
 export function setHTML(el, html) {
   const keep = {};
   el.querySelectorAll('[data-sk]').forEach((s) => { keep[s.dataset.sk] = s.scrollTop; });
-  const top = el.scrollTop;
+  const top = el.scrollTop, had = document.activeElement;
+  const again = had && had.dataset.act && el.contains(had)
+    ? CONTROL_KEYS.filter((k) => had.dataset[k] !== undefined).map((k) => '[data-' + k + '="' + CSS.escape(had.dataset[k]) + '"]').join('') : '';
   el.innerHTML = html;
   post(el);
   if (top) el.scrollTop = top;
   el.querySelectorAll('[data-sk]').forEach((s) => { const v = keep[s.dataset.sk]; if (v) s.scrollTop = v; });
+  if (again) el.querySelector(again)?.focus({ preventScroll: true });
 }
 
 /** Apply dynamic sizes after an innerHTML render (no inline style attributes in the markup). */
@@ -202,15 +215,12 @@ export function minimapURL(m = MAPS.port) {
   return mapURLs.get(m.id);
 }
 
-function exKindLabel(e, map) {
+function exKindLabel(e) {
   switch (e.kind) {
     case 'always': return '常時';
     case 'chance': return '不定期 ' + Math.round((e.p ?? 0.5) * 100) + '%';
     case 'paid': return '有料 ' + fmt(e.cost || 0) + ' CR';
-    case 'switch': {
-      const s = map.switches.find((w) => w.id === e.switchId);
-      return ['要操作', s ? '（' + s.name + '）' : ''];
-    }
+    case 'switch': return '要操作';   // the route line below the list names the panel
     default: return '';
   }
 }
@@ -291,7 +301,7 @@ function tipsHTML(open) {
   return '<details class="panel dp-tips"' + (open ? ' open' : '') + '>' +
     '<summary class="dp-tips-h" data-act="tips"><h3>はじめての出撃</h3><span class="tag red">新人向け</span>' +
     '<span class="dp-tips-tg"><span class="t-closed">コツを見る</span><span class="t-open">たたむ</span>' + svg('chevron') + '</span></summary><ol>' +
-    tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b>' + esc(b) + '</span></li>').join('') + '</ol></details>';
+    tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
 }
 
 function mapCardHTML(p, m) {
@@ -299,17 +309,14 @@ function mapCardHTML(p, m) {
   const choices = Object.values(MAPS).map((dest) => {
     const locked = p.level < (dest.minLevel ?? 1);
     const selected = dest === m;
+    // every map name starts with a two-character place name: a narrow button breaks there and nowhere else
     return '<button type="button" class="dp-choice" data-act="map" data-map="' + esc(dest.id) +
-      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' +
-      (locked ? svg('lock') : selected ? svg('check') : '') +
-      '<span>' + esc(dest.name) + (locked ? '<small>Lv ' + dest.minLevel + ' で解放</small>' : '') + '</span></button>';
+      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' + (selected ? svg('check') : '') +
+      '<span>' + ph(dest.name.slice(0, 2) + '|' + dest.name.slice(2)) +
+      (locked ? '<small>' + svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span></small>' : '') + '</span></button>';
   }).join('');
-  const exs = (m.extracts || []).map((e, i) => {
-    const k = exKindLabel(e, m);
-    const [k1, k2] = Array.isArray(k) ? k : [k, ''];
-    return '<li class="ex k-' + esc(e.kind) + '" title="' + esc(e.name + ' ' + k1 + k2) + '"><b class="ex-n num">' + (i + 1) + '</b>' +
-      '<span class="ex-name">' + esc(e.name) + '</span><span class="ex-k">' + esc(k1) + (k2 ? '<span class="ex-kx">' + esc(k2) + '</span>' : '') + '</span></li>';
-  }).join('');
+  const exs = (m.extracts || []).map((e, i) => '<li class="ex k-' + esc(e.kind) + '"><b class="ex-n num">' + (i + 1) + '</b>' +
+    '<span class="ex-name">' + esc(e.name) + '</span><span class="ex-k">' + esc(exKindLabel(e)) + '</span></li>').join('');
   const zones = (m.zones || []).map((z) => '<span class="zn t' + (z.tier || 1) + '"><i class="zn-p" aria-hidden="true"><b></b><b></b><b></b></i>' + esc(z.name) +
     ((z.tier || 1) >= 3 ? '<em>危険</em>' : '') + '</span>').join('');
   const route = m.extracts.find((e) => e.kind === 'switch');
@@ -318,10 +325,24 @@ function mapCardHTML(p, m) {
     '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + '</div>' +
     '<div class="dp-map-body">' + (url ? '<div class="dp-mapimg"><img src="' + url + '" alt="' + esc(m.name || '') + 'の地図" draggable="false"></div>' : '') +
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
-    (sw ? '<div class="dp-route">' + svg('clock') + esc(sw.name) + 'を起動して' + route.delay + '秒後に' + esc(route.name) + 'が到着</div>' : '') +
+    (sw ? '<div class="dp-route">' + svg('clock') + '<span class="ph"><b>' + esc(route.name) + '</b> ' + esc(sw.name) + 'を<wbr>起動後' + route.delay + '秒<span class="opt">で到着</span></span></div>' : '') +
     '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
     '<div class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧の濃さは出撃時に決定</span></div>' +
     '</section>';
+}
+
+/**
+ * 補充: the price while something is missing, a quiet 補充済み when nothing is. When neither the stash nor the credits can
+ * help, the button stays tappable and the toast says why.
+ */
+function resupplyHTML(p) {
+  const r = safe(() => quickResupply(p, true), null);
+  if (!r) return '';
+  const btn = (cls, attr, inner) => '<button class="btn small ' + cls + 'dp-resup" type="button" data-act="resupply"' + attr + '>' + inner + '</button>';
+  if (!r.needed) return btn('ghost is-full ', ' disabled', svg('check') + '補充済み');
+  if (!r.ok) return btn('ghost ', ' aria-disabled="true"', svg('warn') + '補充');
+  return btn('', ' title="倉庫から優先して弾薬と医薬品を補充し、足りない分は購入する" aria-label="弾薬と医薬品を補充 ' + fmt(r.cost) + ' CR"',
+    '<span>補充</span><span class="num">' + (r.cost > 0 ? '−' + fmt(r.cost) : '0 CR') + '</span>');
 }
 
 let deploying = false;
@@ -340,15 +361,12 @@ const Deploy = {
     const raids = (p.stats && p.stats.raids) || 0;
     const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
     const card = mapCardHTML(p, map);
-    const rplan = safe(() => quickResupply(p, true), { ok: false, needed: false, cost: 0 }) || { ok: false, needed: false, cost: 0 };
-    const rbtn = '<button class="btn small' + (rplan.ok ? '' : ' ghost') + ' dp-resup" type="button" data-act="resupply"' +
-      (rplan.ok ? '' : ' disabled') + ' title="倉庫から優先して弾薬と医薬品を補充し、足りない分は購入する">補充' +
-      (rplan.ok && rplan.cost > 0 ? '<span class="num">−' + fmt(rplan.cost) + '</span>' : '') + '</button>';
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
           signalBanner(p, map) +
-          '<section class="panel dp-lo"><header class="card-h"><h3>持ち込む装備</h3><div class="dp-lo-acts">' + rbtn + '<button class="btn small ghost" type="button" data-act="gostash">装備を変更' + svg('chevron') + '</button></div></header>' +
+          '<section class="panel dp-lo"><header class="card-h"><h3><span class="opt">持ち込む</span>装備</h3><div class="dp-lo-acts">' + resupplyHTML(p) +
+            '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.map((k) => slotRow(lo, k)).join('') + '</div>' +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
@@ -357,11 +375,11 @@ const Deploy = {
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + tips) + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
-        (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>支給品を受け取れる</b><span>拳銃・9mm弾・包帯。武器がなく、銃と弾を買えないときだけ。</span></div>' +
+        (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
-          : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>支給品は受け取り済み</b><span>次の出撃のあと、また受け取れる。</span></div></div>' : '') +
+          : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品は|受け取り済み') + '</b>' + ph('次の出撃のあと、また受け取れる。') + '</div></div>' : '') +
         '<div class="dp-go-row"><div class="dp-state ' + (warn || notes.length ? 'warn' : 'ok') + (notes.length ? ' soft' : '') + '">' + svg(warn || notes.length ? 'warn' : 'check') +
-          '<span>' + (warn ? esc(warn) : notes.length ? esc(notes.join('・')) : '準備完了') + '</span></div>' +
+          ph(warn || notes.join('・') || '準備完了') + '</div>' +
         '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
@@ -376,7 +394,6 @@ const Deploy = {
       App.sfx(p.flags.trackSignal ? 'signal' : 'ui_click');
       App.save();
       ctx.rerender();
-      document.querySelector('[data-act="track"]')?.focus({ preventScroll: true });
       App.toast(p.flags.trackSignal ? '出撃時に受信機を案内。地図でも切り替え可能' : '出撃時に脱出地点を案内', 'info');
       return;
     }
@@ -394,7 +411,6 @@ const Deploy = {
       App.sfx('ui_click');
       App.save();
       ctx.rerender();
-      document.querySelector('.dp-choice[aria-pressed="true"]')?.focus({ preventScroll: true });
       return;
     }
     if (act === 'tips') {
@@ -426,8 +442,9 @@ const Deploy = {
 };
 
 // ------------------------------------------------------------------ 取引 (trade)
-const BUY_CATS = [['all', 'すべて'], ['weapon', '武器'], ['ammo', '弾薬'], ['armor', '防具'], ['gear', 'バッグ・リグ'], ['med', '医薬品']];
-const SELL_CATS = [['all', 'すべて'], ['valuable', '貴重品'], ['junk', 'ガラクタ'], ['gear', '装備'], ['supply', '弾薬・医薬品']];
+const BUY_CATS = [['all', 'すべて'], ['weapon', '武器'], ['ammo', '弾薬'], ['armor', '防具'], ['gear', 'バッグ<span class="opt">・リグ</span>'], ['med', '医薬品']];
+const SELL_CATS = [['all', 'すべて'], ['valuable', '貴重品'], ['junk', 'ガラクタ'], ['gear', '装備'], ['supply', '消耗品']];
+const HOT_BONUS = '+' + Math.round(((BROKER.hotMul || 1.35) - 1) * 100) + '%';
 const buyCat = (d) => d.type === 'weapon' ? 'weapon' : d.type === 'ammo' ? 'ammo' : (d.type === 'armor' || d.type === 'helmet') ? 'armor'
   : (d.type === 'rig' || d.type === 'backpack') ? 'gear' : d.type === 'med' ? 'med' : 'other';
 const sellCat = (d) => (d.type === 'valuable' || d.type === 'key') ? 'valuable' : d.type === 'junk' ? 'junk'
@@ -475,43 +492,61 @@ function offerRow(o, i, p) {
   }
   return '<div class="of r' + (d.rarity || 1) + (o.locked ? ' locked' : '') + (poor && !o.locked ? ' poor' : '') + '">' +
     '<div class="of-ic">' + itemImg(d) + '</div>' +
-    '<div class="of-tx"><span class="of-name">' + esc(d.name) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span><span class="of-meta">' + esc(itemMeta(d)) + '</span></div>' +
+    '<div class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span><span class="of-meta">' + ph(itemMeta(d)) + '</span></div>' +
     '<div class="of-pr"><b class="num">' + fmt(q > 1 ? total : o.price) + '</b><small>CR</small>' + (q > 1 ? '<span class="of-each num">' + fmt(o.price) + ' ×' + q + '</span>' : '') + '</div>' +
     '<div class="of-ct">' + ctl + '</div></div>';
 }
 
-function sellRow(e, p) {
+function sellRow(e, p, kept) {
   const it = e.it, d = def(it);
   const hot = !it.issued && isHotItem(p, d.id);
   const price = sellPrice(it, p);
   const n = d.stack ? (it.n || 1) : 1;
   const task = handoverWarning(p, it);
   const tags = [];
-  if (hot) tags.push('<span class="tag red">特需 +35%</span>');
+  if (hot) tags.push('<span class="tag red">特需 ' + HOT_BONUS + '</span>');
   if (it.issued) tags.push('<span class="tag">支給品</span><span class="of-note">ミナトは支給品を買い取らない</span>');
   else if (hasIssued(it)) tags.push('<span class="tag">支給品入り</span>');
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (task) tags.push('<span class="tag good">依頼の品</span>');
-  if (isJunk(d)) tags.push('<span class="tag">ガラクタ</span>');
-  return '<div class="of r' + (d.rarity || 1) + (hot ? ' is-hot' : '') + '">' +
+  if (kept) tags.push('<span class="tag">隠れ家用</span>');
+  return '<div class="of sell r' + (d.rarity || 1) + (hot ? ' is-hot' : '') + '" data-item="' + esc(it.id) + '">' +
     '<div class="of-ic">' + itemImg(d, false) + '</div>' +
-    '<div class="of-tx"><span class="of-name">' + esc(d.name) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' + esc(TYPE_NAMES[d.type] || '') + tags.join('') + '</span></div>' +
+    '<div class="of-tx"><span class="of-name">' + itemName(d) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' + esc(TYPE_NAMES[d.type] || '') + tags.join('') + '</span></div>' +
     '<div class="of-pr"><b class="num">' + fmt(price) + '</b><small>CR</small></div>' +
     '<div class="of-ct"><button class="btn small of-sell" type="button" data-act="sell" data-u="' + esc(it.u) + '">売る</button></div></div>';
+}
+
+/** Where a hot item is: 'stash' = on the 売る list, 'packed' = inside a bag or carried, '' = not owned. */
+function hotPlace(p, id) {
+  if (p.stash.items.some((e) => e.it.id === id && !e.it.issued)) return 'stash';
+  return ownedItems(p).some((it) => it.id === id && !it.issued) ? 'packed' : '';
+}
+
+/** 今回の特需: three items with the raised price. An owned one is a button that leads to it. */
+function hotHTML(p) {
+  const ids = safe(() => hotDemand(p), []) || [];
+  if (!ids.length) return '';
+  return '<section class="tr-hot" aria-label="今回の特需"><h3 class="tr-hot-h">' + svg('flare') + '今回の特需 <b class="num">' + HOT_BONUS + '</b></h3><div class="tr-hot-list">' +
+    ids.map((id) => {
+      const d = def(id), inner = '<span class="tr-hot-n">' + itemName(d) + '</span><span class="tr-hot-p"><b class="num">' + fmt(sellPrice({ id }, p)) + '</b><span class="opt"> CR</span></span>';
+      return hotPlace(p, id) ? '<button type="button" class="tr-hot-it have" data-act="hot" data-id="' + esc(id) + '" aria-label="' + esc(d.name) + '、所持。売る画面で見る">' + inner + '<i>所持</i></button>'
+        : '<div class="tr-hot-it">' + inner + '</div>';
+    }).join('') + '</div></section>';
 }
 
 function junkEntries(p) { return p.stash.items.filter((e) => isJunk(def(e.it))); }
 
 /**
- * What one tap on ガラクタをまとめて売る sells: the common junk minus what the next 隠れ家 module levels need
- * (reserveForUpgrades). When only that reserve is left, the tap offers it and asks first (ask).
- * @returns {{ list: object[], kept: [string, number][], ask: boolean }}
+ * What one tap on ガラクタ一括売却 sells: the common junk minus what the next 隠れ家 module levels need (keep, from
+ * reserveForUpgrades). When only that reserve is left, the tap offers it and asks first (ask).
+ * @returns {{ list: object[], keep: object[], kept: [string, number][], ask: boolean }}
  */
 function junkPlan(p) {
   const junk = junkEntries(p);
   const r = safe(() => reserveForUpgrades(p, junk), null) || { sell: junk, keep: [], kept: [] };
   const ask = !r.sell.length && r.keep.length > 0;
-  return { list: ask ? r.keep : r.sell, kept: r.kept, ask };
+  return { list: ask ? r.keep : r.sell, keep: r.keep, kept: r.kept, ask };
 }
 const keptText = (kept) => kept.map(([id, n]) => def(id).name + ' ×' + n).join('・');
 
@@ -531,26 +566,19 @@ const Trade = {
     } else {
       const items = p.stash.items.slice().filter((e) => trade.scat === 'all' || sellCat(def(e.it)) === trade.scat);
       items.sort((a, b) => (isHotItem(p, b.it.id) - isHotItem(p, a.it.id)) || (sellPrice(b.it, p) - sellPrice(a.it, p)));
-      const junk = junkPlan(p).list;   // what one tap sells (keeps the 隠れ家's next-level materials while there is more)
+      const { list: junk, keep } = junkPlan(p);   // what one tap sells; it keeps the 隠れ家's next-level materials while there is more
       let jv = 0;
       for (const e of junk) jv += sellPrice(e.it, p);
       bar = '<div class="tr-cats" role="group" aria-label="分類">' + SELL_CATS.map(([k, l]) => '<button class="chip-btn' + (trade.scat === k ? ' on' : '') + '" type="button" data-act="scat" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
-        '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '>ガラクタ一括売却' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '') + '</button>';
-      list = items.map((e) => sellRow(e, p)).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>';
+        '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '><span>ガラクタ一括売却</span>' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '<small>対象なし</small>') + '</button>';
+      list = items.map((e) => sellRow(e, p, keep.includes(e))).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>';
     }
-    const hotIds = safe(() => hotDemand(p), []) || [];
-    const hotBox = hotIds.length ? '<div class="tr-hot"><span class="tr-hot-h">' + svg('flare') + '今回の特需 <b>+35%</b></span>' +
-      '<div class="tr-hot-list">' + hotIds.map((id) => {
-        const hd = def(id);
-        const have = countItem([p.stash], id) > 0;
-        return '<span class="tr-hot-it' + (have ? ' have' : '') + '">' + esc(hd.name) + (have ? '<i>所持</i>' : '') + '</span>';
-      }).join('') + '</div></div>' : '';
+    // the credits stand in the hub header; Minato's line comes last, so it can never push a hot item out of view
     const html = '<div class="tr">' +
-      '<aside class="tr-broker panel"><div class="tr-emb">' + MINATO + '</div><div class="tr-who"><span class="tr-role">' + esc(BROKER.title || 'ブローカー') + '</span>' +
-      '<span class="tr-name">' + esc(BROKER.name || 'ミナト') + '</span></div><p class="tr-line' + (trade.lineKind === 'poor' || trade.lineKind === 'locked' ? ' sour' : '') + '">' + esc(trade.line) + '</p>' +
-      hotBox +
-      '<div class="tr-cr"><span>所持</span><b class="num">' + fmt(p.credits) + '</b><small>CR</small></div></aside>' +
-      '<div class="tr-main"><div class="tr-top"><div class="seg" role="tablist" aria-label="取引">' +
+      '<aside class="tr-broker panel"><div class="tr-who"><div class="tr-emb">' + MINATO + '</div><div><span class="tr-role">' + esc(BROKER.title || 'ブローカー') + '</span>' +
+      '<span class="tr-name">' + esc(BROKER.name || 'ミナト') + '</span></div></div>' + hotHTML(p) +
+      '<p class="tr-line' + (trade.lineKind === 'poor' || trade.lineKind === 'locked' ? ' sour' : '') + '">' + tx(trade.line) + '</p></aside>' +
+      '<div class="tr-main scroll" data-sk="tr"><div class="tr-top ' + trade.mode + '"><div class="seg" role="tablist" aria-label="取引">' +
       '<button class="seg-b' + (buyMode ? ' on' : '') + '" type="button" role="tab" aria-selected="' + buyMode + '" data-act="mode" data-v="buy">買う</button>' +
       '<button class="seg-b' + (!buyMode ? ' on' : '') + '" type="button" role="tab" aria-selected="' + !buyMode + '" data-act="mode" data-v="sell">売る</button></div>' + bar + '</div>' +
       '<div class="tr-list scroll" data-sk="tr-' + trade.mode + '-' + (buyMode ? trade.cat : trade.scat) + '">' + list + '</div></div>' +
@@ -590,14 +618,33 @@ const Trade = {
         ctx.header(); ctx.rerender();
         return;
       }
+      case 'hot': showHot(p, btn.dataset.id, ctx); return;
       case 'sell': sellOne(p, btn.dataset.u, ctx); return;
       case 'selljunk': sellJunk(p, ctx);
     }
   },
 };
 
+/** A tap on an owned hot item: its row on the 売る list, or the stash screen (which sells packed items) when it has none. */
+function showHot(p, id, ctx) {
+  if (hotPlace(p, id) !== 'stash') {
+    ctx.goTab('stash');
+    App.toast(def(id).name + 'はバッグか装備の中。倉庫の画面から売れる', 'info');
+    return;
+  }
+  trade.mode = 'sell';
+  trade.scat = 'all';
+  App.sfx('ui_click');
+  ctx.rerender();
+  const row = document.querySelector('.tr-list [data-item="' + CSS.escape(id) + '"]');
+  if (!row) return;
+  row.classList.add('found');
+  row.querySelector('.of-sell').focus({ preventScroll: true });
+  reveal(row);
+}
+
 /**
- * ガラクタをまとめて売る: sells the common junk in one tap but keeps what the next 隠れ家 module levels need (the toast
+ * ガラクタ一括売却: sells the common junk in one tap but keeps what the next 隠れ家 module levels need (the toast
  * says what stayed). Only when nothing but that reserve is left does a tap offer it, and then it asks first.
  */
 async function sellJunk(p, ctx) {
@@ -647,7 +694,9 @@ async function sellOne(p, u, ctx) {
 }
 
 // ------------------------------------------------------------------ 依頼 (tasks)
-const TASK_STATE = { active: ['進行中', ''], done: ['達成', 'good'], claimed: ['完了', ''], locked: ['未解放', ''] };
+const TASK_STATE = { active: ['進行中', ''], done: ['達成', 'good'], claimed: ['完了', ''] };   // a locked card sits in an 未解放 group
+const taskFolds = Object.create(null);   // folded groups the player opened (area id or 'claimed'), for this session
+const taskArea = (t) => t.goal.map || MAPS.port.id;   // a goal without a map id belongs to the port
 
 function lockText(p, t) {
   const parts = [];
@@ -664,7 +713,7 @@ function taskCard(p, t) {
   const n = (t.goal && t.goal.n) || 1;
   const prog = Math.min(n, s.progress || 0);
   const frac = s.state === 'done' || s.state === 'claimed' ? 1 : prog / n;
-  const [label, tcls] = TASK_STATE[s.state] || TASK_STATE.locked;
+  const [label, tcls] = TASK_STATE[s.state] || [];
   const rw = t.reward || {};
   const items = (rw.items || []).map(([id, k]) => { const d = def(id); return '<span class="tk-ri r' + (d.rarity || 1) + '" title="' + esc(d.name) + '">' + itemImg(d) + '<b class="num">×' + k + '</b></span>'; }).join('');
   let act = '';
@@ -672,15 +721,22 @@ function taskCard(p, t) {
   else if (s.state === 'active' && t.goal && t.goal.type === 'handover') {
     const have = countItem(handoverGrids(p), t.goal.item);
     act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品<span class="tk-have">所持 ' + have + '点</span></button>';
-  } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + '<span>' + esc(lockText(p, t)) + '</span></div>';
+  } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + ph(lockText(p, t)) + '</div>';
   return '<article class="panel tk st-' + esc(s.state) + '" data-task="' + esc(t.id) + '">' +
-    '<header class="tk-h"><h3 class="tk-name">' + esc(t.name) + '</h3><span class="tag ' + tcls + '">' + label + '</span></header>' +
-    (s.state === 'locked' ? '' : '<p class="tk-desc">' + esc(t.desc || '') + '</p>') +
-    '<div class="tk-goal"><span>' + (t.goal.type === 'handover' && !t.goal.map ? '' : '<small>' + esc(mapById(t.goal.map).name) + '</small>') + esc(goalText(t.goal)) + '</span>' + (n > 1 || t.goal.type === 'handover' ? '<b class="num">' + prog + '/' + n + '</b>' : '') + '</div>' +
-    '<div class="bar tk-bar"><i data-p="' + frac.toFixed(3) + '"></i></div>' +
-    '<div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (rw.cr ? '<b class="num">+' + fmt(rw.cr) + ' CR</b>' : '') + (rw.xp ? '<b class="num">+' + fmt(rw.xp) + ' XP</b>' : '') + items + '</div>' +
+    '<header class="tk-h"><h4 class="tk-name">' + esc(t.name) + '</h4>' + (label ? '<span class="tag ' + tcls + '">' + label + '</span>' : '') + '</header>' +
+    (s.state === 'locked' ? '' : '<p class="tk-desc">' + tx(t.desc) + '</p>') +
+    '<div class="tk-goal"><span>' + (t.goal.type === 'handover' && !t.goal.map ? '' : '<small>' + esc(mapById(t.goal.map).name) + '</small><wbr>') + ph(goalText(t.goal).replace(/(出撃で|分の|を)(?=.)/g, '$1|')) + '</span>' + (s.state !== 'locked' && (n > 1 || t.goal.type === 'handover') ? '<b class="num">' + fmt(prog) + '/' + fmt(n) + '</b>' : '') + '</div>' +
+    (s.state === 'locked' ? '' : '<div class="bar tk-bar"><i data-p="' + frac.toFixed(3) + '"></i></div>') +
+    '<div class="tk-foot"><div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (rw.cr ? '<b class="num">+' + fmt(rw.cr) + ' CR</b>' : '') + (rw.xp ? '<b class="num">+' + fmt(rw.xp) + ' XP</b>' : '') + items + '</div>' +
     (act ? '<div class="tk-act">' + act + '</div>' : '') +
-    '</article>';
+    '</div></article>';
+}
+
+/** What to do when nothing is active: the level that opens the next job, or a word of thanks after the last one. */
+function noTasksText(p, locked) {
+  if (!locked.length) return '依頼はすべて片付いた。|大した腕だ。';
+  const next = locked.filter((t) => (t.requires || []).every((id) => p.tasks[id]?.state === 'claimed')).map((t) => t.minLevel || 1);
+  return 'いま受けられる依頼はない。' + (next.length ? '|Lv ' + Math.min(...next) + ' で次の依頼が開く。' : '');
 }
 
 const Tasks = {
@@ -692,17 +748,38 @@ const Tasks = {
       const st = (p.tasks && p.tasks[t.id] && p.tasks[t.id].state) || 'locked';
       (groups[st] || groups.locked).push(t);
     }
-    const sec = (key, title) => groups[key].length ? '<h3 class="tk-sec">' + title + '<span class="num">' + groups[key].length + '</span></h3><div class="tk-grid">' + groups[key].map((t) => taskCard(p, t)).join('') + '</div>' : '';
+    const cards = (list) => '<div class="tk-grid">' + list.map((t) => taskCard(p, t)).join('') + '</div>';
+    const head = (title, n) => '<h3 class="tk-sec">' + title + '<span class="num">' + n + '</span></h3>';
+    const sec = (key, title) => groups[key].length ? head(title, groups[key].length) + cards(groups[key]) : '';
+    // locked and finished jobs stay folded until the player opens a group
+    const fold = (key, title, list, note = '') => '<details class="panel tk-fold"' + (taskFolds[key] ? ' open' : '') + '><summary data-act="fold" data-k="' + key + '">' +
+      '<b>' + title + '</b><span class="tk-fold-n"><b class="num">' + list.length + '</b>件</span>' + note + svg('chevron') + '</summary>' + cards(list) + '</details>';
+    const areas = Object.values(MAPS).map((m) => {
+      const list = groups.locked.filter((t) => taskArea(t) === m.id);
+      const shut = (m.minLevel || 1) > p.level;
+      return list.length ? fold(m.id, esc(m.name), list, '<span class="tk-fold-s">' + (shut ? svg('lock') + 'Lv ' + m.minLevel + ' で出撃先を解放' : '依頼を進めると解放') + '</span>') : '';
+    }).join('');
     const html = '<div class="tks">' +
-      '<div class="tks-head"><div class="tr-emb small">' + MINATO + '</div><p>依頼はすべてミナトが仲介する。達成した仕事の報酬はここで受け取れ。</p></div>' +
-      sec('done', '報酬あり') + sec('active', '進行中') + sec('locked', '未解放') + sec('claimed', '完了') +
+      '<div class="tks-head"><div class="tr-emb small">' + MINATO + '</div><p>' + ph('依頼はすべてミナトが仲介する。達成した仕事の報酬はここで受け取れ。') + '</p></div>' +
+      sec('done', '報酬あり') + sec('active', '進行中') +
+      (groups.done.length + groups.active.length ? '' : '<p class="tk-none">' + ph(noTasksText(p, groups.locked)) + '</p>') +
+      (areas ? head('未解放', groups.locked.length) + '<div class="tk-folds">' + areas + '</div>' : '') +
+      (groups.claimed.length ? '<div class="tk-folds">' + fold('claimed', '完了', groups.claimed) + '</div>' : '') +
       '</div>';
     setHTML(el, html);
   },
-  click(act, btn, ctx) {
+  click(act, btn, ctx, e) {
     const p = G.profile;
     if (!p) return;
     const id = btn.dataset.id;
+    if (act === 'fold') {
+      const d = btn.closest('details');
+      if (e) e.preventDefault();          // toggle here so a re-render keeps the group open
+      taskFolds[btn.dataset.k] = d.open = !d.open;
+      App.sfx('ui_click');
+      if (d.open) reveal(d.querySelector('.tk'));
+      return;
+    }
     if (act === 'hand') {
       const r = safe(() => handover(p, id), { ok: false, msg: '' });
       if (r.ok) { App.sfx(r.done ? 'ui_task' : 'ui_sell'); App.save(); App.toast(r.msg + (r.done ? '。依頼達成' : ''), 'good'); } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
@@ -770,8 +847,8 @@ const Records = {
         tile('連続生還', fmt(s.streak || 0), '最高 ' + fmt(s.bestStreak || 0)) +
         tile('戦利品の最高額', fmt(s.bestHaul || 0), 'CR（1回の出撃）') +
         tile('総売上', fmt(s.totalEarned || 0), 'CR') +
-        tile('純資産', fmt(worth), 'CR（倉庫と装備を含む）', 'wide') +
         tile('レベル', 'Lv ' + lv, fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? ' / 次 ' + fmt(XP.levels[lv]) : ' · 最大')) +
+        tile('純資産', fmt(worth), ph('CR（倉庫と|装備を含む）'), 'wide') +
       '</div>' +
       '<section class="panel rc-kills"><header class="card-h"><h3>撃破数</h3><b class="num">' + fmt(ktotal) + '</b></header>' +
         ['stray', 'warden', 'rival', 'boss'].map(krow).join('') + '</section>' +
@@ -798,13 +875,13 @@ function settingDefs(opts) {
     { k: 'vol', type: 'range', label: '全体の音量', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'sfx', type: 'range', label: '効果音', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'amb', type: 'range', label: '環境音', min: 0, max: 1, step: 0.05, fmt: pct },
-    { k: 'music', type: 'range', label: '音楽', note: '拠点と結果画面で流れる', min: 0, max: 1, step: 0.05, fmt: pct },
+    { k: 'music', type: 'range', label: '音楽', note: '拠点と結果画面で|流れる', min: 0, max: 1, step: 0.05, fmt: pct },
     { k: 'tune', type: 'seg', label: '拠点の曲', opts: HUB_TUNES.map((id) => [id, TUNES[id].name]) },
-    { k: 'silentAudio', type: 'toggle', label: 'マナーモード中も鳴らす', note: 'iPhone向け。再生中は他アプリの音が止まる' },
+    { k: 'silentAudio', type: 'toggle', label: 'マナーモード中も鳴らす', note: 'iPhone向け。再生中は|他アプリの音が止まる' },
     { sec: '操作' },
     { k: 'haptics', type: 'toggle', label: '振動', note: '対応している端末のみ' },
-    { k: 'aimAssist', type: 'toggle', label: 'エイムアシスト', note: '見えている敵へ照準を少しだけ寄せる' },
-    { k: 'leftHanded', type: 'toggle', label: '左利き操作', note: 'スティックとボタンを左右入れ替える' },
+    { k: 'aimAssist', type: 'toggle', label: 'エイムアシスト', note: '見えている敵へ|照準を少しだけ寄せる' },
+    { k: 'leftHanded', type: 'toggle', label: '左利き操作', note: 'スティックとボタンを|左右入れ替える' },
     { k: 'controlScale', type: 'range', label: 'ボタンの大きさ', min: 0.85, max: 1.25, step: 0.05, fmt: pct },
     { k: 'controlOpacity', type: 'range', label: 'ボタンの濃さ', min: 0.3, max: 1, step: 0.05, fmt: pct },
     { sec: '画面' },
@@ -818,7 +895,7 @@ function settingDefs(opts) {
   if (!vibOk && !G.dev) list.splice(list.findIndex((d) => d.k === 'haptics'), 1);
   let fsOk = false;
   try { fsOk = !!document.documentElement.requestFullscreen && isTouch() && !isIOS(); } catch (e) { fsOk = false; }
-  if (fsOk || G.dev) list.push({ k: 'fullscreen', type: 'toggle', label: '開始時にフルスクリーン', note: 'Android向け。タイトル画面をタップしたときに切り替える' });
+  if (fsOk || G.dev) list.push({ k: 'fullscreen', type: 'toggle', label: '開始時にフルスクリーン', note: 'Android向け。タイトル画面を|タップしたときに切り替える' });
   return list;
 }
 
@@ -831,7 +908,7 @@ function getSetting(k) {
 function rowHTML(d) {
   const v = getSetting(d.k);
   const id = 'st-' + d.k;
-  const note = d.note ? '<span class="st-note">' + esc(d.note) + '</span>' : '';
+  const note = d.note ? '<span class="st-note">' + ph(d.note) + '</span>' : '';
   if (d.type === 'range') {
     const n = Number(v) || 0;
     const frac = (n - d.min) / (d.max - d.min);
@@ -851,7 +928,7 @@ function rowHTML(d) {
   return '';
 }
 
-const CLOUD_TEXT = { off: 'この端末に保存しています（クラウド保存は使えません）', connecting: 'クラウドに接続しています…', ok: 'クラウドに同期しています', error: 'クラウド同期に失敗。この端末には保存されています' };
+const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み' };
 
 /** Settings form markup. opts.inRaid hides save management. */
 export function settingsHTML(opts = {}) {
@@ -864,8 +941,8 @@ export function settingsHTML(opts = {}) {
   if (open) h += '</section>';
   if (!opts.inRaid) {
     const st = (G.cloud && G.cloud.status) || 'off';
-    h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note" data-cloudtext>' + esc(CLOUD_TEXT[st] || '') + '</span></span></div>' +
-      '<div class="st-row"><span class="st-lab">最初からやり直す<span class="st-note">所持品・クレジット・進行状況がすべて消えます</span></span>' +
+    h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note ph" data-cloudtext>' + esc(CLOUD_TEXT[st] || '') + '</span></span></div>' +
+      '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
   h += '<p class="st-credit">FOGLINE ALPHA 0.7　「十三番船の灯」と効果音はブラウザで合成。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作しました。</p>';
@@ -961,5 +1038,8 @@ export function claimableCount(p) {
   return n;
 }
 
-/** Reset per-session trade UI state (new profile). */
-export function resetTradeState() { trade.qty = Object.create(null); trade.line = ''; trade.lineKind = ''; }
+/** Forget what the hub remembers for this session only (new profile). */
+export function resetHubState() {
+  trade.qty = Object.create(null); trade.line = ''; trade.lineKind = '';
+  for (const k in taskFolds) delete taskFolds[k];
+}
