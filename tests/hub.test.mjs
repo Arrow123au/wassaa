@@ -6,16 +6,19 @@ import { signalJournal } from '../js/ui/signals.js';
 import { RECORDINGS } from '../js/data/signals.js';
 import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
 import { dexHTML, dexRows, dexTally, setsBy, setsHTML, setsReady } from '../js/ui/dexui.js';
+import { AREA } from '../js/ui/deployui.js';
 import { offerOf } from '../js/ui/jobsui.js';
 import { spanText, statsHTML } from '../js/ui/recordsui.js';
 import { applyRaidResult, beginRaid, handover, migrate, newProfile, taskDef } from '../js/game/profile.js';
 import { autoPlace } from '../js/game/inventory.js';
 import { dexAdd, dexCount, SETS } from '../js/game/dex.js';
-import { ITEMS, TYPE_NAMES } from '../js/data/items.js';
-import { newItem } from '../js/game/itemutil.js';
+import { CAT_NAMES, ITEMS, TYPE_NAMES } from '../js/data/items.js';
+import { MAPS } from '../js/data/maps.js';
+import { def, newItem } from '../js/game/itemutil.js';
 import { clinicOffer, insuranceCost, repairOffer } from '../js/game/care.js';
 import { shopRound } from '../js/game/shop.js';
 import { TRADER_IDS } from '../js/data/traders.js';
+import { Raid } from '../js/raid/raid.js';
 import { upToDate } from '../tools/preload.mjs';
 
 const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ');
@@ -185,4 +188,25 @@ test('記録: a raid adds locks, time outside, heads, the farthest kill and the 
   assert.equal(old.stats.unlocked, 0);
   assert.equal(spanText(3600 * 5), '5時間');
   assert.equal(spanText(59), '0分');
+});
+
+test('出撃: 「よく出る品」 names goods that do lie there clearly more often than on the other maps', () => {
+  const N = 10, share = {};
+  for (const id of Object.keys(MAPS)) {
+    const by = {};
+    let all = 0;
+    for (let seed = 1; seed <= N; seed++) {
+      const p = newProfile();
+      p.level = 12; p.flags.map = id;
+      for (const c of new Raid({ mapDef: id, inv: p.loadout, profile: p, seed }).containers) for (const e of c.grid.items) { const k = CAT_NAMES[def(e.it).cat]; all++; if (k) by[k] = (by[k] || 0) + 1; }
+    }
+    share[id] = (k) => (by[k] || 0) / all;
+  }
+  assert.deepEqual(Object.keys(AREA).sort(), Object.keys(MAPS).sort());
+  for (const id in AREA) for (const word of AREA[id].loot.split('・')) {
+    const cat = Object.values(CAT_NAMES).find((n) => n.split('・').includes(word)), rest = Object.keys(MAPS).filter((m) => m !== id);
+    assert.ok(cat, word + ' is a kind of goods');
+    const here = share[id](cat), there = rest.reduce((s, m) => s + share[m](cat), 0) / rest.length;
+    assert.ok(here > 0.015 && here > there * 1.3, MAPS[id].name + ': ' + word + ' ' + (here * 100).toFixed(1) + '% here, ' + (there * 100).toFixed(1) + '% elsewhere');
+  }
 });

@@ -93,7 +93,7 @@ function nextHTML(p, id, lv, chk) {
     (more.length ? '<div class="ho-soon">' + more.map((r) => '<button type="button" class="ho-soon-i r' + (def(r.out[0]).rarity || 1) + '" data-act="item" data-id="' + esc(r.out[0]) + '" aria-label="' + esc(def(r.out[0]).name) + '">' + itemImg(def(r.out[0]), false, '', 40) + '</button>').join('') + '</div>' : '') +
     '<div class="ho-cost">' + (chk.rows || []).map((x) => matHTML(x)).join('') + '</div>' +
     '<button class="btn' + (chk.ok ? ' primary' : '') + ' ho-up" type="button" data-act="up" data-id="' + id + '"' + (chk.ok ? '' : ' aria-disabled="true"') + '>' + (chk.ok ? '' : svg(chk.code === 'level' ? 'lock' : 'warn')) +
-      (chk.ok ? (lv ? '強化する' : '建てる') : chk.code === 'level' ? 'Lv ' + next.minLevel + ' で建てられる' : '材料か費用が足りない') + '</button></section>';
+      (chk.ok ? (lv ? '強化する' : '建てる') : chk.code === 'level' ? 'Lv ' + next.minLevel + (lv ? ' で強化できる' : ' で建てられる') : '材料か費用が足りない') + '</button></section>';
 }
 
 function moduleCard(p, id) {

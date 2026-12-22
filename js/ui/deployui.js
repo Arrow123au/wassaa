@@ -14,7 +14,7 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
 import { signalBanner } from './signals.js';
-import { ph, tx } from './dialog.js';
+import { nms, ph, tx } from './dialog.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
@@ -97,7 +97,7 @@ const newsRow = (act, cls, pic, title, text, end = svg('chevron')) => '<button t
 /** Insured gear that has arrived stands above everything else: it waits to be taken. */
 function backHTML(p) {
   const back = safe(() => returnsReady(p).items, []);
-  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), ph(back.slice(0, 2).map((it) => def(it).name).join('・') + (back.length > 2 ? '|ほか' + (back.length - 2) + '点' : '')), '<span class="nw-go">受け取る</span>') + '</section>' : '';
+  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), nms(back.slice(0, 2).map((it) => def(it).name)) + (back.length > 2 ? ph('|ほか' + (back.length - 2) + '点') : ''), '<span class="nw-go">受け取る</span>') + '</section>' : '';
 }
 function newsHTML(p) {
   if (!p.stats.raids) return '';
@@ -106,7 +106,7 @@ function newsHTML(p) {
   if (back.waiting) h += newsRow('insure', '', svg('shield'), ph('保険の装備 ' + back.waiting + '点'), ph('見つかった。次の出撃のあとに届く'));
   if (ru) h += newsRow('rumor', 'r6', itemImg(ru.d, false, '', 44, !inDex(p, ru.d.id)), ph('噂：' + ru.d.name), ph(MAPS[ru.l.map].name + '・' + ru.l.zone + '、|鍵のかかった' + ru.l.box + '。|あと' + ru.left + '回の出撃まで'));
   const hot = safe(() => hotDemand(p), []), cat = safe(() => hotCat(p));
-  if (hot.length) h += newsRow('hot', '', svg('coin'), ph('いま高く売れる品'), (cat ? ph(CAT_NAMES[cat] + 'すべて') + '、' : '') + ph(hot.map((id) => def(id).name).join('、')));
+  if (hot.length) h += newsRow('hot', '', svg('coin'), ph('いま高く売れる品'), (cat ? ph(CAT_NAMES[cat] + 'すべて') + '、' : '') + nms(hot.map((id) => def(id).name), '、'));
   return h && '<section class="panel dp-news"><header class="card-h"><h3>知らせ</h3></header>' + h + '</section>';
 }
 
@@ -134,12 +134,12 @@ function tipsHTML(open) {
     tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
 }
 
-// What sets the areas apart. danger: how hard it is to get in and out alive (exits that are always open, light, crossfire);
-// loot: the kinds of goods that lie there clearly more often than elsewhere (counted over the containers of a dozen raids each).
-const AREA = {
-  port: { danger: 1, word: '低め', loot: '日用品・事務用品・鍵' },
-  refinery: { danger: 2, word: '高い', loot: '産業部品・電子部品・工具' },
-  shipyard: { danger: 3, word: 'とても高い', loot: '船具・書類・整備用品' },
+// What sets the areas apart. danger: how hard it is to get in and out alive (docs/SYSTEMS.md §14: about 44, 30 and 24 of 100 raids);
+// loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
+export const AREA = {
+  port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
+  refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療用品' },
+  shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
 };
 const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b></i>'; };
 
@@ -200,12 +200,14 @@ function fixOf(p, note, kitSt, res) {
   if (/戦利品/.test(note)) return ['倉庫へ入れる', 'stow'];
   return null;
 }
+/** A note may break before what is missing. */
+const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める)/, '$&|'));
 const noteList = (p) => { const w = safe(() => deployWarning(p), ''); return (w ? [w] : []).concat(safe(() => deployNotes(p), []) || []); };
 function checkRows(p) {
   const kitSt = safe(() => freeKitState(p)), res = safe(() => quickResupply(p, true));
   const groups = new Map();            // one 補充 pays for all it puts right: those lines share the button
   for (const n of noteList(p)) { const f = fixOf(p, n, kitSt, res), k = f ? f.join() : n; if (groups.has(k)) groups.get(k).lines.push(n); else groups.set(k, { f, lines: [n] }); }
-  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(ph).join('<br>') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
+  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(noteLine).join('<br>') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
   return rows.length ? '<ul class="dp-check">' + rows.join('') + '</ul>' : '<p class="dp-allset">' + svg('check') + '準備完了</p>';
 }
 function openCheck(ctx) {
@@ -255,7 +257,7 @@ export const Deploy = {
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
           : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品は|受け取り済み') + '</b>' + ph('次の出撃のあと、また受け取れる。') + '</div></div>' : '') +
-        '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + ph(notes[0]) + '</span>' +
+        '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + noteLine(notes[0]) + '</span>' +
             (notes.length > 1 ? '<span class="dp-more">ほか' + (notes.length - 1) + '件</span>' : '') + '<span class="dp-see">整える' + svg('chevron') + '</span></button>'
             : kit && warn ? '' : '<div class="dp-state ok">' + svg('check') + ph('準備完了') + '</div>') +
         '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +

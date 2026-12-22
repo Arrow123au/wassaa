@@ -416,12 +416,14 @@ async function run(width, height, notch) {
 
   // the clinic: paid, and free for those who have nothing
   await visit({ trader: 'nagi', view: 'service' });
+  const seen = await look(() => [window.__T.shown('[data-act="treat"]'), innerHeight]);
+  check(D + '取引: the price of ナギ in sight without scrolling', seen[0] || seen[1] < 360, seen);
   await press('[data-act="treat"]');
   const paid = await look(() => [window.__fog.G.profile.body, window.__fog.G.profile.credits, !!document.querySelector('.clinic.ok')]);
   check(D + '取引: ナギ heals for the price', paid[0] === null && paid[1] < 90000 && paid[2], paid);
   await middle(300);
   await visit({ trader: 'nagi', view: 'service' });
-  const poor = await look(() => document.querySelector('[data-act="treat"]').getAttribute('aria-disabled'));
+  const poor = await look(() => document.querySelector('[data-act="treat"]').getAttribute('aria-disabled') + (window.__T.shown('[data-act="treatfree"]') || innerHeight < 360 ? '' : ' below the edge'));
   await press('[data-act="treatfree"]');
   const kind = await look(() => { const p = window.__fog.G.profile; return [p.credits, p.body.frac.length, Math.min(...Object.values(p.body.hp))]; });
   check(D + '取引: ナギ treats the poor for nothing', poor === 'true' && kind[0] === 300 && kind[1] === 0 && kind[2] >= 0.55, { poor, kind });

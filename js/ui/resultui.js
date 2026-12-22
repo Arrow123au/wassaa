@@ -11,7 +11,7 @@ import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { factionName, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
-import { ph, tx } from './dialog.js';
+import { nms, ph, tx } from './dialog.js';
 import { svg, itemImg, itemName, miniGrid, post, safe, reducedMotion, reveal } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { hours, woundText } from './careui.js';
@@ -116,7 +116,7 @@ function render(root, arg) {
   if (known.length) news += note('rs-dex', svg('book'), '図鑑に新しい品 ' + known.length + '点', pics(known.sort((x, y) => def(y).rarity - def(x).rarity)), ['records', { view: 'dex' }]);
   // 隠れ家 drift net: what applyRaidResult put into the tray this time (or why nothing came)
   const caught = (ap.caught || []).filter((it) => it && it.id);
-  if (caught.length) news += note('rs-net', svg('net'), '漂着網の収穫', ph(caught.map((it) => def(it).name).join('・')), ['hideout', { id: 'net' }]);
+  if (caught.length) news += note('rs-net', svg('net'), '漂着網の収穫', nms(caught.map((it) => def(it).name)), ['hideout', { id: 'net' }]);
   else if (p && safe(() => moduleLevel(p, 'net'), 0) > 0) {
     const tray = (p.hideout && p.hideout.tray) || [];
     const why = !safe(() => netEligible(r), true) ? '2分未満の出撃では|何もかからない'

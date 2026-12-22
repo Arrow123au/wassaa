@@ -71,7 +71,7 @@ export function woundText(r) {
   const at = (ids, f) => r.parts.filter((q) => ids.includes(q.id) && f(q)), LEGS = ['legL', 'legR'], ARMS = ['armL', 'armR'], out = [];
   const broken = (q) => q.frac || q.gone;
   if (at(LEGS, broken).length) out.push('足を引きずる'); if (at(ARMS, broken).length) out.push('銃がぶれる');
-  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で終わりかねない');
+  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で|終わりかねない');
   if (r.w < 40) out.push('喉が渇いている'); if (r.e < 40) out.push('腹が減っている');
   return out.slice(0, 2).join('。|');
 }
@@ -79,10 +79,11 @@ function clinicHTML(p) {
   const r = bodyReport(p), o = clinicOffer(p), need = (k, v) => '<div class="cl-need' + (v < 40 ? ' low' : '') + '"><span>' + svg(k === '水分' ? 'drop' : 'meal') + k + '</span><b class="num">' + v + '</b><span class="bar" data-p="' + v / 100 + '"><i></i></span></div>';
   const body = '<div class="cl-body"><div class="cl-fig">' + bodyFigure(partsOfReport(r)) + '</div><div class="cl-st"><p class="cl-w ' + r.worst + '"><b>' + r.label + '</b><span class="num">HP ' + r.hp + ' / ' + r.max + '</span></p>' + need('水分', r.w) + need('食事', r.e) + '</div></div>';
   if (!o) return '<div class="clinic ok">' + body + '<div class="cl-do">' + none('どこも悪くない。|そのまま出撃できる') + '</div></div>';
-  const short = p.credits < o.cr;
+  const short = p.credits < o.cr;     // who cannot pay finds the free treatment first
+  const pay = '<button class="btn' + (short ? '' : ' primary') + ' cl-go" type="button" data-act="treat"' + (short ? ' aria-disabled="true"' : '') + '>すべて治す <b class="num">' + fmt(o.cr) + '</b> CR</button>';
+  const gratis = o.free ? '<button class="btn' + (short ? ' primary' : '') + ' cl-go" type="button" data-act="treatfree">お代なしで診てもらう</button><p class="sv-note">' + ph('手持ちの少ない客は無料。|骨折を固定し、各部を HP 55% まで戻す') + '</p>' : '';
   return '<div class="clinic">' + body + '<div class="cl-do"><dl class="cl-rows">' + o.rows.map((x) => '<div><dt>' + ph(x.label) + '</dt><dd class="num">' + fmt(x.cr) + '</dd></div>').join('') + '</dl>' +
-    '<button class="btn primary cl-go" type="button" data-act="treat"' + (short ? ' aria-disabled="true"' : '') + '>すべて治す <b class="num">' + fmt(o.cr) + '</b> CR</button>' +
-    (o.free ? '<button class="btn cl-go" type="button" data-act="treatfree">お代なしで診てもらう</button><p class="sv-note">' + ph('手持ちの少ない客は無料。|骨折を固定し、各部を HP 55% まで戻す') + '</p>' : '') +
+    (short ? gratis + pay : pay + gratis) +
     (r.minutes ? '<p class="sv-note">' + ph('休むだけでも治る。|全快まで' + hours(r.minutes)) + '</p>' : '') + '</div></div>';
 }
 
