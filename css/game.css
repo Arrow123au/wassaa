@@ -34,6 +34,10 @@
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
 
+/* rarity of a thing, on anything that shows it: --rc its edge and word, --rt the tint behind it. 6 is 幻, the pale light in the fog */
+.r1 { --rc: #6f827b; --rt: rgba(134, 148, 142, 0.1); } .r2 { --rc: #86b08f; --rt: rgba(127, 163, 134, 0.15); } .r3 { --rc: #6fa0bd; --rt: rgba(95, 147, 181, 0.17); }
+.r4 { --rc: #c8a45c; --rt: rgba(195, 154, 85, 0.17); } .r5 { --rc: #e07a4f; --rt: rgba(217, 103, 74, 0.2); } .r6 { --rc: #c9b3ea; --rt: rgba(201, 179, 234, 0.28); }
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body {

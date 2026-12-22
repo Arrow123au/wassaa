@@ -16,9 +16,12 @@ import { newItem } from '../js/game/itemutil.js';
 import { clinicOffer, insuranceCost, repairOffer } from '../js/game/care.js';
 import { shopRound } from '../js/game/shop.js';
 import { TRADER_IDS } from '../js/data/traders.js';
+import { upToDate } from '../tools/preload.mjs';
 
 const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\u00a0/g, ' ');
 const kept = (html) => [...html.matchAll(/<span class="nb">(.*?)<\/span>/g)].map((m) => text(m[1]));
+
+test('index.html asks for every module at once (after adding or removing one: node tools/preload.mjs)', () => { assert.ok(upToDate()); });
 
 test('labels: the text stays the same, | and punctuation become places to break', () => {
   assert.equal(text(ph('初回の保護で|装備が戻った')), '初回の保護で装備が戻った');

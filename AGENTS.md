@@ -79,6 +79,9 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 - アイテムの値段・種類・希少さを変えたら、`node tools/catlint.mjs` で検査し、`node tools/mkbarter.mjs` で `js/data/barter.js` を作り直す（`js/data/barter.js` は手で直さない）。
 
+## モジュールを足す・消すとき
+- `js/` に新しい `.js` を足したり消したりしたら `node tools/preload.mjs` を実行する。`index.html` の読み込み一覧（`modulepreload`）が作り直され、スマホでの起動が速いまま保たれる（`tests/hub.test.mjs` が古い一覧を見つける）。
+
 ## 版を上げるとき
 - 表示中の版は3か所にある：`js/main.js` と `js/ui/screens.js` の `VERSION`、`js/ui/settingsui.js` のクレジット行。まとめて変える。
 - 大きな版では、更新のお知らせ `js/ui/news.js` の `NEWS` を書き直す（`id` を新しい版にすると、各プレイヤーに一度だけ出る）。

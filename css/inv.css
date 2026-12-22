@@ -303,12 +303,6 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .ig-hl.bad { display: block; background: rgba(255, 77, 58, 0.14); box-shadow: inset 0 0 0 2px rgba(255, 77, 58, 0.85); }
 
 /* ---------------------------------------------------------------- items */
-.r1 { --rc: rgba(134, 148, 142, 0.7); --rt: rgba(134, 148, 142, 0.1); }
-.r2 { --rc: #7fa386; --rt: rgba(127, 163, 134, 0.15); }
-.r3 { --rc: #5f93b5; --rt: rgba(95, 147, 181, 0.17); }
-.r4 { --rc: #c39a55; --rt: rgba(195, 154, 85, 0.17); }
-.r5 { --rc: #d9674a; --rt: rgba(217, 103, 74, 0.2); }
-.r6 { --rc: #c9b3ea; --rt: rgba(201, 179, 234, 0.28); }   /* 幻: the pale light in the fog */
 .ii {
   position: absolute;
   left: 0;

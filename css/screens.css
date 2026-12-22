@@ -4,7 +4,6 @@
 :where(#scr-title, #scr-hub, #scr-result, .st-dlg) .ic { width: 22px; height: 22px; flex: none; }   /* :where(): the size a component asks for wins */
 .it-img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none; }
 .it-ph { display: grid; place-items: center; padding: 2px; border-radius: 4px; background: var(--slate-3); color: var(--mist); font-size: 11.5px; line-height: 1.1; text-align: center; overflow: hidden; }
-.r1 { --rc: #6f827b; } .r2 { --rc: #86b08f; } .r3 { --rc: #6fa0bd; } .r4 { --rc: #c8a45c; } .r5 { --rc: #e07a4f; } .r6 { --rc: #c9b3ea; }
 #scr-hub .empty, #scr-result .empty { margin: 18px 6px; color: var(--mist); font-size: 14px; text-align: center; }
 #scr-hub .bar, #scr-result .bar { position: relative; display: block; height: 6px; border-radius: 3px; background: rgba(159, 179, 171, 0.16); overflow: hidden; }
 #scr-hub .bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p, 0) * 100%); border-radius: inherit; background: var(--mist); }

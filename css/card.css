@@ -1,5 +1,5 @@
 /* FOGLINE: the card of an item (js/ui/itemui.js) and small pieces every hub screen uses: rarity words, faces, sub tabs, hints,
-   long lists (js/ui/kitui.js). Variables from game.css, --rc of the rarities from screens.css. */
+   long lists (js/ui/kitui.js). Variables and the colours of the rarities (--rc, --rt) from game.css. */
 
 /* ---- small pieces */
 .rar { color: var(--rc); font-weight: 700; white-space: nowrap; }
