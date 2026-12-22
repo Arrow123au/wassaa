@@ -1,4 +1,4 @@
-# FOGLINE カタログ — how the 1,600 items are written and drawn
+# FOGLINE カタログ — how the 1,670 items of BETA 0.8 are written and drawn
 
 The items of BETA 0.8 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and merges everything into `ITEMS`.
