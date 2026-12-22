@@ -4,7 +4,7 @@ import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady } from './core/save.js';
-import { newProfile, migrate, recoverInterruptedRaid, beginRaid, applyRaidResult, deployWarning, giveItems } from './game/profile.js';
+import { newProfile, migrate, recoverInterruptedRaid, beginRaid, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
 import { Raid } from './raid/raid.js';
@@ -456,7 +456,8 @@ function devHandle() {
 function wireApp() {
   Object.assign(App, {
     startRaid: (o) => startRaid(o),
-    save: () => { if (G.profile) save(G.profile); },
+    // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
+    save: () => { const p = G.profile; if (!p) return; if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),
