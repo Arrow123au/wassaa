@@ -153,6 +153,24 @@ test('first-raid protection covers the pouch: brought goods come back however th
   assert.deepEqual(units(migrate(JSON.parse(JSON.stringify(p)))), units(p), 'and it is a save like any other');
 });
 
+test('first-raid protection: own rounds put into the pouch in parts are not finds, found rounds stay whatever was fired', () => {
+  const total = (p) => [p.stash, p.loadout.pockets, p.loadout.pouch, p.loadout.backpack.g].reduce((n, g) => n + countItem([g], 'a9_fmj'), 0) + (p.loadout.secondary.ld?.n || 0);
+  const raid = (inside, shots) => {
+    const p = migrate(newProfile());
+    beginRaid(p);
+    const was = total(p), lo = p.loadout, own = [lo.pockets, lo.backpack.g].flatMap((g) => g.items).find((e) => e.it.id === 'a9_fmj').it;
+    inside(lo, own);
+    applyRaidResult(p, { state: 'dead', map: 'port', time: 200, shots }, { net: false });
+    return total(p) - was;
+  };
+  const found = (n) => newItem('a9_fmj', { n });
+  assert.equal(raid((lo, own) => { autoPlace(lo.pouch, splitStack(own, 22, newItem)); }, 0), 0, 'half of the own stack');
+  assert.equal(raid((lo) => { autoPlace(lo.pouch, unloadRounds(lo.secondary)); }, 0), 0, 'the rounds of the magazine');
+  assert.equal(raid((lo, own) => { const f = found(10); autoPlace(lo.pouch, f); mergeStack(f, own); }, 0), 10, 'own rounds joined to found ones');
+  assert.equal(raid((lo, own) => { autoPlace(lo.pouch, found(30)); own.n -= 20; }, 20), 30, 'found rounds after 20 shots');
+  assert.equal(raid((lo, own) => { autoPlace(lo.pouch, found(30)); own.n -= 40; }, undefined), 30, 'a raid the app did not survive has no count of the shots');
+});
+
 test('the sale warning also knows the job that the XP of a waiting reward will open', () => {
   const p = newProfile(), t = ALL_TASKS.find((x) => x.id === 'lost_data');
   p.xp = 800; p.level = 1; p.tasks.first_run = { state: 'done', progress: 1 };
@@ -321,6 +339,12 @@ test('a bag among the carried things has to stay empty, from the first session o
   assert.ok(s.moveToCell(sling, s.locate(sling), lo.backpack.g, 0, 0, 0), 'empty it goes into the worn bag');
   assert.deepEqual([s.bagAccepts(sling, watch), s.intoBag(watch, s.locate(watch), sling), sling.g.items.length], [false, false, 0], '… and there nothing goes into it');
   assert.equal(s.intoBag(watch, s.locate(watch), rig), true);
+  // room for a part of the rounds only: that part is in the bag and the player is told, the rest stays where it was
+  const small = newItem('bp_sling'), many = newItem('a9_fmj', { n: 40 }), said = [];
+  small.g.items = []; autoPlace(small.g, newItem('a9_fmj', { n: 50 })); while (autoPlace(small.g, newItem('v_ring')));
+  autoPlace(p.stash, small); const at = findSpace(p.stash, many); place(p.stash, many, at.x, at.y, at.r); s.msg = (m) => said.push(m);
+  assert.equal(s.applyDrop({ it: many, loc: s.locate(many), target: { kind: 'bag', grid: p.stash, item: small, ok: true } }), true);
+  assert.deepEqual([many.n, countItem([small.g], 'a9_fmj'), said], [30, 60, ['一部だけ移した']]);
   const fresh = newProfile();
   G.profile = fresh;
   fresh.loadout.backpack.g.items = [];

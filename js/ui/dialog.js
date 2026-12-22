@@ -39,6 +39,9 @@ export function toast(msg, kind = 'info', ms = Math.min(6000, Math.max(2600, 120
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
 }
 
+/** Take every message off the screen: those of the hub would lie on the head-up display of a raid. */
+export function clearToasts() { if (toastRoot) toastRoot.textContent = ''; }
+
 /** The dialog itself: resolves with the value of the button pressed. Escape gives `out`; without one a button has to be chosen. */
 function ask(body, buttons, out, first) {
   return new Promise((resolve) => {

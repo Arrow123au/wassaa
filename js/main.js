@@ -16,7 +16,7 @@ import { Render } from './render/render.js';
 import { HUD } from './ui/hud.js';
 import { InvUI } from './ui/invui.js';
 import { Screens } from './ui/screens.js';
-import { initDialogs, toast, confirmDialog, modal, modalOpen } from './ui/dialog.js';
+import { initDialogs, toast, clearToasts, confirmDialog, modal, modalOpen } from './ui/dialog.js';
 import { initPresent, present, presentBegin } from './raid/present.js';
 import { Coach } from './ui/coach.js';
 import { esc, fmt, fmtTime } from './core/util.js';
@@ -84,7 +84,7 @@ function show(name, arg) {
     safe(() => Audio.startMusic('result'), 'audio.music');
   }
   safe(() => Screens.show(name, arg), 'screens.show');
-  if (name === 'raid') { safe(() => Render.resize(), 'render.resize'); safe(() => HUD.show(true), 'hud.show'); }
+  if (name === 'raid') { clearToasts(); safe(() => Render.resize(), 'render.resize'); safe(() => HUD.show(true), 'hud.show'); }
 }
 
 function setInput(want) {

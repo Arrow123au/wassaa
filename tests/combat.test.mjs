@@ -113,6 +113,24 @@ test('the boss is still there when the runner comes: others hardly hurt him, a f
   assert.ok(Math.abs(long - 30) < 0.1 && Math.abs(lost - 30 * COMBAT.bleedDps) < 0.2 && Math.abs(short - 10) < 0.1, [long, lost, short].join());
 });
 
+test('a boss worn down by the runner is the runner\'s, whoever fires the last bullet', () => {
+  const hit = (a, raid, dmg, from) => a.takeHit(raid, { dmg, pen: 60, from, ang: 0, x: a.x, y: a.y });
+  const fight = (mine, theirs, bleedOut) => {
+    const raid = mkRaid(), guard = target(raid, 100, 'warden'), a = target(raid, 200, 'boss'), deaths = [];
+    on('death', (e) => { if (e.a === a) deaths.push(e.killer?.kind); });
+    a.god = false; a.hp = a.maxHp = 240;
+    while (a.hp > 240 - mine) hit(a, raid, 5, raid.player);
+    a.bleed = 0; a.bledBy = null;
+    if (bleedOut) { while (!a.bleed) { a.hp = Math.max(a.hp, 6); hit(a, raid, 1, raid.player); } hit(a, raid, 1, guard); }
+    for (let t = 0; bleedOut && t < 25 && !a.dead; t += DT) a.tick(raid, DT);
+    while (theirs && !a.dead) hit(a, raid, 40, guard);
+    return [a.dead, raid.stats.kills.boss, deaths.join()];
+  };
+  assert.deepEqual(fight(130, true), [true, 1, 'player'], 'a guard fires the last bullet at a boss the runner has half killed');
+  assert.deepEqual(fight(80, true), [true, 0, 'ai'], 'a boss others have beaten stays theirs');
+  assert.deepEqual(fight(232, false, true), [true, 1, 'player'], 'the wound of the runner finishes him after another one\'s scratch');
+});
+
 test('[19] reload with a full magazine / without spare ammo gives a throttled toast', () => {
   const raid = mkRaid({ primary: 'sg_mule', ammo: 'a12_buck' });
   const msgs = toasts();

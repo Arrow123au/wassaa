@@ -159,7 +159,7 @@ const t00 = Date.now();
 // ───────────────────── 1. robustness: 10 seeds × 10 simulated minutes, scripted shooting god player ─────────────────────
 function robustness(MAP) {
   const seeds = QUICK ? 3 : 10, secs = QUICK ? 180 : 600;
-  let errs = 0, nan = 0, inWall = 0, badState = 0, dupCombat = 0, rescues = 0, aiShots = 0, deaths = 0, left = 0, alerts = 0;
+  let errs = 0, nan = 0, inWall = 0, badState = 0, dupCombat = 0, frozen = 0, rescues = 0, aiShots = 0, deaths = 0, left = 0, alerts = 0;
   let firstProblem = '';
   consoleErrors = 0;
   for (let seed = 1; seed <= seeds; seed++) {
@@ -186,6 +186,7 @@ function robustness(MAP) {
         const [tx, ty] = tileOf(a);
         if (raid.map.blocksMove(tx, ty)) { inWall++; if (!firstProblem) firstProblem = 'in wall #' + a.id + ' ' + tx + ',' + ty; }
         if (!a.brain || !STATES.has(a.brain.state) || a.alert < 0 || a.alert > 1) { badState++; if (!firstProblem) firstProblem = 'bad state #' + a.id; }
+        if (a.brain.state === 'combat' && a.brain.hiding && a.brain.cph !== 1) frozen++;   // the clock that ends a fight stands still for him
       }
     }
     errs += AI_DEBUG.errors;
@@ -196,6 +197,7 @@ function robustness(MAP) {
   errs += consoleErrors;
   check('1 robustness (' + MAP.id + '): no exceptions over ' + seeds + ' seeds x ' + secs + ' s', errs === 0, 'errors ' + errs + (firstProblem ? ' first: ' + firstProblem.split('\n')[0] : ''));
   check('1 robustness (' + MAP.id + '): no NaN, never inside walls, valid states', nan === 0 && inWall === 0 && badState === 0, 'nan ' + nan + ' inWall ' + inWall + ' badState ' + badState + ' (emergency un-sticks ' + rescues + ')');
+  check('1 robustness (' + MAP.id + '): nobody counts as hiding who has left his full cover', frozen === 0, frozen + ' samples');
   check('1 robustness (' + MAP.id + '): alerts once per transition', dupCombat === 0, 'alerts ' + alerts + ' duplicate combat ' + dupCombat);
   note('AI shots ' + aiShots + ', AI deaths ' + deaths + ', rivals extracted ' + left + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s wall)');
 }
@@ -606,6 +608,7 @@ for (const MAP of [MAPS.refinery, MAPS.shipyard]) {
     clearAll();
     const raid = mkRaid(md, 5200 + seed * 7);
     put(raid.player, 3, 11);
+    raid.start = [1e5, 1e5];                                             // he came in elsewhere: at first nobody strolls past an entry (13)
     const two = [[7 + seed % 3, 3 + seed % 5, 20, 3 + seed % 4], [19 - seed % 2, 3 + (seed * 3) % 6, 7, 3 + (seed * 5) % 5]].map(([x, y, gx, gy], k) => {
       const a = spawn(raid, 'stray', x, y), w = { a, side: k ? -1 : 1, want: 0, run: 0, worst: 0, x: a.x, y: a.y, t: 99 }, f = a.moveInput;
       a.brain.hasGoal = true; a.brain.goalX = wx(gx); a.brain.goalY = wx(gy); a.brain.waitT = 0;
@@ -649,13 +652,18 @@ for (const MAP of [MAPS.refinery, MAPS.shipyard]) {
     seen.signal === 12 && seen.door === 12 && seen.switch === 12 && !seen['switch far'] && !seen.loot, JSON.stringify(seen));
 }
 
-// ───────────────────── 13. nobody strolls to the entry point at first ─────────────────────
+// ───────────────────── 13. nobody strolls to the entry point, or past it, at first ─────────────────────
+// An idle runner, who reads the chart or sorts the bag, is left alone for half a minute wherever he comes in: one bad entry
+// among ten would hide in an average.
 for (const MAP of Object.values(MAPS)) {
-  let goals = 0, near = 0, met = 0;
-  const N = QUICK ? 10 : 30;
-  for (let seed = 1; seed <= N; seed++) {
+  const N = QUICK ? 1 : 4, by = new Map(), want = MAP.playerSpawns.length;
+  let goals = 0, near = 0;
+  for (let seed = 1; seed <= 400 && (by.size < want || [...by.values()].some((q) => q.n < N)); seed++) {
     clearAll();
-    const raid = mkRaid(MAP, 700 + seed * 13), [x, y] = raid.start;
+    const raid = mkRaid(MAP, 700 + seed * 13, { quiet: 5 }), [x, y] = raid.start, at = Math.floor(x / T) + ',' + Math.floor(y / T);
+    const q = by.get(at) || by.set(at, { n: 0, met: 0 }).get(at);
+    if (q.n >= N) continue;
+    q.n++;
     let first = 0;
     on('alert', ({ a, level }) => { if (level === 'combat' && a.brain.tgt === raid.player) first ||= raid.t; });
     const had = new Map();
@@ -667,13 +675,15 @@ for (const MAP of Object.values(MAPS)) {
         const key = b.goalX + ',' + b.goalY;
         if (had.get(a) === key) continue;
         had.set(a, key); goals++;
-        if (Math.hypot(b.goalX - x, b.goalY - y) < 14 * T) near++;
+        const far = Math.min(Math.hypot(a.x - x, a.y - y), 14 * T) - 2;   // whoever stands closer may walk away
+        if (Math.hypot(b.goalX - x, b.goalY - y) < far) near++;
       }
     }
-    if (first && first < 20) met++;
+    if (first) q.met++;
   }
-  check('13 [' + MAP.id + '] an idle runner is left alone for 20 s in at least nine raids of ten, no patrol heads for the entry', !near && met <= N / 10,
-    met + ' of ' + N + ' raids with a fight before 20 s, ' + near + ' of ' + goals + ' goals near the entry');
+  const raids = [...by.values()].reduce((n, q) => n + q.n, 0), bad = [...by].filter(([, q]) => q.met);
+  check('13 [' + MAP.id + '] an idle runner is left alone for half a minute at every entry, no patrol heads for it', !near && !bad.length && by.size >= want - 1,
+    bad.map(([k, q]) => k + ': ' + q.met + ' of ' + q.n).join(', ') + ' (' + raids + ' raids, ' + by.size + ' of ' + want + ' entries, ' + near + ' of ' + goals + ' goals near)');
 }
 
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');

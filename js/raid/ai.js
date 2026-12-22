@@ -691,8 +691,23 @@ function canGo(b, x, y) { return leashed(b, x, y, b.P.leash); }
 /** Investigation leash: may this AI walk over to (x, y) to check a noise / sighting? */
 function canInv(b, x, y) { return leashed(b, x, y, b.P.invLeash); }
 
-/** The runner gets a moment to look around: no stroll and no rummaging leads to the entry point at first. */
-function nearEntry(raid, x, y) { return raid.t < ENTRY_T && dist2(x, y, raid.start[0], raid.start[1]) < (ENTRY_R * T) ** 2; }
+/**
+ * The runner gets a moment to look around: at first no stroll and no rummaging leads to the entry point or past it. (x, y) is
+ * the goal; without one the way already found counts. Whoever stands close by may still walk away.
+ */
+function pastEntry(raid, a, b, x, y) {
+  const way = x === undefined;
+  if (raid.t >= ENTRY_T || (way && b.navState !== NAV_GO)) return false;
+  const [ex, ey] = raid.start, lim = Math.min(ENTRY_R * T, Math.sqrt(dist2(a.x, a.y, ex, ey)) - 1) ** 2;
+  let px = a.x, py = a.y;
+  for (let i = way ? b.pi : -1; i < (way ? b.pathN : 0); i++) {
+    const nx = way ? b.path[i * 2] : x, ny = way ? b.path[i * 2 + 1] : y, dx = nx - px, dy = ny - py;
+    const k = Math.max(0, Math.min(1, ((ex - px) * dx + (ey - py) * dy) / (dx * dx + dy * dy || 1)));   // the nearest point of this leg
+    if (dist2(px + dx * k, py + dy * k, ex, ey) < lim) return true;
+    px = nx; py = ny;
+  }
+  return false;
+}
 
 function leashed(b, x, y, tiles) {
   const L = tiles * T;
@@ -823,14 +838,14 @@ function patrolWander(raid, S, a, b, dt) {
   }
   if (!b.hasGoal) {
     const r = b.rect;
-    if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 3) || nearEntry(raid, b.goalX, b.goalY)) { b.waitT = raid.rng.range(0.5, 1.5); hold(raid, a, b, dt); return; }
+    if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 3) || pastEntry(raid, a, b, b.goalX, b.goalY)) { b.waitT = raid.rng.range(0.5, 1.5); hold(raid, a, b, dt); return; }
     b.hasGoal = true;
     navReset(b);
   }
   const st = navTo(raid, S, a, b, b.goalX, b.goalY, 'walk', dt, 12);
   faceMove(a, b, dt);
   if (st === NAV_DONE) { b.hasGoal = false; b.waitT = raid.rng.range(1, 4); b.lookT = 0; b.baseA = a.face; }
-  else if (st === NAV_FAIL) { b.hasGoal = false; b.waitT = raid.rng.range(0.3, 0.8); }
+  else if (st === NAV_FAIL || pastEntry(raid, a, b)) { b.hasGoal = false; b.waitT = raid.rng.range(0.3, 0.8); }
 }
 
 /** Reinforcements: head for recent gunfire, else the nearest high-tier zone; then patrol there. */
@@ -1039,12 +1054,13 @@ function patrolRival(raid, S, a, b, dt) {
     default: break;
   }
   // roam: next container in the current zone, else pick a new zone
+  if (b.waitT > 0) { b.waitT -= dt; hold(raid, a, b, dt); lookAround(raid, a, b, dt, b.baseA, 100 * DEG); return; }
   if (!b.hasGoal) {
     if (!b.rzone || b.lootN >= 3 || !rivalPickContainer(raid, S, a, b)) {
       rivalPickZone(raid, S, a, b);
       if (!rivalPickContainer(raid, S, a, b)) {
         const r = b.rzone ? b.rzone.rect : b.rect;
-        if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 4)) { hold(raid, a, b, dt); return; }
+        if (!pickPoint(raid, S, a, b, r[0], r[1], r[2], r[3], 4) || pastEntry(raid, a, b, b.goalX, b.goalY)) { hold(raid, a, b, dt); return; }
         b.cont = null;
       }
     }
@@ -1052,6 +1068,7 @@ function patrolRival(raid, S, a, b, dt) {
   }
   const st = navTo(raid, S, a, b, b.goalX, b.goalY, 'walk', dt, 12);
   faceMove(a, b, dt);
+  if (pastEntry(raid, a, b)) { b.hasGoal = false; b.cont = b.rzone = null; b.waitT = raid.rng.range(0.5, 1); b.baseA = a.face; return; }
   if (st === NAV_DONE) {
     b.hasGoal = false;
     if (b.cont) {
@@ -1104,7 +1121,7 @@ function rivalPickContainer(raid, S, a, b) {
   const myC = compAt(S, a.x, a.y);
   let best = null, bd = 1e18, bx = 0, by = 0;
   for (const c of raid.containers) {
-    if (S.looted.has(c) || c.tx < rx || c.ty < ry || c.tx >= rx + rw || c.ty >= ry + rh || nearEntry(raid, c.x, c.y)) continue;
+    if (S.looted.has(c) || c.tx < rx || c.ty < ry || c.tx >= rx + rw || c.ty >= ry + rh || pastEntry(raid, a, b, c.x, c.y)) continue;
     const d = dist2(a.x, a.y, c.x, c.y);
     if (d >= bd || d < 2 * T * T) continue;
     // a walkable tile next to the container
@@ -1521,7 +1538,7 @@ function findCover(raid, S, a, b) {
       }
     }
   }
-  if (b.covType !== COV_NONE) { b.cph = 0; b.cphT = 0; }
+  if (b.covType !== COV_NONE) { b.cph = 0; b.cphT = 0; b.hiding = false; }
 }
 
 const NB8X = [1, -1, 0, 0, 1, 1, -1, -1];

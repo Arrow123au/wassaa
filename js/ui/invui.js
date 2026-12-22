@@ -606,7 +606,9 @@ class Session {
     if (!bag || bag === it || !gridOk(bag.g) || this.bagStowed(bag)) return false;
     if (!bag.g.k) bag.g.k = def(bag).type === 'rig' ? 'rig' : 'bp';
     if (!allowedIn(bag.g, it)) return false;
-    return this.storeIn(it, loc, [bag.g]) === 'all';
+    const r = this.storeIn(it, loc, [bag.g]);
+    if (r === 'part') this.msg('一部だけ移した', 'warn');
+    return !!r;
   }
 
   bagAccepts(bag, it) {
@@ -1459,6 +1461,7 @@ class Session {
       card.classList.remove('sheet');
       this.placeCard(card, this.cardIt ? this.elOf(this.cardIt) : null, null);
     } else this.placeCard(card, null, { l: card.style.left, t: card.style.top, sheet: false });
+    this.cardMore();
   }
 
   /**
@@ -1493,23 +1496,25 @@ class Session {
     const sub = h('div', 'icard-t');
     sub.appendChild(h('span', 'icard-rar', RARITY_NAMES[rarOf(d)] || ''));
     sub.appendChild(document.createTextNode(TYPE_NAMES[d.type] || d.type || ''));
+    if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', '支給品'));
+    else if (isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
     tt.appendChild(sub);
+    const [w, hh] = itemSize(it), val = itemValue(it);
+    const worth = h('div', 'icard-val');
+    for (const [k, v] of w * hh > 1 ? [['価値', val], ['1マス', val / (w * hh)]] : [['価値', val]]) {
+      const s = h('span', '', k + ' ');
+      s.append(h('b', 'num', fmtN(v)), ' CR');
+      worth.appendChild(s);
+    }
+    tt.appendChild(worth);
     top.append(ic, tt);
     card.append(x, top);
     if (d.desc) { const p = h('p', 'icard-d'); p.innerHTML = tx(d.desc); card.appendChild(p); }
     const dl = h('dl', 'icard-st');
     const row = (k, v, cls) => { const r = h('div', cls || ''); r.append(h('dt', '', k), h('dd', '', v)); dl.appendChild(r); return r; };
     this.statRows(it, d, row);
-    const [w, hh] = itemSize(it);
-    const val = itemValue(it);
     row('重量', fmtKg(itemWeight(it)) + ' kg');
     row('サイズ', (d.w || 1) + '×' + (d.h || 1));
-    row('価値', fmtN(val) + ' CR');
-    row('1マスあたり', fmtN(val / Math.max(1, w * hh)) + ' CR');
-    if (this.mode === 'hub') {
-      const note = hasIssued(it) ? '（支給品）' : isHotItem(G.profile, it.id) ? '（特需）' : '';
-      row('売値', fmtN(sellPrice(it, G.profile)) + ' CR' + note, note ? 'hi wide' : 'hi');
-    }
     card.appendChild(dl);
     // actions
     const acts = h('div', 'icard-act');
@@ -1523,7 +1528,7 @@ class Session {
     if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('弾を抜く', 'unload');
     if (d.stack && (it.n || 1) > 1) add('分割', 'split');
     if (raid && owner !== 'loot') add('捨てる', 'drop', 'danger');
-    if (!raid) add('売る', 'sell', 'danger');
+    if (!raid) add('売る', 'sell', 'danger').appendChild(h('span', 'num', fmtN(sellPrice(it, G.profile)) + ' CR'));
     card.appendChild(acts);
     if (d.stack && (it.n || 1) > 1) {
       const sp = h('div', 'icard-split');
@@ -1554,6 +1559,14 @@ class Session {
     this.root.appendChild(card);
     this.placeCard(card, anchor || (prevPos ? null : this.elOf(it)), prevPos);
     if (prevScroll) card.scrollTop = prevScroll;
+    card.addEventListener('scroll', () => this.cardMore(), { passive: true });
+    this.cardMore();
+  }
+
+  /** The last line above the buttons fades while there is more to scroll to. */
+  cardMore() {
+    const c = this.cardEl;
+    if (c) c.classList.toggle('more', c.scrollHeight - c.clientHeight - c.scrollTop > 6);
   }
 
   /** Keep the card inside the overlay after its content changed (split row shown / hidden). */
@@ -1567,6 +1580,7 @@ class Session {
       if (nt !== t) card.style.top = Math.round(nt) + 'px';
     }
     if (toEnd) card.scrollTop = card.scrollHeight;
+    this.cardMore();
   }
 
   /** Med use time ×: the raid player's (set at spawn from the 隠れ家 医務室), in the hub what the next raid gets. */

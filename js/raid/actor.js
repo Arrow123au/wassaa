@@ -44,7 +44,7 @@ export class Actor {
     this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
     this.dead = false; this.deathT = 0; this.loot = null;
     this.seenByPlayer = false;
-    this.hurtT = 99; this.lastAttacker = null; this.alert = 0; this.brain = null;
+    this.hurtT = 99; this.lastAttacker = null; this.bledBy = null; this.byRunner = 0; this.alert = 0; this.brain = null;
     this.stepAcc = 0;
     this.speedMul = 1;      // AI may lower
     this.accMul = 1;        // spread multiplier (AI skill)
@@ -167,12 +167,15 @@ export class Actor {
     if (wd) this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * dt);
     // out of the fight they bind their wounds. The runner's hits bleed on for longer, but a few of them do not kill a boss
     // minutes after the runner has left.
-    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > (this.lastAttacker?.kind === 'player' ? AI_BIND_RUNNER : AI_BIND)) this.bleed = 0;
+    const by = this.bledBy || this.lastAttacker;
+    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > (by?.kind === 'player' ? AI_BIND_RUNNER : AI_BIND)) this.bleed = 0;
     if (this.bleed > 0) {
-      this.hp -= this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
+      const loss = this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
+      this.hp -= loss;
+      if (by?.kind === 'player') this.byRunner += loss;
       if (this.god) this.hp = Math.max(1, this.hp);
-      if (this.hp <= 0) { raid.kill(this, this.lastAttacker); return; }
-    }
+      if (this.hp <= 0) { raid.kill(this, by); return; }
+    } else this.bledBy = null;
     if (this.reload) {
       this.reload.t += dt;
       if (this.reload.t >= this.reload.total) this.finishReload(raid);
@@ -368,12 +371,14 @@ export class Actor {
     }
     if (!blocked && !scuffle && zone !== 'head' && rng() < COMBAT.bleedChance && this.bleed < COMBAT.bleedMax) {
       this.bleed++;
+      if (h.from && this.bledBy?.kind !== 'player') this.bledBy = h.from;   // a wound of the runner's stays his, whoever scratches afterwards
       emit('bleed', { a: this });
     }
     this.hp -= dmg;
     if (this.god) this.hp = Math.max(1, this.hp);
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
+    if (h.from?.kind === 'player') this.byRunner += dmg;
     if (this.heal && this.kind === 'player' && dmg > 8) this.cancelHeal();
     emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, x: h.x, y: h.y, ang: h.ang });
     if (this.hp <= 0) raid.kill(this, h.from);

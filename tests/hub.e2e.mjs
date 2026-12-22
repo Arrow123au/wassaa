@@ -322,6 +322,12 @@ async function run(width, height, notch) {
     await settle();
     const card = await look(() => { const c = document.querySelector('.icard'), b = [...c.querySelectorAll('.icard-act button')].filter((e) => e.checkVisibility()); return { buttons: b.length, hidden: b.filter((e) => !window.__T.shown(e)).map((e) => e.textContent), breaks: window.__T.breaks(c) }; });
     check(D + '倉庫: card of ' + n + ': every button on screen, no broken line', card.buttons === count && !card.hidden.length && !card.breaks.length, card);
+    // the hub sells cheap things without a question: the price has to be read before the tap, however little of the card fits
+    const price = await look((label) => {
+      const T = window.__T, c = document.querySelector('.icard'), it = document.querySelector('.ist-scroll .ii[aria-label="' + label + '"]')._it;
+      return { button: c.querySelector('[data-a="c-sell"]').textContent, is: '売る' + T.M.sellPrice(it, window.__fog.G.profile).toLocaleString('en-US') + ' CR', worth: T.shown('.icard-val') && c.querySelector('.icard-val').textContent, more: [c.classList.contains('more'), c.scrollHeight - c.clientHeight > 6] };
+    }, n);
+    check(D + '倉庫: card of ' + n + ': the price on 売る, the value in sight, a fade while there is more below', price.button === price.is && /^価値 [\d,]+ CR/.test(price.worth) && price.more[0] === price.more[1], price);
     await press('.icard [data-a="c-close"]');
   }
 
@@ -481,12 +487,14 @@ async function run(width, height, notch) {
   await look(async () => {
     const T = window.__T, F = window.__fog, p = T.fresh(6), l = p.loadout;
     Object.assign(l, { primary: T.M.newItem('br_vulture', { ld: { a: 'a762_fmj', n: 20 } }), secondary: T.M.newItem('pistol_hound'), rig: T.M.newItem('rig_assault'), backpack: T.M.newItem('bp_raid'), armor: T.M.newItem('vest_heavy'), helmet: T.M.newItem('helm_heavy') });
+    F.App.toast('倉庫から弾薬・医薬品を補充した', 'good');
     await F.App.startRaid({ skipChecks: true });
     const r = F.G.raid, grid = T.M.makeGrid(8, 10, 'loot');
     for (let i = 0; i < 6; i++) for (const id of ['ar_kestrel', 'vest_soft', 'medkit', 'v_watch']) T.put(id, grid);
     r.openLoot({ type: 'corpse', obj: { loot: grid, x: r.player.x, y: r.player.y, id: 'x' }, grid, name: 'ウォーデンの遺体' });
   });
   await settle();
+  check(D + 'raid: no message of the hub is left on the screen', await look(() => !document.querySelector('#toasts > *')));
   if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-遺体.png') });
   const loot = await look(() => {
     const pane = document.querySelector('.il-scroll'), v = pane.getBoundingClientRect(), g = pane.querySelector('.ig').getBoundingClientRect();
@@ -503,6 +511,57 @@ async function run(width, height, notch) {
     return bad;
   });
   check(D + 'hints and toasts of the raid: no broken line', !said.length, said);
+
+  // ------------------------------------------------------------------ in the raid, for both hands: what grows or comes up keeps clear of the buttons, the clock and the player
+  for (const left of phone ? [false, true] : []) {
+    const H = D + 'raid' + (left ? ', left-handed' : '') + ': ';
+    const panel = await look(async (hand) => {
+      const T = window.__T, F = window.__fog, r = F.G.raid, me = r.player, frames = (n) => new Promise((res) => { const f = () => (n-- ? requestAnimationFrame(f) : res()); f(); }), out = [];
+      F.G.profile.settings.leftHanded = hand; F.App.applySettings();
+      const state = async (what, set) => {
+        set(); await frames(4);
+        const s = document.querySelector('.hud-st').getBoundingClientRect(), c = document.querySelector('.hs-chips'), q = c.getBoundingClientRect(), on = [...c.children].filter((e) => !e.hidden), chips = on.filter((e) => e.checkVisibility()), t = document.querySelector('.ht-time').getBoundingClientRect(), B = F.Input.getLayout().buttons;
+        const under = Object.keys(B).filter((k) => B[k] && !document.querySelector('.tc-btn-' + k)?.classList.contains('is-hide') && Math.hypot(Math.max(s.left - B[k].x, 0, B[k].x - s.right), Math.max(s.top - B[k].y, 0, B[k].y - s.bottom)) < B[k].r - 1);
+        const rows = new Set(chips.map((e) => Math.round(e.getBoundingClientRect().top))).size, cut = chips.some((e) => e.getBoundingClientRect().right > q.right + 0.6);
+        if (under.length || rows > 1 || cut || (t.top < s.bottom - 4 && t.left < s.right && t.right > s.left)) out.push([what, chips.length, rows, cut, under, Math.round(s.bottom), Math.round(t.top)]);
+        return on.length;
+      };
+      const n = [];
+      n.push(await state('armour and helmet', () => { me.bleed = 0; me.heal = null; me.hp = me.maxHp; }));
+      n.push(await state('bleeding, heavy', () => { me.hp = 40; me.bleed = 1; T.put('j_fuel', me.inv.backpack.g); T.put('j_fuel', me.inv.backpack.g); r.onInventoryChanged(); }));
+      n.push(await state('healing too', () => { const kit = T.M.newItem('medkit'); T.M.autoPlace(me.inv.pockets, kit) || T.M.autoPlace(me.inv.rig.g, kit) || T.M.autoPlace(me.inv.backpack.g, kit); r.onInventoryChanged(); me.startHeal(r, kit); }));
+      return { out, n };
+    }, left);
+    check(H + 'the status panel stays one row of chips high, off the buttons and the clock', !panel.out.length && panel.n[2] === 5, panel);
+  }
+  // the very first raid: the card with the basics names the right hand and leaves the player in sight
+  for (const left of phone ? [true, false] : []) {
+    await look(() => window.__fog.G.raid.end('mia'));
+    await page.waitForFunction(() => window.__fog.G.screen === 'result');
+    await look(async (hand) => {
+      const F = window.__fog, p = window.__T.fresh(1); p.flags.tutorial = true; p.settings.leftHanded = hand; F.App.applySettings();
+      await F.App.startRaid({ skipChecks: true });
+      document.body.classList.remove('scr-fresh');   // of the result screen that was up for a moment
+    }, left);
+    await settle();
+    if (left) check(D + 'raid: nothing of the last one, which ended during a treatment, is left in the status panel', await look(() => ![...document.querySelectorAll('.hs-chip')].some((e) => e.checkVisibility())));
+    await page.touchscreen.tap(width / 2, height / 2);   // puts the intro card away
+    const seen = [], bad = [];
+    for (let i = 0; i < 4; i++) {
+      await page.waitForFunction((n) => { const e = document.querySelector('.hud-tip'); return !e.hidden && e.textContent.startsWith(n + '/4'); }, i + 1);
+      const tip = await look(async () => {
+        await new Promise((r) => setTimeout(r, 280));   // it slides in
+        const T = window.__T, F = window.__fog, r = F.G.raid, c = r.cam, e = document.querySelector('.hud-tip'), q = e.getBoundingClientRect(), v = document.getElementById('game').getBoundingClientRect(), B = F.Input.getLayout().buttons;
+        const off = (x, y) => Math.hypot(Math.max(q.left - x, 0, x - q.right), Math.max(q.top - y, 0, y - q.bottom)), x = v.left + (r.player.x - c.x) * c.zoom + c.vw / 2, y = v.top + (r.player.y - c.y) * c.zoom + c.vh / 2;
+        return { text: document.querySelector('.tp-t').textContent, box: [q.left, q.top, q.right, q.bottom].map(Math.round), player: [x, y].map(Math.round), on: Object.keys(B).filter((k) => B[k] && off(B[k].x, B[k].y) < B[k].r), clear: off(x, y) > 6 && q.left >= 0 && q.right <= innerWidth, breaks: T.breaks(e) };
+      });
+      seen.push(tip.text);
+      if (tip.on.length || !tip.clear || tip.breaks.length) bad.push(tip);
+      if (i === 0 && shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-ヒント' + (left ? '-left' : '') + '.png') });
+      await press('.tp-t');
+    }
+    check(D + 'first raid' + (left ? ', left-handed' : '') + ': four tips, the player in sight, no button covered', !bad.length && seen[0].startsWith(left ? '右スティックで移動、左で照準' : '左スティックで移動、右で照準') && await look(() => document.querySelector('.hud-tip').hidden), { bad, seen });
+  }
   check(D + 'no page errors', !errors.length, errors.slice(0, 3));
 }
 

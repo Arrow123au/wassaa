@@ -89,9 +89,10 @@
 .hs-stb .hs-fill { background: var(--mist); }
 .hs-stb.full { opacity: .45; }
 .hs-stb.tired .hs-fill { background: var(--warn); }
-.hs-chips { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.hs-chips { display: flex; gap: 5px; }   /* one row: the thumb buttons begin right below (CHIP_STEPS in hud.js) */
 .hs-chips:has(> :not([hidden])) { margin-top: 5px; }
 .hs-chip {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -116,6 +117,19 @@
 .hs-pips > i { display: block; width: 5px; height: 10px; border-radius: 1px; background: rgba(232, 228, 216, .2); }
 .hs-pips > i.on { background: var(--mist); }
 .hs-chip.broken { color: var(--red); }
+/* what does not fit shrinks in steps: c1 narrow pips; c2 a small upright gauge; c2 c3 also no text for treatment and weight;
+   c2 c3 c4 no treatment (the 回復 button shows it) */
+.hs-chips.c1 { gap: 4px; }
+.hs-chips.c1 .hs-chip { padding: 0 5px 0 3px; }
+.hs-chips.c1 .hs-pips { gap: 1px; }
+.hs-chips.c1 .hs-pips > i { width: 3px; }
+.hs-chips.c2 { gap: 3px; }
+.hs-chips.c2 .hs-chip { gap: 2px; padding: 0 4px; }
+.hs-chips.c2 .hs-pips { flex-direction: column-reverse; gap: 1px; margin: 0; }
+.hs-chips.c2 .hs-pips > i { width: 5px; height: 2px; }
+.hs-chips.c3 { gap: 2px; }
+.hs-chips.c3 .hs-chip { padding: 0 3px; }
+.hs-chips.c3 :is(.hs-heal, .hs-load) b, .hs-chips.c4 .hs-heal { display: none; }
 
 /* ------------------------------------------------------------------ timer + extract guide (top-centre) */
 .hud-top {
@@ -257,6 +271,7 @@
 /* first-raid tips: one card at a time, tap = next, x = close all */
 .hud-tip {
   position: relative;
+  left: var(--tip-dx, 0px);
   display: flex;
   align-items: center;
   gap: 10px;

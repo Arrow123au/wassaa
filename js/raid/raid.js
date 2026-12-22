@@ -655,6 +655,7 @@ export class Raid {
     a.dead = true; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
     if (a.kind === 'ai') a.loot = this.buildCorpseLoot(a);
+    if (a.faction === 'boss' && a.byRunner >= a.maxHp / 2) killer = this.player;   // his guards or a rival may fire the last bullet
     if (killer === this.player && a !== this.player) {
       this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
     }

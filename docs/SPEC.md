@@ -399,6 +399,8 @@ Integration facts (core, already implemented):
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
   `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
+- `js/boot-guard.js` (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
+  patience; a missing file, a broken script or 30 s without a new file ask the player to open the page again.
 - `main.js` owns: boot, the rAF loop, screen switching (`App.show`), raid lifecycle, pause menu, the global action
   routing (`pause`, `inventory`, `map` from `Input.pressed`), settings application, saving. UI modules never import
   main.js: they call the `App` facade (`js/core/app.js`): `startRaid, save, show, toast, confirm, sfx, haptic, resetSave,
@@ -472,15 +474,18 @@ none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, whe
 per fight (`P.farShot`). The runner's shots draw everybody within `invLeash`. Rivals mostly keep out of the tier-3 zone
 for the first 150 s (`RIVAL_CORE`). Out of the fight for 10 s an enemy binds its wounds, 30 s after a hit by the runner
 (`AI_BIND`, `AI_BIND_RUNNER`, actor.js): a few hits from afar do not bleed a boss out. Other enemies do a boss 35 % of
-their damage and never make him bleed (`BOSS_AVA`).
+their damage and never make him bleed (`BOSS_AVA`). A wound opened by the runner stays his (`bledBy`), whoever hits the
+enemy afterwards, and so does the kill if the enemy bleeds to death. A boss who has lost half of his health to the
+runner (`byRunner`) is the runner's kill, whoever fires the last bullet.
 With the runner out of reach 50–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
 boss). Two of one side who block each other in a doorway: the one with the higher id steps aside; outside combat a spot
 that one of ours already stands on counts as reached.
 
 Noises other than gunfire and voices turn heads, and only a repeated one draws somebody. Three are strong at once
 (everybody within `invLeash` goes to look): the radio's pulse, a forced door, and a control panel or siren within a
-quarter of its radius. For the first 30 s no patrol and no rival picks a goal within 16 tiles of the entry point
-(`ENTRY_T`, `ENTRY_R`).
+quarter of its radius. For the first 30 s no patrol and no rival walks to a place within 16 tiles of the entry point or
+past it (`ENTRY_T`, `ENTRY_R`; `pastEntry` tests the straight line to a goal and then the way that was found). Whoever
+stands closer may walk away.
 
 Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 140–180 s, then every 150–220 s, none in
 the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11) and,
@@ -503,7 +508,9 @@ hearing range that the player cannot see, drawn on a ring around the player's sc
 damage direction wedges, hit markers, low-HP vignette, bottom-center weapon panel (name, mag/reserve, action
 progress), toast line under the timer, the intro card, and the full-screen map overlay (tiles at 1–3 px per tile
 from `raid.map`, known extracts with status, switches, player position/heading; tap to close). Avoid the touch
-control regions reported by the input agent.
+control regions reported by the input agent. input.js reserves 80 px for the status panel, so its state chips stay in one
+row: `fitChips()` makes them smaller step by step (`CHIP_STEPS`). The card with the tips of the first raid takes the
+whole room between the buttons of both sides (`--tip-w`, `--tip-dx`) and leaves the player in sight.
 
 ### js/ui/invui.js (invui agent)
 ```
@@ -516,7 +523,7 @@ export const InvUI = {
 ```
 Grid UI for equipment slots, rig/pockets/backpack/pouch, loot (container/corpse/ground) and the stash. Interactions
 (touch-first): tap = item card (name, type, rarity, value, weight, stats, actions: use/equip/unload/split/drop/sell
-in hub), double-tap = quick move to the best destination, long-press 300 ms (or mouse drag) = drag with a ghost,
+in hub; the value stands in its head and the price on 売る, because the card scrolls on small screens), double-tap = quick move to the best destination, long-press 300 ms (or mouse drag) = drag with a ghost,
 rotate button while dragging, drop-target highlighting (valid green / invalid red). Loot pane buttons: 全回収
 (take all), 貴重品 (take valuables), 整理 (sort). Uses inventory.js (canPlace, place, removeItem, autoPlace,
 mergeStack, splitStack, sortGrid, allowedIn), profile.js (slotAccepts, fixBagKind, sell, sellPrice) and
@@ -546,7 +553,8 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
   The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).
 - Extraction XP ramps in over the first 120 s of a raid (×0.1 … ×1), so instant extracts do not farm XP.
 - First-raid protection: while `profile.flags.tutorial` is true (the first raid only), dying/MIA restores the pre-raid
-  kit, the pouch included; finds in the pouch stay. `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
+  kit, the pouch included; finds in the pouch stay (rounds: at most as many as were picked up, so that own rounds which were
+  split off or unloaded do not come back twice). `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
 - A raid cut off by a reload or a crash: main.js notes twice a second on this device whether the runner is in danger
   (`Raid.inDanger()`, localStorage `fogline.raidmark.v1`); at the next start `recoverInterruptedRaid(p, { danger })` gives the kit
   back or, in danger, books an MIA. A new version of the game that replaces the page (the runtime hands over the snapshot
@@ -833,7 +841,8 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   `js/ui/dialog.js`. They escape their input. `tests/hub.e2e.mjs` looks for lines that end in the wrong place.
 - Dialogs (`dialog.js`): `confirmDialog(msg, ok, cancel, grave)` and `modal(html, buttons, out)` answer with the button's value.
   `grave` (a loss that cannot be undone) starts on the harmless button. Escape answers `out`, without `out` nothing; Tab stays
-  inside, and an Enter that was held down before is ignored. `toast(msg, kind, ms)` stays 2.6–6 s, longer for longer texts.
+  inside, and an Enter that was held down before is ignored. `toast(msg, kind, ms)` stays 2.6–6 s, longer for longer texts;
+  `clearToasts()` takes the hub's messages away when a raid starts.
 - Room on the smallest phones: `InvUI.applyLayout()` takes the notch off before it chooses the cell size, keeps the buttons of an
   item card in sight (`position: sticky`) and shortens slot labels below 43 px cells in a raid held sideways (`SLOT_TINY`).
 

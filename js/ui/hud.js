@@ -37,8 +37,8 @@ const CAL_JP = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ga' }
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
-const TIPS_TOUCH = [
-  '標準では左スティックで移動、右で照準。外側のリングまで倒すと射撃。',
+const tipSticks = (left) => (left ? '右スティックで移動、左で照準。' : '左スティックで移動、右で照準。') + '外側のリングまで倒すと射撃。';
+const TIPS_TOUCH = [   // after the sticks
   '箱や遺体に近づくとボタンが出る。押すと中身が少しずつ見えてくる。',
   '上の矢印をタップで案内を切り替え。脱出地点に7秒とどまれば帰還。',
   '撃たれたら回復ボタン。出血は包帯で止まる。',
@@ -50,7 +50,7 @@ const TIPS_DESK = [
   'H で回復。出血は包帯で止まる。',
 ];
 
-const TIP_CHARS = Math.max(...TIPS_TOUCH.map((t) => t.length), ...TIPS_DESK.map((t) => t.length));
+const TIP_CHARS = Math.max(...[tipSticks(false), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.length));
 
 // precomputed style strings (no per-frame string building)
 const SX = new Array(201);
@@ -131,6 +131,7 @@ const CORNERS = ['pause', 'inventory', 'map'];
 const LZ = {
   colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
+  tipDx: 0,   // tip card: shift from the centre
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
 };
@@ -138,13 +139,14 @@ let feedInCol = false;   // kill feed lives in the column (portrait / narrow lan
 let colH = 0;            // last measured column height
 let lineSeq = 0;         // creation order of toast / feed lines
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
-const colB = [0, 0, 0], colHW = [0, 0, 0];
+const colB = [0, 0, 0], colL = [0, 0, 0], colR = [0, 0, 0];
 let colN = 0;            // visible column blocks (see fitColumn)
 let portrait = false;
 
 // diff caches
 let dHp = -1, dHpQ = -1, dTrQ = -1, dStQ = -1, dStFull = null, dTired = null, dLow = null, dCrit = null, dBleed = -1;
-let dHeal = null, dKg = -1, dKgCls = '', dArm = -2, dHlm = -2;
+let chipsNew = true;   // the row of state chips has to be fitted again
+let dHeal, dKg = -1, dKgCls = '', dArm = -2, dHlm = -2;
 let kgTold = 0;               // how heavy a load the player has been told about in this raid (1 = slower, 2 = much slower)
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
@@ -257,7 +259,7 @@ function build() {
   cv = qu('.hud-cv');
   ctx = cv.getContext('2d');
   E.vTide = qu('.hv-tide'); E.vSup = qu('.hv-sup'); E.vHp = qu('.hv-hp'); E.vHurt = qu('.hv-hurt');
-  E.st = q('.hud-st'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
+  E.st = q('.hud-st'); E.chips = q('.hs-chips'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
   E.stb = q('.hs-stb'); E.stFill = q('.hs-stb .hs-fill');
   E.bleed = q('.hs-bleed'); E.bleedN = q('.hs-bleed b');
   E.heal = q('.hs-heal'); E.healN = q('.hs-heal b');
@@ -371,7 +373,7 @@ function syncLayout(force) {
   set('--st-l', stL);
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
-  let colTop, colMax, colW, tipW, exR, exY, feedBand = false;
+  let colTop, colMax, colW, tipW, tipDx = 0, exR, exY, feedBand = false;
   if (!portrait) {
     const right = inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) - 10 : w - sf.r - 120;
     let stW = clamp(Math.round(w * 0.24), 148, 214);
@@ -393,9 +395,18 @@ function syncLayout(force) {
     feedBand = bandR - bandL >= 160;
     if (feedBand) { set('--fd-t', top); set('--fd-r', w - bandR); set('--fd-w', bandR - bandL); }
     colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 200, 380);
-    // tip card: as wide as its own (shorter) band allows; the band height depends on the width (line count)
+    // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
+    // have five lines and hide the player on a small phone); its band is as high as its lines, and these depend on the width
     tipW = 400;
-    for (let k = 0; k < 4; k++) tipW = clamp(2 * halfFree(thumbs, colTop, colTop + tipH(tipW), 8), colW, 400);
+    for (let k = 0; k < 4; k++) {
+      let l = sf.l + 12, r = w - sf.r - 12;
+      for (const c of thumbs) {
+        if (c.y + c.r + 8 <= colTop || c.y - c.r - 8 >= colTop + tipH(tipW)) continue;
+        if (c.x < w / 2) l = Math.max(l, c.x + c.r + 8); else r = Math.min(r, c.x - c.r - 8);
+      }
+      tipW = clamp(r - l, 200, 400);
+      tipDx = clamp(w / 2, l + tipW / 2, Math.max(l + tipW / 2, r - tipW / 2)) - w / 2;
+    }
     // intro card: under the timer strip (A) or, if it does not fit there, from the top with the strip hidden (B)
     A.t = colTop; A.h = wpTop - 10 - colTop;
     A.w = clamp(2 * halfFree(circ(THUMBS, 'interact'), A.t, A.t + A.h, 8), 260, 440);
@@ -429,6 +440,8 @@ function syncLayout(force) {
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
   set('--tip-w', tipW);
+  set('--tip-dx', tipDx);
+  LZ.tipDx = tipDx;
   set('--ex-y', exY);
   set('--ex-r', exR);
   root.classList.toggle('ex-sm', exR < 46);
@@ -459,6 +472,7 @@ function syncLayout(force) {
       LZ.prY0 = topY - 36; LZ.prX = rightSide ? w - sf.r - 12 : sf.l + 12; LZ.prSide = rightSide ? -1 : 1;
     }
   }
+  chipsNew = true;
   LZ.colTopCur = -1;
   applyColTop();
   if (introOn) placeIntro();
@@ -498,13 +512,14 @@ function fitColumn() {
     h = E.col.offsetHeight;
   }
   colH = h;
-  // visible blocks (tip card, toasts, column feed): bottom edge and half width, for the prompt check
+  // visible blocks (tip card, toasts, column feed): bottom edge, left and right edge from the centre, for the prompt check
   colN = 0;
   for (const el of [E.tip, E.toasts, feedInCol ? E.feed : null]) {
     if (!el || el.hidden || !el.firstChild) continue;
     const bh = el.offsetHeight;
     if (!bh) continue;
-    colB[colN] = el.offsetTop + bh; colHW[colN] = el.offsetWidth / 2; colN++;
+    const hw = el.offsetWidth / 2, dx = el === E.tip ? LZ.tipDx : 0;
+    colB[colN] = el.offsetTop + bh; colL[colN] = dx - hw; colR[colN] = dx + hw; colN++;
   }
 }
 
@@ -518,7 +533,7 @@ function promptBlocked(txt) {
   const pw = promptW(txt), x0 = promptX(pw), x1 = x0 + pw;
   for (let i = 0; i < colN; i++) {
     if (LZ.colTopCur + colB[i] <= LZ.prY0 - 4) continue;
-    if (LZ.prW / 2 + colHW[i] + 4 > x0 && LZ.prW / 2 - colHW[i] - 4 < x1) return true;
+    if (LZ.prW / 2 + colR[i] + 4 > x0 && LZ.prW / 2 + colL[i] - 4 < x1) return true;
   }
   return false;
 }
@@ -645,13 +660,13 @@ function updateStatus(p, dt) {
 
   const bl = p.bleed | 0;
   if (bl !== dBleed) {
-    dBleed = bl;
+    dBleed = bl; chipsNew = true;
     show(E.bleed, bl > 0);
     if (bl > 0) setText(E.bleedN, '×' + bl);
   }
   const hi = p.heal ? p.heal.it : null;
   if (hi !== dHeal) {
-    dHeal = hi;
+    dHeal = hi; chipsNew = true;
     show(E.heal, !!hi);
     if (hi) setText(E.healN, def(hi).short || def(hi).name || '治療');
   }
@@ -659,6 +674,7 @@ function updateStatus(p, dt) {
   const W = PLAYER.weight || { soft: 25, hard: 40 };
   const kq = kg > W.soft ? Math.round(kg * 10) : 0;
   if (kq !== dKg) {
+    if ((kq > 0) !== (dKg > 0) || (kq < 1000) !== (dKg < 1000)) chipsNew = true;
     dKg = kq;
     show(E.load, kq > 0);
     if (kq > 0) setText(E.loadN, (kq / 10).toFixed(1) + 'kg');
@@ -672,6 +688,15 @@ function updateStatus(p, dt) {
   }
   dArm = pips(p.armor, E.arm, E.armPips, dArm);
   dHlm = pips(p.helmet, E.hlm, E.hlmPips, dHlm);
+  if (chipsNew) fitChips();
+}
+
+/** One row of state chips, made smaller until they fit: a second row would lie on the thumb buttons (portrait: on the clock). */
+const CHIP_STEPS = ['', ' c1', ' c2', ' c2 c3', ' c2 c3 c4'];
+function fitChips() {
+  if (!E.chips.clientWidth) return;   // hidden: later
+  chipsNew = false;
+  for (const step of CHIP_STEPS) { E.chips.className = 'hs-chips' + step; if (E.chips.scrollWidth <= E.chips.clientWidth) return; }
 }
 
 /** Durability pips (5) for an armour/helmet instance; returns the new cached count (-1 = none). */
@@ -683,6 +708,7 @@ function pips(it, chip, list, last) {
     n = f <= 0 ? 0 : Math.max(1, Math.ceil(f * 5));
   }
   if (n === last) return last;
+  if ((n >= 0) !== (last >= 0)) chipsNew = true;
   show(chip, n >= 0);
   for (let i = 0; i < list.length; i++) list[i].classList.toggle('on', i < n);
   chip.classList.toggle('broken', n === 0);
@@ -1409,7 +1435,7 @@ function flareHit(x, y) {
   if (ctlHit(x, y, 6, FL_W, FL_H)) return true;
   for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < FL_W + 14 && Math.abs(y - chY[i]) < FL_H + 14) return true;
   const mid = Math.abs(x - LZ.prW / 2), top = y - FL_H - 4;
-  for (let i = 0; i < colN; i++) if (mid < colHW[i] + FL_W + 4 && top < LZ.colTopCur + colB[i]) return true;
+  for (let i = 0; i < colN; i++) if (mid < Math.max(-colL[i], colR[i]) + FL_W + 4 && top < LZ.colTopCur + colB[i]) return true;
   if (msgOn && mid < 130 && Math.abs(y - LZ.exY) < 40) return true;
   if (!promptOn) return false;
   const pw = promptW(promptTxt), px = promptX(pw);
@@ -1724,7 +1750,7 @@ function updateMap(raid, dt, slow) {
  * Reset helpers
  * ---------------------------------------------------------------------------------------------- */
 function resetCaches() {
-  dHp = dHpQ = dTrQ = dStQ = -1; dStFull = dTired = dLow = dCrit = null; dBleed = -1; dHeal = null; dKg = -1; dKgCls = ''; dArm = dHlm = -2;
+  dHp = dHpQ = dTrQ = dStQ = -1; dStFull = dTired = dLow = dCrit = null; dBleed = -1; dHeal = undefined; dKg = -1; dKgCls = ''; dArm = dHlm = -2;
   trail = 1; trailHold = 0;
   dSecs = -1; dWarn = dTide = null; dDps = -1;
   gEx = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
@@ -1767,7 +1793,7 @@ function beginRaid(raid, intro) {
   if (intro) {
     showIntro(raid);
     const tut = G.profile && G.profile.flags && G.profile.flags.tutorial;
-    tips = tut ? (touchUI ? TIPS_TOUCH : TIPS_DESK) : null;
+    tips = !tut ? null : touchUI ? [tipSticks(!!G.profile.settings?.leftHanded), ...TIPS_TOUCH] : TIPS_DESK;
     tipIdx = -1; tipT = 0; tipWait = 0.9;
   }
   syncLayout(true);
