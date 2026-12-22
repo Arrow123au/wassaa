@@ -697,8 +697,8 @@ export class Raid {
     this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
     if (this.timeLeft < 90) return;
     const p = this.player, away = (sp) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900;
-    // The rivals of the first minutes rarely live long. Another one comes in with every wave, at an entry of his own.
-    const entries = this.countAlive('rival') >= RAID.rivals ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
+    // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own.
+    const entries = this.countAlive('rival') ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
     if (entries.length) {
       const at = this.rng.pick(entries);
       this.spawnAI('rival', at.x * T + T / 2, at.y * T + T / 2, { role: 'rival' });
@@ -708,7 +708,7 @@ export class Raid {
     const far = this.strayPoints.filter(away);
     if (!far.length) return;
     const sp = this.rng.pick(far);
-    const n = Math.min(this.strayCap - alive, this.rng.int(...RAID.reinforceN));
+    const n = Math.min(this.strayCap - alive, this.rng.int(1, 2));
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
