@@ -153,6 +153,13 @@ export function paintIcons(root) {
   if (later.length > MANY && typeof IntersectionObserver === 'function') { near ||= new IntersectionObserver(arrived, { rootMargin: '240px' }); for (const c of later) near.observe(c); return; }
   want(later);
 }
+// iOS may throw canvases away while the tab is hidden: the pictures on the page are painted again, as time allows
+globalThis.document?.addEventListener?.('visibilitychange', () => {
+  if (document.hidden || !Icons) return;
+  drawn.clear();
+  for (const c of document.querySelectorAll('canvas[data-ic]')) c._done = false;
+  paintIcons(document);
+});
 function want(list) {
   queue.push(list);
   if (queue.length > 12) queue.splice(0, 2, queue[0].concat(queue[1]).filter((c) => c.isConnected && !c._done));   // the oldest come last, those of a screen the player left never

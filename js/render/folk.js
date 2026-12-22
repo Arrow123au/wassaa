@@ -31,8 +31,10 @@ const CAN = typeof document !== 'undefined';
 export function setFigureScale(px) {
   const s = clamp(Math.ceil(px * 1.1 * 2) / 2, 1.5, 6);
   if (s === scale) return;
-  scale = s; gen++; pics.clear();
+  scale = s; forgetFigures();
 }
+/** The pictures are painted again when they are asked for. */
+export function forgetFigures() { gen++; pics.clear(); }
 /** Picture of what paint(g) draws within x, y, w, h (world units), kept under `key`. */
 function pic(key, x, y, w, h, paint) {
   let p = pics.get(key);

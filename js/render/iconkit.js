@@ -486,6 +486,8 @@ export function drawIcon(ctx, key, x, y, w, h, opts) {
 const MAX_CACHE = 520;
 const _byDef = new WeakMap();
 const _byKey = new Map();
+// iOS may throw the canvases of a hidden tab away: what has no data URL yet is painted again when it is asked for
+globalThis.document?.addEventListener?.('visibilitychange', () => { if (document.hidden) for (const e of _byKey.values()) e.c = null; });
 const cellsOf = (v) => (Number.isFinite(+v) && +v >= 1 ? Math.min(12, Math.round(+v)) : 1);
 function entryFor(def, cellPx, dpr, rotated) {
   const d = def && typeof def === 'object' ? def : { icon: typeof def === 'string' ? def : '', w: 1, h: 1 };

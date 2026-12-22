@@ -113,6 +113,7 @@ function warmPicture() {
 }
 
 export function build() {
+  for (const p of kept) p.id = -1;
   try {
     sets = Object.create(null);
     if (!maps) buildMaps();

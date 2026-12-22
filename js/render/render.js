@@ -38,7 +38,7 @@
 import { TILE, VISION, RAID } from '../config.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
-import { laserOf, muzzleOf, setFigureScale } from './folk.js';
+import { laserOf, muzzleOf, setFigureScale, forgetFigures } from './folk.js';
 import { drawTug } from './refinery.js';
 import { drawBarge, paintCraneTop, craneClearance } from './shipyard.js';
 import { drawSignal } from './signal.js';
@@ -218,7 +218,7 @@ const lampK = new Float32Array(256);      // weapon lamps: how far each one is f
 const lampL = new Float32Array(256);      // and how long its beam is (walls), px
 
 // sprites
-let SPR = null, spritesDirty = false;
+let SPR = null;
 const glowCache = new Map();
 
 // timing
@@ -279,10 +279,19 @@ function wispSprite(seed) {
   return c;
 }
 
-let airReady = false;   // the pictures of haze.js and thrown.js are there
+let airReady = false, freshN = 0;   // airReady: the pictures of haze.js and thrown.js are there
+/**
+ * Everything that is painted once has to be painted (again): at the start, and when the tab comes back, because iOS may have
+ * thrown it away. The air takes a slow phone a second and is only needed in a raid, so it is painted a little later and one
+ * piece at a time; a raid that is running or starts earlier builds what is missing with its next frame.
+ */
+function freshPictures() {
+  SPR = null; airReady = false; markDpr = 0;
+  forgetFigures(); FX.forget();
+  const n = ++freshN, then = (ms, fn) => setTimeout(() => { if (!SPR && n === freshN) fn(); }, ms);
+  then(900, () => { HZ.build(); then(60, () => { TH.build(); airReady = true; then(60, buildSprites); }); });
+}
 function buildSprites() {
-  if (spritesDirty) airReady = false;
-  spritesDirty = false;
   glowCache.clear();
   try {
     const wisps = [];
@@ -1566,7 +1575,7 @@ function frame(raid, dt, t0) {
   const map = raid.map, p = raid.player;
   frameNo++;
   paints = 0;
-  if (!SPR || spritesDirty) buildSprites();
+  if (!SPR) buildSprites();
   if (map.version !== paintedVer) syncVersion(map);
   readSight(raid);
   updateCamera(raid, dt);
@@ -1613,9 +1622,7 @@ export const Render = {
     if (!ctx) { try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; } }
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
     attachFog();
-    // the pictures of the air take a slow phone a second and are only needed in a raid: after the title, one piece at a time
-    // (a raid that starts earlier builds what is missing itself)
-    setTimeout(() => { if (!SPR) { HZ.build(); setTimeout(() => { if (!SPR) { TH.build(); airReady = true; setTimeout(() => { if (!SPR) buildSprites(); }, 60); } }, 60); } }, 900);
+    freshPictures();
     probeRefresh();
     try {
       if (typeof ResizeObserver !== 'undefined' && !ro) { ro = new ResizeObserver(() => { needResize = true; readSize(); }); ro.observe(cv); }
@@ -1690,10 +1697,10 @@ export const Render = {
    * @param {number} [tx] @param {number} [ty]
    */
   invalidateStatic(tx, ty) {
-    if (!curMap) { spritesDirty = true; return; }
+    if (!curMap) { freshPictures(); return; }
     if (curMap.version !== paintedVer) syncVersion(curMap);
     else if (typeof tx === 'number' && typeof ty === 'number') dirtyAround(tx | 0, ty | 0);
-    else { markAllDirty(); spritesDirty = true; polyMap = null; topS = 0; }
+    else { markAllDirty(); freshPictures(); polyMap = null; topS = 0; }
   },
 
   /**

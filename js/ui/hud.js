@@ -2377,6 +2377,7 @@ export const HUD = {
     window.addEventListener('keydown', dismiss, { capture: true, passive: true });
     try { if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(root); } } catch (e) { ro = null; }
     window.addEventListener('resize', () => { if (!ro) onResize(null); if (mapOn) mapCompose = true; });
+    document.addEventListener('visibilitychange', () => { cueArtDpr = 0; mapImgRaid = null; mapCompose = true; });   // iOS may have thrown the canvases away
     onResize(null);
   },
 
