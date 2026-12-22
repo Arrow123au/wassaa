@@ -26,7 +26,7 @@ import { TRADERS } from '../data/traders.js';
 import { gunsFor } from './itemfacts.js';
 import { tx } from './dialog.js';
 import {
-  GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
+  GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
 } from './invgrid.js';
 import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
 import { buildCard, isGear, useWord, wornLike } from './invcard.js';
@@ -2125,9 +2125,8 @@ function onKey(e) {
     return;
   }
   const s = raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.isConnected ? hubS : null;
-  if (!s) return;
+  if (!s || document.getElementById('modal')?.classList.contains('on')) return;   // a dialog lies on top: it takes the keys
   if (k !== 'Escape' && k !== 'Esc') {
-    if (document.getElementById('modal')?.classList.contains('on')) return;
     const box = s.cardEl || s.paneBox;
     if (k === 'Tab' && (!box || s === raidS)) return;   // in a raid Tab opens and closes the bags
     const stay = () => { e.preventDefault(); e.stopPropagation(); };
@@ -2148,21 +2147,18 @@ function onKey(e) {
 }
 
 // ------------------------------------------------------------------ the back button of the phone
-// Where the browser offers a CloseWatcher (Chrome on Android), back closes the card, then the pane, then the bags, instead of the game.
+// Where the browser offers a CloseWatcher (Chrome on Android), back does what Escape does: it closes the dialog, the card, the
+// pane, then the bags or the map; in a raid it leads to the pause menu. Without it a swipe from the edge would leave the game.
 let watcher = null;
-function backStep() {
-  const s = raidS && raidS.open ? raidS : hubS && hubS.root ? hubS : null;
-  if (!s) return;
-  if (s.cardEl) s.closeCard(); else if (s.pane) s.leavePane(); else if (s === raidS) InvUI.close();
-}
+const backKey = (type) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
 function watchBack() {
   if (typeof CloseWatcher === 'undefined') return;
-  const on = !!((raidS && raidS.open) || (hubS && hubS.root && (hubS.cardEl || hubS.pane)));
+  const on = !!((raidS && raidS.open) || (G.raid && G.raid.state === 'play') || (hubS && hubS.root && (hubS.cardEl || hubS.pane)));
   if (on === !!watcher) return;
   if (!on) { const w = watcher; watcher = null; w.destroy(); return; }
   try {
     const w = watcher = new CloseWatcher();
-    w.onclose = () => { if (watcher !== w) return; watcher = null; backStep(); watchBack(); };
+    w.onclose = () => { if (watcher !== w) return; watcher = null; backKey('keydown'); backKey('keyup'); watchBack(); };
   } catch (e) { watcher = null; }
 }
 
@@ -2427,6 +2423,23 @@ function snapBack(d) {
   } catch (e) { ghost.classList.remove('on'); }
 }
 
+let aheadT = 0;
+/**
+ * The bags are closed: pictures of what lies in them, of what is before the player and of the dead near by are drawn ahead,
+ * one at a time. So the first look into the bags or at a corpse does not start with empty cells.
+ */
+function lookAhead(raid, dt) {
+  const s = raidS, p = raid.player, inv = p && p.inv;
+  if ((aheadT -= dt) > 0 || !inv || !ready()) return;
+  aheadT = 0.12;
+  if (!s.layout) s.applyLayout();   // for the size of a cell
+  const px = s.iconCell, at = raid.interactTarget, all = (g) => !!g && g.items.some((e) => drawAhead(def(e.it), e.it.r ? 1 : 0, px));
+  if (all(at && at.obj && (at.obj.loot || at.obj.grid))) return;
+  for (const a of raid.actors) if (a.dead && a.loot && Math.abs(a.x - p.x) < 420 && Math.abs(a.y - p.y) < 420 && all(a.loot)) return;
+  for (const k of SLOTS) if (drawAhead(def(inv[k] || SLOT_SIL[k]), 0, px)) return;
+  if (!s.carriedGrids.call({ inv }, true).some(all)) aheadT = 0.5;
+}
+
 /** Forget the raid a closed overlay was showing (grids, slots and drag targets hold its objects). */
 function dropRaid(s) {
   if (s.open) return;
@@ -2532,8 +2545,11 @@ export const InvUI = {
 
   isOpen() { return !!(raidS && raidS.open); },
 
-  /** Per frame while open: loot pane binding, search progress, damage flash, outside changes. */
-  update(raid, dt) { if (raidS && raidS.open && raid) raidS.update(raid, dt || 0); },
+  /** Per frame. Open: loot pane binding, search progress, damage flash, outside changes. Closed: pictures are drawn ahead. */
+  update(raid, dt) {
+    if (!raidS || !raidS.root || !raid) return;
+    if (raidS.open) raidS.update(raid, dt || 0); else if (raid.state === 'play') { lookAhead(raid, dt || 0); if (!watcher) watchBack(); }
+  },
 
   /** Re-render whatever is visible from the current data. */
   refresh() {

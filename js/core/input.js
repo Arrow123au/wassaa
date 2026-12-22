@@ -894,7 +894,7 @@ function onKeyDown(e) {
   if (e.cancelable) e.preventDefault();                       // Tab, arrows, Space, Ctrl+key combos ...
   if (keyDown[code] || e.repeat) return;                      // auto-repeat never re-triggers
   keyDown[code] = true;
-  useKeyboard();
+  if (e.isTrusted !== false) useKeyboard();                   // the back gesture of a phone comes as a made-up Escape (invui.js)
   if (dir !== undefined) { kbDir[dir]++; return; }
   if (isShift) { shiftHeld = true; sprintBlocked = false; sneakToggle = false; press('sprint'); return; }
   if (isCtrl) { ctrlHeld = true; return; }

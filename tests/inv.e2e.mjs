@@ -46,6 +46,7 @@ async function run(browser, W, H) {
   const D = '[' + W + 'x' + H + '] ', ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'ja-JP' }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => { const C = window.CloseWatcher; window.__back = []; if (C) window.CloseWatcher = class extends C { constructor(o) { super(o); window.__back.push(this); } destroy() { window.__back = window.__back.filter((w) => w !== this); super.destroy(); } }; });
   await page.goto('http://127.0.0.1:' + port + '/?dev=1&scene=hub&seed=7');
   await page.waitForFunction(() => window.__fog && window.__fog.G.profile);
   const look = (f, a) => page.evaluate(f, a), wait = (ms = 120) => page.waitForTimeout(ms);
@@ -202,6 +203,13 @@ async function run(browser, W, H) {
   check(D + 'using it takes its time, can be stopped, and stops the bleeding when it is done', going.heal && going.foot && stopped && await look(() => !window.__fog.G.raid.player.body.heavy.legL && !document.querySelector('.bd-p.heavy')), { going, stopped });
   await tap('.ip-body [data-a="p-close"]'); await wait(100);
   check(D + 'opened from the HUD, the × leads back into the raid', await look(() => !window.__inv.L.InvUI.isOpen()));
+  // ---- the back gesture of a phone does what Escape does, and never leaves a raid (a CloseWatcher takes it)
+  if (await look(() => typeof CloseWatcher !== 'undefined')) {
+    const back = async () => { await look(() => { const w = window.__back.pop(); if (w) w.requestClose(); }); await wait(250); return look(() => [!!document.querySelector('.icard'), window.__inv.L.InvUI.isOpen(), !!document.querySelector('#modal.on'), document.querySelector('.tc-layer').classList.contains('is-touch')].map(Number).join('')); };
+    await look(() => window.__inv.L.InvUI.openRaid(window.__fog.G.raid)); await wait(200); await tap('.inv-raid .is-primary .ii'); await wait(350);
+    const steps = [await look(() => Number(!!document.querySelector('.icard')))]; for (let i = 0; i < 4; i++) steps.push(await back());
+    check(D + 'the back gesture closes the card, the bags, opens the pause menu and closes it; the touch controls stay', steps.join() === '1,0101,0001,0011,0001', steps);
+  }
   check(D + 'no errors', !errors.length, errors.slice(0, 3));
   await ctx.close();
 }
