@@ -23,7 +23,7 @@ import { smoked, updateThrown } from './throw.js';
 
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
-const CALM_R = 720;          // px: nobody begins the raid in sight of the entry within this distance (more than the clearest fog lets see)
+const CALM_R = 860;          // px: nobody begins the raid in sight of the entry within this distance (more than the clearest fog lets see)
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
 export class Raid {
@@ -145,12 +145,12 @@ export class Raid {
     this.player.face = this.player.aim = Math.atan2(this.map.pxH / 2 - free[1], this.map.pxW / 2 - free[0]);
     this.actors.unshift(this.player);
     // nobody stands close to the entry or in sight of it: whoever does begins farther off, on the same side if possible
-    const px = this.player.x, py = this.player.y, bad = (x, y) => { const d = dist2(x, y, px, py); return d < 608 * 608 || (d < CALM_R * CALM_R && this.map.raySight(px, py, x, y)); };
+    const px = this.player.x, py = this.player.y, bad = (x, y) => { const d = dist2(x, y, px, py); return d < 704 * 704 || (d < CALM_R * CALM_R && this.map.raySight(px, py, x, y)); };
     for (const a of this.actors) {
       if (a === this.player || !bad(a.x, a.y)) continue;
       const away = Math.atan2(a.y - py, a.x - px);
       for (let i = 0; i < 24; i++) {
-        const w = away + (i % 8 + 1 >> 1) * (i & 1 ? -0.5 : 0.5), r = 660 + (i >> 3) * 120, p = this.map.nearestFree(px + Math.cos(w) * r, py + Math.sin(w) * r, 5);
+        const w = away + (i % 8 + 1 >> 1) * (i & 1 ? -0.5 : 0.5), r = 750 + (i >> 3) * 120, p = this.map.nearestFree(px + Math.cos(w) * r, py + Math.sin(w) * r, 5);
         if (!p || bad(p[0], p[1]) || !this.map.reachable(Math.floor(p[0] / T), Math.floor(p[1] / T))) continue;
         a.x = p[0]; a.y = p[1]; if (a.brain && a.brain.home) a.brain.home = [p[0], p[1]];
         break;

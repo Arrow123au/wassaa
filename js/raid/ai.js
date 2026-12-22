@@ -46,7 +46,7 @@ const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this cl
 const AVA_LEASH = 16;                  // tiles from home: how far the gunfire of other AI draws anybody
 const RIVAL_CORE = 150;                // s: until then rivals mostly keep out of the tier-3 zone
 const AVA_GRACE = 45;                  // s: no AI-vs-AI fights are started before this (spawn groups spread out first)
-const ENTRY_T = 40, ENTRY_R = 18;      // s, tiles: for so long nobody strolls to the place where the runner came in
+const ENTRY_T = 40, ENTRY_R = 18, ENTRY_T_RIVAL = 80, ENTRY_R_RIVAL = 30;      // s, tiles: for so long nobody strolls to the place where the runner came in
 
 const LOOT_TIME = [3, 6];             // s a rival spends at a container
 
@@ -994,9 +994,9 @@ function canInv(b, x, y) { return leashed(b, x, y, b.P.invLeash); }
  * the goal; without one the way already found counts. Whoever stands close by may still walk away.
  */
 function pastEntry(raid, a, b, x, y) {
-  const way = x === undefined;
-  if (raid.t >= ENTRY_T || (way && b.navState !== NAV_GO)) return false;
-  const [ex, ey] = raid.start, lim = Math.min(ENTRY_R * T, Math.sqrt(dist2(a.x, a.y, ex, ey)) - 1) ** 2;
+  const way = x === undefined, riv = b.kind === 'rival';
+  if (raid.t >= (riv ? ENTRY_T_RIVAL : ENTRY_T) || (way && b.navState !== NAV_GO)) return false;
+  const [ex, ey] = raid.start, lim = Math.min((riv ? ENTRY_R_RIVAL : ENTRY_R) * T, Math.sqrt(dist2(a.x, a.y, ex, ey)) - 1) ** 2;
   let px = a.x, py = a.y;
   for (let i = way ? b.pi : -1; i < (way ? b.pathN : 0); i++) {
     const nx = way ? b.path[i * 2] : x, ny = way ? b.path[i * 2 + 1] : y, dx = nx - px, dy = ny - py;
