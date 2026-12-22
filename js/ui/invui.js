@@ -14,6 +14,7 @@ import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGri
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, isHotItem, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { raidPerks } from '../game/hideout.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
+import { nm, tx } from './dialog.js';
 
 // Icons come from the art module; loaded dynamically so a missing/broken icons.js only costs the pictures.
 let iconURL = null;
@@ -36,6 +37,7 @@ const SCALE_X = [];
 for (let i = 0; i <= 50; i++) SCALE_X.push('scaleX(' + (i / 50) + ')');
 const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
 const GEAR_SLOTS = ['helmet', 'armor', 'rig', 'backpack'];
+const SLOT_TINY = { primary: 'メイン', secondary: 'サブ', helmet: '頭部', armor: '防具' };
 const SLOT_SHORT = { backpack: 'バッグ' };   // slot tiles are narrow on phones
 const FILTERS = [['all', 'すべて'], ['weapon', '武器'], ['ammo', '弾薬'], ['med', '医薬品'], ['gear', '装備'], ['valuable', '貴重品'], ['other', 'その他']];
 const SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -129,9 +131,9 @@ function itemEl() {
   return el;
 }
 
-/** The name in a grid cell. Ammo leaves out its caliber: the drawing shows it, and a small cell would cut 762AP to 762. */
-function cellLabel(d, hasIcon, wCells) {
-  if (hasIcon && d.type !== 'ammo' && wCells < 2) return '';
+/** The name in a grid cell. Ammo leaves out its caliber: the drawing shows it, and a small cell would cut 762AP to 762. Below 34 px not even FMJ fits. */
+function cellLabel(d, hasIcon, wCells, cell) {
+  if (hasIcon && wCells < 2 && (d.type !== 'ammo' || cell < 34)) return '';
   const name = (hasIcon && wCells < 2 && d.cell) || d.short || d.name || '?';
   return hasIcon && d.type === 'ammo' ? name.replace(/^\d+/, '') : name;
 }
@@ -148,7 +150,7 @@ function paintItem(el, it, s, wCells, extra) {
     if (src) { el._img.src = src; el._img.hidden = false; } else { el._img.removeAttribute('src'); el._img.hidden = true; }
     el._hasIcon = !!src;
   }
-  const lab = cellLabel(d, el._hasIcon, wCells);
+  const lab = cellLabel(d, el._hasIcon, wCells, s.cell);
   if (el._lt !== lab) { el._lt = lab; el._lab.textContent = lab; }
   const b = itemBadge(it);
   if (el._bt !== b) { el._bt = b; el._b.textContent = b; }
@@ -903,7 +905,7 @@ class Session {
       const lab = h('span', 'is-l', SLOT_SHORT[k] || SLOT_NAMES[k] || k);
       el.append(sil, lab);
       slotBox.appendChild(el);
-      this.slots[k] = { el, sil, it: null, itEl: null, silKey: null };
+      this.slots[k] = { el, sil, lab, it: null, itEl: null, silKey: null };
     }
     this.slotBox = slotBox;
     this.carried = {
@@ -1081,8 +1083,10 @@ class Session {
   applyLayout() {
     const root = this.root;
     if (!root) return false;
-    const W = root.clientWidth || window.innerWidth || 800;
-    const H = root.clientHeight || window.innerHeight || 400;
+    // clientWidth counts the padding, and in a raid that padding is the notch
+    const pad = getComputedStyle(root), px = (v) => parseFloat(v) || 0;
+    const W = (root.clientWidth || window.innerWidth || 800) - px(pad.paddingLeft) - px(pad.paddingRight);
+    const H = (root.clientHeight || window.innerHeight || 400) - px(pad.paddingTop) - px(pad.paddingBottom);
     const inv = this.inv;
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
@@ -1099,19 +1103,19 @@ class Session {
         layout = 'port';
         cell = Math.floor((W - 32) / Math.max(carriedCols, lootCols));
       }
-      cell = Math.max(32, Math.min(maxCell, cell));
+      cell = Math.max(layout === 'land' ? 26 : 32, Math.min(maxCell, cell));
     } else {
       if (W >= 1020 && W >= H) {
         layout = 'wide';
         cell = Math.floor((W - 110) / (3.1 + carriedCols + 10));
-      } else if (W >= 520 && W >= H * 1.05) {   // landscape phones (the SE's hub pane is ~590 px wide)
+      } else if (W >= 480 && W >= H * 1.05) {   // landscape phones (the SE's hub pane is ~590 px wide)
         layout = 'land';
         cell = Math.floor((W - 84) / (carriedCols + 10));
       } else {
         layout = 'port';
         cell = Math.floor((W - 30) / 10);
       }
-      cell = Math.max(28, Math.min(maxCell, cell));
+      cell = Math.max(layout === 'land' ? 25 : 28, Math.min(maxCell, cell));
     }
     const changed = layout !== this.layout || cell !== this.cell;
     if (layout !== this.layout) {
@@ -1122,11 +1126,14 @@ class Session {
     if (cell !== this.cell || changed) {
       this.cell = cell;
       this.iconCell = iconCellFor(cell);
-      const tile = Math.max(this.mode === 'hub' ? 52 : 0, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
+      const tile = Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
       root.style.setProperty('--cell', cell + 'px');
       root.style.setProperty('--tile', tile + 'px');
       root.style.setProperty('--ccols', String(carriedCols));
       for (const v of this.views) v.invalidate();
+      const small = this.mode === 'raid' && layout === 'land' && cell < 43;
+      for (const k of SLOTS) this.slots[k].lab.textContent = (small && SLOT_TINY[k]) || SLOT_SHORT[k] || SLOT_NAMES[k] || k;
+      this.carried.pouch.lab.textContent = small ? 'ポーチ' : SLOT_NAMES.pouch;
     }
     this.scrollers = this.computeScrollers();
     return changed;
@@ -1479,14 +1486,16 @@ class Session {
     if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); }
     else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
     const tt = h('div', 'icard-tt');
-    tt.appendChild(h('h3', 'icard-n', d.name || '不明なアイテム'));
+    const title = h('h3', 'icard-n');
+    title.innerHTML = nm(d.name || '不明なアイテム');
+    tt.appendChild(title);
     const sub = h('div', 'icard-t');
     sub.appendChild(h('span', 'icard-rar', RARITY_NAMES[rarOf(d)] || ''));
     sub.appendChild(document.createTextNode(TYPE_NAMES[d.type] || d.type || ''));
     tt.appendChild(sub);
     top.append(ic, tt);
     card.append(x, top);
-    if (d.desc) card.appendChild(h('p', 'icard-d', d.desc));
+    if (d.desc) { const p = h('p', 'icard-d'); p.innerHTML = tx(d.desc); card.appendChild(p); }
     const dl = h('dl', 'icard-st');
     const row = (k, v, cls) => { const r = h('div', cls || ''); r.append(h('dt', '', k), h('dd', '', v)); dl.appendChild(r); return r; };
     this.statRows(it, d, row);
@@ -1933,7 +1942,7 @@ function paintGhost() {
   ghost.style.height = d.H + 'px';
   const src = iconSrc(dd, d.rot, s.iconCell);
   if (src) { ghost._img.src = src; ghost._img.hidden = false; } else { ghost._img.removeAttribute('src'); ghost._img.hidden = true; }
-  ghost._lab.textContent = cellLabel(dd, !!src, w);
+  ghost._lab.textContent = cellLabel(dd, !!src, w, s.cell);
   ghost._b.textContent = itemBadge(d.it);
   ghost.className = 'inv-ghost ii r' + rarOf(dd) + (src ? '' : ' noic') + ' on';
   if (d.type === 'mouse') {

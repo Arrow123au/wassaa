@@ -198,7 +198,7 @@
   overflow: hidden;
   transition: border-color .12s, background-color .12s;
 }
-.is-primary, .is-secondary { grid-column: span 2; height: calc(var(--tile) * 0.8); }
+.is-primary, .is-secondary { grid-column: span 2; height: max(44px, calc(var(--tile) * 0.8)); }
 .is-l {
   position: absolute;
   left: 7px;
@@ -651,9 +651,12 @@
   height: 2px;
   background: linear-gradient(90deg, var(--good) 0, var(--good) calc(var(--p) * 100%), transparent calc(var(--p) * 100%));
 }
+/* the buttons stay in sight while the text above them scrolls */
+.icard-act, .icard-split { position: sticky; bottom: -12px; z-index: 1; margin-bottom: -12px; padding: 8px 0 12px; background: #17221f; }
 .icard-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .icard-act[hidden], .icard-split[hidden] { display: none; }
 .icard-act .btn { flex: 1 1 calc(50% - 4px); min-height: 44px; padding: 0 10px; font-size: 14px; }
+@media (orientation: landscape) { .icard.sheet .icard-act .btn { flex-basis: 96px; } }   /* 568×320: one row leaves room for the text */
 .icard-split { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .icard-range { flex: 1 1 150px; height: 44px; margin: 0; accent-color: var(--bone); touch-action: pan-x; }
 .icard-sn { min-width: 40px; font: 700 24px/1 var(--f-num); text-align: center; }

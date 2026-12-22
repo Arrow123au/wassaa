@@ -9,7 +9,8 @@ import {
   MODULES, MODULE_IDS, RECIPES, HIDEOUT_MAX, moduleLevel, levelData, upgradeCheck, upgrade, craftCheck, craft,
   unlockedRecipes, collect, collectAll, trayCap, readyUpgrades, shortText,
 } from '../game/hideout.js';
-import { svg, itemImg, setHTML, safe } from './hubparts.js';
+import { svg, itemImg, itemName, setHTML, safe } from './hubparts.js';
+import { tx } from './dialog.js';
 
 /** Tab badge count: items waiting in the tray + modules that can be built or upgraded right now. */
 export function hideoutBadge(p) {
@@ -36,7 +37,7 @@ function costHTML(p, need, rows) {
       continue;
     }
     const d = def(r.id);
-    h += '<li class="ho-ci r' + (d.rarity || 1) + (r.ok ? '' : ' short') + '"><span class="ho-ci-ic">' + itemImg(d) + '</span><span class="ho-ci-n">' + esc(d.name) + '</span>' +
+    h += '<li class="ho-ci r' + (d.rarity || 1) + (r.ok ? '' : ' short') + '"><span class="ho-ci-ic">' + itemImg(d) + '</span><span class="ho-ci-n">' + itemName(d) + '</span>' +
       '<b class="num">' + Math.min(r.have, 999) + '<small>/' + r.need + '</small></b></li>';
   }
   return h + '</ul>';
@@ -99,9 +100,9 @@ function moduleCard(p, id) {
   let h = '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + '" data-mod="' + id + '">' +
     '<header class="ho-h"><span class="ho-ic">' + svg(m.icon) + '</span><div class="ho-t"><h3 class="ho-name">' + esc(m.name) + '</h3>' +
     '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span></div>' + pipsHTML(lv) + '</header>' +
-    '<p class="ho-desc">' + esc(m.desc) + '</p>' +
-    '<dl class="ho-eff"><div class="ho-er"><dt>現在</dt><dd>' + esc(cur ? cur.effect : '未建設') + '</dd></div>' +
-    (next ? '<div class="ho-er nx"><dt>Lv ' + (lv + 1) + '</dt><dd>' + esc(next.effect) + '</dd></div>' : '') + '</dl>';
+    '<p class="ho-desc">' + tx(m.desc) + '</p>' +
+    '<dl class="ho-eff"><div class="ho-er"><dt>現在</dt><dd>' + tx(cur ? cur.effect : '未建設') + '</dd></div>' +
+    (next ? '<div class="ho-er nx"><dt>Lv ' + (lv + 1) + '</dt><dd>' + tx(next.effect) + '</dd></div>' : '') + '</dl>';
   if (next) {
     const why = chk.ok ? '' : chk.code === 'level' ? chk.msg : '材料か費用が不足';
     h += costHTML(p, next.minLevel, chk.rows || []) +

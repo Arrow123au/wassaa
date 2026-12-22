@@ -43,7 +43,7 @@
   display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 2px 8px 2px 3px; border-radius: 6px;
   background: rgba(159, 179, 171, 0.07); box-shadow: inset 0 -2px 0 var(--rc, transparent);
 }
-.ho-ci-ic { flex: none; display: grid; place-items: center; width: 34px; height: 28px; color: var(--mist); }
+.ho-ci-ic { flex: none; display: grid; grid-template-rows: 100%; place-items: center; width: 34px; height: 28px; color: var(--mist); }
 #scr-hub .ho-ci-ic .ic { width: 20px; height: 20px; }
 .ho-ci-n { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; color: var(--bone-2); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 .ho-ci-n em { color: #ff9b8c; font-size: 11.5px; font-style: normal; }

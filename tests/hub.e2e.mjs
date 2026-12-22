@@ -56,6 +56,34 @@ async function inPage() {
       const hit = document.elementFromPoint(cx, cy);
       return !!hit && (el.contains(hit) || hit.contains(el));
     },
+    /** Lines that end in the wrong place: a single character left on the last one, a katakana word or a number cut in two. */
+    breaks(box) {
+      const out = [], range = document.createRange(), blocks = new Map(), w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        const n = w.currentNode;
+        if (!n.data.trim() || !vis(n.parentElement)) continue;
+        let block = n.parentElement;   // a badge or an arrow is a block of its own
+        while (block !== box && getComputedStyle(block).display === 'inline') block = block.parentElement;
+        if (!blocks.has(block)) blocks.set(block, []);
+        for (let i = 0, rows = blocks.get(block); i < n.length; i++) {
+          range.setStart(n, i); range.setEnd(n, i + 1);
+          const q = range.getClientRects()[0];
+          if (!q || q.width < 0.5) continue;
+          const y = (q.top + q.bottom) / 2, row = rows.at(-1);
+          if (row && Math.abs(row.y - y) < q.height * 0.6 && q.left >= row.x - 1) { row.t += n.data[i]; row.x = q.left; } else rows.push({ y, x: q.left, t: n.data[i] });
+        }
+      }
+      for (const rows of blocks.values()) {
+        const l = rows.map((r) => r.t.trim()).filter(Boolean);
+        if (l.length < 2) continue;
+        if ([...l.at(-1)].length < 2) out.push('single character on the last line of "' + l.join('/') + '"');
+        l.slice(1).forEach((b, i) => {
+          const word = (/[ァ-ヶー]+$/.exec(l[i])?.[0] ?? '') + '/' + (/^[ァ-ヶー]+/.exec(b)?.[0] ?? '');
+          if ((!/^\/|\/$/.test(word) && word.length <= 11) || (/\d$/.test(l[i]) && /^[\d,.]/.test(b))) out.push('cut in two: "' + l[i].slice(-10) + '/' + b.slice(0, 10) + '"');
+        });
+      }
+      return out;
+    },
     /** What breaks the shared rules on the visible part of a screen. */
     rules(sel) {
       const box = document.querySelector(sel), out = [], lines = [], range = document.createRange();
@@ -91,22 +119,8 @@ async function inPage() {
         if (!vis(el)) continue;
         const r = el.getBoundingClientRect();
         if (r.width < 43.5 || r.height < 43.5) out.push('target ' + r.width.toFixed(0) + 'x' + r.height.toFixed(0) + ' ' + name(el));
-        // no single character alone on the last line of a button (a badge or an arrow is a block of its own)
-        const blocks = new Map(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        while (w.nextNode()) {
-          let block = w.currentNode.parentElement;
-          while (getComputedStyle(block).display === 'inline') block = block.parentElement;
-          if (!blocks.has(block)) blocks.set(block, []);
-          for (let i = 0, rows = blocks.get(block); i < w.currentNode.length; i++) {
-            range.setStart(w.currentNode, i); range.setEnd(w.currentNode, i + 1);
-            const q = range.getClientRects()[0];
-            if (!q || q.width < 1 || !w.currentNode.data[i].trim()) continue;
-            const y = (q.top + q.bottom) / 2, row = rows.find((o) => Math.abs(o.y - y) < q.height / 2);
-            if (row) row.n++; else rows.push({ y, n: 1 });
-          }
-        }
-        for (const [block, rows] of blocks) if (rows.length > 1 && rows.at(-1).n < 2) out.push('single character on the last line of "' + block.textContent.trim() + '"');
       }
+      out.push(...this.breaks(box));
       for (const el of box.querySelectorAll('*')) {
         const s = getComputedStyle(el);
         if (!(el instanceof HTMLElement) || !vis(el)) continue;
@@ -290,6 +304,27 @@ async function run(width, height, notch) {
   check(D + '取引: a double tap sells one item', sold.join() === '3,2', sold);
   await clean();
 
+  // ------------------------------------------------------------------ 倉庫
+  await look(() => {
+    const T = window.__T, p = T.fresh(6), gun = T.M.newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } });
+    p.stash.items = [];
+    T.M.autoPlace(p.stash, gun);
+    for (const id of ['bp_day', 'v_relay', 'v_battery', 'v_tools']) T.put(id);
+    T.M.giveItems(p.stash, 'a12_buck', 24);
+    window.__fog.App.show('hub', 'stash');
+  });
+  await settle();
+  const room = await look(() => { const v = document.querySelector('.ist-scroll').getBoundingClientRect(), g = document.querySelector('.ist-scroll .ig').getBoundingClientRect(); return [(Math.min(v.bottom, innerHeight) - g.top) / (g.width / 10), g.right <= v.right + 1]; });
+  check(D + '倉庫: at least five rows of the stash in sight', room[0] >= 5 && room[1], room);
+  for (const [n, count] of [['ケストレル AR', 4], ['デイパック', 3], ['12ga バックショット', 3]]) {
+    await press('.ist-scroll .ii[aria-label="' + n + '"]');
+    await page.waitForSelector('.icard');   // it waits for the second half of a double tap
+    await settle();
+    const card = await look(() => { const c = document.querySelector('.icard'), b = [...c.querySelectorAll('.icard-act button')].filter((e) => e.checkVisibility()); return { buttons: b.length, hidden: b.filter((e) => !window.__T.shown(e)).map((e) => e.textContent), breaks: window.__T.breaks(c) }; });
+    check(D + '倉庫: card of ' + n + ': every button on screen, no broken line', card.buttons === count && !card.hidden.length && !card.breaks.length, card);
+    await press('.icard [data-a="c-close"]');
+  }
+
   // ------------------------------------------------------------------ what a raid brought home
   const back = (ids) => look((l) => {
     const T = window.__T, p = T.fresh(4);
@@ -360,6 +395,31 @@ async function run(width, height, notch) {
   await press('[data-act="hand"][data-id="lost_data"]');
   check(D + '依頼: handing in finishes the job', await look(() => window.__fog.G.profile.tasks.lost_data.state === 'done' && !!document.querySelector('[data-act="claim"][data-id="lost_data"]')));
   await clean();
+  // the reward that opens a map also opens many jobs: the news of the map must not be pushed out
+  const news = await look(() => {
+    const T = window.__T, p = T.fresh(2, 30000), set = (id, state) => { p.tasks[id] = { state, progress: 9 }; };
+    p.xp = T.M.XP.levels[2] - 10;
+    set('first_run', 'claimed'); set('port_call', 'claimed'); set('stray_cull', 'claimed'); set('lost_data', 'done');
+    window.__fog.App.show('hub', 'tasks');
+    document.querySelector('[data-act="claim"][data-id="lost_data"]').click();
+    return [p.level, ...[...document.querySelectorAll('.toast')].map((e) => e.textContent)];
+  });
+  check(D + '依頼: a reward that opens a map says so, the new jobs share one line', news[0] === 3 && news.some((t) => /^レベル 3 に上がった。.*潮見製油所/.test(t)) && news.filter((t) => /^新しい依頼/.test(t)).length <= 1, news);
+  await clean();
+  const again = await look(async () => {
+    const F = window.__fog, real = F.App.startRaid;
+    let answer;
+    F.App.startRaid = () => new Promise((r) => { answer = r; });
+    window.__T.fresh(1); F.App.show('hub', 'deploy');
+    document.querySelector('.dp-go').click();
+    await new Promise((r) => setTimeout(r, 30));
+    F.App.show('hub', 'stash'); F.App.show('hub', 'deploy');   // the pane is drawn anew while the question is open
+    answer(false);
+    await new Promise((r) => setTimeout(r, 30));
+    F.App.startRaid = real;
+    return !document.querySelector('.dp-go').disabled;
+  });
+  check(D + '出撃: the button works again after やめる', again);
   await look(() => { const T = window.__T, p = T.fresh(9); for (const t of T.M.ALL_TASKS) p.tasks[t.id] = { state: 'claimed', progress: t.goal.n }; window.__fog.App.show('hub', 'tasks'); });
   check(D + '依頼: all done is one folded group and a word of thanks', await look(() => document.querySelectorAll('.tk-fold').length === 1 && !document.querySelector('.tk-fold').open && /片付いた/.test(document.querySelector('.tk-none')?.textContent)));
 
@@ -386,8 +446,22 @@ async function run(width, height, notch) {
   const tune = await look(() => { const b = [...document.querySelectorAll('[data-k="tune"]')], r = b.map((e) => e.getBoundingClientRect()), row = b[0].closest('.st-row').getBoundingClientRect(); return { n: b.length, line: new Set(r.map((q) => Math.round(q.top))).size, inside: r.every((q) => q.left >= row.left && q.right <= row.right), on: b.map((e) => e.getAttribute('aria-checked')).join(), set: window.__fog.G.profile.settings.tune === b[1].dataset.v }; });
   check(D + '設定: both tunes in one row, the second can be chosen', tune.n === 2 && tune.line === 1 && tune.inside && tune.on === 'false,true' && tune.set, tune);
 
+  if (!phone) {
+    // a held key must not answer the question it has just opened
+    const credits = await look(() => window.__fog.G.profile.credits);
+    await page.locator('[data-st="reset"]').focus();
+    await page.keyboard.down('Enter');
+    for (let i = 0; i < 4; i++) { await page.waitForTimeout(40); await page.keyboard.down('Enter'); }
+    await page.keyboard.up('Enter');
+    const asked = await look(() => [document.querySelectorAll('.dlg').length, document.activeElement.textContent, window.__fog.G.profile.credits]);
+    await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+    const inside = await look(() => !!document.activeElement.closest('.dlg'));
+    await page.keyboard.press('Escape');
+    check(D + 'dialogs: a held Enter does not reset the save, Tab stays inside, Escape cancels', asked.join() === '1,やめる,' + credits && inside && await look((c) => !document.querySelector('.dlg') && window.__fog.G.profile.credits === c, credits), { asked, inside });
+  }
+
   // ------------------------------------------------------------------ リザルト
-  const LOOT = ['v_watch', 'v_battery', 'medkit', 'j_valve', 'v_catalyst', 'v_flarebox', 'v_manifest', 'ar_kestrel', 'v_axe', 'v_chart'].map((id) => ({ id, n: 2 }));
+  const LOOT = ['v_watch', 'v_drive', 'vest_plate', 'adrenaline', 'v_lighter', 'v_flarebox', 'v_manifest', 'br_vulture', 'v_axe', 'v_chart'].map((id) => ({ id, n: 2 }));
   const RESULTS = [
     ['リザルト 脱出', (loot) => { const T = window.__T, p = T.fresh(5); p.hideout.net = 2; p.flags.recordings = ['dock'];
       return T.result({ found: loot }, { levelUps: 3, tasksDone: ['flood_gate', 'barge_out', 'keel_breaker', 'yard_call'], caught: [{ id: 'j_bolts' }, { id: 'v_battery' }], recording: T.M.RECORDINGS.find((r) => r.id === 'dock') }); }, /「数に入れるな」/],
@@ -402,6 +476,23 @@ async function run(width, height, notch) {
     await rules(what, '#scr-result');
   }
   if (land) check(D + 'リザルト: the six numbers fill two rows', await look(() => new Set([...document.querySelectorAll('.rs-t')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 2));
+
+  // ------------------------------------------------------------------ 所持品 in a raid: the widest grid is a corpse's
+  await look(async () => {
+    const T = window.__T, F = window.__fog, p = T.fresh(6), l = p.loadout;
+    Object.assign(l, { primary: T.M.newItem('br_vulture', { ld: { a: 'a762_fmj', n: 20 } }), secondary: T.M.newItem('pistol_hound'), rig: T.M.newItem('rig_assault'), backpack: T.M.newItem('bp_raid'), armor: T.M.newItem('vest_heavy'), helmet: T.M.newItem('helm_heavy') });
+    await F.App.startRaid({ skipChecks: true });
+    const r = F.G.raid, grid = T.M.makeGrid(8, 10, 'loot');
+    for (let i = 0; i < 6; i++) for (const id of ['ar_kestrel', 'vest_soft', 'medkit', 'v_watch']) T.put(id, grid);
+    r.openLoot({ type: 'corpse', obj: { loot: grid, x: r.player.x, y: r.player.y, id: 'x' }, grid, name: 'ウォーデンの遺体' });
+  });
+  await settle();
+  if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-遺体.png') });
+  const loot = await look(() => {
+    const pane = document.querySelector('.il-scroll'), v = pane.getBoundingClientRect(), g = pane.querySelector('.ig').getBoundingClientRect();
+    return { grid: Math.round(g.right), pane: Math.round(v.right), cut: [...document.querySelectorAll('.inv-raid .is-l, .inv-raid .igw-l')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1)).map((e) => e.textContent) };
+  });
+  check(D + '遺体: all eight columns in sight, no label cut', loot.grid <= loot.pane && !loot.cut.length, loot);
   check(D + 'no page errors', !errors.length, errors.slice(0, 3));
 }
 

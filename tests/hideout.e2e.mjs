@@ -144,6 +144,17 @@ try {
     // ---- 漂着網, 医務室, 金庫 ×3
     check(D + ' 漂着網 built', (await build(page, 'net')) === 1);
     check(D + ' 医務室 built', (await build(page, 'med')) === 1);
+    // 漂着網 Lv 2 → 3 asks for the tallest goods (大容量バッテリー, 携帯無線機)
+    const tall = await page.evaluate(async () => {
+      const { G, App } = window.__fog, lv = G.profile.hideout.net;
+      G.profile.hideout.net = 2; App.show('hub', 'hideout');
+      const imgs = [...document.querySelectorAll('.ho-card[data-mod="net"] .ho-ci-ic > *')];
+      await Promise.all(imgs.map((e) => e.decode?.().catch(() => {})));
+      const out = imgs.filter((e) => { const r = e.getBoundingClientRect(), q = e.closest('.ho-ci').getBoundingClientRect(); return r.top < q.top - 1 || r.bottom > q.bottom + 1; }).length;
+      G.profile.hideout.net = lv; App.show('hub', 'hideout');
+      return [imgs.length, out];
+    });
+    check(D + ' 漂着網: the pictures of the materials stay in their rows', tall[0] >= 2 && !tall[1], JSON.stringify(tall));
     let safeLv = 0;
     for (let i = 0; i < 3; i++) safeLv = await build(page, 'safe');
     const pouch = await prof(page, '(p) => [p.loadout.pouch.w, p.loadout.pouch.h, p.hideout.safe].join()');

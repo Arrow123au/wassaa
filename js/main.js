@@ -205,7 +205,7 @@ async function abandonRaid() {
   if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
   const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
     : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。';
-  const ok = await confirmDialog('レイドを放棄しますか？\n' + lost, '放棄する', '続ける');
+  const ok = await confirmDialog('レイドを放棄しますか？\n' + lost, '放棄する', '続ける', true);
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
   closePause(true);
@@ -265,7 +265,7 @@ function openPause() {
     { label: '設定', value: 'settings' },
     { label: 'レイドを放棄', value: 'abandon' },
     { label: '再開', value: 'resume', primary: true },
-  ]).then(async (v) => {
+  ], 'resume').then(async (v) => {
     if (!G.raid || G.raid !== raid) return;
     if (v === 'settings') { await Promise.resolve(safe(() => Screens.openSettings(), 'settings')); applySettings(); openPause(); return; }
     if (v === 'abandon') { abandonRaid(); return; }
@@ -458,7 +458,7 @@ function wireApp() {
     haptic: (pattern) => safe(() => Input.haptic(pattern), 'haptic'),
     resume: () => closePause(),
     resetSave: async () => {
-      const ok = await confirmDialog('セーブデータを初期化しますか？\n所持品・クレジット・進行状況がすべて消え、最初からになります。', '初期化する', 'やめる');
+      const ok = await confirmDialog('セーブデータを初期化しますか？\n所持品・クレジット・進行状況がすべて消え、最初からになります。', '初期化する', 'やめる', true);
       if (!ok) return false;
       const old = G.profile;
       resetLocal();

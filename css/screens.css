@@ -630,11 +630,14 @@
   .tr-hot-it { align-content: space-between; padding: 5px 7px; font-size: 12.5px; }
 }
 @media (orientation: portrait) and (max-width: 380px) {
-  .tr-hot-it { column-gap: 2px; padding: 4px 5px; }
+  .tr-hot-it { column-gap: 2px; padding: 4px 5px; font-size: 12px; }
   .tr-hot-it i::after { display: none; }
   .dp-kit .opt { display: none; }
 }
-@media (orientation: portrait) and (max-width: 345px) { .tr-hot-p .opt { display: none; } }
+@media (orientation: portrait) and (max-width: 345px) {
+  .tr-hot-p .opt { display: none; }
+  .tr-hot-it { padding: 4px 3px; font-size: 11.5px; }
+}
 @media (orientation: portrait) and (max-height: 700px) {
   #scr-hub .tr-broker { gap: 6px; padding: 8px; }
   .tr-emb { width: 40px; height: 40px; }
@@ -875,11 +878,11 @@
 .rs-tasks small { color: var(--mist); font-size: 12px; }
 .rs-loot { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(18, 27, 25, 0.88); animation: sc-rise .5s var(--ease) .18s both; }
 .rs-loot .card-h .num { color: var(--mist); font-size: 15px; white-space: nowrap; }
-.rs-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 146px), 1fr)); gap: 6px; }
-.rs-it { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 42px; padding: 4px 8px 4px 4px; border-radius: 8px; background: rgba(8, 13, 12, 0.45); box-shadow: inset 2px 0 0 var(--rc); }
-.rs-it-ic { flex: none; width: 44px; height: 34px; }
+.rs-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); gap: 6px; }
+.rs-it { position: relative; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 42px; padding: 4px 4px 4px 5px; border-radius: 8px; background: rgba(8, 13, 12, 0.45); box-shadow: inset 2px 0 0 var(--rc); }
+.rs-it-ic { flex: none; width: 38px; height: 34px; }
 .rs-it-n { flex: 1 1 auto; min-width: 0; color: var(--bone); font-size: 12px; line-height: 1.3; }
-.rs-it b { color: var(--mist); font-size: 14px; font-weight: 700; }
+.rs-it b { position: absolute; left: 5px; bottom: 2px; width: 38px; text-align: right; color: var(--bone); font-size: 14px; line-height: 1; font-weight: 700; text-shadow: 0 0 3px #0b1110, 0 0 3px #0b1110, 0 1px 2px #0b1110; }
 .rs-more { margin: 0; color: var(--mist); font-size: 12px; }
 .rs-lost-tx { margin: 0; color: var(--mist); font-size: 13px; line-height: 1.6; }
 .rs-lost-found { margin: 0; color: var(--red); font-size: 13px; font-weight: 700; }
@@ -943,7 +946,7 @@
   .rs-body { padding-left: calc(var(--safe-l) + 16px); padding-right: calc(var(--safe-r) + 16px); }
   .rs-foot { padding-left: calc(var(--safe-l) + 16px); padding-right: calc(var(--safe-r) + 16px); }
   .rs-home { flex: 1 1 auto; min-width: 0; }
-  .rs-items { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .rs-it-n { font-size: 11.5px; }
 }
 @media (orientation: portrait) and (max-width: 340px) {
   .rs-t { padding: 8px 7px; }

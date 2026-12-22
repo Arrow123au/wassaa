@@ -10,6 +10,8 @@ const brk = (h) => h.replace(/([。！？]　?)(…+[\u3400-\u9fffァ-\u30f6ー]
 /** A label: a line ends only after punctuation, a dot or a | mark; "Lv 3 以上", "1,200 CR", "ケストレル AR" and 「隠れ家」で stay in one piece. */
 export const ph = (s) => '<span class="ph">' + brk(esc(s).replace(/[^\s·;|。、・「」]{1,6} \d[\d,.×]*(?: 以上)?|\d[\d,]* CR|[ァ-\u30f6ー]{2,10} [A-Z][A-Z\d]*|「[^」]*」[\u3041-ん]/g, nb))
   .replace(/ ·/g, '\u00a0·').replace(/\|/g, '<wbr>') + '</span>';
+/** An item's name: a label that may also break where kanji or hiragana meets katakana. */
+export const nm = (s) => ph(String(s).replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])/g, '$1|'));
 /** Running text: wraps freely, but not inside a katakana word, 二つ, its last word (or its last four characters) or "1,200 CR". */
 export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);
@@ -26,8 +28,8 @@ export function initDialogs() {
   modalRoot = document.getElementById('modal');
 }
 
-/** Show a short toast. kind: info | good | warn | bad */
-export function toast(msg, kind = 'info', ms = 2600) {
+/** Show a short toast; a long one stays long enough to be read (as HUD.toast does). kind: info | good | warn | bad */
+export function toast(msg, kind = 'info', ms = Math.min(6000, Math.max(2600, 1200 + String(msg).length * 85))) {
   if (!toastRoot) return;
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
@@ -37,36 +39,38 @@ export function toast(msg, kind = 'info', ms = 2600) {
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
 }
 
-/**
- * Modal confirm. Resolves true when confirmed.
- * @param {string} msg plain text
- * @param {string} [ok] confirm label
- * @param {string} [cancel] cancel label
- */
-export function confirmDialog(msg, ok = 'OK', cancel = 'やめる') {
+/** The dialog itself: resolves with the value of the button pressed. Escape gives `out`; without one a button has to be chosen. */
+function ask(body, buttons, out, first) {
   return new Promise((resolve) => {
-    if (!modalRoot) { resolve(false); return; }
-    modalRoot.innerHTML = '<div class="dlg" role="dialog" aria-modal="true"><p class="dlg-msg">' + String(msg).split('\n').map(tx).join('\n') + '</p><div class="dlg-row">' +
-      '<button class="btn ghost" data-r="0">' + esc(cancel) + '</button><button class="btn primary" data-r="1">' + esc(ok) + '</button></div></div>';
+    if (!modalRoot) { resolve(out ?? null); return; }
+    modalRoot.innerHTML = '<div class="dlg" role="dialog" aria-modal="true">' + body + '<div class="dlg-row">' +
+      buttons.map((b, i) => '<button class="btn ' + (b.primary ? 'primary' : 'ghost') + '" data-r="' + i + '">' + esc(b.label) + '</button>').join('') + '</div></div>';
     modalRoot.classList.add('on');
-    const done = (r) => { modalRoot.classList.remove('on'); modalRoot.innerHTML = ''; resolve(r); };
-    modalRoot.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => done(b.dataset.r === '1')));
-    const first = modalRoot.querySelector('.primary');
-    if (first) first.focus();
+    const dlg = modalRoot.firstChild, all = [...dlg.querySelectorAll('.dlg-row button')];
+    const done = (v) => { removeEventListener('keydown', keys, true); modalRoot.classList.remove('on'); modalRoot.innerHTML = ''; resolve(v); };
+    const keys = (e) => {
+      if (!dlg.isConnected) { removeEventListener('keydown', keys, true); return; }   // another dialog took its place
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (out !== undefined) done(out); }
+      else if (e.key === 'Tab') { e.preventDefault(); all[(all.indexOf(document.activeElement) + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus(); }
+      else if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();   // the key that opened the dialog, still held down
+    };
+    addEventListener('keydown', keys, true);
+    all.forEach((b, i) => b.addEventListener('click', () => done(buttons[i].value)));
+    if (first) all[first === 'cancel' ? 0 : all.length - 1].focus();
   });
 }
 
+/**
+ * Modal confirm. Resolves true when confirmed; Escape cancels.
+ * @param {string} msg plain text
+ * @param {string} [ok] confirm label
+ * @param {string} [cancel] cancel label
+ * @param {boolean} [grave] nothing brings it back: the focus starts on cancel
+ */
+export const confirmDialog = (msg, ok = 'OK', cancel = 'やめる', grave = false) =>
+  ask('<p class="dlg-msg">' + String(msg).split('\n').map(tx).join('\n') + '</p>', [{ label: cancel, value: false }, { label: ok, value: true, primary: true }], false, grave ? 'cancel' : 'ok');
+
 /** Modal with arbitrary (trusted, escaped by caller) HTML and buttons [{label, value, primary}]. */
-export function modal(html, buttons = [{ label: '閉じる', value: true, primary: true }]) {
-  return new Promise((resolve) => {
-    if (!modalRoot) { resolve(null); return; }
-    modalRoot.innerHTML = '<div class="dlg" role="dialog" aria-modal="true"><div class="dlg-body">' + html + '</div><div class="dlg-row">' +
-      buttons.map((b, i) => '<button class="btn ' + (b.primary ? 'primary' : 'ghost') + '" data-i="' + i + '">' + esc(b.label) + '</button>').join('') + '</div></div>';
-    modalRoot.classList.add('on');
-    modalRoot.querySelectorAll('.dlg-row button').forEach((b) => b.addEventListener('click', () => {
-      modalRoot.classList.remove('on'); modalRoot.innerHTML = ''; resolve(buttons[Number(b.dataset.i)].value);
-    }));
-  });
-}
+export const modal = (html, buttons = [{ label: '閉じる', value: true, primary: true }], out) => ask('<div class="dlg-body">' + html + '</div>', buttons, out);
 
 export const modalOpen = () => !!(modalRoot && modalRoot.classList.contains('on'));

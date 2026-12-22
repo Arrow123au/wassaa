@@ -19,7 +19,7 @@ import * as ItemData from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
 import { signalBanner, signalJournal } from './signals.js';
-import { ph, tx } from './dialog.js';
+import { ph, tx, nm } from './dialog.js';
 
 // icons.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
 let Icons = null;
@@ -45,7 +45,7 @@ function isIOS() {
 }
 
 /** Item name that wraps only where kanji or hiragana meet a katakana word (大容量|バッテリー). */
-export const itemName = (d) => ph(d.name.replace(/([\u3400-\u9fff\u3041-ん])(?=[ァ-\u30f6])/g, '$1|'));
+export const itemName = (d) => nm(d.name);
 export const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 /** scrollIntoView that jumps instead of gliding when the player asked for less motion. */
 export function reveal(el, block = 'nearest') {
@@ -435,7 +435,8 @@ const Deploy = {
       App.sfx('ui_click');
       Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => {
         deploying = false;
-        if (!ok && btn.isConnected) btn.disabled = false;
+        const go = ok ? null : document.querySelector('.dp-go');   // the pane may have been redrawn meanwhile
+        if (go) go.disabled = false;
       });
     }
   },
@@ -814,12 +815,14 @@ const Tasks = {
           const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
           App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
         }
+        const news = [];
         for (const u of r.unlocked || []) {
           const nt = safe(() => taskDef(u));
           if (!nt) continue;
           if (p.tasks[u] && p.tasks[u].state === 'done') App.toast('依頼「' + nt.name + '」はもう達成している。報酬を受け取れる', 'good');
-          else App.toast('新しい依頼「' + nt.name + '」', 'info');
+          else news.push('「' + nt.name + '」');
         }
+        if (news.length) App.toast('新しい依頼' + (news.length > 2 ? ' ' + news.length + '件：' + news.slice(0, 2).join('') + 'ほか' : news.join('')), 'info');
       } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
       ctx.header(); ctx.rerender();
     }
@@ -897,7 +900,7 @@ function settingDefs(opts) {
     { k: 'haptics', type: 'toggle', label: '振動', note: '対応している端末のみ' },
     { k: 'aimAssist', type: 'toggle', label: 'エイムアシスト', note: '見えている敵へ|照準を少しだけ寄せる' },
     { k: 'leftHanded', type: 'toggle', label: '左利き操作', note: 'スティックとボタンを|左右入れ替える' },
-    { k: 'controlScale', type: 'range', label: 'ボタンの大きさ', min: 0.85, max: 1.25, step: 0.05, fmt: pct },
+    { k: 'controlScale', type: 'range', label: 'ボタンの大きさ', note: '横画面では|画面に収まる大きさまで', min: 0.85, max: 1.25, step: 0.05, fmt: pct },
     { k: 'controlOpacity', type: 'range', label: 'ボタンの濃さ', min: 0.3, max: 1, step: 0.05, fmt: pct },
     { sec: '画面' },
     { k: 'quality', type: 'seg', label: '画質', opts: [['low', '低'], ['med', '中'], ['high', '高']], note: 'カクつくときは「低」に' },
