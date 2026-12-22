@@ -541,8 +541,9 @@ export function rollSupplyDrop(rng, level = 5) {
   const o = { tier: 2, fit: [4, 2] }, small = { tier: 2, fit: [2, 1] };
   const picks = ([n, pool]) => Array.from({ length: n }, () => newItem(pickRow(pool, R, small)));
   const id = pickRow(S.guns, R, o), gd = ITEMS[id];
+  const vals = gd.value > 26000 ? [S.vals[0], S.vals[1].filter((r) => r[0] !== 'v_goldbar')] : S.vals;     // never gold beside one of the dearest guns
   const gun = newItem(id, { ld: { a: ammoFor(gd.caliber, S.load), n: gd.mag } });
-  const raw = [newItem('v_flarebox'), gun, ammoStack(ammoFor(gd.caliber, S.spare[0]), gd.mag, R, S.spare[1], S.spare[2]), ...picks(S.meds), ...picks(S.vals)];
+  const raw = [newItem('v_flarebox'), gun, ammoStack(ammoFor(gd.caliber, S.spare[0]), gd.mag, R, S.spare[1], S.spare[2]), ...picks(S.meds), ...picks(vals)];
   const [w, h] = SUPPLY_CRATE.grid;
   return packItems(mergeStacks(raw), w, h).placed.map((e) => e.it);
 }

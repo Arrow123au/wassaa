@@ -1,19 +1,27 @@
 /**
- * FOGLINE procedural sound engine — js/core/audio.js (owner: audio agent, SPEC §8).
+ * FOGLINE sound engine — js/core/audio.js (owner: audio agent, SPEC §8).
  *
- * Web Audio only. Every sound effect is synthesised; only two pieces of music are files (music.js). Design:
- * - Every sound is a synth function `(k, out, t, p)` that builds a small node graph on ANY
+ * Web Audio only. The sound effects are recordings (banks and cue table: samples.js, docs/SOUNDS.md). The synthesis
+ * below stands in while a bank is loading or when it cannot be loaded. Design:
+ * - play(name): recorded cue when its bank is there, else the synth sound of the same meaning. A gunshot is layered: near,
+ *   mid and far recordings cross-fade with the distance, the action and the brass follow, reflections come once per burst.
+ * - Every synth sound is a synth function `(k, out, t, p)` that builds a small node graph on ANY
  *   BaseAudioContext (live AudioContext or OfflineAudioContext) and schedules it at time `t` into
  *   `out`. `k` is a per-context kit (shared noise buffers, curves, rng). Lengths are declared up front.
  * - The live engine pre-renders ("bakes") the frequent sounds into AudioBuffers through
  *   OfflineAudioContext right after init() (2-3 variants each) so in-raid playback costs ~5 nodes per
  *   voice. A sound that is not baked yet is synthesised live with the same code.
  * - Voice: source → [lowpass: distance/occlusion] → gain → [stereo pan] → bus, plus a reverb send.
- *   Buses: sfx (→ muffle lowpass), ui (never muffled), amb, music. All → master → limiter → output.
+ *   Buses: guns (→ compressor) and sfx (→ muffle lowpass), ui (never muffled), amb and music (→ duck: they step back under
+ *   close gunfire). All → master → limiter → soft clipper → output.
  *   A shared ConvolverNode with a procedural harbour slap-back IR provides the outdoor space.
  * - Never throws; everything silently no-ops without Web Audio (e.g. in node tests).
  */
 import { clamp, makeRng } from './util.js';
+import {
+  CORE_BANKS, CUE_NAMES, SHOT_SETS, bankInfo, bankReady, clip, cueFor, cueOf, cueReady, dropBank, familyOf, loadBank, loadBanks, pickVariant, setOf,
+  healSoundOf, itemSoundOf, soundSetOf, standIn,
+} from './samples.js';
 import { TUNES, HUB_TUNES, loadTape, openTape, createPlayer } from './music.js';
 
 const GL = typeof globalThis !== 'undefined' ? globalThis : {};
@@ -23,7 +31,8 @@ const OACtor = () => GL.OfflineAudioContext || GL.webkitOfflineAudioContext || n
 const hasOwn = (o, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(o, key);
 
 /** Max concurrent sfx/ui voices (ambient beds and heartbeat are not counted). */
-export const MAX_VOICES = 24;
+export const MAX_VOICES = 32;
+export { CUE_NAMES, SHOT_SETS, healSoundOf, itemSoundOf, loadBanks, soundSetOf };
 export const WCLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'dmr'];
 export const SURFACES = ['grass', 'asphalt', 'concrete', 'gravel', 'indoor', 'metal', 'water'];
 export const STEP_MODES = ['sneak', 'walk', 'sprint'];
@@ -33,7 +42,7 @@ export const SOUND_NAMES = ['shot', 'dry', 'reload', 'reload_done', 'swap', 'ste
   'drop', 'zip', 'extract_tick', 'extract_done', 'extract_open', 'siren', 'switch', 'door_unlock', 'voice_alert', 'signal', 'signal_lock',
   'supply', 'ui_click', 'ui_buy', 'ui_sell', 'ui_error', 'ui_task', 'levelup', 'kia', 'mia', 'survive'];
 /** Internal sounds (heartbeat beat, ambient one-shots). They can be played by name too. */
-export const EXTRA_SOUNDS = ['heartbeat', 'amb_foghorn', 'amb_gull', 'amb_creak', 'amb_clank', 'amb_bell', 'amb_drip'];
+export const EXTRA_SOUNDS = ['heartbeat', 'ear_ring', 'amb_foghorn', 'amb_gull', 'amb_creak', 'amb_clank', 'amb_bell', 'amb_drip'];
 
 // Map floor legend chars / loose names to step surfaces (SPEC §3.7 legend).
 const SURF_ALIAS = {
@@ -948,6 +957,11 @@ function drip(k, o, t) {
   tone(k, 'sine', f * 0.9, f * 0.5, 0.03, t + 0.21, 0.001, 0.12, 0.02, o);
 }
 
+/** Ears that ring after a blast: high partials that beat against each other and fade for seconds. */
+function earRing(k, o, t) {
+  for (const [f, a] of [[3480, 1], [3493, 0.8], [5230, 0.3], [2215, 0.25]]) tone(k, 'sine', f, f * 0.996, 3.5, t, 0.03, a, 1.15, o, 0.35);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Registry.
 // cat: 'sfx' (world: positional, muffle-able, reverb send) | 'ui' (dry, never muffled) | 'amb'.
@@ -1001,6 +1015,7 @@ const SOUNDS = {
   kia: def(UI, { synth: kia, len: 2.15, lvl: 0.5, peak: 0.5, tau: 1, pj: 0, vj: 0 }),
   mia: def(UI, { synth: mia, len: 2.1, lvl: 0.45, peak: 0.35, tau: 1, pj: 0, vj: 0 }),
   survive: def(UI, { synth: survive, len: 2.15, lvl: 0.38, peak: 0.4, tau: 1, pj: 0, vj: 0 }),
+  ear_ring: def(UI, { synth: earRing, len: 4.2, lvl: 0.05, peak: 0.05, tau: 1.2, pj: 0.02 }),
   heartbeat: def(UI, { synth: heartbeat, len: 0.65, lvl: 0.32, peak: 0.2, tau: 0.15, pj: 0.02 }),
   amb_foghorn: def(SFX, { cat: 'amb', synth: foghorn, len: 4.05, lvl: 0.3, peak: 0.2 }),
   amb_gull: def(SFX, { cat: 'amb', synth: gull, len: 1.8, lvl: 0.12, peak: 0.1 }),
@@ -1121,11 +1136,28 @@ const LOOKAHEAD = 0.3;
 const TICK_MS = 100;
 const EMPTY = Object.freeze({});
 const AMB_CFG = {
-  // [name, min interval, max interval, first min, first max] (s)
-  port: { ev: [['amb_foghorn', 40, 90, 14, 30], ['amb_gull', 22, 55, 6, 18], ['amb_creak', 14, 38, 4, 12],
-    ['amb_clank', 25, 60, 9, 25], ['amb_bell', 35, 80, 18, 40]], evLp: 0, evGain: 1 },
-  hub: { ev: [['amb_drip', 5, 14, 2, 6], ['amb_creak', 30, 70, 12, 30], ['amb_foghorn', 70, 140, 25, 60]], evLp: 450, evGain: 0.6 },
+  // loop: recorded bed · ev: [name, min interval, max interval, first min, first max] (s)
+  port: { loop: 'amb.port', ev: [['amb_foghorn', 40, 90, 14, 30], ['amb_gull', 22, 55, 6, 18], ['amb_creak', 14, 38, 4, 12],
+    ['amb_clank', 25, 60, 9, 25], ['amb_bell', 35, 80, 18, 40], ['amb.gust', 30, 75, 20, 45], ['amb.distant_shots', 50, 150, 35, 90]], evLp: 0, evGain: 1 },
+  refinery: { loop: 'amb.refinery', ev: [['amb.pipe', 16, 42, 5, 14], ['amb_clank', 22, 55, 9, 22], ['amb_drip', 12, 34, 4, 12],
+    ['amb.gust', 30, 80, 18, 40], ['amb_creak', 35, 80, 20, 45], ['amb.distant_shots', 50, 150, 35, 90]], evLp: 0, evGain: 1 },
+  shipyard: { loop: 'amb.shipyard', ev: [['amb_creak', 12, 34, 4, 12], ['amb_clank', 20, 50, 8, 20], ['amb_drip', 12, 30, 5, 12],
+    ['amb_foghorn', 55, 120, 25, 50], ['amb.thunder', 80, 200, 45, 110], ['amb.gust', 35, 80, 18, 40], ['amb.distant_shots', 60, 160, 40, 100]], evLp: 0, evGain: 1 },
+  hub: { loop: 'amb.indoor', ev: [['amb_drip', 5, 14, 2, 6], ['amb_creak', 30, 70, 12, 30], ['amb_foghorn', 70, 140, 25, 60]], evLp: 450, evGain: 0.6 },
 };
+/** A new shot of the same gun within this time belongs to the burst (s): its reflections are already sounding. */
+const BURST = 0.25;
+const sstep = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+const GROUND = { grass: 'soft', gravel: 'soft', water: '', metal: 'metal' };
+/** Final ceiling: straight up to 0.8, then rounded, never above 0.98. Catches what the limiter lets through. */
+const CEILING = (() => {
+  const n = 4097, y = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    y[i] = Math.sign(x) * (a <= 0.8 ? a : 0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18));
+  }
+  return y;
+})();
 
 let _warned = 0;
 function warn(e) {
@@ -1180,18 +1212,27 @@ function bakeGroups() {
 class Engine {
   /**
    * @param {BaseAudioContext} ctx
-   * @param {{seed?:number, offline?:boolean, horizon?:number}} [opt] horizon = offline render length (s)
+   * @param {{seed?:number, offline?:boolean, horizon?:number, samples?:boolean}} [opt] horizon = offline render length (s) · samples: false = synthesis only
    */
   constructor(ctx, opt = {}) {
     this.ctx = ctx;
     this.offline = !!opt.offline;
     this.horizon = opt.horizon || 0;
     this.rng = makeRng(opt.seed ?? 1);
+    this.lastVar = new Map(); // the variant each cue played last
     const k = this.kit = makeKit(ctx, this.rng, true); // buffers filled by _ready() (deferred for the live engine)
     this.hasPan = typeof ctx.createStereoPanner === 'function';
     this.lx = 0; this.ly = 0;
     this.baked = Object.create(null);
     this.bk = { running: false, done: false, count: 0, failed: 0, ms: 0, bytes: 0 };
+    this.samples = opt.samples !== false; // use the recorded banks as far as they are loaded
+    this.indoor = false;        // listener under a roof: other reflections
+    this.tide = 0;              // the deadly fog, 0..1
+    this.ground = 'concrete';   // what the player last stepped on: brass falls on it
+    this.tails = new Map();     // reflections per gun: { t, slot, id }
+    this.bodies = new Map();    // last round of each gun: { t, v: [[slot, id], …] }
+    this.loops = new Map();     // key → running loop
+    this.Q = { gain: 0, fc: 0, pan: 0, u: 0, d: 0, own: true };
     this.stats = { played: 0, dropped: 0, stolen: 0, culled: 0, maxVoices: 0, beats: 0 };
     this.vol = { master: 0.9, sfx: 1, amb: 0.8, music: 0.6 };
     this.muffle = 0;
@@ -1205,14 +1246,23 @@ class Engine {
     // Master: peak limiter → destination.
     const L = this.limiter = ctx.createDynamicsCompressor();
     L.threshold.value = -6; L.knee.value = 6; L.ratio.value = 10; L.attack.value = 0.002; L.release.value = 0.2;
-    L.connect(ctx.destination);
+    const ceil = ctx.createWaveShaper();
+    ceil.curve = CEILING;
+    ceil.connect(ctx.destination);
+    L.connect(ceil);
     this.master = gn(k, 1, L);
     this.sfxOut = gn(k, 1, this.master);
     this.muf = filt(k, 'lowpass', k.nyq * 0.92, -3, this.sfxOut);
     this.sfxIn = gn(k, 1, this.muf);
     this.uiBus = gn(k, 1, this.master);
-    this.ambBus = gn(k, 1, this.master);
-    this.musicBus = gn(k, 1, this.master);
+    // Guns share a compressor: automatic fire stays dense and does not push everything else into the limiter.
+    const C = ctx.createDynamicsCompressor();
+    C.threshold.value = -17; C.knee.value = 10; C.ratio.value = 3.5; C.attack.value = 0.006; C.release.value = 0.14;
+    C.connect(gn(k, 0.87, this.sfxIn)); // takes back the make-up gain the node adds by itself
+    this.gunIn = gn(k, 1, C);
+    this.duck = gn(k, 1, this.master);
+    this.ambBus = gn(k, 1, this.duck);
+    this.musicBus = gn(k, 1, this.duck);
     this.revIn = null;
     this.conv = null;
     try {
@@ -1222,7 +1272,7 @@ class Engine {
       this.revIn = gn(k, 1, cv);
     } catch (e) { warn(e); }
     this.slots = [];
-    for (let i = 0; i < MAX_VOICES; i++) this.slots.push({ busy: false, t0: 0, end: 0, base: 0, tau: 0.1, vg: null, src: null });
+    for (let i = 0; i < MAX_VOICES; i++) this.slots.push({ busy: false, id: 0, group: '', t0: 0, end: 0, base: 0, tau: 0.1, vg: null, src: null, own: true });
     this._applyVolumes(0);
     if (this.offline) this._ready();
   }
@@ -1267,8 +1317,8 @@ class Engine {
   }
 
   /** Find a voice slot at time t for a voice of loudness `loud` (steals the quietest, or refuses). */
-  _slot(t, loud) {
-    let free = null, quiet = null, qv = Infinity, active = 0;
+  _slot(t, loud, group = 'misc', cap = MAX_VOICES) {
+    let free = null, quiet = null, qv = Infinity, active = 0, own = 0, first = null, fv = Infinity;
     for (let i = 0; i < this.slots.length; i++) {
       const s = this.slots[i];
       if (s.busy && s.end <= t) { s.busy = false; s.vg = s.src = null; }
@@ -1276,24 +1326,34 @@ class Engine {
       active++;
       const v = s.base * Math.exp(-Math.max(0, t - s.t0) / s.tau);
       if (v < qv) { qv = v; quiet = s; }
+      if (s.group === group) { own++; if (v < fv) { fv = v; first = s; } }
+    }
+    if (own >= cap) { // the family is full: its quietest voice makes room
+      if (loud <= fv) return null;
+      this._kill(first, t);
+      this.stats.stolen++;
+      first.group = group;
+      return first;
     }
     if (free) {
+      free.group = group;
       if (active + 1 > this.stats.maxVoices) this.stats.maxVoices = active + 1;
       return free;
     }
     if (loud <= qv) return null;
     this._kill(quiet, t);
     this.stats.stolen++;
+    quiet.group = group;
     return quiet;
   }
 
-  _kill(s, t) {
+  _kill(s, t, fade = 0.02) {
     try {
       const g = s.vg.gain;
       g.cancelScheduledValues(t);
       g.setValueAtTime(g.value, t);
-      g.linearRampToValueAtTime(0, t + 0.02);
-      s.src.stop(t + 0.03);
+      g.linearRampToValueAtTime(0, t + fade);
+      s.src.stop(t + fade + 0.01);
     } catch (_) { /* already stopped */ }
     s.busy = false; s.vg = s.src = null;
   }
@@ -1302,6 +1362,8 @@ class Engine {
   stopAll() {
     const t = this.ctx.currentTime;
     for (const s of this.slots) if (s.busy) this._kill(s, t);
+    for (const L of this.loops.values()) this._endLoop(L, 0.03);
+    this.loops.clear();
   }
 
   activeVoices() {
@@ -1312,12 +1374,24 @@ class Engine {
   }
 
   play(name, o) {
-    const S = hasOwn(SOUNDS, name) ? SOUNDS[name] : null;
-    if (!S) return false;
+    if (!hasOwn(SOUNDS, name) && !cueOf(name) && name !== 'explode') return false;
     const ctx = this.ctx;
     if (!this.offline && ctx.state !== 'running') return false;
     if (!this.kit.ready) this._ready();
     if (!o || typeof o !== 'object') o = EMPTY;
+    if (o.delay > 0) o = Object.assign({}, o, { when: ctx.currentTime + Math.min(o.delay, 10) });
+    if (this.samples) {
+      const r = this._playSample(name, o);
+      if (r !== null) return r;
+    }
+    if (!hasOwn(SOUNDS, name)) { // no recording: the synth sound that means the same, or silence
+      const q = standIn(name);
+      if (!q) return false;
+      name = q[0];
+      if (q[1]) o = Object.assign({}, o, q[1]);
+    }
+    if (name === 'shot' && o.sup) o = Object.assign({}, o, { vol: (Number.isFinite(o.vol) ? o.vol : 1) * 0.5 });
+    const S = SOUNDS[name];
     const now = ctx.currentTime, P = this.P;
     const t = Number.isFinite(o.when) && o.when > now ? o.when : now;
     const key = normParams(name, o, P);
@@ -1379,9 +1453,285 @@ class Engine {
     }
     src.__vg = vg; src.__lp = lp; src.__pn = pn; src.__sg = sg;
     src.onended = onVoiceEnded;
-    slot.busy = true; slot.t0 = t; slot.end = t + dur; slot.base = loud; slot.tau = S.tau; slot.vg = vg; slot.src = src;
+    slot.busy = true; slot.id++; slot.t0 = t; slot.end = t + dur; slot.base = loud; slot.tau = S.tau; slot.vg = vg; slot.src = src; slot.own = !Number.isFinite(o.x);
     this.stats.played++;
     return true;
+  }
+
+  // ---- recorded cues --------------------------------------------------------------------------
+  /** Distance, direction and occlusion of a sound into this.Q. @returns {boolean} false = too far away to be heard */
+  _place(o, F, range = F.range) {
+    const Q = this.Q;
+    Q.gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1; Q.fc = 0; Q.pan = 0; Q.u = 0; Q.d = 0; Q.own = true;
+    if (Number.isFinite(o.x) && Number.isFinite(o.y)) {
+      Q.own = false;
+      const dx = o.x - this.lx, dy = o.y - this.ly, d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= range) { this.stats.culled++; return false; }
+      const u = d / range, u2 = u * u;
+      Q.d = d; Q.u = u;
+      Q.gain *= (1 - u2 * u2) / (1 + Math.pow(d / F.r0, 1.3));
+      Q.fc = FNEAR * Math.pow(F.ff / FNEAR, Math.pow(u, 1.15));
+      Q.pan = clamp(dx / 420, -1, 1) * 0.85;
+    }
+    if (o.occluded) { Q.gain *= 0.5; Q.fc = Math.max(150, (Q.fc || FNEAR) * 0.15); }
+    return true;
+  }
+
+  /** Start one variant of a cue. Place and level come from this.Q; mul: extra gain. @returns the voice slot, or null */
+  _cue(name, t, mul, F, bus, rate = 1) {
+    const cue = cueOf(name), Q = this.Q, ctx = this.ctx;
+    if (!cue || !bankReady(cue.bank)) return null;
+    const g = Q.gain * mul * cue.gain * F.mix * (1 + (this.rng() * 2 - 1) * F.vj);
+    if (!(g >= 0.0008)) { this.stats.culled++; return null; }
+    const loud = g * (F.group === 'ui' || F.group === 'sting' ? 4 : 1);
+    const slot = this._slot(t, loud, F.group, F.cap);
+    if (!slot) { this.stats.dropped++; return null; }
+    const buf = clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
+    if (!buf) return null;
+    const k = this.kit, vg = ctx.createGain(), src = ctx.createBufferSource();
+    vg.gain.value = g;
+    let lp = null, pn = null, sg = null;
+    if (Q.fc > 0 && Q.fc < FNEAR * 0.95) lp = filt(k, 'lowpass', Q.fc, -3, vg);
+    if (Q.pan !== 0 && this.hasPan) {
+      pn = ctx.createStereoPanner();
+      pn.pan.value = Q.pan;
+      vg.connect(pn);
+      pn.connect(bus);
+    } else vg.connect(bus);
+    const send = F.send * (0.35 + 0.9 * Q.u) * (this.indoor ? 1.6 : 1);
+    if (this.revIn && send > 0.01 && (bus === this.sfxIn || bus === this.gunIn)) { sg = gn(k, Math.min(send, 1.2), this.revIn); vg.connect(sg); }
+    const r = rate * (1 + (this.rng() * 2 - 1) * cue.jitter), dur = buf.duration / r;
+    src.buffer = buf;
+    src.playbackRate.value = r;
+    src.connect(lp || vg);
+    src.start(t);
+    src.__vg = vg; src.__lp = lp; src.__pn = pn; src.__sg = sg;
+    src.onended = onVoiceEnded;
+    slot.busy = true; slot.id++; slot.t0 = t; slot.end = t + dur; slot.base = loud; slot.tau = F.tau; slot.vg = vg; slot.src = src; slot.own = Q.own;
+    this.stats.played++;
+    return slot;
+  }
+
+  /** Play a sound from the banks. @returns {boolean|null} null = no recording there (yet): use the synth */
+  _playSample(name, o) {
+    const now = this.ctx.currentTime, t = Number.isFinite(o.when) && o.when > now ? o.when : now;
+    if (name === 'shot') return bankReady('guns') ? this._shot(o, t) : null;
+    if (name === 'explode') return bankReady('guns') ? this._explode(o, t) : null;
+    normParams(name, o, this.P);
+    let c = cueFor(name, o, this.P);
+    if (!c || !cueReady(c)) return null;
+    const own = !Number.isFinite(o.x), F = familyOf(c), cue = cueOf(c);
+    const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1;
+    if (name === 'step' && own) this.ground = this.P.surface;
+    if (name === 'whiz' && !o.heavy && this.rng() < 0.35 && cueReady('crack')) c = 'crack'; // some rounds snap, some hiss
+    if (cue.bus !== 'sfx') { this.Q.gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1; this.Q.fc = this.Q.pan = this.Q.u = this.Q.d = 0; this.Q.own = true; } else if (!this._place(o, F)) return false;
+    if (own && (name === 'swap' || name === 'reload' || F.group === 'heal')) this._cancel('reload', t);
+    const bus = cue.bus === 'ui' ? this.uiBus : cue.bus === 'amb' ? this.ambBus : c.startsWith('shot.') ? this.gunIn : this.sfxIn;
+    if (name === 'reload_done' && o.time > 0) c = c.replace(/in$/, 'bolt'); // the magazine went in on the way
+    const v = this._cue(c, t, 1, F, bus, rate);
+    if (!v) return false;
+    if (name === 'survive' || name === 'kia' || name === 'mia') this.stinger = v.end;
+    if (F.group === 'heal' && o.time > 0) this._heal(c, v.end, t + clamp(o.time, 0.5, 20), F, bus, rate);
+    if (name === 'reload' && o.time > 0) this._reload(c.slice(0, -4), t, clamp(o.time, 0.6, 10), F, rate);
+    if (name === 'reload_done' && !(o.time > 0)) this._cue(c.replace(/in$/, 'bolt'), t + 0.2, 0.9, F, bus, rate);
+    if (name === 'step' && own && this.P.mode === 'sprint' && this.rng() < 0.5) this._cue('cloth', t + 0.05, 1, familyOf('cloth'), bus);
+    if (c.startsWith('explode.') || c === 'flashbang') this._duck(t, 1 - 0.7 * Math.min(1, this.Q.gain));
+    return true;
+  }
+
+  /** What the hands do between the start and the end of a reload of T seconds: shells, a belt, a magazine. */
+  _reload(base, t, T, F, rate) {
+    const Q = this.Q, g = Q.gain, go = (c, at) => { Q.gain = g; this._cue(base + c, t + at, 1, F, this.sfxIn, rate); };
+    if (base === 'reload.shotgun' || base === 'reload.revolver') {
+      const n = clamp(Math.floor((T - 0.7) / 0.5), 1, 4); // one voice stays free for the end of the reload
+      for (let i = 0; i < n; i++) go('.shell', 0.45 + i * (T - 0.75) / n);
+    } else if (base === 'reload.lmg') { go('.in', T * 0.4); go('.belt', T * 0.64); } else go('.in', T * 0.62);
+  }
+
+  /** A long treatment: the hands go on until shortly before its end. */
+  _heal(c, t, end, F, bus, rate) {
+    const g = this.Q.gain;
+    for (let i = 0; i < 2 && end - t > 1.2; i++) {
+      this.Q.gain = g * 0.85;
+      const v = this._cue(c, t + 0.1, 1, F, bus, rate);
+      if (!v) return;
+      if (v.end > end) { try { v.vg.gain.setValueAtTime(v.vg.gain.value, end - 0.25); v.vg.gain.linearRampToValueAtTime(0, end); v.src.stop(end + 0.02); v.end = end; } catch (e) { warn(e); } }
+      t = v.end;
+    }
+  }
+
+  /** Break off what the player's own hands make of a group (a treatment that was interrupted, a box that was closed). */
+  stopGroup(group) {
+    const t = this.ctx.currentTime;
+    for (const s of this.slots) if (s.busy && s.own && s.group === group && s.end > t) this._kill(s, t, 0.09);
+  }
+
+  /** Take back the player's scheduled sounds of a group that have not started yet. */
+  _cancel(group, t) {
+    for (const s of this.slots) if (s.busy && s.own && s.group === group && s.t0 > t + 0.01) this._kill(s, t);
+  }
+
+  _shot(o, t) {
+    const set = setOf(o), S = SHOT_SETS[set], F = familyOf('shot'), Q = this.Q, r = this.rng;
+    const own = !Number.isFinite(o.x) || !Number.isFinite(o.y), sup = !!o.sup, n = 'shot.' + set;
+    if (!this._place(o, F, S.range * (sup ? 0.4 : 1))) return false;
+    const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1, d = Q.d, bus = this.gunIn, level = Q.gain;
+    let v = null;
+    const key = own ? 'me' : Math.round(o.x / 160) + ',' + Math.round(o.y / 160), B0 = this.bodies.get(key), now = [];
+    if (B0 && t >= B0.t && t - B0.t < BURST) for (const [s, id] of B0.v) if (s.id === id && s.busy && s.end > t) this._kill(s, t + 0.004, 0.08); // rounds of a burst stay apart
+    const layer = (c, w) => { const s = this._cue(c, t, w, F, bus, rate); if (s) { v = s; now.push([s, s.id]); } };
+    if (sup) layer(n + '.sup', 1);
+    else {
+      // Equal power between the recordings made next to the gun, down the range and far away.
+      const far = bankReady('far'), a = far ? sstep(d, 220, 560) * Math.PI / 2 : 0, b = far ? sstep(d, 720, 1250) * Math.PI / 2 : 0;
+      const wn = Math.cos(a), wm = Math.sin(a) * Math.cos(b), wf = Math.sin(b);
+      if (wn > 0.12) layer(n + '.near', wn);
+      if (wm > 0.12) layer(n + '.mid', wm);
+      if (wf > 0.12) layer(n + '.far', wf);
+    }
+    if (!v) return false;
+    this.bodies.delete(key);
+    this.bodies.set(key, { t, v: now });
+    if (this.bodies.size > 12) this.bodies.delete(this.bodies.keys().next().value);
+    if (!sup && level > 0.3) this._duck(t, 1 - 0.55 * Math.min(1, level));
+    const indoor = o.indoor === undefined ? this.indoor : !!o.indoor;
+    if (d < 1000) this._tail(key, set, S, o, t, sup, indoor, rate);
+    if (d < 240) {
+      const M = familyOf('mech'), c = 'mech.' + S.cls;
+      if (cueOf(c) && this._place(o, M)) {
+        if (S.mech) this._cue(c, t + S.mech, 1.3, M, this.sfxIn, rate);
+        else if (sup || r() < 0.5) this._cue(c, t + 0.03, sup ? 1.8 : 1, M, this.sfxIn, rate);
+      }
+      const G = hasOwn(GROUND, this.ground) ? GROUND[this.ground] : 'concrete', B = familyOf('case');
+      if (S.cls !== 'revolver' && G && r() < 0.7 && this._place(o, B)) {
+        this._cue(S.cls === 'shotgun' && G !== 'soft' ? 'casehull' : 'case.' + G, t + (S.mech ? S.mech + 0.3 : 0.36) + r() * 0.16, 1, B, this.sfxIn, S.cls === 'pistol' || S.cls === 'smg' ? 1.1 : S.cls === 'sniper' ? 0.8 : 1);
+      }
+    }
+    return true;
+  }
+
+  /** Reflections of the surroundings: once per burst and gun; a longer burst renews them softly. */
+  _tail(key, set, S, o, t, sup, indoor, rate) {
+    const e = this.tails.get(key);
+    if (e && t >= e.t && t - e.t < BURST) return;
+    const F = familyOf('tail');
+    if (!this._place(o, F, S.range)) return;
+    if (e && e.slot.id === e.id && e.slot.busy && e.slot.end > t) this._kill(e.slot, t + 0.07, 0.09);
+    const g = S.tail * (sup ? 0.22 : 1) * (indoor ? 1.15 : 1);
+    const v = this._cue(indoor ? 'tail.indoor' : 'tail.open', t + (indoor ? 0.012 : 0.07), g, F, this.gunIn, rate);
+    if (!v) return;
+    this.tails.delete(key);
+    this.tails.set(key, { t, slot: v, id: v.id });
+    if (this.tails.size > 12) this.tails.delete(this.tails.keys().next().value);
+  }
+
+  _explode(o, t) {
+    const F = familyOf('explode');
+    if (!this._place(o, F)) return false;
+    const d = this.Q.d, far = bankReady('far'), a = far ? sstep(d, 300, 800) * Math.PI / 2 : 0, b = far ? sstep(d, 1100, 2000) * Math.PI / 2 : 0;
+    const rate = o.rate > 0 ? clamp(o.rate, 0.25, 4) : 1, w = [Math.cos(a), Math.sin(a) * Math.cos(b), Math.sin(b)];
+    let v = null;
+    ['near', 'mid', 'far'].forEach((n, i) => { if (w[i] > 0.12) v = this._cue('explode.' + n, t, w[i], F, this.sfxIn, rate) || v; });
+    if (v) this._duck(t, 1 - 0.75 * Math.min(1, this.Q.gain));
+    return !!v;
+  }
+
+  /** Ambience and music step back for a moment (g: how far) and return. */
+  _duck(t, g) {
+    const p = this.duck.gain;
+    p.cancelScheduledValues(t);
+    p.setTargetAtTime(g, t, 0.015);
+    p.setTargetAtTime(1, t + 0.12, 0.4);
+  }
+
+  /**
+   * A sound that goes on until it is stopped (fire, gas, prying a lock). The same key again moves it; name null ends it.
+   * @returns {boolean} true while it sounds
+   */
+  loop(key, name, o) {
+    let L = this.loops.get(key);
+    if (L && (!name || L.name !== name)) { this._endLoop(L, 0.12); this.loops.delete(key); L = null; }
+    if (!name || !this.samples) return false;
+    if (!this.offline && this.ctx.state !== 'running') return false;
+    this._ready();
+    const cue = cueOf(name);
+    if (!cue || !cue.loop || !bankReady(cue.bank)) return false;
+    if (!o || typeof o !== 'object') o = EMPTY;
+    if (!L) {
+      const ctx = this.ctx, k = this.kit, buf = clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
+      if (!buf) return false;
+      const t = ctx.currentTime, src = ctx.createBufferSource(), vg = gn(k, 0, null), lp = filt(k, 'lowpass', FNEAR, -3, vg);
+      const pn = this.hasPan ? ctx.createStereoPanner() : null, bus = cue.bus === 'amb' ? this.ambBus : this.sfxIn;
+      if (pn) { vg.connect(pn); pn.connect(bus); } else vg.connect(bus);
+      src.buffer = buf; src.loop = true;
+      src.connect(lp);
+      src.start(t, this.offline ? 0 : this.rng() * buf.duration * 0.9);
+      src.__vg = vg; src.__lp = lp; src.__pn = pn;
+      src.onended = onVoiceEnded;
+      L = { name, cue, src, vg, lp, pn, o, F: familyOf(name) };
+      this.loops.set(key, L);
+    }
+    L.o = o;
+    this._moveLoop(L, 0.05);
+    this._ensureTimer();
+    return true;
+  }
+
+  _moveLoop(L, tc) {
+    const t = this.ctx.currentTime, Q = this.Q, on = this._place(L.o, L.F);
+    L.vg.gain.setTargetAtTime(on ? Q.gain * L.cue.gain * L.F.mix : 0, t, tc);
+    if (!on) return;
+    L.lp.frequency.setTargetAtTime(Math.min(Q.fc || FNEAR, this.kit.nyq * 0.92), t, tc);
+    if (L.pn) L.pn.pan.setTargetAtTime(Q.pan, t, tc);
+  }
+
+  _endLoop(L, tc) {
+    const t = this.ctx.currentTime;
+    try { L.vg.gain.cancelScheduledValues(t); L.vg.gain.setTargetAtTime(0, t, tc); L.src.stop(t + tc * 6); } catch (e) { warn(e); }
+  }
+
+  /** Listener under a roof or in the open: reflections of shots and the bed of the ambience. */
+  setIndoor(on) {
+    on = !!on;
+    if (on === this.indoor) return;
+    this.indoor = on;
+    this._ambMix(0.5);
+  }
+
+  /** The deadly fog closes in: 0 = none, 1 = around the listener. */
+  setTide(v) {
+    v = num(v);
+    this.tide = Number.isFinite(v) ? clamp(v, 0, 1) : 0;
+    this._ambMix(1.2);
+  }
+
+  /** Something was loaded: use it. Synth renders that a recording replaces are dropped. */
+  _banksChanged() {
+    const P = {};
+    for (const name of Object.keys(this.baked)) {
+      const c = name === 'shot' ? 'shot.rifle_mid.near' : (normParams(name, EMPTY, P), cueFor(name, null, P));
+      if (!c || !cueReady(c)) continue;
+      for (const key of Object.keys(this.baked[name])) for (const b of this.baked[name][key]) this.bk.bytes -= b.length * 4;
+      delete this.baked[name];
+    }
+    const a = this.amb;
+    if (a && !a.rec && cueReady(AMB_CFG[a.kind].loop)) { this.stopAmbient(); this.startAmbient(a.kind); } else this._ambMix(0.8);
+  }
+
+  /** Load the banks in the background, the most needed first. A bank that fails is tried again later. */
+  async loadSamples() {
+    if (this.loading || !this.samples || this.offline || typeof fetch !== 'function') return;
+    this.loading = true;
+    for (let round = 0; round < 3; round++) {
+      let ok = true;
+      for (const b of CORE_BANKS) {
+        if (bankReady(b)) continue;
+        if (await loadBank(b)) this._banksChanged(); else ok = false;
+      }
+      if (ok) return;
+      await new Promise((r) => setTimeout(r, 4000 * (round + 1)));
+    }
+    warn('some sounds could not be loaded: ' + bankInfo().errors.join('; '));
   }
 
   // ---- baking ---------------------------------------------------------------------------------
@@ -1393,6 +1743,7 @@ class Engine {
     const now = () => (GL.performance && GL.performance.now ? GL.performance.now() : Date.now());
     const t0 = now();
     for (const grp of bakeGroups()) {
+      if (this.samples && bankReady('guns') && bankReady('foley') && bankReady('ui')) break; // recordings are there: no need
       try { await this._bakeGroup(OAC, grp); } catch (e) { this.bk.failed += grp.length; warn(e); }
       await new Promise((r) => setTimeout(r, 0)); // keep main-thread slices short
     }
@@ -1458,7 +1809,19 @@ class Engine {
     let pn = null;
     if (pan && this.hasPan) { pn = ctx.createStereoPanner(); pn.pan.value = pan; g.connect(pn); pn.connect(dest); } else g.connect(dest);
     const lp = lpf ? filt(k, 'lowpass', lpf, -3, g) : null;
-    const P = this.P;
+    const P = this.P, cn = this.samples ? cueFor(name, null, P) : null, cue = cn && cueReady(cn) ? cueOf(cn) : null;
+    if (cue) {
+      const s = ctx.createBufferSource();
+      s.buffer = clip(ctx, cue, pickVariant(cue, this.rng, this.lastVar));
+      s.playbackRate.value = 1 + (this.rng() * 2 - 1) * cue.jitter;
+      g.gain.value = gain * cue.gain * familyOf(cn).mix;
+      s.connect(lp || g);
+      s.__vg = g; s.__lp = lp; s.__pn = pn; s.__sg = null;
+      s.onended = onVoiceEnded;
+      s.start(t);
+      return;
+    }
+    if (!hasOwn(SOUNDS, name)) return; // recorded only
     normParams(name, EMPTY, P);
     P.i = i;
     synthInto(k, name, lp || g, t, P);
@@ -1473,16 +1836,16 @@ class Engine {
   }
 
   // ---- ambient --------------------------------------------------------------------------------
-  /** @param {'port'|'hub'|null} kind  @param {{forceEvents?:boolean}} [opt] (tests: fire each event early) */
+  /** @param {'port'|'refinery'|'shipyard'|'hub'|null} kind  @param {{forceEvents?:boolean}} [opt] (tests: fire each event early) */
   startAmbient(kind, opt) {
-    const K = kind === 'hub' ? 'hub' : kind === 'none' || kind === null || kind === false ? null : 'port';
-    if (K === 'port') this.stopMusic(); // never in a raid, whatever the screens ask for
+    const K = kind === 'none' || kind === null || kind === false ? null : hasOwn(AMB_CFG, kind) ? kind : 'port';
+    if (K && K !== 'hub') this.stopMusic(); // never in a raid, whatever the screens ask for
     if (this.amb && this.amb.kind === K) return;
     this.stopAmbient();
     if (!K) return;
     this._ready();
     const k = this.kit, ctx = this.ctx, t = ctx.currentTime, r = this.rng, cfg = AMB_CFG[K];
-    const a = { kind: K, srcs: [], out: gn(k, 0, this.ambBus), ev: [], evIn: null, dl: null };
+    const a = { kind: K, rec: false, srcs: [], out: gn(k, 0, this.ambBus), ev: [], evIn: null, dl: null, beds: Object.create(null) };
     a.out.gain.setValueAtTime(0, t);
     a.out.gain.linearRampToValueAtTime(1, t + 2.5);
     a.evIn = gn(k, 1, a.out);
@@ -1492,15 +1855,52 @@ class Engine {
     dl.connect(filt(k, 'lowpass', 1400, -3, fb));
     dl.connect(gn(k, 0.5, a.out));
     a.evIn.connect(dl);
-    if (K === 'port') this._portLayers(a, t); else this._hubLayers(a, t);
+    if (this.samples && cueReady(cfg.loop)) a.rec = true;
+    else if (K === 'hub') this._hubLayers(a, t); else this._portLayers(a, t);
+    if (this.samples && !this.offline) this._loadAmbience(K);
     const force = opt && opt.forceEvents;
     for (let i = 0; i < cfg.ev.length; i++) {
       const [name, mn, mx, f0, f1] = cfg.ev[i];
       a.ev.push({ name, mn, mx, next: t + (force ? 1 + i * 2.5 : f0 + r() * (f1 - f0)) });
     }
     this.amb = a;
+    this._ambMix(0);
     if (this.offline) this._ambSchedule(0, this.horizon);
     else this._ensureTimer();
+  }
+
+  /** The beds of this place; those of the other maps leave the memory. */
+  _loadAmbience(K) {
+    const want = K === 'hub' ? ['amb_indoor'] : ['amb_' + K, 'amb_indoor', 'amb_tide'];
+    for (const b of ['amb_port', 'amb_refinery', 'amb_shipyard', 'amb_tide']) if (!want.includes(b)) dropBank(b);
+    loadBanks(want).then(() => { if (this.amb && this.amb.kind === K) this._banksChanged(); }).catch(warn);
+  }
+
+  /** Levels of the recorded beds: the map, muffled and with room tone under a roof, and the fog. Starts a bed when it is needed. */
+  _ambMix(tc) {
+    const a = this.amb;
+    if (!a || !this.samples) return;
+    const map = AMB_CFG[a.kind].loop, inside = a.kind === 'hub' ? 1 : this.indoor ? 1 : 0;
+    if (a.rec && a.kind !== 'hub') this._bed(a, map, inside ? 0.4 : 1, inside ? 900 : 0, tc);
+    if (inside) this._bed(a, 'amb.indoor', a.kind === 'hub' ? 1.6 : 1, 0, tc); else if (a.beds['amb.indoor']) this._bed(a, 'amb.indoor', 0, 0, tc);
+    if (a.kind !== 'hub' && (this.tide > 0 || a.beds['amb.tide'])) this._bed(a, 'amb.tide', this.tide, inside ? 700 : 0, tc);
+  }
+
+  _bed(a, name, level, fc, tc) {
+    const k = this.kit, ctx = this.ctx, t = ctx.currentTime, top = Math.min(FNEAR, k.nyq * 0.92);
+    let b = a.beds[name];
+    if (!b) {
+      if (!cueReady(name)) return;
+      const cue = cueOf(name), src = ctx.createBufferSource();
+      b = a.beds[name] = { g: gn(k, 0, a.out), lp: null, gain: cue.gain * familyOf(name).mix };
+      b.lp = filt(k, 'lowpass', fc || top, -3, b.g);
+      src.buffer = clip(ctx, cue, 0);
+      src.loop = true;
+      src.connect(b.lp);
+      src.start(t, this.rng() * src.buffer.duration * 0.98);
+      a.srcs.push(src);
+    }
+    if (tc > 0) { b.g.gain.setTargetAtTime(level * b.gain, t, tc); b.lp.frequency.setTargetAtTime(fc || top, t, tc); } else { b.g.gain.value = level * b.gain; b.lp.frequency.value = fc || top; }
   }
 
   _loop(a, kind, t, dest) {
@@ -1622,18 +2022,19 @@ class Engine {
 
   // ---- scheduler (live only) ------------------------------------------------------------------
   _ensureTimer() {
-    if (this.timer || this.offline || !(this.hb > 0 || this.amb || this.mus)) return;
+    if (this.timer || this.offline || !(this.hb > 0 || this.amb || this.mus || this.loops.size)) return;
     this.timer = setInterval(() => this._tick(), TICK_MS);
   }
 
   _tick() {
     try {
-      if (!(this.hb > 0 || this.amb || this.mus)) { clearInterval(this.timer); this.timer = 0; return; }
+      if (!(this.hb > 0 || this.amb || this.mus || this.loops.size)) { clearInterval(this.timer); this.timer = 0; return; }
       if (this.ctx.state !== 'running') return;
       const now = this.ctx.currentTime, until = now + LOOKAHEAD;
       if (this.hb > 0) this._hbSchedule(now, until);
       if (this.amb) this._ambSchedule(now, until);
       this._musSchedule(now, until);
+      for (const L of this.loops.values()) this._moveLoop(L, 0.08);
     } catch (e) { warn(e); }
   }
 
@@ -1642,7 +2043,7 @@ class Engine {
       state: this.ctx.state, sampleRate: this.ctx.sampleRate, voices: this.activeVoices(), muffle: this.muffle,
       heartbeat: this.hb, ambient: this.amb ? this.amb.kind : null, volumes: { ...this.vol },
       music: !!(this.mus && this.mus.player && this.ctx.currentTime >= this.mus.at), tune: this.mus ? this.mus.id : null,
-      bake: { ...this.bk }, ...this.stats,
+      bake: { ...this.bk }, banks: bankInfo(), indoor: this.indoor, tide: this.tide, loops: this.loops.size, ...this.stats,
     };
   }
 }
@@ -1651,12 +2052,13 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null };
+const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0 };
 
 /** Start the ambient bed and the music requested while the context could not run (no user gesture yet, or hidden). */
 function startPending() {
   try {
     if (!_eng || _eng.ctx.state !== 'running') return;
+    _eng.loadSamples().catch(warn);
     const { amb, music } = _pend;
     _pend.amb = _pend.music = null;
     if (amb) _eng.startAmbient(amb);
@@ -1711,6 +2113,7 @@ export const Audio = {
       _eng.setListener(_pend.lx, _pend.ly);
       if (_pend.muffle) _eng.setMuffle(_pend.muffle);
       if (_pend.tune) _eng.setTune(_pend.tune);
+      _eng.indoor = _pend.indoor; _eng.tide = _pend.tide;
       const eng = _eng;
       try { ctx.addEventListener('statechange', startPending); } catch (e) { /* old Safari: covered by unlock() */ }
       setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 0);
@@ -1726,7 +2129,7 @@ export const Audio = {
       const e = live();
       if (!e) return;
       const c = e.ctx;
-      if (c.state !== 'running') { const p = c.resume(); if (p && p.then) p.then(startPending, () => {}); }
+      if (c.state !== 'running') { const p = c.resume(); if (p && p.then) p.then(startPending, () => {}); } else e.loadSamples().catch(warn);
       if (!_unlocked || c.state !== 'running') {
         const s = c.createBufferSource();
         s.buffer = c.createBuffer(1, 1, 22050);
@@ -1756,14 +2159,38 @@ export const Audio = {
 
   /**
    * Play a sound. opts: { x, y (world px; omit = non-positional), vol (0..4, default 1), rate (pitch/speed),
-   * wclass (shot), surface + mode (step), occluded (bool) }.
+   * wclass (shot, reload), surface + mode (step), surface (hit_wall), occluded (bool), set (sound set of a shot, see
+   * soundSetOf), sup (suppressed), indoor (reflections of a room; default: setIndoor), kind (heal, search, open, pickup,
+   * drop: which sort, e.g. 'paper'), cls + time (reload: weapon class and duration in s; heal: duration), heavy (whiz),
+   * delay (s) }.
+   * A name of the cue table works too ('hit.glass', 'explode' for the layered explosion). While its recordings are loading, the synth plays.
    * @returns {boolean} true if a voice was started
    */
   play(name, opts) {
     try { const e = live(); return e ? e.play(name, opts) : false; } catch (e) { warn(e); return false; }
   },
 
-  /** Start the ambient bed: 'port' (raid harbour) or 'hub' (safehouse). Same kind again is a no-op. */
+  /** Break off a treatment, a search or a reload that was interrupted: 'heal', 'search', 'reload', 'breath'. */
+  stop(group) {
+    try { if (_eng) _eng.stopGroup(group); } catch (e) { warn(e); }
+  },
+
+  /** Sound that lasts (fire_loop, gas_hiss, flare, lock_force): starts, moves or, with name null, ends the loop `key`. */
+  loop(key, name, opts) {
+    try { const e = name ? live() : _eng; return e ? e.loop(key, name, opts) : false; } catch (e) { warn(e); return false; }
+  },
+
+  /** Listener under a roof (true) or in the open: reflections and ambience follow. Cheap to call every frame. */
+  setIndoor(on) {
+    try { _pend.indoor = !!on; if (_eng) _eng.setIndoor(on); } catch (e) { warn(e); }
+  },
+
+  /** The deadly fog: 0 = far away, 1 = the listener stands in it. */
+  setTide(v) {
+    try { const n = num(v); _pend.tide = Number.isFinite(n) ? clamp(n, 0, 1) : 0; if (_eng) _eng.setTide(v); } catch (e) { warn(e); }
+  },
+
+  /** Start the ambient bed: a map ('port', 'refinery', 'shipyard') or 'hub' (safehouse). Same kind again is a no-op. */
   startAmbient(kind) {
     try {
       const e = live();
@@ -1824,7 +2251,7 @@ export const Audio = {
   stopAll() { try { if (_eng) _eng.stopAll(); } catch (e) { warn(e); } },
   /** True once the context exists and is running. */
   get ready() { return !!(_eng && _eng.ctx.state === 'running'); },
-  /** Debug snapshot: state, voices, bake progress, counters. */
+  /** Debug snapshot: state, voices, banks, bake progress, counters. */
   info() { try { return _eng ? _eng.info() : { state: 'unavailable' }; } catch (e) { return { state: 'error' }; } },
 };
 
@@ -1853,6 +2280,7 @@ export async function renderSound(name, params = {}, cfg = {}) {
  * `setup(engine)` schedules things: engine.play(name, {...opts, when: seconds}), engine.setListener,
  * engine.startAmbient(kind, {forceEvents}), engine.startMusic(kind), engine.setHeartbeat(i), engine.setMuffle(m),
  * engine.setVolumes. It may return a promise (a recording has to be decoded first: engine.mus.ready).
+ * Recordings are used as far as loadBanks() has loaded them; cfg.samples = false renders the synthesis alone.
  * @returns {Promise<{buffer: AudioBuffer, stats: object}|null>}
  */
 export async function renderScene(seconds, setup, cfg = {}) {
@@ -1860,8 +2288,19 @@ export async function renderScene(seconds, setup, cfg = {}) {
   if (!OAC) return null;
   const sr = cfg.sampleRate || 48000;
   const octx = new OAC(2, Math.ceil(seconds * sr), sr);
-  const eng = new Engine(octx, { seed: cfg.seed ?? 1, offline: true, horizon: seconds });
+  const eng = new Engine(octx, { seed: cfg.seed ?? 1, offline: true, horizon: seconds, samples: cfg.samples });
   if (typeof setup === 'function') await setup(eng);
   const buffer = await renderOffline(octx);
   return { buffer, stats: { ...eng.stats } };
+}
+
+/** One variant of a recorded cue as it leaves the bank, without gain (tools). Null while its bank is not loaded. */
+export function renderCue(name, i = 0) {
+  const OAC = OACtor(), cue = cueOf(name);
+  return OAC && cue && i < cue.n ? clip(new OAC(1, 1, 44100), cue, i) : null;
+}
+/** Read-only cue metadata for tools: { bank, gain, bus, loop, variants, mix }. */
+export function cueInfo(name) {
+  const c = cueOf(name);
+  return c ? { bank: c.bank, gain: c.gain, bus: c.bus, loop: c.loop, variants: c.n, mix: familyOf(name).mix } : null;
 }

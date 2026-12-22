@@ -71,7 +71,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 |---|---|
 | 起動・ループ・画面遷移 | `index.html`, `js/main.js`, `js/boot-guard.js` |
 | 共通 | `js/config.js`（調整値）, `js/core/*`（events, save, platform, input, util） |
-| 音 | `js/core/audio.js`（効果音の合成と再生）, `music.js`（曲の切り替え）, `score.js`（合成の曲「十三番船の灯」） |
+| 音 | `js/core/audio.js`（効果音の再生と予備の合成音）, `samples.js`（録音の読み込みと音の表。作り方は [SOUNDS.md](SOUNDS.md)）, `music.js`（曲の切り替え）, `score.js`（合成の曲「十三番船の灯」） |
 | シミュレーション（DOMなし） | `js/raid/raid.js`, `actor.js`, `combat.js`, `player.js`, `ai.js`, `js/world/*`（map, path, vis） |
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `js/raid/supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |

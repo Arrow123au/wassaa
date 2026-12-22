@@ -269,8 +269,8 @@ export default [
     th_decoy_cracker | 祭りの爆竹束      | 爆竹     | pb_th_decoy.1 #b4412f #d6a63a | 480 | 1 | 海開きの祭りの売れ残り。遠くで聞けば、撃ち合いとまず区別がつかない。 | dur=7 fuse=1.5 kg=0.12
     th_decoy_clock | 目覚ましのおとり    | 目覚まし | pb_th_decoy.0 #5a7f86 #b8923e | 1800 | 2 | 拡声器につないだ目覚まし時計。鳴り出すまでの五秒で、反対側へ走る。 | fuse=5 thr=9 dur=18 kg=0.5
     @ kind=gas rad=4 fuse=1.8 thr=11 dur=14 kg=0.35
-    th_gas_pepper | 唐辛子玉             | 唐辛子玉 | pb_th_ball #b08a55 #9c3a2c | 3300 | 3 | 粉唐辛子を和紙で丸めた畑の獣よけ。命は取らないが、しばらく何も見えない。 | rad=3 fuse=1 dur=9 thr=13 kg=0.2
-    th_gas_tear   | 催涙筒               | 催涙     | pb_th_can.2 #6d7a5c #c9a53e | 8400 | 4 | 港の騒ぎを追い散らすためにウォーデンが積んでいた筒。風下に立たないこと。 | rad=5 dur=20 kg=0.42
+    th_gas_pepper | 唐辛子玉             | 唐辛子玉 | pb_th_ball #b08a55 #9c3a2c | 3300 | 3 | 粉唐辛子を和紙で丸めた畑の獣よけ。命は取らないが、しばらく何も見えない。 | rad=3 dmg=2 fuse=1 dur=9 thr=13 kg=0.2
+    th_gas_tear   | 催涙筒               | 催涙     | pb_th_can.2 #6d7a5c #c9a53e | 8400 | 4 | 港の騒ぎを追い散らすためにウォーデンが積んでいた筒。風下に立たないこと。 | dmg=3 rad=5 dur=20 kg=0.42
     @ kind=flare rad=6 fuse=0.5 thr=13 dur=60 kg=0.22
     th_flare_long | 長燃えの発炎筒       | 発炎筒   | pb_th_flare #c2432f | 2900 | 3 | 踏切の保守員が使う一分もの。足元を照らすか、だれかの目を引くか。 |
   `),

@@ -27,7 +27,7 @@ function landingSite(raid) {
   const { map, player: p, signal } = raid;
   const keepOff = [...raid.actors, signal?.radio, signal?.cache].filter(Boolean);
   const reserved = reservedTiles(raid, 2, keepOff);
-  const sight = (raid.cond.visRange + 2 * TILE) ** 2, apart = (SUPPLY.apart * TILE) ** 2, boss = map.def.boss, exit = SUPPLY.exitGap * TILE;
+  const sight = (Math.max(raid.cond.visRange, raid.view ? raid.view.R2 : 0) + 2 * TILE) ** 2, apart = (SUPPLY.apart * TILE) ** 2, boss = map.def.boss, exit = SUPPLY.exitGap * TILE;
   const far = (x, y) => raid.extracts.every((e) => x < e.x - exit || x > e.x + e.w + exit || y < e.y - exit || y > e.y + e.h + exit) &&
     (!boss || dist2(x, y, boss.x * TILE, boss.y * TILE) > (SUPPLY.bossGap * TILE) ** 2);
   const sites = walkingSites(raid, p, SUPPLY.walk[0], SUPPLY.walk[1], reserved, (tx, ty, x, y) => {

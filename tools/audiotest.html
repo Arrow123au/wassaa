@@ -65,7 +65,8 @@
   </section>
 </main>
 <script type="module">
-import { Audio, SOUND_NAMES, EXTRA_SOUNDS, MAX_VOICES, soundVariants, soundInfo, renderSound, renderScene } from '../js/core/audio.js';
+import { Audio, SOUND_NAMES, EXTRA_SOUNDS, MAX_VOICES, CUE_NAMES, SHOT_SETS, soundVariants, soundInfo, renderSound, renderScene, renderCue, cueInfo, loadBanks } from '../js/core/audio.js';
+import { BANK_NAMES, bankInfo, cueFor } from '../js/core/samples.js';
 import { TUNES, HUB_TUNES } from '../js/core/music.js';
 
 const $ = (id) => document.getElementById(id);
@@ -149,12 +150,26 @@ for (const [title, items] of GROUPS) {
   row.append(one, walk);
   pads.appendChild(s);
 }
+// recordings: a gun by its sound set, any cue by its name
+{
+  const s = document.createElement('section'), sel = (id, list) => '<select id="' + id + '">' + list.map((x) => '<option>' + x + '</option>').join('') + '</select>';
+  s.innerHTML = '<h2>録音</h2><div class="row"><label>銃 ' + sel('gset', Object.keys(SHOT_SETS)) + '</label><label><input id="gsup" type="checkbox"> 消音器</label><label><input id="gin" type="checkbox"> 屋内</label></div>' +
+    '<div class="row" style="margin-top:6px"></div><div class="row" style="margin-top:6px"><label>音 ' + sel('cue', CUE_NAMES) + '</label></div>';
+  const shot = () => { Audio.setIndoor($('gin').checked); fire('shot', { set: $('gset').value, sup: $('gsup').checked }); };
+  const button = (row, label, fn) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; row.appendChild(b); };
+  button(s.children[2], '単発', shot);
+  button(s.children[2], '連射 750発/分', () => { for (let i = 0; i < 10; i++) setTimeout(shot, i * 80); });
+  button(s.children[2], '装填', () => fire('reload', { set: $('gset').value, time: 2.4 }));
+  button(s.children[3], '再生', () => { const n = $('cue').value; if (cueInfo(n).loop) { start(); Audio.loop('test', n, {}); } else fire(n); });
+  button(s.children[3], 'ループ停止', () => Audio.loop('test', null));
+  pads.appendChild(s);
+}
 // ambient / heartbeat / muffle
 {
   const s = document.createElement('section');
   s.innerHTML = '<h2>環境音・心音・こもり</h2><div class="row"></div><div class="row" style="margin-top:6px"><label>心音 <input id="hb" type="range" min="0" max="1" step="0.05" value="0"></label><label>こもり <input id="muf" type="range" min="0" max="1" step="0.05" value="0"></label></div>';
   const row = s.children[1];
-  for (const [l, fn] of [['港 port', () => { start(); Audio.startAmbient('port'); }], ['隠れ家 hub', () => { start(); Audio.startAmbient('hub'); }],
+  for (const [l, fn] of [['港 port', () => { start(); Audio.startAmbient('port'); }], ['製油所 refinery', () => { start(); Audio.startAmbient('refinery'); }], ['造船所 shipyard', () => { start(); Audio.startAmbient('shipyard'); }], ['隠れ家 hub', () => { start(); Audio.startAmbient('hub'); }],
     ['停止', () => Audio.stopAmbient()], ['全停止', () => { Audio.stopAll(); Audio.stopAmbient(); Audio.setHeartbeat(0); $('hb').value = 0; }]]) {
     const b = document.createElement('button'); b.textContent = l; b.onclick = fn; row.appendChild(b);
   }
@@ -328,10 +343,11 @@ async function analyzeSounds(withCanvas) {
   return rows;
 }
 
-function check(list, ok, label, detail) { list.push({ ok: !!ok, label, detail }); }
 
-async function chainChecks() {
-  const out = [], data = {};
+/** Scenes through the whole engine. rec: with the recordings (loadBanks() first), else the synthesis alone. The music does not change: once is enough. */
+async function chainChecks(rec) {
+  const out = [], data = {}, tag = rec ? '録音: ' : '';
+  const check = (list, ok, label, detail) => list.push({ ok: !!ok, label: tag + label, detail });
   // 1) distance series for a rifle shot
   const ds = [0, 200, 400, 700, 1000, 1300], dist = [];
   for (const d of ds) {
@@ -395,6 +411,7 @@ async function chainChecks() {
   data.ambient = { port: { rmsDb: +ma.rmsDb.toFixed(1), peak: +ma.peak.toFixed(3), centroid: Math.round(ma.centroid) }, hub: { rmsDb: +mh.rmsDb.toFixed(1), peak: +mh.peak.toFixed(3), centroid: Math.round(mh.centroid) } };
   check(out, ma.rmsDb > -48 && ma.rmsDb < -22 && ma.peak < 0.5 && mh.rmsDb > -55 && mh.rmsDb < -24, '環境音: 控えめな音量（port/hub）', JSON.stringify(data.ambient));
   data.ambientCanvas = spectro(ap.buffer, 520, 64);
+  if (!rec) {
   // Isolate the music. Even with its volume turned all the way up, a raid may never schedule it.
   const music = async (volume, setup, seconds = 4) => {
     const { buffer } = await renderScene(seconds, async (e) => {
@@ -422,6 +439,7 @@ async function chainChecks() {
     peaks: [long.peak, tape.peak, debrief.peak].map((v) => +v.toFixed(2)), gaps: [tape.gap, debrief.gap], raidPeak: tapeRaid.late };
   check(out, [tape, debrief].every((m) => Math.abs(m.rmsDb - long.rmsDb) < 4 && m.peak < .9 && m.gap < 1.2) && tapeRaid.late === 0,
     '録音の曲: 合成曲と同じ大きさ、継ぎ目に無音なし、レイド中は停止', JSON.stringify(data.recordings));
+  }
   // 8) steps fade quickly with distance; quiet relative to gunshots
   const s0 = metrics((await renderScene(1, (e) => e.play('step', { surface: 'concrete', mode: 'walk', x: 0, y: 0, when: 0.05 }), { seed: 4 })).buffer);
   const s1 = metrics((await renderScene(1, (e) => e.play('step', { surface: 'concrete', mode: 'walk', x: 250, y: 0, when: 0.05 }), { seed: 4 })).buffer);
@@ -431,10 +449,107 @@ async function chainChecks() {
   return { checks: out, data };
 }
 
+/** Loudest 50 ms of a buffer (dB). */
+function loud50(buf) {
+  const x = mono(buf), n = Math.min(x.length, Math.round(buf.sampleRate * 0.05));
+  let s = 0, m = 0;
+  for (let i = 0; i < x.length; i++) { s += x[i] * x[i]; if (i >= n) s -= x[i - n] * x[i - n]; if (s > m) m = s; }
+  return db(Math.sqrt(m / n));
+}
+// Loudness window of a family: loudest 50 ms at playback level (cue gain and family mix), dB.
+const WINDOWS = [[/^shot\..*\.(near|mid|far)$/, -22, -3], [/^shot\..*\.sup$/, -30, -15], [/^explode/, -20, -1], [/^flashbang/, -14, -1], [/^tail/, -32, -10], [/^mech/, -48, -18],
+  [/^(reload|dry|swap|jam|unjam)/, -38, -12], [/^case/, -56, -26], [/^(whiz|crack|ricochet)/, -36, -10], [/^step/, -46, -24], [/^hit/, -34, -14], [/^(kia|mia|survive|extract_done|ui\.levelup|ui\.rare)$/, -24, -6],
+  [/^ui/, -36, -16], [/^amb/, -44, -8], [/./, -48, -6]];
+
+/** Every recorded cue: decodes, no clipping, no silence, clean edges, no DC, level inside the window of its family. */
+async function cueChecks() {
+  const rows = [], t0 = performance.now(), ok = await loadBanks(BANK_NAMES), info = bankInfo();
+  for (const name of CUE_NAMES) {
+    const ci = cueInfo(name), issues = [], seen = new Set();
+    let pk = 0, ld = -999, dur = 0;
+    for (let i = 0; i < ci.variants; i++) {
+      const b = renderCue(name, i);
+      if (!b) { issues.push('missing #' + i); continue; }
+      const m = metrics(b), l = loud50(b), x = b.getChannelData(0), n = x.length, tail = Math.round(b.sampleRate * 0.003);
+      pk = Math.max(pk, m.peak); ld = Math.max(ld, l); dur += b.duration;
+      if (!(m.peak > 0.02)) issues.push('silent #' + i);
+      if (m.peak * ci.gain * ci.mix > 1.6) issues.push('hot #' + i);
+      let over = 0, dc = 0, step = 0, end = 0;
+      for (let j = 0; j < n; j++) { if (Math.abs(x[j]) >= 1.25) over++; dc += x[j]; if (j) step = Math.max(step, Math.abs(x[j] - x[j - 1])); }
+      for (let j = n - tail; j < n; j++) end = Math.max(end, Math.abs(x[j]));
+      if (over) issues.push('clip #' + i);
+      if (Math.abs(dc / n) > 0.01) issues.push('DC #' + i);
+      if (ci.loop) { if (Math.abs(x[0] - x[n - 1]) > step * 1.05) issues.push('seam #' + i); } else {
+        if (Math.abs(x[0]) > 0.02 * m.peak) issues.push('click at the start #' + i);
+        if (end > 0.03 * m.peak) issues.push('click at the end #' + i);
+      }
+      const key = n + ':' + m.rms.toFixed(5);
+      if (seen.has(key)) issues.push('same variant twice #' + i);
+      seen.add(key);
+    }
+    const lvl = ld + db(ci.gain * ci.mix), w = WINDOWS.find((q) => q[0].test(name));
+    if (lvl < w[1] || lvl > w[2]) issues.push('level ' + lvl.toFixed(1) + ' outside ' + w[1] + '…' + w[2]);
+    rows.push({ name, bank: ci.bank, variants: ci.variants, dur, peak: pk, lvl, issues });
+  }
+  const checks = [], bad = rows.filter((r) => r.issues.length);
+  checks.push({ ok, label: '録音バンク: すべて読み込めて復号できる', detail: info.ready.join(' ') + ' / ' + (info.bytes / 1e6).toFixed(1) + ' MB / ' + Math.round(performance.now() - t0) + ' ms ' + info.errors.join('; ') });
+  checks.push({ ok: !bad.length, label: '録音: ' + rows.length + ' 音（' + rows.reduce((a, r) => a + r.variants, 0) + ' 変化）に無音・歪み・クリック・音量の外れなし', detail: bad.map((r) => r.name + '[' + r.issues.join(', ') + ']').join('; ') });
+  // One raid: all core banks and the ambience of one map.
+  const loops = (b) => /^amb_(port|refinery|shipyard)$/.test(b);
+  checks.push({ ok: info.bytes < 72e6, label: '録音: メモリ（全バンク。実際のレイドでは1マップ分だけ）', detail: (info.bytes / 1e6).toFixed(1) + ' MB, ' + BANK_NAMES.filter(loops).length + ' maps' });
+  const noCue = [...SOUND_NAMES, ...EXTRA_SOUNDS].filter((n) => n !== 'shot' && n !== 'ear_ring' && !cueFor(n, {}, { surface: 'concrete', mode: 'walk' }));
+  checks.push({ ok: !noCue.length, label: '録音: これまでの音の名前すべてに録音がある', detail: noCue.join(' ') });
+  return { rows, checks };
+}
+
+/** What only the recordings have: suppressed shots, bursts, ducking, rooms, loops. */
+async function recordedChecks() {
+  const out = [], sc = async (sec, fn, seed = 3) => { const r = await renderScene(sec, fn, { seed }); return { ...metrics(r.buffer), stats: r.stats, buf: r.buffer }; };
+  const add = (ok, label, d) => out.push({ ok: !!ok, label: '録音: ' + label, detail: typeof d === 'string' ? d : JSON.stringify(d) });
+  const sets = Object.keys(SHOT_SETS), near = {}, sup = {};
+  for (const s of sets) {
+    near[s] = await sc(1.6, (e) => e.play('shot', { set: s, when: 0.3 }));
+    sup[s] = await sc(1.6, (e) => e.play('shot', { set: s, sup: true, when: 0.3 }));
+  }
+  add(sets.every((s) => near[s].rmsDb - sup[s].rmsDb > 5 && near[s].peak <= 1), '消音器で 5 dB 以上静か（全 ' + sets.length + ' 種）', sets.map((s) => s + ' ' + (near[s].rmsDb - sup[s].rmsDb).toFixed(1)).join(', '));
+  add(near.antimat.rmsDb > near.sniper.rmsDb && near.sniper.rmsDb > near.rifle_mid.rmsDb && near.rifle_mid.rmsDb > near.smg.rmsDb, '大きな銃ほど大きい', { antimat: +near.antimat.rmsDb.toFixed(1), sniper: +near.sniper.rmsDb.toFixed(1), rifle: +near.rifle_mid.rmsDb.toFixed(1), smg: +near.smg.rmsDb.toFixed(1) });
+  // 900 rounds a minute: every shot must still stand out from the one before
+  const burst = await sc(1.8, (e) => { for (let i = 0; i < 15; i++) e.play('shot', { set: 'smg', when: 0.3 + i / 15 }); });
+  const x = mono(burst.buf), sr = burst.buf.sampleRate, pk = (a, b) => { let s = 0, i0 = Math.round(a * sr), i1 = Math.round(b * sr); for (let i = i0; i < i1; i++) s += x[i] * x[i]; return Math.sqrt(s / (i1 - i0)); };
+  const crest = [];
+  for (let i = 4; i < 14; i++) { const t = 0.3 + i / 15 + 0.012; crest.push(db(pk(t, t + 0.012) / pk(t - 0.02, t - 0.008))); }
+  const avg = crest.reduce((a, b) => a + b, 0) / crest.length;
+  add(avg > 3 && burst.peak <= 1, '連射（毎分900発）でも一発ずつ立つ', 'attack over the valley ' + avg.toFixed(1) + ' dB, peak ' + burst.peak.toFixed(2));
+  const room = await sc(2, (e) => { e.setIndoor(true); e.play('shot', { set: 'pistol', when: 0.3 }); });
+  add(Math.abs(room.rmsDb - near.pistol.rmsDb) > 0.3 || room.t20Ms !== near.pistol.t20Ms, '屋内の反響は屋外と違う', { out: [near.pistol.t20Ms, +near.pistol.rmsDb.toFixed(1)], room: [room.t20Ms, +room.rmsDb.toFixed(1)] });
+  const reload = await sc(3.5, (e) => { e.play('reload', { set: 'rifle_mid', time: 2.4, when: 0.1 }); e.play('reload_done', { set: 'rifle_mid', time: 1, when: 2.5 }); });
+  add(reload.stats.played === 3 && reload.peak < 0.6, '装填: 外す・入れる・引くの三つ', reload.stats);
+  // an enemy who reloads next to the player leaves the player's magazine alone; a swap takes it back
+  const two = await sc(3.5, (e) => { e.play('reload', { set: 'rifle_mid', time: 2.4, when: 0.1 }); e.play('reload', { set: 'smg', time: 2, x: 100, y: 0, when: 0.6 }); });
+  const swap = await sc(3.5, (e) => { e.play('reload', { set: 'rifle_mid', time: 2.4, when: 0.1 }); e.play('swap', { when: 0.6 }); });
+  const lateRms = (r, t0, t1) => { const y = mono(r.buf), q = r.buf.sampleRate; let s = 0; for (let i = Math.round(t0 * q); i < t1 * q; i++) s += y[i] * y[i]; return db(Math.sqrt(s / ((t1 - t0) * q))); };
+  add(two.stats.played === 4 && lateRms(two, 1.55, 2) > -50 && lateRms(swap, 1.55, 2) < -80, '装填: 敵の装填では途切れず、持ち替えで止まる', { both: +lateRms(two, 1.55, 2).toFixed(1), swap: +lateRms(swap, 1.55, 2).toFixed(1) });
+  const heal = await sc(6.5, (e) => e.play('heal', { kind: 'surgery', time: 5.5, delay: 0.3 }));
+  add(lateRms(heal, 0, 0.28) < -80 && lateRms(heal, 4, 5) > -55 && lateRms(heal, 6, 6.4) < -80, '治療: 終わりまで手が動き、そこで止まる', [lateRms(heal, 0, 0.28), lateRms(heal, 4, 5), lateRms(heal, 6, 6.4)].map((v) => +v.toFixed(1)));
+  const boom = await sc(3, (e) => e.play('explode', { x: 60, y: 0, when: 0.3 })), far = await sc(3, (e) => e.play('explode', { x: 1800, y: 0, when: 0.3 }));
+  add(boom.peak <= 1 && boom.rmsDb > far.rmsDb + 12 && far.centroid < boom.centroid * 0.6, '爆発: 近くは重く、遠くは低い', { near: +boom.rmsDb.toFixed(1), far: +far.rmsDb.toFixed(1), hz: [Math.round(boom.centroid), Math.round(far.centroid)] });
+  const all = await sc(6, (e) => { // everything at once
+    e.startAmbient('refinery', { forceEvents: true }); e.setTide(1); e.loop('f', 'fire_loop', { x: 90, y: 0 });
+    for (let i = 0; i < 50; i++) e.play('shot', { set: 'lmg', when: 0.3 + i * 0.09 });
+    for (let i = 0; i < 50; i++) e.play('shot', { set: sets[i % sets.length], x: 300 + i * 9, y: -200, when: 0.35 + i * 0.1 });
+    for (let i = 0; i < 4; i++) e.play('explode', { x: -150, y: 60, when: 1 + i });
+    for (let i = 0; i < 40; i++) e.play('hit_wall', { x: 100, y: 30, surface: i % 2 ? 'metal' : 'wood', when: 0.4 + i * 0.1 });
+  });
+  add(all.peak <= 1 && all.stats.maxVoices <= MAX_VOICES && all.stats.dropped < all.stats.played * 0.5, '全部同時でもクリップせず上限内', { peak: +all.peak.toFixed(2), ...all.stats });
+  return out;
+}
+
 async function liveCheck() {
   // Uses the real (live) engine. Needs a running AudioContext (user gesture or autoplay flag).
-  const res = { ran: false };
+  // First with the banks out of reach: the synthesis has to carry the game as before. Then they come back.
+  const res = { ran: false }, realFetch = window.fetch;
   try {
+    window.fetch = (u, ...a) => (String(u).includes('/sfx/') ? Promise.reject(new Error('blocked by the test')) : realFetch(u, ...a));
     Audio.init(); Audio.unlock();
     for (let i = 0; i < 40 && Audio.info().state !== 'running'; i++) await new Promise((r) => setTimeout(r, 50));
     const i0 = Audio.info();
@@ -469,9 +584,20 @@ async function liveCheck() {
     await new Promise((r) => setTimeout(r, 1200));
     const i1 = Audio.info();
     res.after = { voices: i1.voices, maxVoices: i1.maxVoices, played: i1.played, dropped: i1.dropped, stolen: i1.stolen, ambient: i1.ambient, heartbeat: i1.heartbeat, time: +performance.now().toFixed(0) };
+    window.fetch = realFetch;
+    const t1 = performance.now();
+    while (Audio.info().banks.ready.length < 6 && performance.now() - t1 < 15000) await new Promise((r) => setTimeout(r, 100));
+    const p0 = Audio.info().played;
+    for (const [n, o] of [['shot', { set: 'dmr' }], ['step', { surface: 'metal' }], ['hit.glass', {}], ['explode', { x: 200, y: 100 }], ['ui_click', {}]]) Audio.play(n, o);
+    res.fireLoop = Audio.loop('t', 'fire_loop', { x: 150, y: 100 });
+    await new Promise((r) => setTimeout(r, 300));
+    Audio.loop('t', null);
+    const i2 = Audio.info();
+    res.banks = { ready: i2.banks.ready, mb: +(i2.banks.bytes / 1e6).toFixed(1), played: i2.played - p0, loops: i2.loops, bakeMbLeft: +(i2.bake.bytes / 1048576).toFixed(1) };
+    res.recorded = i2.banks.ready.length >= 6 && res.fireLoop && i2.played - p0 >= 5 && i2.loops === 0;
     Audio.setMuffle(0); Audio.setHeartbeat(0); Audio.stopAmbient(); Audio.stopAll();
-    res.ok = res.threw === 0 && res.ghostPlayed === 0 && res.warned === 0 && res.bake.done && res.bake.failed === 0 && res.bake.count > 0 && i1.maxVoices <= MAX_VOICES;
-  } catch (e) { res.error = String(e && e.stack || e); }
+    res.ok = res.recorded && res.threw === 0 && res.ghostPlayed === 0 && res.warned === 0 && res.bake.done && res.bake.failed === 0 && res.bake.count > 0 && i1.maxVoices <= MAX_VOICES;
+  } catch (e) { res.error = String(e && e.stack || e); } finally { window.fetch = realFetch; }
   return res;
 }
 
@@ -482,8 +608,12 @@ async function runAll(withCanvas = true) {
   $('summary').textContent = '解析中…';
   const t0 = performance.now();
   const rows = await analyzeSounds(withCanvas);
-  const chain = await chainChecks();
+  const chain = await chainChecks(false); // nothing is loaded yet: the synthesis
   const live = await liveCheck();
+  const cues = await cueChecks();
+  const recorded = await chainChecks(true);
+  chain.checks.push(...cues.checks, ...recorded.checks, ...(await recordedChecks()));
+  chain.data.recorded = recorded.data;
   const fails = rows.filter((r) => r.issues.length);
   const chainFails = chain.checks.filter((c) => !c.ok);
   const ok = !fails.length && !chainFails.length && (!live.ran || live.ok);
@@ -515,8 +645,8 @@ async function runAll(withCanvas = true) {
   const ms = Math.round(performance.now() - t0);
   $('summary').innerHTML = (ok ? '<span class="pass">ALL PASS</span>' : '<span class="fail">FAIL</span>') + ' — ' + rows.length + ' renders, ' + fails.length + ' sound failures, ' + chainFails.length + ' chain failures, ' + ms + ' ms';
   $('run').disabled = false;
-  delete chain.data.ambientCanvas;
-  const report = { ok, ms, rows: rows.map(({ canvas, ...r }) => r), chain: { checks: chain.checks, data: chain.data }, live };
+  delete chain.data.ambientCanvas; delete chain.data.recorded.ambientCanvas;
+  const report = { ok, ms, rows: rows.map(({ canvas, ...r }) => r), chain: { checks: chain.checks, data: chain.data }, live, cues: cues.rows };
   window.__audioReport = report;
   window.__audioDone = true;
   return report;

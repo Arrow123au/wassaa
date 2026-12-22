@@ -35,7 +35,7 @@ export default [
     vest_harbor   | 港湾警備の防弾ベスト | 港湾警備   | ar_soft.0 *shield     | 9600 | 2 | 正面ゲートの詰所に吊られていた標準品。帯が四本、脇までしっかり締まる。 | kg=4.9 dur=56 spd=-3 cov=belly
     vest_long     | 長胴の防弾ベスト     | 長胴       | ar_soft.3             | 13500 | 3 | 喉当てと前垂れで急所を余さず隠す。階段を降りるときだけ邪魔になる。 | kg=6.0 dur=64 cov=belly,neck
     vest_sleeve   | 半袖の防弾着         | 半袖防弾   | ar_soft.4             | 12000 | 2 | 二の腕まで繊維を重ねた巡視艇の装備。板はないが、動きは軽い。 | 3x3 kg=5.2 dur=58 spd=-3 cov=arms,belly
-    vest_slick    | 薄型キャリア「凪」   | 凪         | ar_pc.0 *wave         | 15500 | 3 | 飾りを全部そぎ落とした樹脂板のキャリア。外套の下でも目立たない。 | 2x2 kg=4.5 dur=50 spd=-3 mat=poly
+    vest_slick    | 薄型キャリア「凪」   | 凪         | ar_pc.0 *wave         | 15500 | 3 | 飾りをすべてそぎ落とした樹脂板のキャリア。外套の下でも目立たない。 | 2x2 kg=4.5 dur=50 spd=-3 mat=poly
     vest_triple   | 三連弾倉キャリア     | 三連       | ar_pc.1               | 14200 | 3 | 前に弾倉を三本差したままの、哨戒班の一着。板は割れやすい陶製だ。 | 3x3 kg=6.4 dur=54 mat=ceramic
     vest_flare    | 発炎筒キャリア       | 発炎筒胴   | ar_pc.5               | 11000 | 2 | 前列に使用済みの発炎筒が五本。中の鋼板は、錆びても仕事をする。 | 3x3 kg=7.4 dur=74 mat=steel spd=-5
     vest_sewn     | 鉄板縫いの作業着     | 鉄板着     | ar_jacket.4           | 9800 | 2 | 腕にも胸にも鉄片を縫い付けた、溶接組合の自衛の品。洗濯はできない。 | 3x3 kg=7.8 dur=72 mat=steel cov=arms,belly spd=-6

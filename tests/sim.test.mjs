@@ -5,6 +5,7 @@ import { findPath } from '../js/world/path.js';
 import { GameMap } from '../js/world/map.js';
 import { TILE, XP } from '../js/config.js';
 import { Raid } from '../js/raid/raid.js';
+import { isLocked } from '../js/raid/lock.js';
 import { on, clearAll } from '../js/core/events.js';
 import { newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, buy, sell, offersFor, netWorth, claimFreeKit, canClaimFreeKit, deployWarning } from '../js/game/profile.js';
 import { allItems, autoPlace, canPlace, place, removeItem, findSpace, makeGrid, sortGrid, countItem } from '../js/game/inventory.js';
@@ -117,7 +118,7 @@ for (const map of Object.values(MAPS)) {
   beginRaid(p);
   const raid = new Raid({ mapDef: map, inv: p.loadout, seed: 3, profile: p, dev: { god: true } });
   const inp = mkInput();
-  const c = raid.containers.find((cc) => cc.grid.items.length > 0);
+  const c = raid.containers.find((cc) => cc.grid.items.length > 0 && !isLocked(cc));   // BETA 0.8: some boxes are locked (tests/locks.test.mjs)
   // teleport next to the container
   const spot = raid.map.nearestFree(c.x, c.y + 30, 3) || [c.x, c.y + 30];
   raid.player.x = spot[0]; raid.player.y = spot[1];
