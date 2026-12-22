@@ -3,8 +3,6 @@
 export const App = {
   /** Deploy into a raid with the current loadout. */
   startRaid: () => {},
-  /** End the current raid early (dev / give-up). */
-  abandonRaid: () => {},
   /** Persist the profile (debounced cloud). */
   save: () => {},
   /** Switch screens: 'title' | 'hub' | 'raid' | 'result'. arg = hub tab etc. */
@@ -16,8 +14,6 @@ export const App = {
   /** UI sound (ui_click, ui_buy, ui_sell, ui_error, ui_task, levelup, zip...). */
   sfx: (name) => {},
   haptic: (pattern) => {},
-  /** Resume a paused raid. */
-  resume: () => {},
   /** Reset the save (after confirm). */
   resetSave: () => {},
   /** Open the settings panel (implemented by screens.js, wired by main). */

@@ -8,13 +8,10 @@ const flag = (k, d) => (P.has(k) ? P.get(k) !== '0' : d);
 const $ = (id) => document.getElementById(id);
 const css = (el, o) => { Object.assign(el.style, o); return el; };
 const FONT_JP = '"Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", "IPAGothic", sans-serif';
-const FONT_NUM = '"Big Shoulders Display", "Arial Narrow", sans-serif';
 
-// Google Fonts only for humans (automation runs offline with local fallbacks).
-if (!navigator.webdriver) {
-  for (const href of ['https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap']) {
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l);
-  }
+// The bundled fonts of the game (css/game.css has the same files).
+for (const [name, file, weight] of [['Big Shoulders Display', 'BigShouldersDisplay', '100 900'], ['Zen Kaku Gothic New', 'ZenKakuGothicNew-Medium', '500'], ['Zen Kaku Gothic New', 'ZenKakuGothicNew-Bold', '700']]) {
+  document.fonts.add(new FontFace(name, 'url("../assets/fonts/' + file + '.woff2") format("woff2")', { weight, display: 'swap' }));
 }
 
 css(document.documentElement, { height: '100%', background: '#050807' });

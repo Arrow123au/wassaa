@@ -35,7 +35,6 @@
 @keyframes inv-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* scrolling columns (set per layout below) */
-.inv-scroll,
 .inv-raid.land .inv-slotcol, .inv-raid.land .inv-carried,
 .inv-raid.port .inv-self,
 .inv-hub.wide .inv-slotcol, .inv-hub.wide .inv-carried,

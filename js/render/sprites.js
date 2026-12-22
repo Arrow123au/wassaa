@@ -2477,8 +2477,3 @@ export function drawWater(ctx, x0, y0, x1, y1, t, map) {
     }
   } catch (e) { warn(e); } finally { ctx.restore(); }
 }
-
-/** Faction palettes (read-only) for other modules that want matching colours (HUD markers etc.). */
-export const FACTION_COLORS = Object.freeze({
-  runner: PAL_RUNNER.cloth, stray: RAG[0], warden: PAL_WARDEN.cloth, rival: PAL_RIVAL.cloth, boss: PAL_BOSS.mask,
-});

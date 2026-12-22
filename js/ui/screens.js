@@ -14,7 +14,7 @@ import { InvUI } from './invui.js';
 import { factionName, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
 import {
-  svg, MINATO, itemImg, itemName, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
+  svg, MINATO, itemImg, itemName, miniGrid, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
   updateSettingsCloud, claimableCount, levelNotice, safe, isTouch, whenIcons, iconsLoaded, reducedMotion, reveal, resetHubState,
 } from './hubparts.js';
 import { HideoutPane, hideoutBadge } from './hideoutui.js';

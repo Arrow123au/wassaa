@@ -145,6 +145,7 @@ async function exercise(width, height, map) {
     await has(() => document.querySelector('.ht-name').textContent === '通信箱');
     await go('cache');
     await has(() => window.__fog.G.raid.interactTarget?.type === 'cache');
+    await has(() => document.querySelector('.tc-btn-interact .tc-cap').textContent === '開ける');
     await page.waitForTimeout(330);
     await shot('cache');
     await action('interact', 'f');
@@ -156,6 +157,8 @@ async function exercise(width, height, map) {
     await has(() => window.__fog.G.raid.signal.cache.grid.items.length === 0);
     await press('#inv-overlay .inv-x');
     await has(() => !window.__fog.InvUI.isOpen());
+    await has(() => window.__fog.G.raid.interactTarget?.label === '通信箱（空）');
+    await has(() => document.querySelector('.tc-btn-interact .tc-cap').textContent === '空');
     assert.equal(await page.evaluate(() => window.__fog.G.profile.flags.recordings.length), 0);
     assert.equal(await page.evaluate(() => window.__fog.G.raid.stats.shots), 0, 'no tap shots from the map or the guide');
     await page.evaluate(() => {

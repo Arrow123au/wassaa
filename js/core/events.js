@@ -44,7 +44,11 @@ Simulation events (payload fields):
  signal      { phase: 'pulse'|'located'|'secured', at }  霧中通信
  supply_drop { drop }                                 the supply crate is down and its flare burns (raid/supply.js)
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
+ siren       { ex }                                   a switch exit has just opened
+ tide        { phase: 'start'|'tick', dmg }           the white tide after the time limit
  toast       { msg, kind: 'info'|'warn'|'good'|'bad' }
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  raid_end    { state, result }
+ ui_buy      {}                                       a paid exit was opened (cash sound)
+ render_quality { q, auto, slow }                     the renderer lowered the quality by itself
 */

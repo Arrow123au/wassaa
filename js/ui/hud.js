@@ -866,7 +866,7 @@ function updateButtons(raid, p) {
   const t = playing ? raid.interactTarget : null;
   B_INT.visible = !!t;
   let label = null;
-  if (t) label = (t.type === 'container' || t.type === 'cache') && /\(空\)$/.test(t.label) ? '空' : VERB[t.type] || t.label;
+  if (t) label = t.label.endsWith('（空）') ? '空' : VERB[t.type] || t.label;
   B_INT.label = label;
   try { Input.setButton('interact', B_INT); } catch (e) { /* input not ready */ }
   // full contextual label beside the button (or above the weapon card without touch controls)

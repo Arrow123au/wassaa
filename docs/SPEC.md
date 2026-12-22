@@ -122,8 +122,7 @@ Without `ld.i` a magazine goes with its gun: all rounds of an issued gun are fre
 the ordinary rounds first.
 Helpers in `js/game/itemutil.js` (core): `def(it|id)` (an unknown id gives a worthless placeholder marked `missing`),
 `newItem(id, opts)`, `itemSize(it) → [w,h]` (rotation aware), `itemValue(it)` (count/durability/loaded-ammo aware),
-`ownValue(it)` (the same without bag contents), `issuedRounds(it)`, `itemWeight(it)` (recursive), `itemLabel(it)`,
-`cloneItem(it)`.
+`ownValue(it)` (the same without bag contents), `issuedRounds(it)`, `itemWeight(it)` (recursive), `cloneItem(it)`.
 
 ### 3.3 Grids (`js/game/inventory.js`, core)
 `Grid = { w, h, items: [ { it, x, y } ] }` (x,y = top-left cell). API:
@@ -143,7 +142,8 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   loadout: { primary, secondary, armor, helmet, rig, backpack: item|null, pockets: Grid(4×1), pouch: Grid(2×2) },
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
-  settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps },
+  settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps,
+    voice, controlScale, controlOpacity, silentAudio, shake, fullscreen },
   flags: { map: 'port'|'refinery'|'shipyard', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
@@ -160,7 +160,7 @@ reload: null | { t, total }, heal: null | { t, total, it }, fireCd, bloom (deg),
 dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each frame),
 hurtT (seconds since last damage), lastAttacker (actor|null), alert (0..1, AI), brain (AI state object)
 ```
-Methods (core): `activeWeapon()`, `ammoInMag()`, `canFire()`, `tryFire(raid)`, `startReload(raid)`,
+Methods (core): `activeWeapon()`, `ammoInMag()`, `tryFire(raid)`, `startReload(raid)`,
 `startSwap(raid)`, `startHeal(raid, it)`, `moveInput(raid, dx, dy, dt, mode)` (mode 'sneak'|'walk'|'sprint'),
 `faceTowards(angle, dt, turnRate)`, `takeHit(raid, hit)`.
 
@@ -171,7 +171,7 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   ground: GroundItem[], extracts: Extract[], switches: Switch[], noises: Noise[],
   cond: { fog:'light'|'heavy', label, visRange },
   stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, switches: [ids], killer }, startValue (CR at stake), start: [x, y],
-  quiet (s of peace left at the start, §4), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
+  quiet (s of peace left at the start, §10), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
   signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1) }
@@ -185,8 +185,7 @@ Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voic
             'signal'|'supply' }   // 'switch': control panel, also the siren of an exit that opens; 'signal': the radio
 ```
 Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`,
-`raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.interactTarget` (set by `updateInteract()`),
-`raid.actorsNear(x,y,r)`.
+`raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.interactTarget` (set by `updateInteract()`).
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all three raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
@@ -279,14 +278,15 @@ GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes)`, `blocksMov
   Levels at 0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000 (Lv1–Lv10).
 - Economy: trader buy price = value × 1.25, sell price = value × 0.55 (armor scaled by durability).
   New profile: 25,000 CR + starter kit (pistol_hound, 45× a9_fmj, 2× bandage, 1× medkit, bp_sling).
-  Free issue kit (pistol_hound + 30× a9_fmj + bandage) claimable whenever the player owns no weapon.
+  Free issue kit (pistol_hound + 30× a9_fmj + bandage), once per raid, while the player owns no weapon and cannot pay for
+  the cheapest gun with a pack of ammo (§11).
 
 ## 5. Controls (summary — exact behaviour in js/core/input.js)
 
 Touch (landscape and portrait): floating move stick on the left half (small deflection < 0.45 = sneak),
 floating aim stick on the right half (deflection ≥ 0.62 = fire; ring turns red), buttons: reload,
 swap, heal, interact (contextual, large), sprint toggle, inventory, map, pause. Aim assist: gentle
-magnetism toward visible enemies within 9° (setting). Haptics via navigator.vibrate where supported.
+magnetism toward visible enemies (setting): ±10°, 60 % on touch, ±9° on a gamepad. Haptics via navigator.vibrate where supported.
 Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap,
 H heal, F/E interact, Tab/I inventory, M map, Esc pause.
 
@@ -313,7 +313,7 @@ hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filt
 - `node tools/serve.mjs` serves the project on http://localhost:8765 .
 - `node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"] [--wait=ms] [--eval="js run before the shot"]`
   takes a Playwright screenshot (pre-installed Chromium; never run `playwright install`).
-- URL params: `?dev=1` dev panel + `window.__fog` debug handle, `?scene=raid` jump straight into a raid
+- URL params: `?dev=1` `window.__fog` debug handle, fps line and every row of 設定, `?scene=raid` jump straight into a raid
   with the profile's own loadout (it counts as a real raid), `?seed=N` fixed raid seed, `?scene=hub`.
 - Pure modules get node tests in `tests/*.test.mjs` runnable with `node --test tests/*.test.mjs`.
 
@@ -397,12 +397,12 @@ Integration facts (core, already implemented):
   own small controls) < `#inv-overlay` 20. `#modal` 100, `#toasts` 90 sit above every screen.
 - CSS files (each owned by one agent; index.html links all): `css/game.css` (core: variables, reset, `.btn`, `.panel`,
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
-  `css/screens.css` (screens). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
+  `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
 - `main.js` owns: boot, the rAF loop, screen switching (`App.show`), raid lifecycle, pause menu, the global action
   routing (`pause`, `inventory`, `map` from `Input.pressed`), settings application, saving. UI modules never import
-  main.js: they call the `App` facade (`js/core/app.js`): `startRaid, abandonRaid, save, show, toast, confirm, sfx,
-  haptic, resume, resetSave, openSettings, applySettings`.
+  main.js: they call the `App` facade (`js/core/app.js`): `startRaid, save, show, toast, confirm, sfx, haptic, resetSave,
+  openSettings, applySettings`.
 - Per frame during a raid main calls, in order: `Input.update(dt)`; action routing; `raid.update(dt', Input)` (1–3
   substeps, dt' ≤ 1/30); `present(raid, dt)` (audio listener, heartbeat, FX.update); `InvUI.update(raid, dt)` if open;
   `HUD.update(raid, dt)`; `Render.draw(raid, dt)`.
@@ -416,8 +416,7 @@ Integration facts (core, already implemented):
   overlay is open; moving away (> 1.7× interact range) auto-closes the loot pane.
 - After any UI change to the player's carried items during a raid call `raid.onInventoryChanged()`; in the hub call
   `App.save()`.
-- Events the UI may listen to (`on(name, fn)` from `js/core/events.js`): see events.js header; plus `alert`
-  `{ a, level: 'suspicious'|'combat' }` (emitted by ai.js), `loot_open`, `loot_close`, `raid_end`, `search`.
+- Events the UI may listen to (`on(name, fn)` from `js/core/events.js`): the comment at the end of events.js lists them all.
 
 ### js/render/render.js (render agent)
 ```
@@ -454,8 +453,8 @@ shadowBlur / ctx.filter / per-frame allocations; integer coordinates for blits.
 ### js/raid/ai.js (ai agent) — replaces the current stub
 `aiInit(raid, a, info)` (info: `{ role:'patrol'|'guard'|'boss'|'rival'|'reinforce', zone, spawn, leader }`) and
 `aiUpdate(raid, a, dt)`. Uses only the Actor/Raid API (`a.moveInput`, `a.faceTowards`, `a.tryFire`,
-`a.startReload`, `raid.los`, `raid.noises`, `raid.hostile`, `raid.actorsNear`) and path.js. States: patrol →
-suspicious → investigate → combat → search → return. Perception: 90° cone, range from `raid.cond.visRange`
+`a.startReload`, `raid.los`, `raid.noises`, `raid.hostile`) and path.js. States: patrol →
+suspicious → investigate → combat → search → return. Perception: 90° cone (100° for wardens, guards and bosses), range from `raid.cond.visRange`
 (×0.85 for strays), detection meter 0.4–2 s (faster near/central, slower in periphery; player sneaking halves it),
 hearing `raid.noises` within their radius → investigate the noise position (not the live player position). Combat:
 ≥ 0.6 s reaction; fire walks in (first shots pass beside the target) and settles over ~2–3.5 s of continuous sight
@@ -530,7 +529,7 @@ export const Screens = { init(), show(name, arg), refresh(), tick(dt), openSetti
 Title (`#scr-title`: FOGLINE / フォグライン logo, station frequency, radio illustration with drifting fog,
 タップで開始 or クリックで開始, save status and version), hub (`#scr-hub`: header with credits, level/XP, cloud status; tabs 出撃 / 倉庫 /
 隠れ家 / 取引 / 依頼 / 記録 / 設定 (keys 1–7; 隠れ家 is §12)), result (`#scr-result`: arg `{ result, applied }`). 出撃: loadout summary, map card
-(destination selector, 10 min, extracts), deploy button (`App.startRaid()`), free kit when the player owns no weapon,
+(destination selector, 10 min, extracts), deploy button (`App.startRaid()`), free kit when the player has no weapon and cannot pay for one (§11),
 first-raid tips. 倉庫: `InvUI.mountHub`. 取引: broker ミナト offers by level (`offersFor`, `buy`), sell items
 from the stash (`sell`). Both sale screens show `handoverWarning(profile, item)` for active deliveries
 and those ready to unlock by claiming completed jobs. Check bag contents too. After delivery, there is no
@@ -712,7 +711,7 @@ Opening the case supplies the next uncollected entry for the map. `Raid.end` rep
 Death, first-run protection, MIA and interrupted sessions never bank an entry. Migration normalises
 the IDs against the nine local recordings. The record uses no inventory space. The physical items use
 normal collection, pouch and loss rules. Each case has the local handover item, medical supplies,
-10–18 AP rounds and a 40% chance of a local valuable. Cases remain available after the story ends.
+10–18 rounds of the station's ammo (9mm AP, 5.56 AP, at the shipyard 12ga slugs) and a 40% chance of a local valuable. Cases remain available after the story ends.
 
 | Station | Delivery | Optional find | Final job unlock |
 |---|---|---|---|

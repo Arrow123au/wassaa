@@ -192,7 +192,6 @@ async function startRaid(opts = {}) {
   safe(() => Coach.begin(raid), 'coach.begin');
   show('raid');
   safe(() => Audio.startAmbient('port'), 'audio.ambient');
-  emit('raid_start', { raid });
   last = performance.now();
   return true;
 }
@@ -450,14 +449,12 @@ function devHandle() {
 function wireApp() {
   Object.assign(App, {
     startRaid: (o) => startRaid(o),
-    abandonRaid: () => abandonRaid(),
     save: () => { if (G.profile) save(G.profile); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),
     sfx: (name) => safe(() => Audio.play(name), 'audio'),
     haptic: (pattern) => safe(() => Input.haptic(pattern), 'haptic'),
-    resume: () => closePause(),
     resetSave: async () => {
       const ok = await confirmDialog('セーブデータを初期化しますか？\n所持品・クレジット・進行状況がすべて消え、最初からになります。', '初期化する', 'やめる', true);
       if (!ok) return false;

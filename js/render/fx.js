@@ -1644,8 +1644,6 @@ export const FX = {
   prewarm() { if (!sprTried) buildSprites(); return !!SPR; },
   /** Optional solid test (x, y) => bool so casings bounce off walls instead of landing on them. null to clear. */
   setCollider(fn) { collider = typeof fn === 'function' ? fn : null; },
-  /** Map legend char → surface name usable by impact()/dust() (e.g. '#' → 'concrete', 'H' → 'metal'). */
-  surfaceForChar(ch) { return (typeof ch === 'string' && CHAR_SURF[ch]) || 'concrete'; },
   /** One tracer per live bullet ({px,py,x,y,color}); call once per frame after bullets move. */
   trails,
   /** Subscribe to the core event bus (pass `on` from core/events.js): shot, impact, hit, death, step.

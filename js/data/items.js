@@ -392,4 +392,3 @@ export const ITEMS = {
 };
 
 /** All item ids in definition order. */
-export const ITEM_IDS = Object.keys(ITEMS);

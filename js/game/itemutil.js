@@ -86,7 +86,6 @@ export function itemBadge(it) {
   return '';
 }
 
-export function itemLabel(it) { return def(it).name; }
 
 /** Deep clone (JSON-safe) with fresh uids for the item and nested contents. */
 export function cloneItem(it, freshIds = true) {
@@ -98,4 +97,3 @@ export function cloneItem(it, freshIds = true) {
   return c;
 }
 
-export const isStackable = (it) => !!def(it).stack;

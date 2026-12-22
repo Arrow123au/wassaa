@@ -200,11 +200,6 @@ export class Actor {
     return true;
   }
 
-  canFire() {
-    const w = this.activeWeapon();
-    return !!w && !this.dead && this.fireCd <= 0 && !this.busy();
-  }
-
   /** Attempt one shot (respects fire rate). Returns true if a shot was fired. */
   tryFire(raid) {
     const w = this.activeWeapon();

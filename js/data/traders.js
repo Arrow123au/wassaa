@@ -88,7 +88,6 @@ export const BROKER = {
 };
 
 /** All traders by id (only Minato in the alpha). */
-export const TRADERS = { minato: BROKER };
 
 /**
  * Offers unlocked at a player level (level < 1 or NaN → level 1). Returns fresh copies with `n` always set

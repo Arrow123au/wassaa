@@ -73,7 +73,6 @@ export function removeItem(grid, it) {
   return grid.items.splice(i, 1)[0];
 }
 
-export function entryOf(grid, it) { return grid ? grid.items.find((e) => e.it === it) || null : null; }
 
 /** Item entry covering cell (x,y) or null. */
 export function cellOwner(grid, x, y) {

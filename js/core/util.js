@@ -4,7 +4,6 @@ export const TAU = Math.PI * 2;
 export const DEG = Math.PI / 180;
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const lerp = (a, b, t) => a + (b - a) * t;
 export const dist2 = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay; return dx * dx + dy * dy; };
 export const dist = (ax, ay, bx, by) => Math.sqrt(dist2(ax, ay, bx, by));
 /** Wrap angle to (-PI, PI]. */
@@ -13,7 +12,6 @@ export const wrapAngle = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; 
 export const angleDiff = (a, b) => wrapAngle(b - a);
 /** Move angle a toward b by at most step radians. */
 export const turnToward = (a, b, step) => { const d = angleDiff(a, b); return Math.abs(d) <= step ? b : a + Math.sign(d) * step; };
-export const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
 export const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60); const r = s % 60; return m + ':' + String(r).padStart(2, '0'); };
 

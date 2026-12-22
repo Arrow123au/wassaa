@@ -482,18 +482,11 @@ export function drawIcon(ctx, key, x, y, w, h, opts) {
   }
 }
 
-/** Convenience: draw an item def's icon (uses def.icon / tint / caliber / id variant). */
-export function drawIconDef(ctx, def, x, y, w, h, extra) {
-  const o = iconOpts(def);
-  if (extra) Object.assign(o, extra);
-  drawIcon(ctx, def && def.icon, x, y, w, h, o);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Cache: WeakMap(def object) → Map(numKey → entry) for allocation-free hits; string-keyed backup map
 // so look-alike def objects (e.g. freshly built placeholder defs) never regenerate.
 const MAX_CACHE = 360;
-let _byDef = new WeakMap();
+const _byDef = new WeakMap();
 const _byKey = new Map();
 const cellsOf = (v) => (Number.isFinite(+v) && +v >= 1 ? Math.min(12, Math.round(+v)) : 1);
 function entryFor(def, cellPx, dpr, rotated) {
@@ -566,12 +559,8 @@ export function iconURL(def, cellPx = 48, dpr = 2, rotated = false) {
   } catch (e) { return ''; }
 }
 
-/** Drop all cached canvases/URLs (e.g. after web fonts load, so ammo marks use the display font). */
-export function clearIconCache() { _byDef = new WeakMap(); _byKey.clear(); }
-
 // =============================================================================================
 // Shared detail helpers
-const BASE = { line: true };
 function screw(R, x, y, r, col) {
   R.part(P().circ(x, y, r), col || C.steel, { d: r * 0.6, hw: 0.8, line: true });
   if (R.lod > 60) R.line(P().m(x - r * 0.6, y + r * 0.35).l(x + r * 0.6, y - r * 0.35), OUTLINE, 0.7, { a: 0.7 });

@@ -162,7 +162,7 @@ function mergeStacks(items) {
 // ───────────────────────────── loot tables ─────────────────────────────
 // pool rows: [itemId, weightTier1, weightTier2, weightTier3]; count: [min, max] per tier.
 
-/** Container loot tables (exported for the dev panel / balance tests). */
+/** Container loot tables (exported for the balance tests). */
 export const LOOT_TABLES = {
   crate: {
     count: [[2, 3], [2, 4], [3, 5]],
@@ -450,7 +450,7 @@ export function rollSupplyDrop(rng, level = 5) {
 // ───────────────────────────── AI loadouts ─────────────────────────────
 
 /**
- * Faction loadout tables (exported for tuning / dev panel).
+ * Faction loadout tables (exported for the balance tests).
  * primary: weighted gun ids (null = pistol-only); pistol: chance of a sidearm when a primary exists;
  * ap: chance the loaded + spare ammo is the AP variant (slug for shotguns); gear tables are weighted ids;
  * dur: armor/helmet durability fraction range; spare: [min,max] spare stacks for the main gun;

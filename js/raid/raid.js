@@ -161,7 +161,6 @@ export class Raid {
   /** Has the player moved more than r px away from where the raid began? */
   movedFromStart(r) { return dist2(this.player.x, this.player.y, this.start[0], this.start[1]) > r * r; }
   los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1); }
-  actorsNear(x, y, r, out = []) { const r2 = r * r; for (const a of this.actors) if (!a.dead && dist2(x, y, a.x, a.y) <= r2) out.push(a); return out; }
   emitNoise(x, y, r, kind, src) { this.noises.push({ x, y, r, t: 0, kind, src: src || null }); }
   screenToWorld(sx, sy) { const c = this.cam; return [c.x + (sx - c.vw / 2) / c.zoom, c.y + (sy - c.vh / 2) / c.zoom]; }
 
