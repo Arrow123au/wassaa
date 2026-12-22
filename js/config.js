@@ -51,7 +51,7 @@ export const COMBAT = {
 
 export const NOISE = {
   shot: { pistol: 700, smg: 750, shotgun: 900, rifle: 1050, dmr: 1100, sniper: 1300, lmg: 1150 },
-  step: { sneak: 45, walk: 140, sprint: 260 },
+  step: { sneak: 45, walk: 190, sprint: 340 },
   search: 110, reload: 90, heal: 60, switch: 1500, door: 200, voice: 320,
   force: 720,                // breaking a lock open, per blow (a tool is quieter)
 };

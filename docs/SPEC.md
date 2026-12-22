@@ -498,14 +498,20 @@ Nothing is drawn of an enemy out of sight, his laser included. To look at everyt
 suspicious → investigate → combat → search → return. Perception: 90° cone (100° for wardens, guards and bosses), range from `raid.cond.visRange`
 (×0.85 for strays), detection meter 0.4–2 s (faster near/central, slower in periphery; player sneaking halves it),
 hearing `raid.noises` within their radius → investigate the noise position (not the live player position). Combat:
-≥ 0.6 s reaction; fire walks in (first shots pass beside the target) and settles over ~2–3.5 s of continuous sight
-(slower vs moving targets and heavy rounds; `a.accMul` tightens with it), bursts with
-pauses, take cover within 4 tiles (tiles next to `c`/`v`/walls that break LOS to the target), second enemy flanks,
+≥ 0.5 s reaction; fire walks in (first shots pass beside the target) and settles over ~2–3.5 s of continuous sight
+(slower vs moving targets and heavy rounds; `a.accMul` tightens with it). Against the runner the first shot of a fight is
+a warning from everybody, however long he has aimed: until it has been fired nobody's aim settles beyond a clean miss
+(`OPEN`), then it takes `OPEN_T`, and for `GRACE` s from the first hit nobody finds his head and hardly anybody his chest
+(a fight ends after `FIGHT_GAP` s without a shot at him). Out of sight for up to `HOLD_T` s the gun stays on the corner where he
+vanished: out of the same corner again he looks into a settled aim, more than `HELD` away from it he is walked in on anew
+(hint `corner`, coach.js). Bursts with pauses, take cover within 4 tiles (tiles next to `c`/`v`/walls that break LOS to the target), second enemy flanks,
 reload behind cover, strays may flee at low HP, wardens hold positions, boss advances with guards, rivals move
 between loot zones and toward extracts and fight anyone. Group alert within 10 tiles. Emit `alert` events on
 state changes (suspicious/combat) for voice/HUD. Keep `a.brain.state` ('patrol'|'suspicious'|'investigate'|'combat'|
 'search'|'return') and `a.alert` (0..1) up to date. Budget: ≤ 2 A* searches per frame total (queue), LOS checks
-staggered (each AI re-evaluates perception at 8–12 Hz). Must never throw.
+staggered (each AI re-evaluates perception at 8–12 Hz). Must never throw. A grenade, fire or gas at their feet is noticed late
+by some (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a third of the rivals are caught by a
+splinter grenade thrown at somebody who stands.
 
 Fights between the factions stay local, so that a runner who takes his time finds neither an empty map nor a dead boss:
 none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, when it attacks, or inside a guarded zone

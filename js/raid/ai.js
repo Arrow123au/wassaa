@@ -368,7 +368,7 @@ function makeBrain(raid, a, info, kind, role) {
     ffT: 0, ffClear: true, covType: COV_NONE, covX: 0, covY: 0, peekX: 0, peekY: 0, covT: -99, cph: 0, cphT: 0,
     hiding: false, hideT: 0, lowX: 0, lowY: 0, flankX: 0, flankY: 0, flankEnd: 0,
     strafeDir: 1, strafeT: 0, fleeX: 0, fleeY: 0, fledT: -99, advX: 0, advY: 0, engageT: 0,
-    blocked: false, blockT: 0, reposT: -99, aimOff: 0, unreach: false, wiSide: 1, leth: 1, pel: 1, missBand: 0, brg: 0, unseenT: 0, shotT: 0, lastGo: -1, long: false,
+    blocked: false, blockT: 0, reposT: -99, aimOff: 0, unreach: false, wiSide: 1, leth: 1, pel: 1, missBand: 0, brg: 0, unseenT: 0, heldT: -99, shotT: 0, lastGo: -1, long: false,
     // investigate / search
     phase: 0, phaseEnd: 0, sweepN: 0, endT: 0, sx: 0, sy: 0,
     // rival
@@ -610,7 +610,10 @@ function perceive(raid, S, a, b) {
     b.tVis = curVis;
     if (curVis) {
       b.tD = curD;
-      if (b.unseenT > 0.3 && dist2(cur.x, cur.y, b.lkx, b.lky) > HELD * HELD) b.settle = Math.min(b.settle, 0.35);
+      if (b.unseenT > 0.3) {
+        if (dist2(cur.x, cur.y, b.lkx, b.lky) > HELD * HELD) b.settle = Math.min(b.settle, 0.35);
+        else if (b.settle > 0.7) b.heldT = raid.t;   // (the hint 'corner' of coach.js)
+      }
       b.lkx = cur.x; b.lky = cur.y; b.lkT = raid.t; b.lvx = cur.vx; b.lvy = cur.vy;
     }
     // target switching: lost the current one, or something far more pressing is in view
@@ -916,7 +919,7 @@ function edge(raid, b, tgt) {
  * him nobody's aim settles beyond OPEN (a clean miss, see aim), then it takes OPEN_T. And for GRACE seconds from the first hit on, nobody finds
  * his head and hardly anybody his chest (body.js rollPart). A fight is over when nothing has happened for FIGHT_GAP.
  */
-const HOLD_T = globalThis.HOLD_T ?? 3, HELD = 2 * T;
+const HOLD_T = 3, HELD = 2 * T;
 const OPEN = 0.45, OPEN_T = 1.5, GRACE = 0.9, FIGHT_GAP = 8;
 const underFire = (raid, S) => (raid.t - S.fireT > FIGHT_GAP ? 0 : raid.t - S.fire0);
 

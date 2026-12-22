@@ -120,3 +120,16 @@ test('coach: waits for the tip card of the first raid', () => {
     assert.deepEqual(ui.toasts, [Coach.TIPS.lowhp]);
   } finally { HUD.tipsOpen = was; Coach.end(); }
 });
+
+test('coach: a hit by somebody who held his gun on the corner tells why, once the fight is over', () => {
+  const { raid, ui } = setup();
+  raid.t = 100;
+  run(raid, 7);
+  emit('hit', { target: raid.player, from: { brain: { heldT: raid.t - 20 } }, dmg: 10 });
+  run(raid, 60);
+  assert.ok(!ui.toasts.includes(Coach.TIPS.corner));
+  emit('hit', { target: raid.player, from: { brain: { heldT: raid.t - 0.5 } }, dmg: 10 });
+  run(raid, 60);
+  assert.ok(ui.toasts.includes(Coach.TIPS.corner));
+  Coach.end();
+});
