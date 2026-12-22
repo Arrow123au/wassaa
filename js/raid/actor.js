@@ -496,10 +496,11 @@ export class Actor {
     }
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
+    let got = {};
     if (!this.god) {
       const whole = !destroyed(b, part), had = this.bleed;
       hurt(b, part, dmg);
-      const got = blocked ? {} : wound(rng, b, part, dmg, h.frag || 0);
+      if (!blocked) got = wound(rng, b, part, dmg, h.frag || 0);
       if (whole && destroyed(b, part) && !BODY[part].vital) got.gone = 1;
       this.bleed = bleeds(b);
       if (this.bleed > had) emit('bleed', { a: this, part, heavy: !!got.heavy });
@@ -508,7 +509,7 @@ export class Actor {
     }
     if (this.heal && dmg > 8) this.cancelHeal();
     const zone = part === 'head' ? 'head' : BODY[part].limb ? 'limbs' : 'torso';
-    emit('hit', { target: this, from: h.from, zone, part, dmg, blocked, armored, x: h.x, y: h.y, ang: h.ang });
+    emit('hit', { target: this, from: h.from, zone, part, dmg, blocked, armored, broke: !!got.frac, x: h.x, y: h.y, ang: h.ang });
     if (bodyDead(b)) { this.diedOf = part; raid.kill(this, h.from); }
     return { zone, part, dmg, blocked };
   }
