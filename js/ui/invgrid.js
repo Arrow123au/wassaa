@@ -165,6 +165,7 @@ export function gridSig(g, vis) {
 // ------------------------------------------------------------------ item elements
 export function itemEl() {
   const el = h('div', 'ii');
+  el.tabIndex = -1; el.setAttribute('role', 'button');   // reached with the arrow keys (invkeys.js)
   const img = h('img', 'ii-i');
   img.alt = '';
   img.draggable = false;
@@ -245,7 +246,8 @@ export function paintItem(el, it, s, wCells, o = {}) {
   extra(el, '_fl', 'ii-f', '_ft', o.flags || '');
   const cls = 'ii r' + rarOf(d) + (el._hasIcon ? '' : ' noic') + (bar ? ' wb' : '') + (o.cls || '');
   if (el._cls !== cls) { el._cls = cls; el.className = cls; }
-  if (el._al !== d.name) { el._al = d.name; el.setAttribute('aria-label', d.name || ''); }
+  const al = d.name + '|' + b;
+  if (el._al !== al) { el._al = al; el.setAttribute('aria-label', (d.name || '') + (b ? '、' + (d.stack ? b + '点' : d.type === 'weapon' ? '弾 ' + b.replace('/', '発、装弾数 ') : (d.uses > 1 ? '残り' + b + '回' : '耐久 ' + b)) : '')); }
 }
 
 export function posItem(el, x, y, w, hh, c) {
@@ -288,6 +290,7 @@ export class GridView {
     this.fill = h('span', 'igw-n');
     this.head.append(this.lab, this.fill);
     this.gridEl = h('div', 'ig');
+    this.gridEl.tabIndex = 0; this.gridEl.setAttribute('role', 'group'); this.gridEl.setAttribute('aria-label', label || '中身');
     this.hl = h('div', 'ig-hl');
     this.gridEl.appendChild(this.hl);
     this.el.append(this.head, this.gridEl);
@@ -320,7 +323,7 @@ export class GridView {
     if (this.spare.length < 40) { el.hidden = true; this.spare.push(el); } else el.remove();
   }
 
-  setLabel(t) { if (this.lab.textContent !== t) this.lab.textContent = t; }
+  setLabel(t) { if (this.lab.textContent !== t) { this.lab.textContent = t; this.gridEl.setAttribute('aria-label', t); } }
 
   render() {
     const g = this.grid;

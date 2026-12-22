@@ -133,6 +133,26 @@ async function run(browser, W, H) {
   check(D + 'card of a gun: 改造 comes first, everything on the screen', await look(() => { const c = document.querySelector('.icard'), b = c && c.querySelector('.icard-act button'); return b && b.dataset.a === 'c-mod' && !window.__inv.wide().length && window.__inv.at(b)[1] < innerHeight; }));
   await tap('.icard [data-a="c-close"]');
   await tap('[data-a="load"]'); await shot('weight'); check(D + 'the weight explains itself', await look(() => /kg から走れない/.test(document.querySelector('.ip-load').textContent))); await tap('.ip-load [data-a="p-close"]');
+  // ---- body panel at home: the best first, one tap uses it, the pane follows
+  await look(() => { const T = window.__inv, p = T.p; p.body = { hp: { head: 1, chest: 0.5, belly: 1, armL: 0, armR: 1, legL: 0.4, legR: 1 }, frac: ['legL'], w: 30, e: 44, fr: 0, at: Date.now() }; p.loadout.pockets.items = []; for (const d of Object.values(T.ITEMS).filter((d) => d.type === 'food' && d.use.w >= 20 && d.w * d.h === 1 && d.rarity < 5).slice(0, 4)) T.I.autoPlace(p.loadout.pockets, T.U.newItem(d.id)); T.L.InvUI.refresh(); });
+  const word = await look(() => document.querySelector('.inv-me').textContent);
+  await tap('.inv-me'); await wait(250); await shot('body');
+  const b0 = await look(() => { const f = document.querySelector('.ip-body'), T = window.__inv; return { bad: f.querySelectorAll('.bd-p.gone, .bd-p.bad, .bd-p.worn').length, fig: f.querySelectorAll('.bodyfig .gone').length, rows: f.querySelectorAll('.bh').length, wide: T.wide(), small: T.small(), in: f.contains(document.activeElement), arm: T.p.body.hp.armL }; });
+  check(D + 'body at home: named on the button, wounds in figure and list, proposals, focus inside', /重傷/.test(word) && b0.bad === 3 && b0.fig === 1 && b0.rows > 2 && !b0.wide.length && !b0.small.length && b0.in, { word, b0 });
+  const wares = await look(() => window.__inv.p.loadout.pockets.items.length);
+  for (let i = 0; i < 12 && await look(() => !!document.querySelector('.bh')); i++) { await tap('.bh'); await wait(60); }
+  const b1 = await look(() => { const p = window.__inv.p, b = p.body; return { open: !!document.querySelector('.ip-body'), left: document.querySelectorAll('.bh').length, w: b ? b.w : 100, arm: b ? b.hp.armL : 1, frac: b ? b.frac.length : 0, used: p.loadout.pockets.items.length }; });
+  check(D + 'tapping the first proposal again and again makes the runner well, and uses things up', b1.open && !b1.left && b1.w > 60 && b1.arm > 0 && !b1.frac && b1.used < wares, b1);
+  await page.keyboard.press('Escape');
+  check(D + 'Escape closes the pane and nothing else', await look(() => !document.querySelector('.ipane') && !!document.querySelector('.inv-hub')));
+  // ---- keyboard: into a grid, from item to item, card, back
+  await look(() => document.querySelector('.inv-hub .inv-slots').focus());
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  const kb = await look(() => { const e = document.activeElement; return { it: e._it && e._it.id, lab: e.getAttribute('aria-label'), role: e.getAttribute('role') }; });
+  await page.keyboard.press('Enter'); await wait(60);
+  const kc = await look(() => ({ card: !!document.querySelector('.icard'), in: !!document.activeElement.closest('.icard') }));
+  await page.keyboard.press('Escape');
+  check(D + 'keyboard: arrows reach the items, Enter opens the card, Escape leads back to the item', kb.it && kb.lab && kb.role === 'button' && kc.card && kc.in && await look((id) => document.activeElement._it?.id === id && !document.querySelector('.icard'), kb.it), { kb, kc });
   await tap('[data-a="bulk"]'); await wait(300); await shot('sale');
   const offer = await look(() => { const b = document.querySelector('[data-a="p-go"]'), T = window.__inv; return { text: b.textContent, n: parseInt(b.textContent), cr: Number(b.querySelector('.num').textContent.replace(/[^\d]/g, '')), had: T.p.credits, items: T.p.stash.items.length }; });
   await tap('.sr'); const less = await look(() => parseInt(document.querySelector('[data-a="p-go"]').textContent)); await tap('.sr');
@@ -159,6 +179,23 @@ async function run(browser, W, H) {
   await tap('.inv-raid .is-primary .ii'); await wait(350); await tap('[data-a="c-mod"]'); await wait(200); await tap('.inv-raid .ms[data-k="brl"]');
   const field = await look(() => /拠点/.test(document.querySelector('.mod-no')?.textContent || '')); await tap('.inv-raid .ms[data-k="mz"]'); await tap('.inv-raid .mr [data-a="m-fit"]'); await shot('field');
   check(D + 'raid: barrels wait for the hub, a muzzle goes on', field && await look(() => { const g = window.__fog.G.raid.player.inv.primary; return !!(g.p && g.p.mz); }));
+  await tap('.ip-mod [data-a="p-close"]');
+  // ---- body panel in the raid, opened as the HUD does: what the quick button would take comes first, it takes its time, it can be stopped
+  await look(() => {
+    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, b = pl.body; T.L.InvUI.close();
+    pl.inv.pockets.items = []; for (const id of ['bandage', 'medkit', 'food_can'].concat(Object.keys(T.ITEMS).filter((k) => T.ITEMS[k].use?.bl === 2).slice(0, 1))) if (T.ITEMS[id]) T.I.autoPlace(pl.inv.pockets, T.U.newItem(id));
+    b.heavy.legL = 1; b.hp.legL = 12; b.hp.chest = 30; b.water = 20; R.onInventoryChanged(); T.L.InvUI.showBody(R);
+  });
+  await wait(400); await shot('raidbody');
+  const rb = await look(async () => { const { healPick } = await import('/js/raid/player.js'), T = window.__inv, pl = window.__fog.G.raid.player, f = document.querySelector('.inv-raid .ip-body'); return { open: !!f, same: f && f.querySelector('.bh')._it === healPick(pl).it, need: f && f.querySelector('.bd-need').textContent, wide: T.wide(), small: T.small() }; });
+  check(D + 'body in the raid: the first proposal is that of the quick button', rb.open && rb.same && /大出血/.test(rb.need) && !rb.wide.length && !rb.small.length, rb);
+  await tap('.bh'); await wait(200);
+  const going = await look(() => ({ heal: !!window.__fog.G.raid.player.heal, foot: !document.querySelector('.bd-use').hidden }));
+  await tap('[data-a="p-stop"]'); await wait(60); const stopped = await look(() => !window.__fog.G.raid.player.heal && window.__fog.G.raid.player.body.heavy.legL === 1);
+  await tap('.bh'); await page.waitForFunction(() => !window.__fog.G.raid.player.heal, null, { timeout: 9000 }); await wait(300);
+  check(D + 'using it takes its time, can be stopped, and stops the bleeding when it is done', going.heal && going.foot && stopped && await look(() => !window.__fog.G.raid.player.body.heavy.legL && !document.querySelector('.bd-p.heavy')), { going, stopped });
+  await tap('.ip-body [data-a="p-close"]'); await wait(100);
+  check(D + 'opened from the HUD, the × leads back into the raid', await look(() => !window.__inv.L.InvUI.isOpen()));
   check(D + 'no errors', !errors.length, errors.slice(0, 3));
   await ctx.close();
 }

@@ -32,6 +32,7 @@ import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKin
 import { buildCard, isGear, useWord, wornLike } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
 import { bodyPane, stateWord } from './bodyui.js';
+import { focusIn, leaveTo, moveFocus, trapTab } from './invkeys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 
@@ -949,6 +950,7 @@ class Session {
     this.root = root;
     this.slots = {};
     const slotBox = h('div', 'inv-slots');
+    slotBox.tabIndex = 0; slotBox.setAttribute('role', 'group'); slotBox.setAttribute('aria-label', '装備');
     for (const k of SLOTS) {
       const el = h('div', 'is is-' + k);
       el._slot = k;
@@ -1059,6 +1061,7 @@ class Session {
     this.lootScroll = h('div', 'il-scroll');
     this.lootView = new GridView(this, 'loot', '');
     this.lootView.head.hidden = true;
+    this.lootView.gridEl.setAttribute('aria-label', '箱や遺体の中身');
     this.lootScroll.appendChild(this.lootView.el);
     this.views.push(this.lootView);
     this.groundEl = h('div', 'il-empty');
@@ -1130,6 +1133,7 @@ class Session {
     this.listView = new ListView('inv-list', () => this.makeRow(), (el, r) => this.paintRow(el, r));
     this.listView.scroller = this.stashScroll;
     this.listView.el.hidden = true;
+    this.listView.el.setAttribute('aria-label', '倉庫の一覧');
     this.tall = [this.stashView, this.listView];
     this.stashScroll.append(this.stashLn, this.noneEl, this.stashView.el, this.listView.el);
     this.views.push(this.stashView);
@@ -1503,7 +1507,8 @@ class Session {
 
   /** One line of the list: a kind with its number, what it is and what all of it is worth. */
   makeRow() {
-    const el = h('div', 'lr'), ic = h('span', 'lr-i'), img = h('img', ''), t = h('span', 'lr-t'), n = h('b', 'lr-n'), f = h('small', 'lr-f'), v = h('span', 'lr-v'), c = h('b', 'num'), k = h('small', 'num');
+    const el = h('div', 'lr'); el.tabIndex = -1; el.setAttribute('role', 'button');
+    const ic = h('span', 'lr-i'), img = h('img', ''), t = h('span', 'lr-t'), n = h('b', 'lr-n'), f = h('small', 'lr-f'), v = h('span', 'lr-v'), c = h('b', 'num'), k = h('small', 'num');
     img.alt = ''; img.draggable = false;
     ic.appendChild(img); t.append(n, f); v.append(c, k); el.append(ic, t, v);
     Object.assign(el, { _img: img, _n: n, _f: f, _c: c, _k: k });
@@ -1537,7 +1542,11 @@ class Session {
     back.addEventListener('pointerdown', (e) => { if (e.target === back) { e.stopPropagation(); this.closeCard(); this.leavePane(); } });
     back.addEventListener('scroll', (e) => { if (p.scrolled) p.scrolled(e.target); }, { capture: true, passive: true });
     this.paneBox = back;
+    this.paneFrom = document.activeElement;
     this.root.appendChild(back);
+    box.tabIndex = -1;
+    box.focus({ preventScroll: true });
+    watchBack();
     if (p.shown) p.shown();
   }
   closePane() {
@@ -1545,7 +1554,13 @@ class Session {
     const p = this.pane;
     this.pane = null;
     if (p.destroy) p.destroy();
-    if (this.paneBox) { this.paneBox.remove(); this.paneBox = null; }
+    if (this.paneBox) {
+      const held = this.paneBox.contains(document.activeElement);
+      this.paneBox.remove(); this.paneBox = null;
+      if (held) leaveTo(this.paneFrom, this.root);
+      this.paneFrom = null;
+    }
+    watchBack();
   }
 
   /** The pane is left by its ×, by Esc or by a tap beside it. Opened from the HUD (direct) it leads back into the raid. */
@@ -1710,8 +1725,11 @@ class Session {
 
   // ---------------------------------------------------------- item card
   closeCard() {
+    const it = this.cardIt, held = !!this.cardEl && this.cardEl.contains(document.activeElement);
     if (this.cardEl) { this.cardEl.remove(); this.cardEl = null; }
     this.cardIt = null;
+    if (held) leaveTo(this.elOf(it), this.root);   // the keyboard goes back to the item
+    watchBack();
   }
 
   /** After a resize / rotation: sheet mode below 560 px, otherwise re-place and clamp inside the overlay. */
@@ -1746,7 +1764,7 @@ class Session {
     const prevPos = keep && prev ? { l: prev.style.left, t: prev.style.top, sheet: prev.classList.contains('sheet') } : null;
     // a refresh in place keeps the split row (and its value) and the card's scroll position
     const prevSplit = keep && prev && prev._it === it && prev._range && prev._range.offsetParent !== null ? Number(prev._range.value) || 0 : 0;
-    const prevScroll = keep && prev ? prev.scrollTop : 0;
+    const prevScroll = keep && prev ? prev.scrollTop : 0, act = keep && prev && prev.contains(document.activeElement) ? document.activeElement.dataset.a || '' : null;
     const card = buildCard(this, it, loc);
     if (this.low) card.classList.add('wide2');
     if (prevSplit && card._range) {
@@ -1761,6 +1779,8 @@ class Session {
     this.root.appendChild(card);
     this.placeCard(card, anchor || (prevPos ? null : this.elOf(it)), prevPos);
     if (prevScroll) card.scrollTop = prevScroll;
+    if (act !== null) focusIn(card, act);
+    watchBack();
     card.addEventListener('scroll', () => this.cardMore(), { passive: true });
     this.cardMore();
   }
@@ -2100,13 +2120,46 @@ function onKey(e) {
     else if (k === 'Escape' || k === 'Esc') { endDrag(false); e.preventDefault(); e.stopPropagation(); }
     return;
   }
-  if (k !== 'Escape' && k !== 'Esc') return;
   const s = raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.isConnected ? hubS : null;
   if (!s) return;
+  if (k !== 'Escape' && k !== 'Esc') {
+    if (document.getElementById('modal')?.classList.contains('on')) return;
+    const box = s.cardEl || s.paneBox;
+    if (k === 'Tab' && (!box || s === raidS)) return;   // in a raid Tab opens and closes the bags
+    const stay = () => { e.preventDefault(); e.stopPropagation(); };
+    if (k === 'Tab') { trapTab(box, e.shiftKey); stay(); return; }
+    if (box) { if ((k === 'ArrowDown' || k === 'ArrowUp') && document.activeElement?.type !== 'range') { trapTab(box, k === 'ArrowUp'); stay(); } return; }
+    const at = document.activeElement, item = at && at.closest && at.closest('.ii, .lr');
+    if ((k === 'Enter' || k === ' ') && item && item._it && s.root.contains(item)) {
+      stay();
+      App.sfx('ui_click');
+      if (e.shiftKey) { const it = item._it; s.quickMove(it); leaveTo(s.elOf(it), s.root); } else { s.openCard(item._it, item); if (s.cardEl) focusIn(s.cardEl); }
+    } else if (k.startsWith('Arrow') && (s === raidS || (at && s.root.contains(at) && at.tagName !== 'INPUT'))) { if (moveFocus(s.root, k)) stay(); }
+    return;
+  }
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.pane) { s.leavePane(); e.preventDefault(); e.stopPropagation(); return; }
   if (s === raidS && !G.raid) { InvUI.close(); e.preventDefault(); e.stopPropagation(); }
   // in a raid, Esc reaches main.js as the 'pause' action, which closes the overlay
+}
+
+// ------------------------------------------------------------------ the back button of the phone
+// Where the browser offers a CloseWatcher (Chrome on Android), back closes the card, then the pane, then the bags, instead of the game.
+let watcher = null;
+function backStep() {
+  const s = raidS && raidS.open ? raidS : hubS && hubS.root ? hubS : null;
+  if (!s) return;
+  if (s.cardEl) s.closeCard(); else if (s.pane) s.leavePane(); else if (s === raidS) InvUI.close();
+}
+function watchBack() {
+  if (typeof CloseWatcher === 'undefined') return;
+  const on = !!((raidS && raidS.open) || (hubS && hubS.root && (hubS.cardEl || hubS.pane)));
+  if (on === !!watcher) return;
+  if (!on) { const w = watcher; watcher = null; w.destroy(); return; }
+  try {
+    const w = watcher = new CloseWatcher();
+    w.onclose = () => { if (watcher !== w) return; watcher = null; backStep(); watchBack(); };
+  } catch (e) { watcher = null; }
 }
 
 // ------------------------------------------------------------------ drag
@@ -2420,6 +2473,7 @@ export const InvUI = {
     s.renderAll(!was);
     s.applyLayout();
     if (!was && !raid.looting) App.sfx('zip');
+    watchBack();
   },
 
   /** Hide the overlay (also stops looting: raid.closeLoot()). */
@@ -2436,6 +2490,7 @@ export const InvUI = {
     const raid = s.raid;
     if (raid && raid.looting) { try { raid.closeLoot(); } catch (e) { /* ignore */ } }
     s.loot = undefined;
+    watchBack();
     if (was && raid && raid.state === 'play') { try { raid.onInventoryChanged(); } catch (e) { /* ignore */ } }
     if (s.hitEl) { s.hitT = 0; s.hitEl.classList.remove('on'); }
     if (raid && raid.state !== 'play') dropRaid(s);   // the raid is over: do not keep it alive from here
@@ -2503,6 +2558,7 @@ export const InvUI = {
     if (lastTap && lastTap.s === hubS) { clearTimeout(lastTap.timer); lastTap = null; }
     hubS.destroy();
     hubS = null;
+    watchBack();
   },
 };
 
