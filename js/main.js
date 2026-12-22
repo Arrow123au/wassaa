@@ -209,7 +209,7 @@ async function abandonRaid() {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
   const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
-    : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。';
+    : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。' + (G.profile?.inRaid?.ins?.length ? '保険をかけた装備は、戻ることがあります。' : '');
   const ok = await confirmDialog('レイドを放棄しますか？\n' + lost, '放棄する', '続ける', true);
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }

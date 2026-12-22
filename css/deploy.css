@@ -170,7 +170,7 @@
   .dp-cta { flex: none; padding-top: 2px; }
   .dp-go { min-height: 56px; }
   .lo-list { grid-template-columns: minmax(0, 1fr); }
-  @container (max-height: 400px) {
+  @container (max-height: 412px) {   /* the banner, the map and the route line need 414: below that the map goes first */
     .dp-choices { order: -2; }
     .dp-route { order: -1; }
   }
