@@ -561,6 +561,15 @@ export function iconURL(def, cellPx = 48, dpr = 2, rotated = false) {
   } catch (e) { return ''; }
 }
 
+/** The same picture as an object URL, encoded when the browser has time: done(url), '' if unavailable. The caller revokes it. */
+export function iconBlob(def, cellPx, dpr, rotated, done) {
+  try {
+    const e = entryFor(def, cellPx, dpr, rotated), c = e.c || e.make();
+    e.c = null;
+    c.toBlob((b) => done(b ? URL.createObjectURL(b) : ''));
+  } catch (e) { done(''); }
+}
+
 // =============================================================================================
 // Shared detail helpers
 export function screw(R, x, y, r, col) {

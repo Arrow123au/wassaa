@@ -1968,7 +1968,11 @@ function onDown(s, e) {
   const q = t.closest('.iq');
   if (q) { s.msg('まだ調査中だ', 'info'); return; }
   const el = t.closest('.ii, .lr');
-  if (!el || !el._it || !s.root.contains(el)) return;
+  if (!el || !el._it || !s.root.contains(el)) {
+    const shut = t.closest('.is.shut');
+    if (shut) s.msg(s.slotShut(shut._slot), 'info', 3.2);
+    return;
+  }
   press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, it: el._it, el, timer: 0 };
   if (press.type !== 'mouse') press.timer = setTimeout(onLongPress, LONG_MS);
   else e.preventDefault();

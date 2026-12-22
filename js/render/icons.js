@@ -3,7 +3,7 @@
 import {
   C, D, OUTLINE, P, TAU, armsPoly, bolt, clamp, crescent, crossPts, css, glint, grooveTex, guard, hash, lathe, mx, rail, ribsTex, screw, shade, slots, star, stippleTex, stitch, sym, symR, tintOr, weaveTex, webbing, zipper,
 } from './iconkit.js';
-export { drawIcon, iconOpts, iconCanvas, iconURL, forms, formV } from './iconkit.js';
+export { drawIcon, iconOpts, iconBlob, iconCanvas, iconURL, forms, formV } from './iconkit.js';
 import './ico_guns.js';
 import './ico_parts_a.js';
 import './ico_parts_b.js';

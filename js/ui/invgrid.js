@@ -57,12 +57,12 @@ export const fmtShort = (n) => (n < 1e4 ? fmtN(n) : (n < 1e5 ? (Math.floor(n / 1
 // The art module is loaded dynamically, so a broken one costs only the pictures. A picture that was not drawn yet waits for
 // its turn: DRAW_MS per frame, so that a stash of 600 things opens at once and fills up while the player looks at it.
 const DRAW_MS = 7, KEEP = 640;
-let iconURL = null, raf = 0;
+let iconURL = null, iconBlob = null, raf = 0;     // iconBlob: encoded in the background; null once a page refuses such pictures
 const urls = new Map(), queue = [], waiting = [];
 export const ready = () => !!iconURL;
 import('../render/icons.js').then((m) => {
   if (!m || typeof m.iconURL !== 'function') return;
-  iconURL = m.iconURL;
+  iconURL = m.iconURL; iconBlob = m.iconBlob || null;
   for (const f of waiting) { try { f(); } catch (e) { /* the screen is gone */ } }
 }).catch(() => { /* names instead of pictures */ });
 /** f() runs once the pictures can be drawn (at once if they can already). */
@@ -78,10 +78,30 @@ export function iconSrc(d, rot, px) {
   let u = urls.get(k);
   if (u === undefined) {
     try { u = iconURL(d, px, dpr(), !!rot) || ''; } catch (e) { u = ''; }
-    urls.set(k, u);
-    if (urls.size > KEEP) urls.delete(urls.keys().next().value);
+    keep(k, u);
   }
   return u;
+}
+function keep(k, u) {
+  urls.set(k, u);
+  if (urls.size <= KEEP) return;
+  const [old, v] = urls.entries().next().value;
+  urls.delete(old);
+  if (v.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(v), 4000);   // it may be loading right now
+}
+/** Draw a picture whose turn has come; the encoding does not hold up the frame. */
+function draw(q) {
+  if (!iconBlob || urls.has(q.k)) { show(q.img, iconSrc(q.d, q.rot, q.px)); return; }
+  iconBlob(q.d, q.px, dpr(), !!q.rot, (u) => {
+    if (!u || urls.has(q.k)) { if (u) URL.revokeObjectURL(u); u = iconSrc(q.d, q.rot, q.px); } else keep(q.k, u);
+    if (q.img._want !== q.k) return;
+    if (u.startsWith('blob:')) q.img.onerror = () => {       // object URLs are not allowed on this page: back to data URLs
+      q.img.onerror = null; iconBlob = null;
+      for (const [k, v] of urls) if (v.startsWith('blob:')) urls.delete(k);
+      show(q.img, iconSrc(q.d, q.rot, q.px));
+    };
+    show(q.img, u);
+  });
 }
 function drawSome() {
   raf = 0;
@@ -89,7 +109,7 @@ function drawSome() {
   while (queue.length && performance.now() - t < DRAW_MS) {
     const q = queue.shift();
     if (q.img._want !== q.k) continue;             // the element shows something else by now
-    show(q.img, iconSrc(q.d, q.rot, q.px));
+    draw(q);
   }
   if (queue.length) raf = requestAnimationFrame(drawSome);
 }

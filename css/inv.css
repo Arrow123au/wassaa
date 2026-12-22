@@ -463,6 +463,7 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
   left: 50%;
   bottom: calc(var(--safe-b) + 12px);   /* the top holds the container's name and buttons */
   z-index: 54;
+  width: max-content;
   max-width: min(84%, 440px);
   padding: 7px 14px;
   border-left: 3px solid var(--mist);
@@ -923,17 +924,13 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .inv-hub.low .ist-stow { min-height: 44px; margin-bottom: 6px; }
 /* a narrow pane: the button of the filters says which one is on, the row of chips has no room */
 .ist-t .fl { display: none; }
-.inv-hub.low .ist-chips { display: none; }
-.inv-hub.low .ist-t[data-a="filters"] { flex: 1 1 auto; justify-content: flex-start; gap: 8px; width: auto; min-width: 0; margin-right: 4px; padding: 0 12px; height: 40px; border: 1px solid var(--slate-4); border-radius: 20px; }
-.inv-hub.low .ist-t[data-a="filters"].on { border-color: var(--bone); }
-.inv-hub.low .ist-t .fl { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 13px/1.4 var(--f-jp); }
-.inv-hub.low .ist-t .fl b { margin-left: 5px; font: 600 13px/1 var(--f-num); color: var(--mist); }
-.inv-hub.low .finding .ist-t[data-a="filters"] { flex: 0 0 40px; padding: 0; justify-content: center; }
-.inv-hub.low .finding .ist-t .fl { display: none; }
-.inv-hub.port .ist-head { flex-wrap: wrap; justify-content: flex-end; }
-.inv-hub.port .ist-chips { order: 5; flex: 1 0 100%; margin: 2px 0 0; }
-.inv-hub.port .ist-t[data-a="filters"] { margin-right: auto; }
-.inv-hub.port .finding .ist-t[data-a="filters"] { margin-right: 0; }
+.inv-hub:not(.wide) .ist-chips { display: none; }
+.inv-hub:not(.wide) .ist-t[data-a="filters"] { flex: 1 1 auto; justify-content: flex-start; gap: 8px; width: auto; min-width: 0; margin-right: 4px; padding: 0 12px; height: 40px; border: 1px solid var(--slate-4); border-radius: 20px; }
+.inv-hub:not(.wide) .ist-t[data-a="filters"].on { border-color: var(--bone); }
+.inv-hub:not(.wide) .ist-t .fl { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 13px/1.4 var(--f-jp); }
+.inv-hub:not(.wide) .ist-t .fl b { margin-left: 5px; font: 600 13px/1 var(--f-num); color: var(--mist); }
+.inv-hub:not(.wide) .finding .ist-t[data-a="filters"] { flex: 0 0 40px; padding: 0; justify-content: center; }
+.inv-hub:not(.wide) .finding .ist-t .fl { display: none; }
 
 /* ---------------------------------------------------------------- card: parts of it */
 .icard-bd { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
