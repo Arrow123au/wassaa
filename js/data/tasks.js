@@ -33,6 +33,13 @@ export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン',
 export function factionName(faction, map) {
   return faction === 'boss' ? mapById(map).boss?.name || FACTION_NAMES.boss : FACTION_NAMES[faction];
 }
+/** How the runner died, in one line: by whom, and what gave out (raid.stats.how). Head or chest at 0 is death, however well the rest is. */
+export function deathText(killer, map, how) {
+  const by = factionName(killer, map), end = { thirst: '渇きで倒れた', hunger: '空腹で倒れた', gas: '催涙ガスで倒れた', fire: '炎に巻かれた' }[how];
+  if (end) return (by ? by + 'の' : '') + end;
+  if (how === 'bleed') return by ? by + 'に撃たれ、血を失った' : '血を失って倒れた';
+  return !by ? '霧の中で倒れた' : by + 'に' + ({ head: '頭をやられた', chest: '胸をやられた' }[how] || '倒された');
+}
 const WCLASS_TEXT = Object.fromEntries(Object.entries(WCLASS).map(([k, c]) => [k, c.name || k]));
 /** Valid goal types. */
 export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value', 'unlock', 'streak', 'trust', 'dex', 'sets'];

@@ -1,4 +1,5 @@
 // The runner's body (js/raid/body.js): seven parts, wounds and what they do, medicine, water and energy, and what the quick button picks.
+import { deathText } from '../js/data/tasks.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { clearAll, on } from '../js/core/events.js';
@@ -275,4 +276,11 @@ test('in a raid: armour covers what it says, a hit reaches one part, death comes
   for (let i = 0; i < 60 * 200 && !q.dead; i++) s.update(DT, null);
   assert.ok(q.dead);
   assert.equal(q.diedOf, 'bleed');
+  // and the end of the raid says what gave out: a full bar does not help when the head or the chest is at 0
+  for (const [part, how] of [['head', 'head'], ['chest', 'chest']]) {
+    const r = mkRaid(), p = r.player; p.body.hp[part] = 0; p.diedOf = 'armL'; r.kill(p, { faction: 'rival' });
+    assert.equal(r.stats.how, how); assert.equal(deathText('rival', 'port', r.stats.how), 'ライバルに' + (part === 'head' ? '頭' : '胸') + 'をやられた');
+  }
+  const t = mkRaid(); t.player.body.water = 0; t.player.diedOf = 'starve'; t.kill(t.player, null);
+  assert.equal(deathText(t.stats.killer, 'port', t.stats.how), '渇きで倒れた');
 });

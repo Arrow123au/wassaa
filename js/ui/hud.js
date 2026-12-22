@@ -26,7 +26,7 @@ import { handoverHave, killsFor } from '../game/profile.js';
 import { iconURL } from '../render/icons.js';
 import { liveFigure } from './bodyview.js';
 import { InvUI } from './invui.js';
-import { factionName, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
+import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 import { tx as textHTML, ph as phrase } from './dialog.js';
 
@@ -1202,12 +1202,11 @@ function updateCenter(raid, dt) {
     endKind = k;
     if (!k) { show(E.end, false); E.end.className = 'hud-end'; return; }
     if (mapOn) closeMap();
-    endIntro(true); endTips();
+    endIntro(true); endTips(); clearLines(toasts); clearLines(feeds);   // the last wounds would lie on the big words
     let big = '死亡', sub = 'KIA', note = '';
     if (k === 'kia') {
       const f = raid.stats && raid.stats.killer;
-      const name = factionName(f, raid.map.id);
-      note = name ? name + 'に倒された' : '';
+      note = deathText(f, raid.map.id, raid.stats && raid.stats.how);
     } else if (k === 'mia') {
       big = '行方不明'; sub = 'MIA';
       note = raid.tideKilled || (raid.stats && raid.stats.killer === 'tide') ? '白潮に呑まれた' : '霧の中に消えた';

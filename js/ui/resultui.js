@@ -9,7 +9,7 @@ import { def } from '../game/itemutil.js';
 import { bodyReport } from '../game/care.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
-import { factionName, exitParticle } from '../data/tasks.js';
+import { factionName, deathText, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
 import { ph, tx } from './dialog.js';
 import { svg, itemImg, itemName, miniGrid, post, safe, reducedMotion, reveal } from './kitui.js';
@@ -32,8 +32,7 @@ function causeText(r, kind) {
   if (kind === 'ok') return (r.exName || '脱出地点') + exitParticle(r.map, r.exId) + '脱出';
   if (r.killer === 'tide') return '白潮に呑まれた';
   if (kind === 'kia') {
-    const killer = factionName(r.killer, r.map);
-    return killer ? killer + 'に倒された' : '霧の中で倒れた';
+    return deathText(r.killer, r.map, r.how);
   }
   return '霧の中に消えた';
 }
@@ -149,7 +148,9 @@ function render(root, arg) {
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +
       '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
-        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') + '</p></header>' +
+        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') +
+        // the bar was half full and he died: the first raids say why
+        (kind === 'kia' && /head|chest/.test(r.how) && p && p.stats.raids <= 3 ? '<br>' + ph('頭か胸のHPが尽きると、|ほかが無事でも死ぬ') : '') + '</p></header>' +
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + woundsHTML(p, kind) : '') +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
