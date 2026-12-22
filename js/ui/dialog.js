@@ -20,6 +20,7 @@ export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);
   let at = Math.max(0, t.length - (w && w[0].length > 4 && w[0].length < 9 ? w[0].length : 4));
   if (at && /[\udc00-\udfff]/.test(t[at])) at--;   // not between the two halves of an emoji
+  while (at && t.length - at < 14 && /^[ァ-\u30f6ー]{2}/.test(t.slice(at - 1))) at--;   // nor in the middle of a katakana word: 「ヨイチの店で」
   while (at && t[at - 1] === '…') at--;
   return brk(esc(t.slice(0, at)).replace(/\d[\d,]* CR|[ァ-\u30f6ー]{3,10}(?: [A-Z][A-Z\d]*)?|[一二三]つ/g, nb) + nb(esc(t.slice(at))));
 };

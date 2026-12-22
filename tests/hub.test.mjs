@@ -52,6 +52,7 @@ test('running text: unchanged, its last word and katakana words stay in one piec
   assert.deepEqual(kept(tx('レイドパック を 12,650 CR で売りますか？')), ['レイドパック', '12,650 CR', '売りますか？']);
   assert.deepEqual(kept(tx('次の出撃のあと、また受け取れる。')), ['取れる。']);
   assert.deepEqual(kept(tx('こいつは高く売れる。お互いにな。')), ['お互いにな。']);
+  assert.deepEqual(kept(tx('修理はヨイチの店で')), ['ヨイチの店で']);
   assert.deepEqual(kept(tx('倒れるとセーフポーチの中身だけが残る。')), ['セーフポーチ', 'が残る。']);
   assert.deepEqual(kept(tx('ケストレル AR を 7,700 CR で売った')), ['ケストレル AR', '7,700 CR', 'で売った']);
   for (const s of ['\u{1f32b}', '霧\u{1f32b}だな', '霧\u{1f32b}だった', '霧\u{1f32b}だったな', '霧\u{1f32b}\u{1f6a2}\u{1f6a2}']) {
