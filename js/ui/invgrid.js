@@ -259,8 +259,9 @@ export function posItem(el, x, y, w, hh, c) {
 // ------------------------------------------------------------------ rows in sight
 const AROUND = 4;   // rows built above and below what can be seen
 /** First and last row to build of a tall element inside a scroller, or null (build everything). */
-function band(sc, el, rowH) {
+function band(sc, el, rowH, guess = 0) {
   if (!sc || !rowH) return null;
+  if (guess) return [-AROUND, Math.ceil(guess / rowH) + AROUND];   // px in sight, unmeasured: a page just built has no layout yet
   const off = el.getBoundingClientRect().top - sc.getBoundingClientRect().top;
   const seen = sc.clientHeight || window.innerHeight || 600;
   return [Math.floor(-off / rowH) - AROUND, Math.ceil((seen - off) / rowH) + AROUND];
@@ -339,7 +340,7 @@ export class GridView {
     }
     const vis = s.visibleCount(g);
     this.vis = vis;
-    const b = this.band = band(this.scroller, this.gridEl, c);
+    const b = this.band = band(this.scroller, this.gridEl, c, this.guess);
     const gen = ++this.gen;
     let hid = 0;
     this.searchEl = null;
@@ -418,7 +419,7 @@ export class ListView {
   }
   setRows(rows) { this.rows = rows; this.el.style.height = rows.length * this.rowH + 'px'; this.render(); }
   render() {
-    const b = this.band = band(this.scroller, this.el, this.rowH) || [0, this.rows.length];
+    const b = this.band = band(this.scroller, this.el, this.rowH, this.guess) || [0, this.rows.length];
     const from = Math.max(0, b[0]), to = Math.min(this.rows.length, b[1]), n = Math.max(0, to - from);
     while (this.els.length < n) { const el = this.make(); el._at = -1; this.els.push(el); this.el.appendChild(el); }
     const free = [];

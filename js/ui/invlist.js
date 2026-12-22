@@ -34,8 +34,8 @@ export function keeps(filter, p = null) {
 export const filterName = (f) => (f === 'all' ? 'すべて' : f === 'want' ? '必要な品' : TYPE_NAMES[f.slice(2)] && f[0] === 't' ? TYPE_NAMES[f.slice(2)] : CAT_NAMES[f.slice(2)] || 'すべて');
 
 /** How many of the items every filter would show: { all, want, types: [[filter, name, n]], cats: [[filter, name, n]] } in the order of the catalogue. */
-export function facets(items, p = null) {
-  const t = {}, c = {}, want = keeps('want', p);
+export function facets(items, p = null, wanted = null) {   // wanted(id): an answer the caller already keeps
+  const t = {}, c = {}, want = wanted ? (it) => wanted(it.id) : keeps('want', p);
   let w = 0;
   for (const it of items) { const d = def(it); t[d.type] = (t[d.type] || 0) + 1; if (d.cat) c[d.cat] = (c[d.cat] || 0) + 1; if (p && want(it)) w++; }
   const rows = (names, n, k) => Object.keys(names).map((id) => [k + id, names[id], n[id] || 0]);

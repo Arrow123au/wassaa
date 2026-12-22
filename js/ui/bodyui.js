@@ -13,12 +13,12 @@ import { LACK } from '../raid/player.js';
 import { bodyWords, liveFigure, partClass, partsOfBody } from './bodyview.js';
 import { UNIT, factLine } from './itemfacts.js';
 import { useWord } from './invcard.js';
-import { button, h, setIcon, svg } from './invgrid.js';
+import { button, h, setIcon } from './invgrid.js';
 import { ph, tx } from './dialog.js';
 
 const FULL = 90;            // water and energy above this need nothing, at home
 const REFRESH = 0.25;       // s between two looks at the body in a raid
-const HOME_MAX = 14;        // so many kinds at home, the rest is in the stash anyway
+const HOME_MAX = 16;        // so many kinds at home, the rest is in the stash anyway
 const sign = (v) => (v > 0 ? '+' : '−') + Math.abs(Math.round(v * 10) / 10);
 const clock = (s) => { const n = Math.max(0, Math.ceil(s)); return n >= 60 ? Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0') : n + '秒'; };
 
@@ -75,7 +75,13 @@ export function helpers(a, stocks, home = false, wanted = null) {
     const asked = home && score > 0 && !!wanted && wanted(it.id);
     by.set(it.id, { it, d, grid, where, n: it.n || 1, score: asked ? score / 100 : score, asked });
   }
-  const all = [...by.values()], use = all.filter((r) => r.score > 0).sort((x, y) => y.score - x.score);
+  const all = [...by.values()];
+  let use = all.filter((r) => r.score > 0).sort((x, y) => y.score - x.score);
+  if (home) {   // need by need, the best three for each, so that thirty tins do not hide the splint
+    const top = new Set();
+    for (const n of want) { let k = 0; for (const r of use) if (k < 3 && !r.asked && useScore(a, r.d.use, [n]) > 0) { top.add(r); k++; } }
+    use = [...top, ...use.filter((r) => !top.has(r))];
+  }
   for (const r of all) r.does = doesFor(a, r.d, home);
   // a need for which nothing is there, said once each
   const lack = want.filter((n) => LACK[n.id] && !all.some((r) => useScore(a, r.d.use, [n]) > 0)).map((n) => LACK[n.id]);
@@ -111,7 +117,7 @@ const set = (el, t) => { if (el._t !== t) { el._t = t; el.textContent = t; } };
 const cls = (el, c) => { if (el._c !== c) { el._c = c; el.className = c; } };
 
 export function bodyPane(s) {
-  const home = s.mode === 'hub', el = h('div', 'bd' + (home ? ' home' : ''));
+  const home = s.mode === 'hub', el = h('div', 'bd' + (home ? ' home' : '') + (G.profile && G.profile.settings && G.profile.settings.leftHanded ? ' lh' : ''));   // the buttons lie under the stronger thumb
   const left = h('div', 'bd-l'), right = h('div', 'bd-r');
   el.append(left, right);
   const hpN = h('b', 'num'), hpM = h('small', 'num'), extra = h('span', 'bd-hp');
@@ -203,10 +209,10 @@ export function bodyPane(s) {
     head.innerHTML = found.want.length ? '<b>' + (home ? '直せる所' : 'いま必要') + '</b>' + found.want.filter((n) => n.id !== 'stamina' || found.want.length === 1).slice(0, 4).map((n, i) => '<span class="bd-need' + (i ? '' : ' first') + '">' + ph(n.label) + '</span>').join('')
       : '<b>どこも悪くない</b>';
     const kids = [], keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement._it : null;
-    for (const t of found.lack.slice(0, 3)) { const p = h('p', 'bd-lack'); p.innerHTML = svg('drop') + '<span>' + tx(t) + '</span>'; kids.push(p); }
     const n = home ? HOME_MAX : 99;
     found.use.slice(0, n).forEach((r, i) => kids.push(row(r, i)));
     if (found.use.length > n) kids.push(h('p', 'fp-n', 'ほかに' + (found.use.length - n) + '種類。倉庫の「医薬品」「食料」から選べる'));
+    for (const t of found.lack.slice(0, 3)) { const p = h('p', 'bd-lack'); p.innerHTML = '<span>' + tx(t) + '</span>'; kids.push(p); }
     if (found.rest.length) { kids.push(h('h4', '', found.use.length ? 'ほかに持っている物' : '持っている薬と食料')); for (const r of found.rest) kids.push(row(r, 1, true)); }
     if (home && rep.worst !== 'ok') { const p = h('p', 'fp-n'); p.innerHTML = tx('出撃しなければ、約' + rep.minutes + '分で自然に治る。ナギの手当てなら、すぐに治る'); kids.push(p); }
     if (!kids.length) { const p = h('p', 'fp-n'); p.innerHTML = tx(home ? 'このまま出撃できる' : '薬も食料も持っていない'); kids.push(p); }

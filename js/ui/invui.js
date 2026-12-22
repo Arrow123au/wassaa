@@ -1172,6 +1172,7 @@ class Session {
     const pad = getComputedStyle(root), px = (v) => parseFloat(v) || 0;
     const W = (root.clientWidth || window.innerWidth || 800) - px(pad.paddingLeft) - px(pad.paddingRight);
     const H = (root.clientHeight || window.innerHeight || 400) - px(pad.paddingTop) - px(pad.paddingBottom);
+    this.viewH = H;
     const inv = this.inv;
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
@@ -1204,7 +1205,9 @@ class Session {
     }
     const low = H <= LOW && layout !== 'port';
     if (low !== this.low) { this.low = low; root.classList.toggle('low', low); }
-    let tile = Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
+    const short = this.mode === 'hub' && layout === 'port' && H < 560;   // small phones upright: the bags still show below the worn things
+    root.classList.toggle('short', short);
+    let tile = short ? 46 : Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
     if (this.mode === 'raid' && layout === 'land') tile = Math.max(48, Math.min(tile, Math.floor((H - 96) / 4.6)));   // two guns and three rows are in sight at once
     const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
     if (layout !== this.layout) {
@@ -1262,11 +1265,7 @@ class Session {
       const sl = this.slots[k];
       const it = inv ? inv[k] || null : null;
       const sk = (ready() ? 'i' : 't') + this.iconCell;
-      if (sl.silKey !== sk) {
-        sl.silKey = sk;
-        const src = iconSrc(def(SLOT_SIL[k]), 0, this.iconCell);
-        if (src) { sl.sil.src = src; sl.sil.hidden = false; } else { sl.sil.removeAttribute('src'); sl.sil.hidden = true; }
-      }
+      if (!it && sl.silKey !== sk) { sl.silKey = sk; setIcon(sl.sil, def(SLOT_SIL[k]), 0, this.iconCell); }
       if (it) {
         if (!sl.itEl) { sl.itEl = itemEl(); sl.itEl._slot = k; sl.el.appendChild(sl.itEl); }
         const el = sl.itEl;
@@ -1446,7 +1445,7 @@ class Session {
     const g = this.stash, v = this.stashView;
     if (!v) return;
     if (!g) { v.setGrid(null); this.listView.el.hidden = true; return; }
-    const p = G.profile, all = g.items.map((e) => e.it), f = facets(all, p), q = look.query.trim();
+    const p = G.profile, all = g.items.map((e) => e.it), f = facets(all, p, (id) => this.wanted(id)), q = look.query.trim();
     if (look.filter !== 'all' && !all.some(keeps(look.filter, p)) && !q) look.filter = 'all';   // the last one of them is gone
     this.renderChips(f);
     let its = all;
@@ -1478,14 +1477,14 @@ class Session {
     this.chipKey = key;
     this.filterEl.replaceChildren(filterName(look.filter), h('b', '', String((rows.find((r) => r[0] === look.filter) || [0, 0, 0])[2])));
     this.filterBtn.classList.toggle('on', look.filter !== 'all');
-    const at = this.chipBox.scrollLeft;
+    const at = this.chipBox.childElementCount ? this.chipBox.scrollLeft : 0;   // asking for it costs a layout
     this.chipBox.replaceChildren(...rows.map(([k, name, n]) => {
       const c = button('chip' + (k === look.filter ? ' on' : ''), name, 'filter');
       c.dataset.f = k; c.appendChild(h('small', 'num', String(n)));
       c.setAttribute('aria-pressed', String(k === look.filter));
       return c;
     }));
-    this.chipBox.scrollLeft = at;
+    if (at) this.chipBox.scrollLeft = at;
   }
   setFilter(f) {
     look.filter = f;
@@ -2552,8 +2551,12 @@ export const InvUI = {
     hubS.opts = opts || {};
     hubS.buildHub(el);
     hubS.applyLayout();
-    hubS.renderAll(true);
-    hubS.applyLayout();
+    // measuring now would lay the page out twice: the rows in sight are guessed, and checked in the first frame
+    const s = hubS, guess = (s.viewH || 600) * (s.layout === 'port' ? 0.55 : 0.9);
+    for (const v of s.tall) v.guess = guess;
+    s.renderAll(true);
+    for (const v of s.tall) v.guess = 0;
+    requestAnimationFrame(() => { if (s.root && !s.layoutRaf) for (const v of s.tall) v.scrolled(); });
   },
 
   unmountHub() {
