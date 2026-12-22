@@ -218,7 +218,7 @@ const lampK = new Float32Array(256);      // weapon lamps: how far each one is f
 const lampL = new Float32Array(256);      // and how long its beam is (walls), px
 
 // sprites
-let SPR = null, spritesDirty = true;
+let SPR = null, spritesDirty = false;
 const glowCache = new Map();
 
 // timing
@@ -279,7 +279,9 @@ function wispSprite(seed) {
   return c;
 }
 
+let airReady = false;   // the pictures of haze.js and thrown.js are there
 function buildSprites() {
+  if (spritesDirty) airReady = false;
   spritesDirty = false;
   glowCache.clear();
   try {
@@ -293,8 +295,7 @@ function buildSprites() {
       wedge: alphaSprite(256, wedgeAlpha, 0, 0, 0, 128),
       wisps,
     };
-    HZ.build();
-    TH.build();
+    if (!airReady) { HZ.build(); TH.build(); airReady = true; }
   } catch (e) {
     SPR = null;
     try { console.error('[render] sprites', e); } catch (_) { /* ignore */ }
@@ -1363,7 +1364,6 @@ function drawDoing(g, a, m, sx, sy, t) {
 
 function drawMarks(raid, t) {
   const g = ctx, acts = raid.actors || EMPTY;
-  let ready = false;
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
     if (!a || a.kind === 'player' || a.dead) continue;
@@ -1378,30 +1378,29 @@ function drawMarks(raid, t) {
     const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr - (a.r || 12) * zoom - 17;
     if (sx < -24 || sx > cssW + 24 || sy < -24 || sy > cssH + 24) continue;
     if (m > 2) { drawDoing(g, a, m, sx, sy, t); continue; }
-    if (!ready) { g.font = MARK_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; ready = true; }
     const age = t - markT[slot];
-    const pop = age >= 0 && age < 0.24 ? 1 + 0.55 * (1 - age / 0.24) : 1;
-    const r = 10.5 * pop;
-    g.globalAlpha = 0.84; g.fillStyle = INK;
-    g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.fill();
-    g.lineWidth = 2;
-    if (m === 2) {
-      g.globalAlpha = 1; g.strokeStyle = RED;
-      g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
-    } else {
-      g.globalAlpha = 0.3; g.strokeStyle = MIST;
-      g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
-      g.globalAlpha = 1; g.strokeStyle = BONE;
-      g.beginPath(); g.arc(sx, sy, r, -HALF_PI, -HALF_PI + TAU * Math.max(0.06, al)); g.stroke();
-    }
-    g.globalAlpha = 1;
-    g.fillStyle = m === 2 ? RED : BONE;
-    if (pop !== 1) {
-      g.setTransform(dpr * pop, 0, 0, dpr * pop, sx * dpr, sy * dpr);
-      g.fillText(m === 2 ? '!' : '?', 0, 1);
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    } else g.fillText(m === 2 ? '!' : '?', sx, sy + 1);
+    const pop = age >= 0 && age < 0.24 ? 1 + 0.55 * (1 - age / 0.24) : 1, h = MARK_R * 1.4 * pop;
+    g.drawImage(markPic(m), sx - h, sy - h, h * 2, h * 2);
+    if (m === 2) continue;
+    g.lineWidth = 2; g.strokeStyle = BONE;
+    g.beginPath(); g.arc(sx, sy, MARK_R * pop, -HALF_PI, -HALF_PI + TAU * Math.max(0.06, al)); g.stroke();
   }
+}
+
+const MARK_R = 10.5, markPics = [null, null];
+let markDpr = 0;
+/** The marks over an enemy's head, '?' and '!', painted once: text is what a slow phone draws slowest. */
+function markPic(m) {
+  if (markDpr !== dpr) { markDpr = dpr; markPics.fill(null); }
+  if (markPics[m - 1]) return markPics[m - 1];
+  const h = MARK_R * 1.4, c = makeCanvas(Math.ceil(h * 2 * dpr), Math.ceil(h * 2 * dpr)), x = c.getContext('2d');
+  x.scale(c.width / (h * 2), c.height / (h * 2));
+  x.beginPath(); x.arc(h, h, MARK_R, 0, TAU);
+  x.globalAlpha = 0.84; x.fillStyle = INK; x.fill();
+  x.globalAlpha = m === 2 ? 1 : 0.3; x.strokeStyle = m === 2 ? RED : MIST; x.lineWidth = 2; x.stroke();
+  x.globalAlpha = 1; x.fillStyle = m === 2 ? RED : BONE;
+  x.font = MARK_FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(m === 2 ? '!' : '?', h, h + 1);
+  return markPics[m - 1] = c;
 }
 
 function drawExtractRing(raid, p, t) {
@@ -1614,7 +1613,9 @@ export const Render = {
     if (!ctx) { try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; } }
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
     attachFog();
-    buildSprites();
+    // the pictures of the air take a slow phone a second and are only needed in a raid: after the title, one piece at a time
+    // (a raid that starts earlier builds what is missing itself)
+    setTimeout(() => { if (!SPR) { HZ.build(); setTimeout(() => { if (!SPR) { TH.build(); airReady = true; setTimeout(() => { if (!SPR) buildSprites(); }, 60); } }, 60); } }, 900);
     probeRefresh();
     try {
       if (typeof ResizeObserver !== 'undefined' && !ro) { ro = new ResizeObserver(() => { needResize = true; readSize(); }); ro.observe(cv); }

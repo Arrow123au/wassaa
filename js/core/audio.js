@@ -2118,7 +2118,7 @@ export const Audio = {
       _eng.indoor = _pend.indoor; _eng.tide = _pend.tide;
       const eng = _eng;
       try { ctx.addEventListener('statechange', startPending); } catch (e) { /* old Safari: covered by unlock() */ }
-      setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 0);
+      setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 250);   // the title is painted first; a sound that comes earlier does it itself
       setTimeout(() => { eng.startBake().catch(warn); }, 400);
       installGestureHooks();
       return true;
