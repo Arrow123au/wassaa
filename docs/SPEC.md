@@ -527,7 +527,7 @@ of sight (`sup`); wardens hold positions, bosses advance with their guards, stra
   One call in 45 s for the whole map.
 - *Wounds* (`patchUp`): out of sight, whoever carries medicine uses it and is helpless for those seconds.
 - *Throws* (`considerThrow`): only at a runner who stays behind cover, never where one of theirs stands; a live grenade makes them run, but
-  some notice it late (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a third of the rivals are
+  some notice it late (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a fifth of the rivals are
   caught by a splinter grenade thrown at somebody who stands.
 - *Rivals* rummage, fight anyone, leave after 4–5.5 min; 40 % of them wait at an exit for somebody with a full bag, and can be heard.
 
