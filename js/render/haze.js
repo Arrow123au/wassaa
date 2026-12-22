@@ -277,6 +277,17 @@ export function clearRound(k) {
   f.globalAlpha = 1;
 }
 
+/** A soft gap in fog and dark (k 0..1), so that something small under it is not overlooked. */
+export function thin(x, y, r, k) {
+  if (!SP || away(x, y, r)) return;
+  world();
+  f.globalCompositeOperation = 'destination-out';
+  f.globalAlpha = k;
+  f.drawImage(SP.hole, x - r, y - r, 2 * r, 2 * r);
+  f.globalCompositeOperation = 'source-over';
+  f.globalAlpha = 1;
+}
+
 /* ------------------------------------------------------------------------------------------ lamps */
 /** The beam in the fog: the dark gives way (k 0..1) and what remains of the fog is lit. */
 export function drawShaft(x, y, ang, len, k) {

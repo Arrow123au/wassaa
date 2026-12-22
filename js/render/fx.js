@@ -19,6 +19,7 @@
 // - Sprites (puffs, flashes, decals) are painted once into a single atlas canvas on the first draw.
 
 import { TAU, clamp, wrapAngle } from '../core/util.js';
+import { calm } from './soft.js';
 
 const PI = Math.PI;
 const fin = Number.isFinite;
@@ -61,20 +62,23 @@ const HOT_A = [1, 0.9, 0.7];
 const BUCKET_A = [0.95, 0.62, 0.32];
 
 // puff tints
-const T_CONC = 0, T_BRICK = 1, T_DIRT = 2, T_SMOKE = 3, T_MIST = 4, T_WATER = 5, T_WOOD = 6, T_GLASS = 7, T_STEP = 8, T_FLARE = 9, T_COUNT = 10;
-const T_COL = ['#bfc3b8', '#a97f6d', '#8f8571', '#8d9793', '#7a1e18', '#d6eae4', '#9a8366', '#d3e6e1', '#969e92', '#c4614f'];
+const T_CONC = 0, T_BRICK = 1, T_DIRT = 2, T_SMOKE = 3, T_MIST = 4, T_WATER = 5, T_WOOD = 6, T_GLASS = 7, T_STEP = 8, T_FLARE = 9, T_DARK = 10, T_GAS = 11, T_COUNT = 12;
+const T_COL = ['#bfc3b8', '#a97f6d', '#8f8571', '#8d9793', '#7a1e18', '#d6eae4', '#9a8366', '#d3e6e1', '#969e92', '#c4614f', '#3d4240', '#b2b65e'];
 const PUFF_VARS = 3;
 
 // weapon classes (muzzle look)
-const W_PISTOL = 0, W_SMG = 1, W_SHOTGUN = 2, W_RIFLE = 3, W_DMR = 4;
+const W_PISTOL = 0, W_SMG = 1, W_SHOTGUN = 2, W_RIFLE = 3, W_DMR = 4, W_SNIPER = 5, W_LMG = 6, W_LAST = 6;
 const MUZ = [
   /* pistol  */ { len: 13, wid: 9, halo: 20, light: 150, smoke: 1, smokeSize: 0.8 },
   /* smg     */ { len: 15, wid: 9, halo: 22, light: 160, smoke: 1, smokeSize: 0.85 },
   /* shotgun */ { len: 20, wid: 21, halo: 34, light: 215, smoke: 3, smokeSize: 1.25 },
   /* rifle   */ { len: 28, wid: 10, halo: 28, light: 190, smoke: 2, smokeSize: 1.0 },
   /* dmr     */ { len: 32, wid: 11, halo: 32, light: 205, smoke: 2, smokeSize: 1.1 },
+  /* sniper  */ { len: 40, wid: 14, halo: 38, light: 240, smoke: 3, smokeSize: 1.3 },
+  /* lmg     */ { len: 26, wid: 13, halo: 30, light: 200, smoke: 2, smokeSize: 1.1 },
 ];
-const FS_IMPACT = 5, FS_PING = 6;  // flash styles beyond weapon classes
+// flash styles beyond weapon classes: glint, ricochet star, fireball (hot / white), ring of an explosion
+const FS_IMPACT = 7, FS_PING = 8, FS_BALL = 9, FS_BALLW = 10, FS_RING = 11;
 const LIGHT_MUZZLE = '#ffd08c', LIGHT_SPARK = '#ffb064', LIGHT_PING = '#ffe4b4', LIGHT_FLARE = '#ff4d3a';
 
 // surfaces
@@ -338,7 +342,9 @@ function wcode(w) {
     case 'smg': return W_SMG;
     case 'shotgun': case 'sg': return W_SHOTGUN;
     case 'rifle': case 'ar': case 'br': return W_RIFLE;
-    case 'dmr': case 'sniper': return W_DMR;
+    case 'dmr': return W_DMR;
+    case 'sniper': case 'sr': return W_SNIPER;
+    case 'lmg': return W_LMG;
     default: return W_PISTOL;
   }
 }
@@ -372,26 +378,182 @@ function flare(x, y, dt, power, seen) {
   flareL.x = x; flareL.y = y; flareL.life = flareL.max = 0.3;
   flareL.r = FLARE_R * (0.55 + 0.45 * k * flareG) * (1 + 0.035 * noise1(flareT * 9));
   flareL.i = flareL.i0 = FLARE_I * k * flareG * (0.88 + 0.12 * noise1(flareT * 13 + 51.7));
+  flareBits(x, y, dt, k);
+}
+/** Red smoke and sparks of a burning flare (no light). */
+function flareBits(x, y, dt, k) {
   if (Q.smoke && rnd() < Math.min(1, dt * 9 * k)) {
     puffs(air, P_PUFF, 1, T_FLARE, x, y - 4, 2, -PI * 0.42, 0.3, 16, 34, 3, 5, 15, 24, 1.5, 2.6, 0.24, 0.38, 0.9);
   }
   if (rnd() < Math.min(1, dt * 9 * k)) sparks(1, S_HOT, x, y, -PI * 0.5, 1.3, 28, 92, 0.08, 0.2, 4);
 }
 
-function muzzle(x, y, ang, wclass) {
+/* ================================================================ things that go off */
+/** Lumps of ground, splinters of the casing: they fly, bounce and lie there for a while. kind 3 stone, 4 metal still hot. */
+function debris(n, kind, x, y, v0, v1, z1) {
+  for (let k = 0; k < n; k++) {
+    const p = ground, i = palloc(p), a = rnd() * TAU, v = rr(v0, v1), life = Q.casingLife * rr(0.7, 1);
+    pinit(p, i, P_CASING, kind);
+    p.x[i] = x + Math.cos(a) * 6; p.y[i] = y + Math.sin(a) * 6; p.vx[i] = Math.cos(a) * v; p.vy[i] = Math.sin(a) * v;
+    p.z[i] = 4; p.vz[i] = rr(70, z1); p.rot[i] = rnd() * TAU; p.vrot[i] = rr(-24, 24);
+    p.life[i] = life; p.max[i] = life; p.drag[i] = 0;
+  }
+}
+
+/**
+ * Something thrown goes off (event 'boom'): kind frag | flash | fire | smoke | gas | flare, r its reach in px, near 0..1 how
+ * close the player is (shake). surface as in impact(): water splashes instead of throwing dirt and keeps no mark.
+ */
+function boom(kind, x, y, r, near, surface) {
+  if (!fin(x) || !fin(y)) return;
+  const R = fin(r) && r > 0 ? clamp(r, 24, 320) : 120, nr = (fin(near) ? clamp(near, 0, 1) : 0) * (calm() ? 0.4 : 1), wet = surface === 'water';
+  const mark = !wet && FX.autoDecals !== false, still = calm();
+  if (wet) { splash(x, y, 1.6); ripple(x, y, 6, 90, 1.1, 0.5); }
+  switch (kind) {
+    case 'frag': {
+      addFlash(x, y, 1, 0, FS_BALL, R * 0.5, 0, 0.24, R * 0.8);
+      addFlash(x, y, 1, 0, FS_RING, R * 0.98, 0, 0.3, 0);
+      addLight(x, y, R * 2.3, still ? 0.7 : 1, LIGHT_MUZZLE, 0.32);
+      shake(0.16 + 0.84 * nr);
+      sparks(cnt(30, 1), S_HOT, x, y, 0, PI, 260, 820, 0.12, 0.36, 3.4);
+      sparks(cnt(18, 1), wet ? S_WATER : S_CONC, x, y, 0, PI, 120, 430, 0.28, 0.6, 3);
+      if (!wet) { debris(cnt(12, 1), 3, x, y, 60, 210, 210); debris(cnt(7, 1), 4, x, y, 90, 260, 170); }
+      const dust = wet ? T_WATER : surface === 'grass' || surface === 'gravel' || surface === 'dirt' ? T_DIRT : T_CONC;
+      puffs(air, P_PUFF, cnt(15, 1), dust, x, y, 8, 0, PI, 110, 300, 5, 9, 34, 60, 0.6, 1.15, 0.24, 0.36, 4.4);
+      puffs(air, P_PUFF, cnt(9, 1), T_DARK, x, y - 4, 10, -PI * 0.45, 1.6, 10, 52, 9, 15, 34, 58, 1.3, 2.7, 0.32, 0.48, 1.4);
+      if (mark) {
+        addDecal(DK_SCORCH, x, y, rnd() * TAU, R * 0.4, 0.95);
+        for (let k = 0; k < 6; k++) { const a = rnd() * TAU, d = R * rr(0.3, 0.8); addDecal(k & 1 ? DK_SCUFF : DK_HOLE_C, x + Math.cos(a) * d, y + Math.sin(a) * d, a, k & 1 ? 7 : 3, 0.8); }
+      }
+      break;
+    }
+    case 'flash':
+      addFlash(x, y, 1, 0, FS_BALLW, R * (still ? 0.3 : 0.52), 0, still ? 0.4 : 0.2, R * 0.7);
+      if (!still) addFlash(x, y, 1, 0, FS_RING, R * 0.8, 0, 0.24, 0);
+      addLight(x, y, R * 2.4, still ? 0.6 : 1, '#f2f1ea', still ? 0.5 : 0.28);
+      shake(0.1 + 0.4 * nr);
+      sparks(cnt(18, 1), S_HOT, x, y, 0, PI, 200, 520, 0.1, 0.24, 4);
+      puffs(air, P_PUFF, cnt(6, 1), T_SMOKE, x, y, 5, -PI * 0.45, 1.8, 14, 60, 5, 9, 26, 40, 0.9, 1.7, 0.2, 0.3, 2);
+      if (mark) addDecal(DK_SCORCH, x, y, rnd() * TAU, 13, 0.8);
+      break;
+    case 'fire':
+      addFlash(x, y, 1, 0, FS_BALL, R * 0.6, 0, 0.3, R * 0.8);
+      addLight(x, y, R * 2.2, 0.9, LIGHT_SPARK, 0.4);
+      shake(0.08 + 0.22 * nr);
+      sparks(cnt(26, 1), S_HOT, x, y, 0, PI, 90, 380, 0.25, 0.6, 3);
+      puffs(air, P_PUFF, cnt(5, 1), T_DARK, x, y - 6, 12, -PI * 0.45, 0.9, 14, 46, 8, 13, 30, 46, 1.2, 2.2, 0.26, 0.38, 1.2);
+      if (mark) {
+        addDecal(DK_SCORCH, x, y, rnd() * TAU, R * 0.86, 0.9);
+        for (let k = 0; k < 5; k++) { const a = rnd() * TAU, d = R * rr(0.45, 0.85); addDecal(DK_SCORCH, x + Math.cos(a) * d, y + Math.sin(a) * d, a, R * rr(0.18, 0.3), 0.7); }
+      }
+      break;
+    case 'smoke': case 'gas': {
+      const tint = kind === 'gas' ? T_GAS : T_SMOKE;
+      sparks(cnt(6, 1), S_HOT, x, y, 0, PI, 60, 200, 0.08, 0.2, 5);
+      puffs(air, P_PUFF, cnt(9, 1), tint, x, y, 4, 0, PI, 60, 170, 6, 10, 38, 60, 0.7, 1.3, 0.3, 0.45, 2.6);
+      if (mark) addDecal(DK_SCORCH, x, y, rnd() * TAU, 9, 0.6);
+      break;
+    }
+    case 'flare':
+      addFlash(x, y, 1, 0, FS_PING, 1.5, 1, 0.14, 26);
+      sparks(cnt(14, 1), S_HOT, x, y, -PI * 0.5, 1.8, 60, 240, 0.14, 0.34, 3.4);
+      if (mark) addDecal(DK_SCORCH, x, y, rnd() * TAU, 11, 0.7);
+      break;
+    default: break;
+  }
+}
+
+/** A thrown thing hits the ground: a little dust, or a splash. */
+function bounce(x, y, surface) {
+  if (!fin(x) || !fin(y)) return;
+  if (surface === 'water') { splash(x, y, 0.6); return; }
+  puffs(ground, P_GPUFF, cnt(3, 1), surface === 'gravel' || surface === 'grass' ? T_DIRT : T_STEP, x, y, 3, 0, PI, 14, 40, 2, 3, 12, 18, 0.3, 0.5, 0.16, 0.24, 4);
+  if (surface === 'metal' || surface === 'concrete' || surface === 'asphalt') sparks(cnt(2, 1), S_HOT, x, y, 0, PI, 60, 150, 0.06, 0.12, 6);
+}
+
+/** One crack of a decoy. */
+function pop(x, y) {
+  if (!fin(x) || !fin(y)) return;
+  if (!calm()) { addFlash(x, y, 1, 0, FS_PING, rr(0.8, 1.2), 1, 0.06, 18); addLight(x, y, 90, 0.5, LIGHT_PING, 0.06); }
+  sparks(cnt(5, 1), S_HOT, x, y, 0, PI, 70, 240, 0.08, 0.18, 5);
+  puffs(air, P_PUFF, 1, T_SMOKE, x, y, 2, -PI * 0.45, 0.5, 10, 26, 2, 4, 12, 18, 0.5, 0.8, 0.18, 0.26, 2);
+}
+
+// Drops of the bleeding: who bled where last, by actor id.
+const TR_X = new Float32Array(256), TR_Y = new Float32Array(256), TR_D = new Float32Array(256);
+const TR_GAP = [0, 34, 21, 11];
+/** How badly somebody bleeds: 0 not, 1 a little, 2 from several wounds, 3 heavily. */
+function bleedLevel(a) {
+  if (!(a.bleed > 0)) return 0;
+  const h = a.body && a.body.heavy;
+  if (h) for (const k in h) if (h[k]) return 3;
+  return a.body ? (a.bleed > 1 ? 2 : 1) : Math.min(3, a.bleed);
+}
+function trail(a, dt) {
+  const lv = bleedLevel(a), i = a.id & 255;
+  const dx = a.x - TR_X[i], dy = a.y - TR_Y[i], d = Math.sqrt(dx * dx + dy * dy);
+  TR_X[i] = a.x; TR_Y[i] = a.y;
+  if (!lv) { TR_D[i] = 0; return; }
+  TR_D[i] += (d < 60 ? d : 0) + dt * (lv === 3 ? 10 : 5);        // standing still it drips too, slowly
+  if (TR_D[i] < TR_GAP[lv] * (1 + 0.3 * NOISE[(seqNext + i) & 255])) return;
+  TR_D[i] = 0;
+  const jx = rr(-4, 4), jy = rr(-4, 4), ang = d > 0.01 ? Math.atan2(dy, dx) : rnd() * TAU;
+  if (collider !== null && collider(a.x + jx, a.y + jy)) return;
+  addDecal(DK_DRIP, a.x + jx, a.y + jy, ang, lv === 3 ? rr(2.4, 4.2) : lv === 2 ? rr(1.8, 3) : rr(1.4, 2.3), 0.92);
+  if (lv === 3 && rnd() < 0.3) addDecal(DK_BLOOD, a.x + jx * 1.6, a.y + jy * 1.6, ang, rr(4, 6.5), 0.8);
+}
+
+/**
+ * What the raid itself keeps going, once per frame (render.js): sparks and smoke of fires, flares and burning bottles, and the
+ * trails of the bleeding. Everything here is small and random; lights and flames are drawn by the renderer.
+ */
+function world(raid, dt) {
+  if (!raid || !(dt > 0) || FX.autoDecals === false) return;
+  if (dt > 0.1) dt = 0.1;
+  const p = raid.player, acts = raid.actors, cs = raid.clouds, th = raid.thrown;
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k];
+    if (a.dead || (a !== p && (Math.abs(a.x - p.x) > 900 || Math.abs(a.y - p.y) > 900))) continue;
+    if (a.bleed > 0 || TR_D[a.id & 255] > 0) trail(a, dt);
+  }
+  if (cs) for (let k = 0; k < cs.length; k++) {
+    const c = cs[k], left = c.dur - c.t;
+    if (outsideOf(p, c.x, c.y)) continue;
+    if (c.kind === 'fire') {
+      const w = Math.min(1, left / 2);
+      if (rnd() < dt * (4 + c.r * 0.14) * Q.mul * w) { const a = rnd() * TAU, q = Math.sqrt(rnd()) * c.r * 0.9; sparks(1, S_HOT, c.x + Math.cos(a) * q, c.y + Math.sin(a) * q, -PI * 0.42, 0.6, 40, 120, 0.35, 0.8, 1.6); }
+      if (Q.smoke && rnd() < dt * (2 + c.r * 0.045) * w) { const a = rnd() * TAU, q = Math.sqrt(rnd()) * c.r * 0.7; puffs(air, P_PUFF, 1, T_DARK, c.x + Math.cos(a) * q, c.y + Math.sin(a) * q - 8, 4, -PI * 0.42, 0.3, 18, 40, 7, 11, 28, 44, 1.4, 2.5, 0.2, 0.32, 0.7); }
+    } else if (c.kind === 'flare') flareBits(c.x + 5, c.y - 1, dt, Math.min(1, left / 6));
+  }
+  if (th) for (let k = 0; k < th.length; k++) {
+    const g = th[k];
+    if (g.kind === 'fire' && rnd() < dt * 26) sparks(1, S_HOT, g.x, g.y - (g.z || 0) * 0.9, 0, PI, 10, 40, 0.16, 0.34, 2);
+    else if (g.kind === 'flare') flareBits(g.x, g.y - (g.z || 0) * 0.9, dt, 1);
+  }
+}
+const outsideOf = (p, x, y) => Math.abs(x - p.x) > 1100 || Math.abs(y - p.y) > 1100;
+
+function muzzle(x, y, ang, wclass, hush) {
   if (!fin(x) || !fin(y)) return;
   if (!fin(ang)) ang = 0;
   const w = wcode(wclass), m = MUZ[w];
   const c = Math.cos(ang), s = Math.sin(ang);
-  addFlash(x, y, c, s, w, rr(0.86, 1.2), rr(0.85, 1.15) * (rnd() < 0.5 ? -1 : 1), FLASH_LIFE, m.halo * rr(0.9, 1.1));
-  addLight(x + c * 10, y + s * 10, m.light * rr(0.92, 1.08), 1, LIGHT_MUZZLE, 0.05);
+  if (hush === 2) {   // silencer: no flame, a breath of gas and a glimmer
+    addFlash(x, y, c, s, FS_IMPACT, 1, 1, FLASH_LIFE, m.halo * 0.26);
+    addLight(x, y, m.light * 0.3, 0.26, LIGHT_MUZZLE, 0.05);
+    if (Q.smoke) puffs(air, P_PUFF, 1, T_SMOKE, x + c * 3, y + s * 3, 1, ang, 0.2, 18, 46, 1.6, 2.6, 9, 14, 0.5, 0.8, 0.13, 0.19, 2.6);
+    return;
+  }
+  const hid = hush === 1 ? 0.52 : 1;   // flash hider: a short flame, half the light
+  addFlash(x, y, c, s, w, rr(0.86, 1.2) * hid, rr(0.85, 1.15) * hid * (rnd() < 0.5 ? -1 : 1), FLASH_LIFE, m.halo * hid * rr(0.9, 1.1));
+  addLight(x + c * 10, y + s * 10, m.light * (0.4 + 0.6 * hid) * rr(0.92, 1.08), hid, LIGHT_MUZZLE, 0.05);
   if (Q.smoke) {
     const k = m.smokeSize;
     puffs(air, P_PUFF, cnt(m.smoke, 1), T_SMOKE, x + c * 6, y + s * 6, 3, ang, 0.35, 22, 70,
       2 * k, 3.5 * k, 13 * k, 20 * k, 0.65, 1.05, 0.15, 0.22, 2.6);
   }
   if (w === W_SHOTGUN) sparks(cnt(3, 1), S_HOT, x + c * 7, y + s * 7, ang, 0.36, 240, 440, 0.07, 0.15, 4);
-  else if (w >= W_RIFLE && rnd() < 0.6 * Q.mul) sparks(1, S_HOT, x + c * 10, y + s * 10, ang, 0.12, 320, 520, 0.04, 0.08, 5);
+  else if (w >= W_RIFLE && rnd() < 0.6 * Q.mul * hid) sparks(1, S_HOT, x + c * 10, y + s * 10, ang, 0.12, 320, 520, 0.04, 0.08, 5);
 }
 
 function tracer(x0, y0, x1, y1, color, intensity) {
@@ -730,7 +892,7 @@ function mkRng(seed) { let s = seed | 0 || 1; return () => { s ^= s << 13; s ^= 
 function buildSprites() {
   sprTried = true;
   try {
-    const W = 512, H = 512;
+    const W = 512, H = 832;
     const atlas = mkCanvas(W, H);
     const g = atlas && atlas.getContext ? atlas.getContext('2d') : null;
     if (!g || typeof g.createRadialGradient !== 'function') return;
@@ -748,12 +910,14 @@ function buildSprites() {
       cx += w + 2; if (h > rowH) rowH = h;
       return rec;
     };
-    const spr = { puff: [], flash: [], halo: null, ping: null, decal: [] };
+    const spr = { puff: [], flash: [], halo: null, ping: null, ball: null, ballw: null, decal: [] };
     // big things first (shelf packing works best tallest-first)
     for (let k = 0; k < DK_COUNT; k++) spr.decal.push([]);
     for (let v = 0; v < DK_VARS[DK_POOL]; v++) spr.decal[DK_POOL].push(cell(96, 96, (c, w, h) => paintPool(c, w, h, R)));
     spr.decal[DK_SCORCH].push(cell(96, 96, (c, w, h) => paintScorch(c, w, h, R)));
-    for (let cls = 0; cls <= W_DMR; cls++) {
+    spr.ball = cell(128, 128, (c, w, h) => paintBall(c, w, h, R, false));
+    spr.ballw = cell(128, 128, (c, w, h) => paintBall(c, w, h, R, true));
+    for (let cls = 0; cls <= W_LAST; cls++) {
       const list = [];
       for (let v = 0; v < 2; v++) list.push(makeFlash(cell, cls, R));
       spr.flash.push(list);
@@ -772,7 +936,7 @@ function buildSprites() {
     for (let v = 0; v < DK_VARS[DK_HOLE_M]; v++) spr.decal[DK_HOLE_M].push(cell(16, 16, (c, w, h) => paintHole(c, w, h, R, 1)));
     for (let v = 0; v < DK_VARS[DK_HOLE_W]; v++) spr.decal[DK_HOLE_W].push(cell(16, 16, (c, w, h) => paintHole(c, w, h, R, 2)));
     // every slot must exist, otherwise fall back to primitive drawing
-    const ok = spr.halo && spr.ping && spr.puff.every(Boolean) && spr.flash.every((l) => l.every(Boolean)) &&
+    const ok = spr.halo && spr.ping && spr.ball && spr.ballw && spr.puff.every(Boolean) && spr.flash.every((l) => l.every(Boolean)) &&
       spr.decal.every((l) => l.length > 0 && l.every(Boolean));
     if (!ok) return;
     ATLAS = atlas; SPR = spr;
@@ -854,6 +1018,21 @@ function makeFlash(cell, cls, R) {
     }
     blob(g, L * 0.12, 0, L * 0.2, Wd * 0.3, 0, [0, HOT0, 0.55, HOT1, 1, HOT2]);
   });
+}
+/** An explosion from above: white core, tongues of flame, dark red rim. white = a flash grenade. */
+function paintBall(g, w, h, R, white) {
+  const c = w / 2;
+  blob(g, c, c, c * 0.92, c * 0.92, 0, white
+    ? [0, 'rgba(255,255,252,0.9)', 0.35, 'rgba(236,242,240,0.42)', 1, 'rgba(200,220,220,0)']
+    : [0, 'rgba(255,214,140,0.8)', 0.4, 'rgba(255,132,54,0.4)', 1, 'rgba(180,50,20,0)']);
+  const n = white ? 14 : 11;
+  for (let k = 0; k < n; k++) {
+    const a = (k + R() * 0.7) / n * TAU, l = c * (0.62 + R() * 0.34), t = c * (white ? 0.045 : 0.1 + R() * 0.07);
+    blob(g, c + Math.cos(a) * l * 0.5, c + Math.sin(a) * l * 0.5, l * 0.5, t, a, white
+      ? [0, 'rgba(255,255,255,0.95)', 0.6, 'rgba(230,240,240,0.4)', 1, 'rgba(220,235,235,0)']
+      : [0, 'rgba(255,236,190,0.9)', 0.5, 'rgba(255,150,64,0.5)', 1, 'rgba(255,90,40,0)']);
+  }
+  blob(g, c, c, c * 0.42, c * 0.42, 0, [0, HOT0, 0.5, white ? 'rgba(246,250,248,0.8)' : HOT1, 1, white ? 'rgba(240,248,246,0)' : HOT2]);
 }
 function paintHalo(g, w) {
   const c = w / 2;
@@ -1238,9 +1417,10 @@ function drawPuffP(ctx, p, i) {
   }
 }
 
-const CASE_HL = [1.15, 1.6, 2.1];          // half length per casing kind (pistol/smg, rifle, shotgun shell)
-const CASE_W = [1.7, 1.6, 2.5];
-const CASE_COL = ['#b48f47', '#be9a50', '#94352a'];
+const CASE_HL = [1.15, 1.6, 2.1, 1.7, 1.5]; // half length per casing kind (pistol/smg, rifle, shotgun shell, lump of stone, splinter)
+const CASE_W = [1.7, 1.6, 2.5, 2.7, 1.3];
+const CASE_COL = ['#b48f47', '#be9a50', '#94352a', '#5d625b', '#c8743c'];
+const CASE_N = 5;
 const CASE_A = [1, 0.55, 0.25];
 function drawGroundParticles(ctx) {
   const p = ground, n = p.n;
@@ -1264,23 +1444,23 @@ function drawGroundParticles(ctx) {
     }
   }
   if (!items) return;
-  // casings & drops: keys = kind*3 + fade bucket; drops = 9
+  // casings & drops: keys = kind*3 + fade bucket, then the drops (blood, water)
   for (let i = 0; i < n; i++) {
     const t = p.type[i];
     if (t === P_CASING) {
       if (outside(p.x[i], p.y[i], 8)) { KEYS[i] = 255; continue; }
       const l = p.life[i];
       KEYS[i] = p.sub[i] * 3 + (l > 0.8 ? 0 : l > 0.4 ? 1 : 2);
-    } else KEYS[i] = t === P_DROP ? 9 + p.sub[i] : 255;
+    } else KEYS[i] = t === P_DROP ? CASE_N * 3 + p.sub[i] : 255;
   }
-  sortKeys(n, 11);
+  sortKeys(n, CASE_N * 3 + 2);
   ctx.lineCap = 'butt';
   // shadows (one pass per fade bucket)
   ctx.strokeStyle = '#040807';
   for (let b = 0; b < 3; b++) {
     let any = false;
     ctx.beginPath();
-    for (let kind = 0; kind < 3; kind++) {
+    for (let kind = 0; kind < CASE_N; kind++) {
       const k = kind * 3 + b, st = KSTART[k], en = st + KCNT[k];
       for (let j = st; j < en; j++) {
         const i = ORDER[j], hl = CASE_HL[kind], c = Math.cos(p.rot[i]) * hl, s = Math.sin(p.rot[i]) * hl;
@@ -1292,7 +1472,7 @@ function drawGroundParticles(ctx) {
     ctx.globalAlpha = 0.42 * CASE_A[b]; ctx.lineWidth = 2.2; ctx.stroke();
   }
   // bodies
-  for (let kind = 0; kind < 3; kind++) {
+  for (let kind = 0; kind < CASE_N; kind++) {
     for (let b = 0; b < 3; b++) {
       const k = kind * 3 + b, st = KSTART[k], en = st + KCNT[k];
       if (st === en) continue;
@@ -1314,9 +1494,10 @@ function drawGroundParticles(ctx) {
       }
     }
   }
-  // drops in flight (9 = blood, 10 = water)
+  // drops in flight: blood, water
   ctx.lineCap = 'round';
-  for (let k = 9; k <= 10; k++) {
+  const DROP = CASE_N * 3;
+  for (let k = DROP; k <= DROP + 1; k++) {
     if (!KCNT[k]) continue;
     ctx.beginPath();
     const st = KSTART[k], en = st + KCNT[k];
@@ -1324,8 +1505,8 @@ function drawGroundParticles(ctx) {
       const i = ORDER[j], x = p.x[i], y = p.y[i] - p.z[i] * Z_LIFT;
       ctx.moveTo(x - p.vx[i] * 0.02, y - p.vy[i] * 0.02 + p.vz[i] * 0.01); ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = k === 9 ? S_COL[S_BLOOD] : S_COL[S_WATER]; ctx.lineWidth = k === 9 ? 1.5 : 1.2;
-    ctx.globalAlpha = k === 9 ? 0.9 : 0.75; ctx.stroke();
+    ctx.strokeStyle = k === DROP ? S_COL[S_BLOOD] : S_COL[S_WATER]; ctx.lineWidth = k === DROP ? 1.5 : 1.2;
+    ctx.globalAlpha = k === DROP ? 0.9 : 0.75; ctx.stroke();
   }
 }
 
@@ -1403,21 +1584,22 @@ function drawFlashes(ctx) {
   const h = SPR.halo;
   for (let i = 0; i < fN; i++) { // soft halos, drawn with the camera transform
     const st = fStyle[i];
-    if (!Q.halo && st <= W_DMR) continue;
+    if ((!Q.halo && st <= W_LAST) || st === FS_RING) continue;
     const t = 1 - fLife[i] / fMax[i], R = fHalo[i] * (1 + t * 0.35);
-    const off = st <= W_DMR ? R * 0.3 : 0, x = fX[i] + fC[i] * off, y = fY[i] + fS[i] * off;
+    const off = st <= W_LAST ? R * 0.3 : 0, x = fX[i] + fC[i] * off, y = fY[i] + fS[i] * off;
     if (outside(x, y, R)) continue;
-    ctx.globalAlpha = (st <= W_DMR ? 0.55 : 0.7) * (1 - t * 0.5);
+    ctx.globalAlpha = (st <= W_LAST ? 0.55 : 0.7) * (1 - t * (st >= FS_BALL ? 0.95 : 0.5));
     ctx.drawImage(ATLAS, h.sx, h.sy, h.sw, h.sh, x - R, y - R, R * 2, R * 2);
   }
   for (let i = 0; i < fN; i++) { // flame cones / ricochet stars, each with its own transform
     const st = fStyle[i];
     if (st === FS_IMPACT) continue;
     const x = fX[i], y = fY[i];
-    if (outside(x, y, 48)) continue;
+    if (outside(x, y, st >= FS_BALL ? fKx[i] * 1.2 : 48)) continue;
     const t = 1 - fLife[i] / fMax[i];
+    if (st >= FS_BALL) { resetT(ctx); drawBlast(ctx, i, st, t); continue; }
     ctx.globalAlpha = 1 - t * 0.5;
-    if (st <= W_DMR) {
+    if (st <= W_LAST) {
       const sp = SPR.flash[st][fVar[i]];
       pushT(ctx, x, y, fC[i], fS[i], fKx[i] * (1 + t * 0.25) / SR, fKy[i] / SR);
       ctx.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, -sp.ox, -sp.oy, sp.sw, sp.sh);
@@ -1429,6 +1611,23 @@ function drawFlashes(ctx) {
     popT(ctx);
   }
   resetT(ctx);
+}
+
+/** Fireball or pressure ring of an explosion ('lighter' is on): out fast, then slower while it fades. */
+function drawBlast(ctx, i, st, t) {
+  const x = fX[i], y = fY[i], e = 1 - (1 - t) * (1 - t) * (1 - t);
+  if (st === FS_RING) {
+    const r = fKx[i] * (0.18 + 0.82 * e);
+    ctx.strokeStyle = '#ffe9c4';
+    ctx.globalAlpha = 0.16 * (1 - t); ctx.lineWidth = 10 * (1 - t) + 2; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.globalAlpha = 0.5 * (1 - t); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    return;
+  }
+  const sp = st === FS_BALLW ? SPR.ballw : SPR.ball, r = fKx[i] * (0.45 + 0.65 * e);
+  pushT(ctx, x, y, Math.cos(fVar[i] * 1.7 + i), Math.sin(fVar[i] * 1.7 + i), 1, 1);
+  ctx.globalAlpha = 1 - t * t;
+  ctx.drawImage(ATLAS, sp.sx, sp.sy, sp.sw, sp.sh, -r, -r, 2 * r, 2 * r);
+  popT(ctx);
 }
 
 const T_MUL = [0.1, 0.26, 0.46, 0.72, 1]; // tail → head alpha steps for long tracers
@@ -1507,6 +1706,7 @@ function reset() {
   lights.length = 0;
   trauma = 0; kickX = 0; kickY = 0; shakeT = 0; frameImpacts = 0;
   SHK.x = 0; SHK.y = 0; SHK.r = 0;
+  TR_D.fill(0);
 }
 
 const STATS = { particles: 0, air: 0, ground: 0, decals: 0, flashes: 0, tracers: 0, texts: 0, lights: 0, trauma: 0, quality: 'high', sprites: false, chunks: 0, liveDecals: 0 };
@@ -1598,8 +1798,17 @@ export const FX = {
   /** Floating text only (use with FX.separateText = true to draw text above fog/lighting). */
   drawText,
 
-  /** Muzzle flash cone + core + halo, a 1–3 frame light (r 150–215), smoke wisps. (x,y) = muzzle tip, ang = aim. */
+  /** Muzzle flash cone + core + halo, a 1–3 frame light (r 150–240), smoke wisps. (x,y) = muzzle tip, ang = aim.
+   *  Optional 5th arg hush: 1 = flash hider (short flame, half the light), 2 = silencer (no flame, a breath of gas). */
   muzzle,
+  /** A thrown thing goes off: (kind, x, y, r, near 0..1, surface). frag | flash | fire | smoke | gas | flare. */
+  boom,
+  /** A thrown thing hits the ground: (x, y, surface). */
+  bounce,
+  /** One crack of a decoy: (x, y). */
+  pop,
+  /** Once per frame with the raid: sparks and smoke of what burns, blood trails of the wounded. */
+  world,
   /** Fading bright streak, tail (x0,y0) → head (x1,y1). Call once per bullet per frame with its previous and
    *  current position (see FX.trails), or once from muzzle to impact for an instant tracer.
    *  Optional 6th arg intensity 0.05..1 (FX.trails uses 0.4 for shotgun pellets). */

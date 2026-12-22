@@ -46,6 +46,7 @@ import { Input } from '../core/input.js';
 import { emit } from '../core/events.js';
 import { alphaSprite, calm, clamp, fbm, makeCanvas, sstep } from './soft.js';
 import * as HZ from './haze.js';
+import * as TH from './thrown.js';
 
 /* ============================================================================================ constants */
 const T = TILE || 32;
@@ -290,6 +291,7 @@ function buildSprites() {
       wisps,
     };
     HZ.build();
+    TH.build();
   } catch (e) {
     SPR = null;
     try { console.warn('[render] sprites', e); } catch (_) { /* ignore */ }
@@ -815,6 +817,22 @@ function punchMemory(raid, f, fs, fx, fy) {
   f.lineCap = 'butt'; f.lineJoin = 'miter';
 }
 
+/** Preview of a throw: ring and arc are drawn crisp under the fog layer, here the dark over them is taken away. */
+function punchThrow(f, p, at, fs, fx, fy) {
+  f.setTransform(fs, 0, 0, fs, fx, fy);
+  f.globalCompositeOperation = 'destination-out';
+  f.lineCap = 'round';
+  f.globalAlpha = 0.85;
+  f.lineWidth = Math.max(7, 2 / fs);
+  f.beginPath(); f.arc(at.x, at.y, Math.max(10, at.r || 60), 0, TAU); f.stroke();
+  TH.arcPath(f, p, at, 0); f.stroke();
+  f.globalAlpha = 0.4;
+  f.beginPath(); f.arc(at.x, at.y, Math.max(10, at.r || 60), 0, TAU); f.fill();
+  f.globalCompositeOperation = 'source-over';
+  f.globalAlpha = 1;
+  f.lineCap = 'butt';
+}
+
 function bracketPath(g, cx, cy) {
   const x0 = cx - 11, y0 = cy - 11, x1 = cx + 11, y1 = cy + 11, q = 5;
   g.moveTo(x0, y0 + q); g.lineTo(x0, y0); g.lineTo(x0 + q, y0);
@@ -994,6 +1012,10 @@ function drawFog(raid, p, t) {
 
   // remembered containers: with the fog as its own layer their outlines (game canvas) sit under it → thin it there
   if (fogLayer) punchMemory(raid, f, fs, fx, fy);
+  // the same for the preview of a throw, and for a thrown thing in sight: nobody should overlook it in the haze
+  const at = p.throwAt, th = raid.thrown;
+  if (at && !p.dead) punchThrow(f, p, at, fs, fx, fy);
+  if (th) for (let k = 0; k < th.length; k++) if (sees(th[k].x, th[k].y)) HZ.thin(th[k].x, th[k].y - (th[k].z || 0) * 0.9, 34, 0.85);
 
   // veil: faint wisps over everything (parallax), the white tide whitening it all
   drawWisps(f, 1, fs, fx, fy, t, 1 + tk * 2.4);
@@ -1088,6 +1110,8 @@ function drawWorld(raid, map, p, t) {
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 
+  TH.drawBurning(g, raid, t, inView);
+
   const it = raid.state === 'play' && !p.dead ? raid.interactTarget : null;
   const hi = it ? it.obj : null;
 
@@ -1159,6 +1183,9 @@ function drawWorld(raid, map, p, t) {
     g.beginPath(); g.arc(a.x, a.y, (a.r || 12) + 4 + a.hurtT * 60, 0, TAU); g.stroke();
   }
   g.globalAlpha = 1;
+  TH.drawFlares(g, raid, t, inView);
+  TH.drawFlames(g, raid, t, inView, qual.fx === 'low');
+  TH.drawThrown(g, raid, t, sees);
   if (map.def?.crane) drawOverhead(g, map.def.crane, acts, p);
   if (pf) profMark(pf, 6);
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
@@ -1378,7 +1405,8 @@ function drawOverlays(raid, map, p, t) {
   drawMemory(raid);
   if (playing && raid.interactTarget) drawInteract(raid.interactTarget, t);
   if (playing) drawScope(p);
-  if (playing && st) drawLaser(map, p, st);
+  if (playing && p.throwAt) TH.drawThrowAim(g, p.throwAt, p, t, zoom);
+  if (playing && st && !p.throwAt) drawLaser(map, p, st);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawMarks(raid, t);
   if (raid.extracting && !p.dead) drawExtractRing(raid, p, t);
@@ -1492,6 +1520,7 @@ function frame(raid, dt, t0) {
   const t = typeof raid.t === 'number' ? raid.t : 0;
   const pf = debug.prof ? profT : null;   // dev: flush the canvas after each pass to time its raster
   if (pf) profMark(pf, -1);
+  FX.world(raid, dt);
   drawStatic(map, t0);
   if (pf) profMark(pf, 0);
   drawWorld(raid, map, p, t);
