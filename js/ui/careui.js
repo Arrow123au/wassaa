@@ -65,7 +65,16 @@ function repairHTML(p, id) {
 }
 
 // ------------------------------------------------------------------ ナギ: the clinic
-const hours = (min) => (min >= 90 ? '約' + Math.round(min / 60) + '時間' : '約' + min + '分');
+export const hours = (min) => (min >= 90 ? '約' + Math.round(min / 60) + '時間' : '約' + min + '分');
+/** What the wounds mean outside, in a few words (js/raid/body.js condition()). */
+export function woundText(r) {
+  const at = (ids, f) => r.parts.filter((q) => ids.includes(q.id) && f(q)), LEGS = ['legL', 'legR'], ARMS = ['armL', 'armR'], out = [];
+  const broken = (q) => q.frac || q.gone;
+  if (at(LEGS, broken).length) out.push('足を引きずる'); if (at(ARMS, broken).length) out.push('銃がぶれる');
+  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で終わりかねない');
+  if (r.w < 40) out.push('喉が渇いている'); if (r.e < 40) out.push('腹が減っている');
+  return out.slice(0, 2).join('。|');
+}
 function clinicHTML(p) {
   const r = bodyReport(p), o = clinicOffer(p), need = (k, v) => '<div class="cl-need' + (v < 40 ? ' low' : '') + '"><span>' + svg(k === '水分' ? 'drop' : 'meal') + k + '</span><b class="num">' + v + '</b><span class="bar" data-p="' + v / 100 + '"><i></i></span></div>';
   const body = '<div class="cl-body"><div class="cl-fig">' + bodyFigure(partsOfReport(r)) + '</div><div class="cl-st"><p class="cl-w ' + r.worst + '"><b>' + r.label + '</b><span class="num">HP ' + r.hp + ' / ' + r.max + '</span></p>' + need('水分', r.w) + need('食事', r.e) + '</div></div>';

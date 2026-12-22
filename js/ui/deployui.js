@@ -19,6 +19,7 @@ import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './k
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
 import { trustNews } from './shopui.js';
+import { hours, woundText } from './careui.js';
 import { minimapURL, exKindLabel } from './mapui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
@@ -64,16 +65,6 @@ function emptyRow(lo) {
 }
 
 // ------------------------------------------------------------------ the body: only when something is wrong with it
-const hours = (min) => (min >= 90 ? '約' + Math.round(min / 60) + '時間' : '約' + min + '分');
-/** What the wounds mean outside, in a few words (js/raid/body.js condition()). */
-function woundText(r) {
-  const at = (ids, f) => r.parts.filter((q) => ids.includes(q.id) && f(q)), LEGS = ['legL', 'legR'], ARMS = ['armL', 'armR'], out = [];
-  const broken = (q) => q.frac || q.gone;
-  if (at(LEGS, broken).length) out.push('足を引きずる'); if (at(ARMS, broken).length) out.push('銃がぶれる');
-  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で終わりかねない');
-  if (r.w < 40) out.push('喉が渇いている'); if (r.e < 40) out.push('腹が減っている');
-  return out.slice(0, 2).join('。|');
-}
 function bodyHTML(p) {
   const r = safe(() => bodyReport(p));
   if (!r || (r.worst === 'ok' && r.w >= 50 && r.e >= 50)) return '';

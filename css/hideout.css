@@ -117,9 +117,3 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
   .ho-mod .ho-mark { position: absolute; right: 3px; top: 3px; }
   .ho-pips i { width: 11px; }
 }
-
-/* result screen: drift-net catches reuse the task card look, in neutral colours */
-.rs-tasks.rs-net { border-color: var(--line); background: rgba(159, 179, 171, 0.06); }
-.rs-net .ic { color: var(--mist); }
-.rs-net b { color: var(--bone); }
-.rs-net.off span { color: var(--mist); }
