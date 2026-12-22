@@ -638,3 +638,15 @@
 @media (prefers-reduced-motion: reduce) {
   .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-bleed .hi, .hs-heal .hi, .hud-wp.empty .hw-mag, .ht-clock.tide .ht-tide, .hud-flare.new::after { animation: none; }
 }
+
+/* the figure with its seven parts (js/ui/bodyview.js): raid HUD, inventory, clinic */
+.bodyfig { display: block; height: 100%; overflow: visible; }
+.bodyfig .bp { fill: rgba(150, 188, 176, .34); stroke: rgba(196, 226, 214, .55); stroke-width: 1; transition: fill .25s; }
+.bodyfig .worn { fill: rgba(214, 170, 82, .5); }
+.bodyfig .bad { fill: rgba(206, 86, 58, .72); }
+.bodyfig .gone { fill: rgba(24, 22, 24, .9); stroke: rgba(206, 86, 58, .9); }
+.bodyfig .bleed { stroke: #e0664a; stroke-width: 1.8; }
+.bodyfig .heavy { stroke: #ff4f35; stroke-width: 2.6; animation: bodyheavy .9s ease-in-out infinite alternate; }
+.bodyfig .frac { stroke-dasharray: 3 2.4; }
+@keyframes bodyheavy { to { stroke-opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .bodyfig .heavy { animation: none; } }

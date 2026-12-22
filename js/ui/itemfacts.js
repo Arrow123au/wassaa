@@ -1,0 +1,176 @@
+// What there is to say about an item: the rows of its card, the short line of an offer, what it is good for. Data only, no DOM.
+//   factLine(x)      one line: 「突撃銃 · 5.56mm · 30発」
+//   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), tone? ('good' | 'bad'), wide? }]   x: instance, definition or id
+//   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'lock', text, id }] what somebody wants the item for
+import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
+import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
+import { LOCK_BY_ID } from '../data/locks.js';
+import { MAPS } from '../data/maps.js';
+import { TRADERS } from '../data/traders.js';
+import { ALL_TASKS } from '../data/tasks.js';
+import { TILE } from '../config.js';
+import { def, magOf, wear } from '../game/itemutil.js';
+import { gunDef, partFits } from '../game/gun.js';
+import { MAT_CARE } from '../game/care.js';
+import { barterUses } from '../game/shop.js';
+import { setsWanting } from '../game/dex.js';
+import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
+import { FX_NAMES } from '../raid/body.js';
+
+const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
+const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
+const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
+const THROW = { frag: '破片手榴弾', smoke: '発煙弾', flash: '閃光弾', fire: '焼夷弾', decoy: 'おとり', gas: 'ガス弾', flare: '照明弾' };
+export { THROW as THROW_NAMES };
+const row = (k, v, more) => ({ k, v: String(v), ...more });
+const tone = (v) => (v > 0 ? { tone: 'good' } : v < 0 ? { tone: 'bad' } : null);
+const pctRow = (k, v, good = 1) => row(k, sign(v) + '%', tone(v * good));
+const clock = (s) => (s >= 90 ? Math.round(s / 60 * 10) / 10 + '分' : s + '秒');
+
+/** Where the best and the worst gun stand, so that a bar means the same on every card. */
+let span = null;
+const GUN_BARS = [
+  ['威力', (g, a) => (a ? a.dmg * (a.pellets || 1) : 40) * g.dmgMul], ['精度', (g) => 1 / g.spread], ['反動の軽さ', (g) => 1 / (g.bloom + g.kick * 2)],
+  ['取り回し', (g) => 1 / (g.equip + g.reload * 0.3 + g.moveSpread * 0.1)], ['射程', (g) => g.range], ['静かさ', (g) => 1 / g.noise],
+];
+function gunSpan() {
+  if (!span) {
+    const all = Object.values(ITEMS).filter((d) => d.type === 'weapon');
+    span = GUN_BARS.map(([, f]) => { const v = all.map((d) => f(d, null)); return [Math.min(...v), Math.max(...v)]; });
+  }
+  return span;
+}
+/** The bars of a gun as it is (with its parts): [{ k, p (0..1), base (0..1, without parts) }] */
+export function gunBars(it) {
+  const g = gunDef(it), d = def(it);
+  return GUN_BARS.map(([k, f], i) => {
+    const [lo, hi] = gunSpan()[i], at = (x) => Math.max(0.04, Math.min(1, 0.06 + 0.94 * Math.sqrt(Math.max(0, (f(x, null) - lo) / (hi - lo || 1)))));
+    return { k, p: at(g), base: at(d) };
+  });
+}
+
+const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v))),
+  ...(u.a || []).map((f) => row('反動：' + (FX_NAMES[f.id] || f.id), sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v)))];
+const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + ' / ' + Math.ceil(top), { p: now / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
+const speedRow = (d) => (d.speedMul && d.speedMul !== 1 ? [pctRow('移動速度', Math.round((d.speedMul - 1) * 100))] : []);
+const senses = (d) => ['hear', 'sight', 'fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => (k === 'flash' ? pctRow('閃光への備え', d[k]) : pctRow(FX_NAMES[k], d[k])))
+  .concat(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
+/** 「第二倉庫 三番棚」: where the lock of a key is. */
+export function lockPlace(lock) {
+  if (lock === 'any') return 'どの施錠箱でも';
+  const l = LOCK_BY_ID[lock];
+  return l ? (MAPS[l.map] ? MAPS[l.map].name : '') : '保管庫の扉';
+}
+
+const ROWS = {
+  weapon(it, d) {
+    const g = gunDef(it), ld = it.ld;
+    return [
+      row('口径', CALIBER_NAMES[d.caliber]), row('装弾数', magOf(it) + '発'), row('連射', g.rpm + '発/分'), row('射撃', d.auto ? '連射' : d.burst ? d.burst + '点射' : '単発'),
+      ...(ld ? [row('装填中', ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空')] : []), ...(it.u ? wearRow(it) : []),
+    ];
+  },
+  ammo: (it, d) => [
+    row('口径', CALIBER_NAMES[d.caliber]), row('威力', d.dmg + (d.pellets > 1 ? ' ×' + d.pellets : '')), row('貫通力', d.pen), row('対装甲', Math.round(d.armorDmg * 100) + '%'),
+    ...(d.acc ? [pctRow('精度', d.acc)] : []), ...(d.rec ? [pctRow('反動', d.rec, -1)] : []), ...(d.noi ? [pctRow('銃声', d.noi, -1)] : []), ...(d.spd ? [pctRow('弾速', d.spd)] : []), ...(d.frag ? [row('出血', '+' + d.frag + '%', { tone: 'good' })] : []),
+  ],
+  part: (it, d) => [
+    row('取付位置', PART_SLOTS[d.slot].name), ...(d.mag ? [row('装弾数', d.mag + '発')] : []), ...(d.zoom ? [row('倍率', d.zoom + '倍')] : []), ...(d.sup ? [row('消音', 'あり', { tone: 'good' })] : []),
+    ...(d.flash ? [row('発射炎', '隠す', { tone: 'good' })] : []), ...(d.lamp ? [row('ライト', 'あり')] : []), ...(d.laser ? [row('レーザー', 'あり')] : []), ...(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []),
+    ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
+  ],
+  armor: (it, d) => [
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...(d.cov || []).map((k) => COVER[k])].join('・')), ...speedRow(d),
+  ],
+  helmet: (it, d) => [
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...senses(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
+  ],
+  aux: (it, d) => senses(d),
+  rig(it, d) {
+    const g = it.g, [w, h] = g ? [g.w, g.h] : d.grid || [0, 0];
+    return [row('容量', w + '×' + h + '（' + w * h + 'マス）'), ...(g ? [row('中身', g.items.length + '点')] : []), ...(d.load ? [pctRow('中身の重さ', d.load, -1)] : []), ...(d.rld ? [pctRow('装填', d.rld)] : []),
+      ...(d.tier ? ROWS.armor(it, d) : speedRow(d))];
+  },
+  backpack: (it, d) => ROWS.rig(it, d),
+  med(it, d) {
+    const u = d.use;
+    return [
+      ...(u.heal ? [row('回復', '+' + u.heal + ' HP', { tone: 'good' })] : []), ...(u.bl || u.stopBleed ? [row('止血', u.bl === 2 ? '大出血まで' : '軽い出血')] : []), ...(u.fr ? [row('骨折', '固定する')] : []),
+      ...(u.sg ? [row('手術', '動かない部位を戻す')] : []), ...(u.pk ? [row('痛み止め', clock(u.pk))] : []), ...(u.stamina ? [row('スタミナ', '全回復')] : []),
+      ...(u.w ? [row('水分', sign(u.w), tone(u.w))] : []), ...(u.e ? [row('栄養', sign(u.e), tone(u.e))] : []), ...buffRows(u), row('使用時間', u.time + '秒'), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回')] : []),
+    ];
+  },
+  food: (it, d) => ROWS.med(it, d),
+  throw: (it, d) => [
+    row('種類', THROW[d.kind]), ...(d.dmg && d.kind !== 'smoke' ? [row(d.kind === 'fire' || d.kind === 'gas' ? '毎秒のダメージ' : 'ダメージ', d.dmg)] : []), ...(d.rad ? [row('範囲', '半径 ' + d.rad + ' m')] : []),
+    ...(d.fuse ? [row('信管', d.fuse + '秒')] : []), ...(d.dur ? [row('続く時間', d.dur + '秒')] : []), row('飛距離', (d.thr || 10) + ' m'),
+  ],
+  tool: (it, d) => [
+    ...(d.fix ? [row('手入れ', d.fix === 'gun' ? '銃' : '防具'), row('直る量', '+' + d.amt), ...(d.loss ? [pctRow('上限の減り', -d.loss)] : [])] : []),
+    ...(d.pick ? [row('解錠', d.t + '秒'), row('音', (d.noi ?? 50) + '%')] : []), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回')] : []),
+  ],
+  key: (it, d) => [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回')] : [])],
+};
+const goodsRows = (it, d) => [...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
+
+/** Rows of the card of an item. x: instance, definition or id. */
+export function factRows(x) {
+  const it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
+  if (d.missing) return [];
+  return [...(ROWS[d.type] ? ROWS[d.type](it, d) : goodsRows(it, d)), ...(d.stack ? [row('数量', (it.n || 1) + ' / ' + d.stack)] : [])];
+}
+
+/** One line for an offer. */
+export function factLine(x) {
+  const d = x && x.type ? x : def(x), join = (...l) => l.filter(Boolean).join(' · ');
+  switch (d.type) {
+    case 'weapon': return join(WCLASS[d.wclass].name, CALIBER_NAMES[d.caliber], d.mag + '発');
+    case 'ammo': return join(CALIBER_NAMES[d.caliber], '威力 ' + d.dmg + (d.pellets > 1 ? '×' + d.pellets : ''), '貫通 ' + d.pen);
+    case 'part': return join(PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));
+    case 'armor': case 'helmet': return join(TYPE_NAMES[d.type], 'クラス' + d.tier, '耐久 ' + d.dur);
+    case 'aux': return join(TYPE_NAMES.aux, ...senses(d).slice(0, 2).map((r) => r.k + ' ' + r.v));
+    case 'rig': case 'backpack': return join(TYPE_NAMES[d.type], d.grid[0] + '×' + d.grid[1] + 'マス', d.tier ? 'クラス' + d.tier : '');
+    case 'med': case 'food': {
+      const u = d.use;
+      return join(u.heal ? '回復 ' + u.heal : '', u.bl === 2 ? '大出血も止血' : u.bl || u.stopBleed ? '止血' : '', u.sg ? '手術' : '', u.fr ? '骨折' : '', u.pk ? '痛み止め' : '', u.w > 0 ? '水分 +' + u.w : '', u.e > 0 ? '栄養 +' + u.e : '',
+        ...(u.heal || u.bl ? [] : (u.b || []).filter((f) => f.v > 0).slice(0, 2).map((f) => FX_NAMES[f.id] + ' ' + sign(f.v) + UNIT[f.id])), d.uses > 1 ? d.uses + '回' : '');
+    }
+    case 'throw': return join(THROW[d.kind], d.rad ? '半径 ' + d.rad + ' m' : '');
+    case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
+    case 'key': return join(TYPE_NAMES.key, lockPlace(d.lock || ''));
+    default: return CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '';
+  }
+}
+
+/** Guns of the list (instances) that take this part. */
+export const gunsFor = (part, guns) => guns.filter((g) => def(g).type === 'weapon' && partFits(g, part));
+/** What a part or a round fits: 「ケストレル系の弾倉」, 「小銃など」. */
+export function fitsText(d) {
+  if (d.type === 'ammo') return CALIBER_NAMES[d.caliber] + 'の銃';
+  if (d.type !== 'part') return '';
+  const n = d.fits.map((f) => (FAMILIES[f] ? FAMILIES[f].name : WCLASS[f] ? WCLASS[f].name : f === 'hand' ? '拳銃' : f === 'long' ? '長物' : '')).filter(Boolean);
+  if (n.length) return n.slice(0, 3).join('・') + (n.length > 3 ? 'など' : '');
+  if (d.slot === 'stk') return '銃床が' + d.fits.map((t) => ({ A: '管の', B: '折り畳みの', C: '木箱型の', D: '散弾銃の', E: '針金の' }[t])).join('・') + '銃';
+  return d.slot === 'mz' ? d.fits.map((t) => ({ S: '拳銃弾', M: '小口径の小銃弾', L: '大口径の小銃弾', X: '狙撃弾', G: '散弾' }[t])).filter(Boolean).join('・') + 'の銃' : '';
+}
+
+/** What somebody wants the item for now, the most useful first. */
+export function usesOf(p, id) {
+  const out = [], d = def(id);
+  for (const t of ALL_TASKS) {
+    const g = t.goal, st = p.tasks && p.tasks[t.id];
+    if (g.type !== 'handover' || !st || st.state !== 'active') continue;
+    if (g.item === id || (g.cat && g.cat === d.cat)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品' });
+  }
+  for (const s of setsWanting(p, id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の品' });
+  for (const m of Object.keys(MODULES)) {
+    const next = levelData(m, moduleLevel(p, m) + 1), need = next && next.items.find(([i]) => i === id);
+    if (need) out.push({ kind: 'upgrade', id: m, text: MODULES[m].name + ' Lv ' + (moduleLevel(p, m) + 1) + ' に' + need[1] + '点' });
+  }
+  for (const r of RECIPES) if (r.in.some(([i]) => i === id)) out.push({ kind: 'craft', id: r.id, text: def(r.out[0]).name + 'の材料' });
+  const rows = barterUses(id), by = new Map();
+  for (const b of rows) by.set(b.by, (by.get(b.by) || []).concat(b));
+  for (const [t, l] of by) out.push({ kind: 'barter', id: l[0].id, text: TRADERS[t].name + 'が' + def(l[0].get[0]).name + (l.length > 1 ? 'など' : '') + 'と交換' });
+  return out;
+}
+export const metres = (px) => Math.round(px / TILE);
