@@ -131,6 +131,26 @@ test('a boss worn down by the runner is the runner\'s, whoever fires the last bu
   assert.deepEqual(fight(232, false, true), [true, 1, 'player'], 'the wound of the runner finishes him after another one\'s scratch');
 });
 
+test('an enemy who bleeds to death is the runner\'s kill when he opened a wound or hit last', () => {
+  const hit = (a, raid, from) => a.takeHit(raid, { dmg: 1, pen: 60, from, ang: 0, x: a.x, y: a.y });
+  const fight = (first, last, hp) => {
+    const raid = mkRaid(), who = { runner: raid.player, guard: target(raid, 100, 'warden') }, a = target(raid, 200), deaths = [];
+    on('death', (e) => { if (e.a === a) deaths.push(e.killer?.kind); });
+    a.god = false;
+    while (a.bleed < COMBAT.bleedMax) hit(a, raid, who[first]);   // no room for another wound: the last hit opens none
+    hit(a, raid, who[last]);
+    if (hp) a.hp = hp;
+    let t = 0;
+    for (; a.bleed && t < 60; t += DT) a.tick(raid, DT);
+    return [a.dead, raid.stats.kills.stray, deaths.join(), Math.round(t)];
+  };
+  assert.deepEqual(fight('runner', 'guard', 5).slice(0, 3), [true, 1, 'player'], 'his wound, another one\'s scratch');
+  assert.deepEqual(fight('guard', 'runner', 5).slice(0, 3), [true, 1, 'player'], 'another one\'s wound, his hit');
+  assert.deepEqual(fight('guard', 'guard', 5).slice(0, 3), [true, 0, 'ai'], 'none of it his');
+  // who lives on binds the wounds: 30 s after a fight with the runner, 10 s after one with others
+  assert.deepEqual([['runner', 'guard'], ['guard', 'runner'], ['guard', 'guard']].map(([a, b]) => fight(a, b)[3]), [30, 30, 10]);
+});
+
 test('[19] reload with a full magazine / without spare ammo gives a throttled toast', () => {
   const raid = mkRaid({ primary: 'sg_mule', ammo: 'a12_buck' });
   const msgs = toasts();

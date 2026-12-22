@@ -145,6 +145,11 @@ export class Raid {
     this.startUids = new Set(allItems(this.playerGrids(true)).map((it) => it.u));
     // found loot is counted per item id (units), so splitting or unloading starting ammo is never "found"
     this.startUnits = unitCounts(this.playerGrids(true));
+    // what was picked up, per item id: first-raid protection keeps so many found rounds (restoreKit in profile.js). It is part of
+    // the profile, so that a save in the middle of the raid holds it together with the loadout.
+    this.carried = new Map(this.startUnits);
+    this.picked = {};
+    if (this.profile?.inRaid) this.profile.inRaid.picked = this.picked;
     this.startPouchUnits = unitCounts([this.player.inv.pouch]);
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if (o.dev && o.dev.god) this.player.god = true;
@@ -507,6 +512,12 @@ export class Raid {
   onInventoryChanged() {
     this.player.syncFromInv();
     for (const g of this.ground) if (g.grid.items.length) g.it = g.grid.items[0].it;
+    const now = unitCounts(this.playerGrids(true));
+    for (const [id, n] of now) {
+      const more = n - (this.carried.get(id) || 0);   // shots are already taken off (tryFire)
+      if (more > 0) this.picked[id] = (this.picked[id] || 0) + more;
+    }
+    this.carried = now;
   }
 
   /**

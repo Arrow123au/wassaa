@@ -472,25 +472,28 @@ export function recoverInterruptedRaid(p, o = {}) {
 
 /**
  * First-raid protection: the kit comes back exactly as it went out, the pouch included. What was found and put into the pouch
- * stays in the pouch (or goes to the stash when there is no room beside the kit). Rounds of the kit that were split off, unloaded
- * or joined look new: of each kind no more stays than was picked up (carried at the end + shots fired - brought).
+ * stays in the pouch (or goes to the stash when there is no room beside the kit). Rounds of the kit that were split off, unloaded,
+ * joined or loaded into a found gun look new: of each kind no more stays than was picked up (Raid.picked).
  */
-function restoreKit(p, backup, shots = Infinity) {
+function restoreKit(p, backup, picked) {
   const pouch = p.loadout?.pouch;
   backup.pouch ||= pouch;
-  const goods = (lo) => allItems([{ items: SLOTS.filter((k) => lo[k]).map((k) => ({ it: lo[k] })) }, lo.pockets, lo.pouch]);
-  const rounds = (lo, id) => goods(lo).reduce((n, it) => n + (it.id === id ? it.n : it.ld?.a === id ? it.ld.n : 0), 0);
-  const kit = new Map(goods(backup).map((it) => [it.u, it]));
+  const kit = new Map(allItems([{ items: SLOTS.filter((k) => backup[k]).map((k) => ({ it: backup[k] })) }, backup.pockets, backup.pouch]).map((it) => [it.u, it]));
   const found = [], most = {};
   for (const { it } of pouch?.items || []) {
     const was = kit.get(it.u);
     if (!was) found.push(it);
     else if (it.n > was.n) found.push(newItem(it.id, { n: it.n - was.n, issued: it.issued }));   // found rounds had joined a stack of the kit
   }
+  const keep = (id, n) => {
+    most[id] ??= picked ? Math.max(0, picked[id] | 0) : Infinity;
+    n = Math.min(n, most[id]);
+    most[id] -= n;
+    return n;
+  };
   for (const it of found) {
-    if (!def(it).stack) continue;
-    most[it.id] ??= Math.max(0, rounds(p.loadout, it.id) - rounds(backup, it.id) + shots);
-    most[it.id] -= it.n = Math.min(it.n, most[it.id]);
+    if (def(it).stack) it.n = keep(it.id, it.n);
+    else if (it.ld?.a) it.ld.n = keep(it.ld.a, it.ld.n);
   }
   p.loadout = backup;
   migrate(p);
@@ -504,7 +507,7 @@ function restoreKit(p, backup, shots = Infinity) {
  */
 export function applyRaidResult(p, result, opts = {}) {
   const done = [];
-  const backup = p.inRaid && p.inRaid.backup;
+  const { backup, picked } = p.inRaid || {};
   p.inRaid = null;
   let shielded = false;
   let recording = null;
@@ -524,7 +527,7 @@ export function applyRaidResult(p, result, opts = {}) {
     if (result.state === 'dead') p.stats.kia++; else p.stats.mia++;
     p.stats.streak = 0;
     // first-raid protection (tutorial): the pre-raid kit comes back; loot found in the raid is still lost
-    if (p.flags && p.flags.tutorial && backup) { restoreKit(p, backup, result.shots); shielded = true; }
+    if (p.flags && p.flags.tutorial && backup) { restoreKit(p, backup, picked); shielded = true; }
     else p.loadout = emptyLoadout(p.loadout.pouch);
   }
   // task progress

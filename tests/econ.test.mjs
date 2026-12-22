@@ -13,7 +13,7 @@ import { Raid } from '../js/raid/raid.js';
 import { clearAll } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import {
-  newProfile, migrate, beginRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
+  newProfile, migrate, beginRaid, recoverInterruptedRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
   sell, sellPrice, handover, deployWarning, deployNotes, packedLoot, stowLoot, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
   hasIssued, hotDemand, hotLeft, isHotItem, offersFor, giveItems, handoverWarning, fixBagKind, SLOTS,
 } from '../js/game/profile.js';
@@ -153,22 +153,28 @@ test('first-raid protection covers the pouch: brought goods come back however th
   assert.deepEqual(units(migrate(JSON.parse(JSON.stringify(p)))), units(p), 'and it is a save like any other');
 });
 
-test('first-raid protection: own rounds put into the pouch in parts are not finds, found rounds stay whatever was fired', () => {
-  const total = (p) => [p.stash, p.loadout.pockets, p.loadout.pouch, p.loadout.backpack.g].reduce((n, g) => n + countItem([g], 'a9_fmj'), 0) + (p.loadout.secondary.ld?.n || 0);
-  const raid = (inside, shots) => {
-    const p = migrate(newProfile());
-    beginRaid(p);
-    const was = total(p), lo = p.loadout, own = [lo.pockets, lo.backpack.g].flatMap((g) => g.items).find((e) => e.it.id === 'a9_fmj').it;
-    inside(lo, own);
-    applyRaidResult(p, { state: 'dead', map: 'port', time: 200, shots }, { net: false });
-    return total(p) - was;
-  };
+test('first-raid protection: own rounds put into the pouch in parts are not finds, what was picked up stays', () => {
+  const held = (p) => allItems([{ items: SLOTS.filter((k) => p.loadout[k]).map((k) => ({ it: p.loadout[k] })) }, p.loadout.pockets, p.loadout.pouch, p.stash])
+    .reduce((n, it) => n + (it.id === 'a9_fmj' ? it.n : it.ld?.a === 'a9_fmj' ? it.ld.n : 0), 0);
+  // the 9 mm rounds the first raid leaves over; it ends by death, or the app is closed in the middle of a fight
+  const raid = (inside) => [false, true].map((closed) => {
+    let p = migrate(newProfile());
+    const was = held(p), r = raidFor(p), me = r.player, lo = p.loadout, grid = [lo.pockets, lo.backpack.g].find((g) => countItem([g], 'a9_fmj'));
+    const e = grid.items.find((x) => x.it.id === 'a9_fmj');
+    inside({ lo, own: e.it, drop: () => { grid.items.splice(grid.items.indexOf(e), 1); r.onInventoryChanged(); }, stow: (it) => { assert.ok(autoPlace(lo.pouch, it)); r.onInventoryChanged(); return it; },
+      fire: (wi, n) => { me.syncFromInv(); me.wi = wi; for (let i = 0; i < n; i++) { me.fireCd = 0; assert.ok(me.tryFire(r)); } } });
+    if (closed) { p = migrate(JSON.parse(JSON.stringify(p))); assert.equal(recoverInterruptedRaid(p, { danger: true }), 'protected'); }
+    else { r.end('dead'); assert.equal(applyRaidResult(p, r.result, { net: false }).protected, true); }
+    return held(p) - was;
+  });
   const found = (n) => newItem('a9_fmj', { n });
-  assert.equal(raid((lo, own) => { autoPlace(lo.pouch, splitStack(own, 22, newItem)); }, 0), 0, 'half of the own stack');
-  assert.equal(raid((lo) => { autoPlace(lo.pouch, unloadRounds(lo.secondary)); }, 0), 0, 'the rounds of the magazine');
-  assert.equal(raid((lo, own) => { const f = found(10); autoPlace(lo.pouch, f); mergeStack(f, own); }, 0), 10, 'own rounds joined to found ones');
-  assert.equal(raid((lo, own) => { autoPlace(lo.pouch, found(30)); own.n -= 20; }, 20), 30, 'found rounds after 20 shots');
-  assert.equal(raid((lo, own) => { autoPlace(lo.pouch, found(30)); own.n -= 40; }, undefined), 30, 'a raid the app did not survive has no count of the shots');
+  assert.deepEqual(raid(({ stow, own }) => { stow(splitStack(own, 22, newItem)); }), [0, 0], 'half of the own stack');
+  assert.deepEqual(raid(({ stow, lo }) => { stow(unloadRounds(lo.secondary)); }), [0, 0], 'the rounds of the magazine');
+  assert.deepEqual(raid(({ stow, own, lo, fire }) => { stow(splitStack(own, 22, newItem)); lo.primary = newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } }); fire(0, 30); }), [0, 0], 'shots from a found rifle');
+  assert.deepEqual(raid(({ stow, own }) => { mergeStack(stow(found(10)), own); }), [10, 10], 'own rounds joined to found ones');
+  assert.deepEqual(raid(({ stow, fire }) => { fire(1, 9); stow(found(30)); fire(1, 6); }), [30, 30], 'found rounds beside shots of the own ones');
+  assert.deepEqual(raid(({ stow, drop }) => { drop(); stow(found(40)); }), [40, 40], 'found rounds when the own ones were left behind');
+  assert.deepEqual(raid(({ stow, own }) => { const gun = stow(newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 4 } })); own.n -= 11; gun.ld.n = 15; }), [4, 4], 'own rounds in the magazine of a found pistol');
 });
 
 test('the sale warning also knows the job that the XP of a waiting reward will open', () => {

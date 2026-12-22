@@ -234,7 +234,10 @@ export class Actor {
     if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
     this.bloom = Math.min(d.bloomMax || 8, this.bloom + (d.bloom || 1));
     raid.emitNoise(this.x, this.y, d.noise || NOISE.shot[d.wclass] || 900, 'shot', this);
-    raid.stats && this.kind === 'player' && (raid.stats.shots += 1);
+    if (this.kind === 'player' && raid.stats) {
+      raid.stats.shots++;
+      raid.carried?.set(w.ld.a, (raid.carried.get(w.ld.a) || 0) - 1);
+    }
     emit('shot', { a: this, x: mx, y: my, ang: this.aim, wclass: d.wclass, kick: d.kick || 0.2 });
     if (w.ld.n <= 0) this.wantReload = true;
     return true;
@@ -371,7 +374,7 @@ export class Actor {
     }
     if (!blocked && !scuffle && zone !== 'head' && rng() < COMBAT.bleedChance && this.bleed < COMBAT.bleedMax) {
       this.bleed++;
-      if (h.from && this.bledBy?.kind !== 'player') this.bledBy = h.from;   // a wound of the runner's stays his, whoever scratches afterwards
+      if (h.from?.kind === 'player') this.bledBy = h.from;   // a wound of the runner's stays his, whoever scratches afterwards
       emit('bleed', { a: this });
     }
     this.hp -= dmg;

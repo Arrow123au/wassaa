@@ -474,9 +474,9 @@ none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, whe
 per fight (`P.farShot`). The runner's shots draw everybody within `invLeash`. Rivals mostly keep out of the tier-3 zone
 for the first 150 s (`RIVAL_CORE`). Out of the fight for 10 s an enemy binds its wounds, 30 s after a hit by the runner
 (`AI_BIND`, `AI_BIND_RUNNER`, actor.js): a few hits from afar do not bleed a boss out. Other enemies do a boss 35 % of
-their damage and never make him bleed (`BOSS_AVA`). A wound opened by the runner stays his (`bledBy`), whoever hits the
-enemy afterwards, and so does the kill if the enemy bleeds to death. A boss who has lost half of his health to the
-runner (`byRunner`) is the runner's kill, whoever fires the last bullet.
+their damage and never make him bleed (`BOSS_AVA`). An enemy who bleeds to death is the kill of whoever hit him last,
+but a wound opened by the runner stays his (`bledBy`), whoever hits the enemy afterwards. A boss who has lost half of
+his health to the runner (`byRunner`) is the runner's kill, whoever fires the last bullet.
 With the runner out of reach 50–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
 boss). Two of one side who block each other in a doorway: the one with the higher id steps aside; outside combat a spot
 that one of ours already stands on counts as reached.
@@ -554,8 +554,10 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
   The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).
 - Extraction XP ramps in over the first 120 s of a raid (×0.1 … ×1), so instant extracts do not farm XP.
 - First-raid protection: while `profile.flags.tutorial` is true (the first raid only), dying/MIA restores the pre-raid
-  kit, the pouch included; finds in the pouch stay (rounds: at most as many as were picked up, so that own rounds which were
-  split off or unloaded do not come back twice). `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
+  kit, the pouch included; finds in the pouch stay. Rounds: at most as many as were picked up, so that own rounds which were
+  split off, unloaded or loaded into a found gun do not come back twice. The raid counts them per kind (`Raid.picked`, the same
+  object as `profile.inRaid.picked`, so a raid the app did not survive has the count too). `applyRaidResult` returns
+  `{ …, protected: true }`; main shows a toast.
 - A raid cut off by a reload or a crash: main.js notes twice a second on this device whether the runner is in danger
   (`Raid.inDanger()`, localStorage `fogline.raidmark.v1`); at the next start `recoverInterruptedRaid(p, { danger })` gives the kit
   back or, in danger, books an MIA. A new version of the game that replaces the page (the runtime hands over the snapshot
