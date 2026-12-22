@@ -35,6 +35,7 @@ const COVERS_PER_UPDATE = 2;           // global cover-search budget per raid up
 const PATH_OPTS = { maxNodes: 3500, tile: T, snap: 3 };
 const REPATH2 = (2 * T) * (2 * T);     // goal moved more than 2 tiles → new path
 const DIRECT_MAX2 = (14 * T) * (14 * T);
+const CLOSE = 1.4 * T;                 // px: near enough to a spot that one of our own already stands on
 const ALERT_SUS = 0.35;                // meter level for '?'
 const WALK_CAP = 1.3;                  // walk-in offset cap (× the clean-miss band): early tracers pass close by
 // AI-vs-AI fights are slower to start and sloppier than fights with the player, so factions skirmish audibly
@@ -952,7 +953,7 @@ function patrolGuard(raid, S, a, b, dt) {
   if (!L || L.dead) { becomeWarden(raid, S, a, b); return; }
   if (!guardSlot(raid, S, a, b, L)) { hold(raid, a, b, dt); return; }
   const d2g = dist2(a.x, a.y, b.goalX, b.goalY);
-  if (d2g > 14 * 14) {
+  if (d2g > (b.navState === NAV_DONE ? CLOSE * CLOSE : 14 * 14)) {
     if (b.navState === NAV_DONE) navReset(b);
     const st = navTo(raid, S, a, b, b.goalX, b.goalY, d2g > 36 * T * T && !b.tired ? 'sprint' : 'walk', dt, 10);
     faceMove(a, b, dt);
@@ -1876,6 +1877,13 @@ function navTo(raid, S, a, b, gx, gy, mode, dt, arrive) {
     if (m2 < 6 * 6) b.stuckT += b.chkT; else b.stuckT = 0;
     b.chkT = 0; b.chkX = a.x; b.chkY = a.y;
     if (b.stuckT >= 1.5) stuck = true;
+    else if (b.stuckT > 0) {
+      const o = mateAhead(raid, a, dx / d, dy / d);
+      // one of ours already stands where we are going: this is close enough (cover has to be reached exactly)
+      if (o && i >= b.pathN - 1 && d < CLOSE && b.state !== 'combat') { b.navState = NAV_DONE; hold(raid, a, b, dt); return NAV_DONE; }
+      // head-on in a doorway: only one of the two gives way, otherwise both dodge to the same side
+      if (o && o.brain && o.id < a.id && o.brain.navState === NAV_GO) { stepAside(raid, a, b, o); return NAV_GO; }
+    }
   }
   // long-window watchdog: two actors pushing head-on through a one-tile gap jostle by more than 6 px per check but
   // never get anywhere; 3 s of following a path without leaving a one-tile circle counts double
@@ -1894,6 +1902,33 @@ function navTo(raid, S, a, b, gx, gy, mode, dt, arrive) {
     b.usx = sx; b.usy = sy; b.unstickT = raid.rng.range(0.35, 0.6);
   }
   return NAV_GO;
+}
+
+/** The nearest actor of our side that we are leaning on in the direction (ux, uy). */
+function mateAhead(raid, a, ux, uy) {
+  const acts = raid.actors;
+  let best = null, bd = 1e18;
+  for (let i = 0; i < acts.length; i++) {
+    const o = acts[i];
+    if (o === a || o.dead || o.kind !== 'ai' || raid.hostile(a, o)) continue;
+    const ox = o.x - a.x, oy = o.y - a.y, rr = a.r + o.r + 5, d2 = ox * ox + oy * oy;
+    if (d2 > rr * rr || d2 >= bd || ox * ux + oy * uy <= 0) continue;
+    bd = d2; best = o;
+  }
+  return best;
+}
+
+/** Let o pass: half a second to the free side away from it, or straight back where there is no side. */
+function stepAside(raid, a, b, o) {
+  const ox = a.x - o.x, oy = a.y - o.y, l = Math.sqrt(ox * ox + oy * oy) || 1;
+  const ux = ox / l, uy = oy / l;                                // away from o
+  let sx = ux, sy = uy;
+  for (let k = 0; k < 2; k++) {
+    const s = (a.id & 1) === k ? 1 : -1, cx = -uy * s, cy = ux * s;
+    if (!freeDir(raid, a, cx, cy, 24)) continue;
+    sx = cx * 0.9 + ux * 0.44; sy = cy * 0.9 + uy * 0.44; break;
+  }
+  b.usx = sx; b.usy = sy; b.unstickT = 0.55;
 }
 
 function move(raid, a, b, dx, dy, dt, mode) {

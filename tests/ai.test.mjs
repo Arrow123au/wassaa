@@ -573,5 +573,36 @@ for (const MAP of [MAPS.refinery, MAPS.shipyard]) {
   cost(MAP);
 }
 
+// ───────────────────── 11. two of one side meet in a doorway: one gives way ─────────────────────
+{
+  const md = arena(26, 15, (rect) => { rect(13, 1, 13, 13, '#'); rect(13, 5, 13, 5, '+'); rect(1, 9, 5, 13, '#'); rect(2, 10, 4, 12, '.'); },
+    { playerSpawns: [[3, 11], [8, 2]] });                                // the player sits in a sealed box
+  const took = [], spot = [];
+  for (let seed = 1; seed <= 30; seed++) {
+    clearAll();
+    const raid = mkRaid(md, 5200 + seed * 7);
+    put(raid.player, 3, 11);
+    const two = [[7 + seed % 3, 3 + seed % 5, 20, 3 + seed % 4], [19 - seed % 2, 3 + (seed * 3) % 6, 7, 3 + (seed * 5) % 5]].map(([x, y, gx, gy], k) => {
+      const a = spawn(raid, 'stray', x, y), w = { a, side: k ? -1 : 1, want: 0, run: 0, worst: 0, x: a.x, y: a.y, t: 99 }, f = a.moveInput;
+      a.brain.hasGoal = true; a.brain.goalX = wx(gx); a.brain.goalY = wx(gy); a.brain.waitT = 0;
+      a.moveInput = function (r, dx, dy, dt, m) { if (Math.hypot(dx, dy) > 0.3) w.want += dt; return f.call(this, r, dx, dy, dt, m); };
+      return w;
+    });
+    for (let i = 1; i <= 30 / DT; i++) {
+      raid.update(DT, null);
+      for (const w of two) {
+        if (w.t === 99 && (w.a.x - wx(13)) * w.side > T) w.t = i * DT;
+        if (i % 30) continue;                                            // half a second of walking that led nowhere?
+        w.run = w.want > 0.35 && dist(w.a, w.x, w.y) < 6 ? w.run + 0.5 : 0;
+        w.worst = Math.max(w.worst, w.run); w.want = 0; w.x = w.a.x; w.y = w.a.y;
+      }
+      if (two.every((w) => w.t < 99)) break;
+    }
+    took.push(Math.max(two[0].t, two[1].t)); spot.push(Math.max(two[0].worst, two[1].worst));
+  }
+  check('11 two of one side meet in a doorway: both are through within 10 s and nobody walks on the spot for more than 1 s', Math.max(...took) <= 10 && Math.max(...spot) <= 1,
+    'through after median ' + f2(median(took)) + ' max ' + f2(Math.max(...took)) + ' s, on the spot max ' + f2(Math.max(...spot)) + ' s');
+}
+
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');
 process.exit(fails ? 1 : 0);
