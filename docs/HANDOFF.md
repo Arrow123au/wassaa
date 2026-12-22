@@ -23,7 +23,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナル（SPEC §0）。
 
 ## 0.5 アルファ版（claude.ai Artifact）
-- claude.ai Artifact「FOGLINE」（alpha 0.7、バージョン 1797906329-47e0）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
+- claude.ai Artifact「FOGLINE」（alpha 0.7、バージョン 1797913555-f2a7）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
 - 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面）
 - 更新は Claude Code の publish_files で、変更ファイルだけを送る（パッチモード）。使わなくなったファイルは `remove` で消す。
 
