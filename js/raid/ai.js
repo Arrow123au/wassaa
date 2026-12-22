@@ -610,6 +610,7 @@ function perceive(raid, S, a, b) {
     b.tVis = curVis;
     if (curVis) {
       b.tD = curD;
+      if (b.unseenT > 0.3 && dist2(cur.x, cur.y, b.lkx, b.lky) > HELD * HELD) b.settle = Math.min(b.settle, 0.35);
       b.lkx = cur.x; b.lky = cur.y; b.lkT = raid.t; b.lvx = cur.vx; b.lvy = cur.vy;
     }
     // target switching: lost the current one, or something far more pressing is in view
@@ -915,6 +916,7 @@ function edge(raid, b, tgt) {
  * him nobody's aim settles beyond OPEN (a clean miss, see aim), then it takes OPEN_T. And for GRACE seconds from the first hit on, nobody finds
  * his head and hardly anybody his chest (body.js rollPart). A fight is over when nothing has happened for FIGHT_GAP.
  */
+const HOLD_T = globalThis.HOLD_T ?? 3, HELD = 2 * T;
 const OPEN = 0.45, OPEN_T = 1.5, GRACE = 0.9, FIGHT_GAP = 8;
 const underFire = (raid, S) => (raid.t - S.fireT > FIGHT_GAP ? 0 : raid.t - S.fire0);
 
@@ -1653,7 +1655,8 @@ function stCombat(raid, S, a, b, dt) {
   }
   // sight bookkeeping (b.tVis comes from the perception cache) and aim settle: it grows with continuous sight of
   // the target (slower against a moving target and for one-/two-hit weapons) and drains while the target is hidden
-  // (a brief break in sight costs nothing: the aim stays on the spot where the target vanished for a second)
+  // (the aim stays on the spot where the target vanished for HOLD_T: whoever looks out of the same corner again soon looks
+  // into a settled gun, whoever comes out more than HELD px farther on is walked in on again)
   let mv = 0;
   const sk = skillVs(raid, b, tgt);
   lethality(a, b);
@@ -1667,7 +1670,7 @@ function stCombat(raid, S, a, b, dt) {
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;
-    if (b.unseenT > 1) b.settle = Math.max(0, b.settle - dt * 0.45);
+    if (b.unseenT > HOLD_T) b.settle = Math.max(0, b.settle - dt * 0.45);
   }
   const u = 1 - b.settle;
   let am = P.acc * (1 + 0.8 * u * u) * (1 + 0.35 * mv) / (sk * edge(raid, b, tgt));    // unsettled / moving target: wider spread
