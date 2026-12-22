@@ -72,7 +72,7 @@ const COV_NONE = 0, COV_LOW = 1, COV_FULL = 2;
  */
 const KIND = {
   stray: {
-    cone: 90, range: 0.85, react: [0.65, 1.0], acc: 1.55, settleT: 2.2, walk: 2.5, err: 1.4, lead: 0.4, aimTurn: 3.5, lookTurn: 2.6,
+    cone: 90, range: 0.85, react: [0.65, 1.0], acc: 1.35, settleT: 2.1, walk: 2.5, err: 1.4, lead: 0.4, aimTurn: 3.5, lookTurn: 2.6,
     speed: 0.92, patrol: 0.74, burst: [2, 4], burstGap: [0.5, 1.0], semiGap: [0.45, 0.8], leash: 34, invLeash: 40, fast: 'sprint',
     flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55, sup: 1.1, mark: -0.35,
   },
@@ -2276,7 +2276,7 @@ function shoot(raid, a, b, dt) {
     a.mark = M > 0 ? M * b.settle * (near > 1 ? 1 : near < 0.3 ? 0.3 : near) - (tgt.kind === 'player' && b.settle < 0.7 ? 0.8 * (1 - b.settle / 0.7) : 0) : M;
   } else a.mark = -0.3;
   const P = b.P, E = blind ? 1 : edge(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / E;
-  if (E > 1 && a.mark > 0) a.mark = Math.min(1, a.mark * E);
+  if (E > 1) a.mark = a.mark > 0 ? Math.min(1, a.mark * E) : Math.min(0.25, a.mark + 0.35 * (E - 1));
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);
     if (a.tryFire(raid)) {
