@@ -492,10 +492,12 @@ function syncLayout(force) {
     Bx.w = clamp(2 * halfFree(circ(CORNERS), Bx.t, Bx.t + Bx.h, 8), 240, 400);
   }
   // free play area (edge chevrons, off-screen pings): below the timer / guide / first toast row, above the weapon
-  // card (landscape) or the thumb buttons (portrait). The renderer's vertical look-ahead band ends at the weapon
-  // card in both orientations (portrait keeps its long northward lead; the thumbs rest beside the player there).
+  // card (landscape) or the place where the thumbs rest (portrait); single buttons are avoided mark by mark. The
+  // renderer's vertical look-ahead band ends at the weapon card in both orientations (portrait keeps its long
+  // northward lead; the buttons stand beside the player there).
   LZ.bT = colTop + BAND_ROW;
-  LZ.bB = portrait ? colMax + 8 : wpTop;
+  LZ.bB = wpTop;
+  if (portrait && tm) for (const c of Object.values(L.hints || {})) if (c.r > 0) LZ.bB = Math.min(LZ.bB, c.y - c.r);
   LZ.sL = sf.l; LZ.sR = w - sf.r;
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
@@ -1688,7 +1690,7 @@ function collectDanger(raid, p, dt) {
     // he has to see it, or to hear it fall beside him
     if (d2 > 150 * 150 && !raid.map.raySight(p.x, p.y, g.x, g.y)) continue;
     nade[nadeN++] = g;
-    if (g.id !== nadeTold && !mine) { nadeTold = g.id; try { Input.haptic('hurt'); } catch (e) { /* ignore */ } }
+    if (!mine && !(g.id <= nadeTold)) { nadeTold = g.id; try { Input.haptic('hurt'); } catch (e) { /* ignore */ } }
   }
   const cl = raid.clouds || [];
   let deep = 0;
@@ -1733,15 +1735,87 @@ function cueNum(text, x, y, font, col) {
   for (let i = 0, at = x - w / 2; i < text.length; i++) { const a = cuePic(text[i], font, col); ctx.drawImage(a.c, at + a.adv / 2 - a.w / 2, y - a.h / 2, a.w, a.h); at += a.adv; }
 }
 
+/** The marks of this frame that are placed already: x, y, radius each. */
+const spots = new Float32Array(3 * (NADE_N + 4));
+let spotN = 0;
+function spotTaken(x, y, r, hw = 0, hh = 0) {
+  if (ctlHit(x, y, r, hw, hh)) return true;
+  for (let i = 0; i < spotN; i += 3) {
+    const dx = Math.max(0, Math.abs(x - spots[i]) - hw), dy = Math.max(0, Math.abs(y - spots[i + 1]) - hh), q = r + spots[i + 2];
+    if (dx * dx + dy * dy < q * q) return true;
+  }
+  return false;
+}
+function spotAdd(x, y, r) { spots[spotN++] = x; spots[spotN++] = y; spots[spotN++] = r; }
+/**
+ * A place for a mark of radius r (its words lie `low` px off its middle) at t px from the player: in its direction, else as little
+ * beside it as neither a button nor an earlier mark is in the way → EP. An arrow on the mark still points the true way.
+ */
+function placeMark(sx, sy, ang, t, r, low, vw, vh) {
+  const x0 = Math.max(0, LZ.sL) + r, x1 = Math.min(vw, LZ.sR) - r, y0 = Math.max(0, LZ.bT) + r, y1 = Math.max(y0, Math.min(vh, LZ.bB) - r);
+  for (let k = 0; k < 50; k++) {   // nothing free up to a right angle on both sides: the same again, further off
+    const a = ang + (k & 1 ? 0.13 : -0.13) * ((k % 25 + 1) >> 1), d = k < 25 ? t : t * 1.45, x = sx + Math.cos(a) * d, y = sy + Math.sin(a) * d;
+    if (x < x0 || x > x1 || y + low < y0 || y + low > y1 || spotTaken(x, y + low, r)) continue;
+    EP[0] = x; EP[1] = y; spotAdd(x, y + low, r);
+    return;
+  }
+  edgePoint(sx, sy, Math.cos(ang), Math.sin(ang), r, vw, vh);
+  spotAdd(EP[0], EP[1] + low, r);
+}
+
 function drawDanger(raid, p, sx, sy, R, vw, vh) {
   if (!nadeN && !hzKind && !rdA) return;
   if (!cueFonts) { const s = getComputedStyle(root), n = s.getPropertyValue('--f-num'), j = s.getPropertyValue('--f-jp'); cueFonts = { big: '800 25px ' + n, word: '700 14px ' + j, small: '700 12px ' + j }; }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  // a call on the radio: waves beside the direction of the caller, closing in as long as he can still be stopped
+  let hy = 0;
+  if (hzKind) {   // fire, gas: the shortest way out
+    let dx = p.x - hzX, dy = p.y - hzY;
+    const l = Math.hypot(dx, dy);
+    if (l < 1) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
+    hy = dy;
+    const step = 4 * Math.sin(raid.t * 9);
+    ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    for (let k = 0; k < 2; k++) {
+      const q = 34 + k * 14 + step;
+      chevPath(sx + dx * q, sy + dy * q, dx, dy, 9, 6, 10);
+      ctx.globalAlpha = 0.85; ctx.strokeStyle = C_SHADE; ctx.stroke(); ctx.fillStyle = HAZ[hzKind].col; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  spotN = 0;   // the most urgent first: what comes later makes room
+  // grenades: seconds first, then what it is; the ring runs out with the fuse, the arrow points at it
+  for (let i = 0; i < nadeN; i++) {
+    const g = nade[i], whole = Math.max(g.d.fuse || 0.1, g.fly), left = Math.max(0, whole - g.t);
+    const ang = Math.atan2(g.y - p.y, g.x - p.x), c = Math.cos(ang), s = Math.sin(ang), up = s > 0.35 ? -1 : 1;
+    placeMark(sx, sy, ang, R + 20, 34, up * 10, vw, vh);
+    const x = EP[0], y = EP[1], r = 22;
+    const beat = 0.5 + 0.5 * Math.sin(raid.t * (left < 1 ? 26 : 14));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = beat > 0.5 ? 'rgba(150,22,12,0.94)' : 'rgba(74,10,6,0.94)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(4,7,6,0.7)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#ffe2dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * left / whole); ctx.stroke();
+    chevPath(x + c * (r + 9), y + s * (r + 9), c, s, 10, 5, 11);
+    ctx.strokeStyle = C_SHADE; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = C_RED; ctx.fill();
+    cueNum(TENTHS[Math.min(99, Math.round(left * 10))], x, y + 1, cueFonts.big, '#fff');
+    cueText(NADE[g.kind], x, y + up * (r + 13), cueFonts.word, '#ffc9c0');
+  }
+  if (hzKind) {   // the words on the side the arrows do not need, further off where a mark or a button is in the way
+    const h = HAZ[hzKind];
+    const txt = h.name + '。離れろ', hw = cuePic(txt, cueFonts.word, h.col).adv / 2, side = hy > 0.3 ? -1 : 1;
+    let y = sy + side * 42;
+    for (let k = 0; k < 8; k++) {
+      const q = sy + (k & 1 ? -side : side) * (42 + (k >> 1) * 24);
+      if (q > LZ.bT + 10 && q < LZ.bB - 10 && !spotTaken(sx, q, 4, hw, 8)) { y = q; break; }
+    }
+    cueText(txt, sx, y, cueFonts.word, h.col);
+    for (let k = -1; k <= 1; k++) spotAdd(sx + k * hw * 0.7, y, 14);
+  }
+  // a call on the radio: waves in the direction of the caller, closing in as long as he can still be stopped
   if (rdA) {
-    const ang = Math.atan2(rdA.y - p.y, rdA.x - p.x), c = Math.cos(ang), s = Math.sin(ang), done = rdDone > 0;
-    edgePoint(sx, sy, c, s, 26, vw, vh);
-    const t = Math.min(Math.hypot(EP[0] - sx, EP[1] - sy), R + 34), x = sx + c * t, y = sy + s * t;
+    const done = rdDone > 0;
+    placeMark(sx, sy, Math.atan2(rdA.y - p.y, rdA.x - p.x), R + 34, 23, 9, vw, vh);
+    const x = EP[0], y = EP[1];
     ctx.globalAlpha = done ? Math.min(1, (CALL_SHOWN - rdDone) * 2) : 1;
     ctx.fillStyle = 'rgba(20,16,8,0.82)'; ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill();
     ctx.strokeStyle = done ? C_RED : C_OCHRE; ctx.lineWidth = 2.4;
@@ -1756,39 +1830,6 @@ function drawDanger(raid, p, sx, sy, R, vw, vh) {
     }
     cueText(done ? '応援が来る' : '無線', x, y + 24, cueFonts.small, done ? '#ff9f92' : '#ffdfa3');
     ctx.globalAlpha = 1;
-  }
-  // fire, gas: the shortest way out
-  if (hzKind) {
-    const h = HAZ[hzKind];
-    let dx = p.x - hzX, dy = p.y - hzY;
-    const l = Math.hypot(dx, dy);
-    if (l < 1) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
-    const step = 4 * Math.sin(raid.t * 9);
-    ctx.lineWidth = 4; ctx.lineJoin = 'round';
-    for (let k = 0; k < 2; k++) {
-      const q = 34 + k * 14 + step;
-      chevPath(sx + dx * q, sy + dy * q, dx, dy, 9, 6, 10);
-      ctx.globalAlpha = 0.85; ctx.strokeStyle = C_SHADE; ctx.stroke(); ctx.fillStyle = h.col; ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    cueText(h.name + '。離れろ', sx, clamp(sy + (dy > 0.3 ? -40 : 44), LZ.bT + 12, LZ.bB - 12), cueFonts.word, h.col);
-  }
-  // grenades: seconds first, then what it is; the ring runs out with the fuse, the arrow points at it
-  for (let i = 0; i < nadeN; i++) {
-    const g = nade[i], whole = Math.max(g.d.fuse || 0.1, g.fly), left = Math.max(0, whole - g.t);
-    const ang = Math.atan2(g.y - p.y, g.x - p.x), c = Math.cos(ang), s = Math.sin(ang);
-    edgePoint(sx, sy, c, s, 40, vw, vh);
-    const t = Math.min(Math.hypot(EP[0] - sx, EP[1] - sy), R + 20), x = sx + c * t, y = sy + s * t, r = 22;
-    const beat = 0.5 + 0.5 * Math.sin(raid.t * (left < 1 ? 26 : 14));
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = beat > 0.5 ? 'rgba(150,22,12,0.94)' : 'rgba(74,10,6,0.94)';
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(4,7,6,0.7)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = '#ffe2dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * left / whole); ctx.stroke();
-    chevPath(x + c * (r + 9), y + s * (r + 9), c, s, 10, 5, 11);
-    ctx.strokeStyle = C_SHADE; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = C_RED; ctx.fill();
-    cueNum(TENTHS[Math.min(99, Math.round(left * 10))], x, y + 1, cueFonts.big, '#fff');
-    cueText(NADE[g.kind], x, y + (s > 0.35 ? -r - 13 : r + 13), cueFonts.word, '#ffc9c0');
   }
 }
 
@@ -2476,7 +2517,7 @@ export const HUD = {
     for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) { wedges++; wedge.push([wX[i], wY[i], wR[i]].map(Math.round)); }
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
-      danger: { nades: nadeN, cloud: hzKind, radio: !!rdA }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
+      danger: { nades: nadeN, cloud: hzKind, radio: !!rdA, marks: Array.from({ length: spotN / 3 }, (_, i) => Array.from(spots.subarray(i * 3, i * 3 + 3), Math.round)) }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
       flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 

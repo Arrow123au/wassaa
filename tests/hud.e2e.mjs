@@ -50,6 +50,27 @@ await page.waitForTimeout(250);
 let w = await dbg(); ok('a grenade close by, fire underfoot and a radio call are shown', w.danger.nades === 1 && w.danger.cloud === 'fire' && w.danger.radio, w.danger);
 await page.waitForTimeout(6500);
 w = await dbg(); ok('and gone when they are over', w.danger.nades === 0 && !w.danger.cloud && !w.danger.radio, w.danger);
+// upright the thumb buttons stand beside the player: the marks keep off him, off the buttons and off each other, from every side
+await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(900);
+const crowd = [];
+for (let k = 0; k < 8; k++) crowd.push(...await page.evaluate(async (k) => {
+  const F = window.__fog, r = F.G.raid, p = r.player, { ITEMS } = await import('/js/data/items.js'), d = Object.values(ITEMS).find((q) => q.kind === 'frag'), foe = r.actors.find((a) => a !== p && !a.dead);
+  const c = Math.cos(k * Math.PI / 4 + 0.2), s = Math.sin(k * Math.PI / 4 + 0.2);
+  foe.x = p.x + c * 220; foe.y = p.y + s * 220; r.thrown.length = 0;
+  r.thrown.push({ id: 9100 + k, d, kind: 'frag', x: p.x + c * 70, y: p.y + s * 70, sx: p.x, sy: p.y, tx: p.x + c * 70, ty: p.y + s * 70, t: 0.3, fly: 0.2, fuse: 3, by: foe, landed: true, z: 0 });
+  (await import('/js/core/events.js')).emit('radio', { a: foe, phase: 'start' });
+  await new Promise((q) => setTimeout(q, 120));
+  const m = (await import('/js/ui/hud.js')).HUD._dbg().danger.marks, cam = r.cam, me = [(p.x - cam.x) * cam.zoom + cam.vw / 2, (p.y - cam.y) * cam.zoom + cam.vh / 2], bad = [];
+  if (m.length !== 2) bad.push([k, 'marks', m.length]);
+  m.forEach(([x, y, q], i) => {
+    if (Math.hypot(x - me[0], y - me[1]) < q + 16) bad.push([k, i, 'on the player']);
+    for (const b of Object.values(F.Input.getLayout().buttons)) if (b.visible && Math.hypot(x - b.x, y - b.y) < q + b.r - 2) bad.push([k, i, 'on a button']);
+    for (const [u, v, o] of m.slice(0, i)) if (Math.hypot(x - u, y - v) < q + o - 2) bad.push([k, i, 'on another mark']);
+  });
+  r.thrown.length = 0; return bad;
+}, k));
+ok('upright: the marks of a grenade and a call are clear of the player, the buttons and each other', !crowd.length, crowd);
+await page.setViewportSize({ width: 667, height: 375 }); await page.waitForTimeout(900);
 // the map: where the keys fit, the rumour, the jobs
 const known = () => page.evaluate(() => { const e = document.querySelector('.hm-scroll'); return { text: document.querySelector('.hm-more').textContent, rows: document.querySelectorAll('.hm-row').length, more: e.classList.contains('more'), top: e.scrollTop, side: document.querySelector('.hm-side').scrollHeight <= document.querySelector('.hm-side').clientHeight + 1 }; });
 const told = await page.evaluate(async () => {
