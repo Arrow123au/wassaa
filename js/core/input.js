@@ -41,6 +41,10 @@ const PORTRAIT_ZONE_H = 0.45;    // portrait: both sticks in the lower 45%, spli
 const BTN = 64;                  // reload / swap / heal
 const BTN_INTERACT = 76;         // contextual interact
 const BTN_SMALL = 52;            // sprint / sneak toggles
+const BTN_THROW = 54;            // throw: tap = ahead, drag = aim
+const BTN_NEXT = 40;             // the chip beside it: another kind of throwable
+const NEXT_MIN = 36;             // ... never drawn smaller than this
+const THROW_GAP = 9;             // from the throw button to 回復 and 調べる
 const BTN_TOP = 48;              // inventory / map
 const BTN_PAUSE = 44;            // pause
 const HIT_PAD = 6;               // hit circle extends this far beyond the visual circle
@@ -52,9 +56,14 @@ const HUD_TOP_LEFT_H = 80;       // reserved HUD block (top-left, right of pause
 const HUD_BOTTOM_W = 280;        // reserved bottom-centre HUD strip (weapon / ammo): idle hints keep out
 const HUD_BOTTOM_H = 64;
 const CORNER = 194;              // landscape: reload centre this far above the bottom (corner left to the aim stick)
+const THROW_FULL = 84;           // the throw drag: a finger this far from the button's centre = the whole range ...
+const THROW_LEAST = 0.16;        // ... just off the rim = this much of it (below 0.12 the simulation picks the target itself)
+const THROW_OUT = 4;             // the finger leaves the button this far beyond the rim ...
+const THROW_BACK = 2;            // ... and calls the throw off when it is back this far inside it
+const THROW_EDGE = 4;            // beside a screen edge the whole range is reached this far from it
 const PAD_DEAD = 0.15;           // gamepad stick dead zone
 const PAD_AIM = 0.25;            // right stick magnitude for aimActive
-const PAD_TRIGGER = 0.30;        // RT value for fire (releases below 0.2)
+const PAD_TRIGGER = 0.30;        // RT value for fire, LT value for the throw (they release below 0.2)
 const PRESS_TTL = 1000;          // ms an unconsumed press stays pending
 const WHEEL_STEP = 40;           // accumulated wheel delta (px) per swap
 const WHEEL_GAP = 220;           // ms min between wheel swaps
@@ -63,30 +72,36 @@ const ENABLE_GRACE = 300;        // ms after re-enabling (an overlay closed): no
 const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
 
 /** Every action pressed() knows. */
-const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'heal', 'inventory', 'map', 'pause', 'sprint', 'sneak', 'tapshot']);
+const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'heal', 'throw', 'throwNext', 'inventory', 'map', 'pause', 'sprint', 'sneak', 'tapshot']);
 /** Actions that keyboard/gamepad still register while disabled (so the same key closes an overlay). */
 const SYSTEM = { inventory: 1, map: 1, pause: 1 };
 
 // Keyboard: KeyboardEvent.code -> action (press) / movement / hold.
 const KEY_PRESS = {
-  KeyR: 'reload', KeyQ: 'swap', KeyH: 'heal', KeyF: 'interact', KeyE: 'interact',
+  KeyR: 'reload', KeyQ: 'swap', KeyH: 'heal', KeyF: 'interact', KeyE: 'interact', KeyT: 'throwNext',
   Tab: 'inventory', KeyI: 'inventory', KeyM: 'map', Escape: 'pause', KeyP: 'pause', KeyC: 'sneak',
 };
 const KEY_MOVE = { KeyW: 0, ArrowUp: 0, KeyS: 1, ArrowDown: 1, KeyA: 2, ArrowLeft: 2, KeyD: 3, ArrowRight: 3 };
 const KEY_SHIFT = { ShiftLeft: 1, ShiftRight: 1 };
 const KEY_CTRL = { ControlLeft: 1, ControlRight: 1 };
+const KEY_THROW = 'KeyG';        // held: aim at the cursor; let go: throw; Esc or the right mouse button: call it off
 // e.key fallback when e.code is empty (some virtual keyboards)
 const KEY_FALLBACK = { Escape: 'Escape', Esc: 'Escape', Tab: 'Tab', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft', Control: 'ControlLeft', ' ': 'Space' };
 
 // Gamepad (standard mapping) button index -> action.
-const PAD_PRESS = { 0: 'interact', 1: 'sneak', 2: 'reload', 3: 'inventory', 4: 'heal', 5: 'swap', 8: 'map', 9: 'pause', 10: 'sprint' };
+const PAD_PRESS = { 0: 'interact', 1: 'sneak', 2: 'reload', 3: 'inventory', 4: 'heal', 5: 'swap', 8: 'map', 9: 'pause', 10: 'sprint', 11: 'throwNext' };
+const PAD_THROW = 6;             // LT: held = aim the throw with the right stick, let go = throw; B calls it off
+const PAD_CANCEL = 1;
 
 // Button visuals: [action, size, caption]. Captions are short Japanese labels inside the circle.
 const BTN_DEFS = [
   ['reload', BTN, 'リロード'], ['swap', BTN, '持替'], ['heal', BTN, '回復'], ['interact', BTN_INTERACT, '調べる'],
+  ['throw', BTN_THROW, '投げる'], ['throwNext', BTN_NEXT, ''],
   ['sprint', BTN_SMALL, '走る'], ['sneak', BTN_SMALL, '忍び足'],
   ['inventory', BTN_TOP, '所持品'], ['map', BTN_TOP, '地図'], ['pause', BTN_PAUSE, ''],
 ];
+const CONTEXTUAL = { interact: 1, throw: 1, throwNext: 1 };          // shown by the HUD when there is something to do
+const MIRRORED = ['reload', 'swap', 'heal', 'interact', 'throw', 'throwNext', 'sprint', 'sneak'];   // left-handed layout
 
 // Stroke icons, 24x24 viewBox, drawn with currentColor (no emoji, no fills).
 const ICONS = {
@@ -101,6 +116,9 @@ const ICONS = {
     '<path d="M9.6 6V4.9A1.9 1.9 0 0 1 11.5 3h1a1.9 1.9 0 0 1 1.9 1.9V6"/><path d="M6.4 11.4h11.2"/><path d="M9.2 14.2h5.6v3.4H9.2z"/>',
   map: '<path d="M3.6 6.3 9 4.2l6 2.1 5.4-2.1v13.5L15 19.8l-6-2.1-5.4 2.1z"/><path d="M9 4.2v13.5M15 6.3v13.5"/>',
   pause: '<path d="M9 6.4v11.2M15 6.4v11.2" stroke-width="2.6"/>',
+  throw: '<path d="M7.2 15.4C8 9.6 11.9 6.3 18 6.2"/><path d="M14.9 3 18.2 6.2 15 9.5"/><circle cx="6.6" cy="18.4" r="2.6"/>',
+  throwNext: '<path d="M5.4 8.6h12"/><path d="M14.2 5.2l3.4 3.4-3.4 3.4"/><path d="M18.6 15.8h-12"/><path d="M9.8 12.4l-3.4 3.4 3.4 3.4"/>',
+  cancel: '<path d="M6.8 6.8l10.4 10.4M17.2 6.8 6.8 17.2"/>',
   interact: '<path d="M8.4 12.3V6.5a1.4 1.4 0 0 1 2.8 0v4.7"/><path d="M11.2 11V4.9a1.4 1.4 0 0 1 2.8 0v6.2"/>' +
     '<path d="M14 11.2V6.7a1.4 1.4 0 0 1 2.8 0v6.5c0 3.9-2.4 6.9-5.9 6.9-2.5 0-3.9-1-5.2-3.1l-2.1-3.4a1.5 1.5 0 0 1 2.5-1.6l1.6 2"/>',
 };
@@ -119,6 +137,7 @@ const state = {
   aim: { x: 0, y: 0 }, aimActive: false, aimMag: 0,
   fire: false, fireEdge: false,
   sprint: false, sneak: false,
+  throwAim: { on: false, x: 0, y: 0 },
   mouse: { x: 0, y: 0, active: false },
   touch: false,
 };
@@ -157,15 +176,15 @@ const btnBy = Object.create(null);
 for (const [action, size, caption] of BTN_DEFS) {
   const b = {
     action, base: size, caption,
-    el: null, face: null, cap: null, badgeEl: null, ringC: null,
+    el: null, face: null, cap: null, badgeEl: null, ringC: null, picEl: null,
     x: 0, y: 0, size, r: size / 2, hitR: Math.max(HIT_MIN_R, size / 2 + HIT_PAD),
     // external (setButton) state
-    visible: action !== 'interact', enabled: true, label: null, badge: null, extActive: false, pIdx: 0, highlight: false,
+    visible: !CONTEXTUAL[action], enabled: true, label: null, badge: null, extActive: false, pIdx: 0, highlight: false, img: null, tone: '',
     // internal
     downN: 0, denyT: 0, intActive: false,
     // applied DOM flags
-    fHide: false, fDis: false, fAct: false, fDown: false, fHl: false, fDeny: false, fProg: false, fBadge: false,
-    info: { x: 0, y: 0, r: size / 2, size, hitR: 0, visible: action !== 'interact', enabled: true },
+    fHide: false, fDis: false, fAct: false, fDown: false, fHl: false, fDeny: false, fProg: false, fBadge: false, fPic: false, fTone: '',
+    info: { x: 0, y: 0, r: size / 2, size, hitR: 0, visible: !CONTEXTUAL[action], enabled: true },
   };
   btns.push(b);
   btnBy[action] = b;
@@ -197,6 +216,12 @@ const owners = new Map();
 let mouseFire = false;
 let mouseRefX = NaN, mouseRefY = NaN;   // first mouse sample since touch mode began (fake-move filter)
 
+// ---- throw: src = who holds it ('touch' | 'key' | 'pad', '' nobody), out = the finger has left the button once,
+// far = it is off the button now, off = called off (letting go does nothing)
+const thr = { src: '', out: false, far: false, off: false, kx: 0, ky: 0 };
+let tossEl = null, tossLine = null, tossKnob = null, tossRing = null;
+let vToss = false, vVoid = false, vtx = 1e9, vty = 1e9;
+
 // ---- presses
 const pressT = Object.create(null);
 for (const a of ACTIONS) pressT[a] = 0;
@@ -223,7 +248,7 @@ let padKnown = false, padFresh = true;
 const padPrev = new Uint8Array(24);
 let padMoveX = 0, padMoveY = 0, padMoveMag = 0;
 let padAimX = 0, padAimY = 0, padAimMag = 0;
-let padFire = false, padDirX = 1, padDirY = 0;
+let padFire = false, padThrow = false, padDirX = 1, padDirY = 0;
 
 // ---- visual flags of the layer
 let fShow = null, fTouch = null, fOff = null, fLeft = null, fPortrait = null, fMv = false, fAm = false;
@@ -269,9 +294,11 @@ function buildDom() {
   h += '<div class="tc-hint tc-hint-aim"><i class="tc-hint-ring"></i><i class="tc-hint-sub"></i></div>';
   for (const b of btns) {
     h += '<div class="tc-btn tc-btn-' + b.action + '" data-action="' + b.action + '"><div class="tc-face">' +
-      svg('tc-ico', ICONS[b.action]) + (b.action === 'pause' ? '' : '<span class="tc-cap"></span>') + '</div>' +
+      svg('tc-ico', ICONS[b.action]) + '<i class="tc-pic"></i>' + (b.caption ? '<span class="tc-cap"></span>' : '') + '</div>' +
+      (b.action === 'throw' ? '<div class="tc-void">' + svg('tc-ico', ICONS.cancel) + '<span>やめる</span></div>' : '') +
       svg('tc-ring', '<circle cx="50" cy="50" r="46"/>', '0 0 100 100') + '<span class="tc-badge"></span></div>';
   }
+  h += '<div class="tc-toss"><i class="tc-toss-ring"></i><i class="tc-toss-line"></i><i class="tc-toss-knob"></i></div>';
   h += '<div class="tc-stick tc-stick-move"><div class="tc-base"><i class="tc-sub"></i></div>' +
     '<div class="tc-lock">' + svg('tc-lock-ico', ICONS.sprint) + '</div><div class="tc-knob"><i class="tc-dot"></i></div></div>';
   h += '<div class="tc-stick tc-stick-aim"><div class="tc-base"><i class="tc-sub"></i></div>' +
@@ -287,6 +314,8 @@ function buildDom() {
     b.face = b.el.querySelector('.tc-face');
     b.cap = b.el.querySelector('.tc-cap');
     b.badgeEl = b.el.querySelector('.tc-badge');
+    b.picEl = b.el.querySelector('.tc-pic');
+    if (b.img) b.picEl.style.backgroundImage = 'url("' + b.img + '")';
     b.ringC = b.el.querySelector('.tc-ring circle');
     if (b.cap) b.cap.textContent = b.label == null ? b.caption : String(b.label);
     b.badgeEl.textContent = b.badge == null ? '' : String(b.badge);
@@ -294,6 +323,8 @@ function buildDom() {
     b.ringC.style.strokeDashoffset = RING_DASH[b.pIdx];
     applyBtn(b);
   }
+  tossEl = layer.querySelector('.tc-toss');
+  tossRing = tossEl.children[0]; tossLine = tossEl.children[1]; tossKnob = tossEl.children[2];
   for (const st of [mv, am]) {
     st.el = layer.querySelector('.tc-stick-' + st.kind);
     st.baseEl = st.el.querySelector('.tc-base');
@@ -320,6 +351,9 @@ function applyBtn(b) {
   if (prog !== b.fProg) { b.fProg = prog; cls(b.el, 'is-prog', prog); }
   const badge = b.badge != null;
   if (badge !== b.fBadge) { b.fBadge = badge; cls(b.el, 'is-badge', badge); }
+  const pic = b.img != null;
+  if (pic !== b.fPic) { b.fPic = pic; cls(b.el, 'is-pic', pic); }
+  if (b.tone !== b.fTone) { b.fTone = b.tone; b.el.dataset.tone = b.tone; }
 }
 
 function applyLayer() {
@@ -364,6 +398,13 @@ function place(action, x, y, s) {
   b.x = x; b.y = y;
 }
 
+/** The chip for another kind keeps a readable size, and a target that is no bigger than it must be: nobody means it by accident. */
+function placeNext(x, y, r) {
+  const b = btnBy.throwNext;
+  b.size = Math.round(r * 2); b.r = b.size / 2; b.hitR = Math.max(HIT_MIN_R, b.r);
+  b.x = x; b.y = y;
+}
+
 /** Recompute every control position for the root's current size (called on resize / setLayout). */
 function layout() {
   if (!root || !layer) return;
@@ -377,15 +418,18 @@ function layout() {
   if (portrait) {
     s = userScale * clamp(w / 390, 0.8, 1);
     s = Math.min(s, (Rx - Lx - 56) / 244);                      // sprint/sneak row must clear the button grid
+    s = Math.min(s, (By - Ty - 66) / 590);                      // the column over the aim stick must clear the corner buttons and the clock
   } else {
     s = userScale * clamp(h / 390, 0.78, 1);
     // right cluster (swap on top) must clear the top-right buttons; mirrored it must clear the top-left HUD block
     s = Math.min(s, leftHanded ? (By - Ty - 100) / 290 : (By - Ty - 30) / 338);
+    s = Math.min(s, (By - Ty - 72) / 296);                      // the throw button must clear the clock in the middle
   }
   s = clamp(s, 0.55, 1.3);
   layoutInfo.w = w; layoutInfo.h = h; layoutInfo.portrait = portrait; layoutInfo.leftHanded = leftHanded; layoutInfo.scale = s;
   const st = layoutInfo.stick;
   st.base = STICK_BASE * s; st.knob = STICK_KNOB * s; st.radius = STICK_RADIUS * s;
+  const rT = BTN_THROW * s / 2, rN = clamp(BTN_NEXT * s, NEXT_MIN, BTN_NEXT) / 2;
 
   const mz = layoutInfo.moveZone, az = layoutInfo.aimZone, hm = layoutInfo.hints.move, ha = layoutInfo.hints.aim;
   const rB = STICK_BASE * s / 2;
@@ -405,6 +449,12 @@ function layout() {
     const yt = yb - (BTN_INTERACT * s / 2 + 12 + BTN * s / 2);
     place('interact', x1, yb, s); place('reload', x2, yb, s);
     place('heal', x1, yt, s); place('swap', x2, yt, s);
+    // the throw button stays a little off the edge: there must be room to drag it outwards, too. Its chip sits above it, on a
+    // short screen (no room under the clock) over 回復
+    const xt = Rx - Math.max(EDGE + rT, 62), yth = yt - (BTN * s / 2 + 12 + rT);
+    place('throw', xt, yth, s);
+    if (yth - rT - 8 - 2 * rN >= Ty + 100 + 2 * BTN_TOP * s) placeNext(Rx - EDGE - rN, yth - rT - 8 - rN, rN);
+    else placeNext(x1, yt - BTN * s / 2 - 8 - rN, rN);
     const ys = hm.y - rB - 14 - BTN_SMALL * s / 2;
     const xs = Lx + EDGE + BTN_SMALL * s / 2;
     place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
@@ -424,7 +474,17 @@ function layout() {
     const hx = rX - Math.sqrt(need * need - half * half) - 2;
     place('heal', hx, ry - half, s);
     const needI = BTN * s / 2 + BTN_INTERACT * s / 2 + GAP;
-    place('interact', hx - Math.sqrt(Math.max(0, needI * needI - half * half)) - 2, ry, s);
+    const ix = hx - Math.sqrt(Math.max(0, needI * needI - half * half)) - 2;
+    place('interact', ix, ry, s);
+    // throw: nestles against 回復 and 調べる from above. The chip sits in the pocket over 回復; mirrored, the HUD's status block
+    // is there, so it goes to the inner side of the throw button
+    const dh = BTN * s / 2 + rT + THROW_GAP, di = BTN_INTERACT * s / 2 + rT + THROW_GAP;
+    const D = Math.sqrt((hx - ix) * (hx - ix) + half * half), al = (dh * dh - di * di + D * D) / (2 * D);
+    const up = Math.sqrt(Math.max(0, dh * dh - al * al)), ux = (ix - hx) / D, uy = half / D;
+    const xt = hx + ux * al - uy * up, yth = ry - half + uy * al + ux * up;
+    place('throw', xt, yth, s);
+    if (leftHanded) placeNext(xt - rT - 8 - rN, yth, rN);
+    else placeNext(hx - 6 * s, ry - half - BTN * s / 2 - 6 - rN, rN);
     const ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, By - 272 * s);
     const xs = Lx + EDGE + BTN_SMALL * s / 2;
     place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
@@ -441,7 +501,7 @@ function layout() {
   if (leftHanded) {
     // mirror the thumb controls (not the corner system buttons) inside the safe area
     const m = Lx + Rx;
-    for (const a of ['reload', 'swap', 'heal', 'interact', 'sprint', 'sneak']) btnBy[a].x = m - btnBy[a].x;
+    for (const a of MIRRORED) btnBy[a].x = m - btnBy[a].x;
     hm.x = m - hm.x; ha.x = m - ha.x;
     mz.x = w - mz.x - mz.w; az.x = w - az.x - az.w;
   }
@@ -470,6 +530,9 @@ function applyLayout() {
   setSize(mv.lockEl, 2 * LOCK_R * s, false);
   mv.lockEl.style.left = (-LOCK_R * s) + 'px';
   mv.lockEl.style.top = (-(LOCK_DIST + LOCK_R) * s) + 'px';
+  setSize(tossRing, 2 * THROW_FULL * s, true);
+  setXY(tossEl, Math.round(btnBy.throw.x), Math.round(btnBy.throw.y));
+  vtx = vty = 1e9;
   for (const k of ['move', 'aim']) {
     const hEl = hints[k], hi = layoutInfo.hints[k];
     setXY(hEl, Math.round(hi.x), Math.round(hi.y));
@@ -572,6 +635,69 @@ function toggleSneak() {
 }
 
 /* ------------------------------------------------------------------------------------------------
+ * Throw: a button that is held. Letting go throws: straight ahead after a tap, where the finger dragged to otherwise.
+ * Back on the button (or Esc, the right mouse button, B on a gamepad) calls it off.
+ * ---------------------------------------------------------------------------------------------- */
+function throwStart(src) {
+  if (thr.src) return;
+  const a = state.throwAim;
+  thr.src = src; thr.out = thr.far = thr.off = false;
+  a.on = true; a.x = a.y = 0;
+}
+
+/** Called off while it is still held: the preview goes, letting go does nothing. */
+function throwOff() {
+  const a = state.throwAim;
+  thr.off = true; thr.far = false;
+  a.on = false; a.x = a.y = 0;
+  haptic('tick');
+}
+
+/** The finger, key or trigger is up. go = false: something else took over (an overlay, a lost pointer). */
+function throwEnd(go) {
+  if (!thr.src) return;
+  const a = state.throwAim;
+  thr.src = ''; thr.far = false;
+  a.on = false;
+  if (go && !thr.off) press('throw'); else a.x = a.y = 0;
+}
+
+function throwDrag(x, y) {
+  const b = btnBy.throw, a = state.throwAim, s = layoutInfo.scale;
+  const dx = x - b.x, dy = y - b.y, d = Math.sqrt(dx * dx + dy * dy);
+  const near = b.r + THROW_OUT * s;
+  if (d < b.r - THROW_BACK) {
+    if (thr.out && !thr.off) throwOff();
+    return;
+  }
+  if (d <= near && !thr.far) return;
+  if (!thr.far) { thr.out = thr.far = true; thr.off = false; haptic('tick'); }
+  const ux = dx / d, uy = dy / d;
+  // beside an edge there is less way for the finger: the whole range fits into what there is
+  let full = THROW_FULL * s;
+  if (ux > 0) full = Math.min(full, (layoutInfo.w - THROW_EDGE - b.x) / ux); else if (ux < 0) full = Math.min(full, (THROW_EDGE - b.x) / ux);
+  if (uy > 0) full = Math.min(full, (layoutInfo.h - THROW_EDGE - b.y) / uy); else if (uy < 0) full = Math.min(full, (THROW_EDGE - b.y) / uy);
+  if (full < near + 12) full = near + 12;
+  const m = clamp(THROW_LEAST + (1 - THROW_LEAST) * (d - near) / (full - near), THROW_LEAST, 1);
+  a.on = true; a.x = ux * m; a.y = uy * m;
+  const k = Math.min(d, THROW_FULL * s);
+  thr.kx = ux * k; thr.ky = uy * k;
+}
+
+function refreshThrow() {
+  if (!tossEl) return;
+  const on = thr.src === 'touch' && thr.far, off = thr.src === 'touch' && thr.off;
+  if (on !== vToss) { vToss = on; cls(tossEl, 'is-on', on); cls(btnBy.throw.el, 'is-aim', on); }
+  if (off !== vVoid) { vVoid = off; cls(btnBy.throw.el, 'is-void', off); }
+  if (!on) return;
+  const kx = Math.round(thr.kx), ky = Math.round(thr.ky);
+  if (kx === vtx && ky === vty) return;
+  vtx = kx; vty = ky;
+  setXY(tossKnob, kx, ky);
+  tossLine.style.transform = 'rotate(' + Math.atan2(ky, kx).toFixed(3) + 'rad) scaleX(' + Math.max(1, Math.sqrt(kx * kx + ky * ky)).toFixed(1) + ')';
+}
+
+/* ------------------------------------------------------------------------------------------------
  * Device mode
  * ---------------------------------------------------------------------------------------------- */
 function setTouchMode(on) {
@@ -607,14 +733,20 @@ function buttonDown(b) {
     haptic('error');
     return;
   }
+  if (b.action === 'throw') {
+    if (nowMs() < graceUntil) return;             // an impatient second tap on × must not cost a grenade
+    throwStart('touch');
+  }
   b.downN++; applyBtn(b);
   if (b.action === 'sprint') toggleSprint();
   else if (b.action === 'sneak') toggleSneak();
-  else press(b.action);
+  else if (b.action !== 'throw') press(b.action);
   haptic('tick');
 }
 
-function buttonUp(b) {
+/** cancelled: the pointer did not end by itself (an overlay opened, the system took it). */
+function buttonUp(b, cancelled) {
+  if (b.action === 'throw' && thr.src === 'touch') throwEnd(!cancelled);
   if (b.downN > 0) { b.downN--; applyBtn(b); }
 }
 
@@ -635,6 +767,7 @@ function onPointerDown(e) {
     useMouse();
     state.mouse.x = x; state.mouse.y = y;
     if (e.cancelable) e.preventDefault();
+    if (e.button === 2 && thr.src) { throwOff(); return; }
     const b = controlsVisible() ? hitButton(x, y) : null;
     if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
     if (e.button === 0 && nowMs() >= graceUntil) { owners.set(id, OWN_MOUSE); capture(id); mouseFire = true; fireLatch = true; }
@@ -662,6 +795,9 @@ function onPointerMove(e) {
   if (o === mv || o === am) {
     if (e.cancelable) e.preventDefault();
     stickMove(o, e.clientX - rect.left, e.clientY - rect.top);
+  } else if (o === btnBy.throw && thr.src === 'touch') {
+    if (e.cancelable) e.preventDefault();
+    throwDrag(e.clientX - rect.left, e.clientY - rect.top);
   }
 }
 
@@ -673,7 +809,7 @@ function onPointerEnd(e) {
   const cancelled = e.type !== 'pointerup';
   if (o === mv || o === am) stickEnd(o, e.timeStamp || nowMs(), cancelled);
   else if (o === OWN_MOUSE) mouseFire = false;
-  else buttonUp(o);
+  else buttonUp(o, cancelled);
 }
 
 function onWindowPointerMove(e) {
@@ -698,7 +834,7 @@ function onWheel(e) {
   const t = nowMs();
   if (Math.abs(wheelAcc) >= WHEEL_STEP) {
     wheelAcc = 0;
-    if (t - wheelT >= WHEEL_GAP) { wheelT = t; press('swap'); useMouse(); }
+    if (t - wheelT >= WHEEL_GAP) { wheelT = t; press(thr.src ? 'throwNext' : 'swap'); useMouse(); }
   }
 }
 
@@ -708,7 +844,7 @@ function releaseTouches() {
     owners.delete(id);
     try { layer.releasePointerCapture(id); } catch (e) { /* ignore */ }
     if (o === mv || o === am) stickEnd(o, nowMs(), true);
-    else buttonUp(o);
+    else buttonUp(o, true);
   }
   aimLinger = 0;
 }
@@ -722,6 +858,7 @@ function releaseAll(keys) {
     else if (o === OWN_MOUSE) mouseFire = false;
     else { o.downN = 0; applyBtn(o); }
   }
+  throwEnd(false);
   mouseFire = false; fireLatch = false; aimLinger = 0;
   autoSprint = false; sprintLock = false; sprintHold = 0;
   if (keys) {
@@ -749,7 +886,7 @@ function onKeyDown(e) {
   const act = KEY_PRESS[code];
   const dir = KEY_MOVE[code];
   const isShift = KEY_SHIFT[code] === 1, isCtrl = KEY_CTRL[code] === 1;
-  const mapped = act !== undefined || dir !== undefined || isShift || isCtrl || code === 'Space';
+  const mapped = act !== undefined || dir !== undefined || isShift || isCtrl || code === 'Space' || code === KEY_THROW;
   if (!mapped) return;
   if (e.metaKey || (e.altKey && !isCtrl)) return;            // leave OS / browser shortcuts alone
   if (!rootShown()) return;                                   // raid screen not displayed: menus keep Tab/Space/arrows
@@ -761,6 +898,8 @@ function onKeyDown(e) {
   if (dir !== undefined) { kbDir[dir]++; return; }
   if (isShift) { shiftHeld = true; sprintBlocked = false; sneakToggle = false; press('sprint'); return; }
   if (isCtrl) { ctrlHeld = true; return; }
+  if (code === KEY_THROW) { throwStart('key'); return; }
+  if (act === 'pause' && enabled && thr.src && !thr.off) { throwOff(); return; }
   if (act === 'sneak') { toggleSneak(); return; }
   if (act) press(act);
 }
@@ -771,6 +910,7 @@ function onKeyUp(e) {
   delete keyDown[code];
   const dir = KEY_MOVE[code];
   if (dir !== undefined) { if (kbDir[dir] > 0) kbDir[dir]--; return; }
+  if (code === KEY_THROW && thr.src === 'key') { throwEnd(true); return; }
   if (KEY_SHIFT[code] === 1) shiftHeld = !!(keyDown.ShiftLeft || keyDown.ShiftRight);
   if (KEY_CTRL[code] === 1) ctrlHeld = !!(keyDown.ControlLeft || keyDown.ControlRight);
 }
@@ -789,7 +929,7 @@ function pollPad() {
       if (!gp || (p.mapping === 'standard' && gp.mapping !== 'standard')) gp = p;
     }
   }
-  if (!gp) { padMoveMag = padAimMag = 0; padFire = false; padFresh = true; return; }
+  if (!gp) { padMoveMag = padAimMag = 0; padFire = false; padThrow = false; padFresh = true; if (thr.src === 'pad') throwEnd(false); return; }
   const ax = gp.axes, bt = gp.buttons;
   // left stick (+ d-pad) -> move
   let lx = ax.length > 1 ? ax[0] : 0, ly = ax.length > 1 ? ax[1] : 0;
@@ -810,6 +950,13 @@ function pollPad() {
   let any = false;
   if (rtOn && !padFire) fireLatch = true;
   padFire = rtOn;
+  // LT -> the throw: the right stick aims it
+  const lt = bt.length > PAD_THROW && bt[PAD_THROW] ? (typeof bt[PAD_THROW] === 'object' ? bt[PAD_THROW].value : bt[PAD_THROW]) : 0;
+  const ltOn = padThrow ? lt > 0.2 : lt > PAD_TRIGGER;
+  if (ltOn && !padThrow && enabled && !padFresh) { throwStart('pad'); any = true; }
+  else if (!ltOn && padThrow && thr.src === 'pad') throwEnd(true);
+  padThrow = ltOn;
+  if (thr.src === 'pad' && !thr.off) { state.throwAim.x = r > PAD_AIM ? rx : 0; state.throwAim.y = r > PAD_AIM ? ry : 0; }
   // buttons (edge-triggered)
   const n = Math.min(bt.length, padPrev.length);
   for (let i = 0; i < n; i++) {
@@ -818,7 +965,8 @@ function pollPad() {
       any = true;
       const act = PAD_PRESS[i];
       if (act && (enabled || SYSTEM[act])) {
-        if (act === 'sneak') toggleSneak();
+        if (i === PAD_CANCEL && thr.src && !thr.off) throwOff();
+        else if (act === 'sneak') toggleSneak();
         else if (act === 'sprint') toggleSprint();
         else press(act);
       }
@@ -884,6 +1032,8 @@ function onContext(e) { if (e.cancelable) e.preventDefault(); }
  *  - aim {x,y} unit-ish aim-stick / right-stick vector; aimActive; aimMag in [0,1]
  *  - fire (trigger held: aim stick beyond the fire ring, LMB, gamepad RT); fireEdge (one update after false->true)
  *  - sprint, sneak (resolved toggles / holds / auto-sprint)
+ *  - throwAim {on, x, y}: on while the throw is held and not called off; x, y the drag as a fraction of the range (|v| <= 1,
+ *    0,0 = no drag). Letting go sets on = false, keeps x, y and presses 'throw'; a call-off presses nothing
  *  - mouse {x,y,active}: CSS px relative to the root; active while a mouse is the current device
  *  - touch: last-used device was touch/pen
  */
@@ -941,7 +1091,7 @@ export const Input = {
       let n = 0;
       try { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps || []) if (p) n++; } catch (e) { n = 0; }
       padKnown = n > 0;
-      if (!padKnown) { padMoveMag = padAimMag = 0; padFire = false; }
+      if (!padKnown) { padMoveMag = padAimMag = 0; padFire = false; padThrow = false; if (thr.src === 'pad') throwEnd(false); }
     });
     try { if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize); } catch (e) { /* ignore */ }
     try { if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(root); } } catch (e) { ro = null; }
@@ -1059,12 +1209,13 @@ export const Input = {
     const sa = state.sprint, na = state.sneak;
     if (sa !== bs.intActive) { bs.intActive = sa; applyBtn(bs); }
     if (na !== bn.intActive) { bn.intActive = na; applyBtn(bn); }
+    refreshThrow();
     refreshSticks(false);
   },
 
   /**
    * Edge-triggered action query: true ONCE per press (consumes it). Unconsumed presses expire after 1 s.
-   * @param {'reload'|'interact'|'swap'|'heal'|'inventory'|'map'|'pause'|'sprint'|'sneak'|'tapshot'} action
+   * @param {'reload'|'interact'|'swap'|'heal'|'throw'|'throwNext'|'inventory'|'map'|'pause'|'sprint'|'sneak'|'tapshot'} action
    * @returns {boolean}
    */
   pressed(action) {
@@ -1076,12 +1227,15 @@ export const Input = {
 
   /**
    * Partial update of a touch button; DOM is touched only when a value changes (safe to call every frame).
-   * Buttons: reload, swap, heal, interact (hidden until visible:true), sprint, sneak, inventory, map, pause.
+   * Buttons: reload, swap, heal, interact, throw, throwNext (these three hidden until visible:true), sprint, sneak,
+   * inventory, map, pause.
    * @param {string} action
    * @param {{visible?:boolean, enabled?:boolean, label?:string|null, badge?:string|number|null,
-   *          active?:boolean, progress?:number, highlight?:boolean}} o
+   *          active?:boolean, progress?:number, highlight?:boolean, img?:string|null, tone?:string}} o
    *   label: caption text (null = default caption); badge: small count text (null/''/false hides);
-   *   progress: 0..1 ring (0 hides); highlight: pulsing flare-red ring; active: lit state.
+   *   progress: 0..1 ring (0 hides); highlight: pulsing flare-red ring; active: lit state;
+   *   img: picture URL in the place of the icon (null = the icon); tone: '' | 'mild' | 'warn' | 'bad' (how urgent),
+   *   'calm' (nothing to do), 'none' (something is wrong and nothing helps).
    */
   setButton(action, o) {
     const b = btnBy[action];
@@ -1091,7 +1245,10 @@ export const Input = {
       const v = !!o.visible;
       if (v !== b.visible) {
         b.visible = v; b.info.visible = v; dirty = true;
-        if (!v) for (const [id, own] of owners) if (own === b) { owners.delete(id); b.downN = 0; }
+        if (!v) {
+          for (const [id, own] of owners) if (own === b) { owners.delete(id); b.downN = 0; }
+          if (action === 'throw' && thr.src === 'touch') throwEnd(false);
+        }
       }
     }
     if (o.enabled !== undefined) { const v = !!o.enabled; if (v !== b.enabled) { b.enabled = v; b.info.enabled = v; dirty = true; } }
@@ -1114,6 +1271,11 @@ export const Input = {
       }
     }
     if (o.highlight !== undefined) { const v = !!o.highlight; if (v !== b.highlight) { b.highlight = v; dirty = true; } }
+    if (o.img !== undefined) {
+      const v = o.img || null;
+      if (v !== b.img) { b.img = v; if (b.picEl) b.picEl.style.backgroundImage = v ? 'url("' + v + '")' : ''; dirty = true; }
+    }
+    if (o.tone !== undefined) { const v = o.tone || ''; if (v !== b.tone) { b.tone = v; dirty = true; } }
     if (dirty && b.el) applyBtn(b);
   },
 

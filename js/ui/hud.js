@@ -1,9 +1,9 @@
 // FOGLINE in-raid HUD (hud agent, SPEC §9).
 // DOM for text (written only when a value changes) + one full-screen canvas for transient cues
 // (sound-direction ring + edge arcs, damage wedges, hit markers, edge chevrons toward seen hostiles that are
-// off-screen or under the HUD bands). A burning supply flare gets a small DOM marker at the same edge.
+// off-screen or under the HUD bands, grenades close by, the way out of fire and gas, radio calls). A burning supply flare gets a small DOM marker at the same edge.
 // Positions follow Input.getLayout() so nothing sits under the touch controls. #hud is pointer-events:none;
-// only the weapon card (tap = swap), the extract guide (tap = next extract), the tip card and the map overlay
+// only the status block (tap = the body), the weapon card (tap = swap), the extract guide (tap = next extract), the tip card and the map overlay
 // take pointer events.
 import { Input } from '../core/input.js';
 import { Render } from '../render/render.js';
@@ -13,10 +13,22 @@ import { RAID, PLAYER, VISION, TILE, SIGNAL } from '../config.js';
 import { signalTarget, inSignalRange } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
 import { drawSignalOnMap, signalRoute } from './signalnav.js';
-import { def } from '../game/itemutil.js';
-import { factionName, exitParticle } from '../data/tasks.js';
+import { def, WEAR_MAX } from '../game/itemutil.js';
+import { gunDef } from '../game/gun.js';
+import { CALIBER_NAMES } from '../data/items.js';
+import { BODY, PARTS, FX_NAMES } from '../raid/body.js';
+import { healPick } from '../raid/player.js';
+import { carriedThrows, throwPick } from '../raid/throw.js';
+import { isLocked, lockWay, opens } from '../raid/lock.js';
+import { LOCK_BY_ID } from '../data/locks.js';
+import { allItems } from '../game/inventory.js';
+import { handoverHave, killsFor } from '../game/profile.js';
+import { iconURL } from '../render/icons.js';
+import { liveFigure } from './bodyview.js';
+import { InvUI } from './invui.js';
+import { factionName, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
-import { tx as textHTML } from './dialog.js';
+import { tx as textHTML, ph as phrase } from './dialog.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -32,8 +44,8 @@ const HIT_LIFE = [0.3, 0.34, 0.62];              // hit, armor, kill
 const SLOW_STEP = 0.25;                         // s between low-rate refreshes (extract info, carried counts)
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
+const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const CAL_JP = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ga' };
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
@@ -41,13 +53,13 @@ const tipSticks = (left) => (left ? '右スティックで移動、左で照準�
 const TIPS_TOUCH = [   // after the sticks
   '箱や遺体に近づくとボタンが出る。押すと中身が少しずつ見えてくる。',
   '上の矢印をタップで案内を切り替え。脱出地点に7秒とどまれば帰還。',
-  '撃たれたら回復ボタン。出血は包帯で止まる。',
+  '傷を負ったら十字のボタン。いま要る手当てを選んで使う。',
 ];
 const TIPS_DESK = [
   'WASDで移動、マウスで狙い、左クリックで撃つ。Shiftで走る。',
   '箱や遺体に近づいて F で調べる。中身は少しずつ見えてくる。',
   '上の矢印をクリックで案内を切り替え。脱出地点に7秒とどまれば帰還。',
-  'H で回復。出血は包帯で止まる。',
+  '傷を負ったら H。いま要る手当てを選んで使う。',
 ];
 
 const TIP_CHARS = Math.max(...[tipSticks(false), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.length));
@@ -82,12 +94,32 @@ const IC = {
   vest: '<path d="M8.7 3.6c.7 1.8 1.8 2.7 3.3 2.7s2.6-.9 3.3-2.7l3.5 1.7-1.7 4v10.9H6.9V9.3l-1.7-4z"/>',
   helm: '<path d="M4 16.2a8 8 0 0 1 16 0v2.2h-7v-3.6H4z"/>',
   arrow: '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>',
+  bone: '<path d="M7.2 9.6a2.6 2.6 0 1 1 2.4-2.4l2 2-1.2 2.2 2.6.2-1.2 2.4 2.4 2.2a2.6 2.6 0 1 1-2.6 2.6l-2.2-2.4"/><path d="M9.8 11.8 7.2 9.6"/>',
+  gone: '<circle cx="12" cy="12" r="8.4"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>',
+  pain: '<path d="M13.4 2.8 6.2 13h4.6l-1.4 8.2L17.8 10h-5z"/>',
+  pill: '<rect x="2.6" y="8" width="18.8" height="8" rx="4" transform="rotate(-38 12 12)"/><path d="M9.6 8.9l5 6.3"/>',
+  up: '<path d="M6 11.6l6-6 6 6M6 18l6-6 6 6"/>',
+  down: '<path d="M6 6l6 6 6-6M6 12.4l6 6 6-6"/>',
+  food: '<path d="M7 3.4v6.2a2.6 2.6 0 0 0 2.6 2.6V21M7 3.4M12.2 3.4v6.2a2.6 2.6 0 0 1-2.6 2.6M9.6 3.4v5M17 12.6V3.4c-2 1-2.8 3.6-2.8 6.4 0 1.7 1 2.8 2.8 2.8V21"/>',
+  hush: '<rect x="8.4" y="8" width="13" height="8" rx="1.6"/><path d="M2.6 10.4h5.8M2.6 13.6h5.8M12.4 8v8M16.4 8v8"/>',
+  fix: '<path d="M14.6 6.6a4.4 4.4 0 0 1 5.4-1.2l-2.8 2.8.6 2 2 .6 2.8-2.8a4.4 4.4 0 0 1-6 5L9 20.6a2 2 0 0 1-2.8 0l-.8-.8a2 2 0 0 1 0-2.8l7.6-7.6z"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   swap: '<path d="M4.8 8.4h13.4"/><path d="M15 5.2l3.2 3.2-3.2 3.2"/><path d="M19.2 15.6H5.8"/><path d="M9 12.4l-3.2 3.2L9 18.8"/>',
   kill: '<path d="M6 6l12 12M18 6 6 18"/><circle cx="12" cy="12" r="4.2"/>',
   dot: '<circle cx="12" cy="12" r="3.4"/>',
+  lamp: '<path d="M12 2.6a6.6 6.6 0 0 0-3.9 11.9c.8.6 1.2 1.3 1.2 2.2v.5h5.4v-.5c0-.9.4-1.6 1.2-2.2A6.6 6.6 0 0 0 12 2.6zM9.6 18.8h4.8v1.4H9.6zm1 2.4h2.8l-.6 1h-1.6z"/>',
   me: '<path d="M21 12 5 4.5l3.6 7.5L5 19.5z"/>',
 };
+/** A span of time on a chip: seconds of the last minute, else minutes. */
+const span = (s) => (s < 60 ? num(s) : num(Math.ceil(s / 60)) + '分');
+const times = (n) => (n > 1 ? '×' + n : '');
+/** State chips, most urgent first (what does not fit is left out from the end): [class, icon, number → text, filled icon]. -1 hides one. */
+const CHIPS = [
+  ['vital', '', (v) => BODY[PARTS[v]].name + '！'], ['heavy', 'drop', times, 1], ['light', 'drop', times], ['gone', 'gone', times], ['frac', 'bone', times],
+  ['pain', 'pain', () => '', 1], ['pk', 'pill', span], ['fxup', 'up', span], ['fxdn', 'down', span],
+  ['arm', 'vest', (v) => v + '%'], ['hlm', 'helm', (v) => v + '%'], ['load', 'weight', (v) => (v / 10).toFixed(1) + 'kg'],
+];
+const CHIP = {};              // class → { el, b, v, say }
 const svg = (inner, cls) => '<svg class="hi' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + inner + '</svg>';
 
 /* ------------------------------------------------------------------------------------------------
@@ -115,6 +147,7 @@ const wX = new Float32Array(WEDGE_N), wY = new Float32Array(WEDGE_N), wR = new F
 const hX = new Float32Array(HIT_N), hY = new Float32Array(HIT_N), hAge = new Float32Array(HIT_N).fill(99);
 const hKind = new Uint8Array(HIT_N), hWorld = new Uint8Array(HIT_N);
 let lastNoise = null;
+let rareId = null;                              // the 幻 item that was just found (event 'rare', before its toast)
 let evX = 0, evY = 0, evPend = false;          // world point of the hit/death event being dispatched
 let hurt = 0;                                   // red flash 0..1 (decays)
 
@@ -129,7 +162,7 @@ const THUMBS = ['sneak', 'sprint', 'heal', 'swap', 'reload', 'interact'];
 const CORNERS = ['pause', 'inventory', 'map'];
 /** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
 const LZ = {
-  colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
+  colDx: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
@@ -145,28 +178,38 @@ let colN = 0;            // visible column blocks (see fitColumn)
 let portrait = false;
 
 // diff caches
-let dHp = -1, dHpQ = -1, dTrQ = -1, dStQ = -1, dStFull = null, dTired = null, dLow = null, dCrit = null, dBleed = -1;
+let dHp = -1, dHpQ = -1, dTrQ = -1, dStQ = -1, dStFull = null, dTired = null, dNoRun = null, dLow = null, dCrit = null, dWat = -1, dEne = -1, dWatC = -1, dEneC = -1;
 let chipsNew = true;   // the row of state chips has to be fitted again
-let dHeal, dKg = -1, dKgCls = '', dArm = -2, dHlm = -2;
-let kgTold = 0;               // how heavy a load the player has been told about in this raid (1 = slower, 2 = much slower)
+let kgTold = 0;               // how heavy a load the player has been told about in this raid (1 = slower, 2 = cannot run)
+let fig = null;               // the live figure (bodyview.js)
+let vitality = 1;             // 0..1 how near death: the whole body, or head or chest alone, whichever is worse
+let badFx = 0;                // after-effects at work, to say when one sets in
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
-let gEx = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
+let gEx = null, gNone = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
 let gReceived = -1;
-let wW = undefined, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1;
+let wW = undefined, wG = null, wId = null, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1, wCond = -2;
+let nameT = 0;                // s the name of the gun still stands over its box
+// treatment, throwing, locks: looked up a few times a second (they walk through the bags)
+let pick = null, pickUses = 0, pickImg = null, thr = null, thrNext = null, thrImg = null, thrNextImg = null, thrId = null, thrShown = false;
+let iObj = null, iWay = null, iImg = null;
+let lkOn = false, lkProg = -1, lkSec = -1, lkWay = '';
 let exOn = false, exN = -1, exProg = -1, exName = null;
 let msgT = 0, msgOn = false;
 let endKind = null;
-let dVig = -1, dSup = -1, dTideV = -1, dHurt = -1;
+let dVig = -1, dSup = -1, dTideV = -1, dHurt = -1, dHaz = -1;
 let promptTxt = null, promptOn = null;
 const FL_W = 31, FL_H = 12;                     // half size of the flare marker (matches the CSS)
 let flOn = false, flX = -1, flY = -1, flRot = -1, flDist = -1, flSide = 1;
 
 // interact / buttons
-const B_INT = { visible: false, label: null };
-const B_HEAL = { badge: null, progress: 0, enabled: true };
-const B_RELOAD = { progress: 0, highlight: false };
-const B_SWAP = { progress: 0 };
+const B_INT = { visible: false, label: null, img: null, tone: '', progress: 0 };
+const B_HEAL = { badge: null, progress: 0, enabled: true, img: null, tone: '', label: null };
+const B_RELOAD = { progress: 0, highlight: false, tone: '', label: null };
+const B_SWAP = { progress: 0, img: null, tone: '' };
+const B_THROW = { visible: false, badge: null, img: null, progress: 0, tone: '' };
+const B_NEXT = { visible: false, img: null };
+const B_SPRINT = { tone: '', label: null };
 
 // intro / tips
 let introOn = false, introT = 0;
@@ -184,7 +227,6 @@ let mapCompose = true, mapT = 0, mapMeRot = -1, mapMeX = -1e9, mapMeY = -1e9;
  * DOM
  * ---------------------------------------------------------------------------------------------- */
 function build() {
-  const pips = '<i class="hs-pips"><i></i><i></i><i></i><i></i><i></i></i>';
   root.classList.add('hud');
   // cue canvas + full-screen tints live in a sibling layer under the touch controls (z 3 < .tc-layer 5),
   // so vignettes and edge wedges never wash out or cover a button
@@ -195,21 +237,20 @@ function build() {
     '<canvas class="hud-cv"></canvas>' +
     '<div class="hud-vig hv-tide"></div>' +
     '<div class="hud-vig hv-sup"></div>' +
+    '<div class="hud-vig hv-haz"></div>' +
     '<div class="hud-vig hv-hp"><i></i></div>' +
     '<div class="hud-vig hv-hurt"></div>';
   if (root.parentNode) root.parentNode.insertBefore(under, root); else root.appendChild(under);
   root.innerHTML =
     // status (top-left, right of the pause button)
-    '<div class="hud-st" aria-label="状態">' +
-      '<div class="hs-row"><b class="hs-hp num">100</b><span class="hs-bars">' +
+    '<div class="hud-st hud-tap" role="button" tabindex="-1" aria-label="体の状態を開く">' +
+      '<span class="hs-fig"></span>' +
+      '<div class="hs-body"><div class="hs-row"><b class="hs-hp num">300</b><span class="hs-bars">' +
         '<span class="hs-bar hs-hpb"><i class="hs-trail"></i><i class="hs-fill"></i></span>' +
         '<span class="hs-bar hs-stb"><i class="hs-fill"></i></span></span></div>' +
-      '<div class="hs-chips">' +
-        '<span class="hs-chip hs-bleed" hidden>' + svg(IC.drop, 'f') + '<b class="num"></b></span>' +
-        '<span class="hs-chip hs-heal" hidden>' + svg(IC.cross) + '<b></b></span>' +
-        '<span class="hs-chip hs-load" hidden>' + svg(IC.weight) + '<b class="num"></b></span>' +
-        '<span class="hs-chip hs-arm" hidden>' + svg(IC.vest) + pips + '</span>' +
-        '<span class="hs-chip hs-hlm" hidden>' + svg(IC.helm) + pips + '</span>' +
+      '<div class="hs-need"><span class="hs-nd hs-wat">' + svg(IC.drop, 'f') + '<i class="hs-bar"><i class="hs-fill"></i></i></span>' +
+        '<span class="hs-nd hs-ene">' + svg(IC.food) + '<i class="hs-bar"><i class="hs-fill"></i></i></span></div>' +
+      '<div class="hs-chips">' + CHIPS.map(([k, icon, , fill]) => '<span class="hs-chip hs-' + k + '" hidden>' + (icon ? svg(IC[icon], fill ? 'f' : '') : '') + '<b class="num"></b></span>').join('') + '</div>' +
       '</div></div>' +
     // timer + extract guide (top-centre)
     '<div class="hud-top">' +
@@ -228,17 +269,21 @@ function build() {
     // burning supply flare off-screen: arrow and distance at the edge of the free play area
     '<div class="hud-flare" aria-hidden="true"><span class="hf-arr">' + svg(IC.arrow, 'f') + '</span><b class="num"></b></div>' +
     // interact prompt (full contextual label next to the interact button)
-    '<div class="hud-prompt" hidden><span class="hp-key num">F</span><span class="hp-t"></span></div>' +
+    '<div class="hud-prompt" hidden><span class="hp-key num">F</span><span class="hp-l"><span class="hp-t"></span><span class="hp-c"></span></span></div>' +
     // weapon card (bottom-centre)
     '<div class="hud-wp hud-tap" role="button" tabindex="-1" aria-label="武器を持ち替える">' +
-      '<span class="hw-l"><span class="hw-name"></span><span class="hw-meta"><span class="hw-mode"></span><span class="hw-ammo"></span></span></span>' +
+      '<span class="hw-l"><span class="hw-pic"><i class="hw-gun"></i></span>' +
+        '<span class="hw-meta"><span class="hw-cond num" hidden>' + svg(IC.fix) + '<b></b></span><span class="hw-hush" hidden>' + svg(IC.hush) + '</span><span class="hw-mode"></span><span class="hw-ammo"></span><span class="hw-cal"></span></span></span>' +
       '<span class="hw-r"><b class="hw-mag num"></b><span class="hw-res num"></span></span>' +
       '<span class="hw-slots"><i></i><i></i></span>' +
-      '<span class="hw-act"></span><i class="hw-prog"><i></i></i>' +
+      '<span class="hw-act"></span><span class="hw-name"></span><span class="hw-jam"><b>弾詰まり</b><span></span></span><i class="hw-prog"><i></i></i>' +
     '</div>' +
     // extraction countdown + centre message
     '<div class="hud-ex" hidden><svg class="hx-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="hx-bg" cx="50" cy="50" r="44"/>' +
       '<circle class="hx-fg" cx="50" cy="50" r="44"/></svg><b class="hx-n num"></b><span class="hx-l"><span>脱出中</span><span class="hx-name"></span></span></div>' +
+    // work on a lock: how far, with what, and what it costs
+    '<div class="hud-lock" hidden><svg class="hx-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="hx-bg" cx="50" cy="50" r="44"/>' +
+      '<circle class="hx-fg" cx="50" cy="50" r="44"/></svg><b class="hk-n num"></b><span class="hk-l"><b></b><span></span></span></div>' +
     '<div class="hud-msg" aria-live="assertive"></div>' +
     '<div class="hud-intro" hidden></div>' +
     '<div class="hud-end" hidden><div class="he-in"><div class="he-t"></div><div class="he-s num"></div><div class="he-n"></div></div></div>' +
@@ -246,11 +291,10 @@ function build() {
     '<div class="hud-map" hidden role="dialog" aria-label="地図">' +
       '<div class="hm-side"><div class="hm-title"></div><div class="hm-en num"></div>' +
         '<div class="hm-meta"><span class="hm-time num"></span><span class="hm-cond"></span></div>' +
-        '<button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
-        '<ul class="hm-list"></ul>' +
+        '<div class="hm-scroll"><button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
+        '<ul class="hm-list"></ul><div class="hm-more"></div>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
-          '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
-        '<div class="hm-hint"></div></div>' +
+          '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div></div></div>' +
       '<div class="hm-body"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
     '</div>';
@@ -259,33 +303,36 @@ function build() {
   const qu = (s) => under.querySelector(s);
   cv = qu('.hud-cv');
   ctx = cv.getContext('2d');
-  E.vTide = qu('.hv-tide'); E.vSup = qu('.hv-sup'); E.vHp = qu('.hv-hp'); E.vHurt = qu('.hv-hurt');
+  E.vTide = qu('.hv-tide'); E.vSup = qu('.hv-sup'); E.vHp = qu('.hv-hp'); E.vHurt = qu('.hv-hurt'); E.vHaz = qu('.hv-haz');
   E.st = q('.hud-st'); E.chips = q('.hs-chips'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
   E.stb = q('.hs-stb'); E.stFill = q('.hs-stb .hs-fill');
-  E.bleed = q('.hs-bleed'); E.bleedN = q('.hs-bleed b');
-  E.heal = q('.hs-heal'); E.healN = q('.hs-heal b');
-  E.load = q('.hs-load'); E.loadN = q('.hs-load b');
-  E.arm = q('.hs-arm'); E.armPips = E.arm.querySelectorAll('.hs-pips i');
-  E.hlm = q('.hs-hlm'); E.hlmPips = E.hlm.querySelectorAll('.hs-pips i');
+  E.wat = q('.hs-wat'); E.watF = q('.hs-wat .hs-fill'); E.ene = q('.hs-ene'); E.eneF = q('.hs-ene .hs-fill');
+  for (const c of CHIPS) { const el = q('.hs-' + c[0]); CHIP[c[0]] = { el, b: el.lastChild, v: -1, len: 0, tone: null, say: c[2] }; }
+  fig = liveFigure(q('.hs-fig'));
   E.top = q('.hud-top'); E.clock = q('.ht-clock'); E.time = q('.ht-time'); E.dps = q('.ht-tide .num');
   E.guide = q('.ht-guide'); E.arr = q('.ht-arr'); E.gName = q('.ht-name'); E.gDist = q('.ht-dist'); E.gLbl = q('.ht-lbl'); E.gDots = q('.ht-dots');
   E.col = q('.hud-col'); E.tip = q('.hud-tip'); E.tipN = q('.tp-n'); E.tipT = q('.tp-t'); E.tipX = q('.tp-x');
   E.toasts = q('.hud-toasts'); E.feed = q('.hud-feed');
   E.flare = q('.hud-flare'); E.flArr = q('.hf-arr'); E.flDist = q('.hud-flare b');
-  E.prompt = q('.hud-prompt'); E.promptT = q('.hp-t'); E.promptK = q('.hp-key');
+  E.prompt = q('.hud-prompt'); E.promptT = q('.hp-t'); E.promptC = q('.hp-c'); E.promptK = q('.hp-key');
   E.wp = q('.hud-wp'); E.wName = q('.hw-name'); E.wMode = q('.hw-mode'); E.wAmmo = q('.hw-ammo');
   E.wMag = q('.hw-mag'); E.wRes = q('.hw-res'); E.wSlots = q('.hw-slots'); E.wAct = q('.hw-act'); E.wProg = q('.hw-prog i');
-  E.ex = q('.hud-ex'); E.exN = q('.hx-n'); E.exFg = q('.hx-fg'); E.exName = q('.hx-name');
+  E.wGun = q('.hw-gun'); E.wHush = q('.hw-hush'); E.wCond = q('.hw-cond'); E.wCondN = q('.hw-cond b'); E.wCal = q('.hw-cal'); E.wJam = q('.hw-jam span');
+  E.lock = q('.hud-lock'); E.lkN = q('.hk-n'); E.lkFg = q('.hud-lock .hx-fg'); E.lkWay = q('.hk-l b'); E.lkSay = q('.hk-l span');
+  E.ex = q('.hud-ex'); E.exN = q('.hx-n'); E.exFg = q('.hud-ex .hx-fg'); E.exName = q('.hx-name');
   E.msg = q('.hud-msg'); E.intro = q('.hud-intro');
   E.end = q('.hud-end'); E.endT = q('.he-t'); E.endS = q('.he-s'); E.endN = q('.he-n');
   E.map = q('.hud-map'); E.mTitle = q('.hm-title'); E.mEn = q('.hm-en'); E.mTime = q('.hm-time'); E.mCond = q('.hm-cond');
   E.mSwitch = q('.hm-switch');
   E.mSignal = q('.hm-signal'); E.mTarget = q('.hm-signal b'); E.mTrack = q('.hm-signal span:last-child');
-  E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
-  E.exFg.style.strokeDasharray = RING_C.toFixed(1) + ' 999';
-  E.exFg.style.strokeDashoffset = RING[0];
+  E.mScroll = q('.hm-scroll'); E.mMore = q('.hm-more'); E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
+  for (const c of [E.exFg, E.lkFg]) { c.style.strokeDasharray = RING_C.toFixed(1) + ' 999'; c.style.strokeDashoffset = RING[0]; }
 
   // ---- interactive bits (pointer events never reach the touch layer below)
+  tap(E.st, () => {
+    if (!cur || cur.state !== 'play' || cur.paused || cur.player.dead || InvUI.isOpen()) return;
+    if (InvUI.showBody) InvUI.showBody(cur); else InvUI.openRaid(cur);
+  });
   tap(E.wp, () => {
     const r = cur;
     if (!r || r.state !== 'play' || r.paused) return;
@@ -304,7 +351,8 @@ function build() {
   };
   tap(E.mSignal, toggleSignal);
   E.mSignal.addEventListener('click', (e) => { if (e.detail === 0) toggleSignal(); });
-  tap(E.map, () => { if (mapOn) closeMap(); });
+  tap(E.map, (ev, on) => { if (mapOn && !on?.closest?.('.hm-scroll')) closeMap(); });   // the list is there to be read and scrolled
+  E.mScroll.addEventListener('scroll', mapFade, { passive: true });
 }
 
 /**
@@ -332,7 +380,8 @@ function tap(el, fn) {
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-const setText = (el, s) => { el.textContent = s; };
+/** Changes the text node in place: cheaper than a new one, and these change up to every frame. */
+const setText = (el, s) => { const t = el.firstChild; if (t && t.nodeType === 3 && !t.nextSibling) t.nodeValue = s; else el.textContent = s; };
 const show = (el, on) => { if (el.hidden === on) el.hidden = !on; };
 
 /* ------------------------------------------------------------------------------------------------
@@ -361,7 +410,7 @@ function syncLayout(force) {
     if (tm) for (const k of keys) { const c = B[k]; if (c && c.r > 0 && k !== skip) out.push(c); }
     return out;
   };
-  const thumbs = circ(THUMBS);
+  const thumbs = circ(portrait ? THUMBS : THUMBS.concat('throw', 'throwNext'));   // upright they stand beside the player, below the column
   // half-width of the widest centred box over rows y0..y1 that stays `pad` px clear of the circles
   const halfFree = (list, y0, y1, pad) => {
     let hw = w / 2 - Math.max(sf.l, sf.r) - 10;
@@ -373,8 +422,20 @@ function syncLayout(force) {
   };
   set('--top', top);
   set('--st-l', stL);
+  // weapon box: as wide as the button of the right thumb beside it allows
+  set('--wp-w', clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236));
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
+  /** What is free between the edges over rows y0..y1, pad px clear of circles: [left, right]. */
+  const gap = (list, y0, y1, pad) => {
+    let l = sf.l + 12, r = w - sf.r - 12;
+    for (const c of list) {
+      if (c.y + c.r + pad <= y0 || c.y - c.r - pad >= y1) continue;
+      if (c.x < w / 2) l = Math.max(l, c.x + c.r + pad); else r = Math.min(r, c.x - c.r - pad);
+    }
+    return [l, r];
+  };
+  const about = circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
   let colTop, colMax, colW, tipW, tipDx = 0, exR, exY, feedBand = false;
   if (!portrait) {
     const right = inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) - 10 : w - sf.r - 120;
@@ -393,19 +454,17 @@ function syncLayout(force) {
     colMax = exY - exR - 10;
     // kill feed: top-right band between the timer strip and the corner buttons when wide enough, else in the column
     const bandL = w / 2 + tcW / 2 + 8;
-    const bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
+    let bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
+    for (const c of about) if (c.x > w / 2 && c.y - c.r - 6 < top + FEED_ROWS) bandR = Math.min(bandR, c.x - c.r - 8);
     feedBand = bandR - bandL >= 160;
     if (feedBand) { set('--fd-t', top); set('--fd-r', w - bandR); set('--fd-w', bandR - bandL); }
-    colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 200, 380);
+    colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 180, 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
     // have five lines and hide the player on a small phone); its band is as high as its lines, and these depend on the width
+    // (the throw button counts only while it is there: the first raid starts without anything to throw)
     tipW = 400;
     for (let k = 0; k < 4; k++) {
-      let l = sf.l + 12, r = w - sf.r - 12;
-      for (const c of thumbs) {
-        if (c.y + c.r + 8 <= colTop || c.y - c.r - 8 >= colTop + tipH(tipW)) continue;
-        if (c.x < w / 2) l = Math.max(l, c.x + c.r + 8); else r = Math.min(r, c.x - c.r - 8);
-      }
+      const [l, r] = gap(about, colTop, colTop + tipH(tipW), 8);
       tipW = clamp(r - l, 200, 400);
       tipDx = clamp(w / 2, l + tipW / 2, Math.max(l + tipW / 2, r - tipW / 2)) - w / 2;
     }
@@ -417,7 +476,7 @@ function syncLayout(force) {
   } else {
     const right = Math.min(inv ? inv.x - inv.r : w, mp ? mp.x - mp.r : w) - 8;
     set('--st-w', Math.max(140, (inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL));
-    const tcTop = top + 60;
+    const tcTop = top + 74;            // under the status block, which spans the width here
     set('--tc-top', tcTop);
     set('--tc-w', Math.min(300, 2 * (right - w / 2)));
     colTop = tcTop + 82;
@@ -444,6 +503,23 @@ function syncLayout(force) {
   set('--tip-dx', tipDx);
   LZ.tipDx = tipDx;
   set('--ex-y', exY);
+  // the countdown and its words: in the middle, or as far aside as the buttons ask for
+  const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
+  const exX = Math.min(w / 2, exRt - RING_WORDS);
+  set('--ex-x', Math.max(exL + exR, exX));
+  set('--lk-x', Math.max(exL + 30, exX));
+  set('--msg-x', clamp(w / 2, exL + 58, Math.max(exL + 58, exRt - 58)));
+  // upright the column stands beside the thumb buttons where there is no room above them: the widest place with room for two messages
+  LZ.place = !portrait ? null : (t) => {
+    let best = null;
+    for (const room of [96, 52]) for (const c of best ? [] : about) {
+      const y1 = c.y - c.r - 8;
+      if (y1 - t < room) continue;
+      const [l, r] = gap(about, t, y1, 8), wd = Math.min(380, r - l);
+      if (!best || wd > best.w || (wd === best.w && y1 > best.max)) best = { w: wd, dx: clamp(w / 2, l + wd / 2, r - wd / 2) - w / 2, max: y1 };
+    }
+    return best || { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
+  };
   set('--ex-r', exR);
   root.classList.toggle('ex-sm', exR < 46);
   LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop; LZ.tipW = tipW;
@@ -457,6 +533,7 @@ function syncLayout(force) {
   // above the weapon card (desktop, CSS). prY0 = its top edge; hidden while the column reaches down to it.
   const bi = B.interact;
   LZ.prY0 = 1e9; LZ.prW = w; LZ.prMax = w * 0.46;
+  root.style.removeProperty('--pr-max');
   if (!tm) { LZ.prY0 = h - sf.b - 76 - 34; LZ.prX = w / 2; LZ.prSide = 0; }
   else if (bi) {
     if (!portrait) {
@@ -466,13 +543,13 @@ function syncLayout(force) {
       root.classList.toggle('pr-l', leftSide);
       LZ.prY0 = bi.y - 15; LZ.prX = leftSide ? bi.x - bi.r - 10 : bi.x + bi.r + 10; LZ.prSide = leftSide ? -1 : 1;
     } else {
-      const hb = B.heal || bi;
-      const topY = Math.min(hb.y - hb.r, bi.y - bi.r);
-      set('--pr-y', topY - 21);
-      const rightSide = bi.x > w / 2;
-      set('--pr-x', rightSide ? sf.r + 12 : sf.l + 12);
+      // beside the button on the inner side, above the pair for the legs
+      const rightSide = bi.x > w / 2, y = Math.min(bi.y, B.sprint.y - B.sprint.r - 8 - 21), [l, r] = gap(circ(THUMBS), y - 21, y + 21, 8);
+      set('--pr-y', y);
+      set('--pr-x', rightSide ? w - r : l);
+      set('--pr-max', r - l);
       root.classList.toggle('pr-l', rightSide);
-      LZ.prY0 = topY - 36; LZ.prX = rightSide ? w - sf.r - 12 : sf.l + 12; LZ.prSide = rightSide ? -1 : 1;
+      LZ.prY0 = y - 21; LZ.prX = rightSide ? r : l; LZ.prSide = rightSide ? -1 : 1; LZ.prMax = r - l;
     }
   }
   chipsNew = true;
@@ -496,7 +573,12 @@ function tipH(w) {
 
 /** Column top (+ the portrait shift while the countdown / centre message holds the head), then refit. */
 function applyColTop() {
-  const t = LZ.colTop + (portrait && (exOn || msgOn) ? LZ.colShift : 0);
+  const t = LZ.colTop + (portrait && (exOn || msgOn || lkOn) ? LZ.colShift : 0);
+  const at = LZ.place && t !== LZ.colTopCur ? LZ.place(t) : null;
+  if (at) {
+    LZ.colMax = at.max; LZ.colDx = at.dx;
+    root.style.setProperty('--col-w', Math.round(at.w) + 'px'); root.style.setProperty('--col-dx', Math.round(at.dx) + 'px');
+  } else if (!LZ.place && LZ.colDx) { LZ.colDx = 0; root.style.setProperty('--col-dx', '0px'); }
   if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
   fitColumn();
 }
@@ -528,13 +610,15 @@ function fitColumn() {
     if (!el || el.hidden || !el.firstChild) continue;
     const bh = el.offsetHeight;
     if (!bh) continue;
-    const hw = el.offsetWidth / 2, dx = el === E.tip ? LZ.tipDx : 0;
+    const hw = el.offsetWidth / 2, dx = LZ.colDx + (el === E.tip ? LZ.tipDx : 0);
     colB[colN] = el.offsetTop + bh; colL[colN] = dx - hw; colR[colN] = dx + hw; colN++;
   }
 }
 
 /** Estimated width (with the key cap on desktop) and left edge of the interact prompt. */
-const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + txt.length * 13);
+const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + (costAt(txt) > 0 ? Math.max(costAt(txt), (txt.length - costAt(txt)) * 0.93) : txt.length) * 13);
+/** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
+const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
 const promptX = (pw) => (LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2);
 
 /** Would the interact prompt touch a visible block of the column? */
@@ -593,6 +677,15 @@ function onResize(entries) {
   if (mapOn) mapCompose = true;
 }
 
+/** What a treatment did, in one line. */
+const DID = { heavy: '大出血を止めた', light: '止血した', surgery: '手術した。部位が戻った', frac: '骨折を固定した' };
+function told(use, did) {
+  const parts = did.map((k) => DID[k]).filter(Boolean);
+  if (use.b && use.b.length) { const l = fxList(use.b.filter((f) => f.v > 0)); if (l) parts.push('効き目：' + l); }
+  else if (did.includes('pain')) parts.push('痛みが引いた');
+  if (parts.length) HUD.toast(parts.join('。'), 'good');
+}
+
 /* ------------------------------------------------------------------------------------------------
  * Events (positions for hit markers, extraction cancel, map invalidation)
  * ---------------------------------------------------------------------------------------------- */
@@ -600,6 +693,25 @@ function bindEvents() {
   // registered before present.js (HUD.init runs first), so these record the world point that the
   // following HUD.hitMarker() call (from present.js, same dispatch) belongs to.
   on('hit', (e) => { if (e) { evX = e.x; evY = e.y; evPend = true; } });
+  on('hit', (e) => { if (cur && e && e.target === cur.player) { if (e.part) fig.hit(e.part); slowT = 0; } });
+  const mine = (e) => !!(cur && e && e.a === cur.player);
+  on('bleed', (e) => { if (mine(e)) slowT = 0; });
+  on('toss', (e) => { if (mine(e)) slowT = 0; });
+  on('reload', (e) => { if (mine(e)) slowT = 0; });
+  on('swap', (e) => { if (mine(e)) slowT = 0; });
+  on('unlock', () => { slowT = 0; });
+  on('heal', (e) => {
+    if (!mine(e)) return;
+    slowT = 0;
+    if (e.phase === 'done' && e.it) told(def(e.it).use || {}, e.did || []);
+  });
+  on('radio', (e) => {
+    if (!cur || !e || !e.a) return;
+    if (e.phase === 'done') { if (rdA === e.a) rdDone = 0.001; return; }
+    const p = cur.player;
+    if (Math.hypot(e.a.x - p.x, e.a.y - p.y) < CALL_HEAR) { rdA = e.a; rdT = 0; rdDone = 0; }
+  });
+  on('rare', (e) => { rareId = e && e.id; });
   on('death', (e) => { if (e && e.a) { evX = e.a.x; evY = e.a.y; evPend = true; } });
   on('extract_cancel', () => { if (cur && cur.state === 'play') centerMsg('脱出を中断', 'warn', 1.4); });
   on('tide', (e) => { if (e && e.phase === 'start') hurt = Math.max(hurt, 0.5); });
@@ -614,7 +726,7 @@ function bindEvents() {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Low-rate counts (allocation free walk over the carried grids: rig, pockets, backpack, pouch)
+ * Low-rate look into the bags: what would be used, thrown, loaded (a few times a second, and after an event that changes it)
  * ---------------------------------------------------------------------------------------------- */
 function walk(g) {
   const items = g.items;
@@ -624,26 +736,72 @@ function walk(g) {
     const d = def(it);
     if (d.type === 'med') nMeds++;
     else if (d.type === 'ammo' && d.caliber === cntCal) nAmmo += it.n || 1;
+    if (pick && pick.it && it.id === pick.it.id) pickUses += d.uses > 1 ? it.q ?? d.uses : it.n || 1;
     if (it.g) walk(it.g);
   }
 }
+/** Picture of an item for a button or a box; the icons keep the URL, so asking again costs nothing. */
+const picture = (it, px) => (it ? iconURL(def(it), px, 2) || null : null);
+
 function recount(p) {
-  nMeds = 0; nAmmo = 0;
+  nMeds = 0; nAmmo = 0; pickUses = 0;
   const w = p.activeWeapon ? p.activeWeapon() : null;
   cntCal = w ? def(w).caliber : null;
+  if (w && w === wW) wG = gunDef(w);
+  pick = p.body && !p.dead ? healPick(p) : null;
   const inv = p.inv;
   if (!inv) return;
   if (inv.rig && inv.rig.g) walk(inv.rig.g);
   if (inv.pockets) walk(inv.pockets);
   if (inv.backpack && inv.backpack.g) walk(inv.backpack.g);
   if (inv.pouch) walk(inv.pouch);
+  pickImg = pick ? picture(pick.it, 44) : null;
+  // what would be thrown, and what the chip beside it would bring
+  thr = throwPick(p); thrId = p.throwId;
+  thrImg = null; thrNext = null; thrNextImg = null;
+  if (thr) {
+    const all = carriedThrows(p);
+    thrImg = picture(thr.it, 44);
+    if (all.length > 1) { thrNext = all[(all.findIndex((e) => e.id === thr.id) + 1) % all.length]; thrNextImg = picture(thrNext.it, 44); }
+  }
+  const o = p.weapons ? p.weapons[p.wi === 1 ? 0 : 1] : null;
+  B_SWAP.img = o ? picture(o, 26) : null;
+  B_SWAP.tone = !o ? 'calm' : !(o.ld && o.ld.n) ? 'warn' : '';
+  lookAtTarget();
+}
+
+/** A locked container in reach: with what it would be opened (raid/lock.js). */
+function lookAtTarget() {
+  const t = cur ? cur.interactTarget : null;
+  iObj = t ? t.obj : null;
+  iWay = t && t.type === 'container' && isLocked(t.obj) ? lockWay(cur, t.obj) : null;
+  iImg = iWay && iWay.it ? picture(iWay.it, 44) : null;
 }
 
 /* ------------------------------------------------------------------------------------------------
  * Status (top-left)
  * ---------------------------------------------------------------------------------------------- */
+/** Limits of the colours. The runner dies of head or chest alone, so the worse of these two counts as much as the whole. */
+const LOW = 0.4, CRIT = 0.2, THIRST = 35, PARCHED = 15, GEAR_LOW = 0.3;
+
+function chip(k, v) {
+  const c = CHIP[k];
+  if (v === c.v) return;
+  if ((v < 0) !== (c.v < 0)) { show(c.el, v >= 0); chipsNew = true; }
+  if (v >= 0) { const t = c.say(v); c.b.textContent = t; if (t.length !== c.len) { c.len = t.length; chipsNew = true; } }   // a running clock does not measure the row anew
+  c.v = v;
+}
+
+/** Share of the durability that is left, -1 = nothing worn. */
+function gearLeft(it) {
+  if (!it) return -1;
+  const top = def(it).dur;
+  return top > 0 ? clamp((it.d ?? top) / top, 0, 1) : 1;
+}
+
 function updateStatus(p, dt) {
-  const max = p.maxHp || 100;
+  const b = p.body;
+  const max = p.maxHp || 300;
   const hp = p.hp > 0 ? p.hp : 0;
   const hpI = Math.ceil(hp);
   if (hpI !== dHp) { dHp = hpI; setText(E.hp, num(hpI)); }
@@ -655,74 +813,81 @@ function updateStatus(p, dt) {
   else { trailHold += dt; if (trailHold > 0.45) trail = Math.max(frac, trail - dt * 0.55); }
   const tq = Math.round(trail * 200);
   if (tq !== dTrQ) { dTrQ = tq; E.hpTrail.style.transform = SX[tq]; }
-  const low = frac < 0.35;
+  const head = b ? b.hp.head / b.max.head : 1, chest = b ? b.hp.chest / b.max.chest : 1;
+  vitality = Math.min(frac, head, chest);
+  const low = vitality < LOW;
   if (low !== dLow) { dLow = low; E.st.classList.toggle('low', low); }
-  const crit = frac < 0.18 && !p.dead;
+  const crit = vitality < CRIT && !p.dead;
   if (crit !== dCrit) { dCrit = crit; E.st.classList.toggle('crit', crit); }
 
-  const smax = (PLAYER.stamina && PLAYER.stamina.max) || 100;
-  const sq = Math.round(clamp(p.stamina / smax, 0, 1) * 200);
+  const sq = Math.round(clamp(p.stamina / PLAYER.stamina.max, 0, 1) * 200);
   if (sq !== dStQ) { dStQ = sq; E.stFill.style.transform = SX[sq]; }
   const full = sq >= 200;
   if (full !== dStFull) { dStFull = full; E.stb.classList.toggle('full', full); }
   const tired = sq < 30;
   if (tired !== dTired) { dTired = tired; E.stb.classList.toggle('tired', tired); }
+  const fit = p.fit, noRun = !!(p.heavy || (fit && fit.noSprint));
+  if (noRun !== dNoRun) { dNoRun = noRun; E.stb.classList.toggle('norun', noRun); }
 
-  const bl = p.bleed | 0;
-  if (bl !== dBleed) {
-    dBleed = bl; chipsNew = true;
-    show(E.bleed, bl > 0);
-    if (bl > 0) setText(E.bleedN, '×' + bl);
+  const arm = gearLeft(p.armor), hlm = gearLeft(p.helmet);
+  if (b) {
+    fig.update(b, arm, hlm);
+    const wq = Math.round(clamp(b.water, 0, 100) * 2), eq = Math.round(clamp(b.energy, 0, 100) * 2);
+    if (wq !== dWat) { dWat = wq; E.watF.style.transform = SX[wq]; }
+    if (eq !== dEne) { dEne = eq; E.eneF.style.transform = SX[eq]; }
+    const wc = b.water < PARCHED ? 2 : b.water < THIRST ? 1 : 0, ec = b.energy < PARCHED ? 2 : b.energy < THIRST ? 1 : 0;
+    if (wc !== dWatC) { if (wc > dWatC && dWatC >= 0) HUD.toast(wc > 1 ? '喉がからからだ。何か飲め' : '喉が渇いてきた', 'warn'); dWatC = wc; E.wat.classList.toggle('low', wc === 1); E.wat.classList.toggle('out', wc === 2); }
+    if (ec !== dEneC) { if (ec > dEneC && dEneC >= 0) HUD.toast(ec > 1 ? '空腹で力が出ない。何か食べろ' : '腹が減ってきた', 'warn'); dEneC = ec; E.ene.classList.toggle('low', ec === 1); E.ene.classList.toggle('out', ec === 2); }
+    let heavy = 0, light = 0, bones = 0, gone = 0;
+    for (let i = 0; i < PARTS.length; i++) {
+      const k = PARTS[i];
+      if (b.heavy[k]) heavy++;
+      if (b.light[k]) light++;
+      if (b.frac[k]) bones++;
+      if (b.hp[k] <= 0.01) gone++;
+    }
+    let up = 0, dn = 0, bad = 0;
+    for (let i = 0; i < b.fx.length; i++) { const f = b.fx[i]; if (f.wait > 0) continue; if (f.v > 0) up = Math.max(up, f.s); else { dn = Math.max(dn, f.s); bad++; } }
+    if (bad > badFx) tellFx(b);
+    badFx = bad;
+    chip('vital', !p.dead && Math.min(head, chest) < LOW ? (head <= chest ? 0 : 1) : -1);
+    chip('heavy', heavy || -1); chip('light', light || -1); chip('gone', gone || -1); chip('frac', bones || -1);
+    chip('pain', fit && fit.pain > 0.3 ? 0 : -1);
+    chip('pk', clock(b.pk)); chip('fxup', clock(up)); chip('fxdn', clock(dn));
   }
-  const hi = p.heal ? p.heal.it : null;
-  if (hi !== dHeal) {
-    dHeal = hi; chipsNew = true;
-    show(E.heal, !!hi);
-    if (hi) setText(E.healN, def(hi).short || def(hi).name || '治療');
-  }
-  const kg = p.weight || 0;
-  const W = PLAYER.weight || { soft: 25, hard: 40 };
-  const kq = kg > W.soft ? Math.round(kg * 10) : 0;
-  if (kq !== dKg) {
-    if ((kq > 0) !== (dKg > 0) || (kq < 1000) !== (dKg < 1000)) chipsNew = true;
-    dKg = kq;
-    show(E.load, kq > 0);
-    if (kq > 0) setText(E.loadN, (kq / 10).toFixed(1) + 'kg');
-    const c = kg > W.hard ? 'hard' : 'soft';
-    if (c !== dKgCls) { dKgCls = c; E.load.classList.toggle('hard', c === 'hard'); }
-  }
-  const load = kg > W.hard ? 2 : kg > W.soft ? 1 : 0;
-  if (load > kgTold && G.raid && G.raid.t > 3) {
+  chip('arm', arm >= 0 && arm < GEAR_LOW ? Math.round(arm * 100) : -1);
+  chip('hlm', hlm >= 0 && hlm < GEAR_LOW ? Math.round(hlm * 100) : -1);
+
+  // weight: always told, calm as long as it does not matter
+  const kg = p.weight || 0, over = kg - PLAYER.weight.soft - ((fit && fit.carry) || 0), load = p.heavy ? 2 : over > 0 ? 1 : 0;
+  const c = CHIP.load, was = c.v;
+  chip('load', Math.round(kg * 10));
+  if (was !== c.v || c.tone !== load) { c.tone = load; c.el.className = 'hs-chip hs-load' + (load > 1 ? ' hard' : load ? ' soft' : ' calm'); chipsNew = true; }
+  if (load > kgTold && cur && cur.t > 3) {
     kgTold = load;
-    HUD.toast('荷物が ' + (load > 1 ? W.hard : W.soft) + ' kg を超えた。足が' + (load > 1 ? 'さらに' : '') + '鈍る', 'warn');
+    HUD.toast(load > 1 ? '荷物が重すぎて走れない' : '荷物が ' + Math.round(kg - over) + ' kg を超えた。足が鈍る', 'warn');
   }
-  dArm = pips(p.armor, E.arm, E.armPips, dArm);
-  dHlm = pips(p.helmet, E.hlm, E.hlmPips, dHlm);
   if (chipsNew) fitChips();
 }
+/** Seconds as a chip shows them: whole ones in the last minute, then whole minutes. */
+const clock = (s) => (s <= 0 ? -1 : s < 60 ? Math.ceil(s) : Math.ceil(s / 60) * 60);
 
-/** One row of state chips, made smaller until they fit: a second row would lie on the thumb buttons (portrait: on the clock). */
-const CHIP_STEPS = ['', ' c1', ' c2', ' c2 c3', ' c2 c3 c4'];
+/** 「狙い・足の速さ」 */
+const fxList = (list) => [...new Set(list.map((f) => FX_NAMES[f.id] || ''))].filter(Boolean).join('・');
+function tellFx(b) {
+  const list = fxList(b.fx.filter((f) => f.wait <= 0 && f.v < 0));
+  if (list) HUD.toast('薬の反動：' + list + 'が落ちる', 'warn');
+}
+
+/** One row of state chips, made smaller until they fit, the least urgent left out if need be: a second row would lie on the thumb buttons. */
+const CHIP_STEPS = ['', ' c1', ' c2', ' c2 c3'];
 function fitChips() {
   if (!E.chips.clientWidth) return;   // hidden: later
   chipsNew = false;
+  const kids = E.chips.children;
+  for (let i = 0; i < kids.length; i++) kids[i].classList.remove('cut');
   for (const step of CHIP_STEPS) { E.chips.className = 'hs-chips' + step; if (E.chips.scrollWidth <= E.chips.clientWidth) return; }
-}
-
-/** Durability pips (5) for an armour/helmet instance; returns the new cached count (-1 = none). */
-function pips(it, chip, list, last) {
-  let n = -1;
-  if (it) {
-    const d = def(it);
-    const f = d.dur ? clamp((it.d ?? d.dur) / d.dur, 0, 1) : 1;
-    n = f <= 0 ? 0 : Math.max(1, Math.ceil(f * 5));
-  }
-  if (n === last) return last;
-  if ((n >= 0) !== (last >= 0)) chipsNew = true;
-  show(chip, n >= 0);
-  for (let i = 0; i < list.length; i++) list[i].classList.toggle('on', i < n);
-  chip.classList.toggle('broken', n === 0);
-  return n;
+  for (let i = kids.length - 1; i > 0; i--) { if (kids[i].hidden) continue; kids[i].classList.add('cut'); if (E.chips.scrollWidth <= E.chips.clientWidth) return; }
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -812,8 +977,10 @@ function updateSignalGuide(raid, p) {
 
 function updateGuide(raid, p) {
   if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
-  if (gStatus === 'signal') { gDist = -1; gInside = null; gLabel = null; }
-  if (!exInfo || !exInfo.length) { E.guide.classList.add('none'); return; }
+  if (gStatus === 'signal') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
+  const none = !exInfo || !exInfo.length;
+  if (none !== gNone) { gNone = none; E.guide.classList.toggle('none', none); }
+  if (none) return;
   const n = exInfo.length;
   if (gManual && (gSel < 0 || gSel >= n)) { gManual = false; gSel = -1; }
   const idx = gManual ? gSel : autoIndex(exInfo);
@@ -844,30 +1011,48 @@ function updateGuide(raid, p) {
     for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === idx);
     E.guide.classList.toggle('manual', gManual);
   }
-  E.guide.classList.remove('none');
 }
 
 /* ------------------------------------------------------------------------------------------------
  * Weapon card (bottom-centre) + touch buttons
  * ---------------------------------------------------------------------------------------------- */
-function updateWeapon(p) {
+/** Kind of a round without its calibre, which stands beside it: 「9FMJ」 → 「FMJ」. */
+const roundKind = (d) => (d.cell || (d.short || '').replace(/^[\d.]+/, '') || d.short || '');
+const MODES = ['単発', '点射', '連射'];
+const WORN_AT = 60, BAD_AT = 35;          // condition in % from which a gun shows it: stoppages become likely
+
+function updateWeapon(p, dt) {
   const w = p.activeWeapon ? p.activeWeapon() : null;
   if (w !== wW) {
-    wW = w;
-    const d = w ? def(w) : null;
-    setText(E.wName, d ? d.name : '武器なし');
-    setText(E.wMode, d ? (d.auto ? '連射' : '単発') : '');
-    E.wp.classList.toggle('none', !d);
-    wMagMax = d ? d.mag || 0 : 0;
-    wMag = -1; wRes = -2; wAmmoId = undefined;
+    const first = wW === undefined;
+    wW = w; wG = w ? gunDef(w) : null; wId = null; wCond = -2;
+    setText(E.wName, w ? def(w).name : '');
+    nameT = w && !first ? 2.2 : 0;
+    E.wp.classList.toggle('named', nameT > 0);
+    E.wp.classList.toggle('none', !w);
+    if (!w) { E.wGun.style.backgroundImage = ''; setText(E.wMode, '武器なし'); setText(E.wCal, ''); show(E.wHush, false); show(E.wCond, false); E.wp.setAttribute('aria-label', '武器なし'); }
+    wMag = -1; wRes = -2; wAmmoId = undefined; wMagMax = 0;
+  }
+  const g = wG;         // with the fitted parts: magazine, silencer (looked up in recount: parts change slowly)
+  if (g && g !== wId) {
+    wId = g; wMagMax = g.mag || 0; wMag = -1;
+    E.wGun.style.backgroundImage = 'url("' + (picture(w, 26) || '') + '")';
+    E.wGun.style.backgroundSize = (g.w > 2 ? 92 : g.w > 1 && g.h > 1 ? 60 : 46) + 'px auto';   // the picture fills its cells, a long gun is wide in them
+    setText(E.wMode, MODES[g.auto ? 2 : g.burst > 1 ? 1 : 0]);
+    show(E.wHush, !!g.sup);
+    setText(E.wCal, CALIBER_NAMES[g.caliber] || '');
+    E.wp.setAttribute('aria-label', g.name + '。タップで持ち替え');
+  }
+  if (nameT > 0 && (nameT -= dt) <= 0) E.wp.classList.remove('named');
+  const cond = w ? Math.ceil(clamp((w.d ?? WEAR_MAX) / WEAR_MAX, 0, 1) * 100) : 100, worn = cond <= WORN_AT ? cond : -1;
+  if (w && worn !== wCond) {
+    wCond = worn;
+    show(E.wCond, worn >= 0);
+    if (worn >= 0) { setText(E.wCondN, worn + '%'); E.wCond.classList.toggle('bad', worn <= BAD_AT); }
   }
   const ld = w && w.ld ? w.ld : null;
-  const aId = ld ? ld.a : null;
-  if (aId !== wAmmoId) {
-    wAmmoId = aId;
-    const d = w ? def(w) : null;
-    setText(E.wAmmo, aId ? (def(aId).short || '') : d ? (CAL_JP[d.caliber] || d.caliber || '') : '');
-  }
+  const aId = ld && ld.n > 0 ? ld.a : null;
+  if (aId !== wAmmoId) { wAmmoId = aId; setText(E.wAmmo, aId ? roundKind(def(aId)) : ''); }
   const mag = w ? (ld ? ld.n : 0) : -1;
   if (mag !== wMag) {
     wMag = mag;
@@ -877,14 +1062,18 @@ function updateWeapon(p) {
     E.wp.classList.toggle('empty', mag === 0);
   }
   const res = !w ? -1 : p.infiniteAmmo ? -3 : nAmmo;
-  if (res !== wRes) { wRes = res; setText(E.wRes, res === -1 ? '' : res === -3 ? '/ ∞' : '/ ' + num(res)); }
-  const act = p.reload ? 1 : p.heal ? 2 : p.swap ? 3 : 0;
+  if (res !== wRes) { wRes = res; setText(E.wRes, res === -1 ? '' : res === -3 ? '/ ∞' : '/ ' + num(res)); E.wp.classList.toggle('dry', res === 0); }
+  // a stoppage outshouts everything else on the card, until the hands are at it
+  const clear = !!(p.reload && p.reload.clear), jam = !!w && !clear && p.jammed();
+  const act = jam ? 5 : clear ? 4 : p.reload ? 1 : p.heal ? 2 : p.swap ? 3 : 0;
   if (act !== wAct) {
     wAct = act;
-    setText(E.wAct, act === 1 ? '装填中' : act === 2 ? '治療中' : act === 3 ? '持ち替え中' : '');
-    E.wp.classList.toggle('busy', act > 0);
+    setText(E.wAct, act === 1 ? '装填中' : act === 2 ? (def(p.heal.it).type === 'food' ? '飲食中' : '治療中') : act === 3 ? '持ち替え中' : act === 4 ? '弾詰まりを直している' : '');
+    E.wp.classList.toggle('busy', act > 0 && act < 5);
+    E.wp.classList.toggle('jam', act === 5);
+    if (act === 5) setText(E.wJam, touchCls ? '「直す」を押せ' : 'R で直す');
   }
-  const o = act === 1 ? p.reload : act === 2 ? p.heal : act === 3 ? p.swap : null;
+  const o = act === 1 || act === 4 ? p.reload : act === 2 ? p.heal : act === 3 ? p.swap : null;
   const pr = o && o.total > 0 ? Math.round(clamp(o.t / o.total, 0, 1) * 200) : 0;
   if (pr !== wProg) { wProg = pr; E.wProg.style.transform = SX[pr]; }
   const ws = p.weapons || [];
@@ -897,32 +1086,82 @@ function updateWeapon(p) {
   }
 }
 
+const share = (o) => (o && o.total > 0 ? o.t / o.total : 0);
+const LOCK_VERB = { key: '開錠', pick: '外す', force: 'こじ開け' };
+
 function updateButtons(raid, p) {
   const playing = raid.state === 'play' && !p.dead;
-  const t = playing ? raid.interactTarget : null;
-  B_INT.visible = !!t;
+  const t = playing ? raid.interactTarget : null, work = playing ? raid.unlocking : null;
+  if ((t ? t.obj : null) !== iObj) lookAtTarget();
+  B_INT.visible = !!t || !!work;
   let label = null;
-  if (t) label = t.label.endsWith('（空）') ? '空' : VERB[t.type] || t.label;
+  if (work) label = '中止';
+  else if (iWay) label = LOCK_VERB[iWay.way];
+  else if (t) label = t.label.endsWith('（空）') ? '空' : VERB[t.type] || t.label;
   B_INT.label = label;
-  try { Input.setButton('interact', B_INT); } catch (e) { /* input not ready */ }
+  B_INT.img = iWay ? iImg : null;
+  B_INT.tone = iWay && iWay.way === 'force' ? 'warn' : '';
+  B_INT.progress = work ? work.t / work.need : 0;
   // full contextual label beside the button (or above the weapon card without touch controls)
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
-  const txt = t ? t.label : null;
-  if (txt !== promptTxt) { promptTxt = txt; if (txt) setText(E.promptT, txt); }
+  const txt = t && !work ? t.label : null;
+  if (txt !== promptTxt) { promptTxt = txt; if (txt) { const i = costAt(txt); setText(E.promptT, i ? txt.slice(0, i) : txt); setText(E.promptC, i ? txt.slice(i + 1, -1) : ''); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); } }
   const pOn = !!txt && !promptBlocked(txt);
   if (pOn !== promptOn) { promptOn = pOn; show(E.prompt, pOn); }
 
-  B_HEAL.badge = nMeds > 0 ? nMeds : null;
-  B_HEAL.enabled = nMeds > 0 || !!p.heal;
-  B_HEAL.progress = p.heal && p.heal.total > 0 ? p.heal.t / p.heal.total : 0;
-  B_RELOAD.progress = p.reload && p.reload.total > 0 ? p.reload.t / p.reload.total : 0;
-  B_RELOAD.highlight = playing && wMag === 0 && !p.reload && (p.infiniteAmmo || nAmmo > 0);
-  B_SWAP.progress = p.swap && p.swap.total > 0 ? p.swap.t / p.swap.total : 0;
+  // treatment: what would be used, how many are left, why, and how urgent it is
+  if (p.heal) { B_HEAL.img = pickImg; B_HEAL.label = '中止'; B_HEAL.tone = 'mild'; B_HEAL.badge = null; }
+  else if (!pick) { B_HEAL.img = null; B_HEAL.label = null; B_HEAL.tone = 'calm'; B_HEAL.badge = nMeds > 0 ? nMeds : null; }
+  else {
+    B_HEAL.img = pickImg; B_HEAL.label = pick.need.label;
+    B_HEAL.tone = !pick.it ? 'none' : pick.need.w >= 60 && pick.need.id !== 'light' ? 'bad' : pick.need.w >= 40 ? 'warn' : 'mild';
+    B_HEAL.badge = pick.it ? pickUses : null;
+  }
+  B_HEAL.progress = share(p.heal);
+  const jam = wAct === 5, spare = p.infiniteAmmo || nAmmo > 0;
+  B_RELOAD.progress = share(p.reload);
+  B_RELOAD.highlight = playing && (jam || (wMag === 0 && !p.reload && spare));
+  B_RELOAD.label = jam || wAct === 4 ? '直す' : wMag === 0 && !spare ? '弾切れ' : null;
+  B_RELOAD.tone = jam ? 'bad' : wW && wMag === 0 && !spare ? 'none' : '';
+  B_SWAP.progress = share(p.swap);
+  B_THROW.visible = playing && !!thr;
+  if (thr) { B_THROW.badge = thr.n; B_THROW.img = thrImg; }
+  B_THROW.progress = share(p.toss);
+  B_NEXT.visible = playing && !!thrNext;
+  if (thrNext) B_NEXT.img = thrNextImg;
+  B_SPRINT.tone = dNoRun ? 'none' : ''; B_SPRINT.label = dNoRun ? (p.heavy ? '重い' : '脚') : null;
   try {
+    Input.setButton('interact', B_INT);
     Input.setButton('heal', B_HEAL);
     Input.setButton('reload', B_RELOAD);
     Input.setButton('swap', B_SWAP);
+    Input.setButton('throw', B_THROW);
+    Input.setButton('throwNext', B_NEXT);
+    Input.setButton('sprint', B_SPRINT);
+    if ((tips || portrait) && B_THROW.visible !== thrShown) LY.w = -1;   // the tip card makes room
+    thrShown = B_THROW.visible;
   } catch (e) { /* input not ready */ }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Work on a lock: ring, seconds, and with what (raid.unlocking)
+ * ---------------------------------------------------------------------------------------------- */
+const LOCK_SAY = { key: ['鍵で開けている', ''], pick: ['工具で錠を外している', '物音がする'], force: ['こじ開けている', '大きな音。敵が寄る'] };
+function updateLock(raid) {
+  const u = raid.state === 'play' && !exOn ? raid.unlocking : null;
+  if (!u !== !lkOn) { lkOn = !!u; show(E.lock, lkOn); root.classList.toggle('lk-on', lkOn); lkProg = lkSec = -1; applyColTop(); }
+  if (!u) return;
+  if (u.way !== lkWay) {
+    lkWay = u.way;
+    const s = LOCK_SAY[u.way] || LOCK_SAY.pick;
+    setText(E.lkWay, s[0]); setText(E.lkSay, s[1]);
+    E.lock.className = 'hud-lock ' + u.way;
+  }
+  // the ring shows the whole lock: work done on an earlier try is in it already
+  const pr = Math.round(clamp(u.way === 'key' ? u.t / u.need : u.from + (1 - u.from) * u.t / u.need, 0, 1) * 100);
+  if (pr !== lkProg) { lkProg = pr; E.lkFg.style.strokeDashoffset = RING[pr]; }
+  const s = Math.max(1, Math.ceil(u.need - u.t));
+  if (s !== lkSec) { lkSec = s; setText(E.lkN, num(s)); }
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -986,8 +1225,7 @@ function updateCenter(raid, dt) {
 }
 
 function updateTints(raid, p, dt) {
-  const frac = p.maxHp ? clamp(p.hp / p.maxHp, 0, 1) : 1;
-  const vig = p.dead ? 1 : clamp((0.55 - frac) / 0.45, 0, 1);
+  const vig = p.dead ? 1 : clamp((0.55 - vitality) / 0.45, 0, 1);
   const v = Math.round(vig * 50);
   if (v !== dVig) { dVig = v; E.vHp.style.opacity = OPA[v]; E.vHp.classList.toggle('beat', vig > 0.55); }
   hurt = Math.max(0, hurt - dt * 2.4);
@@ -996,6 +1234,8 @@ function updateTints(raid, p, dt) {
   const sup = clamp(((raid.suppress || 0) - 0.25) / 0.75, 0, 1);
   const sq = Math.round(sup * 50);
   if (sq !== dSup) { dSup = sq; E.vSup.style.opacity = OPA[sq]; }
+  const hz = Math.round((hzKind ? 1 : 0) * 50);
+  if (hz !== dHaz) { dHaz = hz; if (hzKind) E.vHaz.className = 'hud-vig hv-haz ' + HAZ[hzKind].cls; E.vHaz.style.opacity = OPA[hz]; }
   let tv = 0;
   if (raid.tide) tv = clamp(0.45 + (raid.tide.t || 0) / 80, 0, 1);
   else if (raid.timeLeft < 30) tv = (30 - raid.timeLeft) / 30 * 0.3;
@@ -1007,6 +1247,7 @@ function updateTints(raid, p, dt) {
  * Toasts / feed / intro / tips
  * ---------------------------------------------------------------------------------------------- */
 function addLine(list, box, max, text, kind, life, icon) {
+  if (kind === 'rare') { addRare(text, life); return; }
   const last = list.length ? list[list.length - 1] : null;
   if (last && last.msg === text && last.t < life * 0.6) {
     last.t = 0; last.n++;
@@ -1023,6 +1264,20 @@ function addLine(list, box, max, text, kind, life, icon) {
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
   if (box === E.toasts || feedInCol) fitColumn();
+}
+
+/** A 幻 find: a card of its own in the column under the clock, where nothing of the fight is covered; its picture, its name. */
+function addRare(text, life) {
+  const d = rareId ? def(rareId) : null, el = document.createElement('div');
+  rareId = null;
+  el.className = 'ln rare';
+  el.innerHTML = '<i class="rr-pic"></i><span class="rr-t"><b>幻の品</b><span class="ln-t"></span></span><i class="rr-sheen"></i>';
+  if (d) el.firstChild.style.backgroundImage = 'url("' + (iconURL(d, 44, 2) || '') + '")';
+  el.querySelector('.ln-t').innerHTML = textHTML(d ? d.name : text);
+  E.toasts.prepend(el);
+  toasts.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq + 1e6 });   // the last to give way when the column is full
+  if (toasts.length > TOAST_MAX) { const o = toasts.shift(); o.el.remove(); }
+  fitColumn();
 }
 
 function tickLines(list, dt) {
@@ -1057,7 +1312,7 @@ function showIntro(raid) {
     '<div class="hi-head"><span class="hi-map">' + esc(m.name || '') + '</span><span class="hi-en num">' + esc(md.hint || md.nameEn || '') + '</span></div>' +
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
-    '<span>視界 <b class="num">' + Math.round((raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
+    '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
     '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul>' +
     '<div class="hi-foot">' + (touchUI ? 'タップで閉じる' : 'クリックかキーで閉じる') + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
@@ -1128,12 +1383,11 @@ function seeThrough(raid) {
  * Sound pings (noise scan) and the cue canvas
  * ---------------------------------------------------------------------------------------------- */
 function inView(raid, p, x, y, d2) {
-  const R = raid.cond ? raid.cond.visRange : 500;
-  if (d2 > R * R) return false;
-  const P = VISION.peripheral || 90;
+  const v = raid.view, P = VISION.peripheral;
+  if (!v || d2 > v.R2 * v.R2) return false;
   if (d2 > P * P) {
-    const half = (VISION.coneDeg || 115) * Math.PI / 360;
-    if (Math.abs(angleDiff(p.face, Math.atan2(y - p.y, x - p.x))) > half) return false;
+    const off = Math.abs(angleDiff(p.face, Math.atan2(y - p.y, x - p.x)));
+    if (off > VISION.coneDeg * Math.PI / 360 || (d2 > v.R * v.R && off > v.half)) return false;   // beyond the usual reach only along the scope
   }
   return raid.los(p.x, p.y, x, y);
 }
@@ -1144,7 +1398,7 @@ function considerNoise(raid, p, n) {
   if (k === 'impact') return;
   const cat = k === 'shot' ? 1 : (k === 'step' || k === 'voice') ? 0 : 2;
   const r = n.r || 100;
-  const range = cat === 1 ? Math.min(1500, Math.max(500, r * 1.25)) : cat === 0 ? clamp(r * 2.6, 110, 700) : clamp(r * 2.2, 200, 1500);
+  const range = (1 + clamp(p.feels ? p.feels('hear') : 0, -60, 60) / 100) * (cat === 1 ? Math.min(1500, Math.max(500, r * 1.25)) : cat === 0 ? clamp(r * 2.6, 110, 700) : clamp(r * 2.2, 200, 1500));
   const dx = n.x - p.x, dy = n.y - p.y, d2 = dx * dx + dy * dy;
   if (d2 > range * range || d2 < 18 * 18) return;
   // a seen source needs no ping, unless it is off-screen or under the HUD bands (landscape: north / south)
@@ -1248,7 +1502,9 @@ function drawCues(raid, dt) {
   const p = raid.player;
   const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
   collectChevrons(raid, cam, z, vw, vh, sx, sy);
-  if (chN) any = true;
+  collectDanger(raid, p, dt);
+  if (nadeN > 0 !== alarm) { alarm = nadeN > 0; root.classList.toggle('alarm', alarm); }   // messages step back while a fuse burns
+  if (chN || nadeN || hzKind || rdA) any = true;
   if (!any && !cvDirty) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -1372,6 +1628,8 @@ function drawCues(raid, dt) {
     ctx.beginPath(); ctx.arc(sx, sy, Math.max(20, b - 6), ang - 0.32, ang + 0.32); ctx.stroke();
   }
 
+  drawDanger(raid, p, sx, sy, R, vw, vh);
+
   // ---- hit markers
   for (let i = 0; i < HIT_N; i++) {
     const kind = hKind[i];
@@ -1399,6 +1657,139 @@ function drawCues(raid, dt) {
     }
   }
   ctx.globalAlpha = 1;
+}
+
+/* ---- what must be left at once: a grenade close by, fire or gas underfoot; and a call for help on the radio */
+const NADE_N = 3, NADE = { frag: '手榴弾', flash: '閃光弾', fire: '火炎', gas: '毒ガス' };
+const HAZ = { fire: { cls: 'fire', name: '火の中', col: '#ffa24a' }, gas: { cls: 'gas', name: '毒ガスの中', col: '#d3dc72' } };
+const nade = new Array(NADE_N);                  // the things themselves (raid.thrown), nearest fuse first come
+let nadeN = 0, nadeTold = -1, alarm = false;
+let hzKind = '', hzX = 0, hzY = 0;
+let rdA = null, rdT = 0, rdDone = 0;            // who calls, since when; since when he is through
+const CALL_TIME = 1.7, CALL_HEAR = 700, CALL_SHOWN = 1.8;
+const TENTHS = Array.from({ length: 100 }, (_, i) => (i / 10).toFixed(1));
+let cueFonts = null;
+
+function collectDanger(raid, p, dt) {
+  nadeN = 0; hzKind = '';
+  if (rdA) {
+    rdT += dt;
+    if (rdA.dead && !rdDone) rdA = null;         // he fell before he was through: nobody comes
+    else if (rdDone ? (rdDone += dt) > CALL_SHOWN : rdT > CALL_TIME + 1) rdA = null;
+  }
+  if (raid.state !== 'play' || p.dead) { rdA = null; return; }
+  const th = raid.thrown || [];
+  for (let i = 0; i < th.length && nadeN < NADE_N; i++) {
+    const g = th[i];
+    if (!NADE[g.kind]) continue;
+    const mine = g.by === p, reach = (g.d.rad || 4) * TILE * (mine ? 1 : 1.35) + (mine ? 0 : 24);
+    const dx = g.tx - p.x, dy = g.ty - p.y, d2 = dx * dx + dy * dy;
+    if (d2 > reach * reach || (mine && !g.landed)) continue;
+    // he has to see it, or to hear it fall beside him
+    if (d2 > 150 * 150 && !raid.map.raySight(p.x, p.y, g.x, g.y)) continue;
+    nade[nadeN++] = g;
+    if (g.id !== nadeTold && !mine) { nadeTold = g.id; try { Input.haptic('hurt'); } catch (e) { /* ignore */ } }
+  }
+  const cl = raid.clouds || [];
+  let deep = 0;
+  for (let i = 0; i < cl.length; i++) {
+    const c = cl[i];
+    if (!(c.dps > 0) || !HAZ[c.kind] || (c.kind === 'gas' && p.feels('fog') >= 90)) continue;
+    const dx = c.x - p.x, dy = c.y - p.y, in2 = c.r * c.r - dx * dx - dy * dy;
+    if (in2 > deep) { deep = in2; hzKind = c.kind; hzX = c.x; hzY = c.y; }
+  }
+}
+
+/**
+ * Text on the cue canvas, readable on every ground. An outlined text costs more than all the rest of the HUD on a slow phone,
+ * so each one is drawn once and then copied; numbers (cueNum) are put together from their digits.
+ */
+const cueArt = new Map();
+let cueArtDpr = 0;
+function cuePic(text, font, col) {
+  const dpr = Math.max(1, cvDpr);
+  if (dpr !== cueArtDpr || cueArt.size > 60) { cueArt.clear(); cueArtDpr = dpr; }
+  const key = col + text;   // one font for each kind of text
+  let a = cueArt.get(key);
+  if (a) return a;
+  ctx.font = font;
+  const px = parseInt(font.slice(4), 10), adv = ctx.measureText(text).width, w = Math.ceil(adv) + 6, h = Math.ceil(px * 1.5) + 4;
+  const c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(4,7,6,0.85)'; g.strokeText(text, w / 2, h / 2);
+  g.fillStyle = col; g.fillText(text, w / 2, h / 2);
+  cueArt.set(key, a = { c, w, h, adv });
+  return a;
+}
+function cueText(text, x, y, font, col) {
+  const a = cuePic(text, font, col);
+  ctx.drawImage(a.c, x - a.w / 2, y - a.h / 2, a.w, a.h);
+}
+
+function cueNum(text, x, y, font, col) {
+  let w = 0;
+  for (let i = 0; i < text.length; i++) w += cuePic(text[i], font, col).adv;
+  for (let i = 0, at = x - w / 2; i < text.length; i++) { const a = cuePic(text[i], font, col); ctx.drawImage(a.c, at + a.adv / 2 - a.w / 2, y - a.h / 2, a.w, a.h); at += a.adv; }
+}
+
+function drawDanger(raid, p, sx, sy, R, vw, vh) {
+  if (!nadeN && !hzKind && !rdA) return;
+  if (!cueFonts) { const s = getComputedStyle(root), n = s.getPropertyValue('--f-num'), j = s.getPropertyValue('--f-jp'); cueFonts = { big: '800 25px ' + n, word: '700 14px ' + j, small: '700 12px ' + j }; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // a call on the radio: waves beside the direction of the caller, closing in as long as he can still be stopped
+  if (rdA) {
+    const ang = Math.atan2(rdA.y - p.y, rdA.x - p.x), c = Math.cos(ang), s = Math.sin(ang), done = rdDone > 0;
+    edgePoint(sx, sy, c, s, 26, vw, vh);
+    const t = Math.min(Math.hypot(EP[0] - sx, EP[1] - sy), R + 34), x = sx + c * t, y = sy + s * t;
+    ctx.globalAlpha = done ? Math.min(1, (CALL_SHOWN - rdDone) * 2) : 1;
+    ctx.fillStyle = 'rgba(20,16,8,0.82)'; ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill();
+    ctx.strokeStyle = done ? C_RED : C_OCHRE; ctx.lineWidth = 2.4;
+    if (!done) { ctx.beginPath(); ctx.arc(x, y, 14, -Math.PI / 2, -Math.PI / 2 + TAU * Math.min(1, rdT / CALL_TIME)); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.stroke(); }
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y + 7); ctx.lineTo(x, y - 2); ctx.stroke();
+    for (let k = 0; k < 2; k++) {
+      const r = 4.5 + k * 3.6;
+      ctx.globalAlpha *= 0.9;
+      ctx.beginPath(); ctx.arc(x, y - 2, r, -Math.PI * 0.32, Math.PI * 0.22); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y - 2, r, Math.PI * 0.78, Math.PI * 1.32); ctx.stroke();
+    }
+    cueText(done ? '応援が来る' : '無線', x, y + 24, cueFonts.small, done ? '#ff9f92' : '#ffdfa3');
+    ctx.globalAlpha = 1;
+  }
+  // fire, gas: the shortest way out
+  if (hzKind) {
+    const h = HAZ[hzKind];
+    let dx = p.x - hzX, dy = p.y - hzY;
+    const l = Math.hypot(dx, dy);
+    if (l < 1) { dx = 1; dy = 0; } else { dx /= l; dy /= l; }
+    const step = 4 * Math.sin(raid.t * 9);
+    ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    for (let k = 0; k < 2; k++) {
+      const q = 34 + k * 14 + step;
+      chevPath(sx + dx * q, sy + dy * q, dx, dy, 9, 6, 10);
+      ctx.globalAlpha = 0.85; ctx.strokeStyle = C_SHADE; ctx.stroke(); ctx.fillStyle = h.col; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    cueText(h.name + '。離れろ', sx, clamp(sy + (dy > 0.3 ? -40 : 44), LZ.bT + 12, LZ.bB - 12), cueFonts.word, h.col);
+  }
+  // grenades: seconds first, then what it is; the ring runs out with the fuse, the arrow points at it
+  for (let i = 0; i < nadeN; i++) {
+    const g = nade[i], whole = Math.max(g.d.fuse || 0.1, g.fly), left = Math.max(0, whole - g.t);
+    const ang = Math.atan2(g.y - p.y, g.x - p.x), c = Math.cos(ang), s = Math.sin(ang);
+    edgePoint(sx, sy, c, s, 40, vw, vh);
+    const t = Math.min(Math.hypot(EP[0] - sx, EP[1] - sy), R + 20), x = sx + c * t, y = sy + s * t, r = 22;
+    const beat = 0.5 + 0.5 * Math.sin(raid.t * (left < 1 ? 26 : 14));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = beat > 0.5 ? 'rgba(150,22,12,0.94)' : 'rgba(74,10,6,0.94)';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(4,7,6,0.7)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#ffe2dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * left / whole); ctx.stroke();
+    chevPath(x + c * (r + 9), y + s * (r + 9), c, s, 10, 5, 11);
+    ctx.strokeStyle = C_SHADE; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = C_RED; ctx.fill();
+    cueNum(TENTHS[Math.min(99, Math.round(left * 10))], x, y + 1, cueFonts.big, '#fff');
+    cueText(NADE[g.kind], x, y + (s > 0.35 ? -r - 13 : r + 13), cueFonts.word, '#ffc9c0');
+  }
 }
 
 /** Is the screen point (or a box of half size hw × hh around it) within `m` px of a visible touch button or an idle stick ring? */
@@ -1517,6 +1908,7 @@ function updateFlare(raid, p) {
 
 function clearCues() {
   pAge.fill(99); wAge.fill(99); hAge.fill(99); chN = 0;
+  nade.fill(null); nadeN = 0; nadeTold = -1; hzKind = ''; rdA = null; rareId = null;
   hurt = 0; lastNoise = null; evPend = false;
   if (ctx && cv) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
   cvDirty = false;
@@ -1593,6 +1985,60 @@ const AROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1,
 const NAME_SPOTS = [];
 for (let i = -4; i <= 4; i++) for (let j = -8; j <= 8; j++) NAME_SPOTS.push([i / 4, j / 8]);
 NAME_SPOTS.sort((a, b) => Math.hypot(a[0] * 2, a[1]) - Math.hypot(b[0] * 2, b[1]));
+const C_KEY = '#9fd4e4', C_RUMOR = '#e6a9c2';
+
+/* What the player knows about this place: where his keys fit, the rumour, his jobs. Rebuilt a few times a second while the map is open. */
+const know = { keys: [], other: 0, master: false, rumor: null, jobs: [], sw: new Set(), ex: new Set(), sig: '' };
+const RAID_GOALS = ['kill', 'unlock', 'switch', 'extract', 'extract_via', 'loot_value', 'handover'];
+const JOBS_SHOWN = 8;
+function learn(raid) {
+  const p = raid.player, prof = raid.profile || G.profile, id = raid.map.id, seen = new Set();
+  know.keys.length = know.jobs.length = 0; know.other = 0; know.master = false; know.rumor = null; know.sw.clear(); know.ex.clear();
+  const add = (it, name, box, x, y) => know.keys.push({ n: know.keys.length + 1, name, box, x, y, dist: Math.hypot(x - p.x, y - p.y) });
+  for (const it of allItems(raid.playerGrids())) {
+    const d = def(it);
+    if (d.type !== 'key' || seen.has(d.id)) continue;
+    seen.add(d.id);
+    if (d.lock === 'any') { know.master = true; continue; }
+    if (!d.lock) {   // the card of the vault doors
+      for (const dr of raid.map.doors || []) if (!dr.open && opens(it, 'vault')) add(it, d.short || d.name, '保管庫の扉', (dr.tx + 0.5) * TILE, (dr.ty + 0.5) * TILE);
+      continue;
+    }
+    const at = LOCK_BY_ID[d.lock];
+    if (!at || at.map !== id) { know.other++; continue; }
+    const c = raid.containers.find((q) => q.lock && q.lock.id === d.lock);
+    if (c && isLocked(c)) add(it, d.short || d.name, at.box, c.x, c.y);
+  }
+  const ru = prof && prof.rumor, at = ru && ru.map === id && LOCK_BY_ID[ru.lock];
+  if (at) {   // an area, not a point: the box is his to find
+    const c = raid.containers.find((q) => q.lock && q.lock.id === ru.lock);
+    if (c && isLocked(c)) know.rumor = { name: def(ru.id).name, zone: at.zone, box: at.box };
+  }
+  if (prof && prof.tasks) {
+    for (const t of ALL_TASKS) {
+      const st = prof.tasks[t.id], g = t.goal;
+      if (!st || st.state !== 'active' || !RAID_GOALS.includes(g.type) || (g.map !== 'any' && (g.map || 'port') !== id)) continue;
+      let now = st.progress || 0;
+      const of = g.type === 'loot_value' ? 1 : g.n || 1, s = raid.stats;
+      if (g.type === 'kill') now += killsFor(g, s.kills, s.log);
+      else if (g.type === 'unlock') now += s.unlocked || 0;
+      else if (g.type === 'switch') { if (s.switches.includes(g.switch)) now++; else know.sw.add(g.switch); }
+      else if (g.type === 'handover') now += handoverHave(prof, t);
+      else if (g.type === 'extract_via') know.ex.add(g.extract);
+      know.jobs.push({ here: g.map !== 'any', text: goalText(g), now: Math.min(of, now), of });
+    }
+    know.jobs.sort((a, b) => b.here - a.here || (a.now >= a.of) - (b.now >= b.of));
+  }
+  know.sig = know.keys.map((k) => k.name + k.box).join() + '|' + (know.rumor ? know.rumor.zone : '') + '|' + [...know.sw, ...know.ex].join();
+}
+
+/** Mark with a number: the box a key fits. The same number stands in the list. */
+function keyMark(c, k, x, y) {
+  c.beginPath(); c.arc(x, y, 8, 0, TAU);
+  c.fillStyle = '#0c1a1f'; c.fill(); c.lineWidth = 1.8; c.strokeStyle = C_KEY; c.stroke();
+  c.font = '800 13px "Big Shoulders Display", sans-serif'; c.textAlign = 'center'; c.fillStyle = C_KEY; c.fillText(k.n, x, y + 0.5);
+}
+
 const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '#9fb3ab', unknown: '#9fb3ab', closed: '#6f827b' };
 
 function composeMap(raid) {
@@ -1628,6 +2074,18 @@ function composeMap(raid) {
     c.fillStyle = sw.on ? '#8cc49a' : C_OCHRE; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
+  // the rumour: its area is hatched, its name carries the word
+  const rz = know.rumor && (m.zones || []).find((z) => z.rect && z.name === know.rumor.zone);
+  if (rz) {
+    const [zx, zy, zw, zh] = rz.rect.map((v) => v * s);
+    c.save(); c.beginPath(); c.rect(zx, zy, zw, zh); c.clip();
+    c.fillStyle = 'rgba(230,169,194,0.1)'; c.fill();
+    c.beginPath(); for (let i = -zh; i < zw; i += 9) { c.moveTo(zx + i, zy + zh); c.lineTo(zx + i + zh, zy); }
+    c.lineWidth = 1; c.strokeStyle = 'rgba(230,169,194,0.26)'; c.stroke(); c.restore();
+    c.setLineDash([5, 4]); c.lineWidth = 1.6; c.strokeStyle = C_RUMOR; c.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2); c.setLineDash([]);
+  }
+  const keyAt = know.keys.map((q) => [q, clamp(q.x * k, 10, cw - 10), clamp(q.y * k, 10, ch - 10)]);
+  for (const [, x, y] of keyAt) keepClear(x, y, 9, 9);
   // Marks first, then the labels around them: switches, extracts, the radio or its box, the crate, and the scale bar in the
   // bottom corner that is free of them. The names of the areas come last: they have room to move.
   const ef = clamp(Math.round(s * 3.3), 11, 15), sb = 30 * s;
@@ -1649,9 +2107,14 @@ function composeMap(raid) {
     c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     c.setLineDash([]);
     const mx = x + w / 2, up = y - ef * 0.2, down = y + h + ef * 0.2;
-    mapLabel(c, e.name + (e.status === 'open' ? '' : '　' + e.label), ef, col, cw, ch,
+    mapLabel(c, (know.ex.has(ex.id) ? '依頼・' : '') + e.name + (e.status === 'open' ? '' : '　' + e.label), ef, col, cw, ch,
       [[mx, 0, up, -1], [mx, 0, down, 1], [x + w, 1, up, -1], [x, -1, up, -1], [x + w, 1, down, 1], [x, -1, down, 1],
         [x + w + 3, 1, y + h / 2, 0], [x - 3, -1, y + h / 2, 0]]);
+  }
+  for (const sw of raid.switches || []) {
+    if (!know.sw.has(sw.id) || sw.on) continue;
+    const x = sw.x * k, y = sw.y * k, d = Math.max(4, s * 1.4) + 4;
+    mapLabel(c, '依頼', ef, C_OCHRE, cw, ch, AROUND.map(([ax, ay]) => [x + ax * d, ax, y + ay * d, ay]));
   }
   // the supply crate: red while its flare burns, then grey, an empty ring once nothing is left in it
   if (sd) {
@@ -1668,13 +2131,14 @@ function composeMap(raid) {
   c.font = '500 ' + zf + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif'; c.textAlign = 'center';
   for (const zn of m.zones || []) {
     if (!zn.rect || !zn.name) continue;
-    const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(zn.name).width / 2, hh = zf * 0.6;
+    const told = zn === rz, name = (told ? '噂・' : '') + zn.name;
+    const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(name).width / 2, hh = zf * 0.6;
     const roomX = Math.max(0, rw * s / 2 - hw), roomY = Math.max(0, rh * s / 2 - hh);
     const free = NAME_SPOTS.map(([i, j]) => [clamp((rx + rw / 2) * s + i * roomX, hw, cw - hw), (ry + rh / 2) * s + j * roomY]).find(([x, y]) =>
       !mapBox.some((b) => b[4] === 1 && b[0] < x + hw && b[2] > x - hw && b[1] < y + hh && b[3] > y - hh));
     if (!free) continue;
-    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(zn.name, ...free);
-    c.fillStyle = 'rgba(200,214,208,0.78)'; c.fillText(zn.name, ...free);
+    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(name, ...free);
+    c.fillStyle = told ? C_RUMOR : 'rgba(200,214,208,0.78)'; c.fillText(name, ...free);
     keepClear(...free, hw, hh); mapNames++;
   }
   // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
@@ -1683,6 +2147,7 @@ function composeMap(raid) {
   c.beginPath(); c.moveTo(b0, ch - 10); c.lineTo(b1, ch - 10); c.moveTo(b0, ch - 14); c.lineTo(b0, ch - 6); c.moveTo(b1, ch - 14); c.lineTo(b1, ch - 6); c.stroke();
   c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
   c.fillText('30m', b1 + 6, ch - 10);
+  for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
   mapMeX = mapMeY = -1e9; mapMeRot = -1;
@@ -1697,7 +2162,13 @@ function mapSignature(raid) {
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
-  return sig + (gEx ? gEx.id : '');
+  return sig + (gEx ? gEx.id : '') + know.sig;
+}
+
+/** The list goes on below its edge: it fades out there. */
+function mapFade() {
+  const e = E.mScroll;
+  e.classList.toggle('more', e.scrollHeight - e.clientHeight - e.scrollTop > 6);
 }
 
 function updateMapList(raid) {
@@ -1717,6 +2188,21 @@ function updateMapList(raid) {
       '<span class="ml-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
+  const metres = (d) => '<span class="ml-d num">' + Math.max(1, Math.round(d / TILE)) + 'm</span>';
+  h = '';
+  if (know.keys.length || know.master || know.other) {
+    h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
+    for (const q of know.keys) h += '<div class="hm-row k"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.box) + '</span>' + metres(q.dist) + '</div>';
+    if (know.master) h += '<p class="hm-p">合鍵は、どの錠にも使える</p>';
+    if (know.other) h += '<p class="hm-p">ほかの地区の鍵　' + know.other + '本</p>';
+  }
+  if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
+  if (know.jobs.length) {
+    h += '<h4 class="hm-h j">依頼</h4>';
+    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + j.now + '/' + j.of + '</span>' : '') + '</div>';
+    if (know.jobs.length > JOBS_SHOWN) h += '<p class="hm-p">ほか' + (know.jobs.length - JOBS_SHOWN) + '件</p>';
+  }
+  if (h !== E.mMore._h) { E.mMore._h = h; E.mMore.innerHTML = h; mapFade(); }
   const t = raid.tide ? '白潮' : fmtTime(raid.timeLeft);
   if (t !== E.mTime._t) { E.mTime._t = t; setText(E.mTime, '残り ' + t); }
 }
@@ -1731,7 +2217,8 @@ function openMap(raid) {
   setText(E.mEn, raid.map.def?.hint || raid.map.def?.nameEn || '');
   setText(E.mSwitch, raid.switches?.[0]?.name || '制御盤');
   setText(E.mCond, raid.cond ? raid.cond.label : '');
-  E.mList._h = null; E.mTime._t = null;
+  E.mBody.style.setProperty('--ar', raid.map.w + '/' + raid.map.h);
+  E.mList._h = E.mMore._h = null; E.mTime._t = null; E.mScroll.scrollTop = 0;
   show(E.map, true);
   mapOn = true;
   root.classList.add('map-on');
@@ -1749,6 +2236,7 @@ function closeMap() {
 function updateMap(raid, dt, slow) {
   if (raid.state !== 'play') { closeMap(); return; }
   if (slow) {
+    try { learn(raid); } catch (e) { console.error('[hud]', e); }
     const sig = mapSignature(raid);
     if (sig !== mapSig) { mapSig = sig; mapCompose = true; }
     updateMapList(raid);
@@ -1771,13 +2259,18 @@ function updateMap(raid, dt, slow) {
  * Reset helpers
  * ---------------------------------------------------------------------------------------------- */
 function resetCaches() {
-  dHp = dHpQ = dTrQ = dStQ = -1; dStFull = dTired = dLow = dCrit = null; dBleed = -1; dHeal = undefined; dKg = -1; dKgCls = ''; dArm = dHlm = -2;
+  dHp = dHpQ = dTrQ = dStQ = -1; dStFull = dTired = dNoRun = dLow = dCrit = null; dWat = dEne = dWatC = dEneC = -1;
+  for (const k in CHIP) { CHIP[k].v = -1; CHIP[k].tone = null; show(CHIP[k].el, false); }
+  if (fig) fig.reset();
+  vitality = 1; badFx = 0; chipsNew = true;
   trail = 1; trailHold = 0;
   dSecs = -1; dWarn = dTide = null; dDps = -1;
-  gEx = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
-  wW = undefined; wMag = -1; wMagMax = 0; wLow = null; wRes = -2; wAmmoId = undefined; wAct = -1; wProg = -1; wSlots = -1;
+  gEx = null; gNone = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
+  wW = undefined; wG = wId = null; wMag = -1; wMagMax = 0; wLow = null; wRes = -2; wAmmoId = undefined; wAct = -1; wProg = -1; wSlots = -1; wCond = -2; nameT = 0;
+  pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
+  lkOn = false; lkProg = lkSec = -1; lkWay = '';
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
-  endKind = null; dVig = dSup = dTideV = dHurt = -1; promptTxt = null; promptOn = null;
+  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = null;
   flOn = false; flX = flY = flRot = flDist = -1;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
   colH = 0; colN = 0; LZ.colTopCur = LY.w = -1;   // LY: lay out anew as soon as the screen has a size, even if it is that of the last raid
@@ -1785,10 +2278,10 @@ function resetCaches() {
 
 function resetDom() {
   if (!E.st) return;
-  show(E.ex, false); E.msg.className = 'hud-msg';
+  show(E.ex, false); show(E.lock, false); E.msg.className = 'hud-msg';
   show(E.end, false); E.end.className = 'hud-end';
   show(E.intro, false); introOn = false;
-  root.classList.remove('ex-on', 'intro-hide');
+  root.classList.remove('ex-on', 'lk-on', 'intro-hide', 'alarm'); alarm = false;
   endTips();
   show(E.prompt, false);
   E.flare.classList.remove('on', 'new');
@@ -1796,7 +2289,7 @@ function resetDom() {
   closeMap();
   E.st.classList.remove('low', 'crit');
   E.clock.classList.remove('warn', 'tide');
-  E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = '0';
+  E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
 
 function beginRaid(raid, intro) {
@@ -1806,7 +2299,6 @@ function beginRaid(raid, intro) {
   resetDom();
   clearCues();
   try { touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { touchUI = false; }
-  setText(root.querySelector('.hm-hint'), (touchUI ? 'タップ' : 'クリック') + 'で閉じる');
   touchCls = !!(Input.state && Input.state.touch);
   root.classList.toggle('touch', touchCls);
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
@@ -1883,7 +2375,7 @@ export const HUD = {
     if (!cvW) onResize(null);
     slowT -= dt;
     const slow = slowT <= 0;
-    if (slow) {
+    if (slow || p.throwId !== thrId) {
       slowT = SLOW_STEP;
       recount(p);
       try { exInfo = raid.extractInfo ? raid.extractInfo() : exInfo; } catch (e) { /* keep the last list */ }
@@ -1891,9 +2383,10 @@ export const HUD = {
     updateStatus(p, dt);
     updateTimer(raid);
     updateGuide(raid, p);
-    updateWeapon(p);
+    updateWeapon(p, dt);
     updateButtons(raid, p);
     updateCenter(raid, dt);
+    updateLock(raid);
     updateTints(raid, p, dt);
     if (!overlayOpen(raid)) tickLines(toasts, dt);   // a message under the loot screen or the map waits to be read
     tickLines(feeds, dt);
@@ -1952,15 +2445,15 @@ export const HUD = {
   /**
    * In-raid toast line under the timer (max 3 visible, fades).
    * @param {string} msg
-   * @param {'info'|'good'|'warn'|'bad'} [kind]
+   * @param {'info'|'good'|'warn'|'bad'|'rare'|'tip'} [kind]  rare: a 幻 item, with its picture; tip: a hint of the coach, with a lamp
    */
   toast(msg, kind) {
     if (!E.toasts || !msg) return;
     const k = kind || 'info';
     const t = String(msg);
     // long lines (first-raid coaching) stay up long enough to read
-    const life = clamp(1.2 + t.length * 0.085, TOAST_LIFE, 6) + (k === 'bad' ? 1 : 0);
-    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, null);
+    const life = k === 'rare' ? 6.5 : clamp(1.2 + t.length * (k === 'tip' ? 0.11 : 0.085), TOAST_LIFE, k === 'tip' ? 7 : 6) + (k === 'bad' ? 1 : 0);
+    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, k === 'tip' ? IC.lamp : null);
   },
 
   /** Open / close the full-screen map. */
@@ -1968,6 +2461,9 @@ export const HUD = {
     if (mapOn) closeMap();
     else openMap(raid || cur);
   },
+
+  /** @returns {boolean} whether the tip card of the first raid is up or still has something to say */
+  tipsOpen() { return !!tips; },
 
   /** @returns {boolean} whether the map overlay is open */
   mapOpen() { return mapOn; },
@@ -1980,6 +2476,7 @@ export const HUD = {
     for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) { wedges++; wedge.push([wX[i], wY[i], wR[i]].map(Math.round)); }
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
+      danger: { nades: nadeN, cloud: hzKind, radio: !!rdA }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
       flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 
@@ -1994,10 +2491,9 @@ export const HUD = {
     if (E.mCv) { E.mCv.width = 1; E.mCv.height = 1; }
     mapS = 0;
     try {
-      Input.setButton('interact', { visible: false, label: null });
-      Input.setButton('heal', { badge: null, progress: 0, enabled: true });
-      Input.setButton('reload', { progress: 0, highlight: false });
-      Input.setButton('swap', { progress: 0 });
+      const off = { img: null, tone: '', label: null, badge: null, progress: 0, highlight: false };
+      for (const k of ['heal', 'reload', 'swap', 'sprint']) Input.setButton(k, off);
+      for (const k of ['interact', 'throw', 'throwNext']) Input.setButton(k, { ...off, visible: false });
     } catch (e) { /* ignore */ }
   },
 };

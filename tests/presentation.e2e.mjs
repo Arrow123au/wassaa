@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { RECORDINGS } from '../js/data/signals.js';
+import { sweep, intoRaid, SIZES } from './hudlayout.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -129,10 +130,24 @@ async function loading() {
   } finally { await page.close(); }
 }
 
+/** The raid HUD at its fullest on every size, for both hands and the smallest and largest controls. All of it: node tests/hudlayout.mjs */
+async function raidLayout() {
+  for (const touch of [true, false]) {
+    const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: touch ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    try {
+      await intoRaid(page, base);
+      const r = await sweep(page, touch ? { sizes: SIZES.concat([[1280, 800]]), scales: [0.8, 1.3], states: ['work', 'lock', 'left'] } : { touch, sizes: [[1280, 800]] });
+      assert.deepEqual(r.bad, [], 'the raid HUD: nothing overlaps, nothing is cut off');
+      console.log('PASS raid HUD', touch ? 'touch' : 'desktop', r.n + ' layouts without an overlap');
+    } finally { await page.close(); }
+  }
+}
+
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
   await loading();
+  await raidLayout();
   for (const wh of [[568, 320], [390, 844], [1280, 800]]) await run(...wh);
 } finally {
   await browser?.close();

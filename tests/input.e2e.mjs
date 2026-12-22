@@ -421,6 +421,106 @@ try {
     check('disabled button: swallows the touch (no heal, no tap-shot) and shows deny', hc.heal === 0 && hc.tap === 0 && deny, JSON.stringify(hc) + ' deny=' + deny);
     await page.evaluate(() => __tt.Input.setButton('heal', { enabled: true }));
 
+    // ---- throw: hidden until there is something to throw; tap, drag, call-off, another kind
+    const cnt = () => tt(page, () => ({ throw: __tt.counts.throw || 0, next: __tt.counts.throwNext || 0, tap: __tt.counts.tapshot || 0 }));
+    const face = () => tt(page, () => { const c = document.querySelector('.tc-btn-throw').classList; return { aim: c.contains('is-aim'), off: c.contains('is-void'), down: c.contains('is-down') }; });
+    const hid0 = await tt(page, () => ['throw', 'throwNext'].every((a) => document.querySelector('.tc-btn-' + a).classList.contains('is-hide') && !__tt.Input.getLayout().buttons[a].visible));
+    await page.evaluate(() => { __tt.Input.setButton('throw', { visible: true, label: '破片', badge: 3 }); __tt.Input.setButton('throwNext', { visible: true }); });
+    await frames(page, 2);
+    const thp = await layoutProblems(page, true);
+    const thc = await captionProblems(page);
+    check('throw: hidden until setButton visible:true; then clear of every other button and of the HUD', hid0 && thp.length === 0 && thc.length === 0, thp.concat(thc).join('; '));
+    const th = await btnCentre(page, 'throw'), nx = await btnCentre(page, 'throwNext');
+    const FULL = await tt(page, () => 84 * __tt.Input.getLayout().scale);
+    await tt(page, () => __tt.reset());
+    await tp.down(8, th.x + 6, th.y - 5);
+    await frames(page, 3);
+    s = await st(page);
+    const held = { on: s.throwAim.on, x: s.throwAim.x, y: s.throwAim.y, n: (await cnt()).throw };
+    await tp.up(8);
+    await frames(page, 3);
+    s = await st(page);
+    let c8 = await cnt();
+    check('throw: held = throwAim on without a direction, nothing thrown yet; a tap throws once on release', held.on && held.x === 0 && held.y === 0 && held.n === 0 && !s.throwAim.on && c8.throw === 1 && c8.tap === 0, JSON.stringify({ held, c8 }));
+    await tt(page, () => __tt.reset());
+    await tp.down(8, th.x, th.y);
+    await tp.glide(8, th.x - FULL, th.y, 6);
+    await frames(page, 2);
+    s = await st(page);
+    const far = { x: s.throwAim.x, y: s.throwAim.y, on: s.throwAim.on, n: (await cnt()).throw, f: await face() };
+    await tp.glide(8, th.x, th.y - FULL * 0.68, 6);
+    await frames(page, 2);
+    s = await st(page);
+    const mid = { x: s.throwAim.x, y: s.throwAim.y };
+    await tp.up(8);
+    await frames(page, 3);
+    s = await st(page);
+    c8 = await cnt();
+    check('throw: a drag aims (84 px = the whole range, less = nearer), the button shows the way out meanwhile', far.on && near(far.x, -1, 0.02) && near(far.y, 0, 0.02) && far.n === 0 && far.f.aim && !far.f.off && mid.y < -0.4 && mid.y > -0.75 && near(mid.x, 0, 0.02), JSON.stringify({ far, mid }));
+    check('throw: letting go throws once and keeps the direction for the simulation', !s.throwAim.on && c8.throw === 1 && near(s.throwAim.y, mid.y, 0.01), JSON.stringify({ c8, a: s.throwAim }));
+    await tt(page, () => __tt.reset());
+    await tp.down(8, th.x, th.y);
+    await tp.glide(8, th.x - 70, th.y + 20, 5);
+    await tp.glide(8, th.x - 8, th.y + 4, 5);
+    await frames(page, 2);
+    s = await st(page);
+    const back1 = { on: s.throwAim.on, x: s.throwAim.x, f: await face() };
+    await tp.up(8);
+    await frames(page, 3);
+    c8 = await cnt();
+    check('throw: dragged back onto the button = called off (shown there), letting go does nothing', !back1.on && back1.x === 0 && back1.f.off && !back1.f.aim && c8.throw === 0 && c8.tap === 0, JSON.stringify({ back1, c8 }));
+    const clean = await face();
+    await tp.down(8, th.x, th.y);
+    await tp.glide(8, th.x - 70, th.y, 4); await tp.glide(8, th.x, th.y, 4); await tp.glide(8, th.x + 60, th.y - 30, 4);
+    await frames(page, 2);
+    s = await st(page);
+    const again = s.throwAim.on && s.throwAim.x > 0.3 && s.throwAim.y < -0.1;
+    await tp.up(8);
+    await frames(page, 3);
+    check('throw: called off and dragged out again = aimed again', !clean.aim && !clean.off && !clean.down && again && (await cnt()).throw === 1);
+    await tt(page, () => __tt.reset());
+    await tp.down(8, th.x, th.y); await tp.glide(8, th.x - 60, th.y, 4);
+    await frames(page);
+    await tp.down(9, nx.x, nx.y); await tp.up(9);
+    await frames(page, 2);
+    s = await st(page);
+    const nextHeld = { on: s.throwAim.on, c: await cnt() };
+    await tp.cancel();
+    await frames(page, 3);
+    s = await st(page);
+    c8 = await cnt();
+    check('throw: the chip changes the kind (also while aiming); a cancelled pointer throws nothing', nextHeld.on && nextHeld.c.next === 1 && nextHeld.c.throw === 0 && c8.throw === 0 && !s.throwAim.on && s.throwAim.x === 0, JSON.stringify({ nextHeld, c8 }));
+    await tt(page, () => __tt.reset());
+    await tp.down(8, th.x, th.y); await tp.glide(8, th.x - 60, th.y, 4);
+    await frames(page);
+    await page.evaluate(() => __tt.Input.enable(false));
+    await frames(page, 2);
+    s = await st(page);
+    const offOn = s.throwAim.on;
+    await tp.upAll();
+    await page.evaluate(() => __tt.Input.enable(true));
+    await tp.down(8, th.x, th.y); await tp.up(8);      // in the grace after an overlay: must not cost a grenade
+    await frames(page, 3);
+    const grace = await tt(page, () => __tt.counts.throw || 0);
+    await page.waitForTimeout(360);
+    await tp.down(8, th.x, th.y); await tp.up(8);
+    await frames(page, 3);
+    check('throw: an overlay calls it off, a tap right after it closes throws nothing, the next one does', !offOn && grace === 0 && (await cnt()).throw === 1, JSON.stringify({ offOn, grace }));
+    await tt(page, () => __tt.reset());
+    await tp.down(8, th.x, th.y); await tp.glide(8, th.x - 60, th.y, 4);
+    await frames(page);
+    await page.evaluate(() => __tt.Input.setButton('throw', { visible: false }));
+    await frames(page);
+    s = await st(page);
+    await tp.upAll();
+    await frames(page, 2);
+    check('throw: the button goes while it is held (nothing left): no aim, no press', !s.throwAim.on && (await cnt()).throw === 0);
+    await page.evaluate(() => __tt.Input.setButton('throw', { visible: true, img: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', tone: 'warn' }));
+    const pic = await tt(page, () => { const e = document.querySelector('.tc-btn-throw'); return { cls: e.classList.contains('is-pic'), bg: getComputedStyle(e.querySelector('.tc-pic')).backgroundImage.slice(0, 9), tone: e.dataset.tone, ico: getComputedStyle(e.querySelector('.tc-face > .tc-ico')).display }; });
+    await page.evaluate(() => __tt.Input.setButton('throw', { img: null, tone: '' }));
+    const noPic = await tt(page, () => { const e = document.querySelector('.tc-btn-throw'); return !e.classList.contains('is-pic') && e.dataset.tone === ''; });
+    check('setButton: img takes the place of the icon, tone colours the button, both can be taken back', pic.cls && pic.bg === 'url("data' && pic.tone === 'warn' && pic.ico === 'none' && noPic, JSON.stringify(pic));
+
     // ---- setButton touches the DOM only on change; progress ring; badge
     const muts = await page.evaluate(async () => {
       const I = __tt.Input;
@@ -578,6 +678,15 @@ try {
     await frames(page);
     const lhp = await layoutProblems(page, true);
     check('leftHanded layout: on-screen, no overlaps, HUD regions clear', lhp.length === 0, lhp.join('; '));
+    const lth = await btnCentre(page, 'throw');
+    await tt(page, () => __tt.reset());
+    await tp.down(8, lth.x, lth.y); await tp.glide(8, lth.x + 84, lth.y, 5);
+    await frames(page, 2);
+    s = await st(page);
+    const lthOn = s.throwAim.on && near(s.throwAim.x, 1, 0.02);
+    await tp.up(8);
+    await frames(page, 3);
+    check('leftHanded: the throw button is on the left, a drag to the right throws to the right', lth.x < 300 && lthOn && (await tt(page, () => __tt.counts.throw || 0)) === 1, 'x=' + r2(lth.x));
     await page.evaluate(() => __tt.Input.setLayout({ leftHanded: false }));
     await frames(page);
 
@@ -606,6 +715,24 @@ try {
     check('gamepad: A (held 6 frames) -> interact once, X -> reload; touch controls hide', pc.i === 1 && pc.r === 1 && !/is-show/.test(pc.cls), JSON.stringify(pc));
     await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; for (const b of __pad.buttons) { b.pressed = false; b.value = 0; } });
     await frames(page, 2);
+    const pad = (i, v) => page.evaluate(([i, v]) => { __pad.buttons[i].value = v; __pad.buttons[i].pressed = v > 0.5; }, [i, v]);
+    await tt(page, () => __tt.reset());
+    await pad(6, 1);
+    await page.evaluate(() => { __pad.axes[2] = 0.7; });
+    await frames(page, 3);
+    s = await st(page);
+    const lt = { on: s.throwAim.on, x: s.throwAim.x, n: await tt(page, () => __tt.counts.throw || 0) };
+    await pad(6, 0);
+    await frames(page, 3);
+    const lt1 = await tt(page, () => __tt.counts.throw || 0);
+    await pad(6, 1); await frames(page, 3); await pad(1, 1); await frames(page, 3);
+    s = await st(page);
+    const ltOff = !s.throwAim.on && !s.sneak;
+    await pad(1, 0); await pad(6, 0); await frames(page, 3); await pad(11, 1); await frames(page, 3); await pad(11, 0);
+    const lt2 = await tt(page, () => ({ t: __tt.counts.throw || 0, n: __tt.counts.throwNext || 0 }));
+    check('gamepad: LT held aims the throw with the right stick, let go throws; B calls it off (no sneak); R3 = next kind', lt.on && lt.x > 0.5 && lt.n === 0 && lt1 === 1 && ltOff && lt2.t === 1 && lt2.n === 1, JSON.stringify({ lt, lt1, ltOff, lt2 }));
+    await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; for (const b of __pad.buttons) { b.pressed = false; b.value = 0; } });
+    await frames(page, 2);
     await tp.down(1, 150, 280); await tp.glide(1, 180, 280);
     await frames(page, 2);
     s = await st(page);
@@ -617,7 +744,7 @@ try {
     // ---- screenshots (landscape)
     if (opt.shots) {
       fs.mkdirSync(SHOTS, { recursive: true });
-      const sp1 = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&demo=1&panel=0');
+      const sp1 = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&throw=1&demo=1&panel=0');
       await sp1.page.waitForTimeout(700);
       await sp1.page.screenshot({ path: path.join(SHOTS, 'input-landscape.png') });
       const cdp2 = await sp1.ctx.newCDPSession(sp1.page);
@@ -632,8 +759,16 @@ try {
       await sp1.page.waitForTimeout(400);
       await sp1.page.screenshot({ path: path.join(SHOTS, 'input-sprintlock.png') });
       await t2.upAll();
+      const tb = await btnCentre(sp1.page, 'throw');
+      await t2.down(3, tb.x, tb.y); await t2.glide(3, tb.x - 62, tb.y - 24, 6);
+      await sp1.page.waitForTimeout(160);
+      await sp1.page.screenshot({ path: path.join(SHOTS, 'input-throw.png') });
+      await t2.glide(3, tb.x + 5, tb.y + 3, 6);
+      await sp1.page.waitForTimeout(160);
+      await sp1.page.screenshot({ path: path.join(SHOTS, 'input-throw-off.png') });
+      await t2.upAll();
       await sp1.ctx.close();
-      const sp2 = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, '?interact=1&demo=1&panel=0&left=1');
+      const sp2 = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, '?interact=1&throw=1&demo=1&panel=0&left=1');
       await sp2.page.waitForTimeout(700);
       await sp2.page.screenshot({ path: path.join(SHOTS, 'input-lefthanded.png') });
       await sp2.ctx.close();
@@ -648,7 +783,7 @@ try {
   // =================================================================== layout sweep (sizes x scales x hands)
   {
     console.log('--- layout sweep');
-    const { ctx, page } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, '?interact=1&panel=0');
+    const { ctx, page } = await open({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, '?interact=1&throw=1&panel=0');
     const sizes = [[844, 390], [750, 342], [667, 375], [640, 360], [568, 320], [932, 430], [1024, 768], [1280, 720],
       [390, 844], [360, 640], [375, 667], [414, 896], [390, 664], [768, 1024]];
     const bad = [];
@@ -669,14 +804,14 @@ try {
         }
       }
     }
-    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD regions clear, captions readable`, bad.length === 0, bad.slice(0, 6).join(' | '));
+    check(`layout sweep: ${n} configs on-screen, no overlaps, HUD regions clear, captions readable`, bad.length === 0, bad.slice(0, 12).join(' | '));
     await ctx.close();
   }
 
   // =================================================================== portrait phone 390x844
   {
     console.log('--- portrait phone 390x844 (touch)');
-    const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1');
+    const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&throw=1');
     const cdp = await ctx.newCDPSession(page);
     const tp = touchpad(cdp);
     const pl = await layoutProblems(page, true);
@@ -712,8 +847,20 @@ try {
     await frames(page, 3);
     const c = await tt(page, () => __tt.counts.reload || 0);
     check('portrait: grid button press', c === 1, c);
+    const pt = L.buttons.throw;
+    await tp.down(5, pt.x, pt.y); await tp.glide(5, 386, pt.y, 6);
+    await frames(page, 2);
+    s = await st(page);
+    const outw = s.throwAim.x;
+    await tp.glide(5, pt.x - 84, pt.y, 6);
+    await frames(page, 2);
+    s = await st(page);
+    const inw = s.throwAim.x;
+    await tp.up(5);
+    await frames(page, 3);
+    check('portrait: the whole range fits between the throw button and the screen edge', near(outw, 1, 0.02) && near(inw, -1, 0.02) && (await tt(page, () => __tt.counts.throw || 0)) === 1, r2(outw) + ' / ' + r2(inw));
     if (opt.shots) {
-      const sp = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&demo=1&panel=0');
+      const sp = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE_UA }, '?interact=1&throw=1&demo=1&panel=0');
       await sp.page.waitForTimeout(700);
       await sp.page.screenshot({ path: path.join(SHOTS, 'input-portrait.png') });
       const cd = await sp.ctx.newCDPSession(sp.page);
@@ -724,7 +871,7 @@ try {
       await sp.page.screenshot({ path: path.join(SHOTS, 'input-portrait-active.png') });
       await t3.upAll();
       await sp.ctx.close();
-      const sq = await open({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, '?interact=1&demo=1&panel=0');
+      const sq = await open({ viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }, '?interact=1&throw=1&demo=1&panel=0');
       await sq.page.waitForTimeout(700);
       await sq.page.screenshot({ path: path.join(SHOTS, 'input-360x640.png') });
       await sq.ctx.close();
@@ -779,6 +926,33 @@ try {
     await frames(page, 3);
     const wh = await tt(page, () => __tt.counts.swap || 0);
     check('mouse wheel: swap once per notch', wh === 1, wh);
+
+    // the throw: G held, let go; Esc or the right mouse button calls it off; T or the wheel = next kind
+    await tt(page, () => __tt.reset());
+    await page.keyboard.down('KeyG');
+    await frames(page, 3);
+    s = await st(page);
+    const gOn = s.throwAim.on && s.mouse.active;
+    await page.waitForTimeout(240);
+    await page.mouse.wheel(0, 120);
+    await frames(page, 2);
+    await page.keyboard.up('KeyG');
+    await frames(page, 3);
+    const g1 = await tt(page, () => ({ ...__tt.counts }));
+    await page.keyboard.down('KeyG'); await frames(page, 2);
+    await page.keyboard.press('Escape'); await frames(page, 2);
+    s = await st(page);
+    const gEsc = s.throwAim.on;
+    await page.keyboard.up('KeyG'); await frames(page, 2);
+    await page.keyboard.down('KeyG'); await frames(page, 2);
+    await page.mouse.click(640, 360, { button: 'right' }); await frames(page, 2);
+    s = await st(page);
+    const gRight = s.throwAim.on;
+    await page.keyboard.up('KeyG'); await page.keyboard.press('KeyT');
+    await frames(page, 3);
+    const g2 = await tt(page, () => ({ ...__tt.counts, fire: __tt.fireFrames }));
+    check('keyboard: G held aims, let go throws; the wheel meanwhile and T take the next kind', gOn && g1.throw === 1 && g1.throwNext === 1 && !g1.swap && g2.throwNext === 2, JSON.stringify({ gOn, g1, g2 }));
+    check('keyboard: Esc and the right mouse button call the throw off (no pause menu, no shot)', !gEsc && !gRight && g2.throw === 1 && !g2.pause && g2.fire === 0, JSON.stringify(g2));
 
     // keyboard
     await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());

@@ -55,6 +55,8 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 拠点・リザルト・レイドの状態表示とヒントの E2E（7つの画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
 | 霧中通信 E2E（3マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
+| レイドの HUD の重なり・はみ出し（全サイズ・左右・大きさ 3 段階、`--shots=<dir>` で画像） | `node tests/hudlayout.mjs` |
+| レイドの HUD E2E（手当て・投擲・弾詰まり・警告を実際のタップで） | `node tests/hud.e2e.mjs` |
 | 音（全効果音と曲の音量・途切れ） | `node tools/audiocheck.mjs --quiet` |
 | WebKit（Safari と同じ系統のエンジン。入っていなければ飛ばす） | `node tests/webkit.e2e.mjs` |
 
