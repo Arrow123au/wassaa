@@ -377,7 +377,7 @@ function makeBrain(raid, a, info, kind, role) {
     // throwables: carries some, no throw before, the way out of danger, the push that follows a throw
     throws: false, smoke: false, throwT: raid.t + 8, runX: 0, runY: 0, runT: 0, pushFrom: 0, pushT: 0,
     // squad: who goes together, where the one in front went; mates in the same fight, how many of them have gone round since we did
-    sq: null, folT: 0, folA: a.face, fallen: 0, mates: 0, rank: 0, going: false, flankT: -1, foes: 0,
+    sq: null, folT: 0, joinT: 0, folA: a.face, fallen: 0, mates: 0, rank: 0, going: false, flankT: -1, foes: 0,
     // medicine, radio (seconds left of a call, no call before, done), glances while walking, halts at doorways
     meds: false, medT: 0, radioT: 0, callAt: 0, called: false, base: null, scanT: 0, scanO: 0, pieT: 0, pieN: 0, pieL: 0, pieA: 0, pieS: 1,
     // fire at the last known place (allowed until, line checked at, line free), smoke between us, an ambush not before, given away
@@ -1218,7 +1218,11 @@ function scanMove(raid, S, a, b, dt) {
 /** Not the first of the squad: keeps two or three tiles behind him; while he stands, wardens watch the way they came. */
 function followLead(raid, S, a, b, L, dt) {
   const lb = L.brain, d2 = dist2(a.x, a.y, L.x, L.y);
-  if (lb.state === 'search' && d2 < 144 * T * T) { enterSearch(raid, a, b, lb.sx, lb.sy); return; }
+  if (lb.state === 'search' && d2 < 144 * T * T && raid.t >= b.joinT) {   // (asked at most every few seconds: whoever is tired of that place stays with him)
+    b.joinT = raid.t + 4;
+    enterSearch(raid, a, b, lb.sx, lb.sy);
+    return;
+  }
   if (raid.t >= b.folT) {
     b.folT = raid.t + 0.5 + 0.3 * raid.rng();
     if (L.speed > 12) b.folA = Math.atan2(L.vy, L.vx);

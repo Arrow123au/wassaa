@@ -332,7 +332,7 @@ robustness(MAPS.port);
 // ───────────────────── 5. no stuck AI while patrolling (5 minutes, player parked out of reach) ─────────────────────
 function noStuck(MAP, limit) {
   const seeds = QUICK ? 1 : 3, secs = QUICK ? 120 : 300;
-  let worst = 0, worstWho = '', wait = 0, minMove = 1e9, minWho = '', nAI = 0, first = 0, still = 0, bosses = 0;
+  let worst = 0, worstWho = '', wait = 0, minMove = 1e9, minWho = '', nAI = 0, first = 0, still = 0, bosses = 0, flips = 0, flipWho = '';
   for (let seed = 1; seed <= seeds; seed++) {
     clearAll();
     const raid = mkRaid(MAP, 2100 + seed * 31);
@@ -348,6 +348,7 @@ function noStuck(MAP, limit) {
         if (!k) { k = { ax: a.x, ay: a.y, t0: raid.t, px: a.x, py: a.y, moved: 0, born: raid.t }; trk.set(a, k); }
         k.moved += Math.hypot(a.x - k.px, a.y - k.py); k.px = a.x; k.py = a.y;
         const s = a.brain.state;
+        if (s !== k.s) { k.s = s; (k.turns ||= []).push(raid.t); while (raid.t - k.turns[0] > 2) k.turns.shift(); if (k.turns.length > flips) { flips = k.turns.length; flipWho = '#' + a.id + ' ' + a.brain.kind + ' ' + s + ' @' + tileOf(a).join(','); } }
         const calmState = s === 'patrol' || s === 'investigate' || s === 'return';
         if (!calmState || Math.hypot(a.x - k.ax, a.y - k.ay) > T) { k.ax = a.x; k.ay = a.y; k.t0 = raid.t; k.w = undefined; }
         else if (a.brain.stimKind === 'ambush' && s === 'investigate' || a.brain.rphase === 'watch') { k.w ??= raid.t; wait = Math.max(wait, raid.t - k.w); k.t0 = raid.t; }   // lies in wait, on purpose
@@ -363,6 +364,7 @@ function noStuck(MAP, limit) {
     }
   }
   check('5 ' + MAP.id + ': no AI stays within 1 tile for > ' + limit + ' s in patrol/investigate/return', worst <= limit, 'longest ' + worst.toFixed(1) + ' s ' + worstWho);
+  check('5 ' + MAP.id + ': nobody goes back and forth between two states', flips <= 14, 'at most ' + flips + ' changes in 2 s ' + flipWho);
   check('5 ' + MAP.id + ': whoever lies in wait gives it up within 110 s', wait <= 110, 'longest ' + wait.toFixed(1) + ' s');
   // a runner who takes his time must not find the map empty and the boss dead
   check('5 ' + MAP.id + ': after ' + (secs / 60) + ' minutes a third of the strays and wardens and the boss are still there', still >= first / 3 && bosses >= seeds - 1,
