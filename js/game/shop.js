@@ -52,6 +52,8 @@ export function priceAt(p, id, itemId, n = 1, extra = 1) {
   const d = def(itemId), mul = id === 'minato' ? BROKER.buyMul : TRUST[trustLevel(p, id) - 1].mul;
   return Math.max(1, Math.round((d.value || 0) * mul * (RARE_MARKUP[(d.rarity || 1) - 1] || 1) * extra * n));
 }
+/** A key to a map the player cannot go to yet is of no use to him. */
+const usable = (d, level) => { const lock = d.lock && LOCK_BY_ID[d.lock]; return !lock || (MAPS[lock.map].minLevel || 1) <= level; };
 const packOf = (d) => (d.stack ? Math.max(5, Math.round(d.stack / (d.rarity > 2 ? 4 : 2) / 5) * 5) : 1);
 
 let last = { key: '' };
@@ -67,11 +69,11 @@ function drawn(p, id) {
     if (from > lv) return;
     const R = makeRng((hash(id + row) ^ Math.imul(round + 1, 0x9e3779b1) ^ (p.flags.shop || 0)) >>> 0);
     const [lo, hi] = TRUST[lv - 1].rar;
-    for (let i = 0, tries = 0; i < n && tries < 12; tries++) {
+    for (let i = 0, tries = 0; i < n && tries < 48; tries++) {
       const it = pickTag(R, '@' + tag.slice(1) + ':' + lo + '-' + hi, { tier: lv > 2 ? 3 : 2, shop: true });
       if (!it || seen.has(it)) continue;
-      const d = ITEMS[it], lock = d.lock && LOCK_BY_ID[d.lock];
-      if (lock && (MAPS[lock.map].minLevel || 1) > level) continue;      // a key to a map he cannot go to
+      const d = ITEMS[it];
+      if (!usable(d, level)) continue;
       seen.add(it); i++;
       list.push({ key: it, id: it, n: packOf(d), lv: from, max: Math.max(1, Math.round((LEFT[d.type] || 2) * (d.rarity > 3 ? 0.5 : 1))) });
     }
@@ -79,7 +81,7 @@ function drawn(p, id) {
   if (T.find) {
     const R = makeRng((hash(id + 'find') ^ Math.imul(round + 1, 0x85ebca6b) ^ (p.flags.shop || 0)) >>> 0);
     const it = R.chance(0.6) ? pickTag(R, R.pick(T.find) + ':4-5', { tier: 3, shop: true }) : null;
-    if (it && !seen.has(it)) list.push({ key: it, id: it, n: 1, lv: 1, max: 1, find: true });
+    if (it && !seen.has(it) && usable(ITEMS[it], level)) list.push({ key: it, id: it, n: 1, lv: 1, max: 1, find: true });
   }
   last = { key, list };
   return list;

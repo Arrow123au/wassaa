@@ -519,8 +519,8 @@ export function beginRaid(p) {
   p.fresh = false;
   settleBody(p);
   p.inRaid = { at: Date.now(), backup: JSON.parse(JSON.stringify(p.loadout)), credits: p.credits };
-  const { ins } = payInsurance(p);
-  if (ins.length) p.inRaid.ins = ins;
+  const { ins, cr } = payInsurance(p);
+  if (ins.length) { p.inRaid.ins = ins; p.inRaid.fee = cr; }
   p.stats.raids++;
   return p.loadout;
 }
@@ -539,6 +539,7 @@ export function recoverInterruptedRaid(p, o = {}) {
   }
   if (p.inRaid.backup) p.loadout = p.inRaid.backup;
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
+  if (p.inRaid.fee > 0 && p.trust) p.trust.minato = Math.max(0, (p.trust.minato || 0) - p.inRaid.fee);   // the fee came back as well
   p.stats.raids = Math.max(0, p.stats.raids - 1);
   p.inRaid = null;
   migrate(p);
