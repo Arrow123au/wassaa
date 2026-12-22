@@ -1,5 +1,5 @@
-// 隠れ家 (hideout) hub pane: one card per module (build / upgrade with have/need costs), the 作業台 recipes and the
-// 漂着網 tray. Registered as Panes.hideout by js/ui/screens.js. Logic lives in js/game/hideout.js; every value from
+// 隠れ家 (hideout) hub pane: the five modules side by side and the chosen one with what it does now (recipes of the 作業台, tray of
+// the 漂着網), what the next level brings and what is missing for it. Registered as Panes.hideout by js/ui/screens.js. Logic lives in js/game/hideout.js; every value from
 // items/profile goes into HTML through esc().
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
@@ -7,10 +7,12 @@ import { esc, fmt } from '../core/util.js';
 import { def } from '../game/itemutil.js';
 import {
   MODULES, MODULE_IDS, RECIPES, HIDEOUT_MAX, moduleLevel, levelData, upgradeCheck, upgrade, craftCheck, craft,
-  unlockedRecipes, collect, collectAll, trayCap, readyUpgrades, shortText,
+  unlockedRecipes, collect, collectAll, trayCap, readyUpgrades,
 } from '../game/hideout.js';
-import { svg, itemImg, itemName, setHTML, safe } from './kitui.js';
-import { tx } from './dialog.js';
+import { itemSoundOf } from '../core/samples.js';
+import { svg, itemImg, itemName, setHTML, safe, reveal, hintHTML, hintRead } from './kitui.js';
+import { itemCard, ownedCount } from './itemui.js';
+import { ph, tx } from './dialog.js';
 
 /** Tab badge count: items waiting in the tray + modules that can be built or upgraded right now. */
 export function hideoutBadge(p) {
@@ -19,101 +21,97 @@ export function hideoutBadge(p) {
   return tray + (safe(() => readyUpgrades(p).length, 0) || 0);
 }
 
-function pipsHTML(lv) {
-  let h = '<span class="ho-pips" aria-hidden="true">';
-  for (let i = 1; i <= HIDEOUT_MAX; i++) h += '<i' + (i <= lv ? ' class="on"' : '') + '></i>';
-  return h + '</span>';
+const view = { mod: null, found: null };      // the module shown (null: whatever wants attention) and the recipe a link leads to
+export function resetHideout() { view.mod = view.found = null; }
+
+const pipsHTML = (lv) => '<span class="ho-pips" aria-hidden="true">' + Array.from({ length: HIDEOUT_MAX }, (_, i) => '<i' + (i < lv ? ' class="on"' : '') + '></i>').join('') + '</span>';
+const trayOf = (p) => (p.hideout && p.hideout.tray) || [];
+const check = (p, id) => safe(() => upgradeCheck(p, id), { ok: false, code: 'none', msg: '', rows: [] });
+
+/** The module that opens first: something lies in the net, something can be built, else the bench. */
+function firstModule(p) {
+  if (trayOf(p).length) return 'net';
+  return MODULE_IDS.find((id) => check(p, id).ok) || 'bench';
 }
 
-/** Cost list: required player level, CR, then each item with have/need from the stash (red when short). */
-function costHTML(p, need, rows) {
-  const lvOk = (p.level || 1) >= need;
-  let h = '<ul class="ho-cost">' +
-    '<li class="ho-ci ho-req' + (lvOk ? '' : ' short') + '"><span class="ho-ci-ic">' + svg('star') + '</span><span class="ho-ci-n">必要レベル</span><b class="num">Lv ' + need + '</b></li>';
-  for (const r of rows) {
-    if (r.id === 'cr') {
-      h += '<li class="ho-ci ho-cr' + (r.ok ? '' : ' short') + '"><span class="ho-ci-ic">' + svg('coin') + '</span><span class="ho-ci-n">費用' +
-        (r.ok ? '' : '<em>あと ' + fmt(r.need - r.have) + '</em>') + '</span><b class="num">' + fmt(r.need) + '<small>CR</small></b></li>';
-      continue;
-    }
-    const d = def(r.id);
-    h += '<li class="ho-ci r' + (d.rarity || 1) + (r.ok ? '' : ' short') + '"><span class="ho-ci-ic">' + itemImg(d) + '</span><span class="ho-ci-n">' + itemName(d) + '</span>' +
-      '<b class="num">' + Math.min(r.have, 999) + '<small>/' + r.need + '</small></b></li>';
-  }
-  return h + '</ul>';
+/** One material: tapping it opens its card, which says where to find it. */
+function matHTML(x, cls = '') {
+  if (x.id === 'cr') return '<span class="ho-ci ho-cr' + (x.ok ? '' : ' short') + cls + '"><span class="ho-ci-ic">' + svg('coin') + '</span><span class="ho-ci-n">費用' + (x.ok ? '' : '<em>あと ' + fmt(x.need - x.have) + '</em>') + '</span><b class="num">' + fmt(x.need) + '<small>CR</small></b></span>';
+  const d = def(x.id);
+  return '<button type="button" class="ho-ci r' + (d.rarity || 1) + (x.ok ? '' : ' short') + cls + '" data-act="item" data-id="' + esc(x.id) + '"><span class="ho-ci-ic">' + itemImg(d, false, '', 36) + '</span><span class="ho-ci-n">' + itemName(d) + '</span>' +
+    '<b class="num">' + Math.min(x.have, 999) + '<small>/' + x.need + '</small></b></button>';
 }
 
 function recipeHTML(p, r) {
-  const c = safe(() => craftCheck(p, r.id), { ok: false, rows: [], msg: '' });
-  const out = def(r.out[0]);
-  const rows = c.rows.filter((x) => x.id !== 'cr').concat(c.rows.filter((x) => x.id === 'cr')); // materials first, fee last
-  const chips = rows.map((x) => {
-    if (x.id === 'cr') return '<span class="ho-chip ho-fee' + (x.ok ? '' : ' short') + '"><b class="num">' + fmt(x.need) + '</b><small>CR</small></span>';
+  const c = safe(() => craftCheck(p, r.id), { ok: false, rows: [], msg: '' }), out = def(r.out[0]);
+  const fee = c.rows.find((x) => x.id === 'cr'), have = ownedCount(p, r.out[0]);
+  const chips = c.rows.filter((x) => x.id !== 'cr').map((x) => {
     const d = def(x.id);
-    return '<span class="ho-chip r' + (d.rarity || 1) + (x.ok ? '' : ' short') + '" title="' + esc(d.name) + '">' + itemImg(d) + '<b class="num">' + Math.min(x.have, 99) + '/' + x.need + '</b></span>';
+    return '<button type="button" class="ho-chip r' + (d.rarity || 1) + (x.ok ? '' : ' short') + '" data-act="item" data-id="' + esc(x.id) + '" aria-label="' + esc(d.name) + ' ' + Math.min(x.have, 99) + '/' + x.need + '">' + itemImg(d, false, '', 34) + '<b class="num">' + Math.min(x.have, 99) + '/' + x.need + '</b></button>';
   }).join('');
-  const why = c.ok ? '' : c.code === 'short' ? shortText(c.rows) : c.msg;
-  return '<li class="ho-rc' + (c.ok ? '' : ' off') + '" data-rc="' + esc(r.id) + '">' +
-    '<div class="ho-rc-out r' + (out.rarity || 1) + '"><span class="ho-rc-ic">' + itemImg(out) + '</span><span class="ho-rc-n">' + esc(out.name) + '<b class="num">×' + r.out[1] + '</b></span></div>' +
-    '<div class="ho-rc-in"><span class="ho-rc-l">材料</span>' + chips + '</div>' +
-    '<button class="btn small' + (c.ok ? ' primary' : '') + '" type="button" data-act="craft" data-id="' + esc(r.id) + '"' + (c.ok ? '' : ' aria-disabled="true"') + '>作る</button>' +
-    (why ? '<p class="ho-rc-why">' + esc(why) + '</p>' : '') +
+  return '<li class="ho-rc' + (c.ok ? '' : ' off') + (view.found === r.id ? ' found' : '') + '" data-rc="' + esc(r.id) + '">' +
+    '<button type="button" class="ho-rc-out r' + (out.rarity || 1) + '" data-act="item" data-id="' + esc(out.id) + '"><span class="ho-rc-ic">' + itemImg(out, false, '', 44) + '</span><span class="ho-rc-n">' + itemName(out) + '<b class="num">×' + r.out[1] + '</b><small>手持ち ' + fmt(have) + '</small></span></button>' +
+    '<div class="ho-rc-in">' + chips + '</div>' +
+    '<button class="btn small' + (c.ok ? ' primary' : '') + ' ho-mk" type="button" data-act="craft" data-id="' + esc(r.id) + '"' + (c.ok ? '' : ' aria-disabled="true"') + '><span>作る</span>' + (fee ? '<span class="num' + (fee.ok ? '' : ' short') + '">−' + fmt(fee.need) + '</span>' : '') + '</button>' +
     '</li>';
 }
 
 function benchHTML(p, lv) {
   if (lv <= 0) return '';
-  const list = safe(() => unlockedRecipes(p), []) || [];
-  const more = RECIPES.filter((r) => r.bench > lv);
-  const nextLv = more.length ? Math.min(...more.map((r) => r.bench)) : 0;
-  const soon = nextLv ? more.filter((r) => r.bench === nextLv).length : 0;
-  return '<section class="ho-sub"><header class="ho-sub-h"><h4>作れる物</h4><span class="ho-sub-s">材料は倉庫から</span></header>' +
-    '<ul class="ho-rcs">' + list.map((r) => recipeHTML(p, r)).join('') + '</ul>' +
-    (soon ? '<p class="ho-note">' + svg('lock') + '作業台 Lv ' + nextLv + ' で ' + soon + ' 種類増える</p>' : '') +
-    '</section>';
+  const list = safe(() => unlockedRecipes(p), []) || [], ok = (r) => safe(() => craftCheck(p, r.id).ok, false);
+  const now = list.filter(ok), later = list.filter((r) => !now.includes(r));
+  return '<section class="ho-sub"><header class="ho-sub-h"><h4>作れる物</h4><span class="ho-sub-s">' + ph(now.length ? '材料は倉庫から使う' : '材料が足りない。|品をタップすると入手先') + '</span></header>' +
+    '<ul class="ho-rcs">' + now.concat(later).map((r) => recipeHTML(p, r)).join('') + '</ul></section>';
 }
 
 function trayHTML(p, lv) {
-  const tray = (p.hideout && p.hideout.tray) || [];
+  const tray = trayOf(p);
   if (lv <= 0 && !tray.length) return '';
   const cap = trayCap(p);
   const items = tray.map((it) => {
     const d = def(it);
-    return '<li class="ho-ti r' + (d.rarity || 1) + '"><span class="ho-ti-ic">' + itemImg(d) + '</span><span class="ho-ti-n">' + esc(d.name) +
+    return '<li class="ho-ti r' + (d.rarity || 1) + '"><span class="ho-ti-ic">' + itemImg(d, false, '', 44) + '</span><span class="ho-ti-n">' + itemName(d) +
       ((it.n || 1) > 1 ? '<b class="num">×' + it.n + '</b>' : '') + '</span>' +
       '<button class="btn small" type="button" data-act="take" data-u="' + esc(it.u) + '">回収</button></li>';
   }).join('');
+  const full = cap && tray.length >= cap;
   return '<section class="ho-sub ho-trayw"><header class="ho-sub-h"><h4>トレイ</h4><span class="ho-sub-s num">' + tray.length + ' / ' + cap + '</span>' +
-    '<button class="btn small ho-all" type="button" data-act="takeall"' + (tray.length ? '' : ' disabled') + '>すべて回収</button></header>' +
-    (tray.length ? '<ul class="ho-tray">' + items + '</ul>'
-      : '<p class="ho-note">2分以上出撃して戻ると、何かが網にかかっている。</p>') +
-    (cap && tray.length >= cap ? '<p class="ho-note warn">' + svg('warn') + 'トレイが満杯。回収するまで何もかからない</p>' : '') +
+    (tray.length ? '<button class="btn small primary ho-all" type="button" data-act="takeall">すべて回収</button>' : '') + '</header>' +
+    (full ? '<p class="ho-note warn">' + svg('warn') + ph('満杯。|回収するまで何もかからない') + '</p>' : '') +
+    (tray.length ? '<ul class="ho-tray">' + items + '</ul>' : '<p class="ho-note">' + ph('網は空。|2分以上出撃して戻ると、|何かがかかっている') + '</p>') +
     '</section>';
 }
 
-function moduleCard(p, id) {
-  const m = MODULES[id];
-  const lv = moduleLevel(p, id);
-  const cur = levelData(id, lv);
+/** What the next level brings and costs. The bench also shows what it will be able to make. */
+function nextHTML(p, id, lv, chk) {
   const next = levelData(id, lv + 1);
-  const chk = safe(() => upgradeCheck(p, id), { ok: false, code: 'none', msg: '', rows: [] });
-  let h = '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + '" data-mod="' + id + '">' +
+  if (!next) return '<p class="ho-note ho-max">' + svg('check') + 'これ以上は強化できない</p>';
+  const lvOk = (p.level || 1) >= next.minLevel, more = id === 'bench' ? RECIPES.filter((r) => r.bench === lv + 1) : [];
+  return '<section class="ho-sub ho-next"><header class="ho-sub-h"><h4>' + (lv ? 'Lv ' + (lv + 1) + ' に強化' : '建てる') + '</h4>' +
+      (lvOk ? '' : '<span class="ho-req short">' + svg('lock') + 'Lv ' + next.minLevel + ' から</span>') + '</header>' +
+    '<p class="ho-gain">' + svg('chevron') + '<span>' + tx(next.effect) + '</span></p>' +
+    (more.length ? '<div class="ho-soon">' + more.map((r) => '<button type="button" class="ho-soon-i r' + (def(r.out[0]).rarity || 1) + '" data-act="item" data-id="' + esc(r.out[0]) + '" aria-label="' + esc(def(r.out[0]).name) + '">' + itemImg(def(r.out[0]), false, '', 40) + '</button>').join('') + '</div>' : '') +
+    '<div class="ho-cost">' + (chk.rows || []).map((x) => matHTML(x)).join('') + '</div>' +
+    '<button class="btn' + (chk.ok ? ' primary' : '') + ' ho-up" type="button" data-act="up" data-id="' + id + '"' + (chk.ok ? '' : ' aria-disabled="true"') + '>' + (chk.ok ? '' : svg(chk.code === 'level' ? 'lock' : 'warn')) +
+      (chk.ok ? (lv ? '強化する' : '建てる') : chk.code === 'level' ? 'Lv ' + next.minLevel + ' で建てられる' : '材料か費用が足りない') + '</button></section>';
+}
+
+function moduleCard(p, id) {
+  const m = MODULES[id], lv = moduleLevel(p, id), cur = levelData(id, lv), chk = check(p, id);
+  const use = id === 'bench' ? benchHTML(p, lv) : id === 'net' ? trayHTML(p, lv) : '';
+  return '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + '" data-mod="' + id + '">' +
     '<header class="ho-h"><span class="ho-ic">' + svg(m.icon) + '</span><div class="ho-t"><h3 class="ho-name">' + esc(m.name) + '</h3>' +
-    '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span></div>' + pipsHTML(lv) + '</header>' +
-    '<p class="ho-desc">' + tx(m.desc) + '</p>' +
-    '<dl class="ho-eff"><div class="ho-er"><dt>現在</dt><dd>' + tx(cur ? cur.effect : '未建設') + '</dd></div>' +
-    (next ? '<div class="ho-er nx"><dt>Lv ' + (lv + 1) + '</dt><dd>' + tx(next.effect) + '</dd></div>' : '') + '</dl>';
-  if (next) {
-    const why = chk.ok ? '' : chk.code === 'level' ? chk.msg : '材料か費用が不足';
-    h += costHTML(p, next.minLevel, chk.rows || []) +
-      '<div class="ho-act">' + (why ? '<span class="ho-why">' + svg(chk.code === 'level' ? 'lock' : 'warn') + esc(why) + '</span>' : '<span class="ho-why ok">' + svg('check') + '準備完了</span>') +
-      '<button class="btn' + (chk.ok ? ' primary' : '') + ' ho-up" type="button" data-act="up" data-id="' + id + '"' + (chk.ok ? '' : ' aria-disabled="true"') + '>' + (lv ? '強化する' : '建てる') + '</button></div>';
-  } else {
-    h += '<div class="ho-act"><span class="tag good ho-max">' + svg('check') + '最大レベル</span></div>';
-  }
-  if (id === 'bench') h += benchHTML(p, lv);
-  if (id === 'net') h += trayHTML(p, lv);
-  return h + '</article>';
+    '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span><p class="ho-desc">' + tx(m.desc) + '</p></div></header>' +
+    (cur ? '<p class="ho-now">' + svg('check') + '<span>' + tx(cur.effect) + '</span></p>' : '') + use + nextHTML(p, id, lv, chk) + '</article>';
+}
+
+/** The five modules: one button each, with the level and what waits there. */
+function modTile(p, id, on) {
+  const m = MODULES[id], lv = moduleLevel(p, id), chk = check(p, id), n = id === 'net' ? trayOf(p).length : 0;
+  const mark = n ? '<b class="ho-mark num">' + n + '</b>' : chk.ok ? '<b class="ho-mark up">' + svg('plus') + '</b>' : '';
+  const say = n ? n + '点が届いた' : chk.ok ? (lv ? '強化できる' : '建てられる') : lv ? '' : '未建設';
+  return '<button type="button" class="ho-mod' + (on ? ' on' : '') + (lv ? '' : ' unbuilt') + '" role="tab" aria-selected="' + on + '" data-act="mod" data-id="' + id + '">' +
+    '<span class="ho-mod-ic">' + svg(m.icon) + '</span><span class="ho-mod-tx"><b>' + ph(m.name) + '</b>' + pipsHTML(lv) + '<small' + (n || chk.ok ? ' class="good"' : '') + '>' + say + '</small></span>' + mark + '</button>';
 }
 
 async function upgradeFlow(p, id, ctx) {
@@ -127,43 +125,54 @@ async function upgradeFlow(p, id, ctx) {
     '\n' + costs + ' を使います。\n効果：' + chk.next.effect, chk.lv ? '強化する' : '建てる', 'やめる');
   if (!ok || G.profile !== p) return;           // cancelled, or the save was replaced while the dialog was open
   const r = safe(() => upgrade(p, id), { ok: false, msg: '' });
-  if (r.ok) { App.sfx('ui_task'); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
+  if (r.ok) { App.sfx('ui.craft'); App.sfx('ui_task', { delay: 0.6 }); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
   else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
   ctx.header(); ctx.rerender();
 }
 
 export const HideoutPane = {
+  /** A link from the card of an item: { id } of a module, a recipe, or the net. */
+  open(o) {
+    const r = RECIPES.find((x) => x.id === o.id);
+    view.found = r ? r.id : null;
+    view.mod = r ? 'bench' : MODULES[o.id] ? o.id : 'net';
+  },
   render(el) {
     const p = G.profile;
     if (!p) return;
-    const html = '<div class="ho">' +
-      '<div class="ho-head">' + svg('hideout', 'ho-head-ic') + '<p>一度建てた設備はずっと使える。材料は倉庫の品に限り、装備中の品は消費しない。</p></div>' +
-      '<div class="ho-grid">' + MODULE_IDS.map((id) => safe(() => moduleCard(p, id), '')).join('') + '</div>' +
-      '</div>';
-    setHTML(el, html);
+    if (!view.mod) view.mod = firstModule(p);
+    setHTML(el, '<div class="ho">' +
+      '<div class="ho-mods" role="tablist" aria-label="設備">' + MODULE_IDS.map((id) => safe(() => modTile(p, id, id === view.mod), '')).join('') + '</div>' +
+      '<div class="ho-main scroll" data-sk="ho-' + view.mod + '">' + (MODULE_IDS.some((id) => moduleLevel(p, id)) ? '' : hintHTML('hideout', ph('持ち帰ったガラクタで設備を建てる。|一度建てればずっと使える'))) + safe(() => moduleCard(p, view.mod), '') + '</div>' +
+      '</div>');
+    const f = view.found && el.querySelector('.ho-rc.found');
+    if (f) { reveal(f, 'center'); view.found = null; }
   },
   click(act, btn, ctx) {
     const p = G.profile;
     if (!p) return;
     switch (act) {
+      case 'hint': App.sfx('ui_click'); hintRead(btn); return;
+      case 'mod': if (view.mod !== btn.dataset.id) { view.mod = btn.dataset.id; App.sfx('ui.tab'); ctx.rerender(); } return;
+      case 'item': App.sfx('ui_click'); itemCard(btn.dataset.id, ctx); return;
       case 'up': upgradeFlow(p, btn.dataset.id, ctx); return;
       case 'craft': {
         const r = safe(() => craft(p, btn.dataset.id), { ok: false, msg: '' });
-        if (r.ok) { App.sfx('ui_buy'); App.save(); App.toast(r.msg, 'good'); }
+        if (r.ok) { App.sfx('ui.craft'); App.save(); App.toast(r.msg, 'good'); }
         else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
         ctx.header(); ctx.rerender();
         return;
       }
       case 'take': {
-        const r = safe(() => collect(p, btn.dataset.u), { ok: false, msg: '' });
-        if (r.ok) { App.sfx('pickup'); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
+        const it = trayOf(p).find((x) => x.u === btn.dataset.u), r = safe(() => collect(p, btn.dataset.u), { ok: false, msg: '' });
+        if (r.ok) { App.sfx('pickup', { kind: itemSoundOf(def(it)) }); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
         else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
         ctx.header(); ctx.rerender();
         return;
       }
       case 'takeall': {
         const r = safe(() => collectAll(p), { ok: false, msg: '' });
-        if (r.ok) { App.sfx('pickup'); App.haptic('pickup'); App.save(); App.toast(r.msg, r.left ? 'warn' : 'good'); }
+        if (r.ok) { App.sfx('pickup', { kind: 'cloth' }); App.haptic('pickup'); App.save(); App.toast(r.msg, r.left ? 'warn' : 'good'); }
         else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
         ctx.header(); ctx.rerender();
       }
