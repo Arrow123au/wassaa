@@ -325,6 +325,7 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
   -webkit-user-drag: none;
 }
 .ii-i[hidden] { display: none; }
+img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browsers put a white frame around an img without one */
 .ii-s {
   position: absolute;
   left: 4px;
