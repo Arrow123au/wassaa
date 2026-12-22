@@ -2,7 +2,7 @@
 // the wounds do to the runner, how long medicine works, and below or beside it what would help, the best first. One tap uses it.
 //   selfOf(session)            the actor to look at: the player of the raid, or the runner as he is at home (care.js)
 //   homeNeeds(a)               what is worth doing before the next raid (nothing hurries there): as body.js needs()
-//   helpers(a, stocks, home)   { want, use: [{ it, d, n, where, does, score }], rest: [...], lack: [text] }; stocks: [{ grid, where }]
+//   helpers(a, stocks, home, wanted)  { want, use: [{ it, d, n, where, does, score }], rest: [...], lack: [text] }; stocks: [{ grid, where }]
 //                              in a raid use[0].it is what the quick button would take (player.js healPick)
 //   bodyPane(session)          a pane for Session.showPane (invui.js), kept up to date by update()
 import { G } from '../core/state.js';
@@ -59,14 +59,21 @@ export function doesFor(a, d, home) {
   return out;
 }
 
-export function helpers(a, stocks, home = false) {
+/** At home there is time: the cheap things come first, what somebody asks for last, and a 幻 thing is never proposed. */
+const homeCost = (d, cost) => (d.rarity >= 6 ? 1e6 : Math.min(60, cost / 300));
+
+export function helpers(a, stocks, home = false, wanted = null) {
   const want = home ? homeNeeds(a) : needs(a), by = new Map();
   for (const { grid, where } of stocks) for (const e of grid.items) {
     const it = e.it, d = def(it);
     if (!d.use || (d.type !== 'med' && d.type !== 'food')) continue;
     const r = by.get(it.id);
     if (r) { r.n += it.n || 1; if (home && r.where === where && (it.q ?? 99) < (r.it.q ?? 99)) { r.it = it; r.grid = grid; } continue; }   // at home the opened one first
-    by.set(it.id, { it, d, grid, where, n: it.n || 1, score: want.length ? useScore(a, d.use, want, d.uses > 1 ? d.value / d.uses : d.value) : 0 });
+    const cost = d.uses > 1 ? d.value / d.uses : d.value;
+    let score = want.length ? useScore(a, d.use, want, cost) : 0;
+    if (home && score > 0) score = Math.max(d.rarity >= 6 ? 0 : 0.1, score - homeCost(d, cost));
+    const asked = home && score > 0 && !!wanted && wanted(it.id);
+    by.set(it.id, { it, d, grid, where, n: it.n || 1, score: asked ? score / 100 : score, asked });
   }
   const all = [...by.values()], use = all.filter((r) => r.score > 0).sort((x, y) => y.score - x.score);
   for (const r of all) r.does = doesFor(a, r.d, home);
@@ -142,7 +149,7 @@ export function bodyPane(s) {
     const left = r.d.uses > 1 ? '残り' + (r.it.q ?? r.d.uses) + '回' : r.n > 1 ? '×' + r.n : '';
     nm.append(h('b', '', r.d.name), h('small', 'num', left));
     const time = home ? (r.where ? r.where : '') : Math.round(secs(r.d) * 10) / 10 + '秒';
-    say.innerHTML = ph((r.does.length ? r.does.join('・') : factLine(r.d)));
+    say.innerHTML = (r.asked ? '<em>依頼などで必要</em>' : '') + ph((r.does.length ? r.does.join('・') : factLine(r.d)));
     t.append(nm, say);
     const go = h('span', 'bh-go');
     go.append(h('b', '', useWord(r.d)), h('small', 'num', time));
@@ -191,7 +198,7 @@ export function bodyPane(s) {
     for (const { grid } of stocks) for (const e of grid.items) { const d = def(e.it); if (d.use) sg += e.it.id + (e.it.q ?? '') + (e.it.n || ''); }
     if (!force && sg === sig) return;
     sig = sg;
-    found = helpers(a, stocks, home);
+    found = helpers(a, stocks, home, (id) => s.wanted(id));
     const rep = home ? bodyReport(G.profile) : null;
     head.innerHTML = found.want.length ? '<b>' + (home ? '直せる所' : 'いま必要') + '</b>' + found.want.filter((n) => n.id !== 'stamina' || found.want.length === 1).slice(0, 4).map((n, i) => '<span class="bd-need' + (i ? '' : ' first') + '">' + ph(n.label) + '</span>').join('')
       : '<b>どこも悪くない</b>';
