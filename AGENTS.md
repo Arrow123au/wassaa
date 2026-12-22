@@ -26,7 +26,8 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 
 ## 画面の文言
 - 日本語で短く、くだけすぎない。確認ダイアログは敬体（〜しますか？／〜です）。それ以外のボタン・説明・トーストは、常体か体言止め。
-- 用語：セーフポーチは「倒れても残る」、品物の助数詞は「点」、制御盤は「起動する」、体力は「HP」、「全部」は「すべて」、赤い灯は「発炎筒」（「発煙筒」とは書かない）。
+- 用語：セーフポーチは「倒れても残る」、品物の助数詞は「点」、制御盤は「起動する」、体力は「HP」、「全部」は「すべて」、赤い灯は「発炎筒」（「発煙筒」とは書かない）、出口は「脱出地点」、鍵のかかった部屋は「保管庫」。使わない語は `tests/words.test.mjs` が見つける。
+- 拠点の画面の文は、`js/ui/dialog.js` の `ph()`（見出しやラベル）と `tx()`（説明文）に通す。行の終わりに1文字だけ残らず、値段やカタカナの語が途中で切れない。
 - 狭い場所（ボタン、チップ、HUD）からはみ出さないか、`node tools/smoke.mjs --shots` の画面写真（`.shots/`）で確かめる。
 
 ## フォント
@@ -50,6 +51,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | タッチ操作 E2E | `node tests/input.e2e.mjs` |
 | セーブ同期 E2E | `node tests/sync.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
+| 拠点とリザルトの全画面 E2E（7つの画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
 | 霧中通信 E2E（3マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | 音（全効果音と曲の音量・途切れ） | `node tools/audiocheck.mjs --quiet` |
@@ -61,7 +63,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
 | `js/core/` | セーブ（save.js）、入力、効果音（audio.js）、曲（music.js、score.js）、イベント、共通処理 |
-| `js/raid/` | レイド本体（raid.js）、敵AI、戦闘、プレイヤー、演出、霧中通信（signal.js）、封鎖物資箱（supply.js） |
+| `js/raid/` | レイド本体（raid.js）、敵AI、戦闘、プレイヤー、演出、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画（製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js） |
 | `js/ui/` | 拠点の画面（hubparts.js、screens.js）、無線記録（signals.js）、HUD、持ち物、隠れ家、ダイアログ、コーチ |

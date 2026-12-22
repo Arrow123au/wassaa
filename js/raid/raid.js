@@ -592,7 +592,7 @@ export class Raid {
     for (const ex of this.extracts) {
       if (ex.kind === 'switch' && ex.openAt != null && !ex.open && this.t >= ex.openAt) {
         ex.open = true;
-        emit('toast', { msg: ex.name + ' が到着した', kind: 'good' });
+        emit('toast', { msg: ex.name + 'が到着した', kind: 'good' });
         emit('siren', { ex });
         this.emitNoise(ex.x + ex.w / 2, ex.y + ex.h / 2, 1400, 'switch', null);
       }

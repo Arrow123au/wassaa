@@ -58,6 +58,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
 | js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
+| js/raid/signal.js, supply.js, container.js | core | the two optional encounters (§13, §14.1) and what they share |
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
@@ -67,9 +68,11 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/render/fx.js | fx agent | particles, decals, lights, screen shake |
 | js/core/input.js | input agent | touch joysticks/buttons + keyboard/mouse |
 | js/render/render.js | render agent (wave 2) | camera, static layer, lighting, entity drawing |
+| js/render/refinery.js, shipyard.js, signal.js | render agent (wave 2) | site art of two maps, the radio |
 | js/raid/ai.js | ai agent (wave 2) | enemy behaviour |
 | js/ui/hud.js | hud agent (wave 2) | in-raid HUD |
-| js/ui/invui.js, js/ui/screens.js, css/ui.css | ui agents (wave 2) | inventory grids, hub screens |
+| js/ui/invui.js, screens.js, hubparts.js, dialog.js, css/{inv,screens}.css | ui agents (wave 2) | inventory grids, hub and result screens |
+| js/ui/signals.js, signalnav.js, css/signals.css | ui agents (wave 2) | 霧中通信: journal, banner, guide in the raid (§13) |
 | js/data/hideout.js, js/game/hideout.js, js/ui/hideoutui.js, css/hideout.css | hideout (§12) | 隠れ家 data, logic, hub tab |
 
 ## 3. Data model
@@ -167,7 +170,8 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   cond: { fog:'light'|'heavy', label, visRange },
   stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, picked: [], startValue },
   state: 'play'|'dead'|'extracted'|'mia', result: null|summary,
-  extracting: null|{ ex, t } }
+  extracting: null|{ ex, t },
+  signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1) }
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
@@ -196,13 +200,13 @@ coordinates. Legend (one char = one tile):
 | `+` | doorway (indoor floor) | ✓ | ✓ | ✓ |
 | `#` | concrete wall, storage tank or flare stack | ✗ | ✗ | full |
 | `%` | brick wall | ✗ | ✗ | full |
-| `H` | shipping container wall (steel) | ✗ | ✗ | full |
+| `H` | shipping container wall (steel); in the shipyard also ribs, hull plating, crane feet and the engine | ✗ | ✗ | full |
 | `w` | window | ✗ | ✓ | ✓ |
-| `f` | chain-link fence | ✗ | ✓ | ✓ |
+| `f` | chain-link fence; in the shipyard also the edge of the dry dock | ✗ | ✓ | ✓ |
 | `~` | deep water | ✗ | ✓ | ✓ |
 | `T` | tree | ✗ | ✗ | full |
 | `v` | vehicle wreck (low cover) | ✗ | ✓ | low |
-| `c` | crates / sandbags / pipe racks (low cover) | ✗ | ✓ | low |
+| `c` | crates / sandbags / pipe racks (low cover); in the shipyard also keel blocks, timber and steel stock | ✗ | ✓ | low |
 | `D` | locked vault door (opens with key_vault) | ✗→✓ | ✗→✓ | full→✓ |
 | `K` | container: crate 木箱 | ✗ | ✓ | low |
 | `W` | container: weapon case 武器ケース | ✗ | ✓ | low |
@@ -229,7 +233,7 @@ accepts either this id or a full definition. The result records the actual map i
 
 The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mjs` emits the collision
 grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
-`node tools/mapcheck.mjs` to validate all three destinations. The shipyard is described in §14. 西放水路 is always open. 干潮の浅瀬 opens
+`node tools/mapcheck.mjs` to validate all three destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
@@ -287,7 +291,7 @@ no amber-on-black HUD, no emoji icons (draw icons). Fonts: "Big Shoulders Displa
 "Zen Kaku Gothic New" (Japanese UI), "Dela Gothic One" (big Japanese headings).
 Characters are readable top-down figures with outlines: runner = tan/khaki, strays = mismatched
 brown/olive rags, wardens = charcoal with a white armband, rivals = slate blue. 鉄面 wears charcoal heavy
-armour and a steel mask. 残火 wears a red fire helmet and reflective bands.
+armour and a steel mask. 残火 wears a red fire helmet and reflective bands. 鯨骨 wears a brass welding mask, dark blue overalls and pale cyan bands.
 
 ### 6.1 Icon vocabulary (def.icon values, one drawing per key)
 `pistol, smg, shotgun, rifle, dmr, ammo_small, ammo_rifle, ammo_shell, vest_soft, vest_plate, vest_heavy,
@@ -429,9 +433,10 @@ buffer at ½ resolution (¼ on 'low'); outside the polygon the world is dark sla
 visible (memory); inside the polygon but outside the 115° view cone it is dimmed. Actors are drawn only if
 `a.seenByPlayer` (or the player); corpses/containers/ground piles only inside the polygon (containers also as faint
 outlines once seen). Draw order: static ground layer → FX.drawGround → extracts/switches → piles → containers →
-corpses → bullets (short bright streaks from (px,py) to (x,y)) → actors → FX.drawAir → darkness/fog layer (with
+corpses → bullets (short bright streaks from (px,py) to (x,y)) → actors → the shipyard's crane girders → FX.drawAir → darkness/fog layer (with
 `FX.lights` punched in additively, drifting fog wisps) → screen-space overlays (aim line/laser to max 160px,
 interaction highlight, AI alert marks '?'/'!' above seen enemies from `a.brain.state`/`a.alert`).
+The static layer runs 14 tiles past the map border and dissolves there into a fog bank (§14.2).
 Performance: DPR by quality (low 1, med ≤1.5, high ≤2). A frame-pacing watchdog steps high → med → low → 'min'
 (low at 0.75 CSS px) after two 2.5 s windows with > 25% missed-vsync frames, never back up by itself; the user's setting
 is the upper bound. `Render.quality()` returns the effective level; a step emits `render_quality` { q, auto, slow } (HUD
@@ -485,7 +490,7 @@ export const InvUI = {
 Grid UI for equipment slots, rig/pockets/backpack/pouch, loot (container/corpse/ground) and the stash. Interactions
 (touch-first): tap = item card (name, type, rarity, value, weight, stats, actions: use/equip/unload/split/drop/sell
 in hub), double-tap = quick move to the best destination, long-press 300 ms (or mouse drag) = drag with a ghost,
-rotate button while dragging, drop-target highlighting (valid green / invalid red). Loot pane buttons: 全部取る
+rotate button while dragging, drop-target highlighting (valid green / invalid red). Loot pane buttons: 全回収
 (take all), 貴重品だけ (take valuables), 整理 (sort). Uses inventory.js (canPlace, place, removeItem, autoPlace,
 mergeStack, splitStack, sortGrid, allowedIn), profile.js (slotAccepts, fixBagKind, sell, sellPrice) and
 icons.js `iconURL(def(it), cellPx, dpr, rotated)`. Cell size 40–48 css px on phones. Must handle 360×640 portrait.
@@ -640,10 +645,10 @@ Recipes (bench level, inputs + fee → output; sell values at ×0.55): 1 `r_a9` 
 (`aria-disabled` with the reason when not possible; a tap explains it in a toast; otherwise a confirm dialog). 作業台
 lists unlocked recipes with 作る (materials have/need, fee, reason when short). 漂着網 shows the tray with 回収 /
 すべて回収. Sounds: ui_task (upgrade), ui_buy (craft), pickup (collect), ui_error (refusal). The tab bar keeps 7 tabs
-without scrolling: ≥ 44 px tap targets on 390×844, 844×390 and 667×375. Landscape screens under 400 px tall let the
-tabs share the column down to 36 px (640×360: 43 px; 812×375 with a 21 px home-bar inset: 42 px, all above the inset);
-under 360 px the labels also shrink to 11 px. `tests/hideout.e2e.mjs` (`--shots`) covers the flow on the three
-viewports above; `tools/smoke.mjs` opens the tab and checks the bar at 640×360 and at 812×375 with the inset.
+without scrolling, each at least 44 px high with a 12 px label at every supported size (844×390: 48 px, 640×360: 50 px,
+568×320: 44.6 px, 844×390 with a 21 px home bar: 45 px). Landscape screens of 385 px or less hide the wordmark to make that
+room. `tests/hideout.e2e.mjs` (`--shots`) covers the flow on 390×844, 844×390 and 667×375; `tools/smoke.mjs` opens the tab
+and checks the bar at 640×360 and at 812×375 with the inset.
 
 ## 13. 霧中通信
 
@@ -683,10 +688,105 @@ for that map, including entries from before unlock. Claiming the last reward add
 the stash with ammunition and unlocks repeat purchases. The existing ordinary offers are unchanged.
 The unit and browser checks are `tests/signal.test.mjs` and `tests/signal.e2e.mjs`.
 
-## 14. The shipyard, the supply crate and the hub helpers
-- **3rd Raid Destination — 黒崎造船所 (`shipyard`, 110×84, Lv 5)**: Fixed-seed generator `tools/mapgen_shipyard.mjs` and procedural renderer `js/render/shipyard.js` (graving drydock 第一乾ドック with keel blocks, gantry crane rails, hull assembly hall 船体組立棟 with vault door `D`, boss 「鯨骨」 in `PAL_KEEL`). Extracts: 南船台 (`slip`, always), 防波堤灯台 (`beacon`, chance 0.50), 資材搬出門 (`freight_gate`, paid 5,000 CR), 起重機船 (`crane_barge`, switch `sw_flood` 水門制御盤, 50 s delay).
-- **Mid-Raid Tactical Event — 封鎖物資箱（赤色発煙筒）**: Seeded outdoor supply drop (`raid.supplyDropAt` 180–230 s, `raid.spawnSupplyDrop()` / `raid.updateSupplyDrop(dt)`) placing a tier-3 `crate` (`flareDrop: true`, guaranteed `v_flarebox` + high-tier loot), emitting crimson `FX.flare(x, y, t)` light/smoke/sparks, periodic AI-attracting noise pulses, and a map marker on the full-map overlay.
-- **Hub Meta & QoL**:
-  - **一括補充 (`quickResupply(p, dryRun)`)**: On the 出撃 tab, tops up equipped magazines, 2 spare magazines per caliber, bleed control (`hemostat` or `bandage×2`), and healing (`surgkit` or `medkit`) — pulling from `stash` first and buying only missing packs from Minato.
-  - **今回の特需 +35% (`hotDemand(p)`, `isHotItem(p, id)`, `sellPrice(it, p)`)**: 3 deterministic valuables rotate every raid (`p.stats.raids`) and sell to Minato for `×1.35` over base sell price (`issued` items excluded; `sellPrice(it)` without profile and `netWorth(p)` remain unchanged).
-  - **Visual & Audio Assets**: Minato portrait (`assets/minato.jpg` with SVG fallback), app icons (`assets/icon.png`, `assets/icon-192.png`, `favicon.ico`), and non-raid BGM (`assets/bgm_hub.mp3` loop for title/hub, `assets/bgm_result.mp3` for result screen; raid stays BGM-free with harbour ambient only; `BGM` slider in 設定).
+## 14. The supply crate, the shipyard, resupply and demand
+
+### 14.1 封鎖物資箱 (`js/raid/supply.js`, numbers in `SUPPLY` of `js/config.js`)
+
+One crate per raid lands under a burning hand flare (発炎筒). It is optional, like the radio encounter, and
+independent of it. `scheduleSupply(raid, on)` fixes only the moment at raid start: 180–230 s in. The place is
+chosen when it lands, because it depends on where the runner is by then. The crate has its own seeded stream
+(`raid.supplyRng`), so the same seed gives the same loot, spawns and AI decisions with and without it.
+`new Raid({ …, supply: false })` leaves it out (tests, measurements).
+
+- **When**: it waits while an extraction countdown runs or while the runner is receiving a radio signal. With less
+  than 150 s left it does not come at all.
+- **Where** (`landingSite`): outdoor floor with all eight neighbours free, 22–60 walking steps and at least 15 tiles in a
+  straight line from the runner, out of their sight, 8 tiles from every exit and 18 from the boss's post, clear of loot,
+  switches, doors and the radio. Of up to 16 random spots it takes the first that at least two enemies would come to, or the best of them.
+- **What it is**: a container of kind `supply` (5×4) in `raid.containers`, not one of the map's `CONTAINERS`. Its tile
+  becomes solid (`map.version++`), like every other container. `raid.supplyDrop` holds
+  `{ x, y, tx, ty, container, t, active, reached, calls, callAt, called }`. `supplyState(drop)` is `burning` → `out`
+  (the crate stays and can be looted) → `empty`.
+- **Contents** (`rollSupplyDrop(rng, level)`): always a flare case (v_flarebox), a loaded gun with spare rounds,
+  medicine and one valuable. Three stages by the level the map asks for: about 26,000 / 38,000 / 54,000 CR. No AP
+  rounds, battle rifle or vault key on the port.
+- **Who comes**: the landing is a noise within 40 tiles, and everybody calm looks up. Then 1–3 enemies, one every 10 s,
+  are called by `aiLure`. Strays and wardens walk over and search the place once. A rival rummages for 8–11 s and
+  carries off the best piece (it is on the body). `aiFree` says who can be called: never the boss group, a sentry,
+  somebody who is fighting or on a trail, or a rival on the way out. Nobody is called twice.
+- **What the player sees**: a toast, a siren, a red light with smoke for 90 s (`FX.flare`, dying down over the last 8 s),
+  an edge marker with the distance until the runner has come within 4 tiles in sight of it or opened it, and a mark on
+  the chart. The marker keeps clear of buttons, prompts, enemy chevrons and damage wedges, or hides.
+
+Tests: `tests/supply.test.mjs`.
+
+### 14.2 黒崎造船所 (`shipyard`, 110×84, Lv 5)
+
+`tools/mapgen_shipyard.mjs` (fixed seed) writes each landmark once: its collision tiles and the geometry
+`js/render/shipyard.js` draws it from, so the picture and the walls cannot drift apart. The map definition therefore
+carries `berth, shells, ribs, keel, ways, rails, crane, dock, quay, pontoon, weigh, props, decals` beside the usual
+fields. `decals` are paint and fittings flush with the ground and never part of the collision grid.
+
+The unfinished hull No. 14 stands on its berth in the west (`cranes`, `slipway`): ribs and stretches of plating that block sight,
+launching ways and keel blocks one can crouch behind, a gantry crane across it. East of the assembly hall lies 第一乾ドック,
+drained, with the engine that hull No. 13 left behind. The hall (`assembly`) has a bow section round the post of 鯨骨 and three
+guards, the vault door at (49,31) and the 水門制御盤 at (58,44) in its south-east corner. The steel yard, the freight gate and the
+workshops are in the north, the paint shop, the fitting-out quay (the crane barge docks there) and a work pontoon in the south.
+Nine zones, nine entry points. The generator checks that every yard space has two ways in, and the raid that nobody starts in an
+enemy's sight.
+
+| Extract | Kind |
+|---|---|
+| 南船台 `slip` | always |
+| 防波堤灯台 `beacon` | chance 0.50 |
+| 資材搬出門 `freight_gate` | paid, 5,000 CR |
+| 起重機船 `crane_barge` | 水門制御盤 `sw_flood`, 50 s |
+
+Static parts are painted chunk by chunk (`paintYardGround` under the tiles, `paintShipyard` over them, `ownedTiles` = tiles whose
+plain sprite is left out). The girders of the crane hang above everybody: `drawOverhead` in render.js draws one cached bitmap that
+fades to 22% as soon as the player or an enemy in sight comes under the steel. `drawBarge` is the barge at its berth.
+
+On all three maps the ground does not stop at the border: the static layer is painted 14 tiles further (`outskirts()`: the sea stays
+sea, roads run on) and dissolves there into a fog bank. Collision, sight and spawns keep the exact border.
+
+Tests: `tests/map_shipyard.test.mjs`, `tests/sim.test.mjs`, `tests/ai.test.mjs`.
+
+### 14.3 補充 (`quickResupply(p, dryRun)`, `js/game/profile.js`)
+
+Fills the magazines of both equipped guns, two spare magazines per calibre, something that stops bleeding and one kit
+that heals 30 HP or more. Returns `{ ok, needed, cost, moved, bought, msg }`. `dryRun` answers without changing anything
+(the button's price).
+
+- Owned goods first: bags, then stash, and for magazines the pouch last. Nothing is ever put into the pouch. What the pouch holds
+  counts as carried.
+- Only standard rounds (FMJ, buckshot) are bought. AP rounds and slugs come only from what the player owns.
+- Packs are bought at the normal price and only when every round has a place. What does not fit in the bags goes to the stash.
+- `needed && !ok` means that something is missing and nothing can be done. `msg` says what is in the way: no room, no credits, or
+  nothing on sale.
+- Free-issue goods stay free issue in a magazine and in a bag and never merge with ordinary ones.
+
+### 14.4 今回の特需 (`hotDemand(p)`, `isHotItem(p, id)`, `sellPrice(it, p)`)
+
+Three valuables sell for 35% more (`BROKER.hotMul`). The raid count shuffles `BROKER.hotPool`; the list is the first three the
+player's level allows (`minLevel`: the level at which the goods can be found). A new raid changes the list, a level-up only
+slips new goods in. `sellPrice(it, p)` is the one price for the item card, the dialogs, the trade tab and `sell()`. A bag adds up
+its contents, each by its own rule. Without `p` there is no bonus, and `netWorth(p)` ignores it.
+
+Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs`.
+
+### 14.5 Hub screens (`js/ui/hubparts.js`, `screens.js`, `signals.js`)
+
+- **出撃**: one button per map (a locked one shows its level), the exits with their kind, one line about the switch exit, 補充 with
+  its price. 補充 is a quiet 補充済み when nothing is missing, and stays tappable (`aria-disabled`) when neither the stash nor the
+  credits can help, so that the toast can say why. The map card is laid out by the height of its own column (a size container),
+  because the home bar and the 支給品 box shorten that column.
+- **取引**: the three goods of 今回の特需 are buttons (`data-act="hot"`): one that is in the stash opens 売る at its row, one that is
+  worn or packed in a bag leads to 倉庫.
+- **依頼**: finished jobs with a reward first, then the active ones. Locked jobs are folded by area and claimed ones at the end
+  (`details.tk-fold`, `data-act="fold"`).
+- **記録**: the three stations stand in one column or in three. The ending comes in two steps once all nine recordings are in.
+- `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
+- Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark) and running text through `tx()` (keeps the last
+  word, katakana words and prices in one piece), both in `js/ui/dialog.js`. Both escape their input.
+
+Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (seven screen sizes, notch insets, reduced motion).
