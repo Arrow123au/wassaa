@@ -548,7 +548,8 @@ Noises other than gunfire and voices turn heads, and only a repeated one draws s
 (everybody within `invLeash` goes to look): the radio's pulse, a forced door, and a control panel or siren within a
 quarter of its radius.
 
-**The start.** Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol walks to a place within
+**The start.** Of half the entries, drawn by lot, the player gets the one farthest from the enemies. From the third raid on (`near` false,
+set by main.js) entries within 30 tiles of an exit that stands open are left out (`FAR`). Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol walks to a place within
 18 tiles of it or past it, no rival for 80 s within 30 (`ENTRY_T`, `ENTRY_R`, `ENTRY_T_RIVAL`, `ENTRY_R_RIVAL`; `pastEntry` tests the straight
 line to a goal and then the way that was found). Whoever stands closer may walk away.
 

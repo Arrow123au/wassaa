@@ -198,12 +198,13 @@ function fixOf(p, note, kitSt, res) {
     return /弾/.test(note) ? ['弾を買う', 'shop', 'yoichi:ammo'] : ['薬を買う', 'shop', 'nagi:med'];
   }
   if (/骨折|重傷/.test(note)) return ['診療所へ', 'clinic'];
+  if (/倉庫にある/.test(note)) return ['倉庫で装備する', 'gostash'];
   if (/喉|腹/.test(note)) return allItems([p.stash, ...carriedGrids(p.loadout)]).some((it) => def(it).type === 'food') ? ['倉庫で食べる', 'gostash'] : ['診療所へ', 'clinic'];
   if (/戦利品/.test(note)) return ['倉庫へ入れる', 'stow'];
   return null;
 }
 /** A note may break before what is missing. */
-const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める)/, '$&|'));
+const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める)|と(?=バックパック)|が(?=倉庫)/g, '$&|'));
 /** From the second raid on, until he has used the switch or closed the sheet that says it: the insurance stands with what is not in order. */
 const NO_INS = '保険をかけていない';
 const insNew = (p) => !!p.stats.raids && !p.flags.tutorial && !p.flags.ins && !p.flags.insTold && !!(p.loadout.primary || p.loadout.secondary) &&

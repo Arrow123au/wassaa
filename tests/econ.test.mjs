@@ -109,6 +109,17 @@ test('[13] free kit puts spare rounds and the bandage in the pockets; soft deplo
   assert.deepEqual(deployNotes(p), ['骨折したまま', '腹が減っている']);
   p.body = null;
   assert.deepEqual(deployNotes(p), []);
+  // what lies at home does not help out there; a vest that is worn out is no loss
+  p.loadout.armor = p.loadout.backpack = null; p.stash.items = [];
+  assert.deepEqual(deployNotes(p), []);
+  autoPlace(p.stash, newItem('vest_soft', { d: 5 }));
+  assert.deepEqual(deployNotes(p), []);
+  autoPlace(p.stash, newItem('vest_soft'));
+  assert.deepEqual(deployNotes(p), ['アーマーが倉庫にある']);
+  autoPlace(p.stash, newItem('bp_day'));
+  assert.deepEqual(deployNotes(p), ['アーマーとバックパックが倉庫にある']);
+  p.loadout.armor = newItem('vest_soft');
+  assert.deepEqual(deployNotes(p), ['バックパックが倉庫にある']);
 });
 
 test('loot on the player: found by the deploy notes, moved to the stash in one go, nothing lost on the way', () => {

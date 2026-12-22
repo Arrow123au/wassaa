@@ -695,7 +695,7 @@ export function deployWarning(p) {
   return '';
 }
 
-/** Soft, non-blocking deploy notes (shown on the deploy tab only): a gun without rounds or spares, no meds, open wounds, loot still on you. */
+/** Soft, non-blocking deploy notes (shown on the deploy tab only): a gun without rounds or spares, no meds, open wounds, gear left at home, loot still on you. */
 export function deployNotes(p) {
   const lo = p.loadout;
   const ws = [lo.primary, lo.secondary].filter(Boolean);
@@ -713,6 +713,8 @@ export function deployNotes(p) {
   if (body.worst === 'bad') out.push(body.parts.some((q) => q.frac) ? '骨折したまま' : '重傷のまま');
   if (body.w < 35) out.push('喉が渇いている');
   if (body.e < 35) out.push('腹が減っている');
+  const home = ['armor', 'backpack'].filter((k) => !lo[k] && p.stash.items.some(({ it }) => def(it).type === k && !(it.d < (def(it).dur || 0) * 0.2)));   // not a vest in shreds
+  if (home.length) out.push(home.map((k) => SLOT_NAMES[k]).join('と') + 'が倉庫にある');
   if (packedLoot(p).some((e) => e.grid !== lo.pouch)) out.push('戦利品を持ったまま');
   return out;
 }
