@@ -278,8 +278,12 @@ async function run(width, height, notch) {
   await rules('出撃の前に', '#modal');
   await press('.dp-check [data-act="resupply"]');
   await press('.dp-check [data-act="stow"]');
-  check(D + '出撃の前に: both points put right in the sheet', await look(() => !!document.querySelector('.dp-allset') && window.__fog.G.profile.stash.items.some((e) => e.it.id === 'v_watch')));
+  // the insurance is told once, with the other points: it goes with the switch or when the sheet is closed
+  check(D + '出撃の前に: the insurance is offered with its price', await look(() => { const b = document.querySelector('.dp-check [data-act="ins"]'); return !!b && document.querySelectorAll('.dp-check li').length === 1 && b.textContent.includes(window.__T.M.insuranceCost(window.__fog.G.profile).toLocaleString('en-US')); }));
+  await press('.dp-check [data-act="ins"]');
+  check(D + '出撃の前に: all points put right in the sheet', await look(() => !!document.querySelector('.dp-allset') && window.__fog.G.profile.flags.ins && window.__fog.G.profile.stash.items.some((e) => e.it.id === 'v_watch')));
   await press('#modal [data-close]');
+  check(D + '出撃: without the insurance it is not told again', await look(() => { const p = window.__fog.G.profile; p.flags.ins = false; window.__fog.App.show('hub', 'deploy'); return p.flags.insTold && !document.querySelector('.dp-state.warn'); }));
   await press('.dp-back .nw');
   check(D + '出撃: insured gear is fetched with one tap', await look(() => !document.querySelector('.dp-back') && window.__fog.G.profile.stash.items.some((e) => e.it.id === 'helm_combat')));
   await clean();

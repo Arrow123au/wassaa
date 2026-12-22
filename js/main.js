@@ -250,7 +250,6 @@ function onRaidEnd({ state, result }) {
     ending = false;
     paused = false;
     show('result', G.lastResult);
-    if (applied.protected) safe(() => App.toast('初回の保護で、持ち込んだ装備が戻った', 'good'), 'toast');
   }, delay);
 }
 

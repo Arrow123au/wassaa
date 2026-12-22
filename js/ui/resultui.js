@@ -136,7 +136,8 @@ function render(root, arg) {
     const pouch = p && p.loadout && p.loadout.pouch, gone = ap.gone || [];
     side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
       '<p class="rs-lost-tx">' + tx(prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
-        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
+        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') +
+        (p && !ap.covered && !p.flags.ins && !p.flags.insTold ? tx('保険をかけておけば、装備は戻ることが多い。') : '') + '</p>' +
       (!prot && gone.length ? pics(gone, 7) : '') +
       (r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
       (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +
