@@ -86,11 +86,11 @@ function insuranceHTML(p) {
   const rows = LOADOUT.filter(([k]) => p.loadout[k]).map(([k, name]) => {
     const it = p.loadout[k], d = def(it), e = by.get(k);
     return '<div class="ins-r r' + d.rarity + (e ? '' : ' off') + '"><span class="of-ic">' + itemImg(d, false, '', 40) + '</span><span class="ins-n"><small>' + name + '</small>' + itemName(d) + '</span>' +
-      (e ? '<span class="ins-c">戻る見込み<b class="num">' + Math.round(e.chance * 100) + '%</b></span><b class="num ins-p">' + fmt(e.cr) + '</b>' : '<span class="ins-x">' + (it.issued ? '支給品は対象外' : '幻の品は対象外') + '</span>') + '</div>';
+      (e ? '<span class="ins-c">見込み<b class="num">' + Math.round(e.chance * 100) + '%</b></span><b class="num ins-p">' + fmt(e.cr) + '</b>' : '<span class="ins-x">' + (it.issued ? '支給品は対象外' : '幻の品は対象外') + '</span>') + '</div>';
   });
   return got + wait + '<button class="sv-sw' + (on ? ' on' : '') + '" type="button" role="switch" aria-checked="' + on + '" data-act="ins"><span class="sw-tx"><b>出撃のたびに保険をかける</b><small>' + ph(on ? '次の出撃で ' + fmt(cr) + ' CR を払う' : '倒れて失くした装備を|手下が探して持ち帰る') + '</small></span><i class="sw" aria-hidden="true"></i></button>' +
     (on && cr > p.credits ? '<p class="sv-note bad">' + ph('クレジットが足りない。|このままだと保険なしで出る') + '</p>' : '') +
-    (rows.length ? sec('いまの装備', '掛け金 <b class="num">' + fmt(cr) + '</b> CR') + '<div class="ins">' + rows.join('') + '</div>' : none('装備を整えると|掛け金が決まる')) +
+    (rows.length ? sec('いまの装備', '戻る見込みと掛け金・合計 <b class="num">' + fmt(cr) + '</b> CR') + '<div class="ins">' + rows.join('') + '</div>' : none('装備を整えると|掛け金が決まる')) +
     '<p class="sv-note">' + ph('珍しい品ほど戻りにくい。|バッグの中身は保険の対象外') + '</p>';
 }
 
@@ -128,7 +128,7 @@ function rumorHTML(p) {
   const r = p.rumor, now = shopRound(p), l = r && LOCK_BY_ID[r.lock];
   if (!l || now >= r.until) return '<div class="rumor none">' + svg('ear') + '<p>' + ph((p.level || 1) < 3 ? 'Lv 3 になるころ、|幻の品の噂が耳に入りはじめる' : 'いまは噂がない。|出撃から戻ると、ときどき新しい噂が届く') + '</p></div>';
   const d = def(r.id), left = r.until - now, seen = inDex(p, r.id);
-  return '<div class="rumor"><button class="rumor-pic" type="button" data-act="rumor" aria-label="' + esc(d.name) + 'の説明">' + itemImg(d, false, '', 96, !seen) + '</button><div><b class="rumor-n">' + itemName(d) + '</b><p>' + ph('「' + MAPS[l.map].name + 'の' + l.zone + '、|鍵のかかった' + l.box + 'の中」だって') + '</p><small>' + ph('あと' + left + '回の出撃まで') + '</small></div></div>';
+  return '<div class="rumor"><button class="rumor-pic" type="button" data-act="rumor" aria-label="' + esc(d.name) + 'の説明">' + itemImg(d, false, '', 96, !seen) + '</button><div><b class="rumor-n">' + itemName(d) + '</b><p>' + ph(MAPS[l.map].name + 'の|' + l.zone + '、|鍵のかかった|' + l.box + 'の中だって') + '</p><small>' + ph('あと' + left + '回の出撃まで') + '</small></div></div>';
 }
 function yuraHTML(p) {
   const gauge = (name, c, icon) => '<div class="gauge"><span>' + svg(icon) + name + '</span><b class="num">' + c.have + '<small>/' + c.of + '</small></b><span class="bar" data-p="' + (c.have / Math.max(1, c.of)).toFixed(3) + '"><i></i></span></div>';

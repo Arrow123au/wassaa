@@ -105,7 +105,8 @@ function trustGains(p, id) {
 }
 function goodsHTML(p, id, young) {
   const all = shopOffers(p, id), W = safe(() => wantsOf(p)) || { task: new Map(), set: new Map(), up: new Map() };
-  const chips = kindChips(all.map((o) => o.def)), on = all.filter((o) => inKind(o.def)), row = (o) => offerRow(o, p, W);
+  if (young) trade.kind = 'all';
+  const chips = young ? '' : kindChips(all.map((o) => o.def)), on = all.filter((o) => inKind(o.def)), row = (o) => offerRow(o, p, W);
   const always = on.filter((o) => o.left === Infinity && !o.locked).map(row), find = on.filter((o) => o.find).map(row);
   const now = on.filter((o) => !o.find && o.left !== Infinity && !o.locked).sort((a, b) => !a.left - !b.left).map(row), shut = on.filter((o) => o.locked).map(row);
   const base = secHTML('いつもの品', '', always), rota = secHTML('今回の入荷', '次の出撃のあとに入れ替わる', now), gains = young ? [] : trustGains(p, id);
@@ -131,7 +132,7 @@ function barterRow(o) {
   const state = o.locked ? '<span class="of-lock">' + svg('lock') + '信頼 ' + o.row.lv + '</span>' : o.left <= 0 ? '<span class="of-lock">また今度</span>'
     : o.ok ? '<button class="btn bt-go" type="button" data-act="swap" data-id="' + id + '">交換する</button>' : '<span class="bt-miss">あと' + miss + '品</span>';
   return '<div class="bt r' + d.rarity + (o.ok ? ' ok' : '') + (o.locked || o.left <= 0 ? ' locked' : '') + '" data-row="' + id + '">' +
-    '<button class="of-open" type="button" data-act="deal" data-id="' + id + '"><span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span><span class="of-meta">' + ph(factLine(d)) + '</span></span></button>' +
+    '<button class="of-open" type="button" data-act="deal" data-id="' + id + '"><span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (o.n > 1 ? ' <span class="of-n num">×' + o.n + '</span>' : '') + '</span><span class="of-meta">' + ph(factLine(d).split(' · ').slice(0, 2).join(' · ')) + '</span></span></button>' +
     '<span class="bt-give">' + o.give.map((g) => '<span class="bt-p' + (g.have >= g.n ? ' has' : '') + '" title="' + esc(def(g.id).name) + '">' + itemImg(def(g.id), false, '', 34) + '<b class="num">' + Math.min(g.have, 99) + '/' + g.n + '</b></span>').join('') + '</span>' +
     '<span class="bt-do">' + state + '</span></div>';
 }
@@ -232,9 +233,9 @@ export const Trade = {
         body = chips + '<div class="tr-win"></div>';
         lastOf.swaps = rows;
         mount = (pane) => {
-          const box = pane.querySelector('.tr-win'), two = box.clientWidth >= 860, wide = !two && box.clientWidth >= 560;
+          const box = pane.querySelector('.tr-win'), two = box.clientWidth >= 860, wide = !two && box.clientWidth >= 680;
           box.classList.toggle('wide', wide);
-          const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: wide ? 66 : 112, min: two ? 400 : 0, gap: 6, html: (i) => barterRow(rows[i]) });
+          const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: wide ? 66 : 118, min: two ? 400 : 0, gap: 6, html: (i) => barterRow(rows[i]) });
           const at = rows.findIndex((o) => o.row.id === trade.found);
           if (at >= 0) { l.show(at)?.firstChild.classList.add('found'); trade.found = null; }
         };
