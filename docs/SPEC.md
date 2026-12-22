@@ -433,8 +433,9 @@ Integration facts (core, already implemented):
   main.js: they call the `App` facade (`js/core/app.js`): `startRaid, save, show, toast, confirm, sfx, haptic, resetSave,
   openSettings, applySettings`.
 - Per frame during a raid main calls, in order: `Input.update(dt)`; action routing; `raid.update(dt', Input)` (1–3
-  substeps, dt' ≤ 1/30); `present(raid, dt)` (audio listener, heartbeat, FX.update); `InvUI.update(raid, dt)` (closed, it only draws the pictures of the bags and of the dead near by
-  ahead, one at a time, and keeps the back gesture, which acts as Escape);
+  substeps, dt' ≤ 1/30); `present(raid, dt)` (audio listener, heartbeat, FX.update); `InvUI.update(raid, dt)`
+  (closed, it only draws the pictures of the bags and of the dead near by ahead, one at a time, and keeps the back
+  gesture, which acts as Escape);
   `HUD.update(raid, dt)`; `Render.draw(raid, dt)`.
 - Ground items are piles: `raid.ground = [{ id, x, y, grid, it }]` (`it` = first item, for drawing).
 - `raid.cam = { x, y, zoom, vw, vh }` is written by `Render.draw` every frame (vw/vh in CSS px of the canvas);
