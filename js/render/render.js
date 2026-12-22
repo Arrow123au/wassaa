@@ -45,7 +45,7 @@ import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
 import { emit } from '../core/events.js';
-import { alphaSprite, calm, clamp, fbm, makeCanvas, sstep } from './soft.js';
+import { alphaSprite, calm, clamp, fbm, hash2, makeCanvas, sstep } from './soft.js';
 import * as HZ from './haze.js';
 import * as TH from './thrown.js';
 
@@ -297,7 +297,7 @@ function buildSprites() {
     TH.build();
   } catch (e) {
     SPR = null;
-    try { console.warn('[render] sprites', e); } catch (_) { /* ignore */ }
+    try { console.error('[render] sprites', e); } catch (_) { /* ignore */ }
   }
 }
 

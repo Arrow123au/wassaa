@@ -335,7 +335,7 @@ function noise1(t) {
 let collider = null;     // optional (x, y) => true if solid (casings bounce off walls)
 let frameImpacts = 0;    // impacts spawned since the last update (auto LOD for shotgun clusters)
 let warned = false;
-function warn(e) { if (!warned) { warned = true; try { console.warn('[fx] draw error (further errors muted)', e); } catch (_) { /* no console */ } } }
+function warn(e) { if (!warned) { warned = true; try { console.error('[fx] draw error (further errors muted)', e); } catch (_) { /* no console */ } } }
 
 function wcode(w) {
   switch (w) {

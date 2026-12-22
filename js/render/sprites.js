@@ -39,7 +39,7 @@ export { drawActor, drawCorpse } from './folk.js';
 const RIM = 'rgba(236,240,232,0.26)';
 
 let _warned = 0;
-function warn(e) { if (_warned++ < 4) { try { console.warn('[sprites]', e); } catch (_) { /* ignore */ } } }
+function warn(e) { if (_warned++ < 4) { try { console.error('[sprites]', e); } catch (_) { /* ignore */ } } }
 const fin = (v, d) => (typeof v === 'number' && v - v === 0 ? v : d);
 
 /* =========================================================================================

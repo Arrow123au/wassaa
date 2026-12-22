@@ -21,7 +21,7 @@ const RIM = 'rgba(236,240,232,0.26)';
 export const RARE = '#c9b3ea';  // 幻, as --rc of .r6 in the screens
 const fin = (v, d) => (typeof v === 'number' && v - v === 0 ? v : d);
 let _warned = 0;
-function warn(e) { if (_warned++ < 4) { try { console.warn('[folk]', e); } catch (_) { /* ignore */ } } }
+function warn(e) { if (_warned++ < 4) { try { console.error('[folk]', e); } catch (_) { /* ignore */ } } }
 
 /* ------------------------------------------------------------------------------------------ cached pictures */
 let scale = 3, gen = 1;
