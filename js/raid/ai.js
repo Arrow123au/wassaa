@@ -135,7 +135,7 @@ function shared(raid) {
     noiseSeq: 0, shotX: 0, shotY: 0, shotT: -1e9,
     looted: new Set(),
     gaps: [], squads: [], callT: 0,          // doorways (buildGaps), who goes together (joinSquad), no radio call before
-    fire0: 0, fireT: -1e9,                   // since when, and when last, somebody shot at the runner (underFire)
+    fire0: 0, fireT: -1e9, hit0: 0,          // the runner's fight: the first and the last shot at him, the first hit (underFire, shoot)
   };
   SHARED.set(raid, S);
   buildComps(raid, S);
@@ -890,7 +890,7 @@ function enterReturn(raid, a, b) {
 
 /**
  * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
- * softens fights with the player only — reaction / skill, spread / skill, settle time / skill^1.5. Clamped to
+ * softens fights with the player only — reaction, spread and pauses / skill, settle time and grace / skill^1.5. Clamped to
  * [0.4, 1]; never applies to the boss and its guards (b.elite).
  */
 function skillVs(raid, b, tgt) {
@@ -910,10 +910,11 @@ function edge(raid, b, tgt) {
 }
 
 /**
- * The first bullet of a fight is a warning, whoever fires it and however long he has had the runner in his sights. Until somebody has shot at
- * him nobody's aim settles beyond OPEN (a clean miss, see aim), then it takes OPEN_T, and for the first NO_HEAD seconds nobody finds his head.
+ * The first bullet of a fight is a warning, whoever fires it and however long he has had the runner in his sights: until somebody has shot at
+ * him nobody's aim settles beyond OPEN (a clean miss, see aim), then it takes OPEN_T. And for GRACE seconds from the first hit on, nobody finds
+ * his head and hardly anybody his chest (body.js rollPart). A fight is over when nothing has happened for FIGHT_GAP.
  */
-const OPEN = 0.45, OPEN_T = 1.5, NO_HEAD = 1.2, FIGHT_GAP = 8;
+const OPEN = 0.45, OPEN_T = 1.5, GRACE = 0.9, FIGHT_GAP = 8;
 const underFire = (raid, S) => (raid.t - S.fireT > FIGHT_GAP ? 0 : raid.t - S.fire0);
 
 function enterCombat(raid, a, b, tgt, hit) {
@@ -2283,10 +2284,13 @@ function shoot(raid, S, a, b, dt) {
     // (the first hits of a fight mostly find arms and legs: they are the warning, not the end)
     a.mark = M > 0 ? M * b.settle * (near > 1 ? 1 : near < 0.3 ? 0.3 : near) - (tgt.kind === 'player' && b.settle < 0.7 ? 0.8 * (1 - b.settle / 0.7) : 0) : M;
   } else a.mark = -0.3;
-  const P = b.P, E = blind ? 1 : edge(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / E;
+  const P = b.P, E = blind ? 1 : edge(raid, b, tgt), sk = skillVs(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / (E * sk);
   if (E > 1) a.mark = a.mark > 0 ? Math.min(1, a.mark * E) : Math.min(0.25, a.mark + 0.35 * (E - 1));
   const runner = tgt.kind === 'player';
-  if (runner && underFire(raid, S) < NO_HEAD) a.mark = -1;
+  if (runner) {
+    if (tgt.hurtT > FIGHT_GAP) S.hit0 = raid.t;
+    if ((raid.t - S.hit0) * sk * Math.sqrt(sk) < GRACE) a.mark = -1;
+  }
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);
     if (a.tryFire(raid)) {
