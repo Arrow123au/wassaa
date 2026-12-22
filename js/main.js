@@ -364,6 +364,7 @@ function markedDanger(p) {
 }
 const RECOVER_MSG = {
   restored: ['前回のレイドは中断。出撃前の装備に戻した', 'warn', 4500],
+  updated: ['ゲームが新しい版に更新された。レイドは中断し、出撃前の装備に戻した', 'warn', 6000],
   mia: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。残ったのはセーフポーチの中身だけ', 'bad', 7000],
   protected: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。初回の保護で、持ち込んだ装備は戻った', 'warn', 6000],
 };
@@ -527,16 +528,21 @@ function boot(hotData) {
   initDialogs();
   fps.el = $('fps');
 
-  // profile: hot-reload snapshot > local save > new
+  // profile: hot-reload snapshot > local save > new. A snapshot comes along when a newer version of the game has replaced
+  // the page. That is never the player's doing: a raid cut off by it costs nothing, even in the middle of a fight.
+  // A local copy saved later (another tab) is still the better one.
+  const hot = hotData && hotData.profile, updated = !!hot && !(Date.now() - hotData.at > 120e3);
   let p = null;
-  try { p = (hotData && hotData.profile) || loadLocal(); } catch (e) { p = null; }
+  try { p = loadLocal(); } catch (e) { p = null; }
+  if (hot && !(p && (p.savedAt || 0) > (hot.savedAt || 0))) p = hot;
   p = p ? migrate(p) : newProfile();
   G.profile = p;
   attach(p);
-  const recovered = recoverInterruptedRaid(p, { danger: markedDanger(p) });
+  let recovered = recoverInterruptedRaid(p, { danger: !updated && markedDanger(p) });
+  if (updated && recovered) recovered = 'updated';
   clearMark();
   if (recovered) save(p);
-  Hot.snapshot(() => ({ profile: G.profile }));
+  Hot.snapshot(() => ({ profile: G.profile, at: Date.now() }));
 
   safe(() => Audio.init(), 'audio.init');
   safe(() => Render.init($('game')), 'render.init');

@@ -2,7 +2,7 @@
 // Usage: node tests/sync.e2e.mjs [--port=8781]   (PASS/FAIL per check; exit 1 on failure)
 // Covers: empty cloud upload, starter never uploaded, settings-only changes never beat cloud progress,
 // a late cloud answer before deploy, live follow between devices, no swap under a running raid,
-// the conflict dialog (both choices), and two tabs sharing localStorage.
+// the conflict dialog (both choices), two tabs sharing localStorage, interrupted raids, and an update of the game while it is played.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +35,10 @@ const INIT = `(() => {
         await new Promise((r) => setTimeout(r, cfg.delay)); const r = await window.__fakeDb('get', path); if (s.live) cb(snap(r, false)); })();
       return () => { s.live = false; }; },
   }; } };
-  window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
+  // what the runtime hands over when a new version replaces the page: put there by update() below, gone after one load
+  let kept = null; try { kept = JSON.parse(sessionStorage.getItem('__hot')); sessionStorage.removeItem('__hot'); } catch (e) { /* no storage yet */ }
+  const hot = { data: kept || {}, ready: (start) => start(kept || {}), snapshot: (fn) => { window.__snapshot = fn; } };
+  window.claude = { hot, use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
 })();`;
 
 const browser = await chromium.launch();
@@ -216,6 +219,46 @@ await closeAll();
   check(/戦闘中です/.test(await modalText(r)), 'pause menu warns while in danger', (await modalText(r)).slice(0, 80));
   const lost = await reload();
   check(lost.raids === 9 && lost.mia === mia0 + 1 && !lost.kit && !lost.inRaid && /MIA/.test(lost.toast), 'reload while in danger is an MIA', JSON.stringify(lost));
+  await closeAll();
+}
+
+// 9. a new version of the game replaces the page while it is played: never the player's doing, so it costs nothing
+{
+  resetStore();
+  const r = await device('U', PROG);
+  await settle(r);
+  /** Reload the way the runtime does after an update; `edit` changes what it hands over. */
+  const update = async (edit = '') => {
+    await r.evaluate((e) => { const s = JSON.parse(JSON.stringify(window.__snapshot())); new Function('s', e)(s); sessionStorage.setItem('__hot', JSON.stringify(s)); }, edit);
+    await r.reload({ waitUntil: 'load' });
+    await r.waitForFunction(() => window.__fogBooted === true, null, { timeout: 10000 });
+    await r.waitForTimeout(900);
+    return r.evaluate(() => {
+      const p = window.__fog.G.profile;
+      return { raids: p.stats.raids, mia: p.stats.mia, credits: p.credits, inRaid: !!p.inRaid, kit: !!(p.loadout.primary || p.loadout.secondary),
+        toast: Array.from(document.querySelectorAll('.toast')).map((t) => t.textContent).join(' / ') };
+    });
+  };
+  const fight = async () => {
+    await r.evaluate(() => { window.__fog.App.startRaid(); });
+    for (let i = 0; i < 6; i++) {
+      await r.waitForTimeout(400);
+      if (await r.evaluate(() => window.__fog.G.screen === 'raid')) break;
+      if (await r.evaluate(() => document.getElementById('modal').classList.contains('on'))) await r.locator('#modal .btn.primary').first().click();
+    }
+    await r.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid && window.__fog.G.raid.state === 'play', null, { timeout: 12000 });
+    await r.evaluate(() => { window.__fog.G.raid.player.hurtT = 0; });
+    await r.waitForTimeout(900);
+  };
+  const before = await prof(r), mia0 = PROG.stats.mia | 0;
+  await fight();
+  const kept = await update();
+  check(kept.raids === before.raids && kept.mia === mia0 && kept.credits === before.credits && kept.kit && !kept.inRaid && /新しい版/.test(kept.toast), 'an update in the middle of a fight gives the kit back', JSON.stringify(kept));
+  const older = await update('s.profile.credits = 1; s.profile.savedAt -= 60e3;');
+  check(older.credits === before.credits && !/中断/.test(older.toast), 'a snapshot older than the local save never replaces it', JSON.stringify(older));
+  await fight();
+  const stale = await update('s.at -= 600e3;');
+  check(stale.mia === mia0 + 1 && !stale.kit, 'a snapshot from an update long ago saves nobody from a fight', JSON.stringify(stale));
   await closeAll();
 }
 

@@ -548,6 +548,10 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
 - Extraction XP ramps in over the first 120 s of a raid (×0.1 … ×1), so instant extracts do not farm XP.
 - First-raid protection: while `profile.flags.tutorial` is true (the first raid only), dying/MIA restores the pre-raid
   kit, the pouch included; finds in the pouch stay. `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
+- A raid cut off by a reload or a crash: main.js notes twice a second on this device whether the runner is in danger
+  (`Raid.inDanger()`, localStorage `fogline.raidmark.v1`); at the next start `recoverInterruptedRaid(p, { danger })` gives the kit
+  back or, in danger, books an MIA. A new version of the game that replaces the page (the runtime hands over the snapshot
+  registered with `Hot.snapshot`) is not the player's doing: the kit always comes back.
 - A raid opens in peace (`new Raid({ quiet })`, `updateQuiet`): while the intro card is up, in the first raid also the tips, no
   enemy turns on the player (`hostile(enemy, player)` is false). It ends after 5 s (first raid 35 s), with the first shot or
   6 tiles from the start.
