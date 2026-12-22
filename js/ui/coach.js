@@ -13,6 +13,7 @@ import { InvUI } from './invui.js';
 import { modalOpen } from './dialog.js';
 import { Input } from '../core/input.js';
 import { PLAYER } from '../config.js';
+import { throwPick } from '../raid/throw.js';
 
 const GAP = 5.5;          // seconds between two hints
 const CALM = 4;           // seconds of quiet before a hint comes up
@@ -81,7 +82,7 @@ function covered(r) {
 const STILL = {
   bleed: (p) => !p.body || some(p.body.light), heavy: (p) => some(p.body.heavy), frac: (p) => some(p.body.frac),
   lowhp: (p) => low(p), water: (p) => p.body.water < 35, food: (p) => p.body.energy < 35,
-  load: (p) => p.weight > PLAYER.weight.soft, throw: (p) => !!p.throwId,
+  load: (p) => p.weight > PLAYER.weight.soft, throw: (p) => !!throwPick(p),
   lock: (p, r) => atLock(r), switch: (p, r) => !!r.interactTarget && r.interactTarget.type === 'switch',
   pay: (p, r) => !!r.interactTarget && r.interactTarget.type === 'pay',
 };
@@ -140,7 +141,7 @@ export const Coach = {
       if (it && it.type === 'switch') want('switch');
       if (it && it.type === 'pay') want('pay');
       if (atLock(r)) want('lock');
-      if (isTouch() && tRaid > 20 && p.throwId) want('throw');
+      if (tRaid > 20 && tRaid % 1 < dt && isTouch() && !seen().throw && throwPick(p)) want('throw');   // walks through the bags: once a second
       if (low(p)) want('lowhp');
       const b = p.body;
       if (b) { if (b.water < 35) want('water'); if (b.energy < 35) want('food'); if (some(b.frac)) want('frac'); }
