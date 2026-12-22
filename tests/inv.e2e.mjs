@@ -209,11 +209,11 @@ async function run(browser, W, H) {
   await look(() => { const T = window.__inv, R = window.__fog.G.raid; [R.player.inv.pockets.items, R.player.inv.backpack.g.items] = T.kept; R.onInventoryChanged(); }); await wait(250);
   // the head with everything at once: bleeding, thirsty, and a bag worth millions
   const head = await look(async () => {
-    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, had = pl.inv.pockets.items, dear = Object.values(T.ITEMS).filter((d) => d.type === 'valuable' && d.w * d.h === 1 && !d.stack).sort((a, b) => b.value - a.value)[0];
+    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, had = pl.inv.pockets.items, b = pl.body, full = [b.water, b.energy], dear = Object.values(T.ITEMS).filter((d) => d.type === 'valuable' && d.w * d.h === 1 && !d.stack).sort((a, b) => b.value - a.value)[0];
     pl.inv.pockets.items = [0, 1, 2, 3].map((x) => ({ it: T.U.newItem(dear.id), x, y: 0, r: 0 })); Object.defineProperty(pl, 'bleed', { configurable: true, enumerable: true, get: () => 3, set() {} });
-    R.onInventoryChanged(); await new Promise((q) => setTimeout(q, 250));
+    b.water = 18; b.energy = 64; R.onInventoryChanged(); await new Promise((q) => setTimeout(q, 250));
     const w = document.querySelector('.inv-worth').getBoundingClientRect(), h = document.querySelector('.inv-head').getBoundingClientRect(), r = { cut: T.cut(), worth: document.querySelector('.inv-worth b').textContent, seen: w.bottom <= h.bottom + 1 && !document.querySelector('.inv-bleed').hidden };
-    Object.defineProperty(pl, 'bleed', { configurable: true, enumerable: true, writable: true, value: 0 }); pl.inv.pockets.items = had; R.onInventoryChanged(); return r;
+    Object.defineProperty(pl, 'bleed', { configurable: true, enumerable: true, writable: true, value: 0 }); [b.water, b.energy] = full; pl.inv.pockets.items = had; R.onInventoryChanged(); return r;
   });
   check(D + 'raid: the worth of the bags has its place beside the wounds', head.seen && !head.cut.length && head.worth.length > 8, head);
   // in a raid only what is changed by hand
