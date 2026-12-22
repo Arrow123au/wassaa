@@ -71,10 +71,10 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投てき物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
-| `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui、shopui、jobsui、hideoutui、recordsui、settingsui）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
+| `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui、settingsui）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
 | `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js）、隠れ家の処理 |
 | `js/data/` | アイテム（items.js と cat/*.js）、出る場所（loot.js、pools.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、アイテム検査（catlint.mjs）、交換表づくり（mkbarter.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、アイテム検査（catlint.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 - アイテムの値段・種類・希少さを変えたら、`node tools/catlint.mjs` で検査し、`node tools/mkbarter.mjs` で `js/data/barter.js` を作り直す（`js/data/barter.js` は手で直さない）。
