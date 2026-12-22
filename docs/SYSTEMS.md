@@ -81,6 +81,7 @@ BETA 0.8 で、体・銃・投てき物・鍵・商人・治療・保険・図�
 - 倉庫の薬と食べ物は、拠点でも使える（`useAtHome`）。
 - 修理（`repairOffer` / `repair`）：直すたびに上限が下がる。新品には戻らない。工具（`mendWith`）は少しずつ直す。
 - 保険（`payInsurance` / `claimInsurance` / `collectReturns`）：身につけた物に、出撃の前に値打ちの9%を払う。失っても、希少さに応じた確率（`RETURN_CHANCE`）で、次のレイドの後に傷んだ状態で戻る。幻は戻らない。
+  銃の部品は、最後まで付いていた物だけが銃と一緒に戻る（外して別の所へ入れた部品は、二重に戻らない）。
   中断したレイドは装備も保険料も元に戻る。
 
 ## 9. 図鑑と収集（`js/game/dex.js`, `js/data/sets.js`）
@@ -106,7 +107,7 @@ BETA 0.8 で、体・銃・投てき物・鍵・商人・治療・保険・図�
 
 ## 12. 新しいイベント（`js/core/events.js`）
 
-`bleed` `jam` `toss {phase}` `bounce` `boom {kind}` `decoy` `flashed` `burn` `unlock {phase, way}` `rare`。画面と音は、これを聞いて動く。
+`bleed` `jam` `toss {phase}` `bounce` `boom {kind}` `decoy` `flashed` `burn` `unlock {phase, way}` `rare` `radio {a, phase}`（敵が無線で仲間を呼ぶ。`start` から `done` までに倒せば、呼ばれない）。画面と音は、これを聞いて動く。
 
 ## 13. テスト
 
