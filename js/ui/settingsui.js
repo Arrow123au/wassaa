@@ -3,8 +3,9 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc } from '../core/util.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
-import { ph } from './dialog.js';
-import { setHTML, isTouch, isIOS } from './kitui.js';
+import { ph, tx } from './dialog.js';
+import { setHTML, isTouch, isIOS, svg } from './kitui.js';
+import { showNews, NEWS } from './news.js';
 
 const pct = (v) => Math.round(v * 100) + '%';
 function settingDefs(opts) {
@@ -66,6 +67,25 @@ function rowHTML(d) {
   return '';
 }
 
+// ------------------------------------------------------------------ how to play: the bindings of js/core/input.js in words
+const HOW = {
+  touch: ['画面のボタン', [
+    ['左スティック', '移動。軽く倒すと忍び足、|倒しきると走る'], ['右スティック', '狙う。外の輪まで倒すと射撃'], ['照準側をタップ', '見えている敵を|自動で狙って1発'],
+    ['投げる', '長押しで狙いを決め、|離すと投げる。|ボタンの上へ戻すと取り消し。|タップなら前へ投げる'], ['投げるの隣', '次の投げ物に替える'],
+    ['回復', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['リロード', '弾を込める。|弾詰まりもこれで直す'], ['調べる', '箱、扉、鍵、制御盤。|近づくと出る']]],
+  keys: ['キーボードとマウス', [
+    ['W A S D', '移動。Shift で走り、C で忍び足'], ['マウス', '狙う。左クリックで射撃'], ['G', '押して狙い、離すと投げる。|Esc か右クリックで取り消し'], ['T', '次の投げ物に替える'],
+    ['H', '回復'], ['R', 'リロード、弾詰まりを直す'], ['Q', '武器の持ち替え'], ['E / F', '調べる'], ['Tab / I', '所持品'], ['M', '地図'], ['Esc / P', '一時停止']]],
+  pad: ['ゲームパッド', [
+    ['左スティック', '移動。押し込むと走る'], ['右スティック', '狙う。押し込むと|次の投げ物に替える'], ['RT', '射撃'], ['LT', '押して右スティックで狙い、|離すと投げる。B で取り消し'],
+    ['A', '調べる'], ['B', '忍び足'], ['X', 'リロード'], ['Y', '所持品'], ['LB', '回復'], ['RB', '武器の持ち替え']]],
+};
+function howHTML() {
+  const row = ([k, t]) => '<div><dt>' + ph(k) + '</dt><dd>' + ph(t) + '</dd></div>';
+  return '<section class="st-sec st-how"><h3 class="st-h">操作のしかた</h3>' + (isTouch() ? ['touch', 'pad', 'keys'] : ['keys', 'pad', 'touch']).map((k, i) =>
+    '<details' + (i ? '' : ' data-first') + '><summary>' + HOW[k][0] + svg('chevron') + '</summary><dl>' + HOW[k][1].map(row).join('') + '</dl></details>').join('') + '</section>';
+}
+
 const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み' };
 
 /** Settings form markup. opts.inRaid hides save management. */
@@ -73,7 +93,7 @@ export function settingsHTML(opts = {}) {
   let h = '<div class="st">';
   let open = false;
   for (const d of settingDefs(opts)) {
-    if (d.sec) { if (open) h += '</section>'; h += '<section class="st-sec"><h3 class="st-h">' + esc(d.sec) + '</h3>'; open = true; continue; }
+    if (d.sec) { if (open) h += '</section>'; if (d.sec === '画面') h += howHTML(); h += '<section class="st-sec"><h3 class="st-h">' + esc(d.sec) + '</h3>'; open = true; continue; }
     h += rowHTML(d);
   }
   if (open) h += '</section>';
@@ -83,7 +103,8 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  h += '<p class="st-credit">FOGLINE ALPHA 0.7　「十三番船の灯」と効果音はブラウザで合成。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作。</p>';
+  if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('BETA ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div></section>';
+  h += '<p class="st-credit">' + tx('FOGLINE BETA 0.8　「十三番船の灯」はブラウザで合成。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作。') + '</p>';
   return h + '</div>';
 }
 
@@ -145,6 +166,9 @@ export function bindSettings(root) {
       for (const x of grp.children) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
       setSetting(k, b.dataset.v);
       App.sfx('ui_click');
+    } else if (b.dataset.st === 'news') {
+      App.sfx('ui_click');
+      showNews(G.profile).then(() => { App.save(); if (b.isConnected) b.focus({ preventScroll: true }); });
     } else if (b.dataset.st === 'reset') {
       App.sfx('ui_click');
       flushSettingsSave();

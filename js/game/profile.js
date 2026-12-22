@@ -603,7 +603,7 @@ export function applyRaidResult(p, result, opts = {}) {
   p.inRaid = null;
   const guns = result.guns || partsOnGuns(p.loadout);     // before the loadout is emptied
   let shielded = false;
-  let recording = null;
+  let recording = null, gone = [];               // ids of the gear that stayed out there, for the result screen
   const k = result.kills || {};
   for (const f of Object.keys(k)) p.stats.kills[f] = (p.stats.kills[f] || 0) + k[f];
   const st = p.stats;
@@ -630,7 +630,7 @@ export function applyRaidResult(p, result, opts = {}) {
     p.stats.streak = 0;
     // first-raid protection (tutorial): the pre-raid kit comes back; loot found in the raid is still lost
     if (p.flags && p.flags.tutorial && backup) { restoreKit(p, backup, picked); shielded = true; }
-    else p.loadout = emptyLoadout(p.loadout.pouch);
+    else { gone = SLOTS.map((s) => backup && backup[s] && backup[s].id).filter(Boolean); p.loadout = emptyLoadout(p.loadout.pouch); }
   }
   // task progress
   for (const t of ALL_TASKS) {
@@ -667,7 +667,7 @@ export function applyRaidResult(p, result, opts = {}) {
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), gone };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

@@ -1,0 +1,333 @@
+// The screen after a raid: what came home, what was lost and what comes back, the wounds, the jobs, the 図鑑, XP. Everything is
+// worked out by applyRaidResult (js/game/profile.js) before; this only shows it. js/ui/screens.js calls Result.
+import { App } from '../core/app.js';
+import { G } from '../core/state.js';
+import { esc, fmt, fmtTime } from '../core/util.js';
+import { XP } from '../config.js';
+import { nextLevelXp, taskDef, packedLoot } from '../game/profile.js';
+import { def } from '../game/itemutil.js';
+import { bodyReport } from '../game/care.js';
+import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
+import { askClaude, speak, useCap } from '../core/platform.js';
+import { factionName, exitParticle } from '../data/tasks.js';
+import { mapById } from '../data/maps.js';
+import { ph, tx } from './dialog.js';
+import { svg, itemImg, itemName, miniGrid, post, safe, reducedMotion, reveal } from './kitui.js';
+import { bodyFigure, partsOfReport } from './bodyview.js';
+import { hours, woundText } from './careui.js';
+import { levelNotice } from './mapui.js';
+import { MINATO, face } from './faceui.js';
+import { signalResult } from './signals.js';
+
+let resultToken = 0;
+const count = { list: [], t: 0, dur: 1.1 };
+
+const RS = {
+  ok: ['脱出成功', 'EXTRACTED'],
+  kia: ['死亡', 'KILLED IN ACTION'],
+  mia: ['行方不明', 'MISSING IN ACTION'],
+};
+
+function causeText(r, kind) {
+  if (kind === 'ok') return (r.exName || '脱出地点') + exitParticle(r.map, r.exId) + '脱出';
+  if (r.killer === 'tide') return '白潮に呑まれた';
+  if (kind === 'kia') {
+    const killer = factionName(r.killer, r.map);
+    return killer ? killer + 'に倒された' : '霧の中で倒れた';
+  }
+  return '霧の中に消えた';
+}
+
+function agg(r) {
+  const m = new Map();
+  for (const f of r.found || []) m.set(f.id, (m.get(f.id) || 0) + (f.n || 1));
+  return Array.from(m, ([id, n]) => ({ d: def(id), n })).sort((x, y) => y.d.rarity - x.d.rarity || (y.d.value || 0) * y.n - (x.d.value || 0) * x.n);
+}
+
+/** One line of news beside the numbers: a picture or a face, what happened, and where it leads (a button then). */
+const note = (cls, pic, title, text, go = null) => {
+  const inner = pic + '<div><b>' + title + '</b><span>' + text + '</span></div>';
+  return go ? '<button type="button" class="rs-tasks ' + cls + '" data-act="go" data-tab="' + go[0] + '" data-v="' + esc(JSON.stringify(go[1] || {})) + '">' + inner + svg('chevron', 'go') + '</button>' : '<div class="rs-tasks ' + cls + '">' + inner + '</div>';
+};
+const pics = (ids, n = 6) => '<span class="rs-pics">' + ids.slice(0, n).map((id) => '<i class="r' + def(id).rarity + '" title="' + esc(def(id).name) + '">' + itemImg(def(id), false, '', 36) + '</i>').join('') + (ids.length > n ? '<em class="num">+' + (ids.length - n) + '</em>' : '') + '</span>';
+
+/** XP: the bar of the level the player stands in now, with what this raid added; a new level says what it opened. */
+function xpHTML(p, xp, ups) {
+  const lv = p.level || 1, base = XP.levels[lv - 1] || 0, next = nextLevelXp(lv), span = next ? next - base : 1;
+  const now = next ? Math.min(1, (p.xp - base) / span) : 1, was = ups > 0 || !next ? 0 : Math.max(0, (p.xp - xp - base) / span);
+  const what = ups > 0 ? safe(() => levelNotice(lv - ups, lv)) || '' : '';
+  return '<div class="rs-xp' + (ups > 0 ? ' up' : '') + '"><b class="num">Lv ' + lv + '<small>/' + XP.levels.length + '</small></b><div class="rs-xp-m">' + (ups > 0 ? '<strong>レベルアップ' + (ups > 1 ? '<span class="num">+' + ups + '</span>' : '') + '</strong>' : '') +
+    '<span class="rs-xp-bar" data-p="' + now.toFixed(4) + '" data-was="' + was.toFixed(4) + '"><i></i></span><span class="rs-xp-t">' + (next ? 'Lv ' + (lv + 1) + ' まで <b class="num">' + fmt(next - p.xp) + '</b> XP' : '最高レベル') + '</span>' + (what ? '<span class="rs-xp-w">' + ph(what) + '</span>' : '') + '</div></div>';
+}
+
+/** The wounds taken home and what they mean; leads to the clinic. */
+function woundsHTML(p, kind) {
+  const b = safe(() => bodyReport(p));
+  if (!b || (b.worst === 'ok' && b.w >= 40 && b.e >= 40)) return '';
+  const what = woundText(b);
+  return '<button type="button" class="rs-hurt ' + b.worst + '" data-act="go" data-tab="trade" data-v="' + esc(JSON.stringify({ trader: 'nagi', view: 'service' })) + '"><span class="rs-fig">' + bodyFigure(partsOfReport(b)) + '</span><span class="rs-hurt-tx">' +
+    '<b>' + (b.worst === 'ok' ? '空腹' : b.label) + '<span class="num">HP ' + b.hp + '/' + b.max + '</span></b>' + (kind === 'ok' ? '' : '<span>' + ph('運ばれて港へ戻った') + '</span>') + (what ? '<span>' + ph(what) + '</span>' : '') +
+    '<small>' + ph((b.minutes ? '休めば' + hours(b.minutes) + 'で治る。|' : '') + '急ぐならナギの診療所へ') + '</small></span>' + svg('chevron', 'go') + '</button>';
+}
+
+function render(root, arg) {
+  const token = ++resultToken;
+  const a = arg && arg.result ? arg : G.lastResult;
+  count.list.length = 0;
+  if (!a || !a.result) {
+    root.innerHTML = '<div class="rs rs-ok"><div class="rs-foot"><button class="btn primary rs-home" type="button" data-act="hub">拠点へ' + svg('chevron') + '</button></div></div>';
+    return;
+  }
+  const r = a.result, ap = a.applied || {}, p = G.profile;
+  if (root._res !== a) { root._mnText = ''; root._mnBusy = false; }   // a new result: forget the last comment
+  const kind = r.state === 'extracted' ? 'ok' : r.state === 'dead' ? 'kia' : 'mia';
+  const tide = r.killer === 'tide';
+  const prot = kind !== 'ok' && !!ap.protected;      // first-raid protection gave the kit back
+  const [title, en] = RS[kind];
+  const kills = r.kills || {};
+  let kt = 0;
+  const kparts = [];
+  for (const f of ['stray', 'warden', 'rival', 'boss']) if (kills[f]) { kt += kills[f]; kparts.push(factionName(f, r.map) + ' ' + kills[f]); }
+  const shots = r.shots || 0, hits = r.hits || 0;
+  const xp = ap.xp ?? r.xp ?? 0;
+  const cnt = (v, suf = '', pre = '') => '<b class="num' + ((pre + fmt(v || 0) + suf).length > 6 ? ' long' : '') + '" data-count="' + Math.max(0, Math.round(v || 0)) + '"' + (suf ? ' data-suf="' + esc(suf) + '"' : '') + (pre ? ' data-pre="' + esc(pre) + '"' : '') + '>' + pre + '0' + suf + '</b>';
+  const tile = (label, valueHTML, sub = '', cls = '') => '<div class="rs-t' + (cls ? ' ' + cls : '') + '"><span class="rs-l">' + label + '</span>' + valueHTML + (sub ? '<span class="rs-s">' + sub + '</span>' : '') + '</div>';
+  const tiles = [
+    kind === 'ok'
+      ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), ph('品物の価値。売値は約半分'), 'big good')
+      : prot ? tile('失った装備', cnt(0, ' CR'), ph('初回の保護で|装備が戻った'), 'big good')
+        : tile('失った装備', cnt(r.lostValue, ' CR'), ph('セーフポーチの|中身は無事'), 'big bad'),
+    tile('獲得XP', cnt(xp, '', '+')),
+    tile('命中率', '<b class="num">' + (shots ? Math.round(hits / shots * 100) + '%' : '—') + '</b>', '<span class="nb">' + fmt(hits) + '/' + fmt(shots) + ' 発</span>'),
+    tile('撃破', cnt(kt), kparts.map((s, i) => '<span class="nb">' + esc(s) + (i < kparts.length - 1 ? ' ·' : '') + '</span>').join(' ') || 'なし', 'kills'),
+    tile('与ダメージ', cnt(r.dmgDealt)),
+    tile('被ダメージ', cnt(r.dmgTaken)),
+  ].join('');
+
+  const list = agg(r), fresh = new Set(ap.fresh || []), rares = (r.rares || []).map(def);
+  let news = '';
+  if (rares.length) news += note('rs-rare' + (kind === 'ok' ? '' : ' off'), svg('eye'), ph(kind === 'ok' ? '幻の品を持ち帰った' : '幻の品を失った'), ph(rares.map((d) => '「' + d.name + '」').join('|')), kind === 'ok' ? ['records', { view: 'dex', rar: 6 }] : null);
+  const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);
+  if (done.length) news += note('rs-done', '<span class="rs-face">' + face(done[0].giver || 'minato') + '</span>', '依頼達成', ph(done.map((t) => '「' + t.name + '」').join('|')) + '<small>' + ph('報酬を受け取ると|信頼も上がる') + '</small>', ['tasks', { task: done[0].id }]);
+  if ((ap.insured || []).length) news += note('rs-ins', svg('shield'), ph('保険の装備が見つかった'), pics(ap.insured.map((it) => it.id)) + '<small>' + ph('次の出撃のあとに|ミナトから届く') + '</small>');
+  else if (kind !== 'ok' && ap.covered) news += note('rs-ins off', svg('shield'), '保険', ph('今回は何も|見つからなかった'));
+  // what was put into the 図鑑: known only once it is home
+  const known = (ap.fresh || []).filter((id) => def(id) && !def(id).missing);
+  if (known.length) news += note('rs-dex', svg('book'), '図鑑に新しい品 ' + known.length + '点', pics(known.sort((x, y) => def(y).rarity - def(x).rarity)), ['records', { view: 'dex' }]);
+  // 隠れ家 drift net: what applyRaidResult put into the tray this time (or why nothing came)
+  const caught = (ap.caught || []).filter((it) => it && it.id);
+  if (caught.length) news += note('rs-net', svg('net'), '漂着網の収穫', ph(caught.map((it) => def(it).name).join('・')), ['hideout', { id: 'net' }]);
+  else if (p && safe(() => moduleLevel(p, 'net'), 0) > 0) {
+    const tray = (p.hideout && p.hideout.tray) || [];
+    const why = !safe(() => netEligible(r), true) ? '2分未満の出撃では|何もかからない'
+      : tray.length >= (safe(() => trayCap(p), 0) || 0) ? 'トレイが満杯。「隠れ家」で|回収するまで|何もかからない' : '';
+    if (why) news += note('rs-net off', svg('net'), '漂着網', ph(why));
+  }
+
+  let side = '';
+  if (kind === 'ok') {
+    const shown = list.slice(0, 16);
+    side = '<section class="rs-loot"><header class="card-h"><h3>持ち帰った品</h3><span class="num">' + list.length + ' 種</span></header>' +
+      (shown.length ? '<div class="rs-items">' + shown.map(({ d, n }) => '<div class="rs-it r' + (d.rarity || 1) + '" title="' + esc(d.name) + '"><span class="rs-it-ic">' + itemImg(d, false, '', 38) + '</span><span class="rs-it-n">' + (fresh.has(d.id) ? '<em>初</em>' : '') + itemName(d) + '</span>' + (n > 1 ? '<b class="num">×' + n + '</b>' : '') + '</div>').join('') + '</div>' +
+        (list.length > shown.length ? '<p class="rs-more">ほか ' + (list.length - shown.length) + ' 種</p>' : '')
+        : '<p class="empty">' + ph('今回は手ぶらで帰ってきた。生きているだけで上出来だ。') + '</p>') +
+      '</section>';
+  } else {
+    const pouch = p && p.loadout && p.loadout.pouch, gone = ap.gone || [];
+    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
+      '<p class="rs-lost-tx">' + tx(prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
+        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
+      (!prot && gone.length ? pics(gone, 7) : '') +
+      (r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
+      (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +
+      '</section>';
+  }
+
+  const sub = [r.mapName || mapById(r.map).name, fmtTime(r.time || 0), r.cond || ''].filter(Boolean);
+  root.innerHTML = '<div class="rs rs-' + kind + (tide ? ' rs-tide' : '') + '">' +
+    '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
+    '<div class="rs-body scroll">' +
+      '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
+        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') + '</p></header>' +
+      '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + woundsHTML(p, kind) : '') +
+        '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
+        '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
+        '</div><div class="rs-side">' + signalResult(p, r, ap) + news + side + '</div></div>' +
+    '</div>' +
+    '<footer class="rs-foot"><button class="btn rs-ask" type="button" data-act="minato" hidden>' + svg('tasks') + 'ミナトの寸評</button>' +
+      '<button class="btn primary rs-home" type="button" data-act="hub">拠点へ' + svg('chevron') + '</button></footer>' +
+  '</div>';
+  const bar = root.querySelector('.rs-xp-bar');
+  if (bar) bar.style.setProperty('--was', bar.dataset.was);
+  post(root);
+  root.querySelectorAll('[data-count]').forEach((el) => count.list.push({ el, to: Number(el.dataset.count) || 0, last: -1, suf: el.dataset.suf || '', pre: el.dataset.pre || '' }));
+  count.t = reducedMotion() ? count.dur : -0.35;   // less motion: the final numbers at once
+  if ((ap.levelUps || 0) > 0) setTimeout(() => { if (token === resultToken && G.screen === 'result') App.sfx('levelup'); }, 900);
+  root._res = a;
+  // Minato's comment: only offered when the host can sample text (never blocks the screen)
+  if (minatoOff) return;
+  useCap('sample', 8000).then((cap) => {
+    if (!cap || minatoOff || token !== resultToken) return;
+    const b = root.querySelector('.rs-ask');
+    if (b) b.hidden = false;
+    if (root._mnText) showMinato(root);          // re-render of the same result: keep the answer on screen
+    else if (root._mnBusy) minatoBusy(root);
+  }).catch(() => {});
+}
+
+function tickCount(dt) {
+  count.t += dt;
+  if (count.t < 0) return;
+  const k = Math.min(1, count.t / count.dur);
+  const e = 1 - (1 - k) * (1 - k) * (1 - k);
+  const L = count.list;
+  for (let i = 0; i < L.length; i++) {
+    const c = L[i];
+    const v = Math.round(c.to * e);
+    if (v !== c.last) { c.last = v; c.el.textContent = c.pre + fmt(v) + c.suf; }
+  }
+  if (k >= 1) L.length = 0;
+}
+
+function minatoPrompt(a) {
+  const r = a.result, ap = a.applied || {};
+  const kills = r.kills || {};
+  const kl = ['stray', 'warden', 'rival', 'boss'].filter((f) => kills[f]).map((f) => factionName(f, r.map) + ' ' + kills[f] + '人').join('、') || 'なし';
+  const t = Math.max(0, Math.round(r.time || 0));
+  let state;
+  if (r.state === 'extracted') state = '脱出成功（' + (r.exName || '脱出地点') + exitParticle(r.map, r.exId) + '）';
+  else if (r.killer === 'tide') state = '行方不明（時間切れで白潮に呑まれた）';
+  else if (r.state === 'dead') state = '死亡（' + (factionName(r.killer, r.map) || '何者か') + 'にやられた）';
+  else state = '行方不明（途中で放棄して逃げ帰った）';
+  const agg = new Map();
+  for (const f of r.found || []) agg.set(f.id, (agg.get(f.id) || 0) + (f.n || 1));
+  const top = Array.from(agg, ([id, n]) => ({ d: def(id), n })).sort((x, y) => (y.d.value || 0) * y.n - (x.d.value || 0) * x.n).slice(0, 3).map((x) => x.d.name).join('、');
+  return [
+    'あなたは架空の港町・霧浜で、白い化学霧に封鎖された区域から物資を買い取るブローカー「ミナト」です。乾いた皮肉屋で口数は少ないが、客のことは気にかけています。',
+    '次の出撃結果について、ミナトとしてその客に向けた2〜3文の短い寸評を日本語で述べてください。',
+    '条件: セリフの本文だけを書く。前置き、括弧書き、引用符、絵文字は使わない。実在の人物名・企業名・ゲーム名は出さない。全体で120字以内。',
+    '',
+    '出撃結果:',
+    '- 出撃先: ' + (r.mapName || mapById(r.map).name),
+    '- 結果: ' + state,
+    '- 経過時間: ' + Math.floor(t / 60) + '分' + (t % 60) + '秒',
+    '- 霧: ' + (r.cond || '不明'),
+    '- 撃破: ' + kl,
+    '- 命中率: ' + (r.shots ? Math.round((r.hits || 0) / r.shots * 100) + '%' : '撃っていない'),
+    '- 受けたダメージ: ' + Math.round(r.dmgTaken || 0),
+    r.state === 'extracted' ? '- 持ち帰った戦利品: ' + fmt(r.lootValue || 0) + ' CR 相当' + (top ? '（主な品: ' + top + '）' : '') : '- 失った装備: ' + fmt(r.lostValue || 0) + ' CR 相当',
+    ap.recording ? '- 十三番船の無線記録「' + ap.recording.title + '」を持ち帰った' : r.recordingId && r.state !== 'extracted' ? '- 無線記録を手に入れたが、持ち帰れなかった' : '',
+    r.supplyOpened ? '- 赤い発炎筒の下に落ちた封鎖物資箱を開けた' : '',
+    (ap.tasksDone || []).length ? '- 果たした依頼: ' + ap.tasksDone.map((id) => taskDef(id)?.name).filter(Boolean).join('、') : '',
+    (ap.levelUps || 0) > 0 ? '- この出撃で客のレベルが上がった' : '',
+  ].filter(Boolean).join('\n');
+}
+
+function cleanSpeech(s) {
+  let t = String(s || '').replace(/\r/g, '').trim();
+  for (let i = 0; i < 2; i++) {   // 「ミナト：…」 and ミナト：「…」 both reduce to the words
+    t = t.replace(/^ミナト\s*[：:]\s*/, '').replace(/^[「『"'“]+/, '').replace(/[」』"'”]+$/, '').trim();
+  }
+  t = t.replace(/\s*\n+\s*/g, '').trim();
+  if (t.length > 240) t = t.slice(0, 238) + '…';
+  return t;
+}
+
+// 「ミナトの寸評」: askClaude / speak run only from a click. A refusal ({code:'not_granted'}) or any failure hides the
+// control for the rest of the session (askClaude / speak resolve null / false instead of throwing).
+let minatoOff = false, ttsOff = false;
+
+function minatoBusy(root, scroll = false) {
+  const box = root.querySelector('.rs-mn'), el = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
+  if (!box || !el) return;
+  box.hidden = false;
+  box.classList.add('busy');
+  el.textContent = 'ミナトが帳簿をめくっている…';
+  if (ask) ask.disabled = true;
+  if (scroll) reveal(box);   // the comment sits below the stat tiles
+}
+
+function hideMinato(root) {
+  const box = root.querySelector('.rs-mn'), ask = root.querySelector('.rs-ask');
+  if (box) box.hidden = true;
+  if (ask) ask.hidden = true;
+}
+
+function showMinato(root, scroll = false) {
+  const box = root.querySelector('.rs-mn'), el = root.querySelector('.rs-mn-tx'), ask = root.querySelector('.rs-ask');
+  if (!box || !el || !root._mnText) return;
+  box.hidden = false;
+  box.classList.remove('busy');
+  el.innerHTML = tx(root._mnText);
+  if (ask) ask.disabled = false;
+  if (scroll) reveal(box);
+  if (ttsOff) return;
+  const token = resultToken;
+  useCap('tts', 8000).then((t) => {
+    if (!t || ttsOff || token !== resultToken) return;
+    const sb = root.querySelector('.rs-say');
+    if (sb) sb.hidden = false;
+    if (scroll && sb) reveal(box);
+  }).catch(() => {});
+}
+
+async function runMinato(root) {
+  const a = root._res;
+  if (!a || minatoOff) return;
+  if (root._mnText) { showMinato(root, true); return; }   // already answered: the button just re-shows it
+  if (root._mnBusy) { minatoBusy(root, true); return; }
+  root._mnBusy = true;
+  minatoBusy(root, true);
+  let text = null;
+  try { text = await askClaude(minatoPrompt(a)); } catch (e) { text = null; }
+  const clean = text ? cleanSpeech(text) : '';
+  if (!clean) minatoOff = true;
+  if (root._res !== a) return;                      // another result is on screen now (it reset the state)
+  root._mnBusy = false;
+  if (!clean) { hideMinato(root); return; }
+  root._mnText = clean;
+  if (G.screen === 'result') showMinato(root, true);
+}
+
+/** 「拠点へ」: with loot on the player the hub opens on 倉庫, where one tap puts it away; otherwise on 出撃. */
+function goHome() {
+  App.sfx('ui_click');
+  App.show('hub', G.profile && packedLoot(G.profile).length ? 'stash' : 'deploy');
+}
+
+function bindResult(root) {
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled || !root.contains(b)) return;
+    const act = b.dataset.act;
+    if (act === 'hub') goHome();
+    else if (act === 'go') {
+      let v = {};
+      try { v = JSON.parse(b.dataset.v); } catch (err) { /* the tab alone */ }
+      App.sfx('ui.tab');
+      App.show('hub', { tab: b.dataset.tab, ...v });
+    }
+    else if (act === 'journal') {
+      App.sfx('signal');
+      App.show('hub', { tab: 'records', recording: root._res?.applied?.recording?.id });
+    }
+    else if (act === 'minato') { App.sfx('ui_click'); runMinato(root); }
+    else if (act === 'say') {
+      if (!root._mnText || ttsOff) return;
+      b.disabled = true;
+      Promise.resolve(speak(root._mnText)).catch(() => false).then((ok) => {
+        if (!ok) { ttsOff = true; b.hidden = true; return; }   // not granted / failed: stop offering it
+        if (b.isConnected) b.disabled = false;
+      });
+    }
+  });
+}
+
+export const Result = {
+  render,
+  bind: bindResult,
+  home: goHome,
+  /** Another screen comes: running numbers and answers still on their way are dropped. */
+  leave() { count.list.length = 0; resultToken++; },
+  tick(dt) { if (count.list.length) tickCount(dt); },
+};

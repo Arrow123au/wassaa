@@ -5,9 +5,9 @@ import { Trade, resetTrade } from './shopui.js';
 import { Tasks, resetTasks } from './jobsui.js';
 import { Records, resetRecords } from './recordsui.js';
 import { Settings } from './settingsui.js';
-import { HideoutPane } from './hideoutui.js';
+import { HideoutPane, resetHideout } from './hideoutui.js';
 
 export const Panes = { deploy: Deploy, hideout: HideoutPane, trade: Trade, tasks: Tasks, records: Records, settings: Settings };
 
 /** Forget what the hub remembers for this session only (new profile). */
-export function resetHubState() { resetTrade(); resetTasks(); resetRecords(); }
+export function resetHubState() { resetTrade(); resetTasks(); resetRecords(); resetHideout(); }

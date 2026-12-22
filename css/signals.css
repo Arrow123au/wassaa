@@ -109,6 +109,7 @@
 
 @media (orientation: portrait) {
   .sg-banner { order: -2; }
+  .dp-body ~ .sg-banner { order: 1; }   /* first the wounds, then the radio */
 }
 @container (max-width: 255px) {
   .sg-result { gap: 8px; padding: 9px 10px; }
@@ -135,7 +136,6 @@
   .sg-banner h3 { grid-area: heading; margin: 0; }
   .sg-banner p { grid-area: tip; }
   .sg-banner .sg-actions { grid-area: buttons; margin-top: 0; }
-  .dp-lo .lo-row.is-empty { order: 1; }
   .sg-journal { gap: 10px; }
 }
 /* the frequency stands beside the heading there: a narrow banner drops the wave first, then a word */

@@ -252,6 +252,58 @@ async function run(width, height, notch) {
   await press('.dp-resup');
   check(D + '出撃: 補充 from the stash costs nothing', free === '補充0 CR' && await look(() => window.__fog.G.profile.credits === 40 && document.querySelector('.dp-resup').textContent === '補充済み'), free);
   await clean();
+  // badly hurt, without a gun or money: every way out is on the screen, and works
+  await look(() => {
+    const T = window.__T, p = T.fresh(3, 300);
+    p.loadout.primary = p.loadout.secondary = null; p.stash.items = [];
+    p.body = { hp: { head: 0.3, chest: 0.35, belly: 0.35, armL: 0.35, armR: 0.35, legL: 0.35, legR: 0 }, frac: ['armL'], w: 30, e: 30, fr: 0, at: Date.now() };
+    p.flags.ins = true;
+    window.__fog.App.show('hub', 'deploy');
+  });
+  await rules('出撃 重傷');
+  check(D + '出撃: badly hurt without a gun: free treatment and free kit in sight', await look(() => window.__T.shown('.dp-body [data-act="treatfree"]') && window.__T.shown('.dp-kit [data-act="freekit"]')));
+  await press('.dp-body [data-act="treatfree"]');
+  await press('.dp-kit [data-act="freekit"]');
+  check(D + '出撃: both given, no charge', await look(() => { const p = window.__fog.G.profile; return p.credits === 300 && !p.body.frac.length && p.body.hp.legR >= 0.55 && p.loadout.secondary?.id === 'pistol_hound'; }));
+  // what is not in order: one line, a sheet with a button for each point
+  await look(() => {
+    const T = window.__T, p = T.fresh(5, 90000);
+    p.loadout.pockets.items = []; p.loadout.backpack.g.items = []; T.put('v_watch', p.loadout.backpack.g);
+    p.returns = [{ round: 0, items: [T.M.newItem('helm_combat')] }];
+    window.__fog.App.show('hub', 'deploy');
+  });
+  await rules('出撃 with news');
+  await press('.dp-state');
+  await page.waitForTimeout(400);
+  await rules('出撃の前に', '#modal');
+  await press('.dp-check [data-act="resupply"]');
+  await press('.dp-check [data-act="stow"]');
+  check(D + '出撃の前に: both points put right in the sheet', await look(() => !!document.querySelector('.dp-allset') && window.__fog.G.profile.stash.items.some((e) => e.it.id === 'v_watch')));
+  await press('#modal [data-close]');
+  await press('.dp-back .nw');
+  check(D + '出撃: insured gear is fetched with one tap', await look(() => !document.querySelector('.dp-back') && window.__fog.G.profile.stash.items.some((e) => e.it.id === 'helm_combat')));
+  await clean();
+
+  // ------------------------------------------------------------------ 隠れ家
+  for (const lv of [0, 1, 3]) {
+    await look((lv) => {
+      const T = window.__T, p = T.fresh(lv ? 5 + lv : 1, 60000);
+      for (const m of T.M.MODULE_IDS || ['bench', 'store', 'med', 'net', 'safe']) p.hideout[m] = lv;
+      if (lv) { T.put('j_bolts'); T.put('j_wires'); p.hideout.tray = [T.M.newItem('v_battery')]; }
+      window.__fog.App.show('hub', 'hideout');
+    }, lv);
+    for (const m of ['bench', 'store', 'med', 'net', 'safe']) {
+      await look((m) => { const b = document.querySelector('.ho-mod[data-id="' + m + '"]'); if (b.getAttribute('aria-selected') !== 'true') b.click(); }, m);
+      await rules('隠れ家 ' + m + ' Lv ' + lv);
+    }
+  }
+  await look(() => { const T = window.__T, p = T.fresh(4, 60000); p.hideout.bench = 1; window.__fog.App.show('hub', { tab: 'hideout', id: 'r_a9' }); });
+  await look(() => document.querySelector('.ho-rc[data-rc="r_a9"] .ho-chip.short').setAttribute('data-first', ''));
+  await press('.ho-rc[data-rc="r_a9"] .ho-chip[data-first]');
+  await page.waitForTimeout(400);
+  check(D + '隠れ家: a missing material tells where to find it', await look(() => !!document.querySelector('#modal .card-l')));
+  await look(() => document.querySelector('#modal [data-close]').click());
+  await clean();
 
   // ------------------------------------------------------------------ 取引
   // BETA 0.8: 買う belongs to six traders, 今回の特需 stands beside 売る (a wanted item is something to sell), so it is opened there.
@@ -810,11 +862,41 @@ async function still() {
   check('reduced motion: ending and numbers without animation', seen.ending === '1,1' && seen.loot === '4,321 CR', seen);
 }
 
+/** The card of the news: once for who knows an earlier version, never for a newcomer, again from 設定. And the way back from a link. */
+async function newsAndBack() {
+  const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width: 667, height: 375 }, deviceScaleFactor: 1 });
+  await page.goto('http://localhost:' + port + '/index.html?dev=1&seed=73&news');
+  await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
+  await page.evaluate(inPage);
+  const open = async (raids) => {
+    await page.evaluate((n) => { const p = window.__T.fresh(4); p.stats.raids = n; delete p.flags.news; window.__fog.App.show('hub', 'deploy'); }, raids);
+    await page.waitForTimeout(900);
+    return page.evaluate(() => !!document.querySelector('.news-dlg'));
+  };
+  check('news: not for a new player', !(await open(0)));
+  const first = await open(3), whole = await page.evaluate(() => window.__T.shown('.news-dlg [data-close]'));
+  await page.locator('.news-dlg [data-close]').tap();
+  await page.evaluate(() => window.__fog.App.show('hub', 'settings'));
+  await page.waitForTimeout(900);
+  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === '0.8'));
+  await page.locator('[data-st="news"]').tap();
+  check('news: again from 設定', await page.evaluate(() => !!document.querySelector('.news-dlg')));
+  await page.waitForTimeout(400);
+  await page.locator('.news-dlg [data-close]').tap();
+  // 出撃 → 診療所 → back: where it was left
+  await page.evaluate(() => { const p = window.__fog.G.profile; p.body = { hp: { head: 1, chest: 0.5, belly: 1, armL: 1, armR: 1, legL: 1, legR: 1 }, frac: [], w: 90, e: 90, fr: 0, at: Date.now() }; window.__fog.App.show('hub', 'deploy'); const l = document.querySelector('.dp-left'); l.scrollTop = 60; document.addEventListener('click', () => { window.__left = l.scrollTop; }, { capture: true, once: true }); });
+  await page.locator('.dp-body-a [data-act="clinic"]').tap({ force: true });
+  const there = await page.evaluate(() => [document.querySelector('.hub-tab.on').dataset.tab, !!document.querySelector('.clinic'), window.__T.shown('.hub-back')]);
+  await page.locator('.hub-back').tap();
+  const back = await page.evaluate(() => [document.querySelector('.hub-tab.on').dataset.tab, document.querySelector('.dp-left').scrollTop - window.__left, window.__left > 20, document.querySelector('.hub-back').hidden]);
+  check('a link leads there and the header back, at the same place', there.join() === 'trade,true,true' && back[0] === 'deploy' && back[1] === 0 && back[2] && back[3], [there, back]);
+}
+
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
   for (const s of [...SIZES, null]) {
-    await (s ? run(...s) : still()).catch((e) => check((s ? '[' + s[0] + 'x' + s[1] + '] ' : 'reduced motion: ') + 'runs to the end', false, e.message.split('\n')[0]));
+    await (s ? run(...s) : still().then(newsAndBack)).catch((e) => check((s ? '[' + s[0] + 'x' + s[1] + '] ' : 'reduced motion: ') + 'runs to the end', false, e.message.split('\n')[0]));
     for (const c of browser.contexts()) await c.close();
   }
 } catch (e) {
