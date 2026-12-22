@@ -138,7 +138,7 @@ export const ITEMS = {
     falloff: { full: 3, half: 10, min: 0.3 },
   },
   a12_slug: {
-    id: 'a12_slug', name: '12ga スラッグ', short: 'スラッグ', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 55,
+    id: 'a12_slug', name: '12ga スラッグ', short: 'スラッグ', cell: '一粒', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 55,
     rarity: 2, icon: 'ammo_shell', tint: '#3e6d8c', desc: '一粒の大きな鉛弾。散弾銃を短距離の大砲に変える。',
     caliber: '12g', dmg: 85, pen: 22, armorDmg: 0.55, pellets: 1, stack: 24, tracer: '#ffc58a',
   },
@@ -173,7 +173,7 @@ export const ITEMS = {
   },
   helm_heavy: {
     id: 'helm_heavy', name: '重装ヘルメット', short: '重ヘル', type: 'helmet', w: 2, h: 2, weight: 2.6, value: 13000,
-    rarity: 4, icon: 'helmet_heavy', desc: '防弾バイザー付きの重装ヘルメット。視界と引き換えの安心。',
+    rarity: 4, icon: 'helmet_heavy', desc: '防弾バイザー付きの重装ヘルメット。足は少し鈍るが、守りはいちばん堅い。',
     tier: 4, dur: 55, speedMul: 0.97,
   },
 
@@ -202,7 +202,7 @@ export const ITEMS = {
   },
   bp_hiker: {
     id: 'bp_hiker', name: '登山ザック', short: 'ザック', type: 'backpack', w: 3, h: 3, weight: 1.6, value: 8000,
-    rarity: 3, icon: 'backpack_large', tint: '#4f6f78', desc: '大型の登山用ザック。欲張りなランナーの相棒。',
+    rarity: 3, icon: 'backpack_large', tint: '#4f6f78', desc: '大型の登山用ザック。欲張りの相棒。',
     grid: [5, 5], speedMul: 0.97,
   },
   bp_raid: {
@@ -234,7 +234,7 @@ export const ITEMS = {
   },
   adrenaline: {
     id: 'adrenaline', name: 'アドレナリン注射', short: 'アドレナ', type: 'med', w: 1, h: 1, weight: 0.1, value: 4000,
-    rarity: 3, icon: 'syringe', desc: '打てば息が戻り、痛みが遠のく。効き目は短い。',
+    rarity: 3, icon: 'syringe', desc: '打てば息が戻り、痛みが遠のく。',
     use: { time: 1, heal: 20, stopBleed: false, stamina: true }, uses: 1,
   },
   antidote: {
@@ -341,8 +341,8 @@ export const ITEMS = {
     rarity: 1, icon: 'can', desc: '霧浜名物のサバ缶。賞味期限は気にするな。',
   },
   v_gauge: {
-    id: 'v_gauge', name: '耐圧計器', short: '耐圧計', type: 'valuable', w: 1, h: 1, weight: 0.45, value: 3800,
-    rarity: 2, icon: 'v_gauge', desc: '製油所やドックの配管から外された真鍮の圧力計。針はまだ正確に動く。',
+    id: 'v_gauge', name: '圧力計', short: '圧力計', type: 'valuable', w: 1, h: 1, weight: 0.45, value: 3800,
+    rarity: 2, icon: 'v_gauge', desc: '製油所やドックの配管から外された真鍮の計器。針はまだ正確に動く。',
   },
   v_manifest: {
     id: 'v_manifest', name: '船渠台帳', short: '台帳', type: 'valuable', w: 2, h: 1, weight: 0.35, value: 7600,

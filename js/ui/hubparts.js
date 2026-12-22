@@ -945,7 +945,7 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  h += '<p class="st-credit">FOGLINE ALPHA 0.7　「十三番船の灯」と効果音はブラウザで合成。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作しました。</p>';
+  h += '<p class="st-credit">FOGLINE ALPHA 0.7　「十三番船の灯」と効果音はブラウザで合成。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機の絵は OpenAI、ミナトの肖像と港の背景は Canva で制作。</p>';
   return h + '</div>';
 }
 

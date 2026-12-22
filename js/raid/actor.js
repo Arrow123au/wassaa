@@ -163,7 +163,8 @@ export class Actor {
     if (this.dryCd > 0) this.dryCd -= dt;
     const wd = this.weaponDef();
     if (wd) this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * dt);
-    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > AI_BIND) this.bleed = 0;   // out of the fight: they bind their wounds
+    // out of the fight they bind their wounds; what the runner has hit goes on bleeding
+    if (this.bleed > 0 && this.kind === 'ai' && this.hurtT > AI_BIND && this.lastAttacker?.kind !== 'player') this.bleed = 0;
     if (this.bleed > 0) {
       this.hp -= this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
       if (this.god) this.hp = Math.max(1, this.hp);

@@ -19,10 +19,11 @@ published as a multi-file claude.ai artifact and opened on phones in landscape o
 - Real calibers as generic words are fine (9mm, 5.56, 7.62, 12ga).
 
 World: the fictional port city 霧浜 (Kirihama). After the "白潮 (White Tide)" chemical-fog incident the
-district was sealed. Contractors called ランナー (Runners) slip in to salvage valuables.
-- Player: ランナー. Currency: クレジット, written `CR` (e.g. `12,500 CR`).
+district was sealed. Contractors slip in to salvage valuables and sell them to a broker.
+- Player: a contractor; the texts say 客 (Minato speaking) or leave the word out. `runner` is only the id in the
+  code: never show ランナー, it is another game's term for its players (docs/research/brief.md §6). Currency: クレジット, written `CR` (e.g. `12,500 CR`).
 - Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
-  old cordon force, good gear, guard the HQ), ライバル (Rival runners — AI runners who loot and extract),
+  old cordon force, good gear, guard the HQ), ライバル (Rivals — contractors of other brokers, AI, who loot and extract),
   bosses 「鉄面」 at the port, 「残火」 in the refinery control block, and 「鯨骨」 in the shipyard hull assembly hall.
 - Trader: ブローカー「ミナト」(Broker Minato). Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
   death; no main weapons or body armor, §12).
@@ -463,7 +464,8 @@ Fights between the factions stay local, so that a runner who takes his time find
 none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, when it attacks, or inside a guarded zone
 (+2 tiles); its gunfire, and a mate fighting it, draw somebody only within 16 tiles of home (`AVA_LEASH`), decided once
 per fight (`P.farShot`). The runner's shots draw everybody within `invLeash`. Rivals mostly keep out of the tier-3 zone
-for the first 150 s (`RIVAL_CORE`). An enemy stops its bleeding 10 s after the last hit (`AI_BIND`, actor.js).
+for the first 150 s (`RIVAL_CORE`). Out of the fight for 10 s an enemy binds its wounds (`AI_BIND`, actor.js), except
+those the runner made.
 With the runner out of reach 55–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
 boss). Two of one side who block each other in a doorway: the one with the higher id steps aside; outside combat a spot
 that one of ours already stands on counts as reached.

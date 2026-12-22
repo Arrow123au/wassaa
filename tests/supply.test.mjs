@@ -329,7 +329,7 @@ test('it burns for a while, stays lootable, and says when it is empty', () => {
   const d = land(r, true), c = d.container, p = r.player;
   r.nextReinforce = Infinity;
   assert.deepEqual(events, [d]);
-  assert.deepEqual(toasts, ['赤い発炎筒が上がった。封鎖物資箱を地図に記録']);
+  assert.deepEqual(toasts, ['赤い発炎筒が灯った。封鎖物資箱を地図に記録']);
   assert.ok(d.active && c.burning && !d.reached);
   assert.equal(supplyState(d), 'burning');
   assert.ok(r.noises.some((s) => s.kind === 'supply' && s.src === null));
@@ -353,7 +353,7 @@ test('it burns for a while, stays lootable, and says when it is empty', () => {
   assert.equal(supplyState(d), 'empty');
   r.closeLoot();
   r.updateInteract();
-  assert.equal(r.interactTarget?.label, '封鎖物資箱(空)');
+  assert.equal(r.interactTarget?.label, '封鎖物資箱（空）');
   assert.equal(events.length, 1);
   assert.equal(toasts.filter((t) => t.includes('封鎖物資箱')).length, 1);
   assert.equal(d.called.size, called);

@@ -132,7 +132,7 @@ async function startRaid(opts = {}) {
   if (!p || G.raid || ending) return false;
   if (!opts.skipChecks) {
     // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
-    if (G.cloud.status === 'connecting') { toast('クラウドと同期しています…', 'info', 2000); await waitCloudSettled(10000); }
+    if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
     if (hasPending()) safe(() => resolvePending(), 'sync'); // swaps in a newer copy, or asks when both changed
     if (pendingState() === 'raid') {
       if (!(await confirmDialog('別の端末でレイドが進行中です。\nこの端末で出撃すると、あちらのレイド結果とは別の進行になります（あとでどちらかを選びます）。', '出撃する', 'やめる'))) return false;
@@ -143,7 +143,7 @@ async function startRaid(opts = {}) {
       !(await confirmDialog('クラウドに接続できません。\nこのまま出撃すると進行はこの端末に保存され、つながったときに同期します。', 'このまま出撃', 'やめる'))) return false;
     if (G.raid || ending) return false;
     const warn = safe(() => deployWarning(G.profile), 'deployWarning');
-    if (warn && !(await confirmDialog(warn + '\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
+    if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
     if (G.raid || ending || hasPending()) return false;
   }
   unlockAudio();
@@ -163,7 +163,7 @@ async function startRaid(opts = {}) {
     reportError(e, 'raid');
     recoverInterruptedRaid(prof);
     save(prof);
-    toast('レイドの準備に失敗しました', 'bad', 5000);
+    toast('レイドの準備に失敗した', 'bad', 5000);
     return false;
   }
   // a player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it)
@@ -185,10 +185,15 @@ async function startRaid(opts = {}) {
   return true;
 }
 
+/** The first raid is protected: whatever happens, the kit comes back (applyRaidResult). */
+const firstRaid = () => !!G.profile?.flags?.tutorial;
+
 async function abandonRaid() {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
-  const ok = await confirmDialog('レイドを放棄しますか？\n持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。', '放棄する', '続ける');
+  const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
+    : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。';
+  const ok = await confirmDialog('レイドを放棄しますか？\n' + lost, '放棄する', '続ける');
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
   closePause(true);
@@ -226,7 +231,7 @@ function onRaidEnd({ state, result }) {
     ending = false;
     paused = false;
     show('result', G.lastResult);
-    if (applied.protected) safe(() => App.toast('初回レイド保護：持ち込んだ装備は失われなかった', 'good'), 'toast');
+    if (applied.protected) safe(() => App.toast('初回の保護で、持ち込んだ装備が戻った', 'good'), 'toast');
   }, delay);
 }
 
@@ -242,8 +247,8 @@ function openPause() {
   const open = ex.filter((e) => e.status === 'open').length;
   const html = '<h2 class="dlg-title">一時停止</h2>' +
     '<p class="dlg-sub">' + esc(raid.map.name || '') + '　残り ' + esc(fmtTime(raid.timeLeft)) + '　' + esc(raid.cond.label) + '</p>' +
-    '<p class="dlg-note">使える脱出地点: ' + open + ' か所。止まっている間は時間も敵も止まります。</p>' +
-    (safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（装備を失う）になります。</p>' : '');
+    '<p class="dlg-note">使える脱出地点：' + open + ' か所。止まっている間は時間も敵も止まります。</p>' +
+    (safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '');
   modal(html, [
     { label: '設定', value: 'settings' },
     { label: 'レイドを放棄', value: 'abandon' },
@@ -346,9 +351,9 @@ function markedDanger(p) {
   try { const m = JSON.parse(localStorage.getItem(MARK) || 'null'); return !!(m && p && p.inRaid && m.at === p.inRaid.at && m.d); } catch (e) { return false; }
 }
 const RECOVER_MSG = {
-  restored: ['前回のレイドは中断されました。出撃前の装備に戻しています。', 'warn', 4500],
-  mia: ['前回のレイドは戦闘中に中断されたため、MIA（行方不明）になりました。セーフポーチの中身以外は失われています。', 'bad', 7000],
-  protected: ['前回のレイドは戦闘中に中断されました（MIA）。初回の保護で、持ち込んだ装備は戻っています。', 'warn', 6000],
+  restored: ['前回のレイドは中断。出撃前の装備に戻した', 'warn', 4500],
+  mia: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。残ったのはセーフポーチの中身だけ', 'bad', 7000],
+  protected: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。初回の保護で、持ち込んだ装備は戻った', 'warn', 6000],
 };
 
 // ------------------------------------------------------------------ cloud
@@ -370,7 +375,7 @@ function adoptProfile(prof, from) {
   G.profile = p;
   applySettings();
   safe(() => Screens.refresh(), 'screens.refresh');
-  toast(from === 'tab' ? '別のタブで進めたデータを読み込みました' : 'クラウドのセーブデータを読み込みました', 'good');
+  toast(from === 'tab' ? '別のタブで進めたデータを読み込んだ' : 'クラウドのセーブデータを読み込んだ', 'good');
   return recovered;
 }
 
@@ -455,7 +460,7 @@ function wireApp() {
       save(np);
       applySettings();
       show('hub');
-      toast('セーブデータを初期化しました', 'info');
+      toast('セーブデータを初期化した', 'info');
       return true;
     },
     openSettings: () => Screens.openSettings(),
@@ -465,7 +470,7 @@ function wireApp() {
 
 function wireEvents() {
   let qToast = false;
-  on('render_quality', (e) => { if (e && e.auto && G.raid && !qToast) { qToast = true; safe(() => HUD.toast('動作が重いため画質を自動で下げました', 'info'), 'toast'); } });
+  on('render_quality', (e) => { if (e && e.auto && G.raid && !qToast) { qToast = true; safe(() => HUD.toast('動作が重いため画質を自動で下げた', 'info'), 'toast'); } });
   on('raid_end', onRaidEnd);
   on('loot_open', () => { if (G.raid) safe(() => InvUI.openRaid(G.raid), 'invui.open'); });
   on('toast', ({ msg, kind }) => App.toast(msg, kind));

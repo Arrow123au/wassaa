@@ -16,8 +16,10 @@ export const EXTRACT_NAMES_BY_MAP = namesByMap('extracts');
 export const SWITCH_NAMES_BY_MAP = namesByMap('switches');
 export const EXTRACT_NAMES = EXTRACT_NAMES_BY_MAP.port;
 export const SWITCH_NAMES = SWITCH_NAMES_BY_MAP.port;
-/** Vehicle extracts read 「〜で脱出する」, the rest 「〜から脱出する」. */
+/** Vehicle extracts read 「〜で脱出」, the rest 「〜から脱出」. */
 const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'], shipyard: ['crane_barge'] };
+/** The particle after the name of a way out: 「渡し舟で」, 「給水塔から」. */
+export const exitParticle = (map, id) => ((BY_VEHICLE[map] || []).includes(id) ? 'で' : 'から');
 /** Faction display names. */
 export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
 /** Resolve a boss in the context of a raid. */
@@ -64,7 +66,7 @@ export const TASKS = [
   },
   {
     id: 'last_train', name: '最終列車', giver: 'minato',
-    desc: '制御盤を起動したら、最終貨物便で帰ってこい。乗り遅れたら歩きだぞ。',
+    desc: '制御盤を起動すれば、60秒で最終貨物便が来る。帰りはそいつに乗ってこい。',
     goal: { type: 'extract_via', extract: 'train', n: 1 },
     reward: { cr: 10000, xp: 900, items: [['bp_day', 1]] },
     requires: ['signal_on'], minLevel: 2,
@@ -92,7 +94,7 @@ export const TASKS = [
   },
   {
     id: 'rival_runners', name: '同業者の流儀', giver: 'minato',
-    desc: 'よそのブローカーに雇われたランナーが、港を荒らして相場を崩してる。ライバルを3人、霧に沈めてこい。',
+    desc: 'よそのブローカーに雇われた同業者が、港を荒らして相場を崩してる。ライバルを3人、霧に沈めてこい。',
     goal: { type: 'kill', faction: 'rival', n: 3 },
     reward: { cr: 20000, xp: 1500, items: [['a556_ap', 30]] },
     requires: ['white_band'], minLevel: 4,
@@ -131,7 +133,7 @@ export const REFINERY_TASKS = [
   },
   {
     id: 'pressure_check', name: '生きた計器', giver: 'minato',
-    desc: '外の発電屋が耐圧計器を探してる。製油所の工具箱か木箱を漁って、針が動く奴を2点持ってきてくれ。',
+    desc: '外の発電屋が圧力計を探してる。製油所の工具箱か木箱を漁って、針が動く奴を2点持ってきてくれ。',
     goal: { map: 'refinery', type: 'handover', item: 'v_gauge', n: 2 },
     reward: { cr: 14000, xp: 850, items: [['rig_assault', 1]] },
     requires: ['power_on'], minLevel: 3,
@@ -170,14 +172,14 @@ export const SHIPYARD_TASKS = [
   },
   {
     id: 'barge_out', name: '重い迎え', giver: 'minato',
-    desc: '水門が開けば50秒で東の艤装岸壁に起重機船が接岸する。甲板に乗れば霧の外まで運んでくれる。一度使って戻ってこい。',
+    desc: '水門が開けば50秒で、東の艤装岸壁に起重機船が接岸する。岸壁で待てば霧の外まで運んでくれる。一度使って戻ってこい。',
     goal: { map: 'shipyard', type: 'extract_via', extract: 'crane_barge', n: 1 },
     reward: { cr: 20000, xp: 1400, items: [['antidote', 1], ['v_tools', 1]] },
     requires: ['flood_gate'], minLevel: 5,
   },
   {
     id: 'lost_manifest', name: '乾ドックの船籍', giver: 'minato',
-    desc: '封鎖の夜に黒崎へ入渠してた船の名を知りたがってる客がいる。事務所や組立棟から船渠台帳を2点拾ってきてくれ。',
+    desc: '封鎖の夜に黒崎へ入渠してた船の名を知りたがってる客がいる。組立棟や艤装岸壁の書類棚から、船渠台帳を2点拾ってきてくれ。',
     goal: { map: 'shipyard', type: 'handover', item: 'v_manifest', n: 2 },
     reward: { cr: 25000, xp: 1500, items: [['a762_ap', 20]] },
     requires: ['flood_gate'], minLevel: 5,
@@ -232,21 +234,21 @@ export const SIGNAL_TASKS = [
   },
   {
     id: 'tide_watch', name: '夜明けの名簿', giver: 'minato',
-    desc: 'あの船がどこへ着いたのか、潮見の記録で確かめてくれ。礼にミズナギを渡す。もう一丁欲しければ店に来い。',
+    desc: 'あの夜、あの船に何があったのか、潮見の記録で確かめてくれ。礼にミズナギを渡す。もう一丁欲しければ店に来い。',
     goal: { map: 'refinery', type: 'extract', signal: true, n: recordingsFor('refinery').length },
     reward: { cr: 6500, xp: 800, items: [[refinery.weapon, 1], [refinery.ammo, 32]] },
     requires: ['tide_relay'], minLevel: 3, unlock: refinery.weapon,
   },
   {
     id: 'yard_call', name: '数に入れるな', giver: 'minato',
-    desc: '黒崎の乾ドックで古い無線が鳴り出した。港の点呼より前の声だ。ウォーデンに持っていかれる前に、拾って帰ってこい。',
+    desc: '黒崎で古い無線が鳴り出した。港の点呼より前、乾ドックからの声だ。ウォーデンに持っていかれる前に、拾って帰ってこい。',
     goal: { map: 'shipyard', type: 'extract', signal: true, n: 1 },
     reward: { cr: 5000, xp: 500, items: [['antidote', 1]] },
     requires: [], minLevel: 5,
   },
   {
     id: 'yard_mallet', name: '三つと二つ', giver: 'minato',
-    desc: '港の記録に、船べりを叩く音があったろ。三つ、二つ。あれは黒崎の船大工の合図らしい。通信箱の木槌を持ってきてくれ。',
+    desc: '港の記録に、船べりを叩く音が残ってる。三つ、二つ。あれは黒崎の船大工の合図らしい。通信箱の木槌を持ってきてくれ。',
     goal: { map: 'shipyard', type: 'handover', item: shipyard.cargo, n: 1 },
     reward: { cr: 7000, xp: 600, items: [['a12_slug', 24]] },
     requires: ['yard_call'], minLevel: 5,
@@ -286,7 +288,7 @@ export function goalText(goal, names) {
       return `${FACTION_NAMES[goal.faction] || '敵'}を${n}人倒す`;
     case 'handover': return `${(ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;
     case 'switch': return `${swName(goal.switch)}を起動する`;
-    case 'extract_via': return `${exName(goal.extract)}${(BY_VEHICLE[map] || []).includes(goal.extract) ? 'で' : 'から'}脱出する` + (n > 1 ? `（${n}回）` : '');
+    case 'extract_via': return `${exName(goal.extract)}${exitParticle(map, goal.extract)}脱出する` + (n > 1 ? `（${n}回）` : '');
     case 'loot_value': return `1回の出撃で${n.toLocaleString('ja-JP')} CR分の戦利品を持ち帰る`;
     default: return '';
   }

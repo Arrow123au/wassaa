@@ -207,7 +207,7 @@ await closeAll();
   await deploy();
   await r.waitForTimeout(800);
   const quiet = await reload();
-  check(quiet.raids === 8 && quiet.mia === mia0 && quiet.kit && !quiet.inRaid && /出撃前の装備に戻しています/.test(quiet.toast), 'quiet reload mid-raid gives the kit back', JSON.stringify(quiet));
+  check(quiet.raids === 8 && quiet.mia === mia0 && quiet.kit && !quiet.inRaid && /出撃前の装備に戻した/.test(quiet.toast), 'quiet reload mid-raid gives the kit back', JSON.stringify(quiet));
   await deploy();
   await r.evaluate(() => { window.__fog.G.raid.player.hurtT = 0; });
   await r.waitForTimeout(900);

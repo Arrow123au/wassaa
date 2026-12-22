@@ -14,7 +14,7 @@ import { signalTarget, inSignalRange } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
 import { drawSignalOnMap, signalRoute } from './signalnav.js';
 import { def } from '../game/itemutil.js';
-import { factionName } from '../data/tasks.js';
+import { factionName, exitParticle } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 
 /* ------------------------------------------------------------------------------------------------
@@ -144,6 +144,7 @@ let portrait = false;
 // diff caches
 let dHp = -1, dHpQ = -1, dTrQ = -1, dStQ = -1, dStFull = null, dTired = null, dLow = null, dCrit = null, dBleed = -1;
 let dHeal = null, dKg = -1, dKgCls = '', dArm = -2, dHlm = -2;
+let kgTold = 0;               // how heavy a load the player has been told about in this raid (1 = slower, 2 = much slower)
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
 let gEx = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
@@ -245,7 +246,7 @@ function build() {
         '<ul class="hm-list"></ul>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
           '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div>' +
-        '<div class="hm-hint">タップで閉じる</div></div>' +
+        '<div class="hm-hint"></div></div>' +
       '<div class="hm-body"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
     '</div>';
@@ -663,6 +664,11 @@ function updateStatus(p, dt) {
     const c = kg > W.hard ? 'hard' : 'soft';
     if (c !== dKgCls) { dKgCls = c; E.load.classList.toggle('hard', c === 'hard'); }
   }
+  const load = kg > W.hard ? 2 : kg > W.soft ? 1 : 0;
+  if (load > kgTold && G.raid && G.raid.t > 3) {
+    kgTold = load;
+    HUD.toast('荷物が ' + (load > 1 ? W.hard : W.soft) + ' kg を超えた。足が' + (load > 1 ? 'さらに' : '') + '鈍る', 'warn');
+  }
   dArm = pips(p.armor, E.arm, E.armPips, dArm);
   dHlm = pips(p.helmet, E.hlm, E.hlmPips, dHlm);
 }
@@ -932,7 +938,7 @@ function updateCenter(raid, dt) {
     } else {
       big = '脱出成功'; sub = 'EXTRACTED';
       const nm = raid.result && raid.result.exName;
-      note = nm ? nm + 'から脱出' : '';
+      note = nm ? nm + exitParticle(raid.result.map, raid.result.exId) + '脱出' : '';
     }
     setText(E.endT, big); setText(E.endS, sub); setText(E.endN, note);
     E.end.className = 'hud-end ' + k;
@@ -1610,7 +1616,7 @@ function composeMap(raid) {
     c.lineWidth = 1.5; c.strokeStyle = st === 'empty' ? C_MIST : 'rgba(5,8,7,0.9)'; c.stroke();
     for (const z of m.zones || []) if (z.rect && z.name) keepClear((z.rect[0] + z.rect[2] / 2) * s, (z.rect[1] + z.rect[3] / 2) * s, z.name.length * zf / 2, zf / 2, 0.2);
     for (let r = sr + 5; r < sr + 5 + ef * 5; r += ef * 1.6) for (const [sx, sy] of AROUND) places.push([dx + sx * r, sx, dy + sy * r, sy]);
-    mapLabel(c, sd.container.name + (st === 'empty' ? '(空)' : ''), clamp(Math.round(s * 3), 10, 13), burning ? '#ffb3a8' : C_MIST, cw, ch, places);
+    mapLabel(c, sd.container.name + (st === 'empty' ? '（空）' : ''), clamp(Math.round(s * 3), 10, 13), burning ? '#ffb3a8' : C_MIST, cw, ch, places);
   }
   // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
   c.strokeStyle = 'rgba(232,228,216,0.75)'; c.lineWidth = 2;
@@ -1737,9 +1743,11 @@ function resetDom() {
 function beginRaid(raid, intro) {
   cur = raid;
   resetCaches();
+  kgTold = 0;
   resetDom();
   clearCues();
   try { touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { touchUI = false; }
+  setText(root.querySelector('.hm-hint'), (touchUI ? 'タップ' : 'クリック') + 'で閉じる');
   touchCls = !!(Input.state && Input.state.touch);
   root.classList.toggle('touch', touchCls);
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }

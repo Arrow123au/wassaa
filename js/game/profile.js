@@ -423,7 +423,7 @@ export function claimTask(p, taskId) {
   // all-or-nothing like buy(): place every reward item into a copy of the stash, commit only if all fit
   const sim = JSON.parse(JSON.stringify(p.stash));
   for (const [id, n] of r.items || []) {
-    if (giveItems(sim, id, n) > 0) return { ok: false, msg: '倉庫に空きを作ってから受け取って' };
+    if (giveItems(sim, id, n) > 0) return { ok: false, msg: '倉庫に空きがないため受け取れない' };
   }
   p.stash.items = sim.items;
   p.credits += r.cr || 0;

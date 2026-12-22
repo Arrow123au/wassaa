@@ -372,7 +372,7 @@ export class Raid {
     const consider = (type, obj, d, label) => { if (d < bestD) { bestD = d; best = { type, obj, label, d }; } };
     for (const c of this.containers) {
       const d = rectDist(p.x, p.y, c.tx * T, c.ty * T, T, T);
-      if (d < R - 8) consider('container', c, d, c.searched && c.grid.items.length === 0 ? c.name + '(空)' : c.name + 'を調べる');
+      if (d < R - 8) consider('container', c, d, c.searched && c.grid.items.length === 0 ? c.name + '（空）' : c.name + 'を調べる');
     }
     for (const a of this.actors) {
       if (!a.dead || !a.loot) continue;
@@ -449,7 +449,7 @@ export class Raid {
       case 'door': {
         const dr = it.obj;
         const key = findItem(this.playerGrids(), (x) => def(x).type === 'key');
-        if (!key) { emit('toast', { msg: 'キーカードが必要だ', kind: 'warn' }); emit('dry', { a: p }); return false; }
+        if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p }); return false; }
         this.map.setDoorOpen(dr.tx, dr.ty);
         this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
         emit('door', { tx: dr.tx, ty: dr.ty });

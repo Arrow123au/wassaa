@@ -131,7 +131,7 @@ function itemEl() {
 /** The name in a grid cell. Ammo leaves out its caliber: the drawing shows it, and a small cell would cut 762AP to 762. */
 function cellLabel(d, hasIcon, wCells) {
   if (hasIcon && d.type !== 'ammo' && wCells < 2) return '';
-  const name = d.short || d.name || '?';
+  const name = (hasIcon && wCells < 2 && d.cell) || d.short || d.name || '?';
   return hasIcon && d.type === 'ammo' ? name.replace(/^\d+/, '') : name;
 }
 
@@ -1547,7 +1547,7 @@ class Session {
         row('口径', CALIBER_NAMES[d.caliber] || d.caliber || '-');
         row('装弾数', (d.mag || 0) + '発');
         row('連射速度', (d.rpm || 0) + ' RPM');
-        row('射撃', d.auto ? 'フルオート' : 'セミオート');
+        row('射撃', d.auto ? '連射' : '単発');
         const ld = it.ld;
         row('装填中', ld && ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空');
         break;

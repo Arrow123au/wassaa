@@ -344,7 +344,7 @@ async function run(width, height, notch) {
   const RESULTS = [
     ['リザルト 脱出', (loot) => { const T = window.__T, p = T.fresh(5); p.hideout.net = 2; p.flags.recordings = ['dock'];
       return T.result({ found: loot }, { levelUps: 3, tasksDone: ['flood_gate', 'barge_out', 'keel_breaker', 'yard_call'], caught: [{ id: 'j_bolts' }, { id: 'v_battery' }], recording: T.M.RECORDINGS.find((r) => r.id === 'dock') }); }, /「数に入れるな」/],
-    ['リザルト 死亡 first raid', () => { const T = window.__T; T.fresh(1); return T.result({ state: 'dead', exName: null, killer: 'boss', recordingId: 'gate', foundLost: 128420 }, { protected: true, tasksDone: ['stray_cull', 'iron_mask'], levelUps: 0 }); }, /初回保護で装備が戻った[^]*無線記録を失った/],
+    ['リザルト 死亡 first raid', () => { const T = window.__T; T.fresh(1); return T.result({ state: 'dead', exName: null, killer: 'boss', recordingId: 'gate', foundLost: 128420 }, { protected: true, tasksDone: ['stray_cull', 'iron_mask'], levelUps: 0 }); }, /初回の保護で装備が戻った[^]*無線記録を失った/],
     ['リザルト 行方不明', () => { const T = window.__T, p = T.fresh(3); p.hideout.net = 1; p.hideout.tray = [1, 2, 3].map((u) => ({ id: 'j_bolts', u: 't' + u })); return T.result({ state: 'mia', exName: null, killer: 'tide', lostValue: 214800, recordingId: 'match' }, { levelUps: 2, tasksDone: ['pipe_sweep', 'power_on'] }); }, /無線記録を失った[^]*トレイが満杯/],
   ];
   for (const [what, make, expected] of RESULTS) {

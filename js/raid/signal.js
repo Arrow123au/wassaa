@@ -74,7 +74,7 @@ export function signalInteraction(raid) {
   const start = s.phase === 'idle', obj = start ? s.radio : s.cache, p = raid.player;
   const d = Math.sqrt(dist2(p.x, p.y, obj.x, obj.y));
   if (d > RAID.interactRange || !raid.los(p.x, p.y, obj.x, obj.y)) return null;
-  const label = start ? '無線を受信する' : obj.searched && !obj.grid.items.length ? '通信箱(空)' : '通信箱を開ける';
+  const label = start ? '無線を受信する' : obj.searched && !obj.grid.items.length ? '通信箱（空）' : '通信箱を開ける';
   return { type: start ? 'receive' : 'cache', obj, label, d: d - 12 };
 }
 

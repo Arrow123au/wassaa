@@ -270,6 +270,8 @@
 .igw-pouch .igw-h { gap: 3px; }
 .igw-pouch .igw-l { font-size: 11px; }
 .igw-pouch .igw-ic svg { width: 12px; height: 12px; }
+.inv-hub .igw-pouch { min-width: 82px; }   /* two narrow cells: 「セーフポーチ」 must still fit */
+.inv-hub .inv-grids { column-gap: 8px; }
 .igw-pouch .ig { border-color: rgba(140, 196, 154, 0.42); background-color: rgba(10, 22, 16, 0.6); }
 
 .ig {
@@ -328,7 +330,7 @@
 .ii-s {
   position: absolute;
   left: 4px;
-  right: 4px;
+  right: 1px;
   top: 2px;
   overflow: hidden;
   white-space: nowrap;

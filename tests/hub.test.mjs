@@ -9,8 +9,8 @@ const text = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replac
 const kept = (html) => [...html.matchAll(/<span class="nb">(.*?)<\/span>/g)].map((m) => text(m[1]));
 
 test('labels: the text stays the same, | and punctuation become places to break', () => {
-  assert.equal(text(ph('初回保護で|装備が戻った')), '初回保護で装備が戻った');
-  assert.equal(ph('初回保護で|装備が戻った').match(/<wbr>/g).length, 1);
+  assert.equal(text(ph('初回の保護で|装備が戻った')), '初回の保護で装備が戻った');
+  assert.equal(ph('初回の保護で|装備が戻った').match(/<wbr>/g).length, 1);
   assert.match(ph('受信中は敵に注意。通信箱を開けて脱出。'), /注意。<wbr>通信箱を開けて脱出。<\/span>$/);
   // never before a closing mark, and never twice in a row
   assert.doesNotMatch(ph('「待て。」と言った。'), /。<wbr>」/);

@@ -8,6 +8,8 @@ const root = new URL('../', import.meta.url);
 const INSTEAD = {
   発煙筒: '発炎筒', 全部: 'すべて', 体力: 'HP', 脱出口: '脱出地点', 金庫室: '保管庫',
   要操作: '要起動', 制御盤を操作: '制御盤を起動', 制御盤の操作: '制御盤の起動',
+  キーカード: 'カードキー', 耐圧計: '圧力計', セミオート: '単発', フルオート: '連射',
+  ランナー: '客・同業者', レイダー: '客・同業者',   // what other games call their players (docs/research/brief.md §6)
 };
 
 test('the game calls every thing by one name', () => {

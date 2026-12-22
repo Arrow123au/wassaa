@@ -11,7 +11,7 @@ import { def } from '../game/itemutil.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { modalOpen, ph, tx } from './dialog.js';
 import { InvUI } from './invui.js';
-import { factionName } from '../data/tasks.js';
+import { factionName, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
 import {
   svg, MINATO, itemImg, itemName, miniGrid, setHTML, post, Panes, settingsHTML, bindSettings, flushSettingsSave,
@@ -260,7 +260,7 @@ const RS = {
 };
 
 function causeText(r, kind) {
-  if (kind === 'ok') return (r.exName || '脱出地点') + 'から脱出';
+  if (kind === 'ok') return (r.exName || '脱出地点') + exitParticle(r.map, r.exId) + '脱出';
   if (r.killer === 'tide') return '白潮に呑まれた';
   if (kind === 'kia') {
     const killer = factionName(r.killer, r.map);
@@ -297,7 +297,7 @@ function renderResult(arg) {
   const tiles = [
     kind === 'ok'
       ? tile('持ち帰った戦利品', cnt(r.lootValue, ' CR'), ph('品物の価値。売値は約半分'), 'big good')
-      : prot ? tile('失った装備', cnt(0, ' CR'), ph('初回保護で|装備が戻った'), 'big good')
+      : prot ? tile('失った装備', cnt(0, ' CR'), ph('初回の保護で|装備が戻った'), 'big good')
         : tile('失った装備', cnt(r.lostValue, ' CR'), ph('セーフポーチの|中身は無事'), 'big bad'),
     tile('獲得XP', cnt(xp, '', '+')),
     tile('命中率', '<b class="num">' + (shots ? Math.round(hits / shots * 100) + '%' : '—') + '</b>', '<span class="nb">' + fmt(hits) + '/' + fmt(shots) + ' 発</span>'),
@@ -343,7 +343,7 @@ function renderResult(arg) {
       '</section>';
   } else {
     const pouch = G.profile && G.profile.loadout && G.profile.loadout.pouch;
-    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回出撃の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
+    side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
       '<p class="rs-lost-tx">' + tx(prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
         : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
       (prot && r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
@@ -401,7 +401,7 @@ function minatoPrompt(a) {
   const kl = ['stray', 'warden', 'rival', 'boss'].filter((f) => kills[f]).map((f) => factionName(f, r.map) + ' ' + kills[f] + '人').join('、') || 'なし';
   const t = Math.max(0, Math.round(r.time || 0));
   let state;
-  if (r.state === 'extracted') state = '脱出成功（' + (r.exName || '脱出地点') + 'から）';
+  if (r.state === 'extracted') state = '脱出成功（' + (r.exName || '脱出地点') + exitParticle(r.map, r.exId) + '）';
   else if (r.killer === 'tide') state = '行方不明（時間切れで白潮に呑まれた）';
   else if (r.state === 'dead') state = '死亡（' + (factionName(r.killer, r.map) || '何者か') + 'にやられた）';
   else state = '行方不明（途中で放棄して逃げ帰った）';
@@ -409,8 +409,8 @@ function minatoPrompt(a) {
   for (const f of r.found || []) agg.set(f.id, (agg.get(f.id) || 0) + (f.n || 1));
   const top = Array.from(agg, ([id, n]) => ({ d: def(id), n })).sort((x, y) => (y.d.value || 0) * y.n - (x.d.value || 0) * x.n).slice(0, 3).map((x) => x.d.name).join('、');
   return [
-    'あなたは架空の港町・霧浜で、白い化学霧に封鎖された区域から物資を買い取るブローカー「ミナト」です。乾いた皮肉屋で口数は少ないが、客のランナーのことは気にかけています。',
-    '次の出撃結果について、ミナトとしてランナーに向けた2〜3文の短い寸評を日本語で述べてください。',
+    'あなたは架空の港町・霧浜で、白い化学霧に封鎖された区域から物資を買い取るブローカー「ミナト」です。乾いた皮肉屋で口数は少ないが、客のことは気にかけています。',
+    '次の出撃結果について、ミナトとしてその客に向けた2〜3文の短い寸評を日本語で述べてください。',
     '条件: セリフの本文だけを書く。前置き、括弧書き、引用符、絵文字は使わない。実在の人物名・企業名・ゲーム名は出さない。全体で120字以内。',
     '',
     '出撃結果:',
@@ -425,7 +425,7 @@ function minatoPrompt(a) {
     ap.recording ? '- 十三番船の無線記録「' + ap.recording.title + '」を持ち帰った' : r.recordingId && r.state !== 'extracted' ? '- 無線記録を手に入れたが、持ち帰れなかった' : '',
     r.supplyOpened ? '- 赤い発炎筒の下に落ちた封鎖物資箱を開けた' : '',
     (ap.tasksDone || []).length ? '- 果たした依頼: ' + ap.tasksDone.map((id) => taskDef(id)?.name).filter(Boolean).join('、') : '',
-    (ap.levelUps || 0) > 0 ? '- この出撃でランナーのレベルが上がった' : '',
+    (ap.levelUps || 0) > 0 ? '- この出撃で客のレベルが上がった' : '',
   ].filter(Boolean).join('\n');
 }
 

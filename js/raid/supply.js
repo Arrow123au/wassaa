@@ -65,7 +65,7 @@ function land(raid) {
   };
   raid.emitNoise(x, y, SUPPLY.noise, 'supply', null);
   emit('supply_drop', { drop: raid.supplyDrop });
-  emit('toast', { msg: '赤い発炎筒が上がった。封鎖物資箱を地図に記録', kind: 'info' });
+  emit('toast', { msg: '赤い発炎筒が灯った。封鎖物資箱を地図に記録', kind: 'info' });
   return raid.supplyDrop;
 }
 
