@@ -14,10 +14,11 @@ import { svg, post, safe, isTouch } from './kitui.js';
 import { settingsHTML, bindSettings, flushSettingsSave, updateSettingsCloud } from './settingsui.js';
 import { claimableCount } from './jobsui.js';
 import { Result } from './resultui.js';
+import { newsDue, showNews } from './news.js';
 import { hideoutBadge } from './hideoutui.js';
 import { signalTitle } from './signals.js';
 
-const VERSION = 'ALPHA 0.7';
+const VERSION = 'BETA 0.8';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: '取引', tasks: '依頼', records: '記録', settings: '設定' };
@@ -247,6 +248,16 @@ function showHub(arg) {
   }
 }
 
+/** 「BETA 0.8 で変わったこと」, once, when somebody who knows an earlier version comes in. Never over another dialog: then the next time. */
+function offerNews() {
+  if ('dev' in G.params && !('news' in G.params)) return;      // tests and tools start in the middle of things
+  setTimeout(() => {
+    const p = G.profile;
+    if (G.screen !== 'hub' || modalOpen() || !safe(() => newsDue(p), false)) return;
+    showNews(p).then(() => { if (G.profile === p) App.save(); });
+  }, 450);                                                     // the second half of a double tap on the title is over
+}
+
 // ------------------------------------------------------------------ keyboard (desktop)
 function onKey(e) {
   if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -323,7 +334,7 @@ export const Screens = {
     if (name !== 'hub') unmountStash();
     if (name !== 'result') Result.leave();
     if (name === 'title') updateCloud();
-    else if (name === 'hub') { updateCloud(); safe(() => showHub(arg)); }
+    else if (name === 'hub') { updateCloud(); safe(() => showHub(arg)); offerNews(); }
     else if (name === 'result') safe(() => Result.render(R.result, arg));
   },
 
