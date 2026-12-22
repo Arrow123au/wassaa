@@ -148,6 +148,7 @@ async function run(browser, W, H) {
   check(D + 'body at home: named on the button, wounds in figure and list, proposals, focus inside', /重傷/.test(word) && b0.bad === 3 && b0.fig === 1 && b0.rows > 2 && !b0.wide.length && !b0.small.length && b0.in, { word, b0 });
   const wares = await look(() => window.__inv.p.loadout.pockets.items.length);
   for (let i = 0; i < 12 && await look(() => !!document.querySelector('.bh')); i++) { await tap('.bh'); await wait(60); }
+  check(D + 'treatment after treatment leaves one message, not a pile on the list', await look(() => { const t = [...document.querySelectorAll('#toasts .toast')]; return t.length === 1 && /使った|食べた|飲んだ|戻した|固定|した$/.test(t[0].textContent); }), await look(() => [...document.querySelectorAll('#toasts .toast')].map((e) => e.textContent)));
   const b1 = await look(() => { const p = window.__inv.p, b = p.body; return { open: !!document.querySelector('.ip-body'), left: document.querySelectorAll('.bh').length, w: b ? b.w : 100, arm: b ? b.hp.armL : 1, frac: b ? b.frac.length : 0, used: p.loadout.pockets.items.length }; });
   check(D + 'tapping the first proposal again and again makes the runner well, and uses things up', b1.open && !b1.left && b1.w > 60 && b1.arm > 0 && !b1.frac && b1.used < wares, b1);
   await page.keyboard.press('Escape');

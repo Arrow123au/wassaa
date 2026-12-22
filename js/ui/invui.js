@@ -86,6 +86,7 @@ class Session {
     this.pane = null;          // { kind, el, act?, layout?, destroy? }: workbench, filters, order, sale, weight
     this.open = false;
     this.cardEl = null; this.cardIt = null;
+    this.said = []; this.saidAt = 0;   // hub: the messages on the screen, and when the last one came
     this.sigT = 0; this.lastHurt = 99; this.msgT = 0; this.slotSigV = NaN;
     this.touched = new Set(); this.slotsTouched = false;
     this.totW = null; this.totV = null; this.lootHeadKey = null;
@@ -1693,7 +1694,13 @@ class Session {
   }
 
   msg(text, kind = 'info', secs = 2.4) {
-    if (this.mode === 'hub') { try { App.toast(text, kind); } catch (e) { /* ignore */ } return; }
+    if (this.mode === 'hub') {   // as in a raid, the answer to the last tap takes the place of the one before: a pile would lie on the very list being tapped
+      const now = performance.now();
+      if (now - this.saidAt > 60) { for (const e of this.said) e.remove(); this.said = []; }
+      this.saidAt = now;
+      try { App.toast(text, kind); const e = document.getElementById('toasts').lastElementChild; if (e) this.said.push(e); } catch (e) { /* ignore */ }
+      return;
+    }
     if (!this.msgEl) return;
     this.msgEl.innerHTML = tx(text);
     this.msgEl.className = 'inv-msg on ' + kind;
