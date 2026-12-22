@@ -7,6 +7,7 @@ import { emit } from '../js/core/events.js';
 import { Coach } from '../js/ui/coach.js';
 import { HUD } from '../js/ui/hud.js';
 import { InvUI } from '../js/ui/invui.js';
+import { Input } from '../js/core/input.js';
 
 function setup() {
   G.profile = { stats: { raids: 1 }, flags: { tips: {}, tutorial: false }, settings: {} };
@@ -129,4 +130,18 @@ test('coach: in the white tide it does not say to take cover', () => {
   assert.deepEqual(ui.toasts, []);
   assert.equal(tips().lowhp, undefined, 'still to be told, in a raid where it helps');
   Coach.end();
+});
+
+test('coach: the first thing to throw is explained, without having to choose one first', () => {
+  const { raid, ui } = setup();
+  const was = Input.state.touch, p = whole(raid); Input.state.touch = true;
+  try {
+    for (const id of ['tap', 'sound']) G.profile.flags.tips[id] = 1;
+    p.carriedGrids = () => [];
+    run(raid, 40);
+    assert.deepEqual(ui.toasts, [], 'nothing to throw');
+    p.carriedGrids = () => [{ items: [{ it: { id: 'th_smoke_green' }, x: 0, y: 0 }] }];
+    run(raid, 8);
+    assert.deepEqual(ui.toasts, [Coach.TIPS.throw]);
+  } finally { Input.state.touch = was; Coach.end(); }
 });
