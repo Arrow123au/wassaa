@@ -59,10 +59,10 @@ function nextHTML(p, id) {
   const need = [n.cr ? 'あと <b class="num">' + fmt(n.cr) + '</b> CR の取引' : '', n.lv ? '<b class="num">Lv ' + n.lv + '</b>' : ''].filter(Boolean).join('、');
   return '<div class="tr-next"><span class="nb">信頼 ' + n.level + ' まで</span> <span class="nb">' + need + '</span><span class="bar" data-p="' + (1 - n.cr / Math.max(1, n.of)).toFixed(3) + '"><i></i></span></div>';
 }
-function whoHTML(p, id, young) {
+function whoHTML(p, id, young, hint) {
   const T = TRADERS[id], line = lineOf(id);
   return '<header class="tr-who" data-tint="' + T.color + '"><span class="tr-emb">' + face(id) + '</span><div class="tr-id"><h3 class="tr-name">' + esc(T.name) + '</h3><span class="tr-role">' + esc(T.title) + '</span>' +
-    (young ? '' : '<span class="tr-trust">信頼 ' + pips(trustLevel(p, id)) + '</span>') + '</div><p class="tr-line' + (line.sour ? ' sour' : '') + '">' + tx(line.text) + '</p>' + (young || trade.view !== 'goods' ? '' : nextHTML(p, id)) + '</header>';
+    (young ? '' : '<span class="tr-trust">信頼 ' + pips(trustLevel(p, id)) + '</span>') + '</div><p class="tr-line' + (line.sour ? ' sour' : '') + '">' + tx(line.text) + '</p>' + (hint || (young || trade.view !== 'goods' ? '' : nextHTML(p, id))) + '</header>';
 }
 const chipRow = (list, on, act) => '<div class="tr-cats" role="group" aria-label="分類">' + list.map(([k, l]) => '<button class="chip-btn' + (on === k ? ' on' : '') + '" type="button" data-act="' + act + '" data-v="' + k + '" aria-pressed="' + (on === k) + '">' + l + '</button>').join('') + '</div>';
 /** Chips for the kinds in a list of definitions: '' when there is little to sort out. */
@@ -226,6 +226,8 @@ export const Trade = {
       const mark = young ? '' : safe(() => serviceMark(p, id), '');
       const sub = views.length ? '<div class="sub" role="tablist" aria-label="' + esc(T.name) + '">' + views.map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (trade.view === k) + '" data-act="view" data-v="' + k + '">' + l + (k === 'barter' && can ? '<span class="n">' + can + '</span>' : k === 'service' && mark ? '<i class="tr-dot ' + mark + '"></i>' : '') + '</button>').join('') + '</div>' : '';
       const hint = young ? hintHTML('goods', ph('品をタップすると説明が開く。|弾は銃と同じ口径を選ぶ')) : trade.view === 'barter' ? hintHTML('barter', ph('倉庫にある品と引き換える。|売るより得な組み合わせが多い')) : trade.view === 'goods' ? hintHTML('trust', ph('買っても売っても交換しても信頼が上がり、|良い品が並ぶ')) : '';
+      // on a low screen the hint stands in for the way to the next step of trust: the first good stays in sight
+      const low = hint && !young && matchMedia('(orientation: landscape) and (max-height: 440px)').matches;
       if (trade.view === 'goods') body = goodsHTML(p, id, young);
       else if (trade.view === 'service') body = safe(() => serviceHTML(p, id), '') || '';
       else {
@@ -240,7 +242,7 @@ export const Trade = {
           if (at >= 0) { l.show(at)?.firstChild.classList.add('found'); trade.found = null; }
         };
       }
-      main = sub + '<div class="tr-list scroll" data-sk="tr-' + [id, trade.view, trade.kind].join('-') + '">' + whoHTML(p, id, young) + hint + body + '</div>';
+      main = sub + '<div class="tr-list scroll" data-sk="tr-' + [id, trade.view, trade.kind].join('-') + '">' + whoHTML(p, id, young, low && hint) + (low ? '' : hint) + body + '</div>';
     } else {
       const W = safe(() => wantsOf(p)) || { task: new Map(), set: new Map(), up: new Map() }, { list: junk, keep } = junkPlan(p, W), rows = sellRows(p, W, keep);
       let jv = 0;
@@ -279,7 +281,7 @@ export const Trade = {
       case 'kind': trade.kind = D.v; again(); return;
       case 'scat': trade.scat = D.v; again(); return;
       case 'fold': App.sfx('ui_click'); toggleFold(trade.view === 'service' && trade.mode === 'buy' ? careOpen : trade.open, btn, e, '.of'); return;
-      case 'hint': App.sfx('ui_click'); hintRead(btn); return;
+      case 'hint': { const said = btn.closest('.tr-who'); App.sfx('ui_click'); hintRead(btn); if (said) ctx.rerender(); return; }
       case 'buy': case 'offer': {
         const o = safe(() => shopOffers(p, trade.who), []).find((x) => x.key === D.k);
         if (!o) return;
