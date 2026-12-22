@@ -140,6 +140,7 @@ export class ModPane {
       else if (a === 'm-gun') this.turn(Number(b.dataset.d));
       else if (a === 'm-fit') this.fit(b.closest('.mr')._opt);
       else if (a === 'm-strip') this.strip();
+      else if (a === 'm-shop') this.api.shop();
       return;
     }
     if (row && row._opt) { this.api.sfx('ui_click'); this.pick = this.pick === row._opt.id ? null : row._opt.id; this.refresh(); }
@@ -204,6 +205,7 @@ export class ModPane {
     else {
       for (const o of opts) rows.push(this.row(o.d, o, true));
       if (!opts.length) rows.push(this.note((has[this.slot] ? 'ほかに合う部品は手元にない。' : '合う部品が手元にない。') + 'この位置に付く部品は' + kindsFor(gun, this.slot) + '種'));
+      if (!opts.length && this.api.shop) rows.push(button('btn small mod-shop', 'ヨイチの部品を見る', 'm-shop'));   // at home the bench is no dead end
     }
     this.list.replaceChildren(...rows);
   }

@@ -1105,6 +1105,7 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .mr-f .bad { color: #ff8a7a; }
 .mr-go { flex: 0 0 auto; min-height: 44px; min-width: 62px; padding: 0 10px; font-size: 13px; }
 .mod-no { display: flex; gap: 8px; margin: 12px 4px; font-size: 12px; line-height: 1.6; color: var(--mist); }
+.mod-shop { min-height: 44px; margin: 0 4px; }
 .mod-no .ic { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 2px; color: var(--warn); }
 .port .ip-mod { max-height: none; }
 .port .mod { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
