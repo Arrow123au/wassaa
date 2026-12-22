@@ -49,20 +49,21 @@ const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
-const tipSticks = (left) => (left ? '右スティックで移動、左で照準。' : '左スティックで移動、右で照準。') + '外側のリングまで倒すと射撃。';
+// | = here a line may end: they are the first words a new player reads
+const tipSticks = (left) => (left ? '右スティックで移動、|左で照準。' : '左スティックで移動、|右で照準。') + '|外側のリングまで|倒すと射撃。';
 const TIPS_TOUCH = [   // after the sticks
-  '箱や遺体に近づくとボタンが出る。押すと中身が少しずつ見えてくる。',
-  '上の矢印をタップで案内を切り替え。脱出地点に7秒とどまれば帰還。',
-  '傷を負ったら十字のボタン。いま要る手当てを選んで使う。',
+  '箱や遺体に|近づくと|ボタンが出る。|押すと|中身が少しずつ|見えてくる。',
+  '上の矢印を|タップで|案内を切り替え。|脱出地点に|7秒とどまれば|帰還。',
+  '傷を負ったら|「回復」のボタン。|いま要る手当てを|選んで使う。',
 ];
 const TIPS_DESK = [
-  'WASDで移動、マウスで狙い、左クリックで撃つ。Shiftで走る。',
-  '箱や遺体に近づいて F で調べる。中身は少しずつ見えてくる。',
-  '上の矢印をクリックで案内を切り替え。脱出地点に7秒とどまれば帰還。',
-  '傷を負ったら H。いま要る手当てを選んで使う。',
+  'WASDで移動、|マウスで狙い、|左クリックで撃つ。|Shiftで走る。',
+  '箱や遺体に|近づいて F で調べる。|中身は|少しずつ|見えてくる。',
+  '上の矢印を|クリックで|案内を切り替え。|脱出地点に|7秒とどまれば|帰還。',
+  '傷を負ったら H。|いま要る手当てを|選んで使う。',
 ];
 
-const TIP_CHARS = Math.max(...[tipSticks(false), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.length));
+const TIP_CHARS = Math.max(...[tipSticks(false), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.replace(/\|/g, '').length));
 
 // precomputed style strings (no per-frame string building)
 const SX = new Array(201);
@@ -525,7 +526,7 @@ function syncLayout(force) {
   set('--ex-r', exR);
   root.classList.toggle('ex-sm', exR < 46);
   LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop; LZ.tipW = tipW;
-  if (tips && tipIdx === 0) E.tipT.innerHTML = textHTML(tipText());   // the hand may have changed: the first tip names it
+  if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
   // kill feed home
   feedInCol = !feedBand;
@@ -566,7 +567,8 @@ function tipBand() {
   const up = tips && tipIdx >= 0 && !tipYield && !portrait;
   try { Render.setSafeBand(up ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
 }
-const tipText = () => { const t = tips[tipIdx]; return typeof t === 'function' ? t() : t; };
+/** The words of the card. A narrow one (the smallest phones) cannot afford to end its lines early. */
+const tipHTML = () => { const t = tips[tipIdx], s = typeof t === 'function' ? t() : t; return LZ.tipW < 300 ? textHTML(s.replace(/\|/g, '')) : phrase(s); };
 
 /** Estimated height of the tip card at width w (longest tip, 13 px text, 102 px of chrome per line). */
 function tipH(w) {
@@ -1337,7 +1339,7 @@ function nextTip() {
   tipIdx++;
   if (tipIdx >= tips.length) { endTips(); return; }
   setText(E.tipN, (tipIdx + 1) + '/' + tips.length);
-  E.tipT.innerHTML = textHTML(tipText());
+  E.tipT.innerHTML = tipHTML();
   show(E.tip, true);
   E.tip.classList.remove('in');
   void E.tip.offsetWidth; // restart the entry animation (once per tip)
