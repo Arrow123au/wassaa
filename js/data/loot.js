@@ -456,16 +456,19 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
 }
 
 /**
- * What a map is known for: the chance of one more find in a container, on top of its own roll. The two later maps have it, so
- * that going there pays although fewer players come back.
+ * What a map is known for: the chance of one more find in a container, on top of its own roll (ids or '@tag:rarity'). This is what the
+ * danger pays: of ten raids to the port four come home, to the refinery three, to the shipyard two, and each has to pay for the
+ * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md, 難度と収支).
  */
 export const MAP_GOODS = {
-  refinery: { chance: 0.7, pool: [['v_catalyst', 3], ['v_gauge', 2], ['v_board', 2], ['v_battery', 1], ['v_tools', 1], ['v_ampoule', 1.5], ['@ind:3-4', 4], ['@elec:3-4', 3], ['@chem:3-4', 2]] },
-  shipyard: { chance: 0.85, pool: [['v_manifest', 2], ['v_flarebox', 3], ['v_binoc', 1.5], ['v_tools', 1], ['v_radio', 1], ['v_goldbar', 1.2], ['@sea:3-5', 4], ['@coll:3-5', 3], ['@jewel:3-5', 3], ['@part:4-5', 2]] },
+  port: { chance: 0.4, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1]] },
+  refinery: { chance: 0.95, pool: [['v_catalyst', 3], ['v_ampoule', 2], ['v_gauge', 0.8], ['v_board', 0.8], ['v_battery', 0.6], ['v_tools', 0.6], ['@ind:3', 2], ['@ind:4', 2.5], ['@elec:4', 2], ['@chem:4', 2], ['@part:4', 1.2]] },
+  shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
+    ['@sea:5', 1.2], ['@jewel:5', 1.2], ['@part:5', 1.5], ['@art:5', 0.4]] },
 };
 const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // not in a medicine shelf, a gun case or on a body
 
-/** The extra find for one container of a map, or null. A map without goods does not touch the rng. */
+/** The extra find for one container of a map, or null.  */
 export function rollGoods(mapId, kind, rng) {
   const g = own(MAP_GOODS, mapId) && GOODS_IN.includes(kind) ? MAP_GOODS[mapId] : null;
   if (!g) return null;

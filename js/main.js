@@ -184,7 +184,8 @@ async function startRaid(opts = {}) {
     return false;
   }
   // a player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it)
-  raid.aiSkill = ((prof.stats && prof.stats.raids) | 0) <= 2 ? 0.8 : 1;
+  const nth = (prof.stats && prof.stats.raids) | 0;
+  raid.aiSkill = nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1;
   G.raid = raid;
   paused = false;
   ending = false;

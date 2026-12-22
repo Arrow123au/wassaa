@@ -21,7 +21,7 @@
 // path. Movement only through a.moveInput / a.faceTowards (positions are only written to un-stick in an emergency).
 import { findPath, smoothPath, lineWalkable } from '../world/path.js';
 import { emit } from '../core/events.js';
-import { TILE, NOISE, PLAYER, SUPPLY } from '../config.js';
+import { TILE, NOISE, PLAYER, RAID, SUPPLY } from '../config.js';
 import { angleDiff } from '../core/util.js';
 import { def, itemValue } from '../game/itemutil.js';
 import { carriedThrows, danger, landing, startThrow, throwRange } from './throw.js';
@@ -888,14 +888,15 @@ function enterReturn(raid, a, b) {
 }
 
 /**
- * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
+ * Skill scalar against target tgt: how sharp the people of this map are (RAID.threat; never quicker on the trigger, only steadier), or
+ * raid.aiSkill where it is below 1 (the game sets it for a player's first raids), which
  * softens fights with the player only — reaction / skill, spread / skill, settle time / skill^1.5. Clamped to
  * [0.4, 1]; never applies to the boss and its guards (b.elite).
  */
 function skillVs(raid, b, tgt) {
   const s = raid.aiSkill;
-  if (b.elite || !tgt || tgt.kind !== 'player' || typeof s !== 'number' || !(s < 1)) return 1;
-  return s > 0.4 ? s : 0.4;
+  if (b.elite || !tgt || tgt.kind !== 'player') return 1;
+  return typeof s === 'number' && s < 1 ? (s > 0.4 ? s : 0.4) : RAID.threat[raid.map.id] || 1;
 }
 
 function enterCombat(raid, a, b, tgt, hit) {
@@ -910,7 +911,7 @@ function enterCombat(raid, a, b, tgt, hit) {
   if (hit) { ex = raid.rng.range(-0.8, 0.8) * T; ey = raid.rng.range(-0.8, 0.8) * T; }
   b.lkx = tgt.x + ex; b.lky = tgt.y + ey; b.lkT = raid.t; b.lvx = hit ? 0 : tgt.vx; b.lvy = hit ? 0 : tgt.vy;
   const sk = skillVs(raid, b, tgt);
-  b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) / sk + (tgt.kind === 'player' ? 0 : AVA_REACT);
+  b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) / Math.min(1, sk) + (tgt.kind === 'player' ? 0 : AVA_REACT);
   b.settle = 0; b.lostT = 0; b.unseenT = 0; b.burstLeft = 0; b.pauseT = 0; b.aimErrT = 0; b.engageT = raid.t; b.shotT = raid.t;
   b.wiSide = raid.rng() < 0.5 ? -1 : 1; lethality(a, b);
   b.cs = CS_NONE; b.decT = 0; b.covType = COV_NONE;
@@ -925,7 +926,7 @@ function retarget(raid, a, b, o) {
   b.tVis = true;
   b.tD = Math.sqrt(dist2(a.x, a.y, o.x, o.y));
   b.lkx = o.x; b.lky = o.y; b.lkT = raid.t; b.lvx = o.vx; b.lvy = o.vy;
-  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5) / skillVs(raid, b, o));
+  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5) / Math.min(1, skillVs(raid, b, o)));
   b.settle = Math.min(b.settle, 0.35); b.wiSide = raid.rng() < 0.5 ? -1 : 1;   // new target: the fire walks in again
   b.lostT = 0; b.unseenT = 0; b.decT = 0; b.burstLeft = 0; b.covType = COV_NONE; b.shotT = Math.max(b.shotT, raid.t - 6);
   if (b.cs === CS_FLANK) b.cs = CS_NONE;
