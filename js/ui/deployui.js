@@ -200,12 +200,14 @@ function fixOf(p, note, kitSt, res) {
   if (/戦利品/.test(note)) return ['倉庫へ入れる', 'stow'];
   return null;
 }
+/** A note may break before what is missing. */
+const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める)/, '$&|'));
 const noteList = (p) => { const w = safe(() => deployWarning(p), ''); return (w ? [w] : []).concat(safe(() => deployNotes(p), []) || []); };
 function checkRows(p) {
   const kitSt = safe(() => freeKitState(p)), res = safe(() => quickResupply(p, true));
   const groups = new Map();            // one 補充 pays for all it puts right: those lines share the button
   for (const n of noteList(p)) { const f = fixOf(p, n, kitSt, res), k = f ? f.join() : n; if (groups.has(k)) groups.get(k).lines.push(n); else groups.set(k, { f, lines: [n] }); }
-  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(ph).join('<br>') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
+  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(noteLine).join('<br>') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
   return rows.length ? '<ul class="dp-check">' + rows.join('') + '</ul>' : '<p class="dp-allset">' + svg('check') + '準備完了</p>';
 }
 function openCheck(ctx) {
@@ -255,7 +257,7 @@ export const Deploy = {
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
           : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品は|受け取り済み') + '</b>' + ph('次の出撃のあと、また受け取れる。') + '</div></div>' : '') +
-        '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + ph(notes[0]) + '</span>' +
+        '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + noteLine(notes[0]) + '</span>' +
             (notes.length > 1 ? '<span class="dp-more">ほか' + (notes.length - 1) + '件</span>' : '') + '<span class="dp-see">整える' + svg('chevron') + '</span></button>'
             : kit && warn ? '' : '<div class="dp-state ok">' + svg('check') + ph('準備完了') + '</div>') +
         '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +

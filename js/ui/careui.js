@@ -71,7 +71,7 @@ export function woundText(r) {
   const at = (ids, f) => r.parts.filter((q) => ids.includes(q.id) && f(q)), LEGS = ['legL', 'legR'], ARMS = ['armL', 'armR'], out = [];
   const broken = (q) => q.frac || q.gone;
   if (at(LEGS, broken).length) out.push('足を引きずる'); if (at(ARMS, broken).length) out.push('銃がぶれる');
-  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で終わりかねない');
+  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で|終わりかねない');
   if (r.w < 40) out.push('喉が渇いている'); if (r.e < 40) out.push('腹が減っている');
   return out.slice(0, 2).join('。|');
 }
