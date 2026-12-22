@@ -4,13 +4,13 @@
 // items (it.issued) and partly used meds never count. Every action is all-or-nothing: it runs on a copy of the
 // stash and commits only when everything worked.
 import { GRIDS } from '../config.js';
+import { fmt } from '../core/util.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
 import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
 export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };
 
-const fmt = (n) => Math.round(n || 0).toLocaleString('ja-JP');
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /** A fresh hideout: nothing built, empty tray. */

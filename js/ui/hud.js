@@ -27,7 +27,7 @@ import { iconURL } from '../render/icons.js';
 import { liveFigure } from './bodyview.js';
 import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
-import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
+import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 import { tx as textHTML, ph as phrase } from './dialog.js';
 
 /* ------------------------------------------------------------------------------------------------
@@ -1304,7 +1304,7 @@ function showIntro(raid) {
   for (const e of list) {
     let deg = Math.round(e.ang * 180 / Math.PI);
     const ex = e.ex || {};
-    const kind = (ex.kindLabel || '') + (e.kind === 'paid' && ex.cost ? ' ' + ex.cost.toLocaleString('ja-JP') + ' CR' : '');
+    const kind = (ex.kindLabel || '') + (e.kind === 'paid' && ex.cost ? ' ' + fmt(ex.cost) + ' CR' : '');
     rows += '<li class="st-' + esc(e.status) + '"><span class="hi-arr" style="transform:rotate(' + deg + 'deg)">' + svg(IC.arrow, 'f') + '</span>' +
       '<span class="hi-nm">' + esc(e.name) + '</span><span class="hi-kd">' + esc(kind) + '</span>' +
       '<span class="hi-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
@@ -2240,7 +2240,7 @@ function updateMapList(raid) {
   if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
   if (know.jobs.length) {
     h += '<h4 class="hm-h j">依頼</h4>';
-    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + j.now.toLocaleString('ja-JP') + '/' + j.of.toLocaleString('ja-JP') + '</span>' : '') + '</div>';
+    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + fmt(j.now) + '/' + fmt(j.of) + '</span>' : '') + '</div>';
     if (know.jobs.length > JOBS_SHOWN) h += '<p class="hm-p">ほか' + (know.jobs.length - JOBS_SHOWN) + '件</p>';
   }
   if (h !== E.mMore._h) { E.mMore._h = h; E.mMore.innerHTML = h; mapFade(); }

@@ -5,6 +5,7 @@ import { def, itemSize, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partsOf } from '../game/gun.js';
 import { usedCells } from '../game/inventory.js';
 import { rarOf } from './invlist.js';
+import { fmt as fmtN } from '../core/util.js';
 
 // ------------------------------------------------------------------ elements
 export function h(tag, cls, text) {
@@ -49,7 +50,7 @@ const PATHS = {
 /** A line drawing of 24×24 as a string (css: stroke = text colour). */
 export const svg = (name) => '<svg class="ic ic-' + name + '" viewBox="0 0 24 24" aria-hidden="true">' + PATHS[name] + '</svg>';
 
-export const fmtN = (n) => Math.round(n || 0).toLocaleString('ja-JP');
+export { fmtN };
 export const fmtKg = (kg) => (kg > 0 && kg < 0.1 ? kg.toFixed(2) : (kg || 0).toFixed(1));
 /** 1,234 · 12.3万 · 123万: money where there is no room. */
 export const fmtShort = (n) => (n < 1e4 ? fmtN(n) : (n < 1e5 ? (Math.floor(n / 1e3) / 10).toFixed(1).replace(/\.0$/, '') : fmtN(Math.floor(n / 1e4))) + '万');

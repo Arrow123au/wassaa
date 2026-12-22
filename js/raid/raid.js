@@ -1,6 +1,6 @@
 // Raid: owns one session in the map — spawning, per-frame simulation, interaction, extraction (core).
 import { RAID, VISION, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
-import { makeRng, angleDiff, dist2 } from '../core/util.js';
+import { makeRng, angleDiff, dist2, fmt } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
 import { mapById } from '../data/maps.js';
@@ -450,7 +450,7 @@ export class Raid {
     }
     for (const ex of this.extracts) {
       if (ex.kind !== 'paid' || ex.paid) continue;
-      if (p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h) consider('pay', ex, 0, (ex.cost || 0).toLocaleString('ja-JP') + ' CR 払って通過');
+      if (p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h) consider('pay', ex, 0, fmt(ex.cost) + ' CR 払って通過');
     }
     const signal = signalInteraction(this);
     if (signal && (signal.d < bestD || (signal.d <= 0 && !signal.obj.opened))) best = signal;
@@ -516,10 +516,10 @@ export class Raid {
         const ex = it.obj;
         const prof = this.profile;
         const cost = ex.cost || 0;
-        if (prof && prof.credits < cost) { emit('toast', { msg: 'クレジットが足りない（' + cost.toLocaleString('ja-JP') + ' CR）', kind: 'warn' }); return false; }
+        if (prof && prof.credits < cost) { emit('toast', { msg: 'クレジットが足りない（' + fmt(cost) + ' CR）', kind: 'warn' }); return false; }
         if (prof) prof.credits -= cost;
         ex.paid = true; ex.open = true;
-        emit('toast', { msg: cost.toLocaleString('ja-JP') + ' CR を支払った。脱出待機…', kind: 'info' });
+        emit('toast', { msg: fmt(cost) + ' CR を支払った。脱出待機…', kind: 'info' });
         emit('ui_buy', {});
         return true;
       }
@@ -647,7 +647,7 @@ export class Raid {
     if (inEx && !this.usable(inEx) && this._closedWarned !== inEx) {
       this._closedWarned = inEx;
       let msg = inEx.name + '：今回は使えない';
-      if (inEx.kind === 'paid') msg = '通過料 ' + (inEx.cost || 0).toLocaleString('ja-JP') + ' CR が必要';
+      if (inEx.kind === 'paid') msg = '通過料 ' + fmt(inEx.cost) + ' CR が必要';
       if (inEx.kind === 'switch') {
         const sw = this.switches.find((s) => s.id === inEx.switchId);
         msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の起動が必要' : inEx.name + 'の到着まで ' + Math.ceil(inEx.openAt - this.t) + ' 秒';
@@ -682,7 +682,7 @@ export class Raid {
     return this.extracts.map((ex) => {
       let status = 'open', label = '脱出可能';
       if (ex.kind === 'chance') { if (!ex.known) { status = 'unknown'; label = '不明'; } else if (!ex.open) { status = 'closed'; label = '使用不可'; } }
-      else if (ex.kind === 'paid' && !ex.paid) { status = 'paid'; label = (ex.cost || 0).toLocaleString('ja-JP') + ' CR'; }
+      else if (ex.kind === 'paid' && !ex.paid) { status = 'paid'; label = fmt(ex.cost) + ' CR'; }
       else if (ex.kind === 'switch') {
         if (ex.openAt == null) { status = 'locked'; label = '要起動'; }
         else if (this.t < ex.openAt) { status = 'pending'; label = '到着まで ' + Math.ceil(ex.openAt - this.t) + '秒'; }

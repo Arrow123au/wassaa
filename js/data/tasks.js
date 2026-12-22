@@ -8,6 +8,7 @@
 // kill also takes wclass (class of the gun, 'throw' for throwables), head: true and from (at least so many metres away);
 // handover takes `cat` (a kind of goods, CAT_NAMES) instead of an item: any n pieces of it. map: 'any' counts on every map.
 // Tasks unlock when every id in `requires` is claimed and the player level ≥ minLevel.
+import { fmt } from '../core/util.js';
 import { CAT_NAMES, ITEMS } from './items.js';
 import { TRADERS } from './traders.js';
 import { WCLASS } from './gunsys.js';
@@ -317,7 +318,7 @@ export function goalText(goal, names) {
     case 'sets': return `収集品を${n}組そろえる`;
     case 'switch': return `${swName(goal.switch)}を起動する`;
     case 'extract_via': return `${exName(goal.extract)}${exitParticle(map, goal.extract)}脱出する` + (n > 1 ? `（${n}回）` : '');
-    case 'loot_value': return `1回の出撃で${n.toLocaleString('ja-JP')} CR分の戦利品を持ち帰る`;
+    case 'loot_value': return `1回の出撃で${fmt(n)} CR分の戦利品を持ち帰る`;
     default: return '';
   }
 }

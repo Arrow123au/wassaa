@@ -7,7 +7,7 @@ import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
 import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
-import { makeRng } from '../core/util.js';
+import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
@@ -313,7 +313,7 @@ export function sell(p, it, grid) {
   p.credits += price;
   p.stats.totalEarned = (p.stats.totalEarned || 0) + price;
   const trader = buyerOf(it, p), trust = addTrust(p, trader, price);
-  const cr = price.toLocaleString('ja-JP') + ' CR';
+  const cr = fmt(price) + ' CR';
   if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった' + (price ? '（中身は ' + cr + '）' : ''), price };
   return { ok: true, hot, trader, trust, msg: def(it).name + ' を' + TRADERS[trader].name + 'に ' + cr + ' で売却' + (hot ? '（特需 +35%）' : ''), price };
 }
@@ -897,7 +897,7 @@ export function quickResupply(p, dryRun = false) {
   r.needed = r.ok || !!blocked;
   if (r.ok) {
     const what = (blocked ? '一部' : [got.ammo && '弾薬', got.med && '医薬品'].filter(Boolean).join('・')) + 'を補充した';
-    r.msg = (r.cost ? what + '（−' + r.cost.toLocaleString('ja-JP') + ' CR）' : got.stash ? '倉庫から' + what : '手持ちの弾を込めた') +
+    r.msg = (r.cost ? what + '（−' + fmt(r.cost) + ' CR）' : got.stash ? '倉庫から' + what : '手持ちの弾を込めた') +
       (blocked ? '。' + RESUPPLY_NO[blocked] : '');
   } else r.msg = RESUPPLY_NO[blocked] || (none ? '補充できる物がない' : '弾薬と医薬品はすでに十分だ');
   return r;

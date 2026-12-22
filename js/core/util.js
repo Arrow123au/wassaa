@@ -12,7 +12,8 @@ export const wrapAngle = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; 
 export const angleDiff = (a, b) => wrapAngle(b - a);
 /** Move angle a toward b by at most step radians. */
 export const turnToward = (a, b, step) => { const d = angleDiff(a, b); return Math.abs(d) <= step ? b : a + Math.sign(d) * step; };
-export const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
+/** 1234567 → '1,234,567', as toLocaleString does here; its first call takes a slow phone a sixth of a second. */
+export const fmt = (n) => { const r = Math.round(n || 0); return (r < 0 ? '-' : '') + String(Math.abs(r)).replace(/\B(?=(\d{3})+$)/g, ','); };
 export const fmtTime = (s) => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60); const r = s % 60; return m + ':' + String(r).padStart(2, '0'); };
 
 /**

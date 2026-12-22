@@ -2,6 +2,7 @@
 //   p.body     null (well) or { hp: { part: 0..1 }, frac: [parts], w, e, at (ms) } as raid/body.js saveBody writes it
 //   p.flags.ins  true: insure the equipped gear at every start; p.inRaid.ins: uids insured in the running raid
 //   p.returns  [{ round, items }]  insured gear on its way back; it can be collected once `round` is reached
+import { fmt } from '../core/util.js';
 import { def, itemValue, newItem, wear, WEAR_MAX } from './itemutil.js';
 import { allItems, autoPlace, removeItem } from './inventory.js';
 import { raidPerks, moduleLevel } from './hideout.js';
@@ -95,7 +96,7 @@ export function treat(p, free = false) {
   if (p.credits < o.cr) return { ok: false, msg: 'クレジットが足りない' };
   p.credits -= o.cr;
   p.body = null;
-  return { ok: true, cr: o.cr, trust: addTrust(p, 'nagi', o.cr), msg: '治療を受けた（−' + o.cr.toLocaleString('ja-JP') + ' CR）' };
+  return { ok: true, cr: o.cr, trust: addTrust(p, 'nagi', o.cr), msg: '治療を受けた（−' + fmt(o.cr) + ' CR）' };
 }
 
 /** After a raid. state: 'extracted' keeps the wounds, 'dead' and 'mia' bring the runner home battered. */
@@ -134,7 +135,7 @@ export function repair(p, it) {
   if (p.credits < o.cr) return { ok: false, msg: 'クレジットが足りない' };
   p.credits -= o.cr;
   setWear(it, o.d, o.m);
-  return { ok: true, cr: o.cr, trust: addTrust(p, o.by, o.cr), msg: def(it).name + 'を直した（−' + o.cr.toLocaleString('ja-JP') + ' CR）' };
+  return { ok: true, cr: o.cr, trust: addTrust(p, o.by, o.cr), msg: def(it).name + 'を直した（−' + fmt(o.cr) + ' CR）' };
 }
 function setWear(it, d, m) {
   const max = wear(it)[2], gun = def(it).type === 'weapon';
