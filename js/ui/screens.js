@@ -299,7 +299,7 @@ const armBack = () => { if (history.state !== 'fog') safe(() => history.pushStat
 function onBack(e) {
   if (e.state === 'fog') return;                                             // a step forward
   const raid = G.screen === 'raid';
-  if (raid && !modalOpen()) App.raidBack();
+  if (raid && (settingsOpen || !modalOpen())) App.raidBack();
   else if ((document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) && !raid) {   // nothing took the key
     if (G.screen === 'result') Result.home();
     else if (G.screen === 'hub' && curTab !== 'deploy') setTab('deploy');
