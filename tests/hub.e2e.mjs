@@ -78,6 +78,7 @@ async function inPage() {
         if (l.length < 2) continue;
         if ([...l.at(-1)].length < 2) out.push('single character on the last line of "' + l.join('/') + '"');
         l.slice(1).forEach((b, i) => {
+          if (/^[。、・：）」！？ーぁぃぅぇぉっゃゅょァィゥェォッャュョ]/.test(b)) out.push('a line starts with "' + b.slice(0, 8) + '"');
           const word = (/[ァ-ヶー]+$/.exec(l[i])?.[0] ?? '') + '/' + (/^[ァ-ヶー]+/.exec(b)?.[0] ?? '');
           const two = /(ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ)$/.test(l[i]);   // between two loan words, where nm() (dialog.js) lets a long name break
           if ((!/^\/|\/$/.test(word) && word.length <= 11 && !two) || (/\d$/.test(l[i]) && /^[\d,.]/.test(b))) out.push('cut in two: "' + l[i].slice(-10) + '/' + b.slice(0, 10) + '"');

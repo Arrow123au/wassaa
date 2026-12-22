@@ -145,7 +145,7 @@ export const HideoutPane = {
     if (!view.mod) view.mod = firstModule(p);
     setHTML(el, '<div class="ho">' +
       '<div class="ho-mods" role="tablist" aria-label="設備">' + MODULE_IDS.map((id) => safe(() => modTile(p, id, id === view.mod), '')).join('') + '</div>' +
-      '<div class="ho-main scroll" data-sk="ho-' + view.mod + '">' + (MODULE_IDS.some((id) => moduleLevel(p, id)) ? '' : hintHTML('hideout', ph('持ち帰ったガラクタで設備を整える。|一度設置すればずっと使える'))) + safe(() => moduleCard(p, view.mod), '') + '</div>' +
+      '<div class="ho-main scroll" data-sk="ho-' + view.mod + '">' + (MODULE_IDS.some((id) => moduleLevel(p, id)) ? '' : hintHTML('hideout', ph('持ち帰った|ガラクタで|設備を整える。|一度設置すれば|ずっと使える'))) + safe(() => moduleCard(p, view.mod), '') + '</div>' +
       '</div>');
     const f = view.found && el.querySelector('.ho-rc.found');
     if (f) { reveal(f, 'center'); view.found = null; }

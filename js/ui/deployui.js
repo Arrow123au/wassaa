@@ -132,7 +132,7 @@ function tipsHTML(open) {
   return '<details class="panel dp-tips"' + (open ? ' open' : '') + '>' +
     '<summary class="dp-tips-h" data-act="tips"><h3>はじめての出撃</h3><span class="tag red">新人向け</span>' +
     '<span class="dp-tips-tg"><span class="t-closed">コツを見る</span><span class="t-open">たたむ</span>' + svg('chevron') + '</span></summary><ol>' +
-    tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
+    tips.map(([a, b]) => '<li><span><b>' + tx(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
 }
 
 // What sets the areas apart. danger: how hard it is to get in and out alive (docs/SYSTEMS.md §14: about 44, 30 and 24 of 100 raids);
