@@ -44,6 +44,8 @@ import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
 import { emit } from '../core/events.js';
+import { alphaSprite, calm, clamp, fbm, makeCanvas, sstep } from './soft.js';
+import * as HZ from './haze.js';
 
 /* ============================================================================================ constants */
 const T = TILE || 32;
@@ -63,7 +65,11 @@ const LRU_MIN = 12;                     // chunk canvases kept around at least
 const CAM_EDGE = 0.55;                   // the camera may show up to this fraction of the half view beyond the map edge
 const EDGE_T = 14;                      // tiles beyond the map border until the fog bank is closed (≥ what the camera shows)
 const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOVE = 42, LOOK_IDLE = 14;
-const LASER_LEN = 160;
+const LASER_LEN = 160;                  // the aiming line every gun has; a fitted laser reaches as far as the shot
+const LAMP_LEN = 300;                   // px a weapon lamp lights
+const SCOPE_REF = ((VISION && VISION.scopeDeg) || 34) * 0.5 * DEG;   // half angle of the wedge sprite (raid.view.half at 1x)
+const SCOPE_SOFT = 4 * DEG;
+const SCOPE_DARK = 0.44;                // how much of the dark comes back beside the wedge while looking through a strong scope
 const CONE_HALF = ((VISION && VISION.coneDeg) || 115) * 0.5 * DEG;
 const CONE_SOFT = 7 * DEG;
 const PERI = (VISION && VISION.peripheral) || 90;
@@ -141,9 +147,6 @@ function fogTable(from, to) {
 const MEM_LIGHT = fogTable([8, 14, 13, 0.83], [170, 184, 178, 0.9]);
 const MEM_HEAVY = fogTable([21, 30, 28, 0.87], [170, 184, 178, 0.92]);
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const sstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-
 /* ============================================================================================ state */
 let cv = null, ctx = null, ro = null;
 let cssW = 0, cssH = 0, W = 0, H = 0;
@@ -197,8 +200,18 @@ const wRot = new Float32Array(WN), wV = new Float32Array(WN), wPh = new Float32A
 const wK = new Uint8Array(WN), wL = new Uint8Array(WN);
 let wCount = 0, wispsReady = false, wispHeavy = false;
 
-// lights scratch: 0 outside the polygon, 1 inside, 2 skipped
-const LIN = new Uint8Array(64);
+// sight of this frame (raid.view, else the weather): range all round the cone, reach and half angle of the scope's wedge,
+// how much it is "looking through glass" (0..1), and the farthest of all incl. a thermal device
+let sR = 560, sR2 = 560, sHalf = SCOPE_REF, sZk = 0, sReach = 560;
+
+// lights of this frame: FX.lights and whatever burns in the world. LIN: 0 outside the polygon, 1 inside
+const LMAX = 64;
+const LX = new Float32Array(LMAX), LY = new Float32Array(LMAX), LR = new Float32Array(LMAX), LI = new Float32Array(LMAX);
+const LC = new Array(LMAX).fill('#ffd08c');
+const LIN = new Uint8Array(LMAX);
+let nLgt = 0;
+const lampK = new Float32Array(256);      // weapon lamps: how far each one is faded in, by actor id
+const lampL = new Float32Array(256);      // and how long its beam is (walls), px
 
 // sprites
 let SPR = null, spritesDirty = true;
@@ -219,29 +232,6 @@ const debug = {
 };
 
 /* ============================================================================================ sprites */
-function makeCanvas(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, w | 0);
-  c.height = Math.max(1, h | 0);
-  return c;
-}
-
-/** Square alpha sprite: fn(r, dx, dy) → 0..1 with r the radius normalised to the sprite's half-size. */
-function alphaSprite(size, fn, r, g, b) {
-  const c = makeCanvas(size, size), x2 = c.getContext('2d');
-  const img = x2.createImageData(size, size), d = img.data, h = size / 2;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const dx = (x + 0.5 - h) / h, dy = (y + 0.5 - h) / h;
-      const a = fn(Math.sqrt(dx * dx + dy * dy), dx, dy);
-      const i = (y * size + x) * 4;
-      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a <= 0 ? 0 : a >= 1 ? 255 : a * 255;
-    }
-  }
-  x2.putImageData(img, 0, 0);
-  return c;
-}
-
 // view cone pointing east (+x): soft angular edges × radial falloff toward the range limit
 function coneAlpha(r, dx, dy) {
   if (r >= 1) return 0;
@@ -252,25 +242,17 @@ function coneAlpha(r, dx, dy) {
 }
 const dimAlpha = (r) => 1 - sstep((r - 0.6) / 0.4);
 const hazeAlpha = (r) => sstep((r - 0.42) / 0.38) * (1 - sstep((r - 0.82) / 0.18));
+// wedge of a scope pointing east: apex at the left edge, as wide as SCOPE_REF; drawn narrower for a stronger scope
+function wedgeAlpha(r, dx, dy) {
+  const x = (dx + 1) / 2, y = dy * Math.tan(SCOPE_REF + SCOPE_SOFT);
+  const l = Math.sqrt(x * x + y * y);
+  if (l >= 1) return 0;
+  const th = Math.abs(Math.atan2(y, x));
+  return (1 - sstep((th - SCOPE_REF + SCOPE_SOFT) / (2 * SCOPE_SOFT))) * (1 - sstep((l - 0.82) / 0.18));
+}
 const cutAlpha = (r) => (r >= 1 ? 0 : (1 - r * r) * (1 - r * r));
 const glowAlpha = (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.7));
 
-function hash2(ix, iy, s) {
-  let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iy | 0, 668265263) ^ Math.imul(s | 0, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-function vnoise(x, y, s) {
-  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-}
-function fbm(x, y, s) {
-  let v = 0, amp = 0.5, f = 1;
-  for (let o = 0; o < 4; o++) { v += amp * vnoise(x * f, y * f, s + o * 17); amp *= 0.5; f *= 2.03; }
-  return v / 0.9375;
-}
 /** Soft, streaky fog wisp (elongated along the wind), pale mist colour, alpha from fractal value noise. */
 function wispSprite(seed) {
   const w = 160, h = 112;
@@ -304,8 +286,10 @@ function buildSprites() {
       dim: alphaSprite(192, dimAlpha, 0, 0, 0),
       haze: alphaSprite(192, hazeAlpha, 152, 170, 163),
       cut: alphaSprite(96, cutAlpha, 0, 0, 0),
+      wedge: alphaSprite(256, wedgeAlpha, 0, 0, 0, 128),
       wisps,
     };
+    HZ.build();
   } catch (e) {
     SPR = null;
     try { console.warn('[render] sprites', e); } catch (_) { /* ignore */ }
@@ -648,15 +632,26 @@ function inPoly(x, y) {
   return pointInPolygon(x, y, POLY, polyN);
 }
 
+/** Is this spot in sight? The polygon reaches as far as the scope or the thermal device, the eye only inside its own range. */
+function sees(x, y) {
+  if (!inPoly(x, y)) return false;
+  const p = curRaid.player, dx = x - p.x, dy = y - p.y;
+  if (dx <= sR && dx >= -sR && dy <= sR && dy >= -sR) return true;
+  if (!(sZk > 0) || dx * dx + dy * dy > sR2 * sR2) return false;
+  let da = Math.abs(Math.atan2(dy, dx) - (p.face || 0)) % TAU;
+  if (da > Math.PI) da = TAU - da;
+  return da <= sHalf + 0.03;
+}
+
 const inView = (x, y, m) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
 
 function extractVisible(ex, p) {
   const x0 = ex.x, y0 = ex.y, x1 = ex.x + ex.w, y1 = ex.y + ex.h;
   if (x1 < pbx0 || x0 > pbx1 || y1 < pby0 || y0 > pby1) return false;
   if (x1 < vx0 || x0 > vx1 || y1 < vy0 || y0 > vy1) return false;
-  if (inPoly(clamp(p.x, x0 + 3, x1 - 3), clamp(p.y, y0 + 3, y1 - 3))) return true;
-  if (inPoly((x0 + x1) * 0.5, (y0 + y1) * 0.5)) return true;
-  return inPoly(x0 + 6, y0 + 6) || inPoly(x1 - 6, y0 + 6) || inPoly(x0 + 6, y1 - 6) || inPoly(x1 - 6, y1 - 6);
+  if (sees(clamp(p.x, x0 + 3, x1 - 3), clamp(p.y, y0 + 3, y1 - 3))) return true;
+  if (sees((x0 + x1) * 0.5, (y0 + y1) * 0.5)) return true;
+  return sees(x0 + 6, y0 + 6) || sees(x1 - 6, y0 + 6) || sees(x0 + 6, y1 - 6) || sees(x1 - 6, y1 - 6);
 }
 
 /* ============================================================================================ camera */
@@ -683,6 +678,14 @@ function updateCamera(raid, dt) {
     const L = p.moving ? (p.sprinting ? LOOK_MOVE * 1.4 : LOOK_MOVE) : LOOK_IDLE;
     tx = Math.cos(p.face) * L; ty = Math.sin(p.face) * L;
     kLook = 2.2;
+  }
+  // through a scope: far enough that the end of the wedge comes into the picture, never more than half the half view
+  if (sZk > 0 && !p.dead) {
+    const c = Math.cos(p.face), s = Math.sin(p.face), hw = cssW * 0.5 / zoom, hh = cssH * 0.5 / zoom;
+    const nx = Math.min(hw * 0.52, Math.abs(c) * sR2 + 40 - hw), ny = Math.min(hh * 0.6, Math.abs(s) * sR2 + 40 - hh);
+    if (nx > tx * Math.sign(c)) tx = nx * Math.sign(c);
+    if (ny > ty * Math.sign(s)) ty = ny * Math.sign(s);
+    kLook = 3.2;
   }
   // anisotropic: full lead sideways, the vertical lead keeps the player clear of the HUD's top band and weapon card
   bandTopNow = camSnap || !(dt > 0) ? bandT : bandTopNow + (bandT - bandTopNow) * (1 - Math.exp(-5 * dt));
@@ -820,75 +823,174 @@ function bracketPath(g, cx, cy) {
   g.moveTo(x0 + q, y1); g.lineTo(x0, y1); g.lineTo(x0, y1 - q);
 }
 
-function drawFog(raid, p, R, t) {
+/** raid.view → this frame's sight. Before the first step of a raid (and in the test pages) the weather alone counts. */
+function readSight(raid) {
+  const v = raid.view, r = (raid.cond && raid.cond.visRange) || 560;
+  sR = v && v.R > 0 ? v.R : r;
+  const z = v && v.zoom > 1 ? v.zoom : 1;
+  sR2 = z > 1 && v.R2 > sR ? v.R2 : sR;
+  sHalf = z > 1 && v.half > 0 ? v.half : SCOPE_REF;
+  sZk = clamp((z - 1.02) / 0.6, 0, 1);
+  sReach = Math.max(sR, sR2, (v && v.heat) || 0);
+}
+
+/** Lights of this frame: flashes and sparks (FX.lights), burning ground, burning flares. */
+function gatherLights(raid, p, t) {
+  let n = 0;
+  const L = FX.lights, m = L ? Math.min(L.length, LMAX) : 0;
+  for (let k = 0; k < m; k++) {
+    const l = L[k];
+    if (l && l.i > 0.01 && l.r > 0 && lightAt(p, n, l.x, l.y, l.r, l.i)) LC[n++] = l.color;
+  }
+  const cs = raid.clouds, still = calm();
+  if (cs) for (let k = 0; k < cs.length && n < LMAX; k++) {
+    const c = cs[k], fire = c.kind === 'fire';
+    if (!fire && c.kind !== 'flare') continue;
+    const on = Math.min(1, c.t / 0.25) * clamp((c.dur - c.t) / (fire ? 1.5 : 4), 0, 1);
+    const fl = still ? 1 : 1 + 0.07 * Math.sin(t * 19 + c.id) + 0.05 * Math.sin(t * 31 + c.id * 2);
+    if (lightAt(p, n, c.x, c.y, (fire ? c.r * 1.5 + 80 : c.R * 1.25) * (0.94 + 0.06 * fl), (fire ? 0.86 : 0.95) * on * fl)) LC[n++] = fire ? '#ff9c4a' : '#ff4c3a';
+  }
+  nLgt = n;
+}
+function lightAt(p, n, x, y, r, i) {
+  if (!(i > 0.01) || x + r < vx0 || x - r > vx1 || y + r < vy0 || y - r > vy1) return false;
+  const dx = x - p.x, dy = y - p.y;
+  LX[n] = x; LY[n] = y; LR[n] = r; LI[n] = i;
+  LIN[n] = dx * dx + dy * dy < 3600 || inPoly(x, y) ? 1 : 0;
+  return true;
+}
+
+/** How far a beam from (x, y) gets before a wall stops it. */
+function beamLength(map, x, y, ang, len) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  if (map.raySight(x, y, x + c * len, y + s * len)) return len;
+  let lo = 0, hi = len;
+  for (let i = 0; i < 6; i++) { const m = (lo + hi) * 0.5; if (map.raySight(x, y, x + c * m, y + s * m)) lo = m; else hi = m; }
+  return hi + 6;
+}
+
+/**
+ * Weapon lamps: whose beam is to be seen, and how strongly (lampK, lampL by actor id). A lamp gives its owner away: its
+ * light is seen from farther off than the person, but not through walls or smoke.
+ */
+function updateLamps(raid, map, p, dt) {
+  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0;
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k], i = a.id & 255;
+    if (!a.lamp && !(lampK[i] > 0)) continue;
+    let want = 0;
+    if (a.lamp && !a.dead && !a.swap && inView(a.x, a.y, LAMP_LEN)) {
+      if (a === p) want = raid.state === 'play' ? 1 : 0;
+      else {
+        const dx = a.x - p.x, dy = a.y - p.y, d = Math.sqrt(dx * dx + dy * dy);
+        if (a.seenByPlayer && !a.warm) want = 1;
+        else if (d < sR * 1.5 && raid.los && raid.los(p.x, p.y, a.x, a.y)) want = 0.75 * (1 - sstep((d - sR) / (sR * 0.5)));
+      }
+      if (want > 0) lampL[i] = beamLength(map, a.x, a.y, a.aim, LAMP_LEN);
+    }
+    lampK[i] += (want - lampK[i]) * (a.dead ? 1 : f);
+    if (lampK[i] < 0.02) lampK[i] = 0;
+  }
+}
+
+function litPath(f) {
+  const P = litN >= 3 ? LIT : POLY, nP = litN >= 3 ? litN : polyN;
+  f.beginPath();
+  f.moveTo(P[0], P[1]);
+  for (let k = 1; k < nP; k++) f.lineTo(P[2 * k], P[2 * k + 1]);
+  f.closePath();
+}
+
+function drawFog(raid, p, t) {
   const f = fctx;
   if (!f || !SPR || fw < 2) return;
   const heavy = !!(raid.cond && raid.cond.fog === 'heavy');
-  const tk = tideK(raid);
+  const tk = tideK(raid), R = sR;
   const fs = S / fogDiv, fx = ox / fogDiv, fy = oy / fogDiv;
+  HZ.start(f, fs, fx, fy, vx0, vy0, vx1, vy1);
   f.setTransform(1, 0, 0, 1, 0, 0);
   f.globalCompositeOperation = 'source-over';
   f.globalAlpha = 1;
   f.clearRect(0, 0, fw, fh);
   const ti = Math.min(TIDE_STEPS - 1, Math.round(tk * (TIDE_STEPS - 1)));
-  f.fillStyle = heavy ? MEM_HEAVY[ti] : MEM_LIGHT[ti];
+  const dark = heavy ? MEM_HEAVY[ti] : MEM_LIGHT[ti];
+  f.fillStyle = dark;
   f.fillRect(0, 0, fw, fh);
   // fog drifting through the dark
   drawWisps(f, 0, fs, fx, fy, t, 1 + tk * 0.6);
 
-  // sight: clip to the visibility polygon, haze at its edge, then cut the darkness out
-  const Rv = R * (1 - 0.42 * tk);
+  // sight: clip to the visibility polygon, haze at its edge, then cut the darkness out (from inside a cloud of smoke: nothing)
+  HZ.eye(p, R, qual.fog === 4);
+  const Rv = R * (1 - 0.42 * tk), deep = HZ.depth(raid), open = 1 - deep;
   f.setTransform(fs, 0, 0, fs, fx, fy);
   f.save();
   try {
-    const P = litN >= 3 ? LIT : POLY, nP = litN >= 3 ? litN : polyN;
-    f.beginPath();
-    f.moveTo(P[0], P[1]);
-    for (let k = 1; k < nP; k++) f.lineTo(P[2 * k], P[2 * k + 1]);
-    f.closePath();
+    litPath(f);
     f.clip();
     // (the haze ends at Rv like every cut sprite: the polygon is clipped to a square of half-size R,
     //  anything drawn past Rv would show that square's straight edges)
-    f.globalAlpha = Math.min(1, (heavy ? 0.5 : 0.38) + 0.35 * tk);
+    f.globalAlpha = Math.min(1, (heavy ? 0.5 : 0.38) + 0.35 * tk) * open;
     f.drawImage(SPR.haze, p.x - Rv, p.y - Rv, Rv * 2, Rv * 2);
     f.globalCompositeOperation = 'destination-out';
-    f.globalAlpha = DIM_CUT;
+    f.globalAlpha = DIM_CUT * (1 - 0.3 * sZk) * open;
     f.drawImage(SPR.dim, p.x - Rv, p.y - Rv, Rv * 2, Rv * 2);
-    f.globalAlpha = 1;
+    f.globalAlpha = (1 - SCOPE_DARK * sZk) * open;
     const fc = Math.cos(p.face || 0) * fs, fsn = Math.sin(p.face || 0) * fs;
     f.setTransform(fc, fsn, -fsn, fc, fx + p.x * fs, fy + p.y * fs);
     f.drawImage(SPR.cone, -Rv, -Rv, Rv * 2, Rv * 2);
+    if (sR2 > sR) {   // the wedge of a scope: longer and clearer than the rest
+      const l = sR2 * (1 - 0.42 * tk), h = l * Math.tan(SCOPE_REF + SCOPE_SOFT) * Math.tan(sHalf) / Math.tan(SCOPE_REF);
+      f.globalAlpha = open;
+      f.drawImage(SPR.wedge, 0, -h, l, 2 * h);
+    }
+    f.globalAlpha = open;
     f.setTransform(fs, 0, 0, fs, fx, fy);
     const pr = PERI * 1.4;
     f.drawImage(SPR.dim, p.x - pr, p.y - pr, pr * 2, pr * 2);
+    const lk = lampK[p.id & 255];
+    if (lk > 0 && !p.dead) HZ.drawShaft(p.x, p.y, p.aim, lampL[p.id & 255], lk);
   } finally {
     f.restore();
   }
 
-  // dynamic lights (muzzle flashes, sparks) punch through the darkness; weaker behind walls
-  const L = FX.lights;
-  const nL = L ? Math.min(L.length, LIN.length) : 0;
-  let anyL = false;
+  // lights punch through the darkness; weaker behind walls
+  const nL = nLgt;
   if (nL) {
     f.setTransform(fs, 0, 0, fs, fx, fy);
     f.globalCompositeOperation = 'destination-out';
     for (let k = 0; k < nL; k++) {
-      const l = L[k];
-      LIN[k] = 2;
-      if (!l || !(l.i > 0.01) || !(l.r > 0)) continue;
-      const r = l.r;
-      if (l.x + r < vx0 || l.x - r > vx1 || l.y + r < vy0 || l.y - r > vy1) continue;
-      const dx = l.x - p.x, dy = l.y - p.y;
-      const inside = dx * dx + dy * dy < 3600 || inPoly(l.x, l.y);
-      LIN[k] = inside ? 1 : 0;
-      anyL = true;
-      const rr = inside ? r : r * 0.75;
-      f.globalAlpha = Math.min(1, l.i * (inside ? 0.92 : 0.3));
-      f.drawImage(SPR.cut, l.x - rr, l.y - rr, rr * 2, rr * 2);
+      const rr = LIN[k] ? LR[k] : LR[k] * 0.75;
+      f.globalAlpha = Math.min(1, LI[k] * (LIN[k] ? 0.92 : 0.3));
+      f.drawImage(SPR.cut, LX[k] - rr, LY[k] - rr, rr * 2, rr * 2);
     }
     f.globalCompositeOperation = 'source-over';
+  }
+  const acts = raid.actors || EMPTY;
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k], lk = lampK[a.id & 255];
+    if (lk > 0 && a !== p && !a.dead && a.lamp) HZ.drawShaft(a.x, a.y, a.aim, lampL[a.id & 255], lk);
+  }
+
+  // smoke and gas, only where walls do not hide them
+  if (raid.clouds && raid.clouds.length && HZ.drawCloudsBehind(raid, t, inPoly)) {
+    f.setTransform(fs, 0, 0, fs, fx, fy);
+    f.save();
+    try { litPath(f); f.clip(); HZ.drawClouds(raid, t, dark, sReach); } finally { f.restore(); }
+    HZ.clearRound(deep);
+  }
+  // the fog itself takes on the colour of a light
+  if (nL) {
+    f.setTransform(fs, 0, 0, fs, fx, fy);
+    f.globalCompositeOperation = 'source-over';
+    for (let k = 0; k < nL; k++) {
+      const rr = LR[k] * (LIN[k] ? 1.12 : 0.85);
+      f.globalAlpha = Math.min(0.3, LI[k] * (heavy ? 0.2 : 0.14) * (LIN[k] ? 1 : 0.55));
+      f.drawImage(glowFor(LC[k]), LX[k] - rr, LY[k] - rr, rr * 2, rr * 2);
+    }
     f.globalAlpha = 1;
   }
+  // people seen by their warmth alone
+  for (let k = 0; k < acts.length; k++) { const a = acts[k]; if (a.warm && !a.dead) HZ.warmHole(a); }
 
   // remembered containers: with the fog as its own layer their outlines (game canvas) sit under it → thin it there
   if (fogLayer) punchMemory(raid, f, fs, fx, fy);
@@ -902,6 +1004,7 @@ function drawFog(raid, p, R, t) {
     f.fillRect(0, 0, fw, fh);
     f.globalAlpha = 1;
   }
+  if (raid.blind && !p.dead) HZ.drawBlind(raid.blind, fw, fh);
 
   if (debug.prof) profMark(profT, 7, f);
   // composite (bilinear upscale = soft edges for free): by the compositor (fog layer) or into the game canvas
@@ -914,21 +1017,24 @@ function drawFog(raid, p, R, t) {
     g.imageSmoothingEnabled = true;
     g.drawImage(F, 0, 0, fw, fh, 0, 0, fw * fogDiv, fh * fogDiv);
   }
+  drawGlow(g, acts, p);
+}
 
-  // warm additive glow of the same lights
-  if (anyL) {
-    g.setTransform(S, 0, 0, S, ox, oy);
-    g.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < nL; k++) {
-      if (LIN[k] === 2) continue;
-      const l = L[k];
-      const r = l.r * (LIN[k] ? 0.85 : 0.7);
-      g.globalAlpha = Math.min(1, l.i * (LIN[k] ? 0.32 : 0.16));
-      g.drawImage(glowFor(l.color), l.x - r, l.y - r, r * 2, r * 2);
-    }
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
+/** Additive light on the ground: the same lights as in the fog, and the beams of the lamps. */
+function drawGlow(g, acts, p) {
+  g.setTransform(S, 0, 0, S, ox, oy);
+  g.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < nLgt; k++) {
+    const r = LR[k] * (LIN[k] ? 0.85 : 0.7);
+    g.globalAlpha = Math.min(1, LI[k] * (LIN[k] ? 0.32 : 0.16));
+    g.drawImage(glowFor(LC[k]), LX[k] - r, LY[k] - r, r * 2, r * 2);
   }
+  for (let k = 0; k < acts.length; k++) {
+    const a = acts[k], i = a.id & 255;
+    if (lampK[i] > 0 && a.lamp && !a.dead) HZ.shaftGlow(g, S, ox, oy, a.x, a.y, a.aim, lampL[i], lampK[i]);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
 }
 
 /* ============================================================================================ overhead */
@@ -962,7 +1068,7 @@ function drawOverhead(g, c, acts, p) {
 }
 
 /* ============================================================================================ world */
-function drawWorld(raid, map, p, t, R) {
+function drawWorld(raid, map, p, t) {
   const g = ctx;
   g.setTransform(S, 0, 0, S, ox, oy);
   g.globalAlpha = 1;
@@ -971,7 +1077,7 @@ function drawWorld(raid, map, p, t, R) {
   // water ripples (only around the player: elsewhere they would sit under the darkness anyway)
   if (typeof SP.drawWater === 'function') {
     const o = 5 * T;   // beyond the border the ripples stop where the fog bank thickens
-    const x0 = Math.max(vx0, p.x - R, -o), y0 = Math.max(vy0, p.y - R, -o), x1 = Math.min(vx1, p.x + R, map.w * T + o), y1 = Math.min(vy1, p.y + R, map.h * T + o);
+    const R = Math.max(sR, sR2), x0 = Math.max(vx0, p.x - R, -o), y0 = Math.max(vy0, p.y - R, -o), x1 = Math.min(vx1, p.x + R, map.w * T + o), y1 = Math.min(vy1, p.y + R, map.h * T + o);
     if (x1 > x0 && y1 > y0) { try { SP.drawWater(g, x0, y0, x1, y1, t, seaMap || map); } catch (e) { /* visual only */ } }
   }
   const pf = debug.prof ? profT : null;
@@ -1007,15 +1113,15 @@ function drawWorld(raid, map, p, t, R) {
   for (let k = 0; k < sws.length; k++) {
     const s = sws[k];
     if (!s || !inView(s.x, s.y, 32)) continue;
-    if (!(inPoly(s.x, s.y) || inPoly(s.x, s.y + 14) || inPoly(s.x, s.y - 14) || inPoly(s.x + 14, s.y) || inPoly(s.x - 14, s.y))) continue;
+    if (!(sees(s.x, s.y) || sees(s.x, s.y + 14) || sees(s.x, s.y - 14) || sees(s.x + 14, s.y) || sees(s.x - 14, s.y))) continue;
     if (typeof SP.drawSwitch === 'function') SP.drawSwitch(g, s, t, hi === s);
   }
-  drawSignal(g, raid, t, hi, inView, inPoly);
+  drawSignal(g, raid, t, hi, inView, sees);
   // loot piles
   const gr = raid.ground || EMPTY;
   for (let k = 0; k < gr.length; k++) {
     const gi = gr[k];
-    if (!gi || !inView(gi.x, gi.y, 24) || !inPoly(gi.x, gi.y)) continue;
+    if (!gi || !inView(gi.x, gi.y, 24) || !sees(gi.x, gi.y)) continue;
     if (typeof SP.drawGroundItem === 'function') SP.drawGroundItem(g, gi, t);
   }
   // containers
@@ -1024,7 +1130,7 @@ function drawWorld(raid, map, p, t, R) {
   visC.fill(0);
   for (let k = 0; k < cs.length; k++) {
     const c = cs[k];
-    if (!c || !inView(c.x, c.y, 28) || !inPoly(c.x, c.y)) continue;
+    if (!c || !inView(c.x, c.y, 28) || !sees(c.x, c.y)) continue;
     visC[k] = 1; seenC[k] = 1;
     if (typeof SP.drawContainer === 'function') SP.drawContainer(g, c, t, hi === c);
   }
@@ -1033,21 +1139,21 @@ function drawWorld(raid, map, p, t, R) {
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
     if (!a || !a.dead || !inView(a.x, a.y, 32)) continue;
-    if (a !== p && !inPoly(a.x, a.y)) continue;
+    if (a !== p && !sees(a.x, a.y)) continue;
     if (typeof SP.drawCorpse === 'function') SP.drawCorpse(g, a, t);
   }
   // living actors: AI only when seen, the player last (on top)
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
     if (!a || a.dead || a === p || !a.seenByPlayer || !inView(a.x, a.y, 32)) continue;
-    if (typeof SP.drawActor === 'function') SP.drawActor(g, a, t);
+    if (a.warm) HZ.drawWarm(g, a, t); else SP.drawActor(g, a, t);
   }
   if (!p.dead && typeof SP.drawActor === 'function') SP.drawActor(g, p, t);
   // hit flash on enemies (sprites also swap to a flash palette)
   let ring = false;
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
-    if (!a || a.dead || a === p || !a.seenByPlayer || !(a.hurtT < 0.08)) continue;
+    if (!a || a.dead || a === p || !a.seenByPlayer || a.warm || !(a.hurtT < 0.08)) continue;
     if (!ring) { g.strokeStyle = BONE; g.lineWidth = 2.2; ring = true; }
     g.globalAlpha = 0.9 * (1 - a.hurtT / 0.08);
     g.beginPath(); g.arc(a.x, a.y, (a.r || 12) + 4 + a.hurtT * 60, 0, TAU); g.stroke();
@@ -1151,6 +1257,31 @@ function drawLaser(map, p, st) {
   g.globalAlpha = 1;
 }
 
+/** Looking through a scope: hairlines along the wedge and range marks every 5 m, so that the longer sight reads as glass. */
+function drawScope(p) {
+  if (!(sZk > 0.05) || p.dead) return;
+  const g = ctx, c = Math.cos(p.face), s = Math.sin(p.face), a = Math.min(1, sZk * 1.6);
+  const th = Math.tan(sHalf), x0 = 104, x1 = sR2 * 0.9;
+  g.setTransform(c * S, s * S, -s * S, c * S, ox + p.x * S, oy + p.y * S);
+  g.lineCap = 'butt';
+  g.strokeStyle = BONE;
+  g.lineWidth = 1 / zoom;
+  g.globalAlpha = 0.2 * a;
+  g.beginPath();
+  g.moveTo(x0, -x0 * th); g.lineTo(x1, -x1 * th); g.moveTo(x0, x0 * th); g.lineTo(x1, x1 * th);
+  g.stroke();
+  g.globalAlpha = 0.42 * a;
+  g.beginPath();
+  for (let d = 5 * T, k = 1; d < x1; d += 5 * T, k++) {
+    if (d < x0) continue;
+    const h = (k & 1 ? 3 : 5.5) / zoom;
+    g.moveTo(d, d * th - h); g.lineTo(d, d * th); g.moveTo(d, -d * th); g.lineTo(d, -d * th + h);
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+  g.setTransform(S, 0, 0, S, ox, oy);
+}
+
 function drawMarks(raid, t) {
   const g = ctx, acts = raid.actors || EMPTY;
   let ready = false;
@@ -1246,6 +1377,7 @@ function drawOverlays(raid, map, p, t) {
   g.globalCompositeOperation = 'source-over';
   drawMemory(raid);
   if (playing && raid.interactTarget) drawInteract(raid.interactTarget, t);
+  if (playing) drawScope(p);
   if (playing && st) drawLaser(map, p, st);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawMarks(raid, t);
@@ -1354,19 +1486,21 @@ function frame(raid, dt, t0) {
   paints = 0;
   if (!SPR || spritesDirty) buildSprites();
   if (map.version !== paintedVer) syncVersion(map);
+  readSight(raid);
   updateCamera(raid, dt);
-  const R = (raid.cond && raid.cond.visRange) || 560;
-  updatePoly(map, p.x, p.y, R);
+  updatePoly(map, p.x, p.y, sReach);
   const t = typeof raid.t === 'number' ? raid.t : 0;
   const pf = debug.prof ? profT : null;   // dev: flush the canvas after each pass to time its raster
   if (pf) profMark(pf, -1);
   drawStatic(map, t0);
   if (pf) profMark(pf, 0);
-  drawWorld(raid, map, p, t, R);
+  drawWorld(raid, map, p, t);
   if (pf) profMark(pf, 1);
   if (!wispsReady || wispHeavy !== (raid.cond && raid.cond.fog === 'heavy')) initWisps(raid);
   updateWisps(dt);
-  if (debug.fog) drawFog(raid, p, R, t);
+  gatherLights(raid, p, t);
+  updateLamps(raid, map, p, dt);
+  if (debug.fog) drawFog(raid, p, t);
   else showFog(false);
   if (pf) profMark(pf, 2);
   drawOverlays(raid, map, p, t);
@@ -1454,6 +1588,7 @@ export const Render = {
     const nC = raid && raid.containers ? raid.containers.length : 0;
     seenC = new Uint8Array(nC); visC = new Uint8Array(nC);
     markS.fill(0);
+    lampK.fill(0);
     aqReset(AQ_WARMUP);
     stats.repaints = 0;
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
