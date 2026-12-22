@@ -248,6 +248,7 @@ function coals(seed, hot) {
 }
 const mirror = (c) => { const m = makeCanvas(c.width, c.height), g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return m; };
 export function build() {
+  for (const f of FIRE) f.baked = false;
   try {
     const g1 = (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.8)), many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i + 1));
     const flames = many(FLAMES, flameSprite);

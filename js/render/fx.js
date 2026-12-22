@@ -1895,6 +1895,8 @@ export const FX = {
   /** Build the sprite atlas now (~5–10 ms once) instead of on the first draw, e.g. while a raid loads.
    *  Returns true when sprites are available (false → primitive fallback drawing). */
   prewarm() { if (!sprTried) buildSprites(); return !!SPR; },
+  /** The canvases may be blank (iOS throws them away in the background): atlas and decals are painted again with the next draw. */
+  forget() { sprTried = false; freeChunks(); DS = 0; },
   /** Optional solid test (x, y) => bool so casings bounce off walls instead of landing on them. null to clear. */
   setCollider(fn) { collider = typeof fn === 'function' ? fn : null; },
   /** One tracer per live bullet ({px,py,x,y,color}); call once per frame after bullets move. */

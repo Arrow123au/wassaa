@@ -519,7 +519,7 @@ function wireEvents() {
     } else {
       last = performance.now();
       // iOS can purge canvas backing stores while hidden without a contextlost event
-      if (G.raid) safe(() => Render.invalidateStatic(), 'render.invalidate');
+      safe(() => Render.invalidateStatic(), 'render.invalidate');
     }
   });
   window.addEventListener('pagehide', () => { writeMark(G.raid, true); flush(); });

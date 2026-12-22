@@ -13,6 +13,7 @@ const b = await chromium.launch(); let bad = 0;
 const ctx = await b.newContext({ ...devices['iPhone 13'], viewport: { width: 667, height: 375 }, deviceScaleFactor: 1 });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => { bad++; console.log('[pageerror]', e.stack); }); page.on('console', (m) => { if (m.type() === 'error') { bad++; console.log('[console]', m.text()); } });
+await page.addInitScript(() => { const make = document.createElement; window.__cvs = []; Document.prototype.createElement = function (t, ...a) { const e = make.call(this, t, ...a); if (e instanceof HTMLCanvasElement) window.__cvs.push(e); return e; }; });
 await page.goto('http://localhost:' + port + '/index.html?dev=1&seed=73', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
 await page.evaluate(async () => { const F = window.__fog; F.reset(); const p = F.G.profile; p.flags.tutorial = false; p.settings.tips = false; p.settings.vol = 0; F.App.applySettings(); await F.App.startRaid({ skipChecks: true }); });
@@ -99,4 +100,19 @@ await page.touchscreen.tap(...mx); await page.waitForTimeout(200); ok('map close
 const cost = await page.evaluate(async () => { const { HUD } = await import('/js/ui/hud.js'), r = window.__fog.G.raid; let reads = 0; for (const k of ['offsetHeight', 'offsetWidth', 'clientWidth', 'scrollWidth']) { const P = k.startsWith('off') ? HTMLElement.prototype : Element.prototype, d = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(P, k, { configurable: true, get() { reads++; return d.get.call(this); } }); }
   const t0 = performance.now(); for (let i = 0; i < 3000; i++) HUD.update(r, 0.016); return { ms: (performance.now() - t0) / 3000, reads }; });
 ok('cost of a frame of the HUD', cost.ms < 1 && cost.reads < 20, cost);
+// in the background iOS may throw canvases away: whatever is drawn after the return has to have been painted again
+const lost = await page.evaluate(async () => {
+  const { ITEMS } = await import('/js/data/items.js'), r = window.__fog.G.raid, p = r.player, wait = (ms) => new Promise((q) => setTimeout(q, ms));
+  ['smoke', 'fire'].forEach((k, i) => r.clouds.push({ id: 900 + i, kind: k, d: Object.values(ITEMS).find((d) => d.type === 'throw' && d.kind === k), x: p.x + 60 - 120 * i, y: p.y, r: 50, R: 50, t: 2, dur: 60, by: null, dps: 0, next: 1e9 }));
+  const [a, c] = r.actors.filter((a) => a !== p && !a.dead); a.x = p.x + 20; a.y = p.y - 60; c.x = p.x - 30; c.y = p.y + 30; r.kill(c, p); await wait(700);
+  const hide = (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); };
+  hide(true);
+  const gone = new Set(window.__cvs), out = {}, P = CanvasRenderingContext2D.prototype;
+  for (const c of gone) { const g = c.getContext('2d'); if (g) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.restore(); } }
+  for (const k of ['fill', 'stroke', 'fillRect', 'fillText', 'putImageData', 'drawImage']) { const f = P[k]; P[k] = function (...a) {
+    if (k === 'drawImage' && gone.has(a[0])) { const at = new Error().stack.split('\n')[2].trim().replace(/http.*\/js\//, ''); out[at] = (out[at] || 0) + 1; } else gone.delete(this.canvas);
+    return f.apply(this, a); }; }
+  hide(false); await wait(1500); return { n: window.__cvs.length, out };
+});
+ok('back from the background: nothing is drawn that the phone has thrown away', lost.n > 40 && !Object.keys(lost.out).length, lost);
 await b.close(); server.kill(); process.exit(bad ? 1 : 0);
