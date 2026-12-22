@@ -246,11 +246,13 @@ function coals(seed, hot) {
   x2.putImageData(img, 0, 0);
   return c;
 }
+const mirror = (c) => { const m = makeCanvas(c.width, c.height), g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return m; };
 export function build() {
   try {
     const g1 = (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.8)), many = (n, fn) => Array.from({ length: n }, (_, i) => fn(i + 1));
+    const flames = many(FLAMES, flameSprite);
     SP = {
-      flame: many(FLAMES, flameSprite), soot: many(2, (i) => coals(i, false)), coal: many(2, (i) => coals(i, true)),
+      flame: flames.concat(flames.map(mirror)), soot: many(2, (i) => coals(i, false)), coal: many(2, (i) => coals(i, true)),
       red: alphaSprite(48, g1, 255, 72, 48), warm: alphaSprite(48, g1, 255, 150, 66), white: alphaSprite(48, g1, 255, 250, 236),
     };
   } catch (e) { SP = null; }
@@ -264,20 +266,20 @@ function glow(g, x, y, r, a, which) {
 function flame(g, x, y, h, t, id, a) {
   if (!SP) return;
   const s = calm() ? 0.3 : 1, k = t * (1.15 + (id % 7) * 0.1) * s + (id % 13) * 0.077, i = Math.floor(k), f = k - i, e = Math.sin(f * Math.PI);
-  const hh = h * (0.5 + 0.62 * f), w = h * 0.66 * (0.66 + 0.4 * e), sp = SP.flame[(i + id) % FLAMES];
+  const hh = h * (0.5 + 0.62 * f), w = h * 0.66 * (0.66 + 0.4 * e), n = i + id, sp = SP.flame[n % FLAMES + (n & 1) * FLAMES];   // the second half are the mirrored ones
   g.globalAlpha = a * Math.min(1, e * 1.5);
-  if ((i + id) & 1) { g.save(); g.translate(x, 0); g.scale(-1, 1); g.drawImage(sp, -w / 2, y - hh - f * h * 0.16, w, hh); g.restore(); } else g.drawImage(sp, x - w / 2, y - hh - f * h * 0.16, w, hh);
+  g.drawImage(sp, x - w / 2, y - hh - f * h * 0.16, w, hh);
 }
 
 // Where a fire burns: spots found once per cloud, only on ground its centre can see, so that a fire keeps to its side of a wall.
 const SPOTS = 40, FIRES = 8;
-const FIRE = Array.from({ length: FIRES }, () => ({ id: -1, used: 0, n: 0, x: new Float32Array(SPOTS), y: new Float32Array(SPOTS), d: new Float32Array(SPOTS), s: new Uint8Array(SPOTS) }));
+const FIRE = Array.from({ length: FIRES }, () => ({ id: -1, used: 0, n: 0, x: new Float32Array(SPOTS), y: new Float32Array(SPOTS), d: new Float32Array(SPOTS), s: new Uint8Array(SPOTS), cv: null, baked: false }));
 let fireSeq = 0;
 function spotsOf(map, c) {
   let f = null, old = FIRE[0];
   for (let i = 0; i < FIRES; i++) { if (FIRE[i].id === c.id && FIRE[i].cx === c.x) { f = FIRE[i]; break; } if (FIRE[i].used < old.used) old = FIRE[i]; }
   if (!f) {
-    f = old; f.id = c.id; f.cx = c.x; f.n = 0;
+    f = old; f.id = c.id; f.cx = c.x; f.n = 0; f.baked = false;
     const n = clamp(Math.round(c.R * c.R / 400), 8, SPOTS);
     for (let k = 0; k < n; k++) {
       const h = hash2(c.id, k, 3), h2 = hash2(k, c.id, 5), q = c.R * 0.9 * Math.sqrt((k + 0.35) / n), a = k * 2.39996 + c.id;
@@ -294,6 +296,25 @@ function spotsOf(map, c) {
 }
 
 const life = (c) => Math.min(1, c.t / 0.25) * clamp((c.dur - c.t) / 1.8, 0, 1);
+const BAKE = 1.5;                                             // px per world px: it is all soft
+/** The burning ground of one fire as two pictures: soot with half of the embers, and the other half, which comes and goes. */
+function bakeGround(f, c) {
+  const half = Math.ceil(c.R * 0.9 + 46), px = Math.ceil(half * 2 * BAKE);
+  if (!f.cv || f.cv[0].width !== px) { try { f.cv = [makeCanvas(px, px), makeCanvas(px, px)]; } catch (e) { f.cv = null; return false; } }
+  f.half = half;
+  for (let i = 0; i < 2; i++) {
+    const g = f.cv[i].getContext('2d');
+    if (!g) return false;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, px, px);
+    g.setTransform(BAKE, 0, 0, BAKE, (half - c.x) * BAKE, (half - c.y) * BAKE);
+    const lay = (pics, take) => { for (let k = 0; k < f.n; k++) if (take(f.s[k])) { const r = 21 + (f.s[k] & 7); g.drawImage(pics[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r); } };
+    if (!i) { g.globalAlpha = 0.6; lay(SP.soot, () => true); }
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = i ? 1 : 0.62;
+    lay(SP.coal, (q) => !(q & 2) === !i);
+    g.globalAlpha = 1;
+  }
+  return (f.baked = true);
+}
 /** Burning ground, under the people. inView(x, y, margin) of the renderer. */
 export function drawBurning(g, raid, t, inView) {
   const cs = raid.clouds;
@@ -303,14 +324,22 @@ export function drawBurning(g, raid, t, inView) {
     const c = cs[i];
     if (c.kind !== 'fire' || !inView(c.x, c.y, c.r + 30)) continue;
     const f = spotsOf(raid.map, c), a = life(c), reach = c.r + 6;
-    g.globalAlpha = 0.6 * a;
-    for (let k = 0; k < f.n; k++) if (f.d[k] < reach) { const r = 21 + (f.s[k] & 7); g.drawImage(SP.soot[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r); }
-    g.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < f.n; k++) {
-      if (f.d[k] >= reach) continue;
-      const r = 21 + (f.s[k] & 7);
-      g.globalAlpha = a * (still ? 0.7 : 0.62 + 0.34 * Math.sin(t * 3.1 + f.s[k]));
-      g.drawImage(SP.coal[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r);
+    const slow = still ? 0.7 : 0.62 + 0.34 * Math.sin(t * 3.1 + c.id), quick = still ? 0.7 : 0.62 + 0.34 * Math.sin(t * 3.9 + c.id + 2.2);
+    if (c.r >= c.R - 0.5 && (f.baked || bakeGround(f, c))) {              // grown: the ground is two pictures
+      const q = f.half, x = c.x - q, y = c.y - q;
+      g.globalAlpha = a; g.drawImage(f.cv[0], x, y, 2 * q, 2 * q);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = a * quick; g.drawImage(f.cv[1], x, y, 2 * q, 2 * q);
+    } else {
+      g.globalAlpha = 0.6 * a;
+      for (let k = 0; k < f.n; k++) if (f.d[k] < reach) { const r = 21 + (f.s[k] & 7); g.drawImage(SP.soot[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r); }
+      g.globalCompositeOperation = 'lighter';
+      for (let k = 0; k < f.n; k++) {
+        if (f.d[k] >= reach) continue;
+        const r = 21 + (f.s[k] & 7);
+        g.globalAlpha = a * (f.s[k] & 2 ? slow : quick);
+        g.drawImage(SP.coal[f.s[k] & 1], f.x[k] - r, f.y[k] - r, 2 * r, 2 * r);
+      }
     }
     glow(g, c.x, c.y, c.r * 1.3, 0.42 * a, 'warm');
     g.globalCompositeOperation = 'source-over';
@@ -331,7 +360,7 @@ export function drawFlames(g, raid, t, inView, few) {
       if (f.d[k] >= reach || (few && (k & 1))) continue;
       const s = f.s[k], h = (50 + (s & 31) + (few ? 12 : 0)) * (0.55 + 0.45 * a) * (1.12 - 0.42 * f.d[k] / c.R);
       flame(g, f.x[k], f.y[k] + 14, h, t, s, a);
-      if (!few) flame(g, f.x[k] + (s & 15) - 7, f.y[k] + 10, h * 0.72, t + 0.47, s + 3, a * 0.85);
+      if (!few && (f.n < 14 || k & 1)) flame(g, f.x[k] + (s & 15) - 7, f.y[k] + 10, h * 0.72, t + 0.47, s + 3, a * 0.85);
     }
     g.globalCompositeOperation = 'source-over';
   }

@@ -134,7 +134,7 @@ let px = 0, py = 0, face = 0, R = 560, lite = false;
 
 export function start(ctx, s, ox, oy, x0, y0, x1, y1) { f = ctx; fs = s; fx = ox; fy = oy; vx0 = x0; vy0 = y0; vx1 = x1; vy1 = y1; }
 /** Who looks, how far, and whether the device is slow (fewer billows). */
-export function eye(p, reach, low) { px = p.x; py = p.y; face = p.face || 0; R = reach; lite = !!low; }
+export function eye(p, reach, low) { px = p.x; py = p.y; face = p.face || 0; R = reach; lite = !!low; tick++; }
 
 const world = () => f.setTransform(fs, 0, 0, fs, fx, fy);
 const away = (x, y, r) => x + r < vx0 || x - r > vx1 || y + r < vy0 || y - r > vy1;
@@ -191,15 +191,47 @@ function shade(c, k, dark, reach) {
   }
 }
 
-/** One cloud: a soft body and the billows on it. dim < 1: the part a wall hides, only a hint of it. */
-function cloud(c, t, dim, slow) {
-  const gas = c.kind === 'gas', s = setOf(gas ? 'gas' : SMOKE_OF[c.d && c.d.id] || 'white'), k = body(c) * dim, b = c.r * (gas ? 1.06 : 1.04);
+/** One cloud, painted now into f: a soft body and the billows on it. dim: the part a wall hides, only a hint of it. */
+function paintCloud(c, s, gas, t, k, slow, flat) {
+  const b = c.r * (gas ? 1.06 : 1.04);
   f.setTransform(fs, 0, 0, fs, fx, fy);
-  f.globalAlpha = k * (gas ? 0.24 : 0.94) * (dim < 1 ? 1 : litAt(c.x, c.y));
+  f.globalAlpha = k * (gas ? 0.24 : 0.94) * (flat ? 1 : litAt(c.x, c.y));
   f.drawImage(s.body, c.x - b, c.y - b, 2 * b, 2 * b);
-  if (dim < 1 && lite) return;
-  if (gas) billows(c, s.puffs, lite ? 7 : 11, 0.34 * k, 0.84, 0.6, 0.3 * slow, t, dim < 1 ? 1 : 0);
-  else billows(c, s.puffs, lite ? 11 : 17, 0.88 * k, 0.86, 0.56, 0.09 * slow, t, dim < 1 ? 1 : 0);
+  if (gas) billows(c, s.puffs, lite ? 7 : 11, 0.34 * k, 0.84, 0.6, 0.3 * slow, t, flat);
+  else billows(c, s.puffs, lite ? 11 : 17, 0.88 * k, 0.86, 0.56, 0.09 * slow, t, flat);
+}
+
+// Clouds roll slowly: each keeps a picture of itself that is painted again every few frames, in turn, and only moved between.
+const KEEP = 8, REACH = 1.62, EVERY = 5;
+const kept = Array.from({ length: KEEP }, () => ({ id: -1, cx: 0, cv: null, g: null, used: 0, next: 0, r: 1, fs: 0 }));
+let tick = 0, painted = -1;
+/** The picture of a cloud, or null when it is still growing or all pictures are taken. */
+function pictureOf(c, s, gas, t, slow) {
+  if (c.t < 0.7) return null;
+  let p = null, old = kept[0];
+  for (let i = 0; i < KEEP; i++) { if (kept[i].id === c.id && kept[i].cx === c.x) { p = kept[i]; break; } if (kept[i].used < old.used) old = kept[i]; }
+  if (!p) { if (old.used >= tick - 1 && old.id !== -1) return null; p = old; p.id = c.id; p.cx = c.x; p.next = 0; }
+  p.used = tick;
+  if (tick < p.next && p.fs === fs) return p;
+  if (p.next && p.fs === fs && painted === tick) return p;                      // one a frame is enough
+  const px = Math.ceil(2 * REACH * c.r * fs);
+  if (!(px > 2) || px > 1400) return null;
+  if (!p.cv) { p.cv = makeCanvas(px, px); p.g = p.cv.getContext('2d'); } else if (p.cv.width < px || p.cv.width > px * 1.5) p.cv.width = p.cv.height = px;
+  if (!p.g) return null;
+  const n = p.cv.width, F0 = f, x0 = fx, y0 = fy, a0 = vx0, b0 = vy0, a1 = vx1, b1 = vy1;
+  p.r = n / 2 / fs; p.fs = fs; p.next = tick + EVERY; painted = tick;
+  f = p.g; fx = n / 2 - c.x * fs; fy = n / 2 - c.y * fs; vx0 = vy0 = -1e9; vx1 = vy1 = 1e9;
+  f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, n, n);
+  paintCloud(c, s, gas, t, 1, slow, 0);
+  f = F0; fx = x0; fy = y0; vx0 = a0; vy0 = b0; vx1 = a1; vy1 = b1;
+  return p;
+}
+function cloud(c, t, dim, slow) {
+  const gas = c.kind === 'gas', s = setOf(gas ? 'gas' : SMOKE_OF[c.d && c.d.id] || 'white'), k = body(c) * dim, p = pictureOf(c, s, gas, t, slow);
+  if (!p) { paintCloud(c, s, gas, t, k, slow, dim < 1 ? 1 : 0); return; }
+  f.setTransform(fs, 0, 0, fs, fx, fy);
+  f.globalAlpha = dim < 1 ? Math.min(1, k * 1.35) : k;
+  f.drawImage(p.cv, c.x - p.r, c.y - p.r, 2 * p.r, 2 * p.r);
 }
 
 /** Does the runner see any of it? (centre and four points on the way to the rim; seen: the renderer's own test) */
@@ -218,12 +250,13 @@ export function drawCloudsBehind(raid, t, seen) {
   const cs = raid.clouds;
   if (!SP || !cs) return false;
   let any = false;
+  const slow = calm() ? 0.35 : 1;
   f.globalCompositeOperation = 'source-over';
   for (let i = 0; i < cs.length; i++) {
     const c = cs[i];
     if (!noticed(c, seen)) continue;
     any = true;
-    cloud(c, t, 0.3, calm() ? 0.35 : 1);
+    cloud(c, t, 0.3, slow);
   }
   f.globalAlpha = 1;
   return any;

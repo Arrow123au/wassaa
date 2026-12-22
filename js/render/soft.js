@@ -8,9 +8,11 @@ export const sstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 
 let mq = null;
 try { mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null; } catch (e) { mq = null; }
+let less = !!(mq && mq.matches), heard = false;
+try { if (mq && mq.addEventListener) { mq.addEventListener('change', (e) => { less = e.matches; }); heard = true; } } catch (e) { heard = false; }
 let forced = null;
 /** Does the player want less motion (no strobing, slower fades)? Read live: the setting may change during a raid. */
-export const calm = () => (forced != null ? forced : !!(mq && mq.matches));
+export const calm = () => (forced != null ? forced : heard ? less : !!(mq && mq.matches));
 /** Test pages: true / false instead of the device setting, null = back to it. */
 export const setCalm = (v) => { forced = v; };
 
