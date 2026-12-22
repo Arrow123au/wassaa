@@ -154,23 +154,23 @@ export function fitsText(d) {
   return d.slot === 'mz' ? d.fits.map((t) => ({ S: '拳銃弾', M: '小口径の小銃弾', L: '大口径の小銃弾', X: '狙撃弾', G: '散弾' }[t])).filter(Boolean).join('・') + 'の銃' : '';
 }
 
-/** What somebody wants the item for now, the most useful first. */
+/** What somebody wants the item for now, the most useful first: [{ kind, id, text, n (units that are still asked for, of a swap or a recipe the units for one) }] */
 export function usesOf(p, id) {
   const out = [], d = def(id);
   for (const t of ALL_TASKS) {
     const g = t.goal, st = p.tasks && p.tasks[t.id];
     if (g.type !== 'handover' || !st || st.state !== 'active') continue;
-    if (g.item === id || (g.cat && g.cat === d.cat)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品' });
+    if (g.item === id || (g.cat && g.cat === d.cat)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
   }
-  for (const s of setsWanting(p, id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の品' });
+  for (const s of setsWanting(p, id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の品', n: 1 });
   for (const m of Object.keys(MODULES)) {
     const next = levelData(m, moduleLevel(p, m) + 1), need = next && next.items.find(([i]) => i === id);
-    if (need) out.push({ kind: 'upgrade', id: m, text: MODULES[m].name + ' Lv ' + (moduleLevel(p, m) + 1) + ' に' + need[1] + '点' });
+    if (need) out.push({ kind: 'upgrade', id: m, text: MODULES[m].name + ' Lv ' + (moduleLevel(p, m) + 1) + ' に' + need[1] + '点', n: need[1] });
   }
-  for (const r of RECIPES) if (r.in.some(([i]) => i === id)) out.push({ kind: 'craft', id: r.id, text: def(r.out[0]).name + 'の材料' });
+  for (const r of RECIPES) { const need = r.in.find(([i]) => i === id); if (need) out.push({ kind: 'craft', id: r.id, text: def(r.out[0]).name + 'の材料', n: need[1] }); }
   const rows = barterUses(id), by = new Map();
   for (const b of rows) by.set(b.by, (by.get(b.by) || []).concat(b));
-  for (const [t, l] of by) out.push({ kind: 'barter', id: l[0].id, text: TRADERS[t].name + 'が' + def(l[0].get[0]).name + (l.length > 1 ? 'など' : '') + 'と交換' });
+  for (const [t, l] of by) out.push({ kind: 'barter', id: l[0].id, text: TRADERS[t].name + 'が' + def(l[0].get[0]).name + (l.length > 1 ? 'など' : '') + 'と交換', n: Math.max(...l.map((b) => b.give.find(([i]) => i === id)[1])) });
   return out;
 }
 export const metres = (px) => Math.round(px / TILE);
