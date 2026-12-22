@@ -965,15 +965,18 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
 - Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji
   meets katakana) and running text through `tx()` (its lines end between phrases, 弾の｜一発が｜親指より｜太い, and never inside a
-  word or a price), all in `js/ui/dialog.js`. They escape their input. `tests/hub.e2e.mjs` looks for lines that end in the wrong place.
+  word or a price), all in `js/ui/dialog.js`. They escape their input. `tests/hub.e2e.mjs` looks for lines
+  that end or start in the wrong place and for a phrase cut in two; a phrase wider than its column needs another `|`.
 - Dialogs (`dialog.js`): `confirmDialog(msg, ok, cancel, grave)` and `modal(html, buttons, out)` answer with the button's value.
   `grave` (a loss that cannot be undone) starts on the harmless button. Escape answers `out`, without `out` nothing; Tab stays
   inside, and an Enter that was held down before is ignored. `toast(msg, kind, ms)` stays 2.6–6 s, longer for longer texts;
   `clearToasts()` takes the hub's messages away when a raid starts.
+- On 320×568 the price of a treatment, the first good of a trader and five rows of the stash are in sight without scrolling: there the
+  trader's card gives way (`.tr-who[data-v]`, `.told`), unless he has something to object (`.sour`).
 - Room on the smallest phones: `InvUI.applyLayout()` takes the notch off before it chooses the cell size, keeps the buttons of an
   item card in sight (`position: sticky`) and shortens slot labels below 43 px cells in a raid held sideways (`SLOT_TINY`).
 
-Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (seven screen sizes, notch insets, reduced motion).
+Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (eight screen sizes down to 320×568, notch insets, reduced motion).
 
 ### 14.6 Hub, result and news in BETA 0.8
 

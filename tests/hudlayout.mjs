@@ -149,6 +149,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
       n += r.n; bad = bad.concat(r.bad); await page.close();
     }
   } finally { await browser.close(); server.kill(); }
+  if (!n) bad.push('no layout of the size ' + only + ' was looked at');
   for (const l of bad) console.log('FAIL', l);
   console.log(n + ' layouts, ' + bad.length + ' with a problem'); process.exitCode = bad.length ? 1 : 0;
 }
