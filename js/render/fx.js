@@ -533,8 +533,8 @@ function trail(a, dt) {
   TR_D[i] = 0;
   const jx = rr(-4, 4), jy = rr(-4, 4), ang = d > 0.01 ? Math.atan2(dy, dx) : rnd() * TAU;
   if (collider !== null && collider(a.x + jx, a.y + jy)) return;
-  addDecal(DK_DRIP, a.x + jx, a.y + jy, ang, lv === 3 ? rr(2.4, 4.2) : lv === 2 ? rr(1.8, 3) : rr(1.4, 2.3), 0.92);
-  if (lv === 3 && rnd() < 0.3) addDecal(DK_BLOOD, a.x + jx * 1.6, a.y + jy * 1.6, ang, rr(4, 6.5), 0.8);
+  addDecal(DK_DRIP, a.x + jx, a.y + jy, ang, lv === 3 ? rr(2.8, 4.8) : lv === 2 ? rr(2.2, 3.5) : rr(1.8, 2.8), 0.95);
+  if (lv === 3 && rnd() < 0.3) addDecal(DK_BLOOD, a.x + jx * 1.6, a.y + jy * 1.6, ang, rr(5, 7.5), 0.85);
 }
 
 /**

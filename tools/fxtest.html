@@ -45,13 +45,17 @@
 //   ?bake=0      draw every decal individually (FX.bakeDecals = false) to compare with the chunk cache
 //   ?clip=1      perf probe: FX draws into a 1×1 clip (same canvas calls, ~no rasterisation) — approximates the
 //                main-thread cost on a GPU-rasterised phone canvas; the effects are invisible in this mode
+//   ?gallery=1   every basic effect, frozen     ?gallery=2   muzzle by class with hider and silencer, explosions by age, trails, fire
 // window.__fxbench() → Promise<{avgMs,p95Ms,maxMs,...}> runs the benchmark (3 automatic weapons, 5 s).
 import { FX } from '../js/render/fx.js';
+import * as TH from '../js/render/thrown.js';
+import { drawActor as person } from '../js/render/folk.js';
 import { makeRng, TAU, clamp } from '../js/core/util.js';
 
 const qs = new URLSearchParams(location.search);
 const SEED = Number(qs.get('seed') || 7);
 const FREEZE = qs.has('t') ? Math.max(0, Number(qs.get('t')) || 0) : null;
+let hush = 0;
 let demoOn = qs.get('demo') !== '0';
 let lightsOn = qs.get('lights') !== '0';
 let darkOn = qs.get('dark') === '1';
@@ -245,7 +249,7 @@ function fire(gun, tx, ty, meta) {
   a.face = base;
   const c = Math.cos(base), s = Math.sin(base);
   const mx = a.x + c * 20, my = a.y + s * 20;
-  FX.muzzle(mx, my, base, w);
+  FX.muzzle(mx, my, base, w, hush);
   FX.casing(a.x + c * 6, a.y + s * 6, base, w);
   if (gun.who === 'P') FX.shake(KICK[w] * 0.55, base);
   shots++;
@@ -343,8 +347,10 @@ function walker(dt) {
   if (Math.floor(simT * 3) !== Math.floor((simT - dt) * 3)) FX.dust(ACT.P.x - 4, ACT.P.y + 5, Math.PI * 0.5, 'gravel', 0.35);
 }
 let simT = 0, nextLoot = 2.2;
+const fake = { player: { x: 0, y: 0 }, actors: [], map: null, clouds: [], thrown: [] };
 function step(dt, bench) {
   simT += dt;
+  fake.player = ACT.P; fake.actors = [Object.assign(ACT.WK, { id: 5 })]; FX.world(fake, dt);
   if (demoOn || bench) runGuns(dt, bench);
   moveBullets(dt);
   walker(dt);
@@ -482,7 +488,14 @@ function syncButtons() { for (const { b, isOn } of buttons) if (isOn) b.classLis
 btn('オートデモ', () => { demoOn = !demoOn; }, () => demoOn);
 btn('負荷テスト 5秒', () => { if (mode !== 'bench') startBench(); }, () => mode === 'bench');
 sep();
-for (const [w, label] of [['pistol', 'ピストル'], ['smg', 'SMG'], ['shotgun', 'ショットガン'], ['rifle', 'ライフル'], ['dmr', 'DMR']]) btn(label, () => { playerWeapon = w; }, () => playerWeapon === w);
+for (const [w, label] of [['pistol', 'ピストル'], ['smg', 'SMG'], ['shotgun', 'ショットガン'], ['rifle', 'ライフル'], ['dmr', 'DMR'], ['sniper', '狙撃銃'], ['lmg', '軽機関銃']]) btn(label, () => { playerWeapon = w; }, () => playerWeapon === w);
+sep();
+btn('銃口', () => { hush = (hush + 1) % 3; }, () => hush > 0);
+sep();
+for (const [k, label, r] of [['frag', '破片', 160], ['flash', '閃光', 190], ['fire', '火炎', 110], ['smoke', '煙', 140], ['gas', 'ガス', 140], ['flare', '発炎筒', 60]]) btn(label, () => FX.boom(k, 400 + rr(-60, 60), 320 + rr(-20, 20), r, 0.4, 'concrete'));
+btn('音おとり', () => FX.pop(ACT.R.x + 30, ACT.R.y));
+btn('こじ開け', () => { for (let k = 0; k < 4; k++) FX.pry(440, 330, k < 3 ? 'tick' : 'done', 'force'); });
+btn('出血の跡', () => { ACT.WK.bleed = ((ACT.WK.bleed || 0) + 1) % 4; }, () => ACT.WK.bleed > 0);
 sep();
 btn('金属', () => { for (let k = 0; k < 6; k++) { const [x, y] = pickWall(WALLS[2], 'left'); FX.impact(x, y, rr(-0.4, 0.4), 'metal', -1, 0); } });
 btn('流血', () => { const a = ACT.R; for (let k = 0; k < 3; k++) FX.blood(a.x + rr(-6, 6), a.y + rr(-6, 6), rr(-1, 1) + 0.6, 1); });
@@ -551,10 +564,42 @@ function gallery() {
   window.__fxFrozen = true;
 }
 
+/* ------------------------------------------------------------------ gallery 2: the effects of BETA 0.8 */
+function gallery2() {
+  FX.reset(); FX.seed(SEED); demoOn = false;
+  const GW = 940, GH = 700, z = Math.min(VW / GW, VH / GH), labels = [], L = (x, y, t) => labels.push([x, y, t]);
+  const map = { raySight: () => true }, all = () => true, me = { x: 400, y: 600 };
+  const raid = { player: me, actors: [], map: null, thrown: [], clouds: [{ id: 3, kind: 'fire', x: 700, y: 610, r: 60, R: 60, t: 0, dur: 1e6 }, { id: 4, kind: 'flare', x: 840, y: 620, r: 60, R: 60, t: 0, dur: 1e6 }] };
+  const step = (sec) => { for (let t = 0; t < sec - 1e-6; t += 1 / 60) { FX.world(raid, 1 / 60); FX.update(1 / 60); for (const c of raid.clouds) c.t += 1 / 60; for (const a of raid.actors) a.x += 0.9; } };
+  // trails: a scratch, several wounds, a heavy one
+  for (let i = 0; i < 3; i++) { raid.actors.push({ id: 11 + i, kind: 'ai', faction: ['stray', 'rival', 'warden'][i], x: 30, y: 575 + i * 42, face: 0, aim: 0, vx: 54, vy: 0, moving: true, bleed: i + 1, r: 12, wclass: ['pistol', 'smg', 'rifle'][i], hurtT: 9 }); L(470, 578 + i * 42, ['軽い出血', '傷が多い', '重い出血'][i]); }
+  step(6.2);
+  const K = [['frag', 80], ['flash', 80], ['fire', 60], ['smoke', 60], ['gas', 60], ['flare', 40]];
+  const AGE = [1, 0.3, 0.05], row = (age) => K.forEach(([k, r], i) => { FX.boom(k, 90 + i * 150, 500 - AGE.indexOf(age) * 130, r, 0, 'concrete'); L(90 + i * 150, 553 - AGE.indexOf(age) * 130, k + ' ' + age + ' s'); });
+  row(1); step(0.7); row(0.3); step(0.25); row(0.05);
+  FX.pry(560, 640, 'done', 'force'); L(560, 668, 'こじ開け'); FX.pop(600, 580); L(600, 604, '音おとり');
+  step(0.05);
+  ['pistol', 'shotgun', 'rifle', 'sniper', 'lmg'].forEach((w, i) => [0, 1, 2].forEach((h) => { FX.muzzle(60 + i * 130, 34 + h * 46, 0, w, h); L(80 + i * 130, 60 + h * 46, w + ['', ' 消炎', ' 消音'][h]); }));
+  FX.update(1 / 120);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0b1110'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const zz = dpr * z; ctx.setTransform(zz, 0, 0, zz, dpr * (VW - GW * z) / 2, 0);
+  ctx.fillStyle = '#1a2523'; ctx.fillRect(0, 0, GW, GH);
+  TH.build();
+  FX.drawGround(ctx); TH.drawBurning(ctx, raid, 7, all); for (const a of raid.actors) person(ctx, a, 7);
+  TH.drawFlares(ctx, raid, 7, all); TH.drawFlames(ctx, raid, 7, all, false); FX.drawAir(ctx);
+  L(700, 672, '燃える床'); L(840, 672, '発炎筒');
+  ctx.globalAlpha = 1; ctx.font = '600 9px system-ui, sans-serif'; ctx.fillStyle = 'rgba(190,205,198,0.9)'; ctx.textAlign = 'center';
+  for (const [x, y, t] of labels) ctx.fillText(t, x, y);
+  bar.style.display = perfEl.style.display = 'none';
+  window.__fxFrozen = true;
+}
+
 /* ------------------------------------------------------------------ start */
 FX.prewarm(); // build the sprite atlas up front so the perf numbers exclude the one-off build
 if (qs.get('gallery') === '1') {
   gallery();
+} else if (qs.get('gallery') === '2') {
+  gallery2();
 } else if (FREEZE !== null) {
   // deterministic: fixed steps to the requested time, then draw that single frame
   const dt = 1 / 60;

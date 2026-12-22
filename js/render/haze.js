@@ -202,7 +202,7 @@ function paintCloud(c, s, gas, t, k, slow, flat) {
 }
 
 // Clouds roll slowly: each keeps a picture of itself that is painted again every few frames, in turn, and only moved between.
-const KEEP = 8, REACH = 1.62, EVERY = 5;
+const KEEP = 8, REACH = 1.62, EVERY = 8;
 const kept = Array.from({ length: KEEP }, () => ({ id: -1, cx: 0, cv: null, g: null, used: 0, next: 0, r: 1, fs: 0 }));
 let tick = 0, painted = -1;
 /** The picture of a cloud, or null when it is still growing or all pictures are taken. */
