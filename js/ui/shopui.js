@@ -13,7 +13,8 @@ import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { PART_SLOTS, WCLASS } from '../data/gunsys.js';
 import { factLine, THROW_NAMES } from './itemfacts.js';
 import { itemCard, wantsOf, wantTags } from './itemui.js';
-import { SERVICES, serviceClick, serviceHTML, serviceMark } from './careui.js';
+import { SERVICES, careOpen, resetCare, serviceClick, serviceHTML, serviceMark } from './careui.js';
+import { itemSoundOf } from '../core/samples.js';
 import { ph, tx } from './dialog.js';
 import { foldHTML, hintHTML, hintRead, itemImg, itemName, longList, memo, pick, reveal, safe, setHTML, svg, toggleFold } from './kitui.js';
 import { face } from './faceui.js';
@@ -200,7 +201,7 @@ export const Trade = {
   /** Come here from another screen: { trader, view, item | row } or { mode: 'sell' }. */
   open(o) {
     trade.mode = o.mode === 'sell' ? 'sell' : 'buy';
-    trade.picked = null; trade.kind = 'all';
+    trade.picked = null; trade.kind = o.kind || 'all'; trade.scat = 'all';
     if (TRADERS[o.trader]) trade.who = o.trader;
     trade.view = o.view || 'goods';
     trade.found = o.item || o.row || null;
@@ -231,9 +232,9 @@ export const Trade = {
         body = chips + '<div class="tr-win"></div>';
         lastOf.swaps = rows;
         mount = (pane) => {
-          const box = pane.querySelector('.tr-win'), wide = box.clientWidth >= 560;
+          const box = pane.querySelector('.tr-win'), two = box.clientWidth >= 860, wide = !two && box.clientWidth >= 560;
           box.classList.toggle('wide', wide);
-          const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: wide ? 66 : 112, gap: 6, html: (i) => barterRow(rows[i]) });
+          const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: wide ? 66 : 112, min: two ? 400 : 0, gap: 6, html: (i) => barterRow(rows[i]) });
           const at = rows.findIndex((o) => o.row.id === trade.found);
           if (at >= 0) { l.show(at)?.firstChild.classList.add('found'); trade.found = null; }
         };
@@ -254,7 +255,7 @@ export const Trade = {
       lastOf.sell = rows;
       if (rows.length) mount = (pane) => {
         const box = pane.querySelector('.tr-win');
-        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: 64, gap: 6, html: (i) => sellRow(rows[i], p, W) });
+        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: 64, min: 380, gap: 6, html: (i) => sellRow(rows[i], p, W) });
         const at = trade.found ? rows.findIndex((r) => r.d.id === trade.found) : -1;
         if (at >= 0) l.show(at);
       };
@@ -269,14 +270,14 @@ export const Trade = {
   click(act, btn, ctx, e) {
     const p = G.profile;
     if (!p) return;
-    const D = btn.dataset, again = () => { App.sfx('ui_click'); ctx.rerender(); };
+    const D = btn.dataset, again = (sound = 'ui.tab') => { App.sfx(sound); ctx.rerender(); };
     switch (act) {
       case 'mode': if (trade.mode !== D.v) { trade.mode = D.v === 'sell' ? 'sell' : 'buy'; trade.picked = null; trade.found = null; again(); } return;
       case 'who': if (trade.who !== D.id) { trade.who = D.id; memo.set('trader', D.id); trade.kind = 'all'; if (trade.view === 'service') trade.view = 'goods'; again(); btn.closest('.hub-pane').querySelector('.tr-list').scrollTop = 0; } return;
       case 'view': if (trade.view !== D.v) { trade.view = D.v; trade.kind = 'all'; again(); } return;
       case 'kind': trade.kind = D.v; again(); return;
       case 'scat': trade.scat = D.v; again(); return;
-      case 'fold': App.sfx('ui_click'); toggleFold(trade.open, btn, e, '.of'); return;
+      case 'fold': App.sfx('ui_click'); toggleFold(trade.view === 'service' && trade.mode === 'buy' ? careOpen : trade.open, btn, e, '.of'); return;
       case 'hint': App.sfx('ui_click'); hintRead(btn); return;
       case 'buy': case 'offer': {
         const o = safe(() => shopOffers(p, trade.who), []).find((x) => x.key === D.k);
@@ -303,12 +304,12 @@ export const Trade = {
         btn.closest('.tr').querySelector('.tr-pick').innerHTML = pickBar(p);
         return;
       }
-      case 'pickon': trade.picked = new Set(); again(); return;
-      case 'pickoff': trade.picked = null; again(); return;
+      case 'pickon': trade.picked = new Set(); again('ui_click'); return;
+      case 'pickoff': trade.picked = null; again('ui_click'); return;
       case 'sellpick': sellPicked(p, ctx); return;
       case 'stow': {
         const r = safe(() => stowLoot(p), { ok: false, msg: '' });
-        App.sfx(r.ok ? 'pickup' : 'ui_error');
+        App.sfx(r.ok ? 'pickup' : 'ui_error', { kind: 'cloth' });
         App.save();
         if (r.msg) App.toast(r.msg, r.ok && !r.left ? 'good' : 'warn');
         ctx.header(); ctx.rerender();
@@ -333,6 +334,7 @@ function buyNow(p, o, packs, ctx) {
   const before = p.credits, r = safe(() => buy(p, o, packs), { ok: false, msg: '' });
   if (r.ok) {
     App.sfx('ui_buy');
+    App.sfx('pickup', { kind: itemSoundOf(o.def), delay: 0.16, vol: 0.7 });
     App.save();
     App.toast((r.msg || '購入した') + '（' + (packs > 1 ? '×' + packs + '・' : '') + '−' + fmt(before - p.credits) + ' CR）', 'good');
     say(o.trader, 'buy');
@@ -370,7 +372,7 @@ async function swapNow(p, o, ctx) {
     if (!await App.confirm(o.def.name + ' と交換しますか？\n' + why, '交換する', 'やめる') || G.profile !== p) return;
   }
   const r = safe(() => barter(p, o.row.id), { ok: false, msg: '' });
-  if (r.ok) { doneAt = performance.now(); App.sfx('ui_buy'); App.save(); App.toast(r.msg, 'good'); say(o.row.by, 'buy'); trustNews(o.row.by, r.trust); } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
+  if (r.ok) { doneAt = performance.now(); App.sfx('ui_buy'); App.sfx('pickup', { kind: itemSoundOf(o.def), delay: 0.16, vol: 0.7 }); App.save(); App.toast(r.msg, 'good'); say(o.row.by, 'buy'); trustNews(o.row.by, r.trust); } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
   ctx.header(); ctx.rerender();
 }
 
@@ -463,4 +465,4 @@ async function sellOne(p, u, ctx) {
 }
 
 /** Forget what the tab remembers for this session only (new profile). */
-export function resetTrade() { Object.assign(trade, { mode: 'buy', view: 'goods', kind: 'all', scat: 'all', picked: null, found: null, lines: Object.create(null), open: Object.create(null) }); }
+export function resetTrade() { resetCare(); Object.assign(trade, { mode: 'buy', view: 'goods', kind: 'all', scat: 'all', picked: null, found: null, lines: Object.create(null), open: Object.create(null) }); }

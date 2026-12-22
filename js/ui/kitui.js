@@ -211,6 +211,7 @@ export function post(el) {
     n.style.gridColumn = x + ' / span ' + n.dataset.gw;
     n.style.gridRow = y + ' / span ' + n.dataset.gh;
   });
+  el.querySelectorAll('[data-w]').forEach((n) => { n.style.setProperty('--w', n.dataset.w); n.style.setProperty('--x', n.dataset.x || 0); });
   el.querySelectorAll('[data-tint]').forEach((n) => n.style.setProperty('--tint', n.dataset.tint));
   paintIcons(el);
 }

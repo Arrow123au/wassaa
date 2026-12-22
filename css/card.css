@@ -27,6 +27,13 @@
 .sub .n { min-width: 18px; padding: 0 5px; border-radius: 9px; background: rgba(140, 196, 154, 0.18); color: var(--good); font: 800 12px/18px var(--f-num); text-align: center; }
 .sub .n.red { background: var(--red); color: #fff; }
 
+/* how many */
+.qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.5); }
+.qty b { min-width: 26px; color: var(--bone); font-size: 17px; font-weight: 700; text-align: center; }
+.qb { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--bone); cursor: pointer; touch-action: manipulation; }
+.qb:disabled { color: var(--mist-2); opacity: .45; cursor: default; }
+#scr-hub .qb .ic { width: 18px; height: 18px; }
+
 /* ---- the card */
 #modal [role="dialog"]:focus { outline: none; }
 .dlg.card { display: flex; flex-direction: column; width: min(100%, 700px); padding: 0; overflow: hidden; }

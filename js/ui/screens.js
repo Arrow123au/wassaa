@@ -146,7 +146,7 @@ function buildHub(root) {
   root.querySelector('.hub-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.hub-tab');
     if (!b) return;
-    if (b.dataset.tab !== curTab) App.sfx('ui_click');
+    if (b.dataset.tab !== curTab) App.sfx('ui.tab');
     setTab(b.dataset.tab);
   });
   hub.main.addEventListener('click', (e) => {
@@ -161,9 +161,11 @@ function buildHub(root) {
 const ctx = {
   rerender: () => renderPane(curTab),
   header: () => updateHeader(),
-  goTab: (id) => { App.sfx('ui_click'); setTab(id); },
+  /** Another tab; `o`: what to show there ({ trader, view, item … } of 取引, { task } of 依頼 …), see open() of the pane. */
+  goTab: (id, o) => { App.sfx('ui.tab'); openAt(id, o); setTab(id); },
 };
 
+function openAt(id, o) { if (o && Panes[id] && Panes[id].open) safe(() => Panes[id].open(o)); }
 function paneEl(id) { return hub && hub.panes.find((p) => p.dataset.pane === id); }
 
 function setTab(id) {
@@ -237,7 +239,7 @@ function updateHeader() {
 
 function showHub(arg) {
   const want = typeof arg === 'string' ? arg : arg && typeof arg.tab === 'string' ? arg.tab : null;
-  if (want && TAB_IDS.includes(want)) curTab = want;
+  if (want && TAB_IDS.includes(want)) { curTab = want; if (typeof arg !== 'string') openAt(want, arg); }
   unseen = new Set(TAB_IDS);   // a new visit: what changed since the last one (rewards, records) stands at the top
   hdr.title = '';
   updateHeader();
@@ -532,7 +534,7 @@ function onKey(e) {
   else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); goHome(); }
   else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
     const id = TAB_IDS[Number(e.key) - 1];
-    if (id && id !== curTab) { App.sfx('ui_click'); setTab(id); }
+    if (id && id !== curTab) { App.sfx('ui.tab'); setTab(id); }
   }
 }
 
