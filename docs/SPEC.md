@@ -684,7 +684,8 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
   runs (also a raid still running elsewhere, < 20 min), and otherwise the player picks a copy in a dialog
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
-  never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync.
+  never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync. A dialog that is open there is
+  cancelled first (`hooks.makeWay`, as if Escape was pressed); only one without a way out (two saves to choose from) stays, and a raid always goes on.
   Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. `tests/sync.e2e.mjs` covers this.
   `G.kept` is false while this device stores nothing (blocked or full); without a cloud `saveState()` is then 'none': the
   status says 「保存できない」 and a toast warns once after the start.
