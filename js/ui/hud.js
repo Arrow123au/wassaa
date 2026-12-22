@@ -44,6 +44,7 @@ const HIT_LIFE = [0.3, 0.34, 0.62];              // hit, armor, kill
 const SLOW_STEP = 0.25;                         // s between low-rate refreshes (extract info, carried counts)
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
+const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
@@ -161,7 +162,7 @@ const THUMBS = ['sneak', 'sprint', 'heal', 'swap', 'reload', 'interact'];
 const CORNERS = ['pause', 'inventory', 'map'];
 /** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
 const LZ = {
-  colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
+  colDx: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
@@ -424,6 +425,16 @@ function syncLayout(force) {
   set('--wp-w', clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236));
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
+  /** What is free between the edges over rows y0..y1, pad px clear of circles: [left, right]. */
+  const gap = (list, y0, y1, pad) => {
+    let l = sf.l + 12, r = w - sf.r - 12;
+    for (const c of list) {
+      if (c.y + c.r + pad <= y0 || c.y - c.r - pad >= y1) continue;
+      if (c.x < w / 2) l = Math.max(l, c.x + c.r + pad); else r = Math.min(r, c.x - c.r - pad);
+    }
+    return [l, r];
+  };
+  const about = circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
   let colTop, colMax, colW, tipW, tipDx = 0, exR, exY, feedBand = false;
   if (!portrait) {
     const right = inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) - 10 : w - sf.r - 120;
@@ -442,21 +453,17 @@ function syncLayout(force) {
     colMax = exY - exR - 10;
     // kill feed: top-right band between the timer strip and the corner buttons when wide enough, else in the column
     const bandL = w / 2 + tcW / 2 + 8;
-    const bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
+    let bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
+    for (const c of about) if (c.x > w / 2 && c.y - c.r - 6 < top + FEED_ROWS) bandR = Math.min(bandR, c.x - c.r - 8);
     feedBand = bandR - bandL >= 160;
     if (feedBand) { set('--fd-t', top); set('--fd-r', w - bandR); set('--fd-w', bandR - bandL); }
-    colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 200, 380);
+    colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 180, 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
     // have five lines and hide the player on a small phone); its band is as high as its lines, and these depend on the width
     // (the throw button counts only while it is there: the first raid starts without anything to throw)
-    const beside = thumbs.filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
     tipW = 400;
     for (let k = 0; k < 4; k++) {
-      let l = sf.l + 12, r = w - sf.r - 12;
-      for (const c of beside) {
-        if (c.y + c.r + 8 <= colTop || c.y - c.r - 8 >= colTop + tipH(tipW)) continue;
-        if (c.x < w / 2) l = Math.max(l, c.x + c.r + 8); else r = Math.min(r, c.x - c.r - 8);
-      }
+      const [l, r] = gap(about, colTop, colTop + tipH(tipW), 8);
       tipW = clamp(r - l, 200, 400);
       tipDx = clamp(w / 2, l + tipW / 2, Math.max(l + tipW / 2, r - tipW / 2)) - w / 2;
     }
@@ -495,6 +502,23 @@ function syncLayout(force) {
   set('--tip-dx', tipDx);
   LZ.tipDx = tipDx;
   set('--ex-y', exY);
+  // the countdown and its words: in the middle, or as far aside as the buttons ask for
+  const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
+  const exX = Math.min(w / 2, exRt - RING_WORDS);
+  set('--ex-x', Math.max(exL + exR, exX));
+  set('--lk-x', Math.max(exL + 30, exX));
+  set('--msg-x', clamp(w / 2, exL + 58, Math.max(exL + 58, exRt - 58)));
+  // upright the column stands beside the thumb buttons where there is no room above them: the widest place with room for two messages
+  LZ.place = !portrait ? null : (t) => {
+    let best = null;
+    for (const room of [96, 52]) for (const c of best ? [] : about) {
+      const y1 = c.y - c.r - 8;
+      if (y1 - t < room) continue;
+      const [l, r] = gap(about, t, y1, 8), wd = Math.min(380, r - l);
+      if (!best || wd > best.w || (wd === best.w && y1 > best.max)) best = { w: wd, dx: clamp(w / 2, l + wd / 2, r - wd / 2) - w / 2, max: y1 };
+    }
+    return best || { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
+  };
   set('--ex-r', exR);
   root.classList.toggle('ex-sm', exR < 46);
   LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop; LZ.tipW = tipW;
@@ -508,6 +532,7 @@ function syncLayout(force) {
   // above the weapon card (desktop, CSS). prY0 = its top edge; hidden while the column reaches down to it.
   const bi = B.interact;
   LZ.prY0 = 1e9; LZ.prW = w; LZ.prMax = w * 0.46;
+  root.style.removeProperty('--pr-max');
   if (!tm) { LZ.prY0 = h - sf.b - 76 - 34; LZ.prX = w / 2; LZ.prSide = 0; }
   else if (bi) {
     if (!portrait) {
@@ -517,13 +542,13 @@ function syncLayout(force) {
       root.classList.toggle('pr-l', leftSide);
       LZ.prY0 = bi.y - 15; LZ.prX = leftSide ? bi.x - bi.r - 10 : bi.x + bi.r + 10; LZ.prSide = leftSide ? -1 : 1;
     } else {
-      const hb = B.heal || bi;
-      const topY = Math.min(hb.y - hb.r, bi.y - bi.r);
-      set('--pr-y', topY - 21);
-      const rightSide = bi.x > w / 2;
-      set('--pr-x', rightSide ? sf.r + 12 : sf.l + 12);
+      // beside the button on the inner side, above the pair for the legs
+      const rightSide = bi.x > w / 2, y = Math.min(bi.y, B.sprint.y - B.sprint.r - 8 - 21), [l, r] = gap(circ(THUMBS), y - 21, y + 21, 8);
+      set('--pr-y', y);
+      set('--pr-x', rightSide ? w - r : l);
+      set('--pr-max', r - l);
       root.classList.toggle('pr-l', rightSide);
-      LZ.prY0 = topY - 36; LZ.prX = rightSide ? w - sf.r - 12 : sf.l + 12; LZ.prSide = rightSide ? -1 : 1;
+      LZ.prY0 = y - 21; LZ.prX = rightSide ? r : l; LZ.prSide = rightSide ? -1 : 1; LZ.prMax = r - l;
     }
   }
   chipsNew = true;
@@ -548,6 +573,11 @@ function tipH(w) {
 /** Column top (+ the portrait shift while the countdown / centre message holds the head), then refit. */
 function applyColTop() {
   const t = LZ.colTop + (portrait && (exOn || msgOn || lkOn) ? LZ.colShift : 0);
+  const at = LZ.place && t !== LZ.colTopCur ? LZ.place(t) : null;
+  if (at) {
+    LZ.colMax = at.max; LZ.colDx = at.dx;
+    root.style.setProperty('--col-w', Math.round(at.w) + 'px'); root.style.setProperty('--col-dx', Math.round(at.dx) + 'px');
+  } else if (!LZ.place && LZ.colDx) { LZ.colDx = 0; root.style.setProperty('--col-dx', '0px'); }
   if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
   fitColumn();
 }
@@ -579,7 +609,7 @@ function fitColumn() {
     if (!el || el.hidden || !el.firstChild) continue;
     const bh = el.offsetHeight;
     if (!bh) continue;
-    const hw = el.offsetWidth / 2, dx = el === E.tip ? LZ.tipDx : 0;
+    const hw = el.offsetWidth / 2, dx = LZ.colDx + (el === E.tip ? LZ.tipDx : 0);
     colB[colN] = el.offsetTop + bh; colL[colN] = dx - hw; colR[colN] = dx + hw; colN++;
   }
 }
@@ -1106,7 +1136,7 @@ function updateButtons(raid, p) {
     Input.setButton('throw', B_THROW);
     Input.setButton('throwNext', B_NEXT);
     Input.setButton('sprint', B_SPRINT);
-    if (tips && B_THROW.visible !== thrShown) LY.w = -1;   // the tip card makes room
+    if ((tips || portrait) && B_THROW.visible !== thrShown) LY.w = -1;   // the tip card makes room
     thrShown = B_THROW.visible;
   } catch (e) { /* input not ready */ }
 }

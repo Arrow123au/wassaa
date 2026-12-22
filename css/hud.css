@@ -13,6 +13,8 @@
   --fd-t: 70px;
   --fd-r: 90px;
   --fd-w: 180px;
+  --ex-x: 50%;
+  --lk-x: 50%;
   --ex-y: 72%;
   --ex-r: 46px;
   --col-w: 380px;
@@ -240,7 +242,7 @@
 /* ------------------------------------------------------------------ tips + toasts (+ portrait feed) column */
 .hud-col {
   position: absolute;
-  left: 50%;
+  left: calc(50% + var(--col-dx, 0px));
   top: var(--col-top);
   width: var(--col-w);
   max-width: calc(100% - 24px);
@@ -381,7 +383,7 @@
   position: absolute;
   top: var(--pr-y);
   left: var(--pr-x);
-  max-width: 46vw;
+  max-width: var(--pr-max, 46vw);
   transform: translateY(-50%);
   display: flex;
   align-items: center;
@@ -493,7 +495,7 @@
 /* ------------------------------------------------------------------ work on a lock (raid.unlocking) */
 .hud-lock {
   position: absolute;
-  left: 50%;
+  left: var(--lk-x);
   top: var(--ex-y);
   width: 60px;
   height: 60px;
@@ -529,7 +531,7 @@
 /* ------------------------------------------------------------------ extraction countdown + centre message */
 .hud-ex {
   position: absolute;
-  left: 50%;
+  left: var(--ex-x);
   top: var(--ex-y);
   width: calc(2 * var(--ex-r));
   height: calc(2 * var(--ex-r));
@@ -559,7 +561,7 @@
 #hud.ex-on .hw-act { visibility: hidden; }
 .hud-msg {
   position: absolute;
-  left: 50%;
+  left: var(--msg-x, 50%);
   top: var(--ex-y);
   padding: 7px 15px;
   border-radius: 6px;
@@ -749,6 +751,7 @@
   .hs-hp { font-size: 28px; }
   .hs-bar { height: 11px; }
   .hs-stb { height: 6px; }
+  .ht-clock { height: 32px; }
   .ht-time { font-size: 32px; }
   .ht-name { font-size: 15px; }
   .hud-wp { height: 56px; }

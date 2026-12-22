@@ -1,0 +1,141 @@
+// Layout check of the raid HUD, shared by tests/presentation.e2e.mjs and by hand: node tests/hudlayout.mjs [--port=8993] [--shots=<dir>]
+// Puts the HUD into its fullest states and measures every visible box and button: nothing overlaps, nothing is cut off or leaves
+// the screen, everything that can be tapped is large enough. Every size, both hands, three sizes of the controls.
+export const SIZES = [[667, 375], [640, 360], [844, 390], [932, 430], [390, 844], [360, 640]];
+export const SCALES = [1, 0.8, 1.3];
+
+/** Runs in the page: everything at once that a raid can show. */
+export async function fill() {
+  const F = window.__fog, r = F.G.raid, p = r.player, b = p.body;
+  const [iu, inv, lock, hudM, { ITEMS }, gunM, ev] = await Promise.all(['/js/game/itemutil.js', '/js/game/inventory.js', '/js/raid/lock.js', '/js/ui/hud.js', '/js/data/items.js', '/js/game/gun.js', '/js/core/events.js'].map((m) => import(m)));
+  const { newItem, def } = iu, all = Object.values(ITEMS), H = hudM.HUD, one = (f) => all.find(f);
+  const give = (id, o) => { const it = newItem(id, o); for (const g of p.carriedGrids()) if (inv.autoPlace(g, it)) return it; return null; };
+  r.quiet = 1e9; p.god = true; for (const a of r.actors) if (a !== p) { a.x = 40; a.y = 40; }
+  p.inv.backpack = newItem(all.filter((d) => d.type === 'backpack').sort((x, y) => y.grid[0] * y.grid[1] - x.grid[0] * x.grid[1])[0].id);
+  p.inv.armor = newItem(one((d) => d.type === 'armor' && d.dur).id); p.inv.armor.d = def(p.inv.armor).dur * 0.2;
+  p.inv.helmet = newItem(one((d) => d.type === 'helmet' && d.dur).id); p.inv.helmet.d = 0;
+  Object.assign(b.hp, { head: b.max.head * 0.36, armL: 0, legR: b.max.legR * 0.3 });
+  b.heavy.legR = 1; b.light.chest = 90; b.frac.legR = 1; b.water = 12; b.energy = 30; b.pk = 170;
+  b.fx.push({ id: 'aim', v: 15, s: 84, wait: 0 }, { id: 'stam', v: 20, s: 140, wait: 0 }, { id: 'search', v: -20, s: 44, wait: 0 });
+  const g = all.filter((d) => d.type === 'weapon' && d.wclass === 'rifle' && d.auto).sort((x, y) => y.name.length - x.name.length)[0], w = newItem(g.id);
+  p.weapons[p.wi] = w; p.inv[p.wi ? 'secondary' : 'primary'] = w; w.d = 28;
+  const am = one((d) => d.type === 'ammo' && d.caliber === g.caliber); w.ld = { a: am.id, n: 6 }; give(am.id, { n: 34 });
+  const hush = one((d) => d.type === 'part' && d.sup && gunM.partFits(w, d)); if (hush) w.p = { mz: hush.id };
+  for (const kind of ['frag', 'smoke']) give(one((d) => d.type === 'throw' && d.kind === kind).id, { n: 2 });
+  give(one((d) => d.type === 'med' && d.use.bl === 2).id);
+  r.onInventoryChanged();
+  const c = r.containers.find((q) => lock.isLocked(q) && [[0, 34], [34, 0], [-34, 0], [0, -34]].some(([dx, dy]) => {
+    p.x = q.x + dx; p.y = q.y + dy; return !r.map.blocksMove(Math.floor(p.x / 32), Math.floor(p.y / 32)); }));
+  // the raid itself stands still: what is shown is said here, and every measurement is about the same moment
+  r.update = () => {};
+  const label = lock.lockLabel(r, c), way = lock.lockWay(r, c);
+  window.__state = (name) => {
+    p.jams.clear(); r.extracting = null; r.unlocking = null; r.interactTarget = null; p.heal = null;
+    const lines = () => { H.toast('大出血を止めた。喉がからからだ。何か飲め', 'good'); H.toast('左上の細い線は水と食べ物の残り。尽きるとHPが減る', 'tip'); H.feed('ストレイを倒した', 'good'); H.feed('港湾自警団の警備隊長を倒した', 'good'); };
+    if (name === 'work') { r.interactTarget = { type: 'container', obj: c, label }; lines(); }
+    if (name === 'tips') r.interactTarget = { type: 'container', obj: c, label };   // the card of the first raid
+    if (name === 'jam') { p.jams.add(p.activeWeapon()); r.interactTarget = { type: 'container', obj: c, label }; H.toast('薬の反動：狙い、息、探す速さが落ちる', 'warn'); }
+    if (name === 'lock') { r.unlocking = { c, ...way, t: way.need * 0.4, from: 0 }; r.interactTarget = { type: 'container', obj: c, label }; lines(); }
+    if (name === 'left') { r.extracting = { ex: r.extracts[0], t: 3, last: 7 }; H.update(r, 0.016); r.extracting = null; ev.emit('extract_cancel', {}); lines(); }
+    if (name === 'exit') { r.extracting = { ex: [...r.extracts].sort((x, y) => y.name.length - x.name.length)[0], t: 3, last: 7 }; r.timeLeft = 95; lines(); }
+    for (let i = 0; i < 30; i++) H.update(r, 0.016);
+  };
+  window.__clear = () => { if (!H.tipsOpen()) for (let i = 0; i < 80; i++) H.update(r, 0.25); };
+}
+
+/** Runs in the page: what is wrong with the layout as it is now. */
+export function problems(touch) {
+  const out = [], W = innerWidth, H = innerHeight, L = window.__fog.Input.getLayout();
+  const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05) return null; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };
+  const boxes = [];
+  const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
+  add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
+  const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]);
+  const n = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(',');
+  for (const [name, r, e] of boxes) {
+    if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) out.push(name + ' leaves the screen ' + n(r));
+    for (const t of [e, ...e.querySelectorAll('*')]) {
+      if (t.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !t.textContent.trim() || !vis(t)) continue;
+      const s = getComputedStyle(t);
+      if (s.overflowX !== 'visible' && t.scrollWidth > t.clientWidth + 1) out.push(name + ' cuts ' + (t.className || t.tagName) + ' 「' + t.textContent.slice(0, 14) + '」');
+      if (!t.children.length && parseFloat(s.fontSize) < 11) out.push(name + ' small text ' + s.fontSize + ' ' + t.className);
+      const q = t.getBoundingClientRect();
+      if (!t.children.length && !t.matches('.hw-name') && (q.right > r.right + 1.5 || q.left < r.left - 1.5 || q.bottom > r.bottom + 2.5 || q.top < r.top - 2.5)) out.push(name + ' spills ' + (t.className || t.tagName) + ' ' + n(q) + ' of ' + n(r));
+    }
+  }
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j]; if (rel(a, b)) continue;
+    const x = Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left), y = Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top);
+    if (x > 1 && y > 1) out.push(a[0] + ' over ' + b[0] + ' ' + Math.round(x) + '×' + Math.round(y));
+  }
+  if (touch) {
+    const B = Object.entries(L.buttons).filter(([, b]) => b.visible);
+    for (const [k, b] of B) {
+      if (b.hitR * 2 < 44) out.push(k + ' touch target ' + Math.round(b.hitR * 2));
+      if (b.x - b.r < -0.5 || b.y - b.r < -0.5 || b.x + b.r > W + 0.5 || b.y + b.r > H + 0.5) out.push(k + ' leaves the screen');
+      for (const [name, r] of boxes) {
+        const d = Math.hypot(b.x - Math.max(r.left, Math.min(b.x, r.right)), b.y - Math.max(r.top, Math.min(b.y, r.bottom)));
+        if (d < b.r - 1) out.push(name + ' over button ' + k + ' by ' + Math.round(b.r - d));
+      }
+      for (const [q, c] of B) if (q > k && Math.hypot(b.x - c.x, b.y - c.y) < b.r + c.r + 4) out.push(k + ' touches ' + q);
+      const cap = vis(document.querySelector('.tc-btn-' + k + ' .tc-cap')), face = document.querySelector('.tc-btn-' + k + ' .tc-face').getBoundingClientRect();
+      if (cap && (cap.left < face.left - 1 || cap.right > face.right + 1)) out.push(k + ' caption wider than its button: ' + document.querySelector('.tc-btn-' + k + ' .tc-cap').textContent);
+    }
+    for (const s of ['.ht-guide', '.hud-wp', '.hud-st']) { const r = vis(document.querySelector('#hud ' + s)); if (r && Math.min(r.width, r.height) < 40) out.push(s + ' touch target ' + Math.round(r.width) + '×' + Math.round(r.height)); }
+  }
+  return out;
+}
+
+/** One page in a raid → { n, bad: ['640x360 left s1.3 lock: …'] }. shot(name, page): called at every combination. */
+export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES, states = ['work', 'jam', 'lock', 'exit', 'left'], shot = null } = {}) {
+  const bad = []; let n = 0;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addStyleTag({ content: '#hud *, .tc-layer * { animation: none !important; transition: none !important; }' });
+  await page.evaluate(fill);
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
+    for (const left of touch ? [false, true] : [false]) for (const scale of touch ? scales : [1]) {
+      await page.evaluate(([scale, left]) => { const F = window.__fog; F.G.profile.settings.leftHanded = left; F.G.profile.settings.ctlScale = scale; F.Input.setLayout({ scale, leftHanded: left }); window.__clear(); }, [scale, left]);
+      for (const st of states) {
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const p = await page.evaluate(`(() => { window.__clear(); window.__state('${st}'); return (${problems})(${touch}); })()`);
+        n++;
+        const name = `${width}x${height}${left ? ' left' : ''} s${scale} ${st}`;
+        if (p.length) bad.push(name + ': ' + [...new Set(p)].join('; '));
+        if (shot) await shot(name, page, p);
+      }
+    }
+  }
+  return { n, bad };
+}
+
+/** A page of the game that stands in a raid. */
+export async function intoRaid(page, base, { first = false } = {}) {
+  await page.goto(base, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
+  await page.evaluate(async (first) => {
+    const F = window.__fog; F.reset(); const p = F.G.profile; Object.assign(p.settings, { tips: false, vol: 0 }); p.flags.tutorial = first; F.App.applySettings();
+    await F.App.startRaid({ skipChecks: true }); await document.fonts.ready;
+  }, first);
+  await page.waitForTimeout(600);
+}
+
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
+  const { createRequire } = await import('node:module'), { spawn } = await import('node:child_process'), { once } = await import('node:events'), { fileURLToPath } = await import('node:url');
+  const { chromium, devices } = createRequire(import.meta.url)('playwright'), opt = (k) => process.argv.find((v) => v.startsWith('--' + k + '='))?.split('=')[1];
+  const port = Number(opt('port') || 8993), dir = opt('shots'), only = opt('only');
+  const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: fileURLToPath(new URL('../', import.meta.url)), stdio: ['ignore', 'pipe', 'inherit'] });
+  await once(server.stdout, 'data');
+  const browser = await chromium.launch(); let bad = [], n = 0;
+  try {
+    for (const [touch, first] of [[true, false], [true, true], [false, false]]) {
+      const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: touch ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god', { first });
+      const sizes = (touch ? SIZES.concat([[1280, 800]]) : [[1280, 800]]).filter(([w, h]) => !only || only === w + 'x' + h);
+      const r = await sweep(page, { touch, sizes, ...(first ? { states: ['tips'] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (touch ? '' : '-desk') + '.png' })) });
+      n += r.n; bad = bad.concat(r.bad); await page.close();
+    }
+  } finally { await browser.close(); server.kill(); }
+  for (const l of bad) console.log('FAIL', l);
+  console.log(n + ' layouts, ' + bad.length + ' with a problem'); process.exitCode = bad.length ? 1 : 0;
+}
