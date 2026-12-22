@@ -87,7 +87,7 @@
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; align-content: center; gap: 0 1px; min-width: 0; min-height: 44px; padding: 3px 0; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.5);
   color: var(--bone); line-height: 1.05; cursor: pointer; touch-action: manipulation;
 }
-.dx-r i { flex: none; width: 9px; height: 9px; margin: 2px 14px 4px; border-radius: 2px; background: var(--rc); transform: rotate(45deg); }
+.dx-r i { flex: none; width: 9px; height: 9px; margin: 2px calc(50% - 5px) 4px; border-radius: 2px; background: var(--rc); transform: rotate(45deg); }
 .dx-r b { font-size: 15px; font-weight: 700; }
 .dx-r small { font-size: 12px; }
 .dx-r.on { border-color: var(--rc); background: color-mix(in srgb, var(--rc) 20%, transparent); }
@@ -154,6 +154,11 @@
 .cs-got { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 0 0 4px; color: var(--bone-2); font-size: 13px; }
 .cs-got b { color: var(--bone); font-size: 18px; }
 .cs-done .btn { min-width: 150px; }
+@media (orientation: landscape) and (max-height: 440px) {
+  .dlg.card.cs-dlg { width: min(100%, 500px); }
+  .cs-done { gap: 5px; padding: 10px 14px 12px; }
+  .cs-ring { width: 44px; height: 44px; }
+}
 @keyframes cs-in { from { opacity: 0; transform: translateY(8px) scale(.9); } }
 
 /* ---- small screens */
@@ -169,6 +174,10 @@
 }
 @media (orientation: portrait) {
   .rc { grid-template-columns: minmax(0, 1fr); }
+}
+@media (orientation: landscape) and (max-width: 620px) {
+  .dx { grid-template-columns: 146px minmax(0, 1fr); gap: 10px; }
+  .dx-b { padding: 0 3px; font-size: 12px; }
 }
 @media (max-width: 620px) {
   .rc { grid-template-columns: minmax(0, 1fr); }

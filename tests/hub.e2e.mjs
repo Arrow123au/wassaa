@@ -243,7 +243,7 @@ async function run(width, height, notch) {
   await look(() => {
     const T = window.__T, p = T.fresh(3, 40);
     p.loadout.pockets.items = []; p.loadout.backpack.g.items = []; p.stash.items = [];
-    for (const id of ['medkit', 'bandage', 'bandage']) T.put(id);
+    for (const id of ['medkit', 'hemostat', 'bandage', 'bandage']) T.put(id);
     T.M.giveItems(p.stash, 'a9_fmj', 120);
     window.__fog.App.show('hub', 'deploy');
   });
@@ -521,7 +521,7 @@ async function run(width, height, notch) {
   await press('summary[data-k="claimed"]');
   await press('[data-act="claim"][data-id="stray_cull"]');
   const o2 = await order();
-  check(D + '依頼: a claimed job moves to 完了, the group stays open', o2.includes('報酬あり1') && o2.includes('完了3件') && await look(() => document.querySelector('summary[data-k="claimed"]').parentElement.open && window.__fog.G.profile.tasks.stray_cull.state === 'claimed'), o2);
+  check(D + '依頼: a claimed job moves to 完了, the group stays open', o2.includes('報酬あり1') && o2.some((t) => t.startsWith('完了3件')) && await look(() => document.querySelector('summary[data-k="claimed"]').parentElement.open && window.__fog.G.profile.tasks.stray_cull.state === 'claimed'), o2);
   await press('[data-act="hand"][data-id="lost_data"]');
   if (await look(() => !!document.querySelector('#modal .dlg-msg'))) await press('#modal .btn.primary');   // a module of the hideout wants one, too
   check(D + '依頼: handing in finishes the job', await look(() => window.__fog.G.profile.tasks.lost_data.state === 'done' && !!document.querySelector('[data-act="claim"][data-id="lost_data"]')));
@@ -612,16 +612,16 @@ async function run(width, height, notch) {
   check(D + '図鑑: counts everything, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
-  check(D + '図鑑: the wall goes on', await look(() => [...document.querySelectorAll('.dx-c')].some((e) => window.__T.shown(e))));
+  check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.2, .5, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2)?.closest('.dx-c')); }));
   await press('.dx-r.r6');
   check(D + '図鑑: a rarity alone', await look(() => /2 \/ 36/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
-  await press('.dx-c.dark');
+  await press('.dx-c.dark >> nth=0');
   await page.waitForTimeout(320);
   await rules('図鑑 未入手の品', '#modal');
   check(D + '図鑑: an unknown thing gives a clue, not its name', await look(() => /まだ見ていない品/.test(document.querySelector('.dlg.card').textContent) && document.querySelectorAll('.card-l').length > 0));
-  await press('#modal [data-close]');
+  await press('#modal [data-close] >> nth=0');
   await press('.dx-r.r6');
-  await page.fill('.dx-q input', 'べると');
+  await page.fill('.dx-q input', 'てがみ');
   await page.waitForTimeout(700);
   const hits = await look(() => ({ all: document.querySelectorAll('.dx-c').length, dark: document.querySelectorAll('.dx-c.dark').length, focus: document.activeElement?.matches('.dx-q input') }));
   check(D + '図鑑: the search finds known things and keeps the field', hits.all > 0 && !hits.dark && hits.focus, hits);
@@ -639,7 +639,7 @@ async function run(width, height, notch) {
   await settle();
   check(D + '収集: a link leads to the collection', await look(() => { const r = document.querySelector('[data-set="yard"].found').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 60; }));
   await rules('記録 収集');
-  const order2 = await look(() => [...document.querySelectorAll('.tk-sec, .tk-fold > summary')].map((e) => e.textContent.replace(/納めた.*/, '')));
+  const order2 = await look(() => [...document.querySelectorAll('[data-pane="records"] :is(.tk-sec, .tk-fold > summary)')].map((e) => e.textContent.replace(/納めた.*/, '')));
   check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている21|そろった2組', order2);
   check(D + '収集: the bonuses in force', await look(() => /経験値 \+3%/.test(document.querySelector('.cs-on').textContent) && /錠を外す時間 -8%/.test(document.querySelector('.cs-on').textContent)));
   await press('[data-act="give"][data-id="yard"]');
@@ -648,11 +648,11 @@ async function run(width, height, notch) {
   await page.waitForTimeout(700);
   await rules('収集 そろった', '#modal');
   check(D + '収集: the last piece completes it, with reward and bonus', await look(() => { const p = window.__fog.G.profile; return p.sets.yard === true && p.credits === 948000 && /楽に持てる重さ \+2 kg/.test(document.querySelector('.cs-done').textContent); }));
-  await press('#modal [data-close]');
+  await press('#modal [data-close] >> nth=0');
   await clean();
   await past('sets', { set: 'games' });
   await settle();
-  check(D + '収集: a link opens the group of the complete ones', await look(() => document.querySelector('.tk-fold').open));
+  check(D + '収集: a link opens the group of the complete ones', await look(() => document.querySelector('[data-pane="records"] .tk-fold').open));
   await rules('収集 完了');
 
   // ------------------------------------------------------------------ 設定
