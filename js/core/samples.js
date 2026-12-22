@@ -135,11 +135,11 @@ export function clip(ctx, cue, i) {
   if (!b || b.state !== 'ready') return null;
   const i0 = Math.max(0, Math.round(cue.at[i * 2] * b.sr) + b.off), n = Math.min(Math.round(cue.at[i * 2 + 1] * b.sr), b.pcm[0].length - i0);
   if (n < 8) return null;
-  const buf = ctx.createBuffer(b.pcm.length, n, b.sr), k = b.scale / 32767, f = cue.loop ? 0 : Math.min(n, Math.round(b.sr * 0.002));
+  const buf = ctx.createBuffer(b.pcm.length, n, b.sr), k = b.scale / 32767, f = cue.loop ? 0 : Math.round(Math.min(n * 0.3, b.sr * 0.11));   // many recordings stop while something still rings: let them die away
   for (let c = 0; c < b.pcm.length; c++) {
     const y = buf.getChannelData(c), x = b.pcm[c];
     for (let j = 0; j < n; j++) y[j] = x[i0 + j] * k;
-    for (let j = 0; j < f; j++) y[n - 1 - j] *= j / f;
+    for (let j = 0; j < f; j++) { const g = j / f; y[n - 1 - j] *= g * g * (3 - 2 * g); }
     if (f) y[0] = 0;
   }
   const bytes = n * 4 * b.pcm.length;
