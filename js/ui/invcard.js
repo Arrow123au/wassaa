@@ -1,0 +1,202 @@
+// The card of an item: what it is worth, who wants it, how it compares with what is worn, and what can be done with it, the
+// most likely first. actionsOf() is pure logic; buildCard() makes the element, invui.js places it and carries the actions out.
+import { G } from '../core/state.js';
+import { def, itemSize, itemValue, itemWeight, wear } from '../game/itemutil.js';
+import { FIELD_SLOTS, partsOf, sockets } from '../game/gun.js';
+import { hasIssued, isHotItem, sellPrice } from '../game/profile.js';
+import { repairOffer } from '../game/care.js';
+import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
+import { TRADERS } from '../data/traders.js';
+import { factRows, fitsText, gunBars, gunsFor, usesOf } from './itemfacts.js';
+import { rarOf } from './invlist.js';
+import { button, fmtKg, fmtN, h, iconSrc, svg } from './invgrid.js';
+import { nm, tx } from './dialog.js';
+
+export const GEAR_TYPES = ['weapon', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
+export const isGear = (d) => GEAR_TYPES.includes(d.type);
+/** 「使う」 of a medicine, 「食べる」 or 「飲む」 of a meal. */
+export const useWord = (d) => (d.type !== 'food' ? '使う' : (d.use.w || 0) > (d.use.e || 0) ? '飲む' : '食べる');
+
+/** The piece this one would take the place of (null: none, or it is worn itself). */
+export function wornLike(inv, it) {
+  if (!inv) return null;
+  const d = def(it), k = d.type === 'weapon' ? (d.slot === 'primary' ? 'primary' : 'secondary') : d.type;
+  const w = isGear(d) ? inv[k] || null : null;
+  return w === it || (d.type === 'weapon' && (inv.primary === it || inv.secondary === it)) ? null : w;
+}
+
+/**
+ * What can be done with an item: [{ a (action), t (label), cr? (price), n? (small number) }], the most likely first.
+ * s: the session (mode, raid, lootGrid, ownerOf, lockedWhy, helps, equipSlotFor, guns, loadsFor, toolFor, sameKind).
+ */
+export function actionsOf(s, it, loc) {
+  const d = def(it), raid = s.mode === 'raid', owner = s.ownerOf(loc), slot = loc.kind === 'slot', loot = owner === 'loot', p = raid ? s.raid.player : null;
+  const out = [], add = (a, t, more) => out.push({ a, t, ...more });
+  if (s.lockedWhy(it)) { if (p && p.heal && p.heal.it === it) add('cancel', '取りやめる'); return out; }
+  const goods = !isGear(d) && !d.use && d.type !== 'part' && d.type !== 'throw' && d.type !== 'ammo' && d.type !== 'tool';
+  if (loot) add('quick', '取る');
+  if (!raid && owner === 'self' && goods) add('quick', '倉庫へ');
+  if (d.use && (raid || s.helps(it))) add('use', useWord(d));
+  if (d.type === 'weapon' && slot) add('mod', '改造');
+  if (isGear(d)) { if (slot) add('equip', '外す'); else if (s.equipSlotFor(it)) add('equip', '装備'); }
+  if (d.type === 'weapon' && !slot && !loot) add('mod', '改造');
+  if (d.type === 'part' && gunsFor(it, s.guns()).length && (!raid || FIELD_SLOTS.includes(d.slot))) add('fit', '銃に付ける');
+  if (raid && !loot && d.type === 'throw' && s.throwId() !== it.id) add('throw', '次に投げる');
+  if (!raid && d.type === 'weapon' && s.loadsFor(it)) add('load', '弾を込める');
+  const tool = !raid && wear(it)[2] ? s.toolFor(it) : null;
+  if (tool) add('mend', '手入れ', { n: '残り' + (tool.q ?? def(tool).uses ?? 1) + '回' });
+  if (!raid && d.fix && s.mendable(it)) add('mendwith', '装備を手入れ');
+  if (raid && !loot && s.lootGrid) add('quick', '移す');
+  if (!raid && owner === 'stash') add('bags', 'バッグへ');
+  if (!raid && owner === 'self' && !slot && !goods) add('quick', '倉庫へ');
+  if (d.type === 'weapon' && it.ld && it.ld.n > 0 && it.ld.a) add('unload', '弾を抜く');
+  if (d.stack && (it.n || 1) > 1) add('split', '分割');
+  if (raid && !loot) add('drop', '捨てる');
+  if (!raid) {
+    add('sell', '売る', { cr: sellPrice(it, G.profile) });
+    const more = owner === 'stash' ? s.sameKind(it) : null;
+    if (more && more.sell.length > 1) add('sellkind', '同じ物を' + more.sell.length + '点', { cr: more.cr });
+  }
+  return out;
+}
+const DANGER = { drop: 1, sell: 1, sellkind: 1 };
+
+const KIND_SIGN = { task: 'arrow', set: 'star', upgrade: 'up', craft: 'stow', barter: 'wide' };
+/** 「依頼「…」の品 あと2点」: at most `max` lines, the strong wishes first. */
+function wantLines(id, max) {
+  const all = G.profile ? usesOf(G.profile, id) : [];
+  if (!all.length) return null;
+  const box = h('ul', 'icard-w');
+  for (const u of all.slice(0, max)) {
+    const strong = u.kind === 'task' || u.kind === 'set' || u.kind === 'upgrade', li = h('li', strong ? 'on' : '');
+    li.innerHTML = svg(KIND_SIGN[u.kind] || 'arrow') + '<span>' + tx(u.text + (u.kind === 'task' && u.n > 1 ? '　あと' + u.n + '点' : u.kind === 'barter' && u.n > 1 ? '　' + u.n + '点で' : '')) + '</span>';
+    box.appendChild(li);
+  }
+  if (all.length > max) box.appendChild(h('li', 'more', 'ほか' + (all.length - max) + '件'));
+  return box;
+}
+
+/** The bars of a gun: against the gun `than`, or against itself without its parts. */
+export function barsEl(it, than, note) {
+  const box = h('div', 'gbs'), a = gunBars(it), b = than ? gunBars(than) : null;
+  if (note) { const t = h('div', 'gbs-t'); t.innerHTML = tx(note); box.appendChild(t); }
+  a.forEach((r, i) => box.appendChild(barRow(r.k, r.p, b ? b[i].p : r.base)));
+  return box;
+}
+/** One bar: how good (0..1), a line where it was before, and the difference in points of a hundred. */
+export function barRow(k, p, was) {
+  const el = h('div', 'gb'), diff = Math.round((p - was) * 100), bar = h('i', 'gb-b');
+  bar.style.setProperty('--p', p.toFixed(3));
+  bar.style.setProperty('--c', was.toFixed(3));
+  if (diff) bar.classList.add(diff > 0 ? 'up' : 'dn');
+  el.append(h('span', 'gb-k', k), bar, h('b', 'gb-d' + (diff > 0 ? ' good' : diff < 0 ? ' bad' : ''), diff ? (diff > 0 ? '+' : '−') + Math.abs(diff) : ''));
+  return el;
+}
+
+/** Parts on a gun as small pictures, an empty frame for every free socket. */
+function socketsEl(it) {
+  const have = Object.fromEntries(partsOf(it)), all = Object.keys(sockets(it)), box = h('div', 'icard-so');
+  if (!all.length) return null;
+  box.appendChild(h('span', '', '改造 ' + Object.keys(have).length + '/' + all.length));
+  for (const k of all) {
+    const c = h('i', have[k] ? 'on r' + rarOf(have[k]) : ''), src = have[k] ? iconSrc(have[k], 0, 40) : '';
+    if (src) { const im = h('img', ''); im.alt = have[k].name; im.src = src; im.draggable = false; c.appendChild(im); }
+    box.appendChild(c);
+  }
+  return box;
+}
+
+/** Names of guns something is good for: 「ケストレル AR、ハウンド P9」 */
+const gunNames = (l) => { const n = [...new Set(l.map((g) => def(g).name))]; return n.slice(0, 2).join('、') + (n.length > 2 ? ' ほか' + (n.length - 2) + '丁' : ''); };
+
+/**
+ * @param {object} s session
+ * @param {object} it item instance
+ * @param {object} loc where it lies (Session.locate)
+ */
+export function buildCard(s, it, loc) {
+  const d = def(it), raid = s.mode === 'raid', rar = rarOf(d);
+  const card = h('div', 'icard r' + rar);
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-label', d.name || '');
+  const x = button('icard-x', '', 'c-close');
+  x.innerHTML = svg('x');
+  x.setAttribute('aria-label', '閉じる');
+  // ---- head
+  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = iconSrc(d, 0, 48);
+  if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
+  const tt = h('div', 'icard-tt'), title = h('h3', 'icard-n');
+  title.innerHTML = nm(d.name || '不明なアイテム');
+  const sub = h('div', 'icard-t');
+  sub.append(h('span', 'icard-rar', RARITY_NAMES[rar] || ''), document.createTextNode(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || ''));
+  if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', it.issued ? '支給品' : '支給品入り'));
+  if (!it.issued && isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
+  if (raid && s.raid.player.jams && s.raid.player.jams.has(it)) sub.appendChild(h('span', 'icard-tag bad', '弾詰まり'));
+  const [w, hh] = itemSize(it), val = itemValue(it), worth = h('div', 'icard-val');
+  for (const [k, v] of w * hh > 1 ? [['価値', val], ['1マス', val / (w * hh)]] : [['価値', val]]) {
+    const e = h('span', '', k + ' ');
+    e.append(h('b', 'num', fmtN(v)), ' CR');
+    worth.appendChild(e);
+  }
+  tt.append(title, sub, worth);
+  top.append(ic, tt);
+  // ---- what there is to know
+  const body = h('div', 'icard-bd'), left = h('div', 'icard-l'), right = h('div', 'icard-r');
+  const why = s.lockedWhy(it) || s.idleWhy(it, loc);
+  if (why) { const q = h('p', 'icard-why'); q.innerHTML = svg('lock') + '<span>' + tx(why) + '</span>'; left.appendChild(q); }
+  const want = wantLines(it.id, 3);
+  if (want) left.appendChild(want);
+  const inv = s.inv, worn = wornLike(inv, it);
+  if (d.type === 'weapon') {
+    left.appendChild(barsEl(it, worn, worn ? '装備中の' + def(worn).name + 'と比べて' : it.p ? '部品を付ける前と比べて' : ''));
+    const so = socketsEl(it);
+    if (so) left.appendChild(so);
+  }
+  const dl = h('dl', 'icard-st'), wornRows = worn && d.type !== 'weapon' ? new Map(factRows(worn).map((r) => [r.k, r.v])) : null;
+  const row = (r) => {
+    const e = h('div', (r.wide ? 'wide ' : '') + (r.tone || '')), dd = h('dd', '', r.v), old = wornRows && r.k !== '中身' ? wornRows.get(r.k) : undefined;
+    if (old !== undefined && old !== r.v) { dd.appendChild(h('small', '', '（今 ' + old + '）')); e.classList.add('wide'); }
+    e.append(h('dt', '', r.k), dd);
+    if (r.p !== undefined) { const b = h('i', 'icard-bar'); b.style.setProperty('--p', Math.max(0, Math.min(1, r.p)).toFixed(3)); b.style.setProperty('--m', (r.m ?? 1).toFixed(3)); e.appendChild(b); }
+    dl.appendChild(e);
+  };
+  const facts = factRows(it, { time: (sec, x) => s.useTime(sec, x) });
+  for (const r of facts.filter((q) => q.wide)) row(r);   // first the wide ones, so that the two columns keep no gap
+  for (const r of facts.filter((q) => !q.wide)) row(r);
+  row({ k: '重量', v: fmtKg(itemWeight(it)) + ' kg' });
+  row({ k: 'サイズ', v: (d.w || 1) + '×' + (d.h || 1) });
+  if (d.type === 'part') { const g = gunsFor(it, s.guns()), t = fitsText(d); if (t) row({ k: '合う銃', v: t, wide: true }); row({ k: '持っている銃', v: g.length ? gunNames(g) : '合う物がない', wide: true, tone: g.length ? 'good' : 'bad' }); }
+  if (d.type === 'ammo') { const g = s.guns().filter((q) => def(q).caliber === d.caliber); row({ k: '持っている銃', v: g.length ? gunNames(g) : '合う物がない', wide: true, tone: g.length ? 'good' : 'bad' }); }
+  if (!raid) { const r = repairOffer(it, G.profile); if (r) row({ k: '修理代', v: TRADERS[r.by].name + ' ' + fmtN(r.cr) + ' CR', wide: true }); }
+  right.appendChild(dl);
+  if (it.g && it.g.items.length) {
+    const names = it.g.items.map((e) => (def(e.it).short || def(e.it).name) + ((e.it.n || 1) > 1 ? ' ×' + e.it.n : ''));
+    const q = h('p', 'icard-in'); q.innerHTML = tx('中身　' + names.slice(0, 8).join('、') + (names.length > 8 ? ' ほか' + (names.length - 8) + '点' : ''));
+    right.appendChild(q);
+  }
+  if (d.desc) { const q = h('p', 'icard-d'); q.innerHTML = tx(d.desc); left.appendChild(q); }
+  body.append(left, right);
+  card.append(x, top, body);
+  // ---- actions
+  const acts = h('div', 'icard-act');
+  actionsOf(s, it, loc).forEach((q, i) => {
+    const b = button('btn ' + (DANGER[q.a] ? 'danger' : i ? '' : 'primary'), q.t, 'c-' + q.a);
+    if (q.cr !== undefined) b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR'));
+    if (q.n) b.appendChild(h('small', '', q.n));
+    acts.appendChild(b);
+  });
+  card.appendChild(acts);
+  if (d.stack && (it.n || 1) > 1) {
+    const sp = h('div', 'icard-split'), rng = h('input', 'icard-range'), most = (it.n || 1) - 1;
+    sp.hidden = true;
+    rng.type = 'range'; rng.min = '1'; rng.max = String(most); rng.value = String(Math.max(1, Math.floor((it.n || 1) / 2)));
+    rng.setAttribute('aria-label', '分ける数');
+    const n = h('b', 'num icard-sn', rng.value);
+    rng.addEventListener('input', () => { n.textContent = rng.value; });
+    sp.append(rng, n, button('btn primary', '分ける', 'c-splitgo'), button('btn ghost', '戻る', 'c-splitback'));
+    card.appendChild(sp);
+    card._range = rng; card._num = n;
+  }
+  card._it = it;
+  return card;
+}

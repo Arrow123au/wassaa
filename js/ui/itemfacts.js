@@ -1,7 +1,8 @@
 // What there is to say about an item: the rows of its card, the short line of an offer, what it is good for. Data only, no DOM.
 //   factLine(x)      one line: 「突撃銃 · 5.56mm · 30発」
-//   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), tone? ('good' | 'bad'), wide? }]   x: instance, definition or id
-//   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'lock', text, id }] what somebody wants the item for
+//   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), m? (the bar cannot get beyond it again), tone? ('good' | 'bad'), wide? }]
+//                    x: instance, definition or id; o.time(seconds, definition) → text: how long this runner takes to use it
+//   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
 import { LOCK_BY_ID } from '../data/locks.js';
@@ -51,7 +52,7 @@ export function gunBars(it) {
 
 const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v))),
   ...(u.a || []).map((f) => row('反動：' + (FX_NAMES[f.id] || f.id), sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v)))];
-const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + ' / ' + Math.ceil(top), { p: now / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
+const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + ' / ' + Math.ceil(top), { p: now / max, m: top / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
 const speedRow = (d) => (d.speedMul && d.speedMul !== 1 ? [pctRow('移動速度', Math.round((d.speedMul - 1) * 100))] : []);
 const senses = (d) => ['hear', 'sight', 'fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => (k === 'flash' ? pctRow('閃光への備え', d[k]) : pctRow(FX_NAMES[k], d[k])))
   .concat(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
@@ -92,15 +93,15 @@ const ROWS = {
       ...(d.tier ? ROWS.armor(it, d) : speedRow(d))];
   },
   backpack: (it, d) => ROWS.rig(it, d),
-  med(it, d) {
-    const u = d.use;
+  med(it, d, o) {
+    const u = d.use, t = o.time ? o.time(u.time, d) : u.time + '秒';
     return [
       ...(u.heal ? [row('回復', '+' + u.heal + ' HP', { tone: 'good' })] : []), ...(u.bl || u.stopBleed ? [row('止血', u.bl === 2 ? '大出血まで' : '軽い出血')] : []), ...(u.fr ? [row('骨折', '固定する')] : []),
       ...(u.sg ? [row('手術', '動かない部位を戻す')] : []), ...(u.pk ? [row('痛み止め', clock(u.pk))] : []), ...(u.stamina ? [row('スタミナ', '全回復')] : []),
-      ...(u.w ? [row('水分', sign(u.w), tone(u.w))] : []), ...(u.e ? [row('栄養', sign(u.e), tone(u.e))] : []), ...buffRows(u), row('使用時間', u.time + '秒'), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回')] : []),
+      ...(u.w ? [row('水分', sign(u.w), tone(u.w))] : []), ...(u.e ? [row('栄養', sign(u.e), tone(u.e))] : []), ...buffRows(u), row('使用時間', t, t.length > 6 ? { wide: true, tone: 'good' } : null), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + ' / ' + d.uses + '回')] : []),
     ];
   },
-  food: (it, d) => ROWS.med(it, d),
+  food: (it, d, o) => ROWS.med(it, d, o),
   throw: (it, d) => [
     row('種類', THROW[d.kind]), ...(d.dmg && d.kind !== 'smoke' ? [row(d.kind === 'fire' || d.kind === 'gas' ? '毎秒のダメージ' : 'ダメージ', d.dmg)] : []), ...(d.rad ? [row('範囲', '半径 ' + d.rad + ' m')] : []),
     ...(d.fuse ? [row('信管', d.fuse + '秒')] : []), ...(d.dur ? [row('続く時間', d.dur + '秒')] : []), row('飛距離', (d.thr || 10) + ' m'),
@@ -114,10 +115,10 @@ const ROWS = {
 const goodsRows = (it, d) => [...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
 
 /** Rows of the card of an item. x: instance, definition or id. */
-export function factRows(x) {
+export function factRows(x, o = {}) {
   const it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
   if (d.missing) return [];
-  return [...(ROWS[d.type] ? ROWS[d.type](it, d) : goodsRows(it, d)), ...(d.stack ? [row('数量', (it.n || 1) + ' / ' + d.stack)] : [])];
+  return [...(ROWS[d.type] ? ROWS[d.type](it, d, o) : goodsRows(it, d)), ...(d.stack ? [row('数量', (it.n || 1) + ' / ' + d.stack)] : [])];
 }
 
 /** One line for an offer. */
