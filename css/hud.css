@@ -641,12 +641,32 @@
 
 /* the figure with its seven parts (js/ui/bodyview.js): raid HUD, inventory, clinic */
 .bodyfig { display: block; height: 100%; overflow: visible; }
-.bodyfig .bp { fill: rgba(150, 188, 176, .34); stroke: rgba(196, 226, 214, .55); stroke-width: 1; transition: fill .25s; }
-.bodyfig .worn { fill: rgba(214, 170, 82, .5); }
-.bodyfig .bad { fill: rgba(206, 86, 58, .72); }
-.bodyfig .gone { fill: rgba(24, 22, 24, .9); stroke: rgba(206, 86, 58, .9); }
-.bodyfig .bleed { stroke: #e0664a; stroke-width: 1.8; }
+.bodyfig .bp { fill: rgba(150, 188, 176, .36); stroke: rgba(196, 226, 214, .6); stroke-width: 1.1; transition: fill .25s; }
+.bodyfig .worn { fill: rgba(216, 172, 84, .62); stroke: rgba(236, 206, 140, .7); }
+.bodyfig .bad { fill: rgba(214, 78, 52, .84); stroke: rgba(255, 150, 126, .75); }
+.bodyfig .gone { fill: rgba(16, 14, 15, .92); stroke: rgba(214, 86, 58, .95); stroke-width: 1.4; }
+.bodyfig .bleed { stroke: #ec6a4c; stroke-width: 1.8; }
 .bodyfig .heavy { stroke: #ff4f35; stroke-width: 2.6; animation: bodyheavy .9s ease-in-out infinite alternate; }
 .bodyfig .frac { stroke-dasharray: 3 2.4; }
+.bodyfig .hit1 { animation: bodyhit1 .55s ease-out; }
+.bodyfig .hit2 { animation: bodyhit2 .55s ease-out; }
+/* the marks on a part: drop, crack, cross. The class of the part before them brings them out */
+.bodyfig .bm { display: none; pointer-events: none; stroke: #0a100f; stroke-width: 2.6; stroke-linejoin: round; paint-order: stroke; }
+.bodyfig .bm-d { fill: #ff5a41; }
+.bodyfig .bm-f { fill: #f4efe2; }
+.bodyfig .bm-x { fill: #ff7a62; }
+.bodyfig :is(.bleed, .heavy) ~ .bm-d, .bodyfig .frac ~ .bm-f, .bodyfig .gone ~ .bm-x { display: inline; }
+.bodyfig .gone.frac ~ .bm-f { display: none; }
+.bodyfig .bleed ~ .bm-d { transform: scale(.74); transform-box: fill-box; transform-origin: 50% 60%; }
+.bodyfig .heavy ~ .bm-d { transform-box: fill-box; transform-origin: 50% 60%; animation: bodydrop .9s ease-in-out infinite alternate; }
+/* helmet and plates: what is left of them, by colour */
+.bodyfig .bg { fill: none; stroke: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.bodyfig .bg.ok { stroke: rgba(222, 232, 224, .85); }
+.bodyfig .bg.worn { stroke: #e0b765; }
+.bodyfig .bg.bad { stroke: #ff6a4f; }
+.bodyfig .bg.gone { fill: none; stroke: #ff6a4f; stroke-dasharray: 2.4 3.4; }
 @keyframes bodyheavy { to { stroke-opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .bodyfig .heavy { animation: none; } }
+@keyframes bodydrop { from { transform: scale(.94); } to { transform: scale(1.16); } }
+@keyframes bodyhit1 { from { fill: #fff3e6; stroke: #fff; } }
+@keyframes bodyhit2 { from { fill: #fff3e6; stroke: #fff; } }
+@media (prefers-reduced-motion: reduce) { .bodyfig :is(.heavy, .hit1, .hit2), .bodyfig .heavy ~ .bm-d { animation: none; } }

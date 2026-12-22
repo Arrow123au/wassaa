@@ -7,7 +7,7 @@
 // the floating button, R or right click; drop to place, merge stacks, put into a bag, equip, or work on a gun (a part, rounds,
 // a tool dropped on it).
 // The pieces: invgrid.js (cells, grids, lists), invlist.js (filters, order, search, bulk sale), invcard.js (card of an item),
-// modui.js (workbench), invpane.js (filter, order, sale and weight panes). This file holds the session: what moves where, and
+// modui.js (workbench), bodyui.js (the body and what helps it), invpane.js (filter, order, sale and weight panes). This file holds the session: what moves where, and
 // the pointer. Every move is all or nothing. The path per frame while open allocates nothing.
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
@@ -31,6 +31,7 @@ import {
 import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
 import { buildCard, isGear, useWord, wornLike } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
+import { bodyPane, stateWord } from './bodyui.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 
@@ -757,7 +758,7 @@ class Session {
     }
     let ok = false;
     try { ok = !!loc && p.startHeal(raid, it); } catch (e) { ok = false; }
-    if (ok) { this.closeCard(); this.msg(def(it).name + (def(it).type === 'food' ? 'を口にしている…' : 'を使っている…'), 'good'); }
+    if (ok) { this.closeCard(); if (!this.onBody()) this.msg(def(it).name + (def(it).type === 'food' ? 'を口にしている…' : 'を使っている…'), 'good'); }
     else this.msg('今は使えない', 'warn');
   }
 
@@ -938,6 +939,7 @@ class Session {
     this.touched.clear();
     this.renderTotals();
     if (this.pane && this.pane.kind === 'mod' && !this.locate(this.pane.gun)) this.closePane();
+    if (this.onBody()) this.pane.refresh();
     if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
     else if (this.cardEl && this.cardIt) this.openCard(this.cardIt, null, true);
   }
@@ -1019,7 +1021,11 @@ class Session {
     this.bleedL = h('small', '', '出血');
     this.bleedEl.append(this.bleedL, this.bleedN);
     this.bleedEl.hidden = true;
-    stats.append(hp, this.bleedEl, this.waterEl, this.energyEl, sv);
+    const vit = this.vitEl = button('inv-vit', '', 'body');   // the way to the body panel
+    vit.setAttribute('aria-label', '体の状態を開く');
+    vit.append(h('i', 'inv-vit-u'), hp, this.bleedEl, this.waterEl, this.energyEl);
+    vit.insertAdjacentHTML('beforeend', svg('next'));
+    stats.append(vit, sv);
     const x = button('inv-x', '', 'close');
     x.innerHTML = svg('x');
     x.setAttribute('aria-label', '閉じる');
@@ -1085,7 +1091,9 @@ class Session {
     this.vEl = h('b', 'num', '0');
     sv.append(h('small', '', '価値'), this.vEl, h('small', '', 'CR'));
     const bench = button('btn inv-bench', '銃の改造', 'bench');
-    sum.append(sv, bench);
+    const me = this.bodyBtn = button('btn inv-me', '', 'body');
+    me.innerHTML = svg('body') + '<span>体</span><b></b>';
+    sum.append(sv, me, bench);
     this.slotCol.append(sum, this.slotBox);
     this.carriedCol = h('section', 'inv-col inv-carried');
     self.append(this.slotCol, this.carriedCol);
@@ -1400,6 +1408,12 @@ class Session {
       this.loadEl.setAttribute('aria-label', '重さ ' + w + ' kg。' + say.word);
     }
     if (v !== this.totV) { this.totV = v; this.vEl.textContent = v; }
+    if (this.bodyBtn && G.profile) {
+      const w = stateWord(this);
+      this.bodyBtn.lastElementChild.textContent = w.t;
+      this.bodyBtn.className = 'btn inv-me ' + w.tone;
+      this.bodyBtn.setAttribute('aria-label', '体の状態：' + w.t);
+    }
   }
 
   totals() {
@@ -1517,10 +1531,10 @@ class Session {
     box.setAttribute('aria-label', p.title);
     const x = button('icard-x', '', 'p-close');
     x.innerHTML = svg('x'); x.setAttribute('aria-label', '閉じる');
-    if (p.kind !== 'mod') box.appendChild(h('h3', 'ipane-t', p.title));
+    if (p.kind !== 'mod') { const t = h('h3', 'ipane-t', p.title); if (p.extra) t.appendChild(p.extra); box.appendChild(t); }
     box.append(x, p.el, ...(p.foot ? [p.foot] : []));
     back.appendChild(box);
-    back.addEventListener('pointerdown', (e) => { if (e.target === back) { e.stopPropagation(); this.closeCard(); this.closePane(); } });
+    back.addEventListener('pointerdown', (e) => { if (e.target === back) { e.stopPropagation(); this.closeCard(); this.leavePane(); } });
     back.addEventListener('scroll', (e) => { if (p.scrolled) p.scrolled(e.target); }, { capture: true, passive: true });
     this.paneBox = back;
     this.root.appendChild(back);
@@ -1533,6 +1547,15 @@ class Session {
     if (p.destroy) p.destroy();
     if (this.paneBox) { this.paneBox.remove(); this.paneBox = null; }
   }
+
+  /** The pane is left by its ×, by Esc or by a tap beside it. Opened from the HUD (direct) it leads back into the raid. */
+  leavePane() {
+    const back = this.pane && this.pane.direct;
+    this.closePane();
+    if (back) InvUI.close();
+  }
+  onBody() { return !!this.pane && this.pane.kind === 'body'; }
+  showBody(direct = false) { this.closeCard(); this.showPane(Object.assign(bodyPane(this), { direct })); App.sfx('ui.tab'); }
 
   // ---------------------------------------------------------- per frame (raid)
   update(raid, dt) {
@@ -1558,6 +1581,7 @@ class Session {
     if (ht < this.lastHurt) { this.flash(); this.hitBanner(p); }
     this.lastHurt = ht;
     this.renderVitals(p);
+    if (this.pane && this.pane.update) this.pane.update(dt);
     if (this.hitT > 0) { this.hitT -= dt; if (this.hitT <= 0) this.hitEl.classList.remove('on'); }
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.msgEl.classList.remove('on'); }
     this.sigT += dt;
@@ -1600,6 +1624,8 @@ class Session {
       this.bleedEl.hidden = bl <= 0;
       if (bl > 0) { this.bleedN.textContent = '×' + bl; this.bleedL.textContent = p.body && Object.keys(p.body.heavy).length ? '大出血' : '出血'; }
     }
+    const u = p.heal ? Math.round(Math.min(1, p.heal.t / p.heal.total) * 50) : -1;   // a line under them while something is used
+    if (u !== this.usingV) { this.usingV = u; this.vitEl.classList.toggle('using', u >= 0); if (u >= 0) this.vitEl.firstElementChild.style.transform = SCALE_X[u]; }
     const b = p.body, wa = b ? Math.ceil(b.water) : -1, en = b ? Math.ceil(b.energy) : -1;
     if (wa !== this.waterV) { this.waterV = wa; this.waterEl.hidden = wa < 0; this.waterEl._b.textContent = String(wa); this.waterEl.classList.toggle('low', wa < NEED_LOW); }
     if (en !== this.energyV) { this.energyV = en; this.energyEl.hidden = en < 0; this.energyEl._b.textContent = String(en); this.energyEl.classList.toggle('low', en < NEED_LOW); }
@@ -1661,6 +1687,7 @@ class Session {
     if (a === 'sortloot') { this.sortLoot(); return; }
     if (a === 'best') { if (this.best) this.quickMove(this.best); return; }
     if (a === 'load') { this.closeCard(); this.showPane(loadPane(this)); App.sfx('ui.tab'); return; }
+    if (a === 'body') { this.showBody(); return; }
     if (a === 'bench') { const g = this.guns()[0]; if (g) this.openBench(g); else { App.sfx('ui_error'); this.msg('改造できる銃が手元にない', 'warn'); } return; }
     if (a === 'filters') { this.closeCard(); this.showPane(filterPane(this, look)); App.sfx('ui.tab'); return; }
     if (a === 'order') { this.closeCard(); this.showPane(orderPane(this, look)); App.sfx('ui.tab'); return; }
@@ -1668,7 +1695,7 @@ class Session {
     if (a === 'find') { this.showFind(true); App.sfx('ui.tab'); return; }
     if (a === 'findoff') { this.showFind(false); App.sfx('ui.tab'); return; }
     if (a === 'view') { look.list = !look.list; App.sfx('ui.tab'); this.syncStash(); this.stashScroll.scrollTop = 0; return; }
-    if (a === 'p-close') { this.closePane(); App.sfx('ui_click'); return; }
+    if (a === 'p-close') { this.leavePane(); App.sfx('ui_click'); return; }
     if (a.startsWith('p-')) { if (this.pane && this.pane.act) this.pane.act(a.slice(2), b); return; }
     if (a === 'stow') { this.stow(); return; }
     if (a === 'filter') {
@@ -2077,7 +2104,7 @@ function onKey(e) {
   const s = raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.isConnected ? hubS : null;
   if (!s) return;
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
-  if (s.pane) { s.closePane(); e.preventDefault(); e.stopPropagation(); return; }
+  if (s.pane) { s.leavePane(); e.preventDefault(); e.stopPropagation(); return; }
   if (s === raidS && !G.raid) { InvUI.close(); e.preventDefault(); e.stopPropagation(); }
   // in a raid, Esc reaches main.js as the 'pause' action, which closes the overlay
 }
@@ -2386,7 +2413,7 @@ export const InvUI = {
       s.closeCard(); s.closePane(); s.want.clear(); s.msgT = 0; if (s.msgEl) s.msgEl.classList.remove('on');
       s.openT = performance.now(); s.downBtn = null;
       s.hitArmed = true; s.hitT = 0; if (s.hitEl) s.hitEl.classList.remove('on');
-      s.hpV = -1; s.bleedV = -1; s.waterV = -2; s.energyV = -2;
+      s.hpV = -1; s.bleedV = -1; s.waterV = -2; s.energyV = -2; s.usingV = -2;
       if (raid.player) s.renderVitals(raid.player);
     }
     s.applyLayout();
@@ -2412,6 +2439,15 @@ export const InvUI = {
     if (was && raid && raid.state === 'play') { try { raid.onInventoryChanged(); } catch (e) { /* ignore */ } }
     if (s.hitEl) { s.hitT = 0; s.hitEl.classList.remove('on'); }
     if (raid && raid.state !== 'play') dropRaid(s);   // the raid is over: do not keep it alive from here
+  },
+
+  /** Open the inventory at the body panel: in a raid from the HUD (its × leads back into the raid), else in the mounted 倉庫 tab. */
+  showBody(raid = G.raid) {
+    if (raid && raid.state === 'play') {
+      const was = this.isOpen();
+      if (!was) this.openRaid(raid);
+      if (raidS && raidS.open && !raidS.onBody()) raidS.showBody(!was);
+    } else if (hubS && hubS.root) hubS.showBody();
   },
 
   /** Open the workbench of the hub for a gun (the 倉庫 tab has to be mounted). */

@@ -43,6 +43,7 @@ const PATHS = {
   coin: '<ellipse cx="12" cy="6.8" rx="7" ry="3"/><path d="M5 6.8v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.8v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
   check: '<path d="M5.5 12.5l4.3 4.3L18.5 8"/>',
   up: '<path d="M12 5l7 12H5z"/>', down: '<path d="M12 19 5 7h14z"/>',
+  body: '<circle cx="12" cy="5" r="2.6"/><path d="M8 21v-6.5L6 13V9.5h12V13l-2 1.5V21M12 15.5V21"/>',
   bone: '<path d="M8.2 15.8a2.2 2.2 0 1 1-3-2.6 2.2 2.2 0 0 1 2.9-2.9l5.3-5.3a2.2 2.2 0 1 1 3.9-1 2.2 2.2 0 1 1-1 3.9L11 13.2"/>',
 };
 /** A line drawing of 24×24 as a string (css: stroke = text colour). */

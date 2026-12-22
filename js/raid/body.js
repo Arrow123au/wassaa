@@ -183,6 +183,9 @@ export function mend(b, n) {
   return n - left;
 }
 
+/** Hit points that medicine can bring back: a destroyed part is a matter for surgery. */
+export const mendable = (b) => { let n = 0; for (const k of PARTS) if (!destroyed(b, k)) n += b.max[k] - b.hp[k]; return n; };
+
 const worstOf = (b, set) => { let best = null, v = 2; for (const k of PARTS) if (set(k)) { const r = b.hp[k] / b.max[k] - (BODY[k].vital ? 0.3 : 0); if (r < v) { v = r; best = k; } } return best; };
 
 /** Medicine and food take effect. `use` as in items (see docs/CATALOG.md). Returns what it did, for the log line. */
@@ -217,7 +220,7 @@ function addFx(b, f, wait) {
 export function needs(a) {
   const b = a.body, out = [];
   const add = (id, w, label) => out.push({ id, w, label });
-  const lack = a.maxHp - a.hp, vital = Math.min(b.hp.head / b.max.head, b.hp.chest / b.max.chest);
+  const lack = mendable(b), vital = Math.min(b.hp.head / b.max.head, b.hp.chest / b.max.chest);
   if (heavyBleeds(b)) add('heavy', 120, '大出血');
   if (vital < 0.45) add('heal', 110 * (1 - vital), '重傷');
   const light = bleeds(b) - heavyBleeds(b);
@@ -236,7 +239,7 @@ export function needs(a) {
 
 /** How much does a medicine (use) help with these needs? 0 = not at all. */
 export function useScore(a, use, need, cost = 0) {
-  const b = a.body, lack = a.maxHp - a.hp;
+  const b = a.body, lack = mendable(b);
   let s = 0;
   for (const n of need) {
     const helps = n.id === 'heavy' ? use.bl === 2

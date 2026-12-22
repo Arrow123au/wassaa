@@ -20,7 +20,7 @@ import { FX_NAMES } from '../raid/body.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
 const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
-const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
+export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
 const THROW = { frag: '破片手榴弾', smoke: '発煙弾', flash: '閃光弾', fire: '焼夷弾', decoy: 'おとり', gas: 'ガス弾', flare: '照明弾' };
 export { THROW as THROW_NAMES };
 const row = (k, v, more) => ({ k, v: String(v), ...more });
