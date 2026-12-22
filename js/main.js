@@ -344,7 +344,7 @@ function raidFrame(raid, dt) {
   safe(() => present(raid, simDt, paused), 'present');
   const invOpen = !!safe(() => InvUI.isOpen());
   if (invOpen !== hudHidden) { hudHidden = invOpen; const h = document.getElementById('hud'); if (h) h.style.visibility = invOpen ? 'hidden' : ''; }
-  if (invOpen) safe(() => InvUI.update(raid, dt), 'invui.update');
+  safe(() => InvUI.update(raid, dt), 'invui.update');
   safe(() => HUD.update(raid, dt), 'hud.update');
   safe(() => Coach.update(raid, dt), 'coach.update');
   safe(() => Render.draw(raid, simDt), 'render.draw');

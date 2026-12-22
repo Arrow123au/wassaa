@@ -98,20 +98,33 @@ function keep(k, u) {
 const out = new Set();
 let busy = false;
 function draw(q) {
-  if (!iconBlob || busy || urls.has(q.k)) { show(q.img, iconSrc(q.d, q.rot, q.px)); return; }
+  if (!iconBlob || busy || urls.has(q.k)) { put(q, iconSrc(q.d, q.rot, q.px)); return; }
   q.t = performance.now(); out.add(q);
   iconBlob(q.d, q.px, dpr(), !!q.rot, (u) => {
     out.delete(q);
     if (!u || urls.has(q.k)) { if (u) URL.revokeObjectURL(u); if (q.img._want !== q.k) return; u = iconSrc(q.d, q.rot, q.px); } else keep(q.k, u);
-    if (q.img._want !== q.k) return;
-    if (u.startsWith('blob:')) q.img.onerror = () => {       // object URLs are not allowed on this page: back to data URLs
-      q.img.onerror = null; iconBlob = null;
-      for (const [k, v] of urls) if (v.startsWith('blob:')) urls.delete(k);
-      show(q.img, iconSrc(q.d, q.rot, q.px));
-    };
-    show(q.img, u);
+    if (q.img._want === q.k) put(q, u);
   });
 }
+/** Show a finished picture. Where a page does not allow object URLs, this one and all others become data URLs. */
+function put(q, u) {
+  q.img.onerror = !u.startsWith('blob:') ? null : () => {
+    q.img.onerror = null; iconBlob = null;
+    for (const [k, v] of urls) if (v.startsWith('blob:')) urls.delete(k);
+    show(q.img, iconSrc(q.d, q.rot, q.px));
+  };
+  show(q.img, u);
+}
+/** Draw a picture nobody looks at yet, in the browser's idle time. Returns false when there is nothing left to do for it. */
+export function drawAhead(d, rot, px) {
+  const k = keyOf(d, rot, px);
+  if (!iconURL || queue.length || out.size || ahead.has(k) || urls.has(k)) return false;
+  if (!iconBlob) { iconSrc(d, rot, px); return true; }
+  ahead.add(k);
+  iconBlob(d, px, dpr(), !!rot, (u) => { ahead.delete(k); if (u && !urls.has(k)) keep(k, u); else if (u) URL.revokeObjectURL(u); });
+  return true;
+}
+const ahead = new Set();
 function drawSome() {
   raf = 0;
   const t = performance.now();
@@ -132,7 +145,7 @@ function show(img, src) {
 /** Show an item's picture in an <img>: at once if it was drawn before, else when its turn comes. */
 export function setIcon(img, d, rot, px) {
   const k = keyOf(d, rot, px), u = iconURL ? urls.get(k) : '';
-  if (u !== undefined) { show(img, u); return; }
+  if (u !== undefined) { put({ img, d, rot, px }, u); return; }
   img._want = k; img.hidden = true;
   queue.push({ img, k, d, rot, px });
   if (!raf) raf = requestAnimationFrame(drawSome);

@@ -20,13 +20,14 @@ import { mendWith, toolFits, useAtHome } from '../game/care.js';
 import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
 import { loadEffect } from '../raid/actor.js';
+import { applyUse } from '../raid/body.js';
 import { throwPick } from '../raid/throw.js';
 import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { gunsFor } from './itemfacts.js';
 import { tx } from './dialog.js';
 import {
-  GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
+  GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
 } from './invgrid.js';
 import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
 import { buildCard, isGear, useWord, wornLike } from './invcard.js';
@@ -59,6 +60,9 @@ const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上
 const POUCH_NO = 'メイン武器とアーマーはセーフポーチに入らない';   // inventory.js pouchRefuses
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
+const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
+/** Why `it` never goes into the grid g, whatever room there is ('' = only the room is missing). */
+const refusal = (g, it) => (!g || allowedIn(g, it) ? '' : g.k === 'pouch' && pouchRefuses(it) ? POUCH_NO : it.g && it.g.items.length ? FULL_BAG : it.g ? 'リグとバッグは、バックパックにだけ入る' : '');
 const gridOk = (g) => !!(g && typeof g === 'object' && (g.items || (g.items = [])) && Array.isArray(g.items));
 
 whenReady(() => { for (const s of [raidS, hubS]) if (s && s.root) s.repaint(); });
@@ -228,9 +232,14 @@ class Session {
     return it === inv.rig && !rig && d.tier ? '弾を受けるのは「' + def(inv.armor).name + '」の方。両方着けても足し算にはならない' : '';
   }
 
-  /** Would it do the player any good at home? Tried on a copy of the body. */
+  /** Would it do the player any good now? Tried on a copy of the body. */
   helps(it) {
-    if (this.mode !== 'hub' || !G.profile || !def(it).use) return false;
+    if (!G.profile || !def(it).use) return false;
+    if (this.mode === 'raid') {
+      const { body, stamina, bleed } = this.raid.player, was = JSON.stringify(body), a = { body: JSON.parse(was), stamina, bleed };
+      applyUse(a, def(it).use);
+      return JSON.stringify(a.body) !== was || a.stamina > stamina + 1;
+    }
     const p = { ...G.profile, body: G.profile.body ? JSON.parse(JSON.stringify(G.profile.body)) : null };
     try { return useAtHome(p, { ...it }, { items: [] }).ok; } catch (e) { return false; }
   }
@@ -561,7 +570,6 @@ class Session {
       } else if (loc.kind === 'slot') {
         res = this.storeIn(it, loc, this.carriedGrids(false));
         if (!res && this.lootGrid) res = this.storeIn(it, loc, [this.lootGrid]);
-        if (!res && it.g && it.g.items.length) fail = '中身の入ったバッグはしまえない';
       } else if (this.lootGrid) {
         res = this.storeIn(it, loc, [this.lootGrid]);
       } else {
@@ -587,7 +595,7 @@ class Session {
       return true;
     }
     App.sfx('ui_error');
-    this.msg(fail, 'warn');
+    this.msg(it.g && it.g.items.length && (this.mode === 'raid' || owner === 'stash') ? FULL_BAG : fail, 'warn', 3.2);
     return false;
   }
 
@@ -610,7 +618,7 @@ class Session {
     }
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
     let moved = 0, left = 0;
-    for (const it of list) {
+    for (const it of sortItems(list, 'cell')) {   // the dearest per cell first: when the bags are full, the least is left behind
       const loc = this.locate(it);
       if (!loc || this.ownerOf(loc) !== 'loot') continue;
       const r = this.takeToPlayer(it, loc);
@@ -671,7 +679,7 @@ class Session {
     this.closeCard();
     App.sfx(r.ok ? 'pickup' : 'ui_error');
     if (r.msg) this.msg(r.msg, r.ok && !r.left ? 'good' : 'warn');
-    for (const v of this.views) if (v.grid) this.touched.add(v.grid);
+    for (const g of [...this.carriedGrids(true), this.stash]) this.touched.add(g);   // not the views: a filtered or listed stash shows a picture
     this.changed();
   }
 
@@ -703,6 +711,7 @@ class Session {
       if (p.reload && p.activeWeapon && p.activeWeapon() === it) p.reload = null;
     }
     if (took > 0) {
+      this.reworked(it);
       App.sfx('pickup', { kind: 'ammo' });
       this.msg(left > 0 ? took + '発抜いた。残りは入りきらない' : took + '発抜いた', left > 0 ? 'warn' : 'good');
       this.changed();
@@ -752,6 +761,7 @@ class Session {
     let loc = this.locate(it);
     if (!loc) return;
     if (p.heal) { this.msg('ほかの物を使っているところ', 'warn'); return; }
+    if (p.body && !this.helps(it)) { App.sfx('ui_error'); this.msg('いまは必要ない', 'info'); return; }
     if (this.ownerOf(loc) === 'loot') {
       if (this.storeIn(it, loc, this.carriedGrids(true)) !== 'all') { this.msg('手持ちに空きがない', 'warn'); return; }
       this.changed();
@@ -907,7 +917,7 @@ class Session {
       if (!res && this.mode === 'raid' && this.lootGrid) res = this.storeIn(it, loc, [this.lootGrid]);
       if (res) { this.moveSound(it); this.closeCard(); this.changed(); return; }
       App.sfx('ui_error');
-      this.msg(it.g && it.g.items.length && this.mode === 'raid' ? '中身の入ったバッグはしまえない' : 'しまう場所がない', 'warn');
+      this.msg(it.g && it.g.items.length && this.mode === 'raid' ? FULL_BAG : 'しまう場所がない', 'warn', 3.2);
       return;
     }
     const slot = this.equipSlotFor(it);
@@ -1159,6 +1169,7 @@ class Session {
       this.layoutRaf = 0;
       if (!this.root || (this.mode === 'raid' && !this.open)) return;
       if (this.applyLayout()) this.renderAll(true);
+      if (drag && drag.s === this) { this.rectsDirty = true; moveDrag(); }
       this.refitCard();
       if (this.pane && this.pane.layout) this.pane.layout();
     });
@@ -1227,6 +1238,7 @@ class Session {
       this.carried.pouch.lab.textContent = small ? 'ポーチ' : SLOT_NAMES.pouch;
     }
     this.scrollers = this.computeScrollers();
+    if (changed && drag && drag.s === this) { this.rectsDirty = true; paintGhost(); drag.bagCache.clear(); }   // turned in the middle of a drag: the ghost keeps the size of its cells
     return changed;
   }
 
@@ -1855,7 +1867,7 @@ class Session {
       case 'equip': this.equipAction(it); break;
       case 'bags': {
         const loc = this.locate(it), r = loc && this.storeIn(it, loc, this.carriedGrids(true));
-        if (r) { this.moveSound(it); if (r === 'part') this.msg('一部だけ移した', 'warn'); this.closeCard(); this.changed(); } else { App.sfx('ui_error'); this.msg(it.g && it.g.items.length ? '中身の入ったバッグはしまえない' : '手持ちに空きがない', 'warn'); }
+        if (r) { this.moveSound(it); if (r === 'part') this.msg('一部だけ移した', 'warn'); this.closeCard(); this.changed(); } else { App.sfx('ui_error'); this.msg(it.g && it.g.items.length ? FULL_BAG : '手持ちに空きがない', 'warn'); }
         break;
       }
       case 'mod': this.openBench(it); break;
@@ -1927,8 +1939,8 @@ class Session {
       if (!partFits(to, d)) return { act: 'fit', ok: false, msg: 'この銃には付かない' };
       return raid && !FIELD_SLOTS.includes(d.slot) ? { act: 'fit', ok: false, msg: 'この部品は拠点でしか替えられない' } : { act: 'fit', ok: true };
     }
-    if (raid) return null;
-    if (d.type === 'ammo' && t.type === 'weapon') return d.caliber !== t.caliber ? { act: 'load', ok: false, msg: 'この銃とは口径が違う' } : { act: 'load', ok: true };
+    if (d.type === 'ammo' && t.type === 'weapon') return d.caliber !== t.caliber ? { act: 'load', ok: false, msg: 'この銃とは口径が違う' } : raid ? { act: 'load', ok: false, msg: 'レイド中は、装填ボタンで込める' } : { act: 'load', ok: true };
+    if (raid) return d.fix && wear(to)[2] ? { act: 'mend', ok: false, msg: '手入れは拠点でする' } : null;
     if (d.fix && wear(to)[2]) return toolFits(it, to) ? { act: 'mend', ok: true } : { act: 'mend', ok: false, msg: wear(to)[1] - wear(to)[0] < 1 ? 'これ以上は直らない' : 'この道具では直せない' };
     return null;
   }
@@ -2124,9 +2136,8 @@ function onKey(e) {
     return;
   }
   const s = raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.isConnected ? hubS : null;
-  if (!s) return;
+  if (!s || document.getElementById('modal')?.classList.contains('on')) return;   // a dialog lies on top: it takes the keys
   if (k !== 'Escape' && k !== 'Esc') {
-    if (document.getElementById('modal')?.classList.contains('on')) return;
     const box = s.cardEl || s.paneBox;
     if (k === 'Tab' && (!box || s === raidS)) return;   // in a raid Tab opens and closes the bags
     const stay = () => { e.preventDefault(); e.stopPropagation(); };
@@ -2147,21 +2158,18 @@ function onKey(e) {
 }
 
 // ------------------------------------------------------------------ the back button of the phone
-// Where the browser offers a CloseWatcher (Chrome on Android), back closes the card, then the pane, then the bags, instead of the game.
+// Where the browser offers a CloseWatcher (Chrome on Android), back does what Escape does: it closes the dialog, the card, the
+// pane, then the bags or the map; in a raid it leads to the pause menu. Without it a swipe from the edge would leave the game.
 let watcher = null;
-function backStep() {
-  const s = raidS && raidS.open ? raidS : hubS && hubS.root ? hubS : null;
-  if (!s) return;
-  if (s.cardEl) s.closeCard(); else if (s.pane) s.leavePane(); else if (s === raidS) InvUI.close();
-}
+const backKey = (type) => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
 function watchBack() {
   if (typeof CloseWatcher === 'undefined') return;
-  const on = !!((raidS && raidS.open) || (hubS && hubS.root && (hubS.cardEl || hubS.pane)));
+  const on = !!((raidS && raidS.open) || (G.raid && G.raid.state === 'play') || (hubS && hubS.root && (hubS.cardEl || hubS.pane)));
   if (on === !!watcher) return;
   if (!on) { const w = watcher; watcher = null; w.destroy(); return; }
   try {
     const w = watcher = new CloseWatcher();
-    w.onclose = () => { if (watcher !== w) return; watcher = null; backStep(); watchBack(); };
+    w.onclose = () => { if (watcher !== w) return; watcher = null; backKey('keydown'); backKey('keyup'); watchBack(); };
   } catch (e) { watcher = null; }
 }
 
@@ -2345,6 +2353,7 @@ function dragLoop() {
   const d = drag;
   if (!d) return;
   const s = d.s;
+  if (!s.root || !s.root.clientWidth) { endDrag(false); ghost.classList.remove('on'); return; }   // another tab lies on top now
   if (s.rectsDirty) s.measureTargets();
   const px = d.x, py = d.y;
   const hy = d.top + d.H / 2;   // the point that picks the drop target
@@ -2396,8 +2405,8 @@ function endDrag(commit) {
     if (!ok) {
       App.sfx('ui_error');
       if (d.target.msg) s.msg(d.target.msg, d.target.kind === 'store' ? 'info' : 'warn');
-      else if (d.target.kind === 'slot') s.msg(s.slotShut(d.target.slot) || (slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : 'そこには装備できない'), 'warn');
-      else if (d.target.kind === 'cell') s.msg(d.target.mixed ? ISSUED_NO : d.target.grid && d.target.grid.k === 'pouch' && pouchRefuses(d.it) ? POUCH_NO : 'そこには置けない', 'warn');
+      else if (d.target.kind === 'slot') s.msg(s.slotShut(d.target.slot) || (slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : d.target.slot === 'primary' && def(d.it).type === 'weapon' ? 'この銃はサブ武器にだけ装備できる' : 'そこには装備できない'), 'warn');
+      else if (d.target.kind === 'cell') s.msg(d.target.mixed ? ISSUED_NO : refusal(d.target.grid, d.it) || 'そこには置けない', 'warn', 3.2);
     }
   } else if (commit) {
     App.sfx('ui_error');
@@ -2424,6 +2433,23 @@ function snapBack(d) {
     const a = ghost.animate([{ transform: from, opacity: 0.9 }, { transform: to, opacity: 0.35 }], { duration: 150, easing: 'ease-out' });
     a.onfinish = () => { if (!drag) ghost.classList.remove('on'); };
   } catch (e) { ghost.classList.remove('on'); }
+}
+
+let aheadT = 0;
+/**
+ * The bags are closed: pictures of what lies in them, of what is before the player and of the dead near by are drawn ahead,
+ * one at a time. So the first look into the bags or at a corpse does not start with empty cells.
+ */
+function lookAhead(raid, dt) {
+  const s = raidS, p = raid.player, inv = p && p.inv;
+  if ((aheadT -= dt) > 0 || !inv || !ready()) return;
+  aheadT = 0.12;
+  if (!s.layout) s.applyLayout();   // for the size of a cell
+  const px = s.iconCell, at = raid.interactTarget, all = (g) => !!g && g.items.some((e) => drawAhead(def(e.it), e.it.r ? 1 : 0, px));
+  if (all(at && at.obj && (at.obj.loot || at.obj.grid))) return;
+  for (const a of raid.actors) if (a.dead && a.loot && Math.abs(a.x - p.x) < 420 && Math.abs(a.y - p.y) < 420 && all(a.loot)) return;
+  for (const k of SLOTS) if (drawAhead(def(inv[k] || SLOT_SIL[k]), 0, px)) return;
+  if (!s.carriedGrids.call({ inv }, true).some(all)) aheadT = 0.5;
 }
 
 /** Forget the raid a closed overlay was showing (grids, slots and drag targets hold its objects). */
@@ -2531,8 +2557,11 @@ export const InvUI = {
 
   isOpen() { return !!(raidS && raidS.open); },
 
-  /** Per frame while open: loot pane binding, search progress, damage flash, outside changes. */
-  update(raid, dt) { if (raidS && raidS.open && raid) raidS.update(raid, dt || 0); },
+  /** Per frame. Open: loot pane binding, search progress, damage flash, outside changes. Closed: pictures are drawn ahead. */
+  update(raid, dt) {
+    if (!raidS || !raidS.root || !raid) return;
+    if (raidS.open) raidS.update(raid, dt || 0); else if (raid.state === 'play') { lookAhead(raid, dt || 0); if (!watcher) watchBack(); }
+  },
 
   /** Re-render whatever is visible from the current data. */
   refresh() {

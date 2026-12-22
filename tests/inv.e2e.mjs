@@ -46,6 +46,7 @@ async function run(browser, W, H) {
   const D = '[' + W + 'x' + H + '] ', ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'ja-JP' }), page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(() => { const C = window.CloseWatcher; window.__back = []; if (C) window.CloseWatcher = class extends C { constructor(o) { super(o); window.__back.push(this); } destroy() { window.__back = window.__back.filter((w) => w !== this); super.destroy(); } }; });
   await page.goto('http://127.0.0.1:' + port + '/?dev=1&scene=hub&seed=7');
   await page.waitForFunction(() => window.__fog && window.__fog.G.profile);
   const look = (f, a) => page.evaluate(f, a), wait = (ms = 120) => page.waitForTimeout(ms);
@@ -126,7 +127,13 @@ async function run(browser, W, H) {
   await same('things dropped on the gun');
   await onto(await look(() => window.__inv.tool.id));
   check(D + 'a tool dropped on the gun mends it', await look(() => window.__inv.gun.d > 40), await look(() => window.__inv.gun.d));
-  await look(() => { const T = window.__inv; T.L.__invTest.look.query = ''; T.L.InvUI.refresh(); });
+  await look(() => { const T = window.__inv, s = T.L.__invTest.look; s.query = ''; s.list = true; const e = T.p.stash.items.find(({ it }) => { const d = T.U.def(it); return d.type === 'valuable' && d.w * d.h === 1; }); T.loot = e.it; T.I.removeItem(T.p.stash, e.it); T.I.autoPlace(T.p.loadout.pockets, e.it); T.L.InvUI.refresh(); });
+  await tap('.inv-hub .is-primary .ii'); await wait(350); await tap('[data-a="c-unload"]'); await wait(200);
+  check(D + 'an emptied gun shows 0 in its slot at once', await look(() => /^0\//.test(document.querySelector('.inv-hub .is-primary .ii-b').textContent) && !window.__inv.gun.ld.n), await look(() => document.querySelector('.inv-hub .is-primary .ii-b').textContent));
+  await look(() => document.querySelector('.icard')?.remove()); await tap('[data-a="stow"]'); await wait(200);
+  check(D + 'loot put away while the stash is a list is there at once', await look(() => { const T = window.__inv, line = document.querySelector('.inv-hub').textContent; return !T.p.loadout.pockets.items.some((e) => e.it === T.loot) && line.includes('使用 ' + T.I.usedCells(T.p.stash) + ' /'); }));
+  await same('the gun emptied, the loot put away');
+  await look(() => { const T = window.__inv; T.L.__invTest.look.list = false; T.L.InvUI.refresh(); });
   // ---- card and sale of many things
   await look(() => { document.querySelector('.inv-hub .is-primary').scrollIntoView({ block: 'nearest' }); });
   await tap('.inv-hub .is-primary .ii'); await wait(350); await shot('card');
@@ -174,6 +181,16 @@ async function run(browser, W, H) {
   await tap('[data-a="best"]'); const one = await look(() => window.__inv.grid.items.length);
   await tap('[data-a="takeall"]'); await wait(200);
   check(D + 'one tap takes the best thing, one the rest', one === 4 && await look(() => window.__inv.grid.items.length) === 0, one);
+  await look(() => {   // room for one thing only
+    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(6, 6, 'loot'), nuts = Object.values(T.ITEMS).filter((d) => d.type === 'junk' && d.w * d.h === 1 && !d.missing && !d.stack);
+    T.kept = [pl.inv.pockets.items, pl.inv.backpack.g.items]; pl.inv.pockets.items = []; pl.inv.backpack.g.items = [];
+    for (let i = 0; T.I.autoPlace(pl.inv.backpack.g, T.U.newItem(nuts[i % nuts.length].id)) || T.I.autoPlace(pl.inv.pockets, T.U.newItem(nuts[i % nuts.length].id)); i++);
+    pl.inv.pockets.items.pop(); for (const id of [nuts[0].id, nuts[1].id, 'v_ring']) T.I.autoPlace(g, T.U.newItem(id));
+    R.onInventoryChanged(); T.grid = g; R.openLoot({ type: 'corpse', obj: { grid: g, x: pl.x, y: pl.y }, grid: g, name: '遺体' });
+  });
+  await wait(300); await tap('[data-a="takeall"]'); await wait(150);
+  check(D + 'with room for one, 全回収 takes the dearest', await look(() => { const T = window.__inv; return T.grid.items.length === 2 && !T.grid.items.some((e) => e.it.id === 'v_ring'); }), await look(() => window.__inv.grid.items.map((e) => e.it.id)));
+  await look(() => { const T = window.__inv, R = window.__fog.G.raid; [R.player.inv.pockets.items, R.player.inv.backpack.g.items] = T.kept; R.onInventoryChanged(); }); await wait(250);
   // in a raid only what is changed by hand
   await look(() => document.querySelector('.inv-raid .is-primary').scrollIntoView({ block: 'nearest' }));
   await tap('.inv-raid .is-primary .ii'); await wait(350); await tap('[data-a="c-mod"]'); await wait(200); await tap('.inv-raid .ms[data-k="brl"]');
@@ -194,8 +211,18 @@ async function run(browser, W, H) {
   await tap('[data-a="p-stop"]'); await wait(60); const stopped = await look(() => !window.__fog.G.raid.player.heal && window.__fog.G.raid.player.body.heavy.legL === 1);
   await tap('.bh'); await page.waitForFunction(() => !window.__fog.G.raid.player.heal, null, { timeout: 9000 }); await wait(300);
   check(D + 'using it takes its time, can be stopped, and stops the bleeding when it is done', going.heal && going.foot && stopped && await look(() => !window.__fog.G.raid.player.body.heavy.legL && !document.querySelector('.bd-p.heavy')), { going, stopped });
+  await look(() => { const T = window.__inv, R = window.__fog.G.raid, pl = R.player, b = pl.body; Object.assign(b.hp, b.max); b.light = {}; b.heavy = {}; b.frac = {}; b.water = b.energy = 100; pl.stamina = 100; T.I.autoPlace(pl.inv.backpack.g, T.U.newItem('medkit')); R.onInventoryChanged(); }); await wait(400);
+  await look(() => { const p = window.__fog.G.raid.player.body; Object.assign(p.hp, p.max); p.water = p.energy = 100; }); await tap('.bh'); await wait(100); await shot('well');
+  check(D + 'a healthy runner uses nothing up, and is told why', await look(() => !window.__fog.G.raid.player.heal && /必要ない/.test(document.querySelector('.inv-msg').textContent) && (() => { const m = document.querySelector('.inv-msg').getBoundingClientRect(), e = document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2); return !!e && !!document.querySelector('.inv-msg.on') && m.top >= 0 && m.bottom <= innerHeight; })()), await look(() => [!!window.__fog.G.raid.player.heal, document.querySelector('.inv-msg').textContent, document.querySelectorAll('.bh').length]));
   await tap('.ip-body [data-a="p-close"]'); await wait(100);
   check(D + 'opened from the HUD, the × leads back into the raid', await look(() => !window.__inv.L.InvUI.isOpen()));
+  // ---- the back gesture of a phone does what Escape does, and never leaves a raid (a CloseWatcher takes it)
+  if (await look(() => typeof CloseWatcher !== 'undefined')) {
+    const back = async () => { await look(() => { const w = window.__back.pop(); if (w) w.requestClose(); }); await wait(250); return look(() => [!!document.querySelector('.icard'), window.__inv.L.InvUI.isOpen(), !!document.querySelector('#modal.on'), document.querySelector('.tc-layer').classList.contains('is-touch')].map(Number).join('')); };
+    await look(() => window.__inv.L.InvUI.openRaid(window.__fog.G.raid)); await wait(200); await tap('.inv-raid .is-primary .ii'); await wait(350);
+    const steps = [await look(() => Number(!!document.querySelector('.icard')))]; for (let i = 0; i < 4; i++) steps.push(await back());
+    check(D + 'the back gesture closes the card, the bags, opens the pause menu and closes it; the touch controls stay', steps.join() === '1,0101,0001,0011,0001', steps);
+  }
   check(D + 'no errors', !errors.length, errors.slice(0, 3));
   await ctx.close();
 }

@@ -93,7 +93,7 @@ const KEEPS = [
   ['rare', '希少な物', (it) => rarOf(def(it)) >= 3],
   ['gear', '銃と装備', (it) => isGear(def(it))],
   ['fits', '手持ちの銃に合う弾と部品', null],
-  ['care', '医薬品・食料・道具', (it) => ['med', 'food', 'tool', 'throw'].includes(def(it).type)],
+  ['care', '医薬品・食料・道具・鍵', (it) => ['med', 'food', 'tool', 'throw', 'key'].includes(def(it).type)],
 ];
 /** items: what the stash shows now; name: what that is. What jobs, collections and upgrades ask for never appears (bulkSale). */
 export function salePane(s, items, name) {
