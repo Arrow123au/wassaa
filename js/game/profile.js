@@ -12,7 +12,7 @@ import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
-import { CAT_NAMES } from '../data/items.js';
+import { CAT_NAMES, ITEMS } from '../data/items.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
@@ -712,12 +712,22 @@ function stockOf(grid, id) {
   return out;
 }
 
+const kinds = new Map();
+/** Every kind of round of a caliber: the standard one, AP, then the others from cheap to dear. */
+function kindsOf(cal) {
+  if (!kinds.has(cal)) {
+    const first = [ammoFor(cal), ammoFor(cal, 'ap')].filter(Boolean);
+    kinds.set(cal, [...first, ...Object.values(ITEMS).filter((d) => d.type === 'ammo' && d.caliber === cal && !first.includes(d.id)).sort((a, b) => a.value - b.value).map((d) => d.id)]);
+  }
+  return kinds.get(cal);
+}
+
 const RESUPPLY_NO = { space: '手持ちに空きがない', credits: 'クレジットが足りない' };
 
 /**
  * 「補充」 on the deploy tab: one tap fills the equipped guns' magazines, two spare magazines per caliber, a bleed stopper (one
  * that is good for heavy bleeding, else bandages) and a healing kit. What the player owns goes first, then Minato's standard packs. What keeps it free of regrets:
- * - Premium rounds (AP, slugs) are used when the player owns them and never bought. A magazine started with them that
+ * - Premium rounds (AP, slugs, soft points …) are used when the player owns them and never bought. A magazine started with them that
  *   nothing owned can finish stays as it is and is not "needed".
  * - The instances themselves move, so free-issue goods stay free issue. A pack is bought only when every round of it has
  *   a place: the magazine, the bags or the stash.
@@ -784,8 +794,8 @@ export function quickResupply(p, dryRun = false) {
     if (!loaded) {
       // empty: the type it held or the other one, whichever fills it; else standard rounds, which a pack can finish, now
       // or after the next sale. Premium rounds that do not fill it only when there is nothing else.
-      const own = (t) => countItem([...carried, s.stash], t), o = offer(std), ap = ammoFor(d.caliber, 'ap');
-      id = (id === ap ? [ap, std] : [std, ap]).find((t) => own(t) >= mag) || (own(std) || !own(ap) || (o && s.credits >= o.price) ? std : ap);
+      const own = (t) => countItem([...carried, s.stash], t), o = offer(std), all = kindsOf(d.caliber), have = all.filter(own);
+      id = [...new Set([all.includes(id) ? id : std, ...all])].find((t) => own(t) >= mag) || (own(std) || !have.length || (o && s.credits >= o.price) ? std : have[0]);
     }
     if (left <= 0 || def(id).caliber !== d.caliber) return;
     for (const from of [bags, [s.stash], [lo.pouch]]) {
@@ -807,9 +817,7 @@ export function quickResupply(p, dryRun = false) {
   const fillSpares = (cal, buying) => {
     let left = sparesMissing(cal);
     if (!buying) {
-      for (const id of new Set([...guns.map((w) => w.ld && w.ld.a), ammoFor(cal), ammoFor(cal, 'ap')])) {
-        if (left > 0 && def(id).caliber === cal) left -= pull(id, left);
-      }
+      for (const id of new Set([...guns.map((w) => w.ld && w.ld.a), ...kindsOf(cal)])) if (left > 0 && def(id).caliber === cal) left -= pull(id, left);
       return;
     }
     for (; left > 0; left = sparesMissing(cal)) {
@@ -818,9 +826,14 @@ export function quickResupply(p, dryRun = false) {
     }
   };
 
-  const fillMed = (does, stock, basic, n, buying) => {
-    if (allItems(carried).some((it) => def(it).use && does(def(it).use))) return;
-    if (!buying) { stock.some(([id, k]) => pull(id, k)); return; }
+  const fillMed = (does, basic, n, buying) => {
+    const helps = (it) => def(it).type === 'med' && !!def(it).use && does(def(it).use);
+    if (allItems(carried).some(helps)) return;
+    if (!buying) {
+      // the cheapest kind he owns: what is dear is for him to take along
+      [...new Set(allItems([s.stash]).filter(helps).map((it) => it.id))].sort((a, b) => def(a).value - def(b).value).some((id) => pull(id, def(id).uses > 1 ? 1 : n));
+      return;
+    }
     for (let i = 0; i < n; i++) {
       const why = buyPack(basic, 1);
       if (why) { miss(why); break; }
@@ -834,9 +847,9 @@ export function quickResupply(p, dryRun = false) {
     for (const buying of [false, true]) {
       for (const w of guns) fillMagazine(w, buying);
       for (const cal of cals) fillSpares(cal, buying);
-      fillMed((u) => u.bl === 2, [['hemostat', 1], ['surgkit', 1]], 'hemostat', 1, buying);      // heavy bleeding
-      fillMed((u) => u.stopBleed, [['bandage', 2]], 'bandage', 2, buying);                         // when that was not to be had
-      fillMed((u) => u.heal >= 30, [['medkit', 1], ['surgkit', 1]], 'medkit', 1, buying);
+      fillMed((u) => u.bl === 2, 'hemostat', 1, buying);      // heavy bleeding
+      fillMed((u) => u.stopBleed, 'bandage', 2, buying);      // when that was not to be had
+      fillMed((u) => u.heal >= 30, 'medkit', 1, buying);
     }
   }
 

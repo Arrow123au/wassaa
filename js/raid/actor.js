@@ -273,7 +273,8 @@ export class Actor {
     this.fireCd = 60 / (d.rpm || 300);
     const pellets = ammo.pellets || 1;
     const moveFrac = clamp(this.speed / PLAYER.speed.walk, 0, 1.4);
-    let spread = (d.spread || 3) + (d.moveSpread || 4) * moveFrac + this.bloom;
+    // one ball out of a smooth barrel flies much straighter than a handful of shot spreads
+    let spread = (d.spread || 3) * (pellets === 1 && d.wclass === 'shotgun' ? 0.55 : 1) + (d.moveSpread || 4) * moveFrac + this.bloom;
     if (this.sneaking && !this.moving) spread *= 0.6;
     else if (this.sneaking) spread *= 0.75;
     spread *= this.accMul / (1 + (ammo.acc || 0) / 100);
