@@ -182,6 +182,9 @@ export function initPresent() {
   on('ui_buy', () => play('ui_buy'));
 }
 
+/** The picture runs on for a second after the end; a sound that is started then would go on in the hub. */
+const going = (raid) => raid.state === 'play' || raid.state === 'dying';
+
 let lastBeat = -1, lastMuffle = -1, lastTide = 0, breathT = 0, winded = false;
 
 /**
@@ -215,7 +218,7 @@ export function present(raid, dt, paused) {
     }
   }
   // heavy suppression briefly dulls the soundscape; the pause menu handles its own muffle
-  const dull = paused ? 0 : soundscape(raid, dt);
+  const dull = paused || !going(raid) ? 0 : soundscape(raid, dt);
   if (!paused) {
     const m = Math.max(dull && Math.round(dull * 20) / 20, Math.round(Math.min(0.6, Math.max(0, raid.suppress - 0.5)) * 10) / 10);
     if (m !== lastMuffle) { lastMuffle = m; try { Audio.setMuffle(m); } catch (e) { /* ignore */ } }
@@ -224,7 +227,7 @@ export function present(raid, dt, paused) {
     FX.trails(raid.bullets);
     FX.update(dt);
     const sd = raid.supplyDrop;
-    if (sd) Audio.loop('supply', sd.active ? 'flare' : null, sd);
+    if (sd && going(raid)) Audio.loop('supply', sd.active ? 'flare' : null, sd);
     // it dies down over its last seconds; nothing to paint while it is far off the screen
     if (sd?.active && d2(sd.x, sd.y) < 1200 * 1200) {
       const x = sd.x + SUPPLY.flare[0], y = sd.y + SUPPLY.flare[1];

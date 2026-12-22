@@ -129,7 +129,7 @@ test('items sound like what they are made of', () => {
 });
 
 test('events of a raid reach the right sounds', async () => {
-  const { G } = await import('../js/core/state.js'), { emit } = await import('../js/core/events.js'), { initPresent } = await import('../js/raid/present.js'), { soundscape } = await import('../js/raid/soundscape.js');
+  const { G } = await import('../js/core/state.js'), { emit } = await import('../js/core/events.js'), { initPresent, present } = await import('../js/raid/present.js'), { soundscape } = await import('../js/raid/soundscape.js');
   const log = [], stopped = [], keep = { play: Audio.play, stop: Audio.stop, loop: Audio.loop, raid: G.raid };
   Audio.play = (n, o = {}) => { log.push([n, o]); return true; };
   Audio.stop = (g) => stopped.push(g);
@@ -188,6 +188,12 @@ test('events of a raid reach the right sounds', async () => {
     G.raid.clouds.push({ id: 7, kind: 'fire', x: 1, y: 2 }, { id: 8, kind: 'smoke', x: 1, y: 2 });
     soundscape(G.raid, 0.1); G.raid.clouds.length = 0; soundscape(G.raid, 0.1);
     assert.deepEqual(stopped, ['7:fire_loop', '7:null'], 'a fire is heard until it is out');
+    // the raid is over, the picture runs on for a second: nothing may start again
+    G.raid.clouds.push({ id: 8, kind: 'gas', x: 0, y: 0 }); G.raid.state = 'play'; G.raid.supplyDrop = { active: true, x: 0, y: 0, t: 0 };
+    present(G.raid, 0.1); stopped.length = 0;
+    G.raid.state = 'extracted'; emit('raid_end', {});
+    assert.ok(stopped.includes('8:null') && stopped.includes('supply:null'), stopped.join(' ')); stopped.length = 0;
+    present(G.raid, 0.1); assert.deepEqual(stopped, [], 'quiet after the end');
     assert.deepEqual(['medkit', 'surgkit', 'med_softsplint', 'food_sardine', 'drink_water', 'adrenaline'].map((id) => healSoundOf(ITEMS[id].use, ITEMS[id])), ['kit', 'surgery', 'splint', 'eat', 'drink', 'inject']);
     emit('raid_end', { state: 'dead' }); assert.ok(stopped.includes('supply:null'));
   } finally { Object.assign(Audio, { play: keep.play, stop: keep.stop, loop: keep.loop }); G.raid = keep.raid; }
