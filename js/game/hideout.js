@@ -7,6 +7,7 @@ import { GRIDS } from '../config.js';
 import { fmt } from '../core/util.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
+import { dexNote } from './dex.js';
 import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
 export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };
@@ -285,6 +286,7 @@ export function collect(p, u) {
   if (!autoPlace(sim, clone(it))) return { ok: false, msg: '倉庫に空きがない', code: 'full' };
   p.stash.items = sim.items;
   h.tray.splice(i, 1);
+  dexNote(p, [p.stash]);
   return { ok: true, code: 'ok', msg: def(it).name + ' を倉庫へ' };
 }
 

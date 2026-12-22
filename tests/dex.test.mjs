@@ -11,7 +11,11 @@ import { TRADERS } from '../js/data/traders.js';
 import { dexAdd, dexCode, dexCount, dexNote, handIn, inDex, mendDex, perksOf, rollRumor, setPerk, setState, setsWanting } from '../js/game/dex.js';
 import { countItem, makeGrid } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
-import { applyRaidResult, beginRaid, giveItems, migrate, newProfile, sellPrice, taskDef } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, buy, claimFreeKit, giveItems, migrate, newProfile, sellPrice, shopOffers, taskDef } from '../js/game/profile.js';
+import { barter, barterOf } from '../js/game/shop.js';
+import { collectReturns } from '../js/game/care.js';
+import { collectAll, ensureHideout } from '../js/game/hideout.js';
+import { TRADER_IDS } from '../js/data/traders.js';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const someone = (level = 1) => { const p = newProfile(); p.stash.items = []; p.flags.tutorial = false; p.level = level; return p; };
@@ -32,6 +36,20 @@ test('the 図鑑: a short text in the save, every item once, nothing that does n
   q.dex = ''; gun.p = { [part.slot]: part.id }; bag.g.items.push({ it: newItem('v_watch'), x: 0, y: 0, r: 0 });
   dexNote(q, [{ items: [{ it: gun }, { it: bag }] }]);
   for (const id of ['ar_kestrel', 'a545_ap', part.id, 'bp_day', 'v_watch']) assert.ok(inDex(q, id), id);
+});
+
+test('whatever comes into the stash between two raids is in the 図鑑 at once, not only after the next start of the game', () => {
+  const whole = (p, what) => assert.equal(migrate(clone(p)).dex, p.dex, what);
+  const p = someone(); p.xp = 1e6; p.level = 20; p.credits = 1e8;
+  for (const t of TRADER_IDS) p.trust[t] = 1e7;
+  let guns = 0, swaps = 0;
+  for (const t of TRADER_IDS) for (const o of shopOffers(p, t)) if (!o.locked && ITEMS[o.id].type === 'weapon' && guns < 4 && buy(p, o, 1, t).ok) { guns++; whole(p, 'bought ' + o.id); p.stash.items = []; }
+  for (const t of TRADER_IDS) for (const o of barterOf(p, t)) if (swaps < 12 && !o.locked) { p.stash.items = []; for (const [id, n] of o.row.give) giveItems(p.stash, id, n); dexNote(p, [p.stash]); if (barter(p, o.row.id).ok) { swaps++; whole(p, 'swapped for ' + o.row.get[0]); } }
+  assert.ok(guns > 0 && swaps > 5, guns + ' guns, ' + swaps + ' swaps');
+  p.stash.items = []; ensureHideout(p).tray = [newItem('g_compass')]; assert.ok(collectAll(p).ok); whole(p, 'made in the hideout');
+  p.returns = [{ round: 0, items: [newItem('vest_soft', { d: 3 })] }]; assert.ok(collectReturns(p).ok); whole(p, 'came back');
+  const q = someone(); q.credits = 0; q.dex = ''; q.stash.items = []; q.loadout.pockets.items = []; for (const k of ['primary', 'secondary', 'backpack']) q.loadout[k] = null;
+  assert.ok(claimFreeKit(q).ok); whole(q, 'issued');
 });
 
 test('what comes home from a raid is new in the 図鑑, what is lost is not', () => {

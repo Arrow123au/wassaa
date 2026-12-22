@@ -300,7 +300,7 @@ export function buy(p, offer, packs = 1) {
   p.stash.items = sim.items;
   p.credits -= price;
   noteSold(p, { ...offer, trader: seller }, packs);
-  dexAdd(p, [offer.id]);
+  dexNote(p, [p.stash]);   // a gun brings its parts and rounds
   return { ok: true, trust: addTrust(p, seller, price), trader: seller, msg: d.name + ' を購入した' };
 }
 
@@ -377,6 +377,7 @@ export function claimFreeKit(p) {
     if (left > 0) giveItems(p.stash, id, left);
   }
   p.flags.freeKitAt = (p.stats && p.stats.raids) || 0;
+  noteOwned(p);
   return { ok: true, msg: '支給品を受け取った（ハウンド P9・9mm弾・包帯）' };
 }
 

@@ -12,6 +12,7 @@ import { pickTag } from '../data/pools.js';
 import { makeRng } from '../core/util.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
+import { dexNote } from './dex.js';
 
 const LEFT = { ammo: 4, med: 3, food: 4, throw: 3, part: 1, weapon: 1, armor: 1, helmet: 1, aux: 1, rig: 1, backpack: 1, tool: 2, key: 1 };
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
@@ -150,6 +151,7 @@ export function barter(p, rowId) {
     left -= take;
   }
   p.stash.items = sim.items;
+  dexNote(p, [p.stash]);
   const s = shopState(p).sold;
   s['x/' + b.id] = (s['x/' + b.id] || 0) + 1;
   const trust = addTrust(p, b.by, worth);

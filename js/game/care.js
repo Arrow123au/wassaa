@@ -7,7 +7,7 @@ import { def, itemValue, newItem, wear, WEAR_MAX } from './itemutil.js';
 import { allItems, autoPlace, removeItem } from './inventory.js';
 import { raidPerks, moduleLevel } from './hideout.js';
 import { shopRound, addTrust } from './shop.js';
-import { setPerk } from './dex.js';
+import { dexNote, setPerk } from './dex.js';
 import { FIELD_SLOTS } from './gun.js';
 import { applyUse, BODY, BODY_HP, embody, PARTS, saveBody } from '../raid/body.js';
 
@@ -215,6 +215,7 @@ export function collectReturns(p) {
     r.items = r.items.filter((it) => { if (autoPlace(p.stash, it)) { n++; return false; } left++; return true; });
   }
   p.returns = (p.returns || []).filter((r) => r.items.length);
+  dexNote(p, [p.stash]);
   return { ok: n > 0, n, left, msg: n ? '保険で戻った' + n + '点を倉庫へ入れた' + (left ? '（' + left + '点は空き待ち）' : '') : left ? '倉庫に空きがない' : '' };
 }
 
