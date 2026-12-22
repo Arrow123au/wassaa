@@ -1,16 +1,24 @@
-// 出撃 (hub): the map, the loadout and the way out into the fog.
+// 出撃 (hub): the map, the state of the body, the loadout, news from the traders and the way out into the fog.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
-import { RAID } from '../config.js';
-import { def, itemValue, itemWeight } from '../game/itemutil.js';
+import { PLAYER, RAID } from '../config.js';
+import { def, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply } from '../game/profile.js';
-import { CALIBER_NAMES } from '../data/items.js';
+import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
+import { bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
+import { shopRound } from '../game/shop.js';
+import { inDex } from '../game/dex.js';
+import { ALL_TASKS } from '../data/tasks.js';
+import { LOCK_BY_ID } from '../data/locks.js';
+import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
 import { signalBanner } from './signals.js';
 import { ph, tx } from './dialog.js';
-import { svg, itemImg, miniGrid, setHTML, safe, isTouch } from './kitui.js';
+import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
+import { bodyFigure, partsOfReport } from './bodyview.js';
+import { itemCard } from './itemui.js';
+import { trustNews } from './shopui.js';
 import { minimapURL, exKindLabel } from './mapui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
@@ -31,20 +39,15 @@ function loadoutTotals(lo) {
 }
 
 function slotRow(lo, k) {
-  const it = lo[k];
-  const label = esc(SLOT_NAMES[k] || k);
-  if (!it) {
-    return '<div class="lo-row is-empty"><div class="lo-ic ghost">' + itemImg(def(SLOT_GHOST[k])) + '</div>' +
-      '<div class="lo-tx"><span class="lo-slot">' + label + '</span><span class="lo-name">なし</span></div></div>';
-  }
-  const d = def(it);
+  const it = lo[k], d = def(it), label = esc(SLOT_NAMES[k] || k);
+  const [now, , max] = wear(it), worn = max && now / max < 0.5 ? ' <em class="lo-worn">傷み</em>' : '';
   let meta = '';
   if (d.type === 'weapon') {
     const ld = it.ld || { n: 0 };
-    meta = '<span class="num">' + (ld.n || 0) + '/' + (d.mag || 0) + '</span> · ' + esc(CALIBER_NAMES[d.caliber] || d.caliber || '') +
-      ' 予備 <span class="num">' + fmt(reserveAmmo(lo, d.caliber)) + '</span>';
+    meta = '<span class="num">' + (ld.n || 0) + '/' + magOf(it) + '</span> · ' + esc(CALIBER_NAMES[d.caliber] || d.caliber || '') +
+      ' 予備 <span class="num">' + fmt(reserveAmmo(lo, d.caliber)) + '</span>' + worn;
   } else if (d.type === 'armor' || d.type === 'helmet') {
-    meta = 'クラス' + (d.tier || 1) + ' · 耐久 <span class="num">' + Math.ceil(it.d ?? d.dur ?? 0) + '/' + (d.dur || 0) + '</span>';
+    meta = 'クラス' + (d.tier || 1) + ' · 耐久 <span class="num">' + Math.ceil(now) + '/' + max + '</span>' + worn;
   } else if (it.g) {
     meta = '<span class="num">' + it.g.w + '×' + it.g.h + '</span> · ' + (it.g.items.length ? it.g.items.length + '点入り' : '空');
   }
@@ -52,6 +55,70 @@ function slotRow(lo, k) {
     '<div class="lo-tx"><span class="lo-slot">' + label + '</span><span class="lo-name">' + esc(d.name) + '</span>' +
     (meta ? '<span class="lo-meta">' + meta + '</span>' : '') + '</div></div>';
 }
+/** The slots with nothing in them: one quiet row together. */
+function emptyRow(lo) {
+  const none = SLOTS.filter((k) => !lo[k]);
+  if (!none.length) return '';
+  return '<button type="button" class="lo-row is-empty" data-act="gostash"><span class="lo-gs">' + none.map((k) => '<span class="lo-ghost">' + (SLOT_GHOST[k] ? itemImg(def(SLOT_GHOST[k]), false, '', 40) : '') + '</span>').join('') + '</span>' +
+    '<span class="lo-tx"><span class="lo-slot">空き</span><span class="lo-name">' + ph(none.map((k) => SLOT_NAMES[k] || k).join('・')) + '</span></span></button>';
+}
+
+// ------------------------------------------------------------------ the body: only when something is wrong with it
+const hours = (min) => (min >= 90 ? '約' + Math.round(min / 60) + '時間' : '約' + min + '分');
+/** What the wounds mean outside, in a few words (js/raid/body.js condition()). */
+function woundText(r) {
+  const at = (ids, f) => r.parts.filter((q) => ids.includes(q.id) && f(q)), LEGS = ['legL', 'legR'], ARMS = ['armL', 'armR'], out = [];
+  const broken = (q) => q.frac || q.gone;
+  if (at(LEGS, broken).length) out.push('足を引きずる'); if (at(ARMS, broken).length) out.push('銃がぶれる');
+  if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で終わりかねない');
+  if (r.w < 40) out.push('喉が渇いている'); if (r.e < 40) out.push('腹が減っている');
+  return out.slice(0, 2).join('。|');
+}
+function bodyHTML(p) {
+  const r = safe(() => bodyReport(p));
+  if (!r || (r.worst === 'ok' && r.w >= 50 && r.e >= 50)) return '';
+  const o = safe(() => clinicOffer(p)), what = woundText(r);
+  const act = !o ? '' : p.credits >= o.cr ? '<button class="btn small" type="button" data-act="treat"><span>治す</span><span class="num">−' + fmt(o.cr) + '</span></button>'
+    : o.free ? '<button class="btn small" type="button" data-act="treatfree">無料で診てもらう</button>' : '';
+  return '<section class="panel dp-body ' + r.worst + '" aria-label="体の状態"><button type="button" class="dp-fig" data-act="clinic" aria-label="ナギの診療所へ">' + bodyFigure(partsOfReport(r)) + '</button>' +
+    '<div class="dp-body-tx"><p class="cl-w ' + r.worst + '"><b>' + (r.worst === 'ok' ? '空腹' : r.label) + '</b><span class="num">HP ' + r.hp + '/' + r.max + '</span></p>' +
+    '<p class="dp-body-s">' + (what ? ph(what) : '') + (what && r.minutes ? '。<wbr>' : '') + (r.minutes ? ph('休めば' + hours(r.minutes) + 'で治る') : '') + '</p>' +
+    '<div class="dp-body-a">' + act + '<button class="btn small ghost" type="button" data-act="clinic">診療所' + svg('chevron') + '</button></div></div></section>';
+}
+
+// ------------------------------------------------------------------ insurance: a switch with its price, from the second raid on
+function insHTML(p) {
+  if (!p.stats.raids || p.flags.tutorial) return '';
+  const cr = insuranceCost(p), on = !!p.flags.ins;
+  if (!cr && !on) return '';
+  const list = insurable(p), mean = list.length ? Math.round(list.reduce((n, e) => n + e.chance, 0) / list.length * 100) : 0;
+  const poor = on && cr > p.credits;
+  return '<button class="sv-sw dp-ins' + (on ? ' on' : '') + '" type="button" role="switch" aria-checked="' + on + '" data-act="ins"><span class="sw-tx"><b>保険 <span class="num">' + fmt(cr) + '</span><i>CR/回</i></b><small' + (poor ? ' class="bad"' : '') + '>' +
+    ph(poor ? '払えないので|保険なしで出る' : !list.length ? '保険をかけられる|装備がない' : '倒れても装備が|戻る見込み ' + mean + '%') + '</small></span><i class="sw" aria-hidden="true"></i></button>';
+}
+
+// ------------------------------------------------------------------ news from the traders: what came back, the rumour, what is wanted
+function rumorNow(p) {
+  const r = p.rumor, l = r && LOCK_BY_ID[r.lock], left = r ? r.until - shopRound(p) : 0;
+  return l && left > 0 ? { d: def(r.id), l, left } : null;
+}
+const newsRow = (act, cls, pic, title, text, end = svg('chevron')) => '<button type="button" class="nw ' + cls + '" data-act="' + act + '"><span class="nw-ic">' + pic + '</span><span class="nw-tx"><b>' + title + '</b><small>' + text + '</small></span>' + end + '</button>';
+/** Insured gear that has arrived stands above everything else: it waits to be taken. */
+function backHTML(p) {
+  const back = safe(() => returnsReady(p).items, []);
+  return back.length ? '<section class="panel dp-news dp-back">' + newsRow('fetch', 'good', svg('shield'), ph('保険で戻った装備'), ph(back.slice(0, 2).map((it) => def(it).name).join('・') + (back.length > 2 ? '|ほか' + (back.length - 2) + '点' : '')), '<span class="nw-go">受け取る</span>') + '</section>' : '';
+}
+function newsHTML(p) {
+  if (!p.stats.raids) return '';
+  const back = safe(() => returnsReady(p), { items: [], waiting: 0 }), ru = safe(() => rumorNow(p));
+  let h = '';
+  if (back.waiting) h += newsRow('insure', '', svg('shield'), ph('保険の装備 ' + back.waiting + '点'), ph('見つかった。次の出撃のあとに届く'));
+  if (ru) h += newsRow('rumor', 'r6', itemImg(ru.d, false, '', 44, !inDex(p, ru.d.id)), ph('噂：' + ru.d.name), ph(MAPS[ru.l.map].name + '・' + ru.l.zone + '、|鍵のかかった' + ru.l.box + '。|あと' + ru.left + '回の出撃まで'));
+  const hot = safe(() => hotDemand(p), []), cat = safe(() => hotCat(p));
+  if (hot.length) h += newsRow('hot', '', svg('coin'), ph('いま高く売れる品'), (cat ? ph(CAT_NAMES[cat] + 'すべて') + '、' : '') + ph(hot.map((id) => def(id).name).join('、')));
+  return h && '<section class="panel dp-news"><header class="card-h"><h3>知らせ</h3></header>' + h + '</section>';
+}
+
 // 「はじめての出撃」 tips: offered during the first few raids; open by default only before the first raid.
 // The player's own open/closed choice is remembered (localStorage, best effort).
 const TIPS_KEY = 'fogline.dpTips';
@@ -76,16 +143,27 @@ function tipsHTML(open) {
     tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
 }
 
+// What sets the areas apart. danger: how hard it is to get in and out alive (exits that are always open, light, crossfire);
+// loot: the kinds of goods that lie there clearly more often than elsewhere (counted over the containers of a dozen raids each).
+const AREA = {
+  port: { danger: 1, word: '低め', loot: '日用品・事務用品・鍵' },
+  refinery: { danger: 2, word: '高い', loot: '産業部品・電子部品・工具' },
+  shipyard: { danger: 3, word: 'とても高い', loot: '船具・書類・整備用品' },
+};
+const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b></i>'; };
+
 function mapCardHTML(p, m) {
-  const url = minimapURL(m);
+  const url = minimapURL(m), ru = safe(() => rumorNow(p));
+  const jobs = (id) => ALL_TASKS.filter((t) => t.goal.map === id && p.tasks[t.id] && p.tasks[t.id].state === 'active').length;
   const choices = Object.values(MAPS).map((dest) => {
-    const locked = p.level < (dest.minLevel ?? 1);
+    const locked = p.level < (dest.minLevel ?? 1), n = locked ? 0 : jobs(dest.id), rumor = !locked && ru && ru.l.map === dest.id;
     const selected = dest === m;
     // every map name starts with a two-character place name: a narrow button breaks there and nowhere else
     return '<button type="button" class="dp-choice" data-act="map" data-map="' + esc(dest.id) +
-      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' + (selected ? svg('check') : '') +
+      '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : '') + '>' +
       '<span>' + ph(dest.name.slice(0, 2) + '|' + dest.name.slice(2)) +
-      (locked ? '<small>' + svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span></small>' : '') + '</span></button>';
+      '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) + '<span class="sr">危険度' + (AREA[dest.id] || AREA.port).word + '</span>' +
+        (n ? '<span class="dp-mk">' + svg('tasks') + '<span class="sr">依頼</span><b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '<span class="sr">噂あり</span></span>' : '')) + '</small></span></button>';
   }).join('');
   const exs = (m.extracts || []).map((e, i) => '<li class="ex k-' + esc(e.kind) + '"><b class="ex-n num">' + (i + 1) + '</b>' +
     '<span class="ex-name">' + esc(e.name) + '</span><span class="ex-k">' + esc(exKindLabel(e)) + '</span></li>').join('');
@@ -99,7 +177,8 @@ function mapCardHTML(p, m) {
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
     (sw ? '<div class="dp-route">' + svg('clock') + '<span class="ph"><b>' + esc(route.name) + '</b> ' + esc(sw.name) + 'を<wbr>起動後' + route.delay + '秒<span class="opt">で到着</span></span></div>' : '') +
     '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
-    '<div class="dp-chips"><span class="dp-chip">' + svg('clock') + '<b class="num">' + fmtTime(RAID.timeLimit) + '</b></span><span class="dp-chip">' + svg('fog') + '霧の濃さは出撃時に決定</span></div>' +
+    '<dl class="dp-facts"><div><dt>危険</dt><dd>' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
+      '<div><dt>制限</dt><dd><b class="num">' + fmtTime(RAID.timeLimit) + '</b></dd></div><div><dt>霧</dt><dd>出るたびに変わる</dd></div></dl>' +
     '</section>';
 }
 
@@ -117,6 +196,39 @@ function resupplyHTML(p) {
     '<span>補充</span><span class="num">' + (r.cost > 0 ? '−' + fmt(r.cost) : '0 CR') + '</span>');
 }
 
+// ------------------------------------------------------------------ what is not in order: every point with the way to put it right
+/** [label, act, data] for a line of deployWarning / deployNotes. */
+function fixOf(p, note, kitSt, res) {
+  if (/武器を装備/.test(note)) return kitSt === 'ok' ? ['支給品を受け取る', 'freekit'] : kitSt === 'rich' ? ['銃を買う', 'shop', 'yoichi:weapon'] : ['倉庫で装備する', 'gostash'];
+  if (/弾|医薬品|大出血/.test(note)) {
+    if (res && res.needed && res.ok) return ['補充 ' + (res.cost > 0 ? '−' + fmt(res.cost) : '0 CR'), 'resupply'];
+    return /弾/.test(note) ? ['弾を買う', 'shop', 'yoichi:ammo'] : ['薬を買う', 'shop', 'nagi:med'];
+  }
+  if (/骨折|重傷/.test(note)) return ['診療所へ', 'clinic'];
+  if (/喉|腹/.test(note)) return allItems([p.stash, ...carriedGrids(p.loadout)]).some((it) => def(it).type === 'food') ? ['倉庫で食べる', 'gostash'] : ['診療所へ', 'clinic'];
+  if (/戦利品/.test(note)) return ['倉庫へ入れる', 'stow'];
+  return null;
+}
+const noteList = (p) => { const w = safe(() => deployWarning(p), ''); return (w ? [w] : []).concat(safe(() => deployNotes(p), []) || []); };
+function checkRows(p) {
+  const kitSt = safe(() => freeKitState(p)), res = safe(() => quickResupply(p, true));
+  const groups = new Map();            // one 補充 pays for all it puts right: those lines share the button
+  for (const n of noteList(p)) { const f = fixOf(p, n, kitSt, res), k = f ? f.join() : n; if (groups.has(k)) groups.get(k).lines.push(n); else groups.set(k, { f, lines: [n] }); }
+  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(ph).join('<br>') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
+  return rows.length ? '<ul class="dp-check">' + rows.join('') + '</ul>' : '<p class="dp-allset">' + svg('check') + '準備完了</p>';
+}
+function openCheck(ctx) {
+  const html = () => '<h3 class="dlg-title">出撃の前に</h3><div class="dp-check-b">' + checkRows(G.profile) + '</div><div class="dlg-row"><button class="btn" type="button" data-close>閉じる</button></div>';
+  sheet(html(), { cls: 'dp-sheet', label: '出撃の前に', click: (b, s) => {
+    const stay = b.dataset.act === 'resupply' || b.dataset.act === 'stow' || b.dataset.act === 'freekit';
+    if (!stay) s.close();
+    Deploy.click(b.dataset.act, b, ctx);
+    if (!stay) return;
+    const box = s.root.querySelector('.dp-check-b');
+    if (box) { box.innerHTML = checkRows(G.profile); post(box); s.root.focus({ preventScroll: true }); }
+  } });
+}
+
 let deploying = false;
 
 export const Deploy = {
@@ -125,33 +237,36 @@ export const Deploy = {
     if (!p) return;
     const lo = p.loadout;
     const warn = safe(() => deployWarning(p), '') || '';
-    const notes = warn ? [] : safe(() => deployNotes(p), []) || [];
-    const tot = loadoutTotals(lo);
     const kitSt = safe(() => freeKitState(p), 'armed');
     const kit = kitSt === 'ok';
+    const notes = noteList(p).slice(kit && warn ? 1 : 0);      // the box of the 支給品 already says it
+    const tot = loadoutTotals(lo);
     const map = mapById(p.flags.map, p.level);
     const raids = (p.stats && p.stats.raids) || 0;
     const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
-    const card = mapCardHTML(p, map);
+    const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
+    // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
-          signalBanner(p, map) +
+          backHTML(p) + hurt + (hurt ? '' : radio) +
           '<section class="panel dp-lo"><header class="card-h"><h3><span class="opt">持ち込む</span>装備</h3><div class="dp-lo-acts">' + resupplyHTML(p) +
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
-          '<div class="lo-list">' + SLOTS.map((k) => slotRow(lo, k)).join('') + '</div>' +
+          '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
-          '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span>重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg</span></footer>' +
-          '</section></div>' +
-        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + tips) + '</div>' +
+          '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > PLAYER.weight.hard ? 'over' : tot.w > PLAYER.weight.soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
+            (tot.w > PLAYER.weight.hard ? '・走れない' : tot.w > PLAYER.weight.soft ? '・足が重い' : '') + '</span></footer>' +
+          '</section>' + (hurt ? radio : '') + '</div>' +
+        '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
           : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品は|受け取り済み') + '</b>' + ph('次の出撃のあと、また受け取れる。') + '</div></div>' : '') +
-        '<div class="dp-go-row"><div class="dp-state ' + (warn || notes.length ? 'warn' : 'ok') + (notes.length ? ' soft' : '') + '">' + svg(warn || notes.length ? 'warn' : 'check') +
-          ph(warn || notes.join('・') || '準備完了') + '</div>' +
+        '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + ph(notes[0]) + '</span>' +
+            (notes.length > 1 ? '<span class="dp-more">ほか' + (notes.length - 1) + '件</span>' : '') + '<span class="dp-see">整える' + svg('chevron') + '</span></button>'
+            : kit && warn ? '' : '<div class="dp-state ok">' + svg('check') + ph('準備完了') + '</div>') +
         '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
@@ -160,6 +275,26 @@ export const Deploy = {
   click(act, btn, ctx, e) {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
+    if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }
+    if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
+    if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
+    if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }
+    if (act === 'shop') { const [trader, kind] = btn.dataset.v.split(':'); ctx.goTab('trade', { trader, view: 'goods', kind }); return; }
+    if (act === 'rumor') { if (p.rumor) { App.sfx('ui_click'); itemCard(p.rumor.id, ctx); } return; }
+    if (act === 'treat' || act === 'treatfree' || act === 'fetch' || act === 'stow') {
+      const r = safe(() => (act === 'treat' ? treat(p) : act === 'treatfree' ? treat(p, true) : act === 'fetch' ? collectReturns(p) : stowLoot(p)), { ok: false, msg: '' });
+      if (r.ok) { act === 'treat' ? App.sfx('heal', { kind: 'kit' }) : act === 'treatfree' ? App.sfx('heal', { kind: 'bandage' }) : App.sfx('pickup', { kind: 'cloth' }); App.save(); } else App.sfx('ui_error');
+      if (r.msg) App.toast(r.msg, r.ok && !r.left ? 'good' : 'warn');
+      if (r.trust) trustNews('nagi', r.trust);
+      ctx.header(); ctx.rerender();
+      return;
+    }
+    if (act === 'ins') {
+      p.flags.ins = !p.flags.ins;
+      App.sfx('ui_click'); App.save(); ctx.rerender();
+      App.toast(p.flags.ins ? '出撃のたびに保険をかける' : '保険をやめた', 'info');
+      return;
+    }
     if (act === 'journal') { ctx.goTab('records', { view: 'logs' }); return; }
     if (act === 'track' && !deploying) {
       p.flags.trackSignal = !p.flags.trackSignal;
@@ -171,7 +306,7 @@ export const Deploy = {
     }
     if (act === 'resupply') {
       const r = safe(() => quickResupply(p, false), { ok: false, msg: '' });
-      if (r.ok) { App.sfx(r.cost > 0 ? 'ui_buy' : 'pickup'); App.save(); App.toast(r.msg, 'good'); }
+      if (r.ok) { r.cost > 0 ? App.sfx('ui_buy') : App.sfx('pickup', { kind: 'ammo' }); App.save(); App.toast(r.msg, 'good'); }
       else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
       ctx.header(); ctx.rerender();
       return;
