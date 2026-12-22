@@ -257,9 +257,10 @@ grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the rende
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
-The two later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives their crates, tool boxes, lockers,
-file shelves and safes a chance of one more find the place is known for (refinery 55 %: catalyst, gauges, boards …; shipyard
-60 %: ledgers, flare cases, binoculars …). An average container holds about 8,800 / 10,600 / 11,400 CR.
+The two later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
+find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,
+jewel and art goods; there also gun cases, medicine shelves and bodies). Locked containers roll it three times. The numbers and why:
+`docs/SYSTEMS.md` §14.
 
 `js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port),
 `REFINERY_TASKS`, `SHIPYARD_TASKS` and `SIGNAL_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
@@ -510,7 +511,7 @@ quarter of its radius. For the first 30 s no patrol and no rival walks to a plac
 past it (`ENTRY_T`, `ENTRY_R`; `pastEntry` tests the straight line to a goal and then the way that was found). Whoever
 stands closer may walk away.
 
-Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 140–180 s, then every 150–220 s, none in
+Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 105–140 s, then every 110–160 s, none in
 the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11) and,
 if no rival is alive, one new rival at an entry point: the two of the start rarely live longer than three minutes.
 
@@ -620,7 +621,7 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   are marked seen only when shown (the 'inv' tip goes to `InvUI.hint`). The inventory shows HP, bleeding and a
   被弾中 banner. Touch drags fall back to the finger point. Captions ≥ 11 px. `InvUI.end()` drops the raid.
 - HUD: edge chevrons for seen hostiles that are off-screen or under the HUD bands; off-screen pings; stronger pings.
-- Combat feel: touch aim assist (±10°, 60 %); `raid.aiSkill` (main sets 0.75 for a profile's first 3 raids; never the
+- Combat feel: touch aim assist (±10°, 60 %); `raid.aiSkill` (main sets 0.8 for a profile's first 2 raids, 0.95 up to the fifth; never the
   boss/guards) slows AI reaction, widens spread and slows settle against the player; buckshot falloff
   (`falloff {full:3, half:10, min:0.3}` m, `PX_PER_M` = 32); toasts for tap-shot without a target and reload when full.
 

@@ -458,7 +458,7 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
 /**
  * What a map is known for: the chance of one more find in a container, on top of its own roll (ids or '@tag:rarity'). This is what the
  * danger pays: of ten raids to the port four come home, to the refinery three, to the shipyard two, and each has to pay for the
- * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md, 難度と収支).
+ * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md §14).
  */
 export const MAP_GOODS = {
   port: { chance: 0.3, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
