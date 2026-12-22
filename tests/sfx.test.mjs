@@ -198,3 +198,11 @@ test('events of a raid reach the right sounds', async () => {
     emit('raid_end', { state: 'dead' }); assert.ok(stopped.includes('supply:null'));
   } finally { Object.assign(Audio, { play: keep.play, stop: keep.stop, loop: keep.loop }); G.raid = keep.raid; }
 });
+
+test('a bank that could not be fetched is fetched again when it is asked for again', async () => {
+  const net = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = async () => { n++; throw new Error('no net'); };
+  try { for (let i = 0; i < 5; i++) assert.equal(await loadBanks(['ui']), false); } finally { globalThis.fetch = net; }
+  assert.equal(n, 5);   // a tunnel at the start must not leave the whole visit without recordings
+});

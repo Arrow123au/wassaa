@@ -1728,9 +1728,10 @@ class Engine {
         if (bankReady(b)) continue;
         if (await loadBank(b)) this._banksChanged(); else ok = false;
       }
-      if (ok) return;
+      if (ok) { this.loading = false; return; }
       await new Promise((r) => setTimeout(r, 4000 * (round + 1)));
     }
+    this.loading = false;   // the next raid, or the next visit to the hub, asks again
     warn('some sounds could not be loaded: ' + bankInfo().errors.join('; '));
   }
 
@@ -1874,6 +1875,7 @@ class Engine {
     const want = K === 'hub' ? ['amb_indoor'] : ['amb_' + K, 'amb_indoor', 'amb_tide'];
     for (const b of ['amb_port', 'amb_refinery', 'amb_shipyard', 'amb_tide']) if (!want.includes(b)) dropBank(b);
     loadBanks(want).then(() => { if (this.amb && this.amb.kind === K) this._banksChanged(); }).catch(warn);
+    this.loadSamples().catch(warn);
   }
 
   /** Levels of the recorded beds: the map, muffled and with room tone under a roof, and the fog. Starts a bed when it is needed. */

@@ -50,6 +50,27 @@ await page.waitForTimeout(250);
 let w = await dbg(); ok('a grenade close by, fire underfoot and a radio call are shown', w.danger.nades === 1 && w.danger.cloud === 'fire' && w.danger.radio, w.danger);
 await page.waitForTimeout(6500);
 w = await dbg(); ok('and gone when they are over', w.danger.nades === 0 && !w.danger.cloud && !w.danger.radio, w.danger);
+// upright the thumb buttons stand beside the player: the marks keep off him, off the buttons and off each other, from every side
+await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(900);
+const crowd = [];
+for (let k = 0; k < 8; k++) crowd.push(...await page.evaluate(async (k) => {
+  const F = window.__fog, r = F.G.raid, p = r.player, { ITEMS } = await import('/js/data/items.js'), d = Object.values(ITEMS).find((q) => q.kind === 'frag'), foe = r.actors.find((a) => a !== p && !a.dead);
+  const c = Math.cos(k * Math.PI / 4 + 0.2), s = Math.sin(k * Math.PI / 4 + 0.2);
+  foe.x = p.x + c * 220; foe.y = p.y + s * 220; r.thrown.length = 0;
+  r.thrown.push({ id: 9100 + k, d, kind: 'frag', x: p.x + c * 70, y: p.y + s * 70, sx: p.x, sy: p.y, tx: p.x + c * 70, ty: p.y + s * 70, t: 0.3, fly: 0.2, fuse: 3, by: foe, landed: true, z: 0 });
+  (await import('/js/core/events.js')).emit('radio', { a: foe, phase: 'start' });
+  await new Promise((q) => setTimeout(q, 120));
+  const m = (await import('/js/ui/hud.js')).HUD._dbg().danger.marks, cam = r.cam, me = [(p.x - cam.x) * cam.zoom + cam.vw / 2, (p.y - cam.y) * cam.zoom + cam.vh / 2], bad = [];
+  if (m.length !== 2) bad.push([k, 'marks', m.length]);
+  m.forEach(([x, y, q], i) => {
+    if (Math.hypot(x - me[0], y - me[1]) < q + 16) bad.push([k, i, 'on the player']);
+    for (const b of Object.values(F.Input.getLayout().buttons)) if (b.visible && Math.hypot(x - b.x, y - b.y) < q + b.r - 2) bad.push([k, i, 'on a button']);
+    for (const [u, v, o] of m.slice(0, i)) if (Math.hypot(x - u, y - v) < q + o - 2) bad.push([k, i, 'on another mark']);
+  });
+  r.thrown.length = 0; return bad;
+}, k));
+ok('upright: the marks of a grenade and a call are clear of the player, the buttons and each other', !crowd.length, crowd);
+await page.setViewportSize({ width: 667, height: 375 }); await page.waitForTimeout(900);
 // the map: where the keys fit, the rumour, the jobs
 const known = () => page.evaluate(() => { const e = document.querySelector('.hm-scroll'); return { text: document.querySelector('.hm-more').textContent, rows: document.querySelectorAll('.hm-row').length, more: e.classList.contains('more'), top: e.scrollTop, side: document.querySelector('.hm-side').scrollHeight <= document.querySelector('.hm-side').clientHeight + 1 }; });
 const told = await page.evaluate(async () => {
@@ -59,11 +80,15 @@ const told = await page.evaluate(async () => {
   for (const c of [a, b2]) __give((d) => d.type === 'key' && d.lock === c.lock.id);
   __give((d) => d.type === 'key' && d.lock && !d.lock.startsWith(id) && d.lock !== 'any');
   const it = Object.values(ITEMS).find((d) => d.rarity === 6 && !d.map); pr.rumor = { id: it.id, map: id, lock: rum.lock.id, until: 99 };
-  window.__a = a; return { name: it.name, zone: LOCK_BY_ID[rum.lock.id].zone };
+  // a job that wants the loot of one raid: the map says how much he carries by now
+  const { ALL_TASKS } = await import('/js/data/tasks.js'), job = ALL_TASKS.find((t) => t.goal.type === 'loot_value' && (t.goal.map || 'port') === id) || ALL_TASKS.find((t) => t.goal.type === 'loot_value');
+  pr.tasks[job.id] = { state: 'active', progress: 0 }; __give((d) => d.type === 'valuable' && d.value > 900);
+  window.__a = a; return { name: it.name, zone: LOCK_BY_ID[rum.lock.id].zone, haul: r.foundLoot().value.toLocaleString('ja-JP') + '/' + job.goal.n.toLocaleString('ja-JP') };
 });
 const mb = await btn('map'); await page.touchscreen.tap(mb.x, mb.y); await page.waitForTimeout(500);
 let kn = await known(), kd = (await dbg()).know;
 ok('map: two boxes for the keys in the bag, one key for elsewhere, the rumour with its area, jobs', kn.rows === 2 && kn.text.includes('ほかの地区の鍵　1本') && kn.text.includes(told.name) && kn.text.includes(told.zone) && kd.keys === 2 && kd.rumor === told.zone && kd.jobs > 0, [kn, kd, told]);
+ok('map: the job that wants loot says how much is carried', !told.haul.startsWith('0/') && kn.text.includes(told.haul), [told.haul, kn.text.slice(-160)]);
 ok('map: the list scrolls and says so', kn.more && kn.side, kn);
 const sc = await page.evaluate(() => { const r = document.querySelector('.hm-scroll').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 await page.touchscreen.tap(...sc); await page.waitForTimeout(200); ok('map: a tap on the list leaves it open', (await dbg()).mapOn);

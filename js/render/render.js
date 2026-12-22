@@ -1307,6 +1307,7 @@ function drawLasers(raid, map, p) {
       const dx = o.x - a.x, dy = o.y - a.y, u = dx * c + dy * s, r = (o.r || 12) - 1, v = dx * s - dy * c;
       if (u > 8 && u < len && v < r && v > -r) { len = u - Math.sqrt(r * r - v * v); end = true; onYou = o === p; }
     }
+    if (k >= 0 && !onYou) for (let d = T; d < len; d += 12) if (!map.raySight(p.x, p.y, a.x + c * d, a.y + s * d)) { len = d - 12; end = false; break; }   // not behind a wall
     const x1 = a.x + c * len, y1 = a.y + s * len;
     if ((x1 - mx) * c + (y1 - my) * s < 4) continue;
     if (!on) { on = true; g.globalCompositeOperation = 'lighter'; g.lineCap = 'butt'; }
