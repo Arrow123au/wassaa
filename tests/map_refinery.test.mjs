@@ -168,7 +168,7 @@ test('the tug arrives 45s after the panel is operated, with no early extraction'
   assert.equal(r.result, null);
   r.player.x = s.x; r.player.y = s.y; r.t = 10;
   r.updateInteract();
-  assert.equal(r.interactTarget.label, '非常電源を操作');
+  assert.equal(r.interactTarget.label, '非常電源を起動');
   assert.ok(r.interact());
   assert.equal(ex.openAt, 55);
   enter(r, ex);

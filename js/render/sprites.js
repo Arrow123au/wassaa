@@ -22,6 +22,7 @@
 // chunks). Pixels can still differ by a few levels on anti-aliased edges that cross a chunk edge:
 // Chrome rasterises a path slightly differently when a clip cuts through it (not visible).
 
+import { SUPPLY } from '../config.js';
 import { TAU, wrapAngle } from '../core/util.js';
 import { paintRefinery } from './refinery.js';
 import { paintShipyard } from './shipyard.js';
@@ -1842,7 +1843,7 @@ const KIND_MAP = {
   K: 'crate', crate: 'crate', box: 'crate', W: 'weapon', weapon: 'weapon', weaponcase: 'weapon', weapon_case: 'weapon', gun: 'weapon',
   M: 'med', med: 'med', medical: 'med', medcab: 'med', F: 'file', file: 'file', files: 'file', filing: 'file', cabinet: 'file',
   X: 'tool', tool: 'tool', tools: 'tool', toolbox: 'tool', S: 'safe', safe: 'safe', L: 'locker', locker: 'locker',
-  B: 'body', body: 'body', corpse: 'body',
+  B: 'body', body: 'body', corpse: 'body', supply: 'supply',
 };
 const _kindCache = new Map();
 function kindOf(k) {
@@ -1861,6 +1862,7 @@ function kindOf(k) {
 const KB = {
   crate: [-13, -13, 26, 26], weapon: [-16, -8, 32, 16], med: [-13, -10, 26, 20], file: [-10, -11, 20, 22],
   tool: [-11, -7, 22, 14], safe: [-12, -12, 24, 24], locker: [-15, -8, 30, 16], body: [-19, -13, 38, 26],
+  supply: [-16, -13, 32, 26], supplyOpen: [-16, -23, 32, 36],
 };
 
 function boxShadow(g, b) { g.fillStyle = 'rgba(0,0,0,0.36)'; g.fillRect(b[0] + 2.5, b[1] + 3.5, b[2], b[3]); }
@@ -2026,9 +2028,75 @@ function cBody(g, st, loot, sd) {
   }
 }
 
+/** The blockade's supply case (js/raid/supply.js): olive steel, corner castings, two straps and a sling with its lifting ring. */
+function cSupply(g, st, loot, burning, t) {
+  boxShadow(g, KB.supply);
+  if (st === 0) {
+    box(g, -15, -12, 30, 24, 5, '#59634c', '#3a4234');
+    g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(-15, -5.4, 30, 1); g.fillRect(-15, 0.4, 30, 1);   // pressed ribs
+    // stencilled marking: bars instead of letters
+    g.fillStyle = 'rgba(232,228,216,0.72)';
+    g.fillRect(-4.6, 3, 1.6, 3); g.fillRect(-2, 3, 0.8, 3); g.fillRect(-0.4, 3, 2.4, 3); g.fillRect(2.8, 3, 0.8, 3); g.fillRect(4.2, 3, 1, 3);
+    supplyStrap(g, -10.6, -12); supplyStrap(g, 7.6, -12);
+  } else {
+    // the lid hangs open to the north
+    g.fillStyle = OUT; g.fillRect(-16, -22.5, 32, 12); g.fillStyle = '#4b543f'; g.fillRect(-15, -21.5, 30, 10);
+    g.fillStyle = '#20251f'; g.fillRect(-13, -19.8, 26, 7);
+    box(g, -15, -12, 30, 24, 5, '#59634c', '#3a4234');
+    g.fillStyle = '#12161a'; g.fillRect(-12.4, -9.6, 24.8, 15);
+    if (loot) {
+      g.fillStyle = '#5a5f4a'; g.fillRect(-12.4, 1.6, 24.8, 3.8);
+      g.save(); g.translate(-4.4, -5.4); g.scale(0.72, 0.72); drawGun(g, GUNS.rifle); g.restore();
+      g.fillStyle = OUT; g.fillRect(-11.4, -1.6, 10.2, 5.4); g.fillRect(1.2, -1.6, 7, 5.4);
+      g.fillStyle = '#c23f2e'; for (let i = 0; i < 3; i++) g.fillRect(-10.6 + i * 3.2, -0.8, 2.2, 3.8);   // hand flares
+      g.fillStyle = '#d4cfc0'; g.fillRect(2, -0.8, 5.4, 3.8);
+      g.fillStyle = '#2f7a70'; g.fillRect(4, -0.4, 1.4, 3); g.fillRect(3.2, 0.4, 3, 1.4);
+    } else {
+      // empty foam: only the cut-outs are left
+      g.fillStyle = '#2b302b'; g.fillRect(-12.4, -9.6, 24.8, 15);
+      g.fillStyle = '#0d1012'; g.fillRect(-10.6, -7, 20, 3); g.fillRect(-10.6, -5, 5, 3); g.fillRect(-10.6, 0, 9, 3.4); g.fillRect(1.6, 0, 6, 3.4);
+    }
+    supplyStrap(g, -10.6, 7); supplyStrap(g, 7.6, 7);
+  }
+  // corner castings
+  for (let i = 0; i < 4; i++) {
+    const x = i & 1 ? 11.6 : -16, y = i & 2 ? 8.6 : -13;
+    g.fillStyle = OUT; g.fillRect(x, y, 4.4, 4.4);
+    g.fillStyle = '#98a198'; g.fillRect(x + 0.8, y + 0.8, 2.8, 2.8);
+  }
+  if (st === 0) {
+    // four sling legs from the corners to the lifting ring
+    g.beginPath(); g.moveTo(-13.6, -10.6); g.lineTo(13.6, 6); g.moveTo(13.6, -10.6); g.lineTo(-13.6, 6);
+    g.strokeStyle = OUT; g.lineWidth = 2.4; g.stroke(); g.strokeStyle = '#b3bab0'; g.lineWidth = 1; g.stroke();
+    fillCirc(g, 0, -2.3, 5.2, OUT); fillCirc(g, 0, -2.3, 4.3, '#c9cfc5'); fillCirc(g, 0, -2.3, 2.2, '#2a3028');
+  }
+  supplyFlare(g, burning, t);
+}
+function supplyStrap(g, x, y) {
+  g.fillStyle = '#22271f'; g.fillRect(x, y, 3, 12 - y);
+  g.fillStyle = '#b9a36b'; g.fillRect(x - 0.3, 8.2, 3.6, 2);
+}
+/** The hand flare on the ground beside the case, its tip at SUPPLY.flare. Spent, only a charred stick is left. */
+function supplyFlare(g, burning, t) {
+  g.save();
+  g.translate(SUPPLY.flare[0], SUPPLY.flare[1]);
+  g.fillStyle = 'rgba(0,0,0,0.34)'; g.beginPath(); g.ellipse(1, 0.4, 5.5, 4, 0, 0, TAU); g.fill();   // scorched ground
+  g.rotate(2.1);
+  g.fillStyle = OUT; g.fillRect(-1, -2.4, 13, 4.8);
+  g.fillStyle = burning ? '#d2402f' : '#6b3a31'; g.fillRect(-0.2, -1.6, 9, 3.2);
+  g.fillStyle = '#d9d3c1'; g.fillRect(8.8, -1.6, 2.4, 3.2);
+  if (burning) {
+    const k = 0.7 + 0.3 * Math.sin(t * 23) * Math.sin(t * 7.1);
+    fillCirc(g, -0.6, 0, 6.4 + 2.4 * k, 'rgba(255,77,58,0.3)');
+    fillCirc(g, -0.6, 0, 3.4 + 1.2 * k, 'rgba(255,150,120,0.75)');
+    fillCirc(g, -0.6, 0, 2 + 0.6 * k, '#fff1e2');
+  } else { g.fillStyle = '#151313'; g.fillRect(-1, -1.8, 3.4, 3.6); }
+  g.restore();
+}
+
 /**
  * Draw a lootable container centred on c.x,c.y (one tile). Kind from c.kind ('crate', 'weapon',
- * 'med', 'file', 'tool', 'safe', 'locker', 'body' or legend chars). Closed → !c.opened;
+ * 'med', 'file', 'tool', 'safe', 'locker', 'body', 'supply' or legend chars). Closed → !c.opened;
  * opened (lid / doors open, contents visible) → c.opened; searched and empty → opened + dimmed.
  * hi=true adds a soft bone-white pulsing outline. Optional c.rot (radians) rotates the prop.
  * @param {CanvasRenderingContext2D} ctx
@@ -2061,24 +2129,10 @@ export function drawContainer(ctx, c, t, hi) {
       case 'safe': cSafe(ctx, st, loot, sd); break;
       case 'locker': cLocker(ctx, st, loot, sd); break;
       case 'body': cBody(ctx, st, loot, sd); break;
-      default:
-        if (c.flareDrop) {
-          cCrate(ctx, st, loot, sd);
-          ctx.fillStyle = FLARE;
-          ctx.fillRect(-11, -2, 22, 4);
-          // Burning red signal flare stick beside the blockade crate
-          ctx.save();
-          ctx.translate(12, 8);
-          ctx.rotate(0.45);
-          ctx.fillStyle = '#141818'; ctx.fillRect(-5, -2.2, 10, 4.4);
-          ctx.fillStyle = '#b63728'; ctx.fillRect(-4.2, -1.6, 8.4, 3.2);
-          const fp = 0.65 + 0.35 * Math.sin(t * 14);
-          fillCirc(ctx, 4.8, 0, 5.5 + 2.2 * fp, 'rgba(255,77,58,0.34)');
-          fillCirc(ctx, 4.8, 0, 2.8 + 0.8 * fp, '#ffd5b8');
-          ctx.restore();
-        } else cCrate(ctx, st, loot, sd);
+      case 'supply': cSupply(ctx, st, loot, !!c.burning, t); break;
+      default: cCrate(ctx, st, loot, sd);
     }
-    const b = KB[kind] || KB.crate;
+    const b = KB[kind === 'supply' && st ? 'supplyOpen' : kind] || KB.crate;
     if (empty) {
       ctx.fillStyle = 'rgba(8,12,12,0.38)';
       if (kind === 'body') { ctx.beginPath(); ctx.ellipse(0, 0, 18, 12, 0, 0, TAU); ctx.fill(); }

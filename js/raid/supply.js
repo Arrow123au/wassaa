@@ -1,0 +1,102 @@
+// The mid-raid supply crate (封鎖物資箱): it lands under a burning hand flare (発炎筒) within walking distance of the player,
+// and everybody nearby can see the light. Its own RNG leaves the raid's loot, spawns and AI stream untouched.
+import { SUPPLY, TILE } from '../config.js';
+import { emit } from '../core/events.js';
+import { dist2, makeRng } from '../core/util.js';
+import { SUPPLY_CRATE, rollSupplyDrop } from '../data/loot.js';
+import { makeGrid, autoPlace } from '../game/inventory.js';
+import { aiFree, aiLure } from './ai.js';
+import { searchable, reservedTiles, walkingSites } from './container.js';
+import { inSignalRange } from './signal.js';
+
+const RING = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+const SOLID = 'W'.charCodeAt(0);   // the legend char of a steel case: blocks movement, low cover for bullets
+
+/** Only the moment is fixed at raid start. The place depends on where the player is when it lands. */
+export function scheduleSupply(raid, on = true) {
+  raid.supplyRng = makeRng(raid.seed ^ 0x5f3759df);
+  raid.supplyDrop = null;
+  const at = raid.supplyRng.range(...SUPPLY.at);
+  raid.supplyDropAt = on ? Math.min(raid.timeLimit * 0.42, at) : Infinity;
+}
+
+const canSee = (a, x, y) => a.kind === 'ai' && dist2(a.x, a.y, x, y) < (SUPPLY.callRange * TILE) ** 2 && aiFree(a, x, y);
+
+/** Out in the open with free ground on all eight sides, out of the player's sight, away from exits and the boss's post. */
+function landingSite(raid) {
+  const { map, player: p, signal } = raid;
+  const keepOff = [...raid.actors, signal?.radio, signal?.cache].filter(Boolean);
+  const reserved = reservedTiles(raid, 2, keepOff);
+  const sight = (raid.cond.visRange + 2 * TILE) ** 2, apart = (SUPPLY.apart * TILE) ** 2, boss = map.def.boss, exit = SUPPLY.exitGap * TILE;
+  const far = (x, y) => raid.extracts.every((e) => x < e.x - exit || x > e.x + e.w + exit || y < e.y - exit || y > e.y + e.h + exit) &&
+    (!boss || dist2(x, y, boss.x * TILE, boss.y * TILE) > (SUPPLY.bossGap * TILE) ** 2);
+  const sites = walkingSites(raid, p, SUPPLY.walk[0], SUPPLY.walk[1], reserved, (tx, ty, x, y) => {
+    const d = dist2(x, y, p.x, p.y);
+    return d >= apart && '",.:'.includes(map.charAt(tx, ty)) && RING.every(([dx, dy]) => map.walkable(tx + dx, ty + dy)) &&
+      far(x, y) && (d > sight || !raid.los(p.x, p.y, x, y));
+  });
+  // A crate nobody else wants is no contest: of a few random spots take the first that enough patrols would come to,
+  // or else the best of them.
+  let best = null, most = -1;
+  for (let i = 0; i < SUPPLY.tries && sites.length && most < SUPPLY.visitors; i++) {
+    const s = raid.supplyRng.pick(sites), n = raid.actors.filter((a) => canSee(a, s.x, s.y)).length;
+    if (n > most) { best = s; most = n; }
+  }
+  return best;
+}
+
+function land(raid) {
+  const site = landingSite(raid);
+  if (!site) return null;
+  const { map } = raid, { tx, ty, x, y } = site, rng = raid.supplyRng;
+  const grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
+  for (const it of rollSupplyDrop(rng, map.def.minLevel ?? 1)) autoPlace(grid, it);
+  rng.shuffle(grid.items);   // reveal order
+  const container = searchable('supply', 'supply', SUPPLY_CRATE.name, tx, ty, grid, 3);
+  container.burning = true;
+  raid.containers.push(container);
+  // As solid as every other container, so nobody walks over it or falls on top of it. The free ring around it keeps
+  // the walkable area connected; map.version tells paths and the renderer that a tile has changed.
+  map.tiles[ty * map.w + tx] = SOLID;
+  map.version++;
+  raid.supplyDrop = {
+    x, y, tx, ty, container, t: 0, active: true, reached: false,
+    calls: rng.int(...SUPPLY.callers), callAt: SUPPLY.callFirst, called: new Set(),
+  };
+  raid.emitNoise(x, y, SUPPLY.noise, 'supply', null);
+  emit('supply_drop', { drop: raid.supplyDrop });
+  emit('toast', { msg: '赤い発炎筒が上がった。封鎖物資箱を地図に記録', kind: 'info' });
+  return raid.supplyDrop;
+}
+
+/** The nearest one that has not been called yet goes to look. One decision per head: nobody is ever sent twice. */
+function call(raid, drop) {
+  const d2 = (a) => dist2(a.x, a.y, drop.x, drop.y);
+  const near = raid.actors.filter((a) => !drop.called.has(a) && canSee(a, drop.x, drop.y)).sort((a, b) => d2(a) - d2(b));
+  const a = near.find((o) => aiLure(raid, o, drop));
+  if (a) { drop.called.add(a); drop.calls--; }
+}
+
+/** 'burning' → 'out' (the crate stays) → 'empty', whoever took the last piece. */
+export function supplyState(drop) {
+  const c = drop.container;
+  return c.searched && !c.grid.items.length ? 'empty' : drop.active ? 'burning' : 'out';
+}
+
+export function updateSupply(raid, dt) {
+  if (raid.state !== 'play') return;
+  const d = raid.supplyDrop;
+  if (!d) {
+    // One thing at a time: it waits for the extraction countdown and for a runner who is listening to the radio.
+    if (raid.t < raid.supplyDropAt || raid.extracting || (raid.signal?.phase === 'receiving' && inSignalRange(raid))) return;
+    if (raid.timeLeft < SUPPLY.minLeft || !raid.extracts.length) raid.supplyDropAt = Infinity;
+    else if (!land(raid)) raid.supplyDropAt = raid.t + 3;   // no fitting spot around the runner right now
+    return;
+  }
+  d.t += dt;
+  if (!d.active) return;
+  if (d.t >= SUPPLY.burn || supplyState(d) === 'empty') { d.active = d.container.burning = false; return; }
+  const p = raid.player;
+  if (!d.reached && (raid.looting?.obj === d.container || (dist2(p.x, p.y, d.x, d.y) < (4 * TILE) ** 2 && raid.los(p.x, p.y, d.x, d.y)))) d.reached = true;
+  if (d.calls > 0 && d.t >= d.callAt) { d.callAt += SUPPLY.callEvery; call(raid, d); }
+}

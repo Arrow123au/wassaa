@@ -170,7 +170,7 @@ export const LOOT_TABLES = {
       ['j_bolts', 10, 6, 3], ['j_wires', 9, 6, 3], ['j_tape', 9, 5, 3], ['j_valve', 5, 4, 2.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 4, 4, 3],
       ['v_canned', 8, 4, 2], ['v_lighter', 5, 5, 3], ['v_phone', 3, 4, 4], ['v_radio', 2, 3, 3.5], ['v_gauge', 1.5, 2.5, 3],
       ['v_watch', 1, 2.5, 3.5], ['v_board', 1, 2.5, 3.5], ['v_battery', 1, 2.5, 3.5], ['v_tools', 1, 2, 3],
-      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0.2, 1.1, 2], ['v_camera', 0, 1, 2.5], ['v_ring', 0, 0.6, 2],
+      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0, 0.4, 1.2], ['v_camera', 0, 1, 2.5], ['v_ring', 0, 0.6, 2],
       ['v_drive', 0, 0.5, 1.5], ['v_catalyst', 0, 0.25, 0.9], ['v_ampoule', 0, 0.2, 0.8], ['v_cat', 0, 0.15, 0.6], ['v_goldbar', 0, 0.05, 0.35],
       ['a9_fmj', 6, 4, 2], ['a12_buck', 4, 3, 2], ['a556_fmj', 1, 3, 3], ['a762_fmj', 0.4, 1.5, 2.5],
       ['a12_slug', 1, 1.5, 1.5], ['a9_ap', 0.4, 1, 1.5], ['a556_ap', 0, 0.5, 1.5], ['a762_ap', 0, 0.3, 1],
@@ -189,7 +189,7 @@ export const LOOT_TABLES = {
       ['pistol_hound', 3, 3, 2], ['a9_fmj', 3, 3, 2], ['a9_ap', 0.5, 1.5, 2], ['a556_fmj', 2, 3, 3],
       ['a556_ap', 0.2, 1, 2], ['a762_fmj', 1, 2, 3], ['a762_ap', 0, 0.6, 1.5], ['a12_buck', 2, 2, 1.5],
       ['a12_slug', 1, 1.5, 1.5], ['rig_chest', 1.5, 1.5, 1], ['rig_assault', 0.3, 1, 1.5], ['helm_combat', 0.2, 0.6, 1],
-      ['v_binoc', 1, 1, 1], ['v_flarebox', 0.3, 0.8, 1.2], ['j_tape', 1.5, 1, 0.5],
+      ['v_binoc', 1, 1, 1], ['v_flarebox', 0, 0.4, 0.8], ['j_tape', 1.5, 1, 0.5],
     ],
   },
   med: {
@@ -214,7 +214,7 @@ export const LOOT_TABLES = {
     pool: [
       ['j_bolts', 7, 5, 3.5], ['j_wires', 7, 5, 3.5], ['j_tape', 6, 4.5, 3.5], ['j_valve', 5, 4.5, 3.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 3, 3, 3],
       ['v_tools', 2, 3, 4], ['v_gauge', 1.8, 2.8, 3.2], ['v_battery', 1.5, 2.5, 3], ['v_board', 1.5, 2.5, 3], ['v_radio', 1, 1.5, 2],
-      ['v_catalyst', 0, 0.4, 1.2], ['v_flarebox', 0.3, 0.8, 1.4], ['v_lighter', 1, 1, 1], ['v_binoc', 0.2, 0.5, 1],
+      ['v_catalyst', 0, 0.4, 0.8], ['v_flarebox', 0, 0.3, 0.7], ['v_lighter', 1, 1, 1], ['v_binoc', 0.2, 0.5, 1],
     ],
   },
   safe: {
@@ -233,7 +233,7 @@ export const LOOT_TABLES = {
       ['rig_chest', 2, 2, 1.5], ['rig_assault', 0.2, 0.8, 1.5], ['bp_sling', 2, 1.5, 1], ['bp_day', 1, 1.5, 1.5],
       ['bp_hiker', 0.2, 0.6, 1], ['pistol_hound', 1.5, 1.5, 1], ['smg_wasp', 0.3, 0.8, 1.2], ['sg_mule', 0.8, 1, 1],
       ['a9_fmj', 3, 2, 1.5], ['a12_buck', 2, 2, 1.5], ['a556_fmj', 0.5, 1.5, 2], ['bandage', 2.5, 2, 1.5], ['hemostat', 0.6, 1.2, 1.5],
-      ['medkit', 1, 1.5, 1.5], ['j_filter', 1.2, 1.5, 1.5], ['v_flarebox', 0.2, 0.6, 1], ['v_lighter', 2, 1.5, 1], ['v_whisky', 1, 1, 1], ['v_canned', 3, 2, 1],
+      ['medkit', 1, 1.5, 1.5], ['j_filter', 1.2, 1.5, 1.5], ['v_flarebox', 0, 0.2, 0.5], ['v_lighter', 2, 1.5, 1], ['v_whisky', 1, 1, 1], ['v_canned', 3, 2, 1],
       ['v_watch', 0.5, 1, 1.5], ['v_phone', 1.5, 1.5, 1.5],
     ],
   },
@@ -380,26 +380,53 @@ export function rollGround(tier, rng) {
 }
 
 /**
- * Roll a high-value mid-raid blockade supply drop crate (5×3 grid): always contains a signal flare box,
- * high-tier weapon/ammo or med supplies, and rare industrial/quarantine valuables.
- * @param {Function} rng
- * @returns {object[]} packed item instances fitting a 5×3 crate grid
+ * The mid-raid supply crate (js/raid/supply.js). Not in CONTAINERS: no map places it and it has no tiers.
+ * Room for everything rollSupplyDrop can give, and no wider than a body: five columns fit the loot screen of the smallest phone.
  */
-export function rollSupplyDrop(rng) {
+export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
+
+/**
+ * What the blockade sends, by the level a map asks for (port 1, refinery 3, shipyard 5). The crate is marked on everybody's
+ * map, so its worth follows the stage: about 26,000 / 38,000 / 54,000 CR including the flare case (a tier-3 container holds
+ * about 15,500). No AP rounds, no battle rifle and no vault key for beginners.
+ * load / spare: ammo kind in the gun and beside it (spare: min..max magazines); meds / vals: number of picks and pool.
+ */
+const SUPPLY_STAGES = [
+  {
+    level: 5, load: 'ap', spare: ['ap', 1, 1.5],
+    guns: [['ar_kestrel', 36], ['br_vulture', 34], ['dmr_heron', 22], ['smg_wasp', 8]],
+    meds: [1, [['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2]]],
+    vals: [1, [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2.5], ['v_goldbar', 1], ['key_vault', 0.5]]],
+  },
+  {
+    level: 3, load: 'fmj', spare: ['ap', 0.5, 1],
+    guns: [['ar_kestrel', 6], ['smg_wasp', 3], ['sg_mule', 1]],
+    meds: [1, [['surgkit', 3], ['adrenaline', 3], ['antidote', 2], ['medkit', 3]]],
+    vals: [1, [['v_manifest', 3], ['v_drive', 3], ['v_binoc', 2], ['v_docs', 1]]],
+  },
+  {
+    level: 1, load: 'fmj', spare: ['fmj', 1, 2],
+    guns: [['smg_wasp', 5], ['sg_mule', 5], ['ar_kestrel', 1]],
+    meds: [2, [['medkit', 3], ['hemostat', 4], ['bandage', 4]]],
+    vals: [1, [['v_radio', 4], ['v_gauge', 4], ['v_binoc', 1]]],
+  },
+];
+
+/**
+ * Roll the contents of the supply crate: the flare case, a loaded gun with spare rounds, medicine and valuables. A sealed
+ * crate, so nothing in it is used.
+ * @param {Function} rng
+ * @param {number} [level] level requirement of the map (without a map: the highest stage)
+ * @returns {object[]} item instances that fit SUPPLY_CRATE.grid when placed in order
+ */
+export function rollSupplyDrop(rng, level = 5) {
   const R = asRng(rng);
-  const raw = [newItem('v_flarebox')];
-  const gunId = R.weighted([['ar_kestrel', 36], ['br_vulture', 34], ['dmr_heron', 22], ['smg_wasp', 8]]);
-  const gd = ITEMS[gunId];
-  if (gd) {
-    raw.push(loadedGun(gunId, 'ap', R));
-    raw.push(ammoStack(gd.caliber, 'ap', gd.mag, R, 1, 2));
-  }
-  raw.push(lootInstance(R.weighted([['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2]]), 3, R));
-  const valPool = [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2], ['v_goldbar', 1.2], ['key_vault', 0.45]];
-  const nVal = R.int(1, 2);
-  for (let i = 0; i < nVal; i++) raw.push(newItem(R.weighted(valPool)));
-  const [w, h] = CONTAINERS.crate.grid;
-  return packItems(mergeStacks(raw.filter(Boolean)), w, h).placed.map((e) => e.it);
+  const S = SUPPLY_STAGES.find((s) => level >= s.level) || SUPPLY_STAGES[SUPPLY_STAGES.length - 1];
+  const picks = ([n, pool]) => Array.from({ length: n }, () => newItem(R.weighted(pool)));
+  const gun = loadedGun(R.weighted(S.guns), S.load), gd = ITEMS[gun.id];
+  const raw = [newItem('v_flarebox'), gun, ammoStack(gd.caliber, S.spare[0], gd.mag, R, S.spare[1], S.spare[2]), ...picks(S.meds), ...picks(S.vals)];
+  const [w, h] = SUPPLY_CRATE.grid;
+  return packItems(mergeStacks(raw), w, h).placed.map((e) => e.it);
 }
 
 // ───────────────────────────── AI loadouts ─────────────────────────────

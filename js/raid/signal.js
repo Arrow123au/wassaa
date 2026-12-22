@@ -5,55 +5,15 @@ import { dist2, makeRng } from '../core/util.js';
 import { STATIONS, nextRecording } from '../data/signals.js';
 import { newItem } from '../game/itemutil.js';
 import { makeGrid, autoPlace } from '../game/inventory.js';
-import { searchable } from './container.js';
+import { searchable, reservedTiles, walkingSites } from './container.js';
 
-const STEPS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-
-// Keep a free interaction radius around other loot, switches, locked doors and exits.
-function reservedTiles(raid) {
-  const { map } = raid;
-  const reserved = new Uint8Array(map.w * map.h);
-  const block = (tx, ty, w = 1, h = 1) => {
-    for (let y = ty - 1; y <= ty + h; y++) for (let x = tx - 1; x <= tx + w; x++) {
-      if (map.inBounds(x, y)) reserved[y * map.w + x] = 1;
-    }
-  };
-  for (const o of [...raid.containers, ...map.doors]) block(o.tx, o.ty);
-  for (const o of [...raid.ground, ...raid.switches]) block(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
-  for (const ex of raid.extracts) block(...ex.rect);
-  return reserved;
-}
-
-// Sample a band of walking distances, not straight-line distances across water or vault walls.
-// Restrict both points to the component of the actual spawn, even on maps with multiple islands.
+// Both sites are sampled in a band of walking distances and lie well apart from each other and from the runner.
 function site(raid, origin, min, max, reserved, rng) {
   const { map, player } = raid;
-  const w = map.w, start = Math.floor(origin.y / TILE) * w + Math.floor(origin.x / TILE);
-  const seen = new Uint8Array(w * map.h);
-  const queue = [start], options = [];
-  seen[start] = 1;
-  for (let d = 0, i = 0; d <= max && i < queue.length; d++) {
-    const end = queue.length;
-    for (; i < end; i++) {
-      const id = queue[i], tx = id % w, ty = (id - tx) / w;
-      let open = 0;
-      for (const [dx, dy] of STEPS) {
-        const nx = tx + dx, ny = ty + dy;
-        if (!map.walkable(nx, ny)) continue;
-        open++;
-        const key = ny * w + nx;
-        if (seen[key] || d === max) continue;
-        seen[key] = 1;
-        queue.push(key);
-      }
-      if (d < min || open < 3 || reserved[id] || !'".,:_='.includes(map.charAt(tx, ty))) continue;
-      const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
-      if (dist2(x, y, origin.x, origin.y) < (min * 0.65 * TILE) ** 2) continue;
-      if (origin !== player && dist2(x, y, player.x, player.y) < (13 * TILE) ** 2) continue;
-      options.push({ tx, ty, x, y });
-    }
-  }
-  return options.length ? rng.pick(options) : null;
+  const sites = walkingSites(raid, origin, min, max, reserved, (tx, ty, x, y) => '".,:_='.includes(map.charAt(tx, ty)) &&
+    dist2(x, y, origin.x, origin.y) >= (min * 0.65 * TILE) ** 2 &&
+    (origin === player || dist2(x, y, player.x, player.y) >= (13 * TILE) ** 2));
+  return sites.length ? rng.pick(sites) : null;
 }
 
 export function createSignal(raid) {

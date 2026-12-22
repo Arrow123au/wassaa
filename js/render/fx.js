@@ -61,8 +61,8 @@ const HOT_A = [1, 0.9, 0.7];
 const BUCKET_A = [0.95, 0.62, 0.32];
 
 // puff tints
-const T_CONC = 0, T_BRICK = 1, T_DIRT = 2, T_SMOKE = 3, T_MIST = 4, T_WATER = 5, T_WOOD = 6, T_GLASS = 7, T_STEP = 8, T_COUNT = 9;
-const T_COL = ['#bfc3b8', '#a97f6d', '#8f8571', '#8d9793', '#7a1e18', '#d6eae4', '#9a8366', '#d3e6e1', '#969e92'];
+const T_CONC = 0, T_BRICK = 1, T_DIRT = 2, T_SMOKE = 3, T_MIST = 4, T_WATER = 5, T_WOOD = 6, T_GLASS = 7, T_STEP = 8, T_FLARE = 9, T_COUNT = 10;
+const T_COL = ['#bfc3b8', '#a97f6d', '#8f8571', '#8d9793', '#7a1e18', '#d6eae4', '#9a8366', '#d3e6e1', '#969e92', '#c4614f'];
 const PUFF_VARS = 3;
 
 // weapon classes (muzzle look)
@@ -75,7 +75,7 @@ const MUZ = [
   /* dmr     */ { len: 32, wid: 11, halo: 32, light: 205, smoke: 2, smokeSize: 1.1 },
 ];
 const FS_IMPACT = 5, FS_PING = 6;  // flash styles beyond weapon classes
-const LIGHT_MUZZLE = '#ffd08c', LIGHT_SPARK = '#ffb064', LIGHT_PING = '#ffe4b4';
+const LIGHT_MUZZLE = '#ffd08c', LIGHT_SPARK = '#ffb064', LIGHT_PING = '#ffe4b4', LIGHT_FLARE = '#ff4d3a';
 
 // surfaces
 const SF_CONCRETE = 0, SF_BRICK = 1, SF_METAL = 2, SF_WOOD = 3, SF_GLASS = 4, SF_WATER = 5, SF_DIRT = 6,
@@ -283,6 +283,7 @@ function addLight(x, y, r, inten, color, life) {
   if (!L) L = worst;
   L.x = x; L.y = y; L.r = r; L.i0 = inten; L.i = inten; L.color = color; L.life = life; L.max = life; L.on = true;
   if (fresh) lights.push(L); // visible immediately, whatever the call order in the frame
+  return L;
 }
 
 /* ================================================================ decals (ring buffer) */
@@ -353,15 +354,28 @@ function surfCode(s) {
 
 /* ================================================================ spawners */
 
-function flare(x, y, dt) {
+const FLARE_R = 230, FLARE_I = 1.9;
+let flareL = null, flareT = 0, flareG = 1;
+/**
+ * The burning hand flare: call it every frame. It keeps one flickering light alive (which goes out by itself after the
+ * last call) under a slow column of smoke with a few sparks.
+ */
+function flare(x, y, dt, power, seen) {
   if (!fin(x) || !fin(y) || !(dt > 0)) return;
-  addLight(x, y, 210 + rnd() * 22, 0.84 + rnd() * 0.14, '#ff4d3a', Math.max(0.05, dt * 1.6));
-  if (Q.smoke && rnd() < Math.min(1, dt * 10)) {
-    puffs(air, P_PUFF, 1, T_BRICK, x, y, 3, -PI * 0.35, 0.7, 10, 26, 5, 9, 10, 18, 1.1, 2.0, 0.28, 0.44, 1.4);
+  const k = fin(power) ? clamp(power, 0, 1) : 1;
+  flareT += dt;
+  // The renderer dims lights behind walls and fog to a third. A brighter one there still shows from afar, and a weaker
+  // one in plain sight does not wash out the crate beside it. The change takes a moment, like the eye does.
+  flareG += ((seen ? 0.75 : 1.3) - flareG) * Math.min(1, dt * 5);
+  // the pool may have handed the record to a muzzle flash in the meantime
+  if (!flareL || !flareL.on || flareL.color !== LIGHT_FLARE) flareL = addLight(x, y, FLARE_R, FLARE_I, LIGHT_FLARE, 0.3);
+  flareL.x = x; flareL.y = y; flareL.life = flareL.max = 0.3;
+  flareL.r = FLARE_R * (0.55 + 0.45 * k * flareG) * (1 + 0.035 * noise1(flareT * 9));
+  flareL.i = flareL.i0 = FLARE_I * k * flareG * (0.88 + 0.12 * noise1(flareT * 13 + 51.7));
+  if (Q.smoke && rnd() < Math.min(1, dt * 9 * k)) {
+    puffs(air, P_PUFF, 1, T_FLARE, x, y - 4, 2, -PI * 0.42, 0.3, 16, 34, 3, 5, 15, 24, 1.5, 2.6, 0.24, 0.38, 0.9);
   }
-  if (rnd() < Math.min(1, dt * 8)) {
-    sparks(1, S_HOT, x, y, -PI * 0.5, 1.3, 28, 92, 0.08, 0.2, 4);
-  }
+  if (rnd() < Math.min(1, dt * 9 * k)) sparks(1, S_HOT, x, y, -PI * 0.5, 1.3, 28, 92, 0.08, 0.2, 4);
 }
 
 function muzzle(x, y, ang, wclass) {
@@ -1569,7 +1583,7 @@ function trails(bullets) {
  * All positions are world px; angles are radians (0 = east, clockwise positive).
  */
 export const FX = {
-  /** Active dynamic lights for the lighting pass: [{ x, y, r, i (0..1), color }]. Same array object forever;
+  /** Active dynamic lights for the lighting pass: [{ x, y, r, i (0..1, a flare up to 2.5), color }]. Same array object forever;
    *  rebuilt by update(), and new lights are appended the moment they spawn. Treat as read-only. */
   lights,
 
@@ -1616,7 +1630,8 @@ export const FX = {
   getShake,
   /** Floating text that pops, rises and fades (~1 s). color = CSS color (default bone), size = px (default 13). */
   text,
-  /** Persistent burning red road flare (mid-raid supply drop): pulsing crimson light, sparks and smoke. */
+  /** The burning red hand flare beside the supply crate: call every frame with dt. Optional power 0..1 (dying down) and
+   *  seen (in the player's sight, not behind a wall or fog). */
   flare,
 
   // ---- extras ----

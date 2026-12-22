@@ -53,6 +53,21 @@ export const SEARCH = { open: 0.5, base: 0.35, perCell: 0.12 };
 
 export const SIGNAL = { duration: 12, radius: 3 * TILE, pulse: 4, noise: 18 * TILE };
 
+/** The mid-raid supply crate under a red hand flare (supply.js). Seconds and tiles unless noted. */
+export const SUPPLY = {
+  at: [180, 230],            // it lands this far into the raid ...
+  minLeft: 150,              // ... unless less time than this is left to walk there, fight and get out
+  walk: [22, 60], apart: 15, // walking distance from the player, and the least distance as the crow flies
+  tries: 16, visitors: 2,    // of so many random spots, the first that at least two others would come to
+  exitGap: 8, bossGap: 18,   // kept clear around the exits and the boss's post
+  burn: 90,                  // light, smoke, callers and the HUD marker last this long; the crate stays
+  noise: 40 * TILE,          // px: AI within this look up when it lands (a glance, it moves nobody)
+  callers: [1, 3],           // this many of the nearest strays, wardens and rivals come to look, one after another
+  callFirst: 4, callEvery: 10, callRange: 48,
+  rummage: [8, 11],          // a rival takes this long to pick out one piece
+  flare: [26, 3],            // px from the crate's centre to the burning tip (sprite, light, smoke)
+};
+
 export const XP = {
   kill: { stray: 100, warden: 250, rival: 350, boss: 1200 },
   extract: 400,

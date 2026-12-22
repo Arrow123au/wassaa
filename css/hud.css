@@ -1,7 +1,7 @@
 /* FOGLINE in-raid HUD (hud agent). Everything lives inside #hud (pointer-events:none; z 10 above the
    touch layer). Positions come from CSS variables that js/ui/hud.js derives from Input.getLayout(),
    so the HUD stays clear of the touch controls and the safe areas. Prefixes: hud- hs- ht- hw- hx- hi-
-   tp- hm- he-. Only .hud-tap elements and the map overlay take pointer events. */
+   tp- hm- he- hf-. Only .hud-tap elements and the map overlay take pointer events. */
 
 #hud.hud {
   --top: calc(var(--safe-t) + 10px);
@@ -235,7 +235,7 @@
 .ln.bad { border-left-color: var(--red); }
 .ln.out { opacity: 0; }
 .ln .hi { flex: none; width: 13px; height: 13px; }
-.ln-t { min-width: 0; }
+.ln-t { min-width: 0; text-wrap: balance; }   /* never more lines, but 「封鎖物資箱」 stays in one piece on small phones */
 .ln-n { flex: none; color: var(--mist); font-size: 13px; }
 .ln-n:empty { display: none; }
 /* landscape: kill / event feed sits top-right under the corner buttons */
@@ -284,6 +284,32 @@
   cursor: pointer;
 }
 .tp-x .hi { width: 18px; height: 18px; stroke-width: 2.4; }
+
+/* ------------------------------------------------------------------ edge marker of a burning supply flare */
+.hud-flare {
+  /* 62 × 24 px: js/ui/hud.js (FL_W, FL_H) keeps this box clear of everything else */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 62px;
+  height: 24px;
+  margin: -12px 0 0 -31px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid rgba(255, 77, 58, .62);
+  border-radius: 12px;
+  background: rgba(30, 7, 5, .74);
+  opacity: 0;                    /* fades in, but is gone at once when something needs its place */
+  will-change: transform;
+}
+.hud-flare.on { opacity: 1; transition: opacity .2s; }
+.hud-flare::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--red); border-radius: 12px; opacity: 0; }
+.hud-flare.new::after { animation: hud-flare 1.1s ease-out 2; }
+.hf-arr { flex: none; width: 15px; height: 15px; color: var(--red); }
+.hf-arr .hi { width: 100%; height: 100%; }
+.hud-flare b { font-size: 16px; font-weight: 700; line-height: 1; }
 
 /* ------------------------------------------------------------------ interact prompt */
 .hud-prompt {
@@ -582,6 +608,7 @@
 
 /* ------------------------------------------------------------------ motion */
 @keyframes hud-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes hud-flare { from { opacity: .9; transform: none; } to { opacity: 0; transform: scale(1.45, 1.9); } }
 @keyframes hud-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hud-pop { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes hud-beat { 0%, 100% { opacity: 0; } 35% { opacity: 1; } }
@@ -590,5 +617,5 @@
 @keyframes hud-drip { 50% { transform: translateY(1.5px); } }
 @keyframes hud-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-bleed .hi, .hs-heal .hi, .hud-wp.empty .hw-mag, .ht-clock.tide .ht-tide { animation: none; }
+  .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-bleed .hi, .hs-heal .hi, .hud-wp.empty .hw-mag, .ht-clock.tide .ht-tide, .hud-flare.new::after { animation: none; }
 }

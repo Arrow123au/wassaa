@@ -1,15 +1,17 @@
 // FOGLINE in-raid HUD (hud agent, SPEC §9).
 // DOM for text (written only when a value changes) + one full-screen canvas for transient cues
 // (sound-direction ring + edge arcs, damage wedges, hit markers, edge chevrons toward seen hostiles that are
-// off-screen or under the HUD bands). Positions follow Input.getLayout() so nothing
-// sits under the touch controls. #hud is pointer-events:none; only the weapon card (tap = swap), the
-// extract guide (tap = next extract), the tip card and the map overlay take pointer events.
+// off-screen or under the HUD bands). A burning supply flare gets a small DOM marker at the same edge.
+// Positions follow Input.getLayout() so nothing sits under the touch controls. #hud is pointer-events:none;
+// only the weapon card (tap = swap), the extract guide (tap = next extract), the tip card and the map overlay
+// take pointer events.
 import { Input } from '../core/input.js';
 import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
 import { RAID, PLAYER, VISION, TILE, SIGNAL } from '../config.js';
 import { signalTarget, inSignalRange } from '../raid/signal.js';
+import { supplyState } from '../raid/supply.js';
 import { drawSignalOnMap, signalRoute } from './signalnav.js';
 import { def } from '../game/itemutil.js';
 import { factionName } from '../data/tasks.js';
@@ -31,7 +33,7 @@ const INTRO_TIME = 4.2;
 const TIP_TIME = 7;
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const CAL_JP = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ga' };
-const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '操作', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
+const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
 const TIPS_TOUCH = [
@@ -108,6 +110,7 @@ const chX = new Float32Array(CH_N), chY = new Float32Array(CH_N), chA = new Floa
 let chN = 0;
 const EP = [0, 0];                              // edgePoint() result
 const wAng = new Float32Array(WEDGE_N), wAge = new Float32Array(WEDGE_N).fill(99), wAmt = new Float32Array(WEDGE_N);
+const wX = new Float32Array(WEDGE_N), wY = new Float32Array(WEDGE_N), wR = new Float32Array(WEDGE_N);   // circle around the drawn wedge
 const hX = new Float32Array(HIT_N), hY = new Float32Array(HIT_N), hAge = new Float32Array(HIT_N).fill(99);
 const hKind = new Uint8Array(HIT_N), hWorld = new Uint8Array(HIT_N);
 let lastNoise = null;
@@ -125,7 +128,7 @@ const THUMBS = ['sneak', 'sprint', 'heal', 'swap', 'reload', 'interact'];
 const CORNERS = ['pause', 'inventory', 'map'];
 /** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
 const LZ = {
-  colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0,
+  colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
@@ -151,6 +154,8 @@ let msgT = 0, msgOn = false;
 let endKind = null;
 let dVig = -1, dSup = -1, dTideV = -1, dHurt = -1;
 let promptTxt = null, promptOn = null;
+const FL_W = 31, FL_H = 12;                     // half size of the flare marker (matches the CSS)
+let flOn = false, flX = -1, flY = -1, flRot = -1, flDist = -1, flSide = 1;
 
 // interact / buttons
 const B_INT = { visible: false, label: null };
@@ -215,6 +220,8 @@ function build() {
       '<div class="hud-toasts" aria-live="polite"></div>' +
       '<div class="hud-feed"></div>' +
     '</div>' +
+    // burning supply flare off-screen: arrow and distance at the edge of the free play area
+    '<div class="hud-flare" aria-hidden="true"><span class="hf-arr">' + svg(IC.arrow, 'f') + '</span><b class="num"></b></div>' +
     // interact prompt (full contextual label next to the interact button)
     '<div class="hud-prompt" hidden><span class="hp-key num">F</span><span class="hp-t"></span></div>' +
     // weapon card (bottom-centre)
@@ -259,6 +266,7 @@ function build() {
   E.guide = q('.ht-guide'); E.arr = q('.ht-arr'); E.gName = q('.ht-name'); E.gDist = q('.ht-dist'); E.gLbl = q('.ht-lbl'); E.gDots = q('.ht-dots');
   E.col = q('.hud-col'); E.tip = q('.hud-tip'); E.tipN = q('.tp-n'); E.tipT = q('.tp-t'); E.tipX = q('.tp-x');
   E.toasts = q('.hud-toasts'); E.feed = q('.hud-feed');
+  E.flare = q('.hud-flare'); E.flArr = q('.hf-arr'); E.flDist = q('.hud-flare b');
   E.prompt = q('.hud-prompt'); E.promptT = q('.hp-t'); E.promptK = q('.hp-key');
   E.wp = q('.hud-wp'); E.wName = q('.hw-name'); E.wMode = q('.hw-mode'); E.wAmmo = q('.hw-ammo');
   E.wMag = q('.hw-mag'); E.wRes = q('.hw-res'); E.wSlots = q('.hw-slots'); E.wAct = q('.hw-act'); E.wProg = q('.hw-prog i');
@@ -422,7 +430,7 @@ function syncLayout(force) {
   set('--ex-y', exY);
   set('--ex-r', exR);
   root.classList.toggle('ex-sm', exR < 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0;
+  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop;
   // kill feed home
   feedInCol = !feedBand;
   const feedHome = feedBand ? root : E.col;
@@ -498,12 +506,14 @@ function fitColumn() {
   }
 }
 
-/** Would the interact prompt (estimated box) touch a visible block of the column? */
+/** Estimated width (with the key cap on desktop) and left edge of the interact prompt. */
+const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + txt.length * 13);
+const promptX = (pw) => (LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2);
+
+/** Would the interact prompt touch a visible block of the column? */
 function promptBlocked(txt) {
   if (!colN || !LZ.prW) return false;
-  const pw = Math.min(LZ.prMax, 24 + txt.length * 13);
-  const x0 = LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2;
-  const x1 = x0 + pw;
+  const pw = promptW(txt), x0 = promptX(pw), x1 = x0 + pw;
   for (let i = 0; i < colN; i++) {
     if (LZ.colTopCur + colB[i] <= LZ.prY0 - 4) continue;
     if (LZ.prW / 2 + colHW[i] + 4 > x0 && LZ.prW / 2 - colHW[i] - 4 < x1) return true;
@@ -1296,7 +1306,7 @@ function drawCues(raid, dt) {
       t -= 6;
     }
     const b = t - L, nb = t - L * 0.62;
-    const bx = sx + c * b, by = sy + s * b;
+    wX[i] = sx + c * (t - L / 2); wY[i] = sy + s * (t - L / 2); wR[i] = L / 2 + 4;
     ctx.globalAlpha = a * 0.45; ctx.fillStyle = C_SHADE;
     wedgePath(sx, sy, c, s, t + 3, b - 3, nb, W + 4);
     ctx.fill();
@@ -1306,7 +1316,6 @@ function drawCues(raid, dt) {
     // faint arc behind the wedge
     ctx.globalAlpha = a * 0.35; ctx.strokeStyle = C_RED; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(sx, sy, Math.max(20, b - 6), ang - 0.32, ang + 0.32); ctx.stroke();
-    void bx; void by;
   }
 
   // ---- hit markers
@@ -1338,8 +1347,8 @@ function drawCues(raid, dt) {
   ctx.globalAlpha = 1;
 }
 
-/** Is the screen point within `m` px of a visible touch button or an idle stick ring? */
-function ctlHit(x, y, m) {
+/** Is the screen point (or a box of half size hw × hh around it) within `m` px of a visible touch button or an idle stick ring? */
+function ctlHit(x, y, m, hw = 0, hh = 0) {
   if (!touchCls) return false;
   let L = null;
   try { L = Input.getLayout(); } catch (e) { return false; }
@@ -1348,13 +1357,13 @@ function ctlHit(x, y, m) {
   for (const k in Bs) {
     const b = Bs[k];
     if (!b.visible) continue;
-    const dx = x - b.x, dy = y - b.y, rr = b.r + m;
+    const dx = Math.max(0, Math.abs(x - b.x) - hw), dy = Math.max(0, Math.abs(y - b.y) - hh), rr = b.r + m;
     if (dx * dx + dy * dy < rr * rr) return true;
   }
   const H = L.hints;
   if (H) for (const k in H) {
     const b = H[k];
-    const dx = x - b.x, dy = y - b.y, rr = b.r + m;
+    const dx = Math.max(0, Math.abs(x - b.x) - hw), dy = Math.max(0, Math.abs(y - b.y) - hh), rr = b.r + m;
     if (b.r > 0 && dx * dx + dy * dy < rr * rr) return true;
   }
   return false;
@@ -1386,6 +1395,70 @@ function wedgePath(sx, sy, c, s, tip, base, notch, W) {
   ctx.lineTo(sx + c * notch, sy + s * notch);
   ctx.lineTo(sx + c * base + s * W, sy + s * base - c * W);
   ctx.closePath();
+}
+
+/** Would the flare marker at (x, y) touch a control, an enemy chevron, the toast column, the prompt or the centre message? */
+function flareHit(x, y) {
+  if (ctlHit(x, y, 6, FL_W, FL_H)) return true;
+  for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < FL_W + 14 && Math.abs(y - chY[i]) < FL_H + 14) return true;
+  const mid = Math.abs(x - LZ.prW / 2), top = y - FL_H - 4;
+  for (let i = 0; i < colN; i++) if (mid < colHW[i] + FL_W + 4 && top < LZ.colTopCur + colB[i]) return true;
+  if (msgOn && mid < 130 && Math.abs(y - LZ.exY) < 40) return true;
+  if (!promptOn) return false;
+  const pw = promptW(promptTxt), px = promptX(pw);
+  return x + FL_W + 4 > px && x - FL_W - 4 < px + pw && y + FL_H + 4 > LZ.prY0 && top < LZ.prY0 + 32;
+}
+
+/**
+ * Place for the flare marker → EP: where the way to the crate leaves the picture, pulled in until it covers nothing.
+ * If that would be on top of the player, the nearest direction beside it. False: no room at the moment.
+ */
+function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
+  x0 += FL_W + 6; x1 -= FL_W + 6; y0 += FL_H + 6; y1 -= FL_H + 6;
+  const px = clamp(sx, x0, x1), py = clamp(sy, y0, y1);
+  for (let k = 0; k < 13; k++) {
+    const side = k & 1 ? flSide : -flSide, a = ang + side * ((k + 1) >> 1) * 0.2, c = Math.cos(a), s = Math.sin(a);
+    let t = Math.min(c > 1e-4 ? (x1 - px) / c : c < -1e-4 ? (x0 - px) / c : 1e9, s > 1e-4 ? (y1 - py) / s : s < -1e-4 ? (y0 - py) / s : 1e9);
+    for (; t >= 0; t -= 6) {
+      const x = px + c * t, y = py + s * t;
+      if (Math.hypot(Math.max(0, Math.abs(x - sx) - FL_W), Math.max(0, Math.abs(y - sy) - FL_H)) < 30) break;
+      if (flareHit(x, y)) continue;
+      if (k) flSide = side;   // stay on that side next time
+      EP[0] = Math.round(x); EP[1] = Math.round(y);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Edge marker toward the burning supply flare. It steps aside for damage wedges and is gone once the crate is reached. */
+function updateFlare(raid, p) {
+  const d = raid.supplyDrop, cam = raid.cam;
+  let on = !!(d && d.active && !d.reached && raid.state === 'play' && !p.dead && !exOn && cam && cam.zoom > 0);
+  if (on) {
+    const z = cam.zoom, vw = cam.vw, vh = cam.vh;
+    const x0 = Math.max(0, LZ.sL), x1 = Math.min(vw, LZ.sR), y0 = LZ.bT, y1 = Math.min(vh, LZ.wpT);
+    const x = (d.x - cam.x) * z + vw / 2, y = (d.y - cam.y) * z + vh / 2;
+    // it goes once the crate is well inside the picture: a swaying camera must not make it blink
+    const m = flOn ? 28 : 0;
+    on = x < x0 + m || x > x1 - m || y < y0 + m || y > y1 - m;
+    if (on) {
+      const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
+      on = flarePlace(sx, sy, Math.atan2(y - sy, x - sx), x0, y0, x1, y1);
+      const mx = EP[0], my = EP[1];
+      for (let i = 0; i < WEDGE_N && on; i++) {
+        if (wAge[i] < WEDGE_LIFE && Math.hypot(Math.max(0, Math.abs(mx - wX[i]) - FL_W), Math.max(0, Math.abs(my - wY[i]) - FL_H)) < wR[i] + 2) on = false;
+      }
+      if (on) {
+        if (mx !== flX || my !== flY) { flX = mx; flY = my; E.flare.style.transform = 'translate(' + mx + 'px,' + my + 'px)'; }
+        const ri = (Math.round(Math.atan2(y - my, x - mx) * 90 / Math.PI) + 180) % 180;
+        if (ri !== flRot) { flRot = ri; E.flArr.style.transform = ROT[ri]; }
+        const n = Math.max(1, Math.round(Math.hypot(d.x - p.x, d.y - p.y) / TILE));
+        if (n !== flDist) { flDist = n; setText(E.flDist, num(n) + 'm'); }
+      }
+    }
+  }
+  if (on !== flOn) { flOn = on; E.flare.classList.toggle('on', on); E.flare.classList.toggle('new', on && d.t < 3); }
 }
 
 function clearCues() {
@@ -1435,6 +1508,32 @@ function buildMapImage(raid) {
   mapImgRaid = raid; mapImgVer = m.version;
 }
 
+/** What the labels on the chart must not cover, in its CSS px: [x0, y0, x1, y1, weight]. */
+const mapBox = [];
+const keepClear = (x, y, hw, hh, w = 1) => mapBox.push([x - hw, y - hh, x + hw, y + hh, w]);
+
+/**
+ * Label on a dark plate at the first of its places that covers nothing, else where it covers least. Always inside the
+ * chart. A place is [x, sx, y, sy]: a point and which way the plate extends from it (-1, 0 = centred, 1).
+ */
+function mapLabel(c, text, px, color, cw, ch, places) {
+  c.font = '700 ' + px + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
+  const hw = c.measureText(text).width / 2 + 4, hh = px * 0.7;
+  let lx = 0, ly = 0, least = Infinity;
+  for (const [ax, sx, ay, sy] of places) {
+    const x = clamp(ax + sx * hw, hw, cw - hw), y = clamp(ay + sy * hh, hh, ch - hh);
+    let cover = 0;
+    for (const b of mapBox) cover += b[4] * Math.max(0, Math.min(b[2], x + hw) - Math.max(b[0], x - hw)) * Math.max(0, Math.min(b[3], y + hh) - Math.max(b[1], y - hh));
+    if (cover < least) { least = cover; lx = x; ly = y; }
+    if (!cover) break;
+  }
+  c.fillStyle = 'rgba(5,8,7,0.8)';
+  c.fillRect(lx - hw, ly - hh, hw * 2, hh * 2);
+  c.fillStyle = color; c.textAlign = 'center'; c.fillText(text, lx, ly + 0.5);
+  keepClear(lx, ly, hw, hh);
+}
+
+const AROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
 const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '#9fb3ab', unknown: '#9fb3ab', closed: '#6f827b' };
 
 function composeMap(raid) {
@@ -1476,55 +1575,49 @@ function composeMap(raid) {
     c.fillStyle = sw.on ? '#8cc49a' : C_OCHRE; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
-  // mid-raid supply drop (red flare)
-  if (raid.supplyDrop) {
-    const sd = raid.supplyDrop;
-    const x = sd.x * k, y = sd.y * k, r = Math.max(5, s * 1.7);
-    c.fillStyle = sd.active ? 'rgba(255,77,58,0.28)' : 'rgba(159,179,171,0.18)';
-    c.beginPath(); c.arc(x, y, r * 2, 0, TAU); c.fill();
-    c.fillStyle = sd.active ? C_RED : C_MIST;
-    c.beginPath(); c.arc(x, y, r * 0.9, 0, TAU); c.fill();
-    c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
-    const df = clamp(Math.round(s * 3.0), 10, 13);
-    c.font = '700 ' + df + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
-    const dn = '封鎖物資箱';
-    const tw = c.measureText(dn).width;
-    const lx = clamp(x, tw / 2 + 4, cw - tw / 2 - 4), ly = y + r + df * 0.85;
-    c.fillStyle = 'rgba(5,8,7,0.82)';
-    c.fillRect(lx - tw / 2 - 4, ly - df * 0.65, tw + 8, df * 1.3);
-    c.fillStyle = sd.active ? '#ffb3a8' : C_MIST;
-    c.textAlign = 'center'; c.fillText(dn, lx, ly + 0.5);
-  }
+  // Marks first, then the labels around them: extracts, the radio or its box, the supply crate, and the scale bar in the
+  // bottom corner that is free of them.
+  const ef = clamp(Math.round(s * 3.3), 11, 15), sb = 30 * s;
+  const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
+  const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
+  mapBox.length = 0;
+  for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);
+  if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
+  if (sd) keepClear(dx, dy, sr + 2, sr + 2);
+  const bx = mapBox.some((b) => b[0] < sb + 40 && b[3] > ch - 20) ? cw - sb - 40 : 0;
+  keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
   // extracts
-  const ef = clamp(Math.round(s * 3.3), 11, 15);
-  const list = exInfo || [];
-  const selEx = gEx;
   for (const e of list) {
     const ex = e.ex;
     const col = ST_COL[e.status] || C_MIST;
     const x = ex.x * k, y = ex.y * k, w = Math.max(5, ex.w * k), h = Math.max(5, ex.h * k);
     c.globalAlpha = 0.35; c.fillStyle = col; c.fillRect(x, y, w, h);
-    c.globalAlpha = 1; c.lineWidth = ex === selEx ? 2.5 : 1.5; c.strokeStyle = col;
+    c.globalAlpha = 1; c.lineWidth = ex === gEx ? 2.5 : 1.5; c.strokeStyle = col;
     if (e.status === 'unknown') c.setLineDash([3, 2]);
     c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     c.setLineDash([]);
-    // label (kept inside the canvas)
-    c.font = '700 ' + ef + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
-    const name = e.name + (e.status === 'open' ? '' : '　' + e.label);
-    const tw = c.measureText(name).width;
-    let lx = x + w / 2, ly = y - ef * 0.9;
-    if (ly < ef) ly = y + h + ef * 0.9;
-    lx = clamp(lx, tw / 2 + 4, cw - tw / 2 - 4);
-    c.fillStyle = 'rgba(5,8,7,0.78)';
-    c.fillRect(lx - tw / 2 - 4, ly - ef * 0.7, tw + 8, ef * 1.4);
-    c.fillStyle = col; c.textAlign = 'center'; c.fillText(name, lx, ly + 0.5);
+    const mx = x + w / 2, up = y - ef * 0.2, down = y + h + ef * 0.2;
+    mapLabel(c, e.name + (e.status === 'open' ? '' : '　' + e.label), ef, col, cw, ch,
+      [[mx, 0, up, -1], [mx, 0, down, 1], [x + w, 1, up, -1], [x, -1, up, -1], [x + w, 1, down, 1], [x, -1, down, 1],
+        [x + w + 3, 1, y + h / 2, 0], [x - 3, -1, y + h / 2, 0]]);
   }
-  // scale bar: 50 m
-  const sb = 50 * s;
+  // the supply crate: red while its flare burns, then grey, an empty ring once nothing is left in it
+  if (sd) {
+    const st = supplyState(sd), burning = st === 'burning', places = [];
+    if (burning) { c.fillStyle = 'rgba(255,77,58,0.28)'; c.beginPath(); c.arc(dx, dy, sr * 2, 0, TAU); c.fill(); }
+    c.beginPath(); c.arc(dx, dy, sr * 0.9, 0, TAU);
+    c.fillStyle = burning ? C_RED : st === 'out' ? C_MIST : '#0b1110'; c.fill();
+    c.lineWidth = 1.5; c.strokeStyle = st === 'empty' ? C_MIST : 'rgba(5,8,7,0.9)'; c.stroke();
+    for (const z of m.zones || []) if (z.rect && z.name) keepClear((z.rect[0] + z.rect[2] / 2) * s, (z.rect[1] + z.rect[3] / 2) * s, z.name.length * zf / 2, zf / 2, 0.2);
+    for (let r = sr + 5; r < sr + 5 + ef * 5; r += ef * 1.6) for (const [sx, sy] of AROUND) places.push([dx + sx * r, sx, dy + sy * r, sy]);
+    mapLabel(c, sd.container.name + (st === 'empty' ? '(空)' : ''), clamp(Math.round(s * 3), 10, 13), burning ? '#ffb3a8' : C_MIST, cw, ch, places);
+  }
+  // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
   c.strokeStyle = 'rgba(232,228,216,0.75)'; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(8, ch - 10); c.lineTo(8 + sb, ch - 10); c.moveTo(8, ch - 14); c.lineTo(8, ch - 6); c.moveTo(8 + sb, ch - 14); c.lineTo(8 + sb, ch - 6); c.stroke();
+  const b0 = bx + 8, b1 = b0 + sb;
+  c.beginPath(); c.moveTo(b0, ch - 10); c.lineTo(b1, ch - 10); c.moveTo(b0, ch - 14); c.lineTo(b0, ch - 6); c.moveTo(b1, ch - 14); c.lineTo(b1, ch - 6); c.stroke();
   c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
-  c.fillText('50m', 14 + sb, ch - 10);
+  c.fillText('30m', b1 + 6, ch - 10);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
   mapMeX = mapMeY = -1e9; mapMeRot = -1;
@@ -1538,7 +1631,7 @@ function mapSignature(raid) {
   }
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
-  if (raid.supplyDrop) sig += '|D' + (raid.supplyDrop.active ? '1' : '0');
+  if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
   return sig + (gEx ? gEx.id : '');
 }
 
@@ -1620,6 +1713,7 @@ function resetCaches() {
   wW = undefined; wMag = -1; wMagMax = 0; wLow = null; wRes = -2; wAmmoId = undefined; wAct = -1; wProg = -1; wSlots = -1;
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
   endKind = null; dVig = dSup = dTideV = dHurt = -1; promptTxt = null; promptOn = null;
+  flOn = false; flX = flY = flRot = flDist = -1;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
   colH = 0; colN = 0; LZ.colTopCur = -1;
 }
@@ -1632,6 +1726,7 @@ function resetDom() {
   root.classList.remove('ex-on', 'intro-hide');
   endTips();
   show(E.prompt, false);
+  E.flare.classList.remove('on', 'new');
   clearLines(toasts); clearLines(feeds);
   closeMap();
   E.st.classList.remove('low', 'crit');
@@ -1733,11 +1828,12 @@ export const HUD = {
     updateButtons(raid, p);
     updateCenter(raid, dt);
     updateTints(raid, p, dt);
-    tickLines(toasts, dt);
+    if (!overlayOpen(raid)) tickLines(toasts, dt);   // a message under the loot screen or the map waits to be read
     tickLines(feeds, dt);
     tickIntroTips(raid, dt);
     if (raid.state === 'play' && !raid.paused) scanNoises(raid);
     drawCues(raid, cueDt);
+    updateFlare(raid, p);
     if (mapOn) updateMap(raid, dt, slow);
   },
 
@@ -1812,10 +1908,12 @@ export const HUD = {
   /** dev / tests: a few internal counters */
   _dbg() {
     let pings = 0, wedges = 0, hits = 0;
+    const wedge = [];
     for (let i = 0; i < PING_N; i++) if (pAge[i] < PING_LIFE) pings++;
-    for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) wedges++;
+    for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) { wedges++; wedge.push([wX[i], wY[i], wR[i]].map(Math.round)); }
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
-    return { pings, wedges, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length };
+    return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
+      flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)) };
   },
 
   /** Raid over: hide everything and reset state. */

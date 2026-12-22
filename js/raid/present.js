@@ -9,6 +9,7 @@ import { Input } from '../core/input.js';
 import { HUD } from '../ui/hud.js';
 import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
+import { SUPPLY } from '../config.js';
 
 const isPlayer = (a) => !!a && a.kind === 'player';
 
@@ -136,7 +137,7 @@ export function initPresent() {
   on('extract_tick', () => { play('extract_tick'); try { Input.haptic(12); } catch (err) { /* ignore */ } });
   on('extract_cancel', () => play('ui_error', { vol: 0.5 }));
   on('siren', ({ ex }) => play('siren', { x: ex.x + ex.w / 2, y: ex.y + ex.h / 2 }));
-  on('supply_drop', ({ drop }) => { if (drop) play('extract_open', { x: drop.x, y: drop.y, vol: 0.9 }); });
+  on('supply_drop', ({ drop }) => play('supply', { x: drop.x, y: drop.y }));
   on('alert', ({ a, level }) => {
     if (!a || level !== 'combat') return;
     if (d2(a.x, a.y) < 760 * 760) play('voice_alert', { x: a.x, y: a.y, occluded: occluded(a.x, a.y) });
@@ -169,7 +170,11 @@ export function present(raid, dt, paused) {
     FX.trails(raid.bullets);
     FX.update(dt);
     const sd = raid.supplyDrop;
-    if (sd && sd.active && typeof FX.flare === 'function') FX.flare(sd.x + 12, sd.y + 8, dt);
+    // it dies down over its last seconds; nothing to paint while it is far off the screen
+    if (sd?.active && d2(sd.x, sd.y) < 1200 * 1200) {
+      const x = sd.x + SUPPLY.flare[0], y = sd.y + SUPPLY.flare[1];
+      FX.flare(x, y, dt, (SUPPLY.burn - sd.t) / 8, d2(x, y) < raid.cond.visRange ** 2 && raid.los(raid.player.x, raid.player.y, x, y));
+    }
   });
 }
 

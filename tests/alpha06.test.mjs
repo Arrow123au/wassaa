@@ -20,6 +20,7 @@ import { newItem } from '../js/game/itemutil.js';
 import { GameMap } from '../js/world/map.js';
 import { findPath } from '../js/world/path.js';
 import { Raid } from '../js/raid/raid.js';
+import { updateSupply } from '../js/raid/supply.js';
 import { FX } from '../js/render/fx.js';
 import { Audio } from '../js/core/audio.js';
 
@@ -93,7 +94,7 @@ test('Kurosaki Shipyard passes mapcheck, level-5 gate, pathfinding, vault, paid 
   const sw = r2.switches.find((s) => s.id === barge.switchId);
   r2.player.x = sw.x; r2.player.y = sw.y; r2.t = 20;
   r2.updateInteract();
-  assert.equal(r2.interactTarget?.label, '水門制御盤を操作');
+  assert.equal(r2.interactTarget?.label, '水門制御盤を起動');
   assert.ok(r2.interact());
   assert.equal(barge.openAt, 70);
   enter(r2, barge);
@@ -119,15 +120,18 @@ test('mid-raid Red Flare Supply Drop spawns deterministically outdoors with v_fl
   assert.equal(r1.supplyDropAt, r2.supplyDropAt);
   assert.ok(r1.supplyDropAt >= 180 && r1.supplyDropAt <= 230);
 
+  const open = r1.map.tiles.slice(), at = (tx, ty) => String.fromCharCode(open[ty * r1.map.w + tx]);
   r1.t = r1.supplyDropAt;
   r2.t = r2.supplyDropAt;
-  r1.updateSupplyDrop(0.1);
-  r2.updateSupplyDrop(0.1);
+  updateSupply(r1, 0.1);
+  updateSupply(r2, 0.1);
   assert.ok(r1.supplyDrop && r1.supplyDrop.active);
-  assert.deepEqual([r1.supplyDrop.tx, r1.supplyDrop.ty], [r2.supplyDrop.tx, r2.supplyDrop.ty]);
-  assert.ok('",.:'.includes(r1.map.charAt(r1.supplyDrop.tx, r1.supplyDrop.ty)));
-  assert.ok(r1.map.reachable(r1.supplyDrop.tx, r1.supplyDrop.ty));
-  assert.equal(r1.supplyDrop.container.flareDrop, true);
+  const { tx, ty } = r1.supplyDrop;
+  assert.deepEqual([tx, ty], [r2.supplyDrop.tx, r2.supplyDrop.ty]);
+  assert.ok('",.:'.includes(at(tx, ty)));
+  assert.ok(r1.map.blocksMove(tx, ty), 'as solid as any other container');
+  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) assert.ok(r1.map.walkable(tx + dx, ty + dy) && r1.map.reachable(tx + dx, ty + dy));
+  assert.equal(r1.supplyDrop.container.kind, 'supply');
   assert.equal(r1.supplyDrop.container.name, '封鎖物資箱');
   assert.ok(countItem([r1.supplyDrop.container.grid], 'v_flarebox') >= 1);
 
@@ -140,7 +144,7 @@ test('mid-raid Red Flare Supply Drop spawns deterministically outdoors with v_fl
   // Once emptied and searched, flare deactivates
   r1.supplyDrop.container.searched = true;
   r1.supplyDrop.container.grid.items = [];
-  r1.updateSupplyDrop(0.1);
+  updateSupply(r1, 0.1);
   assert.equal(r1.supplyDrop.active, false);
 });
 

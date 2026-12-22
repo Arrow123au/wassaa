@@ -6,7 +6,7 @@ import { GameMap } from '../world/map.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems, findItem } from '../game/inventory.js';
-import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGround, rollLoadout, rollSupplyDrop } from '../data/loot.js';
+import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { updateBullets } from './combat.js';
 import { updatePlayer } from './player.js';
@@ -15,13 +15,14 @@ import { HOSTILE } from '../config.js';
 import { raidPerks } from '../game/hideout.js';
 import { searchable } from './container.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
+import { scheduleSupply, updateSupply } from './supply.js';
 
 const T = TILE;
-const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要操作' };
+const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
 export class Raid {
   /**
-   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev? }
+   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, supply? (false: no supply crate) }
    */
   constructor(o) {
     this.seed = (o.seed ?? Math.floor(Math.random() * 1e9)) >>> 0;
@@ -104,9 +105,6 @@ export class Raid {
       for (let i = 0; i < (md.boss.guards || 0); i++) this.spawnAI('warden', bx + rng.range(-70, 70), by + rng.range(-70, 70), { role: 'guard', leader: this.actors[this.actors.length - 1 - i] });
     }
     this.nextReinforce = rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
-    this.dropRng = makeRng((this.seed ^ 0x5f3759df) >>> 0);
-    this.supplyDrop = null;
-    this.supplyDropAt = Math.min(this.timeLimit * 0.42, this.dropRng.range(180, 230));
 
     // --- player
     const spawns = (md.playerSpawns && md.playerSpawns.length ? md.playerSpawns.map((p) => Array.isArray(p) ? p : [p.x, p.y]) : this.map.spawnTiles);
@@ -149,6 +147,7 @@ export class Raid {
     if (o.dev && o.dev.god) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     this.signal = createSignal(this);
+    scheduleSupply(this, o.supply !== false);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -301,7 +300,7 @@ export class Raid {
     this.updateExtract(dt);
     this.updateSwitchExtracts();
     this.updateReinforcements();
-    this.updateSupplyDrop(dt);
+    updateSupply(this, dt);
     if (this.timeLeft <= 0 && this.state === 'play') this.updateTide(dt);
   }
 
@@ -386,7 +385,7 @@ export class Raid {
     }
     for (const s of this.switches) {
       const d = Math.sqrt(dist2(p.x, p.y, s.x, s.y)) - 10;
-      if (d < R && !s.on) consider('switch', s, d, s.name + 'を操作');
+      if (d < R && !s.on) consider('switch', s, d, s.name + 'を起動');
     }
     for (const dr of this.map.doors) {
       if (dr.open) continue;
@@ -574,7 +573,7 @@ export class Raid {
       if (inEx.kind === 'paid') msg = '通過料 ' + (inEx.cost || 0).toLocaleString('ja-JP') + ' CR が必要';
       if (inEx.kind === 'switch') {
         const sw = this.switches.find((s) => s.id === inEx.switchId);
-        msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の操作が必要' : inEx.name + 'の到着まで ' + Math.ceil(inEx.openAt - this.t) + ' 秒';
+        msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の起動が必要' : inEx.name + 'の到着まで ' + Math.ceil(inEx.openAt - this.t) + ' 秒';
       }
       emit('toast', { msg, kind: 'warn' });
     }
@@ -608,69 +607,12 @@ export class Raid {
       if (ex.kind === 'chance') { if (!ex.known) { status = 'unknown'; label = '不明'; } else if (!ex.open) { status = 'closed'; label = '使用不可'; } }
       else if (ex.kind === 'paid' && !ex.paid) { status = 'paid'; label = (ex.cost || 0).toLocaleString('ja-JP') + ' CR'; }
       else if (ex.kind === 'switch') {
-        if (ex.openAt == null) { status = 'locked'; label = '要操作'; }
+        if (ex.openAt == null) { status = 'locked'; label = '要起動'; }
         else if (this.t < ex.openAt) { status = 'pending'; label = '到着まで ' + Math.ceil(ex.openAt - this.t) + '秒'; }
       }
       const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
       return { ex, id: ex.id, name: ex.name, kind: ex.kind, status, label, dist: Math.sqrt(dist2(p.x, p.y, cx, cy)), ang: Math.atan2(cy - p.y, cx - p.x) };
     });
-  }
-
-  /** Spawn the mid-raid blockade supply crate with a burning red signal flare (deterministic). */
-  spawnSupplyDrop() {
-    if (this.supplyDrop) return this.supplyDrop;
-    const rng = this.dropRng || this.rng, m = this.map, p = this.player;
-    const used = new Set(this.containers.map((c) => c.ty * m.w + c.tx));
-    const cands = [];
-    for (let ty = 3; ty < m.h - 3; ty++) {
-      for (let tx = 3; tx < m.w - 3; tx++) {
-        const ch = m.charAt(tx, ty);
-        if (!'",.:'.includes(ch) || used.has(ty * m.w + tx) || !m.reachable(tx, ty)) continue;
-        const wx = tx * T + T / 2, wy = ty * T + T / 2;
-        if (p && dist2(wx, wy, p.x, p.y) < 480 * 480) continue;
-        const tier = m.tierAt(tx, ty);
-        cands.push([tx, ty, tier >= 2 ? 3 : 1]);
-      }
-    }
-    if (!cands.length) return null;
-    const pick = rng.weighted(cands.map((c) => [c, c[2]])) || cands[0];
-    const [tx, ty] = pick;
-    const cd = CONTAINERS.crate;
-    const grid = makeGrid(cd.grid[0], cd.grid[1], 'loot');
-    let items = [];
-    try { items = rollSupplyDrop(rng) || []; } catch (e) { console.error(e); }
-    for (const it of items) autoPlace(grid, it);
-    rng.shuffle(grid.items);
-    const wx = tx * T + T / 2, wy = ty * T + T / 2;
-    const cont = {
-      id: 'c' + this.containers.length, kind: 'crate', flareDrop: true, name: '封鎖物資箱',
-      x: wx, y: wy, tx, ty, grid, tier: 3, searched: grid.items.length === 0, revealed: 0,
-      total: grid.items.length, opened: false, searchT: 0,
-      orig: new Set(grid.items.map((e) => e.it.u)), seen: new Set(),
-    };
-    this.containers.push(cont);
-    this.supplyDrop = { x: wx, y: wy, tx, ty, container: cont, t: 0, pulseT: 0, active: true };
-    this.emitNoise(wx, wy, 1300, 'switch', null);
-    emit('supply_drop', { drop: this.supplyDrop });
-    emit('toast', { msg: '赤い発煙筒が上がった。封鎖物資箱の位置を地図に記録', kind: 'info' });
-    return this.supplyDrop;
-  }
-
-  updateSupplyDrop(dt) {
-    if (this.state !== 'play' || !this.extracts.length) return;
-    if (!this.supplyDrop) {
-      if (this.t >= this.supplyDropAt && this.timeLeft > 120) this.spawnSupplyDrop();
-      return;
-    }
-    const sd = this.supplyDrop;
-    sd.t += dt;
-    if (sd.container.searched && sd.container.grid.items.length === 0) { sd.active = false; return; }
-    if (sd.t > 210) { sd.active = false; return; }
-    sd.pulseT += dt;
-    if (sd.pulseT >= 14) {
-      sd.pulseT = 0;
-      this.emitNoise(sd.x, sd.y, 440, 'loot', null);
-    }
   }
 
   updateReinforcements() {

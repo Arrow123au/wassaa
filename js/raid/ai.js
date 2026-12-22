@@ -21,9 +21,9 @@
 // path. Movement only through a.moveInput / a.faceTowards (positions are only written to un-stick in an emergency).
 import { findPath, smoothPath, lineWalkable } from '../world/path.js';
 import { emit } from '../core/events.js';
-import { TILE, NOISE, PLAYER } from '../config.js';
+import { TILE, NOISE, PLAYER, SUPPLY } from '../config.js';
 import { angleDiff } from '../core/util.js';
-import { def } from '../game/itemutil.js';
+import { def, itemValue } from '../game/itemutil.js';
 
 const T = TILE;
 const HT = T / 2;
@@ -42,6 +42,8 @@ const WALK_CAP = 1.3;                  // walk-in offset cap (× the clean-miss 
 const AVA_DETECT = 0.5, AVA_ERR = 1.7, AVA_REACT = 0.35, AVA_SETTLE = 0.6;
 const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this close, when they attack, or on our turf
 const AVA_GRACE = 45;                  // s: no AI-vs-AI fights are started before this (spawn groups spread out first)
+
+const LOOT_TIME = [3, 6];             // s a rival spends at a container
 
 const NAV_IDLE = 0, NAV_WAIT = 1, NAV_GO = 2, NAV_DONE = 3, NAV_FAIL = 4;
 // combat sub-states
@@ -243,6 +245,32 @@ export function aiUpdate(raid, a, dt) {
   if (prof) { AI_DEBUG.ms += performance.now() - t0; AI_DEBUG.updates++; }
 }
 
+/**
+ * Would this AI leave its patrol for a light at (x, y)? Never the boss group or a sentry, nobody who is fighting or
+ * already on somebody's trail, nobody beyond its leash and no rival on its way out.
+ */
+export function aiFree(a, x, y) {
+  const b = a.brain;
+  return !a.dead && !!b && (b.kind === 'stray' || b.kind === 'warden' || b.kind === 'rival') && b.role !== 'sentry' &&
+    (calm(b.state) || (b.state === 'suspicious' && b.stimKind === 'supply')) &&
+    b.rphase !== 'extract' && b.rphase !== 'leaving' && canInv(b, x, y);
+}
+
+/** Call a free AI to the supply crate whose flare it can see (supply.js adds it to `drop.called`). False: it cannot go. */
+export function aiLure(raid, a, drop) {
+  const b = a.brain;
+  if (!aiFree(a, drop.x, drop.y) || !snapReach(raid, shared(raid), a, drop.x, drop.y, 2)) return false;
+  if (b.kind === 'rival') {                   // comes for the contents: its next container (rivalPickContainer)
+    setState(raid, a, b, 'patrol');
+    b.rphase = 'roam';
+    b.leaveAt = Math.max(b.leaveAt, raid.t + 60);
+  } else {                                    // looks up first, then walks over and searches the place once
+    enterSuspicious(raid, a, b, drop.x, drop.y, 'supply', false);
+    b.stimStrong = true;
+  }
+  return true;
+}
+
 function fallback(raid, a, dt) {
   const b = a.brain;
   if (b) {
@@ -255,11 +283,12 @@ function fallback(raid, a, dt) {
 
 function makeBrain(raid, a, info, kind, role) {
   const home = info.home && info.home.length >= 2 ? info.home : [a.x, a.y];
+  const n = raid.actors.length;   // staggers the perception; not a.id, which counts on from raid to raid: a seed repeats its raid
   return {
     kind, P: KIND[kind], role, state: 'patrol', stT: raid.t, home, zone: null, rect: null,
     leader: null, slot: 0, guards: null, heading: 0, slotJ: 0, slotD: 0, anchorX: a.x, anchorY: a.y, anchorT: raid.t,
     // perception (cached between evaluations)
-    percDt: 1 / (8 + (a.id % 5)), percIn: ((a.id * 7) % 10) / 10 * 0.1 + 0.01,
+    percDt: 1 / (8 + (n % 5)), percIn: ((n * 7) % 10) / 10 * 0.1 + 0.01,
     seen: null, seenRate: 0, seenD: 0, tgt: null, tVis: false, tD: 0, lkx: 0, lky: 0, lkT: -99, lvx: 0, lvy: 0,
     noiseSeen: 0, prevHurtT: a.hurtT,
     stimX: a.x, stimY: a.y, stimKind: '', stimFast: false, stimStrong: false, susEnd: 0, alertEmitT: -99, shoutT: -99,
@@ -481,6 +510,10 @@ function onNoise(raid, S, a, b, n, d) {
     a.alert = Math.max(a.alert, 0.5);
     if (b.state === 'investigate' && b.stimKind === 'ally' && dist2(x, y, b.stimX, b.stimY) < 9 * T * T) return;
     enterInvestigate(raid, a, b, x, y, 'ally', true, true);
+    return;
+  }
+  if (k === 'supply') {                       // the crate lands: everybody looks up, only the called ones go (aiLure)
+    if (calm(b.state)) enterSuspicious(raid, a, b, n.x, n.y, k, false);
     return;
   }
   const P = b.P;
@@ -979,7 +1012,10 @@ function patrolRival(raid, S, a, b, dt) {
       const c = b.cont;
       if (c) a.faceTowards(Math.atan2(c.y - a.y, c.x - a.x), dt, b.P.lookTurn);
       if (raid.t >= b.lootNoiseT) { b.lootNoiseT = raid.t + raid.rng.range(1, 1.6); raid.emitNoise(a.x, a.y, NOISE.search || 110, 'loot', a); }
-      if (raid.t >= b.lootEnd) { b.rphase = 'roam'; b.cont = null; b.hasGoal = false; navReset(b); }
+      if (raid.t >= b.lootEnd) {
+        if (c && c.kind === 'supply') pocketBest(raid, a, c);
+        b.rphase = 'roam'; b.cont = null; b.hasGoal = false; navReset(b);
+      }
       return;
     }
     default: break;
@@ -1002,13 +1038,25 @@ function patrolRival(raid, S, a, b, dt) {
     b.hasGoal = false;
     if (b.cont) {
       S.looted.add(b.cont);
-      b.rphase = 'loot'; b.lootEnd = raid.t + raid.rng.range(3, 6); b.lootNoiseT = raid.t + 0.4; b.lootN++;
+      const supply = b.cont.kind === 'supply';
+      if (supply && !b.cont.opened) { b.cont.opened = true; emit('open', { c: b.cont }); }
+      b.rphase = 'loot'; b.lootEnd = raid.t + raid.rng.range(...(supply ? SUPPLY.rummage : LOOT_TIME)); b.lootNoiseT = raid.t + 0.4; b.lootN++;
     }
   } else if (st === NAV_FAIL) {
     if (b.cont) S.looted.add(b.cont);
     b.hasGoal = false; b.cont = null; b.rivalFail++;
     if (b.rivalFail > 3) { b.rzone = null; b.rivalFail = 0; }
   }
+}
+
+/** Rivals only pretend to empty ordinary containers. From the supply crate they really carry off the best piece. */
+function pocketBest(raid, a, c) {
+  const items = c.grid.items;
+  if (!items.length || (raid.looting && raid.looting.obj === c)) return;
+  let k = 0;
+  for (let i = 1; i < items.length; i++) if (itemValue(items[i].it) > itemValue(items[k].it)) k = i;
+  a.inv.carry.push(items.splice(k, 1)[0].it);   // it is on the corpse if somebody stops them
+  c.total = items.length;
 }
 
 function rivalPickZone(raid, S, a, b) {
@@ -1025,6 +1073,11 @@ function rivalPickZone(raid, S, a, b) {
 }
 
 function rivalPickContainer(raid, S, a, b) {
+  const sd = raid.supplyDrop;
+  if (sd?.active && sd.called.has(a) && !S.looted.has(sd.container) && snapReach(raid, S, a, sd.x, sd.y, 2)) {
+    b.cont = sd.container; b.goalX = SX; b.goalY = SY;   // called to the supply crate: also after being held up on the way
+    return true;
+  }
   const z = b.rzone;
   if (!z) return false;
   const [rx, ry, rw, rh] = z.rect;
