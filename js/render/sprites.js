@@ -23,8 +23,11 @@
 // Chrome rasterises a path slightly differently when a clip cuts through it (not visible).
 
 import { SUPPLY } from '../config.js';
-import { TAU, wrapAngle } from '../core/util.js';
+import { TAU } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
+import { RARE, drawGun, FALLEN, fallen, medPack } from './folk.js';
+import { drawThrowable } from './thrown.js';
+import { alphaSprite, calm, fillCirc, hashInt, mix, mul, rgba, rr, strHash } from './soft.js';
 import { paintRefinery } from './refinery.js';
 import { paintShipyard, paintYardGround, ownedTiles } from './shipyard.js';
 
@@ -32,6 +35,7 @@ const TS = 32;                 // design tile size (SPEC TILE)
 const OUT = '#060a0a';         // outline for characters and props
 const BONE = '#e8e4d8';
 const FLARE = '#ff4d3a';
+export { drawActor, drawCorpse } from './folk.js';
 const RIM = 'rgba(236,240,232,0.26)';
 
 let _warned = 0;
@@ -42,12 +46,6 @@ const fin = (v, d) => (typeof v === 'number' && v - v === 0 ? v : d);
  * Hashing (deterministic per-tile variation)
  * ======================================================================================= */
 
-function hashInt(x, y, s) {
-  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul((y | 0) + 0x632be5ab, 0x165667b1) ^ Math.imul((s | 0) + 0x5bd1e995, 0x2c1b3c6d);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-}
 const h01 = (x, y, s) => hashInt(x, y, s) / 4294967296;
 
 // Tiny module-level xorshift stream, re-seeded per tile/object (allocation free).
@@ -55,50 +53,11 @@ let RS = 1;
 function seed(x, y, s) { RS = hashInt(x, y, s) | 1; }
 function rnd() { let v = RS; v ^= v << 13; v ^= v >>> 17; v ^= v << 5; RS = v; return (v >>> 0) / 4294967296; }
 
-function strHash(s) {
-  if (typeof s === 'number') return hashInt(s | 0, 7, 3);
-  s = s == null ? '' : String(s);
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h ^ (h >>> 15)) >>> 0;
-}
-
-/* =========================================================================================
- * Colour helpers (module init only)
- * ======================================================================================= */
-
-function hex2(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-function rgbHex(r, g, b) {
-  const c = (v) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
-  return '#' + ((1 << 24) | (c(r) << 16) | (c(g) << 8) | c(b)).toString(16).slice(1);
-}
-function mix(a, b, t) { const A = hex2(a), B = hex2(b); return rgbHex(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
-function mul(a, k) { const A = hex2(a); return rgbHex(A[0] * k, A[1] * k, A[2] * k); }
-function desat(a, t) {
-  const A = hex2(a), l = A[0] * 0.3 + A[1] * 0.59 + A[2] * 0.11;
-  return rgbHex(A[0] + (l - A[0]) * t, A[1] + (l - A[1]) * t, A[2] + (l - A[2]) * t);
-}
-function rgba(hex, a) { const A = hex2(hex); return 'rgba(' + A[0] + ',' + A[1] + ',' + A[2] + ',' + a + ')'; }
-
 /* =========================================================================================
  * Path helpers
  * ======================================================================================= */
 
-/** Rounded-rect sub-path (no ctx.roundRect: older iOS Safari lacks it). */
-function rr(g, x, y, w, h, r) {
-  if (r <= 0.01) { g.rect(x, y, w, h); return; }
-  if (r > w / 2) r = w / 2;
-  if (r > h / 2) r = h / 2;
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
 function circ(g, x, y, r) { g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); }
-function fillCirc(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-
 /* =========================================================================================
  * Map access for the static painter
  * ======================================================================================= */
@@ -1426,420 +1385,6 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
 }
 
 /* =========================================================================================
- * Characters
- * ======================================================================================= */
-
-function derive(p, fn) {
-  const o = {};
-  for (const k in p) { const v = p[k]; o[k] = typeof v === 'string' && v.length === 7 && v[0] === '#' ? fn(v) : v; }
-  return o;
-}
-function finishPal(p) {
-  const flash = derive(p, (c) => mix(c, '#fff4ec', 0.62));
-  const dead = derive(p, (c) => mul(desat(c, 0.55), 0.8));
-  p.flash = flash; p.dead = dead; flash.flash = flash; flash.dead = dead; dead.flash = flash; dead.dead = dead;
-  return p;
-}
-const GUNC = { g: '#1a2020', g2: '#2b3333', g3: '#232a2a', w: '#5a3f2a', o: '#3c4848' };
-const BASE = { boot: '#1c1a17', glove: '#26231f', hair: '#2f261e', skin: '#c19d82', roll: '#77725f', visor: '#11181a', band: '', mask: '', hood: '', patch: '' };
-function pal(o) { const p = Object.assign({}, BASE, o); p.capDk = mul(p.cap, 0.78); return finishPal(p); }
-
-const PAL_RUNNER = pal({
-  cloth: '#ab9870', cloth2: '#958259', pants: '#55503e', vest: '#68654a', vest2: '#4e4c36', vestHi: '#838062', pouch: '#5b5840',
-  helm: '#787152', cap: '#686146', pack: '#5f5943', pack2: '#48432f',
-});
-const PAL_WARDEN = pal({
-  cloth: '#3b4242', cloth2: '#313838', pants: '#232828', vest: '#2a3131', vest2: '#1f2525', vestHi: '#4a5353', pouch: '#343c3c',
-  helm: '#2f3636', cap: '#2a3030', pack: '#272d2d', pack2: '#1d2222', band: '#e8e4d8', skin: '#b49a86',
-});
-const PAL_RIVAL = pal({
-  cloth: '#506883', cloth2: '#435a72', pants: '#2f3b49', vest: '#3b4f65', vest2: '#2d3d4e', vestHi: '#5b7590', pouch: '#455a70',
-  helm: '#41566b', cap: '#3a4c60', pack: '#35475c', pack2: '#283646', skin: '#bf9a7f',
-});
-const PAL_BOSS = pal({
-  cloth: '#2c3131', cloth2: '#252a2a', pants: '#1c2020', vest: '#3b4343', vest2: '#2a3131', vestHi: '#8c9696', pouch: '#323a3a',
-  helm: '#2f3535', cap: '#2f3535', pack: '#262b2b', pack2: '#1e2323', mask: '#aab3b1', skin: '#b09784',
-});
-// 残火 — red fire helmet, dark visor and reflective bands on the turnout coat.
-const PAL_EMBER = pal({
-  cloth: '#92432c', cloth2: '#603927', pants: '#242d2a', vest: '#34413f', vest2: '#222d2c', vestHi: '#cf9758', pouch: '#3e4540',
-  helm: '#c5482d', cap: '#ab3525', pack: '#393d38', pack2: '#222929', band: '#efcf79', stripe: '#f3d991',
-});
-// 鯨骨 — deep navy welding coat, brass welding face-shield and pale cyan shipyard band.
-const PAL_KEEL = pal({
-  cloth: '#263a49', cloth2: '#1d2d39', pants: '#1c2428', vest: '#2d3b3e', vest2: '#1f292c', vestHi: '#b88a4b', pouch: '#324145',
-  helm: '#2b3e4c', cap: '#22313c', pack: '#2a3438', pack2: '#1c2427', mask: '#c28e4e', band: '#8fd2dc', stripe: '#8fd2dc',
-});
-const PAL_CIV = pal({
-  cloth: '#4b5661', cloth2: '#434d57', pants: '#2f3438', vest: '#4a4f4c', vest2: '#3a3f3d', vestHi: '#5d6360', pouch: '#444947',
-  helm: '#4a4a40', cap: '#3e4a52', pack: '#46443b', pack2: '#38362f', hair: '#2a2520', skin: '#b39883',
-});
-const RAG = ['#6e5438', '#5b4a35', '#74603f', '#4f5536', '#66503f', '#5a5a3c'];
-const RAG2 = ['#565e3b', '#6b5a3e', '#4a4f35', '#7a6648', '#5c4a3a'];
-const HOODS = ['#3c382e', '#4b3f31', '#2f3329', '#5a3f2c'];
-const PAL_STRAY = [];
-for (let i = 0; i < 8; i++) {
-  const a = RAG[i % RAG.length], b = RAG2[(i * 3 + 1) % RAG2.length];
-  PAL_STRAY.push(pal({
-    cloth: a, cloth2: b, pants: ['#3f3a2f', '#4a4334', '#363a2c'][i % 3], vest: '#57493a', vest2: '#44382b', vestHi: '#6d5d48', pouch: '#4e4232',
-    helm: '#4d4b3a', cap: '#3e3a31', pack: '#4c4434', pack2: '#3b3428', skin: i & 1 ? '#b8927a' : '#a8846a',
-    hood: (i % 3 === 0) ? HOODS[i % HOODS.length] : '', patch: (i % 2 === 0) ? RAG2[(i + 2) % RAG2.length] : '',
-  }));
-}
-
-function palOf(a) {
-  switch (a.faction) {
-    case 'stray': return PAL_STRAY[strHash(a.id) % PAL_STRAY.length];
-    case 'warden': return PAL_WARDEN;
-    case 'rival': return PAL_RIVAL;
-    case 'boss': return a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
-    case 'civ': case 'civilian': return PAL_CIV;
-    default: return PAL_RUNNER;
-  }
-}
-
-const WCLASS_BY_PREFIX = [['pistol', 'pistol'], ['smg', 'smg'], ['sg', 'shotgun'], ['ar', 'rifle'], ['br', 'rifle'], ['dmr', 'dmr']];
-function wclassFromId(id) {
-  if (typeof id !== 'string') return null;
-  const u = id.indexOf('_'), n = u < 0 ? id.length : u;   // prefix before '_', without allocating
-  for (let i = 0; i < WCLASS_BY_PREFIX.length; i++) {
-    const p = WCLASS_BY_PREFIX[i][0];
-    if (p.length === n && id.startsWith(p)) return WCLASS_BY_PREFIX[i][1];
-  }
-  return 'rifle';
-}
-function wclassOf(a) {
-  if (typeof a.wclass === 'string' && a.wclass) return a.wclass;
-  if (a.weaponDef && typeof a.weaponDef.wclass === 'string') return a.weaponDef.wclass;
-  const w = Array.isArray(a.weapons) ? a.weapons[a.wi | 0] : null;
-  if (w && w.id) return wclassFromId(w.id);
-  return null;
-}
-function armorTierOf(a) {
-  if (typeof a.armorTier === 'number') return a.armorTier;
-  const id = a.armor && a.armor.id;
-  return id === 'vest_soft' ? 2 : id === 'vest_plate' ? 3 : id === 'vest_heavy' ? 4 : id ? 3 : 0;
-}
-function helmetTierOf(a) {
-  if (typeof a.helmetTier === 'number') return a.helmetTier;
-  const id = a.helmet && a.helmet.id;
-  return id === 'helm_cap' ? 1 : id === 'helm_combat' ? 3 : id === 'helm_heavy' ? 4 : id ? 3 : 0;
-}
-function packOf(a) {
-  if (typeof a.packSize === 'number') return a.packSize;
-  return 0;
-}
-
-// Weapon silhouettes, top view, origin at the grip hand, +x along the barrel.
-// part: [x, y, w, h, colourKey]; grip: [x,y] in the aim frame; sup: support-hand x (weapon frame).
-const GUNS = {
-  pistol: { grip: [10.5, 0.6], sup: 0, parts: [[-1.5, -1.5, 9, 3, 'g'], [-0.5, -0.6, 7.5, 1.2, 'g2']] },
-  smg: { grip: [6.5, 3.4], sup: 9.5, parts: [[-8, -0.8, 7, 1.6, 'g2'], [-2, -1.9, 10.5, 3.8, 'g'], [8.5, -1.2, 5, 2.4, 'g3']] },
-  shotgun: { grip: [6, 3.6], sup: 12.5, parts: [[-10, -1.6, 9, 3.2, 'w'], [-1, -1.8, 7, 3.6, 'g'], [6, -1.1, 15.5, 2.2, 'g2'], [9.5, -2.2, 6.5, 4.4, 'w']] },
-  rifle: { grip: [6, 3.6], sup: 12.5, parts: [[-10, -1.5, 9, 3, 'g2'], [-1, -1.8, 9.5, 3.6, 'g'], [8.5, -1.6, 8, 3.2, 'g3'], [16.5, -0.7, 6, 1.4, 'g'], [1, -1.3, 5, 2.6, 'o']] },
-  dmr: { grip: [6, 3.6], sup: 14.5, parts: [[-11, -1.6, 10, 3.2, 'g2'], [-1, -1.7, 11, 3.4, 'g'], [10, -1.4, 9, 2.8, 'g3'], [19, -0.6, 10, 1.2, 'g'], [0, -1.6, 11, 3.2, 'o'], [-0.8, -2.2, 2.2, 4.4, 'o'], [9.6, -2.2, 2.2, 4.4, 'o']] },
-};
-function drawGun(g, spec) {
-  const P = spec.parts;
-  g.fillStyle = OUT;
-  for (let i = 0; i < P.length; i++) { const p = P[i]; g.fillRect(p[0] - 1, p[1] - 1, p[2] + 2, p[3] + 2); }
-  for (let i = 0; i < P.length; i++) { const p = P[i]; g.fillStyle = GUNC[p[4]]; g.fillRect(p[0], p[1], p[2], p[3]); }
-  g.fillStyle = 'rgba(255,255,255,0.10)';
-  for (let i = 0; i < P.length; i++) { const p = P[i]; g.fillRect(p[0], p[1], p[2], 0.8); }
-  if (spec === GUNS.rifle || spec === GUNS.dmr) {
-    const o = P[4];
-    g.fillStyle = 'rgba(150,210,206,0.65)'; g.fillRect(o[0] + o[2] - 1, o[1] + 0.6, 1, o[3] - 1.2);
-  }
-}
-
-function leg(g, P, side, fx) {
-  g.strokeStyle = OUT; g.lineWidth = 5.4; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(-1, side * 0.95); g.lineTo(fx, side); g.stroke();
-  g.strokeStyle = P.pants; g.lineWidth = 3.8; g.stroke();
-  g.fillStyle = OUT; g.beginPath(); g.ellipse(fx + 1.4, side, 3.9, 2.8, 0, 0, TAU); g.fill();
-  g.fillStyle = P.boot; g.beginPath(); g.ellipse(fx + 1.4, side, 3, 2, 0, 0, TAU); g.fill();
-}
-
-function torso(g, P, at, pk, lightA) {
-  // torso
-  g.lineWidth = 1.6; g.strokeStyle = OUT;
-  g.fillStyle = P.cloth; g.beginPath(); g.ellipse(-0.6, 0, 7.6, 11.2, 0, 0, TAU); g.fill(); g.stroke();
-  g.fillStyle = 'rgba(0,0,0,0.16)'; g.beginPath(); g.ellipse(-3.2, 0, 4.2, 9.4, 0, 0, TAU); g.fill();
-  if (P.patch) { g.fillStyle = P.patch; g.fillRect(-4.5, 2.5, 5, 4.2); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-4.5, 2.5, 5, 0.8); }
-  // vest
-  if (at >= 4) {
-    g.fillStyle = OUT; g.beginPath(); g.ellipse(0, -10.4, 5.3, 3.8, 0, 0, TAU); g.ellipse(0, 10.4, 5.3, 3.8, 0, 0, TAU); g.fill();
-    g.fillStyle = P.vest2; g.beginPath(); g.ellipse(0, -10.4, 4.4, 3, 0, 0, TAU); g.ellipse(0, 10.4, 4.4, 3, 0, 0, TAU); g.fill();
-    g.fillStyle = OUT; g.beginPath(); rr(g, -7.6, -9, 15.2, 18, 3.4); g.fill();
-    g.fillStyle = P.vest; g.beginPath(); rr(g, -6.8, -8.2, 13.6, 16.4, 2.8); g.fill();
-    g.fillStyle = P.vestHi; g.fillRect(4.2, -7.4, 1.6, 14.8);
-    g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(-6.8, -2.8, 13.6, 1); g.fillRect(-6.8, 2.6, 13.6, 1);
-    g.fillStyle = P.pouch; g.fillRect(-5.4, -6.8, 2.8, 4); g.fillRect(-5.4, 2.8, 2.8, 4);
-  } else if (at >= 3) {
-    g.fillStyle = P.vest2; g.fillRect(-5, -10, 7, 2.5); g.fillRect(-5, 7.5, 7, 2.5);
-    g.fillStyle = OUT; g.beginPath(); rr(g, -6.9, -8.3, 13.8, 16.6, 3); g.fill();
-    g.fillStyle = P.vest; g.beginPath(); rr(g, -6.1, -7.5, 12.2, 15, 2.5); g.fill();
-    g.fillStyle = P.pouch; g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 0.8;
-    for (let i = 0; i < 3; i++) { g.fillRect(3, -6.1 + i * 4.2, 3.4, 3.5); g.strokeRect(3, -6.1 + i * 4.2, 3.4, 3.5); }
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(-6.1, -0.5, 8.4, 1);
-  } else if (at >= 1) {
-    g.fillStyle = OUT; g.beginPath(); g.ellipse(-0.3, 0, 6.9, 9.4, 0, 0, TAU); g.fill();
-    g.fillStyle = P.vest; g.beginPath(); g.ellipse(-0.3, 0, 6.1, 8.6, 0, 0, TAU); g.fill();
-    g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 0.9; g.beginPath();
-    g.moveTo(-5, -3.4); g.lineTo(5, -3.4); g.moveTo(-5.6, 0); g.lineTo(5.6, 0); g.moveTo(-5, 3.4); g.lineTo(5, 3.4); g.stroke();
-  }
-  // backpack
-  if (pk >= 2) {
-    g.fillStyle = OUT; g.beginPath(); rr(g, -15.2, -8.8, 11.6, 17.6, 3.4); g.fill();
-    g.fillStyle = P.pack; g.beginPath(); rr(g, -14.4, -8, 10, 16, 2.8); g.fill();
-    g.fillStyle = P.pack2; g.fillRect(-14.4, -8, 3.4, 16);
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-10.5, -4.5, 6, 1); g.fillRect(-10.5, 3.5, 6, 1);
-    g.fillStyle = OUT; g.beginPath(); rr(g, -17.4, -9.8, 5.2, 19.6, 2.6); g.fill();
-    g.fillStyle = P.roll; g.beginPath(); rr(g, -16.8, -9.2, 4, 18.4, 2); g.fill();
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-16.8, -4, 4, 0.8); g.fillRect(-16.8, 3.2, 4, 0.8);
-  } else if (pk === 1) {
-    g.fillStyle = OUT; g.beginPath(); rr(g, -12.4, -6.6, 8.2, 13.2, 3); g.fill();
-    g.fillStyle = P.pack; g.beginPath(); rr(g, -11.7, -5.9, 6.8, 11.8, 2.4); g.fill();
-    g.fillStyle = P.pack2; g.fillRect(-11.7, -5.9, 2.6, 11.8);
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(-8.6, -0.5, 3.6, 1);
-  }
-  // rim light from the north-west (world space)
-  g.strokeStyle = RIM; g.lineWidth = 1.1;
-  g.beginPath(); g.ellipse(-0.6, 0, 6.8, 10.4, 0, lightA - 0.75, lightA + 0.75); g.stroke();
-}
-
-function headTop(g, P, ht, lightA, sd, stray) {
-  const hx = 0.9;
-  g.lineWidth = 1.4; g.strokeStyle = OUT;
-  let r = 5.2;
-  if (ht >= 4) {
-    r = 7;
-    g.fillStyle = OUT; g.fillRect(hx - 3, -7.6, 4.4, 15.2);
-    g.fillStyle = P.helm; g.beginPath(); g.arc(hx, 0, r, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = P.vest2; g.fillRect(hx - 2.4, -7.3, 3.2, 2); g.fillRect(hx - 2.4, 5.3, 3.2, 2);
-    if (P.stripe) { g.fillStyle = P.stripe; g.fillRect(hx - 5, -1, 7, 2); }
-    if (P.mask) {
-      g.fillStyle = P.mask; g.beginPath(); g.arc(hx, 0, r - 0.4, -1.3, 1.3); g.closePath(); g.fill(); g.stroke();
-      g.strokeStyle = '#0b0f0f'; g.lineWidth = 1.1; g.beginPath();
-      g.moveTo(hx + 3.6, -3.2); g.lineTo(hx + 5.3, -1.2); g.moveTo(hx + 3.6, 3.2); g.lineTo(hx + 5.3, 1.2); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(hx + 2.2, -0.4, 1, 0.8);
-    } else {
-      g.strokeStyle = P.visor; g.lineWidth = 2.8; g.beginPath(); g.arc(hx, 0, r - 1.8, -0.95, 0.95); g.stroke();
-      g.strokeStyle = 'rgba(160,200,200,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.arc(hx, 0, r - 1.2, -0.6, -0.1); g.stroke();
-    }
-  } else if (ht >= 2) {
-    r = 6.4;
-    g.fillStyle = P.helm; g.beginPath(); g.arc(hx, 0, r, 0, TAU); g.fill(); g.stroke();
-    g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.9; g.beginPath(); g.arc(hx, 0, r - 1.3, 0, TAU); g.stroke();
-    g.fillStyle = OUT; g.fillRect(hx + 4.2, -1.6, 3.2, 3.2);
-    g.fillStyle = '#3a4141'; g.fillRect(hx + 4.6, -1.1, 2.2, 2.2);
-    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(hx - 1.5, -r + 0.6, 3, 1.2); g.fillRect(hx - 1.5, r - 1.8, 3, 1.2);
-  } else if (ht === 1) {
-    g.fillStyle = OUT; g.beginPath(); g.ellipse(hx + 4.2, 0, 4, 5, 0, -1.57, 1.57); g.fill();
-    g.fillStyle = P.capDk; g.beginPath(); g.ellipse(hx + 4, 0, 3.2, 4.2, 0, -1.57, 1.57); g.fill();
-    g.fillStyle = P.cap; g.beginPath(); g.arc(hx, 0, 5.3, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.arc(hx, 0, 1, 0, TAU); g.fill();
-    r = 5.3;
-  } else if (P.hood) {
-    g.fillStyle = P.hood; g.beginPath(); g.arc(hx - 0.4, 0, 6, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = P.skin; g.beginPath(); g.ellipse(hx + 3.4, 0, 2.2, 3.4, 0, 0, TAU); g.fill();
-    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(hx + 2.6, 0, 1.2, 3, 0, 0, TAU); g.fill();
-    r = 6;
-  } else {
-    g.fillStyle = P.skin; g.beginPath(); g.ellipse(hx + 2.4, 0, 3.1, 3.8, 0, 0, TAU); g.fill(); g.stroke();
-    const beanie = stray && (sd >>> 3) % 3 === 0;
-    g.fillStyle = beanie ? P.cloth2 : P.hair; g.beginPath(); g.arc(hx - 0.4, 0, 5, 0, TAU); g.fill(); g.stroke();
-    if (beanie) { g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.8; g.beginPath(); g.arc(hx - 0.4, 0, 3.4, 0, TAU); g.stroke(); }
-  }
-  g.strokeStyle = RIM; g.lineWidth = 1; g.beginPath(); g.arc(hx, 0, r - 0.9, lightA - 0.9, lightA + 0.9); g.stroke();
-}
-
-function arms(g, P, lsx, lsy, rsx, rsy, lhx, lhy, rhx, rhy, band) {
-  g.lineCap = 'round';
-  g.strokeStyle = OUT; g.lineWidth = 5.6; g.beginPath();
-  g.moveTo(lsx, lsy); g.lineTo(lhx, lhy); g.moveTo(rsx, rsy); g.lineTo(rhx, rhy); g.stroke();
-  g.strokeStyle = P.cloth2; g.lineWidth = 3.8; g.beginPath();
-  g.moveTo(lsx, lsy); g.lineTo(lhx, lhy); g.moveTo(rsx, rsy); g.lineTo(rhx, rhy); g.stroke();
-  if (band) {
-    g.strokeStyle = band; g.lineWidth = 3.9; g.lineCap = 'butt'; g.beginPath();
-    g.moveTo(lsx + (lhx - lsx) * 0.14, lsy + (lhy - lsy) * 0.14); g.lineTo(lsx + (lhx - lsx) * 0.36, lsy + (lhy - lsy) * 0.36); g.stroke();
-  }
-  g.lineCap = 'butt';
-  g.lineWidth = 1; g.strokeStyle = OUT; g.fillStyle = P.glove;
-  g.beginPath(); g.arc(lhx, lhy, 2.3, 0, TAU); g.fill(); g.stroke();
-  g.beginPath(); g.arc(rhx, rhy, 2.3, 0, TAU); g.fill(); g.stroke();
-}
-
-function medPack(g, x, y) {
-  g.fillStyle = OUT; g.fillRect(x - 3.6, y - 2.9, 7.2, 5.8);
-  g.fillStyle = '#d6d1c2'; g.fillRect(x - 3, y - 2.3, 6, 4.6);
-  g.fillStyle = '#3d8b80'; g.fillRect(x - 3, y - 0.6, 6, 1.2); g.fillRect(x - 0.6, y - 2.3, 1.2, 4.6);
-}
-
-function actorBody(g, a, x, y, t) {
-  const P0 = palOf(a);
-  const hurt = fin(a.hurtT, 99);
-  const P = hurt >= 0 && hurt < 0.12 ? P0.flash : P0;
-  const sneak = !!a.sneaking, moving = !!a.moving, sprint = !!a.sprinting && moving;
-  const r0 = fin(a.r, 12);
-  const k = (r0 > 0 ? r0 : 12) / 12 * (sneak ? 0.9 : 1);
-  const face = fin(a.face, 0), aim = fin(a.aim, face);
-  const wc = wclassOf(a), at = armorTierOf(a), ht = helmetTierOf(a), pk = packOf(a);
-  const sd = strHash(a.id);
-  g.translate(x, y);
-  if (k !== 1) g.scale(k, k);
-  // ground shadow
-  g.fillStyle = 'rgba(0,0,0,0.30)'; g.beginPath(); g.ellipse(2.2, 3.2, 12.5, 11, 0, 0, TAU); g.fill();
-  // legs (stride along the movement direction; backpedal keeps hips facing forward)
-  let legA = face, back = 1;
-  const vx = fin(a.vx, 0), vy = fin(a.vy, 0);
-  if (moving && vx * vx + vy * vy > 1) {
-    legA = Math.atan2(vy, vx);
-    const d = wrapAngle(legA - face);
-    if (d > 1.9 || d < -1.9) { legA += Math.PI; back = -1; }
-  }
-  const amp = moving ? (sprint ? 8.5 : sneak ? 3.6 : 6) : 0;
-  const freq = sprint ? 15.5 : sneak ? 7 : 11;
-  const ph = t * freq + (sd & 1023) * 0.006136;
-  const sw = Math.sin(ph) * amp * back;
-  g.rotate(legA);
-  leg(g, P, -4.4, sneak ? sw * 0.8 - 1 : sw); leg(g, P, 4.4, sneak ? -sw * 0.8 - 1 : -sw);
-  g.rotate(-legA);
-  // torso, vest, pack
-  const lightW = -2.356;
-  g.rotate(face);
-  torso(g, P, at, pk, lightW - face);
-  g.rotate(-face);
-  // weapon + arms in the aim frame
-  const d = face - aim, cd = Math.cos(d), sn = Math.sin(d);
-  const lsx = 0.4 * cd + 9.6 * sn, lsy = 0.4 * sn - 9.6 * cd;   // left shoulder (0.4,-9.6) in face frame
-  const rsx = 0.4 * cd - 9.6 * sn, rsy = 0.4 * sn + 9.6 * cd;   // right shoulder (0.4, 9.6)
-  g.rotate(aim);
-  const spec = wc ? (GUNS[wc] || GUNS.rifle) : null;
-  if (spec) {
-    let gx = spec.grip[0], gy = spec.grip[1], wr = 0, sx = spec.sup, sy = 0;
-    let mag = false, heal = false;
-    if (a.heal) {
-      heal = true; wr = 1.1; gx -= 3; gy += 1.5;
-    } else if (a.reload) {
-      const tot = fin(a.reload.total, 1) || 1, p = Math.min(1, Math.max(0, fin(a.reload.t, 0) / tot));
-      const e = Math.sin(p * Math.PI);
-      wr = 0.5 * e; gx -= 2 * e;
-      sx = sx + (1.5 - sx) * e; sy = -3.6 * e;
-      mag = e > 0.55;
-    } else if (sprint) {
-      wr = -0.72; gx -= 3; gy -= 0.5;
-    } else if (a.swap) {
-      wr = 0.8; gx -= 2;
-    }
-    g.translate(gx, gy); g.rotate(wr);
-    drawGun(g, spec);
-    if (mag) { g.fillStyle = OUT; g.fillRect(sx - 1.8, sy - 3.4, 3.6, 4.4); g.fillStyle = '#2b3333'; g.fillRect(sx - 1.2, sy - 2.8, 2.4, 3.2); }
-    g.rotate(-wr); g.translate(-gx, -gy);
-    const cw = Math.cos(wr), sw2 = Math.sin(wr);
-    if (heal) {
-      arms(g, P, lsx, lsy, rsx, rsy, 8.2, -2.6, 8.2, 2.6, P.band);
-      medPack(g, 9.8, 0);
-    } else if (spec === GUNS.pistol) {
-      arms(g, P, lsx, lsy, rsx, rsy, gx + 0.6 * cw + 1.6 * sw2, gy + 0.6 * sw2 - 1.6 * cw, gx - 1.1 * sw2, gy + 1.1 * cw, P.band);
-    } else {
-      arms(g, P, lsx, lsy, rsx, rsy, gx + sx * cw - sy * sw2, gy + sx * sw2 + sy * cw, gx - 0.9 * sw2, gy + 0.9 * cw, P.band);
-    }
-  } else {
-    // unarmed: hands low and swinging
-    const s = moving ? Math.sin(ph) * 3.2 : 0;
-    if (a.heal) { arms(g, P, lsx, lsy, rsx, rsy, 8.2, -2.6, 8.2, 2.6, P.band); medPack(g, 9.8, 0); }
-    else arms(g, P, lsx, lsy, rsx, rsy, 4 + s, -8.8, 4 - s, 8.8, P.band);
-  }
-  g.rotate(-aim);
-  // head on top
-  g.rotate(face);
-  headTop(g, P, ht, lightW - face, sd, a.faction === 'stray');
-  g.rotate(-face);
-}
-
-/**
- * Draw a living actor (top-down soldier) at a.x,a.y. Reads faction, face, aim, moving, sprinting,
- * sneaking, vx, vy, r, wclass (or weapons/wi), armorTier, helmetTier, packSize, reload, heal, swap,
- * hurtT. Never throws.
- * @param {CanvasRenderingContext2D} ctx
- * @param {object} a actor
- * @param {number} t time in seconds (animation clock)
- */
-export function drawActor(ctx, a, t) {
-  if (!ctx || !a) return;
-  const x = fin(a.x, NaN), y = fin(a.y, NaN);
-  if (x !== x || y !== y) return;
-  ctx.save();
-  try { actorBody(ctx, a, x, y, fin(t, 0)); } catch (e) { warn(e); } finally { ctx.restore(); }
-}
-
-const POSE_LH = [[7, -17], [17, -8], [-5, -12.5]];
-const POSE_RH = [[10, 15], [1, 14.5], [3, 15]];
-function corpseFigure(g, P, at, ht, pk, sd) {
-  g.fillStyle = 'rgba(0,0,0,0.28)'; g.beginPath(); g.ellipse(-3, 2, 20, 12.5, 0, 0, TAU); g.fill();
-  const pose = sd % 3;
-  const la = pose === 0 ? 0.3 : pose === 1 ? 0.12 : 0.42, lb = pose === 2 ? 0.05 : 0.22;
-  // legs
-  for (let s = -1; s <= 1; s += 2) {
-    const sp = s < 0 ? la : lb;
-    const fx = -6 - 15 * Math.cos(sp), fy = s * (3.2 + 15 * Math.sin(sp));
-    g.lineCap = 'round';
-    g.strokeStyle = OUT; g.lineWidth = 6; g.beginPath(); g.moveTo(-5, s * 3.2); g.lineTo(fx, fy); g.stroke();
-    g.strokeStyle = P.pants; g.lineWidth = 4.2; g.stroke();
-    g.fillStyle = OUT; g.beginPath(); g.ellipse(fx - 1.2, fy, 3.2, 2.7, sp * s, 0, TAU); g.fill();
-    g.fillStyle = P.boot; g.beginPath(); g.ellipse(fx - 1.2, fy, 2.4, 1.9, sp * s, 0, TAU); g.fill();
-  }
-  // arms
-  const lh = POSE_LH[pose], rh = POSE_RH[pose];
-  g.strokeStyle = OUT; g.lineWidth = 5.6; g.beginPath(); g.moveTo(4, -7.5); g.lineTo(lh[0], lh[1]); g.moveTo(4, 7.5); g.lineTo(rh[0], rh[1]); g.stroke();
-  g.strokeStyle = P.cloth2; g.lineWidth = 3.8; g.stroke();
-  g.lineCap = 'butt';
-  g.lineWidth = 1; g.strokeStyle = OUT; g.fillStyle = P.glove;
-  g.beginPath(); g.arc(lh[0], lh[1], 2.2, 0, TAU); g.fill(); g.stroke();
-  g.beginPath(); g.arc(rh[0], rh[1], 2.2, 0, TAU); g.fill(); g.stroke();
-  // pack under / beside the body
-  if (pk) { g.fillStyle = OUT; g.beginPath(); rr(g, -9, -15, 12, 7, 2.5); g.fill(); g.fillStyle = P.pack; g.beginPath(); rr(g, -8.3, -14.3, 10.6, 5.6, 2); g.fill(); }
-  // torso
-  g.lineWidth = 1.5; g.strokeStyle = OUT; g.fillStyle = P.cloth;
-  g.beginPath(); g.ellipse(0, 0, 8.6, 9.8, 0, 0, TAU); g.fill(); g.stroke();
-  if (at >= 3) { g.fillStyle = OUT; g.beginPath(); rr(g, -6.4, -7.4, 12.8, 14.8, 2.6); g.fill(); g.fillStyle = P.vest; g.beginPath(); rr(g, -5.7, -6.7, 11.4, 13.4, 2.2); g.fill(); }
-  else if (at >= 1) { g.fillStyle = P.vest; g.beginPath(); g.ellipse(0, 0, 6.4, 7.6, 0, 0, TAU); g.fill(); }
-  g.fillStyle = 'rgba(0,0,0,0.15)'; g.beginPath(); g.ellipse(-2.5, 2, 5, 6, 0, 0, TAU); g.fill();
-  // head (turned slightly)
-  const hy = pose === 1 ? -1.5 : 1.2;
-  g.lineWidth = 1.3; g.strokeStyle = OUT;
-  if (ht >= 2) { g.fillStyle = P.helm; g.beginPath(); g.arc(12.2, hy, ht >= 4 ? 6.4 : 5.8, 0, TAU); g.fill(); g.stroke(); if (P.mask) { g.fillStyle = P.mask; g.beginPath(); g.arc(12.2, hy, 5.8, -1.2 + 0.3, 1.2 + 0.3); g.closePath(); g.fill(); } }
-  else {
-    g.fillStyle = P.skin; g.beginPath(); g.arc(12, hy, 4.8, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = ht === 1 ? P.cap : (P.hood || P.hair); g.beginPath(); g.arc(12.6, hy, 4.6, -1.9, 1.9, true); g.closePath(); g.fill();
-  }
-}
-
-/**
- * Draw a dead actor: a fallen, desaturated figure (no gore). Uses a.face (fall direction),
- * a.id (pose variation) and a.deathT (seconds since death, for a short settle). Never throws.
- * @param {CanvasRenderingContext2D} ctx
- * @param {object} a actor
- * @param {number} t time in seconds
- */
-export function drawCorpse(ctx, a, t) {
-  if (!ctx || !a) return;
-  const x = fin(a.x, NaN), y = fin(a.y, NaN);
-  if (x !== x || y !== y) return;
-  ctx.save();
-  try {
-    const P = palOf(a).dead, sd = strHash(a.id);
-    const r0 = fin(a.r, 12), k = (r0 > 0 ? r0 : 12) / 12;
-    const dt = fin(a.deathT, 9), settle = dt < 0.3 ? 0.82 + 0.18 * (dt / 0.3) : 1;
-    ctx.translate(x, y);
-    ctx.rotate(fin(a.face, 0) + Math.PI + (((sd >>> 8) & 255) / 255 - 0.5) * 1.1);
-    ctx.scale(k * settle, k * settle);
-    corpseFigure(ctx, P, armorTierOf(a), helmetTierOf(a), packOf(a), sd);
-  } catch (e) { warn(e); } finally { ctx.restore(); }
-}
-
-/* =========================================================================================
  * Containers
  * ======================================================================================= */
 
@@ -1929,7 +1474,7 @@ function cWeapon(g, st, loot, sd) {
     g.fillStyle = 'rgba(255,255,255,0.05)'; for (let i = -12; i < 13; i += 3) g.fillRect(i, -16.5, 1, 8);
     box(g, -15, -6.5, 30, 13, 3, '#3a4035', '#262b23');
     g.fillStyle = '#171b1b'; g.fillRect(-13, -4.8, 26, 7.6);
-    if (loot) { g.save(); g.translate(-6, -1); g.scale(0.9, 0.9); drawGun(g, GUNS.rifle); g.restore(); }
+    if (loot) { g.save(); g.translate(-6, -1); g.scale(0.9, 0.9); drawGun(g, 'rifle'); g.restore(); }
     else { g.fillStyle = '#0b0e0e'; g.fillRect(-11, -2.4, 20, 2.6); g.fillRect(-11, -1.2, 4, 3); }
   }
 }
@@ -2023,7 +1568,7 @@ function cLocker(g, st, loot, sd) {
 function cBody(g, st, loot, sd) {
   g.save();
   g.rotate((((sd >>> 4) & 255) / 255) * TAU);
-  corpseFigure(g, PAL_CIV.dead, (sd >>> 12) % 3 === 0 ? 2 : 0, 0, (sd >>> 14) & 1, sd);
+  fallen(g, FALLEN, (sd >>> 12) % 3 === 0 ? 2 : 0, 0, ((sd >>> 14) & 1) * 2, sd);
   g.restore();
   if (st !== 0) {
     seed(sd, 9, 103);
@@ -2050,7 +1595,7 @@ function cSupply(g, st, loot, burning, t) {
     g.fillStyle = '#12161a'; g.fillRect(-12.4, -9.6, 24.8, 15);
     if (loot) {
       g.fillStyle = '#5a5f4a'; g.fillRect(-12.4, 1.6, 24.8, 3.8);
-      g.save(); g.translate(-4.4, -5.4); g.scale(0.72, 0.72); drawGun(g, GUNS.rifle); g.restore();
+      g.save(); g.translate(-4.4, -5.4); g.scale(0.72, 0.72); drawGun(g, 'rifle'); g.restore();
       g.fillStyle = OUT; g.fillRect(-11.4, -1.6, 10.2, 5.4); g.fillRect(1.2, -1.6, 7, 5.4);
       g.fillStyle = '#c23f2e'; for (let i = 0; i < 3; i++) g.fillRect(-10.6 + i * 3.2, -0.8, 2.2, 3.8);   // hand flares
       g.fillStyle = '#d4cfc0'; g.fillRect(2, -0.8, 5.4, 3.8);
@@ -2098,11 +1643,71 @@ function supplyFlare(g, burning, t) {
   g.restore();
 }
 
+/* ---- 幻 things: a violet glow with a slow four-pointed star, on the ground and in a searched box */
+let _rare = null;
+function rareGlow(g, t, sd, k) {
+  if (!_rare) {
+    if (typeof document === 'undefined') return;
+    const beam = (dx, dy) => Math.max(0, 1 - Math.abs(dx)) ** 2 * Math.exp(-((dy * 26) ** 2));
+    _rare = [alphaSprite(96, (r) => Math.max(0, 1 - r) ** 2 * 0.85, 201, 179, 234), alphaSprite(128, (r, dx, dy) => beam(dx, dy) + beam(dy, dx), 218, 200, 252)];
+  }
+  const still = calm(), u = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 1.7 + (sd & 15)), a0 = g.globalAlpha;
+  g.globalCompositeOperation = 'lighter';
+  g.globalAlpha = (0.5 + 0.35 * u) * k;
+  const r = 24 + 4 * u; g.drawImage(_rare[0], -r, -r, r * 2, r * 2);
+  g.globalAlpha = (0.35 + 0.45 * u) * k;
+  const s = 21 + 9 * u, w = still ? 0.3 : t * 0.16; g.rotate(w); g.drawImage(_rare[1], -s, -s, s * 2, s * 2); g.rotate(-w);
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = a0;
+}
+/** Does something 幻 lie in the box that the runner has already found? */
+function rareSeen(c) {
+  const l = c.grid.items;
+  for (let i = 0; i < l.length; i++) {
+    const it = l[i] && l[i].it, d = it && ITEMS[it.id];
+    if (d && d.rarity === 6 && (c.searched || (c.seen ? c.seen.has(it.u) || !c.orig.has(it.u) : i < (c.revealed | 0)))) return true;
+  }
+  return false;
+}
+
+/** Steel band and padlock on the front of a box. lock.share: how far somebody got with force or picks. b: bounds of the box. */
+function lockOn(g, lock, b) {
+  const y = b[1] + b[3] - 6.5, w = Math.min(b[2] - 2, 26), sh = fin(lock.share, 0);
+  if (lock.open) {                                                      // hangs open from its hasp
+    g.save(); g.translate(b[0] + 4.5, y + 3.6); g.rotate(0.5);
+    padlock(g, 0, 0, true); g.restore();
+    return;
+  }
+  if (sh > 0.5) { g.save(); g.translate(0, y); g.rotate(-0.07); g.translate(0, -y); }
+  g.fillStyle = OUT; g.fillRect(-w / 2 - 0.8, y - 2.8, w + 1.6, 5.6);
+  g.fillStyle = '#59645f'; g.fillRect(-w / 2, y - 2, w, 4); g.fillStyle = 'rgba(255,255,255,0.2)'; g.fillRect(-w / 2, y - 2, w, 0.8);
+  g.fillStyle = '#1f2625'; g.fillRect(-w / 2 + 1, y - 0.7, 1.4, 1.4); g.fillRect(w / 2 - 2.4, y - 0.7, 1.4, 1.4);
+  if (sh > 0) {                                                          // bare metal where the lever or the pick slipped
+    g.strokeStyle = 'rgba(232,236,226,0.85)'; g.lineWidth = 0.8; g.beginPath();
+    const n = 2 + ((sh * 5) | 0);
+    for (let i = 0; i < n; i++) { const x = (i & 1 ? 1 : -1) * (5 + (i * 2.3) % 6); g.moveTo(x - 1.6, y + 1.8 - (i % 3) * 0.8); g.lineTo(x + 1.8, y - 1.8 + (i % 2) * 0.7); }
+    g.stroke();
+  }
+  if (sh > 0.5) g.restore();
+  padlock(g, 0, y + 2, false);
+  if (sh > 0) { g.fillStyle = '#0b0e0e'; g.fillRect(-0.4, y + 3.2, 0.9, 2 + sh * 1.6); }
+}
+function padlock(g, x, y, open) {
+  g.lineCap = 'butt';
+  const top = open ? -1.6 : 0;
+  g.strokeStyle = OUT; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 1.4 + top, 2.5, Math.PI, open ? 5.6 : TAU); g.stroke();
+  g.strokeStyle = '#c3cbc4'; g.lineWidth = 1.3; g.beginPath(); g.arc(x, y - 1.4 + top, 2.5, Math.PI, open ? 5.6 : TAU); g.stroke();
+  g.fillStyle = OUT; g.fillRect(x - 4.4, y - 1.5, 8.8, 7.2);
+  g.fillStyle = open ? '#7a6742' : '#c89a4a'; g.fillRect(x - 3.6, y - 0.7, 7.2, 5.6);
+  g.fillStyle = 'rgba(255,255,255,0.28)'; g.fillRect(x - 3.6, y - 0.7, 7.2, 0.9);
+  g.fillStyle = OUT; g.fillRect(x - 0.6, y + 1, 1.2, 2.4);
+}
+
 /**
  * Draw a lootable container centred on c.x,c.y (one tile). Kind from c.kind ('crate', 'weapon',
  * 'med', 'file', 'tool', 'safe', 'locker', 'body', 'supply' or legend chars). Closed → !c.opened;
  * opened (lid / doors open, contents visible) → c.opened; searched and empty → opened + dimmed.
- * hi=true adds a soft bone-white pulsing outline. Optional c.rot (radians) rotates the prop.
+ * c.lock ({ open, share }) shows a steel band with a padlock, scratched when half broken, hanging open afterwards. A 幻 thing
+ * that was found inside glows. hi=true adds a soft bone-white pulsing outline. Optional c.rot (radians) rotates the prop.
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} c container
  * @param {number} t time in seconds
@@ -2137,6 +1742,8 @@ export function drawContainer(ctx, c, t, hi) {
       default: cCrate(ctx, st, loot, sd);
     }
     const b = KB[kind === 'supply' && st ? 'supplyOpen' : kind] || KB.crate;
+    if (c.lock) lockOn(ctx, c.lock, b);
+    if (loot && rareSeen(c)) rareGlow(ctx, t, sd, 0.95);
     if (empty) {
       ctx.fillStyle = 'rgba(8,12,12,0.38)';
       if (kind === 'body') { ctx.beginPath(); ctx.ellipse(0, 0, 18, 12, 0, 0, TAU); ctx.fill(); }
@@ -2159,21 +1766,15 @@ export function drawContainer(ctx, c, t, hi) {
  * ======================================================================================= */
 
 const _catCache = new Map();
+const CATS = { weapon: 'gun', ammo: 'ammo', part: 'part', throw: 'throw', tool: 'tool', armor: 'armor', helmet: 'helmet', aux: 'aux', rig: 'rig', backpack: 'bag', key: 'key', med: 'med', food: 'food', valuable: 'val', junk: 'junk',
+  pistol: 'gun', smg: 'gun', ar: 'gun', vest: 'armor', helm: 'helmet', bp: 'bag', v: 'val', j: 'junk' };
 function itemCat(id) {
   if (typeof id !== 'string' || !id) return 'bag';
   let c = _catCache.get(id);
   if (c) return c;
-  const p = id.split('_')[0];
-  if (p === 'pistol' || p === 'smg' || p === 'sg' || p === 'ar' || p === 'br' || p === 'dmr') c = 'gun';
-  else if (/^a(9|556|762|12)$/.test(p) || p === 'ammo') c = 'ammo';
-  else if (p === 'vest' || p === 'armor') c = 'armor';
-  else if (p === 'helm' || p === 'helmet') c = 'helmet';
-  else if (p === 'bp' || p === 'rig' || p === 'bag') c = 'bag';
-  else if (ITEMS[id]?.type === 'med') c = 'med';
-  else if (p === 'v') c = 'val';
-  else if (p === 'j') c = 'junk';
-  else if (p === 'key' || id.includes('card')) c = 'key';
-  else c = 'bag';
+  const d = ITEMS[id], p = id.split('_')[0];
+  c = d ? CATS[d.type] || 'bag' : CATS[p] || 'bag';
+  if (d && d.type === 'med' && /inj|syringe|amp|serum/.test(d.icon)) c = 'jab';
   if (_catCache.size < 256) _catCache.set(id, c);
   return c;
 }
@@ -2197,13 +1798,13 @@ export function drawGroundItem(ctx, gi, t) {
     const cat = itemCat(id);
     const g = ctx;
     g.translate(x, y);
+    if (ITEMS[id]?.rarity === 6) rareGlow(g, t, sd, 1);
     g.rotate((((sd & 1023) / 1023) - 0.5) * 2.2);
     g.lineCap = 'butt';
     switch (cat) {
       case 'gun': {
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-9, -1, 22, 4.5);
-        const spec = GUNS[wclassFromId(id)] || GUNS.rifle;
-        g.translate(-4, 0); drawGun(g, spec);
+        g.translate(-4, 0); drawGun(g, gi.it);
         break;
       }
       case 'ammo':
@@ -2216,19 +1817,53 @@ export function drawGroundItem(ctx, gi, t) {
       case 'armor':
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-5, -4, 13, 12);
         g.fillStyle = OUT; g.beginPath(); rr(g, -7, -6.4, 14, 12.8, 2.6); g.fill();
-        g.fillStyle = '#5d5c43'; g.beginPath(); rr(g, -6.2, -5.6, 12.4, 11.2, 2); g.fill();
+        g.fillStyle = ITEMS[id]?.tint || '#5d5c43'; g.beginPath(); rr(g, -6.2, -5.6, 12.4, 11.2, 2); g.fill();
         g.fillStyle = '#4a4935'; g.fillRect(-6.2, -1, 12.4, 2);
         g.fillStyle = '#545340'; g.fillRect(2, -4.6, 3, 3); g.fillRect(2, 1.6, 3, 3);
         break;
       case 'helmet':
         fillCirc(g, 2, 2.5, 6.4, 'rgba(0,0,0,0.35)');
-        fillCirc(g, 0, 0, 6.6, OUT); fillCirc(g, 0, 0, 5.6, '#5c5a46');
+        fillCirc(g, 0, 0, 6.6, OUT); fillCirc(g, 0, 0, 5.6, ITEMS[id]?.tint || '#5c5a46');
         g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.9; g.beginPath(); g.arc(0, 0, 4.2, 0, TAU); g.stroke();
         g.strokeStyle = RIM; g.beginPath(); g.arc(0, 0, 4.8, 3.4, 4.6); g.stroke();
         break;
       case 'med':
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-3, -2, 9, 7);
         medPack(g, 0, 0);
+        break;
+      case 'throw':
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(2, 2.5, 6.5, 4.5, 0, 0, TAU); g.fill();
+        drawThrowable(g, ITEMS[id], 0, 0, 0, 0.95);
+        break;
+      case 'jab':
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-5, 0, 12, 3);
+        g.fillStyle = OUT; g.fillRect(-6, -2, 11, 4); g.fillRect(5, -0.6, 3.4, 1.2);
+        g.fillStyle = '#cfd8d2'; g.fillRect(-5.2, -1.2, 9.4, 2.4); g.fillStyle = ITEMS[id].tint || '#e0a24a'; g.fillRect(-2, -1.2, 4, 2.4);
+        break;
+      case 'food':
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(2, 2.5, 5.4, 4.6, 0, 0, TAU); g.fill();
+        fillCirc(g, 0, 0, 5, OUT); fillCirc(g, 0, 0, 4.2, ITEMS[id].tint || '#8d6b46'); fillCirc(g, 0, 0, 2.9, 'rgba(255,255,255,0.18)');
+        g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.8; g.beginPath(); g.arc(0, 0, 3.3, 0, TAU); g.stroke();
+        break;
+      case 'part': case 'tool': {
+        const c = ITEMS[id].tint || '#59645f';
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-5, -0.5, 13, 5);
+        g.fillStyle = OUT; g.fillRect(-7, -2.7, 13, 5.4); g.fillRect(-3.4, -4, 5.6, 8);
+        g.fillStyle = c; g.fillRect(-6.2, -1.9, 11.4, 3.8); g.fillStyle = mul(c, 0.72); g.fillRect(-2.6, -3.2, 4, 6.4);
+        g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(-6.2, -1.9, 11.4, 0.8);
+        break;
+      }
+      case 'aux':
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-5, -1, 12, 6);
+        fillCirc(g, -3, 0, 3.7, OUT); fillCirc(g, 3, 0, 3.7, OUT); g.fillStyle = OUT; g.fillRect(-3, -1.6, 6, 3.2);
+        fillCirc(g, -3, 0, 2.8, '#59645f'); fillCirc(g, 3, 0, 2.8, '#59645f'); fillCirc(g, -3, 0, 1.6, '#9fdcd2'); fillCirc(g, 3, 0, 1.6, '#9fdcd2');
+        break;
+      case 'rig':
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-6, -3, 15, 11);
+        g.fillStyle = OUT; g.beginPath(); rr(g, -8, -6, 16, 12, 2.4); g.fill();
+        g.fillStyle = ITEMS[id].tint || '#4f4d3a'; g.beginPath(); rr(g, -7.2, -5.2, 14.4, 10.4, 1.8); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.5)'; for (let i = 0; i < 4; i++) g.fillRect(-4.1 + i * 3.4, -1, 0.8, 6);
+        g.fillRect(-7.2, -1.4, 14.4, 0.8);
         break;
       case 'val':
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(2, 2.5, 6, 4.6, 0, 0, TAU); g.fill();
@@ -2252,7 +1887,7 @@ export function drawGroundItem(ctx, gi, t) {
       default:
         g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); rr(g, -5, -2, 14, 9, 3.5); g.fill();
         g.fillStyle = OUT; g.beginPath(); rr(g, -7.4, -4.9, 14.8, 9.8, 4.2); g.fill();
-        g.fillStyle = '#4f4b3b'; g.beginPath(); rr(g, -6.6, -4.1, 13.2, 8.2, 3.6); g.fill();
+        g.fillStyle = ITEMS[id]?.tint || '#4f4b3b'; g.beginPath(); rr(g, -6.6, -4.1, 13.2, 8.2, 3.6); g.fill();
         g.fillStyle = '#3c392d'; g.fillRect(-1, -4.1, 2, 8.2);
         g.strokeStyle = OUT; g.lineWidth = 1.2; g.beginPath(); g.arc(0, -4.5, 3.2, 3.6, 5.8); g.stroke();
     }
@@ -2265,7 +1900,7 @@ export function drawGroundItem(ctx, gi, t) {
     ctx.save();
     ctx.translate(x - 5, y - 5);
     ctx.globalAlpha = Math.min(1, base + k * 0.8);
-    ctx.fillStyle = BONE;
+    ctx.fillStyle = gi.it && ITEMS[gi.it.id]?.rarity === 6 ? RARE : BONE;
     const s = 1.6 + k * 2.6;
     ctx.beginPath();
     ctx.moveTo(0, -s); ctx.lineTo(0.55, -0.55); ctx.lineTo(s, 0); ctx.lineTo(0.55, 0.55);
