@@ -196,7 +196,7 @@ async function startRaid(opts = {}) {
   safe(() => HUD.begin(raid), 'hud.begin');
   safe(() => Coach.begin(raid), 'coach.begin');
   show('raid');
-  safe(() => Audio.startAmbient('port'), 'audio.ambient');
+  safe(() => { Audio.setIndoor(false); Audio.setTide(0); Audio.startAmbient(raid.map.id); }, 'audio.ambient');
   last = performance.now();
   return true;
 }
@@ -228,7 +228,9 @@ function onRaidEnd({ state, result }) {
   save(p);
   safe(() => Coach.end(), 'coach.end');
   G.lastResult = { result, applied };
-  safe(() => Audio.play(state === 'extracted' ? 'survive' : state === 'dead' ? 'kia' : 'mia'), 'audio');
+  safe(() => {
+    if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else Audio.play(state === 'dead' ? 'kia' : 'mia');
+  }, 'audio');
   safe(() => Audio.stopAmbient(), 'audio');
   safe(() => Audio.setHeartbeat(0), 'audio');
   safe(() => Audio.setMuffle(0), 'audio');
@@ -458,7 +460,7 @@ function wireApp() {
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),
-    sfx: (name) => safe(() => Audio.play(name), 'audio'),
+    sfx: (name, opts) => safe(() => Audio.play(name, opts), 'audio'),
     haptic: (pattern) => safe(() => Input.haptic(pattern), 'haptic'),
     resetSave: async () => {
       const ok = await confirmDialog('セーブデータを初期化しますか？\n所持品・クレジット・進行状況がすべて消え、最初からになります。', '初期化する', 'やめる', true);

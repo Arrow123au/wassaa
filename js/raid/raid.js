@@ -503,7 +503,7 @@ export class Raid {
       case 'door': {
         const dr = it.obj;
         const key = keyFor(this, 'vault');
-        if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p }); return false; }
+        if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p, door: it.obj }); return false; }
         this.map.setDoorOpen(dr.tx, dr.ty);
         if (def(key).lock) wearOut(this, key);   // the vault card stays, a master key loses one use
         this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
@@ -615,7 +615,7 @@ export class Raid {
         this.revealedCount(c);
         if (c.revealed >= c.grid.items.length) c.searched = true;
         this.emitNoise(c.x, c.y, NOISE.search, 'loot', p);
-        emit('search', { c, done: c.searched });
+        emit('search', { c, done: c.searched, it: next.it });
       }
     }
   }
