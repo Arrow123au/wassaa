@@ -83,16 +83,24 @@ export function cellOwner(grid, x, y) {
   return null;
 }
 
+let taken = new Uint8Array(0);   // findSpace: 1 per occupied cell, row by row; used again and again
 /** Find free space for it; tries the current rotation first, then the other. Returns {x,y,r} or null. */
 export function findSpace(grid, it) {
   if (!allowedIn(grid, it)) return null;
-  const d = def(it);
+  const d = def(it), W = grid.w, H = grid.h;
+  if (taken.length < W * H) taken = new Uint8Array(W * H); else taken.fill(0, 0, W * H);
+  for (const e of grid.items) {
+    if (e.it === it) continue;
+    const [ew, eh] = itemSize(e.it);
+    for (let y = Math.max(0, e.y); y < e.y + eh && y < H; y++) for (let x = Math.max(0, e.x); x < e.x + ew && x < W; x++) taken[y * W + x] = 1;
+  }
   const rots = d.w === d.h ? [it.r ? 1 : 0] : (it.r ? [1, 0] : [0, 1]);
   for (const r of rots) {
     const [w, h] = sizeFor(it, r);
-    for (let y = 0; y + h <= grid.h; y++) {
-      for (let x = 0; x + w <= grid.w; x++) {
-        if (canPlace(grid, it, x, y, null, r)) return { x, y, r };
+    for (let y = 0; y + h <= H; y++) {
+      next: for (let x = 0; x + w <= W; x++) {
+        for (let j = 0; j < h; j++) for (let i = w - 1; i >= 0; i--) if (taken[(y + j) * W + x + i]) { x += i; continue next; }   // on behind the thing in the way
+        return { x, y, r };
       }
     }
   }

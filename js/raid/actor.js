@@ -19,6 +19,15 @@ const FACE = 0.22, NECK = 0.25;          // of the hits to the head: into the op
 const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 let _nextId = 1, _shot = 0;
 
+/** What kg on the back do, with `more` kg of extra strength: { speed ×, drain (breath a sprint costs ×), heavy (too much to run with), soft, hard (limits in kg) } */
+export function loadEffect(kg, more = 0) {
+  const W = PLAYER.weight, over = kg - W.soft - more, span = W.hard - W.soft;
+  return {
+    speed: over <= 0 ? 1 : over <= span ? 1 - (1 - W.slow) * over / span : Math.max(W.min, W.slow - (over - span) * 0.02),
+    drain: 1 + W.drain * clamp(kg / W.hard, 0, 1.5), heavy: over > span, soft: W.soft + more, hard: W.hard + more,
+  };
+}
+
 export class Actor {
   /**
    * @param {object} o { kind, faction, x, y, inv, name?, hp?, r?, face? }
@@ -80,7 +89,7 @@ export class Actor {
     const rig = inv.rig && def(inv.rig).tier ? inv.rig : null;
     this.armor = rig && inv.armor ? (def(rig).tier > def(inv.armor).tier ? rig : inv.armor) : inv.armor || rig || null;
     this.helmet = inv.helmet || null;
-    this.aux = inv.aux || null;
+    this.aux = inv.aux && !(this.helmet && def(this.helmet).noaux) ? inv.aux : null;   // some helmets leave no room for it
     if (this.reload && !this.activeWeapon()) this.reload = null;
     this.rigReload = 1 + (inv.rig ? def(inv.rig).rld || 0 : 0) / 100;
     for (const k in this.sense) this.sense[k] = (this.helmet ? def(this.helmet)[k] || 0 : 0) + (this.aux ? def(this.aux)[k] || 0 : 0);
@@ -121,15 +130,11 @@ export class Actor {
 
   refreshLoad() {
     if (this.kind !== 'player') { this.loadMul = 1; return; }
-    const kg = this.totalWeight();
-    this.weight = kg;
-    const W = PLAYER.weight, more = (this.fit && this.fit.carry) || 0, over = kg - W.soft - more, span = W.hard - W.soft;
-    this.heavy = over > span;                                     // too much to run with
-    const mul = over <= 0 ? 1 : over <= span ? 1 - (1 - W.slow) * over / span : Math.max(W.min, W.slow - (over - span) * 0.02);
-    this.drainMul = 1 + W.drain * clamp(kg / W.hard, 0, 1.5);     // every kilo costs breath
+    const l = loadEffect(this.weight = this.totalWeight(), (this.fit && this.fit.carry) || 0);
+    this.heavy = l.heavy; this.drainMul = l.drain;
     let gearMul = 1;
     for (const k of ['armor', 'helmet', 'rig', 'backpack']) { const it = this.inv[k]; if (it) gearMul *= def(it).speedMul || 1; }
-    this.loadMul = mul * gearMul;
+    this.loadMul = l.speed * gearMul;
   }
 
   activeWeapon() { return this.weapons[this.wi] || null; }
