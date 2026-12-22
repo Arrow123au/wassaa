@@ -869,7 +869,7 @@ function updateButtons(raid, p) {
   B_INT.label = label;
   try { Input.setButton('interact', B_INT); } catch (e) { /* input not ready */ }
   // full contextual label beside the button (or above the weapon card without touch controls)
-  if (t && introOn && introT > 0.6) endIntro(false);
+  if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
   const txt = t ? t.label : null;
   if (txt !== promptTxt) { promptTxt = txt; if (txt) setText(E.promptT, txt); }
   const pOn = !!txt && !promptBlocked(txt);
@@ -1802,7 +1802,7 @@ export const HUD = {
     if (!root) return;
     root.style.display = on ? '' : 'none';
     if (under) under.style.display = on ? '' : 'none';
-    if (on) { onResize(null); syncLayout(true); }
+    if (on) { onResize(null); syncLayout(true); if (introOn) placeIntro(); }   // begin() ran while the screen was hidden: nothing had a size yet
     else closeMap();
   },
 

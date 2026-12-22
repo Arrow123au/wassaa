@@ -236,6 +236,7 @@
 .ln.out { opacity: 0; }
 .ln .hi { flex: none; width: 13px; height: 13px; }
 .ln-t { min-width: 0; text-wrap: balance; }   /* never more lines, but 「封鎖物資箱」 stays in one piece on small phones */
+.hud-feed .ln-t { word-break: keep-all; overflow-wrap: anywhere; }   /* a narrow column: 「倒した」 is not cut in two */
 .ln-n { flex: none; color: var(--mist); font-size: 13px; }
 .ln-n:empty { display: none; }
 /* landscape: kill / event feed sits top-right under the corner buttons */

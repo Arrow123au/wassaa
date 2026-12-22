@@ -6,7 +6,7 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { XP } from '../config.js';
-import { levelFor, nextLevelXp, taskDef } from '../game/profile.js';
+import { levelFor, nextLevelXp, taskDef, packedLoot } from '../game/profile.js';
 import { def } from '../game/itemutil.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { modalOpen, ph, tx } from './dialog.js';
@@ -495,12 +495,18 @@ async function runMinato(root) {
   if (G.screen === 'result') showMinato(root, true);
 }
 
+/** 「拠点へ」: with loot on the player the hub opens on 倉庫, where one tap puts it away; otherwise on 出撃. */
+function goHome() {
+  App.sfx('ui_click');
+  App.show('hub', G.profile && packedLoot(G.profile).length ? 'stash' : 'deploy');
+}
+
 function bindResult(root) {
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || !root.contains(b)) return;
     const act = b.dataset.act;
-    if (act === 'hub') { App.sfx('ui_click'); App.show('hub'); }
+    if (act === 'hub') goHome();
     else if (act === 'journal') {
       App.sfx('signal');
       App.show('hub', { tab: 'records', recording: root._res?.applied?.recording?.id });
@@ -525,7 +531,7 @@ function onKey(e) {
   const tag = t && t.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
-  else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); App.sfx('ui_click'); App.show('hub'); }
+  else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); goHome(); }
   else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
     const id = TAB_IDS[Number(e.key) - 1];
     if (id && id !== curTab) { App.sfx('ui_click'); setTab(id); }

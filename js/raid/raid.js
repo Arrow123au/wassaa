@@ -6,7 +6,7 @@ import { GameMap } from '../world/map.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems, findItem } from '../game/inventory.js';
-import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGround, rollLoadout } from '../data/loot.js';
+import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
 import { updateBullets } from './combat.js';
 import { updatePlayer } from './player.js';
@@ -18,11 +18,12 @@ import { createSignal, updateSignal, signalInteraction, interactSignal } from '.
 import { scheduleSupply, updateSupply } from './supply.js';
 
 const T = TILE;
+const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a first raid
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
 export class Raid {
   /**
-   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, supply? (false: no supply crate) }
+   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, quiet? (s, see updateQuiet), supply? (false: no supply crate) }
    */
   constructor(o) {
     this.seed = (o.seed ?? Math.floor(Math.random() * 1e9)) >>> 0;
@@ -73,6 +74,7 @@ export class Raid {
       let items = [];
       try { items = rollContainer(kind, tier, rng) || []; } catch (e) { console.error(e); }
       for (const it of items) autoPlace(grid, it);
+      autoPlace(grid, rollGoods(this.map.id, kind, rng));
       rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
       this.containers.push(searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier));
     }
@@ -146,13 +148,17 @@ export class Raid {
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if (o.dev && o.dev.god) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
+    this.start = [this.player.x, this.player.y];
+    this.quiet = o.quiet || 0;   // s; see updateQuiet
     this.signal = createSignal(this);
     scheduleSupply(this, o.supply !== false);
   }
 
   // ---------------------------------------------------------------- helpers
   countAlive(faction) { let n = 0; for (const a of this.actors) if (!a.dead && a.faction === faction) n++; return n; }
-  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]); }
+  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(this.quiet > 0 && b === this.player); }
+  /** Has the player moved more than r px away from where the raid began? */
+  movedFromStart(r) { return dist2(this.player.x, this.player.y, this.start[0], this.start[1]) > r * r; }
   los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1); }
   actorsNear(x, y, r, out = []) { const r2 = r * r; for (const a of this.actors) if (!a.dead && dist2(x, y, a.x, a.y) <= r2) out.push(a); return out; }
   emitNoise(x, y, r, kind, src) { this.noises.push({ x, y, r, t: 0, kind, src: src || null }); }
@@ -280,6 +286,7 @@ export class Raid {
     const p = this.player;
 
     if (this.state === 'play') updatePlayer(this, p, dt, input);
+    if (this.quiet > 0) this.updateQuiet(dt);
     for (const a of this.actors) {
       if (a.kind === 'ai' && !a.dead) { try { aiUpdate(this, a, dt); } catch (e) { console.error(e); a.brainError = (a.brainError || 0) + 1; } }
     }
@@ -302,6 +309,11 @@ export class Raid {
     this.updateReinforcements();
     updateSupply(this, dt);
     if (this.timeLeft <= 0 && this.state === 'play') this.updateTide(dt);
+  }
+
+  /** A first raid opens in peace, so that the tips can be read: no enemy turns on the player until the time is up, a shot, or the first steps away. */
+  updateQuiet(dt) {
+    this.quiet = this.stats.shots > 0 || this.movedFromStart(QUIET_LEAVE) ? 0 : Math.max(0, this.quiet - dt);
   }
 
   /** After the timer runs out the white tide (白潮) rolls in: ramping damage until the player extracts or dies. */

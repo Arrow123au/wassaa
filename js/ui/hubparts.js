@@ -9,8 +9,8 @@ import { RAID, XP } from '../config.js';
 import { def, itemValue, itemWeight, itemSize, itemBadge } from '../game/itemutil.js';
 import { allItems, countItem } from '../game/inventory.js';
 import {
-  SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes,
-  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, isHotItem, ownedItems, quickResupply,
+  SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes, packedLoot, stowLoot,
+  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, hotLeft, isHotItem, ownedItems, quickResupply,
 } from '../game/profile.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
@@ -527,13 +527,16 @@ function hotPlace(p, id) {
 function hotHTML(p) {
   const ids = safe(() => hotDemand(p), []) || [];
   if (!ids.length) return '';
-  return '<section class="tr-hot" aria-label="今回の特需"><h3 class="tr-hot-h">' + svg('flare') + '今回の特需 <b class="num">' + HOT_BONUS + '</b></h3><div class="tr-hot-list">' +
+  return '<section class="tr-hot" aria-label="今回の特需"><h3 class="tr-hot-h">' + svg('flare') + '<span><span class="opt">今回の</span>特需</span><span class="tr-hot-left" title="2分以上のレイドのたびに1つ減り、0で入れ替わる">あと' + hotLeft(p) + '回</span><b class="num">' + HOT_BONUS + '</b></h3><div class="tr-hot-list">' +
     ids.map((id) => {
       const d = def(id), inner = '<span class="tr-hot-n">' + itemName(d) + '</span><span class="tr-hot-p"><b class="num">' + fmt(sellPrice({ id }, p)) + '</b><span class="opt"> CR</span></span>';
       return hotPlace(p, id) ? '<button type="button" class="tr-hot-it have" data-act="hot" data-id="' + esc(id) + '" aria-label="' + esc(d.name) + '、所持。売る画面で見る">' + inner + '<i>所持</i></button>'
         : '<div class="tr-hot-it">' + inner + '</div>';
     }).join('') + '</div></section>';
 }
+
+const AGAIN = 300;   // ms after a sale in which a tap on 売る is the second half of a double tap
+let soldAt = -1e9;
 
 function junkEntries(p) { return p.stash.items.filter((e) => isJunk(def(e.it))); }
 
@@ -571,7 +574,9 @@ const Trade = {
       for (const e of junk) jv += sellPrice(e.it, p);
       bar = '<div class="tr-cats" role="group" aria-label="分類">' + SELL_CATS.map(([k, l]) => '<button class="chip-btn' + (trade.scat === k ? ' on' : '') + '" type="button" data-act="scat" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
         '<button class="btn small tr-junk" type="button" data-act="selljunk"' + (junk.length ? '' : ' disabled') + '><span>ガラクタ一括売却</span>' + (junk.length ? '<span class="num">+' + fmt(jv) + ' CR</span>' : '<small>対象なし</small>') + '</button>';
-      list = items.map((e) => sellRow(e, p, keep.includes(e))).join('') || '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>';
+      const packed = safe(() => packedLoot(p), []) || [];
+      list = (packed.length ? '<div class="tr-packed"><span>' + ph('手持ちに戦利品 ' + packed.length + '点。|売るには倉庫へ移す') + '</span><button class="btn small" type="button" data-act="stow">倉庫へ移す</button></div>' : '') +
+        (items.map((e) => sellRow(e, p, keep.includes(e))).join('') || (packed.length && !p.stash.items.length ? '' : '<p class="empty">' + (p.stash.items.length ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>'));
     }
     // the credits stand in the hub header; Minato's line comes last, so it can never push a hot item out of view
     const html = '<div class="tr">' +
@@ -619,7 +624,17 @@ const Trade = {
         return;
       }
       case 'hot': showHot(p, btn.dataset.id, ctx); return;
-      case 'sell': sellOne(p, btn.dataset.u, ctx); return;
+      case 'sell':
+        if (performance.now() - soldAt > AGAIN) sellOne(p, btn.dataset.u, ctx);   // the next row has just moved up under the finger
+        return;
+      case 'stow': {
+        const r = safe(() => stowLoot(p), { ok: false, msg: '' });
+        App.sfx(r.ok ? 'pickup' : 'ui_error');
+        App.save();
+        if (r.msg) App.toast(r.msg, r.ok && !r.left ? 'good' : 'warn');
+        ctx.header(); ctx.rerender();
+        return;
+      }
       case 'selljunk': sellJunk(p, ctx);
     }
   },
@@ -689,7 +704,7 @@ async function sellOne(p, u, ctx) {
   }
   if (G.profile !== p || !p.stash.items.includes(e)) return; // the save changed while the dialog was open
   const r = safe(() => sell(p, it, p.stash), { ok: false });
-  if (r.ok) { App.sfx('ui_sell'); App.save(); App.toast(r.msg, 'good'); say(r.hot ? 'hot' : 'sell'); } else App.sfx('ui_error');
+  if (r.ok) { soldAt = performance.now(); App.sfx('ui_sell'); App.save(); App.toast(r.msg, 'good'); say(r.hot ? 'hot' : 'sell'); } else App.sfx('ui_error');
   ctx.header(); ctx.rerender();
 }
 

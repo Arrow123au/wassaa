@@ -44,7 +44,7 @@ export function newProfile() {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0 },
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false },
+    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0 },   // demand: raids counted for hotDemand
     inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
     hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
@@ -52,6 +52,7 @@ export function newProfile() {
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
   p.loadout.backpack = newItem('bp_sling');
+  fixBagKind('backpack', p.loadout.backpack);
   giveItems(p.loadout.pockets, 'a9_fmj', 45);
   giveItems(p.loadout.pockets, 'bandage', 2);
   if (p.loadout.backpack && p.loadout.backpack.g) giveItems(p.loadout.backpack.g, 'medkit', 1);
@@ -150,21 +151,26 @@ export function addXp(p, n) {
 // ------------------------------------------------------------------ economy
 export function buyPrice(id, n = 1) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * n); }
 
+const HOT_ROUND = 3;   // raids a demand list stays up: long enough to go out and look for the goods
+const demandCount = (p) => Math.max(0, p?.flags?.demand | 0);
 let demand = {};   // the last hotDemand answer and what it was for: sort comparators ask for every pair
 
+/** Raids left until Minato asks for something else (applyRaidResult counts raids of two minutes or more). */
+export function hotLeft(p) { return HOT_ROUND - demandCount(p) % HOT_ROUND; }
+
 /**
- * Minato's 3 hot-demand item ids (+35% sell price). The raid count shuffles the whole pool; the list is the first three
- * the player's level allows, so a level-up only slips new goods in and never reshuffles the rest.
+ * Minato's 3 hot-demand item ids (+35% sell price). The number of the list shuffles the whole pool; the list is the first
+ * three the player's level allows, so a level-up only slips new goods in and never reshuffles the rest.
  * @param {object} p profile
  * @returns {readonly string[]}
  */
 export function hotDemand(p) {
   const pool = BROKER.hotPool || [];
-  const raids = ((p && p.stats && p.stats.raids) | 0), lv = (p && p.level) || 1;
-  if (demand.pool !== pool || demand.raids !== raids || demand.lv !== lv) {
+  const round = Math.floor(demandCount(p) / HOT_ROUND), lv = (p && p.level) || 1;
+  if (demand.pool !== pool || demand.round !== round || demand.lv !== lv) {
     const order = pool.filter((o) => !def(o.id).missing);
-    makeRng((0x4d494e41 ^ Math.imul(raids + 1, 0x9e3779b1)) >>> 0).shuffle(order);
-    demand = { pool, raids, lv, ids: Object.freeze(order.filter((o) => (o.minLevel || 1) <= lv).slice(0, 3).map((o) => o.id)) };
+    makeRng((0x4d494e41 ^ Math.imul(round + 1, 0x9e3779b1)) >>> 0).shuffle(order);
+    demand = { pool, round, lv, ids: Object.freeze(order.filter((o) => (o.minLevel || 1) <= lv).slice(0, 3).map((o) => o.id)) };
   }
   return demand.ids;
 }
@@ -198,10 +204,12 @@ export function hasIssued(it) {
 /** A delivery can unlock as soon as the player collects an outstanding reward. Warn in both sale screens. */
 export function handoverWarning(p, it) {
   const contents = it.g ? allItems([it.g]) : null;
+  const waiting = ALL_TASKS.reduce((xp, t) => xp + (p.tasks?.[t.id]?.state === 'done' ? t.reward?.xp || 0 : 0), 0);
+  const level = Math.max(p.level, levelFor((p.xp || 0) + waiting));   // the rewards may bring the level the job asks for
   for (const t of ALL_TASKS) {
     if (t.goal.type !== 'handover') continue;
     const state = p.tasks?.[t.id]?.state;
-    const next = state === 'locked' && p.level >= (t.minLevel || 1) && t.requires?.length &&
+    const next = state === 'locked' && level >= (t.minLevel || 1) && t.requires?.length &&
       t.requires.every((id) => ['done', 'claimed'].includes(p.tasks[id]?.state));
     if (!next && state !== 'active') continue;
     const id = t.goal.item;
@@ -462,16 +470,23 @@ export function recoverInterruptedRaid(p, o = {}) {
   return 'restored';
 }
 
-/** Put the pre-raid kit back but keep the current pouch (and drop kit copies of anything now in the pouch). */
+/**
+ * First-raid protection: the kit comes back exactly as it went out, the pouch included. What was found and put into the pouch
+ * stays in the pouch (or goes to the stash when there is no room beside the kit).
+ */
 function restoreKit(p, backup) {
-  const pouch = p.loadout && p.loadout.pouch;
-  const inPouch = new Set(allItems([pouch]).map((it) => it.u));
-  const strip = (g) => { if (g && g.items) { g.items = g.items.filter((e) => !inPouch.has(e.it.u)); for (const e of g.items) if (e.it.g) strip(e.it.g); } };
-  for (const k of ['primary', 'secondary', 'armor', 'helmet', 'rig', 'backpack']) if (backup[k] && inPouch.has(backup[k].u)) backup[k] = null;
-  strip(backup.pockets); strip(backup.rig && backup.rig.g); strip(backup.backpack && backup.backpack.g);
-  if (pouch) backup.pouch = pouch;
+  const pouch = p.loadout?.pouch;
+  backup.pouch ||= pouch;
+  const kit = new Map(allItems([{ items: SLOTS.filter((k) => backup[k]).map((k) => ({ it: backup[k] })) }, backup.pockets, backup.pouch]).map((it) => [it.u, it]));
+  const found = [];
+  for (const { it } of pouch?.items || []) {
+    const was = kit.get(it.u);
+    if (!was) found.push(it);
+    else if (it.n > was.n) found.push(newItem(it.id, { n: it.n - was.n, issued: it.issued }));   // found rounds had joined a stack of the kit
+  }
   p.loadout = backup;
   migrate(p);
+  for (const it of found) if (!autoPlace(p.loadout.pouch, it)) autoPlace(p.stash, it);
 }
 
 /**
@@ -531,6 +546,7 @@ export function applyRaidResult(p, result, opts = {}) {
   // 漂着網: passive finds for every applied result (extracted / dead / MIA) of a raid that lasted 2+ minutes;
   // a restored interrupted raid never gets here
   const seed = (((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 1, 0x9e3779b1)) >>> 0;
+  if (netEligible(result)) p.flags.demand = demandCount(p) + 1;   // a minute at the gate does not reroll the list
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording };
 }
@@ -546,18 +562,49 @@ export function deployWarning(p) {
   return '';
 }
 
-/** Soft, non-blocking deploy notes (shown on the deploy tab only): no spare ammo, no meds. */
+/** Soft, non-blocking deploy notes (shown on the deploy tab only): a gun without rounds or spares, no meds, loot still on you. */
 export function deployNotes(p) {
   const lo = p.loadout;
   const ws = [lo.primary, lo.secondary].filter(Boolean);
   if (!ws.length) return [];
   const grids = [lo.pockets, lo.pouch, lo.rig && lo.rig.g, lo.backpack && lo.backpack.g].filter(Boolean);
   const carried = allItems(grids);
-  const out = [];
-  const spare = ws.some((w) => carried.some((it) => def(it).type === 'ammo' && def(it).caliber === def(w).caliber));
-  if (!spare && ws.some((w) => w.ld && w.ld.n > 0)) out.push('予備弾がない');
+  const out = [], name = (w) => def(w).short || def(w).name;
+  const bare = ws.filter((w) => !carried.some((it) => def(it).type === 'ammo' && def(it).caliber === def(w).caliber));   // no spare rounds
+  const dry = bare.filter((w) => !(w.ld?.n > 0)), last = bare.filter((w) => w.ld?.n > 0);
+  for (const w of dry) out.push(name(w) + 'の弾がない');
+  if (last.length) out.push(last.length === ws.length ? '予備弾がない' : name(last[0]) + 'の予備弾がない');
   if (!carried.some((it) => def(it).type === 'med')) out.push('医薬品を持っていない');
+  if (packedLoot(p).some((e) => e.grid !== lo.pouch)) out.push('戦利品を持ったまま');
   return out;
+}
+
+/**
+ * Loot that came home on the player: everything in the pockets, rig, bag and pouch except rounds for an equipped gun,
+ * medicine and keys.
+ * @returns {{ grid: object, it: object }[]}
+ */
+export function packedLoot(p) {
+  const lo = p.loadout, out = [];
+  const cal = [lo.primary, lo.secondary].filter(Boolean).map((w) => def(w).caliber);
+  for (const grid of [lo.pockets, lo.rig?.g, lo.backpack?.g, lo.pouch]) {
+    for (const { it } of grid?.items || []) {
+      const d = def(it);
+      if (d.type !== 'med' && d.type !== 'key' && !(d.type === 'ammo' && cal.includes(d.caliber))) out.push({ grid, it });
+    }
+  }
+  return out;
+}
+
+/** 「戦利品を倉庫へ」: moves packedLoot into the stash. What finds no room stays where it is. Returns { ok, msg, n, left }. */
+export function stowLoot(p) {
+  let n = 0, left = 0;
+  for (const { grid, it } of packedLoot(p)) {
+    const e = removeItem(grid, it);
+    if (autoPlace(p.stash, it)) n++; else { grid.items.push(e); left++; }
+  }
+  if (!n) return { ok: false, n, left, msg: left ? '倉庫に空きがない' : '' };
+  return { ok: true, n, left, msg: '戦利品 ' + n + '点を倉庫へ' + (left ? '（' + left + '点は入らなかった）' : '') };
 }
 
 /** Where item `id` lies in a stored grid: [{ grid, it }], loose ones before the contents of bags. */

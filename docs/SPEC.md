@@ -32,7 +32,8 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
 ## 1. Tech conventions
 
 - Plain ES modules under `js/`, loaded by `index.html` via `<script type="module" src="js/main.js">`.
-  Relative imports with explicit `.js` extensions. No npm runtime deps, no CDN JS. Google Fonts allowed.
+  Relative imports with explicit `.js` extensions. No npm runtime deps, no CDN: the fonts are bundled subsets in
+  `assets/fonts/` (`node tools/fontcheck.mjs`), nothing is loaded from another host.
 - Modern JS (ES2022). No TypeScript. Keep modules focused; JSDoc on exported functions.
 - Coordinates: world units = pixels at zoom 1. `TILE = 32`. +x east, +y south. Angles in radians,
   0 = east, positive = clockwise (canvas convention). Time in seconds.
@@ -238,6 +239,10 @@ grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the rende
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
+The two later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives their crates, tool boxes, lockers,
+file shelves and safes a chance of one more find the place is known for (refinery 55 %: catalyst, gauges, boards …; shipyard
+60 %: ledgers, flare cases, binoculars …). An average container holds about 8,800 / 10,600 / 11,400 CR.
+
 `js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port),
 `REFINERY_TASKS`, `SHIPYARD_TASKS` and `SIGNAL_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
 `port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
@@ -307,7 +312,7 @@ hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filt
 - `node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"] [--wait=ms] [--eval="js run before the shot"]`
   takes a Playwright screenshot (pre-installed Chromium; never run `playwright install`).
 - URL params: `?dev=1` dev panel + `window.__fog` debug handle, `?scene=raid` jump straight into a raid
-  with a test loadout, `?seed=N` fixed raid seed, `?scene=hub`.
+  with the profile's own loadout (it counts as a real raid), `?seed=N` fixed raid seed, `?scene=hub`.
 - Pure modules get node tests in `tests/*.test.mjs` runnable with `node --test tests/*.test.mjs`.
 
 ## 8. Leaf module APIs (wave 1)
@@ -530,7 +535,11 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
   The UI may take, move or add items mid-search; just call `revealedCount(c)` again (it reorders as needed).
 - Extraction XP ramps in over the first 120 s of a raid (×0.1 … ×1), so instant extracts do not farm XP.
 - First-raid protection: while `profile.flags.tutorial` is true (the first raid only), dying/MIA restores the pre-raid
-  kit (the pouch keeps its current contents). `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
+  kit, the pouch included; finds in the pouch stay. `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
+- The first raid opens in peace (`new Raid({ quiet: 35 })`, `updateQuiet`): while the intro card and the tips are up no enemy
+  turns on the player (`hostile(enemy, player)` is false). It ends after 35 s, with the first shot or 6 tiles from the start.
+- After a change to the title, hub or result screen taps are ignored for half a second (`body.scr-fresh`, `TAP_GUARD` in
+  main.js): 拠点へ lies where 出撃する comes up.
 - `js/ui/coach.js` (core): one-time contextual hints via `HUD.toast(msg, 'info')` during a profile's first 3 raids;
   seen ids in `profile.flags.tips`. main calls `Coach.begin/update/end`.
 - Extract names: 給水塔 (tower), 旧料金所 (gate, paid), 渡し舟 (pier), 最終貨物便 (train, switch), 山手隧道 (tunnel).
@@ -552,7 +561,8 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   Ambient audio starts once the AudioContext runs (no autoplay warnings).
 - Economy: the free kit's pistol is `issued` (sells for 0), one claim per completed raid, only when no weapon is
   owned and credits are below the cheapest gun + ammo pack; its spare rounds and bandage go to the pockets.
-  `deployNotes(p)` gives soft notes (予備弾がない / 医薬品を持っていない). Task claims are atomic. Found loot is counted
+  `deployNotes(p)` gives soft notes: a gun without rounds or spares (each gun by itself), no medicine, loot still in the bags
+  (`packedLoot`). Task claims are atomic. Found loot is counted
   per item id (units), so splitting/unloading own ammo is not loot. `lostValue` excludes the safe pouch; results add
   `foundLost`. Handover takes from the stash and loadout grids. Level-up notes name what unlocked.
 - Touch: the control layer never produces synthetic clicks (touchend preventDefault); `Input.enable(true)` after a
@@ -778,9 +788,10 @@ that heals 30 HP or more. Returns `{ ok, needed, cost, moved, bought, msg }`. `d
 
 ### 14.4 今回の特需 (`hotDemand(p)`, `isHotItem(p, id)`, `sellPrice(it, p)`)
 
-Three valuables sell for 35% more (`BROKER.hotMul`). The raid count shuffles `BROKER.hotPool`; the list is the first three the
-player's level allows (`minLevel`: the level at which the goods can be found). A new raid changes the list, a level-up only
-slips new goods in. `sellPrice(it, p)` is the one price for the item card, the dialogs, the trade tab and `sell()`. A bag adds up
+Three valuables sell for 35% more (`BROKER.hotMul`). The number of the list shuffles `BROKER.hotPool`; the list is the first
+three the player's level allows (`minLevel`: the level at which the goods can be found). A list stays up for three raids, so that
+one can go out and look for the goods; `hotLeft(p)` says how many are left (「あとN回」). `flags.demand` counts raids of two minutes
+or more (`netEligible`), so nobody rerolls the list at the door. A level-up only slips new goods in. `sellPrice(it, p)` is the one price for the item card, the dialogs, the trade tab and `sell()`. A bag adds up
 its contents, each by its own rule. Without `p` there is no bonus, and `netWorth(p)` ignores it.
 
 Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs`.
@@ -791,6 +802,9 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   its price. 補充 is a quiet 補充済み when nothing is missing, and stays tappable (`aria-disabled`) when neither the stash nor the
   credits can help, so that the toast can say why. The map card is laid out by the height of its own column (a size container),
   because the home bar and the 支給品 box shorten that column.
+- **倉庫**: what a raid brought home is still in the bags (`packedLoot(p)`: everything carried except medicine, keys and rounds for
+  an equipped gun). 拠点へ opens this tab while there is any, and one button puts it all away (`stowLoot(p)`; what finds no room
+  stays in place). 売る has the same button above its list.
 - **取引**: the three goods of 今回の特需 are buttons (`data-act="hot"`): one that is in the stash opens 売る at its row, one that is
   worn or packed in a bag leads to 倉庫.
 - **依頼**: finished jobs with a reward first, then the active ones. Locked jobs are folded by area and claimed ones at the end

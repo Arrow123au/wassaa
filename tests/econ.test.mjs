@@ -8,14 +8,14 @@ import { ITEMS } from '../js/data/items.js';
 import { BROKER } from '../js/data/traders.js';
 import { RECIPES } from '../js/data/hideout.js';
 import { STATIONS } from '../js/data/signals.js';
-import { SIGNAL_TASKS } from '../js/data/tasks.js';
+import { ALL_TASKS, SIGNAL_TASKS } from '../js/data/tasks.js';
 import { Raid } from '../js/raid/raid.js';
 import { clearAll } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import {
   newProfile, migrate, beginRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
-  sell, sellPrice, handover, deployWarning, deployNotes, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
-  hasIssued, hotDemand, isHotItem, offersFor, giveItems,
+  sell, sellPrice, handover, deployWarning, deployNotes, packedLoot, stowLoot, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
+  hasIssued, hotDemand, hotLeft, isHotItem, offersFor, giveItems, handoverWarning, fixBagKind, SLOTS,
 } from '../js/game/profile.js';
 import { autoPlace, place, findSpace, countItem, splitStack, allItems, makeGrid, mergeStack, sortGrid, loadRounds, unloadRounds } from '../js/game/inventory.js';
 import { G } from '../js/core/state.js';
@@ -91,6 +91,75 @@ test('[13] free kit puts spare rounds and the bandage in the pockets; soft deplo
   assert.deepEqual(deployNotes(p), ['予備弾がない', '医薬品を持っていない']);
   p.loadout.secondary.ld.n = 0;
   assert.equal(deployWarning(p), '弾薬を持っていない');
+  // every gun is looked at on its own: the pistol's rounds do not make up for an empty rifle
+  p.loadout.pockets.items = [];
+  for (const it of [newItem('a9_fmj', { n: 30 }), newItem('bandage')]) autoPlace(p.loadout.pockets, it);
+  p.loadout.primary = newItem('ar_kestrel');
+  const name = def('ar_kestrel').short;
+  assert.deepEqual([deployWarning(p), deployNotes(p)], ['', [name + 'の弾がない']]);
+  p.loadout.primary.ld = { a: 'a556_fmj', n: 12 };
+  assert.deepEqual(deployNotes(p), [name + 'の予備弾がない']);
+});
+
+test('loot on the player: found by the deploy notes, moved to the stash in one go, nothing lost on the way', () => {
+  const p = newProfile(), lo = p.loadout;
+  lo.backpack = newItem('bp_day'); lo.rig = newItem('rig_chest');
+  const kit = [newItem('a9_fmj', { n: 40 }), newItem('bandage'), newItem('key_vault')], loot = [newItem('a556_fmj', { n: 50 }), newItem('v_gauge'), newItem('helm_combat')];
+  lo.pockets.items = []; p.stash.items = [];
+  autoPlace(p.stash, newItem('a556_fmj', { n: 20 }));
+  for (const it of [...kit, ...loot]) assert.ok(autoPlace(lo.backpack.g, it), it.id);
+  assert.ok(autoPlace(lo.pouch, newItem('v_ring')));
+  assert.deepEqual(packedLoot(p).map((e) => e.it.id).sort(), ['a556_fmj', 'helm_combat', 'v_gauge', 'v_ring']);
+  assert.deepEqual(deployNotes(p), ['戦利品を持ったまま']);
+  assert.deepEqual(stowLoot(p), { ok: true, n: 4, left: 0, msg: '戦利品 4点を倉庫へ' });
+  assert.deepEqual([packedLoot(p), deployNotes(p), stowLoot(p).ok], [[], [], false]);
+  assert.deepEqual(lo.backpack.g.items.map((e) => e.it), kit, 'the kit stays');
+  assert.deepEqual([countItem([p.stash], 'a556_fmj'), countItem([p.stash], 'v_ring'), lo.pouch.items.length], [70, 1, 0]);
+  // a full stash: stacks are topped up, the rest stays on the player, in its place
+  while (autoPlace(p.stash, newItem('v_ring')));
+  const w = newItem('v_watch'), am = newItem('a556_fmj', { n: 55 });
+  assert.ok(autoPlace(lo.backpack.g, w) && autoPlace(lo.backpack.g, am));
+  const at = lo.backpack.g.items.map((e) => [e.it.u, e.x, e.y]).sort(), all = countItem([p.stash, lo.backpack.g], 'a556_fmj');
+  const r = stowLoot(p);
+  assert.deepEqual([r.ok, r.left, r.msg], [false, 2, '倉庫に空きがない']);
+  assert.deepEqual(lo.backpack.g.items.map((e) => [e.it.u, e.x, e.y]).sort(), at);
+  assert.equal(countItem([p.stash, lo.backpack.g], 'a556_fmj'), all);
+  // only the pouch holds loot: it survives a death, so nobody is warned
+  p.stash.items = []; stowLoot(p); autoPlace(lo.pouch, newItem('v_ring'));
+  assert.deepEqual([deployNotes(p), packedLoot(p).length], [[], 1]);
+});
+
+test('first-raid protection covers the pouch: brought goods come back however they were used, finds stay', () => {
+  const brought = (it) => { const p = migrate(newProfile()); p.loadout.pouch.items = []; assert.ok(autoPlace(p.loadout.pouch, it)); beginRaid(p); return p; };
+  const units = (p) => { const n = {}; for (const it of allItems([{ items: SLOTS.filter((k) => p.loadout[k]).map((k) => ({ it: p.loadout[k] })) }, p.loadout.pockets, p.loadout.pouch, p.stash])) n[it.id] = (n[it.id] || 0) + (it.n || 1); return n; };
+  const lost = { state: 'dead', map: 'port', time: 200 };
+  // moved out of the pouch, never used
+  let p = brought(newItem('hemostat')), before = units(p);
+  p.loadout.backpack.g.items.push(p.loadout.pouch.items.pop());
+  assert.equal(applyRaidResult(p, lost, { net: false }).protected, true);
+  assert.deepEqual(units(p), before);
+  // loaded from the pouch, and a find beside it
+  p = brought(newItem('a9_fmj', { n: 45 })); before = units(p);
+  p.loadout.pouch.items[0].it.n = 12; autoPlace(p.loadout.pouch, newItem('v_ring'));
+  applyRaidResult(p, lost, { net: false });
+  assert.deepEqual(units(p), { ...before, v_ring: 1 });
+  // found rounds had joined the stack; a bag from the kit was stuffed into the pouch
+  p = brought(newItem('a9_fmj', { n: 45 })); before = units(p);
+  p.loadout.pouch.items[0].it.n = 58;
+  const sling = p.loadout.backpack; sling.g.items = []; p.loadout.backpack = null; autoPlace(p.loadout.pouch, sling);
+  applyRaidResult(p, lost, { net: false });
+  assert.deepEqual(units(p), { ...before, a9_fmj: before.a9_fmj + 13 });
+  assert.equal(p.loadout.backpack.u, sling.u);
+  assert.deepEqual(units(migrate(JSON.parse(JSON.stringify(p)))), units(p), 'and it is a save like any other');
+});
+
+test('the sale warning also knows the job that the XP of a waiting reward will open', () => {
+  const p = newProfile(), t = ALL_TASKS.find((x) => x.id === 'lost_data');
+  p.xp = 800; p.level = 1; p.tasks.first_run = { state: 'done', progress: 1 };
+  assert.deepEqual([t.minLevel, t.requires, p.tasks.lost_data.state], [2, ['first_run'], 'locked']);
+  assert.match(handoverWarning(p, newItem('v_drive')), /次の依頼「/);
+  p.tasks.first_run.state = 'active';
+  assert.equal(handoverWarning(p, newItem('v_drive')), '');
 });
 
 test('[6] claimTask is all-or-nothing when the stash is nearly full', () => {
@@ -241,6 +310,24 @@ test('整理: a grid that cannot be packed any tighter stays exactly as it was, 
   assert.ok(failed > 0 && sorted > failed, 'both cases came up: ' + sorted + ' sorted, ' + failed + ' put back');
 });
 
+test('a bag among the carried things has to stay empty, from the first session on', () => {
+  const p = newProfile(), lo = p.loadout;
+  G.profile = p;
+  const s = new __invTest.Session('hub'); s.msg = () => {};
+  const watch = newItem('v_watch'), sling = newItem('bp_sling'), rig = newItem('rig_chest');
+  autoPlace(p.stash, watch); autoPlace(p.stash, sling); autoPlace(p.stash, rig);
+  assert.equal(s.bagAccepts(sling, watch), true, 'in the stash it can be packed');
+  lo.backpack = newItem('bp_day'); fixBagKind('backpack', lo.backpack);
+  assert.ok(s.moveToCell(sling, s.locate(sling), lo.backpack.g, 0, 0, 0), 'empty it goes into the worn bag');
+  assert.deepEqual([s.bagAccepts(sling, watch), s.intoBag(watch, s.locate(watch), sling), sling.g.items.length], [false, false, 0], '… and there nothing goes into it');
+  assert.equal(s.intoBag(watch, s.locate(watch), rig), true);
+  const fresh = newProfile();
+  G.profile = fresh;
+  fresh.loadout.backpack.g.items = [];
+  const full = newItem('rig_chest'); autoPlace(full.g, newItem('v_watch')); autoPlace(fresh.stash, full);
+  assert.equal(findSpace(fresh.loadout.backpack.g, full), null, 'the starter sling knows what it is');
+});
+
 test('a drop on a stack that a reload has just used up does not swallow the dragged rounds', () => {
   const p = newProfile(), lo = p.loadout;
   G.profile = p;
@@ -350,20 +437,29 @@ test('no money loop: nothing the broker sells, resold or crafted into something 
 
 // ------------------------------------------------------------------ hot demand
 test('hot demand: the last answer is kept but never stale, and nobody can change it', () => {
-  const at = (raids, level) => ({ level, stats: { raids } });
+  const at = (raids, level) => ({ level, flags: { demand: raids } });   // the count of raids; a list stays up for three of them
   const all = new Map();
   for (let raids = 0; raids < 60; raids++) for (let lv = 1; lv <= 6; lv++) all.set(raids + '/' + lv, [...hotDemand(at(raids, lv))]);
   const R = makeRng(5), p = at(0, 1);
   for (let i = 0; i < 2000; i++) {
-    if (R.chance(0.5)) p.stats.raids = R.int(0, 59);           // the same profile moves on …
+    if (R.chance(0.5)) p.flags.demand = R.int(0, 59);          // the same profile moves on …
     if (R.chance(0.5)) p.level = R.int(1, 6);
     const q = R.chance(0.3) ? at(R.int(0, 59), R.int(1, 6)) : p;   // … and others ask in between
-    assert.deepEqual([...hotDemand(q)], all.get(q.stats.raids + '/' + q.level));
+    assert.deepEqual([...hotDemand(q)], all.get(q.flags.demand + '/' + q.level));
   }
   assert.equal(hotDemand(p), hotDemand(p), 'the same question costs nothing');
   assert.throws(() => hotDemand(p).push('v_goldbar'), TypeError);
   assert.equal(hotDemand(null).length, 3);
   assert.equal(isHotItem(null, 'v_watch'), false);
+});
+
+test('hot demand: what the player went out to look for is still wanted on the way back; a quick look outside changes nothing', () => {
+  const p = newProfile(), list = () => hotDemand(p).join(), raid = (time) => { beginRaid(p); applyRaidResult(p, { state: 'extracted', map: 'port', time }, { net: false }); };
+  const first = list(), seen = [];
+  for (let i = 0; i < 20; i++) raid(40);
+  assert.deepEqual([list(), hotLeft(p)], [first, 3], 'twenty raids of 40 seconds do not reroll it');
+  for (let i = 0; i < 7; i++) { seen.push([list() === first, hotLeft(p)]); raid(150); }
+  assert.deepEqual(seen, [[true, 3], [true, 2], [true, 1], [false, 3], [false, 2], [false, 1], [false, 3]]);
 });
 
 test('hot demand: a level only slips its own goods into the list, and every pool item gets its turn', () => {
@@ -373,7 +469,7 @@ test('hot demand: a level only slips its own goods into the list, and every pool
   for (let raids = 0; raids < 400; raids++) {
     let prev = null;
     for (let lv = 1; lv <= 6; lv++) {
-      const list = hotDemand({ level: lv, stats: { raids } });
+      const list = hotDemand({ level: lv, flags: { demand: raids * 3 } });
       assert.equal(new Set(list).size, 3);
       for (const id of list) {
         assert.ok(lvOf.get(id) <= lv, id + ' at level ' + lv);
@@ -385,6 +481,16 @@ test('hot demand: a level only slips its own goods into the list, and every pool
   }
   assert.deepEqual([...came[1]].sort(), [...lvOf.keys()].filter((id) => lvOf.get(id) === 1).sort());
   assert.equal(came[6].size, lvOf.size);
+});
+
+test('the harder map pays better: an average container is worth more on every map than on the one before', () => {
+  const p = newProfile(), worth = Object.values(MAPS).map((m) => {
+    let sum = 0, n = 0;
+    p.level = m.minLevel || 1;
+    for (let seed = 1; seed <= 25; seed++) for (const c of new Raid({ mapDef: m.id, inv: emptyLoadout(), profile: p, seed, supply: false }).containers) { sum += allItems([c.grid]).reduce((v, it) => v + itemValue(it), 0); n++; }
+    return Math.round(sum / n);
+  });
+  assert.ok(worth[1] > worth[0] * 1.08 && worth[2] > worth[1] * 1.03, worth.join(' / '));
 });
 
 test('hot demand asks only for goods a player of that level can go and find', () => {

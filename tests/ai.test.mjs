@@ -48,7 +48,7 @@ function mkRaid(mapDef, seed, o = {}) {
   const p = newProfile();
   beginRaid(p);
   if (o.primary) p.loadout.primary = gun(o.primary);
-  const raid = new Raid({ mapDef, inv: p.loadout, seed, profile: p, fog: o.fog || 'light', timeLimit: 1e5, dev: { god: o.god !== false } });
+  const raid = new Raid({ mapDef, inv: p.loadout, seed, profile: p, fog: o.fog || 'light', timeLimit: 1e5, quiet: o.quiet, dev: { god: o.god !== false } });
   if (o.primary) raid.player.infiniteAmmo = true;
   return raid;
 }
@@ -447,6 +447,23 @@ function rivalsLeave(MAP, minutes) {
     for (const a of raid.actors) if (a.faction === 'rival') { surv++; if (a.left) gone++; }
   }
   check('7 ' + MAP.id + ': rivals extract within ' + minutes + ' minutes', gone === surv, gone + '/' + surv + ' left');
+}
+
+// ───────────────────── 7b. the opening of a first raid: nobody turns on the player while the tips are up ─────────────────────
+{
+  const duel = (then) => {
+    clearAll();
+    const raid = mkRaid(arena(40, 24), 77, { quiet: 35, god: false });
+    put(raid.player, 18, 12, Math.PI);
+    raid.start = [raid.player.x, raid.player.y];
+    const a = spawn(raid, 'warden', 12, 12, { role: 'sentry', face: 0 }), log = [];
+    on('alert', (e) => { if (e.a === a && e.level === 'combat') log.push(raid.t); });
+    for (let i = 0; i < 45 / DT && !log.length; i++) { raid.update(DT, null); if (then && raid.t >= 5) { then(raid); then = null; } }
+    return log[0];
+  };
+  const wait = duel(), shot = duel((raid) => { raid.stats.shots = 1; }), walk = duel((raid) => { raid.player.x += 7 * T; });
+  check('7b first raid: a warden 6 tiles away lets the player read for 35 s, then attacks', wait >= 35 && wait < 38, f2(wait));
+  check('7b first raid: a shot ends the peace, walking away too', shot >= 5 && shot < 8 && walk >= 5 && walk < 10, f2(shot) + ' / ' + f2(walk));
 }
 
 // ───────────────────── 8. difficulty: time to kill an immobile unarmored player at 10 tiles ─────────────────────

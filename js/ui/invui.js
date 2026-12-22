@@ -11,7 +11,7 @@ import { App } from '../core/app.js';
 import { SEARCH, PLAYER } from '../config.js';
 import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../game/itemutil.js';
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, unloadRounds } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, isHotItem, hasIssued, handoverWarning } from '../game/profile.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, isHotItem, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { raidPerks } from '../game/hideout.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 
@@ -41,6 +41,7 @@ const FILTERS = [['all', 'すべて'], ['weapon', '武器'], ['ammo', '弾薬'],
 const SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const SVG_ROT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.6 3.8v4.6H15"/></svg>';
 const SVG_SORT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h11M4 17.5h6"/></svg>';
+const SVG_STOW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5v6h16v-6"/><path d="M12 4v10M7.8 10 12 14.2 16.2 10"/></svg>';
 const SVG_SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l7 2.8v5.3c0 4.4-2.9 7.7-7 9.5-4.1-1.8-7-5.1-7-9.5V6z"/></svg>';
 const SVG_DROP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c-2.9 4.1-5.6 7.3-5.6 10.6a5.6 5.6 0 0 0 11.2 0c0-3.3-2.7-6.5-5.6-10.6z"/></svg>';
 const SVG_ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13.5 6.5 19 12l-5.5 5.5"/></svg>';
@@ -595,16 +596,19 @@ class Session {
     return true;
   }
 
+  /** Does this bag lie among the carried things? There a bag has to be empty (SPEC §3.3), so nothing goes into it. */
+  bagStowed(bag) { const at = this.locate(bag); return at?.kind === 'grid' && this.isCarried(at.grid); }
+
   /** Put `it` inside a bag item lying in a grid (or worn). */
   intoBag(it, loc, bag) {
-    if (!bag || bag === it || !gridOk(bag.g)) return false;
+    if (!bag || bag === it || !gridOk(bag.g) || this.bagStowed(bag)) return false;
     if (!bag.g.k) bag.g.k = def(bag).type === 'rig' ? 'rig' : 'bp';
     if (!allowedIn(bag.g, it)) return false;
     return this.storeIn(it, loc, [bag.g]) === 'all';
   }
 
   bagAccepts(bag, it) {
-    if (!bag || bag === it || !gridOk(bag.g)) return false;
+    if (!bag || bag === it || !gridOk(bag.g) || this.bagStowed(bag)) return false;
     if (!bag.g.k) bag.g.k = def(bag).type === 'rig' ? 'rig' : 'bp';
     if (!allowedIn(bag.g, it)) return false;
     const d = def(it);
@@ -716,6 +720,24 @@ class Session {
     const g = this.stash;
     if (!g) return;
     if (this.sortSafe(g)) { App.sfx('ui_click'); this.msg('倉庫を整理した', 'good'); this.changed(); } else this.msg('整理できなかった', 'warn');
+  }
+
+  /** 「戦利品を倉庫へ」: one tap for everything a raid brought home. */
+  stow() {
+    const r = stowLoot(G.profile);
+    this.closeCard();
+    App.sfx(r.ok ? 'pickup' : 'ui_error');
+    if (r.msg) this.msg(r.msg, r.ok && !r.left ? 'good' : 'warn');
+    for (const v of this.views) if (v.grid) this.touched.add(v.grid);
+    this.changed();
+  }
+
+  /** The button for it names how much there is, and is there only then. */
+  renderStow() {
+    if (!this.stowEl) return;
+    const n = G.profile ? packedLoot(G.profile).length : 0;
+    this.stowEl.hidden = !n;
+    this.stowEl.lastChild.textContent = '手持ちの戦利品 ' + n + '点を倉庫へ移す';
   }
 
   unload(it) {
@@ -1017,8 +1039,11 @@ class Session {
     const sort = button('btn ist-sort', '', 'sortstash');
     sort.innerHTML = SVG_SORT + '<span>整理</span>';
     sh.append(chips, sort);
+    this.stowEl = button('btn ist-stow', '', 'stow');
+    this.stowEl.innerHTML = SVG_STOW + '<span></span>';
+    this.stowEl.hidden = true;
     this.stashScroll = h('div', 'ist-scroll');
-    st.append(sh, this.stashScroll);
+    st.append(sh, this.stowEl, this.stashScroll);
     this.stashCol = st;
     body.append(self, st);
     root.appendChild(body);
@@ -1240,6 +1265,7 @@ class Session {
   }
 
   renderTotals() {
+    this.renderStow();
     if (!this.wEl) return;
     let kg = 0, cr = 0;
     try {
@@ -1392,6 +1418,7 @@ class Session {
     if (a === 'takeval') { this.takeMany(true); return; }
     if (a === 'sortloot') { this.sortLoot(); return; }
     if (a === 'sortstash') { this.sortStash(); return; }
+    if (a === 'stow') { this.stow(); return; }
     if (a === 'filter') {
       this.filter = b.dataset.f || 'all';
       this.applyFilter();
@@ -1593,7 +1620,7 @@ class Session {
         break;
       }
       case 'key':
-        row('用途', d.opens === 'vault' ? '保管庫の扉を開ける' : '扉を開ける');
+        row('用途', d.opens === 'vault' ? '保管庫の扉を開ける' : '扉を開ける', 'wide');
         break;
       default:
         if (d.stack) row('数量', (it.n || 1) + ' / ' + d.stack);

@@ -366,6 +366,24 @@ export function rollContainerGrid(kind, tier, rng) {
 }
 
 /**
+ * What a map is known for: the chance of one more find in a container, on top of its own roll. The two later maps have it, so
+ * that going there pays although fewer players come back.
+ */
+export const MAP_GOODS = {
+  refinery: { chance: 0.55, pool: [['v_catalyst', 3], ['v_gauge', 3], ['v_board', 3], ['v_battery', 2], ['v_tools', 2], ['v_ampoule', 1]] },
+  shipyard: { chance: 0.6, pool: [['v_manifest', 3], ['v_flarebox', 3], ['v_binoc', 3], ['v_tools', 2], ['v_radio', 2], ['v_goldbar', 0.5]] },
+};
+const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // not in a medicine shelf, a gun case or on a body
+
+/** The extra find for one container of a map, or null. A map without goods does not touch the rng. */
+export function rollGoods(mapId, kind, rng) {
+  const g = own(MAP_GOODS, mapId) && GOODS_IN.includes(kind) ? MAP_GOODS[mapId] : null;
+  if (!g) return null;
+  const R = asRng(rng);
+  return R.chance(g.chance) ? newItem(R.weighted(g.pool)) : null;
+}
+
+/**
  * Roll one loose ground item for a zone tier (small items only, ≤ 2×2). May return null.
  * @param {number} tier 1..3
  * @param {Function} rng

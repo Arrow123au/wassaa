@@ -61,8 +61,16 @@ function parseParams() {
 }
 
 // ------------------------------------------------------------------ screens
+const TAP_GUARD = 500;   // ms in which a menu that has just come up takes no taps: the button of the last one lay in the same place
+let guardT = 0;
+
 function show(name, arg) {
   if (!SCREENS.includes(name)) return;
+  if (name !== G.screen && name !== 'raid') {
+    document.body.classList.add('scr-fresh');
+    clearTimeout(guardT);
+    guardT = setTimeout(() => document.body.classList.remove('scr-fresh'), TAP_GUARD);
+  }
   G.screen = name;
   for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }
   document.body.dataset.screen = name;
@@ -127,6 +135,8 @@ async function waitCloudSettled(ms) {
   while (G.cloud.status === 'connecting' && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100));
 }
 
+const FIRST_QUIET = 35;   // s of peace at the start of the first raid: as long as the intro card and the four tips are up (hud.js)
+
 async function startRaid(opts = {}) {
   const p = G.profile;
   if (!p || G.raid || ending) return false;
@@ -158,6 +168,7 @@ async function startRaid(opts = {}) {
       fog: G.params.fog === 'heavy' || G.params.fog === 'light' ? G.params.fog : undefined,
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
+      quiet: prof.flags?.tutorial ? FIRST_QUIET : 0,
     });
   } catch (e) {
     reportError(e, 'raid');

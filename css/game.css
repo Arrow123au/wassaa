@@ -65,6 +65,7 @@ img, canvas, svg { display: block; }
 /* ---- screens */
 .screen { position: absolute; inset: 0; display: none; overflow: hidden; }
 .screen.on { display: block; }
+.scr-fresh :is(#scr-title, #scr-hub, #scr-result) { pointer-events: none; }   /* js/main.js TAP_GUARD */
 #scr-raid {
   background: #050807;
   touch-action: none;

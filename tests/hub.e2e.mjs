@@ -52,6 +52,7 @@ async function inPage() {
         const s = getComputedStyle(a);
         if (s.display !== 'contents' && s.overflow !== 'visible' && !inside(a.getBoundingClientRect())) return false;
       }
+      document.body.classList.remove('scr-fresh');   // the pause for taps after a change of screen (main.js) hides everything from elementFromPoint
       const hit = document.elementFromPoint(cx, cy);
       return !!hit && (el.contains(hit) || hit.contains(el));
     },
@@ -237,8 +238,8 @@ async function run(width, height, notch) {
     const T = window.__T, F = window.__fog, p = T.fresh(6, 184000);
     // the demand with the longest names: one item lies in the stash, one in the backpack
     let best = [0, 0];
-    for (let r = 5; r < 900; r++) { p.stats.raids = r; const n = T.M.hotDemand(p).reduce((s, id) => s + T.M.def(id).name.length, 0); if (n > best[0]) best = [n, r]; }
-    p.stats.raids = best[1];
+    for (let r = 5; r < 900; r++) { p.flags.demand = r * 3; const n = T.M.hotDemand(p).reduce((s, id) => s + T.M.def(id).name.length, 0); if (n > best[0]) best = [n, r]; }
+    p.flags.demand = best[1] * 3;
     const ids = T.M.hotDemand(p);
     for (const id of ['v_drive', 'medkit', 'ar_kestrel', ids[0]]) T.put(id);
     p.loadout.backpack = T.M.newItem('bp_raid');
@@ -248,7 +249,7 @@ async function run(width, height, notch) {
   });
   await settle();
   const box = await look(() => ({ whole: window.__T.shown('.tr-hot'), items: [...document.querySelectorAll('.tr-hot-it')].map((e) => [e.textContent, e.classList.contains('have'), window.__T.shown(e)]), head: document.querySelector('.tr-hot-h').textContent }));
-  check(D + '取引: the whole 今回の特需 box without scrolling', box.whole && box.items.length === 3 && box.items.every((i) => i[2]) && /\+35%/.test(box.head), box);
+  check(D + '取引: the whole 今回の特需 box without scrolling', box.whole && box.items.length === 3 && box.items.every((i) => i[2]) && /^今回の特需あと3回\+35%$/.test(box.head), box);
   check(D + '取引: 所持 marks what the player owns, packed items too', box.items.map((i) => i[1]).join() === 'true,true,false' && box.items.every((i) => i[1] === /所持/.test(i[0])), box.items);
   await rules('取引 買う');
   await press('[data-act="hot"][data-id="' + hot[0] + '"]');
@@ -273,6 +274,52 @@ async function run(width, height, notch) {
   const left = await look(() => window.__fog.G.profile.stash.items.length);
   check(D + '取引: 隠れ家用 marks exactly what the bulk sale keeps', bulk[0] === 9 && bulk[1] > 0 && bulk[1] < 9 && left === bulk[1], { bulk, left });
   await clean();
+
+  // a second tap on 売る within a moment belongs to the row that is gone
+  const sold = await look(async () => {
+    const T = window.__T, p = T.fresh(2), tap = () => document.querySelector('.of-sell').click();
+    p.stash.items = [];
+    for (let i = 0; i < 4; i++) T.put('j_tape');
+    window.__fog.App.show('hub', 'trade');
+    tap(); tap();
+    const two = p.stash.items.length;
+    await new Promise((r) => setTimeout(r, 340));
+    tap();
+    return [two, p.stash.items.length];
+  });
+  check(D + '取引: a double tap sells one item', sold.join() === '3,2', sold);
+  await clean();
+
+  // ------------------------------------------------------------------ what a raid brought home
+  const back = (ids) => look((l) => {
+    const T = window.__T, p = T.fresh(4);
+    p.stash.items = [];
+    p.loadout.backpack = T.M.newItem('bp_day');
+    for (const id of l) T.put(id, p.loadout.backpack.g);
+    return T.result({ found: l.map((id) => ({ id, n: 1 })) });
+  }, ids);
+  await back(['v_watch', 'v_gauge']);
+  await press('.rs-home');
+  await settle();
+  const stow = await look(() => [window.__T.shown('.ist-stow'), document.querySelector('.ist-stow')?.textContent, document.querySelector('.ist-stow')?.offsetHeight]);
+  check(D + '倉庫: opens after a raid with loot in the bag and offers to put it away', stow[0] && stow[1] === '手持ちの戦利品 2点を倉庫へ移す' && stow[2] >= 44, stow);
+  if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-倉庫_戦利品.png') });
+  await press('.ist-stow');
+  check(D + '倉庫: one tap moves all of it', await look(() => { const p = window.__fog.G.profile; return p.stash.items.length === 2 && !p.loadout.backpack.g.items.length && document.querySelector('.ist-stow').hidden && !!document.querySelector('.toast.good'); }));
+  await clean();
+  await back(['v_watch', 'v_gauge']);
+  await look(() => window.__fog.App.show('hub', 'trade'));
+  await press('[data-act="mode"][data-v="sell"]');
+  await rules('取引 売る with a full bag');
+  await press('[data-act="stow"]');
+  check(D + '取引: 売る fetches the loot from the bag', await look(() => document.querySelectorAll('.of.sell').length === 2 && !document.querySelector('.tr-packed')));
+  await clean();
+  // 拠点へ lies where 出撃する comes up: a nervous finger must not start a raid
+  await back([]);
+  const at = await page.locator('.rs-home').boundingBox(), spot = [at.x + at.width / 2, at.y + at.height / 2];
+  for (let i = 0; i < 3; i++) { if (phone) await page.touchscreen.tap(...spot); else await page.mouse.click(...spot); await page.waitForTimeout(90); }
+  await page.waitForTimeout(700);
+  check(D + 'リザルト: a double tap on 拠点へ goes to 出撃 and no further', await look(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && document.querySelector('.hub-tab[data-tab="deploy"]').getAttribute('aria-selected') === 'true'));
 
   // ------------------------------------------------------------------ 依頼
   await look(() => { window.__T.fresh(1); window.__fog.App.show('hub', 'tasks'); });

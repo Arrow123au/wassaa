@@ -59,7 +59,7 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
   assert.deepEqual(Object.keys(p.tasks).sort(), ALL_TASKS.map((t) => t.id).sort());
   assert.ok(NEW_ACTIVE[name].every((id) => jobs.includes('tasks.' + id)));
   assert.deepEqual(Object.fromEntries(Object.entries(plus).filter(([k]) => !jobs.includes(k))),
-    { 'settings.tune': defaultSettings().tune, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }) });
+    { 'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }) });
   // the fixtures are worth something as a test only while the player's settings differ from the defaults
   for (const k of ['vol', 'sfx', 'amb', 'music']) assert.notEqual(old.settings[k], defaultSettings()[k], k);
   assert.deepEqual(again(migrate(again(p))), again(p), 'opening it a second time changes nothing');

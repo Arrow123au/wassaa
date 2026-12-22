@@ -157,7 +157,7 @@ test('Minato hot-demand (+35%) rotates deterministically, pays bonus on non-issu
     assert.ok(ITEMS[id]);
     assert.ok(isHotItem(p, id));
   }
-  p.stats.raids = 1;
+  p.flags.demand = 3;   // a list stays up for three raids
   const h1 = hotDemand(p);
   assert.equal(h1.length, 3);
   assert.notDeepEqual(h0, h1);
