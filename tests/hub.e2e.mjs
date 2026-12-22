@@ -427,6 +427,10 @@ async function run(width, height, notch) {
   await press('[data-act="treatfree"]');
   const kind = await look(() => { const p = window.__fog.G.profile; return [p.credits, p.body.frac.length, Math.min(...Object.values(p.body.hp))]; });
   check(D + '取引: ナギ treats the poor for nothing', poor === 'true' && kind[0] === 300 && kind[1] === 0 && kind[2] >= 0.55, { poor, kind });
+  await middle();
+  await visit({ trader: 'yoichi', view: 'goods' });
+  const shelf = await look(() => [innerHeight, window.__T.shown('.tr-main .hint'), window.__T.shown('.of-buy')]);
+  check(D + '取引: the first good and its price in sight together with the hint', shelf[0] < 375 || (shelf[1] && shelf[2]), shelf);
 
   // insurance: the switch, the price, and what came back
   await middle();
@@ -920,6 +924,14 @@ async function phoneBack() {
   await page.waitForFunction(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid');
   const raid = []; for (let i = 0; i < 3; i++) { await back(); raid.push(await page.evaluate(() => !!window.__fog.G.raid?.paused)); }
   check('Android: back pauses the raid and goes on with it, never out of it', raid.join() === 'true,false,true', raid);
+  const menu = [];
+  for (let i = 0; i < 2; i++) {        // twice: it has to work again and again
+    await page.locator('#modal .btn', { hasText: '設定' }).tap();
+    await page.waitForTimeout(300);
+    menu.push(await page.evaluate(() => !!document.querySelector('.st-dlg'))); await back();
+    menu.push(await page.evaluate(() => !document.querySelector('.st-dlg') && window.__fog.G.raid.paused && document.getElementById('modal').textContent.includes('一時停止')));
+  }
+  check('Android: back leads from the settings to the pause menu', menu.every(Boolean), menu);
 }
 
 try {
