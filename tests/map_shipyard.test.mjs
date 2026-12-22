@@ -232,7 +232,7 @@ test('nobody enters in sight of an enemy or beside a way out', () => {
 test('raids start fair and use all entry points; the supply crate lands where everybody can get to it', () => {
   const used = {}, N = 240;
   for (let seed = 1; seed <= N; seed++) {
-    const r = start(seed * 31), p = r.player, n = {};
+    const r = start(seed * 31, { near: true }), p = r.player, n = {};   // near: also the entries beside an open exit (a player's first raids)
     const k = Math.floor(p.x / T) + ',' + Math.floor(p.y / T);
     used[k] = (used[k] || 0) + 1;
     for (const a of r.actors) {
