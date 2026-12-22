@@ -301,6 +301,8 @@ test('[7] lostValue leaves out the kept safe pouch; [21] found loot lost is repo
   assert.equal(R.result.lostValue, R.carriedValue({ pouch: false }));
   assert.equal(R.result.foundLost, 4500);
   assert.equal(R.startValue, noPouch);
+  const gun = R.player.inv.secondary; gun.issued = true;   // the free kit is no loss
+  assert.equal(R.carriedValue({ pouch: false }) - R.carriedValue({ pouch: false, own: true }), itemValue(gun));
 });
 
 test('[21] found loot moved into the pouch is not reported as lost', () => {

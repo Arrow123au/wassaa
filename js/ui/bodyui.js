@@ -34,7 +34,7 @@ export function selfOf(s) {
 
 export function homeNeeds(a) {
   const b = a.body, out = [], add = (id, w, label) => out.push({ id, w, label }), lack = mendable(b);
-  if (PARTS.some((k) => destroyed(b, k))) add('surgery', 90, '部位破壊');
+  if (PARTS.some((k) => destroyed(b, k))) add('surgery', 90, '要手術');
   if (PARTS.some((k) => b.frac[k])) add('frac', 80, '骨折');
   if (lack >= 3) add('heal', Math.min(70, 26 + lack * 0.3), '負傷');
   if (b.water < FULL) add('water', 20 + (100 - b.water) * 0.6, '渇き');

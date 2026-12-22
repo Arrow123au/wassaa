@@ -199,7 +199,7 @@ export async function serviceClick(act, btn, ctx, p, news) {
     case 'treat': { const r = treat(p); end(r, 'heal', { kind: 'kit' }); news('nagi', r.trust); return; }
     case 'treatfree': end(treat(p, true), 'heal', { kind: 'bandage' }); return;
     case 'ins':
-      p.flags.ins = !p.flags.ins;
+      p.flags.ins = !p.flags.ins; p.flags.insTold = true;
       App.sfx('ui_click'); App.save();
       App.toast(p.flags.ins ? '出撃のたびに保険をかける' : '保険をやめた', 'info');
       ctx.rerender();

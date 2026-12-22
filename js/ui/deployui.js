@@ -78,14 +78,15 @@ function bodyHTML(p) {
 }
 
 // ------------------------------------------------------------------ insurance: a switch with its price, from the second raid on
+const insOdds = (p) => { const list = insurable(p); return Math.round(list.reduce((n, e) => n + e.chance, 0) / Math.max(1, list.length) * 100); };
 function insHTML(p) {
   if (!p.stats.raids || p.flags.tutorial) return '';
   const cr = insuranceCost(p), on = !!p.flags.ins;
   if (!cr && !on) return '';
-  const list = insurable(p), mean = list.length ? Math.round(list.reduce((n, e) => n + e.chance, 0) / list.length * 100) : 0;
+  const list = insurable(p);
   const poor = on && cr > p.credits;
   return '<button class="sv-sw dp-ins' + (on ? ' on' : '') + '" type="button" role="switch" aria-checked="' + on + '" data-act="ins"><span class="sw-tx"><b>保険 <span class="num">' + fmt(cr) + '</span><i>CR/回</i></b><small' + (poor ? ' class="bad"' : '') + '>' +
-    ph(poor ? '払えないので|保険なしで出る' : !list.length ? '保険をかけられる|装備がない' : '倒れても装備が|戻る見込み ' + mean + '%') + '</small></span><i class="sw" aria-hidden="true"></i></button>';
+    ph(poor ? '払えないので|保険なしで出る' : !list.length ? '保険をかけられる|装備がない' : '倒れても装備が|戻る見込み ' + insOdds(p) + '%') + '</small></span><i class="sw" aria-hidden="true"></i></button>';
 }
 
 // ------------------------------------------------------------------ news from the traders: what came back, the rumour, what is wanted
@@ -190,6 +191,7 @@ function resupplyHTML(p) {
 // ------------------------------------------------------------------ what is not in order: every point with the way to put it right
 /** [label, act, data] for a line of deployWarning / deployNotes. */
 function fixOf(p, note, kitSt, res) {
+  if (note === NO_INS) return ['<span>かける <span class="num">' + fmt(insuranceCost(p)) + '</span>/回</span>', 'ins'];
   if (/武器を装備/.test(note)) return kitSt === 'ok' ? ['支給品を受け取る', 'freekit'] : kitSt === 'rich' ? ['銃を買う', 'shop', 'yoichi:weapon'] : ['倉庫で装備する', 'gostash'];
   if (/弾|医薬品|大出血/.test(note)) {
     if (res && res.needed && res.ok) return ['補充 ' + (res.cost > 0 ? '−' + fmt(res.cost) : '0 CR'), 'resupply'];
@@ -202,24 +204,31 @@ function fixOf(p, note, kitSt, res) {
 }
 /** A note may break before what is missing. */
 const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める)/, '$&|'));
-const noteList = (p) => { const w = safe(() => deployWarning(p), ''); return (w ? [w] : []).concat(safe(() => deployNotes(p), []) || []); };
-function checkRows(p) {
+/** From the second raid on, until he has used the switch or closed the sheet that says it: the insurance stands with what is not in order. */
+const NO_INS = '保険をかけていない';
+const insNew = (p) => !!p.stats.raids && !p.flags.tutorial && !p.flags.ins && !p.flags.insTold && safe(() => insuranceCost(p), 0) > 0;
+const noteList = (p, ins = insNew(p)) => {
+  const w = safe(() => deployWarning(p), ''), notes = safe(() => deployNotes(p), []) || [];
+  return (w ? [w] : []).concat(/弾薬/.test(w) ? notes.filter((n) => !/弾がない$/.test(n)) : notes, ins ? [NO_INS] : []);   // no round at all: not once more for each gun
+};
+function checkRows(p, tell) {
   const kitSt = safe(() => freeKitState(p)), res = safe(() => quickResupply(p, true));
   const groups = new Map();            // one 補充 pays for all it puts right: those lines share the button
-  for (const n of noteList(p)) { const f = fixOf(p, n, kitSt, res), k = f ? f.join() : n; if (groups.has(k)) groups.get(k).lines.push(n); else groups.set(k, { f, lines: [n] }); }
-  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(noteLine).join('<br>') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
+  for (const n of noteList(p, tell && !p.flags.ins)) { const f = fixOf(p, n, kitSt, res), k = f ? f.join() : n; if (groups.has(k)) groups.get(k).lines.push(n); else groups.set(k, { f, lines: [n] }); }
+  const rows = [...groups.values()].map(({ f, lines }) => '<li>' + svg('warn') + '<span>' + lines.map(noteLine).join('<br>') + (lines[0] === NO_INS ? '<small>' + ph('倒れても装備が|戻る見込み ' + insOdds(p) + '%') + '</small>' : '') + '</span>' + (f ? '<button class="btn small" type="button" data-act="' + f[1] + '" data-v="' + (f[2] || '') + '">' + f[0] + '</button>' : '') + '</li>');
   return rows.length ? '<ul class="dp-check">' + rows.join('') + '</ul>' : '<p class="dp-allset">' + svg('check') + '準備完了</p>';
 }
 function openCheck(ctx) {
-  const html = () => '<h3 class="dlg-title">出撃の前に</h3><div class="dp-check-b">' + checkRows(G.profile) + '</div><div class="dlg-row"><button class="btn" type="button" data-close>閉じる</button></div>';
+  const tell = insNew(G.profile);
+  const html = () => '<h3 class="dlg-title">出撃の前に</h3><div class="dp-check-b">' + checkRows(G.profile, tell) + '</div><div class="dlg-row"><button class="btn" type="button" data-close>閉じる</button></div>';
   sheet(html(), { cls: 'dp-sheet', label: '出撃の前に', click: (b, s) => {
-    const stay = b.dataset.act === 'resupply' || b.dataset.act === 'stow' || b.dataset.act === 'freekit';
+    const stay = ['resupply', 'stow', 'freekit', 'ins'].includes(b.dataset.act);
     if (!stay) s.close();
     Deploy.click(b.dataset.act, b, ctx);
     if (!stay) return;
     const box = s.root.querySelector('.dp-check-b');
-    if (box) { box.innerHTML = checkRows(G.profile); post(box); s.root.focus({ preventScroll: true }); }
-  } });
+    if (box) { box.innerHTML = checkRows(G.profile, tell); post(box); s.root.focus({ preventScroll: true }); }
+  } }).done.then(() => { if (tell) { G.profile.flags.insTold = true; App.save(); ctx.rerender(); } });
 }
 
 let deploying = false;
@@ -283,7 +292,7 @@ export const Deploy = {
       return;
     }
     if (act === 'ins') {
-      p.flags.ins = !p.flags.ins;
+      p.flags.ins = !p.flags.ins; p.flags.insTold = true;
       App.sfx('ui_click'); App.save(); ctx.rerender();
       App.toast(p.flags.ins ? '出撃のたびに保険をかける' : '保険をやめた', 'info');
       return;

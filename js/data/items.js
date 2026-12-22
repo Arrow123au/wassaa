@@ -37,7 +37,7 @@ export const TYPE_NAMES = {
 
 /** Kinds of goods (def.cat of valuables and junk): trade filters, loot tables and collections go by them. */
 export const CAT_NAMES = {
-  elec: '電子部品', tool: '工具', hard: '金物', ind: '産業部品', chem: '薬品・燃料', build: '建材', medsup: '医療用品', sea: '船具・漁具',
+  elec: '電子部品', tool: '工具', hard: '金物', ind: '産業部品', chem: '薬品・燃料', build: '建材', medsup: '医療器材', sea: '船具・漁具',
   house: '日用品', cloth: '衣類・布', office: '事務用品', jewel: '宝飾', art: '美術・骨董', doc: '文書・情報', coll: '収集品', toy: '玩具・遊戯',
   sport: '運動用品', souv: '土産',
 };

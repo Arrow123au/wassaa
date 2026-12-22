@@ -297,6 +297,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .dp-check { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
 .dp-check li { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--bone); font-size: 14px; line-height: 1.4; }
 .dp-check li > .ic { flex: none; width: 18px; height: 18px; color: var(--warn); }
+.dp-check small { display: block; color: var(--mist); font-size: 12px; }
 .dp-check li > .btn { flex: none; min-width: 118px; min-height: 44px; margin-left: auto; }
 .dp-allset { display: flex; align-items: center; gap: 8px; min-height: 60px; margin: 0 0 14px; color: var(--good); font-weight: 700; }
 .dp-allset .ic { width: 20px; height: 20px; }

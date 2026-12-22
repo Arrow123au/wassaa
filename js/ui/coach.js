@@ -25,7 +25,7 @@ const BASIC = new Set(['tap', 'inv', 'bleed', 'lowhp', 'body', 'hurt', 'tide', '
 export const TIPS = {
   tap: '照準側をタップすると、視界内の敵を自動で狙って1発撃つ',
   inv: '品物をドラッグ。指なら先に長押し。セーフポーチの中身は倒れても残る',
-  bleed: '出血している。十字のボタンで止血しろ',
+  bleed: '出血している。「出血」のボタンで止血しろ',
   heavy: '大出血は自然には止まらない。止血帯か圧迫包帯がいる',
   lowhp: '頭か胸のHPが尽きると死ぬ。物陰で手当てしろ',
   frac: '骨折すると脚は走れず、腕は狙いが荒れる。副木で固定する',
@@ -34,8 +34,8 @@ export const TIPS = {
   tide: '残り2分。0:00になると白潮でHPが減り始める',
   sound: '周囲のリングは、視界外の足音や銃声の方向を示す',
   throw: '「投げる」を押したまま引くと狙える。離すと投げる',
-  jam: '弾が詰まったら「直す」。傷んだ銃ほどよく詰まる。修理は隠れ家で',
-  load: PLAYER.weight.soft + ' kg を超えると足が鈍り、' + PLAYER.weight.hard + ' kg で走れない。いらない物は置いていけ',
+  jam: '弾が詰まったら「直す」。傷んだ銃ほどよく詰まる。修理はヨイチの店で',
+  load: PLAYER.weight.hard + ' kg を超えると走れない。いらない物は置いていけ',   // the HUD has just said that the feet are slower
   water: '左上の細い線は水と食べ物の残り。尽きるとHPが減る。所持品から何か飲め',
   food: '食べ物は所持品から使う。空腹が続くとHPが減る',
   scope: '倍率つきの照準器は、狙っている間だけ前が遠くまで見える。脇は見えにくい',
@@ -147,7 +147,7 @@ export const Coach = {
       if (r.view && r.view.zoom > 1.05) want('scope');
       if (r.timeLeft <= 120 && r.timeLeft > 0) want('tide');
     }
-    if (tRaid < 6) return; // the HUD's intro card is up
+    if (tRaid < 6 || !(r.timeLeft > 0)) return; // the HUD's intro card is up; in the white tide only the way out counts (no cover helps)
     if (HUD.tipsOpen && HUD.tipsOpen()) { since = Math.min(since, GAP - 2); return; }   // the card of the first raid speaks first
     if (since >= GAP && calm >= CALM && queue.length) {
       queue = queue.filter((id) => !STILL[id] || STILL[id](p, r));

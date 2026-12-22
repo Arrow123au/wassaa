@@ -218,7 +218,7 @@ export class Raid {
   carriedValue(o = {}) {
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
     let v = 0;
-    for (const g of this.playerGrids(true)) if (o.pouch !== false || g !== pouch) for (const e of g.items) v += itemValue(e.it);
+    for (const g of this.playerGrids(true)) if (o.pouch !== false || g !== pouch) for (const e of g.items) if (!(o.own && e.it.issued)) v += itemValue(e.it);
     return v;
   }
 
@@ -715,6 +715,7 @@ export class Raid {
   /** Called by Actor when hp drops to 0. */
   kill(a, killer) {
     if (a.dead) return;
+    const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
     a.dead = true; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
     if (a.kind === 'ai') a.loot = this.buildCorpseLoot(a);
@@ -727,6 +728,8 @@ export class Raid {
     emit('death', { a, killer });
     if (a === this.player) {
       this.stats.killer = killer ? killer.faction : this.tideKilled ? 'tide' : null;
+      const c = a.diedOf;
+      this.stats.how = c === 'starve' ? (a.body.water <= 0 ? 'thirst' : 'hunger') : ['bleed', 'gas', 'fire'].includes(c) ? c : vital;
       this.deathState = this.tideKilled ? 'mia' : 'dead';
       this.closeLoot(); stopUnlock(this);
       this.state = 'dying';
@@ -758,11 +761,11 @@ export class Raid {
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
       time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0,
-      lostValue: state === 'extracted' ? 0 : this.carriedValue({ pouch: false }), // the safe pouch is kept
+      lostValue: state === 'extracted' ? 0 : this.carriedValue({ pouch: false, own: true }), // the safe pouch is kept, the issued kit cost nothing
       foundLost: state === 'extracted' ? 0 : found.lostValue,                      // picked-up loot that was lost
       found: state === 'extracted' ? found.list : [],
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
-      switches: this.stats.switches.slice(), killer: this.stats.killer, seed: this.seed,
+      switches: this.stats.switches.slice(), killer: this.stats.killer, how: this.stats.how || null, seed: this.seed,
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares],

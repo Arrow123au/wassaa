@@ -120,3 +120,13 @@ test('coach: waits for the tip card of the first raid', () => {
     assert.deepEqual(ui.toasts, [Coach.TIPS.lowhp]);
   } finally { HUD.tipsOpen = was; Coach.end(); }
 });
+
+test('coach: in the white tide it does not say to take cover', () => {
+  const { raid, ui, tips } = setup();
+  run(raid, 7);
+  raid.timeLeft = 0; raid.player.hp = 30;
+  run(raid, 20);
+  assert.deepEqual(ui.toasts, []);
+  assert.equal(tips().lowhp, undefined, 'still to be told, in a raid where it helps');
+  Coach.end();
+});

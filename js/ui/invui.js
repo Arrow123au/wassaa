@@ -840,6 +840,7 @@ class Session {
       fit: (it, part, grid) => done(it, busy(it) || fitPart(it, part, grid, all(), { raid })),
       strip: (it, slot) => done(it, busy(it) || stripPart(it, slot, all(), { raid })),
       card: (it) => this.openCard(it, null), sfx: (n) => App.sfx(n),
+      shop: raid ? null : () => { App.sfx('ui.tab'); App.show('hub', { tab: 'trade', trader: 'yoichi', view: 'goods', kind: 'part' }); },
     }, gun, o);
     this.showPane(pane);
     pane.layout();

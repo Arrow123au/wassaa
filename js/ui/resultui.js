@@ -9,7 +9,7 @@ import { def } from '../game/itemutil.js';
 import { bodyReport } from '../game/care.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
-import { factionName, exitParticle } from '../data/tasks.js';
+import { factionName, deathText, exitParticle } from '../data/tasks.js';
 import { mapById } from '../data/maps.js';
 import { nms, ph, tx } from './dialog.js';
 import { svg, itemImg, itemName, miniGrid, post, safe, reducedMotion, reveal } from './kitui.js';
@@ -32,8 +32,7 @@ function causeText(r, kind) {
   if (kind === 'ok') return (r.exName || '脱出地点') + exitParticle(r.map, r.exId) + '脱出';
   if (r.killer === 'tide') return '白潮に呑まれた';
   if (kind === 'kia') {
-    const killer = factionName(r.killer, r.map);
-    return killer ? killer + 'に倒された' : '霧の中で倒れた';
+    return deathText(r.killer, r.map, r.how);
   }
   return '霧の中に消えた';
 }
@@ -136,7 +135,8 @@ function render(root, arg) {
     const pouch = p && p.loadout && p.loadout.pouch, gone = ap.gone || [];
     side = '<section class="rs-loot rs-lost"><header class="card-h"><h3>' + (prot ? '初回の保護' : tide ? '白潮の中で' : '霧の中に置いてきた') + '</h3></header>' +
       '<p class="rs-lost-tx">' + tx(prot ? '持ち込んだ装備は戻った。次の出撃からは、倒れるとセーフポーチの中身だけが残る。'
-        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') + '</p>' +
+        : '持ち込んだ装備と拾った物はすべて失った。セーフポーチの中身だけは残っている。') +
+        (p && !ap.covered && !p.flags.ins && !p.flags.insTold ? tx('保険をかけておけば、装備は戻ることが多い。') : '') + '</p>' +
       (!prot && gone.length ? pics(gone, 7) : '') +
       (r.foundLost > 0 ? '<p class="rs-lost-found">拾った物（' + fmt(r.foundLost) + ' CR）は失った</p>' : '') +
       (pouch ? '<div class="rs-pouch"><span class="lo-slot">セーフポーチ</span>' + miniGrid(pouch, 'pouch') + '</div>' : '') +
@@ -148,7 +148,9 @@ function render(root, arg) {
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +
       '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
-        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') + '</p></header>' +
+        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub">' + sub.map((s) => '<span class="nb">' + esc(s) + '</span>').join('<i></i>') +
+        // the bar was half full and he died: the first raids say why
+        (kind === 'kia' && /head|chest/.test(r.how) && p && p.stats.raids <= 3 ? '<br>' + ph('頭か胸のHPが尽きると、|ほかが無事でも死ぬ') : '') + '</p></header>' +
       '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + woundsHTML(p, kind) : '') +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
