@@ -218,7 +218,7 @@ const lampK = new Float32Array(256);      // weapon lamps: how far each one is f
 const lampL = new Float32Array(256);      // and how long its beam is (walls), px
 
 // sprites
-let SPR = null, spritesDirty = true;
+let SPR = null, spritesDirty = false;
 const glowCache = new Map();
 
 // timing
@@ -279,7 +279,9 @@ function wispSprite(seed) {
   return c;
 }
 
+let airReady = false;   // the pictures of haze.js and thrown.js are there
 function buildSprites() {
+  if (spritesDirty) airReady = false;
   spritesDirty = false;
   glowCache.clear();
   try {
@@ -293,8 +295,7 @@ function buildSprites() {
       wedge: alphaSprite(256, wedgeAlpha, 0, 0, 0, 128),
       wisps,
     };
-    HZ.build();
-    TH.build();
+    if (!airReady) { HZ.build(); TH.build(); airReady = true; }
   } catch (e) {
     SPR = null;
     try { console.error('[render] sprites', e); } catch (_) { /* ignore */ }
@@ -1614,7 +1615,9 @@ export const Render = {
     if (!ctx) { try { ctx = cv.getContext('2d'); } catch (e) { ctx = null; } }
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }
     attachFog();
-    buildSprites();
+    // the pictures of the air take a slow phone a second and are only needed in a raid: after the title, one piece at a time
+    // (a raid that starts earlier builds what is missing itself)
+    setTimeout(() => { if (!SPR) { HZ.build(); setTimeout(() => { if (!SPR) { TH.build(); airReady = true; setTimeout(() => { if (!SPR) buildSprites(); }, 60); } }, 60); } }, 900);
     probeRefresh();
     try {
       if (typeof ResizeObserver !== 'undefined' && !ro) { ro = new ResizeObserver(() => { needResize = true; readSize(); }); ro.observe(cv); }
