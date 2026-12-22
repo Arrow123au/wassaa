@@ -686,19 +686,22 @@ class Session {
     this.changed();
   }
 
-  /** sortGrid with a rollback if anything would no longer fit. */
+  /** sortGrid with a rollback (places, rotation, stack sizes) if anything would no longer fit; a second try packs by size. */
   sortSafe(g) {
     if (!gridOk(g)) return false;
-    const snap = g.items.map((e) => ({ it: e.it, x: e.x, y: e.y, r: e.it.r }));
-    let rest = [];
-    try { rest = sortGrid(g) || []; } catch (e) { rest = [null]; }
-    if (rest.length) {
+    const snap = g.items.map((e) => ({ it: e.it, x: e.x, y: e.y, r: e.it.r, n: e.it.n }));
+    for (const bySize of [false, true]) {
+      let rest = [];
+      try { rest = sortGrid(g, bySize) || []; } catch (e) { rest = [null]; }
+      if (!rest.length) { this.touched.add(g); return true; }
       g.items.length = 0;
-      for (const e of snap) { if (e.r) e.it.r = e.r; else delete e.it.r; g.items.push({ it: e.it, x: e.x, y: e.y }); }
-      return false;
+      for (const e of snap) {
+        if (e.r) e.it.r = e.r; else delete e.it.r;
+        if (e.n === undefined) delete e.it.n; else e.it.n = e.n;
+        g.items.push({ it: e.it, x: e.x, y: e.y });
+      }
     }
-    this.touched.add(g);
-    return true;
+    return false;
   }
 
   sortLoot() {
@@ -1705,6 +1708,8 @@ class Session {
     const loc = this.locate(it);
     if (!loc || loc.kind !== d.loc.kind || (loc.kind === 'slot' ? loc.slot !== d.loc.slot : loc.grid !== d.loc.grid)) return false;
     const t = d.target;
+    // the raid goes on under the finger: a reload may have used up the stack we were aiming at
+    if (t.item && !(t.grid && t.grid.items.some((e) => e.it === t.item))) return false;
     let ok = false;
     switch (t.kind) {
       case 'cell': ok = this.moveToCell(it, loc, t.grid, t.x, t.y, t.r); break;

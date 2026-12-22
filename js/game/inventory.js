@@ -252,14 +252,20 @@ export function allItems(grids, out = []) {
   return out;
 }
 
-/** Re-pack a grid: largest items first, keeps stacks. Returns items that no longer fit (should be none). */
-export function sortGrid(grid) {
+const SORT_ORDER = { weapon: 0, armor: 1, helmet: 2, backpack: 3, rig: 4, med: 5, ammo: 6, valuable: 7, key: 8, junk: 9 };
+
+/**
+ * Re-pack a grid: by kind, the largest of each kind first; stacks are filled up. bySize packs the largest items first
+ * whatever they are, which fits more into a nearly full grid. Returns the items that no longer fit: the caller has to
+ * put everything back then, stack sizes included (invui.js sortSafe).
+ */
+export function sortGrid(grid, bySize = false) {
   const items = grid.items.map((e) => e.it);
   grid.items = [];
   items.sort((a, b) => {
     const da = def(a), db = def(b);
-    const order = { weapon: 0, armor: 1, helmet: 2, backpack: 3, rig: 4, med: 5, ammo: 6, valuable: 7, key: 8, junk: 9 };
-    return (order[da.type] ?? 9) - (order[db.type] ?? 9) || db.w * db.h - da.w * da.h || (da.id < db.id ? -1 : 1);
+    const kind = (SORT_ORDER[da.type] ?? 9) - (SORT_ORDER[db.type] ?? 9), size = db.w * db.h - da.w * da.h;
+    return (bySize ? size || Math.max(db.w, db.h) - Math.max(da.w, da.h) || kind : kind || size) || (da.id < db.id ? -1 : da.id > db.id ? 1 : 0);
   });
   const rest = [];
   for (const it of items) { delete it.r; if (!autoPlace(grid, it)) rest.push(it); }

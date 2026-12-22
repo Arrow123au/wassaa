@@ -17,7 +17,9 @@ import {
   sell, sellPrice, handover, deployWarning, deployNotes, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
   hasIssued, hotDemand, isHotItem, offersFor, giveItems,
 } from '../js/game/profile.js';
-import { autoPlace, countItem, splitStack, allItems, makeGrid, mergeStack, sortGrid, loadRounds, unloadRounds } from '../js/game/inventory.js';
+import { autoPlace, place, findSpace, countItem, splitStack, allItems, makeGrid, mergeStack, sortGrid, loadRounds, unloadRounds } from '../js/game/inventory.js';
+import { G } from '../js/core/state.js';
+import { __invTest } from '../js/ui/invui.js';
 import { newItem, cloneItem, def, itemValue, issuedRounds } from '../js/game/itemutil.js';
 
 /** An unarmed, broke runner after a lost raid. */
@@ -216,6 +218,42 @@ test('free-issue stacks never pile up with ordinary ones, whatever moves them', 
   assert.deepEqual(stacks(), [[20, false], [30, true]]);
   assert.equal(giveItems(g, 'a9_fmj', 200), 40, '40 top up the open stack, 120 fill the two free cells');
   assert.equal(countItem([g], 'a9_fmj'), 210, 'what giveItems reports as left over is really not in the grid');
+});
+
+test('整理: a grid that cannot be packed any tighter stays exactly as it was, stack sizes included', () => {
+  const ids = Object.keys(ITEMS), s = new __invTest.Session('hub');
+  let failed = 0, sorted = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const R = makeRng(seed * 31), g = makeGrid(R.int(4, 9), R.int(3, 8));
+    // a hoarder: random goods in random directions until nothing more goes in
+    for (let miss = 0; miss < 60;) {
+      const id = R.pick(ids), d = ITEMS[id], it = newItem(id, { n: d.stack ? R.int(1, d.stack) : 1 });
+      if (d.w !== d.h && R.chance(0.5)) it.r = 1;
+      const sp = findSpace(g, it);
+      if (sp) place(g, it, sp.x, sp.y, sp.r); else miss++;
+    }
+    const units = () => { const n = {}; for (const it of allItems([g])) n[it.id] = (n[it.id] || 0) + (it.n ?? 1); return n; };
+    const before = units(), was = JSON.stringify(g.items), ok = s.sortSafe(g);
+    assert.deepEqual(units(), before, 'seed ' + seed + ': nothing appears or disappears');
+    assert.ok(g.items.every((e) => (e.it.n ?? 1) > 0), 'no empty stacks');
+    if (ok) sorted++; else { failed++; assert.equal(JSON.stringify(g.items), was, 'everything is back in its place'); }
+  }
+  assert.ok(failed > 0 && sorted > failed, 'both cases came up: ' + sorted + ' sorted, ' + failed + ' put back');
+});
+
+test('a drop on a stack that a reload has just used up does not swallow the dragged rounds', () => {
+  const p = newProfile(), lo = p.loadout;
+  G.profile = p;
+  const s = new __invTest.Session('hub'); s.msg = () => {};
+  const mine = newItem('a9_fmj', { n: 38 }), gone = newItem('a9_fmj', { n: 20 });
+  lo.pockets.items = []; lo.backpack.g.items = [];
+  place(lo.backpack.g, mine, 0, 0, 0);
+  const d = { it: mine, loc: s.locate(mine), target: { kind: 'merge', grid: lo.pockets, item: gone, ok: true } };
+  assert.equal(s.applyDrop(d), false);
+  assert.deepEqual([mine.n, gone.n, lo.backpack.g.items.length], [38, 20, 1]);
+  place(lo.pockets, gone, 0, 0, 0);                       // while it is still there the two are put together as before
+  assert.equal(s.applyDrop(d), true);
+  assert.equal(countItem([lo.pockets, lo.backpack.g], 'a9_fmj'), 58);
 });
 
 test('rounds loaded from or unloaded into the bags keep their origin', () => {
