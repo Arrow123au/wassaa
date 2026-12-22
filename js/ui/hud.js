@@ -2060,11 +2060,12 @@ function learn(raid) {
       const st = prof.tasks[t.id], g = t.goal;
       if (!st || st.state !== 'active' || !RAID_GOALS.includes(g.type) || (g.map !== 'any' && (g.map || 'port') !== id)) continue;
       let now = st.progress || 0;
-      const of = g.type === 'loot_value' ? 1 : g.n || 1, s = raid.stats;
+      const of = g.n || 1, s = raid.stats;
       if (g.type === 'kill') now += killsFor(g, s.kills, s.log);
       else if (g.type === 'unlock') now += s.unlocked || 0;
       else if (g.type === 'switch') { if (s.switches.includes(g.switch)) now++; else know.sw.add(g.switch); }
       else if (g.type === 'handover') now += handoverHave(prof, t);
+      else if (g.type === 'loot_value') now = raid.foundLoot().value;   // what he carries now: it counts when he gets out with it
       else if (g.type === 'extract_via') know.ex.add(g.extract);
       know.jobs.push({ here: g.map !== 'any', text: goalText(g), now: Math.min(of, now), of });
     }
@@ -2240,7 +2241,7 @@ function updateMapList(raid) {
   if (know.rumor) h += '<h4 class="hm-h r">噂</h4><p class="hm-p"><b>' + esc(know.rumor.name) + '</b>' + phrase(know.rumor.zone + 'の|' + '鍵のかかった|' + know.rumor.box + 'の中らしい') + '</p>';
   if (know.jobs.length) {
     h += '<h4 class="hm-h j">依頼</h4>';
-    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + j.now + '/' + j.of + '</span>' : '') + '</div>';
+    for (const j of know.jobs.slice(0, JOBS_SHOWN)) h += '<div class="hm-job' + (j.now >= j.of ? ' done' : '') + '"><span>' + textHTML(j.text) + '</span>' + (j.of > 1 ? '<span class="ml-d num">' + j.now.toLocaleString('ja-JP') + '/' + j.of.toLocaleString('ja-JP') + '</span>' : '') + '</div>';
     if (know.jobs.length > JOBS_SHOWN) h += '<p class="hm-p">ほか' + (know.jobs.length - JOBS_SHOWN) + '件</p>';
   }
   if (h !== E.mMore._h) { E.mMore._h = h; E.mMore.innerHTML = h; mapFade(); }

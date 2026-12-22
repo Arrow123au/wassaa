@@ -80,11 +80,15 @@ const told = await page.evaluate(async () => {
   for (const c of [a, b2]) __give((d) => d.type === 'key' && d.lock === c.lock.id);
   __give((d) => d.type === 'key' && d.lock && !d.lock.startsWith(id) && d.lock !== 'any');
   const it = Object.values(ITEMS).find((d) => d.rarity === 6 && !d.map); pr.rumor = { id: it.id, map: id, lock: rum.lock.id, until: 99 };
-  window.__a = a; return { name: it.name, zone: LOCK_BY_ID[rum.lock.id].zone };
+  // a job that wants the loot of one raid: the map says how much he carries by now
+  const { ALL_TASKS } = await import('/js/data/tasks.js'), job = ALL_TASKS.find((t) => t.goal.type === 'loot_value' && (t.goal.map || 'port') === id) || ALL_TASKS.find((t) => t.goal.type === 'loot_value');
+  pr.tasks[job.id] = { state: 'active', progress: 0 }; __give((d) => d.type === 'valuable' && d.value > 900);
+  window.__a = a; return { name: it.name, zone: LOCK_BY_ID[rum.lock.id].zone, haul: r.foundLoot().value.toLocaleString('ja-JP') + '/' + job.goal.n.toLocaleString('ja-JP') };
 });
 const mb = await btn('map'); await page.touchscreen.tap(mb.x, mb.y); await page.waitForTimeout(500);
 let kn = await known(), kd = (await dbg()).know;
 ok('map: two boxes for the keys in the bag, one key for elsewhere, the rumour with its area, jobs', kn.rows === 2 && kn.text.includes('ほかの地区の鍵　1本') && kn.text.includes(told.name) && kn.text.includes(told.zone) && kd.keys === 2 && kd.rumor === told.zone && kd.jobs > 0, [kn, kd, told]);
+ok('map: the job that wants loot says how much is carried', !told.haul.startsWith('0/') && kn.text.includes(told.haul), [told.haul, kn.text.slice(-160)]);
 ok('map: the list scrolls and says so', kn.more && kn.side, kn);
 const sc = await page.evaluate(() => { const r = document.querySelector('.hm-scroll').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 await page.touchscreen.tap(...sc); await page.waitForTimeout(200); ok('map: a tap on the list leaves it open', (await dbg()).mapOn);
