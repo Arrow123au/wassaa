@@ -73,10 +73,10 @@ try {
     if (!locked) fail(dev, 'a new runner must have the port selected, the refinery and the shipyard locked');
     else pass(dev, 'refinery and shipyard locked for a new runner');
 
-    // 隠れ家 tab (five modules since 0.8, 保管棚 is new): a real tap/click opens it; the 7-tab bar fits without scrolling
+    // 隠れ家 tab (five modules since 0.8 in a list, the chosen one beside it): a real tap/click opens it; the 7-tab bar fits without scrolling
     const tabSel = '.hub-tab[data-tab="hideout"]';
     if (dev === 'desktop') await page.click(tabSel); else await page.tap(tabSel);
-    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-card').length === 5, null, 3000))) fail(dev, '隠れ家 tab did not open');
+    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 5 && document.querySelectorAll('.ho-card').length === 1, null, 3000))) fail(dev, '隠れ家 tab did not open');
     else {
       const bar = await page.evaluate(() => {
         const nav = document.querySelector('.hub-tabs'), r = nav.getBoundingClientRect();
