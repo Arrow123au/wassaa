@@ -37,6 +37,11 @@ const PATHS = {
   sup: '<rect x="2.5" y="8" width="14" height="8" rx="2"/><path d="M6.5 8v8M16.5 12h5"/>',
   scope: '<circle cx="12" cy="12" r="7"/><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6"/>',
   star: '<path d="M12 3.6l2.5 5.4 5.9.7-4.4 4 1.2 5.8-5.2-2.9-5.2 2.9 1.2-5.8-4.4-4 5.9-.7z"/>',
+  filter: '<path d="M4 5.5h16l-6.2 7.4V19l-3.6-2v-4.1z"/>',
+  list: '<path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20"/><path d="M4 6.5h.8M4 12h.8M4 17.5h.8"/>',
+  grid: '<rect x="4" y="4" width="6.6" height="6.6" rx="1"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1"/>',
+  coin: '<ellipse cx="12" cy="6.8" rx="7" ry="3"/><path d="M5 6.8v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.8v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
+  check: '<path d="M5.5 12.5l4.3 4.3L18.5 8"/>',
   up: '<path d="M12 5l7 12H5z"/>', down: '<path d="M12 19 5 7h14z"/>',
   bone: '<path d="M8.2 15.8a2.2 2.2 0 1 1-3-2.6 2.2 2.2 0 0 1 2.9-2.9l5.3-5.3a2.2 2.2 0 1 1 3.9-1 2.2 2.2 0 1 1-1 3.9L11 13.2"/>',
 };
