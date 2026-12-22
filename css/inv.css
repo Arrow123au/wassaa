@@ -1231,6 +1231,11 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   .inv-raid.port .inv-worth b { font-size: 18px; }
 }
 @media (max-width: 379px) { .inv-raid.port .inv-worth small { display: none; } }
+@media (max-width: 339px) {   /* the name of the filter in full; how many there are stands above the list */
+  .inv-hub:not(.wide) .ist-t[data-a="filters"] { gap: 5px; margin-right: 0; padding: 0 8px; }
+  .inv-hub:not(.wide) .ist-t[data-a="filters"] .ic { flex: none; width: 18px; height: 18px; }
+  .inv-hub:not(.wide) .ist-t .fl b { display: none; }
+}
 .bh-s em { margin-right: 6px; font-style: normal; font-weight: 700; color: var(--warn); }
 /* keyboard: grids and items */
 .ig:focus-visible, .inv-slots:focus-visible { outline: 2px solid var(--mist); outline-offset: 2px; }

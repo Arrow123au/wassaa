@@ -103,6 +103,7 @@
 }
 .tc-btn-interact .tc-ico { width: 32%; height: 32%; }
 .tc-btn-interact .tc-cap { font-size: 13px; line-height: 15px; letter-spacing: .04em; }
+.tc-btn-interact.is-sm .tc-cap { font-size: 11px; line-height: 13px; letter-spacing: 0; }   /* 「こじ開け」 on a small phone with small buttons */
 .tc-btn-interact.is-hide .tc-face { transform: scale(.72); }
 
 /* states */

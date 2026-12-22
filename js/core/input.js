@@ -513,6 +513,7 @@ function applyLayout() {
   for (const b of btns) {
     const el = b.el;
     setSize(el, b.size, false);
+    cls(el, 'is-sm', b.r < 27);
     setXY(el, Math.round(b.x - b.size / 2), Math.round(b.y - b.size / 2));
     const i = b.info;
     i.x = b.x; i.y = b.y; i.r = b.r; i.size = b.size; i.hitR = b.hitR; i.visible = b.visible; i.enabled = b.enabled;

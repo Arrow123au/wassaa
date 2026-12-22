@@ -1,7 +1,7 @@
 // Layout check of the raid HUD, shared by tests/presentation.e2e.mjs and by hand: node tests/hudlayout.mjs [--port=8993] [--shots=<dir>]
 // Puts the HUD into its fullest states and measures every visible box and button: nothing overlaps, nothing is cut off or leaves
 // the screen, everything that can be tapped is large enough. Every size, both hands, three sizes of the controls.
-export const SIZES = [[667, 375], [640, 360], [844, 390], [932, 430], [390, 844], [360, 640]];
+export const SIZES = [[667, 375], [640, 360], [568, 320], [844, 390], [932, 430], [390, 844], [360, 640], [320, 568]];
 export const SCALES = [1, 0.8, 1.3];
 
 /** Runs in the page: everything at once that a raid can show. */

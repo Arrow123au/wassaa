@@ -51,11 +51,11 @@ const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switc
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
 // | = here a line may end, and nowhere else: they are the first words a new player reads
-const tipSticks = (left) => (left ? '右スティックで移動、|左で照準。' : '左スティックで移動、|右で照準。') + '|外側のリングまで|倒すと射撃。';
+const tipSticks = (left) => (left ? '右スティックで|移動、|左で照準。' : '左スティックで|移動、|右で照準。') + '|外側のリングまで|倒すと射撃。';
 const TIPS_TOUCH = [   // after the sticks
   '箱や遺体に|近づくと|ボタンが出る。|押すと|中身が少しずつ|見えてくる。',
   '上の矢印を|タップで|案内を切り替え。|脱出地点に|7秒とどまれば|帰還。',
-  '傷を負ったら|「回復」のボタン。|いま要る手当てを|選んで使う。',
+  '傷を負ったら|「回復」の|ボタン。|いま要る手当てを|選んで使う。',
 ];
 const TIPS_DESK = [
   'WASDで移動、|マウスで狙い、|左クリックで撃つ。|Shiftで走る。',
@@ -165,7 +165,7 @@ const THUMBS = ['sneak', 'sprint', 'heal', 'swap', 'reload', 'interact'];
 const CORNERS = ['pause', 'inventory', 'map'];
 /** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
 const LZ = {
-  colDx: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
+  colDx: 0, colHome: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
@@ -440,7 +440,7 @@ function syncLayout(force) {
     return [l, r];
   };
   const about = circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
-  let colTop, colMax, colW, tipW, tipDx = 0, exR, exY, feedBand = false;
+  let colTop, colMax, colW, colDx = 0, tipW, tipDx = 0, exR, exY, feedBand = false;
   if (!portrait) {
     const right = inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) - 10 : w - sf.r - 120;
     let stW = clamp(Math.round(w * 0.24), 148, 214);
@@ -462,7 +462,14 @@ function syncLayout(force) {
     for (const c of about) if (c.x > w / 2 && c.y - c.r - 6 < top + FEED_ROWS) bandR = Math.min(bandR, c.x - c.r - 8);
     feedBand = bandR - bandL >= 160;
     if (feedBand) { set('--fd-t', top); set('--fd-r', w - bandR); set('--fd-w', bandR - bandL); }
-    colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 180, 380);
+    // messages: in the middle, or aside where a button stands too near to it for that (the smallest phones)
+    colW = 2 * halfFree(thumbs, colTop, colMax, 8);
+    if (colW < 180) {
+      const [l, r] = gap(thumbs, colTop, colMax, 8);
+      colW = clamp(r - l, 180, 240);
+      colDx = clamp(w / 2, l + colW / 2, Math.max(l + colW / 2, r - colW / 2)) - w / 2;
+    }
+    colW = Math.min(colW, 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
     // have five lines and hide the player on a small phone); the lowest band that holds the lines it has at that width
     // (the throw button counts only while it is there: the first raid starts without anything to throw)
@@ -506,14 +513,16 @@ function syncLayout(force) {
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
   set('--tip-w', tipW);
-  set('--tip-dx', tipDx);
-  LZ.tipDx = tipDx;
+  LZ.colHome = colDx; LZ.tipDx = tipDx - colDx;   // the card stands in the column
+  set('--tip-dx', LZ.tipDx);
   set('--ex-y', exY);
   // the countdown and its words: in the middle, or as far aside as the buttons ask for
   const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
   const exX = Math.min(w / 2, exRt - RING_WORDS);
   set('--ex-x', Math.max(exL + exR, exX));
-  set('--lk-x', Math.max(exL + 30, exX));
+  const lkX = Math.max(exL + 30, exX);
+  set('--lk-x', lkX);
+  set('--lk-w', Math.max(86, exRt - lkX - 34));   // what is left beside the ring for its words
   set('--msg-x', clamp(w / 2, exL + 58, Math.max(exL + 58, exRt - 58)));
   // upright the column stands beside the thumb buttons where there is no room above them: the widest place with room for two
   // messages, or for the tip card while one is up (0: what the card needs at that width)
@@ -593,7 +602,7 @@ function applyColTop(anew = false) {
   if (at) {
     LZ.colMax = at.max; LZ.colDx = at.dx; LZ.colW = at.w;
     root.style.setProperty('--col-w', Math.round(at.w) + 'px'); root.style.setProperty('--col-dx', Math.round(at.dx) + 'px');
-  } else if (!LZ.place && LZ.colDx) { LZ.colDx = 0; root.style.setProperty('--col-dx', '0px'); }
+  } else if (!LZ.place && LZ.colDx !== LZ.colHome) { LZ.colDx = LZ.colHome; root.style.setProperty('--col-dx', Math.round(LZ.colHome) + 'px'); }
   if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
   E.tip.classList.toggle('slim', (LZ.place ? Math.min(LZ.tipW, LZ.colW) : LZ.tipW) < TIP_SLIM);
   fitColumn();
@@ -1162,7 +1171,7 @@ function updateButtons(raid, p) {
 /* ------------------------------------------------------------------------------------------------
  * Work on a lock: ring, seconds, and with what (raid.unlocking)
  * ---------------------------------------------------------------------------------------------- */
-const LOCK_SAY = { key: ['鍵で開けている', ''], pick: ['工具で錠を外している', '物音がする'], force: ['こじ開けている', '大きな音。敵が寄る'] };
+const LOCK_SAY = { key: ['鍵で|開けている', ''], pick: ['工具で|錠を|外している', '物音がする'], force: ['こじ開けている', '大きな音。敵が寄る'] };
 function updateLock(raid) {
   const u = raid.state === 'play' && !exOn ? raid.unlocking : null;
   if (!u !== !lkOn) { lkOn = !!u; show(E.lock, lkOn); root.classList.toggle('lk-on', lkOn); lkProg = lkSec = -1; applyColTop(); }
@@ -1170,7 +1179,7 @@ function updateLock(raid) {
   if (u.way !== lkWay) {
     lkWay = u.way;
     const s = LOCK_SAY[u.way] || LOCK_SAY.pick;
-    setText(E.lkWay, s[0]); setText(E.lkSay, s[1]);
+    E.lkWay.innerHTML = phrase(s[0]); E.lkSay.innerHTML = s[1] && phrase(s[1]);
     E.lock.className = 'hud-lock ' + u.way;
   }
   // the ring shows the whole lock: work done on an earlier try is in it already

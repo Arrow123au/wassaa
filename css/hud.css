@@ -516,15 +516,16 @@
 .hk-l {
   position: absolute;
   top: 50%;
-  left: calc(100% + 6px);
+  left: calc(100% + 4px);
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
-  padding: 3px 8px;
+  width: max-content;
+  max-width: var(--lk-w, 200px);
+  padding: 3px 6px;
   border-radius: 6px;
   background: rgba(8, 13, 12, .6);
   font: 500 12px/1.35 var(--f-jp);
-  white-space: nowrap;
 }
 .hk-l b { font-size: 13px; }
 .hk-l span { color: var(--mist); }
