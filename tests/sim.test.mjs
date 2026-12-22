@@ -48,7 +48,7 @@ for (const [id, level, wardens, exit, secs, seeds] of [
     p.xp = XP.levels[level - 1]; p.flags.map = id; p.flags.tutorial = false;
     migrate(p);
     beginRaid(p);
-    const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, dev: { god: true } });
+    const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, near: true, dev: { god: true } });   // near: every entry, also those beside an exit
     const a = r.player, inp = mkInput(), from = [Math.floor(a.x / TILE), Math.floor(a.y / TILE)];
     if (!left.delete(String(from)) && !seeds.includes(seed)) continue;
     const tag = id + ' seed ' + seed + ' from ' + from;
@@ -272,6 +272,20 @@ for (const map of Object.values(MAPS)) {
   ok(s && s.ok, 'sell an item: ' + JSON.stringify(s));
   ok(Number.isFinite(netWorth(p)) && netWorth(p) <= w0 + 1, 'net worth sane');
   ok(typeof deployWarning(p) === 'string', 'deployWarning returns a string');
+}
+
+// ---- where the player comes in: from the third raid on (near: false) never beside an exit that stands open
+for (const map of Object.values(MAPS)) {
+  const at = new Set(); let close = 0, closest = Infinity;
+  for (let seed = 1; seed <= 60; seed++) for (const near of [false, true]) {
+    clearAll();
+    const p = newProfile(), r = new Raid({ mapDef: map, inv: p.loadout, profile: p, seed: seed * 31, near });
+    const d = Math.min(...r.extracts.filter((e) => e.open).map((e) => Math.hypot(r.start[0] - e.x - e.w / 2, r.start[1] - e.y - e.h / 2) / TILE));
+    if (near) close += d < 26; else { closest = Math.min(closest, d); at.add(r.start.map((v) => Math.round(v / TILE)).join()); }
+  }
+  ok(closest > 26, map.id + ': comes in ' + closest.toFixed(1) + ' tiles from an open exit');   // 30, less the way to the next free tile
+  ok(close > 5, map.id + ': the first raids may begin beside one (' + close + ' of 60)');
+  ok(at.size >= 4, map.id + ': ' + at.size + ' different entries');
 }
 
 // ---- inventory invariants with every item

@@ -48,7 +48,7 @@ function mkRaid(mapDef, seed, o = {}) {
   const p = newProfile();
   beginRaid(p);
   if (o.primary) p.loadout.primary = gun(o.primary);
-  const raid = new Raid({ mapDef, inv: p.loadout, seed, profile: p, fog: o.fog || 'light', timeLimit: 1e5, quiet: o.quiet, dev: { god: o.god !== false } });
+  const raid = new Raid({ mapDef, inv: p.loadout, seed, profile: p, fog: o.fog || 'light', timeLimit: 1e5, quiet: o.quiet, near: o.near, dev: { god: o.god !== false } });
   if (o.primary) raid.player.infiniteAmmo = true;
   return raid;
 }
@@ -696,7 +696,7 @@ for (const MAP of Object.values(MAPS)) {
   let goals = 0, near = 0;
   for (let seed = 1; seed <= 400 && (by.size < want || [...by.values()].some((q) => q.n < N)); seed++) {
     clearAll();
-    const raid = mkRaid(MAP, 700 + seed * 13, { quiet: 5 }), [x, y] = raid.start, at = Math.floor(x / T) + ',' + Math.floor(y / T);
+    const raid = mkRaid(MAP, 700 + seed * 13, { quiet: 5, near: true }), [x, y] = raid.start, at = Math.floor(x / T) + ',' + Math.floor(y / T);
     const q = by.get(at) || by.set(at, { n: 0, met: 0 }).get(at);
     if (q.n >= N) continue;
     q.n++;

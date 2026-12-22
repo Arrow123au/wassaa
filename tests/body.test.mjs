@@ -252,6 +252,14 @@ test('what is kept between raids: shares of the parts, fractures, water and ener
   assert.deepEqual([Object.keys(odd.frac), odd.water, odd.energy], [['armL'], 100, 0]);
 });
 
+test('the first hit after a quiet time never finds the head, whoever fired it and whatever he aims at by then', () => {
+  const r = mkRaid(), p = r.player, from = { mark: 1, x: 0, y: 0, faction: 'rival', kind: 'ai' }, n = { first: 0, later: 0 };
+  let when = ''; const off = on('hit', (e) => { if (e.target === p && e.part === 'head') n[when]++; });
+  for (let i = 0; i < 1500; i++) for (when of ['first', 'later']) { p.hurtT = when === 'first' ? 9 : 2; p.takeHit(r, { dmg: 0.01, pen: 1, from, ang: 0, x: p.x, y: p.y }); }
+  if (typeof off === 'function') off();
+  assert.equal(n.first, 0); assert.ok(n.later > 100, 'later hits do: ' + n.later);
+});
+
 test('in a raid: armour covers what it says, a hit reaches one part, death comes with its cause', () => {
   const r = mkRaid(), p = r.player, seen = {};
   on('hit', (e) => { if (e.target === p) seen[e.part] = (seen[e.part] || 0) + 1; });

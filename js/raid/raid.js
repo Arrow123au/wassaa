@@ -24,7 +24,7 @@ import { smoked, updateThrown } from './throw.js';
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
 const CALM_R = 860;          // px: nobody begins the raid in sight of the entry within this distance (more than the clearest fog lets see)
-const FAR = 30 * T;          // px from the entry to every way out that costs nothing: the way home leads through the map
+const FAR = 30 * T;          // px from the entry to every exit that stands open: the way home leads through the map
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
 export class Raid {
@@ -123,9 +123,7 @@ export class Raid {
 
     // --- player
     const entries = (md.playerSpawns && md.playerSpawns.length ? md.playerSpawns.map((p) => Array.isArray(p) ? p : [p.x, p.y]) : this.map.spawnTiles);
-    // not beside an exit anybody can use, nor beside one that is open today only: a closed one would give itself away
-    const free0 = this.extracts.filter((e) => e.kind === 'always' || e.kind === 'chance');
-    const far = o.near ? entries : entries.filter(([x, y]) => free0.every((e) => dist2((x + 0.5) * T, (y + 0.5) * T, e.x + e.w / 2, e.y + e.h / 2) > FAR * FAR));
+    const far = o.near ? entries : entries.filter(([x, y]) => this.extracts.every((e) => !e.open || dist2((x + 0.5) * T, (y + 0.5) * T, e.x + e.w / 2, e.y + e.h / 2) > FAR * FAR));
     const spawns = far.length ? far : entries;
     let best = null, bestScore = -1;
     const cands = rng.shuffle(spawns.slice()).slice(0, Math.ceil(spawns.length * 0.5));   // where the enemies are farthest, but not always the same one
