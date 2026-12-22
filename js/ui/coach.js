@@ -74,7 +74,7 @@ export const Coach = {
   begin(r) {
     raid = r; queue = []; since = 0; tRaid = 0;
     const p = G.profile;
-    active = !!(p && p.stats && (p.stats.raids || 0) <= MAX_TIPS_RAIDS);
+    active = !!(p && p.stats && (p.stats.raids || 0) <= MAX_TIPS_RAIDS && !(p.settings && p.settings.tips === false));   // the browser tests switch them off
     for (const f of offs) { try { f(); } catch (e) { /* ignore */ } }
     offs = [];
     if (!active) return;
