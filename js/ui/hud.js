@@ -167,6 +167,7 @@ const CORNERS = ['pause', 'inventory', 'map'];
 const LZ = {
   colDx: 0, colHome: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
+  exX: 0, exR: 0,   // countdown ring: middle, radius
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
@@ -519,7 +520,8 @@ function syncLayout(force) {
   // the countdown and its words: in the middle, or as far aside as the buttons ask for
   const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
   const exX = Math.min(w / 2, exRt - RING_WORDS);
-  set('--ex-x', Math.max(exL + exR, exX));
+  LZ.exX = Math.max(exL + exR, exX); LZ.exR = exR;
+  set('--ex-x', LZ.exX);
   const lkX = Math.max(exL + 30, exX);
   set('--lk-x', lkX);
   set('--lk-w', Math.max(86, exRt - lkX - 34));   // what is left beside the ring for its words
@@ -610,7 +612,8 @@ function applyColTop(anew = false) {
 
 /**
  * Keep the tips + toasts (+ feed) column inside its band: drop the oldest lines (never the newest toast);
- * if the newest toast still does not fit, the tip card steps aside (its timer pauses) until the toasts are gone.
+ * if the newest toast still does not fit, or a countdown or message holds the head of an upright column and leaves too little
+ * room, the tip card steps aside (its timer pauses) until they are gone.
  * Measures the column (one layout read) only when its content or the band changed, never per frame.
  */
 function fitColumn() {
@@ -624,7 +627,7 @@ function fitColumn() {
     for (const o of toasts) if (o !== lastToast && (!best || o.born < best.born)) { best = o; list = toasts; }
     if (feedInCol) for (const o of feeds) if (!best || o.born < best.born) { best = o; list = feeds; }
     if (best) { best.el.remove(); list.splice(list.indexOf(best), 1); }
-    else if (tips && !tipYield && !E.tip.hidden && toasts.length) { tipYield = true; show(E.tip, false); }
+    else if (tips && !tipYield && !E.tip.hidden && (toasts.length || LZ.colTopCur > LZ.colTop)) { tipYield = true; show(E.tip, false); }
     else break;
     h = E.col.offsetHeight;
   }
@@ -646,10 +649,11 @@ const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + (costAt(txt) 
 const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
 const promptX = (pw) => (LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2);
 
-/** Would the interact prompt touch a visible block of the column? */
+/** Would the interact prompt touch a visible block of the column, or the countdown with its words? (The button itself says what it does.) */
 function promptBlocked(txt) {
-  if (!colN || !LZ.prW) return false;
+  if (!LZ.prW || (!colN && !exOn)) return false;
   const pw = promptW(txt), x0 = promptX(pw), x1 = x0 + pw;
+  if (exOn && x0 < LZ.exX + RING_WORDS && x1 > LZ.exX - LZ.exR - 4 && LZ.prY0 < LZ.exY + LZ.exR + 4 && LZ.prY0 + (costAt(txt) ? 46 : 34) > LZ.exY - LZ.exR) return true;
   for (let i = 0; i < colN; i++) {
     if (LZ.colTopCur + colB[i] <= LZ.prY0 - 4) continue;
     if (LZ.prW / 2 + colR[i] + 4 > x0 && LZ.prW / 2 + colL[i] - 4 < x1) return true;

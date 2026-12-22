@@ -589,7 +589,7 @@ The state chips stay in one row (`fitChips()`, `CHIP_STEPS`). The card with the 
 between the buttons of both sides (`--tip-w`, `--tip-dx`), upright the widest place above the thumb buttons; its lines end only
 at the `|` marks of the texts (`TIP_PARTS`, `tipH()`), and below 300 px the number stands above the × (class `slim`). The ×
 puts one card away and the next comes in its own time, a tap on the rest of the card shows it at once. Where the camera stops
-at the edge of the map and the player comes to stand under it, it turns see-through (`seeThrough()`, class `thru`). `tests/hudlayout.mjs` lays the HUD out in 329 ways
+at the edge of the map and the player comes to stand under it, it turns see-through (`seeThrough()`, class `thru`). `tests/hudlayout.mjs` lays the HUD out in 545 ways
 (sizes, both hands, control scales, full states) and finds overlaps, cut text and small targets: a new block has to be added
 to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
