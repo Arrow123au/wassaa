@@ -353,7 +353,7 @@ async function offerCard(p, o, ctx) {
   App.sfx('ui_click');
   const max = o.locked || !o.left ? 1 : Math.max(1, Math.min(20, o.left, Math.floor(p.credits / Math.max(1, o.price))));
   const T = TRADERS[o.trader], poor = o.price > p.credits, off = o.locked || !o.left || poor;
-  const note = o.locked ? (o.minLevel ? 'Lv ' + o.minLevel + ' になると買える' : T.name + 'の信頼 ' + o.lv + ' で買える') : !o.left ? '売り切れ。2分以上の出撃のあとに入荷する' : poor ? 'あと ' + fmt(o.price - p.credits) + ' CR 足りない' : '';
+  const note = o.locked ? (o.minLevel ? 'Lv ' + o.minLevel + ' になると買える' : T.name + 'の信頼 ' + o.lv + ' で買える') : !o.left ? '売り切れ。2分以上の出撃のあとに|品ぞろえが替わる' : poor ? 'あと ' + fmt(o.price - p.credits) + ' CR 足りない' : '';
   const r = await itemCard(o.def, ctx, {
     max, note: note ? '<p class="warn">' + ph(note) + '</p>' : '', acts: [{ act: 'buy', label: '買う', primary: true, off }],
     total: (n) => '<b class="num">' + fmt(o.price * n) + '</b> CR' + (o.n > 1 ? '<br>' + o.n * n + (o.def.type === 'ammo' ? '発' : '点') : ''),

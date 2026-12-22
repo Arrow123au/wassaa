@@ -10,21 +10,21 @@ export default [
     pistol_setter    | セッター R22     | セッター | gun_hnd.1 #7a4a34 #4a5052 | 1450  | 1 | 射撃場の貸し出し用。銃把に番号札の跡が残る。練習にはなるが、人は止まらない。 | cal=22 mag=12 rpm=440 acc=1.12 ctl=1.18 han=1.02 dmg=0.82 rng=0.84 rel=0.9 noi=0.88 kg=0.88
     pistol_husky     | ハスキー N9      | ハスキー | gun_hnd.2 #6e7f86 #8d9997 | 3500  | 2 | 冷凍倉庫の夜警が選んだ拳銃。凍っても動くよう、すき間を広く作ってある。灯りは標準装備。 | cal=9mm mag=17 rpm=400 acc=0.94 ctl=1.02 han=0.94 dmg=1 rng=0.96 rel=1.18 kg=0.96
     pistol_mastiff   | マスチフ N45     | マスチフ | gun_hnd.3 #33393b #6a706d | 3700  | 2 | 太い11.4mmを撃つ鋼の拳銃。重さが反動を吸うかわりに、抜くのは遅い。 | cal=45 mag=9 rpm=340 acc=1 ctl=1.04 han=0.88 dmg=1.08 rng=0.94 rel=1.08 kg=1.18
-    pistol_pointer   | ポインター L9    | ポインタ | gun_hnd.4 #8a7a58 #3e4648 | 6300  | 3 | 汐路製作所の競技用。長い遊底と照準器で遠くの的を拾う。鞘に収まらず、狭い通路では持て余す。 | cal=9mm mag=15 rpm=420 acc=1.22 ctl=1.08 han=0.86 dmg=1.02 rng=1.12 rel=0.92 kg=1.12
-    pistol_saluki    | サルーキ S9      | サルーキ | gun_hnd.5 #3a5a72 #9aa3a0 | 8900  | 4 | 早撃ち大会の優勝者が残した一丁。制退器のおかげで銃口が跳ねない。音だけは人一倍大きい。 | cal=9mm mag=18 rpm=480 acc=1.14 ctl=1.22 han=1.12 dmg=0.98 rng=0.96 rel=0.9 noi=1.2 kg=1.15
+    pistol_pointer   | ポインター G9    | ポインタ | gun_hnd.4 #8a7a58 #3e4648 | 6300  | 3 | 汐路製作所の競技用。長い遊底と照準器で遠くの的を拾う。鞘に収まらず、狭い通路では持て余す。 | cal=9mm mag=15 rpm=420 acc=1.22 ctl=1.08 han=0.86 dmg=1.02 rng=1.12 rel=0.92 kg=1.12
+    pistol_saluki    | サルーキ U9      | サルーキ | gun_hnd.5 #3a5a72 #9aa3a0 | 8900  | 4 | 早撃ち大会の優勝者が残した一丁。制退器のおかげで銃口が跳ねない。音だけは人一倍大きい。 | cal=9mm mag=18 rpm=480 acc=1.14 ctl=1.22 han=1.12 dmg=0.98 rng=0.96 rel=0.9 noi=1.2 kg=1.15
     pistol_wolfhound | ウルフハウンド W45 | ウルフ | gun_hnd.6 #4a3a30 #2f3638 | 9800  | 4 | 黒崎精機が海務局の将校に納めた大型拳銃。狼も倒すという触れ込みで、手の小さい者には握れない。 | cal=45 mag=11 rpm=350 acc=1.1 ctl=1.06 han=0.86 dmg=1.18 rng=1.1 rel=1.08 kg=1.36
     @ cls=pistol fam=kwz
-    pistol_amagaeru  | アマガエル A22   | アマA22 | gun_kwz.0 #4f6b42 #7f8a86 | 1400  | 1 | 手のひらに隠れる護身用。潮見の両替商が引き出しに入れていた。痛い、としか言わせられない。 | cal=22 mag=7 rpm=380 acc=0.86 ctl=1.08 han=1.22 dmg=0.82 rng=0.82 rel=0.98 noi=0.86 kg=0.34
+    pistol_amagaeru  | アマガエル E22   | アマA22 | gun_kwz.0 #4f6b42 #7f8a86 | 1400  | 1 | 手のひらに隠れる護身用。潮見の両替商が引き出しに入れていた。痛い、としか言わせられない。 | cal=22 mag=7 rpm=380 acc=0.86 ctl=1.08 han=1.22 dmg=0.82 rng=0.82 rel=0.98 noi=0.86 kg=0.34
     pistol_tsuchi    | ツチガエル D9    | ツチD9 | gun_kwz.1 #6b5a42 #4b4f4c | 1750  | 1 | 角を落とした小型の9mm。ポケットの砂やほこりをかんでも撃てるが、手首によくこたえる。 | cal=9mm mag=7 rpm=360 acc=0.86 ctl=0.84 han=1.18 dmg=0.96 rng=0.84 rel=1.1 kg=0.5
     pistol_hiki      | ヒキガエル H45   | ヒキH45 | gun_kwz.3 #57503e #3b4040 | 3300  | 2 | 11.4mmを六発だけ詰めた、ずんぐりした銃。二発目からは腕力の勝負になる。 | cal=45 mag=6 rpm=320 acc=0.9 ctl=0.84 han=1.12 dmg=1.16 rng=0.88 rel=1.08 kg=0.72
     pistol_moriao    | モリアオ F9      | モリアオ | gun_kwz.5 #3f6b58 #3d4548 | 2900  | 2 | 渡し船の切符係に配られた薄型の拳銃。揺れる甲板でも落とさないよう、握りの下が伸びている。 | cal=9mm mag=9 rpm=400 acc=1 ctl=0.98 han=1.14 dmg=0.94 rng=0.9 rel=1 kg=0.55
     pistol_kajika    | カジカ Q22       | カジカ   | gun_kwz.2 #4c5a60 #6f7a78 | 5700  | 3 | 消音器を作り付けにした小型拳銃。沢の蛙の声より静かだといわれる。威力は期待しないこと。 | cal=22 mag=9 rpm=360 sup=1 noi=0.5 no=mz acc=1.14 ctl=1.16 han=1.06 dmg=0.88 rng=0.84 rel=1.06 kg=0.7
     pistol_tonosama  | トノサマ B9      | トノサマ | gun_kwz.4 #7c6a3c #a89a6a | 5400  | 3 | 網元の家に代々伝わった骨の握りの銃。古いが手入れはよく、引き金の切れは今の品より上。 | cal=9mm mag=8 rpm=370 acc=1.16 ctl=0.96 han=1.12 dmg=1.02 rng=0.92 rel=0.96 kg=0.64
     @ cls=pistol fam=rvl
-    pistol_kusagame  | クサガメ L22     | クサガメ | gun_rvl.1 #7d5a38 #59625f | 1600  | 1 | 三ツ瀬銃砲店が農家に売った八連発。畑のカラスを追うための銃で、弾代の安さだけが自慢だ。 | cal=22 mag=8 rpm=300 acc=1.08 ctl=1.16 han=0.86 dmg=0.84 rng=0.88 rel=1.1 noi=0.9 kg=0.9
+    pistol_kusagame  | クサガメ N22     | クサガメ | gun_rvl.1 #7d5a38 #59625f | 1600  | 1 | 三ツ瀬銃砲店が農家に売った八連発。畑のカラスを追うための銃で、弾代の安さだけが自慢だ。 | cal=22 mag=8 rpm=300 acc=1.08 ctl=1.16 han=0.86 dmg=0.84 rng=0.88 rel=1.1 noi=0.9 kg=0.9
     pistol_ishigame  | イシガメ C5      | イシガメ | gun_rvl.0 #3b3f3c #6f7976 | 2200  | 1 | 五連発の短い回転式。不発でも引けば次が出る。桟橋の集金人が好んで持ち歩いた。 | cal=357 mag=5 rpm=300 acc=0.82 ctl=0.84 han=1.02 dmg=0.98 rng=0.84 rel=1.22 kg=0.6
     pistol_suppon    | スッポン K45     | スッポン | gun_rvl.2 #5b3a28 #4b5357 | 3600  | 2 | 八角の銃身に11.4mm。かみついたら離さないという名のとおり、当たれば大男でも座り込む。 | cal=45 mag=6 rpm=300 acc=1 ctl=0.96 han=0.84 dmg=1.12 rng=0.94 rel=1.18 kg=1.15
-    pistol_akaumi    | アカウミガメ M6  | アカウミ | gun_rvl.3 #7a3f2f #8a9391 | 5900  | 3 | 海難救助隊の回転式。塩水に浸かっても一拭きで撃てる。六発のあとの装填には覚悟がいる。 | cal=357 mag=6 rpm=320 acc=1.08 ctl=1.06 han=0.84 dmg=1.06 rng=0.98 rel=1.2 kg=1.12
+    pistol_akaumi    | アカウミガメ N6  | アカウミ | gun_rvl.3 #7a3f2f #8a9391 | 5900  | 3 | 海難救助隊の回転式。塩水に浸かっても一拭きで撃てる。六発のあとの装填には覚悟がいる。 | cal=357 mag=6 rpm=320 acc=1.08 ctl=1.06 han=0.84 dmg=1.06 rng=0.98 rel=1.2 kg=1.12
     pistol_taimai    | タイマイ E6      | タイマイ | gun_rvl.4 #9a6428 #b0a88c | 9600  | 4 | べっ甲細工の握りに金線の象眼。船主どうしの贈り物だった。飾りに見えて、造りは真剣そのもの。 | cal=357 mag=6 rpm=330 acc=1.18 ctl=1.04 han=0.94 dmg=1.1 rng=1.02 rel=1.1 kg=1.02
     pistol_osagame   | オサガメ V7      | オサガメ | gun_rvl.5 #2f3536 #aab2ae | 12400 | 5 | 黒崎精機の試作に終わった七連発。長い銃身が小銃なみの距離を取る。片手で構えた者を見たことがない。 | cal=357 mag=7 rpm=310 acc=1.2 ctl=1.1 han=0.82 dmg=1.18 rng=1.18 rel=1.08 kg=1.62
     @ cls=pistol fam=gul
@@ -46,16 +46,16 @@ export default [
     smg_bekko      | ベッコウ B9      | ベッコウ   | gun_wsp.6 #a0692f #353c3e | 16200 | 3 | 速い回転を制退器で押さえ込んだ改造機。べっ甲色の樹脂は、汐路製作所の売れ残りだそうだ。 | cal=9mm mag=30 rpm=1000 acc=1.02 ctl=1.18 han=1.04 dmg=0.94 rng=0.96 rel=0.98 noi=1.12 kg=2.8
     smg_suzume     | スズメバチ S45   | スズメバチ  | gun_wsp.7 #c08a34 #2c3234 | 21500 | 4 | 霧浜工廠の突入隊用。二本つないだ弾倉で息切れを隠す。巣をつつくなら、これを持つ側でいたい。 | cal=45 mag=30 rpm=840 acc=1.06 ctl=1.12 han=1.16 dmg=1.04 rng=0.94 rel=1.02 noi=1.08 kg=3.1
     @ cls=smg fam=trn auto=1 sup=1 noi=0.5
-    smg_hime       | ヒメウミツバメ H9 | ヒメツバメ  | gun_trn.1 #54646a #474f50 | 10800 | 2 | 夜釣り船に見せかけた巡視艇の備品。小さく静かで、弾倉も小さい。 | cal=9mm mag=20 rpm=640 acc=1.02 ctl=1.08 han=1.12 dmg=0.9 rng=0.84 rel=1.02 kg=2.3
+    smg_hime       | ヒメウミツバメ D9 | ヒメツバメ  | gun_trn.1 #54646a #474f50 | 10800 | 2 | 夜釣り船に見せかけた巡視艇の備品。小さく静かで、弾倉も小さい。 | cal=9mm mag=20 rpm=640 acc=1.02 ctl=1.08 han=1.12 dmg=0.9 rng=0.84 rel=1.02 kg=2.3
     smg_koshijiro  | コシジロ C45     | コシジロ   | gun_trn.0 #5b6562 #3a4243 | 15200 | 3 | もともと音より遅い11.4mmを消音器に通した銃。聞こえるのは遊底の金属音くらいだ。 | cal=45 mag=25 rpm=600 acc=1.02 ctl=1.1 han=0.94 dmg=1.08 rng=0.86 rel=1.1 kg=3.2
-    smg_kurotsuba  | クロウミツバメ K9 | クロツバメ  | gun_trn.2 #262c2e #1f2527 | 16800 | 3 | つや消しの黒で塗り込めた潜入用。照準器の光まで外から見えない。手入れを怠ると消音器が目詰まりする。 | cal=9mm mag=30 rpm=700 acc=1.14 ctl=1.12 han=1.08 dmg=0.92 rng=0.94 rel=0.92 kg=2.7
+    smg_kurotsuba  | クロウミツバメ X9 | クロツバメ  | gun_trn.2 #262c2e #1f2527 | 16800 | 3 | つや消しの黒で塗り込めた潜入用。照準器の光まで外から見えない。手入れを怠ると消音器が目詰まりする。 | cal=9mm mag=30 rpm=700 acc=1.14 ctl=1.12 han=1.08 dmg=0.92 rng=0.94 rel=0.92 kg=2.7
     smg_anadori    | アナドリ A76     | アナドリ   | gun_trn.3 #4b5540 #3b4244 | 23800 | 4 | 7.62mm短を撃つ消音銃。侮れない重さの弾が、せき払いほどの音で出る。銃身はすぐ熱くなる。 | cal=762s mag=20 rpm=620 acc=1.12 ctl=0.94 han=0.92 dmg=1.18 rng=1.14 rel=0.96 kg=3.5
-    smg_shirohara  | シロハラ S9      | シロハラ   | gun_trn.4 #a5a698 #495255 | 28500 | 5 | 黒崎精機が十二丁だけ組んだ特別品。通し番号の七番だけ行方が知れない。軽い弾しか使えないのが惜しい。 | cal=9mm mag=30 rpm=780 acc=1.22 ctl=1.22 han=1.12 dmg=0.92 rng=1 rel=1.08 kg=2.5
+    smg_shirohara  | シロハラ N9      | シロハラ   | gun_trn.4 #a5a698 #495255 | 28500 | 5 | 黒崎精機が十二丁だけ組んだ特別品。通し番号の七番だけ行方が知れない。軽い弾しか使えないのが惜しい。 | cal=9mm mag=30 rpm=780 acc=1.22 ctl=1.22 han=1.12 dmg=0.92 rng=1 rel=1.08 kg=2.5
     @ cls=smg fam=tob auto=1
     smg_iwashi     | イワシ I9        | イワシ    | gun_tob.0 #4a5557 #7b8683 | 6700  | 1 | 銃床を省いた安物。群れで持たせるための銃で、一丁では心もとない。 | cal=9mm mag=25 rpm=850 acc=0.82 ctl=0.86 han=1.2 dmg=0.92 rng=0.84 rel=1.04 kg=1.7
     smg_kibinago   | キビナゴ Q9      | キビナゴ   | gun_tob.1 #5b7078 #465053 | 7900  | 1 | 配達員のかばんに収まる折りたたみ銃。小骨のような部品が多く、分解したら戻すのに苦労する。 | cal=9mm mag=20 rpm=950 acc=0.86 ctl=0.94 han=1.22 dmg=0.9 rng=0.86 rel=0.94 kg=1.6
     smg_sayori     | サヨリ Y57       | サヨリ    | gun_tob.2 #7f8f8a #5c6766 | 10400 | 2 | 細長い銃口から5.7mm。静かな海面のように反動が平らだが、撃たれた相手も気づかず走ってくる。 | cal=57 mag=25 rpm=720 acc=1.12 ctl=1.18 han=1.04 dmg=0.84 rng=1.08 rel=0.84 kg=2.1
-    smg_kamasu     | カマス C9        | カマス    | gun_tob.3 #3f5a5e #394143 | 11800 | 2 | 操舵室の壁に掛けてあった船員用。口の大きな消炎器が目印で、狭い場所でもよく回る。 | cal=9mm mag=30 rpm=880 acc=0.96 ctl=1 han=1.18 dmg=0.96 rng=0.92 rel=1.04 kg=2.3
+    smg_kamasu     | カマス Z9        | カマス    | gun_tob.3 #3f5a5e #394143 | 11800 | 2 | 操舵室の壁に掛けてあった船員用。口の大きな消炎器が目印で、狭い場所でもよく回る。 | cal=9mm mag=30 rpm=880 acc=0.96 ctl=1 han=1.18 dmg=0.96 rng=0.92 rel=1.04 kg=2.3
     smg_sanma      | サンマ V9        | サンマ    | gun_tob.4 #39505f #8b9594 | 14900 | 3 | 細い放熱筒が秋刀魚の背に似ている。汐路製作所の職人が、秋になると仕上げたという。連射は控えめ。 | cal=9mm mag=32 rpm=700 acc=1.16 ctl=1.12 han=1 dmg=1 rng=1.08 rel=0.84 kg=2.6
     smg_hamatobi   | ハマトビ H57     | ハマトビ   | gun_tob.5 #4f6d70 #3b4547 | 16800 | 3 | 弾倉を上に寝かせた5.7mm。五十発が一度に収まるが、詰め直しは一発ずつ、気の長い仕事だ。 | cal=57 mag=50 rpm=900 acc=1 ctl=1.14 han=0.92 dmg=0.94 rng=1.06 rel=1.04 kg=2.8
     smg_datsu      | ダツ Z57         | ダツ     | gun_tob.6 #c2b48c #2f3739 | 22500 | 4 | 灯りに向かって突き刺さる魚の名。港湾警察の特別班が使い、班ごと霧に消えた。撃つと音で居場所が知れる。 | cal=57 mag=35 rpm=1050 acc=1.12 ctl=1.16 han=1.12 dmg=0.92 rng=1.08 rel=0.96 noi=1.15 kg=2.4
@@ -66,7 +66,7 @@ export default [
     sg_roba       | ロバ D1          | ロバ     | gun_mul.0 #7a5233 #5f6864 | 3500  | 1 | 一発ずつ込める中折れ式。納屋の鍵がわりに置かれていた。壊れるところがないのが取り柄だ。 | cal=12g mag=1 rpm=60 acc=1.06 ctl=0.84 han=0.84 dmg=1.08 rng=1 rel=1.1 kg=2.7 no=mag
     sg_yagi       | ヤギ D20         | ヤギ     | gun_mul.1 #8f6a40 #7e8680 | 4300  | 1 | 二本の銃身を横に並べた畑の番人。軽くて肩に優しく、二発撃てば黙る。革ひもは持ち主の手作り。 | cal=20g mag=2 rpm=170 acc=0.96 ctl=1.1 han=1.02 dmg=0.88 rng=0.92 rel=1 kg=2.5 no=mag
     sg_rama       | ラマ P20         | ラマ     | gun_mul.4 #4d5b4a #454d4e | 4700  | 1 | 樹脂の銃床をつけた20ゲージのポンプ式。汐路製作所の通信販売で、説明書だけは立派だった。 | cal=20g mag=6 rpm=80 acc=0.94 ctl=1.12 han=1.04 dmg=0.86 rng=0.88 rel=1 kg=2.8
-    sg_dosanko    | ドサンコ P12     | ドサンコ   | gun_mul.3 #6a4a30 #4c5455 | 5200  | 1 | 雪の道でも荷を引く馬の名。寒さに強い鋼と厚い木で、とにかく重い。 | cal=12g mag=5 rpm=65 acc=0.94 ctl=1.04 han=0.84 dmg=1 rng=0.94 rel=1.18 kg=3.8
+    sg_dosanko    | ドサンコ E12     | ドサンコ   | gun_mul.3 #6a4a30 #4c5455 | 5200  | 1 | 雪の道でも荷を引く馬の名。寒さに強い鋼と厚い木で、とにかく重い。 | cal=12g mag=5 rpm=65 acc=0.94 ctl=1.04 han=0.84 dmg=1 rng=0.94 rel=1.18 kg=3.8
     sg_yaku       | ヤク R12         | ヤク     | gun_mul.5 #5e4330 #59605e | 6200  | 2 | 銃身も銃床も切り詰めた二連。上着に隠れ、戸口でだけ強い。撃ったあと手首を確かめること。 | cal=12g mag=2 rpm=200 acc=0.82 ctl=0.82 han=1.22 dmg=1.12 rng=0.84 rel=1.08 kg=1.9 3x2 no=mag
     sg_kisouma    | キソウマ U12     | キソウマ   | gun_mul.2 #8a5a35 #8f938a | 7400  | 2 | 三ツ瀬銃砲店の上下二連。山鳥の彫りは先代の手による。遠くの一羽を、二発で決める銃だ。 | cal=12g mag=2 rpm=180 acc=1.18 ctl=1.02 han=0.9 dmg=1.02 rng=1.14 rel=0.84 kg=3.2 no=mag
     sg_tonakai    | トナカイ L12     | トナカイ   | gun_mul.6 #4a4f45 #3c4446 | 10200 | 3 | 長い弾倉に八発、横腹にも予備を差せる。検問所で一晩立つ者の銃。長くて曲がり角には向かない。 | cal=12g mag=8 rpm=75 acc=1.08 ctl=1.08 han=0.84 dmg=1.04 rng=1.08 rel=1.06 kg=3.9
@@ -106,7 +106,7 @@ export default [
     ar_karakara  | カラカラ C76     | カラカラ   | gun_vul.0 #8a5c38 #4a5152 | 12800 | 1 | 長い木の銃床に7.62mm。式典で空砲を撃っていた儀礼銃で、実戦の跡は少ない。取り回しは悪い。 | cal=762 mag=10 rpm=400 acc=1.06 ctl=0.88 han=0.84 dmg=1.02 rng=1.06 rel=0.98 kg=4.3
     ar_himecon   | ヒメコンドル H68 | ヒメコンドル | gun_vul.1 #5f5a48 #434b4c | 18200 | 2 | 6.8mmを撃つ短い戦闘小銃。橋の検問に立つ分隊が持っていた。短い分、肩への当たりはきつい。 | cal=68 mag=20 rpm=620 auto=1 acc=0.94 ctl=0.88 han=1.1 dmg=1.08 rng=0.94 rel=1.02 kg=3.8
     ar_shiroeri  | シロエリ S76     | シロエリ   | gun_vul.2 #6e7466 #6d7672 | 20200 | 2 | 首の白い帯は塗装の試し塗りが残ったもの。まじめな造りの7.62mmで、連射すると天井を撃つ。 | cal=762 mag=20 rpm=600 auto=1 acc=1.04 ctl=0.82 han=0.9 dmg=1.1 rng=1.08 rel=1.12 kg=4.6
-    ar_kurohage  | クロハゲワシ B76 | クロハゲワシ | gun_vul.3 #2b3031 #3f4646 | 29500 | 3 | 二脚と厚い銃身で伏せて使う重い小銃。撃ち続けても狙いが流れない。立ったままでは半分も当たらない。 | cal=762 mag=25 rpm=600 auto=1 acc=1.08 ctl=1.16 han=0.82 dmg=1.06 rng=1.06 rel=1.04 kg=5.4 5x2
+    ar_kurohage  | クロハゲワシ G76 | クロハゲワシ | gun_vul.3 #2b3031 #3f4646 | 29500 | 3 | 二脚と厚い銃身で伏せて使う重い小銃。撃ち続けても狙いが流れない。立ったままでは半分も当たらない。 | cal=762 mag=25 rpm=600 auto=1 acc=1.08 ctl=1.16 han=0.82 dmg=1.06 rng=1.06 rel=1.04 kg=5.4 5x2
     ar_higewashi | ヒゲワシ J68     | ヒゲワシ   | gun_vul.4 #a08a5e #454e50 | 32500 | 3 | 骨まで割って食べる鳥にちなむ。6.8mm弾で遮蔽の裏を狙うための一丁。砂ぼこりには神経質だ。 | cal=68 mag=20 rpm=640 auto=1 acc=1.14 ctl=1.04 han=0.94 dmg=1.12 rng=1.12 rel=0.84 kg=4.2 5x2
     ar_condor    | コンドル A76     | コンドル   | gun_vul.5 #4b4a3e #2a3032 | 45500 | 4 | 山越えの護衛隊が使った7.62mmの完成形。大きな翼に見合う風を必要とする銃で、力のない者は振られる。 | cal=762 mag=25 rpm=620 auto=1 acc=1.14 ctl=1.08 han=0.84 dmg=1.16 rng=1.16 rel=1.02 kg=4.9 5x2
     @ cls=rifle fam=yad auto=1
@@ -142,13 +142,13 @@ export default [
     sr_makko      | マッコウ P127    | マッコウ   | gun_orc.0 #4b565a #394143 | 86000 | 4 | 12.7mmを五発抱えた鉄の塊。停泊中の船の機関を止めるために作られた。担ぐと走れない。 | cal=127 mag=5 rpm=38 acc=0.98 ctl=1.02 han=0.82 dmg=1.14 rng=1.18 rel=1.12 noi=1.15 kg=12.4
     sr_shachi     | シャチ O127      | シャチ    | gun_orc.1 #1f2527 #c4c4b8 | 124000 | 5 | 白黒に塗り分けた対物狙撃銃。撃てば地区じゅうが気づく。それでも構わない一発のためにある。 | cal=127 mag=4 rpm=35 acc=1.18 ctl=1.1 han=0.82 dmg=1.2 rng=1.22 rel=1.02 noi=1.2 kg=11.6
     @ cls=lmg fam=wal auto=1
-    lmg_todo      | トド T56         | トド     | gun_wal.0 #55604f #464e4f | 44500 | 2 | 小銃を太らせて円筒弾倉をつけた分隊用。岩場に寝そべって吠えるのが仕事だ。取り回しは最初から諦めてある。 | cal=556 mag=75 rpm=650 acc=0.98 ctl=1 han=0.94 dmg=1 rng=1 rel=1.02 kg=6.6
+    lmg_todo      | トド D56         | トド     | gun_wal.0 #55604f #464e4f | 44500 | 2 | 小銃を太らせて円筒弾倉をつけた分隊用。岩場に寝そべって吠えるのが仕事だ。取り回しは最初から諦めてある。 | cal=556 mag=75 rpm=650 acc=0.98 ctl=1 han=0.94 dmg=1 rng=1 rel=1.02 kg=6.6
     lmg_seiuchi   | セイウチ W54     | セイウチ   | gun_wal.1 #6f5b45 #3a4141 | 61000 | 3 | 5.45mmの長い弾倉で粘る軽機。氷の港の守備隊が使った。軽いほうだが、連射が続くと銃身が鳴く。 | cal=545 mag=60 rpm=700 acc=1.02 ctl=1.14 han=1.12 dmg=0.92 rng=0.98 rel=0.94 kg=6.1
     lmg_zouaza    | ゾウアザラシ E56 | ゾウアザラシ | gun_wal.2 #8d7f60 #333a3c | 87000 | 4 | 百発の箱と弾帯で通りを一本ふさぐ銃。照準器まで載せて、もはや軽機とは呼びにくい重さになった。 | cal=556 mag=100 rpm=820 acc=1.04 ctl=1.22 han=0.86 dmg=1.02 rng=1.08 rel=1.04 kg=8.2
     @ cls=lmg fam=mam auto=1 6x2
     lmg_nauman    | ナウマン N76     | ナウマン   | gun_mam.0 #734a2f #4d5553 | 67000 | 3 | 掘り出された化石のような7.62mm機関銃。木の銃床は船大工が付け直した。弾帯を替えるのは二人仕事だ。 | cal=762 mag=80 rpm=600 acc=0.96 ctl=1.04 han=0.84 dmg=1.08 rng=1.06 rel=1.14 kg=10.2
     lmg_ootsuno   | オオツノ J68     | オオツノ   | gun_mam.1 #47555a #2f3638 | 94000 | 4 | 6.8mmの新型機関銃。大きな制退器が角に見える。肉抜きで軽くした分、撃ち続けると熱で狙いがずれる。 | cal=68 mag=90 rpm=720 acc=1 ctl=1.12 han=1.02 dmg=1.06 rng=1.1 rel=0.94 kg=8.4
-    lmg_mammoth   | マンモス M76     | マンモス   | gun_mam.2 #3a3630 #20272a | 128000 | 5 | 霧浜工廠の門を最後まで守っていた一丁。百二十発を吐き終えるまで誰も近づけない。背負う側も命がけだ。 | cal=762 mag=120 rpm=760 acc=1.02 ctl=1.22 han=0.82 dmg=1.16 rng=1.16 rel=1.16 noi=1.1 kg=11.8
+    lmg_mammoth   | マンモス J76     | マンモス   | gun_mam.2 #3a3630 #20272a | 128000 | 5 | 霧浜工廠の門を最後まで守っていた一丁。百二十発を吐き終えるまで誰も近づけない。背負う側も命がけだ。 | cal=762 mag=120 rpm=760 acc=1.02 ctl=1.22 han=0.82 dmg=1.16 rng=1.16 rel=1.16 noi=1.1 kg=11.8
   `),
   // ----- pistol ammunition -----
   ...table('ammo', `

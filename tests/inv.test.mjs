@@ -107,6 +107,7 @@ test('search: by name, kind, caliber and effect; width, capitals and katakana do
   assert.deepEqual(find('けすとれる'), find('ケストレル'));
   assert.deepEqual(find('５．５６'), find('5.56'));
   assert.ok(find('5.56').length > 20);
+  for (const g of ['12', '20']) assert.ok(find(g + 'ga').length > 10 && find(g + 'ga').every((n) => find(g + 'ゲージ').includes(n)), 'a gauge is found the way it is spoken');
   const mags = search(all, 'ケストレル 弾倉').map((it) => def(it));
   assert.ok(mags.length > 3 && mags.every((d) => d.name.includes('ケストレル') && d.slot === 'mag'), 'also the drum, which is a magazine without the word in its name');
   assert.equal(search(all, '幻').filter((it) => rarOf(def(it)) === 6).length, byKind(6));

@@ -110,13 +110,14 @@ export function sortKinds(items, mode = 'kind') {
 const HIRA = (c) => String.fromCharCode(c.charCodeAt(0) - 0x60);
 /** Full and half width, capitals, katakana and hiragana count alike; spaces and marks between words do not count. */
 export const fold = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, HIRA).replace(/[\s・「」『』()（）,、。_]/g, '').replace(/[-‐−–—]/g, 'ー');
-const hay = new Map();
+const hay = new Map(), SAID = Object.values(CALIBERS).filter((c) => c.say).map((c) => [fold(c.name), fold(c.say)]);   // 12ga is 12ゲージ, too
 function words(d) {
   let w = hay.get(d.id);
   if (!w) {
     const name = [d.name, d.short];
     const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, rarOf(d) >= 6 ? RARITY_NAMES[6] : ''].filter(Boolean);
-    hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: fold(kind.concat(factLine(d), fitsText(d)).join(' ')), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
+    const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', factLine(d), fitsText(d)).join(' '));
+    hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' '), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
   }
   return w;
 }

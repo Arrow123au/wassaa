@@ -5,7 +5,7 @@ export default [
   ...table('part', `
     // ---- silencers, pistol calibers ----
     @ slot=mz fits=S sup=1 2x1
-    mz_s_oilcan   | 油缶の消音器         | 油缶   | pa_sil.5 #b4593c #e0c98a *drop | 650   | 1 | ミシン油の銘が残る使い捨て。数十発もすれば、もとの音に戻ってくる。 | noi=-35 acc=-6 han=-7 rel=-4 kg=0.35
+    mz_s_oilcan   | 油缶の消音器         | 油缶   | pa_sil.5 #b4593c #e0c98a *drop | 650   | 1 | ミシン油の銘が残る空き缶。音は確かに小さくなる。狙いにくいのは、缶のせいだ。 | noi=-35 acc=-6 han=-7 rel=-4 kg=0.35
     mz_s_burlap   | 麻布巻きの消音筒     | 麻巻き | pa_sil.4 #a89468 #6a4631       | 1100  | 1 | 熱で握れなくなる筒に、土のうの麻布を巻いてある。濡らすとよく冷える。     | noi=-38 han=-7 rng=-3 kg=0.42
     mz_s_asanagi  | 消音器「朝凪」       | 朝凪   | pa_sil #5a7078 #a9b4ae         | 3200  | 2 | 霧浜の旋盤屋が封鎖前から削ってきた定番。拳銃を持つ客はまずこれを買う。   | noi=-45 han=-5 kg=0.28
     mz_s_yunagi   | 消音器「夕凪」       | 夕凪   | pa_sil.1 #8a7355 #6e5a42       | 7800  | 3 | 根元の太い膨張室が最初のガスを受け止める。朝凪より低く、短く鳴る。       | noi=-52 acc=3 han=-5 kg=0.33

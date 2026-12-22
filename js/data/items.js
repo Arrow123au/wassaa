@@ -97,7 +97,7 @@ export const ITEMS = {
     dmgMul: 1.12, speed: 1800, range: 1100, reload: 2.6, equip: 0.8, noise: 1100, kick: 0.38,
   },
   smg_tern: {
-    id: 'smg_tern', name: 'ウミツバメ C9', short: 'ウミツバメ', type: 'weapon', w: 3, h: 2, weight: 2.4, value: 13700,
+    id: 'smg_tern', name: 'ウミツバメ Y9', short: 'ウミツバメ', type: 'weapon', w: 3, h: 2, weight: 2.4, value: 13700,
     rarity: 4, icon: 'smg', tint: '#69938d', desc: '港の巡視艇に積まれていた消音短機関銃。銃声も弾も、遠くまでは届かない。',
     slot: 'primary', wclass: 'smg', caliber: '9mm', mag: 20, rpm: 660, auto: true,
     spread: 3.4, moveSpread: 2.1, bloom: 0.8, bloomMax: 8, bloomRecover: 14,
@@ -111,7 +111,7 @@ export const ITEMS = {
     dmgMul: 1.05, speed: 1610, range: 930, reload: 2.4, equip: 0.65, noise: 980, kick: 0.22,
   },
   sg_cormorant: {
-    id: 'sg_cormorant', name: 'ウミウ K12', short: 'ウミウ', type: 'weapon', w: 4, h: 2, weight: 3.8, value: 21000,
+    id: 'sg_cormorant', name: 'ウミウ Y12', short: 'ウミウ', type: 'weapon', w: 4, h: 2, weight: 3.8, value: 21000,
     rarity: 4, icon: 'shotgun', tint: '#4f6a78', desc: '黒崎の艤装工が仕立て直した半自動の散弾銃。狭い船倉でも取り回しに困らない。',
     slot: 'primary', wclass: 'shotgun', caliber: '12g', mag: 7, rpm: 190, auto: false,
     spread: 5.8, moveSpread: 2.6, bloom: 2.4, bloomMax: 8, bloomRecover: 10,

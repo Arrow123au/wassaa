@@ -50,7 +50,7 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
   in simulation code (visual-only jitter may use Math.random).
 - Page runs in a sandboxed iframe: no alert/confirm/prompt, no window.open, no downloads, storage may
   throw (always try/catch), audio/fullscreen only from user gestures.
-- Everything must work at 360×640 portrait up to desktop; primary target 844×390 landscape phone.
+- Everything must work from 320×568 upright and 568×320 sideways up to desktop; primary target 844×390 landscape phone.
 - Values shown in UI: numbers go through `fmt()` (`js/core/util.js`), never through `toLocaleString` or `Intl` (slow on phones).
 
 ## 2. File ownership
@@ -98,7 +98,7 @@ rarity (1 common … 5 legendary, 6 = 幻: one of a kind, never sold), icon (key
 desc (JP, one line)
 ```
 Type-specific:
-(BETA 0.8 added 7 weapon classes, 14 calibers, families and part slots in `js/data/gunsys.js`, and the types `part`, `throw`, `tool`, `aux`
+(Since BETA 0.8 there are 7 weapon classes, 14 calibers, families and part slots, all in `js/data/gunsys.js`, and the types `part`, `throw`, `tool`, `aux`
 and `food`; every field of every type is described in `docs/CATALOG.md`. The core of it:)
 - `type:'weapon'`: `slot:'primary'|'secondary'`, `wclass` (a key of `WCLASS`), `fam` (a key of `FAMILIES`),
   `caliber` (a key of `CALIBERS`), `mag` (rounds), `rpm`, `auto` (bool), `spread` (deg, hip base cone),
@@ -633,7 +633,7 @@ part opens the workbench, a tool mends it, a part that does not fit is refused w
 整理, and the best thing named with its value and 取る beside it. In the raid header the block with HP, water and energy
 leads to the body panel; at home the button 体 above the equipment does.
 Every move is all or nothing. `tests/invfuzz.test.mjs` does 20,000 random actions and counts things, rounds, parts and
-issued goods after each: a new action belongs in there. Cells on phones: 26–44 css px in the 倉庫 (all ten columns are in sight), 26–48 px in a raid; a tap only opens a card,
+issued goods after each: a new action belongs in there. Cells on phones: 26–48 css px, in the 倉庫 (all ten columns are in sight) as in a raid; a tap only opens a card,
 and the list view of the stash has rows of 50 px. In cells below 34 px a flat thing shows its name or its number, not both (`oneOf()`).
 Must handle 320×568 and 568×320.
 
@@ -849,9 +849,9 @@ normal collection, pouch and loss rules. Each case has the local handover item, 
 
 | Station | Delivery | Optional find | Final job unlock |
 |---|---|---|---|
-| 霧浜港務局 · 84.6 MHz | v_spool | v_chart | smg_tern · ウミツバメ C9 |
+| 霧浜港務局 · 84.6 MHz | v_spool | v_chart | smg_tern · ウミツバメ Y9 |
 | 潮見消防隊 · 92.1 MHz | v_relay | v_prism | dmr_shear · ミズナギ R56 |
-| 黒崎船渠 · 79.3 MHz | v_mallet | v_axe | sg_cormorant · ウミウ K12 |
+| 黒崎船渠 · 79.3 MHz | v_mallet | v_axe | sg_cormorant · ウミウ Y12 |
 
 Each station has a three-job chain. Extract one recording, hand over the cargo, then complete the
 three-entry collection. For `goal.type === 'extract' && goal.signal`, progress is the archive count

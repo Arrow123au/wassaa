@@ -282,7 +282,7 @@ export function buy(p, offer, packs = 1) {
   if ((offer.minLevel || 1) > p.level) return { ok: false, msg: 'レベル ' + offer.minLevel + ' で解放' };
   if (offer.locked && offer.lv) return { ok: false, msg: TRADERS[offer.trader].name + 'の信頼 ' + offer.lv + ' で解放' };
   const seller = offer.trader || 'minato';
-  if (offer.left !== undefined && offer.left < packs) return { ok: false, msg: '売り切れ。2分以上の出撃のあとに入荷する' };
+  if (offer.left !== undefined && offer.left < packs) return { ok: false, msg: '売り切れ。2分以上の出撃のあとに品ぞろえが替わる' };
   const price = offer.price * packs;
   if (p.credits < price) return { ok: false, msg: 'クレジットが足りない' };
   const d = def(offer.id);

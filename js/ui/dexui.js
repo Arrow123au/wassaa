@@ -70,7 +70,7 @@ const kindLabel = () => (look.type === 'all' ? 'すべて' : look.sub ? subName(
 
 function cell(o) {
   const d = o.d;
-  return '<button type="button" class="dx-c r' + d.rarity + (o.known ? '' : ' dark') + '" data-act="thing" data-id="' + esc(d.id) + '" aria-label="' + (o.known ? esc(d.name) : 'まだ見ていない' + esc(kindName(d))) + '"><span class="dx-p">' + itemImg(d, false, '', 60, !o.known) + (o.known ? '' : '<i>？</i>') + '</span>' +
+  return '<button type="button" class="dx-c r' + d.rarity + (o.known ? '' : ' dark') + '" data-act="thing" data-id="' + esc(d.id) + '" aria-label="' + (o.known ? esc(d.name) : '未入手の' + esc(kindName(d))) + '"><span class="dx-p">' + itemImg(d, false, '', 60, !o.known) + (o.known ? '' : '<i>？</i>') + '</span>' +
     (o.known ? '<span class="dx-n">' + esc(d.short || d.name) + '</span>' : '') + '</button>';
 }
 
@@ -91,7 +91,7 @@ function wall(pane) {
   const box = pane.querySelector('.dx-wall'), rows = dexRows(G.profile), say = pane.querySelector('.dx-say');
   for (const l of pane._lists || []) l.end();
   pane._lists = [];
-  box.innerHTML = rows.length ? '<div class="dx-w"></div>' : '<p class="dx-none">' + ph(look.q ? '「' + look.q.trim() + '」に当たる品はない。|まだ見ていない品は名前では探せない。' : look.own === 'yes' ? 'まだ1つも手にしていない。|拾うか買えば、ここに載る。' : 'すべて手にした。') + '</p>';
+  box.innerHTML = rows.length ? '<div class="dx-w"></div>' : '<p class="dx-none">' + ph(look.q ? '「' + look.q.trim() + '」に当たる品はない。|未入手の品は名前では探せない。' : look.own === 'yes' ? 'まだ1つも手にしていない。|拾うか買えば、ここに載る。' : 'すべて手にした。') + '</p>';
   const has = rows.filter((o) => o.known).length;
   say.innerHTML = '<span>' + (look.rar ? '<span class="rar r' + look.rar + '">' + RARITY_NAMES[look.rar] + '</span>' : '') + esc(kindLabel()) + '</span><span class="num">' + fmt(has) + ' / ' + fmt(rows.length) + '</span>';
   if (!rows.length) return;

@@ -4,7 +4,7 @@
 
 /**
  * Calibers. name: UI label · thread: which muzzle devices fit · v: muzzle velocity in px/s of a full-length barrel ·
- * stack: rounds per cell · fmj: the plain round everybody loads · form: icon of the cartridge
+ * stack: rounds per cell · fmj: the plain round everybody loads · form: icon of the cartridge · say: how people call it, for the search
  */
 export const CALIBERS = {
   '22':   { name: '5.6mm',     thread: 'S', v: 1000, stack: 90, fmj: 'a22_fmj',   form: 'ammo_small' },
@@ -19,8 +19,8 @@ export const CALIBERS = {
   '762':  { name: '7.62mm',    thread: 'L', v: 1640, stack: 40, fmj: 'a762_fmj',  form: 'ammo_rifle' },
   '86':   { name: '8.6mm',     thread: 'X', v: 1820, stack: 20, fmj: 'a86_fmj',   form: 'ammo_rifle' },
   '127':  { name: '12.7mm',    thread: 'X', v: 1860, stack: 10, fmj: 'a127_fmj',  form: 'ammo_rifle' },
-  '12g':  { name: '12ga',      thread: 'G', v: 1000, stack: 24, fmj: 'a12_buck',  form: 'ammo_shell' },
-  '20g':  { name: '20ga',      thread: 'G', v: 1000, stack: 30, fmj: 'a20_buck',  form: 'ammo_shell' },
+  '12g':  { name: '12ga',      thread: 'G', v: 1000, stack: 24, fmj: 'a12_buck',  form: 'ammo_shell', say: '12ゲージ' },
+  '20g':  { name: '20ga',      thread: 'G', v: 1000, stack: 30, fmj: 'a20_buck',  form: 'ammo_shell', say: '20ゲージ' },
 };
 
 /**

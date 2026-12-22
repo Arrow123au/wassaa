@@ -1,5 +1,5 @@
 // The hub and result screens at every window size we promise to fit: four phones on their side, one of them with the
-// insets of a notch, two upright and a desktop. What must be visible without scrolling, where a tap leads, and the rules
+// insets of a notch, three upright and a desktop. What must be visible without scrolling, where a tap leads, and the rules
 // all screens share (text >= 11.5 px, touch targets >= 44 px, nothing cut off, overlapping or sticking out of its row).
 // node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--shots]   (PASS/FAIL per check; exit 1 on failure)
 import { createRequire } from 'node:module';

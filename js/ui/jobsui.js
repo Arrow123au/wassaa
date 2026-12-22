@@ -204,7 +204,7 @@ function claim(p, id, ctx) {
 }
 
 // ------------------------------------------------------------------ handing in
-/** Who else wants an item: 「収集「止まらない時計」」, or ''. */
+/** Who else wants an item: 「収集「電気のいらない時計」」, or ''. */
 function otherWish(p, W, t, id) {
   if (W.set.has(id)) return '収集「' + W.set.get(id) + '」';
   if (W.task.has(id) && W.task.get(id) !== t.name) return '依頼「' + W.task.get(id) + '」';
