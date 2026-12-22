@@ -1114,7 +1114,7 @@ class Session {
     this.filterBtn = tool('filter', 'filters', '絞り込み');
     this.filterEl = h('span', 'fl');
     this.filterBtn.appendChild(this.filterEl);
-    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), tool('sort', 'order', '並べ替え'), this.viewBtn, tool('coin', 'bulk', 'まとめて売る'));
+    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.orderBtn = tool('sort', 'order', '並べ替え'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
     this.stowEl.innerHTML = svg('stow') + '<span></span>';
     this.stowEl.hidden = true;
@@ -1377,6 +1377,7 @@ class Session {
       const any = vis > 0;
       this.btnAll.disabled = !any;
       this.btnVal.disabled = !any;
+      this.btnSort.hidden = !!v0.real;   // a corpse is shown packed anyway
       this.btnSort.disabled = !n || !!v0.real || (!!c && vis < n);
     }
     const b = this.best;
@@ -1384,7 +1385,8 @@ class Session {
       this.bestShown = b;
       this.bestEl.hidden = !b;
       if (b) {
-        const d = def(b), cells = (d.w || 1) * (d.h || 1), worth = h('span', 'il-bv num', fmtN(itemValue(b)) + ' CR');
+        const d = def(b), cells = (d.w || 1) * (d.h || 1), worth = h('span', 'il-bv num', fmtN(itemValue(b)));
+        worth.appendChild(h('i', '', ' CR'));
         if (cells > 1) worth.appendChild(h('small', '', '1マス ' + fmtN(perCell(b))));
         this.bestEl.className = 'il-best r' + rarOf(d);
         this.bestEl.replaceChildren(h('b', 'il-bn', d.name), worth, h('span', 'il-bt', '取る'));
@@ -1458,8 +1460,9 @@ class Session {
       if (this.plain()) v.setGrid(g); else v.setGrid(its.length ? layOut(its, g.w, 3) : null, g);
       if (v.grid) v.render();
     }
-    this.noneEl.hidden = its.length > 0 || !!(this.plain() && all.length === 0);
-    if (!this.noneEl.hidden) this.noneEl.innerHTML = tx(q ? '「' + q.replace(/[<>&]/g, '') + '」に合う物は倉庫にない' : '倉庫は空');
+    this.noneEl.hidden = its.length > 0;
+    this.bulkBtn.disabled = this.orderBtn.disabled = !all.length;
+    if (!this.noneEl.hidden) this.noneEl.innerHTML = tx(q ? '「' + q.replace(/[<>&]/g, '') + '」に合う物は倉庫にない' : all.length ? 'ここに入る物は倉庫にない' : '倉庫は空。レイドから持ち帰った物と、取引で買った物がここに入る');
     const used = usedCells(g), size = g.w * g.h, line = [this.plain() ? '倉庫' : (q ? '「' + q + '」' : filterName(look.filter)) + ' ' + its.length + '点', '使用 ' + used + ' / ' + size];
     this.stashLn.replaceChildren(h('span', '', line[0]), h('span', 'num' + (used > size * 0.92 ? ' full' : ''), line[1]));
     this.viewBtn.innerHTML = svg(look.list ? 'grid' : 'list');
