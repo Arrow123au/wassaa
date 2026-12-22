@@ -1496,8 +1496,8 @@ class Session {
     const sub = h('div', 'icard-t');
     sub.appendChild(h('span', 'icard-rar', RARITY_NAMES[rarOf(d)] || ''));
     sub.appendChild(document.createTextNode(TYPE_NAMES[d.type] || d.type || ''));
-    if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', '支給品'));
-    else if (isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
+    if (hasIssued(it)) sub.appendChild(h('span', 'icard-tag', it.issued ? '支給品' : '支給品入り'));
+    if (!it.issued && isHotItem(G.profile, it.id)) sub.appendChild(h('span', 'icard-tag', '特需'));
     tt.appendChild(sub);
     const [w, hh] = itemSize(it), val = itemValue(it);
     const worth = h('div', 'icard-val');

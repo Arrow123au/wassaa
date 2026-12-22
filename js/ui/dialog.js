@@ -34,13 +34,22 @@ export function toast(msg, kind = 'info', ms = Math.min(6000, Math.max(2600, 120
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
   el.innerHTML = tx(msg);
+  el._msg = [String(msg), kind, performance.now() + ms * 0.4];
   toastRoot.appendChild(el);
   while (toastRoot.children.length > 4) toastRoot.firstChild.remove();
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, ms);
 }
 
-/** Take every message off the screen: those of the hub would lie on the head-up display of a raid. */
-export function clearToasts() { if (toastRoot) toastRoot.textContent = ''; }
+/**
+ * Take every message off the screen: those of the hub would lie on the head-up display of a raid.
+ * @returns {[string, string][]} [text, kind] of the good, warning and bad ones that have not been up long enough to be read
+ */
+export function clearToasts() {
+  if (!toastRoot) return [];
+  const now = performance.now(), left = [...toastRoot.children].filter((e) => e._msg && e._msg[1] !== 'info' && now < e._msg[2]).map((e) => e._msg.slice(0, 2));
+  toastRoot.textContent = '';
+  return left;
+}
 
 /** The dialog itself: resolves with the value of the button pressed. Escape gives `out`; without one a button has to be chosen. */
 function ask(body, buttons, out, first) {

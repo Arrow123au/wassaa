@@ -173,7 +173,16 @@ async function run(width, height, notch) {
   await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
   await look(inPage);
   await look(() => document.fonts.ready);
-  if (notch) await look(() => { for (const [k, v] of [['l', 47], ['r', 47], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, v + 'px'); });
+  if (notch) {
+    // the screens read --safe-*, the controls of the raid (input.js) the insets themselves
+    await look(() => {
+      for (const [k, v] of [['l', 47], ['r', 47], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, v + 'px');
+      document.head.appendChild(document.createElement('style')).textContent = '.tc-probe { padding: 0 47px 21px !important; }';
+      dispatchEvent(new Event('resize'));
+    });
+    await settle();
+    check(D + 'the controls know the notch', await look(() => { const s = window.__fog.Input.getLayout().safe; return s.l === 47 && s.r === 47 && s.b === 21; }));
+  }
 
   // ------------------------------------------------------------------ 出撃
   await look(() => { window.__T.fresh(1); window.__fog.App.show('hub', 'deploy'); });
@@ -535,14 +544,15 @@ async function run(width, height, notch) {
     check(H + 'the status panel stays one row of chips high, off the buttons and the clock', !panel.out.length && panel.n[2] === 5, panel);
   }
   // the very first raid: the card with the basics names the right hand and leaves the player in sight
-  for (const left of phone ? [true, false] : []) {
+  // (on the smallest phone from several entries of the map: a tip lies nearest to him there)
+  for (const [left, seed] of phone ? [[true, 73], [false, 73], ...(width === 568 ? [[false, 1], [false, 5], [true, 45]] : [])] : []) {
     await look(() => window.__fog.G.raid.end('mia'));
     await page.waitForFunction(() => window.__fog.G.screen === 'result');
-    await look(async (hand) => {
-      const F = window.__fog, p = window.__T.fresh(1); p.flags.tutorial = true; p.settings.leftHanded = hand; F.App.applySettings();
+    await look(async ([hand, seed]) => {
+      const F = window.__fog, p = window.__T.fresh(1); p.flags.tutorial = true; p.settings.leftHanded = hand; F.G.params.seed = seed; F.App.applySettings();
       await F.App.startRaid({ skipChecks: true });
       document.body.classList.remove('scr-fresh');   // of the result screen that was up for a moment
-    }, left);
+    }, [left, seed]);
     await settle();
     if (left) check(D + 'raid: nothing of the last one, which ended during a treatment, is left in the status panel', await look(() => ![...document.querySelectorAll('.hs-chip')].some((e) => e.checkVisibility())));
     await page.touchscreen.tap(width / 2, height / 2);   // puts the intro card away
@@ -566,7 +576,16 @@ async function run(width, height, notch) {
       if (i === 0 && shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-ヒント' + (left ? '-left' : '') + '.png') });
       await press('.tp-t');
     }
-    check(D + 'first raid' + (left ? ', left-handed' : '') + ': four tips, the player in sight, no button covered', !bad.length && seen[0].startsWith(left ? '右スティックで移動、左で照準' : '左スティックで移動、右で照準') && await look(() => document.querySelector('.hud-tip').hidden), { bad, seen });
+    check(D + 'first raid' + (left ? ', left-handed' : '') + (seed === 73 ? '' : ', entry ' + seed) + ': four tips, the player in sight, no button covered', !bad.length && seen[0].startsWith(left ? '右スティックで移動、左で照準' : '左スティックで移動、右で照準') && await look(() => document.querySelector('.hud-tip').hidden), { bad, seen });
+  }
+  if (phone) {   // the × ends the tips at once; every other part of the card shows the next one
+    await look(async () => { const F = window.__fog; F.G.raid.end('mia'); await new Promise((r) => setTimeout(r, 1300)); const p = window.__T.fresh(1); p.flags.tutorial = true; await F.App.startRaid({ skipChecks: true }); document.body.classList.remove('scr-fresh'); });
+    await settle();
+    await page.touchscreen.tap(width / 2, height / 2);
+    await page.waitForFunction(() => !document.querySelector('.hud-tip').hidden);
+    await settle();
+    await press('.tp-x');
+    check(D + 'first raid: × closes the tips', await look(() => document.querySelector('.hud-tip').hidden));
   }
   check(D + 'no page errors', !errors.length, errors.slice(0, 3));
 }

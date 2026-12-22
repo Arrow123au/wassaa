@@ -115,13 +115,16 @@ export function viewZoom(w, h) {
 /**
  * Vertical look-ahead limits (world px) so the player's screen y stays within [bandTop + BAND_PAD, bandBottom - BAND_PAD]
  * on a canvas vh CSS px tall at `z` CSS px per world px. → [maxNorth, maxSouth]: how far the camera may lead
- * north (negative ty) / south (positive ty). No band (bandBottom <= bandTop) → unlimited.
+ * north (negative ty) / south (positive ty). No band (bandBottom <= bandTop) → unlimited. A top band that reaches past the
+ * middle of the screen (the first raid's tip card on a small phone) makes maxSouth negative: the camera then leads north all
+ * the time. A band with no room for the player and both margins → no lead.
  */
 export function lookLimits(vh, z, bandTop, bandBottom, out) {
   const o = out || [0, 0];
   if (!(bandBottom > bandTop) || !(z > 0)) { o[0] = Infinity; o[1] = Infinity; return o; }
   o[0] = Math.max(0, (bandBottom - BAND_PAD - vh * 0.5) / z);
-  o[1] = Math.max(0, (vh * 0.5 - bandTop - BAND_PAD) / z);
+  o[1] = (vh * 0.5 - bandTop - BAND_PAD) / z;
+  if (o[1] < 0 && bandBottom - bandTop < 2 * BAND_PAD) o[1] = 0;
   return o;
 }
 
@@ -163,6 +166,7 @@ let fogLayer = false, fogShown = false, fogCssW = -1, fogCssH = -1;
 // camera (world px) and the integer device translation of the world origin
 let camX = 0, camY = 0, ancX = 0, ancY = 0, lookX = 0, lookY = 0, camSnap = true;
 let bandT = 0, bandB = 0;                 // HUD free band (CSS px, from HUD via setSafeBand); bandB <= bandT: none
+let bandTopNow = 0;                       // its top edge as the camera follows it: a tip card comes and goes, the view glides
 const LIM = [Infinity, Infinity];
 let ox = 0, oy = 0;
 let vx0 = 0, vy0 = 0, vx1 = 0, vy1 = 0;   // world view rect of this frame
@@ -681,7 +685,8 @@ function updateCamera(raid, dt) {
     kLook = 2.2;
   }
   // anisotropic: full lead sideways, the vertical lead keeps the player clear of the HUD's top band and weapon card
-  lookLimits(cssH, zoom, bandT, bandB, LIM);
+  bandTopNow = camSnap || !(dt > 0) ? bandT : bandTopNow + (bandT - bandTopNow) * (1 - Math.exp(-5 * dt));
+  lookLimits(cssH, zoom, bandTopNow, bandB, LIM);
   if (ty < -LIM[0]) ty = -LIM[0]; else if (ty > LIM[1]) ty = LIM[1];
   if (camSnap) {
     ancX = p.x; ancY = p.y; lookX = tx; lookY = ty;
@@ -699,7 +704,12 @@ function updateCamera(raid, dt) {
   const mx = hw * CAM_EDGE, my = hh * CAM_EDGE;
   const mw = map.w * T, mh = map.h * T;
   if (mw + 2 * mx <= 2 * hw) cx = mw * 0.5; else cx = clamp(cx, hw - mx, mw + mx - hw);
-  if (mh + 2 * my <= 2 * hh) cy = mh * 0.5; else cy = clamp(cy, hh - my, mh + my - hh);
+  if (mh + 2 * my <= 2 * hh) cy = mh * 0.5;
+  else {
+    // at the northern edge a band past the middle lets the view go on, as far as the surroundings are painted
+    const top = LIM[1] < 0 ? Math.min(hh - my, Math.max(p.y + LIM[1], hh - cPad * chunkN * T)) : hh - my;
+    cy = clamp(cy, top, mh + my - hh);
+  }
   camX = cx; camY = cy;
   let cam = raid.cam;
   if (!cam) cam = raid.cam = { x: 0, y: 0, zoom: 1, vw: 1, vh: 1 };

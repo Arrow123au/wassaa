@@ -45,6 +45,13 @@ test('lookLimits keeps the player between the HUD bands (+/-24 px)', () => {
   assert.ok(Math.abs(195 + north * 0.57 - 306) < 1e-6);
 });
 
+test('lookLimits: a top band past the middle of the screen (tip card on a small phone) makes the camera lead north', () => {
+  const [north, south] = lookLimits(320, 0.52, 159, 260);
+  // the player stands at least 24 px below the card and 24 px above the weapon card
+  assert.ok(south < 0 && Math.abs(160 - south * 0.52 - 183) < 1e-6);
+  assert.ok(Math.abs(160 + north * 0.52 - 236) < 1e-6 && north >= -south);
+});
+
 test('lookLimits: no band -> unlimited; inverted room -> zero lead', () => {
   assert.equal(lookLimits(390, 0.57, 0, 0)[0], Infinity);
   const [n, s] = lookLimits(200, 1, 90, 120);

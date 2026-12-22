@@ -84,7 +84,12 @@ function show(name, arg) {
     safe(() => Audio.startMusic('result'), 'audio.music');
   }
   safe(() => Screens.show(name, arg), 'screens.show');
-  if (name === 'raid') { clearToasts(); safe(() => Render.resize(), 'render.resize'); safe(() => HUD.show(true), 'hud.show'); }
+  if (name === 'raid') {
+    const unread = clearToasts();   // e.g. that another save was loaded while the raid waited for the cloud
+    safe(() => Render.resize(), 'render.resize');
+    safe(() => HUD.show(true), 'hud.show');
+    for (const [text, kind] of unread) safe(() => HUD.toast(text, kind), 'hud.toast');
+  }
 }
 
 function setInput(want) {

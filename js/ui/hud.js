@@ -131,7 +131,7 @@ const CORNERS = ['pause', 'inventory', 'map'];
 const LZ = {
   colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
   prY0: 1e9, prX: 0, prSide: 0, prW: 0, prMax: 200,   // prompt: top edge, anchor x, side (-1 right-anchored), root width
-  tipDx: 0,   // tip card: shift from the centre
+  tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
 };
@@ -296,10 +296,7 @@ function build() {
     if (cur.signal?.tracking) trackSignal(false);
     else cycleGuide();
   });
-  tap(E.tip, (ev) => {
-    if (ev && ev.target && ev.target.closest && ev.target.closest('.tp-x')) { endTips(); return; }
-    nextTip();
-  });
+  tap(E.tip, (ev, on) => { if (on?.closest?.('.tp-x')) endTips(); else nextTip(); });
   const toggleSignal = () => {
     if (!mapOn || !signalTarget(cur?.signal)) return;
     trackSignal(!cur.signal.tracking);
@@ -310,12 +307,16 @@ function build() {
   tap(E.map, () => { if (mapOn) closeMap(); });
 }
 
-/** Pointer tap helper: acts on pointerup over the same element; never lets the touch reach the controls. */
+/**
+ * Pointer tap helper: acts on pointerup over the same element; never lets the touch reach the controls.
+ * fn(event, the element the finger went down on): the captured pointer reports `el` itself on pointerup.
+ */
 function tap(el, fn) {
-  let downId = -1;
+  let downId = -1, on = null;
   el.addEventListener('pointerdown', (e) => {
     e.stopPropagation();
     downId = e.pointerId;
+    on = e.target;
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   });
   el.addEventListener('pointerup', (e) => {
@@ -324,7 +325,7 @@ function tap(el, fn) {
     downId = -1;
     const r = el.getBoundingClientRect();
     if (e.clientX < r.left - 8 || e.clientX > r.right + 8 || e.clientY < r.top - 8 || e.clientY > r.bottom + 8) return;
-    try { fn(e); } catch (err) { console.error('[hud]', err); }
+    try { fn(e, on); } catch (err) { console.error('[hud]', err); }
   });
   el.addEventListener('pointercancel', () => { downId = -1; });
   el.addEventListener('click', (e) => e.stopPropagation());
@@ -437,7 +438,6 @@ function syncLayout(force) {
   LZ.bT = colTop + BAND_ROW;
   LZ.bB = portrait ? colMax + 8 : wpTop;
   LZ.sL = sf.l; LZ.sR = w - sf.r;
-  try { Render.setSafeBand(LZ.bT, wpTop); } catch (e) { /* renderer missing */ }
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
   set('--tip-w', tipW);
@@ -446,7 +446,9 @@ function syncLayout(force) {
   set('--ex-y', exY);
   set('--ex-r', exR);
   root.classList.toggle('ex-sm', exR < 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop;
+  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop; LZ.tipW = tipW;
+  if (tips && tipIdx === 0) E.tipT.innerHTML = textHTML(tipText());   // the hand may have changed: the first tip names it
+  tipBand();
   // kill feed home
   feedInCol = !feedBand;
   const feedHome = feedBand ? root : E.col;
@@ -479,6 +481,13 @@ function syncLayout(force) {
   if (introOn) placeIntro();
   if (mapOn) mapCompose = true;
 }
+
+/** Rows the camera keeps the player in: below the tip card while one is up (landscape), else below the timer strip. */
+function tipBand() {
+  const up = tips && tipIdx >= 0 && !tipYield && !portrait;
+  try { Render.setSafeBand(up ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
+}
+const tipText = () => { const t = tips[tipIdx]; return typeof t === 'function' ? t() : t; };
 
 /** Estimated height of the tip card at width w (longest tip, 13 px text, 102 px of chrome per line). */
 function tipH(w) {
@@ -1072,18 +1081,20 @@ function nextTip() {
   tipIdx++;
   if (tipIdx >= tips.length) { endTips(); return; }
   setText(E.tipN, (tipIdx + 1) + '/' + tips.length);
-  E.tipT.innerHTML = textHTML(tips[tipIdx]);
+  E.tipT.innerHTML = textHTML(tipText());
   show(E.tip, true);
   E.tip.classList.remove('in');
   void E.tip.offsetWidth; // restart the entry animation (once per tip)
   E.tip.classList.add('in');
   tipT = 0;
+  if (!tipIdx) tipBand();
   fitColumn();
 }
 
 function endTips() {
   const was = !!tips;
   tips = null; tipIdx = -1; tipWait = 0; tipYield = false;
+  if (was) tipBand();
   if (E.tip) show(E.tip, false);
   if (was && E.col) fitColumn();
 }
@@ -1803,7 +1814,7 @@ function beginRaid(raid, intro) {
   if (intro) {
     showIntro(raid);
     const tut = G.profile && G.profile.flags && G.profile.flags.tutorial;
-    tips = !tut ? null : touchUI ? [tipSticks(!!G.profile.settings?.leftHanded), ...TIPS_TOUCH] : TIPS_DESK;
+    tips = !tut ? null : touchUI ? [() => tipSticks(!!G.profile.settings?.leftHanded), ...TIPS_TOUCH] : TIPS_DESK;
     tipIdx = -1; tipT = 0; tipWait = 0.9;
   }
   syncLayout(true);
