@@ -19,11 +19,17 @@ const MAX_TIPS_RAIDS = 3; // hints only during the first raids of a profile
 export const TIPS = {
   tap: '照準側をタップすると、視界内の敵を自動で狙って1発撃つ',
   inv: '品物をドラッグ。指なら先に長押し。セーフポーチの中身は倒れても残る',
-  bleed: '出血している。「回復」で止血しろ',
-  lowhp: 'HPが残り少ない。物陰で回復しろ',
+  bleed: '出血している。十字のボタンで止血しろ',
+  heavy: '大出血は自然には止まらない。止血帯か圧迫包帯がいる',
+  lowhp: '頭か胸のHPが尽きると死ぬ。物陰で手当てしろ',
+  frac: '骨折すると脚は走れず、腕は狙いが荒れる。副木で固定する',
+  body: '左上の人形は体の各部。タップすると詳しく見える',
   hurt: '画面の縁の赤い印が、撃ってきた方向だ',
   tide: '残り2分。0:00になると白潮でHPが減り始める',
   sound: '周囲のリングは、視界外の足音や銃声の方向を示す',
+  throw: '「投げる」を押したまま引くと狙える。離すと投げる',
+  lock: '鍵か工具があれば静かに開く。こじ開ける音は遠くまで届く',
+  radio: '無線の印は、応援を呼んでいる敵の方向。輪が閉じる前に倒せば来ない',
   switch: '制御盤か非常電源を起動すると、しばらくして迎えが来る',
   pay: '有料の脱出地点はCRを払えば通れる。払った額は戻らない',
 };
@@ -79,9 +85,10 @@ export const Coach = {
     offs = [];
     if (!active) return;
     const sub = (name, fn) => { const off = on(name, fn); if (typeof off === 'function') offs.push(off); };
-    sub('bleed', (e) => { if (!e || !e.a || e.a === (raid && raid.player)) want('bleed'); });
+    sub('bleed', (e) => { if (!e || !e.a || e.a === (raid && raid.player)) want(e && e.heavy ? 'heavy' : 'bleed'); });
     sub('loot_open', () => want('inv'));
-    sub('hit', (e) => { if (raid && e && e.target === raid.player) want('hurt'); });
+    sub('hit', (e) => { if (raid && e && e.target === raid.player) { want('hurt'); want('body'); if (e.broke) want('frac'); } });
+    sub('radio', (e) => { if (raid && e && e.a && e.phase === 'start' && Math.hypot(e.a.x - raid.player.x, e.a.y - raid.player.y) < 700) want('radio'); });
   },
   /** Per frame (after HUD.update). */
   update(r, dt) {
@@ -104,13 +111,16 @@ export const Coach = {
       const it = r.interactTarget;
       if (it && it.type === 'switch') want('switch');
       if (it && it.type === 'pay') want('pay');
-      if (p.hp > 0 && p.hp < (p.maxHp || 100) * 0.5) want('lowhp');
+      if (it && it.type === 'container' && it.obj.lock && !it.obj.lock.open) want('lock');
+      if (isTouch() && tRaid > 20 && p.throwId) want('throw');
+      const b = p.body;
+      if (b && !p.dead && Math.min(b.hp.head / b.max.head, b.hp.chest / b.max.chest) < 0.5) want('lowhp');
       if (r.timeLeft <= 120 && r.timeLeft > 0) want('tide');
     }
     if (tRaid < 6) return; // the HUD's intro card is up
     if (since >= GAP && queue.length) {
       // urgent hints jump the queue
-      const urgent = ['bleed', 'lowhp', 'tide', 'hurt'];
+      const urgent = ['heavy', 'bleed', 'lowhp', 'radio', 'frac', 'tide', 'hurt'];
       let i = queue.findIndex((id) => urgent.includes(id));
       if (i < 0) i = queue.findIndex((id) => id !== 'inv');   // 'inv' waits for the overlay
       if (i >= 0) {

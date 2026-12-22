@@ -528,7 +528,7 @@ async function run(width, height, notch) {
       const T = window.__T, F = window.__fog, r = F.G.raid, me = r.player, frames = (n) => new Promise((res) => { const f = () => (n-- ? requestAnimationFrame(f) : res()); f(); }), out = [];
       F.G.profile.settings.leftHanded = hand; F.App.applySettings();
       const state = async (what, set) => {
-        set(); await frames(4);
+        set(); await frames(4); await new Promise((res) => setTimeout(res, 300));   // the bags are looked into four times a second
         const s = document.querySelector('.hud-st').getBoundingClientRect(), c = document.querySelector('.hs-chips'), q = c.getBoundingClientRect(), on = [...c.children].filter((e) => !e.hidden), chips = on.filter((e) => e.checkVisibility()), t = document.querySelector('.ht-time').getBoundingClientRect(), B = F.Input.getLayout().buttons;
         const under = Object.keys(B).filter((k) => B[k] && !document.querySelector('.tc-btn-' + k)?.classList.contains('is-hide') && Math.hypot(Math.max(s.left - B[k].x, 0, B[k].x - s.right), Math.max(s.top - B[k].y, 0, B[k].y - s.bottom)) < B[k].r - 1);
         const rows = new Set(chips.map((e) => Math.round(e.getBoundingClientRect().top))).size, cut = chips.some((e) => e.getBoundingClientRect().right > q.right + 0.6);
@@ -536,12 +536,12 @@ async function run(width, height, notch) {
         return on.length;
       };
       const n = [];
-      n.push(await state('armour and helmet', () => { me.bleed = 0; me.heal = null; me.hp = me.maxHp; }));
-      n.push(await state('bleeding, heavy', () => { me.hp = 40; me.bleed = 1; T.put('j_fuel', me.inv.backpack.g); T.put('j_fuel', me.inv.backpack.g); r.onInventoryChanged(); }));
-      n.push(await state('healing too', () => { const kit = T.M.newItem('medkit'); T.M.autoPlace(me.inv.pockets, kit) || T.M.autoPlace(me.inv.rig.g, kit) || T.M.autoPlace(me.inv.backpack.g, kit); r.onInventoryChanged(); me.startHeal(r, kit); }));
+      n.push(await state('armour and helmet', () => { me.body.light = {}; me.heal = null; me.hp = me.maxHp; }));
+      n.push(await state('bleeding, heavy', () => { me.god = true; me.hp = 40; me.body.light.belly = 90; me.body.heavy.legL = 1; me.body.frac.legL = 1; me.body.hp.armR = 0; T.put('j_fuel', me.inv.backpack.g); T.put('j_fuel', me.inv.backpack.g); r.onInventoryChanged(); }));
+      n.push(await state('healing too', () => { const kit = T.M.newItem('medkit'); T.M.autoPlace(me.inv.pockets, kit) || T.M.autoPlace(me.inv.rig.g, kit) || T.M.autoPlace(me.inv.backpack.g, kit); r.onInventoryChanged(); me.startHeal(r, kit); me.body.pk = 170; me.body.fx.push({ id: 'aim', v: 10, s: 80, wait: 0 }, { id: 'search', v: -10, s: 50, wait: 0 }); me.armor.d = 1; me.helmet.d = 0; }));
       return { out, n };
     }, left);
-    check(H + 'the status panel stays one row of chips high, off the buttons and the clock', !panel.out.length && panel.n[2] === 5, panel);
+    check(H + 'the status panel stays one row of chips high, off the buttons and the clock', !panel.out.length && panel.n[0] === 1 && panel.n[2] === 11, panel);   // 0.8: what the figure shows is no chip any more; new are wounds, painkiller and effects
   }
   // the very first raid: the card with the basics names the right hand and leaves the player in sight
   // (on the smallest phone from several entries of the map: a tip lies nearest to him there)

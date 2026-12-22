@@ -997,6 +997,7 @@ function updateWeapon(p, dt) {
   if (g && g !== wId) {
     wId = g; wMagMax = g.mag || 0; wMag = -1;
     E.wGun.style.backgroundImage = 'url("' + (picture(w, 26) || '') + '")';
+    E.wGun.style.backgroundSize = (g.w > 2 ? 92 : g.w > 1 && g.h > 1 ? 60 : 46) + 'px auto';   // the picture fills its cells, a long gun is wide in them
     setText(E.wMode, MODES[g.auto ? 2 : g.burst > 1 ? 1 : 0]);
     show(E.wHush, !!g.sup);
     setText(E.wCal, CALIBER_NAMES[g.caliber] || '');
@@ -1073,7 +1074,7 @@ function updateButtons(raid, p) {
   else if (!pick) { B_HEAL.img = null; B_HEAL.label = null; B_HEAL.tone = 'calm'; B_HEAL.badge = nMeds > 0 ? nMeds : null; }
   else {
     B_HEAL.img = pickImg; B_HEAL.label = pick.need.label;
-    B_HEAL.tone = !pick.it ? 'none' : pick.need.w >= 60 ? 'bad' : pick.need.w >= 40 ? 'warn' : 'mild';
+    B_HEAL.tone = !pick.it ? 'none' : pick.need.w >= 60 && pick.need.id !== 'light' ? 'bad' : pick.need.w >= 40 ? 'warn' : 'mild';
     B_HEAL.badge = pick.it ? pickUses : null;
   }
   B_HEAL.progress = share(p.heal);
