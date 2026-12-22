@@ -55,8 +55,9 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 霧中通信 E2E（3マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | 音（全効果音と曲の音量・途切れ） | `node tools/audiocheck.mjs --quiet` |
+| WebKit（Safari と同じ系統のエンジン。入っていなければ飛ばす） | `node tests/webkit.e2e.mjs` |
 
-- E2E には Playwright と Chromium が要る。リポジトリには追加しない（package.json を作らない）。
+- E2E には Playwright と Chromium が要る。リポジトリには追加しない（package.json を作らない）。WebKit の検査だけは Playwright を使わず、`apt-get install -y --no-install-recommends webkit2gtk-driver xvfb` で動く。
 
 ## ファイルの地図
 | 場所 | 中身 |

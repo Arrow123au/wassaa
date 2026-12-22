@@ -70,9 +70,10 @@ node tools/serve.mjs 8080
 | シミュレーション、敵AI | `node tests/sim.test.mjs`、`node tests/ai.test.mjs` |
 | E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs`、`node tests/hub.e2e.mjs` |
 | 霧中通信、画面と曲 | `node tests/signal.e2e.mjs --shots`、`node tests/presentation.e2e.mjs`、`node tools/audiocheck.mjs --quiet` |
+| WebKit（Safari と同じ系統のエンジン） | `node tests/webkit.e2e.mjs` |
 
-E2E は Playwright が必要です（ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます）。
-地形を編集する場合は `tools/mapgen_*.mjs` を変更し、実行して `js/data/map_*.js` を作り直してください。通常の起動に生成作業は不要です。
+E2E は Playwright が必要です（ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます）。WebKit の検査だけは Playwright を使わず、Ubuntu の `webkit2gtk-driver` と `xvfb` で動きます。入っていなければ何もせずに終わります。
+地形を編集する場合は `tools/mapgen.mjs`（港湾）、`tools/mapgen_refinery.mjs`、`tools/mapgen_shipyard.mjs` を変更し、実行して `js/data/map_*.js` を作り直してください。通常の起動に生成作業は不要です。
 
 ## 資料
 
