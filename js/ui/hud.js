@@ -1541,6 +1541,10 @@ function mapLabel(c, text, px, color, cw, ch, places) {
 }
 
 const AROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+/** Where in its area a name can stand: shares of the way from the middle to the edges, the nearest first, up and down before sideways. */
+const NAME_SPOTS = [];
+for (let i = -4; i <= 4; i++) for (let j = -8; j <= 8; j++) NAME_SPOTS.push([i / 4, j / 8]);
+NAME_SPOTS.sort((a, b) => Math.hypot(a[0] * 2, a[1]) - Math.hypot(b[0] * 2, b[1]));
 const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '#9fb3ab', unknown: '#9fb3ab', closed: '#6f827b' };
 
 function composeMap(raid) {
@@ -1612,21 +1616,18 @@ function composeMap(raid) {
     for (let r = sr + 5; r < sr + 5 + ef * 5; r += ef * 1.6) for (const [sx, sy] of AROUND) places.push([dx + sx * r, sx, dy + sy * r, sy]);
     mapLabel(c, sd.container.name + (st === 'empty' ? '（空）' : ''), clamp(Math.round(s * 3), 10, 13), burning ? '#ffb3a8' : C_MIST, cw, ch, places);
   }
-  // each area name in the middle of its area, or some lines above or below where a label has that place
+  // each area name in the middle of its area, or as near to it as the labels and marks leave room
   c.font = '500 ' + zf + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif'; c.textAlign = 'center';
   for (const zn of m.zones || []) {
     if (!zn.rect || !zn.name) continue;
     const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(zn.name).width / 2, hh = zf * 0.6;
-    const x = clamp((rx + rw / 2) * s, hw, cw - hw);
-    for (const line of [0, -1, 1, -2, 2, -3, 3]) {
-      const y = (ry + rh / 2) * s + line * zf * 1.2;
-      if (y - hh < ry * s || y + hh > (ry + rh) * s) continue;
-      if (mapBox.some((b) => b[4] === 1 && b[0] < x + hw && b[2] > x - hw && b[1] < y + hh && b[3] > y - hh)) continue;
-      c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(zn.name, x, y);
-      c.fillStyle = 'rgba(200,214,208,0.78)'; c.fillText(zn.name, x, y);
-      keepClear(x, y, hw, hh); mapNames++;
-      break;
-    }
+    const roomX = Math.max(0, rw * s / 2 - hw), roomY = Math.max(0, rh * s / 2 - hh);
+    const free = NAME_SPOTS.map(([i, j]) => [clamp((rx + rw / 2) * s + i * roomX, hw, cw - hw), (ry + rh / 2) * s + j * roomY]).find(([x, y]) =>
+      !mapBox.some((b) => b[4] === 1 && b[0] < x + hw && b[2] > x - hw && b[1] < y + hh && b[3] > y - hh));
+    if (!free) continue;
+    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(zn.name, ...free);
+    c.fillStyle = 'rgba(200,214,208,0.78)'; c.fillText(zn.name, ...free);
+    keepClear(...free, hw, hh); mapNames++;
   }
   // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
   c.strokeStyle = 'rgba(232,228,216,0.75)'; c.lineWidth = 2;

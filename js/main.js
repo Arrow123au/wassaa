@@ -135,7 +135,8 @@ async function waitCloudSettled(ms) {
   while (G.cloud.status === 'connecting' && performance.now() - t0 < ms) await new Promise((r) => setTimeout(r, 100));
 }
 
-const FIRST_QUIET = 35;   // s of peace at the start of the first raid: as long as the intro card and the four tips are up (hud.js)
+// s of peace at the start of a raid, as long as the HUD explains things: the intro card (hud.js INTRO_TIME), in the first raid the four tips too
+const QUIET = 5, FIRST_QUIET = 35;
 
 async function startRaid(opts = {}) {
   const p = G.profile;
@@ -168,7 +169,7 @@ async function startRaid(opts = {}) {
       fog: G.params.fog === 'heavy' || G.params.fog === 'light' ? G.params.fog : undefined,
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
-      quiet: prof.flags?.tutorial ? FIRST_QUIET : 0,
+      quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
     });
   } catch (e) {
     reportError(e, 'raid');

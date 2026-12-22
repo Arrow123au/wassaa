@@ -536,8 +536,9 @@ volumes, haptics, aim assist, left-handed controls, control size, graphics quali
 - Extraction XP ramps in over the first 120 s of a raid (×0.1 … ×1), so instant extracts do not farm XP.
 - First-raid protection: while `profile.flags.tutorial` is true (the first raid only), dying/MIA restores the pre-raid
   kit, the pouch included; finds in the pouch stay. `applyRaidResult` returns `{ …, protected: true }`; main shows a toast.
-- The first raid opens in peace (`new Raid({ quiet: 35 })`, `updateQuiet`): while the intro card and the tips are up no enemy
-  turns on the player (`hostile(enemy, player)` is false). It ends after 35 s, with the first shot or 6 tiles from the start.
+- A raid opens in peace (`new Raid({ quiet })`, `updateQuiet`): while the intro card is up, in the first raid also the tips, no
+  enemy turns on the player (`hostile(enemy, player)` is false). It ends after 5 s (first raid 35 s), with the first shot or
+  6 tiles from the start.
 - After a change to the title, hub or result screen taps are ignored for half a second (`body.scr-fresh`, `TAP_GUARD` in
   main.js): 拠点へ lies where 出撃する comes up.
 - `js/ui/coach.js` (core): one-time contextual hints via `HUD.toast(msg, 'info')` during a profile's first 3 raids;

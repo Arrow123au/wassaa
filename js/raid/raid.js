@@ -18,7 +18,7 @@ import { createSignal, updateSignal, signalInteraction, interactSignal } from '.
 import { scheduleSupply, updateSupply } from './supply.js';
 
 const T = TILE;
-const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a first raid
+const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
 export class Raid {
@@ -311,7 +311,7 @@ export class Raid {
     if (this.timeLeft <= 0 && this.state === 'play') this.updateTide(dt);
   }
 
-  /** A first raid opens in peace, so that the tips can be read: no enemy turns on the player until the time is up, a shot, or the first steps away. */
+  /** A raid opens in peace while the intro (and in the first one the tips) can be read: no enemy turns on the player until the time is up, a shot, or the first steps away. */
   updateQuiet(dt) {
     this.quiet = this.stats.shots > 0 || this.movedFromStart(QUIET_LEAVE) ? 0 : Math.max(0, this.quiet - dt);
   }
