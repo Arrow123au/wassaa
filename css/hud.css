@@ -58,22 +58,33 @@
 .hv-sup { background: radial-gradient(ellipse 72% 66% at 50% 50%, rgba(3, 5, 5, 0) 36%, rgba(3, 5, 5, .62) 82%, rgba(3, 5, 5, .86) 100%); }
 .hv-tide { background: radial-gradient(ellipse 70% 64% at 50% 50%, rgba(222, 230, 224, 0) 22%, rgba(222, 230, 224, .4) 66%, rgba(238, 242, 236, .84) 100%); }
 
-/* ------------------------------------------------------------------ status (top-left) */
+/* ------------------------------------------------------------------ status (top-left): figure, hit points, water and energy, chips */
+.hv-haz.fire { background: radial-gradient(ellipse 74% 68% at 50% 50%, rgba(255, 138, 46, 0) 46%, rgba(255, 120, 34, .32) 100%); }
+.hv-haz.gas { background: radial-gradient(ellipse 74% 68% at 50% 50%, rgba(190, 200, 84, .04) 40%, rgba(176, 190, 70, .44) 100%); }
+.hv-haz { transition: opacity .18s; }
 .hud-st {
   position: absolute;
   left: var(--st-l);
   top: var(--top);
   width: var(--st-w);
-  padding: 5px 9px 6px 7px;
+  height: 68px;
+  display: flex;
+  gap: 7px;
+  padding: 5px 8px 5px 7px;
   border: 1px solid var(--hud-line);
   border-radius: 8px;
   background: var(--hud-bg);
 }
-.hs-row { display: flex; align-items: center; gap: 8px; }
+.hud-st:active { background: rgba(38, 48, 45, .8); }
+.hud-st.low { border-color: rgba(255, 77, 58, .5); }
+.hs-fig { flex: none; width: 28px; height: 56px; }
+.hs-fig .bodyfig { width: 28px; height: 56px; }
+.hs-body { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.hs-row { display: flex; align-items: center; gap: 7px; }
 .hs-hp {
   flex: none;
-  min-width: 36px;
-  font: 800 25px/1 var(--f-num);
+  min-width: 35px;
+  font: 800 24px/22px var(--f-num);
   text-align: right;
   text-shadow: var(--hud-sh);
 }
@@ -83,53 +94,67 @@
 .hs-hpb .hs-fill { background: var(--bone); }
 .hs-hpb .hs-trail { background: rgba(255, 77, 58, .62); }
 .hud-st.low .hs-hpb .hs-fill { background: var(--red); }
-.hud-st.low .hs-hp { color: var(--red); }
+.hud-st.low .hs-hp { color: #ff6a57; }
 .hud-st.crit .hs-hp { animation: hud-blink .9s ease-in-out infinite; }
 .hs-stb { height: 5px; transition: opacity .3s; }
 .hs-stb .hs-fill { background: var(--mist); }
 .hs-stb.full { opacity: .45; }
 .hs-stb.tired .hs-fill { background: var(--warn); }
-.hs-chips { display: flex; gap: 5px; }   /* one row: the thumb buttons begin right below (CHIP_STEPS in hud.js) */
-.hs-chips:has(> :not([hidden])) { margin-top: 5px; }
+/* he cannot run: overloaded, or a leg */
+.hs-stb.norun { opacity: 1; }
+.hs-stb.norun .hs-fill { background: repeating-linear-gradient(115deg, #ff8d7d 0 4px, rgba(120, 40, 30, .8) 4px 8px); }
+/* water and energy: hardly there while they do not matter */
+.hs-need { display: flex; gap: 8px; }
+.hs-nd { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 3px; color: var(--mist); opacity: .6; }
+.hs-nd .hi { flex: none; width: 10px; height: 10px; }
+.hs-nd .hs-bar { flex: 1 1 auto; height: 3px; border-radius: 1.5px; }
+.hs-nd .hs-fill { background: currentColor; }
+.hs-nd.low, .hs-nd.out { opacity: 1; }
+.hs-nd.low { color: #ffce76; }
+.hs-nd.out { color: #ff6a57; }
+.hs-nd.out .hi { animation: hud-blink .9s ease-in-out infinite; }
+.hs-nd.low .hs-bar, .hs-nd.out .hs-bar { height: 5px; }
+.hs-chips { display: flex; gap: 4px; height: 18px; min-width: 0; }   /* one row: the thumb buttons begin right below (CHIP_STEPS in hud.js) */
 .hs-chip {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 20px;
-  padding: 0 6px 0 4px;
-  border-radius: 10px;
+  gap: 2px;
+  height: 18px;
+  padding: 0 6px 0 3px;
+  border-radius: 9px;
   background: rgba(232, 228, 216, .1);
   color: var(--bone);
   font: 700 12px/1 var(--f-jp);
   white-space: nowrap;
 }
+.hs-chip.cut { display: none; }
 .hs-chip .hi { width: 14px; height: 14px; flex: none; }
-.hs-chip b { font-weight: 700; }
-.hs-chip b.num { font-size: 14px; }
-.hs-bleed { background: rgba(255, 77, 58, .22); color: #ffc0b6; }
-.hs-bleed .hi { color: var(--red); animation: hud-drip 1s ease-in-out infinite; }
-.hs-heal { color: var(--good); }
-.hs-heal .hi { animation: hud-blink 1s ease-in-out infinite; }
-.hs-load { color: var(--warn); }
-.hs-load.hard { color: var(--red); background: rgba(255, 77, 58, .16); }
-.hs-pips { display: inline-flex; gap: 2px; margin-left: 1px; }
-.hs-pips > i { display: block; width: 5px; height: 10px; border-radius: 1px; background: rgba(232, 228, 216, .2); }
-.hs-pips > i.on { background: var(--mist); }
-.hs-chip.broken { color: var(--red); }
-/* what does not fit shrinks in steps: c1 narrow pips; c2 a small upright gauge; c2 c3 also no text for treatment and weight;
-   c2 c3 c4 no treatment (the 回復 button shows it) */
-.hs-chips.c1 { gap: 4px; }
-.hs-chips.c1 .hs-chip { padding: 0 5px 0 3px; }
-.hs-chips.c1 .hs-pips { gap: 1px; }
-.hs-chips.c1 .hs-pips > i { width: 3px; }
-.hs-chips.c2 { gap: 3px; }
-.hs-chips.c2 .hs-chip { gap: 2px; padding: 0 4px; }
-.hs-chips.c2 .hs-pips { flex-direction: column-reverse; gap: 1px; margin: 0; }
-.hs-chips.c2 .hs-pips > i { width: 5px; height: 2px; }
-.hs-chips.c3 { gap: 2px; }
-.hs-chips.c3 .hs-chip { padding: 0 3px; }
-.hs-chips.c3 :is(.hs-heal, .hs-load) b, .hs-chips.c4 .hs-heal { display: none; }
+.hs-chip b, #hud .hs-chip b.num { font: 700 13px/1 var(--f-num), var(--f-jp); }
+.hs-chip b:empty { display: none; }
+.hs-chip:has(b:empty) { padding: 0 3px; }
+#hud .hs-vital { padding: 0 6px; background: var(--red); color: #1a0705; }
+#hud .hs-vital b.num { font: 700 12px/1 var(--f-jp); }
+.hs-heavy { background: rgba(255, 77, 58, .34); color: #ffd2cb; }
+.hs-heavy .hi { color: var(--red); animation: hud-drip .8s ease-in-out infinite; }
+.hs-light { background: rgba(255, 77, 58, .16); color: #ffb3a7; }
+.hs-gone { background: rgba(255, 77, 58, .16); color: #ff8d7d; }
+.hs-frac, .hs-pain { background: rgba(224, 183, 101, .2); color: #ffdfa3; }
+.hs-pk, .hs-fxup { color: #a9dcb5; background: rgba(140, 196, 154, .15); }
+.hs-fxdn { color: #ffce76; }
+.hs-arm, .hs-hlm { color: #ff9f92; }
+.hs-load.calm { background: none; color: var(--mist); }
+.hs-load.soft { color: #ffce76; }
+.hs-load.hard { color: #ff9f92; background: rgba(255, 77, 58, .18); }
+/* what does not fit shrinks in steps: c1 tighter; c2 the calm weight goes, figures small; c3 pictures alone, but for the times */
+.hs-chips.c1 { gap: 3px; }
+.hs-chips.c1 .hs-chip { padding: 0 4px 0 2px; }
+.hs-chips.c2 { gap: 2px; }
+.hs-chips.c2 .hs-load.calm { display: none; }
+.hs-chips.c2 .hs-chip { gap: 1px; padding: 0 3px 0 1px; }
+.hs-chips.c2 .hs-chip .hi { width: 13px; height: 13px; }
+#hud .hs-chips.c2 .hs-chip b.num { font-size: 12px; }
+.hs-chips.c3 :is(.hs-load, .hs-arm, .hs-hlm) b { display: none; }
 
 /* ------------------------------------------------------------------ timer + extract guide (top-centre) */
 .hud-top {
@@ -225,6 +250,8 @@
   align-items: center;
   gap: 6px;
 }
+.hud-col { transition: opacity .12s; }
+#hud.alarm .hud-col { opacity: .12; }   /* a grenade close by: nothing stands in front of its mark */
 .hud-toasts, .hud-feed { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 100%; }
 .hud-toasts:empty, .hud-feed:empty { display: none; }
 .hud-col > .hud-toasts, .hud-col > .hud-feed { max-width: min(var(--ln-w), 100%); }
@@ -248,6 +275,23 @@
 .ln.warn { border-left-color: var(--warn); }
 .ln.bad { border-left-color: var(--red); }
 .ln.out { opacity: 0; }
+/* a 幻 find */
+#hud .ln.rare {
+  position: relative;
+  overflow: hidden;
+  gap: 9px;
+  padding: 5px 16px 5px 7px;
+  border: 1px solid rgba(255, 214, 140, .6);
+  border-radius: 9px;
+  background: linear-gradient(100deg, rgba(58, 42, 14, .93), rgba(20, 24, 22, .9) 70%);
+  animation: hud-rare .55s var(--ease);
+}
+.rr-pic { flex: none; width: 42px; height: 38px; background: center / contain no-repeat; filter: drop-shadow(0 0 6px rgba(255, 214, 140, .55)); }
+.rr-t { display: flex; flex-direction: column; min-width: 0; font: 700 14px/1.3 var(--f-jp); }
+.rr-t b { font: 400 12px/1.3 var(--f-head); color: #ffd68c; letter-spacing: .14em; }
+.rr-sheen { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255, 240, 205, .38) 50%, transparent 60%); transform: translateX(-100%); animation: hud-sheen 1.5s .35s ease-out 2; pointer-events: none; }
+@keyframes hud-rare { from { opacity: 0; transform: scale(.86); } 60% { transform: scale(1.03); } }
+@keyframes hud-sheen { to { transform: translateX(100%); } }
 .ln .hi { flex: none; width: 13px; height: 13px; }
 .ln-t { min-width: 0; text-wrap: balance; }   /* never more lines, but 「封鎖物資箱」 stays in one piece on small phones */
 .hud-feed .ln-t { word-break: keep-all; overflow-wrap: anywhere; }   /* a narrow column: 「倒した」 is not cut in two */
@@ -361,43 +405,53 @@
   text-align: center;
 }
 
-/* ------------------------------------------------------------------ weapon card (bottom-centre, tap = swap) */
+/* ------------------------------------------------------------------ weapon box (bottom-centre, tap = swap) */
 .hud-wp {
   position: absolute;
   left: 50%;
   bottom: calc(var(--sb) + 8px);
-  width: 190px;
+  width: var(--wp-w, 200px);
   height: 52px;
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
-  padding: 3px 12px 5px;
+  padding: 3px 11px 6px 9px;
   border: 1px solid rgba(159, 179, 171, .2);
   border-radius: 10px;
-  background: rgba(8, 13, 12, .62);
+  background: rgba(8, 13, 12, .66);
   transition: background-color .12s, border-color .12s;
 }
 .hud-wp:active { background: rgba(232, 228, 216, .16); border-color: rgba(232, 228, 216, .5); }
-.hw-l { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.hw-name { overflow: hidden; font: 700 13px/1.15 var(--f-jp); white-space: nowrap; text-overflow: ellipsis; }
-.hw-meta { display: flex; align-items: center; gap: 5px; font: 500 11px/1 var(--f-jp); color: var(--mist); white-space: nowrap; }
-.hw-mode { padding: 2px 5px 1px; border: 1px solid rgba(159, 179, 171, .45); border-radius: 3px; }
-.hw-mode:empty, .hw-ammo:empty { display: none; }
-.hw-ammo { font-family: var(--f-num); font-weight: 700; font-size: 12px; }
+.hw-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hw-pic { display: block; height: 26px; }
+.hw-gun { display: block; max-width: 104px; height: 26px; background: 0 50% / contain no-repeat; filter: brightness(1.55) drop-shadow(0 0 1px rgba(232, 228, 216, .5)); }
+.hw-hush { flex: none; width: 15px; height: 14px; color: var(--good); }
+.hw-hush .hi { width: 100%; height: 100%; }
+/* mode, kind of the loaded round, calibre: what does not fit into the one line wraps out of sight */
+.hw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; height: 14px; overflow: hidden; font: 500 11px/14px var(--f-jp); color: var(--mist); white-space: nowrap; }
+.hw-mode { padding: 0 4px; border-radius: 3px; background: rgba(159, 179, 171, .2); color: var(--bone-2); }
+.hw-mode:empty, .hw-ammo:empty, .hw-cal:empty { display: none; }
+.hw-ammo { color: var(--bone); font-weight: 700; }
+.hw-cal { font-family: var(--f-num), var(--f-jp); font-size: 12px; }
+.hw-cond { display: inline-flex; align-items: center; gap: 1px; color: #ffce76; }
+.hw-cond .hi { width: 12px; height: 12px; }
+.hw-cond b { font: 700 13px/14px var(--f-num); }
+.hw-cond.bad { color: #ff8472; }
 .hw-r { display: flex; align-items: baseline; gap: 4px; }
 .hw-mag { font: 800 29px/1 var(--f-num); text-shadow: var(--hud-sh); }
 .hw-res { font: 700 17px/1 var(--f-num); color: var(--bone-2); }
-.hud-wp.low .hw-mag { color: var(--red); }
+.hud-wp.dry .hw-res { color: #ff8472; }
+.hud-wp.low .hw-mag { color: #ff6a57; }
 .hud-wp.empty .hw-mag { animation: hud-blink .8s ease-in-out infinite; }
-.hud-wp.none .hw-name { color: var(--mist); }
+.hud-wp.none .hw-gun { display: none; }
 .hw-slots { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); display: flex; gap: 4px; }
 .hw-slots i { display: block; width: 16px; height: 3px; border-radius: 2px; background: rgba(232, 228, 216, .14); }
 .hw-slots i.has { background: rgba(232, 228, 216, .42); }
 .hw-slots i.on { background: var(--bone); }
 .hud-wp.one .hw-slots i:not(.on) { visibility: hidden; }
-.hw-act {
+.hw-act, .hw-name {
   position: absolute;
   left: 50%;
   bottom: calc(100% + 7px);
@@ -406,9 +460,65 @@
   white-space: nowrap;
   text-shadow: var(--hud-sh);
 }
-.hw-prog { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(232, 228, 216, .14); opacity: 0; }
+.hw-name { font-size: 13px; opacity: 0; transition: opacity .3s; }   /* the name comes up with a new gun and goes again */
+.hud-wp.named:not(.busy, .jam) .hw-name { opacity: 1; }
+/* a stoppage */
+.hw-jam { display: none; }
+.hud-wp.jam { border-color: #ff6a57; background: rgba(74, 14, 9, .86); animation: hud-jam .7s ease-in-out infinite; }
+.hud-wp.jam .hw-meta { visibility: hidden; }
+.hud-wp.jam .hw-r { opacity: .4; }
+.hud-wp.jam .hw-jam {
+  position: absolute;
+  left: 9px;
+  bottom: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 700 12px/16px var(--f-jp);
+  color: #ffdcd5;
+  white-space: nowrap;
+}
+.hw-jam b { font-size: 14px; color: #fff; }
+@keyframes hud-jam { 50% { box-shadow: 0 0 0 3px rgba(255, 77, 58, .5); } }
+.hw-prog { position: absolute; left: 10px; right: 10px; bottom: 2px; height: 3px; overflow: hidden; border-radius: 2px; background: rgba(232, 228, 216, .14); opacity: 0; }
 .hud-wp.busy .hw-prog { opacity: 1; }
 .hw-prog > i { position: absolute; inset: 0; background: var(--bone); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+
+/* ------------------------------------------------------------------ work on a lock (raid.unlocking) */
+.hud-lock {
+  position: absolute;
+  left: 50%;
+  top: var(--ex-y);
+  width: 60px;
+  height: 60px;
+  margin: -30px 0 0 -30px;
+  display: grid;
+  place-items: center;
+  animation: hud-fade .15s ease;
+}
+.hud-lock .hx-fg { stroke: var(--bone); stroke-width: 8; }
+.hud-lock.key .hx-fg { stroke: var(--good); }
+.hud-lock.force .hx-fg { stroke: #ffb04a; }
+.hk-n { position: relative; font: 800 28px/1 var(--f-num); text-shadow: var(--hud-sh); }
+.hk-l {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(8, 13, 12, .6);
+  font: 500 12px/1.35 var(--f-jp);
+  white-space: nowrap;
+}
+.hk-l b { font-size: 13px; }
+.hk-l span { color: var(--mist); }
+.hk-l span:empty { display: none; }
+.hud-lock.force .hk-l span { color: #ffce76; }
+#hud.lk-on :is(.hw-act, .hw-name) { visibility: hidden; }
+.hud-prompt.loud { color: #ffdfa3; box-shadow: inset 0 0 0 1px rgba(255, 206, 118, .5); }
 
 /* ------------------------------------------------------------------ extraction countdown + centre message */
 .hud-ex {
@@ -636,7 +746,7 @@
 @keyframes hud-drip { 50% { transform: translateY(1.5px); } }
 @keyframes hud-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-bleed .hi, .hs-heal .hi, .hud-wp.empty .hw-mag, .ht-clock.tide .ht-tide, .hud-flare.new::after { animation: none; }
+  .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-heavy .hi, .hs-nd.out .hi, .hud-wp.empty .hw-mag, .hud-wp.jam, .rr-sheen, #hud .ln.rare, .ht-clock.tide .ht-tide, .hud-flare.new::after { animation: none; }
 }
 
 /* the figure with its seven parts (js/ui/bodyview.js): raid HUD, inventory, clinic */
