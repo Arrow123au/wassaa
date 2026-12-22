@@ -228,7 +228,7 @@ export function present(raid, dt, paused) {
     // it dies down over its last seconds; nothing to paint while it is far off the screen
     if (sd?.active && d2(sd.x, sd.y) < 1200 * 1200) {
       const x = sd.x + SUPPLY.flare[0], y = sd.y + SUPPLY.flare[1];
-      FX.flare(x, y, dt, (SUPPLY.burn - sd.t) / 8, d2(x, y) < raid.cond.visRange ** 2 && raid.los(raid.player.x, raid.player.y, x, y));
+      FX.flare(x, y, dt, (SUPPLY.burn - sd.t) / 8, d2(x, y) < (raid.view.R || raid.cond.visRange) ** 2 && raid.los(raid.player.x, raid.player.y, x, y));
     }
   });
 }
