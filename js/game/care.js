@@ -62,7 +62,7 @@ export function useAtHome(p, it, grid) {
 }
 
 // ------------------------------------------------------------------ clinic (ナギ)
-const CLINIC = { hp: 26, frac: 1400, gone: 2200, meal: 9, poor: 6000 };
+const CLINIC = { hp: 14, frac: 1000, gone: 1500, meal: 6, poor: 6000 };
 
 /** Price list of a full treatment: { rows: [{ label, cr }], cr, free (she treats people without money, up to a point) } or null (nothing to do). */
 export function clinicOffer(p, now = Date.now()) {
@@ -159,7 +159,7 @@ export function mendWith(tool, it, grid) {
 // ------------------------------------------------------------------ insurance (ミナト)
 const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 /** Chance that insured gear comes back, by rarity: what is worth much finds another owner. */
-export const RETURN_CHANCE = [0.85, 0.75, 0.6, 0.45, 0.3, 0];
+export const RETURN_CHANCE = [0.85, 0.8, 0.75, 0.6, 0.4, 0];
 const comesBack = (p, it) => { const c = RETURN_CHANCE[(def(it).rarity || 1) - 1]; return c ? Math.min(0.95, c + setPerk(p, 'ins') / 100) : 0; };
 const bare = (it) => itemValue({ ...it, g: undefined, ld: undefined });
 /** Gear that can be insured: [{ slot, it, cr, chance }] */

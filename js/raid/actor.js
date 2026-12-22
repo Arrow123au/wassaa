@@ -491,7 +491,7 @@ export class Actor {
   /** A hit on the player: a part of the body takes it, with all that follows (body.js). */
   takeBodyHit(raid, h) {
     const rng = raid.rng, b = this.body;
-    const part = h.part || rollPart(rng, this.lastPart, h.shot);
+    const part = h.part || rollPart(rng, this.lastPart, h.shot, h.from?.mark);
     this.lastPart = { part, shot: h.shot };
     const cover = this.coverOf(rng, part), armored = !!cover;
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;

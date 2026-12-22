@@ -106,11 +106,15 @@ export function hurtAll(b, n) {
   if (all > 0) for (const k of PARTS) b.hp[k] = Math.max(0, b.hp[k] - n * b.hp[k] / all);
 }
 
-/** Which part does a shot hit? Pellets of one shot mostly stay together (last: { part, shot }). */
-export function rollPart(rng, last, shot) {
+/**
+ * Which part does a shot hit? Pellets of one shot mostly stay together (last: { part, shot }). mark: how well the shooter aims, 1: head
+ * twice and chest a third more often than their size, below 0: rather arms and legs (a.mark, set by ai.js).
+ */
+export function rollPart(rng, last, shot, mark = 0) {
   if (last && shot != null && last.shot === shot && rng() < 0.55) return last.part;
+  const head = BODY.head.hit * (1 + mark), chest = BODY.chest.hit * (1 + 0.35 * mark), rest = (1 - head - chest) / (1 - BODY.head.hit - BODY.chest.hit);
   let r = rng();
-  for (const k of PARTS) { r -= BODY[k].hit; if (r < 0) return k; }
+  for (const k of PARTS) { r -= k === 'head' ? head : k === 'chest' ? chest : BODY[k].hit * rest; if (r < 0) return k; }
   return 'chest';
 }
 

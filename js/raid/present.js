@@ -186,6 +186,11 @@ export function initPresent() {
     if (!a || level !== 'combat') return;
     if (d2(a.x, a.y) < 760 * 760) play('voice_alert', { x: a.x, y: a.y, occluded: occluded(a.x, a.y) });
   });
+  on('radio', ({ a, phase }) => {      // an enemy calls for help: time to stop him or to leave
+    if (phase !== 'start' || d2(a.x, a.y) > 900 * 900) return;
+    const at = { x: a.x, y: a.y, occluded: occluded(a.x, a.y) };
+    play('radio', at); play('voice_alert', { ...at, vol: 0.7 });
+  });
   on('ui_buy', () => play('ui_buy'));
 }
 
