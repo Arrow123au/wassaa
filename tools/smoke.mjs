@@ -160,6 +160,8 @@ try {
       if (seen.some((n) => n > 60)) throw Error('the list of swaps is not windowed: ' + seen);
       const cr = await page.evaluate(() => (window.__fog.G.profile.credits += 5000));
       await press('[data-act="buy"][data-k]:not([aria-disabled])');
+      await page.waitForTimeout(400);
+      if (await page.$('#modal.on .btn.primary')) await press('#modal .btn.primary');   // a dear one shows its card first
       if (!(await waitFor((cr) => window.__fog.G.profile.credits < cr, cr))) throw Error('nothing was bought');
       await shot('4b-trade');
       await press('[data-act="mode"][data-v="sell"]');
