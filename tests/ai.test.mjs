@@ -436,7 +436,7 @@ noStuck(MAPS.port, 20);
 }
 /** On a real map with the player parked out of reach the rivals of the start have left after some minutes (then a wave brings a new one). */
 function rivalsLeave(MAP, minutes) {
-  let surv = 0, gone = 0;
+  let surv = 0, gone = 0, traces = 0;
   for (let seed = 1; seed <= 2; seed++) {
     clearAll();
     const raid = mkRaid(MAP, 3300 + seed);
@@ -445,9 +445,10 @@ function rivalsLeave(MAP, minutes) {
     const rivals = raid.actors.filter((a) => a.faction === 'rival');
     for (const a of rivals) a.god = true;                       // keep them alive through faction fights
     for (let i = 0; i < minutes * 60 / DT; i++) raid.update(DT, null);
-    for (const a of rivals) { surv++; if (a.left) gone++; }
+    for (const a of rivals) { surv++; if (a.left) gone++; if (a.left && raid.actors.includes(a)) traces++; }
   }
   check('7 ' + MAP.id + ': rivals extract within ' + minutes + ' minutes', gone === surv, gone + '/' + surv + ' left');
+  check('7 ' + MAP.id + ': no body stays where a rival went home', traces === 0, traces + ' still there');
 }
 
 // ───────────────────── 7b. the opening of a first raid: nobody turns on the player while the tips are up ─────────────────────

@@ -288,9 +288,11 @@ export class Raid {
 
     if (this.state === 'play') updatePlayer(this, p, dt, input);
     if (this.quiet > 0) this.updateQuiet(dt);
+    let gone = false;
     for (const a of this.actors) {
-      if (a.kind === 'ai' && !a.dead) { try { aiUpdate(this, a, dt); } catch (e) { console.error(e); a.brainError = (a.brainError || 0) + 1; } }
+      if (a.kind === 'ai' && !a.dead) { try { aiUpdate(this, a, dt); } catch (e) { console.error(e); a.brainError = (a.brainError || 0) + 1; } gone ||= !!a.left; }
     }
+    if (gone) this.actors = this.actors.filter((a) => !a.left);   // a rival went home through an exit: no body stays there
     for (const a of this.actors) a.tick(this, dt);
     this.separate();
     updateBullets(this, dt);
