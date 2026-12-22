@@ -5,7 +5,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 
 ## このプロジェクト
 - **FOGLINE（フォグライン）**：スマホ向けの見下ろし型 PvE エクストラクション・シューター。HTML5 Canvas 2D と DOM の UI、プレーンな ES Modules。ビルドなし、依存ライブラリなし、package.json なし。画面の文言は日本語。
-- 現状・既知の課題・次のタスクは `docs/HANDOFF.md`、仕様と API は `docs/SPEC.md`。**作業を始める前に両方を読む。**
+- 現状・既知の課題・次のタスクは `docs/HANDOFF.md`、仕様と API は `docs/SPEC.md`。**作業を始める前に両方を読む。** 体・銃の部品・投てき物・鍵・商人・治療・保険・図鑑に触れるときは `docs/SYSTEMS.md`、アイテムを足すときは `docs/CATALOG.md`、音を足すときは `docs/SOUNDS.md` も読む。
 - 起動：`node tools/serve.mjs 8080` → http://localhost:8080/（`?dev` でデバッグ API、`?scene=raid` ですぐレイド）
 
 ## 作業の流れ
@@ -45,6 +45,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 |---|---|
 | 単体テスト（フォント検査を含む） | `node --test tests/*.test.mjs` |
 | マップ検査（3マップ） | `node tools/mapcheck.mjs` |
+| アイテム検査 | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check` |
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
 | E2E（Chromium で iPhone 横・縦・デスクトップ。画面写真は `.shots/`） | `node tools/smoke.mjs --shots` |
@@ -63,17 +64,19 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 場所 | 中身 |
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
-| `js/core/` | セーブ（save.js）、入力、効果音（audio.js、samples.js。録音の足し方は docs/SOUNDS.md）、曲（music.js、score.js）、イベント、共通処理 |
-| `js/raid/` | レイド本体（raid.js）、敵AI、戦闘、プレイヤー、演出、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
+| `js/core/` | セーブ（save.js）、入力、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
+| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投てき物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
 | `js/world/` | マップ、経路探索、視界 |
-| `js/render/` | 描画（製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js） |
-| `js/ui/` | 拠点の画面（hubparts.js、screens.js）、無線記録（signals.js）、HUD、持ち物、隠れ家、ダイアログ、コーチ |
-| `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、隠れ家の処理 |
-| `js/data/` | アイテム、依頼、取引、隠れ家、物資、無線記録（signals.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
+| `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
+| `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui、shopui、jobsui、hideoutui、recordsui、settingsui）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
+| `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js）、隠れ家の処理 |
+| `js/data/` | アイテム（items.js と cat/*.js）、出る場所（loot.js、pools.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、マップ（maps.js に登録） |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、アイテム検査（catlint.mjs）、交換表づくり（mkbarter.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
+- アイテムの値段・種類・希少さを変えたら、`node tools/catlint.mjs` で検査し、`node tools/mkbarter.mjs` で `js/data/barter.js` を作り直す（`js/data/barter.js` は手で直さない）。
 
 ## 版を上げるとき
-- 表示中の版は3か所にある：`js/main.js` と `js/ui/screens.js` の `VERSION`、`js/ui/hubparts.js` のクレジット行。まとめて変える。
+- 表示中の版は3か所にある：`js/main.js` と `js/ui/screens.js` の `VERSION`、`js/ui/settingsui.js` のクレジット行。まとめて変える。
+- 大きな版では、更新のお知らせ `js/ui/news.js` の `NEWS` を書き直す（`id` を新しい版にすると、各プレイヤーに一度だけ出る）。
 - `docs/HANDOFF.md` に、その版で入れたものを書く。
