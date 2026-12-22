@@ -597,10 +597,10 @@ const Trade = {
     const i = Number(btn.dataset.i);
     switch (act) {
       case 'mode':
-        if (trade.mode !== btn.dataset.v) { trade.mode = btn.dataset.v === 'sell' ? 'sell' : 'buy'; App.sfx('ui_click'); ctx.rerender(); }
+        if (trade.mode !== btn.dataset.v) { trade.mode = btn.dataset.v === 'sell' ? 'sell' : 'buy'; App.sfx('ui.tab'); ctx.rerender(); }
         return;
-      case 'cat': trade.cat = btn.dataset.v; App.sfx('ui_click'); ctx.rerender(); return;
-      case 'scat': trade.scat = btn.dataset.v; App.sfx('ui_click'); ctx.rerender(); return;
+      case 'cat': trade.cat = btn.dataset.v; App.sfx('ui.tab'); ctx.rerender(); return;
+      case 'scat': trade.scat = btn.dataset.v; App.sfx('ui.tab'); ctx.rerender(); return;
       case 'qm': trade.qty[i] = Math.max(1, (trade.qty[i] || 1) - 1); App.sfx('ui_click'); ctx.rerender(); return;
       case 'qp': trade.qty[i] = Math.min(20, (trade.qty[i] || 1) + 1); App.sfx('ui_click'); ctx.rerender(); return;
       case 'buy': {

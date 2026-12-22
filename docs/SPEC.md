@@ -340,7 +340,11 @@ Sound names: shot (wclass), dry, reload, reload_done, swap, step (surface: grass
 mode: sneak|walk|sprint), hit_flesh, hit_armor, hit_helmet, hit_wall, ricochet, whiz, hurt, death, heal,
 bandage, search, open, pickup, drop, zip, extract_tick, extract_done, extract_open, siren, switch,
 door_unlock, voice_alert, signal, signal_lock, supply (the supply case lands and its flare catches, §14), ui_click, ui_buy,
-ui_sell, ui_error, ui_task, levelup, kia, mia, survive. Every sound effect is synthesised; only two pieces of music are files.
+ui_sell, ui_error, ui_task, levelup, kia, mia, survive; the cue names of `js/data/sfx.js` (`hit.glass`, `amb.gull` …) work too.
+The effects are recordings (CC0) in `assets/sfx/`, see docs/SOUNDS.md. While a bank is missing, the synthesis plays instead.
+More opts: shot `set` (from `soundSetOf(def)`), `sup`, `indoor`; reload `set`, `time` (s); open, search, pickup, drop, heal `kind`;
+heal `time` (s, long treatments go on that long); any sound `delay` (s, up to 10). `stop(group)` ends the player's own `heal`, `search` or `reload` sounds.
+`setIndoor(bool)` picks the reflections, `setTide(0..1)` the white tide, `loop(key, name|null, opts)` holds a sound.
 Never throws; silently no-ops without Web Audio. `Audio.info()` → `{ state, ambient, volumes, music, tune, … }`: `music` is
 true while a tune is sounding (also when its volume is 0), `tune` is its id. `node tools/audiocheck.mjs` renders every sound
 and tune offline and checks peaks, levels and gaps.

@@ -468,7 +468,7 @@ export class Raid {
       case 'door': {
         const dr = it.obj;
         const key = findItem(this.playerGrids(), (x) => def(x).type === 'key');
-        if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p }); return false; }
+        if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p, door: it.obj }); return false; }
         this.map.setDoorOpen(dr.tx, dr.ty);
         this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
         emit('door', { tx: dr.tx, ty: dr.ty });
@@ -564,7 +564,7 @@ export class Raid {
         this.revealedCount(c);
         if (c.revealed >= c.grid.items.length) c.searched = true;
         this.emitNoise(c.x, c.y, NOISE.search, 'loot', p);
-        emit('search', { c, done: c.searched });
+        emit('search', { c, done: c.searched, it: next.it });
       }
     }
   }

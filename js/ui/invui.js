@@ -13,6 +13,7 @@ import { def, newItem, itemSize, itemValue, itemWeight, itemBadge } from '../gam
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, isHotItem, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { raidPerks } from '../game/hideout.js';
+import { itemSoundOf } from '../core/samples.js';
 import { TYPE_NAMES, CALIBER_NAMES, RARITY_NAMES } from '../data/items.js';
 import { nm, tx } from './dialog.js';
 
@@ -620,6 +621,14 @@ class Session {
     return !!findSpace(bag.g, it);
   }
 
+  /** What a moved item sounds like: cloth, steel, paper …, put on, picked up or laid down. */
+  moveSound(it) {
+    const loc = this.locate(it), kind = itemSoundOf(def(it));
+    if (loc && loc.kind === 'slot') App.sfx('ui.equip');
+    else if (loc && this.ownerOf(loc) !== 'self') App.sfx('drop', { kind, vol: 0.6 });
+    else App.sfx('pickup', { kind });
+  }
+
   /** Double-tap: move to the most likely destination. Returns true when something moved. */
   quickMove(it) {
     const loc = this.locate(it);
@@ -653,7 +662,7 @@ class Session {
       }
     }
     if (res) {
-      if (this.mode === 'raid' && owner === 'loot') App.sfx('pickup'); else App.sfx('ui_click');
+      this.moveSound(it);
       if (res === 'part') this.msg('一部だけ移した', 'warn');
       this.changed();
       return true;
@@ -688,7 +697,7 @@ class Session {
       const r = this.takeToPlayer(it, loc);
       if (r === 'all') moved++; else left++;
     }
-    if (moved) App.sfx('pickup'); else App.sfx('ui_error');
+    if (moved) { this.moveSound(list[0]); if (moved > 1) App.sfx('pickup', { kind: 'cloth', delay: 0.12 }); } else App.sfx('ui_error');
     if (left) this.msg(moved ? moved + '点回収。入りきらない品がある' : '入りきらない', 'warn');
     else this.msg(moved + '点回収した', 'good');
     this.changed();
@@ -717,13 +726,13 @@ class Session {
     if (!g) return;
     const c = this.containerOf(g);
     if (c && this.visibleCount(g) < g.items.length) { this.msg('調べ終わってから整理できる', 'info'); return; }
-    if (this.sortSafe(g)) { App.sfx('ui_click'); this.changed(); } else this.msg('整理できなかった', 'warn');
+    if (this.sortSafe(g)) { App.sfx('pickup', { kind: 'cloth' }); this.changed(); } else this.msg('整理できなかった', 'warn');
   }
 
   sortStash() {
     const g = this.stash;
     if (!g) return;
-    if (this.sortSafe(g)) { App.sfx('ui_click'); this.msg('倉庫を整理した', 'good'); this.changed(); } else this.msg('整理できなかった', 'warn');
+    if (this.sortSafe(g)) { App.sfx('pickup', { kind: 'cloth' }); this.msg('倉庫を整理した', 'good'); this.changed(); } else this.msg('整理できなかった', 'warn');
   }
 
   /** 「戦利品を倉庫へ」: one tap for everything a raid brought home. */
@@ -764,7 +773,7 @@ class Session {
       if (p.reload && p.activeWeapon && p.activeWeapon() === it) p.reload = null;
     }
     if (took > 0) {
-      App.sfx('ui_click');
+      App.sfx('pickup', { kind: 'ammo' });
       this.msg(left > 0 ? took + '発抜いた。残りは入りきらない' : took + '発抜いた', left > 0 ? 'warn' : 'good');
       this.changed();
     } else { App.sfx('ui_error'); this.msg('弾をしまう場所がない', 'warn'); }
@@ -783,7 +792,7 @@ class Session {
     for (const g of grids) {
       if (!gridOk(g)) continue;
       const sp = findSpace(g, part);
-      if (sp) { this.attachGrid(g, part, sp.x, sp.y, sp.r); this.touched.add(loc.kind === 'grid' ? loc.grid : g); App.sfx('ui_click'); this.changed(); return true; }
+      if (sp) { this.attachGrid(g, part, sp.x, sp.y, sp.r); this.touched.add(loc.kind === 'grid' ? loc.grid : g); App.sfx('pickup', { kind: itemSoundOf(def(it)), vol: 0.7 }); this.changed(); return true; }
     }
     it.n = have;
     App.sfx('ui_error');
@@ -857,13 +866,13 @@ class Session {
     if (loc.kind === 'slot') {
       let res = this.mode === 'hub' ? this.storeIn(it, loc, [this.stash]) : this.storeIn(it, loc, this.carriedGrids(false));
       if (!res && this.mode === 'raid' && this.lootGrid) res = this.storeIn(it, loc, [this.lootGrid]);
-      if (res) { App.sfx('ui_click'); this.closeCard(); this.changed(); return; }
+      if (res) { this.moveSound(it); this.closeCard(); this.changed(); return; }
       App.sfx('ui_error');
       this.msg(it.g && it.g.items.length && this.mode === 'raid' ? '中身の入ったバッグはしまえない' : 'しまう場所がない', 'warn');
       return;
     }
     const slot = this.equipSlotFor(it);
-    if (slot && this.equipTo(it, loc, slot)) { App.sfx('ui_click'); this.closeCard(); this.changed(); return; }
+    if (slot && this.equipTo(it, loc, slot)) { App.sfx('ui.equip'); this.closeCard(); this.changed(); return; }
     App.sfx('ui_error');
     this.msg('入れ替える場所がない', 'warn');
   }
@@ -1779,8 +1788,7 @@ class Session {
       case 'ground': ok = this.dropToGround(it); return ok;
     }
     if (ok) {
-      const into = t.kind === 'slot' ? 'self' : t.grid === this.lootGrid ? 'loot' : 'self';
-      App.sfx(this.mode === 'raid' && this.ownerOf(d.loc) === 'loot' && into === 'self' ? 'pickup' : 'ui_click');
+      this.moveSound(it);
       this.changed();
     }
     return ok;

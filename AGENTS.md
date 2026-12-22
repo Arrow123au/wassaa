@@ -63,14 +63,14 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 場所 | 中身 |
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
-| `js/core/` | セーブ（save.js）、入力、効果音（audio.js）、曲（music.js、score.js）、イベント、共通処理 |
+| `js/core/` | セーブ（save.js）、入力、効果音（audio.js、samples.js。録音の足し方は docs/SOUNDS.md）、曲（music.js、score.js）、イベント、共通処理 |
 | `js/raid/` | レイド本体（raid.js）、敵AI、戦闘、プレイヤー、演出、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画（製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js） |
 | `js/ui/` | 拠点の画面（hubparts.js、screens.js）、無線記録（signals.js）、HUD、持ち物、隠れ家、ダイアログ、コーチ |
 | `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、隠れ家の処理 |
 | `js/data/` | アイテム、依頼、取引、隠れ家、物資、無線記録（signals.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、スモーク、フォント検査、音の検査 |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 

@@ -146,7 +146,7 @@ function buildHub(root) {
   root.querySelector('.hub-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.hub-tab');
     if (!b) return;
-    if (b.dataset.tab !== curTab) App.sfx('ui_click');
+    if (b.dataset.tab !== curTab) App.sfx('ui.tab');
     setTab(b.dataset.tab);
   });
   hub.main.addEventListener('click', (e) => {
@@ -161,7 +161,7 @@ function buildHub(root) {
 const ctx = {
   rerender: () => renderPane(curTab),
   header: () => updateHeader(),
-  goTab: (id) => { App.sfx('ui_click'); setTab(id); },
+  goTab: (id) => { App.sfx('ui.tab'); setTab(id); },
 };
 
 function paneEl(id) { return hub && hub.panes.find((p) => p.dataset.pane === id); }
@@ -534,7 +534,7 @@ function onKey(e) {
   else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); goHome(); }
   else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
     const id = TAB_IDS[Number(e.key) - 1];
-    if (id && id !== curTab) { App.sfx('ui_click'); setTab(id); }
+    if (id && id !== curTab) { App.sfx('ui.tab'); setTab(id); }
   }
 }
 

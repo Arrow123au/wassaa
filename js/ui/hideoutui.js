@@ -127,7 +127,7 @@ async function upgradeFlow(p, id, ctx) {
     '\n' + costs + ' を使います。\n効果：' + chk.next.effect, chk.lv ? '強化する' : '建てる', 'やめる');
   if (!ok || G.profile !== p) return;           // cancelled, or the save was replaced while the dialog was open
   const r = safe(() => upgrade(p, id), { ok: false, msg: '' });
-  if (r.ok) { App.sfx('ui_task'); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
+  if (r.ok) { App.sfx('ui.craft'); App.sfx('ui_task', { delay: 0.6 }); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
   else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
   ctx.header(); ctx.rerender();
 }
@@ -149,7 +149,7 @@ export const HideoutPane = {
       case 'up': upgradeFlow(p, btn.dataset.id, ctx); return;
       case 'craft': {
         const r = safe(() => craft(p, btn.dataset.id), { ok: false, msg: '' });
-        if (r.ok) { App.sfx('ui_buy'); App.save(); App.toast(r.msg, 'good'); }
+        if (r.ok) { App.sfx('ui.craft'); App.save(); App.toast(r.msg, 'good'); }
         else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
         ctx.header(); ctx.rerender();
         return;
