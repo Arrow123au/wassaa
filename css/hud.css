@@ -533,9 +533,9 @@
   font: 500 12px/1.35 var(--f-jp);
 }
 .hk-l b { font-size: 13px; }
-.hk-l span { color: var(--mist); }
-.hk-l span:empty { display: none; }
-.hud-lock.force .hk-l span { color: #ffce76; }
+.hk-l > span { color: var(--mist); }
+.hk-l > span:empty { display: none; }
+.hud-lock.force .hk-l > span { color: #ffce76; }
 #hud.lk-on :is(.hw-act, .hw-name) { visibility: hidden; }
 .hud-prompt.loud { color: #ffdfa3; box-shadow: inset 0 0 0 1px rgba(255, 206, 118, .5); }
 

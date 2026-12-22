@@ -144,7 +144,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     for (const [touch, first] of [[true, false], [true, true], [false, false]]) {
       const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: touch ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god', { first });
-      const sizes = (touch ? SIZES.concat([[1280, 800]]) : [[1280, 800]]).filter(([w, h]) => !only || only === w + 'x' + h);
+      const all = touch ? SIZES.concat([[1280, 800]]) : [[1280, 800]], sizes = !only ? all : SIZES.concat([[1280, 800]]).some(([w, h]) => only === w + 'x' + h) ? all.filter(([w, h]) => only === w + 'x' + h) : touch ? [only.split('x').map(Number)] : [];   // a size that is not in the list runs all the same
       const r = await sweep(page, { touch, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock'] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (touch ? '' : '-desk') + '.png' })) });
       n += r.n; bad = bad.concat(r.bad); await page.close();
     }

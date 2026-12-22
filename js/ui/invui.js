@@ -1227,7 +1227,7 @@ class Session {
         cell = Math.floor((W - 110) / (3.1 + carriedCols + 10));
       } else if (W >= 480 && W >= H * 1.05) {   // landscape phones (the SE's hub pane is ~590 px wide)
         layout = 'land';
-        cell = Math.floor((W - 62) / (carriedCols + 10));
+        cell = Math.floor((W - (H <= LOW ? 62 : 84)) / (carriedCols + 10));   // the paddings of .low are smaller
       } else {
         layout = 'port';
         cell = Math.floor((W - 30) / 10);

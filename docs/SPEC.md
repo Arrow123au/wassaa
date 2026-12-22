@@ -976,7 +976,7 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
 - Room on the smallest phones: `InvUI.applyLayout()` takes the notch off before it chooses the cell size, keeps the buttons of an
   item card in sight (`position: sticky`) and shortens slot labels below 43 px cells in a raid held sideways (`SLOT_TINY`).
 
-Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (eight screen sizes down to 320×568, notch insets, reduced motion).
+Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×568 to an unfolded phone and a desktop, notch insets, reduced motion).
 
 ### 14.6 Hub, result and news in BETA 0.8
 

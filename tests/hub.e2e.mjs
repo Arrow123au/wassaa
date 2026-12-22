@@ -1,5 +1,5 @@
 // The hub and result screens at every window size we promise to fit: four phones on their side, one of them with the
-// insets of a notch, three upright and a desktop. What must be visible without scrolling, where a tap leads, and the rules
+// insets of a notch, three upright, one unfolded and a desktop. What must be visible without scrolling, where a tap leads, and the rules
 // all screens share (text >= 11.5 px, touch targets >= 44 px, nothing cut off, overlapping or sticking out of its row).
 // node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--shots]   (PASS/FAIL per check; exit 1 on failure)
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ const port = Number(opt('port') || 8998);
 const shots = process.argv.includes('--shots');
 const dir = path.join(root, '.shots', 'hub');
 if (shots) mkdirSync(dir, { recursive: true });
-const ALL = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [1280, 800]];
+const ALL = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [841, 701], [1280, 800]];
 const only = opt('size') && ALL.filter(([w, h]) => opt('size') === w + 'x' + h);
 const SIZES = !only ? ALL : only.length ? only : [opt('size').split('x').map(Number)];   // a size that is not in the list runs all the same
 
@@ -350,7 +350,7 @@ async function run(width, height, notch) {
   await rules('取引 売る');
   await press('[data-act="hot"][data-id="' + hot[1] + '"]');
   check(D + '取引: a packed one leads to 倉庫', await look(() => document.querySelector('.hub-tab[data-tab="stash"]').getAttribute('aria-selected') === 'true' && /倉庫の画面から売れる/.test(document.querySelector('.toast')?.textContent)));
-  if (phone && land) {
+  if (phone && land && height <= 480) {
     await settle();
     const fit = await look(() => { const r = document.querySelector('.inv-hub').getBoundingClientRect(); return [r.top - document.querySelector('.hub-head').getBoundingClientRect().bottom, innerHeight - r.bottom, document.querySelector('.hub-pane:not([hidden])').dataset.pane]; });
     check(D + '倉庫: fills the space below the header', fit[2] === 'stash' && Math.abs(fit[0]) < 1.5 && Math.abs(fit[1] - (notch ? 21 : 0)) < 1.5, fit);
