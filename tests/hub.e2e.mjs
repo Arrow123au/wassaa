@@ -612,7 +612,7 @@ async function run(width, height, notch) {
   check(D + '図鑑: counts everything, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
-  check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.2, .5, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height / 2)?.closest('.dx-c')); }));
+  check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .5, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
   await press('.dx-r.r6');
   check(D + '図鑑: a rarity alone', await look(() => /2 \/ 36/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
   await press('.dx-c.dark >> nth=0');
