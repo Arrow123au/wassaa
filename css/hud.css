@@ -282,8 +282,10 @@
   background: rgba(232, 228, 216, .95);
   color: var(--ink);
   box-shadow: 0 8px 26px rgba(0, 0, 0, .4);
+  transition: background-color .2s, color .2s;
 }
 .hud-tip.in { animation: hud-in .25s var(--ease); }
+.hud-tip.thru { background: rgba(8, 13, 12, .5); color: var(--bone); box-shadow: none; }   /* the runner is under it (seeThrough in hud.js) */
 .tp-n { flex: none; font: 800 15px/1 var(--f-num); color: var(--red-2); }
 .tp-t { flex: 1 1 auto; margin: 0; font: 500 13px/1.45 var(--f-jp); }
 .tp-x {
@@ -296,7 +298,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
+  color: inherit;
   cursor: pointer;
 }
 .tp-x .hi { width: 18px; height: 18px; stroke-width: 2.4; }

@@ -510,7 +510,8 @@ progress), toast line under the timer, the intro card, and the full-screen map o
 from `raid.map`, known extracts with status, switches, player position/heading; tap to close). Avoid the touch
 control regions reported by the input agent. input.js reserves 80 px for the status panel, so its state chips stay in one
 row: `fitChips()` makes them smaller step by step (`CHIP_STEPS`). The card with the tips of the first raid takes the
-whole room between the buttons of both sides (`--tip-w`, `--tip-dx`) and leaves the player in sight.
+whole room between the buttons of both sides (`--tip-w`, `--tip-dx`). Where the camera stops at the edge of the map the
+player can come to stand under it: then it turns see-through (`seeThrough()`, class `thru`), so the player stays in sight.
 
 ### js/ui/invui.js (invui agent)
 ```

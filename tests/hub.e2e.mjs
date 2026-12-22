@@ -549,12 +549,18 @@ async function run(width, height, notch) {
     const seen = [], bad = [];
     for (let i = 0; i < 4; i++) {
       await page.waitForFunction((n) => { const e = document.querySelector('.hud-tip'); return !e.hidden && e.textContent.startsWith(n + '/4'); }, i + 1);
-      const tip = await look(async () => {
+      const tip = await look(async (n) => {
         await new Promise((r) => setTimeout(r, 280));   // it slides in
         const T = window.__T, F = window.__fog, r = F.G.raid, c = r.cam, e = document.querySelector('.hud-tip'), q = e.getBoundingClientRect(), v = document.getElementById('game').getBoundingClientRect(), B = F.Input.getLayout().buttons;
         const off = (x, y) => Math.hypot(Math.max(q.left - x, 0, x - q.right), Math.max(q.top - y, 0, y - q.bottom)), x = v.left + (r.player.x - c.x) * c.zoom + c.vw / 2, y = v.top + (r.player.y - c.y) * c.zoom + c.vh / 2;
+        if (n === 3) {   // he comes in at the upper edge of the map, where the camera stops: the card may lie on him, but then he shines through
+          r.player.x = 22.5 * 32; r.player.y = 1.5 * 32;
+          await new Promise((k) => setTimeout(k, 900));
+          const y2 = v.top + (r.player.y - c.y) * c.zoom + c.vh / 2, x2 = v.left + (r.player.x - c.x) * c.zoom + c.vw / 2, under = off(x2, y2) < 3, a = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number);
+          if (under !== e.classList.contains('thru') || (under && a[3] > 0.6)) return { edge: [x2, y2].map(Math.round), box: [q.left, q.top, q.right, q.bottom].map(Math.round), cls: e.className, a, on: [], clear: false, breaks: [] };
+        }
         return { text: document.querySelector('.tp-t').textContent, box: [q.left, q.top, q.right, q.bottom].map(Math.round), player: [x, y].map(Math.round), on: Object.keys(B).filter((k) => B[k] && off(B[k].x, B[k].y) < B[k].r), clear: off(x, y) > 6 && q.left >= 0 && q.right <= innerWidth, breaks: T.breaks(e) };
-      });
+      }, i);
       seen.push(tip.text);
       if (tip.on.length || !tip.clear || tip.breaks.length) bad.push(tip);
       if (i === 0 && shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-ヒント' + (left ? '-left' : '') + '.png') });

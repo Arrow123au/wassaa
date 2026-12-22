@@ -139,6 +139,7 @@ let feedInCol = false;   // kill feed lives in the column (portrait / narrow lan
 let colH = 0;            // last measured column height
 let lineSeq = 0;         // creation order of toast / feed lines
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
+let tipThru = false;     // the runner stands under the tip card
 const colB = [0, 0, 0], colL = [0, 0, 0], colR = [0, 0, 0];
 let colN = 0;            // visible column blocks (see fitColumn)
 let portrait = false;
@@ -1100,7 +1101,16 @@ function tickIntroTips(raid, dt) {
   if (tipYield) return;
   if (tipIdx < 0) { tipWait -= dt; if (tipWait <= 0) nextTip(); return; }
   tipT += dt;
-  if (tipT >= TIP_TIME) nextTip();
+  if (tipT >= TIP_TIME) nextTip(); else seeThrough(raid);
+}
+
+/** At the edge of the map, and on the smallest phones while he walks, the runner is drawn under the tip card: it lets him through. */
+function seeThrough(raid) {
+  const c = raid.cam;
+  if (!c || !(c.zoom > 0) || !colN) return;
+  const x = (raid.player.x - c.x) * c.zoom + c.vw / 2 - LZ.prW / 2, y = (raid.player.y - c.y) * c.zoom + c.vh / 2 - LZ.colTopCur, m = tipThru ? 7 : 4;
+  const on = x > colL[0] - m && x < colR[0] + m && y > -m && y < colB[0] + m;
+  if (on !== tipThru) { tipThru = on; E.tip.classList.toggle('thru', on); }
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1759,7 +1769,7 @@ function resetCaches() {
   endKind = null; dVig = dSup = dTideV = dHurt = -1; promptTxt = null; promptOn = null;
   flOn = false; flX = flY = flRot = flDist = -1;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
-  colH = 0; colN = 0; LZ.colTopCur = -1;
+  colH = 0; colN = 0; LZ.colTopCur = LY.w = -1;   // LY: lay out anew as soon as the screen has a size, even if it is that of the last raid
 }
 
 function resetDom() {
