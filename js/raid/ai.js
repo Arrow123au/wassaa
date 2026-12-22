@@ -135,6 +135,7 @@ function shared(raid) {
     noiseSeq: 0, shotX: 0, shotY: 0, shotT: -1e9,
     looted: new Set(),
     gaps: [], squads: [], callT: 0,          // doorways (buildGaps), who goes together (joinSquad), no radio call before
+    fire0: 0, fireT: -1e9,                   // since when, and when last, somebody shot at the runner (underFire)
   };
   SHARED.set(raid, S);
   buildComps(raid, S);
@@ -908,6 +909,13 @@ function edge(raid, b, tgt) {
   return k > 0 ? 1 + ((RAID.threat[raid.map.id] || 1) - 1) * k : 1;
 }
 
+/**
+ * The first bullet of a fight is a warning, whoever fires it and however long he has had the runner in his sights. Until somebody has shot at
+ * him nobody's aim settles beyond OPEN (a clean miss, see aim), then it takes OPEN_T, and for the first NO_HEAD seconds nobody finds his head.
+ */
+const OPEN = 0.45, OPEN_T = 1.5, NO_HEAD = 1.2, FIGHT_GAP = 8;
+const underFire = (raid, S) => (raid.t - S.fireT > FIGHT_GAP ? 0 : raid.t - S.fire0);
+
 function enterCombat(raid, a, b, tgt, hit) {
   const was = b.state;
   if (a.heal) a.cancelHeal();
@@ -1653,7 +1661,7 @@ function stCombat(raid, S, a, b, dt) {
     mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
     if (mv > 1.2) mv = 1.2;
     // (the walk-in is a courtesy to the player: other AI are walked in on faster)
-    b.settle = Math.min(1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * Math.sqrt(sk))));
+    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, S) * sk * Math.sqrt(sk) / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * Math.sqrt(sk))));
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;
@@ -1690,7 +1698,7 @@ function stCombat(raid, S, a, b, dt) {
   tactic(raid, S, a, b, dt);
   if (a.dead || b.state !== 'combat') return;
   aim(raid, a, b, dt);
-  shoot(raid, a, b, dt);
+  shoot(raid, S, a, b, dt);
 }
 
 function clampAbs(v, m) { return v > m ? m : v < -m ? -m : v; }
@@ -2238,7 +2246,7 @@ function burstLen(raid, a, b, wd) {
   return raid.rng.int(lo, hi);
 }
 
-function shoot(raid, a, b, dt) {
+function shoot(raid, S, a, b, dt) {
   const tgt = b.tgt;
   if (b.pauseT > 0) b.pauseT -= dt;
   const wd = a.weaponDef();
@@ -2277,6 +2285,8 @@ function shoot(raid, a, b, dt) {
   } else a.mark = -0.3;
   const P = b.P, E = blind ? 1 : edge(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / E;
   if (E > 1) a.mark = a.mark > 0 ? Math.min(1, a.mark * E) : Math.min(0.25, a.mark + 0.35 * (E - 1));
+  const runner = tgt.kind === 'player';
+  if (runner && underFire(raid, S) < NO_HEAD) a.mark = -1;
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);
     if (a.tryFire(raid)) {
@@ -2287,6 +2297,7 @@ function shoot(raid, a, b, dt) {
     b.burstLeft = 0; b.shotT = raid.t;
     b.pauseT = raid.rng.range(P.semiGap[0], P.semiGap[1]) * slow;
   }
+  if (runner && b.shotT === raid.t) { if (raid.t - S.fireT > FIGHT_GAP) S.fire0 = raid.t; S.fireT = raid.t; }
   if (a.ammoInMag() === 0 && !a.busy()) a.startReload(raid);
 }
 
