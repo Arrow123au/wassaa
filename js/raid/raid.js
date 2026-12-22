@@ -8,6 +8,7 @@ import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems, findItem } from '../game/inventory.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
+import { dead as bodyDead, hurtAll, saveBody } from './body.js';
 import { updateBullets } from './combat.js';
 import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
@@ -16,6 +17,7 @@ import { raidPerks } from '../game/hideout.js';
 import { searchable } from './container.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
 import { scheduleSupply, updateSupply } from './supply.js';
+import { smoked, updateThrown } from './throw.js';
 
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
@@ -40,6 +42,7 @@ export class Raid {
     this.cond = { fog, label: fog === 'heavy' ? '濃霧' : '薄霧', visRange: VISION.range[fog] };
     this.actors = [];
     this.bullets = [];
+    this.thrown = []; this.clouds = []; this.blind = null;   // throw.js
     this.containers = [];
     this.ground = [];          // loot piles { id, x, y, grid, it }
     this.noises = [];
@@ -124,10 +127,9 @@ export class Raid {
     const inv = o.inv;
     this.player = new Actor({ kind: 'player', faction: 'runner', x: free[0], y: free[1], inv, name: 'あなた' });
     this.player.infiniteAmmo = false;
-    // 隠れ家 医務室 perks (no profile or no med bay → defaults: 100 HP, normal heal time and bleed)
+    // 隠れ家 医務室 perks (no profile or no med bay → defaults: normal hit points, heal time and bleeding)
     const perks = raidPerks(this.profile);
-    this.player.maxHp += perks.hpBonus;
-    this.player.hp = this.player.maxHp;
+    this.player.giveBody(this.profile?.body, perks.hpBonus);
     this.player.healMul = perks.healMul;
     this.player.bleedMul = perks.bleedMul;
     // face toward the map center
@@ -165,7 +167,8 @@ export class Raid {
   hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(this.quiet > 0 && b === this.player); }
   /** Has the player moved more than r px away from where the raid began? */
   movedFromStart(r) { return dist2(this.player.x, this.player.y, this.start[0], this.start[1]) > r * r; }
-  los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1); }
+  /** Can (x1, y1) be seen from (x0, y0)? Walls and smoke are in the way. */
+  los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1) && !(this.clouds.length && smoked(this, x0, y0, x1, y1)); }
   emitNoise(x, y, r, kind, src) { this.noises.push({ x, y, r, t: 0, kind, src: src || null }); }
   screenToWorld(sx, sy) { const c = this.cam; return [c.x + (sx - c.vw / 2) / c.zoom, c.y + (sy - c.vh / 2) / c.zoom]; }
 
@@ -177,7 +180,7 @@ export class Raid {
     const inv = this.player ? this.player.inv : null;
     if (!inv) return [];
     if (!withEquip) return [inv.pockets, inv.pouch, inv.rig && inv.rig.g, inv.backpack && inv.backpack.g].filter(Boolean);
-    const eq = { items: ['primary', 'secondary', 'armor', 'helmet', 'rig', 'backpack'].filter((k) => inv[k]).map((k) => ({ it: inv[k] })) };
+    const eq = { items: ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'].filter((k) => inv[k]).map((k) => ({ it: inv[k] })) };
     return [inv.pockets, inv.pouch, eq].filter(Boolean);
   }
 
@@ -240,9 +243,9 @@ export class Raid {
   }
 
   spawnBullet(owner, x, y, ang, ammo, wd) {
-    const sp = wd.speed || 2000;
+    const sp = (wd.speed || 2000) * (1 + (ammo.spd || 0) / 100);
     this.bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ox: owner.x, oy: owner.y,
-      dmg: (ammo.dmg || 30) * (wd.dmgMul || 1), pen: ammo.pen || 10, armorDmg: ammo.armorDmg ?? 0.4,
+      dmg: (ammo.dmg || 30) * (wd.dmgMul || 1), pen: ammo.pen || 10, armorDmg: ammo.armorDmg ?? 0.4, frag: ammo.frag || 0, shot: null,
       owner, life: 1.2, range: wd.range || 900, travel: 0, color: ammo.tracer || '#ffe9b0', wclass: wd.wclass, whizzed: false });
   }
 
@@ -300,6 +303,7 @@ export class Raid {
     for (const a of this.actors) a.tick(this, dt);
     this.separate();
     updateBullets(this, dt);
+    if (this.thrown.length || this.clouds.length || this.blind) updateThrown(this, dt);
 
     // noises age out
     for (let i = this.noises.length - 1; i >= 0; i--) { const n = this.noises[i]; n.t += dt; if (n.t > 0.6) this.noises.splice(i, 1); }
@@ -339,12 +343,13 @@ export class Raid {
     if (td.acc < 1 || p.dead) return;
     const n = Math.floor(td.acc);
     td.acc -= n;
-    p.hp -= n;
+    const kept = Math.min(75, Math.max(0, p.feels('fog')));   // masks and inhalers take the worst off
+    const loss = n * (1 - kept / 100);
+    if (!p.god) hurtAll(p.body, loss);
     p.hurtT = 0;
-    if (p.god) p.hp = Math.max(1, p.hp);
-    this.stats.dmgTaken += n;
-    emit('tide', { phase: 'tick', dmg: n });
-    if (p.hp <= 0) { this.tideKilled = true; this.kill(p, null); }
+    this.stats.dmgTaken += loss;
+    emit('tide', { phase: 'tick', dmg: loss });
+    if (bodyDead(p.body)) { this.tideKilled = true; this.kill(p, null); }
   }
 
   separate() {
@@ -366,20 +371,37 @@ export class Raid {
     }
   }
 
+  /**
+   * How far the player sees: view.R all round the cone, view.R2 along the barrel within view.half (a scope he aims with), both in
+   * px, and view.heat, the reach of a thermal device. The renderer cuts the fog with it, the AI goes by cond.visRange.
+   */
+  updateView() {
+    const p = this.player, w = p.weaponDef(), v = this.view || (this.view = { R: 0, R2: 0, half: 0, heat: 0, zoom: 1 });
+    v.R = this.cond.visRange * (1 + Math.max(-45, Math.min(45, p.feels('sight'))) / 100);
+    const zoom = p.aiming && !p.busy() && w && w.zoom > 1.05 ? w.zoom : 1;
+    v.zoom += (zoom - v.zoom) * 0.12;                                          // the eye needs a moment to settle behind the glass
+    if (Math.abs(zoom - v.zoom) < 0.01) v.zoom = zoom;
+    v.R2 = v.R * (1 + (v.zoom - 1) * 0.62);
+    v.half = VISION.scopeDeg / 2 / v.zoom * Math.PI / 180;
+    v.heat = Math.max(p.sense.heat, p.aiming && w ? w.heat || 0 : 0) * T;
+    return v;
+  }
+
   updateVisibility() {
-    const p = this.player;
-    const R = this.cond.visRange, R2 = R * R;
+    const p = this.player, v = this.updateView();
+    const R2 = v.R * v.R, F2 = v.R2 * v.R2, H2 = v.heat * v.heat;
     const half = (VISION.coneDeg / 2) * Math.PI / 180;
     const P2 = VISION.peripheral * VISION.peripheral;
     for (const a of this.actors) {
       if (a === p) { a.seenByPlayer = true; continue; }
       const dx = a.x - p.x, dy = a.y - p.y, d2 = dx * dx + dy * dy;
-      let vis = false;
-      if (d2 <= R2) {
-        const inCone = Math.abs(angleDiff(p.face, Math.atan2(dy, dx))) <= half;
-        if (inCone || d2 <= P2) vis = this.map.raySight(p.x, p.y, a.x, a.y);
+      let vis = false, warm = false;
+      if (d2 <= Math.max(R2, F2, H2) && !(this.blind && this.blind.t < this.blind.dur * 0.7)) {
+        const off = Math.abs(angleDiff(p.face, Math.atan2(dy, dx)));
+        if (d2 <= P2 || (d2 <= R2 && off <= half) || (d2 <= F2 && off <= v.half)) vis = this.los(p.x, p.y, a.x, a.y);
+        if (!vis && !a.dead && d2 <= H2 && off <= half) warm = vis = this.map.raySight(p.x, p.y, a.x, a.y);   // warmth shows through fog and smoke
       }
-      a.seenByPlayer = vis;
+      a.seenByPlayer = vis; a.warm = warm;
     }
   }
 

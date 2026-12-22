@@ -2,6 +2,16 @@
 import { ITEMS } from '../data/items.js';
 import { uid } from '../core/util.js';
 
+/** Condition of a new gun (it.d; missing = as new). Armour, helmets and armoured rigs have def.dur instead. */
+export const WEAR_MAX = 100;
+/** Durability of a new piece of armour (0: this does not wear; of a smoke grenade, dur is how long it smokes). */
+export const durOf = (d) => (d.type === 'throw' ? 0 : d.dur || 0);
+/** Current durability of an instance, the most it can be repaired to, and that of a new one; zeros for things that do not wear. */
+export function wear(it) {
+  const d = def(it), max = d.type === 'weapon' ? WEAR_MAX : durOf(d);
+  return max ? [Math.max(0, it.d ?? max), it.m ?? max, max] : [0, 0, 0];
+}
+
 /**
  * Item definition for an instance or id. Unknown ids return a worthless placeholder marked `missing` (never throws).
  * A newer version may know the id, so the placeholder is not common: the one-tap junk sale leaves such goods alone.
@@ -14,23 +24,30 @@ export function def(x) {
 /**
  * Create a new item instance.
  * @param {string} id item def id
- * @param {object} [o] overrides: n (count), d (durability), ld ({a,n,i?}), q (uses), r (rotation), issued (free issue kit: the broker pays 0)
+ * @param {object} [o] overrides: n (count), d (durability; of a gun its condition), m (durability it can be repaired to), ld ({a,n,i?}),
+ *   p (parts of a gun, slot → part id), q (uses), r (rotation), issued (free issue kit: the broker pays 0)
  */
 export function newItem(id, o = {}) {
   const d = def(id);
   const it = { u: uid('i'), id };
   if (d.stack) it.n = Math.max(1, Math.min(d.stack, o.n ?? 1));
-  if (d.type === 'armor' || d.type === 'helmet') it.d = o.d ?? d.dur;
+  if (durOf(d)) it.d = o.d ?? d.dur;
+  if (o.m !== undefined && (durOf(d) || d.type === 'weapon')) it.m = o.m;
   if (d.type === 'weapon') {
     it.ld = o.ld ? { a: o.ld.a ?? null, n: o.ld.n ?? 0 } : { a: null, n: 0 };
     if (o.ld && o.ld.i !== undefined) it.ld.i = o.ld.i;
+    if (o.d !== undefined && o.d < WEAR_MAX) it.d = o.d;
+    if (o.p && Object.keys(o.p).length) it.p = { ...o.p };
   }
   if ((d.type === 'rig' || d.type === 'backpack') && d.grid) it.g = o.g || { w: d.grid[0], h: d.grid[1], items: [] };
-  if (d.type === 'med' && d.uses > 1) it.q = o.q ?? d.uses;
+  if (d.uses > 1) it.q = o.q ?? d.uses;
   if (o.r) it.r = 1;
   if (o.issued) it.issued = true;
   return it;
 }
+
+/** Rounds the magazine of a gun holds, with the magazine that is fitted. */
+export function magOf(it) { const m = it && it.p && it.p.mag; return (m && def(m).mag) || def(it).mag || 0; }
 
 /** [w, h] footprint in grid cells, rotation aware. */
 export function itemSize(it) {
@@ -38,14 +55,16 @@ export function itemSize(it) {
   return it.r ? [d.h, d.w] : [d.w, d.h];
 }
 
-/** Market value in CR of the item itself: count, durability, remaining uses and loaded ammo, but no bag contents. */
+/** Market value in CR of the item itself: count, durability, remaining uses, parts and loaded ammo, but no bag contents. */
 export function ownValue(it) {
   if (!it) return 0;
   const d = def(it);
   let v = d.value || 0;
   if (d.stack) v *= it.n || 1;
-  if ((d.type === 'armor' || d.type === 'helmet') && d.dur) v *= 0.35 + 0.65 * Math.max(0, it.d ?? d.dur) / d.dur;
-  if (d.type === 'med' && d.uses > 1) v *= Math.max(0, it.q ?? d.uses) / d.uses;
+  if (durOf(d)) v *= 0.35 + 0.65 * Math.max(0, it.d ?? d.dur) / d.dur;
+  if (d.type === 'weapon' && it.d !== undefined) v *= 0.4 + 0.6 * Math.max(0, it.d) / WEAR_MAX;
+  if (d.uses > 1) v *= d.type === 'key' ? 0.3 + 0.7 * Math.max(0, it.q ?? d.uses) / d.uses : Math.max(0, it.q ?? d.uses) / d.uses;
+  if (it.p) for (const s in it.p) v += def(it.p[s]).value || 0;
   if (it.ld && it.ld.a && it.ld.n) v += (def(it.ld.a).value || 0) * it.ld.n;
   return Math.round(v);
 }
@@ -72,17 +91,18 @@ export function itemWeight(it) {
   if (!it) return 0;
   const d = def(it);
   let w = (d.weight || 0) * (d.stack ? (it.n || 1) : 1);
-  if (it.g) for (const e of it.g.items) w += itemWeight(e.it);
+  if (it.p) for (const s in it.p) w += def(it.p[s]).weight || 0;
+  if (it.g) { const k = 1 + (d.load || 0) / 100; for (const e of it.g.items) w += itemWeight(e.it) * k; }
   return w;
 }
 
-/** Short label shown on grid cells: count for stacks, uses for meds, durability for armor, ammo for guns. */
+/** Short label shown on grid cells: count for stacks, remaining uses, durability for armor, ammo for guns. */
 export function itemBadge(it) {
   const d = def(it);
   if (d.stack && (it.n || 1) > 1) return String(it.n);
-  if (d.type === 'med' && d.uses > 1) return (it.q ?? d.uses) + '/' + d.uses;
-  if ((d.type === 'armor' || d.type === 'helmet') && d.dur) return Math.ceil(it.d ?? d.dur) + '/' + d.dur;
-  if (d.type === 'weapon' && it.ld) return (it.ld.n || 0) + '/' + d.mag;
+  if (d.uses > 1) return (it.q ?? d.uses) + '/' + d.uses;
+  if (durOf(d)) return Math.ceil(it.d ?? d.dur) + '/' + Math.ceil(it.m ?? d.dur);
+  if (d.type === 'weapon' && it.ld) return (it.ld.n || 0) + '/' + magOf(it);
   return '';
 }
 

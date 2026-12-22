@@ -5,7 +5,7 @@ export const PX_PER_M = TILE;  // world scale: 1 m = 1 tile (the HUD distance re
 
 export const RAID = {
   timeLimit: 10 * 60,        // seconds; at 0:00 the white tide (白潮) rolls in
-  tide: { base: 3, ramp: 1, every: 10 }, // tide damage HP/s: base, +ramp every `every` seconds
+  tide: { base: 8, ramp: 4, every: 10 }, // tide damage HP/s of 300: base, +ramp every `every` seconds
   extractTime: 7,            // seconds standing in an open extract zone
   interactRange: 46,         // px from player center to interactable
   strayCap: 14,              // max strays alive at once (initial + reinforcements); a map may set its own
@@ -15,19 +15,21 @@ export const RAID = {
 };
 
 export const PLAYER = {
-  hp: 100,
   radius: 12,
   speed: { sneak: 55, walk: 115, sprint: 185 },
   accel: 900,                // px/s^2
   turnRate: 14,              // rad/s body turn when not aiming
   stamina: { max: 100, sprintDrain: 22, regen: 14, regenDelay: 1.0, minToSprint: 12 },
-  weight: { soft: 25, hard: 40 }, // kg thresholds: -10% / -25% speed
-  heavyMul: [1, 0.9, 0.75],
+  // kg: free up to soft, then slower and slower down to `slow` at hard; above it no running and `min` at the least.
+  // drain: the breath a run costs grows with every kilo, by this much at `hard`
+  weight: { soft: 20, hard: 40, slow: 0.74, min: 0.42, drain: 0.7 },
+  clearJam: 1.1,             // s to clear a stoppage
 };
 
 export const VISION = {
   coneDeg: 115,
   peripheral: 90,
+  scopeDeg: 34,              // the wedge a scope opens beyond the usual range (÷ its magnification)
   range: { light: 560, heavy: 380 },
 };
 
@@ -45,7 +47,7 @@ export const COMBAT = {
 };
 
 export const NOISE = {
-  shot: { pistol: 700, smg: 750, shotgun: 900, rifle: 1050, dmr: 1100 },
+  shot: { pistol: 700, smg: 750, shotgun: 900, rifle: 1050, dmr: 1100, sniper: 1300, lmg: 1150 },
   step: { sneak: 45, walk: 140, sprint: 260 },
   search: 110, reload: 90, heal: 60, switch: 1500, door: 200, voice: 320,
 };
@@ -79,7 +81,7 @@ export const XP = {
 export const ECON = { startCredits: 25000, buyMul: 1.25, sellMul: 0.55 };
 
 export const FACTION = {
-  runner: { hp: 100, r: 12 },
+  runner: { hp: 300, r: 12 },     // the player: the sum of the body parts (raid/body.js)
   stray:  { hp: 85,  r: 12, name: 'ストレイ' },
   warden: { hp: 110, r: 12, name: 'ウォーデン' },
   rival:  { hp: 100, r: 12, name: 'ライバル' },

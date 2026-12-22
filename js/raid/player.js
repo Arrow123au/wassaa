@@ -1,15 +1,18 @@
 // Player controller (core): maps Input.state to the player actor.
-import { PLAYER } from '../config.js';
+import { PLAYER, TILE } from '../config.js';
 import { def } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { angleDiff, DEG } from '../core/util.js';
 import { emit } from '../core/events.js';
+import { needs, useScore } from './body.js';
+import { cycleThrow, landing, startThrow, throwPick, throwRange, throwTarget } from './throw.js';
 
 const ASSIST_DEG = 9;            // gamepad stick: gentle magnetism
 const TOUCH_ASSIST_DEG = 10;     // touch aim stick: cone (±deg) in which the aim bends toward a visible hostile
 const TOUCH_ASSIST_PULL = 0.6;   // ... by this fraction of the angle (tapering to 0 over the outer 40% of the cone)
 const NO_TARGET_GAP = 5;         // s between '見えている敵がいない' toasts
 const SEMI_HOLD_INTERVAL = 0.22; // s between held-trigger shots of semi-auto weapons on touch
+const BURST_HOLD_INTERVAL = 0.34;// ... and between bursts
 const TAP_CONE = 70 * Math.PI / 180;  // tap-shot prefers targets within this angle of the facing
 
 /**
@@ -30,7 +33,10 @@ export function updatePlayer(raid, p, dt, input) {
   if (st.sneak || (st.touch && mag > 0.05 && mag < 0.45)) mode = 'sneak';
   const wantsFire = !!st.fire;
   if (st.sprint && mag > 0.3 && !wantsFire && !p.heal && p.stamina > (p.sprinting ? 0 : PLAYER.stamina.minToSprint)) mode = 'sprint';
-  if (mode === 'sprint' && p.reload) mode = 'walk';
+  if (mode === 'sprint' && (p.reload || p.heavy || (p.fit && p.fit.noSprint))) {
+    if (!p.reload) p.hint(raid, p.heavy ? '荷物が重くて走れない' : '脚が痛んで走れない', 'warn', 12);
+    mode = 'walk';
+  }
   p.moveInput(raid, mx, my, dt, mode);
   if (p.stamina <= 0 && st.sprint && input.cancelSprint) input.cancelSprint();
 
@@ -54,6 +60,8 @@ export function updatePlayer(raid, p, dt, input) {
     p.aim = p.face;
   }
 
+  p.aiming = aiming;
+
   // ---- fire
   // Semi-automatic weapons: one shot per trigger pull with a mouse/gamepad; on touch, holding the aim
   // stick past the fire ring repeats at a capped cadence (re-crossing the ring for every shot is tiring).
@@ -61,10 +69,13 @@ export function updatePlayer(raid, p, dt, input) {
   p.trigWas = wantsFire;
   p.sinceShot = (p.sinceShot || 0) + dt;
   const wd = p.weaponDef();
-  if (wantsFire && aiming && wd) {
+  if (p.burst > 0) {                       // the rest of a burst runs by itself
+    if (!wd || p.busy() || p.ammoInMag() <= 0 || p.jammed()) p.burst = 0;
+    else if (p.tryFire(raid)) { p.burst--; p.sinceShot = 0; }
+  } else if (wantsFire && aiming && wd) {
     let allow = true;
-    if (!wd.auto) allow = edge || (st.touch && p.sinceShot >= Math.max(60 / (wd.rpm || 300), SEMI_HOLD_INTERVAL));
-    if (allow) fireOnce(raid, p);
+    if (!wd.auto) allow = edge || (st.touch && p.sinceShot >= Math.max(60 / (wd.rpm || 300), wd.burst ? BURST_HOLD_INTERVAL : SEMI_HOLD_INTERVAL));
+    if (allow && fireOnce(raid, p) && wd.burst > 1) p.burst = wd.burst - 1;
   }
 
   // ---- tap-shot (touch): snap to the best visible target and fire once
@@ -72,7 +83,8 @@ export function updatePlayer(raid, p, dt, input) {
     const tgt = tapTarget(raid, p);
     if (tgt) {
       p.aim = p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
-      fireOnce(raid, p);
+      const w = p.weaponDef();
+      if (fireOnce(raid, p) && w.burst > 1) p.burst = w.burst - 1;
     } else p.hint(raid, '見えている敵がいない', 'info', NO_TARGET_GAP);
   }
 
@@ -80,7 +92,30 @@ export function updatePlayer(raid, p, dt, input) {
   if (input.pressed('reload')) p.startReload(raid);
   if (input.pressed('swap')) p.startSwap(raid);
   if (input.pressed('heal')) quickHeal(raid, p);
+  updateThrow(raid, p, input);
   if (input.pressed('interact')) raid.interact();
+}
+
+/**
+ * The throw button. While it is held, input.state.throwAim { on, x, y } is the drag as a fraction of the range and p.throwAt
+ * shows where the thing will land; letting go presses 'throw' (throwAim keeps the last drag; a tap is a drag of zero).
+ */
+function updateThrow(raid, p, input) {
+  const st = input.state, ta = st.throwAim || null;
+  if (input.pressed('throwNext')) {
+    const e = cycleThrow(p);
+    if (e) emit('toast', { msg: e.d.name + '（残り' + e.n + '）', kind: 'info' });
+  }
+  const held = !!(ta && ta.on), go = !held && input.pressed('throw');
+  p.throwAt = null;
+  if (!held && !go) return;
+  const e = throwPick(p);
+  if (!e) { if (go) p.hint(raid, '投げる物を持っていない', 'warn', 2); return; }
+  const mouse = st.mouse && st.mouse.active && !st.touch;
+  const at = mouse ? landing(raid, p, e.d, ...raid.screenToWorld(st.mouse.x, st.mouse.y)) : throwTarget(raid, p, e.d, ta);
+  if (go) { startThrow(raid, p, e.it, at.x, at.y); return; }
+  p.throwAt = { x: at.x, y: at.y, r: (e.d.rad || 1) * TILE, kind: e.d.kind, range: throwRange(p, e.d) };
+  if (mouse || Math.hypot(ta.x, ta.y) > 0.12) p.face = p.aim = Math.atan2(at.y - p.y, at.x - p.x);
 }
 
 function fireOnce(raid, p) {
@@ -148,23 +183,33 @@ export function touchAssist(raid, p, ang) {
   return ang + bestDiff * k;
 }
 
-/** Pick the most sensible med from carried grids and start using it. */
+/**
+ * What the quick button would use now: { it, need } (need: the most urgent want of the body that it helps with, see
+ * body.js needs), { it: null, need } when nothing in the bags helps, or null when nothing is wrong.
+ */
+export function healPick(p) {
+  const want = needs(p);
+  if (!want.length) return null;
+  let best = null, top = 0;
+  for (const it of allItems(p.carriedGrids())) {
+    const d = def(it);
+    if ((d.type !== 'med' && d.type !== 'food') || !d.use) continue;
+    const s = useScore(p, d.use, want, d.uses > 1 ? d.value / d.uses : d.value);
+    if (s > top) { top = s; best = it; }
+  }
+  if (!best) return want[0].id === 'stamina' ? null : { it: null, need: want[0] };
+  const u = def(best).use;
+  return { it: best, need: want.find((n) => useScore(p, u, [n]) > 0) || want[0] };
+}
+
+const LACK = { heavy: '大出血を止める物がない', light: '止血できる物がない', surgery: '手術道具がない', frac: '骨折を固定する物がない', leg: '痛み止めも添え木もない',
+  heal: '傷を治す物がない', pain: '痛み止めがない', water: '飲み物がない', energy: '食べ物がない' };
+
+/** Use what the body needs most: medicine, food or a drink from the bags. */
 export function quickHeal(raid, p) {
   if (p.heal) { p.cancelHeal(); return false; }
-  const meds = allItems(p.carriedGrids()).filter((it) => def(it).type === 'med');
-  if (!meds.length) { emit('toast', { msg: '医薬品を持っていない', kind: 'warn' }); return false; }
-  const missing = p.maxHp - p.hp;
-  const score = (it) => {
-    const u = def(it).use || {};
-    let s = 0;
-    if (p.bleed > 0 && u.stopBleed) s += 60 + p.bleed * 10;
-    if (missing > 5 && u.heal) s += Math.min(u.heal, missing) * 1.2 - Math.max(0, u.heal - missing) * 0.25;
-    if (p.stamina < 30 && u.stamina) s += 10;
-    s -= (u.time || 2) * 2;
-    return s;
-  };
-  meds.sort((a, b) => score(b) - score(a));
-  const pick = meds[0];
-  if (score(pick) <= 0) { emit('toast', { msg: '治療の必要はない', kind: 'info' }); return false; }
-  return p.startHeal(raid, pick);
+  const pick = healPick(p);
+  if (!pick) { emit('toast', { msg: '治療の必要はない', kind: 'info' }); return false; }
+  if (!pick.it) { emit('toast', { msg: LACK[pick.need.id] || '医薬品を持っていない', kind: 'warn' }); return false; }
+  return p.startHeal(raid, pick.it);
 }

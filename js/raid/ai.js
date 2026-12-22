@@ -24,6 +24,7 @@ import { emit } from '../core/events.js';
 import { TILE, NOISE, PLAYER, SUPPLY } from '../config.js';
 import { angleDiff } from '../core/util.js';
 import { def, itemValue } from '../game/itemutil.js';
+import { carriedThrows, danger, landing, startThrow, throwRange } from './throw.js';
 
 const T = TILE;
 const HT = T / 2;
@@ -104,6 +105,8 @@ const WC = {
   shotgun: { ideal: 3.5, min: 0, max: 9 },
   rifle: { ideal: 10, min: 3.5, max: 26 },
   dmr: { ideal: 13, min: 5, max: 34 },
+  sniper: { ideal: 16, min: 7, max: 42 },
+  lmg: { ideal: 11, min: 4, max: 30 },
 };
 
 // Guard formation around the boss (angle relative to the boss heading, distance in tiles).
@@ -229,6 +232,7 @@ export function aiInit(raid, a, info) {
   if (kind === 'rival') { b.leaveAt = raid.t + raid.rng.range(225, 330); b.rphase = 'roam'; }
   if (role === 'sentry') b.postA = info.face != null ? info.face : a.face;
   if (info.face != null) a.face = a.aim = info.face;
+  b.throws = carriedThrows(a).some((e) => e.d.kind === 'frag' || e.d.kind === 'flash' || e.d.kind === 'fire' || e.d.kind === 'gas');
 }
 
 /**
@@ -315,6 +319,8 @@ function makeBrain(raid, a, info, kind, role) {
     // rival
     rphase: 'roam', leaveAt: 1e9, rzone: null, cont: null, lootN: 0, lootEnd: 0, lootNoiseT: 0, ex: null, exitT: 0,
     rivalFail: 0, curT: -1, curious: false,
+    // throwables: carries some, no throw before, the way out of danger
+    throws: false, throwT: raid.t + 8, runX: 0, runY: 0, runT: 0,
     err: 0,
   };
 }
@@ -337,6 +343,12 @@ function think(raid, a, b, dt) {
   reactToHit(raid, S, a, b);
   updateMeter(raid, S, a, b, dt);
   if (a.dead) return;
+  if ((raid.thrown.length || raid.clouds.length) && dodge(raid, a, b, dt)) { a.aim = a.face; return; }
+  if (a.blindT > 0) {                         // sees nothing: stumbles about, turned away from the light
+    b.moved = true;
+    a.moveInput(raid, Math.cos(a.face + raid.t * 2.1) * 0.5, Math.sin(a.face + raid.t * 2.1) * 0.5, dt, 'walk');
+    a.aim = a.face; return;
+  }
   switch (b.state) {
     case 'patrol': stPatrol(raid, S, a, b, dt); break;
     case 'suspicious': stSuspicious(raid, S, a, b, dt); break;
@@ -354,6 +366,63 @@ function think(raid, a, b, dt) {
     const wd = a.weaponDef();
     if (wd && a.ammoInMag() < wd.mag && (a.ammoInMag() === 0 || b.state === 'patrol' || b.state === 'return')) a.startReload(raid);
   }
+}
+
+/**
+ * A live grenade, fire or gas close by: get out of its reach, whatever else goes on. Strays take a moment longer to notice.
+ * Returns true while running.
+ */
+function dodge(raid, a, b, dt) {
+  if (raid.t < b.runT) {
+    b.moved = true;
+    a.moveInput(raid, b.runX, b.runY, dt, 'sprint');
+    faceMove(a, b, dt);
+    return true;
+  }
+  const g = danger(raid, a, b.kind === 'stray' ? 0.8 : 0.45);
+  if (!g) return false;
+  const away = Math.atan2(a.y - g.y, a.x - g.x);
+  for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {
+    const ux = Math.cos(away + off), uy = Math.sin(away + off);
+    if (!freeDir(raid, a, ux, uy, 44)) continue;
+    b.runX = ux; b.runY = uy; b.runT = raid.t + 0.28;
+    a.heal = a.reload = null;
+    navReset(b);
+    if (b.cs === CS_COVER) { b.cs = CS_NONE; b.covType = COV_NONE; }
+    b.moved = true;
+    a.moveInput(raid, ux, uy, dt, 'sprint');
+    faceMove(a, b, dt);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * A throw at a target that stays behind its cover: out of sight for a while, or in sight with every shot in the wall between
+ * us. Only at the runner, only when none of our own is near the spot, and with long pauses.
+ */
+function considerThrow(raid, a, b) {
+  const tgt = b.tgt;
+  if (tgt.kind !== 'player' || a.busy() || b.cs === CS_FLEE) return false;
+  const stuck = b.tVis ? b.blockT > 0.9 : b.unseenT > 1.5 && b.unseenT < 9 && raid.t - b.lkT < 9;
+  if (!stuck) return false;
+  b.throwT = raid.t + 1.2;
+  if (raid.rng() > (b.elite ? 0.75 : 0.5) * skillVs(raid, b, tgt)) return false;
+  const list = carriedThrows(a);
+  const e = list.find((x) => x.d.kind === 'frag') || list.find((x) => x.d.kind === 'fire' || x.d.kind === 'gas') || list.find((x) => x.d.kind === 'flash');
+  if (!e) { b.throws = false; return false; }
+  const d = Math.sqrt(dist2(a.x, a.y, b.lkx, b.lky)), rad = (e.d.rad || 4) * T;
+  if (d < Math.min(rad * 1.1, 5 * T) || d > throwRange(a, e.d) * 0.98) return false;
+  const err = d * 0.09;
+  const at = landing(raid, a, e.d, b.lkx + raid.rng.range(-err, err), b.lky + raid.rng.range(-err, err));
+  const gx = at.x, gy = at.y;
+  if (dist2(gx, gy, b.lkx, b.lky) > (rad * 0.6) * (rad * 0.6)) return false;
+  for (const o of raid.actors) if (!o.dead && o !== a && o.kind === 'ai' && !raid.hostile(a, o) && dist2(o.x, o.y, gx, gy) < rad * rad) return false;
+  if (!startThrow(raid, a, e.it, gx, gy)) return false;
+  b.throwT = raid.t + raid.rng.range(12, 20);
+  a.face = Math.atan2(gy - a.y, gx - a.x);
+  shout(raid, a, b);
+  return true;
 }
 
 /** NaN guard and emergency un-stick (the only place that writes a.x / a.y). */
@@ -396,6 +465,7 @@ function sightRange(raid, b) {
 }
 
 function perceive(raid, S, a, b) {
+  if (a.blindT > 0) { b.seen = null; b.seenRate = 0; b.tVis = false; hear(raid, S, a, b); return; }
   const P = b.P;
   const R = sightRange(raid, b), R2 = R * R;
   const half = P.half;
@@ -1219,6 +1289,7 @@ function stCombat(raid, S, a, b, dt) {
     return;
   }
   // tactics (movement), then aim, then fire
+  if (b.throws && raid.t > b.throwT) considerThrow(raid, a, b);
   b.decT -= dt;
   if (b.decT <= 0 || b.cs === CS_NONE) { b.decT = raid.rng.range(0.3, 0.55); decide(raid, S, a, b); }
   tactic(raid, S, a, b, dt);
@@ -1743,8 +1814,8 @@ function shoot(raid, a, b, dt) {
   if (b.ffT <= 0) { b.ffT = 0.15; b.ffClear = lineClear(raid, a, tgt); }
   if (!b.ffClear) { if (b.cs === CS_HOLD || b.cs === CS_COVER) { b.cs = CS_STRAFE; b.strafeT = 0; } return; }
   const P = b.P;
-  if (wd.auto) {
-    if (b.burstLeft <= 0) b.burstLeft = raid.rng.int(P.burst[0], P.burst[1]);
+  if (wd.auto || wd.burst > 1) {
+    if (b.burstLeft <= 0) b.burstLeft = wd.auto ? raid.rng.int(P.burst[0], P.burst[1]) * (wd.wclass === 'lmg' ? 2 : 1) : wd.burst;
     if (a.tryFire(raid)) {
       b.burstLeft--; b.shotT = raid.t;
       if (b.burstLeft <= 0) b.pauseT = raid.rng.range(P.burstGap[0], P.burstGap[1]);

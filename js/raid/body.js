@@ -1,0 +1,267 @@
+// The runner's body (core): seven parts with hit points of their own, bleeding, fractures, pain, water and energy, and the
+// effects of medicine. Only the player has one; enemies keep a single pool of hit points (actor.js). No DOM access.
+// p.hp / p.maxHp of the player are the sums over the parts, so everything that only wants to know "how badly hurt" still works.
+import { clamp } from '../core/util.js';
+import { emit } from '../core/events.js';
+
+/** hp: hit points · hit: share of the shots that land there · vital: at 0 the runner dies */
+export const BODY = {
+  head:  { name: '頭',   hp: 30, hit: 0.075, vital: true },
+  chest: { name: '胸',   hp: 68, hit: 0.335, vital: true },
+  belly: { name: '腹',   hp: 50, hit: 0.2 },
+  armL:  { name: '左腕', hp: 36, hit: 0.085, limb: 'arm' },
+  armR:  { name: '右腕', hp: 36, hit: 0.085, limb: 'arm' },
+  legL:  { name: '左脚', hp: 40, hit: 0.11, limb: 'leg' },
+  legR:  { name: '右脚', hp: 40, hit: 0.11, limb: 'leg' },
+};
+export const PARTS = Object.keys(BODY);
+export const BODY_HP = PARTS.reduce((s, k) => s + BODY[k].hp, 0);
+
+/** What wounds do. Times in seconds, rates per second. */
+export const WOUND = {
+  light: { dps: 0.3, chance: 0.32, stop: 100 },    // a light bleeding clots after a while
+  heavy: { dps: 1.1, per: 400 },                   // a heavy one does not; chance = damage / per
+  fracture: { per: 170 },                          // chance = damage / per, arms and legs only
+  overflow: 0.7,                                   // of the damage to a destroyed part goes to the others
+  drain: 0.6,                                      // ... and of its bleeding
+  limb: 0.9, blunt: 0.22, scar: 0.75,              // surgery brings a part back with so much of its maximum
+  water: 0.085, energy: 0.07, sprint: 1.7,         // a raid of ten minutes costs about 50 water and 40 energy
+  starve: 0.5,                                     // damage while water or energy is at 0
+  rest: 0.08, restFrom: 65,                        // slow recovery while both are above restFrom and nothing bleeds
+};
+
+const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '荷重', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', fog: '霧への備え', search: '手際', quiet: '足音', thirst: '渇き', hunger: '空腹' };
+export { FX_NAMES };
+
+/**
+ * A body at full strength, or as it was left by the last raid.
+ * @param {object} [saved] profile.body: { hp: {part: n}, frac: [parts], w, e }
+ * @param {number} [bonus] extra hit points in %
+ */
+export function makeBody(saved, bonus = 0) {
+  const b = { hp: {}, max: {}, light: {}, heavy: {}, frac: {}, water: 100, energy: 100, pk: 0, fx: [], painT: 0 };
+  for (const k of PARTS) {
+    b.max[k] = Math.round(BODY[k].hp * (1 + bonus / 100));
+    const v = saved && saved.hp ? saved.hp[k] : null;
+    b.hp[k] = Number.isFinite(v) ? clamp(v * b.max[k], BODY[k].vital ? 5 : 0, b.max[k]) : b.max[k];
+  }
+  if (saved) {
+    for (const k of saved.frac || []) if (BODY[k] && BODY[k].limb) b.frac[k] = 1;
+    if (Number.isFinite(saved.w)) b.water = clamp(saved.w, 0, 100);
+    if (Number.isFinite(saved.e)) b.energy = clamp(saved.e, 0, 100);
+  }
+  return b;
+}
+
+/** What the profile keeps of a body: shares of the maximum (0..1), so that a better 医務室 never hurts anybody. */
+export function saveBody(b) {
+  const hp = {};
+  for (const k of PARTS) hp[k] = Math.round(clamp(b.hp[k] / BODY[k].hp, 0, 1) * 1000) / 1000;
+  return { hp, frac: PARTS.filter((k) => b.frac[k]), w: Math.round(b.water), e: Math.round(b.energy) };
+}
+
+/** Give an actor a body: hp and maxHp become views of the parts (setting them scales all parts alike). */
+export function embody(a, saved, bonus) {
+  const b = a.body = makeBody(saved, bonus);
+  const sum = (o) => { let s = 0; for (const k of PARTS) s += o[k]; return s; };
+  Object.defineProperty(a, 'maxHp', { configurable: true, enumerable: true, get: () => sum(b.max), set: (v) => { const f = v / sum(b.max); for (const k of PARTS) b.max[k] *= f; } });
+  Object.defineProperty(a, 'hp', {
+    configurable: true, enumerable: true,
+    get: () => sum(b.hp),
+    set: (v) => {
+      const now = sum(b.hp), goal = clamp(v, 0, sum(b.max));
+      if (goal <= now) { const f = now > 0 ? goal / now : 0; for (const k of PARTS) b.hp[k] *= f; } else {
+        const f = (goal - now) / Math.max(1e-6, sum(b.max) - now);   // up: every part gets the same share of what it lacks
+        for (const k of PARTS) b.hp[k] += (b.max[k] - b.hp[k]) * f;
+      }
+    },
+  });
+  return b;
+}
+
+export const dead = (b) => b.hp.head <= 0.01 || b.hp.chest <= 0.01;
+export const destroyed = (b, k) => b.hp[k] <= 0.01;
+export const bleeds = (b) => { let n = 0; for (const k of PARTS) n += (b.light[k] ? 1 : 0) + (b.heavy[k] ? 1 : 0); return n; };
+export const heavyBleeds = (b) => { let n = 0; for (const k of PARTS) n += b.heavy[k] ? 1 : 0; return n; };
+/** Sum of an effect (b=, a= of medicine and food). */
+export function fx(b, id) { let v = 0; for (const f of b.fx) if (f.id === id && f.wait <= 0) v += f.v; return v; }
+
+/** Take n hit points from a part; what a destroyed part cannot take goes on to the others (never to the head). */
+export function hurt(b, k, n, share = WOUND.overflow) {
+  const take = Math.min(b.hp[k], n);
+  b.hp[k] -= take;
+  let rest = (n - take) * share;
+  if (b.hp[k] <= 0.01) { b.hp[k] = 0; delete b.light[k]; }
+  if (rest <= 0 || BODY[k].vital) return take;
+  const others = PARTS.filter((o) => o !== k && o !== 'head' && b.hp[o] > 0.01);
+  const all = others.reduce((s, o) => s + b.hp[o], 0);
+  if (all > 0) for (const o of others) { const v = Math.min(b.hp[o], rest * b.hp[o] / all); b.hp[o] -= v; if (b.hp[o] < 0.01) b.hp[o] = 0; }
+  return take + rest;
+}
+
+/** Damage to the whole body (white tide, gas, hunger): every living part by its share. */
+export function hurtAll(b, n) {
+  let all = 0;
+  for (const k of PARTS) all += b.hp[k];
+  if (all > 0) for (const k of PARTS) b.hp[k] = Math.max(0, b.hp[k] - n * b.hp[k] / all);
+}
+
+/** Which part does a shot hit? Pellets of one shot mostly stay together (last: { part, shot }). */
+export function rollPart(rng, last, shot) {
+  if (last && shot != null && last.shot === shot && rng() < 0.55) return last.part;
+  let r = rng();
+  for (const k of PARTS) { r -= BODY[k].hit; if (r < 0) return k; }
+  return 'chest';
+}
+
+/** Open wounds after n points of damage went into part k. */
+export function wound(rng, b, k, n, frag = 0) {
+  const out = {};
+  if (rng() < n / WOUND.heavy.per + frag / 200) { if (!b.heavy[k]) out.heavy = 1; b.heavy[k] = 1; } else if (rng() < WOUND.light.chance + frag / 100) { if (!b.light[k]) out.light = 1; b.light[k] = WOUND.light.stop; }
+  if (BODY[k].limb && !b.frac[k] && rng() < n / WOUND.fracture.per) { b.frac[k] = 1; out.frac = 1; }
+  return out;
+}
+
+/** Arms and legs that do not do their job: fractured or destroyed. */
+const lame = (b, limb) => { let n = 0; for (const k of PARTS) if (BODY[k].limb === limb && (b.frac[k] || destroyed(b, k))) n++; return n; };
+
+/**
+ * How the state of the body shows: { speed, noSprint, spread, hands (reload, treatment and drawing take so much longer),
+ * stam (recovery ×), pain 0..1, carry kg, hear, sight, quiet, search, res, fog (in %) }.
+ */
+export function condition(b) {
+  const legs = lame(b, 'leg'), arms = lame(b, 'arm'), pk = b.pk > 0;
+  const low = b.water < 15 || b.energy < 15;
+  let pain = 0.45 * Math.min(2, legs + arms);
+  if (destroyed(b, 'belly') || b.hp.chest < b.max.chest * 0.35 || b.hp.head < b.max.head * 0.5) pain += 0.35;
+  pain = pk ? 0 : Math.min(1, pain);
+  return {
+    speed: (legs ? (pk ? 0.9 : 0.72) * (legs > 1 ? 0.85 : 1) : 1) * (1 + fx(b, 'run') / 100) * (low ? 0.93 : 1),
+    noSprint: legs > 0 && !pk,
+    spread: (arms ? (pk ? 1.1 : 1.32) * (arms > 1 ? 1.15 : 1) : 1) * (1 + pain * 0.18) * (1 - fx(b, 'aim') / 100),
+    hands: arms ? (pk ? 1.08 : 1.25) * (arms > 1 ? 1.15 : 1) : 1,
+    stam: Math.max(0.2, (low ? 0.6 : 1) * (1 + fx(b, 'stam') / 100)),
+    pain, legs, arms, carry: fx(b, 'carry'), hear: fx(b, 'hear'), sight: fx(b, 'sight'), quiet: fx(b, 'quiet'), search: fx(b, 'search'), res: fx(b, 'res'), fog: fx(b, 'fog'),
+  };
+}
+
+/** One step of time. Returns 'bleed' | 'starve' when the runner dies of it, else null. */
+export function tickBody(a, dt) {
+  const b = a.body, mul = a.bleedMul ?? 1;
+  let cause = null;
+  for (const k of PARTS) {
+    if (b.light[k]) { hurt(b, k, WOUND.light.dps * mul * dt, WOUND.drain); b.light[k] -= dt; if (b.light[k] <= 0) delete b.light[k]; cause = 'bleed'; }
+    if (b.heavy[k]) { hurt(b, k, WOUND.heavy.dps * mul * dt, WOUND.drain); cause = 'bleed'; }
+  }
+  const work = a.sprinting ? WOUND.sprint : 1, belly = destroyed(b, 'belly') ? 4 : 1;
+  b.water = Math.max(0, b.water - WOUND.water * work * belly * (1 - clamp(fx(b, 'thirst'), -80, 80) / 100) * dt);
+  b.energy = Math.max(0, b.energy - WOUND.energy * work * belly * (1 - clamp(fx(b, 'hunger'), -80, 80) / 100) * dt);
+  if (b.water <= 0 || b.energy <= 0) { hurtAll(b, WOUND.starve * (b.water <= 0 && b.energy <= 0 ? 2 : 1) * dt); cause = cause || 'starve'; }
+  if (b.pk > 0) b.pk = Math.max(0, b.pk - dt);
+  for (let i = b.fx.length - 1; i >= 0; i--) { const f = b.fx[i]; if (f.wait > 0) f.wait -= dt; else if ((f.s -= dt) <= 0) b.fx.splice(i, 1); }
+  let reg = fx(b, 'reg') / 60;
+  if (!cause && b.water > WOUND.restFrom && b.energy > WOUND.restFrom) reg += WOUND.rest;
+  if (reg > 0) mend(b, reg * dt); else if (reg < 0) hurtAll(b, -reg * dt);
+  a.bleed = bleeds(b);
+  return dead(b) ? cause || 'bleed' : null;
+}
+
+/** Healing goes to the part that is worst off (head and chest first when they are close). Destroyed parts need surgery. */
+export function mend(b, n) {
+  let left = n;
+  for (let i = 0; i < 40 && left > 0.001; i++) {
+    let worst = null, w = 1;
+    for (const k of PARTS) {
+      if (destroyed(b, k) || b.hp[k] >= b.max[k] - 0.01) continue;
+      const r = (b.hp[k] / b.max[k]) * (BODY[k].vital ? 0.75 : 1);
+      if (r < w) { w = r; worst = k; }
+    }
+    if (!worst) break;
+    const v = Math.min(left, Math.max(0.01, n / 8), b.max[worst] - b.hp[worst]);
+    b.hp[worst] += v; left -= v;
+  }
+  return n - left;
+}
+
+const worstOf = (b, set) => { let best = null, v = 2; for (const k of PARTS) if (set(k)) { const r = b.hp[k] / b.max[k] - (BODY[k].vital ? 0.3 : 0); if (r < v) { v = r; best = k; } } return best; };
+
+/** Medicine and food take effect. `use` as in items (see docs/CATALOG.md). Returns what it did, for the log line. */
+export function applyUse(a, use) {
+  const b = a.body, did = [];
+  const stop = use.bl || (use.stopBleed ? 1 : 0);
+  if (stop >= 2) { const k = worstOf(b, (p) => b.heavy[p]); if (k) { delete b.heavy[k]; did.push('heavy'); } }
+  if (stop && !did.length) { const k = worstOf(b, (p) => b.light[p]); if (k) { delete b.light[k]; did.push('light'); } }
+  if (use.sg) { const k = worstOf(b, (p) => destroyed(b, p)); if (k) { b.max[k] = Math.max(1, Math.round(b.max[k] * WOUND.scar)); b.hp[k] = b.max[k] * use.sg / 100; did.push('surgery'); } }
+  if (use.fr) { const k = worstOf(b, (p) => b.frac[p]); if (k) { delete b.frac[k]; did.push('frac'); } }
+  if (use.heal) { if (mend(b, use.heal) > 0) did.push('heal'); }
+  if (use.pk) { b.pk = Math.max(b.pk, use.pk); did.push('pain'); }
+  if (use.stamina) a.stamina = 100;
+  if (use.w) b.water = clamp(b.water + use.w, 0, 100);
+  if (use.e) b.energy = clamp(b.energy + use.e, 0, 100);
+  let end = 0;
+  for (const f of use.b || []) { addFx(b, f, 0); end = Math.max(end, f.s); }
+  for (const f of use.a || []) addFx(b, f, end);
+  a.bleed = bleeds(b);
+  return did;
+}
+/** The same effect twice does not add up: the stronger one counts, the longer time stays. */
+function addFx(b, f, wait) {
+  const same = b.fx.find((x) => x.id === f.id && Math.sign(x.v) === Math.sign(f.v) && (x.wait > 0) === (wait > 0));
+  if (same) { same.v = Math.abs(f.v) > Math.abs(same.v) ? f.v : same.v; same.s = Math.max(same.s, f.s); same.wait = Math.min(same.wait, wait); } else b.fx.push({ id: f.id, v: f.v, s: f.s, wait });
+}
+
+/**
+ * What the runner needs, most urgent first: [{ id, w, label }]. ids: heavy light surgery frac heal pain water energy stamina.
+ * The quick button and its picture go by it (bestUse).
+ */
+export function needs(a) {
+  const b = a.body, out = [];
+  const add = (id, w, label) => out.push({ id, w, label });
+  const lack = a.maxHp - a.hp, vital = Math.min(b.hp.head / b.max.head, b.hp.chest / b.max.chest);
+  if (heavyBleeds(b)) add('heavy', 120, '大出血');
+  if (vital < 0.45) add('heal', 110 * (1 - vital), '重傷');
+  const light = bleeds(b) - heavyBleeds(b);
+  if (light) add('light', 60 + light * 6, '出血');
+  const c = condition(b);
+  if (c.legs && !(b.pk > 0)) add('leg', 58, '脚を負傷');
+  if (PARTS.some((k) => destroyed(b, k))) add('surgery', 46, '部位破壊');
+  if (PARTS.some((k) => b.frac[k])) add('frac', 48, '骨折');
+  if (vital >= 0.45 && lack > 12) add('heal', Math.min(44, 14 + lack * 0.16), '負傷');
+  if (c.pain > 0.3) add('pain', 30, '痛み');
+  if (b.water < 35) add('water', 26 + (35 - b.water), '渇き');
+  if (b.energy < 35) add('energy', 24 + (35 - b.energy), '空腹');
+  if (a.stamina < 25) add('stamina', 8, '息切れ');
+  return out.sort((x, y) => y.w - x.w);
+}
+
+/** How much does a medicine (use) help with these needs? 0 = not at all. */
+export function useScore(a, use, need, cost = 0) {
+  const b = a.body, lack = a.maxHp - a.hp;
+  let s = 0;
+  for (const n of need) {
+    const helps = n.id === 'heavy' ? use.bl === 2
+      : n.id === 'light' ? (use.bl === 1 || (use.bl === 2 && !heavyBleeds(b)) || (!use.bl && use.stopBleed))
+        : n.id === 'surgery' ? !!use.sg
+          : n.id === 'frac' ? !!use.fr
+            : n.id === 'leg' ? !!use.pk || (!!use.fr && ['legL', 'legR'].some((k) => b.frac[k] && !destroyed(b, k)))
+              : n.id === 'pain' ? !!use.pk
+                : n.id === 'heal' ? use.heal > 0
+                  : n.id === 'water' ? use.w > 0
+                    : n.id === 'energy' ? use.e > 0
+                      : n.id === 'stamina' ? !!use.stamina : false;
+    if (helps) s += n.w * (n.id === 'heal' ? 0.35 + 0.65 * Math.min(1, use.heal / Math.max(20, Math.min(lack, 60))) : n.id === 'water' ? Math.min(1, use.w / 40) : n.id === 'energy' ? Math.min(1, use.e / 40) : 1);
+  }
+  if (s <= 0) return 0;
+  if (use.heal > lack + 10) s -= Math.min(20, (use.heal - lack) * 0.12);      // do not waste a big one
+  if ((use.w || 0) < 0 && b.water < 40) s += use.w * 0.4;
+  return Math.max(0.1, s - use.time * 1.6 - Math.min(14, cost / 1500));
+}
+
+/** Say on the HUD that something happened to the body. */
+export function tell(a, k, got) {
+  if (!got || a.kind !== 'player') return;
+  const n = BODY[k].name;
+  if (got.gone) emit('toast', { msg: `${n}が動かない`, kind: 'bad' });
+  else if (got.frac) emit('toast', { msg: `${n}を骨折した`, kind: 'bad' });
+  if (got.heavy) emit('toast', { msg: `${n}から大出血`, kind: 'bad' });
+}

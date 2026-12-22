@@ -1,5 +1,6 @@
-// FOGLINE item definitions (data agent). Plain objects only — no imports, no logic.
-// Field contract: docs/SPEC.md §3.1. Every name/term here is original to FOGLINE.
+// FOGLINE item definitions: the first 70 items, and all of them together (ITEMS). The other 1,600 are written as tables in
+// js/data/cat/ (docs/CATALOG.md) and merged in at the end of this file. Field contract: docs/SPEC.md §3.1.
+// Every name/term here is original to FOGLINE.
 //
 // Economy anchors (base `value` in CR; trader buys at ×1.25, sells at ×0.55):
 //   start 25,000 CR · starter pistol 2,500 · rifle 14,000 · plate carrier 11,000
@@ -7,7 +8,18 @@
 // Grid footprints: pistols 2×1, SMG 3×2, long guns 4×2 / 5×2, vests 2×3 / 3×3, helmets 2×2,
 //   bags 2×2 / 2×3 / 3×3 / 3×4, small valuables 1×1 / 2×1 / 1×2.
 
-/** Icon keys every def may use (SPEC §6.1). Kept here so data tests can validate without the renderer. */
+import { CALIBERS } from './gunsys.js';
+import GUNS from './cat/guns.js';
+import PARTS_A from './cat/parts_a.js';
+import PARTS_B from './cat/parts_b.js';
+import ARMOR from './cat/armor.js';
+import BAGS from './cat/bags.js';
+import MEDS from './cat/meds.js';
+import GOODS_A from './cat/goods_a.js';
+import GOODS_B from './cat/goods_b.js';
+import RARE from './cat/rare.js';
+
+/** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
   'pistol', 'smg', 'shotgun', 'rifle', 'dmr', 'ammo_small', 'ammo_rifle', 'ammo_shell', 'vest_soft', 'vest_plate',
   'vest_heavy', 'helmet_cap', 'helmet', 'helmet_heavy', 'rig', 'backpack_small', 'backpack', 'backpack_large',
@@ -19,15 +31,22 @@ export const ICON_VOCAB = [
 
 /** Display names for item types (UI filters / tooltips). */
 export const TYPE_NAMES = {
-  weapon: '武器', ammo: '弾薬', armor: 'ボディアーマー', helmet: 'ヘルメット', rig: 'リグ', backpack: 'バックパック',
-  med: '医薬品', valuable: '貴重品', junk: 'ガラクタ', key: '鍵',
+  weapon: '武器', part: '改造部品', ammo: '弾薬', armor: 'ボディアーマー', helmet: 'ヘルメット', aux: '補助装備', rig: 'リグ',
+  backpack: 'バックパック', med: '医薬品', food: '食料', throw: '投げ物', tool: '整備用品', valuable: '貴重品', junk: 'ガラクタ', key: '鍵',
+};
+
+/** Kinds of goods (def.cat of valuables and junk): trade filters, loot tables and collections go by them. */
+export const CAT_NAMES = {
+  elec: '電子部品', tool: '工具', hard: '金物', ind: '産業部品', chem: '薬品・燃料', build: '建材', medsup: '医療用品', sea: '船具・漁具',
+  house: '日用品', cloth: '衣類・布', office: '事務用品', jewel: '宝飾', art: '美術・骨董', doc: '文書・情報', coll: '収集品', toy: '玩具・遊戯',
+  sport: '運動用品', souv: '土産',
 };
 
 /** Display names for calibers. */
-export const CALIBER_NAMES = { '9mm': '9mm', '556': '5.56mm', '762': '7.62mm', '12g': '12ゲージ' };
+export const CALIBER_NAMES = Object.fromEntries(Object.entries(CALIBERS).map(([k, c]) => [k, c.name]));
 
-/** Rarity labels 1..5 (index = rarity). */
-export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級'];
+/** Rarity labels 1..6 (index = rarity). 幻: a few dozen things in all, found once in a hundred raids. */
+export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級', '幻'];
 
 /**
  * All item definitions keyed by id (see SPEC §3.1 for fields).
@@ -391,4 +410,35 @@ export const ITEMS = {
   },
 };
 
-/** All item ids in definition order. */
+// ───────────────────────────── what the newer systems need to know about the items above ─────────────────────────────
+const MORE = {
+  // weapons: platform (parts that fit), reliability, sound set
+  pistol_hound: { fam: 'hnd', rel: 1.1 }, smg_wasp: { fam: 'wsp', rel: 0.95 }, sg_mule: { fam: 'mul', rel: 1.15 }, ar_kestrel: { fam: 'kes', rel: 1 },
+  br_vulture: { fam: 'vul', rel: 0.95 }, dmr_heron: { fam: 'her', rel: 1 }, smg_tern: { fam: 'trn', rel: 1, sup: 1 }, dmr_shear: { fam: 'she', rel: 1.05 },
+  sg_cormorant: { fam: 'cor', rel: 0.9 },
+  // protection: material, what is covered besides the chest
+  vest_soft: { mat: 'aramid', cov: ['belly'] }, vest_plate: { mat: 'ceramic', cov: [] }, vest_heavy: { mat: 'steel', cov: ['belly', 'neck', 'arms'] },
+  helm_cap: { mat: 'poly' }, helm_combat: { mat: 'comp' }, helm_heavy: { mat: 'steel', face: 1, hear: -15, sight: -5 },
+  // goods by kind
+  v_spool: { cat: 'doc' }, v_relay: { cat: 'elec' }, v_chart: { cat: 'doc' }, v_prism: { cat: 'sea' }, v_mallet: { cat: 'tool' }, v_axe: { cat: 'art' },
+  v_watch: { cat: 'jewel' }, v_ring: { cat: 'jewel' }, v_lighter: { cat: 'house' }, v_drive: { cat: 'elec' }, v_phone: { cat: 'elec' }, v_board: { cat: 'elec' },
+  v_battery: { cat: 'elec' }, v_fogvial: { cat: 'chem' }, v_ampoule: { cat: 'medsup' }, v_binoc: { cat: 'sea' }, v_camera: { cat: 'elec' }, v_tools: { cat: 'tool' },
+  v_goldbar: { cat: 'jewel' }, v_docs: { cat: 'doc' }, v_cat: { cat: 'art' }, v_whisky: { cat: 'house' }, v_radio: { cat: 'elec' }, v_canned: { cat: 'house' },
+  v_gauge: { cat: 'ind' }, v_manifest: { cat: 'doc' }, v_catalyst: { cat: 'ind' }, v_flarebox: { cat: 'sea' }, j_bolts: { cat: 'hard' }, j_wires: { cat: 'elec' },
+  j_tape: { cat: 'tool' }, j_valve: { cat: 'ind' }, j_filter: { cat: 'medsup' }, j_fuel: { cat: 'chem' },
+};
+for (const id in MORE) Object.assign(ITEMS[id], MORE[id]);
+// medicine in terms of the body (js/raid/body.js): bl 1 light / 2 heavy bleeding, fr fracture, sg surgery %, pk painkiller s
+Object.assign(ITEMS.bandage.use, { bl: 1 });
+Object.assign(ITEMS.hemostat.use, { bl: 2 });
+Object.assign(ITEMS.medkit.use, { bl: 1 });
+Object.assign(ITEMS.surgkit.use, { bl: 2, fr: 1, sg: 40 });
+Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
+Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
+
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE]) {
+  for (const d of list) {
+    if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
+    else ITEMS[d.id] = d;
+  }
+}
