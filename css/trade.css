@@ -260,7 +260,7 @@ p.tr-next { display: block; }
   .clinic:not(.ok) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; }
 }
 @media (max-height: 700px) {
-  @container (max-width: 419px) {   /* small phones: what it costs and the button beside the figure, not below the edge of the screen */
+  @container (min-width: 320px) and (max-width: 419px) {   /* small phones: what it costs and the button beside the figure, not below the edge of the screen */
     .clinic:not(.ok) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; gap: 8px 10px; padding: 8px 10px; }
     .clinic:not(.ok) .cl-body { gap: 9px; }
     .clinic:not(.ok) .cl-fig { width: 52px; height: 104px; }
@@ -269,6 +269,7 @@ p.tr-next { display: block; }
     #scr-hub .cl-go { padding: 0 6px; font-size: 14px; }
     #scr-hub .cl-go b { font-size: 17px; }
   }
+  @container (min-width: 320px) and (max-width: 345px) { .clinic:not(.ok) .cl-body { gap: 7px; } .clinic:not(.ok) .cl-fig { width: 42px; height: 84px; } }
 }
 @container (min-width: 660px) {
   .ins, .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
