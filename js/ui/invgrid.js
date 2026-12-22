@@ -56,7 +56,7 @@ export const fmtShort = (n) => (n < 1e4 ? fmtN(n) : (n < 1e5 ? (Math.floor(n / 1
 // ------------------------------------------------------------------ pictures
 // The art module is loaded dynamically, so a broken one costs only the pictures. A picture that was not drawn yet waits for
 // its turn: DRAW_MS per frame, so that a stash of 600 things opens at once and fills up while the player looks at it.
-const DRAW_MS = 7, KEEP = 640;
+const DRAW_MS = 7, KEEP = 640, OUT = 6, LATE_MS = 120;   // OUT: pictures being encoded at a time
 let iconURL = null, iconBlob = null, raf = 0;     // iconBlob: encoded in the background; null once a page refuses such pictures
 const urls = new Map(), queue = [], waiting = [];
 export const ready = () => !!iconURL;
@@ -89,11 +89,18 @@ function keep(k, u) {
   urls.delete(old);
   if (v.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(v), 4000);   // it may be loading right now
 }
-/** Draw a picture whose turn has come; the encoding does not hold up the frame. */
+/**
+ * Draw a picture whose turn has come; the encoding does not hold up the frame. The browser does it when it is idle, which a
+ * running raid never is: a picture that is LATE_MS late is encoded on the spot, and so is the rest of the queue.
+ */
+const out = new Set();
+let busy = false;
 function draw(q) {
-  if (!iconBlob || urls.has(q.k)) { show(q.img, iconSrc(q.d, q.rot, q.px)); return; }
+  if (!iconBlob || busy || urls.has(q.k)) { show(q.img, iconSrc(q.d, q.rot, q.px)); return; }
+  q.t = performance.now(); out.add(q);
   iconBlob(q.d, q.px, dpr(), !!q.rot, (u) => {
-    if (!u || urls.has(q.k)) { if (u) URL.revokeObjectURL(u); u = iconSrc(q.d, q.rot, q.px); } else keep(q.k, u);
+    out.delete(q);
+    if (!u || urls.has(q.k)) { if (u) URL.revokeObjectURL(u); if (q.img._want !== q.k) return; u = iconSrc(q.d, q.rot, q.px); } else keep(q.k, u);
     if (q.img._want !== q.k) return;
     if (u.startsWith('blob:')) q.img.onerror = () => {       // object URLs are not allowed on this page: back to data URLs
       q.img.onerror = null; iconBlob = null;
@@ -106,12 +113,14 @@ function draw(q) {
 function drawSome() {
   raf = 0;
   const t = performance.now();
-  while (queue.length && performance.now() - t < DRAW_MS) {
+  for (const q of out) if (t - q.t > LATE_MS) { busy = true; out.delete(q); queue.unshift(q); }
+  while (queue.length && (busy || out.size < OUT) && performance.now() - t < DRAW_MS) {
     const q = queue.shift();
     if (q.img._want !== q.k) continue;             // the element shows something else by now
     draw(q);
   }
-  if (queue.length) raf = requestAnimationFrame(drawSome);
+  if (!queue.length && !out.size) busy = false;
+  if (queue.length || out.size) raf = requestAnimationFrame(drawSome);
 }
 function show(img, src) {
   img._want = null;
