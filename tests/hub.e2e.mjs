@@ -569,7 +569,7 @@ async function run(width, height, notch) {
           const y2 = v.top + (r.player.y - c.y) * c.zoom + c.vh / 2, x2 = v.left + (r.player.x - c.x) * c.zoom + c.vw / 2, under = off(x2, y2) < 3, a = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number);
           if (under !== e.classList.contains('thru') || (under && a[3] > 0.6)) return { edge: [x2, y2].map(Math.round), box: [q.left, q.top, q.right, q.bottom].map(Math.round), cls: e.className, a, on: [], clear: false, breaks: [] };
         }
-        return { text: document.querySelector('.tp-t').textContent, box: [q.left, q.top, q.right, q.bottom].map(Math.round), player: [x, y].map(Math.round), on: Object.keys(B).filter((k) => B[k] && off(B[k].x, B[k].y) < B[k].r), clear: off(x, y) > 6 && q.left >= 0 && q.right <= innerWidth, breaks: T.breaks(e) };
+        return { text: document.querySelector('.tp-t').textContent, box: [q.left, q.top, q.right, q.bottom].map(Math.round), player: [x, y].map(Math.round), on: Object.keys(B).filter((k) => B[k] && (B[k].visible || !k.startsWith('throw')) && off(B[k].x, B[k].y) < B[k].r), clear: off(x, y) > 6 && q.left >= 0 && q.right <= innerWidth, breaks: T.breaks(e) };
       }, i);
       seen.push(tip.text);
       if (tip.on.length || !tip.clear || tip.breaks.length) bad.push(tip);

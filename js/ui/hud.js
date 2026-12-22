@@ -186,7 +186,7 @@ let gReceived = -1;
 let wW = undefined, wG = null, wId = null, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1, wCond = -2;
 let nameT = 0;                // s the name of the gun still stands over its box
 // treatment, throwing, locks: looked up a few times a second (they walk through the bags)
-let pick = null, pickUses = 0, pickImg = null, thr = null, thrNext = null, thrImg = null, thrNextImg = null, thrId = null;
+let pick = null, pickUses = 0, pickImg = null, thr = null, thrNext = null, thrImg = null, thrNextImg = null, thrId = null, thrShown = false;
 let iObj = null, iWay = null, iImg = null;
 let lkOn = false, lkProg = -1, lkSec = -1, lkWay = '';
 let exOn = false, exN = -1, exProg = -1, exName = null;
@@ -264,7 +264,7 @@ function build() {
     // burning supply flare off-screen: arrow and distance at the edge of the free play area
     '<div class="hud-flare" aria-hidden="true"><span class="hf-arr">' + svg(IC.arrow, 'f') + '</span><b class="num"></b></div>' +
     // interact prompt (full contextual label next to the interact button)
-    '<div class="hud-prompt" hidden><span class="hp-key num">F</span><span class="hp-t"></span></div>' +
+    '<div class="hud-prompt" hidden><span class="hp-key num">F</span><span class="hp-l"><span class="hp-t"></span><span class="hp-c"></span></span></div>' +
     // weapon card (bottom-centre)
     '<div class="hud-wp hud-tap" role="button" tabindex="-1" aria-label="武器を持ち替える">' +
       '<span class="hw-l"><span class="hw-pic"><i class="hw-gun"></i></span>' +
@@ -310,7 +310,7 @@ function build() {
   E.col = q('.hud-col'); E.tip = q('.hud-tip'); E.tipN = q('.tp-n'); E.tipT = q('.tp-t'); E.tipX = q('.tp-x');
   E.toasts = q('.hud-toasts'); E.feed = q('.hud-feed');
   E.flare = q('.hud-flare'); E.flArr = q('.hf-arr'); E.flDist = q('.hud-flare b');
-  E.prompt = q('.hud-prompt'); E.promptT = q('.hp-t'); E.promptK = q('.hp-key');
+  E.prompt = q('.hud-prompt'); E.promptT = q('.hp-t'); E.promptC = q('.hp-c'); E.promptK = q('.hp-key');
   E.wp = q('.hud-wp'); E.wName = q('.hw-name'); E.wMode = q('.hw-mode'); E.wAmmo = q('.hw-ammo');
   E.wMag = q('.hw-mag'); E.wRes = q('.hw-res'); E.wSlots = q('.hw-slots'); E.wAct = q('.hw-act'); E.wProg = q('.hw-prog i');
   E.wGun = q('.hw-gun'); E.wHush = q('.hw-hush'); E.wCond = q('.hw-cond'); E.wCondN = q('.hw-cond b'); E.wCal = q('.hw-cal'); E.wJam = q('.hw-jam span');
@@ -444,10 +444,12 @@ function syncLayout(force) {
     colW = clamp(2 * halfFree(thumbs, colTop, colMax, 8), 200, 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
     // have five lines and hide the player on a small phone); its band is as high as its lines, and these depend on the width
+    // (the throw button counts only while it is there: the first raid starts without anything to throw)
+    const beside = thumbs.filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
     tipW = 400;
     for (let k = 0; k < 4; k++) {
       let l = sf.l + 12, r = w - sf.r - 12;
-      for (const c of thumbs) {
+      for (const c of beside) {
         if (c.y + c.r + 8 <= colTop || c.y - c.r - 8 >= colTop + tipH(tipW)) continue;
         if (c.x < w / 2) l = Math.max(l, c.x + c.r + 8); else r = Math.min(r, c.x - c.r - 8);
       }
@@ -579,7 +581,9 @@ function fitColumn() {
 }
 
 /** Estimated width (with the key cap on desktop) and left edge of the interact prompt. */
-const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + txt.length * 13);
+const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + (costAt(txt) > 0 ? Math.max(costAt(txt), (txt.length - costAt(txt)) * 0.93) : txt.length) * 13);
+/** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
+const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
 const promptX = (pw) => (LZ.prSide < 0 ? LZ.prX - pw : LZ.prSide > 0 ? LZ.prX : LZ.prX - pw / 2);
 
 /** Would the interact prompt touch a visible block of the column? */
@@ -1065,7 +1069,7 @@ function updateButtons(raid, p) {
   // full contextual label beside the button (or above the weapon card without touch controls)
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
   const txt = t && !work ? t.label : null;
-  if (txt !== promptTxt) { promptTxt = txt; if (txt) { setText(E.promptT, txt); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); } }
+  if (txt !== promptTxt) { promptTxt = txt; if (txt) { const i = costAt(txt); setText(E.promptT, i ? txt.slice(0, i) : txt); setText(E.promptC, i ? txt.slice(i + 1, -1) : ''); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); } }
   const pOn = !!txt && !promptBlocked(txt);
   if (pOn !== promptOn) { promptOn = pOn; show(E.prompt, pOn); }
 
@@ -1098,6 +1102,8 @@ function updateButtons(raid, p) {
     Input.setButton('throw', B_THROW);
     Input.setButton('throwNext', B_NEXT);
     Input.setButton('sprint', B_SPRINT);
+    if (tips && B_THROW.visible !== thrShown) LY.w = -1;   // the tip card makes room
+    thrShown = B_THROW.visible;
   } catch (e) { /* input not ready */ }
 }
 
@@ -2310,6 +2316,7 @@ export const HUD = {
     for (let i = 0; i < WEDGE_N; i++) if (wAge[i] < WEDGE_LIFE) { wedges++; wedge.push([wX[i], wY[i], wR[i]].map(Math.round)); }
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
+      danger: { nades: nadeN, cloud: hzKind, radio: !!rdA },
       flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 

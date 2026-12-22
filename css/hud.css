@@ -390,7 +390,10 @@
   white-space: nowrap;
   animation: hud-fade .15s ease;
 }
+.hp-l { display: flex; flex-direction: column; min-width: 0; }
 .hp-t { overflow: hidden; text-overflow: ellipsis; }
+.hp-c { font-size: 12px; font-weight: 500; }
+.hp-c:empty { display: none; }
 #hud.pr-l .hud-prompt { left: auto; right: var(--pr-x); }
 .hp-key { display: none; }
 #hud:not(.touch) .hud-prompt { left: 50%; right: auto; top: auto; bottom: calc(var(--sb) + 76px); transform: translateX(-50%); }
