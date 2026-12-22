@@ -34,6 +34,19 @@
 .qb:disabled { color: var(--mist-2); opacity: .45; cursor: default; }
 #scr-hub .qb .ic { width: 18px; height: 18px; }
 
+/* a group that opens on a tap (foldHTML) */
+#scr-hub .fold { padding: 0; overflow: hidden; }
+.fold summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px 0 14px; color: var(--bone); cursor: pointer; list-style: none; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::marker { content: ''; }
+#scr-hub .fold summary:focus-visible { outline-offset: -3px; border-radius: 10px; }
+.fold summary > b { font-size: 13.5px; }
+.fold-n { padding: 0 8px; border-radius: 9px; background: rgba(159, 179, 171, 0.14); color: var(--mist); font-size: 14px; font-weight: 700; line-height: 19px; }
+.fold-s { color: var(--mist); font-size: 12px; }
+#scr-hub .fold summary > .ic { width: 18px; height: 18px; margin-left: auto; color: var(--mist); transform: rotate(90deg); transition: transform .18s var(--ease); }
+#scr-hub .fold[open] summary > .ic { transform: rotate(-90deg); }
+.fold-b { padding: 0 7px 8px; }
+
 /* ---- the card */
 #modal [role="dialog"]:focus { outline: none; }
 .dlg.card { display: flex; flex-direction: column; width: min(100%, 700px); padding: 0; overflow: hidden; }

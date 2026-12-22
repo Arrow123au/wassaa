@@ -62,7 +62,7 @@ function nextHTML(p, id) {
 function whoHTML(p, id, young) {
   const T = TRADERS[id], line = lineOf(id);
   return '<header class="tr-who" data-tint="' + T.color + '"><span class="tr-emb">' + face(id) + '</span><div class="tr-id"><h3 class="tr-name">' + esc(T.name) + '</h3><span class="tr-role">' + esc(T.title) + '</span>' +
-    (young ? '' : '<span class="tr-trust">信頼 ' + pips(trustLevel(p, id)) + '</span>') + '</div><p class="tr-line' + (line.sour ? ' sour' : '') + '">' + tx(line.text) + '</p>' + (young ? '' : nextHTML(p, id)) + '</header>';
+    (young ? '' : '<span class="tr-trust">信頼 ' + pips(trustLevel(p, id)) + '</span>') + '</div><p class="tr-line' + (line.sour ? ' sour' : '') + '">' + tx(line.text) + '</p>' + (young || trade.view !== 'goods' ? '' : nextHTML(p, id)) + '</header>';
 }
 const chipRow = (list, on, act) => '<div class="tr-cats" role="group" aria-label="分類">' + list.map(([k, l]) => '<button class="chip-btn' + (on === k ? ' on' : '') + '" type="button" data-act="' + act + '" data-v="' + k + '" aria-pressed="' + (on === k) + '">' + l + '</button>').join('') + '</div>';
 /** Chips for the kinds in a list of definitions: '' when there is little to sort out. */
