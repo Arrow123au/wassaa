@@ -510,7 +510,7 @@ between loot zones and toward extracts and fight anyone. Group alert within 10 t
 state changes (suspicious/combat) for voice/HUD. Keep `a.brain.state` ('patrol'|'suspicious'|'investigate'|'combat'|
 'search'|'return') and `a.alert` (0..1) up to date. Budget: ≤ 2 A* searches per frame total (queue), LOS checks
 staggered (each AI re-evaluates perception at 8–12 Hz). Must never throw. A grenade, fire or gas at their feet is noticed late
-by some (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a third of the rivals are caught by a
+by some (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a fifth of the rivals are caught by a
 splinter grenade thrown at somebody who stands.
 
 Fights between the factions stay local, so that a runner who takes his time finds neither an empty map nor a dead boss:
