@@ -920,7 +920,7 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .inv-hub.low .inv-body { padding: 6px 8px 8px; gap: 10px; }
 .inv-hub.low .inv-stash { padding-left: 8px; }
 .inv-hub.low .chip { height: 34px; padding: 0 10px; }
-.inv-hub.low .ist-stow { min-height: 40px; }
+.inv-hub.low .ist-stow { min-height: 44px; margin-bottom: 6px; }
 /* a narrow pane: the button of the filters says which one is on, the row of chips has no room */
 .ist-t .fl { display: none; }
 .inv-hub.low .ist-chips { display: none; }
@@ -1078,7 +1078,7 @@ button.is { padding: 0; font: inherit; color: inherit; text-align: left; cursor:
 .mod-nav { flex: 0 0 40px; display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0; border: 0; background: transparent; color: var(--bone-2); cursor: pointer; }
 .mod-nav:disabled { opacity: .2; }
 .mod-nav .ic { width: 22px; height: 22px; }
-.mod-st { position: relative; flex: 1 1 150px; min-height: 140px; display: grid; grid-template: auto 1fr auto / repeat(4, minmax(0, 1fr)); gap: 0 6px; }
+.mod-st { position: relative; flex: 1 1 150px; min-height: 140px; max-height: 400px; display: grid; grid-template: auto 1fr auto / repeat(4, minmax(0, 1fr)); gap: 0 6px; }
 .mod-ln { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .mod-ln path { fill: none; stroke: rgba(159, 179, 171, .34); stroke-width: 1; }
 .mod-ln circle { fill: var(--bone-2); }

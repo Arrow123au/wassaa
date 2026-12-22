@@ -1907,7 +1907,7 @@ class Session {
     if (!loc || loc.kind !== d.loc.kind || (loc.kind === 'slot' ? loc.slot !== d.loc.slot : loc.grid !== d.loc.grid)) return false;
     const t = d.target;
     // the raid goes on under the finger: a reload may have used up the stack we were aiming at
-    if (t.item && !(t.grid && t.grid.items.some((e) => e.it === t.item))) return false;
+    if (t.item && (t.kind === 'onto' ? !this.locate(t.item) : !(t.grid && t.grid.items.some((e) => e.it === t.item)))) return false;
     let ok = false;
     switch (t.kind) {
       case 'cell': ok = this.moveToCell(it, loc, t.grid, t.x, t.y, t.r); break;
