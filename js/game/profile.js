@@ -9,9 +9,10 @@ import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
-import { addTrust, mendShop, noteSold, shopState, traderStock } from './shop.js';
+import { addTrust, mendShop, noteSold, shopState, traderStock, trustLevel } from './shop.js';
 import { bodyAfterRaid, claimInsurance, mendCare, payInsurance, settleBody } from './care.js';
-import { dexAdd, dexNote, mendDex, rollRumor } from './dex.js';
+import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
+import { CAT_NAMES } from '../data/items.js';
 
 export const PROFILE_VERSION = 1;
 export const SLOTS = ['primary', 'secondary', 'helmet', 'aux', 'armor', 'rig', 'backpack'];
@@ -186,9 +187,15 @@ export function hotDemand(p) {
   return demand.ids;
 }
 
-/** True when item id is currently in Minato's +35% hot-demand list for profile `p`. */
+/** The kind of goods (CAT_NAMES of js/data/items.js) Minato pays +35% for, beside the three single items: changes with the same list. */
+export function hotCat(p) {
+  const round = Math.floor(demandCount(p) / HOT_ROUND), cats = BROKER.hotCats;
+  return cats[(makeRng((0x43415453 ^ Math.imul(Math.floor(round / cats.length) + 1, 0x9e3779b1)) >>> 0).shuffle([...cats.keys()]))[round % cats.length]];
+}
+
+/** Does Minato pay +35% for this item at the moment: one of hotDemand, or of the kind hotCat? */
 export function isHotItem(p, id) {
-  return !!(p && typeof id === 'string' && hotDemand(p).includes(id));
+  return !!(p && typeof id === 'string' && (hotDemand(p).includes(id) || def(id).cat === hotCat(p)));
 }
 
 /** Who buys `it`: the trader of its trade, for wanted goods Minato. Returns a trader id. */
@@ -206,6 +213,7 @@ export function sellPrice(it, p = null) {
     const free = issuedRounds(it);
     v = Math.round((ownValue(it) - (free && free * def(it.ld.a).value)) * payRate(def(it))[1]);
     if (isHotItem(p, it.id)) v = Math.round(v * (BROKER.hotMul || 1.35));
+    if (p && p.sets) v = Math.round(v * (1 + setPerk(p, 'sell') / 100));
   }
   if (it.g) for (const e of it.g.items) v += sellPrice(e.it, p);
   return v;
@@ -415,6 +423,9 @@ export function refreshTasks(p) {
       s.progress = Math.min(t.goal.n, archived(p, t.goal.map).length);
       if (s.state !== 'locked') s.state = s.progress === t.goal.n ? 'done' : 'active';
     }
+    const at = s.state === 'locked' || s.state === 'active' ? standing(p, t.goal) : null;
+    if (at !== null && at > (s.progress || 0)) s.progress = Math.min(t.goal.n || 1, at);
+    if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) s.state = 'done';
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
     if (reqOk && (t.minLevel || 1) <= p.level) {
@@ -424,6 +435,23 @@ export function refreshTasks(p) {
     }
   }
   return became;
+}
+
+/** Kills of a raid that count for a goal: by faction, or from the log ([faction, class of the gun, head, metres]) when it asks how. */
+function killsFor(g, kills, log) {
+  if (!g.wclass && !g.head && !g.from) return g.faction ? kills[g.faction] || 0 : Object.values(kills).reduce((s, n) => s + n, 0);
+  return (log || []).filter(([f, cls, head, m]) => (!g.faction || f === g.faction) && (!g.wclass || cls === g.wclass) && (!g.head || head) && m >= (g.from || 0)).length;
+}
+
+/** Goals that ask how the player stands, not for something done in a raid: null for all others. */
+function standing(p, g) {
+  switch (g.type) {
+    case 'streak': return p.stats.streak || 0;
+    case 'trust': return trustLevel(p, g.trader);
+    case 'dex': return dexCount(p).have;
+    case 'sets': return Object.values(p.sets || {}).filter((v) => v === true).length;
+    default: return null;
+  }
 }
 
 function progressTask(p, t, amount, out) {
@@ -439,19 +467,29 @@ export function handoverGrids(p) {
   return [p.stash, lo.pockets, lo.rig && lo.rig.g, lo.backpack && lo.backpack.g, lo.pouch].filter(Boolean);
 }
 
+/** Ids a handover would take, the cheapest first: the one it asks for, or everything of its kind of goods. */
+export function handoverList(p, t) {
+  const g = t.goal, grids = handoverGrids(p);
+  if (!g.cat) return countItem(grids, g.item) > 0 ? [g.item] : [];
+  return [...new Set(allItems(grids).filter((it) => def(it).cat === g.cat).map((it) => it.id))].sort((a, b) => def(a).value - def(b).value);
+}
+/** Units the player could hand over now. */
+export function handoverHave(p, t) { const grids = handoverGrids(p); return handoverList(p, t).reduce((n, id) => n + countItem(grids, id), 0); }
+
 /** Hand over items (stash first, then the loadout grids) for a handover task. */
 export function handover(p, taskId) {
   const t = taskDef(taskId);
   const s = p.tasks[taskId];
   if (!t || !s || s.state !== 'active' || t.goal.type !== 'handover') return { ok: false, msg: '' };
   const need = (t.goal.n || 1) - (s.progress || 0);
-  const grids = handoverGrids(p);
-  const have = countItem(grids, t.goal.item);
-  if (have <= 0) return { ok: false, msg: def(t.goal.item).name + ' を持っていない' };
-  const got = takeItems(grids, t.goal.item, Math.min(need, have));
+  const grids = handoverGrids(p), what = t.goal.cat ? CAT_NAMES[t.goal.cat] : def(t.goal.item).name;
+  const list = handoverList(p, t);
+  if (!list.length) return { ok: false, msg: what + 'を持っていない' };
+  let got = 0;
+  for (const id of list) { if (got >= need) break; got += takeItems(grids, id, need - got); }
   const done = [];
   progressTask(p, t, got, done);
-  return { ok: true, msg: def(t.goal.item).name + ' ×' + got + ' を納品', done: done.length > 0 };
+  return { ok: true, msg: what + ' ×' + got + ' を納品', done: done.length > 0 };
 }
 
 /** Claim rewards for a finished task. */
@@ -469,8 +507,10 @@ export function claimTask(p, taskId) {
   p.credits += r.cr || 0;
   const lv = addXp(p, r.xp || 0);
   s.state = 'claimed';
+  const trust = addTrust(p, t.giver || 'minato', r.trust || r.cr || 0);
+  noteOwned(p);
   const unlocked = refreshTasks(p);
-  return { ok: true, msg: '報酬を受け取った', levelUps: lv, unlocked };
+  return { ok: true, msg: '報酬を受け取った', levelUps: lv, unlocked, trust, trader: t.giver || 'minato' };
 }
 
 // ------------------------------------------------------------------ raids
@@ -568,7 +608,7 @@ export function applyRaidResult(p, result, opts = {}) {
   // task progress
   for (const t of ALL_TASKS) {
     // Older results without a map came from the port. Use the actual raid, never the current hub selection.
-    if ((t.goal.map ?? 'port') !== (result.map ?? 'port')) continue;
+    if (t.goal.map !== 'any' && (t.goal.map ?? 'port') !== (result.map ?? 'port')) continue;
     const s = p.tasks[t.id];
     if (!s) continue;
     const g = t.goal;
@@ -580,7 +620,8 @@ export function applyRaidResult(p, result, opts = {}) {
     }
     if (s.state !== 'active') continue;
     switch (g.type) {
-      case 'kill': if (k[g.faction]) progressTask(p, t, k[g.faction], done); break;
+      case 'kill': { const n = killsFor(g, k, result.log); if (n) progressTask(p, t, n, done); break; }
+      case 'unlock': if (result.unlocked > 0) progressTask(p, t, result.unlocked, done); break;
       case 'extract': if (result.state === 'extracted' && (!g.signal || recording)) progressTask(p, t, 1, done); break;
       case 'extract_via': if (result.state === 'extracted' && result.exId === g.extract) progressTask(p, t, 1, done); break;
       case 'switch': if ((result.switches || []).includes(g.switch)) progressTask(p, t, 1, done); break;

@@ -76,7 +76,7 @@ export const XP = {
   kill: { stray: 100, warden: 250, rival: 350, boss: 1200 },
   extract: 400,
   perCR: 1 / 100,
-  levels: [0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000],
+  levels: [0, 1000, 2500, 4500, 7000, 10000, 14000, 19000, 25000, 32000, 41000, 52000, 65000, 80000, 98000, 120000, 146000, 176000, 210000, 250000],
 };
 
 export const ECON = { startCredits: 25000, buyMul: 1.25, sellMul: 0.55 };
@@ -98,4 +98,4 @@ export const HOSTILE = {
   rival:  { runner: 1, stray: 1, warden: 1, boss: 1 },
 };
 
-export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 7], ground: [6, 4] };
+export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 8], ground: [6, 4] };

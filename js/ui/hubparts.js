@@ -7,10 +7,10 @@ import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { RAID, XP } from '../config.js';
 import { def, itemValue, itemWeight, itemSize, itemBadge } from '../game/itemutil.js';
-import { allItems, countItem } from '../game/inventory.js';
+import { allItems } from '../game/inventory.js';
 import {
   SLOTS, SLOT_NAMES, offersFor, buy, sell, sellPrice, netWorth, freeKitState, claimFreeKit, deployWarning, deployNotes, packedLoot, stowLoot,
-  handover, handoverGrids, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, hotLeft, isHotItem, ownedItems, quickResupply,
+  handover, handoverHave, handoverWarning, claimTask, taskDef, hasIssued, levelUpNote, hotDemand, hotLeft, isHotItem, ownedItems, quickResupply,
 } from '../game/profile.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import * as TraderData from '../data/traders.js';
@@ -37,6 +37,7 @@ const CALIBER_NAMES = ItemData.CALIBER_NAMES || {};
 const WCLASS_NAMES = { pistol: '拳銃', smg: '短機関銃', shotgun: '散弾銃', rifle: '小銃', dmr: '精密射手銃' };
 
 const pick = (a) => (a && a.length ? a[Math.floor(Math.random() * a.length)] : '');
+const goalPlace = (goal) => { try { return TaskData.goalPlace(goal); } catch (e) { return ''; } };
 const goalText = (goal) => { try { return TaskData.goalText ? TaskData.goalText(goal) : ''; } catch (e) { return ''; } };
 
 export function isTouch() { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
@@ -735,13 +736,13 @@ function taskCard(p, t) {
   let act = '';
   if (s.state === 'done') act = '<button class="btn primary" type="button" data-act="claim" data-id="' + esc(t.id) + '">受け取る</button>';
   else if (s.state === 'active' && t.goal && t.goal.type === 'handover') {
-    const have = countItem(handoverGrids(p), t.goal.item);
+    const have = handoverHave(p, t);
     act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品<span class="tk-have">所持 ' + have + '点</span></button>';
   } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + ph(lockText(p, t)) + '</div>';
   return '<article class="panel tk st-' + esc(s.state) + '" data-task="' + esc(t.id) + '">' +
     '<header class="tk-h"><h4 class="tk-name">' + esc(t.name) + '</h4>' + (label ? '<span class="tag ' + tcls + '">' + label + '</span>' : '') + '</header>' +
     (s.state === 'locked' ? '' : '<p class="tk-desc">' + tx(t.desc) + '</p>') +
-    '<div class="tk-goal"><span>' + (t.goal.type === 'handover' && !t.goal.map ? '' : '<small>' + esc(mapById(t.goal.map).name) + '</small><wbr>') + ph(goalText(t.goal).replace(/(出撃で|分の|を)(?=.)/g, '$1|')) + '</span>' + (s.state !== 'locked' && (n > 1 || t.goal.type === 'handover') ? '<b class="num">' + fmt(prog) + '/' + fmt(n) + '</b>' : '') + '</div>' +
+    '<div class="tk-goal"><span>' + (goalPlace(t.goal) ? '<small>' + esc(goalPlace(t.goal)) + '</small><wbr>' : '') + ph(goalText(t.goal).replace(/(出撃で|分の|を)(?=.)/g, '$1|')) + '</span>' + (s.state !== 'locked' && (n > 1 || t.goal.type === 'handover') ? '<b class="num">' + fmt(prog) + '/' + fmt(n) + '</b>' : '') + '</div>' +
     (s.state === 'locked' ? '' : '<div class="bar tk-bar"><i data-p="' + frac.toFixed(3) + '"></i></div>') +
     '<div class="tk-foot"><div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (rw.cr ? '<b class="num">+' + fmt(rw.cr) + ' CR</b>' : '') + (rw.xp ? '<b class="num">+' + fmt(rw.xp) + ' XP</b>' : '') + items + '</div>' +
     (act ? '<div class="tk-act">' + act + '</div>' : '') +

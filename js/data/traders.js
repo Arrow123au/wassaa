@@ -42,6 +42,8 @@ export const BROKER = {
     { id: 'v_catalyst', minLevel: 4 }, { id: 'v_fogvial', minLevel: 4 },
     { id: 'v_axe', minLevel: 5 },
   ],
+  /** Kinds of goods that are wanted in turn (profile.hotCat). */
+  hotCats: ['elec', 'jewel', 'tool', 'doc', 'medsup', 'art', 'ind', 'coll', 'sea', 'office', 'chem', 'hard', 'toy', 'house'],
   hotMul: 1.35,
   offers: [
     // guns

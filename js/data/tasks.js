@@ -1,10 +1,17 @@
-// Task (job) data (data agent). All tasks are given by Broker Minato; desc is written in his voice.
+// Task (job) data. These are given by Broker Minato, desc in his voice; the jobs of the other traders are in jobs.js.
 // Goal semantics (implemented by core profile.js):
 //   extract       survive & extract n times            kill        kill n of `faction`
 //   handover      hand n × `item` over from the stash  switch      flip `switch` during a raid
 //   extract_via   extract through `extract` n times    loot_value  extract with ≥ n CR of loot found in ONE raid
+//   unlock        open n locked containers             streak      extract n times in a row
+//   trust         reach trust level n with `trader`    dex / sets  n kinds in the 図鑑 / n collections complete
+// kill also takes wclass (class of the gun, 'throw' for throwables), head: true and from (at least so many metres away);
+// handover takes `cat` (a kind of goods, CAT_NAMES) instead of an item: any n pieces of it. map: 'any' counts on every map.
 // Tasks unlock when every id in `requires` is claimed and the player level ≥ minLevel.
-import { ITEMS } from './items.js';
+import { CAT_NAMES, ITEMS } from './items.js';
+import { TRADERS } from './traders.js';
+import { WCLASS } from './gunsys.js';
+import { TRADER_TASKS } from './jobs.js';
 import { MAPS, mapById } from './maps.js';
 import { STATIONS, recordingsFor } from './signals.js';
 
@@ -26,8 +33,9 @@ export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン',
 export function factionName(faction, map) {
   return faction === 'boss' ? mapById(map).boss?.name || FACTION_NAMES.boss : FACTION_NAMES[faction];
 }
+const WCLASS_TEXT = Object.fromEntries(Object.entries(WCLASS).map(([k, c]) => [k, c.name || k]));
 /** Valid goal types. */
-export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value'];
+export const GOAL_TYPES = ['extract', 'kill', 'handover', 'switch', 'extract_via', 'loot_value', 'unlock', 'streak', 'trust', 'dex', 'sets'];
 
 /**
  * Original port campaign, in recommended order. A goal without a map id belongs to the port.
@@ -263,8 +271,14 @@ export const SIGNAL_TASKS = [
 ];
 
 /** All campaigns, sharing a single id namespace for saves and rewards. */
-export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS, ...SIGNAL_TASKS];
+export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS, ...SIGNAL_TASKS, ...TRADER_TASKS];
 export const TASK_BY_ID = Object.fromEntries(ALL_TASKS.map((t) => [t.id, t]));
+
+/** Where a goal is worked on: the name of a map, 「どの場所でも」, or '' when it is not done in raids. */
+export function goalPlace(goal) {
+  if (!goal || ['trust', 'dex', 'sets'].includes(goal.type) || (goal.type === 'handover' && !goal.map)) return '';
+  return goal.map === 'any' || goal.type === 'streak' ? 'どの場所でも' : mapById(goal.map).name;
+}
 
 /**
  * Short Japanese objective line for a goal, e.g. 'ストレイを5人倒す'. Never throws.
@@ -283,10 +297,17 @@ export function goalText(goal, names) {
     case 'extract':
       if (goal.signal) return '無線記録を' + n + '件持ち帰る';
       return n > 1 ? `${n}回脱出する` : '霧の中から脱出する';
-    case 'kill':
-      if (goal.faction === 'boss') return factionName('boss', map) + 'を倒す';
-      return `${FACTION_NAMES[goal.faction] || '敵'}を${n}人倒す`;
-    case 'handover': return `${(ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;
+    case 'kill': {
+      if (goal.faction === 'boss') return goal.map === 'any' ? `各地の頭目を${n}人倒す` : factionName('boss', map) + 'を倒す';
+      const how = (goal.from ? goal.from + 'm以上から' : '') + (goal.wclass ? (goal.wclass === 'throw' ? '投てき物' : WCLASS_TEXT[goal.wclass]) + 'で' : '');
+      return `${how}${FACTION_NAMES[goal.faction] || '敵'}${goal.head ? 'の頭を撃って' : 'を'}${n}人倒す`;
+    }
+    case 'handover': return `${goal.cat ? CAT_NAMES[goal.cat] : (ITEMS[goal.item] && ITEMS[goal.item].name) || goal.item || '品'}を${n}点納品する`;
+    case 'unlock': return `鍵のかかった箱を${n}個開ける`;
+    case 'streak': return `${n}回続けて生還する`;
+    case 'trust': return `${TRADERS[goal.trader] ? TRADERS[goal.trader].name : ''}の信頼を${n}に上げる`;
+    case 'dex': return `図鑑に${n}種を載せる`;
+    case 'sets': return `収集品を${n}組そろえる`;
     case 'switch': return `${swName(goal.switch)}を起動する`;
     case 'extract_via': return `${exName(goal.extract)}${exitParticle(map, goal.extract)}脱出する` + (n > 1 ? `（${n}回）` : '');
     case 'loot_value': return `1回の出撃で${n.toLocaleString('ja-JP')} CR分の戦利品を持ち帰る`;

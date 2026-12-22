@@ -6,19 +6,21 @@ import { def, itemValue, newItem, wear, WEAR_MAX } from './itemutil.js';
 import { allItems, autoPlace, removeItem } from './inventory.js';
 import { raidPerks, moduleLevel } from './hideout.js';
 import { shopRound, addTrust } from './shop.js';
+import { setPerk } from './dex.js';
 import { applyUse, BODY, BODY_HP, embody, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
 /** per minute: hp share of every part, a destroyed part starts at half of it; water and energy up to `meal`; frac: minutes until a bone holds */
 export const REST = { hp: 0.03, broken: 0.5, food: 3, meal: 70, frac: 25, perLevel: 0.5 };
 
+const restRate = (p) => (1 + REST.perLevel * moduleLevel(p, 'med')) * (1 + setPerk(p, 'rest') / 100);
 const well = (b) => !b.frac.length && PARTS.every((k) => b.hp[k] >= 0.995) && b.w >= REST.meal && b.e >= REST.meal;
 
 /** The body at this moment: rested since it was saved. null = nothing wrong. Does not change the profile. */
 export function bodyNow(p, now = Date.now()) {
   const s = p.body;
   if (!s || !s.hp) return null;
-  const min = Math.max(0, Math.min(1e5, (now - (s.at || now)) / 60000)) * (1 + REST.perLevel * moduleLevel(p, 'med'));
+  const min = Math.max(0, Math.min(1e5, (now - (s.at || now)) / 60000)) * restRate(p);
   const b = { hp: {}, frac: min >= REST.frac - (s.fr || 0) ? [] : (s.frac || []).slice(), w: Math.max(s.w, Math.min(REST.meal, s.w + REST.food * min)), e: Math.max(s.e, Math.min(REST.meal, s.e + REST.food * min)), fr: (s.fr || 0) + min, at: now };
   for (const k of PARTS) b.hp[k] = Math.min(1, (s.hp[k] ?? 1) + REST.hp * min * ((s.hp[k] ?? 1) <= 0 ? REST.broken : 1));
   return well(b) ? null : b;
@@ -34,7 +36,7 @@ export function bodyReport(p, now = Date.now()) {
   for (const q of parts) { hp += q.share * BODY[q.id].hp; low = Math.min(low, q.share); }
   const share = hp / BODY_HP, bones = parts.some((q) => q.frac), gone = parts.some((q) => q.gone);
   const worst = gone || bones || share < 0.5 || low < 0.25 ? 'bad' : share < 0.93 ? 'light' : 'ok';
-  const rate = 1 + REST.perLevel * moduleLevel(p, 'med');
+  const rate = restRate(p);
   const minutes = Math.ceil(Math.max((1 - low) / REST.hp, bones ? REST.frac - (b.fr || 0) : 0) / rate);
   return { hp: Math.round(hp), max: BODY_HP, share, worst, label: { ok: '良好', light: '軽傷', bad: '重傷' }[worst], parts, w: Math.round(b ? b.w : 100), e: Math.round(b ? b.e : 100), minutes: worst === 'ok' ? 0 : minutes };
 }
@@ -73,6 +75,8 @@ export function clinicOffer(p, now = Date.now()) {
   if (b.frac.length) rows.push({ label: '骨折の固定（' + b.frac.length + 'か所）', cr: b.frac.length * CLINIC.frac });
   const meal = Math.max(0, 100 - b.w) + Math.max(0, 100 - b.e);
   if (meal >= 1) rows.push({ label: '水と食事', cr: Math.round(meal * CLINIC.meal / 10) * 10 });
+  const less = setPerk(p, 'care');
+  if (less) for (const r of rows) r.cr = Math.round(r.cr * (1 - less / 100) / 10) * 10;
   const cr = rows.reduce((s, r) => s + r.cr, 0);
   const rep = bodyReport(p, now);
   return cr ? { rows, cr, free: p.credits < Math.max(CLINIC.poor, cr) && p.credits < CLINIC.poor * 2 && (rep.worst === 'bad' || rep.w < 40 || rep.e < 40) } : null;
@@ -114,17 +118,17 @@ const matOf = (it) => MAT_CARE[def(it).type === 'weapon' ? 'gun' : def(it).mat] 
 /** Who mends it: ヨイチ guns, カンナ armour. null: it does not wear. */
 export function mender(it) { return !wear(it)[2] ? null : def(it).type === 'weapon' ? 'yoichi' : 'kanna'; }
 
-/** A full repair at the trader: { by, cr, d, m (condition and maximum afterwards), loss } or null (nothing to mend). */
-export function repairOffer(it) {
+/** A full repair at the trader for the profile: { by, cr, d, m (condition and maximum afterwards), loss } or null (nothing to mend). */
+export function repairOffer(it, p = null) {
   const [now, top, max] = wear(it), by = mender(it);
   if (!by || it.issued || top - now < 1) return null;
   const mat = matOf(it), miss = top - now;
   const m = Math.max(now, Math.round((top - miss * mat.loss) * 10) / 10);
   if (m - now < 0.5) return null;
-  return { by, cr: Math.max(80, Math.round((def(it).value || 0) * miss / max * 0.42 * mat.cr / 10) * 10), d: m, m, loss: Math.round((top - m) * 10) / 10, max };
+  return { by, cr: Math.max(80, Math.round((def(it).value || 0) * miss / max * 0.42 * mat.cr * (1 - (p ? setPerk(p, 'fix') : 0) / 100) / 10) * 10), d: m, m, loss: Math.round((top - m) * 10) / 10, max };
 }
 export function repair(p, it) {
-  const o = repairOffer(it);
+  const o = repairOffer(it, p);
   if (!o) return { ok: false, msg: '直すところはない' };
   if (p.credits < o.cr) return { ok: false, msg: 'クレジットが足りない' };
   p.credits -= o.cr;
@@ -155,11 +159,12 @@ export function mendWith(tool, it, grid) {
 const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 /** Chance that insured gear comes back, by rarity: what is worth much finds another owner. */
 export const RETURN_CHANCE = [0.85, 0.75, 0.6, 0.45, 0.3, 0];
+const comesBack = (p, it) => { const c = RETURN_CHANCE[(def(it).rarity || 1) - 1]; return c ? Math.min(0.95, c + setPerk(p, 'ins') / 100) : 0; };
 const bare = (it) => itemValue({ ...it, g: undefined, ld: undefined });
 /** Gear that can be insured: [{ slot, it, cr, chance }] */
 export function insurable(p) {
-  return GEAR.map((slot) => ({ slot, it: p.loadout[slot] })).filter((e) => e.it && !e.it.issued && RETURN_CHANCE[(def(e.it).rarity || 1) - 1] > 0)
-    .map((e) => ({ ...e, cr: Math.max(40, Math.round(bare(e.it) * 0.09 / 10) * 10), chance: RETURN_CHANCE[(def(e.it).rarity || 1) - 1] }));
+  return GEAR.map((slot) => ({ slot, it: p.loadout[slot] })).filter((e) => e.it && !e.it.issued && comesBack(p, e.it) > 0)
+    .map((e) => ({ ...e, cr: Math.max(40, Math.round(bare(e.it) * 0.09 / 10) * 10), chance: comesBack(p, e.it) }));
 }
 export const insuranceCost = (p) => insurable(p).reduce((s, e) => s + e.cr, 0);
 /** At the start of a raid, when the player wants it (p.flags.ins) and can pay: the uids that are insured. */
@@ -179,7 +184,7 @@ export function claimInsurance(p, ins, before, after, rng) {
   const items = [];
   for (const k of GEAR) {
     const it = before[k];
-    if (!it || !ins.includes(it.u) || left.has(it.u) || !rng.chance(RETURN_CHANCE[(def(it).rarity || 1) - 1])) continue;
+    if (!it || !ins.includes(it.u) || left.has(it.u) || !rng.chance(comesBack(p, it))) continue;
     const back = newItem(it.id, { d: it.d, m: it.m, p: it.p });
     const [now, , max] = wear(back);
     if (max) back.d = Math.max(1, Math.round(now * rng.range(0.7, 1)));       // it has been lying in the fog

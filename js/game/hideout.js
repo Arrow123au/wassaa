@@ -14,7 +14,7 @@ const fmt = (n) => Math.round(n || 0).toLocaleString('ja-JP');
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /** A fresh hideout: nothing built, empty tray. */
-export function defaultHideout() { return { bench: 0, net: 0, med: 0, safe: 0, tray: [] }; }
+export function defaultHideout() { return { bench: 0, store: 0, net: 0, med: 0, safe: 0, tray: [] }; }
 
 /** Normalise p.hideout (adds it to old saves) and grow the safe pouch to the 金庫 size. Returns p.hideout. */
 export function ensureHideout(p) {
@@ -24,6 +24,7 @@ export function ensureHideout(p) {
   for (const id of MODULE_IDS) h[id] = Math.max(0, Math.min(MODULES[id].levels.length, Math.floor(Number(h[id]) || 0)));
   h.tray = Array.isArray(h.tray) ? h.tray.filter((it) => it && typeof it === 'object' && typeof it.id === 'string') : [];
   growPouch(p);
+  growStash(p);
   return h;
 }
 
@@ -148,6 +149,7 @@ export function upgrade(p, id) {
   p.credits -= c.next.cr || 0;
   h[id] = c.lv + 1;
   if (id === 'safe') growPouch(p);
+  if (id === 'store') growStash(p);
   const name = MODULES[id].name;
   return { ok: true, code: 'ok', lv: h[id], msg: c.lv === 0 ? name + 'を建てた' : name + 'を Lv ' + h[id] + ' に強化した' };
 }
@@ -320,4 +322,15 @@ export function growPouch(p) {
   if (!(lo.pouch.w >= w)) { lo.pouch.w = w; grew = true; }
   if (!(lo.pouch.h >= h)) { lo.pouch.h = h; grew = true; }
   return grew;
+}
+
+/** Rows of the stash with the shelves of the 倉庫. */
+export function stashRows(p) { const L = levelData('store', moduleLevel(p, 'store')); return L ? L.rows : GRIDS.stash[1]; }
+
+/** Grow p.stash in place to that height (never shrinks). Returns true if it grew. */
+export function growStash(p) {
+  const h = stashRows(p);
+  if (!p.stash || !(p.stash.h < h)) return false;
+  p.stash.h = h;
+  return true;
 }

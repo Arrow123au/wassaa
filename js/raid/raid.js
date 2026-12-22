@@ -14,6 +14,7 @@ import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE } from '../config.js';
 import { raidPerks } from '../game/hideout.js';
+import { perksOf } from '../game/dex.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
@@ -55,7 +56,7 @@ export class Raid {
     this.interactTarget = null;
     this.suppress = 0;
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };
-    this.stats = { kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, switches: [], killer: null };
+    this.stats = { kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, switches: [], killer: null, unlocked: 0, keyed: 0, log: [] };   // log: the player's kills, [faction, class of the gun, head, metres]
     this._pileId = 1;
 
     // --- extracts & switches
@@ -135,7 +136,8 @@ export class Raid {
     this.player.infiniteAmmo = false;
     // 隠れ家 医務室 perks (no profile or no med bay → defaults: normal hit points, heal time and bleeding)
     const perks = raidPerks(this.profile);
-    this.player.giveBody(this.profile?.body, perks.hpBonus);
+    this.perks = this.profile ? perksOf(this.profile) : {};   // of finished collections
+    this.player.giveBody(this.profile?.body, perks.hpBonus, this.perks);
     this.player.healMul = perks.healMul;
     this.player.bleedMul = perks.bleedMul;
     // face toward the map center
@@ -714,6 +716,8 @@ export class Raid {
     if (a.faction === 'boss' && a.byRunner >= a.maxHp / 2) killer = this.player;   // his guards or a rival may fire the last bullet
     if (killer === this.player && a !== this.player) {
       this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
+      const h = a.lastHit || {};
+      this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
     }
     emit('death', { a, killer });
     if (a === this.player) {
@@ -745,6 +749,7 @@ export class Raid {
     const k = this.stats.kills;
     let xp = (k.stray || 0) * XP.kill.stray + (k.warden || 0) * XP.kill.warden + (k.rival || 0) * XP.kill.rival + (k.boss || 0) * XP.kill.boss;
     if (state === 'extracted') xp += Math.round(XP.extract * Math.min(1, Math.max(0.1, this.t / 120))) + Math.round(lootValue * XP.perCR);
+    xp = Math.round(xp * (1 + (this.perks.xp || 0) / 100));
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
       time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0,
@@ -756,7 +761,7 @@ export class Raid {
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares],
-      picked: Object.keys(this.picked),
+      picked: Object.keys(this.picked), log: this.stats.log,
     };
     emit('raid_end', { state, result: this.result });
   }

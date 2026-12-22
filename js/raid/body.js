@@ -83,8 +83,8 @@ export const dead = (b) => b.hp.head <= 0.01 || b.hp.chest <= 0.01;
 export const destroyed = (b, k) => b.hp[k] <= 0.01;
 export const bleeds = (b) => { let n = 0; for (const k of PARTS) n += (b.light[k] ? 1 : 0) + (b.heavy[k] ? 1 : 0); return n; };
 export const heavyBleeds = (b) => { let n = 0; for (const k of PARTS) n += b.heavy[k] ? 1 : 0; return n; };
-/** Sum of an effect (b=, a= of medicine and food). */
-export function fx(b, id) { let v = 0; for (const f of b.fx) if (f.id === id && f.wait <= 0) v += f.v; return v; }
+/** Sum of an effect: b=, a= of medicine and food, and the lasting bonuses of collections (b.base, set by Actor.giveBody). */
+export function fx(b, id) { let v = (b.base && b.base[id]) || 0; for (const f of b.fx) if (f.id === id && f.wait <= 0) v += f.v; return v; }
 
 /** Take n hit points from a part; what a destroyed part cannot take goes on to the others (never to the head). */
 export function hurt(b, k, n, share = WOUND.overflow) {

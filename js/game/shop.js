@@ -1,6 +1,7 @@
 // The six traders (core): trust, the stock that changes after every raid, prices, barter. Pure data logic, no DOM.
 //   p.trust  { <trader id>: turnover in CR }
-//   p.shop   { round, sold: { '<trader>/<key>': n } }  what was bought of the stock of this round
+//   p.shop   { round, sold: { '<trader>/<key>': n }, lv: { <trader id>: [trust, player level] } }  what was bought of the stock
+//            of this round, and what the stock was made for: more trust brings new goods with the next one, nothing moves meanwhile
 // A round lasts until the next raid of two minutes or more (the count behind the demand list, p.flags.demand).
 import { ITEMS } from '../data/items.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST, RARE_MARKUP } from '../data/traders.js';
@@ -18,7 +19,7 @@ export const shopRound = (p) => Math.max(0, (p && p.flags && p.flags.demand) | 0
 
 /** The purchases of this round; an older list is dropped. */
 export function shopState(p) {
-  if (!p.shop || typeof p.shop !== 'object' || p.shop.round !== shopRound(p)) p.shop = { round: shopRound(p), sold: {} };
+  if (!p.shop || typeof p.shop !== 'object' || p.shop.round !== shopRound(p)) p.shop = { round: shopRound(p), sold: {}, lv: {} };
   return p.shop;
 }
 
@@ -56,11 +57,12 @@ const packOf = (d) => (d.stack ? Math.max(5, Math.round(d.stack / (d.rarity > 2 
 let last = { key: '' };
 /** The rotating part of a trader's stock: the same for the whole round, whatever is bought meanwhile. */
 function drawn(p, id) {
-  const T = TRADERS[id], lv = trustLevel(p, id), round = shopRound(p);
-  const key = id + '|' + lv + '|' + round + '|' + (p.flags.shop || 0);
+  const T = TRADERS[id], round = shopRound(p), st = shopState(p);
+  const [lv, level] = (st.lv || (st.lv = {}))[id] || (st.lv[id] = [trustLevel(p, id), p.level || 1]);
+  const key = [id, lv, level, round, p.flags.shop || 0].join('|');
   if (last.key === key) return last.list;
   const list = [], seen = new Set();
-  // every row has a generator of its own, so that a new trust level adds goods and leaves the others where they are
+  // every row has a generator of its own, so that a new row does not change what the others bring
   T.rota.forEach(([tag, n, from], row) => {
     if (from > lv) return;
     const R = makeRng((hash(id + row) ^ Math.imul(round + 1, 0x9e3779b1) ^ (p.flags.shop || 0)) >>> 0);
@@ -69,7 +71,7 @@ function drawn(p, id) {
       const it = pickTag(R, '@' + tag.slice(1) + ':' + lo + '-' + hi, { tier: lv > 2 ? 3 : 2, shop: true });
       if (!it || seen.has(it)) continue;
       const d = ITEMS[it], lock = d.lock && LOCK_BY_ID[d.lock];
-      if (lock && (MAPS[lock.map].minLevel || 1) > (p.level || 1)) continue;      // a key to a map he cannot go to
+      if (lock && (MAPS[lock.map].minLevel || 1) > level) continue;      // a key to a map he cannot go to
       seen.add(it); i++;
       list.push({ key: it, id: it, n: packOf(d), lv: from, max: Math.max(1, Math.round((LEFT[d.type] || 2) * (d.rarity > 3 ? 0.5 : 1))) });
     }
@@ -154,5 +156,7 @@ export function mendShop(p) {
   const t = p.trust && typeof p.trust === 'object' ? p.trust : {};
   p.trust = {};
   for (const id of TRADER_IDS) if (Number.isFinite(t[id]) && t[id] > 0) p.trust[id] = Math.round(t[id]);
-  if (!p.shop || typeof p.shop !== 'object' || !p.shop.sold || typeof p.shop.sold !== 'object') p.shop = { round: shopRound(p), sold: {} };
+  if (!p.shop || typeof p.shop !== 'object' || !p.shop.sold || typeof p.shop.sold !== 'object') p.shop = { round: shopRound(p), sold: {}, lv: {} };
+  if (!p.shop.lv || typeof p.shop.lv !== 'object') p.shop.lv = {};
+  for (const k in p.shop.lv) { const v = p.shop.lv[k]; if (!TRADERS[k] || !Array.isArray(v) || !(v[0] >= 1 && v[0] <= TRUST.length) || !(v[1] >= 1)) delete p.shop.lv[k]; }
 }

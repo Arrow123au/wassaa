@@ -5,11 +5,11 @@
 import { ITEMS } from '../data/items.js';
 import { RARES } from '../data/pools.js';
 import { LOCKS } from '../data/locks.js';
-import { SETS } from '../data/sets.js';
+import { PERKS, SETS } from '../data/sets.js';
 import { MAPS } from '../data/maps.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
-import { shopRound } from './shop.js';
+import { addTrust, shopRound } from './shop.js';
 
 const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const codes = new Map();
@@ -87,8 +87,9 @@ export function handIn(p, id) {
   if (done) for (const [rid, n] of s.reward.items || []) for (let k = 0; k < n; k++) if (!autoPlace(sim, newItem(rid))) return { ok: false, msg: '倉庫に空きがないため受け取れない' };
   p.stash.items = sim.items;
   (p.sets || (p.sets = {}))[id] = done ? true : got;
-  if (done) p.credits += s.reward.cr || 0;
-  return { ok: true, done, n: got.length - before.length, reward: done ? s.reward : null, msg: done ? '「' + s.name + '」がそろった' : s.name + 'に' + (got.length - before.length) + '点を納めた' };
+  let trust = 0;
+  if (done) { p.credits += s.reward.cr || 0; trust = addTrust(p, s.by, s.reward.trust || 0); dexAdd(p, (s.reward.items || []).map(([i]) => i)); }
+  return { ok: true, done, trust, n: got.length - before.length, reward: done ? s.reward : null, msg: done ? '「' + s.name + '」がそろった' : s.name + 'に' + (got.length - before.length) + '点を納めた' };
 }
 /** Sum of a lasting bonus of the finished collections (reward.perk: { id: value }). */
 export function setPerk(p, perk) {
@@ -96,6 +97,9 @@ export function setPerk(p, perk) {
   for (const s of SETS) if (p.sets && p.sets[s.id] === true && s.reward.perk) v += s.reward.perk[perk] || 0;
   return v;
 }
+
+/** All lasting bonuses of the profile: { id: value }. */
+export const perksOf = (p) => Object.fromEntries(Object.keys(PERKS).map((k) => [k, setPerk(p, k)]).filter(([, v]) => v));
 
 // ------------------------------------------------------------------ rumours of 幻 items
 const RUMOR = { chance: 0.16, rounds: 3 };
@@ -106,7 +110,7 @@ const RUMOR = { chance: 0.16, rounds: 3 };
 export function rollRumor(p, rng, opts = {}) {
   const now = shopRound(p);
   if (p.rumor && (now >= p.rumor.until || inDex(p, p.rumor.id) || def(p.rumor.id).missing)) p.rumor = null;
-  if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(RUMOR.chance))) return p.rumor || null;
+  if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(RUMOR.chance + setPerk(p, 'rumor') / 100))) return p.rumor || null;
   const maps = Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level && LOCKS[m.id]);
   const map = rng.pick(maps).id;
   const fresh = RARES.filter((id) => !inDex(p, id) && (!ITEMS[id].map || ITEMS[id].map === map) && ITEMS[id].type !== 'key');

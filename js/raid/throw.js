@@ -179,7 +179,7 @@ function blast(raid, g, R) {
     const k = clamp(1 - l / R, 0, 1), n = Math.max(1, Math.round((2 + 4 * k) * (1 - s)));
     const ang = Math.atan2(a.y - y, a.x - x), before = a.hp;
     for (let i = 0; i < n && !a.dead; i++) {
-      a.takeHit(raid, { dmg: (d.dmg || 110) * (0.12 + 0.4 * k), pen: d.pen || 20, armorDmg: 0.5, from: by === a ? null : by, ang, x: a.x - Math.cos(ang) * a.r, y: a.y - Math.sin(ang) * a.r, frag: 10 });
+      a.takeHit(raid, { dmg: (d.dmg || 110) * (0.12 + 0.4 * k), pen: d.pen || 20, armorDmg: 0.5, from: by === a ? null : by, ang, x: a.x - Math.cos(ang) * a.r, y: a.y - Math.sin(ang) * a.r, frag: 10, cls: 'throw' });
     }
     if (!a.dead) a.stun = Math.max(a.stun || 0, 0.5 + 1.1 * k);
     if (by === raid.player && a !== by) raid.stats.dmgDealt += Math.max(0, before - Math.max(0, a.hp));
@@ -221,7 +221,7 @@ function dose(raid, c) {
       if (bodyDead(a.body)) { a.diedOf = c.kind; raid.kill(a, c.by === a ? null : c.by); }
     } else {
       a.hp -= n;
-      if (c.by === raid.player) { a.byRunner += n; raid.stats.dmgDealt += n; }
+      if (c.by === raid.player) { a.byRunner += n; a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += n; }
       emit('burn', { a, kind: c.kind, dmg: n });
       if (a.hp <= 0) raid.kill(a, c.by);
     }

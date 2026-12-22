@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import MAP from '../js/data/map_port.js';
 import { MAPS } from '../js/data/maps.js';
 import { ITEMS } from '../js/data/items.js';
-import { BROKER } from '../js/data/traders.js';
+import { BROKER, payRate } from '../js/data/traders.js';
 import { RECIPES } from '../js/data/hideout.js';
 import { STATIONS } from '../js/data/signals.js';
 import { ALL_TASKS, SIGNAL_TASKS } from '../js/data/tasks.js';
@@ -15,7 +15,7 @@ import { makeRng } from '../js/core/util.js';
 import {
   newProfile, migrate, beginRaid, recoverInterruptedRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
   sell, sellPrice, handover, deployWarning, deployNotes, packedLoot, stowLoot, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
-  hasIssued, hotDemand, hotLeft, isHotItem, offersFor, giveItems, handoverWarning, fixBagKind, SLOTS,
+  hasIssued, hotCat, hotDemand, hotLeft, isHotItem, offersFor, giveItems, handoverWarning, fixBagKind, SLOTS,
 } from '../js/game/profile.js';
 import { autoPlace, place, findSpace, countItem, splitStack, allItems, makeGrid, mergeStack, sortGrid, loadRounds, unloadRounds } from '../js/game/inventory.js';
 import { G } from '../js/core/state.js';
@@ -314,7 +314,8 @@ test('free-issue stacks never pile up with ordinary ones, whatever moves them', 
 });
 
 test('整理: a grid that cannot be packed any tighter stays exactly as it was, stack sizes included', () => {
-  const ids = Object.keys(ITEMS), s = new __invTest.Session('hub');
+  // the goods of the alpha: among 1,700 things there is always one that packs tighter, and the second case never comes up
+  const ids = Object.keys(ITEMS).slice(0, 70), s = new __invTest.Session('hub');
   let failed = 0, sorted = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const R = makeRng(seed * 31), g = makeGrid(R.int(4, 9), R.int(3, 8));
@@ -410,11 +411,11 @@ test('the quoted price is what sell() pays: hot, free-issue and ordinary goods, 
     if (it.g && depth < 2) for (let k = R.int(0, 6); k > 0; k--) autoPlace(it.g, random(depth + 1));
     return it;
   };
-  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones, contents one by one. */
+  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones and the hot kind, contents one by one. */
   const fair = (it) => {
     const rounds = it.ld && it.ld.n ? { ...it.ld, n: it.ld.n - issuedRounds(it) } : it.ld;
-    let v = it.issued ? 0 : Math.round(itemValue({ ...it, g: undefined, ld: rounds }) * 0.55);
-    if (hotDemand(p).includes(it.id)) v = Math.round(v * 1.35);
+    let v = it.issued ? 0 : Math.round(itemValue({ ...it, g: undefined, ld: rounds }) * payRate(def(it))[1]);   // BETA 0.8: by trade, 0.5 or 0.4
+    if (hotDemand(p).includes(it.id) || def(it).cat === hotCat(p)) v = Math.round(v * 1.35);
     return v + (it.g ? it.g.items.reduce((s, e) => s + fair(e.it), 0) : 0);
   };
   const seen = { hot: 0, worn: 0, mixed: 0, stack: 0, zero: 0 };
@@ -523,6 +524,18 @@ test('the harder map pays better: an average container is worth more on every ma
   assert.ok(worth[1] > worth[0] * 1.08 && worth[2] > worth[1] * 1.03, worth.join(' / '));
 });
 
+test('the kind of goods in demand changes with the list, all come up, and the port has some of each in every raid', () => {
+  const p = newProfile(), seen = [];
+  for (let round = 0; round < BROKER.hotCats.length; round++) {
+    p.flags.demand = round * 3; seen.push(hotCat(p));
+    p.flags.demand++; assert.equal(hotCat(p), seen.at(-1), 'a list stays up for three raids');
+  }
+  assert.deepEqual([...seen].sort(), [...BROKER.hotCats].sort());
+  const n = {};
+  for (let seed = 1; seed <= 20; seed++) for (const c of new Raid({ mapDef: 'port', inv: emptyLoadout(), profile: newProfile(), seed, supply: false }).containers) for (const it of allItems([c.grid])) { const k = def(it).cat; n[k] = (n[k] || 0) + 1; }
+  for (const k of BROKER.hotCats) { assert.ok(n[k] / 20 >= 3, k + ' in the port: ' + n[k] / 20 + ' pieces per raid'); assert.ok(Object.values(ITEMS).some((d) => d.cat === k)); }
+});
+
 test('hot demand asks only for goods a player of that level can go and find', () => {
   const RAIDS = 40, found = {};
   for (const id of Object.keys(MAPS)) {
@@ -541,7 +554,9 @@ test('hot demand asks only for goods a player of that level can go and find', ()
   for (const { id, minLevel: lv = 1 } of BROKER.hotPool) {
     const radio = Object.keys(STATIONS).find((m) => STATIONS[m].find === id);
     if (radio) { assert.ok(level(radio) <= lv, id + ' lies on a map that opens at level ' + level(radio)); continue; }
-    if (lv === 1) assert.ok((found.port.outer[id] || 0) >= RAIDS * 0.7, id + ' is too rare in the outer zones of the port: ' + found.port.outer[id]);
+    // BETA 0.8: with 1,700 goods the three single ones are a stroke of luck in one raid and likely within the three a list lasts;
+    // what a player can count on is the kind of goods that is wanted beside them (next test)
+    if (lv === 1) assert.ok((found.port.outer[id] || 0) >= RAIDS * 0.45, id + ' is too rare in the outer zones of the port: ' + found.port.outer[id]);
     else assert.ok(Object.keys(MAPS).some((m) => level(m) <= lv && (found[m].any[id] || 0) >= RAIDS * 0.4), id + ' is nowhere to be found at level ' + lv);
   }
 });

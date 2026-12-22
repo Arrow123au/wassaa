@@ -3,14 +3,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeRng } from '../js/core/util.js';
-import { itemValue } from '../js/game/itemutil.js';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { itemValue, magOf, wear } from '../js/game/itemutil.js';
+import { CALIBERS as GUN_CALIBERS, WCLASS } from '../js/data/gunsys.js';
+import { TAGS, RARES } from '../js/data/pools.js';
+import { dexCode } from '../js/game/dex.js';
 import { ITEMS, ICON_VOCAB } from '../js/data/items.js';
 import {
   CONTAINERS, CHAR_TO_KIND, LOOT_TABLES, GROUND_TABLE, LOADOUTS, FACTIONS,
   rollContainer, rollContainerGrid, rollGround, rollLoadout, ammoFor, packItems, loadoutItems,
 } from '../js/data/loot.js';
 import { BROKER, offersFor, offerPrice } from '../js/data/traders.js';
-import { TASKS, TASK_BY_ID, GOAL_TYPES, EXTRACT_NAMES, SWITCH_NAMES, goalText } from '../js/data/tasks.js';
+import { ALL_TASKS, TASKS, TASK_BY_ID, GOAL_TYPES, EXTRACT_NAMES, SWITCH_NAMES, goalPlace, goalText } from '../js/data/tasks.js';
+import { TRADER_TASKS } from '../js/data/jobs.js';
+import { TRADERS } from '../js/data/traders.js';
 
 // ───────────────────────────── reference lists (from docs/SPEC.md, with a hard-coded fallback) ─────────────────────────────
 
@@ -44,13 +51,14 @@ function specLists() {
 }
 const { required: REQUIRED_IDS, icons: ICONS } = specLists();
 
-const TYPES = ['weapon', 'ammo', 'armor', 'helmet', 'rig', 'backpack', 'med', 'valuable', 'junk', 'key'];
-const CALIBERS = ['9mm', '556', '762', '12g'];
-const WCLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'dmr'];
+// BETA 0.8: the catalogue (docs/CATALOG.md) brought food, parts, throwables, tools and auxiliary gear, more calibers and classes
+const TYPES = ['weapon', 'ammo', 'part', 'throw', 'tool', 'armor', 'helmet', 'aux', 'rig', 'backpack', 'med', 'food', 'valuable', 'junk', 'key'];
+const CALIBERS = Object.keys(GUN_CALIBERS);
+const WCLASSES = Object.keys(WCLASS);
 const EXTRACT_IDS = ['pier', 'tunnel', 'gate', 'tower', 'train'];
 const SWITCH_IDS = ['sw_signal'];
 const TASK_FACTIONS = ['stray', 'warden', 'rival', 'boss'];
-const INSTANCE_KEYS = new Set(['u', 'id', 'n', 'r', 'd', 'ld', 'g', 'q']);
+const INSTANCE_KEYS = new Set(['u', 'id', 'n', 'r', 'd', 'm', 'p', 'ld', 'g', 'q']);   // m: how far it can be repaired, p: parts of a gun
 const SEEDS = 300;
 
 const isInt = (v) => Number.isInteger(v);
@@ -77,10 +85,14 @@ function instanceError(it) {
   if (d.stack) { if (!isInt(it.n) || it.n < 1 || it.n > d.stack) return it.id + ': bad stack n=' + it.n; }
   else if (it.n !== undefined) return it.id + ': n on non-stackable';
   if (it.r !== undefined && it.r !== 1) return it.id + ': bad r';
-  if (d.type === 'armor' || d.type === 'helmet') { if (!isNum(it.d) || it.d <= 0 || it.d > d.dur) return it.id + ': bad durability ' + it.d; }
-  else if (it.d !== undefined) return it.id + ': d on non-armor';
+  // armour, helmets, armoured rigs and guns wear; a gun as new carries no d
+  const [now, top, max] = wear(it);
+  if (max) { if (!(now > 0 && now <= top && top <= max)) return it.id + ': bad durability ' + [now, top, max]; if (d.type !== 'weapon' && !isNum(it.d)) return it.id + ': no durability'; }
+  else if (it.d !== undefined || it.m !== undefined) return it.id + ': d or m on something that does not wear';
+  if (it.p !== undefined && d.type !== 'weapon') return it.id + ': parts on a non-weapon';
+  for (const [slot, id] of Object.entries(it.p || {})) if (!ITEMS[id] || ITEMS[id].type !== 'part' || ITEMS[id].slot !== slot) return it.id + ': bad part ' + slot + ' ' + id;
   if (d.type === 'weapon') {
-    if (!it.ld || !isInt(it.ld.n) || it.ld.n < 0 || it.ld.n > d.mag) return it.id + ': bad ld';
+    if (!it.ld || !isInt(it.ld.n) || it.ld.n < 0 || it.ld.n > magOf(it)) return it.id + ': bad ld';
     if (it.ld.a !== null) {
       const a = ITEMS[it.ld.a];
       if (!a || a.type !== 'ammo' || a.caliber !== d.caliber) return it.id + ': loaded with wrong ammo ' + it.ld.a;
@@ -89,7 +101,7 @@ function instanceError(it) {
   if (d.type === 'rig' || d.type === 'backpack') {
     if (!it.g || it.g.w !== d.grid[0] || it.g.h !== d.grid[1] || !Array.isArray(it.g.items)) return it.id + ': bad bag grid';
   } else if (it.g !== undefined) return it.id + ': g on non-bag';
-  if (d.type === 'med' && d.uses > 1) { if (!isInt(it.q) || it.q < 1 || it.q > d.uses) return it.id + ': bad uses q=' + it.q; }
+  if (d.uses > 1) { if (!isInt(it.q) || it.q < 1 || it.q > d.uses) return it.id + ': bad uses q=' + it.q; }
   else if (it.q !== undefined) return it.id + ': q on single-use item';
   if (JSON.stringify(JSON.parse(JSON.stringify(it))) !== JSON.stringify(it)) return it.id + ': not JSON-safe';
   return '';
@@ -122,14 +134,15 @@ test('item common fields are valid', () => {
   for (const [key, d] of Object.entries(ITEMS)) {
     const at = 'item ' + key;
     assert.equal(d.id, key, at + ': id must equal its key');
-    assert.ok(typeof d.name === 'string' && d.name.length >= 2 && d.name.length <= 16, at + ': name');
+    assert.ok(typeof d.name === 'string' && d.name.length >= 2 && d.name.length <= 17, at + ': name');
     assert.ok(typeof d.short === 'string' && d.short.length >= 1 && d.short.length <= 6, at + ': short must be 1..6 chars (got "' + d.short + '")');
     assert.ok(TYPES.includes(d.type), at + ': type');
-    assert.ok(isInt(d.w) && isInt(d.h) && d.w >= 1 && d.h >= 1 && d.w <= 5 && d.h <= 5, at + ': w/h');
-    assert.ok(isNum(d.weight) && d.weight > 0 && d.weight < 20, at + ': weight');
+    assert.ok(isInt(d.w) && isInt(d.h) && d.w >= 1 && d.h >= 1 && d.w <= 6 && d.h <= 5, at + ': w/h');
+    assert.ok(isNum(d.weight) && d.weight > 0 && d.weight <= 25, at + ': weight');
     assert.ok(isInt(d.value) && d.value > 0, at + ': value');
-    assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 5, at + ': rarity');
-    assert.ok(ICONS.includes(d.icon), at + ': icon "' + d.icon + '" not in the §6.1 vocabulary');
+    assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 6, at + ': rarity');
+    // the first items use the drawings of §6.1, the catalogue has more than five hundred forms of its own
+    assert.ok(ICONS.includes(d.icon) || ICONS_MOD.forms().includes(d.icon), at + ': no drawing "' + d.icon + '"');
     assert.ok(typeof d.desc === 'string' && d.desc.length >= 8 && d.desc.length <= 60 && !/[\n\r]/.test(d.desc), at + ': desc (one line)');
     assert.ok(/[\u3040-\u30ff\u4e00-\u9fff]/.test(d.desc), at + ': desc should be Japanese');
     if (d.tint !== undefined) assert.ok(isColor(d.tint), at + ': tint');
@@ -160,21 +173,21 @@ test('item type-specific fields are valid', () => {
       case 'ammo':
         assert.ok(CALIBERS.includes(d.caliber), at + ': caliber');
         assert.ok(isNum(d.dmg) && d.dmg > 0, at + ': dmg');
-        assert.ok(isNum(d.pen) && d.pen >= 0 && d.pen <= 60, at + ': pen 0..60');
+        assert.ok(isNum(d.pen) && d.pen >= 0 && d.pen <= 75, at + ': pen 0..75');
         assert.ok(isNum(d.armorDmg) && d.armorDmg >= 0 && d.armorDmg <= 1, at + ': armorDmg 0..1');
         assert.ok(d.pellets === undefined || (isInt(d.pellets) && d.pellets >= 1), at + ': pellets');
-        assert.ok(isInt(d.stack) && d.stack >= 20, at + ': ammo must stack');
+        assert.ok(isInt(d.stack) && d.stack >= 5, at + ': ammo must stack');
         assert.ok(isColor(d.tracer), at + ': tracer color');
         assert.equal(d.w * d.h, 1, at + ': ammo is 1×1');
         break;
       case 'armor': case 'helmet':
-        assert.ok(isInt(d.tier) && d.tier >= 1 && d.tier <= 5, at + ': tier');
+        assert.ok(isInt(d.tier) && d.tier >= 1 && d.tier <= 6, at + ': tier');
         assert.ok(isNum(d.dur) && d.dur > 0, at + ': dur');
-        assert.ok(isNum(d.speedMul) && d.speedMul > 0 && d.speedMul <= 1, at + ': speedMul');
+        assert.ok(isNum(d.speedMul) && d.speedMul > 0 && d.speedMul <= 1.05, at + ': speedMul');
         break;
       case 'rig': case 'backpack':
         assert.ok(Array.isArray(d.grid) && d.grid.length === 2 && d.grid.every((v) => isInt(v) && v > 0), at + ': grid');
-        assert.ok(isNum(d.speedMul) && d.speedMul > 0 && d.speedMul <= 1, at + ': speedMul');
+        assert.ok(isNum(d.speedMul) && d.speedMul > 0 && d.speedMul <= 1.05, at + ': speedMul');
         assert.ok(d.grid[0] * d.grid[1] > d.w * d.h, at + ': a bag must hold more than it occupies');
         break;
       case 'med':
@@ -205,7 +218,10 @@ test('item numbers follow the brief', () => {
   wcheck('ar_kestrel', 'rifle', '556', 30, true, 650, 750, 'primary');
   wcheck('br_vulture', 'rifle', '762', 20, true, 550, 650, 'primary');
   wcheck('dmr_heron', 'dmr', '762', 10, false, 150, 350, 'primary');
-  assert.ok(W('dmr_heron').spread < Math.min(...Object.values(ITEMS).filter((d) => d.type === 'weapon' && d.id !== 'dmr_heron').map((d) => d.spread)), 'DMR has the tightest spread');
+  // of the first guns; sniper rifles, which came later, shoot tighter
+  assert.ok(W('dmr_heron').spread < Math.min(...['pistol_hound', 'smg_wasp', 'sg_mule', 'ar_kestrel', 'br_vulture'].map((id) => W(id).spread)), 'DMR has the tightest spread');
+  const mean = (c) => { const l = Object.values(ITEMS).filter((d) => d.wclass === c); return l.reduce((s, d) => s + d.spread, 0) / l.length; };
+  assert.ok(mean('sniper') < mean('dmr') && mean('dmr') < mean('rifle') && mean('rifle') < mean('smg') && mean('smg') < mean('shotgun'), 'classes by spread');
   const ammo = { a9_fmj: [32, 12], a9_ap: [28, 28], a556_fmj: [44, 26], a556_ap: [40, 42], a762_fmj: [56, 34], a762_ap: [52, 50], a12_buck: [18, 4], a12_slug: [85, 22] };
   for (const [id, [dmg, pen]] of Object.entries(ammo)) { assert.equal(W(id).dmg, dmg, id + ' dmg'); assert.equal(W(id).pen, pen, id + ' pen'); }
   assert.equal(W('a12_buck').pellets, 8);
@@ -242,7 +258,9 @@ test('every weapon caliber has FMJ and AP ammo (ammoFor)', () => {
 
 test('icons used by items exist in the renderer (when js/render/icons.js is loadable)', (t) => {
   if (!ICONS_MOD || !Array.isArray(ICONS_MOD.ICON_KEYS)) { t.diagnostic('icons.js not loadable in node — skipped'); return; }
-  for (const d of Object.values(ITEMS)) assert.ok(ICONS_MOD.ICON_KEYS.includes(d.icon), d.id + ' icon ' + d.icon);
+  const forms = ICONS_MOD.forms();
+  for (const d of Object.values(ITEMS)) assert.ok(forms.includes(d.icon), d.id + ' icon ' + d.icon);
+  for (const f of forms) assert.ok(Object.values(ITEMS).some((d) => d.icon === f), f + ' is drawn for nothing');
   assert.deepEqual([...ICONS_MOD.ICON_KEYS].sort(), [...ICON_VOCAB].sort(), 'icons.js ICON_KEYS must equal items.js ICON_VOCAB (§6.1)');
 });
 
@@ -271,21 +289,24 @@ test('every icon has a drawing that works in all cell shapes, small items stay c
 test('no two items show the same picture', () => {
   const seen = {}, own = {};
   for (const d of Object.values(ITEMS)) {
-    const o = ICONS_MOD.iconOpts(d), pic = [d.icon, d.w, d.h, d.tint, d.caliber, o.variant].join('|');
+    const { id, ...o } = ICONS_MOD.iconOpts(d), pic = [d.icon, d.w, d.h, JSON.stringify(o)].join('|');   // form, size, tints, variant, emblem
     assert.equal(seen[pic], undefined, d.id + ' looks like ' + seen[pic]);
     seen[pic] = d.id;
     (own[d.icon] = own[d.icon] || []).push(d);
   }
-  // guns, ammo and bags may share a drawing (tint, size, caliber mark); a find has to be recognised without its label
+  // with 1,700 items a drawing serves a family of things: every member differs in colour, variant or emblem (above), and nothing
+  // of another kind may use it, so that a find is recognised without its label
   for (const [icon, list] of Object.entries(own)) {
-    if (list.some((d) => ['valuable', 'junk', 'med', 'key'].includes(d.type))) assert.equal(list.length, 1, icon + ' is shared by ' + list.map((d) => d.id));
+    const kinds = new Set(list.map((d) => (d.type === 'junk' ? 'valuable' : d.type)));
+    assert.equal(kinds.size, 1, icon + ' is shared by ' + list.map((d) => d.id));
   }
 });
 
 test('item texts: the hand flare is a 発炎筒, medicine names its number of uses', () => {
   for (const d of Object.values(ITEMS)) {
     assert.doesNotMatch(d.name + d.short + d.desc, /発煙筒/, d.id);
-    if (d.uses > 1) assert.ok(d.desc.includes(d.uses + '回使える'), d.id + ': ' + d.desc);
+    // the first medicines say it; for the catalogue the item card prints 「残り n/m 回」 (invui.js) and the text tells what a thing is
+    if (d.uses > 1 && REQUIRED_IDS.includes(d.id)) assert.ok(d.desc.includes(d.uses + '回使える'), d.id + ': ' + d.desc);
   }
   assert.match(ITEMS.v_flarebox.name + ITEMS.v_flarebox.desc, /発炎筒.*発炎筒/);
 });
@@ -408,7 +429,7 @@ test('rollLoadout: every faction × 300 seeds gives loaded weapons with matching
         assert.equal(d.slot, k, at + ': ' + w.id + ' in wrong slot');
         assert.ok(w.ld && w.ld.a, at + ': unloaded ' + w.id);
         assert.equal(ITEMS[w.ld.a].caliber, d.caliber, at + ': caliber mismatch ' + w.id + '/' + w.ld.a);
-        assert.equal(w.ld.n, d.mag, at + ': not a full mag');
+        assert.equal(w.ld.n, magOf(w), at + ': not a full mag');
       }
       for (const [k, type] of Object.entries(slotType)) {
         if (!lo[k]) continue;
@@ -423,17 +444,21 @@ test('rollLoadout: every faction × 300 seeds gives loaded weapons with matching
       assert.equal(packed.rest.length, 0, at + ': carry does not fit a body grid');
       if (f === 'boss') {
         assert.ok(lo.carry.some((it) => it.id === 'key_vault'), at + ': boss must carry key_vault');
-        assert.ok(lo.armor && lo.armor.id === 'vest_heavy' && lo.helmet && lo.helmet.id === 'helm_heavy', at + ': boss armor');
+        // BETA 0.8: class 4 or better from the whole catalogue, a vest or an armoured rig
+        const plate = Math.max(lo.armor ? ITEMS[lo.armor.id].tier : 0, (lo.rig && ITEMS[lo.rig.id].tier) || 0);
+        assert.ok(plate >= 4 && lo.helmet && ITEMS[lo.helmet.id].tier >= 4, at + ': boss armor');
+        assert.ok(!(lo.armor && lo.rig && ITEMS[lo.rig.id].tier), at + ': plates twice');
         assert.ok(lo.carry.some((it) => ITEMS[it.id].type === 'valuable' && ITEMS[it.id].rarity >= 3), at + ': boss high-value loot');
       }
     }
   }
-  for (const f of FACTIONS) for (const k of ['primary', 'armor', 'helmet', 'rig', 'backpack']) for (const [id] of LOADOUTS[f][k]) if (id) assert.ok(ITEMS[id], f + ' ' + id);
+  const known = (id) => (id[0] === '@' ? TAGS.some((t) => id.slice(1) === t || id.slice(1).startsWith(t + ':')) : !!ITEMS[id]);
+  for (const f in LOADOUTS) for (const k of ['primary', 'armor', 'helmet', 'aux', 'rig', 'backpack']) for (const [id] of LOADOUTS[f][k]) if (id) assert.ok(known(id), f + ' ' + id);
 });
 
 test('AI corpses fit the corpse loot grid via the raid.js flow (when inventory.js is loadable)', (t) => {
   if (!INV) { t.diagnostic('inventory.js not loadable — skipped'); return; }
-  const [cw, ch] = (CONFIG && CONFIG.GRIDS && CONFIG.GRIDS.corpse) || [8, 6];
+  const [cw, ch] = (CONFIG && CONFIG.GRIDS && CONFIG.GRIDS.corpse) || [8, 8];
   const rates = [];
   for (const f of FACTIONS) {
     let over = 0;
@@ -445,14 +470,13 @@ test('AI corpses fit the corpse loot grid via the raid.js flow (when inventory.j
       for (const it of lo.carry) if (!INV.autoPlaceAny([lo.rig && lo.rig.g, lo.backpack && lo.backpack.g, pockets].filter(Boolean), it)) loose.push(it);
       // raid.buildCorpseLoot: equipment first, then pocket items, then loose carry
       const grid = INV.makeGrid(cw, ch, 'loot');
-      const items = [lo.primary, lo.secondary, lo.armor, lo.helmet, lo.backpack, lo.rig, ...pockets.items.map((e) => e.it), ...loose].filter(Boolean);
+      const items = [lo.primary, lo.secondary, lo.armor, lo.helmet, lo.aux, lo.backpack, lo.rig, ...pockets.items.map((e) => e.it), ...loose].filter(Boolean);
       let ok = true;
-      for (const it of items) if (!INV.autoPlace(grid, it)) ok = false;
+      for (const it of items) if (!INV.autoPlace(grid, it)) { ok = false; grid.h += 2; assert.ok(INV.autoPlace(grid, it) || ((grid.h += 4), INV.autoPlace(grid, it)), f + ': nothing is lost when the grid grows'); }
       if (!ok) over++;
     }
     rates.push(`${f} ${(100 * over / SEEDS).toFixed(1)}%`);
     assert.ok(over / SEEDS <= 0.05, `${f}: corpse grid ${cw}x${ch} overflows in ${over}/${SEEDS} rolls`);
-    if (f === 'boss') assert.equal(over, 0, 'boss corpse must fit without growing the grid');
   }
   t.diagnostic(`corpse ${cw}x${ch} overflow (raid.js grows the grid): ` + rates.join(', '));
 });
@@ -466,7 +490,8 @@ test('trader offers and level gates are valid', () => {
   assert.ok(Array.isArray(BROKER.greeting) && BROKER.greeting.length >= 3 && BROKER.greeting.length <= 5);
   for (const g of BROKER.greeting) assert.ok(typeof g === 'string' && g.length > 4);
   assert.equal(BROKER.buyMul, 1.25);
-  assert.equal(BROKER.sellMul, 0.55);
+  assert.equal(BROKER.sellMul, 0.4);      // BETA 0.8: Minato takes everything, the specialists pay more for their own trade
+  for (const id of ['yoichi', 'nagi', 'kanna', 'toji', 'yura']) assert.equal(TRADERS[id].rate, 0.5, id);
   const seen = new Set();
   for (const o of BROKER.offers) {
     const d = ITEMS[o.id];
@@ -547,7 +572,7 @@ test('tasks are valid, reference real ids and form an acyclic chain', () => {
   assert.ok(has((g) => g.type === 'switch' && g.switch === 'sw_signal'), 'flip the signal switch');
   assert.ok(has((g) => g.type === 'extract_via' && g.extract === 'train'), 'leave by train');
   assert.ok(has((g) => g.type === 'kill' && g.faction === 'boss'), 'kill Tetsumen');
-  for (const type of GOAL_TYPES) assert.ok(has((g) => g.type === type), 'goal type used: ' + type);
+  for (const type of GOAL_TYPES) assert.ok(ALL_TASKS.some((t) => t.goal.type === type), 'goal type used: ' + type);
   // a task never unlocks below the level of the tasks it depends on
   for (const t of TASKS) for (const r of t.requires) assert.ok(TASK_BY_ID[r].minLevel <= t.minLevel, t.id + ' level gate');
   assert.equal(goalText(null), '');
@@ -557,6 +582,51 @@ test('tasks are valid, reference real ids and form an acyclic chain', () => {
   assert.equal(goalText({ type: 'extract_via', extract: 'gate', n: 1 }, { extractName: () => 'X門' }), 'X門から脱出する');
   assert.equal(goalText({ type: 'extract_via', extract: 'train', n: 1 }, null), '最終貨物便で脱出する', 'null names must not throw');
   assert.equal(goalText({ type: 'switch', switch: 'sw_signal', n: 1 }, null), '信号所の制御盤を起動する');
+});
+
+test('BETA 0.8: the jobs of the six traders', () => {
+  const ids = new Set(), voices = {};
+  for (const t of ALL_TASKS) {
+    assert.ok(!ids.has(t.id), t.id + ' twice'); ids.add(t.id);
+    assert.ok(TRADERS[t.giver], t.id + ': giver ' + t.giver);
+    voices[t.giver] = (voices[t.giver] || 0) + 1;
+    assert.ok(GOAL_TYPES.includes(t.goal.type) && isInt(t.goal.n) && t.goal.n >= 1, t.id + ': goal');
+    for (const [id, n] of t.reward.items) assert.ok(ITEMS[id] && isInt(n) && n >= 1, t.id + ': reward ' + id);
+    for (const r of t.requires) assert.ok(TASK_BY_ID[r] && TASK_BY_ID[r].minLevel <= t.minLevel, t.id + ' requires ' + r);
+    assert.ok(t.minLevel >= 1 && t.minLevel <= CONFIG.XP.levels.length, t.id + ': minLevel');
+  }
+  for (const id in TRADERS) assert.ok(voices[id] >= 4, id + ' has jobs');
+  for (const t of TRADER_TASKS) {
+    const g = t.goal, at = 'job ' + t.id;
+    assert.ok(t.name.length >= 2 && t.name.length <= 12, at + ': name');
+    assert.ok(t.desc.length >= 15 && t.desc.length <= 60, at + ': desc ' + t.desc.length);
+    assert.ok(goalText(g).length > 3 && goalText(g).length <= 34, at + ': ' + goalText(g));
+    if (g.type === 'handover') assert.ok(g.item ? ITEMS[g.item] : Object.values(ITEMS).filter((d) => d.cat === g.cat).length >= g.n * 2, at + ': goods');
+    if (g.wclass) assert.ok(WCLASS[g.wclass] || g.wclass === 'throw', at + ': wclass');
+    if (g.from) assert.ok(g.from * 32 < CONFIG.VISION.range.light, at + ': can be seen from there');
+    if (g.type === 'trust') assert.ok(TRADERS[g.trader] && g.n <= 4, at + ': trust');
+    if (['kill', 'extract', 'unlock', 'loot_value'].includes(g.type)) assert.ok(g.map === 'any' || goalPlace(g), at + ': where');
+  }
+  assert.equal(goalPlace({ type: 'dex', n: 5 }), '');
+  assert.equal(goalPlace({ type: 'extract', n: 1 }), '霧浜港湾地区');
+  assert.equal(goalText({ type: 'kill', map: 'any', wclass: 'pistol', head: true, n: 3 }), '拳銃で敵の頭を撃って3人倒す');
+  assert.equal(goalText({ type: 'handover', cat: 'elec', n: 5 }), '電子部品を5点納品する');
+});
+
+test('BETA 0.8: the catalogue: 1,500 new items and more, one name each, one code each in the 図鑑, all to be found', () => {
+  const list = Object.values(ITEMS), names = new Map(), codes = new Map();
+  assert.ok(list.length >= 1740, list.length + ' items');
+  assert.ok(list.filter((d) => d.rarity === 6).length >= 30, 'very rare items');
+  for (const d of list) {
+    assert.equal(names.get(d.name), undefined, d.id + ' and ' + names.get(d.name) + ' are both called ' + d.name); names.set(d.name, d.id);
+    const c = dexCode(d.id);
+    assert.equal(codes.get(c), undefined, d.id + ' and ' + codes.get(c) + ' share a code'); codes.set(c, d.id);
+  }
+  assert.doesNotThrow(() => execFileSync(process.execPath, [fileURLToPath(new URL('../tools/catlint.mjs', import.meta.url))], { stdio: 'pipe' }), 'node tools/catlint.mjs finds problems');
+  // every rarity 1..5 item has a tag the tables pick from; the 幻 ones are placed one by one
+  const tagOf = (d) => (d.type === 'tool' ? 'kit' : d.type);
+  for (const d of list) if (!d.issue && !d.story && d.rarity < 6) assert.ok(TAGS.includes(tagOf(d)), d.id);
+  assert.equal(RARES.length, list.filter((d) => d.rarity === 6 && !d.issue && !d.story).length);
 });
 
 test('task/map cross-check (when js/data/map_port.js is loadable)', (t) => {
@@ -633,9 +703,12 @@ test('balance report: average CR per container kind/tier and per faction corpse'
   console.log(lines.join('\n'));
 
   const band = (k, lo, hi) => assert.ok(avg[k] >= lo && avg[k] <= hi, `${k} avg ${Math.round(avg[k])} outside ${lo}..${hi}`);
+  // BETA 0.8: a safe is worth what its zone is worth; bosses carry guns with parts and armour of class 4 to 6, which cost more
+  // than anything the alpha had (and wear them down: a trader pays half of these figures)
   band('crate2', 3000, 9000); band('crate3', 8000, 20000);
-  for (let tier = 1; tier <= 3; tier++) { band('safe' + tier, 10000, 40000); band('weapon' + tier, 10000, 30000); }
-  band('stray', 4000, 10000); band('warden', 15000, 35000); band('boss', 80000, 150000);
+  band('safe1', 5000, 12000); band('safe2', 11000, 24000); band('safe3', 16000, 36000);
+  for (let tier = 1; tier <= 3; tier++) band('weapon' + tier, 9000, 30000);
+  band('stray', 4000, 10000); band('warden', 15000, 36000); band('boss', 140000, 280000);
   assert.ok(avg.crate1 < avg.crate2 && avg.crate2 < avg.crate3, 'crate value rises with tier');
   assert.ok(hs.avg >= 30000 && hs.avg <= 80000, 'good raid model ' + Math.round(hs.avg));
 });

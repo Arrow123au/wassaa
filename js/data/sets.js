@@ -1,3 +1,75 @@
 // FOGLINE — collections. A set asks for one piece of each item; the last one brings the reward, and some a lasting bonus.
 // { id, name, by: trader, desc, items: [ids], reward: { cr, items: [[id, n]], trust, perk: { id: value } } }
-export const SETS = [];
+
+/**
+ * Lasting bonuses. `n` in the text is the value. Where they work: carry, stam, search, quiet, aim, hear, sight, fog, thirst,
+ * hunger in a raid (raid/body.js fx, over body.base); pry raid/lock.js; the others in js/game (care, dex, profile).
+ */
+export const PERKS = {
+  carry: '楽に持てる重さ +n kg', stam: 'スタミナ +n%', search: '探す速さ +n%', quiet: '足音 -n%', aim: '射撃の安定 +n%', hear: '聞こえる距離 +n%',
+  sight: '霧の中の視界 +n%', fog: '白潮への耐性 +n%', thirst: '水分の減り -n%', hunger: '満腹度の減り -n%', pry: '錠を外す時間 -n%',
+  sell: '売値 +n%', xp: '経験値 +n%', fix: '修理代 -n%', care: '治療費 -n%', rest: '出撃の合間の回復 +n%', ins: '保険で戻る見込み +n%', rumor: '噂が立つ見込み +n%',
+};
+export const perkText = (perk) => Object.entries(perk || {}).map(([k, v]) => (PERKS[k] || '').replace('n', v)).filter(Boolean).join('・');
+
+export const SETS = [
+  // ---- ユラ
+  { id: 'letters', name: '届かなかった手紙', by: 'yura', desc: '封鎖の夜から、行き先のない手紙ばかり集まるの。せめて一か所に。',
+    items: ['g_dc_unsent', 'g_dc_bundle', 'g_dc_bottle', 'g_dc_sealed', 'g_dc_torn', 'g_dc_station'], reward: { cr: 16000, items: [['key_port_26', 1]], trust: 6000, perk: { rumor: 6 } } },
+  { id: 'souvenir', name: '三港めぐり', by: 'yura', desc: '三つの港がまだ観光地だったころの、おみやげ。全部並べてみたい。',
+    items: ['g_sv_globe', 'g_sv_flare', 'g_sv_kurosaki', 'g_sv_shiomi', 'g_sv_pennant', 'g_sv_crane', 'g_sv_postcard'], reward: { cr: 9000, items: [['food_bento', 2]], trust: 4000, perk: { xp: 3 } } },
+  { id: 'games', name: '畳の上の勝負', by: 'yura', desc: 'うちの二階で、昔は毎晩だれかが負けてたんだって。',
+    items: ['g_ty_hanafuda', 'g_ty_goban', 'g_ty_koma2', 'g_ty_dice', 'g_ty_bei', 'g_ty_koma'], reward: { cr: 15000, items: [['tool_lock_picks', 1]], trust: 6000, perk: { pry: 8 } } },
+  { id: 'stamps', name: '灯台の切手帳', by: 'yura', desc: '収集帳は見つけた。空いてる場所が四つ。気になって眠れないの。',
+    items: ['g_co_ferry', 'g_co_beacon', 'g_co_block', 'g_co_album', 'g_co_ticket', 'g_of_dater'], reward: { cr: 22000, items: [['key_refinery_25', 1]], trust: 9000, perk: { sell: 1 } } },
+  { id: 'moon', name: '月と波の道具', by: 'yura', desc: '同じ工房の仕事。月があれば、どこかに波が隠れてる。',
+    items: ['g_ar_suzuri', 'g_ar_natsume', 'g_ar_wavechar', 'g_ar_tsuba', 'g_ar_sake', 'g_jw_obidome'], reward: { cr: 86000, items: [['aux_reticle', 1]], trust: 30000, perk: { aim: 3 } } },
+  // ---- ミナト
+  { id: 'watches', name: '止まらない時計', by: 'minato', desc: '霧の中じゃ電波時計は当てにならねえ。手で巻くやつを集めてくれ。',
+    items: ['v_watch', 'g_jw_pocket', 'g_jw_nurse', 'g_jw_diver', 'g_hs_alarm', 'g_hs_sand', 'g_sp_stopwatch'], reward: { cr: 24000, items: [['bp_threeday', 1]], trust: 9000, perk: { ins: 5 } } },
+  { id: 'ledger', name: '三つの港の帳簿', by: 'minato', desc: '数字だけは嘘をつかねえ。港、製油所、造船所、三つ合わせて見てみたい。',
+    items: ['g_dc_arrival', 'v_manifest', 'g_dc_tank', 'g_dc_ration', 'g_dc_rise', 'g_dc_shift', 'g_dc_footage'], reward: { cr: 32000, items: [['rig_crane', 1]], trust: 12000, perk: { sell: 2 } } },
+  { id: 'bridge', name: '船橋の道具一式', by: 'minato', desc: '船はねえが、船橋なら組める。見通しの立つ道具をそろえてくれ。',
+    items: ['g_compass', 'g_sextant', 'g_charts', 'v_binoc', 'g_handcomp', 'g_siglamp', 'g_lantern'], reward: { cr: 92000, items: [['aux_spyglass', 1], ['bp_transport', 1]], trust: 32000, perk: { sight: 4 } } },
+  // ---- ナギ
+  { id: 'kitchen', name: '岸壁食堂の朝', by: 'nagi', desc: '薬より先に、温かい汁もの。食堂をもう一度開けたいの。',
+    items: ['g_hs_donabe', 'g_hs_cooker', 'g_hs_deba', 'g_hs_yunomi', 'g_hs_plates', 'g_hs_ladle', 'g_hs_kyusu'], reward: { cr: 14000, items: [['food_jubako', 1], ['drink_misosoup', 2]], trust: 6000, perk: { hunger: 8, thirst: 8 } } },
+  { id: 'ward', name: '診療所を開ける', by: 'nagi', desc: '診る道具がそろえば、代金はもう少し安くできる。',
+    items: ['g_steth', 'g_bpcuff', 'g_oxim', 'g_thermg', 'g_otosc', 'g_needleh', 'g_msciss'], reward: { cr: 17000, items: [['med_shipbox', 1]], trust: 8000, perk: { care: 12 } } },
+  { id: 'theatre', name: '手術室の灯', by: 'nagi', desc: 'ここで手術ができれば、向こう岸まで運ばずに済む人がいる。',
+    items: ['g_vital', 'g_infpump', 'g_defib', 'g_centri', 'g_microsc', 'g_oxycyl', 'g_ivset'], reward: { cr: 84000, items: [['med_surgcase', 1], ['med_in_se8', 1]], trust: 34000, perk: { rest: 25 } } },
+  { id: 'fogwork', name: '霧を調べる', by: 'nagi', desc: '白潮が体に何をするのか、だれも調べていない。だから私が調べる。',
+    items: ['v_fogvial', 'g_dc_notebook', 'g_neutral', 'g_phind', 'g_stdsol', 'g_dc_survey', 'g_petri'], reward: { cr: 88000, items: [['med_in_fn2', 2]], trust: 32000, perk: { fog: 12 } } },
+  // ---- カンナ
+  { id: 'wardrobe', name: '町の人の服', by: 'kanna', desc: '持ち主が戻ったら返す。それまであたしが繕っておく。',
+    items: ['g_cl_work', 'g_cl_knit', 'g_cl_coat', 'g_cl_captain', 'g_cl_cap', 'g_cl_leather', 'g_cl_boots'], reward: { cr: 16000, items: [['bp_quiet', 1]], trust: 7000, perk: { quiet: 4 } } },
+  { id: 'sports', name: '港内運動会', by: 'kanna', desc: '最後の運動会は雨で流れたんだ。道具だけでもそろえたい。',
+    items: ['g_sp_baseball', 'g_sp_mitt', 'g_sp_bat', 'g_sp_stopwatch', 'g_sp_trophy', 'g_sp_whistle', 'g_sp_rope'], reward: { cr: 13000, items: [['med_in_hm1', 2]], trust: 5000, perk: { stam: 5 } } },
+  { id: 'loom', name: 'カンナの裁ち台', by: 'kanna', desc: '手回しのミシンがあれば、停電でも縫える。',
+    items: ['g_cl_sewing', 'g_cl_tanmono', 'g_of_shears', 'g_cl_yarn', 'g_cl_tenugui', 'g_ebony'], reward: { cr: 58000, items: [['vest_skeleton', 1]], trust: 22000, perk: { fix: 10 } } },
+  { id: 'pearls', name: '波から上がった宝飾', by: 'kanna', desc: '衣装は着る人がいてこそ。飾りも同じ。一度でいいからそろえて見せてよ。',
+    items: ['g_jw_pearl', 'g_jw_shell', 'g_jw_strand', 'g_jw_drop', 'g_jw_comb', 'g_jw_leaf', 'g_jw_scallop'], reward: { cr: 82000, items: [['helm_tslot', 1]], trust: 30000, perk: { sell: 2 } } },
+  // ---- トウジ
+  { id: 'locks', name: '錠前の見本棚', by: 'toji', desc: '開け方を知るには、閉じ方からだ。ばらして見せてやる。',
+    items: ['g_padlock', 'g_combil', 'g_cylinder', 'g_shroudl', 'g_kuralock', 'g_safelock', 'g_hasp'], reward: { cr: 62000, items: [['tool_lock_elec', 1]], trust: 24000, perk: { pry: 20 } } },
+  { id: 'engine', name: '止まった発電機', by: 'toji', desc: '裏の発電機が三年黙ったままだ。部品さえありゃ起こせる。',
+    items: ['g_piston', 'g_injector', 'g_splug', 'g_vbelt', 'g_engoil', 'g_gasket', 'v_battery'], reward: { cr: 22000, items: [['v_tools', 1], ['th_frag_cast', 3]], trust: 9000, perk: { fix: 6 } } },
+  { id: 'toolbox', name: '親方の道具箱', by: 'toji', desc: '親方の箱は空のまま預かってる。そろえて返すのが筋ってもんだ。',
+    items: ['v_mallet', 'g_dozuki', 'g_sumitsubo', 'g_kanna', 'g_caliper', 'g_torch', 'g_hammer'], reward: { cr: 56000, items: [['tool_gun_bag', 1]], trust: 22000, perk: { search: 8 } } },
+  { id: 'yard', name: 'もう一度、船を', by: 'toji', desc: '小さくていい。浮かぶもんを一隻、造りてえんだ。',
+    items: ['g_prop', 'g_dc_hull', 'g_dc_launch', 'g_rivets', 'g_shackle', 'g_tarline', 'g_moorrope', 'g_ply'], reward: { cr: 48000, items: [['rig_harpoon', 1]], trust: 20000, perk: { carry: 2 } } },
+  // ---- ヨイチ
+  { id: 'range', name: '射撃場の飾り棚', by: 'yoichi', desc: '焼けた射撃場の棚を思い出してる。賞杯の横にはこいつらが並んでた。',
+    items: ['g_co_warden', 'g_co_safety', 'g_sp_trophy', 'g_of_fountain', 'g_co_case', 'g_ar_bear', 'v_whisky'], reward: { cr: 26000, items: [['smg_koshijiro', 1]], trust: 10000, perk: { aim: 2 } } },
+  { id: 'waves', name: '途切れた電波', by: 'yoichi', desc: '夜中に無線が鳴る。だれの声か、まともな受信機で確かめたい。',
+    items: ['g_vtube', 'g_txtube', 'g_yagi', 'g_rfmod', 'v_radio', 'g_spectro', 'v_spool'], reward: { cr: 74000, items: [['aux_commset', 1]], trust: 30000, perk: { hear: 8 } } },
+  { id: 'orders', name: '封鎖の決まるまで', by: 'yoichi', desc: 'だれが、いつ、決めたのか。紙の順番に並べりゃ分かる。',
+    items: ['g_dc_secret', 'g_dc_order', 'v_docs', 'g_dc_wall', 'g_dc_magtape', 'g_of_hotline', 'g_of_seal'], reward: { cr: 105000, items: [['ar_owashi', 1]], trust: 40000, perk: { xp: 5 } } },
+  // ---- 幻
+  { id: 'ship13', name: '第十三番船の遺品', by: 'minato', desc: '名簿にない船の、名簿にない荷だ。そろったら、もう何も聞かねえ。',
+    items: ['x_bell', 'x_chrono', 'x_compass', 'x_shipbottle', 'x_gougai'], reward: { cr: 900000, items: [['bp_whaleback', 1]], trust: 200000, perk: { carry: 4, ins: 10 } } },
+  { id: 'whitetide', name: '白潮を照らすもの', by: 'yura', desc: '全部がひとつの夜を指してる。そろえた人には、本当のことを話すね。',
+    items: ['x_fresnel', 'x_core', 'x_pearl', 'x_plate', 'x_amber'], reward: { cr: 2200000, items: [['aux_quad', 1]], trust: 300000, perk: { sight: 8, fog: 15 } } },
+  { id: 'masks', name: '霧浜の蔵の奥', by: 'yura', desc: '蔵の目録には五つ書いてあるの。蔵はもう無いのにね。',
+    items: ['x_screen', 'x_mask', 'x_teabowl', 'x_violin', 'x_rosewin'], reward: { cr: 1500000, items: [['helm_admiral', 1]], trust: 260000, perk: { sell: 4 } } },
+];

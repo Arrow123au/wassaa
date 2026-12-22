@@ -34,7 +34,7 @@ export function keyFor(raid, lock) {
 
 /** How the player would open it now: { way, it, need (s), noise (px) }. */
 export function lockWay(raid, c) {
-  const left = 1 - (c.lock.share || 0);
+  const left = (1 - (c.lock.share || 0)) * (1 - ((raid.perks && raid.perks.pry) || 0) / 100);
   const key = keyFor(raid, c.lock.id);
   if (key) return { way: 'key', it: key, need: KEY_TIME, noise: 0 };
   let best = null;

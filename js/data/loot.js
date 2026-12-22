@@ -111,16 +111,17 @@ function defFits(d, w, h) {
  * @param {object[]} items item instances
  * @param {number} w
  * @param {number} h
+ * @param {object} [first] one of the items that has to get in: it is placed before all others
  * @returns {{ placed: {it: object, x: number, y: number}[], rest: object[] }}
  */
-export function packItems(items, w, h) {
+export function packItems(items, w, h, first = null) {
   const placed = [], rest = [];
   w = Math.floor(Number(w)); h = Math.floor(Number(h));
   if (!Array.isArray(items) || !(w > 0) || !(h > 0) || w * h > 4096) return { placed, rest: Array.isArray(items) ? items.filter(Boolean) : rest };
   const occ = new Uint8Array(w * h);
   const order = items.filter((it) => it && typeof it === 'object').map((it, i) => ({ it, i, d: own(ITEMS, it.id) ? ITEMS[it.id] : null }))
     .filter((e) => { if (!e.d) rest.push(e.it); return !!e.d; })
-    .sort((a, b) => (b.d.w * b.d.h - a.d.w * a.d.h) || (Math.max(b.d.w, b.d.h) - Math.max(a.d.w, a.d.h)) || (a.i - b.i));
+    .sort((a, b) => (b.it === first) - (a.it === first) || (b.d.w * b.d.h - a.d.w * a.d.h) || (Math.max(b.d.w, b.d.h) - Math.max(a.d.w, a.d.h)) || (a.i - b.i));
   for (const { it, d } of order) {
     let done = false;
     const rots = d.w === d.h ? [0] : [0, 1];
@@ -396,7 +397,7 @@ function fromTags(rows, tier, R, o) {
 
 function rollContainerRaw(kind, tier, R, o) {
   const tbl = LOOT_TABLES[kind], ct = CT[kind], grid = CONTAINERS[kind].grid;
-  const pick = { tier, locked: o.locked, map: o.map, fit: grid };
+  const pick = { tier, locked: o.locked, map: o.map, lies: true, fit: grid };
   const out = [];
   const rare = RARE_CHANCE[o.locked ? 'locked' : 'open'][tier - 1];
   if (R.chance(rare)) { const id = rollRare(R, kind, pick); if (id) out.push(newItem(id)); }
@@ -448,7 +449,9 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
   const t = normTier(tier);
   const R = asRng(rng);
   const [w, h] = CONTAINERS[k].grid;
-  const { placed } = packItems(rollContainerRaw(k, t, R, o || {}), w, h);
+  const raw = rollContainerRaw(k, t, R, o || {});
+  // the thing the container is for goes in first: a 幻 item, the gun of a weapon case
+  const { placed } = packItems(raw, w, h, raw.find((it) => ITEMS[it.id].rarity === 6) || (k === 'weapon' ? raw.find((it) => ITEMS[it.id].type === 'weapon') : null));
   return { w, h, k: 'loot', items: placed };
 }
 
@@ -481,7 +484,7 @@ export function rollGround(tier, rng, map) {
   const t = normTier(tier);
   const R = asRng(rng);
   if (R.chance(GROUND_TABLE.none[t - 1])) return null;
-  const id = (R.chance(TAG_SHARE) && fromTags(TAG_TABLES.ground, t, R, { tier: t, map, fit: [2, 2] })) || R.weighted(GROUND[t - 1]);
+  const id = (R.chance(TAG_SHARE) && fromTags(TAG_TABLES.ground, t, R, { tier: t, map, lies: true, fit: [2, 2] })) || R.weighted(GROUND[t - 1]);
   return id ? lootInstance(id, t, R, true) : null;
 }
 
@@ -500,7 +503,7 @@ export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
 const SUPPLY_STAGES = [
   {
     level: 5, load: 'ap', spare: ['ap', 1, 1.5],
-    guns: [['ar_kestrel', 20], ['br_vulture', 24], ['dmr_heron', 16], ['smg_wasp', 6], ['@rifle:3', 24], ['@dmr:2-3', 10]],
+    guns: [['ar_kestrel', 26], ['br_vulture', 24], ['dmr_heron', 15], ['smg_wasp', 10], ['@rifle:3', 17], ['@dmr:2-3', 8]],
     meds: [1, [['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2], ['@med:3', 6]]],
     vals: [1, [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2.5], ['v_goldbar', 1], ['key_vault', 0.5]]],
   },
@@ -563,7 +566,7 @@ const BOSS = {
   aux: [[null, 1], ['@aux:3-5', 1]],
   rig: [['rig_assault', 4], ['@rig:3-4', 6]],
   backpack: [['bp_raid', 5], ['@backpack:4', 5]],
-  cond: [0.82, 1], dur: [0.7, 1], parts: [0.6, 5], spare: [1, 2],
+  cond: [0.82, 1], dur: [0.7, 1], parts: [0.45, 4], spare: [1, 2],
   throws: [1, 3, [['@throw:frag:2-4', 6], ['@throw:flash:2-4', 2], ['@throw:smoke:2-4', 2]]],
   meds: [['surgkit', 1], ['medkit', 0.45], ['antidote', 0.35], ['adrenaline', 0.25], ['@med:4-5', 0.4]],
   extra: {
@@ -594,7 +597,7 @@ export const LOADOUTS = {
     aux: [[null, 90], ['@aux:1-3', 10]],
     rig: [[null, 16], ['rig_chest', 28], ['@rig:1-2', 36], ['rig_assault', 8], ['@rig:2-3', 12]],
     backpack: [[null, 76], ['bp_sling', 5], ['bp_day', 6], ['@backpack:1-2', 11], ['bp_hiker', 2]],
-    cond: [0.45, 0.88], dur: [0.35, 0.85], parts: [0.18, 3], spare: [1, 2],
+    cond: [0.45, 0.88], dur: [0.35, 0.85], parts: [0.15, 2], spare: [1, 2],
     throws: [0.35, 1, [['@throw:frag:1-3', 6], ['@throw:flash:1-3', 2], ['@throw:smoke:1-3', 2], ['@throw:gas:1-3', 1]]],
     meds: [['bandage', 0.4], ['hemostat', 0.2], ['medkit', 0.2], ['@med:1-3', 0.15]],
     extra: { n: [0, 1], pool: [['v_radio', 3], ['v_battery', 2], ['v_gauge', 1.8], ['j_filter', 1.5], ['v_lighter', 2], ['v_watch', 2], ['v_canned', 2], ['v_binoc', 1.5], ['v_flarebox', 0.8], ['v_drive', 1], ['v_docs', 0.4], ['@elec:1-3', 4], ['@doc:1-3', 3], ['@key:1-3', 4], ['@food:1-3', 3]] },
@@ -607,7 +610,7 @@ export const LOADOUTS = {
     aux: [[null, 78], ['@aux:2-4', 22]],
     rig: [['rig_chest', 14], ['rig_assault', 26], ['@rig:2-3', 60]],
     backpack: [[null, 70], ['bp_day', 10], ['@backpack:2-3', 20]],
-    cond: [0.62, 0.95], dur: [0.5, 0.92], parts: [0.32, 4], spare: [1, 2],
+    cond: [0.62, 0.95], dur: [0.5, 0.92], parts: [0.26, 3], spare: [1, 2],
     throws: [0.55, 2, [['@throw:frag:2-3', 6], ['@throw:flash:2-3', 2], ['@throw:smoke:1-3', 2], ['@throw:gas:2-3', 1]]],
     meds: [['bandage', 0.4], ['hemostat', 0.35], ['medkit', 0.3], ['@med:2-3', 0.2]],
     extra: { n: [0, 1], pool: [['v_radio', 3], ['v_battery', 2], ['v_binoc', 2], ['v_flarebox', 1], ['v_docs', 1], ['@doc:2-4', 4], ['@key:2-3', 5], ['@elec:2-4', 4]] },
@@ -620,7 +623,7 @@ export const LOADOUTS = {
     aux: [[null, 80], ['@aux:1-4', 20]],
     rig: [[null, 8], ['rig_chest', 20], ['@rig:1-3', 42], ['rig_assault', 14], ['@rig:3-4', 16]],
     backpack: [[null, 10], ['bp_sling', 7], ['bp_day', 18], ['@backpack:1-3', 40], ['bp_hiker', 11], ['@backpack:3-4', 11], ['bp_raid', 3]],
-    cond: [0.5, 0.95], dur: [0.4, 0.9], parts: [0.36, 4], spare: [1, 2],
+    cond: [0.5, 0.95], dur: [0.4, 0.9], parts: [0.24, 3], spare: [1, 2],
     throws: [0.42, 2, [['@throw:frag:1-4', 6], ['@throw:flash:1-3', 2], ['@throw:smoke:1-3', 3], ['@throw:fire:1-3', 2], ['@throw:gas:1-3', 1]]],
     meds: [['bandage', 0.45], ['hemostat', 0.25], ['medkit', 0.35], ['surgkit', 0.08], ['adrenaline', 0.08], ['antidote', 0.06], ['@med:2-4', 0.25]],
     extra: {
@@ -652,7 +655,7 @@ function carriedGun(id, L, tier, ammo, R) {
  * Roll an AI loadout. Weapons come LOADED (ld = { a: ammo id of the gun's caliber, n: mag }).
  * primary may be null (pistol-only strays); at least one of primary/secondary is always set.
  * carry = spare ammo stacks for the guns (+ throwables / meds / valuables); the boss always carries key_vault.
- * carry always packs into CONTAINERS.body.grid (5×4) and therefore into the 8×6 corpse grid.
+ * carry always packs into CONTAINERS.body.grid (5×4) and therefore into the 8×8 corpse grid.
  * Unknown faction → 'stray'.
  * @param {'stray'|'warden'|'rival'|'boss'|'guard'} faction
  * @param {Function} rng
@@ -681,9 +684,11 @@ export function rollLoadout(faction, rng, o = {}) {
   };
   let armor = gear(L.armor);
   const helmet = gear(L.helmet);
-  const rig = gear(L.rig);
+  let rig = gear(L.rig);
   const backpack = gear(L.backpack);
-  if (rig && ITEMS[rig.id].tier && armor) armor = null;                    // an armoured rig is worn instead of a vest
+  if (rig && armor && ITEMS[rig.id].tier) {                               // plates once: the better of vest and rig
+    if (ITEMS[rig.id].tier >= ITEMS[armor.id].tier) armor = null; else rig = newItem(ITEMS[rig.id].rarity > 2 ? 'rig_assault' : 'rig_chest');
+  }
   const aux = helmet && ITEMS[helmet.id].noaux ? null : gear(L.aux);
 
   const carry = [];

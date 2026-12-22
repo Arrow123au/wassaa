@@ -7,11 +7,18 @@ import { ITEMS } from './items.js';
 
 /** Weight of the rarities 1..5 by zone tier 1..3 and for locked containers. */
 export const RARITY_BY_TIER = [
-  [58, 30, 10, 1.8, 0.2],
-  [43, 34, 17, 5.2, 0.8],
-  [29, 33, 25, 10.5, 2.5],
+  [63, 28, 7.8, 1.1, 0.1],
+  [47, 34, 14.6, 3.9, 0.5],
+  [32, 34, 23.5, 8.8, 1.7],
 ];
-export const RARITY_LOCKED = [15, 29, 32, 18, 6];
+export const RARITY_LOCKED = [
+  [28, 38, 25, 7.8, 1.2],
+  [20, 34, 29.5, 13, 3.5],
+  [13, 28, 32, 20, 7],
+];
+
+/** The farther a map, the better its goods: weight of the rarities 3 to 5 in what lies there (containers and ground). */
+export const MAP_RICH = { port: 1, refinery: 1.05, shipyard: 1.3 };
 
 const index = new Map();          // tag → [ids of rarity 1, …, ids of rarity 5]
 const rares = [];                 // ids of rarity 6
@@ -73,14 +80,15 @@ function listOf(tag, r, map, fit) {
  * One item id for a tag, or null when there is none.
  * @param {Function} R rng (util.makeRng)
  * @param {string} spec '@tag' or '@tag:lo-hi' (rarities)
- * @param {{ tier?: number, locked?: boolean, map?: string, fit?: [number, number] }} [o]
+ * @param {{ tier?: number, locked?: boolean, map?: string, lies?: boolean, fit?: [number, number] }} [o] lies: in a container or on the
+ *   ground (MAP_RICH counts), not on somebody
  */
 export function pickTag(R, spec, o = {}) {
   const { tag, lo, hi } = parse(spec);
   if (!index.has(tag)) return null;
-  const w = o.locked ? RARITY_LOCKED : RARITY_BY_TIER[Math.max(1, Math.min(3, o.tier || 1)) - 1];
-  const entries = [];
-  for (let r = lo; r <= hi; r++) { const l = listOf(tag, r, o.map, o.fit); if (l.length) entries.push([l, w[r - 1]]); }
+  const w = (o.locked ? RARITY_LOCKED : RARITY_BY_TIER)[Math.max(1, Math.min(3, o.tier || 1)) - 1];
+  const entries = [], rich = o.lies ? MAP_RICH[o.map] || 1 : 1;
+  for (let r = lo; r <= hi; r++) { const l = listOf(tag, r, o.map, o.fit); if (l.length) entries.push([l, w[r - 1] * (r > 2 ? rich : 1)]); }
   if (!entries.length) return null;
   const l = entries.length > 1 ? R.weighted(entries) : entries[0][0];
   return l[Math.floor(R() * l.length)];

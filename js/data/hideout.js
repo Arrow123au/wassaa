@@ -6,7 +6,7 @@
 export const HIDEOUT_MAX = 3;
 
 /** Module ids in display order. */
-export const MODULE_IDS = ['bench', 'net', 'med', 'safe'];
+export const MODULE_IDS = ['bench', 'store', 'med', 'net', 'safe'];
 
 /**
  * MODULES[id].levels[i] describes level i + 1:
@@ -16,8 +16,10 @@ export const MODULE_IDS = ['bench', 'net', 'med', 'safe'];
  *   effect    short Japanese effect line (UI)
  * plus module-specific effect fields:
  *   net:  rolls (catches per applied raid), cap (tray size), table (NET_TABLES key)
- *   med:  hpBonus (max HP), healMul (med use time ×), bleedMul (bleed damage ×)
+ *   med:  hpBonus (% more HP in every part of the body), healMul (med use time ×), bleedMul (bleed damage ×); every level also
+ *         lets wounds heal faster between raids (REST in js/game/care.js)
  *   safe: pouch [w, h] (safe pouch size)
+ *   store: rows (height of the stash)
  */
 export const MODULES = {
   bench: {
@@ -40,11 +42,20 @@ export const MODULES = {
   },
   med: {
     id: 'med', name: '医務室', icon: 'med',
-    desc: '出撃前に体を整える。効果は出撃時に適用される。',
+    desc: '体を鍛え、傷を休ませる部屋。出撃と出撃の間の回復も早くなる。',
     levels: [
-      { cr: 20000, items: [['bandage', 3]], minLevel: 2, hpBonus: 10, healMul: 1, bleedMul: 1, effect: '最大HP 110' },
-      { cr: 60000, items: [['medkit', 2], ['j_tape', 2]], minLevel: 4, hpBonus: 10, healMul: 0.75, bleedMul: 1, effect: '最大HP 110・治療時間 -25%' },
-      { cr: 150000, items: [['surgkit', 1], ['v_ampoule', 1]], minLevel: 6, hpBonus: 20, healMul: 0.75, bleedMul: 0.75, effect: '最大HP 120・治療時間 -25%・出血ダメージ -25%' },
+      { cr: 20000, items: [['bandage', 3]], minLevel: 2, hpBonus: 10, healMul: 1, bleedMul: 1, effect: '最大HP +10%・回復 1.5倍' },
+      { cr: 60000, items: [['medkit', 2], ['j_tape', 2]], minLevel: 4, hpBonus: 10, healMul: 0.75, bleedMul: 1, effect: '最大HP +10%・治療時間 -25%・回復 2倍' },
+      { cr: 150000, items: [['surgkit', 1], ['v_ampoule', 1]], minLevel: 6, hpBonus: 20, healMul: 0.75, bleedMul: 0.75, effect: '最大HP +20%・治療時間 -25%・出血 -25%・回復 2.5倍' },
+    ],
+  },
+  store: {
+    id: 'store', name: '倉庫の棚', icon: 'box',
+    desc: '棚を組んで、倉庫に積める量を増やす。',
+    levels: [
+      { cr: 25000, items: [['j_bolts', 3], ['j_wires', 2]], minLevel: 2, rows: 50, effect: '倉庫 50段（+10段）' },
+      { cr: 90000, items: [['v_tools', 2], ['j_valve', 3]], minLevel: 4, rows: 62, effect: '倉庫 62段（+22段）' },
+      { cr: 240000, items: [['v_board', 2], ['v_manifest', 2]], minLevel: 7, rows: 80, effect: '倉庫 80段（+40段）' },
     ],
   },
   safe: {

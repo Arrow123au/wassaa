@@ -88,16 +88,16 @@ export class Actor {
     this.refreshLoad();
   }
 
-  /** The player gets a body of seven parts (body.js): saved = what the last raid left of it, bonus = more hit points in %. */
-  giveBody(saved = null, bonus = 0) {
-    embody(this, saved, bonus);
+  /** The player gets a body of seven parts (body.js): saved = what the last raid left of it, bonus = more hit points in %, base = lasting effects (dex.js perks). */
+  giveBody(saved = null, bonus = 0, base = null) {
+    embody(this, saved, bonus).base = base;
     this.bleed = bleeds(this.body);
     this.fit = condition(this.body);
     this.refreshLoad();
   }
 
   /** Sum of a sense from gear and medicine in %: hear, sight, fog, flash, heat, aim. */
-  feels(k) { return this.sense[k] + ((this.fit && this.fit[k]) || 0); }
+  feels(k) { return (this.sense[k] || 0) + ((this.fit && this.fit[k]) || 0); }
 
   refreshLook() {
     const w = this.activeWeapon();
@@ -464,7 +464,7 @@ export class Actor {
     if (this.god) this.hp = Math.max(1, this.hp);
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
-    if (h.from?.kind === 'player') this.byRunner += dmg;
+    if (h.from?.kind === 'player') { this.byRunner += dmg; this.lastHit = { zone, cls: h.cls, m: h.m || 0 }; }
     emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, x: h.x, y: h.y, ang: h.ang });
     if (this.hp <= 0) raid.kill(this, h.from);
     return { zone, dmg, blocked };
