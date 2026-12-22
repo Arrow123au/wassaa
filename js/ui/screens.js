@@ -3,7 +3,7 @@
 // main.js calls show() on every screen change, refresh() after the profile was replaced (cloud/reset),
 // tick(dt) every frame outside raids and openSettings() from the in-raid pause menu (Promise, resolves on close).
 import { App } from '../core/app.js';
-import { G } from '../core/state.js';
+import { G, saveState } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
 import { XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
@@ -23,7 +23,7 @@ const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: '取引', tasks: '依頼', records: '記録', settings: '設定' };
 const TAB_KEY = 'fogline.hubTab';
-const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'] };
+const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'], none: ['保存できない', 'err'] };
 
 const R = { title: null, hub: null, result: null };
 let hub = null;                 // cached hub elements
@@ -44,7 +44,7 @@ function setText(el, s) { if (el && el.textContent !== s) el.textContent = s; }
 
 // ------------------------------------------------------------------ cloud status (title, hub header, settings)
 function updateCloud() {
-  const st = (G.cloud && G.cloud.status) || 'off';
+  const st = saveState();
   lastCloud = st;
   const [label, cls] = CLOUD[st] || CLOUD.off;
   document.querySelectorAll('[data-cloud]').forEach((el) => {
@@ -384,8 +384,7 @@ export const Screens = {
 
   /** Per frame outside raids: cloud status and result count-ups (no allocations when idle). */
   tick(dt) {
-    const st = G.cloud ? G.cloud.status : 'off';
-    if (st !== lastCloud) updateCloud();
+    if (saveState() !== lastCloud) updateCloud();
     Result.tick(dt);
   },
 

@@ -1,6 +1,6 @@
 // 設定 (hub): the form, also used by the in-raid settings dialog.
 import { App } from '../core/app.js';
-import { G } from '../core/state.js';
+import { G, saveState } from '../core/state.js';
 import { esc } from '../core/util.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
 import { ph, tx } from './dialog.js';
@@ -86,7 +86,7 @@ function howHTML() {
     '<details' + (i ? '' : ' data-first') + '><summary>' + HOW[k][0] + svg('chevron') + '</summary><dl>' + HOW[k][1].map(row).join('') + '</dl></details>').join('') + '</section>';
 }
 
-const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み' };
+const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える' };
 
 /** Settings form markup. opts.inRaid hides save management. */
 export function settingsHTML(opts = {}) {
@@ -98,7 +98,7 @@ export function settingsHTML(opts = {}) {
   }
   if (open) h += '</section>';
   if (!opts.inRaid) {
-    const st = (G.cloud && G.cloud.status) || 'off';
+    const st = saveState();
     h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note ph" data-cloudtext>' + esc(CLOUD_TEXT[st] || '') + '</span></span></div>' +
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';

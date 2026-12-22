@@ -40,7 +40,7 @@ const summary = (p) => JSON.stringify([p.credits, p.xp, p.stats && p.stats.raids
 
 function readRaw() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
 function readLocal() { try { const s = readRaw(); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function writeLocal(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); return true; } catch (e) { return false; } }
+function writeLocal(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); G.kept = true; } catch (e) { G.kept = false; } return G.kept; }
 
 export function loadLocal() { return readLocal(); }
 

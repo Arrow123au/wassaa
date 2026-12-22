@@ -1,5 +1,5 @@
 // FOGLINE — boot, main loop, screen switching, raid lifecycle and pause menu (core).
-import { G } from './core/state.js';
+import { G, saveState } from './core/state.js';
 import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
@@ -570,7 +570,11 @@ function boot(hotData) {
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
   if (RECOVER_MSG[recovered]) setTimeout(() => toast(...RECOVER_MSG[recovered]), 600);
-  initCloud({ hasProgress, canAdopt, adopt: adoptProfile, conflict: askConflict }).then(() => safe(() => Screens.refresh(), 'screens.refresh'));
+  initCloud({ hasProgress, canAdopt, adopt: adoptProfile, conflict: askConflict }).then(() => {
+    flush();   // tells whether anything is kept here at all
+    if (saveState() === 'none') toast('このブラウザには保存できない。ページを閉じると進行は消える', 'bad', 9000);
+    safe(() => Screens.refresh(), 'screens.refresh');
+  });
   last = performance.now();
   requestAnimationFrame(frame);
   if (scene === 'raid') startRaid({ skipChecks: true });

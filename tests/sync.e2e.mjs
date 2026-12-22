@@ -262,6 +262,18 @@ await closeAll();
   await closeAll();
 }
 
+// 9) no cloud and a browser that stores nothing (cookies blocked, storage full): the game says so instead of 「この端末に保存」
+for (const full of [false, true]) {
+  const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 }), p = await ctx.newPage();
+  if (full) await p.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+  await p.goto(ORIGIN + '/?dev=1');
+  await p.waitForFunction(() => window.__fogBooted && !/接続中/.test(document.querySelector('.ti-cloud .cloud-tx').textContent), null, { timeout: 15000 });
+  await p.waitForTimeout(300);
+  const says = await p.evaluate(() => [document.querySelector('.ti-cloud .cloud-tx').textContent, /保存できない/.test(document.body.innerText.replace(document.querySelector('.ti-cloud').innerText, ''))]);
+  check(full ? says[0] === '保存できない' && says[1] : says[0] === 'この端末に保存' && !says[1], full ? 'a browser that stores nothing: the player is told' : 'without a cloud the device keeps the save', JSON.stringify(says));
+  await ctx.close();
+}
+
 const errs = pages.flatMap((p) => p._errors);
 check(!errs.length, 'no page errors', errs.join(' | '));
 await browser.close();

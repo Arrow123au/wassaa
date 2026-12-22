@@ -46,6 +46,13 @@ test('wounds heal between raids, by the clock; the 医務室 makes it faster; no
   assert.deepEqual(bodyNow(p, T0 + 26 * MIN).frac, []);
 });
 
+test('wounds of a save whose clock was ahead (set right since, or another device) heal from the moment it is opened', () => {
+  const p = runner();
+  p.body = { ...hurt({ hp: { chest: 0.4 } }), at: Date.now() + 3 * 24 * 60 * MIN };
+  const q = migrate(JSON.parse(JSON.stringify(p)));
+  assert.ok(bodyNow(q, Date.now() + 10 * MIN).hp.chest > 0.6);
+});
+
 test('coming home: extraction keeps the wounds, death and white tide leave the runner battered but alive', () => {
   const p = runner();
   assert.equal(bodyAfterRaid(p, 'extracted', { hp: all(1), frac: [], w: 90, e: 90 }, T0), null);
