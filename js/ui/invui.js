@@ -1100,7 +1100,10 @@ class Session {
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.stopPropagation(); } else e.stopPropagation(); });
     find.append(inp, tool('x', 'findoff', '検索をやめる'));
     this.viewBtn = tool('list', 'view', '');
-    sh.append(tool('filter', 'filters', '絞り込み'), this.chipBox, find, tool('search', 'find', '探す'), tool('sort', 'order', '並べ替え'), this.viewBtn, tool('coin', 'bulk', 'まとめて売る'));
+    this.filterBtn = tool('filter', 'filters', '絞り込み');
+    this.filterEl = h('span', 'fl');
+    this.filterBtn.appendChild(this.filterEl);
+    sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), tool('sort', 'order', '並べ替え'), this.viewBtn, tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
     this.stowEl.innerHTML = svg('stow') + '<span></span>';
     this.stowEl.hidden = true;
@@ -1368,9 +1371,10 @@ class Session {
       this.bestShown = b;
       this.bestEl.hidden = !b;
       if (b) {
-        const d = def(b), cells = (d.w || 1) * (d.h || 1), val = itemValue(b);
+        const d = def(b), cells = (d.w || 1) * (d.h || 1), worth = h('span', 'il-bv num', fmtN(itemValue(b)) + ' CR');
+        if (cells > 1) worth.appendChild(h('small', '', '1マス ' + fmtN(perCell(b))));
         this.bestEl.className = 'il-best r' + rarOf(d);
-        this.bestEl.replaceChildren(h('b', 'il-bn', d.name), h('span', 'il-bv num', fmtN(val) + ' CR'), ...(cells > 1 ? [h('span', 'il-bc', '1マス ' + fmtN(perCell(b)))] : []), h('span', 'il-bt', '取る'));
+        this.bestEl.replaceChildren(h('b', 'il-bn', d.name), worth, h('span', 'il-bt', '取る'));
         this.bestEl.setAttribute('aria-label', d.name + 'を取る');
       }
     }
@@ -1386,7 +1390,7 @@ class Session {
       this.totW = w + '/' + eff.soft;
       const say = loadWords(kg, eff), top = eff.hard * 1.25;
       this.wEl.textContent = w;
-      this.wWord.innerHTML = tx(say.short);
+      this.wWord.textContent = this.mode === 'raid' && this.layout === 'land' ? say.tiny : say.short;
       this.loadEl.classList.toggle('over', say.level === 1);
       this.loadEl.classList.toggle('over2', say.level === 2);
       this.wBar.style.setProperty('--p', Math.min(1, kg / top).toFixed(3));
@@ -1450,6 +1454,8 @@ class Session {
     const key = rows.join('|') + look.filter;
     if (key === this.chipKey) return;
     this.chipKey = key;
+    this.filterEl.replaceChildren(filterName(look.filter), h('b', '', String((rows.find((r) => r[0] === look.filter) || [0, 0, 0])[2])));
+    this.filterBtn.classList.toggle('on', look.filter !== 'all');
     const at = this.chipBox.scrollLeft;
     this.chipBox.replaceChildren(...rows.map(([k, name, n]) => {
       const c = button('chip' + (k === look.filter ? ' on' : ''), name, 'filter');

@@ -215,7 +215,9 @@ export class ModPane {
     const t = h('div', 'mr-t'), n = h('div', 'mr-n');
     n.innerHTML = nm(d.name) + (o && o.n > 1 ? '<b class="num"> ×' + o.n + '</b>' : '');
     const fx = h('div', 'mr-f');
-    for (const r of factRows(d).slice(1)) fx.appendChild(h('span', r.tone || '', r.k + (r.v === 'あり' ? '' : ' ' + r.v)));
+    const all = factRows(d).slice(1), few = o && this.pick !== o.id && all.length > 3;
+    for (const r of few ? all.slice(0, 3) : all) fx.appendChild(h('span', r.tone || '', r.k + (r.v === 'あり' ? '' : ' ' + r.v)));
+    if (few) fx.appendChild(h('span', '', 'ほか' + (all.length - 3)));
     if (!fx.firstChild) fx.appendChild(h('span', '', factLine(d)));
     t.append(n, fx);
     e.append(ic, t);

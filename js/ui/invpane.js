@@ -15,12 +15,12 @@ import { ph, tx } from './dialog.js';
 
 // ------------------------------------------------------------------ weight
 const pc = (v) => Math.round(v * 100);
-/** Weight in words: { level 0 light | 1 slower | 2 cannot run, short (tile), word (sentence) }. eff: loadEffect(kg, …) */
+/** Weight in words: { level 0 light | 1 slower | 2 cannot run, short (tile), tiny (small tile), word (sentence) }. eff: loadEffect(kg, …) */
 export function loadWords(kg, eff) {
   const slow = pc(1 - eff.speed);
-  if (eff.heavy) return { level: 2, short: '走れない', word: '重すぎて走れない。歩く速さも' + slow + '%落ちる' };
-  if (slow > 0) return { level: 1, short: '速さ −' + slow + '%', word: '歩く速さが' + slow + '%落ち、走ると息が早く切れる' };
-  return { level: 0, short: '身軽', word: '重さはまだ足に響かない' };
+  if (eff.heavy) return { level: 2, short: '走れない', tiny: '走れない', word: '重すぎて走れない。歩く速さも' + slow + '%落ちる' };
+  if (slow > 0) return { level: 1, short: '速さ −' + slow + '%', tiny: '遅い', word: '歩く速さが' + slow + '%落ち、走ると息が早く切れる' };
+  return { level: 0, short: '身軽', tiny: '身軽', word: '重さはまだ足に響かない' };
 }
 /** What the weight does now, where its limits are, and what weighs the most. */
 export function loadPane(s) {
@@ -90,7 +90,7 @@ export function orderPane(s, look) {
 
 // ------------------------------------------------------------------ sale of many things
 const KEEPS = [
-  ['rare', 'レア以上', (it) => rarOf(def(it)) >= 3],
+  ['rare', '希少な物', (it) => rarOf(def(it)) >= 3],
   ['gear', '銃と装備', (it) => isGear(def(it))],
   ['fits', '手持ちの銃に合う弾と部品', null],
   ['care', '医薬品・食料・道具', (it) => ['med', 'food', 'tool', 'throw'].includes(def(it).type)],
@@ -117,9 +117,9 @@ export function salePane(s, items, name) {
   box.append(list.el, none);
   const stay = h('p', 'fp-n'), kept = all.keep.reduce((n, it) => n + (it.n || 1), 0);
   stay.innerHTML = tx('依頼・収集・強化で使う物、支給品、中身の入ったバッグ、幻の品はいつも残る' + (kept ? '（いま' + kept + '点）' : ''));
-  el.append(intro, opts, stay, box);
+  el.append(intro, opts, box);
   const foot = h('div', 'sp-f'), go = button('btn primary', '', 'p-go');
-  foot.append(go);
+  foot.append(stay, go);
   let rows = [], sum = 0, sell = [];
   const pick = () => all.sell.filter((it) => !KEEPS.some(([k, , f]) => keep.has(k) && rule(k, f)(it)));
   const total = () => {
