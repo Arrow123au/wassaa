@@ -529,27 +529,39 @@ Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 
 the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11) and,
 if no rival is alive, one new rival at an entry point: the two of the start rarely live longer than three minutes.
 
-### js/ui/hud.js (hud agent)
+### js/ui/hud.js, css/hud.css (hud agent)
 ```
 export const HUD = {
   init(rootEl /* #hud */), show(on),
   begin(raid),               // reset; show the intro card (map, time limit, fog condition, extracts)
   update(raid, dt),          // per frame; diff-based DOM writes only; drives Input.setButton() for the contextual
-                             // interact label (raid.interactTarget), heal badge (meds carried), reload/heal progress
-  damage(fromAngle, amount), hitMarker(kind /* 'hit'|'armor'|'kill' */), feed(text, kind), toast(msg, kind),
-  toggleMap(raid), mapOpen(), end(),
+                             // interact label (raid.interactTarget), heal, throw and swap, progress of the actions
+  damage(fromAngle, amount), hitMarker(kind /* 'hit'|'armor'|'kill' */), feed(text, kind), toast(msg, kind /* + 'tip' */),
+  toggleMap(raid), mapOpen(), tipsOpen() /* the tip card of the first raid is up */, end(),
 };
 ```
-Contents: top-left status (HP bar + number, stamina, bleed, overweight, healing), top-center timer + compass strip
-with extract bearings/distances (`raid.extractInfo()`), extract countdown (big, center), sound pings (noises within
-hearing range that the player cannot see, drawn on a ring around the player's screen position, colour by kind),
-damage direction wedges, hit markers, low-HP vignette, bottom-center weapon panel (name, mag/reserve, action
-progress), toast line under the timer, the intro card, and the full-screen map overlay (tiles at 1–3 px per tile
-from `raid.map`, known extracts with status, switches, player position/heading; tap to close). Avoid the touch
-control regions reported by the input agent. input.js reserves 80 px for the status panel, so its state chips stay in one
-row: `fitChips()` makes them smaller step by step (`CHIP_STEPS`). The card with the tips of the first raid takes the
-whole room between the buttons of both sides (`--tip-w`, `--tip-dx`). Where the camera stops at the edge of the map the
-player can come to stand under it: then it turns see-through (`seeThrough()`, class `thru`), so the player stays in sight.
+DOM for text, one full-screen canvas for short-lived cues (sound ring, damage wedges, hit markers, chevrons toward seen
+enemies outside the picture, grenades close by, the way out of fire and gas, radio calls). Positions follow
+`Input.getLayout()`; #hud itself takes no pointer events, only the blocks named below do.
+
+| Block | Shows | A tap |
+|---|---|---|
+| Status, top left | the figure of `bodyview.js` with its seven parts and wounds, sum of the hit points, stamina, water and food, chips (bleeding, fracture, pain, weight ...) | `InvUI.showBody(raid)` |
+| Clock and guide, top centre | time left, the nearest or chosen exit with bearing and distance, compass strip | next exit |
+| Weapon card, bottom centre | name, fire mode, round, magazine / reserve, what the hands do; red box while the gun is jammed | swap |
+| Beside the action button | what it would do, for a lock the way and its cost (`lockLabel`) | - |
+| Warnings | countdown of a grenade in reach (with the direction to run), fire, gas, white tide, an enemy calling for help (`CALL_TIME`, the same number as in ai.js) | - |
+| Messages | toasts under the clock, kill feed, the golden card of a 幻 find | - |
+
+The map overlay (`toggleMap`) lies over everything: chart, exits with their state, switches, and beside it, scrolling, what
+the player knows: boxes his keys fit (numbered on the chart), the area of a rumour (never the point), the jobs that can be
+worked on here with the progress of this raid. A tap on the chart or the X closes it, a tap on the list does not.
+
+The state chips stay in one row (`fitChips()`, `CHIP_STEPS`). The card with the tips of the first raid takes the whole room
+between the buttons of both sides (`--tip-w`, `--tip-dx`); where the camera stops at the edge of the map and the player comes
+to stand under it, it turns see-through (`seeThrough()`, class `thru`). `tests/hudlayout.mjs` lays the HUD out in 257 ways
+(sizes, both hands, control scales, full states) and finds overlaps, cut text and small targets: a new block has to be added
+to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
 ### js/ui/invui.js (invui agent)
 ```
