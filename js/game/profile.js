@@ -424,8 +424,8 @@ export function fixBagKind(slot, it) {
 // ------------------------------------------------------------------ tasks
 export function taskDef(id) { return Object.hasOwn(TASK_BY_ID, id) ? TASK_BY_ID[id] : undefined; }
 
-/** Unlock tasks whose requirements are met. Returns ids that became active. */
-export function refreshTasks(p) {
+/** Unlock tasks whose requirements are met. Returns ids that became active; `done` gets the ids of jobs that ask how the player stands and are finished now. */
+export function refreshTasks(p, done = null) {
   const became = [];
   p.tasks = p.tasks || {};
   for (const t of ALL_TASKS) {
@@ -437,7 +437,7 @@ export function refreshTasks(p) {
     }
     const at = s.state === 'locked' || s.state === 'active' ? standing(p, t.goal) : null;
     if (at !== null && at > (s.progress || 0)) s.progress = Math.min(t.goal.n || 1, at);
-    if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) s.state = 'done';
+    if (at !== null && s.state === 'active' && s.progress >= (t.goal.n || 1)) { s.state = 'done'; if (done) done.push(t.id); }
     if (s.state !== 'locked') continue;
     const reqOk = (t.requires || []).every((r) => p.tasks[r] && p.tasks[r].state === 'claimed');
     if (reqOk && (t.minLevel || 1) <= p.level) {
@@ -667,7 +667,7 @@ export function applyRaidResult(p, result, opts = {}) {
     }
   }
   const levelUps = addXp(p, result.xp || 0);
-  refreshTasks(p);
+  refreshTasks(p, done);
   bodyAfterRaid(p, shielded ? 'extracted' : result.state, shielded ? null : result.body);
   const chance = opts.rng || makeRng((((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 7, 0x85ebca6b)) >>> 0);
   // 漂着網: passive finds for every applied result (extracted / dead / MIA) of a raid that lasted 2+ minutes;
@@ -678,6 +678,7 @@ export function applyRaidResult(p, result, opts = {}) {
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];
+  if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), gone };
 }
 
