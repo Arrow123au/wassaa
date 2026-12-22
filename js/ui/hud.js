@@ -186,7 +186,7 @@ let vitality = 1;             // 0..1 how near death: the whole body, or head or
 let badFx = 0;                // after-effects at work, to say when one sets in
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
-let gEx = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
+let gEx = null, gNone = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
 let gReceived = -1;
 let wW = undefined, wG = null, wId = null, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1, wCond = -2;
 let nameT = 0;                // s the name of the gun still stands over its box
@@ -380,7 +380,8 @@ function tap(el, fn) {
   el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-const setText = (el, s) => { el.textContent = s; };
+/** Changes the text node in place: cheaper than a new one, and these change up to every frame. */
+const setText = (el, s) => { const t = el.firstChild; if (t && t.nodeType === 3 && !t.nextSibling) t.nodeValue = s; else el.textContent = s; };
 const show = (el, on) => { if (el.hidden === on) el.hidden = !on; };
 
 /* ------------------------------------------------------------------------------------------------
@@ -976,8 +977,10 @@ function updateSignalGuide(raid, p) {
 
 function updateGuide(raid, p) {
   if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
-  if (gStatus === 'signal') { gDist = -1; gInside = null; gLabel = null; }
-  if (!exInfo || !exInfo.length) { E.guide.classList.add('none'); return; }
+  if (gStatus === 'signal') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
+  const none = !exInfo || !exInfo.length;
+  if (none !== gNone) { gNone = none; E.guide.classList.toggle('none', none); }
+  if (none) return;
   const n = exInfo.length;
   if (gManual && (gSel < 0 || gSel >= n)) { gManual = false; gSel = -1; }
   const idx = gManual ? gSel : autoIndex(exInfo);
@@ -1008,7 +1011,6 @@ function updateGuide(raid, p) {
     for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === idx);
     E.guide.classList.toggle('manual', gManual);
   }
-  E.guide.classList.remove('none');
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1698,11 +1700,37 @@ function collectDanger(raid, p, dt) {
   }
 }
 
-/** Text on the cue canvas, readable on every ground. */
+/**
+ * Text on the cue canvas, readable on every ground. An outlined text costs more than all the rest of the HUD on a slow phone,
+ * so each one is drawn once and then copied; numbers (cueNum) are put together from their digits.
+ */
+const cueArt = new Map();
+let cueArtDpr = 0;
+function cuePic(text, font, col) {
+  const dpr = Math.max(1, cvDpr);
+  if (dpr !== cueArtDpr || cueArt.size > 60) { cueArt.clear(); cueArtDpr = dpr; }
+  const key = col + text;   // one font for each kind of text
+  let a = cueArt.get(key);
+  if (a) return a;
+  ctx.font = font;
+  const px = parseInt(font.slice(4), 10), adv = ctx.measureText(text).width, w = Math.ceil(adv) + 6, h = Math.ceil(px * 1.5) + 4;
+  const c = document.createElement('canvas'); c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d');
+  g.scale(dpr, dpr); g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(4,7,6,0.85)'; g.strokeText(text, w / 2, h / 2);
+  g.fillStyle = col; g.fillText(text, w / 2, h / 2);
+  cueArt.set(key, a = { c, w, h, adv });
+  return a;
+}
 function cueText(text, x, y, font, col) {
-  ctx.font = font; ctx.lineWidth = 4;
-  ctx.strokeStyle = 'rgba(4,7,6,0.85)'; ctx.strokeText(text, x, y);
-  ctx.fillStyle = col; ctx.fillText(text, x, y);
+  const a = cuePic(text, font, col);
+  ctx.drawImage(a.c, x - a.w / 2, y - a.h / 2, a.w, a.h);
+}
+
+function cueNum(text, x, y, font, col) {
+  let w = 0;
+  for (let i = 0; i < text.length; i++) w += cuePic(text[i], font, col).adv;
+  for (let i = 0, at = x - w / 2; i < text.length; i++) { const a = cuePic(text[i], font, col); ctx.drawImage(a.c, at + a.adv / 2 - a.w / 2, y - a.h / 2, a.w, a.h); at += a.adv; }
 }
 
 function drawDanger(raid, p, sx, sy, R, vw, vh) {
@@ -1759,7 +1787,7 @@ function drawDanger(raid, p, sx, sy, R, vw, vh) {
     ctx.strokeStyle = '#ffe2dc'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * left / whole); ctx.stroke();
     chevPath(x + c * (r + 9), y + s * (r + 9), c, s, 10, 5, 11);
     ctx.strokeStyle = C_SHADE; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = C_RED; ctx.fill();
-    cueText(TENTHS[Math.min(99, Math.round(left * 10))], x, y + 1, cueFonts.big, '#fff');
+    cueNum(TENTHS[Math.min(99, Math.round(left * 10))], x, y + 1, cueFonts.big, '#fff');
     cueText(NADE[g.kind], x, y + (s > 0.35 ? -r - 13 : r + 13), cueFonts.word, '#ffc9c0');
   }
 }
@@ -2237,7 +2265,7 @@ function resetCaches() {
   vitality = 1; badFx = 0; chipsNew = true;
   trail = 1; trailHold = 0;
   dSecs = -1; dWarn = dTide = null; dDps = -1;
-  gEx = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
+  gEx = null; gNone = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
   wW = undefined; wG = wId = null; wMag = -1; wMagMax = 0; wLow = null; wRes = -2; wAmmoId = undefined; wAct = -1; wProg = -1; wSlots = -1; wCond = -2; nameT = 0;
   pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
   lkOn = false; lkProg = lkSec = -1; lkWay = '';
