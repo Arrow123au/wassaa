@@ -114,7 +114,7 @@ export const Coach = {
       if (it && it.type === 'container' && it.obj.lock && !it.obj.lock.open) want('lock');
       if (isTouch() && tRaid > 20 && p.throwId) want('throw');
       const b = p.body;
-      if (b && !p.dead && Math.min(b.hp.head / b.max.head, b.hp.chest / b.max.chest) < 0.5) want('lowhp');
+      if (p.hp > 0 && (p.hp < p.maxHp * 0.35 || (b && Math.min(b.hp.head / b.max.head, b.hp.chest / b.max.chest) < 0.5))) want('lowhp');
       if (r.timeLeft <= 120 && r.timeLeft > 0) want('tide');
     }
     if (tRaid < 6) return; // the HUD's intro card is up
