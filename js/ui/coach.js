@@ -16,7 +16,7 @@ const MAX_TIPS_RAIDS = 3; // hints only during the first raids of a profile
 
 // The HUD already shows the four basic first-raid tips (move/aim/fire, looting, extracting, healing) as a card;
 // these are the situational ones it does not cover.
-const TIPS = {
+export const TIPS = {
   tap: '照準側をタップすると、視界内の敵を自動で狙って1発撃つ',
   inv: '品物をドラッグ。指なら先に長押し。セーフポーチの中身は倒れても残る',
   bleed: '出血している。「回復」で止血しろ',

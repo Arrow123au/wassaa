@@ -493,6 +493,16 @@ async function run(width, height, notch) {
     return { grid: Math.round(g.right), pane: Math.round(v.right), cut: [...document.querySelectorAll('.inv-raid .is-l, .inv-raid .igw-l')].filter((e) => e.checkVisibility() && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1)).map((e) => e.textContent) };
   });
   check(D + '遺体: all eight columns in sight, no label cut', loot.grid <= loot.pane && !loot.cut.length, loot);
+  // hints, toasts and tips during the raid wrap like the rest
+  const said = await look(async () => {
+    const { TIPS } = await import('/js/ui/coach.js'), { InvUI } = await import('/js/ui/invui.js'), { HUD } = await import('/js/ui/hud.js'), frame = () => new Promise((r) => requestAnimationFrame(r)), bad = [];
+    document.head.appendChild(document.createElement('style')).textContent = '#hud .ln, .inv-msg { animation: none !important; transition: none !important; }';
+    for (const t of Object.values(TIPS)) { InvUI.hint(t); await frame(); bad.push(...window.__T.breaks(document.querySelector('.inv-msg'))); }
+    InvUI.close();
+    for (const t of Object.values(TIPS)) { HUD.toast(t, 'info'); await frame(); bad.push(...[...document.querySelectorAll('#hud .ln-t')].flatMap((e) => window.__T.breaks(e))); }
+    return bad;
+  });
+  check(D + 'hints and toasts of the raid: no broken line', !said.length, said);
   check(D + 'no page errors', !errors.length, errors.slice(0, 3));
 }
 

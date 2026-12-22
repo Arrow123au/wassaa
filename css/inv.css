@@ -407,6 +407,8 @@
   color: var(--bone);
 }
 .il-st { flex: 0 0 auto; font-size: 13px; color: var(--mist); white-space: nowrap; }
+.il-st::before { content: attr(data-w); }
+@media (orientation: landscape) and (max-width: 700px) { .il-st::before { content: none; } }   /* the name comes first */
 .il-prog {
   height: 3px;
   margin: 7px 0 0;

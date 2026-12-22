@@ -974,7 +974,7 @@ class Session {
     const lh = h('div', 'il-head');
     const row = h('div', 'il-row');
     this.lootName = h('h3', 'il-name', '');
-    this.lootSt = h('span', 'il-st', '');
+    this.lootSt = h('span', 'il-st', '');   // data-w: a word before the number, dropped where the head is narrow (inv.css)
     row.append(this.lootName, this.lootSt);
     this.lootProg = h('div', 'il-prog');
     this.lootBar = h('i', '');
@@ -1253,8 +1253,8 @@ class Session {
     const c = this.containerOf(g);
     const vis = this.visibleCount(g);
     const n = g.items.length;
-    let st, prog = -1;
-    if (c && vis < n) { st = '調査中… ' + vis + ' / ' + n; prog = n ? vis / n : 1; }
+    let st, word = '', prog = -1;
+    if (c && vis < n) { st = vis + ' / ' + n; word = '調査中… '; prog = n ? vis / n : 1; }
     else if (!n) st = '空';
     else st = n + '点';
     const key = (l.name || '') + '|' + st;
@@ -1262,6 +1262,7 @@ class Session {
       this.lootHeadKey = key;
       this.lootName.textContent = l.name || (l.type === 'ground' ? '地面' : '');
       this.lootSt.textContent = st;
+      this.lootSt.dataset.w = word;
       this.lootProg.hidden = prog < 0;
       if (prog >= 0) this.lootBar.style.transform = 'scaleX(' + prog.toFixed(3) + ')';
       const any = vis > 0;
@@ -1405,7 +1406,7 @@ class Session {
   msg(text, kind = 'info', secs = 2.4) {
     if (this.mode === 'hub') { try { App.toast(text, kind); } catch (e) { /* ignore */ } return; }
     if (!this.msgEl) return;
-    this.msgEl.textContent = text;
+    this.msgEl.innerHTML = tx(text);
     this.msgEl.className = 'inv-msg on ' + kind;
     this.msgT = secs;
   }

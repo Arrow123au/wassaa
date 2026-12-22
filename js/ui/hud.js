@@ -16,6 +16,7 @@ import { drawSignalOnMap, signalRoute } from './signalnav.js';
 import { def } from '../game/itemutil.js';
 import { factionName, exitParticle } from '../data/tasks.js';
 import { esc, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
+import { tx as textHTML } from './dialog.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -981,7 +982,7 @@ function addLine(list, box, max, text, kind, life, icon) {
   const el = document.createElement('div');
   el.className = 'ln ' + (kind || 'info');
   el.innerHTML = (icon ? svg(icon, 'f') : '') + '<span class="ln-t"></span><span class="ln-n num"></span>';
-  el.querySelector('.ln-t').textContent = text;
+  el.querySelector('.ln-t').innerHTML = textHTML(text);
   box.appendChild(el);
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
@@ -1044,7 +1045,7 @@ function nextTip() {
   tipIdx++;
   if (tipIdx >= tips.length) { endTips(); return; }
   setText(E.tipN, (tipIdx + 1) + '/' + tips.length);
-  setText(E.tipT, tips[tipIdx]);
+  E.tipT.innerHTML = textHTML(tips[tipIdx]);
   show(E.tip, true);
   E.tip.classList.remove('in');
   void E.tip.offsetWidth; // restart the entry animation (once per tip)
