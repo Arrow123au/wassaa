@@ -79,7 +79,8 @@ async function inPage() {
         if ([...l.at(-1)].length < 2) out.push('single character on the last line of "' + l.join('/') + '"');
         l.slice(1).forEach((b, i) => {
           const word = (/[ァ-ヶー]+$/.exec(l[i])?.[0] ?? '') + '/' + (/^[ァ-ヶー]+/.exec(b)?.[0] ?? '');
-          if ((!/^\/|\/$/.test(word) && word.length <= 11) || (/\d$/.test(l[i]) && /^[\d,.]/.test(b))) out.push('cut in two: "' + l[i].slice(-10) + '/' + b.slice(0, 10) + '"');
+          const two = /(ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ)$/.test(l[i]);   // between two loan words, where nm() (dialog.js) lets a long name break
+          if ((!/^\/|\/$/.test(word) && word.length <= 11 && !two) || (/\d$/.test(l[i]) && /^[\d,.]/.test(b))) out.push('cut in two: "' + l[i].slice(-10) + '/' + b.slice(0, 10) + '"');
         });
       }
       return out;
