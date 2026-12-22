@@ -274,7 +274,7 @@ export const Trade = {
     const D = btn.dataset, again = (sound = 'ui.tab') => { App.sfx(sound); ctx.rerender(); };
     switch (act) {
       case 'mode': if (trade.mode !== D.v) { trade.mode = D.v === 'sell' ? 'sell' : 'buy'; trade.picked = null; trade.found = null; again(); } return;
-      case 'who': if (trade.who !== D.id) { trade.who = D.id; memo.set('trader', D.id); trade.kind = 'all'; if (trade.view === 'service') trade.view = 'goods'; again(); btn.closest('.hub-pane').querySelector('.tr-list').scrollTop = 0; } return;
+      case 'who': if (trade.who !== D.id) { trade.who = D.id; trade.found = null; memo.set('trader', D.id); trade.kind = 'all'; if (trade.view === 'service') trade.view = 'goods'; const pane = btn.closest('.hub-pane'); again(); pane.querySelector('.tr-list').scrollTop = 0; } return;
       case 'view': if (trade.view !== D.v) { trade.view = D.v; trade.kind = 'all'; again(); } return;
       case 'kind': trade.kind = D.v; again(); return;
       case 'scat': trade.scat = D.v; again(); return;
