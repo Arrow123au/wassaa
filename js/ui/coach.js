@@ -147,7 +147,7 @@ export const Coach = {
       if (r.view && r.view.zoom > 1.05) want('scope');
       if (r.timeLeft <= 120 && r.timeLeft > 0) want('tide');
     }
-    if (tRaid < 6) return; // the HUD's intro card is up
+    if (tRaid < 6 || !(r.timeLeft > 0)) return; // the HUD's intro card is up; in the white tide only the way out counts (no cover helps)
     if (HUD.tipsOpen && HUD.tipsOpen()) { since = Math.min(since, GAP - 2); return; }   // the card of the first raid speaks first
     if (since >= GAP && calm >= CALM && queue.length) {
       queue = queue.filter((id) => !STILL[id] || STILL[id](p, r));
