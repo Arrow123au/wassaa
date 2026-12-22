@@ -38,6 +38,7 @@
 import { TILE, VISION, RAID } from '../config.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
+import { laserOf, muzzleOf, setFigureScale } from './folk.js';
 import { drawTug } from './refinery.js';
 import { drawBarge, paintCraneTop, craneClearance } from './shipyard.js';
 import { drawSignal } from './signal.js';
@@ -1517,6 +1518,7 @@ function frame(raid, dt, t0) {
   if (map.version !== paintedVer) syncVersion(map);
   readSight(raid);
   updateCamera(raid, dt);
+  setFigureScale(S);
   updatePoly(map, p.x, p.y, sReach);
   const t = typeof raid.t === 'number' ? raid.t : 0;
   const pf = debug.prof ? profT : null;   // dev: flush the canvas after each pass to time its raster
