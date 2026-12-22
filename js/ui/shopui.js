@@ -323,7 +323,7 @@ export const Trade = {
 };
 
 /** More trust: he says so, and the shelf changes. */
-function trustNews(id, lv) {
+export function trustNews(id, lv) {
   if (!lv) return;
   setTimeout(() => App.sfx('levelup'), 260);
   say(id, 'levelup');

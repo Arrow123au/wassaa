@@ -160,7 +160,7 @@ export const Deploy = {
   click(act, btn, ctx, e) {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
-    if (act === 'journal') { ctx.goTab('records'); return; }
+    if (act === 'journal') { ctx.goTab('records', { view: 'logs' }); return; }
     if (act === 'track' && !deploying) {
       p.flags.trackSignal = !p.flags.trackSignal;
       App.sfx(p.flags.trackSignal ? 'signal' : 'ui_click');

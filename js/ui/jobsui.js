@@ -1,141 +1,277 @@
-// 依頼 (hub): the jobs, what they pay and what they still need.
+// 依頼 (hub): the jobs of the six traders. What pays now stands first, then what is running, then what is still shut (folded, one
+// group per giver) and what is done. A card says who asks, where, how far it is, what is missing, what it pays and what it opens.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
-import { def } from '../game/itemutil.js';
-import { handover, handoverHave, claimTask, taskDef } from '../game/profile.js';
+import { def, itemValue } from '../game/itemutil.js';
+import { allItems, countItem } from '../game/inventory.js';
+import { handover, handoverGrids, handoverHave, handoverList, handoverWarning, claimTask, taskDef } from '../game/profile.js';
 import { ALL_TASKS as TASKS, goalPlace, goalText } from '../data/tasks.js';
+import { CAT_NAMES } from '../data/items.js';
+import { TRADERS, TRADER_IDS } from '../data/traders.js';
 import { MAPS } from '../data/maps.js';
-import { ph, tx } from './dialog.js';
-import { svg, itemImg, setHTML, safe, reveal } from './kitui.js';
+import { itemSoundOf } from '../core/samples.js';
+import { confirmDialog, nm, ph, tx } from './dialog.js';
+import { svg, itemImg, setHTML, safe, sheet, foldHTML, toggleFold, hintHTML, hintRead } from './kitui.js';
+import { itemCard, wantsOf } from './itemui.js';
 import { levelNotice } from './mapui.js';
-import { MINATO } from './faceui.js';
+import { face } from './faceui.js';
+import { trustNews } from './shopui.js';
 
-const TASK_STATE = { active: ['進行中', ''], done: ['達成', 'good'], claimed: ['完了', ''] };   // a locked card sits in an 未解放 group
-const taskFolds = Object.create(null);   // folded groups the player opened (area id or 'claimed'), for this session
-const taskArea = (t) => t.goal.map || MAPS.port.id;   // a goal without a map id belongs to the port
+const folds = Object.create(null);   // folded groups the player opened (trader id or 'claimed'), for this session
+const fresh = new Set();             // jobs that opened with the last rewards: marked until the hub forgets
+let found = null;                    // the job another screen led to
+let place = 'all';                   // which running jobs are shown: 'all' | a map id | 'home' (what is done without a raid)
+
+const giverOf = (t) => (TRADERS[t.giver] ? t.giver : 'minato');
+const stateOf = (p, t) => p.tasks?.[t.id]?.state || 'locked';
+const next = new Map();              // job → the jobs that ask for it
+for (const t of TASKS) for (const r of t.requires || []) next.set(r, (next.get(r) || []).concat(t));
 
 function lockText(p, t) {
-  const parts = [];
-  for (const r of t.requires || []) {
-    const s = p.tasks[r];
-    if (!s || s.state !== 'claimed') { const rt = safe(() => taskDef(r)); parts.push('「' + ((rt && rt.name) || r) + '」を完了'); }
-  }
+  const parts = (t.requires || []).filter((r) => p.tasks?.[r]?.state !== 'claimed').map((r) => '「' + (taskDef(r)?.name || r) + '」を完了');
   if ((t.minLevel || 1) > (p.level || 1)) parts.push('Lv ' + t.minLevel + ' 以上');
   return parts.join('・') || 'まもなく解放';
 }
 
+/** 「3 / 5」, money in short: 「60,000」 is told by the goal itself. */
+const countText = (goal, prog) => (goal.type === 'loot_value' ? '' : prog + '/' + (goal.n || 1));
+const goalHTML = (t) => (goalPlace(t.goal) ? '<small>' + esc(goalPlace(t.goal)) + '</small><wbr>' : '') +
+  ph(goalText(t.goal).replace(/(出撃で|CR分の|分の|から敵を|撃って|銃で|拳銃で|箱を|図鑑に|収集品を|信頼を|記録を|回続けて|を)(?=.)/g, '$1|'));
+
+/** What still lacks for a job, in words: [text, enough] or null. */
+function lackOf(p, t, prog) {
+  const g = t.goal, need = (g.n || 1) - prog;
+  if (g.type !== 'handover') return null;
+  const have = handoverHave(p, t);
+  return have >= need ? ['渡せる品がそろっている', true] : [(have ? '手持ち ' + have + '点。' : '手持ちなし。') + 'あと ' + (need - have) + '点', false];
+}
+
+/** Where a tap leads that helps with the goal: [act, value, label] */
+function wayOf(p, t) {
+  const g = t.goal;
+  if (g.type === 'dex') return ['go', 'dex', '図鑑を見る'];
+  if (g.type === 'sets') return ['go', 'sets', '収集を見る'];
+  if (g.type === 'trust') return ['go', 'trust', '取引へ'];
+  if (g.type === 'handover' || !MAPS[g.map]) return null;
+  return (MAPS[g.map].minLevel || 1) <= (p.level || 1) && p.flags.map !== g.map ? ['go', 'map:' + g.map, '出撃先に選ぶ'] : null;
+}
+
+function rewardHTML(t) {
+  const r = t.reward || {}, by = giverOf(t);
+  return '<div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (r.cr ? '<b class="num">' + fmt(r.cr) + ' CR</b>' : '') + (r.xp ? '<b class="num">' + fmt(r.xp) + ' XP</b>' : '') +
+    '<span class="tk-tr">' + esc(TRADERS[by].name) + 'の信頼 <b class="num">+' + fmt(r.trust || r.cr || 0) + '</b></span>' +
+    (r.items || []).map(([id, k]) => { const d = def(id); return '<button type="button" class="tk-ri r' + d.rarity + '" data-act="item" data-id="' + esc(id) + '" aria-label="' + esc(d.name) + ' ' + k + '点">' + itemImg(d) + '<b class="num">×' + k + '</b></button>'; }).join('') + '</div>';
+}
+
 function taskCard(p, t) {
-  const s = (p.tasks && p.tasks[t.id]) || { state: 'locked', progress: 0 };
-  const n = (t.goal && t.goal.n) || 1;
+  const s = p.tasks?.[t.id] || { state: 'locked', progress: 0 }, st = s.state, n = t.goal.n || 1, by = giverOf(t);
   const prog = Math.min(n, s.progress || 0);
-  const frac = s.state === 'done' || s.state === 'claimed' ? 1 : prog / n;
-  const [label, tcls] = TASK_STATE[s.state] || [];
-  const rw = t.reward || {};
-  const items = (rw.items || []).map(([id, k]) => { const d = def(id); return '<span class="tk-ri r' + (d.rarity || 1) + '" title="' + esc(d.name) + '">' + itemImg(d) + '<b class="num">×' + k + '</b></span>'; }).join('');
-  let act = '';
-  if (s.state === 'done') act = '<button class="btn primary" type="button" data-act="claim" data-id="' + esc(t.id) + '">受け取る</button>';
-  else if (s.state === 'active' && t.goal && t.goal.type === 'handover') {
-    const have = handoverHave(p, t);
-    act = '<button class="btn" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (have ? '' : ' disabled') + '>納品<span class="tk-have">所持 ' + have + '点</span></button>';
-  } else if (s.state === 'locked') act = '<div class="tk-lock">' + svg('lock') + ph(lockText(p, t)) + '</div>';
-  return '<article class="panel tk st-' + esc(s.state) + '" data-task="' + esc(t.id) + '">' +
-    '<header class="tk-h"><h4 class="tk-name">' + esc(t.name) + '</h4>' + (label ? '<span class="tag ' + tcls + '">' + label + '</span>' : '') + '</header>' +
-    (s.state === 'locked' ? '' : '<p class="tk-desc">' + tx(t.desc) + '</p>') +
-    '<div class="tk-goal"><span>' + (goalPlace(t.goal) ? '<small>' + esc(goalPlace(t.goal)) + '</small><wbr>' : '') + ph(goalText(t.goal).replace(/(出撃で|分の|を)(?=.)/g, '$1|')) + '</span>' + (s.state !== 'locked' && (n > 1 || t.goal.type === 'handover') ? '<b class="num">' + fmt(prog) + '/' + fmt(n) + '</b>' : '') + '</div>' +
-    (s.state === 'locked' ? '' : '<div class="bar tk-bar"><i data-p="' + frac.toFixed(3) + '"></i></div>') +
-    '<div class="tk-foot"><div class="tk-rw"><span class="tk-rw-l">報酬</span>' + (rw.cr ? '<b class="num">+' + fmt(rw.cr) + ' CR</b>' : '') + (rw.xp ? '<b class="num">+' + fmt(rw.xp) + ' XP</b>' : '') + items + '</div>' +
-    (act ? '<div class="tk-act">' + act + '</div>' : '') +
-    '</div></article>';
+  const head = '<header class="tk-h"><span class="tk-face">' + face(by) + '</span><div class="tk-id"><h4 class="tk-name">' + ph(t.name) + '</h4><span class="tk-by">' + esc(TRADERS[by].name) + 'の依頼</span></div>' +
+    (fresh.has(t.id) && st === 'active' ? '<span class="tag good">新しい</span>' : '') + '</header>';
+  const count = st === 'active' || st === 'done' ? (n > 1 || t.goal.type === 'handover' ? countText(t.goal, prog) : '') : '';
+  const goal = '<div class="tk-goal"><span>' + goalHTML(t) + '</span>' + (count ? '<b class="num">' + count + '</b>' : '') + '</div>';
+  const open = st === 'active' || st === 'done';
+  if (!open) return '<article class="panel tk st-' + esc(st) + '" data-task="' + esc(t.id) + '"><h4 class="tk-name">' + ph(t.name) + '</h4>' + goal +
+    (st === 'claimed' ? '' : rewardHTML(t) + '<p class="tk-lock">' + svg('lock') + ph(lockText(p, t)) + '</p>') + '</article>';
+  const lack = st === 'active' ? lackOf(p, t, prog) : null, way = st === 'active' ? wayOf(p, t) : null;
+  const wanted = t.goal.item && st === 'active' ? '<button type="button" class="tk-item r' + def(t.goal.item).rarity + '" data-act="item" data-id="' + esc(t.goal.item) + '"><span class="tk-pic">' + itemImg(def(t.goal.item)) + '</span><span class="tk-it"><b>' + nm(def(t.goal.item).name) + '</b><span class="' + (lack[1] ? 'good' : '') + '">' + ph(lack[0]) + '</span></span>' + svg('chevron', 'go') + '</button>'
+    : lack ? '<p class="tk-lack' + (lack[1] ? ' good' : '') + '">' + svg(lack[1] ? 'check' : 'box') + '<span>' + ph('種類は問わない。|' + lack[0]) + '</span></p>' : '';
+  const act = st === 'done' ? '<button class="btn primary" type="button" data-act="claim" data-id="' + esc(t.id) + '">報酬を受け取る</button>'
+    : t.goal.type === 'handover' ? '<button class="btn' + (lack[1] ? ' primary' : '') + '" type="button" data-act="hand" data-id="' + esc(t.id) + '"' + (handoverHave(p, t) ? '' : ' disabled') + '>納品する</button>'
+      : way ? '<button class="btn" type="button" data-act="' + way[0] + '" data-id="' + esc(t.id) + '" data-v="' + way[1] + '">' + way[2] + '</button>' : '';
+  const then = (next.get(t.id) || []).filter((x) => stateOf(p, x) === 'locked');
+  return '<article class="panel tk st-' + esc(st) + '" data-task="' + esc(t.id) + '">' + head +
+    '<p class="tk-desc">' + tx(t.desc) + '</p>' + goal + '<div class="bar tk-bar"><i data-p="' + (st === 'done' ? 1 : prog / n).toFixed(3) + '"></i></div>' + wanted + rewardHTML(t) +
+    '<div class="tk-foot">' + (then.length ? '<p class="tk-then">' + ph('次に開く：' + then.slice(0, 2).map((x) => '「' + x.name + '」').join('') + (then.length > 2 ? 'ほか' + (then.length - 2) + '件' : '')) + '</p>' : '') + (act ? '<div class="tk-act">' + act + '</div>' : '') + '</div></article>';
 }
 
 /** What to do when nothing is active: the level that opens the next job, or a word of thanks after the last one. */
 function noTasksText(p, locked) {
   if (!locked.length) return '依頼はすべて片付いた。|大した腕だ。';
-  const next = locked.filter((t) => (t.requires || []).every((id) => p.tasks[id]?.state === 'claimed')).map((t) => t.minLevel || 1);
-  return 'いま受けられる依頼はない。' + (next.length ? '|Lv ' + Math.min(...next) + ' で次の依頼が開く。' : '');
+  const lv = levelAhead(p, locked);
+  return 'いま受けられる依頼はない。' + (lv ? '|Lv ' + lv + ' で次の依頼が開く。' : '');
+}
+/** The lowest level that opens one of these jobs without another job before it, or 0. */
+function levelAhead(p, list) {
+  const l = list.filter((t) => (t.requires || []).every((id) => stateOf(p, taskDef(id)) === 'claimed')).map((t) => t.minLevel || 1);
+  return l.length ? Math.min(...l) : 0;
+}
+
+/** Running jobs: what can be handed in completely first, then the nearest to its end. */
+function rank(p, t) {
+  const s = p.tasks[t.id], n = t.goal.n || 1, left = n - Math.min(n, s.progress || 0);
+  if (t.id === found) return 3;
+  if (t.goal.type === 'handover' && handoverHave(p, t) >= left) return 2;
+  return 1 - left / n;
+}
+
+const MANY = 6;
+/** Where a running job can be worked on: with a map chosen, its own jobs and those that count anywhere. */
+const isAt = (t, id) => (id === 'home' ? !goalPlace(t.goal) || t.goal.type === 'handover' : goalPlace(t.goal) === MAPS[id].name || (goalPlace(t.goal) && (t.goal.map === 'any' || t.goal.type === 'streak')));
+/** Chips over a long list of running jobs. */
+function placeChips(p, list) {
+  const l = [['all', 'すべて'], ...Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level).map((m) => [m.id, m.name.slice(2)]), ['home', '納品など']].filter(([k]) => k === 'all' || list.some((t) => isAt(t, k)));
+  if (list.length <= MANY) { place = 'all'; return ''; }
+  if (!l.some(([k]) => k === place)) place = 'all';
+  return '<div class="tr-cats" role="group" aria-label="場所で絞る">' + l.map(([k, name]) => '<button class="chip-btn' + (place === k ? ' on' : '') + '" type="button" data-act="place" data-v="' + k + '" aria-pressed="' + (place === k) + '">' + esc(name) + '</button>').join('') + '</div>';
 }
 
 export const Tasks = {
+  /** Come here from another screen: { task } */
+  open(o) {
+    const t = taskDef(o.task);
+    if (!t || !G.profile) return;
+    found = t.id; place = 'all';
+    const st = stateOf(G.profile, t);
+    if (st === 'locked') folds[giverOf(t)] = true; else if (st === 'claimed') folds.claimed = true;
+  },
   render(el) {
     const p = G.profile;
     if (!p) return;
     const groups = { done: [], active: [], locked: [], claimed: [] };
-    for (const t of TASKS) {
-      const st = (p.tasks && p.tasks[t.id] && p.tasks[t.id].state) || 'locked';
-      (groups[st] || groups.locked).push(t);
-    }
+    for (const t of TASKS) (groups[stateOf(p, t)] || groups.locked).push(t);
+    groups.active = groups.active.map((t) => [t, rank(p, t)]).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
     const cards = (list) => '<div class="tk-grid">' + list.map((t) => taskCard(p, t)).join('') + '</div>';
-    const head = (title, n) => '<h3 class="tk-sec">' + title + '<span class="num">' + n + '</span></h3>';
-    const sec = (key, title) => groups[key].length ? head(title, groups[key].length) + cards(groups[key]) : '';
-    // locked and finished jobs stay folded until the player opens a group
-    const fold = (key, title, list, note = '') => '<details class="panel tk-fold"' + (taskFolds[key] ? ' open' : '') + '><summary data-act="fold" data-k="' + key + '">' +
-      '<b>' + title + '</b><span class="tk-fold-n"><b class="num">' + list.length + '</b>件</span>' + note + svg('chevron') + '</summary>' + cards(list) + '</details>';
-    const areas = Object.values(MAPS).map((m) => {
-      const list = groups.locked.filter((t) => taskArea(t) === m.id);
-      const shut = (m.minLevel || 1) > p.level;
-      return list.length ? fold(m.id, esc(m.name), list, '<span class="tk-fold-s">' + (shut ? svg('lock') + 'Lv ' + m.minLevel + ' で出撃先を解放' : '依頼を進めると解放') + '</span>') : '';
+    const head = (title, n, note = '') => '<h3 class="tk-sec">' + title + '<span class="num">' + n + '</span>' + (note ? '<small>' + note + '</small>' : '') + '</h3>';
+    const fold = (key, title, list, note) => foldHTML(folds, key, title + '<span class="tk-fold-n"><b class="num">' + list.length + '</b>件</span>', note, cards(list), 'tk-fold');
+    const shut = TRADER_IDS.map((id) => {
+      const list = groups.locked.filter((t) => giverOf(t) === id);
+      if (!list.length) return '';
+      const lv = levelAhead(p, list);
+      return fold(id, '<span class="tk-face">' + face(id) + '</span><b>' + esc(TRADERS[id].name) + '</b>', list, lv > p.level ? '次は Lv ' + lv : '依頼を進めると開く');
     }).join('');
-    const html = '<div class="tks">' +
-      '<div class="tks-head"><div class="tr-emb small">' + MINATO + '</div><p>' + ph('依頼はすべてミナトが仲介する。達成した仕事の報酬はここで受け取れ。') + '</p></div>' +
-      sec('done', '報酬あり') + sec('active', '進行中') +
+    const total = TASKS.length, claimed = groups.claimed.length;
+    setHTML(el, '<div class="tks">' +
+      (claimed || groups.done.length ? '' : hintHTML('jobs', ph('依頼をこなすと報酬が出て、|頼んだ商人の信頼も上がる。|信頼が上がると店の品がよくなる'))) +
+      (groups.done.length ? head('報酬あり', groups.done.length) + cards(groups.done) : '') +
+      (groups.active.length ? head('進行中', groups.active.length) + placeChips(p, groups.active) + cards(place === 'all' ? groups.active : groups.active.filter((t) => isAt(t, place))) : '') +
       (groups.done.length + groups.active.length ? '' : '<p class="tk-none">' + ph(noTasksText(p, groups.locked)) + '</p>') +
-      (areas ? head('未解放', groups.locked.length) + '<div class="tk-folds">' + areas + '</div>' : '') +
-      (groups.claimed.length ? '<div class="tk-folds">' + fold('claimed', '完了', groups.claimed) + '</div>' : '') +
-      '</div>';
-    setHTML(el, html);
+      (shut ? head('未解放', groups.locked.length, '商人ごと') + '<div class="tk-folds">' + shut + '</div>' : '') +
+      (claimed ? '<div class="tk-folds">' + fold('claimed', '<b>完了</b>', groups.claimed, total + '件のうち') + '</div>' : '') +
+      '</div>');
+    if (found) {
+      const card = el.querySelector('[data-task="' + CSS.escape(found) + '"]');
+      found = null;
+      if (card) { card.classList.add('found'); card.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+    }
   },
   click(act, btn, ctx, e) {
-    const p = G.profile;
+    const p = G.profile, id = btn.dataset.id;
     if (!p) return;
-    const id = btn.dataset.id;
-    if (act === 'fold') {
-      const d = btn.closest('details');
-      if (e) e.preventDefault();          // toggle here so a re-render keeps the group open
-      taskFolds[btn.dataset.k] = d.open = !d.open;
-      App.sfx('ui_click');
-      if (d.open) reveal(d.querySelector('.tk'));
-      return;
-    }
-    if (act === 'hand') {
-      const r = safe(() => handover(p, id), { ok: false, msg: '' });
-      if (r.ok) { App.sfx(r.done ? 'ui_task' : 'ui_sell'); App.save(); App.toast(r.msg + (r.done ? '。依頼達成' : ''), 'good'); } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
-      ctx.header(); ctx.rerender();
-      return;
-    }
-    if (act === 'claim') {
-      const lvBefore = p.level;
-      const r = safe(() => claimTask(p, id), { ok: false, msg: '' });
-      if (r.ok) {
-        App.sfx('ui_task');
-        App.save();
-        const t = safe(() => taskDef(id));
-        App.toast('「' + ((t && t.name) || '') + '」の報酬を受け取った', 'good');
-        if (r.levelUps > 0 || p.level > lvBefore) {
-          setTimeout(() => App.sfx('levelup'), 380);
-          const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
-          App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
-        }
-        const news = [];
-        for (const u of r.unlocked || []) {
-          const nt = safe(() => taskDef(u));
-          if (!nt) continue;
-          if (p.tasks[u] && p.tasks[u].state === 'done') App.toast('依頼「' + nt.name + '」はもう達成している。報酬を受け取れる', 'good');
-          else news.push('「' + nt.name + '」');
-        }
-        if (news.length) App.toast('新しい依頼' + (news.length > 2 ? ' ' + news.length + '件：' + news.slice(0, 2).join('') + 'ほか' : news.join('')), 'info');
-      } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
-      ctx.header(); ctx.rerender();
+    switch (act) {
+      case 'hint': hintRead(btn); App.sfx('ui_click'); return;
+      case 'fold': toggleFold(folds, btn, e, '.tk'); App.sfx('ui_click'); return;
+      case 'place': place = btn.dataset.v; App.sfx('ui.tab'); ctx.rerender(); return;
+      case 'item': App.sfx('ui_click'); itemCard(id, ctx); return;
+      case 'go': go(btn.dataset.v, taskDef(id), ctx); return;
+      case 'hand': handIn(p, taskDef(id), ctx); return;
+      case 'claim': claim(p, id, ctx); return;
+      default:
     }
   },
 };
 
+function go(to, t, ctx) {
+  if (to === 'trust') ctx.goTab('trade', { trader: t.goal.trader });
+  else if (to.startsWith('map:')) { G.profile.flags.map = to.slice(4); App.save(); ctx.goTab('deploy'); }
+  else ctx.goTab('records', { view: to });
+}
+
+function claim(p, id, ctx) {
+  const lvBefore = p.level, r = safe(() => claimTask(p, id), { ok: false, msg: '' });
+  if (r.ok) {
+    App.sfx('ui_task');
+    App.save();
+    App.toast('「' + (taskDef(id)?.name || '') + '」の報酬を受け取った', 'good');
+    if (r.levelUps > 0 || p.level > lvBefore) {
+      setTimeout(() => App.sfx('levelup'), 380);
+      const note = safe(() => levelNotice(lvBefore, p.level), '') || '';
+      App.toast('レベル ' + p.level + ' に上がった' + (note ? '。' + note : ''), 'good');
+    }
+    trustNews(r.trader, r.trust);
+    const news = [];
+    fresh.clear();
+    for (const u of r.unlocked || []) {
+      const nt = taskDef(u);
+      if (!nt) continue;
+      if (stateOf(p, nt) === 'done') App.toast('依頼「' + nt.name + '」はもう達成している。報酬を受け取れる', 'good');
+      else { news.push('「' + nt.name + '」'); fresh.add(u); }
+    }
+    if (news.length) App.toast('新しい依頼' + (news.length > 2 ? ' ' + news.length + '件：' + news.slice(0, 2).join('') + 'ほか' : news.join('')), 'info');
+  } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
+  ctx.header(); ctx.rerender();
+}
+
+// ------------------------------------------------------------------ handing in
+/** Who else wants an item: 「収集「止まらない時計」」, or ''. */
+function otherWish(p, W, t, id) {
+  if (W.set.has(id)) return '収集「' + W.set.get(id) + '」';
+  if (W.task.has(id) && W.task.get(id) !== t.name) return '依頼「' + W.task.get(id) + '」';
+  if (W.up.has(id)) return '隠れ家の強化';
+  const w = handoverWarning(p, { id });   // a job that opens with the next reward
+  return w.startsWith('次の') ? w.slice(0, w.indexOf('」') + 1) : '';
+}
+/** The pieces of a kind of goods one by one, the cheapest first, those that somebody else wants last: [{ id, wish, on }] */
+export function offerOf(p, t) {
+  const need = (t.goal.n || 1) - (p.tasks[t.id]?.progress || 0), W = wantsOf(p), grids = handoverGrids(p), out = [];
+  for (const id of handoverList(p, t)) { const wish = otherWish(p, W, t, id); for (let k = Math.min(need, countItem(grids, id)); k > 0; k--) out.push({ id, wish, on: false }); }
+  out.sort((a, b) => !!a.wish - !!b.wish || def(a.id).value - def(b.id).value);
+  for (const o of out.slice(0, need)) if (!o.wish) o.on = true;
+  return { rows: out, need };
+}
+
+async function handIn(p, t, ctx) {
+  if (!t) return;
+  App.sfx('ui_click');
+  if (t.goal.cat) {
+    const only = await choose(p, t);
+    if (only && G.profile === p) deliver(p, t, ctx, only);
+    return;
+  }
+  const wish = otherWish(p, wantsOf(p), t, t.goal.item);
+  if (wish && !(await confirmDialog(def(t.goal.item).name + 'は、' + wish + 'にも必要です。\n先に「' + t.name + '」へ納品しますか？', '納品する'))) return;
+  if (G.profile === p) deliver(p, t, ctx, null);
+}
+function deliver(p, t, ctx, only) {
+  const r = safe(() => handover(p, t.id, only), { ok: false, msg: '' });
+  if (r.ok) {
+    App.sfx('drop', { kind: itemSoundOf(def(t.goal.item || Object.keys(only)[0])) });
+    App.sfx(r.done ? 'ui_task' : 'ui_sell');
+    App.save();
+    App.toast(r.msg + (r.done ? '。依頼達成' : ''), 'good');
+  } else { App.sfx('ui_error'); if (r.msg) App.toast(r.msg, 'warn'); }
+  ctx.header(); ctx.rerender();
+}
+
+/** Which pieces of a kind of goods go: a sheet of them, those nobody else wants already chosen. Resolves with { id: n } or null. */
+async function choose(p, t) {
+  const { rows, need } = offerOf(p, t), carried = new Set(allItems(handoverGrids(p).slice(1)).map((it) => it.id));
+  const picked = () => rows.filter((o) => o.on).length;
+  const foot = () => { const l = rows.filter((o) => o.on); return '<span class="card-sum"><b class="num">' + l.length + '/' + need + '</b> 点　' + (l.length ? '価値 ' + fmt(l.reduce((s, o) => s + itemValue({ id: o.id }), 0)) + ' CR' : '') + '</span>'; };
+  const s = sheet('<header class="hd-top"><span class="tk-face">' + face(giverOf(t)) + '</span><div class="card-id"><h3>' + ph(t.name) + '</h3><p>' + ph(CAT_NAMES[t.goal.cat] + 'を' + need + '点。|渡す品を選ぶ') + '</p></div><button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +
+    '<div class="hd-list scroll">' + rows.map((o, i) => { const d = def(o.id); return '<button type="button" class="hd r' + d.rarity + '" data-act="pick" data-i="' + i + '" aria-pressed="' + o.on + '"><span class="tk-pic">' + itemImg(d) + '</span><span class="tk-it"><b>' + nm(d.name) + '</b><span class="' + (o.wish ? 'warn' : '') + '">' + ph(o.wish ? o.wish + 'にも必要' : fmt(d.value) + ' CR' + (carried.has(o.id) ? '・携行中の品も含む' : '')) + '</span></span><i class="hd-c">' + svg('check') + '</i></button>'; }).join('') + '</div>' +
+    '<footer class="card-foot"><div class="card-do"><div class="card-n">' + foot() + '</div><button type="button" class="btn primary" data-act="give"' + (picked() ? '' : ' disabled') + '>納品する</button></div></footer>',
+  { cls: 'card hd-dlg', label: '納品する品', click(b, sh) {
+    if (b.dataset.act === 'give') { const only = {}; for (const o of rows) if (o.on) only[o.id] = (only[o.id] || 0) + 1; sh.close(only); return; }
+    const o = rows[Number(b.dataset.i)];
+    if (!o) return;
+    if (!o.on && picked() >= need) { App.sfx('ui_error'); App.toast(need + '点まで。先にほかの品を外す', 'warn'); return; }
+    o.on = !o.on;
+    b.setAttribute('aria-pressed', o.on);
+    App.sfx(o.on ? 'pickup' : 'drop', { kind: itemSoundOf(def(o.id)), vol: 0.6 });
+    sh.root.querySelector('.card-n').innerHTML = foot();
+    sh.root.querySelector('[data-act="give"]').disabled = !picked();
+  } });
+  return s.done;
+}
+
 /** Number of tasks whose rewards can be claimed (tab badge). */
 export function claimableCount(p) {
   let n = 0;
-  if (p && p.tasks) for (const t of TASKS) if (p.tasks[t.id] && p.tasks[t.id].state === 'done') n++;
+  if (p && p.tasks) for (const t of TASKS) if (stateOf(p, t) === 'done') n++;
   return n;
 }
 
 /** Forget what the tab remembers for this session only (new profile). */
-export function resetTasks() { for (const k in taskFolds) delete taskFolds[k]; }
+export function resetTasks() { for (const k in folds) delete folds[k]; fresh.clear(); found = null; place = 'all'; }

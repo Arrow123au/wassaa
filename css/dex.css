@@ -1,0 +1,36 @@
+/* ================================================================ 記録 (records) */
+.rc { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px; align-items: start; max-width: 1160px; }
+.rc-grid { grid-row: span 2; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; container-type: inline-size; }
+.rc-t { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(18, 27, 25, 0.86); }
+/* eight single tiles and 純資産: it closes the last row at two and four columns, is the ninth tile at three */
+.rc-t.wide { grid-column: 1 / -1; }
+@container (min-width: 436px) and (max-width: 583px) { .rc-t.wide { grid-column: auto; } }
+@container (min-width: 732px) { .rc-t.wide { grid-column: span 2; } }
+.rc-l { color: var(--mist); font-size: 12px; }
+.rc-t b { color: var(--bone); font-size: 30px; font-weight: 800; line-height: 1.05; }
+.rc-s { color: var(--mist-2); font-size: 11.5px; }
+.rc-t.good b { color: var(--good); }
+.rc-t.red b { color: var(--red); }
+.rc-kills { display: flex; flex-direction: column; gap: 10px; }
+.rc-kills .card-h b { color: var(--bone); font-size: 22px; font-weight: 800; }
+.rc-k { display: grid; grid-template-columns: 84px minmax(0, 1fr) 40px; align-items: center; gap: 10px; font-size: 13px; color: var(--mist); }
+.rc-k b { color: var(--bone); font-size: 17px; text-align: right; }
+#scr-hub .rc-k .bar > i { background: var(--bone-2); }
+#scr-hub .rc-k:last-child .bar > i { background: var(--red); }
+.rc-last p { margin: 6px 0 0; color: var(--mist); font-size: 13px; }
+.rc-last p.num { color: var(--bone); font-size: 16px; font-weight: 700; }
+@media (orientation: portrait) {
+  .rc { grid-template-columns: minmax(0, 1fr); }
+  .rc-grid { grid-row: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rc-t b { font-size: 26px; }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .rc-t { padding: 8px 11px; }
+  .rc-t b { font-size: 26px; }
+  .rc-kills { gap: 8px; }
+}
+@media (orientation: landscape) and (max-width: 620px) {
+  .rc { grid-template-columns: minmax(0, 1fr); }
+  .rc-grid { grid-row: auto; }
+}
+

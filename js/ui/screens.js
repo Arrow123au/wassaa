@@ -165,7 +165,8 @@ const ctx = {
   goTab: (id, o) => { App.sfx('ui.tab'); openAt(id, o); setTab(id); },
 };
 
-function openAt(id, o) { if (o && Panes[id] && Panes[id].open) safe(() => Panes[id].open(o)); }
+/** The pane goes to its place itself: it does not start at the top then. */
+function openAt(id, o) { if (o && Panes[id] && Panes[id].open) { unseen.delete(id); safe(() => Panes[id].open(o)); } }
 function paneEl(id) { return hub && hub.panes.find((p) => p.dataset.pane === id); }
 
 function setTab(id) {
@@ -239,8 +240,8 @@ function updateHeader() {
 
 function showHub(arg) {
   const want = typeof arg === 'string' ? arg : arg && typeof arg.tab === 'string' ? arg.tab : null;
-  if (want && TAB_IDS.includes(want)) { curTab = want; if (typeof arg !== 'string') openAt(want, arg); }
   unseen = new Set(TAB_IDS);   // a new visit: what changed since the last one (rewards, records) stands at the top
+  if (want && TAB_IDS.includes(want)) { curTab = want; if (typeof arg !== 'string') openAt(want, arg); }
   hdr.title = '';
   updateHeader();
   setTab(curTab);
