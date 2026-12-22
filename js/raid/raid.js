@@ -708,7 +708,7 @@ export class Raid {
     const far = this.strayPoints.filter(away);
     if (!far.length) return;
     const sp = this.rng.pick(far);
-    const n = Math.min(this.strayCap - alive, this.rng.int(1, 2));
+    const n = Math.min(this.strayCap - alive, this.rng.int(...RAID.reinforceN));
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 

@@ -68,33 +68,34 @@ const COV_NONE = 0, COV_LOW = 1, COV_FULL = 2;
  * patrolling/returning; burst/burstGap: rounds per burst and pause after it (automatic weapons, see burstLen); semiGap: pause
  * between aimed semi-automatic shots; leash: max distance from home when chasing/repositioning in combat;
  * invLeash: max distance from home for investigating/searching noises and sightings; sup: seconds of fire at the place where the
- * runner went out of sight; mark: how well a settled aim finds chest and head (0: as the body is large, below: arms and legs).
+ * runner went out of sight; mark: how well a settled aim finds chest and head (0: as the body is large, below: arms and legs);
+ * daze: how late he may notice a grenade at his feet (throw.js danger).
  */
 const KIND = {
   stray: {
     cone: 90, range: 0.85, react: [0.65, 1.0], acc: 1.35, settleT: 2.1, walk: 2.5, err: 1.4, lead: 0.4, aimTurn: 3.5, lookTurn: 2.6,
     speed: 0.92, patrol: 0.74, burst: [2, 4], burstGap: [0.5, 1.0], semiGap: [0.45, 0.8], leash: 34, invLeash: 40, fast: 'sprint',
-    flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55, sup: 1.1, mark: -0.35,
+    flee: 0.3, coverP: 0.3, flank: false, lostMax: 2.0, farShot: 0.55, sup: 1.1, mark: -0.35, daze: 1.4,
   },
   warden: {
     cone: 100, range: 1, react: [0.54, 0.78], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 5.0, lookTurn: 2.4,
     speed: 0.98, patrol: 0.7, burst: [2, 4], burstGap: [0.4, 0.75], semiGap: [0.35, 0.6], leash: 18, invLeash: 28, fast: 'walk',
-    flee: 0, coverP: 1, flank: true, lostMax: 2.4, farShot: 1, sup: 3.5, mark: 0.5,
+    flee: 0, coverP: 1, flank: true, lostMax: 2.4, farShot: 1, sup: 3.5, mark: 0.5, daze: 1.15,
   },
   guard: {
     cone: 100, range: 1, react: [0.54, 0.78], acc: 1.1, settleT: 1.6, walk: 2.1, err: 0.7, lead: 0.8, aimTurn: 4.8, lookTurn: 2.4,
     speed: 0.98, patrol: 0.8, burst: [2, 4], burstGap: [0.4, 0.75], semiGap: [0.35, 0.6], leash: 10, invLeash: 11, fast: 'walk',
-    flee: 0, coverP: 1, flank: false, lostMax: 2.6, farShot: 1, sup: 4.5, mark: 0.5,
+    flee: 0, coverP: 1, flank: false, lostMax: 2.6, farShot: 1, sup: 4.5, mark: 0.5, daze: 1,
   },
   rival: {
     cone: 90, range: 1, react: [0.54, 0.76], acc: 1.05, settleT: 1.5, walk: 2.0, err: 0.6, lead: 0.85, aimTurn: 5.5, lookTurn: 2.8,
     speed: 1, patrol: 0.86, burst: [2, 5], burstGap: [0.35, 0.7], semiGap: [0.35, 0.55], leash: 1e4, invLeash: 1e4, fast: 'sprint',
-    flee: 0, coverP: 1, flank: true, lostMax: 2.0, farShot: 0.6, sup: 2, mark: 0.7,
+    flee: 0, coverP: 1, flank: true, lostMax: 2.0, farShot: 0.6, sup: 2, mark: 0.7, daze: 1,
   },
   boss: {
     cone: 100, range: 1, react: [0.54, 0.74], acc: 1.0, settleT: 1.7, walk: 2.2, err: 0.7, lead: 0.7, aimTurn: 4.0, lookTurn: 2.0,
     speed: 0.82, patrol: 0.7, burst: [3, 6], burstGap: [0.5, 0.85], semiGap: [0.4, 0.7], leash: 12, invLeash: 14, fast: 'walk',
-    flee: 0, coverP: 0, flank: false, lostMax: 3, farShot: 1, sup: 5, mark: 0.5,
+    flee: 0, coverP: 0, flank: false, lostMax: 3, farShot: 1, sup: 5, mark: 0.5, daze: 0.9,
   },
 };
 for (const k in KIND) { const P = KIND[k]; P.half = (P.cone / 2) * DEG; P.cosHalf = Math.cos(P.half); P.kind = k; }
@@ -466,7 +467,7 @@ function dodge(raid, a, b, dt) {
     faceMove(a, b, dt);
     return true;
   }
-  const g = danger(raid, a, b.kind === 'stray' ? 0.8 : 0.45);
+  const g = danger(raid, a, b.kind === 'stray' ? 0.8 : 0.45, b.P.daze);
   if (!g) return false;
   const away = Math.atan2(a.y - g.y, a.x - g.x);
   for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) {

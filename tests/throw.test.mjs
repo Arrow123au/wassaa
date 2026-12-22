@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NOISE, TILE } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { autoPlace, countItem } from '../js/game/inventory.js';
 import { newItem } from '../js/game/itemutil.js';
@@ -118,6 +119,21 @@ test('smoke hides who is behind it, for the player and for enemies, and thins ou
   run(r, d.dur);
   assert.equal(r.clouds.length, 0);
   assert.ok(!smoked(r, wx(5), wx(10), wx(19), wx(10)));
+});
+
+test('a grenade at his feet: some see it in time, some do not', () => {
+  for (const [faction, lo, hi] of [['stray', 0.3, 0.8], ['warden', 0.2, 0.7], ['rival', 0.12, 0.6]]) {
+    let hurt = 0; const N = 40;
+    for (let i = 0; i < N; i++) {
+      const r = mkRaid([], false); r.player.god = true; r.rng = makeRng(i * 31 + 5);
+      const a = r.spawnAI(faction, wx(14), wx(10), { role: 'sentry', face: 0 }), hp = a.hp;
+      a.x = wx(14); a.y = wx(10); a.inv.armor = a.inv.helmet = null; a.syncFromInv();
+      const it = newItem('th_frag_egg'); autoPlace(r.player.inv.backpack.g, it); startThrow(r, r.player, it, a.x, a.y);
+      run(r, 4.2);
+      if (a.hp < hp) hurt++;
+    }
+    assert.ok(hurt / N >= lo && hurt / N <= hi, faction + ': ' + hurt + ' of ' + N + ' hurt');
+  }
 });
 
 test('fire and gas: hurt whoever stays, warn of themselves, and end', () => {

@@ -244,11 +244,15 @@ export function smoked(raid, x0, y0, x1, y1) {
 }
 
 const DREAD = { frag: 1.25, flash: 0, fire: 1, gas: 1, smoke: 0, decoy: 0, flare: 0 };
-/** The nearest thing an actor should get away from: { x, y, r } (px), or null. Enemies need a moment to notice a grenade. */
-export function danger(raid, a, notice = 0.45) {
+/**
+ * The nearest thing an actor should get away from: { x, y, r } (px), or null. Enemies need a moment to notice a grenade, at best `notice`
+ * seconds, and now and then nearly the whole fuse: up to its `daze`-fold, another share for every grenade and everybody. (If they always ran
+ * in time, no throw would ever hurt anybody.)
+ */
+export function danger(raid, a, notice = 0.45, daze = 0) {
   let best = null, bd = Infinity;
   for (const g of raid.thrown) {
-    if (!g.landed || !DREAD[g.kind] || g.t - g.fly < notice) continue;
+    if (!g.landed || !DREAD[g.kind] || g.t - g.fly < Math.max(notice, daze * (g.fuse - g.fly) * ((g.id * 37 + a.id * 61) % 97) / 97)) continue;
     const r = (g.d.rad || 4) * T * DREAD[g.kind], q = dist2(a.x, a.y, g.x, g.y);
     if (q < r * r && q < bd && raid.map.raySight(g.x, g.y, a.x, a.y)) { bd = q; best = { x: g.x, y: g.y, r, kind: g.kind }; }
   }
