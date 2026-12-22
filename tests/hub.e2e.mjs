@@ -158,7 +158,8 @@ async function run(width, height, notch) {
   page.setDefaultTimeout(8000);
   const press = (sel, o) => phone ? page.locator(sel).tap(o) : page.locator(sel).click(o);
   const look = (fn, arg) => page.evaluate(fn, arg);
-  const settle = () => page.waitForTimeout(260);   // entry animations
+  // entry animations; on a machine with a lot to do the fade of the tab has not even begun after 260 ms
+  const settle = () => page.waitForTimeout(260).then(() => page.waitForFunction(() => !document.querySelector('.hub-pane')?.getAnimations().some((a) => a.playState === 'running')));
   const rules = async (what, sel = '#scr-hub') => {
     await settle();
     if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-' + what.replace(/[^\wぁ-鿿ァ-ー]+/g, '_') + '.png') });
