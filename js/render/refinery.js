@@ -2,15 +2,15 @@
 // collision grid. Each chunk can be painted independently, with no RNG or animation state.
 import { TAU } from '../core/util.js';
 
-function disc(g, x, y, r, color) {
+export function disc(g, x, y, r, color) {
   g.fillStyle = color;
   g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
 }
-function ring(g, r, width, color) {
+export function ring(g, r, width, color) {
   g.strokeStyle = color; g.lineWidth = width;
   g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke();
 }
-function steel(g, x, y, w, h, light, dark) {
+export function steel(g, x, y, w, h, light, dark) {
   const grad = g.createLinearGradient(x, y, x, y + h);
   grad.addColorStop(0, dark); grad.addColorStop(0.28, light); grad.addColorStop(1, dark);
   g.fillStyle = grad; g.fillRect(x, y, w, h);

@@ -25,7 +25,7 @@
 import { SUPPLY } from '../config.js';
 import { TAU, wrapAngle } from '../core/util.js';
 import { paintRefinery } from './refinery.js';
-import { paintShipyard } from './shipyard.js';
+import { paintShipyard, paintYardGround, ownedTiles } from './shipyard.js';
 
 const TS = 32;                 // design tile size (SPEC TILE)
 const OUT = '#060a0a';         // outline for characters and props
@@ -106,6 +106,9 @@ let X = null;   // ctx being painted
 let M = null;   // map being painted
 
 function C(tx, ty) { const c = M.charAt(tx, ty); return typeof c === 'string' ? c : ''; }
+let OWN = null; // tiles a site landmark draws itself (ownedTiles), or null
+/** Like C, but tiles drawn by a landmark read as open floor: no default wall joins, stacks, cover or tile shadows there. */
+function S(tx, ty) { return OWN && tx >= 0 && ty >= 0 && tx < M.w && ty < M.h && OWN[ty * M.w + tx] ? '.' : C(tx, ty); }
 const FLOORS = '",.:_=+';
 const CONTS = 'KWMFXSLBP';
 const isFloorC = (c) => c.length === 1 && FLOORS.indexOf(c) >= 0;
@@ -661,7 +664,7 @@ function pDoorway(tx, ty) {
 const AO_LAYERS = [4, 6, 'rgba(2,6,6,0.17)', 8, 11, 'rgba(2,6,6,0.12)', 13, 17, 'rgba(2,6,6,0.07)'];
 function aoTile(tx, ty, x, y) {
   const g = X;
-  const n = isTall(C(tx, ty - 1)), w = isTall(C(tx - 1, ty)), nw = isTall(C(tx - 1, ty - 1));
+  const n = isTall(S(tx, ty - 1)), w = isTall(S(tx - 1, ty)), nw = isTall(S(tx - 1, ty - 1));
   if (n || w || nw) {
     for (let i = 0; i < AO_LAYERS.length; i += 3) {
       const sx = AO_LAYERS[i], sy = AO_LAYERS[i + 1];
@@ -679,7 +682,7 @@ function aoTile(tx, ty, x, y) {
       g.closePath(); g.fill();
     }
   }
-  const e = isTall(C(tx + 1, ty)), s = isTall(C(tx, ty + 1));
+  const e = isTall(S(tx + 1, ty)), s = isTall(S(tx, ty + 1));
   if (e || s) {
     g.fillStyle = 'rgba(2,6,6,0.16)';
     if (e) g.fillRect(x + 29, y, 3, TS);
@@ -701,7 +704,7 @@ const BR_TOP = ['#523e36', '#59433b', '#4c3932', '#544039', '#473630'];
 function pWall(c, tx, ty) {
   const g = X, x = tx * TS, y = ty * TS;
   const brick = c === '%';
-  const jn = joinWall(C(tx, ty - 1)), js = joinWall(C(tx, ty + 1)), je = joinWall(C(tx + 1, ty)), jw = joinWall(C(tx - 1, ty));
+  const jn = joinWall(S(tx, ty - 1)), js = joinWall(S(tx, ty + 1)), je = joinWall(S(tx + 1, ty)), jw = joinWall(S(tx - 1, ty));
   const topH = js ? TS : TS - LIP;
   seed(tx, ty, 21);
   if (brick) {
@@ -811,7 +814,7 @@ function pWindow(tx, ty) {
 function pFence(tx, ty) {
   const g = X, x = tx * TS, y = ty * TS;
   const conn = (c) => c === 'f' || wallish(c);
-  let n = conn(C(tx, ty - 1)), s = conn(C(tx, ty + 1)), w = conn(C(tx - 1, ty)), e = conn(C(tx + 1, ty));
+  let n = conn(S(tx, ty - 1)), s = conn(S(tx, ty + 1)), w = conn(S(tx - 1, ty)), e = conn(S(tx + 1, ty));
   if (!n && !s && !w && !e) { w = true; e = true; }
   const hx0 = w ? x : x + 16, hx1 = e ? x + TS : x + 16, vy0 = n ? y : y + 16, vy1 = s ? y + TS : y + 16;
   // shadows
@@ -930,7 +933,7 @@ function unitsOf() {
 }
 function buildUnits(w, h, ver) {
   const n = w * h, kind = new Uint8Array(n), id = new Int32Array(n).fill(-1), rects = [];
-  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) { const c = C(tx, ty); kind[ty * w + tx] = c === 'H' ? 1 : c === 'v' ? 2 : 0; }
+  for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) { const c = S(tx, ty); kind[ty * w + tx] = c === 'H' ? 1 : c === 'v' ? 2 : 0; }
   const free = (x, y, k) => x < w && y < h && kind[y * w + x] === k && id[y * w + x] < 0;
   for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
     const k = kind[ty * w + tx];
@@ -973,7 +976,7 @@ function collectGroups(ch, x0, y0, x1, y1) {
   _done.clear();
   const U = unitsOf(), sp = UNIT_SPLIT[ch];
   for (let ty = y0; ty < y1; ty++) for (let tx = x0; tx < x1; tx++) {
-    if (C(tx, ty) !== ch) continue;
+    if (S(tx, ty) !== ch) continue;
     const u = U && tx >= 0 && ty >= 0 && tx < U.w && ty < U.h ? U.id[ty * U.w + tx] : -1;
     if (u >= 0) {
       if (_done.has(u)) continue;
@@ -1004,7 +1007,7 @@ function drawShipBox(gx, gy, gw, gh, horiz) {
   const g = X, x = gx * TS, y = gy * TS, w = gw * TS, h = gh * TS;
   const v = hashInt(gx, gy, 71);
   const col = SHIP[v % SHIP.length];
-  const lipS = !joinWall(C(gx + (gw >> 1), gy + gh)), lipE = !joinWall(C(gx + gw, gy + (gh >> 1)));
+  const lipS = !joinWall(S(gx + (gw >> 1), gy + gh)), lipE = !joinWall(S(gx + gw, gy + (gh >> 1)));
   const bh = lipS ? h - 6 : h;
   g.fillStyle = col; g.fillRect(x + 1, y + 1, w - 2, bh - 1);
   // corrugated roof ridges, perpendicular to the length
@@ -1350,8 +1353,9 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
   tw = Math.floor(fin(tw, 0)); th = Math.floor(fin(th, 0));
   if (tw <= 0 || th <= 0 || tw * th > 262144) return;
   const scale = fin(map.tile, TS) > 0 ? fin(map.tile, TS) / TS : 1;
-  const prevX = X, prevM = M;
-  X = ctx; M = map;
+  const prevX = X, prevM = M, prevOwn = OWN;
+  const site = map.def?.id === 'refinery' ? map.def : null, yard = map.def?.id === 'shipyard' && map.def.shells ? map.def : null;
+  X = ctx; M = map; OWN = yard ? ownedTiles(map) : null;
   ctx.save();
   try {
     if (scale !== 1) ctx.scale(scale, scale);
@@ -1369,7 +1373,8 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
         case '"': case ',': case '.': case ':': case '_': case '=': paintFloor(c, tx, ty, tx, ty); break;
         case '~': fWater(tx, ty, tx * TS, ty * TS); break;
         case '+': pDoorway(tx, ty); break;
-        case '#': case '%': case 'H': case 'D': break;
+        case 'H': if (OWN && OWN[ty * map.w + tx]) paintFloor(majorityFloor(tx, ty, '.'), tx, ty, _mfx, _mfy); break;
+        case '#': case '%': case 'D': break;
         case 'w': pSplitFloor(tx, ty); break;
         case 'f': paintFloor(majorityFloor(tx, ty, ':'), tx, ty, _mfx, _mfy); break;
         case 'T': paintFloor(majorityFloor(tx, ty, '"'), tx, ty, _mfx, _mfy); break;
@@ -1378,9 +1383,10 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
         default: paintFloor(isContC(c) ? (fcOf(tx, ty) || majorityFloor(tx, ty, '.')) : '.', tx, ty, tx, ty);
       }
     }
+    if (yard) paintYardGround(ctx, yard, TS, tx0, ty0, tx1, ty1);
     // pass 2 — cast shadows / ambient occlusion on everything that is not a tall blocker
     for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
-      const c = C(tx, ty);
+      const c = S(tx, ty);
       if (c === '' || c === ' ' || isTall(c)) continue;
       aoTile(tx, ty, tx * TS, ty * TS);
     }
@@ -1388,7 +1394,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
     // rect plus a 1-tile margin (in global order) so overhangs and AA bleed match a whole-map paint.
     const mx0 = tx0 - 1, my0 = ty0 - 1, mx1 = tx1 + 1, my1 = ty1 + 1;
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) {
-      const c = C(tx, ty);
+      const c = S(tx, ty);
       if (c === '#' || c === '%') pWall(c, tx, ty);
       else if (c === 'w') pWindow(tx, ty);
       else if (c === 'f') pFence(tx, ty);
@@ -1399,12 +1405,9 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
     // pass 4 — props that overhang their tile: wrecks, low cover, tree shadows, canopies
     collectGroups('v', mx0, my0, mx1, my1);
     for (let i = 0; i < _grp.length; i += 6) drawVehicle(_grp[i + 1], _grp[i + 2], _grp[i + 3], _grp[i + 4], _grp[i + 5] === 1);
-    const site = map.def?.id === 'refinery' ? map.def : null;
-    const yard = map.def?.id === 'shipyard' ? map.def : null;
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) {
-      if (C(tx, ty) !== 'c') continue;
+      if (S(tx, ty) !== 'c') continue;
       if (site?.racks.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
-      if (yard?.keelBlocks?.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
       drawCover(tx, ty);
     }
     if (site) paintRefinery(ctx, site, TS, mx0, my0, mx1, my1);
@@ -1417,7 +1420,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
     ctx.restore();
     _done.clear();
     _grp.length = 0;
-    X = prevX; M = prevM;
+    X = prevX; M = prevM; OWN = prevOwn;
   }
 }
 

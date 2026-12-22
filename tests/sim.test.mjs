@@ -1,6 +1,8 @@
 // Headless simulation smoke tests (core). Run: node tests/sim.test.mjs
 import MAP from '../js/data/map_port.js';
+import { MAPS } from '../js/data/maps.js';
 import { findPath } from '../js/world/path.js';
+import { GameMap } from '../js/world/map.js';
 import { TILE, XP } from '../js/config.js';
 import { Raid } from '../js/raid/raid.js';
 import { on, clearAll } from '../js/core/events.js';
@@ -19,98 +21,70 @@ const mkInput = () => {
 };
 
 // ---- raid construction across seeds
-for (let seed = 1; seed <= 25; seed++) {
-  const p = newProfile();
+for (const map of Object.values(MAPS)) for (let seed = 1; seed <= 25; seed++) {
+  const p = newProfile(), tag = map.id + ' seed ' + seed;
   beginRaid(p);
   let raid;
-  try { raid = new Raid({ mapDef: MAP, inv: p.loadout, seed, profile: p }); } catch (e) { ok(false, 'construct seed ' + seed + ': ' + e.stack); continue; }
-  ok(raid.player && !raid.map.blocksMove(Math.floor(raid.player.x / 32), Math.floor(raid.player.y / 32)), 'player spawns on walkable tile, seed ' + seed);
-  ok(raid.actors.length > 5, 'AI spawned seed ' + seed + ' (' + raid.actors.length + ')');
-  ok(raid.containers.length > 10, 'containers seed ' + seed);
+  try { raid = new Raid({ mapDef: map, inv: p.loadout, seed, profile: p }); } catch (e) { ok(false, 'construct ' + tag + ': ' + e.stack); continue; }
+  ok(raid.map.id === map.id, 'raid on the chosen map, ' + tag);
+  ok(raid.player && !raid.map.blocksMove(Math.floor(raid.player.x / 32), Math.floor(raid.player.y / 32)), 'player spawns on walkable tile, ' + tag);
+  ok(raid.actors.length > 5, 'AI spawned ' + tag + ' (' + raid.actors.length + ')');
+  ok(raid.containers.length > 10, 'containers ' + tag);
   const nearest = Math.min(...raid.actors.filter((a) => a !== raid.player).map((a) => Math.hypot(a.x - raid.player.x, a.y - raid.player.y)));
-  ok(nearest > 300, 'no AI right at spawn seed ' + seed + ' (' + Math.round(nearest) + 'px)');
-  for (const a of raid.actors) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor on walkable tile seed ' + seed + ' ' + a.faction);
+  ok(nearest > 300, 'no AI right at spawn ' + tag + ' (' + Math.round(nearest) + 'px)');
+  for (const a of raid.actors) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor on walkable tile ' + tag + ' ' + a.faction);
 }
 
-// ---- 潮見製油所: walk from the seeded spawn to 西放水路, then hold for the normal countdown.
-for (const seed of [1, 2, 4, 5, 10]) {
-  clearAll();
-  const p = newProfile();
-  p.xp = XP.levels[2]; p.flags.map = 'refinery'; p.flags.tutorial = false;
-  migrate(p);
-  beginRaid(p);
-  const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, dev: { god: true } });
-  const tag = 'refinery seed ' + seed;
-  const a = r.player, inp = mkInput();
-  const reachable = o => r.map.reachable(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
-  ok(r.map.id === 'refinery' && r.actors.every(reachable), tag + ' reachable spawns');
-  ok(r.countAlive('boss') === 1 && r.countAlive('warden') >= 3 && r.countAlive('stray') > 0, tag + ' enemies');
-  ok(r.actors.every(o => o === a || Math.hypot(o.x - a.x, o.y - a.y) > 300), tag + ' safe spawn');
-  ok(r.containers.some(c => c.total > 0) && r.ground.length > 0 && r.ground.every(reachable), tag + ' loot');
-  const ex = r.extracts.find(e => e.kind === 'always');
-  const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, { snap: 0 });
-  ok(path?.length > 0, tag + ' route');
-  if (!path) continue;
-  let next = 0;
-  for (let i = 0; i < 30 * 75 && !r.result; i++) {
-    while (next < path.length && Math.hypot(path[next] - a.x, path[next + 1] - a.y) < 8) next += 2;
-    const dx = next < path.length ? path[next] - a.x : 0;
-    const dy = next < path.length ? path[next + 1] - a.y : 0;
-    const len = Math.hypot(dx, dy) || 1;
-    inp.state.move.x = dx / len; inp.state.move.y = dy / len;
-    r.update(1 / 30, inp);
+// ---- walk to the exit that is always open and hold for the normal countdown: from every entry point of every map
+// (the first seed that starts there) and with a few fixed seeds
+for (const [id, level, wardens, exit, secs, seeds] of [
+  ['port', 1, 3, 'pier', 90, []], ['refinery', 3, 3, 'outfall', 75, [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', 90, [1, 3, 6, 8, 12]],
+]) {
+  const left = new Set(new GameMap(MAPS[id]).spawnTiles.map(String));
+  for (let seed = 1; seed <= 600 && (left.size || seed <= Math.max(0, ...seeds)); seed++) {
+    clearAll();
+    const p = newProfile();
+    p.xp = XP.levels[level - 1]; p.flags.map = id; p.flags.tutorial = false;
+    migrate(p);
+    beginRaid(p);
+    const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, dev: { god: true } });
+    const a = r.player, inp = mkInput(), from = [Math.floor(a.x / TILE), Math.floor(a.y / TILE)];
+    if (!left.delete(String(from)) && !seeds.includes(seed)) continue;
+    const tag = id + ' seed ' + seed + ' from ' + from;
+    const reachable = o => r.map.reachable(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
+    ok(r.map.id === id && r.actors.every(reachable), tag + ' reachable spawns');
+    ok(r.countAlive('boss') === 1 && r.countAlive('warden') >= wardens && r.countAlive('stray') > 0, tag + ' enemies');
+    ok(r.actors.every(o => o === a || Math.hypot(o.x - a.x, o.y - a.y) > 300), tag + ' safe spawn');
+    ok(r.containers.some(c => c.total > 0) && r.ground.length > 0 && r.ground.every(reachable), tag + ' loot');
+    const ex = r.extracts.find(e => e.kind === 'always');
+    const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, { snap: 0 });
+    ok(path?.length > 0, tag + ' route');
+    if (!path) continue;
+    let next = 0;
+    for (let i = 0; i < 30 * secs && !r.result; i++) {
+      while (next < path.length && Math.hypot(path[next] - a.x, path[next + 1] - a.y) < 8) next += 2;
+      const dx = next < path.length ? path[next] - a.x : 0;
+      const dy = next < path.length ? path[next + 1] - a.y : 0;
+      const len = Math.hypot(dx, dy) || 1;
+      inp.state.move.x = dx / len; inp.state.move.y = dy / len;
+      r.update(1 / 30, inp);
+    }
+    ok(r.actors.every(o => !o.brainError), tag + ' AI ran without errors');
+    ok(r.result?.state === 'extracted' && r.result.map === id && r.result.exId === exit,
+      tag + ' extraction at ' + [a.x, a.y] + ' waypoint ' + next / 2);
+    if (r.result) {
+      applyRaidResult(p, r.result);
+      ok(p.stats.survived === 1 && !p.inRaid && p.flags.map === id, tag + ' result applied');
+    }
   }
-  ok(r.actors.every(o => !o.brainError), tag + ' AI ran without errors');
-  ok(r.result?.state === 'extracted' && r.result.map === 'refinery' && r.result.exId === 'outfall',
-    tag + ' extraction at ' + [a.x, a.y] + ' waypoint ' + next / 2);
-  if (r.result) {
-    applyRaidResult(p, r.result);
-    ok(p.stats.survived === 1 && !p.inRaid && p.flags.map === 'refinery', tag + ' result applied');
-  }
-}
-
-// ---- 黒崎造船所: walk from the seeded spawn to 南船台, then hold for the normal countdown.
-for (const seed of [1, 3, 6, 8, 12]) {
-  clearAll();
-  const p = newProfile();
-  p.xp = XP.levels[4]; p.flags.map = 'shipyard'; p.flags.tutorial = false;
-  migrate(p);
-  beginRaid(p);
-  const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, dev: { god: true } });
-  const tag = 'shipyard seed ' + seed;
-  const a = r.player, inp = mkInput();
-  const reachable = o => r.map.reachable(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
-  ok(r.map.id === 'shipyard' && r.actors.every(reachable), tag + ' reachable spawns');
-  ok(r.countAlive('boss') === 1 && r.countAlive('warden') >= 4 && r.countAlive('stray') > 0, tag + ' enemies');
-  ok(r.actors.every(o => o === a || Math.hypot(o.x - a.x, o.y - a.y) > 300), tag + ' safe spawn');
-  ok(r.containers.some(c => c.total > 0) && r.ground.length > 0 && r.ground.every(reachable), tag + ' loot');
-  const ex = r.extracts.find(e => e.kind === 'always');
-  const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, { snap: 0 });
-  ok(path?.length > 0, tag + ' route');
-  if (!path) continue;
-  let next = 0;
-  for (let i = 0; i < 30 * 90 && !r.result; i++) {
-    while (next < path.length && Math.hypot(path[next] - a.x, path[next + 1] - a.y) < 8) next += 2;
-    const dx = next < path.length ? path[next] - a.x : 0;
-    const dy = next < path.length ? path[next + 1] - a.y : 0;
-    const len = Math.hypot(dx, dy) || 1;
-    inp.state.move.x = dx / len; inp.state.move.y = dy / len;
-    r.update(1 / 30, inp);
-  }
-  ok(r.actors.every(o => !o.brainError), tag + ' AI ran without errors');
-  ok(r.result?.state === 'extracted' && r.result.map === 'shipyard' && r.result.exId === 'slip',
-    tag + ' extraction at ' + [a.x, a.y] + ' waypoint ' + next / 2);
-  if (r.result) {
-    applyRaidResult(p, r.result);
-    ok(p.stats.survived === 1 && !p.inRaid && p.flags.map === 'shipyard', tag + ' result applied');
-  }
+  ok(!left.size, id + ': no raid started from ' + [...left].join(' '));
 }
 
 // ---- long simulation with random input
-{
+for (const map of Object.values(MAPS)) {
   const p = newProfile();
   beginRaid(p);
-  const raid = new Raid({ mapDef: MAP, inv: p.loadout, seed: 7, profile: p, dev: { god: true } });
+  const raid = new Raid({ mapDef: map, inv: p.loadout, seed: 7, profile: p, dev: { god: true } });
   const inp = mkInput();
   let shots = 0, hits = 0, deaths = 0;
   clearAll();
@@ -126,34 +100,34 @@ for (const seed of [1, 3, 6, 8, 12]) {
     try { raid.update(1 / 60, inp); } catch (e) { err = e; }
     if (raid.looting && i % 50 === 0) raid.closeLoot();
   }
-  ok(!err, 'two simulated minutes without exceptions ' + (err ? err.stack : ''));
+  ok(!err, map.id + ': two simulated minutes without exceptions ' + (err ? err.stack : ''));
   const ms = Date.now() - t0;
-  console.log('sim 120s:', ms + 'ms', 'shots', shots, 'hits', hits, 'deaths', deaths, 'actors alive', raid.actors.filter((a) => !a.dead).length, 'state', raid.state);
-  ok(ms < 8000, 'simulation fast enough (' + ms + 'ms for 7200 steps)');
-  ok(shots > 0, 'player fired');
+  console.log('sim 120s ' + map.id + ':', ms + 'ms', 'shots', shots, 'hits', hits, 'deaths', deaths, 'actors alive', raid.actors.filter((a) => !a.dead).length, 'state', raid.state);
+  ok(ms < 8000, map.id + ': simulation fast enough (' + ms + 'ms for 7200 steps)');
+  ok(shots > 0, map.id + ': player fired');
   for (const a of raid.actors) {
-    ok(Number.isFinite(a.x) && Number.isFinite(a.y), 'finite actor pos');
-    if (!a.dead) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor not inside a wall: ' + a.faction + ' ' + Math.round(a.x) + ',' + Math.round(a.y));
+    ok(Number.isFinite(a.x) && Number.isFinite(a.y), map.id + ': finite actor pos');
+    if (!a.dead) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), map.id + ': actor not inside a wall: ' + a.faction + ' ' + Math.round(a.x) + ',' + Math.round(a.y));
   }
 }
 
 // ---- looting a container and extracting
-{
+for (const map of Object.values(MAPS)) {
   const p = newProfile();
   beginRaid(p);
-  const raid = new Raid({ mapDef: MAP, inv: p.loadout, seed: 3, profile: p, dev: { god: true } });
+  const raid = new Raid({ mapDef: map, inv: p.loadout, seed: 3, profile: p, dev: { god: true } });
   const inp = mkInput();
   const c = raid.containers.find((cc) => cc.grid.items.length > 0);
   // teleport next to the container
   const spot = raid.map.nearestFree(c.x, c.y + 30, 3) || [c.x, c.y + 30];
   raid.player.x = spot[0]; raid.player.y = spot[1];
   raid.update(1 / 60, inp);
-  ok(raid.interactTarget && raid.interactTarget.type === 'container', 'container is interact target (' + (raid.interactTarget && raid.interactTarget.type) + ')');
+  ok(raid.interactTarget && raid.interactTarget.type === 'container', map.id + ': container is interact target (' + (raid.interactTarget && raid.interactTarget.type) + ')');
   inp.press('interact');
   raid.update(1 / 60, inp);
-  ok(raid.looting && raid.looting.obj === c, 'looting opened');
+  ok(raid.looting && raid.looting.obj === c, map.id + ': looting opened');
   for (let i = 0; i < 60 * 20; i++) raid.update(1 / 60, inp);
-  ok(c.searched, 'container fully searched within 20s');
+  ok(c.searched, map.id + ': container fully searched within 20s');
   // take everything
   const grids = raid.player.carriedGrids();
   let moved = 0;
@@ -162,19 +136,19 @@ for (const seed of [1, 3, 6, 8, 12]) {
   raid.closeLoot();
   // extract: walk into an open extract
   const ex = raid.extracts.find((e) => e.kind === 'always' && e.open);
-  ok(!!ex, 'an always-open extract exists');
+  ok(!!ex, map.id + ': an always-open extract exists');
   const sp = raid.map.nearestFree(ex.x + ex.w / 2, ex.y + ex.h / 2, 3);
   raid.player.x = sp[0]; raid.player.y = sp[1];
   let result = null; clearAll(); on('raid_end', (e) => { result = e.result; });
   for (let i = 0; i < 60 * 9 && !result; i++) raid.update(1 / 60, inp);
-  ok(result && result.state === 'extracted', 'extracted after standing in the zone');
+  ok(result && result.state === 'extracted', map.id + ': extracted after standing in the zone');
   if (result) {
     console.log('extract result:', JSON.stringify({ ...result, found: result.found.length }));
-    ok(result.found.length === moved || moved === 0 || result.found.length > 0, 'found items recorded');
+    ok(result.found.length === moved || moved === 0 || result.found.length > 0, map.id + ': found items recorded');
     const before = p.stats.survived;
     const applied = applyRaidResult(p, result);
-    ok(p.stats.survived === before + 1 && !p.inRaid, 'result applied');
-    ok(applied && typeof applied.levelUps === 'number', 'applied summary');
+    ok(p.stats.survived === before + 1 && !p.inRaid, map.id + ': result applied');
+    ok(applied && typeof applied.levelUps === 'number', map.id + ': applied summary');
   }
 }
 

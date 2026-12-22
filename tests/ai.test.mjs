@@ -1,8 +1,10 @@
 // FOGLINE — enemy AI behaviour tests (ai agent). Run: node tests/ai.test.mjs
-// Uses the real Raid (map_port and small handcrafted arenas). Prints PASS/FAIL lines plus measured numbers;
-// exits with code 1 when anything fails. Takes ~1–2 minutes (10 seeds × 10 simulated minutes of the port map).
+// Uses the real Raid (all three maps and small handcrafted arenas). Prints PASS/FAIL lines plus measured numbers;
+// exits with code 1 when anything fails. Takes ~1–2 minutes (10 seeds × 10 simulated minutes of every map).
+// The port keeps its place in the order, the other maps follow at the end: actor ids count on through the whole file and
+// set when an enemy looks up, so a change to one map would reshuffle every raid that is played after it.
 // Optional: node tests/ai.test.mjs quick   → fewer seeds / shorter runs.
-import MAP from '../js/data/map_port.js';
+import { MAPS } from '../js/data/maps.js';
 import { Raid } from '../js/raid/raid.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
 import { on, clearAll } from '../js/core/events.js';
@@ -81,7 +83,7 @@ function aiSees(raid, a, o) {
   return raid.los(a.x, a.y, o.x, o.y);
 }
 
-/** Smallest enclosed walkable region with ≥ 4 tiles (the sealed vault on port): a place to park the player. */
+/** Smallest enclosed walkable region with ≥ 4 tiles (the sealed vault): a place to park the player. */
 function hideSpot(map) {
   const w = map.w, h = map.h, comp = new Int32Array(w * h);
   let best = null, label = 0;
@@ -155,10 +157,11 @@ function resetDebug() {
 const t00 = Date.now();
 
 // ───────────────────── 1. robustness: 10 seeds × 10 simulated minutes, scripted shooting god player ─────────────────────
-{
+function robustness(MAP) {
   const seeds = QUICK ? 3 : 10, secs = QUICK ? 180 : 600;
   let errs = 0, nan = 0, inWall = 0, badState = 0, dupCombat = 0, rescues = 0, aiShots = 0, deaths = 0, left = 0, alerts = 0;
   let firstProblem = '';
+  consoleErrors = 0;
   for (let seed = 1; seed <= seeds; seed++) {
     clearAll(); resetDebug();
     const raid = mkRaid(MAP, seed * 101 + 3, { primary: 'ar_kestrel', fog: seed % 3 === 0 ? 'heavy' : 'light' });
@@ -191,11 +194,12 @@ const t00 = Date.now();
     left += raid.actors.filter((a) => a.left).length;
   }
   errs += consoleErrors;
-  check('1 robustness: no exceptions over ' + seeds + ' seeds x ' + secs + ' s', errs === 0, 'errors ' + errs + (firstProblem ? ' first: ' + firstProblem.split('\n')[0] : ''));
-  check('1 robustness: no NaN, never inside walls, valid states', nan === 0 && inWall === 0 && badState === 0, 'nan ' + nan + ' inWall ' + inWall + ' badState ' + badState + ' (emergency un-sticks ' + rescues + ')');
-  check('1 robustness: alerts once per transition', dupCombat === 0, 'alerts ' + alerts + ' duplicate combat ' + dupCombat);
+  check('1 robustness (' + MAP.id + '): no exceptions over ' + seeds + ' seeds x ' + secs + ' s', errs === 0, 'errors ' + errs + (firstProblem ? ' first: ' + firstProblem.split('\n')[0] : ''));
+  check('1 robustness (' + MAP.id + '): no NaN, never inside walls, valid states', nan === 0 && inWall === 0 && badState === 0, 'nan ' + nan + ' inWall ' + inWall + ' badState ' + badState + ' (emergency un-sticks ' + rescues + ')');
+  check('1 robustness (' + MAP.id + '): alerts once per transition', dupCombat === 0, 'alerts ' + alerts + ' duplicate combat ' + dupCombat);
   note('AI shots ' + aiShots + ', AI deaths ' + deaths + ', rivals extracted ' + left + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s wall)');
 }
+robustness(MAPS.port);
 
 // ───────────────────── 2. wall honesty ─────────────────────
 {
@@ -323,8 +327,8 @@ const t00 = Date.now();
   check('4 hearing: a gunshot 20 tiles away out of sight draws the AI toward the shot position', okN === total, okN + '/' + total + ' — ' + rows.join(', '));
 }
 
-// ───────────────────── 5. no stuck AI while patrolling (port map, 5 minutes, player parked out of reach) ─────────────────────
-{
+// ───────────────────── 5. no stuck AI while patrolling (5 minutes, player parked out of reach) ─────────────────────
+function noStuck(MAP, limit) {
   const seeds = QUICK ? 1 : 3, secs = QUICK ? 120 : 300;
   let worst = 0, worstWho = '', minMove = 1e9, minWho = '', nAI = 0;
   for (let seed = 1; seed <= seeds; seed++) {
@@ -353,9 +357,10 @@ const t00 = Date.now();
       if (k.moved < minMove) { minMove = k.moved; minWho = '#' + a.id + ' ' + a.brain.kind; }
     }
   }
-  check('5 no AI stays within 1 tile for > 20 s in patrol/investigate/return', worst <= 20, 'longest ' + worst.toFixed(1) + ' s ' + worstWho);
-  check('5 every surviving AI covers distance', minMove > 20 * T, 'least travelled ' + (minMove / T).toFixed(0) + ' tiles (' + minWho + ') of ' + nAI);
+  check('5 ' + MAP.id + ': no AI stays within 1 tile for > ' + limit + ' s in patrol/investigate/return', worst <= limit, 'longest ' + worst.toFixed(1) + ' s ' + worstWho);
+  check('5 ' + MAP.id + ': every surviving AI covers distance', minMove > 20 * T, 'least travelled ' + (minMove / T).toFixed(0) + ' tiles (' + minWho + ') of ' + nAI);
 }
+noStuck(MAPS.port, 20);
 
 // ───────────────────── 6. faction fights ─────────────────────
 {
@@ -422,20 +427,21 @@ const t00 = Date.now();
   }
   check('7 rivals rummage containers, then extract and leave (a.left, no corpse)', leftN === total && looted === total && deathEvents === 0, rows.join('; '));
 
-  // on the port map with the player parked out of reach: surviving rivals leave before 7 minutes
-  if (!QUICK) {
-    let surv = 0, gone = 0;
-    for (let seed = 1; seed <= 2; seed++) {
-      clearAll();
-      const raid = mkRaid(MAP, 3300 + seed);
-      const hs = hideSpot(raid.map);
-      if (hs) put(raid.player, hs[0], hs[1]);
-      for (const a of raid.actors) if (a.faction === 'rival') a.god = true;   // keep them alive through faction fights
-      for (let i = 0; i < 420 / DT; i++) raid.update(DT, null);
-      for (const a of raid.actors) if (a.faction === 'rival') { surv++; if (a.left) gone++; }
-    }
-    check('7 port map: rivals extract within 7 minutes', gone === surv, gone + '/' + surv + ' left');
+  if (!QUICK) rivalsLeave(MAPS.port, 7);
+}
+/** On a real map with the player parked out of reach every rival has left after some minutes. */
+function rivalsLeave(MAP, minutes) {
+  let surv = 0, gone = 0;
+  for (let seed = 1; seed <= 2; seed++) {
+    clearAll();
+    const raid = mkRaid(MAP, 3300 + seed);
+    const hs = hideSpot(raid.map);
+    if (hs) put(raid.player, hs[0], hs[1]);
+    for (const a of raid.actors) if (a.faction === 'rival') a.god = true;   // keep them alive through faction fights
+    for (let i = 0; i < minutes * 60 / DT; i++) raid.update(DT, null);
+    for (const a of raid.actors) if (a.faction === 'rival') { surv++; if (a.left) gone++; }
   }
+  check('7 ' + MAP.id + ': rivals extract within ' + minutes + ' minutes', gone === surv, gone + '/' + surv + ' left');
 }
 
 // ───────────────────── 8. difficulty: time to kill an immobile unarmored player at 10 tiles ─────────────────────
@@ -519,7 +525,7 @@ const t00 = Date.now();
 }
 
 // ───────────────────── 9. performance (ms of aiUpdate per simulated second, all spawns kept alive) ─────────────────────
-{
+function cost(MAP) {
   const secs = QUICK ? 60 : 300;
   const cases = [['scripted player in the thick of it', false], ['player parked out of reach', true]];
   for (const [label, hidden] of cases) {
@@ -546,13 +552,25 @@ const t00 = Date.now();
     AI_DEBUG.profile = false;
     const fr = Array.from(frame);
     const perSec = AI_DEBUG.ms / secs;
-    note('9 [' + label + '] ' + aiN + ' AI alive, ' + secs + ' s: aiUpdate ' + perSec.toFixed(2) + ' ms per simulated second (' + (perSec / 60).toFixed(3)
+    note('9 [' + MAP.id + ', ' + label + '] ' + aiN + ' AI alive, ' + secs + ' s: aiUpdate ' + perSec.toFixed(2) + ' ms per simulated second (' + (perSec / 60).toFixed(3)
       + ' ms/frame avg, p99 ' + pct(fr, 0.99).toFixed(3) + ', max ' + Math.max(...fr).toFixed(2) + ' ms); raid.update total ' + (upd / secs).toFixed(1)
       + ' ms/s; A* ' + AI_DEBUG.paths + ' (' + (AI_DEBUG.paths / secs).toFixed(1) + '/s, max ' + maxPaths + '/frame, ' + AI_DEBUG.pathFails + ' failed, '
       + AI_DEBUG.queued + ' queued), cover/fire-spot searches ' + AI_DEBUG.covers + ', AI-in-combat share ' + (combatFrames / n / Math.max(1, aiN) * 100).toFixed(0) + '%');
-    check('9 performance [' + label + ']: aiUpdate < 30 ms per simulated second, A* budget <= 2 per frame', perSec < 30 && maxPaths <= 2,
+    check('9 performance [' + MAP.id + ', ' + label + ']: aiUpdate < 30 ms per simulated second, A* budget <= 2 per frame', perSec < 30 && maxPaths <= 2,
       perSec.toFixed(2) + ' ms/s, max ' + maxPaths + ' A*/frame');
   }
+}
+cost(MAPS.port);
+
+// ───────────────────── 10. the other maps ─────────────────────
+// The limits are wider than on the port because these raids change with every edit to the two maps, and both checks look
+// for enemies that hang for good: now and then a rest of up to 10 s is followed by a walk that gives up after 9 s, and
+// one rival in forty is held up by fights until after the seventh minute.
+for (const MAP of [MAPS.refinery, MAPS.shipyard]) {
+  robustness(MAP);
+  noStuck(MAP, 30);
+  if (!QUICK) rivalsLeave(MAP, 10);
+  cost(MAP);
 }
 
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');

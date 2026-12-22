@@ -20,8 +20,12 @@
 //                                slots, slotCap, chunkPx, chunkMB, repaints, … }; Render.stats() → a plain copy
 //
 // Frame order (SPEC §9): camera → static chunks (integer device-pixel blits) → water ripples → FX.drawGround →
-// extracts / switches → loot piles → containers → corpses → actors → FX.drawAir → fog layer → light glow →
-// overlays (memory outlines, interaction highlight, aim laser, alert marks, extraction ring, crosshair).
+// extracts / switches → loot piles → containers → corpses → actors → overhead (gantry crane) → FX.drawAir → fog layer →
+// light glow → overlays (memory outlines, interaction highlight, aim laser, alert marks, extraction ring, crosshair).
+//
+// The world does not stop at the map border: the static layer is painted EDGE_T tiles further (outskirts(): the sea
+// stays sea, the ground inside the fence runs on) and dissolves there into the fog bank. The lit area uses its own
+// polygon without the border lines; everything that asks "can the player see it" keeps the exact one.
 //
 // Fog layer: one buffer at ½ (¼ on 'low') of the CSS resolution, shown as its own <canvas class="fog-cv"> right
 // above the game canvas (z 1) and upscaled by the browser's compositor (free blur, no full-screen blend on the main
@@ -35,7 +39,7 @@ import { TILE, VISION, RAID } from '../config.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
 import { drawTug } from './refinery.js';
-import { drawBarge } from './shipyard.js';
+import { drawBarge, paintCraneTop, craneClearance } from './shipyard.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
@@ -57,6 +61,7 @@ const CHUNK_TILES = 16;                 // preferred chunk size (tiles); halved 
 const CHUNK_MAX_PX = 1024;
 const LRU_MIN = 12;                     // chunk canvases kept around at least
 const CAM_EDGE = 0.55;                   // the camera may show up to this fraction of the half view beyond the map edge
+const EDGE_T = 14;                      // tiles beyond the map border until the fog bank is closed (≥ what the camera shows)
 const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOVE = 42, LOOK_IDLE = 14;
 const LASER_LEN = 160;
 const CONE_HALF = ((VISION && VISION.coneDeg) || 115) * 0.5 * DEG;
@@ -86,6 +91,7 @@ const QUAL = {
 const LADDER = [QUAL.min, QUAL.low, QUAL.med, QUAL.high];
 
 const BONE = '#e8e4d8', MIST = '#9fb3ab', RED = '#ff4d3a', INK = '#0a100f', VOID = '#18221f', BASE_FLOOR = '#141c1a';
+const BANK = '#25312e', BANK_RGB = 'rgba(37,49,46,';   // the fog bank round the map
 const TIDE_VEIL = '#c4cfc9';
 const MARK_FONT = '800 19px "Big Shoulders Display", "Zen Kaku Gothic New", system-ui, sans-serif';
 const DASH_UNKNOWN = [8, 8];
@@ -163,11 +169,12 @@ let vx0 = 0, vy0 = 0, vx1 = 0, vy1 = 0;   // world view rect of this frame
 
 // raid binding
 let curRaid = null, curMap = null;
+let artMap = null, seaMap = null;         // curMap with its surroundings: for the static painter / for the ripples
 let seenC = new Uint8Array(0), visC = new Uint8Array(0);
 const markS = new Uint8Array(256), markT = new Float32Array(256);
 
 // static chunks
-let chunkN = CHUNK_TILES, chunkD = 512, cCols = 0, cRows = 0;
+let chunkN = CHUNK_TILES, chunkD = 512, cCols = 0, cRows = 0, cPad = 0;   // cPad: chunk columns / rows beyond each border
 let cGrid = [];                 // chunk index → slot | null
 const slots = [];               // { cv, cx, ci, dirty, used }
 let frameNo = 0, paintedVer = -1, tilesCopy = null, paints = 0;
@@ -175,6 +182,8 @@ let frameNo = 0, paintedVer = -1, tilesCopy = null, paints = 0;
 // visibility polygon (world px)
 const SEG_IDX = new Int32Array(16384);
 const POLY = new Float32Array(16384);
+const LIT = new Float32Array(16384);      // the same without the map border as an occluder: only for the light on the fog layer
+let litN = 0;
 let polyN = 0, polyX = NaN, polyY = NaN, polyR = 0, polyMap = null, polyVer = -1, polySegs = null;
 let pbx0 = 0, pby0 = 0, pbx1 = 0, pby1 = 0;
 
@@ -201,7 +210,7 @@ const stats = Object.assign(function snapshot() { return Object.assign({}, stats
 const debug = {
   fog: true, fogLayer: true, wisps: true, adapt: true, prof: false, dpr: 0,
   /** dev: cached static chunk canvas (i, j) or null, and the current chunk geometry */
-  chunkAt: (i, j) => { const s = i >= 0 && j >= 0 && i < cCols && j < cRows ? cGrid[j * cCols + i] : null; return s && !s.dirty ? s.cv : null; },
+  chunkAt: (i, j) => { i += cPad; j += cPad; const s = i >= 0 && j >= 0 && i < cCols && j < cRows ? cGrid[j * cCols + i] : null; return s && !s.dirty ? s.cv : null; },
   view: () => ({ S, ox, oy, chunkD, chunkN, W, H, dpr, zoom }),
 };
 
@@ -394,8 +403,9 @@ function resetChunks() {
     s.ci = -1; s.dirty = true; s.used = 0;
     if (s.cv.width !== chunkD || s.cv.height !== chunkD) { s.cv.width = chunkD; s.cv.height = chunkD; }
   }
-  cCols = curMap ? Math.ceil(curMap.w / chunkN) : 0;
-  cRows = curMap ? Math.ceil(curMap.h / chunkN) : 0;
+  cPad = Math.ceil(EDGE_T / chunkN);
+  cCols = curMap ? Math.ceil(curMap.w / chunkN) + 2 * cPad : 0;
+  cRows = curMap ? Math.ceil(curMap.h / chunkN) + 2 * cPad : 0;
   const n = cCols * cRows;
   if (cGrid.length !== n) cGrid = new Array(n);
   for (let k = 0; k < n; k++) cGrid[k] = null;
@@ -412,8 +422,8 @@ function markAllDirty() { for (let k = 0; k < slots.length; k++) slots[k].dirty 
 /** Mark the chunks whose painting can see tile (tx, ty) (neighbours + 1-tile prop overhang). */
 function dirtyAround(tx, ty) {
   if (!cCols) return;
-  const i0 = Math.max(0, Math.floor((tx - 2) / chunkN)), i1 = Math.min(cCols - 1, Math.floor((tx + 2) / chunkN));
-  const j0 = Math.max(0, Math.floor((ty - 2) / chunkN)), j1 = Math.min(cRows - 1, Math.floor((ty + 2) / chunkN));
+  const i0 = Math.max(0, Math.floor((tx - 2) / chunkN) + cPad), i1 = Math.min(cCols - 1, Math.floor((tx + 2) / chunkN) + cPad);
+  const j0 = Math.max(0, Math.floor((ty - 2) / chunkN) + cPad), j1 = Math.min(cRows - 1, Math.floor((ty + 2) / chunkN) + cPad);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const s = cGrid[j * cCols + i]; if (s) s.dirty = true; }
 }
 
@@ -432,7 +442,43 @@ function syncVersion(map) {
   polyMap = null;
 }
 
-/** Chunk canvases are opaque (VOID beyond the map edge): opaque blits are plain copies, no blending. */
+/**
+ * The map as its art continues beyond the border: sea tiles stay sea, land repeats the ground just inside the wall or
+ * fence, roughened into gravel, grass and trees with the distance (roads run on). Stable per tile, no state.
+ */
+function outskirts(map) {
+  const w = map.w, h = map.h;
+  const ground = (x, y, dx, dy) => {   // first floor from the border inwards
+    for (let i = 0; i < 6; i++) { const c = map.charAt(x + dx * i, y + dy * i); if (c && '",.:'.includes(c)) return c; if (c && '_=+'.includes(c)) return '.'; }
+    return ':';
+  };
+  const side = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const N = side(w, (x) => ground(x, 0, 0, 1)), Z = side(w, (x) => ground(x, h - 1, 0, -1));
+  const O = side(h, (y) => ground(0, y, 1, 0)), E = side(h, (y) => ground(w - 1, y, -1, 0));
+  const charAt = (tx, ty) => {
+    if (tx >= 0 && ty >= 0 && tx < w && ty < h) return map.charAt(tx, ty);
+    const x = clamp(tx, 0, w - 1), y = clamp(ty, 0, h - 1), dx = Math.abs(tx - x), dy = Math.abs(ty - y);
+    if (map.charAt(x, y) === '~') return '~';
+    const c = dx > dy ? (tx < 0 ? O : E)[y] : (ty < 0 ? N : Z)[x], d = Math.max(dx, dy), k = hash2(tx, ty, 5);
+    if (c === ',' || d < 1 + 3 * k) return c;
+    return d > 1 && hash2(tx, ty, 6) < 0.08 ? 'T' : k < 0.4 ? '"' : ':';
+  };
+  artMap = { w, h, tile: map.tile, def: map.def, charAt, floorChar: (tx, ty) => map.floorChar(tx, ty), get version() { return map.version; } };
+  seaMap = { tile: map.tile, charAt };
+}
+/** Beyond the border the fog thickens until nothing is left of sea and ground (g in world px). */
+function fogBank(g, map) {
+  const mw = map.w * T, mh = map.h * T, D = EDGE_T * T, far = 2 * CHUNK_TILES * T;
+  for (let k = 0; k < 4; k++) {
+    const x = k === 0 ? 0 : k === 1 ? mw : 0, y = k === 2 ? 0 : k === 3 ? mh : 0, sx = k === 0 ? -1 : k === 1 ? 1 : 0, sy = k === 2 ? -1 : k === 3 ? 1 : 0;
+    const q = g.createLinearGradient(x, y, x + sx * D, y + sy * D);
+    q.addColorStop(0, BANK_RGB + '0)'); q.addColorStop(0.3, BANK_RGB + '0.34)'); q.addColorStop(0.65, BANK_RGB + '0.82)'); q.addColorStop(1, BANK_RGB + '1)');
+    g.fillStyle = q;
+    g.fillRect(sx < 0 ? -far : sx > 0 ? mw : -far, sy < 0 ? -far : sy > 0 ? mh : -far, sx ? far : mw + 2 * far, sy ? far : mh + 2 * far);
+  }
+}
+
+/** Chunk canvases are opaque: opaque blits are plain copies, no blending. */
 function chunkCtx(c) {
   let g = null;
   try { g = c.getContext('2d', { alpha: false }); } catch (e) { g = null; }
@@ -477,19 +523,17 @@ function getSlot(ci, cap, force) {
 }
 
 function paintSlot(s, map) {
-  const i = s.ci % cCols, j = (s.ci / cCols) | 0;
+  const i = s.ci % cCols - cPad, j = ((s.ci / cCols) | 0) - cPad;
   const tx0 = i * chunkN, ty0 = j * chunkN;
-  const tw = Math.min(chunkN, map.w - tx0), th = Math.min(chunkN, map.h - ty0);
   const g = s.cx;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
-  g.fillStyle = VOID;
-  g.fillRect(0, 0, chunkD, chunkD);
   g.fillStyle = BASE_FLOOR;
-  g.fillRect(0, 0, Math.ceil(tw * T * S), Math.ceil(th * T * S));
+  g.fillRect(0, 0, chunkD, chunkD);
   g.setTransform(S, 0, 0, S, -i * chunkD, -j * chunkD);
-  try { if (typeof SP.paintTiles === 'function') SP.paintTiles(g, map, tx0, ty0, tw, th); } catch (e) { /* sprites never throw */ }
+  try { if (typeof SP.paintTiles === 'function') SP.paintTiles(g, artMap || map, tx0, ty0, chunkN, chunkN); } catch (e) { /* sprites never throw */ }
+  if (tx0 < 0 || ty0 < 0 || tx0 + chunkN > map.w || ty0 + chunkN > map.h) fogBank(g, map);
   g.setTransform(1, 0, 0, 1, 0, 0);
   s.dirty = false;
   paints++;
@@ -516,12 +560,13 @@ function drawStatic(map, t0) {
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
   // one opaque fill of the whole canvas first: the browser then discards the previous frame instead of
-  // copying it (copy-on-write after the compositor's snapshot), and it is the VOID outside the map anyway
-  g.fillStyle = VOID;
+  // copying it (copy-on-write after the compositor's snapshot), and it is the closed fog bank beyond the last chunk
+  g.fillStyle = BANK;
   g.fillRect(0, 0, W, H);
   if (!cCols) return;
-  const i0 = Math.max(0, Math.floor(-ox / chunkD)), i1 = Math.min(cCols - 1, Math.floor((W - 1 - ox) / chunkD));
-  const j0 = Math.max(0, Math.floor(-oy / chunkD)), j1 = Math.min(cRows - 1, Math.floor((H - 1 - oy) / chunkD));
+  const gx = ox - cPad * chunkD, gy = oy - cPad * chunkD;   // device px of the first chunk
+  const i0 = Math.max(0, Math.floor(-gx / chunkD)), i1 = Math.min(cCols - 1, Math.floor((W - 1 - gx) / chunkD));
+  const j0 = Math.max(0, Math.floor(-gy / chunkD)), j1 = Math.min(cRows - 1, Math.floor((H - 1 - gy) / chunkD));
   if (i1 < i0 || j1 < j0) return;
   // cache size from the most chunks this canvas can ever show (+6 ring), not from this frame's count: a camera
   // swinging over a chunk edge (aim look-ahead) must not trim and repaint the same chunks over and over
@@ -533,7 +578,7 @@ function drawStatic(map, t0) {
       const s = getSlot(j * cCols + i, cap, true);
       s.used = frameNo;
       if (s.dirty) paintSlot(s, map);
-      g.drawImage(s.cv, ox + i * chunkD, oy + j * chunkD);
+      g.drawImage(s.cv, gx + i * chunkD, gy + j * chunkD);
       shown++;
     }
   }
@@ -548,7 +593,7 @@ function drawStatic(map, t0) {
         if (i < 0 || i >= cCols || (i >= i0 && i <= i1 && j >= j0 && j <= j1)) continue;
         const ci = j * cCols + i, s = cGrid[ci];
         if (s && !s.dirty) continue;
-        const cx = (i + 0.5) * chunkN * T - hx, cy = (j + 0.5) * chunkN * T - hy;
+        const cx = (i - cPad + 0.5) * chunkN * T - hx, cy = (j - cPad + 0.5) * chunkN * T - hy;
         const d = cx * cx + cy * cy;
         if (d < bestD) { bestD = d; best = ci; }
       }
@@ -568,9 +613,16 @@ function updatePoly(map, x, y, R) {
   if (x === polyX && y === polyY && R === polyR && map === polyMap && map.version === polyVer && map.segs === polySegs) return;
   polyX = x; polyY = y; polyR = R; polyMap = map; polyVer = map.version; polySegs = map.segs;
   let n = 0;
+  litN = 0;
   try {
-    const cnt = map.segsNear(x, y, R, SEG_IDX);
-    n = visibilityPolygon(map.segs, SEG_IDX, cnt, x, y, R, POLY);
+    const cnt = map.segsNear(x, y, R, SEG_IDX), sg = map.segs, mw = map.w * T, mh = map.h * T;
+    n = visibilityPolygon(sg, SEG_IDX, cnt, x, y, R, POLY);
+    let m = 0;   // the border lines (open sea, fences) hide nothing: without them the light runs on beyond the map
+    for (let k = 0; k < cnt; k++) {
+      const o = SEG_IDX[k] * 4, a = sg[o], b = sg[o + 1];
+      if (!((a === sg[o + 2] && (a === 0 || a === mw)) || (b === sg[o + 3] && (b === 0 || b === mh)))) SEG_IDX[m++] = SEG_IDX[k];
+    }
+    if (m < cnt) litN = visibilityPolygon(sg, SEG_IDX, m, x, y, R, LIT);
   } catch (e) { n = 0; }
   if (!(n >= 3)) { // degrade gracefully: the whole sight square
     POLY[0] = x - R; POLY[1] = y - R; POLY[2] = x + R; POLY[3] = y - R;
@@ -779,9 +831,10 @@ function drawFog(raid, p, R, t) {
   f.setTransform(fs, 0, 0, fs, fx, fy);
   f.save();
   try {
+    const P = litN >= 3 ? LIT : POLY, nP = litN >= 3 ? litN : polyN;
     f.beginPath();
-    f.moveTo(POLY[0], POLY[1]);
-    for (let k = 1; k < polyN; k++) f.lineTo(POLY[2 * k], POLY[2 * k + 1]);
+    f.moveTo(P[0], P[1]);
+    for (let k = 1; k < nP; k++) f.lineTo(P[2 * k], P[2 * k + 1]);
     f.closePath();
     f.clip();
     // (the haze ends at Rv like every cut sprite: the polygon is clipped to a square of half-size R,
@@ -868,6 +921,33 @@ function drawFog(raid, p, R, t) {
   }
 }
 
+/* ============================================================================================ overhead */
+// The gantry's girders hang above everybody. They are one cached bitmap (painted when first seen or when the scale
+// changes) and turn see-through as soon as the player or an enemy in sight comes under them.
+let topCv = null, topS = 0;
+const TOP_PAD = 48;                       // world px round the crane's tile rect (cantilevers, cab)
+function drawOverhead(g, c, acts, p) {
+  const x = c.x * T - TOP_PAD, y = c.y * T - TOP_PAD, w = c.w * T + 2 * TOP_PAD, h = c.h * T + 2 * TOP_PAD;
+  if (x > vx1 || x + w < vx0 || y > vy1 || y + h < vy0) return;
+  if (!topCv || topS !== S) {
+    if (!topCv) topCv = makeCanvas(1, 1);
+    topCv.width = Math.ceil(w * S); topCv.height = Math.ceil(h * S); topS = S;
+    const k = topCv.getContext('2d');
+    k.setTransform(S, 0, 0, S, -x * S, -y * S);
+    try { paintCraneTop(k, c); } catch (e) { /* visual only */ }
+  }
+  let near = craneClearance(c, p.x, p.y);
+  for (let k = 0; k < acts.length && near > 0; k++) {
+    const a = acts[k];
+    if (a && !a.dead && a !== p && a.seenByPlayer) near = Math.min(near, craneClearance(c, a.x, a.y));
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 0.22 + 0.78 * sstep((near - 20) / 60);   // 1 at 80 px from the steel, 0.22 within 20 px
+  g.drawImage(topCv, Math.round(ox + x * S), Math.round(oy + y * S));
+  g.globalAlpha = 1;
+  g.setTransform(S, 0, 0, S, ox, oy);
+}
+
 /* ============================================================================================ world */
 function drawWorld(raid, map, p, t, R) {
   const g = ctx;
@@ -877,8 +957,9 @@ function drawWorld(raid, map, p, t, R) {
 
   // water ripples (only around the player: elsewhere they would sit under the darkness anyway)
   if (typeof SP.drawWater === 'function') {
-    const x0 = Math.max(vx0, p.x - R), y0 = Math.max(vy0, p.y - R), x1 = Math.min(vx1, p.x + R), y1 = Math.min(vy1, p.y + R);
-    if (x1 > x0 && y1 > y0) { try { SP.drawWater(g, x0, y0, x1, y1, t, map); } catch (e) { /* visual only */ } }
+    const o = 5 * T;   // beyond the border the ripples stop where the fog bank thickens
+    const x0 = Math.max(vx0, p.x - R, -o), y0 = Math.max(vy0, p.y - R, -o), x1 = Math.min(vx1, p.x + R, map.w * T + o), y1 = Math.min(vy1, p.y + R, map.h * T + o);
+    if (x1 > x0 && y1 > y0) { try { SP.drawWater(g, x0, y0, x1, y1, t, seaMap || map); } catch (e) { /* visual only */ } }
   }
   const pf = debug.prof ? profT : null;
   if (pf) profMark(pf, 4);
@@ -959,6 +1040,7 @@ function drawWorld(raid, map, p, t, R) {
     g.beginPath(); g.arc(a.x, a.y, (a.r || 12) + 4 + a.hurtT * 60, 0, TAU); g.stroke();
   }
   g.globalAlpha = 1;
+  if (map.def?.crane) drawOverhead(g, map.def.crane, acts, p);
   if (pf) profMark(pf, 6);
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
 }
@@ -1349,6 +1431,8 @@ export const Render = {
   begin(raid) {
     curRaid = raid || null;
     curMap = (raid && raid.map) || null;
+    artMap = seaMap = null;
+    if (curMap) outskirts(curMap);
     camSnap = true;
     wispsReady = false;
     polyMap = null;
@@ -1375,7 +1459,7 @@ export const Render = {
     if (!curMap) { spritesDirty = true; return; }
     if (curMap.version !== paintedVer) syncVersion(curMap);
     else if (typeof tx === 'number' && typeof ty === 'number') dirtyAround(tx | 0, ty | 0);
-    else { markAllDirty(); spritesDirty = true; polyMap = null; }
+    else { markAllDirty(); spritesDirty = true; polyMap = null; topS = 0; }
   },
 
   /**
@@ -1414,8 +1498,9 @@ export const Render = {
   end() {
     freeChunks();
     cGrid.length = 0; cCols = 0; cRows = 0;
-    curRaid = null; curMap = null; polyMap = null; tilesCopy = null;
+    curRaid = null; curMap = null; artMap = null; seaMap = null; polyMap = null; tilesCopy = null;
     if (F) { F.width = 1; F.height = 1; }
+    if (topCv) { topCv.width = 1; topCv.height = 1; topCv = null; topS = 0; }
     fw = 0; fh = 0;
     wispsReady = false;
     stats.chunks = 0; stats.slots = 0; stats.poly = 0; stats.painted = 0;

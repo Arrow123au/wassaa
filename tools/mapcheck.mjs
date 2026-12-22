@@ -354,6 +354,8 @@ export function checkMap(map, opt = {}) {
   const blocks = (x, y) => { const c = at(x, y); return c === '' || SIGHT_BLOCK.includes(c); };
   let segs = 0;
   const mids = [];
+  // horizontal edges between rows y-1 and y (merged runs with the same facing). Lines 0 and h are included:
+  // outside the map blocks sight, so open border tiles (fence gate, sea) make edges there too (as GameMap.buildSegments).
   for (let y = 0; y <= h; y++) {
     let run = 0, x0 = 0;
     for (let x = 0; x <= w; x++) {
@@ -371,6 +373,7 @@ export function checkMap(map, opt = {}) {
     }
   }
   stats.sightSegments = segs;
+  // densest 36x36-tile window (≈ what a visibility query around the player touches)
   let dense = 0;
   for (let wy = 0; wy + 36 <= h + 6; wy += 6) for (let wx = 0; wx + 36 <= w + 6; wx += 6) {
     let n = 0;
@@ -389,6 +392,7 @@ export function checkMap(map, opt = {}) {
       if (n === 1) dead++;
     }
   }
+  // doorway groups (connected + runs)
   const dseen = new Uint8Array(w * h);
   let doorGroups = 0;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -397,6 +401,7 @@ export function checkMap(map, opt = {}) {
     const st = [[x, y]]; dseen[idx(x, y)] = 1;
     while (st.length) { const [cx, cy] = st.pop(); for (const [dx, dy] of DIRS) { const nx = cx + dx, ny = cy + dy; if (at(nx, ny) === '+' && !dseen[idx(nx, ny)]) { dseen[idx(nx, ny)] = 1; st.push([nx, ny]); } } }
   }
+  // doorways must join walkable tiles on opposite sides; windows must separate two non-wall tiles
   const WALL = '#%HD';
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const c = rows[y][x];
