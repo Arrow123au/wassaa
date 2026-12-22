@@ -106,6 +106,7 @@ const IC = {
   swap: '<path d="M4.8 8.4h13.4"/><path d="M15 5.2l3.2 3.2-3.2 3.2"/><path d="M19.2 15.6H5.8"/><path d="M9 12.4l-3.2 3.2L9 18.8"/>',
   kill: '<path d="M6 6l12 12M18 6 6 18"/><circle cx="12" cy="12" r="4.2"/>',
   dot: '<circle cx="12" cy="12" r="3.4"/>',
+  lamp: '<path d="M12 2.6a6.6 6.6 0 0 0-3.9 11.9c.8.6 1.2 1.3 1.2 2.2v.5h5.4v-.5c0-.9.4-1.6 1.2-2.2A6.6 6.6 0 0 0 12 2.6zM9.6 18.8h4.8v1.4H9.6zm1 2.4h2.8l-.6 1h-1.6z"/>',
   me: '<path d="M21 12 5 4.5l3.6 7.5L5 19.5z"/>',
 };
 /** A span of time on a chip: seconds of the last minute, else minutes. */
@@ -2386,15 +2387,15 @@ export const HUD = {
   /**
    * In-raid toast line under the timer (max 3 visible, fades).
    * @param {string} msg
-   * @param {'info'|'good'|'warn'|'bad'|'rare'} [kind]  rare: a 幻 item, with its picture
+   * @param {'info'|'good'|'warn'|'bad'|'rare'|'tip'} [kind]  rare: a 幻 item, with its picture; tip: a hint of the coach, with a lamp
    */
   toast(msg, kind) {
     if (!E.toasts || !msg) return;
     const k = kind || 'info';
     const t = String(msg);
     // long lines (first-raid coaching) stay up long enough to read
-    const life = k === 'rare' ? 6.5 : clamp(1.2 + t.length * 0.085, TOAST_LIFE, 6) + (k === 'bad' ? 1 : 0);
-    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, null);
+    const life = k === 'rare' ? 6.5 : clamp(1.2 + t.length * (k === 'tip' ? 0.11 : 0.085), TOAST_LIFE, k === 'tip' ? 7 : 6) + (k === 'bad' ? 1 : 0);
+    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, k === 'tip' ? IC.lamp : null);
   },
 
   /** Open / close the full-screen map. */
@@ -2402,6 +2403,9 @@ export const HUD = {
     if (mapOn) closeMap();
     else openMap(raid || cur);
   },
+
+  /** @returns {boolean} whether the tip card of the first raid is up or still has something to say */
+  tipsOpen() { return !!tips; },
 
   /** @returns {boolean} whether the map overlay is open */
   mapOpen() { return mapOn; },

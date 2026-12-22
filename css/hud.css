@@ -273,6 +273,9 @@
 }
 .ln.good { border-left-color: var(--good); }
 .ln.warn { border-left-color: var(--warn); }
+.ln.tip { border-left-color: #8fbf9f; background: rgba(16, 30, 25, .86); }
+.hud-col .ln.tip { background: rgba(14, 27, 22, .8); }
+.ln.tip .hi { width: 15px; height: 15px; align-self: flex-start; margin-top: 2px; color: #a9d6b6; }
 .ln.bad { border-left-color: var(--red); }
 .ln.out { opacity: 0; }
 /* a 幻 find */

@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { G } from '../js/core/state.js';
+import { emit } from '../js/core/events.js';
 import { Coach } from '../js/ui/coach.js';
 import { HUD } from '../js/ui/hud.js';
 import { InvUI } from '../js/ui/invui.js';
@@ -63,4 +64,59 @@ test("coach: the 'inv' hint appears in the overlay's message line, never as a HU
   run(raid, 30);
   assert.ok(!ui.toasts.includes(Coach.TIPS.inv));
   Coach.end();
+});
+
+/** A player with a body, bags and a gun, as the hints read them. */
+const whole = (raid) => Object.assign(raid.player, { x: 0, y: 0, weight: 5, throwId: null, body: { hp: { head: 40, chest: 90 }, max: { head: 40, chest: 90 }, light: {}, heavy: {}, frac: {}, water: 90, energy: 90 } });
+
+test('coach: a veteran gets the hints about what is new to him, not the basics', () => {
+  const { raid, ui, tips } = setup();
+  G.profile.stats.raids = 60;
+  Coach.begin(raid);
+  const p = whole(raid);
+  run(raid, 60);
+  assert.deepEqual(ui.toasts, [], 'neither the tap nor the sound ring');
+  emit('jam', { a: p }); emit('bleed', { a: p, heavy: true }); p.body.heavy.legL = 1;
+  run(raid, 0.3);
+  assert.deepEqual(ui.toasts, [Coach.TIPS.heavy], 'one at a time, the most urgent first');
+  run(raid, 5);
+  assert.equal(ui.toasts.length, 1);
+  run(raid, 1);
+  assert.deepEqual(ui.toasts, [Coach.TIPS.heavy, Coach.TIPS.jam]);
+  p.weight = 50; p.body.water = 20; raid.view = { zoom: 2 }; p.body.frac.armL = 1;
+  run(raid, 30);
+  assert.deepEqual(ui.toasts.slice(2).sort(), [Coach.TIPS.frac, Coach.TIPS.load, Coach.TIPS.scope, Coach.TIPS.water].sort());
+  Coach.begin(raid); run(raid, 60);
+  assert.equal(ui.toasts.length, 6, 'none of them a second time');
+  assert.equal(tips().load, 1);
+  Coach.end();
+});
+
+test('coach: nothing in the middle of a fight, and what is over by then waits for the next time', () => {
+  const { raid, ui, tips } = setup();
+  const p = whole(raid), foe = {};
+  run(raid, 7);
+  emit('bleed', { a: p, heavy: false }); p.body.light.chest = 60;
+  for (let i = 0; i < 12; i++) { emit('shot', { a: foe, x: 300, y: 0 }); run(raid, 1); }
+  assert.deepEqual(ui.toasts, []);
+  p.body.light.chest = 0;
+  run(raid, 5);
+  assert.deepEqual(ui.toasts, [], 'the bleeding has stopped');
+  assert.equal(tips().bleed, undefined);
+  emit('shot', { a: foe, x: 3000, y: 0 }); emit('bleed', { a: p, heavy: false }); p.body.light.chest = 60;
+  run(raid, 0.3);
+  assert.deepEqual(ui.toasts, [Coach.TIPS.bleed], 'a shot far off is no fight');
+  Coach.end();
+});
+
+test('coach: waits for the tip card of the first raid', () => {
+  const { raid, ui } = setup();
+  const was = HUD.tipsOpen; let card = true; HUD.tipsOpen = () => card;
+  try {
+    raid.player.hp = 30;
+    run(raid, 30);
+    assert.deepEqual(ui.toasts, []);
+    card = false; run(raid, 3);
+    assert.deepEqual(ui.toasts, [Coach.TIPS.lowhp]);
+  } finally { HUD.tipsOpen = was; Coach.end(); }
 });
