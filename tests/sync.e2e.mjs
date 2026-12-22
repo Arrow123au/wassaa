@@ -179,6 +179,14 @@ await closeAll();
   await t2.waitForTimeout(300);
   const t3 = await open();
   check((await t3.evaluate(() => window.__fog.G.profile.stats.raids)) === 9, 'a hidden stale tab does not overwrite the newer save');
+  // a dialog left open in one tab while the other goes on: the next thing done there must not write the old state back
+  await t2.evaluate(() => { window.__fog.App.openSettings(); });
+  await t2.waitForTimeout(200);
+  const rich = await t3.evaluate(() => { const f = window.__fog; f.G.profile.credits += 5000; f.App.save(); return f.G.profile.credits; });
+  await t2.waitForTimeout(400);
+  await t2.evaluate(() => window.__fog.App.save());
+  const both = [await t2.evaluate(() => window.__fog.G.profile.credits), await t3.evaluate(() => JSON.parse(localStorage.getItem('fogline.profile.v1')).credits)];
+  check(both.every((c) => c === rich), 'a tab with an open dialog takes the newer save as well', JSON.stringify([rich, ...both]));
   await ctx.close();
 }
 

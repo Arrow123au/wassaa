@@ -652,6 +652,8 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync.
   Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. `tests/sync.e2e.mjs` covers this.
+  `G.kept` is false while this device stores nothing (blocked or full); without a cloud `saveState()` is then 'none': the
+  status says 「保存できない」 and a toast warns once after the start.
 - `window.__fog` only with `?dev`. Inventory and full map are mutually exclusive. The pause menu closes at raid end.
   Ambient audio starts once the AudioContext runs (no autoplay warnings).
 - Economy: the free kit's pistol is `issued` (sells for 0), one claim per completed raid, only when no weapon is

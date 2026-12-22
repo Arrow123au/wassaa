@@ -388,6 +388,12 @@ function hasProgress(p) {
 /** The profile may be swapped only in the hub/title with no dialog open (never under a running raid). */
 const canAdopt = () => !G.raid && !ending && G.screen !== 'raid' && !modalOpen();
 
+/** Another tab went on with this save while a dialog is open here. Answering it later would write the old state back: cancel it. */
+function makeWay() {
+  if (!G.raid && !ending && G.screen !== 'raid') dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  return canAdopt();
+}
+
 /** Install a save from the cloud or another tab. Returns true when it changed (and must be saved again). */
 function adoptProfile(prof, from) {
   const p = migrate(prof);
@@ -570,7 +576,7 @@ function boot(hotData) {
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
   if (RECOVER_MSG[recovered]) setTimeout(() => toast(...RECOVER_MSG[recovered]), 600);
-  initCloud({ hasProgress, canAdopt, adopt: adoptProfile, conflict: askConflict }).then(() => {
+  initCloud({ hasProgress, canAdopt, makeWay, adopt: adoptProfile, conflict: askConflict }).then(() => {
     flush();   // tells whether anything is kept here at all
     if (saveState() === 'none') toast('このブラウザには保存できない。ページを閉じると進行は消える', 'bad', 9000);
     safe(() => Screens.refresh(), 'screens.refresh');

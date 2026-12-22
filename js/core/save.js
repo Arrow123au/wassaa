@@ -15,6 +15,7 @@ const SID = 'w' + Math.random().toString(36).slice(2, 8) + (Date.now() % 1679616
 const hooks = {
   hasProgress: () => true,  // (profile) => boolean: worth keeping (raids, xp, credits changed, deliberate reset)
   canAdopt: () => true,     // () => boolean: the profile may be swapped right now (no raid running)
+  makeWay: null,            // () => boolean: another tab went on: close a dialog that can be cancelled; may the profile be swapped now?
   adopt: null,              // (profile, from: 'cloud' | 'tab') => boolean: install it; true when it changed and must be saved
   conflict: null,           // async (local, remote) => 'local' | 'remote' | null (null: ask again later)
 };
@@ -203,7 +204,7 @@ function adoptLocal(other, raw, onShow) {
   if (onShow && ov.rev <= V.rev) return;                 // only a newer copy when we merely became visible
   if (readRaw() !== raw) return;                         // already replaced by a newer write
   if (other.inRaid) return;                              // that tab is in a raid: wait for its result
-  if (!hooks.adopt || !hooks.canAdopt()) return;         // our own raid's result will be written later
+  if (!hooks.adopt || !(hooks.canAdopt() || (hooks.makeWay && hooks.makeWay()))) return;   // our own raid's result will be written later
   cloudBase = baseOf(other);
   const changed = hooks.adopt(other, 'tab');
   const np = G.profile;
