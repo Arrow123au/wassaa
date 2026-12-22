@@ -134,12 +134,12 @@ function tipsHTML(open) {
     tips.map(([a, b]) => '<li><span><b>' + esc(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
 }
 
-// What sets the areas apart. danger: how hard it is to get in and out alive (exits that are always open, light, crossfire);
-// loot: the kinds of goods that lie there clearly more often than elsewhere (counted over the containers of a dozen raids each).
-const AREA = {
-  port: { danger: 1, word: '低め', loot: '日用品・事務用品・鍵' },
-  refinery: { danger: 2, word: '高い', loot: '産業部品・電子部品・工具' },
-  shipyard: { danger: 3, word: 'とても高い', loot: '船具・書類・整備用品' },
+// What sets the areas apart. danger: how hard it is to get in and out alive (docs/SYSTEMS.md §14: about 44, 30 and 24 of 100 raids);
+// loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
+export const AREA = {
+  port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
+  refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療用品' },
+  shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
 };
 const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b></i>'; };
 
