@@ -1276,5 +1276,9 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-hub.port.short .ist-head { margin-bottom: 2px; }
 .inv-hub.port.short .ist-stow { margin-bottom: 4px; }
 .inv-hub.port.short .is-load .ld-n { top: auto; bottom: 5px; }
+@media (max-width: 339px) and (max-height: 600px) {   /* five rows of the stash in sight: every pixel between the header and the tabs */
+  .inv-hub.port.short .inv-body { padding-top: 0; padding-bottom: 0; }
+  .inv-hub.port.short .inv-self { max-height: 49.5%; }
+}
 .inv-root:not(.port) .bd.lh { grid-template-columns: 6.4fr minmax(222px, 5fr); }
 .inv-root:not(.port) .bd.lh .bd-l { order: 2; }

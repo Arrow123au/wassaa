@@ -16,8 +16,9 @@ const port = Number(opt('port') || 8998);
 const shots = process.argv.includes('--shots');
 const dir = path.join(root, '.shots', 'hub');
 if (shots) mkdirSync(dir, { recursive: true });
-const SIZES = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [1280, 800]]
-  .filter(([w, h]) => !opt('size') || opt('size') === w + 'x' + h);
+const ALL = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [1280, 800]];
+const only = opt('size') && ALL.filter(([w, h]) => opt('size') === w + 'x' + h);
+const SIZES = !only ? ALL : only.length ? only : [opt('size').split('x').map(Number)];   // a size that is not in the list runs all the same
 
 let passes = 0, fails = 0;
 function check(name, ok, detail) {
@@ -65,11 +66,14 @@ async function inPage() {
         let block = n.parentElement;   // a badge or an arrow is a block of its own
         while (block !== box && getComputedStyle(block).display === 'inline') block = block.parentElement;
         if (!blocks.has(block)) blocks.set(block, []);
-        for (let i = 0, rows = blocks.get(block); i < n.length; i++) {
+        const whole = getComputedStyle(n.parentElement).wordBreak === 'keep-all';   // ph() and tx(): a line ends only where dialog.js allows it
+        for (let i = 0, was = null, rows = blocks.get(block); i < n.length; i++) {
           range.setStart(n, i); range.setEnd(n, i + 1);
           const q = range.getClientRects()[0];
           if (!q || q.width < 0.5) continue;
           const y = (q.top + q.bottom) / 2, row = rows.at(-1);
+          if (whole && was !== null && y - was > q.height * 0.6 && !/[\s、。・：！？」）…\-/]/.test(n.data[i - 1]) && !/[（「]/.test(n.data[i])) out.push('a phrase in two: "' + n.data.slice(0, i).trim() + '/' + n.data.slice(i).trim() + '"');
+          was = y;
           if (row && Math.abs(row.y - y) < q.height * 0.6 && q.left >= row.x - 1) { row.t += n.data[i]; row.x = q.left; } else rows.push({ y, x: q.left, t: n.data[i] });
         }
       }
@@ -710,7 +714,7 @@ async function run(width, height, notch) {
   await press('.dx-c.dark >> nth=0');
   await page.waitForTimeout(320);
   await rules('図鑑 未入手の品', '#modal');
-  check(D + '図鑑: an unknown thing gives a clue, not its name', await look(() => /まだ見ていない品/.test(document.querySelector('.dlg.card').textContent) && document.querySelectorAll('.card-l').length > 0));
+  check(D + '図鑑: an unknown thing gives a clue, not its name', await look(() => /未入手の品/.test(document.querySelector('.dlg.card').textContent) && document.querySelectorAll('.card-l').length > 0));
   await press('#modal [data-close] >> nth=0');
   await press('.dx-r.r6');
   await page.fill('.dx-q input', 'てがみ');

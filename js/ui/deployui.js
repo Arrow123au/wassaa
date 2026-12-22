@@ -204,7 +204,7 @@ function fixOf(p, note, kitSt, res) {
   return null;
 }
 /** A note may break before what is missing. */
-const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める)|と(?=バックパック)|が(?=倉庫)/g, '$&|'));
+const noteLine = (n) => ph(n.replace(/の(?=(?:予備)?弾が)|を(?=止める|持|かけ)|と(?=バックパック)|が(?=倉庫)/g, '$&|'));
 /** From the second raid on, until he has used the switch or closed the sheet that says it: the insurance stands with what is not in order. */
 const NO_INS = '保険をかけていない';
 const insNew = (p) => !!p.stats.raids && !p.flags.tutorial && !p.flags.ins && !p.flags.insTold && !!(p.loadout.primary || p.loadout.secondary) &&

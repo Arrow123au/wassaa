@@ -44,7 +44,7 @@ function stationLog(p, map, all) {
     '<header><div><span class="num">' + st.frequency + ' MHz</span><h4>' + esc(st.name) + '</h4></div>' +
     '<b class="num">' + collected.length + ' / ' + entries.length + '</b></header>' +
     '<ol>' + cards + '</ol>' +
-    '<footer>' + ph(missing ? 'Lv ' + MAPS[map].minLevel + ' で出撃先を解放' : '通信箱に' + ITEMS[st.cargo].name + 'あり') +
+    '<footer>' + ph(missing ? 'Lv ' + MAPS[map].minLevel + ' で出撃先を解放' : '通信箱に|' + ITEMS[st.cargo].name + '|あり') +
       ph('連続依頼の報酬　|' + ITEMS[st.weapon].name) + '</footer>' +
   '</section>';
 }
@@ -56,9 +56,9 @@ function stationLog(p, map, all) {
 function finale(all, full, portrait) {
   if (!RECORDINGS.every((r) => r.map === 'shipyard' || all.includes(r))) return '';
   return '<section class="sg-finale" aria-label="ミナトの話"><div class="tr-emb">' + portrait + '</div><div><b>ミナト</b>' +
-    '<p>' + ph('「あの船が戻った朝、俺は名簿を受け取った。最後の一行は、まだ名前の欄が空白だったよ。」') + '</p>' +
+    '<p>' + tx('「あの船が戻った朝、俺は名簿を受け取った。最後の一行は、まだ名前の欄が空白だったよ。」') + '</p>' +
     (full ? '<div class="sg-knock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
-      '<p>' + ph('「名簿に載らなかった男が、もう一人いる。水門を押さえて残った棟梁だ。……今は真鍮の面をかぶって、誰も通さない。」') + '</p>' : '') +
+      '<p>' + tx('「名簿に載らなかった男が、もう一人いる。水門を押さえて残った棟梁だ。……今は真鍮の面をかぶって、誰も通さない。」') + '</p>' : '') +
   '</div></section>';
 }
 

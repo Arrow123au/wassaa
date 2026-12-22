@@ -270,6 +270,13 @@ p.tr-next { display: block; }
     #scr-hub .cl-go b { font-size: 17px; }
   }
   @container (min-width: 320px) and (max-width: 345px) { .clinic:not(.ok) .cl-body { gap: 7px; } .clinic:not(.ok) .cl-fig { width: 42px; height: 84px; } }
+  @container (max-width: 319px) {
+    .clinic:not(.ok) { gap: 3px; padding: 8px 10px; }
+    .clinic:not(.ok) .cl-fig { width: 50px; height: 100px; }
+    .cl-rows { margin-bottom: 4px; }
+    .cl-rows > div { padding: 1px 2px; }
+    #scr-hub .cl-go { margin-top: 4px; }
+  }
 }
 @container (min-width: 660px) {
   .ins, .keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -302,8 +309,20 @@ p.tr-next { display: block; }
   .of-ic { width: 52px; }
 }
 @media (orientation: portrait) and (max-width: 345px) {
+  .tr { gap: 6px; }
+  #scr-hub .tr-broker { gap: 5px; padding: 6px; }
+  .tr-fp { width: 36px; height: 36px; }
+  .tr-f { min-height: 56px; gap: 3px; padding: 4px 1px; }
   .tr-hot-p .opt { display: none; }
   .tr-hot-it { padding: 4px 3px; font-size: 11.5px; }
+}
+@media (orientation: portrait) and (max-width: 345px) and (max-height: 600px) {
+  /* the price of a treatment and the first good stay in sight: his card gives way, unless he has something to object */
+  .tr-main { gap: 5px; }
+  .tr-sec { margin-top: 2px; }
+  .tr-who[data-v="service"]:not(.sour), .tr-who.told:not(.sour) .tr-line { display: none; }
+  .tr-who.told .tr-id { flex-flow: row wrap; align-items: baseline; gap: 0 8px; }
+  .tr-who.told .tr-trust { flex-basis: 100%; }
 }
 @media (orientation: landscape) and (max-height: 440px) {
   .tr { grid-template-columns: 166px minmax(0, 1fr); gap: 10px; }

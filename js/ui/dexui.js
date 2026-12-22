@@ -117,10 +117,10 @@ export function dexMount(pane) {
 async function darkCard(id, ctx, named) {
   const d = def(id), from = (safe(() => sourcesOf(id), []) || []).slice(0, 5);
   const ICON = { find: 'box', map: 'pin', shop: 'trade', barter: 'swap', craft: 'bench', net: 'net', task: 'tasks', set: 'shelf' };
-  const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96, true) + '</span><div class="card-id"><h3>' + (named ? nm(d.name) : 'まだ見ていない品') + '</h3><p>' + rarityTag(d) + '<span>' + esc(kindName(d)) + '</span></p></div>' +
+  const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96, true) + '</span><div class="card-id"><h3>' + (named ? nm(d.name) : '未入手の品') + '</h3><p>' + rarityTag(d) + '<span>' + esc(kindName(d)) + '</span></p></div>' +
     '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header><div class="card-body one scroll"><section class="card-s"><h4>手がかり</h4>' +
     (from.map((u) => (u.kind === 'find' || u.kind === 'map' ? '<p class="card-l">' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span></p>' : '<button type="button" class="card-l" data-act="to" data-k="' + u.kind + '" data-id="' + esc(u.id || '') + '"' + (u.view ? ' data-v="' + u.view + '"' : '') + '>' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span>' + svg('chevron', 'go') + '</button>')).join('') || '<p class="card-none">だれも行方を知らない</p>') +
-    '</section><p class="card-none">' + ph('一度でも手にすると、|名前と説明が図鑑に載る') + '</p></div>', { cls: 'card dim', label: named ? d.name : 'まだ見ていない品', click(b, sh) { sh.close({ k: b.dataset.k, id: b.dataset.id, v: b.dataset.v }); } });
+    '</section><p class="card-none">' + ph('一度でも手にすると、|名前と説明が図鑑に載る') + '</p></div>', { cls: 'card dim', label: named ? d.name : '未入手の品', click(b, sh) { sh.close({ k: b.dataset.k, id: b.dataset.id, v: b.dataset.v }); } });
   const r = await s.done;
   if (r) follow(ctx, r.k, r.id, { view: r.v });
 }
@@ -170,7 +170,7 @@ function setCard(p, st) {
   };
   return '<article class="panel cs' + (st.done ? ' done' : now ? ' give' : '') + (s.id === set ? ' found' : '') + '" data-set="' + s.id + '"><header class="tk-h"><span class="tk-face">' + face(s.by) + '</span><div class="tk-id"><h4 class="tk-name">' + ph(s.name) + '</h4><span class="tk-by">' + esc(T.name) + 'の頼み</span></div><b class="cs-n num">' + st.given + '/' + st.items.length + '</b></header>' +
     '<p class="tk-desc">' + tx(s.desc) + '</p><div class="cs-ps">' + st.items.map(piece).join('') + '</div>' +
-    (perk ? '<p class="cs-perk">' + svg('star') + '<span>' + (st.done ? '' : '<small>そろうと、ずっと</small>') + ph(perk.replace(/・/g, '|・')) + '</span></p>' : '') +
+    (perk ? '<p class="cs-perk">' + svg('star') + '<span>' + (st.done ? '' : '<small>そろうと、ずっと</small>') + ph(perk) + '</span></p>' : '') +
     (st.done ? '' : '<div class="tk-rw"><span class="tk-rw-l">報酬</span><b class="num">' + fmt(r.cr) + ' CR</b><span class="tk-tr">' + esc(T.name) + 'の信頼 <b class="num">+' + fmt(r.trust) + '</b></span>' +
       (r.items || []).map(([id, k]) => { const d = def(id); return '<button type="button" class="tk-ri r' + d.rarity + '" data-act="gift" data-id="' + esc(id) + '" aria-label="' + esc(d.name) + ' ' + k + '点">' + itemImg(d) + '<b class="num">×' + k + '</b></button>'; }).join('') + '</div>') +
     (now ? '<div class="tk-foot"><button type="button" class="btn primary" data-act="give" data-id="' + s.id + '">倉庫から' + now + '点納める</button></div>' : '') + '</article>';
@@ -212,7 +212,7 @@ async function give(p, id, ctx) {
 async function complete(s) {
   const perk = perkText(s.reward.perk);
   await sheet('<div class="cs-done"><span class="cs-ring">' + face(s.by) + '</span><p class="cs-k">収集がそろった</p><h3>' + ph(s.name) + '</h3><div class="cs-ps">' + s.items.map((i) => '<span class="cs-p given r' + def(i).rarity + '">' + itemImg(def(i), false, '', 44) + '</span>').join('') + '</div>' +
-    (perk ? '<p class="cs-perk">' + svg('star') + '<span><small>これからずっと</small>' + ph(perk.replace(/・/g, '|・')) + '</span></p>' : '') +
+    (perk ? '<p class="cs-perk">' + svg('star') + '<span><small>これからずっと</small>' + ph(perk) + '</span></p>' : '') +
     '<p class="cs-got"><b class="num">+' + fmt(s.reward.cr) + ' CR</b>' + (s.reward.items || []).map(([id, n]) => '<span>' + nm(def(id).name) + (n > 1 ? ' ×' + n : '') + '</span>').join('') + '</p><button type="button" class="btn primary" data-close>閉じる</button></div>', { cls: 'card cs-dlg', label: s.name + 'がそろった' }).done;
 }
 

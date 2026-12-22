@@ -286,6 +286,7 @@
   .hub-badge { top: 5px; }
   .hub-pane { padding: 12px calc(var(--safe-r) + 12px) 12px calc(var(--safe-l) + 12px); }
 }
+@media (orientation: portrait) and (max-width: 345px) and (max-height: 600px) { .hub-pane { padding-top: 7px; padding-bottom: 5px; } }   /* the smallest phones */
 
 #scr-hub .panel { padding: 12px 14px; background: rgba(18, 27, 25, 0.88); border-radius: 10px; }
 

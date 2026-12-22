@@ -59,7 +59,7 @@ function repairHTML(p, id) {
   const list = worn(p, id), on = list.filter((r) => r.on), all = on.reduce((s, r) => s + r.o.cr, 0), gun = id === 'yoichi';
   if (!list.length) return none(gun ? '傷んだ銃はない。|撃つほど汚れ、汚れた銃は弾が詰まる' : '傷んだ防具はない。|弾を受けるほど薄くなり、止められなくなる');
   const rows = list.map(({ it, o }) => row(it, 'mendsee', '<span class="of-meta">' + placeTag(p, it) + wearText(it, o.d, o.loss) + '</span>' + wearBar(it, [o.d, o.m]), price(o.cr, p, 'mend', '直す', it.u, def(it).name)));
-  return hintHTML('repair', ph('直すたびに耐久の上限が少し下がる。|' + (gun ? '傷んだ銃ほど弾が詰まりやすい' : 'セラミックは下がりやすく、鋼は下がりにくい'))) +
+  return hintHTML('repair', ph('直すたびに|耐久の上限が|少し下がる。|' + (gun ? '傷んだ銃ほど弾が詰まりやすい' : 'セラミックは下がりやすく、鋼は下がりにくい'))) +
     (on.length > 1 ? '<div class="sv-bar"><span>装備中の' + on.length + '点</span><button class="btn primary" type="button" data-act="mendall"' + (all > p.credits ? ' aria-disabled="true"' : '') + '>すべて直す <b class="num">' + fmt(all) + '</b></button></div>' : '') +
     folded(rows, 'worn', 'ほかの傷んだ品');
 }
