@@ -108,7 +108,7 @@ test('without Web Audio nothing throws', async () => {
 });
 
 test('every sound the code asks for by name exists', () => {
-  const files = ['js/main.js', 'js/raid/present.js', 'js/raid/soundscape.js', ...['invui', 'screens', 'hubparts', 'hideoutui', 'signals', 'hud', 'coach'].map((f) => 'js/ui/' + f + '.js')];
+  const files = ['js/main.js', 'js/raid/present.js', 'js/raid/soundscape.js', ...readdirSync(new URL('js/ui/', root)).filter((f) => f.endsWith('.js')).map((f) => 'js/ui/' + f)];
   const seen = new Set();
   for (const f of files) {
     const s = readFileSync(new URL(f, root), 'utf8');
