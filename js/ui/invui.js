@@ -1192,16 +1192,17 @@ class Session {
     }
     const low = H <= LOW && layout !== 'port';
     if (low !== this.low) { this.low = low; root.classList.toggle('low', low); }
-    const changed = layout !== this.layout || cell !== this.cell;
+    let tile = Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
+    if (this.mode === 'raid' && layout === 'land') tile = Math.max(48, Math.min(tile, Math.floor((H - 96) / 4.6)));   // two guns and three rows are in sight at once
+    const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
     if (layout !== this.layout) {
       root.classList.remove('land', 'port', 'wide');
       root.classList.add(layout);
       this.layout = layout;
     }
-    if (cell !== this.cell || changed) {
-      this.cell = cell;
+    if (changed) {
+      this.cell = cell; this.tile = tile;
       this.iconCell = iconCellFor(cell);
-      const tile = Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
       root.style.setProperty('--cell', cell + 'px');
       root.style.setProperty('--tile', tile + 'px');
       root.style.setProperty('--ccols', String(carriedCols));
@@ -1509,7 +1510,7 @@ class Session {
 
   // ---------------------------------------------------------- panes over the inventory
   showPane(p) {
-    this.closePane();
+    this.closePane(); this.hush();
     this.pane = p;
     const back = h('div', 'iback ib-' + p.kind), box = h('section', 'ipane ip-' + p.kind);
     box.setAttribute('role', 'dialog');
@@ -1641,6 +1642,8 @@ class Session {
     this.msgEl.className = 'inv-msg on ' + kind;
     this.msgT = secs;
   }
+  /** The message line gives way to a card or a pane: it would lie on their buttons. */
+  hush() { this.msgT = 0; if (this.msgEl) this.msgEl.classList.remove('on'); }
 
   // ---------------------------------------------------------- clicks (buttons)
   onClick(e) {
@@ -1711,6 +1714,7 @@ class Session {
     if (!this.root) return;
     const loc = this.locate(it);
     if (!loc) { this.closeCard(); return; }
+    if (!keep) this.hush();
     const prev = this.cardEl;
     const prevPos = keep && prev ? { l: prev.style.left, t: prev.style.top, sheet: prev.classList.contains('sheet') } : null;
     // a refresh in place keeps the split row (and its value) and the card's scroll position
@@ -2426,7 +2430,7 @@ export const InvUI = {
    */
   hint(text) {
     const s = raidS;
-    if (!s || !s.open || !s.msgEl || !text) return false;
+    if (!s || !s.open || !s.msgEl || !text || s.cardEl || s.pane) return false;   // the coach asks again
     s.msg(String(text), 'info', Math.min(7, 2.5 + String(text).length * 0.09));
     return true;
   },
