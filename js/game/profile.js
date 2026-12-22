@@ -99,6 +99,7 @@ function mendItem(it) {
 function mendGrid(g, base) {
   if (!isObj(g)) return base;
   fill(g, base);
+  for (const k of ['w', 'h']) if (!Number.isInteger(g[k]) || g[k] < 1 || g[k] > 999) g[k] = base[k];
   const astray = [], taken = new Set();
   g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && (claimCells(g, e, taken) || !astray.push(e)));
   for (const e of astray) if (!autoPlace(g, e.it)) g.items.push({ it: e.it, x: Number.isInteger(e.x) ? e.x : 0, y: Number.isInteger(e.y) ? e.y : 0 });
