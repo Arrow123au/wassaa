@@ -166,6 +166,7 @@ async function startRaid(opts = {}) {
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
   beginRaid(prof);
   save(prof);
+  const nth = (prof.stats && prof.stats.raids) | 0;
   let raid;
   try {
     raid = new Raid({
@@ -175,6 +176,7 @@ async function startRaid(opts = {}) {
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
+      near: nth <= 2,
     });
   } catch (e) {
     reportError(e, 'raid');
@@ -183,8 +185,7 @@ async function startRaid(opts = {}) {
     toast('レイドの準備に失敗した', 'bad', 5000);
     return false;
   }
-  // a player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it)
-  const nth = (prof.stats && prof.stats.raids) | 0;
+  // a player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit
   raid.aiSkill = nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1;
   G.raid = raid;
   paused = false;
