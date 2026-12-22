@@ -218,7 +218,7 @@ export class Raid {
   carriedValue(o = {}) {
     const pouch = this.player && this.player.inv ? this.player.inv.pouch : null;
     let v = 0;
-    for (const g of this.playerGrids(true)) if (o.pouch !== false || g !== pouch) for (const e of g.items) v += itemValue(e.it);
+    for (const g of this.playerGrids(true)) if (o.pouch !== false || g !== pouch) for (const e of g.items) if (!(o.own && e.it.issued)) v += itemValue(e.it);
     return v;
   }
 
@@ -761,7 +761,7 @@ export class Raid {
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
       time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0,
-      lostValue: state === 'extracted' ? 0 : this.carriedValue({ pouch: false }), // the safe pouch is kept
+      lostValue: state === 'extracted' ? 0 : this.carriedValue({ pouch: false, own: true }), // the safe pouch is kept, the issued kit cost nothing
       foundLost: state === 'extracted' ? 0 : found.lostValue,                      // picked-up loot that was lost
       found: state === 'extracted' ? found.list : [],
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
