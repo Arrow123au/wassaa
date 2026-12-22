@@ -131,6 +131,8 @@ async function upgradeFlow(p, id, ctx) {
 }
 
 export const HideoutPane = {
+  /** The hub was entered: what came in or can be built stands first again. */
+  visit() { view.mod = view.found = null; },
   /** A link from the card of an item: { id } of a module, a recipe, or the net. */
   open(o) {
     const r = RECIPES.find((x) => x.id === o.id);

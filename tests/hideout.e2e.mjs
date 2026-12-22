@@ -56,8 +56,12 @@ const stashCount = (page, id) => page.evaluate((i) => {
   return c;
 }, id);
 
+/** The pane shows one module at a time: choose it in the list beside it. */
+const showModule = (page, mod) => page.evaluate((m) => { const b = document.querySelector('.ho-mod[data-id="' + m + '"]'); if (b.getAttribute('aria-selected') !== 'true') b.click(); }, mod);
+
 /** Tap a module's build/upgrade button and accept the confirm dialog. Returns the module level afterwards. */
 async function build(page, mod) {
+  await showModule(page, mod);
   const before = await prof(page, `(p) => p.hideout.${mod}`);
   await page.tap(`.ho-card[data-mod="${mod}"] [data-act="up"]`);
   if (!(await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000))) return -1;
@@ -119,11 +123,11 @@ try {
     check(D + ' tab bar: no overflow, every tab inside the bar', !tb.over && tb.inside, JSON.stringify({ over: tb.over, inside: tb.inside }));
     check(D + ' tab bar: tap targets >= 44 px, labels not clipped', tb.minH >= 44 && tb.minW >= 44 && !tb.clipped, `min ${tb.minW}x${tb.minH}` + (tb.clipped ? ' clipped ' + tb.clipped : ''));
     const badge = await page.evaluate(() => { const b = document.querySelector('.hub-tab[data-tab="hideout"] .hub-badge'); return b && !b.hidden ? b.textContent : ''; });
-    check(D + ' 隠れ家 badge counts modules ready to build', Number(badge) === 4, badge);
+    check(D + ' 隠れ家 badge counts modules ready to build', Number(badge) === 5, badge);
 
     // ---- open the tab
     await page.tap('.hub-tab[data-tab="hideout"]');
-    check(D + ' 隠れ家 tab opens with four module cards', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-card').length === 4, null, 3000));
+    check(D + ' 隠れ家 tab opens with the five modules and the card of one', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 5 && document.querySelectorAll('.ho-card').length === 1, null, 3000));
     const title = await page.evaluate(() => document.querySelector('.hub-title').textContent);
     check(D + ' header title', title === '隠れ家', title);
     const ov = await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="hideout"]'); return { sw: el.scrollWidth, cw: el.clientWidth }; });
@@ -137,6 +141,7 @@ try {
     check(D + ' 作業台 cost 15,000 CR + ボルト×2', cr0 - (await prof(page, '(p) => p.credits')) === 15000 && bolts0 - (await stashCount(page, 'j_bolts')) === 2);
     const a9 = await stashCount(page, 'a9_fmj');
     const cr1 = await prof(page, '(p) => p.credits');
+    await showModule(page, 'bench');
     await page.tap('[data-act="craft"][data-id="r_a9"]');
     await frames(page, 2);
     check(D + ' craft: 9mm FMJ ×30 into the stash for ボルト + 銅線 + 200 CR',
@@ -147,7 +152,7 @@ try {
     // 漂着網 Lv 2 → 3 asks for the tallest goods (大容量バッテリー, 携帯無線機)
     const tall = await page.evaluate(async () => {
       const { G, App } = window.__fog, lv = G.profile.hideout.net;
-      G.profile.hideout.net = 2; App.show('hub', 'hideout');
+      G.profile.hideout.net = 2; App.show('hub', { tab: 'hideout', id: 'net' });
       const imgs = [...document.querySelectorAll('.ho-card[data-mod="net"] .ho-ci-ic > *')];
       await Promise.all(imgs.map((e) => e.decode?.().catch(() => {})));
       const out = imgs.filter((e) => { const r = e.getBoundingClientRect(), q = e.closest('.ho-ci').getBoundingClientRect(); return r.top < q.top - 1 || r.bottom > q.bottom + 1; }).length;
@@ -163,6 +168,7 @@ try {
     await frames(page, 2);
     await shot('2-built');
     // a refused upgrade explains itself (no materials for 作業台 Lv2)
+    await showModule(page, 'bench');
     await page.tap('.ho-card[data-mod="bench"] [data-act="up"]', { force: true }); // aria-disabled: still tappable, explains why
     const toast = await waitFor(page, () => [...document.querySelectorAll('#toasts *')].some((t) => /足りない物/.test(t.textContent)), null, 2000);
     check(D + ' refused upgrade shows 足りない物 and opens no dialog', toast && !(await page.evaluate(() => !!document.querySelector('#modal.on'))));
@@ -176,7 +182,7 @@ try {
       await page.evaluate(() => window.__fog.god(true));
       await page.waitForTimeout(700);
       const hp = await page.evaluate(() => ({ max: window.__fog.G.raid.player.maxHp, hp: window.__fog.G.raid.player.hp, hud: (document.querySelector('.hs-hp') || {}).textContent }));
-      check(D + ' 医務室 Lv1: raid player 110 HP, HUD shows it', hp.max === 110 && hp.hp === 110 && String(hp.hud).trim() === '110', JSON.stringify(hp));
+      check(D + ' 医務室 Lv1: raid player 331 HP (seven parts +10%), HUD shows it', hp.max === 331 && hp.hp === 331 && String(hp.hud).trim() === '331', JSON.stringify(hp));
       await page.evaluate(() => window.__fog.InvUI.openRaid(window.__fog.G.raid));
       await page.waitForTimeout(400);
       const inv = await page.evaluate(() => {
@@ -252,6 +258,7 @@ try {
       const F = window.__fog, J = ['j_bolts', 'j_wires', 'j_tape'];
       const strip = (g) => { g.items = g.items.filter((e) => !J.includes(e.it.id)); for (const e of g.items) if (e.it.g) strip(e.it.g); };
       strip(F.G.profile.stash);
+      F.G.profile.hideout.store = 1;   // the first 倉庫の棚 would want all of the bolts and wires for itself
       for (const [id, n] of [['j_bolts', 3], ['j_wires', 4], ['j_tape', 2]]) F.give(id, n);
     });
     await page.tap('.hub-tab[data-tab="trade"]');

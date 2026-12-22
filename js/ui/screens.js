@@ -242,6 +242,7 @@ function showHub(arg) {
   const want = typeof arg === 'string' ? arg : arg && typeof arg.tab === 'string' ? arg.tab : null;
   unseen = new Set(TAB_IDS);   // a new visit: what changed since the last one (rewards, records) stands at the top
   hdr.title = '';
+  for (const P of Object.values(Panes)) if (P.visit) P.visit();
   updateHeader();              // another save: the panes forget theirs before one of them is told where to go
   if (want && TAB_IDS.includes(want)) { curTab = want; if (typeof arg !== 'string') openAt(want, arg); }
   setTab(curTab);
