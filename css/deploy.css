@@ -214,6 +214,12 @@
   .dp-choices { order: -2; }
   .dp-route { order: -1; }
 }
+@container (max-height: 199px) and (min-width: 261px) {   /* a short phone with something to put right: the whole map and all five exits still fit */
+  .dp-mapimg { max-height: max(100cqh - 82px, 82px); }
+  .dp-ex { gap: clamp(0px, (100cqh - 172px) / 4, 8px); }
+  .ex { min-height: 17px; line-height: 17px; }
+  .ex-n { width: 17px; height: 17px; font-size: 11px; }
+}
 
 @media (orientation: portrait) and (max-width: 380px) {
   .dp-kit .opt { display: none; }
