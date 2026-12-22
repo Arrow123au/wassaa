@@ -13,7 +13,7 @@ export const RAID = {
   reinforceEvery: [110, 160],// ... and between the later ones: strays, and a new rival if none is left
   reinforceN: [1, 2],        // strays in a wave
   rivals: 1,                 // a wave brings a new rival as long as fewer than so many are alive
-  threat: { port: 2.6, refinery: 1.2, shipyard: 3 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
+  threat: { port: 2.6, refinery: 1.3, shipyard: 3 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
   groundLoot: [26, 34],      // loose items per raid
 };
 
