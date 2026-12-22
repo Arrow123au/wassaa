@@ -57,7 +57,8 @@ export const fmtShort = (n) => (n < 1e4 ? fmtN(n) : (n < 1e5 ? (Math.floor(n / 1
 // ------------------------------------------------------------------ pictures
 // The art module is loaded dynamically, so a broken one costs only the pictures. A picture that was not drawn yet waits for
 // its turn: DRAW_MS per frame, so that a stash of 600 things opens at once and fills up while the player looks at it.
-const DRAW_MS = 7, KEEP = 640, OUT = 6, LATE_MS = 120;   // OUT: pictures being encoded at a time
+const DRAW_MS = 7, KEEP = 1500, OUT = 6, LATE_MS = 120;   // OUT: pictures being encoded at a time; KEEP: a few kB each
+let movedT = -1e4;                                         // when a list was last scrolled: then the pictures step back
 let iconURL = null, iconBlob = null, raf = 0;     // iconBlob: encoded in the background; null once a page refuses such pictures
 const urls = new Map(), queue = [], waiting = [];
 export const ready = () => !!iconURL;
@@ -114,8 +115,9 @@ function draw(q) {
 function drawSome() {
   raf = 0;
   const t = performance.now();
-  for (const q of out) if (t - q.t > LATE_MS) { busy = true; out.delete(q); queue.unshift(q); }
-  while (queue.length && (busy || out.size < OUT) && performance.now() - t < DRAW_MS) {
+  const moving = t - movedT < 160;
+  if (!moving) for (const q of out) if (t - q.t > LATE_MS && t - movedT > 400) { busy = true; out.delete(q); queue.unshift(q); }
+  while (queue.length && (busy || out.size < OUT) && performance.now() - t < (moving ? 3 : DRAW_MS)) {
     const q = queue.shift();
     if (q.img._want !== q.k) continue;             // the element shows something else by now
     draw(q);
@@ -397,7 +399,9 @@ export class GridView {
     posItem(el, e.x, e.y, sz[0], sz[1], c);
   }
   /** After scrolling: build the rows that came into sight. */
-  scrolled() { if (this.grid && !this.el.hidden && outside(this.band, this.scroller, this.gridEl, this.cell, this.gh)) this.render(); }
+  scrolled() { movedT = performance.now(); this.check(); }
+  /** Build rows that are in sight and missing. */
+  check() { if (this.grid && !this.el.hidden && outside(this.band, this.scroller, this.gridEl, this.cell, this.gh)) this.render(); }
 
   /** Force every item element to repaint (icons arrived, cell size changed). */
   invalidate() { for (const el of [...this.map.values(), ...this.spare]) { el._ik = null; el._lt = null; el._x = -1; el._w = -1; } this.cell = 0; this.sig = NaN; }
@@ -438,5 +442,7 @@ export class ListView {
     }
     for (const el of free) { el.hidden = true; el._at = -1; el._row = null; }
   }
-  scrolled() { if (this.el.isConnected && outside(this.band, this.scroller, this.el, this.rowH, this.rows.length)) this.render(); }
+  scrolled() { movedT = performance.now(); this.check(); }
+  /** Build rows that are in sight and missing. */
+  check() { if (this.el.isConnected && outside(this.band, this.scroller, this.el, this.rowH, this.rows.length)) this.render(); }
 }

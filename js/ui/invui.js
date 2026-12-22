@@ -2557,7 +2557,7 @@ export const InvUI = {
     for (const v of s.tall) v.guess = guess;
     s.renderAll(true);
     for (const v of s.tall) v.guess = 0;
-    requestAnimationFrame(() => { if (s.root && !s.layoutRaf) for (const v of s.tall) v.scrolled(); });
+    requestAnimationFrame(() => { if (s.root && !s.layoutRaf) for (const v of s.tall) v.check(); });
   },
 
   unmountHub() {
