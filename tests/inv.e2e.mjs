@@ -181,6 +181,16 @@ async function run(browser, W, H) {
   await tap('[data-a="best"]'); const one = await look(() => window.__inv.grid.items.length);
   await tap('[data-a="takeall"]'); await wait(200);
   check(D + 'one tap takes the best thing, one the rest', one === 4 && await look(() => window.__inv.grid.items.length) === 0, one);
+  await look(() => {   // room for one thing only
+    const T = window.__inv, R = window.__fog.G.raid, pl = R.player, g = T.I.makeGrid(6, 6, 'loot'), nuts = Object.values(T.ITEMS).filter((d) => d.type === 'junk' && d.w * d.h === 1 && !d.missing && !d.stack);
+    T.kept = [pl.inv.pockets.items, pl.inv.backpack.g.items]; pl.inv.pockets.items = []; pl.inv.backpack.g.items = [];
+    for (let i = 0; T.I.autoPlace(pl.inv.backpack.g, T.U.newItem(nuts[i % nuts.length].id)) || T.I.autoPlace(pl.inv.pockets, T.U.newItem(nuts[i % nuts.length].id)); i++);
+    pl.inv.pockets.items.pop(); for (const id of [nuts[0].id, nuts[1].id, 'v_ring']) T.I.autoPlace(g, T.U.newItem(id));
+    R.onInventoryChanged(); T.grid = g; R.openLoot({ type: 'corpse', obj: { grid: g, x: pl.x, y: pl.y }, grid: g, name: '遺体' });
+  });
+  await wait(300); await tap('[data-a="takeall"]'); await wait(150);
+  check(D + 'with room for one, 全回収 takes the dearest', await look(() => { const T = window.__inv; return T.grid.items.length === 2 && !T.grid.items.some((e) => e.it.id === 'v_ring'); }), await look(() => window.__inv.grid.items.map((e) => e.it.id)));
+  await look(() => { const T = window.__inv, R = window.__fog.G.raid; [R.player.inv.pockets.items, R.player.inv.backpack.g.items] = T.kept; R.onInventoryChanged(); }); await wait(250);
   // in a raid only what is changed by hand
   await look(() => document.querySelector('.inv-raid .is-primary').scrollIntoView({ block: 'nearest' }));
   await tap('.inv-raid .is-primary .ii'); await wait(350); await tap('[data-a="c-mod"]'); await wait(200); await tap('.inv-raid .ms[data-k="brl"]');

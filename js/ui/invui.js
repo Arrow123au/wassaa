@@ -618,7 +618,7 @@ class Session {
     }
     if (!list.length) { this.msg(onlyValuable ? '貴重品は見当たらない' : '取れる物がない', 'info'); return; }
     let moved = 0, left = 0;
-    for (const it of list) {
+    for (const it of sortItems(list, 'cell')) {   // the dearest per cell first: when the bags are full, the least is left behind
       const loc = this.locate(it);
       if (!loc || this.ownerOf(loc) !== 'loot') continue;
       const r = this.takeToPlayer(it, loc);
