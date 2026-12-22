@@ -317,7 +317,7 @@ export const Trade = {
         return;
       }
       case 'selljunk': sellJunk(p, ctx); return;
-      default: safe(() => serviceClick(act, btn, ctx, p, trustNews));
+      default: serviceClick(act, btn, ctx, p, trustNews).catch((e) => console.error('[trade]', e));
     }
   },
 };
