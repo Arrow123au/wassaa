@@ -892,13 +892,41 @@ async function newsAndBack() {
   await page.locator('.hub-back').tap();
   const back = await page.evaluate(() => [document.querySelector('.hub-tab.on').dataset.tab, document.querySelector('.dp-left').scrollTop - window.__left, window.__left > 20, document.querySelector('.hub-back').hidden]);
   check('a link leads there and the header back, at the same place', there.join() === 'trade,true,true' && back[0] === 'deploy' && back[1] === 0 && back[2] && back[3], [there, back]);
+  check('iPhone: no step in the history that a swipe from the edge would take', await page.evaluate(() => history.state === null));
+}
+
+/** The back button of an Android phone: one step back in the game, and out of it only from 出撃. */
+async function phoneBack() {
+  const { defaultBrowserType, ...pixel } = devices['Pixel 5 landscape'];
+  const page = await browser.newPage(pixel), at = () => page.evaluate(() => [window.__fog.G.screen, document.querySelector('.hub-tab.on').dataset.tab, document.getElementById('modal').classList.contains('on')].join());
+  const enter = async () => {
+    await page.goto('http://localhost:' + port + '/index.html?dev=1&seed=73');
+    await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
+    await page.locator('#scr-title').tap();
+    await page.waitForFunction(() => window.__fog.G.screen === 'hub');
+    await page.waitForTimeout(400);
+  };
+  const back = async () => { await page.goBack({ waitUntil: 'commit' }); await page.waitForTimeout(300); };
+  await enter(); await back();
+  const home = await at(); await back();
+  check('Android: back leaves the game from 出撃, at the second press', home === 'hub,deploy,false' && !page.url().includes('index.html'), [home, page.url()]);
+  await enter();
+  await page.locator('.hub-tab[data-tab="trade"]').tap();
+  await page.locator('.of-open').first().tap();
+  await page.waitForTimeout(400);
+  const steps = [await at()]; for (let i = 0; i < 2; i++) { await back(); steps.push(await at()); }
+  check('Android: back closes the card, then goes to 出撃', steps.join(' ') === 'hub,trade,true hub,trade,false hub,deploy,false', steps);
+  await page.evaluate(() => { window.__fog.App.startRaid(); });
+  await page.waitForFunction(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid');
+  const raid = []; for (let i = 0; i < 3; i++) { await back(); raid.push(await page.evaluate(() => !!window.__fog.G.raid?.paused)); }
+  check('Android: back pauses the raid and goes on with it, never out of it', raid.join() === 'true,false,true', raid);
 }
 
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
   for (const s of [...SIZES, null]) {
-    await (s ? run(...s) : still().then(newsAndBack)).catch((e) => check((s ? '[' + s[0] + 'x' + s[1] + '] ' : 'reduced motion: ') + 'runs to the end', false, e.message.split('\n')[0]));
+    await (s ? run(...s) : still().then(newsAndBack).then(phoneBack)).catch((e) => check((s ? '[' + s[0] + 'x' + s[1] + '] ' : 'reduced motion: ') + 'runs to the end', false, e.message.split('\n')[0]));
     for (const c of browser.contexts()) await c.close();
   }
 } catch (e) {
