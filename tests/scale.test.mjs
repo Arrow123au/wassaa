@@ -53,8 +53,8 @@ test('the page learns of a new size, once; at 1 nothing is set at all', async ()
   const { on } = await import('../js/core/events.js'), told = [], seen = {}, style = {}, cls = new Set();
   on('ui_scale', (e) => told.push(e.z));
   const root = { style: { setProperty: (k, v) => { style[k] = v; }, removeProperty: (k) => { delete style[k]; } }, classList: { toggle: (c, on) => { if (on) cls.add(c); else cls.delete(c); } } };
-  Object.assign(globalThis, { document: { documentElement: root }, matchMedia: () => ({ matches: false, addEventListener() {} }), DOMRect: class { constructor(x, y, width, height) { Object.assign(this, { left: x, top: y, width, height }); } },
-    window: { innerWidth: 1280, innerHeight: 720, addEventListener: (k, f) => { seen[k] = f; } } });
+  Object.assign(globalThis, { document: { documentElement: root }, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    window: { DOMRect: class { constructor(x, y, width, height) { Object.assign(this, { left: x, top: y, width, height }); } }, innerWidth: 1280, innerHeight: 720, addEventListener: (k, f) => { seen[k] = f; } } });
   try {
     let own = 1; watchScale(() => own);
     assert.deepEqual([told, style, [...cls]], [[], {}, []]);
@@ -66,5 +66,5 @@ test('the page learns of a new size, once; at 1 nothing is set at all', async ()
     own = 1; Object.assign(window, { innerWidth: 1000, innerHeight: 700 }); seen.resize();
     assert.deepEqual([told, style, [...cls]], [[1.4, 1.8, 1], {}, []]);
     assert.equal(rectOf({ getBoundingClientRect: () => r }), r);
-  } finally { for (const k of ['document', 'matchMedia', 'DOMRect', 'window']) delete globalThis[k]; }
+  } finally { for (const k of ['document', 'matchMedia', 'window']) delete globalThis[k]; }
 });

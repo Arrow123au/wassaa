@@ -78,7 +78,7 @@ export async function fill() {
 /** Runs in the page: what is wrong with the layout as it is now. */
 export function problems(touch) {
   // everything in px of the page the HUD is laid out in, which a large window draws z times as large (js/core/scale.js)
-  const z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, box = (e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x / z, r.y / z, r.width / z, r.height / z); };
+  const z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, box = (e) => { const r = e.getBoundingClientRect(); return new window.DOMRect(r.x / z, r.y / z, r.width / z, r.height / z); };
   const out = [], W = innerWidth / z, H = innerHeight / z, L = window.__fog.Input.getLayout();
   const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05) return null; const r = box(e); return r.width > 1 && r.height > 1 ? r : null; };
   const boxes = [];

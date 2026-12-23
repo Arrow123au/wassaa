@@ -1,7 +1,7 @@
 // The game in WebKit, the engine family of Safari: title, sound, every tab, a drag in the stash, the touch controls and a
 // raid on each map. Driven through WebDriver, so no package is needed, only WebKitGTK with its driver and a virtual screen:
 //   apt-get install -y --no-install-recommends webkit2gtk-driver xvfb        (Ubuntu 24.04 brings version 2.52)
-//   node tests/webkit.e2e.mjs [--port=8990] [--shots=<dir>]
+//   node tests/webkit.e2e.mjs [--port=8990] [--size=844x390,450x844,1180x820] [--shots=<dir>]
 // Where these are missing it says so and ends without an error. A desktop WebKit is not an iPhone: it has no touch screen
 // and no safe areas, so the fingers here are pointer events made by the page.
 import { spawn, spawnSync } from 'node:child_process';
@@ -92,6 +92,10 @@ async function play(width, height, driverPort) {
     await booted('title');
     await w.until('document.querySelector(".ti-art").naturalWidth > 0');
     await w.shot('title');
+    const large = Math.min(width, height) >= 700;              // an iPad: this WebKit has a mouse, so the setting makes the parts larger than 1
+    if (large) await w.js('window.__fog.G.profile.settings.uiScale = 1.3; window.__fog.App.applySettings();');
+    const z = await w.js('return +document.documentElement.style.getPropertyValue("--z") || 1');
+    assert.equal(z > 1, large, 'the parts are drawn larger in a large window only: ' + z);
     await w.click('.ti-start');
     await w.until('window.__fog.G.screen === "hub"');
     await w.until('(() => { const i = window.__fog.Audio.info(); return i.state === "running" && i.music; })()');
@@ -108,7 +112,7 @@ async function play(width, height, driverPort) {
     const place = () => w.js('return JSON.stringify(window.__fog.G.profile.stash.items.map((e) => [e.it.u, e.x, e.y]).sort())');
     const from = await w.js('const r = document.querySelector(".ist-scroll .ii").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2];');
     const before = await place();
-    await w.drag(from, [from[0] + 60, from[1] + 90]);
+    await w.drag(from, [from[0] + 60 * z, from[1] + 90 * z]);
     await sleep(300);
     assert.notEqual(await place(), before, 'an item can be dragged in the stash');
     for (const map of ['port', 'refinery', 'shipyard', 'cape']) {
@@ -152,6 +156,9 @@ async function play(width, height, driverPort) {
 const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
-  const ends = await Promise.allSettled([play(844, 390, port + 1), play(450, 844, port + 2)]);   // both windows close before an error ends the run
-  for (const e of ends) if (e.status === 'rejected') throw e.reason;
+  const sizes = arg('size', '844x390,450x844,1180x820').split(',').map((s) => s.split('x').map(Number));
+  for (let i = 0; i < sizes.length; i += 2) {                  // two at a time; both windows close before an error ends the run
+    const ends = await Promise.allSettled(sizes.slice(i, i + 2).map(([a, b], k) => play(a, b, port + 1 + i + k)));
+    for (const e of ends) if (e.status === 'rejected') throw e.reason;
+  }
 } finally { server.kill(); }

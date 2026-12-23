@@ -93,7 +93,9 @@ async function inPage() {
     },
     /** What breaks the shared rules on the visible part of a screen. */
     rules(sel) {
-      const box = document.querySelector(sel), out = [], lines = [], range = document.createRange(), px = (v) => parseFloat(v) || 0;
+      // lengths of the style as px of the window, where the boxes are measured: a large window draws the page larger (js/core/scale.js)
+      const z = Number(document.documentElement.style.getPropertyValue('--z')) || 1;
+      const box = document.querySelector(sel), out = [], lines = [], range = document.createRange(), px = (v) => (parseFloat(v) || 0) * z;
       const framed = (c) => px(c.borderTopWidth) >= 1 && px(c.borderBottomWidth) >= 1 && !/, 0\)$/.test(c.borderTopColor);
       /** The frame (a row, a button, a card with a border) that something between the heights t and b hangs out of; a badge on a corner is placed there on purpose. */
       const hangs = (from, t, b) => {

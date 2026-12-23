@@ -117,7 +117,7 @@ node tools/serve.mjs 8080
 | 品物の釣り合い（同じ強さの品、安い品に全部負ける品、値段の外れ） | `node tools/balance.mjs` |
 | 同梱フォントの文字の検査 | `node tools/fontcheck.mjs` |
 | シミュレーション、敵AI | `node tests/sim.test.mjs`、`node tests/ai.test.mjs` |
-| E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/pad.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs`、`node tests/hub.e2e.mjs`、`node tests/hud.e2e.mjs`、`node tests/hudlayout.mjs`、`node tests/inv.e2e.mjs` |
+| E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/pad.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs`、`node tests/hub.e2e.mjs`、`node tests/hud.e2e.mjs`、`node tests/hudlayout.mjs`、`node tests/inv.e2e.mjs`、`node tests/screens.e2e.mjs` |
 | 霧中通信、画面と曲 | `node tests/signal.e2e.mjs --shots`、`node tests/presentation.e2e.mjs`、`node tools/audiocheck.mjs --quiet` |
 | 地区限定の品、調査の開始から回収まで | `node tests/tide.e2e.mjs --shots`、`node tests/dive.e2e.mjs --shots` |
 | 更新案内、作業台、収集、図鑑の絞り込み | `node tests/release.e2e.mjs --shots` |

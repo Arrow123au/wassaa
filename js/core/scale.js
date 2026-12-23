@@ -35,7 +35,7 @@ export function fit(w, h, touch, own = 1) {
 
 export function rectOf(el) {
   const r = el.getBoundingClientRect();
-  return UI.z === 1 ? r : new DOMRect(r.left / UI.z, r.top / UI.z, r.width / UI.z, r.height / UI.z);
+  return UI.z === 1 ? r : new window.DOMRect(r.left / UI.z, r.top / UI.z, r.width / UI.z, r.height / UI.z);
 }
 
 const WIDE = 2.3;                                        // wider than a phone lying on its side, or a low browser window on a 16:9 screen: ultrawide

@@ -642,7 +642,7 @@ at the edge of the map and the player comes to stand under it, it turns see-thro
 beside the thumb buttons, too, under the countdown, whose ring shrinks from 46 to 30 px where they would have no room
 (`beside()`, `LZ.place`). The words of the action button stand beside it; on a small phone held sideways, where they would lie
 over the player and what they name, they go above the weapon card (`promptAt()`, class `pr-low`), and the player under them
-is seen through. `tests/hudlayout.mjs` lays the HUD out in 1,146 ways (sizes with and without the bars of a browser,
+is seen through. `tests/hudlayout.mjs` lays the HUD out in 1,342 ways (phones, two iPads and two windows on a computer; sizes with and without the bars of a browser,
 both hands, control scales, full states) and finds overlaps, cut text, small targets and words over the player: a new block
 has to be added to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
