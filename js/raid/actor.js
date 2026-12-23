@@ -61,7 +61,7 @@ export class Actor {
     this.armor = null; this.helmet = null; this.aux = null;
     this.body = null; this.fit = null;   // the player's seven body parts (body.js) and how fit he is (condition())
     this.jams = new Set();                 // guns with a stoppage
-    this.sense = { hear: 0, sight: 0, fog: 0, flash: 0, heat: 0, aim: 0 };   // what helmet and auxiliary gear add, in %
+    this.sense = { hear: 0, sight: 0, nv: 0, fog: 0, flash: 0, heat: 0, aim: 0 };   // what helmet and auxiliary gear add, in % (heat: tiles; nv: sight at night)
     this.rigReload = 1; this.heavy = false; this.drainMul = 1;
     this.stun = 0; this.blindT = 0; this.burst = 0;
     this.toss = null; this.throwId = null;   // a throw in the making, and the throwable taken in hand (throw.js)
@@ -107,13 +107,14 @@ export class Actor {
     this.refreshLoad();
   }
 
-  /** Sum of a sense from gear and medicine in %: hear, sight, fog, flash, heat, aim. */
+  /** Sum of a sense from gear and medicine in %: hear, sight, nv, fog, flash, heat, aim. */
   feels(k) { return (this.sense[k] || 0) + ((this.fit && this.fit[k]) || 0); }
 
   refreshLook() {
     const w = this.activeWeapon();
     this.wclass = w ? def(w).wclass : null;
-    this.lamp = !!(w && gunDef(w).lamp); this.laser = !!(w && gunDef(w).laser);
+    this.lamp = Math.max((w && gunDef(w).lamp) || 0, (this.helmet && def(this.helmet).lamp) || 0);   // strength 0-3 (config.js LAMP)
+    this.laser = !!(w && gunDef(w).laser);
     this.armorTier = this.armor ? (def(this.armor).tier || 0) : 0;
     this.helmetTier = this.helmet ? (def(this.helmet).tier || 0) : 0;
     const bp = this.inv.backpack;

@@ -31,7 +31,7 @@ export const WOUND = {
 };
 
 /** What a drug or a meal changes, worded so that plus is good and minus is bad. */
-const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '持てる重さ', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', fog: '霧への備え', search: '手際', quiet: '忍び足', thirst: '水もち', hunger: '腹もち' };
+const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '持てる重さ', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', nv: '夜の見通し', fog: '霧への備え', search: '手際', quiet: '忍び足', thirst: '水もち', hunger: '腹もち' };
 export { FX_NAMES };
 
 /**
@@ -150,7 +150,7 @@ export function condition(b) {
     spread: (arms ? (pk ? 1.1 : 1.32) * (arms > 1 ? 1.15 : 1) : 1) * (1 + pain * 0.18) * (1 - fx(b, 'aim') / 100),
     hands: arms ? (pk ? 1.08 : 1.25) * (arms > 1 ? 1.15 : 1) : 1,
     stam: Math.max(0.2, (low ? 0.6 : 1) * (1 + fx(b, 'stam') / 100)),
-    pain, legs, arms, carry: fx(b, 'carry'), hear: fx(b, 'hear'), sight: fx(b, 'sight'), quiet: fx(b, 'quiet'), search: fx(b, 'search'), res: fx(b, 'res'), fog: fx(b, 'fog'),
+    pain, legs, arms, carry: fx(b, 'carry'), hear: fx(b, 'hear'), sight: fx(b, 'sight'), nv: fx(b, 'nv'), quiet: fx(b, 'quiet'), search: fx(b, 'search'), res: fx(b, 'res'), fog: fx(b, 'fog'),
   };
 }
 

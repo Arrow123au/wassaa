@@ -74,7 +74,7 @@ export default [
     st_t_bamboo | 竹筒の短焦点鏡 | 竹筒鏡 | pa_prism.2 #4b4643 #b6c8c6 *fish | 1400 | 2 | 節を抜いた竹の内側にプリズムが光る。軽い猟具だ。 | kg=0.25 fits=long acc=10 mov=-5 zoom=1.31
     st_t_ore | 採石場の鉄照門 | 石場 | pa_iron.6 #3e5158 #89aead *leaf | 3850 | 2 | 石粉が入りにくい深い切り欠き。狙いがぶれにくい。 | kg=0.12 fits=long acc=9 stl=6 han=-4
     st_t_boat | 連絡船の広角窓 | 連絡窓 | pa_holo.3 #9b8252 #d5bd8b *crab | 5500 | 3 | 船着き場の端から端へ走る者を追うための広い窓。 | kg=0.21 fits=long mov=15 acc=6 han=-6 zoom=1.13
-    st_t_dawn | 夜明けの増光筒 | 夜明筒 | pa_night #788992 #4b5056 *wave | 6500 | 3 | 港の夜明けを待つ監視員の物。遠い灯りを大きく見せる。 | 2x1 kg=0.48 fits=long acc=14 han=-8 mov=-4 zoom=1.52
+    st_t_dawn | 夜明けの増光筒 | 夜明筒 | pa_night #788992 #4b5056 *wave | 6500 | 3 | 港の夜明けを待つ監視員の物。遠い灯りを大きく見せる。 | 2x1 kg=0.48 fits=long acc=14 han=-8 mov=-4 zoom=1.52 nv=20
     st_t_wing | 渡り鳥の追跡鏡 | 渡り鏡 | pa_scope.1 #39434b #d79053 *bird | 4800 | 3 | 渡りの数を調べるはずが、封鎖線の銃に載っていた。 | 2x1 kg=0.44 fits=long acc=17 mov=-7 han=-6 zoom=1.62
     st_t_scale | 水位目盛りの照準鏡 | 水位鏡 | pa_prism.3 #9b8252 #d5bd8b *crab | 4500 | 3 | 水門の目盛りを細くした線が上下のずれを教える。 | kg=0.29 fits=long stl=11 acc=10 han=-6 zoom=1.37
     st_t_tunnel | 隧道の二重環 | 隧道環 | tp_peep.5 #627481 #cf7453 *paw | 4500 | 3 | 門の奥にもうひとつの門。二つがそろうまで息を止める。 | kg=0.17 fits=long acc=15 stl=6 mov=-5 zoom=1.24
@@ -85,7 +85,7 @@ export default [
     st_t_scar | 燈火の反射窓 | 反射窓 | pa_holo.4 #375754 #ad8c64 *crane | 21900 | 4 | 環の中の赤い点がよく目立つ。曲がり角で頼れる。 | kg=0.19 fits=long mov=17 acc=12 han=-7 zoom=1.22
     st_t_far | 望遠鏡「沖つ島」 | 沖つ島 | pa_scope.3 #9b8252 #d5bd8b *crab | 34000 | 5 | 沖の島影を数えるほど遠くまで見える。足を止めて構えたい。 | 2x1 kg=0.72 fits=long acc=27 han=-12 mov=-10 zoom=2.08
     st_t_tide | 潮目の追尾熱源鏡 | 潮目鏡 | tp_heat.2 #4b4643 #b6c8c6 *fish | 42100 | 5 | 潮目の温度差を測った一台。深い霧の下でも熱が浮かぶ。 | 2x1 kg=0.58 fits=long acc=15 stl=7 han=-12 mov=-8 zoom=1.78 heat=12
-    st_t_light | 星明かりの精密鏡 | 星明鏡 | pa_prism #375754 #ad8c64 *crane | 46500 | 5 | 観測所の職人が小さな星をひとつだけ映るように磨いた。 | 2x1 kg=0.39 fits=long acc=22 mov=-5 han=-4 zoom=1.7
+    st_t_light | 星明かりの精密鏡 | 星明鏡 | pa_prism #375754 #ad8c64 *crane | 46500 | 5 | 観測所の職人が小さな星をひとつだけ映るように磨いた。 | 2x1 kg=0.39 fits=long acc=22 mov=-5 han=-4 zoom=1.7 nv=42
 
     @ slot=tac
     tac_t_bolt | ねじ留めの小灯 | ねじ灯 | pa_light #967354 #3f4241 *wave | 700 | 1 | 工場の手元灯を削った。握った手の先を明るくする。 | kg=0.05 fits=hand han=-2 lamp=1
@@ -97,37 +97,37 @@ export default [
     tac_t_pupil | 小窓と光点の豆灯 | 豆灯 | pa_combo #967354 #3f4241 *wave | 3600 | 2 | 一つの電池で灯りと点をともす。二つ載せるより軽い。 | kg=0.11 fits=hand acc=5 han=-6 lamp=1 laser=1
     tac_t_rope | 網結びの作業灯 | 網結灯 | pa_light.2 #745044 #c69961 *fish | 3400 | 2 | 網の糸で線を束ねた。雨に強い手元の明かり。 | kg=0.12 fits=hand rel=9 mov=-4 lamp=1
     tac_t_scar | 古傷の罫書き光 | 罫書光 | pa_laser.2 #745044 #c69961 *fish | 1800 | 2 | 本体に深い傷がある。点は今もしっかり丸い。 | kg=0.06 fits=hand acc=8 mov=-3 laser=1
-    tac_t_dove | 鳩胸の防水灯 | 鳩胸灯 | tp_keylamp.2 #745044 #c69961 *fish | 7000 | 3 | 丸い胸で潮風を受ける。反動も少し和らぐ。 | kg=0.1 fits=hand rel=12 rec=-5 han=-5 lamp=1
-    tac_t_palm | 手のひらの二灯器 | 二灯器 | tp_duo #967354 #3f4241 *wave | 7000 | 3 | 手袋に隠れる二つの目。片方は照らし、片方は点を打つ。 | kg=0.12 fits=hand acc=10 han=-6 lamp=1 laser=1
+    tac_t_dove | 鳩胸の防水灯 | 鳩胸灯 | tp_keylamp.2 #745044 #c69961 *fish | 7000 | 3 | 丸い胸で潮風を受ける。反動も少し和らぐ。 | kg=0.1 fits=hand rel=12 rec=-5 han=-5 lamp=2
+    tac_t_palm | 手のひらの二灯器 | 二灯器 | tp_duo #967354 #3f4241 *wave | 7000 | 3 | 手袋に隠れる二つの目。片方は照らし、片方は点を打つ。 | kg=0.12 fits=hand acc=10 han=-6 lamp=2 laser=1
     tac_t_tail | 帯引きの赤色光 | 帯引光 | pa_laser.3 #773938 #dfae76 *crab | 5000 | 3 | 揺れても細く見える。標的を追うのに向く。 | kg=0.07 fits=hand mov=12 stl=5 han=-5 laser=1
-    tac_t_sand | 探鉱用の兼用灯 | 探鉱灯 | pa_combo.1 #674c3b #c17d60 *bird | 5600 | 3 | 暗い穴をのぞくための装置。光点を戻しやすい。 | kg=0.16 fits=hand stl=10 rec=-6 han=-7 lamp=1 laser=1
+    tac_t_sand | 探鉱用の兼用灯 | 探鉱灯 | pa_combo.1 #674c3b #c17d60 *bird | 5600 | 3 | 暗い穴をのぞくための装置。光点を戻しやすい。 | kg=0.16 fits=hand stl=10 rec=-6 han=-7 lamp=2 laser=1
     tac_t_dew | 水滴の精密光点器 | 水滴点 | pa_laser.4 #466687 #c9c7ad *crane | 24200 | 4 | 雨粒のような目印。近くの細い隙間をねらえる。 | kg=0.08 fits=hand acc=17 han=-4 laser=1
-    tac_t_fox | 狐火の指向灯 | 狐火灯 | tp_duo.1 #674c3b #c17d60 *bird | 13500 | 4 | 木々の間にふた筋の光が見えた。走る手によくなじむ。 | kg=0.14 fits=hand mov=15 acc=6 han=-6 lamp=1 laser=1
-    tac_t_cap | 灯台守の双眼灯 | 双眼灯 | tp_duo.2 #745044 #c69961 *fish | 26500 | 5 | 波止場を照らす強い光と、針の先ほどの指示光を一つにした。 | kg=0.115 fits=hand acc=18 mov=10 han=-5 lamp=1 laser=1
+    tac_t_fox | 狐火の指向灯 | 狐火灯 | tp_duo.1 #674c3b #c17d60 *bird | 13500 | 4 | 木々の間にふた筋の光が見えた。走る手によくなじむ。 | kg=0.14 fits=hand mov=15 acc=6 han=-6 lamp=2 laser=1
+    tac_t_cap | 灯台守の双眼灯 | 双眼灯 | tp_duo.2 #745044 #c69961 *fish | 26500 | 5 | 波止場を照らす強い光と、針の先ほどの指示光を一つにした。 | kg=0.115 fits=hand acc=18 mov=10 han=-5 lamp=3 laser=1
     tac_t_cable | 巻き線の船灯 | 巻線灯 | pa_light.3 #773938 #dfae76 *crab | 1200 | 1 | 磨いた反射板に潮が浮く。銃身の下で重りにもなる。 | kg=0.21 fits=long rec=-4 han=-5 lamp=1
     tac_t_finger | 工員の指示棒 | 工員棒 | pa_laser #4b645a #beb99a *paw | 1300 | 1 | 遠い数字を指す代わりに、隙間を守る赤い点になった。 | kg=0.1 fits=long acc=6 han=-4 laser=1
-    tac_t_road | 道路灯の予備球 | 予備灯 | tp_keylamp.3 #773938 #dfae76 *crab | 1450 | 1 | 灯りの修理車に一つ余っていた。狙いを戻す目安に使う。 | kg=0.16 fits=long stl=6 mov=-4 lamp=1
+    tac_t_road | 道路灯の予備球 | 予備灯 | tp_keylamp.3 #773938 #dfae76 *crab | 1450 | 1 | 灯りの修理車に一つ余っていた。狙いを戻す目安に使う。 | kg=0.16 fits=long stl=6 mov=-4 lamp=2
     tac_t_flare | 巡回灯の一段目 | 巡回灯 | pa_light.4 #466687 #c9c7ad *crane | 950 | 1 | 壊れた強弱切り替えが弱で止まっている。ケースは頑丈だ。 | kg=0.22 fits=long rel=5 han=-5 lamp=1
     tac_t_jig | 仮止めの目印光 | 仮止光 | pa_laser.1 #424c54 #cdd4c9 *leaf | 1450 | 1 | 仮組みの鉄骨をそろえた。歩きながらでも印が分かる。 | kg=0.09 fits=long mov=6 acc=-3 laser=1
-    tac_t_step | 桟段の広角灯 | 桟段灯 | tp_beam #967354 #3f4241 *wave | 2500 | 2 | 階段を一度に何段も照らす幅がある。走り込みに。 | kg=0.27 fits=long mov=9 han=-5 lamp=1
-    tac_t_mast | 帆柱の筒灯 | 帆柱灯 | pa_light.5 #4b645a #beb99a *paw | 2750 | 2 | 前に重さが寄る。甲板の先まで見回すための灯り。 | kg=0.28 fits=long rec=-9 mov=-5 lamp=1
+    tac_t_step | 桟段の広角灯 | 桟段灯 | tp_beam #967354 #3f4241 *wave | 2500 | 2 | 階段を一度に何段も照らす幅がある。走り込みに。 | kg=0.27 fits=long mov=9 han=-5 lamp=2
+    tac_t_mast | 帆柱の筒灯 | 帆柱灯 | pa_light.5 #4b645a #beb99a *paw | 2750 | 2 | 前に重さが寄る。甲板の先まで見回すための灯り。 | kg=0.28 fits=long rec=-9 mov=-5 lamp=2
     tac_t_arrow | 矢印の墨出し光 | 矢印光 | pa_laser.2 #8d8b81 #3a5056 *flower | 1400 | 2 | 溶接前に線を引く器械だった。中心だけが細く光る。 | kg=0.12 fits=long acc=10 stl=-4 laser=1
     tac_t_arch | 橋桁の兼用箱 | 橋桁灯 | pa_combo.2 #745044 #c69961 *fish | 1550 | 2 | 橋の下でも見やすい灯りと、ひとつの点がつく。 | kg=0.29 fits=long stl=8 han=-7 lamp=1 laser=1
-    tac_t_brass | 真鍮の古い投光器 | 古投光 | tp_beam.1 #674c3b #c17d60 *bird | 2550 | 2 | 小ぶりだが芯まで金属でできている。海辺でも長持ち。 | kg=0.33 fits=long rel=10 rec=-5 han=-8 lamp=1
+    tac_t_brass | 真鍮の古い投光器 | 古投光 | tp_beam.1 #674c3b #c17d60 *bird | 2550 | 2 | 小ぶりだが芯まで金属でできている。海辺でも長持ち。 | kg=0.33 fits=long rel=10 rec=-5 han=-8 lamp=2
     tac_t_twin | 双胴艇の合図灯 | 合図灯 | tp_duo.3 #773938 #dfae76 *crab | 2450 | 2 | 船同士の合図用。近くは灯り、遠くには細い光を出す。 | kg=0.24 fits=long acc=7 mov=-5 lamp=1 laser=1
-    tac_t_boot | 長靴の防泥灯 | 防泥灯 | pa_light.6 #424c54 #cdd4c9 *leaf | 6300 | 3 | ゴムで包んだ明かり。水たまりで滑っても割れにくい。 | kg=0.23 fits=long rel=13 mov=7 han=-6 lamp=1
+    tac_t_boot | 長靴の防泥灯 | 防泥灯 | pa_light.6 #424c54 #cdd4c9 *leaf | 6300 | 3 | ゴムで包んだ明かり。水たまりで滑っても割れにくい。 | kg=0.23 fits=long rel=13 mov=7 han=-6 lamp=2
     tac_t_mast2 | 潮見の高所用指示器 | 高所光 | pa_laser.3 #99613f #493b2e *maple | 5500 | 3 | 高い足場からでも点が見える。レンズに灰が少し残る。 | kg=0.15 fits=long acc=14 han=-5 laser=1
-    tac_t_dawn | 岬の霧除け灯 | 岬の灯 | tp_beam.2 #745044 #c69961 *fish | 9100 | 3 | 低い位置から道を照らす。銃口のぶれも収まる。 | kg=0.28 fits=long stl=12 rec=-6 mov=-5 lamp=1
-    tac_t_bow | 船首の兼用前照灯 | 前照灯 | pa_combo.3 #773938 #dfae76 *crab | 4000 | 3 | 銃身を挟む両側に明かりと光点器がつく。 | kg=0.34 fits=long acc=9 rec=-8 han=-6 lamp=1 laser=1
+    tac_t_dawn | 岬の霧除け灯 | 岬の灯 | tp_beam.2 #745044 #c69961 *fish | 9100 | 3 | 低い位置から道を照らす。銃口のぶれも収まる。 | kg=0.28 fits=long stl=12 rec=-6 mov=-5 lamp=2
+    tac_t_bow | 船首の兼用前照灯 | 前照灯 | pa_combo.3 #773938 #dfae76 *crab | 4000 | 3 | 銃身を挟む両側に明かりと光点器がつく。 | kg=0.34 fits=long acc=9 rec=-8 han=-6 lamp=2 laser=1
     tac_t_wing | 水鳥の軽い二灯 | 水鳥灯 | tp_duo.4 #466687 #c9c7ad *crane | 6200 | 3 | 鳥の骨を思わせる薄い枠。銃を振る邪魔にならない。 | kg=0.18 fits=long han=8 mov=7 stl=-4 lamp=1 laser=1
     tac_t_heat | 炉口の耐熱光点器 | 耐熱点 | pa_laser.4 #576044 #9eac94 *drop | 8900 | 3 | 炉にかざした耐熱ガラスの奥に赤い点が浮く。 | kg=0.19 fits=long rel=14 acc=7 han=-6 laser=1
     tac_t_ruby | 紅石の照準光 | 紅石光 | pa_laser #6f5046 #5ba797 *flame | 11000 | 4 | 砂倉の工房で一点ずつ調整した。動いても目印を見失いにくい。 | kg=0.14 fits=long acc=18 mov=6 han=-5 laser=1
-    tac_t_dock | 船渠の作業灯 | 船渠灯 | tp_beam.3 #773938 #dfae76 *crab | 17000 | 4 | 油まみれの床で光り続けた。銃を戻す際の重りに合う。 | 2x1 kg=0.36 fits=long stl=16 rel=11 han=-7 lamp=1
-    tac_t_crab | 蟹爪の二眼器 | 蟹爪灯 | pa_combo #466687 #c9c7ad *crane | 23600 | 4 | 左右の爪で銃を押さえる。目が二つあって片方が赤い。 | kg=0.32 fits=long rec=-15 mov=8 han=-7 lamp=1 laser=1
-    tac_t_rain | レンズ灯「春雨」 | 春雨灯 | tp_duo.5 #4b645a #beb99a *paw | 21800 | 4 | 厚い雨の中でも狙いを拾える。足元も明るくなる。 | kg=0.24 fits=long acc=13 mov=11 han=-6 lamp=1 laser=1
-    tac_t_echo | 検査灯「白線」 | 白線灯 | tp_beam.4 #466687 #c9c7ad *crane | 49600 | 5 | 夜ごと路面を照らしていた。揺れの収まる早さを買われた品。 | kg=0.22 fits=long stl=22 mov=10 acc=-5 lamp=1
-    tac_t_shore | 砂浜の防水投光器 | 防水灯 | tp_beam.5 #4b645a #beb99a *paw | 11100 | 4 | 満潮の浜で一晩波をかぶった。電池を替えるとすぐに点いた。 | kg=0.26 fits=long rel=18 mov=9 han=-6 lamp=1
-    tac_t_rare | 探索灯「潮騒」 | 潮騒灯 | tp_duo.6 #424c54 #cdd4c9 *leaf | 27500 | 5 | 捜索艇が最後まで点けていた光。狙いの点が静かに戻る。 | kg=0.25 fits=long acc=20 stl=11 han=-7 lamp=1 laser=1
+    tac_t_dock | 船渠の作業灯 | 船渠灯 | tp_beam.3 #773938 #dfae76 *crab | 17000 | 4 | 油まみれの床で光り続けた。銃を戻す際の重りに合う。 | 2x1 kg=0.36 fits=long stl=16 rel=11 han=-7 lamp=2
+    tac_t_crab | 蟹爪の二眼器 | 蟹爪灯 | pa_combo #466687 #c9c7ad *crane | 23600 | 4 | 左右の爪で銃を押さえる。目が二つあって片方が赤い。 | kg=0.32 fits=long rec=-15 mov=8 han=-7 lamp=2 laser=1
+    tac_t_rain | レンズ灯「春雨」 | 春雨灯 | tp_duo.5 #4b645a #beb99a *paw | 21800 | 4 | 厚い雨の中でも狙いを拾える。足元も明るくなる。 | kg=0.24 fits=long acc=13 mov=11 han=-6 lamp=2 laser=1
+    tac_t_echo | 検査灯「白線」 | 白線灯 | tp_beam.4 #466687 #c9c7ad *crane | 49600 | 5 | 夜ごと路面を照らしていた。揺れの収まる早さを買われた品。 | kg=0.22 fits=long stl=22 mov=10 acc=-5 lamp=3
+    tac_t_shore | 砂浜の防水投光器 | 防水灯 | tp_beam.5 #4b645a #beb99a *paw | 11100 | 4 | 満潮の浜で一晩波をかぶった。電池を替えるとすぐに点いた。 | kg=0.26 fits=long rel=18 mov=9 han=-6 lamp=3
+    tac_t_rare | 探索灯「潮騒」 | 潮騒灯 | tp_duo.6 #424c54 #cdd4c9 *leaf | 27500 | 5 | 捜索艇が最後まで点けていた光。狙いの点が静かに戻る。 | kg=0.25 fits=long acc=20 stl=11 han=-7 lamp=3 laser=1
 
     @ slot=mag
     mag_t_hnd_bay | ハウンドの薄板弾倉 | 薄板 | pa_magp #576044 #9eac94 *wave | 1650 | 1 | 薄い鉄板で巻いた。軽いがぶつけると曲がる。 | kg=0.07 fits=hnd rld=8 rel=-4 mag=13

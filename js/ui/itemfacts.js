@@ -9,7 +9,7 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
 import { TRADERS } from '../data/traders.js';
 import { ALL_TASKS } from '../data/tasks.js';
-import { TILE } from '../config.js';
+import { LAMP, TILE } from '../config.js';
 import { def, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partFits } from '../game/gun.js';
 import { MAT_CARE } from '../game/care.js';
@@ -20,7 +20,7 @@ import { FX_NAMES } from '../raid/body.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
 const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
-export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
+export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', nv: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
 const THROW = { frag: '破片手榴弾', smoke: '発煙弾', flash: '閃光弾', fire: '焼夷弾', decoy: 'おとり', gas: 'ガス弾', flare: '照明弾' };
 export { THROW as THROW_NAMES };
 // At 320px a half-row has room for roughly eight Japanese characters, including its label.
@@ -60,8 +60,14 @@ const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, s
   ...(u.a || []).map((f) => row('反動：' + (FX_NAMES[f.id] || f.id), sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v)))];
 const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + '/' + Math.ceil(top), { p: now / max, m: top / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
 const speedRow = (d) => (d.speedMul && d.speedMul !== 1 ? [pctRow('移動速度', Math.round((d.speedMul - 1) * 100))] : []);
-const senses = (d) => ['hear', 'sight', 'fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => (k === 'flash' ? pctRow('閃光への備え', d[k]) : pctRow(FX_NAMES[k], d[k])))
-  .concat(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
+const LAMPS = ['', '弱い', '中くらい', '強い'];   // lamp=1, 2, 3
+const heatRow = (d) => (d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
+/** Lamp and night vision of a part, a helmet or a gun: how much farther one sees at night, and the price of a light, that others see it too. */
+const lampRow = (d) => (d.lamp ? [row('ライト', LAMPS[d.lamp])] : []);
+const nightRow = (d) => { const v = Math.max(d.nv || 0, LAMP.nv[d.lamp || 0]); return v ? [pctRow(FX_NAMES.nv, v)] : []; };
+const shownRow = (d) => (d.lamp ? [row('敵が光に気づく', metres(LAMP.shows[d.lamp]) + ' m 先から（夜）', { tone: 'bad' })] : []);
+const senses = (d) => [...['hear', 'sight'].filter((k) => d[k]).map((k) => pctRow(FX_NAMES[k], d[k])), ...nightRow(d),
+  ...['fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => pctRow(k === 'flash' ? '閃光への備え' : FX_NAMES[k], d[k])), ...heatRow(d)];
 /** 「第二倉庫 三番棚」: where the lock of a key is. */
 export function lockPlace(lock) {
   if (lock === 'any') return 'どの錠でも';
@@ -75,6 +81,7 @@ const ROWS = {
     return [
       row('口径', CALIBER_NAMES[d.caliber]), row('装弾数', magOf(it) + '発'), row('連射', g.rpm + '発/分'), row('射撃', d.auto ? '連射' : d.burst ? d.burst + '点射' : '単発'),
       ...(ld ? [row('装填中', ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空')] : []), ...(it.u ? wearRow(it) : []),
+      ...lampRow(g), ...nightRow(g), ...heatRow(g),
     ];
   },
   ammo: (it, d) => [
@@ -83,14 +90,14 @@ const ROWS = {
   ],
   part: (it, d) => [
     row('取付位置', PART_SLOTS[d.slot].name), ...(d.mag ? [row('装弾数', d.mag + '発')] : []), ...(d.zoom ? [row('倍率', d.zoom + '倍')] : []), ...(d.sup ? [row('消音', 'あり', { tone: 'good' })] : []),
-    ...(d.flash ? [row('発射炎', '隠す', { tone: 'good' })] : []), ...(d.lamp ? [row('ライト', 'あり')] : []), ...(d.laser ? [row('レーザー', 'あり')] : []), ...(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []),
+    ...(d.flash ? [row('発射炎', '隠す', { tone: 'good' })] : []), ...lampRow(d), ...nightRow(d), ...(d.laser ? [row('レーザー', 'あり')] : []), ...heatRow(d), ...shownRow(d),
     ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
   ],
   armor: (it, d) => [
     row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...(d.cov || []).map((k) => COVER[k])].join('・')), ...speedRow(d),
   ],
   helmet: (it, d) => [
-    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...senses(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...lampRow(d), ...senses(d), ...shownRow(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
   ],
   aux: (it, d) => senses(d),
   rig(it, d) {
@@ -133,9 +140,15 @@ export function factLine(x) {
   switch (d.type) {
     case 'weapon': return join(WCLASS[d.wclass].name, CALIBER_NAMES[d.caliber], d.mag + '発');
     case 'ammo': return join(CALIBER_NAMES[d.caliber], '威力 ' + d.dmg + (d.pellets > 1 ? '×' + d.pellets : ''), '貫通 ' + d.pen);
-    case 'part': return join(PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));
+    case 'part': {   // what only this kind of part can do comes before the figures
+      const own = [...(d.lamp ? lampRow(d) : nightRow(d)), ...heatRow(d)].map((r) => r.k + ' ' + r.v);
+      return join(PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...own, ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2 - own.length).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));
+    }
     case 'armor': case 'helmet': return join(TYPE_NAMES[d.type], 'クラス' + d.tier, '耐久 ' + d.dur);
-    case 'aux': return join(TYPE_NAMES.aux, ...senses(d).slice(0, 2).map((r) => r.k + ' ' + r.v));
+    case 'aux': {   // what it is bought for first, then what it costs
+      const own = [...heatRow(d), ...nightRow(d)], rest = senses(d).filter((r) => !own.some((q) => q.k === r.k));
+      return join(TYPE_NAMES.aux, ...[...own, ...rest.filter((r) => r.tone === 'good'), ...rest.filter((r) => r.tone !== 'good')].slice(0, 2).map((r) => r.k + ' ' + r.v));
+    }
     case 'rig': case 'backpack': return join(TYPE_NAMES[d.type], d.grid[0] + '×' + d.grid[1] + 'マス', d.tier ? 'クラス' + d.tier : '');
     case 'med': case 'food': {
       const u = d.use;

@@ -212,14 +212,11 @@ test('BETA 0.9: Weather & Time-of-Day (N2) — 4 conditions roll, rain dampens f
   rNight.updateView();
   assert.ok(rNight.player.lamp > 0 && rNight.view.R > baseR, 'weapon lamp extends close-range night visibility');
 
-  const thmId = Object.keys(ITEMS).find((k) => k.startsWith('st_thm_') && ITEMS[k].fits?.includes('kes'));
-  if (thmId) {
-    rNight.player.inv.primary = newItem('ar_kestrel', { p: { st: thmId }, ld: { a: 'a556_fmj', n: 30 } });
-    rNight.player.aiming = true;
-    rNight.player.syncFromInv();
-    rNight.updateView();
-    assert.ok(rNight.view.heat > 0, 'thermal sight active and boosted at night');
-  }
+  rNight.player.inv.primary = newItem('ar_kestrel', { p: { st: 'st_th_koba' }, ld: { a: 'a556_fmj', n: 30 } });
+  rNight.player.aiming = true;
+  rNight.player.syncFromInv();
+  for (let i = 0; i < 60; i++) rNight.updateView();   // until the eye has settled behind the glass
+  assert.ok(rNight.view.heat > rNight.view.R2, 'at night a thermal sight shows people beyond the end of the usual sight');
   applyRaidResult(p, { state: 'extracted', map: 'cape', time: 10 }, { net: false });
 });
 

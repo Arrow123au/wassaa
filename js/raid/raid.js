@@ -1,5 +1,5 @@
 // Raid: owns one session in the map — spawning, per-frame simulation, interaction, extraction (core).
-import { RAID, VISION, WEATHER, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
+import { LAMP, RAID, VISION, WEATHER, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
 import { makeRng, angleDiff, dist2, fmt } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
@@ -397,19 +397,27 @@ export class Raid {
   }
 
   /**
-   * How far the player sees: view.R all round the cone, view.R2 along the barrel within view.half (a scope he aims with), both in
-   * px, and view.heat, the reach of a thermal device. The renderer cuts the fog with it, the AI goes by cond.visRange.
+   * How far the player sees now. The renderer cuts the fog with it, the AI goes by cond.visRange. One object, in px and radians:
+   *   R         all round the cone: the weather, helmet, auxiliary gear and medicine (sight), at night also the best of night
+   *             vision (nv) and lamp; the two do not add up, but only the lamp is seen by others
+   *   R2, half  within `half` of his line of sight while he aims: a scope reaches farther, one that sees at night (nv) farther still
+   *   heat      a thermal device: warm bodies show through smoke, and where the weather favours it (heatMul above 1: thick fog and
+   *             night) they show beyond R, so that the best eye and the cheapest device both gain by it
    */
   updateView() {
-    const p = this.player, w = p.weaponDef(), v = this.view || (this.view = { R: 0, R2: 0, half: 0, heat: 0, zoom: 1 });
-    const nightLamp = this.cond.fog === 'night' && p.lamp && !p.dead && !p.swap ? 56 : 0;
-    v.R = (this.cond.visRange + nightLamp) * (1 + Math.max(-45, Math.min(45, p.feels('sight'))) / 100);
-    const zoom = p.aiming && !p.busy() && w && w.zoom > 1.05 ? w.zoom : 1;
+    const p = this.player, w = p.weaponDef(), v = this.view || (this.view = { R: 0, R2: 0, half: 0, heat: 0, zoom: 1, amp: 0 });
+    const c = this.cond, vis = c.visRange, dark = c.fog === 'night' && !p.dead, aims = p.aiming && w;
+    const nv = dark ? Math.max(p.sense.nv, (p.fit && p.fit.nv) || 0, p.swap ? 0 : LAMP.nv[p.lamp] || 0) : 0;
+    v.R = vis * (1 + (Math.max(-45, Math.min(45, p.feels('sight'))) + nv) / 100);
+    const ready = aims && !p.busy(), zoom = ready && w.zoom > 1.05 ? w.zoom : 1, amp = ready && dark ? Math.max(0, (w.nv || 0) - nv) : 0;
     v.zoom += (zoom - v.zoom) * 0.12;                                          // the eye needs a moment to settle behind the glass
     if (Math.abs(zoom - v.zoom) < 0.01) v.zoom = zoom;
-    v.R2 = v.R * (1 + (v.zoom - 1) * 0.62);
+    v.amp += (amp - v.amp) * 0.12;
+    if (Math.abs(amp - v.amp) < 0.3) v.amp = amp;
+    v.R2 = v.R * (1 + (v.zoom - 1) * 0.62) + vis * v.amp / 100;
     v.half = VISION.scopeDeg / 2 / v.zoom * Math.PI / 180;
-    v.heat = Math.max(p.sense.heat, p.aiming && w ? w.heat || 0 : 0) * T * (this.cond.heatMul || 1);
+    const heat = Math.max(p.sense.heat, aims ? w.heat || 0 : 0) * T * (c.heatMul || 1);
+    v.heat = heat && c.heatMul > 1 ? Math.max(heat, v.R + heat * 0.4) : heat;
     return v;
   }
 

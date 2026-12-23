@@ -16,12 +16,13 @@
 // is out of sight); spread (a.accMul) tightens with it; extra spread at long range and against moving or sneaking
 // targets; short bursts with pauses. An immobile, unarmoured player at 10 tiles survives ≈ 2.5–3 s after the '!'.
 // raid.aiSkill < 1 (a player's first raids) divides reaction, spread and settle against the player (see skillVs).
+// One thing reaches farther than sight: at night the lamp of the runner (glow). It shows a light, not a man, so they come to look.
 // Budgets: perception at 8–12 Hz per AI (staggered by id, cached in between), ≤ 2 A* searches and ≤ 2 cover
 // searches per raid update across all AI (module-level queue keyed on raid.t), no per-frame allocations in the hot
 // path. Movement only through a.moveInput / a.faceTowards (positions are only written to un-stick in an emergency).
 import { findPath, smoothPath, lineWalkable } from '../world/path.js';
 import { emit } from '../core/events.js';
-import { TILE, NOISE, PLAYER, RAID, SUPPLY } from '../config.js';
+import { LAMP, TILE, NOISE, PLAYER, RAID, SUPPLY } from '../config.js';
 import { angleDiff } from '../core/util.js';
 import { def, itemValue } from '../game/itemutil.js';
 import { carriedThrows, danger, landing, startThrow, throwRange } from './throw.js';
@@ -354,7 +355,7 @@ function makeBrain(raid, a, info, kind, role) {
     percDt: 1 / (8 + (n % 5)), percIn: ((n * 7) % 10) / 10 * 0.1 + 0.01,
     seen: null, seenRate: 0, seenD: 0, tgt: null, tVis: false, tD: 0, lkx: 0, lky: 0, lkT: -99, lvx: 0, lvy: 0,
     noiseSeen: 0, prevHurtT: a.hurtT,
-    stimX: a.x, stimY: a.y, stimKind: '', stimFast: false, stimStrong: false, susEnd: 0, alertEmitT: -99, shoutT: -99,
+    stimX: a.x, stimY: a.y, stimKind: '', stimFast: false, stimStrong: false, glowT: -1, susEnd: 0, alertEmitT: -99, shoutT: -99,
     // navigation
     navState: NAV_IDLE, navGX: 0, navGY: 0, endX: 0, endY: 0, navCool: 0, path: null, pathN: 0, pi: 0, dbuf: [0, 0],
     queued: false, chkT: 0, chkX: a.x, chkY: a.y, stuckT: 0, stuckN: 0, unstickT: 0, usx: 0, usy: 0, moved: false,
@@ -565,6 +566,26 @@ function beam(a, o, d2) {
   return o.lamp && off < 20 * DEG && d2 < 144 * T * T ? 1 : 0;
 }
 
+/**
+ * In the dark a lamp is seen from farther off than the man who carries it (LAMP.shows, by its strength), when it points roughly
+ * at this one or moves about in front of his eyes. What he sees is a light and nobody: he stops, looks, and goes there, if that is
+ * not too far from his post. It never fills the alarm meter, so no shot falls before he has the runner himself in sight.
+ */
+const GLARE = 35 * DEG;
+function glow(raid, a, b, o, d2) {
+  const far = LAMP.shows[o.lamp] || 0, s = b.state;
+  if (d2 > far * far || o.swap || s === 'combat' || raid.t < b.glowT) return;
+  const to = Math.atan2(o.y - a.y, o.x - a.x);
+  if (Math.abs(angleDiff(o.aim, to + Math.PI)) > GLARE && Math.abs(angleDiff(a.face, to)) > b.P.half) return;
+  if (!raid.los(a.x, a.y, o.x, o.y)) return;
+  if (calm(s)) {
+    enterSuspicious(raid, a, b, o.x, o.y, 'light', false);
+    b.stimStrong = true;
+    if (!canInv(b, o.x, o.y)) b.glowT = raid.t + 9;            // he may not leave his post: one look, and he lets it be for a while
+  } else if (s === 'suspicious' || (s === 'investigate' && b.phase >= AMB_GO)) { b.stimX = o.x; b.stimY = o.y; if (s === 'suspicious') b.stimStrong = true; }
+  else if ((s === 'investigate' || s === 'search') && canInv(b, o.x, o.y)) { b.glowT = raid.t + 2; enterInvestigate(raid, a, b, o.x, o.y, 'light', false, true); }
+}
+
 function perceive(raid, S, a, b) {
   if (a.blindT > 0) { b.seen = null; b.seenRate = 0; b.tVis = false; hear(raid, S, a, b); return; }
   const P = b.P;
@@ -573,12 +594,13 @@ function perceive(raid, S, a, b) {
   const cur = b.tgt && !b.tgt.dead ? b.tgt : null;
   let best = null, bestScore = -1e9, bestRate = 0, bestD = 0;
   let curVis = false, curD = 0, foes = 0;
-  const acts = raid.actors;
+  const acts = raid.actors, dark = !!raid.cond && raid.cond.fog === 'night';
   for (let i = 0; i < acts.length; i++) {
     const o = acts[i];
     if (o === a || o.dead) continue;
     const dx = o.x - a.x, dy = o.y - a.y, d2 = dx * dx + dy * dy;
-    if (d2 > R2 || !raid.hostile(a, o)) continue;
+    if (d2 > R2) { if (dark && o.lamp && o.kind === 'player' && raid.hostile(a, o)) glow(raid, a, b, o, d2); continue; }
+    if (!raid.hostile(a, o)) continue;
     const prox = d2 < PROX2, runner = o.kind === 'player', d = Math.sqrt(d2);
     const lit = runner ? beam(a, o, d2) : 0;
     if (!prox && !lit && dx * fx + dy * fy < cosHalf * d) continue;

@@ -25,7 +25,8 @@ export function partsOf(it) {
 
 /**
  * The definition of a weapon with its parts worked in. The answer is shared and must not be changed. Extra fields:
- * sup (silenced), flash (hidden muzzle flash), zoom, lamp, laser, heat; magazine, spread, recoil … as the parts leave them.
+ * sup (silenced), flash (hidden muzzle flash), zoom, lamp (strength 1-3), laser, heat (tiles), nv (% more sight at night along
+ * the barrel); magazine, spread, recoil … as the parts leave them.
  * Everything that is no weapon, and a weapon without parts, comes back as its plain definition.
  */
 export function gunDef(it) {
@@ -40,7 +41,8 @@ export function gunDef(it) {
   for (const [slot, p] of partsOf(it)) {
     for (const k in p.mod) if (k === 'noi') m.noi *= 1 + p.mod.noi / 100; else m[k] += p.mod[k];
     if (slot === 'mag' && p.mag) g.mag = p.mag;
-    for (const k of ['sup', 'flash', 'lamp', 'laser']) if (p[k]) g[k] = p[k];
+    for (const k of ['sup', 'flash', 'laser']) if (p[k]) g[k] = p[k];
+    for (const k of ['lamp', 'nv']) if (p[k]) g[k] = Math.max(g[k] || 0, p[k]);   // beside a built-in one the stronger counts
     if (p.zoom) g.zoom = p.zoom;
     if (p.heat) g.heat = p.heat;
   }

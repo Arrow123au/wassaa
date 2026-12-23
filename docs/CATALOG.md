@@ -123,7 +123,10 @@ Every caliber needs `a<cal>_fmj` and `a<cal>_ap` (20 gauge: `a20_buck`, `a20_slu
 - Changes, in % of the weapon's value: `acc` `mov` `stl` `han` `rld` `rng` `dmg` `rpm` `rel` more is better, **`rec` recoil and `noi` loudness less is better**.
   Parts have a price: most help one or two things by 4–18 and cost something else 2–8. The best (r5) reach 25–30. `noi` of a silencer −35…−68 with `sup=1`.
 - `mag=40` capacity (magazines, always), `zoom=1.5` (sights: how far you see along the barrel; 1.1 dot … 2.1 long scope; from 1.4 on it costs `han`/`mov`),
-  `heat=8` (thermal sight: tiles), `flash=1` hides the muzzle flash, `lamp=1` light, `laser=1` laser.
+  `heat=8` (thermal sight: tiles), `nv=28` (sight that amplifies light: % more sight at night along the barrel, 5–40), `flash=1` hides the muzzle
+  flash, `lamp=1|2|3` light by strength (weak, medium, strong), `laser=1` laser.
+- A lamp adds 12, 18 or 25 % to the sight at night, and others notice it from 13, 15 or 17 m (`LAMP` in js/config.js). It does not add up with
+  night vision: the better of the two counts. Small and cheap ones are 1, headlights and floodlights 2, only the dear ones 3.
 - Value: r1 300–1,800 · r2 1,200–4,500 · r3 3,500–11,000 · r4 9,000–26,000 · r5 24,000–70,000. Mostly 1x1, silencers, barrels, stocks, scopes 2x1, big ones 3x1.
 
 ### armor / helmet — `tier dur spd mat`
@@ -139,11 +142,14 @@ Every caliber needs `a<cal>_fmj` and `a<cal>_ap` (20 gauge: `a20_buck`, `a20_slu
 | 5 | 75–120 · 8–16 · 40–85k · −6…−12 | 48–70 · 2.2–3.6 · 26–55k · −2…−4 |
 | 6 | 90–140 · 9–19 · 90–190k · −7…−14 | 60–85 · 3–4.6 · 60–120k · −3…−5 |
 
-Helmets also: `hear=-15` `sight=-6` in % (closed ones hear and see less), `noaux=1` no room for auxiliary gear, `face=1` covers the face.
+Helmets also: `hear=-15` `sight=-6` in % (closed ones hear and see less), `noaux=1` no room for auxiliary gear, `face=1` covers the face,
+`lamp=1` a light on the brow, `nv=40` receivers for the dark (both as below and under *part*).
 
 ### aux — auxiliary headgear (goggles, headsets, masks …), at least one of
 `hear=+20` hearing range % · `sight=+8` view range % · `fog=30` less damage from the white tide % · `flash=60` protection against flashes % ·
-`heat=8` shows warm bodies through the fog within so many tiles (r4 and up) · `aim=+5` accuracy %. Combine and give drawbacks. 1,200–95,000 CR.
+`heat=8` shows warm bodies through the fog within so many tiles (r4 and up; at night and in thick fog also beyond the end of the usual sight) ·
+`nv=26` night vision, % more sight at night on top of `sight` (18 for the cheapest … 45) · `aim=+5` accuracy %. Combine and give drawbacks. 1,200–95,000 CR.
+Whatever promises to see in the dark has `nv`: `sight` alone is a share of the short sight at night and helps least when it is needed.
 
 ### rig / backpack — `grid spd`
 `grid=4x2 spd=-1` · rig also `rld=+6` (reload %), armoured rigs `tier dur mat cov` like a vest (about every fourth; heavier and dearer, worn instead of a vest) ·
@@ -155,7 +161,7 @@ CR by cells — rig 4: 700, 6: 2,000, 8: 5,000, 10: 7,500, 12: 11,000, 15: 18,00
 `t=2` seconds · `n=1` uses · `hp=35` healing per use, goes to the worst parts · `bl=1` stops light bleeding, `bl=2` also heavy · `fr=1` sets a fracture ·
 `sg=40` surgery: brings a destroyed part back with 40 % · `pk=90` painkiller for so many seconds · `st=1` fills the stamina · `w=` `e=` water and energy (−40…+60) ·
 `b=stam:30:120,aim:8:60` effects `id:value:seconds`, `a=…` after-effects that start when the effects end (negative values).
-Effect ids: `stam` stamina recovery %, `run` speed %, `aim` accuracy %, `carry` kg, `reg` healing in HP a minute, `res` less damage %, `hear` `sight` %, `fog` tide protection %,
+Effect ids: `stam` stamina recovery %, `run` speed %, `aim` accuracy %, `carry` kg, `reg` healing in HP a minute, `res` less damage %, `hear` `sight` %, `nv` sight at night %, `fog` tide protection %,
 `search` faster searching %, `quiet` quieter steps %, `thirst` `hunger` % slower. Stimulants are strong, short and have an after-effect. **Only invented drugs or plain
 medical words** (止血帯, 鎮痛剤, 生理食塩水 …), never narcotics.
 Anchors: plain bandage 400 CR (t 2, bl 1), tourniquet 1,100 (heavy), first-aid kit 2,400 (hp 35 ×3), surgery set 6,500, injector 4,000+.

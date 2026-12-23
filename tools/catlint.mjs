@@ -9,7 +9,7 @@ import { LOCK_BY_ID } from '../js/data/locks.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea'];
-export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'fog', 'search', 'quiet', 'thirst', 'hunger'];
+export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
 const COVER = ['belly', 'arms', 'legs', 'neck'];
 /** value range in CR per rarity (index = rarity); guns, armour, bags and keys may cost more */
@@ -33,6 +33,12 @@ export function stubCtx() {
   return [new Proxy(own, { get: (o, k) => (k in o ? o[k] : call(String(k))), set: () => true }), n];
 }
 
+/** nv: % more sight at night (parts work along the barrel only, so they begin lower), lamp: strength 1-3, heat: tiles. */
+const checkNight = (d, bad, lo) => {
+  if (d.nv !== undefined && !(isInt(d.nv) && within(d.nv, lo, 50))) bad('nv ' + lo + '-50 %');
+  if (d.lamp !== undefined && ![1, 2, 3].includes(d.lamp)) bad('lamp 1, 2 or 3');
+  if (d.heat !== undefined && !within(d.heat, 4, 16)) bad('heat 4-16 tiles');
+};
 const checkBuffs = (list, bad) => { for (const b of list || []) { if (!BUFFS.includes(b.id)) bad('unknown buff ' + b.id); if (!isNum(b.v) || !b.v || Math.abs(b.v) > 100) bad('buff ' + b.id + ': value'); if (!within(b.s, 10, 600)) bad('buff ' + b.id + ': 10-600 s'); } };
 
 /** Checks of one definition by type; bad(message) reports. */
@@ -46,6 +52,7 @@ const TYPE = {
     if (!within(d.spread, 0.2, 9) || !within(d.kick, 0.05, 1) || !within(d.dmgMul, 0.7, 1.4) || !within(d.rel, 0.6, 1.4)) bad('stats out of range: spread ' + d.spread + ' kick ' + d.kick + ' dmg ' + d.dmgMul + ' rel ' + d.rel);
     if (d.rarity < 6 && !within(d.value, c.price[0] * 0.8, c.price[1] * 1.25)) bad('value ' + d.value + ' outside ' + c.price + ' of the class');
     if (d.wclass !== 'pistol' && d.w * d.h < 5) bad('a long gun takes at least 3x2 or 5x1 cells');
+    checkNight(d, bad, 5);
   },
   ammo(d, bad) {
     if (!within(d.dmg, 5, 190) || !within(d.pen, 0, 75) || !within(d.armorDmg, 0, 1)) bad('dmg/pen/ad');
@@ -63,6 +70,9 @@ const TYPE = {
     if (d.slot === 'mag' ? !within(d.mag, 2, 200) : d.mag !== undefined) bad('mag= belongs to magazines, and every magazine has one');
     if (!m.length && !d.zoom && !d.lamp && !d.laser && !d.mag) bad('a part has to change something');
     if (d.zoom !== undefined && !within(d.zoom, 1, 2.2)) bad('zoom 1-2.2');
+    if ((d.nv || d.heat) && d.slot !== 'st') bad('nv and heat belong to sights');
+    if (d.lamp && d.slot !== 'tac') bad('lamp belongs to slot tac');
+    checkNight(d, bad, 5);
     if (d.w * d.h > 6) bad('size');
   },
   armor(d, bad) {
@@ -74,12 +84,13 @@ const TYPE = {
     if (!within(d.tier, 1, 6) || !within(d.dur, 8, 90) || !within(d.speedMul, 0.85, 1)) bad('tier/dur/spd');
     if (!MATS.includes(d.mat)) bad('mat ' + d.mat);
     for (const k of ['hear', 'sight']) if (d[k] !== undefined && !within(d[k], -50, 30)) bad(k);
+    checkNight(d, bad, 15);
   },
   aux(d, bad) {
-    const k = ['hear', 'sight', 'fog', 'heat', 'flash', 'aim'].filter((x) => d[x] !== undefined);
+    const k = ['hear', 'sight', 'nv', 'fog', 'heat', 'flash', 'aim'].filter((x) => d[x] !== undefined);
     if (!k.length) bad('auxiliary gear has to do something');
     for (const x of ['hear', 'sight', 'fog', 'flash', 'aim']) if (d[x] !== undefined && !within(d[x], -40, 80)) bad(x);
-    if (d.heat !== undefined && !within(d.heat, 4, 16)) bad('heat 4-16 tiles');
+    checkNight(d, bad, 15);
   },
   rig(d, bad) { TYPE.bag(d, bad, 24); if (d.tier && (!within(d.tier, 1, 6) || !within(d.dur, 15, 140) || !MATS.includes(d.mat))) bad('tier/dur/mat'); },
   backpack(d, bad) { TYPE.bag(d, bad, 48); if (d.load !== undefined && !within(d.load, -40, 0)) bad('load'); },

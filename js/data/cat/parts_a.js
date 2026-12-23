@@ -145,7 +145,7 @@ export default [
     st_sc_sokuryo | 測量技師の望遠鏡     | 測量鏡 | pa_scope.4 #6a4a34 #bf9343     | 3400  | 2 | 真鍮の望遠鏡に台座を付けたもの。十字線は蜘蛛の糸で張ってある。           | zoom=1.7 acc=10 rng=5 han=-6 mov=-7 rel=-2 kg=0.45
     st_sc_tentai  | 天体望遠鏡の改造品   | 天体鏡 | pa_scope.4 #d9d2bd #3e5d6b     | 4100  | 2 | 小学校の理科室にあった白い筒。月の海は見えても、近くの扉は見えない。     | 3x1 zoom=1.9 acc=9 rng=6 han=-12 mov=-10 kg=0.8
     st_sc_ashibumi | 可変スコープ「足場」 | 足場  | pa_scope.1 #64706a #b4682a     | 8900  | 3 | 等倍からひとひねりで六倍へ。足場の上と下を同じ銃で見張るための一本。       | zoom=1.6 acc=12 mov=3 han=-6 kg=0.55
-    st_sc_kanpan  | 甲板見張りのスコープ | 甲板   | pa_scope.2 #4d6473 #a9b4ae     | 9700  | 3 | 大きな対物レンズが薄明かりを集める。夕暮れの一時間だけ、よそより長い。   | zoom=1.8 acc=15 rng=5 han=-10 mov=-6 kg=0.75
+    st_sc_kanpan  | 甲板見張りのスコープ | 甲板   | pa_scope.2 #4d6473 #a9b4ae     | 9700  | 3 | 大きな対物レンズが薄明かりを集める。夕暮れの一時間だけ、よそより長い。   | zoom=1.8 acc=15 rng=5 han=-10 mov=-6 kg=0.75 nv=8
     st_sc_gomu    | ゴム装甲スコープ     | ゴム装 | pa_scope.6 #5c6b4a #30373a     | 9900  | 3 | 分厚いゴムで包まれ、岩場に落としても零点がずれない。古い長靴の匂いがする。 | zoom=1.8 acc=13 rel=6 han=-9 mov=-5 kg=0.8
     st_sc_hiyoke  | 日除け筒付きスコープ | 日除け | pa_scope.3 #7a7d78 #434b4d     | 10800 | 3 | 前に伸びた筒と蜂の巣の蓋が照り返しを殺す。こちらの居場所が光で知れない。 | 3x1 zoom=1.9 acc=16 rng=5 han=-12 mov=-8 kg=0.9
     st_sc_sabaku  | 砂色の長距離スコープ | 砂色   | pa_scope #a9966c #6e5a42       | 11000 | 3 | 霧浜には砂漠などないのに砂色。どこかの倉庫で箱ごと余っていたらしい。     | 3x1 zoom=2 acc=14 rng=8 han=-13 mov=-9 kg=0.95
@@ -156,8 +156,8 @@ export default [
     st_sc_misaki  | スコープ「岬」       | 岬     | pa_scope.3 #35505c #c9a14a *tower | 62000 | 5 | 灯台の硝子を磨いた工房の最高級品。霧の向こうの人影の、まつ毛まで見える。 | 3x1 zoom=2.1 acc=28 rng=14 han=-9 mov=-5 kg=0.8
     // ==== light amplifying and thermal ====
     @ slot=st fits=long 2x1
-    st_nt_yomawari | 増光スコープ「夜回り」 | 夜回り | pa_night                      | 10800 | 3 | 星明かりを何千倍にもして緑の像を結ぶ。電池箱が唸るので、耳元が落ち着かない。 | zoom=1.6 acc=13 mov=4 han=-9 kg=1
-    st_nt_futatsume | 二つ目の増光照準器  | 二つ目 | pa_night.3 #55636b #7fd0c0     | 20500 | 4 | 上の目で光を集め、下の目で像を作る。夜の埠頭が昼過ぎほどの明るさになる。 | zoom=1.8 acc=19 mov=6 han=-9 kg=1.1
+    st_nt_yomawari | 増光スコープ「夜回り」 | 夜回り | pa_night                      | 10800 | 3 | 星明かりを何千倍にもして緑の像を結ぶ。電池箱が唸るので、耳元が落ち着かない。 | zoom=1.6 acc=13 mov=4 han=-9 kg=1 nv=28
+    st_nt_futatsume | 二つ目の増光照準器  | 二つ目 | pa_night.3 #55636b #7fd0c0     | 20500 | 4 | 上の目で光を集め、下の目で像を作る。夜の埠頭が昼過ぎほどの明るさになる。 | zoom=1.8 acc=19 mov=6 han=-9 kg=1.1 nv=34
     st_th_koba    | 工場用の熱画像照準器 | 工場用 | pa_therm #a5803a #d06a35       | 10900 | 3 | 製油所で配管の漏れを探していた機械。霧の中の人も、熱い管と同じ色に映る。 | 1x1 heat=6 zoom=1.1 acc=4 han=-8 kg=0.6
     st_th_te      | 拳銃用の熱画像照準器 | 熱拳銃 | pa_therm.1 #4c5a60 #e08a3a     | 19500 | 4 | 切手ほどの画面に体温が浮かぶ。電池の減りが早く、手の中がほんのり温かい。 | 1x1 fits=hand heat=6 zoom=1.1 acc=7 mov=5 han=-6 kg=0.2
     st_th_maeoki  | 前置き熱画像筒       | 前置き | pa_therm.2 #5f6b4c #b85fa0     | 24500 | 4 | 照星の前に置いて使う筒。覗き方を変えずに、霧だけが薄くなったように見える。 | 1x1 heat=8 zoom=1.15 acc=8 han=-7 kg=0.55
@@ -264,19 +264,19 @@ export default [
     @ slot=tac fits=hand lamp=1 kg=0.08
     tac_h_pen     | 診察用ペンライト     | ペン灯 | pa_light.5 #b9b7a8 #238474     | 380   | 1 | 診療所の引き出しにあった細い灯り。瞳を見るには十分、廊下には少し暗い。   | han=-1 stl=2
     tac_h_botan   | ボタン灯             | ボタン灯 | pa_light.6 #5f6f79 #a9b0aa   | 650   | 1 | 親指で押すあいだだけ点く丸い灯り。消し忘れて居場所を教える心配がない。   | mov=3
-    tac_h_kaku    | 銃口下の角形灯       | 角形灯 | pa_light.1 #59666c             | 1700  | 2 | 拳銃の下にすっと収まる標準品。専用の革鞘もまだ手に入る。                 | mov=4 rec=-2 han=-2
-    tac_h_kubi    | 首曲げ拳銃灯         | 首曲げ | pa_light.2 #a0552f #434b4d     | 2600  | 2 | 頭だけが前を向く坑内灯の小型版。隧道の点検員が胸に下げていたもの。       | mov=4 stl=4 han=-2 kg=0.12
-    tac_h_futago  | 双子拳銃灯           | 双子灯 | pa_light.3 #7d7256 #30373a     | 4300  | 3 | 片方が切れても、もう片方が残る。相手の目をくらませる明るさも二倍。       | mov=8 rec=-3 han=-3 kg=0.12
-    tac_h_isaribi | 拳銃灯「漁火」       | 漁火   | pa_light.1 #b3a88a #c65a3a     | 14000 | 4 | 烏賊釣り船の集魚灯を作る会社の品。掌に載る箱が、倉庫の奥まで白く照らす。 | mov=13 acc=5 rec=-4 kg=0.1
+    tac_h_kaku    | 銃口下の角形灯       | 角形灯 | pa_light.1 #59666c             | 1700  | 2 | 拳銃の下にすっと収まる標準品。専用の革鞘もまだ手に入る。                 | mov=4 rec=-2 han=-2 lamp=2
+    tac_h_kubi    | 首曲げ拳銃灯         | 首曲げ | pa_light.2 #a0552f #434b4d     | 2600  | 2 | 頭だけが前を向く坑内灯の小型版。隧道の点検員が胸に下げていたもの。       | mov=4 stl=4 han=-2 kg=0.12 lamp=2
+    tac_h_futago  | 双子拳銃灯           | 双子灯 | pa_light.3 #7d7256 #30373a     | 4300  | 3 | 片方が切れても、もう片方が残る。相手の目をくらませる明るさも二倍。       | mov=8 rec=-3 han=-3 kg=0.12 lamp=3
+    tac_h_isaribi | 拳銃灯「漁火」       | 漁火   | pa_light.1 #b3a88a #c65a3a     | 14000 | 4 | 烏賊釣り船の集魚灯を作る会社の品。掌に載る箱が、倉庫の奥まで白く照らす。 | mov=13 acc=5 rec=-4 kg=0.1 lamp=3
     @ slot=tac fits=long lamp=1 kg=0.2
     tac_l_wadome  | 輪留めの懐中電灯     | 懐中灯 | pa_light #a83a2e #5f6868       | 350   | 1 | 台所にあった懐中電灯を、水道の締め輪で銃に留めた。向きは勘で直す。       | mov=2 han=-3
-    tac_l_sagyo   | 造船所の作業灯       | 作業灯 | pa_light.4 #c08a34 #3a4142     | 800   | 1 | 夜勤の溶接工が腰に下げた大きな灯り。明るいかわりに、銃が横に傾く。       | mov=5 han=-6 kg=0.45
+    tac_l_sagyo   | 造船所の作業灯       | 作業灯 | pa_light.4 #c08a34 #3a4142     | 800   | 1 | 夜勤の溶接工が腰に下げた大きな灯り。明るいかわりに、銃が横に傾く。       | mov=5 han=-6 kg=0.45 lamp=2
     tac_l_kagi    | かぎ形の腰下げ灯     | かぎ形灯 | pa_light.2 #6b7450 #8b9493     | 950   | 1 | 直角に折れた頭が前を照らす。軍手のままでも、横の大きなボタンが押せる。   | mov=3 stl=3 han=-2
     tac_l_yusen   | 有線スイッチの細灯   | 有線灯 | pa_light.5 #596468 #c4702f     | 2300  | 2 | ボタンは線の先にある。握りを変えずに、指一本で点けて消せる。                   | mov=7 han=-1
-    tac_l_mebari  | 二眼の前照灯         | 二眼灯 | pa_light.3 #b59a4a #59636a     | 2900  | 2 | 荷役車の前照灯を外したもの。並んだ光は、小さな車が来たように見える。     | mov=9 han=-5 kg=0.35
-    tac_l_suichu  | 潜水士の水中灯       | 水中灯 | pa_light.6 #c4702f #3e5d6b     | 5400  | 3 | 船底を調べる潜水士の道具。水に落としても、灯りの輪で場所がわかる。       | mov=9 rel=3 han=-2 kg=0.25
-    tac_l_kokodo  | 高輝度の長筒灯       | 長筒灯 | pa_light #8b9493 #30373a       | 8200  | 3 | 電池を三本縦に詰めた長い筒。霧に当てると、光の柱が立って壁になる。       | 2x1 mov=13 stl=4 han=-5 kg=0.35
-    tac_l_todaimori | 投光器「灯台守」   | 灯台守 | pa_light.4 #d0c8ae #8e3f2f     | 19500 | 4 | 岬の無人灯台に残っていた予備灯。遠くの影まで輪郭が立ち、狙いが迷わない。 | acc=9 mov=14 stl=5 han=-5 kg=0.5
+    tac_l_mebari  | 二眼の前照灯         | 二眼灯 | pa_light.3 #b59a4a #59636a     | 2900  | 2 | 荷役車の前照灯を外したもの。並んだ光は、小さな車が来たように見える。     | mov=9 han=-5 kg=0.35 lamp=2
+    tac_l_suichu  | 潜水士の水中灯       | 水中灯 | pa_light.6 #c4702f #3e5d6b     | 5400  | 3 | 船底を調べる潜水士の道具。水に落としても、灯りの輪で場所がわかる。       | mov=9 rel=3 han=-2 kg=0.25 lamp=2
+    tac_l_kokodo  | 高輝度の長筒灯       | 長筒灯 | pa_light #8b9493 #30373a       | 8200  | 3 | 電池を三本縦に詰めた長い筒。霧に当てると、光の柱が立って壁になる。       | 2x1 mov=13 stl=4 han=-5 kg=0.35 lamp=3
+    tac_l_todaimori | 投光器「灯台守」   | 灯台守 | pa_light.4 #d0c8ae #8e3f2f     | 19500 | 4 | 岬の無人灯台に残っていた予備灯。遠くの影まで輪郭が立ち、狙いが迷わない。 | acc=9 mov=14 stl=5 han=-5 kg=0.5 lamp=3
     // ==== lasers ====
     @ slot=tac fits=hand laser=1 kg=0.05
     tac_h_shiji   | 講演用の指示光       | 指示光 | pa_laser.1 #8b9493 #ff4d3a     | 480   | 1 | 会議室で図面を指していた赤い光。銃に縛ると、少しだけ右を指す。           | mov=4 acc=-1
@@ -293,16 +293,16 @@ export default [
     tac_l_itohiki | 指示光「糸引き」     | 糸引き | pa_laser.1 #3f6468 #63e0b0     | 16500 | 4 | 船大工の墨糸のように、まっすぐ一本。銃身と光の狂いは爪の厚みもない。     | acc=9 mov=19 han=2 kg=0.08
     // ==== light and laser ====
     @ slot=tac fits=hand lamp=1 laser=1 kg=0.12
-    tac_h_kenyo   | 灯光兼用の拳銃箱     | 兼用箱 | pa_combo #59666c #ff4d3a       | 7800  | 3 | 上が灯り、下が赤い光。つまみの向きは、暗がりで触って覚えるしかない。     | mov=13 han=-4
-    tac_h_sunairo | 砂色の兼用拳銃灯     | 砂兼用 | pa_combo #a18d66 #63e07a       | 16000 | 4 | 緑の光と白い灯りをひとつに収めた警備隊の試作品。銘板は削り取られている。 | mov=18 acc=5 han=-2
-    tac_h_futatsuboshi | 拳銃灯「二つ星」 | 二つ星 | pa_combo.2 #37505c #ffd36a     | 34000 | 5 | 白い星と金の星が並んで灯る。抜いた拍子に点き、しまえば黙って消える。     | mov=24 acc=9 han=5 kg=0.09
+    tac_h_kenyo   | 灯光兼用の拳銃箱     | 兼用箱 | pa_combo #59666c #ff4d3a       | 7800  | 3 | 上が灯り、下が赤い光。つまみの向きは、暗がりで触って覚えるしかない。     | mov=13 han=-4 lamp=2
+    tac_h_sunairo | 砂色の兼用拳銃灯     | 砂兼用 | pa_combo #a18d66 #63e07a       | 16000 | 4 | 緑の光と白い灯りをひとつに収めた警備隊の試作品。銘板は削り取られている。 | mov=18 acc=5 han=-2 lamp=2
+    tac_h_futatsuboshi | 拳銃灯「二つ星」 | 二つ星 | pa_combo.2 #37505c #ffd36a     | 34000 | 5 | 白い星と金の星が並んで灯る。抜いた拍子に点き、しまえば黙って消える。     | mov=24 acc=9 han=5 kg=0.09 lamp=3
     @ slot=tac fits=long lamp=1 laser=1 kg=0.28
     tac_l_kasane  | 重ね付けの灯光具     | 重ね付 | pa_combo.2 #a83f33 #ff6a4a     | 2200  | 2 | 懐中電灯の下に工場の指示光を針金で縛った二階建て。意外なほど外れない。   | mov=9 han=-7 kg=0.4
-    tac_l_nidan   | 二段の灯光具         | 二段   | pa_combo.2 #6b7450 #ff4d3a     | 4200  | 2 | 上段の灯りは広く、下段の光は細い。まじめに作ってある分、かさばる。       | mov=11 han=-5
-    tac_l_hirabako | 平箱の灯光具        | 平箱灯 | pa_combo.1 #596468 #ff4d3a     | 8400  | 3 | つまみは二つ、灯りと光。手袋のまま選べるように、形を変えてある。         | mov=14 han=-3
-    tac_l_senkan  | 感圧板付きの灯光具   | 感圧灯 | pa_combo.3 #66705a #ff4d3a     | 9900  | 3 | 溝の入った板を押すと点く。握りの裏に貼れば、構えたまま指が届く。         | mov=16 han=-2 kg=0.3
-    tac_l_sentan  | 警備隊の平箱灯       | 警備灯 | pa_combo.1 #a18d66 #63e07a *shield | 17500 | 4 | ウォーデンの銃に載っていた一体型。角の番号を追うと、行方不明者に行き着く。 | 2x1 mov=19 acc=6 han=-3
-    tac_l_kanban  | 残量計付きの灯光具   | 残量灯 | pa_combo.3 #3c4752 #63d6e0     | 21500 | 4 | 小窓に電池の残りが出る。暗がりの奥で急に消えないことが、いちばんの性能。 | mov=20 acc=5 rel=4 han=-1
-    tac_l_miotsukushi | 灯光具「澪標」   | 澪標   | pa_combo.1 #7a3f30 #ffc45a *helm | 48000 | 5 | 浅瀬に立つ水路の標の名。霧の中へ伸びる金の線をたどれば、弾もそこへ行く。 | 2x1 mov=26 acc=12 stl=6 han=3 kg=0.24
+    tac_l_nidan   | 二段の灯光具         | 二段   | pa_combo.2 #6b7450 #ff4d3a     | 4200  | 2 | 上段の灯りは広く、下段の光は細い。まじめに作ってある分、かさばる。       | mov=11 han=-5 lamp=2
+    tac_l_hirabako | 平箱の灯光具        | 平箱灯 | pa_combo.1 #596468 #ff4d3a     | 8400  | 3 | つまみは二つ、灯りと光。手袋のまま選べるように、形を変えてある。         | mov=14 han=-3 lamp=2
+    tac_l_senkan  | 感圧板付きの灯光具   | 感圧灯 | pa_combo.3 #66705a #ff4d3a     | 9900  | 3 | 溝の入った板を押すと点く。握りの裏に貼れば、構えたまま指が届く。         | mov=16 han=-2 kg=0.3 lamp=2
+    tac_l_sentan  | 警備隊の平箱灯       | 警備灯 | pa_combo.1 #a18d66 #63e07a *shield | 17500 | 4 | ウォーデンの銃に載っていた一体型。角の番号を追うと、行方不明者に行き着く。 | 2x1 mov=19 acc=6 han=-3 lamp=2
+    tac_l_kanban  | 残量計付きの灯光具   | 残量灯 | pa_combo.3 #3c4752 #63d6e0     | 21500 | 4 | 小窓に電池の残りが出る。暗がりの奥で急に消えないことが、いちばんの性能。 | mov=20 acc=5 rel=4 han=-1 lamp=2
+    tac_l_miotsukushi | 灯光具「澪標」   | 澪標   | pa_combo.1 #7a3f30 #ffc45a *helm | 48000 | 5 | 浅瀬に立つ水路の標の名。霧の中へ伸びる金の線をたどれば、弾もそこへ行く。 | 2x1 mov=26 acc=12 stl=6 han=3 kg=0.24 lamp=3
   `),
 ];
