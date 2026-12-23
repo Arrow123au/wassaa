@@ -478,7 +478,7 @@ function recoverHere() {
   clearMark();
   save(p);
   safe(() => Screens.refresh(), 'screens.refresh');
-  if (RECOVER_MSG[how]) toast(...RECOVER_MSG[how]);
+  if (RECOVER_MSG[how]) { clearToasts(); toast(...RECOVER_MSG[how]); }   // this says more than 'loaded'
 }
 /** Another tab has saved while a raid runs here. */
 function otherSaved(other) {
@@ -490,6 +490,7 @@ function otherSaved(other) {
   clearRaid();
   show('hub');
   takeLocal();
+  clearToasts();
   toast('別のタブで続けたため、ここでのレイドは終わった', 'warn', 6000);
   if (G.profile.inRaid) raidElsewhere(G.profile.inRaid.at);
 }
