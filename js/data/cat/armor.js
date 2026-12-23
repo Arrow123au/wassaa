@@ -183,10 +183,10 @@ export default [
     // night and heat
     @ 2x1 kg=0.4
     aux_monotube  | 単眼の暗視筒         | 暗視筒 | ar_nv.0 #5a6562       | 16500 | 3 | 片目に緑の世界、片目に闇。慣れるまでは階段で必ず一度つまずく。 | kg=0.35 sight=14 flash=-15 aim=-1 nv=26
-    aux_bino      | 双眼の暗視装置       | 双暗視 | ar_nv.1 *moon         | 31000 | 4 | 夜間班の額にあった双筒。距離感は戻るが、閃光を浴びると目が焼ける。 | 2x2 kg=0.6 sight=22 flash=-30 nv=34
+    aux_bino      | 双眼の暗視装置       | 双暗視 | ar_nv.1 *moon         | 31000 | 4 | 夜間班の額にあった双筒。距離感は戻るが、閃光を浴びると目が焼ける。 | 2x2 kg=0.6 sight=22 flash=-30 nv=31
     aux_thermclip | 着脱式の熱感眼       | 熱感眼 | ar_nv.2               | 42000 | 4 | 霧越しに体温の影だけが赤く立つ。輪郭がにじむので、狙いは甘くなる。 | kg=0.5 heat=9 sight=-6 aim=-2
     aux_thermcam  | 船火事用の熱画像機   | 熱画像 | ar_nv.4               | 36000 | 4 | 煙の中の人を探すための手持ち機。画面をのぞく間、周りは見えない。 | 2x2 kg=0.9 heat=9 sight=-15 map=shipyard
-    aux_quad      | 四眼の熱融合装置     | 四眼   | ar_nv.3 *eye          | 94000 | 5 | 光と熱を一枚の絵に重ねる最後期の試作。首にかかる重さは値段の重さ。 | 2x2 kg=0.9 heat=12 sight=12 flash=-20 nv=45
+    aux_quad      | 四眼の熱融合装置     | 四眼   | ar_nv.3 *eye          | 94000 | 5 | 光と熱を一枚の絵に重ねる最後期の試作。首にかかる重さは値段の重さ。 | 2x2 kg=0.9 heat=12 sight=12 flash=-20 nv=42
     aux_lampscope | 灯台守の夜光鏡       | 夜光鏡 | ar_nv.5 *tower        | 12500 | 3 | 弁当箱ほどの初期の暗視鏡。映りは粗いが、灯台の夜はこれで足りた。 | 2x2 kg=1.3 sight=11 hear=-3 nv=22
     // one eye
     @ 2x1 kg=0.3

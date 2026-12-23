@@ -186,7 +186,7 @@ export function bestFind(items, p = null) {
   return best;
 }
 const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
-const senses = (d) => ['hear', 'sight', 'fog', 'flash', 'aim', 'heat'].reduce((s, k) => s + (d[k] || 0), 0);
+const senses = (d) => ['hear', 'sight', 'nv', 'fog', 'flash', 'aim'].reduce((s, k) => s + (d[k] || 0), 0) + (d.heat || 0) * 3;   // heat counts in metres: one is worth about 3 %
 const WORTH = {
   weapon: (it) => mean(gunBars(it).map((b) => b.p)) * 20 * (0.6 + 0.4 * share(it)),
   armor: (it, d) => (d.tier || 0) * 10 + share(it) * 9 + (d.cov || []).length, helmet: (it, d) => d.tier * 10 + share(it) * 9 + (d.face ? 2 : 0) + senses(d) * 0.05,

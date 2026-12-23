@@ -88,7 +88,7 @@ export default [
     st_t_light | 星明かりの精密鏡 | 星明鏡 | pa_prism #375754 #ad8c64 *crane | 46500 | 5 | 観測所の職人が小さな星をひとつだけ映るように磨いた。 | 2x1 kg=0.39 fits=long acc=22 mov=-5 han=-4 zoom=1.7 nv=42
 
     @ slot=tac
-    tac_t_bolt | ねじ留めの小灯 | ねじ灯 | pa_light #967354 #3f4241 *wave | 700 | 1 | 工場の手元灯を削った。握った手の先を明るくする。 | kg=0.05 fits=hand han=-2 lamp=1
+    tac_t_bolt | ねじ留めの小灯 | ねじ灯 | pa_light #967354 #3f4241 *wave | 700 | 1 | 工場の手元灯を削った。握った手の先を明るくする。 | kg=0.05 fits=hand han=-2 lamp=2
     tac_t_pin | 測量用の赤い点 | 測量点 | pa_laser #967354 #3f4241 *wave | 1300 | 1 | 物差しの上に落とす赤い点。今は照準の代わり。 | kg=0.05 fits=hand acc=4 han=-3 laser=1
     tac_t_chalk | 白墨形の細灯 | 白墨灯 | tp_keylamp #967354 #3f4241 *wave | 750 | 1 | 机から転がり落ちにくい角形。廊下を照らしたまま歩ける。 | kg=0.04 fits=hand mov=4 acc=-3 lamp=1
     tac_t_spoon | 釣り匙の豆電灯 | 釣り灯 | pa_light.1 #674c3b #c17d60 *bird | 1400 | 1 | 魚を誘う小さな光がつく。先端の重りで構えが戻る。 | kg=0.06 fits=hand stl=5 han=-4 lamp=1
@@ -109,7 +109,7 @@ export default [
     tac_t_road | 道路灯の予備球 | 予備灯 | tp_keylamp.3 #773938 #dfae76 *crab | 1450 | 1 | 灯りの修理車に一つ余っていた。狙いを戻す目安に使う。 | kg=0.16 fits=long stl=6 mov=-4 lamp=2
     tac_t_flare | 巡回灯の一段目 | 巡回灯 | pa_light.4 #466687 #c9c7ad *crane | 950 | 1 | 壊れた強弱切り替えが弱で止まっている。ケースは頑丈だ。 | kg=0.22 fits=long rel=5 han=-5 lamp=1
     tac_t_jig | 仮止めの目印光 | 仮止光 | pa_laser.1 #424c54 #cdd4c9 *leaf | 1450 | 1 | 仮組みの鉄骨をそろえた。歩きながらでも印が分かる。 | kg=0.09 fits=long mov=6 acc=-3 laser=1
-    tac_t_step | 桟段の広角灯 | 桟段灯 | tp_beam #967354 #3f4241 *wave | 2500 | 2 | 階段を一度に何段も照らす幅がある。走り込みに。 | kg=0.27 fits=long mov=9 han=-5 lamp=2
+    tac_t_step | 桟段の広角灯 | 桟段灯 | tp_beam #967354 #3f4241 *wave | 2500 | 2 | 階段を一度に何段も照らす幅がある。走り込みに。 | kg=0.27 fits=long mov=9 han=-5 lamp=1
     tac_t_mast | 帆柱の筒灯 | 帆柱灯 | pa_light.5 #4b645a #beb99a *paw | 2750 | 2 | 前に重さが寄る。甲板の先まで見回すための灯り。 | kg=0.28 fits=long rec=-9 mov=-5 lamp=2
     tac_t_arrow | 矢印の墨出し光 | 矢印光 | pa_laser.2 #8d8b81 #3a5056 *flower | 1400 | 2 | 溶接前に線を引く器械だった。中心だけが細く光る。 | kg=0.12 fits=long acc=10 stl=-4 laser=1
     tac_t_arch | 橋桁の兼用箱 | 橋桁灯 | pa_combo.2 #745044 #c69961 *fish | 1550 | 2 | 橋の下でも見やすい灯りと、ひとつの点がつく。 | kg=0.29 fits=long stl=8 han=-7 lamp=1 laser=1

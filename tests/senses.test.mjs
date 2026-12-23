@@ -9,9 +9,11 @@ import { emit } from '../js/core/events.js';
 import { G } from '../js/core/state.js';
 import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
+import { PART_STATS } from '../js/data/gunsys.js';
 import { gunDef, partFits } from '../js/game/gun.js';
 import { newItem } from '../js/game/itemutil.js';
 import { emptyLoadout } from '../js/game/profile.js';
+import { better } from '../js/ui/invlist.js';
 import { factLine, factRows } from '../js/ui/itemfacts.js';
 import { Raid } from '../js/raid/raid.js';
 import { lighthouseBeam } from '../js/render/cape.js';
@@ -77,7 +79,7 @@ test('the weather table is the only source of sight distances', () => {
 
 // ---------------------------------------------------------------- night vision
 
-const GOGGLES = ['aux_t_cave', 'aux_lampscope', 'aux_monotube', 'aux_bino', 'aux_quad'];      // by price
+const GOGGLES = ['aux_t_cave', 'aux_lampscope', 'aux_monotube', 'aux_bino', 'aux_quad', 'x_aux_abyss'];      // by price
 const AMPLIFIERS = ['st_t_dawn', 'st_nt_yomawari', 'st_nt_futatsume', 'st_t_light'];
 const PLAIN = { st_t_dawn: 'st_sc_ashibumi', st_nt_yomawari: 'st_sc_sabaku', st_nt_futatsume: 'st_sc_misaki', st_t_light: 'st_sc_misaki' };   // plain glass: as dear or dearer
 
@@ -90,7 +92,7 @@ test('whoever pays for night vision sees farther at night than the man with a ki
     assert.ok(r > before, ITEMS[id].name + ': ' + m(r).toFixed(1) + ' m after ' + m(before).toFixed(1) + ' m');
     before = r;
   }
-  for (const id of ['helm_quad', 'x_aux_abyss', 'aux_t_press']) assert.ok(eye(id) > torch + 0.8 * T, ITEMS[id].name);
+  for (const id of ['helm_quad', 'aux_t_press']) assert.ok(eye(id) > torch + 0.8 * T, ITEMS[id].name);
   assert.ok(before < 17.2 * T, 'and nobody sees at night as far as in light fog');
   for (let i = 1; i < GOGGLES.length; i++) assert.ok(ITEMS[GOGGLES[i]].value > ITEMS[GOGGLES[i - 1]].value, 'the list goes by price');
 });
@@ -204,11 +206,28 @@ test('gun lamps come in three strengths, which the card shows and the night resp
   assert.match(card('tac_l_todaimori'), /ライト 強い\|夜の見通し \+25%/);
   assert.match(card('tac_l_todaimori'), /敵が光に気づく 17 m/);
   assert.match(card('aux_monotube'), /夜の見通し \+26%/);
-  assert.match(factLine('aux_quad'), /熱を見る 12 m · 夜の見通し \+45%/);
+  assert.match(factLine('aux_quad'), /熱を見る 12 m · 夜の見通し \+42%/);
   // what sits on the gun helps only the eye behind it, and says so; the lamp beside it always counts
   assert.match(card('st_nt_futatsume'), /夜の見通し \+34%（狙う間）/);
   assert.match(card('st_th_koba'), /熱を見る 6 m（狙う間）/);
   assert.match(card(newItem('ar_kestrel', { p: { tac: 'tac_l_todaimori', st: 'st_nt_futatsume' } })), /ライト 強い\|夜の見通し \+25%\|夜の見通し \+34%（狙う間）/);
+});
+
+test('no lamp, goggle, thermal device or amplifying scope is matched in everything by one that costs no more', () => {
+  const worth = (d) => ({ lamp: d.lamp || 0, laser: d.laser ? 1 : 0, nv: d.nv || 0, heat: d.heat || 0, zoom: d.zoom || 1, tier: d.tier || 0, dur: d.dur || 0, speed: d.speedMul || 1, room: d.noaux ? 0 : 1, light: -(d.type === 'part' ? 0 : d.weight),
+    ...Object.fromEntries(['hear', 'sight', 'fog', 'flash', 'aim'].map((k) => [k, d[k] || 0])), ...Object.fromEntries(Object.keys(PART_STATS).map((k) => [k, (d.mod?.[k] || 0) * PART_STATS[k].good])) });
+  const all = Object.values(ITEMS).filter((d) => ['part', 'aux', 'helmet'].includes(d.type) && (d.lamp || d.nv || d.heat));
+  for (const a of all) for (const b of all) {
+    if (a === b || a.type !== b.type || a.slot !== b.slot || b.value > a.value || !(a.fits || []).every((f) => b.fits.includes(f))) continue;
+    const x = worth(a), y = worth(b);
+    assert.ok(Object.keys(x).some((k) => x[k] > y[k]), a.name + ' (' + a.value + ' CR) does nothing better than ' + b.name + ' (' + b.value + ' CR)');
+  }
+});
+
+test('the arrow in the bag knows night vision and warmth: nobody is told to keep the brass spyglass instead', () => {
+  const arrow = (id, worn) => better(newItem(id), newItem(worn));
+  for (const id of ['aux_lampscope', 'aux_monotube', 'aux_bino', 'aux_quad', 'x_aux_abyss', 'aux_thermcam']) assert.equal(arrow(id, 'aux_spyglass'), 1, ITEMS[id].name);
+  assert.ok(arrow('aux_quad', 'aux_bino') === 1 && arrow('aux_bino', 'aux_monotube') >= 0 && arrow('x_aux_abyss', 'aux_quad') >= 0, 'the dearest are not called worse');
 });
 
 test('a gun keeps the brightest of its lamps, a helmet can carry one too', () => {
