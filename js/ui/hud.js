@@ -33,14 +33,14 @@ import { tx as textHTML, ph as phrase } from './dialog.js';
 /* ------------------------------------------------------------------------------------------------
  * Constants
  * ---------------------------------------------------------------------------------------------- */
-const C_BONE = '#e8e4d8', C_MIST = '#9fb3ab', C_RED = '#ff4d3a', C_OCHRE = '#d6b56c';
+const C_BONE = '#e8e4d8', C_MIST = '#9fb3ab', C_RED = '#ff4d3a', C_OCHRE = '#d6b56c', C_SODIUM = '#ffb44a';
 const C_SHADE = 'rgba(4,7,6,0.62)';
 const PING_N = 32, PING_LIFE = 1.25;
 const WEDGE_N = 8, WEDGE_LIFE = 1.35;
 const HIT_N = 10;
 const CH_N = 12;                                // edge chevrons drawn at most
 const BAND_ROW = 26;                            // first toast row under the column top: part of the top band
-const HIT_LIFE = [0.3, 0.34, 0.62];              // hit, armor, kill
+const HIT_LIFE = [0.3, 0.34, 0.62, 0.46];        // hit, armor, kill, a hit the 持ち味 of the gun made stronger
 const SLOW_STEP = 0.25;                         // s between low-rate refreshes (extract info, carried counts)
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
@@ -1716,6 +1716,7 @@ function drawCues(raid, dt) {
     let r1 = 5, r2 = 11, lw = 2.2, col = C_BONE;
     if (kind === 1) { r1 = 4; r2 = 8.5; lw = 2; col = C_MIST; }
     else if (kind === 2) { r1 = 7 + 3 * k; r2 = 17 + 4 * k; lw = 3; col = C_RED; }
+    else if (kind === 3) { r1 = 6 + 2 * k; r2 = 15 + 2 * k; lw = 2.8; col = C_SODIUM; }
     r1 += pop * 2; r2 += pop * 3;
     const a = 1 - k * k;
     xPath(x, y, r1, r2);
@@ -2529,10 +2530,10 @@ export const HUD = {
   /**
    * Hit confirmation at the target's screen position (from the hit/death event being dispatched),
    * or the screen centre when no position is known.
-   * @param {'hit'|'armor'|'kill'} kind
+   * @param {'hit'|'armor'|'kill'|'own'} kind  own: the 持ち味 of the gun made it stronger
    */
   hitMarker(kind) {
-    const k = kind === 'kill' ? 2 : kind === 'armor' ? 1 : 0;
+    const k = kind === 'kill' ? 2 : kind === 'own' ? 3 : kind === 'armor' ? 1 : 0;
     let slot = 0, old = -1;
     for (let i = 0; i < HIT_N; i++) {
       const a = hAge[i] >= HIT_LIFE[hKind[i]] ? 99 : hAge[i];

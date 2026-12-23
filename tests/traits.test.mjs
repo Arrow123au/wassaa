@@ -140,6 +140,7 @@ function hitFor(o, m, ammo = null, more = {}) {
 
 test('懐の一撃, 遠当て and 不意打ち: where and when a round is worth more', () => {
   const base = hitFor({}, 4).got.dmg;
+  assert.ok(hitFor({ tr: 'near' }, 4).got.own && !hitFor({ tr: 'near' }, 9).got.own && !hitFor({}, 4).got.own, 'the hit marker knows');
   assert.ok(Math.abs(hitFor({ tr: 'near' }, 4).got.dmg / base - TRAITS.near.k) < 0.01); assert.ok(Math.abs(hitFor({ tr: 'near' }, 9).got.dmg / base - 1) < 0.01);
   assert.ok(Math.abs(hitFor({ tr: 'far' }, 18).got.dmg / hitFor({}, 18).got.dmg - TRAITS.far.k) < 0.01); assert.ok(Math.abs(hitFor({ tr: 'far' }, 9).got.dmg / base - 1) < 0.01);
   const calm = { brain: true, set: (e) => { e.brain.state = 'patrol'; e.hurtT = 99; } }, awake = { brain: true, set: (e) => { e.brain.state = 'combat'; } };

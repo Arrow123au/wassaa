@@ -84,7 +84,7 @@ export function updateBullets(raid, dt) {
       const ang = Math.atan2(b.vy, b.vx);
       if (b.owner === player) raid.stats.hits++;
       const far = Math.hypot(ix - b.ox, iy - b.oy), dmg = b.dmg * (b.falloff ? falloffMul(b.falloff, far, b.range / COMBAT.reach.shot) : b.slug ? 1 : reachMul(b.range, far));
-      const h = { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: far / PX_PER_M, from: b.owner, ang, x: ix, y: iy };
+      const h = { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: far / PX_PER_M, from: b.owner, ang, x: ix, y: iy, own: b.strong ? 1 : 0 };
       if (b.tr) meet(b, best, h);
       const res = best.takeHit(raid, h);
       if ((b.tr || b.lit || b.stop) && !best.dead) leave(raid, b, best);

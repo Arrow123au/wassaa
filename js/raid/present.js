@@ -97,7 +97,7 @@ export function initPresent() {
     } else {
       play(snd, { x: e.x, y: e.y, vol: isPlayer(e.from) ? 1.5 : 1 });   // the shooter has to hear that it landed
       if (isPlayer(e.from)) {
-        hud(() => HUD.hitMarker(e.armored && e.blocked ? 'armor' : 'hit'));
+        hud(() => HUD.hitMarker(e.armored && e.blocked ? 'armor' : e.own ? 'own' : 'hit'));
         try { Input.haptic('hit'); } catch (err) { /* ignore */ }
       }
     }

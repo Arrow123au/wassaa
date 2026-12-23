@@ -63,13 +63,13 @@ function unaware(b, a) {
   return true;
 }
 
-/** Just before the round b meets a at m metres: what it is worth. h (the hit for takeHit) is changed in place. */
+/** Just before the round b meets a at m metres: what it is worth. h (the hit for takeHit) is changed in place; own: the 持ち味 made it stronger (the hit marker shows it). */
 export function meet(b, a, h) {
   const q = R[b.tr];
   switch (b.tr) {
-    case 'ambush': if (unaware(b, a)) h.dmg *= q.k; break;
-    case 'near': if (h.m <= q.m) h.dmg *= q.k; break;
-    case 'far': if (h.m >= q.m) h.dmg *= q.k; break;
+    case 'ambush': if (unaware(b, a)) { h.dmg *= q.k; h.own = 1; } break;
+    case 'near': if (h.m <= q.m) { h.dmg *= q.k; h.own = 1; } break;
+    case 'far': if (h.m >= q.m) { h.dmg *= q.k; h.own = 1; } break;
     case 'shred': h.armorDmg *= q.k; break;
     case 'gash': h.frag += q.frag; break;
     default: break;

@@ -317,7 +317,7 @@ export class Actor {
     }
     _shot++;
     if (bl) for (let i = n0; i < bl.length; i++) bl[i].shot = _shot;                                // the pellets of one shot stay together
-    if (bl && this.kind === 'player') for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo); bl[i].dmg *= tr.dmg; }
+    if (bl && this.kind === 'player') for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo); bl[i].dmg *= tr.dmg; bl[i].strong = tr.dmg > 1; }
     if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
     else if (bl && bl[n0] && d.wclass === 'shotgun' && pellets === 1) bl[n0].slug = true;       // one heavy ball is worth as much at the end of its way
     const recoil = 1 + (ammo.rec || 0) / 100;
@@ -523,7 +523,7 @@ export class Actor {
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
     if (h.from?.kind === 'player') { this.byRunner += dmg; this.lastHit = { zone, cls: h.cls, m: h.m || 0 }; }
-    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, x: h.x, y: h.y, ang: h.ang });
+    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang });
     if (this.hp <= 0) raid.kill(this, h.from);
     return { zone, dmg, blocked };
   }
