@@ -142,7 +142,7 @@ export const ITEMS = {
   },
   a762_fmj: {
     id: 'a762_fmj', name: '7.62mm FMJ弾', short: '762FMJ', type: 'ammo', w: 1, h: 1, weight: 0.02, value: 52,
-    rarity: 2, icon: 'ammo_rifle', tint: '#b07a45', desc: '重い7.62mm弾。当たった相手はまず止まる。',
+    rarity: 2, icon: 'ammo_rifle', tint: '#b07a45', desc: '重い7.62mm弾。軽い防具なら、着ていないのと同じだ。',
     caliber: '762', dmg: 56, pen: 34, armorDmg: 0.5, pellets: 1, stack: 40, tracer: '#ffd9a0',
   },
   a762_ap: {
@@ -152,7 +152,7 @@ export const ITEMS = {
   },
   a12_buck: {
     id: 'a12_buck', name: '12ga バックショット', short: '散弾', type: 'ammo', w: 1, h: 1, weight: 0.04, value: 30,
-    rarity: 1, icon: 'ammo_shell', tint: '#b8443a', desc: '8粒の鉛玉。素肌には地獄、装甲には無力。',
+    rarity: 1, icon: 'ammo_shell', tint: '#b8443a', desc: '八粒の鉛玉。素肌には地獄、装甲には無力。',
     caliber: '12g', dmg: 18, pen: 4, armorDmg: 0.22, pellets: 8, stack: 24, tracer: '#ffd49a',
     // per-pellet damage vs distance from the muzzle (metres): full to `full`, ×0.5 at `half`, never below `min`
     falloff: { full: 3, half: 10, min: 0.3 },

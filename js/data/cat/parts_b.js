@@ -239,7 +239,7 @@ export default [
   ...table('throw', `
     // ---- fragmentation
     @ kind=frag rad=4 fuse=3.2 thr=11 dmg=100 pen=22 kg=0.4
-    th_frag_tin   | 空き缶の手製弾       | 空き缶   | pb_th_frag.3 #9a8a5c #59664f | 850 | 1 | 桃の缶詰だったもの。いつ鳴るかは、作った者の気分しだい。 | rad=3 fuse=4.6 thr=9 dmg=80 pen=10 kg=0.55
+    th_frag_tin   | 空き缶の手製弾       | 空き缶   | pb_th_frag.3 #9a8a5c #59664f | 850 | 1 | 桃の缶詰だったもの。導火線が長すぎて、相手にも逃げる暇がある。 | rad=3 fuse=4.6 thr=9 dmg=80 pen=10 kg=0.55
     th_frag_egg   | 卵形の手榴弾         | 卵形     | pb_th_frag.0 #5e6545 #c79a4a *M | 1900 | 2 | 守備隊の標準品。黄色い帯が残っていれば、中身もたいてい生きている。 | dmg=95 pen=20 rad=3.8 thr=10
     th_frag_cast  | 鋳物の溝入り手榴弾   | 溝入り   | pb_th_frag.1 #59646a #9a4438 | 2600 | 2 | 溝に沿って割れる古い型。重くて遠くへは行かないが、大きな破片は板も抜く。 | rad=4.4 thr=8 dmg=108 pen=30 kg=0.75 fuse=3.8
     th_frag_stick | 柄付きの衝撃弾       | 柄付き   | pb_th_stick #6a7354 #9a6a3c *x | 4600 | 3 | 木の柄でよく飛ぶ。破片は少なく、狭い部屋の空気ごと殴りつける。 | rad=3.6 fuse=3.4 thr=16 dmg=150 pen=8 kg=0.6
@@ -247,7 +247,7 @@ export default [
 
     // ---- smoke in four colours
     @ kind=smoke rad=4.5 fuse=1.8 thr=12 dur=16 kg=0.45
-    th_smoke_orange | 救難用の橙煙筒     | 橙煙     | pb_th_can.0 #b9b7a4 #d07a34 *ship | 850 | 1 | 救命艇に備え付けの合図用。煙は薄いが、だれが見ても橙色だ。 | rad=3.2 dur=20 fuse=2.6 thr=9 kg=0.5
+    th_smoke_orange | 救難用の橙煙筒     | 橙煙     | pb_th_can.0 #b9b7a4 #d07a34 *ship | 850 | 1 | 救命艇に備え付けの合図用。広がりは小さいが、だれが見ても橙色だ。 | rad=3.2 dur=20 fuse=2.6 thr=9 kg=0.5
     th_smoke_white | 白い煙幕筒          | 白煙     | pb_th_can.0 #6b7577 #d8d2c0 *wave | 1100 | 1 | 霧の日に焚けば、どこまでが霧でどこからが煙か、だれにもわからない。 | dur=15 rad=4 fuse=2 thr=11
     th_smoke_green | 緑の煙幕筒          | 緑煙     | pb_th_can.0 #4d5848 #6f9a62 *leaf | 1700 | 2 | 迎えの船に場所を知らせる緑の煙。長くとどまり、上着に染みた色は落ちない。 | rad=4.6 dur=22 fuse=2 thr=12
     th_smoke_black | 黒煙つぼ            | 黒煙     | pb_th_can.3 #4c5557 #b8923e *flame | 5200 | 3 | 重油のすすを固めた平たい缶。通りひとつを夜にする。 | rad=7.5 fuse=2.5 thr=8 dur=30 kg=1
@@ -256,7 +256,7 @@ export default [
     @ kind=flash rad=5 fuse=1.6 thr=12 dur=4 kg=0.3
     th_flash_bean | 豆閃光弾             | 豆閃光   | pb_th_can.5 #8d979a #b8923e *star4 | 1500 | 2 | 握ると隠れる小ささ。写真館の閃光粉を詰めたのが始まりだという。 | rad=4 dur=2.8 thr=14 kg=0.15 fuse=1.8
     th_flash_std  | 六つ穴の閃光弾       | 六つ穴   | pb_th_can.1 #41697f #b9b7a4 *6 | 3900 | 3 | 扉のすき間から転がす一本。目を閉じて三つ数えてから入ること。 | dur=5
-    th_flash_twin | 二度光る閃光弾       | 二度光り | pb_th_can.4 #7d8f98 #9a4438 *bolt | 9800 | 4 | 一度目でやり過ごしたと思わせ、二度目で目を焼く。ウォーデンの突入班が使う。 | rad=6 dur=8 fuse=1.2 kg=0.36
+    th_flash_twin | 残光の閃光弾        | 残光   | pb_th_can.4 #7d8f98 #9a4438 *bolt | 9800 | 4 | 光は一瞬でも、目の奥に長く焼きつく。ウォーデンの突入班が使う。 | rad=6 dur=8 fuse=1.2 kg=0.36
 
     // ---- fire
     @ kind=fire rad=3 fuse=1.2 thr=10 dmg=12 dur=10 kg=0.6

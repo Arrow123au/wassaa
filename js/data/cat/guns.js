@@ -42,14 +42,14 @@ export default [
     smg_kibachi    | キバチ W9        | キバチ    | gun_wsp.4 #7d5230 #424a4b | 9200  | 2 | 木の銃床がついた古い型。重くて長い分だけ反動は素直。虫食い穴は名前とは関係ない。 | cal=9mm mag=32 rpm=500 acc=1.25 ctl=1.2 han=.66 dmg=1.02 rng=1.35 rel=.82 kg=4 tr=rest
     smg_tsuchi     | ツチバチ D45     | ツチバチ   | gun_wsp.2 #57503f #60625a | 9900  | 2 | 11.4mmをゆっくり刻む角ばった銃。泥の岸壁を引きずっても詰まらない。遠くの相手には届かない。 | cal=45 mag=25 rpm=450 acc=.88 ctl=1 han=.92 dmg=1.25 rng=.7 rel=1.45 kg=3.4 tr=sure
     smg_kumabachi  | クマバチ K45     | クマバチ   | gun_wsp.3 #2f3335 #4d4a3c | 11600 | 2 | 円い弾倉に四十五発。羽音の低い大きな蜂で、持って走ると腰が痛くなる。 | cal=45 mag=45 rpm=550 acc=.82 ctl=1.2 han=.66 dmg=1 rng=.9 rel=.95 kg=4.4 tr=pin noi=.9
-    smg_jigabachi  | ジガバチ J9      | ジガバチ   | gun_wsp.5 #4f5f62 #363d3f | 14600 | 3 | 銃身を伸ばした見張り用の型。低倍率の眼鏡つきで、9mmにしては遠くを刺す。 | cal=9mm mag=28 rpm=600 acc=1.6 ctl=1.1 han=.7 dmg=1 rng=1.45 rel=.9 kg=3.4 4x2 tr=far
+    smg_jigabachi  | ジガバチ J9      | ジガバチ   | gun_wsp.5 #4f5f62 #363d3f | 14600 | 3 | 銃身を伸ばした見張り用の型。9mmにしては遠くを刺すが、物陰で振り回すには長い。 | cal=9mm mag=28 rpm=600 acc=1.6 ctl=1.1 han=.7 dmg=1 rng=1.45 rel=.9 kg=3.4 4x2 tr=far
     smg_bekko      | ベッコウ B9      | ベッコウ   | gun_wsp.6 #a0692f #353c3e | 16200 | 3 | 速い回転を制退器で押さえ込んだ改造機。べっ甲色の樹脂は、汐路製作所の売れ残りだそうだ。 | cal=9mm mag=34 rpm=1080 acc=1.1 ctl=1.5 han=1.1 dmg=.88 rng=.92 rel=.76 noi=1.25 kg=2.8 tr=spin
     smg_suzume     | スズメバチ S45   | スズメバチ  | gun_wsp.7 #c08a34 #2c3234 | 21500 | 4 | 霧浜工廠の突入隊用。二本つないだ弾倉で息切れを隠す。巣をつつくなら、これを持つ側でいたい。 | cal=45 mag=30 rpm=860 acc=1.1 ctl=1.45 han=1.2 dmg=1.06 rng=.9 rel=1.04 noi=1.15 kg=3.2 tr=topup eq=1.1 rl=1.25
     @ cls=smg fam=trn auto=1 sup=1 noi=0.5
     smg_hime       | ヒメウミツバメ D9 | ヒメツバメ  | gun_trn.1 #54646a #474f50 | 10800 | 2 | 夜釣り船に見せかけた巡視艇の備品。小さく静かで、弾倉も小さい。 | cal=9mm mag=16 rpm=640 acc=1 ctl=1.1 han=1.25 dmg=1.02 rng=1 rel=1.04 kg=1.7 tr=topup rl=1.3 noi=.5
     smg_koshijiro  | コシジロ C45     | コシジロ   | gun_trn.0 #5b6562 #3a4243 | 15200 | 3 | もともと音より遅い11.4mmを消音器に通した銃。聞こえるのは遊底の金属音くらいだ。 | cal=45 mag=20 rpm=450 acc=1.15 ctl=1 han=.82 dmg=1.32 rng=1.15 rel=1.2 kg=3.3 tr=ambush noi=.45
     smg_kurotsuba  | クロウミツバメ X9 | クロツバメ  | gun_trn.2 #262c2e #1f2527 | 16800 | 3 | つや消しの黒で塗り込めた潜入用。照準器の光まで外から見えない。手入れを怠ると消音器が目詰まりする。 | cal=9mm mag=26 rpm=700 acc=1.5 ctl=1.2 han=1.1 dmg=1.1 rng=1.15 rel=.68 kg=2.7 tr=first noi=.5
-    smg_anadori    | アナドリ A76     | アナドリ   | gun_trn.3 #4b5540 #3b4244 | 23800 | 4 | 7.62mm短を撃つ消音銃。侮れない重さの弾が、せき払いほどの音で出る。銃身はすぐ熱くなる。 | cal=762s mag=20 rpm=450 acc=1.15 ctl=.68 han=.82 dmg=1.18 rng=1.25 rel=.93 kg=3.8 tr=shove rl=.9 noi=.5
+    smg_anadori    | アナドリ A76     | アナドリ   | gun_trn.3 #4b5540 #3b4244 | 23800 | 4 | 7.62mm短を撃つ消音銃。侮れない重さの弾が、せき払いほどの音で出る。肩への返りは、せき払いでは済まない。 | cal=762s mag=20 rpm=450 acc=1.15 ctl=.68 han=.82 dmg=1.18 rng=1.25 rel=.93 kg=3.8 tr=shove rl=.9 noi=.5
     smg_shirohara  | シロハラ N9      | シロハラ   | gun_trn.4 #a5a698 #495255 | 28500 | 5 | 黒崎精機が十二丁だけ組んだ特別品。通し番号の七番だけ行方が知れない。軽い弾しか使えないのが惜しい。 | cal=9mm mag=32 rpm=940 acc=1.6 ctl=1.5 han=1.25 dmg=1.02 rng=1.25 rel=1.2 kg=2.4 tr=stride mv=1.2 noi=.45
     @ cls=smg fam=tob auto=1
     smg_iwashi     | イワシ I9        | イワシ    | gun_tob.0 #4a5557 #7b8683 | 6700  | 1 | 銃床を省いた安物。群れで持たせるための銃で、一丁では心もとない。 | cal=9mm mag=22 rpm=900 acc=.66 ctl=.65 han=1.45 dmg=.85 rng=.74 rel=1.1 kg=1.5 tr=light
@@ -75,7 +75,7 @@ export default [
     @ cls=shotgun fam=cor
     sg_himeu      | ヒメウ H20       | ヒメウ    | gun_cor.0 #80593a #535c5c | 5900  | 1 | 小柄な20ゲージの半自動。湿地の猟師が使い込み、銃床の角が丸くなっている。湿気た弾で詰まりやすい。 | cal=20g mag=6 rpm=290 acc=0.96 ctl=1.05 han=1.08 dmg=0.88 rng=0.92 rel=0.7 kg=2.8 noi=0.86 tr=hush
     sg_kawau      | カワウ V12       | カワウ    | gun_cor.1 #40494a #333a3c | 9300  | 2 | 倉庫街の夜警が使った半自動。黒いばかりで愛想はないが、五発が途切れず出る。 | cal=12g mag=5 rpm=280 acc=1 ctl=0.92 han=0.88 dmg=1.05 rng=0.96 rel=1.28 kg=3.5 noi=0.84 tr=hush
-    sg_abi        | アビ A20         | アビ     | gun_cor.2 #5d6f74 #3e4648 | 9600 | 2 | 弾倉を差し替えて使う20ゲージ。深く潜る鳥のように、長い廊下でも息が続く。 | cal=20g mag=10 rpm=290 acc=0.92 ctl=1.15 han=1.1 dmg=0.9 rng=0.9 rel=0.95 kg=3 rl=1.3 noi=1 tr=topup
+    sg_abi        | アビ A20         | アビ     | gun_cor.2 #5d6f74 #3e4648 | 9600 | 2 | 弾倉を差し替えて使う20ゲージ。深く潜る鳥のように、十発撃つまで息が続く。 | cal=20g mag=10 rpm=290 acc=0.92 ctl=1.15 han=1.1 dmg=0.9 rng=0.9 rel=0.95 kg=3 rl=1.3 noi=1 tr=topup
     sg_katsuo     | カツオドリ C12   | カツオドリ  | gun_cor.3 #596043 #4b5354 | 16200 | 3 | 臨検班が船倉に飛び込むときの一丁。箱型弾倉に八発。重心が前にあり、腕がすぐ疲れる。 | cal=12g mag=8 rpm=250 acc=1.05 ctl=1.15 han=0.85 dmg=1.05 rng=1.1 rel=1.05 kg=4.5 rl=1.4 eq=0.75 mv=0.8 tr=bore
     sg_umigara    | ウミガラス G12   | ウミガラス  | gun_cor.4 #2c3233 #59625f | 17400 | 3 | 前後を詰めた黒い半自動。回転が速く、離れるほど粒が散る。扉の前に立つ役の銃だ。 | cal=12g mag=10 rpm=330 acc=0.8 ctl=1.15 han=1.3 dmg=1.12 rng=0.74 rel=1.15 kg=3.3 noi=1.1 rl=1.15 tr=near
     sg_pelican    | ペリカン D12     | ペリカン   | gun_cor.5 #6b6f62 #3f4749 | 24500 | 4 | 円筒弾倉に二十発を抱えた自動散弾銃。のど袋が空になるまで止まらない。運ぶ者には気の毒な重さ。 | cal=12g mag=20 rpm=220 auto=1 acc=0.9 ctl=1.3 han=0.65 dmg=1.12 rng=0.95 rel=1.15 kg=6.2 5x2 noi=1.15 tr=spin
@@ -100,7 +100,7 @@ export default [
     ar_misago    | ミサゴ U76       | ミサゴ    | gun_kum.3 #446069 #3d4648 | 17300 | 2 | 海辺のタカの名をもらった船上型。塩に強い塗りの下は昔ながらの造り。波間の的には照準器が助けになる。 | cal=762s mag=30 rpm=500 acc=1.1 ctl=0.85 han=1 dmg=1 rng=1.08 rel=1.35 kg=3.7 tr=trace noi=1.05
     ar_otaka     | オオタカ G54     | オオタカ   | gun_kum.4 #3d443c #2f3536 | 24200 | 3 | 黒崎精機が古い機関部を今風に仕立て直した。前の握りで低く構えられる。直すには専用の工具がいる。 | cal=545 mag=40 rpm=900 acc=1.25 ctl=1.35 han=1.1 dmg=0.9 rng=1.1 rel=0.72 kg=3.5 tr=rest noi=1
     ar_inuwashi  | イヌワシ E76     | イヌワシ   | gun_kum.5 #6b4a32 #333a3b | 27200 | 3 | 大きな円筒弾倉をつけた支援型。山の部隊が尾根を押さえるのに使った。担いで登った者は無口になる。 | cal=762s mag=50 rpm=640 acc=0.9 ctl=1.25 han=0.65 dmg=1.02 rng=1.1 rel=1.2 kg=5.2 tr=pin mv=0.85 noi=1.15
-    ar_kanmuri   | カンムリワシ C54 | カンムリワシ | gun_kum.6 #8d8a6c #39474c | 31500 | 3 | 南の離島で見つかった改良型。眼鏡と軽い前床で、まっすぐ飛ぶ細い弾をよく生かす。湿気でさびやすい。 | cal=545 mag=30 rpm=600 acc=1.6 ctl=1.25 han=1.1 dmg=1.05 rng=1.42 rel=0.66 kg=3.2 tr=far noi=0.9
+    ar_kanmuri   | カンムリワシ C54 | カンムリワシ | gun_kum.6 #8d8a6c #39474c | 31500 | 3 | 南の離島で見つかった改良型。長い銃身と軽い前床で、まっすぐ飛ぶ細い弾をよく生かす。湿気でさびやすい。 | cal=545 mag=30 rpm=600 acc=1.6 ctl=1.25 han=1.1 dmg=1.05 rng=1.42 rel=0.66 kg=3.2 tr=far noi=0.9
     ar_owashi    | オオワシ X76     | オオワシ   | gun_kum.7 #23292a #4c5144 | 42500 | 4 | 流氷の海で働く隊の特注。弾倉を二つ束ね、消音器を固定してある。翼を広げたように幅をとる。 | cal=762s mag=30 rpm=620 sup=1 noi=0.52 no=mz acc=1.3 ctl=1.2 han=0.75 dmg=1.2 rng=0.95 rel=1.2 kg=4.9 tr=topup rl=1.4
     @ cls=rifle fam=vul
     ar_karakara  | カラカラ C76     | カラカラ   | gun_vul.0 #8a5c38 #4a5152 | 12800 | 1 | 長い木の銃床をつけた儀礼銃。式典で空砲を撃つのが仕事で、実戦の跡は少ない。取り回しは悪い。 | cal=762 mag=10 rpm=360 acc=1.3 ctl=0.86 han=0.65 dmg=1.03 rng=1.2 rel=1.1 kg=4.4 tr=shell noi=1.1
@@ -129,7 +129,7 @@ export default [
     dmr_sasagoi   | ササゴイ G56     | ササゴイ   | gun_her.0 #6f4b30 #3f4748 | 19600 | 1 | 疑似餌で魚を釣る小さなサギの名。川べりの密猟者が使った木製の銃で、弾倉は浅い。 | cal=556 mag=6 rpm=210 acc=1.15 ctl=0.9 han=0.88 dmg=1.1 rng=0.88 rel=0.86 kg=4 tr=ambush noi=0.82
     dmr_goisagi   | ゴイサギ N76     | ゴイサギ   | gun_her.1 #39424a #4c5558 | 29000 | 2 | 夜に鳴く鳥の銃。暗所用の太い眼鏡を載せ、灯りの消えた埠頭を見張っていた。眼鏡の分だけ重い。 | cal=762 mag=10 rpm=175 acc=1.1 ctl=0.96 han=0.66 dmg=1 rng=1.06 rel=1.1 kg=5.8 nv=24 tr=ambush noi=0.92
     dmr_aosagi    | アオサギ B68     | アオサギ   | gun_her.2 #587184 #454e52 | 31500 | 2 | じっと待って一突きにする鳥。6.8mmで反動が軽く、二発目が早い。細い造りで乱暴な扱いを嫌う。 | cal=68 mag=14 rpm=400 acc=1.08 ctl=1.6 han=1.04 dmg=0.88 rng=1 rel=0.7 kg=4.4 tr=first
-    dmr_kounotori | コウノトリ S86   | コウノトリ  | gun_her.3 #55594d #343b3c | 42500 | 3 | 8.6mmを自動で送る大物。運んでくるのは赤ん坊ではない。五発しか入らず、二脚なしでは話にならない。 | cal=86 mag=5 rpm=115 acc=1.15 ctl=0.85 han=0.68 dmg=1.21 rng=1.38 rel=1.04 kg=8 6x2 tr=rest mv=0.8
+    dmr_kounotori | コウノトリ S86   | コウノトリ  | gun_her.3 #55594d #343b3c | 42500 | 3 | 8.6mmを半自動で送る大物。運んでくるのは赤ん坊ではない。五発しか入らず、二脚なしでは話にならない。 | cal=86 mag=5 rpm=115 acc=1.15 ctl=0.85 han=0.68 dmg=1.21 rng=1.38 rel=1.04 kg=8 6x2 tr=rest mv=0.8
     dmr_tancho    | タンチョウ T76   | タンチョウ  | gun_her.4 #c9c7ba #3a4245 | 70500 | 5 | 黒崎精機の最上位。白い銃床に朱の封印が一つ。千の試し撃ちに通った銃だけが世に出た。長くて重い。 | cal=762 mag=12 rpm=240 acc=1.6 ctl=1.3 han=0.66 dmg=1.36 rng=1.4 rel=1.25 kg=6.3 6x2 tr=first
     @ cls=sniper fam=owl
     sr_konoha     | コノハズク K56   | コノハズク  | gun_owl.0 #7b5c3e #6e7775 | 16200 | 1 | 5.56mmの軽い手動式。害鳥駆除の組合が貸し出していた。狙いは確かでも、一発で倒れる相手は少ない。 | cal=556 mag=5 rpm=74 acc=1.12 ctl=1.4 han=1.35 dmg=0.78 rng=0.7 rel=1 noi=0.8 kg=2.9 4x2 tr=thrift
@@ -158,7 +158,7 @@ export default [
     a22_sp   | 5.6mm 平頭弾          | 22平頭 | am_pistol.1 #c9a15b #8f9592 | 13 | 2 | 先を平たくつぶした鉛の弾。小さい口径なりに傷口を広げる工夫だ。 | dmg=30 pen=1 ad=8 frag=25 spd=-10
     a22_ap   | 5.6mm 鋼芯弾          | 22鋼芯 | am_pistol.2 #7b8f8a #262c2d | 28 | 3 | 縫い針ほどの鋼を芯にした変わり種。薄い防刃着なら通る。厚着の相手に見栄を張るための弾。 | dmg=18 pen=17 ad=36 tr=#ffb27a
     a22_sub  | 5.6mm 静音弾          | 22静音 | am_pistol.4 #b3bab5 #45606f | 16 | 2 | 火薬を減らし、弾頭を重くしてある。消音器を通せば、戸を閉める音のほうが大きい。 | dmg=23 pen=3 ad=18 noi=-55 spd=-28 rec=-12
-    a22_mt   | 5.6mm 競技弾「細波」  | 22細波 | am_pistol.6 #d0ab60 #a9b0ac | 22 | 3 | 汐路製作所が選び抜いた五十発入り。風のない日の的に、同じ穴を空ける。 | dmg=22 pen=5 ad=20 acc=38 rec=-15 jam=-60
+    a22_mt   | 5.6mm 競技弾「細波」  | 22細波 | am_pistol.6 #d0ab60 #a9b0ac | 22 | 3 | 汐路製作所が選び抜いた弾の小箱。風のない日の的に、同じ穴を空ける。 | dmg=22 pen=5 ad=20 acc=38 rec=-15 jam=-60
     @ cal=9mm kg=0.008
     a9_tr    | 9mm 訓練弾            | 9訓練  | am_pistol.7 #a8aeaa #4f7fa0 | 15 | 1 | 青い樹脂の弾頭が目印。当たれば痛いが、砕けて壁の向こうへは抜けない。 | dmg=22 pen=3 ad=8 rec=-30 noi=-14 frag=-20
     a9_sp    | 9mm ホローポイント    | 9HP    | am_pistol.1 #c9a15b #a9683f | 42 | 2 | 先端のくぼみが体の中で花のように開く。布一枚の相手にだけ効く。 | dmg=49 pen=2 ad=10 frag=30
@@ -175,7 +175,7 @@ export default [
     a45_mt   | 11.4mm 競技弾「大筒」 | 45大筒 | am_pistol.6 #cfa65a #a3aaa6 | 88 | 3 | 三ツ瀬銃砲店が常連だけに分けた手詰め弾。火薬の量まで帳面につけてある。 | dmg=48 pen=14 ad=38 acc=32 rec=-14 jam=-50
     a45_ap   | 11.4mm 徹甲弾         | 45徹甲 | am_pistol.2 #56696a #20282a | 116 | 4 | 鈍い弾に硬い芯を与えた無理のある設計。軽い防具までなら、力ずくで押し通る。 | dmg=39 pen=27 ad=78 rec=20 tr=#ff9a6a jam=60
     @ cal=357 kg=0.012
-    a357_tr  | 9.1mm 鉛平頭弾        | 357鉛  | am_pistol.7 #b58a48 #7c8482 | 34 | 1 | 薬きょうの口まで鉛を詰めた的撃ち用。きれいな丸い穴が空く。弱い火薬で銃にも優しい。 | dmg=40 pen=4 ad=12 rec=-36 noi=-20 acc=10
+    a357_tr  | 9.1mm 鉛平頭弾        | 357鉛  | am_pistol.7 #b58a48 #7c8482 | 34 | 1 | 薬きょうの口まで鉛を詰めた的撃ち用。きれいな丸い穴が空く。弱い火薬で、手首にも耳にも優しい。 | dmg=40 pen=4 ad=12 rec=-36 noi=-20 acc=10
     a357_fmj | 9.1mm FMJ弾           | 357FMJ | am_pistol.0 #c9a15b #b8693f | 38 | 1 | 回転式のための長い薬きょう。胴に巻いた弾帯から一発ずつ抜いて込める。 | dmg=50 pen=16 ad=42
     a357_sp  | 9.1mm 強装HP弾        | 357HP  | am_pistol.1 #b9bfb9 #a55f3a | 82 | 3 | 火薬をぎりぎりまで詰めた開く弾。銀色の薬きょうは強装の印。手のひらがしびれる。 | dmg=74 pen=4 ad=22 frag=28 rec=28 noi=18
     a357_tc  | 9.1mm 信号曳光弾      | 357曳  | am_pistol.5 #a98648 #d84f38 | 66 | 2 | 救助隊が漂流者に位置を知らせた赤い光。弾としても一人前の威力がある。 | dmg=50 pen=15 ad=40 tr=#ff5540 noi=12 lit=1
@@ -196,13 +196,13 @@ export default [
     a545_fmj | 5.45mm FMJ弾          | 545FMJ | am_rifle.0 #6f7a56 #b8693f | 36  | 1 | 緑のさび止めを塗った鉄の薬きょう。細い弾が体の中で横を向く。 | dmg=40 pen=24 ad=40
     a545_sp  | 5.45mm 軟頭弾         | 545軟頭 | am_rifle.1 #6f7a56 #9aa09c | 66  | 2 | 猪の駆除に許可された弾。森林保護官の詰め所に、期限切れの箱が積んであった。 | dmg=58 pen=10 ad=18 frag=26 jam=50
     a545_sub | 5.45mm 静音弾         | 545静音 | am_rifle.4 #59654e #2f3942 | 70  | 3 | 長く重い弾頭を遅く送り出す。銃の動きが鈍るので、二発目は祈りながら引く。 | dmg=44 pen=20 ad=34 noi=-52 spd=-38 rec=-12 jam=160 stop=1
-    a545_tc  | 5.45mm 曳光弾         | 545曳光 | am_rifle.5 #6f7a56 #d8582e | 52  | 2 | 弾倉の底から三発目に入れておけば、残りが少なくなったとき光で教えてくれる。 | dmg=39 pen=24 ad=40 tr=#ff7048 lit=1
+    a545_tc  | 5.45mm 曳光弾         | 545曳光 | am_rifle.5 #6f7a56 #d8582e | 52  | 2 | 古参は弾倉の底から三発目に入れ、残りの合図にしていた。当てた相手も光るので、見失わずに済む。 | dmg=39 pen=24 ad=40 tr=#ff7048 lit=1
     a545_mt  | 5.45mm 選抜弾「千鳥」 | 545千鳥 | am_rifle.6 #7d7a4a #b0b6b0 | 108 | 3 | 工廠の検査官が良品だけを抜き、紙箱に千鳥の判を押した。遠くでも散らない。 | dmg=43 pen=27 ad=42 acc=32 spd=12 jam=-70
-    a545_ap  | 5.45mm 鉄芯弾         | 545鉄芯 | am_rifle.2 #6b5a3c #252c2d | 98  | 3 | 焼きを入れた鉄の芯。値段のわりによく抜け、銃身をよく傷める。 | dmg=38 pen=39 ad=54 tr=#ff9a6a acc=-12 jam=80
+    a545_ap  | 5.45mm 鉄芯弾         | 545鉄芯 | am_rifle.2 #6b5a3c #252c2d | 98  | 3 | 焼きを入れた鉄の芯。値段のわりによく抜けるが、よく詰まり、狙いも少し散る。 | dmg=38 pen=39 ad=54 tr=#ff9a6a acc=-12 jam=80
     a545_ap2 | 5.45mm 徹甲弾「千枚」 | 545千枚 | am_rifle.3 #333d33 #a3aca8 | 188 | 4 | 千枚通しにちなむ重金属の針。厚い防弾板の裏まで届く。撃つたびに今夜の稼ぎが減る。 | dmg=37 pen=46 ad=72 rec=14 tr=#ff7a52
     @ cal=556 kg=0.012
     a556_tr  | 5.56mm 訓練弾         | 556訓練 | am_rifle.7 #a5aca8 #5b86b0 | 30  | 1 | 射場の備品と印刷された紙箱入り。軽い弾頭で、二百歩も飛べばよいほうだ。 | dmg=32 pen=14 ad=16 rec=-34 noi=-16 spd=-18
-    a556_sp  | 5.56mm 軟頭弾         | 556軟頭 | am_rifle.1 #c9a15b #8f9693 | 72  | 2 | 狩猟用として売られた弾。軽装の相手には一発で足り、防弾板の前では無言になる。 | dmg=64 pen=11 ad=18 frag=26
+    a556_sp  | 5.56mm 軟頭弾         | 556軟頭 | am_rifle.1 #c9a15b #8f9693 | 72  | 2 | 狩猟用として売られた弾。軽装の相手には二発で足り、防弾板の前では無言になる。 | dmg=64 pen=11 ad=18 frag=26
     a556_fr  | 5.56mm 割裂弾「ざくろ」 | 556割裂 | am_rifle.8 #b9bfb9 #a8432f | 104 | 3 | 刻み目から割れて散る。傷は深くないが数が多く、血が止まりにくい。 | dmg=50 pen=14 ad=30 frag=60 acc=-12
     a556_sub | 5.56mm 亜音速弾       | 556亜音 | am_rifle.4 #aab2ad #34465a | 82  | 3 | 倍の重さの弾頭を、半分の速さで。消音器と組めば、霧の向こうで板を叩いたほどの音になる。 | dmg=49 pen=19 ad=36 noi=-54 spd=-40 rec=-12 jam=70 stop=1
     a556_tc  | 5.56mm 曳光弾         | 556曳光 | am_rifle.5 #c09a55 #e0512f | 56  | 2 | 封鎖線の夜は、この赤い線で縁取られていた。狙いを直すにも、恐れさせるにも使える。 | dmg=43 pen=26 ad=42 acc=12 tr=#ff5c3c noi=10 lit=1
@@ -221,7 +221,7 @@ export default [
   // ----- full-size rifle ammunition -----
   ...table('ammo', `
     @ cal=68 kg=0.017
-    a68_fmj  | 6.8mm FMJ弾           | 68FMJ  | am_rifle.0 #c2a566 #b06a40 | 66  | 1 | 工廠が次の標準にするはずだった中口径。よくできた弾だが、出回った数は少ない。 | dmg=53 pen=36 ad=50
+    a68_fmj  | 6.8mm FMJ弾           | 68FMJ  | am_rifle.0 #c2a566 #b06a40 | 66  | 1 | 工廠が次の標準にするはずだった中口径。よくできた弾だが、値段までよくできている。 | dmg=53 pen=36 ad=50
     a68_sp   | 6.8mm 狩猟弾          | 68狩猟 | am_rifle.1 #c2a566 #858c8a | 118 | 2 | 大鹿を一発で倒すための弾。肉を傷めすぎると猟師には不評だった。 | dmg=80 pen=16 ad=22 frag=30 rec=12
     a68_sub  | 6.8mm 重頭静音弾      | 68静音 | am_rifle.4 #a3aba6 #4a4a5c | 126 | 3 | シロハヤブサのために調合された遅い弾。雪の積もった夜なら、足音のほうが目立つ。 | dmg=62 pen=25 ad=44 noi=-54 spd=-40 rec=-12 stop=1
     a68_tc   | 6.8mm 曳光弾          | 68曳光 | am_rifle.5 #b0935a #e07a34 | 96  | 2 | 長い弾道を橙の線で描く。射手の隣で、観測役が目を細めるための弾。 | dmg=52 pen=36 ad=50 acc=10 tr=#ff9444 lit=1
@@ -244,9 +244,9 @@ export default [
     a86_ap   | 8.6mm 徹甲弾「錨」 | 86錨 | am_big.3 #3a4a4e #aab3b1 | 880 | 5 | 重装甲の兵を遠くから沈めるための弾。工廠の帳簿では、残り四十発となっている。 | dmg=88 pen=66 ad=95 rec=14 tr=#ff7a48
     @ cal=127 kg=0.115
     a127_fmj | 12.7mm FMJ弾          | 127FMJ | am_big.0 #b8924e #a5653e | 620 | 3 | 親指より太い実包。本来は船や車を撃つもので、人間は計算に入っていない。 | dmg=138 pen=50 ad=78
-    a127_sp  | 12.7mm 焼夷弾「漁火」 | 127漁火 | am_big.5 #a3814a #f08a34 | 980 | 4 | 着弾すると橙の火花を散らす。燃料庫の近くで撃った者の話は、又聞きしか残っていない。 | dmg=174 pen=35 ad=70 frag=30 tr=#ffa040 lit=1
+    a127_sp  | 12.7mm 火花弾「漁火」 | 127漁火 | am_big.5 #a3814a #f08a34 | 980 | 4 | 着弾すると橙の火花を散らす。燃料庫の近くで撃った者の話は、又聞きしか残っていない。 | dmg=174 pen=35 ad=70 frag=30 tr=#ffa040 lit=1
     a127_mt  | 12.7mm 精密弾「水平線」 | 127水平 | am_big.6 #cfab60 #b1b8b3 | 1350 | 4 | 旋盤で一発ずつ削った弾頭。見える限りの場所へ、見えたとおりに届く。 | dmg=145 pen=55 ad=80 acc=36 spd=12 jam=-60
-    a127_ap  | 12.7mm 徹甲弾「砕氷」 | 127砕氷 | am_big.3 #3a3f3a #aeb6b2 | 1780 | 5 | 砕氷船の船首と同じ鋼を芯に使ったという。隠れた相手より、隠れた壁を先に心配させる。 | dmg=130 pen=75 ad=100 rec=12 tr=#ff6a3c
+    a127_ap  | 12.7mm 徹甲弾「砕氷」 | 127砕氷 | am_big.3 #3a3f3a #aeb6b2 | 1780 | 5 | 砕氷船の船首と同じ鋼を芯に使ったという。いちばん厚い胸当ても、薄い氷のような音で割れる。 | dmg=130 pen=75 ad=100 rec=12 tr=#ff6a3c
   `),
   // ----- shells -----
   ...table('ammo', `

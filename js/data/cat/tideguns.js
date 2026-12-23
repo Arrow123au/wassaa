@@ -44,14 +44,14 @@ export default [
     smg_shiosai | ウミスズメ 流9 | ウミ雀 | tg_trn #687372 #364a4b *drop | 10800 | 2 | 木造の船を回る夜警用。銃声が船内に響きにくい。 | kg=1.8 cal=9mm mag=24 rpm=540 auto=1 acc=1.05 ctl=1.2 han=.95 dmg=1.06 rng=1.05 rel=1.09 noi=.45 sup=1 tr=light
     smg_sayo | ヨタカ 流114 | ヨタカ | tg_trn.1 #40595c #9ca69a *drop | 11000 | 2 | 沖の密漁船で見つかった。太い筒に麻縄を巻いてある。 | kg=3.2 cal=45 mag=22 rpm=640 auto=1 acc=.9 ctl=1.3 han=.9 dmg=1.1 rng=.8 rel=.95 noi=.52 sup=1 tr=hush
     smg_koori | コオリガモ 流9 | 氷ガモ | tg_trn.2 #82734c #4d5e63 *drop | 14300 | 3 | 寒い海で使う消音銃。短く三発、霧の向こうに消える。 | kg=2.3 cal=9mm mag=30 rpm=900 burst=3 acc=1.1 ctl=1.4 han=1.1 dmg=1.27 rng=1.1 rel=1.3 noi=.55 sup=1 tr=hush
-    smg_nagi | ハイイロ 流短 | ハイイロ | tg_trn.3 #70432c #434440 *drop | 18700 | 4 | 短い小銃弾を飲む。銃声より先に、金具の鳴る音が耳に届く。 | kg=3 cal=762s mag=24 rpm=620 auto=1 acc=1.05 ctl=1.2 han=1.1 dmg=.98 rng=1 rel=.84 noi=.55 sup=1 tr=bore
+    smg_nagi | ハイイロ 流短 | ハイイロ | tg_trn.3 #70432c #434440 *drop | 18700 | 4 | 短い小銃弾を飲む。木箱の陰に隠れた相手にも、そっと届く。 | kg=3 cal=762s mag=24 rpm=620 auto=1 acc=1.05 ctl=1.2 han=1.1 dmg=.98 rng=1 rel=.84 noi=.55 sup=1 tr=bore
     smg_tsuki | ツキヒガイ 流114 | ツキヒ | tg_trn.4 #564338 #788079 *drop | 24400 | 5 | 音の反響を測る船にあった。筒を替えずに十年使ったという。 | kg=2.8 cal=45 mag=32 rpm=820 auto=1 acc=1.25 ctl=1.55 han=1 dmg=1.14 rng=1.25 rel=1.4 noi=.5 sup=1 tr=trace
 
     @ cls=smg fam=tob
     smg_anago | アナゴ 流9 | アナゴ | tg_tob #86674c #495867 *bird | 6800 | 1 | 穴子筒にかかって上がった。刻印はさびて読めず、筒の名で呼ばれている。 | kg=2 cal=9mm mag=21 rpm=700 auto=1 acc=1.1 ctl=.9 han=1.1 dmg=.95 rng=.85 rel=.66 noi=1 tr=slow
     smg_katakuchi | カタクチ 流9 | カタクチ | tg_tob.1 #77867c #473b36 *wave | 11100 | 2 | 船大工が削った肩当ては、濡れた上着の上でも滑りにくい。 | kg=2.7 cal=9mm mag=34 rpm=760 auto=1 acc=1.05 ctl=1.6 han=.68 dmg=1.02 rng=1 rel=.98 noi=1 tr=steady mv=1.1
     smg_mezashi | メザシ 流57 | メザシ | tg_tob.2 #8d704c #443f3f *fish | 10300 | 2 | 三発の弾痕を串で刺したように並べる競技用。 | kg=2.2 cal=57 mag=21 rpm=660 burst=3 acc=1.45 ctl=1.2 han=.88 dmg=1.12 rng=1.1 rel=.72 noi=1.08 tr=bore
-    smg_urume | ウルメ 流57 | ウルメ | tg_tob.3 #687372 #364a4b *flame | 14800 | 3 | 丸いのぞき穴を備える。倉庫に響く大きな音で所在が知れる。 | kg=2.6 cal=57 mag=32 rpm=780 auto=1 acc=1.2 ctl=.75 han=.88 dmg=1.24 rng=1.15 rel=1 noi=1.3 tr=rico
+    smg_urume | ウルメ 流57 | ウルメ | tg_tob.3 #687372 #364a4b *flame | 14800 | 3 | 丸いのぞき穴を備える。一発が重く、撃つたびに肩と耳へ返ってくる。 | kg=2.6 cal=57 mag=32 rpm=780 auto=1 acc=1.2 ctl=.75 han=.88 dmg=1.24 rng=1.15 rel=1 noi=1.3 tr=rico
     smg_bora | ボラ 流9 | ボラ | tg_tob.4 #40595c #9ca69a *crab | 19300 | 4 | 水揚げ場の自警団が使った。浜に放り出しても動く。 | kg=2.4 cal=9mm mag=35 rpm=1000 auto=1 acc=1 ctl=1 han=1 dmg=1.04 rng=1.12 rel=1.45 noi=1.08 tr=sure
     smg_akakaji | アカカジキ 流57 | アカカジ | tg_tob.5 #82734c #4d5e63 *bird | 24500 | 5 | 黒崎の高速艇に固定していた銃。ひと息で弾倉が空になる。 | kg=3.2 cal=57 mag=44 rpm=1130 auto=1 acc=1.2 ctl=1.1 han=1.3 dmg=1.08 rng=1 rel=1.1 noi=.95 tr=spin eq=.8
 
@@ -124,8 +124,8 @@ export default [
     dmr_kurotsu | クロツラヘラサギ 崎76 | クロツラ | tg_her.5 #445664 #86584b *fish | 65100 | 5 | 平たい先端に細い照星。距離を読める者が使えば的がひとつに重なる。 | kg=4.66 cal=762 mag=18 rpm=320 acc=1.6 ctl=0.98 han=1.05 dmg=1 rng=1.28 rel=1.17 noi=0.9 tr=bore
 
     @ cls=sniper fam=owl
-    sr_owasi | オオコノハ 遠56 | オオコノ | tg_owl #385664 #777664 *crab | 18600 | 1 | 冬だけ開く猟師小屋にあった。油の切れた遊底がまだ動く。 | kg=3.98 cal=556 mag=4 rpm=38 acc=0.86 ctl=0.9 han=0.82 dmg=1.06 rng=1 rel=1.45 noi=1.08 tr=sure
-    sr_hinako | ヒナフクロウ 遠短 | ヒナ | tg_owl.1 #5b6043 #3d4346 *bird | 18700 | 1 | 汐路の入門銃。両手で重さを覚えるところから始めた。 | kg=4.2 cal=762s mag=5 rpm=56 acc=0.95 ctl=0.78 han=1.2 dmg=0.95 rng=0.84 rel=0.95 noi=1 tr=shell
+    sr_owasi | オオコノハ 遠56 | オオコノ | tg_owl #385664 #777664 *crab | 18600 | 1 | 冬だけ開く猟師小屋にあった。夏じゅうほうっておかれても、一発目からきちんと鳴る。 | kg=3.98 cal=556 mag=4 rpm=38 acc=0.86 ctl=0.9 han=0.82 dmg=1.06 rng=1 rel=1.45 noi=1.08 tr=sure
+    sr_hinako | ヒナフクロウ 遠短 | ヒナ | tg_owl.1 #5b6043 #3d4346 *bird | 18700 | 1 | 汐路の入門銃。軽い分だけよく跳ねるので、肩の当て方から覚えさせられる。 | kg=4.2 cal=762s mag=5 rpm=56 acc=0.95 ctl=0.78 han=1.2 dmg=0.95 rng=0.84 rel=0.95 noi=1 tr=shell
     sr_aobato | アオバト 遠76 | アオバト | tg_owl.2 #556050 #636969 *crane | 38100 | 2 | 長い滑り台を思わせる銃身。給水塔の上で見つかった。 | kg=4.21 cal=762 mag=5 rpm=38 acc=1.1 ctl=1 han=0.78 dmg=1.14 rng=1.45 rel=0.93 noi=1 tr=far
     sr_suzuku | スズメフクロウ 遠56 | スズフク | tg_owl.3 #834937 #424d52 *wave | 31400 | 2 | 反動を抑えた軽い銃。初めて獲物を狙う日に借りる。 | kg=3.4 cal=556 mag=10 rpm=78 acc=1 ctl=1.45 han=1.2 dmg=1.02 rng=0.95 rel=1 noi=1 tr=stride
     sr_waki | ワシミミズク 遠86 | ワシミミ | tg_owl.4 #4a4940 #869893 *flame | 49800 | 3 | 銃床の革に、遠征した山の数だけ穴が開いている。 | kg=5 cal=86 mag=6 rpm=42 acc=1 ctl=0.75 han=1.1 dmg=1.12 rng=1.08 rel=1.2 noi=1.24 tr=light
@@ -151,7 +151,7 @@ export default [
     lmg_kesai | ケサイ 護76 | ケサイ | tg_mam.1 #77867c #473b36 *flame | 67600 | 3 | 鉱石を積む岸壁の備品。空の倉庫で撃つと、銃声が長く残る。 | kg=9.2 cal=762 mag=60 rpm=680 auto=1 acc=1 ctl=.75 han=1 dmg=1.1 rng=1.05 rel=1.1 noi=1.3 tr=rico
     lmg_koba | コビトカバ 護68 | コビト | tg_mam.2 #8d704c #443f3f *wave | 66900 | 3 | 伏せて撃つと構えが乱れない。川筋での迎え撃ちに向く。 | kg=8.9 cal=68 mag=70 rpm=620 auto=1 acc=1.1 ctl=1.35 han=.8 dmg=1.02 rng=1 rel=1.04 noi=.8 tr=ambush mv=.75
     lmg_kenaga | ケナガゾウ 護76 | ケナガ | tg_mam.3 #687372 #364a4b *crab | 91600 | 4 | 連日の潮風にも止まらなかったと、旧警備隊の整備日誌にある。 | kg=10 cal=762 mag=90 rpm=680 auto=1 acc=1 ctl=1.05 han=1 dmg=1.06 rng=1.15 rel=1.45 noi=.91 tr=sure
-    lmg_triton | アケボノゾウ 護76 | アケボノ | tg_mam.4 #40595c #9ca69a *wave | 115000 | 5 | 明け方の封鎖線を支えた銃。何人もの肩に当てられて、銃床の角が丸い。 | kg=10.6 cal=762 mag=115 rpm=760 auto=1 acc=1.2 ctl=1.5 han=.95 dmg=1.1 rng=1.1 rel=1.1 noi=.91 tr=groove
+    lmg_triton | アケボノゾウ 護76 | アケボノ | tg_mam.4 #40595c #9ca69a *wave | 115000 | 5 | 明け方の封鎖線を支えた銃。撃ち続けるほど狙いが落ち着き、射手は交代を断った。 | kg=10.6 cal=762 mag=115 rpm=760 auto=1 acc=1.2 ctl=1.5 han=.95 dmg=1.1 rng=1.1 rel=1.1 noi=.91 tr=groove
   `),
   ...table('ammo', `
     // Small lots marked with the name of the shore
@@ -165,8 +165,8 @@ export default [
     a9mm_offing | 9mm 弾「海針」 | 9海針 | tg_am_pistol.3 #847f6c #e7ca85 | 87 | 4 | 針を通すように硬い面を抜ける。次の一発まで少し待つ。 | kg=0.008 cal=9mm dmg=27 pen=31 ad=34 tr=#ede3b2 spd=28 rec=32
     a45_shore | 11.4mm 弾「浮木」 | 11浮木 | tg_am_pistol #91724f #8eb8a5 | 27 | 1 | 水に落とした箱が桟橋まで流れてきた。手に優しい弱装。 | kg=0.015 cal=45 dmg=41 pen=9 ad=28 tr=#f8dfbe rec=-28 spd=-12 jam=120
     a45_sail | 11.4mm 弾「早潮」 | 11早潮 | tg_am_pistol.1 #91724f #81b6cb | 52 | 2 | 短い銃身でも速く飛ぶ。港中に響くのが難点。 | kg=0.015 cal=45 dmg=44 pen=17 ad=31 tr=#c2ded7 spd=30 noi=25 rec=12
-    a45_cove | 11.4mm 弾「藤壺」 | 11藤壺 | tg_am_pistol.2 #91724f #dc875c | 74 | 3 | 装甲には歯が立たない。硬い殻だけが地面に残る。 | kg=0.015 cal=45 dmg=55 pen=6 ad=36 tr=#ffc698 frag=50 rec=12
-    a45_offing | 11.4mm 弾「沈石」 | 11沈石 | tg_am_pistol.3 #91724f #e7ca85 | 112 | 4 | 海底の石のように重い。低く響いて軽い盾を抜く。 | kg=0.015 cal=45 dmg=44 pen=24 ad=50 tr=#ede3b2 noi=-26 spd=-22 stop=1
+    a45_cove | 11.4mm 弾「藤壺」 | 11藤壺 | tg_am_pistol.2 #91724f #dc875c | 74 | 3 | フジツボの口のように開き、傷を広げる。防具の上では殻がつぶれるだけだ。 | kg=0.015 cal=45 dmg=55 pen=6 ad=36 tr=#ffc698 frag=50 rec=12
+    a45_offing | 11.4mm 弾「沈石」 | 11沈石 | tg_am_pistol.3 #91724f #e7ca85 | 112 | 4 | 海底の石のように重い。低く響いて軽い防具を抜く。 | kg=0.015 cal=45 dmg=44 pen=24 ad=50 tr=#ede3b2 noi=-26 spd=-22 stop=1
     a357_shore | 9.1mm 弾「雨宿」 | 輪雨宿 | tg_am_pistol #5f7777 #8eb8a5 | 36 | 1 | 雨で大会が流れた日の残り。練習を長く続けられる。 | kg=0.012 cal=357 dmg=47 pen=13 ad=32 tr=#f8dfbe rec=-28
     a357_sail | 9.1mm 弾「瀬音」 | 輪瀬音 | tg_am_pistol.1 #5f7777 #81b6cb | 61 | 2 | 川べりで撃てば、瀬の音に紛れるほど小さく鳴る。 | kg=0.012 cal=357 dmg=50 pen=14 ad=27 tr=#c2ded7 noi=-48 spd=-30
     a357_cove | 9.1mm 弾「灯芯」 | 輪灯芯 | tg_am_pistol.2 #5f7777 #dc875c | 94 | 3 | 灯りの芯を射抜いたという競技弾。狙いは堅い。 | kg=0.012 cal=357 dmg=47 pen=24 ad=46 tr=#ffc698 acc=32
@@ -199,10 +199,10 @@ export default [
     a86_sail | 8.6mm 弾「潮路」 | 86潮路 | tg_am_big.1 #5f7777 #81b6cb | 480 | 3 | 沖を通る小舟を目印に、弾道を測ったという。 | kg=0.045 cal=86 dmg=92 pen=44 ad=51 tr=#c2ded7 acc=12 spd=22 lit=1
     a86_cove | 8.6mm 弾「紅葉」 | 86紅葉 | tg_am_big.2 #5f7777 #dc875c | 670 | 4 | 赤い葉の刻印。大きな獲物を追う猟師の特注品。 | kg=0.045 cal=86 dmg=114 pen=32 ad=45 tr=#ffc698 frag=58 acc=12
     a86_offing | 8.6mm 弾「北窓」 | 86北窓 | tg_am_big.3 #5f7777 #e7ca85 | 880 | 5 | 北を向く塔の窓から放たれた。遠い装甲を貫く。 | kg=0.045 cal=86 dmg=92 pen=57 ad=58 tr=#ede3b2 acc=24 spd=24
-    a127_shore | 12.7mm 弾「大潮」 | 大大潮 | tg_am_big #ad8456 #8eb8a5 | 620 | 3 | 繰り返し照準を確かめるための弾。ひと箱で相当な重さ。 | kg=0.115 cal=127 dmg=126 pen=42 ad=50 tr=#f8dfbe rec=-32 acc=12
-    a127_sail | 12.7mm 弾「岬角」 | 大岬角 | tg_am_big.1 #ad8456 #81b6cb | 840 | 3 | 岬を越えて波音をかき消す。狙いは大きく外れない。 | kg=0.115 cal=127 dmg=140 pen=50 ad=61 tr=#c2ded7 acc=22 noi=24
-    a127_cove | 12.7mm 弾「碇綱」 | 大碇綱 | tg_am_big.2 #ad8456 #dc875c | 1280 | 4 | 古い鋼板を試すための重い一発。大きく防具を傷める。 | kg=0.115 cal=127 dmg=155 pen=46 ad=100 tr=#ffc698 rec=36 acc=-12 stop=1
-    a127_offing | 12.7mm 弾「海溝」 | 大海溝 | tg_am_big.3 #ad8456 #e7ca85 | 1780 | 5 | 海溝の底まで沈みそうな黒い芯。分厚い板を貫く。 | kg=0.115 cal=127 dmg=140 pen=65 ad=72 tr=#ede3b2 spd=32 rec=12
+    a127_shore | 12.7mm 弾「大潮」 | 127大潮 | tg_am_big #ad8456 #8eb8a5 | 620 | 3 | 繰り返し照準を確かめるための弾。ひと箱で相当な重さ。 | kg=0.115 cal=127 dmg=126 pen=42 ad=50 tr=#f8dfbe rec=-32 acc=12
+    a127_sail | 12.7mm 弾「岬角」 | 127岬角 | tg_am_big.1 #ad8456 #81b6cb | 840 | 3 | 岬を越えて波音をかき消す。狙いは大きく外れない。 | kg=0.115 cal=127 dmg=140 pen=50 ad=61 tr=#c2ded7 acc=22 noi=24
+    a127_cove | 12.7mm 弾「碇綱」 | 127碇綱 | tg_am_big.2 #ad8456 #dc875c | 1280 | 4 | 古い鋼板を試すための重い一発。大きく防具を傷める。 | kg=0.115 cal=127 dmg=155 pen=46 ad=100 tr=#ffc698 rec=36 acc=-12 stop=1
+    a127_offing | 12.7mm 弾「海溝」 | 127海溝 | tg_am_big.3 #ad8456 #e7ca85 | 1780 | 5 | 海溝の底まで沈みそうな黒い芯。分厚い板を貫く。 | kg=0.115 cal=127 dmg=140 pen=65 ad=72 tr=#ede3b2 spd=32 rec=12
     a12g_shore | 12ga 散弾「岩塩」 | 12岩塩 | tg_am_shell #727f73 #8eb8a5 | 22 | 1 | 粗い塩に似た粒が広がる。手近な相手に。 | kg=0.04 cal=12g dmg=16 pen=3 ad=17 tr=#f8dfbe n=9 rec=-22 full=2 half=7 min=.25 acc=-15
     a12g_sail | 12ga 散弾「白泡」 | 12白泡 | tg_am_shell.1 #727f73 #81b6cb | 58 | 2 | 白い泡を固めた印。七粒があまり散らずに届く。 | kg=0.04 cal=12g dmg=19 pen=6 ad=26 tr=#c2ded7 n=7 acc=34 full=6 half=15 min=.3
     a12g_cove | 12ga 弾「渡船」 | 12渡船 | tg_am_shell.2 #727f73 #dc875c | 113 | 3 | 乗り場に置かれた一発弾。向こう岸を見通せる日に使う。 | kg=0.04 cal=12g dmg=84 pen=30 ad=60 tr=#ffc698 acc=18 rec=24
