@@ -49,7 +49,7 @@ const CONFIRM_SELL = 5000;    // ask before selling items worth this much
 const SIG_EVERY = 0.15;       // s between checks for changes made outside the UI (reload, heal, damage)
 const EDGE_DWELL = 220;       // ms a dragged item rests near a column edge before the column auto-scrolls
 const LOOT_COLS = 6;          // a wider grid (a corpse) is shown packed into this many columns
-const INS_MIN = 270, INS_MAX = 380, INS_CELL = 44, INS_H = 560;   // the inspector: px of its width, the cells and the height it wants beside it
+const INS_MIN = 270, INS_MAX = 380, INS_CELL = 42, INS_H = 560;   // the inspector: px of its width, the cells and the height it wants beside it
 const LOW = 430;              // px of height below which everything is laid out tighter (phones held sideways)
 const first = (type) => Object.values(ITEMS).find((d) => d.type === type && !d.issue && !d.missing);
 const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', aux: first('aux')?.id, armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
@@ -1302,7 +1302,7 @@ class Session {
     root.classList.toggle('short', short);
     let tile = short ? 46 : Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
     if (this.mode === 'raid' && layout === 'land') tile = Math.max(48, Math.min(tile, Math.floor((H - 96) / 4.6)));   // two guns and three rows are in sight at once
-    if (tall && layout === 'port') tile = Math.max(52, Math.min(112, Math.floor((H * 0.52 - (this.mode === 'hub' ? 134 : 60)) / 4.6)));   // the same beside the bags, in the upper half
+    if (tall && layout === 'port') tile = Math.max(52, Math.min(112, Math.floor((H * 0.5 - (this.mode === 'hub' ? 134 : 60)) / 4.6)));   // the same beside the bags, in the upper half
     if (insW && this.mode === 'hub') tile = Math.max(72, tile);
     root.classList.toggle('tall', tall && layout === 'port');
     root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);

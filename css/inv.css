@@ -1342,7 +1342,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-root.tall .inv-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .inv-root.tall .is-load { grid-column: auto; }
 .inv-hub.tall .inv-body, .inv-raid.tall .inv-body { padding: 12px 14px 14px; gap: 14px; }
-.inv-hub.tall .inv-self { max-height: 52%; }
+.inv-hub.tall .inv-self { max-height: 50%; }
 .inv-hub.tall .inv-stash { padding-top: 10px; }
 .inv-hub.tall .inv-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
 .inv-hub.tall .inv-sum .inv-stat { grid-column: 1 / -1; }

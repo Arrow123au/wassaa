@@ -1,5 +1,5 @@
 // The hub and result screens at every window size we promise to fit: four phones on their side, one of them with the
-// insets of a notch, three upright, one unfolded and a desktop. What must be visible without scrolling, where a tap leads, and the rules
+// insets of a notch, three upright, one unfolded, two iPads and three windows on a computer. What must be visible without scrolling, where a tap leads, and the rules
 // all screens share (text >= 11.5 px, touch targets >= 44 px, nothing cut off, overlapping or sticking out of its row).
 // It looks at every map, module of the 隠れ家, radio station and hub tune there is: the lists come from the data, their number stands in the check.
 // node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--shots]   (PASS/FAIL per check; exit 1 on failure)
@@ -17,7 +17,7 @@ const port = Number(opt('port') || 8998);
 const shots = process.argv.includes('--shots');
 const dir = path.join(root, '.shots', 'hub');
 if (shots) mkdirSync(dir, { recursive: true });
-const ALL = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [841, 701], [1280, 800]];
+const ALL = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [841, 701], [1124, 781, 'touch'], [713, 1026, 'touch'], [1280, 800], [1371, 771], [1600, 812]];   // from 1000 px on with a mouse, unless it says touch
 const only = opt('size') && ALL.filter(([w, h]) => opt('size') === w + 'x' + h);
 const SIZES = !only ? ALL : only.length ? only : [opt('size').split('x').map(Number)];   // a size that is not in the list runs all the same
 
@@ -169,8 +169,8 @@ async function inPage() {
 const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
 let browser;
 
-async function run(width, height, notch) {
-  const phone = width < 1000, land = width > height, D = '[' + width + 'x' + height + (notch ? ' notch' : '') + '] ';
+async function run(width, height, how) {
+  const notch = how === 'notch', phone = width < 1000 || how === 'touch', land = width > height, D = '[' + width + 'x' + height + (notch ? ' notch' : '') + '] ';
   const page = await browser.newPage({ ...(phone ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -652,7 +652,35 @@ async function run(width, height, notch) {
       return { button: c.querySelector('[data-a="c-sell"]').textContent, is: '売る' + T.M.sellPrice(it, window.__fog.G.profile).toLocaleString('en-US') + ' CR', worth: T.shown('.icard-val') && c.querySelector('.icard-val').textContent, more: [c.classList.contains('more'), c.scrollHeight - c.clientHeight > 6] };
     }, n);
     check(D + '倉庫: card of ' + n + ': the price on 売る, the value in sight, a fade while there is more below', price.button === price.is && /^価値 [\d,]+ CR/.test(price.worth) && price.more[0] === price.more[1], price);
-    await press('.icard [data-a="c-close"]');
+    if (await look(() => !document.querySelector('.has-ins'))) await press('.icard [data-a="c-close"]');
+  }
+  if (!phone && width >= 1300) {
+    // the inspector: one item in sight all the time, under the mouse or chosen last; its buttons are for the chosen one
+    const cell = (n) => page.locator('.ist-scroll .ii[aria-label="' + n + '"]'), beside = () => page.mouse.move(60, 200).then(() => page.waitForTimeout(260));
+    const ins = () => look(() => { const c = document.querySelector('.inv-ins .icard'); return [document.querySelectorAll('.icard').length, c?.querySelector('.icard-n').textContent ?? '', !!c?.classList.contains('look'), [...document.querySelectorAll('.ii.sel:not([hidden])')].map((e) => e.getAttribute('aria-label')).join()].join('|'); });
+    await cell('デイパック').click();
+    await page.waitForTimeout(400);
+    const seen = [await ins()];
+    await cell('ケストレル AR').hover(); await page.waitForTimeout(260); seen.push(await ins());
+    await beside(); seen.push(await ins());
+    check(D + '倉庫: the inspector shows what is under the mouse and goes back to the chosen item', seen.join(' ') === '1|デイパック|false|デイパック 1|ケストレル AR|true|デイパック 1|デイパック|false|デイパック', seen);
+    // on the way to the buttons the mouse passes other items: they act on the chosen one all the same
+    await cell('12ga バックショット').click(); await page.waitForTimeout(400);
+    await cell('ケストレル AR').hover(); await page.waitForTimeout(120);
+    await page.locator('.inv-ins [data-a="c-sell"]').hover(); await page.waitForTimeout(80);
+    const ready = await ins();
+    await page.locator('.inv-ins [data-a="c-sell"]').click(); await settle();
+    const left = await look(() => window.__fog.G.profile.stash.items.map((e) => e.it.id));
+    check(D + '倉庫: 売る in the inspector sells the chosen item', ready === '1|12ga バックショット|false|12ga バックショット' && !left.includes('a12_buck') && left.includes('ar_kestrel'), { ready, left });
+    await beside();
+    check(D + '倉庫: an item that is gone leaves the inspector', !/バックショット/.test(await ins()), await ins());
+    await clean();
+    // keyboard: the focus chooses, Enter goes to the buttons, Escape back to the item
+    await cell('ケストレル AR').focus(); await page.waitForTimeout(80);
+    const keys = [await ins()], at = () => look(() => { const e = document.activeElement; return e.closest('.inv-ins') ? 'inspector' : e.getAttribute('aria-label'); });
+    await page.keyboard.press('Enter'); await page.waitForTimeout(400); keys.push(await at());
+    await page.keyboard.press('Escape'); await page.waitForTimeout(120); keys.push(await at());
+    check(D + '倉庫: with the keys the focus chooses, Enter leads to the buttons, Escape back', keys.join(' ') === '1|ケストレル AR|false|ケストレル AR inspector ケストレル AR', keys);
   }
 
   // ------------------------------------------------------------------ what a raid brought home
@@ -685,6 +713,7 @@ async function run(width, height, notch) {
   for (let i = 0; i < 3; i++) { if (phone) await page.touchscreen.tap(...spot); else await page.mouse.click(...spot); await page.waitForTimeout(90); }
   await page.waitForTimeout(700);
   check(D + 'リザルト: a double tap on 拠点へ goes to 出撃 and no further', await look(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && document.querySelector('.hub-tab[data-tab="deploy"]').getAttribute('aria-selected') === 'true'));
+  await look(() => [...document.querySelectorAll('#modal.on button')].find((b) => b.matches('[data-close]') || b.textContent === '閉じる')?.click());   // on a slow machine the third tap comes after the pause and opens what lies there
 
   // ------------------------------------------------------------------ 依頼
   await look(() => { window.__T.fresh(1); window.__fog.App.show('hub', 'tasks'); });
@@ -800,7 +829,7 @@ async function run(width, height, notch) {
     const s = [...document.querySelectorAll('.sg-station')].map((e) => e.getBoundingClientRect()), n = (k) => new Set(s.map((r) => Math.round(r[k]))).size, rows = Map.groupBy ? [...Map.groupBy(s, (r) => Math.round(r.top)).values()] : [s];
     return { names: [...document.querySelectorAll('.sg-station h4')].map((e) => e.textContent).join(), want: Object.values(window.__T.M.STATIONS).map((x) => x.name).join(), n: s.length, x: n('left'), y: n('top'), w: n('width'), even: rows.every((l) => l.length === rows[0].length && l.every((r) => Math.abs(r.height - l[0].height) < 1)) };
   });
-  const across = width >= 1200 ? 4 : width - (notch ? 94 : 0) >= 740 ? 2 : 1;
+  const across = width >= 1200 ? 4 : width - (notch ? 94 : 0) >= 740 || (phone && width >= 700 && height > 900) ? 2 : 1;
   check(D + '記録: four stations below each other, two by two or in one row, none left over', cols.names === cols.want && cols.n === 4 && cols.x === across && cols.y === 4 / across && cols.w === 1 && cols.even, cols);
   await rules('記録 empty');
   const lines = (n) => page.waitForFunction((k) => { const l = [...document.querySelectorAll('.sg-finale p')]; return l.length === k && l.every((e) => getComputedStyle(e).opacity === '1'); }, n, { timeout: 5000 }).then(() => true, () => false);

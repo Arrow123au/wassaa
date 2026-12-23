@@ -110,3 +110,5 @@
 .rm-lg .tks .tk-fold .tk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .rm-lg .tks > .tk-grid > .tk { padding: 14px 16px; gap: 10px; }
 .rm-up .tks .tk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:is(.rm-lg, .rm-up) .tks > .tk-grid .tk-rw:has(.tk-ri)::before { content: ''; order: 1; flex: 0 0 100%; height: 0; margin-bottom: -4px; }   /* the goods of a reward stand together in a line of their own */
+:is(.rm-lg, .rm-up) .tks > .tk-grid .tk-ri { order: 2; }
