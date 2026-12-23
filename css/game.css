@@ -74,6 +74,8 @@ img, canvas, svg { display: block; }
   --safe-t: calc(env(safe-area-inset-top, 0px) / var(--z));
   --safe-b: calc(env(safe-area-inset-bottom, 0px) / var(--z));
 }
+/* the drawn size of a layer can come out a fraction of a px larger than its screen: nothing may scroll the screen by that */
+.scaled :is(#app, .screen) { overflow: clip; }
 :root:is(.scaled, .wide) {   /* .wide: an ultrawide window, whose sides stay empty */
   --safe-r: calc(env(safe-area-inset-right, 0px) / var(--z, 1) + var(--side, 0px));
   --safe-l: calc(env(safe-area-inset-left, 0px) / var(--z, 1) + var(--side, 0px));

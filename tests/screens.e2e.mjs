@@ -184,8 +184,11 @@ export async function walk(page, name, touch, { part = '', shot = null } = {}) {
     g.items.length = 0; g.items.push({ it: newItem('bandage'), x: 0, y: 0 }); r.onInventoryChanged();
     const n = r.map.nearestFree((c.tx + 0.5) * 32, (c.ty + 1.5) * 32); r.player.x = n[0]; r.player.y = n[1]; r.openLoot({ type: 'container', obj: c, grid: c.grid, name: c.name }); });
   await wait(700); await see('bags');
+  // the search is over before anything is dragged: each find of worth puts a line above the crate, and what lies below moves down
+  await F(() => { const c = window.__fog.G.raid.containers.find((x) => !x.lock && x.grid?.items.length > 2); c.searched = true; window.__fog.G.raid.onInventoryChanged(); }); await wait(600);
   check(name + ' bags: a thing that is dragged lands where it is shown', await dragLands(page, touch));
-  await F(() => { const F = window.__fog; F.InvUI.close(); F.G.raid.closeLoot(); F.HUD.toggleMap(F.G.raid); }); await page.waitForSelector('.hud-map:not([hidden])'); await wait(400); await see('map');
+  await F(() => { const F = window.__fog; F.InvUI.close(); F.G.raid.closeLoot(); F.HUD.toggleMap(F.G.raid); }); await page.waitForSelector('.hud-map:not([hidden])'); await wait(400);
+  await F(() => Promise.all(document.querySelector('.hud-map').getAnimations().map((a) => a.finished)).then(() => 0)); await see('map');
   await F(() => { const F = window.__fog; F.HUD.toggleMap(F.G.raid); F.pause(); }); await page.waitForSelector('#modal.on'); await wait(300); await see('pause');
   await F(() => { window.__fog.resume(); window.__fog.extract(); }); await page.waitForFunction(() => window.__fog.G.screen === 'result', null, { timeout: 9000 }); await wait(1500); await see('result');
 }
