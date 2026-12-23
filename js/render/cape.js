@@ -1,9 +1,10 @@
-// Site art for 鴎崎検疫岬 (Omezaki Quarantine Cape): the Fresnel lighthouse tower and foghorn promontory, the pre-war
-// quarantine pavilions, the stepped stone tide cistern (地下潮位渠), the Stevenson weather screens and the cliffside
-// cableway gondola (索道ゴンドラ). All geometry comes from the map definition (tools/mapgen_cape.mjs). Static chunks
-// paint statelessly with deterministic coordinates; dynamic hooks animate the arriving gondola and sweeping Fresnel beam.
+// Site art for 鴎崎検疫岬 (Kamomezaki Quarantine Cape): the Fresnel lighthouse tower and foghorn promontory, the pre-war
+// quarantine pavilions, the stepped stone tide cistern (地下潮位渠), the Stevenson weather screens and the cargo cage of the
+// cliffside ropeway (荷揚げ籠, exit id 'gondola'). All geometry comes from the map definition (tools/mapgen_cape.mjs). Static
+// chunks paint statelessly with deterministic coordinates; dynamic hooks animate the arriving cage and the sweeping beam of
+// the auxiliary light (予備灯).
 import { TAU } from '../core/util.js';
-import { disc, ring, steel } from './refinery.js';
+import { disc, steel } from './refinery.js';
 
 const T = 32;
 const INK = '#060a0a';
@@ -14,6 +15,7 @@ const WOOD = ['#5d4830', '#6c5338', '#54412c', '#77603f'];
 
 function rnd(a, b = 0) { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }
 function rect(g, x, y, w, h, color) { g.fillStyle = color; g.fillRect(x, y, w, h); }
+function ring(g, x, y, r, width, color) { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
 function blot(g, x, y, rx, ry, color, a = 0) { g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, TAU); g.fill(); }
 function line(g, color, width, pts) {
   g.strokeStyle = color; g.lineWidth = width; g.beginPath(); g.moveTo(pts[0], pts[1]);
@@ -66,7 +68,12 @@ function paintCistern(g, c) {
   }
 }
 
-/** Cliffside cableway platform and steel suspension cables extending over the eastern sea cliff. */
+// The haul cables run RUN tiles out over the sea (farther than anybody on the platform sees) and sag SAG px per px on the way
+// out; the cage comes in on them at CAGE_V tiles per second.
+const RUN = 26, SAG = 0.0184, CAGE_V = 0.68;
+const cableY = (h, k) => h * (k ? 0.68 : 0.32);
+
+/** Cliffside ropeway platform and steel suspension cables extending over the eastern sea cliff. */
 function paintCablePlatform(g, cb) {
   const x = cb.x * T, y = cb.y * T, w = cb.w * T, h = cb.h * T;
   rect(g, x - 2, y - 2, w + 4, h + 4, INK);
@@ -82,11 +89,11 @@ function paintCablePlatform(g, cb) {
     rect(g, x + w - 9, py + 8, 7, 8, '#1a201f');
   }
   // heavy twin haul cables stretching east out over the sea
-  const cy1 = y + h * 0.32, cy2 = y + h * 0.68;
-  for (const cy of [cy1, cy2]) {
-    line(g, 'rgba(6,10,10,0.65)', 5, [x + 8, cy + 4, x + w + 160, cy + 12]);
-    line(g, '#8d9994', 2.8, [x + 8, cy, x + w + 160, cy + 6]);
-    line(g, 'rgba(232,240,236,0.35)', 1, [x + 8, cy - 0.8, x + w + 160, cy + 5.2]);
+  const x0 = x + 8, x1 = x + w + RUN * T, fall = (x1 - x0) * SAG;
+  for (const cy of [y + cableY(h, 0), y + cableY(h, 1)]) {
+    line(g, 'rgba(6,10,10,0.65)', 5, [x0, cy + 4, x1, cy + 6 + fall]);
+    line(g, '#8d9994', 2.8, [x0, cy, x1, cy + fall]);
+    line(g, 'rgba(232,240,236,0.35)', 1, [x0, cy - 0.8, x1, cy - 0.8 + fall]);
     disc(g, x + 12, cy, 6, INK);
     disc(g, x + 12, cy, 4, '#67736f');
   }
@@ -139,7 +146,7 @@ function drawDecal(g, p) {
   } else if (p.kind === 'lamp') {
     const cx = p.dir === 'w' ? x + w : p.dir === 'e' ? x : x + w / 2;
     const cy = p.dir === 'n' ? y + h : p.dir === 's' ? y : y + h / 2;
-    const R = Math.max(w, h);
+    const R = Math.min(w, h);            // the box holds half a disc: a larger radius is cut off in straight edges
     const gr = g.createRadialGradient(cx, cy, 2, cx, cy, R);
     gr.addColorStop(0, 'rgba(255,214,142,0.22)');
     gr.addColorStop(0.5, 'rgba(255,196,112,0.08)');
@@ -156,7 +163,7 @@ function lampHead(g, p) {
   disc(g, cx, cy, 2.6, '#ffdf9a');
 }
 
-/** Omezaki Fresnel Lighthouse Tower (鴎崎灯台): 4x4 tile stone plinth, white concrete cylinder, brass lantern & gallery. */
+/** Fresnel lighthouse tower of the cape (鴎崎灯台): 4x4 tile stone plinth, white concrete cylinder, brass lantern & gallery. */
 function paintLighthouse(g, tw) {
   const cx = (tw.x + tw.w / 2) * T, cy = (tw.y + tw.h / 2) * T, w = tw.w * T, h = tw.h * T;
   const x0 = tw.x * T, y0 = tw.y * T;
@@ -240,7 +247,7 @@ const PROP = {
     ring(g, cx, cy, r * 0.58, 1.8, 'rgba(22,30,28,0.6)');
     disc(g, cx + r * 0.25, cy - r * 0.15, 4, '#b8683e');
   },
-  /** Cableway haulage winch drum with steel wire coils. */
+  /** Haulage winch drum of the ropeway with steel wire coils. */
   winch(g, w, h) {
     rect(g, 3, 5, w - 2, h - 3, SHADE + '0.44)');
     rect(g, 1, 2, w - 2, h - 4, INK);
@@ -313,7 +320,7 @@ function drawProp(g, p) {
 export function paintCapeGround(g, def, tile, x0, y0, x1, y1) {
   const vis = (x, y, w, h) => x < x1 && x + w > x0 && y < y1 && y + h > y0;
   if (def.cistern && vis(def.cistern.x - 1, def.cistern.y - 1, def.cistern.w + 2, def.cistern.h + 2)) paintCistern(g, def.cistern);
-  if (def.cable && vis(def.cable.x - 1, def.cable.y - 1, def.cable.w + 7, def.cable.h + 2)) paintCablePlatform(g, def.cable);
+  if (def.cable && vis(def.cable.x - 1, def.cable.y - 1, def.cable.w + RUN + 2, def.cable.h + 2)) paintCablePlatform(g, def.cable);
   if (def.seawall && vis(def.seawall.x - 1, def.seawall.y - 1, def.seawall.w + 2, def.seawall.h + 2)) paintSeawall(g, def.seawall);
   for (const d of def.decals || []) if (vis(d.x - 1, d.y - 1, d.w + 2, d.h + 2)) drawDecal(g, d);
 }
@@ -343,40 +350,45 @@ export function ownedTiles(map) {
   return o;
 }
 
-/** Draw the arriving cliffside cableway gondola (索道ゴンドラ) hauled along the eastern cables. */
+/** The cargo cage (荷揚げ籠, exit id 'gondola') on its way in from the sea: an open crate of steel and planks slung under the two haul cables. */
 export function drawGondola(g, cable, ex, t, tile, inView) {
   if (ex.openAt == null || !cable) return;
   const left = Math.max(0, ex.openAt - t);
-  const x = (cable.x + cable.w + 0.9) * tile + tile * 0.68 * left;
-  const y = (cable.y + cable.h / 2) * tile + left * 0.4;
+  const x = (cable.x + cable.w + 0.9 + CAGE_V * left) * tile;
+  const y = (cable.y + cable.h / 2) * tile + (x - cable.x * tile - 8) * SAG;
   if (!inView(x, y, 160)) return;
+  const away = left > 0;
   g.save();
-  const sway = left > 0 ? 0.035 * Math.sin(t * 2.4) : 0.008 * Math.sin(t * 1.5);
-  g.translate(x, y + 1.5 * Math.sin(t * 2.1));
-  g.rotate(sway);
-  // shadow over cliff surf
-  blot(g, 8, 12, 30, 22, 'rgba(2,8,8,0.42)');
-  // twin pulley hangers riding the haul cables
-  const span = cable.h * tile * 0.18;
+  g.translate(x, y);
+  const span = (cableY(cable.h, 1) - cableY(cable.h, 0)) / 2 * tile;
+  blot(g, 12, 16, 34, 38, 'rgba(2,8,8,0.42)');                                   // shadow on the surf below
+  g.save();
+  g.translate(0, 1.5 * Math.sin(t * 2.1));
+  g.rotate(away ? 0.035 * Math.sin(t * 2.4) : 0.008 * Math.sin(t * 1.5));       // the load swings, the trolleys stay on their cables
+  // floor of planks, open to the sky
+  rect(g, -27, -35, 54, 70, INK);
+  for (let i = 0; i < 6; i++) { rect(g, -23, -31 + i * 10.4, 46, 9.4, WOOD[i % 4]); rect(g, -23, -31 + i * 10.4, 46, 1.4, 'rgba(255,238,208,0.16)'); }
+  // cargo lashed to the seaward side: a crate, a drum, a coil of rope
+  rect(g, 3, -27, 18, 24, SHADE + '0.5)'); rect(g, 1, -29, 18, 24, INK); rect(g, 2, -28, 16, 22, '#8a6c44');
+  line(g, 'rgba(38,26,14,0.7)', 1.6, [2, -28, 18, -6]); line(g, 'rgba(38,26,14,0.7)', 1.6, [18, -28, 2, -6]);
+  disc(g, 12, 9, 8.5, INK); disc(g, 11, 8, 7.4, '#4d6f6a'); ring(g, 11, 8, 4.6, 1.4, 'rgba(12,20,19,0.55)');
+  ring(g, 11, 24, 5, 3.2, '#b79c67'); ring(g, 11, 24, 5, 1, 'rgba(60,44,22,0.6)');
+  // knee-high rails on three sides, corner posts; the landward side is a chain between two striped posts
+  for (const r of [[-24, -34, 48, 4], [-24, 30, 48, 4], [22, -32, 4, 64]]) { rect(g, r[0], r[1], r[2], r[3], '#6f7d78'); rect(g, r[0], r[1], r[2], 1.2, 'rgba(236,244,238,0.45)'); }
+  for (let k = -14; k <= 14; k += 14) { rect(g, k - 1, -34, 2, 4, '#2a3432'); rect(g, k - 1, 30, 2, 4, '#2a3432'); }
+  for (let k = -20; k <= 20; k += 4) disc(g, -24, k, 1.3, '#c79b46');
+  for (const [px, py] of [[-24, -32], [-24, 32], [24, -32], [24, 32]]) { disc(g, px, py, 4.6, INK); disc(g, px, py, 3.2, px < 0 ? '#d8a94c' : '#93a09a'); }
+  // sling: four chains from the corners to the hook
+  for (const [px, py] of [[-24, -32], [-24, 32], [24, -32], [24, 32]]) { line(g, 'rgba(6,10,10,0.8)', 3.2, [px, py, 0, 0]); line(g, '#a7b1ab', 1.5, [px, py, 0, 0]); }
+  disc(g, -24, 0, 9 + 3 * Math.sin(t * 5.2), 'rgba(255,135,64,0.34)'); disc(g, -24, 0, 4.2, '#ff8d42');      // lamp at the way in
+  g.restore();
+  // spreader beam between the cables, the hook under its middle, a trolley with two sheaves on each cable
+  rect(g, -5, -span, 10, 2 * span, INK); rect(g, -3.4, -span, 6.8, 2 * span, '#8f5a36'); rect(g, -3.4, -span, 1.4, 2 * span, 'rgba(255,214,170,0.35)');
+  disc(g, 0, 0, 7, INK); ring(g, 0, 0, 4.2, 2.4, '#d2b06a');
   for (const sy of [-span, span]) {
-    rect(g, -18, sy - 4, 36, 8, INK);
-    rect(g, -16, sy - 2.5, 32, 5, '#7c8883');
-    disc(g, -10, sy, 4, '#b89047');
-    disc(g, 10, sy, 4, '#b89047');
+    rect(g, -18, sy - 5, 36, 10, INK); rect(g, -16.5, sy - 3.5, 33, 7, '#7c8883'); rect(g, -16.5, sy - 3.5, 33, 1.4, 'rgba(236,244,238,0.4)');
+    for (const sx of [-10, 10]) { disc(g, sx, sy, 4.6, INK); disc(g, sx, sy, 3.4, '#b89047'); }
   }
-  // enclosed steel rescue / cargo gondola cabin
-  rect(g, -26, -34, 52, 68, INK);
-  rect(g, -23, -31, 46, 62, '#354544');
-  g.strokeStyle = '#c48d3f'; g.lineWidth = 3;
-  g.strokeRect(-22, -30, 44, 60);
-  // roof ribs & glass skylight slits
-  rect(g, -17, -24, 34, 48, '#4c5e5c');
-  for (let ry = -18; ry <= 18; ry += 12) rect(g, -19, ry - 1.5, 38, 3, '#263231');
-  rect(g, -10, -14, 20, 10, '#182424');
-  rect(g, -10, 4, 20, 10, '#182424');
-  // warm boarding beacon
-  disc(g, -20, 0, 4.5, '#ff8d42');
-  disc(g, -20, 0, 9 + 3 * Math.sin(t * 5.2), 'rgba(255,135,64,0.34)');
   g.restore();
 }
 

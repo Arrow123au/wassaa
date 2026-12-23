@@ -96,10 +96,11 @@ const PAL_KEEL = pal({
   cloth: '#263a49', cloth2: '#1d2d39', pants: '#1c2428', vest: '#2d3b3e', vest2: '#1f292c', vestHi: '#b88a4b', pouch: '#324145',
   helm: '#2b3e4c', cap: '#22313c', pack: '#2a3438', pack2: '#1c2427', mask: '#c28e4e', band: '#8fd2dc', stripe: '#8fd2dc',
 });
-// 灯守 — weathered storm-oilskin green-slate coat, brass lantern hood visor and warm amber keeper band.
+// 霧角 — bottle-green oilskins with amber bands, leather ear defenders and the brass horn of the fog signal across his back.
 const PAL_KEEPER = pal({
-  cloth: '#2c3d38', cloth2: '#1f2c28', pants: '#1a2220', vest: '#3a463d', vest2: '#28312a', vestHi: '#d4a64a', pouch: '#343f37',
-  helm: '#384a44', cap: '#2c3a35', pack: '#2e3832', pack2: '#1e2622', mask: '#d6b25e', band: '#f0c46c', stripe: '#f0c46c',
+  cloth: '#35524a', cloth2: '#243a34', pants: '#1a2523', vest: '#3b4d43', vest2: '#27342d', vestHi: '#c99a45', pouch: '#36453b',
+  helm: '#41604f', cap: '#304a3f', pack: '#2c3a33', pack2: '#1d2823', band: '#e9b95e', stripe: '#e9b95e',
+  horn: '#c3934a', horn2: '#5f431f', cups: '#8a5a34',
 });
 const PAL_CIV = pal({
   cloth: '#4b5661', cloth2: '#434d57', pants: '#2f3438', vest: '#4a4f4c', vest2: '#3a3f3d', vestHi: '#5d6360', pouch: '#444947',
@@ -411,6 +412,26 @@ function paintTorso(g, P, at, rig, plates, pk) {
       fillCirc(g, -19.4, 5.2, 2.1, OUT); fillCirc(g, -19.4, 5.2, 1.4, '#8d948e');
     }
   }
+  if (P.horn) {                                    // slung from the left shoulder to the right hip, over everything else
+    g.strokeStyle = OUT; g.lineWidth = 3; g.beginPath(); g.moveTo(6, 5.8); g.quadraticCurveTo(4.4, -2, 1.4, -9); g.stroke();
+    g.strokeStyle = P.cups; g.lineWidth = 1.7; g.stroke();
+    fogHorn(g, P, 0.8, -9.6, 2.36, 0.8);
+  }
+}
+/** A brass fog horn from above: the mouthpiece at (x, y), the bell k · 34 px away in the direction a. */
+function fogHorn(g, P, x, y, a, k) {
+  const cone = (o) => { g.beginPath(); g.moveTo(-1 - o, -1.5 - o); g.lineTo(18, -3 - o); g.quadraticCurveTo(27, -4 - o, 33 + o, -9.4 - o); g.lineTo(33 + o, 9.4 + o); g.quadraticCurveTo(27, 4 + o, 18, 3 + o); g.lineTo(-1 - o, 1.5 + o); g.closePath(); };
+  g.save();
+  g.translate(x, y); g.rotate(a); if (k !== 1) g.scale(k, k);
+  g.fillStyle = OUT; cone(1.1); g.fill();
+  g.fillStyle = P.horn; cone(0); g.fill();
+  g.fillStyle = 'rgba(0,0,0,0.24)'; g.beginPath(); g.moveTo(-1, 0.4); g.lineTo(18, 0.9); g.quadraticCurveTo(27, 1.2, 33, 3.4); g.lineTo(33, 9.4); g.quadraticCurveTo(27, 4, 18, 3); g.lineTo(-1, 1.5); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,246,214,0.5)'; g.beginPath(); g.moveTo(1, -0.9); g.lineTo(18, -2); g.quadraticCurveTo(26, -2.8, 31.4, -6.8); g.lineTo(31, -5); g.quadraticCurveTo(26, -1.8, 18, -1); g.lineTo(1, -0.3); g.closePath(); g.fill();
+  g.fillStyle = P.horn2; for (const q of [4, 11, 18]) g.fillRect(q, q > 15 ? -3.1 : -2.5, 1.4, q > 15 ? 6.2 : 5);   // joints of the tube
+  g.fillStyle = OUT; g.beginPath(); g.ellipse(33.4, 0, 3.7, 10.6, 0, 0, TAU); g.fill();                     // the mouth, a little open to the sky
+  g.fillStyle = P.horn; g.beginPath(); g.ellipse(33.4, 0, 2.8, 9.6, 0, 0, TAU); g.fill();
+  g.fillStyle = P.horn2; g.beginPath(); g.ellipse(33.9, 0, 1.7, 7.4, 0, 0, TAU); g.fill();
+  g.restore();
 }
 
 /** Radius of the head by the class of the helmet, for the light on its edge. */
@@ -457,6 +478,13 @@ function paintHead(g, P, ht, face, sd, stray) {
     const beanie = stray && (sd >>> 3) % 3 === 0;
     g.fillStyle = beanie ? P.cloth2 : P.hair; g.beginPath(); g.arc(hx - 0.4, 0, 5, 0, TAU); g.fill(); g.stroke();
     if (beanie) { g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.8; g.beginPath(); g.arc(hx - 0.4, 0, 3.4, 0, TAU); g.stroke(); }
+  }
+  if (P.cups && face !== 'muff') {                 // ear defenders: he stands beside the horn all night
+    for (const q of [-1, 1]) {
+      g.fillStyle = OUT; g.beginPath(); g.ellipse(hx - 0.4, q * (r + 0.4), 4, 2.7, 0, 0, TAU); g.fill();
+      g.fillStyle = P.cups; g.beginPath(); g.ellipse(hx - 0.4, q * (r + 0.5), 3.2, 1.9, 0, 0, TAU); g.fill();
+      g.fillStyle = P.horn; g.beginPath(); g.ellipse(hx - 0.4, q * (r + 0.9), 1.5, 0.8, 0, 0, TAU); g.fill();
+    }
   }
   if (face) paintFace(g, face, hx, r);
 }
@@ -554,10 +582,11 @@ function lookOf(a) {
   return l;
 }
 function dress(l, P, flash) {
+  const q = P.horn ? 5 : 0;                        // the horn sticks out behind him
   const beanie = (l.sd >>> 3) % 3 === 0 && l.f === 'stray';
   return {
     P: P,
-    torso: pic('t' + P.id + '/' + l.at + l.rg + (l.plates ? 'p' : '') + l.pk, -23, -15.5, 36, 31, (g) => paintTorso(g, P, l.at, l.rg, l.plates, l.pk)),
+    torso: pic('t' + P.id + '/' + l.at + l.rg + (l.plates ? 'p' : '') + l.pk, -23 - q, -15.5 - q, 36 + 2 * q, 31 + 2 * q, (g) => paintTorso(g, P, l.at, l.rg, l.plates, l.pk)),
     head: pic('h' + P.id + '/' + l.ht + l.face + (beanie ? 'b' : ''), -9, -10.5, 26, 21, (g) => paintHead(g, P, l.ht, l.face, l.sd, l.f === 'stray')),
     leg: pic('l' + P.id, -12.5, -3.5, 19, 7, (g) => paintLeg(g, P)),
   };
@@ -755,6 +784,7 @@ export function fallen(g, P, at, ht, pk, sd) {
   // pack under / beside the body
   if (pk >= 3) { g.fillStyle = OUT; g.beginPath(); rr(g, -11, -18, 15, 10.5, 3); g.fill(); g.fillStyle = P.pack; g.beginPath(); rr(g, -10.3, -17.3, 13.6, 9, 2.4); g.fill(); g.fillStyle = P.pack2; g.fillRect(-10.3, -17.3, 13.6, 2.6); }
   else if (pk) { g.fillStyle = OUT; g.beginPath(); rr(g, -9, -15, 12, 7, 2.5); g.fill(); g.fillStyle = P.pack; g.beginPath(); rr(g, -8.3, -14.3, 10.6, 5.6, 2); g.fill(); }
+  if (P.horn) fogHorn(g, P, 6, 13, 3.02, 0.72);   // fell down beside him
   // torso
   g.lineWidth = 1.5; g.strokeStyle = OUT; g.fillStyle = P.cloth;
   g.beginPath(); g.ellipse(0, 0, 8.6, 9.8, 0, 0, TAU); g.fill(); g.stroke();
@@ -787,7 +817,7 @@ export function drawCorpse(ctx, a, t) {
   try {
     const l = lookOf(a), sd = l.sd, r0 = fin(a.r, 12), k = (r0 > 0 ? r0 : 12) / 12;
     const dt = fin(a.deathT, 9), settle = dt < 0.3 ? 0.82 + 0.18 * (dt / 0.3) : 1;
-    if (!l.dead) { const P = l.P.dead; l.dead = pic('c' + P.id + '/' + l.at + l.ht + l.pk + sd % 3, -26, -21, 47, 42, (g) => fallen(g, P, l.at, l.ht, l.pk, sd)); }
+    if (!l.dead) { const P = l.P.dead, q = P.horn ? 4 : 0; l.dead = pic('c' + P.id + '/' + l.at + l.ht + l.pk + sd % 3, -26 - q, -21 - q, 47 + 2 * q, 42 + 2 * q, (g) => fallen(g, P, l.at, l.ht, l.pk, sd)); }
     ctx.translate(x, y);
     ctx.rotate(fin(a.face, 0) + Math.PI + (((sd >>> 8) & 255) / 255 - 0.5) * 1.1);
     ctx.scale(k * settle, k * settle);
