@@ -393,10 +393,12 @@ async function keep(P) {
   await hit('circle', 150); const s1 = await act(); await hit('cross', 200); await hit('right');
   const count = () => ev(() => [...document.querySelectorAll('.inv-root .ii')].filter((e) => e._it).length), n0 = await count(); await hit('cross', 250); const n1 = await count();
   check('倉庫: × on the slider of 分割 splits, ○ goes one step back', heap && s0 === 'range' && /調整 分ける 戻る/.test(sl) && s1 === 'c-split' && n1 === n0 + 1 && (await act()) === 'item', { heap, s0, sl, s1, n0, n1, now: await act() });
+  // where the pane is a small window over the shelf, the ring stays in it: ○ closes it before the next tool is reached
+  const tool = async (a) => { const sel = '.hub-pane:not([hidden]) [data-a="' + a + '"]'; if (await put(sel)) return true; if (await ev(() => !!document.querySelector('.op, .fp'))) await hit('circle', 200); return put(sel); };
   const pane = [];
-  for (const a of ['order', 'filters']) { await put('.hub-pane:not([hidden]) [data-a="' + a + '"]'); await hit('cross', 250); pane.push(await ev(() => { const e = window.__fog.PadNav.cur; return !!e && !/close$/.test(e.dataset.a || '') && !!e.closest('.op, .fp') && (e.matches('.on') || !document.querySelector('.op .on, .fp .on')); })); await hit('circle', 200); }
+  for (const a of ['order', 'filters']) { await tool(a); await hit('cross', 250); pane.push(await ev(() => { const e = window.__fog.PadNav.cur; return !!e && !/close$/.test(e.dataset.a || '') && !!e.closest('.op, .fp') && (e.matches('.on') || !document.querySelector('.op .on, .fp .on')); })); await hit('circle', 200); }
   check('倉庫: 並べ替え and 絞り込み open with the ring on what is chosen, not on their ×', pane.join() === 'true,true', pane);
-  if (!(await put('.hub-pane:not([hidden]) [data-a="find"]'))) await put('.ist-find input');
+  if (!(await tool('find'))) await put('.ist-find input');
   await hit('cross', 200); const f0 = await ev(() => { const N = window.__fog.PadNav; return N.cur && N.cur.type === 'search' && document.activeElement === N.cur; }), fl = await legend();
   await hit('circle', 200); const f1 = await ev(() => ({ tab: window.__fog.Screens.tab, in: document.activeElement.tagName, ring: window.__fog.PadNav.cur?.type }));
   check('倉庫: 探す puts the ring into the field, ○ only ends the writing', f0 && /入力を終える/.test(fl) && f1.tab === 'stash' && f1.in !== 'INPUT' && f1.ring === 'search', { f0, fl, f1 });
