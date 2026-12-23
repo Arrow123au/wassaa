@@ -9,6 +9,7 @@ import * as TaskData from '../data/tasks.js';
 import { WCLASS } from '../data/gunsys.js';
 import { TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { trustLevel } from '../game/shop.js';
+import { diveHTML, diveClick, mountDive, openDive, resetDives } from './diveui.js';
 import { signalJournal } from './signals.js';
 import { ph } from './dialog.js';
 import { setHTML, safe } from './kitui.js';
@@ -16,9 +17,9 @@ import { face, MINATO } from './faceui.js';
 import { dexClick, dexHTML, dexMount, dexTally, openDex, resetDex, setsHTML, setsMount, setsReady, wallMoved } from './dexui.js';
 
 const FACTION_NAMES = { ...TaskData.FACTION_NAMES, boss: '頭目' }; // lifetime totals combine all maps
-const VIEWS = [['logs', '無線記録'], ['stats', '戦績'], ['dex', '図鑑'], ['sets', '収集']];
+const VIEWS = [['logs', '無線記録'], ['stats', '戦績'], ['dex', '図鑑'], ['sets', '収集'], ['dive', '調査']];
 let view = 'logs';
-export function resetRecords() { view = 'logs'; resetDex(); }
+export function resetRecords() { view = 'logs'; resetDex(); resetDives(); }
 
 const tile = (label, value, sub = '', cls = '') => '<div class="rc-t' + (cls ? ' ' + cls : '') + '"><span class="rc-l">' + label + '</span><b class="num">' + value + '</b>' + (sub ? '<span class="rc-s">' + sub + '</span>' : '') + '</div>';
 const U = (unit) => '<small>' + unit + '</small>';
@@ -57,10 +58,11 @@ export function statsHTML(p) {
 }
 
 export const Records = {
-  /** Come here from another screen: { view: 'logs'|'stats'|'dex'|'sets', set, recording } */
+  /** Come here from another screen: { view: 'logs'|'stats'|'dex'|'sets'|'dive', set, recording, file, area } */
   open(o) {
     view = o.recording ? 'logs' : o.set ? 'sets' : VIEWS.some(([k]) => k === o.view) ? o.view : 'logs';
     if (view === 'dex' || view === 'sets') openDex(o);
+    if (view === 'dive') openDive(o);
   },
   render(el) {
     const p = G.profile;
@@ -68,13 +70,14 @@ export const Records = {
     const ready = safe(() => setsReady(p), 0), stay = el.dataset.view === view;
     el.dataset.view = view;
     const tabs = '<div class="sub rc-tabs" role="tablist" aria-label="記録">' + VIEWS.map(([k, l]) => '<button type="button" role="tab" data-act="' + k + '" aria-selected="' + (view === k) + '">' + l + (k === 'sets' && ready ? '<span class="n">' + ready + '</span>' : '') + '</button>').join('') + '</div>';
-    const body = view === 'dex' ? dexHTML(p) : view === 'sets' ? setsHTML(p) : view === 'stats' ? statsHTML(p) : signalJournal(p, MINATO);
+    const body = view === 'dive' ? diveHTML(p) : view === 'dex' ? dexHTML(p) : view === 'sets' ? setsHTML(p) : view === 'stats' ? statsHTML(p) : signalJournal(p, MINATO);
     const top = wallMoved();
     if (!stay) el.innerHTML = '';     // another view starts at its top
     setHTML(el, tabs + body, (pane) => { if (view === 'dex') dexMount(pane); });
     if (top) { const w = el.querySelector('.dx-wall'); if (w) { w.scrollTop = 0; el._lists[0]?.update(); } }
     if (!stay) el.scrollTop = 0;
     if (view === 'sets') setsMount(el);
+    if (view === 'dive') mountDive(el);
   },
   click(act, btn, ctx, e) {
     if (VIEWS.some(([k]) => k === act)) { if (view !== act) { view = act; App.sfx('ui.tab'); ctx.rerender(); } return; }
@@ -86,6 +89,7 @@ export const Records = {
       App.sfx('ui.tab'); ctx.rerender();
       return;
     }
-    dexClick(act, btn, ctx, e);
+    if (view === 'dive') diveClick(act, btn, ctx);
+    else dexClick(act, btn, ctx, e);
   },
 };

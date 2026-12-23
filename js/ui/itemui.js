@@ -1,6 +1,7 @@
 // The card of an item in the hub: what it is and does, what it fits, who wants it, where it comes from – and, when it was
 // opened from an offer, the button to take it. The words come from itemfacts.js; the sheet itself from kitui.js.
 import { G } from '../core/state.js';
+import { DIVE_BY_ID } from '../data/dives.js';
 import { App } from '../core/app.js';
 import { esc, fmt } from '../core/util.js';
 import { def, itemWeight } from '../game/itemutil.js';
@@ -67,10 +68,11 @@ function placesOf(d) {
   }
   return out.sort((a, b) => b[1] - a[1]).slice(0, 3).map((e) => e[0]);
 }
-/** Ways to get it: [{ kind: 'find'|'map'|'shop'|'barter'|'craft'|'net'|'task'|'set', id, text }] */
+/** Ways to get it: [{ kind: 'find'|'map'|'shop'|'barter'|'craft'|'net'|'task'|'set'|'dive', id, text }] */
 export function sourcesOf(id) {
   const d = def(id), out = [];
   const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
+  if (DIVE_BY_ID[id]) out.push({ kind: 'dive', id, text: '調査「' + DIVE_BY_ID[id].title + '」' });
   if (d.rarity >= 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
   else if (!d.issue && !d.story) {
     const l = placesOf(d);
@@ -102,6 +104,7 @@ export function sourcesOf(id) {
 /** Leads from a row of the card to the place it names. */
 export function follow(ctx, kind, id, more = {}) {
   if (kind === 'task') ctx.goTab('tasks', { task: id });
+  else if (kind === 'dive') ctx.goTab('records', { view: 'dive', file: id });
   else if (kind === 'set') ctx.goTab('records', { view: 'sets', set: id });
   else if (kind === 'upgrade' || kind === 'craft' || kind === 'net') ctx.goTab('hideout', { id });
   else if (kind === 'barter') { const b = BARTER.find((x) => x.id === id); if (b) ctx.goTab('trade', { trader: b.by, view: 'barter', row: id }); }
@@ -109,7 +112,7 @@ export function follow(ctx, kind, id, more = {}) {
 }
 
 // ------------------------------------------------------------------ the card
-const USE_ICON = { task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
+const USE_ICON = { dive: 'book', task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
 const linked = (u) => (u.kind === 'find' || u.kind === 'map' ? '' : ' data-act="to" data-id="' + esc(u.id || '') + '" data-k="' + u.kind + '"' + (u.view ? ' data-v="' + u.view + '"' : ''));
 function useRow(u) {
   const inner = svg(USE_ICON[u.kind]) + '<span>' + ph(u.text) + '</span>', to = linked(u);

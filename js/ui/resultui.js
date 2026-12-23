@@ -10,6 +10,8 @@ import { bodyReport } from '../game/care.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { factionName, deathText, exitParticle } from '../data/tasks.js';
+import { DIVE_BY_ID } from '../data/dives.js';
+import { recoveredAt } from '../game/dive.js';
 import { mapById } from '../data/maps.js';
 import { nms, ph, tx } from './dialog.js';
 import { svg, itemImg, itemName, miniGrid, post, safe, reducedMotion, reveal } from './kitui.js';
@@ -105,7 +107,26 @@ function render(root, arg) {
 
   const list = agg(r), fresh = new Set(ap.fresh || []), rares = (r.rares || []).map(def);
   let news = '';
-  if (rares.length) news += note('rs-rare' + (kind === 'ok' ? '' : ' off'), svg('eye'), ph(kind === 'ok' ? '幻の品を持ち帰った' : '幻の品を失った'), ph(rares.map((d) => '「' + d.name + '」').join('|')), kind === 'ok' ? ['records', { view: 'dex', rar: 6 }] : null);
+  // A find from a normal search or a rumour also unlocks the story, even with another file pinned.
+  const reports = [...fresh].filter((id) => DIVE_BY_ID[id] && id !== ap.dive?.id).map((id) => ({ id, phase: 'found' }));
+  if (ap.dive && DIVE_BY_ID[ap.dive.id]) reports.unshift(ap.dive);
+  for (const { phase, id, n } of reports) {
+    const f = DIVE_BY_ID[id];
+    const title = phase === 'found' ? '調査完了' : phase === 'lost' ? '記録を失った' : '調査記録 ' + n + '/' + f.notes.length;
+    const total = phase === 'found' && p && recoveredAt(p, f.map);
+    const next = [1, 4, 12, 16].includes(total) ? '新しい後日談を読む' : '記録を読み返す';
+    const hint = phase === 'found' ? next : phase === 'lost' ? '同じ箱でもう一度調べられる' : f.notes[n - 1];
+    news += note('rs-rare' + (phase === 'lost' ? ' off' : ''), svg('book'), ph(title + '|「' + f.title + '」'), tx(hint), ['records', { view: 'dive', file: id }]);
+  }
+  if (rares.length) {
+    const kept = new Set(r.rareKept || (r.found || []).map((i) => i.id));
+    for (const got of [true, false]) {
+      const group = rares.filter((d) => kept.has(d.id) === got);
+      if (!group.length) continue;
+      const title = got ? (kind === 'ok' ? '幻の品を持ち帰った' : 'ポーチに残った幻の品') : '持ち帰れなかった幻の品';
+      news += note('rs-rare' + (got ? '' : ' off'), svg('eye'), ph(title), ph(group.map((d) => '「' + d.name + '」').join('|')), got ? ['records', { view: 'dex', rar: 6 }] : null);
+    }
+  }
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);
   if (done.length) news += note('rs-done', '<span class="rs-face">' + face(done[0].giver || 'minato') + '</span>', '依頼達成', ph(done.map((t) => '「' + t.name + '」').join('|')) + '<small>' + ph('報酬を受け取ると|信頼も上がる') + '</small>', ['tasks', { task: done[0].id }]);
   if ((ap.insured || []).length) news += note('rs-ins', svg('shield'), ph('保険の装備が見つかった'), pics(ap.insured.map((it) => it.id)) + '<small>' + ph('次の出撃のあとに|ミナトから届く') + '</small>');

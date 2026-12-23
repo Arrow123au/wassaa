@@ -4,7 +4,7 @@ import { makeRng, angleDiff, dist2, fmt } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
 import { mapById } from '../data/maps.js';
-import { def, itemSize, itemValue, newItem } from '../game/itemutil.js';
+import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems } from '../game/inventory.js';
 import { CONTAINERS, CHAR_TO_KIND, rollContainer, rollGoods, rollGround, rollLoadout } from '../data/loot.js';
 import { Actor } from './actor.js';
@@ -18,6 +18,7 @@ import { perksOf } from '../game/dex.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
+import { checkDive, createDive, diveReport, placeFind } from './dive.js';
 import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
 
@@ -91,7 +92,7 @@ export class Raid {
       if (lock) box.lock = { id: lock, open: false, share: 0 };
       this.containers.push(box);
     }
-    placeRumor(this);
+    placeFind(this, this.profile?.rumor);
 
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
@@ -178,6 +179,7 @@ export class Raid {
     this.rares = new Set();
     this.quiet = o.quiet || 0;   // s; see updateQuiet
     this.signal = createSignal(this);
+    this.dive = createDive(this);
     scheduleSupply(this, o.supply !== false);
   }
 
@@ -463,6 +465,14 @@ export class Raid {
     }
     const signal = signalInteraction(this);
     if (signal && (signal.d < bestD || (signal.d <= 0 && !signal.obj.opened))) best = signal;
+    // A loose item can land at the exact end of the route. Only while following it,
+    // let the marked lid win the prompt at arm's length and in plain sight.
+    if (this.dive?.tracking) {
+      const c = this.dive.box, d = rectDist(p.x, p.y, c.tx * T, c.ty * T, T, T);
+      if (d <= 0.7 * T && d < R - 8 && this.los(p.x, p.y, c.x, c.y)) {
+        best = { type: 'container', obj: c, d, label: isLocked(c) ? lockLabel(this, c) : c.name + 'を調べる' };
+      }
+    }
     this.interactTarget = best;
   }
 
@@ -538,7 +548,9 @@ export class Raid {
 
   openContainer(c) {
     if (!c.opened) { c.opened = true; emit('open', { c }); }
-    this.openLoot({ type: 'container', obj: c, grid: c.grid, name: c.name });
+    const investigating = c === this.dive?.box && !this.dive.copied && !this.dive.held;
+    this.openLoot({ type: 'container', obj: c, grid: c.grid, name: investigating ? (this.dive.final ? '幻の品' : '調査') + '・' + c.name : c.name });
+    if (investigating && c.searched) checkDive(this);
   }
 
   openLoot(l) {
@@ -570,6 +582,7 @@ export class Raid {
       if (more > 0) { this.picked[id] = (this.picked[id] || 0) + more; this.meet(id); }
     }
     this.carried = now;
+    if (this.dive) checkDive(this);
   }
 
   /** A 幻 item came to light: once per raid and kind. */
@@ -594,7 +607,10 @@ export class Raid {
     for (const e of items) { if (isVis(e)) { vis++; if (hiddenSeen) sorted = false; } else hiddenSeen = true; }
     if (!sorted) { const a = items.filter(isVis), b = items.filter((e) => !isVis(e)); items.length = 0; items.push(...a, ...b); }
     c.revealed = vis;
-    if (vis >= items.length) c.searched = true;
+    if (vis >= items.length) {
+      c.searched = true;
+      if (c === this.dive?.box) checkDive(this);
+    }
     return vis;
   }
 
@@ -763,6 +779,8 @@ export class Raid {
     this.state = state;
     const found = this.foundLoot();
     const lootValue = found.value;
+    const kept = state === 'extracted' ? null : unitCounts([this.player.inv.pouch]);
+    const rareKept = [...this.rares].filter((id) => kept ? kept.has(id) : found.list.some((i) => i.id === id));
     const k = this.stats.kills;
     let xp = (k.stray || 0) * XP.kill.stray + (k.warden || 0) * XP.kill.warden + (k.rival || 0) * XP.kill.rival + (k.boss || 0) * XP.kill.boss;
     if (state === 'extracted') xp += Math.round(XP.extract * Math.min(1, Math.max(0.1, this.t / 120))) + Math.round(lootValue * XP.perCR);
@@ -775,9 +793,10 @@ export class Raid {
       found: state === 'extracted' ? found.list : [],
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, how: this.stats.how || null, seed: this.seed,
+      dive: diveReport(this),
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
-      body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares],
+      body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares], rareKept,
       picked: Object.keys(this.picked), log: this.stats.log,
       guns: Object.fromEntries(this.startGuns.map((it) => [it.u, { ...it.p }])),    // what still sits on the guns of the kit, wherever they lie
     };
@@ -799,33 +818,6 @@ function unitCounts(grids) {
 
 /** Value of one item on its own: no bag contents, no loaded rounds, no fitted parts (those are counted under their own ids). */
 function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined, p: undefined }); }
-
-/**
- * A rumour of the hub (profile.rumor: { id, map, lock }) is true: the 幻 item lies in that locked container. What finds no
- * room beside it goes out.
- */
-function placeRumor(raid) {
-  const r = raid.profile?.rumor;
-  if (!r || r.map !== raid.map.id) return;
-  const d = def(r.id);
-  if (d.rarity !== 6 || (d.map && d.map !== r.map)) return;
-  const c = raid.containers.find((x) => x.lock && x.lock.id === r.lock);
-  if (!c || c.grid.items.some((e) => e.it.id === r.id)) return;
-  const it = newItem(r.id), g = c.grid;
-  // A rumour can predate this version. Keep the promised location even when its usual grid
-  // cannot hold the find in either orientation (e.g. a 4×4 sail pack in a 3×3 safe).
-  if (!(d.w <= g.w && d.h <= g.h || d.h <= g.w && d.w <= g.h)) {
-    const turn = Math.max(g.w, d.h) * Math.max(g.h, d.w) < Math.max(g.w, d.w) * Math.max(g.h, d.h);
-    g.w = Math.max(g.w, turn ? d.h : d.w);
-    g.h = Math.max(g.h, turn ? d.w : d.h);
-  }
-  while (!autoPlace(g, it)) {
-    const removed = g.items.pop();
-    if (!removed) return;
-    c.orig.delete(removed.it.u);
-  }
-  c.orig.add(it.u); c.total = g.items.length; c.searched = false;
-}
 
 function rectDist(px, py, rx, ry, rw, rh) {
   const cx = Math.max(rx, Math.min(px, rx + rw)), cy = Math.max(ry, Math.min(py, ry + rh));

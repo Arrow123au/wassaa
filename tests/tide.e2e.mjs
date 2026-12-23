@@ -127,6 +127,7 @@ async function exercise(width, height, id, lock, kana) {
     });
     await has(() => window.__fog.G.screen === 'result');
     await page.waitForSelector('.rs-rare');
+    assert.ok((await page.locator('.rs-rare').allTextContents()).some((s) => s.includes('調査完了')), 'a rumour also unlocks the story');
     await has((price) => {
       const e = document.querySelector('.rs-t.big [data-count]');
       return e && Number(e.textContent.replace(/\D/g, '')) === price;

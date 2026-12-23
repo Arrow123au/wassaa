@@ -1206,6 +1206,15 @@ function drawWorld(raid, map, p, t) {
     if (!c || !inView(c.x, c.y, 28) || !sees(c.x, c.y)) continue;
     visC[k] = 1; seenC[k] = 1;
     if (typeof SP.drawContainer === 'function') SP.drawContainer(g, c, t, hi === c);
+    if (raid.dive?.box === c && !raid.dive.copied && !raid.dive.held && !raid.dive.left) {
+      // The mark obeys the same fog and line of sight as the lid itself.
+      const r = raid.dive.tracking ? 8 : 6;
+      g.save(); g.translate(c.x, c.y - 19); g.rotate(Math.PI / 4);
+      g.fillStyle = '#241934'; g.strokeStyle = '#100e18'; g.lineWidth = 4;
+      g.fillRect(-r, -r, 2 * r, 2 * r); g.strokeRect(-r, -r, 2 * r, 2 * r);
+      g.strokeStyle = g.fillStyle = '#d3bbff'; g.lineWidth = 2; g.strokeRect(-r, -r, 2 * r, 2 * r);
+      g.fillRect(-2, -2, 4, 4); g.restore();
+    }
   }
   // corpses (the player's own body always)
   const acts = raid.actors || EMPTY;

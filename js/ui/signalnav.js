@@ -3,12 +3,15 @@ import { TILE } from '../config.js';
 import { TAU } from '../core/util.js';
 import { findPath, smoothPath } from '../world/path.js';
 import { signalTarget } from '../raid/signal.js';
+import { diveTarget } from '../raid/dive.js';
 
 const routes = new WeakMap();
 
-export function signalRoute(raid) {
-  const { player: p, map, signal: s } = raid;
-  const to = signalTarget(s);
+export const signalRoute = (raid) => routeTo(raid, raid.signal, signalTarget(raid.signal));
+export const diveRoute = (raid) => routeTo(raid, raid.dive, diveTarget(raid.dive));
+
+function routeTo(raid, s, to) {
+  const { player: p, map } = raid;
   if (!to) return null;
   const x = Math.floor(p.x * 2 / TILE), y = Math.floor(p.y * 2 / TILE);
   const old = routes.get(s);
@@ -22,22 +25,42 @@ export function signalRoute(raid) {
   return route;
 }
 
+function trail(c, raid, pts, k, color) {
+  c.beginPath();
+  c.moveTo(raid.player.x * k, raid.player.y * k);
+  for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i] * k, pts[i + 1] * k);
+  c.lineWidth = 3.5; c.strokeStyle = '#0d1918'; c.stroke();
+  c.setLineDash([4, 3]);
+  c.lineWidth = 2; c.strokeStyle = color; c.stroke();
+  c.setLineDash([]);
+}
+
+/** A hollow diamond leaves a coincident key number readable. */
+export function drawDiveOnMap(c, raid, k, width, height, keyed) {
+  const d = raid.dive;
+  if (!diveTarget(d)) return;
+  const color = '#cbb3fa', r = d.tracking || keyed ? 12 : 10;
+  const x = Math.max(r, Math.min(width - r, d.box.x * k));
+  const y = Math.max(r, Math.min(height - r, d.box.y * k));
+  c.save();
+  if (d.tracking) trail(c, raid, diveRoute(raid).pts, k, color);
+  c.translate(x, y); c.rotate(Math.PI / 4);
+  const a = r * Math.SQRT1_2;
+  c.beginPath(); c.rect(-a, -a, a * 2, a * 2);
+  if (!keyed) { c.fillStyle = '#221d33'; c.fill(); }
+  c.strokeStyle = '#100d1b'; c.lineWidth = 4; c.stroke();
+  c.strokeStyle = color; c.lineWidth = 2; c.stroke();
+  if (!keyed) { c.fillStyle = color; c.fillRect(-3, -3, 6, 6); }
+  c.restore();
+}
+
 export function drawSignalOnMap(c, raid, k, width, height) {
   const s = raid.signal;
   const to = signalTarget(s);
   if (!to) return;
   const gold = '#ffce76';
   c.save();
-  if (s.tracking) {
-    const { pts } = signalRoute(raid);
-    c.beginPath();
-    c.moveTo(raid.player.x * k, raid.player.y * k);
-    for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i] * k, pts[i + 1] * k);
-    c.lineWidth = 3.5; c.strokeStyle = '#0d1918'; c.stroke();
-    c.setLineDash([4, 3]);
-    c.lineWidth = 2; c.strokeStyle = gold; c.stroke();
-    c.setLineDash([]);
-  }
+  if (s.tracking) trail(c, raid, signalRoute(raid).pts, k, gold);
   const r = s.tracking ? 11 : 9;
   const x = Math.max(r, Math.min(width - r, to.x * k));
   const y = Math.max(r, Math.min(height - r, to.y * k));

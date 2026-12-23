@@ -43,6 +43,18 @@
 
 アイテムは3,240点、希少さは6段階です。店に並ばない「幻」が84点あります。うち48点は港・製油所・造船所に16点ずつ眠っていて、ほかの地区には出ません。手にした品は「記録」の図鑑に残り、26組の収集をそろえると報酬と小さな効き目がもらえます。
 
+## 潮の記憶
+
+「記録」→「調査」で、まだ見ぬ幻の品を一つ選べます。霧浜で最初に選べる「小さな足跡」は、十九人分しか欄がない乗船名簿にまつわる話です。
+
+1. 「調査を始める」を押し、装備を整えて出撃します。地図の紫のひし形を目印に、鍵のかかった箱を探します。対応する鍵がなくても、時間をかけて開けられます。
+2. 箱の中を最後まで調べて記録を写し、生きて脱出します。記録には荷物の空きが要りません。失敗したら同じ段階からやり直せます。
+3. 記録を三つ持ち帰ると、次の出撃で品の場所が分かります。今度は実物を持ち帰るため、品の大きさを確認して荷物に空きを作りましょう。
+
+各地区で1件終えると調査先が二つ増えます。4件で金の枠の調査が開きます。噂を聞いたり、先に現物を見つけたりすることもあります。1・4・12・16件目で、地区ごとの後日談が読めます。
+
+[調査の一覧](docs/qa/dive-shore.webp) ・ [地図と案内](docs/qa/dive-map.webp) ・ [持ち帰った品と記録（内容が分かります）](docs/qa/dive-finish.webp)
+
 ## 出撃中の寄り道
 
 **霧中通信**　封鎖の夜、港の名簿から消えた「十三番船」。3つの地区で無線記録を集めると、あの夜の出来事がつながります。
@@ -84,6 +96,7 @@ node tools/serve.mjs 8080
 | シミュレーション、敵AI | `node tests/sim.test.mjs`、`node tests/ai.test.mjs` |
 | E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs`、`node tests/hub.e2e.mjs`、`node tests/hud.e2e.mjs`、`node tests/hudlayout.mjs`、`node tests/inv.e2e.mjs` |
 | 霧中通信、画面と曲 | `node tests/signal.e2e.mjs --shots`、`node tests/presentation.e2e.mjs`、`node tools/audiocheck.mjs --quiet` |
+| 地区限定の品、調査の開始から回収まで | `node tests/tide.e2e.mjs --shots`、`node tests/dive.e2e.mjs --shots` |
 | WebKit（Safari と同じ系統のエンジン） | `node tests/webkit.e2e.mjs` |
 
 E2E は Playwright が必要です（ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます）。WebKit の検査だけは Playwright を使わず、Ubuntu の `webkit2gtk-driver` と `xvfb` で動きます。入っていなければ何もせずに終わります。

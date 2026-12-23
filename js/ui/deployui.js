@@ -14,6 +14,8 @@ import { ALL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
+import { diveBanner } from './diveui.js';
+import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
 import { nms, ph, tx } from './dialog.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
@@ -242,9 +244,10 @@ function openCheck(ctx) {
   } }).done.then(() => { if (tell) { G.profile.flags.insTold = true; App.save(); ctx.rerender(); } });
 }
 
-let deploying = false;
+let deploying = false, focusDive = false;
 
 export const Deploy = {
+  open(o) { focusDive = !!o?.dive; },
   render(el) {
     const p = G.profile;
     if (!p) return;
@@ -257,12 +260,13 @@ export const Deploy = {
     const map = mapById(p.flags.map, p.level);
     const raids = (p.stats && p.stats.raids) || 0;
     const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
+    const file = activeDive(p), banner = diveBanner(p, map);
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
-          backHTML(p) + hurt + (hurt ? '' : radio) +
+          backHTML(p) + hurt + (file ? banner : '') + (hurt ? '' : radio) +
           '<section class="panel dp-lo"><header class="card-h"><h3><span class="opt">持ち込む</span>装備</h3><div class="dp-lo-acts">' + resupplyHTML(p) +
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
@@ -270,7 +274,7 @@ export const Deploy = {
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
           '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > PLAYER.weight.hard ? 'over' : tot.w > PLAYER.weight.soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
             (tot.w > PLAYER.weight.hard ? '・走れない' : tot.w > PLAYER.weight.soft ? '・足が重い' : '') + '</span></footer>' +
-          '</section>' + (hurt ? radio : '') + '</div>' +
+          '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
       '</div>' +
       '<div class="dp-cta">' +
@@ -284,6 +288,11 @@ export const Deploy = {
       '</div>' +
     '</div>';
     setHTML(el, html);
+    // The entry for an active file moves up above the kit. Don't leave it offscreen at the old scroll position.
+    if (focusDive) {
+      focusDive = false;
+      for (const box of el.querySelectorAll('.dp-scroll, .dp-left, .dp-right')) box.scrollTop = 0;
+    }
   },
   click(act, btn, ctx, e) {
     const p = G.profile;
@@ -308,13 +317,14 @@ export const Deploy = {
       App.toast(p.flags.ins ? '出撃のたびに保険をかける' : '保険をやめた', 'info');
       return;
     }
+    if (act === 'dives') { ctx.goTab('records', { view: 'dive', file: activeDive(p)?.id, area: p.flags.map }); return; }
     if (act === 'journal') { ctx.goTab('records', { view: 'logs' }); return; }
     if (act === 'track' && !deploying) {
       p.flags.trackSignal = !p.flags.trackSignal;
       App.sfx(p.flags.trackSignal ? 'signal' : 'ui_click');
       App.save();
       ctx.rerender();
-      App.toast(p.flags.trackSignal ? '出撃時に受信機を案内。地図でも切り替え可能' : '出撃時に脱出地点を案内', 'info');
+      App.toast(p.flags.trackSignal ? '出撃時に受信機を案内。地図でも切り替え可能' : activeDive(p)?.map === p.flags.map ? '出撃時に調査箱を案内' : '出撃時に脱出地点を案内', 'info');
       return;
     }
     if (act === 'resupply') {
