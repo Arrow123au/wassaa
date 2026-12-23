@@ -309,7 +309,7 @@ export function checkMap(map, opt = {}) {
   if (hq) for (const s of byF.warden) {
     const [x, y, zw, zh] = hq.rect;
     const dx = Math.max(x - s.x, 0, s.x - (x + zw - 1)), dy = Math.max(y - s.y, 0, s.y - (y + zh - 1));
-    if (Math.max(dx, dy) > 6) err(`warden spawn at ${s.x},${s.y} not in/around HQ`);
+    if (Math.max(dx, dy) > 6 && !s.post) err(`warden spawn at ${s.x},${s.y} not in/around HQ`);   // post: a guard post elsewhere, meant so
   }
   stats.ai = { stray: byF.stray.reduce((a, s) => a + s.n, 0), warden: byF.warden.reduce((a, s) => a + s.n, 0), rival: byF.rival.length };
   // Spawn jitter safety: raid.js places AI at spawn ± jitter px (strays/wardens/rivals ±40, boss guards ±70) and

@@ -1,6 +1,6 @@
 // FOGLINE BETA 0.9 comprehensive feature & regression tests.
 // Covers:
-//   1. 鴎崎検疫岬 (cape, Lv 7, 114x86, generator invariance, pathfinding, vault, paid gate, 55s gondola, boss 灯守,
+//   1. 鴎崎検疫岬 (cape, Lv 7, 114x86, generator invariance, pathfinding, vault, paid gate, 55s cargo cage, boss 霧角,
 //      36 locked containers & 36 keys, 鴎崎灯台局 68.4 MHz + 3 recordings + ar_gannet, CAPE_TASKS, js/render/cape.js)
 //   2. Weather & Time-of-Day (light / heavy / rain / night, rain 0.72x noise attenuation, night visRange + lamp/thermal)
 //   3. Hideout 6th module 通信室 (comms Lv 1..3, nextRaidSeed & commsIntel 100% agreement with new Raid)
@@ -100,7 +100,7 @@ test('BETA 0.9: 鴎崎検疫岬 passes mapcheck, matches mapgen_cape output, gat
   }
 });
 
-test('BETA 0.9: 鴎崎検疫岬 raid mechanics — boss 灯守, vault D(76,9), 6,000 CR paid gate, 55s 索道ゴンドラ, 36 locks & keys, 68.4 MHz radio', () => {
+test('BETA 0.9: 鴎崎検疫岬 raid mechanics — boss 霧角, vault D(76,9), 6,000 CR paid gate, 55s 荷揚げ籠, 36 locks & keys, 68.4 MHz radio', () => {
   assert.equal(LOCKS.cape.length, 36);
   for (let i = 1; i <= 36; i++) {
     const lid = 'cape_' + String(i).padStart(2, '0');
@@ -121,11 +121,11 @@ test('BETA 0.9: 鴎崎検疫岬 raid mechanics — boss 灯守, vault D(76,9), 6
   p.flags.map = 'cape';
   const r = new Raid({ mapDef: 'cape', inv: beginRaid(p), profile: p, seed: 42, fog: 'light', dev: { god: true } });
 
-  // Boss 灯守 spawns with key_vault
+  // Boss 霧角 spawns with key_vault
   const boss = r.actors.find((a) => a.faction === 'boss');
   assert.ok(boss, 'boss spawned on cape');
-  assert.equal(boss.name, '灯守');
-  assert.ok((boss.inv.carry && boss.inv.carry.some((it) => it.id === 'key_vault')) || countItem([boss.inv.pockets, boss.inv.pouch, boss.inv.rig?.g, boss.inv.backpack?.g].filter(Boolean), 'key_vault') >= 1, '灯守 carries key_vault');
+  assert.equal(boss.name, '霧角');
+  assert.ok((boss.inv.carry && boss.inv.carry.some((it) => it.id === 'key_vault')) || countItem([boss.inv.pockets, boss.inv.pouch, boss.inv.rig?.g, boss.inv.backpack?.g].filter(Boolean), 'key_vault') >= 1, '霧角 carries key_vault');
 
   // Vault door sealed until key_vault opens it
   assert.equal(r.map.walkable(76, 9), false);
@@ -135,7 +135,7 @@ test('BETA 0.9: 鴎崎検疫岬 raid mechanics — boss 灯守, vault D(76,9), 6
   r.update(1 / 60, null); r.interact();
   assert.equal(r.map.walkable(76, 9), true, 'vault opens with key_vault');
 
-  // Switch sw_winch calls 55s gondola
+  // Switch sw_winch calls the cargo cage, which takes 55 s
   const sw = r.switches.find((s) => s.id === 'sw_winch');
   const gon = r.extracts.find((e) => e.id === 'gondola');
   assert.equal(gon.open, false);
@@ -144,9 +144,9 @@ test('BETA 0.9: 鴎崎検疫岬 raid mechanics — boss 灯守, vault D(76,9), 6
   r.update(1 / 60, null); r.interact();
   assert.equal(sw.on, true);
   for (let t = 0; t < 108; t++) r.update(0.5, null);
-  assert.equal(gon.open, false, 'gondola still climbing at 54s');
+  assert.equal(gon.open, false, 'cage still climbing at 54s');
   for (let t = 0; t < 4; t++) r.update(0.5, null);
-  assert.equal(gon.open, true, 'gondola arrives at 55s');
+  assert.equal(gon.open, true, 'cage arrives at 55s');
 
   // Paid gate 検疫通用門 costs 6,000 CR
   const gate = r.extracts.find((e) => e.id === 'quarantine_gate');
@@ -158,7 +158,7 @@ test('BETA 0.9: 鴎崎検疫岬 raid mechanics — boss 灯守, vault D(76,9), 6
   assert.equal(gate.paid, true);
   assert.equal(p.credits, crBefore - 6000);
 
-  // Cape custom renderer runs cleanly across all landmarks, beam and gondola
+  // Cape custom renderer runs cleanly across all landmarks, beam and cargo cage
   const owned = ownedTiles(r.map);
   assert.ok(owned.reduce((a, b) => a + b, 0) > 100, 'cape landmarks own tiles');
   const ctx = mockCtx();

@@ -1790,10 +1790,10 @@ function decide(raid, S, a, b) {
   if (a.heal) { if (b.cs !== CS_COVER) b.cs = CS_HOLD; return; }
   countMates(raid, a, b);
   if (b.cs === CS_FLANK) return;
-  // boss: slow, relentless advance; with a machine gun he first pins the runner down
+  // boss: slow, relentless advance; with a machine gun he first pins the runner down. One who holds his ground (map.boss.holds) lets the runner come
   if (b.kind === 'boss') {
-    const near = (cls === 'lmg' ? 10 : cls === 'shotgun' ? 4 : 7) * T;
-    if (b.tVis ? d > near || d > maxR * 0.9 : cls !== 'lmg' || b.unseenT > 3.5) setAdvance(raid, S, a, b);
+    const holds = raid.map.def.boss?.holds, near = (holds ? 14 : cls === 'lmg' ? 10 : cls === 'shotgun' ? 4 : 7) * T;
+    if (b.tVis ? d > near || d > maxR * 0.9 : (cls !== 'lmg' && !holds) || b.unseenT > (holds ? 8 : 3.5)) setAdvance(raid, S, a, b);
     else b.cs = CS_HOLD;
     return;
   }
@@ -2276,7 +2276,7 @@ function suppress(raid, a, b, wd) {
 function burstLen(raid, a, b, wd) {
   if (!wd.auto) return wd.burst;
   let lo = b.P.burst[0], hi = b.P.burst[1];
-  if (wd.wclass === 'lmg') { lo = 7; hi = 14; } else if (b.tD < 5 * T) { lo += 2; hi += b.kind === 'stray' ? 7 : 4; } else if (b.tD > 13 * T) hi = Math.max(lo, hi - 1);
+  if (wd.wclass === 'lmg' || (b.kind === 'boss' && raid.map.def.boss?.holds)) { lo = 7; hi = 14; } else if (b.tD < 5 * T) { lo += 2; hi += b.kind === 'stray' ? 7 : 4; } else if (b.tD > 13 * T) hi = Math.max(lo, hi - 1);
   return raid.rng.int(lo, hi);
 }
 

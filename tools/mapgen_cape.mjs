@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 鴎崎検疫岬 (Omezaki Quarantine Cape, 114 × 86): the fogbound Fresnel lighthouse promontory (鴎崎灯台), the abandoned
+// 鴎崎検疫岬 (Kamomezaki Quarantine Cape, 114 × 86): the fogbound Fresnel lighthouse promontory (鴎崎灯台), the abandoned
 // pre-war quarantine pavilions (旧検疫病棟), the sunken stone tide cistern (地下潮位渠), the meteorological radio station
 // (測候・無線棟, 68.4 MHz) and the eastern cliffside cableway (断崖索道駅).
 // Every landmark writes both its collision tiles and the geometry js/render/cape.js paints from.
@@ -98,7 +98,7 @@ prop('screen', 64, 12, 2, 2);
 prop('parapet', 42, 17, 6, 1);
 prop('parapet', 58, 17, 6, 1);
 
-// 5. Zone 3: 鴎崎灯台 (Omezaki Lighthouse HQ, x:70..102, y:1..25, tier 3)
+// 5. Zone 3: 鴎崎灯台 (Kamomezaki Lighthouse HQ, x:70..102, y:1..25, tier 3)
 // Keeper's compound & vault ('D') beside the 4x4 Fresnel tower
 building(72, 4, 18, 14, '#', '_');
 // Vault (保管庫, 7x6 outer -> 5x4 = 20 interior tiles, sealed except for D at 76,9)
@@ -175,7 +175,7 @@ prop('pillar', 43, 64, 2, 2);
 prop('pillar', 57, 64, 2, 2);
 prop('parapet', 49, 61, 4, 2);
 
-// 11. Zone 9: 南防潮階段 (South Breakwater Seawall, x:70..102, y:53..79, tier 1)
+// 11. Zone 9: 南防潮堤 (South Seawall; 南防潮階段 is the way out at its foot, x:70..102, y:53..79, tier 1)
 building(73, 56, 10, 11, '%', '_'); // harbour watch shelter
 gaps([[73, 61, 1, 2], [78, 56, 2, 1], [78, 66, 2, 1], [82, 61, 1, 2]], [[75, 56], [82, 58]]);
 prop('boxes', 90, 56, 3, 3);
@@ -185,12 +185,13 @@ prop('parapet', 74, 71, 5, 1);
 const seawall = { x: 88, y: 71, w: 11, h: 6 };
 fill(seawall.x, seawall.y, seawall.w, seawall.h, '.');
 
-// Extra low cover along long roads & open terraces so max cover gap <= 6 tiles everywhere
+// Extra low cover along the long roads and open terraces: outdoors no floor tile lies more than 6 tiles from the next piece
 for (const [cx, cy, cw, ch] of [
   [18, 6, 1, 2], [22, 16, 2, 1], [36, 11, 2, 1], [67, 19, 2, 1], [86, 25, 1, 2],
   [31, 35, 2, 1], [17, 47, 2, 1], [34, 47, 2, 1], [69, 47, 2, 1], [86, 51, 2, 1],
   [27, 56, 2, 1], [19, 65, 2, 1], [33, 62, 1, 2], [67, 62, 1, 2], [50, 74, 3, 1],
   [85, 68, 2, 1], [96, 67, 2, 1], [99, 72, 2, 1], [78, 76, 2, 1], [13, 23, 2, 1], [97, 26, 2, 1],
+  [42, 50, 2, 1], [52, 50, 2, 1], [62, 50, 2, 1], [97, 51, 2, 1], [20, 21, 2, 1], [40, 74, 2, 1], [60, 72, 2, 1], [22, 73, 2, 1], [8, 74, 2, 1],
 ]) prop('parapet', cx, cy, cw, ch);
 
 // 12. Containers (total ~98: vault has 2 S + 1 W; 5 S total; 11 B outdoors; all 8 kinds K W M F X S L B)
@@ -240,7 +241,7 @@ const zones = [
   { id: 'cableway', name: '断崖索道駅', rect: [70, 26, 33, 27], tier: 2 },
   { id: 'cove', name: '海食洞の浜', rect: [1, 51, 33, 29], tier: 1 },
   { id: 'cistern', name: '地下潮位渠', rect: [34, 50, 36, 27], tier: 2 },
-  { id: 'seawall', name: '南防潮階段', rect: [70, 53, 33, 27], tier: 1 },
+  { id: 'seawall', name: '南防潮堤', rect: [70, 53, 33, 27], tier: 1 },
 ];
 
 // 13. Ground markings & exterior wall lamps
@@ -251,48 +252,54 @@ decal('trench', 36, 51.5, 30, 0.5);
 decal('trench', 70.5, 27, 0.5, 24);
 for (const l of [
   [15, 7, 'e'], [25, 8, 'w'], [40, 8, 'w'], [46, 14, 's'], [55, 10, 'e'],
-  [72, 12, 'w'], [79, 17, 's'], [89, 9, 'e'], [76, 9, 's'],
+  [72, 12, 'w'], [79, 17, 's'], [89, 9, 'e'], [78, 9, 's'],
   [18, 33, 'e'], [10, 40, 's'], [36, 29, 'w'], [49, 29, 'e'], [59, 29, 'w'], [68, 39, 'e'],
   [73, 33, 'w'], [82, 33, 'e'], [90, 33, 'w'], [15, 57, 'e'], [73, 60, 'w'], [82, 60, 'e'],
 ]) lamp(...l);
 
 const extracts = [
   { id: 'seawall_stairs', name: '南防潮階段', rect: [90, 73, 5, 3], kind: 'always' },
-  { id: 'cove_boat', name: '海食洞の舟着場', rect: [15, 72, 5, 3], kind: 'chance', p: 0.45 },
+  { id: 'cove_boat', name: '海食洞の舟', rect: [15, 72, 5, 3], kind: 'chance', p: 0.45 },
   { id: 'quarantine_gate', name: '検疫通用門', rect: [18, 1, 5, 3], kind: 'paid', cost: 6000 },
-  { id: 'gondola', name: '索道ゴンドラ', rect: [99, 45, 4, 4], kind: 'switch', switchId: 'sw_winch', delay: 55 },
+  { id: 'gondola', name: '荷揚げ籠', rect: [99, 45, 4, 4], kind: 'switch', switchId: 'sw_winch', delay: 55 },
 ];
 
 const switches = [{ id: 'sw_winch', name: '巻揚機制御盤', x: 95, y: 35 }];
 
+// Everybody comes in from the landward side, so that every way home leads across the headland to the stairs in the
+// south-east. The last two entries lie within 30 tiles of those stairs, which are always open: raid.js never lets the
+// player begin there, only the rivals of the later minutes come in by them.
 const playerSpawns = [
-  [2, 3], [29, 2], [54, 2], [2, 22], [2, 46], [3, 66], [27, 74], [61, 75], [98, 53],
+  [2, 3], [2, 22], [2, 34], [2, 46], [3, 66], [27, 74], [70, 75], [98, 53],
 ].map(([x, y]) => { mark(x, y, 'P'); return { x, y }; });
 
+// Strays hold the outskirts, one by one in the west where the raids begin and in packs farther east. Each group of good
+// houses has a warden patrol of its own: post = 1 marks those that stand away from the lighthouse (tools/mapcheck.mjs).
 const aiSpawns = [
-  [11, 16, 'stray', 1, 'gatehouse'],
-  [30, 16, 'stray', 1, 'gatehouse'],
+  [16, 9, 'stray', 1, 'gatehouse'],
+  [33, 17, 'stray', 1, 'gatehouse'],
   [47, 11, 'stray', 2, 'weather'],
-  [10, 35, 'stray', 1, 'depot'],
+  [62, 8, 'stray', 2, 'weather'],
+  [17, 36, 'stray', 1, 'depot'],
   [24, 38, 'stray', 1, 'depot'],
-  [43, 31, 'stray', 2, 'pavilion'],
-  [64, 38, 'stray', 2, 'pavilion'],
-  [77, 36, 'stray', 2, 'cableway'],
-  [12, 60, 'stray', 1, 'cove'],
-  [51, 58, 'stray', 2, 'cistern'],
-  [78, 61, 'stray', 1, 'seawall'],
+  [40, 46, 'stray', 2, 'pavilion'],
+  [17, 60, 'stray', 1, 'cove'],
+  [51, 58, 'stray', 3, 'cistern'],
+  [78, 61, 'stray', 2, 'seawall'],
+  [87, 66, 'stray', 3, 'seawall'],
   [75, 13, 'warden', 2, 'lighthouse'],
-  [85, 10, 'warden', 2, 'lighthouse'],
-  [91, 15, 'warden', 1, 'lighthouse'],
-  [80, 21, 'warden', 1, 'lighthouse'],
+  [50, 8, 'warden', 2, 'weather', 1],
+  [54, 36, 'warden', 2, 'pavilion', 1],
+  [86, 44, 'warden', 2, 'cableway', 1],
   [61, 16, 'rival', 1, 'weather'],
-  [41, 62, 'rival', 1, 'cistern'],
-].map(([x, y, faction, n, zone]) => ({ x, y, faction, n, zone }));
+  [66, 52, 'rival', 1, 'cistern'],
+].map(([x, y, faction, n, zone, post]) => ({ x, y, faction, n, zone, ...(post && { post }) }));
 
-const boss = { x: 78, y: 12, guards: 3, name: '灯守' };
+const boss = { x: 78, y: 12, guards: 3, name: '霧角', holds: 1 };   // holds: he keeps his ground and fires long bursts (js/raid/ai.js)
 
 const map = {
-  id: 'cape', name: '鴎崎検疫岬', nameEn: 'Omezaki Quarantine Cape', hint: '巻揚機制御盤は東の断崖索道駅', minLevel: 7,
+  id: 'cape', name: '鴎崎検疫岬', nameEn: 'Kamomezaki Quarantine Cape', hint: '巻揚機制御盤は断崖索道駅', minLevel: 7,
+  strayCap: 17,   // the hardest of the four: elsewhere 14 at the most (RAID.strayCap)
   rows: grid.map((row) => row.join('')),
   zones, extracts, switches, playerSpawns, aiSpawns, boss,
   tower, cistern, cable, seawall, props, decals,

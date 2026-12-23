@@ -25,7 +25,7 @@ export const SWITCH_NAMES_BY_MAP = namesByMap('switches');
 export const EXTRACT_NAMES = EXTRACT_NAMES_BY_MAP.port;
 export const SWITCH_NAMES = SWITCH_NAMES_BY_MAP.port;
 /** Vehicle extracts read 「〜で脱出」, the rest 「〜から脱出」. */
-const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'], shipyard: ['crane_barge'], cape: ['gondola'] };
+const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'], shipyard: ['crane_barge'], cape: ['gondola', 'cove_boat'] };
 /** The particle after the name of a way out: 「渡し舟で」, 「給水塔から」. */
 export const exitParticle = (map, id) => ((BY_VEHICLE[map] || []).includes(id) ? 'で' : 'から');
 /** Faction display names. */
@@ -209,40 +209,40 @@ export const SHIPYARD_TASKS = [
   },
 ];
 
-// A signal extraction requires a distinct recording, credited even before the job unlocks.
-// The physical cargo is optional for the recording but has to be handed in separately.
 export const CAPE_TASKS = [
   {
     id: 'cape_winch', name: '断崖の巻揚機', giver: 'minato',
-    desc: '鴎崎の断崖索道駅にある巻揚機制御盤を起動してこい。海上の籠が動けば、崖下へ抜ける道が開く。',
+    desc: '鴎崎の断崖索道駅にある巻揚機制御盤を起動してこい。荷揚げ籠が動けば、崖下へ抜ける道が開く。',
     goal: { map: 'cape', type: 'switch', switch: 'sw_winch', n: 1 },
-    reward: { cr: 14000, xp: 1400, items: [['surgkit', 1], ['a762_ap', 20]] },
+    reward: { cr: 18000, xp: 1400, items: [['surgkit', 1], ['a762_ap', 20]] },
     requires: [], minLevel: 7,
   },
   {
     id: 'cape_gondola', name: '霧を越える籠', giver: 'minato',
-    desc: '巻揚機を回せば55秒で索道ゴンドラが上がる。嵐の崖からそいつに乗って帰ってこい。',
+    desc: '巻揚機を回せば、55秒で荷揚げ籠が上がってくる。人を乗せる物じゃないが、そいつで断崖から帰ってこい。',
     goal: { map: 'cape', type: 'extract_via', extract: 'gondola', n: 1 },
-    reward: { cr: 18000, xp: 1700, items: [['antidote', 1], ['bp_hiker', 1]] },
+    reward: { cr: 26000, xp: 1700, items: [['antidote', 1], ['bp_hiker', 1]] },
     requires: ['cape_winch'], minLevel: 7,
   },
   {
     id: 'cape_logbook', name: '検疫の夜', giver: 'minato',
-    desc: '旧検疫病棟か測候所の棚から、検疫停泊日誌を2点集めて持ってこい。あの夜に着岸した船を調べたい。',
+    desc: '鴎崎で検疫停泊日誌を2点集めてこい。旧検疫病棟あたりの棚に残ってるはずだ。あの夜に着岸した船を調べたい。',
     goal: { map: 'cape', type: 'handover', item: 'v_logbook', n: 2 },
-    reward: { cr: 24000, xp: 2000, items: [['vest_heavy', 1]] },
+    reward: { cr: 32000, xp: 2000, items: [['vest_heavy', 1]] },
     requires: ['cape_winch'], minLevel: 7,
   },
   {
-    id: 'cape_keeper', name: '消えた灯台守', giver: 'minato',
-    desc: '鴎崎灯台に立てこもる頭目「灯守」を倒せ。回転灯を消した夜から、ずっと岬を封じている男だ。',
+    id: 'cape_keeper', name: '消えた霧笛番', giver: 'minato',
+    desc: '鴎崎灯台に立てこもってる「霧角」は、元は霧笛番だ。三つと二つの霧笛を最後に、岬を閉ざした。真鍮の角笛を背負ってる。奴を倒してくれ。',
     goal: { map: 'cape', type: 'kill', faction: 'boss', n: 1 },
-    reward: { cr: 36000, xp: 2800, items: [['key_vault', 1], ['a762_ap', 40]] },
+    reward: { cr: 80000, xp: 4500, items: [['tac_l_todaimori', 1], ['a762_ap', 40]] },
     requires: ['cape_gondola', 'cape_logbook'], minLevel: 8,
   },
 ];
 
 const { port, refinery, shipyard, cape } = STATIONS;
+// A signal extraction requires a distinct recording, credited even before the job unlocks.
+// The physical cargo is optional for the recording but has to be handed in separately.
 export const SIGNAL_TASKS = [
   {
     id: 'port_call', name: '途切れた点呼', giver: 'minato',
@@ -309,21 +309,21 @@ export const SIGNAL_TASKS = [
   },
   {
     id: 'cape_call', name: '伏せられた灯', giver: 'minato',
-    desc: '鴎崎の測候無線が68.4 MHzで鳴っている。岬の受信機で声を拾い、通信箱を開けて生きて帰れ。',
+    desc: '鴎崎の古い灯台無線が、68.4 MHzで鳴り出した。岬の受信機で声を拾い、通信箱を開けて生きて帰れ。',
     goal: { map: 'cape', type: 'extract', signal: true, n: 1 },
     reward: { cr: 6500, xp: 700, items: [['surgkit', 1]] },
     requires: [], minLevel: 7,
   },
   {
     id: 'cape_lens', name: '暗礁の硝子', giver: 'minato',
-    desc: '封鎖艇の目を盗んで暗礁だけを照らした予備灯がある。鴎崎の通信箱から分光硝子を持ってきてくれ。',
+    desc: '封鎖艇の目を盗み、暗礁の水路だけを照らした予備灯がある。その替えの硝子が鴎崎の通信箱に入ってる。持ってきてくれ。',
     goal: { map: 'cape', type: 'handover', item: cape.cargo, n: 1 },
     reward: { cr: 9500, xp: 900, items: [['a762_ap', 24]] },
     requires: ['cape_call'], minLevel: 7,
   },
   {
     id: 'cape_watch', name: '夜明けの霧笛', giver: 'minato',
-    desc: '検疫桟橋で生まれた命と、岬に残った灯台守の記録をすべて揃えてくれ。礼にカツオドリを譲ろう。',
+    desc: '検疫桟橋で生まれた命と、岬に残った霧笛番。鴎崎の記録をすべてそろえてくれ。礼はウトウだ。店にも並べる。',
     goal: { map: 'cape', type: 'extract', signal: true, n: recordingsFor('cape').length },
     reward: { cr: 13000, xp: 1500, items: [[cape.weapon, 1], [cape.ammo, 40]] },
     requires: ['cape_lens'], minLevel: 7, unlock: cape.weapon,
