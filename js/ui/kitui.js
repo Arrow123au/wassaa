@@ -6,9 +6,9 @@ import { esc } from '../core/util.js';
 import { def, itemSize, itemBadge } from '../game/itemutil.js';
 import { nm } from './dialog.js';
 
-// icons.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
+// plates.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
 let Icons = null;
-const iconsReady = import('../render/icons.js').then((m) => { Icons = m; return true; }, (e) => { console.warn('[screens] icons.js unavailable', e); return false; });
+const iconsReady = import('../render/plates.js').then((m) => { Icons = m; return true; }, (e) => { console.warn('[screens] plates.js unavailable', e); return false; });
 
 // ------------------------------------------------------------------ small helpers
 export const pick = (a) => (a && a.length ? a[Math.floor(Math.random() * a.length)] : '');
@@ -88,7 +88,7 @@ export function svg(name, cls = '') {
 }
 
 // ------------------------------------------------------------------ pictures of items
-// A picture takes a phone one to four milliseconds to draw and there are 1,740 of them, so the markup only reserves the
+// A picture takes a phone one to four milliseconds to draw and there are 3,240 of them, so the markup only reserves the
 // place: a <canvas> that names the item. paintIcons() (called by post) fills those it has drawn before at once, the others
 // a few per frame, the latest request first.
 const FRAME_MS = 5;

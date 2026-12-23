@@ -1,5 +1,5 @@
 // 図鑑 and collections (core). Pure data logic, no DOM.
-//   p.dex    every item the player has had in hand, as a string of four-character codes (the ids themselves would take 30 KB)
+//   p.dex    discoveries stored as individual codes and compact pages (dexpack.js)
 //   p.sets   { <set id>: true (handed in) | [ids handed in so far] }
 //   p.rumor  { id, map, lock, until } a 幻 item lies in that locked container until the round `until` (shop.js shopRound)
 import { ITEMS } from '../data/items.js';
@@ -10,8 +10,8 @@ import { MAPS } from '../data/maps.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
 import { addTrust, shopRound } from './shop.js';
+import { DIGITS, readIndex, writeIndex } from './dexpack.js';
 
-const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const codes = new Map();
 /** Four characters for an item id (24 bits of FNV-1a). tests/data.test.mjs makes sure that no two items share one. */
 export function dexCode(id) {
@@ -29,7 +29,7 @@ export function dexCode(id) {
 let cache = { s: null, set: null };
 function known(p) {
   const s = typeof p.dex === 'string' ? p.dex : '';
-  if (cache.s !== s) { const set = new Set(); for (let i = 0; i + 4 <= s.length; i += 4) set.add(s.substr(i, 4)); cache = { s, set }; }
+  if (cache.s !== s) cache = { s, set: readIndex(s) };
   return cache.set;
 }
 export const inDex = (p, id) => known(p).has(dexCode(id));
@@ -42,7 +42,7 @@ export function dexAdd(p, ids) {
     if (k.has(c)) continue;
     k.add(c); fresh.push(id);
   }
-  if (fresh.length) { p.dex = (typeof p.dex === 'string' ? p.dex : '') + fresh.map(dexCode).join(''); cache = { s: p.dex, set: k }; }
+  if (fresh.length) { p.dex = writeIndex(k); cache = { s: p.dex, set: k }; }
   return fresh;
 }
 /** Everything in the stash and on the player counts as known. */
@@ -112,9 +112,14 @@ export function rollRumor(p, rng, opts = {}) {
   if (p.rumor && (now >= p.rumor.until || inDex(p, p.rumor.id) || def(p.rumor.id).missing)) p.rumor = null;
   if (p.rumor || !RARES.length || (p.level || 1) < 3 || !(opts.force || rng.chance(RUMOR.chance + setPerk(p, 'rumor') / 100))) return p.rumor || null;
   const maps = Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level && LOCKS[m.id]);
-  const map = rng.pick(maps).id;
-  const fresh = RARES.filter((id) => !inDex(p, id) && (!ITEMS[id].map || ITEMS[id].map === map) && ITEMS[id].type !== 'key');
-  const from = fresh.length ? fresh : RARES.filter((id) => !ITEMS[id].map || ITEMS[id].map === map);
+  // First choose a destination with something still to discover. A collector who has finished the
+  // harbour should still hear about the other shores. No key ever points back into a locked box.
+  const pool = RARES.filter((id) => ITEMS[id].type !== 'key');
+  const fresh = pool.filter((id) => !inDex(p, id));
+  const suits = (id, map) => !ITEMS[id].map || ITEMS[id].map === map;
+  const next = maps.filter((m) => fresh.some((id) => suits(id, m.id)));
+  const map = rng.pick(next.length ? next : maps).id;
+  const from = (next.length ? fresh : pool).filter((id) => suits(id, map));
   if (!from.length) return null;
   const spots = LOCKS[map].filter((l) => l[3] >= 2);
   p.rumor = { id: rng.pick(from), map, lock: rng.pick(spots)[0], until: now + RUMOR.rounds };
@@ -126,5 +131,6 @@ export function mendDex(p) {
   if (!p.sets || typeof p.sets !== 'object' || Array.isArray(p.sets)) p.sets = {};
   for (const k of Object.keys(p.sets)) if (p.sets[k] !== true && !Array.isArray(p.sets[k])) delete p.sets[k];
   const r = p.rumor;
-  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !LOCKS[r.map] || !LOCKS[r.map].some((l) => l[0] === r.lock) || !Number.isFinite(r.until)) p.rumor = null;
+  if (!r || typeof r !== 'object' || !RARES.includes(r.id) || (ITEMS[r.id].map && ITEMS[r.id].map !== r.map)
+      || !Object.hasOwn(LOCKS, r.map) || !LOCKS[r.map].some((l) => l[0] === r.lock) || !Number.isFinite(r.until)) p.rumor = null;
 }

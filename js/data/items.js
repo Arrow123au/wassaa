@@ -1,4 +1,4 @@
-// FOGLINE item definitions: the first 70 items, and all of them together (ITEMS). The other 1,600 are written as tables in
+// FOGLINE item definitions: the first 70 items, and all of them together (ITEMS). The other 3,170 are written as tables in
 // js/data/cat/ (docs/CATALOG.md) and merged in at the end of this file. Field contract: docs/SPEC.md §3.1.
 // Every name/term here is original to FOGLINE.
 //
@@ -18,6 +18,7 @@ import MEDS from './cat/meds.js';
 import GOODS_A from './cat/goods_a.js';
 import GOODS_B from './cat/goods_b.js';
 import RARE from './cat/rare.js';
+import { TIDE } from './tide.js';
 
 /** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
@@ -45,7 +46,7 @@ export const CAT_NAMES = {
 /** Display names for calibers. */
 export const CALIBER_NAMES = Object.fromEntries(Object.entries(CALIBERS).map(([k, c]) => [k, c.name]));
 
-/** Rarity labels 1..6 (index = rarity). 幻: a few dozen things in all, found once in a hundred raids. */
+/** Rarity labels 1..6 (index = rarity). 幻: the rare finds, never sold in stores. */
 export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級', '幻'];
 
 /**
@@ -453,7 +454,7 @@ Object.assign(ITEMS.surgkit.use, { bl: 2, fr: 1, sg: 40 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 
-for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE]) {
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE]) {
   for (const d of list) {
     if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
     else ITEMS[d.id] = d;

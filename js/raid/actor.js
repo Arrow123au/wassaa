@@ -16,6 +16,7 @@ const STRIDE = { sneak: 44, walk: 56, sprint: 70 };
 /** How fast a material wears when it is hit (× the damage it takes). */
 const MAT_WEAR = { aramid: 1, poly: 0.9, steel: 0.62, alu: 0.95, ceramic: 1.35, titan: 0.72, comp: 0.82 };
 const FIRST_HIT = 8, WARNING = 0.9;                      // s without a hit after which the next one never finds the player's head (a fight is over, see FIGHT_GAP in ai.js), nor does any other for WARNING s
+const FIRST_BURST = 0.65;                // the beginning of WARNING: unaimed hits go to belly and limbs (body.js rollPart)
 const FACE = 0.22, NECK = 0.25;          // of the hits to the head: into the open face of a helmet, to the neck
 const GEAR = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 let _nextId = 1, _shot = 0;
@@ -495,7 +496,8 @@ export class Actor {
     // the first hit after a quiet time never finds the head, nor do the other pellets of that shell or the next rounds of the burst, whoever
     // they were meant for: h.from.mark is of now and of the one he aims at (ai.js sets it to -1 only for shooters after the player himself)
     if (this.hurtT > FIRST_HIT) this.warnT = raid.t;
-    const part = h.part || rollPart(rng, this.lastPart, h.shot, raid.t - this.warnT < WARNING ? -1 : h.from?.mark);
+    const age = raid.t - this.warnT;
+    const part = h.part || rollPart(rng, this.lastPart, h.shot, age < WARNING ? -1 : h.from?.mark, age < FIRST_BURST);
     this.lastPart = { part, shot: h.shot };
     const cover = this.coverOf(rng, part), armored = !!cover;
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;

@@ -221,7 +221,7 @@ export function itemSoundOf(d) {
 /** Sort of a treatment (opts.kind) from the item's `use`; with its definition also 'eat' and 'drink' (cues of their own). */
 export function healSoundOf(u, d) {
   if (!u) return 'kit';
-  if (d && d.type === 'food') return (u.w || 0) > (u.e || 0) ? 'drink' : 'eat';
+  if (d && d.type === 'food') return (d.drink ?? ((u.w || 0) > (u.e || 0))) ? 'drink' : 'eat';
   if (u.sg) return 'surgery';
   if (u.fr && !u.bl) return 'splint';
   if (u.bl || u.stopBleed) return u.heal > 30 ? 'kit' : 'bandage';

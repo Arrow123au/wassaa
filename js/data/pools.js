@@ -1,4 +1,4 @@
-// FOGLINE — picking an item by kind and rarity (data). With 1,700 items no table can list them all, so the loot tables,
+// FOGLINE — picking an item by kind and rarity (data). With 3,240 items no table can list them all, so the loot tables,
 // the traders and the loadouts of the enemies name a tag instead: '@elec', '@rifle:2-4', '@part:mz', '@ammo:556'.
 // A tag is an item type (weapon, part, ammo, armor, med …; type tool is called 'kit'), a kind of goods (CAT_NAMES), a weapon
 // class, 'part:<slot>', 'ammo:<caliber>' or 'throw:<kind>'. The rarity is rolled first, then every item of that rarity is equally likely, so
@@ -106,7 +106,7 @@ export function rollRare(R, kind, o = {}) {
   const l = rares.filter((id) => {
     const d = ITEMS[id];
     if (want && !want.includes(d.type) && !want.includes(d.cat)) return false;
-    if (d.map && o.map && d.map !== o.map) return false;
+    if (d.map && d.map !== o.map) return false;
     if (d.lock && o.map && d.lock !== 'any' && !String(d.lock).startsWith(o.map)) return false;
     return !o.fit || (d.w <= o.fit[0] && d.h <= o.fit[1]) || (d.h <= o.fit[0] && d.w <= o.fit[1]);
   });

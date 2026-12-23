@@ -111,9 +111,13 @@ export function hurtAll(b, n) {
  * Which part does a shot hit? Pellets of one shot mostly stay together (last: { part, shot }). mark: how well the shooter aims, 1: head
  * twice and chest a third more often than their size, below 0: rather arms and legs (a.mark, set by ai.js).
  */
-export function rollPart(rng, last, shot, mark = 0) {
+export function rollPart(rng, last, shot, mark = 0, opening = false) {
   if (last && shot != null && last.shot === shot && rng() < 0.55) return last.part;
-  const head = BODY.head.hit * (1 + mark), chest = BODY.chest.hit * (1 + (mark < 0 ? 0.7 : 0.35) * mark), rest = (1 - head - chest) / (1 - BODY.head.hit - BODY.chest.hit);
+  // The first burst can still wound and break bones. A high-calibre round finding the chest
+  // before the player can reach cover would end the fight on the first hit.
+  const head = opening ? 0 : BODY.head.hit * (1 + mark);
+  const chest = opening ? 0 : BODY.chest.hit * (1 + (mark < 0 ? 0.7 : 0.35) * mark);
+  const rest = (1 - head - chest) / (1 - BODY.head.hit - BODY.chest.hit);
   let r = rng();
   for (const k of PARTS) { r -= k === 'head' ? head : k === 'chest' ? chest : BODY[k].hit * rest; if (r < 0) return k; }
   return 'chest';

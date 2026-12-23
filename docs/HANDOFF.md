@@ -6,8 +6,8 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | 資料 | 中身 |
 |---|---|
 | [SPEC.md](SPEC.md) | 仕様と API 契約（英語） |
-| [SYSTEMS.md](SYSTEMS.md) | BETA 0.8 の仕組み：体、銃の部品、投げ物、鍵、商人、治療、保険、図鑑 |
-| [CATALOG.md](CATALOG.md) | アイテム1,740品の書き方と、絵の描き方 |
+| [SYSTEMS.md](SYSTEMS.md) | ゲームの仕組み：体、銃の部品、投げ物、鍵、商人、治療、保険、図鑑 |
+| [CATALOG.md](CATALOG.md) | アイテム3,240点の書き方と、絵の描き方 |
 | [SOUNDS.md](SOUNDS.md) | 効果音の一覧、出どころ、足し方 |
 
 ---
@@ -59,8 +59,9 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 
   | 対象 | コマンド |
   |---|---|
-  | 単体テスト（34ファイル。データ・体・銃の部品・投げ物・鍵・店・治療と保険・図鑑・持ち物・人の絵・効果音・経路・視界・マップ・経済・補充・古いセーブ・戦闘・隠れ家・霧中通信・封鎖物資箱・拠点の画面・フォント・使わない語） | `node --test tests/*.test.mjs` |
-  | アイテムの検査（1,670品の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check` |
+  | 単体テスト（データ・体・銃の部品・投げ物・鍵・店・治療と保険・図鑑・持ち物・人の絵・効果音・経路・視界・マップ・経済・補充・古いセーブ・戦闘・隠れ家・霧中通信・封鎖物資箱・拠点の画面・フォント・使わない語） | `node --test tests/*.test.mjs` |
+  | アイテムの検査（追加した3,170点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check` |
+  | 地域限定の幻（解錠、回収、脱出、再起動、読み検索） | `node tests/tide.e2e.mjs --shots` |
   | マップ検査（4マップ） | `node tools/mapcheck.mjs` |
   | フォント検査（同梱フォントに足りない文字がないか。足りなければ AGENTS.md「フォント」） | `node tools/fontcheck.mjs` |
   | シミュレーション（4マップを歩いて脱出） | `node tests/sim.test.mjs` |
@@ -90,11 +91,11 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |
 | 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`・`cape.js`（マップ専用の設備）, `signal.js`（受信機） |
-| アイテムの絵 | `js/render/icons.js`（元の70品）, `iconkit.js`（共通の描画道具）, `ico_*.js`（追加した1,670品） |
+| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品）, `iconkit.js`（共通の描画道具）, `ico_*.js`（追加した3,170点） |
 | レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機への案内）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
 | 持ち物の UI | `js/ui/invui.js`（全体）, `invgrid.js`（格子）, `invcard.js`（品物の札）, `invlist.js`・`kana.js`（一覧と検索）, `invpane.js`（絞り込み・並べ替え・まとめ売り・重さ）, `modui.js`（銃の改造）, `itemfacts.js`（品物の数字の言い方） |
 | 拠点の UI | `js/ui/screens.js`（枠・タイトル）, `hubparts.js`（共通の部品）, `resultui.js`（結果）, `deployui.js`（出撃）, `kitui.js`・`careui.js`（装備と体の具合）, `mapui.js`, `shopui.js`・`faceui.js`・`itemui.js`（取引・商人・品物の札）, `jobsui.js`（依頼）, `hideoutui.js`（隠れ家）, `recordsui.js`・`dexui.js`・`signals.js`（図鑑・収集・戦績・無線記録）, `settingsui.js`, `news.js`（更新のお知らせ）, `dialog.js` |
-| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（追加した1,670品）, `gunsys.js`（部品の合う・合わない）, `loot.js`・`pools.js`（どこから何が出るか）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
+| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（追加した3,170点）, `gunsys.js`（部品の合う・合わない）, `loot.js`・`pools.js`（どこから何が出るか）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
 | ゲームロジック（DOMなし） | `js/game/profile.js`（プロフィール・レイド結果・補充・特需）, `inventory.js`, `itemutil.js`, `gun.js`（部品と詰まり）, `shop.js`（信頼・品ぞろえ・交換・修理屋）, `care.js`（家での手当て・診療所・修理・保険）, `dex.js`（図鑑・収集・噂）, `hideout.js`（強化・製作・漂着網）, `intel.js`（出撃前シード・天候予報・通信室傍受） |
 | 仕様 | `docs/SPEC.md`（API契約。§9 = UIモジュール、§12 = 隠れ家、§13 = 霧中通信、§14 = 造船所・封鎖物資箱・補充・特需）, `docs/SYSTEMS.md`（0.8 の仕組み）, `docs/CATALOG.md`（アイテム）, `docs/SOUNDS.md`（音）, `docs/research/brief.md` |
 
@@ -112,6 +113,22 @@ BETA 0.8 の基盤（1,740品・7部位負傷・8枠銃改造・商人6人・CC0
 ---
 
 ## 2.1 前版（BETA 0.8・2026-12-22）
+
+### 次版の準備（2026-12-23）
+
+- 図鑑の保存を小さくした。従来のセーブを読み込める。新しい品を登録するときに、短くなる場合だけ圧縮する。BETA 0.8 の1,740点をすべて登録すると392文字。同期処理と版の表示は変更していない。
+- `js/data/dexpages.js` の公開済みの並びは固定。品を増やすときは別のページを追加する。未収録の品も従来の4文字で記録できる。仕組みと制約は [SYSTEMS.md](SYSTEMS.md) §9 を参照。
+- 圧縮したセーブを旧アプリで開くと登録状況が正しく表示されないため、端末をまたいで使うときはすべての端末を更新する。
+
+### 潮の記憶・品物の追加（2026-12-23）
+
+- **1,500点を追加し計3,240点**。銃120、弾56、部品324、装備270、投げ物42、工具30、薬68、飲食物108、資材・貴重品482。従来の1,740点の定義はそのまま。新しい品は `js/data/tide.js`、図鑑の追加ページは `!009`（全点を登録したときの合計は732文字）。画像の入口は `js/render/plates.js`。
+- [新しい幻48点](qa/tide-rare.webp)は上記の内数。各地区に銃・部品・装備を計6点と、封鎖の夜にまつわる品10点。店売り、交換の報酬には出ない。従来の36点と合わせて幻は84点。新しい地域限定品は幻を含め100点。
+- 交換は従来の309通りに297通りを追加。希少さ1〜5の新しい資材・貴重品452点にはすべて交換先がある。噂が未発見の品を優先し、大きな品も箱に入る。短時間で持ち帰っても同じ噂は残らない。
+- 新しい銃と弾の組み合わせを検証し、初弾直後の死亡と、封鎖物資箱の価値の偏りを調整した。測定条件と数値は SYSTEMS §14。テストは `tests/tide.test.mjs` と `tests/tide.e2e.mjs` も参照。
+- 次は図鑑から目的の品を探しに行く遊びと、隠れ家のレシピ（N4）。通常の出撃と調査中の出撃で、帰還時の収支の差を実機でも確認したい。
+
+### BETA 0.8 の内容
 
 製品版へ向けた最初の大型アップデートです。ねらいは、アイテムを1,500品以上足すこと、めったに出ない品を作ること、難度をこの種のゲームの本格派に近づけること、音を作り直すことの4つです。
 
@@ -191,7 +208,7 @@ AGENTS.md のテストをすべて実行してから、プルリクエストを�
 ## 4. Gemini に頼むタスク
 
 - **始める前に**：Drive の `fogline-src.zip` と `00_はじめに` を必ず最新のものに読み直す（古い ZIP から作ると、あとで他の人の変更とぶつかる）。
-- **G1. 日本語テキストの校正**：`js/data/*.js`、`js/data/cat/*.js`（アイテム1,740品の名前と説明）、`js/ui/*.js` の文言を、自然で短い表現に直す提案（ファイル名と行番号つき）。文体と用語は AGENTS.md「画面の文言」。
+- **G1. 日本語テキストの校正**：`js/data/*.js`、`js/data/cat/*.js`（アイテム3,240点の名前と説明）、`js/ui/*.js` の文言を、自然で短い表現に直す提案（ファイル名と行番号つき）。文体と用語は AGENTS.md「画面の文言」。
 - **G2. 画像**：タイトルの別案、4つ目のマップの構想画、収集の挿絵。実在の人物や既存ゲームのキャラに似せないこと。
   - 使用中の画像：`assets/minato.webp`・`yoichi.webp`・`nagi.webp`・`kanna.webp`・`toji.webp`・`yura.webp`（商人6人）、`assets/signal.webp`（タイトルと記録の無線機）、`assets/icon-192.png` と `favicon.ico`（アプリのアイコン）、`assets/keyart-960.jpg`（拠点と結果画面の背景）。
 - **G3. マップや仕組みの下書き**：ASCII のマップは SPEC §3.7 の記号表に従う。文章だけの設計でもよい。

@@ -23,7 +23,7 @@ import { isLocked, lockWay, opens } from '../raid/lock.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { allItems } from '../game/inventory.js';
 import { handoverHave, killsFor } from '../game/profile.js';
-import { iconURL } from '../render/icons.js';
+import { iconURL } from '../render/plates.js';
 import { liveFigure } from './bodyview.js';
 import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';

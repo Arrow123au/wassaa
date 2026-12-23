@@ -7,7 +7,7 @@ import { CALIBERS, WCLASS, FAMILIES, PART_SLOTS, PART_STATS } from '../js/data/g
 import { LOCK_BY_ID } from '../js/data/locks.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare'];
+export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea'];
 export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'fog', 'search', 'quiet', 'thirst', 'hunger'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
@@ -121,7 +121,7 @@ export async function lint(only) {
   const problems = [];
   const say = (mod, id, msg) => problems.push(`${mod}: ${id}: ${msg}`);
   const kit = (await imp('js/render/iconkit.js'))[0];
-  await imp('js/render/icons.js');
+  await imp('js/render/plates.js');
   const all = [];
   for (const m of MODULES) {
     const [data, e1] = await imp(`js/data/cat/${m}.js`);

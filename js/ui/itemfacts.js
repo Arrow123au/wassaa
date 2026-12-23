@@ -23,7 +23,13 @@ const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
 export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
 const THROW = { frag: '破片手榴弾', smoke: '発煙弾', flash: '閃光弾', fire: '焼夷弾', decoy: 'おとり', gas: 'ガス弾', flare: '照明弾' };
 export { THROW as THROW_NAMES };
-const row = (k, v, more) => ({ k, v: String(v), ...more });
+// At 320px a half-row has room for roughly eight Japanese characters, including its label.
+// Give long place names, effects and coverage a whole row in both versions of the item card.
+function row(k, value, more) {
+  const v = String(value);
+  const units = k.length * 2 + v.replace(/[^ -~]/g, 'xx').length;
+  return { k, v, ...(units > 16 ? { wide: true } : {}), ...more };
+}
 const tone = (v) => (v > 0 ? { tone: 'good' } : v < 0 ? { tone: 'bad' } : null);
 const pctRow = (k, v, good = 1) => row(k, sign(v) + '%', tone(v * good));
 const clock = (s) => (s >= 90 ? Math.round(s / 60 * 10) / 10 + '分' : s + '秒');

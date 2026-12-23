@@ -83,6 +83,7 @@ export function sourcesOf(id) {
     const own = t === 'minato' ? BROKER.offers.find((o) => o.id === id) : null, base = T.base.find((o) => o.id === id);
     if (own) { out.push({ kind: 'shop', id: t, text: name + 'がいつも売っている' + (own.minLevel > 1 ? '（Lv ' + own.minLevel + ' から）' : '') }); continue; }
     if (base) { out.push({ kind: 'shop', id: t, text: name + 'がいつも売っている' + (base.lv > 1 ? '（信頼 ' + base.lv + ' から）' : '') }); continue; }
+    if (d.map) continue;   // rotating stock and special finds are rolled without a map
     let from = 0;
     for (const [tag, , lv] of T.rota) for (let k = Math.max(1, lv); k <= TRUST.length; k++) {
       if (inTag('@' + tag.slice(1) + ':' + TRUST[k - 1].rar.join('-'), d)) { from = from ? Math.min(from, k) : k; break; }
