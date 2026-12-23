@@ -1268,7 +1268,7 @@ class Session {
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
     const carriedCols = Math.max(6, bpW, rigW);
-    let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 1000 && H >= 600 ? 56 : 48, insW = 0;
+    let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 960 && H >= 520 ? 56 : 48, insW = 0;
     // px left for the inspector (invins.js) beside `n` columns of cells; a bigger bag makes the cells smaller, but does not drive it away
     const tall = W >= 600 && H >= 700 && W < H * 1.05 && !(this.mode === 'hub' && W >= 1020 && W >= H);   // a tablet upright
     const least = Math.max(38, INS_CELL / (UI.z || 1));   // on a large window the page is drawn z times as large, and its cells with it
@@ -1319,7 +1319,7 @@ class Session {
     root.classList.toggle('tall', tall && layout === 'port');
     root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);
     if (this.ins.on && !insW && this.cardEl) this.closeCard();
-    this.ins.set(insW > 0);
+    this.ins.set(insW);
     if (insW) root.style.setProperty('--ins', insW + 'px');
     const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
     if (layout !== this.layout) {

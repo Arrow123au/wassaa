@@ -269,6 +269,6 @@ test('a phone gets no class for large windows, whichever way it is held', () => 
 test('tablets and computers: upright, lying, wide', () => {
   for (const [w, h] of [[709, 1079], [713, 1026], [639, 1180], [819, 1093]]) assert.deepEqual(roomOf(w, h - 110), ['rm-up'], w + 'x' + h);
   for (const [w, h] of [[1133, 744], [1124, 781], [1138, 853]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg'], w + 'x' + h);
-  for (const [w, h] of [[1280, 720], [1366, 650], [1371, 771], [1536, 760]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg', 'rm-xl'], w + 'x' + h);
+  for (const [w, h] of [[1280, 720], [1366, 650], [1366, 600], [1371, 771], [1536, 760]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg', 'rm-xl'], w + 'x' + h);
   for (const [w, h] of [[1600, 812], [2085, 806]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg', 'rm-xl', 'rm-xx'], w + 'x' + h);
 });

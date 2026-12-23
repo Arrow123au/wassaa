@@ -75,7 +75,7 @@ export function whenReady(f) { if (iconURL) f(); else waiting.push(f); }
 
 export const iconCellFor = (cell) => (cell <= 42 ? 40 : cell <= 50 ? 48 : 56);
 /** Px of a picture for each px of the page: what the screen has, in a scaled page more of it. */
-const dpr = () => { try { const v = (window.devicePixelRatio || 1) * UI.z; return v > 2.5 && UI.z > 1 ? 3 : v > 1.25 ? 2 : 1; } catch (e) { return 1; } };
+const dpr = () => { try { const v = (window.devicePixelRatio || 1) * UI.z; return v > 2.5 && UI.z > 1 ? 3 : v > 1.1 ? 2 : 1; } catch (e) { return 1; } };
 const keyOf = (d, rot, px) => (d.id || '?') + ':' + (rot ? 1 : 0) + ':' + px + ':' + dpr();
 /** The picture of an item as a data URL ('' without the art module). Drawn now, whatever it takes: for single pictures. */
 export function iconSrc(d, rot, px) {

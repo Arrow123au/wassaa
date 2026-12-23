@@ -1,5 +1,5 @@
 // Every screen at every window of an iPad and of a computer: title, the seven tabs of the hub, raid, bags, map, pause and result.
-// node tests/screens.e2e.mjs --group=ipad|split|pc|wide [--port=8990] [--only=1180x820] [--part=hub|raid] [--shots=<dir>]
+// node tests/screens.e2e.mjs --group=ipad|split|pc|wide [--port=8990] [--only=1180x820] [--own=1.3] [--part=hub|raid] [--shots=<dir>]
 // (PASS/FAIL per check; exit 1 on failure. Without --group all sizes run, which takes several minutes: a group stays below 100 s.)
 // Phones have tests of their own (hub.e2e.mjs, hudlayout.mjs, presentation.e2e.mjs). The checks are functions, to be used by others too.
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 
 /** [width, height, touch]: what a page really gets, with the bars of the browser taken off. */
 export const GROUPS = {
-  ipad: [[744, 1133, 1], [1133, 744, 1], [820, 1180, 1], [1180, 820, 1], [1024, 1366, 1], [1366, 1024, 1]],
+  ipad: [[744, 1133, 1], [1133, 744, 1], [820, 1180, 1], [1180, 820, 1], [1024, 1366, 1], [1366, 1024, 1], [1180, 690, 1], [1133, 664, 1]],      // the last two: lying, in a browser with its bars
   split: [[507, 1180, 1], [639, 1180, 1], [694, 1024, 1], [981, 1366, 1], [900, 700, 1]],             // two apps side by side, and a small window of its own
   pc: [[1280, 720], [1366, 650], [1440, 790], [1920, 950], [1920, 1080]],
   wide: [[2560, 1300], [3440, 1330], [3840, 2000]],
@@ -134,6 +134,48 @@ export async function dragLands(page, touch) {
   return now === at.x ? '' : 'it lies in column ' + now + ' instead of ' + at.x;
 }
 
+/** The large layouts of the hub (js/ui/room.js) keep what they are for: what matters is in sight without scrolling, and nothing is blurred. */
+export async function large(page, name) {
+  const F = (f, a) => page.evaluate(f, a), wait = (ms) => page.waitForTimeout(ms), pane = '.hub-pane:not([hidden]) ';
+  const tab = async (t) => { await F((t) => { document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, t); await wait(420); await F(() => document.body.classList.remove('scr-fresh')); };
+  await F(tools);
+  await tab('trade');
+  await F(() => { document.querySelectorAll('#toasts > *').forEach((e) => e.remove()); window.__fog.App.toast('倉庫の空きが足りない', 'warn'); }); await wait(380);
+  check(name + ': a message stands in the middle of the window', await F(() => { const r = document.querySelector('#toasts > *').getBoundingClientRect(), d = (r.left + r.right - innerWidth) / 2; return Math.abs(d) > 2 ? 'off by ' + Math.round(d) + ' px' : ''; }));
+  if (!(await F(() => document.querySelector('.hub-main').matches('.rm-lg')))) return;
+  await F(() => { const h = window.__fog.G.profile.hideout; h.bench = 3; h.comms = 3; });
+  await tab('deploy');
+  check(name + ' deploy: danger, time, weather and the news of the radio are in sight', await F(() => [...document.querySelectorAll('.dp-facts dd')].filter((e) => { const r = window.__S.seen(e); return !r || r.whole.bottom - r.bottom > 1.5 || r.top - r.whole.top > 1.5; }).map((e) => e.previousElementSibling.textContent)));
+  await tab('hideout');
+  await page.locator('[data-act="mod"][data-id="bench"]').first().click(); await wait(320);
+  check(name + ' hideout: the list of the workbench is compact', await F(() => {
+    const z = window.__S.z(), r = [...document.querySelectorAll('.ho-rc')].filter((e) => e.checkVisibility()).map((e) => Math.round(e.getBoundingClientRect().height / z));
+    return r.length < 5 ? 'only ' + r.length + ' rows' : Math.max(...r) > 60 ? 'a row is ' + Math.max(...r) + ' px high' : '';
+  }));
+  await tab('stash');
+  const got = await F((pane) => {   // the largest thing in sight and the smallest one
+    const all = [...document.querySelectorAll(pane + '.ist-scroll .ii')].filter((e) => { const r = window.__S.seen(e); return r && r.whole.bottom - r.bottom < 2; }).map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width * r.height]; }).sort((a, b) => a[2] - b[2]);
+    return [all[0], all[all.length - 1]];
+  }, pane);
+  for (const [k, at] of got.entries()) {
+    await page.mouse.click(at[0], at[1]); await wait(600);
+    check(name + ' stash: the picture of a ' + (k ? 'large' : 'small') + ' thing is sharp', await F(sharp, 0.5));
+  }
+  await page.keyboard.press('Escape');
+  await tab('settings');
+  check(name + ' settings: the slider for the size stays where the hand is', await F(async () => {
+    const i = document.querySelector('.hub-pane:not([hidden]) input[type="range"][data-k="uiScale"]'); if (!i) return 'there is none';
+    i.scrollIntoView({ block: 'center' });
+    for (const v of [i.max, i.min]) {
+      i.value = v; for (const k of ['input', 'change']) i.dispatchEvent(new Event(k, { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 500));
+      const e = document.querySelector('.hub-pane:not([hidden]) input[type="range"][data-k="uiScale"]'), r = window.__S.seen(e);
+      if (!r || r.whole.bottom - r.bottom > 1 || r.top - r.whole.top > 1) return 'at ' + v + ' it is out of sight';
+    }
+    window.__fog.G.profile.settings.uiScale = 1; window.__fog.App.applySettings(); return '';
+  }));
+}
+
 // ------------------------------------------------------------------ the way through the game
 let passes = 0, fails = 0;
 function check(name, bad) {
@@ -168,14 +210,16 @@ async function player() {
 }
 
 /** One window: open(size) → page; every screen is looked at, and one thing is dragged. */
-export async function walk(page, name, touch, { part = '', shot = null } = {}) {
+export async function walk(page, name, touch, { part = '', shot = null, own = 1 } = {}) {
   const F = (f, a) => page.evaluate(f, a), wait = (ms) => page.waitForTimeout(ms), see = async (k) => { await look(page, name + ' ' + k, touch); if (shot) await shot(k); };
   if (part !== 'raid') await see('title');
   await F(player);
+  if (own !== 1) await F((v) => { const F = window.__fog; F.G.profile.settings.uiScale = v; F.App.applySettings(); }, own);
   await F(() => window.__fog.App.show('hub')); await wait(400);
   if (part !== 'raid') for (const t of TABS) {
     await F((t) => document.querySelector('.hub-tab[data-tab="' + t + '"]').click(), t); await wait(450); await see(t);
   }
+  if (part !== 'raid' && own === 1) await large(page, name);
   if (part === 'hub') return;
   await F(() => window.__fog.App.startRaid({ skipChecks: true })); await page.waitForFunction(() => window.__fog.G.raid?.state === 'play', null, { timeout: 15000 });
   await F(() => { const r = window.__fog.G.raid; r.quiet = 1e9; r.player.god = true; for (const a of r.actors) if (a !== r.player) { a.x = 40; a.y = 40; } });
@@ -207,7 +251,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
       const name = width + 'x' + height, page = await browser.newPage({ viewport: { width, height }, hasTouch: !!touch, isMobile: !!touch, deviceScaleFactor: touch ? 2 : 1, reducedMotion: 'reduce', locale: 'ja-JP' }), errors = [];
       page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       await page.goto('http://127.0.0.1:' + port + '/index.html?dev=1&seed=74&fog=light'); await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title'); await page.waitForTimeout(500);
-      await walk(page, name, !!touch, { part: opt('part'), shot: dir && ((k) => page.screenshot({ path: dir + '/' + name + '-' + k + '.png' })) });
+      await walk(page, name, !!touch, { part: opt('part'), own: Number(opt('own') || 1), shot: dir && ((k) => page.screenshot({ path: dir + '/' + name + '-' + k + '.png' })) });
       check(name + ': no errors', errors);
       await page.close();
     }

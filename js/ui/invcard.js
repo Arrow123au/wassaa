@@ -145,7 +145,7 @@ export function buildCard(s, it, loc, big = 0) {
   x.innerHTML = svg('x');
   x.setAttribute('aria-label', '閉じる');
   // ---- head
-  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = big ? '' : iconSrc(d, 0, 48);
+  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = big ? '' : iconSrc(d, 0, Math.max(48, 96 / Math.max(d.w, d.h)));   // a small thing is shown larger than in its cell
   if (big) { const im = h('img', ''); im.alt = ''; im.draggable = false; setIcon(im, d, 0, big, true); ic.appendChild(im); } else if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
   const tt = h('div', 'icard-tt'), title = h('h3', 'icard-n');
   title.innerHTML = nm(d.name || '不明なアイテム');

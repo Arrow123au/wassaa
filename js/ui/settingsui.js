@@ -226,6 +226,14 @@ function setSetting(k, v) {
   saveSoon();
 }
 
+/** The page is laid out anew in another size: keep the slider that did it in sight, so that sizes can be compared. */
+function stay(root, k) {
+  const back = () => { const el = root.querySelector('input[type="range"][data-k="' + k + '"]'), row = el && (el.closest('.st-row') || el); if (row) row.scrollIntoView({ block: 'center' }); };
+  let n = 5;                                                                       // the new size is seen after a frame, and room.js may build the whole form anew one or two later
+  const again = () => { back(); if (--n) requestAnimationFrame(again); };
+  requestAnimationFrame(again);
+}
+
 const bound = new WeakSet();
 /** Wire a rendered settings form (idempotent per root element). */
 export function bindSettings(root) {
@@ -247,7 +255,9 @@ export function bindSettings(root) {
   root.addEventListener('change', (e) => {
     const t = e.target;
     if (!t || t.type !== 'range' || !t.dataset.k) return;
-    setSetting(t.dataset.k, Math.round(Number(t.value) * 100) / 100);
+    const k = t.dataset.k, late = (settingDefs({}).find((x) => x.k === k) || {}).late;
+    setSetting(k, Math.round(Number(t.value) * 100) / 100);
+    if (late) stay(root, k);
     if (t.dataset.k === 'vol' || t.dataset.k === 'sfx') App.sfx('ui_click');
   });
   root.addEventListener('click', (e) => {

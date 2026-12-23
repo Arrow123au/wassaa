@@ -7,7 +7,7 @@
 /** The classes for a box of w × h px. */
 export function roomOf(w, h) {
   const out = [];
-  if (w >= 1000 && h >= 540) { out.push('rm-lg'); if (w >= 1150) out.push('rm-xl'); if (w >= 1480) out.push('rm-xx'); }
+  if (w >= 1000 && h >= 520) { out.push('rm-lg'); if (w >= 1150) out.push('rm-xl'); if (w >= 1480) out.push('rm-xx'); }
   else if (w >= 600 && h >= 700 && h > w * 0.95) out.push('rm-up');
   return out;
 }

@@ -510,7 +510,7 @@ function syncLayout(force) {
       colW = clamp(r - l, 180, 240);
       colDx = clamp(w / 2, l + colW / 2, Math.max(l + colW / 2, r - colW / 2)) - w / 2;
     }
-    colW = Math.min(colW, 380);
+    colW = Math.min(colW, w >= 1000 ? 440 : 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
     // have five lines and hide the player on a small phone); the lowest band that holds the lines it has at that width
     // (the throw button counts only while it is there: the first raid starts without anything to throw)
@@ -652,6 +652,7 @@ function applyColTop(anew = false) {
   } else if (!LZ.place && LZ.colDx !== LZ.colHome) { LZ.colDx = LZ.colHome; root.style.setProperty('--col-dx', Math.round(LZ.colHome) + 'px'); }
   if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
   E.tip.classList.toggle('slim', (LZ.place ? Math.min(LZ.tipW, LZ.colW) : LZ.tipW) < TIP_SLIM);
+  snug();
   fitColumn();
 }
 
@@ -666,7 +667,7 @@ function fitColumn() {
   if (!E.col) return;
   const lim = LZ.colMax - LZ.colTopCur;
   if (tipYield && tips && tipIdx >= 0) { tipYield = false; show(E.tip, true); }   // try the card again
-  if (loose) { loose = false; E.toasts.classList.remove('loose'); }
+  if (loose) { loose = false; E.toasts.classList.remove('loose'); snug(); }
   let h = E.col.offsetHeight;
   for (let guard = 0; h > lim && guard < 10; guard++) {
     let best = null, list = null;
@@ -675,7 +676,7 @@ function fitColumn() {
     if (feedInCol) for (const o of feeds) if (!best || o.born < best.born) { best = o; list = feeds; }
     if (best) { best.el.remove(); list.splice(list.indexOf(best), 1); }
     else if (tips && !tipYield && !E.tip.hidden && (toasts.length || LZ.colTopCur > LZ.colTop)) { tipYield = true; show(E.tip, false); }
-    else if (!loose && toasts.length) { loose = true; E.toasts.classList.add('loose'); }   // a tall toast on a small phone: its lines may end inside a phrase
+    else if (!loose && toasts.length) { loose = true; E.toasts.classList.add('loose'); snug(); }   // a tall toast on a small phone: its lines may end inside a phrase
     else break;
     h = E.col.offsetHeight;
   }
@@ -1454,7 +1455,17 @@ function addLine(list, box, max, text, kind, life, icon) {
   box.appendChild(el);
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
+  snug([list[list.length - 1]]);
   if (box === E.toasts || feedInCol) fitColumn();
+}
+
+/** A text of two lines is as wide as the longer one, not as wide as the column: no box that is half empty. Anew when the column gets another width. */
+function snug(lines = [...toasts, ...feeds]) {
+  const texts = lines.map((l) => l.el.querySelector('.ln-t'));
+  for (const t of texts) t.style.width = '';
+  const width = (t) => { const r = document.createRange(); r.selectNodeContents(t); const w = Math.ceil(r.getBoundingClientRect().width / UI.z) + 1; return w > 1 && w < t.clientWidth - 8 ? w + 'px' : ''; };
+  const all = texts.map(width);
+  texts.forEach((t, i) => { if (all[i]) t.style.width = all[i]; });
 }
 
 /** A 幻 find: a card of its own in the column under the clock, where nothing of the fight is covered; its picture, its name. */
