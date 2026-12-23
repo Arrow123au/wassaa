@@ -299,9 +299,10 @@ await closeAll();
   resetStore();
   const r = await device('U', PROG);
   await settle(r);
-  /** Reload the way the runtime does after an update; `edit` changes what it hands over. */
-  const update = async (edit = '') => {
+  /** Reload the way the runtime does after an update; `edit` changes what it hands over; `then`: what happens between that and the reload. */
+  const update = async (edit = '', then = null) => {
     await r.evaluate((e) => { const s = JSON.parse(JSON.stringify(window.__snapshot())); new Function('s', e)(s); sessionStorage.setItem('__hot', JSON.stringify(s)); }, edit);
+    if (then) await then();
     await r.reload({ waitUntil: 'load' });
     await r.waitForFunction(() => window.__fogBooted === true, null, { timeout: 10000 });
     await r.waitForTimeout(900);
@@ -329,7 +330,8 @@ await closeAll();
   const older = await update('s.profile.credits = 1; s.profile.savedAt -= 60e3;');
   check(older.credits === before.credits && !/中断/.test(older.toast), 'a snapshot older than the local save never replaces it', JSON.stringify(older));
   await fight();
-  const stale = await update('s.at -= 600e3;');
+  // the page has played on since then: the fight is noted anew
+  const stale = await update('s.at -= 600e3;', () => r.waitForFunction(() => { window.__fog.G.raid.player.hurtT = 0; return JSON.parse(localStorage.getItem('fogline.raidmark.v1')).d === 1; }, null, { timeout: 9000, polling: 100 }));
   check(stale.mia === mia0 + 1 && !stale.kit, 'a snapshot from an update long ago saves nobody from a fight', JSON.stringify(stale));
   await closeAll();
 }

@@ -125,6 +125,9 @@ const parts = {
     await a.evaluate(([k, p]) => { localStorage.setItem(k, JSON.stringify(Object.assign(p, { credits: 70000, rev: 60, wid: 'other', savedAt: Date.now() }))); }, [KEY, PROG]);
     await home(a); await says(a, TWO); await update(a);
     check(await says(a, TWO) && (await kept(a)).credits === 70000 && (await now(a)).raids === 9, 'an update while the question is open asks it again', [await text(a), await kept(a), await now(a)]);
+    await a.reload({ waitUntil: 'load' }); await booted(a); const again = await says(a, TWO) && (await kept(a)).credits === 70000 && (await now(a)).raids === 9;
+    await press(a, 'この画面のデータ'); await quiet(a); await a.waitForTimeout(200); const mine = await now(a); await a.reload({ waitUntil: 'load' }); await booted(a); await a.waitForTimeout(2600);
+    check(again && mine.raids === 9 && sameAs(await now(a), mine) && !(await text(a)), 'so does loading the page anew, until it is answered', [again, mine, await now(a), await text(a)]);
     await ctx.close();
     // two tabs have saved in the same moment, the other one last: both replaced the same copy. The update comes after or before this page has noticed
     for (const seen of [true, false]) {
@@ -142,6 +145,60 @@ const parts = {
       check((await kept(a)).credits === mine && (await now(a)).credits === mine && !(await text(a)), 'its own copy goes on when chosen', [mine, await kept(a), await now(a), await text(a)]);
       await ctx.close();
     }
+  },
+  /** Whose raid is it, when a newer version of the game replaces the page? And a result that arrives while a page starts. */
+  async I() {
+    const hot = (p, old) => p.evaluate((old) => { const s = window.__snapshot(); if (old) { delete s.raid; delete s.parted; delete s.profile.sync.past; } return JSON.stringify(s); }, old), start = async (p, s) => { await p.goto(ORIGIN + '/css/game.css'); await p.evaluate((s) => sessionStorage.setItem('__hot', s), s); await p.goto(ORIGIN + '/index.html?dev=1&seed=74&scene=hub', { waitUntil: 'load' }); await booted(p); };
+    // an open tab of BETA 0.9, whose snapshot does not tell whether it was in a raid
+    const ctx = await person(PROG), a = await open(ctx), b = await open(ctx), s0 = await hot(b, true); await deploy(a); await b.waitForTimeout(300); await start(b, s0);
+    check(await says(b, AWAY) && (await now(a)).raid && (await kept(a)).inRaid, 'the update of an open tab of BETA 0.9 leaves the raid of another tab alone', [await now(a), await text(b), await toasts(b)]);
+    // the update of the tab with the raid, in a fight; its new page takes a while, and the other tab has settled the raid before
+    await fight(a); const s1 = await hot(a); await a.goto(ORIGIN + '/css/game.css');
+    check(await quiet(b) && await until(b, () => !window.__fog.G.profile.inRaid), 'another tab that waits settles a raid cut off by an update'); const nb = await now(b);
+    await start(a, s1); await a.waitForTimeout(900);
+    check(nb.raids === 8 && nb.mia === 0 && nb.kit && sameAs(await now(a), nb) && /新しい版に更新/.test(await toasts(a)) && !(await text(a)) && !(await text(b)), 'which costs nothing even in a fight, and the new page says so', [nb, await now(a), await toasts(a), await text(a)]);
+    // ... and of a raid of BETA 0.9 itself, which held no lock
+    await deploy(a); await fight(a); const s2 = await hot(a, true); await b.close(); await start(a, s2); await a.waitForTimeout(900);
+    check((await now(a)).raids === 8 && (await now(a)).kit && /新しい版に更新/.test(await toasts(a)), 'and a raid of BETA 0.9 cut off by the update to this version costs nothing', [await now(a), await toasts(a)]);
+    // the raid comes home while another page starts and looks who plays it
+    await deploy(a); const c = await ctx.newPage(); c.on('pageerror', (e) => errors.push(e.message)); await fight(a);
+    await c.addInitScript(() => { const L = navigator.locks, f = L.request.bind(L); L.request = (n, ...x) => { if (/raid/.test(n)) window.__asks = true; return f(n, ...x); }; });
+    const load = c.goto(ORIGIN + '/index.html?dev=1&seed=74&scene=hub', { waitUntil: 'load' }); await until(c, () => window.__asks); await a.evaluate(() => { window.__fog.give('v_goldbar', 1); window.__fog.extract(); }); await load; await booted(c); await c.waitForTimeout(900);
+    check((await now(c)).raids === 9 && (await now(c)).mia === 0 && sameAs(await now(c), await kept(a)) && !(await text(c)) && !(await text(a)), 'a result that is saved while another page starts is what it starts with', [await now(c), await kept(a), await toasts(c), await text(c), await text(a)]);
+    // an older copy that a tab writes once more in the same moment
+    await a.evaluate(() => window.__fog.App.show('hub')); await until(a, () => !window.__fog.G.raid); const old = await c.evaluate((k) => localStorage.getItem(k), KEY);
+    const c1 = await a.evaluate(() => { const f = window.__fog; f.G.profile.credits += 50; f.App.save(); return f.G.profile.credits; }); await until(c, (c1) => window.__fog.G.profile.credits === c1, c1);
+    await c.evaluate(([k, old]) => localStorage.setItem(k, old), [KEY, old]); await until(a, ([k, c1]) => JSON.parse(localStorage.getItem(k)).credits === c1, [KEY, c1], 4000);
+    check((await kept(a)).credits === c1 && (await now(a)).credits === c1 && (await now(c)).credits === c1 && !(await text(a)) && !(await text(c)), 'an older copy written once more is replaced again, and nobody is asked', [c1, await kept(a), await now(a), await now(c), await text(a), await text(c)]);
+    await ctx.close();
+  },
+  /** Two windows side by side: small things that must not go wrong either. */
+  async J() {
+    const ctx = await person(PROG), a = await open(ctx), b = await open(ctx);
+    // what has just been put into the pouch stays, also when the other window cuts the raid off in a fight
+    await deploy(a); await says(b, AWAY);
+    const put = await a.evaluate(() => {
+      const f = window.__fog, p = f.G.profile, pouch = p.loadout.pouch, grids = () => f.G.raid.player.carriedGrids().filter((g) => g !== pouch); for (const g of grids()) g.items.length = 0; pouch.items.length = 0;
+      f.give('v_goldbar', 1); const e = pouch.items[0] || grids().flatMap((g) => g.items.splice(0))[0]; pouch.items = [Object.assign(e, { x: 0, y: 0 })]; return pouch.items.map((e) => e.it.id);
+    });
+    await fight(a); await press(b, 'ここで続ける'); const guarded = await b.evaluate(() => document.body.classList.contains('scr-fresh')); await until(b, () => window.__fog.G.profile.stats.raids === 9); const pouch = await b.evaluate(() => window.__fog.G.profile.loadout.pouch.items.map((e) => e.it.id));
+    check(put.length === 1 && String(pouch) === String(put) && (await now(b)).mia === 1, 'what has just been put into the pouch stays, whoever cuts the raid off', [put, pouch, await now(b)]);
+    // the button is pressed twice: the second tap must not reach what lies behind the question
+    check(guarded && await until(b, () => !document.body.classList.contains('scr-fresh'), null, 3000), 'the second of two quick taps on the answer does nothing');
+    // another window saves in the very moment in which this one deploys: no question comes up over the raid
+    await until(a, () => window.__fog.G.screen === 'hub'); await b.waitForTimeout(400);
+    await b.evaluate(() => { const f = window.__fog; f.App.startRaid(); }); const warned = await says(b, 'このまま出撃しますか');
+    await b.evaluate((k) => { const q = JSON.parse(localStorage.getItem(k)); q.sync = { ...q.sync, past: [q.rev + '/' + q.wid, ...(q.sync.past || [])] }; q.credits += 500; q.rev += 1; q.wid = 'beside'; localStorage.setItem(k, JSON.stringify(q)); [...document.querySelectorAll('#modal .dlg-row button')].find((e) => /出撃する/.test(e.textContent)).click(); }, KEY);
+    await b.waitForTimeout(900); const nb = await now(b);
+    check(warned && !nb.raid && !nb.inRaid && !(await text(b)) && nb.credits === (await kept(b)).credits, 'a save that comes in the moment of the deployment is taken over first', [warned, nb, await kept(b), await text(b)]);
+    // a question that is not needed any more goes away by itself: the other one has gone on from what this page has
+    const own = await b.evaluate((k) => {
+      const f = window.__fog; f.G.profile.credits += 7; f.App.save(); const mine = JSON.parse(localStorage.getItem(k)), q = JSON.parse(JSON.stringify(mine)); q.credits += 1000; q.wid = 'late'; q.sync.past = mine.sync.past; const raw = JSON.stringify(q);
+      localStorage.setItem(k, raw); window.dispatchEvent(new window.StorageEvent('storage', { key: k, newValue: raw })); return [mine.credits, mine.rev, mine.wid];
+    }, KEY); const asked = await says(b, TWO);
+    await b.evaluate(([k, rev, wid]) => { const q = JSON.parse(localStorage.getItem(k)); q.sync = { ...q.sync, past: [q.rev + '/' + q.wid, rev + '/' + wid, ...q.sync.past] }; q.credits += 20; q.rev += 1; const raw = JSON.stringify(q); localStorage.setItem(k, raw); window.dispatchEvent(new window.StorageEvent('storage', { key: k, newValue: raw })); }, [KEY, own[1], own[2]]);
+    check(asked && await quiet(b) && await until(b, (c) => window.__fog.G.profile.credits === c, own[0] + 1020, 5000) && !(await text(b)), 'a question that has nothing left to choose goes away by itself', [asked, own, await now(b), await text(b)]);
+    await ctx.close();
   },
   /** The storage of the browser is full (or blocked) from some moment on: said once, and in the header at any size. */
   async H() {
@@ -169,6 +226,19 @@ const parts = {
       if (rev < 0) { check(await says(a, TWO), 'a version that is older than what this page shows is not taken over silently', await text(a)); await press(a, choice); await quiet(a); }
       check((await kept(b)).credits === c0 + more && (await now(b)).credits === c0 + more && await until(a, (c) => window.__fog.G.profile.credits === c, c0 + more, 4000) && !(await text(a)), 'and the choice counts in both tabs: ' + choice, [c0, await kept(b), await now(b), await now(a), await text(a)]);
     }
+    // the other tab goes on while the question is open: its line does, too, and an answer to what it was before is asked anew
+    const other = (p, credits, how) => p.evaluate(([k, credits, how]) => {
+      const f = window.__fog, q = JSON.parse(localStorage.getItem(k)); q.sync = { ...q.sync, past: [q.rev + '/' + q.wid, ...(q.sync.past || [])] };
+      q.credits = credits; q.rev += 1; q.wid = 'late'; q.savedAt += 10; const raw = JSON.stringify(q);
+      if (how === 'kept back') window.__late = raw; else localStorage.setItem(k, raw);
+      if (how === 'with a save of this page') { f.G.profile.credits += 7; f.App.save(); }
+    }, [KEY, credits, how]), says2 = (n) => says(a, n.toLocaleString('en-US') + ' CR'), own = (await now(a)).credits + 7;
+    await other(a, 71000, 'with a save of this page'); const q1 = await says2(71000); await other(b, 72000);
+    check(q1 && await says2(72000) && !(await text(a)).includes('71,000'), 'the question tells how the other tab stands now', [q1, await text(a)]);
+    await other(b, 73000, 'kept back'); await a.evaluate(() => { window.__press = [...document.querySelectorAll('#modal .dlg-row button')].find((e) => /別のタブ/.test(e.textContent)); });
+    await b.evaluate((k) => localStorage.setItem(k, window.__late), KEY); await a.evaluate(() => window.__press.click());
+    check(await says2(73000) && /もう一度選んで/.test(await text(a)) && (await now(a)).credits === own, 'an answer to what it was a moment ago is not taken: it is asked again', [own, await text(a), await now(a)]);
+    await press(a, '別のタブのデータ'); await quiet(a); check((await now(a)).credits === 73000 && (await kept(a)).credits === 73000, 'and then the choice counts', [await now(a), await kept(a)]);
     await ctx.close();
   },
 };
