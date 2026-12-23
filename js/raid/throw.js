@@ -219,12 +219,12 @@ function dose(raid, c) {
       a.bleed = bleeds(a.body); a.fit = condition(a.body);
       raid.stats.dmgTaken += n;
       if (a.heal) a.cancelHeal();
-      emit('burn', { a, kind: c.kind, dmg: n });
+      emit('burn', { a, kind: c.kind, dmg: n, c });
       if (bodyDead(a.body)) { a.diedOf = c.kind; raid.kill(a, c.by === a ? null : c.by); }
     } else {
       a.hp -= n;
       if (c.by === raid.player) { a.byRunner += n; a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += n; }
-      emit('burn', { a, kind: c.kind, dmg: n });
+      emit('burn', { a, kind: c.kind, dmg: n, c });
       if (a.hp <= 0) raid.kill(a, c.by);
     }
   }

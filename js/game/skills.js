@@ -1,5 +1,6 @@
 // 腕前: what the player has learned by doing it. The table, the curve, what the deeds of a raid are worth, the start of an old save.
 // No DOM. js/raid/deeds.js counts the deeds, js/game/profile.js settles them, js/ui/skillsui.js shows it all.
+import { emit } from '../core/events.js';
 
 export const MAX = 30;
 /** What a skill is called from a level on. */
@@ -47,7 +48,7 @@ export const pointsAt = (l) => l * l + 7 * l;
 export const levelOf = (pt) => Math.min(MAX, Math.floor((Math.sqrt(49 + 4 * Math.max(0, pt || 0)) - 7) / 2 + 1e-9));
 export const markOf = (l) => MARKS.reduce((m, [at, name]) => (l >= at ? name : m), '');
 /** { lv, now, next, part }: where the points stand (next: points still missing, 0 at the top). */
-export function standing(pt) {
+export function standing(pt = 0) {
   const lv = levelOf(pt), a = pointsAt(lv), b = pointsAt(lv + 1);
   return lv >= MAX ? { lv, next: 0, part: 1 } : { lv, next: Math.max(0.1, b - pt), part: (pt - a) / (b - a) };
 }
@@ -60,6 +61,7 @@ export const DEED = {
   light: 2, heavy: 4, frac: 4, surgery: 5, hp: 0.08,            // hp: a point of health
   box: [0.8, 0.8, 1.2, 2], corpse: 0.5, key: 2, tool: 4, force: 5,
   stalk: 0.5, ambush: 3, heard: 2, radio: 4, crate: 3, throw: 2.5, smoke: 2,
+  hitMax: 3, plateMax: 8, mealMin: 10, mealMax: 2, stalkMax: 12, throwMax: 3,   // on one enemy; in a raid; points of water and energy for a meal; meals; squares past one enemy; enemies per throw
   trade: 1 / 5000, barter: 2, craft: 3, mend: 2, build: 8,      // trade: a CR
 };
 const FULL = 8, HALF = 16, REST = 0.25, LOST = 0.5;             // a raid teaches: up to 8 in full, up to 16 half, the rest a quarter
@@ -67,17 +69,37 @@ export const CAP = 15;
 /** The points a raid (or a round of the shops) gives for the raw sum of its deeds. */
 export const gainOf = (raw) => Math.min(CAP, Math.min(raw, FULL) + Math.max(0, Math.min(raw, HALF) - FULL) / 2 + Math.max(0, raw - HALF) * REST);
 
+const tenth = (n) => Math.round(n * 10) / 10;
+/** The points after a raid with this raw sum. share: 1 for who comes home, LOST for who does not. */
+export const after = (from, raw, share = 1) => Math.max(from, Math.min(pointsAt(MAX), tenth(from + tenth(gainOf(raw) * share))));
+
 /** Books in the deeds of a raid. Returns [{ id, from, to, lv0, lv1 }], the levels first, then the most gained. */
 export function settle(p, raw, home = true) {
   const out = [], s = p.skills || (p.skills = {});
   for (const id of SKILL_IDS) {
-    const got = Math.round(gainOf(raw?.[id] || 0) * (home ? 1 : LOST) * 10) / 10, from = s[id] || 0, top = pointsAt(MAX);
-    if (!(got > 0) || from >= top) continue;
-    const to = Math.min(top, Math.round((from + got) * 10) / 10);
+    const from = s[id] || 0, n = raw?.[id], to = Number.isFinite(n) && n > 0 ? after(from, n, home ? 1 : LOST) : from;
+    if (to <= from) continue;
     s[id] = to;
     out.push({ id, from, to, lv0: levelOf(from), lv1: levelOf(to) });
   }
   return out.sort((a, b) => (b.lv1 - b.lv0) - (a.lv1 - a.lv0) || (b.to - b.from) - (a.to - a.from));
+}
+
+const PORT = ['deal', 'craft'];
+/**
+ * A deed in the port. What a raid is for the other skills, a round of the shops is here (p.flags.demand, a new one after a raid of two
+ * minutes or more): p.skillRound = [round, raw sum of 駆け引き, of 手仕事]. A new level: event 'skill'.
+ */
+export function train(p, id, raw) {
+  if (!(raw > 0) || !p || !PORT.includes(id)) return;
+  const now = Math.max(0, (p.flags && p.flags.demand) | 0), at = 1 + PORT.indexOf(id);
+  if (!Array.isArray(p.skillRound) || p.skillRound[0] !== now) p.skillRound = [now, 0, 0];
+  const R = p.skillRound, was = R[at] || 0, s = p.skills || (p.skills = {}), from = s[id] || 0;
+  R[at] = Math.round((was + raw) * 1e4) / 1e4;                    // a sale of 100 CR is a small deed, but it is one
+  const to = Math.min(pointsAt(MAX), tenth(from + tenth(gainOf(R[at])) - tenth(gainOf(was))));
+  if (to <= from) return;
+  s[id] = to;
+  if (levelOf(to) > levelOf(from)) emit('skill', { id, lv: levelOf(to), port: true });
 }
 
 // ------------------------------------------------------------------ what a level does
@@ -98,9 +120,10 @@ export function skillSet(p) {
 /** For migrate(): only numbers from 0 on; ids of a newer version stay. */
 export function mendSkills(v) {
   const o = {};
-  if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, n] of Object.entries(v)) if (Number.isFinite(n) && n > 0) o[k] = Math.min(9999, Math.round(n * 10) / 10);
+  if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, n] of Object.entries(v)) if (Number.isFinite(n) && tenth(n) > 0) o[k] = Math.min(9999, tenth(n));
   return o;
 }
+export const mendRound = (v) => (Array.isArray(v) && v.length === 3 && v.every((n) => Number.isFinite(n) && n >= 0) ? v : [0, 0, 0]);
 /** What somebody who played before the skills existed starts with: half of what the counted deeds would have given, at most Lv 15. */
 export function seedSkills(p) {
   const s = p.stats || {}, g = s.guns || {}, n = s.raids || 0, o = {}, top = pointsAt(15);

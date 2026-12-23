@@ -50,13 +50,14 @@ Simulation events (payload fields):
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
  siren       { ex }                                   a switch exit has just opened
  tide        { phase: 'start'|'tick', dmg }           the white tide after the time limit
+ skill       { id, lv, port }                         腕前: a safe return would bring level lv (raid/deeds.js); port: the level is there (game/skills.js)
  toast       { msg, kind: 'info'|'warn'|'good'|'bad' }
  toss        { a, phase: 'start'|'out', it, kind }    something is thrown (raid/throw.js)
  bounce      { x, y, kind, surface }                  … it hits the ground
  boom        { x, y, kind, r, dur, by }               … it goes off
  decoy       { x, y }                                 … it makes its noise
  flashed     { dur }                                  the player is blinded
- burn        { a, kind, dmg }                         somebody stands in fire or gas
+ burn        { a, kind, dmg, c }                      somebody stands in fire or gas; c: the cloud, with by
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  radio       { a, phase: 'start'|'done' }             an enemy calls the others
  raid_end    { state, result }

@@ -15,6 +15,7 @@ import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trust
 import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
+import { DEED, mendRound, mendSkills, seedSkills, settle, train } from './skills.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 
 export const PROFILE_VERSION = 1;
@@ -60,6 +61,7 @@ export function newProfile() {
     trust: {}, shop: { round: 0, sold: {} },          // traders (shop.js)
     body: null, returns: [],                          // wounds, insured gear on its way back (care.js)
     dex: '', sets: {}, rumor: null,                   // 図鑑, collections, a 幻 item somebody has heard of (dex.js)
+    skills: {}, skillRound: [0, 0, 0],                // 腕前: points by id; what this round of the shops has taught (skills.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -164,7 +166,7 @@ function trimGuns(p) {
  */
 export function migrate(p) {
   if (!isObj(p)) return newProfile();
-  const base = newProfile();
+  const base = newProfile(), learned = isObj(p.skills) && p.skills;
   p.fresh = p.fresh === true; // only a profile explicitly saved as untouched stays fresh
   fill(p, base);
   for (const k of ['settings', 'stats', 'flags']) fill(p[k], base[k]);
@@ -185,6 +187,8 @@ export function migrate(p) {
   if (!p.inRaid) trimGuns(p);                                                          // the kit of a raid that was cut off comes back first
   dexNote(p, ownedGrids(p));
   mendDive(p);
+  p.skills = learned ? mendSkills(learned) : seedSkills(p);                             // who played before there were skills has learned something, too
+  p.skillRound = mendRound(p.skillRound);
   p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
   for (const t of ALL_TASKS) {
@@ -338,6 +342,7 @@ export function buy(p, offer, packs = 1) {
   }
   p.stash.items = sim.items;
   p.credits -= price;
+  train(p, 'deal', price * DEED.trade);
   noteSold(p, { ...offer, trader: seller }, packs);
   dexNote(p, [p.stash]);   // a gun brings its parts and rounds
   return { ok: true, trust: addTrust(p, seller, price), trader: seller, msg: d.name + ' を購入して倉庫に入れた' };
@@ -351,6 +356,7 @@ export function sell(p, it, grid) {
   else if (!removeItem(grid, it)) return { ok: false, msg: '' };
   p.credits += price;
   p.stats.totalEarned = (p.stats.totalEarned || 0) + price;
+  train(p, 'deal', price * DEED.trade);
   const trader = buyerOf(it, p), trust = addTrust(p, trader, price);
   const cr = fmt(price) + ' CR';
   if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった' + (price ? '（中身は ' + cr + '）' : ''), price };
@@ -663,7 +669,7 @@ function partsOnGuns(lo) {
 /**
  * Apply a finished raid's result to the profile (the raid mutated p.loadout in place).
  * opts.rng: injectable rng for the drift net; opts.net === false skips the net.
- * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
+ * Returns { levelUps, tasksDone: [ids], xp, protected, skills: [{ id, from, to, lv0, lv1 }] what was learned, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
 export function applyRaidResult(p, result, opts = {}) {
   const before = activeDive(p);
@@ -725,6 +731,8 @@ export function applyRaidResult(p, result, opts = {}) {
     }
   }
   const levelUps = addXp(p, result.xp || 0);
+  // dead or overtaken by the tide: half of it. Giving up can be done at any second and without risk, so it teaches nothing
+  const skills = result.state === 'mia' && result.killer !== 'tide' ? [] : settle(p, result.skills, result.state === 'extracted');
   refreshTasks(p, done);
   bodyAfterRaid(p, shielded ? 'extracted' : result.state, shielded ? null : result.body);
   const chance = opts.rng || makeRng((((result.seed >>> 0) || 0) ^ Math.imul(((p.stats && p.stats.raids) || 0) + 7, 0x85ebca6b)) >>> 0);
@@ -747,7 +755,7 @@ export function applyRaidResult(p, result, opts = {}) {
   if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, insured, fresh, covered: !!(ins && ins.length), fee, gone };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, insured, fresh, covered: !!(ins && ins.length), fee, gone, skills };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

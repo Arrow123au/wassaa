@@ -15,6 +15,7 @@ import { TRADERS } from '../data/traders.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
 import { ph } from './dialog.js';
+import { DEED, train } from '../game/skills.js';
 import { foldHTML, hintHTML, itemImg, itemName, safe, svg } from './kitui.js';
 
 /** The name of the view on the tab. */
@@ -210,6 +211,7 @@ export async function serviceClick(act, btn, ctx, p, news) {
       const tool = ownedItems(p).find((x) => x.u === sv.tool), grid = tool && gridOf(p, tool);
       if (!it || !grid) return;
       const last = usesLeft(tool) <= 1, r = mendWith(tool, it, grid);
+      if (r.ok) train(p, 'craft', DEED.mend);
       end({ ok: r.ok, msg: r.ok && last ? r.msg + '。' + def(tool).name + 'を使い切った' : r.msg }, 'ui.repair');
       return;
     }

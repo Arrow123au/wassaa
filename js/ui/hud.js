@@ -22,6 +22,7 @@ import { BODY, PARTS, FX_NAMES } from '../raid/body.js';
 import { healPick } from '../raid/player.js';
 import { carriedThrows, throwPick } from '../raid/throw.js';
 import { isLocked, lockWay, opens } from '../raid/lock.js';
+import { earshot } from '../raid/deeds.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { allItems } from '../game/inventory.js';
 import { handoverHave, killsFor } from '../game/profile.js';
@@ -1602,8 +1603,7 @@ function considerNoise(raid, p, n) {
   const k = n.kind;
   if (k === 'impact') return;
   const cat = k === 'shot' ? 1 : (k === 'step' || k === 'voice') ? 0 : 2;
-  const r = n.r || 100;
-  const range = (1 + clamp(p.feels ? p.feels('hear') : 0, -60, 60) / 100) * (cat === 1 ? Math.min(1500, Math.max(500, r * 1.25)) : cat === 0 ? clamp(r * 2.6, 110, 700) : clamp(r * 2.2, 200, 1500));
+  const range = earshot(p, n);
   const dx = n.x - p.x, dy = n.y - p.y, d2 = dx * dx + dy * dy;
   if (d2 > range * range || d2 < 18 * 18) return;
   // a seen source needs no ping, unless it is off-screen or under the HUD bands (landscape: north / south)

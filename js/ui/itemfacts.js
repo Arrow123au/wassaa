@@ -14,6 +14,8 @@ import { def, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partFits } from '../game/gun.js';
 import { MAT_CARE } from '../game/care.js';
 import { barterUses } from '../game/shop.js';
+import { GUN_SKILL, SKILLS, levelOf } from '../game/skills.js';
+import { G } from '../core/state.js';
 import { setsWanting } from '../game/dex.js';
 import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
 import { FX_NAMES } from '../raid/body.js';
@@ -81,6 +83,9 @@ export function lockPlace(lock) {
   return l ? (MAPS[l.map] ? MAPS[l.map].name : '') : '保管庫の扉';
 }
 
+/** How well the player knows guns of this kind (腕前). The numbers of the gun stay those of the gun. */
+const skillRow = (d) => { const id = GUN_SKILL[d.wclass]; return id && G.profile ? [row('腕前', SKILLS[id].n + ' Lv ' + levelOf(G.profile.skills?.[id]))] : []; };
+
 const ROWS = {
   weapon(it, d) {
     const g = gunDef(it), ld = it.ld, own = traitOf(d);
@@ -88,7 +93,7 @@ const ROWS = {
       ...(own ? [row('持ち味', own.name, { wide: true, tone: 'own', say: own.say })] : []),
       row('口径', CALIBER_NAMES[d.caliber]), row('装弾数', magOf(it) + '発'), row('連射', g.rpm + '発/分'), row('射撃', d.auto ? '連射' : d.burst ? d.burst + '点射' : '単発'),
       ...(ld ? [row('装填中', ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空')] : []), ...(it.u ? wearRow(it) : []),
-      ...lampRow(g), ...nightRow({ lamp: g.lamp }), ...aimedRows(g),
+      ...lampRow(g), ...nightRow({ lamp: g.lamp }), ...aimedRows(g), ...skillRow(d),
     ];
   },
   ammo: (it, d) => [

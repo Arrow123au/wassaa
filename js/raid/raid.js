@@ -21,6 +21,7 @@ import { createSignal, updateSignal, signalInteraction, interactSignal } from '.
 import { checkDive, createDive, diveReport, placeFind } from './dive.js';
 import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
+import { Deeds } from './deeds.js';
 
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
@@ -62,6 +63,7 @@ export class Raid {
     this.interactTarget = null;
     this.suppress = 0;
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };
+    this.deeds = new Deeds(this.profile?.skills);   // what the runner of this screen learns (deeds.js)
     this.stats = { kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, switches: [], killer: null, unlocked: 0, keyed: 0, log: [] };   // log: the player's kills, [faction, class of the gun, head, metres]
     this._pileId = 1;
 
@@ -337,6 +339,7 @@ export class Raid {
     if (this.state === 'dying') { if (this.t >= this.endAt) this.end(this.deathState || 'dead'); return; }
 
     this.updateVisibility();
+    this.deeds.step(this, dt);
     updateSignal(this, dt);
     this.updateInteract();
     if (this.unlocking) updateUnlock(this, dt);
@@ -790,6 +793,7 @@ export class Raid {
   end(state, ex = null) {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     this.closeLoot();
+    this.deeds.stop();
     this.state = state;
     const found = this.foundLoot();
     const lootValue = found.value;
@@ -811,7 +815,7 @@ export class Raid {
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares], rareKept,
-      picked: Object.keys(this.picked), log: this.stats.log,
+      picked: Object.keys(this.picked), log: this.stats.log, skills: this.deeds.result(),
       guns: Object.fromEntries(this.startGuns.map((it) => [it.u, { ...it.p }])),    // what still sits on the guns of the kit, wherever they lie
     };
     emit('raid_end', { state, result: this.result });

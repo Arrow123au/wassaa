@@ -20,6 +20,7 @@ import { hours, woundText } from './careui.js';
 import { levelNotice } from './mapui.js';
 import { MINATO, face } from './faceui.js';
 import { signalResult } from './signals.js';
+import { skillsResult } from './skillsui.js';
 
 let resultToken = 0;
 const count = { list: [], t: 0, dur: 1.1 };
@@ -172,7 +173,7 @@ function render(root, arg) {
         '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub"><span class="rs-parts">' + sub.map((s) => '<span>' + esc(s) + '</span>').join('') + '</span>' +
         // the bar was half full and he died: the first raids say why
         (kind === 'kia' && /head|chest/.test(r.how) && p && p.stats.raids <= 3 ? ph('頭か胸のHPが尽きると、|ほかが無事でも死ぬ') : '') + '</p></header>' +
-      '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + woundsHTML(p, kind) : '') +
+      '<div class="rs-grid"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + safe(() => skillsResult(ap.skills, kind), '') + woundsHTML(p, kind) : '') +
         '<div class="rs-mn" hidden><div class="tr-emb small">' + MINATO + '</div><div class="rs-mn-b"><span class="rs-mn-who">ミナト</span><p class="rs-mn-tx"></p>' +
         '<button class="btn small ghost rs-say" type="button" data-act="say" hidden>' + svg('speaker') + '読み上げ</button></div></div>' +
         '</div><div class="rs-side">' + signalResult(p, r, ap) + news + side + '</div></div>' +
