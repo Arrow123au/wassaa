@@ -267,6 +267,14 @@ away from the headquarters (`tools/mapcheck.mjs` wants all others in or around t
 boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `holds: 1`: he keeps his ground instead of walking up and
 fires long bursts with every automatic gun (js/raid/ai.js).
 
+A map may bring its own numbers; what it leaves out comes from `RAID`. `strayCap`: strays alive at once (the raid begins with 3 fewer).
+Meant for wide maps: `timeLimit` (s), `groundLoot: [min, max]` loose items, `wave: [min, max]` strays per reinforcement, `rivals`: how many
+the waves keep up, one per wave (without it a new one comes only when none is left), and `core: [x, y, w, h]`, the part the map had
+before it was widened. A map with `core` counts as wide: waves come from stray points 900 to 2,200 px from the runner instead of from
+anywhere, and rivals prefer the next districts (tier² ÷ (1 + distance ÷ 40 tiles)²). A search for a way looks at 3,500 tiles at the most
+on maps of up to 12,000 tiles, above that at 35 % of them. At most five entries, drawn at random, are compared before the raid begins at
+the one farthest from everybody, so that every entry of a map with 18 of them is used. Tests: `tests/wide.test.mjs`.
+
 `js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
@@ -300,7 +308,7 @@ GameMap API (core): `w, h, tile, pxW, pxH, tiles (Uint8Array codes)`, `blocksMov
 
 The numbers live in `js/config.js`, those of the runner's body in `js/raid/body.js` (`BODY`, `WOUND`). What they mean:
 
-- Raid length 10:00. Extraction stand time 7 s (leaving the zone cancels). At 0:00 the white tide (白潮) rolls in: `raid.tide = { t, dps }`,
+- Raid length 10:00 (`RAID.timeLimit`, or the `timeLimit` of the map). Extraction stand time 7 s (leaving the zone cancels). At 0:00 the white tide (白潮) rolls in: `raid.tide = { t, dps }`,
   `RAID.tide` HP/s, more every 10 s; dying to it ends the raid as 'mia' (`result.killer === 'tide'`). Event `tide`
   { phase:'start'|'tick', dmg }.
 - The runner has seven body parts with 300 HP in all; head or chest at 0 is death (docs/SYSTEMS.md §1). Enemies have one pool of HP

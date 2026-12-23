@@ -34,7 +34,6 @@ const PROX = 2 * T;                    // closer than this a target is noticed r
 const PROX2 = PROX * PROX;
 const PATHS_PER_UPDATE = 2;            // global A* budget per raid update
 const COVERS_PER_UPDATE = 2;           // global cover-search budget per raid update
-const PATH_OPTS = { maxNodes: 3500, tile: T, snap: 3 };
 const REPATH2 = (2 * T) * (2 * T);     // goal moved more than 2 tiles → new path
 const DIRECT_MAX2 = (14 * T) * (14 * T);
 const CLOSE = 1.4 * T;                 // px: near enough to a spot that one of our own already stands on
@@ -126,6 +125,9 @@ export const AI_DEBUG = {
 
 const SHARED = new WeakMap();
 
+/** How a way is searched: 3,500 tiles looked at are enough for every way on a map of up to 12,000 tiles, a wide one needs more. */
+const pathOpts = (tiles) => ({ maxNodes: tiles > 12000 ? Math.round(tiles * 0.35) : 3500, tile: T, snap: 3 });
+
 function shared(raid) {
   let S = SHARED.get(raid);
   if (S) return S;
@@ -133,6 +135,7 @@ function shared(raid) {
   S = {
     frameT: -1, paths: 0, covers: 0, queue: [],
     grid: { w: map.w, h: map.h, walkable: (tx, ty) => map.walkable(tx, ty) },
+    path: pathOpts(map.w * map.h),
     w: map.w, h: map.h, comp: new Int32Array(map.w * map.h), stack: new Int32Array(map.w * map.h), compVer: -1,
     noiseSeq: 0, shotX: 0, shotY: 0, shotT: -1e9,
     looted: new Set(),
@@ -1553,7 +1556,9 @@ function pocketBest(raid, a, c) {
 function rivalPickZone(raid, S, a, b) {
   const zs = raid.map.zones;
   // the guarded core draws them too, but later: whoever goes there first meets everybody who lives there
-  const w = (z) => (z === b.rzone ? 0 : (z.tier || 1) >= 3 && raid.t < RIVAL_CORE ? 1 : (z.tier || 1) * (z.tier || 1));
+  const wide = !!raid.map.def.core;   // there the next districts come first, or he would cross the whole map every time
+  const far = (z) => (wide ? (1 + Math.hypot((z.rect[0] + z.rect[2] / 2) * T - a.x, (z.rect[1] + z.rect[3] / 2) * T - a.y) / (40 * T)) ** 2 : 1);
+  const w = (z) => (z === b.rzone ? 0 : (z.tier || 1) >= 3 && raid.t < RIVAL_CORE ? 1 : (z.tier || 1) * (z.tier || 1)) / far(z);
   let total = 0;
   for (const z of zs) total += w(z);
   let r = raid.rng() * total;
@@ -2418,7 +2423,7 @@ function runPath(raid, S, a) {
   b.queued = false;
   S.paths--;
   AI_DEBUG.paths++;
-  let p = findPath(S.grid, a.x, a.y, b.endX, b.endY, PATH_OPTS);
+  let p = findPath(S.grid, a.x, a.y, b.endX, b.endY, S.path);
   if (p && p.length >= 2) p = smoothPath(S.grid, p, a.r + 1, T, a.x, a.y);
   if (!p || p.length < 2) {
     AI_DEBUG.pathFails++;

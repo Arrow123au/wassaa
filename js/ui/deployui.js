@@ -124,13 +124,15 @@ let tipsPref = loadTipsPref();          // null = automatic
 function loadTipsPref() { try { const v = localStorage.getItem(TIPS_KEY); return v === 'open' ? true : v === 'closed' ? false : null; } catch (e) { return null; } }
 function saveTipsPref(open) { tipsPref = open; try { localStorage.setItem(TIPS_KEY, open ? 'open' : 'closed'); } catch (e) { /* storage blocked */ } }
 
-function tipsHTML(open) {
+const raidTime = (m) => (m && m.timeLimit) || RAID.timeLimit;   // a wide map gives more time
+
+function tipsHTML(open, m) {
   const ctl = Pad.state.used ? ['{ls}で移動、{rs}で狙い、{do:fire}で射撃。', '{do:sprint}で走り、{do:sneak}で忍び足。'] : isTouch()
     ? ['標準では左スティックで移動、右を深く倒すと射撃。', '移動スティックを軽く倒すと忍び足。']
     : ['WASDで移動、クリックで射撃。', 'Shiftで走り、Cで忍び足。'];
   const tips = [
     ['見えるのは霧の手前だけ。', '視界の外の敵は、足音と銃声で探れ。'],
-    ['脱出地点に7秒とどまれば帰還。', '10分を過ぎると白潮が来る。'],
+    ['脱出地点に7秒とどまれば帰還。', raidTime(m) / 60 + '分を過ぎると白潮が来る。'],
     ['初回は持ち込んだ装備を保護。', '次からは倒れるとセーフポーチの中身だけが残る。'],
     ctl,
   ];
@@ -182,7 +184,7 @@ function mapCardHTML(p, m) {
         (ci.commsLv >= 2 && ci.dropAt != null ? '、|物資箱は残り' + ci.dropLeftText + '頃' : '') +
         (ci.commsLv >= 3 && ci.chanceExtracts.length ? '、|' + ci.chanceExtracts.map((e) => e.name + (e.open ? 'は開放' : 'は閉鎖')).join('、|') : '')) + '</dd></div>' : '';
       return '<dl class="dp-facts"><div><dt>危険</dt><dd>' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
-        '<div><dt>制限</dt><dd><b class="num">' + fmtTime(RAID.timeLimit) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + intel + '</dl>';
+        '<div><dt>制限</dt><dd><b class="num">' + fmtTime(raidTime(m)) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + intel + '</dl>';
     })() +
     '</section>';
 }
@@ -261,7 +263,7 @@ export const Deploy = {
     const tot = loadoutTotals(lo);
     const map = mapById(p.flags.map, p.level);
     const raids = (p.stats && p.stats.raids) || 0;
-    const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0) : '';
+    const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0, map) : '';
     const file = activeDive(p), banner = diveBanner(p, map);
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids

@@ -4,15 +4,15 @@ export const TILE = 32;
 export const PX_PER_M = TILE;  // world scale: 1 m = 1 tile (the HUD distance readout uses the same)
 
 export const RAID = {
-  timeLimit: 10 * 60,        // seconds; at 0:00 the white tide (白潮) rolls in
+  timeLimit: 10 * 60,        // seconds; at 0:00 the white tide (白潮) rolls in. A wide map sets its own, as with the next ones marked (map)
   tide: { base: 8, ramp: 4, every: 10 }, // tide damage HP/s of 300: base, +ramp every `every` seconds
   extractTime: 7,            // seconds standing in an open extract zone
   interactRange: 46,         // px from player center to interactable
-  strayCap: 14,              // max strays alive at once (initial + reinforcements); a map may set its own
+  strayCap: 14,              // (map) max strays alive at once (initial + reinforcements)
   reinforceFirst: [105, 140],// seconds until the first wave of reinforcements: before the supply crate lands ...
   reinforceEvery: [110, 160],// ... and between the later ones: strays, and a new rival if none is left
   threat: { port: 2.6, refinery: 1.4, shipyard: 3, cape: 3.2 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
-  groundLoot: [26, 34],      // loose items per raid
+  groundLoot: [26, 34],      // (map) loose items per raid
 };
 
 export const PLAYER = {

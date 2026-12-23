@@ -41,7 +41,7 @@ export class Raid {
     const mapDef = typeof o.mapDef === 'string' ? mapById(o.mapDef, this.profile?.level ?? 1) : o.mapDef;
     this.map = new GameMap(mapDef);
     this.t = 0;
-    this.timeLimit = o.timeLimit || RAID.timeLimit;
+    this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
     const rollW = () => { const u = rng(); return u < 0.38 ? 'light' : u < 0.62 ? 'heavy' : u < 0.82 ? 'rain' : 'night'; };
@@ -97,7 +97,7 @@ export class Raid {
 
     // --- loose ground loot
     const zones = this.map.zones.length ? this.map.zones : [{ rect: [0, 0, this.map.w, this.map.h], tier: 1 }];
-    const nGround = rng.int(RAID.groundLoot[0], RAID.groundLoot[1]);
+    const nGround = rng.int(...(md.groundLoot || RAID.groundLoot));
     for (let i = 0; i < nGround; i++) {
       const z = rng.weighted(zones.map((zz) => [zz, zz.rect[2] * zz.rect[3] * (zz.tier || 1)]));
       const pos = this.map.randomFloor(z.rect, rng, rng() < 0.6) || this.map.randomFloor(z.rect, rng);
@@ -130,7 +130,7 @@ export class Raid {
     const far = o.near ? entries : entries.filter(([x, y]) => this.extracts.every((e) => !e.open || dist2((x + 0.5) * T, (y + 0.5) * T, e.x + e.w / 2, e.y + e.h / 2) > FAR * FAR));
     const spawns = far.length ? far : entries;
     let best = null, bestScore = -1;
-    const cands = rng.shuffle(spawns.slice()).slice(0, Math.ceil(spawns.length * 0.5));   // where the enemies are farthest, but not always the same one
+    const cands = rng.shuffle(spawns.slice()).slice(0, Math.min(5, Math.ceil(spawns.length * 0.5)));   // where the enemies are farthest, but not always the same one
     for (const [sx, sy] of cands) {
       const wx = sx * T + T / 2, wy = sy * T + T / 2;
       let near = Infinity;
@@ -731,19 +731,23 @@ export class Raid {
     if (this.t < this.nextReinforce || !this.strayPoints.length) return;
     this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
     if (this.timeLeft < 90) return;
-    const p = this.player, away = (sp) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900;
-    // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own.
-    const entries = this.countAlive('rival') ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
+    const p = this.player, md = this.map.def, away = (sp) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900;
+    // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own. A wide map says how many it keeps up.
+    const entries = this.countAlive('rival') >= (md.rivals || 1) ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
     if (entries.length) {
       const at = this.rng.pick(entries);
       this.spawnAI('rival', at.x * T + T / 2, at.y * T + T / 2, { role: 'rival' });
     }
     const alive = this.countAlive('stray');
     if (alive >= this.strayCap) return;
-    const far = this.strayPoints.filter(away);
+    let far = this.strayPoints.filter(away);
+    if (md.core) {   // a wide map: from the next districts, not from the other end, or they would never arrive
+      const near = far.filter((s) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200);
+      if (near.length) far = near;
+    }
     if (!far.length) return;
     const sp = this.rng.pick(far);
-    const n = Math.min(this.strayCap - alive, this.rng.int(1, 2));
+    const n = Math.min(this.strayCap - alive, this.rng.int(...(md.wave || [1, 2])));
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
