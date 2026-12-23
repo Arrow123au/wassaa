@@ -120,6 +120,30 @@ a = await device('A', PROG);
 await deployAndExtract(a);
 check(cloud().credits >= 999999 && (await prof(a)).credits >= 999999, 'late cloud answer is adopted before the raid', JSON.stringify(cloud()));
 await closeAll();
+// what comes in at the press of the button makes it another raid than the screen said: the game asks first
+{
+  const asks = async (local, copy, questions) => {
+    resetStore(3000); store.docs.set(DOC, legacyDoc(copy));
+    const d = await device('A', local), first = await d.evaluate(() => document.querySelector('.dp-facts').textContent);
+    await d.evaluate(() => { window.__fog.App.startRaid(); });
+    const said = [];
+    for (const [q, button] of questions) {
+      await d.waitForFunction((t) => (document.querySelector('#modal.on')?.textContent || '').includes(t), q, { timeout: 12000 }).then(() => said.push(q), () => {});
+      if (said.includes(q)) await tapText(d, '#modal .dlg-row button', button);
+    }
+    await d.waitForTimeout(600);
+    const now = await d.evaluate(() => { const { G } = window.__fog; return [G.screen, G.raid === null, G.profile.stats.raids, G.profile.flags.map, G.profile.flags.outs | 0]; });
+    const text = await d.evaluate(() => document.querySelector('.dp-facts')?.textContent || '');
+    await closeAll();
+    return JSON.stringify([said.length, ...now, text !== first]);
+  };
+  const other = '別の端末で進めたデータを確認しました。', at = { rev: 3, wid: 'here', sync: { cloud: { rev: 3, wid: 'here' } } }, room = { hideout: { ...PROG.hideout, comms: 3 } };
+  const away = await asks(variant({ flags: { ...PROG.flags, map: 'port' } }), variant({ credits: 61000, savedAt: Date.now(), flags: { ...PROG.flags, map: 'refinery' } }), [[other, '確かめる']]);
+  check(away === '[1,"hub",true,8,"refinery",0,true]', 'the cloud copy goes somewhere else: asked first, and the screen shows it', away);
+  const live = variant({ ...room, rev: 4, wid: 'there', savedAt: Date.now(), inRaid: { at: Date.now(), backup: PROG.loadout }, stats: { ...PROG.stats, raids: 9 }, flags: { ...PROG.flags, outs: 1 } });
+  const used = await asks(variant({ ...room, ...at }), live, [['別の端末でレイドが進行中です。', '出撃する'], [other, '確かめる']]);
+  check(used === '[2,"hub",true,8,"port",1,true]', 'the raid that was forecast is being played on another device: asked first, and the screen shows the next one', used);
+}
 
 // 4. two devices with live listeners follow each other without dialogs
 resetStore(); store.docs.set(DOC, legacyDoc(PROG));
@@ -142,6 +166,8 @@ for (let i = 0; i < 60 && !store.sets.includes('B'); i++) await new Promise((r) 
 await a.waitForTimeout(300);
 await deployAndExtract(a); // asks "another device is mid-raid", then plays on
 await b.waitForTimeout(1200);
+const both = [await a.evaluate(() => window.__fog.G.lastResult.result.seed), await b.evaluate(() => window.__fog.G.raid.seed)];
+check(both[0] !== both[1], 'the raid that is being played on one device is not handed out on the other', both.join(' / '));
 check(await b.evaluate(() => !!window.__fog.G.raid && window.__fog.G.profile.stats.raids === 9 && window.__fog.G.profile.xp === 5559), 'running raid keeps its own profile');
 await b.evaluate(() => { const f = window.__fog; f.god(true); f.step(60 * 20, 1 / 60); f.extract(); });
 await b.waitForFunction(() => window.__fog.G.screen === 'result', null, { timeout: 10000 });

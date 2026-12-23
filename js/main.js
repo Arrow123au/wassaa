@@ -143,14 +143,14 @@ async function waitCloudSettled(ms) {
 // s of peace at the start of a raid, as long as the HUD explains things: the intro card (hud.js INTRO_TIME), in the first raid the four tips too
 const QUIET = 5, FIRST_QUIET = 35;
 
-/** What the deploy screen has told the player about the raid he starts: where it goes, the forecast of it, his gear. */
-const plan = (p) => JSON.stringify([nextRaid(p), p.loadout]);
+/** What the deploy screen has told the player about the raid he starts: where it goes and the forecast of it, and his gear. */
+const plan = (p) => [nextRaid(p), p.loadout].map((x) => JSON.stringify(x));
 
 async function startRaid(opts = {}) {
   const p = G.profile;
   if (!p || G.raid || ending) return false;
   if (!opts.skipChecks) {
-    const seen = plan(p);
+    const [raid0, gear0] = plan(p);
     // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
     if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
     if (hasPending()) safe(() => resolvePending(), 'sync'); // swaps in a newer copy, or asks when both changed
@@ -159,9 +159,10 @@ async function startRaid(opts = {}) {
       keepLocal();
     }
     if (hasPending()) return false;
-    // that copy may go somewhere else, in other weather, with other gear than the screen said when he pressed the button
-    if (G.profile !== p && plan(G.profile) !== seen &&
-      !(await confirmDialog('別の端末で進めたデータを読み込みました。\n出撃先・予報・装備のどれかが、先ほどの画面とは違います。このまま出撃しますか？', '出撃する', '確かめる'))) return false;
+    // that copy may go somewhere else or wear other gear than the screen said when he pressed the button, or the raid that was forecast is used up
+    const [raid1, gear1] = plan(G.profile);
+    if ((raid1 !== raid0 || (G.profile !== p && gear1 !== gear0)) &&
+      !(await confirmDialog('別の端末で進めたデータを確認しました。\n出撃先・予報・装備のどれかが、先ほどの画面とは違います。このまま出撃しますか？', '出撃する', '確かめる'))) return false;
     if (G.cloud.status !== 'off' && !isCloudReady() &&
       !(await confirmDialog('クラウドに接続できません。\nこのまま出撃すると進行はこの端末に保存され、つながったときに同期します。', 'このまま出撃', 'やめる'))) return false;
     if (G.raid || ending) return false;

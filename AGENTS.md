@@ -52,6 +52,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | タッチ操作 E2E | `node tests/input.e2e.mjs` |
 | セーブ同期 E2E | `node tests/sync.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
+| 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
 | 拠点・リザルト・レイドの状態表示とヒントの E2E（9つの画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
 | 霧中通信 E2E（3マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |

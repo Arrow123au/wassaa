@@ -708,7 +708,9 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync. A dialog that is open there is
   cancelled first (`hooks.makeWay`, as if Escape was pressed); only one without a way out (two saves to choose from) stays, and a raid always goes on.
-  Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. `tests/sync.e2e.mjs` covers this.
+  Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. When the copy that came in at that moment goes to
+  another place, wears other gear, or has used up the raid that was forecast, it asks first. Every other copy of the save that is
+  seen, adopted or not, tells which raids it has handed out (`hooks.saw`, `joinOuts` in profile.js). `tests/sync.e2e.mjs` covers this.
   `G.kept` is false while this device stores nothing (blocked or full); without a cloud `saveState()` is then 'none': the
   status says 「保存できない」 and a toast warns once after the start.
 - `window.__fog` only with `?dev`. Inventory and full map are mutually exclusive. The pause menu closes at raid end.
@@ -1006,7 +1008,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 ## 15. BETA 0.9 Additions (Cape Map, Weather/Time, Comms Room, 32 Recipes)
 - **4th Map (`cape`, 鴎崎検疫岬)**: `114×86`, `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`). Boss `灯守` (`boss_cape`, `PAL_KEEPER`), 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 4 extracts (`seawall_stairs` always, `cove_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55s).
 - **Weather & Time-of-Day (`WEATHER` in `js/config.js`)**: `light` (薄霧, visRange 520), `heavy` (濃霧, visRange 400), `rain` (雨, visRange 470, noiseMul 0.72 on `step`/`shot`/`impact`/`loot`, procedural rain streaks), `night` (夜, visRange 340, lampMul 1.45 + close cone, heatMul 1.25, deep darkness memory tint).
-- **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaidSeed(profile, mapId)` locks upcoming raid seed; `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
+- **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaid(profile, mapId)` is the raid that comes next, in the words of `new Raid` (`{ mapDef, seed, near }`); its seed hangs on `flags.shop`, the map and `flags.outs`, the count of departures that `beginRaid()` raises and nothing ever takes back (a raid that was broken off does not come again; `joinOuts` takes over the higher count of another device or tab, see the `saw` hook of `save.js`). `depart(profile)` looks it up, then calls `beginRaid()`, and `main.js` starts exactly that raid. `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
 - **32 Bench Recipes (`RECIPES` in `js/data/hideout.js`)**: 10 Lv 1, 12 Lv 2, 10 Lv 3 recipes turning catalog chemicals, cloths, tools, and electronics into gun parts, throwables, medical splints/kits, maintenance/lock tools, and AP ammo while satisfying the strict no-profit invariant.
 ## 16. 潮の記憶
 
