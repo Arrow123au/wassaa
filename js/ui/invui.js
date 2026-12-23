@@ -1279,8 +1279,9 @@ class Session {
     let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 1000 && H >= 600 ? 56 : 48, insW = 0;
     // px left for the inspector (invins.js) beside `n` columns of cells; a bigger bag makes the cells smaller, but does not drive it away
     const tall = W >= 600 && H >= 700 && W < H * 1.05 && !(this.mode === 'hub' && W >= 1020 && W >= H);   // a tablet upright
+    const least = Math.max(38, INS_CELL / (UI.z || 1));   // on a large window the page is drawn z times as large, and its cells with it
     const withIns = (fixed, n) => {
-      if (W < 1020 || H < INS_H || (W - fixed - INS_MIN) / (n + 6) < INS_CELL) return 0;
+      if (W < 1020 || H < INS_H || (W - fixed - INS_MIN) / (n + 6) < least) return 0;
       const want = Math.min(INS_MAX, Math.max(INS_MIN, Math.round(INS_MIN + (W - 1250) * 0.16)));
       const c = Math.max(INS_CELL - 6, Math.min(maxCell, Math.floor((W - fixed - want) / (n + carriedCols))));
       insW = Math.min(INS_MAX, Math.floor(W - fixed - c * (n + carriedCols)));

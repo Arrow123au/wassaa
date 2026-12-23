@@ -180,9 +180,7 @@ test('a 0.8 player keeps old progress, receives accurate chapter news once and c
   const back = reload(p);
   assert.equal(newsDue(back), true);
   assert.equal(setState(back, old.id).given, 1);
-  assert.equal(NEWS.id, '0.9');
-  const text = NEWS.lead + NEWS.rows.map(([, v]) => v).join('');
-  for (const word of [tide.size.toLocaleString('ja-JP') + '点', sets.length + '組', RECIPES.length + '種']) assert.ok(text.includes(word), word);
+  assert.equal(NEWS.id, '1.0');   // (the numbers on the card: tests/news.test.mjs)
   back.flags.news = NEWS.id;
   dexAdd(back, ['x_t_comet']);
   const again = reload(back);

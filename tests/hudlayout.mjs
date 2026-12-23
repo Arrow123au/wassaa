@@ -30,7 +30,9 @@ export async function fill() {
   r.onInventoryChanged();
   // the longest names of a box and of an exit: of all four maps, not only of this one
   const exit = { ...r.extracts[0], name: Object.values(MAPS).flatMap((m) => m.extracts.map((e) => e.name)).sort((x, y) => y.length - x.length)[0] };
-  const c = [...r.containers].sort((x, y) => y.name.length - x.name.length).find((q) => lock.isLocked(q) && [[0, 34], [34, 0], [-34, 0], [0, -34]].some(([dx, dy]) => {
+  // (far from the edges of the map, where the view stands still)
+  const W = r.map.w * 32, H0 = r.map.h * 32, inner = (q) => Math.min(q.x, W - q.x, q.y, H0 - q.y) > 480;
+  const c = [...r.containers].sort((x, y) => y.name.length - x.name.length).find((q) => lock.isLocked(q) && inner(q) && [[0, 34], [34, 0], [-34, 0], [0, -34]].some(([dx, dy]) => {
     p.x = q.x + dx; p.y = q.y + dy; return !r.map.blocksMove(Math.floor(p.x / 32), Math.floor(p.y / 32)); }));
   // the raid itself stands still: what is shown is said here, and every measurement is about the same moment
   r.update = () => {};
@@ -54,6 +56,8 @@ export async function fill() {
   };
   window.__state = (name) => {
     p.jams.clear(); r.extracting = null; r.unlocking = null; r.interactTarget = null; p.heal = null;
+    // the view leads ahead of him: he looks the way that brings him nearest to the words of the action button
+    p.face = p.aim = innerHeight > innerWidth ? -Math.PI / 2 : F.G.profile.settings.leftHanded ? 0 : Math.PI; p.sinceShot = 0;
     if (F.Input.state.pad) F.Input.state.sneak = true;   // all three tiles
     const lines = () => { H.toast('大出血を止めた。喉がからからだ。何か飲め', 'good'); H.toast('左上の細い線は水と食べ物の残り。尽きるとHPが減る', 'tip'); H.feed('ストレイを倒した', 'good'); H.feed('港湾自警団の警備隊長を倒した', 'good'); };
     if (name === 'work') { r.interactTarget = { type: 'container', obj: c, label }; lines(); }
@@ -104,12 +108,12 @@ export function problems(touch) {
     const x = Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left), y = Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top);
     if (x > 1 && y > 1) out.push(a[0] + ' over ' + b[0] + ' ' + Math.round(x) + '×' + Math.round(y));
   }
-  // the words of the action button do not lie over the player
+  // the words of the action button do not lie over the player; upright, and without touch controls, where they have no other place, they let him through
   const F = window.__fog, cam = F.G.raid.cam, me = F.G.raid.player, pr = vis(document.querySelector('#hud .hud-prompt'));
   if (pr && cam && cam.zoom > 0) {
     const x = ((me.x - cam.x) * cam.zoom + cam.vw / 2) / z, y = ((me.y - cam.y) * cam.zoom + cam.vh / 2) / z;
     const d = Math.hypot(x - Math.max(pr.left, Math.min(x, pr.right)), y - Math.max(pr.top, Math.min(y, pr.bottom)));
-    if (d < 10) out.push('.hud-prompt over the player (' + Math.round(d) + ' px, prompt ' + n(pr) + ', player ' + Math.round(x) + ',' + Math.round(y) + ')');
+    if (d < 10 && ((touch && W > H) || !document.querySelector('#hud .hud-prompt').matches('.thru'))) out.push('.hud-prompt over the player (' + Math.round(d) + ' px, prompt ' + n(pr) + ', player ' + Math.round(x) + ',' + Math.round(y) + ')');
   }
   if (touch) {
     const B = Object.entries(L.buttons).filter(([, b]) => b.visible);

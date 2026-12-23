@@ -1297,7 +1297,8 @@ function updateButtons(raid, p) {
   const low = pOn && PR.low;
   if (pOn !== promptOn || low !== promptLow) { promptOn = pOn; promptLow = low; root.classList.toggle('pr-low', low); show(E.prompt, pOn); }
   if (pOn && PR.one !== promptOne) { promptOne = PR.one; E.prompt.classList.toggle('one', PR.one); }
-  const thru = pOn && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 11 : 7);
+  // upright, and without touch controls, there is no other place for them: while he stands there they let him through
+  const thru = pOn && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 16 : 12);
   if (thru !== promptThru) { promptThru = thru; E.prompt.classList.toggle('thru', thru); }
 
   // treatment: what would be used, how many are left, why, and how urgent it is
