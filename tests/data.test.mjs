@@ -303,6 +303,18 @@ test('no two items show the same picture', () => {
   }
 });
 
+test('the glass and the log book of the cape are not the prism and the folder in another colour', () => {
+  const lines = (id, w, h) => {                              // what is drawn, whatever its colour
+    const path = [], [ctx] = stubCtx(), d = ITEMS[id], pen = new Set(['moveTo', 'lineTo', 'ellipse', 'arcTo', 'quadraticCurveTo', 'bezierCurveTo', 'rect']);
+    ICONS_MOD.drawIcon(new Proxy(ctx, { get: (o, k) => (pen.has(k) ? (...a) => { path.push(k, ...a.map((v) => (typeof v === 'number' ? Math.round(v) : v))); } : o[k]) }), d.icon, 0, 0, w * 40, h * 40, { ...ICONS_MOD.iconOpts(d), strict: true });
+    return path.join();
+  };
+  assert.equal(lines('v_gauge', 1, 1), lines('v_gauge', 1, 1));
+  assert.notEqual(lines('v_lens', 1, 1), lines('v_prism', 1, 1), 'a lamp glass is round');
+  assert.notEqual(lines('v_logbook', 2, 1), lines('v_docs', 2, 1), 'a log book is a book');
+  assert.deepEqual([ITEMS.v_logbook.w, ITEMS.v_logbook.h], [2, 1], 'wide like its picture');
+});
+
 test('item texts: the hand flare is a 発炎筒, medicine names its number of uses', () => {
   for (const d of Object.values(ITEMS)) {
     assert.doesNotMatch(d.name + d.short + d.desc, /発煙筒/, d.id);

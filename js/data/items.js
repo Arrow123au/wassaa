@@ -423,7 +423,7 @@ export const ITEMS = {
     rarity: 3, icon: 'prism', tint: '#7ec8d9', desc: '鴎崎の通信箱に残された回転灯の硝子。霧の中でも光を遠くへ届ける。ミナトへの納品に使う。',
   },
   v_logbook: {
-    id: 'v_logbook', name: '検疫停泊日誌', short: '停泊日誌', type: 'valuable', w: 1, h: 2, weight: 0.4, value: 9200,
+    id: 'v_logbook', name: '検疫停泊日誌', short: '停泊日誌', type: 'valuable', w: 2, h: 1, weight: 0.4, value: 9200,
     rarity: 4, icon: 'documents', tint: '#5b8280', desc: '封鎖の夜に検疫桟橋へ着けた船の記録。時刻の欄が潮水で滲んでいる。',
   },
 };
