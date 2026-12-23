@@ -35,12 +35,12 @@ test('the numbers on the card are those of the game', () => {
   assert.ok(text.includes('レシピは' + RECIPES.length + '種'), 'recipes');
   // and no other number stands on it that nobody checks
   const known = [all.length, all.filter((d) => d.rarity === 6).length, newest.minLevel, Object.keys(MAPS).length, added, SETS.length, RECIPES.length, 1500].map(n);
-  for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
+  for (const m of (NEWS.lead + text).replace('PS5', '').match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
 });
 
 test('the card tells of both halves of the version: the cape with its weather, and the goods of 潮の記憶', () => {
   const newest = Object.values(MAPS).sort((a, b) => (b.minLevel || 1) - (a.minLevel || 1))[0];
-  for (const s of [newest.name, '「' + newest.boss.name + '」', '雨', '夜', '「持ち味」', '「調査」', '「' + MODULES.comms.name + '」']) assert.ok(text.includes(s), s);
+  for (const s of [newest.name, '「' + newest.boss.name + '」', '雨', '夜', '「持ち味」', '「調査」', '「' + MODULES.comms.name + '」', 'コントローラー']) assert.ok(text.includes(s), s);
   assert.match(NEWS.lead, /岬/);
   assert.match(NEWS.lead, /1,500点/);
   assert.match(NEWS.lead, /どの端末も先に更新/, 'an older version cannot read the packed 図鑑');

@@ -12,6 +12,7 @@
 // side-effect free. update() does not allocate (DOM transform strings are built only when a stick moves).
 import { clamp } from './util.js';
 import { Pad } from './pad.js';
+import { on as listen } from './events.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Tunables. Lengths are CSS px at control scale 1 (multiplied by the effective layout scale).
@@ -1059,6 +1060,8 @@ export const Input = {
     let coarse = false;
     try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { coarse = false; }
     touchMode = coarse; state.touch = coarse;
+    // the controller is unplugged or put down: a phone shows its buttons at once, not only after the first touch
+    listen('pad_used', (e) => { if (coarse && !e.on) setTouchMode(true); });
     layout();
     return Input;
   },

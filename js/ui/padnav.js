@@ -225,8 +225,9 @@ function first(again) {
 function drawRing() {
   const r = cur && !(place.holds && place.holds()) && visible(cur) ? seen(cur) : null;
   if (!r) { if (ringBox) { ringBox = ''; ring.classList.remove('on'); } return; }
-  const w = Math.round(r.r - r.l) + 6, h = Math.round(r.b - r.t) + 6, x = Math.round(r.l) - 3, y = Math.round(r.t) - 3;
-  const rad = Math.min(parseFloat(getComputedStyle(cur).borderTopLeftRadius) || 4, 26) + 3;
+  const s = getComputedStyle(cur), o = cur.localName !== 'button' || parseFloat(s.borderTopWidth) || cur.textContent.trim() ? 3 : -1;   // a bare sign (×) is smaller than what can be pressed of it
+  const w = Math.round(r.r - r.l) + 2 * o, h = Math.round(r.b - r.t) + 2 * o, x = Math.round(r.l) - o, y = Math.round(r.t) - o;
+  const rad = Math.min(parseFloat(s.borderTopLeftRadius) || 4, 26) + o;
   const box = x + ',' + y + ',' + w + ',' + h + ',' + rad;
   if (box === ringBox) return;
   if (!ringBox) { ring.classList.add('jump'); requestAnimationFrame(() => ring.classList.remove('jump')); }

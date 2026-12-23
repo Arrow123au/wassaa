@@ -81,7 +81,8 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/world/vis.js, js/world/path.js, tests/vis.test.mjs, tests/path.test.mjs | geometry agent | visibility polygon, A* |
 | js/render/icons.js, js/render/sprites.js | art agent | procedural item icons, actor/prop sprites, tile textures |
 | js/render/fx.js | fx agent | particles, decals, lights, screen shake |
-| js/core/input.js | input agent | touch joysticks/buttons + keyboard/mouse |
+| js/core/input.js | input agent | touch joysticks/buttons + keyboard/mouse, and what the controller does in a raid |
+| js/core/pad.js, awake.js, js/ui/padnav.js, padplaces.js, padglyph.js, css/pad.css, tests/pad.*.mjs | core, ui agents | the controller: its buttons and sticks, the ring in the menus, the bags and the map, the pictures of the buttons (§5, SYSTEMS.md §17) |
 | js/render/render.js | render agent (wave 2) | camera, static layer, lighting, entity drawing |
 | js/render/refinery.js, shipyard.js, cape.js, signal.js | render agent (wave 2) | site art of three maps, the radio |
 | js/raid/ai.js | ai agent (wave 2) | enemy behaviour |
@@ -167,7 +168,8 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned, streak, bestStreak, unlocked, heads, far, time, guns:{[class]: kills} },
   settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide'|'capehorn', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps,
-    voice, controlScale, controlOpacity, silentAudio, shake, fullscreen },
+    voice, controlScale, controlOpacity, silentAudio, shake, fullscreen,
+    padSwap (○ decides), padRumble, padDead 0.05..0.35, padSticks (left and right changed over), padSigns:'auto'|'ps'|'xbox'|'nin', padMap: { [action]: button } | null },
   flags: { map: 'port'|'refinery'|'shipyard'|'cape', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, store, net, med, safe, comms: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
@@ -326,10 +328,16 @@ Touch (landscape and portrait): floating move stick on the left half (small defl
 floating aim stick on the right half (deflection ≥ 0.62 = fire; ring turns red), buttons: reload (also clears a stoppage),
 swap, heal (again = stop), interact (contextual, large), sprint toggle, sneak toggle, inventory, map, pause. Throwing: hold the
 button and pull away from it to aim, let go to throw, back onto the button to call it off, a tap throws ahead; the chip beside
-it takes the next kind. Aim assist: gentle magnetism toward visible enemies (setting): ±10°, 60 % on touch, ±9° on a gamepad.
+it takes the next kind. Aim assist: gentle magnetism toward visible enemies (setting): ±10°, 60 % on touch, ±9° with a controller.
 Haptics via navigator.vibrate where supported.
 Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap, H heal, G held and let go = throw
-(Esc or the right button calls it off), T next kind, F/E interact, Tab/I inventory, M map, Esc/P pause. Gamepad: `PAD_PRESS`, LT throws.
+(Esc or the right button calls it off), T next kind, F/E interact, Tab/I inventory, M map, Esc/P pause.
+Controller (names as on the PS5 one; `PAD_MAP` in js/core/pad.js, the player's own assignment in `settings.padMap`): left stick move
+(tilted < 0.45 = sneak), right stick aim, R2 fire, L2 hold the line without firing, R1 held and let go = throw (right stick aims, ○ calls
+it off), R3 next kind, L1 heal (again = stop), × interact, ○ sneak, □ reload, △ swap, L3 sprint, ↑ or Create map, → or the touch pad
+inventory, ↓ body, ← next extraction, Options pause. In the menus a ring goes from thing to thing: d-pad or left stick move it, × decides,
+○ goes back, L1/R1 turn the tabs over, L2/R2 the inner tabs or the parts of the bags, the right stick scrolls; on an item × opens its
+card, □ moves it on, △ takes it into the hand. How it works, and what a new screen has to do for it: SYSTEMS.md §17.
 The player reads all this in 設定 (`HOW` in js/ui/settingsui.js): change both together.
 
 ## 6. Art direction
@@ -433,8 +441,19 @@ text(x,y,str,color) }` — fixed-size pools, no allocations per particle in stea
 ### js/core/input.js
 `export const Input = { init(rootEl), enable(on), update(dt), state, pressed(action), setButton(action, o),
 setLayout(o), haptic(pattern) }` — see input agent brief; `state = { move:{x,y}, moveMag, aim:{x,y},
-aimActive, aimMag, fire, sprint, sneak, mouse:{x,y,active}, touch }`; actions: reload, interact, swap,
-heal, inventory, map, pause, sprint, sneak.
+aimActive, aimMag, fire, sprint, sneak, throwAim:{on,x,y}, mouse:{x,y,active}, touch, pad }` (`touch`, `pad`: what is in the hands); actions: reload,
+interact, swap, heal, throw, throwNext, inventory, map, body, guide, pause, sprint, sneak, tapshot.
+
+### js/core/pad.js
+`export const Pad = { state, init(), setOptions({dead, swap, swapSticks, rumble, signs, map}), poll(t), held(b), heldFor(b), hit(b), take(b),
+takeAll(), anyHit(), takeFor(action), buttonOf(action), ok, back, map, assign(action, b), rumble(what, k) }`, `b` one of `PAD_NAMES`. main.js polls
+once a frame, then `PadNav.update()` gives the menus their presses, then `Input.update()` takes what is left for the raid: a press belongs
+to whoever takes it first. `state = { on, used, kind:'ps'|'xbox'|'nin', name, lx, ly, lm, rx, ry, rm, l2, r2, rumbles, t }`. Events: `pad`
+{ on, used, name } (plugged in, unplugged), `pad_used` { on } (it is what the player holds), `pad_signs` (draw the buttons anew), `pad_bar` { on }.
+
+### js/ui/padnav.js, padplaces.js, padglyph.js
+`PadNav.add(place)` for a screen that does more with the buttons than go from thing to thing (the comment above it says what a place may
+have); `glyph(name)`, `sign('do:reload' | 'ok' | 'back' | name)`, `signed(text, fn)` put pictures of buttons into a page.
 
 ## 9. Wave 2 module APIs (render, ai, hud, invui, screens) and integration rules
 
@@ -448,7 +467,7 @@ Integration facts (core, already implemented):
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
   `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信),
   `css/card.css` (item card), `css/trade.css` (取引), `css/jobs.css` (依頼), `css/deploy.css` (出撃), `css/dex.css` (図鑑), `css/dive.css` (調査), `css/result.css`
-  (result). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
+  (result), `css/pad.css` (controller). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
 - `js/boot-guard.js` (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
   patience; a missing file, a broken script or 30 s without a new file ask the player to open the page again.
@@ -618,7 +637,7 @@ at the edge of the map and the player comes to stand under it, it turns see-thro
 beside the thumb buttons, too, under the countdown, whose ring shrinks from 46 to 30 px where they would have no room
 (`beside()`, `LZ.place`). The words of the action button stand beside it; on a small phone held sideways, where they would lie
 over the player and what they name, they go above the weapon card (`promptAt()`, class `pr-low`), and the player under them
-is seen through. `tests/hudlayout.mjs` lays the HUD out in 972 ways (sizes with and without the bars of a browser,
+is seen through. `tests/hudlayout.mjs` lays the HUD out in 1,146 ways (sizes with and without the bars of a browser,
 both hands, control scales, full states) and finds overlaps, cut text, small targets and words over the player: a new block
 has to be added to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
@@ -1020,7 +1039,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
   by hand clears it.
 - **News** (`js/ui/news.js`): `newsDue(p)` is true once for a profile with raids behind it. `App.show('hub')` offers the card 450 ms later,
   never over another dialog, and saves when it is closed. With `?dev` it only comes with `&news` as well. 設定 opens it again.
-- **設定**: 「操作のしかた」 puts the bindings of `js/core/input.js` into words (`HOW` in settingsui.js): change both together.
+- **設定**: 「操作のしかた」 puts the bindings of `js/core/input.js` and `js/core/pad.js` into words (`HOW` in settingsui.js): change both together.
 
 
 ## 15. BETA 0.9

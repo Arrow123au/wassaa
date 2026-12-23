@@ -29,6 +29,9 @@
 #padbar .pg { height: 19px; vertical-align: 0; }
 body.padmenu :is(#scr-title, #scr-hub, #scr-result, #inv-overlay, .hud-map) { bottom: var(--padbar); --safe-b: 0px; }
 body.padmenu #modal { padding-bottom: calc(var(--padbar) + 8px); }
+/* the counter of frames stands where the tiles of the raid and the line at the foot are */
+body.pad #fps { right: auto; left: calc(var(--safe-l) + 8px); }
+body.padmenu #fps { bottom: calc(var(--padbar) + 4px); }
 
 body.pad .ti-start { padding-inline: 14px; margin-inline: -14px; }
 

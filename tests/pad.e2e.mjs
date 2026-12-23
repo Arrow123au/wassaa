@@ -271,6 +271,8 @@ async function play(P) {
   await ev(() => { window.__padOn = false; });
   const off = await until(() => window.__fog.G.raid.paused && /接続が切れ/.test(document.getElementById('modal').textContent));
   await shot('unplugged');
+  const inHand = await ev(() => ({ touch: window.__fog.Input.state.touch, hud: document.getElementById('hud').classList.contains('touch'), coarse: matchMedia('(pointer: coarse)').matches }));
+  check('raid: without it a phone shows its own buttons again, a computer none', inHand.touch === inHand.coarse && inHand.hud === inHand.coarse, inHand);
   await ev(() => { window.__padOn = true; });
   const back = await until(() => /接続しました/.test(document.getElementById('modal').textContent));
   await hit('cross', 200); const p1 = await q(); await hit('cross', 350); const p2 = await q();

@@ -12,6 +12,7 @@
 - **武器・装備・弾・薬の作り直し**。同じ強さの品をなくしました。どの銃にも「持ち味」が一つあります。待つと初弾が散らない銃、撃つほど連射が速くなる銃、撃つと敵の足が鈍る銃など、25通りです。
 - **調査**。三つの地区に残された記録を読んで、封鎖の夜に十三番船で何が起きたのかを探ってください。最初の出撃から始められます。
 - **隠れ家の通信室**。次に出撃する日の天候や、受信機の場所を先に知ることができます。作業台で作れる品は58通りになりました。
+- **コントローラー**。PS5 の DualSense などをつなぐと、出撃から買い物まで、すべてをコントローラーで操作できます。
 
 霧に閉ざされた港町で物資を漁り、10分以内に脱出地点から帰還すると戦利品を持ち帰れます。
 倒れるとセーフポーチ以外の持ち物をすべて失います。傷は体の部位ごとに残り、次の出撃まで続きます。
@@ -95,7 +96,7 @@
 - **隠れ家**：作業台・漂着網・医務室・倉庫の棚・金庫・通信室を、CR と拾った物資で Lv 3 まで強化できます。[作業台](docs/qa/bench.webp)では58通りの品を作れます。「材料あり」や「あと1点」で絞り込めます。
 - **漂着物の交換**は、2分以上の出撃から戻ったときに使えます。網にかかった品を回収する前に、[交換できる品](docs/qa/salvage.webp)を見てみましょう。必要な材料が網にあれば、無料でそのまま回収できます。
 - **記録**：無線記録、戦績、図鑑、[収集](docs/qa/collection.webp)、調査。
-- **設定**：音量、拠点の曲（十三番船の灯／引き潮／岬の灯）、左利き操作、ボタンの大きさ、画質など。
+- **設定**：音量、拠点の曲（十三番船の灯／引き潮／岬の灯）、左利き操作、ボタンの大きさ、画質、コントローラーのボタンの割り当てなど。
 
 セーブはこの端末に残ります。claude.ai のアーティファクトとして開いた場合は、クラウドにも同期します。BETA 0.9 から図鑑の保存方法が変わりました。以前の記録は引き継げます。複数の端末で同期するときは、どの端末も先に更新してください。
 
@@ -116,7 +117,7 @@ node tools/serve.mjs 8080
 | 品物の釣り合い（同じ強さの品、安い品に全部負ける品、値段の外れ） | `node tools/balance.mjs` |
 | 同梱フォントの文字の検査 | `node tools/fontcheck.mjs` |
 | シミュレーション、敵AI | `node tests/sim.test.mjs`、`node tests/ai.test.mjs` |
-| E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs`、`node tests/hub.e2e.mjs`、`node tests/hud.e2e.mjs`、`node tests/hudlayout.mjs`、`node tests/inv.e2e.mjs` |
+| E2E（Playwright + Chromium） | `node tools/smoke.mjs --shots`、`node tests/input.e2e.mjs`、`node tests/pad.e2e.mjs`、`node tests/sync.e2e.mjs`、`node tests/hideout.e2e.mjs`、`node tests/hub.e2e.mjs`、`node tests/hud.e2e.mjs`、`node tests/hudlayout.mjs`、`node tests/inv.e2e.mjs` |
 | 霧中通信、画面と曲 | `node tests/signal.e2e.mjs --shots`、`node tests/presentation.e2e.mjs`、`node tools/audiocheck.mjs --quiet` |
 | 地区限定の品、調査の開始から回収まで | `node tests/tide.e2e.mjs --shots`、`node tests/dive.e2e.mjs --shots` |
 | 更新案内、作業台、収集、図鑑の絞り込み | `node tests/release.e2e.mjs --shots` |

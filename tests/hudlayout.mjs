@@ -1,6 +1,7 @@
 // Layout check of the raid HUD, shared by tests/presentation.e2e.mjs and by hand: node tests/hudlayout.mjs [--port=8993] [--shots=<dir>]
 // Puts the HUD into its fullest states and measures every visible box and button: nothing overlaps, nothing is cut off or leaves
-// the screen, everything that can be tapped is large enough. Every size, both hands, three sizes of the controls.
+// the screen, everything that can be tapped is large enough. Every size, both hands, three sizes of the controls; and once more
+// with a controller, where the touch buttons are gone and tiles stand in the corner.
 export const SIZES = [[667, 375], [640, 360], [568, 320], [844, 390], [932, 430], [390, 844], [360, 640], [320, 568],
   [802, 293], [844, 330], [375, 553], [360, 520]];   // these four: with the bars of a browser
 export const SCALES = [1, 0.8, 1.3];
@@ -51,9 +52,10 @@ export async function fill() {
   };
   window.__state = (name) => {
     p.jams.clear(); r.extracting = null; r.unlocking = null; r.interactTarget = null; p.heal = null;
+    if (F.Input.state.pad) F.Input.state.sneak = true;   // all three tiles
     const lines = () => { H.toast('大出血を止めた。喉がからからだ。何か飲め', 'good'); H.toast('左上の細い線は水と食べ物の残り。尽きるとHPが減る', 'tip'); H.feed('ストレイを倒した', 'good'); H.feed('港湾自警団の警備隊長を倒した', 'good'); };
     if (name === 'work') { r.interactTarget = { type: 'container', obj: c, label }; lines(); }
-    if (name.startsWith('tip')) {   // the four cards of the first raid; the last one also with a countdown
+    if (name.startsWith('tip')) {   // the four cards of the first raid (five with a controller); the last but one also with a countdown
       H.begin(r); for (let i = 0; i < 56 + 71 * (+name[3] - 1); i++) H.update(r, 0.1);
       r.interactTarget = { type: 'container', obj: c, label };
       if (name === 'tip4 lock') { r.unlocking = { c, ...way, t: way.need * 0.4, from: 0 }; r.interactTarget = { type: 'container', obj: c, label }; }
@@ -77,7 +79,7 @@ export function problems(touch) {
   const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05) return null; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };
   const boxes = [];
   const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
-  add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
+  add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.ha', 'tile of the controller'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
   const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]);
   const ex = vis(document.querySelector('#hud .hx-name'));
   if (ex && ex.height > 34) out.push('the name of the exit takes more than two lines');
@@ -123,11 +125,24 @@ export function problems(touch) {
   return out;
 }
 
+/** Put a controller into the player's hands: a made-up one, and its first press. */
+export async function takePad(page) {
+  await page.evaluate(() => {
+    const pad = { id: 'DualSense Wireless Controller (Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    pad.buttons[2] = { pressed: true, value: 1 };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    window.__letgo = () => { pad.buttons[2] = { pressed: false, value: 0 }; };
+  });
+  await page.waitForFunction(() => window.__fog.Input.state.pad);
+  await page.evaluate(() => window.__letgo());
+}
+
 /** One page in a raid → { n, bad: ['640x360 left s1.3 lock: …'] }. shot(name, page): called at every combination. */
-export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES, states = ['work', 'jam', 'pick', 'lock', 'exit', 'left'], shot = null } = {}) {
+export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES, states = ['work', 'jam', 'pick', 'lock', 'exit', 'left'], shot = null, pad = false } = {}) {
   const bad = []; let n = 0;
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addStyleTag({ content: '#hud *, .tc-layer * { animation: none !important; transition: none !important; }' });
+  if (pad) await takePad(page);
   await page.evaluate(fill);
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
@@ -137,14 +152,14 @@ export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
         const p = await page.evaluate(`(() => { window.__clear(); window.__state('${st}'); return (${problems})(${touch}); })()`);
         n++;
-        const name = `${width}x${height}${left ? ' left' : ''} s${scale} ${st}`;
+        const name = `${width}x${height}${left ? ' left' : ''} ${pad ? 'pad' : 's' + scale} ${st}`;
         if (p.length) bad.push(name + ': ' + [...new Set(p)].join('; '));
         if (shot) await shot(name, page, p);
       }
-      if (touch && height > width && states.includes('pick')) {
+      if ((touch || pad) && height > width && states.includes('pick')) {
         const [k, cut] = await page.evaluate(() => window.__names());
         n++;
-        if (cut.length) bad.push(`${width}x${height}${left ? ' left' : ''} s${scale} names: ${cut.length} of ${k} are not whole beside the action button, such as 「${cut.slice(0, 3).join('」「')}」`);
+        if (cut.length) bad.push(`${width}x${height}${left ? ' left' : ''} ${pad ? 'pad' : 's' + scale} names: ${cut.length} of ${k} are not whole beside the action button, such as 「${cut.slice(0, 3).join('」「')}」`);
       }
     }
   }
@@ -170,11 +185,11 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   await once(server.stdout, 'data');
   const browser = await chromium.launch(); let bad = [], n = 0;
   try {
-    for (const [touch, first] of [[true, false], [true, true], [false, false]]) {
-      const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: touch ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    for (const [touch, first, pad] of [[true, false], [true, true], [false, false], [false, false, true], [false, true, true]]) {
+      const phone = touch || pad, page = await browser.newPage({ ...(phone ? devices['iPhone 13'] : {}), viewport: phone ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god', { first });
-      const all = touch ? SIZES.concat([[1280, 800]]) : [[1280, 800]], sizes = !only ? all : SIZES.concat([[1280, 800]]).some(([w, h]) => only === w + 'x' + h) ? all.filter(([w, h]) => only === w + 'x' + h) : touch ? [only.split('x').map(Number)] : [];   // a size that is not in the list runs all the same
-      const r = await sweep(page, { touch, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock'] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (touch ? '' : '-desk') + '.png' })) });
+      const all = phone ? SIZES.concat([[1280, 800]]) : [[1280, 800]], sizes = !only ? all : SIZES.concat([[1280, 800]]).some(([w, h]) => only === w + 'x' + h) ? all.filter(([w, h]) => only === w + 'x' + h) : phone ? [only.split('x').map(Number)] : [];   // a size that is not in the list runs all the same
+      const r = await sweep(page, { touch, pad, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock', ...(pad ? ['tip5'] : [])] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (phone ? '' : '-desk') + '.png' })) });
       n += r.n; bad = bad.concat(r.bad); await page.close();
     }
   } finally { await browser.close(); server.kill(); }

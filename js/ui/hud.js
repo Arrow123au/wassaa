@@ -48,6 +48,7 @@ const SLOW_STEP = 0.25;                         // s between low-rate refreshes 
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
+const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
@@ -451,8 +452,10 @@ function syncLayout(force) {
   };
   set('--top', top);
   set('--st-l', stL);
-  // weapon box: as wide as the button of the right thumb beside it allows
+  // weapon box: as wide as the button of the right thumb beside it allows; the tiles of the controller give way to it
+  const pad = hand === 'pad' && !tm;
   set('--wp-w', clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236));
+  root.classList.toggle('ha-slim', pad && !portrait && w / 2 - 118 - sf.r - 12 - 6 < PAD_TILES);
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
   /** What is free between the edges over rows y0..y1, pad px clear of circles: [left, right]. */
@@ -545,6 +548,7 @@ function syncLayout(force) {
   LZ.bT = colTop + BAND_ROW;
   LZ.bB = wpTop;
   if (portrait && tm) for (const c of Object.values(L.hints || {})) if (c.r > 0) LZ.bB = Math.min(LZ.bB, c.y - c.r);
+  if (portrait && pad) LZ.bB -= PAD_ROW;
   LZ.sL = sf.l; LZ.sR = w - sf.r;
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
@@ -579,10 +583,14 @@ function syncLayout(force) {
   // (desktop, and wherever it would lie over the player beside the button: see promptAt)
   const bi = B.interact;
   LZ.prW = w; LZ.prMax = w * 0.46; LZ.prSide = 0; LZ.prRoom = 1e9;
-  LZ.prB = wpTop - (tm ? 8 : 23);                 // without touch controls the name of the gun and 「弾詰まりを直している」 stand between the two
+  // without touch controls the name of the gun and 「弾詰まりを直している」 stand between the two (on a very low screen they give way), and
+  // upright the tiles of the controller
+  LZ.tight = !tm && h < 340;
+  root.classList.toggle('pr-tight', LZ.tight);
+  LZ.prB = wpTop - (tm || LZ.tight ? 8 : portrait && pad ? PAD_ROW + 6 : 23);
   set('--pr-b', h - LZ.prB);
   root.style.removeProperty('--pr-max');
-  if (!tm && portrait) { LZ.prMax = w - (hand === 'pad' ? 148 : 40); set('--pr-max', LZ.prMax); }   // beside the tiles of the controller, or with the width to itself
+  if (!tm) { LZ.prMax = Math.min(w - 40, Math.max(w * 0.46, 360)); set('--pr-max', LZ.prMax); }   // it has the width to itself
   if (tm && bi) {
     if (!portrait) {
       const leftSide = bi.x > w / 2;
@@ -689,7 +697,7 @@ const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' ? 7.5 : 1
 const PW = { txt: null, what: '', cost: '', w: 0, costW: 0, two: false };
 function promptWords(txt) {
   if (txt === PW.txt) return;
-  const i = costAt(txt), room = LZ.prMax - 22;
+  const i = costAt(txt), room = LZ.prMax - (touchCls ? 22 : 54);
   let what = i ? txt.slice(0, i) : txt;
   PW.txt = txt; PW.cost = i ? txt.slice(i + 1, -1) : ''; PW.costW = lineW(PW.cost) * 0.93; PW.two = false;
   if (portrait && lineW(what) > room) {
@@ -710,10 +718,10 @@ const PR = { x0: 0, x1: 0, y0: 1e9, y1: 1e9, low: false, one: false };
 const PR_ROOM = 190;   // px between the middle of the screen and the button that keep every usual label beside it
 function promptAt(txt) {
   promptWords(txt);
-  const line = 32 + PW.w + PW.costW;
-  let pw = Math.min(LZ.prMax, (touchCls ? 24 : 54) + Math.max(PW.w, PW.costW));   // on desktop with the cap of the key
+  const key = touchCls ? 0 : 30, line = 32 + key + PW.w + PW.costW;   // without touch controls the cap of the key stands before the words
+  let pw = Math.min(LZ.prMax, 24 + key + Math.max(PW.w, PW.costW));
   PR.low = LZ.prSide === 0 || LZ.prRoom < PR_ROOM || pw > LZ.prRoom - 24 || promptAway;
-  PR.one = touchCls && PR.low && !!PW.cost && line <= LZ.prMax;   // there the price stands in the same line: the player is not far above it
+  PR.one = (touchCls || LZ.tight) && PR.low && !!PW.cost && line <= LZ.prMax;   // there the price stands in the same line: the player is not far above it
   if (PR.one) pw = line;
   const ph = (PW.cost || PW.two) && !PR.one ? 46 : touchCls ? 30 : 34;
   PR.x0 = PR.low ? (LZ.prW - pw) / 2 : LZ.prSide < 0 ? LZ.prX - pw : LZ.prX;
