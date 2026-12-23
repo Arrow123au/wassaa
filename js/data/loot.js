@@ -173,14 +173,15 @@ export const LOOT_TABLES = {
   crate: {
     count: [[2, 3], [2, 4], [3, 5]],
     pool: [
-      ['j_bolts', 10, 6, 3], ['j_wires', 9, 6, 3], ['j_tape', 9, 5, 3], ['j_valve', 5, 4, 2.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 4, 4, 3],
+      ['j_bolts', 12, 7, 4], ['j_wires', 12, 8, 4.5], ['j_tape', 11, 6, 4], ['j_valve', 7, 5.5, 3.5], ['j_filter', 2.5, 3, 2.4], ['j_fuel', 5, 5, 4],
+      ['g_thinner', 3.5, 3, 2.5], ['g_mcu', 2, 3, 3], ['g_cl_tenugui', 2.5, 2, 1.5], ['g_ivset', 3.5, 3.5, 3],
       ['v_canned', 8, 4, 2], ['v_lighter', 5, 5, 3], ['v_phone', 3, 4, 4], ['v_radio', 2, 3, 3.5], ['v_gauge', 1.5, 2.5, 3],
       ['v_watch', 1, 2.5, 3.5], ['v_board', 1, 2.5, 3.5], ['v_battery', 1, 2.5, 3.5], ['v_tools', 1, 2, 3],
-      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0, 0.4, 1.2], ['v_camera', 0, 1, 2.5], ['v_ring', 0, 0.6, 2],
+      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0, 0.4, 1.2], ['v_camera', 0.2, 1.3, 2.7], ['v_ring', 0, 0.6, 2],
       ['v_drive', 0, 0.5, 1.5], ['v_catalyst', 0, 0.25, 0.9], ['v_ampoule', 0, 0.2, 0.8], ['v_cat', 0, 0.15, 0.6], ['v_goldbar', 0, 0.05, 0.35],
       ['a9_fmj', 6, 4, 2], ['a12_buck', 4, 3, 2], ['a556_fmj', 1, 3, 3], ['a762_fmj', 0.4, 1.5, 2.5],
       ['a12_slug', 1, 1.5, 1.5], ['a9_ap', 0.4, 1, 1.5], ['a556_ap', 0, 0.5, 1.5], ['a762_ap', 0, 0.3, 1],
-      ['bandage', 3, 3, 2.5], ['hemostat', 0.8, 1.5, 2], ['medkit', 1, 1.5, 2], ['helm_cap', 1, 1, 0.5], ['rig_chest', 0.5, 1, 1],
+      ['bandage', 3.5, 3.5, 3], ['hemostat', 1, 1.7, 2.3], ['medkit', 1.3, 1.9, 2.4], ['helm_cap', 1, 1, 0.5], ['rig_chest', 0.5, 1, 1],
       ['bp_sling', 0.5, 0.5, 0.3],
     ],
   },
@@ -201,8 +202,8 @@ export const LOOT_TABLES = {
   med: {
     count: [[2, 3], [2, 4], [3, 4]],
     pool: [
-      ['bandage', 9, 7, 4], ['hemostat', 3, 4, 4], ['medkit', 5, 6, 6], ['surgkit', 1, 2.5, 4], ['adrenaline', 0.6, 1.5, 3],
-      ['antidote', 0.2, 0.8, 1.8], ['j_filter', 1.5, 1.5, 1],
+      ['bandage', 11.5, 9, 5.5], ['hemostat', 3.8, 5.4, 5], ['medkit', 7.5, 9, 8.5], ['surgkit', 1.2, 3, 4.5], ['adrenaline', 0.7, 1.8, 3.4],
+      ['antidote', 0.25, 1, 2], ['j_filter', 1.8, 1.8, 1.2], ['g_ivset', 6, 6, 4.5], ['g_cl_tenugui', 3, 2, 1],
       ['v_ampoule', 0.3, 0.9, 1.6], ['v_fogvial', 0.1, 0.35, 0.8], ['v_canned', 2, 1, 0.5], ['j_tape', 2, 1, 0.5],
       ['v_whisky', 0.5, 0.6, 0.6], ['v_phone', 0.5, 0.5, 0.5],
     ],
@@ -211,14 +212,15 @@ export const LOOT_TABLES = {
     count: [[1, 3], [2, 3], [2, 3]],
     pool: [
       ['v_docs', 0.4, 1, 2], ['v_manifest', 0.8, 2, 3], ['v_drive', 1, 2.5, 3.5], ['v_phone', 4, 4, 3.5], ['v_lighter', 3, 2.5, 2],
-      ['v_watch', 2, 2.5, 3], ['v_ring', 0.5, 1, 2], ['v_camera', 0.3, 1, 1.5], ['v_radio', 1, 1.5, 1.5],
+      ['v_watch', 2, 2.5, 3], ['v_ring', 0.5, 1, 2], ['v_camera', 0.7, 1.4, 1.9], ['v_radio', 1, 1.5, 1.5],
       ['j_tape', 3, 2, 1], ['v_canned', 2, 1, 0.5], ['key_vault', 0, 0, 0.12],
     ],
   },
   tool: {
     count: [[2, 3], [2, 3], [2, 4]],
     pool: [
-      ['j_bolts', 7, 5, 3.5], ['j_wires', 7, 5, 3.5], ['j_tape', 6, 4.5, 3.5], ['j_valve', 5, 4.5, 3.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 3, 3, 3],
+      ['j_bolts', 8, 6, 4.5], ['j_wires', 8.5, 6.5, 5], ['j_tape', 7, 5.5, 4.5], ['j_valve', 7, 6, 5], ['j_filter', 2.4, 3, 2.4], ['j_fuel', 4, 4, 4],
+      ['g_thinner', 4, 3.5, 3], ['g_mcu', 3, 3, 3],
       ['v_tools', 2, 3, 4], ['v_gauge', 1.8, 2.8, 3.2], ['v_battery', 1.5, 2.5, 3], ['v_board', 1.5, 2.5, 3], ['v_radio', 1, 1.5, 2],
       ['v_catalyst', 0, 0.4, 0.8], ['v_flarebox', 0, 0.3, 0.7], ['v_lighter', 1, 1, 1], ['v_binoc', 0.2, 0.5, 1],
     ],
@@ -240,7 +242,7 @@ export const LOOT_TABLES = {
       ['bp_hiker', 0.2, 0.6, 1], ['pistol_hound', 1.5, 1.5, 1], ['smg_wasp', 0.3, 0.8, 1.2], ['sg_mule', 0.8, 1, 1],
       ['a9_fmj', 3, 2, 1.5], ['a12_buck', 2, 2, 1.5], ['a556_fmj', 0.5, 1.5, 2], ['bandage', 2.5, 2, 1.5], ['hemostat', 0.6, 1.2, 1.5],
       ['medkit', 1, 1.5, 1.5], ['j_filter', 1.2, 1.5, 1.5], ['v_flarebox', 0, 0.2, 0.5], ['v_lighter', 2, 1.5, 1], ['v_whisky', 1, 1, 1], ['v_canned', 3, 2, 1],
-      ['v_watch', 0.5, 1, 1.5], ['v_phone', 1.5, 1.5, 1.5],
+      ['v_watch', 0.5, 1, 1.5], ['v_phone', 1.5, 1.5, 1.5], ['g_cl_tenugui', 4, 3, 2],
     ],
   },
   body: {
