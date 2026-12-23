@@ -40,6 +40,6 @@ body.padmenu.padfull #fps { display: none; }
 body.pad .ti-start { padding-inline: 14px; margin-inline: -14px; }
 
 /* the ring says where one is; the browser's own mark and the look under a mouse stay away */
-body.pad :focus, body.pad :focus-visible { outline: none; }
+body:is(.pad, .keynav) :focus, body:is(.pad, .keynav) :focus-visible { outline: none; }
 /* why the raid stands still (main.js) */
 .dlg-note.dlg-why { color: var(--warn); }

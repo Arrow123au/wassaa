@@ -42,7 +42,7 @@ export function cleanKeyMap(m) {
 
 // ------------------------------------------------------------------ what is printed on a key
 const NAMES = {
-  Space: 'スペース', Tab: 'Tab', Enter: 'Enter', Escape: 'Esc', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', ShiftLeft: 'Shift', ShiftRight: 'Shift',
+  Space: 'スペース', Tab: 'Tab', Enter: 'Enter', Escape: 'Esc', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', ShiftLeft: 'Shift', ShiftRight: 'Shift', AltLeft: 'Alt', AltRight: 'Alt', ControlLeft: 'Ctrl', ControlRight: 'Ctrl',
   Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', IntlRo: '_', IntlYen: '¥', IntlBackslash: '<',
   NumpadAdd: 'Num+', NumpadSubtract: 'Num-', NumpadMultiply: 'Num*', NumpadDivide: 'Num/', NumpadDecimal: 'Num.', NumpadEnter: 'NumEnter',
 };
@@ -69,7 +69,7 @@ export const keySpoken = (code) => SPOKEN[code] || keyName(code);
 const state = {
   /** Keyboard or mouse were used last. */
   used: false,
-  /** There is a keyboard: a mouse is the main pointer, or a key has been pressed. */
+  /** There is a keyboard: the main pointer is no finger, or a key has been pressed. */
   there: false,
 };
 let map = { ...KEY_MAP }, by = null, listening = false;
@@ -111,7 +111,7 @@ export const Keys = {
   init() {
     if (listening || typeof window === 'undefined') return;
     listening = true;
-    try { state.used = state.there = matchMedia('(pointer: fine)').matches; } catch (e) { /* no mouse then */ }
+    try { state.used = state.there = !matchMedia('(pointer: coarse)').matches; } catch (e) { /* no mouse then */ }
     window.addEventListener('keydown', (e) => {
       if (e.isTrusted === false || writes(e.target) || !codeOf(e)) return;     // the keyboard of a phone that writes into a field is none
       if (!e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== 'Process' && printed[e.code] === undefined && e.key && e.key.length === 1) {

@@ -1,0 +1,57 @@
+/* Keyboard and mouse: the pictures of the keys on the raid screen (js/ui/hud.js, js/ui/padglyph.js), the panel under the mouse (js/ui/hover.js), cursors. */
+
+/* ------------------------------------------------------------------ keys on the raid screen */
+.pgs > .pg + .pg { margin-left: 2px; }
+#hud.keys .hp-key { min-width: 0; height: auto; padding: 0; border: 0; line-height: 0; }
+#hud.keys .hp-key .pg { height: 23px; vertical-align: 0; }
+.hw-k { position: absolute; display: none; line-height: 0; }
+.hw-k .pg { height: 16px; }
+#hud.keys .hw-k1 { display: block; right: calc(50% + 22px); top: -8px; }
+#hud.keys .hw-k2 { display: block; left: calc(50% + 22px); top: -8px; }
+.hud-wp.one .hw-k1, .hud-wp.one .hw-k2, .hud-wp.none .hw-k { visibility: hidden; }
+.hw-kr .pg { height: 22px; }
+#hud.keys .hud-wp:is(.low, .empty):not(.dry, .busy, .jam) .hw-kr { display: block; right: -9px; top: -9px; }
+.hud-keys { position: absolute; left: calc(var(--safe-l) + 12px); bottom: calc(var(--sb) + 10px); display: none; gap: 12px; font: 500 12px/20px var(--f-jp); color: var(--bone-2); text-shadow: var(--hud-sh); white-space: nowrap; }
+#hud.keys:not(.touch, .no-keyrow) .hud-keys { display: flex; }
+.hud-keys span { display: inline-flex; align-items: center; gap: 4px; }
+.hud-keys .pgs { display: inline-flex; }
+.hud-keys .pg { height: 19px; vertical-align: 0; }
+/* 設定 → キーの表示 */
+body.keysoff #hud.keys :is(.hp-key, .hw-k, .hud-keys, .ha .pgs) { display: none; }
+body.hudkeys #fps { right: auto; left: calc(var(--safe-l) + 12px); bottom: calc(var(--safe-b) + 40px); }
+
+/* ------------------------------------------------------------------ keys in the settings */
+.st-how dt .pgs { display: inline-block; }
+.st-how dt .pgs + .pgs, .st-how dt .nb + .nb { margin-left: 2px; }
+
+/* ------------------------------------------------------------------ the panel under the mouse */
+#hover {
+  position: fixed; left: 0; top: 0; z-index: 108; box-sizing: border-box; width: max-content; min-width: 210px; max-width: 286px; padding: 9px 12px 10px; pointer-events: none; visibility: hidden; opacity: 0;
+  border: 1px solid var(--line); border-top: 2px solid var(--rc, var(--mist)); border-radius: 6px; background: rgba(11, 17, 16, 0.97); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); color: var(--bone); font: 500 12px/1.45 var(--f-jp);
+}
+#hover.on { visibility: visible; opacity: 1; transition: opacity .09s; }
+.hv-n { display: block; font-size: 14px; line-height: 1.35; }
+.hv-k { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; color: var(--mist); white-space: nowrap; }
+.hv-r { color: var(--rc, var(--mist)); font-weight: 700; }
+.hv-r:empty { display: none; }
+.hv-v { margin-left: auto; padding-left: 12px; color: var(--bone-2); }
+.hv-v b { font: 700 15px/1 var(--f-num); color: var(--bone); }
+#hover .gbs { margin-top: 7px; }
+.hv-f { display: grid; gap: 2px; margin: 7px 0 0; padding-top: 6px; border-top: 1px solid rgba(159, 179, 171, .14); }
+.hv-f > div { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.hv-f dt { color: var(--mist); white-space: nowrap; }
+.hv-f dd { margin: 0; text-align: right; font: 700 14px/1.35 var(--f-num), var(--f-jp); font-family: var(--f-num), var(--f-jp); }
+.hv-f small { margin-left: 6px; font-size: 13px; font-weight: 700; }
+.hv-f small.good, .hv-f .good dd { color: var(--good); }
+.hv-f small.bad, .hv-f .bad dd { color: #ff8a7a; }
+.hv-w, .hv-u { margin: 6px 0 0; font-size: 11px; line-height: 1.45; color: var(--mist); }
+.hv-u { color: var(--good); }
+
+/* ------------------------------------------------------------------ cursors */
+@media (pointer: fine) {
+  .tc-layer:not(.is-off, .is-touch) { cursor: none; }                 /* the cross hair stands there (render.js) */
+  .ii[aria-disabled="true"], .is.shut { cursor: not-allowed; }
+  .btn[aria-disabled="true"], .btn:disabled { cursor: not-allowed; }
+}
+.inv-root.dragging, .inv-root.dragging * { cursor: grabbing; }
+.inv-root.dragging:has(.ig-hl.bad, .drop-bad) , .inv-root.dragging:has(.ig-hl.bad, .drop-bad) * { cursor: not-allowed; }

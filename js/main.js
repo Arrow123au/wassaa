@@ -111,6 +111,7 @@ function applySettings() {
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Pad.setOptions({ dead: s.padDead ?? 0.15, swap: !!s.padSwap, swapSticks: !!s.padSticks, rumble: s.padRumble !== false, signs: s.padSigns || 'auto', map: s.padMap }), 'pad.options');
   safe(() => Keys.setOptions({ map: s.keyMap }), 'keys.options');
+  document.body.classList.toggle('keysoff', s.keySigns === false);
   awakeOn = s.padAwake !== false;
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
   // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)

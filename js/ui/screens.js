@@ -11,6 +11,7 @@ import { XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
 import { modalOpen, ph } from './dialog.js';
 import { signed } from './padglyph.js';
+import { Keys } from '../core/keys.js';
 import { InvUI } from './invui.js';
 import { Panes, resetHubState } from './hubparts.js';
 import { svg, post, safe, isTouch } from './kitui.js';
@@ -110,7 +111,7 @@ function buildTitle(root) {
 }
 
 /** What the button of the title says: with what it is pressed. */
-const startWord = () => (Pad.state.used ? signed('{ok}で開始', ph) : isTouch() ? 'タップで開始' : 'クリックで開始');
+const startWord = () => (Pad.state.used ? signed('{ok}で開始', ph) : Keys.state.used ? signed('クリックか{ok}で開始', ph) : isTouch() ? 'タップで開始' : 'クリックで開始');
 
 function startFromTitle() {
   if (G.screen !== 'title') return;
@@ -152,14 +153,6 @@ function buildHub(root) {
     setTab(b.dataset.tab);
   });
   hub.back.addEventListener('click', goBack);
-  // arrow keys walk along a row of tabs, Enter or Space opens one
-  root.addEventListener('keydown', (e) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], from = step && e.target.closest && e.target.closest('[role="tab"]');
-    if (!from) return;
-    const all = [...from.closest('[role="tablist"]').querySelectorAll('[role="tab"]')].filter((b) => b.checkVisibility ? b.checkVisibility() : true);
-    e.preventDefault();
-    all[(all.indexOf(from) + step + all.length) % all.length].focus();
-  });
   hub.main.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || !hub.main.contains(b)) return;
@@ -331,6 +324,7 @@ function onKey(e) {
   if (modalOpen()) return;
   const t = e.target;
   const tag = t && t.tagName;
+  if (tag === 'INPUT' && e.key === 'Escape' && !e.isComposing) { t.blur(); return; }     // out of the field first
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
   else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); Result.home(); }
@@ -360,7 +354,7 @@ function openSettingsDialog() {
     bindSettings(root);
     let done = false;
     const obs = new MutationObserver(() => { if (!root.isConnected) finish(); });
-    const key = (e) => { if (e.key === 'Escape' && G.screen !== 'raid') { e.preventDefault(); finish(); } };
+    const key = (e) => { if (!e.defaultPrevented && e.key === 'Escape' && G.screen !== 'raid') { e.preventDefault(); finish(); } };
     function finish() {
       if (done) return;
       done = true;
@@ -393,7 +387,7 @@ export const Screens = {
     if (R.result) Result.bind(R.result);
     document.body.classList.toggle('touch', isTouch());
     window.addEventListener('keydown', onKey);
-    on('pad_used', () => { const el = R.title && R.title.querySelector('.ti-start-tx'); if (el) el.innerHTML = startWord(); });
+    for (const ev of ['pad_used', 'keys_used']) on(ev, () => { const el = R.title && R.title.querySelector('.ti-start-tx'); if (el) el.innerHTML = startWord(); });
     if (/Android/.test(navigator.userAgent)) {
       window.addEventListener('pointerup', armBack, { capture: true, passive: true });
       window.addEventListener('popstate', onBack);

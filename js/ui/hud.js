@@ -32,6 +32,7 @@ import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../da
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
+import { Keys } from '../core/keys.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -48,6 +49,7 @@ const SLOW_STEP = 0.25;                         // s between low-rate refreshes 
 const INTRO_TIME = 4.2;
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
+const KEY_ROW = 172;                              // px: the names of three keys, to the left of the weapon card
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
@@ -61,14 +63,7 @@ const TIPS_TOUCH = [   // after the sticks
   '上の矢印を|タップで|案内を切り替え。|脱出地点に|7秒とどまれば|帰還。',
   '傷を負ったら|「回復」の|ボタン。|いま要る手当てを|選んで使う。',
 ];
-const TIPS_DESK = [
-  'WASDで移動、|マウスで狙い、|左クリックで撃つ。|Shiftで走る。',
-  '箱や遺体に|近づいて F で調べる。|中身は|少しずつ|見えてくる。',
-  '上の矢印を|クリックで|案内を切り替え。|脱出地点に|7秒とどまれば|帰還。',
-  '傷を負ったら H。|いま要る手当てを|選んで使う。',
-];
-
-const TIPS_PAD = [
+const TIPS_HELD = [   // with a controller, or with keys and mouse: the signs show what is in the hands
   '{ls}で移動、|{rs}で狙い、|{do:fire}で撃つ。|{do:sprint}を押すと走る。',
   '箱や遺体に|近づいて{do:interact}で|調べる。|中身は|少しずつ|見えてくる。',
   '{do:reload}で装填、|{do:swap}で|持ち替え。|{do:inventory}で所持品、|{do:map}で地図。',
@@ -76,9 +71,10 @@ const TIPS_PAD = [
   '傷を負ったら{do:heal}。|いま要る手当てを|選んで使う。',
 ];
 
-/** px every phrase of every tip needs (13 px text; a letter or a digit rather less; the picture of a button is as wide as two). */
-const tipParts = (t) => t.replace(/\{[^}]+\}/g, 'xx').split('|').map((s) => s.length * 13);
-const TIP_PARTS = [tipSticks(false), tipSticks(true), ...TIPS_TOUCH, ...TIPS_DESK].map(tipParts), TIP_PARTS_PAD = TIPS_PAD.map(tipParts);
+/** px every phrase of every tip needs (13 px text; a letter or a digit rather less; the picture of a button is as wide as two, a key wider). */
+const tipParts = (t, wide) => t.replace(/\{ls\}/g, wide ? 'xxxxxxx' : 'xx').replace(/\{[^}]+\}/g, wide ? 'xxx' : 'xx').split('|').map((s) => s.length * 13);
+// the two last of the first list: words that are gone, for which the card of a phone keeps its room
+const TIP_PARTS = [...[tipSticks(false), tipSticks(true), ...TIPS_TOUCH].map((t) => tipParts(t)), [104, 91, 117, 117], [65, 65, 104, 65, 91, 39]], TIP_PARTS_PAD = TIPS_HELD.map((t) => tipParts(t)), TIP_PARTS_KEYS = TIPS_HELD.map((t) => tipParts(t, true));
 
 // precomputed style strings (no per-frame string building)
 const SX = new Array(201);
@@ -296,12 +292,14 @@ function build() {
       '<span class="hw-l"><span class="hw-pic"><i class="hw-gun"></i></span>' +
         '<span class="hw-meta"><span class="hw-cond num" hidden>' + svg(IC.fix) + '<b></b></span><span class="hw-hush" hidden>' + svg(IC.hush) + '</span><span class="hw-mode"></span><span class="hw-ammo"></span><span class="hw-cal"></span></span></span>' +
       '<span class="hw-r"><b class="hw-mag num"></b><span class="hw-res num"></span></span>' +
-      '<span class="hw-slots"><i></i><i></i></span>' +
+      '<span class="hw-slots"><i></i><i></i></span><span class="hw-k hw-k1">' + sign('do:weapon1') + '</span><span class="hw-k hw-k2">' + sign('do:weapon2') + '</span><span class="hw-k hw-kr">' + sign('do:reload') + '</span>' +
       '<span class="hw-act"></span><span class="hw-name"></span><span class="hw-jam"><b>弾詰まり</b><span></span></span><i class="hw-prog"><i></i></i>' +
     '</div>' +
     // extraction countdown + centre message
     // with a controller: what the treatment button, the throwing button and the quiet step are at
     '<div class="hud-acts" hidden>' + ACTS.map((k) => '<span class="ha ha-' + k + '" hidden><i class="ha-pic">' + svg(k === 'heal' ? IC.cross : k === 'sneak' ? IC.sneak : IC.lob) + '</i><b class="num"></b><small></small>' + sign('do:' + k) + '</span>').join('') + '</div>' +
+    // with a keyboard: what else there is to press
+    '<div class="hud-keys" aria-hidden="true">' + [['inventory', '所持品'], ['map', '地図'], ['body', '状態']].map(([k, t]) => '<span>' + sign('do:' + k) + t + '</span>').join('') + '</div>' +
     '<div class="hud-ex" hidden><svg class="hx-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="hx-bg" cx="50" cy="50" r="44"/>' +
       '<circle class="hx-fg" cx="50" cy="50" r="44"/></svg><b class="hx-n num"></b><span class="hx-l"><span>脱出中</span><span class="hx-name"></span></span></div>' +
     // work on a lock: how far, with what, and what it costs
@@ -453,8 +451,9 @@ function syncLayout(force) {
   set('--top', top);
   set('--st-l', stL);
   // weapon box: as wide as the button of the right thumb beside it allows; the tiles of the controller give way to it
-  const pad = hand === 'pad' && !tm;
+  const pad = hand !== 'touch' && !tm;
   set('--wp-w', clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236));
+  root.classList.toggle('no-keyrow', portrait || w / 2 - 118 - sf.l - 12 - 14 < KEY_ROW);
   root.classList.toggle('ha-slim', pad && !portrait && w / 2 - 118 - sf.r - 12 - 6 < PAD_TILES);
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
@@ -624,14 +623,14 @@ function tipBand() {
   try { Render.setSafeBand(tipUp() && !tipYield && !portrait ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
 }
 /** The words of the card. */
-const tipCount = () => (hand === 'pad' ? TIPS_PAD : TIPS_DESK).length;
-const tipHTML = () => signed(hand === 'pad' ? TIPS_PAD[tipIdx] : hand === 'keys' ? TIPS_DESK[tipIdx] : tipIdx ? TIPS_TOUCH[tipIdx - 1] : tipSticks(!!G.profile?.settings?.leftHanded), phrase);
+const tipCount = () => (hand === 'touch' ? TIPS_TOUCH.length + 1 : TIPS_HELD.length);
+const tipHTML = () => signed(hand !== 'touch' ? TIPS_HELD[tipIdx] : tipIdx ? TIPS_TOUCH[tipIdx - 1] : tipSticks(!!G.profile?.settings?.leftHanded), phrase);
 
 /** Height of the tip card at width w: the tip with the most lines, what stands beside the text taken off. */
 function tipH(w) {
   const room = w - (w < TIP_SLIM ? 60 : 102);
   let most = 1;
-  for (const parts of hand === 'pad' ? TIP_PARTS_PAD : TIP_PARTS) {
+  for (const parts of hand === 'pad' ? TIP_PARTS_PAD : hand === 'keys' ? TIP_PARTS_KEYS : TIP_PARTS) {
     let n = 1, x = 0;
     for (const p of parts) { if (x && x + p > room) { n++; x = 0; } x += p; }
     most = Math.max(most, n);
@@ -1226,13 +1225,14 @@ function updateWeapon(p, dt) {
   }
 }
 
-const jamWords = () => { E.wJam.innerHTML = touchCls ? '「直す」を押せ' : hand === 'pad' ? sign('do:reload') + 'で直す' : 'R で直す'; };
+const jamWords = () => { E.wJam.innerHTML = touchCls ? '「直す」を押せ' : sign('do:reload') + 'で直す'; };
 
 /** Another thing is in the player's hands now: what stands on the screen names its buttons. */
 function handChanged(h) {
   hand = h;
-  root.classList.toggle('pad', h === 'pad');
-  E.promptK.innerHTML = h === 'pad' ? sign('do:interact') : 'F';
+  root.classList.toggle('pad', h === 'pad'); root.classList.toggle('keys', h === 'keys');
+  document.body.classList.toggle('hudkeys', h === 'keys');
+  if (h !== 'touch') E.promptK.innerHTML = sign('do:interact');
   if (wAct === 5) jamWords();
   if (tipUp()) { tipIdx = Math.min(tipIdx, tipCount() - 1); setText(E.tipN, (tipIdx + 1) + '/' + tipCount()); E.tipT.innerHTML = tipHTML(); }
   if (introOn) { const f = E.intro.querySelector('.hi-foot'); if (f) f.textContent = introFoot(); }
@@ -1241,11 +1241,11 @@ function handChanged(h) {
 
 /**
  * Without the touch buttons nothing says what the treatment button would use, what is next to be thrown and whether the feet are
- * quiet: with a controller these three stand in the corner, each with its button. Written only when something has changed.
+ * quiet: with a controller or a keyboard these three stand in the corner, each with its button. Written only when something has changed.
  */
 const ACTS = ['sneak', 'throw', 'heal'], act3 = {};
 function updateActs() {
-  const on = hand === 'pad';
+  const on = hand !== 'touch' && !touchCls;
   if (on !== act3.on) { act3.on = on; show(E.acts, on); }
   if (!on) return;
   put3('sneak', Input.state.sneak, null, '', null, '');
@@ -1478,7 +1478,7 @@ function tickLines(list, dt) {
 
 function clearLines(list) { for (const o of list) o.el.remove(); list.length = 0; }
 
-const introFoot = () => (hand === 'pad' ? 'ボタンを押すと閉じる' : touchUI ? 'タップで閉じる' : 'クリックかキーで閉じる');
+const introFoot = () => (hand === 'pad' ? 'ボタンを押すと閉じる' : hand === 'touch' ? 'タップで閉じる' : 'クリックかキーで閉じる');
 
 function showIntro(raid) {
   const m = raid.map;
@@ -2554,7 +2554,7 @@ function resetDom() {
   E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
 
-const handNow = () => (Input.state.pad ? 'pad' : touchUI ? 'touch' : 'keys');
+const handNow = () => (Input.state.pad ? 'pad' : Input.state.touch || (touchUI && !Keys.state.used) ? 'touch' : 'keys');
 
 function beginRaid(raid, intro) {
   cur = raid;
@@ -2596,6 +2596,7 @@ export const HUD = {
     // any touch / click / key dismisses the intro card (the touch still reaches the controls)
     const dismiss = () => { if (introOn && introT > 0.35) endIntro(false); };
     scr.addEventListener('pointerdown', dismiss, { capture: true, passive: true });
+    scr.addEventListener('contextmenu', (e) => e.preventDefault());   // the right mouse button aims, also where the pointer lies over a box of the HUD
     window.addEventListener('keydown', dismiss, { capture: true, passive: true });
     try { if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(root); } } catch (e) { ro = null; }
     window.addEventListener('resize', () => { if (!ro) onResize(null); if (mapOn) mapCompose = true; });

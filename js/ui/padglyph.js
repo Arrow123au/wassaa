@@ -1,6 +1,8 @@
-// Pictures of the controller's buttons for prompts, the line at the foot of the menus and the settings: drawn here in one weight,
-// as they are printed on the controller in use (Pad.state.kind). Styles: css/pad.css.
+// Pictures of the controller's buttons and of the keys for prompts, the line at the foot of the menus and the settings: drawn here in one
+// weight, as they are printed on the controller in use (Pad.state.kind) and on the keyboard (core/keys.js). A sign such as {do:reload}
+// shows the one or the other, whichever was in the player's hands last. Styles: css/pad.css.
 import { Pad } from '../core/pad.js';
+import { Keys, keyName, keySpoken } from '../core/keys.js';
 
 const SIGN = {
   cross: '<path d="M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4"/>', circle: '<circle cx="12" cy="12" r="4.5"/>',
@@ -19,6 +21,38 @@ const wide = (inner, w = 30) => svg('pg-wide', w, '<rect class="pg-key" x="1.2" 
 const ARM = { up: 'M9 9V2.6h6V9', down: 'M9 15v6.4h6V15', left: 'M9 9H2.6v6H9', right: 'M15 9h6.4v6H15' };
 const CROSS = 'M9 2.6h6V9h6.4v6H15v6.4H9V15H2.6V9H9z';
 const arms = (list) => svg('pg-dpad', 24, '<path class="pg-key" d="' + CROSS + '"/>' + list.map((a) => '<path class="pg-on" d="' + ARM[a] + 'z"/>').join(''));
+
+// ---- keys and the mouse
+const HEAD = { ArrowUp: 'M0-3.6 3.6 2.6h-7.2z', ArrowDown: 'M0 3.6 3.6-2.6h-7.2z', ArrowLeft: 'M-3.6 0 2.6 3.6v-7.2z', ArrowRight: 'M3.6 0-2.6 3.6v-7.2z' };
+const cap = (x, y, w, h) => '<rect class="pg-key" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (h > 12 ? 4 : 2) + '"/>';
+const head = (code, x, y, k = 1) => '<path class="pg-on" transform="translate(' + x + ' ' + y + ')' + (k === 1 ? '' : ' scale(' + k + ')') + '" d="' + HEAD[code] + '"/>';
+const MOUSE = '<rect class="pg-key" x="1.4" y="1.6" width="15.2" height="20.8" rx="7.6"/>';
+const SETS = {
+  arrows: () => svg('pg-cap2', 35, cap(12.4, 1.8, 10.2, 9.6) + cap(1.2, 12.6, 10.2, 9.6) + cap(12.4, 12.6, 10.2, 9.6) + cap(23.6, 12.6, 10.2, 9.6) + head('ArrowUp', 17.5, 6.6, 0.7) + head('ArrowLeft', 6.3, 17.4, 0.7) + head('ArrowDown', 17.5, 17.4, 0.7) + head('ArrowRight', 28.7, 17.4, 0.7)),
+  mouse: () => svg('pg-mouse', 18, MOUSE + '<path d="M9 5.6v3.4"/>'),
+  mouse1: () => svg('pg-mouse', 18, MOUSE + '<path class="pg-on" d="M8.2 2.4C4.6 2.6 2.2 5.4 2.2 9v1.4h6z"/><path d="M9 2v8.6M2 10.8h14"/>'),
+  mouse2: () => svg('pg-mouse', 18, MOUSE + '<path class="pg-on" d="M9.8 2.4c3.6.2 6 3 6 6.6v1.4h-6z"/><path d="M9 2v8.6M2 10.8h14"/>'),
+};
+const SETS_SAID = { arrows: '矢印キー', arrowsx: '左右の矢印キー', move: '移動のキー', mouse: 'マウス', mouse1: '左クリック', mouse2: '右ボタン' };
+/** The picture of a key by its code; 'arrows' | 'arrowsx' (left and right) | 'move' (the four keys one walks with) | 'mouse' | 'mouse1' | 'mouse2'. */
+export function keycap(code) {
+  if (code === 'move') return ['up', 'left', 'down', 'right'].map((a) => keycap(Keys.keyOf(a))).join('');
+  if (code === 'arrowsx') return keycap('ArrowLeft') + keycap('ArrowRight');
+  if (SETS[code]) return SETS[code]();
+  const t = keyName(code), size = /^[!-~]+$/.test(t) ? 1 : 1.75;           // a Japanese sign is wider
+  if (HEAD[code]) return svg('pg-cap1', 22, cap(1.2, 2.2, 19.6, 19.6) + head(code, 11, 12));
+  if (!t) return '';
+  const one = t.length === 1, w = one ? 22 : Math.round(9 + t.length * 5.7 * size);
+  return svg('pg-cap1', w, cap(1.2, 2.2, w - 2.4, 19.6) + text(t.replace(/&/g, '&amp;').replace(/</g, '&lt;'), w / 2, one ? 14 : size > 1 ? 9.5 : 11.5));
+}
+/** In a menu the keys do what these buttons do (padnav.js). */
+const MENU = { ok: 'Enter', back: 'Escape', square: 'KeyM', triangle: 'Space', l1: 'KeyQ', r1: 'KeyE', l2: 'KeyQ', r2: 'KeyE', dpad: 'arrows', dpadx: 'arrowsx', ls: 'move', rs: 'mouse' };
+/** … and in a raid the mouse does what no key does. */
+const DOES = { fire: 'mouse1', aim: 'mouse2' };
+const code = (s) => (s.startsWith('do:') ? DOES[s.slice(3)] || Keys.keyOf(s.slice(3)) : s === 'off' ? 'mouse2' : MENU[s] || s);
+const said = (c) => SETS_SAID[c] || keySpoken(c) + (/^Arrow/.test(c) ? '' : 'キー');
+/** Do the pictures show keys now? */
+export const byKeys = () => !Pad.state.used && Keys.state.used;
 
 /**
  * The picture of a button or stick.
@@ -49,18 +83,25 @@ export const spoken = (name) => (WORD[Pad.state.kind] || WORD.ps)[name] || SPOKE
 
 /** The button that a sign means: 'do:reload' what does that in a raid (the player may have moved it), 'ok' and 'back' in the menus, 'off' for a throw, else itself. */
 const meant = (s) => (s.startsWith('do:') ? Pad.buttonOf(s.slice(3)) : s === 'ok' ? Pad.ok : s === 'back' ? Pad.back : s === 'off' ? Pad.off : s);
-/** A sign in a page: it is drawn anew when the controller or the assignment changes (repaint). */
-export const sign = (s) => '<i class="pgs" role="img" data-pg="' + s + '" aria-label="' + spoken(meant(s)) + '">' + glyph(meant(s)) + '</i>';
+/** What a sign shows now, and what a screen reader says. In front of it 'pad:' or 'key:' is always the controller or the keyboard ('key:KeyM', 'key:do:map'). */
+function shown(s) {
+  const fix = /^(pad|key):(.+)$/.exec(s), n = fix ? fix[2] : s;
+  if (fix ? fix[1] === 'key' : byKeys()) { const c = code(n); return [keycap(c), said(c)]; }
+  const b = meant(n);
+  return [glyph(b), spoken(b)];
+}
+/** A sign in a page: it is drawn anew when the hand, the controller or the assignment changes (repaint). */
+export function sign(s) { const [pic, word] = shown(s); return '<i class="pgs" role="img" data-pg="' + s + '" aria-label="' + word.replace(/"/g, '&quot;') + '">' + pic + '</i>'; }
 
-/** A text in which {do:reload}, {ok}, {ls} … stand for buttons, set by `fn` (ph or tx of dialog.js). */
-export function signed(text, fn) {
+/** A text in which {do:reload}, {ok}, {ls} … stand for buttons or keys, set by `fn` (ph or tx of dialog.js); of: 'pad:' or 'key:' for all of them. */
+export function signed(text, fn, of = '') {
   if (!text.includes('{')) return fn(text);
   const found = [];
-  return fn(text.replace(/\{([a-zA-Z0-9:]+)\}/g, (all, s) => String.fromCharCode(0xe000 + found.push(s) - 1)))
+  return fn(text.replace(/\{([a-zA-Z0-9:]+)\}/g, (all, s) => String.fromCharCode(0xe000 + found.push(of + s) - 1)))
     .replace(/[\ue000-\ue01f]+(?:&#?\w+;|[^<&\ue000-\ue01f])?/g, '<span class="nb">$&</span>')         // no line ends between a picture and what follows it
     .replace(/[\ue000-\ue01f]/g, (c) => sign(found[c.charCodeAt(0) - 0xe000]));
 }
 
 export function repaint() {
-  for (const el of document.querySelectorAll('[data-pg]')) { const b = meant(el.dataset.pg); el.innerHTML = glyph(b); el.setAttribute('aria-label', spoken(b)); }
+  for (const el of document.querySelectorAll('[data-pg]')) { const [pic, word] = shown(el.dataset.pg); el.innerHTML = pic; el.setAttribute('aria-label', word); }
 }
