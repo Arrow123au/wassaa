@@ -44,6 +44,8 @@ test('labels: the text stays the same, | and punctuation become places to break'
 test('labels: a number keeps its word, an item its type, a quoted name its particle', () => {
   assert.deepEqual(kept(ph('12ga · 威力 18×8 · 貫通 4')), ['威力 18×8', '貫通 4']);
   assert.deepEqual(kept(ph('「霧の向こうへ」を完了・Lv 2 以上')), ['「霧の向こうへ」を', 'Lv 2 以上']);
+  assert.deepEqual(kept(ph('水分 +22 · 栄養 +15 · 回復 +2/分')), ['+2/分']);   // 「分」 never stands alone on the last line
+  assert.deepEqual(kept(ph('連射 650発/分 · 回復 0.5/分')), ['連射 650発/分', '回復 0.5/分']);
   assert.deepEqual(kept(ph('いま受けられる依頼はない。|Lv 5 で次の依頼が開く。')), ['Lv 5']);
   assert.deepEqual(kept(ph('品揃えが増えた：ワスプ SMG・ケストレル AR ほか17点')), ['ワスプ SMG', 'ケストレル AR']);
   assert.deepEqual(kept(ph('1回の出撃で|60,000 CR分の|戦利品を|持ち帰る')), ['60,000 CR']);

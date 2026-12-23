@@ -469,6 +469,22 @@ async function run(width, height, notch) {
   }
   await clean();
 
+  // the shelves change from day to day, so every item of the catalogue stands in the same row once, alone and with the number that is left
+  await visit({ trader: 'minato', view: 'goods' });
+  const every = await look(async () => {
+    const [{ ph }, { factLine }, { itemName }, { ITEMS }] = await Promise.all(['ui/dialog', 'ui/itemfacts', 'ui/kitui', 'data/items'].map((f) => import('/js/' + f + '.js')));
+    const tx = [...document.querySelectorAll('.of')].find((e) => e.offsetWidth && e.querySelector('.of-buy')).querySelector('.of-tx');
+    const list = Object.values(ITEMS).filter((d) => !d.missing), bad = [];
+    for (const d of list) for (const left of ['', '<span class="of-left">残り3</span>']) {
+      tx.querySelector('.of-name').innerHTML = itemName(d); tx.querySelector('.of-meta').innerHTML = ph(factLine(d)) + left;
+      const l = window.__T.breaks(tx);
+      if (tx.scrollWidth > tx.clientWidth + 1) l.push('wider than its row');
+      if (l.length) bad.push([d.id, ...l]);
+    }
+    return { n: list.length, bad: bad.length, first: bad.slice(0, 6) };
+  });
+  check(D + '取引: the row of every item ends its lines in the right places', every.n > 3000 && !every.bad, every);
+
   // buy: the price leaves, the thing arrives, the shelf has one less
   await visit({ trader: 'yoichi', view: 'goods' });
   const fits = await look(async () => {
