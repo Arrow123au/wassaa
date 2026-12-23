@@ -90,6 +90,16 @@ test('霧角: no sniper rifle, mostly long bursts, and a mix that none of the ot
   assert.ok(smoke[0] / smoke[1] > 0.5, 'smoke first');
 });
 
+test('the wardens of the cape are better armed than those of the other maps', () => {
+  const mean = (map) => {
+    const rng = makeRng(31), n = 400; let plate = 0, gun = 0;
+    for (let i = 0; i < n; i++) { const L = rollLoadout('warden', rng, { map }); plate += L.armor ? ITEMS[L.armor.id].tier : 0; gun += L.primary ? ITEMS[L.primary.id].rarity : 0; }
+    return [plate / n, gun / n];
+  };
+  const own = mean('cape');
+  for (const m of Object.keys(MAPS)) if (m !== 'cape') { const o = mean(m); assert.ok(own[0] > o[0] + 0.5 && own[1] > o[1] + 0.3, m + ' ' + o + ' against ' + own); }
+});
+
 test('霧角 keeps his ground and fires long bursts, where the others walk up to their man', () => {
   const W = 40, H = 24, rows = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (x && y && x < W - 1 && y < H - 1 ? '.' : '#')).join(''));
   const fight = (map, seed) => {

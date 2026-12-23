@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 3,240 items are written and drawn
+# FOGLINE カタログ — how the 3,279 items are written and drawn
 
-The 1,670 additions of BETA 0.8 and the 1,500 additions of 潮の記憶 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8, the 39 of the cape and the 1,500 of 潮の記憶 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -186,6 +186,7 @@ Anchors: plain bandage 400 CR (t 2, bl 1), tourniquet 1,100 (heavy), first-aid k
 
 ### throw — `kind rad fuse thr` + `dmg pen dur`
 `kind=frag|smoke|flash|fire|decoy|gas|flare rad=4 (tiles) fuse=3 (s) thr=11 (tiles) dmg=110 pen=25 dur=12 (s)`. 800–14,000 CR.
+The `rad` of a decoy is its loudness: 8 is heard as far as a rifle shot, 5 to 13 are in use (`decoyReach` in `js/raid/throw.js`; the card says the metres).
 
 ### tool
 `fix=armor|gun amt=30 loss=6 n=3` repairs 30 points per use and lowers the maximum by up to 6 % · `pick=1 t=4 noi=40 n=5` opens a locked container in 4 s, heard

@@ -579,8 +579,8 @@ export function rollSupplyDrop(rng, level = SUPPLY_STAGES[0].level) {
 // ───────────────────────────── AI loadouts ─────────────────────────────
 
 /**
- * Loadout tables by faction (exported for the balance tests); 'guard' (the men around a boss) and 'boss_<map>' are roles
- * within one. primary: weighted gun ids or tags (null = pistol-only); pistol: [chance of a sidearm beside a primary, rows];
+ * Loadout tables by faction (exported for the balance tests); 'guard' (the men around a boss) is a role within one, '<faction>_<map>'
+ * the people of one map. primary: weighted gun ids or tags (null = pistol-only); pistol: [chance of a sidearm beside a primary, rows];
  * ammo: rarities of the rounds; gear tables are weighted ids or tags; cond / dur: condition of guns / armour (shares of new);
  * parts: [chance per slot, highest rarity]; throws: [chance, most of them, rows]; spare: [min,max] stacks for the main gun;
  * meds: [id or tag, chance] each; extra: { n: [min,max], pool } valuables/junk carried.
@@ -669,6 +669,15 @@ export const LOADOUTS = {
   boss_refinery: { ...BOSS, primary: [['br_vulture', 25], ['@rifle:4-5', 40], ['@lmg:3', 20], ['@shotgun:4-5', 15]], throws: [1, 4, [['@throw:fire:2-5', 7], ['@throw:gas:2-4', 2], ['@throw:frag:3-4', 2]]] },
   boss_shipyard: { ...BOSS, primary: [['@lmg:3-5', 60], ['br_vulture', 20], ['@rifle:5', 20]], throws: [1, 3, [['@throw:frag:3-5', 7], ['@throw:flash:3-4', 3]]] },
   boss_cape: { ...BOSS, primary: [['ar_condor', 28], ['ar_hibarihi', 14], ['lmg_nauman', 18], ['lmg_kesai', 18], ['@dmr:4-5', 22]], throws: [1, 4, [['@throw:smoke:2-4', 6], ['@throw:frag:3-5', 3], ['@throw:flash:3-4', 2]]] },
+};
+
+// the last station is still held: the wardens of the cape have better guns, plates and rounds than those of the other maps
+LOADOUTS.warden_cape = {
+  ...LOADOUTS.warden,
+  primary: [['ar_kestrel', 8], ['@rifle:2-4', 36], ['@smg:2-4', 16], ['@shotgun:2-4', 10], ['br_vulture', 8], ['@dmr:2-3', 10], ['@lmg:2-3', 9], ['@sniper:2-3', 3]], ammo: [2, 4],
+  armor: [['vest_soft', 14], ['vest_plate', 24], ['@armor:2-3', 48], ['@armor:4', 14]],
+  helmet: [['helm_cap', 10], ['helm_combat', 28], ['@helmet:2-3', 46], ['@helmet:4', 16]],
+  cond: [0.6, 0.94], dur: [0.5, 0.95],
 };
 
 const BODY_GRID = CONTAINERS.body.grid;

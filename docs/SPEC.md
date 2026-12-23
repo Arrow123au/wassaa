@@ -1,6 +1,8 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> BETA 0.9 潮の記憶 expands the catalogue to 3,240, introduces investigations and extends the workbench, collections and filters. See §§15–17.
+> BETA 0.9 潮の記憶 is two updates in one: a fourth map with rain and night, the radio room and 21 recipes (§15.1), and 1,500 goods with
+> investigations, 26 recipes, collections and filters (§§15.2–19). The catalogue holds 3,279 items, and every gun and every piece of gear was given
+> numbers of its own (`docs/CATALOG.md` §2, `docs/SYSTEMS.md` §16).
 > BETA 0.8 added the body with its wounds, gun parts, thrown things, locked boxes, six traders, insurance, collections, 1,670
 > items and recorded sound. They are described in **`docs/SYSTEMS.md`** (rules and where they live), **`docs/CATALOG.md`** (how an item
 > is written and drawn) and **`docs/SOUNDS.md`** (how a sound is made and played). This file keeps the contracts between the modules;
@@ -72,7 +74,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
-| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 3,170 additions to the original 70 with drawings (docs/CATALOG.md) |
+| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 3,209 additions to the original 70 with drawings (docs/CATALOG.md) |
 | js/raid/body.js, throw.js, lock.js, js/game/gun.js, shop.js, care.js, dex.js | core | the systems of BETA 0.8 (docs/SYSTEMS.md) |
 | js/core/samples.js, js/data/sfx.js (generated), assets/sfx/, tools/sfxpack.py | audio agent | recorded sound (docs/SOUNDS.md) |
 | js/core/audio.js | audio agent | procedural Web Audio |
@@ -746,16 +748,16 @@ timers). Data `js/data/hideout.js`, logic `js/game/hideout.js` (pure, no DOM, wo
 old saves (nothing else changes), clamps levels to 0..3, makes `tray` an array and grows the safe pouch and the stash (below).
 
 **Data.** `MODULES[id] = { id, name, icon, desc, levels: [L1, L2, L3] }`, each level
-`{ cr, items: [[itemId, n]], minLevel, effect, …module fields }`; `MODULE_IDS = ['bench','store','med','net','safe']`.
+`{ cr, items: [[itemId, n]], minLevel, effect, …module fields }`; `MODULE_IDS = ['bench','store','med','net','safe','comms']`.
 Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store `rows` (of the stash, 10 wide); safe `pouch: [w, h]`.
 `RECIPES[] = { id, bench, in: [[itemId, n]], fee, out: [itemId, n] }`. `NET_TABLES[name] = [[itemId, weight, n?]]`.
 `NET_MIN_RAID_TIME = 120` (seconds of raid time before the net can catch anything).
 
 | Module | Lv | CR | Items (stash) | Player Lv | Effect |
 |---|---|---|---|---|---|
-| 作業台 bench | 1 | 15,000 | ボルトとナット×2 | 1 | 9mm FMJ×30, ガーゼ包帯×2 and 9 recipes from §17 |
-| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 圧迫止血帯, 救急キット and 10 recipes from §17 |
-| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 7.62 AP×15, 外科キット, 対霧吸入器 and 7 recipes from §17 |
+| 作業台 bench | 1 | 15,000 | ボルトとナット×2 | 1 | 19 recipes: 9mm FMJ×30, ガーゼ包帯×2, 8 from §15.1 and 9 from §17 |
+| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 圧迫止血帯, 救急キット, 8 from §15.1 and 10 from §17 (22 more) |
+| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 7.62 AP×15, 外科キット, 対霧吸入器, 5 from §15.1 and 7 from §17 (17 more) |
 | 漂着網 net | 1 | 10,000 | 銅線の束×2 | 1 | 1 catch per raid of 2+ min, junk-heavy table `shore`, tray 3 |
 | | 2 | 40,000 | 燃料缶×1, ダクトテープ×2 | 3 | table `tide` (adds cheap valuables), tray 4 |
 | | 3 | 100,000 | 大容量バッテリー×1, 携帯無線機×1 | 5 | 2 catches, tray 6 |
@@ -768,14 +770,17 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store 
 | 金庫 safe | 1 | 40,000 | 封鎖記録×1, 制御基板×1 | 3 | safe pouch 3×2 |
 | | 2 | 180,000 | 金の指輪×2, データドライブ×1 | 5 | 3×3 |
 | | 3 | 360,000 | 金の延べ棒×1, 白潮サンプル×1 | 7 | 4×3 |
+| 通信室 comms | 1 | 18,000 | 携帯無線機×1, 銅線の束×2 | 2 | the area of the receiver is known before the raid |
+| | 2 | 55,000 | 制御基板×2, 大容量バッテリー×1 | 4 | the weather for certain, and when the supply crate falls |
+| | 3 | 140,000 | データドライブ×2, 封鎖記録×1 | 6 | whether the changing exit is open, on the map from the start |
 
-Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,495,000 CR plus the items.
+Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,708,000 CR plus the items (通信室 included, §15.1).
 
 The original 11 recipes (bench level, inputs + fee → output; the broker pays ×0.4 of the value, the trader of the trade ×0.5): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
 1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
 バックショット×20; 2 `r_hemostat` 包帯+テープ+300 → 圧迫止血帯; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット;
 3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30; 3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20;
-3 `r_a762ap` バルブ×2+銅線×2+850 → 7.62 AP×15; 3 `r_surgkit` 救急キット+テープ×2+2,400 → 外科キット;
+3 `r_a762ap` バルブ×2+銅線×2+850 → 7.62 AP×15; 3 `r_surgkit` 救急キット+テープ×2+2,900 → 外科キット;
 3 `r_antidote` 救急キット+防毒フィルター×2+1,400 → 対霧吸入器.
 
 **Functions** (`js/game/hideout.js`; all results `{ ok, code, msg }` with a Japanese `msg`):
@@ -829,7 +834,7 @@ The original 11 recipes (bench level, inputs + fee → output; the broker pays �
 **UI** (隠れ家 tab, 3rd of 7): one card per module — icon, name, Lv n/3 with pips, current and next effect, cost rows
 (required level, CR, items with icon and have/need from the stash; red when short) and 設置する / 強化する
 (`aria-disabled` with the reason when not possible; a tap explains it in a toast; otherwise a confirm dialog). 作業台
-lists unlocked recipes with 作る (materials have/need, fee, reason when short) and the filters from §17. 漂着網 shows the tray with 回収 /
+lists unlocked recipes with 作る (materials have/need, fee, reason when short) and the filters from §17.2. 漂着網 shows the tray with 回収 /
 すべて回収. Sounds: ui_task (upgrade), ui_buy (craft), pickup (collect), ui_error (refusal). The tab bar keeps 7 tabs
 without scrolling, each at least 44 px high with a 12 px label at every supported size (844×390: 48 px, 640×360: 50 px,
 568×320: 44.6 px, 844×390 with a 21 px home bar: 45 px). Landscape screens of 385 px or less hide the wordmark to make that
@@ -976,7 +981,7 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
 - **依頼** (js/ui/jobsui.js): finished jobs with a reward first, then the active ones (chips by place from seven on), locked jobs folded by trader, claimed ones at the end. A kind of goods is handed in through a sheet: `offerOf` puts what a collection, another job or a module wants last and leaves it unchosen; `handover(p, id, {itemId: n})` takes only what was chosen. For a single item the game asks only when the last spare piece is wanted elsewhere. `open({task})` leads to a job.
   (`details.tk-fold`, `data-act="fold"`).
 - **記録** has five views in one row. 無線記録, 戦績, 図鑑, 収集, 調査 (`goTab('records', {view: 'logs'|'stats'|'dex'|'sets'|'dive', set, type, rar, own, file})`). 図鑑 and 収集 are js/ui/dexui.js: a windowed wall of all items, unknown ones as dark shapes without a name (a search by name never finds them, their card gives only clues). The 38 collections list those the stash can give to first. `stats` also counts `unlocked` (locks), `heads`, `far` (m), `time` (s) and `guns` {class: kills}, added in `applyRaidResult`.
-- **記録**: the three stations stand in one column or in three. The ending comes in two steps once all nine recordings are in.
+- **記録**: the four stations stand in one column, in two or in four. The ending comes in steps once all twelve recordings are in.
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
 - Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji
   meets katakana) and running text through `tx()` (its lines end between phrases, 弾の｜一発が｜親指より｜太い, and never inside a
@@ -999,7 +1004,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
   treatment) and one to the clinic; insured gear that came back; three areas with danger, active jobs and the kinds of goods met most often
   (measured over a dozen raids each, facts in `AREA`); insurance switch from the second raid on. Everything `deployWarning` and
   `deployNotes` report is one line above 出撃する; it opens the sheet 「出撃の前に」 with a button for every point.
-- **隠れ家** (`js/ui/hideoutui.js`): a list of the five modules, one shown at a time. `open({ id })` takes the id of a module or a recipe.
+- **隠れ家** (`js/ui/hideoutui.js`): a list of the six modules, one shown at a time. `open({ id })` takes the id of a module or a recipe.
 - **結果** (`js/ui/resultui.js`, `css/result.css`): `Result = { render, bind, home, leave, tick }`; screens.js only calls it.
   `applyRaidResult` returns `covered` (gear was insured), `fee` (what that cost, shown under the title of the result) and `gone`
   (ids of the equipped gear that was lost) for it.
@@ -1011,7 +1016,10 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 - **設定**: 「操作のしかた」 puts the bindings of `js/core/input.js` into words (`HOW` in settingsui.js): change both together.
 
 
-## 15. BETA 0.9 Additions (Cape Map, Weather/Time, Comms Room, 32 Recipes)
+## 15. BETA 0.9
+
+### 15.1 The cape, weather and night, the radio room, the bench
+
 - **4th Map (`cape`, 鴎崎検疫岬)**: `114×86`, `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`: the open cargo cage 荷揚げ籠). Boss `霧角`, once the man of the fog horn (`boss_cape`, `PAL_KEEPER`, `holds`), `strayCap` 17, warden posts at 測候・無線棟, 旧検疫病棟 and 断崖索道駅 (`post`), all starts of the player on the landward side in the west, 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 4 extracts (`seawall_stairs` always, `cove_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55s).
 - **Weather & Time-of-Day (`WEATHER` in `js/config.js`)**: the only source of sight distances: `light` (薄霧, visRange 560), `heavy` (濃霧,
   visRange 400), `rain` (雨, visRange 470, noiseMul 0.72 on `step`/`shot`/`impact`/`loot`, rain in the picture outdoors only and in the
@@ -1026,8 +1034,10 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
   - *Light on others*: whoever stands in the open in the light of the lighthouse, of the runner's or of his own lamp shows as a dark outline from
     beyond the sight (`updateGlimpses` in `render.js`). A picture only: `seenByPlayer` stays false, no aim assist, no mark.
 - **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaid(profile, mapId)` is the raid that comes next, in the words of `new Raid` (`{ mapDef, seed, near }`); its seed hangs on `flags.shop`, the map and `flags.outs`, the count of departures that `beginRaid()` raises and nothing ever takes back (a raid that was broken off does not come again; `joinOuts` takes over the higher count of another device or tab, see the `saw` hook of `save.js`). `depart(profile)` looks it up, then calls `beginRaid()`, and `main.js` starts exactly that raid. `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
-- **32 Bench Recipes (`RECIPES` in `js/data/hideout.js`)**: 10 Lv 1, 12 Lv 2, 10 Lv 3 recipes turning catalog chemicals, cloths, tools, and electronics into gun parts, throwables, medical splints/kits, maintenance/lock tools, and AP ammo while satisfying the strict no-profit invariant.
-## 16. 潮の記憶
+- **21 more recipes (`RECIPES` in `js/data/hideout.js`)**: 8 for Lv 1, 8 for Lv 2, 5 for Lv 3 that turn chemicals, cloth, tools and electronics from the catalogue into gun parts, throwables, splints and kits, tools for guns and locks, and AP rounds. With the original 11 and the 26 of §17 the bench knows 58. None of them pays: what comes out sells for less than what went in plus the fee, with every selling perk (`tests/hideout.test.mjs`, `tests/release.test.mjs`).
+- **What somebody asks for lies about more often (`js/data/wanted.js`)**: among goods of one rarity those that a recipe or a handover job needs count ten times, pieces of a collection and what ミナト pays more for three times (`wantedWeight(id)`, read by `listOf` in `js/data/pools.js`). With 960 kinds of goods they could not be looked for otherwise. The worth of a box does not change by it.
+
+### 15.2 潮の記憶: the catalogue
 
 - `js/data/tide.js` exports the 1,500 additional definitions. `ITEMS` and `def(id)` in `js/data/items.js` remain the lookup API.
   Rarity 6 includes 48 new finds bound to one map each. These never enter daily stock or a barter payout. Normal rarity weights
@@ -1084,8 +1094,8 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 
 ### 17.2 Crafting
 
-- `RECIPES` retains the original eleven IDs. The 26 new recipes begin with `r_t_`. Bench levels 1, 2 and 3
-  unlock nine, ten and seven more, for cumulative totals of 11, 25 and 37. Eight make medical items,
+- `RECIPES` retains the IDs of the 32 older recipes (§12, §15.1). The 26 of 潮の記憶 begin with `r_t_`. Bench levels 1, 2 and 3
+  unlock nine, ten and seven of them, for cumulative totals of 19, 41 and 58 recipes. Eight make medical items,
   seven make one of each type of throwable, eight make parts covering all slots, and three make tools.
   The inputs in these recipes also have barter offers. All use the same stash transaction as §12.
 - Filters select a kind and availability. 材料あり means materials and fee are available. あと1点 means exactly

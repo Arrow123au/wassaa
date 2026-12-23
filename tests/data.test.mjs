@@ -443,7 +443,7 @@ function* tagAsks() {
     yield* rows('supply crate, Lv ' + s.level, s.guns, { tier: 2, fit: [4, 2] });
     yield* rows('supply crate, Lv ' + s.level, [...s.meds[1], ...s.vals[1]], { tier: 2, fit: [2, 1] });
   }
-  for (const who in LOADOUTS) for (const map of maps.filter((m) => !who.startsWith('boss_') || who === 'boss_' + m)) {
+  for (const who in LOADOUTS) for (const map of maps.filter((m) => !who.includes('_') || who.endsWith('_' + m))) {
     const L = LOADOUTS[who], o = { tier: who.startsWith('boss') ? 3 : who === 'stray' ? 1 : 2, map };
     for (const k of ['primary', 'armor', 'helmet', 'aux', 'rig', 'backpack', 'meds']) yield* rows(who + '.' + k + ' ' + map, L[k], o);
     yield* rows(who + '.pistol ' + map, L.pistol[1], o);
