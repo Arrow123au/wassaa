@@ -5,11 +5,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LAMP, NOISE, TILE, VISION, WEATHER } from '../js/config.js';
 import { ITEMS } from '../js/data/items.js';
+import { MAPS } from '../js/data/maps.js';
 import { gunDef, partFits } from '../js/game/gun.js';
 import { newItem } from '../js/game/itemutil.js';
 import { emptyLoadout } from '../js/game/profile.js';
 import { factLine, factRows } from '../js/ui/itemfacts.js';
 import { Raid } from '../js/raid/raid.js';
+import { lighthouseBeam } from '../js/render/cape.js';
+import { shaftAt } from '../js/render/haze.js';
+import { lightOn, rainSplash, rainStreak } from '../js/render/render.js';
+import { GameMap } from '../js/world/map.js';
 
 const T = TILE, FOGS = Object.keys(WEATHER), DEG = Math.PI / 180;
 const profile = () => ({ level: 9, flags: { tutorial: true, recordings: [] }, hideout: {} });
@@ -264,6 +269,50 @@ test('who sees only a light comes to look and does not shoot', () => {
   assert.ok(r.nearest < 15.5, 'he is on his way: ' + r.nearest.toFixed(1) + ' m');
   const far = watch('warden', 16, 'tac_l_todaimori', { sec: 8 });     // held where he is: he never gets the runner in sight
   assert.ok(!far.states.has('combat') && far.shots === 0 && far.a.alert < 0.9);
+});
+
+// ---------------------------------------------------------------- the picture: beams, outlines, rain
+
+test('the beam of the lighthouse goes round, and lights a person only while it is on him and he stands in the open', () => {
+  const def = Object.values(MAPS).find((x) => x.tower);
+  const at = (t, fog = 'night') => lighthouseBeam(def, t, fog);
+  assert.ok(Math.abs(at(1).ang - at(0).ang) > 0.1, 'it turns');
+  const b = at(3), who = (ang, d) => ({ id: 7, x: b.x + Math.cos(ang) * d, y: b.y + Math.sin(ang) * d, aim: 0, lamp: 0 });
+  const none = new Float32Array(256), light = (a, open = true, beam = b) => lightOn([a], a, open, beam, none, none);
+  assert.ok(light(who(b.ang, 300)) > 0.5, 'in the beam');
+  assert.equal(light(who(b.ang + 0.6, 300)), 0, 'beside it');
+  assert.equal(light(who(b.ang, b.len + 10)), 0, 'beyond its end');
+  assert.equal(light(who(b.ang, 300), false), 0, 'under a roof');
+  assert.equal(light(who(b.ang, 300), true, null), 0, 'on a map without a lighthouse');
+  assert.ok(shaftAt(0, 0, 0, 100, 50, 5) > shaftAt(0, 0, 0, 100, 50, 14) && shaftAt(0, 0, 0, 100, 30, 0) > shaftAt(0, 0, 0, 100, 80, 0), 'brighter in the middle and near the lamp');
+  assert.equal(shaftAt(0, 0, 0.1, 100, 50, 5), shaftAt(0, 0, 0.1 - 2 * Math.PI, 100, 50, 5));
+});
+
+test('a lamp shows who carries it and who stands before it', () => {
+  const K = new Float32Array(256), L = new Float32Array(256);
+  const man = { id: 1, x: 0, y: 0, aim: 0, lamp: 2 }, before = { id: 2, x: 200, y: 10, aim: 0, lamp: 0 }, behind = { id: 3, x: -80, y: 0, aim: 0, lamp: 0 }, acts = [man, before, behind];
+  assert.equal(lightOn(acts, man, true, null, K, L), 0, 'the lamp is off, or nobody can see it');
+  K[1] = 0.6; L[1] = 435;
+  assert.ok(Math.abs(lightOn(acts, man, true, null, K, L) - 0.6) < 1e-6);
+  assert.ok(lightOn(acts, before, true, null, K, L) > 0.4);
+  assert.equal(lightOn(acts, behind, true, null, K, L), 0);
+});
+
+test('it does not rain into the houses', () => {
+  const out = new Float32Array(3), roofed = (map, x, y) => map.isIndoor(Math.floor(x / T), Math.floor(y / T));
+  for (const id of ['port', 'refinery', 'shipyard', 'cape']) {
+    const map = new GameMap(MAPS[id]);
+    let drawn = 0, kept = 0, rings = 0;
+    for (const [x0, y0] of [[0, 0], [map.w * T * 0.4, map.h * T * 0.4], [map.w * T - 1200, map.h * T - 900]]) for (let t = 0; t < 12; t += 0.37) for (let i = 0; i < 64; i++) {
+      if (rainStreak(map, i, t, x0, y0, 1200, 900, out)) {
+        drawn++;
+        assert.ok(!roofed(map, out[0], out[1]) && !roofed(map, out[0] - 7, out[1] + 26), id + ': a streak under a roof at ' + [out[0], out[1]].map(Math.round));
+      } else kept++;
+      assert.ok(out[0] >= x0 && out[0] < x0 + 1200 && out[1] >= y0 && out[1] < y0 + 900, 'inside the picture');
+      if (rainSplash(map, i, t, x0, y0, 1200, 900, out)) { rings++; assert.ok(!roofed(map, out[0], out[1]), id + ': a splash under a roof'); }
+    }
+    assert.ok(drawn > 2000 && kept > 200 && rings > 1000, id + ': ' + [drawn, kept, rings]);
+  }
 });
 
 // ---------------------------------------------------------------- the weather itself

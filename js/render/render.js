@@ -69,7 +69,7 @@ const CAM_EDGE = 0.55;                   // the camera may show up to this fract
 const EDGE_T = 14;                      // tiles beyond the map border until the fog bank is closed (≥ what the camera shows)
 const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOVE = 42, LOOK_IDLE = 14;
 const LASER_LEN = 160;                  // the aiming line every gun has; a fitted laser reaches as far as the shot
-const LAMP_LEN = 300;                   // px a weapon lamp lights
+const LAMP_LEN = [0, 260, 300, 350];    // px a lamp lights, by its strength (in the dark more: raid.cond.lampMul)
 const SCOPE_REF = ((VISION && VISION.scopeDeg) || 34) * 0.5 * DEG;   // half angle of the wedge sprite (raid.view.half at 1x)
 const SCOPE_SOFT = 4 * DEG;
 const SCOPE_DARK = 0.44;                // how much of the dark comes back beside the wedge while looking through a strong scope
@@ -219,6 +219,8 @@ const LIN = new Uint8Array(LMAX), LG = new Float32Array(LMAX);
 let nLgt = 0;
 const lampK = new Float32Array(256);      // weapon lamps: how far each one is faded in, by actor id
 const lampL = new Float32Array(256);      // and how long its beam is (walls), px
+const glimK = new Float32Array(256);      // people beyond the sight on whom a light falls: how plain their outline is, by actor id
+let beamN = null;                         // the beam of the lighthouse in this frame, when any of it is in view
 
 // sprites
 let SPR = null;
@@ -655,7 +657,7 @@ function sees(x, y) {
   if (!inPoly(x, y)) return false;
   const p = curRaid.player, dx = x - p.x, dy = y - p.y;
   if (dx <= sR && dx >= -sR && dy <= sR && dy >= -sR) return true;
-  if (!(sZk > 0) || dx * dx + dy * dy > sR2 * sR2) return false;
+  if (!(sR2 > sR) || dx * dx + dy * dy > sR2 * sR2) return false;
   let da = Math.abs(Math.atan2(dy, dx) - (p.face || 0)) % TAU;
   if (da > Math.PI) da = TAU - da;
   return da <= sHalf + 0.03;
@@ -862,8 +864,8 @@ function readSight(raid) {
   const v = raid.view, r = (raid.cond && raid.cond.visRange) || 560;
   sR = v && v.R > 0 ? v.R : r;
   const z = v && v.zoom > 1 ? v.zoom : 1;
-  sR2 = z > 1 && v.R2 > sR ? v.R2 : sR;
-  sHalf = z > 1 && v.half > 0 ? v.half : SCOPE_REF;
+  sR2 = v && v.R2 > sR ? v.R2 : sR;               // a dark scope reaches farther even where it does not enlarge
+  sHalf = v && v.half > 0 ? v.half : SCOPE_REF;
   sZk = clamp((z - 1.02) / 0.6, 0, 1);
   sReach = Math.max(sR, sR2, (v && v.heat) || 0);
 }
@@ -913,10 +915,11 @@ function beamLength(map, x, y, ang, len) {
  * light is seen from farther off than the person, but not through walls or smoke.
  */
 function updateLamps(raid, map, p, dt) {
-  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0, lLen = LAMP_LEN * (raid.cond?.lampMul || 1), reachMul = raid.cond?.fog === 'night' ? 1.85 : 1.5;
+  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0, mul = raid.cond?.lampMul || 1, reachMul = raid.cond?.fog === 'night' ? 1.85 : 1.5;
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k], i = a.id & 255;
     if (!a.lamp && !(lampK[i] > 0)) continue;
+    const lLen = (LAMP_LEN[a.lamp] || 0) * mul;
     let want = 0;
     if (a.lamp && !a.dead && !a.swap && inView(a.x, a.y, lLen)) {
       if (a === p) want = raid.state === 'play' ? 1 : 0;
@@ -929,6 +932,40 @@ function updateLamps(raid, map, p, dt) {
     }
     lampK[i] += (want - lampK[i]) * (a.dead ? 1 : f);
     if (lampK[i] < 0.02) lampK[i] = 0;
+  }
+}
+
+/**
+ * How much light falls on somebody, 0..1: the lamp he carries, the lighthouse (b, only under the open sky) and the lamps of
+ * the others. K and L: how plain each lamp is to be seen and how long its beam is, by actor id.
+ */
+export function lightOn(acts, a, open, b, K = lampK, L = lampL) {
+  let v = a.lamp ? K[a.id & 255] : 0;
+  if (b && open) v = Math.max(v, HZ.shaftAt(b.x, b.y, b.ang, b.len, a.x, a.y) * b.k * 1.8);
+  for (let j = 0; j < acts.length; j++) {
+    const o = acts[j], i = o.id & 255;
+    if (K[i] > 0 && o !== a && o.lamp && !o.dead) v = Math.max(v, HZ.shaftAt(o.x, o.y, o.aim, L[i], a.x, a.y) * K[i] * 1.8);
+  }
+  return Math.min(1, v);
+}
+
+/**
+ * A beam must not light an empty yard where somebody stands: on whom light falls, his outline is seen from beyond the sight
+ * too, unless a wall or smoke is between. Only a picture: aiming and the people themselves go by raid.view as ever.
+ */
+function updateGlimpses(raid, map, p, dt) {
+  const acts = raid.actors, n = acts.length, f = dt > 0 ? Math.min(1, dt * 8) : 0;
+  for (let k = 0; k < n; k++) {
+    const a = acts[k], i = a.id & 255;
+    if (a === p) continue;
+    if (a.seenByPlayer) { glimK[i] = -1; continue; }                       // whoever steps out of sight into light keeps his outline at once
+    let want = 0;
+    if (!a.dead && !p.dead && inView(a.x, a.y, 24)) {
+      want = lightOn(acts, a, !roofed(map, a.x, a.y), beamN);
+      if (want > 0 && !(want > 0.05 && raid.los && raid.los(p.x, p.y, a.x, a.y))) want = 0;
+    }
+    if (a.dead || glimK[i] < 0) glimK[i] = want; else glimK[i] += (want - glimK[i]) * f;
+    if (glimK[i] < 0.03) glimK[i] = 0;
   }
 }
 
@@ -1010,8 +1047,8 @@ function drawFog(raid, p, t) {
     const a = acts[k], lk = lampK[a.id & 255];
     if (lk > 0 && a !== p && !a.dead && a.lamp) HZ.drawShaft(a.x, a.y, a.aim, lampL[a.id & 255], lk);
   }
-  const beam = raid.map?.def?.tower ? lighthouseBeam(raid.map.def, t, fogKind) : null;
-  if (beam && inView(beam.x, beam.y, beam.len)) HZ.drawShaft(beam.x, beam.y, beam.ang, beam.len, beam.k);
+  // (the lighthouse shines over walls and roofs: it lights the fog and hardly thins it, or it would show yards the runner cannot see into)
+  if (beamN) HZ.drawShaft(beamN.x, beamN.y, beamN.ang, beamN.len, beamN.k, 0.2);
 
   // smoke and gas, only where walls do not hide them
   if (raid.clouds && raid.clouds.length && HZ.drawCloudsBehind(raid, t, inPoly)) {
@@ -1031,8 +1068,8 @@ function drawFog(raid, p, t) {
     }
     f.globalAlpha = 1;
   }
-  // people seen by their warmth alone
-  for (let k = 0; k < acts.length; k++) { const a = acts[k]; if (a.warm && !a.dead) HZ.warmHole(a); }
+  // people seen by their warmth alone, or as an outline in somebody's light
+  for (let k = 0; k < acts.length; k++) { const a = acts[k]; if (a.warm && !a.dead) HZ.warmHole(a); else if (glimK[a.id & 255] > 0 && a !== p) HZ.glimpseHole(a, glimK[a.id & 255]); }
 
   // remembered containers: with the fog as its own layer their outlines (game canvas) sit under it → thin it there
   if (fogLayer) punchMemory(raid, f, fs, fx, fy);
@@ -1063,12 +1100,12 @@ function drawFog(raid, p, t) {
     g.imageSmoothingEnabled = true;
     g.drawImage(F, 0, 0, fw, fh, 0, 0, fw * fogDiv, fh * fogDiv);
   }
-  drawGlow(g, acts, p, raid, t);
-  if (rain) drawRain(g, t);
+  drawGlow(g, acts, raid);
+  if (rain) drawRain(g, raid.map, t);
 }
 
 /** Additive light on the ground: the same lights as in the fog, and the beams of the lamps. */
-function drawGlow(g, acts, p, raid, t) {
+function drawGlow(g, acts, raid) {
   const night = raid?.cond?.fog === 'night', mul = night ? 1.35 : 1;
   g.setTransform(S, 0, 0, S, ox, oy);
   g.globalCompositeOperation = 'lighter';
@@ -1081,28 +1118,47 @@ function drawGlow(g, acts, p, raid, t) {
     const a = acts[k], i = a.id & 255;
     if (lampK[i] > 0 && a.lamp && !a.dead) HZ.shaftGlow(g, S, ox, oy, a.x, a.y, a.aim, lampL[i], lampK[i]);
   }
-  const beam = raid?.map?.def?.tower ? lighthouseBeam(raid.map.def, t || 0, raid.cond?.fog) : null;
-  if (beam && inView(beam.x, beam.y, beam.len)) HZ.shaftGlow(g, S, ox, oy, beam.x, beam.y, beam.ang, beam.len, beam.k);
+  if (beamN) HZ.shaftGlow(g, S, ox, oy, beamN.x, beamN.y, beamN.ang, beamN.len, beamN.k);
   g.globalCompositeOperation = 'source-over';
   g.globalAlpha = 1;
 }
 
-/** Procedural slanted coastal rain streaks & ground splash ticks (1 batched stroke, 0 allocations). */
-function drawRain(g, t) {
+const wrap = (x, n) => ((x % n) + n) % n;
+const drop = new Float32Array(3);         // of the streak or splash that is asked for: x, y and, of a splash, its age 0..1
+/** Streak i of the rain over the world rect (x0, y0, w, h) at time t: its upper end in out; it falls by (-7, 26). False: a roof keeps it off. */
+export function rainStreak(map, i, t, x0, y0, w, h, out = drop) {
+  const h1 = hash2(i, 3, 11), sp = 520 + h1 * 240;
+  const x = out[0] = x0 + wrap(hash2(i, 5, 17) * w - t * sp * 0.24, w), y = out[1] = y0 + wrap(hash2(i, 7, 23) * h + t * sp, h);
+  return !roofed(map, x, y) && !roofed(map, x - 7, y + 26);
+}
+/** Splash i: a spot on open ground, a new one every half second. */
+export function rainSplash(map, i, t, x0, y0, w, h, out = drop) {
+  const q = t * 2.1 + hash2(i, 3, 11), c = Math.floor(q);
+  const x = out[0] = x0 + wrap(hash2(i, c, 29) * 4093 - x0, w), y = out[1] = y0 + wrap(hash2(c, i, 31) * 4093 - y0, h);
+  out[2] = q - c;
+  return out[2] < 0.55 && !roofed(map, x, y);
+}
+const roofed = (map, x, y) => map.isIndoor(Math.floor(x / T), Math.floor(y / T));
+
+/** Rain on the open ground: slanting streaks, and small rings where drops land. Two strokes, no allocation. */
+function drawRain(g, map, t) {
   if (calm()) return;
-  const n = qual.fx === 'low' ? 26 : 64, spanX = vx1 - vx0 + 120, spanY = vy1 - vy0 + 120;
-  if (!(spanX > 0 && spanY > 0)) return;
+  const low = qual.fx === 'low', n = low ? 26 : 64, x0 = vx0 - 60, y0 = vy0 - 60, w = vx1 - vx0 + 120, h = vy1 - vy0 + 120;
+  if (!(w > 0 && h > 0)) return;
   g.setTransform(S, 0, 0, S, ox, oy);
   g.strokeStyle = 'rgba(186,210,214,0.26)';
   g.lineWidth = Math.max(1, 1.15 / zoom);
   g.beginPath();
-  for (let i = 0; i < n; i++) {
-    const h1 = ((i * 2654435761) >>> 0) / 4294967296, h2 = (((i + 17) * 2246822519) >>> 0) / 4294967296;
-    const sp = 520 + h1 * 240;
-    const rx = vx0 - 60 + (((h1 * spanX - t * sp * 0.24) % spanX) + spanX) % spanX;
-    const ry = vy0 - 60 + (((h2 * spanY + t * sp) % spanY) + spanY) % spanY;
-    g.moveTo(rx, ry);
-    g.lineTo(rx - 7, ry + 26);
+  for (let i = 0; i < n; i++) if (rainStreak(map, i, t, x0, y0, w, h)) { g.moveTo(drop[0], drop[1]); g.lineTo(drop[0] - 7, drop[1] + 26); }
+  g.stroke();
+  if (low) return;
+  g.strokeStyle = 'rgba(196,216,218,0.2)';
+  g.lineWidth = 0.9 / zoom;
+  g.beginPath();
+  for (let i = 0; i < 34; i++) if (rainSplash(map, i, t, x0, y0, w, h)) {
+    const r = 1.2 + drop[2] * 7;
+    g.moveTo(drop[0] + r, drop[1]);
+    g.ellipse(drop[0], drop[1], r, r * 0.72, 0, 0, TAU);
   }
   g.stroke();
 }
@@ -1218,8 +1274,9 @@ function drawWorld(raid, map, p, t) {
   // living actors: AI only when seen, the player last (on top)
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
-    if (!a || a.dead || a === p || !a.seenByPlayer || !inView(a.x, a.y, 32)) continue;
-    if (a.warm) HZ.drawWarm(g, a, t); else SP.drawActor(g, a, t);
+    if (!a || a.dead || a === p || !inView(a.x, a.y, 32)) continue;
+    if (!a.seenByPlayer) { if (glimK[a.id & 255] > 0) HZ.drawGlimpse(g, a, t, glimK[a.id & 255]); }
+    else if (a.warm) HZ.drawWarm(g, a, t); else SP.drawActor(g, a, t);
   }
   if (!p.dead && typeof SP.drawActor === 'function') SP.drawActor(g, p, t);
   // hit flash on enemies (sprites also swap to a flash palette)
@@ -1623,12 +1680,15 @@ function frame(raid, dt, t0) {
   FX.world(raid, dt);
   drawStatic(map, t0);
   if (pf) profMark(pf, 0);
+  beamN = map.def && map.def.tower ? lighthouseBeam(map.def, t, raid.cond && raid.cond.fog) : null;
+  if (beamN && !inView(beamN.x, beamN.y, beamN.len)) beamN = null;
+  updateLamps(raid, map, p, dt);
+  updateGlimpses(raid, map, p, dt);
   drawWorld(raid, map, p, t);
   if (pf) profMark(pf, 1);
   if (!wispsReady || wispHeavy !== (raid.cond && raid.cond.fog === 'heavy')) initWisps(raid);
   updateWisps(dt);
   gatherLights(raid, p, t);
-  updateLamps(raid, map, p, dt);
   if (debug.fog) drawFog(raid, p, t);
   else showFog(false);
   if (pf) profMark(pf, 2);
@@ -1717,7 +1777,7 @@ export const Render = {
     const nC = raid && raid.containers ? raid.containers.length : 0;
     seenC = new Uint8Array(nC); visC = new Uint8Array(nC);
     markS.fill(0);
-    lampK.fill(0);
+    lampK.fill(0); glimK.fill(0);
     aqReset(AQ_WARMUP);
     stats.repaints = 0;
     if (!F) { F = makeCanvas(1, 1); fctx = F.getContext('2d'); }

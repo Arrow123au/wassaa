@@ -7,7 +7,8 @@
 //   start(f, fs, fx, fy, x0, y0, x1, y1)   this frame's buffer, its world transform and the world rect in view
 //   eye(p, R)                               who looks (position, facing) and how far
 //   drawCloudsBehind / drawClouds           smoke (with the dark behind it) and gas: the part walls hide / the part in sight
-//   drawShaft / shaftGlow                   the beam of a weapon lamp: thins the fog, lights it, lights the ground
+//   drawShaft / shaftGlow / shaftAt         the beam of a lamp: thins the fog, lights it, lights the ground / how much of it falls on a spot
+//   glimpseHole(a, k) / drawGlimpse(...)    somebody beyond the sight on whom such a light falls: gap in the fog / dark outline on lit ground
 //   warmHole(a) / drawWarm(g, a, t)         a person seen by a thermal device: gap in fog and smoke / glowing shape
 //   drawBlind(b, w, h)                      raid.blind: white, then the picture comes back in patches
 //
@@ -78,13 +79,20 @@ function setOf(name) {
   return s;
 }
 
-/** The beam of a lamp pointing east: apex at the left edge, soft sides, thinner with the distance. */
+/** Light of a beam at an angle th from its middle and at the share l of its length: soft sides, thinner with the distance. */
+const lobe = (th, l) => (1 - sstep((th - LAMP_HALF * 0.45) / (LAMP_HALF * 0.75))) * (1 - sstep((l - 0.12) / 0.88)) * Math.min(1, l / 0.05);
+/** The beam of a lamp pointing east: apex at the left edge. */
 function shaftAlpha(r, dx, dy) {
   const x = (dx + 1) / 2, y = dy * Math.tan(LAMP_HALF + 5 * DEG);
-  if (x <= 0) return 0;
-  const th = Math.abs(Math.atan2(y, x)), l = Math.sqrt(x * x + y * y);
-  const side = 1 - sstep((th - LAMP_HALF * 0.45) / (LAMP_HALF * 0.75));
-  return side * (1 - sstep((l - 0.12) / 0.88)) * Math.min(1, l / 0.05);
+  return x <= 0 ? 0 : lobe(Math.abs(Math.atan2(y, x)), Math.sqrt(x * x + y * y));
+}
+/** How much of a beam (apex bx, by, direction ang, length len in px) falls on a spot: 0..1, the same shape as its picture. */
+export function shaftAt(bx, by, ang, len, x, y) {
+  const dx = x - bx, dy = y - by, l = Math.sqrt(dx * dx + dy * dy) / len;
+  if (!(l < 1)) return 0;
+  let th = Math.abs(Math.atan2(dy, dx) - ang) % TAU;
+  if (th > Math.PI) th = TAU - th;
+  return lobe(th, l);
 }
 
 /** A warm body from above, facing east: head hottest, then shoulders and arms; the weapon in the hands is cold. */
@@ -112,6 +120,18 @@ function warmPicture() {
   return c;
 }
 
+/** The dark outline of a person from above, facing east: head, shoulders, arms and the weapon before them. */
+function outline(r, dx, dy) {
+  const x = dx * 20, y = dy * 20;                                         // world px from the body's centre
+  let h = Math.max(1 - Math.sqrt((x + 1.5) * (x + 1.5) / 46 + y * y / 140), 1 - Math.sqrt((x - 1.5) * (x - 1.5) + y * y) / 7);
+  for (let s = -1; s < 2; s += 2) {
+    const q = clamp(((x - 1) * 12.5 + (y - 9.5 * s) * -6.5 * s) / 198.5, 0, 1);
+    h = Math.max(h, 1 - Math.hypot(x - 1 - 12.5 * q, y - 9.5 * s + 6.5 * s * q) / 3.8);
+  }
+  if (x > 4 && x < 19) h = Math.max(h, 1 - Math.abs(y - 1) / 2.2);
+  return sstep(h / 0.3);
+}
+
 export function build() {
   for (const p of kept) p.id = -1;
   try {
@@ -125,6 +145,9 @@ export function build() {
       halo: alphaSprite(64, (r) => (r >= 1 ? 0 : Math.pow(1 - r, 1.6)), 255, 138, 52),
       warm: warmPicture(),
       leg: alphaSprite(24, (r) => 1 - sstep((r - 0.3) / 0.7), 214, 74, 30),
+      dark: alphaSprite(72, outline, 9, 13, 14),
+      foot: alphaSprite(24, (r) => 1 - sstep((r - 0.3) / 0.7), 9, 13, 14),
+      lit: alphaSprite(64, (r) => 1 - sstep((r - 0.25) / 0.75), 226, 230, 206),
     };
   } catch (e) { SP = null; }
 }
@@ -323,13 +346,13 @@ export function thin(x, y, r, k) {
 }
 
 /* ------------------------------------------------------------------------------------------ lamps */
-/** The beam in the fog: the dark gives way (k 0..1) and what remains of the fog is lit. */
-export function drawShaft(x, y, ang, len, k) {
+/** The beam in the fog: the dark gives way (cut: how far, at k = 1) and what remains of the fog is lit (k 0..1). */
+export function drawShaft(x, y, ang, len, k, cut = 0.74) {
   if (!SP || away(x + Math.cos(ang) * len * 0.5, y + Math.sin(ang) * len * 0.5, len * 0.6)) return;
   const c = Math.cos(ang) * fs, s = Math.sin(ang) * fs, h = len * Math.tan(LAMP_HALF + 5 * DEG);
   f.setTransform(c, s, -s, c, fx + x * fs, fy + y * fs);
   f.globalCompositeOperation = 'destination-out';
-  f.globalAlpha = 0.74 * k;
+  f.globalAlpha = cut * k;
   f.drawImage(SP.shaft, 0, -h, len, 2 * h);
   f.globalCompositeOperation = 'source-over';
   f.globalAlpha = 0.2 * k;
@@ -347,7 +370,34 @@ export function shaftGlow(g, S, ox, oy, x, y, ang, len, k) {
   g.globalAlpha = 1;
 }
 
+/* ------------------------------------------------------------------------------------------ outlines in the light */
+/** Somebody beyond the sight on whom a light falls (k 0..1): the fog gives way round him, just enough for his outline. */
+export function glimpseHole(a, k) { thin(a.x, a.y, 36, 0.72 * k); }
+
+/** He himself, on the game canvas: lit ground and the dark shape of a person before it, nothing of clothes or weapon. g: world transform. */
+export function drawGlimpse(g, a, t, k) {
+  if (!SP) return;
+  g.globalAlpha = 0.2 * k;
+  g.drawImage(SP.lit, a.x - 36, a.y - 36, 72, 72);
+  step(g, SP.foot, a, t, 0.8 * k);
+  g.globalAlpha = 0.92 * k;
+  g.save();
+  g.translate(a.x, a.y); g.rotate(a.aim ?? a.face ?? 0);
+  g.drawImage(SP.dark, -20, -20, 40, 40);
+  g.restore();
+  g.globalAlpha = 1;
+}
+
 /* ------------------------------------------------------------------------------------------ warmth */
+/** The two feet of somebody who walks (pic: a soft dot). */
+function step(g, pic, a, t, alpha) {
+  const sw = a.moving ? Math.sin(t * (a.sprinting ? 15.5 : 11)) * 5 : 0, mv = a.moving ? Math.atan2(a.vy || 0, a.vx || 0) : a.aim ?? a.face ?? 0;
+  const lx = Math.cos(mv), ly = Math.sin(mv);
+  g.globalAlpha = alpha;
+  g.drawImage(pic, a.x + lx * sw - ly * 5 - 7, a.y + ly * sw + lx * 5 - 7, 14, 14);
+  g.drawImage(pic, a.x - lx * sw + ly * 5 - 7, a.y - ly * sw - lx * 5 - 7, 14, 14);
+}
+
 /** Fog and smoke give way where a warm body stands, with a glow round it. */
 export function warmHole(a) {
   if (!SP || away(a.x, a.y, 60)) return;
@@ -364,14 +414,10 @@ export function warmHole(a) {
 /** The person as the thermal device shows him: heat and movement, no clothes, no weapon, no face. g: world transform. */
 export function drawWarm(g, a, t) {
   if (!SP) return;
-  const ang = a.aim ?? a.face ?? 0, sw = a.moving ? Math.sin(t * (a.sprinting ? 15.5 : 11)) * 5 : 0, mv = a.moving ? Math.atan2(a.vy || 0, a.vx || 0) : ang;
-  const lx = Math.cos(mv), ly = Math.sin(mv);
-  g.globalAlpha = 0.85;
-  g.drawImage(SP.leg, a.x + lx * sw - ly * 5 - 7, a.y + ly * sw + lx * 5 - 7, 14, 14);
-  g.drawImage(SP.leg, a.x - lx * sw + ly * 5 - 7, a.y - ly * sw - lx * 5 - 7, 14, 14);
+  step(g, SP.leg, a, t, 0.85);
   g.globalAlpha = 1;
   g.save();
-  g.translate(a.x, a.y); g.rotate(ang);
+  g.translate(a.x, a.y); g.rotate(a.aim ?? a.face ?? 0);
   g.drawImage(SP.warm, -20, -20, 40, 40);
   g.restore();
 }
