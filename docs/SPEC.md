@@ -53,7 +53,8 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
   in simulation code (visual-only jitter may use Math.random).
 - Page runs in a sandboxed iframe: no alert/confirm/prompt, no window.open, no downloads, storage may
   throw (always try/catch), audio/fullscreen only from user gestures.
-- Everything must work from 320×568 upright and 568×320 sideways up to desktop; primary target 844×390 landscape phone.
+- Everything must work from 320×568 upright and 568×320 sideways up to 3840×2000; primary target 844×390 landscape phone. An iPad
+  and a large window on a computer show the same layouts drawn larger (js/core/scale.js, SYSTEMS.md §19).
 - Values shown in UI: numbers go through `fmt()` (`js/core/util.js`), never through `toLocaleString` or `Intl` (slow on phones).
 
 ## 2. File ownership
@@ -339,6 +340,9 @@ it off), R3 next kind, L1 heal (again = stop), × interact, ○ sneak, □ reloa
 inventory, ↓ body, ← next extraction, Options pause. In the menus a ring goes from thing to thing: d-pad or left stick move it, × decides,
 ○ goes back, L1/R1 turn the tabs over, L2/R2 the inner tabs or the parts of the bags, the right stick scrolls; on an item × opens its
 card, □ moves it on, △ takes it into the hand. How it works, and what a new screen has to do for it: SYSTEMS.md §17.
+On a tablet (upright 480 × 880 px and more, lying 690 px high and more) the sticks rest 32 px from the edge at 66 % of the height (76 %
+upright), with the buttons in the same places around them, 1.15 times as large. In a scaled page the touch controls count in px of the
+page, `Input.state.mouse` in px of the window.
 The player reads all this in 設定 (`HOW` in js/ui/settingsui.js): change both together.
 
 ## 6. Art direction

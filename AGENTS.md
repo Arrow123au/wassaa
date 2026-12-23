@@ -29,6 +29,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 - 用語：セーフポーチは「倒れても残る」、品物の助数詞は「点」、制御盤は「起動する」、体力は「HP」、「全部」は「すべて」、赤い灯は「発炎筒」（「発煙筒」とは書かない）、出口は「脱出地点」、鍵のかかった部屋は「保管庫」。プレイヤーの呼び名は出さないか「客」「同業者」（「ランナー」は他のゲームの用語なので使わない）。使わない語は `tests/words.test.mjs` が見つける。
 - 拠点の画面の文は、`js/ui/dialog.js` の `ph()`（見出しやラベル）、`nm()`（品物の名前）、`tx()`（説明文）に通す。行の終わりに1文字だけ残らず、値段やカタカナの語が途中で切れない。`tx()` は文節で折り返す。`ph()` は句読点と `|` の所でだけ折り返すので、狭い列に長い句を置くときは `|` を足す。
 - **コントローラーでも操作できること**：押せる物は `<button>` で作る。新しい画面は `tests/pad.e2e.mjs` の `SCENES` に足す（決まりは `docs/SYSTEMS.md` §17）。
+- **大きい画面でも崩れないこと**：iPad とパソコンでは、同じ配置を大きく描く。`getBoundingClientRect()` や `clientX` は `js/core/scale.js` の `rectOf()`・`lay()` で直してから使い、CSS では `vw`・`vh` の代わりに `var(--vw)`・`var(--vh)` を使う（`docs/SYSTEMS.md` §19）。
 - 狭い場所（ボタン、チップ、HUD）からはみ出さないか、`node tools/smoke.mjs --shots` の画面写真（`.shots/`）で確かめる。
 
 ## フォント
@@ -61,6 +62,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 霧中通信 E2E（4マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | レイドの HUD の重なり・はみ出し（全サイズ・左右・大きさ 3 段階、`--shots=<dir>` で画像） | `node tests/hudlayout.mjs` |
+| すべての画面を iPad とパソコンの 19 の窓で（はみ出し、文字と押せる大きさ、押した場所、ドラッグ。`--group=ipad`・`split`・`pc`・`wide`） | `node tests/screens.e2e.mjs` |
 | レイドの HUD E2E（手当て・投擲・弾詰まり・警告を実際のタップで） | `node tests/hud.e2e.mjs` |
 | 持ち物の E2E（一杯の倉庫で、絞り込み・検索・整理・まとめ売り・銃の改造・ドラッグ。6つの画面サイズ、文字切れ） | `node tests/inv.e2e.mjs` |
 | 音（全効果音と曲の音量・途切れ） | `node tools/audiocheck.mjs --quiet` |
@@ -72,7 +74,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 場所 | 中身 |
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
-| `js/core/` | セーブ（save.js）、入力（input.js）とコントローラー（pad.js）、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
+| `js/core/` | セーブ（save.js）、入力（input.js）とコントローラー（pad.js）、大きい窓での拡大（scale.js）、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
 | `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js）、調査（dive.js）、銃の持ち味（traits.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、検疫岬の設備は cape.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
