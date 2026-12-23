@@ -430,10 +430,12 @@ export const ITEMS = {
 
 // ───────────────────────────── what the newer systems need to know about the items above ─────────────────────────────
 const MORE = {
-  // weapons: platform (parts that fit), reliability, sound set
-  pistol_hound: { fam: 'hnd', rel: 1.1 }, smg_wasp: { fam: 'wsp', rel: 0.95 }, sg_mule: { fam: 'mul', rel: 1.15 }, ar_kestrel: { fam: 'kes', rel: 1 },
-  br_vulture: { fam: 'vul', rel: 0.95 }, dmr_heron: { fam: 'her', rel: 1 }, smg_tern: { fam: 'trn', rel: 1, sup: 1 }, dmr_shear: { fam: 'she', rel: 1.05 },
-  sg_cormorant: { fam: 'cor', rel: 0.9 }, ar_gannet: { fam: 'vul', rel: 1.05, sup: 1 },
+  // weapons: platform (parts that fit), reliability, 持ち味, and what sets them apart since BETA 0.9
+  pistol_hound: { fam: 'hnd', rel: 1.1, tr: 'sure' }, smg_wasp: { fam: 'wsp', rel: 0.95, tr: 'stride', rpm: 850, moveSpread: 2, spread: 4.5, noise: 820 },
+  sg_mule: { fam: 'mul', rel: 1.15, tr: 'shell' }, ar_kestrel: { fam: 'kes', rel: 1, tr: 'groove' }, br_vulture: { fam: 'vul', rel: 0.95, tr: 'shred', rpm: 550, dmgMul: 1.1 },
+  dmr_heron: { fam: 'her', rel: 1, tr: 'far', rpm: 200, dmgMul: 1.25 }, smg_tern: { fam: 'trn', rel: 1, sup: 1, tr: 'ambush', range: 470, spread: 3 },
+  dmr_shear: { fam: 'she', rel: 1.05, tr: 'rest', rpm: 400, bloom: 1.15, dmgMul: 1 }, sg_cormorant: { fam: 'cor', rel: 0.9, tr: 'snap', moveSpread: 1.9, equip: 0.48, dmgMul: 0.9 },
+  ar_gannet: { fam: 'vul', rel: 1.05, sup: 1, tr: 'sure' },
   // protection: material, what is covered besides the chest
   vest_soft: { mat: 'aramid', cov: ['belly'] }, vest_plate: { mat: 'ceramic', cov: [] }, vest_heavy: { mat: 'steel', cov: ['belly', 'neck', 'arms'] },
   helm_cap: { mat: 'poly' }, helm_combat: { mat: 'comp' }, helm_heavy: { mat: 'steel', face: 1, hear: -15, sight: -5 },

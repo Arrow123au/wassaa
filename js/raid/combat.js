@@ -1,6 +1,7 @@
 // Bullet simulation (core): swept segment vs tiles (DDA) and vs actor circles.
 import { COMBAT, PX_PER_M } from '../config.js';
 import { emit } from '../core/events.js';
+import { bounce, graze, leave, meet, pass } from './traits.js';
 
 /** Segment p0->p1 vs circle: smallest t in [0,1] where the segment enters the circle, or -1. */
 export function segCircle(x0, y0, x1, y1, cx, cy, r) {
@@ -20,14 +21,21 @@ export function segCircle(x0, y0, x1, y1, cx, cy, r) {
 
 /**
  * Damage multiplier of a round with ammo `falloff` ({ full, half, min } in metres, see items.js) at `distPx` from
- * the muzzle: 1 up to `full`, falling linearly to 0.5 at `half`, never below `min`. No falloff data → 1.
+ * the muzzle: 1 up to `full`, falling linearly to 0.5 at `half`, never below `min`. No falloff data → 1. reach: how much
+ * further than usual the barrel holds the shot together.
  */
-export function falloffMul(f, distPx) {
+export function falloffMul(f, distPx, reach = 1) {
   if (!f) return 1;
-  const m = distPx / PX_PER_M;
+  const m = distPx / PX_PER_M / reach;
   if (m <= f.full) return 1;
   const k = 1 - 0.5 * (m - f.full) / Math.max(0.1, f.half - f.full);
   return Math.max(f.min ?? 0, k);
+}
+
+/** What a single round is worth after distPx out of a gun with this range (px): everything near by, COMBAT.reach.left of it at the end. */
+export function reachMul(range, distPx) {
+  const r = COMBAT.reach, k = (distPx / (range || 900) - r.from) / (1 - r.from);
+  return k <= 0 ? 1 : 1 - (1 - r.left) * Math.min(1, k);
 }
 
 /** Distance from point to segment (for near-miss detection). */
@@ -54,7 +62,7 @@ export function updateBullets(raid, dt) {
     const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
     b.life -= dt;
     // walls / cover
-    const hit = map.rayBullet(b.x, b.y, nx, ny, b.ox, b.oy);
+    const hit = map.rayBullet(b.x, b.y, nx, ny, b.ox, b.oy, b.tr === 'bore');
     const wallHit = hit.hit;
     const tWall = wallHit ? hit.t : 1;
     const hx = hit.x, hy = hit.y, htx = hit.tx, hty = hit.ty, hnx = hit.nx, hny = hit.ny, hblock = hit.block;
@@ -63,7 +71,7 @@ export function updateBullets(raid, dt) {
     const acts = raid.actors;
     for (let k = 0; k < acts.length; k++) {
       const a = acts[k];
-      if (a.dead || a === b.owner) continue;
+      if (a.dead || a === b.owner || a === b.thru) continue;
       // cheap reject
       const mx = (b.x + nx) * 0.5 - a.x, my = (b.y + ny) * 0.5 - a.y;
       const reach = a.r + Math.abs(nx - b.x) + Math.abs(ny - b.y);
@@ -75,13 +83,18 @@ export function updateBullets(raid, dt) {
       const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
       const ang = Math.atan2(b.vy, b.vx);
       if (b.owner === player) raid.stats.hits++;
-      const dmg = b.falloff ? b.dmg * falloffMul(b.falloff, Math.hypot(ix - b.ox, iy - b.oy)) : b.dmg;
-      const res = best.takeHit(raid, { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: Math.hypot(ix - b.ox, iy - b.oy) / PX_PER_M, from: b.owner, ang, x: ix, y: iy });
+      const far = Math.hypot(ix - b.ox, iy - b.oy), dmg = b.dmg * (b.falloff ? falloffMul(b.falloff, far, b.range / COMBAT.reach.shot) : b.slug ? 1 : reachMul(b.range, far));
+      const h = { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: far / PX_PER_M, from: b.owner, ang, x: ix, y: iy, own: b.strong ? 1 : 0 };
+      if (b.tr) meet(b, best, h);
+      const res = best.takeHit(raid, h);
+      if ((b.tr || b.lit || b.stop) && !best.dead) leave(raid, b, best);
       if (res && b.owner === player) raid.stats.dmgDealt += res.dmg;
       if (res && best === player) raid.stats.dmgTaken += res.dmg;
-      list.splice(i, 1);
+      if (b.tr === 'pin') graze(raid, b, b.px, b.py, ix, iy);
+      if (!pass(b, best, ix, iy)) list.splice(i, 1);
       continue;
     }
+    if (b.tr === 'pin') graze(raid, b, b.x, b.y, wallHit ? hx : nx, wallHit ? hy : ny);
     // near miss on the player
     if (!b.whizzed && player && !player.dead && b.owner !== player) {
       if (segDist2(b.x, b.y, nx, ny, player.x, player.y) < whiz2) {
@@ -96,7 +109,7 @@ export function updateBullets(raid, dt) {
       emit('impact', { x: hx, y: hy, ang: Math.atan2(b.vy, b.vx), nx: hnx, ny: hny, surface, block: hblock, b });
       // audible impact near where it lands (helps AI locate incoming fire a bit)
       raid.emitNoise(hx, hy, 160, 'impact', b.owner);
-      list.splice(i, 1);
+      if (!bounce(b, hx, hy, hnx, hny)) list.splice(i, 1);
       continue;
     }
     b.x = nx; b.y = ny;

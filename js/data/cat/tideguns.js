@@ -4,154 +4,154 @@ import { table } from './row.js';
 export default [
   ...table('weapon', `
     @ cls=pistol fam=hnd
-    pistol_mikawa | ミカワ 潮9 | ミカワ | tg_hnd #86674c #495867 *bird | 1700 | 1 | 渡し舟の船頭が腰に差した。小ぶりで抜く手を選ばない。 | kg=0.86 cal=9mm mag=13 rpm=360 acc=0.98 ctl=0.92 han=1.1 dmg=0.96 rng=0.93 rel=0.97 noi=1
-    pistol_mutsugoro | ムツゴロウ 潮56 | ムツゴロ | tg_hnd.1 #77867c #473b36 *crab | 1700 | 1 | 泥をかぶっても動くよう、遊びを大きく取った小口径。 | kg=0.72 cal=22 mag=14 rpm=400 acc=0.96 ctl=0.96 han=0.92 dmg=0.92 rng=0.96 rel=1.1 noi=0.94
-    pistol_isoumi | イソウミウシ 潮114 | ウミウシ | tg_hnd.2 #8d704c #443f3f *flame | 3500 | 2 | 小さな角が左右に二本。握りを固めないと銃口が大きく跳ねる。 | kg=1.13 cal=45 mag=10 rpm=330 acc=0.98 ctl=0.9 han=0.94 dmg=1.1 rng=1.05 rel=0.99 noi=1.12
-    pistol_ishimochi | イシモチ 潮9 | イシモチ | tg_hnd.3 #687372 #364a4b *wave | 3300 | 2 | 握りの底に鉛を仕込み、次の一発に備える。 | kg=0.98 cal=9mm mag=16 rpm=390 acc=0.99 ctl=1.14 han=0.95 dmg=0.96 rng=0.95 rel=0.97 noi=1
-    pistol_shirogisu | シロギス 潮56 | シロギス | tg_hnd.4 #40595c #9ca69a *fish | 5100 | 3 | 砂浜の射的場で景品を取りすぎ、持ち込みを断られた一丁。 | kg=0.81 cal=22 mag=18 rpm=450 acc=1.2 ctl=0.99 han=0.97 dmg=0.96 rng=1.06 rel=0.96 noi=1.05
-    pistol_gazami | ガザミ 潮114 | ガザミ | tg_hnd.5 #82734c #4d5e63 *crab | 7700 | 4 | 黒崎の岸壁に残る蟹の印。厚手の手袋で扱える。 | kg=1.15 cal=45 mag=12 rpm=370 acc=1.02 ctl=1.07 han=0.97 dmg=1.01 rng=1.04 rel=1.22 noi=1.05
+    pistol_mikawa | ミカワ 潮9 | ミカワ | tg_hnd #86674c #495867 *bird | 1700 | 1 | 渡し舟の船頭が腰に差した。小ぶりで抜く手を選ばない。 | kg=0.86 cal=9mm mag=13 rpm=350 acc=0.96 ctl=0.84 han=1.21 dmg=0.93 rng=0.86 rel=0.95 noi=1
+    pistol_mutsugoro | ムツゴロウ 潮56 | ムツゴロ | tg_hnd.1 #77867c #473b36 *crab | 1700 | 1 | 泥をかぶっても動くよう、遊びを大きく取った小口径。 | kg=0.72 cal=22 mag=14 rpm=410 acc=0.92 ctl=0.92 han=0.85 dmg=0.87 rng=0.92 rel=1.19 noi=0.91
+    pistol_isoumi | イソウミウシ 潮114 | ウミウシ | tg_hnd.2 #8d704c #443f3f *flame | 3500 | 2 | 小さな角が左右に二本。握りを固めないと銃口が大きく跳ねる。 | kg=1.13 cal=45 mag=10 rpm=310 acc=0.96 ctl=0.8 han=0.88 dmg=1.18 rng=1.1 rel=0.98 noi=1.19
+    pistol_ishimochi | イシモチ 潮9 | イシモチ | tg_hnd.3 #687372 #364a4b *wave | 3300 | 2 | 握りの底に鉛を仕込み、次の一発に備える。 | kg=0.98 cal=9mm mag=16 rpm=400 acc=0.98 ctl=1.32 han=0.9 dmg=0.93 rng=0.9 rel=0.95 noi=1
+    pistol_shirogisu | シロギス 潮56 | シロギス | tg_hnd.4 #40595c #9ca69a *fish | 5100 | 3 | 砂浜の射的場で景品を取りすぎ、持ち込みを断られた一丁。 | kg=0.81 cal=22 mag=18 rpm=500 acc=1.47 ctl=0.98 han=0.94 dmg=0.93 rng=1.12 rel=0.93 noi=1.08
+    pistol_gazami | ガザミ 潮114 | ガザミ | tg_hnd.5 #82734c #4d5e63 *crab | 7700 | 4 | 黒崎の岸壁に残る蟹の印。厚手の手袋で扱える。 | kg=1.15 cal=45 mag=12 rpm=370 acc=1.04 ctl=1.15 han=0.94 dmg=1.02 rng=1.08 rel=1.43 noi=1.08
 
     @ cls=pistol fam=kwz
-    pistol_himedaka | ヒメダカ 潮56 | ヒメダカ | tg_kwz #5b3f36 #657479 *bird | 1700 | 1 | 救命胴衣の胸に縫い込める。波止場の用心に。 | kg=0.4 cal=22 mag=8 rpm=415 acc=0.93 ctl=0.94 han=1.1 dmg=0.94 rng=0.9 rel=0.97 noi=1.05
-    pistol_haze | ハゼ 潮9 | ハゼ | tg_kwz.1 #414445 #7c8d83 *wave | 3900 | 2 | 手のひらに張りつくゴムの背。片手でも暴れにくい。 | kg=0.52 cal=9mm mag=7 rpm=375 acc=1 ctl=1.1 han=0.97 dmg=0.96 rng=0.97 rel=1.01 noi=1
-    pistol_amenbo | アメンボ 潮56 | アメンボ | tg_kwz.2 #445664 #86584b *drop | 5300 | 3 | 釣り堀で水をはねるより小さな音。筒まで含めて帽子に隠れる。 | kg=0.47 cal=22 mag=10 rpm=460 acc=1.02 ctl=1.03 han=1.02 dmg=1.03 rng=0.97 rel=1.07 noi=0.5 sup=1 no=mz
-    pistol_shirasu | シラス 潮114 | シラス | tg_kwz.3 #86674c #495867 *bird | 7700 | 4 | 漁師の内ポケットから出た。短い銃身で大粒の弾を送る。 | kg=0.75 cal=45 mag=8 rpm=320 acc=1.03 ctl=0.99 han=1.2 dmg=1.04 rng=0.97 rel=1.1 noi=1.05
+    pistol_himedaka | ヒメダカ 潮56 | ヒメダカ | tg_kwz #5b3f36 #657479 *bird | 1700 | 1 | 救命胴衣の胸に縫い込める。波止場の用心に。 | kg=0.4 cal=22 mag=8 rpm=440 acc=0.86 ctl=0.88 han=1.21 dmg=0.9 rng=0.81 rel=0.95 noi=1.08
+    pistol_haze | ハゼ 潮9 | ハゼ | tg_kwz.1 #414445 #7c8d83 *wave | 3900 | 2 | 手のひらに張りつくゴムの背。片手でも暴れにくい。 | kg=0.52 cal=9mm mag=7 rpm=370 acc=1 ctl=1.22 han=0.94 dmg=0.93 rng=0.94 rel=1.02 noi=1
+    pistol_amenbo | アメンボ 潮56 | アメンボ | tg_kwz.2 #445664 #86584b *drop | 5300 | 3 | 釣り堀で水をはねるより小さな音。筒まで含めて帽子に隠れる。 | kg=0.47 cal=22 mag=10 rpm=510 acc=1.04 ctl=1.06 han=1.04 dmg=1.05 rng=0.94 rel=1.13 noi=0.5 sup=1 no=mz
+    pistol_shirasu | シラス 潮114 | シラス | tg_kwz.3 #86674c #495867 *bird | 7700 | 4 | 漁師の内ポケットから出た。短い銃身で大粒の弾を送る。 | kg=0.75 cal=45 mag=8 rpm=290 acc=1.06 ctl=0.98 han=1.44 dmg=1.07 rng=0.94 rel=1.19 noi=1.08
 
     @ cls=pistol fam=rvl
-    pistol_wakame | ワカメ 潮56 | ワカメ | tg_rvl #834937 #424d52 *wave | 1600 | 1 | 指に沿って曲げた木の握り。潮を吸って少し膨らんだ。 | kg=0.69 cal=22 mag=7 rpm=350 acc=0.95 ctl=1.1 han=0.93 dmg=0.94 rng=0.97 rel=0.96 noi=1.05
-    pistol_yanagi | ヤナギ 潮91 | ヤナギ | tg_rvl.1 #4a4940 #869893 *bird | 3900 | 2 | 角を落とした五連発。袖から引き抜くときに布をかまない。 | kg=0.93 cal=357 mag=5 rpm=315 acc=0.95 ctl=0.95 han=1.16 dmg=0.96 rng=0.95 rel=1.03 noi=0.94
-    pistol_shijimi | シジミ 潮114 | シジミ | tg_rvl.2 #374b4f #85867d *flame | 5600 | 3 | 川底の貝のような黒い筒。重い弾に見合う手応えがある。 | kg=1.14 cal=45 mag=6 rpm=320 acc=1.01 ctl=0.89 han=1.01 dmg=1.14 rng=1.03 rel=1.07 noi=1.12
-    pistol_akoya | アコヤ 潮91 | アコヤ | tg_rvl.3 #5b3f36 #657479 *fish | 8500 | 4 | 貝を埋めた照星が夕日に光る。三ツ瀬の老猟師の注文品。 | kg=1.19 cal=357 mag=7 rpm=350 acc=1.17 ctl=0.97 han=0.97 dmg=1.04 rng=1.09 rel=1.08 noi=0.94
-    pistol_suzume | スズメダイ 潮91 | スズメ | tg_rvl.4 #414445 #7c8d83 *crane | 11400 | 5 | 島の灯台守に渡した長銃身。離れ岩の標的にも届く。 | kg=1.23 cal=357 mag=8 rpm=380 acc=1.13 ctl=1.02 han=0.97 dmg=1.08 rng=1.22 rel=1.02 noi=1.05
+    pistol_wakame | ワカメ 潮56 | ワカメ | tg_rvl #834937 #424d52 *wave | 1600 | 1 | 指に沿って曲げた木の握り。潮を吸って少し膨らんだ。 | kg=0.69 cal=22 mag=7 rpm=340 acc=0.9 ctl=1.22 han=0.86 dmg=0.9 rng=0.94 rel=0.93 noi=1.08
+    pistol_yanagi | ヤナギ 潮91 | ヤナギ | tg_rvl.1 #4a4940 #869893 *bird | 3900 | 2 | 角を落とした五連発。袖から引き抜くときに布をかまない。 | kg=0.93 cal=357 mag=5 rpm=280 acc=0.9 ctl=0.9 han=1.35 dmg=0.93 rng=0.9 rel=1.05 noi=0.91
+    pistol_shijimi | シジミ 潮114 | シジミ | tg_rvl.2 #374b4f #85867d *flame | 5600 | 3 | 川底の貝のような黒い筒。重い弾に見合う手応えがある。 | kg=1.14 cal=45 mag=6 rpm=290 acc=1.02 ctl=0.78 han=1.02 dmg=1.25 rng=1.06 rel=1.13 noi=1.19
+    pistol_akoya | アコヤ 潮91 | アコヤ | tg_rvl.3 #5b3f36 #657479 *fish | 8500 | 4 | 貝を埋めた照星が夕日に光る。三ツ瀬の老猟師の注文品。 | kg=1.19 cal=357 mag=7 rpm=340 acc=1.39 ctl=0.94 han=0.94 dmg=1.07 rng=1.19 rel=1.15 noi=0.91
+    pistol_suzume | スズメダイ 潮91 | スズメ | tg_rvl.4 #414445 #7c8d83 *crane | 11400 | 5 | 島の灯台守に渡した長銃身。離れ岩の標的にも届く。 | kg=1.23 cal=357 mag=8 rpm=380 acc=1.29 ctl=1.04 han=0.94 dmg=1.14 rng=1.49 rel=1.04 noi=1.08
 
     @ cls=pistol fam=gul
-    pistol_shiira | シイラ 潮56 | シイラ | tg_gul #385664 #777664 *crane | 1700 | 1 | 荒磯を走る青い影。旧式の長い銃身に新しい握りを合わせた。 | kg=0.84 cal=22 mag=12 rpm=430 acc=0.97 ctl=0.93 han=0.85 dmg=0.96 rng=1.11 rel=0.96 noi=1.05
-    pistol_gima | ギマ 潮57 | ギマ | tg_gul.1 #5b6043 #3d4346 *bird | 3500 | 2 | 護岸の巡察用。波消しの隙間を抜ける間も邪魔にならない。 | kg=0.74 cal=57 mag=15 rpm=410 acc=1.01 ctl=0.95 han=1.14 dmg=0.96 rng=0.91 rel=1.01 noi=1
-    pistol_ararek | アラレ 潮57 | アラレ | tg_gul.2 #556050 #636969 *wave | 5100 | 3 | 反動を逃がす刻みが、港の石畳のように並ぶ。 | kg=0.93 cal=57 mag=19 rpm=450 acc=1.05 ctl=1.19 han=0.95 dmg=0.97 rng=0.99 rel=0.97 noi=0.94
-    pistol_isohiyo | イソヒヨ 潮57 | イソヒヨ | tg_gul.3 #834937 #424d52 *fish | 8600 | 4 | 競技場の最後列から中心を射抜いた記録が残る。 | kg=0.9 cal=57 mag=21 rpm=420 acc=1.16 ctl=1.05 han=0.96 dmg=1.03 rng=1.08 rel=1.02 noi=0.97
-    pistol_kawasemi | カワセミ 潮57 | カワセミ | tg_gul.4 #4a4940 #869893 *fish | 11000 | 5 | 霧浜工廠の試験品。ひらりと構え、水面の小さな的を拾う。 | kg=0.78 cal=57 mag=17 rpm=470 acc=1.2 ctl=1.06 han=0.97 dmg=1.02 rng=1.12 rel=1.07 noi=0.94
+    pistol_shiira | シイラ 潮56 | シイラ | tg_gul #385664 #777664 *crane | 1700 | 1 | 荒磯を走る青い影。旧式の長い銃身に新しい握りを合わせた。 | kg=0.84 cal=22 mag=12 rpm=460 acc=0.94 ctl=0.86 han=0.72 dmg=0.93 rng=1.23 rel=0.93 noi=1.08
+    pistol_gima | ギマ 潮57 | ギマ | tg_gul.1 #5b6043 #3d4346 *bird | 3500 | 2 | 護岸の巡察用。波消しの隙間を抜ける間も邪魔にならない。 | kg=0.74 cal=57 mag=15 rpm=430 acc=1.02 ctl=0.9 han=1.3 dmg=0.93 rng=0.83 rel=1.02 noi=1
+    pistol_ararek | アラレ 潮57 | アラレ | tg_gul.2 #556050 #636969 *wave | 5100 | 3 | 反動を逃がす刻みが、港の石畳のように並ぶ。 | kg=0.93 cal=57 mag=19 rpm=500 acc=1.11 ctl=1.44 han=0.9 dmg=0.95 rng=0.98 rel=0.95 noi=0.91
+    pistol_isohiyo | イソヒヨ 潮57 | イソヒヨ | tg_gul.3 #834937 #424d52 *fish | 8600 | 4 | 競技場の最後列から中心を射抜いた記録が残る。 | kg=0.9 cal=57 mag=21 rpm=440 acc=1.37 ctl=1.11 han=0.92 dmg=1.05 rng=1.17 rel=1.04 noi=0.96
+    pistol_kawasemi | カワセミ 潮57 | カワセミ | tg_gul.4 #4a4940 #869893 *fish | 11000 | 5 | 霧浜工廠の試験品。ひらりと構え、水面の小さな的を拾う。 | kg=0.78 cal=57 mag=17 rpm=530 acc=1.47 ctl=1.13 han=0.94 dmg=1.03 rng=1.25 rel=1.13 noi=0.91
 
     @ cls=smg fam=wsp
-    smg_irako | イラコ 流9 | イラコ | tg_wsp #70432c #434440 *crab | 6700 | 1 | 網小屋にまとめて配られた旧型。古い弾にも機嫌がいい。 | kg=2.2 cal=9mm mag=24 rpm=670 auto=1 acc=0.92 ctl=0.99 han=0.89 dmg=0.96 rng=0.92 rel=1.13 noi=0.94
-    smg_hasami | ハサミムシ 流114 | ハサミ | tg_wsp.1 #564338 #788079 *flame | 8400 | 1 | 銃床を畳むときに指を挟んだ工員が名付けた。 | kg=2.65 cal=45 mag=22 rpm=610 auto=1 acc=0.93 ctl=0.84 han=0.91 dmg=1.1 rng=1.03 rel=0.97 noi=1.12
-    smg_benishiji | ベニシジミ 流9 | ベニシジ | tg_wsp.2 #68625b #343d41 *bird | 9700 | 2 | 細い階段の踊り場で向きを変えるのにちょうどいい。 | kg=1.88 cal=9mm mag=28 rpm=800 auto=1 acc=0.99 ctl=0.92 han=1.15 dmg=0.94 rng=0.95 rel=1.03 noi=0.97
-    smg_kumo | アシダカ 流114 | アシダカ | tg_wsp.3 #385664 #777664 *wave | 14400 | 3 | 桟橋の詰所に残っていた。肩付けが浅くても狙いが戻る。 | kg=2.4 cal=45 mag=26 rpm=720 auto=1 acc=1.03 ctl=1.17 han=0.96 dmg=1.01 rng=0.96 rel=1.04 noi=1.05
-    smg_gin | イシガケ 流57 | イシガケ | tg_wsp.4 #5b6043 #3d4346 *fish | 13900 | 3 | 三発で止まる。酒場の柱の三角の穴はこれで開いた。 | kg=2.27 cal=57 mag=32 rpm=870 burst=3 acc=1.15 ctl=0.98 han=0.97 dmg=0.99 rng=1.07 rel=1 noi=0.94
-    smg_umibou | ウミボタル 流9 | 海ボタル | tg_wsp.5 #556050 #636969 *wave | 18400 | 4 | 港を包囲した夜の装備。弾倉を替えずに長く撃てる。 | kg=2.76 cal=9mm mag=42 rpm=940 auto=1 acc=1.07 ctl=1.16 han=0.95 dmg=1.03 rng=1.04 rel=1.07 noi=1.05
-    smg_eri | エリマキ 流57 | エリマキ | tg_wsp.6 #834937 #424d52 *crane | 24000 | 5 | 一筋先の通りまで弾が伸びる。筒の先が襟のように広がる。 | kg=2.1 cal=57 mag=38 rpm=980 auto=1 acc=1.08 ctl=1.05 han=0.96 dmg=1.11 rng=1.2 rel=1.05 noi=1
+    smg_irako | イラコ 流9 | イラコ | tg_wsp #70432c #434440 *crab | 6700 | 1 | 網小屋にまとめて配られた旧型。古い弾にも機嫌がいい。 | kg=2.2 cal=9mm mag=24 rpm=620 auto=1 acc=0.84 ctl=0.98 han=0.79 dmg=0.93 rng=0.85 rel=1.25 noi=0.91
+    smg_hasami | ハサミムシ 流114 | ハサミ | tg_wsp.1 #564338 #788079 *flame | 8400 | 1 | 銃床を畳むときに指を挟んだ工員が名付けた。 | kg=2.65 cal=45 mag=22 rpm=540 auto=1 acc=0.86 ctl=0.69 han=0.83 dmg=1.18 rng=1.06 rel=0.95 noi=1.19
+    smg_benishiji | ベニシジミ 流9 | ベニシジ | tg_wsp.2 #68625b #343d41 *bird | 9700 | 2 | 細い階段の踊り場で向きを変えるのにちょうどいい。 | kg=1.88 cal=9mm mag=28 rpm=820 auto=1 acc=0.98 ctl=0.84 han=1.32 dmg=0.9 rng=0.9 rel=1.05 noi=0.96
+    smg_kumo | アシダカ 流114 | アシダカ | tg_wsp.3 #385664 #777664 *wave | 14400 | 3 | 桟橋の詰所に残っていた。肩付けが浅くても狙いが戻る。 | kg=2.4 cal=45 mag=26 rpm=690 auto=1 acc=1.06 ctl=1.39 han=0.92 dmg=1.02 rng=0.92 rel=1.07 noi=1.08
+    smg_gin | イシガケ 流57 | イシガケ | tg_wsp.4 #5b6043 #3d4346 *fish | 13900 | 3 | 三発で止まる。酒場の柱の三角の穴はこれで開いた。 | kg=2.27 cal=57 mag=32 rpm=860 burst=3 acc=1.34 ctl=0.96 han=0.94 dmg=0.98 rng=1.14 rel=1 noi=0.91
+    smg_umibou | ウミボタル 流9 | 海ボタル | tg_wsp.5 #556050 #636969 *wave | 18400 | 4 | 港を包囲した夜の装備。弾倉を替えずに長く撃てる。 | kg=2.76 cal=9mm mag=42 rpm=1050 auto=1 acc=1.15 ctl=1.37 han=0.9 dmg=1.05 rng=1.08 rel=1.13 noi=1.08
+    smg_eri | エリマキ 流57 | エリマキ | tg_wsp.6 #834937 #424d52 *crane | 24000 | 5 | 一筋先の通りまで弾が伸びる。筒の先が襟のように広がる。 | kg=2.1 cal=57 mag=38 rpm=1120 auto=1 acc=1.18 ctl=1.11 han=0.92 dmg=1.19 rng=1.44 rel=1.09 noi=1
 
     @ cls=smg fam=trn
-    smg_shiosai | ウミスズメ 流9 | ウミ雀 | tg_trn #687372 #364a4b *drop | 10800 | 2 | 木造の船を回る夜警用。銃声が船内に響きにくい。 | kg=2.05 cal=9mm mag=18 rpm=680 auto=1 acc=1.03 ctl=1.05 han=0.94 dmg=0.96 rng=0.96 rel=1.05 noi=0.5 sup=1
-    smg_sayo | ヨタカ 流114 | ヨタカ | tg_trn.1 #40595c #9ca69a *drop | 11000 | 2 | 沖の密漁船で見つかった。太い筒に麻縄を巻いてある。 | kg=2.65 cal=45 mag=21 rpm=650 auto=1 acc=1.02 ctl=1.07 han=0.97 dmg=1 rng=0.96 rel=1.02 noi=0.5 sup=1
-    smg_koori | コオリガモ 流9 | 氷ガモ | tg_trn.2 #82734c #4d5e63 *drop | 14300 | 3 | 寒い海で使う消音銃。短く三発、霧の向こうに消える。 | kg=2.27 cal=9mm mag=30 rpm=860 burst=3 acc=1.05 ctl=1.02 han=1.02 dmg=0.98 rng=0.96 rel=1.13 noi=0.5 sup=1
-    smg_nagi | ハイイロ 流短 | ハイイロ | tg_trn.3 #70432c #434440 *drop | 18700 | 4 | 短い小銃弾を飲む。発砲音より先に金具の音を聞く。 | kg=3.22 cal=762s mag=24 rpm=650 auto=1 acc=1.06 ctl=1.04 han=1.04 dmg=1.05 rng=0.97 rel=1.09 noi=0.5 sup=1
-    smg_tsuki | ツキヒガイ 流114 | ツキヒ | tg_trn.4 #564338 #788079 *drop | 24400 | 5 | 音の反響を測る船にあった。筒を替えずに十年使ったという。 | kg=2.71 cal=45 mag=32 rpm=780 auto=1 acc=1.12 ctl=1.1 han=1.08 dmg=1.05 rng=0.97 rel=1.15 noi=0.5 sup=1
+    smg_shiosai | ウミスズメ 流9 | ウミ雀 | tg_trn #687372 #364a4b *drop | 10800 | 2 | 木造の船を回る夜警用。銃声が船内に響きにくい。 | kg=2.05 cal=9mm mag=18 rpm=640 auto=1 acc=1.06 ctl=1.11 han=0.88 dmg=0.93 rng=0.92 rel=1.09 noi=0.5 sup=1
+    smg_sayo | ヨタカ 流114 | ヨタカ | tg_trn.1 #40595c #9ca69a *drop | 11000 | 2 | 沖の密漁船で見つかった。太い筒に麻縄を巻いてある。 | kg=2.65 cal=45 mag=21 rpm=590 auto=1 acc=1.04 ctl=1.15 han=0.94 dmg=1 rng=0.92 rel=1.04 noi=0.5 sup=1
+    smg_koori | コオリガモ 流9 | 氷ガモ | tg_trn.2 #82734c #4d5e63 *drop | 14300 | 3 | 寒い海で使う消音銃。短く三発、霧の向こうに消える。 | kg=2.27 cal=9mm mag=30 rpm=850 burst=3 acc=1.11 ctl=1.04 han=1.04 dmg=0.97 rng=0.92 rel=1.25 noi=0.5 sup=1
+    smg_nagi | ハイイロ 流短 | ハイイロ | tg_trn.3 #70432c #434440 *drop | 18700 | 4 | 短い小銃弾を飲む。発砲音より先に金具の音を聞く。 | kg=3.22 cal=762s mag=24 rpm=590 auto=1 acc=1.13 ctl=1.09 han=1.08 dmg=1.09 rng=0.94 rel=1.17 noi=0.5 sup=1
+    smg_tsuki | ツキヒガイ 流114 | ツキヒ | tg_trn.4 #564338 #788079 *drop | 24400 | 5 | 音の反響を測る船にあった。筒を替えずに十年使ったという。 | kg=2.71 cal=45 mag=32 rpm=790 auto=1 acc=1.27 ctl=1.22 han=1.17 dmg=1.09 rng=0.94 rel=1.29 noi=0.5 sup=1
 
     @ cls=smg fam=tob
-    smg_anago | アナゴ 流9 | アナゴ | tg_tob #86674c #495867 *bird | 6800 | 1 | 穴子筒から引き上げた。錆で消えた刻印の代わりに名がついた。 | kg=1.98 cal=9mm mag=21 rpm=740 auto=1 acc=0.99 ctl=0.89 han=1.12 dmg=0.93 rng=0.87 rel=1 noi=1
-    smg_katakuchi | カタクチ 流9 | カタクチ | tg_tob.1 #77867c #473b36 *wave | 11100 | 2 | 船大工が削った肩当ては、濡れた上着の上でも滑りにくい。 | kg=2.26 cal=9mm mag=30 rpm=815 auto=1 acc=0.99 ctl=1.15 han=0.91 dmg=0.98 rng=0.94 rel=0.99 noi=1
-    smg_mezashi | メザシ 流57 | メザシ | tg_tob.2 #8d704c #443f3f *fish | 10300 | 2 | 三発の弾痕を串で刺したように並べる競技用。 | kg=2.14 cal=57 mag=23 rpm=910 burst=3 acc=1.15 ctl=0.96 han=0.94 dmg=0.99 rng=1.05 rel=0.95 noi=1.05
-    smg_urume | ウルメ 流57 | ウルメ | tg_tob.3 #687372 #364a4b *flame | 14800 | 3 | 丸い覗き穴を備える。倉庫に響く大きな音で所在が知れる。 | kg=2.5 cal=57 mag=33 rpm=940 auto=1 acc=1.04 ctl=0.92 han=0.97 dmg=1.14 rng=1.1 rel=1 noi=1.12
-    smg_bora | ボラ 流9 | ボラ | tg_tob.4 #40595c #9ca69a *crab | 19300 | 4 | 水揚げ場の自警団が使った。浜に放り出しても動く。 | kg=2.32 cal=9mm mag=35 rpm=920 auto=1 acc=1.04 ctl=1.07 han=0.97 dmg=0.98 rng=1.06 rel=1.2 noi=1.05
-    smg_akakaji | アカカジキ 流57 | アカカジ | tg_tob.5 #82734c #4d5e63 *bird | 24500 | 5 | 黒崎の高速艇に固定していた銃。ひと息で弾倉が空になる。 | kg=2.44 cal=57 mag=44 rpm=1030 auto=1 acc=1.14 ctl=1 han=1.2 dmg=1.08 rng=0.97 rel=1.09 noi=0.94
+    smg_anago | アナゴ 流9 | アナゴ | tg_tob #86674c #495867 *bird | 6800 | 1 | 穴子筒から引き上げた。錆で消えた刻印の代わりに名がついた。 | kg=1.98 cal=9mm mag=21 rpm=720 auto=1 acc=0.98 ctl=0.78 han=1.25 dmg=0.88 rng=0.76 rel=1 noi=1
+    smg_katakuchi | カタクチ 流9 | カタクチ | tg_tob.1 #77867c #473b36 *wave | 11100 | 2 | 船大工が削った肩当ては、濡れた上着の上でも滑りにくい。 | kg=2.26 cal=9mm mag=30 rpm=840 auto=1 acc=0.98 ctl=1.34 han=0.83 dmg=0.97 rng=0.88 rel=0.98 noi=1
+    smg_mezashi | メザシ 流57 | メザシ | tg_tob.2 #8d704c #443f3f *fish | 10300 | 2 | 三発の弾痕を串で刺したように並べる競技用。 | kg=2.14 cal=57 mag=23 rpm=930 burst=3 acc=1.34 ctl=0.92 han=0.88 dmg=0.98 rng=1.1 rel=0.91 noi=1.08
+    smg_urume | ウルメ 流57 | ウルメ | tg_tob.3 #687372 #364a4b *flame | 14800 | 3 | 丸い覗き穴を備える。倉庫に響く大きな音で所在が知れる。 | kg=2.5 cal=57 mag=33 rpm=1050 auto=1 acc=1.09 ctl=0.84 han=0.94 dmg=1.25 rng=1.21 rel=1 noi=1.19
+    smg_bora | ボラ 流9 | ボラ | tg_tob.4 #40595c #9ca69a *crab | 19300 | 4 | 水揚げ場の自警団が使った。浜に放り出しても動く。 | kg=2.32 cal=9mm mag=35 rpm=1010 auto=1 acc=1.09 ctl=1.15 han=0.94 dmg=0.97 rng=1.12 rel=1.39 noi=1.08
+    smg_akakaji | アカカジキ 流57 | アカカジ | tg_tob.5 #82734c #4d5e63 *bird | 24500 | 5 | 黒崎の高速艇に固定していた銃。ひと息で弾倉が空になる。 | kg=2.44 cal=57 mag=44 rpm=1210 auto=1 acc=1.32 ctl=1 han=1.44 dmg=1.14 rng=0.94 rel=1.17 noi=0.91
 
     @ cls=shotgun fam=mul
-    sg_kiji | キジ 波20 | キジ | tg_mul #5b3f36 #657479 *bird | 6200 | 1 | 山で軽い二連発を担いだまま、港の船に乗った者がいた。 | kg=2.6 cal=20g mag=2 rpm=68 acc=1.01 ctl=0.92 han=1.1 dmg=0.92 rng=0.89 rel=0.97 noi=1.05
-    sg_tanuki | タヌキ 波12 | タヌキ | tg_mul.1 #414445 #7c8d83 *crab | 4800 | 1 | 木目がすり切れた古い猟銃。泥を落とすと工廠の印が出た。 | kg=3.25 cal=12g mag=4 rpm=64 acc=0.92 ctl=0.87 han=0.9 dmg=0.97 rng=1 rel=1.15 noi=1.05
-    sg_kamoshi | カモシカ 波20 | カモシカ | tg_mul.2 #445664 #86584b *fish | 8300 | 2 | 斜面で構えやすい細い銃床。小粒の弾を狙って集める。 | kg=2.8 cal=20g mag=5 rpm=80 acc=1.1 ctl=0.96 han=0.91 dmg=0.99 rng=1.03 rel=0.99 noi=1.05
-    sg_iwana | イワナ 波12 | イワナ | tg_mul.3 #86674c #495867 *wave | 9600 | 2 | 川漁の番小屋で見つけた。厚い肩当てが衝撃を吸う。 | kg=3.5 cal=12g mag=6 rpm=76 acc=1 ctl=1.13 han=0.94 dmg=0.98 rng=0.96 rel=0.98 noi=0.94
-    sg_marten | テン 波12 | テン | tg_mul.4 #77867c #473b36 *bird | 14000 | 3 | 筒先を切り詰めた作業船向け。箱の陰からすっと出せる。 | kg=2.97 cal=12g mag=7 rpm=84 acc=0.99 ctl=0.95 han=1.2 dmg=0.98 rng=0.97 rel=1.09 noi=0.97
-    sg_shika | ニホンジカ 波20 | シカ | tg_mul.5 #8d704c #443f3f *crane | 13600 | 3 | 遠くの鳥をねらう長い一本。潮見の山の古い猟友会章が残る。 | kg=3.3 cal=20g mag=8 rpm=78 acc=1.08 ctl=0.96 han=0.93 dmg=0.98 rng=1.13 rel=1.03 noi=1.05
-    sg_hiruma | ヒグマ 波12 | ヒグマ | tg_mul.6 #687372 #364a4b *flame | 20700 | 4 | 太い台尻に刻まれた爪の跡。重い一撃を受け止める。 | kg=3.9 cal=12g mag=8 rpm=79 acc=1.04 ctl=0.94 han=1 dmg=1.14 rng=1.1 rel=1.08 noi=1.12
+    sg_kiji | キジ 波20 | キジ | tg_mul #5b3f36 #657479 *bird | 6200 | 1 | 山で軽い二連発を担いだまま、港の船に乗った者がいた。 | kg=2.6 cal=20g mag=2 rpm=45 acc=1.02 ctl=0.84 han=1.21 dmg=0.87 rng=0.79 rel=0.95 noi=1.08
+    sg_tanuki | タヌキ 波12 | タヌキ | tg_mul.1 #414445 #7c8d83 *crab | 4800 | 1 | 木目がすり切れた古い猟銃。泥を落とすと工廠の印が出た。 | kg=3.25 cal=12g mag=4 rpm=45 acc=0.84 ctl=0.75 han=0.81 dmg=0.95 rng=1 rel=1.29 noi=1.08
+    sg_kamoshi | カモシカ 波20 | カモシカ | tg_mul.2 #445664 #86584b *fish | 8300 | 2 | 斜面で構えやすい細い銃床。小粒の弾を狙って集める。 | kg=2.8 cal=20g mag=5 rpm=60 acc=1.22 ctl=0.92 han=0.83 dmg=0.98 rng=1.06 rel=0.98 noi=1.08
+    sg_iwana | イワナ 波12 | イワナ | tg_mul.3 #86674c #495867 *wave | 9600 | 2 | 川漁の番小屋で見つけた。厚い肩当てが衝撃を吸う。 | kg=3.5 cal=12g mag=6 rpm=55 acc=1 ctl=1.29 han=0.88 dmg=0.97 rng=0.92 rel=0.96 noi=0.91
+    sg_marten | テン 波12 | テン | tg_mul.4 #77867c #473b36 *bird | 14000 | 3 | 筒先を切り詰めた作業船向け。箱の陰からすっと出せる。 | kg=2.97 cal=12g mag=7 rpm=65 acc=0.98 ctl=0.9 han=1.44 dmg=0.97 rng=0.94 rel=1.17 noi=0.96
+    sg_shika | ニホンジカ 波20 | シカ | tg_mul.5 #8d704c #443f3f *crane | 13600 | 3 | 遠くの鳥をねらう長い一本。潮見の山の古い猟友会章が残る。 | kg=3.3 cal=20g mag=8 rpm=60 acc=1.18 ctl=0.92 han=0.86 dmg=0.97 rng=1.28 rel=1.05 noi=1.08
+    sg_hiruma | ヒグマ 波12 | ヒグマ | tg_mul.6 #687372 #364a4b *flame | 20700 | 4 | 太い台尻に刻まれた爪の跡。重い一撃を受け止める。 | kg=3.9 cal=12g mag=8 rpm=60 acc=1.09 ctl=0.88 han=1 dmg=1.25 rng=1.21 rel=1.15 noi=1.19
 
     @ cls=shotgun fam=cor
-    sg_kuina | クイナ 波20 | クイナ | tg_cor #834937 #424d52 *bird | 3900 | 1 | 狭い船室でよく回る。装填口を小さくまとめた。 | kg=2.75 cal=20g mag=4 rpm=175 acc=0.99 ctl=0.92 han=1.1 dmg=0.93 rng=0.94 rel=0.96 noi=0.94
-    sg_ban | バン 波12 | バン | tg_cor.1 #4a4940 #869893 *wave | 8100 | 2 | 波の高い日に使う連発式。足元が揺れても二発目を拾える。 | kg=3.35 cal=12g mag=6 rpm=190 acc=1.03 ctl=1.11 han=0.96 dmg=0.98 rng=0.96 rel=0.97 noi=1.05
-    sg_kaitsuburi | カイツブリ 波20 | 潜り | tg_cor.2 #374b4f #85867d *crab | 9300 | 2 | 海に落とした一丁が、翌朝網にかかった。そのまま撃てた。 | kg=3.1 cal=20g mag=7 rpm=205 acc=0.99 ctl=1.03 han=0.88 dmg=0.97 rng=1.02 rel=1.11 noi=0.94
-    sg_ooban | オオバン 波12 | オオバン | tg_cor.3 #5b3f36 #657479 *flame | 14400 | 3 | 警備艇の艇首に据えていた。近くでは鉄板までへこます。 | kg=3.77 cal=12g mag=9 rpm=225 acc=1.03 ctl=0.88 han=0.95 dmg=1.14 rng=1.12 rel=1.01 noi=1.12
-    sg_shigi | キアシシギ 波20 | キアシ | tg_cor.4 #414445 #7c8d83 *fish | 15000 | 3 | 浅瀬での追い撃ち用。弾がまとまって飛ぶ。 | kg=3.22 cal=20g mag=10 rpm=236 acc=1.18 ctl=1.02 han=0.92 dmg=0.97 rng=1.04 rel=0.97 noi=0.97
-    sg_magen | マガン 波12 | マガン | tg_cor.5 #445664 #86584b *crane | 19400 | 4 | 沖の浮標を撃って競う秋祭りの優勝銃。重さがある。 | kg=4.1 cal=12g mag=12 rpm=215 acc=1.05 ctl=1.05 han=0.97 dmg=1.03 rng=1.18 rel=1.05 noi=0.94
-    sg_hakucho | コハクチョウ 波12 | コハク | tg_cor.6 #86674c #495867 *wave | 28500 | 5 | 元の持ち主の手ぬぐいが結んであった。跳ねを抑えて撃ち続けられる。 | kg=4.34 cal=12g mag=15 rpm=245 acc=1.08 ctl=1.22 han=0.97 dmg=1.1 rng=1.04 rel=1.03 noi=1
+    sg_kuina | クイナ 波20 | クイナ | tg_cor #834937 #424d52 *bird | 3900 | 1 | 狭い船室でよく回る。装填口を小さくまとめた。 | kg=2.75 cal=20g mag=4 rpm=205 acc=0.98 ctl=0.84 han=1.21 dmg=0.88 rng=0.88 rel=0.93 noi=0.91
+    sg_ban | バン 波12 | バン | tg_cor.1 #4a4940 #869893 *wave | 8100 | 2 | 波の高い日に使う連発式。足元が揺れても二発目を拾える。 | kg=3.35 cal=12g mag=6 rpm=230 acc=1.06 ctl=1.25 han=0.92 dmg=0.97 rng=0.92 rel=0.95 noi=1.08
+    sg_kaitsuburi | カイツブリ 波20 | 潜り | tg_cor.2 #374b4f #85867d *crab | 9300 | 2 | 海に落とした一丁が、翌朝網にかかった。そのまま撃てた。 | kg=3.1 cal=20g mag=7 rpm=260 acc=0.98 ctl=1.06 han=0.77 dmg=0.95 rng=1.04 rel=1.21 noi=0.91
+    sg_ooban | オオバン 波12 | オオバン | tg_cor.3 #5b3f36 #657479 *flame | 14400 | 3 | 警備艇の艇首に据えていた。近くでは鉄板までへこます。 | kg=3.77 cal=12g mag=9 rpm=300 acc=1.06 ctl=0.76 han=0.9 dmg=1.25 rng=1.25 rel=1.02 noi=1.19
+    sg_shigi | キアシシギ 波20 | キアシ | tg_cor.4 #414445 #7c8d83 *fish | 15000 | 3 | 浅瀬での追い撃ち用。弾がまとまって飛ぶ。 | kg=3.22 cal=20g mag=10 rpm=325 acc=1.42 ctl=1.04 han=0.85 dmg=0.95 rng=1.08 rel=0.95 noi=0.96
+    sg_magen | マガン 波12 | マガン | tg_cor.5 #445664 #86584b *crane | 19400 | 4 | 沖の浮標を撃って競う秋祭りの優勝銃。重さがある。 | kg=4.1 cal=12g mag=12 rpm=280 acc=1.11 ctl=1.11 han=0.94 dmg=1.05 rng=1.39 rel=1.09 noi=0.91
+    sg_hakucho | コハクチョウ 波12 | コハク | tg_cor.6 #86674c #495867 *wave | 28500 | 5 | 元の持ち主の手ぬぐいが結んであった。跳ねを抑えて撃ち続けられる。 | kg=4.34 cal=12g mag=15 rpm=345 acc=1.18 ctl=1.52 han=0.94 dmg=1.18 rng=1.08 rel=1.05 noi=1
 
     @ cls=rifle fam=kes
-    ar_uzura | ウズラ 沖56 | ウズラ | tg_kes #385664 #777664 *bird | 14200 | 1 | 練習場の貸し出し銃。片付ける前に封鎖が始まった。 | kg=3.1 cal=556 mag=16 rpm=410 acc=0.97 ctl=0.9 han=1.11 dmg=0.92 rng=0.9 rel=1.03 noi=0.94
-    ar_yamadori | ヤマドリ 沖56 | ヤマドリ | tg_kes.1 #5b6043 #3d4346 *wave | 14200 | 1 | 古い船板を削った銃床。肩に収めると軽く感じる。 | kg=3.45 cal=556 mag=20 rpm=630 auto=1 acc=1 ctl=1.12 han=0.93 dmg=0.94 rng=0.95 rel=0.9 noi=0.97
-    ar_hato | キジバト 沖56 | キジバト | tg_kes.2 #556050 #636969 *crab | 19100 | 2 | 訓練用の色が半分残る。使い込まれても動きが滑らかだ。 | kg=3.31 cal=556 mag=26 rpm=700 auto=1 acc=0.97 ctl=0.97 han=0.94 dmg=0.99 rng=0.97 rel=1.18 noi=1
-    ar_hototogi | ホトトギス 沖56 | ホトトギ | tg_kes.3 #834937 #424d52 *fish | 19700 | 2 | 三声だけ鳴いて止まる。次の引き金は落ち着いてから。 | kg=3.2 cal=556 mag=27 rpm=810 burst=3 acc=1.14 ctl=0.96 han=0.94 dmg=0.94 rng=1.03 rel=1.02 noi=0.94
-    ar_hayate | コジュケイ 沖68 | コジュ | tg_kes.4 #4a4940 #869893 *flame | 27000 | 3 | 沖の監視塔に残る単発式。厚いガラスに大きな穴を残す。 | kg=3.77 cal=68 mag=22 rpm=450 acc=1.02 ctl=0.89 han=0.95 dmg=1.14 rng=1.08 rel=1.04 noi=1.12
-    ar_yamasemi | ヤマセミ 沖56 | ヤマセミ | tg_kes.5 #374b4f #85867d *crane | 38600 | 4 | 霧浜の水門から向こう岸まで、遮る物のない日に頼れる。 | kg=3.38 cal=556 mag=32 rpm=765 auto=1 acc=1.09 ctl=0.99 han=0.91 dmg=1.01 rng=1.22 rel=1.03 noi=0.97
-    ar_akashobin | アカショウビン 沖68 | 赤翡翠 | tg_kes.6 #5b3f36 #657479 *fish | 48800 | 5 | 赤い帯を巻いた選抜銃。一番遠くの的にはまだこの銃の名がある。 | kg=3.89 cal=68 mag=28 rpm=750 auto=1 acc=1.22 ctl=1.05 han=0.97 dmg=0.99 rng=1.09 rel=1.13 noi=0.94
+    ar_uzura | ウズラ 沖56 | ウズラ | tg_kes #385664 #777664 *bird | 14200 | 1 | 練習場の貸し出し銃。片付ける前に封鎖が始まった。 | kg=3.1 cal=556 mag=16 rpm=400 acc=0.94 ctl=0.8 han=1.23 dmg=0.87 rng=0.81 rel=1.05 noi=0.91
+    ar_yamadori | ヤマドリ 沖56 | ヤマドリ | tg_kes.1 #5b6043 #3d4346 *wave | 14200 | 1 | 古い船板を削った銃床。肩に収めると軽く感じる。 | kg=3.45 cal=556 mag=20 rpm=600 auto=1 acc=1 ctl=1.27 han=0.86 dmg=0.9 rng=0.9 rel=0.83 noi=0.96
+    ar_hato | キジバト 沖56 | キジバト | tg_kes.2 #556050 #636969 *crab | 19100 | 2 | 訓練用の色が半分残る。使い込まれても動きが滑らかだ。 | kg=3.31 cal=556 mag=26 rpm=710 auto=1 acc=0.94 ctl=0.94 han=0.88 dmg=0.98 rng=0.94 rel=1.35 noi=1
+    ar_hototogi | ホトトギス 沖56 | ホトトギ | tg_kes.3 #834937 #424d52 *fish | 19700 | 2 | 三声だけ鳴いて止まる。次の引き金は落ち着いてから。 | kg=3.2 cal=556 mag=27 rpm=800 burst=3 acc=1.32 ctl=0.92 han=0.88 dmg=0.9 rng=1.06 rel=1.04 noi=0.91
+    ar_hayate | コジュケイ 沖68 | コジュ | tg_kes.4 #4a4940 #869893 *flame | 27000 | 3 | 沖の監視塔に残る単発式。厚いガラスに大きな穴を残す。 | kg=3.77 cal=68 mag=22 rpm=470 acc=1.04 ctl=0.78 han=0.9 dmg=1.25 rng=1.17 rel=1.07 noi=1.19
+    ar_yamasemi | ヤマセミ 沖56 | ヤマセミ | tg_kes.5 #374b4f #85867d *crane | 38600 | 4 | 霧浜の水門から向こう岸まで、遮る物のない日に頼れる。 | kg=3.38 cal=556 mag=32 rpm=810 auto=1 acc=1.2 ctl=0.98 han=0.83 dmg=1.02 rng=1.49 rel=1.05 noi=0.96
+    ar_akashobin | アカショウビン 沖68 | 赤翡翠 | tg_kes.6 #5b3f36 #657479 *fish | 48800 | 5 | 赤い帯を巻いた選抜銃。一番遠くの的にはまだこの銃の名がある。 | kg=3.89 cal=68 mag=28 rpm=790 auto=1 acc=1.52 ctl=1.11 han=0.94 dmg=0.98 rng=1.19 rel=1.25 noi=0.91
 
     @ cls=rifle fam=kum
-    ar_shirako | シラコバト 沖短 | シラコ | tg_kum #70432c #434440 *crab | 10700 | 1 | 砂の入り込む貨物駅に長く置かれた。油の匂いだけが薄い。 | kg=3.55 cal=762s mag=22 rpm=620 auto=1 acc=0.95 ctl=1 han=0.9 dmg=0.89 rng=0.98 rel=1.11 noi=1
-    ar_sekirei | セキレイ 沖54 | セキレイ | tg_kum.1 #564338 #788079 *bird | 11400 | 1 | 長い通路で何度も振り返る巡回員のために軽くした。 | kg=3.06 cal=545 mag=25 rpm=665 auto=1 acc=0.93 ctl=0.9 han=1.14 dmg=0.95 rng=0.87 rel=1.03 noi=0.94
-    ar_ikaru | イカル 沖短 | イカル | tg_kum.2 #68625b #343d41 *flame | 18400 | 2 | くちばしのような先端。音も手応えも大きい。 | kg=3.8 cal=762s mag=31 rpm=675 auto=1 acc=0.96 ctl=0.88 han=0.94 dmg=1.13 rng=1.05 rel=1.01 noi=1.12
-    ar_isoshigi | イソシギ 沖54 | イソシギ | tg_kum.3 #385664 #777664 *wave | 17300 | 2 | 腰の高さでも跳ね上がらない。漁船の舷側が定位置だった。 | kg=3.21 cal=545 mag=30 rpm=760 auto=1 acc=1.04 ctl=1.1 han=0.94 dmg=0.98 rng=0.99 rel=0.97 noi=0.94
-    ar_hibari | ヒバリ 沖54 | ヒバリ | tg_kum.4 #5b6043 #3d4346 *bird | 28200 | 3 | 舟屋の中を飛び交う小鳥から名を取った短い小銃。 | kg=3.3 cal=545 mag=34 rpm=820 auto=1 acc=1.04 ctl=0.96 han=1.2 dmg=0.97 rng=0.96 rel=1.05 noi=0.97
-    ar_ochidori | オオチドリ 沖68 | 大千鳥 | tg_kum.5 #556050 #636969 *crab | 38500 | 4 | 冬の試験場で最後まで動いた。畳んだ銃床の裏に雪の印がある。 | kg=4.12 cal=68 mag=25 rpm=710 auto=1 acc=1.04 ctl=1.06 han=0.97 dmg=0.96 rng=1.02 rel=1.22 noi=1.05
-    ar_koajisa | コアジサシ 沖短 | コアジ | tg_kum.6 #834937 #424d52 *wave | 50400 | 5 | 細い翼を張ったような肩当てが銃身を水平に保つ。 | kg=3.9 cal=762s mag=38 rpm=755 auto=1 acc=1.11 ctl=1.22 han=0.98 dmg=1.01 rng=1.07 rel=1.09 noi=1.05
+    ar_shirako | シラコバト 沖短 | シラコ | tg_kum #70432c #434440 *crab | 10700 | 1 | 砂の入り込む貨物駅に長く置かれた。油の匂いだけが薄い。 | kg=3.55 cal=762s mag=22 rpm=580 auto=1 acc=0.9 ctl=1 han=0.81 dmg=0.82 rng=0.96 rel=1.21 noi=1
+    ar_sekirei | セキレイ 沖54 | セキレイ | tg_kum.1 #564338 #788079 *bird | 11400 | 1 | 長い通路で何度も振り返る巡回員のために軽くした。 | kg=3.06 cal=545 mag=25 rpm=650 auto=1 acc=0.86 ctl=0.8 han=1.3 dmg=0.92 rng=0.76 rel=1.05 noi=0.91
+    ar_ikaru | イカル 沖短 | イカル | tg_kum.2 #68625b #343d41 *flame | 18400 | 2 | くちばしのような先端。音も手応えも大きい。 | kg=3.8 cal=762s mag=31 rpm=670 auto=1 acc=0.92 ctl=0.76 han=0.88 dmg=1.23 rng=1.1 rel=1.02 noi=1.19
+    ar_isoshigi | イソシギ 沖54 | イソシギ | tg_kum.3 #385664 #777664 *wave | 17300 | 2 | 腰の高さでも跳ね上がらない。漁船の舷側が定位置だった。 | kg=3.21 cal=545 mag=30 rpm=800 auto=1 acc=1.09 ctl=1.22 han=0.88 dmg=0.97 rng=0.98 rel=0.95 noi=0.91
+    ar_hibari | ヒバリ 沖54 | ヒバリ | tg_kum.4 #5b6043 #3d4346 *bird | 28200 | 3 | 舟屋の中を飛び交う小鳥から名を取った短い小銃。 | kg=3.3 cal=545 mag=34 rpm=900 auto=1 acc=1.09 ctl=0.92 han=1.44 dmg=0.95 rng=0.92 rel=1.09 noi=0.96
+    ar_ochidori | オオチドリ 沖68 | 大千鳥 | tg_kum.5 #556050 #636969 *crab | 38500 | 4 | 冬の試験場で最後まで動いた。畳んだ銃床の裏に雪の印がある。 | kg=4.12 cal=68 mag=25 rpm=720 auto=1 acc=1.09 ctl=1.13 han=0.94 dmg=0.93 rng=1.04 rel=1.28 noi=1.08
+    ar_koajisa | コアジサシ 沖短 | コアジ | tg_kum.6 #834937 #424d52 *wave | 50400 | 5 | 細い翼を張ったような肩当てが銃身を水平に保つ。 | kg=3.9 cal=762s mag=38 rpm=790 auto=1 acc=1.25 ctl=1.52 han=0.96 dmg=1.02 rng=1.14 rel=1.17 noi=1.08
 
     @ cls=rifle fam=vul
-    ar_hotaro | ホオアカ 沖76 | ホオアカ | tg_vul #687372 #364a4b *flame | 10800 | 1 | 物見やぐらの単発銃。銃声が湾を渡って返った。 | kg=4.59 cal=762 mag=9 rpm=395 acc=0.97 ctl=0.85 han=0.91 dmg=1.13 rng=1.02 rel=0.95 noi=1.12
-    ar_hoji | ホオジロ 沖76 | ホオジロ | tg_vul.1 #40595c #9ca69a *fish | 17900 | 2 | 鳥撃ちから転じた教官の私物。狙いを急ぐ者には貸さなかった。 | kg=4.15 cal=762 mag=16 rpm=435 acc=1.14 ctl=0.94 han=0.94 dmg=1 rng=1.06 rel=0.96 noi=1.05
-    ar_hiyodo | ヒヨドリ 沖68 | ヒヨドリ | tg_vul.2 #82734c #4d5e63 *bird | 16900 | 2 | 袋小路の多い旧市街を巡るため、外せる重りは外した。 | kg=3.93 cal=68 mag=21 rpm=628 auto=1 acc=1.01 ctl=0.91 han=1.14 dmg=0.92 rng=0.95 rel=1.03 noi=1.05
-    ar_kawara | カワラヒワ 沖76 | カワラ | tg_vul.3 #70432c #434440 *wave | 26300 | 3 | 硬い木で台尻を補強した。手がしびれにくい。 | kg=4.5 cal=762 mag=22 rpm=640 auto=1 acc=1.03 ctl=1.13 han=0.97 dmg=0.99 rng=0.96 rel=1.05 noi=0.97
-    ar_hibarihi | ヒレンジャク 沖68 | ヒレン | tg_vul.4 #564338 #788079 *crane | 37800 | 4 | 大きく削った放熱口が尾羽のように見える。沖の目標に強い。 | kg=4.21 cal=68 mag=26 rpm=735 auto=1 acc=1.07 ctl=1.04 han=0.89 dmg=1.03 rng=1.22 rel=1.04 noi=1.05
-    ar_kijiha | キレンジャク 沖76 | キレン | tg_vul.5 #68625b #343d41 *crab | 48900 | 5 | 砂倉の備蓄庫に一丁だけ残っていた。封を切った油紙は乾いていた。 | kg=4.63 cal=762 mag=20 rpm=695 auto=1 acc=1.07 ctl=1.08 han=0.98 dmg=0.97 rng=1.13 rel=1.2 noi=1
+    ar_hotaro | ホオアカ 沖76 | ホオアカ | tg_vul #687372 #364a4b *flame | 10800 | 1 | 物見やぐらの単発銃。銃声が湾を渡って返った。 | kg=4.59 cal=762 mag=9 rpm=380 acc=0.94 ctl=0.71 han=0.83 dmg=1.23 rng=1.04 rel=0.91 noi=1.19
+    ar_hoji | ホオジロ 沖76 | ホオジロ | tg_vul.1 #40595c #9ca69a *fish | 17900 | 2 | 鳥撃ちから転じた教官の私物。狙いを急ぐ者には貸さなかった。 | kg=4.15 cal=762 mag=16 rpm=440 acc=1.32 ctl=0.88 han=0.88 dmg=1 rng=1.12 rel=0.93 noi=1.08
+    ar_hiyodo | ヒヨドリ 沖68 | ヒヨドリ | tg_vul.2 #82734c #4d5e63 *bird | 16900 | 2 | 袋小路の多い旧市街を巡るため、外せる重りは外した。 | kg=3.93 cal=68 mag=21 rpm=600 auto=1 acc=1.02 ctl=0.82 han=1.3 dmg=0.87 rng=0.9 rel=1.05 noi=1.08
+    ar_kawara | カワラヒワ 沖76 | カワラ | tg_vul.3 #70432c #434440 *wave | 26300 | 3 | 硬い木で台尻を補強した。手がしびれにくい。 | kg=4.5 cal=762 mag=22 rpm=610 auto=1 acc=1.06 ctl=1.29 han=0.94 dmg=0.98 rng=0.92 rel=1.09 noi=0.96
+    ar_hibarihi | ヒレンジャク 沖68 | ヒレン | tg_vul.4 #564338 #788079 *crane | 37800 | 4 | 大きく削った放熱口が尾羽のように見える。沖の目標に強い。 | kg=4.21 cal=68 mag=26 rpm=760 auto=1 acc=1.15 ctl=1.09 han=0.79 dmg=1.05 rng=1.49 rel=1.07 noi=1.08
+    ar_kijiha | キレンジャク 沖76 | キレン | tg_vul.5 #68625b #343d41 *crab | 48900 | 5 | 砂倉の備蓄庫に一丁だけ残っていた。封を切った油紙は乾いていた。 | kg=4.63 cal=762 mag=20 rpm=700 auto=1 acc=1.15 ctl=1.18 han=0.96 dmg=0.95 rng=1.28 rel=1.39 noi=1
 
     @ cls=rifle fam=yad
-    ar_mokuzu | モクズガニ 沖56 | モクズ | tg_yad #86674c #495867 *fish | 10800 | 1 | 照準を合わせてから一発ずつ。銃床のない分を後ろの弾倉が支える。 | kg=3.48 cal=556 mag=20 rpm=450 acc=1.1 ctl=0.94 han=0.91 dmg=0.91 rng=1.01 rel=0.92 noi=1
-    ar_sawagani | サワガニ 沖54 | サワガニ | tg_yad.1 #77867c #473b36 *bird | 20100 | 2 | 潮見の配管をくぐる点検班向け。腕に収まる。 | kg=2.98 cal=545 mag=26 rpm=710 auto=1 acc=1.03 ctl=0.91 han=1.15 dmg=0.98 rng=0.92 rel=1.01 noi=0.97
-    ar_shako | シャコ 沖56 | シャコ | tg_yad.2 #8d704c #443f3f *flame | 16700 | 2 | 三発をひとかたまりで送り出す。狭い所で鳴らすと耳に残る。 | kg=3.5 cal=556 mag=30 rpm=810 burst=3 acc=0.99 ctl=0.89 han=0.96 dmg=1.12 rng=1.03 rel=1.02 noi=1.12
-    ar_asahi | アサヒガニ 沖68 | アサヒ | tg_yad.3 #687372 #364a4b *wave | 26100 | 3 | 早朝の警備に回された。後ろに重心があり、跳ねを止めやすい。 | kg=3.81 cal=68 mag=22 rpm=620 auto=1 acc=1.07 ctl=1.14 han=0.96 dmg=1 rng=1 rel=0.98 noi=1.05
-    ar_watari | ワタリガニ 沖54 | ワタリ | tg_yad.4 #40595c #9ca69a *crab | 37800 | 4 | 作動部を深く覆った小銃。塩気を含んだ風に長く耐える。 | kg=3.6 cal=545 mag=35 rpm=830 auto=1 acc=1.05 ctl=1.08 han=0.97 dmg=1 rng=1.06 rel=1.14 noi=1.05
-    ar_hako | ハコフグ 沖56 | ハコフグ | tg_yad.5 #82734c #4d5e63 *drop | 49100 | 5 | 一体の消音筒まで角張っている。見た目より静かだ。 | kg=3.17 cal=556 mag=28 rpm=795 auto=1 acc=1.11 ctl=1.14 han=1.01 dmg=1.11 rng=0.98 rel=1.09 noi=0.5 sup=1 no=mz
+    ar_mokuzu | モクズガニ 沖56 | モクズ | tg_yad #86674c #495867 *fish | 10800 | 1 | 照準を合わせてから一発ずつ。銃床のない分を後ろの弾倉が支える。 | kg=3.48 cal=556 mag=20 rpm=470 acc=1.22 ctl=0.88 han=0.83 dmg=0.85 rng=1.02 rel=0.86 noi=1
+    ar_sawagani | サワガニ 沖54 | サワガニ | tg_yad.1 #77867c #473b36 *bird | 20100 | 2 | 潮見の配管をくぐる点検班向け。腕に収まる。 | kg=2.98 cal=545 mag=26 rpm=720 auto=1 acc=1.06 ctl=0.82 han=1.32 dmg=0.97 rng=0.85 rel=1.02 noi=0.96
+    ar_shako | シャコ 沖56 | シャコ | tg_yad.2 #8d704c #443f3f *flame | 16700 | 2 | 三発をひとかたまりで送り出す。狭い所で鳴らすと耳に残る。 | kg=3.5 cal=556 mag=30 rpm=800 burst=3 acc=0.98 ctl=0.78 han=0.92 dmg=1.21 rng=1.06 rel=1.04 noi=1.19
+    ar_asahi | アサヒガニ 沖68 | アサヒ | tg_yad.3 #687372 #364a4b *wave | 26100 | 3 | 早朝の警備に回された。後ろに重心があり、跳ねを止めやすい。 | kg=3.81 cal=68 mag=22 rpm=580 auto=1 acc=1.15 ctl=1.32 han=0.92 dmg=1 rng=1 rel=0.96 noi=1.08
+    ar_watari | ワタリガニ 沖54 | ワタリ | tg_yad.4 #40595c #9ca69a *crab | 37800 | 4 | 作動部を深く覆った小銃。塩気を含んだ風に長く耐える。 | kg=3.6 cal=545 mag=35 rpm=920 auto=1 acc=1.11 ctl=1.18 han=0.94 dmg=1 rng=1.12 rel=1.27 noi=1.08
+    ar_hako | ハコフグ 沖56 | ハコフグ | tg_yad.5 #82734c #4d5e63 *drop | 49100 | 5 | 一体の消音筒まで角張っている。見た目より静かだ。 | kg=3.17 cal=556 mag=28 rpm=860 auto=1 acc=1.25 ctl=1.32 han=1.02 dmg=1.19 rng=0.96 rel=1.17 noi=0.5 sup=1 no=mz
 
     @ cls=dmr fam=she
-    dmr_kiri | キリアイ 崎56 | キリアイ | tg_she #5b3f36 #657479 *crab | 19300 | 1 | 競り場の屋根から干潟を見張った。冬でも引き金が軽い。 | kg=3.86 cal=556 mag=12 rpm=295 acc=0.96 ctl=0.9 han=0.86 dmg=0.99 rng=0.99 rel=1.11 noi=0.97
-    dmr_oohashi | オオハシシギ 崎56 | オオハシ | tg_she.1 #414445 #7c8d83 *crane | 26000 | 2 | 長いくちばしで知られる鳥の名を取った。海峡の警戒用。 | kg=4.06 cal=556 mag=15 rpm=310 acc=1.03 ctl=0.94 han=0.89 dmg=1 rng=1.15 rel=1.01 noi=1
-    dmr_seitaka | セイタカ 崎68 | セイタカ | tg_she.2 #445664 #86584b *flame | 26300 | 2 | 高い脚を持つ鳥に似た銃。重い弾を一発ずつ確かめて送る。 | kg=4.21 cal=68 mag=12 rpm=250 acc=0.99 ctl=0.91 han=0.94 dmg=1.12 rng=1.06 rel=1.02 noi=1.12
-    dmr_budai | ブダイ 崎56 | ブダイ | tg_she.3 #86674c #495867 *wave | 38200 | 3 | 太い頬当てで目線がぶれない。撃ったあとも的が見える。 | kg=4.4 cal=556 mag=19 rpm=340 acc=1.02 ctl=1.22 han=0.97 dmg=0.99 rng=0.97 rel=0.98 noi=1.05
-    dmr_ginmoku | ギンムクドリ 崎68 | ギンムク | tg_she.4 #77867c #473b36 *fish | 49500 | 4 | 相手の肩幅を測る刻みがある。沖での距離感を補うためだ。 | kg=4.53 cal=68 mag=16 rpm=315 acc=1.16 ctl=1.06 han=0.97 dmg=1.03 rng=1.08 rel=1.03 noi=1
-    dmr_hinode | キョクアジサシ 崎68 | 極アジ | tg_she.5 #8d704c #443f3f *crane | 65300 | 5 | 渡り鳥を追う船から戻った一本。遠くの浮きまで弾道が素直だ。 | kg=4.26 cal=68 mag=18 rpm=325 acc=1.11 ctl=1.08 han=0.97 dmg=1 rng=1.22 rel=1.05 noi=1
+    dmr_kiri | キリアイ 崎56 | キリアイ | tg_she #5b3f36 #657479 *crab | 19300 | 1 | 競り場の屋根から干潟を見張った。冬でも引き金が軽い。 | kg=3.86 cal=556 mag=12 rpm=300 acc=0.92 ctl=0.8 han=0.74 dmg=0.98 rng=0.98 rel=1.21 noi=0.96
+    dmr_oohashi | オオハシシギ 崎56 | オオハシ | tg_she.1 #414445 #7c8d83 *crane | 26000 | 2 | 長いくちばしで知られる鳥の名を取った。海峡の警戒用。 | kg=4.06 cal=556 mag=15 rpm=320 acc=1.06 ctl=0.88 han=0.79 dmg=1 rng=1.32 rel=1.02 noi=1
+    dmr_seitaka | セイタカ 崎68 | セイタカ | tg_she.2 #445664 #86584b *flame | 26300 | 2 | 高い脚を持つ鳥に似た銃。重い弾を一発ずつ確かめて送る。 | kg=4.21 cal=68 mag=12 rpm=230 acc=0.98 ctl=0.82 han=0.88 dmg=1.21 rng=1.12 rel=1.04 noi=1.19
+    dmr_budai | ブダイ 崎56 | ブダイ | tg_she.3 #86674c #495867 *wave | 38200 | 3 | 太い頬当てで目線がぶれない。撃ったあとも的が見える。 | kg=4.4 cal=556 mag=19 rpm=370 acc=1.04 ctl=1.52 han=0.94 dmg=0.98 rng=0.94 rel=0.96 noi=1.08
+    dmr_ginmoku | ギンムクドリ 崎68 | ギンムク | tg_she.4 #77867c #473b36 *fish | 49500 | 4 | 相手の肩幅を測る刻みがある。沖での距離感を補うためだ。 | kg=4.53 cal=68 mag=16 rpm=330 acc=1.37 ctl=1.13 han=0.94 dmg=1.05 rng=1.17 rel=1.05 noi=1
+    dmr_hinode | キョクアジサシ 崎68 | 極アジ | tg_she.5 #8d704c #443f3f *crane | 65300 | 5 | 渡り鳥を追う船から戻った一本。遠くの浮きまで弾道が素直だ。 | kg=4.26 cal=68 mag=18 rpm=350 acc=1.25 ctl=1.18 han=0.94 dmg=1 rng=1.49 rel=1.09 noi=1
 
     @ cls=dmr fam=her
-    dmr_koi | コサギ 崎56 | コサギ | tg_her #834937 #424d52 *bird | 19900 | 1 | 脚立を上がっても背中に当たらない。小柄な監視員の指定品。 | kg=3.8 cal=556 mag=11 rpm=270 acc=0.96 ctl=0.89 han=1.15 dmg=0.92 rng=0.89 rel=1.04 noi=0.94
-    dmr_sagi | ダイサギ 崎76 | ダイサギ | tg_her.1 #4a4940 #869893 *crane | 29600 | 2 | 沖の防波堤から白い鳥が飛び立つと、そこまで届いた目印になった。 | kg=4.46 cal=762 mag=10 rpm=245 acc=1.05 ctl=0.98 han=0.89 dmg=0.95 rng=1.14 rel=1 noi=0.94
-    dmr_bura | ムラサキサギ 崎76 | ムラサキ | tg_her.2 #374b4f #85867d *crab | 38000 | 3 | 長雨の野営に強い。湿った布袋に包まれていた。 | kg=4.85 cal=762 mag=14 rpm=295 acc=0.97 ctl=1.04 han=0.98 dmg=0.98 rng=1.02 rel=1.12 noi=1.05
-    dmr_yoshi | ヨシゴイ 崎68 | ヨシゴイ | tg_her.3 #5b3f36 #657479 *bird | 35300 | 3 | 水路沿いの藪をかき分けて進む。細い茎が絡みにくい。 | kg=4.09 cal=68 mag=18 rpm=330 acc=1 ctl=0.93 han=1.2 dmg=0.99 rng=0.93 rel=1.05 noi=1.05
-    dmr_sanka | サンカノゴイ 崎86 | サンカ | tg_her.4 #414445 #7c8d83 *flame | 49600 | 4 | 霧の朝に低い音が尾を引く。肩を抜くと一発で見失う。 | kg=5.72 cal=86 mag=6 rpm=220 acc=1.07 ctl=0.92 han=0.98 dmg=1.14 rng=1.11 rel=1.1 noi=1.12
-    dmr_kurotsu | クロツラヘラサギ 崎76 | クロツラ | tg_her.5 #445664 #86584b *fish | 65100 | 5 | 平たい先端に細い照星。距離を読める者が使えば的がひとつに重なる。 | kg=4.66 cal=762 mag=16 rpm=315 acc=1.2 ctl=1.02 han=0.97 dmg=1.07 rng=1.13 rel=1.09 noi=0.97
+    dmr_koi | コサギ 崎56 | コサギ | tg_her #834937 #424d52 *bird | 19900 | 1 | 脚立を上がっても背中に当たらない。小柄な監視員の指定品。 | kg=3.8 cal=556 mag=11 rpm=260 acc=0.92 ctl=0.78 han=1.32 dmg=0.87 rng=0.79 rel=1.07 noi=0.91
+    dmr_sagi | ダイサギ 崎76 | ダイサギ | tg_her.1 #4a4940 #869893 *crane | 29600 | 2 | 沖の防波堤から白い鳥が飛び立つと、そこまで届いた目印になった。 | kg=4.46 cal=762 mag=10 rpm=220 acc=1.11 ctl=0.96 han=0.79 dmg=0.92 rng=1.3 rel=1 noi=0.91
+    dmr_bura | ムラサキサギ 崎76 | ムラサキ | tg_her.2 #374b4f #85867d *crab | 38000 | 3 | 長雨の野営に強い。湿った布袋に包まれていた。 | kg=4.85 cal=762 mag=14 rpm=300 acc=0.94 ctl=1.09 han=0.96 dmg=0.97 rng=1.04 rel=1.23 noi=1.08
+    dmr_yoshi | ヨシゴイ 崎68 | ヨシゴイ | tg_her.3 #5b3f36 #657479 *bird | 35300 | 3 | 水路沿いの藪をかき分けて進む。細い茎が絡みにくい。 | kg=4.09 cal=68 mag=18 rpm=350 acc=1 ctl=0.86 han=1.44 dmg=0.98 rng=0.86 rel=1.09 noi=1.08
+    dmr_sanka | サンカノゴイ 崎86 | サンカ | tg_her.4 #414445 #7c8d83 *flame | 49600 | 4 | 霧の朝に低い音が尾を引く。肩を抜くと一発で見失う。 | kg=5.72 cal=86 mag=6 rpm=190 acc=1.15 ctl=0.84 han=0.96 dmg=1.25 rng=1.23 rel=1.19 noi=1.19
+    dmr_kurotsu | クロツラヘラサギ 崎76 | クロツラ | tg_her.5 #445664 #86584b *fish | 65100 | 5 | 平たい先端に細い照星。距離を読める者が使えば的がひとつに重なる。 | kg=4.66 cal=762 mag=16 rpm=330 acc=1.47 ctl=1.04 han=0.94 dmg=1.12 rng=1.28 rel=1.17 noi=0.96
 
     @ cls=sniper fam=owl
-    sr_owasi | オオコノハ 遠56 | オオコノ | tg_owl #385664 #777664 *crab | 18600 | 1 | 冬だけ開く猟師小屋にあった。油の切れた遊底がまだ動く。 | kg=3.98 cal=556 mag=4 rpm=45 acc=0.95 ctl=0.95 han=0.91 dmg=0.99 rng=0.95 rel=1.1 noi=1.05
-    sr_hinako | ヒナフクロウ 遠短 | ヒナ | tg_owl.1 #5b6043 #3d4346 *bird | 18700 | 1 | 汐路の入門銃。両手で重さを覚えるところから始めた。 | kg=3.68 cal=762s mag=5 rpm=50 acc=1.01 ctl=0.9 han=1.14 dmg=0.93 rng=0.9 rel=0.95 noi=1
-    sr_aobato | アオバト 遠76 | アオバト | tg_owl.2 #556050 #636969 *crane | 38100 | 2 | 長い滑り台を思わせる銃身。給水塔の上で見つかった。 | kg=4.21 cal=762 mag=5 rpm=41 acc=1.03 ctl=0.99 han=0.94 dmg=0.97 rng=1.15 rel=0.96 noi=0.97
-    sr_suzuku | スズメフクロウ 遠56 | スズフク | tg_owl.3 #834937 #424d52 *wave | 31400 | 2 | 反動を抑えた軽い銃。初めて獲物を狙う日に借りる。 | kg=3.7 cal=556 mag=8 rpm=53 acc=1.01 ctl=1.1 han=0.96 dmg=0.98 rng=0.98 rel=0.99 noi=1
-    sr_waki | ワシミミズク 遠86 | ワシミミ | tg_owl.4 #4a4940 #869893 *flame | 49800 | 3 | 銃床の革に、遠征した山の数だけ穴が開いている。 | kg=5.23 cal=86 mag=6 rpm=43 acc=1.05 ctl=0.91 han=0.95 dmg=1.12 rng=1.06 rel=1.04 noi=1.12
-    sr_menta | メンフクロウ 遠76 | メン | tg_owl.5 #374b4f #85867d *fish | 73800 | 4 | 風向きの変わる造船台の上で、試射を何度も繰り返した。 | kg=4.92 cal=762 mag=9 rpm=52 acc=1.18 ctl=1 han=0.97 dmg=1.03 rng=1.12 rel=1.01 noi=0.94
-    sr_owlfish | ウオミミズク 遠86 | 魚ミミ | tg_owl.6 #5b3f36 #657479 *crane | 99300 | 5 | 霧の切れ間に対岸の時計を読み取った射手が使っていた。 | kg=5.85 cal=86 mag=7 rpm=46 acc=1.14 ctl=1.03 han=0.97 dmg=1.05 rng=1.19 rel=1.05 noi=0.97
+    sr_owasi | オオコノハ 遠56 | オオコノ | tg_owl #385664 #777664 *crab | 18600 | 1 | 冬だけ開く猟師小屋にあった。油の切れた遊底がまだ動く。 | kg=3.98 cal=556 mag=4 rpm=46 acc=0.9 ctl=0.9 han=0.83 dmg=0.98 rng=0.9 rel=1.19 noi=1.08
+    sr_hinako | ヒナフクロウ 遠短 | ヒナ | tg_owl.1 #5b6043 #3d4346 *bird | 18700 | 1 | 汐路の入門銃。両手で重さを覚えるところから始めた。 | kg=3.68 cal=762s mag=5 rpm=54 acc=1.02 ctl=0.8 han=1.3 dmg=0.88 rng=0.81 rel=0.91 noi=1
+    sr_aobato | アオバト 遠76 | アオバト | tg_owl.2 #556050 #636969 *crane | 38100 | 2 | 長い滑り台を思わせる銃身。給水塔の上で見つかった。 | kg=4.21 cal=762 mag=5 rpm=40 acc=1.06 ctl=0.98 han=0.88 dmg=0.95 rng=1.32 rel=0.93 noi=0.96
+    sr_suzuku | スズメフクロウ 遠56 | スズフク | tg_owl.3 #834937 #424d52 *wave | 31400 | 2 | 反動を抑えた軽い銃。初めて獲物を狙う日に借りる。 | kg=3.7 cal=556 mag=8 rpm=59 acc=1.02 ctl=1.22 han=0.92 dmg=0.97 rng=0.96 rel=0.98 noi=1
+    sr_waki | ワシミミズク 遠86 | ワシミミ | tg_owl.4 #4a4940 #869893 *flame | 49800 | 3 | 銃床の革に、遠征した山の数だけ穴が開いている。 | kg=5.23 cal=86 mag=6 rpm=43 acc=1.11 ctl=0.82 han=0.9 dmg=1.21 rng=1.12 rel=1.07 noi=1.19
+    sr_menta | メンフクロウ 遠76 | メン | tg_owl.5 #374b4f #85867d *fish | 73800 | 4 | 風向きの変わる造船台の上で、試射を何度も繰り返した。 | kg=4.92 cal=762 mag=9 rpm=57 acc=1.42 ctl=1 han=0.94 dmg=1.05 rng=1.25 rel=1.02 noi=0.91
+    sr_owlfish | ウオミミズク 遠86 | 魚ミミ | tg_owl.6 #5b3f36 #657479 *crane | 99300 | 5 | 霧の切れ間に対岸の時計を読み取った射手が使っていた。 | kg=5.85 cal=86 mag=7 rpm=47 acc=1.32 ctl=1.06 han=0.94 dmg=1.09 rng=1.42 rel=1.09 noi=0.96
 
     @ cls=sniper fam=orc
-    sr_sei | セミクジラ 遠127 | セミ | tg_orc #70432c #434440 *flame | 50600 | 3 | 潮を吹くように煙を上げた。装弾は三発だけだ。 | kg=12.8 cal=127 mag=3 rpm=35 acc=1.03 ctl=0.89 han=0.96 dmg=1.14 rng=1.04 rel=1.04 noi=1.12
-    sr_gama | コククジラ 遠127 | コク | tg_orc.1 #564338 #788079 *crab | 50300 | 3 | 荒天を見込んで仕上げた。船が沈んだあとも引き上げて使えた。 | kg=11.6 cal=127 mag=4 rpm=39 acc=1 ctl=1 han=0.97 dmg=0.99 rng=1.03 rel=1.16 noi=1
-    sr_zaton | ザトウクジラ 遠127 | ザトウ | tg_orc.2 #68625b #343d41 *wave | 71800 | 4 | 背を丸く盛り上げた肩当て。大きな衝撃を穏やかにする。 | kg=13.15 cal=127 mag=5 rpm=37 acc=1.04 ctl=1.19 han=0.97 dmg=1.03 rng=1.04 rel=1.03 noi=1.05
-    sr_suji | スジイルカ 遠127 | スジ | tg_orc.3 #385664 #777664 *bird | 78100 | 4 | 重量のある部品を見直し、桟橋の端まで一人で運べるようにした。 | kg=10.4 cal=127 mag=4 rpm=45 acc=1.05 ctl=1.01 han=1.17 dmg=1.01 rng=0.97 rel=1.07 noi=1.05
-    sr_hakutou | シロナガス 遠127 | ナガス | tg_orc.4 #5b6043 #3d4346 *crane | 103600 | 5 | 黒崎の試験場では奥行きが足りず、沖向きの砲座で試した。 | kg=14.2 cal=127 mag=6 rpm=40 acc=1.09 ctl=1.11 han=0.97 dmg=1.06 rng=1.21 rel=1.04 noi=1
+    sr_sei | セミクジラ 遠127 | セミ | tg_orc #70432c #434440 *flame | 50600 | 3 | 潮を吹くように煙を上げた。装弾は三発だけだ。 | kg=12.8 cal=127 mag=3 rpm=31 acc=1.06 ctl=0.78 han=0.92 dmg=1.25 rng=1.08 rel=1.07 noi=1.19
+    sr_gama | コククジラ 遠127 | コク | tg_orc.1 #564338 #788079 *crab | 50300 | 3 | 荒天を見込んで仕上げた。船が沈んだあとも引き上げて使えた。 | kg=11.6 cal=127 mag=4 rpm=37 acc=1 ctl=1 han=0.94 dmg=0.98 rng=1.06 rel=1.31 noi=1
+    sr_zaton | ザトウクジラ 遠127 | ザトウ | tg_orc.2 #68625b #343d41 *wave | 71800 | 4 | 背を丸く盛り上げた肩当て。大きな衝撃を穏やかにする。 | kg=13.15 cal=127 mag=5 rpm=34 acc=1.09 ctl=1.44 han=0.94 dmg=1.05 rng=1.08 rel=1.05 noi=1.08
+    sr_suji | スジイルカ 遠127 | スジ | tg_orc.3 #385664 #777664 *bird | 78100 | 4 | 重量のある部品を見直し、桟橋の端まで一人で運べるようにした。 | kg=10.4 cal=127 mag=4 rpm=46 acc=1.11 ctl=1.02 han=1.37 dmg=1.02 rng=0.94 rel=1.13 noi=1.08
+    sr_hakutou | シロナガス 遠127 | ナガス | tg_orc.4 #5b6043 #3d4346 *crane | 103600 | 5 | 黒崎の試験場では奥行きが足りず、沖向きの砲座で試した。 | kg=14.2 cal=127 mag=6 rpm=38 acc=1.2 ctl=1.25 han=0.94 dmg=1.1 rng=1.46 rel=1.07 noi=1
 
     @ cls=lmg fam=wal
-    lmg_kamo | カモノハシ 護54 | カモノ | tg_wal #687372 #364a4b *crab | 38700 | 1 | 弾を送るくちばしは分厚い鋼。過酷な扱いに耐える旧型。 | kg=6.4 cal=545 mag=46 rpm=620 auto=1 acc=0.93 ctl=0.93 han=0.93 dmg=0.92 rng=0.99 rel=1.11 noi=1
-    lmg_ottosei | オットセイ 護56 | オット | tg_wal.1 #40595c #9ca69a *bird | 48500 | 2 | 警戒線を動き回る班から、運ぶ人数を減らしてくれと頼まれた。 | kg=6.83 cal=556 mag=60 rpm=675 auto=1 acc=0.99 ctl=0.92 han=1.15 dmg=0.98 rng=0.92 rel=1.03 noi=0.94
-    lmg_dugong | ジュゴン 護54 | ジュゴン | tg_wal.2 #82734c #4d5e63 *wave | 71800 | 3 | 水底に腹をつけたような安定感。腰だめでは持て余す。 | kg=7.96 cal=545 mag=85 rpm=765 auto=1 acc=1.01 ctl=1.15 han=0.97 dmg=0.99 rng=0.95 rel=1.03 noi=0.97
-    lmg_manatee | マナティー 護56 | マナ | tg_wal.3 #70432c #434440 *fish | 84800 | 4 | 遠い岸壁の切れ目を狙う支援銃。初弾を大事にする兵が使う。 | kg=7.29 cal=556 mag=95 rpm=725 auto=1 acc=1.19 ctl=1.03 han=0.93 dmg=1.04 rng=1.02 rel=1.04 noi=0.97
-    lmg_gomafu | ゴマフ 護54 | ゴマフ | tg_wal.4 #564338 #788079 *crane | 117500 | 5 | 埠頭の屋上に残っていた。封鎖線の端から端まで目が届いた頃の物。 | kg=7.75 cal=545 mag=105 rpm=815 auto=1 acc=1.15 ctl=1.03 han=0.96 dmg=0.99 rng=1.22 rel=1.08 noi=1
+    lmg_kamo | カモノハシ 護54 | カモノ | tg_wal #687372 #364a4b *crab | 38700 | 1 | 弾を送るくちばしは分厚い鋼。過酷な扱いに耐える旧型。 | kg=6.4 cal=545 mag=46 rpm=580 auto=1 acc=0.86 ctl=0.86 han=0.86 dmg=0.87 rng=0.98 rel=1.21 noi=1
+    lmg_ottosei | オットセイ 護56 | オット | tg_wal.1 #40595c #9ca69a *bird | 48500 | 2 | 警戒線を動き回る班から、運ぶ人数を減らしてくれと頼まれた。 | kg=6.83 cal=556 mag=60 rpm=660 auto=1 acc=0.98 ctl=0.84 han=1.32 dmg=0.97 rng=0.85 rel=1.05 noi=0.91
+    lmg_dugong | ジュゴン 護54 | ジュゴン | tg_wal.2 #82734c #4d5e63 *wave | 71800 | 3 | 水底に腹をつけたような安定感。腰だめでは持て余す。 | kg=7.96 cal=545 mag=85 rpm=800 auto=1 acc=1.02 ctl=1.34 han=0.94 dmg=0.98 rng=0.9 rel=1.05 noi=0.96
+    lmg_manatee | マナティー 護56 | マナ | tg_wal.3 #70432c #434440 *fish | 84800 | 4 | 遠い岸壁の切れ目を狙う支援銃。初弾を大事にする兵が使う。 | kg=7.29 cal=556 mag=95 rpm=740 auto=1 acc=1.44 ctl=1.06 han=0.86 dmg=1.07 rng=1.04 rel=1.07 noi=0.96
+    lmg_gomafu | ゴマフ 護54 | ゴマフ | tg_wal.4 #564338 #788079 *crane | 117500 | 5 | 埠頭の屋上に残っていた。封鎖線の端から端まで目が届いた頃の物。 | kg=7.75 cal=545 mag=105 rpm=880 auto=1 acc=1.34 ctl=1.06 han=0.92 dmg=0.98 rng=1.49 rel=1.15 noi=1
 
     @ cls=lmg fam=mam
-    lmg_eleph | マルミミ 護68 | マルミミ | tg_mam #86674c #495867 *bird | 48300 | 2 | 甲板から甲板へ持ち替えるため、運び手の側に取っ手をつけた。 | kg=8.25 cal=68 mag=55 rpm=625 auto=1 acc=0.99 ctl=0.93 han=1.16 dmg=0.96 rng=0.94 rel=1.04 noi=0.94
-    lmg_kesai | ケサイ 護76 | ケサイ | tg_mam.1 #77867c #473b36 *flame | 67600 | 3 | 鉱石を積む岸壁の備品。空の倉庫でも銃声が長く残る。 | kg=9.41 cal=762 mag=70 rpm=655 auto=1 acc=1.03 ctl=0.9 han=0.98 dmg=1.1 rng=1.05 rel=1.06 noi=1.12
-    lmg_koba | コビトカバ 護68 | コビト | tg_mam.2 #8d704c #443f3f *wave | 66900 | 3 | 伏せて撃つと構えが乱れない。川筋での迎え撃ちに向く。 | kg=8.9 cal=68 mag=84 rpm=700 auto=1 acc=1.01 ctl=1.14 han=0.97 dmg=1 rng=0.98 rel=1.02 noi=0.94
-    lmg_kenaga | ケナガゾウ 護76 | ケナガ | tg_mam.3 #687372 #364a4b *crab | 91600 | 4 | 連日の塩風にも止まらなかったと、旧警備隊の整備日誌にある。 | kg=10.32 cal=762 mag=96 rpm=715 auto=1 acc=1.02 ctl=1.01 han=0.97 dmg=1.02 rng=1.08 rel=1.17 noi=0.94
-    lmg_triton | アケボノゾウ 護76 | アケボノ | tg_mam.4 #40595c #9ca69a *wave | 115000 | 5 | 明け方の封鎖線を支えた銃。何度も交換した肩当てが滑らかだ。 | kg=10.88 cal=762 mag=115 rpm=740 auto=1 acc=1.1 ctl=1.22 han=0.97 dmg=1.08 rng=1.06 rel=1.05 noi=0.94
+    lmg_eleph | マルミミ 護68 | マルミミ | tg_mam #86674c #495867 *bird | 48300 | 2 | 甲板から甲板へ持ち替えるため、運び手の側に取っ手をつけた。 | kg=8.25 cal=68 mag=55 rpm=580 auto=1 acc=0.98 ctl=0.86 han=1.35 dmg=0.93 rng=0.88 rel=1.07 noi=0.91
+    lmg_kesai | ケサイ 護76 | ケサイ | tg_mam.1 #77867c #473b36 *flame | 67600 | 3 | 鉱石を積む岸壁の備品。空の倉庫でも銃声が長く残る。 | kg=9.41 cal=762 mag=70 rpm=630 auto=1 acc=1.06 ctl=0.8 han=0.96 dmg=1.18 rng=1.1 rel=1.11 noi=1.19
+    lmg_koba | コビトカバ 護68 | コビト | tg_mam.2 #8d704c #443f3f *wave | 66900 | 3 | 伏せて撃つと構えが乱れない。川筋での迎え撃ちに向く。 | kg=8.9 cal=68 mag=84 rpm=700 auto=1 acc=1.02 ctl=1.32 han=0.94 dmg=1 rng=0.96 rel=1.04 noi=0.91
+    lmg_kenaga | ケナガゾウ 護76 | ケナガ | tg_mam.3 #687372 #364a4b *crab | 91600 | 4 | 連日の塩風にも止まらなかったと、旧警備隊の整備日誌にある。 | kg=10.32 cal=762 mag=96 rpm=720 auto=1 acc=1.04 ctl=1.02 han=0.94 dmg=1.03 rng=1.17 rel=1.33 noi=0.91
+    lmg_triton | アケボノゾウ 護76 | アケボノ | tg_mam.4 #40595c #9ca69a *wave | 115000 | 5 | 明け方の封鎖線を支えた銃。何度も交換した肩当てが滑らかだ。 | kg=10.88 cal=762 mag=115 rpm=760 auto=1 acc=1.22 ctl=1.52 han=0.94 dmg=1.14 rng=1.12 rel=1.09 noi=0.91
   `),
   ...table('ammo', `
     // Small lots marked with the name of the shore

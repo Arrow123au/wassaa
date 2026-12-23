@@ -96,6 +96,16 @@ export function itemWeight(it) {
   return w;
 }
 
+/** What vest, helmet, auxiliary gear, rig and pack do for whoever wears them (fx= in their rows): { effect: sum }, effects as in js/raid/body.js. */
+export function gearEffects(inv) {
+  const out = {};
+  for (const k of ['armor', 'helmet', 'aux', 'rig', 'backpack']) {
+    const f = inv && inv[k] && def(inv[k]).fx;
+    if (f) for (const id in f) out[id] = (out[id] || 0) + f[id];
+  }
+  return out;
+}
+
 /** Short label shown on grid cells: count for stacks, remaining uses, durability for armor, ammo for guns. */
 export function itemBadge(it) {
   const d = def(it);

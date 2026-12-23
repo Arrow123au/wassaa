@@ -11,7 +11,7 @@ const ASSIST_DEG = 9;            // gamepad stick: gentle magnetism
 const TOUCH_ASSIST_DEG = 10;     // touch aim stick: cone (±deg) in which the aim bends toward a visible hostile
 const TOUCH_ASSIST_PULL = 0.6;   // ... by this fraction of the angle (tapering to 0 over the outer 40% of the cone)
 const NO_TARGET_GAP = 5;         // s between '見えている敵がいない' toasts
-const SEMI_HOLD_INTERVAL = 0.22; // s between held-trigger shots of semi-auto weapons on touch
+const SEMI_HOLD_INTERVAL = 0.22; // s between held-trigger shots of an ordinary semi-auto weapon (270 a minute) on touch: half of it is the finger, the rest the gun
 const BURST_HOLD_INTERVAL = 0.34;// ... and between bursts
 const TAP_CONE = 70 * Math.PI / 180;  // tap-shot prefers targets within this angle of the facing
 
@@ -69,12 +69,13 @@ export function updatePlayer(raid, p, dt, input) {
   p.trigWas = wantsFire;
   p.sinceShot = (p.sinceShot || 0) + dt;
   const wd = p.weaponDef();
+  if (edge && aiming) cutReload(p);
   if (p.burst > 0) {                       // the rest of a burst runs by itself
     if (!wd || p.busy() || p.ammoInMag() <= 0 || p.jammed()) p.burst = 0;
     else if (p.tryFire(raid)) { p.burst--; p.sinceShot = 0; }
   } else if (wantsFire && aiming && wd) {
     let allow = true;
-    if (!wd.auto) allow = edge || (st.touch && p.sinceShot >= Math.max(60 / (wd.rpm || 300), wd.burst ? BURST_HOLD_INTERVAL : SEMI_HOLD_INTERVAL));
+    if (!wd.auto) allow = edge || (st.touch && p.sinceShot >= Math.max(60 / (wd.rpm || 300), wd.burst ? BURST_HOLD_INTERVAL : (30 / (wd.rpm || 300) + SEMI_HOLD_INTERVAL / 2)));
     if (allow && fireOnce(raid, p) && wd.burst > 1) p.burst = wd.burst - 1;
   }
 
@@ -84,6 +85,7 @@ export function updatePlayer(raid, p, dt, input) {
     if (tgt) {
       p.aim = p.face = Math.atan2(tgt.y - p.y, tgt.x - p.x);
       const w = p.weaponDef();
+      cutReload(p);
       if (fireOnce(raid, p) && w.burst > 1) p.burst = w.burst - 1;
     } else p.hint(raid, '見えている敵がいない', 'info', NO_TARGET_GAP);
   }
@@ -117,6 +119,9 @@ function updateThrow(raid, p, input) {
   p.throwAt = { x: at.x, y: at.y, r: (e.d.rad || 1) * TILE, kind: e.d.kind, range: throwRange(p, e.d) };
   if (mouse || Math.hypot(ta.x, ta.y) > 0.12) p.face = p.aim = Math.atan2(at.y - p.y, at.x - p.x);
 }
+
+/** Loading round by round (trait 'shell') ends with the next pull of the trigger, if there is something to fire. */
+function cutReload(p) { if (p.reload && p.reload.one && p.ammoInMag() > 0) p.endReload(); }
 
 function fireOnce(raid, p) {
   if (p.tryFire(raid)) { p.sinceShot = 0; return true; }

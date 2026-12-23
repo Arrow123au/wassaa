@@ -133,10 +133,10 @@ export function stripPart(it, slot, grids, o) {
   return rework(it, grids.filter(Boolean), () => detach(it, slot)) ? { ok: true, msg: def(id).name + 'を外した' } : { ok: false, msg: NO_ROOM };
 }
 
-/** Chance of a stoppage per shot: hardly any with a good gun, one in thirty with a worn-out one. */
+/** Chance of a stoppage per shot: one in eight hundred with an ordinary new gun, one in twenty-five with a worn-out one; a reliable one stops far less often. */
 export function jamChance(it, ammo) {
   const g = gunDef(it), worn = 1 - Math.max(0, it.d ?? WEAR_MAX) / WEAR_MAX;
-  const c = (0.0004 + Math.max(0, worn - 0.25) ** 2 * 0.075) / Math.max(0.4, g.rel ?? 1) ** 2;
+  const c = (0.0012 + Math.max(0, worn - 0.25) ** 2 * 0.075) / Math.max(0.4, g.rel ?? 1) ** 3;
   return Math.min(0.09, c * (1 + ((ammo && ammo.jam) || 0) / 100));
 }
 /** Condition a shot costs. */

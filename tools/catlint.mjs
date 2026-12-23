@@ -5,11 +5,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CALIBERS, WCLASS, FAMILIES, PART_SLOTS, PART_STATS } from '../js/data/gunsys.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
+import { TRAITS } from '../js/data/traits.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea'];
-export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger'];
+export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger', 'med', 'blast', 'clot', 'swap', 'toss'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
 const COVER = ['belly', 'arms', 'legs', 'neck'];
 /** value range in CR per rarity (index = rarity); guns, armour, bags and keys may cost more */
@@ -41,6 +42,13 @@ const checkNight = (d, bad, lo) => {
 };
 const checkBuffs = (list, bad) => { for (const b of list || []) { if (!BUFFS.includes(b.id)) bad('unknown buff ' + b.id); if (!isNum(b.v) || !b.v || Math.abs(b.v) > 100) bad('buff ' + b.id + ': value'); if (!within(b.s, 10, 600)) bad('buff ' + b.id + ': 10-600 s'); } };
 
+/** What worn gear does (fx=): known effects, one to three of them, none so strong that it alone decides a raid. */
+const checkWorn = (d, bad) => {
+  const l = Object.entries(d.fx || {});
+  if (l.length > 3) bad('fx: at most three effects');
+  for (const [k, v] of l) { if (!BUFFS.includes(k)) bad('fx: unknown effect ' + k); if (!isInt(v) || !v || Math.abs(v) > (k === 'reg' ? 6 : k === 'carry' ? 12 : k === 'run' ? 8 : 40)) bad('fx: ' + k + ':' + v + ' is out of range'); }
+};
+
 /** Checks of one definition by type; bad(message) reports. */
 const TYPE = {
   weapon(d, bad) {
@@ -49,7 +57,9 @@ const TYPE = {
     if (FAMILIES[d.fam].cls !== d.wclass && !['smg', 'rifle', 'pistol', 'dmr', 'lmg', 'shotgun', 'sniper'].includes(d.wclass)) bad('class');
     if (!within(d.mag, 1, 150) || !isInt(d.mag)) bad('mag');
     if (!within(d.rpm, 20, 1300)) bad('rpm');
-    if (!within(d.spread, 0.2, 9) || !within(d.kick, 0.05, 1) || !within(d.dmgMul, 0.7, 1.4) || !within(d.rel, 0.6, 1.4)) bad('stats out of range: spread ' + d.spread + ' kick ' + d.kick + ' dmg ' + d.dmgMul + ' rel ' + d.rel);
+    if (d.tr !== undefined && !Object.hasOwn(TRAITS, d.tr)) bad('no such trait: tr=' + d.tr);
+    if (d.tr && TRAITS[d.tr].auto && !d.auto) bad('the trait ' + d.tr + ' needs an automatic weapon');
+    if (!within(d.spread, 0.15, 13) || !within(d.kick, 0.05, 1) || !within(d.dmgMul, 0.55, 1.8) || !within(d.rel, 0.5, 1.7)) bad('stats out of range: spread ' + d.spread + ' kick ' + d.kick + ' dmg ' + d.dmgMul + ' rel ' + d.rel);
     if (d.rarity < 6 && !within(d.value, c.price[0] * 0.8, c.price[1] * 1.25)) bad('value ' + d.value + ' outside ' + c.price + ' of the class');
     if (d.wclass !== 'pistol' && d.w * d.h < 5) bad('a long gun takes at least 3x2 or 5x1 cells');
     checkNight(d, bad, 5);
@@ -59,6 +69,7 @@ const TYPE = {
     if (!within(d.stack, 5, 120) || d.w * d.h !== 1) bad('stack / size');
     if (!isColor(d.tracer)) bad('tr');
     for (const k of ['acc', 'rec', 'noi', 'spd', 'frag']) if (d[k] !== undefined && !within(d[k], -60, 60)) bad(k);
+    if (d.jam !== undefined && !within(d.jam, -90, 400)) bad('jam');
   },
   part(d, bad) {
     if (!PART_SLOTS[d.slot]) return bad('slot ' + d.slot);
@@ -79,16 +90,19 @@ const TYPE = {
     if (!within(d.tier, 1, 6) || !within(d.dur, 15, 160) || !within(d.speedMul, 0.7, 1)) bad('tier/dur/spd');
     if (!MATS.includes(d.mat)) bad('mat ' + d.mat);
     for (const c of d.cov) if (!COVER.includes(c)) bad('cov ' + c);
+    checkWorn(d, bad);
   },
   helmet(d, bad) {
     if (!within(d.tier, 1, 6) || !within(d.dur, 8, 90) || !within(d.speedMul, 0.85, 1)) bad('tier/dur/spd');
     if (!MATS.includes(d.mat)) bad('mat ' + d.mat);
     for (const k of ['hear', 'sight']) if (d[k] !== undefined && !within(d[k], -50, 30)) bad(k);
     checkNight(d, bad, 15);
+    checkWorn(d, bad);
   },
   aux(d, bad) {
     const k = ['hear', 'sight', 'nv', 'fog', 'heat', 'flash', 'aim'].filter((x) => d[x] !== undefined);
-    if (!k.length) bad('auxiliary gear has to do something');
+    if (!k.length && !d.fx) bad('auxiliary gear has to do something');
+    checkWorn(d, bad);
     for (const x of ['hear', 'sight', 'fog', 'flash', 'aim']) if (d[x] !== undefined && !within(d[x], -40, 80)) bad(x);
     checkNight(d, bad, 15);
   },
@@ -99,6 +113,7 @@ const TYPE = {
     if (d.grid[0] * d.grid[1] > max) bad('grid larger than ' + max);
     if (d.grid[0] * d.grid[1] <= d.w * d.h) bad('a bag must hold more than it takes');
     if (!within(d.speedMul, 0.8, 1)) bad('spd');
+    checkWorn(d, bad);
   },
   med(d, bad) {
     const u = d.use;

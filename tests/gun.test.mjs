@@ -94,7 +94,7 @@ test('in a raid only what is changed by hand', () => {
 
 test('wear: a new gun hardly ever stops, a worn one does; dirty rounds make it worse, a reliable gun wears less', () => {
   const at = (d, id = 'ar_kestrel', a = null) => jamChance(newItem(id, { d }), a);
-  assert.ok(at(100) < 0.001 && at(75) < 0.001);
+  assert.ok(at(100) < 0.0016 && at(75) < 0.0016);
   assert.ok(at(50) > at(75) && at(20) > at(50) * 2 && at(0) <= 0.09);
   assert.ok(at(30, 'ar_kestrel', { jam: 50 }) > at(30));
   for (const d of GUNS) assert.ok(shotWear(newItem(d.id)) > 0 && shotWear(newItem(d.id)) < 0.2, d.id);

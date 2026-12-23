@@ -1,12 +1,14 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
 import { PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
-import { def, itemWeight, WEAR_MAX } from '../game/itemutil.js';
+import { def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef, jamChance, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { CALIBERS } from '../data/gunsys.js';
 import { finishThrow } from './throw.js';
+import { TRAITS } from '../data/traits.js';
+import { arm, handTrait, shotTrait } from './traits.js';
 import { BODY, WOUND, applyUse, bleeds, condition, dead as bodyDead, destroyed, embody, hurt, rollPart, tell, tickBody, wound } from './body.js';
 
 // s after the last hit until an enemy has stopped its bleeding: hit by another enemy / by the runner
@@ -64,6 +66,8 @@ export class Actor {
     this.sense = { hear: 0, sight: 0, nv: 0, fog: 0, flash: 0, heat: 0, aim: 0 };   // what helmet and auxiliary gear add, in % (heat: tiles; nv: sight at night)
     this.rigReload = 1; this.heavy = false; this.drainMul = 1;
     this.stun = 0; this.blindT = 0; this.burst = 0;
+    this.slowT = 0; this.markT = -1; this.pinT = -1;   // what a round with a trait has left behind (traits.js)
+    this.stillT = 0; this.restT = 99; this.drawnT = -99;    // s on the spot; s since the last shot; when the gun in hand was drawn
     this.toss = null; this.throwId = null;   // a throw in the making, and the throwable taken in hand (throw.js)
     this.reload = null; this.heal = null; this.swap = null;
     this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
@@ -95,6 +99,7 @@ export class Actor {
     if (this.reload && !this.activeWeapon()) this.reload = null;
     this.rigReload = 1 + (inv.rig ? def(inv.rig).rld || 0 : 0) / 100;
     for (const k in this.sense) this.sense[k] = (this.helmet ? def(this.helmet)[k] || 0 : 0) + (this.aux ? def(this.aux)[k] || 0 : 0);
+    if (this.body) { this.body.gear = this.gearFx(); this.fit = condition(this.body); }
     this.refreshLook();
     this.refreshLoad();
   }
@@ -102,10 +107,14 @@ export class Actor {
   /** The player gets a body of seven parts (body.js): saved = what the last raid left of it, bonus = more hit points in %, base = lasting effects (dex.js perks). */
   giveBody(saved = null, bonus = 0, base = null) {
     embody(this, saved, bonus).base = base;
+    this.body.gear = this.gearFx();
     this.bleed = bleeds(this.body);
     this.fit = condition(this.body);
     this.refreshLoad();
   }
+
+  /** What the gear that is worn does besides protecting and carrying: { effect: sum }. */
+  gearFx() { return gearEffects({ armor: this.inv.armor, helmet: this.helmet, aux: this.aux, rig: this.inv.rig, backpack: this.inv.backpack }); }
 
   /** Sum of a sense from gear and medicine in %: hear, sight, nv, fog, flash, heat, aim. */
   feels(k) { return (this.sense[k] || 0) + ((this.fit && this.fit[k]) || 0); }
@@ -156,7 +165,7 @@ export class Actor {
 
   /** Movement with acceleration and tile collision. ix,iy = desired direction (|v| <= 1). */
   moveInput(raid, ix, iy, dt, mode = 'walk') {
-    const mag = Math.min(1, Math.hypot(ix, iy));
+    const mag = Math.min(1, Math.hypot(ix, iy)), hand = this.kind === 'player' && !this.swap ? handTrait(this, this.weaponDef()) : '';
     let target = 0;
     if (mag > 0.05) {
       target = (PLAYER.speed[mode] || PLAYER.speed.walk) * this.speedMul * this.loadMul;
@@ -165,6 +174,8 @@ export class Actor {
       if (this.fit) target *= this.fit.speed;
       if (this.hp < this.maxHp * 0.25) target *= 0.9;
       if (this.stun > 0) target *= 0.6;
+      if (this.slowT > 0) target *= TRAITS.slow.k;
+      if (hand === 'light') target *= TRAITS.light.k;
     }
     const tvx = mag > 0.05 ? (ix / mag) * target : 0;
     const tvy = mag > 0.05 ? (iy / mag) * target : 0;
@@ -184,7 +195,7 @@ export class Actor {
     this.sneaking = mode === 'sneak';
     // stamina
     const S = PLAYER.stamina;
-    if (this.sprinting) { this.stamina = Math.max(0, this.stamina - S.sprintDrain * this.drainMul * dt); this.staminaT = 0; }
+    if (this.sprinting) { this.stamina = Math.max(0, this.stamina - S.sprintDrain * this.drainMul * (hand === 'light' ? TRAITS.light.drain : 1) * dt); this.staminaT = 0; }
     else { this.staminaT += dt; if (this.staminaT > S.regenDelay) this.stamina = Math.min(S.max, this.stamina + S.regen * (this.fit ? this.fit.stam : 1) * dt); }
     // footsteps
     if (this.moving) {
@@ -194,7 +205,7 @@ export class Actor {
         this.stepAcc = 0;
         const m = this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk';
         const surface = raid.map.surfaceAt(this.x, this.y);
-        const soft = this.fit ? 1 - clamp(this.fit.quiet, -50, 60) / 100 + Math.max(0, this.drainMul - 1.6) : 1;   // a heavy pack rattles
+        const soft = this.fit ? (1 - clamp(this.fit.quiet, -50, 60) / 100) * (hand === 'hush' ? TRAITS.hush.k : 1) + Math.max(0, this.drainMul - 1.6) : 1;   // a heavy pack rattles
         raid.emitNoise(this.x, this.y, NOISE.step[m] * (surface === 'metal' ? 1.3 : 1) * soft, 'step', this);
         emit('step', { a: this, x: this.x, y: this.y, surface, mode: m });
       }
@@ -210,9 +221,15 @@ export class Actor {
     if (this.fireCd > 0) this.fireCd -= dt;
     if (this.dryCd > 0) this.dryCd -= dt;
     if (this.stun > 0) this.stun -= dt;
+    if (this.slowT > 0) this.slowT -= dt;
     if (this.blindT > 0) this.blindT -= dt;
+    this.stillT = this.speed > 8 ? 0 : this.stillT + dt;
     const wd = this.weaponDef();
-    if (wd) this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * dt);
+    this.restT += dt;
+    if (wd && this.bloom > 0) {
+      const firing = this.restT < Math.min(COMBAT.gap[0], 60 / (wd.rpm || 300)) + COMBAT.gap[1];
+      this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * (firing ? COMBAT.settle : 1) * dt);
+    }
     // out of the fight they bind their wounds. The runner's hits bleed on for longer, but a few of them do not kill a boss
     // minutes after the runner has left.
     const by = this.bledBy || this.lastAttacker;
@@ -232,12 +249,12 @@ export class Actor {
     } else this.bledBy = null;
     if (this.reload) {
       this.reload.t += dt;
-      if (this.reload.t >= this.reload.total) this.finishReload(raid);
+      if (this.reload.one) this.feedOne(raid); else if (this.reload.t >= this.reload.total) this.finishReload(raid);
     }
     if (this.swap) {
       this.swap.t += dt;
       if (this.swap.t >= this.swap.total) {
-        this.wi = this.swap.to; this.swap = null; this.refreshLook();
+        this.wi = this.swap.to; this.swap = null; this.drawnT = raid.t; this.refreshLook();
         emit('swap', { a: this, phase: 'done' });
       }
     }
@@ -276,46 +293,52 @@ export class Actor {
       return false;
     }
     if (this.sprinting) return false;
-    const ammo = def(w.ld.a);
-    w.ld.n--;
-    this.fireCd = 60 / (d.rpm || 300);
+    const ammo = def(w.ld.a), tr = shotTrait(raid, this, w, d);
+    if (!tr.free) w.ld.n--;
+    // what the last frame ran over counts: without it every gun fires in whole frames, and 550 a minute is the same as 640
+    this.fireCd = 60 / ((d.rpm || 300) * tr.rate) + Math.min(0, this.fireCd);
+    this.restT = 0;
     const pellets = ammo.pellets || 1;
     const moveFrac = clamp(this.speed / PLAYER.speed.walk, 0, 1.4);
     // one ball out of a smooth barrel flies much straighter than a handful of shot spreads
-    let spread = (d.spread || 3) * (pellets === 1 && d.wclass === 'shotgun' ? 0.55 : 1) + (d.moveSpread || 4) * moveFrac + this.bloom;
+    const stand = (d.spread || 3) * tr.spread;
+    let spread = stand * (pellets === 1 && d.wclass === 'shotgun' ? 0.55 : 1) + (d.moveSpread || 4) * tr.move * moveFrac + this.bloom;
     if (this.sneaking && !this.moving) spread *= 0.6;
     else if (this.sneaking) spread *= 0.75;
     spread *= this.accMul / (1 + (ammo.acc || 0) / 100);
-    if (this.fit) spread *= this.fit.spread / (1 + this.sense.aim / 100) * (this.stamina < 15 ? 1.2 : 1);
+    if (this.fit) spread *= (tr.calm ? this.fit.calm : this.fit.spread * (this.stamina < 15 ? 1.2 : 1)) / (1 + this.sense.aim / 100);
     if (this.stun > 0) spread *= 2.2;
     const ca = Math.cos(this.aim), sa = Math.sin(this.aim);
     let mx = this.x + ca * (this.r + 8), my = this.y + sa * (this.r + 8);
     if (!raid.map.raySight(this.x, this.y, mx, my) || raid.map.blocksMove(Math.floor(mx / 32), Math.floor(my / 32))) { mx = this.x; my = this.y; }
     const bl = raid.bullets, n0 = bl ? bl.length : 0;
     for (let i = 0; i < pellets; i++) {
-      const jitter = pellets > 1 ? (raid.rng() - 0.5) * (d.spread || 6) * 1.4 + (raid.rng() - 0.5) * spread * 0.5 : (raid.rng() - 0.5) * spread;
+      const jitter = pellets > 1 ? (raid.rng() - 0.5) * stand * 1.4 + (raid.rng() - 0.5) * spread * 0.5 : (raid.rng() - 0.5) * spread;
       raid.spawnBullet(this, mx, my, this.aim + jitter * DEG, ammo, d);
     }
     _shot++;
     if (bl) for (let i = n0; i < bl.length; i++) bl[i].shot = _shot;                                // the pellets of one shot stay together
+    if (bl && this.kind === 'player') for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo); bl[i].dmg *= tr.dmg; bl[i].strong = tr.dmg > 1; }
     if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
+    else if (bl && bl[n0] && d.wclass === 'shotgun' && pellets === 1) bl[n0].slug = true;       // one heavy ball is worth as much at the end of its way
     const recoil = 1 + (ammo.rec || 0) / 100;
-    this.bloom = Math.min(d.bloomMax || 8, this.bloom + (d.bloom || 1) * recoil);
+    this.bloom = Math.min(d.bloomMax || 8, this.bloom + (d.bloom || 1) * recoil * tr.bloom);
     raid.emitNoise(this.x, this.y, (d.noise || NOISE.shot[d.wclass] || 900) * (1 + (ammo.noi || 0) / 100), 'shot', this);
     if (this.kind === 'player') {
       if (raid.stats) {
         raid.stats.shots++;
-        raid.carried?.set(w.ld.a, (raid.carried.get(w.ld.a) || 0) - 1);
+        if (!tr.free) raid.carried?.set(w.ld.a, (raid.carried.get(w.ld.a) || 0) - 1);
       }
       if (!this.god) {
-        w.d = Math.max(0, (w.d ?? WEAR_MAX) - shotWear(w));
-        if (w.ld.n > 0 && raid.rng() < jamChance(w, ammo)) {
+        const sure = d.tr === 'sure';
+        w.d = Math.max(0, (w.d ?? WEAR_MAX) - shotWear(w) * (sure ? TRAITS.sure.wear : 1));
+        if (w.ld.n > 0 && !sure && raid.rng() < jamChance(w, ammo)) {
           this.jams.add(w);
           emit('jam', { a: this, w });
         }
       }
     }
-    emit('shot', { a: this, x: mx, y: my, ang: this.aim, wclass: d.wclass, kick: (d.kick || 0.2) * recoil, set: d.snd || d.caliber, sup: !!d.sup, flash: !!d.flash });
+    emit('shot', { a: this, x: mx, y: my, ang: this.aim, wclass: d.wclass, kick: (d.kick || 0.2) * recoil * Math.sqrt(tr.bloom), set: d.snd || d.caliber, sup: !!d.sup, flash: !!d.flash });
     if (w.ld.n <= 0) this.wantReload = true;
     return true;
   }
@@ -332,7 +355,7 @@ export class Actor {
   startReload(raid) {
     const w = this.activeWeapon();
     if (!w || this.dead || this.busy()) return false;
-    const d = gunDef(w), hands = this.fit ? this.fit.hands : 1;
+    const d = gunDef(w), id = handTrait(this, d), hands = this.fit && id !== 'steady' ? this.fit.hands : 1;
     if (!w.ld) w.ld = { a: null, n: 0 };
     if (this.jams.has(w)) {
       this.reload = { t: 0, total: PLAYER.clearJam * hands * clamp((d.reload || 2) / 2, 0.8, 1.6), clear: true };
@@ -342,9 +365,13 @@ export class Actor {
     }
     if (w.ld.n >= d.mag) { this.hint(raid, '弾倉は満タン', 'info'); return false; }
     if (!this.infiniteAmmo && this.ammoCount(d.caliber) <= 0) { this.hint(raid, '予備弾がない', 'warn'); return false; }
-    this.reload = { t: 0, total: (d.reload || 2) * this.reloadMul * hands / this.rigReload };
+    const total = (d.reload || 2) * this.reloadMul * hands / this.rigReload;
+    if (id === 'shell') {                  // round after round; a pull of the trigger ends it (player.js)
+      const open = TRAITS.shell.open * hands, one = total / d.mag;
+      this.reload = { t: 0, total: open + one * (d.mag - w.ld.n), one, next: open + one };
+    } else this.reload = { t: 0, total: total * (id === 'topup' && w.ld.n > 0 ? TRAITS.topup.k : 1) };
     this.wantReload = false;
-    raid.emitNoise(this.x, this.y, NOISE.reload, 'reload', this);
+    if (id !== 'hush') raid.emitNoise(this.x, this.y, NOISE.reload, 'reload', this);
     emit('reload', { a: this, phase: 'start' });
     return true;
   }
@@ -354,10 +381,32 @@ export class Actor {
     this.reload = null;
     if (!w) return;
     if (clear) { this.jams.delete(w); emit('reload', { a: this, phase: 'done', clear: true }); return; }
-    const d = gunDef(w);
+    if (this.feed(raid, w, Infinity) < 0) return;
+    emit('reload', { a: this, phase: 'done' });
+  }
+
+  /** A gun that is loaded round by round (trait 'shell'): the next one goes in, until it is full or the bags are empty. */
+  feedOne(raid) {
+    const r = this.reload, w = this.activeWeapon();
+    if (r.t < r.next) return;
+    const put = w ? this.feed(raid, w, 1) : 0;
+    if (put > 0) { emit('reload', { a: this, phase: 'one' }); r.next += r.one; }
+    if (put <= 0 || w.ld.n >= gunDef(w).mag) this.endReload();
+  }
+
+  /** Leave off loading; what is in the gun stays in it. */
+  endReload() {
+    if (!this.reload) return;
+    this.reload = null;
+    emit('reload', { a: this, phase: 'done' });
+  }
+
+  /** Up to `most` rounds from the bags into the gun. Returns how many, -1 when there is nothing that fits. */
+  feed(raid, w, most) {
+    const d = gunDef(w), had = (w.ld || (w.ld = { a: null, n: 0 })).n;
     if (this.infiniteAmmo) {
       if (!w.ld.a) w.ld.a = defaultAmmo(d.caliber);
-      w.ld.n = d.mag;
+      w.ld.n = Math.min(d.mag, had + most);
     } else {
       const grids = this.carriedGrids();
       let type = w.ld.a;
@@ -368,17 +417,17 @@ export class Actor {
         const walk = (g) => { for (const e of g.items) { const ed = def(e.it); if (ed.type === 'ammo' && ed.caliber === d.caliber) counts[e.it.id] = (counts[e.it.id] || 0) + (e.it.n || 1); if (e.it.g) walk(e.it.g); } };
         for (const g of grids) walk(g);
         for (const k in counts) if (counts[k] > bestN) { bestN = counts[k]; best = k; }
-        if (!best) return;
+        if (!best) return -1;
         if (w.ld.n > 0 && w.ld.a && best !== w.ld.a) {
           // unload old type back into the bags (or the ground)
           for (let back; (back = unloadRounds(w));) if (!autoPlaceAny(grids, back)) raid.dropItem(back, this.x, this.y);
         }
         type = best;
       }
-      loadRounds(w, grids, type, d.mag - w.ld.n);   // free-issue rounds stay free issue in the magazine
+      loadRounds(w, grids, type, Math.min(most, d.mag - w.ld.n));   // free-issue rounds stay free issue in the magazine
       this.refreshLoad();
     }
-    emit('reload', { a: this, phase: 'done' });
+    return w.ld.n - had;
   }
 
   /** Switch to the other weapon slot. */
@@ -387,7 +436,8 @@ export class Actor {
     const to = this.wi === 0 ? 1 : 0;
     if (!this.weapons[to]) { if (this.kind === 'player') emit('toast', { msg: (to === 0 ? 'メイン' : 'サブ') + '武器がない', kind: 'warn' }); return false; }
     if (this.reload) this.reload = null;
-    this.swap = { t: 0, total: (gunDef(this.weapons[to]).equip || 0.6) * (this.fit ? this.fit.hands : 1), to };
+    const d = gunDef(this.weapons[to]);
+    this.swap = { t: 0, total: (d.equip || 0.6) * (this.fit ? this.fit.hands / this.fit.swap : 1) * (handTrait(this, d) === 'snap' ? TRAITS.snap.k : 1), to };
     emit('swap', { a: this, phase: 'start' });
     return true;
   }
@@ -399,7 +449,7 @@ export class Actor {
     if (d.type !== 'med' && d.type !== 'food') return false;
     if (this.reload) this.reload = null;
     const med = d.type === 'med';   // a trained hand and the infirmary make treatment faster, not eating
-    this.heal = { t: 0, total: ((d.use && d.use.time) || 2) * (med ? this.healMul ?? 1 : 1) * (this.fit && med ? this.fit.hands : 1), it };
+    this.heal = { t: 0, total: ((d.use && d.use.time) || 2) * (med ? this.healMul ?? 1 : 1) * (this.fit && med ? this.fit.hands / this.fit.med : 1), it };
     raid.emitNoise(this.x, this.y, NOISE.heal, 'heal', this);
     emit('heal', { a: this, phase: 'start', it });
     return true;
@@ -474,7 +524,7 @@ export class Actor {
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
     if (h.from?.kind === 'player') { this.byRunner += dmg; this.lastHit = { zone, cls: h.cls, m: h.m || 0 }; }
-    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, x: h.x, y: h.y, ang: h.ang });
+    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang });
     if (this.hp <= 0) raid.kill(this, h.from);
     return { zone, dmg, blocked };
   }
@@ -512,7 +562,7 @@ export class Actor {
     if (!this.god) {
       const whole = !destroyed(b, part), had = this.bleed;
       hurt(b, part, dmg);
-      if (!blocked) got = wound(rng, b, part, dmg, h.frag || 0);
+      if (!blocked) got = wound(rng, b, part, dmg, h.frag || 0, this.fit.clot);
       if (whole && destroyed(b, part) && !BODY[part].vital) got.gone = 1;
       this.bleed = bleeds(b);
       if (this.bleed > had) emit('bleed', { a: this, part, heavy: !!got.heavy });

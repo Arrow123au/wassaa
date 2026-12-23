@@ -617,6 +617,10 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .icard-tag { color: var(--warn); font-weight: 700; }
 .icard-val { display: flex; flex-wrap: wrap; gap: 0 12px; margin: 3px -40px 0 0; font-size: 12px; color: var(--mist); white-space: nowrap; }
 .icard-val b { font: 600 15px/1.2 var(--f-num); color: var(--bone); }
+/* 持ち味 of a gun: its name, and in a sentence what it does */
+.icard-own { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; margin: 0 0 8px; padding: 0 0 7px; border-bottom: 1px solid rgba(159, 179, 171, 0.1); color: var(--bone-2); font: 500 12.5px/1.45 var(--f-jp); }
+.icard-own i { grid-row: span 2; color: var(--mist); font-size: 12px; font-style: normal; line-height: 19px; }
+.icard-own b { color: var(--good); font-size: 13.5px; }
 .icard-d { margin: 10px 0 8px; font-size: 13px; line-height: 1.6; color: var(--bone-2); }
 .icard-st {
   display: grid;

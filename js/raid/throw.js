@@ -46,7 +46,7 @@ export function cycleThrow(p) {
 }
 
 /** How far this actor throws it, in px: a hurt arm and an empty stomach shorten the throw. */
-export function throwRange(a, d) { return (d.thr || 10) * T * (a.fit && a.fit.arms ? 0.7 : 1); }
+export function throwRange(a, d) { return (d.thr || 10) * T * (a.fit ? (a.fit.arms ? 0.7 : 1) * (1 + a.fit.toss / 100) : 1); }
 
 /** Where something thrown towards (x, y) comes down: not farther than the arm, not through a wall. */
 export function landing(raid, a, d, x, y) {
@@ -177,11 +177,11 @@ function blast(raid, g, R) {
     const s = shelter(raid, x, y, a);
     if (s >= 1) continue;
     const k = clamp(1 - l / R, 0, 1), n = Math.max(1, Math.round((2 + 4 * k) * (1 - s)));
-    const ang = Math.atan2(a.y - y, a.x - x), before = a.hp;
+    const ang = Math.atan2(a.y - y, a.x - x), before = a.hp, soft = a.fit ? 1 - a.fit.blast / 100 : 1;
     for (let i = 0; i < n && !a.dead; i++) {
-      a.takeHit(raid, { dmg: (d.dmg || 110) * (0.12 + 0.4 * k), pen: d.pen || 20, armorDmg: 0.5, from: by === a ? null : by, ang, x: a.x - Math.cos(ang) * a.r, y: a.y - Math.sin(ang) * a.r, frag: 10, cls: 'throw' });
+      a.takeHit(raid, { dmg: (d.dmg || 110) * (0.12 + 0.4 * k) * soft, pen: d.pen || 20, armorDmg: 0.5, from: by === a ? null : by, ang, x: a.x - Math.cos(ang) * a.r, y: a.y - Math.sin(ang) * a.r, frag: 10, cls: 'throw' });
     }
-    if (!a.dead) a.stun = Math.max(a.stun || 0, 0.5 + 1.1 * k);
+    if (!a.dead) a.stun = Math.max(a.stun || 0, (0.5 + 1.1 * k) * soft);
     if (by === raid.player && a !== by) raid.stats.dmgDealt += Math.max(0, before - Math.max(0, a.hp));
     if (a === raid.player) { raid.stats.dmgTaken += Math.max(0, before - Math.max(0, a.hp)); raid.suppress = 1; }
   }

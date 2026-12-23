@@ -19,7 +19,7 @@
  */
 import { clamp, makeRng } from './util.js';
 import {
-  CORE_BANKS, CUE_NAMES, SHOT_SETS, bankInfo, bankReady, clip, cueFor, cueOf, cueReady, dropBank, familyOf, loadBank, loadBanks, pickVariant, setOf,
+  CORE_BANKS, CUE_NAMES, SHOT_SETS, bankInfo, bankReady, clip, cueFor, cueOf, cueReady, dropBank, familyOf, loadBank, loadBanks, loadCue, pickVariant, setOf,
   healSoundOf, itemSoundOf, soundSetOf, standIn,
 } from './samples.js';
 import { TUNES, HUB_TUNES, loadTape, openTape, createPlayer } from './music.js';
@@ -32,7 +32,7 @@ const hasOwn = (o, key) => typeof key === 'string' && Object.prototype.hasOwnPro
 
 /** Max concurrent sfx/ui voices (ambient beds and heartbeat are not counted). */
 export const MAX_VOICES = 32;
-export { CUE_NAMES, SHOT_SETS, healSoundOf, itemSoundOf, loadBanks, soundSetOf };
+export { CUE_NAMES, SHOT_SETS, healSoundOf, itemSoundOf, loadBanks, loadCue, soundSetOf };
 export const WCLASSES = ['pistol', 'smg', 'shotgun', 'rifle', 'dmr'];
 export const SURFACES = ['grass', 'asphalt', 'concrete', 'gravel', 'indoor', 'metal', 'water'];
 export const STEP_MODES = ['sneak', 'walk', 'sprint'];

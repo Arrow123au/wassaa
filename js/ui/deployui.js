@@ -3,13 +3,13 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { PLAYER, RAID } from '../config.js';
-import { def, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
+import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
 import { bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
-import { inDex } from '../game/dex.js';
+import { inDex, setPerk } from '../game/dex.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
@@ -263,6 +263,7 @@ export const Deploy = {
     const file = activeDive(p), banner = diveBanner(p, map);
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
+    const more = setPerk(p, 'carry') + (gearEffects(lo).carry || 0), soft = PLAYER.weight.soft + more, hard = PLAYER.weight.hard + more;   // what he can carry with ease, and at all
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
@@ -272,8 +273,8 @@ export const Deploy = {
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
           '<div class="lo-grids"><div class="lo-g"><span class="lo-slot">ポケット</span>' + miniGrid(lo.pockets) + '</div>' +
           '<div class="lo-g"><span class="lo-slot">セーフポーチ<em>倒れても残る</em></span>' + miniGrid(lo.pouch, 'pouch') + '</div></div>' +
-          '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > PLAYER.weight.hard ? 'over' : tot.w > PLAYER.weight.soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
-            (tot.w > PLAYER.weight.hard ? '・走れない' : tot.w > PLAYER.weight.soft ? '・足が重い' : '') + '</span></footer>' +
+          '<footer class="lo-sum"><span>持ち込み総額 <b class="num">' + fmt(tot.v) + '</b> CR</span><span class="' + (tot.w > hard ? 'over' : tot.w > soft ? 'much' : '') + '">重量 <b class="num">' + tot.w.toFixed(1) + '</b> kg' +
+            (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
       '</div>' +

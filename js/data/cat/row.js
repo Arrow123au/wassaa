@@ -7,7 +7,7 @@
 // extras: 2x1 (size) and key=value; numbers become numbers, a,b,c a list where the key takes lists.
 import { CALIBERS, WCLASS, mkWeapon } from '../gunsys.js';
 
-const LISTS = new Set(['fits', 'no', 'cov', 'b', 'a', 'grid']);
+const LISTS = new Set(['fits', 'no', 'cov', 'b', 'a', 'grid', 'fx']);
 const num = (v) => (/^[+-]?\d*\.?\d+$/.test(v) ? +v : v);
 
 /** 'k=v 2x1 k2=a,b' → { size: [2, 1], k: v, k2: [a, b] } */
@@ -45,6 +45,8 @@ export function lines(text) {
   return out;
 }
 
+/** fx=quiet:12,stam:-8 on worn gear → { quiet: 12, stam: -8 } (effects as in js/raid/body.js FX_NAMES, plus is good) */
+const worn = (x) => (x.fx ? { fx: Object.fromEntries(x.fx.map((t) => { const [id, v] = String(t).split(':'); return [id, +v]; })) } : null);
 const buffs = (list) => (list || []).map((t) => { const [id, v, s] = String(t).split(':'); return { id, v: +v, s: +s }; });
 const pick = (x, keys) => { const o = {}; for (const k of keys) if (x[k] !== undefined) o[k] = x[k]; return o; };
 
@@ -55,15 +57,15 @@ const BUILD = {
     const c = CALIBERS[x.cal];
     return {
       caliber: String(x.cal), dmg: x.dmg, pen: x.pen, armorDmg: x.ad / 100, pellets: x.n || 1, stack: x.stack || c.stack, tracer: x.tr || '#ffe2a6',
-      ...(x.full ? { falloff: { full: x.full, half: x.half, min: x.min } } : null), ...pick(x, ['acc', 'rec', 'noi', 'spd', 'frag']),
+      ...(x.full ? { falloff: { full: x.full, half: x.half, min: x.min } } : null), ...pick(x, ['acc', 'rec', 'noi', 'spd', 'frag', 'jam', 'lit', 'stop']),
     };
   },
   part: (x) => ({ slot: x.slot, fits: x.fits.map(String), mod: pick(x, ['acc', 'mov', 'rec', 'stl', 'han', 'rld', 'rng', 'dmg', 'rpm', 'noi', 'rel']), ...pick(x, ['mag', 'zoom', 'sup', 'flash', 'lamp', 'laser', 'heat', 'nv']) }),
-  armor: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', cov: x.cov || [] }),
-  helmet: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', ...pick(x, ['hear', 'sight', 'nv', 'lamp', 'face', 'noaux']) }),
-  aux: (x) => pick(x, ['hear', 'sight', 'nv', 'fog', 'heat', 'flash', 'aim', 'smell']),
-  rig: (x) => ({ grid: x.grid, speedMul: 1 + (x.spd || 0) / 100, ...pick(x, ['rld']), ...(x.tier ? { tier: x.tier, dur: x.dur, mat: x.mat || 'aramid', cov: x.cov || [] } : null) }),
-  backpack: (x) => ({ grid: x.grid, speedMul: 1 + (x.spd || 0) / 100, ...pick(x, ['load']) }),
+  armor: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', cov: x.cov || [], ...worn(x) }),
+  helmet: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', ...pick(x, ['hear', 'sight', 'nv', 'lamp', 'face', 'noaux']), ...worn(x) }),
+  aux: (x) => ({ ...pick(x, ['hear', 'sight', 'nv', 'fog', 'heat', 'flash', 'aim', 'smell']), ...worn(x) }),
+  rig: (x) => ({ grid: x.grid, speedMul: 1 + (x.spd || 0) / 100, ...pick(x, ['rld']), ...worn(x), ...(x.tier ? { tier: x.tier, dur: x.dur, mat: x.mat || 'aramid', cov: x.cov || [] } : null) }),
+  backpack: (x) => ({ grid: x.grid, speedMul: 1 + (x.spd || 0) / 100, ...pick(x, ['load']), ...worn(x) }),
   med: (x) => ({
     uses: x.n || 1,
     use: { time: x.t || 2, heal: x.hp || 0, stopBleed: !!x.bl, stamina: !!x.st, ...pick(x, ['bl', 'fr', 'sg', 'pk', 'w', 'e']), ...(x.b ? { b: buffs(x.b) } : null), ...(x.a ? { a: buffs(x.a) } : null) },

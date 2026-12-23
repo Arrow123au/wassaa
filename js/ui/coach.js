@@ -82,7 +82,7 @@ function covered(r) {
 const STILL = {
   bleed: (p) => !p.body || some(p.body.light), heavy: (p) => some(p.body.heavy), frac: (p) => some(p.body.frac),
   lowhp: (p) => low(p), water: (p) => p.body.water < 35, food: (p) => p.body.energy < 35,
-  load: (p) => p.weight > PLAYER.weight.soft, throw: (p) => !!throwPick(p),
+  load: (p) => p.weight > PLAYER.weight.soft + ((p.fit && p.fit.carry) || 0), throw: (p) => !!throwPick(p),
   lock: (p, r) => atLock(r), switch: (p, r) => !!r.interactTarget && r.interactTarget.type === 'switch',
   pay: (p, r) => !!r.interactTarget && r.interactTarget.type === 'pay',
 };
@@ -145,7 +145,7 @@ export const Coach = {
       if (low(p)) want('lowhp');
       const b = p.body;
       if (b) { if (b.water < 35) want('water'); if (b.energy < 35) want('food'); if (some(b.frac)) want('frac'); }
-      if (p.weight > PLAYER.weight.soft) want('load');
+      if (p.weight > PLAYER.weight.soft + ((p.fit && p.fit.carry) || 0)) want('load');
       if (r.view && r.view.zoom > 1.05) want('scope');
       if (r.timeLeft <= 120 && r.timeLeft > 0) want('tide');
     }

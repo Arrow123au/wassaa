@@ -233,6 +233,9 @@ const OPEN = ['crate', 'locker', 'metal', 'paper', 'cloth', 'safe'], ITEM = ['sm
 const WALL = { metal: 'metal', steel: 'metal', container: 'metal', wood: 'wood', crate: 'wood', water: 'water', glass: 'glass' };
 const reloadCls = (o) => { const c = o && typeof o.cls === 'string' ? o.cls : SHOT_SETS[setOf(o)].cls; return cues['reload.' + c + '.out'] ? c : 'rifle'; };
 
+/** The sound of a single round going into the gun (o: set or cls as for 'reload'). */
+export function loadCue(o) { const c = 'reload.' + reloadCls(o); return c + '.shell' in cues ? c + '.shell' : c + '.in'; }
+
 /** Names of the synth engine (SPEC §8) → cue. `kind` of the options picks the sort of container, item or treatment. */
 const NAMES = {
   dry: () => 'dry', swap: () => 'swap', ricochet: () => 'ricochet', hurt: () => 'hurt', death: () => 'fall', zip: () => 'zip', siren: () => 'siren', switch: () => 'switch',

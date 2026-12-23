@@ -64,6 +64,12 @@ export const COMBAT = {
   penDmgMul: 0.9,
   lowCoverReach: 56,         // shooter within this distance of low cover shoots over it
   whizRadius: 42,
+  // Recoil: while a gun is firing its spread settles at `settle` of bloomRecover, and at full speed from the usual gap to the
+  // next shot (at most gap[0] s) + gap[1] s on. So a burst grows wider, the more the harder the gun kicks, and a short pause mends it.
+  settle: 0.35, gap: [0.25, 0.05],
+  // Range: a round is worth all its damage up to `from` of the gun's range, then less and less, `left` of it at the end.
+  // Shot has falloff numbers of its own; a gun that reaches further than a shotgun usually does (`shot` px) holds them longer. A slug loses nothing.
+  reach: { from: 0.42, left: 0.55, shot: 430 },
   bulletLife: 1.2,           // seconds max
 };
 

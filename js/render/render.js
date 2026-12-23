@@ -36,6 +36,7 @@
 //   p.face) and the peripheral circle → FX.lights punched out → faint veil wisps (+ white tide) on top.
 // No shadowBlur, no ctx.filter, no destination-in / source-in. No allocations in the per-frame path.
 import { TILE, VISION, RAID } from '../config.js';
+import { TRAITS } from '../data/traits.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
 import { laserOf, muzzleOf, setFigureScale, forgetFigures } from './folk.js';
@@ -1537,7 +1538,7 @@ function drawCrosshair(p, st) {
   let gap = 6;
   const wd = typeof p.weaponDef === 'function' ? p.weaponDef() : null;
   if (wd) {
-    const mf = clamp((p.speed || 0) / 115, 0, 1.4);
+    const mf = clamp((p.speed || 0) / 115, 0, 1.4) * (wd.tr === 'stride' ? TRAITS.stride.k : 1);
     let sp = (wd.spread || 3) + (wd.moveSpread || 4) * mf + (p.bloom || 0);
     if (p.sneaking) sp *= p.moving ? 0.75 : 0.6;
     sp *= p.accMul || 1;

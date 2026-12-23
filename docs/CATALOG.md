@@ -80,21 +80,31 @@ Usual finds: r1 ~400, r2 ~1,600, r3 ~5,000, r4 ~14,000, r5 ~40,000. Value per ce
 
 ## 2. Types and their extras
 
-### weapon — `cls cal fam mag rpm` + factors
-`cls=rifle cal=556 fam=kes mag=30 rpm=700 auto=1 acc=1.05 ctl=0.95 han=1 dmg=1 rng=1 noi=1 rel=1`
+**Everything has a reason of its own.** `node tools/balance.mjs` compares all things of a kind by what they do and names *twins* (a player could hardly tell them apart), things that are *beaten* (a cheaper
+one is as good in every point) and odd prices; `node tools/balance.mjs --id=<id>` shows one thing beside its kind. `tests/variety.test.mjs` asks the first two questions: a new thing that only repeats an
+old one does not pass. Do not turn numbers by 2 or 3 %: a difference counts from one clear step on.
+
+### weapon — `cls cal fam mag rpm tr` + factors
+`cls=rifle cal=556 fam=kes mag=30 rpm=700 auto=1 acc=1.3 ctl=0.9 han=1 dmg=1 rng=1.1 noi=1 rel=0.9 tr=first`
 - Classes, calibers and families are in `js/data/gunsys.js`. **Only those families**; a family shares magazines, barrels and stock mount, so
   its weapons look alike and take the same parts. Size and slot come from the class (another size: `4x1`, `5x2` …). A pistol caliber
   carbine is `cls=smg`. `auto=1` automatic, `burst=3` bursts, neither = one shot per pull. `sup=1` built-in silencer (then `noi=0.5`).
   `no=mz,st` slots this weapon does not have.
-- Factors: 1 = average of the class, above 1 better (`noi`: below 1 quieter). acc accuracy, ctl recoil, han handling and reload, dmg damage,
-  rng range, rel reliability. Usual 0.82–1.22. **Every weapon has a weakness.** Sum of (factor − 1) over acc ctl han dmg rng rel:
-  r1 −.35…−.05 · r2 −.1…+.1 · r3 0…+.22 · r4 +.15…+.4 · r5 +.3…+.6 · r6 +.5…+.85.
-- Rate of fire: pistols 300–480, smg 600–1,050, pump 60–85, semi shotgun 170–260, rifles 600–850 (semi 380–500), dmr 200–380, bolt 35–55, lmg 600–850.
+- **`tr=` the 持ち味**, exactly one per gun: a rule of its own that changes how one plays it (words and numbers: `js/data/traits.js`, rules: `js/raid/traits.js`). It holds in the runner's hands only. Traits with
+  `auto: 1` need an automatic gun. Spread them: in a class no trait on more than about one gun in seven.
+- The platform has a manner, too: `FAMILIES[fam].base` in `gunsys.js` is multiplied into every row of the family.
+- Factors: 1 = average of the class, above 1 better (`noi`: below 1 quieter). acc accuracy, ctl recoil, han handling (drawing, reloading, shooting on the move), dmg damage, rng range, rel reliability; `eq` drawing,
+  `mv` on the move and `rl` reloading are parts of han for guns that draw fast and load slowly and the like. Ranges: acc ctl .6–1.6 · han rng .65–1.45 · dmg .74–1.36 · rel .66–1.45 · noi .8–1.3
+  (silenced .45–.65) · eq mv rl .7–1.4. **Every weapon has one point it is best at in its price band and one plain weakness.**
+- What the numbers mean in a raid: recoil builds up during a burst and settles in a pause (`COMBAT.settle`), a round is worth its full damage up to 42 % of the range and 55 % of it at the end (`COMBAT.reach`), a new gun stops
+  once in 800 shots at rel 1, in 280 at .7, in 2,300 at 1.4.
+- Rate of fire: pistols 200–650, smg 450–1,250, pump 45–90, semi shotgun 150–330, rifles 380–980 (single shots 300–520), dmr 90–420, bolt 26–80, lmg 450–1,050. The rate on the card is the rate one gets.
 - Value: see `price` of the class; r1 near the low end, r5 near the high end.
 
 ### ammo — `cal dmg pen ad` + options
 `cal=45 dmg=46 pen=10 ad=36` · `ad` damage to armour in % · `n=8` pellets with `full= half= min=` (fall-off in metres and floor) ·
-`acc=` `rec=` `noi=` `spd=` changes in % · `frag=` extra chance to bleed in % · `tr=#ffe2a6` colour of the tracer. Value is **per round**. Never use 1x1 other than one cell.
+`acc=` `rec=` `noi=` `spd=` changes in % · `frag=` extra chance to bleed in % · `jam=` stoppages in % (cheap steel +50…+200, match −40…−70) · `lit=1` tracer: whom it hits stays visible for 3 s ·
+`stop=1` staggers whom it hits · `tr=#ffe2a6` colour of the tracer. Value is **per round**. Never use 1x1 other than one cell.
 A round of `pen` ≥ tier×10 gets through that armour every second time; ±10 pen is about ±50 points of chance.
 
 | cal | plain round dmg/pen | best AP dmg/pen | best soft point dmg/pen | CR per round |
@@ -145,6 +155,11 @@ Every caliber needs `a<cal>_fmj` and `a<cal>_ap` (20 gauge: `a20_buck`, `a20_slu
 Helmets also: `hear=-15` `sight=-6` in % (closed ones hear and see less), `noaux=1` no room for auxiliary gear, `face=1` covers the face,
 `lamp=1` a light on the brow, `nv=40` receivers for the dark (both as below and under *part*).
 
+### `fx=` — what worn gear does besides (armor, helmet, aux, rig, backpack)
+`fx=quiet:12,stam:-8` · the same effects as medicine gives for a while (ids under *med*), as long as the piece is worn; plus is good. One or two per piece, three at most; about one plain piece in five has none. Usual sizes: stam quiet 8–20 ·
+run 2–4 · aim 4–8 · search med swap 10–25 · toss 10–25 · fog 10–30 · blast clot 15–40 · thirst hunger 10–25 · carry 2–6 kg · res 2–4 and reg 1–2 on dear pieces only. Five pieces are worn at once and add up (caps: `FX_CAP` in `js/raid/body.js`).
+What a piece gains it pays with weight, speed, wear, room or a minus effect.
+
 ### aux — auxiliary headgear (goggles, headsets, masks …), at least one of
 `hear=+20` hearing range % · `sight=+8` view range % · `fog=30` less damage from the white tide % · `flash=60` protection against flashes % ·
 `heat=8` shows warm bodies through the fog within so many tiles (r4 and up; at night and in thick fog also beyond the end of the usual sight) ·
@@ -162,7 +177,7 @@ CR by cells — rig 4: 700, 6: 2,000, 8: 5,000, 10: 7,500, 12: 11,000, 15: 18,00
 `sg=40` surgery: brings a destroyed part back with 40 % · `pk=90` painkiller for so many seconds · `st=1` fills the stamina · `w=` `e=` water and energy (−40…+60) ·
 `b=stam:30:120,aim:8:60` effects `id:value:seconds`, `a=…` after-effects that start when the effects end (negative values).
 Effect ids: `stam` stamina recovery %, `run` speed %, `aim` accuracy %, `carry` kg, `reg` healing in HP a minute, `res` less damage %, `hear` `sight` %, `nv` sight at night %, `fog` tide protection %,
-`search` faster searching %, `quiet` quieter steps %, `thirst` `hunger` % slower. Stimulants are strong, short and have an after-effect. **Only invented drugs or plain
+`search` faster searching %, `quiet` quieter steps %, `thirst` `hunger` % slower, `med` faster treatment %, `swap` faster drawing %, `toss` farther throws %, `blast` less harm from explosions %, `clot` less and slower bleeding %. Stimulants are strong, short and have an after-effect. **Only invented drugs or plain
 medical words** (止血帯, 鎮痛剤, 生理食塩水 …), never narcotics.
 Anchors: plain bandage 400 CR (t 2, bl 1), tourniquet 1,100 (heavy), first-aid kit 2,400 (hp 35 ×3), surgery set 6,500, injector 4,000+.
 

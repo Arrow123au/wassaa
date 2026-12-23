@@ -25,6 +25,7 @@ import { smoked, updateThrown } from './throw.js';
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
 const CALM_R = 860;          // px: nobody begins the raid in sight of the entry within this distance (more than the clearest fog lets see)
+const MARKED = 40 * T;       // px: as far as somebody who was hit by a tracer can be seen glowing
 const FAR = 30 * T;          // px from the entry to every exit that stands open: the way home leads through the map
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
@@ -435,6 +436,7 @@ export class Raid {
         if (d2 <= P2 || (d2 <= R2 && off <= half) || (d2 <= F2 && off <= v.half)) vis = this.los(p.x, p.y, a.x, a.y);
         if (!vis && !a.dead && d2 <= H2 && off <= half) warm = vis = this.map.raySight(p.x, p.y, a.x, a.y);   // warmth shows through fog and smoke
       }
+      if (!vis && !a.dead && a.markT > this.t && d2 <= MARKED * MARKED) warm = vis = this.map.raySight(p.x, p.y, a.x, a.y);   // hit by a tracer: he glows, wherever the runner looks
       a.seenByPlayer = vis; a.warm = warm;
     }
   }

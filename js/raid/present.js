@@ -3,7 +3,7 @@
 // persistent entity is triggered from here.
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
-import { Audio, healSoundOf, itemSoundOf, soundSetOf } from '../core/audio.js';
+import { Audio, healSoundOf, itemSoundOf, loadCue, soundSetOf } from '../core/audio.js';
 import { FX } from '../render/fx.js';
 import { muzzleOf } from '../render/folk.js';
 import { Input } from '../core/input.js';
@@ -39,7 +39,7 @@ function gunOf(a, o) {
   try {
     const d = a.weaponDef();
     if (d) { o.set = soundSetOf(d); o.sup = !!d.sup; }
-    if (a.reload) o.time = a.reload.total;
+    if (a.reload && !a.reload.one) o.time = a.reload.total;   // round by round every one is heard when it goes in
     o.indoor = G.raid.map.isIndoor(Math.floor(a.x / 32), Math.floor(a.y / 32));   // the room around the gun answers
   } catch (e) { /* the class alone will do */ }
   return o;
@@ -97,7 +97,7 @@ export function initPresent() {
     } else {
       play(snd, { x: e.x, y: e.y, vol: isPlayer(e.from) ? 1.5 : 1 });   // the shooter has to hear that it landed
       if (isPlayer(e.from)) {
-        hud(() => HUD.hitMarker(e.armored && e.blocked ? 'armor' : 'hit'));
+        hud(() => HUD.hitMarker(e.armored && e.blocked ? 'armor' : e.own ? 'own' : 'hit'));
         try { Input.haptic('hit'); } catch (err) { /* ignore */ }
       }
     }
@@ -121,6 +121,7 @@ export function initPresent() {
       if (phase === 'start') { if (isPlayer(a)) play('unjam'); else if (d2(a.x, a.y) < 300 * 300) play('unjam', { x: a.x, y: a.y, vol: 0.6 }); }
       return;
     }
+    if (phase === 'one') { if (isPlayer(a)) play(loadCue(gunOf(a, {}))); return; }   // loading round by round (trait 'shell')
     const name = phase === 'done' ? 'reload_done' : 'reload', time = phase === 'done' ? 1 : 0; // 1: the magazine already went in
     if (isPlayer(a)) play(name, gunOf(a, { time }));
     else if (d2(a.x, a.y) < 420 * 420) play(name, gunOf(a, { x: a.x, y: a.y, vol: 0.6, time }));
