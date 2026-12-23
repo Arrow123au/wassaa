@@ -64,7 +64,7 @@ function drawn(p, id) {
   const [lv, level] = (st.lv || (st.lv = {}))[id] || (st.lv[id] = [trustLevel(p, id), p.level || 1]);
   const key = [id, lv, level, round, p.flags.shop || 0].join('|');
   if (last.key === key) return last.list;
-  const list = [], seen = new Set();
+  const list = [], seen = new Set((T.base || []).map((o) => o.id));       // what he always has takes no place among the new goods
   // every row has a generator of its own, so that a new row does not change what the others bring
   T.rota.forEach(([tag, n, from], row) => {
     if (from > lv) return;

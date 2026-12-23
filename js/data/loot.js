@@ -298,7 +298,7 @@ export const TAG_TABLES = {
   ],
 };
 /** Guns of a weapon case, beside the table above. */
-const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun', 24, 14, 8], ['@rifle', 24, 34, 38], ['@dmr', 4, 9, 13], ['@sniper', 3, 7, 11], ['@lmg', 1, 4, 8]];
+export const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun', 24, 14, 8], ['@rifle', 24, 34, 38], ['@dmr', 4, 9, 13], ['@sniper', 3, 7, 11], ['@lmg', 1, 4, 8]];
 
 /** Chance that a container holds a 幻 item: open and locked ones, by tier. About one in thirty raids meets one. */
 export const RARE_CHANCE = { open: [0.0005, 0.0015, 0.004], locked: [0.003, 0.009, 0.022] };
@@ -470,7 +470,7 @@ export const MAP_GOODS = {
   cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 2.2], ['v_logbook', 1.4], ['@elec:4-5', 6.5], ['@tool:3-5', 6.5], ['@office:3-5', 6.5], ['@part:4-5', 2.2], ['@elec:5', 1.8], ['@tool:5', 1.4]],
     weapon: '@part:4-5', med: '@med:4-5', body: '@elec:4-5' },
 };
-const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // a medicine shelf, a gun case and a body hold their own kind of goods (or none)
+export const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // a medicine shelf, a gun case and a body hold their own kind of goods (or none)
 
 /** The extra find for one container of a map, or null.  */
 export function rollGoods(mapId, kind, rng) {
@@ -504,15 +504,15 @@ export function rollGround(tier, rng, map) {
 export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
 
 /**
- * What the blockade sends, by the level a map asks for (port 1, refinery 3, shipyard 5). The crate is marked on everybody's
- * map, so its worth follows the stage: about 26,000 / 38,000 / 54,000 CR including the flare case (a tier-3 container holds
+ * What the blockade sends, by the level a map asks for (port 1, refinery 3, shipyard 5, cape 7). The crate is marked on everybody's
+ * map, so its worth follows the stage: about 26,000 / 38,000 / 55,000 / 72,000 CR including the flare case (a tier-3 container holds
  * about 15,500). No AP rounds, no battle rifle and no vault key for beginners.
  * load / spare: ammo kind in the gun and beside it (spare: min..max magazines); meds / vals: number of picks and pool.
  */
-const SUPPLY_STAGES = [
+export const SUPPLY_STAGES = [
   {
     level: 7, load: 'ap', spare: ['ap', 1.2, 1.8],
-    guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['@sniper:3-4', 12]],
+    guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['sr_mimizuku', 6], ['sr_waki', 6]],   // named: a tag picks guns of up to 4×2, no sniper rifle is so short
     meds: [1, [['surgkit', 5], ['antidote', 5], ['adrenaline', 3], ['@med:3-4', 6]]],
     vals: [1, [['v_goldbar', 2.5], ['v_fogvial', 3], ['v_catalyst', 2.5], ['v_docs', 2], ['key_vault', 0.9]]],
   },

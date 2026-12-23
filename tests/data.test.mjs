@@ -7,14 +7,15 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { itemValue, magOf, wear } from '../js/game/itemutil.js';
 import { CALIBERS as GUN_CALIBERS, WCLASS } from '../js/data/gunsys.js';
-import { TAGS, RARES } from '../js/data/pools.js';
+import { TAGS, RARES, parseTag, pickTag } from '../js/data/pools.js';
+import { MAPS } from '../js/data/maps.js';
 import { dexCode } from '../js/game/dex.js';
 import { ITEMS, ICON_VOCAB } from '../js/data/items.js';
 import {
-  CONTAINERS, CHAR_TO_KIND, LOOT_TABLES, GROUND_TABLE, LOADOUTS, FACTIONS,
-  rollContainer, rollContainerGrid, rollGround, rollLoadout, ammoFor, packItems, loadoutItems,
+  CONTAINERS, CHAR_TO_KIND, LOOT_TABLES, GROUND_TABLE, LOADOUTS, FACTIONS, TAG_TABLES, GUN_TAGS, GOODS_IN, MAP_GOODS, SUPPLY_STAGES,
+  rollContainer, rollContainerGrid, rollGoods, rollGround, rollLoadout, ammoFor, packItems, loadoutItems,
 } from '../js/data/loot.js';
-import { BROKER, offersFor, offerPrice } from '../js/data/traders.js';
+import { BROKER, TRUST, offersFor, offerPrice } from '../js/data/traders.js';
 import { ALL_TASKS, TASKS, TASK_BY_ID, GOAL_TYPES, EXTRACT_NAMES, SWITCH_NAMES, goalPlace, goalText } from '../js/data/tasks.js';
 import { TRADER_TASKS } from '../js/data/jobs.js';
 import { TRADERS } from '../js/data/traders.js';
@@ -407,6 +408,77 @@ test('rollGround gives small valid items (or null) for every tier', () => {
       assert.ok(d.w <= 2 && d.h <= 2, 'ground items are small');
     }
     assert.ok(got > SEEDS * 0.8, 'ground roll should rarely be empty');
+  }
+});
+
+// ───────────────────────────── tags: every table names something that exists ─────────────────────────────
+
+/** Every row that asks for goods by a tag, with the conditions it asks under: [where, tag, options of pickTag]. */
+function* tagAsks() {
+  const maps = Object.keys(MAPS), tiers = [1, 2, 3];
+  const rows = (where, list, o) => list.filter((r) => r[0] !== null && r[0][0] === '@').map((r) => [where, r[0], o]);
+  for (const map of maps) for (const tier of tiers) {
+    for (const kind in TAG_TABLES) for (const locked of kind === 'ground' ? [false] : [false, true]) {
+      const o = { tier, locked, map, lies: true, fit: kind === 'ground' ? [2, 2] : CONTAINERS[kind].grid };
+      yield* rows(kind + ' t' + tier + ' ' + map, TAG_TABLES[kind].filter((r) => r[tier] > 0), o);
+      if (kind === 'weapon') yield* rows('gun case t' + tier + ' ' + map, GUN_TAGS.filter((r) => r[tier] > 0), o);
+    }
+  }
+  for (const map in MAP_GOODS) for (const kind in CONTAINERS) {
+    const g = MAP_GOODS[map], o = { tier: 3, map, lies: true, fit: CONTAINERS[kind].grid };
+    yield* rows('MAP_GOODS.' + map + ' in ' + kind, GOODS_IN.includes(kind) ? g.pool : g[kind] ? [[g[kind]]] : [], o);
+  }
+  for (const s of SUPPLY_STAGES) {
+    yield* rows('supply crate, Lv ' + s.level, s.guns, { tier: 2, fit: [4, 2] });
+    yield* rows('supply crate, Lv ' + s.level, [...s.meds[1], ...s.vals[1]], { tier: 2, fit: [2, 1] });
+  }
+  for (const who in LOADOUTS) for (const map of maps.filter((m) => !who.startsWith('boss_') || who === 'boss_' + m)) {
+    const L = LOADOUTS[who], o = { tier: who.startsWith('boss') ? 3 : who === 'stray' ? 1 : 2, map };
+    for (const k of ['primary', 'armor', 'helmet', 'aux', 'rig', 'backpack', 'meds']) yield* rows(who + '.' + k + ' ' + map, L[k], o);
+    yield* rows(who + '.pistol ' + map, L.pistol[1], o);
+    yield* rows(who + '.throws ' + map, L.throws[2], o);
+    yield* rows(who + '.extra ' + map, L.extra.pool, { ...o, fit: [2, 2] });
+  }
+  for (const id in TRADERS) {
+    const T = TRADERS[id];
+    for (const [tag, , from] of T.rota) for (let lv = from; lv <= TRUST.length; lv++) yield [id + ' at trust ' + lv, tag + ':' + TRUST[lv - 1].rar.join('-'), { tier: lv > 2 ? 3 : 2, shop: true }];
+    for (const tag of T.find || []) yield [id + ', 掘り出し物', tag + ':4-5', { tier: 3, shop: true }];
+  }
+}
+
+test('tags: a rarity is a rarity for rounds, parts and thrown things too; a slot, a caliber and a kind stay what they are', () => {
+  for (const [spec, tag, lo, hi] of [['@ammo:1-3', 'ammo', 1, 3], ['@ammo:2-5', 'ammo', 2, 5], ['@part:4-5', 'part', 4, 5], ['@part:4', 'part', 4, 4], ['@throw:1-3', 'throw', 1, 3], ['@rifle:2-4', 'rifle', 2, 4],
+    ['@ammo:45', 'ammo:45', 1, 5], ['@ammo:57', 'ammo:57', 1, 5], ['@ammo:45:2', 'ammo:45', 2, 2], ['@part:mz', 'part:mz', 1, 5], ['@part:mz:2-3', 'part:mz', 2, 3], ['@throw:fire:2-5', 'throw:fire', 2, 5], ['@elec', 'elec', 1, 5]]) {
+    assert.deepEqual(parseTag(spec), { tag, lo, hi }, spec);
+  }
+  for (const [spec, type, lo, hi] of [['@part:4-5', 'part', 4, 5], ['@ammo:2-4', 'ammo', 2, 4], ['@throw:1-3', 'throw', 1, 3]]) {
+    const R = makeRng(41);
+    for (let i = 0; i < 300; i++) { const d = ITEMS[pickTag(R, spec, { tier: 3 })]; assert.ok(d.type === type && d.rarity >= lo && d.rarity <= hi, spec + ' gave ' + d.id); }
+  }
+});
+
+test('every tag in every table gives something: containers, the ground, what a map is known for, the supply crate, enemies, shops', () => {
+  const R = makeRng(17), dead = new Set();
+  let n = 0;
+  for (const [where, spec, o] of tagAsks()) {
+    const id = pickTag(R, spec, o), d = id && ITEMS[id];
+    n++;
+    if (!d) { dead.add(spec + ' (' + where + ')'); continue; }
+    if (o.fit) assert.ok(fitsDims(d, ...o.fit), id + ' does not fit: ' + where);
+    if (d.map) assert.equal(d.map, o.map, id + ' belongs to ' + d.map + ': ' + where);
+  }
+  assert.ok(n > 3000, n + ' rows looked at');
+  assert.deepEqual([...dead], []);
+});
+
+test('what lies about has parts, thrown things and good rounds among it, and a gun case of the later maps holds a part besides', () => {
+  const N = 6000, by = { part: 0, throw: 0, rounds: 0 }, R = makeRng(23);
+  for (let i = 0; i < N; i++) { const it = rollGround(3, R, 'cape'), d = it && ITEMS[it.id]; if (!d) continue; if (d.type === 'part' || d.type === 'throw') by[d.type]++; if (d.type === 'ammo' && d.rarity > 1) by.rounds++; }
+  for (const k in by) assert.ok(by[k] > N * 0.015 && by[k] < N * 0.1, k + ': ' + by[k] + ' of ' + N);
+  for (const [map, lo] of [['refinery', 3], ['shipyard', 4], ['cape', 4]]) for (let i = 0; i < 200; i++) {
+    const it = rollGoods(map, 'weapon', makeRng(900 + i));
+    if (!it) { assert.equal(map, 'refinery', 'nothing in a gun case of ' + map); continue; }
+    assert.ok(ITEMS[it.id].type === 'part' && ITEMS[it.id].rarity >= lo, map + ' ' + it.id);
   }
 });
 

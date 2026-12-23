@@ -1,4 +1,4 @@
-// FOGLINE — picking an item by kind and rarity (data). With 3,240 items no table can list them all, so the loot tables,
+// FOGLINE — picking an item by kind and rarity (data). With more than 3,200 items no table can list them all, so the loot tables,
 // the traders and the loadouts of the enemies name a tag instead: '@elec', '@rifle:2-4', '@part:mz', '@ammo:556'.
 // A tag is an item type (weapon, part, ammo, armor, med …; type tool is called 'kit'), a kind of goods (CAT_NAMES), a weapon
 // class, 'part:<slot>', 'ammo:<caliber>' or 'throw:<kind>'. The rarity is rolled first, then every item of that rarity is equally likely, so
@@ -45,10 +45,13 @@ export const TAGS = Object.freeze([...index.keys()]);
 /** Ids of a tag by rarity 1..5. */
 export const tagged = (tag) => index.get(tag) || null;
 
-/** '@rifle:2-4' → { tag: 'rifle', lo: 2, hi: 4 } (a plain tag: 1..5); '@ammo:45' is the caliber, '@ammo:45:2' its good rounds. */
+/**
+ * '@rifle:2-4' → { tag: 'rifle', lo: 2, hi: 4 } (a plain tag: 1..5); '@ammo:45' is the caliber, '@ammo:45:2' its good rounds, and
+ * '@ammo:1-3' or '@part:4' rounds and parts of any kind: only a tag that exists is taken as a whole.
+ */
 export function parseTag(spec) {
   const body = spec.slice(1);
-  if (index.has(body) || /^(ammo|part|throw):[^:]+$/.test(body)) return { tag: body, lo: 1, hi: 5 };
+  if (index.has(body)) return { tag: body, lo: 1, hi: 5 };
   const m = /^(.+?)(?::([1-5])(?:-([1-5]))?)?$/.exec(body);
   return { tag: m[1], lo: +(m[2] || 1), hi: +(m[3] || m[2] || 5) };
 }
