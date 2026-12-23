@@ -16,6 +16,7 @@ const hooks = {
   hasProgress: () => true,  // (profile) => boolean: worth keeping (raids, xp, credits changed, deliberate reset)
   canAdopt: () => true,     // () => boolean: the profile may be swapped right now (no raid running)
   makeWay: null,            // () => boolean: another tab went on: close a dialog that can be cancelled; may the profile be swapped now?
+  saw: null,                // (profile, other): another device or tab holds another copy of this save (it need not be adopted)
   adopt: null,              // (profile, from: 'cloud' | 'tab') => boolean: install it; true when it changed and must be saved
   conflict: null,           // async (local, remote) => 'local' | 'remote' | null (null: ask again later)
 };
@@ -146,6 +147,7 @@ function reconcile(cur) {
   if (same(cur.ver, V)) { if (!same(cloudBase, V)) setBase(V); return; }
   if (cur.ver.wid === SID || same(cur.ver, cloudBase)) { if (!same(V, cloudBase)) schedule(); return; } // ours / unchanged
   // The cloud holds a version this profile does not descend from.
+  if (hooks.saw) hooks.saw(p, cur.prof);
   const mine = hooks.hasProgress(p), theirs = hooks.hasProgress(cur.prof);
   if (!theirs) { setBase(cur.ver); if (mine) schedule(); return; }         // an untouched starter never wins
   if (!mine || (cloudBase && same(V, cloudBase))) {                         // nothing unsaved here: take the newer copy,
@@ -203,6 +205,7 @@ function adoptLocal(other, raw, onShow) {
   if (!p || !ov || same(ov, V) || ov.wid === SID) return;
   if (onShow && ov.rev <= V.rev) return;                 // only a newer copy when we merely became visible
   if (readRaw() !== raw) return;                         // already replaced by a newer write
+  if (hooks.saw) hooks.saw(p, other);
   if (other.inRaid) return;                              // that tab is in a raid: wait for its result
   if (!hooks.adopt || !(hooks.canAdopt() || (hooks.makeWay && hooks.makeWay()))) return;   // our own raid's result will be written later
   cloudBase = baseOf(other);
@@ -222,7 +225,7 @@ export const pendingState = () => (pending ? pendingKind : '');
 
 /**
  * Connect the per-person cloud save. Keeps listening for saves from other devices. Never throws.
- * h: { hasProgress(p), canAdopt(), adopt(profile, from), conflict(local, remote) } (see `hooks`).
+ * h: { hasProgress(p), canAdopt(), saw(profile, other), adopt(profile, from), conflict(local, remote) } (see `hooks`).
  */
 export async function initCloud(h = {}) {
   Object.assign(hooks, h);

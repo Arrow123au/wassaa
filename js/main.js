@@ -1,15 +1,14 @@
-import { nextRaidSeed } from './game/intel.js';
 // FOGLINE — boot, main loop, screen switching, raid lifecycle and pause menu (core).
 import { G, saveState } from './core/state.js';
 import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady } from './core/save.js';
-import { newProfile, migrate, recoverInterruptedRaid, beginRaid, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
+import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
+import { depart, nextRaid } from './game/intel.js';
 import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
 import { Raid } from './raid/raid.js';
-import MAP_PORT from './data/map_port.js';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { FX } from './render/fx.js';
@@ -23,7 +22,7 @@ import { Coach } from './ui/coach.js';
 import { esc, fmt, fmtTime } from './core/util.js';
 import { ECON } from './config.js';
 
-const VERSION = 'BETA 0.8';
+const VERSION = 'BETA 0.9';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 
@@ -144,10 +143,14 @@ async function waitCloudSettled(ms) {
 // s of peace at the start of a raid, as long as the HUD explains things: the intro card (hud.js INTRO_TIME), in the first raid the four tips too
 const QUIET = 5, FIRST_QUIET = 35;
 
+/** What the deploy screen has told the player about the raid he starts: where it goes, the forecast of it, his gear. */
+const plan = (p) => JSON.stringify([nextRaid(p), p.loadout]);
+
 async function startRaid(opts = {}) {
   const p = G.profile;
   if (!p || G.raid || ending) return false;
   if (!opts.skipChecks) {
+    const seen = plan(p);
     // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
     if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
     if (hasPending()) safe(() => resolvePending(), 'sync'); // swaps in a newer copy, or asks when both changed
@@ -156,6 +159,9 @@ async function startRaid(opts = {}) {
       keepLocal();
     }
     if (hasPending()) return false;
+    // that copy may go somewhere else, in other weather, with other gear than the screen said when he pressed the button
+    if (G.profile !== p && plan(G.profile) !== seen &&
+      !(await confirmDialog('別の端末で進めたデータを読み込みました。\n出撃先・予報・装備のどれかが、先ほどの画面とは違います。このまま出撃しますか？', '出撃する', '確かめる'))) return false;
     if (G.cloud.status !== 'off' && !isCloudReady() &&
       !(await confirmDialog('クラウドに接続できません。\nこのまま出撃すると進行はこの端末に保存され、つながったときに同期します。', 'このまま出撃', 'やめる'))) return false;
     if (G.raid || ending) return false;
@@ -165,24 +171,24 @@ async function startRaid(opts = {}) {
   }
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
-  beginRaid(prof);
+  const next = depart(prof);   // the raid that was forecast (intel.js)
   save(prof);
   const nth = (prof.stats && prof.stats.raids) | 0;
   let raid;
   try {
     raid = new Raid({
-      mapDef: prof.flags?.map ?? MAP_PORT, inv: prof.loadout, profile: prof,
-      seed: G.params.seed != null && G.params.seed !== '' ? Number(G.params.seed) : nextRaidSeed(prof, prof.flags?.map),
+      ...next, inv: prof.loadout, profile: prof,
+      ...(G.params.seed && { seed: Number(G.params.seed) }),
       fog: ['light', 'heavy', 'rain', 'night'].includes(G.params.fog) ? G.params.fog : undefined,
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
-      near: nth <= 2,
     });
   } catch (e) {
     reportError(e, 'raid');
     recoverInterruptedRaid(prof);
     save(prof);
+    safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
     toast('レイドの準備に失敗した', 'bad', 5000);
     return false;
   }
@@ -399,15 +405,18 @@ function makeWay() {
   return canAdopt();
 }
 
+/** Another device or tab holds another copy of this save: the raids it has handed out do not come here again, so the forecast moves on. */
+function sawCopy(p, other) { if (joinOuts(p, other)) safe(() => Screens.refresh(), 'screens.refresh'); }
+
 /** Install a save from the cloud or another tab. Returns true when it changed (and must be saved again). */
 function adoptProfile(prof, from) {
-  const p = migrate(prof);
+  const p = migrate(prof), joined = joinOuts(p, G.profile);   // nor do those of this device
   const recovered = from === 'cloud' ? !!recoverInterruptedRaid(p, { danger: markedDanger(p) }) : false;
   G.profile = p;
   applySettings();
   safe(() => Screens.refresh(), 'screens.refresh');
   toast(from === 'tab' ? '別のタブで進めたデータを読み込んだ' : 'クラウドのセーブデータを読み込んだ', 'good');
-  return recovered;
+  return recovered || joined;
 }
 
 function saveLine(p) {
@@ -582,7 +591,7 @@ function boot(hotData) {
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
   if (RECOVER_MSG[recovered]) setTimeout(() => toast(...RECOVER_MSG[recovered]), 600);
-  initCloud({ hasProgress, canAdopt, makeWay, adopt: adoptProfile, conflict: askConflict }).then(() => {
+  initCloud({ hasProgress, canAdopt, makeWay, saw: sawCopy, adopt: adoptProfile, conflict: askConflict }).then(() => {
     flush();   // tells whether anything is kept here at all
     if (saveState() === 'none') toast('このブラウザには保存できない。ページを閉じると進行は消える', 'bad', 9000);
     safe(() => Screens.refresh(), 'screens.refresh');

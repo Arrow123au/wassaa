@@ -1,10 +1,9 @@
-// Pre-raid deterministic seed, weather forecast and 通信室 (comms room) intelligence.
-// Keeps the upcoming raid seed deterministic per (profile, mapId, raid count) so what the 通信室 and weather forecast
-// show on the deploy / hideout screens before pressing 出撃する matches the actual Raid 100%.
-import { WEATHER, TILE } from '../config.js';
+// The raid that comes next is fixed before the player presses 出撃する. The forecast on the hub and the reports of the 通信室
+// look into exactly that raid, and main.js starts exactly that one, so what they say is true.
+import { WEATHER } from '../config.js';
 import { fmt, fmtTime, makeRng } from '../core/util.js';
 import { mapById } from '../data/maps.js';
-import { emptyLoadout } from './profile.js';
+import { beginRaid, emptyLoadout } from './profile.js';
 import { moduleLevel } from './hideout.js';
 import { Raid } from '../raid/raid.js';
 
@@ -16,13 +15,39 @@ function strHash(str) {
 }
 let _cache = { key: '', data: null };
 
-/** Deterministic uint32 seed for the next raid on `mapId`. Changes after every completed/abandoned raid and per map. */
+/**
+ * Deterministic uint32 seed for the next raid on `mapId`: another one per map and per departure (flags.outs, counted by
+ * beginRaid and never taken back). The factor must differ from the one that mixes stats.raids into the seed of the drift net
+ * (applyRaidResult): both counters go up together, and with the same factor the net would bring the same thing for ever.
+ */
 export function nextRaidSeed(p, mapId) {
   const m = mapById(mapId || p?.flags?.map || 'port', p?.level ?? 1).id;
   const shop = (p?.flags?.shop | 0) || 0x243f6a88;
-  const nth = ((p?.stats?.raids | 0) + 1) >>> 0;
-  const h = (shop ^ Math.imul(nth, 0x9e3779b1) ^ Math.imul(strHash(m) || 1, 0x85ebca6b)) >>> 0;
+  const nth = ((p?.flags?.outs | 0) + 1) >>> 0;
+  const h = (shop ^ Math.imul(nth, 0xc2b2ae35) ^ Math.imul(strHash(m) || 1, 0x85ebca6b)) >>> 0;
   return h || 1;
+}
+
+/** The raid that comes next on `mapId`, in the words of `new Raid`: { mapDef, seed, near }. near: the first two may begin beside an exit. */
+export function nextRaid(p, mapId) {
+  const mapDef = mapById(mapId || p?.flags?.map || 'port', p?.level ?? 1).id;
+  return { mapDef, seed: nextRaidSeed(p, mapDef), near: (p?.stats?.raids | 0) < 2 };
+}
+
+/** Leave for that raid. It is looked up first: beginRaid() counts the departure, and after that the next one is another. */
+export function depart(p) {
+  const next = nextRaid(p);
+  beginRaid(p);
+  return next;
+}
+
+/** Where a tile lies, as the map of the raid names it. Between two zones (about 3 receivers in 100) the nearest one gives the name. */
+function placeName(map, tx, ty) {
+  const zone = map.zoneAt(tx, ty);
+  if (zone) return zone.name;
+  const off = ({ rect: [x, y, w, h] }) => Math.hypot(Math.max(x - tx, 0, tx - (x + w - 1)), Math.max(y - ty, 0, ty - (y + h - 1)));
+  const near = map.zones.reduce((a, b) => (a && off(a) <= off(b) ? a : b), null);
+  return near ? near.name + 'の外れ' : '外周区画';
 }
 
 /**
@@ -30,19 +55,18 @@ export function nextRaidSeed(p, mapId) {
  * @returns {{ seed: number, mapId: string, mapName: string, cond: object, forecast: string, confirmed: boolean,
  *   commsLv: number, radioZone: string, dropAt: number, dropLeftText: string, dropElapsedText: string,
  *   chanceExtracts: { id: string, name: string, open: boolean }[], paidExtracts: { id: string, name: string, cost: number }[] }}
+ *   dropLeftText: what the clock of the raid shows when the crate comes down
  */
 export function commsIntel(p, mapId) {
-  const m = mapById(mapId || p?.flags?.map || 'port', p?.level ?? 1);
-  const seed = nextRaidSeed(p, m.id);
-  const near = ((p?.stats?.raids | 0) <= 2);
+  const next = nextRaid(p, mapId), m = mapById(next.mapDef, p?.level ?? 1), { seed } = next;
   const commsLv = moduleLevel(p, 'comms');
-  const key = [seed, m.id, p?.level ?? 1, near ? 1 : 0].join(':');
+  const key = [seed, m.id, p?.level ?? 1, next.near ? 1 : 0].join(':');
   let raw = _cache.key === key ? _cache.data : null;
   if (!raw) {
     const simProf = { level: p?.level ?? 1, flags: { tutorial: !!p?.flags?.tutorial, recordings: [] }, hideout: { bench: 0, store: 0, net: 0, med: 0, safe: 0, comms: 0, tray: [] } };
-    const r = new Raid({ mapDef: m.id, inv: emptyLoadout(), profile: simProf, seed, near });
-    const rz = r.signal?.radio ? (r.map.zoneAt(r.signal.radio.x, r.signal.radio.y)?.name || '外周区画') : '信号なし';
-    const dropAt = Number.isFinite(r.supplyDropAt) ? Math.round(r.supplyDropAt) : null;
+    const r = new Raid({ ...next, inv: emptyLoadout(), profile: simProf });
+    const radio = r.signal?.radio;
+    const comes = Number.isFinite(r.supplyDropAt);
     const chanceExtracts = r.extracts.filter((e) => e.kind === 'chance').map((e) => ({ id: e.id, name: e.name, open: !!e.open }));
     const paidExtracts = r.extracts.filter((e) => e.kind === 'paid').map((e) => ({ id: e.id, name: e.name, cost: e.cost || 0 }));
     // Deterministic 2-way forecast when comms < 2: true condition + one plausible neighbour
@@ -52,11 +76,11 @@ export function commsIntel(p, mapId) {
     const pair = fRng.chance(0.5) ? [r.cond.label, alt.label] : [alt.label, r.cond.label];
     raw = {
       seed, mapId: m.id, mapName: m.name, cond: r.cond,
-      pairText: pair[0] + '〜' + pair[1],
-      radioZone: rz,
-      dropAt,
-      dropLeftText: dropAt != null ? fmtTime(Math.max(0, r.timeLimit - dropAt)) : 'なし',
-      dropElapsedText: dropAt != null ? fmtTime(dropAt) : 'なし',
+      pairText: pair.join('か'),
+      radioZone: radio ? placeName(r.map, radio.tx, radio.ty) : '信号なし',
+      dropAt: comes ? Math.round(r.supplyDropAt) : null,
+      dropLeftText: comes ? fmtTime(r.timeLimit - r.supplyDropAt) : 'なし',
+      dropElapsedText: comes ? fmtTime(r.supplyDropAt) : 'なし',
       chanceExtracts,
       paidExtracts,
     };
@@ -68,7 +92,7 @@ export function commsIntel(p, mapId) {
     ...raw,
     commsLv,
     confirmed,
-    forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の予報',
+    forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の見込み',
     note: w.note,
     paidSummary: raw.paidExtracts.map((e) => e.name + '（' + fmt(e.cost) + ' CR）').join('・'),
   };

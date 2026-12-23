@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,9 +67,11 @@ test('BETA 0.9: 鴎崎検疫岬 passes mapcheck, matches mapgen_cape output, gat
   assert.deepEqual([capeDef.rows[0].length, capeDef.rows.length], [114, 86]);
 
   // Generator output matches js/data/map_cape.js byte-for-byte
-  const tmpOut = '/tmp/fogline_map_cape_test.js';
-  execFileSync(process.execPath, [path.join(root, 'tools/mapgen_cape.mjs'), '--out=' + tmpOut]);
-  assert.equal(fs.readFileSync(tmpOut, 'utf8'), fs.readFileSync(path.join(root, 'js/data/map_cape.js'), 'utf8'), 'mapgen_cape byte-exact');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cape-')), tmpOut = path.join(dir, 'map.js');
+  try {
+    execFileSync(process.execPath, [path.join(root, 'tools/mapgen_cape.mjs'), '--out=' + tmpOut]);
+    assert.equal(fs.readFileSync(tmpOut, 'utf8'), fs.readFileSync(path.join(root, 'js/data/map_cape.js'), 'utf8'), 'mapgen_cape byte-exact');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 
   // Level 7 unlock gate
   assert.equal(mapById('cape', 1).id, 'port');
@@ -240,12 +243,13 @@ test('BETA 0.9: 通信室 (comms, N3) — Lv 1..3 upgrades and 100% seed agreeme
       assert.equal(intel.confirmed, true);
       assert.equal(intel.forecast, intel.cond.label + '（確定）');
 
-      const near = (p.stats.raids | 0) <= 2;
+      const near = (p.stats.raids | 0) < 2;   // before beginRaid() counts this one; more on all this in tests/intel.test.mjs
       const raid = new Raid({ mapDef: mapId, inv: beginRaid(p), profile: p, seed, near });
       assert.equal(raid.cond.fog, intel.cond.fog, `${mapId} weather matches commsIntel`);
       assert.equal(Math.round(raid.supplyDropAt), intel.dropAt, `${mapId} supplyDropAt matches commsIntel`);
-      const actualZone = raid.map.zoneAt(raid.signal.radio.x, raid.signal.radio.y)?.name || '外周区画';
-      assert.equal(actualZone, intel.radioZone, `${mapId} receiver zone matches commsIntel`);
+      const actualZone = raid.map.zoneAt(raid.signal.radio.tx, raid.signal.radio.ty)?.name;
+      if (actualZone) assert.equal(actualZone, intel.radioZone, `${mapId} receiver zone matches commsIntel`);
+      else assert.ok(raid.map.zones.some((z) => intel.radioZone === z.name + 'の外れ'), `${mapId} receiver between two zones: ${intel.radioZone}`);
 
       for (const ce of intel.chanceExtracts) {
         const ex = raid.extracts.find((e) => e.id === ce.id);
