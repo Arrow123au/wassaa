@@ -13,7 +13,7 @@ function strHash(str) {
   for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0;
   return h >>> 0;
 }
-let _cache = { key: '', data: null };
+const KEEP = 8, seen = new Map();     // looking from map to map and back builds each raid once: on a large map that takes a moment
 
 /**
  * Deterministic uint32 seed for the next raid on `mapId`: another one per map and per departure (flags.outs, counted by
@@ -64,7 +64,7 @@ export function commsIntel(p, mapId) {
   const next = nextRaid(p, mapId), m = mapById(next.mapDef, p?.level ?? 1), { seed } = next;
   const commsLv = moduleLevel(p, 'comms');
   const key = [seed, m.id, p?.level ?? 1, next.near ? 1 : 0, next.fog || ''].join(':');
-  let raw = _cache.key === key ? _cache.data : null;
+  let raw = seen.get(key);
   if (!raw) {
     const simProf = { level: p?.level ?? 1, flags: { tutorial: !!p?.flags?.tutorial, recordings: [] }, hideout: { bench: 0, store: 0, net: 0, med: 0, safe: 0, comms: 0, tray: [] } };
     const r = new Raid({ ...next, inv: emptyLoadout(), profile: simProf });
@@ -87,7 +87,8 @@ export function commsIntel(p, mapId) {
       chanceExtracts,
       paidExtracts,
     };
-    _cache = { key, data: raw };
+    if (seen.size >= KEEP) seen.delete(seen.keys().next().value);
+    seen.set(key, raw);
   }
   const confirmed = commsLv >= 2;
   const w = WEATHER[raw.cond.fog] || WEATHER.light;
