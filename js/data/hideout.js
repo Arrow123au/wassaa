@@ -24,11 +24,11 @@ export const MODULE_IDS = ['bench', 'store', 'med', 'net', 'safe', 'comms'];
 export const MODULES = {
   bench: {
     id: 'bench', name: '作業台', icon: 'bench',
-    desc: '拾ったガラクタを弾薬や医薬品に加工する。',
+    desc: '拾った素材で弾薬や医薬品、投げ物、銃の部品、工具を作る。',
     levels: [
-      { cr: 15000, items: [['j_bolts', 2]], minLevel: 1, effect: '9mm弾・包帯・添え木・鎮痛錠・手製弾・作業灯など10種を作れる' },
-      { cr: 45000, items: [['v_tools', 1], ['j_wires', 3]], minLevel: 3, effect: '5.56mm弾・9mm AP弾・消音器・ドットサイト・副木など22種を作れる' },
-      { cr: 120000, items: [['v_board', 2], ['j_fuel', 2]], minLevel: 5, effect: '7.62mm AP弾・外科キット・熱画像照準器・発炎筒など全32種を作れる' },
+      { cr: 15000, items: [['j_bolts', 2]], minLevel: 1, effect: '9mm弾、包帯、手製の投げ物、作業灯などを作れる' },
+      { cr: 45000, items: [['v_tools', 1], ['j_wires', 3]], minLevel: 3, effect: '5.56mm弾、救急キット、閃光弾、消音器なども作れる' },
+      { cr: 120000, items: [['v_board', 2], ['j_fuel', 2]], minLevel: 5, effect: '7.62mm弾、AP弾、外科キット、熱画像照準器なども作れる' },
     ],
   },
   net: {
@@ -122,6 +122,33 @@ export const RECIPES = [
   { id: 'r_sup_l3', bench: 3, in: [['j_valve', 3], ['j_fuel', 1]], fee: 1200, out: ['mz_l_shoha2', 1] },
   { id: 'r_therm3', bench: 3, in: [['v_camera', 1], ['v_board', 1], ['g_mcu', 1]], fee: 2200, out: ['st_th_koba', 1] },
   { id: 'r_picks3', bench: 3, in: [['v_tools', 1], ['j_wires', 2]], fee: 1500, out: ['tool_lock_picks', 1] },
+  // 潮の記憶. All these materials can be found outside locked boxes and are also wanted in barter.
+  { id: 'r_t_md_knot', bench: 1, in: [['g_t_cloth_salt', 1]], fee: 150, out: ['md_t_knot', 1] },
+  { id: 'r_t_md_clamp', bench: 1, in: [['g_t_cloth_liner', 1], ['g_t_hard_cliplock', 1]], fee: 150, out: ['md_t_clamp', 1] },
+  { id: 'r_t_md_reed', bench: 1, in: [['g_t_build_gap', 1], ['g_t_cloth_wrist', 1]], fee: 100, out: ['md_t_reed', 1] },
+  { id: 'r_t_th_pier', bench: 1, in: [['g_t_ind_button', 1]], fee: 150, out: ['th_t_pier', 1] },
+  { id: 'r_t_th_spark', bench: 1, in: [['g_t_elec_lighttip', 1]], fee: 250, out: ['th_t_spark', 1] },
+  { id: 'r_t_th_pearl', bench: 1, in: [['g_t_chem_sheet', 1]], fee: 200, out: ['th_t_pearl', 1] },
+  { id: 'r_t_tac_loop', bench: 1, in: [['g_t_elec_braid', 1], ['g_t_elec_bellbat', 1]], fee: 650, out: ['tac_t_loop', 1] },
+  { id: 'r_t_grp_feather', bench: 1, in: [['g_t_cloth_wool', 1], ['g_t_build_mesh', 1]], fee: 400, out: ['grp_t_feather', 1] },
+  { id: 'r_t_kit_wax', bench: 1, in: [['g_t_chem_wax', 1], ['g_t_chem_rag', 1]], fee: 350, out: ['kit_t_wax', 1] },
+  { id: 'r_t_md_lantern', bench: 2, in: [['g_t_medsup_tray', 1], ['g_t_cloth_hood', 1]], fee: 500, out: ['md_t_lantern', 1] },
+  { id: 'r_t_md_air', bench: 2, in: [['g_t_build_tape', 1], ['g_t_cloth_belt', 1]], fee: 1000, out: ['md_t_air', 1] },
+  { id: 'r_t_md_foam', bench: 2, in: [['g_t_medsup_cotton', 1], ['g_t_cloth_night', 1]], fee: 1050, out: ['md_t_foam', 1] },
+  { id: 'r_t_th_buoy', bench: 2, in: [['g_t_ind_inlet', 1], ['g_t_hard_shim', 1]], fee: 500, out: ['th_t_buoy', 1] },
+  { id: 'r_t_th_blink', bench: 2, in: [['g_t_elec_trace', 1], ['g_t_elec_bellbat', 1]], fee: 550, out: ['th_t_blink', 1] },
+  { id: 'r_t_th_door', bench: 2, in: [['g_t_ind_gear', 1], ['g_t_build_mat', 1]], fee: 750, out: ['th_t_door', 1] },
+  { id: 'r_t_st_lens', bench: 2, in: [['g_t_ind_meter', 1], ['g_t_medsup_glasses', 1]], fee: 1600, out: ['st_t_lens', 1] },
+  { id: 'r_t_mag_kes_bay', bench: 2, in: [['g_t_hard_spring', 1], ['g_t_ind_sieve', 1]], fee: 500, out: ['mag_t_kes_bay', 1] },
+  { id: 'r_t_stk_hide', bench: 2, in: [['g_t_cloth_belt', 1], ['g_t_hard_bead', 1]], fee: 1050, out: ['stk_t_hide', 1] },
+  { id: 'r_t_kit_reedkey', bench: 2, in: [['g_t_tool_awl', 1], ['g_t_hard_spring', 1]], fee: 800, out: ['kit_t_reedkey', 1] },
+  { id: 'r_t_md_field', bench: 3, in: [['g_t_medsup_clamp', 1], ['g_t_medsup_box', 1]], fee: 2750, out: ['md_t_field', 1] },
+  { id: 'r_t_md_mistgel', bench: 3, in: [['g_t_medsup_coldcase', 1], ['g_t_chem_dryer', 1]], fee: 1650, out: ['md_t_mistgel', 1] },
+  { id: 'r_t_th_nook', bench: 3, in: [['g_t_ind_gearhead', 1], ['g_t_ind_belt', 1]], fee: 1000, out: ['th_t_nook', 1] },
+  { id: 'r_t_mz_comb', bench: 3, in: [['g_t_tool_bar', 1], ['g_t_ind_pinrun', 1]], fee: 850, out: ['mz_t_comb', 1] },
+  { id: 'r_t_inr_tooth', bench: 3, in: [['g_t_ind_gear', 1], ['g_t_hard_washer', 1]], fee: 1700, out: ['inr_t_tooth', 1] },
+  { id: 'r_t_brl_trn_bay', bench: 3, in: [['g_t_tool_spanner', 1], ['g_t_hard_hasp', 1]], fee: 800, out: ['brl_t_trn_bay', 1] },
+  { id: 'r_t_kit_enamel', bench: 3, in: [['g_t_chem_resin', 1], ['g_t_tool_torch', 1]], fee: 2150, out: ['kit_t_enamel', 1] },
 ];
 
 /** The net only catches after raids that lasted at least this long (s): quick deploy-and-abandon runs bring nothing. */

@@ -1,0 +1,152 @@
+// Drift net. Existing catches can be exchanged instead of collected. No extra catch or persisted order.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { makeRng } from '../js/core/util.js';
+import { ITEMS } from '../js/data/items.js';
+import { SETS } from '../js/data/sets.js';
+import { TIDE } from '../js/data/tide.js';
+import { inDex } from '../js/game/dex.js';
+import { collect, craft, craftCheck, netCatch, RECIPES, stashCount } from '../js/game/hideout.js';
+import { autoPlace, makeGrid } from '../js/game/inventory.js';
+import { newItem } from '../js/game/itemutil.js';
+import { giveItems, migrate, newProfile, sellPrice } from '../js/game/profile.js';
+import { exchangeCatch, salvageChoices, salvageOffer, salvageOffers } from '../js/game/salvage.js';
+import { sourcesOf } from '../js/ui/itemui.js';
+
+const setup = (net = 3, bench = 3) => {
+  const p = newProfile();
+  p.flags.tutorial = false; p.credits = 50000;
+  p.stash.items = [];
+  p.hideout.net = net; p.hideout.bench = bench;
+  p.dex = '';
+  return p;
+};
+const target = 'g_t_tool_awl';
+const reload = (p) => migrate(JSON.parse(JSON.stringify(p)));
+const refuses = (p, id, u, code) => {
+  const before = JSON.stringify(p);
+  assert.deepEqual(exchangeCatch(p, id, u), { ok: false, code });
+  assert.equal(JSON.stringify(p), before);
+};
+
+test('all 44 ingredients have a route, region-bound and rare sets do not open one', () => {
+  const p = setup();
+  const fresh = new Set(TIDE.map((d) => d.id)), goods = new Set(RECIPES.filter((r) => r.id.startsWith('r_t_')).flatMap((r) => r.in.map(([id]) => id)));
+  assert.equal(goods.size, 44);
+  for (const id of goods) {
+    const o = salvageOffer(p, id);
+    assert.ok(o && o.kind === 'craft' && o.level <= 2, id);
+    assert.ok(sourcesOf(id, p).some((r) => r.kind === 'salvage' && r.id === id), id);
+    assert.ok(!sourcesOf(id).some((r) => r.kind === 'salvage'), 'no hidden name exposed without a profile');
+  }
+  const all = new Map();
+  for (const s of SETS) for (const id of s.items.slice(0, 2)) {
+    p.sets = { [s.id]: [id] };
+    const offers = salvageOffers(p);
+    assert.equal(new Set(offers.map((o) => o.id)).size, offers.length);
+    for (const o of offers) all.set(o.id, o);
+  }
+  assert.equal(all.size, 190);
+  assert.equal([...all.keys()].filter((id) => fresh.has(id)).length, 85);
+  assert.deepEqual([1, 2, 3].map((n) => [...all.values()].filter((o) => o.level === n).length), [63, 79, 48]);
+  // The fee alone covers value. Even the best trader, hot demand and all perks cannot buy it back for more.
+  p.sets = Object.fromEntries(SETS.map((s) => [s.id, true]));
+  for (const [id, o] of all) {
+    const d = ITEMS[id];
+    assert.ok(!d.issue && !d.map && !d.story && d.rarity <= 3 && (d.type === 'junk' || d.type === 'valuable'), id);
+    assert.equal(o.level, d.rarity);
+    assert.ok(o.fee >= d.value && o.fee % 50 === 0);
+    assert.ok(sellPrice(newItem(id), p) < o.fee);
+    assert.ok(Math.ceil(Math.ceil(d.value * 0.5) * 1.35) * 1.09 + 1 < o.fee, id);
+  }
+});
+
+test('a stored piece or an earlier delivery opens a collection, with all level and region rules enforced', () => {
+  const p = setup(1, 0), s = SETS.find((s) => s.id === 'tide_morning');
+  const [cup, basket, tea] = s.items;
+  assert.deepEqual(salvageOffers(p), []);
+  const bag = newItem('bp_day');
+  assert.ok(autoPlace(bag.g, newItem(cup)) && autoPlace(p.stash, bag));
+  assert.ok(!salvageOffer(p, cup));
+  assert.equal(salvageOffer(p, basket).kind, 'set');
+  const [pay] = netCatch(p, makeRng(21));
+  refuses(p, tea, pay.u, 'level');
+  p.stash.items = [];
+  refuses(p, basket, pay.u, 'need');
+  p.sets = { [s.id]: [cup] };
+  p.hideout.net = 2;
+  assert.ok(exchangeCatch(p, tea, pay.u).ok);
+  assert.equal(stashCount(p, tea), 1);
+  assert.ok(!salvageOffer(p, tea));
+  p.sets[s.id] = true;
+  assert.ok(!salvageOffer(p, basket));
+  p.sets = { tide_two17: ['x_t_comet'] };
+  for (const id of ['x_t_heart', 'x_t_droplet', 'x_t_crimson', 'g_t_sport_flag', 'ar_kestrel', 'toString', '__proto__', null]) refuses(p, id, pay.u, 'need');
+});
+
+test('one exact catch and the quoted fee buy one shortage, the saved result can be crafted', () => {
+  const p = setup();
+  assert.equal(giveItems(p.stash, 'g_t_hard_spring'), 0);
+  const [keep, pay] = netCatch(p, makeRng(29)), cr = p.credits;
+  const o = salvageOffer(p, target);
+  assert.equal(o.left, 1);
+  assert.equal(craftCheck(p, 'r_t_kit_reedkey').code, 'short');
+  assert.deepEqual(exchangeCatch(p, target, pay.u), { ok: true, code: 'ok', id: target, used: pay.id, fee: o.fee });
+  assert.deepEqual(p.hideout.tray, [keep]);
+  assert.ok(!collect(p, pay.u).ok);
+  refuses(p, target, keep.u, 'need');
+  const q = reload(p);
+  assert.ok(inDex(q, target));
+  assert.equal(q.credits, cr - o.fee);
+  assert.equal(stashCount(q, target), 1);
+  assert.ok(craft(q, 'r_t_kit_reedkey').ok);
+  assert.equal(stashCount(q, target), 0);
+  assert.equal(stashCount(q, 'kit_t_reedkey'), 1);
+  refuses(q, target, pay.u, 'gone');
+  assert.ok(collect(q, keep.u).ok);
+});
+
+test('refusals including a full stash, reused uid, stale recipe, issued item and interrupted raid spend nothing', () => {
+  const p = setup(), it = newItem('j_tape'), fee = salvageOffer(p, target).fee;
+  p.hideout.tray = [it];
+  assert.deepEqual(salvageChoices(p, 'j_tape'), []);
+  p.credits = fee - 1;
+  refuses(p, target, it.u, 'short');
+  p.credits = fee;
+  p.inRaid = true; refuses(p, target, it.u, 'away'); p.inRaid = false;
+  p.hideout.bench = 0; refuses(p, target, it.u, 'need'); p.hideout.bench = 3;
+  p.hideout.net = 0; refuses(p, target, it.u, 'need'); p.hideout.net = 3;
+  it.issued = true; refuses(p, target, it.u, 'gone'); delete it.issued;
+  p.hideout.tray.push({ ...it }); refuses(p, target, it.u, 'gone'); p.hideout.tray.pop();
+  p.stash = makeGrid(1, 1, 'stash');
+  assert.ok(autoPlace(p.stash, newItem('j_tape')));
+  refuses(p, target, it.u, 'full');
+  p.stash = makeGrid(6, 8, 'stash');
+  assert.ok(exchangeCatch(p, target, it.u).ok);
+  assert.equal(p.credits, 0);
+});
+
+test('two missing units can be taken in two exchanges, then the shortage disappears', () => {
+  const p = setup(), id = 'j_bolts';
+  p.hideout.tray = [newItem('j_tape'), newItem('j_wires'), newItem('v_lighter')];
+  for (const n of [1, 2]) {
+    assert.ok(exchangeCatch(p, id, p.hideout.tray[0].u).ok);
+    assert.equal(stashCount(p, id), n);
+  }
+  assert.ok(!salvageOffer(p, id));
+  assert.equal(p.hideout.tray.length, 1);
+  assert.ok(collect(p, p.hideout.tray[0].u).ok);
+  assert.equal(stashCount(p, id), 2);
+  assert.equal(stashCount(p, 'v_lighter'), 1);
+});
+
+test('a material already waiting in the tray can be collected, with no need for a second catch and a fee', () => {
+  const p = setup(), it = newItem('j_wires'), pay = newItem('v_radio');
+  p.hideout.tray = [pay, it];
+  assert.deepEqual(salvageChoices(p, it.id), []);
+  refuses(p, it.id, pay.u, 'gone');
+  const cr = p.credits;
+  assert.ok(collect(p, it.u).ok);
+  assert.equal(p.credits, cr);
+  assert.deepEqual(p.hideout.tray, [pay]);
+});

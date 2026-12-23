@@ -1,14 +1,16 @@
 // 図鑑 and 収集 (inside 記録). 図鑑: all items as a windowed wall, dark shapes for what the player has never had in hand, a counter
-// for every kind, class and rarity, a search. 収集: the 26 collections, what the stash could give, what they bring for good.
+// for every kind, class and rarity, a search. 収集: the 38 collections, what the stash could give, what they bring for good.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
 import { def } from '../game/itemutil.js';
-import { inDex, handIn, perksOf, SETS, setState } from '../game/dex.js';
+import { inDex, handIn, perksOf, SETS, setState, setStates } from '../game/dex.js';
 import { CAT_NAMES, ITEMS, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { CALIBERS, PART_SLOTS, WCLASS } from '../data/gunsys.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
+import { DIVE_BY_ID } from '../data/dives.js';
+import { TIDE } from '../data/tide.js';
 import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
@@ -29,6 +31,18 @@ const ALL = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, 
   .sort((a, b) => a.r - b.r || a.d.rarity - b.d.rarity || a.i - b.i);
 const RARITIES = [1, 2, 3, 4, 5, 6];
 
+// A second way into the same catalogue. A regional piece counts once in its family and once in its district.
+// Keep the ordinary kind totals disjoint. The regional filter is entitlement by map, not every potential drop.
+const TIDE_IDS = new Set(TIDE.map((d) => d.id));
+const COAST = { port: '霧浜限定', refinery: '潮見限定', shipyard: '黒崎限定' };
+const GROUP = {
+  weapon: '新しい武器', gear: '新しい装備', part: '新しい部品', ammo: '新しい弾薬', throw: '新しい投げ物',
+  tool: '新しい工具', med: '新しい薬', food: '食料・飲料', goods: '素材・貴重品',
+};
+const TIDE_GROUPS = { ...COAST, ...GROUP };
+const family = (d) => d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) ? d.type : 'gear';
+const inGroup = (d, sub) => TIDE_IDS.has(d.id) && (!sub || d.map === sub || family(d) === sub);
+
 const look = { type: 'all', sub: '', rar: 0, own: '', q: '' };   // what the wall shows, for this session
 let reads = null;                                                // the reading matcher of the search (kana.js)
 let set = null;                                                  // the collection another screen led to
@@ -36,17 +50,30 @@ const folds = Object.create(null);
 export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0, own: '', q: '' }); set = null; for (const k in folds) delete folds[k]; }
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
-export function dexTally(p) {
-  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {} };
+export function dexTally(p, scope = look) {
+  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, localRar: {} };
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
-  for (const e of ALL) { const n = inDex(p, e.d.id) ? 1 : 0; t.have += n; add(t.type, e.d.type, n); add(t.rar, e.d.rarity, n); if (e.sub) add(t.sub, e.d.type + ':' + e.sub, n); }
+  for (const { d, sub } of ALL) {
+    const n = inDex(p, d.id) ? 1 : 0;
+    t.have += n;
+    add(t.type, d.type, n); add(t.rar, d.rarity, n);
+    if (sub) add(t.sub, d.type + ':' + sub, n);
+    if (TIDE_IDS.has(d.id)) {
+      add(t.tide, 'all', n);
+      add(t.tide, family(d), n);
+      if (d.map) add(t.tide, d.map, n);
+      if (scope.type === 'tide' && inGroup(d, scope.sub)) add(t.localRar, d.rarity, n);
+    }
+  }
   return t;
 }
 /** What the wall shows: [{ d, known }]. The search never gives away the name of a thing the player does not know. */
 export function dexRows(p, o = look) {
   const f = o.q.trim() ? finder(o.q, reads) : null, out = [];
   for (const e of ALL) {
-    if ((o.type !== 'all' && e.d.type !== o.type) || (o.sub && e.sub !== o.sub) || (o.rar && e.d.rarity !== o.rar)) continue;
+    if (o.rar && e.d.rarity !== o.rar) continue;
+    if (o.type === 'tide') { if (!inGroup(e.d, o.sub)) continue; }
+    else if ((o.type !== 'all' && e.d.type !== o.type) || (o.sub && e.sub !== o.sub)) continue;
     const known = inDex(p, e.d.id);
     if ((o.own === 'yes' && !known) || (o.own === 'no' && known)) continue;
     const rank = f ? f(e.d) : 1;
@@ -61,12 +88,15 @@ const bar = (c) => '<span class="bar" data-p="' + (c[1] ? c[0] / c[1] : 0).toFix
 const count = (c) => '<span class="dx-ct"><b class="num">' + fmt(c[0]) + '</b><small class="num">/' + fmt(c[1]) + '</small></span>';
 /** The kinds as a list; the classes of the chosen one stand below it. */
 function kindList(t, open = look.type) {
-  const row = (type, sub, name, c) => { const on = look.type === type && look.sub === sub; return '<button type="button" class="dx-k' + (sub ? ' sub' : '') + (on ? ' on' : '') + '" data-act="kind" data-k="' + type + '" data-v="' + sub + '" aria-pressed="' + on + '"><span>' + esc(name) + '</span>' + count(c) + bar(c) + '</button>'; };
-  return row('all', '', 'すべて', [t.have, t.of]) + Object.keys(TYPE_NAMES).filter((k) => t.type[k]).map((k) => row(k, '', TYPE_NAMES[k], t.type[k]) +
+  const row = (type, sub, name, c) => { const on = look.type === type && look.sub === sub; return '<button type="button" class="dx-k' + (sub ? ' sub' : '') + (on ? ' on' : '') + '" data-act="kind" data-k="' + type + '" data-v="' + sub + '" aria-pressed="' + on + '"><span>' + (type === 'tide' ? ph(name) : esc(name)) + '</span>' + count(c) + bar(c) + '</button>'; };
+  const tide = row('tide', '', '潮の記憶', t.tide.all) + (open === 'tide' ? Object.entries(TIDE_GROUPS)
+    .map(([k, label]) => row('tide', k, label, t.tide[k])).join('') : '');
+  return row('all', '', 'すべて', [t.have, t.of]) + tide + Object.keys(TYPE_NAMES).filter((k) => t.type[k]).map((k) => row(k, '', TYPE_NAMES[k], t.type[k]) +
     (open === k && SUBS[k] ? SUBS[k][1].filter(([s]) => t.sub[k + ':' + s]).map(([s, n]) => row(k, s, n, t.sub[k + ':' + s])).join('') : '')).join('');
 }
 const subName = () => (SUBS[look.type] ? SUBS[look.type][1].find(([k]) => k === look.sub)?.[1] : '');
-const kindLabel = () => (look.type === 'all' ? 'すべて' : look.sub ? subName() : TYPE_NAMES[look.type]);
+const kindLabel = () => look.type === 'tide' ? TIDE_GROUPS[look.sub] || '潮の記憶'
+  : look.type === 'all' ? 'すべて' : look.sub ? subName() : TYPE_NAMES[look.type];
 
 function cell(o) {
   const d = o.d;
@@ -75,14 +105,14 @@ function cell(o) {
 }
 
 export function dexHTML(p) {
-  const t = dexTally(p);
+  const t = dexTally(p), rarity = look.type === 'tide' ? t.localRar : t.rar;
   const own = '<div class="dx-own" role="group" aria-label="入手">' + [['yes', '入手済み'], ['no', '未入手']].map(([k, l]) => '<button type="button" class="dx-b' + (look.own === k ? ' on' : '') + '" data-act="own" data-v="' + k + '" aria-pressed="' + (look.own === k) + '">' + l + '</button>').join('') + '</div>';
   return '<div class="dx"><aside class="dx-side">' +
     '<div class="dx-sum"><b class="num">' + fmt(t.have) + '</b><small class="num">/ ' + fmt(t.of) + '</small><span>種</span>' + bar([t.have, t.of]) + '</div>' + own +
     '<div class="dx-find"><button type="button" class="dx-b dx-open" data-act="kinds"><span>' + esc(kindLabel()) + '</span>' + svg('chevron') + '</button>' +
       '<label class="dx-q">' + svg('search') + '<input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="名前や種類" aria-label="図鑑を検索" value="' + esc(look.q) + '"></label></div>' +
     '<div class="dx-kinds scroll" data-sk="kinds">' + kindList(t) + '</div></aside>' +
-    '<div class="dx-main"><div class="dx-rar" role="group" aria-label="希少度">' + RARITIES.map((r) => { const c = t.rar[r] || [0, 0]; return '<button type="button" class="dx-r r' + r + (look.rar === r ? ' on' : '') + '" data-act="rar" data-v="' + r + '" aria-pressed="' + (look.rar === r) + '" aria-label="' + RARITY_NAMES[r] + ' ' + c[0] + '/' + c[1] + '"><i></i><b class="num">' + c[0] + '</b><small class="num">/' + c[1] + '</small></button>'; }).join('') + '</div>' +
+    '<div class="dx-main"><div class="dx-rar" role="group" aria-label="希少度">' + RARITIES.map((r) => { const c = rarity[r] || [0, 0]; return '<button type="button" class="dx-r r' + r + (look.rar === r ? ' on' : '') + '" data-act="rar" data-v="' + r + '" aria-pressed="' + (look.rar === r) + '" aria-label="' + RARITY_NAMES[r] + ' ' + c[0] + '/' + c[1] + '"><i></i><b class="num">' + c[0] + '</b><small class="num">/' + c[1] + '</small></button>'; }).join('') + '</div>' +
     '<p class="dx-say"></p><div class="dx-wall scroll" data-sk="wall"></div></div></div>';
 }
 
@@ -91,7 +121,7 @@ function wall(pane) {
   const box = pane.querySelector('.dx-wall'), rows = dexRows(G.profile), say = pane.querySelector('.dx-say');
   for (const l of pane._lists || []) l.end();
   pane._lists = [];
-  box.innerHTML = rows.length ? '<div class="dx-w"></div>' : '<p class="dx-none">' + ph(look.q ? '「' + look.q.trim() + '」に当たる品はない。|未入手の品は名前では探せない。' : look.own === 'yes' ? 'まだ1つも手にしていない。|拾うか買えば、ここに載る。' : 'すべて手にした。') + '</p>';
+  box.innerHTML = rows.length ? '<div class="dx-w"></div>' : '<p class="dx-none">' + ph(look.q ? '「' + look.q.trim() + '」に当たる品はない。|未入手の品は名前では探せない。' : look.own === 'yes' ? 'まだ1点も手にしていない。|持ち帰るか買えば、ここに載る。' : 'この条件に合う品はない。|絞り込みを変えてみよう。') + '</p>';
   const has = rows.filter((o) => o.known).length;
   say.innerHTML = '<span>' + (look.rar ? '<span class="rar r' + look.rar + '">' + RARITY_NAMES[look.rar] + '</span>' : '') + esc(kindLabel()) + '</span><span class="num">' + fmt(has) + ' / ' + fmt(rows.length) + '</span>';
   if (!rows.length) return;
@@ -115,8 +145,8 @@ export function dexMount(pane) {
 
 /** A thing the player has never had in hand: its shape, its kind, and where to look. `named`: somebody asks for it by its name. */
 async function darkCard(id, ctx, named) {
-  const d = def(id), from = (safe(() => sourcesOf(id), []) || []).slice(0, 5);
-  const ICON = { dive: 'book', find: 'box', map: 'pin', shop: 'trade', barter: 'swap', craft: 'bench', net: 'net', task: 'tasks', set: 'shelf' };
+  const d = def(id), from = (safe(() => sourcesOf(id, named ? G.profile : null), []) || []).slice(0, 5);
+  const ICON = { salvage: 'net', dive: 'book', find: 'box', map: 'pin', shop: 'trade', barter: 'swap', craft: 'bench', net: 'net', task: 'tasks', set: 'shelf' };
   const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96, true) + '</span><div class="card-id"><h3>' + (named ? nm(d.name) : '未入手の品') + '</h3><p>' + rarityTag(d) + '<span>' + esc(kindName(d)) + '</span></p></div>' +
     '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header><div class="card-body one scroll"><section class="card-s"><h4>手がかり</h4>' +
     (from.map((u) => (u.kind === 'find' || u.kind === 'map' ? '<p class="card-l">' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span></p>' : '<button type="button" class="card-l" data-act="to" data-k="' + u.kind + '" data-id="' + esc(u.id || '') + '"' + (u.view ? ' data-v="' + u.view + '"' : '') + '>' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span>' + svg('chevron', 'go') + '</button>')).join('') || '<p class="card-none">だれも行方を知らない</p>') +
@@ -134,7 +164,7 @@ async function kindSheet(p, ctx) {
       const k = b.dataset.k, sub = b.dataset.v;
       App.sfx('ui.tab');
       look.type = k; look.sub = sub;
-      if (!sub && SUBS[k] && open !== k) {          // its classes come up first; a second tap takes all of it
+      if (!sub && (SUBS[k] || k === 'tide') && open !== k) {          // its classes come up first; a second tap takes all of it
         open = k;
         const box = sh.root.querySelector('.dx-kinds');
         box.innerHTML = kindList(t);
@@ -154,19 +184,20 @@ export const wallMoved = () => { const v = fromTop; fromTop = false; return v; }
 /** Collections by what can be done: { give, open, done } of setState(). */
 export function setsBy(p) {
   const out = { give: [], open: [], done: [] };
-  for (const s of SETS) { const st = setState(p, s.id); (st.done ? out.done : st.ready ? out.give : out.open).push(st); }
+  for (const st of setStates(p)) (st.done ? out.done : st.ready ? out.give : out.open).push(st);
   const near = (st) => st.given / st.items.length;
   out.open.sort((a, b) => near(b) - near(a));
   return out;
 }
 /** How many collections the stash could give something to (the mark on the sub tab). */
-export const setsReady = (p) => SETS.reduce((n, s) => n + (setState(p, s.id).ready ? 1 : 0), 0);
+export const setsReady = (p) => setStates(p).filter((s) => s.ready).length;
 
 function setCard(p, st) {
   const s = st.set, r = s.reward, now = st.items.filter((i) => i.have).length, T = TRADERS[s.by], perk = perkText(r.perk);
   const piece = (i) => {
     const d = def(i.id), known = inDex(p, i.id), state = i.given ? 'given' : i.have ? 'have' : 'miss';
-    return '<button type="button" class="cs-p r' + d.rarity + ' ' + state + '" data-act="piece" data-id="' + esc(i.id) + '" aria-label="' + esc(d.name) + '（' + { given: '納めた', have: '倉庫にある', miss: 'まだない' }[state] + '）">' + itemImg(d, false, '', 44, !known && !i.given) + (i.given || i.have ? '<i>' + svg(i.given ? 'check' : 'stash') + '</i>' : '') + '</button>';
+    const title = !known && DIVE_BY_ID[i.id] ? '調査「' + DIVE_BY_ID[i.id].title + '」' : d.name;
+    return '<button type="button" class="cs-p r' + d.rarity + ' ' + state + '" data-act="piece" data-id="' + esc(i.id) + '" aria-label="' + esc(title) + '（' + { given: '納めた', have: '倉庫にある', miss: 'まだない' }[state] + '）">' + itemImg(d, false, '', 44, !known && !i.given) + (i.given || i.have ? '<i>' + svg(i.given ? 'check' : 'stash') + '</i>' : '') + '</button>';
   };
   return '<article class="panel cs' + (st.done ? ' done' : now ? ' give' : '') + (s.id === set ? ' found' : '') + '" data-set="' + s.id + '"><header class="tk-h"><span class="tk-face">' + face(s.by) + '</span><div class="tk-id"><h4 class="tk-name">' + ph(s.name) + '</h4><span class="tk-by">' + esc(T.name) + 'の頼み</span></div><b class="cs-n num">' + st.given + '/' + st.items.length + '</b></header>' +
     '<p class="tk-desc">' + tx(s.desc) + '</p><div class="cs-ps">' + st.items.map(piece).join('') + '</div>' +
@@ -231,7 +262,12 @@ export function dexClick(act, btn, ctx, e) {
     case 'rar': look.rar = look.rar === Number(v) ? 0 : Number(v); again(); return true;
     case 'own': look.own = look.own === v ? '' : v; again(); return true;
     case 'thing': App.sfx('ui_click'); if (inDex(p, id)) itemCard(id, ctx); else darkCard(id, ctx, false); return true;
-    case 'piece': App.sfx('ui_click'); if (inDex(p, id)) itemCard(id, ctx); else darkCard(id, ctx, true); return true;
+    case 'piece':
+      App.sfx('ui_click');
+      if (inDex(p, id)) itemCard(id, ctx);
+      else if (DIVE_BY_ID[id]) ctx.goTab('records', { view: 'dive', file: id });
+      else darkCard(id, ctx, true);
+      return true;
     case 'gift': App.sfx('ui_click'); itemCard(id, ctx); return true;
     case 'give': give(p, id, ctx); return true;
     case 'fold': toggleFold(folds, btn, e, '.cs'); App.sfx('ui_click'); return true;

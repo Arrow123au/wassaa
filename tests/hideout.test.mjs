@@ -240,7 +240,10 @@ test('craft: needs the bench level, consumes inputs and fee exactly, output land
   assert.equal(craftCheck(p, 'r_a9').code, 'locked');
   assert.match(craft(p, 'r_a9').msg, /作業台 Lv 1 が必要/);
   p.hideout.bench = 1;
-  assert.deepEqual(unlockedRecipes(p).map((r) => r.id), RECIPES.filter((r) => r.bench === 1).map((r) => r.id));
+  assert.deepEqual(unlockedRecipes(p).map((r) => r.id), [
+    'r_a9', 'r_bandage', 'r_splint1', 'r_pain1', 'r_frag1', 'r_smoke1', 'r_fire1', 'r_lamp1', 'r_gunrod1', 'r_lockwire',
+    'r_t_md_knot', 'r_t_md_clamp', 'r_t_md_reed', 'r_t_th_pier', 'r_t_th_spark', 'r_t_th_pearl', 'r_t_tac_loop', 'r_t_grp_feather', 'r_t_kit_wax',
+  ]);
   const r = craft(p, 'r_a9');
   assert.ok(r.ok, r.msg);
   assert.equal(r.msg, '9mm FMJ弾 ×30 を作った');

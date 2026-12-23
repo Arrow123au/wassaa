@@ -195,7 +195,7 @@ try {
       await shot('4d-dex');
       await page.evaluate(async () => { const { newItem } = await import('./js/game/itemutil.js'), { autoPlace } = await import('./js/game/inventory.js'); const p = window.__fog.G.profile; if (!autoPlace(p.stash, newItem('g_dc_unsent'))) { p.stash.items.pop(); autoPlace(p.stash, newItem('g_dc_unsent')); } });
       await press('.rc-tabs [data-act="sets"]');
-      if (!(await waitFor(() => document.querySelectorAll('[data-set]').length === 26))) throw Error('collections missing');
+      if (!(await waitFor(() => document.querySelectorAll('[data-set]').length === 38))) throw Error('collections missing');
       await press('[data-act="give"][data-id="letters"]');
       await page.waitForTimeout(350);
       await press('#modal .btn.primary');

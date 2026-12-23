@@ -89,12 +89,13 @@ function fogTexture() {
 function buildTitle(root) {
   const fog = fogTexture();
   root.innerHTML = '<div class="ti">' +
-    '<img class="ti-art" src="assets/signal.webp" fetchpriority="high" alt="" decoding="async" draggable="false">' +
+    '<picture><source media="(max-aspect-ratio: 4/5)" srcset="assets/stars-upright.webp">' +
+      '<img class="ti-art" src="assets/stars.webp" fetchpriority="high" alt="" decoding="async" draggable="false"></picture>' +
     '<div class="ti-shade"></div>' +
     (fog ? '<div class="ti-fog" aria-hidden="true"><img class="f1" src="' + fog + '" alt=""><img class="f2" src="' + fog + '" alt=""><img class="f3" src="' + fog + '" alt=""></div>' : '') +
     '<div class="ti-ui">' +
       '<div class="ti-logo">' + signalTitle(G.profile) +
-        '<h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン</div>' +
+        '<h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン<span class="ti-chapter">潮の記憶</span></div>' +
         '<p class="ti-tag">霧の港から、生きて持ち帰れ。</p></div>' +
       '<button class="ti-start" type="button"><span class="ti-start-tx">' + (isTouch() ? 'タップで開始' : 'クリックで開始') + '</span></button>' +
       '<div class="ti-foot"><span class="cloud ti-cloud" data-cloud>' + svg('cloud') + '<span class="cloud-tx"></span></span>' +

@@ -226,3 +226,10 @@ node tools/catlint.mjs guns                                       # every rule a
 node tools/catsheet.mjs guns $S/sheet.png --only=gun_ --port=94xx # look at it (own port for every run)
 ```
 Both must be clean; look at every drawing at least once in the sheet. The font check comes later, for all modules together.
+
+### Checking the chapter in game
+
+The [weapons screen](qa/dex-weapons.webp) is an example of `記録 → 図鑑 → 潮の記憶`. The chapter view
+uses `TIDE` membership. The 1,500 entries keep their ordinary inventory types. Regions use the explicit
+`map` field. Include a description and reading for new entries and check the combinations of rarity, region
+and discovery in `tests/release.test.mjs`. The [48 highest-rarity designs](qa/tide-rare.webp) include spoilers.

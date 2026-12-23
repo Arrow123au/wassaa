@@ -92,7 +92,7 @@ export function commsIntel(p, mapId) {
     ...raw,
     commsLv,
     confirmed,
-    forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の予報',
+    forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の見込み',
     note: w.note,
     paidSummary: raw.paidExtracts.map((e) => e.name + '（' + fmt(e.cost) + ' CR）').join('・'),
   };
