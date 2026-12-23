@@ -95,6 +95,16 @@ ok('map: the list scrolls and says so', kn.more && kn.side, kn);
 const sc = await page.evaluate(() => { const r = document.querySelector('.hm-scroll').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
 await page.touchscreen.tap(...sc); await page.waitForTimeout(200); ok('map: a tap on the list leaves it open', (await dbg()).mapOn);
 await page.evaluate(() => { __a.lock.open = true; }); await page.waitForTimeout(500); ok('map: an opened box is gone', (await known()).rows === 1);
+// nearer and further off: the buttons, a drag, two fingers (tests/mapview.test.mjs has the sums)
+const chart = () => page.evaluate(() => { const q = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }, F = window.__fog; return { on: F.HUD.mapOpen(), near: F.HUD.mapNear(), win: q('.hm-view'), cv: q('.hm-cv'), me: q('.hm-me'), in: q('.hm-in'), out: q('.hm-out'), end: document.querySelector('.hm-in').disabled, bar: !document.querySelector('.hm-bar').hidden }; });
+const center = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], filled = (c) => c.cv[0] <= c.win[0] && c.cv[1] <= c.win[1] && c.cv[2] >= c.win[2] - 1 && c.cv[3] >= c.win[3] - 1;
+const cdp = await ctx.newCDPSession(page), fingers = async (from, to) => { const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }); await send('touchStart', from); for (let i = 1; i <= 8; i++) { await send('touchMove', from.map(([x, y], k) => [x + (to[k][0] - x) * i / 8, y + (to[k][1] - y) * i / 8])); await page.waitForTimeout(16); } await send('touchEnd', []); await page.waitForTimeout(120); };
+const c0 = await chart(); for (let i = 0; i < 6; i++) { await page.touchscreen.tap(...center(c0.in)); await page.waitForTimeout(90); } const c1 = await chart(), [wx, wy] = center(c1.win), [ex, ey] = center(c1.me);
+ok('map: + makes it larger, around the player, with a scale of its own', !c0.near && !c0.bar && c1.on && c1.near && c1.end && c1.bar && filled(c1) && ex >= c1.win[0] && ex <= c1.win[2] && ey >= c1.win[1] && ey <= c1.win[3], { c0, c1 });
+await fingers([[wx, wy]], [[wx - 90, wy - 60]]); const ca = await chart(); await fingers([[wx, wy]], [[wx + 90, wy + 60]]); await fingers([[wx, wy]], [[wx + 90, wy + 60]]); const c2 = await chart();
+ok('map: a drag moves it and leaves it open', ca.on && c2.on && filled(ca) && filled(c2) && c2.me[0] > ca.me[0] && c2.me[1] > ca.me[1], { c1, ca, c2 });
+await fingers([[wx - 90, wy], [wx + 90, wy]], [[wx - 12, wy], [wx + 12, wy]]); const c3 = await chart(); ok('map: two fingers together make it smaller, as far as the whole', c3.on && !c3.near && String(c3.cv) === String(c0.cv), { c0, c3 });
+await page.touchscreen.tap(...center(c0.in)); await page.waitForTimeout(90); await page.touchscreen.tap(...center(c0.out)); await page.waitForTimeout(90); ok('map: − goes back', !(await chart()).near && (await chart()).on);
 const mx = await page.evaluate(() => { const r = document.querySelector('.hm-x').getBoundingClientRect(); return [r.x + 22, r.y + 22]; });
 await page.touchscreen.tap(...mx); await page.waitForTimeout(200); ok('map closed', !(await dbg()).mapOn);
 // the opening card of every place, each in another weather: where, how long, how far one sees, all the ways out

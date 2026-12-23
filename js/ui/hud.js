@@ -10,7 +10,7 @@ import { Pad } from '../core/pad.js';
 import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
-import { UI, onScreen, sideOf } from '../core/scale.js';
+import { UI, onScreen, sideOf, lay, rectOf } from '../core/scale.js';
 import { RAID, PLAYER, VISION, TILE } from '../config.js';
 import { signalTarget, inSignalRange } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
@@ -29,6 +29,7 @@ import { allItems } from '../game/inventory.js';
 import { handoverHave, killsFor } from '../game/profile.js';
 import { iconURL } from '../render/plates.js';
 import { liveFigure } from './bodyview.js';
+import { MapView, mapGestures } from './mapview.js';
 import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
@@ -120,6 +121,8 @@ const IC = {
   hush: '<rect x="8.4" y="8" width="13" height="8" rx="1.6"/><path d="M2.6 10.4h5.8M2.6 13.6h5.8M12.4 8v8M16.4 8v8"/>',
   fix: '<path d="M14.6 6.6a4.4 4.4 0 0 1 5.4-1.2l-2.8 2.8.6 2 2 .6 2.8-2.8a4.4 4.4 0 0 1-6 5L9 20.6a2 2 0 0 1-2.8 0l-.8-.8a2 2 0 0 1 0-2.8l7.6-7.6z"/>',
   close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  minus: '<path d="M5.5 12h13"/>',
   swap: '<path d="M4.8 8.4h13.4"/><path d="M15 5.2l3.2 3.2-3.2 3.2"/><path d="M19.2 15.6H5.8"/><path d="M9 12.4l-3.2 3.2L9 18.8"/>',
   kill: '<path d="M6 6l12 12M18 6 6 18"/><circle cx="12" cy="12" r="4.2"/>',
   dot: '<circle cx="12" cy="12" r="3.4"/>',
@@ -242,6 +245,7 @@ const feeds = [];
 
 // map overlay
 let mapOn = false, mapImg = null, mapImgRaid = null, mapImgVer = -1, mapSig = '', mapS = 0, mapOX = 0, mapOY = 0;
+const mapView = new MapView(), mapPart = [0, 0, 0, 0];   // what is in sight of the chart, and the part of it that is painted: x0, y0, x1, y1
 let mapCompose = true, mapT = 0, mapMeRot = -1, mapMeX = -1e9, mapMeY = -1e9;
 
 /* ------------------------------------------------------------------------------------------------
@@ -321,7 +325,9 @@ function build() {
         '<ul class="hm-list"></ul><div class="hm-more"></div>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
           '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div></div></div>' +
-      '<div class="hm-body"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span></div>' +
+      '<div class="hm-body"><div class="hm-view"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span><span class="hm-bar num" hidden>30m</span></div></div>' +
+      '<div class="hm-zoom" data-padrep><button class="hm-in" type="button" aria-label="地図を拡大">' + svg(IC.plus) + '</button>' +
+        '<button class="hm-out" type="button" aria-label="地図を縮小">' + svg(IC.minus) + '</button></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
     '</div>';
 
@@ -355,6 +361,7 @@ function build() {
   E.mDive = q('.hm-dive'); E.mFile = q('.hm-dive b'); E.mFollow = q('.hm-dive span');
   E.mSignal = q('.hm-signal'); E.mTarget = q('.hm-signal b'); E.mTrack = q('.hm-signal span:last-child');
   E.mScroll = q('.hm-scroll'); E.mMore = q('.hm-more'); E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
+  E.mView = q('.hm-view'); E.mBar = q('.hm-bar'); E.mIn = q('.hm-in'); E.mOut = q('.hm-out');
   for (const c of [E.exFg, E.lkFg]) { c.style.strokeDasharray = RING_C.toFixed(1) + ' 999'; c.style.strokeDashoffset = RING[0]; }
 
   // ---- interactive bits (pointer events never reach the touch layer below)
@@ -383,7 +390,16 @@ function build() {
   E.mDive.addEventListener('click', (e) => { if (e.detail === 0) toggleDive(); });
   tap(E.mSignal, toggleSignal);
   E.mSignal.addEventListener('click', (e) => { if (e.detail === 0) toggleSignal(); });
-  tap(E.map, (ev, on) => { if (mapOn && !on?.closest?.('.hm-scroll')) closeMap(); });   // the list is there to be read and scrolled
+  tap(E.map, (ev, on) => { if (mapOn && !on?.closest?.('.hm-scroll, .hm-zoom')) closeMap(); });   // the list is there to be read and scrolled
+  for (const [b, by] of [[E.mIn, 1], [E.mOut, -1]]) {
+    tap(b, () => zoomMap(by));
+    b.addEventListener('click', (e) => { if (e.detail === 0) zoomMap(by); });
+  }
+  mapGestures(E.mView, (e) => { const r = rectOf(E.mView); return { x: lay(e.clientX) - r.left, y: lay(e.clientY) - r.top }; }, {
+    zoom: (f, x, y) => { if (mapView.zoom(f, x, y)) mapCompose = true; },
+    pan: (dx, dy) => { if (mapView.pan(dx, dy)) placeMap(); },
+    tap: () => { if (mapOn) closeMap(); },
+  });
   E.mScroll.addEventListener('scroll', mapFade, { passive: true });
 }
 
@@ -2303,26 +2319,29 @@ const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '
 
 function composeMap(raid) {
   const m = raid.map;
+  E.map.classList.toggle('near', !mapView.whole);              // upright its window is larger then: it has to be measured after this
   const bw = E.mBody.clientWidth, bh = E.mBody.clientHeight;
   if (!(bw > 20) || !(bh > 20)) return;
-  const s = Math.min(bw / m.w, bh / m.h);
+  mapView.size(bw, bh, m.w, m.h);
+  const s = mapS = mapView.s;
   const cw = Math.floor(m.w * s), ch = Math.floor(m.h * s);
   const dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z);
-  mapS = s; mapOX = Math.round((bw - cw) / 2); mapOY = Math.round((bh - ch) / 2);
+  // drawn is what is in sight and some way around it: a drag only moves the picture until it comes to the edge of that
+  const px0 = mapPart[0] = clamp(-mapView.ox - MAP_ROUND, 0, cw), py0 = mapPart[1] = clamp(-mapView.oy - MAP_ROUND, 0, ch);
+  const pw = (mapPart[2] = clamp(bw - mapView.ox + MAP_ROUND, 0, cw)) - px0, ph = (mapPart[3] = clamp(bh - mapView.oy + MAP_ROUND, 0, ch)) - py0;
   const mc = E.mCv;
-  mc.style.width = cw + 'px'; mc.style.height = ch + 'px';
-  mc.style.left = mapOX + 'px'; mc.style.top = mapOY + 'px';
-  const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+  mc.style.width = pw + 'px'; mc.style.height = ph + 'px';
+  const W = Math.round(pw * dpr), H = Math.round(ph * dpr);
   if (mc.width !== W) mc.width = W;
   if (mc.height !== H) mc.height = H;
   const c = mc.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.imageSmoothingEnabled = true;
+  c.setTransform(dpr, 0, 0, dpr, -px0 * dpr, -py0 * dpr);
+  c.imageSmoothingEnabled = mapView.whole || s * dpr < mapImg.width / m.w;   // larger than it was painted it is all squares: they stay sharp
   try { c.imageSmoothingQuality = 'high'; } catch (e) { /* older engines */ }
-  c.clearRect(0, 0, cw, ch);
+  c.clearRect(px0, py0, pw, ph);
   c.drawImage(mapImg, 0, 0, cw, ch);
   const k = s / TILE; // world px -> map css px
-  const most = clamp(Math.round(s * 2.2), 15, 20);   // larger on a map that is larger than any phone
+  const most = clamp(Math.round(Math.min(s * 2.2, bw / 40)), 15, 20);   // larger on a map that is larger than any phone
   const zf = clamp(Math.round(s * 3.1), 10, most);   // px of the area names
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
@@ -2357,7 +2376,7 @@ function composeMap(raid) {
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
   const bx = mapBox.some((b) => b[0] < sb + 40 && b[3] > ch - 20) ? cw - sb - 40 : 0;
-  keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
+  if (mapView.whole) keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
   // extracts
   for (const e of list) {
     const ex = e.ex;
@@ -2403,17 +2422,37 @@ function composeMap(raid) {
     c.fillStyle = told ? C_RUMOR : 'rgba(200,214,208,0.78)'; c.fillText(name, ...free);
     keepClear(...free, hw, hh); mapNames++;
   }
-  // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge)
-  c.strokeStyle = 'rgba(232,228,216,0.75)'; c.lineWidth = 2;
-  const b0 = bx + 8, b1 = b0 + sb;
-  c.beginPath(); c.moveTo(b0, ch - 10); c.lineTo(b1, ch - 10); c.moveTo(b0, ch - 14); c.lineTo(b0, ch - 6); c.moveTo(b1, ch - 14); c.lineTo(b1, ch - 6); c.stroke();
-  c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
-  c.fillText('30m', b1 + 6, ch - 10);
+  // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge). Near by it stands in the corner of the window
+  show(E.mBar, !mapView.whole); E.mBar.style.width = Math.round(sb) + 'px';
+  if (mapView.whole) {
+    c.strokeStyle = 'rgba(232,228,216,0.75)'; c.lineWidth = 2;
+    const b0 = bx + 8, b1 = b0 + sb;
+    c.beginPath(); c.moveTo(b0, ch - 10); c.lineTo(b1, ch - 10); c.moveTo(b0, ch - 14); c.lineTo(b0, ch - 6); c.moveTo(b1, ch - 14); c.lineTo(b1, ch - 6); c.stroke();
+    c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
+    c.fillText('30m', b1 + 6, ch - 10);
+  }
   if (diveTarget(raid.dive)) drawDiveOnMap(c, raid, k, cw, ch, know.keys.some((q) => q.x === raid.dive.box.x && q.y === raid.dive.box.y));
   for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
+  E.mIn.disabled = mapView.most; E.mOut.disabled = mapView.whole;
+  placeMap();
+}
+
+const MAP_ROUND = 180;                           // px of the chart painted beyond the edges of its window
+/** The picture and the player's mark to where the view is; what comes into sight and is not painted yet is painted with the next frame. */
+function placeMap() {
+  mapOX = mapView.ox; mapOY = mapView.oy;
+  const [x0, y0, x1, y1] = mapPart, cw = Math.floor(mapView.w * mapS), ch = Math.floor(mapView.h * mapS);
+  E.mCv.style.transform = 'translate(' + (mapOX + x0) + 'px,' + (mapOY + y0) + 'px)';
+  if (x0 > Math.max(0, -mapOX) || y0 > Math.max(0, -mapOY) || x1 < Math.min(cw, mapView.bw - mapOX) || y1 < Math.min(ch, mapView.bh - mapOY)) mapCompose = true;
   mapMeX = mapMeY = -1e9; mapMeRot = -1;
+}
+
+/** A step nearer (1) or further off (-1), from the whole chart to where the player is. */
+function zoomMap(by) {
+  if (!mapOn || !mapS || !cur) return;
+  if (mapView.step(by, cur.player.x / TILE, cur.player.y / TILE)) mapCompose = true;
 }
 
 function mapSignature(raid) {
@@ -2490,6 +2529,7 @@ function openMap(raid) {
   if (!raid || !raid.map || !E.map) return;
   if (raid.state !== 'play') return;
   if (mapImgRaid !== raid || mapImgVer !== raid.map.version || !mapImg) buildMapImage(raid);
+  if (!mapView.whole) mapView.goTo(raid.player.x / TILE, raid.player.y / TILE);   // as near as it was left, but where he is now
   endIntro(true);
   try { if (!exInfo) exInfo = raid.extractInfo(); } catch (e) { exInfo = []; }
   setText(E.mTitle, raid.map.name || '地図');
@@ -2756,6 +2796,11 @@ export const HUD = {
   /** @returns {boolean} whether the map overlay is open */
   mapOpen() { return mapOn; },
 
+  /** Of the open map: a step nearer (1) or further off (-1); moved by dx, dy px. @returns {boolean} mapNear: whether only a part of it is in sight */
+  mapZoom(by) { zoomMap(by); },
+  mapPan(dx, dy) { if (mapOn && mapView.pan(dx, dy)) placeMap(); },
+  mapNear() { return mapOn && mapS > 0 && !mapView.whole; },
+
   /** dev / tests: a few internal counters */
   _dbg() {
     let pings = 0, wedges = 0, hits = 0;
@@ -2777,7 +2822,7 @@ export const HUD = {
     if (mapImg) { mapImg.width = 1; mapImg.height = 1; }
     mapImgRaid = null; mapImgVer = -1;
     if (E.mCv) { E.mCv.width = 1; E.mCv.height = 1; }
-    mapS = 0;
+    mapS = 0; mapView.reset();
     try {
       const off = { img: null, tone: '', label: null, badge: null, progress: 0, highlight: false };
       for (const k of ['heal', 'reload', 'swap', 'sprint']) Input.setButton(k, off);

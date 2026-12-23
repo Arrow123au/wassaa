@@ -299,18 +299,38 @@ const bags = withBags(raidBags, {
 });
 
 // ------------------------------------------------------------------ the map
-const shutMap = () => HUD.toggleMap(G.raid);
+const shutMap = () => HUD.toggleMap(G.raid), PAN = 620;      // px a second with the right stick
+const NEARER = new Set(['+', '=', ';']), FURTHER = new Set(['-', '_']);     // as they are printed: + shares its key with ; on Japanese boards, with = on others
 const map = {
   on: () => (G.raid && HUD.mapOpen() ? document.querySelector('#hud .hud-map') : null),
   key: () => 'map',
   // the button that has opened it closes it, also when it is one of the d-pad; × only when there is nothing in the ring to decide on
-  press(el, b) { if (b !== 'back' && b !== 'create' && b !== Pad.buttonOf('map') && !(b === 'ok' && !el && Pad.buttonOf('map') === Pad.ok)) return false; shutMap(); return true; },
+  press(el, b) {
+    if (b === Pad.buttonOf('map') || b === 'back' || b === 'create' || (b === 'ok' && !el && Pad.buttonOf('map') === Pad.ok)) { shutMap(); return true; }
+    if (b !== 'l2' && b !== 'r2') return false;
+    HUD.mapZoom(b === 'r2' ? 1 : -1);
+    return true;
+  },
+  // near by, the right stick moves the chart; the whole of it leaves the stick to the list
+  scroll(dt) {
+    const s = Pad.state;
+    if (!HUD.mapNear()) return false;
+    if (s.rm >= 0.12) HUD.mapPan(-s.rx * s.rm * PAN * dt, -s.ry * s.rm * PAN * dt);
+    return true;
+  },
+  keys(code, el, e) {
+    if (Keys.actionOf(code) === 'map' || !(NEARER.has(e.key) || FURTHER.has(e.key))) return false;
+    HUD.mapZoom(NEARER.has(e.key) ? 1 : -1);
+    return true;
+  },
   move(dir) { if (Pad.buttonOf('map') !== dir || !Pad.held(dir)) return false; shutMap(); return true; },
   legend(el) {
-    if (PadNav.byKey) return [...(el ? [[Pad.ok, '決定']] : []), [Keys.keyOf('map') + ' ' + Pad.back, '閉じる']];
+    const near = HUD.mapNear();
+    if (PadNav.byKey) return [...(el ? [[Pad.ok, '決定']] : []), ['l2 r2', '縮小・拡大'], [Keys.keyOf('map') + ' ' + Pad.back, '閉じる']];
     const l = [], b = Pad.buttonOf('map');
     if (el) l.push([Pad.ok, '決定']);
-    if (PadNav.scrollable()) l.push(['rs', 'スクロール']);
+    l.push(['l2 r2', '縮小・拡大']);
+    if (near || PadNav.scrollable()) l.push(['rs', near ? '動かす' : 'スクロール']);
     l.push([(b === Pad.back || (b === Pad.ok && el) ? '' : b + ' ') + Pad.back, '閉じる']);
     return l;
   },

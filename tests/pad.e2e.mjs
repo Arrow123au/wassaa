@@ -464,6 +464,14 @@ async function keep(P) {
   for (const b of ['square', 'cross', 'circle']) { await give('map', b); await hit(b, 350); const o = (await q()).map, l = await legend(); await ev(() => { window.__fog.PadNav.focus(null); }); await hit(b, 350); const c = (await q()).map; maps.push([b, o, !c || b === 'cross', l]); if (c) await hit('circle', 300); }
   check('raid: the map on □, × or ○: the same button closes it, the foot names it once', maps.every(([, o, c, l]) => o && c && /閉じる$/.test(l)) && !(await q()).map, maps);
   await give();
+  {
+    await ev(() => window.__fog.HUD.toggleMap(window.__fog.G.raid)); await wait(300);
+    const chart = () => ev(() => { const r = document.querySelector('.hm-cv').getBoundingClientRect(); return { on: window.__fog.HUD.mapOpen(), near: window.__fog.HUD.mapNear(), x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) }; });
+    const z3 = await chart(), said0 = await legend(); await hit('r2', 200); const z4 = await chart(), said1 = await legend();
+    await ev(() => { const r = window.__fog.G.raid; r.player.x = r.map.w * 16; r.player.y = r.map.h * 16; window.__fog.HUD.toggleMap(r); window.__fog.HUD.toggleMap(r); }); await wait(250); const z5 = await chart();
+    await stick(null, [0.9, 0.7]); await wait(260); await stick(null, [0, 0]); await P.frames(3); const z6 = await chart(); for (let i = 0; i < 5; i++) await hit('l2', 80); const z7 = await chart(); await hit('circle', 300);
+    check('raid: R2 and L2 make the map larger and smaller, the right stick moves it, the foot says so', !z3.near && z4.near && /拡大/.test(said0) && /動かす/.test(said1) && z5.near && (z6.x < z5.x || z6.y < z5.y) && !z7.near && z7.w === z3.w && !(await q()).map, { z3, z4, z5, z6, z7, said0, said1 });
+  }
 }
 
 // ------------------------------------------------------------------ reach
