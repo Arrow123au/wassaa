@@ -29,7 +29,7 @@ import { liveFigure } from './bodyview.js';
 import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
-import { tx as textHTML, ph as phrase } from './dialog.js';
+import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -203,7 +203,7 @@ let exOn = false, exN = -1, exProg = -1, exName = null;
 let msgT = 0, msgOn = false;
 let endKind = null;
 let dVig = -1, dSup = -1, dTideV = -1, dHurt = -1, dHaz = -1;
-let promptTxt = null, promptOn = null, promptLow = null, promptOne = null, promptThru = null;
+let promptTxt = null, promptOn = null, promptLow = null, promptOne = null, promptThru = null, promptAway = false;
 const FL_W = 31, FL_H = 12;                     // half size of the flare marker (matches the CSS)
 let flOn = false, flX = -1, flY = -1, flRot = -1, flDist = -1, flSide = 1;
 
@@ -544,6 +544,7 @@ function syncLayout(force) {
   const exX = Math.min(w / 2, exRt - RING_WORDS);
   LZ.exX = Math.max(exL + exR, exX); LZ.exR = exR;
   set('--ex-x', LZ.exX);
+  set('--ex-w', Math.max(60, exRt - LZ.exX - exR - 10));   // what is left beside the ring for the name of the exit
   const lkX = Math.max(exL + 30, exX);
   set('--lk-x', lkX);
   set('--lk-w', Math.max(86, exRt - lkX - 34));   // what is left beside the ring for its words
@@ -587,6 +588,7 @@ function syncLayout(force) {
     }
   }
   chipsNew = true;
+  promptTxt = PW.txt = null;   // there may be more or less room for the words now
   LZ.colTopCur = -1;
   applyColTop();
   if (introOn) placeIntro();
@@ -663,21 +665,42 @@ function fitColumn() {
   }
 }
 
-/** Estimated width (with the key cap on desktop) and left edge of the interact prompt. */
-const promptW = (txt) => Math.min(LZ.prMax, (touchCls ? 24 : 54) + (costAt(txt) > 0 ? Math.max(costAt(txt), (txt.length - costAt(txt)) * 0.93) : txt.length) * 13);
 /** Where the price of an action begins in its label (「…（9秒・大きな音）」), 0 = it has none. The price gets a line of its own. */
 const costAt = (txt) => (txt.endsWith('）') && !txt.endsWith('（空）') ? Math.max(0, txt.lastIndexOf('（')) : 0);
+/** Width of a line in the type of the prompt (13 px). */
+const lineW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' ? 7.5 : 13; return n; };
+/** The words of the prompt and their widths. Beside the button of a phone held upright a long label has no room: it leaves out what the button
+ * says anyhow (調べる, 拾う, こじ開け), and a name that is still too long gets a second line. */
+const PW = { txt: null, what: '', cost: '', w: 0, costW: 0, two: false };
+function promptWords(txt) {
+  if (txt === PW.txt) return;
+  const i = costAt(txt), room = LZ.prMax - 22;
+  let what = i ? txt.slice(0, i) : txt;
+  PW.txt = txt; PW.cost = i ? txt.slice(i + 1, -1) : ''; PW.costW = lineW(PW.cost) * 0.93; PW.two = false;
+  if (portrait && lineW(what) > room) {
+    what = what.replace(/(?:を(?:調べる|漁る|拾う|起動|(?:鍵で|こじ)?開ける)|の錠を外す)$/, '');
+    if (!i && lineW(what) > room) {
+      const parts = nameHTML(what).replace(/<(?!wbr>)[^>]*>/g, '').replace(/ |(?!^)(?=「)/g, '$&<wbr>').split('<wbr>');
+      for (let k = 1, best = 1e9; k < parts.length; k++) {   // where both lines are shortest
+        const a = parts.slice(0, k).join('').trimEnd(), b = parts.slice(k).join(''), w = Math.max(lineW(a), lineW(b));
+        if (w < best) { best = w; what = a + '\n' + b; PW.two = true; }
+      }
+    }
+  }
+  PW.what = what; PW.w = Math.max(...what.split('\n').map(lineW));
+}
 /** The box of the prompt. On a phone held sideways the player stands so near to the action button that the words would lie over him and over
  * what they name; there they go above the weapon card, as they do without touch controls. */
 const PR = { x0: 0, x1: 0, y0: 1e9, y1: 1e9, low: false, one: false };
 const PR_ROOM = 190;   // px between the middle of the screen and the button that keep every usual label beside it
 function promptAt(txt) {
-  const cost = costAt(txt), line = 32 + cost * 13 + (txt.length - cost - 2) * 12;
-  let pw = promptW(txt);
-  PR.low = LZ.prSide === 0 || LZ.prRoom < PR_ROOM || pw > LZ.prRoom - 24;
-  PR.one = touchCls && PR.low && cost > 0 && line <= LZ.prMax;   // there the price stands in the same line: the player is not far above it
+  promptWords(txt);
+  const line = 32 + PW.w + PW.costW;
+  let pw = Math.min(LZ.prMax, (touchCls ? 24 : 54) + Math.max(PW.w, PW.costW));   // on desktop with the cap of the key
+  PR.low = LZ.prSide === 0 || LZ.prRoom < PR_ROOM || pw > LZ.prRoom - 24 || promptAway;
+  PR.one = touchCls && PR.low && !!PW.cost && line <= LZ.prMax;   // there the price stands in the same line: the player is not far above it
   if (PR.one) pw = line;
-  const ph = cost && !PR.one ? 46 : touchCls ? 30 : 34;
+  const ph = (PW.cost || PW.two) && !PR.one ? 46 : touchCls ? 30 : 34;
   PR.x0 = PR.low ? (LZ.prW - pw) / 2 : LZ.prSide < 0 ? LZ.prX - pw : LZ.prX;
   PR.x1 = PR.x0 + pw;
   PR.y1 = PR.low ? LZ.prB : LZ.prY + ph / 2;
@@ -1190,8 +1213,14 @@ function updateButtons(raid, p) {
   // full contextual label beside the button (or above the weapon card without touch controls)
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
   const txt = t && !work ? t.label : null;
-  if (txt !== promptTxt) { promptTxt = txt; if (txt) { const i = costAt(txt); setText(E.promptT, i ? txt.slice(0, i) : txt); setText(E.promptC, i ? txt.slice(i + 1, -1) : ''); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); } }
-  const pOn = !!txt && !promptBlocked(txt), low = pOn && PR.low;
+  if (txt !== promptTxt) {
+    promptTxt = txt; promptAway = false;
+    if (txt) { promptWords(txt); setText(E.promptT, PW.what); setText(E.promptC, PW.cost); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); }
+  }
+  let pOn = !!txt && !promptBlocked(txt);
+  // the view looks ahead and may bring the player under the words beside the button: they go above the weapon card, and stay there
+  if (pOn && !PR.low && !portrait && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, 14)) { promptAway = true; pOn = !promptBlocked(txt); }
+  const low = pOn && PR.low;
   if (pOn !== promptOn || low !== promptLow) { promptOn = pOn; promptLow = low; root.classList.toggle('pr-low', low); show(E.prompt, pOn); }
   if (pOn && PR.one !== promptOne) { promptOne = PR.one; E.prompt.classList.toggle('one', PR.one); }
   const thru = pOn && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 11 : 7);
@@ -1270,7 +1299,7 @@ function updateCenter(raid, dt) {
       if (msgOn) { msgOn = false; E.msg.className = 'hud-msg'; }
       applyColTop();
     }
-    if (x.ex !== exName) { exName = x.ex; setText(E.exName, x.ex.name || ''); }
+    if (x.ex !== exName) { exName = x.ex; E.exName.innerHTML = nameHTML(x.ex.name || ''); }
     const total = RAID.extractTime || 7;
     const left = Math.max(0, total - x.t);
     const n = Math.ceil(left);
@@ -2337,8 +2366,10 @@ function updateMapList(raid) {
   }
   let h = '';
   for (const e of exInfo || []) {
+    // the short form of a ride on its way: the column is narrow, and the name of the exit must stay whole
+    const label = e.status === 'open' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace('到着まで ', 'あと') : e.label;
     h += '<li class="st-' + esc(e.status) + (e.ex === gEx ? ' sel' : '') + '"><i></i><span class="ml-n">' + esc(e.name) + '</span>' +
-      '<span class="ml-l">' + esc(e.status === 'open' ? (e.ex.kindLabel || '') : e.label) + '</span>' +
+      '<span class="ml-l">' + esc(label) + '</span>' +
       '<span class="ml-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
@@ -2428,7 +2459,7 @@ function resetCaches() {
   pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
   lkOn = false; lkProg = lkSec = -1; lkWay = '';
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
-  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null;
+  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null; promptAway = false;
   flOn = false; flX = flY = flRot = flDist = -1;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
   colH = 0; colN = 0; LZ.colTopCur = LY.w = -1;   // LY: lay out anew as soon as the screen has a size, even if it is that of the last raid

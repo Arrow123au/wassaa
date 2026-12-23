@@ -163,6 +163,10 @@
   #scr-hub .dp-go .ic { width: 20px; height: 20px; }
   .dp-kit > .ic { display: none; }
 }
+@container (max-width: 246px) {   /* 「薄霧か濃霧の見込み」 beside 出撃する on a phone of 568 px */
+  .dp-go { gap: 5px; padding: 0 6px 0 12px; }
+  .dp-go-jp { font-size: 19px; }
+}
 
 @media (orientation: portrait) {
   .dp { display: flex; flex-direction: column; gap: 10px; }

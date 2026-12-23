@@ -102,7 +102,7 @@ test('journal: ミナト answers after the port and the refinery, after the ship
   const [first, second, third] = lines(RECORDINGS.map((r) => r.id));
   assert.match(first, /まだ名前の欄が空白だったよ。/);
   assert.equal(second, '「名簿に載らなかった男が、もう一人いる。水門を押さえて残った棟梁だ。……今は真鍮の面をかぶって、誰も通さない。」');
-  assert.match(third, /灯台から降りてこない/);
+  assert.match(third, /消えた灯台から降りてこない/);
 });
 
 test('journal: the steps leave only with the last recording, and the cover then speaks of four stations', () => {

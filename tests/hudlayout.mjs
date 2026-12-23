@@ -8,7 +8,7 @@ export const SCALES = [1, 0.8, 1.3];
 /** Runs in the page: everything at once that a raid can show. */
 export async function fill() {
   const F = window.__fog, r = F.G.raid, p = r.player, b = p.body;
-  const [iu, inv, lock, hudM, { ITEMS }, gunM, ev] = await Promise.all(['/js/game/itemutil.js', '/js/game/inventory.js', '/js/raid/lock.js', '/js/ui/hud.js', '/js/data/items.js', '/js/game/gun.js', '/js/core/events.js'].map((m) => import(m)));
+  const [iu, inv, lock, hudM, { ITEMS }, gunM, ev, { MAPS }] = await Promise.all(['/js/game/itemutil.js', '/js/game/inventory.js', '/js/raid/lock.js', '/js/ui/hud.js', '/js/data/items.js', '/js/game/gun.js', '/js/core/events.js', '/js/data/maps.js'].map((m) => import(m)));
   const { newItem, def } = iu, all = Object.values(ITEMS), H = hudM.HUD, one = (f) => all.find(f);
   const give = (id, o) => { const it = newItem(id, o); for (const g of p.carriedGrids()) if (inv.autoPlace(g, it)) return it; return null; };
   r.quiet = 1e9; p.god = true; for (const a of r.actors) if (a !== p) { a.x = 40; a.y = 40; }
@@ -25,11 +25,30 @@ export async function fill() {
   for (const kind of ['frag', 'smoke']) give(one((d) => d.type === 'throw' && d.kind === kind).id, { n: 2 });
   give(one((d) => d.type === 'med' && d.use.bl === 2).id);
   r.onInventoryChanged();
-  const c = r.containers.find((q) => lock.isLocked(q) && [[0, 34], [34, 0], [-34, 0], [0, -34]].some(([dx, dy]) => {
+  // the longest names of a box and of an exit: of all four maps, not only of this one
+  const exit = { ...r.extracts[0], name: Object.values(MAPS).flatMap((m) => m.extracts.map((e) => e.name)).sort((x, y) => y.length - x.length)[0] };
+  const c = [...r.containers].sort((x, y) => y.name.length - x.name.length).find((q) => lock.isLocked(q) && [[0, 34], [34, 0], [-34, 0], [0, -34]].some(([dx, dy]) => {
     p.x = q.x + dx; p.y = q.y + dy; return !r.map.blocksMove(Math.floor(p.x / 32), Math.floor(p.y / 32)); }));
   // the raid itself stands still: what is shown is said here, and every measurement is about the same moment
   r.update = () => {};
   const label = lock.lockLabel(r, c), way = lock.lockWay(r, c);
+  // something on the ground: what the words of the action button say of every item, the widest first
+  const pen = document.createElement('canvas').getContext('2d'), ground = { x: c.x, y: c.y, grid: { items: [] } };
+  pen.font = '700 13px ' + getComputedStyle(document.querySelector('.hp-t')).fontFamily;
+  const picks = all.map((d) => [pen.measureText(d.name + 'を拾う').width, d.name]).sort((x, y) => y[0] - x[0]);
+  /** Every item whose words have no room in one line beside the button: they stay whole, and no line holds a single character. → [how many, which fail] */
+  window.__names = () => {
+    const box = document.querySelector('#hud .hud-prompt'), t = box.querySelector('.hp-t'), bare = (s) => s.replace(/\s/g, ''), bad = [];
+    window.__clear(); window.__state('');
+    const list = picks.filter(([w]) => w > (parseFloat(document.querySelector('#hud').style.getPropertyValue('--pr-max')) || 1e9) - 40);
+    for (const [, name] of list) {
+      r.interactTarget = { type: 'ground', obj: ground, label: name + 'を拾う' }; H.update(r, 0.001);
+      const said = t.textContent;
+      if (box.hidden || t.scrollWidth > t.clientWidth + 1 || ![bare(name), bare(name) + 'を拾う'].includes(bare(said)) || said.split('\n').some((l) => l.trim().length < 2)) bad.push(said.replace('\n', ' / '));
+    }
+    r.interactTarget = null; H.update(r, 0.001);
+    return [list.length, bad];
+  };
   window.__state = (name) => {
     p.jams.clear(); r.extracting = null; r.unlocking = null; r.interactTarget = null; p.heal = null;
     const lines = () => { H.toast('大出血を止めた。喉がからからだ。何か飲め', 'good'); H.toast('左上の細い線は水と食べ物の残り。尽きるとHPが減る', 'tip'); H.feed('ストレイを倒した', 'good'); H.feed('港湾自警団の警備隊長を倒した', 'good'); };
@@ -38,13 +57,16 @@ export async function fill() {
       H.begin(r); for (let i = 0; i < 56 + 71 * (+name[3] - 1); i++) H.update(r, 0.1);
       r.interactTarget = { type: 'container', obj: c, label };
       if (name === 'tip4 lock') { r.unlocking = { c, ...way, t: way.need * 0.4, from: 0 }; r.interactTarget = { type: 'container', obj: c, label }; }
-      if (name === 'tip4 exit') r.extracting = { ex: [...r.extracts].sort((x, y) => y.name.length - x.name.length)[0], t: 3, last: 7 };
+      if (name === 'tip4 exit') r.extracting = { ex: exit, t: 3, last: 7 };
     }
+    if (name === 'pick') r.interactTarget = { type: 'ground', obj: ground, label: picks[0][1] + 'を拾う' };
     if (name === 'jam') { p.jams.add(p.activeWeapon()); r.interactTarget = { type: 'container', obj: c, label }; H.toast('薬の反動：狙い、息、探す速さが落ちる', 'warn'); }
     if (name === 'lock') { r.unlocking = { c, ...way, t: way.need * 0.4, from: 0 }; r.interactTarget = { type: 'container', obj: c, label }; lines(); }
     if (name === 'left') { r.extracting = { ex: r.extracts[0], t: 3, last: 7 }; H.update(r, 0.016); r.extracting = null; ev.emit('extract_cancel', {}); lines(); }
-    if (name === 'exit') { r.extracting = { ex: [...r.extracts].sort((x, y) => y.name.length - x.name.length)[0], t: 3, last: 7 }; r.timeLeft = 95; lines(); }
+    if (name === 'exit') { r.extracting = { ex: exit, t: 3, last: 7 }; r.timeLeft = 95; lines(); }
     for (let i = 0; i < 30; i++) H.update(r, 0.016);
+    F.Render.draw(r, 4);   // the view has come to rest where this state wants it (it moves with the size of the screen and with the tip card)
+    for (let i = 0; i < 3; i++) H.update(r, 0.016);
   };
   window.__clear = () => { if (!H.tipsOpen()) for (let i = 0; i < 80; i++) H.update(r, 0.25); };
 }
@@ -57,6 +79,8 @@ export function problems(touch) {
   const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
   add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
   const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]);
+  const ex = vis(document.querySelector('#hud .hx-name'));
+  if (ex && ex.height > 34) out.push('the name of the exit takes more than two lines');
   const n = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(',');
   for (const [name, r, e] of boxes) {
     if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) out.push(name + ' leaves the screen ' + n(r));
@@ -100,7 +124,7 @@ export function problems(touch) {
 }
 
 /** One page in a raid → { n, bad: ['640x360 left s1.3 lock: …'] }. shot(name, page): called at every combination. */
-export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES, states = ['work', 'jam', 'lock', 'exit', 'left'], shot = null } = {}) {
+export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES, states = ['work', 'jam', 'pick', 'lock', 'exit', 'left'], shot = null } = {}) {
   const bad = []; let n = 0;
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addStyleTag({ content: '#hud *, .tc-layer * { animation: none !important; transition: none !important; }' });
@@ -116,6 +140,11 @@ export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES
         const name = `${width}x${height}${left ? ' left' : ''} s${scale} ${st}`;
         if (p.length) bad.push(name + ': ' + [...new Set(p)].join('; '));
         if (shot) await shot(name, page, p);
+      }
+      if (touch && height > width && states.includes('pick')) {
+        const [k, cut] = await page.evaluate(() => window.__names());
+        n++;
+        if (cut.length) bad.push(`${width}x${height}${left ? ' left' : ''} s${scale} names: ${cut.length} of ${k} are not whole beside the action button, such as 「${cut.slice(0, 3).join('」「')}」`);
       }
     }
   }

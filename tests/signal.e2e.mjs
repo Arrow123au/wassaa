@@ -1,6 +1,6 @@
 // Real controls and save/reload on every map. Only positions, the simulation clock and profile
 // level are advanced via ?dev so the same checks run on phones and a keyboard/mouse desktop.
-// node tests/signal.e2e.mjs [--shots] [--port=8996]
+// node tests/signal.e2e.mjs [--shots] [--charts] [--port=8996]      --charts: only the raid's chart, not the whole trips
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -225,15 +225,18 @@ async function exercise(width, height, map) {
   } finally { await page.close(); }
 }
 
+/** A level at which the map is open. */
+const levelFor = (map) => Math.max(6, MAPS[map].minLevel || 1);
+
 /** The raid's chart, wherever the radio and the crate lie: every area has its name, and no label or mark lies on one. */
 async function charts(width, height, map) {
   const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width, height }, deviceScaleFactor: 1 });
   try {
     await page.goto(base);
     await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
-    const names = await page.evaluate(async (id) => {
+    const names = await page.evaluate(async ([id, level, xp]) => {
       const { G, App, Input } = window.__fog, { HUD } = await import('/js/ui/hud.js'), out = [];
-      Object.assign(G.profile, { level: 6, xp: 11000 }); Object.assign(G.profile.flags, { map: id, tutorial: false }); G.profile.settings.tips = false;
+      Object.assign(G.profile, { level, xp }); Object.assign(G.profile.flags, { map: id, tutorial: false }); G.profile.settings.tips = false;
       for (let i = 0; i < 6; i++) {
         G.raid = null; G.params.seed = 100 + i * 37;
         await App.startRaid({ skipChecks: true });
@@ -243,19 +246,82 @@ async function charts(width, height, map) {
         out.push(HUD._dbg().mapNames); HUD.toggleMap(raid);
       }
       return [G.raid.map.id, out.join(' ')];
-    }, map);
+    }, [map, levelFor(map), XP.levels[levelFor(map) - 1]]);
     assert.deepEqual(names, [map, Array(6).fill(MAPS[map].zones.length).join(' ')], 'areas named on the chart');
     console.log('PASS ' + width + 'x' + height + '-' + map + ' • chart: every area can be read in 6 raids');
+  } finally { await page.close(); }
+}
+
+// Where the list beside the chart is narrow: iPhone SE 2/3, iPhone 12 to 14 and their mini (the cut-outs take from the width, too), the smallest phones, and upright.
+const NARROW = [[667, 375, 0], [812, 375, 44], [844, 390, 47], [640, 360, 0], [568, 320, 0], [390, 844, 0], [360, 640, 0], [320, 568, 0]];
+
+/** The card at the start of a raid and the list beside the chart name every exit in full, in every state it can have; the list also the keys in the pockets and their boxes. */
+async function exits(map) {
+  const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
+  try {
+    await page.goto(base);
+    await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
+    await page.evaluate(async ([id, level, xp]) => {
+      const { G, App } = window.__fog, p = G.profile;
+      const [{ ITEMS }, { LOCK_BY_ID }, { newItem }, { autoPlace }] = await Promise.all(['/js/data/items.js', '/js/data/locks.js', '/js/game/itemutil.js', '/js/game/inventory.js'].map((m) => import(m)));
+      Object.assign(p, { level, xp }); Object.assign(p.flags, { map: id, tutorial: false }); p.settings.tips = false;
+      // the longest names of keys that fit a box of this map
+      const row = (d) => ((d.short || d.name) + LOCK_BY_ID[d.lock].box).length;
+      const keys = Object.values(ITEMS).filter((d) => d.type === 'key' && LOCK_BY_ID[d.lock]?.map === id).sort((a, b) => row(b) - row(a)).slice(0, 3);
+      p.loadout.pockets.items = []; for (const d of keys) autoPlace(p.loadout.pockets, newItem(d.id));
+      await App.startRaid({ skipChecks: true });
+      G.raid.actors = [G.raid.player]; G.raid.nextReinforce = Infinity;
+      await document.fonts.ready;
+    }, [map, levelFor(map), XP.levels[levelFor(map) - 1]]);
+    const cut = [];
+    for (const [w, h, notch] of NARROW) {
+      await page.setViewportSize({ width: w, height: h });
+      cut.push(...await page.evaluate(async ([name, notch]) => {
+        const { G } = window.__fog, r = G.raid, { HUD } = await import('/js/ui/hud.js'), bad = [], wait = (ms) => new Promise((q) => setTimeout(q, ms));
+        const root = document.documentElement.style; root.setProperty('--safe-l', notch + 'px'); root.setProperty('--safe-r', notch + 'px');
+        dispatchEvent(new Event('resize'));
+        const whole = (list, where) => {
+          for (const e of list) {
+            const range = document.createRange(); range.selectNodeContents(e);
+            const t = range.getBoundingClientRect(), q = e.getBoundingClientRect();
+            if (q.width && e.textContent && (e.scrollWidth > e.clientWidth + 1 || t.right > q.right + 0.6)) bad.push(name + ' ' + where + ': ' + e.textContent + ' ' + Math.round(t.width) + ' in ' + Math.round(q.width) + ' px');
+          }
+        };
+        await wait(60);
+        HUD.begin(r); await wait(60);
+        const card = document.querySelector('.hud-intro');
+        if (card.hidden || card.querySelectorAll('.hi-list li').length !== r.extracts.length) bad.push(name + ': no opening card');
+        if (card.scrollHeight > card.clientHeight + 1) bad.push(name + ': the opening card is cut by ' + (card.scrollHeight - card.clientHeight) + ' px');
+        whole(card.querySelectorAll('.hi-map, .hi-en, .hi-nm, .hi-kd'), 'opening card');
+        for (const state of ['unknown', 'closed', 'open', 'pending']) {
+          for (const e of r.extracts) {
+            if (e.kind === 'chance') { e.known = state !== 'unknown'; e.open = state === 'open'; }
+            if (e.kind === 'paid') e.paid = state === 'open';
+            if (e.kind === 'switch') e.openAt = state === 'open' ? r.t - 1 : state === 'pending' ? r.t + e.delay : null;
+          }
+          HUD.update(r, 1);   // it asks for the exits only now and then
+          HUD.toggleMap(r); await wait(60);
+          if (document.querySelector('.hm-en').getClientRects()[0].height > 20) bad.push(name + ': the hint needs a second line');
+          const n = [document.querySelectorAll('.hm-list li').length, document.querySelectorAll('.hm-row.k').length];
+          if (n[0] !== r.extracts.length || n[1] !== 3) bad.push(name + ' ' + state + ': ' + n + ' exits and keys');
+          whole(document.querySelectorAll('.hm-list .ml-n, .hm-list .ml-l, .hm-row .ml-n, .hm-row .ml-l'), state);
+          HUD.toggleMap(r);
+        }
+        return bad;
+      }, [w + 'x' + h, notch]));
+    }
+    assert.deepEqual(cut, [], 'names of the exits and keys in full on the chart of ' + map);
+    console.log('PASS ' + map + ' • chart: every exit and key by its full name on ' + NARROW.length + ' narrow screens');
   } finally { await page.close(); }
 }
 
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
-  for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'shipyard'], [844, 390, 'cape'], [1280, 800, 'refinery'], [390, 844, 'shipyard']]) {
+  if (!process.argv.includes('--charts')) for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'shipyard'], [844, 390, 'cape'], [1280, 800, 'refinery'], [390, 844, 'shipyard']]) {
     await exercise(w, h, map);
   }
-  for (const map of Object.keys(MAPS)) await charts(390, 844, map);
+  for (const map of Object.keys(MAPS)) { await charts(390, 844, map); await charts(667, 375, map); await exits(map); }
 } finally {
   await browser?.close();
   server.kill();

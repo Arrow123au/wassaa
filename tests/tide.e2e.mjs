@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
+import { LOCK_BY_ID } from '../js/data/locks.js';
 import { MAPS } from '../js/data/maps.js';
 import { XP } from '../js/config.js';
 
@@ -20,7 +21,7 @@ const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd:
 let browser;
 
 async function exercise(width, height, id, lock, kana) {
-  const d = ITEMS[id], map = d.map, tag = map + '-' + width + 'x' + height;
+  const d = ITEMS[id], map = LOCK_BY_ID[lock].map, tag = map + '-' + width + 'x' + height, level = Math.max(5, MAPS[map].minLevel || 1);
   const touch = width < 1000;
   const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1 });
   const errors = [];
@@ -52,19 +53,19 @@ async function exercise(width, height, id, lock, kana) {
   try {
     await page.goto('http://localhost:' + port + '/index.html?dev=1&scene=hub&seed=74&god&fog=light');
     await ready();
-    await page.evaluate(async ({ id, lock, map, xp }) => {
+    await page.evaluate(async ({ id, lock, map, level, xp }) => {
       const [{ newItem }, { autoPlace }, { NEWS }] = await Promise.all([
         import('./js/game/itemutil.js'), import('./js/game/inventory.js'), import('./js/ui/news.js'),
       ]);
       const f = window.__fog, p = f.G.profile;
-      p.level = 5; p.xp = xp; p.stats.raids = 5;
+      p.level = level; p.xp = xp; p.stats.raids = 5;
       p.flags.tutorial = false; p.flags.news = NEWS.id;
       p.settings.fullscreen = false; p.settings.tips = false;
       p.loadout.backpack = newItem('bp_t_round');
       if (!autoPlace(p.loadout.backpack.g, newItem('kit_t_reedkey'))) throw new Error('tool did not fit');
       p.rumor = { id, map, lock, until: 99 };
       f.G.dev = false; f.App.applySettings(); f.App.show('hub', 'deploy');
-    }, { id, map, lock, xp: XP.levels[4] });
+    }, { id, map, lock, level, xp: XP.levels[level - 1] });
 
     step = 'unknown name';
     await dex();
@@ -154,7 +155,7 @@ async function exercise(width, height, id, lock, kana) {
       const r = el.getBoundingClientRect();
       return { text: el.textContent.replace(/\s/g, ''), fit: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && el.scrollWidth <= el.clientWidth + 1 };
     });
-    assert.ok(card.fit && card.text.includes(d.desc) && card.text.includes(MAPS[map].name), JSON.stringify(card));
+    assert.ok(card.fit && card.text.includes(d.desc) && (!d.map || card.text.includes(MAPS[map].name)), JSON.stringify(card));
     await shot('card');
     assert.deepEqual(errors, []);
     console.log('PASS ' + tag + ' • ' + d.name + ' • clue, tool, loot, extraction, reload, kana and card');
@@ -173,6 +174,7 @@ try {
     [568, 320, 'x_t_droplet', 'refinery_04', 'いってき'],
     [390, 844, 'x_t_heart', 'shipyard_08', 'よびしんぞう'],
     [1280, 800, 'x_t_keel', 'shipyard_07', 'りゅうこつ'],
+    [667, 375, 'x_shipbottle', 'cape_28', 'びんのなか'],   // the cape has no 幻 of its own: one of those a rumour can place anywhere
   ]) await exercise(...args);
 } finally {
   await browser?.close();

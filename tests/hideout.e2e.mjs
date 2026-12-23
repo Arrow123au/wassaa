@@ -1,6 +1,6 @@
 // End-to-end test for the 隠れ家 (hideout) hub tab on emulated phones (portrait 390×844, landscape 844×390 and
 // 667×375): the 7-tab bar fits, modules are built through the real buttons and confirm dialog with a dev-given budget,
-// one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
+// the 通信室 reports on the 出撃 tab, one bench craft, a drift-net catch after a raid is collected, the med-bay max HP reaches the raid HUD, and the 4×3
 // safe pouch lays out in the in-raid inventory and the hub stash; 取引 → ガラクタ一括売却 keeps what the next
 // module levels need and asks only when nothing else is left. On a desktop viewport a mouse drag of the equipped
 // rifle and vest onto the 4×3 pouch is refused (raid overlay and hub), and with 医務室 Lv2 the bandage card shows the
@@ -95,7 +95,7 @@ try {
       const p = F.G.profile;
       p.flags.tutorial = false;
       p.credits = 2000000; p.xp = 32000; p.level = 10;
-      for (const [id, n] of [['j_bolts', 6], ['j_wires', 5], ['j_tape', 2], ['bandage', 3], ['v_docs', 1], ['v_board', 1],
+      for (const [id, n] of [['j_bolts', 6], ['j_wires', 7], ['j_tape', 2], ['bandage', 3], ['v_radio', 1], ['v_docs', 1], ['v_board', 1],
         ['v_ring', 2], ['v_drive', 1], ['v_goldbar', 1], ['v_fogvial', 1]]) F.give(id, n);
       try { localStorage.setItem('fogline.hubTab', 'deploy'); } catch (e) { /* ignore */ }
       F.App.show('hub', 'deploy');
@@ -123,11 +123,11 @@ try {
     check(D + ' tab bar: no overflow, every tab inside the bar', !tb.over && tb.inside, JSON.stringify({ over: tb.over, inside: tb.inside }));
     check(D + ' tab bar: tap targets >= 44 px, labels not clipped', tb.minH >= 44 && tb.minW >= 44 && !tb.clipped, `min ${tb.minW}x${tb.minH}` + (tb.clipped ? ' clipped ' + tb.clipped : ''));
     const badge = await page.evaluate(() => { const b = document.querySelector('.hub-tab[data-tab="hideout"] .hub-badge'); return b && !b.hidden ? b.textContent : ''; });
-    check(D + ' 隠れ家 badge counts modules ready to build', Number(badge) === 5, badge);
+    check(D + ' 隠れ家 badge counts the six modules ready to build', Number(badge) === 6, badge);
 
     // ---- open the tab
     await page.tap('.hub-tab[data-tab="hideout"]');
-    check(D + ' 隠れ家 tab opens with the five modules and the card of one', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 6 && document.querySelectorAll('.ho-card').length === 1, null, 3000));
+    check(D + ' 隠れ家 tab opens with the six modules and the card of one', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 6 && document.querySelectorAll('.ho-card').length === 1, null, 3000));
     const title = await page.evaluate(() => document.querySelector('.hub-title').textContent);
     check(D + ' header title', title === '隠れ家', title);
     const ov = await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="hideout"]'); return { sw: el.scrollWidth, cw: el.clientWidth }; });
@@ -149,6 +149,33 @@ try {
     // ---- 漂着網, 医務室, 金庫 ×3
     check(D + ' 漂着網 built', (await build(page, 'net')) === 1);
     check(D + ' 医務室 built', (await build(page, 'med')) === 1);
+    // ---- 通信室: its card and the 出撃 tab say the same about the next raid, and with every level a little more
+    check(D + ' 通信室 built', (await build(page, 'comms')) === 1);
+    const intel = await page.evaluate(async () => {
+      const { commsIntel } = await import('./js/game/intel.js'), { G, App } = window.__fog, p = G.profile, bad = [];
+      const say = (sel) => document.querySelector(sel).textContent.replace(/\u00a0/g, ' ');
+      for (const lv of [1, 2, 3]) {
+        p.hideout.comms = lv;
+        App.show('hub', { tab: 'hideout', id: 'comms' });
+        const card = say('.ho-card[data-mod="comms"] .dp-facts');
+        App.show('hub', 'deploy');
+        const facts = say('.hub-pane[data-pane="deploy"] .dp-facts'), go = say('.dp-go'), c = commsIntel(p, p.flags.map);
+        const want = (from, where, text, words) => { if (where.includes(words) !== lv >= from) bad.push(`Lv ${lv} ${text}: 「${words}」 ${lv >= from ? 'is missing' : 'comes too early'}`); };
+        want(1, card, 'card', c.radioZone + '付近で電波');
+        want(1, facts, '出撃', '受信機は' + c.radioZone);
+        want(1, facts, '出撃', c.forecast);
+        want(1, go, 'button', c.forecast);
+        want(2, card, 'card', c.cond.label + 'で確定');
+        want(2, facts, '出撃', c.cond.label + '（確定）');
+        if (c.dropAt != null) { want(2, card, 'card', '残り' + c.dropLeftText); want(2, facts, '出撃', '物資箱は残り' + c.dropLeftText); }
+        if (!c.chanceExtracts.length) bad.push('no exit to report on');
+        for (const e of c.chanceExtracts) { want(3, card, 'card', e.name + (e.open ? '開放' : '閉鎖')); want(3, facts, '出撃', e.name + (e.open ? 'は開放' : 'は閉鎖')); }
+      }
+      p.hideout.comms = 1;
+      App.show('hub', 'hideout');
+      return bad;
+    });
+    check(D + ' 通信室: at every level its card and the 出撃 tab give the same report', !intel.length, intel.join(' | '));
     // 漂着網 Lv 2 → 3 asks for the tallest goods (大容量バッテリー, 携帯無線機)
     const tall = await page.evaluate(async () => {
       const { G, App } = window.__fog, lv = G.profile.hideout.net;

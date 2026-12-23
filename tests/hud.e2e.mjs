@@ -96,6 +96,22 @@ await page.touchscreen.tap(...sc); await page.waitForTimeout(200); ok('map: a ta
 await page.evaluate(() => { __a.lock.open = true; }); await page.waitForTimeout(500); ok('map: an opened box is gone', (await known()).rows === 1);
 const mx = await page.evaluate(() => { const r = document.querySelector('.hm-x').getBoundingClientRect(); return [r.x + 22, r.y + 22]; });
 await page.touchscreen.tap(...mx); await page.waitForTimeout(200); ok('map closed', !(await dbg()).mapOn);
+// the opening card of every place, each in another weather: where, how long, how far one sees, all the ways out
+const { MAPS } = await import('../js/data/maps.js'), { WEATHER } = await import('../js/config.js');
+const pairs = Object.values(MAPS).map((m, i) => [m.id, Object.keys(WEATHER)[i % Object.keys(WEATHER).length]]);
+for (const [map, fog] of pairs) {
+  const card = await page.evaluate(async ([map, fog]) => {
+    const F = window.__fog, p = F.G.profile, wait = (ms) => new Promise((q) => setTimeout(q, ms));
+    F.extract(); for (let i = 0; i < 80 && F.G.screen !== 'result'; i++) await wait(100);
+    p.level = 20; p.xp = 1e6; p.flags.map = map; F.G.params.fog = fog; F.App.show('hub'); await wait(200);
+    await F.App.startRaid({ skipChecks: true }); await wait(300);
+    const e = document.querySelector('.hud-intro'), r = F.G.raid;
+    return { on: !e.hidden, map: r.map.id, fog: r.cond.fog, sight: Math.round((r.view?.R || r.cond.visRange) / 32), text: e.textContent, over: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 };
+  }, [map, fog]);
+  ok('opening card: ' + MAPS[map].name + ', ' + WEATHER[fog].label, card.on && !card.over && card.map === map && card.fog === fog && [MAPS[map].name, '天候 ' + WEATHER[fog].label, '視界 ' + card.sight + 'm', ...MAPS[map].extracts.map((x) => x.name)].every((t) => card.text.includes(t)), card);
+}
+ok('four places and four kinds of weather', pairs.length === 4 && new Set(pairs.map((x) => x[1])).size === 4, pairs);
+await page.evaluate(() => { const r = window.__fog.G.raid; r.quiet = 1e9; r.player.god = true; });
 // allocation and layout per frame
 const cost = await page.evaluate(async () => { const { HUD } = await import('/js/ui/hud.js'), r = window.__fog.G.raid; let reads = 0; for (const k of ['offsetHeight', 'offsetWidth', 'clientWidth', 'scrollWidth']) { const P = k.startsWith('off') ? HTMLElement.prototype : Element.prototype, d = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(P, k, { configurable: true, get() { reads++; return d.get.call(this); } }); }
   const t0 = performance.now(); for (let i = 0; i < 3000; i++) HUD.update(r, 0.016); return { ms: (performance.now() - t0) / 3000, reads }; });

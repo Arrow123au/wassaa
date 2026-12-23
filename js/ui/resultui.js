@@ -234,7 +234,7 @@ function minatoPrompt(a) {
     '- 出撃先: ' + (r.mapName || mapById(r.map).name),
     '- 結果: ' + state,
     '- 経過時間: ' + Math.floor(t / 60) + '分' + (t % 60) + '秒',
-    '- 霧: ' + (r.cond || '不明'),
+    '- 天候: ' + (r.cond || '不明'),
     '- 撃破: ' + kl,
     '- 命中率: ' + (r.shots ? Math.round((r.hits || 0) / r.shots * 100) + '%' : '撃っていない'),
     '- 受けたダメージ: ' + Math.round(r.dmgTaken || 0),
