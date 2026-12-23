@@ -300,7 +300,7 @@ class Session {
   throwId() { const e = this.raid && throwPick(this.raid.player); return e ? e.id : null; }
 
   /** What the runner has learned (skills.js skillSet): fixed for the raid, in the hub as it is now. */
-  skills() { return this.mode === 'raid' ? this.raid.player.sk : skillSet(G.profile); }
+  skills() { return this.mode === 'raid' && this.raid ? this.raid.player.sk : skillSet(G.profile); }
 
   /** 「1.5秒」 as Actor.startHeal counts it, with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と腕前 -40%）」. */
   useTime(sec, d) {

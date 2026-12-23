@@ -5,10 +5,10 @@
 // stash and commits only when everything worked.
 import { GRIDS } from '../config.js';
 import { fmt } from '../core/util.js';
+import { skillOf } from './skills.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
 import { dexNote } from './dex.js';
-import { skillOf } from './skills.js';
 import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
 export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };

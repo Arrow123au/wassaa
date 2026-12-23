@@ -11,11 +11,12 @@ import { RECORDINGS, archived, recordingsFor } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
+import { skillOf } from './skills.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
-import { mendSkills, seedSkills, skillOf } from './skills.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
+import { mendSkills, seedSkills } from './skills.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 
 export const PROFILE_VERSION = 1;
@@ -61,7 +62,7 @@ export function newProfile() {
     trust: {}, shop: { round: 0, sold: {} },          // traders (shop.js)
     body: null, returns: [],                          // wounds, insured gear on its way back (care.js)
     dex: '', sets: {}, rumor: null,                   // 図鑑, collections, a 幻 item somebody has heard of (dex.js)
-    skills: {}, skillRound: [0, 0, 0],                // 腕前: points per skill; what the port taught this round: [round, 駆け引き, 手仕事] (skills.js)
+    skills: {}, skillRound: [0, 0, 0],                // 腕前: points by id; what this round of the shops has taught (skills.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -166,7 +167,7 @@ function trimGuns(p) {
  */
 export function migrate(p) {
   if (!isObj(p)) return newProfile();
-  const base = newProfile(), skilled = isObj(p.skills);
+  const base = newProfile(), learned = isObj(p.skills) && p.skills;
   p.fresh = p.fresh === true; // only a profile explicitly saved as untouched stays fresh
   fill(p, base);
   for (const k of ['settings', 'stats', 'flags']) fill(p[k], base[k]);
@@ -184,11 +185,11 @@ export function migrate(p) {
   p.hideout.tray = p.hideout.tray.filter((it) => mendItem(it));
   p.level = levelFor(p.xp);
   mendShop(p); mendCare(p, mendItem); mendDex(p);
-  p.skills = mendSkills(skilled ? p.skills : seedSkills(p));                           // who played before there were skills starts with what he has done
-  p.skillRound = base.skillRound.map((n, i) => (Number.isFinite(p.skillRound[i]) ? Math.max(n, p.skillRound[i]) : n));
   if (!p.inRaid) trimGuns(p);                                                          // the kit of a raid that was cut off comes back first
   dexNote(p, ownedGrids(p));
   mendDive(p);
+  p.skills = learned ? mendSkills(learned) : seedSkills(p);                             // who played before there were skills has learned something, too
+  p.skillRound = base.skillRound.map((n, i) => (Number.isFinite(p.skillRound[i]) ? Math.max(n, p.skillRound[i]) : n));
   p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
   for (const t of ALL_TASKS) {
