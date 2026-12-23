@@ -77,7 +77,7 @@ const BUILD = {
   throw: (x) => ({ kind: x.kind, ...pick(x, ['fuse', 'rad', 'dmg', 'pen', 'dur', 'thr']) }),
   tool: (x) => ({ uses: x.n || 1, ...pick(x, ['fix', 'amt', 'loss', 'pick', 't', 'noi']) }),
   key: (x) => ({ lock: x.lock, uses: x.n || 1 }),
-  valuable: () => ({}),
+  valuable: (x) => { if (!x.teach) return {}; const [id, pt, to] = String(x.teach).split(':'); return { teach: { id, pt: +pt, to: +to } }; },   // a handbook: skill, points, up to this level
   junk: () => ({}),
 };
 

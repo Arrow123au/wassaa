@@ -307,7 +307,7 @@ test('craft is all-or-nothing: missing input or a full stash consumes nothing', 
 // 潮の記憶 asks for single things out of 960 kinds. They lie more often than others (js/data/wanted.js), but the short way to the last one is an
 // exchange in the net (js/game/salvage.js; tests/salvage.test.mjs checks that every one of them has it).
 test('what a recipe asks for can be found: within seven raids (nine for the best) of a dozen open boxes each, on the map that has most of it', () => {
-  const RAIDS = 60, BOXES = 12, found = {};                 // units a survivor brings home per raid, by map
+  const RAIDS = 240, BOXES = 12, found = {};                // (60 were too few for the rarest ones: red by chance once in 24 tries) units a survivor brings home per raid, by map
   for (const map of Object.keys(MAPS)) {
     const n = found[map] = {}, p = newProfile();
     p.level = MAPS[map].minLevel || 1;                       // below it the raid would be one at the port

@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 3,279 items are written and drawn
+# FOGLINE カタログ — how the 3,303 items are written and drawn
 
-The 1,670 additions of BETA 0.8, the 36 keys of the cape and the 1,500 of 潮の記憶 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶 and the 渡りの支度 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -28,6 +28,14 @@ The 1,670 additions of BETA 0.8, the 36 keys of the cape and the 1,500 of 潮の
 | `tideworks` | 201 | trades and industrial supplies | `tx_` |
 | `tidetown` | 251 | keepsakes and goods from the town | `ty_` |
 | `tiderare` | 48 | regional 「幻」, 16 for each of the first three maps, ids `x_t_*` | `tr_` |
+
+### 渡りの支度 (24 of 1,000)
+
+`js/data/trek.js` exports `TREK`: one list per module. The plan, the quotas and the way to work are in [CODEX_ITEMS.md](CODEX_ITEMS.md).
+
+| data / drawing suffix | count | contents | new form prefix |
+|---|---:|---|---|
+| `trekbook` | 24 | handbooks (`cat=book`), one or more for each of the 18 skills, ids `hb_*` and `hbx_*` | `kb_` |
 
 - Import icons from `js/render/plates.js` to register every drawing. It re-exports the original API. Some variants use existing forms. Shared details live in `tidepaint.js`. [All 48 new rarities](qa/tide-rare.webp).
 - Each release has a fixed page of four-character discovery codes in `js/data/dexpages.js`. Never reorder codes, reassign an id or reuse a page. Use a new page for a future collection. Tests verify the published codes and reject collisions.
@@ -198,7 +206,8 @@ find it. `n` = number of uses 4–40. CR: tier 1 1,200–5,000 · tier 2 4,000�
 
 ### goods — type `valuable` (somebody pays for it) or `junk` (scrap and consumables, r1–2, mostly below 1,500)
 `cat=` one of elec 電子部品 · tool 工具 · hard 金物 · ind 産業部品 · chem 薬品・燃料 · build 建材 · house 日用品 · cloth 衣類・布 · office 事務用品 · medsup 医療器材 ·
-jewel 宝飾 · art 美術・骨董 · doc 文書・情報 · coll 収集品 · toy 玩具・遊戯 · sport 運動用品 · souv 土産 · sea 船具・漁具.
+jewel 宝飾 · art 美術・骨董 · doc 文書・情報 · coll 収集品 · toy 玩具・遊戯 · sport 運動用品 · souv 土産 · sea 船具・漁具 · book 手引き書.
+`teach=<skill>:<points>:<up to this level>` belongs to a handbook: what reading it is worth. Books are found, never bought (no trader and no barter row hands one out).
 `map=port|refinery|shipyard|cape` only found there (about every tenth). Sizes: two thirds 1x1, a quarter 2 cells, the rest up to 3x3.
 Traders take goods in exchange, the hideout and the collection need them, so every item should be a thing of its own, not a recolour with another adjective.
 
@@ -227,7 +236,8 @@ D.fd_can = { w: 78, h: 96, v: 3, draw(R, W, H, o) { … } };
 node tools/catlint.mjs guns                                       # every rule above, also against the other modules
 node tools/catsheet.mjs guns $S/sheet.png --only=gun_ --port=94xx # look at it (own port for every run)
 ```
-Both must be clean; look at every drawing at least once in the sheet. The font check comes later, for all modules together.
+Both must be clean; look at every drawing at least once in the sheet. `node tools/stockcheck.mjs <module> --rows` compares every new thing of 渡りの支度 with its
+relatives (too much alike, beaten by a cheaper one, off in price) while there are only numbers, before a name is written; `node tools/dexpage.mjs` makes the next page of the 図鑑. The font check comes later, for all modules together.
 
 ### Checking the chapter in game
 

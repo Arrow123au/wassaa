@@ -7,7 +7,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 |---|---|
 | [SPEC.md](SPEC.md) | 仕様と API 契約（英語） |
 | [SYSTEMS.md](SYSTEMS.md) | ゲームの仕組み：体、銃の部品と持ち味、投げ物、鍵、商人、治療、保険、図鑑、天候と夜、通信室、品物の釣り合い |
-| [CATALOG.md](CATALOG.md) | アイテム3,279点の書き方と、絵の描き方 |
+| [CATALOG.md](CATALOG.md) | アイテム3,303点の書き方と、絵の描き方 |
 | [SOUNDS.md](SOUNDS.md) | 効果音の一覧、出どころ、足し方 |
 
 ---
@@ -60,7 +60,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | 対象 | コマンド |
   |---|---|
   | 単体テスト（データ・体・銃の部品・投げ物・鍵・店・治療と保険・図鑑・持ち物・人の絵・効果音・経路・視界・マップ・経済・補充・古いセーブ・戦闘・隠れ家・霧中通信・封鎖物資箱・拠点の画面・フォント・使わない語・持ち味と装備の効果・品物の釣り合い・天候と視界・予報と通信室・鴎崎・調査・漂着物の交換・詰め直し・広いマップの土台） | `node --test tests/*.test.mjs` |
-  | アイテムの検査（`js/data/cat/` の3,206点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check` |
+  | アイテムの検査（`js/data/cat/` の3,230点の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/stockcheck.mjs` |
   | 調査（案内、記録3枚、回収、後日談） | `node tests/dive.e2e.mjs --shots` |
   | 更新案内、作業台、納品、調査への移動、図鑑、再読み込み | `node tests/release.e2e.mjs --shots` |
   | 漂着物と材料の交換、無料の回収、製作・収集への移動 | `node tests/salvage.e2e.mjs --shots` |
@@ -100,12 +100,12 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |
 | 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`・`cape.js`（マップ専用の設備）, `signal.js`（受信機） |
-| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの3,206点） |
+| アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの3,230点） |
 | レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機への案内）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
 | コントローラー | `js/core/pad.js`（ボタンとスティック）, `awake.js`（画面を消さない）, `js/ui/padnav.js`（メニューの枠）, `padplaces.js`（持ち物・地図）, `padglyph.js`（ボタンの絵）, `css/pad.css` |
 | 持ち物の UI | `js/ui/invui.js`（全体）, `invgrid.js`（格子）, `invcard.js`（品物の札）, `invlist.js`・`kana.js`（一覧と検索）, `invpane.js`（絞り込み・並べ替え・まとめ売り・重さ）, `modui.js`（銃の改造）, `itemfacts.js`（品物の数字の言い方） |
 | 拠点の UI | `js/ui/screens.js`（枠・タイトル）, `hubparts.js`（共通の部品）, `resultui.js`（結果）, `deployui.js`（出撃）, `kitui.js`・`careui.js`（装備と体の具合）, `mapui.js`, `shopui.js`・`faceui.js`・`itemui.js`（取引・商人・品物の札）, `jobsui.js`（依頼）, `hideoutui.js`（隠れ家）, `recordsui.js`・`dexui.js`・`signals.js`（図鑑・収集・戦績・無線記録）, `settingsui.js`, `news.js`（更新のお知らせ）, `dialog.js` |
-| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの3,206点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
+| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの3,230点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
 | ゲームロジック（DOMなし） | `js/game/profile.js`（プロフィール・レイド結果・補充・特需）, `inventory.js`, `itemutil.js`, `gun.js`（部品と詰まり）, `shop.js`（信頼・品ぞろえ・交換）, `care.js`（家での手当て・診療所・修理・保険）, `dex.js`（図鑑・収集・噂）, `hideout.js`（強化・製作・漂着網）, `intel.js`（出撃前シード・天候予報・通信室傍受） |
 | 仕様 | `docs/SPEC.md`（API契約。§9 = UIモジュール、§12 = 隠れ家、§13 = 霧中通信、§14 = 造船所・封鎖物資箱・補充・特需、§15〜19 = 0.9 の追加）, `docs/SYSTEMS.md`（仕組み。§15・16 = 0.9）, `docs/CATALOG.md`（アイテム）, `docs/SOUNDS.md`（音）, `docs/research/brief.md` |
 
@@ -227,13 +227,14 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 
 | 仕事 | 担当 | 指示書 |
 |---|---|---|
-| A. アイテム約1,000点 | **Codex** | [CODEX_ITEMS.md](CODEX_ITEMS.md)。4つのプルリクエストに分ける |
+| A. アイテム1,000点（「渡りの支度」） | **Codex**（976点） | [CODEX_ITEMS.md](CODEX_ITEMS.md)。4つのプルリクエストに分ける。検査の道具、箱と店の変更、手引き書24点は **済み** |
 | B. 今ある4つのマップを広げる（新しい区域をつなげる） | **Codex** | [CODEX_MAPS.md](CODEX_MAPS.md)。マップ1つにつき、プルリクエスト1つ |
 | C. 技能とレベル（銃の扱い、手当て、漁り、隠密など） | Claude | ─ |
 | D. iPad とパソコンの画面、キーボードとマウス | Claude | ─ |
 | E. 広いマップを動かす仕組み（時間、増援、遠い道） | Claude（**済み**。残りは地図の拡大表示など） | CODEX_MAPS.md §2、SPEC §3.7 |
 | F. 4人までのオンライン | Claude | ─ |
 
+- **main に先に入れたもの**：手引き書24点（計3,303点。「読む」しくみは C と一緒に入る。今は、売る・交換に出す品）、`tools/stockcheck.mjs` と `tools/dexpage.mjs`、広いマップを動かす仕組み、警備の巡回も出撃から40秒は入口へ向かわない直し（鴎崎の入口 98,53 では、2回に1回、30秒以内に見つかっていた。直したあとは24回中0回）。版番号とアーティファクトは BETA 0.9 のまま。
 - **始め方**：いつも最新の main から。A と B は同時に進めてよい（触るファイルが重ならない）。同じ仕事の次のプルリクエストは、前のものの上に続けて作ってよい。
 - **まとめ方**：プルリクエストは Claude が手元で1つにまとめ、全テストとバランスの確認をしてから main に入れる。オーナーがマージする必要はない。
 - **Claude が触るファイル**（A と B では変えない）：`js/main.js`、`js/config.js`、`js/core/*`、`js/raid/*`、`js/ui/*`（`kana.js` と `news.js` の数字を除く）、`js/world/*`、`js/render/render.js`、`js/game/profile.js`、`css/*`。直したほうがよい所を見つけたら、変えずにプルリクエストの説明欄に書く。
@@ -258,7 +259,7 @@ AGENTS.md のテストをすべて実行してから、プルリクエストを�
 
 - **始める前に**：Drive の `fogline-src.zip` と `00_はじめに` を必ず最新のものに読み直す（古い ZIP から作ると、あとで他の人の変更とぶつかる）。
 - **G1. 鴎崎の調査の下書き**：§3 の N2 で使う物語と、品の名前・説明。
-- **G2. 名前と説明の校正**：`js/data/cat/*.js`・`js/data/items.js`（アイテム3,279点）を、自然で短い表現に直す提案。文体と用語は AGENTS.md「画面の文言」。
+- **G2. 名前と説明の校正**：`js/data/cat/*.js`・`js/data/items.js`（アイテム3,303点）を、自然で短い表現に直す提案。文体と用語は AGENTS.md「画面の文言」。
 - **G3. 広げる区域の見どころ**：[CODEX_MAPS.md](CODEX_MAPS.md) にある新しい区域ごとに、目印になる建物、拾える物、そこで起きた出来事を2〜3行ずつ。既存ゲームの場所に似せない。
 - **G4. 商人の台詞**：`js/data/traders.js`。
 - **G5. 難易度と報酬の見直し**：[SYSTEMS.md](SYSTEMS.md) §14・§16 とオーナーの感想をもとに、変更案を表で出す。

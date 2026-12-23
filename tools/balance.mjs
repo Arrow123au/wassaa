@@ -33,7 +33,7 @@ export const KINDS = {
     facts: (d) => {
       const a = ITEMS[CALIBERS[d.caliber].fmj];
       return { shot: L(a.dmg * (a.pellets || 1) * d.dmgMul, 1), pen: L(a.pen + 8, 0.5), rate: L(d.rpm, 0.8), auto: F(d.auto, 0.3), burst: C(d.burst || 0, 0.15), acc: L(1 / d.spread, 0.35), ctl: L(1 / d.bloom, 0.35), rng: L(d.range, 0.3), mag: L(d.mag, 0.45),
-        rl: L(1 / d.reload, 0.3), eq: L(1 / d.equip, 0.3), mv: L(1 / d.moveSpread, 0.3), rel: L(d.rel, 0.25), quiet: L(1 / d.noise, 0.5), kg: L(1 / d.weight, 0.1), trait: C(d.tr, 0.25) };
+        rl: L(1 / d.reload, 0.3), eq: L(1 / d.equip, 0.3), mv: L(1 / d.moveSpread, 0.3), rel: L(d.rel, 0.25), quiet: L(1 / d.noise, 0.5), kg: L(1 / d.weight, 0.1), lamp: P(+d.lamp || 0, 1.25), nv: P(d.nv, 9), trait: C(d.tr, 0.25) };
     },
   },
   ammo: {
@@ -41,7 +41,7 @@ export const KINDS = {
     facts: (d) => ({ dmg: L(d.dmg * (d.pellets || 1), 1.2), pen: P(d.pen, 9), armour: P(d.armorDmg * 100, 25), pellets: C(d.pellets || 1, 0.2), bleed: P(d.frag, 15), acc: P(d.acc, 15), rec: P(-(d.rec || 0), 15), quiet: P(-(d.noi || 0), 18), speed: P(d.spd, 25), jam: P(-(d.jam || 0), 60), lit: F(d.lit, 0.3), stop: F(d.stop, 0.3), hold: L(d.falloff ? d.falloff.half : 20, 0.4) }),
   },
   armor: { near: 0.35, group: (d) => 'class ' + d.tier, is: (d) => d.type === 'armor', facts: (d) => ({ dur: L(d.dur * (WEAR[d.mat] || 1), 1), speed: P(d.speedMul * 100, 3), kg: L(1 / d.weight, 0.35), ...guards(d), ...worn(d) }) },
-  helmet: { near: 0.35, group: (d) => 'class ' + d.tier, is: (d) => d.type === 'helmet', facts: (d) => ({ dur: L(d.dur * (WEAR[d.mat] || 1), 1), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.3), hear: P(d.hear, 10), sight: P(d.sight, 6), face: F(d.face, 0.25), aux: F(!d.noaux, 0.25), ...worn(d) }) },
+  helmet: { near: 0.35, group: (d) => 'class ' + d.tier, is: (d) => d.type === 'helmet', facts: (d) => ({ dur: L(d.dur * (WEAR[d.mat] || 1), 1), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.3), hear: P(d.hear, 10), sight: P(d.sight, 6), face: F(d.face, 0.25), aux: F(!d.noaux, 0.25), lamp: P(+d.lamp || 0, 1.25), nv: P(d.nv, 9), ...worn(d) }) },
   aux: { near: 0.35, group: () => 'all', is: (d) => d.type === 'aux', facts: (d) => ({ hear: P(d.hear, 8), sight: P(d.sight, 5), fog: P(d.fog, 18), flash: P(d.flash, 25), aim: P(d.aim, 4), heat: P(d.heat, 3), nv: P(d.nv, 9), kg: L(1 / (d.weight + 0.2), 0.15), ...worn(d) }) },
   rig: { near: 0.35, group: (d) => (d.tier ? 'armoured' : 'plain'), is: (d) => d.type === 'rig', facts: (d) => ({ room: L(d.grid[0] * d.grid[1], 1.1), shape: C(d.grid.join('x'), 0.05), rld: P(d.rld, 7), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.15), small: L(1 / cells(d), 0.25), ...(d.tier ? { class: P(d.tier, 0.6), dur: L(d.dur * (WEAR[d.mat] || 1), 0.7), ...guards(d) } : null), ...worn(d) }) },
   backpack: { near: 0.35, group: () => 'all', is: (d) => d.type === 'backpack', facts: (d) => ({ room: L(d.grid[0] * d.grid[1], 1.3), shape: C(d.grid.join('x'), 0.05), load: P(-(d.load || 0), 8), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.15), small: L(1 / cells(d), 0.3), ...worn(d) }) },

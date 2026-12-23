@@ -5,5 +5,6 @@ import './ico_tideparts.js';
 import './ico_tidegear.js';
 import './ico_tidefield.js';
 import './ico_tideworks.js';
+import './ico_trekbook.js';
 import './ico_tidetown.js';
 import './ico_tiderare.js';

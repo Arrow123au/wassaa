@@ -23,14 +23,14 @@ test('published bit positions stay fixed if the catalogue is sorted or expanded'
 
 test('every item has its place: the page of the cape stands beside the 1,740 and the 1,500, and a full index is 748 characters', () => {
   const cape = PAGES['!010'], own = (id) => ['ar_gannet', 'v_lens', 'v_logbook'].includes(id) || /^key_cape_\d\d$/.test(id);
-  assert.deepEqual(Object.entries(PAGES).map(([tag, list]) => [tag, list.length]), [['!008', 1740], ['!009', 1500], ['!010', 39]]);
+  assert.deepEqual(Object.entries(PAGES).slice(0, 3).map(([tag, list]) => [tag, list.length]), [['!008', 1740], ['!009', 1500], ['!010', 39]]);
   assert.equal(sum(cape), 'aa754c586028a911d4adb29d375ecc41a043e66fde79b3eadd9d6bf164b3e76f', 'its order is published too');
   assert.deepEqual(new Set(cape.map((code) => present.get(code))), new Set(Object.keys(ITEMS).filter(own)));
   // an item that comes later may stand in the index with its own four characters; put it on a new page, never on these
   const paged = new Set(Object.values(PAGES).flat()), late = [...present.keys()].filter((code) => !paged.has(code));
   assert.deepEqual(late.map((code) => present.get(code)), []);
   const full = writeIndex(new Set([...present.keys()].reverse()));
-  assert.equal(full.length, 392 + 340 + 16);
+  assert.equal(full.length, 392 + 340 + 16 + Object.values(PAGES).slice(3).reduce((n, l) => n + 4 + 4 * Math.ceil(l.length / 18), 0));   // the pages of 渡りの支度: tests/trek.test.mjs
   assert.equal(readIndex(full).size, present.size);
   // someone who has everything but the cape keeps a short index, and one who finds its first things writes them out singly
   const before = [...PAGES['!008'], ...PAGES['!009']];

@@ -193,4 +193,9 @@ export const PAGES = Object.freeze({
     mHmB UJmB O0lB 49lB _JCB TACB n-BB z0BB PjCB 7cCB nWCB rTCB fUBB jSBB AqdA yzdA k1dA K_dA
     4AeA qKeA UMeA
   `),
+  // 渡りの支度: 24 items
+  '!011': table(`
+    GRix ecXv UunR 9nQm wnF7 R9bE -c_e J01A f5Pp t7_- 4M_m Rhjb 7c-F Fg6I 74qn ukAc pVuu 46fV
+    42aI NTnW Qpf_ 7z19 iOw5 _AFV
+  `),
 });

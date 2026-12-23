@@ -5,7 +5,7 @@
 import { ITEMS } from './items.js';
 import { CALIBERS } from './gunsys.js';
 import { partsFor, pickTag, rollRare } from './pools.js';
-import { newItem, magOf, wear, WEAR_MAX } from '../game/itemutil.js';
+import { newItem, itemValue, magOf, wear, WEAR_MAX } from '../game/itemutil.js';
 import { sockets } from '../game/gun.js';
 import { makeRng } from '../core/util.js';
 
@@ -273,25 +273,25 @@ export const TAG_TABLES = {
   weapon: [
     ['@part', 20, 24, 28], ['@ammo', 26, 22, 18], ['@throw', 8, 11, 13], ['@kit', 5, 5, 5], ['@rig', 6, 6, 6], ['@helmet', 4, 5, 6], ['@armor', 2, 4, 5], ['@aux', 2, 4, 6],
   ],
-  med: [['@med', 48, 50, 52], ['@medsup', 24, 20, 16], ['@chem', 8, 8, 7], ['@food', 12, 8, 5], ['@doc', 2, 2, 3], ['@elec', 2, 3, 4], ['@cloth', 3, 2, 1]],
+  med: [['@med', 48, 50, 52], ['@medsup', 24, 20, 16], ['@chem', 8, 8, 7], ['@food', 12, 8, 5], ['@doc', 2, 2, 3], ['@elec', 2, 3, 4], ['@cloth', 3, 2, 1], ['@book', 1, 1, 1]],
   file: [
     ['@doc', 24, 28, 32], ['@office', 26, 18, 10], ['@elec', 10, 12, 14], ['@souv', 8, 6, 4], ['@coll', 5, 8, 10], ['@key', 5, 7, 9], ['@art', 2, 4, 6],
-    ['@toy', 3, 2, 1], ['@food', 6, 4, 3], ['@jewel', 1, 2, 4],
+    ['@toy', 3, 2, 1], ['@food', 6, 4, 3], ['@jewel', 1, 2, 4], ['@book', 5, 5, 5],
   ],
   tool: [
     ['@hard', 20, 16, 12], ['@tool', 20, 20, 20], ['@ind', 12, 16, 20], ['@elec', 8, 12, 15], ['@build', 10, 7, 5], ['@chem', 8, 7, 6], ['@kit', 7, 9, 10],
-    ['@sea', 6, 5, 4], ['@part', 2, 4, 6], ['@cloth', 3, 2, 1],
+    ['@sea', 6, 5, 4], ['@part', 2, 4, 6], ['@cloth', 3, 2, 1], ['@book', 1, 1, 1],
   ],
   safe: [
-    ['@jewel', 30, 32, 30], ['@art', 12, 14, 16], ['@coll', 14, 14, 14], ['@doc', 16, 16, 16], ['@key', 8, 8, 10], ['@elec:2-5', 8, 8, 8], ['@souv', 6, 3, 1], ['@pistol:3-5', 2, 3, 4],
+    ['@jewel', 30, 32, 30], ['@art', 12, 14, 16], ['@coll', 14, 14, 14], ['@doc', 16, 16, 16], ['@key', 8, 8, 10], ['@elec:2-5', 8, 8, 8], ['@souv', 6, 3, 1], ['@pistol:3-5', 2, 3, 4], ['@book', 2, 2, 3],
   ],
   locker: [
     ['@cloth', 18, 12, 8], ['@food', 12, 9, 6], ['@helmet', 7, 9, 10], ['@armor', 5, 7, 9], ['@rig', 8, 9, 9], ['@backpack', 7, 8, 8], ['@aux', 3, 5, 7], ['@ammo', 9, 9, 8],
-    ['@throw', 3, 5, 6], ['@weapon', 4, 5, 6], ['@part', 3, 5, 6], ['@med', 6, 6, 6], ['@sport', 6, 4, 3], ['@toy', 3, 2, 2], ['@key', 2, 3, 4], ['@house', 6, 4, 2],
+    ['@throw', 3, 5, 6], ['@weapon', 4, 5, 6], ['@part', 3, 5, 6], ['@med', 6, 6, 6], ['@sport', 6, 4, 3], ['@toy', 3, 2, 2], ['@key', 2, 3, 4], ['@house', 6, 4, 2], ['@book', 1, 1, 1.5],
   ],
   body: [
     ['@weapon', 5, 6, 6], ['@ammo', 16, 14, 12], ['@med', 14, 13, 12], ['@food', 10, 8, 6], ['@key', 4, 5, 6], ['@cloth', 8, 5, 3], ['@jewel', 3, 4, 6], ['@souv', 5, 4, 3],
-    ['@armor', 4, 5, 6], ['@helmet', 4, 5, 6], ['@rig', 5, 6, 6], ['@backpack', 4, 5, 5], ['@throw', 4, 6, 7], ['@part', 3, 5, 6], ['@doc', 3, 4, 5], ['@kit', 2, 3, 3], ['@aux', 1, 2, 3],
+    ['@armor', 4, 5, 6], ['@helmet', 4, 5, 6], ['@rig', 5, 6, 6], ['@backpack', 4, 5, 5], ['@throw', 4, 6, 7], ['@part', 3, 5, 6], ['@doc', 3, 4, 5], ['@kit', 2, 3, 3], ['@aux', 1, 2, 3], ['@book', 0.5, 0.5, 0.5],
   ],
   ground: [
     ['@hard:1-3', 8, 6, 5], ['@house:1-3', 8, 6, 4], ['@food:1-3', 10, 8, 6], ['@cloth:1-3', 5, 4, 3], ['@ammo:1-3', 8, 8, 8], ['@elec:1-4', 3, 4, 6], ['@tool:1-3', 3, 3, 4],
@@ -524,25 +524,25 @@ export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
  */
 export const SUPPLY_STAGES = [
   {
-    level: 7, load: 'ap', spare: ['ap', 1.2, 1.8],
+    level: 7, worth: 72000, load: 'ap', spare: ['ap', 1.2, 1.8],
     guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['sr_mimizuku', 6], ['sr_waki', 6]],   // named: a tag picks guns of up to 4×2, no sniper rifle is so short
     meds: [1, [['surgkit', 5], ['antidote', 5], ['adrenaline', 3], ['@med:3-4', 6]]],
     vals: [1, [['v_goldbar', 2.5], ['v_fogvial', 3], ['v_catalyst', 2.5], ['v_docs', 2], ['key_vault', 0.9]]],
   },
   {
-    level: 5, load: 'ap', spare: ['ap', 1, 1.5],
+    level: 5, worth: 54000, load: 'ap', spare: ['ap', 1, 1.5],
     guns: [['ar_kestrel', 26], ['br_vulture', 24], ['dmr_heron', 15], ['smg_wasp', 10], ['@rifle:2-3', 17], ['@dmr:2-3', 8]],
     meds: [1, [['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2], ['@med:3', 6]]],
     vals: [1, [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2.5], ['v_goldbar', 1], ['key_vault', 0.5]]],
   },
   {
-    level: 3, load: 'fmj', spare: ['ap', 0.5, 1],
+    level: 3, worth: 38000, load: 'fmj', spare: ['ap', 0.5, 1],
     guns: [['ar_kestrel', 5], ['smg_wasp', 2], ['sg_mule', 1], ['@rifle:1-2', 4]],
     meds: [1, [['surgkit', 3], ['adrenaline', 3], ['antidote', 2], ['medkit', 3], ['@med:2-3', 4]]],
     vals: [1, [['v_manifest', 3], ['v_drive', 3], ['v_binoc', 2], ['v_docs', 1]]],
   },
   {
-    level: 1, load: 'fmj', spare: ['fmj', 1, 2],
+    level: 1, worth: 26000, load: 'fmj', spare: ['fmj', 1, 2],
     guns: [['smg_wasp', 4], ['sg_mule', 3], ['ar_kestrel', 1], ['@smg:1-2', 3], ['@shotgun:1-2', 2]],
     meds: [2, [['medkit', 3], ['hemostat', 4], ['bandage', 4], ['@med:1-2', 4]]],
     vals: [1, [['v_radio', 4], ['v_gauge', 4], ['v_binoc', 1]]],
@@ -566,6 +566,12 @@ function pickRow(rows, R, o) {
 export function rollSupplyDrop(rng, level = SUPPLY_STAGES[0].level) {
   const R = asRng(rng);
   const S = SUPPLY_STAGES.find((s) => level >= s.level) || SUPPLY_STAGES[SUPPLY_STAGES.length - 1];
+  for (let n = 0; ; n++) {   // packed again when it comes out far from the worth of its stage: the dearest gun beside the dearest medicine is 1.6 times that
+    const items = packSupply(R, S), v = items.reduce((s, it) => s + itemValue(it), 0) / S.worth;
+    if (n > 5 || (v > 0.6 && v < 1.5)) return items;
+  }
+}
+function packSupply(R, S) {
   const o = { tier: 2, fit: [4, 2] }, small = { tier: 2, fit: [2, 1] };
   const picks = ([n, pool]) => Array.from({ length: n }, () => newItem(pickRow(pool, R, small)));
   const id = pickRow(S.guns, R, o), gd = ITEMS[id];
