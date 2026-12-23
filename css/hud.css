@@ -390,7 +390,7 @@
   position: absolute;
   top: var(--pr-y);
   left: var(--pr-x);
-  max-width: var(--pr-max, 46vw);
+  max-width: var(--pr-max, calc(46 * var(--vw)));
   transform: translateY(-50%);
   display: flex;
   align-items: center;
@@ -685,7 +685,7 @@
 .he-in { text-align: center; transform: translateY(10px); transition: transform 1.8s var(--ease); }
 .hud-end.ext .he-in { transition-duration: .6s; }
 .hud-end.on .he-in { transform: none; }
-.he-t { font: 400 clamp(44px, 12vmin, 88px)/1.05 var(--f-head); }
+.he-t { font: 400 clamp(44px, 12 * min(var(--vw), var(--vh)), 88px)/1.05 var(--f-head); }
 .hud-end.kia .he-t { color: var(--red); }
 .he-s { margin-top: 6px; font: 800 22px/1 var(--f-num); color: var(--mist); }
 .hud-end.mia .he-s { color: #4a5a54; }

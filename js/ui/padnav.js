@@ -7,6 +7,7 @@ import { Pad } from '../core/pad.js';
 import { emit, on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
+import { UI, rectOf } from '../core/scale.js';
 import { glyph, repaint } from './padglyph.js';
 
 const SEL = 'button, a[href], input:not([type="hidden"]), select, summary, [role="button"], [role="option"], [tabindex="0"], [data-pad], .ii, .lr';
@@ -40,7 +41,7 @@ const memory = new Map();       // place key -> mark
 export function visible(el) {
   if (!el || !el.isConnected) return false;
   if (el.checkVisibility ? !el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true }) : !el.getClientRects().length) return false;
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   return r.width > 3 && r.height > 3;
 }
 const isThing = (el) => !el.matches(NOT) && !el.closest('[inert]') && (!el.matches('.ii, .lr') || !!el._it);
@@ -58,14 +59,14 @@ function scrollerOf(el, x = false) {
   for (let e = el && el.parentElement; e && e !== document.body; e = e.parentElement) { if (scrolls(e, x)) return e; if (e === rootEl) break; }
   return null;
 }
-export const boxOf = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+export const boxOf = (el) => { const b = rectOf(el); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
 /** What the boxes around an element leave of its rectangle; null when nothing is left. */
 function seen(el) {
   const r = boxOf(el);
   for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) {
     const o = getComputedStyle(e);
     if (o.display !== 'contents' && (o.overflowX !== 'visible' || o.overflowY !== 'visible')) {
-      const q = e.getBoundingClientRect();
+      const q = rectOf(e);
       if (o.overflowX !== 'visible') { r.l = Math.max(r.l, q.left); r.r = Math.min(r.r, q.right); }
       if (o.overflowY !== 'visible') { r.t = Math.max(r.t, q.top); r.b = Math.min(r.b, q.bottom); }
     }
@@ -110,7 +111,7 @@ function atEdge(el) {
 /** In a grid of items small ones lie between big ones: there the ring keeps the row or column of cells that it goes along, or it would pass them by. */
 const gridOf = (el) => (el && el._it ? el.closest('.ig') : null);
 const LANE = 20;                                                          // px: about the middle of a cell
-const middle = (el) => { const r = el.getBoundingClientRect(); return { x: r.width / 2 - 1, y: r.height / 2 - 1 }; };
+const middle = (el) => { const r = rectOf(el); return { x: r.width / 2 - 1, y: r.height / 2 - 1 }; };
 /** The lane after a step: the line it came along, just inside the thing. */
 function laneIn(el, d, x, y) {
   const r = boxOf(el), w = r.r - r.l, h = r.b - r.t, clamp = (v, m) => Math.max(1, Math.min(m - 1, v));
@@ -190,7 +191,7 @@ function bring(el) {
   for (const x of [false, true]) {
     const sc = scrollerOf(el, x);
     if (!sc || sticks(el, sc)) continue;
-    const a = el.getBoundingClientRect(), q = sc.getBoundingClientRect();
+    const a = rectOf(el), q = rectOf(sc);
     const lo = x ? a.left - q.left : a.top - q.top, hi = x ? a.right - q.right : a.bottom - q.bottom, size = x ? q.width : q.height, own = x ? a.width : a.height;
     const m = Math.min(Math.max(EDGE, Math.min(own * 0.6, 46)), Math.max(0, (size - own) / 2));
     const by = lo < m ? lo - m : hi > -m ? Math.min(hi + m, lo - m) : 0;
@@ -278,7 +279,7 @@ function showBar(v) {
 function drawBar(t) {
   if (t < barT) return;
   barT = t + 300;
-  const l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + innerWidth + JSON.stringify(l);
+  const l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + UI.w + JSON.stringify(l);
   if (key === shownBar) return;
   shownBar = key;
   bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + String(names).split(' ').map((n) => glyph(n)).join('') + '<b>' + word + '</b></span>').join('');
@@ -287,14 +288,14 @@ function drawBar(t) {
 const SPARE = ['rs', 'dpad', 'l1 r1', 'l2 r2'];                             // what a narrow line does without, the first first
 /** On a narrow phone closer together, and what then still does not fit goes. */
 function fitBar() {
-  const over = () => !!bar.lastElementChild && bar.lastElementChild.getBoundingClientRect().right > bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight) + 0.5;
+  const over = () => !!bar.lastElementChild && rectOf(bar.lastElementChild).right > rectOf(bar).right - parseFloat(getComputedStyle(bar).paddingRight) + 0.5;
   bar.classList.remove('slim');
   if (over()) {
     bar.classList.add('slim');
     for (const b of SPARE) { const e = over() && bar.querySelector('[data-b="' + b + '"]'); if (e) e.remove(); }
   }
   const q = bar.firstElementChild;
-  document.body.classList.toggle('padfull', !!q && q.getBoundingClientRect().left < bar.getBoundingClientRect().left + parseFloat(getComputedStyle(bar).paddingLeft) + 52);   // no room beside it for the counter of frames
+  document.body.classList.toggle('padfull', !!q && rectOf(q).left < rectOf(bar).left + parseFloat(getComputedStyle(bar).paddingLeft) + 52);   // no room beside it for the counter of frames
 }
 
 // ------------------------------------------------------------------ what the buttons do

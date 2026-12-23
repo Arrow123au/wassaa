@@ -20,11 +20,11 @@
 }
 .tc-layer.is-off { pointer-events: none; }
 
-/* safe-area probe: input.js reads its padding (env() insets) at layout time */
+/* safe-area probe: input.js reads its padding (px of the page) at layout time */
 .tc-probe {
   position: absolute; left: 0; top: 0; width: 0; height: 0;
   visibility: hidden; pointer-events: none;
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
 }
 
 /* all visible controls; hidden in desktop mode (unless showOnDesktop) and while disabled */

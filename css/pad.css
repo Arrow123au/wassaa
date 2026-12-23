@@ -23,6 +23,7 @@
   padding: 3px calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px);
   background: rgba(8, 13, 12, 0.94); border-top: 1px solid var(--line); color: var(--bone-2); font: 500 12px/20px var(--f-jp); white-space: nowrap;
 }
+.scaled #padbar { right: auto; width: calc(100% / var(--z)); }
 #padbar.on { display: flex; }
 #padbar span { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 #padbar span:first-child { margin-left: auto; }     /* at the right; what does not fit sticks out there, where fitBar() (js/ui/padnav.js) looks for it */
@@ -31,10 +32,11 @@
 #padbar b { font-weight: 500; }
 #padbar .pg { height: 19px; vertical-align: 0; }
 body.padmenu :is(#scr-title, #scr-hub, #scr-result, #inv-overlay, .hud-map) { bottom: var(--padbar); --safe-b: 0px; }
+.scaled body.padmenu :is(#scr-title, #scr-hub, #scr-result, #inv-overlay) { height: calc(100% / var(--z) - var(--padbar)); }
 body.padmenu #modal { padding-bottom: calc(var(--padbar) + 8px); }
 /* the counter of frames stands where the tiles of the raid are: it goes to the left, and over a menu into the line at the foot, as far as that has room */
-body.pad #fps { right: auto; left: calc(var(--safe-l) + 8px); }
-body.padmenu #fps { z-index: 112; bottom: calc(var(--padbar) - 18px); max-width: 42px; overflow: hidden; white-space: nowrap; }
+body.pad #fps { right: auto; left: calc((var(--safe-l) + 8px) * var(--z, 1)); transform-origin: 0 100%; }
+body.padmenu #fps { z-index: 112; bottom: calc((var(--padbar) - 18px) * var(--z, 1)); max-width: 42px; overflow: hidden; white-space: nowrap; }
 body.padmenu.padfull #fps { display: none; }
 
 body.pad .ti-start { padding-inline: 14px; margin-inline: -14px; }

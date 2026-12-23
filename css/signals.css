@@ -38,9 +38,9 @@
 /* journal: every block keeps the same distance; the four stations stand in one row, in two rows of two or one below the other, never three and one */
 .sg-journal { max-width: 1160px; display: grid; gap: 12px; container-type: inline-size; }
 
-.sg-cover { padding: clamp(16px, 4vw, 42px); }
-.sg-cover h3 { font-size: clamp(26px, 5vw, 52px); margin: .2em 0; }
-.sg-cover p { max-width: 62%; font-size: clamp(13px, 1.5vw, 16px); }
+.sg-cover { padding: clamp(16px, 4 * var(--vw), 42px); }
+.sg-cover h3 { font-size: clamp(26px, 5 * var(--vw), 52px); margin: .2em 0; }
+.sg-cover p { max-width: 62%; font-size: clamp(13px, 1.5 * var(--vw), 16px); }
 .sg-how, .sg-channels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .sg-how { list-style: none; counter-reset: radio; margin: 2px 0; padding: 0; gap: 9px 12px; }
 .sg-how li { position: relative; padding: 0 6px 0 32px; color: var(--mist); font-size: 13px; line-height: 1.55; }

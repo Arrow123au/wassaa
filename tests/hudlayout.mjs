@@ -4,6 +4,8 @@
 // with a controller, where the touch buttons are gone and tiles stand in the corner.
 export const SIZES = [[667, 375], [640, 360], [568, 320], [844, 390], [932, 430], [390, 844], [360, 640], [320, 568],
   [802, 293], [844, 330], [375, 553], [360, 520]];   // these four: with the bars of a browser
+/** An iPad, both ways round; and a full window on a computer. */
+export const TABLETS = [[1180, 820], [820, 1180]], DESKS = [[1280, 800], [1920, 1080]];
 export const SCALES = [1, 0.8, 1.3];
 
 /** Runs in the page: everything at once that a raid can show. */
@@ -75,8 +77,10 @@ export async function fill() {
 
 /** Runs in the page: what is wrong with the layout as it is now. */
 export function problems(touch) {
-  const out = [], W = innerWidth, H = innerHeight, L = window.__fog.Input.getLayout();
-  const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05) return null; const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 ? r : null; };
+  // everything in px of the page the HUD is laid out in, which a large window draws z times as large (js/core/scale.js)
+  const z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, box = (e) => { const r = e.getBoundingClientRect(); return new DOMRect(r.x / z, r.y / z, r.width / z, r.height / z); };
+  const out = [], W = innerWidth / z, H = innerHeight / z, L = window.__fog.Input.getLayout();
+  const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05) return null; const r = box(e); return r.width > 1 && r.height > 1 ? r : null; };
   const boxes = [];
   const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
   add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.ha', 'tile of the controller'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
@@ -90,8 +94,8 @@ export function problems(touch) {
       if (t.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !t.textContent.trim() || !vis(t)) continue;
       const s = getComputedStyle(t);
       if (s.overflowX !== 'visible' && t.scrollWidth > t.clientWidth + 1) out.push(name + ' cuts ' + (t.className || t.tagName) + ' 「' + t.textContent.slice(0, 14) + '」');
-      if (!t.children.length && parseFloat(s.fontSize) < 11) out.push(name + ' small text ' + s.fontSize + ' ' + t.className);
-      const q = t.getBoundingClientRect();
+      if (!t.children.length && parseFloat(s.fontSize) * z < 11) out.push(name + ' small text ' + s.fontSize + ' ' + t.className);
+      const q = box(t);
       if (!t.children.length && !t.matches('.hw-name') && (q.right > r.right + 1.5 || q.left < r.left - 1.5 || q.bottom > r.bottom + 2.5 || q.top < r.top - 2.5)) out.push(name + ' spills ' + (t.className || t.tagName) + ' ' + n(q) + ' of ' + n(r));
     }
   }
@@ -103,7 +107,7 @@ export function problems(touch) {
   // the words of the action button do not lie over the player
   const F = window.__fog, cam = F.G.raid.cam, me = F.G.raid.player, pr = vis(document.querySelector('#hud .hud-prompt'));
   if (pr && cam && cam.zoom > 0) {
-    const x = (me.x - cam.x) * cam.zoom + cam.vw / 2, y = (me.y - cam.y) * cam.zoom + cam.vh / 2;
+    const x = ((me.x - cam.x) * cam.zoom + cam.vw / 2) / z, y = ((me.y - cam.y) * cam.zoom + cam.vh / 2) / z;
     const d = Math.hypot(x - Math.max(pr.left, Math.min(x, pr.right)), y - Math.max(pr.top, Math.min(y, pr.bottom)));
     if (d < 10) out.push('.hud-prompt over the player (' + Math.round(d) + ' px, prompt ' + n(pr) + ', player ' + Math.round(x) + ',' + Math.round(y) + ')');
   }
@@ -117,10 +121,10 @@ export function problems(touch) {
         if (d < b.r - 1) out.push(name + ' over button ' + k + ' by ' + Math.round(b.r - d));
       }
       for (const [q, c] of B) if (q > k && Math.hypot(b.x - c.x, b.y - c.y) < b.r + c.r + 4) out.push(k + ' touches ' + q);
-      const cap = vis(document.querySelector('.tc-btn-' + k + ' .tc-cap')), face = document.querySelector('.tc-btn-' + k + ' .tc-face').getBoundingClientRect();
+      const cap = vis(document.querySelector('.tc-btn-' + k + ' .tc-cap')), face = box(document.querySelector('.tc-btn-' + k + ' .tc-face'));
       if (cap && (cap.left < face.left - 1 || cap.right > face.right + 1)) out.push(k + ' caption wider than its button: ' + document.querySelector('.tc-btn-' + k + ' .tc-cap').textContent);
     }
-    for (const s of ['.ht-guide', '.hud-wp', '.hud-st']) { const r = vis(document.querySelector('#hud ' + s)); if (r && Math.min(r.width, r.height) < 40) out.push(s + ' touch target ' + Math.round(r.width) + '×' + Math.round(r.height)); }
+    for (const s of ['.ht-guide', '.hud-wp', '.hud-st']) { const r = vis(document.querySelector('#hud ' + s)); if (r && Math.min(r.width, r.height) < 39.99) out.push(s + ' touch target ' + Math.round(r.width) + '×' + Math.round(r.height)); }
   }
   return out;
 }
@@ -188,7 +192,8 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
     for (const [touch, first, pad] of [[true, false], [true, true], [false, false], [false, false, true], [false, true, true]]) {
       const phone = touch || pad, page = await browser.newPage({ ...(phone ? devices['iPhone 13'] : {}), viewport: phone ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god', { first });
-      const all = phone ? SIZES.concat([[1280, 800]]) : [[1280, 800]], sizes = !only ? all : SIZES.concat([[1280, 800]]).some(([w, h]) => only === w + 'x' + h) ? all.filter(([w, h]) => only === w + 'x' + h) : phone ? [only.split('x').map(Number)] : [];   // a size that is not in the list runs all the same
+      const all = pad ? [...SIZES, ...DESKS, ...TABLETS] : touch ? [...SIZES, DESKS[0], ...TABLETS] : DESKS, at = ([w, h]) => only === w + 'x' + h;
+      const sizes = !only ? all : [...SIZES, ...DESKS, ...TABLETS].some(at) ? all.filter(at) : phone || parseInt(only) >= 1000 ? [only.split('x').map(Number)] : [];   // a size that is not in the list runs all the same
       const r = await sweep(page, { touch, pad, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock', ...(pad ? ['tip5'] : [])] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (phone ? '' : '-desk') + '.png' })) });
       n += r.n; bad = bad.concat(r.bad); await page.close();
     }

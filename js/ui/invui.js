@@ -11,6 +11,7 @@
 // the pointer. Every move is all or nothing. The path per frame while open allocates nothing.
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
+import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
 import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
@@ -1247,8 +1248,8 @@ class Session {
     if (!root) return false;
     // clientWidth counts the padding, and in a raid that padding is the notch
     const pad = getComputedStyle(root), px = (v) => parseFloat(v) || 0;
-    const W = (root.clientWidth || window.innerWidth || 800) - px(pad.paddingLeft) - px(pad.paddingRight);
-    const H = (root.clientHeight || window.innerHeight || 400) - px(pad.paddingTop) - px(pad.paddingBottom);
+    const W = (root.clientWidth || UI.w || 800) - px(pad.paddingLeft) - px(pad.paddingRight);
+    const H = (root.clientHeight || UI.h || 400) - px(pad.paddingTop) - px(pad.paddingBottom);
     this.viewH = H;
     const inv = this.inv;
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
@@ -1933,12 +1934,12 @@ class Session {
     const W = root.clientWidth, H = root.clientHeight;
     if (W < 560) { card.classList.add('sheet'); wholeRows(card); return; }
     wholeRows(card);
-    const rr = root.getBoundingClientRect();
+    const rr = rectOf(root);
     const cw = card.offsetWidth || 300, ch = card.offsetHeight || 300;
     let l, t;
     if (prevPos && !prevPos.sheet) { l = parseFloat(prevPos.l) || 8; t = parseFloat(prevPos.t) || 8; }
     else if (anchor) {
-      const ar = anchor.getBoundingClientRect();
+      const ar = rectOf(anchor);
       const ax = ar.left - rr.left, ay = ar.top - rr.top;
       l = ax + ar.width + 10;
       if (l + cw > W - 8) l = ax - cw - 10;
@@ -2041,9 +2042,9 @@ class Session {
   }
 
   measureTargets() {
-    for (const sc of this.scrollers) if (sc) sc._r = sc.getBoundingClientRect();
+    for (const sc of this.scrollers) if (sc) sc._r = rectOf(sc);
     for (const t of this.targets) {
-      const r = t.el.getBoundingClientRect();
+      const r = rectOf(t.el);
       t.gl = r.left; t.gt = r.top;
       let l = r.left, tp = r.top, rt = r.right, b = r.bottom;
       const q = t.sc && t.sc._r;
@@ -2135,7 +2136,7 @@ function onDown(s, e) {
     if (shut) s.msg(s.slotShut(shut._slot), 'info', 3.2);
     return;
   }
-  press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, it: el._it, el, timer: 0 };
+  press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: lay(e.clientX), y0: lay(e.clientY), x: lay(e.clientX), y: lay(e.clientY), it: el._it, el, timer: 0 };
   if (press.type !== 'mouse') press.timer = setTimeout(onLongPress, LONG_MS);
   else e.preventDefault();
 }
@@ -2155,12 +2156,12 @@ function onLongPress() {
 function onMove(e) {
   if (drag) {
     if (e.pointerId !== drag.pid) return;
-    drag.x = e.clientX; drag.y = e.clientY;
+    drag.x = lay(e.clientX); drag.y = lay(e.clientY);
     moveDrag();
     return;
   }
   if (!press || e.pointerId !== press.pid) return;
-  press.x = e.clientX; press.y = e.clientY;
+  press.x = lay(e.clientX); press.y = lay(e.clientY);
   const dx = press.x - press.x0, dy = press.y - press.y0;
   const dd = dx * dx + dy * dy;
   if (press.type === 'mouse') { if (dd > MOUSE_SLOP * MOUSE_SLOP) startDrag(); }
@@ -2281,7 +2282,7 @@ function startDrag() {
   if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; }
   s.closeCard();
   const d = def(it);
-  const r = p.el.getBoundingClientRect();
+  const r = rectOf(p.el);
   drag = {
     s, pid: p.pid, type: p.type, it, loc, el: p.el, rot: it.r ? 1 : 0,
     x: p.x, y: p.y, left: 0, top: 0, W: 0, H: 0,
@@ -2291,7 +2292,7 @@ function startDrag() {
   try {
     // the lifted ghost stays below the overlay header (or the top of the hub pane)
     const head = s.root.querySelector('.inv-head');
-    drag.topY = (head ? head.getBoundingClientRect().bottom : s.root.getBoundingClientRect().top) + 2;
+    drag.topY = (head ? rectOf(head).bottom : rectOf(s.root).top) + 2;
   } catch (e) { /* keep the full lift */ }
   p.el.classList.add('drag-src');
   s.root.classList.add('dragging');
@@ -2524,7 +2525,7 @@ function endDrag(commit) {
 function snapBack(d) {
   const el = d.el && d.el.isConnected ? d.el : null;
   if (!el || !ghost.animate) { ghost.classList.remove('on'); return; }
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   const from = ghost.style.transform;
   const to = 'translate3d(' + Math.round(r.left) + 'px,' + Math.round(r.top) + 'px,0)';
   try {
@@ -2574,7 +2575,7 @@ export const Bags = {
   lift(el) {
     const s = this.s;
     if (!s || drag || !el || !el._it || !s.root.contains(el)) return false;
-    const r = el.getBoundingClientRect(), h = s.cell / 2, x = r.left + h, y = r.top + h;   // held by the middle of its first cell
+    const r = rectOf(el), h = s.cell / 2, x = r.left + h, y = r.top + h;   // held by the middle of its first cell
     cancelPress();
     press = { s, pid: PAD, type: 'mouse', x0: x, y0: y, x, y, it: el._it, el, timer: 0 };
     startDrag();

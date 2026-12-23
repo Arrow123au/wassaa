@@ -10,6 +10,7 @@ import { Pad } from '../core/pad.js';
 import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
+import { UI, onScreen, sideOf } from '../core/scale.js';
 import { RAID, PLAYER, VISION, TILE, SIGNAL } from '../config.js';
 import { signalTarget, inSignalRange } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
@@ -430,10 +431,12 @@ function syncLayout(force) {
   portrait = !!L.portrait;
   root.classList.toggle('is-portrait', portrait);
   const set = (k, v) => root.style.setProperty(k, Math.round(v) + 'px');
+  // an ultrawide window: the map and the tiles of the controller keep to the middle as well
+  for (const [k, v] of [['--safe-l', sf.l], ['--safe-r', sf.r]]) if (sideOf(w, h)) set(k, v); else root.style.removeProperty(k);
   const pz = B.pause, inv = B.inventory, mp = B.map;
   const top = Math.round(sf.t + 10);
   const stL = Math.round(tm && pz ? pz.x + pz.r + 10 : sf.l + 12);   // right of the pause button (touch only)
-  const wpTop = h - sf.b - 8 - (w >= 1000 && h >= 600 ? 56 : 52);    // weapon card top (matches the CSS)
+  const wpTop = h - sf.b - 8 - (Math.round(onScreen(w)) >= 1000 && Math.round(onScreen(h)) >= 600 ? 56 : 52);    // weapon card top (matches the CSS, whose media rules see the window)
   // touch-control circles that boxes must keep clear of (none in desktop mode)
   const circ = (keys, skip) => {
     const out = [];
@@ -621,7 +624,7 @@ function syncLayout(force) {
 const tipUp = () => !!tips && tipIdx >= 0 && !tipOff;
 /** Rows the camera keeps the player in: below the tip card while one is up (landscape), else below the timer strip. */
 function tipBand() {
-  try { Render.setSafeBand(tipUp() && !tipYield && !portrait ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
+  try { Render.setSafeBand(onScreen(tipUp() && !tipYield && !portrait ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT), onScreen(LZ.wpT)); } catch (e) { /* renderer missing */ }
 }
 /** The words of the card. */
 const tipCount = () => (hand === 'pad' ? TIPS_PAD : TIPS_DESK).length;
@@ -768,12 +771,13 @@ function placeIntro() {
 /* ------------------------------------------------------------------------------------------------
  * Canvas sizing
  * ---------------------------------------------------------------------------------------------- */
+const CUE_PX = 3.7e6;   // px of the canvas at most: a window of 2560 × 1440
 let renderQ = null; // effective render quality ('render_quality' events from the renderer's auto step-down)
 function sizeCanvas(w, h) {
   if (!cv || !(w > 1) || !(h > 1)) return;
   const q = renderQ || (G.profile && G.profile.settings ? G.profile.settings.quality : 'med');
   // the full-screen cue canvas is cleared and redrawn every frame in fights: keep it cheap on slow phones
-  const dpr = Math.min(q === 'min' || q === 'low' ? 0.5 : q === 'med' ? 1 : 2, window.devicePixelRatio || 1);
+  const dpr = Math.min(Math.min(q === 'min' || q === 'low' ? 0.5 : q === 'med' ? 1 : 2, window.devicePixelRatio || 1) * UI.z, Math.sqrt(CUE_PX / (w * h)));
   if (w === cvW && h === cvH && dpr === cvDpr) return;
   cvW = w; cvH = h; cvDpr = dpr;
   cv.width = Math.max(1, Math.round(w * dpr));
@@ -829,6 +833,7 @@ function bindEvents() {
   on('tide', (e) => { if (e && e.phase === 'start') hurt = Math.max(hurt, 0.5); });
   on('door', () => { mapImgVer = -1; });
   on('switch', () => { mapCompose = true; });
+  on('ui_scale', () => { mapImgRaid = null; mapCompose = true; });
   on('pad_bar', () => { mapCompose = true; });                    // the line at the foot takes some of its height (padnav.js)
   on('render_quality', (e) => {
     if (!e || !e.q || e.q === renderQ) return;
@@ -1569,9 +1574,18 @@ function tickIntroTips(raid, dt) {
   if (tipT >= TIP_TIME) nextTip(); else if (!tipOff) seeThrough(raid);
 }
 
+/** The camera in px of the page the HUD is laid out in (the renderer counts in px of the window). */
+const CAM = { x: 0, y: 0, zoom: 1, vw: 1, vh: 1 };
+function camOf(raid) {
+  const c = raid.cam, z = UI.z;
+  if (!c || z === 1) return c;
+  CAM.x = c.x; CAM.y = c.y; CAM.zoom = c.zoom / z; CAM.vw = c.vw / z; CAM.vh = c.vh / z;
+  return CAM;
+}
+
 /** Is the player drawn in this box of the screen, or within m px of it? */
 function standsAt(raid, x0, y0, x1, y1, m) {
-  const c = raid.cam;
+  const c = camOf(raid);
   if (!c || !(c.zoom > 0)) return false;
   const x = (raid.player.x - c.x) * c.zoom + c.vw / 2, y = (raid.player.y - c.y) * c.zoom + c.vh / 2;
   return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
@@ -1621,7 +1635,7 @@ function offPlay(x, y, vw, vh) {
 
 /** offPlay for a world point, with the camera of the last drawn frame. */
 function offScreen(raid, wx, wy) {
-  const c = raid.cam;
+  const c = camOf(raid);
   if (!c || !(c.zoom > 0)) return false;
   return offPlay((wx - c.x) * c.zoom + c.vw / 2, (wy - c.y) * c.zoom + c.vh / 2, c.vw, c.vh);
 }
@@ -1702,7 +1716,7 @@ function drawCues(raid, dt) {
   for (let i = 0; i < PING_N; i++) { if (pAge[i] < PING_LIFE) { pAge[i] += dt; any = true; } }
   for (let i = 0; i < WEDGE_N; i++) { if (wAge[i] < WEDGE_LIFE) { wAge[i] += dt; any = true; } }
   for (let i = 0; i < HIT_N; i++) { if (hAge[i] < HIT_LIFE[hKind[i]]) { hAge[i] += dt; any = true; } }
-  const cam = raid.cam || { x: 0, y: 0, zoom: 1, vw: cvW, vh: cvH };
+  const cam = camOf(raid) || { x: 0, y: 0, zoom: 1, vw: cvW, vh: cvH };
   const z = cam.zoom || 1, vw = cam.vw || cvW, vh = cam.vh || cvH;
   const p = raid.player;
   const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
@@ -2121,7 +2135,7 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
 
 /** Edge marker toward the burning supply flare. It steps aside for damage wedges and is gone once the crate is reached. */
 function updateFlare(raid, p) {
-  const d = raid.supplyDrop, cam = raid.cam;
+  const d = raid.supplyDrop, cam = camOf(raid);
   let on = !!(d && d.active && !d.reached && raid.state === 'play' && !p.dead && !exOn && cam && cam.zoom > 0);
   if (on) {
     const z = cam.zoom, vw = cam.vw, vh = cam.vh;
@@ -2162,7 +2176,7 @@ function clearCues() {
  * ---------------------------------------------------------------------------------------------- */
 function buildMapImage(raid) {
   const m = raid.map;
-  const P = 8;
+  const P = UI.z > 1 ? 16 : 8;
   if (!mapImg) mapImg = document.createElement('canvas');
   mapImg.width = m.w * P; mapImg.height = m.h * P;
   const c = mapImg.getContext('2d');
@@ -2189,7 +2203,7 @@ function buildMapImage(raid) {
   }
   // 10 m grid for a sense of scale
   c.strokeStyle = 'rgba(159,179,171,0.08)';
-  c.lineWidth = 1;
+  c.lineWidth = P / 8;
   c.beginPath();
   for (let x = 10; x < m.w; x += 10) { c.moveTo(x * P + 0.5, 0); c.lineTo(x * P + 0.5, m.h * P); }
   for (let y = 10; y < m.h; y += 10) { c.moveTo(0, y * P + 0.5); c.lineTo(m.w * P, y * P + 0.5); }
@@ -2291,7 +2305,7 @@ function composeMap(raid) {
   if (!(bw > 20) || !(bh > 20)) return;
   const s = Math.min(bw / m.w, bh / m.h);
   const cw = Math.floor(m.w * s), ch = Math.floor(m.h * s);
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z);
   mapS = s; mapOX = Math.round((bw - cw) / 2); mapOY = Math.round((bh - ch) / 2);
   const mc = E.mCv;
   mc.style.width = cw + 'px'; mc.style.height = ch + 'px';
@@ -2306,7 +2320,8 @@ function composeMap(raid) {
   c.clearRect(0, 0, cw, ch);
   c.drawImage(mapImg, 0, 0, cw, ch);
   const k = s / TILE; // world px -> map css px
-  const zf = clamp(Math.round(s * 3.1), 10, 15);   // px of the area names
+  const most = clamp(Math.round(s * 2.2), 15, 20);   // larger on a map that is larger than any phone
+  const zf = clamp(Math.round(s * 3.1), 10, most);   // px of the area names
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
   // switches
@@ -2332,7 +2347,7 @@ function composeMap(raid) {
   for (const [, x, y] of keyAt) keepClear(x, y, 9, 9);
   // Marks first, then the labels around them: switches, extracts, the radio or its box, the crate, and the scale bar in the
   // bottom corner that is free of them. The names of the areas come last: they have room to move.
-  const ef = clamp(Math.round(s * 3.3), 11, 15), sb = 30 * s;
+  const ef = clamp(Math.round(s * 3.3), 11, most), sb = 30 * s;
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
   const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
   for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);

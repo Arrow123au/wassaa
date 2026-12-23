@@ -36,7 +36,7 @@
   content: ''; position: absolute; z-index: -1; inset: 0;
   background: linear-gradient(to right, #0a151afc, #0a151acc 29%, #0b131800 66%), linear-gradient(to top, #09121555, transparent 50%);
 }
-.dv-cover h3 { margin: 6px 0 10px; color: #f4efe0; font: 400 clamp(26px, 4vw, 36px)/1.15 var(--f-head); letter-spacing: .05em; }
+.dv-cover h3 { margin: 6px 0 10px; color: #f4efe0; font: 400 clamp(26px, 4 * var(--vw), 36px)/1.15 var(--f-head); letter-spacing: .05em; }
 .dv-cover p { font-weight: 500; text-shadow: 0 1px 3px #0b1317; }
 .dv-cover p:first-child { display: flex; align-items: center; gap: 7px; color: var(--dv-lilac); font-size: 13px; font-weight: 700; }
 .dv-cover p:first-child .ph { flex: none; }

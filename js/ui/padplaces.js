@@ -5,6 +5,7 @@ import { Pad } from '../core/pad.js';
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
+import { rectOf } from '../core/scale.js';
 import { findSpace } from '../game/inventory.js';
 import { def } from '../game/itemutil.js';
 import { PadNav, boxOf, cost, visible } from './padnav.js';
@@ -43,7 +44,7 @@ function put() {
     hold.x = Math.max(0, Math.min(g.w - w, hold.x)); hold.y = Math.max(0, Math.min(g.h - h, hold.y));
   }
   if (t.sc) {
-    const q = t.sc.getBoundingClientRect(), r = t.el.getBoundingClientRect();
+    const q = rectOf(t.sc), r = rectOf(t.el);
     const top = own ? r.top + hold.y * c : r.top, low = own ? top + sizeOf(d)[1] * c : Math.min(r.bottom, r.top + q.height), m = Math.min(c, 30);
     const by = top - m < q.top ? top - m - q.top : low + m > q.bottom ? Math.min(low + m - q.bottom, top - m - q.top) : 0;
     if (by) t.sc.scrollTop += by;
@@ -58,7 +59,7 @@ function enter(t, from, dir, spot) {
   const d = Bags.drag, c = d.s.cell;
   hold.t = t;
   if (cells(t)) {
-    const [w, h] = sizeOf(d), g = t.view.grid, r = t.el.getBoundingClientRect();
+    const [w, h] = sizeOf(d), g = t.view.grid, r = rectOf(t.el);
     if (spot) { hold.x = spot.x; hold.y = spot.y; } else {
       hold.x = dir === 'right' ? 0 : dir === 'left' ? g.w - w : Math.round((from.l - r.left) / c);
       hold.y = dir === 'down' ? 0 : dir === 'up' ? g.h - h : Math.round((from.t - r.top) / c);

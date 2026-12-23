@@ -7,12 +7,13 @@
 //   every frame: Input.update(dt) BEFORE the simulation, then raid.update(dt, Input); the HUD/main loop
 //                                 calls Input.setButton(...) (cheap: DOM is touched only on change).
 //   overlays open: Input.enable(false); closed: Input.enable(true).
-// Styles live in css/input.css (class prefix tc-). Coordinates are CSS px relative to the root's top-left,
-// screen axes (+x right, +y down). The module touches the DOM only from init() on, so importing it is
+// Styles live in css/input.css (class prefix tc-). Coordinates are CSS px relative to the root's top-left, screen axes (+x right,
+// +y down): of the page the controls are laid out in (scale.js), only state.mouse counts in px of the window, as the world does. The module touches the DOM only from init() on, so importing it is
 // side-effect free. update() does not allocate (DOM transform strings are built only when a stick moves).
 import { clamp } from './util.js';
 import { Pad } from './pad.js';
 import { on as listen } from './events.js';
+import { lay, sideOf } from './scale.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Tunables. Lengths are CSS px at control scale 1 (multiplied by the effective layout scale).
@@ -59,6 +60,12 @@ const GAP = 10;                  // min gap between neighbouring buttons in a cl
 const HUD_TOP_LEFT_H = 80;       // reserved HUD block (top-left, right of pause): controls stay below it
 const HUD_BOTTOM_W = 280;        // reserved bottom-centre HUD strip (weapon / ammo): idle hints keep out
 const HUD_BOTTOM_H = 64;
+const TAB_W = 480, TAB_H = 880;  // a tablet: upright at least this large (px of the page) ...
+const TAB_LOW = 690;             // ... lying at least this high. Two hands hold it by its edges, so the controls lie higher and a little further in
+const TAB_SCALE = 1.15;          // ... and are this much larger
+const TAB_EDGE = 28;             // ... buttons this far from the edge
+const TAB_STICK = 32;            // ... the resting place of the sticks this far
+const TAB_LIE = 0.66, TAB_UP = 0.76;   // ... with its middle at this part of the height: lying, upright
 const CORNER = 194;              // landscape: reload centre this far above the bottom (corner left to the aim stick)
 const THROW_FULL = 84;           // the throw drag: a finger this far from the button's centre = the whole range ...
 const THROW_LEAST = 0.16;        // ... just off the rim = this much of it (below 0.12 the simulation picks the target itself)
@@ -395,6 +402,11 @@ function readSafe() {
     s.l = parseFloat(cs.paddingLeft) || 0;
   } catch (e) { /* keep zeros */ }
 }
+/** On an ultrawide screen everything stays in the middle: the sides count as edges. */
+function keepIn(w, h) {
+  const s = layoutInfo.safe, d = sideOf(w, h);
+  if (d) { s.l = Math.max(s.l, d); s.r = Math.max(s.r, d); }
+}
 
 function place(action, x, y, s) {
   const b = btnBy[action];
@@ -415,23 +427,23 @@ function placeNext(x, y, r) {
 function layout() {
   if (!root || !layer) return;
   refreshRect();
-  const w = root.clientWidth | 0, h = root.clientHeight | 0;
-  readSafe();
+  const w = Math.floor(lay(root.clientWidth)), h = Math.floor(lay(root.clientHeight));
+  readSafe(); keepIn(w, h);
   const sf = layoutInfo.safe;
   const Lx = sf.l, Rx = w - sf.r, Ty = sf.t, By = h - sf.b;
-  const portrait = h > w;
+  const portrait = h > w, tab = portrait ? w >= TAB_W && h >= TAB_H : h >= TAB_LOW, own = tab ? userScale * TAB_SCALE : userScale, edge = tab ? TAB_EDGE : EDGE;
   let s;
   if (portrait) {
-    s = Math.max(SCALE_MIN, userScale * clamp(w / 390, 0.8, 1));
+    s = Math.max(SCALE_MIN, own * clamp(w / 390, 0.8, 1));
     s = Math.min(s, (Rx - Lx - 56) / 244);                      // sprint/sneak row must clear the button grid
     s = Math.min(s, (By - Ty - 66) / 590);                      // the column over the aim stick must clear the corner buttons and the clock
   } else {
-    s = Math.max(SCALE_MIN, userScale * clamp(h / 390, 0.78, 1));
+    s = Math.max(SCALE_MIN, own * clamp(h / 390, 0.78, 1));
     // right cluster (swap on top) must clear the top-right buttons; mirrored it must clear the top-left HUD block
     s = Math.min(s, leftHanded ? (By - Ty - 100) / 290 : (By - Ty - 30) / 338);
     s = Math.min(s, (By - Ty - 72) / 296);                      // the throw button must clear the clock in the middle
   }
-  s = clamp(s, 0.55, 1.3);
+  s = clamp(s, 0.55, tab ? 1.3 * TAB_SCALE : 1.3);
   layoutInfo.w = w; layoutInfo.h = h; layoutInfo.portrait = portrait; layoutInfo.leftHanded = leftHanded; layoutInfo.scale = s;
   const st = layoutInfo.stick;
   st.base = STICK_BASE * s; st.knob = STICK_KNOB * s; st.radius = STICK_RADIUS * s;
@@ -448,8 +460,10 @@ function layout() {
     place('map', ix, Ty + TOP_EDGE + BTN_TOP * s * 1.5 + 10, s);
     // idle hints rest where the thumbs do, but stay above the bottom-centre HUD strip at small scales
     hm.x = Lx + 100 * s; hm.y = Math.min(By - 140 * s, By - HUD_BOTTOM_H - rB - 4);
-    ha.x = Rx - 100 * s; ha.y = hm.y;
-    const x2 = Rx - EDGE - BTN * s / 2;
+    ha.x = Rx - 100 * s;
+    if (tab) { hm.x = Lx + TAB_STICK + rB; ha.x = Rx - TAB_STICK - rB; hm.y = Ty + (By - Ty) * TAB_UP; }
+    ha.y = hm.y;
+    const x2 = Rx - edge - BTN * s / 2;
     const x1 = x2 - (BTN * s / 2 + BTN_INTERACT * s / 2 + 12);
     const yb = ha.y - rB - 14 - BTN_INTERACT * s / 2;
     const yt = yb - (BTN_INTERACT * s / 2 + 12 + BTN * s / 2);
@@ -457,15 +471,15 @@ function layout() {
     place('heal', x1, yt, s); place('swap', x2, yt, s);
     // the throw button stays a little off the edge: there must be room to drag it outwards, too. Its chip sits above it, on a
     // short screen (no room under the clock) over 回復
-    const xt = Rx - Math.max(EDGE + rT, 62), yth = yt - (BTN * s / 2 + 12 + rT);
+    const xt = Rx - Math.max(edge + rT, 62), yth = yt - (BTN * s / 2 + 12 + rT);
     place('throw', xt, yth, s);
-    if (yth - rT - 8 - 2 * rN >= Ty + 100 + 2 * BTN_TOP * s) placeNext(Rx - EDGE - rN, yth - rT - 8 - rN, rN);
+    if (yth - rT - 8 - 2 * rN >= Ty + 100 + 2 * BTN_TOP * s) placeNext(Rx - edge - rN, yth - rT - 8 - rN, rN);
     else {
       const yn = yt - BTN * s / 2 - 8 - rN, far = rT + rN + 6;
       placeNext(Math.min(x1, xt - Math.sqrt(Math.max(0, far * far - (yn - yth) * (yn - yth)))), yn, rN);
     }
     const ys = hm.y - rB - 14 - BTN_SMALL * s / 2;
-    const xs = Lx + EDGE + BTN_SMALL * s / 2;
+    const xs = Lx + edge + BTN_SMALL * s / 2;
     place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
     mz.x = 0; mz.w = w / 2; mz.y = h * (1 - PORTRAIT_ZONE_H); mz.h = h - mz.y;
     az.x = w / 2; az.w = w - az.x; az.y = mz.y; az.h = mz.h;
@@ -474,8 +488,9 @@ function layout() {
     const mx = Rx - TOP_EDGE - BTN_TOP * s / 2;
     place('map', mx, my, s);
     place('inventory', mx - BTN_TOP * s - 10, my, s);
-    const rX = Rx - EDGE - BTN * s / 2;
-    const ry = By - CORNER * s;
+    const rX = Rx - edge - BTN * s / 2;
+    const Bt = tab ? Math.min(By, Ty + (By - Ty) * TAB_LIE + 100 * s) : By;   // what the thumbs take for the bottom
+    const ry = Bt - CORNER * s;
     const half = BTN * s / 2 + GAP / 2 + 1;                   // swap/reload spacing is 2*half
     place('reload', rX, ry, s);
     place('swap', rX, ry - 2 * half, s);
@@ -494,13 +509,14 @@ function layout() {
     place('throw', xt, yth, s);
     if (leftHanded) placeNext(xt - rT - 8 - rN, yth, rN);
     else placeNext(hx - 6 * s, ry - half - BTN * s / 2 - 6 - rN, rN);
-    const ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, By - 272 * s);
-    const xs = Lx + EDGE + BTN_SMALL * s / 2;
+    const ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, Bt - 272 * s);
+    const xs = Lx + edge + BTN_SMALL * s / 2;
     place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
     // idle hints sit where thumbs rest, but keep out of the bottom-centre HUD strip on narrow screens
     const stripL = w / 2 - HUD_BOTTOM_W / 2 - rB - 4, stripR = w / 2 + HUD_BOTTOM_W / 2 + rB + 4;
-    hm.x = Math.max(Lx + rB + 4, Math.min(Lx + 140 * s, stripL)); hm.y = By - 100 * s;
-    ha.x = Math.min(Rx - rB - 4, Math.max(Rx - 130 * s, stripR)); ha.y = By - 96 * s;
+    hm.x = Math.max(Lx + rB + 4, Math.min(Lx + 140 * s, stripL)); hm.y = Bt - 100 * s;
+    ha.x = Math.min(Rx - rB - 4, Math.max(Rx - 130 * s, stripR)); ha.y = Bt - 96 * s;
+    if (tab) { hm.x = Lx + TAB_STICK + rB; ha.x = Rx - TAB_STICK - rB; }
     const yCap = By - HUD_BOTTOM_H - rB - 4;
     if (hm.x > stripL) hm.y = Math.min(hm.y, yCap);
     if (ha.x < stripR) ha.y = Math.min(ha.y, yCap);
@@ -770,12 +786,12 @@ function onPointerDown(e) {
   const id = e.pointerId;
   if (owners.has(id)) return;
   if (e.timeStamp > 0 && e.timeStamp < enableT) return;     // began while an overlay was still up
-  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const x = lay(e.clientX - rect.left), y = lay(e.clientY - rect.top);
   const ae = document.activeElement;
   if (ae && isTypingTarget(ae)) { try { ae.blur(); } catch (err) { /* ignore */ } }
   if (e.pointerType === 'mouse' || !e.pointerType) {
     useMouse();
-    state.mouse.x = x; state.mouse.y = y;
+    state.mouse.x = e.clientX - rect.left; state.mouse.y = e.clientY - rect.top;
     if (e.cancelable) e.preventDefault();
     if (e.button === 2 && thr.src) { throwOff(); return; }
     const b = controlsVisible() ? hitButton(x, y) : null;
@@ -804,10 +820,10 @@ function onPointerMove(e) {
   if (o === undefined) return;
   if (o === mv || o === am) {
     if (e.cancelable) e.preventDefault();
-    stickMove(o, e.clientX - rect.left, e.clientY - rect.top);
+    stickMove(o, lay(e.clientX - rect.left), lay(e.clientY - rect.top));
   } else if (o === btnBy.throw && thr.src === 'touch') {
     if (e.cancelable) e.preventDefault();
-    throwDrag(e.clientX - rect.left, e.clientY - rect.top);
+    throwDrag(lay(e.clientX - rect.left), lay(e.clientY - rect.top));
   }
 }
 
@@ -1011,7 +1027,7 @@ function onContext(e) { if (e.cancelable) e.preventDefault(); }
  *  - sprint, sneak (resolved toggles / holds / auto-sprint)
  *  - throwAim {on, x, y}: on while the throw is held and not called off; x, y the drag as a fraction of the range (|v| <= 1,
  *    0,0 = no drag). Letting go sets on = false, keeps x, y and presses 'throw'; a call-off presses nothing
- *  - mouse {x,y,active}: CSS px relative to the root; active while a mouse is the current device
+ *  - mouse {x,y,active}: px of the window relative to the root, not of the page the controls are laid out in; active while a mouse is the current device
  *  - touch: last-used device was touch/pen
  */
 export const Input = {
@@ -1070,6 +1086,7 @@ export const Input = {
     try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { coarse = false; }
     touchMode = coarse; state.touch = coarse;
     // the controller is unplugged or put down: a phone shows its buttons at once, not only after the first touch
+    listen('ui_scale', onResize);
     listen('pad_used', (e) => { if (coarse && !e.on) setTouchMode(true); });
     layout();
     return Input;
@@ -1297,7 +1314,7 @@ export const Input = {
   },
 
   /**
-   * Live layout info (read-only): control centres/radii in root CSS px, zones, scale, safe insets.
+   * Live layout info (read-only): control centres/radii in px of the page (scale.js), zones, scale, safe insets.
    * Lets the HUD keep clear of the controls. Updated on every relayout.
    */
   getLayout() { return layoutInfo; },
