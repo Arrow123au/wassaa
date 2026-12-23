@@ -145,7 +145,7 @@ async function play(width, height, driverPort) {
     await booted('hub');
     assert.equal(await w.js('return window.__fog.G.profile.stats.raids'), saved, 'the save survives a reload');
     assert.deepEqual([...errs, ...await w.js('return window.__errs')], []);
-    console.log('PASS WebKit ' + w.version, width + '×' + height, 'title → sound → seven tabs → drag → three raids by touch → reload (' + Math.round((Date.now() - t0) / 1000) + ' s)');
+    console.log('PASS WebKit ' + w.version, width + '×' + height, 'title → sound → seven tabs → drag → four raids by touch → reload (' + Math.round((Date.now() - t0) / 1000) + ' s)');
   } finally { await w.close(); }
 }
 
