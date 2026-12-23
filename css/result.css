@@ -10,7 +10,7 @@
 .rs-body { position: relative; flex: 1 1 auto; min-height: 0; padding: calc(var(--safe-t) + 16px) calc(var(--safe-r) + 20px) 12px calc(var(--safe-l) + 20px); }
 .rs-head { animation: sc-rise .5s var(--ease) both; }
 .rs-en { display: block; color: var(--mist); font-size: 14px; font-weight: 700; line-height: 1; }
-.rs-title { margin: 4px 0 0; color: var(--bone); font: 400 clamp(34px, 6vh + 2vw, 64px)/1.05 var(--f-head); }
+.rs-title { margin: 4px 0 0; color: var(--bone); font: 400 clamp(34px, 6 * var(--vh) + 2 * var(--vw), 64px)/1.05 var(--f-head); }
 .rs-ok .rs-en { color: var(--good); }
 .rs-kia .rs-en, .rs-kia .rs-title { color: var(--red); }
 .rs-tide .rs-title { color: #eef2ef; }
@@ -105,7 +105,7 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
 .rs-ask { min-height: 52px; }
 @media (orientation: landscape) and (max-height: 500px) {
   .rs-body { padding-top: calc(var(--safe-t) + 10px); }
-  .rs-title { margin-top: 2px; font-size: clamp(28px, 8vh, 42px); }
+  .rs-title { margin-top: 2px; font-size: clamp(28px, 8 * var(--vh), 42px); }
   .rs-head { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: end; }
   .rs-en { grid-column: 1 / -1; }
   .rs-title { grid-row: 2 / span 2; }

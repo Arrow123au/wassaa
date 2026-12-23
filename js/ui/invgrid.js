@@ -1,6 +1,7 @@
 // The pieces the inventory is built of: elements and buttons, item pictures (drawn a few per frame), cells with items, and
 // grids and lists that only build the rows in sight. invui.js puts them together; modui.js and bodyui.js use the same ones.
 import { SEARCH } from '../config.js';
+import { UI, rectOf } from '../core/scale.js';
 import { def, itemSize, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partsOf } from '../game/gun.js';
 import { usedCells } from '../game/inventory.js';
@@ -72,8 +73,9 @@ import('../render/plates.js').then((m) => {
 export function whenReady(f) { if (iconURL) f(); else waiting.push(f); }
 
 export const iconCellFor = (cell) => (cell <= 42 ? 40 : cell <= 50 ? 48 : 56);
-const dpr = () => { try { return (window.devicePixelRatio || 1) > 1.25 ? 2 : 1; } catch (e) { return 1; } };
-const keyOf = (d, rot, px) => (d.id || '?') + ':' + (rot ? 1 : 0) + ':' + px;
+/** Px of a picture for each px of the page: what the screen has, in a scaled page more of it. */
+const dpr = () => { try { const v = (window.devicePixelRatio || 1) * UI.z; return v > 2.5 && UI.z > 1 ? 3 : v > 1.25 ? 2 : 1; } catch (e) { return 1; } };
+const keyOf = (d, rot, px) => (d.id || '?') + ':' + (rot ? 1 : 0) + ':' + px + ':' + dpr();
 /** The picture of an item as a data URL ('' without the art module). Drawn now, whatever it takes: for single pictures. */
 export function iconSrc(d, rot, px) {
   if (!iconURL) return '';
@@ -289,8 +291,8 @@ const AROUND = 4;   // rows built above and below what can be seen
 function band(sc, el, rowH, guess = 0) {
   if (!sc || !rowH) return null;
   if (guess) return [-AROUND, Math.ceil(guess / rowH) + AROUND];   // px in sight, unmeasured: a page just built has no layout yet
-  const off = el.getBoundingClientRect().top - sc.getBoundingClientRect().top;
-  const seen = sc.clientHeight || window.innerHeight || 600;
+  const off = rectOf(el).top - rectOf(sc).top;
+  const seen = sc.clientHeight || UI.h || 600;
   return [Math.floor(-off / rowH) - AROUND, Math.ceil((seen - off) / rowH) + AROUND];
 }
 /** Has the view been scrolled so far that rows are missing? */

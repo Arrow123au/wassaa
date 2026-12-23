@@ -1,0 +1,11 @@
+/* A window larger than a phone's: the smallest letters grow to 12 px. (How large everything is drawn there: js/core/scale.js.)
+   Linked last: the rules have the selectors of the ones they replace. */
+@media (min-width: 1000px), (min-width: 700px) and (min-height: 700px), (min-width: 480px) and (min-height: 880px) {
+  .ha small, .hw-meta,
+  .inv-bleed small, .is-l, .igw-pouch .igw-l, .ii-s, .inv-rot, .lr-f, .lr-v small, .ii-m, .ii-f b, .ld-n small, .ld-w, .inv-need small, .il-bv small,
+  .icard-w .more, .icard-st dd small, .icard-act .btn small, .gbs-t, .gb, .gb-k, .fp-n, .ld-m, .mod-n small, .mod-sn small, .ms-l, .ms-n, .mod-v, .mr-f,
+  .bd-n small, .bd-w, .bd-m span, .bh-s, .bh-go small, .inv-root.low .bd-c, .inv-raid.port .inv-worth small,
+  .it-ph, .lo-slot, .mg-b, .dp-choice small, .ex-k, .dp-sub, .dp-dest small, .dp-ins i:not(.sw), .rc-s, .ho-mod small, .ho-ci-n em, .tk-fold .fold-s,
+  .rs-it-n, .rs-it-n em, .rs-l, .rs-s, .tr-f, .tr-hot-left, .tr-fn, .of-meta .tag, .set-r .tag, .of-buy small, .of-sell small,
+  .sv-dur i, .ins-n small, .key-n small, .ins-c { font-size: 12px; }
+}

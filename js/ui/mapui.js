@@ -1,5 +1,6 @@
 // Maps on the hub screens (hub): the painted thumbnail with its numbered extracts, and what a new level opens.
 import { fmt } from '../core/util.js';
+import { UI } from '../core/scale.js';
 import { MAPS } from '../data/maps.js';
 import { levelUpNote } from '../game/profile.js';
 
@@ -18,14 +19,15 @@ export function levelNotice(before, after) {
   return [...maps.map(m => m.name + 'を解放'), levelUpNote(before, after)].filter(Boolean).join('。');
 }
 
-/** Survey map with numbered extracts. Cache each destination separately. */
+/** Survey map with numbered extracts, twice as fine where the page is drawn larger. Cache each destination separately. */
 export function minimapURL(m = MAPS.port) {
-  if (mapURLs.has(m.id)) return mapURLs.get(m.id);
+  const fine = UI.z > 1 ? 2 : 1, key = m.id + fine;
+  if (mapURLs.has(key)) return mapURLs.get(key);
   try {
     const rows = m.rows || [];
     const H = rows.length, W = H ? rows[0].length : 0;
     if (!W) return '';
-    const S = 4;
+    const S = 4 * fine;
     const c = document.createElement('canvas');
     c.width = W * S; c.height = H * S;
     const ctx = c.getContext('2d');
@@ -44,7 +46,8 @@ export function minimapURL(m = MAPS.port) {
       }
     }
     ctx.putImageData(img, 0, 0);
-    const T = S;
+    ctx.scale(fine, fine);
+    const T = 4, w4 = W * T, h4 = H * T;
     // danger zones (tier 3): dashed flare-red outline
     ctx.setLineDash([10, 7]);
     ctx.lineWidth = 3;
@@ -67,7 +70,7 @@ export function minimapURL(m = MAPS.port) {
     (m.extracts || []).forEach((e, i) => {
       const [x, y, w, h] = e.rect;
       let cx = (x + w / 2) * T, cy = (y + h / 2) * T;
-      cx = Math.max(20, Math.min(c.width - 20, cx)); cy = Math.max(20, Math.min(c.height - 20, cy));
+      cx = Math.max(20, Math.min(w4 - 20, cx)); cy = Math.max(20, Math.min(h4 - 20, cy));
       ctx.fillStyle = 'rgba(8,13,12,.85)';
       ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI * 2); ctx.fill();
       ctx.lineWidth = 4; ctx.strokeStyle = EX_COLOR[e.kind] || '#e8e4d8';
@@ -77,10 +80,10 @@ export function minimapURL(m = MAPS.port) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(String(i + 1), cx, cy + 1);
     });
-    mapURLs.set(m.id, c.toDataURL('image/png'));
+    mapURLs.set(key, c.toDataURL('image/png'));
     c.width = c.height = 1;
   } catch (e) { console.error('[screens] minimap', e); return ''; }
-  return mapURLs.get(m.id);
+  return mapURLs.get(key);
 }
 
 /** When an extract is open: 「常時」, 「不定期 55%」 … */

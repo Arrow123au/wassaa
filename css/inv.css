@@ -533,8 +533,8 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-ghost.on { display: block; }
 .inv-rot {
   position: fixed;
-  left: calc(var(--safe-l) + 16px);
-  bottom: calc(var(--safe-b) + 16px);
+  left: calc((var(--safe-l) + 16px) * var(--z, 1));
+  bottom: calc((var(--safe-b) + 16px) * var(--z, 1));
   z-index: 86;
   display: none;
   flex-direction: column;
@@ -554,7 +554,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   cursor: pointer;
 }
 .inv-rot.on { display: flex; }
-.inv-rot.right { left: auto; right: calc(var(--safe-r) + 16px); }
+.inv-rot.right { left: auto; right: calc((var(--safe-r) + 16px) * var(--z, 1)); transform-origin: 100% 100%; }
 .inv-rot svg { width: 26px; height: 26px; }
 .inv-rot:active { background: var(--slate-3); }
 
@@ -1126,7 +1126,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .port .mod-r { border-left: 0; border-top: 1px solid var(--line); padding-top: 6px; }
 .port .mod .mod-h { padding-right: 0; }
 .port .mod .mod-g { padding-right: 40px; }
-.port .mod-st { flex: 0 0 auto; height: min(236px, 32vh); }
+.port .mod-st { flex: 0 0 auto; height: min(236px, 32 * var(--vh)); }
 .port .ms { height: 48px; }
 
 .inv-bench { min-height: 44px; padding: 0 12px; font-size: 13px; margin-left: auto; }

@@ -3,6 +3,7 @@ import { G, saveState } from './core/state.js';
 import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
+import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady } from './core/save.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
@@ -105,6 +106,7 @@ function setInput(want) {
 // ------------------------------------------------------------------ settings
 function applySettings() {
   const s = (G.profile && G.profile.settings) || {};
+  safe(() => applyScale(), 'scale');
   safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7, music: s.music ?? 0.6 }), 'audio.volumes');
   safe(() => Audio.setTune(s.tune), 'audio.tune');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
@@ -329,7 +331,7 @@ function frame(now) {
     fps.acc += dt; fps.n++;
     if (fps.acc >= 0.5) {
       const st = Render.stats || {};
-      fps.el.textContent = Math.round(fps.n / fps.acc) + ' fps' + (st.ms != null ? ' · ' + st.ms.toFixed(1) + ' ms' : '') + (st.dpr ? ' · ' + st.dpr + 'x' : '');
+      fps.el.textContent = Math.round(fps.n / fps.acc) + ' fps' + (st.ms != null ? ' · ' + st.ms.toFixed(1) + ' ms' : '') + (st.dpr ? ' · ' + +st.dpr.toFixed(2) + 'x' : '');
       fps.acc = 0; fps.n = 0;
     }
   }
@@ -620,6 +622,7 @@ function boot(hotData) {
   if (recovered) save(p);
   Hot.snapshot(() => ({ profile: G.profile, at: Date.now() }));
 
+  safe(() => watchScale(() => G.profile?.settings?.uiScale), 'scale');
   safe(() => Audio.init(), 'audio.init');
   safe(() => Render.init($('game')), 'render.init');
   safe(() => Input.init($('scr-raid')), 'input.init');

@@ -14,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const opt = (k, d) => process.argv.find((v) => v.startsWith('--' + k + '='))?.slice(k.length + 3) ?? d;
 const port = Number(opt('port', 8799)), base = 'http://localhost:' + port + '/index.html?dev=1&seed=74&fog=light';
-const sizes = opt('size', '844x390,390x844,568x320,320x568,1280x800').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,shop,keep,reach').split(',');
+const sizes = opt('size', '844x390,390x844,568x320,320x568,1280x800,820x1180,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,shop,keep,reach').split(',');
 const shots = process.argv.includes('--shots'), dir = root + '.shots/pad/';
 if (shots) mkdirSync(dir, { recursive: true });
 

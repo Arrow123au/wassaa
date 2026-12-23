@@ -93,7 +93,9 @@ async function inPage() {
     },
     /** What breaks the shared rules on the visible part of a screen. */
     rules(sel) {
-      const box = document.querySelector(sel), out = [], lines = [], range = document.createRange(), px = (v) => parseFloat(v) || 0;
+      // lengths of the style as px of the window, where the boxes are measured: a large window draws the page larger (js/core/scale.js)
+      const z = Number(document.documentElement.style.getPropertyValue('--z')) || 1;
+      const box = document.querySelector(sel), out = [], lines = [], range = document.createRange(), px = (v) => (parseFloat(v) || 0) * z;
       const framed = (c) => px(c.borderTopWidth) >= 1 && px(c.borderBottomWidth) >= 1 && !/, 0\)$/.test(c.borderTopColor);
       /** The frame (a row, a button, a card with a border) that something between the heights t and b hangs out of; a badge on a corner is placed there on purpose. */
       const hangs = (from, t, b) => {
@@ -844,7 +846,8 @@ async function run(width, height, notch) {
   check(D + '図鑑: counts all 3,303 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/3303') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
-  check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .5, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
+  // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
+  check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .47, .53, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
   await press('.dx-r.r6');
   check(D + '図鑑: a rarity alone', await look(() => /2 \/ 84/.test(document.querySelector('.dx-say').textContent) && [...document.querySelectorAll('.dx-c')].every((e) => e.classList.contains('r6')) && document.querySelector('.dx-wall').scrollTop === 0));
   await press('.dx-c.dark >> nth=0');

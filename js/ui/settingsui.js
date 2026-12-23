@@ -1,6 +1,7 @@
 // 設定 (hub): the form, also used by the in-raid settings dialog.
 import { App } from '../core/app.js';
 import { G, saveState } from '../core/state.js';
+import { isPhone, coarse, OWN_MIN, OWN_MAX } from '../core/scale.js';
 import { Pad, PAD_MAP } from '../core/pad.js';
 import { awakeSounds } from '../core/awake.js';
 import { on } from '../core/events.js';
@@ -40,6 +41,9 @@ function settingDefs(opts) {
     { k: 'padSigns', type: 'seg', label: 'ボタンの絵', opts: [['auto', '自動'], ['ps', 'PS'], ['xbox', 'Xbox'], ['nin', 'Switch']] },
     { type: 'bind' },
     { sec: '画面' },
+    ...(isPhone(innerWidth, innerHeight, coarse()) ? [] : [
+      { k: 'uiScale', type: 'range', label: '文字と部品の大きさ', note: '画面に収まる大きさまで', min: OWN_MIN, max: OWN_MAX, step: 0.05, fmt: pct, late: true },
+      ...(canFill() ? [{ type: 'full' }] : [])]),
     { k: 'quality', type: 'seg', label: '画質', opts: [['low', '低'], ['med', '中'], ['high', '高']], note: 'カクつくときは「低」に' },
     { k: 'shake', type: 'toggle', label: '画面の揺れ' },
     { k: 'showFps', type: 'toggle', label: 'FPSを表示' },
@@ -54,7 +58,7 @@ function settingDefs(opts) {
   return list;
 }
 
-const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true, padRumble: true, padAwake: true, padDead: 0.15, padSwap: false, padSticks: false, padSigns: 'auto' };
+const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true, uiScale: 1, padRumble: true, padAwake: true, padDead: 0.15, padSwap: false, padSticks: false, padSigns: 'auto' };
 function getSetting(k) {
   const s = (G.profile && G.profile.settings) || {};
   return s[k] === undefined ? SET_DEFAULT[k] : s[k];
@@ -66,6 +70,8 @@ function rowHTML(d) {
   const note = d.note ? '<span class="st-note">' + signed(d.note, ph) + '</span>' : '';
   if (d.type === 'pad') return '<div class="st-row"><span class="st-lab">接続<span class="st-note ph" data-padtext>' + ph(padText()) + '</span></span></div>';
   if (d.type === 'bind') return bindHTML();
+  if (d.type === 'full') return '<div class="st-row"><span class="st-lab" id="st-full">全画面で表示<span class="st-note" data-fullnote>' + signed(fullNote(), ph) + '</span></span>' +
+    '<button class="btn small" type="button" data-st="full" aria-describedby="st-full">' + fullWord() + '</button></div>';
   if (d.type === 'range') {
     const n = Number(v) || 0;
     const frac = (n - d.min) / (d.max - d.min);
@@ -84,6 +90,21 @@ function rowHTML(d) {
   }
   return '';
 }
+
+// ------------------------------------------------------------------ the whole screen, on a computer and an iPad
+const filled = () => document.fullscreenElement || document.webkitFullscreenElement;
+function canFill() { try { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); } catch (e) { return false; } }   // not inside a frame that forbids it
+const fullWord = () => (filled() ? '元に戻す' : '全画面にする');
+// an iPad keeps the shoulder buttons of a controller for itself while a page fills the screen
+const fullNote = () => (isIOS() && Pad.state.on ? '全画面では、コントローラーの|{l1}{r1}{l2}{r2}が|効かないことがある' : isTouch() ? 'もう一度押すと戻る' : 'Escで戻る');
+function fill() {
+  const d = document, el = d.documentElement;
+  try {
+    const p = filled() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    if (p && p.catch) p.catch(() => App.toast('全画面にできなかった', 'warn'));
+  } catch (e) { App.toast('全画面にできなかった', 'warn'); }
+}
+if (typeof document !== 'undefined') for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { for (const b of document.querySelectorAll('[data-st="full"]')) b.textContent = fullWord(); });
 
 // ------------------------------------------------------------------ how to play: the bindings of js/core/input.js in words
 const HOW = {
@@ -130,7 +151,11 @@ function bind(btn, action) {
     btn.innerHTML = sign('do:' + action);
   }, { el: btn, line: '割り当てるボタンを押す。6秒待つと取り消し' });
 }
-on('pad', () => { if (typeof document !== 'undefined') for (const el of document.querySelectorAll('[data-padtext]')) el.innerHTML = ph(padText()); });
+on('pad', () => {
+  if (typeof document === 'undefined') return;
+  for (const el of document.querySelectorAll('[data-padtext]')) el.innerHTML = ph(padText());
+  for (const el of document.querySelectorAll('[data-fullnote]')) el.innerHTML = signed(fullNote(), ph);
+});
 
 const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える' };
 
@@ -191,6 +216,7 @@ export function bindSettings(root) {
     if (out) out.textContent = d && d.fmt ? d.fmt(v) : String(v);
     if (d) t.style.setProperty('--p', ((v - d.min) / (d.max - d.min)).toFixed(3));
     const now = performance.now();
+    if (d && d.late) return;                           // the slider itself would move away under the finger: it counts when he lets go
     if (now - lastApply > 90) { lastApply = now; setSetting(t.dataset.k, v); }
   });
   root.addEventListener('change', (e) => {
@@ -214,7 +240,8 @@ export function bindSettings(root) {
       for (const x of grp.children) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
       setSetting(k, b.dataset.v);
       App.sfx('ui_click');
-    } else if (b.dataset.st === 'bind') bind(b, k);
+    } else if (b.dataset.st === 'full') { App.sfx('ui_click'); fill(); }
+    else if (b.dataset.st === 'bind') bind(b, k);
     else if (b.dataset.st === 'unbind') {
       setSetting('padMap', null);
       App.sfx('ui_click'); App.toast('標準の割り当てに戻した', 'info');

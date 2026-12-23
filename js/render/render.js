@@ -47,6 +47,7 @@ import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
 import { emit } from '../core/events.js';
+import { sideOf } from '../core/scale.js';
 import { alphaSprite, calm, clamp, fbm, hash2, makeCanvas, sstep } from './soft.js';
 import * as HZ from './haze.js';
 import * as TH from './thrown.js';
@@ -62,6 +63,9 @@ const VIEW_LAND = 680;                  // landscape: world px across the (verti
                                         // south inside sight range (light fog 560) come into view sooner
 const ZOOM_LAND_MIN = 0.52;             // landscape widening never zooms out past this (actors stay readable)
 const ZOOM_MIN = 0.5, ZOOM_MAX = 1.5;
+const VIEW_MOST = 720;                  // ... but a very large window zooms in further: its short side never shows more world px than this
+const SIDE_RGB = '9,14,13', SIDE_FOG = 260;                   // CSS px in which the fog at the sides of an ultrawide window closes, half of it on either side of the edge
+const FOG_PX = 6e5;                     // px of the fog buffer at most (it is soft anyway)
 const BAND_PAD = 24;                    // CSS px the player keeps from the HUD's top band / weapon card (look-ahead)
 const CHUNK_TILES = 16;                 // preferred chunk size (tiles); halved while a chunk would exceed 1024 px
 const CHUNK_MAX_PX = 1024;
@@ -92,11 +96,11 @@ const WN = 34;                          // wisp pool size
 const DIM_CUT = 0.5;                    // inside the polygon but outside the cone: darkness × (1 - DIM_CUT)
 const TIDE_STEPS = 16;
 
-const QUAL = {
-  min: { name: 'min', fx: 'low', rank: 0, dpr: 0.75, fog: 4, wA: 4, wB: 0 },   // auto ladder only
-  low: { name: 'low', fx: 'low', rank: 1, dpr: 1, fog: 4, wA: 5, wB: 0 },
-  med: { name: 'med', fx: 'med', rank: 2, dpr: 1.5, fog: 2, wA: 9, wB: 3 },
-  high: { name: 'high', fx: 'high', rank: 3, dpr: 2, fog: 2, wA: 12, wB: 5 },
+const QUAL = {   // px: of the canvas at most, however large the window is
+  min: { name: 'min', fx: 'low', rank: 0, dpr: 0.75, px: 1.2e6, fog: 4, wA: 4, wB: 0 },   // auto ladder only
+  low: { name: 'low', fx: 'low', rank: 1, dpr: 1, px: 2.1e6, fog: 4, wA: 5, wB: 0 },
+  med: { name: 'med', fx: 'med', rank: 2, dpr: 1.5, px: 3.7e6, fog: 2, wA: 9, wB: 3 },
+  high: { name: 'high', fx: 'high', rank: 3, dpr: 2, px: 8.3e6, fog: 2, wA: 12, wB: 5 },
 };
 const LADDER = [QUAL.min, QUAL.low, QUAL.med, QUAL.high];
 
@@ -120,7 +124,7 @@ export function viewZoom(w, h) {
   let z = short / VIEW_SHORT;
   const k = clamp((w / h - 1) / 0.3, 0, 1);
   if (k > 0) z = Math.max(Math.min(z, ZOOM_LAND_MIN), short / (VIEW_SHORT + (VIEW_LAND - VIEW_SHORT) * k));
-  return clamp(z, ZOOM_MIN, ZOOM_MAX);
+  return clamp(z, ZOOM_MIN, Math.max(ZOOM_MAX, short / VIEW_MOST));
 }
 
 /**
@@ -157,6 +161,7 @@ const MEM_NIGHT = fogTable([3, 7, 12, 0.94], [148, 164, 162, 0.92]);
 /* ============================================================================================ state */
 let cv = null, ctx = null, ro = null;
 let cssW = 0, cssH = 0, W = 0, H = 0;
+let side = 0;                             // CSS px at the left and right of an ultrawide window that show nothing but fog
 let dpr = 1;            // device px per CSS px
 let S = 1;              // device px per world px (zoom × dpr, quantised so chunk sizes are integers)
 let zoom = 1;           // CSS px per world px
@@ -370,8 +375,8 @@ function readSize() {
   if (!(w > 1 && h > 1)) return false;
   let dev = 1;
   try { dev = window.devicePixelRatio || 1; } catch (e) { dev = 1; }
-  const d = debug.dpr > 0 ? debug.dpr : qual.dpr < 1 ? qual.dpr : Math.max(1, Math.min(dev, qual.dpr));
-  cssW = w; cssH = h; dpr = d;
+  const d = debug.dpr > 0 ? debug.dpr : Math.min(qual.dpr < 1 ? qual.dpr : Math.max(1, Math.min(dev, qual.dpr)), Math.sqrt(qual.px / (w * h)));
+  cssW = w; cssH = h; dpr = d; side = sideOf(w, h);
   const nw = Math.max(1, Math.round(w * d)), nh = Math.max(1, Math.round(h * d));
   if (cv.width !== nw || cv.height !== nh) {
     cv.width = nw; cv.height = nh;
@@ -392,7 +397,7 @@ function readSize() {
 
   // fog buffer: its resolution follows CSS px (1/2, 'low' 1/4), not device px -- the fog is soft anyway and
   // its passes are fill-rate bound, so a dpr-2 canvas must not quadruple their cost
-  fogDiv = qual.fog * d;
+  fogDiv = Math.max(qual.fog, Math.sqrt(w * h / FOG_PX)) * d;
   const nfw = Math.max(1, Math.ceil(W / fogDiv)), nfh = Math.max(1, Math.ceil(H / fogDiv));
   if (F && (F.width !== nfw || F.height !== nfh)) { F.width = nfw; F.height = nfh; }
   fw = nfw; fh = nfh;
@@ -702,7 +707,7 @@ function updateCamera(raid, dt) {
   }
   // through a scope: far enough that the end of the wedge comes into the picture, never more than half the half view
   if (sZk > 0 && !p.dead) {
-    const c = Math.cos(p.face), s = Math.sin(p.face), hw = cssW * 0.5 / zoom, hh = cssH * 0.5 / zoom;
+    const c = Math.cos(p.face), s = Math.sin(p.face), hw = (cssW * 0.5 - side) / zoom, hh = cssH * 0.5 / zoom;
     const nx = Math.min(hw * 0.52, Math.abs(c) * sR2 + 40 - hw), ny = Math.min(hh * 0.6, Math.abs(s) * sR2 + 40 - hh);
     if (nx > tx * Math.sign(c)) tx = nx * Math.sign(c);
     if (ny > ty * Math.sign(s)) ty = ny * Math.sign(s);
@@ -724,7 +729,7 @@ function updateCamera(raid, dt) {
   let cx = ancX + lookX, cy = ancY + lookY;
   // stay over the map: at most CAM_EDGE of the half view beyond its edge (spawns sit on the map edge, the
   // player must not end up under the thumb controls); outside the map is drawn as fog
-  const hw = cssW * 0.5 / zoom, hh = cssH * 0.5 / zoom;
+  const hw = (cssW * 0.5 - side) / zoom, hh = cssH * 0.5 / zoom;
   const mx = hw * CAM_EDGE, my = hh * CAM_EDGE;
   const mw = map.w * T, mh = map.h * T;
   if (mw + 2 * mx <= 2 * hw) cx = mw * 0.5; else cx = clamp(cx, hw - mx, mw + mx - hw);
@@ -742,7 +747,8 @@ function updateCamera(raid, dt) {
   try { const sh = FX.getShake(); if (sh) { shx = sh.x || 0; shy = sh.y || 0; } } catch (e) { /* no shake */ }
   ox = Math.round(W * 0.5 - cx * S + shx * dpr);
   oy = Math.round(H * 0.5 - cy * S + shy * dpr);
-  vx0 = -ox / S; vy0 = -oy / S; vx1 = (W - ox) / S; vy1 = (H - oy) / S;
+  const cut = side ? (side - SIDE_FOG / 2) * dpr : 0;   // nothing is painted under closed fog
+  vx0 = (cut - ox) / S; vy0 = -oy / S; vx1 = (W - cut - ox) / S; vy1 = (H - oy) / S;
 }
 
 /* ============================================================================================ wisps */
@@ -981,6 +987,19 @@ function litPath(f) {
   f.closePath();
 }
 
+/** An ultrawide window sees no further to the sides than a 16:9 one: there the fog is closed. */
+function closeSides(f) {
+  const k = dpr / fogDiv, a = (side - SIDE_FOG / 2) * k, b = (side + SIDE_FOG / 2) * k;
+  f.setTransform(1, 0, 0, 1, 0, 0);
+  f.globalAlpha = 1;
+  f.fillStyle = 'rgb(' + SIDE_RGB + ')'; f.fillRect(0, 0, a + 1, fh); f.fillRect(fw - a - 1, 0, a + 1, fh);
+  for (const [x0, x1] of [[a, b], [fw - a, fw - b]]) {
+    const g = f.createLinearGradient(x0, 0, x1, 0);
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, 'rgba(' + SIDE_RGB + ',' + sstep(1 - i / 4).toFixed(3) + ')');
+    f.fillStyle = g; f.fillRect(Math.min(x0, x1), 0, b - a, fh);
+  }
+}
+
 function drawFog(raid, p, t) {
   const f = fctx;
   if (!f || !SPR || fw < 2) return;
@@ -1091,6 +1110,7 @@ function drawFog(raid, p, t) {
     f.fillRect(0, 0, fw, fh);
     f.globalAlpha = 1;
   }
+  if (side) closeSides(f);
   if (raid.blind && !p.dead) HZ.drawBlind(raid.blind, fw, fh);
 
   if (debug.prof) profMark(profT, 7, f);
@@ -1491,7 +1511,7 @@ function drawMarks(raid, t) {
     if (markS[slot] !== m) { markS[slot] = m; markT[slot] = t; }
     if (!m || !a.seenByPlayer) continue;
     const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr - (a.r || 12) * zoom - 17;
-    if (sx < -24 || sx > cssW + 24 || sy < -24 || sy > cssH + 24) continue;
+    if (sx < side - 24 || sx > cssW - side + 24 || sy < -24 || sy > cssH + 24) continue;
     if (m > 2) { drawDoing(g, a, m, sx, sy, t); continue; }
     const age = t - markT[slot];
     const pop = age >= 0 && age < 0.24 ? 1 + 0.55 * (1 - age / 0.24) : 1, h = MARK_R * 1.4 * pop;

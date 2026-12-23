@@ -1,6 +1,8 @@
 // The inventory with a keyboard or a screen reader. Tab goes from grid to grid (each is one stop) and to the buttons; the arrow keys go
 // from item to item, wherever the next one lies; Enter opens the card, Shift + Enter moves the item as a double tap does (invui.js).
 // While a card or a pane is open, Tab and the arrows up and down stay inside it, and closing it gives the focus back.
+import { rectOf } from '../core/scale.js';
+
 const inView = (e) => e.checkVisibility ? e.checkVisibility() : !!e.offsetParent;
 
 /**
@@ -31,11 +33,11 @@ export function moveFocus(root, key) {
   const box = at && root.contains(at) && at !== root ? at : null;
   if (!box) return go(all.find((e) => e.closest('.il-scroll')) || all[0]);
   if (box.matches('.ig, .inv-slots')) { const f = all.find((e) => box.contains(e)); if (f) return go(f); }
-  const a = box.getBoundingClientRect(), hor = key === 'ArrowLeft' || key === 'ArrowRight', sign = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
+  const a = rectOf(box), hor = key === 'ArrowLeft' || key === 'ArrowRight', sign = key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 1;
   let best = null, low = Infinity;
   for (const e of all) {
     if (e === box) continue;
-    const b = e.getBoundingClientRect();
+    const b = rectOf(e);
     const gap = hor ? (sign > 0 ? b.left - a.right : a.left - b.right) : (sign > 0 ? b.top - a.bottom : a.top - b.bottom);
     if (gap < -4) continue;
     const off = hor ? Math.max(0, b.top - a.bottom, a.top - b.bottom) + Math.abs(b.top - a.top) * 0.2 : Math.max(0, b.left - a.right, a.left - b.right) + Math.abs(b.left - a.left) * 0.2;

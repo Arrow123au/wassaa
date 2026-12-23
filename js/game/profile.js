@@ -28,7 +28,7 @@ export function emptyLoadout(pouch = null) {
 
 export function defaultSettings() {
   return { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, quality: 'med', showFps: false, voice: false,
-    controlScale: 1, controlOpacity: 1, silentAudio: false, shake: true, fullscreen: true,
+    controlScale: 1, controlOpacity: 1, silentAudio: false, shake: true, fullscreen: true, uiScale: 1,
     padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null };   // the controller (core/pad.js)
 }
 

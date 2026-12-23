@@ -30,6 +30,8 @@
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
+  --vw: 1vw;   /* 1/100 of the page the parts are laid out in; other than vw and vh it follows the scale below */
+  --vh: 1vh;
   --radius: 8px;
   --ease: cubic-bezier(.2, .7, .2, 1);
 }
@@ -63,6 +65,29 @@ img, canvas, svg { display: block; }
 ::selection { background: var(--red); color: #fff; }
 
 #app { position: fixed; inset: 0; overflow: hidden; }
+
+/* ---- a large window (js/core/scale.js): these layers are laid out in a page of the window's size / --z and drawn --z times as large.
+   Everything inside them counts in px of that page; #game counts in px of the window. At a scale of 1 the class is not there. */
+:root.scaled {
+  --vw: calc(1vw / var(--z));
+  --vh: calc(1vh / var(--z));
+  --safe-t: calc(env(safe-area-inset-top, 0px) / var(--z));
+  --safe-b: calc(env(safe-area-inset-bottom, 0px) / var(--z));
+}
+/* the drawn size of a layer can come out a fraction of a px larger than its screen: nothing may scroll the screen by that */
+.scaled :is(#app, .screen) { overflow: clip; }
+:root:is(.scaled, .wide) {   /* .wide: an ultrawide window, whose sides stay empty */
+  --safe-r: calc(env(safe-area-inset-right, 0px) / var(--z, 1) + var(--side, 0px));
+  --safe-l: calc(env(safe-area-inset-left, 0px) / var(--z, 1) + var(--side, 0px));
+}
+.scaled :is(#scr-title, #scr-hub, #scr-result, #hud, .hud-under, .tc-layer, #inv-overlay, #modal) {
+  right: auto; bottom: auto; width: calc(100% / var(--z)); height: calc(100% / var(--z)); transform: scale(var(--z)); transform-origin: 0 0;
+}
+/* what lies above the layers has a place of its own in the window (its distances from the edges are * --z); `scale` comes on top of the
+   `transform` that a rule or a script gives it, so that this one counts in px of the page */
+.scaled :is(#toasts, #err, #fps, #padring, #padbar, .inv-ghost, .inv-rot) { scale: var(--z); }
+.scaled :is(#padring, .inv-ghost) { transform-origin: 0 0; }
+.scaled :is(#padbar, #err, .inv-rot) { transform-origin: 0 100%; }
 
 /* ---- screens */
 .screen { position: absolute; inset: 0; display: none; overflow: hidden; }
@@ -188,10 +213,11 @@ img, canvas, svg { display: block; }
 /* ---- toasts (dialog.js) */
 #toasts {
   position: fixed;
-  top: calc(var(--safe-t) + 78px);
+  top: calc((var(--safe-t) + 78px) * var(--z, 1));
   left: 50%;
+  transform-origin: 50% 0;
   z-index: 90;
-  width: min(92vw, 420px);
+  width: min(92 * var(--vw), 420px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -199,7 +225,7 @@ img, canvas, svg { display: block; }
   gap: 6px;
   pointer-events: none;
 }
-body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-screen="result"] #toasts { top: calc(var(--safe-t) + 12px); }
+body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-screen="result"] #toasts { top: calc((var(--safe-t) + 12px) * var(--z, 1)); }
 .toast {
   max-width: 100%;
   padding: 8px 14px;
@@ -230,7 +256,7 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
   gap: 10px;
   background: radial-gradient(120% 90% at 50% 60%, #1b2825 0%, var(--slate-1) 55%, var(--slate-0) 100%);
 }
-.boot-logo { font: 800 clamp(40px, 9vw, 72px)/1 var(--f-num); color: var(--bone); }
+.boot-logo { font: 800 clamp(40px, 9 * var(--vw), 72px)/1 var(--f-num); color: var(--bone); }
 .boot-sub { color: var(--mist); font-size: 14px; }
 .boot-fail { color: var(--red); font-size: 14px; padding: 0 24px; text-align: center; }
 .boot-fail.slow { color: var(--mist); }
@@ -240,9 +266,9 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
   align-items: center;
   min-height: 46px;
   position: fixed;
-  left: calc(var(--safe-l) + 8px);
-  right: calc(var(--safe-r) + 8px);
-  bottom: calc(var(--safe-b) + 8px);
+  left: calc((var(--safe-l) + 8px) * var(--z, 1));
+  right: calc((var(--safe-r) + 8px) * var(--z, 1));
+  bottom: calc((var(--safe-b) + 8px) * var(--z, 1));
   z-index: 150;
   padding: 8px 44px 8px 12px;
   border: 1px solid var(--red-2);
@@ -252,6 +278,7 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
   font-size: 12px;
   line-height: 1.4;
 }
+.scaled #err { right: auto; width: calc(100% / var(--z) - var(--safe-l) - var(--safe-r) - 16px); }
 #err[hidden] { display: none; }
 #err .err-x {
   position: absolute;
@@ -267,8 +294,9 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
 }
 #fps {
   position: fixed;
-  right: calc(var(--safe-r) + 8px);
-  bottom: calc(var(--safe-b) + 4px);
+  right: calc((var(--safe-r) + 8px) * var(--z, 1));
+  bottom: calc((var(--safe-b) + 4px) * var(--z, 1));
+  transform-origin: 100% 100%;
   z-index: 95;
   font: 500 12px/1 var(--f-num);
   color: var(--mist);
@@ -284,6 +312,6 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important; scroll-behavior: auto !important;
+    transition: none !important; scroll-behavior: auto !important;
   }
 }

@@ -3,6 +3,7 @@
 // themselves are deployui, shopui, careui, jobsui, dexui, recordsui, settingsui and resultui; hubparts.js lists the tabs.
 // Every value from items/profile goes into HTML through esc().
 import { esc } from '../core/util.js';
+import { rectOf } from '../core/scale.js';
 import { def, itemSize, itemBadge } from '../game/itemutil.js';
 import { nm } from './dialog.js';
 
@@ -257,7 +258,7 @@ export function longList(pane, box, scroller, o) {
   };
   const measure = () => {
     width = box.clientWidth; view = scroller.clientHeight;
-    top = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    top = rectOf(box).top - rectOf(scroller).top + scroller.scrollTop;
     cols = o.min ? Math.max(1, Math.floor((width + (o.gap || 0)) / (o.min + (o.gap || 0)))) : 1;
     box.style.height = Math.max(0, Math.ceil(o.n / cols) * o.h - (o.gap || 0)) + 'px';
   };
