@@ -29,7 +29,8 @@ export function emptyLoadout(pouch = null) {
 export function defaultSettings() {
   return { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, quality: 'med', showFps: false, voice: false,
     controlScale: 1, controlOpacity: 1, silentAudio: false, shake: true, fullscreen: true,
-    padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null };   // the controller (core/pad.js)
+    padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null,   // the controller (core/pad.js)
+    keyMap: null, keySigns: true };   // the keyboard (core/keys.js)
 }
 
 /** Add n units of a (possibly stackable) item id to a grid, splitting into stacks. Returns units not placed. */

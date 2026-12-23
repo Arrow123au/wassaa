@@ -11,6 +11,7 @@ import { newItem, def } from './game/itemutil.js';
 import { Raid } from './raid/raid.js';
 import { Input } from './core/input.js';
 import { Pad } from './core/pad.js';
+import { Keys } from './core/keys.js';
 import { stayAwake, awakeTouch, awakeWaits } from './core/awake.js';
 import { Audio } from './core/audio.js';
 import { FX } from './render/fx.js';
@@ -109,6 +110,7 @@ function applySettings() {
   safe(() => Audio.setTune(s.tune), 'audio.tune');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Pad.setOptions({ dead: s.padDead ?? 0.15, swap: !!s.padSwap, swapSticks: !!s.padSticks, rumble: s.padRumble !== false, signs: s.padSigns || 'auto', map: s.padMap }), 'pad.options');
+  safe(() => Keys.setOptions({ map: s.keyMap }), 'keys.options');
   awakeOn = s.padAwake !== false;
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
   // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)
@@ -485,7 +487,7 @@ function askConflict(local, remote) {
 // ------------------------------------------------------------------ dev helpers (QA automation)
 function devHandle() {
   return {
-    G, App, Input, Pad, PadNav, Bags, Render, HUD, InvUI, Screens, Audio, FX, emit, save, VERSION,
+    G, App, Input, Pad, Keys, PadNav, Bags, Render, HUD, InvUI, Screens, Audio, FX, emit, save, VERSION,
     /** Give an item to the stash (hub) or the player's carried grids (raid). */
     give(id, n = 1) {
       if (!def(id) || def(id).missing) return 'unknown item ' + id;
@@ -627,7 +629,7 @@ function boot(hotData) {
   safe(() => InvUI.init(), 'invui.init');
   safe(() => Screens.init(), 'screens.init');
   Pad.driven = true;
-  safe(() => { Pad.init(); PadNav.init(); addPlaces(); }, 'pad.init');
+  safe(() => { Pad.init(); Keys.init(); PadNav.init(); addPlaces(); }, 'pad.init');
   initPresent();
   wireApp();
   wireEvents();

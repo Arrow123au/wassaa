@@ -1126,14 +1126,35 @@ try {
     s = await st(page);
     const cOn = s.sneak;
     await page.keyboard.press('KeyC');
-    await page.keyboard.down('ControlLeft');
+    await frames(page, 2);
+    const cOff = !(await st(page)).sneak;
+    await page.keyboard.down('KeyC');
+    await page.waitForTimeout(320);
+    const cHeld = (await st(page)).sneak;
+    await page.keyboard.up('KeyC');
+    await frames(page, 2);
+    const cEnd = !(await st(page)).sneak;
+    await page.keyboard.down('ControlLeft');                     // Ctrl does nothing any more: with W it would close the tab
     await frames(page, 2);
     s = await st(page);
-    const ctrlOn = s.sneak;
     await page.keyboard.up('ControlLeft');
+    check('keyboard: C toggles sneak, held it sneaks as long as it is held; Ctrl does nothing', cOn && cOff && cHeld && cEnd && !s.sneak, JSON.stringify({ cOn, cOff, cHeld, cEnd, ctrl: s.sneak }));
+    // the right mouse button aims without firing, also while the left one is pressed and let go
+    await tt(page, () => __tt.reset());
+    await page.mouse.move(900, 300);
+    await page.mouse.down({ button: 'right' });
     await frames(page, 2);
-    s = await st(page);
-    check('keyboard: C toggles sneak, Ctrl sneaks while held', cOn && ctrlOn && !s.sneak);
+    const ra = await st(page);
+    await page.mouse.down();
+    await frames(page, 2);
+    const rb0 = await st(page);
+    await page.mouse.up();
+    await frames(page, 2);
+    const rc = await st(page);
+    await page.mouse.up({ button: 'right' });
+    await frames(page, 2);
+    const rd = await st(page);
+    check('mouse: the right button held aims without firing, the left one fires meanwhile', ra.aimActive && !ra.fire && rb0.aimActive && rb0.fire && rc.aimActive && !rc.fire && !rd.aimActive && !rd.fire, JSON.stringify([ra, rb0, rc, rd].map((q) => [q.aimActive, q.fire])));
     // typing in an input is ignored
     await page.evaluate(() => { const i = document.createElement('input'); i.id = 'tmpin'; document.body.appendChild(i); i.focus(); });
     await tt(page, () => __tt.reset());

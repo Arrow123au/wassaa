@@ -12,6 +12,7 @@
 // side-effect free. update() does not allocate (DOM transform strings are built only when a stick moves).
 import { clamp } from './util.js';
 import { Pad } from './pad.js';
+import { Keys, codeOf } from './keys.js';
 import { on as listen } from './events.js';
 
 /* ------------------------------------------------------------------------------------------------
@@ -76,21 +77,14 @@ const ENABLE_GRACE = 300;        // ms after re-enabling (an overlay closed): no
 const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
 
 /** Every action pressed() knows. */
-const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'heal', 'throw', 'throwNext', 'inventory', 'map', 'body', 'guide', 'pause', 'sprint', 'sneak', 'tapshot']);
+const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'weapon1', 'weapon2', 'heal', 'eat', 'throw', 'throwNext', 'inventory', 'map', 'body', 'guide', 'pause', 'sprint', 'sneak', 'tapshot']);
 /** Actions that the keyboard still registers while disabled (so the same key closes an overlay). */
 const SYSTEM = { inventory: 1, map: 1, pause: 1 };
 
-// Keyboard: KeyboardEvent.code -> action (press) / movement / hold.
-const KEY_PRESS = {
-  KeyR: 'reload', KeyQ: 'swap', KeyH: 'heal', KeyF: 'interact', KeyE: 'interact', KeyT: 'throwNext',
-  Tab: 'inventory', KeyI: 'inventory', KeyM: 'map', Escape: 'pause', KeyP: 'pause', KeyC: 'sneak',
-};
-const KEY_MOVE = { KeyW: 0, ArrowUp: 0, KeyS: 1, ArrowDown: 1, KeyA: 2, ArrowLeft: 2, KeyD: 3, ArrowRight: 3 };
-const KEY_SHIFT = { ShiftLeft: 1, ShiftRight: 1 };
-const KEY_CTRL = { ControlLeft: 1, ControlRight: 1 };
-const KEY_THROW = 'KeyG';        // held: aim at the cursor; let go: throw; Esc or the right mouse button: call it off
-// e.key fallback when e.code is empty (some virtual keyboards)
-const KEY_FALLBACK = { Escape: 'Escape', Esc: 'Escape', Tab: 'Tab', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft', Control: 'ControlLeft', ' ': 'Space' };
+// Keyboard: which key does what is said in keys.js (KEY_MAP, or the player's own assignment). These are held; `throw` aims at the cursor,
+// letting go throws, Esc or the right mouse button calls it off. All others are presses.
+const KEY_DIR = { up: 0, down: 1, left: 2, right: 3 };
+const SNEAK_HOLD = 250;          // ms: held longer than this, the key for the quiet step counts only as long as it is held
 
 // Controller: which button does what is said in pad.js (PAD_MAP, or the player's own assignment). `fire`, `aim` and `throw` are held;
 // the throw is aimed with the right stick and thrown by letting go, and the button that goes back in the menus (○) calls it off (Pad.off).
@@ -143,6 +137,7 @@ const state = {
   throwAim: { on: false, x: 0, y: 0 },
   mouse: { x: 0, y: 0, active: false },
   touch: false, pad: false,      // what is in the player's hands: the screen, the controller, else keys and mouse
+  on: true,                      // false while an overlay has the hands (enable)
 };
 
 let inited = false;
@@ -216,7 +211,7 @@ const hints = { move: null, aim: null };
 // ---- pointers: pointerId -> owner (mv | am | OWN_MOUSE | button record)
 const OWN_MOUSE = { mouse: true };
 const owners = new Map();
-let mouseFire = false;
+let mouseFire = false, mouseAim = false;
 let mouseRefX = NaN, mouseRefY = NaN;   // first mouse sample since touch mode began (fake-move filter)
 
 // ---- throw: src = who holds it ('touch' | 'key' | 'pad', '' nobody), out = the finger has left the button once,
@@ -230,9 +225,10 @@ const pressT = Object.create(null);
 for (const a of ACTIONS) pressT[a] = 0;
 
 // ---- keyboard
-const keyDown = Object.create(null);   // code -> true while held
+const keyDown = Object.create(null);   // code -> its action, while held
 const kbDir = [0, 0, 0, 0];             // up, down, left, right held counts
-let shiftHeld = false, ctrlHeld = false;
+let sprintKeys = 0;                     // held keys for running
+let sneakT = 0, sneakWas = false;       // the quiet step: since when its key is down (0 it is not), and whether it was on before
 
 // ---- sprint / sneak
 let sprintToggle = false, sprintToggleMoved = false, sprintRest = 0;
@@ -777,10 +773,11 @@ function onPointerDown(e) {
     useMouse();
     state.mouse.x = x; state.mouse.y = y;
     if (e.cancelable) e.preventDefault();
-    if (e.button === 2 && thr.src) { throwOff(); return; }
     const b = controlsVisible() ? hitButton(x, y) : null;
     if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
-    if (e.button === 0 && nowMs() >= graceUntil) { owners.set(id, OWN_MOUSE); capture(id); mouseFire = true; fireLatch = true; }
+    if (e.button !== 0 && e.button !== 2) return;
+    owners.set(id, OWN_MOUSE); capture(id);
+    mouseButtons(e.buttons || (e.button ? 2 : 1));
     return;
   }
   // touch / pen
@@ -797,11 +794,21 @@ function onPointerDown(e) {
   // anything else: ignored (centre / top strip)
 }
 
+/** What the buttons of the mouse do: left fires, right aims without firing and calls a throw off. The second one to go down comes as a move. */
+function mouseButtons(b) {
+  const left = (b & 1) !== 0, right = (b & 2) !== 0;
+  if (left && !mouseFire && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }
+  if (!left) mouseFire = false;
+  if (right && !mouseAim && thr.src && !thr.off) throwOff();
+  mouseAim = right;
+}
+
 function inZone(z, x, y) { return x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h; }
 
 function onPointerMove(e) {
   const o = owners.get(e.pointerId);
   if (o === undefined) return;
+  if (o === OWN_MOUSE) { if (e.button >= 0) mouseButtons(e.buttons); return; }
   if (o === mv || o === am) {
     if (e.cancelable) e.preventDefault();
     stickMove(o, e.clientX - rect.left, e.clientY - rect.top);
@@ -818,7 +825,7 @@ function onPointerEnd(e) {
   owners.delete(id);
   const cancelled = e.type !== 'pointerup';
   if (o === mv || o === am) stickEnd(o, e.timeStamp || nowMs(), cancelled);
-  else if (o === OWN_MOUSE) mouseFire = false;
+  else if (o === OWN_MOUSE) mouseFire = mouseAim = false;
   else buttonUp(o, cancelled);
 }
 
@@ -836,7 +843,7 @@ function onWindowPointerMove(e) {
 }
 
 function onWheel(e) {
-  if (!enabled) return;
+  if (!enabled || e.ctrlKey) return;                          // with Ctrl the browser makes the page larger
   if (e.cancelable) e.preventDefault();
   let dy = e.deltaY;
   if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 400;
@@ -865,64 +872,64 @@ function releaseAll(keys) {
     owners.delete(id);
     try { if (layer) layer.releasePointerCapture(id); } catch (e) { /* ignore */ }
     if (o === mv || o === am) stickEnd(o, nowMs(), true);
-    else if (o === OWN_MOUSE) mouseFire = false;
+    else if (o === OWN_MOUSE) mouseFire = mouseAim = false;
     else { o.downN = 0; applyBtn(o); }
   }
   throwEnd(false);
-  mouseFire = false; fireLatch = false; aimLinger = 0;
+  mouseFire = mouseAim = false; fireLatch = false; aimLinger = 0;
   autoSprint = false; sprintLock = false; sprintHold = 0;
-  if (keys) {
-    for (const k in keyDown) delete keyDown[k];
-    kbDir[0] = kbDir[1] = kbDir[2] = kbDir[3] = 0;
-    shiftHeld = false; ctrlHeld = false;
-  }
+  if (keys) releaseKeys();
+}
+
+function releaseKeys() {
+  for (const k in keyDown) delete keyDown[k];
+  kbDir[0] = kbDir[1] = kbDir[2] = kbDir[3] = 0;
+  sprintKeys = 0;
+  if (thr.src === 'key') throwEnd(false);
+  if (sneakT) sneakUp();
 }
 
 /* ------------------------------------------------------------------------------------------------
  * Keyboard
  * ---------------------------------------------------------------------------------------------- */
-function keyCode(e) { return e.code || KEY_FALLBACK[e.key] || ''; }
-
 /** True while the root is rendered (the game hides inactive screens with display:none). */
 function rootShown() {
   return !!root && root.isConnected !== false && root.getClientRects().length > 0;
 }
 
+/** The quiet step: a tap switches it on or off; held longer, it is on only as long as the key is down. */
+function sneakDown() { sneakT = nowMs() || 1; sneakWas = sneakToggle; if (!sneakWas) toggleSneak(); }
+function sneakUp() { const long = nowMs() - sneakT >= SNEAK_HOLD; sneakT = 0; if (sneakToggle && (sneakWas || long)) toggleSneak(); }
+
 function onKeyDown(e) {
-  if (e.isComposing || e.keyCode === 229) return;
-  const t = e.target;
-  if (isTypingTarget(t) || isTypingTarget(document.activeElement)) return;
-  const code = keyCode(e);
-  const act = KEY_PRESS[code];
-  const dir = KEY_MOVE[code];
-  const isShift = KEY_SHIFT[code] === 1, isCtrl = KEY_CTRL[code] === 1;
-  const mapped = act !== undefined || dir !== undefined || isShift || isCtrl || code === 'Space' || code === KEY_THROW;
-  if (!mapped) return;
-  if (e.metaKey || (e.altKey && !isCtrl)) return;            // leave OS / browser shortcuts alone
-  if (!rootShown()) return;                                   // raid screen not displayed: menus keep Tab/Space/arrows
-  if (!enabled && !(act && SYSTEM[act])) return;              // disabled: only inventory / map / pause
-  if (e.cancelable) e.preventDefault();                       // Tab, arrows, Space, Ctrl+key combos ...
-  if (keyDown[code] || e.repeat) return;                      // auto-repeat never re-triggers
-  keyDown[code] = true;
-  if (e.isTrusted !== false) useKeyboard();                   // the back gesture of a phone comes as a made-up Escape (invui.js)
-  if (dir !== undefined) { kbDir[dir]++; return; }
-  if (isShift) { shiftHeld = true; sprintBlocked = false; sneakToggle = false; press('sprint'); return; }
-  if (isCtrl) { ctrlHeld = true; return; }
-  if (code === KEY_THROW) { throwStart('key'); return; }
-  if (act === 'pause' && enabled && thr.src && !thr.off) { throwOff(); return; }
-  if (act === 'sneak') { toggleSneak(); return; }
-  if (act) press(act);
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;     // the menus have used it; the shortcuts of browser and system are left alone
+  if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) return;
+  const code = codeOf(e), act = Keys.actionOf(code);                       // not e.key nor isComposing: with a Japanese IME switched on they say nothing
+  if (!act || !rootShown()) return;                                        // raid screen not displayed: menus keep Tab, Space and arrows
+  if (!enabled && !SYSTEM[act]) return;                                    // disabled: only inventory / map / pause
+  if (e.cancelable) e.preventDefault();                                    // Tab, arrows, Space ...
+  if (keyDown[code] || e.repeat) return;                                   // auto-repeat never re-triggers
+  keyDown[code] = act;
+  if (e.isTrusted !== false) useKeyboard();                                // the back gesture of a phone comes as a made-up Escape (invui.js)
+  const dir = KEY_DIR[act];
+  if (dir !== undefined) kbDir[dir]++;
+  else if (act === 'sprint') { sprintKeys++; sprintBlocked = false; sneakToggle = false; press('sprint'); }
+  else if (act === 'throw') throwStart('key');
+  else if (act === 'sneak') { if (!sneakT) sneakDown(); }
+  else if (act === 'pause' && enabled && thr.src && !thr.off) throwOff();
+  else press(act);
 }
 
 function onKeyUp(e) {
-  const code = keyCode(e);
-  if (!keyDown[code]) return;
+  if (e.key === 'Meta') { releaseKeys(); return; }                         // a Mac does not tell which keys go up while Cmd is down
+  const code = codeOf(e), act = keyDown[code];
+  if (!act) return;
   delete keyDown[code];
-  const dir = KEY_MOVE[code];
-  if (dir !== undefined) { if (kbDir[dir] > 0) kbDir[dir]--; return; }
-  if (code === KEY_THROW && thr.src === 'key') { throwEnd(true); return; }
-  if (KEY_SHIFT[code] === 1) shiftHeld = !!(keyDown.ShiftLeft || keyDown.ShiftRight);
-  if (KEY_CTRL[code] === 1) ctrlHeld = !!(keyDown.ControlLeft || keyDown.ControlRight);
+  const dir = KEY_DIR[act];
+  if (dir !== undefined) { if (kbDir[dir] > 0) kbDir[dir]--; }
+  else if (act === 'sprint') { if (sprintKeys > 0) sprintKeys--; }
+  else if (act === 'throw') { if (thr.src === 'key') throwEnd(true); }
+  else if (act === 'sneak' && sneakT && !Object.values(keyDown).includes('sneak')) sneakUp();
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1012,7 +1019,7 @@ function onContext(e) { if (e.cancelable) e.preventDefault(); }
  *  - throwAim {on, x, y}: on while the throw is held and not called off; x, y the drag as a fraction of the range (|v| <= 1,
  *    0,0 = no drag). Letting go sets on = false, keeps x, y and presses 'throw'; a call-off presses nothing
  *  - mouse {x,y,active}: CSS px relative to the root; active while a mouse is the current device
- *  - touch: last-used device was touch/pen
+ *  - touch: last-used device was touch/pen; pad: … the controller; on: false while an overlay has the hands (enable)
  */
 export const Input = {
   state,
@@ -1077,7 +1084,7 @@ export const Input = {
 
   /**
    * Enable/disable gameplay input. false: hides the touch controls, releases every pointer and zeroes
-   * move/aim/fire/sprint; keyboard presses for 'inventory', 'map' and 'pause' still register, and `pause` of the controller.
+   * move/aim/fire/sprint, held keys are let go; keyboard presses for 'inventory', 'map' and 'pause' still register, and `pause` of the controller.
    * true after false starts a ~300 ms grace: touches that began before are ignored, touch taps that start
    * in it never become 'tapshot', and touch / mouse fire cannot start in it (moving works at once).
    * @param {boolean} [on=true]
@@ -1085,10 +1092,10 @@ export const Input = {
   enable(on) {
     on = on === undefined ? true : !!on;
     if (on === enabled) return;
-    enabled = on;
+    enabled = state.on = on;
     if (on) { enableT = nowMs(); graceUntil = enableT + ENABLE_GRACE; shutFire = Pad.held(Pad.buttonOf('fire')); shutThrow = Pad.held(Pad.buttonOf('throw')); padRest = 1e9; }
     if (!on) {
-      releaseAll(false);
+      releaseAll(true);                                       // a key that is held while a menu opens is let go: it counts again when it is pressed anew
       sprintToggle = false; sprintBlocked = false;
       for (const a of ACTIONS) if (!SYSTEM[a]) pressT[a] = 0;
       state.move.x = state.move.y = 0; state.moveMag = 0;
@@ -1145,10 +1152,10 @@ export const Input = {
       if (mag > 0.2) { sprintToggleMoved = true; sprintRest = 0; }
       else if (mag === 0 && sprintToggleMoved && ((state.touch && !mv.active) || (sprintRest += dt) >= SPRINT_REST)) { sprintToggle = false; sprintToggleMoved = false; }
     }
-    state.sprint = enabled && !sprintBlocked && (autoSprint || sprintLock || sprintToggle || shiftHeld);
-    state.sneak = enabled && (sneakToggle || ctrlHeld);
+    state.sprint = enabled && !sprintBlocked && (autoSprint || sprintLock || sprintToggle || sprintKeys > 0);
+    state.sneak = enabled && sneakToggle;
 
-    // ---- aim: touch stick (+ linger) > controller
+    // ---- aim: touch stick (+ linger) > controller > right mouse button
     if (enabled && am.active) {
       state.aim.x = am.vx; state.aim.y = am.vy; state.aimMag = am.mag;
       state.aimActive = am.mag > AIM_ACTIVE;
@@ -1159,6 +1166,10 @@ export const Input = {
       if (padAimMag > PAD_AIM) { state.aim.x = padAimX; state.aim.y = padAimY; state.aimMag = padAimMag; }
       else { state.aim.x = padDirX; state.aim.y = padDirY; state.aimMag = 1; }   // just let go, or a trigger without the right stick: hold the line
       state.aimActive = true;
+    } else if (enabled && mouseAim) {                          // the right button: as L2 does, the way the player looks (at the cursor)
+      let x = Math.cos(faceAng), y = Math.sin(faceAng);
+      if (x !== x) { const dx = state.mouse.x - layoutInfo.w / 2, dy = state.mouse.y - layoutInfo.h / 2, d = Math.sqrt(dx * dx + dy * dy) || 1; x = dx / d; y = dy / d; }
+      state.aim.x = x; state.aim.y = y; state.aimMag = 1; state.aimActive = true;
     } else {
       state.aimActive = false; state.aimMag = 0;
     }
@@ -1189,7 +1200,7 @@ export const Input = {
 
   /**
    * Edge-triggered action query: true ONCE per press (consumes it). Unconsumed presses expire after 1 s.
-   * @param {'reload'|'interact'|'swap'|'heal'|'throw'|'throwNext'|'inventory'|'map'|'pause'|'sprint'|'sneak'|'tapshot'} action
+   * @param {'reload'|'interact'|'swap'|'weapon1'|'weapon2'|'heal'|'eat'|'throw'|'throwNext'|'inventory'|'map'|'pause'|'sprint'|'sneak'|'tapshot'} action
    * @returns {boolean}
    */
   pressed(action) {

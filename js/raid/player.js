@@ -92,7 +92,10 @@ export function updatePlayer(raid, p, dt, input) {
   // ---- actions
   if (input.pressed('reload')) p.startReload(raid);
   if (input.pressed('swap')) p.startSwap(raid);
+  if (input.pressed('weapon1')) p.startSwap(raid, 0);
+  if (input.pressed('weapon2')) p.startSwap(raid, 1);
   if (input.pressed('heal')) quickHeal(raid, p);
+  if (input.pressed('eat')) quickEat(raid, p);
   updateThrow(raid, p, input);
   if (input.pressed('interact')) raid.interact();
 }
@@ -204,5 +207,30 @@ export function quickHeal(raid, p) {
   const pick = healPick(p);
   if (!pick) { emit('toast', { msg: '治療の必要はない', kind: 'info' }); return false; }
   if (!pick.it) { emit('toast', { msg: LACK[pick.need.id] || '医薬品を持っていない', kind: 'warn' }); return false; }
+  return p.startHeal(raid, pick.it);
+}
+
+const SATED = 95;                // water and energy above this: nothing is eaten for nothing
+/** What the key for eating and drinking takes now: the best thing in the bags for what is lower, else for the other. { it, need }, null when neither is needed. */
+export function eatPick(p) {
+  const b = p.body, want = [['water', b.water], ['energy', b.energy]].filter((e) => e[1] < SATED).sort((x, y) => x[1] - y[1]);
+  if (!want.length) return null;
+  for (const [id, have] of want) {
+    let best = null, top = 0;
+    for (const it of allItems(p.carriedGrids())) {
+      const d = def(it);
+      if (d.type !== 'food' || !d.use) continue;
+      const s = useScore(p, d.use, [{ id, w: 26 + (100 - have) * 0.6 }], d.uses > 1 ? d.value / d.uses : d.value);
+      if (s > top) { top = s; best = it; }
+    }
+    if (best) return { it: best, need: { id } };
+  }
+  return { it: null, need: { id: want[0][0] } };
+}
+export function quickEat(raid, p) {
+  if (p.heal) { p.cancelHeal(); return false; }
+  const pick = eatPick(p);
+  if (!pick) { emit('toast', { msg: '水も食べ物も足りている', kind: 'info' }); return false; }
+  if (!pick.it) { emit('toast', { msg: LACK[pick.need.id], kind: 'warn' }); return false; }
   return p.startHeal(raid, pick.it);
 }
