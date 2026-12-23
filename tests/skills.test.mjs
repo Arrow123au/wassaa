@@ -13,7 +13,7 @@ import { SIGNAL_TASKS } from '../js/data/tasks.js';
 import { WCLASS } from '../js/data/gunsys.js';
 import { WOUND, applyUse, condition } from '../js/raid/body.js';
 import { arm, shotTrait, steadyFeet } from '../js/raid/traits.js';
-import { autoPlace, removeItem } from '../js/game/inventory.js';
+import { autoPlace } from '../js/game/inventory.js';
 import { beginRaid, buyPrice, giveItems, migrate, newProfile, offersFor, sellPrice, shopOffers } from '../js/game/profile.js';
 import { clearAll, on } from '../js/core/events.js';
 import { jamChance } from '../js/game/gun.js';
@@ -59,7 +59,6 @@ const near = (a, b, msg, e = 1e-9) => assert.ok(Math.abs(a - b) < e, msg + ': ' 
 const each = (lv) => (id) => ({ [id]: lv });
 /** What f gives with a skill at 0, 29 and 30. */
 const at3 = (id, f) => [0, 29, 30].map((l) => f(each(l)(id)));
-const per = (id, key) => SKILLS[id].fx.find((f) => f[0] === key)[2] / 100;
 
 // ------------------------------------------------------------------ the table and the curve
 test('eighteen skills in four groups, each with one to three effects, a special one and a way to learn it', () => {
