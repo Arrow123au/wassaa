@@ -8,6 +8,7 @@ import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
+import { DIVE_BY_ID } from '../js/data/dives.js';
 import { LOCK_BY_ID } from '../js/data/locks.js';
 import { MAPS } from '../js/data/maps.js';
 import { XP } from '../js/config.js';
@@ -128,7 +129,9 @@ async function exercise(width, height, id, lock, kana) {
     });
     await has(() => window.__fog.G.screen === 'result');
     await page.waitForSelector('.rs-rare');
-    assert.ok((await page.locator('.rs-rare').allTextContents()).some((s) => s.includes('調査完了')), 'a rumour also unlocks the story');
+    const told = await page.locator('.rs-rare').allTextContents();
+    if (DIVE_BY_ID[id]) assert.ok(told.some((s) => s.includes('調査完了')), 'a rumour also unlocks the story');
+    else assert.ok(told.some((s) => s.includes(d.name)), 'the find is named: ' + told);
     await has((price) => {
       const e = document.querySelector('.rs-t.big [data-count]');
       return e && Number(e.textContent.replace(/\D/g, '')) === price;

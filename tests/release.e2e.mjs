@@ -101,11 +101,11 @@ async function play(width, height) {
     await tab('hideout');
     await press('.ho-mod[data-id="bench"]');
     await check('.ho-filters button, .ho-jump, .ho-mk');
-    assert.equal(await page.locator('.ho-work .ho-rc').count(), 25);
+    assert.equal(await page.locator('.ho-work .ho-rc').count(), 41);
     await press('.ho-kind [data-v="tool"]');
-    assert.equal(await page.locator('.ho-work .ho-rc').count(), 2);
+    assert.equal(await page.locator('.ho-work .ho-rc').count(), 5);
     await press('.ho-stock [data-v="one"]');
-    assert.equal(await page.locator('.ho-work .ho-rc').getAttribute('data-rc'), 'r_t_kit_wax');
+    assert.deepEqual(await page.locator('.ho-work .ho-rc').evaluateAll((l) => l.map((e) => e.dataset.rc)), ['r_lockwire', 'r_t_kit_wax']);
     await press('.ho-stock [data-v="ready"]');
     assert.equal(await page.locator('.ho-work .ho-rc').getAttribute('data-rc'), 'r_t_kit_reedkey');
     await shot('bench');
@@ -116,7 +116,7 @@ async function play(width, height) {
       return [p.credits, ...['kit_t_reedkey', 'g_t_tool_awl', 'g_t_hard_spring'].map((id) => p.stash.items.filter((e) => e.it.id === id).length)];
     }), [9200, 1, 0, 0]);
     await press('.ho-none [data-act="clear"]');
-    assert.equal(await page.locator('.ho-work .ho-rc').count(), 25);
+    assert.equal(await page.locator('.ho-work .ho-rc').count(), 41);
     await press('.ho-jump');
     await page.waitForFunction(() => document.querySelector('.ho-next').getBoundingClientRect().top < innerHeight - 60);
 
