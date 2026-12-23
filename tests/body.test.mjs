@@ -153,7 +153,8 @@ test('medicine: every kind does what its card says, and only that', () => {
   b.hp.armR = 0; b.frac.armR = 1;
   mend(b, 50);
   assert.equal(b.hp.armR, 0, 'healing does not bring a destroyed part back');
-  const did = applyUse(a, ITEMS.surgkit.use);
+  assert.deepEqual(applyUse(someone(), ITEMS.surgkit.use), [], 'nothing to sew');
+  const did = applyUse(a, ITEMS.med_surgcase.use);
   assert.ok(did.includes('surgery') && did.includes('frac') && !b.frac.armR);
   near(b.max.armR, Math.round(BODY.armR.hp * WOUND.scar), 0.01, 'a scar stays for the raid');
   assert.ok(b.hp.armR > 0);

@@ -133,7 +133,7 @@ const TYPE = {
   },
   throw(d, bad) {
     if (!['frag', 'smoke', 'flash', 'fire', 'decoy', 'gas', 'flare'].includes(d.kind)) bad('kind');
-    if (!within(d.rad, 1, 9) || !within(d.thr, 4, 18) || !within(d.fuse, 0.2, 8)) bad('rad/thr/fuse');
+    if (!within(d.rad, 1, d.kind === 'decoy' ? 13 : 9) || !within(d.thr, 4, 18) || !within(d.fuse, 0.2, 8)) bad('rad/thr/fuse');
   },
   tool(d, bad) { if (!d.fix && !d.pick) bad('a tool repairs (fix=armor|gun) or opens locks (pick=1)'); if (d.uses > 1 && !d.desc.includes(d.uses + '回使える')) bad('desc must say 「' + d.uses + '回使える」'); },
   key(d, bad) { if (!LOCK_BY_ID[d.lock] && d.lock !== 'any') bad('lock ' + d.lock); if (!within(d.uses, 1, 40)) bad('n'); },

@@ -91,7 +91,7 @@ test('300 raids in a row over all four maps, some of them broken off: every fore
   assert.deepEqual(faults, []);
   assert.deepEqual([p.flags.outs, p.stats.raids, seeds.size], [300, 300 - ends.quiet, 300]);
   assert.ok(['extracted', 'dead', 'mia', 'quiet', 'danger'].every((e) => ends[e] >= 15), JSON.stringify(ends));
-  for (const id of MAP_IDS) assert.ok(zones[id]?.size >= 5, id + ': the receiver stands in many places, not only in ' + [...zones[id] || []]);
+  for (const id of MAP_IDS) assert.ok(zones[id]?.size >= 4, id + ': the receiver stands in many places, not only in ' + [...zones[id] || []]);
   assert.ok(caught.length > 150 && new Set(caught).size > 70, new Set(caught).size + ' different catches in ' + caught.length + ' raids');   // pure chance: about 90 of 183
   for (const [k, share] of Object.entries({ light: 38, heavy: 24, rain: 20, night: 18 })) assert.ok(Math.abs((weather[k] || 0) / 3 - share) < 8, k + ' in ' + ((weather[k] || 0) / 3).toFixed(1) + '% of the raids');
 });

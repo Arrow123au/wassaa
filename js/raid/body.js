@@ -36,6 +36,8 @@ const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', car
 export { FX_NAMES };
 /** So much of an effect counts at most, whatever drugs, gear and collections add up to: { effect: [worst, best] } in %. */
 export const FX_CAP = { run: [-35, 22], aim: [-60, 40], quiet: [-50, 60], res: [-50, 45], med: [-50, 60], blast: [-50, 75], clot: [-60, 70], swap: [-50, 60], toss: [-40, 50] };
+/** One step of an effect that a player notices (tools/balance.mjs, the arrows in the bag). */
+export const FX_STEP = { reg: 2, carry: 4, run: 3, aim: 6, res: 5, hear: 8, sight: 5, stam: 12, quiet: 10, search: 10, fog: 15, thirst: 12, hunger: 12, med: 12, blast: 18, clot: 18, swap: 12, toss: 10, nv: 9 };
 
 /**
  * A body at full strength, or as it was left by the last raid.
@@ -276,6 +278,7 @@ export function useScore(a, use, need, cost = 0) {
   }
   if (s <= 0) return 0;
   if (use.heal > lack + 10) s -= Math.min(20, (use.heal - lack) * 0.12);      // do not waste a big one
+  if (use.bl === 2 && !heavyBleeds(b)) s -= 4;                               // ... nor what stops the worst bleeding
   if ((use.w || 0) < 0 && b.water < 40) s += use.w * 0.4;
   return Math.max(0.1, s - use.time * 1.6 - Math.min(14, cost / 1500));
 }

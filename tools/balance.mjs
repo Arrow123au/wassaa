@@ -9,9 +9,8 @@
 import { pathToFileURL } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
 import { CALIBERS } from '../js/data/gunsys.js';
+import { FX_STEP as STEP } from '../js/raid/body.js';
 
-/** One step a player notices of every effect id (js/raid/body.js). */
-const STEP = { reg: 2, carry: 4, run: 3, aim: 6, res: 5, hear: 8, sight: 5, stam: 12, quiet: 10, search: 10, fog: 15, thirst: 12, hunger: 12, med: 12, blast: 18, clot: 18, swap: 12, toss: 10 };
 const WEAR = { aramid: 1, poly: 1.1, steel: 1.6, alu: 1.05, ceramic: 0.75, titan: 1.4, comp: 1.2 };   // how long a point of durability lasts (MAT_WEAR of js/raid/actor.js)
 // how a number counts: L(value, weight) by ratio, P(points, step) by difference (one step = 0.25), F(flag, weight), C(word, weight) different or not, neither better
 const L = (v, w) => ({ v: Math.log(Math.max(1e-6, v)), w }), P = (v, step) => ({ v: v || 0, w: 0.25 / step }), F = (v, w) => ({ v: v ? 1 : 0, w }), C = (v, w) => ({ c: String(v ?? ''), w });
@@ -37,7 +36,7 @@ export const KINDS = {
   },
   armor: { near: 0.35, group: (d) => 'class ' + d.tier, is: (d) => d.type === 'armor', facts: (d) => ({ dur: L(d.dur * (WEAR[d.mat] || 1), 1), speed: P(d.speedMul * 100, 3), kg: L(1 / d.weight, 0.35), ...guards(d), ...worn(d) }) },
   helmet: { near: 0.35, group: (d) => 'class ' + d.tier, is: (d) => d.type === 'helmet', facts: (d) => ({ dur: L(d.dur * (WEAR[d.mat] || 1), 1), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.3), hear: P(d.hear, 10), sight: P(d.sight, 6), face: F(d.face, 0.25), aux: F(!d.noaux, 0.25), ...worn(d) }) },
-  aux: { near: 0.35, group: () => 'all', is: (d) => d.type === 'aux', facts: (d) => ({ hear: P(d.hear, 8), sight: P(d.sight, 5), fog: P(d.fog, 18), flash: P(d.flash, 25), aim: P(d.aim, 4), heat: P(d.heat, 3), smell: P(d.smell, 10), nv: P(d.nv, 9), kg: L(1 / (d.weight + 0.2), 0.15), ...worn(d) }) },
+  aux: { near: 0.35, group: () => 'all', is: (d) => d.type === 'aux', facts: (d) => ({ hear: P(d.hear, 8), sight: P(d.sight, 5), fog: P(d.fog, 18), flash: P(d.flash, 25), aim: P(d.aim, 4), heat: P(d.heat, 3), nv: P(d.nv, 9), kg: L(1 / (d.weight + 0.2), 0.15), ...worn(d) }) },
   rig: { near: 0.35, group: (d) => (d.tier ? 'armoured' : 'plain'), is: (d) => d.type === 'rig', facts: (d) => ({ room: L(d.grid[0] * d.grid[1], 1.1), shape: C(d.grid.join('x'), 0.05), rld: P(d.rld, 7), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.15), small: L(1 / cells(d), 0.25), ...(d.tier ? { class: P(d.tier, 0.6), dur: L(d.dur * (WEAR[d.mat] || 1), 0.7), ...guards(d) } : null), ...worn(d) }) },
   backpack: { near: 0.35, group: () => 'all', is: (d) => d.type === 'backpack', facts: (d) => ({ room: L(d.grid[0] * d.grid[1], 1.3), shape: C(d.grid.join('x'), 0.05), load: P(-(d.load || 0), 8), speed: P(d.speedMul * 100, 3), kg: L(1 / (d.weight + 0.3), 0.15), small: L(1 / cells(d), 0.3), ...worn(d) }) },
   med: { near: 0.35, group: () => 'all', is: (d) => d.type === 'med', facts: (d) => { const u = d.use; return { uses: L(d.uses, 0.5), time: L(1 / u.time, 0.5), heal: P(u.heal, 14), blood: P(u.bl, 1), bone: F(u.fr, 0.4), surgery: P(u.sg, 20), pain: P(Math.sqrt((u.pk || 0) / 10), 1.6), breath: F(u.stamina, 0.25), water: P(u.w, 15), energy: P(u.e, 15), small: L(1 / cells(d), 0.25), kg: L(1 / (d.weight + 0.2), 0.05), ...timed(u) }; } },
@@ -114,8 +113,8 @@ export function fair(kind, items = ITEMS) {
 // ------------------------------------------------------------------ on the command line
 const say = (d) => `${d.name} (${d.id}, r${d.rarity}, ${d.value.toLocaleString('en')} CR)`;
 function pickKinds(words) {
-  if (!words.length) return Object.keys(KINDS).map((k) => [k, null]);
-  return words.map((w) => { const [k, g] = w.split(':'); if (KINDS[k]) return [k, g ? (d) => String(KINDS[k].group(d)) === g || (d.fits || []).includes(g) : null]; return ['weapon', (d) => d.wclass === w]; });
+  if (!words.length) return Object.keys(KINDS).map((k) => [k, null, k]);
+  return words.map((w) => { const [k, g] = w.split(':'); if (KINDS[k]) return [k, g ? (d) => String(KINDS[k].group(d)) === g || (d.fits || []).includes(g) : null, w]; return ['weapon', (d) => d.wclass === w, w]; });
 }
 function main(argv) {
   const words = argv.filter((a) => !a.startsWith('--')), id = (argv.find((a) => a.startsWith('--id=')) || '').slice(5), names = words.length > 0;
@@ -129,11 +128,11 @@ function main(argv) {
     const f = fair(kind).get(id); if (f) console.log('price for what it does: about ' + Math.round(f).toLocaleString('en') + ' CR');
     return 0;
   }
-  for (const [k, only] of pickKinds(words)) {
+  for (const [k, only, label] of pickKinds(words)) {
     const all = things(k).filter((t) => !only || only(t.d)), ids = new Set(all.map((t) => t.d.id));
     const tw = twins(k).filter((p) => ids.has(p.a.id) && ids.has(p.b.id)), bt = beaten(k).filter((p) => ids.has(p.a.id)), inTw = new Set(tw.flatMap((p) => [p.a.id, p.b.id])), f = fair(k);
     const off = all.filter((t) => f.has(t.d.id)).map((t) => [t.d, t.d.value / f.get(t.d.id)]).filter(([, q]) => q > 1.6 || q < 0.625).sort((p, q) => q[1] - p[1]);
-    console.log(`${(words.length ? words.find((w) => w.split(':')[0] === k || (k === 'weapon' && only)) || k : k).padEnd(9)} ${String(all.length).padStart(4)} things · ${String(inTw.size).padStart(4)} have a twin (${tw.length} pairs) · ${String(bt.length).padStart(3)} beaten by a cheaper one · ${String(off.length).padStart(3)} far off in price`);
+    console.log(`${label.padEnd(9)} ${String(all.length).padStart(4)} things · ${String(inTw.size).padStart(4)} have a twin (${tw.length} pairs) · ${String(bt.length).padStart(3)} beaten by a cheaper one · ${String(off.length).padStart(3)} far off in price`);
     if (!names) continue;
     for (const p of tw) console.log(`  twin   ${p.m.toFixed(2)}  ${say(p.a)}  =  ${say(p.b)}`);
     for (const p of bt) console.log(`  beaten       ${say(p.a)}  <=  ${say(p.by)}`);

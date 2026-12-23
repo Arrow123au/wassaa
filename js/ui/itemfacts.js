@@ -17,6 +17,7 @@ import { barterUses } from '../game/shop.js';
 import { setsWanting } from '../game/dex.js';
 import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
 import { FX_NAMES } from '../raid/body.js';
+import { decoyReach } from '../raid/throw.js';
 import { traitOf } from '../data/traits.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
@@ -117,13 +118,14 @@ const ROWS = {
     const u = d.use, t = o.time ? o.time(u.time, d) : u.time + '秒';
     return [
       ...(u.heal ? [row('回復', '+' + u.heal + ' HP', { tone: 'good' })] : []), ...(u.bl || u.stopBleed ? [row('止血', u.bl === 2 ? '大出血まで' : '軽い出血')] : []), ...(u.fr ? [row('骨折', '固定する')] : []),
-      ...(u.sg ? [row('手術', '動かない部位を戻す')] : []), ...(u.pk ? [row('痛み止め', clock(u.pk))] : []), ...(u.stamina ? [row('スタミナ', '全回復')] : []),
+      ...(u.sg ? [row('手術', '動かない部位を' + u.sg + '%まで戻す', { wide: true })] : []), ...(u.pk ? [row('痛み止め', clock(u.pk))] : []), ...(u.stamina ? [row('スタミナ', '全回復')] : []),
       ...(u.w ? [row('水分', sign(u.w), tone(u.w))] : []), ...(u.e ? [row('栄養', sign(u.e), tone(u.e))] : []), ...buffRows(u), row('使用時間', t, t.length > 6 ? { wide: true, tone: 'good' } : null), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : []),
     ];
   },
   food: (it, d, o) => ROWS.med(it, d, o),
   throw: (it, d) => [
-    row('種類', THROW[d.kind]), ...(d.dmg && d.kind !== 'smoke' ? [row(d.kind === 'fire' || d.kind === 'gas' ? '毎秒のダメージ' : 'ダメージ', d.dmg)] : []), ...(d.rad ? [row('範囲', '半径 ' + d.rad + ' m')] : []),
+    row('種類', THROW[d.kind]), ...(d.dmg && d.kind !== 'smoke' ? [row(d.kind === 'fire' || d.kind === 'gas' ? '毎秒のダメージ' : 'ダメージ', d.dmg)] : []), ...(d.kind === 'frag' ? [row('貫通力', d.pen || 20)] : []),
+    ...(d.kind === 'decoy' ? [row('聞こえる範囲', metres(decoyReach(d)) + ' m')] : d.rad ? [row('範囲', '半径 ' + d.rad + ' m')] : []),
     ...(d.fuse ? [row('信管', d.fuse + '秒')] : []), ...(d.dur ? [row('続く時間', d.dur + '秒')] : []), row('飛距離', (d.thr || 10) + ' m'),
   ],
   tool: (it, d) => [
@@ -159,10 +161,10 @@ export function factLine(x) {
     case 'rig': case 'backpack': return join(TYPE_NAMES[d.type], d.grid[0] + '×' + d.grid[1] + 'マス', d.tier ? 'クラス' + d.tier : '');
     case 'med': case 'food': {
       const u = d.use;
-      return join(u.heal ? '回復 ' + u.heal : '', u.bl === 2 ? '大出血も止血' : u.bl || u.stopBleed ? '止血' : '', u.sg ? '手術' : '', u.fr ? '骨折' : '', u.pk ? '痛み止め' : '', u.w > 0 ? '水分 +' + u.w : '', u.e > 0 ? '栄養 +' + u.e : '',
+      return join(u.heal ? '回復 ' + u.heal : '', u.bl === 2 ? '大出血も止血' : u.bl || u.stopBleed ? '止血' : '', u.sg ? '手術 ' + u.sg + '%' : '', u.fr ? '骨折' : '', u.pk ? '痛み止め' : '', u.w > 0 ? '水分 +' + u.w : '', u.e > 0 ? '栄養 +' + u.e : '',
         ...(u.heal || u.bl ? [] : (u.b || []).filter((f) => f.v > 0).slice(0, 2).map((f) => FX_NAMES[f.id] + ' ' + sign(f.v) + UNIT[f.id])), d.uses > 1 ? d.uses + '回' : '');
     }
-    case 'throw': return join(THROW[d.kind], d.rad ? '半径 ' + d.rad + ' m' : '');
+    case 'throw': return join(THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
     case 'key': return join(TYPE_NAMES.key, lockPlace(d.lock || ''));
     default: return CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '';

@@ -362,7 +362,7 @@ test('a starter profile and a stocked one: what the button shows on the deploy t
   assert.deepEqual(quickResupply(p, true), { ok: false, needed: false, cost: 0, moved: 0, bought: 0, msg: STOCKED });
   p.loadout.pockets.items = []; p.loadout.backpack.g.items = [];
   // 30 rounds and a bandage are in the stash; the kit costs 3,000 CR, something against heavy bleeding (BETA 0.8) 1,375
-  assert.deepEqual(quickResupply(p, true), { ok: true, needed: true, cost: 4375, moved: 31, bought: 2, msg: '弾薬・医薬品を補充した（−4,375 CR）' });
+  assert.deepEqual(quickResupply(p, true), { ok: true, needed: true, cost: 4500, moved: 31, bought: 2, msg: '弾薬・医薬品を補充した（−4,500 CR）' });
   assert.equal(giveItems(p.stash, 'hemostat', 1), 0);
   assert.equal(giveItems(p.stash, 'medkit', 1), 0);
   assert.equal(quickResupply(p, true).cost, 0);

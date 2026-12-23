@@ -270,7 +270,7 @@ export class Raid {
   spawnBullet(owner, x, y, ang, ammo, wd) {
     const sp = (wd.speed || 2000) * (1 + (ammo.spd || 0) / 100);
     this.bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ox: owner.x, oy: owner.y,
-      dmg: (ammo.dmg || 30) * (wd.dmgMul || 1), pen: ammo.pen || 10, armorDmg: ammo.armorDmg ?? 0.4, frag: ammo.frag || 0, shot: null,
+      dmg: (ammo.dmg || 30) * (wd.dmgMul || 1), pen: ammo.pen ?? 10, armorDmg: ammo.armorDmg ?? 0.4, frag: ammo.frag || 0, shot: null,
       owner, life: 1.2, range: wd.range || 900, travel: 0, color: ammo.tracer || '#ffe9b0', wclass: wd.wclass, whizzed: false });
   }
 

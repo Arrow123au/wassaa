@@ -170,9 +170,9 @@ export const ITEMS = {
     tier: 2, dur: 50, speedMul: 0.98,
   },
   vest_plate: {
-    id: 'vest_plate', name: 'プレートキャリア', short: 'プレート', type: 'armor', w: 3, h: 3, weight: 6.8, value: 11000,
+    id: 'vest_plate', name: 'プレートキャリア', short: 'プレート', type: 'armor', w: 3, h: 3, weight: 6.2, value: 11000,
     rarity: 3, icon: 'vest_plate', desc: 'セラミック板を差したキャリア。小銃弾の最初の数発は受け止める。',
-    tier: 3, dur: 65, speedMul: 0.95,
+    tier: 3, dur: 70, speedMul: 0.97,
   },
   vest_heavy: {
     id: 'vest_heavy', name: '重装アーマー', short: '重装', type: 'armor', w: 3, h: 3, weight: 11.0, value: 22000,
@@ -238,9 +238,9 @@ export const ITEMS = {
     use: { time: 2, heal: 0, stopBleed: true, stamina: false }, uses: 1,
   },
   hemostat: {
-    id: 'hemostat', name: '圧迫止血帯', short: '止血帯', type: 'med', w: 1, h: 1, weight: 0.08, value: 1100,
+    id: 'hemostat', name: '圧迫止血帯', short: '止血帯', type: 'med', w: 1, h: 1, weight: 0.08, value: 1200,
     rarity: 2, icon: 'hemostat', desc: '片手で巻ける止血帯。出血を素早く止め、傷も少し塞ぐ。2回使える。',
-    use: { time: 1.4, heal: 12, stopBleed: true, stamina: false }, uses: 2,
+    use: { time: 1.4, heal: 8, stopBleed: true, stamina: false }, uses: 2,
   },
   medkit: {
     id: 'medkit', name: '救急キット', short: '救急', type: 'med', w: 1, h: 1, weight: 0.35, value: 2400,
@@ -248,14 +248,14 @@ export const ITEMS = {
     use: { time: 3, heal: 35, stopBleed: true, stamina: false }, uses: 3,
   },
   surgkit: {
-    id: 'surgkit', name: '外科キット', short: '外科', type: 'med', w: 2, h: 1, weight: 0.9, value: 6500,
+    id: 'surgkit', name: '外科キット', short: '外科', type: 'med', w: 2, h: 1, weight: 0.9, value: 7800,
     rarity: 3, icon: 'surgkit', desc: '深い傷もその場で縫える野戦用の外科キット。2回使える。',
-    use: { time: 5, heal: 70, stopBleed: true, stamina: false }, uses: 2,
+    use: { time: 6.5, heal: 30, stopBleed: true, stamina: false }, uses: 2,
   },
   adrenaline: {
-    id: 'adrenaline', name: 'アドレナリン注射', short: 'アドレナ', type: 'med', w: 1, h: 1, weight: 0.1, value: 4000,
+    id: 'adrenaline', name: 'アドレナリン注射', short: 'アドレナ', type: 'med', w: 1, h: 1, weight: 0.1, value: 4400,
     rarity: 3, icon: 'syringe', desc: '打てば息が戻り、痛みが遠のく。',
-    use: { time: 1, heal: 20, stopBleed: false, stamina: true }, uses: 1,
+    use: { time: 1, heal: 10, stopBleed: false, stamina: true }, uses: 1,
   },
   antidote: {
     id: 'antidote', name: '対霧吸入器', short: '吸入器', type: 'med', w: 1, h: 1, weight: 0.15, value: 5400,
@@ -433,11 +433,13 @@ const MORE = {
   // weapons: platform (parts that fit), reliability, 持ち味, and what sets them apart since BETA 0.9
   pistol_hound: { fam: 'hnd', rel: 1.1, tr: 'sure' }, smg_wasp: { fam: 'wsp', rel: 0.95, tr: 'stride', rpm: 850, moveSpread: 2, spread: 4.5, noise: 820 },
   sg_mule: { fam: 'mul', rel: 1.15, tr: 'shell' }, ar_kestrel: { fam: 'kes', rel: 1, tr: 'groove' }, br_vulture: { fam: 'vul', rel: 0.95, tr: 'shred', rpm: 550, dmgMul: 1.1 },
-  dmr_heron: { fam: 'her', rel: 1, tr: 'far', rpm: 200, dmgMul: 1.25 }, smg_tern: { fam: 'trn', rel: 1, sup: 1, tr: 'ambush', range: 470, spread: 3 },
-  dmr_shear: { fam: 'she', rel: 1.05, tr: 'rest', rpm: 400, bloom: 1.15, dmgMul: 1 }, sg_cormorant: { fam: 'cor', rel: 0.9, tr: 'snap', moveSpread: 1.9, equip: 0.48, dmgMul: 0.9 },
+  dmr_heron: { fam: 'her', rel: 1, tr: 'far', rpm: 200, dmgMul: 1.25 }, smg_tern: { fam: 'trn', rel: 1, sup: 1, tr: 'ambush', range: 470, spread: 3, dmgMul: 1 },
+  dmr_shear: { fam: 'she', rel: 1.05, tr: 'rest', rpm: 400, bloom: 1.15, dmgMul: 1 }, sg_cormorant: { fam: 'cor', rel: 1.05, tr: 'snap', rpm: 215, moveSpread: 1.6, equip: 0.42, reload: 2.8, dmgMul: 1 },
   ar_gannet: { fam: 'vul', rel: 1.05, sup: 1, tr: 'sure', no: ['mz'] },
   // protection: material, what is covered besides the chest
   vest_soft: { mat: 'aramid', cov: ['belly'] }, vest_plate: { mat: 'ceramic', cov: [] }, vest_heavy: { mat: 'steel', cov: ['belly', 'neck', 'arms'] },
+  // what a bag or a rig is good for besides its room
+  rig_chest: { fx: { med: 10 } }, rig_assault: { fx: { swap: 15 } }, bp_day: { fx: { stam: 8 } }, bp_raid: { fx: { carry: 3 } },
   helm_cap: { mat: 'poly' }, helm_combat: { mat: 'comp' }, helm_heavy: { mat: 'steel', face: 1, hear: -15, sight: -5 },
   // goods by kind
   v_spool: { cat: 'doc' }, v_relay: { cat: 'elec' }, v_chart: { cat: 'doc' }, v_prism: { cat: 'sea' }, v_mallet: { cat: 'tool' }, v_axe: { cat: 'art' }, v_lens: { cat: 'sea' }, v_logbook: { cat: 'doc' },
@@ -452,7 +454,7 @@ for (const id in MORE) Object.assign(ITEMS[id], MORE[id]);
 Object.assign(ITEMS.bandage.use, { bl: 1 });
 Object.assign(ITEMS.hemostat.use, { bl: 2 });
 Object.assign(ITEMS.medkit.use, { bl: 1 });
-Object.assign(ITEMS.surgkit.use, { bl: 2, fr: 1, sg: 40 });
+Object.assign(ITEMS.surgkit.use, { bl: 2, sg: 42 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 

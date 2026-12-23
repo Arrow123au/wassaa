@@ -112,8 +112,8 @@ test('medicine and food at home: one use for one need, nothing is wasted on a he
   assert.ok(useAtHome(p, e.it, p.stash).ok);
   assert.equal(e.it.q, ITEMS.medkit.uses - 1);
   assert.ok(p.body.hp.chest > 0.6, 'chest ' + p.body.hp.chest);
-  giveItems(p.stash, 'surgkit', 1);
-  const kit = p.stash.items.find((x) => x.it.id === 'surgkit').it;
+  giveItems(p.stash, 'med_surgcase', 1);
+  const kit = p.stash.items.find((x) => x.it.id === 'med_surgcase').it;
   p.body = { ...hurt({ hp: { armL: 0 }, frac: ['legL'] }), at: Date.now() };
   assert.ok(useAtHome(p, kit, p.stash).ok);
   assert.ok(p.body.hp.armL > 0 && !p.body.frac.length);

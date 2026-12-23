@@ -12,7 +12,7 @@ const TOUCH_ASSIST_DEG = 10;     // touch aim stick: cone (±deg) in which the a
 const TOUCH_ASSIST_PULL = 0.6;   // ... by this fraction of the angle (tapering to 0 over the outer 40% of the cone)
 const NO_TARGET_GAP = 5;         // s between '見えている敵がいない' toasts
 const SEMI_HOLD_INTERVAL = 0.22; // s between held-trigger shots of an ordinary semi-auto weapon (270 a minute) on touch: half of it is the finger, the rest the gun
-const BURST_HOLD_INTERVAL = 0.34;// ... and between bursts
+const BURST_HOLD_INTERVAL = 0.26;// ... and between bursts
 const TAP_CONE = 70 * Math.PI / 180;  // tap-shot prefers targets within this angle of the facing
 
 /**

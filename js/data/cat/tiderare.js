@@ -41,18 +41,18 @@ export default [
   `),
   ...table('weapon', `
     @ map=port
-    x_t_flying | アオミノ「潮環」 | アオミノ | tr_flying #205973 #86cee0 *wave | 280000 | 6 | 波間に浮く生き物と同じ、薄い青の拳銃。磨かれた握りに人差し指だけの跡がない。 | 2x1 kg=0.79 cls=pistol cal=57 fam=gul mag=23 rpm=530 acc=1.6 ctl=1.34 han=1.45 dmg=1.14 rng=1.19 rel=0.84 noi=0.88
-    x_t_loop | ハダカイワシ「夜渡」 | 夜渡 | tr_loop #315775 #1c343a *drop | 415000 | 6 | 灯りを消した渡し舟を守った一丁。銃声が遠のいたあと、銃床の粒だけがほのかに光る。 | 3x2 kg=2.39 cls=smg cal=9mm fam=trn mag=37 rpm=1030 auto=1 sup=1 acc=1.42 ctl=1.6 han=1.35 dmg=1.1 rng=0.77 rel=1.19 noi=.5
-    x_t_feather | クロサギ「風切」 | 風切 | tr_feather #dfddd2 #2e4962 *bird | 565000 | 6 | 鳥の羽の一本ずつに持ち主の名がある。離れ島の郵便船に載せた最後の銃。 | 5x2 kg=4.63 cls=dmr cal=762 fam=her mag=14 rpm=310 acc=1.6 ctl=1.47 han=0.79 dmg=1.18 rng=1.49 rel=1.09 noi=1.08
+    x_t_flying | アオミノ「潮環」 | アオミノ | tr_flying #205973 #86cee0 *wave | 280000 | 6 | 波間に浮く生き物と同じ、薄い青の拳銃。磨かれた握りに、人差し指の跡だけがない。 | 2x1 kg=0.6 cls=pistol cal=57 fam=gul mag=20 rpm=600 acc=1.5 ctl=1.3 han=1.45 dmg=1.2 rng=1.1 rel=0.9 noi=0.8 tr=stride
+    x_t_loop | ハダカイワシ「夜渡」 | 夜渡 | tr_loop #315775 #1c343a *drop | 415000 | 6 | 灯りを消した渡し舟を守った一丁。銃声が遠のいたあと、銃床の粒だけがほのかに光る。 | 3x2 kg=2.39 cls=smg cal=9mm fam=trn mag=42 rpm=1130 auto=1 sup=1 acc=1.45 ctl=1.6 han=1.35 dmg=1.26 rng=1.3 rel=1.2 noi=.45 tr=trace
+    x_t_feather | クロサギ「風切」 | 風切 | tr_feather #dfddd2 #2e4962 *bird | 565000 | 6 | 銃床に彫られた羽の一本一本に、持ち主の名がある。離れ島の郵便船に載せた最後の銃。 | 5x2 kg=4 cls=dmr cal=762 fam=her mag=14 rpm=340 acc=1.5 ctl=1.5 han=1.15 dmg=1.21 rng=1.45 rel=1.2 noi=0.86 tr=last
 
     @ map=refinery
-    x_t_ember | ヒクイドリ「炉前」 | 炉前 | tr_ember #ae4431 #403435 *flame | 495000 | 6 | 朱い銃床は消防艇の舷側から。三発を撃って止まり、耳を澄ませたという。 | 4x2 kg=3.51 cls=rifle cal=556 fam=kes mag=36 rpm=850 burst=3 acc=1.54 ctl=1.6 han=1.25 dmg=1.18 rng=1.35 rel=0.88 noi=1.15
-    x_t_lantern | アカガシラ「灯明」 | 灯明 | tr_lantern #80362a #d7b363 *crane | 380000 | 6 | 消防隊の銃庫の奥でただ一丁、煤をかぶっていない。筒の端に赤い小窓がある。 | 4x2 kg=4.14 cls=shotgun cal=12g fam=cor mag=13 rpm=345 acc=1.42 ctl=1.6 han=0.77 dmg=1.25 rng=1.25 rel=1.19 noi=1.25
+    x_t_ember | ヒクイドリ「炉前」 | 炉前 | tr_ember #ae4431 #403435 *flame | 495000 | 6 | 朱色の銃床は消防艇の舷側から。三発を撃って止まり、耳を澄ませたという。 | 4x2 kg=3.5 cls=rifle cal=556 fam=kes mag=36 rpm=960 burst=3 acc=1.6 ctl=1.6 han=1.25 dmg=1.36 rng=1.35 rel=0.85 noi=1.2 tr=last
+    x_t_lantern | アカガシラ「灯明」 | 灯明 | tr_lantern #80362a #d7b363 *crane | 380000 | 6 | 消防隊の銃庫の奥でただ一丁、すすをかぶっていない。筒の端に赤い小窓がある。 | 4x2 kg=4.14 cls=shotgun cal=12g fam=cor mag=13 rpm=270 acc=1.4 ctl=1.4 han=0.85 dmg=1.36 rng=1.25 rel=1.3 noi=1.12 tr=trace
 
     @ map=shipyard
-    x_t_keel | ナガスクジラ「竜骨」 | 竜骨 | tr_keel #28465b #b0d0d6 *fish | 725000 | 6 | 造船台を半日だけ借り切って、銃身の直線を出した。静まった湾では一発が二度響く。 | 5x2 kg=10.36 cls=sniper cal=127 fam=orc mag=5 rpm=46 acc=1.6 ctl=1.42 han=0.67 dmg=1.18 rng=1.5 rel=1.15 noi=1.28
-    x_t_pilot | ハナゴンドウ「水先」 | 水先 | tr_pilot #b6883c #2f4953 *crab | 635000 | 6 | 水先案内人の艇を守るために造られた軽機関銃。ひと箱で岬をひとつ回れた。 | 5x2 kg=9.38 cls=lmg cal=68 fam=mam mag=125 rpm=820 auto=1 acc=1.22 ctl=1.6 han=0.79 dmg=1.16 rng=1.28 rel=1.45 noi=1.15
-    x_t_ribs | オオシャコ「船殻」 | 船殻 | tr_ribs #2c7873 #457f92 *wave | 510000 | 6 | 脇を抱える形に曲がった鋼の骨。船体の狭い通路を走るときもぶれにくい。 | 4x2 kg=3.32 cls=rifle cal=545 fam=yad mag=40 rpm=930 auto=1 acc=1.32 ctl=1.6 han=1.45 dmg=1.14 rng=0.81 rel=1.17 noi=0.91
+    x_t_keel | ナガスクジラ「竜骨」 | 竜骨 | tr_keel #28465b #b0d0d6 *fish | 725000 | 6 | 造船台を半日だけ借り切って、銃身の直線を出した。静まった湾では一発が二度響く。 | 5x2 kg=9.6 cls=sniper cal=127 fam=orc mag=6 rpm=52 acc=1.6 ctl=1.5 han=1 dmg=1.15 rng=1.45 rel=1.25 noi=1.1 tr=rico
+    x_t_pilot | ハナゴンドウ「水先」 | 水先 | tr_pilot #b6883c #2f4953 *crab | 635000 | 6 | 水先案内人の艇を守るために造られた軽機関銃。ひと箱で岬をひとつ回れた。 | 5x2 kg=9.38 cls=lmg cal=68 fam=mam mag=150 rpm=820 auto=1 acc=1.25 ctl=1.6 han=.8 dmg=1.16 rng=1.28 rel=1.45 noi=1 tr=trace rl=.7
+    x_t_ribs | オオシャコ「船殻」 | 船殻 | tr_ribs #2c7873 #457f92 *wave | 510000 | 6 | 脇を抱える形に曲がった鋼の骨。船体の狭い通路を走るときもぶれにくい。 | 4x2 kg=3.3 cls=rifle cal=545 fam=yad mag=45 rpm=980 auto=1 acc=1.4 ctl=1.6 han=1.45 dmg=1.2 rng=0.85 rel=1.15 noi=0.9 tr=stride
   `),
   ...table('part', `
     @ map=port
@@ -67,25 +67,25 @@ export default [
   `),
   ...table('helmet', `
     @ map=port
-    x_t_squall | 雨雲を割る水先兜 | 水先兜 | tr_squall #1d415e #c9bd89 *wave | 365000 | 6 | 閉じた面の縁に波を逃がす溝がある。風を受けても目を閉じずに済む。 | 2x2 kg=2.68 tier=6 dur=86 spd=-2 mat=titan face=1 noaux=1 hear=-9 sight=8
+    x_t_squall | 雨雲を割る水先兜 | 水先兜 | tr_squall #1d415e #c9bd89 *wave | 365000 | 6 | 閉じた面の縁に波を逃がす溝がある。風を受けても目を閉じずに済む。 | 2x2 kg=2.68 tier=6 dur=86 spd=-2 mat=titan face=1 noaux=1 hear=-9 sight=8 fx=fog:35,run:3
   `),
   ...table('backpack', `
     @ map=port
-    x_t_wings | 空を渡った郵袋 | 飛行郵袋 | tr_wings #436782 #d6b46e *bird | 490000 | 6 | 飛行艇の翼を張った布で縫った。底の縫い目に、届け先のない手紙が挟まっている。 | 3x3 kg=1.38 grid=7x6 spd=0 load=-34
+    x_t_wings | 空を渡った郵袋 | 飛行郵袋 | tr_wings #436782 #d6b46e *bird | 490000 | 6 | 飛行艇の翼を張った布で縫った。底の縫い目に、届け先のない手紙が挟まっている。 | 3x3 kg=0.9 grid=7x6 spd=0 load=-36 fx=run:4
   `),
   ...table('aux', `
     @ map=refinery
-    x_t_quartz | 石英の火守面 | 火守面 | tr_quartz #773931 #b48c58 *flame | 385000 | 6 | 灯りが強くなるほど黒くなる石英の目。面を外した跡が、今も職人の顔に残る。 | 2x2 kg=0.94 heat=12 fog=65 flash=55 sight=-5 hear=-12
+    x_t_quartz | 石英の火守面 | 火守面 | tr_quartz #773931 #b48c58 *flame | 385000 | 6 | 灯りが強くなるほど黒くなる石英の目。面を外した跡が、今も職人の顔に残る。 | 2x2 kg=0.94 heat=12 fog=65 flash=55 sight=-5 hear=-12 fx=blast:35,res:3
   `),
   ...table('armor', `
     @ map=refinery
-    x_t_scale | 火口の赤鱗鎧 | 赤鱗鎧 | tr_scale #903d32 #da9541 *flame | 520000 | 6 | 加熱炉の扉に使う板を一枚ずつ曲げた。無数の赤いうろこが腕の動きに追いつく。 | 3x3 kg=12.45 tier=6 dur=144 spd=-9 mat=ceramic cov=belly,arms,neck
+    x_t_scale | 火口の赤鱗鎧 | 赤鱗鎧 | tr_scale #903d32 #da9541 *flame | 520000 | 6 | 加熱炉の扉に使う板を一枚ずつ曲げた。無数の赤いうろこが腕の動きに追いつく。 | 3x3 kg=12.0 tier=6 dur=156 spd=-9 mat=ceramic cov=belly,arms,neck fx=toss:20,blast:30
 
     @ map=shipyard
-    x_t_sheer | 青磁の舷側胴 | 舷側胴 | tr_sheer #21635e #abd1bd *fish | 505000 | 6 | 船の傾きをまねた薄板を腰から重ねた。膝を曲げてもすき間を見せない。 | 3x3 kg=9.26 tier=6 dur=130 spd=-8 mat=comp cov=belly,legs
+    x_t_sheer | 青磁の舷側胴 | 舷側胴 | tr_sheer #21635e #abd1bd *fish | 505000 | 6 | 船の傾きをまねた薄板を腰から重ねた。膝を曲げてもすき間を見せない。 | 3x3 kg=9.3 tier=6 dur=138 spd=-6 mat=comp cov=belly,legs fx=res:5
   `),
   ...table('rig', `
     @ map=shipyard
-    x_t_loft | 帆桁の防弾胴着 | 帆桁胴着 | tr_loft #3d5763 #c6b78b *crane | 575000 | 6 | 帆桁の滑車で重みを分け持つ。片手で次の弾倉を引き上げるための輪がある。 | 3x3 kg=8.95 grid=6x4 rld=15 tier=5 dur=109 spd=-6 mat=comp cov=belly
+    x_t_loft | 帆桁の防弾胴着 | 帆桁胴着 | tr_loft #3d5763 #c6b78b *crane | 575000 | 6 | 帆桁の滑車で重みを分け持つ。片手で次の弾倉を引き上げるための輪がある。 | 3x3 kg=9 grid=6x4 rld=18 tier=5 dur=109 spd=-6 mat=comp cov=belly fx=carry:8
   `),
 ];

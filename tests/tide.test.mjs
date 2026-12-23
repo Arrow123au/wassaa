@@ -12,6 +12,8 @@ import { LOCKS } from '../js/data/locks.js';
 import { MAPS } from '../js/data/maps.js';
 import { CONTAINERS, TAG_TABLES } from '../js/data/loot.js';
 import { RARES, parseTag, pickTag, rollRare, tagged } from '../js/data/pools.js';
+import { wantedWeight } from '../js/data/wanted.js';
+import { TRAITS } from '../js/data/traits.js';
 import { newItem, itemValue } from '../js/game/itemutil.js';
 import { attach, detach, gunDef, partFits } from '../js/game/gun.js';
 import { autoPlace, makeGrid, loadRounds } from '../js/game/inventory.js';
@@ -101,9 +103,9 @@ test('all new items can fit and be drawn in a reachable container on every eligi
       const fit = CONTAINERS[kind].grid;
       for (const [spec] of TAG_TABLES[kind]) {
         // Exercise the actual filters. Sweep every non-empty rarity and all positions of a
-        // tag (a map-specific good gets three slots), independently of the odds of each roll.
+        // tag (a map-specific good gets three slots, what somebody asks for more: js/data/wanted.js), independently of the odds of each roll.
         const { tag } = parseTag(spec);
-        const steps = Math.max(...tagged(tag).map((list) => list.length)) * 3;
+        const steps = Math.max(...tagged(tag).map((list) => list.reduce((n, id) => n + (ITEMS[id].map ? 3 : wantedWeight(id)), 0))) * 2;
         for (let k = 0; k < 5; k++) {
           let pos = 0;
           const R = () => pos / steps;
@@ -164,7 +166,7 @@ test('load and fire the 120 new weapons with all four added loads of the matchin
       assert.equal(r.bullets.length, ammo.pellets || 1);
       for (const b of r.bullets) {
         assert.ok(Number.isFinite(b.vx + b.vy) && b.range > 0 && b.dmg > 0);
-        assert.ok(Math.abs(b.dmg - gun.dmgMul * ammo.dmg) < .001);
+        assert.ok(Math.abs(b.dmg - gun.dmgMul * ammo.dmg * (gun.tr === 'last' && b.dmg > gun.dmgMul * ammo.dmg * 1.1 ? TRAITS.last.k : 1)) < .001);
         assert.equal(b.pen, ammo.pen);
       }
       n++;

@@ -130,13 +130,15 @@ export function updateThrown(raid, dt) {
   if (raid.blind && (raid.blind.t += dt) >= raid.blind.dur) raid.blind = null;
 }
 
+/** How far a decoy is heard: rad=8 is as loud as a rifle. */
+export const decoyReach = (d) => NOISE.shot.rifle * (d.rad || 8) / 8;
 /** A decoy cracks like a gun until its battery is empty. Returns true when it is. */
 function decoy(raid, g, dt) {
   g.live = (g.live || 0) + dt;
   g.next = (g.next ?? 0) - dt;
   if (g.next <= 0) {
     g.next = raid.rng.range(0.16, 0.9);
-    raid.emitNoise(g.x, g.y, NOISE.shot.rifle, 'shot', null);
+    raid.emitNoise(g.x, g.y, decoyReach(g.d), 'shot', null);
     emit('decoy', { x: g.x, y: g.y });
   }
   return g.live >= (g.d.dur || 10);

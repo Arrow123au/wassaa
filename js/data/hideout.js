@@ -115,7 +115,7 @@ export const RECIPES = [
   { id: 'r_a762', bench: 3, in: [['j_bolts', 2], ['j_fuel', 1]], fee: 200, out: ['a762_fmj', 30] },
   { id: 'r_a556ap', bench: 3, in: [['j_wires', 2], ['j_bolts', 1]], fee: 600, out: ['a556_ap', 20] },
   { id: 'r_a762ap', bench: 3, in: [['j_valve', 2], ['j_wires', 2]], fee: 850, out: ['a762_ap', 15] },
-  { id: 'r_surgkit', bench: 3, in: [['medkit', 1], ['j_tape', 2]], fee: 2400, out: ['surgkit', 1] },
+  { id: 'r_surgkit', bench: 3, in: [['medkit', 1], ['j_tape', 2]], fee: 2900, out: ['surgkit', 1] },
   { id: 'r_antidote', bench: 3, in: [['medkit', 1], ['j_filter', 2]], fee: 1400, out: ['antidote', 1] },
   { id: 'r_adren', bench: 3, in: [['medkit', 1], ['g_ivset', 1]], fee: 900, out: ['adrenaline', 1] },
   { id: 'r_flare3', bench: 3, in: [['j_fuel', 1], ['j_tape', 1]], fee: 700, out: ['th_flare_long', 1] },
@@ -123,7 +123,7 @@ export const RECIPES = [
   { id: 'r_therm3', bench: 3, in: [['v_camera', 1], ['v_board', 1], ['g_mcu', 1]], fee: 2200, out: ['st_th_koba', 1] },
   { id: 'r_picks3', bench: 3, in: [['v_tools', 1], ['j_wires', 2]], fee: 1500, out: ['tool_lock_picks', 1] },
   // 潮の記憶. All these materials can be found outside locked boxes and are also wanted in barter.
-  { id: 'r_t_md_knot', bench: 1, in: [['g_t_cloth_salt', 1]], fee: 150, out: ['md_t_knot', 1] },
+  { id: 'r_t_md_knot', bench: 1, in: [['g_t_cloth_salt', 1]], fee: 200, out: ['md_t_knot', 1] },
   { id: 'r_t_md_clamp', bench: 1, in: [['g_t_cloth_liner', 1], ['g_t_hard_cliplock', 1]], fee: 150, out: ['md_t_clamp', 1] },
   { id: 'r_t_md_reed', bench: 1, in: [['g_t_build_gap', 1], ['g_t_cloth_wrist', 1]], fee: 100, out: ['md_t_reed', 1] },
   { id: 'r_t_th_pier', bench: 1, in: [['g_t_ind_button', 1]], fee: 150, out: ['th_t_pier', 1] },

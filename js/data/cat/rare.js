@@ -30,30 +30,30 @@ export default [
     x_karakuri   | 茶運び人形「お汐」   | お汐       | rx_karakuri  | 340000  | 6 | 茶碗を載せると客の前まで歩くからくり人形。封鎖の夜からは、海へ向かって歩く。   | 1x2 kg=2.1 cat=toy
   `),
   ...table('weapon', `
-    x_minogame   | ミノガメ V8          | ミノガメ   | rx_minogame  | 260000  | 6 | 海に沈んでいた鋼を鍛え直した八連発。銃把の緑の房は、藻をまとう亀にちなむ。     | cls=pistol cal=357 fam=rvl mag=8 rpm=260 acc=1.6 ctl=1.34 han=0.74 dmg=1.36 rng=1.32 noi=1.08 rel=1.19 kg=1.9
-    x_kagero     | カゲロウ C57         | カゲロウ   | rx_kagero    | 330000  | 6 | 削れる所をすべて削った短機関銃。羽のように軽いが、撃ち続けると先に銃が参る。   | cls=smg cal=57 fam=wsp mag=40 rpm=1250 auto=1 acc=1.34 ctl=1.6 han=1.45 dmg=1.07 rng=1.1 noi=0.8 rel=0.7 kg=1.4
-    x_toki       | トキ T12             | トキ       | rx_toki      | 310000  | 6 | 婚礼の引き出物に作られた、とき色の散弾銃。祝砲のほかに撃った記録はない。       | cls=shotgun cal=12g fam=cor mag=9 rpm=330 acc=1.47 ctl=1.6 han=1.25 dmg=1.21 rng=1.44 noi=1.19 rel=0.86 kg=3.3
-    x_ojiro      | オジロワシ G68       | オジロ     | rx_ojiro     | 450000  | 6 | 流氷を渡る鳥の名を継ぐ小銃。白い銃床は、砕氷船の甲板を削り出したものだ。       | cls=rifle cal=68 fam=kum mag=30 rpm=740 auto=1 acc=1.52 ctl=1.47 han=0.81 dmg=1.21 rng=1.44 noi=1 rel=1.23 kg=4.3
-    x_ikkaku     | イッカク N127        | イッカク   | rx_ikkaku    | 520000  | 6 | ねじれた銃身が一角の牙に似る狙撃銃。黒崎の旋盤工が、一本に二年をかけた。       | cls=sniper cal=127 fam=orc mag=5 rpm=41 acc=1.6 ctl=1.34 han=0.66 dmg=1.36 rng=1.5 noi=1.23 rel=1.09 kg=13.5
+    x_minogame   | ミノガメ V8          | ミノガメ   | rx_minogame  | 260000  | 6 | 海に沈んでいた鋼を鍛え直した八連発。銃把の緑の房は、藻をまとう亀にちなむ。     | cls=pistol cal=357 fam=rvl mag=8 rpm=320 acc=1.6 ctl=1.4 han=0.82 dmg=1.36 rng=1.3 noi=0.9 rel=1.36 kg=1.9 tr=slow
+    x_kagero     | カゲロウ C57         | カゲロウ   | rx_kagero    | 330000  | 6 | 削れる所をすべて削った短機関銃。羽のように軽いが、撃ち続けると先に銃が参る。   | cls=smg cal=57 fam=wsp mag=40 rpm=1250 auto=1 acc=1.45 ctl=1.6 han=1.45 dmg=1.15 rng=1.15 noi=.8 rel=.66 kg=1.4 tr=light mv=1.2
+    x_toki       | トキ T12             | トキ       | rx_toki      | 310000  | 6 | 婚礼の引き出物に作られた、とき色の散弾銃。祝砲のほかに撃った記録はない。       | cls=shotgun cal=12g fam=cor mag=9 rpm=330 acc=1.55 ctl=1.45 han=1.45 dmg=1.15 rng=1.32 noi=1.3 rel=0.95 kg=2.8 tr=light
+    x_ojiro      | オジロワシ G68       | オジロ     | rx_ojiro     | 450000  | 6 | 流氷を渡る鳥の名を継ぐ小銃。白い銃床は、砕氷船の甲板を削り出したものだ。       | cls=rifle cal=68 fam=kum mag=30 rpm=700 auto=1 acc=1.6 ctl=1.5 han=0.85 dmg=1.3 rng=1.45 noi=1.05 rel=1.35 kg=4.4 tr=bore
+    x_ikkaku     | イッカク N127        | イッカク   | rx_ikkaku    | 520000  | 6 | ねじれた銃身が一角の牙に似る狙撃銃。黒崎の旋盤工が、一本に二年をかけた。       | cls=sniper cal=127 fam=orc mag=5 rpm=42 acc=1.6 ctl=1.35 han=0.8 dmg=1.36 rng=1.45 noi=1.2 rel=1.15 kg=13 tr=bore
   `),
   ...table('ammo', `
-    x_762_nagi   | 7.62mm 精密弾「凪」  | 7.62凪     | rx_nagi      | 4000    | 6 | 一発ずつ削り、量り、波紋を刻んだ弾。風のない朝の海のように、まっすぐ行く。     | cal=762 dmg=59 pen=61 ad=62 acc=35 rec=-8 spd=10 kg=0.024 tr=#bfe6ff
+    x_762_nagi   | 7.62mm 精密弾「凪」  | 7.62凪     | rx_nagi      | 4000    | 6 | 一発ずつ削り、量り、波紋を刻んだ弾。風のない朝の海のように、まっすぐ行く。     | cal=762 dmg=60 pen=61 ad=62 acc=50 rec=-15 spd=24 kg=0.024 tr=#bfe6ff jam=-90
   `),
   ...table('armor', `
-    x_vest_baleen | 鯨ひげの重ね胴      | 鯨ひげ胴   | rx_baleen    | 460000  | 6 | 鯨のひげを漆で固め、重ねて編んだ胴。鉄より軽く、弾はしなりながら止まる。       | 3x3 tier=6 dur=126 spd=-3 mat=comp cov=belly,neck kg=6.2
-    x_vest_kintsugi | 金継ぎの陶胴      | 陶胴       | rx_kintsugi  | 380000  | 6 | 一度割れた青磁の装甲を、陶工が金で継いだ胴。継いだ筋は二度と割れない。         | 2x3 tier=6 dur=152 spd=-8 mat=ceramic cov=belly kg=11.5
+    x_vest_baleen | 鯨ひげの重ね胴      | 鯨ひげ胴   | rx_baleen    | 460000  | 6 | 鯨のひげを漆で固め、重ねて編んだ胴。鉄より軽く、弾はしなりながら止まる。       | 3x3 tier=6 dur=116 spd=-3 mat=comp cov=belly,neck kg=6.0 fx=aim:6
+    x_vest_kintsugi | 金継ぎの陶胴      | 陶胴       | rx_kintsugi  | 380000  | 6 | 一度割れた青磁の装甲を、陶工が金で継いだ胴。継いだ筋は二度と割れない。         | 2x3 tier=6 dur=160 spd=-8 mat=ceramic cov=belly kg=11.0 fx=reg:2,clot:30
   `),
   ...table('helmet', `
-    x_helm_meteor | 隕鉄の星兜          | 隕鉄兜     | rx_starhelm  | 340000  | 6 | 沖に落ちた星の鉄を打ち出した兜。酸で洗うと、霜柱のような結晶の模様が浮いた。   | 2x2 tier=6 dur=90 spd=-2 mat=steel hear=-6 kg=3
+    x_helm_meteor | 隕鉄の星兜          | 隕鉄兜     | rx_starhelm  | 340000  | 6 | 沖に落ちた星の鉄を打ち出した兜。酸で洗うと、霜柱のような結晶の模様が浮いた。   | 2x2 tier=6 dur=90 spd=-2 mat=steel hear=-6 kg=3 fx=res:5,reg:2
   `),
   ...table('aux', `
-    x_aux_abyss  | 深海の大目玉         | 大目玉     | rx_abysseye  | 360000  | 6 | 深海魚の目をまねた単眼の暖視装置。霧の奥の体温まで見えるが、強い光に弱い。     | 2x1 heat=15 sight=10 aim=6 hear=-8 flash=-30 kg=0.8 nv=45
+    x_aux_abyss  | 深海の大目玉         | 大目玉     | rx_abysseye  | 360000  | 6 | 深海魚の目をまねた単眼の暖視装置。霧の奥の体温まで見えるが、強い光に弱い。     | 2x1 heat=15 sight=10 aim=6 hear=-8 flash=-30 kg=0.8 nv=45 fx=quiet:15
   `),
   ...table('backpack', `
-    x_bp_sail    | 最後の主帆の背負い袋 | 主帆の袋   | rx_sailpack  | 540000  | 6 | 沈んだ練習帆船の主帆を、生き残った船員が縫い直した袋。担ぐと不思議に荷が軽い。 | 4x4 grid=6x8 spd=0 load=-30 kg=1.3
+    x_bp_sail    | 最後の主帆の背負い袋 | 主帆の袋   | rx_sailpack  | 540000  | 6 | 沈んだ練習帆船の主帆を、生き残った船員が縫い直した袋。担ぐと不思議に荷が軽い。 | 4x4 grid=6x8 spd=0 load=-40 kg=1.3 fx=stam:15
   `),
   ...table('rig', `
-    x_rig_seasilk | 海絹の胴着          | 海絹胴着   | rx_seasilk   | 430000  | 6 | 貝の足糸で織った、伝説の絹の胴着。隠しの口が、弾倉を探す指に吸いつく。         | 3x2 grid=6x4 spd=0 rld=20 kg=0.4
+    x_rig_seasilk | 海絹の胴着          | 海絹胴着   | rx_seasilk   | 430000  | 6 | 貝の足糸で織った、伝説の絹の胴着。隠しの口が、弾倉を探す指に吸いつく。         | 3x2 grid=6x4 spd=0 rld=26 kg=0.3 fx=quiet:20,carry:-3
   `),
   ...table('med', `
     x_med_shell  | 人魚の貝膏           | 貝膏       | rx_shellsalve | 240000 | 6 | 二枚貝に詰めた真珠色の軟膏。つぶれた手足まで元に戻すと語り継がれる。5回使える。 | t=5 n=5 hp=60 bl=2 fr=1 sg=90 kg=0.15

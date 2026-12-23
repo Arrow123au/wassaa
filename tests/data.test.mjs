@@ -232,8 +232,8 @@ test('item numbers follow the brief', () => {
   for (const [id, g] of Object.entries(grids)) assert.deepEqual(W(id).grid, g, id + ' grid');
   assert.deepEqual([W('bandage').use.stopBleed, W('bandage').use.time, W('bandage').uses], [true, 2, 1]);
   assert.deepEqual([W('medkit').uses, W('medkit').use.heal, W('medkit').use.stopBleed, W('medkit').use.time], [3, 35, true, 3]);
-  assert.deepEqual([W('surgkit').uses, W('surgkit').use.heal, W('surgkit').use.stopBleed, W('surgkit').use.time], [2, 70, true, 5]);
-  assert.deepEqual([W('adrenaline').use.heal, W('adrenaline').use.stamina, W('adrenaline').use.time], [20, true, 1]);
+  assert.deepEqual([W('surgkit').uses, W('surgkit').use.heal, W('surgkit').use.stopBleed, W('surgkit').use.time], [2, 30, true, 6.5]);
+  assert.deepEqual([W('adrenaline').use.heal, W('adrenaline').use.stamina, W('adrenaline').use.time], [10, true, 1]);
   assert.equal(W('key_vault').type, 'key'); assert.equal(W('key_vault').opens, 'vault');
   // economy sanity: the starter weapon is cheap, tiers get pricier
   assert.ok(W('pistol_hound').value < W('sg_mule').value && W('sg_mule').value < W('smg_wasp').value && W('smg_wasp').value < W('ar_kestrel').value);

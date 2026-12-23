@@ -239,38 +239,38 @@ export default [
   ...table('throw', `
     // ---- fragmentation
     @ kind=frag rad=4 fuse=3.2 thr=11 dmg=100 pen=22 kg=0.4
-    th_frag_tin   | 空き缶の手製弾       | 空き缶   | pb_th_frag.3 #9a8a5c #59664f | 850 | 1 | 桃の缶詰だったもの。いつ鳴るかは、作った者の気分しだい。 | rad=3 fuse=4 thr=10 dmg=78 pen=12 kg=0.5
-    th_frag_egg   | 卵形の手榴弾         | 卵形     | pb_th_frag.0 #5e6545 #c79a4a *M | 1900 | 2 | 守備隊の標準品。黄色い帯が残っていれば、中身もたいてい生きている。 | dmg=102 pen=22
-    th_frag_cast  | 鋳物の溝入り手榴弾   | 溝入り   | pb_th_frag.1 #59646a #9a4438 | 2600 | 2 | 溝に沿って割れる古い型。重いので遠くへは行かないが、近くではよく働く。 | rad=4.5 thr=9 dmg=112 pen=28 kg=0.65
-    th_frag_stick | 柄付きの衝撃弾       | 柄付き   | pb_th_stick #6a7354 #9a6a3c *x | 4600 | 3 | 木の柄でよく飛ぶ。破片は少なく、狭い部屋の空気ごと殴りつける。 | rad=3.5 fuse=3.6 thr=15 dmg=128 pen=10 kg=0.6
-    th_frag_heavy | 黒崎の重破片弾       | 重破片   | pb_th_frag.2 #4f5a5e #b8693f | 13500 | 5 | 船の外板用の鋼を巻いた重い筒。伏せるのは投げた側も同じだ。 | rad=6 fuse=4 thr=8 dmg=155 pen=44 kg=0.95
+    th_frag_tin   | 空き缶の手製弾       | 空き缶   | pb_th_frag.3 #9a8a5c #59664f | 850 | 1 | 桃の缶詰だったもの。いつ鳴るかは、作った者の気分しだい。 | rad=3 fuse=4.6 thr=9 dmg=80 pen=10 kg=0.55
+    th_frag_egg   | 卵形の手榴弾         | 卵形     | pb_th_frag.0 #5e6545 #c79a4a *M | 1900 | 2 | 守備隊の標準品。黄色い帯が残っていれば、中身もたいてい生きている。 | dmg=95 pen=20 rad=3.8 thr=10
+    th_frag_cast  | 鋳物の溝入り手榴弾   | 溝入り   | pb_th_frag.1 #59646a #9a4438 | 2600 | 2 | 溝に沿って割れる古い型。重くて遠くへは行かないが、大きな破片は板も抜く。 | rad=4.4 thr=8 dmg=108 pen=30 kg=0.75 fuse=3.8
+    th_frag_stick | 柄付きの衝撃弾       | 柄付き   | pb_th_stick #6a7354 #9a6a3c *x | 4600 | 3 | 木の柄でよく飛ぶ。破片は少なく、狭い部屋の空気ごと殴りつける。 | rad=3.6 fuse=3.4 thr=16 dmg=150 pen=8 kg=0.6
+    th_frag_heavy | 黒崎の重破片弾       | 重破片   | pb_th_frag.2 #4f5a5e #b8693f | 13500 | 5 | 船の外板用の鋼を巻いた重い筒。伏せるのは投げた側も同じだ。 | rad=6 fuse=4 thr=8 dmg=170 pen=46 kg=0.95
 
     // ---- smoke in four colours
     @ kind=smoke rad=4.5 fuse=1.8 thr=12 dur=16 kg=0.45
-    th_smoke_orange | 救難用の橙煙筒     | 橙煙     | pb_th_can.0 #b9b7a4 #d07a34 *ship | 850 | 1 | 救命艇に備え付けの合図用。煙は薄いが、だれが見ても橙色だ。 | rad=3.5 dur=14
-    th_smoke_white | 白い煙幕筒          | 白煙     | pb_th_can.0 #6b7577 #d8d2c0 *wave | 1100 | 1 | 霧の日に焚けば、どこまでが霧でどこからが煙か、だれにもわからない。 | dur=16
-    th_smoke_green | 緑の煙幕筒          | 緑煙     | pb_th_can.0 #4d5848 #6f9a62 *leaf | 1700 | 2 | 迎えの船に場所を知らせる緑の煙。長くとどまり、上着に染みた色は落ちない。 | rad=5 dur=20
-    th_smoke_black | 黒煙つぼ            | 黒煙     | pb_th_can.3 #4c5557 #b8923e *flame | 5200 | 3 | 重油のすすを固めた平たい缶。通りひとつを夜にする。 | rad=7 fuse=2.5 thr=9 dur=30 kg=0.9
+    th_smoke_orange | 救難用の橙煙筒     | 橙煙     | pb_th_can.0 #b9b7a4 #d07a34 *ship | 850 | 1 | 救命艇に備え付けの合図用。煙は薄いが、だれが見ても橙色だ。 | rad=3.2 dur=20 fuse=2.6 thr=9 kg=0.5
+    th_smoke_white | 白い煙幕筒          | 白煙     | pb_th_can.0 #6b7577 #d8d2c0 *wave | 1100 | 1 | 霧の日に焚けば、どこまでが霧でどこからが煙か、だれにもわからない。 | dur=15 rad=4 fuse=2 thr=11
+    th_smoke_green | 緑の煙幕筒          | 緑煙     | pb_th_can.0 #4d5848 #6f9a62 *leaf | 1700 | 2 | 迎えの船に場所を知らせる緑の煙。長くとどまり、上着に染みた色は落ちない。 | rad=4.6 dur=22 fuse=2 thr=12
+    th_smoke_black | 黒煙つぼ            | 黒煙     | pb_th_can.3 #4c5557 #b8923e *flame | 5200 | 3 | 重油のすすを固めた平たい缶。通りひとつを夜にする。 | rad=7.5 fuse=2.5 thr=8 dur=30 kg=1
 
     // ---- flash
     @ kind=flash rad=5 fuse=1.6 thr=12 dur=4 kg=0.3
-    th_flash_bean | 豆閃光弾             | 豆閃光   | pb_th_can.5 #8d979a #b8923e *star4 | 1500 | 2 | 握ると隠れる小ささ。写真館の閃光粉を詰めたのが始まりだという。 | rad=4 dur=3 thr=14 kg=0.18
+    th_flash_bean | 豆閃光弾             | 豆閃光   | pb_th_can.5 #8d979a #b8923e *star4 | 1500 | 2 | 握ると隠れる小ささ。写真館の閃光粉を詰めたのが始まりだという。 | rad=4 dur=2.8 thr=14 kg=0.15 fuse=1.8
     th_flash_std  | 六つ穴の閃光弾       | 六つ穴   | pb_th_can.1 #41697f #b9b7a4 *6 | 3900 | 3 | 扉のすき間から転がす一本。目を閉じて三つ数えてから入ること。 | dur=5
-    th_flash_twin | 二度光る閃光弾       | 二度光り | pb_th_can.4 #7d8f98 #9a4438 *bolt | 9800 | 4 | 一度目でやり過ごしたと思わせ、二度目で目を焼く。ウォーデンの突入班が使う。 | rad=6 dur=8 fuse=1.4 kg=0.36
+    th_flash_twin | 二度光る閃光弾       | 二度光り | pb_th_can.4 #7d8f98 #9a4438 *bolt | 9800 | 4 | 一度目でやり過ごしたと思わせ、二度目で目を焼く。ウォーデンの突入班が使う。 | rad=6 dur=8 fuse=1.2 kg=0.36
 
     // ---- fire
     @ kind=fire rad=3 fuse=1.2 thr=10 dmg=12 dur=10 kg=0.6
-    th_fire_bottle | 火炎瓶              | 火炎瓶   | pb_th_fire.0 #5d7a56 | 900 | 1 | 割れなければただの落とし物。割れれば、風向きを読まない者から焦げる。 | dur=9
-    th_fire_can   | 燃料缶の投げ火       | 投げ火   | pb_th_fire.1 #a04a38 #343a3a | 2700 | 2 | 港の荷役場でいちばん嫌われる缶。重くて飛ばないが、火の海は広い。 | rad=4 thr=7 dmg=13 dur=16 kg=1.1
-    th_fire_white | 白熱焼夷筒           | 焼夷筒   | pb_th_fire.2 #7a3a30 #e0c070 | 11500 | 4 | 船の鋼板を焼き切るための粉が入っている。水をかけても消えない。 | rad=2.5 dmg=30 pen=30 dur=14 fuse=2 kg=0.75
+    th_fire_bottle | 火炎瓶              | 火炎瓶   | pb_th_fire.0 #5d7a56 | 900 | 1 | 割れなければただの落とし物。割れれば、風向きを読まない者から焦げる。 | dur=8 rad=2.6 thr=9
+    th_fire_can   | 燃料缶の投げ火       | 投げ火   | pb_th_fire.1 #a04a38 #343a3a | 2700 | 2 | 港の荷役場でいちばん嫌われる缶。重くて飛ばないが、火の海は広い。 | rad=4.6 thr=6 dmg=13 dur=16 kg=1.4 fuse=1.6
+    th_fire_white | 白熱焼夷筒           | 焼夷筒   | pb_th_fire.2 #7a3a30 #e0c070 | 11500 | 4 | 船の鋼板を焼き切るための粉が入っている。水をかけても消えない。 | rad=2.8 dmg=40 dur=24 fuse=1.6 kg=0.75 thr=12
 
     // ---- decoys, irritants, light
     @ kind=decoy rad=8 fuse=2 thr=12 dur=12 kg=0.3
-    th_decoy_cracker | 祭りの爆竹束      | 爆竹     | pb_th_decoy.1 #b4412f #d6a63a | 480 | 1 | 海開きの祭りの売れ残り。遠くで聞けば、撃ち合いとまず区別がつかない。 | dur=7 fuse=1.5 kg=0.12
-    th_decoy_clock | 目覚ましのおとり    | おとり  | pb_th_decoy.0 #5a7f86 #b8923e | 1800 | 2 | 拡声器につないだ目覚まし時計。鳴り出すまでの五秒で、反対側へ走る。 | fuse=5 thr=9 dur=18 kg=0.5
+    th_decoy_cracker | 祭りの爆竹束      | 爆竹     | pb_th_decoy.1 #b4412f #d6a63a | 480 | 1 | 海開きの祭りの売れ残り。遠くで聞けば、撃ち合いとまず区別がつかない。 | dur=5 fuse=0.6 kg=0.12 thr=10 rad=7
+    th_decoy_clock | 目覚ましのおとり    | おとり  | pb_th_decoy.0 #5a7f86 #b8923e | 1800 | 2 | 拡声器につないだ目覚まし時計。鳴り出すまでの五秒で、反対側へ走る。 | fuse=5 thr=10 dur=34 kg=0.5 rad=9
     @ kind=gas rad=4 fuse=1.8 thr=11 dur=14 kg=0.35
-    th_gas_pepper | 唐辛子玉             | 唐辛子玉 | pb_th_ball #b08a55 #9c3a2c | 3300 | 3 | 粉唐辛子を和紙で丸めた畑の獣よけ。命は取らないが、しばらく何も見えない。 | rad=3 dmg=2 fuse=1 dur=9 thr=13 kg=0.2
-    th_gas_tear   | 催涙筒               | 催涙     | pb_th_can.2 #6d7a5c #c9a53e | 8400 | 4 | 港の騒ぎを追い散らすためにウォーデンが積んでいた筒。風下に立たないこと。 | dmg=3 rad=5 dur=20 kg=0.42
+    th_gas_pepper | 唐辛子玉             | 唐辛子玉 | pb_th_ball #b08a55 #9c3a2c | 3300 | 3 | 粉唐辛子を和紙で丸めた畑の獣よけ。命は取らないが、しばらく何も見えない。 | rad=3.8 dmg=1 fuse=0.7 dur=9 thr=16 kg=0.12
+    th_gas_tear   | 催涙筒               | 催涙     | pb_th_can.2 #6d7a5c #c9a53e | 8400 | 4 | 港の騒ぎを追い散らすためにウォーデンが積んでいた筒。風下に立たないこと。 | dmg=3 rad=6 dur=20 kg=0.42 fuse=1.6 thr=12
     @ kind=flare rad=6 fuse=0.5 thr=13 dur=60 kg=0.22
     th_flare_long | 長燃えの発炎筒       | 発炎筒   | pb_th_flare #c2432f | 2900 | 3 | 踏切の保守員が使う一分もの。足元を照らすか、だれかの目を引くか。 |
   `),
@@ -278,31 +278,31 @@ export default [
   ...table('tool', `
     // ---- weapon care
     @ fix=gun kg=0.3
-    tool_gun_oil  | 銃油とぼろ布         | 銃油     | pb_tl_oil #b89a3e #7d5a48 | 480 | 1 | ミシン油を詰め替えた瓶とシャツの切れ端。たっぷり差して2回使える。 | amt=12 loss=4 n=2 kg=0.2
-    tool_gun_rods | 巻き布の掃除棒       | 掃除棒   | pb_tl_roll.0 #6d6a4c | 950 | 1 | 継ぎ足し式の棒とブラシを帆布で巻いた一式。3回使えるだけの布も入っている。 | amt=15 loss=4 n=3 2x1 kg=0.4
-    tool_gun_brush | 真鍮ブラシの缶      | ブラシ缶 | pb_tl_tin.0 #4b6a73 #b8923e *star | 1900 | 2 | のど飴の缶に口径違いのブラシが三本。毛が寝るまで4回使える。 | amt=18 loss=3.5 n=4 kg=0.25
-    tool_gun_grease | 極寒用のグリス     | グリス   | pb_tl_tin.1 #59664f #b8b39c *snow | 2500 | 2 | 氷点下でも固まらない船の巻き上げ機用。たっぷり塗って2回使える。 | amt=26 loss=5 n=2 kg=0.35
-    tool_gun_parts | 交換部品の小箱      | 部品箱   | pb_tl_case.1 #5a6b73 | 6100 | 3 | ばね、ピン、抜き爪。すり減った所をまるごと取り替えて2回使える。 | amt=45 loss=5 n=2 2x1 kg=0.8
-    tool_gun_case | 武器整備箱           | 整備箱   | pb_tl_case.0 #59664f | 7800 | 3 | ウォーデンの詰所に必ずある緑の箱。中の工具が欠けていなければ4回使える。 | amt=30 loss=3.5 n=4 2x1 kg=1.6
-    tool_gun_bag  | 出張整備士の革かばん | 整備鞄   | pb_tl_case.2 #7a4a33 #b8923e | 21500 | 4 | 銃を直して船を回った男のかばん。名刺は湿気ているが、道具は5回使える。 | amt=42 loss=2 n=5 2x1 kg=2.2
-    tool_gun_sonic | 超音波の洗い槽      | 洗い槽   | pb_tl_sonic #8b9698 #4f8a84 | 46000 | 5 | 眼鏡店の奥で見つかった洗浄器。沈めて待つだけで新品に近づき、5回使える。 | amt=65 loss=1 n=5 kg=1.9
+    tool_gun_oil  | 銃油とぼろ布         | 銃油     | pb_tl_oil #b89a3e #7d5a48 | 480 | 1 | ミシン油を詰め替えた瓶とシャツの切れ端。たっぷり差して2回使える。 | amt=13 loss=6 n=2 kg=0.2
+    tool_gun_rods | 巻き布の掃除棒       | 掃除棒   | pb_tl_roll.0 #6d6a4c | 950 | 1 | 継ぎ足し式の棒とブラシを帆布で巻いた一式。3回使えるだけの布も入っている。 | amt=15 loss=5 n=3 2x1 kg=0.4
+    tool_gun_brush | 真鍮ブラシの缶      | ブラシ缶 | pb_tl_tin.0 #4b6a73 #b8923e *star | 1900 | 2 | のど飴の缶に口径違いのブラシが三本。毛が寝るまで7回使える。 | amt=10 loss=5 n=7 kg=0.25
+    tool_gun_grease | 極寒用のグリス     | グリス   | pb_tl_tin.1 #59664f #b8b39c *snow | 2500 | 2 | 氷点下でも固まらない船の巻き上げ機用。たっぷり塗って2回使える。 | amt=36 loss=5.5 n=2 kg=0.35
+    tool_gun_parts | 交換部品の小箱      | 部品箱   | pb_tl_case.1 #5a6b73 | 6100 | 3 | ばね、ピン、抜き爪。すり減った所をまるごと取り替えて2回使える。 | amt=58 loss=4 n=2 2x1 kg=0.8
+    tool_gun_case | 武器整備箱           | 整備箱   | pb_tl_case.0 #59664f | 7800 | 3 | ウォーデンの詰所に必ずある緑の箱。中の工具が欠けていなければ8回使える。 | amt=18 loss=4 n=8 2x1 kg=1.6
+    tool_gun_bag  | 出張整備士の革かばん | 整備鞄   | pb_tl_case.2 #7a4a33 #b8923e | 21500 | 4 | 銃を直して船を回った男のかばん。名刺は湿気ているが、道具は11回使える。 | amt=25 loss=2.2 n=11 2x1 kg=2.2
+    tool_gun_sonic | 超音波の洗い槽      | 洗い槽   | pb_tl_sonic #8b9698 #4f8a84 | 46000 | 5 | 眼鏡店の奥で見つかった洗浄器。沈めて待つだけで新品に近づき、6回使える。 | amt=52 loss=0.4 n=6 kg=1.9
 
     // ---- armour repair
     @ fix=armor kg=0.3
-    tool_arm_sew  | 帆布針と太糸         | 太糸     | pb_tl_sew #a89c74 | 600 | 1 | 帆を縫う三角の針とろう引きの糸。裂け目をふさぐだけだが、3回使える。 | amt=8 loss=5 n=3 kg=0.08
-    tool_arm_patch | 防弾布の当て布      | 当て布   | pb_tl_patch #8a7a4c #5a6b73 | 1200 | 1 | だめになったベストから切り取った布の束。針の通る所なら2回使える。 | amt=14 loss=7 n=2 kg=0.25
-    tool_arm_glue | 二液の構造接着剤     | 接着剤   | pb_tl_glue #b9b7a4 #41697f | 2300 | 2 | 主剤と硬化剤を同じ長さだけ出して練る。船体の補修用で、2回使える。 | amt=20 loss=7 n=2 kg=0.3
-    tool_arm_rivet | 鋲打ちのやっとこ    | 鋲打ち   | pb_tl_rivet #a4472f | 4400 | 2 | 外れた当て板を鋲で留め直す手工具。残りの鋲で3回使える。 | amt=22 loss=5 n=3 2x1 kg=0.9
-    tool_arm_tile | 予備のセラミック片   | 六角片   | pb_tl_tile #c9c4b0 #4f7f86 | 8800 | 3 | 割れた升目だけを抜いて差し替える六角の焼き物。数がそろっていて2回使える。 | amt=36 loss=4 n=2 kg=0.7
-    tool_arm_torch | 携帯溶接器          | 溶接器   | pb_tl_weld #4e6f7c | 16500 | 4 | 黒崎の配管工が腰に下げていた小型の火口。鉄にもチタンにも効いて4回使える。 | amt=38 loss=3.5 n=4 2x1 kg=1.4
-    tool_arm_chest | 具足師の道具箱      | 具足師   | pb_tl_case.3 #8a5833 #c79a4a *shield | 27500 | 4 | 祭りの甲冑を直してきた家の箱。新しい防具にも手を抜かず、4回使える。 | amt=50 loss=1.5 n=4 2x1 kg=2.4
+    tool_arm_sew  | 帆布針と太糸         | 太糸     | pb_tl_sew #a89c74 | 600 | 1 | 帆を縫う三角の針とろう引きの糸。裂け目をふさぐだけだが、3回使える。 | amt=5 loss=3 n=3 kg=0.08
+    tool_arm_patch | 防弾布の当て布      | 当て布   | pb_tl_patch #8a7a4c #5a6b73 | 1200 | 1 | だめになったベストから切り取った布の束。針の通る所なら2回使える。 | amt=16 loss=6 n=2 kg=0.25
+    tool_arm_glue | 二液の構造接着剤     | 接着剤   | pb_tl_glue #b9b7a4 #41697f | 2300 | 2 | 主剤と硬化剤を同じ長さだけ出して練る。固まれば船体並みに硬い。2回使える。 | amt=35 loss=8 n=2 kg=0.3
+    tool_arm_rivet | 鋲打ちのやっとこ    | 鋲打ち   | pb_tl_rivet #a4472f | 4400 | 2 | 外れた当て板を鋲で留め直す手工具。残りの鋲で3回使える。 | amt=28 loss=5 n=3 2x1 kg=0.9
+    tool_arm_tile | 予備のセラミック片   | 六角片   | pb_tl_tile #c9c4b0 #4f7f86 | 8800 | 3 | 割れた升目だけを抜いて差し替える六角の焼き物。数がそろっていて2回使える。 | amt=45 loss=2 n=2 kg=0.7
+    tool_arm_torch | 携帯溶接器          | 溶接器   | pb_tl_weld #4e6f7c | 16500 | 4 | 黒崎の配管工が腰に下げていた小型の火口。鉄にもチタンにも効いて5回使える。 | amt=38 loss=4.5 n=5 2x1 kg=1.4
+    tool_arm_chest | 具足師の道具箱      | 具足師   | pb_tl_case.3 #8a5833 #c79a4a *shield | 27500 | 4 | 祭りの甲冑を直してきた家の箱。新しい防具にも手を抜かず、4回使える。 | amt=53 loss=1.5 n=4 2x1 kg=2.4
 
     // ---- locks
     @ pick=1 kg=0.2
-    tool_lock_wire | 曲げ針金の束        | 曲げ針金 | pb_tl_wire #a8b0ac | 320 | 1 | 傘の骨を曲げた即席の解錠具。指先の勘が頼りで、折れるまで2回使える。 | t=8 noi=25 n=2 kg=0.05
-    tool_lock_crow | 船大工のバール      | バール   | pb_tl_crow #41697f | 1600 | 2 | 木箱をこじ開ける青い鉄棒。近所に聞こえるのを気にしなければ12回使える。 | t=5 noi=80 n=12 2x1 kg=1.8
-    tool_lock_cutter | 係船用の大ばさみ  | 大ばさみ | pb_tl_cutter #b04a34 | 3900 | 2 | 太い鎖も南京錠もひとかみで切る。刃がこぼれるまで10回使える。 | t=3.5 noi=50 n=10 2x1 kg=2.3
-    tool_lock_picks | 鍵屋の七つ道具     | 七つ道具 | pb_tl_roll.1 #4a3a34 #b8923e | 6800 | 3 | 廃業した鍵屋の革巻き。急がなければほとんど音を立てず、8回使える。 | t=6 noi=8 n=8 2x1 kg=0.3
-    tool_lock_elec | 電子錠の読み取り器  | 読み取り | pb_tl_elec #59646a | 12800 | 3 | 警備会社の点検用端末。錠と小声で話をつけて2秒で開け、6回使える。 | t=2 noi=12 n=6 kg=0.4
+    tool_lock_wire | 曲げ針金の束        | 曲げ針金 | pb_tl_wire #a8b0ac | 320 | 1 | 傘の骨を曲げた即席の解錠具。指先の勘が頼りで、折れるまで2回使える。 | t=7.2 noi=30 n=2 kg=0.05
+    tool_lock_crow | 船大工のバール      | バール   | pb_tl_crow #41697f | 1600 | 2 | 木箱をこじ開ける青い鉄棒。近所に聞こえるのを気にしなければ14回使える。 | t=4.6 noi=85 n=14 2x1 kg=1.8
+    tool_lock_cutter | 係船用の大ばさみ  | 大ばさみ | pb_tl_cutter #b04a34 | 3900 | 2 | 太い鎖も南京錠もひとかみで切る。刃がこぼれるまで7回使える。 | t=2.2 noi=55 n=7 2x1 kg=2.3
+    tool_lock_picks | 鍵屋の七つ道具     | 七つ道具 | pb_tl_roll.1 #4a3a34 #b8923e | 6800 | 3 | 廃業した鍵屋の革巻き。急がなければほとんど音を立てず、10回使える。 | t=5 noi=8 n=10 2x1 kg=0.3
+    tool_lock_elec | 電子錠の読み取り器  | 読み取り | pb_tl_elec #59646a | 12800 | 3 | 警備会社の点検用端末。錠と小声で話をつけ、待つ間もなく開ける。7回使える。 | t=1.6 noi=7 n=7 kg=0.4
   `),
 ];

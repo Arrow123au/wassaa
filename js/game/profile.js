@@ -1,6 +1,7 @@
 // Profile, economy, tasks and raid bookkeeping (core). Pure data logic — no DOM.
 import { ECON, XP, GRIDS } from '../config.js';
 import { newItem, def, itemSize, itemValue, ownValue, issuedRounds, magOf } from './itemutil.js';
+import { overfull } from './gun.js';
 import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findItem, moveUnits, roomFor, addRounds, loadRounds } from './inventory.js';
 import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
@@ -93,7 +94,11 @@ function mendItem(it) {
   for (const k of ['d', 'm', 'q']) if (it[k] !== undefined && !Number.isFinite(it[k])) delete it[k];
   fill(it, base);
   if (base.ld) fill(it.ld, base.ld);
-  if (it.g) it.g = mendGrid(it.g, base.g || makeGrid(1, 1));
+  for (const k of ['d', 'm']) if (base.d && it[k] > base.d) it[k] = base.d;             // the balance of BETA 0.9 lets some gear last less long
+  if (it.g) {
+    it.g = mendGrid(it.g, base.g || makeGrid(1, 1));
+    if (base.g && base.g.w >= it.g.w && base.g.h >= it.g.h) { it.g.w = base.g.w; it.g.h = base.g.h; }     // ... and gave some bags more room; none gets smaller
+  }
   return it;
 }
 
@@ -157,6 +162,10 @@ export function migrate(p) {
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
   p.level = levelFor(p.xp);
   mendShop(p); mendCare(p, mendItem); mendDex(p);
+  for (const it of allItems([...Object.values(p.loadout).filter((x) => x && x.items), p.stash, ...['rig', 'backpack'].map((k) => p.loadout[k]?.g).filter(Boolean)]).concat(SLOTS.map((k) => p.loadout[k]))) {
+    const over = it && it.ld && it.ld.a && magOf(it) ? overfull(it) : 0;                 // a magazine that holds fewer rounds now: the rest goes to the stash
+    if (over > 100) it.ld.n = magOf(it); else if (over > 0) it.ld.n -= over - giveItems(p.stash, it.ld.a, over);
+  }
   dexNote(p, ownedGrids(p));
   mendDive(p);
   p.flags.map = mapById(p.flags.map, p.level).id;

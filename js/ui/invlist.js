@@ -8,6 +8,7 @@ import { MAPS } from '../data/maps.js';
 import { def, itemSize, itemValue, wear } from '../game/itemutil.js';
 import { autoPlace } from '../game/inventory.js';
 import { hasIssued, sellPrice } from '../game/profile.js';
+import { FX_STEP } from '../raid/body.js';
 import { factLine, fitsText, gunBars, usesOf } from './itemfacts.js';
 
 export const rarOf = (d) => Math.max(1, Math.min(RARITY_NAMES.length - 1, (d && d.rarity) | 0 || 1));
@@ -188,10 +189,12 @@ export function bestFind(items, p = null) {
 }
 const mean = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
 const senses = (d) => ['hear', 'sight', 'nv', 'fog', 'flash', 'aim'].reduce((s, k) => s + (d[k] || 0), 0) + (d.heat || 0) * 3;   // heat counts in metres: one is worth about 3 %
+/** What a piece does while it is worn, in steps a player notices. */
+const gain = (d) => Object.entries(d.fx || {}).reduce((s, [k, v]) => s + v / (FX_STEP[k] || 10), 0);
 const WORTH = {
   weapon: (it) => mean(gunBars(it).map((b) => b.p)) * 20 * (0.6 + 0.4 * share(it)),
-  armor: (it, d) => (d.tier || 0) * 10 + share(it) * 9 + (d.cov || []).length, helmet: (it, d) => d.tier * 10 + share(it) * 9 + (d.face ? 2 : 0) + senses(d) * 0.05,
-  aux: (it, d) => senses(d), backpack: (it, d) => (d.grid ? d.grid[0] * d.grid[1] : 0), rig: (it, d) => (d.grid ? d.grid[0] * d.grid[1] : 0) * 0.6 + (d.tier || 0) * 6 * share(it),
+  armor: (it, d) => (d.tier || 0) * 10 + share(it) * 9 + (d.cov || []).length + gain(d) * 0.6, helmet: (it, d) => d.tier * 10 + share(it) * 9 + (d.face ? 2 : 0) + senses(d) * 0.05 + gain(d) * 0.6,
+  aux: (it, d) => senses(d) + gain(d) * 6, backpack: (it, d) => (d.grid ? d.grid[0] * d.grid[1] : 0) + gain(d) * 0.6, rig: (it, d) => (d.grid ? d.grid[0] * d.grid[1] : 0) * 0.6 + (d.tier || 0) * 6 * share(it) + gain(d) * 0.4,
 };
 const share = (it) => { const [now, , max] = wear(it); return max ? now / max : 1; };
 /** Is `it` better than the piece that is worn (1), worse (-1), about the same or nothing to compare (0)? */
