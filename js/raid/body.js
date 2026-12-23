@@ -31,8 +31,11 @@ export const WOUND = {
 };
 
 /** What a drug or a meal changes, worded so that plus is good and minus is bad. */
-const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '持てる重さ', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', fog: '霧への備え', search: '手際', quiet: '忍び足', thirst: '水もち', hunger: '腹もち' };
+const FX_NAMES = { stam: '息の戻り', run: '足の速さ', aim: '狙い', carry: '持てる重さ', reg: '回復', res: '防護', hear: '聞こえ', sight: '見通し', fog: '霧への備え', search: '手際', quiet: '忍び足', thirst: '水もち', hunger: '腹もち',
+  med: '手当ての早さ', blast: '爆風への備え', clot: '血止まり', swap: '持ち替え', toss: '投げる力' };
 export { FX_NAMES };
+/** So much of an effect counts at most, whatever drugs, gear and collections add up to: { effect: [worst, best] } in %. */
+export const FX_CAP = { run: [-35, 22], aim: [-60, 40], quiet: [-50, 60], res: [-50, 45], med: [-50, 60], blast: [-50, 75], clot: [-60, 70], swap: [-50, 60], toss: [-40, 50] };
 
 /**
  * A body at full strength, or as it was left by the last raid.
@@ -84,8 +87,13 @@ export const dead = (b) => b.hp.head <= 0.01 || b.hp.chest <= 0.01;
 export const destroyed = (b, k) => b.hp[k] <= 0.01;
 export const bleeds = (b) => { let n = 0; for (const k of PARTS) n += (b.light[k] ? 1 : 0) + (b.heavy[k] ? 1 : 0); return n; };
 export const heavyBleeds = (b) => { let n = 0; for (const k of PARTS) n += b.heavy[k] ? 1 : 0; return n; };
-/** Sum of an effect: b=, a= of medicine and food, and the lasting bonuses of collections (b.base, set by Actor.giveBody). */
-export function fx(b, id) { let v = (b.base && b.base[id]) || 0; for (const f of b.fx) if (f.id === id && f.wait <= 0) v += f.v; return v; }
+/** Sum of an effect: b=, a= of medicine and food, the gear that is worn (b.gear) and the lasting bonuses of collections (b.base, both set by Actor). */
+export function fx(b, id) {
+  let v = ((b.base && b.base[id]) || 0) + ((b.gear && b.gear[id]) || 0);
+  for (const f of b.fx) if (f.id === id && f.wait <= 0) v += f.v;
+  const c = FX_CAP[id];
+  return c ? clamp(v, c[0], c[1]) : v;
+}
 
 /** Take n hit points from a part; what a destroyed part cannot take goes on to the others (never to the head). */
 export function hurt(b, k, n, share = WOUND.overflow) {
@@ -123,10 +131,10 @@ export function rollPart(rng, last, shot, mark = 0, opening = false) {
   return 'chest';
 }
 
-/** Open wounds after n points of damage went into part k. */
-export function wound(rng, b, k, n, frag = 0) {
-  const out = {};
-  if (rng() < n / WOUND.heavy.per + frag / 200) { if (!b.heavy[k]) out.heavy = 1; b.heavy[k] = 1; } else if (rng() < WOUND.light.chance + frag / 100) { if (!b.light[k]) out.light = 1; b.light[k] = WOUND.light.stop; }
+/** Open wounds after n points of damage went into part k. clot: how much less it bleeds, in %. */
+export function wound(rng, b, k, n, frag = 0, clot = 0) {
+  const out = {}, open = 1 - clot / 100;
+  if (rng() < (n / WOUND.heavy.per + frag / 200) * open) { if (!b.heavy[k]) out.heavy = 1; b.heavy[k] = 1; } else if (rng() < (WOUND.light.chance + frag / 100) * open) { if (!b.light[k]) out.light = 1; b.light[k] = WOUND.light.stop; }
   if (BODY[k].limb && !b.frac[k] && rng() < n / WOUND.fracture.per) { b.frac[k] = 1; out.frac = 1; }
   return out;
 }
@@ -136,7 +144,8 @@ const lame = (b, limb) => { let n = 0; for (const k of PARTS) if (BODY[k].limb =
 
 /**
  * How the state of the body shows: { speed, noSprint, spread, hands (reload, treatment and drawing take so much longer),
- * stam (recovery ×), pain 0..1, carry kg, hear, sight, quiet, search, res, fog (in %) }.
+ * stam (recovery ×), pain 0..1, carry kg, hear, sight, quiet, search, res, fog, blast, clot, toss (in %); calm: spread without the wounds;
+ * med, swap: how fast treatment and drawing go (×) }.
  */
 export function condition(b) {
   const legs = lame(b, 'leg'), arms = lame(b, 'arm'), pk = b.pk > 0;
@@ -144,19 +153,21 @@ export function condition(b) {
   let pain = 0.45 * Math.min(2, legs + arms);
   if (destroyed(b, 'belly') || b.hp.chest < b.max.chest * 0.35 || b.hp.head < b.max.head * 0.5) pain += 0.35;
   pain = pk ? 0 : Math.min(1, pain);
+  const calm = 1 - fx(b, 'aim') / 100;
   return {
     speed: (legs ? (pk ? 0.9 : 0.72) * (legs > 1 ? 0.85 : 1) : 1) * (1 + fx(b, 'run') / 100) * (low ? 0.93 : 1),
     noSprint: legs > 0 && !pk,
-    spread: (arms ? (pk ? 1.1 : 1.32) * (arms > 1 ? 1.15 : 1) : 1) * (1 + pain * 0.18) * (1 - fx(b, 'aim') / 100),
+    spread: (arms ? (pk ? 1.1 : 1.32) * (arms > 1 ? 1.15 : 1) : 1) * (1 + pain * 0.18) * calm,
     hands: arms ? (pk ? 1.08 : 1.25) * (arms > 1 ? 1.15 : 1) : 1,
     stam: Math.max(0.2, (low ? 0.6 : 1) * (1 + fx(b, 'stam') / 100)),
     pain, legs, arms, carry: fx(b, 'carry'), hear: fx(b, 'hear'), sight: fx(b, 'sight'), quiet: fx(b, 'quiet'), search: fx(b, 'search'), res: fx(b, 'res'), fog: fx(b, 'fog'),
+    calm, med: 1 + fx(b, 'med') / 100, swap: 1 + fx(b, 'swap') / 100, blast: fx(b, 'blast'), clot: fx(b, 'clot'), toss: fx(b, 'toss'),
   };
 }
 
 /** One step of time. Returns 'bleed' | 'starve' when the runner dies of it, else null. */
 export function tickBody(a, dt) {
-  const b = a.body, mul = a.bleedMul ?? 1;
+  const b = a.body, mul = (a.bleedMul ?? 1) * (1 - fx(b, 'clot') / 100);
   let cause = null;
   for (const k of PARTS) {
     if (b.light[k]) { hurt(b, k, WOUND.light.dps * mul * dt, WOUND.drain); b.light[k] -= dt; if (b.light[k] <= 0) delete b.light[k]; cause = 'bleed'; }

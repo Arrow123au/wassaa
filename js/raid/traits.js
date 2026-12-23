@@ -1,0 +1,134 @@
+// The rules behind the 持ち味 of a gun (js/data/traits.js) and behind marked and stopping rounds (core). They hold for the runner
+// only: enemies use the same guns without them, so that a raid does not get harder with every new gun. No DOM access.
+// actor.js asks before and at the shot, combat.js when the round meets somebody or something, ai.js and raid.js read what
+// it left behind: a.slowT (s, slow on his feet), a.markT / a.pinT (raid time until which he glows / keeps his head down).
+import { TRAITS } from '../data/traits.js';
+import { TILE } from '../config.js';
+
+const R = TRAITS;
+const AMMO_MARK = 3;                    // s: a hit with a tracer (lit=1)
+const BOSS = 0.5;                       // he is only half as impressed
+const ASLEEP = 5;                       // s without a hit until somebody can be surprised again
+/** Rounds fired per gun, for the free fourth one. It is not saved: no reason to reload the page. */
+const COUNT = new WeakMap();
+
+/** The trait of the gun in the runner's hand: an id of TRAITS, or ''. */
+export const handTrait = (a, d) => (a.kind === 'player' && d && d.tr) || '';
+
+/**
+ * What the trait changes about the shot that is about to leave: { spread, move, bloom, dmg, rate, free, calm } – factors of the
+ * standing spread, of what moving adds, of the recoil, of the damage and of the rate of fire; free: it costs no round;
+ * calm: wounds and breath do not count. The object is shared: read it at once.
+ */
+const SHOT = { spread: 1, move: 1, bloom: 1, dmg: 1, rate: 1, free: false, calm: false };
+export function shotTrait(raid, a, w, d) {
+  const o = SHOT, id = handTrait(a, d), t = raid.t || 0;
+  o.spread = o.move = o.bloom = o.dmg = o.rate = 1; o.free = o.calm = false;
+  // an unbroken burst: the same gun, and no pause worth the name
+  const run = a.run || (a.run = { w: null, n: 0, t: -99 });
+  const gap = run.w === w ? t - run.t : 99;
+  run.n = gap < 60 / (d.rpm || 300) + 0.2 ? run.n + 1 : 0;
+  run.w = w; run.t = t;
+  if (!id) return o;
+  const q = R[id];
+  switch (id) {
+    case 'first': if (gap >= q.wait) o.spread = o.move = q.k; break;
+    case 'rest': if (a.stillT >= q.wait) o.bloom = q.k; break;
+    case 'stride': o.move = q.k; break;
+    case 'spin': o.rate = 1 + Math.min(q.max, q.step * run.n); break;
+    case 'groove': if (run.n >= q.from) { o.spread = q.k; o.bloom = q.bloom; } break;
+    case 'last': if (w.ld.n <= Math.max(1, Math.round(d.mag * q.part))) o.dmg = q.k; break;
+    case 'thrift': { const n = (COUNT.get(w) || 0) + 1; COUNT.set(w, n); o.free = n % q.every === 0; break; }
+    case 'snap': if (t - a.drawnT < q.s) { o.spread = o.move = q.spread; a.drawnT = -99; } break;
+    case 'steady': o.calm = true; break;
+    default: break;
+  }
+  return o;
+}
+
+/** Marks the round b, fresh out of the barrel: only these ids do something on the way or at the end of it. */
+const ON_WAY = new Set(['ambush', 'shove', 'slow', 'shred', 'gash', 'trace', 'bore', 'rico', 'near', 'far', 'pin']);
+export function arm(b, id, ammo) {
+  b.tr = ON_WAY.has(id) ? id : '';
+  b.lit = !!ammo.lit; b.stop = !!ammo.stop;
+}
+
+/** Has he no idea that somebody is about to shoot him? All pellets of one shell find him equally surprised. */
+function unaware(b, a) {
+  const br = a.brain;
+  if (!br) return false;
+  if (b.shot != null && a.fooled === b.shot) return true;
+  if (br.state === 'combat' || br.state === 'search' || a.hurtT < ASLEEP) return false;
+  a.fooled = b.shot;
+  return true;
+}
+
+/** Just before the round b meets a at m metres: what it is worth. h (the hit for takeHit) is changed in place. */
+export function meet(b, a, h) {
+  const q = R[b.tr];
+  switch (b.tr) {
+    case 'ambush': if (unaware(b, a)) h.dmg *= q.k; break;
+    case 'near': if (h.m <= q.m) h.dmg *= q.k; break;
+    case 'far': if (h.m >= q.m) h.dmg *= q.k; break;
+    case 'shred': h.armorDmg *= q.k; break;
+    case 'gash': h.frag += q.frag; break;
+    default: break;
+  }
+}
+
+function stagger(raid, a) {
+  if (raid.t < (a.shoveT || 0)) return;
+  const q = R.shove, k = a.faction === 'boss' ? BOSS : 1;
+  a.shoveT = raid.t + q.every;
+  a.stun = Math.max(a.stun, q.s * k);
+  if (a.brain) { a.brain.settle *= 1 - 0.5 * k; a.brain.burstLeft = 0; }
+}
+
+/** The round b has hit a, who is still alive. */
+export function leave(raid, b, a) {
+  const k = a.faction === 'boss' ? BOSS : 1;
+  if (b.tr === 'shove' || b.stop) stagger(raid, a);
+  if (b.tr === 'slow') a.slowT = Math.max(a.slowT, R.slow.s * k);
+  if (b.tr === 'trace' || b.lit) a.markT = Math.max(a.markT, raid.t + (b.tr === 'trace' ? R.trace.s : AMMO_MARK));
+  if (b.tr === 'pin') hold(raid, a);
+}
+
+/** Keep your head down: no shot for a moment, and the aim starts anew. */
+function hold(raid, a) {
+  if (raid.t < (a.pinNext || 0) || !a.brain) return;
+  const q = R.pin, k = a.faction === 'boss' ? BOSS : 1;
+  a.pinNext = raid.t + q.every;
+  a.pinT = raid.t + q.s * k;
+  a.brain.settle *= 1 - 0.5 * k; a.brain.burstLeft = 0;
+}
+const PIN2 = (R.pin.m * TILE) ** 2;
+/** A round of a pinning gun flies from (x0, y0) to (x1, y1): everybody close to its way ducks. */
+export function graze(raid, b, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy || 1;
+  for (const a of raid.actors) {
+    if (a.dead || a === b.owner || !raid.hostile(b.owner, a)) continue;
+    let t = ((a.x - x0) * dx + (a.y - y0) * dy) / l;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = x0 + dx * t - a.x, ey = y0 + dy * t - a.y;
+    if (ex * ex + ey * ey < PIN2) hold(raid, a);
+  }
+}
+
+/** Off the wall at (x, y) with the normal (nx, ny): the round flies on, once. */
+export function bounce(b, x, y, nx, ny) {
+  if (b.tr !== 'rico' || b.jumped || (!nx && !ny)) return false;
+  const v = 2 * (b.vx * nx + b.vy * ny);
+  b.vx -= v * nx; b.vy -= v * ny;
+  b.jumped = true; b.dmg *= R.rico.k;
+  b.x = x + nx * 0.6; b.y = y + ny * 0.6;
+  b.ox = b.x; b.oy = b.y;               // from here on it counts as fired from the wall
+  return true;
+}
+
+/** Through the first body and on: true if the round lives on. */
+export function pass(b, a, x, y) {
+  if (b.tr !== 'bore' || b.thru) return false;
+  b.thru = a; b.dmg *= R.bore.k;
+  b.x = x; b.y = y;
+  return true;
+}

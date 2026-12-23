@@ -30,11 +30,11 @@ export default [
     x_karakuri   | 茶運び人形「お汐」   | お汐       | rx_karakuri  | 340000  | 6 | 茶碗を載せると客の前まで歩くからくり人形。封鎖の夜からは、海へ向かって歩く。   | 1x2 kg=2.1 cat=toy
   `),
   ...table('weapon', `
-    x_minogame   | ミノガメ V8          | ミノガメ   | rx_minogame  | 260000  | 6 | 海に沈んでいた鋼を鍛え直した八連発。銃把の緑の房は、藻をまとう亀にちなむ。     | cls=pistol cal=357 fam=rvl mag=8 rpm=300 acc=1.28 ctl=1.15 han=0.86 dmg=1.25 rng=1.15 noi=1.05 rel=1.1 kg=1.9
-    x_kagero     | カゲロウ C57         | カゲロウ   | rx_kagero    | 330000  | 6 | 削れる所をすべて削った短機関銃。羽のように軽いが、撃ち続けると先に銃が参る。   | cls=smg cal=57 fam=wsp mag=40 rpm=1050 auto=1 acc=1.15 ctl=1.28 han=1.3 dmg=1.04 rng=1.05 noi=0.85 rel=0.82 kg=1.4
-    x_toki       | トキ T12             | トキ       | rx_toki      | 310000  | 6 | 婚礼の引き出物に作られた、とき色の散弾銃。祝砲のほかに撃った記録はない。       | cls=shotgun cal=12g fam=cor mag=9 rpm=240 acc=1.2 ctl=1.25 han=1.12 dmg=1.12 rng=1.2 noi=1.12 rel=0.92 kg=3.3
-    x_ojiro      | オジロワシ G68       | オジロ     | rx_ojiro     | 450000  | 6 | 流氷を渡る鳥の名を継ぐ小銃。白い銃床は、砕氷船の甲板を削り出したものだ。       | cls=rifle cal=68 fam=kum mag=30 rpm=720 auto=1 acc=1.22 ctl=1.2 han=0.9 dmg=1.12 rng=1.2 noi=1 rel=1.12 kg=4.3
-    x_ikkaku     | イッカク N127        | イッカク   | rx_ikkaku    | 520000  | 6 | ねじれた銃身が一角の牙に似る狙撃銃。黒崎の旋盤工が、一本に二年をかけた。       | cls=sniper cal=127 fam=orc mag=5 rpm=42 acc=1.35 ctl=1.15 han=0.8 dmg=1.2 rng=1.25 noi=1.15 rel=1.05 kg=13.5
+    x_minogame   | ミノガメ V8          | ミノガメ   | rx_minogame  | 260000  | 6 | 海に沈んでいた鋼を鍛え直した八連発。銃把の緑の房は、藻をまとう亀にちなむ。     | cls=pistol cal=357 fam=rvl mag=8 rpm=260 acc=1.6 ctl=1.34 han=0.74 dmg=1.36 rng=1.32 noi=1.08 rel=1.19 kg=1.9
+    x_kagero     | カゲロウ C57         | カゲロウ   | rx_kagero    | 330000  | 6 | 削れる所をすべて削った短機関銃。羽のように軽いが、撃ち続けると先に銃が参る。   | cls=smg cal=57 fam=wsp mag=40 rpm=1250 auto=1 acc=1.34 ctl=1.6 han=1.45 dmg=1.07 rng=1.1 noi=0.8 rel=0.7 kg=1.4
+    x_toki       | トキ T12             | トキ       | rx_toki      | 310000  | 6 | 婚礼の引き出物に作られた、とき色の散弾銃。祝砲のほかに撃った記録はない。       | cls=shotgun cal=12g fam=cor mag=9 rpm=330 acc=1.47 ctl=1.6 han=1.25 dmg=1.21 rng=1.44 noi=1.19 rel=0.86 kg=3.3
+    x_ojiro      | オジロワシ G68       | オジロ     | rx_ojiro     | 450000  | 6 | 流氷を渡る鳥の名を継ぐ小銃。白い銃床は、砕氷船の甲板を削り出したものだ。       | cls=rifle cal=68 fam=kum mag=30 rpm=740 auto=1 acc=1.52 ctl=1.47 han=0.81 dmg=1.21 rng=1.44 noi=1 rel=1.23 kg=4.3
+    x_ikkaku     | イッカク N127        | イッカク   | rx_ikkaku    | 520000  | 6 | ねじれた銃身が一角の牙に似る狙撃銃。黒崎の旋盤工が、一本に二年をかけた。       | cls=sniper cal=127 fam=orc mag=5 rpm=41 acc=1.6 ctl=1.34 han=0.66 dmg=1.36 rng=1.5 noi=1.23 rel=1.09 kg=13.5
   `),
   ...table('ammo', `
     x_762_nagi   | 7.62mm 精密弾「凪」  | 7.62凪     | rx_nagi      | 4000    | 6 | 一発ずつ削り、量り、波紋を刻んだ弾。風のない朝の海のように、まっすぐ行く。     | cal=762 dmg=59 pen=61 ad=62 acc=35 rec=-8 spd=10 kg=0.024 tr=#bfe6ff

@@ -195,15 +195,15 @@ export class GameMap {
    * Cast a bullet ray. Low cover is ignored within COMBAT.lowCoverReach of (ox,oy) (the shooter).
    * Returns a shared hit object {hit, x, y, t, tx, ty, nx, ny, block} (copy if you keep it).
    */
-  rayBullet(x0, y0, x1, y1, ox, oy) {
+  rayBullet(x0, y0, x1, y1, ox, oy, over = false) {
     const hit = this._hit || (this._hit = { hit: false, x: 0, y: 0, t: 1, tx: 0, ty: 0, nx: 0, ny: 0, block: 0 });
     hit.hit = false; hit.t = 1; hit.x = x1; hit.y = y1;
-    this._dda(x0, y0, x1, y1, 1, ox, oy, hit);
+    this._dda(x0, y0, x1, y1, 1, ox, oy, hit, over);
     return hit;
   }
 
   // Amanatides–Woo grid traversal. mode 0 = sight, 1 = bullet. Returns true if blocked.
-  _dda(x0, y0, x1, y1, mode, ox, oy, hit) {
+  _dda(x0, y0, x1, y1, mode, ox, oy, hit, over = false) {
     const T = TILE;
     let tx = Math.floor(x0 / T), ty = Math.floor(y0 / T);
     const etx = Math.floor(x1 / T), ety = Math.floor(y1 / T);
@@ -221,7 +221,7 @@ export class GameMap {
           if (SIGHT[code]) return true;
         } else {
           const b = BULLET[code];
-          if (b === 2 || (b === 1 && !this._nearOrigin(tx, ty, ox, oy, reach2))) {
+          if (b === 2 || (b === 1 && !over && !this._nearOrigin(tx, ty, ox, oy, reach2))) {
             if (hit) { hit.hit = true; hit.t = t; hit.x = x0 + dx * t; hit.y = y0 + dy * t; hit.tx = tx; hit.ty = ty; hit.nx = nx; hit.ny = ny; hit.block = b; }
             return true;
           }

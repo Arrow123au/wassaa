@@ -41,18 +41,18 @@ export default [
   `),
   ...table('weapon', `
     @ map=port
-    x_t_flying | アオミノ「潮環」 | アオミノ | tr_flying #205973 #86cee0 *wave | 280000 | 6 | 波間に浮く生き物と同じ、薄い青の拳銃。磨かれた握りに人差し指だけの跡がない。 | 2x1 kg=0.79 cls=pistol cal=57 fam=gul mag=23 rpm=470 acc=1.25 ctl=1.15 han=1.21 dmg=1.08 rng=1.09 rel=.91 noi=.92
-    x_t_loop | ハダカイワシ「夜渡」 | 夜渡 | tr_loop #315775 #1c343a *drop | 415000 | 6 | 灯りを消した渡し舟を守った一丁。銃声が遠のいたあと、銃床の粒だけがほのかに光る。 | 3x2 kg=2.39 cls=smg cal=9mm fam=trn mag=37 rpm=930 auto=1 sup=1 acc=1.18 ctl=1.29 han=1.16 dmg=1.06 rng=.88 rel=1.1 noi=.5
-    x_t_feather | クロサギ「風切」 | 風切 | tr_feather #dfddd2 #2e4962 *bird | 565000 | 6 | 鳥の羽の一本ずつに持ち主の名がある。離れ島の郵便船に載せた最後の銃。 | 5x2 kg=4.63 cls=dmr cal=762 fam=her mag=14 rpm=305 acc=1.3 ctl=1.2 han=.89 dmg=1.1 rng=1.22 rel=1.05 noi=1.05
+    x_t_flying | アオミノ「潮環」 | アオミノ | tr_flying #205973 #86cee0 *wave | 280000 | 6 | 波間に浮く生き物と同じ、薄い青の拳銃。磨かれた握りに人差し指だけの跡がない。 | 2x1 kg=0.79 cls=pistol cal=57 fam=gul mag=23 rpm=530 acc=1.6 ctl=1.34 han=1.45 dmg=1.14 rng=1.19 rel=0.84 noi=0.88
+    x_t_loop | ハダカイワシ「夜渡」 | 夜渡 | tr_loop #315775 #1c343a *drop | 415000 | 6 | 灯りを消した渡し舟を守った一丁。銃声が遠のいたあと、銃床の粒だけがほのかに光る。 | 3x2 kg=2.39 cls=smg cal=9mm fam=trn mag=37 rpm=1030 auto=1 sup=1 acc=1.42 ctl=1.6 han=1.35 dmg=1.1 rng=0.77 rel=1.19 noi=.5
+    x_t_feather | クロサギ「風切」 | 風切 | tr_feather #dfddd2 #2e4962 *bird | 565000 | 6 | 鳥の羽の一本ずつに持ち主の名がある。離れ島の郵便船に載せた最後の銃。 | 5x2 kg=4.63 cls=dmr cal=762 fam=her mag=14 rpm=310 acc=1.6 ctl=1.47 han=0.79 dmg=1.18 rng=1.49 rel=1.09 noi=1.08
 
     @ map=refinery
-    x_t_ember | ヒクイドリ「炉前」 | 炉前 | tr_ember #ae4431 #403435 *flame | 495000 | 6 | 朱い銃床は消防艇の舷側から。三発を撃って止まり、耳を澄ませたという。 | 4x2 kg=3.51 cls=rifle cal=556 fam=kes mag=36 rpm=840 burst=3 acc=1.23 ctl=1.25 han=1.12 dmg=1.1 rng=1.16 rel=.93 noi=1.1
-    x_t_lantern | アカガシラ「灯明」 | 灯明 | tr_lantern #80362a #d7b363 *crane | 380000 | 6 | 消防隊の銃庫の奥でただ一丁、煤をかぶっていない。筒の端に赤い小窓がある。 | 4x2 kg=4.14 cls=shotgun cal=12g fam=cor mag=13 rpm=245 acc=1.18 ctl=1.3 han=.88 dmg=1.14 rng=1.12 rel=1.1 noi=1.16
+    x_t_ember | ヒクイドリ「炉前」 | 炉前 | tr_ember #ae4431 #403435 *flame | 495000 | 6 | 朱い銃床は消防艇の舷側から。三発を撃って止まり、耳を澄ませたという。 | 4x2 kg=3.51 cls=rifle cal=556 fam=kes mag=36 rpm=850 burst=3 acc=1.54 ctl=1.6 han=1.25 dmg=1.18 rng=1.35 rel=0.88 noi=1.15
+    x_t_lantern | アカガシラ「灯明」 | 灯明 | tr_lantern #80362a #d7b363 *crane | 380000 | 6 | 消防隊の銃庫の奥でただ一丁、煤をかぶっていない。筒の端に赤い小窓がある。 | 4x2 kg=4.14 cls=shotgun cal=12g fam=cor mag=13 rpm=345 acc=1.42 ctl=1.6 han=0.77 dmg=1.25 rng=1.25 rel=1.19 noi=1.25
 
     @ map=shipyard
-    x_t_keel | ナガスクジラ「竜骨」 | 竜骨 | tr_keel #28465b #b0d0d6 *fish | 725000 | 6 | 造船台を半日だけ借り切って、銃身の直線を出した。静まった湾では一発が二度響く。 | 5x2 kg=10.36 cls=sniper cal=127 fam=orc mag=5 rpm=45 acc=1.33 ctl=1.18 han=.82 dmg=1.1 rng=1.25 rel=1.08 noi=1.18
-    x_t_pilot | ハナゴンドウ「水先」 | 水先 | tr_pilot #b6883c #2f4953 *crab | 635000 | 6 | 水先案内人の艇を守るために造られた軽機関銃。ひと箱で岬をひとつ回れた。 | 5x2 kg=9.38 cls=lmg cal=68 fam=mam mag=125 rpm=780 auto=1 acc=1.1 ctl=1.26 han=.89 dmg=1.09 rng=1.13 rel=1.25 noi=1.1
-    x_t_ribs | オオシャコ「船殻」 | 船殻 | tr_ribs #2c7873 #457f92 *wave | 510000 | 6 | 脇を抱える形に曲がった鋼の骨。船体の狭い通路を走るときもぶれにくい。 | 4x2 kg=3.32 cls=rifle cal=545 fam=yad mag=40 rpm=835 auto=1 acc=1.14 ctl=1.25 han=1.28 dmg=1.08 rng=.9 rel=1.09 noi=.94
+    x_t_keel | ナガスクジラ「竜骨」 | 竜骨 | tr_keel #28465b #b0d0d6 *fish | 725000 | 6 | 造船台を半日だけ借り切って、銃身の直線を出した。静まった湾では一発が二度響く。 | 5x2 kg=10.36 cls=sniper cal=127 fam=orc mag=5 rpm=46 acc=1.6 ctl=1.42 han=0.67 dmg=1.18 rng=1.5 rel=1.15 noi=1.28
+    x_t_pilot | ハナゴンドウ「水先」 | 水先 | tr_pilot #b6883c #2f4953 *crab | 635000 | 6 | 水先案内人の艇を守るために造られた軽機関銃。ひと箱で岬をひとつ回れた。 | 5x2 kg=9.38 cls=lmg cal=68 fam=mam mag=125 rpm=820 auto=1 acc=1.22 ctl=1.6 han=0.79 dmg=1.16 rng=1.28 rel=1.45 noi=1.15
+    x_t_ribs | オオシャコ「船殻」 | 船殻 | tr_ribs #2c7873 #457f92 *wave | 510000 | 6 | 脇を抱える形に曲がった鋼の骨。船体の狭い通路を走るときもぶれにくい。 | 4x2 kg=3.32 cls=rifle cal=545 fam=yad mag=40 rpm=930 auto=1 acc=1.32 ctl=1.6 han=1.45 dmg=1.14 rng=0.81 rel=1.17 noi=0.91
   `),
   ...table('part', `
     @ map=port

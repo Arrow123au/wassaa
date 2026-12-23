@@ -17,10 +17,11 @@ import { barterUses } from '../game/shop.js';
 import { setsWanting } from '../game/dex.js';
 import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
 import { FX_NAMES } from '../raid/body.js';
+import { traitOf } from '../data/traits.js';
 
 const sign = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v * 10) / 10);
 const COVER = { belly: '腹', arms: '腕', legs: '脚', neck: '首' };
-export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%' };
+export const UNIT = { stam: '%', run: '%', aim: '%', carry: ' kg', reg: '/分', res: '%', hear: '%', sight: '%', fog: '%', search: '%', quiet: '%', thirst: '%', hunger: '%', med: '%', blast: '%', clot: '%', swap: '%', toss: '%' };
 const THROW = { frag: '破片手榴弾', smoke: '発煙弾', flash: '閃光弾', fire: '焼夷弾', decoy: 'おとり', gas: 'ガス弾', flare: '照明弾' };
 export { THROW as THROW_NAMES };
 // At 320px a half-row has room for roughly eight Japanese characters, including its label.
@@ -59,6 +60,8 @@ export function gunBars(it) {
 const buffRows = (u) => [...(u.b || []).map((f) => row(FX_NAMES[f.id] || f.id, sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v))),
   ...(u.a || []).map((f) => row('反動：' + (FX_NAMES[f.id] || f.id), sign(f.v) + (UNIT[f.id] || '%') + '（' + clock(f.s) + '）', tone(f.v)))];
 const wearRow = (it, k = '状態') => { const [now, top, max] = wear(it); return max ? [row(k, Math.ceil(now) + '/' + Math.ceil(top), { p: now / max, m: top / max, ...(now / max < 0.35 ? { tone: 'bad' } : null) })] : []; };
+/** What worn gear does besides protecting and carrying (fx= in its row). */
+const wornRows = (d) => Object.keys(d.fx || {}).map((k) => row(FX_NAMES[k] || k, sign(d.fx[k]) + (UNIT[k] || '%'), tone(d.fx[k])));
 const speedRow = (d) => (d.speedMul && d.speedMul !== 1 ? [pctRow('移動速度', Math.round((d.speedMul - 1) * 100))] : []);
 const senses = (d) => ['hear', 'sight', 'fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => (k === 'flash' ? pctRow('閃光への備え', d[k]) : pctRow(FX_NAMES[k], d[k])))
   .concat(d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'good' })] : []);
@@ -71,8 +74,9 @@ export function lockPlace(lock) {
 
 const ROWS = {
   weapon(it, d) {
-    const g = gunDef(it), ld = it.ld;
+    const g = gunDef(it), ld = it.ld, own = traitOf(d);
     return [
+      ...(own ? [row('持ち味', own.name + '：' + own.say, { wide: true, tone: 'good' })] : []),
       row('口径', CALIBER_NAMES[d.caliber]), row('装弾数', magOf(it) + '発'), row('連射', g.rpm + '発/分'), row('射撃', d.auto ? '連射' : d.burst ? d.burst + '点射' : '単発'),
       ...(ld ? [row('装填中', ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空')] : []), ...(it.u ? wearRow(it) : []),
     ];
@@ -80,6 +84,7 @@ const ROWS = {
   ammo: (it, d) => [
     row('口径', CALIBER_NAMES[d.caliber]), row('威力', d.dmg + (d.pellets > 1 ? ' ×' + d.pellets : '')), row('貫通力', d.pen), row('対装甲', Math.round(d.armorDmg * 100) + '%'),
     ...(d.acc ? [pctRow('精度', d.acc)] : []), ...(d.rec ? [pctRow('反動', d.rec, -1)] : []), ...(d.noi ? [pctRow('銃声', d.noi, -1)] : []), ...(d.spd ? [pctRow('弾速', d.spd)] : []), ...(d.frag ? [row('出血', '+' + d.frag + '%', { tone: 'good' })] : []),
+    ...(d.jam ? [pctRow('弾詰まり', d.jam, -1)] : []), ...(d.lit ? [row('曳光', '当てた敵が3秒光る', { tone: 'good', wide: true })] : []), ...(d.stop ? [row('衝撃', '当てた敵がよろめく', { tone: 'good', wide: true })] : []),
   ],
   part: (it, d) => [
     row('取付位置', PART_SLOTS[d.slot].name), ...(d.mag ? [row('装弾数', d.mag + '発')] : []), ...(d.zoom ? [row('倍率', d.zoom + '倍')] : []), ...(d.sup ? [row('消音', 'あり', { tone: 'good' })] : []),
@@ -87,16 +92,16 @@ const ROWS = {
     ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
   ],
   armor: (it, d) => [
-    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...(d.cov || []).map((k) => COVER[k])].join('・')), ...speedRow(d),
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', ['胸', ...(d.cov || []).map((k) => COVER[k])].join('・')), ...wornRows(d), ...speedRow(d),
   ],
   helmet: (it, d) => [
-    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...senses(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
+    row('防護等級', 'クラス' + d.tier), ...wearRow(it, '耐久'), row('素材', (MAT_CARE[d.mat] || MAT_CARE.aramid).name), row('守る所', d.face ? '頭・顔' : '頭'), ...senses(d), ...wornRows(d), ...speedRow(d), ...(d.noaux ? [row('補助装備', '付けられない', { tone: 'bad' })] : []),
   ],
-  aux: (it, d) => senses(d),
+  aux: (it, d) => [...senses(d), ...wornRows(d)],
   rig(it, d) {
     const g = it.g, [w, h] = g ? [g.w, g.h] : d.grid || [0, 0];
     return [row('容量', w + '×' + h + '（' + w * h + 'マス）'), ...(g ? [row('中身', g.items.length + '点')] : []), ...(d.load ? [pctRow('中身の重さ', d.load, -1)] : []), ...(d.rld ? [pctRow('装填', d.rld)] : []),
-      ...(d.tier ? ROWS.armor(it, d) : speedRow(d))];
+      ...(d.tier ? ROWS.armor(it, d) : [...wornRows(d), ...speedRow(d)])];
   },
   backpack: (it, d) => ROWS.rig(it, d),
   med(it, d, o) {
@@ -131,7 +136,7 @@ export function factRows(x, o = {}) {
 export function factLine(x) {
   const d = x && x.type ? x : def(x), join = (...l) => l.filter(Boolean).join(' · ');
   switch (d.type) {
-    case 'weapon': return join(WCLASS[d.wclass].name, CALIBER_NAMES[d.caliber], d.mag + '発');
+    case 'weapon': return join(WCLASS[d.wclass].name, CALIBER_NAMES[d.caliber], d.mag + '発', d.tr ? traitOf(d).name : '');
     case 'ammo': return join(CALIBER_NAMES[d.caliber], '威力 ' + d.dmg + (d.pellets > 1 ? '×' + d.pellets : ''), '貫通 ' + d.pen);
     case 'part': return join(PART_SLOTS[d.slot].name, d.mag ? d.mag + '発' : d.zoom ? d.zoom + '倍' : '', ...Object.keys(PART_STATS).filter((k) => d.mod[k]).slice(0, 2).map((k) => PART_STATS[k].name + ' ' + sign(d.mod[k]) + '%'));
     case 'armor': case 'helmet': return join(TYPE_NAMES[d.type], 'クラス' + d.tier, '耐久 ' + d.dur);

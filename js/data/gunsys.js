@@ -53,27 +53,28 @@ export const PART_SLOTS = {
  * Platforms. Weapons of a family share magazines (mag) and barrels (brl); stk names the stock mount:
  *   A tube at the back · B folding hinge · C bolt-action chassis · D shotgun stock · E wire stock of a submachine gun
  * no: slots the family does not have. name: shown on the item card as what fits.
+ * base: the manner of the platform, factors as in a row (see mkWeapon); a gun has its own factors on top of them. say: that manner in words.
  */
 export const FAMILIES = {
-  hnd: { name: 'ハウンド系',     cls: 'pistol',  no: ['stk'] },
-  kwz: { name: 'カワズ系',       cls: 'pistol',  no: ['stk', 'brl'] },
-  rvl: { name: '回転式',         cls: 'pistol',  no: ['stk', 'mag', 'brl'] },
-  gul: { name: 'カモメ系',       cls: 'pistol',  no: ['stk'] },
-  wsp: { name: 'ワスプ系',       cls: 'smg',     stk: 'E' },
-  trn: { name: 'ウミツバメ系',   cls: 'smg',     stk: 'E', no: ['mz'] },
-  tob: { name: 'トビウオ系',     cls: 'smg',     stk: 'E' },
-  mul: { name: 'ミュール系',     cls: 'shotgun', stk: 'D' },
-  cor: { name: 'ウミウ系',       cls: 'shotgun', stk: 'D' },
-  kes: { name: 'ケストレル系',   cls: 'rifle',   stk: 'A' },
-  kum: { name: 'クマタカ系',     cls: 'rifle',   stk: 'B' },
-  vul: { name: 'ヴァルチャー系', cls: 'rifle',   stk: 'A' },
-  yad: { name: 'ヤドカリ系',     cls: 'rifle',   no: ['stk'] },
-  she: { name: 'ミズナギ系',     cls: 'dmr',     stk: 'A' },
-  her: { name: 'ヘロン系',       cls: 'dmr',     stk: 'B' },
-  owl: { name: 'フクロウ系',     cls: 'sniper',  stk: 'C' },
-  orc: { name: 'シャチ系',       cls: 'sniper',  stk: 'C' },
-  wal: { name: 'セイウチ系',     cls: 'lmg',     stk: 'B' },
-  mam: { name: 'マンモス系',     cls: 'lmg',     stk: 'B' },
+  hnd: { name: 'ハウンド系',     cls: 'pistol',  no: ['stk'], base: {}, say: '癖がなく、何でもこなす' },
+  kwz: { name: 'カワズ系',       cls: 'pistol',  no: ['stk', 'brl'], base: { eq: 1.35, mv: 1.25, acc: 0.8, rng: 0.75 }, say: '小さく、抜くのが速い。遠くは当たらない' },
+  rvl: { name: '回転式',         cls: 'pistol',  no: ['stk', 'mag', 'brl'], base: { dmg: 1.12, rel: 1.25, ctl: 0.8, rl: 0.66 }, say: '一発が重く、詰まりにくい。込めるのが遅い' },
+  gul: { name: 'カモメ系',       cls: 'pistol',  no: ['stk'], base: { acc: 1.25, rng: 1.3, ctl: 1.1, dmg: 0.92 }, say: 'まっすぐ遠くへ飛ぶ。一発は軽い' },
+  wsp: { name: 'ワスプ系',       cls: 'smg',     stk: 'E', base: { han: 1.1, acc: 0.9 }, say: '軽く振り回せる。狙いは粗い' },
+  trn: { name: 'ウミツバメ系',   cls: 'smg',     stk: 'E', no: ['mz'], base: { acc: 1.15, ctl: 1.1, rng: 0.82, dmg: 0.92 }, say: '静かで狙いやすい。遠くと厚い防具は苦手' },
+  tob: { name: 'トビウオ系',     cls: 'smg',     stk: 'E', base: { mv: 1.35, rl: 1.1, ctl: 0.85, rng: 0.92 }, say: '動きながら弾をばらまく。暴れやすい' },
+  mul: { name: 'ミュール系',     cls: 'shotgun', stk: 'D', base: { dmg: 1.1, rng: 1.08, rel: 1.1 }, say: '一発が重く、頼れる。次の一発は遅い' },
+  cor: { name: 'ウミウ系',       cls: 'shotgun', stk: 'D', base: { dmg: 0.9, ctl: 0.9, rel: 0.88, mv: 1.15 }, say: '続けて撃てる。一発は軽く、汚れに弱い' },
+  kes: { name: 'ケストレル系',   cls: 'rifle',   stk: 'A', base: { acc: 1.12, ctl: 1.12, dmg: 0.95, rel: 0.92 }, say: '素直で当てやすい。一発は軽い' },
+  kum: { name: 'クマタカ系',     cls: 'rifle',   stk: 'B', base: { dmg: 1.08, rel: 1.22, acc: 0.84, ctl: 0.9 }, say: '荒いが重い。汚れても止まらない' },
+  vul: { name: 'ヴァルチャー系', cls: 'rifle',   stk: 'A', base: { rng: 1.18, acc: 1.08, dmg: 1.04, ctl: 0.84, han: 0.86 }, say: '重い弾を遠くへ送る。取り回しは悪い' },
+  yad: { name: 'ヤドカリ系',     cls: 'rifle',   no: ['stk'], base: { eq: 1.22, mv: 1.4, rl: 0.72 }, say: '短く、角や室内で速い。装填は遅い' },
+  she: { name: 'ミズナギ系',     cls: 'dmr',     stk: 'A', base: { han: 1.18, ctl: 1.18, dmg: 0.93, rng: 0.9 }, say: '軽く、次の一発が早い' },
+  her: { name: 'ヘロン系',       cls: 'dmr',     stk: 'B', base: { dmg: 1.1, rng: 1.15, han: 0.86, ctl: 0.86 }, say: '重く、遠くまで届く' },
+  owl: { name: 'フクロウ系',     cls: 'sniper',  stk: 'C', base: { han: 1.2, dmg: 0.95, rng: 0.92 }, say: '軽く、狙撃銃としては扱いやすい' },
+  orc: { name: 'シャチ系',       cls: 'sniper',  stk: 'C', base: { dmg: 1.12, rng: 1.15, acc: 1.08, han: 0.78 }, say: '重く遅いが、一撃で倒す' },
+  wal: { name: 'セイウチ系',     cls: 'lmg',     stk: 'B', base: { ctl: 1.15, rng: 1.1, han: 0.86 }, say: '据えて撃ち続ける。動きは鈍い' },
+  mam: { name: 'マンモス系',     cls: 'lmg',     stk: 'B', base: { han: 1.25, ctl: 0.88, acc: 0.93 }, say: '持って歩ける機関銃。狙いは粗い' },
 };
 
 /** Sockets of a weapon: slot → the kind of part it takes. A part fits when its `fits` list names that kind. */
@@ -90,20 +91,26 @@ export function socketsOf(d) {
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
+/** The factors of a weapon row. eq, mv and rl are parts of han for guns that draw fast and load slowly, and the like. */
+export const FACTORS = ['acc', 'ctl', 'han', 'dmg', 'rng', 'rel', 'noi', 'eq', 'mv', 'rl'];
+
 /**
  * Full combat values of a weapon from a compact row. All factors are 1 for an average weapon of the class, above 1 is
  * better: acc accuracy · ctl recoil control · han handling (drawing, reloading, shooting on the move) · dmg damage ·
- * rng range · noi loudness (here below 1 is better).
+ * rng range · rel reliability · eq drawing · mv shooting on the move · rl reloading · noi loudness (here below 1 is
+ * better). The manner of the platform (FAMILIES[fam].base) is multiplied in. tr: its 持ち味 (js/data/traits.js).
  */
 export function mkWeapon(o) {
-  const c = WCLASS[o.wclass], cal = CALIBERS[o.caliber];
-  const { acc = 1, ctl = 1, han = 1, dmg = 1, rng = 1, noi = 1 } = o;
+  const c = WCLASS[o.wclass], cal = CALIBERS[o.caliber], base = (FAMILIES[o.fam] && FAMILIES[o.fam].base) || {};
+  const f = {};
+  for (const k of FACTORS) f[k] = (o[k] ?? 1) * (base[k] ?? 1);
+  const { acc, ctl, dmg, rng, noi } = f, eq = f.han * f.eq, mv = f.han * f.mv, rl = f.han * f.rl;
   return {
     slot: o.slot || c.slot, wclass: o.wclass, fam: o.fam, caliber: o.caliber, mag: o.mag, rpm: o.rpm, auto: !!o.auto,
-    ...(o.burst ? { burst: o.burst } : null), ...(o.no ? { no: o.no } : null), ...(o.sup ? { sup: 1 } : null),
-    spread: r2(c.spread / acc), moveSpread: r2(c.moveSpread / han), bloom: r2(c.bloom / ctl), bloomMax: c.bloomMax, bloomRecover: r2(c.bloomRecover * Math.sqrt(ctl)),
-    dmgMul: dmg, speed: Math.round(cal.v * c.vMul * Math.sqrt(rng)), range: Math.round(c.range * rng), reload: r2(c.reload / han), equip: r2(c.equip / han),
-    noise: Math.round(c.noise * noi), kick: r2(c.kick / ctl), rel: o.rel ?? 1,
+    ...(o.burst ? { burst: o.burst } : null), ...(o.no ? { no: o.no } : null), ...(o.sup ? { sup: 1 } : null), ...(o.tr ? { tr: o.tr } : null),
+    spread: r2(c.spread / acc), moveSpread: r2(c.moveSpread / mv), bloom: r2(c.bloom / ctl), bloomMax: c.bloomMax, bloomRecover: r2(c.bloomRecover * Math.sqrt(ctl)),
+    dmgMul: r2(dmg), speed: Math.round(cal.v * c.vMul * Math.sqrt(rng)), range: Math.round(c.range * rng), reload: r2(c.reload / rl), equip: r2(c.equip / eq),
+    noise: Math.round(c.noise * noi), kick: Math.min(1, r2(c.kick / ctl)), rel: r2(f.rel),
   };
 }
 

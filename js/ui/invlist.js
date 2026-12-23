@@ -1,6 +1,7 @@
 // Order among 3,240 kinds of things: what a filter shows, what a search finds, how a list is sorted, what a bulk sale leaves
 // alone, which find is the best one, and whether a piece of gear beats the one that is worn. Pure logic, no DOM.
 import { CALIBERS, PART_SLOTS, WCLASS } from '../data/gunsys.js';
+import { traitOf } from '../data/traits.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
@@ -115,7 +116,7 @@ function words(d) {
   let w = hay.get(d.id);
   if (!w) {
     const name = [d.name, d.short];
-    const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, rarOf(d) >= 6 ? RARITY_NAMES[6] : ''].filter(Boolean);
+    const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[6] : ''].filter(Boolean);
     const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', factLine(d), fitsText(d)).join(' '));
     hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' '), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
   }

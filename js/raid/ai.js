@@ -2271,7 +2271,7 @@ function shoot(raid, S, a, b, dt) {
     if (!a.reload && !a.busy() && a.ammoInMag() < wd.mag * 0.5) a.startReload(raid);
     return;
   }
-  if (b.reactT > 0 || b.radioT > 0 || a.busy() || a.sprinting || b.pauseT > 0) return;
+  if (b.reactT > 0 || b.radioT > 0 || a.busy() || a.sprinting || b.pauseT > 0 || a.pinT > raid.t) return;
   if (b.aimOff > 0.12) return;
   if (!blind) {
     if (b.missBand > 0 && Math.abs(angleDiff(a.face, b.brg)) < b.missBand) return;   // early fire must not cross the target
