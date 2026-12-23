@@ -1097,3 +1097,23 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
   catches first, flags anything required by a module upgrade and shows a warning before giving up a more valuable
   item. Material links return to their named goal even if the old shortage filter would have hidden it.
 - Run `node --test tests/salvage.test.mjs` and `node tests/salvage.e2e.mjs --shots`.
+
+## 19. Making room for a find (詰めて取る)
+
+- When one visible item cannot be picked up normally, its card may offer to rearrange one worn grid.
+  Existing quick moves, stack merges and empty equipment slots have priority. The card names the destination.
+  A failed double tap or a tap on the highlighted find opens the offer when available. Only pressing
+  詰めて取る commits it. Bulk pickup and dragging never trigger the rearrangement.
+- `makeRoom(grid, it, locked)` in `js/game/repack.js` computes a placement without editing either grid.
+  For each possible location and orientation of the find, try moving only the overlapping items, starting
+  with the fewest. If none works, try packing movable items largest first. The search is bounded by
+  the dimensions of a single carried grid. Some packings still require manual placement.
+- The safe pouch, stash, used items, unseen loot and loaded bags are excluded. The algorithm preserves
+  instance identity, order, contents, free-issue flags, counts and parts. It may rotate things in place.
+  `Session.roomForLoot` picks the plan with the fewest moves among the three grids. `repackLoot` rechecks
+  the source, visibility and destination at commit. It leaves the inventory untouched when the plan is
+  no longer available. Success uses the usual detach, attach and inventory-change notifications once.
+- `node --test tests/repack.test.mjs` covers the UI session and 3,000 seeded layouts.
+  `node tests/repack.e2e.mjs --shots` takes a 3×3 armor through the final stop of a refinery investigation,
+  extraction and reload on five displays. `node tools/divecheck.mjs 40` compares the value of a 5×4 bag
+  across paired seeds. The comparison excludes combat, time, costs and failure to extract.

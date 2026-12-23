@@ -958,6 +958,8 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .icard-bar { background: linear-gradient(90deg, var(--good) calc(var(--p) * 100%), rgba(140, 196, 154, .25) calc(var(--p) * 100%), rgba(140, 196, 154, .25) calc(var(--m, 1) * 100%), rgba(255, 77, 58, .5) calc(var(--m, 1) * 100%)); }
 .icard-in { font-size: 12px; line-height: 1.6; color: var(--mist); }
 .icard-act .btn small { margin-left: 6px; font-size: 11px; opacity: .8; }
+.icard-act .btn.repack { flex-direction: column; gap: 2px; padding: 4px 6px; line-height: 1.2; }
+.icard-act .btn.repack small { font-size: 12px; margin: 0; opacity: .9; }
 .icard-so { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .icard-so > span { flex: 1 0 100%; font-size: 12px; color: var(--mist); }
 .icard-so i { display: flex; align-items: center; justify-content: center; width: 28px; height: 24px; border: 1px dashed rgba(159, 179, 171, .28); border-radius: 3px; }

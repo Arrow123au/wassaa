@@ -34,7 +34,11 @@ export function actionsOf(s, it, loc) {
   const out = [], add = (a, t, more) => out.push({ a, t, ...more });
   if (s.lockedWhy(it)) { if (p && p.heal && p.heal.it === it) add('cancel', '取りやめる'); return out; }
   const goods = !isGear(d) && !d.use && d.type !== 'part' && d.type !== 'throw' && d.type !== 'ammo' && d.type !== 'tool';
-  if (loot) add('quick', '取る');
+  if (loot) {
+    const plan = s.roomForLoot?.(it, loc);
+    if (plan) add('repack', '詰めて取る', { n: plan.label, grid: plan.grid });
+    else add('quick', '取る');
+  }
   if (!raid && owner === 'self' && goods) add('quick', '倉庫へ');
   if (d.use && (raid || s.helps(it))) add('use', useWord(d));
   if (d.type === 'weapon' && slot) add('mod', '改造');
@@ -183,6 +187,7 @@ export function buildCard(s, it, loc) {
   list.forEach((q, i) => {
     const b = button('btn ' + (DANGER[q.a] ? 'danger' : i ? '' : 'primary'), q.t, 'c-' + q.a);
     if (q.cr !== undefined) { b.classList.add(both ? 'two' : 'pay'); b.appendChild(h('span', 'num', fmtN(q.cr) + ' CR')); }
+    if (q.grid) { b._dest = q.grid; b.classList.add('repack'); }
     if (q.n) b.appendChild(h('small', '', q.n));
     acts.appendChild(b);
   });

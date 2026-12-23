@@ -19,6 +19,7 @@ import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, toolFits, useAtHome } from '../game/care.js';
 import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
+import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
 import { applyUse } from '../raid/body.js';
 import { throwPick } from '../raid/throw.js';
@@ -607,6 +608,8 @@ class Session {
       this.changed();
       return true;
     }
+    // A double tap never rearranges a player's bag silently. Offer the action on the card instead.
+    if (this.root && this.roomForLoot(it, loc)) { this.openCard(it, this.elOf(it)); return false; }
     App.sfx('ui_error');
     this.msg(it.g && it.g.items.length && (this.mode === 'raid' || owner === 'stash') ? FULL_BAG : fail, 'warn', 3.2);
     return false;
@@ -617,6 +620,46 @@ class Session {
     const slot = isGear(def(it)) ? this.emptySlotFor(it) : '';
     if (slot && this.equipTo(it, loc, slot)) return 'all';
     return this.storeIn(it, loc, this.carriedGrids(false));
+  }
+
+  /** Offer a rearrangement only if a normal pickup has nowhere to go. No bulk or pouch moves. */
+  roomForLoot(it, loc) {
+    if (this.mode !== 'raid' || !loc || this.ownerOf(loc) !== 'loot' || this.lockedWhy(it)) return null;
+    const d = def(it);
+    if (d.w * d.h < 2 || (isGear(d) && this.emptySlotFor(it))) return null;
+    const source = loc.grid;
+    if (loc.index >= this.visibleCount(source) || source.items[loc.index]?.it !== it) return null;
+    const grids = this.carriedGrids(false);
+    if (grids.some((g) => findSpace(g, it))) return null;
+    let best = null;
+    for (const g of grids) {
+      const plan = makeRoom(g, it, (item) => this.lockedWhy(item));
+      if (plan && (!best || plan.changes.length < best.changes.length)) best = plan;
+    }
+    if (best) best.label = best.grid === this.inv.pockets ? 'ポケット' : best.grid === this.inv.rig?.g ? 'リグ' : 'バッグ';
+    return best;
+  }
+
+  /** Never apply a stale preview: a search, a heal or a change of gear can finish while a card is open. */
+  repackLoot(it, dest) {
+    const loc = this.locate(it), plan = this.roomForLoot(it, loc);
+    if (!plan || plan.grid !== dest) {
+      this.closeCard();
+      this.msg('持ち物が変わった。もう一度選ぼう', 'info');
+      return false;
+    }
+    this.detach(loc, it);
+    for (const { entry, x, y, r } of plan.changes) {
+      entry.x = x; entry.y = y;
+      if (r) entry.it.r = 1; else delete entry.it.r;
+    }
+    const { x, y, r } = plan.spot;
+    this.attachGrid(dest, it, x, y, r);
+    this.closeCard();
+    this.moveSound(it);
+    this.changed();
+    this.msg(plan.label + 'を詰め直して入れた', 'good');
+    return true;
   }
 
   /** Loot pane buttons: take everything visible (optionally only valuables). */
@@ -1898,6 +1941,7 @@ class Session {
     if (!it) return;
     switch (a) {
       case 'quick': if (this.quickMove(it)) this.closeCard(); break;
+      case 'repack': this.repackLoot(it, b._dest); break;
       case 'use': this.use(it); break;
       case 'equip': this.equipAction(it); break;
       case 'bags': {

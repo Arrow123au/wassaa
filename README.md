@@ -57,6 +57,8 @@
 2. 箱の中を最後まで調べて記録を写し、生きて脱出します。記録には荷物の空きが要りません。失敗したら同じ段階からやり直せます。
 3. 記録を三つ持ち帰ると、次の出撃で品の場所が分かります。今度は実物を持ち帰るため、品の大きさを確認して荷物に空きを作りましょう。
 
+持ち物に空きがあっても、大きな品が収まらないことがあります。そんなときは、箱の中の品を選んでください。[「詰めて取る」](docs/qa/repack.webp)が出たら、表示されたバッグ、リグ、ポケットのどれか一つを並べ直して入れられます。ほかの品は捨てません。
+
 各地区で1件終えると調査先が二つ増えます。4件で金の枠の調査が開きます。噂を聞いたり、先に現物を見つけたりすることもあります。1・4・12・16件目で、地区ごとの後日談が読めます。
 
 [調査の一覧](docs/qa/dive-shore.webp) ・ [地図と案内](docs/qa/dive-map.webp) ・ [持ち帰った品と記録（内容が分かります）](docs/qa/dive-finish.webp)
@@ -106,6 +108,8 @@ node tools/serve.mjs 8080
 | 地区限定の品、調査の開始から回収まで | `node tests/tide.e2e.mjs --shots`、`node tests/dive.e2e.mjs --shots` |
 | 更新案内、作業台、収集、図鑑の絞り込み | `node tests/release.e2e.mjs --shots` |
 | 漂着物の交換、材料から製作、収集 | `node tests/salvage.e2e.mjs --shots` |
+| 詰め直して回収、脱出、保存 | `node tests/repack.e2e.mjs --shots` |
+| 調査の有無と詰め直しによる売値の違い | `node tools/divecheck.mjs 40` |
 | WebKit（Safari と同じ系統のエンジン） | `node tests/webkit.e2e.mjs` |
 
 E2E は Playwright が必要です（ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます）。WebKit の検査だけは Playwright を使わず、Ubuntu の `webkit2gtk-driver` と `xvfb` で動きます。入っていなければ何もせずに終わります。
