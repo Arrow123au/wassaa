@@ -65,6 +65,8 @@ const heatRow = (d) => (d.heat ? [row('熱を見る', d.heat + ' m', { tone: 'go
 /** Lamp and night vision of a part, a helmet or a gun: how much farther one sees at night, and the price of a light, that others see it too. */
 const lampRow = (d) => (d.lamp ? [row('ライト', LAMPS[d.lamp])] : []);
 const nightRow = (d) => { const v = Math.max(d.nv || 0, LAMP.nv[d.lamp || 0]); return v ? [pctRow(FX_NAMES.nv, v)] : []; };
+/** The same of a sight, on a gun or alone: it only helps the eye that looks through it. */
+const aimedRows = (d) => [...(d.nv ? [row(FX_NAMES.nv, sign(d.nv) + '%（狙う間）', tone(d.nv))] : []), ...(d.heat ? [row('熱を見る', d.heat + ' m（狙う間）', { tone: 'good' })] : [])];
 const shownRow = (d) => (d.lamp ? [row('敵が光に気づく', metres(LAMP.shows[d.lamp]) + ' m 先から（夜）', { tone: 'bad' })] : []);
 const senses = (d) => [...['hear', 'sight'].filter((k) => d[k]).map((k) => pctRow(FX_NAMES[k], d[k])), ...nightRow(d),
   ...['fog', 'flash', 'aim'].filter((k) => d[k]).map((k) => pctRow(k === 'flash' ? '閃光への備え' : FX_NAMES[k], d[k])), ...heatRow(d)];
@@ -81,7 +83,7 @@ const ROWS = {
     return [
       row('口径', CALIBER_NAMES[d.caliber]), row('装弾数', magOf(it) + '発'), row('連射', g.rpm + '発/分'), row('射撃', d.auto ? '連射' : d.burst ? d.burst + '点射' : '単発'),
       ...(ld ? [row('装填中', ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空')] : []), ...(it.u ? wearRow(it) : []),
-      ...lampRow(g), ...nightRow(g), ...heatRow(g),
+      ...lampRow(g), ...nightRow({ lamp: g.lamp }), ...aimedRows(g),
     ];
   },
   ammo: (it, d) => [
@@ -90,7 +92,7 @@ const ROWS = {
   ],
   part: (it, d) => [
     row('取付位置', PART_SLOTS[d.slot].name), ...(d.mag ? [row('装弾数', d.mag + '発')] : []), ...(d.zoom ? [row('倍率', d.zoom + '倍')] : []), ...(d.sup ? [row('消音', 'あり', { tone: 'good' })] : []),
-    ...(d.flash ? [row('発射炎', '隠す', { tone: 'good' })] : []), ...lampRow(d), ...nightRow(d), ...(d.laser ? [row('レーザー', 'あり')] : []), ...heatRow(d), ...shownRow(d),
+    ...(d.flash ? [row('発射炎', '隠す', { tone: 'good' })] : []), ...lampRow(d), ...nightRow({ lamp: d.lamp }), ...(d.laser ? [row('レーザー', 'あり')] : []), ...aimedRows(d), ...shownRow(d),
     ...Object.keys(PART_STATS).filter((k) => d.mod[k]).map((k) => pctRow(PART_STATS[k].name, d.mod[k], PART_STATS[k].good)),
   ],
   armor: (it, d) => [

@@ -69,7 +69,7 @@ const CAM_EDGE = 0.55;                   // the camera may show up to this fract
 const EDGE_T = 14;                      // tiles beyond the map border until the fog bank is closed (≥ what the camera shows)
 const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOVE = 42, LOOK_IDLE = 14;
 const LASER_LEN = 160;                  // the aiming line every gun has; a fitted laser reaches as far as the shot
-const LAMP_LEN = [0, 260, 300, 350];    // px a lamp lights, by its strength (in the dark more: raid.cond.lampMul)
+const LAMP_LEN = [0, 260, 300, 350];    // px a lamp lights, by its strength
 const SCOPE_REF = ((VISION && VISION.scopeDeg) || 34) * 0.5 * DEG;   // half angle of the wedge sprite (raid.view.half at 1x)
 const SCOPE_SOFT = 4 * DEG;
 const SCOPE_DARK = 0.44;                // how much of the dark comes back beside the wedge while looking through a strong scope
@@ -910,16 +910,19 @@ function beamLength(map, x, y, ang, len) {
   return hi + 6;
 }
 
+/** How many px a lamp of this strength (1–3) lights in this weather: farther in the dark, less far in thick fog. */
+export const lampLen = (lamp, cond) => (LAMP_LEN[lamp] || 0) * (cond?.lampMul || 1);
+
 /**
  * Weapon lamps: whose beam is to be seen, and how strongly (lampK, lampL by actor id). A lamp gives its owner away: its
  * light is seen from farther off than the person, but not through walls or smoke.
  */
 function updateLamps(raid, map, p, dt) {
-  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0, mul = raid.cond?.lampMul || 1, reachMul = raid.cond?.fog === 'night' ? 1.85 : 1.5;
+  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0, reachMul = raid.cond?.fog === 'night' ? 1.85 : 1.5;
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k], i = a.id & 255;
     if (!a.lamp && !(lampK[i] > 0)) continue;
-    const lLen = (LAMP_LEN[a.lamp] || 0) * mul;
+    const lLen = lampLen(a.lamp, raid.cond);
     let want = 0;
     if (a.lamp && !a.dead && !a.swap && inView(a.x, a.y, lLen)) {
       if (a === p) want = raid.state === 'play' ? 1 : 0;

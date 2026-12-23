@@ -16,7 +16,7 @@ import { factLine, factRows } from '../js/ui/itemfacts.js';
 import { Raid } from '../js/raid/raid.js';
 import { lighthouseBeam } from '../js/render/cape.js';
 import { shaftAt } from '../js/render/haze.js';
-import { lightOn, rainSplash, rainStreak } from '../js/render/render.js';
+import { lampLen, lightOn, rainSplash, rainStreak } from '../js/render/render.js';
 import { GameMap } from '../js/world/map.js';
 
 const T = TILE, FOGS = Object.keys(WEATHER), DEG = Math.PI / 180;
@@ -205,6 +205,10 @@ test('gun lamps come in three strengths, which the card shows and the night resp
   assert.match(card('tac_l_todaimori'), /敵が光に気づく 17 m/);
   assert.match(card('aux_monotube'), /夜の見通し \+26%/);
   assert.match(factLine('aux_quad'), /熱を見る 12 m · 夜の見通し \+45%/);
+  // what sits on the gun helps only the eye behind it, and says so; the lamp beside it always counts
+  assert.match(card('st_nt_futatsume'), /夜の見通し \+34%（狙う間）/);
+  assert.match(card('st_th_koba'), /熱を見る 6 m（狙う間）/);
+  assert.match(card(newItem('ar_kestrel', { p: { tac: 'tac_l_todaimori', st: 'st_nt_futatsume' } })), /ライト 強い\|夜の見通し \+25%\|夜の見通し \+34%（狙う間）/);
 });
 
 test('a gun keeps the brightest of its lamps, a helmet can carry one too', () => {
@@ -289,6 +293,15 @@ test('the beam of the lighthouse goes round, and lights a person only while it i
   assert.equal(light(who(b.ang, 300), true, null), 0, 'on a map without a lighthouse');
   assert.ok(shaftAt(0, 0, 0, 100, 50, 5) > shaftAt(0, 0, 0, 100, 50, 14) && shaftAt(0, 0, 0, 100, 30, 0) > shaftAt(0, 0, 0, 100, 80, 0), 'brighter in the middle and near the lamp');
   assert.equal(shaftAt(0, 0, 0.1, 100, 50, 5), shaftAt(0, 0, 0.1 - 2 * Math.PI, 100, 50, 5));
+});
+
+test('a stronger lamp lights farther, and every lamp farther in the dark than in the fog', () => {
+  const len = (lamp, fog) => lampLen(lamp, { fog, ...WEATHER[fog] });
+  for (const fog of FOGS) assert.ok(len(0, fog) === 0 && len(1, fog) > 200 && len(1, fog) < len(2, fog) && len(2, fog) < len(3, fog), fog);
+  for (const s of [1, 2, 3]) {
+    assert.ok(len(s, 'night') > len(s, 'light') * 1.3 && len(s, 'heavy') < len(s, 'light'), 'strength ' + s);
+    assert.ok(LAMP.shows[s] > WEATHER.night.visRange && LAMP.shows[s] > len(s, 'night'), 'the light itself is seen from beyond what it lights');
+  }
 });
 
 test('a lamp shows who carries it and who stands before it', () => {
