@@ -202,3 +202,17 @@
   .dx-main { flex: 1 1 auto; }
   .sub.rc-tabs button { padding: 0 11px; }
 }
+
+/* ---- large windows (js/ui/room.js): the five views share one width and stand in the middle */
+.rm-lg .hub-pane[data-pane="records"] > :not(.dx) { max-width: 1300px; margin-left: auto; margin-right: auto; }
+.rm-lg .hub-pane[data-pane="records"] > .rc-tabs { width: 100%; }
+.rm-lg .hub-pane[data-pane="records"][data-view="dex"] > * { width: 100%; max-width: 1520px; margin-left: auto; margin-right: auto; }
+
+.rm-xl .dv-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.rm-lg .hub-pane[data-pane="records"] > .dv-detail { max-width: 1000px; }
+.rm-lg .rc { gap: 18px; }
+.rm-lg .rc-t, .rm-lg .rc-g { min-height: 88px; padding: 10px 16px; }
+.rm-lg .css .tk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rm-lg .css .tk-fold .tk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rm-lg .dx { grid-template-columns: 232px minmax(0, 1fr); gap: 18px; }
+.rm-xl .sg-cover h3 { font-size: 46px; }

@@ -1320,7 +1320,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .icard.in { position: relative; z-index: auto; display: flex; flex-direction: column; flex: 0 1 auto; width: auto; min-height: 0; max-height: 100%; overflow: hidden; padding: 0; box-shadow: none; animation: none; }
 .icard.in .icard-x { display: none; }
 .icard.in .icard-top { flex: none; display: block; padding: 0; }
-.icard.in .icard-ic { width: auto; height: clamp(104px, 19vh, 168px); border-radius: 0; }
+.icard.in .icard-ic { width: auto; height: clamp(104px, 19 * var(--vh, 1vh), 168px); border-radius: 0; }
 .icard.in .icard-ic img { max-width: calc(100% - 28px); max-height: calc(100% - 18px); width: 100%; height: 100%; }
 .icard.in .icard-tt { padding: 10px 14px 0; }
 .icard.in .icard-n { font-size: 18px; }
@@ -1353,3 +1353,25 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .inv-raid.tall .il-scroll { min-width: calc(var(--cell) * 4 + 8px); max-height: 100%; }
 .inv-raid.tall .il-btns { flex-direction: column; margin-top: 14px; }
 .inv-raid.tall .il-b { flex: none; }
+
+/* the workbench where there is room (.roomy: a tablet or a computer, lying): the gun as large as the window allows */
+.roomy .ip-mod { max-width: 1320px; max-height: 900px; }
+.roomy .mod { grid-template-columns: minmax(0, 1.3fr) minmax(320px, 1fr); }
+.roomy .mod-l { padding: 10px 20px 18px; }
+.roomy .mod-r { padding: 10px 14px 0 20px; }
+.roomy .mod-st { max-height: none; gap: 0 12px; }
+.roomy .mod-n b, .roomy .mod-sn b, .tall .mod-n b, .tall .mod-sn b { font-size: 17px; }
+.roomy .mod-n small, .roomy .mod-sn small, .tall .mod-n small, .tall .mod-sn small { font-size: 12px; }
+.roomy .ms, .tall .ms { height: 66px; }
+.roomy .ms-l, .tall .ms-l { left: 8px; top: 5px; font-size: 12px; }
+.roomy .ms-i, .tall .ms-i { height: 42px; }
+.roomy .mod-b, .tall .mod-b { gap: 5px 26px; margin-top: 14px; }
+.roomy .mod-v, .tall .mod-v { margin-top: 12px; font-size: 12px; }
+.roomy .mod-v b, .tall .mod-v b { font-size: 15px; }
+.roomy .mr, .tall .mr { min-height: 64px; gap: 13px; }
+.roomy .mr-n, .tall .mr-n { font-size: 14px; }
+.roomy .mr-f, .tall .mr-f { font-size: 12px; }
+.roomy .mod-no, .tall .mod-no { font-size: 13px; }
+.tall .mod-l { padding: 10px 20px 14px; }
+.tall .mod-r { padding: 10px 20px 0; }
+.inv-root.tall .mod-st { height: min(470px, 42 * var(--vh, 1vh)); }

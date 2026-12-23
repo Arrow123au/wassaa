@@ -1305,6 +1305,7 @@ class Session {
     if (tall && layout === 'port') tile = Math.max(52, Math.min(112, Math.floor((H * 0.52 - (this.mode === 'hub' ? 134 : 60)) / 4.6)));   // the same beside the bags, in the upper half
     if (insW && this.mode === 'hub') tile = Math.max(72, tile);
     root.classList.toggle('tall', tall && layout === 'port');
+    root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);
     if (this.ins.on && !insW && this.cardEl) this.closeCard();
     this.ins.set(insW > 0);
     if (insW) root.style.setProperty('--ins', insW + 'px');

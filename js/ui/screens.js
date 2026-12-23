@@ -145,7 +145,7 @@ function buildHub(root) {
     cr: q('.hub-cr b'), tabs: Array.from(root.querySelectorAll('.hub-tab')), panes: Array.from(root.querySelectorAll('.hub-pane')),
     badge: q('.hub-tab[data-tab="tasks"] .hub-badge'), hbadge: q('.hub-tab[data-tab="hideout"] .hub-badge'),
   };
-  hub.room = watchRoom(hub.main, () => { if (curTab === 'deploy' && G.screen === 'hub') renderPane('deploy'); });
+  hub.room = watchRoom(hub.main, () => { if ((curTab === 'deploy' || curTab === 'settings') && G.screen === 'hub') renderPane(curTab); });
   root.querySelector('.hub-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.hub-tab');
     if (!b) return;
