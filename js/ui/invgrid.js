@@ -143,12 +143,12 @@ function show(img, src) {
   img._want = null;
   if (src) { img.src = src; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
 }
-/** Show an item's picture in an <img>: at once if it was drawn before, else when its turn comes. */
-export function setIcon(img, d, rot, px) {
+/** Show an item's picture in an <img>: at once if it was drawn before, else when its turn comes (`soon`: before all others). */
+export function setIcon(img, d, rot, px, soon = false) {
   const k = keyOf(d, rot, px), u = iconURL ? urls.get(k) : '';
   if (u !== undefined) { put({ img, d, rot, px }, u); return; }
   img._want = k; img.hidden = true;
-  queue.push({ img, k, d, rot, px });
+  queue[soon ? 'unshift' : 'push']({ img, k, d, rot, px });
   if (!raf) raf = requestAnimationFrame(drawSome);
 }
 

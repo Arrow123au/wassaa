@@ -132,7 +132,7 @@ export function wholeRows(card) {
  * @param {object} s session
  * @param {object} it item instance
  * @param {object} loc where it lies (Session.locate)
- * @param {number} [big] px per cell of a bigger picture, for the inspector (invins.js): drawn when its turn comes
+ * @param {number} [big] px per cell of a bigger picture, for the inspector (invins.js): drawn before the pictures in the grids
  */
 export function buildCard(s, it, loc, big = 0) {
   const d = def(it), raid = s.mode === 'raid', rar = rarOf(d);
@@ -144,7 +144,7 @@ export function buildCard(s, it, loc, big = 0) {
   x.setAttribute('aria-label', '閉じる');
   // ---- head
   const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = big ? '' : iconSrc(d, 0, 48);
-  if (big) { const im = h('img', ''); im.alt = ''; im.draggable = false; setIcon(im, d, 0, big); ic.appendChild(im); } else if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
+  if (big) { const im = h('img', ''); im.alt = ''; im.draggable = false; setIcon(im, d, 0, big, true); ic.appendChild(im); } else if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
   const tt = h('div', 'icard-tt'), title = h('h3', 'icard-n');
   title.innerHTML = nm(d.name || '不明なアイテム');
   const sub = h('div', 'icard-t');
