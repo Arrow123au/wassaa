@@ -15,6 +15,7 @@ import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE } from '../config.js';
 import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
+import { GUN_SKILL, skillSet, withSkills } from '../game/skills.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
 import { createSignal, updateSignal, signalInteraction, interactSignal } from './signal.js';
@@ -140,12 +141,13 @@ export class Raid {
     best = best || [this.map.pxW / 2, this.map.pxH / 2];
     const free = this.map.nearestFree(best[0], best[1], 4) || best;
     const inv = o.inv;
-    this.player = new Actor({ kind: 'player', faction: 'runner', x: free[0], y: free[1], inv, name: 'あなた' });
+    const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
+    this.player = new Actor({ kind: 'player', faction: 'runner', x: free[0], y: free[1], inv, name: 'あなた', sk, perks: withSkills(this.profile ? perksOf(this.profile) : null, sk) });
+    this.luck = makeRng(this.seed ^ 0x5b17c3);                // the chances of 腕前: a stream of its own, so that they shift nothing else
     this.player.infiniteAmmo = false;
     // 隠れ家 医務室 perks (no profile or no med bay → defaults: normal hit points, heal time and bleeding)
     const perks = raidPerks(this.profile);
-    this.perks = this.profile ? perksOf(this.profile) : {};   // of finished collections
-    this.player.giveBody(this.profile?.body, perks.hpBonus, this.perks);
+    this.player.giveBody(this.profile?.body, perks.hpBonus);
     this.player.healMul = perks.healMul;
     this.player.bleedMul = perks.bleedMul;
     // face toward the map center
@@ -565,8 +567,34 @@ export class Raid {
 
   openLoot(l) {
     stopUnlock(this);
+    if (l.type === 'container' && this.player.sk.search.top) this.bestFirst(l.obj);
     this.looting = l;
     emit('loot_open', { target: l });
+  }
+
+  /** Lv 30 of 探し物: the most valuable thing of a container nobody has searched yet comes to light first. */
+  bestFirst(c) {
+    const l = c.grid.items;
+    if (c.searched || !c.seen || c.seen.size || l.length < 2 || this.revealedCount(c)) return;
+    let best = 0;
+    for (let i = 1; i < l.length; i++) if (itemValue(l[i].it) > itemValue(l[best].it)) best = i;
+    l.unshift(l.splice(best, 1)[0]);
+  }
+
+  /** From Lv 16 of 探し物 on: whoever searches one of the map's containers to the end sometimes finds one more thing in it. */
+  findMore(c) {
+    const p = this.player.sk.search.hidden;
+    if (!(p > 0) || c.again || !CONTAINERS[c.kind]) return;
+    c.again = true;
+    if (!this.luck.chance(p)) return;
+    let more = [];
+    try { more = this.luck.shuffle(rollContainer(c.kind, c.tier, this.luck, { map: this.map.id, locked: !!c.lock }) || []); } catch (e) { console.error(e); }
+    const it = more.find((x) => autoPlace(c.grid, x));
+    if (!it) return;
+    c.seen.add(it.u); c.orig.add(it.u);
+    c.total = c.revealed = c.grid.items.length;
+    this.meet(it.id);
+    emit('toast', { msg: '隠れた品を見つけた：' + def(it).name, kind: 'good' });
   }
 
   closeLoot() {
@@ -650,8 +678,9 @@ export class Raid {
         this.meet(next.it.id);
         this.revealedCount(c);
         if (c.revealed >= c.grid.items.length) c.searched = true;
-        this.emitNoise(c.x, c.y, NOISE.search, 'loot', p);
+        if (!(p.sk.quiet.top && p.sneaking)) this.emitNoise(c.x, c.y, NOISE.search * (1 + p.sk.search.hush), 'loot', p);
         emit('search', { c, done: c.searched, it: next.it });
+        if (c.searched) this.findMore(c);
       }
     }
   }
@@ -763,6 +792,7 @@ export class Raid {
       this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
       const h = a.lastHit || {};
       this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+      if (killer.sk.rifle.top && GUN_SKILL[h.cls] === 'rifle') killer.bloom = 0;
     }
     emit('death', { a, killer });
     if (a === this.player) {
@@ -798,7 +828,7 @@ export class Raid {
     const k = this.stats.kills;
     let xp = (k.stray || 0) * XP.kill.stray + (k.warden || 0) * XP.kill.warden + (k.rival || 0) * XP.kill.rival + (k.boss || 0) * XP.kill.boss;
     if (state === 'extracted') xp += Math.round(XP.extract * Math.min(1, Math.max(0.1, this.t / 120))) + Math.round(lootValue * XP.perCR);
-    xp = Math.round(xp * (1 + (this.perks.xp || 0) / 100));
+    xp = Math.round(xp * (1 + (this.player.perks.xp || 0) / 100));
     this.result = {
       state, map: this.map.id, mapName: this.map.name, exId: ex ? ex.id : null, exName: ex ? ex.name : null,
       time: this.t, kills: { ...k }, xp, lootValue: state === 'extracted' ? lootValue : 0,

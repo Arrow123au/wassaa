@@ -9,6 +9,7 @@ import { esc, fmt } from '../core/util.js';
 import { def, itemWeight } from '../game/itemutil.js';
 import { handoverList, ownedItems } from '../game/profile.js';
 import { setStates } from '../game/dex.js';
+import { findTags } from '../game/shop.js';
 import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
 import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { WCLASS } from '../data/gunsys.js';
@@ -95,7 +96,7 @@ export function sourcesOf(id, p = null) {
       if (inTag('@' + tag.slice(1) + ':' + TRUST[k - 1].rar.join('-'), d)) { from = from ? Math.min(from, k) : k; break; }
     }
     if (from) out.push({ kind: 'shop', id: t, text: name + 'の店にときどき並ぶ' + (from > 1 ? '（信頼 ' + from + ' から）' : '') });
-    else if (T.find && T.find.some((tag) => inTag(tag + ':4-5', d))) out.push({ kind: 'shop', id: t, text: name + 'の掘り出し物にまれに' });
+    else if (findTags(p, t).some((tag) => inTag(tag + ':4-5', d))) out.push({ kind: 'shop', id: t, text: name + 'の掘り出し物にまれに' });
   }
   for (const b of BARTER) if (b.get[0] === id) out.push({ kind: 'barter', id: b.id, by: b.by, text: TRADERS[b.by].name + 'と交換' + (b.lv > 1 ? '（信頼 ' + b.lv + ' から）' : '') });
   for (const r of RECIPES) if (r.out[0] === id) out.push({ kind: 'craft', id: r.id, text: '作業台で作る（Lv ' + r.bench + ' から）' });

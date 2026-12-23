@@ -43,7 +43,7 @@ function gunOf(a, o) {
   try {
     const d = a.weaponDef();
     if (d) { o.set = soundSetOf(d); o.sup = !!d.sup; }
-    if (a.reload && !a.reload.one) o.time = a.reload.total;   // round by round every one is heard when it goes in
+    if (a.reload && !a.reload.one) o.time = a.reload.total - a.reload.t;   // a master goes on where he left off; round by round every one is heard when it goes in
     o.indoor = G.raid.map.isIndoor(Math.floor(a.x / 32), Math.floor(a.y / 32));   // the room around the gun answers
   } catch (e) { /* the class alone will do */ }
   return o;

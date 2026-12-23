@@ -14,6 +14,7 @@ import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
+import { mendSkills, seedSkills, skillOf } from './skills.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 
@@ -60,6 +61,7 @@ export function newProfile() {
     trust: {}, shop: { round: 0, sold: {} },          // traders (shop.js)
     body: null, returns: [],                          // wounds, insured gear on its way back (care.js)
     dex: '', sets: {}, rumor: null,                   // 図鑑, collections, a 幻 item somebody has heard of (dex.js)
+    skills: {}, skillRound: [0, 0, 0],                // 腕前: points per skill; what the port taught this round: [round, 駆け引き, 手仕事] (skills.js)
   };
   // starter kit (equipped)
   p.loadout.secondary = newItem('pistol_hound', { ld: { a: 'a9_fmj', n: 15 } });
@@ -164,7 +166,7 @@ function trimGuns(p) {
  */
 export function migrate(p) {
   if (!isObj(p)) return newProfile();
-  const base = newProfile();
+  const base = newProfile(), skilled = isObj(p.skills);
   p.fresh = p.fresh === true; // only a profile explicitly saved as untouched stays fresh
   fill(p, base);
   for (const k of ['settings', 'stats', 'flags']) fill(p[k], base[k]);
@@ -182,6 +184,8 @@ export function migrate(p) {
   p.hideout.tray = p.hideout.tray.filter((it) => mendItem(it));
   p.level = levelFor(p.xp);
   mendShop(p); mendCare(p, mendItem); mendDex(p);
+  p.skills = mendSkills(skilled ? p.skills : seedSkills(p));                           // who played before there were skills starts with what he has done
+  p.skillRound = base.skillRound.map((n, i) => (Number.isFinite(p.skillRound[i]) ? Math.max(n, p.skillRound[i]) : n));
   if (!p.inRaid) trimGuns(p);                                                          // the kit of a raid that was cut off comes back first
   dexNote(p, ownedGrids(p));
   mendDive(p);
@@ -213,7 +217,7 @@ export function addXp(p, n) {
 }
 
 // ------------------------------------------------------------------ economy
-export function buyPrice(id, n = 1) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * n); }
+export function buyPrice(id, n = 1, p = null) { return Math.round((def(id).value || 0) * (BROKER.buyMul || ECON.buyMul) * (1 + skillOf(p, 'deal', 'buy')) * n); }
 
 const HOT_ROUND = 3;   // raids a demand list stays up: long enough to go out and look for the goods
 const demandCount = (p) => Math.max(0, p?.flags?.demand | 0);
@@ -265,7 +269,7 @@ export function sellPrice(it, p = null) {
     const free = issuedRounds(it);
     v = Math.round((ownValue(it) - (free && free * def(it.ld.a).value)) * payRate(def(it))[1]);
     if (isHotItem(p, it.id)) v = Math.round(v * (BROKER.hotMul || 1.35));
-    if (p && p.sets) v = Math.round(v * (1 + setPerk(p, 'sell') / 100));
+    if (p && p.sets) v = Math.round(v * (1 + setPerk(p, 'sell') / 100) * (1 + skillOf(p, 'deal', 'sell')));
   }
   if (it.g) for (const e of it.g.items) v += sellPrice(e.it, p);
   return v;
@@ -309,7 +313,7 @@ export function offersFor(p) {
   return [...BROKER.offers, ...specials].map((o) => {
     const d = def(o.id);
     const n = o.n || (d.stack ? Math.min(d.stack, 30) : 1);
-    return { ...o, trader: 'minato', key: 'm:' + o.id, left: Infinity, n, def: d, price: buyPrice(o.id, n), locked: (o.minLevel || 1) > p.level };
+    return { ...o, trader: 'minato', key: 'm:' + o.id, left: Infinity, n, def: d, price: buyPrice(o.id, n, p), locked: (o.minLevel || 1) > p.level };
   });
 }
 

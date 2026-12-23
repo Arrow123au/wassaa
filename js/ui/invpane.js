@@ -24,7 +24,7 @@ export function loadWords(kg, eff) {
 }
 /** What the weight does now, where its limits are, and what weighs the most. */
 export function loadPane(s) {
-  const { kg } = s.totals(), eff = loadEffect(kg, s.moreLoad()), say = loadWords(kg, eff), top = eff.hard * 1.25, el = h('div', 'ld');
+  const { kg } = s.totals(), eff = loadEffect(kg, s.moreLoad(), s.skills().carry), say = loadWords(kg, eff), top = eff.hard * 1.25, el = h('div', 'ld');
   const head = h('div', 'ld-top lv' + say.level), bar = h('div', 'ld-m');
   head.append(h('b', 'num', fmtKg(kg)), h('small', '', 'kg'));
   const p = h('p', ''); p.innerHTML = tx(say.word); head.appendChild(p);

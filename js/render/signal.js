@@ -102,7 +102,7 @@ export function drawSignal(g, raid, t, hi, inView, inPoly) {
         g.globalAlpha = 1;
       }
       circle(g, 21, '#121e1aaf', 4);
-      circle(g, 21, color, 3, s.elapsed / SIGNAL.duration);
+      circle(g, 21, color, 3, s.elapsed / s.need);
     }
     if (inPoly(r.x, r.y)) {
       if (s.phase === 'idle') circle(g, 19 + Math.sin(t * 3), hi === r ? '#fff' : amber, hi === r ? 2.5 : 1.4);

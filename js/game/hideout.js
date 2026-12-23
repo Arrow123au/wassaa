@@ -8,6 +8,7 @@ import { fmt } from '../core/util.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
 import { dexNote } from './dex.js';
+import { skillOf } from './skills.js';
 import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
 export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };
@@ -211,11 +212,14 @@ export function unlockedRecipes(p) {
   return RECIPES.filter((r) => r.bench <= lv);
 }
 
+/** What the bench asks this player for a recipe, in CR. */
+export const craftFee = (p, r) => Math.round((r.fee || 0) * (1 + skillOf(p, 'craft', 'fee')));
+
 /** Can recipe `rid` be crafted now? Returns { ok, code: 'ok'|'locked'|'short'|'none', msg, rows }. */
 export function craftCheck(p, rid) {
   const r = recipe(rid);
   if (!r || !p) return { ok: false, code: 'none', msg: '', rows: [] };
-  const rows = costRows(p, { cr: r.fee, items: r.in });
+  const rows = costRows(p, { cr: craftFee(p, r), items: r.in });
   if (moduleLevel(p, 'bench') < r.bench) return { ok: false, code: 'locked', msg: '作業台 Lv ' + r.bench + ' が必要', rows };
   const short = shortText(rows);
   if (short) return { ok: false, code: 'short', msg: short, rows };
@@ -228,10 +232,10 @@ export function craft(p, rid) {
   if (!c.ok) return { ok: false, msg: c.msg, code: c.code };
   const r = recipe(rid);
   const sim = clone(p.stash);
-  for (const [id, n] of r.in) if (takeFrom(sim, id, n) < n) return { ok: false, msg: shortText(costRows(p, { cr: r.fee, items: r.in })) || '足りない物がある', code: 'short' };
+  for (const [id, n] of r.in) if (takeFrom(sim, id, n) < n) return { ok: false, msg: shortText(c.rows) || '足りない物がある', code: 'short' };
   if (giveInto(sim, r.out[0], r.out[1]) > 0) return { ok: false, msg: '倉庫に空きがない', code: 'full' };
   p.stash.items = sim.items;
-  p.credits -= r.fee || 0;
+  p.credits -= craftFee(p, r);
   dexNote(p, [p.stash]);
   return { ok: true, code: 'ok', msg: def(r.out[0]).name + ' ×' + r.out[1] + ' を作った' };
 }

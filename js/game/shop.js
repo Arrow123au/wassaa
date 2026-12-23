@@ -6,6 +6,7 @@
 import { ITEMS } from '../data/items.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST, RARE_MARKUP } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
+import { SIGNAL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
 import { pickTag } from '../data/pools.js';
@@ -13,6 +14,7 @@ import { makeRng } from '../core/util.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
 import { dexNote } from './dex.js';
+import { skillOf, topOf } from './skills.js';
 
 const LEFT = { ammo: 4, med: 3, food: 4, throw: 3, part: 1, weapon: 1, armor: 1, helmet: 1, aux: 1, rig: 1, backpack: 1, tool: 2, key: 1 };
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h >>> 0; };
@@ -51,18 +53,23 @@ export function addTrust(p, id, cr) {
 /** Price of n units at a trader: value × his factor, dearer for rare goods. */
 export function priceAt(p, id, itemId, n = 1, extra = 1) {
   const d = def(itemId), mul = id === 'minato' ? BROKER.buyMul : TRUST[trustLevel(p, id) - 1].mul;
-  return Math.max(1, Math.round((d.value || 0) * mul * (RARE_MARKUP[(d.rarity || 1) - 1] || 1) * extra * n));
+  return Math.max(1, Math.round((d.value || 0) * mul * (RARE_MARKUP[(d.rarity || 1) - 1] || 1) * (1 + skillOf(p, 'deal', 'buy')) * extra * n));
 }
 /** A key to a map the player cannot go to yet is of no use to him. */
 const usable = (d, level) => { const lock = d.lock && LOCK_BY_ID[d.lock]; return !lock || (MAPS[lock.map].minLevel || 1) <= level; };
 const packOf = (d) => (d.stack ? Math.max(5, Math.round(d.stack / (d.rarity > 2 ? 4 : 2) / 5) * 5) : 1);
 
+/** Out of what a trader's 掘り出し物 is drawn: only Minato has one, for a master of 駆け引き every trader finds something in his trade. */
+export const findTags = (p, id) => TRADERS[id].find || (topOf(p, 'deal') ? [...new Set(TRADERS[id].rota.map(([tag]) => tag))] : []);
+
+/** What Minato sells anyway (profile.js offersFor): no 掘り出し物. */
+const ALWAYS = new Set([...BROKER.offers.map((o) => o.id), ...SIGNAL_TASKS.map((t) => t.unlock)]);
 let last = { key: '' };
 /** The rotating part of a trader's stock: the same for the whole round, whatever is bought meanwhile. */
 function drawn(p, id) {
   const T = TRADERS[id], round = shopRound(p), st = shopState(p);
   const [lv, level] = (st.lv || (st.lv = {}))[id] || (st.lv[id] = [trustLevel(p, id), p.level || 1]);
-  const key = [id, lv, level, round, p.flags.shop || 0].join('|');
+  const key = [id, lv, level, round, p.flags.shop || 0, topOf(p, 'deal')].join('|');
   if (last.key === key) return last.list;
   const list = [], seen = new Set((T.base || []).map((o) => o.id));       // what he always has takes no place among the new goods
   // every row has a generator of its own, so that a new row does not change what the others bring
@@ -79,10 +86,13 @@ function drawn(p, id) {
       list.push({ key: it, id: it, n: packOf(d), lv: from, max: Math.max(1, Math.round((LEFT[d.type] || 2) * (d.rarity > 3 ? 0.5 : 1))) });
     }
   });
-  if (T.find) {
+  const find = findTags(p, id);
+  if (find.length) {
     const R = makeRng((hash(id + 'find') ^ Math.imul(round + 1, 0x85ebca6b) ^ (p.flags.shop || 0)) >>> 0);
-    const it = R.chance(0.6) ? pickTag(R, R.pick(T.find) + ':4-5', { tier: 3, shop: true }) : null;
-    if (it && !seen.has(it) && usable(ITEMS[it], level)) list.push({ key: it, id: it, n: 1, lv: 1, max: 1, find: true });
+    const draw = () => pickTag(R, R.pick(find) + ':4-5', { tier: 3, shop: true }), fits = (it) => it && !seen.has(it) && usable(ITEMS[it], level);
+    let it = R.chance(0.6) ? draw() : null;
+    if (topOf(p, 'deal')) for (let tries = 0; tries < 60 && !(fits(it) && !(id === 'minato' && ALWAYS.has(it))); tries++) it = draw();
+    if (fits(it)) list.push({ key: it, id: it, n: 1, lv: 1, max: 1, find: true });
   }
   last = { key, list };
   return list;

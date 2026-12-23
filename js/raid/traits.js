@@ -4,21 +4,28 @@
 // it left behind: a.slowT (s, slow on his feet), a.markT / a.pinT (raid time until which he glows / keeps his head down).
 import { TRAITS } from '../data/traits.js';
 import { TILE } from '../config.js';
+import { GUN_SKILL, gunSkill } from '../game/skills.js';
 
 const R = TRAITS;
 const AMMO_MARK = 3;                    // s: a hit with a tracer (lit=1)
 const BOSS = 0.5;                       // he is only half as impressed
 const ASLEEP = 5;                       // s without a hit until somebody can be surprised again
+const DRAWN = 1, FRESH = 0.4;           // s after drawing, and what is left of the spread of that first shot (Lv 30 of 拳銃)
+const POISE = 1, POISED = 0.5;          // s on the spot and without a shot, and the same (Lv 30 of 狙撃)
+const GLIDE = 0.5;                      // of what moving adds to the spread (Lv 30 of 短機関銃)
 /** Rounds fired per gun, for the free fourth one. It is not saved: no reason to reload the page. */
 const COUNT = new WeakMap();
 
 /** The trait of the gun in the runner's hand: an id of TRAITS, or ''. */
 export const handTrait = (a, d) => (a.kind === 'player' && d && d.tr) || '';
 
+/** What the runner's skill with this gun leaves of the spread that moving adds (also for the crosshair, render.js). */
+export const steadyFeet = (a, d) => (1 + gunSkill(a, d).move) * (d.wclass === 'smg' && gunSkill(a, d).top ? GLIDE : 1);
+
 /**
- * What the trait changes about the shot that is about to leave: { spread, move, bloom, dmg, rate, free, calm } – factors of the
- * standing spread, of what moving adds, of the recoil, of the damage and of the rate of fire; free: it costs no round;
- * calm: wounds and breath do not count. The object is shared: read it at once.
+ * What the trait, and the skill with this kind of gun, change about the shot that is about to leave: { spread, move, bloom, dmg, rate,
+ * free, calm } – factors of the standing spread, of what moving adds, of the recoil, of the damage and of the rate of fire; free: it
+ * costs no round; calm: wounds and breath do not count. The object is shared: read it at once.
  */
 const SHOT = { spread: 1, move: 1, bloom: 1, dmg: 1, rate: 1, free: false, calm: false };
 export function shotTrait(raid, a, w, d) {
@@ -29,9 +36,8 @@ export function shotTrait(raid, a, w, d) {
   const gap = run.w === w ? t - run.t : 99;
   run.n = gap < 60 / (d.rpm || 300) + 0.2 ? run.n + 1 : 0;
   run.w = w; run.t = t;
-  if (!id) return o;
-  const q = R[id];
-  switch (id) {
+  const drawn = t - a.drawnT, q = R[id];
+  if (id) switch (id) {
     case 'first': if (gap >= q.wait) o.spread = o.move = q.k; break;
     case 'rest': if (a.stillT >= q.wait) o.bloom = q.k; break;
     case 'stride': o.move = q.k; break;
@@ -43,14 +49,19 @@ export function shotTrait(raid, a, w, d) {
     case 'steady': o.calm = true; break;
     default: break;
   }
+  o.move *= steadyFeet(a, d);
+  if (gunSkill(a, d).top) {              // the special effects of the guns; the others: arm() below and Raid.kill
+    if (d.wclass === 'pistol' && drawn < DRAWN) { o.spread *= FRESH; o.move *= FRESH; a.drawnT = -99; }
+    if (GUN_SKILL[d.wclass] === 'far' && a.stillT >= POISE && gap >= POISE) o.spread *= POISED;
+  }
   return o;
 }
 
-/** Marks the round b, fresh out of the barrel: only these ids do something on the way or at the end of it. */
+/** Marks the round b, fresh out of the barrel: only these ids do something on the way or at the end of it. shove: it staggers whom it hits, whatever it is. */
 const ON_WAY = new Set(['ambush', 'shove', 'slow', 'shred', 'gash', 'trace', 'bore', 'rico', 'near', 'far', 'pin']);
-export function arm(b, id, ammo) {
+export function arm(b, id, ammo, shove = false) {
   b.tr = ON_WAY.has(id) ? id : '';
-  b.lit = !!ammo.lit; b.stop = !!ammo.stop;
+  b.lit = !!ammo.lit; b.stop = !!ammo.stop || shove;
 }
 
 /** Has he no idea that somebody is about to shoot him? All pellets of one shell find him equally surprised. */

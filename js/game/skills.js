@@ -12,7 +12,8 @@ export const STRENGTH = 1;
 const GUN = [['kick', '反動', -0.3], ['draw', '構える速さ', 0.5], ['move', '移動射撃の散り', -0.6, 15]];
 /**
  * id: { n name, g group, by: what trains it, fx: [[key, label, per level (%), from (counts the levels above it), unit]], top: what Lv 30 adds }
- * Keys of FX_NAMES (js/raid/body.js) go into raid.perks, all others are read as actor.sk.<id>.<key>.
+ * Keys the body knows (FX_NAMES of js/raid/body.js, and pry) join the lasting bonuses of the collections in actor.perks (withSkills), all
+ * others are read as actor.sk.<id>.<key> in the formula they change.
  */
 export const SKILLS = {
   pistol: { n: '拳銃', g: 'gun', by: '拳銃で当てる・倒す', fx: GUN, top: '構えてすぐの初弾が散らない' },
@@ -84,13 +85,41 @@ export function settle(p, raw, home = true) {
 export const valueAt = ([, , per, from = 0], lv) => per * Math.max(0, lv - from);
 /** 「+3.6%」, 「+1.2 kg」 */
 export const sayValue = (f, lv) => { const v = Math.round(valueAt(f, lv) * 10) / 10; return (v < 0 ? '−' : '+') + String(Math.abs(v)) + (f[4] || '%'); };
+const share = (id, f, lv) => valueAt(f, lv) / (f[4] ? 1 : 100) * (SKILLS[id].g === 'port' ? 1 : STRENGTH);
 /** Numbers for the formulas of the raid: { pistol: { kick: -0.036, …, top: false }, … }; carry in kg, all others as a share. */
 export function skillSet(p) {
   const o = {};
   for (const id of SKILL_IDS) {
     const lv = levelOf(p?.skills?.[id]), x = o[id] = { lv, top: lv >= MAX };
-    for (const f of SKILLS[id].fx) x[f[0]] = valueAt(f, lv) / (f[4] ? 1 : 100) * (SKILLS[id].g === 'port' ? 1 : STRENGTH);
+    for (const f of SKILLS[id].fx) x[f[0]] = share(id, f, lv);
   }
+  return o;
+}
+/** What everybody else in the fog can do, and a runner without a profile: nothing special. */
+export const NO_SKILLS = Object.freeze(skillSet(null));
+for (const id of SKILL_IDS) Object.freeze(NO_SKILLS[id]);
+/** One number of one skill, for prices and fees (the shops ask for thousands of them). */
+export const skillOf = (p, id, key) => { const lv = levelOf(p?.skills?.[id]); return lv ? share(id, SKILLS[id].fx.find((f) => f[0] === key), lv) : 0; };
+export const topOf = (p, id) => levelOf(p?.skills?.[id]) >= MAX;
+/** The skill that belongs to the gun d in the hands of the actor a: { kick, draw, move, top }. */
+export const gunSkill = (a, d) => (a.sk || NO_SKILLS)[(d && GUN_SKILL[d.wclass]) || 'pistol'];
+
+/** Effects of the body that the skills add to: [effect, skill, its key, sign]. In %, carry in kg; plus is good (js/raid/body.js). */
+const BODY_FX = [['carry', 'carry', 'carry', 1], ['stam', 'run', 'stam', 100], ['thirst', 'food', 'hunger', -100], ['hunger', 'food', 'hunger', -100], ['med', 'heal', 'med', 100], ['clot', 'heal', 'clot', -100],
+  ['search', 'search', 'search', 100], ['pry', 'lock', 'pry', -100], ['quiet', 'quiet', 'quiet', -100], ['hear', 'ear', 'hear', 100], ['toss', 'throw', 'toss', 100]];
+/** The lasting bonuses of a runner: those of his collections (dex.js perksOf) and those of his skills together. */
+export function withSkills(perks, sk) {
+  const o = { ...perks };
+  for (const [k, id, key, x] of BODY_FX) { const v = Math.round(sk[id][key] * x * 1000) / 1000; if (v) o[k] = (o[k] || 0) + v; }
+  return o;
+}
+/** What a medicine or a meal gives somebody with these skills: its `use` with the changed amounts of HP, water and energy. */
+export function skilledUse(use, sk) {
+  const hp = 1 + sk.heal.hp, meal = 1 + sk.food.meal;
+  if (hp === 1 && meal === 1) return use;
+  const o = { ...use };
+  if (o.heal) o.heal *= hp;
+  for (const k of ['w', 'e']) if (o[k] > 0) o[k] *= meal;
   return o;
 }
 

@@ -4,6 +4,7 @@
 // count on 1.5 to 2 times as long.
 //   node tools/autoplay.mjs port 120                      120 raids with the kit of the stage, and what they add up to
 //   --kit=start|port|refinery|shipyard|cape|late|low|mid|high   another outfit   --fog=light|heavy|rain|night   always this weather
+//   --skills=20  all 腕前 at that level   --skills=heal:30,load:15  only these (default: none)
 //   --from=1  first seed   --log  one JSON line per raid   --trace=<seed>  what the player does in that raid, step by step
 // 120 raids give the survival rate within about ±4.5 points; take the same seeds before and after a change. tools/career.mjs
 // plays whole careers with the same player and the real economy.
@@ -15,6 +16,7 @@ import * as care from '../js/game/care.js';
 import { allItems, autoPlace, autoPlaceAny, removeItem } from '../js/game/inventory.js';
 import { def, itemValue, magOf, newItem } from '../js/game/itemutil.js';
 import * as prof from '../js/game/profile.js';
+import { MAX, SKILL_IDS, pointsAt } from '../js/game/skills.js';
 import * as body from '../js/raid/body.js';
 import * as lock from '../js/raid/lock.js';
 import { healPick } from '../js/raid/player.js';
@@ -50,6 +52,15 @@ function mkInput() {
   const st = { move: { x: 0, y: 0 }, moveMag: 0, aim: { x: 1, y: 0 }, aimActive: false, aimMag: 0, fire: false, sprint: false, sneak: false, throwAim: { on: false, x: 0, y: 0 }, mouse: { x: 0, y: 0, active: false }, touch: true, fireEdge: false }, q = new Set();
   return { state: st, pressed: (k) => (q.has(k) ? (q.delete(k), true) : false), press: (k) => q.add(k), clear: () => q.clear() };
 }
+/** Puts the levels of a text like --skills= into a profile: '20' for all skills, 'heal:30,load:15' for some. */
+export function train(p, text) {
+  for (const w of String(text ?? '').split(',').filter(Boolean)) {
+    const [id, lv] = w.includes(':') ? w.split(':') : ['', w], l = Number(lv);
+    if ((id && !SKILL_IDS.includes(id)) || !(l >= 0 && l <= MAX)) throw new Error('--skills: 0 to ' + MAX + ' for all, or some of ' + SKILL_IDS.join(', ') + ' with a level each (heal:30,load:15), not ' + w);
+    for (const k of id ? [id] : SKILL_IDS) if (l) p.skills[k] = pointsAt(l); else delete p.skills[k];
+  }
+  return p;
+}
 function gauss(r) { return Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); }
 const buyCost = (it) => { const d = def(it); return Math.round((d.value || 0) * 1.25 * (it.n || 1)); };
 
@@ -82,6 +93,7 @@ export function play(p, map, seed, o = {}) {
   const all = () => { const eq = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'].filter((k) => L[k]).map((k) => ({ it: L[k] })); return allItems([{ items: eq }, L.pockets, L.pouch]); };
   const kit = all().map((it) => ({ u: it.u, id: it.id, n: it.n || 1, q: it.q ?? 1, cost: buyCost(it), d: it.d }));
   const kitCost = kit.reduce((s, e) => s + e.cost, 0), kitU = new Set(kit.map((e) => e.u));
+  clearAll();                 // before the raid begins: it may listen itself
   prof.beginRaid(p);
   const raid = new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog });
   if (o.setup) o.setup(raid);
@@ -93,7 +105,6 @@ export function play(p, map, seed, o = {}) {
   const S = { firstSeen: -1, met: 0, fc: null, hits: 0, hitSeen: 0, hitHeard: 0, meds: 0, forced: 0, picked: 0, corpses: 0, opened: 0, tiers: [0, 0, 0, 0], jams: 0, thrown: 0, smokes: 0, nades: 0, fled: 0, last: [], fights: 0, bossSeen: false, wmax: 0, dmgBy: {} };
   let result = null, path = null, pi = 0, goal = null, mode = 'loot', stuck = 0, lx = a.x, ly = a.y, i = 0;
   const visited = new Set(), known = new Map(), pings = []; let lastNoise = null;
-  clearAll();
   on('raid_end', (e) => { result = e.result; });
   on('jam', () => S.jams++);
   on('heal', (e) => { if (e.a === a && e.phase === 'done') S.meds++; });
@@ -225,7 +236,7 @@ export function play(p, map, seed, o = {}) {
       const z = raid.noises[q]; if (z === lastNoise || z._b === seed) break; z._b = seed;
       if (z.src === a || z.kind === 'impact' || (z.src && z.src.seenByPlayer)) continue;
       const cat = z.kind === 'shot' ? 1 : z.kind === 'step' || z.kind === 'voice' ? 0 : 2, R = cat === 1 ? Math.min(1500, Math.max(500, z.r * 1.25)) : cat === 0 ? Math.min(700, Math.max(110, z.r * 2.6)) : Math.min(1500, Math.max(200, z.r * 2.2));
-      const d = Math.hypot(z.x - a.x, z.y - a.y); if (d > R) continue;
+      const d = Math.hypot(z.x - a.x, z.y - a.y); if (d > R * (1 + (a.perks.hear || 0) / 100)) continue;
       const g = d * (0.8 + 0.45 * rng()), an = Math.atan2(z.y - a.y, z.x - a.x);
       pings.push({ t: raid.t, x: a.x + Math.cos(an) * g, y: a.y + Math.sin(an) * g, an, d: g, kind: z.kind, src: z.src });
       if (pings.length > 40) pings.shift();
@@ -451,7 +462,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (let s = 0; s < Number(n); s++) {
     const seed = Number(opt('from', 1)) + s * 13;
     if (TRACE != null && seed !== TRACE) continue;
-    rs.push(play(outfit(kitId, makeRng(seed * 31 + 7)), mapId, seed, { K: KITS[kitId], fog: opt('fog', undefined) }));
+    rs.push(play(train(outfit(kitId, makeRng(seed * 31 + 7)), opt('skills')), mapId, seed, { K: KITS[kitId], fog: opt('fog', undefined) }));
     if (process.argv.includes('--log')) console.log(JSON.stringify(rs.at(-1)));
   }
   if (rs.length) console.log(mapId + ', kit ' + kitId + (opt('fog') ? ', ' + opt('fog') : '') + ' (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)\n' + report(rs));

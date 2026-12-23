@@ -4,6 +4,7 @@ import { SIGNAL, TILE } from '../config.js';
 import { STATIONS, RECORDINGS, archived, recordingsFor } from '../data/signals.js';
 import { MAPS } from '../data/maps.js';
 import { ITEMS } from '../data/items.js';
+import { skillOf } from '../game/skills.js';
 import { ph, tx } from './dialog.js';
 
 const wave = '<svg class="sg-wave" viewBox="0 0 38 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
@@ -74,7 +75,7 @@ export function signalJournal(p, portrait) {
       '<h3>十三番船</h3><p>' + ph(full ? '封鎖の夜、四つの局が聞いた声。' : '封鎖の夜、名簿から消えた一隻の|行方を追う。') + '</p>' +
     '</header>' + finale(all, full, portrait) +
     (full ? '' : '<ol class="sg-how"><li><b>受信機を追う</b>' + ph('出撃前かレイド中の地図で|追跡を選ぶ。') + '</li>' +
-      '<li><b>円内で' + SIGNAL.duration + '秒受信</b>' + ph('音が敵を呼ぶ。半径' + SIGNAL.radius / TILE + 'mを離れると中断。戻れば再開。') + '</li>' +
+      '<li><b>円内で' + Math.round(SIGNAL.duration * (1 + skillOf(p, 'ear', 'tune')) * 10) / 10 + '秒受信</b>' + ph('音が敵を呼ぶ。半径' + SIGNAL.radius / TILE + 'mを離れると中断。戻れば再開。') + '</li>' +
       '<li><b>通信箱を開けて脱出</b>' + ph('記録は自動で持ち帰る。物資は自分で拾う。') + '</li></ol>') +
     '<div class="sg-channels">' + Object.keys(STATIONS).map((map) => stationLog(p, map, all)).join('') + '</div>' +
   '</section>';

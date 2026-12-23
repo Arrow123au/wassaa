@@ -34,7 +34,8 @@ export function keyFor(raid, lock) {
 
 /** How the player would open it now: { way, it, need (s), noise (px) }. */
 export function lockWay(raid, c) {
-  const left = (1 - (c.lock.share || 0)) * (1 - ((raid.perks && raid.perks.pry) || 0) / 100);
+  const p = raid.player, hand = p.sk.lock, left = (1 - (c.lock.share || 0)) * (1 - (p.perks.pry || 0) / 100);
+  const loud = NOISE.force * (1 + hand.pound) * (hand.top ? 0.5 : 1);
   const key = keyFor(raid, c.lock.id);
   if (key) return { way: 'key', it: key, need: KEY_TIME, noise: 0 };
   let best = null;
@@ -42,8 +43,8 @@ export function lockWay(raid, c) {
     const d = def(it);
     if (d.pick && d.t < FORCE_TIME && (!best || d.t < def(best).t || (d.t === def(best).t && (it.q || 1) < (best.q || 1)))) best = it;
   }
-  if (best) { const d = def(best); return { way: 'pick', it: best, need: Math.max(0.6, d.t * left), noise: NOISE.force * (d.noi ?? 50) / 100 }; }
-  return { way: 'force', it: null, need: Math.max(0.6, FORCE_TIME * left), noise: NOISE.force };
+  if (best) { const d = def(best); return { way: 'pick', it: best, need: Math.max(0.6, d.t * left), noise: loud * (d.noi ?? 50) / 100 }; }
+  return { way: 'force', it: null, need: Math.max(0.6, FORCE_TIME * left), noise: loud };
 }
 /** Line for the prompt. */
 export function lockLabel(raid, c) {
@@ -72,8 +73,10 @@ export function stopUnlock(raid) {
   emit('unlock', { phase: 'cancel', way: u.way, c: u.c });
 }
 
-/** One use of the key or the tool is gone. */
+/** One use of the key or the tool is gone, unless a practised hand (from Lv 16 of 錠前) has spared it. */
 export function wearOut(raid, it) {
+  const spare = raid.player.sk.lock.keep;
+  if (spare > 0 && raid.luck.chance(spare)) return;
   if (it.q > 1) { it.q--; return; }
   raid.player.removeCarried(it);
   raid.carried?.set(it.id, Math.max(0, (raid.carried.get(it.id) || 0) - 1));

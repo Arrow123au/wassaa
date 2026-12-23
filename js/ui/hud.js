@@ -10,7 +10,7 @@ import { Pad } from '../core/pad.js';
 import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
-import { RAID, PLAYER, VISION, TILE, SIGNAL } from '../config.js';
+import { RAID, PLAYER, VISION, TILE } from '../config.js';
 import { signalTarget, inSignalRange } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
 import { diveTarget } from '../raid/dive.js';
@@ -32,12 +32,14 @@ import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../da
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
+import { drawSign, signNo } from './pingmarks.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
  * ---------------------------------------------------------------------------------------------- */
 const C_BONE = '#e8e4d8', C_MIST = '#9fb3ab', C_RED = '#ff4d3a', C_OCHRE = '#d6b56c', C_SODIUM = '#ffb44a';
 const C_SHADE = 'rgba(4,7,6,0.62)';
+const SIGN_OUT = 25;                 // px outside the sound ring: clear of the arrow of a shot
 const PING_N = 32, PING_LIFE = 1.25;
 const WEDGE_N = 8, WEDGE_LIFE = 1.35;
 const HIT_N = 10;
@@ -156,7 +158,7 @@ let cv = null, ctx = null, cvW = 0, cvH = 0, cvDpr = 1, cvDirty = false, ro = nu
 
 // pools (typed arrays, fixed size)
 const pAng = new Float32Array(PING_N), pAge = new Float32Array(PING_N).fill(99), pLoud = new Float32Array(PING_N);
-const pCat = new Uint8Array(PING_N), pSeen = new Uint8Array(PING_N);
+const pCat = new Uint8Array(PING_N), pSeen = new Uint8Array(PING_N), pFac = new Uint8Array(PING_N);   // pFac: sign of the faction (pingmarks.js), 0 = none
 const pX = new Float32Array(PING_N), pY = new Float32Array(PING_N);   // world point of the noise
 const chX = new Float32Array(CH_N), chY = new Float32Array(CH_N), chA = new Float32Array(CH_N), chK = new Uint8Array(CH_N);
 let chN = 0;
@@ -1075,12 +1077,12 @@ function updateSignalGuide(raid, p) {
   }
   // No arrow while receiving. Avoid solving a path as the player moves around the circle.
   if (inside) {
-    const percent = Math.floor(100 * s.elapsed / SIGNAL.duration);
+    const percent = Math.floor(100 * s.elapsed / s.need);
     if (percent !== gReceived) {
       gReceived = percent;
       E.guide.style.setProperty('--received', percent + '%');
     }
-    const seconds = Math.ceil(SIGNAL.duration - s.elapsed);
+    const seconds = Math.ceil(s.need - s.elapsed);
     if (!gInside || seconds !== gDist) {
       gInside = true; gDist = seconds;
       setText(E.gDist, seconds + '秒');
@@ -1611,7 +1613,7 @@ function considerNoise(raid, p, n) {
   if (seen) { if (!offScreen(raid, n.x, n.y)) return; }
   else if (!n.src && inView(raid, p, n.x, n.y, d2)) return;
   const d = Math.sqrt(d2);
-  addPing(Math.atan2(dy, dx), cat, 0.5 + 0.5 * (1 - d / range), n.x, n.y, seen);
+  addPing(Math.atan2(dy, dx), cat, 0.5 + 0.5 * (1 - d / range), n.x, n.y, seen, p.sk.ear.top && n.src ? signNo(n.src.faction) : 0);
 }
 
 /** Free play area test for a screen point (CSS px): off-screen, or under the top / bottom HUD band. */
@@ -1663,12 +1665,12 @@ function collectChevrons(raid, cam, z, vw, vh, sx, sy) {
   }
 }
 
-function addPing(ang, cat, loud, wx, wy, seen) {
+function addPing(ang, cat, loud, wx, wy, seen, fac) {
   let slot = -1, oldest = -1, oldAge = -1;
   for (let i = 0; i < PING_N; i++) {
     const a = pAge[i];
     if (a < PING_LIFE) {
-      if (pCat[i] === cat && a < 0.35 && Math.abs(angleDiff(pAng[i], ang)) < 0.2) {
+      if (pCat[i] === cat && pFac[i] === fac && a < 0.35 && Math.abs(angleDiff(pAng[i], ang)) < 0.2) {
         pAge[i] = 0; pAng[i] = ang; if (loud > pLoud[i]) pLoud[i] = loud;
         pX[i] = wx; pY[i] = wy; pSeen[i] = seen ? 1 : 0;
         return;
@@ -1678,7 +1680,7 @@ function addPing(ang, cat, loud, wx, wy, seen) {
   }
   if (slot < 0) slot = oldest;
   pAng[slot] = ang; pCat[slot] = cat; pLoud[slot] = loud; pAge[slot] = 0;
-  pX[slot] = wx; pY[slot] = wy; pSeen[slot] = seen ? 1 : 0;
+  pX[slot] = wx; pY[slot] = wy; pSeen[slot] = seen ? 1 : 0; pFac[slot] = fac;
 }
 
 function scanNoises(raid) {
@@ -1775,6 +1777,7 @@ function drawCues(raid, dt) {
       ctx.beginPath(); ctx.arc(sx, sy, r - 3, ang - 0.18, ang + 0.18); ctx.stroke();
       ctx.beginPath(); ctx.arc(sx, sy, r + 3, ang - 0.13, ang + 0.13); ctx.stroke();
     }
+    if (pFac[i]) drawSign(ctx, pFac[i], sx + Math.cos(ang) * (r + SIGN_OUT), sy + Math.sin(ang) * (r + SIGN_OUT), Math.min(1, a * 1.4));
     // source off-screen / under a HUD band and not marked by a chevron: short arc at the edge of the play area
     if (!pSeen[i] && offPlay((pX[i] - cam.x) * z + vw / 2, (pY[i] - cam.y) * z + vh / 2, vw, vh)) {
       const c = Math.cos(ang), s = Math.sin(ang);

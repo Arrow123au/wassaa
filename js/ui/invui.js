@@ -19,6 +19,7 @@ import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, toolFits, useAtHome } from '../game/care.js';
 import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
+import { skillOf, skillSet } from '../game/skills.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
 import { applyUse, capped } from '../raid/body.js';
@@ -298,10 +299,13 @@ class Session {
   /** The throwable that flies next. */
   throwId() { const e = this.raid && throwPick(this.raid.player); return e ? e.id : null; }
 
-  /** 「1.5秒」 as Actor.startHeal counts it, with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と装備 -45%）」. */
+  /** What the runner has learned (skills.js skillSet): fixed for the raid, in the hub as it is now. */
+  skills() { return this.mode === 'raid' ? this.raid.player.sk : skillSet(G.profile); }
+
+  /** 「1.5秒」 as Actor.startHeal counts it, with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と腕前 -40%）」. */
   useTime(sec, d) {
     const med = d.type === 'med', bay = med ? this.healMul() : 1, hand = med ? this.handMul() : 1, mul = bay * hand;
-    const why = [bay < 1 ? '医務室' : '', hand < 1 ? '装備' : ''].filter(Boolean).join('と');
+    const why = [bay < 1 ? '医務室' : '', hand < 1 && this.gearMed() > 0 ? '装備' : '', hand < 1 && this.skills().heal.med > 0 ? '腕前' : ''].filter(Boolean).join('と');
     return Math.round((sec || 2) * mul * 100) / 100 + '秒' + (why && mul < 0.995 ? '（' + why + ' -' + Math.round((1 - mul) * 100) + '%）' : '');
   }
 
@@ -861,7 +865,7 @@ class Session {
   mend(tool, it) {
     const loc = tool && it ? this.locate(tool) : null;
     if (!loc || loc.kind !== 'grid') return false;
-    const r = mendWith(tool, it, loc.grid);
+    const r = mendWith(tool, it, loc.grid, this.skills(), this.mode === 'raid' ? this.raid.luck : Math.random);
     if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'warn'); return false; }
     this.touched.add(loc.grid);
     this.reworked(it);
@@ -1485,7 +1489,7 @@ class Session {
   renderTotals() {
     this.renderStow();
     if (!this.wEl) return;
-    const { kg, cr } = this.totals(), eff = loadEffect(kg, this.moreLoad());
+    const { kg, cr } = this.totals(), eff = loadEffect(kg, this.moreLoad(), this.skills().carry);
     const w = fmtKg(kg), v = fmtN(cr);
     if (w + '/' + eff.soft !== this.totW) {
       this.totW = w + '/' + eff.soft;
@@ -1520,10 +1524,10 @@ class Session {
     } catch (e) { /* odd data */ }
     return { kg, cr };
   }
-  /** Extra strength in kg: medicine, collections and gear in a raid, collections and gear at home. */
+  /** Extra strength in kg: medicine, collections, skills and gear in a raid, all but the medicine at home. */
   moreLoad() {
     if (this.mode === 'raid') return (this.raid && this.raid.player.fit && this.raid.player.fit.carry) || 0;
-    return G.profile ? (setPerk(G.profile, 'carry') || 0) + (gearEffects(G.profile.loadout).carry || 0) : 0;
+    return G.profile ? (setPerk(G.profile, 'carry') || 0) + (gearEffects(G.profile.loadout).carry || 0) + skillOf(G.profile, 'carry', 'carry') : 0;
   }
 
   // ---------------------------------------------------------- the stash: filter, search, order, list
@@ -1913,12 +1917,13 @@ class Session {
     try { m = this.mode === 'raid' ? (this.raid && this.raid.player ? this.raid.player.healMul : 1) : raidPerks(G.profile).healMul; } catch (e) { m = 1; }
     return Number.isFinite(m) && m > 0 ? m : 1;
   }
-  /** Treatment time × of the runner: in the raid wounded arms and all that quickens the hands, in the hub the gear that is worn. */
+  /** Treatment time × of the runner: in the raid wounded arms and all that quickens the hands, in the hub the gear that is worn and the skill. */
   handMul() {
     const f = this.mode === 'raid' ? this.raid && this.raid.player && this.raid.player.fit : null;
     if (f) return f.hands / f.med;
-    return 1 / (1 + capped('med', (this.inv && gearEffects(this.inv).med) || 0) / 100);
+    return 1 / (1 + capped('med', this.gearMed() + this.skills().heal.med * 100) / 100);
   }
+  gearMed() { return (this.inv && gearEffects(this.inv).med) || 0; }
 
 
   elOf(it) {

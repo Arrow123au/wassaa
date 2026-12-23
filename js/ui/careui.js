@@ -7,6 +7,7 @@ import { def, wear } from '../game/itemutil.js';
 import { ownedItems } from '../game/profile.js';
 import { bodyReport, clinicOffer, collectReturns, insurable, insuranceCost, mender, mendWith, repair, repairOffer, returnsReady, toolFits, treat } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
+import { skillSet } from '../game/skills.js';
 import { partsOf, sockets } from '../game/gun.js';
 import { SETS, dexCount, inDex, setStates } from '../game/dex.js';
 import { LOCK_BY_ID } from '../data/locks.js';
@@ -109,8 +110,8 @@ const grids = (p) => [p.stash, p.loadout.pockets, p.loadout.pouch, p.loadout.rig
 const gridOf = (p, it) => grids(p).find((g) => g.items.some((e) => e.it === it));
 const usesLeft = (it) => it.q ?? def(it).uses ?? 1;
 /** The condition after one use of the tool: worked out on copies. */
-function afterTool(tool, it) {
-  const t = JSON.parse(JSON.stringify(tool)), x = JSON.parse(JSON.stringify(it)), r = mendWith(t, x, { w: 1, h: 1, items: [{ it: t, x: 0, y: 0 }] });
+function afterTool(p, tool, it) {
+  const t = JSON.parse(JSON.stringify(tool)), x = JSON.parse(JSON.stringify(it)), r = mendWith(t, x, { w: 1, h: 1, items: [{ it: t, x: 0, y: 0 }] }, skillSet(p));
   return r.ok ? [wear(x)[0], wear(x)[1]] : null;
 }
 function toolsHTML(p) {
@@ -121,7 +122,7 @@ function toolsHTML(p) {
   if (!tool) mend = none('手入れの道具を持っていない。|道具があれば、代金なしで自分で直せる') + link('togoods', 'wrench', '整備用品を見る', ' data-v="tool"');
   else {
     const fits = all.filter((it) => toolFits(tool, it)).sort((a, b) => !!slotOf(p, b) - !!slotOf(p, a) || wear(a)[0] / wear(a)[2] - wear(b)[0] / wear(b)[2]);
-    const rows = fits.map((it) => { const to = safe(() => afterTool(tool, it)); return to ? row(it, 'mendsee', '<span class="of-meta">' + placeTag(p, it) + wearText(it, to[0], wear(it)[1] - to[1]) + '</span>' + wearBar(it, to), '<button class="btn of-buy one" type="button" data-act="usetool" data-u="' + esc(it.u) + '" aria-label="' + esc(def(it).name) + 'を手入れする">手入れ</button>') : ''; }).filter(Boolean);
+    const rows = fits.map((it) => { const to = safe(() => afterTool(p, tool, it)); return to ? row(it, 'mendsee', '<span class="of-meta">' + placeTag(p, it) + wearText(it, to[0], wear(it)[1] - to[1]) + '</span>' + wearBar(it, to), '<button class="btn of-buy one" type="button" data-act="usetool" data-u="' + esc(it.u) + '" aria-label="' + esc(def(it).name) + 'を手入れする">手入れ</button>') : ''; }).filter(Boolean);
     mend = '<div class="sv-tools" role="radiogroup" aria-label="使う道具">' + tools.slice(0, 12).map((t) => { const d = def(t); return '<button class="sv-tool r' + d.rarity + '" type="button" role="radio" aria-checked="' + (t === tool) + '" data-act="tool" data-u="' + esc(t.u) + '"><span class="of-ic">' + itemImg(d, false, '', 40) + '</span><span><b>' + itemName(d) + '</b><small>' + (d.fix === 'gun' ? '銃' : '防具') + '・あと' + usesLeft(t) + '回</small></span></button>'; }).join('') + '</div>' +
       (rows.length ? folded(rows, 'tooled', 'ほかの傷んだ品') : none(def(tool).fix === 'gun' ? 'この道具で直せる銃はない' : 'この道具で直せる防具はない'));
   }
@@ -209,8 +210,8 @@ export async function serviceClick(act, btn, ctx, p, news) {
     case 'usetool': {
       const tool = ownedItems(p).find((x) => x.u === sv.tool), grid = tool && gridOf(p, tool);
       if (!it || !grid) return;
-      const last = usesLeft(tool) <= 1, r = mendWith(tool, it, grid);
-      end({ ok: r.ok, msg: r.ok && last ? r.msg + '。' + def(tool).name + 'を使い切った' : r.msg }, 'ui.repair');
+      const last = usesLeft(tool) <= 1, r = mendWith(tool, it, grid, skillSet(p));
+      end({ ok: r.ok, msg: r.ok && last && !r.kept ? r.msg + '。' + def(tool).name + 'を使い切った' : r.msg }, 'ui.repair');
       return;
     }
     case 'togoods': ctx.goTab('trade', { trader: 'toji', view: 'goods', kind: btn.dataset.v }); return;
