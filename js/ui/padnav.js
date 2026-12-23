@@ -222,12 +222,19 @@ function first(again) {
   if (el) focus(el); else cur = null;
 }
 
-function drawRing() {
-  const r = cur && !(place.holds && place.holds()) && visible(cur) ? seen(cur) : null;
-  if (!r) { if (ringBox) { ringBox = ''; ring.classList.remove('on'); } return; }
-  const s = getComputedStyle(cur), o = cur.localName !== 'button' || parseFloat(s.borderTopWidth) || cur.textContent.trim() ? 3 : -1;   // a bare sign (×) is smaller than what can be pressed of it
+/** Where the ring lies around an element: { x, y, w, h, rad }; null when nothing of it can be seen. */
+function ringOf(el) {
+  const r = visible(el) ? seen(el) : null;
+  if (!r) return null;
+  const s = getComputedStyle(el), o = el.localName !== 'button' || parseFloat(s.borderTopWidth) || el.textContent.trim() ? 3 : -1;   // a bare sign (×) is smaller than what can be pressed of it
+  if (el.type === 'range') { const more = Math.max(0, (r.b - r.t - 30) / 2); r.t += more; r.b -= more; }                          // … and so is a slider: its name stands close above it
   const w = Math.round(r.r - r.l) + 2 * o, h = Math.round(r.b - r.t) + 2 * o, x = Math.round(r.l) - o, y = Math.round(r.t) - o;
-  const rad = Math.min(parseFloat(s.borderTopLeftRadius) || 4, 26) + o;
+  return { x, y, w, h, rad: Math.min(parseFloat(s.borderTopLeftRadius) || 4, 26) + o };
+}
+function drawRing() {
+  const b = cur && !(place.holds && place.holds()) ? ringOf(cur) : null;
+  if (!b) { if (ringBox) { ringBox = ''; ring.classList.remove('on'); } return; }
+  const { x, y, w, h, rad } = b;
   const box = x + ',' + y + ',' + w + ',' + h + ',' + rad;
   if (box === ringBox) return;
   if (!ringBox) { ring.classList.add('jump'); requestAnimationFrame(() => ring.classList.remove('jump')); }
@@ -493,7 +500,8 @@ export const PadNav = {
   get cur() { return cur; },
   get root() { return rootEl; },
   focus, press, things, scrollerOf, seen,
-  /** For the tests: where a direction leads from a thing on which the ring has come along a lane: [thing, lane], or null. On a slider left and right are its own. */
+  /** For the tests: where the ring lies around a thing; and where a direction leads from a thing on which it has come along a lane: [thing, lane], or null. On a slider left and right are its own. */
+  ringOf,
   way(el, d, ln = null) {
     const to = el.type === 'range' && (d === 'left' || d === 'right') ? null : next(boxOf(el), d, el, ln);
     return to ? [to, laneTo(to, d, el, ln)] : null;

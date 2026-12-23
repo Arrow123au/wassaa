@@ -390,10 +390,34 @@ async function reach(P) {
       const shown = !!N.seen(start) && document.getElementById('padring').classList.contains('on'), all = N.things();
       let got = window.__ways(null, (e) => N.focus(e), false);
       if (all.some((e) => !got.has(e))) { N.focus(start); got = window.__ways(null, (e) => N.focus(e)); }
+      // around none of them does it cross what is written beside it
+      const over = [];
+      for (const e of all) {
+        N.focus(e);
+        const b = N.ringOf(e);
+        if (!b) continue;
+        const walk = document.createTreeWalker(N.root, NodeFilter.SHOW_TEXT);
+        for (let n; (n = walk.nextNode());) {
+          if (!n.data.trim() || e.contains(n) || !n.parentElement.checkVisibility({ checkVisibilityCSS: true, checkOpacity: true })) continue;
+          const at = N.seen(n.parentElement), list = N.scrollerOf(n.parentElement);
+          if (!at || (list && !list.contains(e))) continue;                                               // what scrolls by a thing that stands still
+          const range = document.createRange(); range.selectNodeContents(n);
+          const em = parseFloat(getComputedStyle(n.parentElement).fontSize);
+          for (const q of range.getClientRects()) {
+            const mid = (q.top + q.bottom) / 2, l = Math.max(q.left, at.l), rr = Math.min(q.right, at.r), t = Math.max(mid - em * 0.45, at.t), bt = Math.min(mid + em * 0.45, at.b);
+            if (rr - l < 2 || bt - t < 2) continue;
+            const top = document.elementFromPoint((l + rr) / 2, (t + bt) / 2);
+            if (!top || !(top.contains(n) || n.parentElement.contains(top))) continue;                    // under the buttons at the foot of a card
+            const out = Math.min(rr, b.x + b.w + 1) - Math.max(l, b.x - 1) > 1.5 && Math.min(bt, b.y + b.h + 1) - Math.max(t, b.y - 1) > 1.5;
+            if (out && !(l >= b.x + 1 && rr <= b.x + b.w - 1 && t >= b.y + 1 && bt <= b.y + b.h - 1)) { over.push(say(e) + ' over "' + n.data.trim().slice(0, 16) + '"'); break; }
+          }
+        }
+      }
       N.focus(start);
-      return { n: all.length, left: all.filter((e) => !got.has(e)).map(say), shown, start: say(start) };
+      return { n: all.length, left: all.filter((e) => !got.has(e)).map(say), shown, start: say(start), over: [...new Set(over)] };
     });
     check(name + ': the ring gets to all ' + r.n + ' things', r.shown && !r.left.length, { shown: r.shown, start: r.start, left: r.left.slice(0, 6) });
+    check(name + ': and lies over no writing beside them', !r.over.length, r.over.slice(0, 8));
     await hit('circle', 60);
   }
 }
