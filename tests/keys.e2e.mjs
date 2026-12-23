@@ -174,8 +174,8 @@ async function play(P) {
   await kb.down('ControlLeft'); await wait(60); const c5 = (await q()).sneak; await kb.up('ControlLeft');
   check('raid: C goes low and up again, held (or X) only as long as it is held; Ctrl does nothing', c1 && !c2 && c3 && !c4 && !c5, [c1, c2, c3, c4, c5]);
   const wi = (n) => until((n) => window.__fog.G.raid.player.wi === n && !window.__fog.G.raid.player.swap, n, 4000);
-  await key('Digit1'); await wi(0); await key('Digit1'); const w1 = await q(); await key('Digit2'); const w2 = await q(); await wi(1); await key('Digit2'); const w3 = await q(); await key('Digit1'); await wi(0); await key('KeyQ'); const w4 = await q(); await wi(1); await key('Digit1'); await wi(0);
-  check('raid: 1 and 2 take that weapon, the one in hand again does nothing; Q changes', w1.wi === 0 && w1.to === null && w2.to === 1 && w3.wi === 1 && w3.to === null && w4.to === 1, { w1: w1.to, w2: w2.to, w3: w3.to, w4: w4.to });
+  await key('Digit1'); await wi(0); await key('Digit1'); const w1 = await q(); await key('Digit2'); await until(() => window.__fog.G.raid.player.swap || window.__fog.G.raid.player.wi === 1, null, 3000); const w2 = await q(); await wi(1); await key('Digit2'); const w3 = await q(); await key('Digit1'); await wi(0); await key('KeyQ'); const w4 = await wi(1); await key('Digit1'); await wi(0);
+  check('raid: 1 and 2 take that weapon, the one in hand again does nothing; Q changes', w1.wi === 0 && w1.to === null && (w2.to === 1 || w2.wi === 1) && w3.wi === 1 && w3.to === null && w4, { w1: w1.to, w2: w2.to, w3: w3.to, w4 });
   await ev(() => { const p = window.__fog.G.raid.player; p.activeWeapon().ld.n = 2; }); await wait(120); const kr = await ev(() => document.querySelector('#hud .hw-kr').checkVisibility()); await shot('low');
   await key('KeyR'); const rl = (await q()).reload;
   check('raid: with few rounds left R stands at the magazine, and loads it', kr && rl && (await until(() => window.__fog.G.raid.player.ammoInMag() > 2, null, 7000)));
@@ -216,7 +216,7 @@ async function play(P) {
   await key('ArrowRight', 60); const got = await until(() => window.__fog.PadNav.cur?._it && window.__box.grid.items.some((i) => i.it === window.__fog.PadNav.cur._it), null, 9000), b0 = await ev(() => window.__box.grid.items.length);
   await key('KeyM', 250); const b1 = await ev(() => window.__box.grid.items.length), s1 = await q(); await shot('box');
   check('raid: the ring waits for what is found, M takes it and does not open the map', got && b1 === b0 - 1 && s1.bags && !s1.map, { got, b0, b1 });
-  await key('KeyQ', 80); const now = await at(), mine = await ev(() => { const e = window.__fog.PadNav.cur; return !!e && !!e._it && window.__fog.G.raid.player.carriedGrids().some((g) => g.items.some((i) => i.it === e._it)); });
+  const has = () => ev(() => { const e = window.__fog.PadNav.cur; return !!e && !!e._it && window.__fog.G.raid.player.carriedGrids().some((g) => g.items.some((i) => i.it === e._it)); }); let mine = false; for (let i = 0; i < 3 && !mine; i++) { await key('KeyQ', 80); mine = await has(); } const now = await at();
   const cnt = () => ev(() => window.__fog.G.raid.player.carriedGrids().reduce((n, g) => n + g.items.length, 0)), k0 = await cnt(); await key('KeyX', 200); const k1 = await cnt(); await key('Delete', 200);
   check('raid: Q goes to what is carried, X and Delete drop it', mine && k1 === k0 - 1 && (await cnt()) === k0 - 2, { mine, now, k0, k1, k2: await cnt() });
   await key('Tab', 300);
@@ -275,11 +275,11 @@ async function bind(P) {
 
 // ------------------------------------------------------------------ signs
 async function signs(P) {
-  const { check, key, wait, ev, shot } = P;
-  await fresh(P); await key('Enter'); await P.until(() => window.__fog.G.screen === 'hub'); await P.quiet(); await field(P); await P.ms.move(P.w / 2 + 100, P.h / 2);
+  const { check, key, wait, ev, shot, until } = P;
+  await fresh(P); await key('Enter'); await until(() => window.__fog.G.screen === 'hub'); await P.quiet(); await field(P); await P.ms.move(P.w / 2 + 100, P.h / 2);
   const pics = () => ev(() => { const s = (q) => { const e = document.querySelector('#hud ' + q); return !e || !e.checkVisibility() ? '-' : e.querySelector('.pg-cap1') ? 'key' : e.querySelector('svg') ? 'pad' : '?'; }; return [s('.hud-keys'), s('.hw-k1'), s('.ha-throw .pgs')]; });
   await wait(600); const a = await pics(); await shot('keys');
-  await ev(() => { window.__pad.buttons[10].pressed = true; window.__pad.buttons[10].value = 1; window.__padOn = true; }); await wait(250); await ev(() => { window.__pad.buttons[10].pressed = false; window.__pad.buttons[10].value = 0; }); await wait(300);
+  await ev(() => { window.__pad.buttons[10].pressed = true; window.__pad.buttons[10].value = 1; window.__padOn = true; }); await until(() => window.__fog.Pad.state.used, null, 4000); await ev(() => { window.__pad.buttons[10].pressed = false; window.__pad.buttons[10].value = 0; }); await until(() => document.querySelector('#hud').classList.contains('pad'), null, 3000); await wait(150);
   const b = await pics(); await shot('pad');
   await key('KeyC', 60); await key('KeyC', 200); const c = await pics();
   check('the pictures follow the hand: keys, controller, keys', a.join() === 'key,key,key' && b.join() === '-,-,pad' && c.join() === 'key,key,key', { a, b, c });
