@@ -145,8 +145,8 @@ export function dexMount(pane) {
 
 /** A thing the player has never had in hand: its shape, its kind, and where to look. `named`: somebody asks for it by its name. */
 async function darkCard(id, ctx, named) {
-  const d = def(id), from = (safe(() => sourcesOf(id), []) || []).slice(0, 5);
-  const ICON = { dive: 'book', find: 'box', map: 'pin', shop: 'trade', barter: 'swap', craft: 'bench', net: 'net', task: 'tasks', set: 'shelf' };
+  const d = def(id), from = (safe(() => sourcesOf(id, named ? G.profile : null), []) || []).slice(0, 5);
+  const ICON = { salvage: 'net', dive: 'book', find: 'box', map: 'pin', shop: 'trade', barter: 'swap', craft: 'bench', net: 'net', task: 'tasks', set: 'shelf' };
   const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96, true) + '</span><div class="card-id"><h3>' + (named ? nm(d.name) : '未入手の品') + '</h3><p>' + rarityTag(d) + '<span>' + esc(kindName(d)) + '</span></p></div>' +
     '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header><div class="card-body one scroll"><section class="card-s"><h4>手がかり</h4>' +
     (from.map((u) => (u.kind === 'find' || u.kind === 'map' ? '<p class="card-l">' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span></p>' : '<button type="button" class="card-l" data-act="to" data-k="' + u.kind + '" data-id="' + esc(u.id || '') + '"' + (u.view ? ' data-v="' + u.view + '"' : '') + '>' + svg(ICON[u.kind]) + '<span>' + ph(u.text) + '</span>' + svg('chevron', 'go') + '</button>')).join('') || '<p class="card-none">だれも行方を知らない</p>') +

@@ -80,6 +80,7 @@
 - **取引**：商人は6人。取引を重ねると信頼が上がり、良い品が並びます。606通りの物々交換、銃と防具の修理、診療所、保険もここから。「今回の特需」の品は +35% で売れます。
 - **依頼**：商人6人から計57件。
 - **隠れ家**：作業台・漂着網・医務室・倉庫の棚・金庫を、CR と拾った物資で Lv 3 まで強化できます。[作業台](docs/qa/bench.webp)では37通りの品を作れます。「材料あり」や「あと1点」で絞り込めます。
+- **漂着物の交換**は、2分以上の出撃から戻ったときに使えます。網にかかった品を回収する前に、[交換できる品](docs/qa/salvage.webp)を見てみましょう。必要な材料が網にあれば、無料でそのまま回収できます。
 - **記録**：無線記録、戦績、図鑑、[収集](docs/qa/collection.webp)、調査。
 - **設定**：音量、拠点の曲（十三番船の灯／引き潮）、左利き操作、ボタンの大きさ、画質など。
 
@@ -104,6 +105,7 @@ node tools/serve.mjs 8080
 | 霧中通信、画面と曲 | `node tests/signal.e2e.mjs --shots`、`node tests/presentation.e2e.mjs`、`node tools/audiocheck.mjs --quiet` |
 | 地区限定の品、調査の開始から回収まで | `node tests/tide.e2e.mjs --shots`、`node tests/dive.e2e.mjs --shots` |
 | 更新案内、作業台、収集、図鑑の絞り込み | `node tests/release.e2e.mjs --shots` |
+| 漂着物の交換、材料から製作、収集 | `node tests/salvage.e2e.mjs --shots` |
 | WebKit（Safari と同じ系統のエンジン） | `node tests/webkit.e2e.mjs` |
 
 E2E は Playwright が必要です（ESM からは `createRequire(import.meta.url)('playwright')` で読み込みます）。WebKit の検査だけは Playwright を使わず、Ubuntu の `webkit2gtk-driver` と `xvfb` で動きます。入っていなければ何もせずに終わります。

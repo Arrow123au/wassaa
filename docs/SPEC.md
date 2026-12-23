@@ -1077,3 +1077,23 @@ Players who have played at least one raid on an older version get the 0.9 news o
 Run `node --test tests/release.test.mjs` and `node tests/release.e2e.mjs --shots`. The latter exercises the
 title, a returning profile, a partial supply of materials, a craft, the link from a set to a locked lead,
 a hand-in, reloading and the chapter filters. The full gallery uses a separate fixture to exercise long lists.
+
+## 18. Drift-net exchanges (漂着物の交換)
+
+- One actual catch in the existing tray and a fee can be spent for a single missing material or collection piece.
+  The table of catches, the 120-second requirement and the number of catches stay as in §12.
+  There is no new save field. A catch that is itself the target can be collected for free.
+- `salvageOffers(p)` returns one row per missing item in unlocked recipes or collections already started.
+  A collection starts when at least one piece is available in storage or handed in. Completed sets stop asking.
+  Only ordinary junk and valuables up to rarity 3 are eligible. Regional and story goods are excluded.
+  A net can fulfil requests up to its current level. The list also shows requests requiring upgrades.
+- A row carries its `source` (recipe or set), `kind`, `title`, material `id`, required `level`, `fee` and
+  `left` (total missing units, ignoring credits). The nearest goal wins if the same item appears more than once.
+  Only stash inventory pays recipes or collections. Stored bags count, free-issue items do not.
+- `exchangeCatch(p, id, u)` rechecks live eligibility, the unique tray uid, the fee and stash space before
+  removing the selected catch. It charges catalogue value rounded up to 50 CR and records the received item in
+  the index. Duplicate or cancelled actions spend nothing. It cannot be used in a raid.
+- The exchange is available from the tray, a named collection piece or a material card. The sheet lists cheap
+  catches first, flags anything required by a module upgrade and shows a warning before giving up a more valuable
+  item. Material links return to their named goal even if the old shortage filter would have hidden it.
+- Run `node --test tests/salvage.test.mjs` and `node tests/salvage.e2e.mjs --shots`.

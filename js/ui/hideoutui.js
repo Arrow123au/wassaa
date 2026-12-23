@@ -11,6 +11,7 @@ import {
 } from '../game/hideout.js';
 import { itemSoundOf } from '../core/samples.js';
 import { svg, itemImg, itemName, setHTML, safe, reveal, hintHTML, hintRead } from './kitui.js';
+import { openSalvage } from './salvageui.js';
 import { itemCard, ownedCount } from './itemui.js';
 import { ph, tx } from './dialog.js';
 
@@ -101,6 +102,8 @@ function trayHTML(p, lv) {
     (tray.length ? '<button class="btn small primary ho-all" type="button" data-act="takeall">すべて回収</button>' : '') + '</header>' +
     (full ? '<p class="ho-note warn">' + svg('warn') + ph('満杯。|回収するまで何もかからない') + '</p>' : '') +
     (tray.length ? '<ul class="ho-tray">' + items + '</ul>' : '<p class="ho-note">' + ph('網は空。|2分以上出撃して戻ると、|何かがかかっている') + '</p>') +
+    (lv ? '<button class="sv-open" type="button" data-act="salvage">' + svg('swap') + '<span><b>' + ph('漂着物の交換') +
+      '</b><small>' + ph('回収前の1点とCRで、|足りない品を手に入れる') + '</small></span>' + svg('chevron') + '</button>' : '') +
     '</section>';
 }
 
@@ -202,6 +205,7 @@ export const HideoutPane = {
         ctx.header(); ctx.rerender();
         return;
       }
+      case 'salvage': App.sfx('ui_click'); openSalvage(ctx); return;
       case 'take': {
         const it = trayOf(p).find((x) => x.u === btn.dataset.u), r = safe(() => collect(p, btn.dataset.u), { ok: false, msg: '' });
         if (r.ok) { App.sfx('pickup', { kind: itemSoundOf(def(it)) }); App.haptic('pickup'); App.save(); App.toast(r.msg, 'good'); }
