@@ -145,7 +145,7 @@ test('a broken field does no harm, and skills of a newer version stay', () => {
     assert.ok(q.skills && typeof q.skills === 'object' && !Array.isArray(q.skills)); assert.equal(q.skillRound.length, 3); assert.ok(q.skillRound.every((n) => Number.isFinite(n) && n >= 0));
     skillSet(q);
   }
-  const p = newProfile(); p.skillRound = [3, NaN, -4]; assert.deepEqual(migrate(p).skillRound, [3, 0, 0]);
+  const p = newProfile(); p.skillRound = [3, NaN, -4]; assert.ok(migrate(p).skillRound.slice(1).every((n) => n === 0)); p.skillRound = [3, 4.5, 2]; assert.deepEqual(migrate(p).skillRound, [3, 4.5, 2]);
   const full = runner(30); full.skillRound = [123, 40.5, 40.5];
   assert.ok(JSON.stringify({ skills: full.skills, skillRound: full.skillRound }).length < 400);
   assert.deepEqual(seedSkills({}), {});

@@ -175,6 +175,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   hideout: { bench, store, net, med, safe, comms: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
+  skills: { [skill]: points }, skillRound: [round, 駆け引き, 手仕事],   // 腕前, docs/SYSTEMS.md §21
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
@@ -190,6 +191,8 @@ id, kind:'player'|'ai', faction:'runner'|'stray'|'warden'|'rival'|'boss', name,
 x, y, r (radius px), vx, vy, face (body/look angle), aim (weapon angle), speed (current px/s),
 hp, maxHp, bleed (0..3 stacks), stamina (0..100), sprinting, sneaking, moving,
 body (the player only: parts, wounds, water, food, effects; hp and maxHp are then the sums), fit (what the wounds do to speed, aim and hands),
+sk (what the player had learned when the raid began, `skillSet(p)`; `NO_SKILLS` for everybody else: always there, never null),
+perks (finished collections and skills as one sum, keys of `FX_NAMES` and `pry`; `{}` for everybody else),
 armor, helmet (item instances or null), weapons:[it|null, it|null], wi (active index),
 reload: null | { t, total }, heal: null | { t, total, it }, fireCd, bloom (deg),
 dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each frame),
@@ -210,7 +213,8 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
   signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1),
-  view: { R, R2, half, heat, zoom, amp } (how far the player sees, with a scope raised), thrown, clouds, fires, rares, perks }
+  view: { R, R2, half, heat, zoom, amp } (how far the player sees, with a scope raised), thrown, clouds, fires, rares,
+  luck: a random stream for the skills only (never draw from `rng` for them) }   // the lasting bonuses are on the Actor: `player.perks`, `player.sk`
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
@@ -824,7 +828,7 @@ The original 11 recipes (bench level, inputs + fee → output; the broker pays �
 - `upgradeCheck(p, id)` / `upgrade(p, id)`: refusals in order 最大レベル (`max`), レベル不足（Lv N が必要） (`level`),
   足りない物：… (`short`). Success consumes exactly the level's CR and items, sets the level, grows the pouch for 金庫.
   `readyUpgrades(p)` = modules that can be bought now (tab badge = that count + tray items).
-- `unlockedRecipes(p)`, `craftCheck(p, rid)` / `craft(p, rid)`: `locked` (作業台 Lv N が必要), `short`, `full`
+- `unlockedRecipes(p)`, `craftFee(p, r)` (the fee after 手仕事: the only one to show or to charge), `craftCheck(p, rid)` / `craft(p, rid)`: `locked` (作業台 Lv N が必要), `short`, `full`
   (倉庫に空きがない).
 - `netCatch(p, rng)`: `rolls` catches from the level's table into `p.hideout.tray`, never past `cap` (a full tray
   catches nothing). `netEligible(result)`: the raid lasted `NET_MIN_RAID_TIME` (120 s of `result.time`) or more, so
@@ -890,7 +894,7 @@ Unsupported test maps can return null. Neither object blocks movement.
 | Phase | Rule |
 |---|---|
 | idle | Use 受信 within interaction range and line of sight. This also turns tracking on. |
-| receiving | Accumulate 12 seconds inside 3 m. Moving outside pauses progress. AI hears a signal within 18 m at 0, 4 and 8 seconds of reception. |
+| receiving | Accumulate 12 seconds (`signal.need`; 聞き耳 shortens it) inside 3 m. Moving outside pauses progress. AI hears a signal within 18 m at 0, 4 and 8 seconds of reception. |
 | located | The case appears on the chart. A nearby player with line of sight can open it. |
 | secured | Return to exit guidance. Reopening reuses the same inventory and search progress. |
 
