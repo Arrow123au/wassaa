@@ -8,6 +8,7 @@ import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
 import { dexHTML, dexRows, dexTally, setsBy, setsHTML, setsReady } from '../js/ui/dexui.js';
 import { AREA } from '../js/ui/deployui.js';
 import { offerOf } from '../js/ui/jobsui.js';
+import { roomOf } from '../js/ui/room.js';
 import { spanText, statsHTML } from '../js/ui/recordsui.js';
 import { applyRaidResult, beginRaid, handover, migrate, newProfile, taskDef } from '../js/game/profile.js';
 import { autoPlace } from '../js/game/inventory.js';
@@ -256,4 +257,18 @@ test('出撃: 「よく出る品」 names goods that do lie there clearly more o
     const here = share[id](cat), there = rest.reduce((s, m) => s + share[m](cat), 0) / rest.length;
     assert.ok(here > 0.015 && here > there * 1.3, MAPS[id].name + ': ' + word + ' ' + (here * 100).toFixed(1) + '% here, ' + (there * 100).toFixed(1) + '% elsewhere');
   }
+});
+
+test('a phone gets no class for large windows, whichever way it is held', () => {
+  // the box of a hub tab: the window without the tabs and the header, and the whole window (the result)
+  for (const [w, h] of [[320, 568], [390, 844], [430, 932], [568, 320], [667, 375], [844, 390], [932, 430], [956, 440]]) {
+    assert.deepEqual(roomOf(w, h), [], w + 'x' + h);
+    assert.deepEqual(roomOf(w > h ? w - 76 : w, h - (w > h ? 44 : 110)), [], w + 'x' + h + ' beside the tabs');
+  }
+});
+test('tablets and computers: upright, lying, wide', () => {
+  for (const [w, h] of [[709, 1079], [713, 1026], [639, 1180], [819, 1093]]) assert.deepEqual(roomOf(w, h - 110), ['rm-up'], w + 'x' + h);
+  for (const [w, h] of [[1133, 744], [1124, 781], [1138, 853]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg'], w + 'x' + h);
+  for (const [w, h] of [[1280, 720], [1366, 650], [1371, 771], [1536, 760]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg', 'rm-xl'], w + 'x' + h);
+  for (const [w, h] of [[1600, 812], [2085, 806]]) assert.deepEqual(roomOf(w - 92, h - 62), ['rm-lg', 'rm-xl', 'rm-xx'], w + 'x' + h);
 });

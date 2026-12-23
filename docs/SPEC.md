@@ -338,7 +338,7 @@ Controller (names as on the PS5 one; `PAD_MAP` in js/core/pad.js, the player's o
 it off), R3 next kind, L1 heal (again = stop), × interact, ○ sneak, □ reload, △ swap, L3 sprint, ↑ or Create map, → or the touch pad
 inventory, ↓ body, ← next extraction, Options pause. In the menus a ring goes from thing to thing: d-pad or left stick move it, × decides,
 ○ goes back, L1/R1 turn the tabs over, L2/R2 the inner tabs or the parts of the bags, the right stick scrolls; on an item × opens its
-card, □ moves it on, △ takes it into the hand. How it works, and what a new screen has to do for it: SYSTEMS.md §17.
+card, □ moves it on, △ takes it into the hand. Where the card is a column beside the grids, × goes into it and ○ comes back; no direction leads there. How it works, and what a new screen has to do for it: SYSTEMS.md §17.
 The player reads all this in 設定 (`HOW` in js/ui/settingsui.js): change both together.
 
 ## 6. Art direction
@@ -677,6 +677,8 @@ Every move is all or nothing. `tests/invfuzz.test.mjs` does 20,000 random action
 issued goods after each: a new action belongs in there. Cells on phones: 26–48 css px, in the 倉庫 (all ten columns are in sight) as in a raid; a tap only opens a card,
 and the list view of the stash has rows of 50 px. In cells below 34 px a flat thing shows its name or its number, not both (`oneOf()`).
 Must handle 320×568 and 568×320.
+In a wide window (270 px and cells of 42 px left over) the card is a column of its own beside the grids, the inspector (`js/ui/invins.js`, class `has-ins`): it shows
+the item under the mouse, else the one chosen last, and its buttons work for the chosen one only. Cells grow to 64 px there. SYSTEMS.md §19.
 
 ### js/ui/screens.js (screens agent)
 ```
@@ -996,6 +998,8 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
 
 ### 14.5 Hub screens (`js/ui/hubparts.js`, `screens.js`, `signals.js`)
 
+- **Large windows**: `js/ui/room.js` gives `.hub-main` (and `#scr-result`) the classes `rm-up`, `rm-lg`, `rm-xl`, `rm-xx` by the size of the box, not of the
+  window; the css of each screen goes by them, a phone has none. What stands where: SYSTEMS.md §19 「拠点と持ち物の並び」.
 - **出撃**: one button per map (a locked one shows its level), the exits with their kind, one line about the switch exit, 補充 with
   its price. 補充 is a quiet 補充済み when nothing is missing, and stays tappable (`aria-disabled`) when neither the stash nor the
   credits can help, so that the toast can say why. The map card is laid out by the height of its own column (a size container),
@@ -1023,7 +1027,7 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
 - Room on the smallest phones: `InvUI.applyLayout()` takes the notch off before it chooses the cell size, keeps the buttons of an
   item card in sight (`position: sticky`) and shortens slot labels below 43 px cells in a raid held sideways (`SLOT_TINY`).
 
-Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×568 to an unfolded phone and a desktop, notch insets, reduced motion).
+Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320×568 to tablets and desktops, notch insets, reduced motion).
 
 ### 14.6 Hub, result and news in BETA 0.8
 

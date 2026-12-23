@@ -35,10 +35,10 @@ import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKin
 import { buildCard, isGear, useWord, wholeRows, wornLike } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
 import { bodyPane, stateWord } from './bodyui.js';
-import { Inspector } from './invins.js';
 import { focusIn, leaveTo, moveFocus, trapTab } from './invkeys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
+import { Inspector } from './invins.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
