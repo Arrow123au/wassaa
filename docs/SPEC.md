@@ -338,7 +338,7 @@ Controller (names as on the PS5 one; `PAD_MAP` in js/core/pad.js, the player's o
 it off), R3 next kind, L1 heal (again = stop), × interact, ○ sneak, □ reload, △ swap, L3 sprint, ↑ or Create map, → or the touch pad
 inventory, ↓ body, ← next extraction, Options pause. In the menus a ring goes from thing to thing: d-pad or left stick move it, × decides,
 ○ goes back, L1/R1 turn the tabs over, L2/R2 the inner tabs or the parts of the bags, the right stick scrolls; on an item × opens its
-card, □ moves it on, △ takes it into the hand. Where the card is a column beside the grids, × goes into it and ○ comes back; no direction leads there. How it works, and what a new screen has to do for it: SYSTEMS.md §17.
+card, □ moves it on, △ takes it into the hand. How it works, and what a new screen has to do for it: SYSTEMS.md §17.
 The player reads all this in 設定 (`HOW` in js/ui/settingsui.js): change both together.
 
 ## 6. Art direction
@@ -678,7 +678,8 @@ issued goods after each: a new action belongs in there. Cells on phones: 26–48
 and the list view of the stash has rows of 50 px. In cells below 34 px a flat thing shows its name or its number, not both (`oneOf()`).
 Must handle 320×568 and 568×320.
 In a wide window (270 px and cells of 42 px left over) the card is a column of its own beside the grids, the inspector (`js/ui/invins.js`, class `has-ins`): it shows
-the item under the mouse, else the one chosen last, and its buttons work for the chosen one only. Cells grow to 64 px there. SYSTEMS.md §19.
+the item under the mouse, else the one chosen last, and its buttons work for the chosen one only. Cells grow to 64 px there.
+With a controller × goes into it and ○ comes back; no direction leads there. SYSTEMS.md §19.
 
 ### js/ui/screens.js (screens agent)
 ```
