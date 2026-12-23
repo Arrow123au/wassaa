@@ -2,7 +2,7 @@
 //   factLine(x)      one line: 「突撃銃 · 5.56mm · 30発」
 //   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), m? (the bar cannot get beyond it again), tone? ('good' | 'bad' | 'own'), wide?, say? (a sentence below v) }]
 //                    x: instance, definition or id; o.time(seconds, definition) → text: how long this runner takes to use it
-//   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade', text, id, n }] what somebody wants the item for
+//   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'read', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
 import { LOCK_BY_ID } from '../data/locks.js';
@@ -14,7 +14,7 @@ import { def, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partFits } from '../game/gun.js';
 import { MAT_CARE } from '../game/care.js';
 import { barterUses } from '../game/shop.js';
-import { GUN_SKILL, SKILLS, levelOf } from '../game/skills.js';
+import { GUN_SKILL, SKILLS, lesson, levelOf } from '../game/skills.js';
 import { G } from '../core/state.js';
 import { setsWanting } from '../game/dex.js';
 import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
@@ -139,7 +139,16 @@ const ROWS = {
   ],
   key: (it, d) => [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
 };
-const goodsRows = (it, d) => [...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
+/** What reading a handbook brings this player: 「手当て Lv 6 → 9」, 「手当て +30」 where that is less than a level. */
+export function teachText(p, t) {
+  const from = (p && p.skills && p.skills[t.id]) || 0, gain = lesson(p, t), a = levelOf(from), b = levelOf(from + gain);
+  return gain ? SKILLS[t.id].n + (b > a ? ' Lv ' + a + ' → ' + b : ' +' + gain) : '';
+}
+function teachRows(t) {
+  const v = teachText(G.profile, t);
+  return [row('読むと', v || '教わることは、もうない', { wide: true, tone: v ? 'good' : 'bad' }), row('教わる上限', 'Lv ' + t.to)];
+}
+const goodsRows = (it, d) => [...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
 
 /** Rows of the card of an item. x: instance, definition or id. */
 export function factRows(x, o = {}) {
@@ -172,7 +181,7 @@ export function factLine(x) {
     case 'throw': return join(THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
     case 'key': return join(TYPE_NAMES.key, lockPlace(d.lock || ''));
-    default: return CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '';
+    default: return join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
   }
 }
 
@@ -197,6 +206,7 @@ export function usesOf(p, id) {
     if (g.item === id || (g.cat && g.cat === d.cat)) out.push({ kind: 'task', id: t.id, text: '依頼「' + t.name + '」の品', n: Math.max(1, (g.n || 1) - (st.progress || 0)) });
   }
   for (const s of setsWanting(p, id)) out.push({ kind: 'set', id: s.id, text: '収集「' + s.name + '」の品', n: 1 });
+  if (d.teach && lesson(p, d.teach)) out.push({ kind: 'read', id: d.teach.id, text: '拠点で読むと' + SKILLS[d.teach.id].n + 'が伸びる。本はなくなる', n: 1 });
   for (const m of Object.keys(MODULES)) {
     const next = levelData(m, moduleLevel(p, m) + 1), need = next && next.items.find(([i]) => i === id);
     if (need) out.push({ kind: 'upgrade', id: m, text: MODULES[m].name + ' Lv ' + (moduleLevel(p, m) + 1) + ' に' + need[1] + '点', n: need[1] });

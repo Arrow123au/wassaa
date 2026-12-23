@@ -202,7 +202,7 @@ export const setOf = (o) => (o && has(SHOT_SETS, o.set) ? o.set : o && has(CLASS
 /** Containers of the maps (js/data/loot.js) → sort of sound. */
 const BOX = { weapon: 'metal', med: 'locker', file: 'paper', tool: 'metal', safe: 'metal', body: 'cloth', signal: 'metal', supply: 'crate' };
 /** Goods by category (js/data/cat/, docs/CATALOG.md) and the older ones by icon → sort of sound; the rest is 'small'. */
-const GOODS = { tool: 'metal', hard: 'metal', ind: 'metal', build: 'metal', sea: 'metal', chem: 'glass', medsup: 'glass', cloth: 'cloth', office: 'paper', doc: 'paper' };
+const GOODS = { tool: 'metal', hard: 'metal', ind: 'metal', build: 'metal', sea: 'metal', chem: 'glass', medsup: 'glass', cloth: 'cloth', office: 'paper', doc: 'paper', book: 'paper' };
 const ICONS = { chart: 'paper', documents: 'paper', v_manifest: 'paper', prism: 'glass', vial: 'glass', ampoule: 'glass', bottle: 'glass', antidote: 'glass', syringe: 'glass',
   mallet: 'metal', axe: 'metal', toolkit: 'metal', goldbar: 'metal', can: 'metal', v_gauge: 'metal', v_flarebox: 'metal', bolts: 'metal', j_valve: 'metal', fuelcan: 'metal', lighter: 'metal',
   bandage: 'cloth', hemostat: 'cloth', medkit: 'cloth', surgkit: 'cloth', tape: 'cloth' };

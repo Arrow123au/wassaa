@@ -18,7 +18,7 @@ import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
-import { mendWith, toolFits, useAtHome } from '../game/care.js';
+import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
 import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
@@ -844,6 +844,22 @@ class Session {
     const kind = healSoundOf(d.use, d);
     App.sfx(kind === 'eat' || kind === 'drink' ? kind : 'heal', { kind, time: 1.2 });
     this.msg(r.msg, 'good');
+    this.changed();
+  }
+
+  /** 「読む」 in the hub: a handbook teaches its skill and is gone. A dear one, and one that a job asks for, only after a question. */
+  async read(it) {
+    const d = def(it), p = G.profile, note = handoverWarning(p, it);
+    if (this.mode !== 'hub' || !d.teach || !this.locate(it)) return;
+    if ((itemValue(it) >= CONFIRM_SELL || note) && !await App.confirm(d.name + ' を読みますか？\n読んだ本は残りません（売値 ' + fmtN(sellPrice(it, p)) + ' CR）。' + (note ? '\n' + note : ''), '読む', 'やめる')) return;
+    const loc = this.locate(it);   // the profile may have changed while the dialog was open
+    if (G.profile !== p || !loc || loc.kind !== 'grid') return;
+    const r = readBook(p, it, loc.grid);
+    if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'info'); return; }
+    this.touched.add(loc.grid);
+    App.sfx('search', { kind: 'paper' });
+    this.msg(r.msg, 'good', 3.2);
+    this.closeCard();
     this.changed();
   }
 
@@ -1964,6 +1980,7 @@ class Session {
       case 'quick': if (this.quickMove(it)) this.closeCard(); break;
       case 'repack': this.repackLoot(it, b._dest); break;
       case 'use': this.use(it); break;
+      case 'read': this.read(it); break;
       case 'equip': this.equipAction(it); break;
       case 'bags': {
         const loc = this.locate(it), r = loc && this.pack(it, loc);

@@ -9,6 +9,7 @@ import { raidPerks, moduleLevel } from './hideout.js';
 import { shopRound, addTrust } from './shop.js';
 import { dexNote, setPerk } from './dex.js';
 import { FIELD_SLOTS } from './gun.js';
+import { SKILLS, study } from './skills.js';
 import { applyUse, BODY, BODY_HP, embody, GONE, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
@@ -65,6 +66,16 @@ export function useAtHome(p, it, grid) {
   else if (it.n > 1) it.n--;
   else removeItem(grid, it);
   return { ok: true, msg: d.name + 'を使った' };
+}
+
+/** Read a handbook in the hub, from wherever it lies (`grid`): it teaches its skill and is used up. Returns { ok, msg }. */
+export function readBook(p, it, grid) {
+  const t = def(it).teach, r = t && study(p, t);
+  if (!r) return { ok: false, msg: t ? 'この本から教わることは、もうない' : '' };
+  if (it.n > 1) it.n--;
+  else removeItem(grid, it);
+  const n = SKILLS[r.id].n;
+  return { ok: true, msg: '読み終えた。' + (r.lv1 > r.lv0 ? n + 'が Lv ' + r.lv1 + ' になった' : n + 'の伸び +' + r.gain) };
 }
 
 // ------------------------------------------------------------------ clinic (ナギ)

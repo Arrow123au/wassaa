@@ -111,13 +111,14 @@ export function follow(ctx, kind, id, more = {}) {
   else if (kind === 'task') ctx.goTab('tasks', { task: id });
   else if (kind === 'dive') ctx.goTab('records', { view: 'dive', file: id });
   else if (kind === 'set') ctx.goTab('records', { view: 'sets', set: id });
+  else if (kind === 'read') ctx.goTab('records', { view: 'skills' });
   else if (kind === 'upgrade' || kind === 'craft' || kind === 'net') ctx.goTab('hideout', { id });
   else if (kind === 'barter') { const b = BARTER.find((x) => x.id === id); if (b) ctx.goTab('trade', { trader: b.by, view: 'barter', row: id }); }
   else if (kind === 'shop') ctx.goTab('trade', { trader: id, view: more.view || 'goods', item: more.item });
 }
 
 // ------------------------------------------------------------------ the card
-const USE_ICON = { salvage: 'net', dive: 'book', task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
+const USE_ICON = { salvage: 'net', dive: 'book', task: 'tasks', set: 'shelf', upgrade: 'hideout', craft: 'bench', barter: 'swap', read: 'book', find: 'box', map: 'pin', shop: 'trade', net: 'net' };
 const linked = (u) => (u.kind === 'find' || u.kind === 'map' ? '' : ' data-act="to" data-id="' + esc(u.id || '') + '" data-k="' + u.kind + '"' + (u.view ? ' data-v="' + u.view + '"' : ''));
 function useRow(u) {
   const inner = svg(USE_ICON[u.kind]) + '<span>' + ph(u.text) + '</span>', to = linked(u);

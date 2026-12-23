@@ -102,6 +102,18 @@ export function train(p, id, raw) {
   if (levelOf(to) > levelOf(from)) emit('skill', { id, lv: levelOf(to), port: true });
 }
 
+// ------------------------------------------------------------------ handbooks
+/** What a handbook (teach: { id, pt, to }) still has for this player, in points: nothing from the level it names on. */
+export const lesson = (p, t) => tenth(Math.max(0, Math.min(t.pt, pointsAt(t.to) - ((p && p.skills && p.skills[t.id]) || 0))));
+/** Learns it: { id, gain, lv0, lv1 }; null when there is nothing left in it. */
+export function study(p, t) {
+  const gain = SKILLS[t.id] ? lesson(p, t) : 0;
+  if (!gain) return null;
+  const s = p.skills || (p.skills = {}), from = s[t.id] || 0;
+  s[t.id] = tenth(from + gain);
+  return { id: t.id, gain, lv0: levelOf(from), lv1: levelOf(s[t.id]) };
+}
+
 // ------------------------------------------------------------------ what a level does
 export const valueAt = ([, , per, from = 0], lv) => per * Math.max(0, lv - from);
 /** 「+3.6%」, 「+1.2 kg」 */

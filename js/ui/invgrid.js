@@ -46,6 +46,7 @@ const PATHS = {
   check: '<path d="M5.5 12.5l4.3 4.3L18.5 8"/>',
   up: '<path d="M12 5l7 12H5z"/>', down: '<path d="M12 19 5 7h14z"/>',
   body: '<circle cx="12" cy="5" r="2.6"/><path d="M8 21v-6.5L6 13V9.5h12V13l-2 1.5V21M12 15.5V21"/>',
+  book: '<path d="M12 6.6C10 5.3 7.4 4.9 4 5v12.6c3.4-.1 6 .3 8 1.6 2-1.3 4.6-1.7 8-1.6V5c-3.4-.1-6 .3-8 1.6zM12 6.6v12.6"/>',
   bone: '<path d="M8.2 15.8a2.2 2.2 0 1 1-3-2.6 2.2 2.2 0 0 1 2.9-2.9l5.3-5.3a2.2 2.2 0 1 1 3.9-1 2.2 2.2 0 1 1-1 3.9L11 13.2"/>',
 };
 /** A line drawing of 24×24 as a string (css: stroke = text colour). */

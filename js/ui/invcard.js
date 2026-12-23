@@ -5,6 +5,7 @@ import { def, itemSize, itemValue, itemWeight, wear } from '../game/itemutil.js'
 import { FIELD_SLOTS, partsOf, sockets } from '../game/gun.js';
 import { hasIssued, isHotItem, sellPrice } from '../game/profile.js';
 import { repairOffer } from '../game/care.js';
+import { lesson } from '../game/skills.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { traitOf } from '../data/traits.js';
@@ -42,6 +43,7 @@ export function actionsOf(s, it, loc) {
   }
   if (!raid && owner === 'self' && goods) add('quick', '倉庫へ');
   if (d.use && (raid || s.helps(it))) add('use', useWord(d));
+  if (d.teach && !raid && lesson(G.profile, d.teach)) add('read', '読む');
   if (d.type === 'weapon' && slot) add('mod', '改造');
   if (isGear(d)) { if (slot) add('equip', '外す'); else if (s.equipSlotFor(it)) add('equip', '装備'); }
   if (d.type === 'weapon' && !slot && !loot) add('mod', '改造');
@@ -66,7 +68,7 @@ export function actionsOf(s, it, loc) {
 }
 const DANGER = { drop: 1, sell: 1, sellkind: 1 };
 
-const KIND_SIGN = { task: 'arrow', set: 'star', upgrade: 'up', craft: 'stow', barter: 'wide' };
+const KIND_SIGN = { task: 'arrow', set: 'star', upgrade: 'up', craft: 'stow', barter: 'wide', read: 'book' };
 /** 「依頼「…」の品 あと2点」: at most `max` lines, the strong wishes first. */
 function wantLines(id, max) {
   const all = G.profile ? usesOf(G.profile, id) : [];

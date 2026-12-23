@@ -11,6 +11,7 @@ import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { TIDE } from '../data/tide.js';
+import { TREK } from '../data/trek.js';
 import { perkText } from '../data/sets.js';
 import { TRADERS } from '../data/traders.js';
 import { confirmDialog, nm, ph, tx } from './dialog.js';
@@ -31,17 +32,20 @@ const ALL = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, 
   .sort((a, b) => a.r - b.r || a.d.rarity - b.d.rarity || a.i - b.i);
 const RARITIES = [1, 2, 3, 4, 5, 6];
 
-// A second way into the same catalogue. A regional piece counts once in its family and once in its district.
-// Keep the ordinary kind totals disjoint. The regional filter is entitlement by map, not every potential drop.
-const TIDE_IDS = new Set(TIDE.map((d) => d.id));
+// A second way into the same catalogue: what came together in one update. A regional piece counts once in its family and once in
+// its district. Keep the ordinary kind totals disjoint. The regional filter is entitlement by map, not every potential drop.
 const COAST = { port: '霧浜限定', refinery: '潮見限定', shipyard: '黒崎限定' };
 const GROUP = {
   weapon: '新しい武器', gear: '新しい装備', part: '新しい部品', ammo: '新しい弾薬', throw: '新しい投げ物',
-  tool: '新しい工具', med: '新しい薬', food: '食料・飲料', goods: '素材・貴重品',
+  tool: '新しい工具', med: '新しい薬', food: '食料・飲料', goods: '素材・貴重品', book: '手引き書',
 };
-const TIDE_GROUPS = { ...COAST, ...GROUP };
-const family = (d) => d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) ? d.type : 'gear';
-const inGroup = (d, sub) => TIDE_IDS.has(d.id) && (!sub || d.map === sub || family(d) === sub);
+/** { name, ids, subs: { family or district: name } }, the newest first */
+const CHAPTERS = {
+  trek: { name: '渡りの支度', ids: new Set(TREK.map((d) => d.id)), subs: GROUP },
+  tide: { name: '潮の記憶', ids: new Set(TIDE.map((d) => d.id)), subs: { ...COAST, ...GROUP } },
+};
+const family = (d) => d.cat === 'book' ? 'book' : d.type === 'valuable' || d.type === 'junk' ? 'goods' : Object.hasOwn(GROUP, d.type) ? d.type : 'gear';
+const inGroup = (ch, d, sub) => ch.ids.has(d.id) && (!sub || d.map === sub || family(d) === sub);
 
 const look = { type: 'all', sub: '', rar: 0, own: '', q: '' };   // what the wall shows, for this session
 let reads = null;                                                // the reading matcher of the search (kana.js)
@@ -51,18 +55,19 @@ export function resetDex() { Object.assign(look, { type: 'all', sub: '', rar: 0,
 
 /** All counters in one pass: { have, of, type: { id: [have, of] }, sub: { 'type:sub': … }, rar: { n: … } } */
 export function dexTally(p, scope = look) {
-  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, localRar: {} };
+  const t = { have: 0, of: ALL.length, type: {}, sub: {}, rar: {}, tide: {}, trek: {}, localRar: {} };
   const add = (o, k, n) => { const c = o[k] || (o[k] = [0, 0]); c[0] += n; c[1]++; };
   for (const { d, sub } of ALL) {
     const n = inDex(p, d.id) ? 1 : 0;
     t.have += n;
     add(t.type, d.type, n); add(t.rar, d.rarity, n);
     if (sub) add(t.sub, d.type + ':' + sub, n);
-    if (TIDE_IDS.has(d.id)) {
-      add(t.tide, 'all', n);
-      add(t.tide, family(d), n);
-      if (d.map) add(t.tide, d.map, n);
-      if (scope.type === 'tide' && inGroup(d, scope.sub)) add(t.localRar, d.rarity, n);
+    for (const k in CHAPTERS) {
+      if (!CHAPTERS[k].ids.has(d.id)) continue;
+      add(t[k], 'all', n);
+      add(t[k], family(d), n);
+      if (d.map) add(t[k], d.map, n);
+      if (scope.type === k && inGroup(CHAPTERS[k], d, scope.sub)) add(t.localRar, d.rarity, n);
     }
   }
   return t;
@@ -72,7 +77,7 @@ export function dexRows(p, o = look) {
   const f = o.q.trim() ? finder(o.q, reads) : null, out = [];
   for (const e of ALL) {
     if (o.rar && e.d.rarity !== o.rar) continue;
-    if (o.type === 'tide') { if (!inGroup(e.d, o.sub)) continue; }
+    if (CHAPTERS[o.type]) { if (!inGroup(CHAPTERS[o.type], e.d, o.sub)) continue; }
     else if ((o.type !== 'all' && e.d.type !== o.type) || (o.sub && e.sub !== o.sub)) continue;
     const known = inDex(p, e.d.id);
     if ((o.own === 'yes' && !known) || (o.own === 'no' && known)) continue;
@@ -88,14 +93,14 @@ const bar = (c) => '<span class="bar" data-p="' + (c[1] ? c[0] / c[1] : 0).toFix
 const count = (c) => '<span class="dx-ct"><b class="num">' + fmt(c[0]) + '</b><small class="num">/' + fmt(c[1]) + '</small></span>';
 /** The kinds as a list; the classes of the chosen one stand below it. */
 function kindList(t, open = look.type) {
-  const row = (type, sub, name, c) => { const on = look.type === type && look.sub === sub; return '<button type="button" class="dx-k' + (sub ? ' sub' : '') + (on ? ' on' : '') + '" data-act="kind" data-k="' + type + '" data-v="' + sub + '" aria-pressed="' + on + '"><span>' + (type === 'tide' ? ph(name) : esc(name)) + '</span>' + count(c) + bar(c) + '</button>'; };
-  const tide = row('tide', '', '潮の記憶', t.tide.all) + (open === 'tide' ? Object.entries(TIDE_GROUPS)
-    .map(([k, label]) => row('tide', k, label, t.tide[k])).join('') : '');
-  return row('all', '', 'すべて', [t.have, t.of]) + tide + Object.keys(TYPE_NAMES).filter((k) => t.type[k]).map((k) => row(k, '', TYPE_NAMES[k], t.type[k]) +
+  const row = (type, sub, name, c) => { const on = look.type === type && look.sub === sub; return '<button type="button" class="dx-k' + (sub ? ' sub' : '') + (on ? ' on' : '') + '" data-act="kind" data-k="' + type + '" data-v="' + sub + '" aria-pressed="' + on + '"><span>' + (CHAPTERS[type] ? ph(name) : esc(name)) + '</span>' + count(c) + bar(c) + '</button>'; };
+  const chapters = Object.entries(CHAPTERS).map(([ch, c]) => row(ch, '', c.name, t[ch].all) + (open === ch ? Object.entries(c.subs).filter(([k]) => t[ch][k])
+    .map(([k, label]) => row(ch, k, label, t[ch][k])).join('') : '')).join('');
+  return row('all', '', 'すべて', [t.have, t.of]) + chapters + Object.keys(TYPE_NAMES).filter((k) => t.type[k]).map((k) => row(k, '', TYPE_NAMES[k], t.type[k]) +
     (open === k && SUBS[k] ? SUBS[k][1].filter(([s]) => t.sub[k + ':' + s]).map(([s, n]) => row(k, s, n, t.sub[k + ':' + s])).join('') : '')).join('');
 }
 const subName = () => (SUBS[look.type] ? SUBS[look.type][1].find(([k]) => k === look.sub)?.[1] : '');
-const kindLabel = () => look.type === 'tide' ? TIDE_GROUPS[look.sub] || '潮の記憶'
+const kindLabel = () => CHAPTERS[look.type] ? CHAPTERS[look.type].subs[look.sub] || CHAPTERS[look.type].name
   : look.type === 'all' ? 'すべて' : look.sub ? subName() : TYPE_NAMES[look.type];
 
 function cell(o) {
@@ -105,7 +110,7 @@ function cell(o) {
 }
 
 export function dexHTML(p) {
-  const t = dexTally(p), rarity = look.type === 'tide' ? t.localRar : t.rar;
+  const t = dexTally(p), rarity = CHAPTERS[look.type] ? t.localRar : t.rar;
   const own = '<div class="dx-own" role="group" aria-label="入手">' + [['yes', '入手済み'], ['no', '未入手']].map(([k, l]) => '<button type="button" class="dx-b' + (look.own === k ? ' on' : '') + '" data-act="own" data-v="' + k + '" aria-pressed="' + (look.own === k) + '">' + l + '</button>').join('') + '</div>';
   return '<div class="dx"><aside class="dx-side">' +
     '<div class="dx-sum"><b class="num">' + fmt(t.have) + '</b><small class="num">/ ' + fmt(t.of) + '</small><span>種</span>' + bar([t.have, t.of]) + '</div>' + own +
@@ -164,7 +169,7 @@ async function kindSheet(p, ctx) {
       const k = b.dataset.k, sub = b.dataset.v;
       App.sfx('ui.tab');
       look.type = k; look.sub = sub;
-      if (!sub && (SUBS[k] || k === 'tide') && open !== k) {          // its classes come up first; a second tap takes all of it
+      if (!sub && (SUBS[k] || CHAPTERS[k]) && open !== k) {          // its classes come up first; a second tap takes all of it
         open = k;
         const box = sh.root.querySelector('.dx-kinds');
         box.innerHTML = kindList(t);
