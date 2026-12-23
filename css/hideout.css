@@ -1,12 +1,12 @@
 /* FOGLINE 隠れ家 (hideout) hub pane — js/ui/hideoutui.js. Variables come from game.css; shared bits (.panel, .btn,
    .tag, .it-img, rarity classes, the hub's --mist-2) from game.css / screens.css, .hint from card.css. */
 
-.ho { height: 100%; display: grid; grid-template-columns: minmax(150px, 216px) minmax(0, 1fr); gap: 12px; max-width: 1100px; }
+.ho { height: 100%; display: grid; grid-template-columns: minmax(150px, 216px) minmax(0, 1fr); gap: 12px; max-width: 1240px; }
 .ho-mods { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; }
 .ho-main { display: flex; flex-direction: column; gap: 8px; min-height: 0; container-type: inline-size; }
 .ho-main > * { flex: none; }
 
-/* ---- the five modules */
+/* ---- the six modules */
 .ho-mod {
   position: relative; flex: 1 1 0; max-height: 84px; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 10px;
   background: rgba(18, 27, 25, 0.7); color: var(--mist); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
@@ -67,7 +67,8 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 .ho-req { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; font-weight: 700; }
 #scr-hub .ho-req .ic { width: 14px; height: 14px; }
 .ho-rcs, .ho-tray { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-@container (min-width: 700px) { .ho-rcs, .ho-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 700px) { .ho-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 900px) { .ho-rcs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* a name of eight characters beside three materials and the button */
 
 .ho-rc { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px 8px; padding: 5px 6px; border-radius: 8px; background: rgba(8, 13, 12, 0.35); }
 .ho-rc.found { box-shadow: 0 0 0 1px var(--warn); }
@@ -119,4 +120,5 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 }
 
 @media (orientation: portrait) and (min-width: 560px) { .ho-mods { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-@media (orientation: landscape) and (max-height: 440px) { .ho-mod { min-height: 46px; } }
+@media (orientation: landscape) and (max-height: 440px) { .ho-mod { min-height: 46px; } .ho-mods { gap: 4px; } .ho-mod-tx.say { gap: 1px; } }   /* all six in the 296 px of a 640×360 screen */
+@media (orientation: landscape) and (max-height: 345px) { .ho-mod { min-height: 44px; padding-top: 2px; padding-bottom: 2px; } .ho-mods { gap: 3px; } }   /* not all six: enough of the last one shows that the list goes on */

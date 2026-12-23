@@ -23,7 +23,7 @@ import { Coach } from './ui/coach.js';
 import { esc, fmt, fmtTime } from './core/util.js';
 import { ECON } from './config.js';
 
-const VERSION = 'BETA 0.8';
+const VERSION = 'BETA 0.9';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 

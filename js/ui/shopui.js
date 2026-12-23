@@ -177,7 +177,8 @@ function sellRows(p, W, keep) {
   return p.stash.items.map((e) => { const it = e.it, d = def(it); return { e, it, d, price: sellPrice(it, p), hot: !it.issued && (wanted.has(d.id) || d.cat === cat), kept: kept.has(e) }; })
     .filter((r) => trade.scat === 'all' || sellCat(r.d) === trade.scat).sort((a, b) => b.hot - a.hot || b.price - a.price);
 }
-function sellRow(r, p, W) {
+/** slim: hardly 130 px beside the picture and the price: two marks, and the face alone says who pays. */
+function sellRow(r, p, W, slim) {
   const { it, d } = r, n = d.stack ? it.n || 1 : 1, on = trade.picked && trade.picked.has(it.u), u = esc(it.u), who = it.issued ? '' : buyerOf(it, p), tags = [];
   if (r.hot) tags.push('<span class="tag red">特需</span>');
   if (W.task.has(d.id)) tags.push('<span class="tag good">依頼の品</span>');
@@ -186,7 +187,7 @@ function sellRow(r, p, W) {
   if (it.g && it.g.items.length) tags.push('<span class="tag">中身あり</span>');
   if (r.kept) tags.push('<span class="tag">隠れ家用</span>');
   const open = '<span class="of-ic">' + itemImg(d) + '</span><span class="of-tx"><span class="of-name">' + itemName(d) + (n > 1 ? ' <span class="of-n num">×' + n + '</span>' : '') + '</span><span class="of-meta">' +
-    (who ? '<span class="of-who">' + face(who) + (tags.length < 3 ? esc(TRADERS[who].name) : '') + '</span>' : '') + tags.slice(0, 3).join('') + '</span></span>';
+    (who ? '<span class="of-who">' + face(who) + (tags.length < (slim ? 2 : 3) ? esc(TRADERS[who].name) : '') + '</span>' : '') + tags.slice(0, slim ? 2 : 3).join('') + '</span></span>';
   return '<div class="of sell r' + d.rarity + (r.hot ? ' is-hot' : '') + (on ? ' on' : '') + (trade.found === d.id ? ' found' : '') + '" data-item="' + esc(d.id) + '">' + (trade.picked
     ? '<button class="of-open" type="button" role="checkbox" aria-checked="' + !!on + '" data-act="mark" data-u="' + u + '">' + open + '<span class="of-pr"><b class="num">' + fmt(r.price) + '</b></span><span class="of-ck">' + (on ? svg('check') : '') + '</span></button>'
     : '<button class="of-open" type="button" data-act="look" data-u="' + u + '">' + open + '</button><button class="btn of-sell" type="button" data-act="sell" data-u="' + u + '" aria-label="' + esc(d.name) + 'を ' + fmt(r.price) + ' CR で' + (it.issued ? '手放す' : '売る') + '"><small>' + (it.issued ? '手放す' : '売る') + '</small><b class="num">' + fmt(r.price) + '</b></button>') + '</div>';
@@ -257,8 +258,8 @@ export const Trade = {
           (rows.length ? '<div class="tr-win"></div>' : packed.length && !any ? '' : '<p class="empty">' + (any ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>') + '</div>' + (trade.picked ? '<div class="tr-pick">' + pickBar(p) + '</div>' : '');
       lastOf.sell = rows;
       if (rows.length) mount = (pane) => {
-        const box = pane.querySelector('.tr-win');
-        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: 64, min: 380, gap: 6, html: (i) => sellRow(rows[i], p, W) });
+        const box = pane.querySelector('.tr-win'), slim = box.clientWidth < 330;   // a name of two lines and the marks below it need the higher row there
+        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: slim ? 72 : 64, min: 380, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
         const at = trade.found ? rows.findIndex((r) => r.d.id === trade.found) : -1;
         if (at >= 0) l.show(at);
       };

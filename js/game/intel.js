@@ -52,7 +52,7 @@ export function commsIntel(p, mapId) {
     const pair = fRng.chance(0.5) ? [r.cond.label, alt.label] : [alt.label, r.cond.label];
     raw = {
       seed, mapId: m.id, mapName: m.name, cond: r.cond,
-      pairText: pair[0] + '〜' + pair[1],
+      pairText: pair.join('か'),
       radioZone: rz,
       dropAt,
       dropLeftText: dropAt != null ? fmtTime(Math.max(0, r.timeLimit - dropAt)) : 'なし',
@@ -68,7 +68,7 @@ export function commsIntel(p, mapId) {
     ...raw,
     commsLv,
     confirmed,
-    forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の予報',
+    forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の見込み',
     note: w.note,
     paidSummary: raw.paidExtracts.map((e) => e.name + '（' + fmt(e.cost) + ' CR）').join('・'),
   };

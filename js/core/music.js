@@ -1,16 +1,16 @@
 /**
  * Music for the safehouse and the debrief. A raid has none: there the player listens for footsteps.
- * One tune is synthesised note by note (score.js), the other two are recordings. All of them run on the audio engine's
+ * One tune is synthesised note by note (score.js), the others are recordings. All of them run on the audio engine's
  * clock and music bus, so the volume slider, the iPhone silent switch and a hidden tab treat them alike.
  * A player is { schedule(now, until, muted), stop() }.
  */
 import { createScore } from './score.js';
 
-/** gain levels all three to about -23 LUFS. Both recordings fade in and out: `join` seconds of each pass overlap the next. */
+/** gain levels them all to about -23 LUFS. The recordings fade in and out: `join` seconds of each pass overlap the next, as many as the fades need. */
 export const TUNES = {
   lantern: { name: '十三番船の灯' },
   lowtide: { name: '引き潮', file: 'assets/bgm_hub.mp3', gain: 0.52, join: 3.6 },
-  capehorn: { name: '岬の灯', file: 'assets/bgm_cape.mp3', gain: 0.56, join: 3.6 },
+  capehorn: { name: '岬の灯', file: 'assets/bgm_cape.mp3', gain: 0.83, join: 6.4 },
   debrief: { name: '', file: 'assets/bgm_result.mp3', gain: 0.6, join: 2.2 },
 };
 /** Tunes offered in 設定. The first is the default and the fallback when a recording cannot be loaded. */

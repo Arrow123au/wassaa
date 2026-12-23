@@ -141,7 +141,7 @@ function rumorHTML(p) {
   return '<div class="rumor"><button class="rumor-pic" type="button" data-act="rumor" aria-label="' + esc(d.name) + 'の説明">' + itemImg(d, false, '', 96, !seen) + '</button><div><b class="rumor-n">' + itemName(d) + '</b><p>' + ph(MAPS[l.map].name + 'の|' + l.zone + '、|鍵のかかった|' + l.box + 'の中だって') + '</p><small>' + ph('あと' + left + '回の出撃まで') + '</small></div></div>';
 }
 function yuraHTML(p) {
-  const gauge = (name, c, icon) => '<div class="gauge"><span>' + svg(icon) + name + '</span><b class="num">' + c.have + '<small>/' + c.of + '</small></b><span class="bar" data-p="' + (c.have / Math.max(1, c.of)).toFixed(3) + '"><i></i></span></div>';
+  const gauge = (name, c, icon) => '<div class="gauge"><span>' + svg(icon) + name + '</span><b class="num">' + fmt(c.have) + '<small>/' + fmt(c.of) + '</small></b><span class="bar" data-p="' + (c.have / Math.max(1, c.of)).toFixed(3) + '"><i></i></span></div>';
   const states = SETS.map((s) => setState(p, s.id)), ready = states.filter((s) => s.ready), done = states.filter((s) => s.done).length;
   return sec('幻の品の噂') + rumorHTML(p) +
     sec('図鑑', '見つけた品を書き留める') + '<div class="gauges">' + gauge('すべて', dexCount(p), 'book') + gauge('書類', dexCount(p, (d) => d.cat === 'doc'), 'records') + gauge('幻の品', dexCount(p, (d) => d.rarity >= 6), 'eye') + '</div>' + link('todex', 'book', '図鑑を開く') +
