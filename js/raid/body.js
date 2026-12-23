@@ -3,6 +3,7 @@
 // p.hp / p.maxHp of the player are the sums over the parts, so everything that only wants to know "how badly hurt" still works.
 import { clamp } from '../core/util.js';
 import { emit } from '../core/events.js';
+import { NO_SKILLS, skilledUse } from '../game/skills.js';
 
 /** hp: hit points · hit: share of the shots that land there · vital: at 0 the runner dies */
 export const BODY = {
@@ -24,7 +25,7 @@ export const WOUND = {
   fracture: { per: 170 },                          // chance = damage / per, arms and legs only
   overflow: 0.7,                                   // of the damage to a destroyed part goes to the others
   drain: 0.6,                                      // ... and of its bleeding
-  limb: 0.9, blunt: 0.22, scar: 0.75,              // surgery brings a part back with so much of its maximum
+  limb: 0.9, blunt: 0.22, scar: 0.75, scarTop: 0.9, // surgery brings a part back with so much of its maximum (scarTop: by a master of 手当て)
   water: 0.085, energy: 0.07, sprint: 1.7,         // a raid of ten minutes costs about 50 water and 40 energy
   starve: 0.5,                                     // damage while water or energy is at 0
   rest: 0.08, restFrom: 65,                        // slow recovery while both are above restFrom and nothing bleeds
@@ -48,7 +49,7 @@ export const GONE = 0.05;
  * @param {number} [bonus] extra hit points in %
  */
 export function makeBody(saved, bonus = 0) {
-  const b = { hp: {}, max: {}, light: {}, heavy: {}, frac: {}, water: 100, energy: 100, pk: 0, fx: [], painT: 0 };
+  const b = { hp: {}, max: {}, light: {}, heavy: {}, frac: {}, water: 100, energy: 100, pk: 0, fx: [], painT: 0, sk: NO_SKILLS };   // sk: what its owner has learned (embody)
   for (const k of PARTS) {
     b.max[k] = Math.round(BODY[k].hp * (1 + bonus / 100));
     const v = saved && saved.hp ? saved.hp[k] : null;
@@ -72,6 +73,7 @@ export function saveBody(b) {
 /** Give an actor a body: hp and maxHp become views of the parts (setting them scales all parts alike). */
 export function embody(a, saved, bonus) {
   const b = a.body = makeBody(saved, bonus);
+  if (a.sk) b.sk = a.sk;
   const sum = (o) => { let s = 0; for (const k of PARTS) s += o[k]; return s; };
   Object.defineProperty(a, 'maxHp', { configurable: true, enumerable: true, get: () => sum(b.max), set: (v) => { const f = v / sum(b.max); for (const k of PARTS) b.max[k] *= f; } });
   Object.defineProperty(a, 'hp', {
@@ -155,7 +157,7 @@ const lame = (b, limb) => { let n = 0; for (const k of PARTS) if (BODY[k].limb =
  */
 export function condition(b) {
   const legs = lame(b, 'leg'), arms = lame(b, 'arm'), pk = b.pk > 0;
-  const low = b.water < 15 || b.energy < 15;
+  const low = (b.water < 15 || b.energy < 15) && !b.sk.food.top;
   let pain = 0.45 * Math.min(2, legs + arms);
   if (destroyed(b, 'belly') || b.hp.chest < b.max.chest * 0.35 || b.hp.head < b.max.head * 0.5) pain += 0.35;
   pain = pk ? 0 : Math.min(1, pain);
@@ -214,13 +216,13 @@ export const mendable = (b) => { let n = 0; for (const k of PARTS) if (!destroye
 
 const worstOf = (b, set) => { let best = null, v = 2; for (const k of PARTS) if (set(k)) { const r = b.hp[k] / b.max[k] - (BODY[k].vital ? 0.3 : 0); if (r < v) { v = r; best = k; } } return best; };
 
-/** Medicine and food take effect. `use` as in items (see docs/CATALOG.md). Returns what it did, for the log line. */
-export function applyUse(a, use) {
-  const b = a.body, did = [];
+/** Medicine and food take effect. `item`: the `use` of an item (see docs/CATALOG.md), here with what the runner's skills make of it. Returns what it did, for the log line. */
+export function applyUse(a, item) {
+  const b = a.body, did = [], use = skilledUse(item, b.sk);
   const stop = use.bl || (use.stopBleed ? 1 : 0);
   if (stop >= 2) { const k = worstOf(b, (p) => b.heavy[p]); if (k) { delete b.heavy[k]; did.push('heavy'); } }
   if (stop && !did.length) { const k = worstOf(b, (p) => b.light[p]); if (k) { delete b.light[k]; did.push('light'); } }
-  if (use.sg) { const k = worstOf(b, (p) => destroyed(b, p)); if (k) { b.max[k] = Math.max(1, Math.round(b.max[k] * WOUND.scar)); b.hp[k] = b.max[k] * use.sg / 100; did.push('surgery'); } }
+  if (use.sg) { const k = worstOf(b, (p) => destroyed(b, p)); if (k) { b.max[k] = Math.max(1, Math.round(b.max[k] * (b.sk.heal.top ? WOUND.scarTop : WOUND.scar))); b.hp[k] = b.max[k] * use.sg / 100; did.push('surgery'); } }
   if (use.fr) { const k = worstOf(b, (p) => b.frac[p]); if (k) { delete b.frac[k]; did.push('frac'); } }
   if (use.heal) { if (mend(b, use.heal) > 0) did.push('heal'); }
   if (use.pk) { b.pk = Math.max(b.pk, use.pk); did.push('pain'); }
@@ -264,8 +266,8 @@ export function needs(a) {
 }
 
 /** How much does a medicine (use) help with these needs? 0 = not at all. */
-export function useScore(a, use, need, cost = 0) {
-  const b = a.body, lack = mendable(b);
+export function useScore(a, item, need, cost = 0) {
+  const b = a.body, lack = mendable(b), use = skilledUse(item, b.sk);
   let s = 0;
   for (const n of need) {
     const helps = n.id === 'heavy' ? use.bl === 2

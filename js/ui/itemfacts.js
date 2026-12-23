@@ -1,7 +1,8 @@
 // What there is to say about an item: the rows of its card, the short line of an offer, what it is good for. Data only, no DOM.
 //   factLine(x)      one line: 「突撃銃 · 5.56mm · 30発」
 //   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), m? (the bar cannot get beyond it again), tone? ('good' | 'bad' | 'own'), wide?, say? (a sentence below v) }]
-//                    x: instance, definition or id; o.time(seconds, definition) → text: how long this runner takes to use it
+//                    x: instance, definition or id; o.time(seconds, definition) → text: how long this runner takes to use it;
+//                    o.sk: what he has learned (skills.js skillSet), for the amounts of medicine and meals
 //   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'read', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
@@ -14,7 +15,7 @@ import { def, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partFits } from '../game/gun.js';
 import { MAT_CARE } from '../game/care.js';
 import { barterUses } from '../game/shop.js';
-import { GUN_SKILL, SKILLS, lesson, levelOf } from '../game/skills.js';
+import { GUN_SKILL, SKILLS, lesson, levelOf, skilledUse } from '../game/skills.js';
 import { G } from '../core/state.js';
 import { setsWanting } from '../game/dex.js';
 import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
@@ -120,11 +121,11 @@ const ROWS = {
   },
   backpack: (it, d) => ROWS.rig(it, d),
   med(it, d, o) {
-    const u = d.use, t = o.time ? o.time(u.time, d) : u.time + '秒';
+    const u = o.sk ? skilledUse(d.use, o.sk) : d.use, t = o.time ? o.time(u.time, d) : u.time + '秒';
     return [
-      ...(u.heal ? [row('回復', '+' + u.heal + ' HP', { tone: 'good' })] : []), ...(u.bl || u.stopBleed ? [row('止血', u.bl === 2 ? '大出血まで' : '軽い出血')] : []), ...(u.fr ? [row('骨折', '固定する')] : []),
+      ...(u.heal ? [row('回復', '+' + Math.round(u.heal) + ' HP', { tone: 'good' })] : []), ...(u.bl || u.stopBleed ? [row('止血', u.bl === 2 ? '大出血まで' : '軽い出血')] : []), ...(u.fr ? [row('骨折', '固定する')] : []),
       ...(u.sg ? [row('手術', '動かない部位を' + u.sg + '%まで戻す', { wide: true })] : []), ...(u.pk ? [row('痛み止め', clock(u.pk))] : []), ...(u.stamina ? [row('スタミナ', '全回復')] : []),
-      ...(u.w ? [row('水分', sign(u.w), tone(u.w))] : []), ...(u.e ? [row('栄養', sign(u.e), tone(u.e))] : []), ...buffRows(u), row('使用時間', t, t.length > 6 ? { wide: true, tone: 'good' } : null), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : []),
+      ...(u.w ? [row('水分', sign(Math.round(u.w)), tone(u.w))] : []), ...(u.e ? [row('栄養', sign(Math.round(u.e)), tone(u.e))] : []), ...buffRows(u), row('使用時間', t, t.length > 6 ? { wide: true, tone: 'good' } : null), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : []),
     ];
   },
   food: (it, d, o) => ROWS.med(it, d, o),

@@ -30,7 +30,7 @@ export function createSignal(raid) {
   autoPlace(grid, newItem(station.ammo, { n: rng.int(10, 18) }));
   if (rng.chance(0.4)) autoPlace(grid, newItem(station.find));
   return {
-    phase: 'idle', elapsed: 0, tracking: raid.profile?.flags?.trackSignal === true,
+    phase: 'idle', elapsed: 0, need: SIGNAL.duration * (1 + raid.player.sk.ear.tune), tracking: raid.profile?.flags?.trackSignal === true,
     station, recording: nextRecording(raid.profile, map) || null, radio,
     // Keep the cache separate from normal loot so rivals cannot open it before the frequency is known.
     cache: searchable('signal', 'signal', '通信箱', box.tx, box.ty, grid, 2),
@@ -57,12 +57,12 @@ export function updateSignal(raid, dt) {
   const s = raid.signal;
   if (s?.phase !== 'receiving' || raid.state !== 'play' || !inSignalRange(raid)) return;
   const before = s.elapsed;
-  s.elapsed = Math.min(SIGNAL.duration, s.elapsed + dt);
-  for (let t = SIGNAL.pulse; t < SIGNAL.duration; t += SIGNAL.pulse) {
+  s.elapsed = Math.min(s.need, s.elapsed + dt);
+  for (let t = SIGNAL.pulse; t < s.need; t += SIGNAL.pulse) {
     if (before < t && s.elapsed >= t) pulse(raid);
   }
-  if (s.elapsed < SIGNAL.duration - 1e-7) return;
-  s.elapsed = SIGNAL.duration;
+  if (s.elapsed < s.need - 1e-7) return;
+  s.elapsed = s.need;
   s.phase = 'located';
   emit('signal', { phase: 'located', at: s.radio });
   emit('toast', { msg: s.tracking ? '受信完了。通信箱へ向かえ' : '受信完了。地図で通信箱を確認', kind: 'good' });

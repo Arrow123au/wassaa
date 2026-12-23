@@ -2,6 +2,7 @@
 // the insurance and gains levels; jobs are not counted. Wealth = credits + what everything he owns would sell for.
 //   node tools/career.mjs --n=12 --raids=30              12 beginners, 30 raids each; the map follows level and money
 //   node tools/career.mjs --map=cape --level=10 --credits=150000 --hold --n=16 --raids=12     one map at one level
+//   --skills=20 or --skills=heal:30,load:15  what they have learned before (default: nothing; it grows by itself)   --still  it stays as it is
 //   --noins no insurance   --free only the free kit and what was found   --zero starts with nothing   --seed=1   --log
 import * as care from '../js/game/care.js';
 import { autoPlace, removeItem } from '../js/game/inventory.js';
@@ -9,7 +10,7 @@ import { def, itemValue, wear } from '../js/game/itemutil.js';
 import * as prof from '../js/game/profile.js';
 import { XP } from '../js/config.js';
 import { ammoFor } from '../js/data/loot.js';
-import { play } from './autoplay.mjs';
+import { play, train } from './autoplay.mjs';
 
 const opt = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d, flag = (k) => process.argv.includes('--' + k);
 const mean = (x) => x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0, se = (x) => { const m = mean(x); return x.length > 1 ? Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / (x.length - 1) / x.length) : 0; };
@@ -60,9 +61,11 @@ for (let c = 0; c < N; c++) {
   const p = prof.newProfile(); p.flags.shop = 100 + c + S0; p.flags.ins = !flag('noins');
   if (L0 > 1) { p.xp = XP.levels[L0 - 1]; p.level = L0; p.flags.tutorial = false; p.stats.raids = 20; }
   if (opt('credits')) { p.credits = Number(opt('credits')); }
+  train(p, opt('skills')); const learned = JSON.stringify(p.skills);
   if (flag('zero')) { p.credits = 0; p.stash.items = []; p.loadout = prof.emptyLoadout(); }
   const way = [];
   for (let r = 0; r < R; r++) {
+    if (flag('still')) p.skills = JSON.parse(learned);
     if (flag('hold')) { p.level = L0; p.xp = XP.levels[L0 - 1]; }
     home(p); const w0 = r ? rows.at(-1).w : wealth(p); if (r) { rows.at(-1).dw = wealth(p) - rows.at(-1).w0; }
     const w = wealth(p);

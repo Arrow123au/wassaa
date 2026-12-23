@@ -12,6 +12,7 @@ import { ALL_TASKS, SIGNAL_TASKS } from '../js/data/tasks.js';
 import { Raid } from '../js/raid/raid.js';
 import { clearAll } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
+import { levelOf, pointsAt } from '../js/game/skills.js';
 import {
   newProfile, migrate, beginRaid, recoverInterruptedRaid, applyRaidResult, claimTask, claimFreeKit, canClaimFreeKit, freeKitState, cheapestKitPrice,
   sell, sellPrice, handover, deployWarning, deployNotes, packedLoot, stowLoot, levelUpNote, stockUnlocks, nextStockLevel, emptyLoadout,
@@ -468,25 +469,26 @@ test('the quoted price is what sell() pays: hot, free-issue and ordinary goods, 
     if (it.g && depth < 2) for (let k = R.int(0, 6); k > 0; k--) autoPlace(it.g, random(depth + 1));
     return it;
   };
-  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones and the hot kind, contents one by one. */
+  /** The rules, worked out by hand: nothing for free-issue goods and rounds, +35% for hot ones and the hot kind, 0.1% per level of 駆け引き, contents one by one. */
   const fair = (it) => {
     const rounds = it.ld && it.ld.n ? { ...it.ld, n: it.ld.n - issuedRounds(it) } : it.ld;
     let v = it.issued ? 0 : Math.round(itemValue({ ...it, g: undefined, ld: rounds }) * payRate(def(it))[1]);   // BETA 0.8: by trade, 0.5 or 0.4
     if (hotDemand(p).includes(it.id) || def(it).cat === hotCat(p)) v = Math.round(v * 1.35);
+    v = Math.round(v * (1 + levelOf(p.skills.deal) / 1000));
     return v + (it.g ? it.g.items.reduce((s, e) => s + fair(e.it), 0) : 0);
   };
   const seen = { hot: 0, worn: 0, mixed: 0, stack: 0, zero: 0 };
   for (let i = 0; i < 1500; i++) {
-    p.stats.raids = i % 40;
+    p.stats.raids = i % 40; p.skills.deal = pointsAt(i % 31);
     const it = random(0), slot = { weapon: 'secondary', armor: 'armor', helmet: 'helmet', rig: 'rig', backpack: 'backpack' }[def(it).type];
     const worn = slot && R.chance(0.5);
     p.stash.items = [];
     if (worn) p.loadout[slot] = it; else assert.ok(autoPlace(p.stash, it));
-    const quote = sellPrice(it, p), before = p.credits, earned = p.stats.totalEarned;
+    const quote = sellPrice(it, p), byHand = fair(it), before = p.credits, earned = p.stats.totalEarned;
     const r = sell(p, it, worn ? slot : p.stash);
     assert.ok(r.ok);
     assert.deepEqual([r.price, p.credits - before, p.stats.totalEarned - earned], [quote, quote, quote], it.id);
-    assert.equal(quote, fair(it), it.id + ' ' + JSON.stringify(it));
+    assert.equal(quote, byHand, it.id + ' ' + JSON.stringify(it));
     assert.equal(!!r.hot, !it.issued && isHotItem(p, it.id));
     assert.ok(worn ? p.loadout[slot] === null : !p.stash.items.length);
     const inside = it.g ? it.g.items.map((e) => e.it) : [];

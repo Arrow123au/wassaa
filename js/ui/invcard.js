@@ -169,7 +169,7 @@ export function buildCard(s, it, loc, big = 0) {
   const want = wantLines(it.id, 3);
   if (want) left.appendChild(want);
   const inv = s.inv, worn = wornLike(inv, it);
-  const facts = factRows(it, { time: (sec, x) => s.useTime(sec, x) }), own = facts.find((r) => r.say);
+  const facts = factRows(it, { time: (sec, x) => s.useTime(sec, x), sk: s.skills() }), own = facts.find((r) => r.say);
   if (d.type === 'weapon') {
     if (own) {   // what makes it another gun than the rest stands first: on a phone the card is cut below the bars
       const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);

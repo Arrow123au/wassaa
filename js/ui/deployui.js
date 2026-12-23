@@ -3,7 +3,7 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { Pad } from '../core/pad.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
-import { PLAYER, RAID } from '../config.js';
+import { RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
@@ -11,6 +11,8 @@ import { bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady,
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
+import { skillOf, skillSet } from '../game/skills.js';
+import { loadEffect } from '../raid/actor.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
@@ -268,7 +270,7 @@ export const Deploy = {
     const file = activeDive(p), banner = diveBanner(p, map);
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
-    const more = setPerk(p, 'carry') + (gearEffects(lo).carry || 0), soft = PLAYER.weight.soft + more, hard = PLAYER.weight.hard + more;   // what he can carry with ease, and at all
+    const { soft, hard } = loadEffect(0, setPerk(p, 'carry') + (gearEffects(lo).carry || 0) + skillOf(p, 'carry', 'carry'), skillSet(p).carry);   // what he can carry with ease, and at all
     const html = '<div class="dp">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +

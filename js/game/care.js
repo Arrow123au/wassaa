@@ -9,7 +9,7 @@ import { raidPerks, moduleLevel } from './hideout.js';
 import { shopRound, addTrust } from './shop.js';
 import { dexNote, setPerk } from './dex.js';
 import { FIELD_SLOTS } from './gun.js';
-import { SKILLS, study } from './skills.js';
+import { NO_SKILLS, SKILLS, skillOf, skillSet, study } from './skills.js';
 import { applyUse, BODY, BODY_HP, embody, GONE, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
@@ -53,7 +53,7 @@ export function useAtHome(p, it, grid) {
   const d = def(it);
   if (!d.use) return { ok: false, msg: '' };
   const b = settleBody(p);
-  const a = { stamina: 100, bleed: 0 };
+  const a = { stamina: 100, bleed: 0, sk: skillSet(p) };
   embody(a, b, raidPerks(p).hpBonus);
   const before = JSON.stringify(saveBody(a.body));
   applyUse(a, { ...d.use, b: [], a: [] });
@@ -141,7 +141,7 @@ export function repairOffer(it, p = null) {
   const [now, top, max] = wear(it), by = mender(it);
   if (!by || it.issued || top - now < 1) return null;
   const mat = matOf(it), miss = top - now;
-  const m = Math.max(now, Math.round((top - miss * mat.loss) * 10) / 10);
+  const m = Math.max(now, Math.round((top - miss * mat.loss * (1 + skillOf(p, 'craft', 'loss'))) * 10) / 10);
   if (m - now < 0.5) return null;
   return { by, cr: Math.max(80, Math.round((def(it).value || 0) * miss / max * 0.42 * mat.cr * (1 - (p ? setPerk(p, 'fix') : 0) / 100) / 10) * 10), d: m, m, loss: Math.round((top - m) * 10) / 10, max };
 }
@@ -163,12 +163,17 @@ export function toolFits(tool, it) {
   const t = def(tool), kind = def(it).type === 'weapon' ? 'gun' : 'armor';
   return t.fix === kind && mender(it) !== null && wear(it)[1] - wear(it)[0] >= 1;
 }
-/** One use of a tool on a gun or a piece of armour: `amt` points back, the maximum sinks by `loss` % of them. */
-export function mendWith(tool, it, grid) {
+const SPARE = 0.3;   // how often a master of 手仕事 gets by without using up his tool
+/**
+ * One use of a tool on a gun or a piece of armour: `amt` points back, the maximum sinks by `loss` % of them. sk: the skills of whoever
+ * does it (skillSet), luck: where his luck comes from. Returns { ok, msg, kept (the tool was not used up) }.
+ */
+export function mendWith(tool, it, grid, sk = NO_SKILLS, luck = Math.random) {
   if (!toolFits(tool, it)) return { ok: false, msg: '直すところはない' };
   const t = def(tool), [now, top, max] = wear(it), mat = matOf(it);
-  const gain = Math.min(t.amt * max / 100, top - now), m = Math.max(now + 0.5, top - gain * ((t.loss || 0) / 100 + mat.loss * 0.6));
+  const gain = Math.min(t.amt * max / 100, top - now), m = Math.max(now + 0.5, top - gain * ((t.loss || 0) / 100 + mat.loss * 0.6) * (1 + sk.craft.loss));
   setWear(it, Math.min(m, now + gain), Math.round(m * 10) / 10);
+  if (sk.craft.top && luck() < SPARE) return { ok: true, kept: true, msg: def(it).name + 'の手入れをした。道具は減らなかった' };
   if (t.uses > 1 && (tool.q ?? t.uses) > 1) tool.q = (tool.q ?? t.uses) - 1; else removeItem(grid, tool);
   return { ok: true, msg: def(it).name + 'の手入れをした' };
 }

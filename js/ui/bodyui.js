@@ -8,6 +8,7 @@
 import { G } from '../core/state.js';
 import { def } from '../game/itemutil.js';
 import { bodyNow, bodyReport } from '../game/care.js';
+import { skillSet, skilledUse } from '../game/skills.js';
 import { BODY, FX_NAMES, PARTS, bleeds, condition, destroyed, embody, heavyBleeds, mendable, needs, useScore } from '../raid/body.js';
 import { LACK } from '../raid/player.js';
 import { bodyWords, liveFigure, partClass, partsOfBody } from './bodyview.js';
@@ -27,7 +28,7 @@ const clock = (s) => { const n = Math.max(0, Math.ceil(s)); return n >= 60 ? Mat
 export function selfOf(s) {
   if (s.mode === 'raid') return s.raid && s.raid.player && s.raid.player.body ? s.raid.player : null;
   if (!G.profile) return null;
-  const a = { stamina: 100, bleed: 0 };
+  const a = { stamina: 100, bleed: 0, sk: skillSet(G.profile) };
   embody(a, bodyNow(G.profile), 0);
   return a;
 }
@@ -44,16 +45,16 @@ export function homeNeeds(a) {
 
 /** What one use does for this body, in a few words: only what it does here and now. */
 export function doesFor(a, d, home) {
-  const u = d.use, b = a.body, out = [], hv = heavyBleeds(b), c = condition(b);
+  const b = a.body, u = skilledUse(d.use, b.sk), out = [], hv = heavyBleeds(b), c = condition(b);
   const stop = u.bl || (u.stopBleed ? 1 : 0);
   if (stop >= 2 && hv) out.push('大出血を止める'); else if (stop && bleeds(b) - hv) out.push('出血を止める');
   if (u.sg && PARTS.some((k) => destroyed(b, k))) out.push('動かない部位を戻す');
   if (u.fr && PARTS.some((k) => b.frac[k])) out.push('骨折を固定');
   const lack = Math.round(mendable(b));
-  if (u.heal && lack > 0) out.push('HP +' + Math.min(u.heal, lack));
+  if (u.heal && lack > 0) out.push('HP +' + Math.min(Math.round(u.heal), lack));
   if (u.pk && !home && (c.pain > 0 || c.legs || c.arms)) out.push('痛み止め ' + clock(u.pk));
-  if (u.w && (u.w < 0 || b.water < 99)) out.push('水分 ' + sign(u.w > 0 ? Math.min(u.w, Math.ceil(100 - b.water)) : u.w));
-  if (u.e && (u.e < 0 || b.energy < 99)) out.push('栄養 ' + sign(u.e > 0 ? Math.min(u.e, Math.ceil(100 - b.energy)) : u.e));
+  if (u.w && (u.w < 0 || b.water < 99)) out.push('水分 ' + sign(u.w > 0 ? Math.min(Math.round(u.w), Math.ceil(100 - b.water)) : u.w));
+  if (u.e && (u.e < 0 || b.energy < 99)) out.push('栄養 ' + sign(u.e > 0 ? Math.min(Math.round(u.e), Math.ceil(100 - b.energy)) : u.e));
   if (!home && u.stamina && a.stamina < 60) out.push('息が戻る');
   if (!home) for (const f of (u.b || []).slice(0, 2)) out.push(FX_NAMES[f.id] + ' ' + sign(f.v) + (UNIT[f.id] || '%'));
   return out;

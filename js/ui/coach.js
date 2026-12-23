@@ -15,11 +15,13 @@ import { Input } from '../core/input.js';
 import { byKeys } from './padglyph.js';
 import { PLAYER } from '../config.js';
 import { throwPick } from '../raid/throw.js';
+import { loadEffect } from '../raid/actor.js';
 
 const GAP = 5.5;          // seconds between two hints
 const CALM = 4;           // seconds of quiet before a hint comes up
 const LOUD = 620;         // px: a shot of others within this is a fight
 const MAX_TIPS_RAIDS = 3; // the basics only during the first raids of a profile
+const LOAD = ' kg を超えると走れない。いらない物は置いていけ';
 const BASIC = new Set(['tap', 'inv', 'bleed', 'lowhp', 'body', 'hurt', 'tide', 'sound', 'switch', 'pay']);
 
 // The HUD already shows the four basic first-raid tips (move/aim/fire, looting, extracting, healing) as a card;
@@ -38,12 +40,13 @@ export const TIPS = {
   sound: '周囲のリングは、視界外の足音や銃声の方向を示す',
   throw: '「投げる」を押したまま引くと狙える。離すと投げる',
   jam: '弾が詰まったら「直す」。傷んだ銃ほどよく詰まる。修理はヨイチの店で',
-  load: PLAYER.weight.hard + ' kg を超えると走れない。いらない物は置いていけ',   // the HUD has just said that the feet are slower
+  load: PLAYER.weight.hard + LOAD,                   // the HUD has just said that the feet are slower; words() puts in what this runner can carry
   water: '左上の細い線は水と食べ物の残り。尽きるとHPが減る。所持品から何か飲め',
   food: '食べ物は所持品から使う。空腹が続くとHPが減る',
   scope: '倍率つきの照準器は、狙っている間だけ前が遠くまで見える。脇は見えにくい',
   lock: '鍵か工具があれば静かに開く。こじ開ける音は遠くまで届く',
   radio: '無線の印は、応援を呼んでいる敵の方向。輪が閉じる前に倒せば来ない',
+  ears: '音の印に勢力の形が付く。△ストレイ、□ウォーデン、×ライバル、◎ボス',   // Lv 30 of 聞き耳 (pingmarks.js)
   switch: '制御盤か非常電源を起動すると、しばらくして迎えが来る',
   pay: '有料の脱出地点はCRを払えば通れる。払った額は戻らない',
 };
@@ -61,7 +64,11 @@ export const TIPS_KEYS = {
   inv: '品物をドラッグ。{ShiftLeft}を押してクリックすれば、すぐに移せる。セーフポーチの中身は倒れても残る',
   throw: '{do:throw}を押したまま{mouse}で狙える。離すと投げる',
 };
-const words = (id) => (byKeys() && TIPS_KEYS[id]) || ((Input.state.pad || byKeys()) && TIPS_PAD[id]) || TIPS[id];
+const words = (id) => {
+  const p = raid && raid.player;
+  if (id === 'load' && p && p.fit && p.sk) return Math.round(loadEffect(0, p.fit.carry, p.sk.carry).hard * 10) / 10 + LOAD;
+  return (byKeys() && TIPS_KEYS[id]) || ((Input.state.pad || byKeys()) && TIPS_PAD[id]) || TIPS[id];
+};
 
 let raid = null, active = false, early = false, queue = [], since = GAP, tRaid = 0, calm = 0;
 let offs = [];
@@ -163,6 +170,7 @@ export const Coach = {
       if (b) { if (b.water < 35) want('water'); if (b.energy < 35) want('food'); if (some(b.frac)) want('frac'); }
       if (p.weight > PLAYER.weight.soft + ((p.fit && p.fit.carry) || 0)) want('load');
       if (r.view && r.view.zoom > 1.05) want('scope');
+      if (p.sk && p.sk.ear.top) want('ears');
       if (r.timeLeft <= 120 && r.timeLeft > 0) want('tide');
     }
     if (tRaid < 6 || !(r.timeLeft > 0)) return; // the HUD's intro card is up; in the white tide only the way out counts (no cover helps)

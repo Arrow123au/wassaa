@@ -82,7 +82,7 @@ export function startThrow(raid, a, it, x, y) {
   if (a.dead || a.toss || a.swap || !it) return false;
   if (a.heal) a.cancelHeal();
   a.reload = null; a.burst = 0;
-  a.toss = { t: 0, total: WIND_UP * (a.fit ? a.fit.hands : 1), it, x, y };
+  a.toss = { t: 0, total: WIND_UP * (a.fit ? a.fit.hands : 1) / (1 + a.sk.throw.wind), it, x, y };
   if (a.kind === 'player') a.face = a.aim = Math.atan2(y - a.y, x - a.x);
   emit('toss', { a, phase: 'start', it });
   return true;
@@ -179,7 +179,7 @@ function blast(raid, g, R) {
     const s = shelter(raid, x, y, a);
     if (s >= 1) continue;
     const k = clamp(1 - l / R, 0, 1), n = Math.max(1, Math.round((2 + 4 * k) * (1 - s)));
-    const ang = Math.atan2(a.y - y, a.x - x), before = a.hp, soft = a.fit ? 1 - a.fit.blast / 100 : 1;
+    const ang = Math.atan2(a.y - y, a.x - x), before = a.hp, soft = (a.fit ? 1 - a.fit.blast / 100 : 1) * (by === a && a.sk.throw.top ? 0.5 : 1);
     for (let i = 0; i < n && !a.dead; i++) {
       a.takeHit(raid, { dmg: (d.dmg || 110) * (0.12 + 0.4 * k) * soft, pen: d.pen || 20, armorDmg: 0.5, from: by === a ? null : by, ang, x: a.x - Math.cos(ang) * a.r, y: a.y - Math.sin(ang) * a.r, frag: 10, cls: 'throw' });
     }
