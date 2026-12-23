@@ -142,10 +142,12 @@ try {
     const a9 = await stashCount(page, 'a9_fmj');
     const cr1 = await prof(page, '(p) => p.credits');
     await showModule(page, 'bench');
+    const fee = await page.evaluate(() => Number(document.querySelector('[data-act="craft"][data-id="r_a9"] .num').textContent.replace(/[^\d]/g, '')));
     await page.tap('[data-act="craft"][data-id="r_a9"]');
     await frames(page, 2);
-    check(D + ' craft: 9mm FMJ ×30 into the stash for ボルト + 銅線 + 200 CR',
-      (await stashCount(page, 'a9_fmj')) - a9 === 30 && cr1 - (await prof(page, '(p) => p.credits')) === 200);
+    const paid = cr1 - (await prof(page, '(p) => p.credits'));
+    check(D + ' craft: 9mm FMJ ×30 into the stash for ボルト + 銅線 + the fee on the button (200 CR, 0.5 % less for what building the bench has taught)',
+      (await stashCount(page, 'a9_fmj')) - a9 === 30 && paid === fee && paid === 199, JSON.stringify({ paid, fee }));
     // ---- 漂着網, 医務室, 金庫 ×3
     check(D + ' 漂着網 built', (await build(page, 'net')) === 1);
     check(D + ' 医務室 built', (await build(page, 'med')) === 1);
