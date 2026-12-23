@@ -357,8 +357,8 @@
   .st-range .st-lab { flex-basis: 100%; }
   .st-range .st-ctl { flex: 1 1 100%; }
 }
-@media (max-width: 340px) {
-  .st-row { flex-wrap: wrap; gap: 4px 8px; }   /* a wide control goes below its label */
+@media (max-width: 420px) {
+  .st-row { flex-wrap: wrap; gap: 4px 8px; }   /* a wide control (three tunes) goes below its label */
   .st-lab { flex-basis: 80px; }
   .st-seg, .st-row .btn { margin-left: auto; }
   .st-seg .seg-b { padding: 0 10px; }

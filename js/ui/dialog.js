@@ -25,7 +25,8 @@ const PHRASE = new RegExp('([\u3041-ん]+)' + NEXT, 'g');
 const phrases = (t) => t
   .replace(PHRASE, (run, _, i) => (onePiece(run, t[i - 1] || '', t[i + run.length]) ? run.replace(/([はがをにでともへや])([おご])$/, '$1\u0001$2') : run + '\u0001'))
   .replace(/([\u3041-ん](?:を|から|ので|のに|けど|ても|ては|まで|だけ))(?=[\u3041-ん]{3})(?![のもにはがをとでへやかだなしば])/g, '$1\u0001')
-  .replace(/([」）])(?=[\u3400-\u9fffァ-\u30f6「（])/g, '$1\u0001');
+  .replace(/([」）])(?=[\u3400-\u9fffァ-\u30f6「（])/g, '$1\u0001')
+  .replace(/「[^「」。、！？]+」/g, (q) => { const whole = q.replace(/\u0001/g, ''); return whole.length <= 10 ? whole : q; });   // a short name in quotes stays in one piece: 「岬の灯」
 /** Running text: wraps between phrases, but not inside 二つ, its last word (or its last four characters) or "1,200 CR". */
 export const tx = (s) => {
   const t = String(s ?? ''), w = /[おご]?[\u3400-\u9fffァ-\u30f6ー]+[\u3041-ん]*[。？！」]*$/.exec(t);

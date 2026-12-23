@@ -35,7 +35,7 @@
 }
 .sg-actions button:active, .sg-result:active { filter: brightness(1.25); }
 
-/* journal: every block keeps the same distance, the stations stand side by side or one below the other, never two and one */
+/* journal: every block keeps the same distance; the four stations stand in one row, in two rows of two or one below the other, never three and one */
 .sg-journal { max-width: 1160px; display: grid; gap: 12px; container-type: inline-size; }
 
 .sg-cover { padding: clamp(16px, 4vw, 42px); }
@@ -67,12 +67,14 @@
 .sg-entry p { grid-column: 2 / -1; margin: 3px 0; color: #c1d1c9; line-height: 1.65; }
 .sg-station footer { display: flex; flex-direction: column; padding: 9px 14px; border-top: 1px solid var(--line); color: var(--mist); font-size: 13px; line-height: 1.6; }
 @container (min-width: 640px) {
-  .sg-how, .sg-channels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  /* a third of the width: the recording runs below its time and title */
+  .sg-how { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sg-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* half of the width or less: the recording runs below its time and title */
   .sg-entry p { grid-column: 1 / -1; font-size: 13.5px; }
 }
+@container (min-width: 1040px) { .sg-channels { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-/* ending: ミナト's answer once the port and the refinery are complete, and what he adds after the last recording */
+/* ending: ミナト's answer once the port and the refinery are complete, and what he adds after the shipyard and after the cape */
 .sg-finale {
   position: relative; display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px 14px 18px; overflow: hidden;
   border: 1px solid #665338; border-radius: 10px; font-size: 14px; line-height: 1.75;
@@ -81,6 +83,7 @@
 .sg-finale::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #ffcf80; }
 .sg-finale b { display: block; margin-bottom: 2px; color: #ffcf80; line-height: 1.3; }
 .sg-finale p { margin: 0; }
+.sg-finale p + p { margin-top: 8px; }
 @container (max-width: 300px) { .sg-finale { gap: 10px; padding-right: 10px; } }   /* his longest phrase keeps its one line */
 .sg-knock { display: flex; gap: 7px; margin: 10px 0 9px; }
 .sg-knock i { width: 5px; height: 13px; border-radius: 2px; background: #ffcf80; box-shadow: 0 0 9px #ffcf8066; }
@@ -93,6 +96,7 @@
   .sg-knock i:nth-child(4) { animation-delay: 1.25s; }
   .sg-knock i:nth-child(5) { animation-delay: 1.45s; }
   .sg-knock + p { animation: sc-fade .7s ease 1.6s both; }
+  .sg-knock + p + p { animation: sc-fade .7s ease 2.5s both; }   /* the end does not stand there before the middle */
 }
 @keyframes sg-knock { from { opacity: .12; transform: scaleY(.4); } 45% { opacity: 1; transform: scaleY(1.35); } to { opacity: 1; transform: none; } }
 

@@ -178,6 +178,10 @@
 @media (orientation: landscape) and (max-width: 620px) {
   .dx { grid-template-columns: 146px minmax(0, 1fr); gap: 10px; }
   .dx-b { padding: 0 3px; font-size: 12px; }
+  .dx-k { gap: 4px; padding: 0 6px 4px; font-size: 12px; }   /* 「ボディアーマー 193/193」 in one line */
+  .dx-k.sub { padding-left: 14px; }
+  .dx-k .dx-ct b { font-size: 14px; }
+  .dx-k .dx-ct small { font-size: 12px; }
 }
 @media (max-width: 620px) {
   .rc { grid-template-columns: minmax(0, 1fr); }

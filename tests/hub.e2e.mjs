@@ -1,6 +1,7 @@
 // The hub and result screens at every window size we promise to fit: four phones on their side, one of them with the
 // insets of a notch, three upright, one unfolded and a desktop. What must be visible without scrolling, where a tap leads, and the rules
 // all screens share (text >= 11.5 px, touch targets >= 44 px, nothing cut off, overlapping or sticking out of its row).
+// It looks at every map, module of the 隠れ家, radio station and hub tune there is: the lists come from the data, their number stands in the check.
 // node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--shots]   (PASS/FAIL per check; exit 1 on failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -29,7 +30,7 @@ function check(name, ok, detail) {
 /** Runs in the page: builds profiles and measures the screen. */
 async function inPage() {
   const F = window.__fog, M = Object.assign({}, ...await Promise.all(['config', 'data/tasks', 'data/items', 'data/maps', 'data/signals',
-    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'data/traders', 'data/barter'].map((f) => import('./js/' + f + '.js'))));
+    'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'game/intel', 'data/traders', 'data/barter', 'data/hideout', 'data/locks', 'ui/news'].map((f) => import('./js/' + f + '.js'))));
   const vis = (el) => !!el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.');
   window.__T = {
@@ -92,7 +93,18 @@ async function inPage() {
     },
     /** What breaks the shared rules on the visible part of a screen. */
     rules(sel) {
-      const box = document.querySelector(sel), out = [], lines = [], range = document.createRange();
+      const box = document.querySelector(sel), out = [], lines = [], range = document.createRange(), px = (v) => parseFloat(v) || 0;
+      const framed = (c) => px(c.borderTopWidth) >= 1 && px(c.borderBottomWidth) >= 1 && !/, 0\)$/.test(c.borderTopColor);
+      /** The frame (a row, a button, a card with a border) that something between the heights t and b hangs out of; a badge on a corner is placed there on purpose. */
+      const hangs = (from, t, b) => {
+        for (let a = from; a && a !== box; a = a.parentElement) {
+          const c = getComputedStyle(a);
+          if (c.display !== 'contents' && c.overflow !== 'visible') return '';
+          if (framed(c)) { const q = a.getBoundingClientRect(); return t < q.top + px(c.borderTopWidth) - 0.6 || b > q.bottom - px(c.borderBottomWidth) + 0.6 ? name(a) : ''; }
+          if (/absolute|fixed/.test(c.position)) return '';
+        }
+        return '';
+      };
       if (document.scrollingElement.scrollWidth > innerWidth + 1) out.push('page wider than the screen');
       const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
       while (walk.nextNode()) {
@@ -105,7 +117,8 @@ async function inPage() {
         range.selectNodeContents(n);
         for (const r of range.getClientRects()) {
           if (r.width < 1) continue;
-          const mid = (r.top + r.bottom) / 2, L = { s, block, l: r.left, r: r.right, t: mid - fs * .4, b: mid + fs * .4 };
+          const mid = (r.top + r.bottom) / 2, L = { s, block, l: r.left, r: r.right, t: mid - fs * .4, b: mid + fs * .4 }, row = hangs(el, L.t, L.b);
+          if (row) out.push('"' + s.slice(0, 16) + '" hangs out of ' + row);
           for (let a = el; a && a !== document.body; a = a.parentElement) {
             const c = getComputedStyle(a);
             if (c.display === 'contents' || c.overflow === 'visible') continue;
@@ -127,9 +140,10 @@ async function inPage() {
       for (const el of box.querySelectorAll('*')) {
         const s = getComputedStyle(el);
         if (!(el instanceof HTMLElement) || !vis(el)) continue;
+        if (framed(s) && !/absolute|fixed/.test(s.position)) { const r = el.getBoundingClientRect(), of = hangs(el.parentElement, r.top, r.bottom); if (of) out.push(name(el) + ' hangs out of ' + of); }
         if (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 1) out.push('scrolls sideways: ' + name(el));
         if (s.overflow !== 'visible' || !/flex|grid/.test(s.display)) continue;
-        const q = el.getBoundingClientRect(), px = (v) => parseFloat(v) || 0;
+        const q = el.getBoundingClientRect();
         for (const c of el.children) {
           const cs = getComputedStyle(c), r = c.getBoundingClientRect();
           if (!r.width || !vis(c) || cs.position === 'absolute' || cs.transform !== 'none') continue;
@@ -203,28 +217,63 @@ async function run(width, height, notch) {
   await rules('出撃 Lv 1');
 
   // which map, which switch opens which exit, go: one view on every map, also when the 支給品 box takes its share, and on
-  // the phones between the sizes above
-  const near = notch ? [[812, 375], [852, 393]] : width === 640 ? [[740, 360], [800, 360]] : width === 360 ? [[375, 667]] : [];
+  // the phones between the sizes above. The buttons carry all they ever have to: danger, running jobs, a rumour
+  const near = notch ? [[812, 375], [852, 393]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667]] : [];
   for (const [w, h] of [...near, [width, height]]) {
     await page.setViewportSize({ width: w, height: h });
-    const hidden = await look(async () => {
-      const T = window.__T, out = [];
-      for (const map of ['port', 'refinery', 'shipyard', 'cape', '支給品']) {
+    const S = await look(async () => {
+      const T = window.__T, M = T.M, ids = Object.keys(M.MAPS), out = { maps: ids.length, hidden: [], bad: [], high: 0, says: [] };
+      for (const map of [...ids, '支給品']) {
         const kit = map === '支給品', p = T.fresh(kit ? 1 : 8, kit ? 200 : 184000);
         p.flags.map = map;
         if (kit) { Object.assign(p.loadout, { primary: null, secondary: null }); p.loadout.pockets.items = []; p.stash.items = []; }
+        else {
+          for (const t of M.ALL_TASKS) if (t.goal.map) p.tasks[t.id] = { state: 'active', progress: 0 };
+          p.rumor = { id: 'x_bell', map, lock: M.LOCKS[map][0][0], until: M.shopRound(p) + 2 };
+          p.hideout.comms = 1 + ids.indexOf(map) % 3;
+        }
         window.__fog.App.show('hub', 'deploy');
         await new Promise((r) => setTimeout(r, 260));
         for (const sel of ['.dp-choice', '.dp-route', '.dp-state.warn', '.dp-go', ...(kit ? ['[data-act="freekit"]'] : ['.dp-ex li'])]) {
           const els = [...document.querySelectorAll('#scr-hub ' + sel)];
-          if ((!els.length && sel !== '.dp-state.warn') || !els.every((el) => T.shown(el))) out.push(map + ' ' + sel);
+          if ((!els.length && sel !== '.dp-state.warn') || !els.every((el) => T.shown(el))) out.hidden.push(map + ' ' + sel);
         }
+        out.high = Math.max(out.high, ...[...document.querySelectorAll('.dp-choice')].map((e) => e.offsetHeight));
+        if (kit) continue;
+        out.bad.push(...T.rules('#scr-hub').map((b) => map + ' ' + b));
+        // the danger as it is drawn: how many of the cells differ from an empty one
+        const cells = (el) => [...el.querySelectorAll('.dg b')].map((b) => getComputedStyle(b).backgroundColor), all = [...document.querySelectorAll('.dp-choice')].map(cells), none = all[0].at(-1);
+        const facts = document.querySelector('.dp-facts'), sky = M.commsIntel(p, map).forecast;
+        out.says.push([map, all.map((c) => c.filter((x) => x !== none).length).join(''), cells(facts).filter((x) => x !== none).length, T.shown('.dp-go small') && document.querySelector('.dp-go small').textContent === sky && facts.textContent.includes('天候' + sky), /〜|｜/.test(facts.textContent), [...facts.querySelectorAll('dt')].at(-1).textContent]);
       }
       return out;
     });
     // 568×320 has no room for all five exits: there they scroll
-    check(D + '出撃: map buttons, exits, route line and deploy button in one view at ' + w + 'x' + h, !hidden.filter((x) => w > 568 || !x.endsWith(' .dp-ex li')).length, hidden);
+    check(D + '出撃: map buttons, exits, route line and deploy button in one view at ' + w + 'x' + h, S.maps === 4 && !S.hidden.filter((x) => w > 568 || !x.endsWith(' .dp-ex li')).length, S.hidden);
+    check(D + '出撃: with jobs and a rumour on every map the buttons stay one row of 44 to 47 px, nothing breaks a rule at ' + w + 'x' + h, S.high >= 44 && S.high <= 47 && !S.bad.length, [S.high, ...S.bad.slice(0, 6)]);
+    check(D + '出撃: each map shows a danger of its own, the weather stands on the deploy button, the 通信室 reports at ' + w + 'x' + h, S.says.every(([, all, own, sky, odd, last], i) => all === '1234' && own === i + 1 && sky && !odd && last === '通信室'), S.says);
   }
+  // the facts below the map, with everything the 通信室 can tell
+  for (const map of await look(() => Object.keys(window.__T.M.MAPS))) {
+    await look((map) => { const p = window.__T.fresh(8); p.flags.map = map; p.hideout.comms = 3; window.__fog.App.show('hub', 'deploy'); }, map);
+    await settle();
+    await look(() => document.querySelector('.dp-facts').scrollIntoView({ block: 'end' }));
+    const bad = await look(() => window.__T.rules('#scr-hub'));
+    if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-出撃_' + map + '.png') });
+    check(D + '出撃: the facts of ' + map + ' with the report of the 通信室: shared layout rules', !bad.length, bad.slice(0, 6));
+  }
+  // the longest names there are, in every slot and in the rumour
+  await look(() => {
+    const T = window.__T, M = T.M, p = T.fresh(20, 2486400), all = Object.values(M.ITEMS), long = (f) => M.newItem(all.filter(f).sort((a, b) => b.name.length - a.name.length)[0].id), lo = p.loadout;
+    for (const k of ['armor', 'helmet', 'aux', 'rig', 'backpack']) lo[k] = long((d) => d.type === k);
+    lo.primary = long((d) => d.type === 'weapon' && d.wclass !== 'pistol'); lo.secondary = long((d) => d.type === 'weapon' && d.wclass === 'pistol');
+    const lock = Object.values(M.LOCK_BY_ID).sort((a, b) => (M.MAPS[b.map].name + b.zone + b.box).length - (M.MAPS[a.map].name + a.zone + a.box).length)[0];
+    p.rumor = { id: all.filter((d) => d.rarity === 6).sort((a, b) => b.name.length - a.name.length)[0].id, map: lock.map, lock: lock.id, until: M.shopRound(p) + 2 };
+    window.__fog.App.show('hub', 'deploy');
+  });
+  await rules('出撃 longest names');
+  await look(() => { for (const e of document.querySelectorAll('.lo-list, .dp-news')) e.scrollIntoView({ block: 'end' }); });
+  await rules('出撃 longest names, further down');
 
   // empty rifles: the longest price the button has to hold
   await look(() => {
@@ -296,18 +345,40 @@ async function run(width, height, notch) {
   await clean();
 
   // ------------------------------------------------------------------ 隠れ家
-  for (const lv of [0, 1, 3]) {
+  const modules = await look(() => window.__T.M.MODULE_IDS);
+  check(D + '隠れ家: six modules, the 通信室 last', modules.length === 6 && modules.at(-1) === 'comms', modules);
+  for (const lv of [0, 1, 2, 3]) {
     await look((lv) => {
       const T = window.__T, p = T.fresh(lv ? 5 + lv : 1, 60000);
-      for (const m of T.M.MODULE_IDS || ['bench', 'store', 'med', 'net', 'safe']) p.hideout[m] = lv;
+      for (const m of T.M.MODULE_IDS) p.hideout[m] = lv;
       if (lv) { T.put('j_bolts'); T.put('j_wires'); p.hideout.tray = [T.M.newItem('v_battery')]; }
       window.__fog.App.show('hub', 'hideout');
     }, lv);
-    for (const m of ['bench', 'store', 'med', 'net', 'safe']) {
+    for (const m of lv === 2 ? ['bench', 'comms'] : modules) {
       await look((m) => { const b = document.querySelector('.ho-mod[data-id="' + m + '"]'); if (b.getAttribute('aria-selected') !== 'true') b.click(); }, m);
       await rules('隠れ家 ' + m + ' Lv ' + lv);
     }
   }
+  // the list of the modules: all six at once, on the smallest screen the chosen one; building does not send it back to the top
+  await look(() => {
+    const T = window.__T, p = T.fresh(20, 900000);
+    p.stash.items = [];
+    for (const m of T.M.MODULE_IDS) p.hideout[m] = m === 'comms' ? 0 : 1;
+    for (const [id, n] of T.M.MODULES.comms.levels[0].items) for (let i = 0; i < n; i++) T.put(id);
+    window.__fog.App.show('hub', { tab: 'hideout', id: 'comms' });
+  });
+  await settle();
+  const mods = () => look(() => { const l = document.querySelector('.ho-mods'), on = l.querySelector('.ho-mod.on'); return { all: [...l.querySelectorAll('.ho-mod')].map((e) => window.__T.shown(e)), on: window.__T.shown(on) && on.dataset.id, top: Math.round(l.scrollTop), lv: window.__fog.G.profile.hideout.comms }; });
+  const m1 = await mods();
+  await look(() => { const l = document.querySelector('.ho-mods'); window.__tops = []; new MutationObserver(() => window.__tops.push(Math.round(document.querySelector('.ho-mods').scrollTop))).observe(l.closest('.hub-pane'), { childList: true, subtree: true }); });
+  await look(() => document.querySelector('.ho-up[data-id="comms"]').click());
+  await page.waitForSelector('#modal.on .btn.primary');
+  await page.waitForTimeout(320);
+  await press('#modal .btn.primary');
+  await page.waitForFunction(() => window.__fog.G.profile.hideout.comms === 1);
+  const m2 = await mods(), tops = await look(() => window.__tops);   // right after the redraw, before a list could glide back
+  check(D + '隠れ家: the sixth module in sight when it is opened, and at once after building it', m1.on === 'comms' && m2.on === 'comms' && m2.lv === 1 && tops.length > 0 && tops.every((t) => Math.abs(t - m1.top) < 2) && (height < 345 || (m1.all.length === 6 && m1.all.every(Boolean))), { m1, m2, tops });
+  await clean();
   await look(() => { const T = window.__T, p = T.fresh(4, 60000); p.hideout.bench = 1; window.__fog.App.show('hub', { tab: 'hideout', id: 'r_a9' }); });
   await look(() => document.querySelector('.ho-rc[data-rc="r_a9"] .ho-chip.short').setAttribute('data-first', ''));
   await press('.ho-rc[data-rc="r_a9"] .ho-chip[data-first]');
@@ -348,6 +419,23 @@ async function run(width, height, notch) {
     return document.querySelector('[data-act="mode"][data-v="sell"]').getAttribute('aria-selected') === 'true' && row?.dataset.item === id && window.__T.shown(row.querySelector('.of-sell'));
   }, hot[0]));
   await rules('取引 売る');
+  // a row with every mark it can get: wanted at the moment, for a job, for a collection, for the 隠れ家
+  await look(() => {
+    const T = window.__T, M = T.M, p = window.__fog.G.profile, was = [p.flags.demand, p.stash.items, p.tasks];
+    window.__undo = () => { [p.flags.demand, p.stash.items, p.tasks] = was; window.__fog.App.show('hub', { tab: 'trade', mode: 'sell' }); };
+    p.stash.items = []; p.tasks = { ...p.tasks, na_shelf: { state: 'active', progress: 0 } };
+    for (let r = 5; r < 900 && M.hotCat(p) !== 'medsup'; r++) p.flags.demand = r * 3;
+    const sup = Object.values(M.ITEMS).filter((d) => d.cat === 'medsup').sort((a, b) => b.name.length - a.name.length);
+    for (const id of ['g_steth', 'g_petri', ...sup.slice(0, 4).map((d) => d.id)]) T.put(id);
+    window.__fog.App.show('hub', { tab: 'trade', mode: 'sell' });
+    document.querySelector('.tr-win').scrollIntoView({ block: 'start' });
+  });
+  await settle();
+  const marks = await look(() => [Math.max(...[...document.querySelectorAll('.of.sell')].map((e) => e.querySelectorAll('.tag').length)), ...window.__T.rules('#scr-hub')]);
+  if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-取引_印.png') });
+  check(D + '取引: a row of 売る with several marks and a long name keeps them inside', marks[0] >= 2 && marks.length === 1, marks.slice(0, 7));
+  await look(() => window.__undo());
+  await settle();
   await press('[data-act="hot"][data-id="' + hot[1] + '"]');
   check(D + '取引: a packed one leads to 倉庫', await look(() => document.querySelector('.hub-tab[data-tab="stash"]').getAttribute('aria-selected') === 'true' && /倉庫の画面から売れる/.test(document.querySelector('.toast')?.textContent)));
   if (phone && land && height <= 480) {
@@ -612,6 +700,21 @@ async function run(width, height, notch) {
     return [...document.querySelectorAll('.tk-bar > i')].map((i) => (getComputedStyle(i).backgroundColor === green) === !!i.closest('.st-done'));
   });
   check(D + '依頼: only a job with a reward waiting has a green bar', bars.length >= 4 && bars.every(Boolean), bars);
+  await look(() => {   // more running jobs than fit: chips for the maps stand above them
+    const T = window.__T, p = T.fresh(9); window.__was = window.__fog.G.profile.tasks;
+    for (const t of T.M.ALL_TASKS) if (t.goal.map) p.tasks[t.id] = { state: 'active', progress: 0 };
+    window.__fog.App.show('hub', 'tasks');
+  });
+  await rules('依頼 every map');
+  const chips = await look(() => { const c = [...document.querySelectorAll('[data-act="place"]')], r = c.map((e) => e.getBoundingClientRect()); return { names: c.map((e) => e.textContent), rows: new Set(r.map((q) => Math.round(q.top))).size, high: document.querySelector('[data-act="place"]').parentElement.offsetHeight }; });
+  check(D + '依頼: a chip for each map, all in one row', chips.names.length === 6 && new Set(chips.names).size === 6 && chips.rows === 1 && chips.high < 50, chips);
+  await look(() => {
+    const p = window.__T.fresh(3, 60000), set = (id, state, progress) => { p.tasks[id] = { state, progress }; };
+    set('first_run', 'claimed', 1); set('port_call', 'claimed', 1); set('stray_cull', 'done', 5); set('port_spool', 'done', 1); set('lost_data', 'active', 1); set('power_on', 'active', 0);
+    window.__T.put('v_drive');
+    window.__fog.App.show('hub', 'tasks');
+  });
+  await settle();
   check(D + '依頼: only an open job counts', await look(() => !document.querySelector('.st-locked .tk-goal > .num') && document.querySelector('[data-task="lost_data"] .tk-goal > .num').textContent === '1/2'));
   check(D + '依頼: the first reward can be taken without scrolling', await look(() => window.__T.shown('[data-act="claim"]')) || height < 330);
   await press('summary[data-k="claimed"]');
@@ -677,14 +780,31 @@ async function run(width, height, notch) {
   const journal = (n) => look((k) => { const T = window.__T, p = T.fresh(6); p.flags.recordings = T.M.RECORDINGS.slice(0, k).map((r) => r.id); window.__fog.App.show('hub', 'records'); }, n);
   await journal(0);
   await settle();
-  const cols = await look(() => { const s = [...document.querySelectorAll('.sg-station')].map((e) => e.getBoundingClientRect()); return { names: [...document.querySelectorAll('.sg-station h4')].map((e) => e.textContent).join(), x: new Set(s.map((r) => Math.round(r.left))).size, w: new Set(s.map((r) => Math.round(r.width))).size, h: new Set(s.map((r) => Math.round(r.height))).size }; });
-  check(D + '記録: three stations side by side or below each other, none left over', cols.names === '霧浜港務局,潮見消防隊,黒崎船渠' && cols.x === (width - (notch ? 94 : 0) >= 740 ? 3 : 1) && cols.w === 1 && (cols.x === 1 || cols.h === 1), cols);
+  const cols = await look(() => {
+    const s = [...document.querySelectorAll('.sg-station')].map((e) => e.getBoundingClientRect()), n = (k) => new Set(s.map((r) => Math.round(r[k]))).size, rows = Map.groupBy ? [...Map.groupBy(s, (r) => Math.round(r.top)).values()] : [s];
+    return { names: [...document.querySelectorAll('.sg-station h4')].map((e) => e.textContent).join(), want: Object.values(window.__T.M.STATIONS).map((x) => x.name).join(), n: s.length, x: n('left'), y: n('top'), w: n('width'), even: rows.every((l) => l.length === rows[0].length && l.every((r) => Math.abs(r.height - l[0].height) < 1)) };
+  });
+  const across = width >= 1200 ? 4 : width - (notch ? 94 : 0) >= 740 ? 2 : 1;
+  check(D + '記録: four stations below each other, two by two or in one row, none left over', cols.names === cols.want && cols.n === 4 && cols.x === across && cols.y === 4 / across && cols.w === 1 && cols.even, cols);
   await rules('記録 empty');
+  const lines = (n) => page.waitForFunction((k) => { const l = [...document.querySelectorAll('.sg-finale p')]; return l.length === k && l.every((e) => getComputedStyle(e).opacity === '1'); }, n, { timeout: 5000 }).then(() => true, () => false);
   await journal(6);
-  check(D + '記録: ミナト speaks after the port and the refinery', await look(() => document.querySelectorAll('.sg-finale p').length === 1 && !!document.querySelector('.sg-how')));
+  check(D + '記録: ミナト speaks after the port and the refinery', await lines(1) && await look(() => !!document.querySelector('.sg-how')));
   await journal(9);
-  await page.waitForFunction(() => [...document.querySelectorAll('.sg-finale p')].every((e) => getComputedStyle(e).opacity === '1'), null, { timeout: 4000 }).catch(() => {});
-  check(D + '記録: … and once more when all nine are there', await look(() => { const l = [...document.querySelectorAll('.sg-finale p')]; return l.length === 2 && /真鍮の面/.test(l[1].textContent) && l.every((e) => e.checkVisibility({ opacityProperty: true })) && !document.querySelector('.sg-how'); }));
+  check(D + '記録: … a second time after the shipyard, the search goes on', await lines(2) && await look(() => /真鍮の面/.test(document.querySelectorAll('.sg-finale p')[1].textContent) && !!document.querySelector('.sg-how')));
+  await journal(12);
+  // one after the other: at no moment is a line easier to read than the one before it
+  const told = await look(async () => {
+    const l = [...document.querySelectorAll('.sg-finale p')], seen = [], t0 = performance.now();
+    for (let ok = true; ok && performance.now() - t0 < 5000;) {
+      const o = l.map((e) => +getComputedStyle(e).opacity);
+      if (o.some((v, i) => i && v > o[i - 1] + 0.02)) { seen.push(o.map((v) => v.toFixed(2)).join(' ') + ' after ' + Math.round(performance.now() - t0) + ' ms'); ok = false; }
+      if (o.every((v) => v === 1)) break;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return { n: l.length, early: seen, gap: l.slice(1).map((e, i) => Math.round(e.getBoundingClientRect().top - l[i].getBoundingClientRect().bottom)) };
+  });
+  check(D + '記録: … and the whole when all twelve are there: three lines in their order, with a gap between them', told.n === 3 && !told.early.length && told.gap.every((g) => g >= 6) && await lines(3) && await look(() => /岬の灯/.test(document.querySelectorAll('.sg-finale p')[2].textContent) && !document.querySelector('.sg-how')), told);
   await rules('記録 complete');
   await press('.rc-tabs [data-act="stats"]');
   await rules('記録 戦績 new');
@@ -705,7 +825,7 @@ async function run(width, height, notch) {
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
-  check(D + '図鑑: counts everything, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  check(D + '図鑑: counts all 3,279 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/3279') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   check(D + '図鑑: the wall goes on', await look(() => { const r = document.querySelector('.dx-wall').getBoundingClientRect(); document.body.classList.remove('scr-fresh'); return [.42, .5, .58].some((y) => [.2, .5, .8].some((k) => document.elementFromPoint(r.left + r.width * k, r.top + r.height * y)?.closest('.dx-c'))); }));   // one height alone can lie between two rows
@@ -755,8 +875,20 @@ async function run(width, height, notch) {
   await look(() => { window.__fog.App.show('hub', 'settings'); });
   await rules('設定');
   await press('[data-k="tune"]:last-child');
-  const tune = await look(() => { const b = [...document.querySelectorAll('[data-k="tune"]')], r = b.map((e) => e.getBoundingClientRect()), row = b[0].closest('.st-row').getBoundingClientRect(); return { n: b.length, line: new Set(r.map((q) => Math.round(q.top))).size, inside: r.every((q) => q.left >= row.left && q.right <= row.right), on: b.map((e) => e.getAttribute('aria-checked')).join(), set: window.__fog.G.profile.settings.tune === b[1].dataset.v }; });
-  check(D + '設定: both tunes in one row, the second can be chosen', tune.n === 2 && tune.line === 1 && tune.inside && tune.on === 'false,true' && tune.set, tune);
+  const tune = await look(() => { const b = [...document.querySelectorAll('[data-k="tune"]')], r = b.map((e) => e.getBoundingClientRect()), row = b[0].closest('.st-row').getBoundingClientRect(); return { names: b.map((e) => e.textContent).join(), line: new Set(r.map((q) => Math.round(q.top))).size, inside: r.every((q) => q.left >= row.left && q.right <= row.right), on: b.map((e) => e.getAttribute('aria-checked')).join(), set: window.__fog.G.profile.settings.tune === b.at(-1).dataset.v }; });
+  check(D + '設定: three tunes in one row, the last can be chosen', tune.names === '十三番船の灯,引き潮,岬の灯' && tune.line === 1 && tune.inside && tune.on === 'false,false,true' && tune.set, tune);
+  await look(() => document.querySelector('[data-k="tune"]').closest('.st-row').scrollIntoView({ block: 'center' }));
+  await rules('設定 音');
+  await look(() => document.querySelector('.st-credit').scrollIntoView({ block: 'end' }));
+  await rules('設定 end');
+  // the news of the version: read without scrolling, except on the two smallest phones
+  await press('[data-st="news"]');
+  await page.waitForTimeout(320);
+  await rules('設定 新しくなったこと', '#modal');
+  const card = await look(() => { const n = document.querySelector('.news'); return { over: n.scrollHeight - n.clientHeight, close: window.__T.shown('.news-dlg [data-close]'), text: n.textContent }; });
+  check(D + 'news: the whole card without scrolling, its button in sight', (card.over <= 1 || width === 320 || height === 320) && card.close, card);
+  await press('.news-dlg [data-close]');
+  await page.waitForTimeout(260);
 
   if (!phone) {
     // a held key must not answer the question it has just opened
@@ -917,7 +1049,7 @@ async function still() {
     await frame();
     return { ending, loot: document.querySelector('.rs-t.big .num').textContent };
   });
-  check('reduced motion: ending and numbers without animation', seen.ending === '1,1' && seen.loot === '4,321 CR', seen);
+  check('reduced motion: ending and numbers without animation', seen.ending === '1,1,1' && seen.loot === '4,321 CR', seen);
 }
 
 /** The card of the news: once for who knows an earlier version, never for a newcomer, again from 設定. And the way back from a link. */
@@ -936,7 +1068,7 @@ async function newsAndBack() {
   await page.locator('.news-dlg [data-close]').tap();
   await page.evaluate(() => window.__fog.App.show('hub', 'settings'));
   await page.waitForTimeout(900);
-  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === '0.8'));
+  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.id === '0.9'));
   await page.locator('[data-st="news"]').tap();
   check('news: again from 設定', await page.evaluate(() => !!document.querySelector('.news-dlg')));
   await page.waitForTimeout(400);

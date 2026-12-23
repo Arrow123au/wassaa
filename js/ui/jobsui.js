@@ -111,7 +111,7 @@ const MANY = 6;
 const isAt = (t, id) => (id === 'home' ? !goalPlace(t.goal) || t.goal.type === 'handover' : goalPlace(t.goal) === MAPS[id].name || (goalPlace(t.goal) && (t.goal.map === 'any' || t.goal.type === 'streak')));
 /** Chips over a long list of running jobs. */
 function placeChips(p, list) {
-  const l = [['all', 'すべて'], ...Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level).map((m) => [m.id, m.name.slice(2)]), ['home', '納品など']].filter(([k]) => k === 'all' || list.some((t) => isAt(t, k)));
+  const l = [['all', 'すべて'], ...Object.values(MAPS).filter((m) => (m.minLevel || 1) <= p.level).map((m) => [m.id, m.name.slice(2).replace('地区', '')]), ['home', '納品']].filter(([k]) => k === 'all' || list.some((t) => isAt(t, k)));
   if (list.length <= MANY) { place = 'all'; return ''; }
   if (!l.some(([k]) => k === place)) place = 'all';
   return '<div class="tr-cats" role="group" aria-label="場所で絞る">' + l.map(([k, name]) => '<button class="chip-btn' + (place === k ? ' on' : '') + '" type="button" data-act="place" data-v="' + k + '" aria-pressed="' + (place === k) + '">' + esc(name) + '</button>').join('') + '</div>';

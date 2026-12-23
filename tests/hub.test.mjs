@@ -18,6 +18,8 @@ import { def, newItem } from '../js/game/itemutil.js';
 import { clinicOffer, insuranceCost, repairOffer } from '../js/game/care.js';
 import { shopRound } from '../js/game/shop.js';
 import { TRADER_IDS } from '../js/data/traders.js';
+import { HUB_TUNES, TUNES } from '../js/core/music.js';
+import { commsIntel } from '../js/game/intel.js';
 import { Raid } from '../js/raid/raid.js';
 import { upToDate } from '../tools/preload.mjs';
 
@@ -70,6 +72,9 @@ test('running text: a line ends between phrases, never inside a word', () => {
   assert.equal(cut('棚の真ん中にある取っ手を、お守りのように引き抜いた者だけが、一か所の鍵を開けられる。'), '棚の|真ん中にある|取っ手を、|お守りのように|引き抜いた|者だけが、|一か所の|鍵を|開けられる。');
   assert.equal(cut('弾が詰まったら「直す」。傷んだ銃ほどよく詰まる。修理はヨイチの店で'), '弾が|詰まったら|「直す」。|傷んだ|銃ほどよく|詰まる。|修理は|ヨイチの店で');
   assert.equal(cut('次は60,000 CR分の戦利品を持ち帰れ'), '次は|60,000 CR分の|戦利品を|持ち帰れ');
+  // a short name in quotes is one word; a longer one may still break
+  assert.equal(cut('設定の拠点の曲に「岬の灯」を追加した。灯台の灯は消えたままだ。'), '設定の|拠点の|曲に|「岬の灯」を|追加した。|灯台の|灯は|消えたままだ。');
+  assert.match(cut('彼は「沖に出た最後の船を待っている」と言った。'), /「沖に\|出た\|/);
   // no piece of any text of the game is so long that a narrow card has to cut it
   for (const d of Object.values(ITEMS)) for (const s of cut(d.desc).split('|')) assert.ok(s.length <= 17, d.id + ' ' + s);
 });
@@ -97,7 +102,7 @@ test('journal: ミナト answers after the port and the refinery, after the ship
   const [first, second, third] = lines(RECORDINGS.map((r) => r.id));
   assert.match(first, /まだ名前の欄が空白だったよ。/);
   assert.equal(second, '「名簿に載らなかった男が、もう一人いる。水門を押さえて残った棟梁だ。……今は真鍮の面をかぶって、誰も通さない。」');
-  assert.match(third, /消えた灯台から降りてこない/);
+  assert.match(third, /灯台から降りてこない/);
 });
 
 test('journal: the steps leave only with the last recording, and the cover then speaks of four stations', () => {
@@ -203,6 +208,31 @@ test('記録: a raid adds locks, time outside, heads, the farthest kill and the 
   assert.equal(old.stats.unlocked, 0);
   assert.equal(spanText(3600 * 5), '5時間');
   assert.equal(spanText(59), '0分');
+});
+
+test('出撃: every map has a danger of its own, in the order in which the maps open', () => {
+  const list = Object.keys(MAPS).sort((a, b) => (MAPS[a].minLevel || 1) - (MAPS[b].minLevel || 1)).map((id) => AREA[id]);
+  assert.deepEqual(list.map((a) => a.danger), [1, 2, 3, 4]);
+  assert.equal(new Set(list.map((a) => a.word)).size, list.length);
+});
+
+test('出撃: the forecast names two weathers as a choice, not as a course of time, and the 通信室 makes it certain', () => {
+  for (const map of Object.keys(MAPS)) for (let raids = 0; raids < 12; raids++) {
+    const p = newProfile();
+    p.level = 12; p.stats.raids = raids;
+    const guess = commsIntel(p, map);
+    assert.match(guess.forecast, /^[^か〜]+か[^か〜]+の見込み$/, map + ' ' + raids);
+    assert.ok(guess.forecast.replace('の見込み', '').split('か').includes(guess.cond.label), guess.forecast);
+    p.hideout.comms = 2;
+    assert.equal(commsIntel(p, map).forecast, guess.cond.label + '（確定）');
+  }
+});
+
+test('音楽: three tunes for the hub, each recording with a volume and a join of its own', () => {
+  assert.deepEqual(HUB_TUNES.map((id) => TUNES[id].name), ['十三番船の灯', '引き潮', '岬の灯']);
+  // measured: with 0.56 and a join of 3.6 s 「岬の灯」 played 3.4 LU below the others and fell into a hole of 2.5 s at every join
+  assert.ok(Math.abs(TUNES.capehorn.gain - 0.83) < 0.04, 'gain ' + TUNES.capehorn.gain);
+  assert.ok(TUNES.capehorn.join >= 6, 'join ' + TUNES.capehorn.join);
 });
 
 test('出撃: 「よく出る品」 names goods that do lie there clearly more often than on the other maps', () => {

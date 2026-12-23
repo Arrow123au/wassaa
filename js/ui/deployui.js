@@ -1,4 +1,3 @@
-import { commsIntel } from '../game/intel.js';
 // 出撃 (hub): the map, the state of the body, the loadout, news from the traders and the way out into the fog.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
@@ -9,6 +8,7 @@ import { allItems } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
 import { bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
+import { commsIntel } from '../game/intel.js';
 import { inDex } from '../game/dex.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
@@ -17,7 +17,7 @@ import { MAPS, mapById } from '../data/maps.js';
 import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
-import { nms, ph, tx } from './dialog.js';
+import { nm, nms, ph, tx } from './dialog.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
@@ -56,7 +56,7 @@ function slotRow(lo, k) {
     meta = '<span class="num">' + it.g.w + '×' + it.g.h + '</span> · ' + (it.g.items.length ? it.g.items.length + '点入り' : '空');
   }
   return '<div class="lo-row r' + (d.rarity || 1) + '"><div class="lo-ic">' + itemImg(d) + '</div>' +
-    '<div class="lo-tx"><span class="lo-slot">' + label + '</span><span class="lo-name">' + esc(d.name) + '</span>' +
+    '<div class="lo-tx"><span class="lo-slot">' + label + '</span><span class="lo-name">' + nm(d.name) + '</span>' +
     (meta ? '<span class="lo-meta">' + meta + '</span>' : '') + '</div></div>';
 }
 /** The slots with nothing in them: one quiet row together. */
@@ -108,7 +108,7 @@ function newsHTML(p) {
   const back = safe(() => returnsReady(p), { items: [], waiting: 0 }), ru = safe(() => rumorNow(p));
   let h = '';
   if (back.waiting) h += newsRow('insure', '', svg('shield'), ph('保険の装備 ' + back.waiting + '点'), ph('見つかった。次の出撃のあとに届く'));
-  if (ru) h += newsRow('rumor', 'r6', itemImg(ru.d, false, '', 44, !inDex(p, ru.d.id)), ph('噂：' + ru.d.name), ph(MAPS[ru.l.map].name + '・' + ru.l.zone + '、|鍵のかかった' + ru.l.box + '。|あと' + ru.left + '回の出撃まで'));
+  if (ru) h += newsRow('rumor', 'r6', itemImg(ru.d, false, '', 44, !inDex(p, ru.d.id)), ph('噂：' + ru.d.name), ph(MAPS[ru.l.map].name + '・' + ru.l.zone + '、|鍵のかかった|' + ru.l.box + '。|あと' + ru.left + '回の出撃まで'));
   const hot = safe(() => hotDemand(p), []), cat = safe(() => hotCat(p));
   if (hot.length) h += newsRow('hot', '', svg('coin'), ph('いま高く売れる品'), (cat ? ph(CAT_NAMES[cat] + 'すべて') + '、' : '') + nms(hot.map((id) => def(id).name), '、'));
   return h && '<section class="panel dp-news"><header class="card-h"><h3>知らせ</h3></header>' + h + '</section>';
@@ -138,15 +138,15 @@ function tipsHTML(open) {
     tips.map(([a, b]) => '<li><span><b>' + tx(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
 }
 
-// What sets the areas apart. danger: how hard it is to get in and out alive (docs/SYSTEMS.md §14: about 44, 30 and 24 of 100 raids);
-// loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
+// What sets the areas apart. danger: 1 to 4, a step for each map that is harder to get out of alive than the one before (measured in
+// docs/SYSTEMS.md §14); loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
 export const AREA = {
   port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
   refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療器材' },
   shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
-  cape: { danger: 3, word: '極めて高い', loot: '電子部品・工具・事務用品' },
+  cape: { danger: 4, word: '極めて高い', loot: '電子部品・工具・事務用品' },
 };
-const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b></i>'; };
+const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b><b></b></i>'; };
 
 function mapCardHTML(p, m) {
   const url = minimapURL(m), ru = safe(() => rumorNow(p));
@@ -154,10 +154,10 @@ function mapCardHTML(p, m) {
   const choices = Object.values(MAPS).map((dest) => {
     const locked = p.level < (dest.minLevel ?? 1), n = locked ? 0 : jobs(dest.id), rumor = !locked && ru && ru.l.map === dest.id;
     const selected = dest === m;
-    // every map name starts with a two-character place name: a narrow button breaks there and nowhere else
+    // every map name starts with a two-character place name: narrow buttons break there and nowhere else, all of them alike
     return '<button type="button" class="dp-choice" data-act="map" data-map="' + esc(dest.id) +
       '" aria-pressed="' + selected + '"' + (locked ? ' disabled' : ' aria-label="' + esc(dest.name) + '、危険度' + (AREA[dest.id] || AREA.port).word + (n ? '、依頼' + n + '件' : '') + (rumor ? '、噂あり' : '') + '"') + '>' +
-      '<span>' + ph(dest.name.slice(0, 2) + '|' + dest.name.slice(2)) +
+      '<span><span class="ph"><span class="pl">' + esc(dest.name.slice(0, 2)) + '</span>' + esc(dest.name.slice(2)) + '</span>' +
       '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) +
         (n ? '<span class="dp-mk">' + svg('tasks') + '<b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '</span>' : '')) + '</small></span></button>';
   }).join('');
@@ -176,9 +176,9 @@ function mapCardHTML(p, m) {
     (() => {
       const ci = safe(() => commsIntel(p, m.id), null);
       const wText = ci ? esc(ci.forecast) : '出るたびに変わる';
-      const intel = ci && ci.commsLv >= 1 ? '<div><dt>通信室</dt><dd>' + ph('受信機：' + ci.radioZone +
-        (ci.commsLv >= 2 && ci.dropAt != null ? '｜物資箱：残り' + ci.dropLeftText + '頃' : '') +
-        (ci.commsLv >= 3 && ci.chanceExtracts.length ? '｜' + ci.chanceExtracts.map((e) => e.name + (e.open ? '：開放' : '：閉鎖')).join('・') : '')) + '</dd></div>' : '';
+      const intel = ci && ci.commsLv >= 1 ? '<div><dt>通信室</dt><dd>' + ph('受信機は' + ci.radioZone +
+        (ci.commsLv >= 2 && ci.dropAt != null ? '、|物資箱は残り' + ci.dropLeftText + '頃' : '') +
+        (ci.commsLv >= 3 && ci.chanceExtracts.length ? '、|' + ci.chanceExtracts.map((e) => e.name + (e.open ? 'は開放' : 'は閉鎖')).join('、|') : '')) + '</dd></div>' : '';
       return '<dl class="dp-facts"><div><dt>危険</dt><dd>' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
         '<div><dt>制限</dt><dd><b class="num">' + fmtTime(RAID.timeLimit) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + intel + '</dl>';
     })() +
@@ -284,7 +284,7 @@ export const Deploy = {
         '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + noteLine(notes[0]) + '</span>' +
             (notes.length > 1 ? '<span class="dp-more">ほか' + (notes.length - 1) + '件</span>' : '') + '<span class="dp-see">整える' + svg('chevron') + '</span></button>'
             : kit && warn ? '' : '<div class="dp-state ok">' + svg('check') + ph('準備完了') + '</div>') +
-        '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-map-name">' + esc(map.name) + '</span>' + svg('chevron') + '</button></div>' +
+        '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
     setHTML(el, html);

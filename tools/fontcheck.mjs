@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** ASCII, then the Japanese ranges: CJK punctuation, kana, CJK ideographs (ext A, unified, compatibility), full-width forms. */
+/** ASCII; the signs that stand between figures (· × – — … → −); the Japanese ranges: CJK punctuation, kana, CJK ideographs (ext A,
+ *  unified, compatibility), full-width forms. */
 const ASCII = [[0x21, 0x7e]];
+const SIGNS = [0xb7, 0xd7, 0x2013, 0x2014, 0x2026, 0x2192, 0x2212].map((c) => [c, c]);
 const JAPANESE = [[0x21, 0x7e], [0x3000, 0x30ff], [0x31f0, 0x31ff], [0x3400, 0x4dbf], [0x4e00, 0x9fff], [0xf900, 0xfaff], [0xff00, 0xffef]];
 
 /** The bundled fonts and the ranges each must cover. Other symbols may fall back; the source fonts lack some of them. */
@@ -20,7 +22,7 @@ export const FONTS = [
   { file: 'ZenKakuGothicNew-Medium.woff2', ranges: JAPANESE },
   { file: 'ZenKakuGothicNew-Bold.woff2', ranges: JAPANESE },
   { file: 'DelaGothicOne-Regular.woff2', ranges: JAPANESE },
-  { file: 'BigShouldersDisplay.woff2', ranges: ASCII },
+  { file: 'BigShouldersDisplay.woff2', ranges: [...ASCII, ...SIGNS] },
 ];
 
 const KNOWN_TAGS = ['cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm', 'glyf', 'loca', 'prep',

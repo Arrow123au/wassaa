@@ -281,7 +281,7 @@ function showHub(arg) {
   }
 }
 
-/** 「BETA 0.8 で変わったこと」, once, when somebody who knows an earlier version comes in. Never over another dialog: then the next time. */
+/** 「BETA … で変わったこと」, once, when somebody who knows an earlier version comes in. Never over another dialog: then the next time. */
 function offerNews() {
   if ('dev' in G.params && !('news' in G.params)) return;      // tests and tools start in the middle of things
   setTimeout(() => {

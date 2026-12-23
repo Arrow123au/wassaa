@@ -1,6 +1,6 @@
-// 隠れ家 (hideout) hub pane: the five modules side by side and the chosen one with what it does now (recipes of the 作業台, tray of
-// the 漂着網), what the next level brings and what is missing for it. Registered as Panes.hideout by js/ui/screens.js. Logic lives in js/game/hideout.js; every value from
-// items/profile goes into HTML through esc().
+// 隠れ家 (hideout) hub pane: the six modules side by side and the chosen one with what it does now (recipes of the 作業台, tray of the
+// 漂着網, report of the 通信室), what the next level brings and what is missing for it. Registered as Panes.hideout by js/ui/screens.js.
+// Logic lives in js/game/hideout.js; every value from items/profile goes into HTML through esc().
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
@@ -83,24 +83,25 @@ function trayHTML(p, lv) {
     '</section>';
 }
 
-/** What the next level brings and costs. The bench also shows what it will be able to make. */
+/** What the 通信室 has heard about the next raid on the chosen map: more with every level. */
 function commsHTML(p, lv) {
   if (lv <= 0) return '';
   const info = safe(() => commsIntel(p, p.flags?.map), null);
   if (!info) return '';
-  const rows = [['対象地域', esc(info.mapName)], ['霧中通信', esc(info.radioZone) + ' 付近で電波']];
+  const rows = [['対象地域', ph(info.mapName)], ['霧中通信', tx(info.radioZone + '付近で電波')]];
   if (lv >= 2) {
-    rows.push(['現地天候', esc(info.forecast) + '（' + esc(info.note) + '）']);
-    rows.push(['封鎖物資箱', info.dropAt != null ? '残り ' + esc(info.dropLeftText) + ' 頃に投下予定' : '投下なし']);
+    rows.push(['現地天候', tx(info.cond.label + 'で確定。' + info.note)]);
+    rows.push(['封鎖物資箱', info.dropAt != null ? ph('残り' + info.dropLeftText + '頃に|投下予定') : '投下なし']);
   }
   if (lv >= 3) {
-    for (const ex of info.chanceExtracts) rows.push([esc(ex.name), ex.open ? '開放を確認（脱出可能）' : '閉鎖中（使用不可）']);
-    if (info.paidSummary) rows.push(['有料通過', esc(info.paidSummary)]);
+    for (const ex of info.chanceExtracts) rows.push([esc(ex.name), ph(ex.open ? '開放を確認。|脱出に使える' : '閉鎖中。|使えない')]);
+    if (info.paidSummary) rows.push(['有料通過', ph(info.paidSummary)]);
   }
-  return '<section class="ho-sub"><header class="ho-sub-h"><h4>次回の傍受報告</h4><span class="ho-sub-s">出撃準備タブにも表示</span></header>' +
+  return '<section class="ho-sub"><header class="ho-sub-h"><h4>次回の傍受報告</h4><span class="ho-sub-s">' + ph('「出撃」の画面にも|表示される') + '</span></header>' +
     '<dl class="dp-facts">' + rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
 }
 
+/** What the next level brings and costs. The bench also shows what it will be able to make. */
 function nextHTML(p, id, lv, chk) {
   const next = levelData(id, lv + 1);
   if (!next) return '<p class="ho-note ho-max">' + svg('check') + 'これ以上は強化できない</p>';
@@ -123,13 +124,13 @@ function moduleCard(p, id) {
     (cur ? '<p class="ho-now">' + svg('check') + '<span>' + tx(cur.effect) + '</span></p>' : '') + use + nextHTML(p, id, lv, chk) + '</article>';
 }
 
-/** The five modules: one button each, with the level and what waits there. */
+/** The six modules: one button each, with the level and what waits there. */
 function modTile(p, id, on) {
   const m = MODULES[id], lv = moduleLevel(p, id), chk = check(p, id), n = id === 'net' ? trayOf(p).length : 0;
   const mark = n ? '<b class="ho-mark num">' + n + '</b>' : chk.ok ? '<b class="ho-mark up">' + svg('plus') + '</b>' : '';
   const say = n ? n + '点が届いた' : chk.ok ? (lv ? '強化できる' : '設置できる') : lv ? '' : '未設置';
   return '<button type="button" class="ho-mod' + (on ? ' on' : '') + (lv ? '' : ' unbuilt') + '" role="tab" aria-selected="' + on + '" data-act="mod" data-id="' + id + '">' +
-    '<span class="ho-mod-ic">' + svg(m.icon) + '</span><span class="ho-mod-tx"><b>' + ph(m.name) + '</b>' + pipsHTML(lv) + '<small' + (n || chk.ok ? ' class="good"' : '') + '>' + say + '</small></span>' + mark + '</button>';
+    '<span class="ho-mod-ic">' + svg(m.icon) + '</span><span class="ho-mod-tx' + (say ? ' say' : '') + '"><b>' + ph(m.name) + '</b>' + pipsHTML(lv) + '<small' + (n || chk.ok ? ' class="good"' : '') + '>' + say + '</small></span>' + mark + '</button>';
 }
 
 async function upgradeFlow(p, id, ctx) {
@@ -162,9 +163,11 @@ export const HideoutPane = {
     if (!p) return;
     if (!view.mod) view.mod = firstModule(p);
     setHTML(el, '<div class="ho">' +
-      '<div class="ho-mods" role="tablist" aria-label="設備">' + MODULE_IDS.map((id) => safe(() => modTile(p, id, id === view.mod), '')).join('') + '</div>' +
+      '<div class="ho-mods" role="tablist" aria-label="設備" data-sk="ho-mods">' + MODULE_IDS.map((id) => safe(() => modTile(p, id, id === view.mod), '')).join('') + '</div>' +
       '<div class="ho-main scroll" data-sk="ho-' + view.mod + '">' + (MODULE_IDS.some((id) => moduleLevel(p, id)) ? '' : hintHTML('hideout', ph('持ち帰った|ガラクタで|設備を整える。|一度設置すれば|ずっと使える'))) + safe(() => moduleCard(p, view.mod), '') + '</div>' +
       '</div>');
+    const on = el.querySelector('.ho-mod.on');
+    if (on) reveal(on, 'nearest');             // a short screen cannot show all six: the chosen one stays in view
     const f = view.found && el.querySelector('.ho-rc.found');
     if (f) { reveal(f, 'center'); view.found = null; }
   },

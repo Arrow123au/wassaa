@@ -728,7 +728,7 @@
 .hm-job.done { color: var(--st-open); }
 .hm-job.done .ml-d { color: inherit; }
 .hm-legend { margin-top: 3px; }
-@media (max-height: 372px) {
+@media (max-height: 380px) {   /* 667×375 and 812×375 as well: the long names of the exits need the narrow gaps */
   .hm-side, .hm-scroll { gap: 3px; }
   .hm-list li { grid-template-columns: 9px minmax(0, 1fr) auto 34px; gap: 4px; }
   .hm-list li { padding-block: 2px; }
