@@ -1,10 +1,11 @@
 // FOGLINE — boot, main loop, screen switching, raid lifecycle and pause menu (core).
-import { G, saveState } from './core/state.js';
+import { G } from './core/state.js';
 import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
-import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady } from './core/save.js';
+import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, letGo, storedRaid, takeLocal } from './core/save.js';
+import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
@@ -21,7 +22,7 @@ import { Render } from './render/render.js';
 import { HUD } from './ui/hud.js';
 import { InvUI, Bags } from './ui/invui.js';
 import { Screens } from './ui/screens.js';
-import { initDialogs, toast, clearToasts, confirmDialog, modal, modalOpen } from './ui/dialog.js';
+import { initDialogs, toast, clearToasts, confirmDialog, modal, modalOpen, ph, tx } from './ui/dialog.js';
 import { initPresent, present, presentBegin } from './raid/present.js';
 import { Coach } from './ui/coach.js';
 import { PadNav } from './ui/padnav.js';
@@ -163,17 +164,17 @@ const plan = (p) => [nextRaid(p), p.loadout].map((x) => JSON.stringify(x));
 
 async function startRaid(opts = {}) {
   const p = G.profile;
-  if (!p || G.raid || ending) return false;
+  if (!p || G.raid || ending || away) return false;
   if (!opts.skipChecks) {
     const [raid0, gear0] = plan(p);
     // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
     if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
-    if (hasPending()) safe(() => resolvePending(), 'sync'); // swaps in a newer copy, or asks when both changed
+    safe(() => resolvePending(), 'sync');                   // swaps in a newer copy, or asks when both changed
     if (pendingState() === 'raid') {
       if (!(await confirmDialog('別の端末でレイドが進行中です。\nこの端末で出撃すると、あちらのレイド結果とは別の進行になります（あとでどちらかを選びます）。', '出撃する', 'やめる'))) return false;
       keepLocal();
     }
-    if (hasPending()) return false;
+    if (hasPending() || isParted() || away) return false;
     // that copy may go somewhere else or wear other gear than the screen said when he pressed the button, or the raid that was forecast is used up
     const [raid1, gear1] = plan(G.profile);
     if ((raid1 !== raid0 || (G.profile !== p && gear1 !== gear0)) &&
@@ -183,11 +184,12 @@ async function startRaid(opts = {}) {
     if (G.raid || ending) return false;
     const warn = safe(() => deployWarning(G.profile), 'deployWarning');
     if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
-    if (G.raid || ending || hasPending()) return false;
+    if (G.raid || ending || away || hasPending() || isParted()) return false;
   }
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
-  const next = depart(prof);   // the raid that was forecast (intel.js)
+  const next = depart(prof);   // as forecast (intel.js)
+  holdRaid(prof.inRaid.at);    // before other tabs hear of it
   save(prof);
   const nth = (prof.stats && prof.stats.raids) | 0;
   let raid;
@@ -204,6 +206,7 @@ async function startRaid(opts = {}) {
     reportError(e, 'raid');
     recoverInterruptedRaid(prof);
     save(prof);
+    freeRaid();
     safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
     toast('レイドの準備に失敗した', 'bad', 5000);
     return false;
@@ -220,6 +223,8 @@ async function startRaid(opts = {}) {
   safe(() => Render.begin(raid), 'render.begin');
   safe(() => HUD.begin(raid), 'hud.begin');
   safe(() => Coach.begin(raid), 'coach.begin');
+  safe(() => Input.fresh(), 'input.fresh');
+  unsaid = null;
   show('raid');
   safe(() => { Audio.setIndoor(false); Audio.setTide(0); Audio.startAmbient(raid.map.id); }, 'audio.ambient');
   last = performance.now();
@@ -252,11 +257,18 @@ function onRaidEnd({ state, result }) {
   p.fresh = false;
   if (p.flags) p.flags.tutorial = false;
   save(p);
-  safe(() => Coach.end(), 'coach.end');
+  freeRaid();
   G.lastResult = { result, applied };
   safe(() => {
     if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else Audio.play(state === 'dead' ? 'kia' : 'mia');
   }, 'audio');
+  hushRaid();
+  setTimeout(() => { clearRaid(); show('result', G.lastResult); }, state === 'extracted' ? 1100 : 400);
+}
+
+/** The raid is over: nothing of it is heard, open or to be steered any more. */
+function hushRaid() {
+  safe(() => Coach.end(), 'coach.end');
   safe(() => Audio.stopAmbient(), 'audio');
   safe(() => Audio.setHeartbeat(0), 'audio');
   safe(() => Audio.setMuffle(0), 'audio');
@@ -265,17 +277,16 @@ function onRaidEnd({ state, result }) {
   if (HUD.mapOpen && safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(G.raid), 'hud.map');
   if (paused || modalOpen()) closePause(); // a pause menu must not survive into the result screen or the next raid
   setInput(false);
-  const delay = state === 'extracted' ? 1100 : 400;
-  setTimeout(() => {
-    safe(() => HUD.end(), 'hud.end');
-    safe(() => Render.end(), 'render.end');
-    if (InvUI.end) safe(() => InvUI.end(), 'invui.end');
-    if (hudHidden) { hudHidden = false; const h = document.getElementById('hud'); if (h) h.style.visibility = ''; }
-    G.raid = null;
-    ending = false;
-    paused = false;
-    show('result', G.lastResult);
-  }, delay);
+}
+/** ... and nothing of it is seen. */
+function clearRaid() {
+  safe(() => HUD.end(), 'hud.end');
+  safe(() => Render.end(), 'render.end');
+  if (InvUI.end) safe(() => InvUI.end(), 'invui.end');
+  if (hudHidden) { hudHidden = false; const h = document.getElementById('hud'); if (h) h.style.visibility = ''; }
+  G.raid = null;
+  ending = false;
+  paused = false;
 }
 
 // ------------------------------------------------------------------ pause
@@ -311,8 +322,9 @@ function closePause(keepModal) {
   if (raid) raid.paused = false;
   safe(() => Audio.setMuffle(0), 'audio');
   last = performance.now();
-  if (!keepModal && modalOpen()) { const m = $('modal'); m.classList.remove('on'); m.innerHTML = ''; }
+  if (!keepModal && modalOpen()) closeModal();
 }
+const closeModal = () => { const m = $('modal'); m.classList.remove('on'); m.innerHTML = ''; };
 
 function toggleInventory(raid) {
   if (safe(() => InvUI.isOpen())) { safe(() => InvUI.close(), 'invui.close'); raid.closeLoot(); }
@@ -332,7 +344,7 @@ function frame(now) {
     if (G.screen === 'raid' && raid) raidFrame(raid, dt);
     else {
       Screens.tick(dt);
-      if ((G.screen === 'hub' || G.screen === 'title') && now - syncCheck > 2000) { syncCheck = now; resolvePending(); }
+      if ((G.screen !== 'result' || isParted()) && now - syncCheck > 2000) { syncCheck = now; resolvePending(); }
     }
   } catch (e) { reportError(e, 'frame'); }
   if (fps.el && !fps.el.hidden) {
@@ -388,7 +400,7 @@ function raidFrame(raid, dt) {
     if (Input.pressed('map')) { if (safe(() => InvUI.isOpen())) toggleInventory(raid); safe(() => HUD.toggleMap(raid), 'hud.map'); }
     if (Input.pressed('body')) safe(() => InvUI.showBody(raid), 'invui.body');
     if (Input.pressed('guide')) safe(() => HUD.nextGuide(), 'hud.guide');
-  }
+  } else for (const a of ['inventory', 'map', 'body', 'guide']) Input.pressed(a);   // pressed in the pause menu: not to be kept for afterwards
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
 
@@ -405,6 +417,7 @@ function raidFrame(raid, dt) {
   safe(() => InvUI.update(raid, dt), 'invui.update');
   safe(() => HUD.update(raid, dt), 'hud.update');
   safe(() => Coach.update(raid, dt), 'coach.update');
+  if (unsaid && !HUD.tipsOpen()) { const s = unsaid; unsaid = null; skillToast(s); }
   safe(() => Render.draw(raid, simDt), 'render.draw');
 }
 
@@ -433,6 +446,54 @@ const RECOVER_MSG = {
   mia: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。残ったのはセーフポーチの中身だけ', 'bad', 7000],
   protected: ['前回のレイドは戦闘中に中断し、MIA（行方不明）になった。初回の保護で、持ち込んだ装備は戻った', 'warn', 6000],
 };
+
+// ------------------------------------------------------------------ one save, one raid
+// Two tabs share the save of this device. While one of them plays a raid, nothing is done with the save in the others: they wait
+// until it is over. Who goes on in another tab all the same cuts that raid off, as if its page had been closed: profile.cut says so,
+// and the tab that played it follows. (Raids on another device: save.js, 'raid'.)
+let away = 0;              // when the raid began that another tab plays with this save; 0: none
+const awayDlg = () => document.querySelector('#modal .dlg-away');
+async function raidElsewhere(at) {
+  const first = !away;
+  away = at;
+  if (!first) return;
+  const html = '<div class="dlg-away"><h2 class="dlg-title">別のタブでレイド中</h2>' +
+    '<p class="dlg-note">' + tx('このセーブデータのレイドが、別のタブ（または画面）で続いています。終わると、ここでも続きから遊べます。') + '</p>' +
+    '<p class="dlg-note">' + tx('ここで続けると、向こうのレイドはその場で終わります。戦闘中でなければ出撃前の装備に戻り、戦闘中なら MIA（行方不明）になります。') + '</p></div>';
+  let here = false, free = 0;
+  while (!here && storedRaid()) {
+    away = storedRaid();
+    if (!awayDlg() && (!modalOpen() || makeWay())) modal(html, [{ label: 'ここで続ける', value: true, primary: true }]).then((v) => { here = v === true; });
+    for (let i = 0; i < 7 && !here; i++) await new Promise((r) => setTimeout(r, 100));
+    if (here || (await raidRuns(away)) !== false) free = 0; else if (++free > 1) break;    // that tab is closed (twice: it may be about to begin)
+  }
+  if (awayDlg()) closeModal();
+  away = 0;
+  if (!takeLocal() || !G.profile.inRaid) return;                                            // it has come home
+  recoverHere();
+}
+/** The raid of this save is cut off. */
+function recoverHere() {
+  const p = G.profile, how = recoverInterruptedRaid(p, { danger: markedDanger(p) });
+  clearMark();
+  save(p);
+  safe(() => Screens.refresh(), 'screens.refresh');
+  if (RECOVER_MSG[how]) { clearToasts(); toast(...RECOVER_MSG[how]); }   // this says more than 'loaded'
+}
+/** Another tab has saved while a raid runs here. */
+function otherSaved(other) {
+  const r = G.profile && G.profile.inRaid;
+  if (!G.raid || ending || !r || !(other.cut >= r.at)) return;
+  freeRaid();
+  markDanger = null;
+  hushRaid();
+  clearRaid();
+  show('hub');
+  takeLocal();
+  clearToasts();
+  toast('別のタブで続けたため、ここでのレイドは終わった', 'warn', 6000);
+  if (G.profile.inRaid) raidElsewhere(G.profile.inRaid.at);
+}
 
 // ------------------------------------------------------------------ cloud
 /** A profile worth keeping: raids played, XP, credits changed, or a deliberate reset. Settings alone are not. */
@@ -473,21 +534,21 @@ function saveLine(p) {
     (p.inRaid ? '・レイド中' : '') + '（' + when + ' 保存）';
 }
 
-/** Both this device and the cloud changed since they last agreed: the player keeps one. null = ask later. */
-function askConflict(local, remote) {
+/** Both this device and the cloud (tab: this page and another tab) changed since they last agreed: the player keeps one. null = ask later. */
+function askConflict(local, remote, tab) {
   if (modalOpen()) return Promise.resolve(null);
   const score = (p) => ((p.xp | 0) + ((p.stats && p.stats.raids) | 0) * 50);
   const preferRemote = score(remote) > score(local);
-  const html = '<div class="dlg-sync"><h2 class="dlg-title">セーブデータが2つあります</h2>' +
-    '<p class="dlg-note">別の端末（またはタブ）でも遊んだため、進行が分かれました。使う方を選んでください。選ばなかった方は消えます。</p>' +
-    '<p class="dlg-sub">この端末：' + esc(saveLine(local)) + '</p>' +
-    '<p class="dlg-sub">クラウド：' + esc(saveLine(remote)) + '</p></div>';
+  const html = '<div class="dlg-sync"><h2 class="dlg-title">' + ph('セーブデータが|2つあります') + '</h2>' +
+    '<p class="dlg-note">' + tx('別の' + (tab ? 'タブ（または画面）' : '端末（またはタブ）') + 'でも遊んだため、進行が分かれました。使う方を選んでください。選ばなかった方は消えます。') + '</p>' +
+    '<p class="dlg-sub">' + tx((tab ? 'この画面' : 'この端末') + '：' + saveLine(local)) + '</p>' +
+    '<p class="dlg-sub">' + tx((tab ? '別のタブ' : 'クラウド') + '：' + saveLine(remote)) + '</p></div>';
   return new Promise((resolve) => {
     let done = false;
     const iv = setInterval(() => { if (!done && !document.querySelector('#modal .dlg-sync')) { done = true; clearInterval(iv); resolve(null); } }, 500);
     modal(html, [
-      { label: 'この端末のデータ', value: 'local', primary: !preferRemote },
-      { label: 'クラウドのデータ', value: 'remote', primary: preferRemote },
+      { label: tab ? 'この画面のデータ' : 'この端末のデータ', value: 'local', primary: !preferRemote },
+      { label: tab ? '別のタブのデータ' : 'クラウドのデータ', value: 'remote', primary: preferRemote },
     ]).then((v) => { if (done) return; done = true; clearInterval(iv); resolve(v === 'local' || v === 'remote' ? v : null); });
   });
 }
@@ -557,10 +618,11 @@ function wireApp() {
 }
 
 const learned = new Map();
+let unsaid = null;               // 腕前: the line that has to wait until the cards of the first raid are gone
 /** 腕前: in a raid what a safe return would bring; in the port the new level, one line after a whole sale, and below the line of the sale itself. */
 function skillToast({ id, lv, port }) {
   const name = SKILLS[id].n;
-  if (!port) { if (G.raid && !HUD.tipsOpen()) App.toast(name + 'に手応え。帰れば Lv ' + lv, 'good'); return; }
+  if (!port) { if (!G.raid) return; if (HUD.tipsOpen()) unsaid = { id, lv }; else App.toast(name + 'に手応え。帰れば Lv ' + lv, 'good'); return; }
   if (!learned.size) queueMicrotask(() => { for (const [n, l] of learned) App.toast(n + 'が Lv ' + l + ' になった', 'good'); learned.clear(); });
   learned.set(name, lv);
 }
@@ -602,7 +664,8 @@ function wireEvents() {
       safe(() => Render.invalidateStatic(), 'render.invalidate');
     }
   });
-  window.addEventListener('pagehide', () => { writeMark(G.raid, true); flush(); });
+  window.addEventListener('pagehide', () => { writeMark(G.raid, true); flush(); freeRaid(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted && G.raid && G.profile.inRaid) holdRaid(G.profile.inRaid.at); });
   let rz = 0;
   const onResize = () => {
     clearTimeout(rz);
@@ -630,15 +693,25 @@ function boot(hotData) {
   const hot = hotData && hotData.profile, updated = !!hot && !(Date.now() - hotData.at > 120e3);
   let p = null;
   try { p = loadLocal(); } catch (e) { p = null; }
-  if (hot && !(p && (p.savedAt || 0) > (hot.savedAt || 0))) p = hot;
+  if (hot && !(p && (p.savedAt || 0) > (hot.savedAt || 0))) { p = hot; if (hotData.parted) letGo(); }
   p = p ? migrate(p) : newProfile();
   G.profile = p;
   attach(p);
-  let recovered = recoverInterruptedRaid(p, { danger: !updated && markedDanger(p) });
-  if (updated && recovered) recovered = 'updated';
-  clearMark();
-  if (recovered) save(p);
-  Hot.snapshot(() => ({ profile: G.profile, at: Date.now() }));
+  // a raid that was going on: cut off by the update of this very page, or by a page that is gone, or does another tab still play it?
+  const own = updated && hotData.raid !== false;
+  if (p.inRaid && !own) raidRuns(p.inRaid.at).then((runs) => setTimeout(() => begin(p, own, runs ? p.inRaid.at : 0))); else begin(p, own, 0);   // (from a timer an error reaches boot-guard.js)
+}
+
+/** The rest of it. own: a raid is cut off by an update; elsewhere: when the raid began that another tab plays, 0: none. */
+function begin(p, own, elsewhere) {
+  let recovered = '';
+  if (!elsewhere) {
+    recovered = recoverInterruptedRaid(p, { danger: !own && markedDanger(p) });
+    if (own && recovered) recovered = 'updated';
+    clearMark();
+    if (recovered) save(p);
+  }
+  Hot.snapshot(() => ({ profile: G.profile, at: Date.now(), raid: !!G.raid, parted: isParted() }));
 
   safe(() => watchScale(() => G.profile?.settings?.uiScale), 'scale');
   safe(() => Audio.init(), 'audio.init');
@@ -663,9 +736,9 @@ function boot(hotData) {
   const scene = G.params.scene;
   show(scene === 'hub' ? 'hub' : 'title');
   if (RECOVER_MSG[recovered]) setTimeout(() => toast(...RECOVER_MSG[recovered]), 600);
-  initCloud({ hasProgress, canAdopt, makeWay, saw: sawCopy, adopt: adoptProfile, conflict: askConflict }).then(() => {
-    flush();   // tells whether anything is kept here at all
-    if (saveState() === 'none') toast('このブラウザには保存できない。ページを閉じると進行は消える', 'bad', 9000);
+  if (elsewhere) raidElsewhere(elsewhere);
+  initCloud({ hasProgress, canAdopt, makeWay, raid: otherSaved, away: (p) => raidElsewhere(p.inRaid.at), saw: sawCopy, adopt: adoptProfile, conflict: askConflict }).then(() => {
+    flush();   // tells whether anything is kept here at all (screens.js says it when not)
     safe(() => Screens.refresh(), 'screens.refresh');
   });
   last = performance.now();

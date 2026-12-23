@@ -892,6 +892,12 @@ async function run(width, height, how) {
     check(D + '腕前 ' + who + ': the card has what is, what comes and how', !/NaN|undefined/.test(card.t) && /育て方/.test(card.t) && (who === 'new' ? /Lv 1 まで あと 8/ : who === 'old' ? /Lv 16 から/ : /もう教わることはない/).test(card.t) && card.cols === (who === 'top' ? 2 : 3), card);
     await press('#modal [data-close] >> nth=0');
   }
+  await look(async () => { const S = await import('/js/game/skills.js'); window.__fog.G.profile.skills.load = S.pointsAt(15); window.__fog.App.show('hub', { tab: 'records', view: 'skills' }); });
+  await press('.sk-r[data-id="load"]');
+  await page.waitForTimeout(320);
+  const at15 = await look(() => document.querySelector('.sk-dlg')?.textContent || '');
+  check(D + '腕前 at Lv 15: what begins at Lv 16 says so, and not +0%', /Lv 16 から/.test(at15) && !/[+−]0%/.test(at15), at15);
+  await press('#modal [data-close] >> nth=0');
   await press('.sk-page .hint');
   check(D + '腕前: the hint goes for good', await look(() => { window.__fog.Screens.refresh(); return !document.querySelector('.sk-page .hint'); }));
   await past('dex');

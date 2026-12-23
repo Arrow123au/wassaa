@@ -121,7 +121,7 @@ const HOW = {
     ['{do:weapon1}{do:weapon2}', 'メイン武器とサブ武器。|{do:swap}で持ち替え'], ['{do:reload}', '弾を込める。|弾詰まりもこれで直す'], ['{do:heal}', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['{do:eat}', '水分と栄養の、|少ないほうを補う'],
     ['{do:throw}', '押して狙い、|離すと投げる。|{Escape}か{mouse2}で取り消し'], ['{do:throwNext}', '次の投げ物に替える'], ['{do:interact}', '調べる。箱、扉、鍵、制御盤'],
     ['{do:inventory}', '所持品'], ['{do:body}', '体の状態'], ['{do:map}', '地図。ホイールか|{KeyQ}{KeyE}で|大きさを変え、|ドラッグで動かす'], ['{do:guide}', '案内する脱出地点を|替える'], ['{Escape}', '一時停止。|メニューでは戻る'],
-    ['{arrows}', 'メニューで選ぶ。|{Enter}で決定'], ['{KeyQ}{KeyE}', '拠点で、タブを替える'], ['{Space}', '品物に合わせて、|手に持つ。もう一度で置き、|{KeyR}で回す'], ['{KeyM}', '品物に合わせて、|手早く移す'],
+    ['{arrows}', 'メニューで選ぶ。|{Enter}で決定'], ['{KeyQ}{KeyE}', '拠点で、タブを替える'], ['{Space}', '矢印キーで選んだ品物を、|手に持つ。もう一度で置き、|{KeyR}で回す'], ['{KeyM}', '矢印キーで選んだ品物を、|手早く移す'],
     ['{mouse1}', '品物の詳細。|{ShiftLeft}と一緒か、|2回押しで手早く移す。|{AltLeft}と一緒なら着け外し'], ['{mouse2}', '品物の詳細を、|その場ですぐ開く。|ドラッグ中は回す'], ['{KeyX}', 'レイド中、|品物に合わせて捨てる']]],
   pad: ['コントローラー', [
     ['{ls}', '移動。軽く倒すと忍び足'], ['{rs}', '狙う'], ['{do:fire}', '射撃'], ['{do:aim}', '押している間、|その向きに構える'],
@@ -226,6 +226,14 @@ function setSetting(k, v) {
   saveSoon();
 }
 
+/** The page is laid out anew in another size: keep the slider that did it in sight, so that sizes can be compared. */
+function stay(root, k) {
+  const back = () => { const el = root.querySelector('input[type="range"][data-k="' + k + '"]'), row = el && (el.closest('.st-row') || el); if (row) row.scrollIntoView({ block: 'center' }); };
+  let n = 5;                                                                       // the new size is seen after a frame, and room.js may build the whole form anew one or two later
+  const again = () => { back(); if (--n) requestAnimationFrame(again); };
+  requestAnimationFrame(again);
+}
+
 const bound = new WeakSet();
 /** Wire a rendered settings form (idempotent per root element). */
 export function bindSettings(root) {
@@ -247,7 +255,9 @@ export function bindSettings(root) {
   root.addEventListener('change', (e) => {
     const t = e.target;
     if (!t || t.type !== 'range' || !t.dataset.k) return;
-    setSetting(t.dataset.k, Math.round(Number(t.value) * 100) / 100);
+    const k = t.dataset.k, late = (settingDefs({}).find((x) => x.k === k) || {}).late;
+    setSetting(k, Math.round(Number(t.value) * 100) / 100);
+    if (late) stay(root, k);
     if (t.dataset.k === 'vol' || t.dataset.k === 'sfx') App.sfx('ui_click');
   });
   root.addEventListener('click', (e) => {

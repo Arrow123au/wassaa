@@ -22,7 +22,7 @@ import { BARTER } from '../data/barter.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { SETS } from '../data/sets.js';
 import { NET_TABLES, RECIPES } from '../data/hideout.js';
-import { factRows, fitsText, gunBars, gunsFor, usesOf } from './itemfacts.js';
+import { factRows, fitsText, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
 import { nm, ph, tx } from './dialog.js';
 import { itemImg, safe, sheet, svg } from './kitui.js';
 
@@ -152,7 +152,7 @@ export async function itemCard(x, ctx, o = {}) {
   const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量" data-padrep><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
     '</b><button class="qb" type="button" data-act="more" aria-label="増やす"' + (n >= o.max ? ' disabled' : '') + '>' + svg('plus') + '</button></div>' : '') + (o.total ? '<span class="card-sum">' + o.total(n) + '</span>' : '');
   const bars = d.type === 'weapon' ? '<div class="card-bars">' + gunBars(it).map((b) => '<div><span>' + esc(b.k) + '</span><span class="bar" data-p="' + b.p.toFixed(3) + '"><i></i></span></div>').join('') + '</div>' : '';
-  const kind = kindName(d), rows = factRows(it).filter((r) => r.k !== '種類' && (it.u || r.k !== '数量')), goods = d.type === 'valuable' || d.type === 'junk';
+  const kind = kindName(d), rows = factRows(it, hands()).filter((r) => r.k !== '種類' && (it.u || r.k !== '数量')), goods = d.type === 'valuable' || d.type === 'junk';
   const list = (title, l, none, max = 5) => '<section class="card-s"><h4>' + title + '</h4>' + (l.slice(0, max).map(useRow).join('') || '<p class="card-none">' + none + '</p>') + (l.length > max ? '<p class="card-none">ほか ' + (l.length - max) + ' 件</p>' : '') + '</section>';
   const s = sheet('<header class="card-top r' + d.rarity + '"><span class="card-pic">' + itemImg(d, false, '', 96) + '</span><div class="card-id"><h3>' + nm(d.name) + '</h3><p>' + rarityTag(d) + '<span>' + esc(kind) + '</span><span class="num">' + itemWeight(it.n ? it : { id: d.id }).toFixed(2).replace(/0$/, '') + ' kg</span></p>' + (o.head || '') + '</div>' +
       '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +

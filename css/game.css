@@ -215,7 +215,7 @@ img, canvas, svg { display: block; }
   position: fixed;
   top: calc((var(--safe-t) + 78px) * var(--z, 1));
   left: 50%;
-  transform-origin: 50% 0;
+  transform-origin: 0 0;
   z-index: 90;
   width: min(92 * var(--vw), 420px);
   transform: translateX(-50%);

@@ -7,7 +7,7 @@
 // Space too (an item it takes into the hand), M moves an item on, Q and E turn the tabs over; Esc goes back as it always does. A key
 // works at once, in key(); what a held one goes on doing is left to update().
 import { Pad } from '../core/pad.js';
-import { codeOf } from '../core/keys.js';
+import { Keys, codeOf, converting } from '../core/keys.js';
 import { emit, on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
@@ -471,6 +471,7 @@ function setKeys(v) {
   byKey = v; barT = 0;
   if (!v) down.clear();
   document.body.classList.toggle('keynav', v);
+  document.body.classList.toggle('nofocus', !v);                    // the mouse has taken over: where the ring was is not marked by the browser either, until Tab is pressed
   emit('keys_ring', { on: v });
 }
 
@@ -497,11 +498,12 @@ function key(e) {
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return false;
   const act = document.activeElement, field = typed(e.target) || typed(act) ? act : null, d = ARROW[code];
-  if (field && (e.isComposing || e.keyCode === 229 || (d !== 'up' && d !== 'down'))) return false;                  // what is written stays with the field
+  if (field && (converting(e) || (d !== 'up' && d !== 'down'))) return false;                  // what is written stays with the field
   if (e.repeat) return byKey && !!place && (!!d || code === 'Enter' || code === 'Space');                          // held ones go on in update()
   const [p, el] = findPlace();
   if (!p || (p.busy && p.busy())) return false;
   const on = byKey, item = act && act._it && el.contains(act);
+  if (p.shut && Keys.actionOf(code) === p.shut && !(p.holds && p.holds()) && !(on && (d || code === 'Enter' || code === 'Space'))) return false;   // what has opened it closes it (input.js), whatever key that is
   const start = () => { setKeys(true); return look(t); };
   if (d) {
     const from = on ? null : act;
@@ -544,7 +546,7 @@ function key(e) {
 }
 
 function listen() {
-  window.addEventListener('keydown', (e) => { if (key(e) && e.cancelable) e.preventDefault(); }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.remove('nofocus'); if (key(e) && e.cancelable) e.preventDefault(); }, true);
   window.addEventListener('keyup', (e) => {
     const code = codeOf(e);
     if (down.delete(code) && !ARROW[code] && e.cancelable) e.preventDefault();       // Space would press the button once more when it comes up
@@ -614,7 +616,7 @@ export const PadNav = {
    * A place that knows more about itself. `on()` gives its element while it is what the player sees, else null; the rest is
    * optional: key() a name under which the place of the ring is remembered; first(all) where to start, start(all) where when nothing is
    * remembered; press(el, button) for 'ok', 'back', 'square', 'l1' … → used?; move(dir, el) → used?; holds() something is in the hand: no
-   * ring; scroll(dt) → used?; keys(code, el, event) → used?: a key that no button stands for (el: null while the mouse is in use); busy() no keys now; tabs() what L1 and R1 turn over; sub() a word for what L2 and R2 do; home() nowhere to go back to; frame()
+   * ring; scroll(dt) → used?; keys(code, el, event) → used?: a key that no button stands for (el: null while the mouse is in use); shut: the action whose key has opened the place and closes it; busy() no keys now; tabs() what L1 and R1 turn over; sub() a word for what L2 and R2 do; home() nowhere to go back to; frame()
    * once a frame; legend(el) [[buttons, word] …], or null for the usual one.
    */
   add(p) { places.push(p); return p; },
@@ -666,13 +668,15 @@ export const PadNav = {
   },
 
   /**
-   * The next button pressed goes to fn(name) and does nothing else; '' when none was pressed within `ms`, when another question comes or
+   * The next button pressed goes to fn(name) and does nothing else; '' when none was pressed within `ms`, when another question comes (the same one calls it off) or
    * when `el`, where it is asked, is gone from the screen. `line`: what the foot says until then. `keys`: a key is asked for (its code; Esc: '').
    */
   capture(fn, { ms = 6000, el = null, line = '', keys = false } = {}) {
     const old = seize;
-    seize = { fn, el, line, keys, until: performance.now() + ms }; barT = 0;
+    seize = null; barT = 0;
     if (old) old.fn('');
+    if (old && el && old.el === el) return;                          // asked at the same button once more: called off
+    seize = { fn, el, line, keys, until: performance.now() + ms };
   },
 
   /** Is there anything for the right stick? */

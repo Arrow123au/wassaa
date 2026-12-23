@@ -5,6 +5,8 @@
 import { buildCard, wholeRows } from './invcard.js';
 import { h, svg } from './invgrid.js';
 import { focusIn } from './invkeys.js';
+import { UI } from '../core/scale.js';
+import { def } from '../game/itemutil.js';
 
 const WALK = 170;           // ms: steps that follow each other faster than this are a direction held down
 const ON = 45, OFF = 160;   // ms: until an item under the mouse is shown, and until the chosen one comes back
@@ -33,8 +35,10 @@ export class Inspector {
     root.addEventListener('focusin', (e) => { const it = this.on ? itemAt(e) : null; if (it) this.choose(it, true); });
   }
 
-  /** Come and go with the room there is. */
-  set(on) {
+  /** Come and go with the room there is: its width in px, 0 for none. */
+  set(width) {
+    const on = width > 0;
+    this.width = width;
     if (on === this.on) return;
     this.on = on;
     this.s.root.classList.toggle('has-ins', on);
@@ -73,6 +77,13 @@ export class Inspector {
     }
   }
   chosen(it) { return this.on && !!it && it === this.pick; }
+  /** One step back: the chosen item is let go. Returns whether there was one. */
+  drop() {
+    if (!this.on || !this.pick) return false;
+    clearTimeout(this.t);
+    this.mark(null); this.over = null; this.show(null);
+    return true;
+  }
 
   /** Something in the bags has changed: write it anew, or give up an item that is gone. */
   sync() {
@@ -81,6 +92,12 @@ export class Inspector {
     if (gone(this.pick)) this.mark(null);
     const now = this.card && this.card._it;
     this.show(now && !gone(now) ? now : this.over || this.pick, true);
+  }
+
+  /** Px of a cell for the large picture, as it is shown there (css/inv.css: .icard.in .icard-ic), in steps, so that few sizes are drawn. */
+  pictureCell(d) {
+    const w = (this.width || 300) - 28, hh = Math.min(168, Math.max(104, UI.h * 0.19)) - 18;
+    return Math.max(56, Math.min(160, Math.ceil(Math.min(w / d.w, hh / d.h) / 8) * 8));
   }
 
   /** Put the card of an item into the column (null: the hint); `anew`: also when it is there already. */
@@ -92,7 +109,7 @@ export class Inspector {
     const cut = same && prev._range && !prev._range.closest('.icard-split').hidden ? Number(prev._range.value) || 0 : 0;   // the row that splits a stack stays open
     const act = prev && prev.contains(document.activeElement) ? document.activeElement.dataset.a || '' : null;
     if (prev) prev.remove();
-    const card = this.card = loc ? buildCard(s, it, loc, 56) : null;
+    const card = this.card = loc ? buildCard(s, it, loc, this.pictureCell(def(it))) : null;
     this.none.hidden = !!card;
     if (!card) return;
     card.classList.add('in');

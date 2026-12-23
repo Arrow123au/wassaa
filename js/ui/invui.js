@@ -19,11 +19,10 @@ import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGri
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
-import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
-import { applyUse, capped } from '../raid/body.js';
+import { applyUse } from '../raid/body.js';
 import { throwPick } from '../raid/throw.js';
 import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
@@ -39,7 +38,7 @@ import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.
 import { bodyPane, stateWord } from './bodyui.js';
 import { focusIn, leaveTo, trapTab } from './invkeys.js';
 import { Hover } from './hover.js';
-import { codeOf } from '../core/keys.js';
+import { codeOf, converting } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 import { Inspector } from './invins.js';
@@ -308,13 +307,6 @@ class Session {
 
   /** What the runner has learned (skills.js skillSet): fixed for the raid, in the hub as it is now. */
   skills() { return this.mode === 'raid' && this.raid ? this.raid.player.sk : skillSet(G.profile); }
-
-  /** 「1.5秒」 as Actor.startHeal counts it, with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と腕前 -40%）」. */
-  useTime(sec, d) {
-    const med = d.type === 'med', bay = med ? this.healMul() : 1, hand = med ? this.handMul() : 1, mul = bay * hand;
-    const why = [bay < 1 ? '医務室' : '', hand < 1 && this.gearMed() > 0 ? '装備' : '', hand < 1 && this.skills().heal.med > 0 ? '腕前' : ''].filter(Boolean).join('と');
-    return Math.round((sec || 2) * mul * 100) / 100 + '秒' + (why && mul < 0.995 ? '（' + why + ' -' + Math.round((1 - mul) * 100) + '%）' : '');
-  }
 
   /** What a moved item sounds like: cloth, steel, paper …, put on, picked up or laid down. */
   moveSound(it) {
@@ -1205,7 +1197,7 @@ class Session {
     const find = this.findEl = h('div', 'ist-find'), inp = this.findIn = h('input', '');
     inp.type = 'search'; inp.placeholder = '名前・口径・効果'; inp.setAttribute('aria-label', '倉庫の中を探す'); inp.autocomplete = 'off'; inp.enterKeyHint = 'search'; inp.maxLength = 30;
     inp.addEventListener('input', () => this.setQuery(inp.value));
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.preventDefault(); } e.stopPropagation(); });
+    inp.addEventListener('keydown', (e) => { if (converting(e)) { e.stopPropagation(); return; } if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.preventDefault(); } e.stopPropagation(); });
     find.append(inp, tool('x', 'findoff', '検索をやめる'));
     this.viewBtn = tool('list', 'view', '');
     this.filterBtn = tool('filter', 'filters', '絞り込み');
@@ -1276,7 +1268,7 @@ class Session {
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
     const carriedCols = Math.max(6, bpW, rigW);
-    let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 1000 && H >= 600 ? 56 : 48, insW = 0;
+    let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 960 && H >= 520 ? 56 : 48, insW = 0;
     // px left for the inspector (invins.js) beside `n` columns of cells; a bigger bag makes the cells smaller, but does not drive it away
     const tall = W >= 600 && H >= 700 && W < H * 1.05 && !(this.mode === 'hub' && W >= 1020 && W >= H);   // a tablet upright
     const least = Math.max(38, INS_CELL / (UI.z || 1));   // on a large window the page is drawn z times as large, and its cells with it
@@ -1327,7 +1319,7 @@ class Session {
     root.classList.toggle('tall', tall && layout === 'port');
     root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);
     if (this.ins.on && !insW && this.cardEl) this.closeCard();
-    this.ins.set(insW > 0);
+    this.ins.set(insW);
     if (insW) root.style.setProperty('--ins', insW + 'px');
     const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
     if (layout !== this.layout) {
@@ -1969,21 +1961,6 @@ class Session {
     this.cardMore();
   }
 
-  /** Med use time ×: the raid player's (set at spawn from the 隠れ家 医務室), in the hub what the next raid gets. */
-  healMul() {
-    let m = 1;
-    try { m = this.mode === 'raid' ? (this.raid && this.raid.player ? this.raid.player.healMul : 1) : raidPerks(G.profile).healMul; } catch (e) { m = 1; }
-    return Number.isFinite(m) && m > 0 ? m : 1;
-  }
-  /** Treatment time × of the runner: in the raid wounded arms and all that quickens the hands, in the hub the gear that is worn and the skill. */
-  handMul() {
-    const f = this.mode === 'raid' ? this.raid && this.raid.player && this.raid.player.fit : null;
-    if (f) return f.hands / f.med;
-    return 1 / (1 + capped('med', this.gearMed() + this.skills().heal.med * 100) / 100);
-  }
-  gearMed() { return (this.inv && gearEffects(this.inv).med) || 0; }
-
-
   elOf(it) {
     for (const v of this.views) { const el = v.map.get(it); if (el) return el; }
     for (const k of SLOTS) { const sl = this.slots[k]; if (sl.it === it && sl.itEl) return sl.itEl; }
@@ -2346,8 +2323,12 @@ function onKey(e) {
     if (k === 'Tab') { trapTab(box, e.shiftKey); stay(); return; }
     return;
   }
+  const cut = s.root.querySelector('.icard-split:not([hidden]) [data-a="c-splitback"]');   // about to split a stack, in a card or beside the grids: one step back
+  if (cut) { cut.click(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.pane) { s.leavePane(); e.preventDefault(); e.stopPropagation(); return; }
+  // what a click has chosen is let go first; the ring only passes by, and with it the way back stays short
+  if (s === hubS && !document.body.matches('.keynav, .padmenu') && s.ins.drop && s.ins.drop()) { e.preventDefault(); e.stopPropagation(); return; }
   if (s === raidS && !G.raid) { InvUI.close(); e.preventDefault(); e.stopPropagation(); }
   // in a raid, Esc reaches main.js as the 'pause' action, which closes the overlay
 }

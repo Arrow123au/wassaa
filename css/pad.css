@@ -44,5 +44,6 @@ body.pad .ti-start { padding-inline: 14px; margin-inline: -14px; }
 
 /* the ring says where one is; the browser's own mark and the look under a mouse stay away */
 body:is(.pad, .keynav) :focus, body:is(.pad, .keynav) :focus-visible { outline: none; }
+body.nofocus :focus-visible { outline: none !important; }
 /* why the raid stands still (main.js) */
 .dlg-note.dlg-why { color: var(--warn); }

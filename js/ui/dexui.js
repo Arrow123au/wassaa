@@ -2,6 +2,7 @@
 // for every kind, class and rarity, a search. 収集: the 38 collections, what the stash could give, what they bring for good.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
+import { converting } from '../core/keys.js';
 import { esc, fmt } from '../core/util.js';
 import { def } from '../game/itemutil.js';
 import { inDex, handIn, perksOf, SETS, setState, setStates } from '../game/dex.js';
@@ -145,7 +146,7 @@ export function dexMount(pane) {
       if (look.q && !reads) import('./kana.js').then((m) => { reads = m.reads; }).catch(() => { /* names only */ }).then(go); else go();
     }, 120);
   });
-  q.addEventListener('keydown', (e) => { if (e.key === 'Enter') q.blur(); });
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !converting(e)) q.blur(); });
 }
 
 /** A thing the player has never had in hand: its shape, its kind, and where to look. `named`: somebody asks for it by its name. */

@@ -780,8 +780,12 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .ist-find { display: none; flex: 1 1 auto; min-width: 0; align-items: center; margin: 0 4px; border: 1px solid var(--mist-2); border-radius: 20px; height: 40px; padding-left: 14px; }
 .ist-find:focus-within { border-color: var(--bone); }
 .inv-root .ist-find input { flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--bone); font: 500 16px/1.2 var(--f-jp); -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; }
+#scr-hub .ist-find input:focus-visible { outline: 0; }   /* the round field around it lights up */
 .ist-find input::placeholder { color: var(--mist-2); font-size: 14px; }
 .ist-find input::-webkit-search-cancel-button { display: none; }
+:is(.tall, .roomy) :is(.fp-b, .sp-b) { min-height: 44px; }
+:is(.tall, .roomy) .mod-nav { flex-basis: 44px; }
+:is(.tall, .roomy) .ist-find { height: 46px; border-radius: 23px; }
 .finding .ist-find { display: flex; }
 .finding .ist-chips, .finding [data-a="find"] { display: none; }
 .ist-line { display: flex; justify-content: space-between; gap: 8px; height: 20px; font-size: 12px; line-height: 16px; color: var(--bone-2); }

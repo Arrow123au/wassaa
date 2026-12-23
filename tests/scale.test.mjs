@@ -30,7 +30,7 @@ test('px of the window become px of the page', () => {
 });
 
 test('the own setting never makes the page smaller than the layouts need', () => {
-  for (const [w, h, touch, lw, lh] of [[1280, 720, false, 1060, 600], [1366, 650, false, 1060, 600], [1920, 950, false, 1060, 600], [1180, 820, true, 1000, 700], [1133, 744, true, 1000, 700], [820, 1180, true, 680, 940], [744, 1133, true, 680, 940]]) {
+  for (const [w, h, touch, lw, lh] of [[1280, 720, false, 1060, 600], [1366, 650, false, 1060, 600], [1920, 950, false, 1060, 600], [1180, 820, true, 980, 600], [1133, 744, true, 980, 600], [1180, 690, true, 980, 600], [1366, 890, true, 980, 600], [820, 1180, true, 680, 940], [744, 1133, true, 680, 940]]) {
     for (let own = OWN_MIN; own <= OWN_MAX + 1e-9; own += 0.05) {
       const z = fit(w, h, touch, own), at1 = fit(w, h, touch);
       assert.ok(z <= at1 || (w / z >= lw * 0.975 && h / z >= lh * 0.975), `${w}×${h} at ${own.toFixed(2)}: a page of ${Math.round(w / z)}×${Math.round(h / z)}`);
@@ -42,6 +42,9 @@ test('the own setting never makes the page smaller than the layouts need', () =>
 test('a phone is a touch window with a short side', () => {
   assert.ok(isPhone(390, 844, true) && isPhone(956, 440, true) && isPhone(639, 1180, true));
   assert.ok(!isPhone(744, 1133, true) && !isPhone(841, 701, true) && !isPhone(390, 844, false));
+  // an iPad lying down, in a browser with its bars: it gets the setting, and can be drawn larger
+  for (const [w, h] of [[1180, 690], [1133, 620], [1080, 690], [1024, 640]]) assert.ok(!isPhone(w, h, true) && fit(w, h, true) === 1 && fit(w, h, true, 1.3) > 1 && fit(w, h, true, 0.85) < 1, w + '×' + h);
+  assert.ok(isPhone(1000, 480, true) && isPhone(920, 620, true));
 });
 
 test('only an ultrawide window keeps to its middle, and then to 16:9', () => {

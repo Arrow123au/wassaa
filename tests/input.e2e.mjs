@@ -605,6 +605,14 @@ try {
     check('device switch: <4px mouse jitter keeps touch; real travel hides controls; next touch restores', stillTouch && toMouse && s.touch && !s.mouse.active && /is-show/.test(backCls) && s.move.x > 0.5, JSON.stringify({ stillTouch, toMouse, back: backCls }));
     await tp.upAll();
     await frames(page);
+    // an iPad with a mouse: the raid is started by a finger on a button of another screen. The controls are there at once
+    await page.mouse.move(470, 250, { steps: 4 }); await page.mouse.move(400, 200, { steps: 4 }); await frames(page, 2);
+    const viaMouse = !(await st(page)).touch;
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'elsewhere'; b.style.cssText = 'position:fixed;left:300px;top:150px;width:90px;height:60px;z-index:99999'; document.body.append(b); });
+    await tp.down(3, 340, 180); await tp.up(3); await frames(page, 2);
+    s = await st(page);
+    check('a finger on another screen brings the controls back, too, before the raid begins', viaMouse && s.touch && !s.fire && s.moveMag === 0, JSON.stringify({ viaMouse, touch: s.touch }));
+    await page.evaluate(() => document.getElementById('elsewhere').remove());
 
     // ---- enable(false)
     await page.evaluate(() => __tt.Input.enable(false));
@@ -613,9 +621,17 @@ try {
     await frames(page);
     s = await st(page);
     const offCls = await tt(page, () => document.querySelector('.tc-layer').className);
-    check('enable(false): controls hidden, touches ignored, state zeroed', /is-off/.test(offCls) && !/is-show/.test(offCls) && s.moveMag === 0, offCls);
+    check('enable(false): controls hidden, touches ignored, state zeroed', /is-off/.test(offCls) && !/is-show/.test(offCls) && s.moveMag === 0 && !s.sneak, offCls);
     await tp.upAll();
     await page.evaluate(() => __tt.Input.enable(true));
+    await frames(page);
+    // the quiet step is a state, not a held button: it lasts while a box is searched, and ends with the raid
+    const low = await btnCentre(page, 'sneak'), crouch = [];
+    await tp.down(5, low.x, low.y); await tp.up(5); await frames(page); crouch.push((await st(page)).sneak);
+    await page.evaluate(() => __tt.Input.enable(false)); await frames(page, 3); crouch.push((await st(page)).sneak);
+    await page.evaluate(() => __tt.Input.enable(true)); await frames(page, 2); crouch.push((await st(page)).sneak);
+    await page.evaluate(() => __tt.Input.fresh()); await frames(page, 2); crouch.push((await st(page)).sneak);
+    check('the quiet step stays while a menu is open; a new raid begins without it', crouch.join() === 'true,true,true,false', crouch.join());
     await frames(page);
     await tp.down(1, 150, 280); await tp.glide(1, 190, 280);
     await frames(page);

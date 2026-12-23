@@ -20,10 +20,10 @@ export const lay = (v) => v / UI.z;
 export const onScreen = (v) => v * UI.z;
 
 export const OWN_MIN = 0.85, OWN_MAX = 1.3;
-const PHONE = 700;                                       // a touch window with a shorter side is a phone, or a narrow part of a shared iPad screen
-const LEAST = [[1060, 600], [1000, 700], [680, 940]];    // the smallest page the own setting may lead to: with a mouse; a tablet lying, upright
+const PHONE = 700, BARS = 560;                           // a touch window with a shorter side is a phone, or a narrow part of a shared iPad screen; a tablet lying in a browser with its bars has at least this height
+const LEAST = [[1060, 600], [980, 600], [680, 940]];     // the smallest page the own setting may lead to: with a mouse; a tablet lying, upright
 const soft = (raw) => 1 + 0.75 * Math.max(0, raw - 1);   // a window twice as large does not need letters twice as large
-export const isPhone = (w, h, touch) => !!touch && Math.min(w, h) < PHONE;
+export const isPhone = (w, h, touch) => !!touch && Math.min(w, h) < PHONE && !(w >= 1000 && h >= BARS);
 
 /** touch = a finger is the main pointer. */
 export function fit(w, h, touch, own = 1) {

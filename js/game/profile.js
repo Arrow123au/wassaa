@@ -179,6 +179,7 @@ export function migrate(p) {
   p.stash = mendGrid(p.stash, makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), true);
   p.stash.k = 'stash'; p.loadout.pockets.k = 'pockets'; p.loadout.pouch.k = 'pouch';
   for (const k of ['rig', 'backpack']) { const it = p.loadout[k]; if (it && it.g) it.g.k = k === 'rig' ? 'rig' : 'bp'; }
+  if (!(p.cut > 0)) delete p.cut;                                                      // when the last raid began that was cut off
   if (!isObj(p.inRaid)) p.inRaid = null;
   else if (isObj(p.inRaid.backup)) mendLoadout(p.inRaid.backup); else delete p.inRaid.backup;
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
@@ -281,6 +282,9 @@ export function hasIssued(it) {
   return !!it && (!!it.issued || issuedRounds(it) > 0 || !!(it.g && it.g.items.some((e) => hasIssued(e.it))));
 }
 
+/** Does a delivery take the item: the one it asks for, or any of its kind of goods but the finest (rarity 5 and 6). */
+const takes = (g, it) => (g.cat ? def(it).cat === g.cat && def(it).rarity < 5 : it.id === g.item);
+
 /** A delivery can unlock as soon as the player collects an outstanding reward. Warn in both sale screens. */
 export function handoverWarning(p, it) {
   const contents = it.g ? allItems([it.g]) : null;
@@ -292,10 +296,9 @@ export function handoverWarning(p, it) {
     const next = state === 'locked' && level >= (t.minLevel || 1) && t.requires?.length &&
       t.requires.every((id) => ['done', 'claimed'].includes(p.tasks[id]?.state));
     if (!next && state !== 'active') continue;
-    const id = t.goal.item;
-    if (it.id !== id && !contents?.some((item) => item.id === id)) continue;
-    const job = (next ? '次の' : '') + '依頼「' + t.name + '」';
-    return it.id === id ? job + 'に必要な品です。' : job + 'に' + def(id).name + 'が必要です。';
+    const job = (next ? '次の' : '') + '依頼「' + t.name + '」', inside = contents?.find((item) => takes(t.goal, item));
+    if (takes(t.goal, it)) return job + 'に必要な品です。';
+    if (inside) return job + 'に' + def(inside).name + 'が必要です。';
   }
   return '';
 }
@@ -531,11 +534,11 @@ export function handoverGrids(p) {
   return [p.stash, lo.pockets, lo.rig && lo.rig.g, lo.backpack && lo.backpack.g, lo.pouch].filter(Boolean);
 }
 
-/** Ids a handover would take, the cheapest first: the one it asks for, or everything of its kind of goods but the finest (rarity 5 and 6). */
+/** Ids a handover would take, the cheapest first: the one it asks for, or everything of its kind of goods (takes). */
 export function handoverList(p, t) {
   const g = t.goal, grids = handoverGrids(p);
   if (!g.cat) return countItem(grids, g.item) > 0 ? [g.item] : [];
-  return [...new Set(allItems(grids).filter((it) => def(it).cat === g.cat && def(it).rarity < 5).map((it) => it.id))].sort((a, b) => def(a).value - def(b).value);
+  return [...new Set(allItems(grids).filter((it) => takes(g, it)).map((it) => it.id))].sort((a, b) => def(a).value - def(b).value);
 }
 /** Units the player could hand over now. */
 export function handoverHave(p, t) { const grids = handoverGrids(p); return handoverList(p, t).reduce((n, id) => n + countItem(grids, id), 0); }
@@ -615,6 +618,7 @@ export function joinOuts(p, other) {
  */
 export function recoverInterruptedRaid(p, o = {}) {
   if (!p.inRaid) return '';
+  p.cut = Math.max(p.cut || 0, p.inRaid.at || 0);          // the page that may still play it (another tab) ends it there, too (main.js otherSaved)
   if (o.danger) {
     const r = applyRaidResult(p, { state: 'mia', kills: {}, xp: 0, switches: [], interrupted: true });
     trimGuns(p);

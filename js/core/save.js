@@ -6,6 +6,11 @@
 // meantime, its copy is adopted if this session has nothing unsaved; when both sides changed, the player
 // chooses which copy to keep. A copy without progress (an untouched starter) never replaces one with progress,
 // and a running raid is never swapped out: such copies wait in `pending` until the player is back in the hub.
+//
+// The copy on this device is shared by all tabs. A page writes it only while it still is what this page wrote or took over
+// last (`held`), and notes there which version it replaces (profile.sync.over). When another tab has gone on in the
+// meantime and this page could not follow it (a raid was running, a dialog open), the two have parted: nothing of this
+// page is written until the player has chosen (`rival`).
 import { G } from './state.js';
 import { useCap } from './platform.js';
 
@@ -16,10 +21,16 @@ const hooks = {
   hasProgress: () => true,  // (profile) => boolean: worth keeping (raids, xp, credits changed, deliberate reset)
   canAdopt: () => true,     // () => boolean: the profile may be swapped right now (no raid running)
   makeWay: null,            // () => boolean: another tab went on: close a dialog that can be cancelled; may the profile be swapped now?
+  raid: null,               // (profile) => void: another tab has saved while a raid runs here (the raid is over when that tab has cut it off)
+  away: null,               // (profile) => void: another tab has begun a raid with this save
   saw: null,                // (profile, other): another device or tab holds another copy of this save (it need not be adopted)
   adopt: null,              // (profile, from: 'cloud' | 'tab') => boolean: install it; true when it changed and must be saved
-  conflict: null,           // async (local, remote) => 'local' | 'remote' | null (null: ask again later)
+  conflict: null,           // async (local, remote, tab: is the other one of this device?) => 'local' | 'remote' | null (null: ask again later)
 };
+let held = null, heldVer = null;   // the save on this device that this page wrote or took over last: its text, its version
+let over = null;            // the version that one replaced
+let top = 0;                // the highest version seen: the next one counts on from there, also after a reset
+let rival = null;           // {raw, ver, prof}: what another tab has saved since, when this page could not follow it
 let docRef = null;
 let ready = false;          // the server answered at least once: cloud writes allowed
 let cloudBase = null;       // {rev, wid}: the cloud version this profile descends from (null: unknown)
@@ -42,9 +53,44 @@ const summary = (p) => JSON.stringify([p.credits, p.xp, p.stats && p.stats.raids
 
 function readRaw() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
 function readLocal() { try { const s = readRaw(); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
-function writeLocal(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); G.kept = true; } catch (e) { G.kept = false; } return G.kept; }
+/** This page goes on from the save on this device as it is now. */
+function hold(raw, p) { held = raw; heldVer = ver(p); over = (p && p.sync && p.sync.over) || null; top = Math.max(top, (p && p.rev) | 0); rival = null; }
+function writeLocal(p) {
+  const v = ver(p), was = same(v, heldVer) ? over : heldVer;   // the same version, noted once more with another cloud base, still replaces what it replaced
+  p.sync = { ...p.sync, over: was };
+  const s = JSON.stringify(p);
+  top = Math.max(top, v.rev);
+  try { localStorage.setItem(KEY, s); held = s; heldVer = v; over = was; G.kept = true; } catch (e) { G.kept = false; }
+  return G.kept;
+}
 
-export function loadLocal() { return readLocal(); }
+export function loadLocal() { const p = readLocal(); hold(readRaw(), p); return p; }
+/** What this page goes on from had parted from the save on this device already (a newer version of the game took over an open question). */
+export function letGo() { held = heldVer = over = null; }
+
+let seenRaw = null, seenRaid = 0;
+/** When did the raid begin that the save on this device is in? 0: it is in none. */
+export function storedRaid() {
+  const raw = readRaw();
+  if (raw !== seenRaw) { seenRaw = raw; const p = readLocal(); seenRaid = (p && p.inRaid && p.inRaid.at) || 0; }
+  return seenRaid;
+}
+
+/** The same progress in both, whoever saved it and when? */
+const bare = (p) => JSON.stringify({ ...p, rev: 0, wid: 0, savedAt: 0, sync: 0 });
+/** Has another tab saved since this page last wrote or took over the copy on this device? Then neither may wipe out the other. */
+function parted(p) {
+  const raw = readRaw();
+  if (!raw || raw === held) { rival = null; return false; }
+  if (rival && rival.raw === raw) return true;
+  let o = null;
+  try { o = JSON.parse(raw); } catch (e) { /* not a save */ }
+  const v = ver(o);
+  if (!v || same(v, ver(p)) || !hooks.hasProgress(o) || bare(o) === bare(p)) { hold(raw, v ? o : null); return false; }   // nothing is lost with it
+  rival = { raw, ver: v, prof: o };
+  top = Math.max(top, v.rev);
+  return true;
+}
 
 /** Call once at boot with the profile in use: restores which cloud version it descends from, watches other tabs. */
 export function attach(p) {
@@ -53,24 +99,30 @@ export function attach(p) {
   if (typeof window === 'undefined') return;
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY || !e.newValue) return;
-    try { adoptLocal(JSON.parse(e.newValue), e.newValue, false); } catch (err) { /* ignore */ }
+    try { adoptLocal(JSON.parse(e.newValue), e.newValue); } catch (err) { /* ignore */ }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     const raw = readRaw();
-    if (raw) try { adoptLocal(JSON.parse(raw), raw, true); } catch (err) { /* ignore */ }
+    if (raw && raw !== held) try { adoptLocal(JSON.parse(raw), raw); } catch (err) { /* ignore */ }
   });
 }
 
 /** Save the current profile now (local) and soon (cloud). Every call makes a new version. */
 export function save(p = G.profile) {
   if (!p) return;
-  p.rev = (p.rev | 0) + 1;
+  const apart = parted(p);
+  stamp(p);
+  if (apart) { askTab(); return; }   // it stays in memory until the player has chosen
+  writeLocal(p);
+  schedule();
+}
+
+function stamp(p) {
+  p.rev = Math.max(p.rev | 0, top) + 1;
   p.wid = SID;
   p.savedAt = Date.now();
   p.sync = { cloud: cloudBase };
-  writeLocal(p);
-  schedule();
 }
 
 /** Page hiding: refresh our own local copy (never another tab's newer one) and push a pending cloud write. */
@@ -81,7 +133,7 @@ export function flush() {
 }
 
 function schedule(ms = 1200) {
-  if (!ready || !docRef || pending) return;
+  if (!ready || !docRef || pending || rival) return;
   clearTimeout(timer);
   timer = setTimeout(writeCloud, ms);
 }
@@ -110,7 +162,7 @@ function cloudCopy(p) { const { sync, ...rest } = p; return rest; }
 async function writeCloud() {
   timer = null;
   const p = G.profile;
-  if (!docRef || !ready || pending || !p) return;
+  if (!docRef || !ready || pending || rival || !p) return;
   if (writing) { again = true; return; }
   const V = ver(p);
   if (same(V, cloudBase) || !hooks.hasProgress(p)) return; // nothing new, or an untouched starter (never uploaded)
@@ -142,6 +194,8 @@ function reconcile(cur) {
   pending = null; pendingKind = '';
   const p = G.profile;
   if (!p) return;
+  const raw = cur && readRaw();
+  if (raw && raw !== held) { pending = cur; pendingKind = 'wait'; return; } // first this device: another tab has gone on (resolvePending)
   if (!cur) { if (hooks.hasProgress(p)) schedule(); return; }               // empty cloud: upload real progress
   const V = ver(p);
   if (same(cur.ver, V)) { if (!same(cloudBase, V)) setBase(V); return; }
@@ -199,26 +253,81 @@ export function keepLocal() {
 }
 
 /** Another tab wrote localStorage (or we became visible): follow it unless this tab is mid-raid. */
-function adoptLocal(other, raw, onShow) {
+function adoptLocal(other, raw) {
   const p = G.profile;
   const ov = ver(other), V = ver(p);
-  if (!p || !ov || same(ov, V) || ov.wid === SID) return;
-  if (onShow && ov.rev <= V.rev) return;                 // only a newer copy when we merely became visible
-  if (readRaw() !== raw) return;                         // already replaced by a newer write
+  if (!p || !ov || readRaw() !== raw) return;            // not a save, or already replaced by a newer write
+  if (same(ov, V)) {                                     // the same copy, noted once more: the cloud has it now
+    const base = baseOf(other);
+    hold(raw, other);
+    if (base && (!cloudBase || base.rev > cloudBase.rev)) cloudBase = base;
+    return;
+  }
   if (hooks.saw) hooks.saw(p, other);
-  if (other.inRaid) return;                              // that tab is in a raid: wait for its result
-  if (!hooks.adopt || !(hooks.canAdopt() || (hooks.makeWay && hooks.makeWay()))) return;   // our own raid's result will be written later
+  if (G.raid) { if (hooks.raid) hooks.raid(other); return; }           // the result of our own raid meets that copy in save()
+  const goesOn = ov.rev > V.rev || same(V, other.sync && other.sync.over);
+  if (rival || !goesOn) { if (parted(p)) askTab(); return; }           // it does not descend from what this page has: the player chooses
+  if (!hooks.canAdopt() && !(hooks.makeWay && hooks.makeWay())) return; // a dialog has to be answered first: resolvePending() comes back to it
+  if (other.inRaid && hooks.away) { hooks.away(other); return; }       // that tab is in a raid: wait for its result
+  follow(other, raw);
+}
+
+/** Go on from another tab's copy. */
+function follow(other, raw) {
+  if (!hooks.adopt) return;
+  hold(raw, other);
   cloudBase = baseOf(other);
   const changed = hooks.adopt(other, 'tab');
   const np = G.profile;
   if (np) { np.sync = { cloud: cloudBase }; if (changed) save(np); else schedule(); }
 }
 
-/** Reconcile a cloud copy that had to wait (call when back in the hub; cheap when there is none). */
-export function resolvePending() {
-  if (!pending || asking || !hooks.canAdopt()) return;
-  reconcile(pending); // re-evaluate against the current profile: a raid may have changed it meanwhile
+/** Take over what is saved on this device now, whatever this page has. → the profile, or null when there is none */
+export function takeLocal() {
+  const raw = readRaw(), p = readLocal();
+  if (p) follow(p, raw);
+  return p && G.profile;
 }
+
+/** The save on this device has parted from the one of this page: the player keeps one of them. */
+async function askTab() {
+  if (asking || !rival || !hooks.conflict || !hooks.canAdopt()) return;
+  asking = true;
+  let choice = null;
+  try { choice = await hooks.conflict(G.profile, rival.prof, true); } catch (e) { choice = null; }
+  asking = false;
+  const r = rival, p = G.profile;        // it may have gone on while the question was open: then this is the newer one
+  if (!r || !choice) return;             // unanswered: asked again later (resolvePending)
+  if (choice === 'remote') {
+    follow(r.prof, r.raw);
+    if (G.profile.inRaid && hooks.away) hooks.away(G.profile);
+    return;
+  }
+  // this one goes on in the place of the other, also in the cloud where the other has been already; a raid that runs there is over
+  hold(r.raw, r.prof);
+  if (r.prof.inRaid) p.cut = Math.max(p.cut || 0, r.prof.inRaid.at || 0);
+  const base = baseOf(r.prof);
+  if (base && (!cloudBase || base.rev > cloudBase.rev)) cloudBase = base;
+  if (pending && (same(pending.ver, r.ver) || same(pending.ver, cloudBase))) { cloudBase = pending.ver; pending = null; pendingKind = ''; status('ok'); }
+  stamp(p);
+  writeLocal(p);
+  schedule(0);
+}
+
+/** Take up what had to wait: another tab's save first, then the cloud (call when back in the hub; cheap when there is nothing). */
+export function resolvePending() {
+  if (asking || !hooks.canAdopt()) return;
+  const raw = readRaw();
+  if (rival) {
+    if (parted(G.profile)) { askTab(); return; }
+    writeLocal(G.profile); schedule();                           // there is nothing to choose any more: what had to wait is saved
+  } else if (raw && raw !== held) {
+    try { adoptLocal(JSON.parse(raw), raw); } catch (e) { hold(raw, null); /* not a save */ }
+  }
+  if (pending && !rival && hooks.canAdopt()) reconcile(pending); // re-evaluate against the current profile: a raid may have changed it meanwhile
+}
+/** Must the player still choose between this page and another tab? (Nothing of this page is saved until then.) */
+export const isParted = () => !!rival;
 export const hasPending = () => !!pending;
 /** '' | 'wait' | 'raid' | 'conflict' (see pendingKind). */
 export const pendingState = () => (pending ? pendingKind : '');

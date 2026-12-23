@@ -253,19 +253,23 @@ let mapCompose = true, mapT = 0, mapMeRot = -1, mapMeX = -1e9, mapMeY = -1e9;
  * ---------------------------------------------------------------------------------------------- */
 function build() {
   root.classList.add('hud');
-  // cue canvas + full-screen tints live in a sibling layer under the touch controls (z 3 < .tc-layer 5),
-  // so vignettes and edge wedges never wash out or cover a button
+  // cue canvas + full-screen tints lie beside the HUD, under the touch controls (z 3 < .tc-layer 5), so vignettes and edge wedges never
+  // wash out or cover a button. The canvas has the pixels of the window, not of the page: inside a layer that is drawn larger
+  // (js/core/scale.js) every frame of it would be scaled anew, which costs a computer without a graphics card half its frames
+  cv = document.createElement('canvas');
+  cv.className = 'hud-cv';
+  cv.setAttribute('aria-hidden', 'true');
   under = document.createElement('div');
   under.className = 'hud-under';
   under.setAttribute('aria-hidden', 'true');
   under.innerHTML =
-    '<canvas class="hud-cv"></canvas>' +
     '<div class="hud-vig hv-tide"></div>' +
     '<div class="hud-vig hv-sup"></div>' +
     '<div class="hud-vig hv-haz"></div>' +
     '<div class="hud-vig hv-hp"><i></i></div>' +
     '<div class="hud-vig hv-hurt"></div>';
   if (root.parentNode) root.parentNode.insertBefore(under, root); else root.appendChild(under);
+  under.before(cv);
   root.innerHTML =
     // status (top-left, right of the pause button)
     '<div class="hud-st hud-tap" role="button" tabindex="-1" aria-label="体の状態を開く">' +
@@ -333,7 +337,6 @@ function build() {
 
   const q = (s) => root.querySelector(s);
   const qu = (s) => under.querySelector(s);
-  cv = qu('.hud-cv');
   ctx = cv.getContext('2d');
   E.vTide = qu('.hv-tide'); E.vSup = qu('.hv-sup'); E.vHp = qu('.hv-hp'); E.vHurt = qu('.hv-hurt'); E.vHaz = qu('.hv-haz');
   E.st = q('.hud-st'); E.chips = q('.hs-chips'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
@@ -526,7 +529,7 @@ function syncLayout(force) {
       colW = clamp(r - l, 180, 240);
       colDx = clamp(w / 2, l + colW / 2, Math.max(l + colW / 2, r - colW / 2)) - w / 2;
     }
-    colW = Math.min(colW, 380);
+    colW = Math.min(colW, w >= 1000 ? 440 : 380);
     // tip card: the widest box between the buttons of both sides, as near to the centre as they let it be (a narrow one would
     // have five lines and hide the player on a small phone); the lowest band that holds the lines it has at that width
     // (the throw button counts only while it is there: the first raid starts without anything to throw)
@@ -668,6 +671,7 @@ function applyColTop(anew = false) {
   } else if (!LZ.place && LZ.colDx !== LZ.colHome) { LZ.colDx = LZ.colHome; root.style.setProperty('--col-dx', Math.round(LZ.colHome) + 'px'); }
   if (t !== LZ.colTopCur) { LZ.colTopCur = t; root.style.setProperty('--col-top', Math.round(t) + 'px'); }
   E.tip.classList.toggle('slim', (LZ.place ? Math.min(LZ.tipW, LZ.colW) : LZ.tipW) < TIP_SLIM);
+  snug();
   fitColumn();
 }
 
@@ -682,7 +686,7 @@ function fitColumn() {
   if (!E.col) return;
   const lim = LZ.colMax - LZ.colTopCur;
   if (tipYield && tips && tipIdx >= 0) { tipYield = false; show(E.tip, true); }   // try the card again
-  if (loose) { loose = false; E.toasts.classList.remove('loose'); }
+  if (loose) { loose = false; E.toasts.classList.remove('loose'); snug(); }
   let h = E.col.offsetHeight;
   for (let guard = 0; h > lim && guard < 10; guard++) {
     let best = null, list = null;
@@ -691,7 +695,7 @@ function fitColumn() {
     if (feedInCol) for (const o of feeds) if (!best || o.born < best.born) { best = o; list = feeds; }
     if (best) { best.el.remove(); list.splice(list.indexOf(best), 1); }
     else if (tips && !tipYield && !E.tip.hidden && (toasts.length || LZ.colTopCur > LZ.colTop)) { tipYield = true; show(E.tip, false); }
-    else if (!loose && toasts.length) { loose = true; E.toasts.classList.add('loose'); }   // a tall toast on a small phone: its lines may end inside a phrase
+    else if (!loose && toasts.length) { loose = true; E.toasts.classList.add('loose'); snug(); }   // a tall toast on a small phone: its lines may end inside a phrase
     else break;
     h = E.col.offsetHeight;
   }
@@ -1470,7 +1474,17 @@ function addLine(list, box, max, text, kind, life, icon) {
   box.appendChild(el);
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
+  snug([list[list.length - 1]]);
   if (box === E.toasts || feedInCol) fitColumn();
+}
+
+/** A text of two lines is as wide as the longer one, not as wide as the column: no box that is half empty. Anew when the column gets another width. */
+function snug(lines = [...toasts, ...feeds]) {
+  const texts = lines.map((l) => l.el.querySelector('.ln-t'));
+  for (const t of texts) t.style.width = '';
+  const width = (t) => { const r = document.createRange(); r.selectNodeContents(t); const w = Math.ceil(r.getBoundingClientRect().width / UI.z) + 1; return w > 1 && w < t.clientWidth - 8 ? w + 'px' : ''; };
+  const all = texts.map(width);
+  texts.forEach((t, i) => { if (all[i]) t.style.width = all[i]; });
 }
 
 /** A 幻 find: a card of its own in the column under the clock, where nothing of the fight is covered; its picture, its name. */
@@ -2665,7 +2679,7 @@ export const HUD = {
   show(on) {
     if (!root) return;
     root.style.display = on ? '' : 'none';
-    if (under) under.style.display = on ? '' : 'none';
+    if (under) under.style.display = cv.style.display = on ? '' : 'none';
     if (on) { onResize(null); syncLayout(true); if (introOn) placeIntro(); }   // begin() ran while the screen was hidden: nothing had a size yet
     else closeMap();
   },

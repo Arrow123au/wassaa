@@ -121,7 +121,7 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 .ho-chip.short b, .ho-mk .short { color: #ff9b8c; }
 #scr-hub .ho-mk { flex-direction: column; gap: 2px; min-width: 66px; min-height: 44px; padding: 0 10px; line-height: 1.1; }
 .ho-mk .num { font-size: 13px; }
-@container (max-width: 485px) or ((min-width: 700px) and (max-width: 966px)) {   /* the materials move below the name */
+@container (max-width: 485px) or ((min-width: 900px) and (max-width: 966px)) {   /* the materials move below the name */
   .ho-rc { grid-template-columns: minmax(0, 1fr) auto; }
   .ho-rc-in { grid-column: 1 / -1; grid-row: 2; }
 }

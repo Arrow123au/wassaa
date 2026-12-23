@@ -73,10 +73,11 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | シミュレーション（4マップを歩いて脱出） | `node tests/sim.test.mjs` |
   | 敵AI（1件の node テストとして実行され、中に数十のチェックがある） | `node tests/ai.test.mjs` |
   | E2E（Chromium で iPhone 横・縦・デスクトップ。4マップに出撃） | `node tools/smoke.mjs --shots` |
-  | タッチ・キーボード・コントローラーの入力 E2E（116件） | `node tests/input.e2e.mjs` |
+  | タッチ・キーボード・コントローラーの入力 E2E（118件） | `node tests/input.e2e.mjs` |
   | キーボードだけで、またマウスで遊ぶ E2E（タイトルから結果まで、レイドのすべてのキー、割り当て、日本語入力、キーの絵の持ち替え、品物の要点・右クリック・ドラッグ。2つの画面サイズで約140件） | `node tests/keys.e2e.mjs` |
   | コントローラーだけで遊ぶ E2E（タイトルから結果まで、買い物と設定、枠が飛ばないこと、48の画面で押せる物のすべてに枠が届くか。5つの画面サイズ） | `node tests/pad.e2e.mjs` |
   | セーブ同期 E2E（25件。偽のクラウドを複数の「端末」で共有。中断したレイドと、遊んでいる途中の更新の扱いも） | `node tests/sync.e2e.mjs` |
+  | 2つのタブ E2E（40件。レイドの途中で2つ目のタブを開く、「ここで続ける」、両方で進めたセーブの選び方、更新、保存できなくなったときの知らせ） | `node tests/tabs.e2e.mjs` |
   | 隠れ家 E2E（110件。縦・横・小さい横の3画面で、建設・製作・回収・金庫・売却） | `node tests/hideout.e2e.mjs` |
   | 予報と通信室 E2E（15件。出撃の画面が知らせたとおりのレイドが始まる。4マップ、中断、通信室の増設、始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
   | 画面 E2E（2,522件。拠点・結果・レイドの状態表示とヒント。スマホの横4サイズ、縦3サイズ（いちばん小さい 320×568 まで）、広げた折りたたみ端末、iPad の縦と横、パソコン3サイズ、ノッチの余白で、文字切れ・重なり・小さすぎるボタン・途中で切れた句がないか。広い窓では、持ち物の横の詳細の欄も） | `node tests/hub.e2e.mjs` |
@@ -96,7 +97,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | 領域 | ファイル |
 |---|---|
 | 起動・ループ・画面遷移 | `index.html`, `js/main.js`, `js/boot-guard.js` |
-| 共通 | `js/config.js`（調整値）, `js/core/*`（events, save, platform, input, util） |
+| 共通 | `js/config.js`（調整値）, `js/core/*`（events, save, oneraid, platform, input, util） |
 | 音 | `js/core/audio.js`（効果音の再生と予備の合成音）, `samples.js`（録音の読み込み）, `js/data/sfx.js`（音の表）, `music.js`（曲の切り替え）, `score.js`（合成の曲「十三番船の灯」）, `js/raid/soundscape.js`（環境音・火・無線など鳴り続ける音） |
 | シミュレーション（DOMなし） | `js/raid/raid.js`, `actor.js`, `body.js`（7つの部位・傷・薬の効き目）, `combat.js`, `player.js`, `throw.js`（投げ物・煙・火）, `lock.js`（鍵と開錠）, `ai.js`, `js/world/*`（map, path, vis） |
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
