@@ -101,7 +101,7 @@ async function play(width, height) {
     }, button), true);
     assert.deepEqual(await page.evaluate(() => window.__fog.G.raid.player.inv.backpack.g), before.bag);
     await press(button);
-    await page.waitForFunction(() => window.__fog.G.raid.dive.held && !document.querySelector('.icard'));
+    await page.waitForFunction(() => window.__fog.G.raid.dive.held && !document.querySelector('.icard:not(.in)'));
     await shot('held');
     const after = await page.evaluate(() => {
       const r = window.__fog.G.raid;
