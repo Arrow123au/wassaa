@@ -701,7 +701,7 @@ async function run(width, height, notch) {
   }, [view, o]);
   await past('stats');
   await rules('記録 戦績');
-  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/26'].every((x) => t.includes(x)); }));
+  check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/38'].every((x) => t.includes(x)); }));
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
