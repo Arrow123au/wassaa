@@ -56,14 +56,14 @@ export default [
   `),
   ...table('part', `
     @ map=port
-    x_t_lucent | 群青の潮目鏡 | 潮目鏡 | tr_lucent #3d5d8e #d6ae52 *wave | 310000 | 6 | 二本の波が重なるところに光の点が浮く。潮の冷たさまで見通せると言われた。 | 2x1 kg=0.57 slot=st fits=long zoom=1.93 acc=20 stl=9 heat=14 han=-9
+    x_t_lucent | 群青の潮目鏡 | 潮目鏡 | tr_lucent #3d5d8e #d6ae52 *wave | 310000 | 6 | 二本の波が重なるところに光の点が浮く。潮の冷たさまで見通せると言われた。 | 2x1 kg=0.57 slot=st fits=long zoom=1.93 acc=22 stl=12 heat=14 han=-8
 
     @ map=refinery
-    x_t_hush | 灰雪の消音筒 | 灰雪 | tr_hush #dcdacd #8f553e *flower | 235000 | 6 | 触ると真っ白な粉が指に残る。音の消えた工場を一人で見回った夜警の品。 | 2x1 kg=0.46 slot=mz fits=M,L noi=-68 rec=-12 stl=5 han=-6 sup=1
-    x_t_twin | 双炎の照射灯 | 双炎 | tr_twin #813923 #c68949 *flame | 290000 | 6 | 足元の灯りと遠くの一点を同時に照らす。給油塔の見張りに渡された最後の二灯。 | kg=0.23 slot=tac fits=hand,long lamp=3 laser=1 acc=17 mov=16 stl=6 han=-3
+    x_t_hush | 灰雪の消音筒 | 灰雪 | tr_hush #dcdacd #8f553e *flower | 235000 | 6 | 触ると真っ白な粉が指に残る。音の消えた工場を一人で見回った夜警の品。 | 2x1 kg=0.46 slot=mz fits=M,L noi=-72 han=-6 sup=1 mov=14
+    x_t_twin | 双炎の照射灯 | 双炎 | tr_twin #813923 #c68949 *flame | 290000 | 6 | 足元の灯りと遠くの一点を同時に照らす。給油塔の見張りに渡された最後の二灯。 | kg=0.23 slot=tac fits=hand,long lamp=3 laser=1 acc=20 mov=18 stl=-6
 
     @ map=shipyard
-    x_t_tiller | 緑青の舵輪銃床 | 舵輪銃床 | tr_tiller #398479 #976835 *fish | 254000 | 6 | 沈んだ曳き船の舵輪が材料。肩に当てると腕の震えがすっと引く。 | 2x1 kg=0.64 slot=stk fits=A,B,C rec=-24 stl=14 han=6 mov=-8
+    x_t_tiller | 緑青の舵輪銃床 | 舵輪銃床 | tr_tiller #398479 #976835 *fish | 254000 | 6 | 沈んだ曳き船の舵輪が材料。肩に当てると腕の震えがすっと引く。 | 2x1 kg=0.64 slot=stk fits=A,B,C rec=-20 stl=25 mov=-8
   `),
   ...table('helmet', `
     @ map=port

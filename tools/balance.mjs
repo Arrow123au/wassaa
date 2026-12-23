@@ -8,7 +8,7 @@
 // tests/variety.test.mjs asks the first two. Traits and effects count: they are what makes two similar numbers two things.
 import { pathToFileURL } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
-import { CALIBERS } from '../js/data/gunsys.js';
+import { CALIBERS, socketsOf } from '../js/data/gunsys.js';
 import { FX_STEP as STEP } from '../js/raid/body.js';
 
 const WEAR = { aramid: 1, poly: 1.1, steel: 1.6, alu: 1.05, ceramic: 0.75, titan: 1.4, comp: 1.2 };   // how long a point of durability lasts (MAT_WEAR of js/raid/actor.js)
@@ -18,6 +18,12 @@ const effects = (list, scale = () => 1) => { const o = {}; for (const { id, v, s
 const worn = (d) => effects(Object.entries(d.fx || {}).map(([id, v]) => ({ id, v })));
 const timed = (u) => effects([...(u.b || []), ...(u.a || []).map((x) => ({ ...x, v: x.v * 0.6 }))], (s) => Math.sqrt(s / 120));
 const cells = (d) => d.w * d.h;
+let usual;   // family → the usual size of the magazines its guns are made with: thirty rounds are many for a pistol and few for a machine gun
+const magOver = (d) => {
+  if (!d.mag) return 1;
+  if (!usual) { const s = {}; for (const g of Object.values(ITEMS)) if (g.type === 'weapon' && !g.issue && socketsOf(g).mag) (s[g.fam] = s[g.fam] || []).push(Math.log(g.mag)); usual = Object.fromEntries(Object.entries(s).map(([f, a]) => [f, Math.exp(a.reduce((x, y) => x + y, 0) / a.length)])); }
+  return d.mag / (usual[d.fits[0]] || d.mag);
+};
 const guards = (d) => { const o = {}; for (const c of ['belly', 'neck', 'arms', 'legs']) o[c] = F((d.cov || []).includes(c), 0.15); return o; };
 
 /** kind → { is(d), group(d): compared only within, facts(d): { name: number of play, more is better }, near: twins below this distance, may(a, b)?: comparable at all } */
@@ -45,7 +51,7 @@ export const KINDS = {
   tool: { near: 0.35, group: (d) => (d.pick ? 'locks' : d.fix || 'other'), is: (d) => d.type === 'tool', facts: (d) => ({ uses: L(d.uses, 0.6), amt: L(d.amt || 1, 0.7), loss: P(-(d.loss || 0), 1.6), quick: L(1 / (d.t || 1), 0.6), quiet: P(-(d.noi || 0), 15), small: L(1 / cells(d), 0.25), kg: L(1 / (d.weight + 0.1), 0.1) }) },
   part: {
     near: 0.3, group: (d) => d.slot, is: (d) => d.type === 'part', may: (a, b) => a.fits.some((f) => b.fits.includes(f)),
-    facts: (d) => { const m = d.mod || {}, o = {}; for (const k of ['acc', 'mov', 'stl', 'han', 'rld', 'rng', 'dmg', 'rpm', 'rel']) o[k] = P(m[k], 8); return { ...o, rec: P(-(m.rec || 0), 8), quiet: P(-(m.noi || 0), 12), mag: L(d.mag || 1, 1.2), zoom: L(d.zoom || 1, 1.5), heat: P(d.heat, 3), sup: F(d.sup, 0.25), flash: F(d.flash, 0.2), lamp: P(+d.lamp || 0, 1.25), laser: F(d.laser, 0.2), small: L(1 / cells(d), 0.12), kg: L(1 / (d.weight + 0.1), 0.05) }; },
+    facts: (d) => { const m = d.mod || {}, o = {}; for (const k of ['acc', 'mov', 'stl', 'han', 'rld', 'rng', 'dmg', 'rpm', 'rel']) o[k] = P(m[k], 8); return { ...o, rec: P(-(m.rec || 0), 8), quiet: P(-(m.noi || 0), 12), mag: L(magOver(d), 1.2), zoom: L(d.zoom || 1, 1.5), heat: P(d.heat, 3), sup: F(d.sup, 0.25), flash: F(d.flash, 0.2), lamp: P(+d.lamp || 0, 1.25), laser: F(d.laser, 0.2), small: L(1 / cells(d), 0.12), kg: L(1 / (d.weight + 0.1), 0.05) }; },
   },
 };
 
