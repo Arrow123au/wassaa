@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { Raid } from '../js/raid/raid.js';
-import { RECORDINGS, archived } from '../js/data/signals.js';
+import { RECORDINGS, archived, recordingsFor } from '../js/data/signals.js';
 import { ALL_TASKS } from '../js/data/tasks.js';
 import { TRADER_TASKS } from '../js/data/jobs.js';
 import { inDex } from '../js/game/dex.js';
@@ -120,6 +120,23 @@ test('a raid the older version did not finish: the kit comes back, or in danger 
   assert.equal(recoverInterruptedRaid(hot, { danger: true }), 'mia');
   assert.deepEqual(again(hot.loadout), again(emptyLoadout(old.loadout.pouch)));
   assert.deepEqual([changed(old.stash, hot.stash), hot.stats.mia, hot.stats.raids], [[], old.stats.mia + 1, old.stats.raids]);
+});
+
+test('a save that was opened on a device with BETA 0.8 in between: the records of the cape, which that version drops, come back', () => {
+  const cape = recordingsFor('cape').map((r) => r.id);
+  for (let n = 0; n <= cape.length; n++) for (const claimed of n === cape.length ? [false, true] : [false]) {
+    const p = migrate(load('v06yard'));
+    for (const id of ['dock', ...cape.slice(0, n)]) { beginRaid(p); applyRaidResult(p, { map: RECORDINGS.find((r) => r.id === id).map, recordingId: id, state: 'extracted' }); }
+    for (const id of claimed ? ['cape_call', 'cape_lens', 'cape_watch'] : []) p.tasks[id].state = 'claimed';
+    const had = again(migrate(again(p)));
+    assert.deepEqual(had.flags.recordings, RECORDINGS.map((r) => r.id).filter((id) => id === 'dock' || cape.slice(0, n).includes(id)));
+    // 0.8 keeps the records it knows and leaves alone what it does not: the jobs of the cape, the count of the raids handed out
+    const old = again(had);
+    old.flags.recordings = ['dock'];
+    const now = again(migrate(old)), at = n + ' of the cape' + (claimed ? ', job paid' : '');
+    assert.deepEqual([now.flags.recordings, now.tasks.cape_watch, now.tasks.cape_call, now.flags.outs], [had.flags.recordings, had.tasks.cape_watch, had.tasks.cape_call, n + 1], at);
+    assert.deepEqual(changed(again(had), now), [], at + ': nothing else is different');
+  }
 });
 
 /** Everything the 出撃, 取引 and 依頼 tabs and the bag ask about a profile. */

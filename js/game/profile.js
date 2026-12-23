@@ -6,7 +6,7 @@ import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
 import { DIVE_BY_ID } from '../data/dives.js';
-import { RECORDINGS, archived } from '../data/signals.js';
+import { RECORDINGS, archived, recordingsFor } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
@@ -126,6 +126,15 @@ function mendLoadout(lo) {
 }
 
 /**
+ * BETA 0.8 does not know the records of the cape and drops them (a second device that was not updated yet). The job that counts
+ * them is left alone there, and they are always found in the same order: so many of them come back.
+ */
+function mendCape(p) {
+  const have = p.flags.recordings, job = p.tasks?.cape_watch;
+  for (const r of recordingsFor('cape').slice(0, isObj(job) ? Math.max(0, job.progress | 0) : 0)) if (!have.includes(r.id)) have.push(r.id);
+}
+
+/**
  * Bring a save of any older version up to date: new fields get their defaults, everything it holds stays. Damaged parts
  * are repaired or fall back to the default, because an error here would keep the game from starting (never throws).
  */
@@ -136,6 +145,7 @@ export function migrate(p) {
   fill(p, base);
   for (const k of ['settings', 'stats', 'flags']) fill(p[k], base[k]);
   fill(p.stats.kills, base.stats.kills);
+  mendCape(p);
   p.flags.recordings = archived(p).map((r) => r.id);
   if (p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
   mendLoadout(p.loadout);
@@ -535,7 +545,10 @@ export function claimTask(p, taskId) {
 }
 
 // ------------------------------------------------------------------ raids
-/** Prepare the loadout for a raid; keeps a backup in case the page dies mid-raid. */
+/**
+ * Prepare the loadout for a raid; keeps a backup in case the page dies mid-raid. flags.outs counts the raids handed out: unlike
+ * stats.raids it is never taken back, so that the next one is always a new one (nextRaidSeed in intel.js). Old saves begin at 0.
+ */
 export function beginRaid(p) {
   p.fresh = false;
   settleBody(p);
@@ -543,7 +556,19 @@ export function beginRaid(p) {
   const { ins, cr } = payInsurance(p);
   if (ins.length) { p.inRaid.ins = ins; p.inRaid.fee = cr; }
   p.stats.raids++;
+  p.flags.outs = (p.flags.outs | 0) + 1;
   return p.loadout;
+}
+
+/**
+ * Another copy of the same save (another device or tab) may have handed out raids this one knows nothing of: none of them is
+ * handed out again here. Returns whether `p` changed.
+ */
+export function joinOuts(p, other) {
+  const n = other?.flags?.outs | 0;
+  if (!p?.flags || other?.flags?.shop !== p.flags.shop || n <= (p.flags.outs | 0)) return false;
+  p.flags.outs = n;
+  return true;
 }
 
 /**
