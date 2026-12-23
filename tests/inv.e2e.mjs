@@ -29,6 +29,7 @@ async function setup() {
   const T = window.__inv = { ITEMS, U, I, Gu, P, L, p, gun, brl, mz, no, aux: by('aux')[0], ammo: by('ammo', (d) => d.caliber === U.def(gun).caliber)[0], tool: by('tool', (d) => d.fix === 'gun')[0] };
   for (const d of [brl, mz, no, T.aux, T.tool]) I.autoPlace(p.stash, U.newItem(d.id));
   I.autoPlace(p.stash, U.newItem(T.ammo.id, { n: 40 }));
+  for (const id of ['surgkit', 'med_alusplint']) I.autoPlace(p.stash, U.newItem(id));   // what the body needs below: with 3,279 items every third one alone need not bring them
   let n = 0;
   for (const d of Object.values(ITEMS)) { if (d.issue || d.missing || d.type === 'weapon' || n++ % 3) continue; I.autoPlace(p.stash, U.newItem(d.id, d.stack ? { n: 1 + n % d.stack } : {})); }
   /** Every unit of the profile: loose, worn, in bags, in magazines and on guns. */

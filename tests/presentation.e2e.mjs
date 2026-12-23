@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import { RECORDINGS } from '../js/data/signals.js';
+import { HUB_TUNES } from '../js/core/music.js';
 import { sweep, intoRaid, SIZES } from './hudlayout.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -15,7 +16,7 @@ const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd:
 const base = 'http://localhost:' + port + '/index.html?dev=1&seed=73&god';
 let browser;
 
-async function run(width, height) {
+async function run(width, height, last) {   // last: the tune that is chosen in the end
   const phone = width < 1000;
   const page = await browser.newPage({ ...(phone ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1 });
   const errors = [];
@@ -63,14 +64,17 @@ async function run(width, height) {
     assert.equal((await audio()).volumes.music, 0);
     await tab('settings');
     await setMusic(.65);
-    // The safehouse tune: the recording replaces the synthesised one at once and stays chosen after a reload.
+    // The safehouse tunes: each recording replaces the one before at once, and the last one chosen stays after a reload.
     assert.equal((await audio()).tune, 'lantern');
-    await press('[data-st="seg"][data-k="tune"][data-v="lowtide"]');
-    await page.waitForFunction(() => { const i = window.__fog.Audio.info(); return i.tune === 'lowtide' && i.music; });
+    assert.deepEqual(await page.locator('[data-st="seg"][data-k="tune"]').evaluateAll((l) => l.map((b) => b.dataset.v)), HUB_TUNES);
+    for (const tune of [...HUB_TUNES.slice(1), HUB_TUNES[0], last]) {
+      await press('[data-st="seg"][data-k="tune"][data-v="' + tune + '"]');
+      await page.waitForFunction((t) => { const i = window.__fog.Audio.info(); return i.tune === t && i.music; }, tune);
+    }
     await tab('deploy');
     await page.reload();
     await boot();
-    assert.equal((await audio()).tune, 'lowtide');
+    assert.equal((await audio()).tune, last);
     await tab('trade');
     await page.locator('.tr-broker .minato').evaluate((img) => img.decode());
     await page.evaluate((ids) => {
@@ -92,7 +96,7 @@ async function run(width, height) {
     assert.equal((await audio()).music, false, 'do not mask the result sound');
     await page.waitForFunction(() => { const i = window.__fog.Audio.info(); return i.tune === 'debrief' && i.music; });
     await press('.rs-home');
-    await page.waitForFunction(() => { const i = window.__fog.Audio.info(); return i.tune === 'lowtide' && i.music; });
+    await page.waitForFunction((t) => { const i = window.__fog.Audio.info(); return i.tune === t && i.music; }, last);
     assert.equal((await audio()).volumes.music, .65);
     assert.deepEqual(errors, []);
     console.log('PASS', width + '×' + height, 'title → music / mute / tune / reload → portrait → epilogue → silent raid → result sound, then its music → tune resumes');
@@ -136,7 +140,7 @@ async function raidLayout() {
     const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: touch ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
     try {
       await intoRaid(page, base);
-      const r = await sweep(page, touch ? { sizes: SIZES.concat([[1280, 800]]), scales: [0.8, 1.3], states: ['work', 'lock', 'left'] } : { touch, sizes: [[1280, 800]] });
+      const r = await sweep(page, touch ? { sizes: SIZES.concat([[1280, 800]]), scales: [0.8, 1.3], states: ['work', 'pick', 'lock', 'left'] } : { touch, sizes: [[1280, 800]] });
       assert.deepEqual(r.bad, [], 'the raid HUD: nothing overlaps, nothing is cut off');
       console.log('PASS raid HUD', touch ? 'touch' : 'desktop', r.n + ' layouts without an overlap');
     } finally { await page.close(); }
@@ -148,7 +152,7 @@ try {
   browser = await chromium.launch();
   await loading();
   await raidLayout();
-  for (const wh of [[568, 320], [390, 844], [1280, 800]]) await run(...wh);
+  for (const a of [[568, 320, 'capehorn'], [390, 844, 'lowtide'], [1280, 800, 'capehorn']]) await run(...a);
 } finally {
   await browser?.close();
   server.kill();

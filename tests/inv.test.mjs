@@ -122,7 +122,7 @@ const byKind = (r) => Object.values(ITEMS).filter((d) => d.rarity === r).length;
 
 test('search by reading: kana find the kanji, however far they are typed', () => {
   const all = everything(), find = (q) => names(search(all, q, reads));
-  for (const [q, re] of [['だんやく', /弾|弾薬/], ['しょうおんき', /消音器/], ['ほうたい', /包帯/], ['しけつ', /止血/], ['きゅうきゅうばこ', /救急箱/], ['かいちゅうでんとう', /懐中電灯/], ['だんそう', /弾倉/]]) {
+  for (const [q, re] of [['だんやく', /弾|弾薬/], ['しょうおんき', /消音器/], ['ほうたい', /包帯/], ['しけつ', /止血/], ['きゅうきゅうばこ', /救急箱/], ['かいちゅうでんとう', /懐中電灯/], ['だんそう', /弾倉/], ['とけい', /時計/], ['めがね', /眼鏡/], ['ともる', /灯る/]]) {
     const l = find(q);
     assert.ok(l.length && l.some((n) => re.test(n)), q + ' → ' + l.slice(0, 4));
   }

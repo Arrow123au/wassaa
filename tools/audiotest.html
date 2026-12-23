@@ -433,11 +433,11 @@ async function chainChecks(rec) {
     Math.abs(data.score.gainChange + 12) < .5 && mute.peak === 0 && raid.late === 0,
     '拠点曲: 独立した音量調整、消音、レイド中は停止', JSON.stringify(data.score));
   // The recordings: as loud as the synthesised tune, no gap at the join of two passes, silent in a raid.
-  const tape = await music(1, hub('lowtide'), 66), debrief = await music(1, (e) => e.startMusic('result'), 34);
+  const tape = await music(1, hub('lowtide'), 66), cape = await music(1, hub('capehorn'), 80), debrief = await music(1, (e) => e.startMusic('result'), 34);
   const long = await music(1, hub('lantern'), 60), tapeRaid = await music(1, (e) => { hub('lowtide')(e); e.startAmbient('port'); });
-  data.recordings = { score: +long.rmsDb.toFixed(1), lowtide: +tape.rmsDb.toFixed(1), debrief: +debrief.rmsDb.toFixed(1),
-    peaks: [long.peak, tape.peak, debrief.peak].map((v) => +v.toFixed(2)), gaps: [tape.gap, debrief.gap], raidPeak: tapeRaid.late };
-  check(out, [tape, debrief].every((m) => Math.abs(m.rmsDb - long.rmsDb) < 4 && m.peak < .9 && m.gap < 1.2) && tapeRaid.late === 0,
+  data.recordings = { score: +long.rmsDb.toFixed(1), lowtide: +tape.rmsDb.toFixed(1), capehorn: +cape.rmsDb.toFixed(1), debrief: +debrief.rmsDb.toFixed(1),
+    peaks: [long.peak, tape.peak, cape.peak, debrief.peak].map((v) => +v.toFixed(2)), gaps: [tape.gap, cape.gap, debrief.gap], raidPeak: tapeRaid.late };
+  check(out, [tape, cape, debrief].every((m) => Math.abs(m.rmsDb - long.rmsDb) < 4 && m.peak < .9 && m.gap < 1.2) && tapeRaid.late === 0,
     '録音の曲: 合成曲と同じ大きさ、継ぎ目に無音なし、レイド中は停止', JSON.stringify(data.recordings));
   }
   // 8) steps fade quickly with distance; quiet relative to gunshots

@@ -1,7 +1,7 @@
 // End-to-end smoke test (core): boots the game in Chromium on several devices, walks through
 // title → hub → 隠れ家 tab (the landscape device also checks the tab bar at 640×360 and 812×375 with a home-bar inset)
-// → port extraction → port death → then the refinery (Lv 3) and the shipyard (Lv 5): unlock → reload → deploy → switch → ride home →
-// the jobs of that map. Fails on any page error, console error or visible #err banner. Pre-installed Playwright Chromium; never run `playwright install`.
+// → port extraction → port death → then the refinery (Lv 3), the shipyard (Lv 5) and the cape (Lv 7): unlock → reload → deploy → switch →
+// ride home → the jobs of that map. Fails on any page error, console error or visible #err banner. Pre-installed Playwright Chromium; never run `playwright install`.
 // Usage: node tools/smoke.mjs [--port=8799] [--devices="iPhone 13 landscape,iPhone 13,desktop"] [--shots] [--real=5000]
 import { createRequire } from 'node:module';
 const { chromium, devices } = createRequire(import.meta.url)('playwright'); // global install: ESM import ignores NODE_PATH
@@ -9,6 +9,9 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
+import { MAPS } from '../js/data/maps.js';
+import { ALL_TASKS } from '../js/data/tasks.js';
+import { MODULE_IDS } from '../js/data/hideout.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => {
@@ -21,18 +24,16 @@ const realMs = Number(opt.real || 4000);
 const shotsDir = path.join(root, '.shots');
 if (opt.shots) fs.mkdirSync(shotsDir, { recursive: true });
 
+// Every destination after the port, read from the data: the ride its switch calls, and its complete job list (extraction jobs + 霧中通信).
+const TOURS = Object.entries(MAPS).filter(([, m]) => m.minLevel > 1).sort((a, b) => a[1].minLevel - b[1].minLevel).map(([map, m]) => {
+  const jobs = ALL_TASKS.filter((t) => t.goal.map === map), ride = m.extracts.find((e) => e.kind === 'switch');
+  return { map, name: m.name, level: m.minLevel, sw: m.switches[0].name, ride: ride.id, delay: ride.delay, exits: m.extracts.length,
+    power: jobs.find((t) => t.goal.type === 'switch').id, home: jobs.find((t) => t.goal.type === 'extract_via' && t.goal.extract === ride.id).id, jobs: jobs.map((t) => t.id) };
+});
+if (TOURS.map((t) => t.map).join() !== 'refinery,shipyard,cape' || TOURS.some((t) => t.jobs.length < 7)) throw new Error('unexpected maps or jobs: ' + JSON.stringify(TOURS));
+
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.mjs'), String(port)], { cwd: root, stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 600));
-
-// Every destination after the port: the ride its switch calls, and its complete job list (extraction jobs + 霧中通信).
-const TOURS = [
-  { map: 'refinery', name: '潮見製油所', level: 3, sw: '非常電源', ride: 'tug', delay: 45, exits: 4, power: 'power_on', home: 'tug_home',
-    jobs: ['power_on', 'tug_home', 'pipe_sweep', 'pressure_check', 'last_ember', 'catalyst_hunt', 'black_gold', 'tide_call', 'tide_relay', 'tide_watch'] },
-  { map: 'shipyard', name: '黒崎造船所', level: 5, sw: '水門制御盤', ride: 'crane_barge', delay: 50, exits: 4, power: 'flood_gate', home: 'barge_out',
-    jobs: ['flood_gate', 'barge_out', 'lost_manifest', 'keel_breaker', 'yard_call', 'yard_mallet', 'yard_watch', 'mi_night', 'mi_morning'] },
-  { map: 'cape', name: '鴎崎検疫岬', level: 7, sw: '巻揚機制御盤', ride: 'gondola', delay: 55, exits: 4, power: 'cape_winch', home: 'cape_gondola',
-    jobs: ['cape_winch', 'cape_gondola', 'cape_logbook', 'cape_keeper', 'cape_call', 'cape_lens', 'cape_watch'] },
-];
 
 let failures = 0;
 const fail = (dev, msg) => { failures++; console.log(`FAIL [${dev}] ${msg}`); };
@@ -72,13 +73,13 @@ try {
     await shot('2-hub');
     const locked = await page.evaluate((maps) => maps.every((m) => document.querySelector('[data-map="' + m + '"]')?.disabled) &&
       document.querySelector('[data-map="port"]')?.getAttribute('aria-pressed') === 'true', TOURS.map((t) => t.map));
-    if (!locked) fail(dev, 'a new runner must have the port selected, the refinery and the shipyard locked');
-    else pass(dev, 'refinery and shipyard locked for a new runner');
+    if (!locked) fail(dev, 'a new profile must have the port selected and the other three places locked');
+    else pass(dev, TOURS.map((t) => t.map).join(', ') + ' locked for a new profile');
 
-    // 隠れ家 tab (five modules since 0.8 in a list, the chosen one beside it): a real tap/click opens it; the 7-tab bar fits without scrolling
+    // 隠れ家 tab (six modules since 0.9 in a list, the chosen one beside it): a real tap/click opens it; the 7-tab bar fits without scrolling
     const tabSel = '.hub-tab[data-tab="hideout"]';
     if (dev === 'desktop') await page.click(tabSel); else await page.tap(tabSel);
-    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 6 && document.querySelectorAll('.ho-card').length === 1, null, 3000))) fail(dev, '隠れ家 tab did not open');
+    if (!(await waitFor((ids) => [...document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod')].map((e) => e.dataset.id).join() === ids && document.querySelectorAll('.ho-card').length === 1, MODULE_IDS.join(), 3000))) fail(dev, '隠れ家 tab did not open');
     else {
       const bar = await page.evaluate(() => {
         const nav = document.querySelector('.hub-tabs'), r = nav.getBoundingClientRect();
