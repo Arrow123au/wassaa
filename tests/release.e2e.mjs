@@ -117,7 +117,7 @@ async function play(width, height) {
     }), [9200, 1, 0, 0]);
     await press('.ho-none [data-act="clear"]');
     assert.equal(await page.locator('.ho-work .ho-rc').count(), 41);
-    await press('.ho-jump');
+    if (await page.locator('.ho-jump').isVisible()) await press('.ho-jump');               // in a wide window the next level stands beside the list
     await page.waitForFunction(() => document.querySelector('.ho-next').getBoundingClientRect().top < innerHeight - 60);
 
     step = 'request, clue, return';
