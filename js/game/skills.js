@@ -56,11 +56,11 @@ export function standing(pt = 0) {
 // ------------------------------------------------------------------ what the deeds are worth
 /** Points per deed; which deeds count: js/raid/deeds.js and the shop, the workbench and the clinic of the hub. */
 export const DEED = {
-  hit: 0.4, kill: 0.8, reload: 4, unjam: 4,                     // hit: the first 3 on an enemy; reload: after a third of the magazine was fired
-  haul: 0.06, sprint: 0.15, plate: 1.8, meal: 4, fed: 1.5,      // haul, sprint: a square for the first time; plate: at most 8 a raid; fed: a minute
+  hit: 0.4, kill: 0.6, reload: 4, unjam: 4,                     // hit: the first 3 on an enemy; reload: after a third of the magazine was fired
+  haul: 0.03, sprint: 0.03, plate: 1.8, meal: 3, fed: 0.8,      // haul, sprint: a square for the first time; fed: a minute on the way
   light: 2, heavy: 4, frac: 4, surgery: 5, hp: 0.08,            // hp: a point of health
-  box: [0.8, 0.8, 1.2, 2], corpse: 0.5, key: 2, tool: 4, force: 5,
-  stalk: 0.5, ambush: 3, heard: 2, radio: 4, crate: 3, throw: 2.5, smoke: 2,
+  box: [0.6, 0.6, 0.9, 1.5], corpse: 0.4, key: 2, tool: 4, force: 5,   // box: by the tier of the place
+  stalk: 0.1, ambush: 2, heard: 0.8, radio: 4, crate: 3, throw: 4, smoke: 3,   // stalk: a square; heard: an enemy; throw: an enemy
   hitMax: 3, plateMax: 8, mealMin: 10, mealMax: 2, stalkMax: 12, throwMax: 3,   // on one enemy; in a raid; points of water and energy for a meal; meals; squares past one enemy; enemies per throw
   trade: 1 / 5000, barter: 2, craft: 3, mend: 2, build: 8,      // trade: a CR
 };

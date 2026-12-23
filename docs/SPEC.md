@@ -76,6 +76,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
 | js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 3,206 of the 3,209 additions to the original 70 with drawings; the cape's `ar_gannet`, `v_lens`, `v_logbook` stand in items.js (docs/CATALOG.md) |
+| js/game/skills.js, js/raid/deeds.js, js/ui/skillsui.js, css/skills.css, tests/deeds.test.mjs | core, ui agents | 腕前: skills that grow by doing (docs/SYSTEMS.md §21) |
 | js/raid/body.js, throw.js, lock.js, js/game/gun.js, shop.js, care.js, dex.js | core | the systems of BETA 0.8 (docs/SYSTEMS.md) |
 | js/core/samples.js, js/data/sfx.js (generated), assets/sfx/, tools/sfxpack.py | audio agent | recorded sound (docs/SOUNDS.md) |
 | js/core/audio.js | audio agent | procedural Web Audio |
@@ -175,6 +176,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   hideout: { bench, store, net, med, safe, comms: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
+  skills: { [id]: points }, skillRound: [round of the shops, raw 駆け引き, raw 手仕事],   // 腕前, js/game/skills.js, docs/SYSTEMS.md §21
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
@@ -210,7 +212,8 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
   signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1),
-  view: { R, R2, half, heat, zoom, amp } (how far the player sees, with a scope raised), thrown, clouds, fires, rares, perks }
+  view: { R, R2, half, heat, zoom, amp } (how far the player sees, with a scope raised), thrown, clouds, fires, rares, perks,
+  deeds: Deeds (js/raid/deeds.js: what the runner of this screen learns; result.skills = { [id]: raw points }) }
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
@@ -476,7 +479,7 @@ Integration facts (core, already implemented):
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
   `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信),
   `css/card.css` (item card), `css/trade.css` (取引), `css/jobs.css` (依頼), `css/deploy.css` (出撃), `css/dex.css` (図鑑), `css/dive.css` (調査), `css/result.css`
-  (result), `css/pad.css` (controller). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
+  (result), `css/skills.css` (腕前), `css/pad.css` (controller). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
 - `js/boot-guard.js` (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
   patience; a missing file, a broken script or 30 s without a new file ask the player to open the page again.
@@ -1015,7 +1018,7 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   worn or packed in a bag leads to 倉庫.
 - **依頼** (js/ui/jobsui.js): finished jobs with a reward first, then the active ones (chips by place from seven on), locked jobs folded by trader, claimed ones at the end. A kind of goods is handed in through a sheet: `offerOf` puts what a collection, another job or a module wants last and leaves it unchosen; `handover(p, id, {itemId: n})` takes only what was chosen. For a single item the game asks only when the last spare piece is wanted elsewhere. `open({task})` leads to a job.
   (`details.tk-fold`, `data-act="fold"`).
-- **記録** has five views in one row. 無線記録, 戦績, 図鑑, 収集, 調査 (`goTab('records', {view: 'logs'|'stats'|'dex'|'sets'|'dive', set, type, rar, own, file})`). 図鑑 and 収集 are js/ui/dexui.js: a windowed wall of all items, unknown ones as dark shapes without a name (a search by name never finds them, their card gives only clues). The 38 collections list those the stash can give to first. `stats` also counts `unlocked` (locks), `heads`, `far` (m), `time` (s) and `guns` {class: kills}, added in `applyRaidResult`.
+- **記録** has six views in one row. 無線記録, 戦績, 腕前 (js/ui/skillsui.js), 図鑑, 収集, 調査 (`goTab('records', {view: 'logs'|'stats'|'skills'|'dex'|'sets'|'dive', set, type, rar, own, file})`). 図鑑 and 収集 are js/ui/dexui.js: a windowed wall of all items, unknown ones as dark shapes without a name (a search by name never finds them, their card gives only clues). The 38 collections list those the stash can give to first. `stats` also counts `unlocked` (locks), `heads`, `far` (m), `time` (s) and `guns` {class: kills}, added in `applyRaidResult`.
 - **記録**: the four stations stand in one column, in two or in four. The ending comes in steps once all twelve recordings are in.
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
 - Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji
@@ -1042,7 +1045,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 - **隠れ家** (`js/ui/hideoutui.js`): a list of the six modules, one shown at a time. `open({ id })` takes the id of a module or a recipe.
 - **結果** (`js/ui/resultui.js`, `css/result.css`): `Result = { render, bind, home, leave, tick }`; screens.js only calls it.
   `applyRaidResult` returns `covered` (gear was insured), `fee` (what that cost, shown under the title of the result) and `gone`
-  (ids of the equipped gear that was lost) for it.
+  (ids of the equipped gear that was lost) for it, and `skills` (`[{ id, from, to, lv0, lv1 }]`, what the raid taught; js/ui/skillsui.js draws it).
 - **Panes**: besides `render`, `click` and `open(o)` a pane may have `visit()`, called whenever the hub is entered from outside.
 - **Links between tabs** (`ctx.goTab(id, o)`) leave a trail of at most six steps; 「‹ 取引」 in the header, or Esc, leads back. Choosing a tab
   by hand clears it.

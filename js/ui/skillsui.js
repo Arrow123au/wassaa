@@ -17,7 +17,7 @@ function rowHTML(p, id) {
 
 export function skillsHTML(p) {
   const sum = SKILL_IDS.reduce((n, id) => n + standing(p.skills?.[id]).lv, 0);
-  return '<div class="sk-page">' + hintHTML('skills', '使ったものが育つ。倒れてもLvは下がらない') + '<p class="sk-sum">合計 <b class="num">Lv ' + sum + '</b><small class="num">/' + SKILL_IDS.length * MAX + '</small></p><div class="sk">' +
+  return '<div class="sk-page">' + hintHTML('skills', ph('使ったものが育つ。|倒れてもLvは下がらない')) + '<p class="sk-sum">合計 <b class="num">Lv ' + sum + '</b><small class="num">/' + SKILL_IDS.length * MAX + '</small></p><div class="sk">' +
     GROUPS.map(([g, name]) => '<section class="sk-g ' + g + '"><h3 class="tk-sec">' + name + '</h3>' + SKILL_IDS.filter((id) => SKILLS[id].g === g).map((id) => rowHTML(p, id)).join('') + '</section>').join('') + '</div></div>';
 }
 
