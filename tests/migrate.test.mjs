@@ -12,6 +12,7 @@ import { allItems, autoPlace, canPlace, countItem } from '../js/game/inventory.j
 import { def, itemBadge, itemWeight, newItem } from '../js/game/itemutil.js';
 import { bulkSale } from '../js/ui/invlist.js';
 import { collectAll, craft, readyUpgrades } from '../js/game/hideout.js';
+import { seedSkills } from '../js/game/skills.js';
 import {
   newProfile, migrate, emptyLoadout, defaultSettings, recoverInterruptedRaid, beginRaid, applyRaidResult, ownedItems, netWorth,
   sell, sellPrice, hasIssued, offersFor, buy, claimTask, handover, handoverWarning, quickResupply, hotDemand, freeKitState,
@@ -75,7 +76,9 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
     'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }),
     'loadout.aux': null, 'hideout.store': 0, 'hideout.comms': 0, 'flags.ins': false, 'stats.unlocked': 0, 'stats.heads': 0, 'stats.far': 0, 'stats.time': 0, 'stats.guns': {}, ...(old.inRaid && { 'inRaid.backup.aux': null }),
     trust: {}, shop: { round: 0, sold: {}, lv: {} }, body: null, returns: [], sets: {}, rumor: null,
+    skills: seedSkills(p), skillRound: [0, 0, 0],   // 腕前: what the career so far has taught
   });
+  assert.ok(p.skills.search > 0 && p.skills.search <= 330);
   // the fixtures are worth something as a test only while the player's settings differ from the defaults
   for (const k of ['vol', 'sfx', 'amb', 'music']) assert.notEqual(old.settings[k], defaultSettings()[k], k);
   assert.deepEqual(again(migrate(again(p))), again(p), 'opening it a second time changes nothing');
