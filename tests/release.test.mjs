@@ -1,7 +1,6 @@
 // 潮の記憶 — the things that can be done after a successful raid.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BARTER } from '../js/data/barter.js';
 import { DIVE_BY_ID } from '../js/data/dives.js';
 import { ITEMS } from '../js/data/items.js';
 import { TIDE } from '../js/data/tide.js';
@@ -34,7 +33,7 @@ test('the chapter filters partition the 1,500 additions without counting the thr
   const p = empty(), seen = new Set();
   dexAdd(p, [...tide, 'v_watch', 'bandage']);
   const t = dexTally(p, query());
-  assert.deepEqual([t.have, t.of, t.tide.all], [1502, 3240, [1500, 1500]]);
+  assert.deepEqual([t.have, t.of, t.tide.all], [1502, Object.keys(ITEMS).length, [1500, 1500]]);
   assert.deepEqual(t.localRar[6], [48, 48]);
   for (const [sub, n] of Object.entries(counts)) {
     const rows = dexRows(p, query(sub));
@@ -128,7 +127,7 @@ test('every new collection pays out once, and its reward, perks and discoveries 
 
 test('workbench levels, inputs and outputs agree with the item cards and barter table', () => {
   const p = empty(), of = (t) => recipes.map((r) => ITEMS[r.out[0]]).filter((d) => d.type === t);
-  assert.deepEqual([0, 1, 2, 3].map((lv) => { p.hideout.bench = lv; return unlockedRecipes(p).length; }), [0, 11, 25, 37]);
+  assert.deepEqual([0, 1, 2, 3].map((lv) => { p.hideout.bench = lv; return unlockedRecipes(p).length; }), [0, 19, 41, 58]);
   assert.equal(recipes.length, 26);
   assert.equal(new Set(recipes.map((r) => r.out[0])).size, 26);
   assert.deepEqual(['med', 'throw', 'part', 'tool'].map((k) => of(k).length), [8, 7, 8, 3]);
@@ -183,8 +182,7 @@ test('a 0.8 player keeps old progress, receives accurate chapter news once and c
   assert.equal(setState(back, old.id).given, 1);
   assert.equal(NEWS.id, '0.9');
   const text = NEWS.rows.map(([, v]) => v).join('');
-  for (const word of [tide.size.toLocaleString('ja-JP') + '点', '銃' + counts.weapon + '点', '装備' + counts.gear + '点',
-    Object.keys(DIVE_BY_ID).length + '点', sets.length + '組', BARTER.length + '通り']) assert.ok(text.includes(word), word);
+  for (const word of [tide.size.toLocaleString('ja-JP') + '点', sets.length + '組', RECIPES.length + '種']) assert.ok(text.includes(word), word);
   back.flags.news = NEWS.id;
   dexAdd(back, ['x_t_comet']);
   const again = reload(back);

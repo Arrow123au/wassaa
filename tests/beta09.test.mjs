@@ -4,7 +4,7 @@
 //      36 locked containers & 36 keys, 鴎崎灯台局 68.4 MHz + 3 recordings + ar_gannet, CAPE_TASKS, js/render/cape.js)
 //   2. Weather & Time-of-Day (light / heavy / rain / night, rain 0.72x noise attenuation, night visRange + lamp/thermal)
 //   3. Hideout 6th module 通信室 (comms Lv 1..3, nextRaidSeed & commsIntel 100% agreement with new Raid)
-//   4. 32 Bench Recipes (N4), 6 Traders' Expanded Voice Lines (G4), and 3 Hub BGM Tracks incl. 岬の灯 (G6)
+//   4. 58 Bench Recipes (N4), 6 Traders' Expanded Voice Lines (G4), and 3 Hub BGM Tracks incl. 岬の灯 (G6)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -267,16 +267,14 @@ test('BETA 0.9: 通信室 (comms, N3) — Lv 1..3 upgrades and 100% seed agreeme
   applyRaidResult(p, { state: 'extracted', map: 'cape', time: 20 }, { net: false });
 });
 
-test('BETA 0.9: 32 Bench Recipes (N4), Expanded 6 Traders Voice Lines (G4), and New Hub BGM 岬の灯 (G6)', () => {
-  // 32 recipes: 10 Lv1 + 12 Lv2 + 10 Lv3, every one craftable
-  assert.equal(RECIPES.length, 32);
-  assert.equal(RECIPES.filter((r) => r.bench === 1).length, 10);
-  assert.equal(RECIPES.filter((r) => r.bench === 2).length, 12);
-  assert.equal(RECIPES.filter((r) => r.bench === 3).length, 10);
+test('BETA 0.9: 58 Bench Recipes (N4), Expanded 6 Traders Voice Lines (G4), and New Hub BGM 岬の灯 (G6)', () => {
+  // 58 recipes: 19 at Lv 1, 22 at Lv 2, 17 at Lv 3 (tests/release.test.mjs looks at the 26 of 潮の記憶), every one craftable
+  assert.deepEqual([1, 2, 3].map((lv) => RECIPES.filter((r) => r.bench === lv).length), [19, 22, 17]);
+  assert.equal(new Set(RECIPES.map((r) => r.out[0])).size, RECIPES.length, 'no two recipes make the same thing');
 
   const p = lvProfile(10, 500000);
   p.hideout.bench = 3;
-  assert.equal(unlockedRecipes(p).length, 32);
+  assert.equal(unlockedRecipes(p).length, 58);
   for (const r of RECIPES) {
     p.stash.items = [];
     for (const [iid, n] of r.in) assert.equal(giveItems(p.stash, iid, n), 0, r.id + ' give ' + iid);

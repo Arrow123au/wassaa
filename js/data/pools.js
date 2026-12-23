@@ -4,6 +4,7 @@
 // class, 'part:<slot>', 'ammo:<caliber>' or 'throw:<kind>'. The rarity is rolled first, then every item of that rarity is equally likely, so
 // that adding items to the catalogue never shifts how rich a find is. Rarity 6 (幻) is never picked by a tag: rollRare.
 import { ITEMS } from './items.js';
+import { wantedWeight } from './wanted.js';
 
 /** Weight of the rarities 1..5 by zone tier 1..3 and for locked containers. */
 export const RARITY_BY_TIER = [
@@ -62,7 +63,7 @@ const parsed = new Map();
 const parse = (spec) => { let p = parsed.get(spec); if (!p) parsed.set(spec, p = parseTag(spec)); return p; };
 
 const lists = new Map();
-/** Items of a tag and rarity that may be found on a map and fit w×h cells; those of this map are three times as likely. */
+/** Items of a tag and rarity that may be found on a map and fit w×h cells; those of this map and those somebody asks for lie more often. */
 function listOf(tag, r, map, fit) {
   const key = tag + '|' + r + '|' + (map || '') + '|' + (fit ? fit[0] + 'x' + fit[1] : '');
   let l = lists.get(key);
@@ -75,8 +76,7 @@ function listOf(tag, r, map, fit) {
     if (d.map && !map) continue;
     if (d.lock && map && d.lock !== 'any' && !String(d.lock).startsWith(map)) continue;     // keys lie where their lock is
     if (fit && !((d.w <= fit[0] && d.h <= fit[1]) || (d.h <= fit[0] && d.w <= fit[1]))) continue;
-    l.push(id);
-    if (d.map) l.push(id, id);
+    for (let n = d.map ? 3 : wantedWeight(id); n > 0; n--) l.push(id);
   }
   lists.set(key, l);
   return l;

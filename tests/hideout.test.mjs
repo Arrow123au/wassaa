@@ -304,6 +304,8 @@ test('craft is all-or-nothing: missing input or a full stash consumes nothing', 
   assert.equal(p.credits, cr);
 });
 
+// 潮の記憶 asks for single things out of 960 kinds. They lie more often than others (js/data/wanted.js), but the short way to the last one is an
+// exchange in the net (js/game/salvage.js; tests/salvage.test.mjs checks that every one of them has it).
 test('what a recipe asks for can be found: within seven raids (nine for the best) of a dozen open boxes each, on the map that has most of it', () => {
   const RAIDS = 60, BOXES = 12, found = {};                 // units a survivor brings home per raid, by map
   for (const map of Object.keys(MAPS)) {
@@ -316,9 +318,11 @@ test('what a recipe asks for can be found: within seven raids (nine for the best
     }
   }
   const raids = (r) => Math.max(...r.in.map(([id, n]) => n / Math.max(...Object.values(found).map((f) => f[id] || 0))));
-  const rows = RECIPES.map((r) => [r.id, r.bench, raids(r)]), slow = rows.filter(([, bench, n]) => !(n <= [7, 7, 9][bench - 1]));
+  const rows = RECIPES.map((r) => [r.id, r.bench, raids(r)]), tide = (id) => id.startsWith('r_t_'), slow = rows.filter(([id, bench, n]) => !(n <= (tide(id) ? 60 : [7, 7, 9][bench - 1])));
   assert.deepEqual(slow.map(([id, , n]) => id + ' ' + n.toFixed(1)), [], 'raids per craft');
-  assert.ok(rows.filter(([, , n]) => n <= 5).length >= RECIPES.length * 0.6, 'most of them within five: ' + rows.map(([id, , n]) => id + ' ' + n.toFixed(1)).join(', '));
+  const first = rows.filter(([id]) => !tide(id)), later = rows.filter(([id]) => tide(id)).map(([, , n]) => n).sort((a, b) => a - b);
+  assert.ok(later[later.length >> 1] <= 16, 'half of the later ones within sixteen: ' + later.map((n) => n.toFixed(1)));
+  assert.ok(first.filter(([, , n]) => n <= 5).length >= first.length * 0.6, 'most of them within five: ' + rows.map(([id, , n]) => id + ' ' + n.toFixed(1)).join(', '));
   for (const r of RECIPES) for (const [id] of r.in) assert.ok(!def(id).map, r.id + ' does not hang on one map');
 });
 

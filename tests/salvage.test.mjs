@@ -46,9 +46,9 @@ test('all 44 ingredients have a route, region-bound and rare sets do not open on
     assert.equal(new Set(offers.map((o) => o.id)).size, offers.length);
     for (const o of offers) all.set(o.id, o);
   }
-  assert.equal(all.size, 190);
+  assert.equal(all.size, 198);
   assert.equal([...all.keys()].filter((id) => fresh.has(id)).length, 85);
-  assert.deepEqual([1, 2, 3].map((n) => [...all.values()].filter((o) => o.level === n).length), [63, 79, 48]);
+  assert.deepEqual([1, 2, 3].map((n) => [...all.values()].filter((o) => o.level === n).length), [66, 83, 49]);
   // The fee alone covers value. Even the best trader, hot demand and all perks cannot buy it back for more.
   p.sets = Object.fromEntries(SETS.map((s) => [s.id, true]));
   for (const [id, o] of all) {
