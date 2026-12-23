@@ -64,6 +64,7 @@ test('armour of every class, rigs, packs and head gear show; parts changed on th
   a.weapons[0].p = { tac: laser.id };
   const h = paper(); drawActor(h, a, 1);
   assert.match(laserOf(a), /^#/); assert.notEqual(g.log.join(), h.log.join());
+  for (const [id, col] of [['tac_h_midori', '#63e07a'], ['tac_h_sunairo', '#63e07a'], ['tac_l_miotsukushi', '#ffc45a'], ['tac_h_shiji', '#ff4d3a'], ['tac_t_pin', '#ff4a3c']]) { a.weapons[0].p = { tac: id }; assert.equal(laserOf(a), col, id); }
   assert.deepEqual(warned, []);
 });
 

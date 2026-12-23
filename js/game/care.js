@@ -113,7 +113,7 @@ export function bodyAfterRaid(p, state, body, now = Date.now()) {
 // ------------------------------------------------------------------ repairs
 /** What mending does to the material: loss (share of the mended points that never come back) and price factor. */
 export const MAT_CARE = {
-  aramid: { name: 'アラミド', loss: 0.1, cr: 0.9 }, poly: { name: '樹脂', loss: 0.08, cr: 0.9 }, steel: { name: '鋼', loss: 0.04, cr: 0.8 }, alu: { name: 'アルミ', loss: 0.07, cr: 0.9 },
+  aramid: { name: '繊維・革', loss: 0.1, cr: 0.9 }, poly: { name: '樹脂・ゴム', loss: 0.08, cr: 0.9 }, steel: { name: '鋼', loss: 0.04, cr: 0.8 }, alu: { name: '非鉄金属', loss: 0.07, cr: 0.9 },
   ceramic: { name: 'セラミック', loss: 0.2, cr: 1.15 }, titan: { name: 'チタン', loss: 0.06, cr: 1.2 }, comp: { name: '複合材', loss: 0.09, cr: 1.1 }, gun: { name: '銃', loss: 0.05, cr: 1 },
 };
 const matOf = (it) => MAT_CARE[def(it).type === 'weapon' ? 'gun' : def(it).mat] || MAT_CARE.aramid;

@@ -71,7 +71,7 @@ export default [
   `),
   ...table('backpack', `
     @ map=port
-    x_t_wings | 空を渡った郵袋 | 飛行郵袋 | tr_wings #436782 #d6b46e *bird | 490000 | 6 | 飛行艇の翼を張った布で縫った。底の縫い目に、届け先のない手紙が挟まっている。 | 3x3 kg=0.9 grid=7x6 spd=0 load=-36 fx=run:4
+    x_t_wings | 空を渡った郵袋 | 飛行郵袋 | tr_wings #436782 #d6b46e *bird | 490000 | 6 | 飛行艇の翼に張ってあった布で縫った。底の縫い目に、届け先のない手紙が挟まっている。 | 3x3 kg=0.9 grid=7x6 spd=0 load=-36 fx=run:4
   `),
   ...table('aux', `
     @ map=refinery
@@ -79,10 +79,10 @@ export default [
   `),
   ...table('armor', `
     @ map=refinery
-    x_t_scale | 火口の赤鱗鎧 | 赤鱗鎧 | tr_scale #903d32 #da9541 *flame | 520000 | 6 | 加熱炉の扉に使う板を一枚ずつ曲げた。無数の赤いうろこが腕の動きに追いつく。 | 3x3 kg=12.0 tier=6 dur=156 spd=-9 mat=ceramic cov=belly,arms,neck fx=toss:20,blast:30
+    x_t_scale | 火口の赤鱗鎧 | 赤鱗鎧 | tr_scale #903d32 #da9541 *flame | 520000 | 6 | 加熱炉の扉に使う板を一枚ずつ削った。無数の赤いうろこが腕の動きに追いつく。 | 3x3 kg=12.0 tier=6 dur=156 spd=-9 mat=ceramic cov=belly,arms,neck fx=toss:20,blast:30
 
     @ map=shipyard
-    x_t_sheer | 青磁の舷側胴 | 舷側胴 | tr_sheer #21635e #abd1bd *fish | 505000 | 6 | 船の傾きをまねた薄板を腰から重ねた。膝を曲げてもすき間を見せない。 | 3x3 kg=9.3 tier=6 dur=138 spd=-6 mat=comp cov=belly,legs fx=res:5
+    x_t_sheer | 青磁色の舷側胴 | 舷側胴 | tr_sheer #21635e #abd1bd *fish | 505000 | 6 | 船の傾きをまねた薄板を腰から重ねた。膝を曲げてもすき間を見せない。 | 3x3 kg=9.3 tier=6 dur=138 spd=-6 mat=comp cov=belly,legs fx=res:5
   `),
   ...table('rig', `
     @ map=shipyard

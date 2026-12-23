@@ -12,7 +12,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const arg = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const port = Number(arg('port') || 9002), shots = process.argv.includes('--shots');
-const SIZES = [[640, 360], [844, 390], [390, 844], [360, 640], [320, 568], [568, 320]].filter((s) => !arg('size') || s.join('x') === arg('size'));
+const ALL = [[640, 360], [844, 390], [390, 844], [360, 640], [320, 568], [568, 320]], SIZES = ALL.filter((s) => !arg('size') || s.join('x') === arg('size'));
 let pass = 0, fail = 0;
 const check = (name, ok, more = '') => { if (ok) pass++; else fail++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (ok ? '' : '  ' + JSON.stringify(more).slice(0, 400))); return !!ok; };
 
@@ -52,6 +52,24 @@ async function setup() {
   };
   F.App.show('hub', 'stash');
   return { fits: !!(brl && mz && no), used: I.usedCells(p.stash), n: p.stash.items.length };
+}
+
+/** In the page: the cards of every sixth item (from the k-th) beside a full set of worn gear. Words that end in "…", that leave the screen or lie under the ×. */
+async function everyCard([k, of]) {
+  const [{ ITEMS }, U] = await Promise.all(['data/items', 'game/itemutil'].map((f) => import('/js/' + f + '.js'))), F = window.__fog, p = F.G.profile, bad = [];
+  let s = null, n = 0;   // s: the session of the tab, which nobody hands out: it is caught when it is built
+  Object.defineProperty(Object.prototype, 'cardEl', { configurable: true, get: () => undefined, set(v) { s = this; Object.defineProperty(this, 'cardEl', { value: v, writable: true, configurable: true, enumerable: true }); } });
+  Object.assign(p.loadout, Object.fromEntries(Object.entries({ primary: 'ar_kestrel', armor: 'vest_plate', helmet: 'helm_brigade', aux: 'aux_neckband', rig: 'rig_medic', backpack: 'bp_ambulance' }).map(([q, id]) => [q, U.newItem(id)])));
+  F.App.show('hub', 'deploy'); F.App.show('hub', 'stash'); await new Promise((r) => setTimeout(r, 400)); delete Object.prototype.cardEl;
+  s.locate = () => ({ kind: 'grid', grid: p.stash, x: 0, y: 0, r: 0, index: 0 }); s.elOf = () => null;
+  for (const d of Object.values(ITEMS).filter((e, i) => !e.issue && !e.missing && i % of === k)) {
+    s.openCard(U.newItem(d.id, d.stack ? { n: Math.min(3, d.stack) } : {}), null); n++;
+    const c = document.querySelector('.icard'), r = c.getBoundingClientRect(), x = c.querySelector('.icard-x').getBoundingClientRect(), q = document.createRange();
+    const cut = [...c.querySelectorAll('dd, dt, b, p, h3, small, button')].find((e) => getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1);
+    const under = [...c.querySelectorAll('.icard-n, .icard-t > *')].some((e) => { q.selectNodeContents(e); return [...q.getClientRects()].some((t) => t.right > x.left + 8 && t.bottom > x.top + 6 && t.top < x.bottom - 6); });
+    if (cut || under || r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) bad.push(d.id + (cut ? ' ' + (cut.previousSibling?.textContent || '') + ' ' + cut.textContent : under ? ' ×' : ' out'));
+  }
+  return { n, bad };
 }
 
 async function run(browser, W, H) {
@@ -249,6 +267,9 @@ async function run(browser, W, H) {
     const steps = [await look(() => Number(!!document.querySelector('.icard')))]; for (let i = 0; i < 4; i++) steps.push(await back());
     check(D + 'the back gesture closes the card, the bags, opens the pause menu and closes it; the touch controls stay', steps.join() === '1,0101,0001,0011,0001', steps);
   }
+  await page.goto('http://127.0.0.1:' + port + '/?dev=1&scene=hub&seed=7'); await page.waitForFunction(() => window.__fog && window.__fog.G.profile);
+  const cards = await look(everyCard, [ALL.findIndex((s) => s[0] === W && s[1] === H), ALL.length]);
+  check(D + 'the cards of ' + cards.n + ' items: every value in full, nothing under the ×', cards.n > 500 && !cards.bad.length, [cards.bad.length, ...cards.bad.slice(0, 6)]);
   check(D + 'no errors', !errors.length, errors.slice(0, 3));
   await ctx.close();
 }

@@ -40,14 +40,14 @@ export default [
     x_762_nagi   | 7.62mm 精密弾「凪」  | 7.62凪     | rx_nagi      | 4000    | 6 | 一発ずつ削り、量り、波紋を刻んだ弾。風のない朝の海のように、まっすぐ行く。     | cal=762 dmg=60 pen=61 ad=62 acc=50 rec=-15 spd=24 kg=0.024 tr=#bfe6ff jam=-90
   `),
   ...table('armor', `
-    x_vest_baleen | 鯨ひげの重ね胴      | 鯨ひげ胴   | rx_baleen    | 460000  | 6 | 鯨のひげを漆で固め、重ねて編んだ胴。鉄より軽く、弾はしなりながら止まる。       | 3x3 tier=6 dur=116 spd=-3 mat=comp cov=belly,neck kg=6.0 fx=aim:6
+    x_vest_baleen | 鯨ひげの重ね胴      | 鯨ひげ胴   | rx_baleen    | 460000  | 6 | 鯨のひげを漆で固め、重ねて編んだ胴。鉄より軽く、しなりながら弾を止める。 | 3x3 tier=6 dur=116 spd=-3 mat=comp cov=belly,neck kg=6.0 fx=aim:6
     x_vest_kintsugi | 金継ぎの陶胴      | 陶胴       | rx_kintsugi  | 380000  | 6 | 一度割れた青磁の装甲を、陶工が金で継いだ胴。継いだ筋は二度と割れない。         | 2x3 tier=6 dur=160 spd=-8 mat=ceramic cov=belly kg=11.0 fx=reg:2,clot:30
   `),
   ...table('helmet', `
     x_helm_meteor | 隕鉄の星兜          | 隕鉄兜     | rx_starhelm  | 340000  | 6 | 沖に落ちた星の鉄を打ち出した兜。酸で洗うと、霜柱のような結晶の模様が浮いた。   | 2x2 tier=6 dur=90 spd=-2 mat=steel hear=-6 kg=3 fx=res:5,reg:2
   `),
   ...table('aux', `
-    x_aux_abyss  | 深海の大目玉         | 大目玉     | rx_abysseye  | 360000  | 6 | 深海魚の目をまねた単眼の暖視装置。霧の奥の体温まで見えるが、強い光に弱い。     | 2x1 heat=15 sight=10 aim=6 hear=-8 flash=-30 kg=0.8 nv=45 fx=quiet:15
+    x_aux_abyss  | 深海の大目玉         | 大目玉     | rx_abysseye  | 360000  | 6 | 深海魚の目をまねた単眼の暗視装置。霧の奥の体温まで見えるが、強い光に弱い。 | 2x1 heat=15 sight=10 aim=6 hear=-8 flash=-30 kg=0.8 nv=45 fx=quiet:15
   `),
   ...table('backpack', `
     x_bp_sail    | 最後の主帆の背負い袋 | 主帆の袋   | rx_sailpack  | 540000  | 6 | 沈んだ練習帆船の主帆を、生き残った船員が縫い直した袋。担ぐと不思議に荷が軽い。 | 4x4 grid=6x8 spd=0 load=-40 kg=1.3 fx=stam:15

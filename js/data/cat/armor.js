@@ -40,8 +40,8 @@ export default [
     vest_flare    | 発炎筒キャリア       | 発炎筒胴   | ar_pc.5               | 11000 | 2 | 前列に使用済みの発炎筒が五本。中の鋼板は、錆びても仕事をする。 | 3x3 kg=8.4 dur=60 mat=steel spd=-7 fx=toss:15
     vest_sewn     | 鉄板縫いの作業着     | 鉄板着     | ar_jacket.4           | 9800 | 2 | 腕にも胸にも鉄片を縫い付けた、溶接組合の自衛の品。洗濯はできない。 | 3x3 kg=8.4 dur=72 mat=steel cov=arms,belly spd=-7 fx=stam:-12
     vest_hatch    | ハッチ板の胴当て     | ハッチ板   | ar_scrap.3 *07        | 9000 | 2 | 沈んだ艀の蓋を上下に割って鋲で組んだ。二人がかりで着るのが作法。 | 3x3 kg=10.5 dur=90 mat=steel cov=belly spd=-8 fx=swap:-12
-    vest_lead     | 鉛の前掛け           | 鉛前掛け   | ar_apron.2            | 10500 | 2 | 溶接部の透過検査で使う遮蔽着。柔らかい鉛が弾の勢いを飲み込む。 | kg=10 dur=63 mat=alu cov=belly,neck spd=-7 map=refinery fx=blast:28
-    vest_mail     | 鎖編みの前掛け       | 鎖前掛け   | ar_apron.3            | 11500 | 2 | 冷凍倉庫の解体係が使った鋼の輪の前掛け。歩くたびに小さく鳴る。 | kg=8.2 dur=64 mat=steel cov=belly,legs spd=-6 fx=clot:25,quiet:-15
+    vest_lead     | 鉛の前掛け           | 鉛前掛け   | ar_apron.2            | 10500 | 2 | 溶接部の透過検査で使う遮蔽着。柔らかい鉛が、爆風の勢いまで飲み込む。 | kg=10 dur=63 mat=alu cov=belly,neck spd=-7 map=refinery fx=blast:28
+    vest_mail     | 鎖編みの前掛け       | 鎖前掛け   | ar_apron.3            | 11500 | 2 | 冷凍倉庫の解体係が使った鋼の輪の前掛け。傷は浅く済むが、歩くたびに騒がしく鳴る。 | kg=8.2 dur=64 mat=steel cov=belly,legs spd=-6 fx=clot:25,quiet:-15
     vest_brigand  | 鋲留めの布甲         | 布甲       | ar_band.2             | 12600 | 2 | 赤い布の裏に鋼の小札が並ぶ。祭りの衣装に見えて、作りは本気だ。 | kg=7.4 dur=78 mat=steel cov=belly spd=-6
     vest_crowd    | 機動隊の樹脂胸甲     | 機動胸甲   | ar_shell.2 *72        | 11800 | 2 | 埠頭の騒ぎを抑えた部隊の置き土産。殴打には強く、小銃弾には弱気。 | 2x3 kg=5.4 dur=42 mat=poly cov=belly spd=-4 fx=blast:36
     vest_hoop     | 帯鉄の胴鎧           | 帯鉄       | ar_band.0             | 16500 | 3 | 樽の帯鉄を六段に重ね、革で吊った。かがんでも板の間が開かない。 | kg=9.0 dur=100 mat=steel cov=belly spd=-7
@@ -54,7 +54,7 @@ export default [
     vest_guard    | 封鎖部隊の標準甲     | 標準甲     | ar_guard.0 *07        | 26000 | 3 | 肩当て、襟、前垂れの揃い。胸の番号は、台帳の上でまだ生きている。 | kg=9.0 dur=108 cov=belly,arms,neck spd=-7
     vest_pier     | 桟橋守備隊の段甲     | 段甲       | ar_guard.1 *anchor    | 28500 | 3 | 肩から腹まで鋼の段を重ねた守りの甲。波しぶきで継ぎ目が鳴く。 | kg=13.2 dur=115 mat=steel cov=belly,arms,neck spd=-11 fx=quiet:-8
     vest_winter   | 冬季封鎖の外套甲     | 外套甲     | ar_guard.2            | 23500 | 3 | 綿入れの長衣に胸板と革帯。吹きさらしの検問所で三度の冬を越した。 | kg=10.8 dur=78 mat=aramid cov=belly,arms,legs spd=-10 fx=hunger:20
-    vest_cuirass  | 磨き鋼の胸甲         | 鋼胸甲     | ar_shell.0            | 25500 | 3 | 式典用に見えて厚みは本物。稜線に当たった弾は横へ逸れていく。 | 2x3 kg=10.8 dur=100 mat=steel cov=belly spd=-9 fx=res:3,quiet:-12
+    vest_cuirass  | 磨き鋼の胸甲         | 鋼胸甲     | ar_shell.0            | 25500 | 3 | 顔が映るまで磨いた厚い鋼。稜線に当たった弾は横へ逸れていく。 | 2x3 kg=10.8 dur=100 mat=steel cov=belly spd=-9 fx=res:3,quiet:-12
     vest_boiler   | ボイラー板の胴甲     | ボイラー胴 | ar_shell.4            | 21000 | 3 | 製油所の釜から切り出した鋼。のぞき窓まで残っていて、鋲は十三本。 | kg=13.5 dur=106 mat=steel cov=belly spd=-11 map=refinery
     vest_canvas   | 帆布の潜水服         | 潜水服     | ar_suit.0             | 27000 | 3 | 銅の襟金に兜を継ぐ旧式の服。鉛のおもりが、今は胸板の代わりになる。 | kg=12.5 dur=85 mat=aramid cov=belly,arms,legs,neck spd=-12 map=shipyard fx=fog:35,stam:-10
     vest_furnace  | 炉前の耐熱服         | 耐熱服     | ar_suit.4 *flame      | 29500 | 3 | 銀の布が火も破片もはね返す。加熱炉の当番だけに渡された全身服。 | kg=9.8 dur=72 mat=alu cov=belly,arms,legs,neck spd=-9 fx=blast:35,thirst:-15
@@ -117,7 +117,7 @@ export default [
     helm_riot     | 機動隊の風防ヘルメット     | 機動ヘル   | ar_riot.0 *72         | 5800 | 2 | 透明な風防に投石の跡が三つ。顔は守れるが、息で白く曇る。 | kg=1.7 dur=44 mat=poly face=1 hear=-8 sight=-6 noaux=1 fx=blast:30
     helm_raised   | 金色風防の式典ヘルメット   | 式典ヘル   | ar_riot.2 *crown      | 9200 | 3 | 港湾警備の観閲式で使われた。上げたまま固まった風防が、日よけになる。 | kg=1.8 dur=46 mat=poly spd=-2 sight=5 fx=thirst:12
     helm_grille   | 格子面の警備ヘルメット     | 格子ヘル   | ar_riot.3 *31         | 6600 | 2 | 風防の代わりに鉄格子を下げた。曇らないと夜勤の者に好かれていた。 | kg=1.9 dur=42 mat=steel face=1 hear=-6 sight=-7 noaux=1
-    helm_weld     | 溶接面の改造ヘルメット     | 溶接面     | ar_closed.2           | 8200 | 3 | 遮光窓を透明板に替え、裏に鋼を当てた。火花の夜を知る職人の顔。 | kg=1.8 dur=42 mat=steel face=1 hear=-12 sight=-11 noaux=1 fx=search:15,blast:20
+    helm_weld     | 溶接面の改造ヘルメット     | 溶接面     | ar_closed.2           | 8200 | 3 | 遮光窓を透明板に替え、裏に鋼を当てた。窓の小ささだけは、火花の夜のまま。 | kg=1.8 dur=42 mat=steel face=1 hear=-12 sight=-11 noaux=1 fx=search:15,blast:20
     // tier 4
     @ 2x2 tier=4 kg=2.1 dur=50 mat=aramid spd=-2
     helm_mount    | 夜間班のヘルメット     | 夜間ヘル   | ar_tac.2 *moon        | 19500 | 3 | 額に取付金具、後ろに電池箱。肝心の装置のほうは、とうに売り払われた。 | kg=1.7 dur=44 mat=comp spd=-1 fx=quiet:15,aim:5
@@ -148,8 +148,8 @@ export default [
   ...table('aux', `
     // on the ears
     @ 1x1 kg=0.3
-    aux_earmuff   | 工場の耳当て         | 耳当て | ar_muff.0             | 1200 | 1 | 騒音だけを抑え、人の声は通す作り。銃声にすくまず引き金を引ける。 | kg=0.3 hear=-10 aim=4
-    aux_hunter    | 猟師の集音耳当て     | 集音耳 | ar_muff.1             | 9800 | 3 | 大きな音を切り、小さな足音を持ち上げる。山の猟師が海辺に流した品。 | 2x2 kg=0.4 hear=22 fx=quiet:12
+    aux_earmuff   | 工場の耳当て         | 耳当て | ar_muff.0             | 1200 | 1 | 騒音も人の声も、分け隔てなく抑える作り。銃声にすくまず引き金を引ける。 | kg=0.3 hear=-10 aim=4
+    aux_hunter    | 猟師の集音耳当て     | 集音耳 | ar_muff.1             | 9800 | 3 | 小さな足音を持ち上げる。山の猟師が海辺に流した品で、忍び足もうまくなる。 | 2x2 kg=0.4 hear=22 fx=quiet:12
     aux_neckband  | 首掛けの受話器       | 首受話 | ar_muff.2 *bolt       | 3400 | 2 | 帽子と一緒に使える後ろ掛け。荷役係が合図を聞き分けていた。 | kg=0.25 hear=11 fx=carry:3
     aux_commset   | 指揮車の大型受話器   | 大受話 | ar_muff.3             | 23000 | 4 | 厚い耳当てと伸びる空中線。足音ひとつで、床の材質まで聞き分けられる。 | 2x2 kg=0.7 hear=36 sight=-5 fx=blast:25
     aux_boom      | 片耳の送受話器       | 片耳   | ar_muff.4             | 5200 | 2 | 起重機の運転台にあった片耳用。空いた側の頬が、銃床にぴたりと付く。 | kg=0.2 hear=12 aim=4

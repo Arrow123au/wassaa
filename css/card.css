@@ -66,6 +66,7 @@
 .card-pic .it-img { width: auto; height: auto; max-width: 100%; max-height: 52px; min-height: 0; }
 .card-id { min-width: 0; }
 .card-id h3 { margin: 0; color: var(--bone); font: 400 18px/1.3 var(--f-head); }
+@media (max-width: 339px) { .card-top { grid-template-columns: 66px minmax(0, 1fr) auto; gap: 10px; } .card-id h3 { font-size: 15.5px; } }   /* チョウゲンボウ K56 stays clear of the × */
 .card-id p { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 12px; margin: 3px 0 0; color: var(--mist); font-size: 12.5px; }
 .card-id p .num { font-size: 14px; }
 .card-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 22px; padding: 10px 14px 14px; }

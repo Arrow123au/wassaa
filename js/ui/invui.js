@@ -31,7 +31,7 @@ import {
   GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
 } from './invgrid.js';
 import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKinds, isValuable, isWanted, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds } from './invlist.js';
-import { buildCard, isGear, useWord, wornLike } from './invcard.js';
+import { buildCard, isGear, useWord, wholeRows, wornLike } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
 import { bodyPane, stateWord } from './bodyui.js';
 import { focusIn, leaveTo, moveFocus, trapTab } from './invkeys.js';
@@ -1926,7 +1926,8 @@ class Session {
   placeCard(card, anchor, prevPos) {
     const root = this.root;
     const W = root.clientWidth, H = root.clientHeight;
-    if (W < 560) { card.classList.add('sheet'); return; }
+    if (W < 560) { card.classList.add('sheet'); wholeRows(card); return; }
+    wholeRows(card);
     const rr = root.getBoundingClientRect();
     const cw = card.offsetWidth || 300, ch = card.offsetHeight || 300;
     let l, t;

@@ -289,12 +289,12 @@ function paintGun(g, m) {
   for (const e of m.eye) { fillCirc(g, e[0] + e[2] / 2, e[1] + e[3] / 2, 2.4, rgba(e[4], 0.22)); g.fillStyle = e[4]; g.fillRect(e[0], e[1], e[2], e[3]); }
 }
 const beams = new Map();
-/** Colour of the laser on a gun with the parts p (by the name of the part), '' without one. */
+/** Colour of the laser on a gun with the parts p, '' without one: red, or the light that parts_a.js draws on the part (its second tint). */
 export function beamOf(p) {
   const id = p && p.tac;
   if (!id) return '';
   let c = beams.get(id);
-  if (c === undefined) { const d = def(id); c = !d.laser ? '' : /緑/.test(d.name) ? '#6ff08c' : /水平|測量/.test(d.name) ? '#66d6ff' : '#ff4a3c'; beams.set(id, c); }
+  if (c === undefined) { const d = def(id); c = !d.laser ? '' : /^tac_[hl]_/.test(id) && d.tint2 || '#ff4a3c'; beams.set(id, c); }
   return c;
 }
 const GP = ['mz', 'brl', 'st', 'tac', 'mag', 'stk', 'grp'];

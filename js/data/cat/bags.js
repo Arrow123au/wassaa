@@ -9,11 +9,11 @@ export default [
     rig_cashier    | 集金係の腰ポーチ     | 集金係   | bg_belt.1 #3f5c6b #262d30          | 780   | 1 | 魚市場の売上を運んだ薄手のポーチ。上着の下に巻けば外からは分からない。 | kg=0.12 rld=-6 fx=quiet:12
     rig_sparky     | 電工の腰道具差し     | 腰道具   | bg_belt.2 #8a5a35 #4a3425          | 980   | 1 | 道具を抜くための革の差し袋。弾倉を差しても、手は迷わない。 | kg=0.9 rld=5 spd=-2 fx=swap:15
     rig_floatbelt  | 流し網の浮き帯       | 浮き帯   | bg_belt.4 #54603f #c8692e          | 700   | 1 | 浮きを通す輪に小物を差せる帯。沖で拾われた漁師が巻いていた。 | kg=0.45 fx=fog:15,quiet:-8
-    rig_cartbelt   | 三つ箱の弾帯         | 弾帯     | bg_belt.3 #5a3a28 #33241b          | 1500  | 2 | 硬い革箱が三つ並ぶ古い弾帯。蓋が跳ね上がり、弾を取り出すのが早い。 | kg=1.0 rld=18
+    rig_cartbelt   | 三つ箱の弾帯         | 弾帯     | bg_belt.3 #5a3a28 #33241b          | 1500  | 2 | 硬い革箱が三つと、裏に隠し袋が一つ。蓋が跳ね上がり、弾を取り出すのが早い。 | kg=1.0 rld=18
     // 6 cells
     @ 2x2 grid=3x2 spd=0
     rig_apron      | 市場の革前掛け       | 前掛け   | bg_vest.4 #6f4631 #3a2a20          | 1400  | 1 | 魚を下ろす人の前掛け。濡れても平気だが、しゃがむと膝に当たる。 | kg=1.4 spd=-2 fx=clot:18,quiet:-8
-    rig_angler     | 毛鉤釣りのベスト      | 毛鉤    | bg_vest.0 #8f8a5e #d9cfb4          | 1900  | 1 | 胸の毛皮に毛鉤が刺さったまま。小さなポケットの数だけは多い。 | kg=0.5 rld=-8 fx=search:12,toss:12
+    rig_angler     | 毛鉤釣りのベスト      | 毛鉤    | bg_vest.0 #8f8a5e #d9cfb4          | 1900  | 1 | 胸の毛皮に毛鉤が刺さったまま。小さなポケットは六つきりだが、竿を振る肩は軽い。 | kg=0.5 rld=-8 fx=search:12,toss:12
     rig_hivis      | 荷役班の反射ベスト   | 反射     | bg_vest.1 #c4622c #d6c65a *3       | 1500  | 1 | 三番班の印が残る作業着。軽いが、灯りを当てられるとよく光る。 | kg=0.2 fx=run:3,quiet:-15
     rig_bib        | 手縫いの胸当て       | 胸当て   | bg_chest.4 #7d8468 #8b4a37         | 1600  | 1 | 帆布の端切れを縫い合わせた胸当て。縫い目のそろい方に人柄が出ている。 | kg=0.8 spd=-2 rld=-6 fx=quiet:12
     rig_quick      | 速射用チェストバンド | 速射用   | bg_chest.0 #39413f #ff4d3a         | 4600  | 3 | 引き手の付いた弾倉入れが三つだけ。余分を削ったぶん、装填は誰より早い。 | kg=0.35 rld=22 fx=run:3
@@ -57,7 +57,7 @@ export default [
     rig_alloy      | 軽合金の鱗胴着       | 鱗胴着   | bg_plate.4 #3e5d6b #a9b2b0         | 23000 | 3 | 六角の軽合金板を並べた胴着。鋼より軽いが、へこんだ所から弱くなる。 | kg=4.8 tier=3 dur=50 spd=-3
     rig_tankguard  | タンク守の重リグ     | タンク守 | bg_plate.3 #a07a33 #58625f *flame  | 29000 | 3 | 製油所の守衛が破片よけに着た胴着。首と腹に当て物があり、夏はひどく蒸れる。 | grid=4x3 kg=8.4 tier=3 dur=72 spd=-6 mat=poly cov=belly,neck fx=blast:35,thirst:-15
     rig_porcelain  | 白磁板の胸甲リグ     | 白磁板   | bg_plate.0 #3a3f45 #d8d3c4 *hex    | 38500 | 4 | 白い焼き物の板が大口径も受け止める。ただし割れたら、ほとんど直らない。 | kg=9.5 tier=5 dur=48 spd=-6 mat=ceramic
-    rig_ram        | 突入班の重装甲リグ   | 重装甲   | bg_plate.3 #3d443f #76807f *1      | 47000 | 4 | 最初に入る一人のための鋼の胸板。着ていれば倒れにくいが、走れはしない。 | grid=4x3 kg=13 tier=4 dur=112 spd=-11 mat=steel cov=belly,neck fx=res:3
+    rig_ram        | 突入班の重装甲リグ   | 重装甲   | bg_plate.3 #3d443f #76807f *1      | 47000 | 4 | 最初に入る一人のための鋼の胸板。着ていれば倒れにくいが、走っても人より遅い。 | grid=4x3 kg=13 tier=4 dur=112 spd=-11 mat=steel cov=belly,neck fx=res:3
     rig_titan      | 深海艇の耐圧板リグ   | 耐圧板   | bg_plate.1 #2c3f45 #8fa3a4 *wave   | 78000 | 5 | 潜水艇の外板から切り出したチタン板を留めてある。船の名は削られていた。 | grid=4x3 kg=9.5 tier=5 dur=100 spd=-6 mat=titan cov=belly fx=fog:25,blast:25
     rig_keel       | 竜骨の複合装甲リグ   | 竜骨     | bg_plate.4 #5b3a35 #3f4a4e *anchor | 104000 | 5 | 造船所の職人が船底材を重ねて作り、物入れを十五付けた胴着。同じ物は三着しかない。 | grid=5x3 kg=14 tier=5 dur=125 spd=-9 mat=comp cov=belly,neck fx=res:4
   `),
@@ -99,7 +99,7 @@ export default [
     bp_patrol      | 巡視隊の小型背嚢     | 巡視隊   | bg_tac.0 #54613f #8c7655 *07       | 5600  | 2 | 七号車に積まれていた支給品。どの物入れに何を入れるか、裏に書いてある。 | kg=1.4 load=0 spd=-2 fx=search:18
     bp_rolltop     | 荷揚げ用ロールパック | ロール袋  | bg_day.2 #33617a #d6803a          | 7200  | 3 | 船から船へ放り投げるための厚い防水袋。角が丸く、走っても背で暴れない。 | kg=1.2 load=0 spd=0 fx=fog:15,run:3
     bp_quiet       | 黒布の忍びパック     | 忍び     | bg_day.4 #22272a #6b2f2f *moon     | 8200  | 3 | 金具をすべて布に替えた黒いパック。擦れる音がせず、霧の夜によく売れる。 | kg=0.5 spd=0 fx=quiet:20,hear:8
-    bp_seachest    | 船員の大型ボストン   | 船員     | bg_duffel.0 #7a3b35 #d9cfb4 *helm  | 5000  | 2 | 半年の航海ぶんの着替えが入る旅行袋。持ち手の片方は細引きで直してある。 | 3x2 kg=1.4 spd=-2 fx=carry:5,swap:-10
+    bp_seachest    | 船員のボストンバッグ  | 船員     | bg_duffel.0 #7a3b35 #d9cfb4 *helm  | 5000  | 2 | 半年の航海ぶんの着替えが入る旅行袋。持ち手の片方は細引きで直してある。 | 3x2 kg=1.4 spd=-2 fx=carry:5,swap:-10
     // 20 cells
     @ 3x3 grid=5x4 spd=-2
     bp_lifeboat    | 救命艇の持出袋       | 持出袋   | bg_day.2 #c8602f #e4ddcc *SOS      | 5900  | 2 | 救命艇の座席の下に括られていた大袋。水には浮くが、かさばって走りにくい。 | 4x3 kg=1.8 spd=-5 fx=fog:22

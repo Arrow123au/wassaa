@@ -65,7 +65,7 @@ export default [
     st_t_hill | 丘の上の照星 | 丘照星 | pa_iron.4 #375754 #ad8c64 *crane | 1600 | 1 | 給水塔の上で曲がった照星をたたき直した。 | kg=0.053 fits=long acc=14 stl=-6
     st_t_pier | 桟橋の縁取り照門 | 桟橋縁 | pa_iron.5 #627481 #cf7453 *paw | 950 | 1 | 白い縁は夜でもよく見える。構えた瞬間に目に入る。 | kg=0.06 fits=long han=6 mov=8 stl=-7
     st_t_circle | 操舵輪の照門 | 操舵輪 | tp_peep.3 #9b8252 #d5bd8b *crab | 1300 | 1 | 舵を切るように中心へ戻す。船員の小さな工夫。 | kg=0.08 fits=long stl=15 han=-5
-    st_t_dove | 硝子玉の筒照準器 | 玉の筒 | pa_prism.1 #39434b #d79053 *bird | 1000 | 1 | 釣り浮きの丸いガラスがはまっている。縁だけゆがむ。 | kg=0.2 fits=long acc=12 mov=-8 zoom=1.16
+    st_t_dove | 硝子玉の筒照準器 | 玉の筒 | pa_prism.1 #39434b #d79053 *bird | 1000 | 1 | 占い師が手放した硝子玉を筒に収めた。明日は見えないが、じっと覗けば的はよく見える。 | kg=0.2 fits=long acc=12 mov=-8 zoom=1.16
     st_t_mud | 潮だまりの点窓 | 潮だまり | pa_dot.4 #375754 #ad8c64 *crane | 1250 | 1 | 少し曇った窓でも点は見える。動くときの助けになる。 | kg=0.12 fits=long mov=14 zoom=1.08 stl=-8
     st_t_reef | 環礁の距離環 | 環礁 | tp_peep.4 #375754 #ad8c64 *crane | 1300 | 2 | 島を囲む浅瀬のような細い円。人の背丈と比べれば、距離がわかる。 | kg=0.105 fits=long acc=6 han=-9 zoom=1.15 rng=9
     st_t_step | 砂丘の低い照準器 | 砂丘 | pa_dot.5 #627481 #cf7453 *paw | 1650 | 2 | 頬を低くつけて狙う。砂丘の陰で待つ見張りのために作った。 | kg=0.14 fits=long mov=-4 han=14 zoom=1.1
@@ -84,7 +84,7 @@ export default [
     st_t_ring | 岩礁の二眼熱源鏡 | 岩礁鏡 | pa_therm.1 #39434b #d79053 *bird | 17400 | 4 | 岩の隙間にいる遭難者の熱を追う。支える腕が疲れる。 | 2x1 kg=0.65 fits=long acc=14 han=-14 zoom=1.66 heat=9
     st_t_scar | 燈火の反射窓 | 反射窓 | pa_holo.4 #375754 #ad8c64 *crane | 21900 | 4 | 環の中の赤い点がよく目立つ。曲がり角で頼れる。 | kg=0.19 fits=long mov=14 acc=13 han=-8 zoom=1.22
     st_t_far | 望遠鏡「沖つ島」 | 沖つ島 | pa_scope.3 #9b8252 #d5bd8b *crab | 34000 | 5 | 沖の島影を数えられるほど遠くまで見える。足を止めて構えたい。 | 2x1 kg=0.72 fits=long acc=25 mov=-12 zoom=2.08
-    st_t_tide | 潮目の追尾熱源鏡 | 潮目鏡 | tp_heat.2 #4b4643 #b6c8c6 *fish | 42100 | 5 | 潮目の温度差を測った一台。深い霧の下でも熱が浮かぶ。 | 2x1 kg=0.58 fits=long stl=13 han=-10 zoom=1.78 heat=12
+    st_t_tide | 潮目の追尾熱源鏡 | 追尾鏡 | tp_heat.2 #4b4643 #b6c8c6 *fish | 42100 | 5 | 潮目の温度差を測った一台。深い霧の下でも熱が浮かぶ。 | 2x1 kg=0.58 fits=long stl=13 han=-10 zoom=1.78 heat=12
     st_t_light | 星明かりの精密鏡 | 星明鏡 | pa_prism #375754 #ad8c64 *crane | 46500 | 5 | 観測所の職人が、小さな星がひとつだけ映るように磨いた。 | 2x1 kg=0.39 fits=long acc=24 han=-13 zoom=1.7 nv=42 stl=6
 
     @ slot=tac
@@ -140,7 +140,7 @@ export default [
     mag_t_wsp_bay | ワスプの格子窓の予備弾倉 | 格子窓 | pa_mags #576044 #9eac94 *wave | 1250 | 1 | 弾の残りが格子越しに見える。軽いが、砂をかむ。 | kg=0.14 fits=wsp rel=-6 mag=24 mov=24
     mag_t_wsp_reed | ワスプの船索弾倉 | 船索 | tp_pull.2 #788992 #4b5056 *fish | 5200 | 3 | 縄の輪は走りながらでも指に掛かる。 | 1x2 kg=0.23 fits=wsp rld=12 han=-9 mag=34 mov=10
     mag_t_wsp_grit | ワスプの巻貝弾倉 | 巻貝 | pa_drum #576044 #9eac94 *wave | 46000 | 5 | 殻を外さなければ塩風にも強い。ずしりと手が沈む。 | 1x2 kg=0.63 fits=wsp rel=18 han=-19 mag=62
-    mag_t_trn_bay | ウミツバメの静かな短弾倉 | 静短 | pa_mags.1 #6f5046 #5ba797 *bird | 4150 | 2 | 差し込むときの金属音を嫌った男が、底に布を貼った。 | kg=0.14 fits=trn han=15 mag=20 noi=-20
+    mag_t_trn_bay | ウミツバメの静かな短弾倉 | 静短 | pa_mags.1 #6f5046 #5ba797 *bird | 4150 | 2 | 銃声に混じる金属音を嫌った男が、隙間に布を詰めた。短いので、構えるのも早い。 | kg=0.14 fits=trn han=15 mag=20 noi=-20
     mag_t_trn_reed | ウミツバメの夜警弾倉 | 夜警 | tp_pull.3 #39434b #d79053 *crab | 12900 | 4 | 灯りを落とした船内で手探りでも引ける。 | 1x2 kg=0.26 fits=trn rld=22 han=-12 mag=34
     mag_t_tob_bay | トビウオの丸穴の軽弾倉 | 丸穴 | pa_mags.2 #788992 #4b5056 *fish | 1500 | 1 | 板を抜いた丸穴の分だけ軽い。ほこりに注意。 | kg=0.13 fits=tob rel=-6 mag=24 mov=24
     mag_t_tob_reed | トビウオのすだれ弾倉 | すだれ | pa_mags.3 #39434b #d79053 *crab | 5400 | 3 | 長く並んだ窓にすだれ状の覆いがある。持ち替えは鈍る。 | 1x2 kg=0.27 fits=tob han=-12 mag=43 rel=14
@@ -158,7 +158,7 @@ export default [
     mag_t_vul_reed | ヴァルチャーの複列の長箱 | 複列箱 | pa_magb.1 #6f5046 #5ba797 *bird | 11100 | 4 | 二列の弾を整然と並べてある。重いが一気に差し込める。 | 1x2 kg=0.38 fits=vul rld=15 han=-15 mag=31
     mag_t_yad_bay | ヤドカリの後部用の引き耳弾倉 | 引き耳 | pa_magc.4 #4b4643 #b6c8c6 *crane | 1650 | 2 | 後ろ手に触れる耳で向きが分かる。見ずに装填するための品。 | 1x2 kg=0.22 fits=yad rld=20 han=-5 mag=25
     mag_t_yad_reed | ヤドカリの油布の長弾倉 | 油布 | pa_magc.5 #9b8252 #d5bd8b *paw | 9800 | 3 | 薄い油布が風を受ける。乾いた砂じんが入りにくい。 | 1x2 kg=0.32 fits=yad rel=18 mag=37 mov=-9
-    mag_t_she_bay | ミズナギの水鳥用の平弾倉 | 水鳥平 | pa_magb.2 #788992 #4b5056 *fish | 1550 | 1 | 伏せた体の下で地面を突かない。 | kg=0.12 fits=she han=9 mag=12 acc=10
+    mag_t_she_bay | ミズナギの水鳥用の平弾倉 | 水鳥平 | pa_magb.2 #788992 #4b5056 *fish | 1550 | 1 | 水鳥の飛び立つ一瞬に間に合うよう、薄く平たくした。弾は少ないが、狙いはぶれにくい。 | kg=0.12 fits=she han=9 mag=12 acc=10
     mag_t_she_reed | ミズナギの補助輪弾倉 | 補助輪 | tp_pull.5 #9b8252 #d5bd8b *paw | 6100 | 3 | つまみの輪は老眼の射手が考えた。仲間にも配ったという。 | kg=0.2 fits=she rld=12 mag=21 mov=-8
     mag_t_her_bay | ヘロンの厚底の予備弾倉 | 厚底 | pa_magb.3 #39434b #d79053 *crab | 1750 | 2 | 衝撃を受ける底を厚くした。石の上に立てて構えても安心だ。 | 1x2 kg=0.26 fits=her han=-6 mag=11 stl=18
     mag_t_her_reed | ヘロンの選抜班の細長弾倉 | 選抜箱 | pa_magb.4 #4b4643 #b6c8c6 *crane | 14500 | 4 | 監視の交代まで数を切らさない。走るには少々長い。 | 1x2 kg=0.38 fits=her rld=14 mov=-13 mag=19
@@ -285,7 +285,7 @@ export default [
     stk_t_sponge | 浮き具の弾性銃床 | 浮具床 | pb_stk_shot #8d8b81 #3a5056 *wave | 1700 | 2 | 捨てられた浮き具の切れ端を詰めた。撃った衝撃が長く残らない。 | 2x1 kg=0.48 fits=D stl=18 han=-6
     stk_t_brush | 藪抜けの輪形台尻 | 藪抜床 | tp_loop.6 #4b4643 #b6c8c6 *leaf | 2250 | 2 | 木の枝に当たっても先が滑る。曲がり角にも向く。 | 2x1 kg=0.32 fits=D han=8 acc=-7 mov=12
     stk_t_lumber | 柾目の猟師台尻 | 柾目床 | pb_stk_wood.3 #6f5046 #5ba797 *crab | 5700 | 3 | 冬の山で動かずに獲物を待つ。一枚板の木目が細かい。 | 2x1 kg=0.68 fits=D acc=22 mov=-8
-    stk_t_fed | 弾差し付き散弾銃床 | 予備床 | pb_stk_shot.1 #99613f #493b2e *bird | 6900 | 3 | 空の弾差しを使えば手元で次を用意できる。重さには注意。 | 2x1 kg=0.72 fits=D rld=25 mov=-10 rec=-6
+    stk_t_fed | 予備弾入れの散弾台尻 | 予備床 | pb_stk_shot.1 #99613f #493b2e *bird | 6900 | 3 | 台尻をくり抜いた弾入れから、手元で次を用意できる。重さには注意。 | 2x1 kg=0.72 fits=D rld=25 mov=-10 rec=-6
     stk_t_shrike | 早撃ち用の短い握り | 早撃床 | pb_stk_bird #99613f #493b2e *bird | 24100 | 4 | 肩に当てずに撃つための短柄。手元で跳ねる。 | 2x1 kg=0.27 fits=D mov=15 han=25 rec=11
     stk_t_shell | 浜千鳥の重ね銃床 | 千鳥床 | pb_stk_shot.2 #576044 #9eac94 *fish | 57000 | 5 | 貝殻を重ねたような緩衝板。重い散弾でも構えを崩しにくい。 | 2x1 kg=0.73 fits=D rec=-25 stl=15 mov=-11
     stk_t_wire | 傘骨の折り台 | 傘骨床 | pb_stk_wire #8d8b81 #3a5056 *wave | 650 | 1 | 風で曲がった傘の骨のような細さ。持ち運びは楽だ。 | 2x1 kg=0.16 fits=E han=12 rec=5
