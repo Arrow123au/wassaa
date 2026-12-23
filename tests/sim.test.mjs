@@ -277,14 +277,14 @@ for (const map of Object.values(MAPS)) {
 // ---- where the player comes in: from the third raid on (near: false) never beside an exit that stands open
 for (const map of Object.values(MAPS)) {
   const at = new Set(); let close = 0, closest = Infinity;
-  for (let seed = 1; seed <= 60; seed++) for (const near of [false, true]) {
+  for (let seed = 1; seed <= 240; seed++) for (const near of seed <= 60 ? [false, true] : [true]) {
     clearAll();
     const p = newProfile(), r = new Raid({ mapDef: map, inv: p.loadout, profile: p, seed: seed * 31, near });
     const d = Math.min(...r.extracts.filter((e) => e.open).map((e) => Math.hypot(r.start[0] - e.x - e.w / 2, r.start[1] - e.y - e.h / 2) / TILE));
     if (near) close += d < 26; else { closest = Math.min(closest, d); at.add(r.start.map((v) => Math.round(v / TILE)).join()); }
   }
   ok(closest > 26, map.id + ': comes in ' + closest.toFixed(1) + ' tiles from an open exit');   // 30, less the way to the next free tile
-  ok(close > 1, map.id + ': the first raids may begin beside one (' + close + ' of 60)');   // about 7 of 60, but every change of the loot tables shifts these few seeds
+  ok(close > 240 * 0.05, map.id + ': the first raids may begin beside one (' + close + ' of 240)');   // of 600: port 337, refinery 73, shipyard 179, cape 110
   ok(at.size >= 4, map.id + ': ' + at.size + ' different entries');
 }
 
