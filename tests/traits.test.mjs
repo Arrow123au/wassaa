@@ -7,11 +7,11 @@ import { updateBullets } from '../js/raid/combat.js';
 import { clearAll, on } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
 import { TRAITS } from '../js/data/traits.js';
-import { FX_NAMES } from '../js/raid/body.js';
+import { FX_NAMES, capped } from '../js/raid/body.js';
 import { throwRange } from '../js/raid/throw.js';
 import { UNIT, factLine, factRows } from '../js/ui/itemfacts.js';
 import { newProfile, beginRaid } from '../js/game/profile.js';
-import { newItem, def } from '../js/game/itemutil.js';
+import { newItem, def, gearEffects } from '../js/game/itemutil.js';
 import { autoPlace } from '../js/game/inventory.js';
 import { TILE } from '../js/config.js';
 
@@ -221,4 +221,12 @@ test('worn gear works like medicine: fx= of vest, helmet, auxiliary gear, rig an
   assert.ok(a.fit.stam < was.stam); assert.ok(Math.abs(throwRange(a, ITEMS.th_frag || { thr: 10 }) / throwRange(foe(raid, 9), ITEMS.th_frag || { thr: 10 }) - 1.2) < 1e-9);
   const rows = factRows('t_vest'); assert.ok(rows.some((r) => r.k === '忍び足' && r.v === '+12%' && r.tone === 'good') && rows.some((r) => r.k === '息の戻り' && r.tone === 'bad'));
   a.inv.armor = null; a.syncFromInv(); assert.equal(a.fit.quiet, was.quiet + 8);
+});
+
+test('a helmet that leaves no room for auxiliary gear shuts off its effects as well: the hub promises what the raid gives', () => {
+  const inv = (helmet) => ({ helmet: newItem(helmet), aux: newItem('aux_neckband') }), carry = def('aux_neckband').fx.carry;
+  assert.ok(carry > 0 && def('helm_earcup').noaux && !def('helm_combat').noaux);
+  assert.equal(gearEffects(inv('helm_combat')).carry, carry);
+  assert.equal(gearEffects(inv('helm_earcup')).carry || 0, 0);
+  assert.deepEqual([capped('med', 90), capped('med', 20), capped('stam', 300)], [60, 20, 300], 'and no sum counts for more than its cap');
 });

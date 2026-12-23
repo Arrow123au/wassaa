@@ -164,7 +164,7 @@ export function bodyPane(s) {
     b.setAttribute('aria-label', useWord(r.d) + '：' + r.d.name + (left ? '、' + left : '') + '。' + (r.does.join('、') || factLine(r.d)) + (time ? '。' + time : ''));
     return b;
   };
-  const secs = (d) => (d.use.time || 2) * (d.type === 'med' ? s.healMul() * (a.fit ? a.fit.hands : 1) : 1);
+  const secs = (d) => (d.use.time || 2) * (d.type === 'med' ? s.healMul() * s.handMul() : 1);
 
   function drawBody() {
     const b = a.body, parts = partsOfBody(b);

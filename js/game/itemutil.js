@@ -100,6 +100,7 @@ export function itemWeight(it) {
 export function gearEffects(inv) {
   const out = {};
   for (const k of ['armor', 'helmet', 'aux', 'rig', 'backpack']) {
+    if (k === 'aux' && inv && inv.helmet && def(inv.helmet).noaux) continue;   // no room for it under this helmet (js/raid/actor.js)
     const f = inv && inv[k] && def(inv[k]).fx;
     if (f) for (const id in f) out[id] = (out[id] || 0) + f[id];
   }

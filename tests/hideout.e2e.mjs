@@ -428,6 +428,17 @@ try {
         });
         const rt = await cardTime('#inv-overlay', 'bandage');
         check(D + ' raid: bandage card use time matches the 医務室 heal (1.5秒)', real === 1.5 && rt === '1.5秒（医務室 -25%）', rt + ' / heal ' + real);
+        const quick = await page.evaluate(async () => {   // and what the gear adds to it
+          const U = await import('./js/game/itemutil.js'), R = window.__fog.G.raid, pl = R.player, e = pl.inv.pockets.items.find((x) => x.it.id === 'bandage');
+          pl.inv.rig = U.newItem('rig_medic'); pl.syncFromInv();
+          await new Promise((r) => setTimeout(r, 300));
+          if (!e || !pl.startHeal(R, e.it)) return null;
+          const t = pl.heal.total;
+          pl.cancelHeal();
+          return Math.round(t * 100) / 100;
+        });
+        const qt = await cardTime('#inv-overlay', 'bandage');
+        check(D + ' raid: with the medic rig the card and the heal are quicker alike', quick < 1.5 && qt.startsWith(quick + '秒（医務室と装備 -'), qt + ' / heal ' + quick);
         await page.evaluate(() => { window.__fog.InvUI.close(); window.__fog.die(); });
         if (check(D + ' death → result', await waitFor(page, () => window.__fog.G.screen === 'result', null, 8000))) {
           const lost = await prof(page, '(p) => [!!p.loadout.primary, !!p.loadout.armor, p.loadout.pouch.items.length].join()');

@@ -93,9 +93,10 @@ export const heavyBleeds = (b) => { let n = 0; for (const k of PARTS) n += b.hea
 export function fx(b, id) {
   let v = ((b.base && b.base[id]) || 0) + ((b.gear && b.gear[id]) || 0);
   for (const f of b.fx) if (f.id === id && f.wait <= 0) v += f.v;
-  const c = FX_CAP[id];
-  return c ? clamp(v, c[0], c[1]) : v;
+  return capped(id, v);
 }
+/** The sum of an effect, as far as it counts. */
+export function capped(id, v) { const c = FX_CAP[id]; return c ? clamp(v, c[0], c[1]) : v; }
 
 /** Take n hit points from a part; what a destroyed part cannot take goes on to the others (never to the head). */
 export function hurt(b, k, n, share = WOUND.overflow) {

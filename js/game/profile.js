@@ -95,6 +95,8 @@ function mendItem(it) {
   fill(it, base);
   if (base.ld) fill(it.ld, base.ld);
   for (const k of ['d', 'm']) if (base.d && it[k] > base.d) it[k] = base.d;             // the balance of BETA 0.9 lets some gear last less long
+  const d = def(it), most = d.missing ? Infinity : d.uses || 1;                         // ... and some things be used less often
+  if (it.q > most) { if (most > 1) it.q = most; else delete it.q; }
   if (it.g) {
     it.g = mendGrid(it.g, base.g || makeGrid(1, 1));
     if (base.g && base.g.w >= it.g.w && base.g.h >= it.g.h) { it.g.w = base.g.w; it.g.h = base.g.h; }     // ... and gave some bags more room; none gets smaller
@@ -102,14 +104,22 @@ function mendItem(it) {
   return it;
 }
 
-/** Things without a place, over one another or beyond the edge get a free one (a version that did not know them took them for one cell); without room they stay as they are. */
-function mendGrid(g, base) {
+/**
+ * Things without a place, over one another or beyond the edge get a free one: a version that did not know them took them for one cell, and
+ * some became larger. Without room they stay as they are; only the stash (grow) gets rows for them.
+ */
+function mendGrid(g, base, grow = false) {
   if (!isObj(g)) return base;
   fill(g, base);
   for (const k of ['w', 'h']) if (!Number.isInteger(g[k]) || g[k] < 1 || g[k] > 999) g[k] = base[k];
   const astray = [], taken = new Set();
   g.items = g.items.filter((e) => isObj(e) && mendItem(e.it) && (claimCells(g, e, taken) || !astray.push(e)));
-  for (const e of astray) if (!autoPlace(g, e.it)) g.items.push({ it: e.it, x: Number.isInteger(e.x) ? e.x : 0, y: Number.isInteger(e.y) ? e.y : 0 });
+  for (const e of astray) {
+    let ok = autoPlace(g, e.it);
+    const [w, h] = itemSize(e.it);
+    if (grow && w <= g.w) for (let i = 0; i < h && !ok; i++) { g.h++; ok = autoPlace(g, e.it); }
+    if (!ok) g.items.push({ it: e.it, x: Number.isInteger(e.x) ? e.x : 0, y: Number.isInteger(e.y) ? e.y : 0 });
+  }
   return g;
 }
 /** Take the cells of an entry; false when one of them is not there or taken already. */
@@ -139,6 +149,14 @@ function mendCape(p) {
   for (const r of recordingsFor('cape').slice(0, isObj(job) ? Math.max(0, job.progress | 0) : 0)) if (!have.includes(r.id)) have.push(r.id);
 }
 
+/** Magazines that hold fewer rounds than they did when they were filled: the rest goes to the stash. */
+function trimGuns(p) {
+  for (const it of allItems([...Object.values(p.loadout).filter((x) => x && x.items), p.stash, ...['rig', 'backpack'].map((k) => p.loadout[k]?.g).filter(Boolean)]).concat(SLOTS.map((k) => p.loadout[k]))) {
+    const over = it && it.ld && it.ld.a && magOf(it) ? overfull(it) : 0;
+    if (over > 100) it.ld.n = magOf(it); else if (over > 0) it.ld.n -= over - giveItems(p.stash, it.ld.a, over);
+  }
+}
+
 /**
  * Bring a save of any older version up to date: new fields get their defaults, everything it holds stays. Damaged parts
  * are repaired or fall back to the default, because an error here would keep the game from starting (never throws).
@@ -154,18 +172,16 @@ export function migrate(p) {
   p.flags.recordings = archived(p).map((r) => r.id);
   if (p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
   mendLoadout(p.loadout);
-  p.stash = mendGrid(p.stash, makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'));
+  p.stash = mendGrid(p.stash, makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), true);
   p.stash.k = 'stash'; p.loadout.pockets.k = 'pockets'; p.loadout.pouch.k = 'pouch';
   for (const k of ['rig', 'backpack']) { const it = p.loadout[k]; if (it && it.g) it.g.k = k === 'rig' ? 'rig' : 'bp'; }
   if (!isObj(p.inRaid)) p.inRaid = null;
   else if (isObj(p.inRaid.backup)) mendLoadout(p.inRaid.backup); else delete p.inRaid.backup;
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
+  p.hideout.tray = p.hideout.tray.filter((it) => mendItem(it));
   p.level = levelFor(p.xp);
   mendShop(p); mendCare(p, mendItem); mendDex(p);
-  for (const it of allItems([...Object.values(p.loadout).filter((x) => x && x.items), p.stash, ...['rig', 'backpack'].map((k) => p.loadout[k]?.g).filter(Boolean)]).concat(SLOTS.map((k) => p.loadout[k]))) {
-    const over = it && it.ld && it.ld.a && magOf(it) ? overfull(it) : 0;                 // a magazine that holds fewer rounds now: the rest goes to the stash
-    if (over > 100) it.ld.n = magOf(it); else if (over > 0) it.ld.n -= over - giveItems(p.stash, it.ld.a, over);
-  }
+  if (!p.inRaid) trimGuns(p);                                                          // the kit of a raid that was cut off comes back first
   dexNote(p, ownedGrids(p));
   mendDive(p);
   p.flags.map = mapById(p.flags.map, p.level).id;
@@ -589,6 +605,7 @@ export function recoverInterruptedRaid(p, o = {}) {
   if (!p.inRaid) return '';
   if (o.danger) {
     const r = applyRaidResult(p, { state: 'mia', kills: {}, xp: 0, switches: [], interrupted: true });
+    trimGuns(p);
     if (p.flags) p.flags.tutorial = false;
     return r && r.protected ? 'protected' : 'mia';
   }

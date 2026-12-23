@@ -21,7 +21,7 @@ import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
-import { applyUse } from '../raid/body.js';
+import { applyUse, capped } from '../raid/body.js';
 import { throwPick } from '../raid/throw.js';
 import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
@@ -297,10 +297,11 @@ class Session {
   /** The throwable that flies next. */
   throwId() { const e = this.raid && throwPick(this.raid.player); return e ? e.id : null; }
 
-  /** 「1.5秒」, with the 医務室 「1.5秒（医務室 -25%）」, as Actor.startHeal counts it. */
+  /** 「1.5秒」 as Actor.startHeal counts it, with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と装備 -45%）」. */
   useTime(sec, d) {
-    const mul = d.type === 'med' ? this.healMul() : 1;
-    return Math.round((sec || 2) * mul * 100) / 100 + '秒' + (mul < 1 ? '（医務室 -' + Math.round((1 - mul) * 100) + '%）' : '');
+    const med = d.type === 'med', bay = med ? this.healMul() : 1, hand = med ? this.handMul() : 1, mul = bay * hand;
+    const why = [bay < 1 ? '医務室' : '', hand < 1 ? '装備' : ''].filter(Boolean).join('と');
+    return Math.round((sec || 2) * mul * 100) / 100 + '秒' + (why && mul < 0.995 ? '（' + why + ' -' + Math.round((1 - mul) * 100) + '%）' : '');
   }
 
   /** What a moved item sounds like: cloth, steel, paper …, put on, picked up or laid down. */
@@ -1906,6 +1907,12 @@ class Session {
     let m = 1;
     try { m = this.mode === 'raid' ? (this.raid && this.raid.player ? this.raid.player.healMul : 1) : raidPerks(G.profile).healMul; } catch (e) { m = 1; }
     return Number.isFinite(m) && m > 0 ? m : 1;
+  }
+  /** Treatment time × of the runner: in the raid wounded arms and all that quickens the hands, in the hub the gear that is worn. */
+  handMul() {
+    const f = this.mode === 'raid' ? this.raid && this.raid.player && this.raid.player.fit : null;
+    if (f) return f.hands / f.med;
+    return 1 / (1 + capped('med', (this.inv && gearEffects(this.inv).med) || 0) / 100);
   }
 
 

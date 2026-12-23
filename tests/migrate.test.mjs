@@ -208,6 +208,39 @@ test('a stash an older version sorted (every thing it did not know took one cell
   assert.deepEqual([bulkSale(q, [odd]).sell, bulkSale(q, [odd]).keep], [[], [odd]]);
 });
 
+test('the new numbers of BETA 0.9: fewer uses, smaller magazines, wider bags; nothing is lost, nothing is there twice', () => {
+  // uses
+  const p = newProfile(), cutter = newItem('tool_lock_cutter', { q: 10 }), pills = newItem('med_vitamin', { q: 1 }), once = newItem('bandage'), odd = { u: 'zz1', id: 'v_future', q: 40 };
+  once.q = 2;
+  for (const it of [cutter, pills, once]) autoPlace(p.stash, it);
+  p.stash.items.push({ it: odd, x: 0, y: 30 });
+  p.hideout.tray = [newItem('tool_lock_cutter', { q: 10 })];
+  const q = migrate(again(p)), now = (u) => q.stash.items.find((e) => e.it.u === u).it;
+  assert.equal(now(cutter.u).q, def('tool_lock_cutter').uses, 'never more uses than a new one');
+  assert.deepEqual([now(pills.u).q, now(once.u).q, now(odd.u).q], [1, undefined, 40], 'less stays less, one use needs no count, unknown goods are left alone');
+  assert.equal(q.hideout.tray[0].q, def('tool_lock_cutter').uses);
+  // rounds above the magazine
+  const rounds = (r) => ownedItems(r).reduce((n, it) => n + (it.id === 'a9_fmj' ? it.n : it.ld?.a === 'a9_fmj' ? it.ld.n : 0), 0);
+  const full = () => { const r = newProfile(); r.flags.tutorial = false; r.loadout.secondary = newItem('pistol_terrier', { ld: { a: 'a9_fmj', n: def('pistol_terrier').mag + 4 } }); return r; };
+  const calm = full(), had = rounds(calm), after = migrate(again(calm));
+  assert.deepEqual([rounds(after), after.loadout.secondary.ld.n], [had, def('pistol_terrier').mag], 'the surplus goes to the stash');
+  const cut = full(); beginRaid(cut);
+  const back = migrate(again(cut)); recoverInterruptedRaid(back);
+  assert.deepEqual([rounds(back), rounds(migrate(again(back))), back.loadout.secondary.ld.n], [had, had, def('pistol_terrier').mag], 'a raid the update cut off: not twice');
+  const stash = (r) => countItem([r.stash], 'a9_fmj'), lost = migrate(again(cut)); recoverInterruptedRaid(lost, { danger: true });
+  assert.equal(stash(lost), stash(cut), 'and none of a gun that was lost');
+  // a full stash with a bag that became wider: the stash gets the rows it needs
+  const f = newProfile(); f.stash.items = [];
+  const bag = newItem('bp_kissling');
+  f.stash.items.push({ it: bag, x: 0, y: 0 });
+  const [w, h] = [def('bp_kissling').w - 1, def('bp_kissling').h];                                   // so wide it was
+  for (let y = 0; y < f.stash.h; y++) for (let x = 0; x < f.stash.w; x++) if (x >= w || y >= h) f.stash.items.push({ it: newItem('j_bolts'), x, y });
+  const g = migrate(again(f)).stash;
+  assert.equal(g.items.length, f.stash.items.length);
+  assert.ok(g.h > f.stash.h && g.h <= f.stash.h + Math.max(...def('bp_kissling').w > h ? [def('bp_kissling').w] : [h]), 'some rows more: ' + g.h);
+  for (const e of g.items) assert.ok(canPlace({ ...g, items: g.items.filter((o) => o !== e) }, e.it, e.x, e.y), e.it.id + ' has a place of its own');
+});
+
 test('a damaged save always opens: the broken part is repaired or gets its default, the rest stays', () => {
   const part = (f) => { const p = load('v06yard'); f(p); return migrate(p); };
   assert.deepEqual([part((p) => { p.credits = null; }).credits, part((p) => { p.settings.vol = null; }).settings.vol, part((p) => { p.settings.vol = null; }).settings.sfx], [ECON.startCredits, 0.8, 0.7]);
