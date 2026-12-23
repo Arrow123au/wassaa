@@ -427,8 +427,9 @@ export const Screens = {
     Result.tick(dt);
   },
 
-  /** The open tab of the hub, and one step back (○ on the controller). */
+  /** The open tab of the hub, whether that is the end of the way back, and one step back (○ on the controller). */
   get tab() { return curTab; },
+  get atHome() { return curTab === 'deploy' && !trail.length; },
   back: stepBack,
 
   /** Settings panel in #modal. Resolves when it is closed. */

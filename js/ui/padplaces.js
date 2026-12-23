@@ -224,6 +224,7 @@ const hub = withBags(hubBags, {
   key: () => 'hub:' + Screens.tab + layerKey(hubBags()),
   first: (all) => (layerOf(hubBags()) ? firstIn(hubBags(), all) : null),
   tabs: () => [...document.querySelectorAll('#scr-hub .hub-tab')],
+  home: () => Screens.atHome && !layerOf(hubBags()),
   press(el, b) {
     const s = hubBags();
     if (s && pressBags(s, el, b)) return true;

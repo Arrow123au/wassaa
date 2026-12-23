@@ -248,10 +248,20 @@ function showBar(v) {
 function drawBar(t) {
   if (t < barT) return;
   barT = t + 300;
-  const l = (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + JSON.stringify(l);
+  const l = (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + innerWidth + JSON.stringify(l);
   if (key === shownBar) return;
   shownBar = key;
-  bar.innerHTML = l.map(([names, word]) => '<span>' + String(names).split(' ').map((n) => glyph(n)).join('') + '<b>' + word + '</b></span>').join('');
+  bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + String(names).split(' ').map((n) => glyph(n)).join('') + '<b>' + word + '</b></span>').join('');
+  fitBar();
+}
+const SPARE = ['rs', 'dpad', 'l1 r1', 'l2 r2'];                             // what a narrow line does without, the first first
+/** On a narrow phone closer together, and what then still does not fit goes. */
+function fitBar() {
+  const over = () => !!bar.lastElementChild && bar.lastElementChild.getBoundingClientRect().right > bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight) + 0.5;
+  bar.classList.remove('slim');
+  if (!over()) return;
+  bar.classList.add('slim');
+  for (const b of SPARE) { if (!over()) return; const e = bar.querySelector('[data-b="' + b + '"]'); if (e) e.remove(); }
 }
 
 // ------------------------------------------------------------------ what the buttons do
@@ -393,6 +403,7 @@ const dialog = {
 const screen = {
   on: () => (G.screen === 'raid' ? null : document.getElementById('scr-' + G.screen)),
   key: () => G.screen,
+  home: () => G.screen === 'title',
 };
 function findPlace() {
   let el = dialog.on();
@@ -406,7 +417,7 @@ export const PadNav = {
    * A place that knows more about itself. `on()` gives its element while it is what the player sees, else null; the rest is
    * optional: key() a name under which the place of the ring is remembered; first(all) where to start; press(el, button) for 'ok',
    * 'back', 'square', 'l1' … → used?; move(dir, el) → used?; holds() something is in the hand: no ring; scroll(dt) → used?;
-   * tabs() what L1 and R1 turn over; frame() once a frame; legend(el) [[buttons, word] …], or null for the usual one.
+   * tabs() what L1 and R1 turn over; home() nowhere to go back to; frame() once a frame; legend(el) [[buttons, word] …], or null for the usual one.
    */
   add(p) { places.push(p); return p; },
 
@@ -466,7 +477,7 @@ export const PadNav = {
   usual() {
     const l = [];
     if (cur) l.push(cur.type === 'range' ? ['dpadx', '調整'] : [Pad.ok, typed(cur) ? '入力' : '決定']);
-    l.push([Pad.back, '戻る']);
+    if (!(place && place.home && place.home())) l.push([Pad.back, '戻る']);
     if (place && place.tabs) l.push(['l1 r1', 'タブ']);
     if (rootEl && subs().length) l.push(['l2 r2', '切り替え']);
     if (rootEl && scrollBox()) l.push(['rs', 'スクロール']);

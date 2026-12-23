@@ -19,12 +19,15 @@
 :root { --padbar: max(26px, calc(var(--safe-b) + 6px)); }
 #padbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 111; height: var(--padbar); display: none;
-  align-items: flex-start; justify-content: flex-end; gap: 0 14px; overflow: hidden; pointer-events: none;
+  align-items: flex-start; gap: 0 14px; overflow: hidden; pointer-events: none;
   padding: 3px calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px);
   background: rgba(8, 13, 12, 0.94); border-top: 1px solid var(--line); color: var(--bone-2); font: 500 12px/20px var(--f-jp); white-space: nowrap;
 }
 #padbar.on { display: flex; }
 #padbar span { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+#padbar span:first-child { margin-left: auto; }     /* at the right; what does not fit sticks out there, where fitBar() (js/ui/padnav.js) looks for it */
+#padbar.slim { gap: 0 9px; padding-inline: calc(var(--safe-l) + 7px) calc(var(--safe-r) + 7px); }
+#padbar.slim span { gap: 3px; }
 #padbar b { font-weight: 500; }
 #padbar .pg { height: 19px; vertical-align: 0; }
 body.padmenu :is(#scr-title, #scr-hub, #scr-result, #inv-overlay, .hud-map) { bottom: var(--padbar); --safe-b: 0px; }

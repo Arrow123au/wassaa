@@ -40,6 +40,18 @@ async function open(w, h, part) {
     window.__shakes = 0;
     window.__pad = { id, index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })), vibrationActuator: { playEffect: () => { window.__shakes++; return Promise.resolve('complete'); } } };
     window.__padOn = false;
+    // the line at the foot, whenever it changes: what does not fit has to go, not to be cut off
+    window.__cut = null;
+    const watch = () => {
+      const b = document.getElementById('padbar');
+      if (!b) { setTimeout(watch, 20); return; }
+      window.__cut = [];
+      new MutationObserver(() => {
+        const q = b.getBoundingClientRect();
+        if (b.checkVisibility() && [...b.children].some((e) => { const r = e.getBoundingClientRect(); return r.left < q.left + 2 || r.right > q.right - 2; })) window.__cut.push(b.innerText.replace(/\s+/g, ' ').trim());
+      }).observe(b, { childList: true, attributes: true });
+    };
+    watch();
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => (window.__padOn ? [window.__pad, null, null, null] : [null, null, null, null]) });
     /**
      * Where the d-pad leads from where the ring is. With a goal: the first direction to press on the shortest way there ('' it is there, 'none');
@@ -139,11 +151,11 @@ async function play(P) {
   await enter(P);
   await ev(() => { const F = window.__fog; F.reset(); F.G.profile.flags.tutorial = false; F.G.profile.settings.vol = 0; F.Screens.show('hub', {}); });
   await wait(100); await P.quiet(); await hit('l3');
-  const tab = () => ev(() => window.__fog.Screens.tab), seenTabs = [await tab()];
-  for (let i = 0; i < 6; i++) { await hit('r1', 60); seenTabs.push(await tab()); }
+  const tab = () => ev(() => window.__fog.Screens.tab), seenTabs = [await tab()], lines = [await P.legend()];
+  for (let i = 0; i < 6; i++) { await hit('r1', 60); seenTabs.push(await tab()); lines.push(await P.legend()); }
   await hit('r1', 60); const round = await tab(); await hit('l1', 60); const last = await tab(); await hit('r1', 60);
   check('R1 and L1 turn all seven tabs over, round and round', new Set(seenTabs).size === 7 && round === seenTabs[0] && last === seenTabs[6], { seenTabs, round, last });
-  check('the line at the foot says what the buttons do', /決定.*戻る.*タブ/.test(await P.legend()), await P.legend());
+  check('the line at the foot says what the buttons do, and "back" only where there is something to go back to', lines.every((l, i) => /タブ/.test(l) && /(決定|調整|詳細)/.test(l) && (seenTabs[i] === 'stash' || /戻る/.test(l) === (seenTabs[i] !== 'deploy'))), lines);
 
   // ---- the 倉庫: card, quick move, an item in the hand
   await hit('r1', 200);
@@ -395,7 +407,11 @@ const one = async () => {
       P = await open(w, h, part);
       await { play, shop, reach }[part](P);
     } catch (e) { failed++; console.log('FAIL ' + part + ' ' + w + 'x' + h + ': stopped  [' + String(e.message || e).split('\n')[0] + ']'); if (P) await P.page.screenshot({ path: root + '.shots/pad-stopped.png' }).catch(() => {}); }
-    if (P) { P.check('no errors on the page', P.errors.length === 0, P.errors.slice(0, 3)); await P.page.context().close(); }
+    if (P) {
+      const cut = await P.ev(() => [...new Set(window.__cut)]).catch(() => ['gone']);
+      P.check('the line at the foot fits into the screen, whatever it says', cut.length === 0, cut);
+      P.check('no errors on the page', P.errors.length === 0, P.errors.slice(0, 3)); await P.page.context().close();
+    }
     console.log('---   ' + part + ' ' + w + 'x' + h + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
   }
 };
