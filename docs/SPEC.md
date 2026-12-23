@@ -181,7 +181,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
   skills: { [id]: points }, skillRound: [round of the shops, raw 駆け引き, raw 手仕事],   // 腕前, js/game/skills.js, docs/SYSTEMS.md §21
-  rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
+  rev, wid, sync: { cloud: {rev, wid, past}, past }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
 The discovery index `dex` stays a string. Legacy entries contain four characters per id. For a dense release page

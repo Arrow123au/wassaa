@@ -126,6 +126,22 @@ const parts = {
     await home(a); await says(a, TWO); await update(a);
     check(await says(a, TWO) && (await kept(a)).credits === 70000 && (await now(a)).raids === 9, 'an update while the question is open asks it again', [await text(a), await kept(a), await now(a)]);
     await ctx.close();
+    // two tabs have saved in the same moment, the other one last: both replaced the same copy. The update comes after or before this page has noticed
+    for (const seen of [true, false]) {
+      const ctx = await person(PROG), a = await open(ctx);
+      const mine = await a.evaluate(([k, seen]) => {
+        const f = window.__fog; f.G.profile.credits += 50; f.App.save();
+        const q = JSON.parse(localStorage.getItem(k)); q.credits += 1000; q.wid = 'beside'; q.savedAt += 40;
+        const raw = JSON.stringify(q); localStorage.setItem(k, raw);
+        if (seen) window.dispatchEvent(new window.StorageEvent('storage', { key: k, newValue: raw })); else sessionStorage.setItem('__hot', JSON.stringify(window.__snapshot()));
+        return f.G.profile.credits;
+      }, [KEY, seen]);
+      if (seen) { check(await says(a, TWO), 'two tabs save in the same moment: the one that was written over asks', await text(a)); await update(a); } else { await a.reload({ waitUntil: 'load' }); await booted(a); }
+      check(await says(a, TWO) && (await now(a)).credits === mine && (await kept(a)).credits === mine + 1000, 'and an update ' + (seen ? 'does not answer for the player' : 'before it has noticed does not hide it'), [mine, await now(a), await kept(a), await text(a)]);
+      await press(a, 'この画面のデータ'); await quiet(a); await a.waitForTimeout(300);
+      check((await kept(a)).credits === mine && (await now(a)).credits === mine && !(await text(a)), 'its own copy goes on when chosen', [mine, await kept(a), await now(a), await text(a)]);
+      await ctx.close();
+    }
   },
   /** The storage of the browser is full (or blocked) from some moment on: said once, and in the header at any size. */
   async H() {
@@ -142,11 +158,12 @@ const parts = {
   async G() {
     const ctx = await person(PROG), a = await open(ctx), b = await open(ctx), add = (p, n) => p.evaluate((n) => { const f = window.__fog; f.G.profile.credits += n; f.App.save(); return f.G.profile.credits; }, n);
     for (const [x, y] of [[a, b], [b, a], [a, b]]) { const c = await add(x, 50); if (!(await until(y, (c) => window.__fog.G.profile.credits === c, c, 3000))) check(false, 'two open tabs follow each other', [await now(a), await now(b)]); }
-    // another tab has just saved, and this page has not heard of it when it saves itself; whatever the number of that version.
+    // another tab has just saved, and this page has not heard of it when it saves itself; whatever the number of that version, and
+    // whether it tells what it goes on from (`past`) or is of an older version of the game, which does not.
     // One with an old number does not go on from what the first tab has: there the question comes as well, although nothing was done in it.
-    for (const [rev, choice, more] of [[1, 'この画面のデータ', 7], [-30, '別のタブのデータ', 1000]]) {
+    for (const [rev, choice, more, past] of [[1, 'この画面のデータ', 7, true], [1, 'この画面のデータ', 7, false], [-30, '別のタブのデータ', 1000, false]]) {
       const c0 = (await now(b)).credits;
-      const c1 = await b.evaluate(([k, rev]) => { const f = window.__fog, q = JSON.parse(localStorage.getItem(k)); q.credits += 1000; q.rev += rev; q.wid = 'elsewhere'; localStorage.setItem(k, JSON.stringify(q)); f.G.profile.credits += 7; f.App.save(); return JSON.parse(localStorage.getItem(k)).credits; }, [KEY, rev]);
+      const c1 = await b.evaluate(([k, rev, past]) => { const f = window.__fog, q = JSON.parse(localStorage.getItem(k)); q.sync = past ? { ...q.sync, past: [q.rev + '/' + q.wid, ...q.sync.past] } : { cloud: q.sync.cloud }; q.credits += 1000; q.rev += rev; q.wid = 'elsewhere' + past; localStorage.setItem(k, JSON.stringify(q)); f.G.profile.credits += 7; f.App.save(); return JSON.parse(localStorage.getItem(k)).credits; }, [KEY, rev, past]);
       check(c1 === c0 + 1000 && await says(b, TWO), 'a save that has not been seen is not overwritten: ' + choice, [c0, c1, await text(b)]);
       await press(b, choice); await quiet(b); await b.waitForTimeout(200);
       if (rev < 0) { check(await says(a, TWO), 'a version that is older than what this page shows is not taken over silently', await text(a)); await press(a, choice); await quiet(a); }

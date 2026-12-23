@@ -4,7 +4,7 @@ import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
-import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, letGo, storedRaid, takeLocal } from './core/save.js';
+import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, letGo, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
@@ -689,11 +689,15 @@ function boot(hotData) {
 
   // profile: hot-reload snapshot > local save > new. A snapshot comes along when a newer version of the game has replaced
   // the page. That is never the player's doing: a raid cut off by it costs nothing, even in the middle of a fight.
-  // A local copy saved later (another tab) is still the better one.
+  // A local copy that goes on from it, or was saved later (another tab), is still the better one. When the two have parted, asked
+  // already or not yet, the player is asked again.
   const hot = hotData && hotData.profile, updated = !!hot && !(Date.now() - hotData.at > 120e3);
   let p = null;
   try { p = loadLocal(); } catch (e) { p = null; }
-  if (hot && !(p && (p.savedAt || 0) > (hot.savedAt || 0))) { p = hot; if (hotData.parted) letGo(); }
+  if (hot) {
+    const how = standing(p, hot), apart = hotData.parted || how === 'apart';
+    if (apart || how === 'back' || (how !== 'on' && !(p && (p.savedAt || 0) > (hot.savedAt || 0)))) { p = hot; if (apart) letGo(); }
+  }
   p = p ? migrate(p) : newProfile();
   G.profile = p;
   attach(p);
