@@ -8,5 +8,6 @@
   .it-ph, .lo-slot, .mg-b, .dp-choice small, .ex-k, .dp-sub, .dp-dest small, .dp-ins i:not(.sw), .rc-s, .ho-mod small, .ho-ci-n em, .tk-fold .fold-s,
   .rs-it-n, .rs-it-n em, .rs-l, .rs-s, .tr-f, .tr-hot-left, .tr-fn, .of-meta .tag, .set-r .tag, .of-buy small, .of-sell small,
   .sv-dur i, .ins-n small, .key-n small, .ins-c { font-size: 12px; }
-  .inv-hub .igw-pouch { min-width: 92px; }   /* 「セーフポーチ」 in these letters above two narrow cells */
+  .rs-items { grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr)); }   /* a name of eight characters in one line */
+  .inv-hub .igw-pouch .igw-l { overflow: visible; }   /* 「セーフポーチ」 above two narrow cells: 3 px of the gap beside it */
 }

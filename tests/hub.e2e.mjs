@@ -833,7 +833,7 @@ async function run(width, height, how) {
     const s = [...document.querySelectorAll('.sg-station')].map((e) => e.getBoundingClientRect()), n = (k) => new Set(s.map((r) => Math.round(r[k]))).size, rows = Map.groupBy ? [...Map.groupBy(s, (r) => Math.round(r.top)).values()] : [s];
     return { names: [...document.querySelectorAll('.sg-station h4')].map((e) => e.textContent).join(), want: Object.values(window.__T.M.STATIONS).map((x) => x.name).join(), n: s.length, x: n('left'), y: n('top'), w: n('width'), even: rows.every((l) => l.length === rows[0].length && l.every((r) => Math.abs(r.height - l[0].height) < 1)) };
   });
-  const across = width >= 1200 ? 4 : width - (notch ? 94 : 0) >= 740 || (phone && width >= 700 && height > 900) ? 2 : 1;
+  const across = width >= 1172 ? 4 : width - (notch ? 94 : 0) >= 740 || (phone && width >= 700 && height > 900) ? 2 : 1;
   check(D + '記録: four stations below each other, two by two or in one row, none left over', cols.names === cols.want && cols.n === 4 && cols.x === across && cols.y === 4 / across && cols.w === 1 && cols.even, cols);
   await rules('記録 empty');
   const lines = (n) => page.waitForFunction((k) => { const l = [...document.querySelectorAll('.sg-finale p')]; return l.length === k && l.every((e) => getComputedStyle(e).opacity === '1'); }, n, { timeout: 5000 }).then(() => true, () => false);

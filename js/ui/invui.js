@@ -1284,7 +1284,8 @@ class Session {
       if (W < 1020 || H < INS_H || (W - fixed - INS_MIN) / (n + 6) < least) return 0;
       const want = Math.min(INS_MAX, Math.max(INS_MIN, Math.round(INS_MIN + (W - 1250) * 0.16)));
       const c = Math.max(INS_CELL - 6, Math.min(maxCell, Math.floor((W - fixed - want) / (n + carriedCols))));
-      insW = Math.min(INS_MAX, Math.floor(W - fixed - c * (n + carriedCols)));
+      const tiles = this.mode === 'hub' ? Math.max(0, 130 - 3.1 * c) : 0;   // what is worn keeps its tiles of 72 px beside narrow cells
+      insW = Math.min(INS_MAX, Math.floor(W - fixed - c * (n + carriedCols) - tiles));
       return insW >= INS_MIN - 24 ? c : (insW = 0);
     };
     if (this.mode === 'raid') {
