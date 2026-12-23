@@ -12,8 +12,8 @@ import { MAPS } from '../js/data/maps.js';
 import { dexCode } from '../js/game/dex.js';
 import { ITEMS, ICON_VOCAB } from '../js/data/items.js';
 import {
-  CONTAINERS, CHAR_TO_KIND, LOOT_TABLES, GROUND_TABLE, LOADOUTS, FACTIONS, TAG_TABLES, GUN_TAGS, GOODS_IN, MAP_GOODS, SUPPLY_STAGES,
-  rollContainer, rollContainerGrid, rollGoods, rollGround, rollLoadout, ammoFor, packItems, loadoutItems,
+  CONTAINERS, CHAR_TO_KIND, LOOT_TABLES, GROUND_TABLE, LOADOUTS, FACTIONS, TAG_TABLES, GUN_TAGS, MAP_GOODS, SUPPLY_STAGES,
+  goodsOf, rollContainer, rollContainerGrid, rollGoods, rollGround, rollLoadout, ammoFor, packItems, loadoutItems,
 } from '../js/data/loot.js';
 import { BROKER, TRUST, offersFor, offerPrice } from '../js/data/traders.js';
 import { ALL_TASKS, TASKS, TASK_BY_ID, GOAL_TYPES, EXTRACT_NAMES, SWITCH_NAMES, goalPlace, goalText } from '../js/data/tasks.js';
@@ -425,8 +425,7 @@ function* tagAsks() {
     }
   }
   for (const map in MAP_GOODS) for (const kind in CONTAINERS) {
-    const g = MAP_GOODS[map], o = { tier: 3, map, lies: true, fit: CONTAINERS[kind].grid };
-    yield* rows('MAP_GOODS.' + map + ' in ' + kind, GOODS_IN.includes(kind) ? g.pool : g[kind] ? [[g[kind]]] : [], o);
+    yield* rows('MAP_GOODS.' + map + ' in ' + kind, goodsOf(map, kind), { tier: 3, map, lies: true, fit: CONTAINERS[kind].grid });
   }
   for (const s of SUPPLY_STAGES) {
     yield* rows('supply crate, Lv ' + s.level, s.guns, { tier: 2, fit: [4, 2] });

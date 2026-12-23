@@ -571,14 +571,22 @@ test('hot demand: a level only slips its own goods into the list, and every pool
   assert.equal(came[6].size, lvOf.size);
 });
 
-test('the harder map pays better: an average container is worth more on every map than on the one before', () => {
+test('the harder map pays better: an average container, open or locked, is worth more on every map than on the one before', () => {
   const p = newProfile(), worth = Object.values(MAPS).map((m) => {
-    let sum = 0, n = 0;
+    const sum = { all: 0, open: 0, locked: 0 }, n = { all: 0, open: 0, locked: 0 };
     p.level = m.minLevel || 1;
-    for (let seed = 1; seed <= 25; seed++) for (const c of new Raid({ mapDef: m.id, inv: emptyLoadout(), profile: p, seed, supply: false }).containers) { sum += allItems([c.grid]).reduce((v, it) => v + itemValue(it), 0); n++; }
-    return Math.round(sum / n);
+    for (let seed = 1; seed <= 25; seed++) for (const c of new Raid({ mapDef: m.id, inv: emptyLoadout(), profile: p, seed, supply: false }).containers) {
+      const items = allItems([c.grid]), v = items.reduce((v, it) => v + itemValue(it), 0), plain = items.reduce((v, it) => v + (def(it).rarity < 6 ? itemValue(it) : 0), 0), k = c.lock ? 'locked' : 'open';
+      sum.all += v; n.all++; sum[k] += plain; n[k]++;          // one 幻 more or less would hide the difference
+    }
+    return { all: sum.all / n.all, open: sum.open / n.open, locked: sum.locked / n.locked };
   });
-  assert.ok(worth[1] > worth[0] * 1.08 && worth[2] > worth[1] * 1.03, worth.join(' / '));
+  const say = JSON.stringify(worth), up = (k, i) => worth[i][k] / worth[i - 1][k];
+  assert.ok(up('all', 1) > 1.08 && up('all', 2) > 1.03, say);
+  for (const k of ['open', 'locked']) {
+    for (const i of [1, 2]) assert.ok(up(k, i) > 1.08, k + ': ' + say);
+    assert.ok(up(k, 3) > 1.08 && up(k, 3) < 1.35, k + ', the cape against the shipyard ' + up(k, 3).toFixed(2) + ': ' + say);   // 1.15 to 1.25 is meant
+  }
 });
 
 test('the kind of goods in demand changes with the list, all come up, and the port has some of each in every raid', () => {

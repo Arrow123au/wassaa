@@ -457,8 +457,8 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
 
 /**
  * What a map is known for: the chance of one more find in a container, on top of its own roll (ids or '@tag:rarity'). This is what the
- * danger pays: of ten raids to the port four come home, to the refinery three, to the shipyard two, and each has to pay for the
- * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md §14).
+ * danger pays: of ten raids to the port four come home, to the refinery three, to the shipyard two and to the cape fewer still, and
+ * each has to pay for the lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md §14).
  */
 export const MAP_GOODS = {
   port: { chance: 0.3, pool: [['v_whisky', 0.12], ['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
@@ -467,18 +467,29 @@ export const MAP_GOODS = {
   shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
     ['@sea:5', 1.2], ['@jewel:5', 1.2], ['@part:5', 1.5], ['@art:5', 0.4]],
     weapon: '@part:4', med: '@med:4', body: '@jewel:4' },
-  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 2.2], ['v_logbook', 1.4], ['@elec:4-5', 6.5], ['@tool:3-5', 6.5], ['@office:3-5', 6.5], ['@part:4-5', 2.2], ['@elec:5', 1.8], ['@tool:5', 1.4]],
+  // the hardest map pays best: an open and a locked box are each worth about a fifth more than at the shipyard. Its log books stand on
+  // the shelves, where the job sends for them.
+  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 1.6], ['@elec:4', 4.2], ['@tool:4', 2.6], ['@office:4-5', 1.8], ['@aux:4-5', 6],
+    ['@elec:5', 5], ['@tool:5', 4.4], ['@part:5', 4], ['@chem:5', 1]],
+    file: [['v_logbook', 2.6], ['@office:4-5', 3.6], ['@elec:5', 3.8]],
     weapon: '@part:4-5', med: '@med:4-5', body: '@elec:4-5' },
 };
-export const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // a medicine shelf, a gun case and a body hold their own kind of goods (or none)
+/** Boxes that take from the pool of a map. A medicine shelf, a gun case and a body hold only their own kind of goods (or none), and
+ *  so does any box with rows of its own. */
+export const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];
 
+/** What one kind of box can hold of the goods a map is known for: rows [id or tag, weight], none: []. */
+export function goodsOf(mapId, kind) {
+  const g = own(MAP_GOODS, mapId) ? MAP_GOODS[mapId] : null, rows = g && (g[kind] || (GOODS_IN.includes(kind) && g.pool));
+  return typeof rows === 'string' ? [[rows, 1]] : rows || [];
+}
 /** The extra find for one container of a map, or null.  */
 export function rollGoods(mapId, kind, rng) {
-  const g = own(MAP_GOODS, mapId) ? MAP_GOODS[mapId] : null, any = GOODS_IN.includes(kind);
-  if (!g || !(any || g[kind])) return null;
+  const rows = goodsOf(mapId, kind);
+  if (!rows.length) return null;
   const R = asRng(rng);
-  if (!R.chance(g.chance)) return null;
-  const id = any ? R.weighted(g.pool) : g[kind];
+  if (!R.chance(MAP_GOODS[mapId].chance)) return null;
+  const id = rows.length > 1 ? R.weighted(rows) : rows[0][0];
   return id[0] === '@' ? lootInstance(pickTag(R, id, { tier: 3, map: mapId, lies: true, fit: CONTAINERS[kind].grid }), 3, R) : newItem(id);
 }
 
