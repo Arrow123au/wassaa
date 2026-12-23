@@ -279,6 +279,7 @@ export const Deploy = {
             (tot.w > hard ? '・走れない' : tot.w > soft ? '・足が重い' : '') + '</span></footer>' +
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
+        '<div class="dp-side scroll" data-sk="dp-s"></div>' +
       '</div>' +
       '<div class="dp-cta">' +
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
@@ -291,11 +292,19 @@ export const Deploy = {
       '</div>' +
     '</div>';
     setHTML(el, html);
+    this.room(el);
     // The entry for an active file moves up above the kit. Don't leave it offscreen at the old scroll position.
     if (focusDive) {
       focusDive = false;
       for (const box of el.querySelectorAll('.dp-scroll, .dp-left, .dp-right')) box.scrollTop = 0;
     }
+  },
+  /** Where there is room (room.js), what is not needed to go stands in a column of its own: the radio, the news and the tips. */
+  room(el) {
+    const dp = el.querySelector('.dp'), main = el.closest('.hub-main');
+    if (!main || !(main.classList.contains('rm-xl') || main.classList.contains('rm-up'))) return;
+    dp.classList.add('apart');
+    dp.querySelector('.dp-side').append(...[...dp.querySelectorAll('.dp-left > *, .dp-right > *')].filter((e) => !e.matches('.dp-lo, .dp-map, .dp-back, .dp-body')));
   },
   click(act, btn, ctx, e) {
     const p = G.profile;

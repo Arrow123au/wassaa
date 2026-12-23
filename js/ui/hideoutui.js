@@ -143,10 +143,11 @@ function nextHTML(p, id, lv, chk) {
 function moduleCard(p, id) {
   const m = MODULES[id], lv = moduleLevel(p, id), cur = levelData(id, lv), chk = check(p, id);
   const use = id === 'bench' ? benchHTML(p, lv) : id === 'net' ? trayHTML(p, lv) : id === 'comms' ? commsHTML(p, lv) : '';
-  return '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + '" data-mod="' + id + '">' +
+  // .ho-side and .ho-use are boxes only where the two stand side by side (hideout.css); elsewhere what is used now comes before the next level
+  return '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + (use ? '' : ' solo') + '" data-mod="' + id + '"><div class="ho-side">' +
     '<header class="ho-h"><span class="ho-ic">' + svg(m.icon) + '</span><div class="ho-t"><h3 class="ho-name">' + esc(m.name) + '</h3>' +
     '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span><p class="ho-desc">' + tx(m.desc) + '</p></div></header>' +
-    (cur ? '<p class="ho-now">' + svg('check') + '<span>' + tx(cur.effect) + '</span></p>' : '') + use + nextHTML(p, id, lv, chk) + '</article>';
+    (cur ? '<p class="ho-now">' + svg('check') + '<span>' + tx(cur.effect) + '</span></p>' : '') + nextHTML(p, id, lv, chk) + '</div>' + (use ? '<div class="ho-use">' + use + '</div>' : '') + '</article>';
 }
 
 /** The six modules: one button each, with the level and what waits there. */

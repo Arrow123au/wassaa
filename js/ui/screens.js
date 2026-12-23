@@ -20,6 +20,7 @@ import { Result } from './resultui.js';
 import { newsDue, showNews } from './news.js';
 import { hideoutBadge } from './hideoutui.js';
 import { signalTitle } from './signals.js';
+import { watchRoom } from './room.js';
 
 const VERSION = 'BETA 0.9';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
@@ -144,6 +145,7 @@ function buildHub(root) {
     cr: q('.hub-cr b'), tabs: Array.from(root.querySelectorAll('.hub-tab')), panes: Array.from(root.querySelectorAll('.hub-pane')),
     badge: q('.hub-tab[data-tab="tasks"] .hub-badge'), hbadge: q('.hub-tab[data-tab="hideout"] .hub-badge'),
   };
+  hub.room = watchRoom(hub.main, () => { if (curTab === 'deploy' && G.screen === 'hub') renderPane('deploy'); });
   root.querySelector('.hub-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.hub-tab');
     if (!b) return;
@@ -203,6 +205,7 @@ function paneEl(id) { return hub && hub.panes.find((p) => p.dataset.pane === id)
 function setTab(id) {
   if (!hub) return;
   if (!TAB_IDS.includes(id)) id = 'deploy';
+  hub.room();
   if (curTab === 'stash' && id !== 'stash') unmountStash();
   curTab = id;
   saveTab(id);

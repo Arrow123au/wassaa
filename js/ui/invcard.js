@@ -10,7 +10,7 @@ import { TRADERS } from '../data/traders.js';
 import { traitOf } from '../data/traits.js';
 import { factRows, fitsText, gunBars, gunsFor, usesOf } from './itemfacts.js';
 import { rarOf } from './invlist.js';
-import { button, fmtKg, fmtN, h, iconSrc, svg } from './invgrid.js';
+import { button, fmtKg, fmtN, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
 
 export const GEAR_TYPES = ['weapon', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
@@ -132,8 +132,9 @@ export function wholeRows(card) {
  * @param {object} s session
  * @param {object} it item instance
  * @param {object} loc where it lies (Session.locate)
+ * @param {number} [big] px per cell of a bigger picture, for the inspector (invins.js): drawn when its turn comes
  */
-export function buildCard(s, it, loc) {
+export function buildCard(s, it, loc, big = 0) {
   const d = def(it), raid = s.mode === 'raid', rar = rarOf(d);
   const card = h('div', 'icard r' + rar);
   card.setAttribute('role', 'dialog');
@@ -142,8 +143,8 @@ export function buildCard(s, it, loc) {
   x.innerHTML = svg('x');
   x.setAttribute('aria-label', '閉じる');
   // ---- head
-  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = iconSrc(d, 0, 48);
-  if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
+  const top = h('div', 'icard-top'), ic = h('div', 'icard-ic'), src = big ? '' : iconSrc(d, 0, 48);
+  if (big) { const im = h('img', ''); im.alt = ''; im.draggable = false; setIcon(im, d, 0, big); ic.appendChild(im); } else if (src) { const im = h('img', ''); im.alt = ''; im.src = src; im.draggable = false; ic.appendChild(im); } else ic.appendChild(h('span', 'icard-ict', d.short || '?'));
   const tt = h('div', 'icard-tt'), title = h('h3', 'icard-n');
   title.innerHTML = nm(d.name || '不明なアイテム');
   const sub = h('div', 'icard-t');
