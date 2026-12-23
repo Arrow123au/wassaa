@@ -1048,8 +1048,8 @@ function stSuspicious(raid, S, a, b, dt) {
   // still watching something that keeps filling the meter: keep staring a little longer
   if (b.seen && raid.t < b.susEnd + 2.5) return;
   if (b.unreach) { b.unreach = false; enterReturn(raid, a, b); return; }
-  // (gunfire raises the alert of everybody who hears it, so there the decision made in onNoise counts)
-  if ((b.stimKind === 'sight' || b.stimStrong || (a.alert >= 0.3 && b.stimKind !== 'shot')) && canInv(b, b.stimX, b.stimY)) {
+  // (gunfire raises the alert of everybody who hears it, so there the decision made in onNoise counts; to a supply crate only the called ones go)
+  if ((b.stimKind === 'sight' || b.stimStrong || (a.alert >= 0.3 && b.stimKind !== 'shot' && b.stimKind !== 'supply')) && canInv(b, b.stimX, b.stimY)) {
     enterInvestigate(raid, a, b, b.stimX, b.stimY, b.stimKind, b.stimFast, b.stimStrong || b.stimKind === 'sight');
     return;
   }
