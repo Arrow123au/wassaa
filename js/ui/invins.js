@@ -6,6 +6,7 @@ import { buildCard, wholeRows } from './invcard.js';
 import { h, svg } from './invgrid.js';
 import { focusIn } from './invkeys.js';
 
+const WALK = 170;           // ms: steps that follow each other faster than this are a direction held down
 const ON = 45, OFF = 160;   // ms: until an item under the mouse is shown, and until the chosen one comes back
 
 export class Inspector {
@@ -15,7 +16,7 @@ export class Inspector {
     this.on = false;          // is there room for it
     this.pick = null;         // chosen last
     this.over = null;         // under the mouse
-    this.card = null; this.t = 0;
+    this.card = null; this.t = 0; this.stepT = 0;
     this.el = h('aside', 'inv-ins');
     this.el.setAttribute('aria-label', '選んだ品物');
     this.none = h('p', 'inv-ins-no');
@@ -29,7 +30,7 @@ export class Inspector {
       if (it !== this.over) { this.over = it; this.later(it ? ON : OFF); }
     });
     root.addEventListener('pointerleave', (e) => { if (this.on && e.pointerType === 'mouse') { this.over = null; this.later(OFF); } });
-    root.addEventListener('focusin', (e) => { const it = this.on ? itemAt(e) : null; if (it) this.choose(it); });
+    root.addEventListener('focusin', (e) => { const it = this.on ? itemAt(e) : null; if (it) this.choose(it, true); });
   }
 
   /** Come and go with the room there is. */
@@ -51,12 +52,14 @@ export class Inspector {
     if (this.pick) this.show(this.pick); else if (this.card) this.choose(this.card._it);
   }
 
-  /** Choose an item: it stays here until another one is chosen. */
-  choose(it) {
+  /** Choose an item: it stays here until another one is chosen. `walk`: the ring runs through the items, only where it stops is written out. */
+  choose(it, walk = false) {
     clearTimeout(this.t);
     if (it !== this.pick) this.mark(it);
     this.over = null;
-    this.show(it);
+    const t = performance.now(), fast = walk && t - this.stepT < WALK;
+    this.stepT = t;
+    if (fast) this.later(WALK); else this.show(it);
   }
   /** The frame around the chosen item. The cells are painted by invui.js, which asks chosen(). */
   mark(it) {
