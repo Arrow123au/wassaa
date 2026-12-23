@@ -300,9 +300,9 @@ function offerNews() {
 // ------------------------------------------------------------------ the back button of Android, the thumb button of a mouse
 // It goes one step back in the game, as Escape does, instead of leaving the page: in a fight that would cost all the player
 // carries. Every touch, click or key keeps one step in the browser's history for it, but not the press that is itself on its way
-// back (the thumb button, Alt or Cmd with an arrow). Not on iPhone and iPad: such a step would wake the swipe from the edge, right
-// under the left stick.
-const armBack = (e) => { if (!(e && (e.button > 2 || e.altKey || e.metaKey || e.ctrlKey)) && history.state !== 'fog') safe(() => history.pushState('fog', '')); };
+// back (the thumb button, Alt or Cmd with an arrow; nor the Escape that stepBack() makes up). Not on iPhone and iPad: such a step
+// would wake the swipe from the edge, right under the left stick.
+const armBack = (e) => { if (!(e && (!e.isTrusted || e.button > 2 || e.altKey || e.metaKey || e.ctrlKey)) && history.state !== 'fog') safe(() => history.pushState('fog', '')); };
 /** Is there such a button here: on Android always, elsewhere with a mouse? */
 const goesBack = () => { try { return /Android/.test(navigator.userAgent) || (!isIOS() && matchMedia('(any-pointer: fine)').matches); } catch (e) { return false; } };
 function onBack(e) {
