@@ -50,7 +50,7 @@ export function applyScale() {
   UI.z = z; UI.w = w / z; UI.h = h / z;
   const root = document.documentElement, s = Math.round(sideOf(w, h) / z);
   if (s !== side) {
-    side = s; root.classList.toggle('wide', s > 0);
+    side = s; root.classList.toggle('sides', s > 0);
     if (s) root.style.setProperty('--side', s + 'px'); else root.style.removeProperty('--side');
   }
   if (z === was) return;

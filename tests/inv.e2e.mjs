@@ -204,6 +204,24 @@ async function run(browser, W, H) {
   await tap('[data-a="p-go"]'); await wait(300);
   const sold = await look(() => { const T = window.__inv, p = T.p; return { cr: p.credits, items: p.stash.items.length, rare: p.stash.items.filter((e) => T.U.def(e.it).rarity >= 3).length }; });
   check(D + 'bulk sale: the sum on the button is what comes in, the things are gone, a tick takes a kind out', offer.n > 0 && less < offer.n && sold.cr === offer.had + offer.cr && sold.items === offer.items - offer.n && sold.rare > 0, { offer, less, sold });
+  // ---- a handbook: 「読む」 comes first, teaches its skill and uses the book up; a dear one asks before it is gone
+  const books = await look(() => {
+    const T = window.__inv, all = Object.values(T.ITEMS).filter((d) => d.teach), put = (d) => { const it = T.U.newItem(d.id); return T.I.autoPlace(T.p.stash, it) ? { id: d.id, sk: d.teach.id, v: T.U.itemValue(it) } : null; };
+    T.p.stash.items = T.p.stash.items.filter((e) => e.y > 5);   // room at the top, where the rows are built at once
+    const l = [all.find((d) => d.value < 5000), all.find((d) => d.value > 5000)].map(put), A = window.__fog.App; A.show('hub', 'deploy'); A.show('hub', 'stash'); return l;
+  });
+  await wait(400);
+  const read = async (k) => {   // k: the word of the button to press when it asks
+    const at = await look((id) => window.__inv.item(id), books[k ? 1 : 0].id); await wait(120); await page.touchscreen.tap(...(await look((id) => window.__inv.item(id), books[k ? 1 : 0].id) || at)); await wait(500);
+    const first = await look(() => window.__inv.shown('.icard .icard-act button')?.dataset.a); if (!k) await shot('book');
+    await tap('.icard [data-a="c-read"]'); await wait(300);
+    const asks = await look((w) => { const b = [...document.querySelectorAll('#modal.on button')].find((e) => e.textContent.trim() === w); return b ? window.__inv.at(b) : null; }, k || '読む');
+    if (asks) { await page.touchscreen.tap(...asks); await wait(350); }
+    return { first, asks: !!asks, ...await look((b) => { const T = window.__inv; return { left: T.p.stash.items.filter((e) => e.it.id === b.id).length, pts: T.p.skills?.[b.sk] || 0, open: !!document.querySelector('#modal.on') }; }, books[k ? 1 : 0]) };
+  };
+  const r1 = await read(''), r2 = await read('やめる'), r3 = await read('読む');
+  check(D + '手引き書: read at one tap, the skill has grown, the book is gone', books[0] && r1.first === 'c-read' && !r1.asks && r1.left === 0 && r1.pts > 0 && !r1.open, { books, r1 });
+  check(D + '手引き書: a dear one asks first; やめる keeps it, 読む uses it up', books[1] && r2.asks && r2.left === 1 && r2.pts === (books[0].sk === books[1].sk ? r1.pts : 0) && r3.asks && r3.left === 0 && r3.pts > r2.pts && !r3.open, { r2, r3 });
   // ---- raid: a corpse of 8 columns in six
   await look(() => window.__fog.App.startRaid({ skipChecks: true }));
   await page.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid, null, { timeout: 15000 });

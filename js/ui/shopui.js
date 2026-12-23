@@ -258,8 +258,9 @@ export const Trade = {
           (rows.length ? '<div class="tr-win"></div>' : packed.length && !any ? '' : '<p class="empty">' + (any ? 'この分類の品は倉庫にない。' : '倉庫は空だ。霧の中で何か拾ってこい。') + '</p>') + '</div>' + (trade.picked ? '<div class="tr-pick">' + pickBar(p) + '</div>' : '');
       lastOf.sell = rows;
       if (rows.length) mount = (pane) => {
-        const box = pane.querySelector('.tr-win'), slim = box.clientWidth < 330;   // a name of two lines and the marks below it need the higher row there
-        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: slim ? 72 : 64, min: box.clientWidth >= 640 ? 316 : 380, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
+        const box = pane.querySelector('.tr-win'), w = box.clientWidth, min = w >= 640 ? 316 : 380, cols = Math.max(1, Math.floor((w + 6) / (min + 6)));
+        const slim = (w - 6 * (cols - 1)) / cols < 342;   // a name of two lines and the marks below it need the higher row there
+        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: slim ? 72 : 64, min, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
         const at = trade.found ? rows.findIndex((r) => r.d.id === trade.found) : -1;
         if (at >= 0) l.show(at);
       };

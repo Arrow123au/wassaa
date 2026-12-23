@@ -9,5 +9,8 @@
   .rs-it-n, .rs-it-n em, .rs-l, .rs-s, .tr-f, .tr-hot-left, .tr-fn, .of-meta .tag, .set-r .tag, .of-buy small, .of-sell small,
   .sv-dur i, .ins-n small, .key-n small, .ins-c { font-size: 12px; }
   .rs-items { grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr)); }   /* a name of eight characters in one line */
-  .inv-hub .igw-pouch .igw-l { overflow: visible; }   /* 「セーフポーチ」 above two narrow cells: 3 px of the gap beside it */
+  /* 「セーフポーチ」 above two narrow cells: a little of the gap beside it */
+  .inv-hub .igw-pouch .igw-l { overflow: visible; }
+  .inv-hub.wide .igw-pouch { min-width: 86px; }
+  .inv-hub.wide .inv-grids { column-gap: 4px; }
 }
