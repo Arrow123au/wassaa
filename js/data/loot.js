@@ -173,14 +173,15 @@ export const LOOT_TABLES = {
   crate: {
     count: [[2, 3], [2, 4], [3, 5]],
     pool: [
-      ['j_bolts', 10, 6, 3], ['j_wires', 9, 6, 3], ['j_tape', 9, 5, 3], ['j_valve', 5, 4, 2.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 4, 4, 3],
+      ['j_bolts', 12, 7, 4], ['j_wires', 12, 8, 4.5], ['j_tape', 11, 6, 4], ['j_valve', 7, 5.5, 3.5], ['j_filter', 2.5, 3, 2.4], ['j_fuel', 5, 5, 4],
+      ['g_thinner', 3.5, 3, 2.5], ['g_mcu', 2, 3, 3], ['g_cl_tenugui', 2.5, 2, 1.5], ['g_ivset', 3.5, 3.5, 3],
       ['v_canned', 8, 4, 2], ['v_lighter', 5, 5, 3], ['v_phone', 3, 4, 4], ['v_radio', 2, 3, 3.5], ['v_gauge', 1.5, 2.5, 3],
       ['v_watch', 1, 2.5, 3.5], ['v_board', 1, 2.5, 3.5], ['v_battery', 1, 2.5, 3.5], ['v_tools', 1, 2, 3],
-      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0, 0.4, 1.2], ['v_camera', 0, 1, 2.5], ['v_ring', 0, 0.6, 2],
+      ['v_binoc', 0.4, 1.5, 2.5], ['v_whisky', 0.4, 1.5, 2.5], ['v_flarebox', 0, 0.4, 1.2], ['v_camera', 0.2, 1.3, 2.7], ['v_ring', 0, 0.6, 2],
       ['v_drive', 0, 0.5, 1.5], ['v_catalyst', 0, 0.25, 0.9], ['v_ampoule', 0, 0.2, 0.8], ['v_cat', 0, 0.15, 0.6], ['v_goldbar', 0, 0.05, 0.35],
       ['a9_fmj', 6, 4, 2], ['a12_buck', 4, 3, 2], ['a556_fmj', 1, 3, 3], ['a762_fmj', 0.4, 1.5, 2.5],
       ['a12_slug', 1, 1.5, 1.5], ['a9_ap', 0.4, 1, 1.5], ['a556_ap', 0, 0.5, 1.5], ['a762_ap', 0, 0.3, 1],
-      ['bandage', 3, 3, 2.5], ['hemostat', 0.8, 1.5, 2], ['medkit', 1, 1.5, 2], ['helm_cap', 1, 1, 0.5], ['rig_chest', 0.5, 1, 1],
+      ['bandage', 3.5, 3.5, 3], ['hemostat', 1, 1.7, 2.3], ['medkit', 1.3, 1.9, 2.4], ['helm_cap', 1, 1, 0.5], ['rig_chest', 0.5, 1, 1],
       ['bp_sling', 0.5, 0.5, 0.3],
     ],
   },
@@ -201,8 +202,8 @@ export const LOOT_TABLES = {
   med: {
     count: [[2, 3], [2, 4], [3, 4]],
     pool: [
-      ['bandage', 9, 7, 4], ['hemostat', 3, 4, 4], ['medkit', 5, 6, 6], ['surgkit', 1, 2.5, 4], ['adrenaline', 0.6, 1.5, 3],
-      ['antidote', 0.2, 0.8, 1.8], ['j_filter', 1.5, 1.5, 1],
+      ['bandage', 11.5, 9, 5.5], ['hemostat', 3.8, 5.4, 5], ['medkit', 7.5, 9, 8.5], ['surgkit', 1.2, 3, 4.5], ['adrenaline', 0.7, 1.8, 3.4],
+      ['antidote', 0.25, 1, 2], ['j_filter', 1.8, 1.8, 1.2], ['g_ivset', 6, 6, 4.5], ['g_cl_tenugui', 3, 2, 1],
       ['v_ampoule', 0.3, 0.9, 1.6], ['v_fogvial', 0.1, 0.35, 0.8], ['v_canned', 2, 1, 0.5], ['j_tape', 2, 1, 0.5],
       ['v_whisky', 0.5, 0.6, 0.6], ['v_phone', 0.5, 0.5, 0.5],
     ],
@@ -211,14 +212,15 @@ export const LOOT_TABLES = {
     count: [[1, 3], [2, 3], [2, 3]],
     pool: [
       ['v_docs', 0.4, 1, 2], ['v_manifest', 0.8, 2, 3], ['v_drive', 1, 2.5, 3.5], ['v_phone', 4, 4, 3.5], ['v_lighter', 3, 2.5, 2],
-      ['v_watch', 2, 2.5, 3], ['v_ring', 0.5, 1, 2], ['v_camera', 0.3, 1, 1.5], ['v_radio', 1, 1.5, 1.5],
+      ['v_watch', 2, 2.5, 3], ['v_ring', 0.5, 1, 2], ['v_camera', 0.7, 1.4, 1.9], ['v_radio', 1, 1.5, 1.5],
       ['j_tape', 3, 2, 1], ['v_canned', 2, 1, 0.5], ['key_vault', 0, 0, 0.12],
     ],
   },
   tool: {
     count: [[2, 3], [2, 3], [2, 4]],
     pool: [
-      ['j_bolts', 7, 5, 3.5], ['j_wires', 7, 5, 3.5], ['j_tape', 6, 4.5, 3.5], ['j_valve', 5, 4.5, 3.5], ['j_filter', 2, 2.5, 2], ['j_fuel', 3, 3, 3],
+      ['j_bolts', 8, 6, 4.5], ['j_wires', 8.5, 6.5, 5], ['j_tape', 7, 5.5, 4.5], ['j_valve', 7, 6, 5], ['j_filter', 2.4, 3, 2.4], ['j_fuel', 4, 4, 4],
+      ['g_thinner', 4, 3.5, 3], ['g_mcu', 3, 3, 3],
       ['v_tools', 2, 3, 4], ['v_gauge', 1.8, 2.8, 3.2], ['v_battery', 1.5, 2.5, 3], ['v_board', 1.5, 2.5, 3], ['v_radio', 1, 1.5, 2],
       ['v_catalyst', 0, 0.4, 0.8], ['v_flarebox', 0, 0.3, 0.7], ['v_lighter', 1, 1, 1], ['v_binoc', 0.2, 0.5, 1],
     ],
@@ -240,7 +242,7 @@ export const LOOT_TABLES = {
       ['bp_hiker', 0.2, 0.6, 1], ['pistol_hound', 1.5, 1.5, 1], ['smg_wasp', 0.3, 0.8, 1.2], ['sg_mule', 0.8, 1, 1],
       ['a9_fmj', 3, 2, 1.5], ['a12_buck', 2, 2, 1.5], ['a556_fmj', 0.5, 1.5, 2], ['bandage', 2.5, 2, 1.5], ['hemostat', 0.6, 1.2, 1.5],
       ['medkit', 1, 1.5, 1.5], ['j_filter', 1.2, 1.5, 1.5], ['v_flarebox', 0, 0.2, 0.5], ['v_lighter', 2, 1.5, 1], ['v_whisky', 1, 1, 1], ['v_canned', 3, 2, 1],
-      ['v_watch', 0.5, 1, 1.5], ['v_phone', 1.5, 1.5, 1.5],
+      ['v_watch', 0.5, 1, 1.5], ['v_phone', 1.5, 1.5, 1.5], ['g_cl_tenugui', 4, 3, 2],
     ],
   },
   body: {
@@ -298,7 +300,7 @@ export const TAG_TABLES = {
   ],
 };
 /** Guns of a weapon case, beside the table above. */
-const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun', 24, 14, 8], ['@rifle', 24, 34, 38], ['@dmr', 4, 9, 13], ['@sniper', 3, 7, 11], ['@lmg', 1, 4, 8]];
+export const GUN_TAGS = [['@pistol', 12, 8, 4], ['@smg', 24, 22, 16], ['@shotgun', 24, 14, 8], ['@rifle', 24, 34, 38], ['@dmr', 4, 9, 13], ['@sniper', 3, 7, 11], ['@lmg', 1, 4, 8]];
 
 /** Chance that a container holds a 幻 item: open and locked ones, by tier. About one in thirty raids meets one. */
 export const RARE_CHANCE = { open: [0.0005, 0.0015, 0.004], locked: [0.003, 0.009, 0.022] };
@@ -457,8 +459,8 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
 
 /**
  * What a map is known for: the chance of one more find in a container, on top of its own roll (ids or '@tag:rarity'). This is what the
- * danger pays: of ten raids to the port four come home, to the refinery three, to the shipyard two, and each has to pay for the
- * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md §14).
+ * danger pays: of ten raids to the port four come home, to the refinery three, to the shipyard two and to the cape fewer still, and
+ * each has to pay for the lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md §14).
  */
 export const MAP_GOODS = {
   port: { chance: 0.3, pool: [['v_whisky', 0.12], ['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
@@ -467,18 +469,29 @@ export const MAP_GOODS = {
   shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
     ['@sea:5', 1.2], ['@jewel:5', 1.2], ['@part:5', 1.5], ['@art:5', 0.4]],
     weapon: '@part:4', med: '@med:4', body: '@jewel:4' },
-  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 2.2], ['v_logbook', 1.4], ['@elec:4-5', 6.5], ['@tool:3-5', 6.5], ['@office:3-5', 6.5], ['@part:4-5', 2.2], ['@elec:5', 1.8], ['@tool:5', 1.4]],
+  // the hardest map pays best: an open and a locked box are each worth about a fifth more than at the shipyard. Its log books stand on
+  // the shelves, where the job sends for them.
+  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 1.6], ['@elec:4', 4.2], ['@tool:4', 2.6], ['@office:4-5', 1.8], ['@aux:4-5', 4], ['@medsup:4-5', 2.2],
+    ['@elec:5', 5], ['@tool:5', 4.4], ['@part:5', 4], ['@chem:5', 1]],
+    file: [['v_logbook', 2.6], ['@office:4-5', 3.6], ['@elec:5', 3.8]],
     weapon: '@part:4-5', med: '@med:4-5', body: '@elec:4-5' },
 };
-const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // a medicine shelf, a gun case and a body hold their own kind of goods (or none)
+/** Boxes that take from the pool of a map. A medicine shelf, a gun case and a body hold only their own kind of goods (or none), and
+ *  so does any box with rows of its own. */
+export const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];
 
+/** What one kind of box can hold of the goods a map is known for: rows [id or tag, weight], none: []. */
+export function goodsOf(mapId, kind) {
+  const g = own(MAP_GOODS, mapId) ? MAP_GOODS[mapId] : null, rows = g && (g[kind] || (GOODS_IN.includes(kind) && g.pool));
+  return typeof rows === 'string' ? [[rows, 1]] : rows || [];
+}
 /** The extra find for one container of a map, or null.  */
 export function rollGoods(mapId, kind, rng) {
-  const g = own(MAP_GOODS, mapId) ? MAP_GOODS[mapId] : null, any = GOODS_IN.includes(kind);
-  if (!g || !(any || g[kind])) return null;
+  const rows = goodsOf(mapId, kind);
+  if (!rows.length) return null;
   const R = asRng(rng);
-  if (!R.chance(g.chance)) return null;
-  const id = any ? R.weighted(g.pool) : g[kind];
+  if (!R.chance(MAP_GOODS[mapId].chance)) return null;
+  const id = rows.length > 1 ? R.weighted(rows) : rows[0][0];
   return id[0] === '@' ? lootInstance(pickTag(R, id, { tier: 3, map: mapId, lies: true, fit: CONTAINERS[kind].grid }), 3, R) : newItem(id);
 }
 
@@ -504,15 +517,15 @@ export function rollGround(tier, rng, map) {
 export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
 
 /**
- * What the blockade sends, by the level a map asks for (port 1, refinery 3, shipyard 5). The crate is marked on everybody's
- * map, so its worth follows the stage: about 26,000 / 38,000 / 54,000 CR including the flare case (a tier-3 container holds
+ * What the blockade sends, by the level a map asks for (port 1, refinery 3, shipyard 5, cape 7). The crate is marked on everybody's
+ * map, so its worth follows the stage: about 26,000 / 38,000 / 55,000 / 72,000 CR including the flare case (a tier-3 container holds
  * about 15,500). No AP rounds, no battle rifle and no vault key for beginners.
  * load / spare: ammo kind in the gun and beside it (spare: min..max magazines); meds / vals: number of picks and pool.
  */
-const SUPPLY_STAGES = [
+export const SUPPLY_STAGES = [
   {
     level: 7, load: 'ap', spare: ['ap', 1.2, 1.8],
-    guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['@sniper:3-4', 12]],
+    guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['sr_mimizuku', 6], ['sr_waki', 6]],   // named: a tag picks guns of up to 4×2, no sniper rifle is so short
     meds: [1, [['surgkit', 5], ['antidote', 5], ['adrenaline', 3], ['@med:3-4', 6]]],
     vals: [1, [['v_goldbar', 2.5], ['v_fogvial', 3], ['v_catalyst', 2.5], ['v_docs', 2], ['key_vault', 0.9]]],
   },

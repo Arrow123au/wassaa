@@ -73,6 +73,25 @@ test('the stock: something from everybody, right after the start too, and only w
   }
 });
 
+test('every row of a rotating stock brings what it says, at every trust; the new rounds are none that are always there', () => {
+  const rounds = new Set();
+  for (const [lv, t] of TRUST.entries()) for (let round = 0; round < 60; round++) {
+    const p = someone(20, 0, round);
+    for (const id of TRADER_IDS) if (t.cr) p.trust[id] = t.cr;
+    for (const id of TRADER_IDS) {
+      const { rota, base } = TRADERS[id], list = traderStock(p, id).filter((o) => o.max !== Infinity && !o.find);
+      const want = rota.filter((r) => r[2] <= lv + 1).reduce((n, r) => n + r[1], 0);
+      assert.equal(list.length, want, id + ' at trust ' + (lv + 1) + ', round ' + round);
+      const always = new Set(base.map((o) => o.id));
+      for (const o of list) assert.ok(!always.has(o.id), id + ': ' + o.id + ' is always there');
+      if (id === 'yoichi') for (const o of list) if (o.def.type === 'ammo') rounds.add(o.id);
+    }
+  }
+  // sooner or later every kind of rounds is on his counter
+  const all = Object.values(ITEMS).filter((d) => d.type === 'ammo' && d.rarity < 6 && !d.issue && !TRADERS.yoichi.base.some((o) => o.id === d.id));
+  assert.ok(rounds.size > all.length * 0.9, rounds.size + ' of ' + all.length + ' kinds of rounds');
+});
+
 test('within a round nothing moves, and what is sold out stays sold out; a raid of two minutes brings new goods', () => {
   const p = someone(5, 6e4);
   p.credits = 1e7;

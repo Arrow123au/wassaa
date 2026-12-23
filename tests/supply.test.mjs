@@ -18,7 +18,7 @@ import { FX } from '../js/render/fx.js';
 import { drawContainer } from '../js/render/sprites.js';
 
 const DT = 1 / 30;
-const STAGE = { port: 26000, refinery: 38000, shipyard: 54000, cape: 68000 };
+const STAGE = { port: 26000, refinery: 38000, shipyard: 54000, cape: 72000 };
 const LEVEL = Object.fromEntries(Object.keys(STAGE).map((id) => [id, MAPS[id].minLevel ?? 1]));
 
 function start(map, seed, o = {}) {
@@ -436,7 +436,7 @@ test('it counts as reached once the player stands before it', () => {
     return null;
   };
   let walls = 0;
-  for (let seed = 1; seed <= 12; seed++) {
+  for (let seed = 1; seed <= 40; seed++) {                  // about one crate in five lands near a wall
     const r = start('refinery', seed), d = land(r, true), at = (o) => { Object.assign(r.player, o); updateSupply(r, DT); return d.reached; };
     updateSupply(r, DT);
     assert.equal(d.reached, false);

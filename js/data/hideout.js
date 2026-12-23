@@ -83,43 +83,45 @@ export const MODULES = {
  * fee = CR; out = [itemId, count] placed into the stash.
  * Invariant (tests/hideout.test.mjs): sell value of the output < sell value of the inputs + fee, and below the
  * broker's price for any input he sells, so crafting is never a money loop; it saves CR against buying instead.
+ * The catalogue has over 3,000 goods, so any one of them turns up about once in 20 to 50 raids. A recipe therefore asks only for goods
+ * that LOOT_TABLES (loot.js) names: they lie on every map, and nothing here takes a player more than about seven raids to collect.
  */
 export const RECIPES = [
   // ---- 作業台 Lv 1 (10種: 基礎弾薬・応急処置・簡易投げ物・夜間作業灯・手入れ具)
   { id: 'r_a9', bench: 1, in: [['j_bolts', 1], ['j_wires', 1]], fee: 200, out: ['a9_fmj', 30] },
   { id: 'r_bandage', bench: 1, in: [['j_tape', 1]], fee: 300, out: ['bandage', 2] },
-  { id: 'r_splint1', bench: 1, in: [['g_cl_tenugui', 1], ['j_tape', 1]], fee: 150, out: ['med_driftwood', 1] },
-  { id: 'r_pain1', bench: 1, in: [['g_phind', 1]], fee: 150, out: ['med_paintab', 1] },
-  { id: 'r_frag1', bench: 1, in: [['j_bolts', 1], ['g_thinner', 1]], fee: 200, out: ['th_frag_tin', 1] },
-  { id: 'r_smoke1', bench: 1, in: [['g_rustpr', 1], ['j_tape', 1]], fee: 250, out: ['th_smoke_white', 1] },
+  { id: 'r_splint1', bench: 1, in: [['g_cl_tenugui', 1], ['j_tape', 1]], fee: 50, out: ['med_driftwood', 1] },
+  { id: 'r_pain1', bench: 1, in: [['g_ivset', 1]], fee: 100, out: ['med_paintab', 1] },
+  { id: 'r_frag1', bench: 1, in: [['v_canned', 1], ['j_bolts', 1]], fee: 300, out: ['th_frag_tin', 1] },
+  { id: 'r_smoke1', bench: 1, in: [['g_thinner', 1], ['j_tape', 1]], fee: 300, out: ['th_smoke_white', 1] },
   { id: 'r_fire1', bench: 1, in: [['g_thinner', 1], ['g_cl_tenugui', 1]], fee: 200, out: ['th_fire_bottle', 1] },
   { id: 'r_lamp1', bench: 1, in: [['j_wires', 1], ['j_tape', 1]], fee: 180, out: ['tac_l_sagyo', 1] },
-  { id: 'r_gunrod1', bench: 1, in: [['g_cl_gunte', 2], ['j_wires', 1]], fee: 250, out: ['tool_gun_rods', 1] },
+  { id: 'r_gunrod1', bench: 1, in: [['g_cl_tenugui', 1], ['j_wires', 1]], fee: 200, out: ['tool_gun_rods', 1] },
   { id: 'r_lockwire', bench: 1, in: [['j_wires', 1]], fee: 100, out: ['tool_lock_wire', 1] },
   // ---- 作業台 Lv 2 (12種: 主力弾・徹甲拳銃弾・副木・消音器・照準器・前照灯・補修剤)
   { id: 'r_a556', bench: 2, in: [['j_bolts', 2], ['j_wires', 1]], fee: 300, out: ['a556_fmj', 30] },
   { id: 'r_buck', bench: 2, in: [['j_bolts', 1], ['j_tape', 1]], fee: 100, out: ['a12_buck', 20] },
-  { id: 'r_a9ap', bench: 2, in: [['j_bolts', 2], ['g_acetone', 1]], fee: 300, out: ['a9_ap', 25] },
+  { id: 'r_a9ap', bench: 2, in: [['j_bolts', 2], ['j_valve', 1]], fee: 500, out: ['a9_ap', 25] },
   { id: 'r_slug', bench: 2, in: [['j_bolts', 2], ['j_tape', 1]], fee: 220, out: ['a12_slug', 16] },
   { id: 'r_hemostat', bench: 2, in: [['bandage', 1], ['j_tape', 1]], fee: 300, out: ['hemostat', 1] },
   { id: 'r_medkit', bench: 2, in: [['bandage', 2], ['j_tape', 1]], fee: 1000, out: ['medkit', 1] },
-  { id: 'r_alusplint', bench: 2, in: [['g_cl_blanket', 1], ['j_tape', 1]], fee: 300, out: ['med_alusplint', 1] },
-  { id: 'r_flash2', bench: 2, in: [['g_acetone', 1], ['j_bolts', 1]], fee: 250, out: ['th_flash_bean', 1] },
-  { id: 'r_sup_m2', bench: 2, in: [['g_pipewr', 1], ['g_ballb', 1], ['j_tape', 1]], fee: 500, out: ['mz_m_colander', 1] },
-  { id: 'r_dot2', bench: 2, in: [['g_mcu', 1], ['g_nipper', 1], ['j_wires', 1]], fee: 450, out: ['st_dot_keshi', 1] },
-  { id: 'r_lamp2', bench: 2, in: [['g_dmm', 1], ['j_wires', 1]], fee: 350, out: ['tac_l_mebari', 1] },
-  { id: 'r_armglue', bench: 2, in: [['g_epoxy', 1], ['g_grease', 1]], fee: 200, out: ['tool_arm_glue', 1] },
+  { id: 'r_alusplint', bench: 2, in: [['j_wires', 2], ['g_cl_tenugui', 1], ['j_tape', 1]], fee: 700, out: ['med_alusplint', 1] },
+  { id: 'r_flash2', bench: 2, in: [['v_lighter', 1], ['j_bolts', 1]], fee: 300, out: ['th_flash_bean', 1] },
+  { id: 'r_sup_m2', bench: 2, in: [['j_valve', 2], ['j_wires', 1], ['j_tape', 1]], fee: 1300, out: ['mz_m_colander', 1] },
+  { id: 'r_dot2', bench: 2, in: [['g_mcu', 1], ['v_phone', 1]], fee: 300, out: ['st_dot_keshi', 1] },
+  { id: 'r_lamp2', bench: 2, in: [['g_mcu', 1], ['j_wires', 2]], fee: 700, out: ['tac_l_mebari', 1] },
+  { id: 'r_armglue', bench: 2, in: [['g_thinner', 1], ['j_fuel', 1]], fee: 300, out: ['tool_arm_glue', 1] },
   // ---- 作業台 Lv 3 (10種: 大口径徹甲弾・外科処置・熱画像照準器・大口径消音器・長燃え発炎筒・開錠具)
   { id: 'r_a762', bench: 3, in: [['j_bolts', 2], ['j_fuel', 1]], fee: 200, out: ['a762_fmj', 30] },
   { id: 'r_a556ap', bench: 3, in: [['j_wires', 2], ['j_bolts', 1]], fee: 600, out: ['a556_ap', 20] },
   { id: 'r_a762ap', bench: 3, in: [['j_valve', 2], ['j_wires', 2]], fee: 850, out: ['a762_ap', 15] },
   { id: 'r_surgkit', bench: 3, in: [['medkit', 1], ['j_tape', 2]], fee: 2400, out: ['surgkit', 1] },
   { id: 'r_antidote', bench: 3, in: [['medkit', 1], ['j_filter', 2]], fee: 1400, out: ['antidote', 1] },
-  { id: 'r_adren', bench: 3, in: [['g_stdsol', 1], ['g_ivset', 1]], fee: 900, out: ['adrenaline', 1] },
-  { id: 'r_flare3', bench: 3, in: [['g_kerosene', 1], ['j_tape', 1]], fee: 400, out: ['th_flare_long', 1] },
-  { id: 'r_sup_l3', bench: 3, in: [['g_pillow', 1], ['g_ballv', 1]], fee: 550, out: ['mz_l_shoha2', 1] },
-  { id: 'r_therm3', bench: 3, in: [['v_camera', 1], ['v_board', 1], ['g_oxim', 1]], fee: 1800, out: ['st_th_koba', 1] },
-  { id: 'r_picks3', bench: 3, in: [['v_tools', 1], ['g_precdrv', 1]], fee: 500, out: ['tool_lock_picks', 1] },
+  { id: 'r_adren', bench: 3, in: [['medkit', 1], ['g_ivset', 1]], fee: 900, out: ['adrenaline', 1] },
+  { id: 'r_flare3', bench: 3, in: [['j_fuel', 1], ['j_tape', 1]], fee: 700, out: ['th_flare_long', 1] },
+  { id: 'r_sup_l3', bench: 3, in: [['j_valve', 3], ['j_fuel', 1]], fee: 1200, out: ['mz_l_shoha2', 1] },
+  { id: 'r_therm3', bench: 3, in: [['v_camera', 1], ['v_board', 1], ['g_mcu', 1]], fee: 2200, out: ['st_th_koba', 1] },
+  { id: 'r_picks3', bench: 3, in: [['v_tools', 1], ['j_wires', 2]], fee: 1500, out: ['tool_lock_picks', 1] },
 ];
 
 /** The net only catches after raids that lasted at least this long (s): quick deploy-and-abandon runs bring nothing. */

@@ -693,7 +693,33 @@ D.goldbar = { w: 116, h: 66, draw(R, W, H, o) {
   R.line(P().m(17, 22).l(99, 22), '#fff6d0', 1.1, { a: 0.8 });
 }};
 
+/** A ship's log lying open: ruled pages, a quarantine stamp, and sea water run through the column of the times. */
+function logBook(R, o) {
+  const cv = tintOr(o.tint, '#5b8280'), m = mx(61);
+  R.part(P().rp([3, 15, 57, 9, 65, 9, 119, 15, 119, 79, 65, 83, 57, 83, 3, 79], [4, 2, 2, 4, 4, 2, 2, 4]), shade(cv, -0.12), { d: 5, hw: 1.4 });
+  const pageOf = (x) => P().m(x(8), 17).c(x(24), 8, x(46), 7, x(61), 15).l(x(61), 78).c(x(46), 70, x(24), 71, x(8), 76).z();
+  const left = R.part(pageOf((x) => x), C.paper, { d: 3 }), right = R.part(pageOf(m), shade(C.paper, -0.04), { d: 3 });
+  const rows = P(), ink = P(), cols = P();
+  for (let i = 0; i < 7; i++) {
+    const y = 23 + i * 7;
+    rows.m(9, y + 1).q(34, y - 6, 59, y + 1).m(63, y + 1).q(88, y - 6, 113, y + 1);
+    if (i < 6) ink.m(29, y + 2).l(29 + 11 + (i * 7) % 13, y + 1.6).m(80, y + 1.6).l(80 + 9 + (i * 5) % 11, y + 2);
+  }
+  cols.m(24, 12).l(24, 73).m(76, 12).l(76, 75);
+  R.line(rows, '#6b7f86', 0.7, { a: 0.55 });
+  R.line(cols, '#b0503c', 0.9, { a: 0.7 });
+  if (R.lod > 24) R.line(ink, '#2f3b40', 1.4, { a: 0.72 });
+  // the stain, darker at its tide mark
+  const wet = P().sm([5, 20, 17, 16, 27, 24, 23, 35, 30, 46, 21, 58, 26, 68, 14, 78, 4, 70]);
+  R.fill(wet, '#5fa0b4', { a: 0.42, clip: left });
+  R.line(wet, '#2f6f86', 1.1, { a: 0.6, clip: left });
+  R.line(P().circ(101, 61, 8.5).m(93.6, 58.6).l(108.4, 58.6).m(93.6, 63.8).l(108.4, 63.8), '#c0402f', 1.3, { a: 0.85, clip: right });
+  R.fill(P().poly([56, 12, 61, 15, 66, 12, 64, 79, 61, 78, 58, 79]), '#1b2426', { a: 0.26 });
+  R.part(P().poly([67, 74, 72.5, 73, 72.5, 90, 69.8, 86.5, 67, 90]), '#b23a2e', { d: 1.5, hw: 0.8 });
+}
+
 D.documents = { w: 122, h: 84, draw(R, W, H, o) {
+  if (o.id === 'v_logbook') { logBook(R, o); return; }
   const mn = tintOr(o.tint, C.manila);
   R.part(P().rp([28, 2, 104, 4, 103, 42, 27, 42], 1.5), shade(C.paper, -0.05), { d: 3 });
   const pa = R.part(P().rp([14, 6, 92, 10, 90, 48, 12, 46], 1.5), C.paper, { d: 3 });
@@ -865,7 +891,26 @@ D.chart = { w: 166, h: 90, draw(R, W, H, o) {
   R.fill(star(82, 62 + f(82), 10, 2.6), '#33474a', { a: 0.8 }); // compass rose
 }};
 
+/** The glass of a lighthouse lamp: rings stepped around a bull's eye, in a brass hoop on its foot. */
+function lampGlass(R, o) {
+  const gl = tintOr(o.tint, '#7ec8d9'), eye = shade(gl, 0.34), cx = 55, cy = 42;
+  R.glow(cx, cy, 55, shade(gl, 0.4), 0.4);
+  R.part(P().rp([38, 76, 72, 76, 86, 91, 24, 91], [2, 2, 3, 3]), shade(C.brass, -0.12), { d: 4 });
+  R.part(P().circ(cx, cy, 41.5).circ(cx, cy, 34, true), C.brass, { d: 5, hw: 1.4 });
+  const g = R.part(P().circ(cx, cy, 34.5), gl, { d: 6, hw: 1.4 });
+  // every step is lit at its upper edge and dark below it
+  for (const r of [28.5, 22.5, 16.5]) {
+    R.line(P().circ(cx, cy, r), shade(gl, -0.62), 1.3, { a: 0.75, clip: g });
+    R.line(P().m(cx - (r + 1.8) * 0.94, cy - (r + 1.8) * 0.34).e(cx, cy, r + 1.8, r + 1.8, Math.PI * 1.11, Math.PI * 1.89), '#ffffff', 1.5, { a: 0.62, clip: g });
+  }
+  R.part(P().circ(cx, cy, 11.5), eye, { d: 5, hw: 1.3 });
+  R.fill(P().poly([30, 6, 44, 2, 74, 78, 60, 82]), '#ffffff', { a: 0.2, clip: g });
+  R.fill(P().ell(51, 37.5, 4.6, 3, false, -0.6), '#ffffff', { a: 0.95 });
+  for (const [x, y] of [[28.4, 15.4], [81.6, 15.4], [28.4, 68.6], [81.6, 68.6]]) screw(R, x, y, 2.4, C.steelL);
+}
+
 D.prism = { w: 110, h: 92, draw(R, W, H, o) {
+  if (o.id === 'v_lens') { lampGlass(R, o); return; }
   const br = tintOr(o.tint, C.brass);
   R.glow(56, 42, 54, C.flare, 0.42);
   // a thin white ray enters the glass, a warm spectrum fans out; both fade with the distance

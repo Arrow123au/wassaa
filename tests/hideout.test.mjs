@@ -11,7 +11,7 @@ import {
   newProfile, migrate, beginRaid, applyRaidResult, recoverInterruptedRaid, emptyLoadout, giveItems, sellPrice, buyPrice,
 } from '../js/game/profile.js';
 import { newItem, def } from '../js/game/itemutil.js';
-import { autoPlace, place, countItem, makeGrid, canPlace, findSpace, removeItem, pouchRefuses } from '../js/game/inventory.js';
+import { allItems, autoPlace, place, countItem, makeGrid, canPlace, findSpace, removeItem, pouchRefuses } from '../js/game/inventory.js';
 import {
   MODULES, MODULE_IDS, RECIPES, NET_TABLES, HIDEOUT_MAX, NET_MIN_RAID_TIME, defaultHideout, ensureHideout, moduleLevel, stashCount,
   upgradeCheck, upgrade, craftCheck, craft, unlockedRecipes, netCatch, netEligible, collect, collectAll, trayCap, raidPerks, pouchSize,
@@ -19,6 +19,7 @@ import {
 } from '../js/game/hideout.js';
 import { BROKER } from '../js/data/traders.js';
 import { ITEMS } from '../js/data/items.js';
+import { MAPS } from '../js/data/maps.js';
 
 /** A runner at player level lv with cr credits and an empty stash. */
 function runner(lv = 1, cr = 0) {
@@ -298,6 +299,24 @@ test('craft is all-or-nothing: missing input or a full stash consumes nothing', 
   assert.equal(r.msg, '倉庫に空きがない');
   assert.deepEqual(p.stash, snap, 'nothing consumed');
   assert.equal(p.credits, cr);
+});
+
+test('what a recipe asks for can be found: within seven raids (nine for the best) of a dozen open boxes each, on the map that has most of it', () => {
+  const RAIDS = 60, BOXES = 12, found = {};                 // units a survivor brings home per raid, by map
+  for (const map of Object.keys(MAPS)) {
+    const n = found[map] = {}, p = newProfile();
+    p.level = MAPS[map].minLevel || 1;                       // below it the raid would be one at the port
+    for (let seed = 1; seed <= RAIDS; seed++) {
+      const r = new Raid({ mapDef: map, inv: emptyLoadout(), profile: p, seed, supply: false }), open = r.containers.filter((c) => !c.lock);
+      assert.equal(r.map.def.id, map);
+      for (const c of open) for (const it of allItems([c.grid])) n[it.id] = (n[it.id] || 0) + (it.n || 1) * BOXES / open.length / RAIDS;
+    }
+  }
+  const raids = (r) => Math.max(...r.in.map(([id, n]) => n / Math.max(...Object.values(found).map((f) => f[id] || 0))));
+  const rows = RECIPES.map((r) => [r.id, r.bench, raids(r)]), slow = rows.filter(([, bench, n]) => !(n <= [7, 7, 9][bench - 1]));
+  assert.deepEqual(slow.map(([id, , n]) => id + ' ' + n.toFixed(1)), [], 'raids per craft');
+  assert.ok(rows.filter(([, , n]) => n <= 5).length >= RECIPES.length * 0.6, 'most of them within five: ' + rows.map(([id, , n]) => id + ' ' + n.toFixed(1)).join(', '));
+  for (const r of RECIPES) for (const [id] of r.in) assert.ok(!def(id).map, r.id + ' does not hang on one map');
 });
 
 test('no-profit invariant: no recipe turns its inputs (bought or found) into more CR than they are worth', () => {

@@ -187,4 +187,10 @@ export const PAGES = Object.freeze({
     7HdJ gx3X ATiA 6iAw B38M smyn D9dW EwMp MVCq -54x bnBw oMMN 0Oqn t72i KhFH x-XM ahyg UKvu
     PSb5 SAcC 8Idr LIHr i62p jwit
   `),
+  // the rest of BETA 0.9: the rifle, the glass and the log book of the cape and its 36 keys
+  '!010': table(`
+    Dndl p64V 6J6v JhUC 1yUC tsUC R-UC B4UC VNVC 9HVC 5YVC JTVC OqmB YwmB mdmB 0jmB -QmB QXmB
+    mHmB UJmB O0lB 49lB _JCB TACB n-BB z0BB PjCB 7cCB nWCB rTCB fUBB jSBB AqdA yzdA k1dA K_dA
+    4AeA qKeA UMeA
+  `),
 });
