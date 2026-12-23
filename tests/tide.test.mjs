@@ -1,4 +1,5 @@
 // 潮の記憶: the new catalogue goes through the same selectors, damage, inventory and save paths as the first 1,740 items.
+// Its map-bound goods belong to the first three shores; the cape came in the same version and has 39 items of its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -29,10 +30,10 @@ const count = (ds, key) => ds.reduce((n, d) => { n[d[key]] = (n[d[key]] || 0) + 
 const type = (t) => TIDE.filter((d) => d.type === t);
 const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.loadout, profile: p, seed: 9821 });
 
-test('1,500 additions are distinct and illustrated, including 16 幻 on each shore', () => {
+test('1,500 additions are distinct and illustrated, including 16 幻 on each of the first three shores', () => {
   assert.equal(TIDE.length, 1500);
   assert.equal(fresh.size, TIDE.length);
-  assert.equal(all.length, 3240);
+  assert.equal(all.length, 1740 + 1500 + 39);
   assert.equal(new Set(all.map((d) => d.name)).size, all.length);
   assert.equal(new Set(TIDE.map((d) => d.desc)).size, TIDE.length);
   const drawings = new Set(forms());
@@ -53,11 +54,26 @@ test('1,500 additions are distinct and illustrated, including 16 幻 on each sho
   assert.equal(new Set(rare.map((d) => d.icon)).size, 48);
   assert.equal(rare.filter((d) => d.value >= 1e6).length, 3);
   assert.deepEqual(count(rare, 'map'), { port: 16, refinery: 16, shipyard: 16 });
-  for (const map of Object.keys(MAPS)) {
+  for (const map of ['port', 'refinery', 'shipyard']) {
     const local = rare.filter((d) => d.map === map);
     assert.equal(local.filter((d) => d.type === 'valuable').length, 10);
     assert.equal(local.filter((d) => d.value >= 1e6).length, 1);
   }
+});
+
+test('幻 by map: the 36 that lie anywhere and 16 of the shore itself; the cape has no own ones but every one of the 36', () => {
+  const found = {};
+  for (const map of Object.keys(MAPS)) {
+    const r = start(map), got = new Set();
+    assert.equal(r.map.def.id, map);
+    for (const kind of new Set(r.containers.map((c) => c.kind))) for (let i = 0; i < RARES.length; i++) {
+      const id = rollRare(() => i / RARES.length, kind, { map, fit: CONTAINERS[kind].grid });
+      if (id) got.add(id);
+    }
+    for (const id of RARES) assert.equal(got.has(id), !ITEMS[id].map || ITEMS[id].map === map, id + ' in ' + map);
+    found[map] = got.size;
+  }
+  assert.deepEqual(found, { port: 52, refinery: 52, shipyard: 52, cape: 36 });
 });
 
 test('the 0.9 page retains its published bit positions across full saves and sparse 0.8 imports', () => {
@@ -71,8 +87,8 @@ test('the 0.9 page retains its published bit positions across full saves and spa
   for (const d of rare) assert.ok(inDex(q, d.id), d.id);
   for (const code of sample) assert.ok(q.dex.includes(code), code);
   dexAdd(q, Object.keys(ITEMS).reverse());
-  assert.equal(q.dex.length, 732);
-  assert.deepEqual(dexCount(migrate(JSON.parse(JSON.stringify(q)))), { have: 3240, of: 3240 });
+  assert.equal(q.dex.length, 748);
+  assert.deepEqual(dexCount(migrate(JSON.parse(JSON.stringify(q)))), { have: 3279, of: 3279 });
 });
 
 test('all new items can fit and be drawn in a reachable container on every eligible map, nowhere else', () => {

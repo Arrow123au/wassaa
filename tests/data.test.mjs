@@ -696,10 +696,10 @@ test('BETA 0.8: the jobs of the six traders', () => {
   assert.equal(goalText({ type: 'handover', cat: 'elec', n: 5 }), '電子部品を5点納品する');
 });
 
-test('BETA 0.8: the catalogue: 1,500 new items and more, one name each, one code each in the 図鑑, all to be found', () => {
+test('the catalogue: over 3,200 items, one name each, one code each in the 図鑑, all to be found', () => {
   const list = Object.values(ITEMS), names = new Map(), codes = new Map();
-  assert.ok(list.length >= 1740, list.length + ' items');
-  assert.ok(list.filter((d) => d.rarity === 6).length >= 30, 'very rare items');
+  assert.ok(list.length >= 3279, list.length + ' items');
+  assert.ok(list.filter((d) => d.rarity === 6).length >= 84, 'very rare items');
   for (const d of list) {
     assert.equal(names.get(d.name), undefined, d.id + ' and ' + names.get(d.name) + ' are both called ' + d.name); names.set(d.name, d.id);
     const c = dexCode(d.id);
