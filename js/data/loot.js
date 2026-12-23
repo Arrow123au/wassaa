@@ -471,7 +471,7 @@ export const MAP_GOODS = {
     weapon: '@part:4', med: '@med:4', body: '@jewel:4' },
   // the hardest map pays best: an open and a locked box are each worth about a fifth more than at the shipyard. Its log books stand on
   // the shelves, where the job sends for them.
-  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 1.6], ['@elec:4', 4.2], ['@tool:4', 2.6], ['@office:4-5', 1.8], ['@aux:4-5', 6],
+  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 1.6], ['@elec:4', 4.2], ['@tool:4', 2.6], ['@office:4-5', 1.8], ['@aux:4-5', 4], ['@medsup:4-5', 2.2],
     ['@elec:5', 5], ['@tool:5', 4.4], ['@part:5', 4], ['@chem:5', 1]],
     file: [['v_logbook', 2.6], ['@office:4-5', 3.6], ['@elec:5', 3.8]],
     weapon: '@part:4-5', med: '@med:4-5', body: '@elec:4-5' },
