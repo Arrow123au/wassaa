@@ -5,12 +5,14 @@ import { makeGrid, autoPlace, removeItem, allItems, takeItems, countItem, findIt
 import { BROKER, TRADERS, payRate } from '../data/traders.js';
 import { ammoFor } from '../data/loot.js';
 import { ALL_TASKS, SIGNAL_TASKS, TASK_BY_ID } from '../data/tasks.js';
+import { DIVE_BY_ID } from '../data/dives.js';
 import { RECORDINGS, archived } from '../data/signals.js';
 import { mapById } from '../data/maps.js';
 import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
+import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 
@@ -146,6 +148,7 @@ export function migrate(p) {
   p.level = levelFor(p.xp);
   mendShop(p); mendCare(p, mendItem); mendDex(p);
   dexNote(p, ownedGrids(p));
+  mendDive(p);
   p.flags.map = mapById(p.flags.map, p.level).id;
   p.v = PROFILE_VERSION;
   for (const t of ALL_TASKS) {
@@ -611,6 +614,7 @@ function partsOnGuns(lo) {
  * Returns { levelUps, tasksDone: [ids], xp, protected, caught: [tray items the drift net added], recording, fee: what the insurance of this raid cost, … }.
  */
 export function applyRaidResult(p, result, opts = {}) {
+  const before = activeDive(p);
   const done = [];
   const { backup, picked, ins, fee = 0 } = p.inRaid || {};
   p.inRaid = null;
@@ -679,14 +683,19 @@ export function applyRaidResult(p, result, opts = {}) {
   returnsArrive(p);
   const insured = shielded ? [] : claimInsurance(p, ins, backup, p.loadout, chance, guns);   // comes back after the next one
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
-  const returned = result.state === 'extracted' ? result.picked || [] : [];
+  // A regional discovery closes its file for good. Merely trying on the item and
+  // leaving it behind must not burn the only guaranteed recovery. Older raid reports
+  // without a cargo manifest still count their picked ids, as before.
+  const returned = result.state === 'extracted' ? (result.picked || []).filter((id) =>
+    !DIVE_BY_ID[id] || !result.found || result.found.some((it) => it.id === id && it.n > 0)) : [];
   const fresh = [...dexAdd(p, returned), ...noteOwned(p)];
+  const dive = settleDive(p, result, before);
   // A quick extraction (or the safe pouch) still fulfils the rumour. Only an eligible raid
   // advances the market and rolls the next one, after counting today's discoveries.
   if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
-  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), fee, gone };
+  return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, dive, insured, fresh, covered: !!(ins && ins.length), fee, gone };
 }
 
 /** Is the loadout ready to deploy? Returns a hard warning string (asked for on deploy) or ''. */

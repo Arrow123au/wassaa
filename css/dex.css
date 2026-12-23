@@ -1,4 +1,4 @@
-/* FOGLINE 記録 (js/ui/recordsui.js): its four views and the numbers of a career; 図鑑 and 収集 (js/ui/dexui.js). Variables from game.css,
+/* FOGLINE 記録 (js/ui/recordsui.js): its five views and the numbers of a career; 図鑑 and 収集 (js/ui/dexui.js). Variables from game.css,
    .sub, .rar and .fold from card.css, the heads and rewards of a card (.tk-…) from jobs.css, --rc of the rarities from screens.css. */
 .rc-tabs { flex: none; margin: -6px 0 10px; }
 .dx-ct { white-space: nowrap; }

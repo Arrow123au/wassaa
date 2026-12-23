@@ -1014,3 +1014,27 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.
 - `node tests/tide.e2e.mjs --shots` exercises actual loot, return, reload and kana search at four viewport sizes on all three maps.
+
+## 16. Investigations (調査)
+
+- `DIVES` and `DIVE_BY_ID` in `js/data/dives.js` describe 48 files. Each uses the target item id as its stable key.
+  Every district has 13 initial files, two more leads after one find and a final lead after four finds. Only a directed
+  investigation requires those thresholds. A valid current rumour can point straight to the target. A regular draw is always
+  possible. Four short afterwords per district open at 1, 4, 12 and 16 recoveries. The picture gains boats at 4 and 12.
+- `diveState(p, id)` returns the file, district, count, eligibility and effective lock. `pinDive(p, id | null)` sets the
+  active file or pauses it. The hub also selects the district and turns off automatic guidance to the receiver.
+  `p.flags.dive?` is `{ id: string | null, pages: Record<string, 1 | 2 | 3> }`. Do not store map coordinates, clues or rewards.
+  `mendDive` keeps unfinished known ids and valid pins. Discovery in `p.dex` alone completes a file and opens every note.
+- `createDive(raid)` snapshots just the active case on the selected map. Search the first three locked containers to
+  the end in order, one per extraction. Copying takes no bag space. An interrupted, failed or abandoned run cannot bank
+  a clue. The fourth container holds a real instance. `placeFind` serves both investigations and rumours and allows two
+  distinct objectives in the same box. Do not discard other rolls to make space.
+- `diveRoute(raid)` shares a path cache with the receiver guide, keyed by target object, half-tile position and map version.
+  The chart and heading point to a reachable cell beside the lid. The violet and radio guides are mutually exclusive.
+- Results carry `dive: { id, n, lock, copied } | null` and `rareKept: string[]`. `applyRaidResult` captures the active
+  state before advancing the market. `settleDive` compares map, step, item and lock after counting discoveries. It returns
+  `null` or `{ id, phase: 'note' | 'lost' | 'found', n? }`. For these 48 items a pickup left behind cannot close the file.
+  An item kept in the safe pouch or a fitted part brought back counts. Selling later does not reset progress.
+- `node --test tests/dive.test.mjs` covers all 192 steps. `node tests/dive.e2e.mjs --shots` exercises the real UI for six
+  four-raid sequences, including reload, guidance, ending conditions and the archive. Tests fix positions, earlier discoveries,
+  combat safety and elapsed frames. They do not measure the likelihood of survival.

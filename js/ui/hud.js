@@ -12,7 +12,8 @@ import { on } from '../core/events.js';
 import { RAID, PLAYER, VISION, TILE, SIGNAL } from '../config.js';
 import { signalTarget, inSignalRange } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
-import { drawSignalOnMap, signalRoute } from './signalnav.js';
+import { diveTarget } from '../raid/dive.js';
+import { drawDiveOnMap, diveRoute, drawSignalOnMap, signalRoute } from './signalnav.js';
 import { def, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef } from '../game/gun.js';
 import { CALIBER_NAMES } from '../data/items.js';
@@ -296,7 +297,8 @@ function build() {
     '<div class="hud-map" hidden role="dialog" aria-label="地図">' +
       '<div class="hm-side"><div class="hm-title"></div><div class="hm-en num"></div>' +
         '<div class="hm-meta"><span class="hm-time num"></span><span class="hm-cond"></span></div>' +
-        '<div class="hm-scroll"><button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
+        '<div class="hm-scroll"><button class="hm-dive" type="button" hidden><i aria-hidden="true"></i><b></b><span></span></button>' +
+        '<button class="hm-signal" type="button" hidden><span class="hm-sig-icon" aria-hidden="true"></span><b></b><span></span></button>' +
         '<ul class="hm-list"></ul><div class="hm-more"></div>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
           '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div></div></div>' +
@@ -329,6 +331,7 @@ function build() {
   E.end = q('.hud-end'); E.endT = q('.he-t'); E.endS = q('.he-s'); E.endN = q('.he-n');
   E.map = q('.hud-map'); E.mTitle = q('.hm-title'); E.mEn = q('.hm-en'); E.mTime = q('.hm-time'); E.mCond = q('.hm-cond');
   E.mSwitch = q('.hm-switch');
+  E.mDive = q('.hm-dive'); E.mFile = q('.hm-dive b'); E.mFollow = q('.hm-dive span');
   E.mSignal = q('.hm-signal'); E.mTarget = q('.hm-signal b'); E.mTrack = q('.hm-signal span:last-child');
   E.mScroll = q('.hm-scroll'); E.mMore = q('.hm-more'); E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
   for (const c of [E.exFg, E.lkFg]) { c.style.strokeDasharray = RING_C.toFixed(1) + ' 999'; c.style.strokeDashoffset = RING[0]; }
@@ -345,15 +348,23 @@ function build() {
   });
   tap(E.guide, () => {
     if (!cur || !exInfo || !exInfo.length) return;
-    if (cur.signal?.tracking) trackSignal(false);
+    if (cur.dive?.tracking) trackPoint(null);
+    else if (cur.signal?.tracking) trackPoint(diveTarget(cur.dive) ? cur.dive : null);
     else cycleGuide();
   });
   tap(E.tip, (ev, on) => { if (on?.closest?.('.tp-x')) dropTip(); else nextTip(); });
   const toggleSignal = () => {
     if (!mapOn || !signalTarget(cur?.signal)) return;
-    trackSignal(!cur.signal.tracking);
+    trackPoint(cur.signal.tracking ? null : cur.signal);
     closeMap();
   };
+  const toggleDive = () => {
+    if (!mapOn || !diveTarget(cur?.dive)) return;
+    trackPoint(cur.dive.tracking ? null : cur.dive);
+    closeMap();
+  };
+  tap(E.mDive, toggleDive);
+  E.mDive.addEventListener('click', (e) => { if (e.detail === 0) toggleDive(); });
   tap(E.mSignal, toggleSignal);
   E.mSignal.addEventListener('click', (e) => { if (e.detail === 0) toggleSignal(); });
   tap(E.map, (ev, on) => { if (mapOn && !on?.closest?.('.hm-scroll')) closeMap(); });   // the list is there to be read and scrolled
@@ -972,8 +983,9 @@ function autoIndex(list) {
   return best;
 }
 
-function trackSignal(on) {
-  cur.signal.tracking = on;
+function trackPoint(point) {
+  if (cur.signal) cur.signal.tracking = point === cur.signal;
+  if (cur.dive) cur.dive.tracking = point === cur.dive;
   gManual = false; gSel = -1; gIdx = -1;
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
@@ -983,7 +995,8 @@ function cycleGuide() {
   const auto = autoIndex(exInfo);
   const from = gManual ? gSel : auto;
   let next = (from + 1) % n;
-  if (next === auto && signalTarget(cur.signal)) { trackSignal(true); return; }
+  if (next === auto && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
+  if (next === auto && diveTarget(cur.dive)) { trackPoint(cur.dive); return; }
   if (next === auto) { gManual = false; gSel = -1; }
   else { gManual = true; gSel = next; }
   gIdx = -1;
@@ -1019,9 +1032,25 @@ function updateSignalGuide(raid, p) {
     }
     return;
   }
-  const route = signalRoute(raid);
-  const dx = (route.pts[0] ?? route.to.x) - p.x, dy = (route.pts[1] ?? route.to.y) - p.y;
-  const d = Math.round((Math.hypot(dx, dy) + route.tail) / TILE);
+  pointGuide(signalRoute(raid), p);
+}
+
+function updateDiveGuide(raid, p) {
+  const d = raid.dive;
+  if (gStatus !== 'dive') {
+    gStatus = 'dive'; gEx = null; gManual = false; gSel = -1; gIdx = -1;
+    gLabel = null; gDist = -1; gInside = null;
+    E.guide.className = 'ht-guide hud-tap st-dive';
+    setText(E.gName, d.final ? '幻の品' : '調査箱');
+    setText(E.gLbl, '');
+  }
+  const route = diveRoute(raid);
+  pointGuide(route, p, raid.interactTarget?.obj === d.box ? d.box : null);
+}
+
+function pointGuide(route, p, here = null) {
+  const dx = (here?.x ?? route.pts[0] ?? route.to.x) - p.x, dy = (here?.y ?? route.pts[1] ?? route.to.y) - p.y;
+  const d = here ? 0 : Math.round((Math.hypot(dx, dy) + route.tail) / TILE);
   if (d !== gDist || gInside) {
     gDist = d; gInside = false;
     setText(E.gDist, d ? d + 'm' : 'ここ');
@@ -1032,7 +1061,8 @@ function updateSignalGuide(raid, p) {
 
 function updateGuide(raid, p) {
   if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
-  if (gStatus === 'signal') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
+  if (raid.dive?.tracking && diveTarget(raid.dive)) { updateDiveGuide(raid, p); return; }
+  if (gStatus === 'signal' || gStatus === 'dive') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
   const none = !exInfo || !exInfo.length;
   if (none !== gNone) { gNone = none; E.guide.classList.toggle('none', none); }
   if (none) return;
@@ -2203,6 +2233,7 @@ function composeMap(raid) {
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
   const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
   for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);
+  if (diveTarget(raid.dive)) keepClear(clamp(raid.dive.box.x * k, 12, cw - 12), clamp(raid.dive.box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
   const bx = mapBox.some((b) => b[0] < sb + 40 && b[3] > ch - 20) ? cw - sb - 40 : 0;
@@ -2258,6 +2289,7 @@ function composeMap(raid) {
   c.beginPath(); c.moveTo(b0, ch - 10); c.lineTo(b1, ch - 10); c.moveTo(b0, ch - 14); c.lineTo(b0, ch - 6); c.moveTo(b1, ch - 14); c.lineTo(b1, ch - 6); c.stroke();
   c.font = '700 12px "Big Shoulders Display", sans-serif'; c.textAlign = 'left'; c.fillStyle = 'rgba(232,228,216,0.85)';
   c.fillText('30m', b1 + 6, ch - 10);
+  if (diveTarget(raid.dive)) drawDiveOnMap(c, raid, k, cw, ch, know.keys.some((q) => q.x === raid.dive.box.x && q.y === raid.dive.box.y));
   for (const [q, x, y] of keyAt) keyMark(c, q, x, y);
   drawSignalOnMap(c, raid, k, cw, ch);
   mapCompose = false;
@@ -2270,6 +2302,7 @@ function mapSignature(raid) {
     sig += raid.signal.phase;
     if (raid.signal.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
   }
+  if (diveTarget(raid.dive)) sig += raid.dive.tracking ? 'd' + Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE) : 'd';
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
@@ -2284,6 +2317,15 @@ function mapFade() {
 
 function updateMapList(raid) {
   const s = raid.signal;
+  const d = raid.dive;
+  show(E.mDive, !!d);
+  if (d) {
+    const secured = !diveTarget(d);
+    E.mDive.disabled = secured;
+    E.mDive.setAttribute('aria-pressed', String(d.tracking));
+    setText(E.mFile, d.copied ? '記録確保' : d.held ? '回収済み' : d.left ? '置いた品' : d.final ? '幻の品' : '調査箱');
+    setText(E.mFollow, d.left ? '拾い直す' : secured ? '脱出へ' : d.tracking ? '案内をやめる' : '案内する');
+  }
   show(E.mSignal, !!s);
   if (s) {
     const secured = s.phase === 'secured';
@@ -2301,6 +2343,10 @@ function updateMapList(raid) {
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
   const metres = (d) => '<span class="ml-d num">' + Math.max(1, Math.round(d / TILE)) + 'm</span>';
   h = '';
+  if (d) {
+    const label = d.copied ? '記録を持って脱出' : d.held ? '品を忘れずに脱出' : d.left ? '置いた品を拾い直す' : d.site.zone + 'の|' + d.site.box + 'を|' + (d.final ? '開けて回収' : '最後まで調べる');
+    h += '<h4 class="hm-h dive">調査・' + esc(d.title) + '</h4><p class="hm-p">' + phrase(label) + '</p>';
+  }
   if (know.keys.length || know.master || know.other) {
     h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
     for (const q of know.keys) h += '<div class="hm-row k"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.box) + '</span>' + metres(q.dist) + '</div>';

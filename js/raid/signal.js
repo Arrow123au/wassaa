@@ -85,6 +85,7 @@ export function interactSignal(raid, target) {
   const s = raid.signal;
   if (hit.type === 'receive') {
     s.tracking = true;
+    if (raid.dive) raid.dive.tracking = false;
     s.phase = 'receiving';
     pulse(raid);
     emit('toast', { msg: '円内で受信。音で敵が寄る', kind: 'warn' });
