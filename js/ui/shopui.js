@@ -4,7 +4,7 @@ import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
 import { def } from '../game/itemutil.js';
-import { buy, buyerOf, handoverWarning, hasIssued, hotCat, hotDemand, hotLeft, isHotItem, ownedItems, packedLoot, sell, sellPrice, shopOffers, stowLoot } from '../game/profile.js';
+import { buy, buyerOf, handoverWarning, hasIssued, hotCat, hotDemand, hotLeft, isHotItem, ownedItems, packedLoot, sell, sellEach, sellPrice, shopOffers, stowLoot } from '../game/profile.js';
 import { barter, barterOf, nextTrust, trustLevel } from '../game/shop.js';
 import { reserveForUpgrades } from '../game/hideout.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
@@ -423,9 +423,8 @@ async function sellJunk(p, ctx) {
 }
 /** Sell entries of the stash without further questions: { count, total, trust: Map(trader → new level) } */
 function sellAll(p, list) {
-  let total = 0, count = 0;
-  const trust = new Map();
-  for (const e of list.slice()) { const r = safe(() => sell(p, e.it, p.stash), { ok: false }); if (r.ok) { total += r.price || 0; count++; if (r.trust) trust.set(r.trader, r.trust); } }
+  const res = safe(() => sellEach(p, list.map((e) => e.it), p.stash), []), count = res.length, total = res.reduce((n, r) => n + r.price, 0);
+  const trust = new Map(res.filter((r) => r.trust).map((r) => [r.trader, r.trust]));
   if (count) { doneAt = performance.now(); App.sfx('ui_sell'); App.save(); }
   return { count, total, trust };
 }

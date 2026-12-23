@@ -9,6 +9,7 @@ import { def, magOf, newItem } from '../js/game/itemutil.js';
 import { autoPlace, makeGrid } from '../js/game/inventory.js';
 import { FIELD_SLOTS, partFits, sockets } from '../js/game/gun.js';
 import { newProfile, sellPrice } from '../js/game/profile.js';
+import { levelOf, pointsAt } from '../js/game/skills.js';
 import { useAtHome } from '../js/game/care.js';
 import { PARTS, embody, mendable, needs } from '../js/raid/body.js';
 import { healPick } from '../js/raid/player.js';
@@ -160,9 +161,11 @@ test('the bulk sale brings the sum it names and leaves what is wanted, free issu
   assert.ok(sale.sell.length > 10, sale.sell.length + ' of ' + items.length);
   assert.ok( !sale.sell.includes(bag) && !sale.sell.some((it) => it.issued));
   assert.equal(sale.sell.length + sale.keep.length, items.length);
-  // trust and demand can move while it goes on, so the sum is checked as a whole within 2 %
+  // 駆け引き stands right before the levels that make the things dearer: the sum on the button holds all the same
+  p.skills.deal = pointsAt(12) - 0.1;
   const sum = sale.sell.reduce((n, it) => n + sellPrice(it, p), 0);
   s.sellMany(sale.sell);
-  assert.ok(Math.abs(p.credits - cr - sum) <= sum * 0.02, (p.credits - cr) + ' for ' + sum);
+  assert.ok(levelOf(p.skills.deal) >= 12, 'it rises on the way');
+  assert.equal(p.credits - cr, sum);
   assert.deepEqual(new Set(p.stash.items.map((e) => e.it)), new Set(sale.keep));
 });

@@ -350,9 +350,8 @@ export function buy(p, offer, packs = 1) {
 }
 
 /** Sell an item that lives in `grid` (or an equipped slot when grid is a slot name). */
-export function sell(p, it, grid) {
+export function sell(p, it, grid, price = sellPrice(it, p)) {
   const hot = !!(it && !it.issued && isHotItem(p, it.id));
-  const price = sellPrice(it, p);
   if (typeof grid === 'string') { if (p.loadout[grid] !== it) return { ok: false, msg: '' }; p.loadout[grid] = null; }
   else if (!removeItem(grid, it)) return { ok: false, msg: '' };
   p.credits += price;
@@ -362,6 +361,11 @@ export function sell(p, it, grid) {
   const cr = fmt(price) + ' CR';
   if (it.issued) return { ok: true, msg: 'ミナトは支給品を買い取らない。' + def(it).name + ' は引き取ってもらった' + (price ? '（中身は ' + cr + '）' : ''), price };
   return { ok: true, hot, trader, trust, msg: def(it).name + ' を' + TRADERS[trader].name + 'に ' + cr + ' で売却' + (hot ? '（特需 +35%）' : ''), price };
+}
+
+/** Sell many things out of one grid, each for what it is worth before the first one goes: the sum on the button holds, although 駆け引き may rise on the way. */
+export function sellEach(p, items, grid) {
+  return items.map((it) => [it, sellPrice(it, p)]).map(([it, price]) => sell(p, it, grid, price)).filter((r) => r.ok);
 }
 
 /** Stash and loadout as grids (worn things in a pseudo grid; bags are reached by recursion). */

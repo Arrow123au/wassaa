@@ -16,7 +16,7 @@ import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
 import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
-import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
+import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
 import { raidPerks } from '../game/hideout.js';
@@ -971,13 +971,7 @@ class Session {
 
   /** Sell many at once (all of them lie in the stash); called after the player said yes. */
   sellMany(items) {
-    const st = this.stash, res = [];
-    let cr = 0;
-    for (const it of items) {
-      if (!st.items.some((e) => e.it === it)) continue;   // the profile may have changed meanwhile
-      const r = sell(G.profile, it, st);
-      if (r && r.ok) { res.push(r); cr += r.price; }
-    }
+    const st = this.stash, res = sellEach(G.profile, items, st), cr = res.reduce((n, r) => n + r.price, 0);
     if (!res.length) { App.sfx('ui_error'); this.msg('売れる物がない', 'warn'); return; }
     this.touched.add(st);
     App.sfx('ui_sell');

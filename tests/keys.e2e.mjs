@@ -306,17 +306,22 @@ async function mouse(P) {
   });
   if ((await ev(() => window.__fog.Screens.tab)) !== 'stash') await key('Digit2', 200);
   await wait(300);
-  const where = (n) => ev((n) => window.__at(window[n]), n), hov = () => ev(() => { const h = document.getElementById('hover'); return h && h.classList.contains('on') ? h.innerText.replace(/\s+/g, ' ') : ''; }), card = () => ev(() => { const c = document.querySelector('.icard'); if (!c) return null; const r = c.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: c.getAttribute('aria-label') }; });
+  const where = (n) => ev((n) => window.__at(window[n]), n), hov = () => ev(() => { const h = document.getElementById('hover'); return h && h.classList.contains('on') ? h.innerText.replace(/\s+/g, ' ') : ''; }), card = () => ev(() => { const c = document.querySelector('.icard:not(.in)'); if (!c) return null; const r = c.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: c.getAttribute('aria-label') }; });
   const go = async (p) => { await ms.move(p[0] - 30, p[1] - 60); await ms.move(p[0], p[1], { steps: 3 }); };
-  let p = await where('__helm'); await go([p[0], p[1] - 20]); const t0 = Date.now(); await ms.move(...p); const h0 = Date.now() - t0 < 100 ? await hov() : ''; await wait(220); const h1 = await hov(); await shot('hover');
-  check('after a moment the facts stand beside the pointer, with the difference to what is worn', (!h0 || Date.now() - t0 > 330) && /防護等級/.test(h1) && /[+−]\d/.test(h1) && /比べて/.test(h1), { h0, h1 });
-  const inside = await ev(() => { const r = document.getElementById('hover').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  // in a wide window the column at the right of the bags (invins.js) says what elsewhere the panel at the pointer and the card say
+  const ins = await ev(() => !!document.querySelector('.inv-hub.has-ins')), col = () => ev(() => { const c = document.querySelector('.inv-ins .icard'); return c && c.checkVisibility() ? { helm: c._it === window.__helm, look: c.classList.contains('look'), t: c.innerText.replace(/\s+/g, ' ') } : null; });
+  let p = await where('__helm'); await go([p[0], p[1] - 20]); const t0 = Date.now(); await ms.move(...p); const h0 = Date.now() - t0 < 100 ? await hov() : ''; await wait(220); const h1 = await hov(), k1 = ins && await col(); await shot('hover');
+  if (ins) check('after a moment the facts stand in the column beside the bags, with those of what is worn; no panel at the pointer', !h1 && k1 && k1.helm && k1.look && /防護等級/.test(k1.t) && /（今 /.test(k1.t), { h1, k1 });
+  else check('after a moment the facts stand beside the pointer, with the difference to what is worn', (!h0 || Date.now() - t0 > 330) && /防護等級/.test(h1) && /[+−]\d/.test(h1) && /比べて/.test(h1), { h0, h1 });
+  const inside = ins || await ev(() => { const r = document.getElementById('hover').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
   await ms.wheel(0, 40); await wait(60); const h2 = await hov(); await go(await where('__helm')); await wait(220); const h3 = await hov(); await ms.down(); const h4 = await hov(); await ms.up(); await wait(450);
-  check('they go with a scroll and with a press', inside && !h2 && !!h3 && !h4, { inside, h2, h4 });
-  const c0 = await card(); await wait(50); await go([10, P.h - 10]); await key('Escape', 100);
-  check('one click opens the card, as it always did', !!c0, c0);
-  p = await where('__helm'); await go(p); await ms.click(p[0], p[1], { button: 'right' }); const c1 = await card(), menus = await ev(() => window.__menus.slice()); await shot('right');
-  check('a right click opens the card at the pointer at once, and never the menu of the browser', !!c1 && Math.abs(c1.l - p[0]) < 40 + (c1.r - c1.l) && c1.t < p[1] + 60 && c1.b <= P.h && menus.length > 0 && menus.every(Boolean) && !(await hov()), { c1, p, menus });
+  if (!ins) check('they go with a scroll and with a press', inside && !h2 && !!h3 && !h4, { inside, h2, h4 });
+  const c0 = await card(), k2 = ins && await col(); await wait(50); await go([10, P.h - 10]); await wait(220); const k3 = ins && await col(); await key('Escape', 100);
+  if (ins) check('one click chooses it: the buttons work, and it stays when the mouse has gone', k2 && k2.helm && !k2.look && k3 && k3.helm && !k3.look, { k2, k3 });
+  else check('one click opens the card, as it always did', !!c0, c0);
+  p = await where(ins ? '__long' : '__helm'); await go(p); await ms.click(p[0], p[1], { button: 'right' }); const c1 = await card(), k4 = ins && await col(), menus = await ev(() => window.__menus.slice()); await shot('right');
+  if (ins) check('a right click chooses it, too, and never brings the menu of the browser', k4 && !k4.helm && !k4.look && menus.length > 0 && menus.every(Boolean) && !(await hov()), { k4, menus });
+  else check('a right click opens the card at the pointer at once, and never the menu of the browser', !!c1 && Math.abs(c1.l - p[0]) < 40 + (c1.r - c1.l) && c1.t < p[1] + 60 && c1.b <= P.h && menus.length > 0 && menus.every(Boolean) && !(await hov()), { c1, p, menus });
   await key('Escape', 100); const lay = () => ev(() => { const p = window.__fog.G.profile, has = (g, it) => g.items.some((e) => e.it === it); return { worn: p.loadout.helmet === window.__helm ? 'new' : p.loadout.helmet ? 'old' : '', stash: has(p.stash, window.__helm), gun: p.loadout.primary === window.__long, gunStash: has(p.stash, window.__long) }; });
   p = await where('__helm'); await kb.down('Alt'); await ms.click(...p); await wait(200); const a1 = await lay(); p = await where('__helm'); await ms.click(...p); await wait(200); await kb.up('Alt'); const a2 = await lay();
   check('Alt + click puts it on, and takes it off', a1.worn === 'new' && !a1.stash && a2.worn !== 'new' && a2.stash && !(await card()), { a1, a2 });
@@ -352,8 +357,8 @@ async function mouse(P) {
   check('raid: the wheel changes the weapon', w1.to !== null && w1.to !== w0, w1);
   await key('Tab', 350); p = await mid('.inv-raid .ig .ii'); await go(p); await wait(200); const r1 = await hov(), n0 = await n(); await shot('bags'); await key('KeyX', 200); const n1 = await n();
   check('raid: the facts come over the bags; X drops what lies under the pointer', (!!r1 || (await ev(() => !!document.querySelector('.inv-raid.has-ins')))) && n1 === n0 - 1 && (await q()).bags, { r1, n0, n1 });
-  p = await mid('.inv-raid .ig .ii'); await ms.click(p[0], p[1], { button: 'right' }); await wait(60); const rc = await card(); await key('Escape', 150); const r2 = await q();
-  check('raid: a right click opens the card there, Esc closes only that', !!rc && r2.bags, { rc, bags: r2.bags });
+  p = await mid('.inv-raid .ig .ii'); await ms.click(p[0], p[1], { button: 'right' }); await wait(60); const rc = await card() || await col(); if (!rc || !rc.t.length) await key('Escape', 150); const r2 = await q();
+  check('raid: a right click opens the card there (or chooses it for the column), Esc closes only that', !!rc && !rc.look && r2.bags, { rc, bags: r2.bags });
 }
 
 const RUN = { play, bind, signs, mouse };

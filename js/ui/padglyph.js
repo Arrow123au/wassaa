@@ -3,6 +3,7 @@
 // shows the one or the other, whichever was in the player's hands last. Styles: css/pad.css.
 import { Pad } from '../core/pad.js';
 import { Keys, keyName, keySpoken } from '../core/keys.js';
+import { SIGNS, signSVG } from './pingmarks.js';
 
 const SIGN = {
   cross: '<path d="M8.3 8.3l7.4 7.4M15.7 8.3l-7.4 7.4"/>', circle: '<circle cx="12" cy="12" r="4.5"/>',
@@ -91,9 +92,14 @@ function shown(n, of) {
 }
 /**
  * A sign in a page: it is drawn anew when the hand, the controller or the assignment changes (repaint). With 'pad:' or 'key:' in front
- * it is always the button of the controller or the key ('key:KeyM', 'key:do:map').
+ * it is always the button of the controller or the key ('key:KeyM', 'key:do:map'); 'mark:stray' is the sign of a faction (pingmarks.js).
  */
-export function sign(s) { const m = /^(pad|key):(.+)$/.exec(s), of = m ? m[1] : '', n = m ? m[2] : s, [pic, word] = shown(n, of); return '<i class="pgs" role="img" data-pg="' + n + (of ? '" data-hand="' + of : '') + '" aria-label="' + word.replace(/"/g, '&quot;') + '">' + pic + '</i>'; }
+export function sign(s) {
+  const m = /^(pad|key):(.+)$/.exec(s), of = m ? m[1] : '', n = m ? m[2] : s;
+  if (n.startsWith('mark:')) return SIGNS[n.slice(5)] ? '<i class="pgs">' + signSVG(n.slice(5)) + '</i>' : '';
+  const [pic, word] = shown(n, of);
+  return '<i class="pgs" role="img" data-pg="' + n + (of ? '" data-hand="' + of : '') + '" aria-label="' + word.replace(/"/g, '&quot;') + '">' + pic + '</i>';
+}
 
 /** A text in which {do:reload}, {ok}, {ls} … stand for buttons or keys, set by `fn` (ph or tx of dialog.js); of: 'pad:' or 'key:' for all of them. */
 export function signed(text, fn, of = '') {

@@ -1,6 +1,7 @@
 /* The controller: pictures of its buttons (js/ui/padglyph.js), the ring and the line at the foot of the menus (js/ui/padnav.js). */
 .pg { display: inline-block; width: auto; height: 1.5em; vertical-align: -0.36em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
 .pgs { font-style: normal; white-space: nowrap; }
+.pg.pg-mark { height: 1.15em; vertical-align: -0.2em; stroke: none; }
 .pg .pg-key { fill: var(--pg-key, rgba(8, 13, 12, 0.82)); stroke: var(--pg-line, rgba(232, 228, 216, 0.5)); stroke-width: 1.2; }
 .pg .pg-cap { fill: var(--pg-cap, rgba(159, 179, 171, 0.2)); stroke: var(--pg-line, rgba(232, 228, 216, 0.6)); stroke-width: 1.1; }
 .hud-tip:not(.thru) { --pg-key: rgba(8, 13, 12, 0.07); --pg-cap: rgba(8, 13, 12, 0.1); --pg-line: rgba(8, 13, 12, 0.72); }   /* a light card */

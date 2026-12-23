@@ -13,6 +13,13 @@ const IDS = Object.keys(SIGNS);
 /** Number of a faction for a typed array: 0 = no sign. */
 export const signNo = (faction) => IDS.indexOf(faction) + 1;
 
+/** The same sign as a picture in a text ({mark:stray}, padglyph.js). */
+export function signSVG(id) {
+  const s = SIGNS[id], f = (n) => Math.round((12 + n * 7.4) * 100) / 100;
+  return '<svg class="pg pg-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="' + s.color + '" fill-rule="evenodd" d="' +
+    s.pts.map(([a, b], i) => (i ? 'L' : 'M') + f(a) + ' ' + f(b)).join('') + 'z' + (s.hole ? 'M12 8.7a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 1 0 0-6.6z' : '') + '"/></svg>';
+}
+
 /** Draws sign number no at (x, y). */
 export function drawSign(ctx, no, x, y, alpha) {
   const s = SIGNS[IDS[no - 1]];
