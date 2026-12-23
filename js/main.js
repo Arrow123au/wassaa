@@ -66,14 +66,17 @@ function parseParams() {
 
 // ------------------------------------------------------------------ screens
 const TAP_GUARD = 500;   // ms in which a menu that has just come up takes no taps: the button of the last one lay in the same place
-let guardT = 0;
+let guardT = 0, guardN = 0;
 
 function show(name, arg) {
   if (!SCREENS.includes(name)) return;
   if (name !== G.screen && name !== 'raid') {
     document.body.classList.add('scr-fresh');
-    clearTimeout(guardT);
-    guardT = setTimeout(() => document.body.classList.remove('scr-fresh'), TAP_GUARD);
+    const from = (ms) => { clearTimeout(guardT); guardT = setTimeout(() => document.body.classList.remove('scr-fresh'), ms); };
+    from(TAP_GUARD * 3);
+    // the time counts from when it can be seen: a slow device takes a while to draw it the first time
+    const shown = ++guardN;
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (shown === guardN) from(TAP_GUARD); }));
   }
   G.screen = name;
   for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }

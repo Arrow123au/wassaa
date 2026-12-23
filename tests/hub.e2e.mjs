@@ -712,7 +712,7 @@ async function run(width, height, how) {
   const at = await page.locator('.rs-home').boundingBox(), spot = [at.x + at.width / 2, at.y + at.height / 2];
   for (let i = 0; i < 3; i++) { if (phone) await page.touchscreen.tap(...spot); else await page.mouse.click(...spot); await page.waitForTimeout(90); }
   await page.waitForTimeout(700);
-  check(D + 'リザルト: a double tap on 拠点へ goes to 出撃 and no further', await look(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && document.querySelector('.hub-tab[data-tab="deploy"]').getAttribute('aria-selected') === 'true'));
+  check(D + 'リザルト: a double tap on 拠点へ goes to 出撃 and no further', await look(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && document.querySelector('.hub-tab[data-tab="deploy"]').getAttribute('aria-selected') === 'true'), await look(() => [window.__fog.G.screen, !!window.__fog.G.raid, document.querySelector('.hub-tab[aria-selected="true"]')?.dataset.tab]));
   await look(() => [...document.querySelectorAll('#modal.on button')].find((b) => b.matches('[data-close]') || b.textContent === '閉じる')?.click());   // on a slow machine the third tap comes after the pause and opens what lies there
 
   // ------------------------------------------------------------------ 依頼
