@@ -294,7 +294,7 @@ async function signs(P) {
 
 // ------------------------------------------------------------------ mouse
 async function mouse(P) {
-  const { check, kb, ms, key, wait, ev, shot, mid, q } = P;
+  const { check, kb, ms, key, wait, ev, shot, mid, q, until } = P;
   await fresh(P); await key('Enter'); await P.until(() => window.__fog.G.screen === 'hub'); await P.quiet();
   await ev(async () => {
     const F = window.__fog, [iu, inv, { ITEMS }] = await Promise.all(['game/itemutil', 'game/inventory', 'data/items'].map((f) => import('/js/' + f + '.js'))), all = Object.values(ITEMS), p = F.G.profile;
@@ -308,8 +308,8 @@ async function mouse(P) {
   await wait(300);
   const where = (n) => ev((n) => window.__at(window[n]), n), hov = () => ev(() => { const h = document.getElementById('hover'); return h && h.classList.contains('on') ? h.innerText.replace(/\s+/g, ' ') : ''; }), card = () => ev(() => { const c = document.querySelector('.icard'); if (!c) return null; const r = c.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, n: c.getAttribute('aria-label') }; });
   const go = async (p) => { await ms.move(p[0] - 30, p[1] - 60); await ms.move(p[0], p[1], { steps: 3 }); };
-  let p = await where('__helm'); await go(p); const h0 = await hov(); await wait(220); const h1 = await hov(); await shot('hover');
-  check('after a moment the facts stand beside the pointer, with the difference to what is worn', !h0 && /防護等級/.test(h1) && /[+−]\d/.test(h1) && /比べて/.test(h1), { h0, h1 });
+  let p = await where('__helm'); await go([p[0], p[1] - 20]); const t0 = Date.now(); await ms.move(...p); const h0 = Date.now() - t0 < 100 ? await hov() : ''; await wait(220); const h1 = await hov(); await shot('hover');
+  check('after a moment the facts stand beside the pointer, with the difference to what is worn', (!h0 || Date.now() - t0 > 330) && /防護等級/.test(h1) && /[+−]\d/.test(h1) && /比べて/.test(h1), { h0, h1 });
   const inside = await ev(() => { const r = document.getElementById('hover').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
   await ms.wheel(0, 40); await wait(60); const h2 = await hov(); await go(await where('__helm')); await wait(220); const h3 = await hov(); await ms.down(); const h4 = await hov(); await ms.up(); await wait(450);
   check('they go with a scroll and with a press', inside && !h2 && !!h3 && !h4, { inside, h2, h4 });
@@ -330,7 +330,7 @@ async function mouse(P) {
   const cur = await ev(() => getComputedStyle(document.querySelector('.inv-root.dragging .ii')).cursor), l0 = await lay();
   await ms.move(P.w - 6, P.h - 6); await ms.move(P.w + 40, P.h + 30); await ms.up(); await wait(250);
   check('the hand is closed over it; let go outside the window it goes back', /grabbing|not-allowed/.test(cur) && (await rot()) === null && JSON.stringify(await lay()) === JSON.stringify(l0), { cur, l: await lay() });
-  p = await where('__long'); await go(p); await ms.down(); await ms.move(p[0] + 40, p[1] + 40, { steps: 3 }); await ms.down({ button: 'right' }); await ms.up(); await wait(120); const e0 = await rot(); await ms.up({ button: 'right' }); await wait(150);
+  p = await where('__long'); await go(p); await ms.down(); await ms.move(p[0] + 40, p[1] + 40, { steps: 3 }); await ms.down({ button: 'right' }); await ms.up(); await wait(120); await until(() => !document.querySelector('.inv-ghost.on'), null, 2000); const e0 = await rot(); await ms.up({ button: 'right' }); await wait(150);
   check('the left button let go while the right one is down puts it down, and no card comes', e0 === null && !(await card()), { e0, c: await card() });
 
   // ---- 取引

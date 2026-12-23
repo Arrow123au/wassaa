@@ -2163,6 +2163,7 @@ function onMove(e) {
     // the left button came up while the right one was down (no pointerup then), or somewhere nobody has told us of
     if (drag.type === 'mouse' && e.isTrusted && !(e.buttons & 1)) { endDrag(e.buttons !== 0); return; }
     drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.type === 'mouse' && e.button === 2 && (e.buttons & 2)) { noMenu = true; rotateDrag(); return; }   // a second button is told of as a move
     moveDrag();
     return;
   }
@@ -2245,7 +2246,6 @@ function ensureGlobals() {
   window.addEventListener('pointerup', onUp, { passive: true });
   window.addEventListener('pointercancel', onCancel, { passive: true });
   window.addEventListener('keydown', onKey, true);
-  window.addEventListener('mousedown', (e) => { if (drag && e.button === 2) { e.preventDefault(); noMenu = true; rotateDrag(); } }, true);
   window.addEventListener('wheel', (e) => {                // with an item in the hand the wheel turns it, a notch once
     if (!drag || drag.type !== 'mouse' || e.ctrlKey) return;
     e.preventDefault(); e.stopPropagation();

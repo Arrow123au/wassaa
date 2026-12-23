@@ -331,8 +331,14 @@ swap, heal (again = stop), interact (contextual, large), sprint toggle, sneak to
 button and pull away from it to aim, let go to throw, back onto the button to call it off, a tap throws ahead; the chip beside
 it takes the next kind. Aim assist: gentle magnetism toward visible enemies (setting): ±10°, 60 %, for the finger and for the stick of a controller.
 Haptics via navigator.vibrate where supported.
-Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap, H heal, G held and let go = throw
-(Esc or the right button calls it off), T next kind, F/E interact, Tab/I inventory, M map, Esc/P pause.
+Keyboard/mouse (`KEY_MAP` in js/core/keys.js, the player's own assignment in `settings.keyMap`): WASD or arrows move, mouse aim, LMB fire,
+RMB held = hold the line without firing (as L2), wheel or Q swap, 1/2 that weapon, Shift sprint, C sneak toggle (held longer than 0.25 s, or
+X: only as long as it is held), R reload, 3/H heal (again = stop), 4 eat or drink whichever is lower, G held and let go = throw (Esc or RMB
+calls it off), 5/T next kind, F/E/Space interact, Tab/I inventory, B body, M map, N next extraction, Esc/P pause. Ctrl does nothing, V is free.
+In the menus the arrow keys carry the ring of the controller: Enter decides, Esc goes back, Q/E or Page Up/Down turn the tabs over, 1 to 7
+open them; on an item Enter opens the card, M or Shift+Enter moves it on, Space takes it into the hand (R turns it), X drops it in a raid.
+With the mouse: facts under the pointer, right click = card, Shift+click or double click moves on, Alt+click puts on or takes off; while
+dragging R, the wheel or the right button turn. SYSTEMS.md §20.
 Controller (names as on the PS5 one; `PAD_MAP` in js/core/pad.js, the player's own assignment in `settings.padMap`): left stick move
 (tilted < 0.45 = sneak), right stick aim, R2 fire, L2 hold the line without firing, R1 held and let go = throw (right stick aims, ○ calls
 it off), R3 next kind, L1 heal (again = stop), × interact, ○ sneak, □ reload, △ swap, L3 sprint, ↑ or Create map, → or the touch pad

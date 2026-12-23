@@ -67,7 +67,7 @@ function fill({ it }) {
     e.append(h('dt', '', r.k), dd); dl.append(e);
   }
   if (rows.length) kids.push(dl);
-  if (worn) { const e = h('p', 'hv-w'); e.innerHTML = tx('装備中の' + def(worn).name + 'と比べて'); kids.push(e); }
+  if (worn && (worn.id !== it.id || dl.querySelector('small'))) { const e = h('p', 'hv-w'); e.innerHTML = tx('装備中の' + def(worn).name + 'と比べて'); kids.push(e); }
   const use = G.profile ? usesOf(G.profile, d.id)[0] : null;
   if (use) { const e = h('p', 'hv-u'); e.innerHTML = tx(use.text); kids.push(e); }
   box.replaceChildren(...kids);
