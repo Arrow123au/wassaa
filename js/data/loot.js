@@ -652,10 +652,10 @@ export const LOADOUTS = {
     },
   },
   boss: BOSS,
-  // the fire of the refinery and the heavy gun of the shipyard
+  // the fire of the refinery, the heavy gun of the shipyard, and the long bursts out of the fog at the cape
   boss_refinery: { ...BOSS, primary: [['br_vulture', 25], ['@rifle:4-5', 40], ['@lmg:3', 20], ['@shotgun:4-5', 15]], throws: [1, 4, [['@throw:fire:2-5', 7], ['@throw:gas:2-4', 2], ['@throw:frag:3-4', 2]]] },
   boss_shipyard: { ...BOSS, primary: [['@lmg:3-5', 60], ['br_vulture', 20], ['@rifle:5', 20]], throws: [1, 3, [['@throw:frag:3-5', 7], ['@throw:flash:3-4', 3]]] },
-  boss_cape: { ...BOSS, primary: [['@dmr:4-5', 50], ['@sniper:4-5', 25], ['br_vulture', 25]], throws: [1, 4, [['@throw:flash:3-4', 5], ['@throw:smoke:2-3', 3], ['@throw:frag:3-5', 2]]] },
+  boss_cape: { ...BOSS, primary: [['ar_condor', 28], ['ar_hibarihi', 14], ['lmg_nauman', 18], ['lmg_kesai', 18], ['@dmr:4-5', 22]], throws: [1, 4, [['@throw:smoke:2-4', 6], ['@throw:frag:3-5', 3], ['@throw:flash:3-4', 2]]] },
 };
 
 const BODY_GRID = CONTAINERS.body.grid;
