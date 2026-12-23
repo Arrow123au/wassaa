@@ -4,7 +4,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 どちらが作業しても、同じルールで main を育てていきます。
 
 ## このプロジェクト
-- **FOGLINE（フォグライン）**：スマホ向けの見下ろし型 PvE エクストラクション・シューター。HTML5 Canvas 2D と DOM の UI、プレーンな ES Modules。ビルドなし、依存ライブラリなし、package.json なし。画面の文言は日本語。
+- **FOGLINE（フォグライン）**：見下ろし型の PvE エクストラクション・シューター。スマホ・iPad・パソコンのブラウザで遊べ、タッチ、キーボードとマウス、コントローラーのどれでも操作できる。HTML5 Canvas 2D と DOM の UI、プレーンな ES Modules。ビルドなし、依存ライブラリなし、package.json なし。画面の文言は日本語。
 - 現状・既知の課題・次のタスクは `docs/HANDOFF.md`、仕様と API は `docs/SPEC.md`。**作業を始める前に両方を読む。** 体・銃の部品・投げ物・鍵・商人・治療・保険・図鑑に触れるときは `docs/SYSTEMS.md`、アイテムを足すときは `docs/CATALOG.md`、音を足すときは `docs/SOUNDS.md` も読む。
 - 起動：`node tools/serve.mjs 8080` → http://localhost:8080/（`?dev` でデバッグ API、`?scene=raid` ですぐレイド）
 
@@ -75,12 +75,12 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 場所 | 中身 |
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
-| `js/core/` | セーブ（save.js）、入力（input.js）とコントローラー（pad.js）、大きい窓での拡大（scale.js）、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
-| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js）、調査（dive.js）、銃の持ち味（traits.js） |
+| `js/core/` | セーブ（save.js）、入力（input.js）、キーとその割り当て（keys.js）、コントローラー（pad.js）、大きい窓での拡大（scale.js）、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
+| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js）、調査（dive.js）、銃の持ち味（traits.js）、腕前のために行いを数える（deeds.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、検疫岬の設備は cape.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
-| `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui、settingsui）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
-| `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js、dexpack.js）、調査（dive.js）、予報と通信室（intel.js）、漂着物の交換（salvage.js）、「詰めて取る」（repack.js）、隠れ家の処理 |
+| `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui・skillsui、settingsui）、広さの組（room.js）、メニューの枠（padnav.js）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
+| `js/game/` | プロフィール（レイド結果、補充、特需）、腕前（skills.js）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js、dexpack.js）、調査（dive.js）、予報と通信室（intel.js）、漂着物の交換（salvage.js）、「詰めて取る」（repack.js）、隠れ家の処理 |
 | `js/data/` | アイテム（items.js と cat/*.js）、銃の持ち味（traits.js）、図鑑の並び（dexpages.js。公開したページは並べ替えない・足さない。新しい品は新しいページに置く）、出る場所（loot.js、pools.js、wanted.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、調査（dives.js）、マップ（maps.js に登録） |
 | `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、自動プレイによる難度と収支の測定（autoplay.mjs、career.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 

@@ -84,7 +84,7 @@ async function exercise(width, height, id, lock, kana) {
     });
     await page.waitForTimeout(500);
     if (touch) await page.touchscreen.tap(width / 2, height / 2);
-    else await page.keyboard.press('Space');
+    else await page.keyboard.press('Enter');
     await has(() => document.querySelector('.hud-intro').hidden);
     step = 'reach';
     assert.equal(await page.evaluate((lock) => {

@@ -407,7 +407,7 @@ node --input-type=module -e "import { ITEMS } from './js/data/items.js'; console
 
 ## 9. 手引き書24点（main に入っている。変えない）
 
-読むと腕前が伸びる本。`js/data/cat/trekbook.js` に、種類 `book`・印 `teach=<腕前>:<伸び>:<何Lvまで>` で書いてある。「読む」ボタンと腕前の仕組みは Claude が別に作っている。
+読むと腕前が伸びる本。`js/data/cat/trekbook.js` に、種類 `book`・印 `teach=<腕前>:<伸び>:<何Lvまで>` で書いてある。「読む」ボタンと腕前の仕組みも、もう main に入っている（`docs/SYSTEMS.md` §21）。
 
 - **見つける物で、買う物ではない。** 店にも交換の受け取りにも出さない（交換で渡すことはできる）。1レイドの箱すべてで2〜3冊ほど見つかる。
 - 本は足さない。§4 の「品物36点」にも `cat=book` は入れない（`stockcheck` が言う）。
@@ -423,8 +423,8 @@ node --input-type=module -e "import { ITEMS } from './js/data/items.js'; console
 | `tests/trek.test.mjs` | `DONE` に1行足すだけ |
 | `js/data/dexpages.js` | `node tools/dexpage.mjs --write` が後ろに足すページだけ。**前のページは1文字も変えない**（公開済みのセーブが読めなくなる） |
 | `js/data/barter.js`、`index.html` | 道具が書く（`mkbarter`、`preload`）。手で直さない |
-| `js/ui/news.js` | `合わせて3,303点` の数だけ（`tests/news.test.mjs` が見る） |
-| `tests/hub.e2e.mjs` | 844行の点数だけ（`3,303` と `/3303`） |
+| `js/ui/news.js` | `品物は合わせて3,303点` の数だけ（`tests/news.test.mjs` が見る） |
+| `tests/hub.e2e.mjs` | `図鑑: counts all 3,303 items` の行の点数だけ（`3,303` と `/3303`） |
 | `docs/CATALOG.md`、`docs/SYSTEMS.md` | 題とテストの表にある点数 |
 
 **触らない**：`js/raid/*`、`js/core/*`、`js/game/*`、`js/ui/*`（上の1か所を除く）、`js/world/*`、`js/audio/*`、`css/*`、`js/main.js`、`js/config.js`、マップ（`js/data/map_*.js`、`maps.js`、`tools/mapgen*.mjs`、`mapwide*.mjs`、`signals.js`、`locks.js`、`dives.js`）、`js/data/{items,loot,gunsys,traits,pools,wanted,hideout,sets,tasks,tide}.js`、今ある `js/data/cat/*.js`、`js/render/iconkit.js`・`folk.js` と今ある `ico_*.js`、`tools/stockcheck.mjs` の決まりと数、ほかの検査の道具とテスト、`assets/*`、版番号。`README.md`・`docs/SPEC.md`・`docs/HANDOFF.md` と `index.html` の紹介文の点数は、Claude がまとめて直す（`AGENTS.md`「作業の流れ」の5は、この4本では適用しない）。

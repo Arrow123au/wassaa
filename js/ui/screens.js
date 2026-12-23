@@ -100,7 +100,7 @@ function buildTitle(root) {
     (fog ? '<div class="ti-fog" aria-hidden="true"><img class="f1" src="' + fog + '" alt=""><img class="f2" src="' + fog + '" alt=""><img class="f3" src="' + fog + '" alt=""></div>' : '') +
     '<div class="ti-ui">' +
       '<div class="ti-logo">' + signalTitle(G.profile) +
-        '<h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン<span class="ti-chapter">潮の記憶</span></div>' +
+        '<h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン<span class="ti-chapter">渡りの支度</span></div>' +
         '<p class="ti-tag">霧の港から、生きて持ち帰れ。</p></div>' +
       '<button class="ti-start" type="button"><span class="ti-start-tx">' + startWord() + '</span></button>' +
       '<div class="ti-foot"><span class="cloud ti-cloud" data-cloud>' + svg('cloud') + '<span class="cloud-tx"></span></span>' +

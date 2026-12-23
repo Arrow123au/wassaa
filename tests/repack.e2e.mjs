@@ -69,7 +69,7 @@ async function play(width, height) {
     });
     await page.waitForTimeout(500);
     if (touch) await page.touchscreen.tap(width / 2, height / 2);
-    else await page.keyboard.press('Space');
+    else await page.keyboard.press('Enter');    // any key; Space would also start on the box he stands at
     await page.waitForFunction(() => document.querySelector('.hud-intro').hidden);
     await page.evaluate(() => {
       const f = window.__fog, r = f.G.raid;

@@ -107,7 +107,7 @@ async function exercise(width, height, map) {
     });
     await page.waitForTimeout(500);
     if (mobile) await page.touchscreen.tap(width / 2, height / 2);
-    else await page.keyboard.press('Space');
+    else await page.keyboard.press('Enter');
     await has(() => document.querySelector('.hud-intro').hidden);
     await has(() => document.querySelector('.ht-name').textContent === '受信機');
     await action('map', 'm');

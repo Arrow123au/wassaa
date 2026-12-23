@@ -1,5 +1,7 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.0 渡りの支度 adds skills that grow by doing (`js/game/skills.js`, `docs/SYSTEMS.md` §21), handbooks that teach them, layouts for
+> tablets and computers (§19 there) and the keyboard and the mouse as full inputs (§20 there).
 > BETA 0.9 潮の記憶 is two updates in one: a fourth map with rain and night, the radio room and 21 recipes (§15.1), and 1,500 goods with
 > investigations, 26 recipes, collections and filters (§§15.2–19). The catalogue holds 3,303 items, and every gun and every piece of gear was given
 > numbers of its own (`docs/CATALOG.md` §2, `docs/SYSTEMS.md` §16).
@@ -8,13 +10,13 @@
 > is written and drawn) and **`docs/SOUNDS.md`** (how a sound is made and played). This file keeps the contracts between the modules;
 > where a number here differs from `js/config.js` or `js/data/`, the code is right.
 
-FOGLINE (フォグライン) is an ORIGINAL top-down extraction shooter for smartphone browsers.
+FOGLINE (フォグライン) is an ORIGINAL top-down extraction shooter for the browser of phones, tablets and computers.
 Genre loop: prepare a loadout in the safehouse → deploy into a fog-covered raid → loot containers
 and enemies → reach an extraction point before the timer ends → keep what you carried out.
 Die (KIA) or run out of time (MIA) and you lose everything you carried except the safe pouch.
 
 It runs as a static web page (ES modules, no build step, no bundling, no external JS libraries),
-published as a multi-file claude.ai artifact and opened on phones in landscape or portrait.
+published as a multi-file claude.ai artifact and opened on phones and tablets, upright or lying, and on computers.
 
 ## 0. Originality guardrails (hard rules)
 

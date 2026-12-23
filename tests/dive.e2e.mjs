@@ -148,7 +148,7 @@ async function play(width, height, id) {
       }), f.locks[n]);
       await page.waitForTimeout(500);
       if (touch) await page.touchscreen.tap(width / 2, height / 2);
-      else await page.keyboard.press('Space');
+      else await page.keyboard.press('Enter');
       await has(() => document.querySelector('.hud-intro').hidden);
       await has((label) => document.querySelector('.ht-name').textContent === label, final ? '幻の品' : '調査箱');
       if (!n) {

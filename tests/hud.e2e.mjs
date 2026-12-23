@@ -43,6 +43,7 @@ const dbg = () => page.evaluate(async () => (await import('/js/ui/hud.js')).HUD.
 await page.evaluate(async () => {
   const r = window.__fog.G.raid, p = r.player, { ITEMS } = await import('/js/data/items.js'), d = Object.values(ITEMS).find((q) => q.kind === 'frag'), foe = r.actors.find((a) => a !== p && !a.dead);
   p.god = true; foe.x = p.x - 200; foe.y = p.y;
+  r.thrown.length = 0;                       // his own from above may lie close by, where a wall stopped it
   r.thrown.push({ id: 9001, d, kind: 'frag', x: p.x - 40, y: p.y, sx: p.x - 40, sy: p.y, tx: p.x - 40, ty: p.y, t: 0.3, fly: 0.2, fuse: 3, by: foe, landed: true, z: 0 });
   r.clouds.push({ id: 9002, kind: 'fire', x: p.x + 20, y: p.y, r: 70, R: 70, t: 2, dur: 5, by: foe, dps: 0.0001, next: 99 });
   (await import('/js/core/events.js')).emit('radio', { a: foe, phase: 'start' });
