@@ -299,7 +299,7 @@ const boss = { x: 78, y: 12, guards: 3, name: '霧角', holds: 1 };   // holds: 
 
 const map = {
   id: 'cape', name: '鴎崎検疫岬', nameEn: 'Kamomezaki Quarantine Cape', hint: '巻揚機制御盤は断崖索道駅', minLevel: 7,
-  strayCap: 17,   // the hardest of the four: three more than elsewhere
+  strayCap: 17,   // the hardest of the four: elsewhere 14 at the most (RAID.strayCap)
   rows: grid.map((row) => row.join('')),
   zones, extracts, switches, playerSpawns, aiSpawns, boss,
   tower, cistern, cable, seawall, props, decals,
