@@ -36,7 +36,9 @@ import { SORTS, better, bestFind, bulkSale, facets, filterName, finder, groupKin
 import { buildCard, isGear, useWord, wholeRows, wornLike } from './invcard.js';
 import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.js';
 import { bodyPane, stateWord } from './bodyui.js';
-import { focusIn, leaveTo, moveFocus, trapTab } from './invkeys.js';
+import { focusIn, leaveTo, trapTab } from './invkeys.js';
+import { Hover } from './hover.js';
+import { codeOf } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 
@@ -2117,13 +2119,16 @@ let press = null;     // pending press { s, pid, type, x0, y0, x, y, it, el, tim
 let drag = null;      // active drag
 let lastTap = null;   // { s, it, el, t, timer }
 let ghost = null, rotBtn = null, listening = false;
+let mouseLast = false, noMenu = false, turnT = 0;   // the last press was one of a mouse; its right button has just turned an item
 const PAD = 'pad';    // the pid of a drag with the controller
 
 function onDown(s, e) {
   if (s.mode === 'raid') e.stopPropagation();
+  mouseLast = e.pointerType === 'mouse';
   if (drag) return;                                  // a second finger never steals a drag
   if (press) { if (e.pointerId !== press.pid) cancelPress(); else return; }
-  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  noMenu = false;
+  if (e.pointerType === 'mouse' && (e.button !== 0 || (e.ctrlKey && !e.shiftKey && !e.altKey))) return;   // the right button brings the card (onMenu); on a Mac also with Ctrl
   const t = e.target;
   if (s.cardEl && !s.cardEl.contains(t)) s.closeCard();
   if (!t || !t.closest) return;
@@ -2136,7 +2141,7 @@ function onDown(s, e) {
     if (shut) s.msg(s.slotShut(shut._slot), 'info', 3.2);
     return;
   }
-  press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: lay(e.clientX), y0: lay(e.clientY), x: lay(e.clientX), y: lay(e.clientY), it: el._it, el, timer: 0 };
+  press = { s, pid: e.pointerId, type: e.pointerType || 'mouse', x0: lay(e.clientX), y0: lay(e.clientY), x: lay(e.clientX), y: lay(e.clientY), it: el._it, el, timer: 0, quick: e.shiftKey, wear: e.altKey };
   if (press.type !== 'mouse') press.timer = setTimeout(onLongPress, LONG_MS);
   else e.preventDefault();
 }
@@ -2156,7 +2161,10 @@ function onLongPress() {
 function onMove(e) {
   if (drag) {
     if (e.pointerId !== drag.pid) return;
+    // the left button came up while the right one was down (no pointerup then), or somewhere nobody has told us of
+    if (drag.type === 'mouse' && e.isTrusted && !(e.buttons & 1)) { endDrag(e.buttons !== 0); return; }
     drag.x = lay(e.clientX); drag.y = lay(e.clientY);
+    if (drag.type === 'mouse' && e.button === 2 && (e.buttons & 2)) { noMenu = true; rotateDrag(); return; }   // a second button is told of as a move
     moveDrag();
     return;
   }
@@ -2169,7 +2177,7 @@ function onMove(e) {
 }
 
 function onUp(e) {
-  if (drag) { if (e.pointerId === drag.pid) endDrag(true); return; }
+  if (drag) { if (e.pointerId === drag.pid) endDrag(drag.type !== 'mouse' || inWindow(e)); return; }   // let go outside the window: nothing is done
   if (!press || e.pointerId !== press.pid) return;
   const p = press;
   cancelPress();
@@ -2181,8 +2189,38 @@ function onCancel(e) {
   if (press && e.pointerId === press.pid) cancelPress();
 }
 
+const inWindow = (e) => e.clientX >= 0 && e.clientY >= 0 && e.clientX < innerWidth && e.clientY < innerHeight;
+
+/** Shift + click moves it on as a double click does, Alt + click puts it on or takes it off: both at once. */
+function shortcut(p) {
+  if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; }
+  const { s, it } = p, why = p.wear ? s.lockedWhy(it) : '';
+  s.closeCard();
+  if (p.quick) s.quickMove(it);
+  else if (why) s.msg(why, 'warn');
+  else if (isGear(def(it))) s.equipAction(it);
+  else { App.sfx('ui_error'); s.msg('身につける物ではない', 'info'); }
+}
+
+/** The right mouse button: the card of the item at the pointer, at once. The browser's own menu stays away from the bags, but not from what can be written in. */
+function onMenu(e) {
+  const t = e.target, s = [raidS, hubS].find((q) => q && q.root && t && t.closest && q.root.contains(t));
+  if (drag || noMenu) { e.preventDefault(); return; }
+  if (!s || t.closest('input') || (e.pointerType ? e.pointerType !== 'mouse' : !mouseLast)) return;
+  e.preventDefault();
+  if (t.closest('.icard, .iback')) return;
+  cancelPress();
+  const el = t.closest('.ii, .lr'), it = el && el._it, at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY - 24, width: 4, height: 0 }) };
+  s.closeCard();
+  if (!it) return;
+  if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; }
+  App.sfx('ui_click');
+  s.openCard(it, at);
+}
+
 function onTap(p) {
   const now = performance.now();
+  if (p.quick || p.wear) { shortcut(p); return; }
   if (lastTap && lastTap.it === p.it && lastTap.s === p.s && now - lastTap.t < DBL_MS + 60) {
     clearTimeout(lastTap.timer);
     lastTap = null;
@@ -2204,12 +2242,17 @@ function onTap(p) {
 function ensureGlobals() {
   if (listening) return;
   listening = true;
+  Hover.init();
   window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('pointerup', onUp, { passive: true });
   window.addEventListener('pointercancel', onCancel, { passive: true });
   window.addEventListener('keydown', onKey, true);
-  window.addEventListener('mousedown', (e) => { if (drag && e.button === 2) { e.preventDefault(); rotateDrag(); } }, true);
-  window.addEventListener('contextmenu', (e) => { if (drag) e.preventDefault(); }, true);
+  window.addEventListener('wheel', (e) => {                // with an item in the hand the wheel turns it, a notch once
+    if (!drag || drag.type !== 'mouse' || e.ctrlKey) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.deltaY && performance.now() - turnT > 160) { turnT = performance.now(); rotateDrag(); }
+  }, { capture: true, passive: false });
+  window.addEventListener('contextmenu', onMenu, true);
   window.addEventListener('blur', () => { if (drag) endDrag(false); cancelPress(); });
   ghost = h('div', 'inv-ghost ii');
   const gi = h('img', 'ii-i');
@@ -2226,9 +2269,10 @@ function ensureGlobals() {
 }
 
 function onKey(e) {
+  if (e.defaultPrevented) return;                          // the ring has used it (padnav.js)
   const k = e.key;
   if (drag) {
-    if (k === 'r' || k === 'R') { rotateDrag(); e.preventDefault(); e.stopPropagation(); }
+    if (codeOf(e) === 'KeyR') { rotateDrag(); e.preventDefault(); e.stopPropagation(); }
     else if (k === 'Escape' || k === 'Esc') { endDrag(false); e.preventDefault(); e.stopPropagation(); }
     return;
   }
@@ -2239,13 +2283,6 @@ function onKey(e) {
     if (k === 'Tab' && (!box || s === raidS)) return;   // in a raid Tab opens and closes the bags
     const stay = () => { e.preventDefault(); e.stopPropagation(); };
     if (k === 'Tab') { trapTab(box, e.shiftKey); stay(); return; }
-    if (box) { if ((k === 'ArrowDown' || k === 'ArrowUp') && document.activeElement?.type !== 'range') { trapTab(box, k === 'ArrowUp'); stay(); } return; }
-    const at = document.activeElement, item = at && at.closest && at.closest('.ii, .lr');
-    if ((k === 'Enter' || k === ' ') && item && item._it && s.root.contains(item)) {
-      stay();
-      App.sfx('ui_click');
-      if (e.shiftKey) { const it = item._it; s.quickMove(it); leaveTo(s.elOf(it), s.root); } else { s.openCard(item._it, item); if (s.cardEl) focusIn(s.cardEl); }
-    } else if (k.startsWith('Arrow') && (s === raidS || (at && s.root.contains(at) && at.tagName !== 'INPUT'))) { if (moveFocus(s.root, k)) stay(); }
     return;
   }
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
@@ -2571,6 +2608,19 @@ export const Bags = {
   /** The session that can be seen: over a raid, or in the open 倉庫 tab. */
   get s() { return raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.clientWidth ? hubS : null; },
   get drag() { return drag && drag.pid === PAD ? drag : null; },
+  /** The mouse or a finger carries an item. */
+  get carried() { return !!drag && drag.pid !== PAD; },
+  /** Drop an item in a raid, without opening its card. */
+  toss(it) {
+    const s = this.s, loc = s && s.mode === 'raid' ? s.locate(it) : null;
+    if (!loc) return false;
+    const why = s.lockedWhy(it);
+    if (why) { s.msg(why, 'warn'); return true; }
+    if (s.ownerOf(loc) === 'loot') return false;
+    Hover.hide();
+    if (s.dropToGround(it)) App.sfx('drop', { kind: itemSoundOf(def(it)) });
+    return true;
+  },
   /** Take up the item of an element. */
   lift(el) {
     const s = this.s;

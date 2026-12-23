@@ -83,7 +83,7 @@ export function problems(touch) {
   const vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return null; const s = getComputedStyle(e); if (s.visibility === 'hidden' || +s.opacity < 0.05) return null; const r = box(e); return r.width > 1 && r.height > 1 ? r : null; };
   const boxes = [];
   const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
-  add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.ha', 'tile of the controller'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
+  add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.ha', 'tile of the controller'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-keys', 'keys'); add('.hw-k', 'key at the gun'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
   const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]);
   const ex = vis(document.querySelector('#hud .hx-name'));
   if (ex && ex.height > 34) out.push('the name of the exit takes more than two lines');

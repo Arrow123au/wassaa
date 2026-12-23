@@ -192,7 +192,7 @@ async function run(browser, W, H) {
   check(D + 'Escape closes the pane and nothing else', await look(() => !document.querySelector('.ipane') && !!document.querySelector('.inv-hub')));
   // ---- keyboard: into a grid, from item to item, card, back
   await look(() => document.querySelector('.inv-hub .inv-slots').focus());
-  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
   const kb = await look(() => { const e = document.activeElement; return { it: e._it && e._it.id, lab: e.getAttribute('aria-label'), role: e.getAttribute('role') }; });
   await page.keyboard.press('Enter'); await wait(60);
   const kc = await look(() => ({ card: !!document.querySelector('.icard'), in: !!document.activeElement.closest('.icard') }));

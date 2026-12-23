@@ -430,10 +430,9 @@ export class Actor {
     return w.ld.n - had;
   }
 
-  /** Switch to the other weapon slot. */
-  startSwap(raid) {
-    if (this.dead || this.swap || this.heal || this.toss) return false;
-    const to = this.wi === 0 ? 1 : 0;
+  /** Switch to the other weapon slot, or to a certain one: the one in hand stays, nothing happens then. */
+  startSwap(raid, to = this.wi === 0 ? 1 : 0) {
+    if (this.dead || this.swap || this.heal || this.toss || to === this.wi) return false;
     if (!this.weapons[to]) { if (this.kind === 'player') emit('toast', { msg: (to === 0 ? 'メイン' : 'サブ') + '武器がない', kind: 'warn' }); return false; }
     if (this.reload) this.reload = null;
     const d = gunDef(this.weapons[to]);

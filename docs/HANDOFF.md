@@ -73,7 +73,8 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | シミュレーション（4マップを歩いて脱出） | `node tests/sim.test.mjs` |
   | 敵AI（1件の node テストとして実行され、中に数十のチェックがある） | `node tests/ai.test.mjs` |
   | E2E（Chromium で iPhone 横・縦・デスクトップ。4マップに出撃） | `node tools/smoke.mjs --shots` |
-  | タッチ・キーボード・コントローラーの入力 E2E（115件） | `node tests/input.e2e.mjs` |
+  | タッチ・キーボード・コントローラーの入力 E2E（116件） | `node tests/input.e2e.mjs` |
+  | キーボードだけで、またマウスで遊ぶ E2E（タイトルから結果まで、レイドのすべてのキー、割り当て、日本語入力、キーの絵の持ち替え、品物の要点・右クリック・ドラッグ。2つの画面サイズで約140件） | `node tests/keys.e2e.mjs` |
   | コントローラーだけで遊ぶ E2E（タイトルから結果まで、買い物と設定、枠が飛ばないこと、48の画面で押せる物のすべてに枠が届くか。5つの画面サイズ） | `node tests/pad.e2e.mjs` |
   | セーブ同期 E2E（25件。偽のクラウドを複数の「端末」で共有。中断したレイドと、遊んでいる途中の更新の扱いも） | `node tests/sync.e2e.mjs` |
   | 隠れ家 E2E（110件。縦・横・小さい横の3画面で、建設・製作・回収・金庫・売却） | `node tests/hideout.e2e.mjs` |

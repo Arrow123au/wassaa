@@ -340,6 +340,7 @@ export function sheet(html, { cls = '', label = '', click } = {}) {
   };
   const keys = (e) => {
     if (!root.isConnected) { s.close(); return; }                        // another dialog took its place
+    if (e.defaultPrevented) return;                                      // the ring has used it (padnav.js)
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); s.close(); return; }
     if (e.key !== 'Tab') return;
     const all = [...root.querySelectorAll(FOCUSABLE)].filter((b) => b.offsetParent), at = all.indexOf(document.activeElement);

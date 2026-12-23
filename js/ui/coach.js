@@ -12,6 +12,7 @@ import { HUD } from './hud.js';
 import { InvUI } from './invui.js';
 import { modalOpen } from './dialog.js';
 import { Input } from '../core/input.js';
+import { byKeys } from './padglyph.js';
 import { PLAYER } from '../config.js';
 import { throwPick } from '../raid/throw.js';
 
@@ -47,7 +48,7 @@ export const TIPS = {
   pay: '有料の脱出地点はCRを払えば通れる。払った額は戻らない',
 };
 
-/** The same with a controller in the hands, where the buttons are others. */
+/** The same with a controller, or with keys and mouse: there are no buttons on the screen, the signs show those of the hand. */
 export const TIPS_PAD = {
   inv: '{triangle}で品を持ち、{ok}で置く。{square}ならすぐに移せる。セーフポーチの中身は倒れても残る',
   bleed: '出血している。{do:heal}で止血しろ',
@@ -55,7 +56,12 @@ export const TIPS_PAD = {
   throw: '{do:throw}を押したまま{rs}で狙える。離すと投げる',
   jam: '弾が詰まったら{do:reload}。傷んだ銃ほどよく詰まる。修理はヨイチの店で',
 };
-const words = (id) => (Input.state.pad && TIPS_PAD[id]) || TIPS[id];
+/** … where the mouse does it another way. */
+export const TIPS_KEYS = {
+  inv: '品物をドラッグ。{ShiftLeft}を押してクリックすれば、すぐに移せる。セーフポーチの中身は倒れても残る',
+  throw: '{do:throw}を押したまま{mouse}で狙える。離すと投げる',
+};
+const words = (id) => (byKeys() && TIPS_KEYS[id]) || ((Input.state.pad || byKeys()) && TIPS_PAD[id]) || TIPS[id];
 
 let raid = null, active = false, early = false, queue = [], since = GAP, tRaid = 0, calm = 0;
 let offs = [];
@@ -151,7 +157,7 @@ export const Coach = {
       if (it && it.type === 'switch') want('switch');
       if (it && it.type === 'pay') want('pay');
       if (atLock(r)) want('lock');
-      if (tRaid > 20 && tRaid % 1 < dt && (isTouch() || Input.state.pad) && !seen().throw && throwPick(p)) want('throw');   // walks through the bags: once a second
+      if (tRaid > 20 && tRaid % 1 < dt && (isTouch() || Input.state.pad || byKeys()) && !seen().throw && throwPick(p)) want('throw');   // walks through the bags: once a second
       if (low(p)) want('lowhp');
       const b = p.body;
       if (b) { if (b.water < 35) want('water'); if (b.energy < 35) want('food'); if (some(b.frac)) want('frac'); }

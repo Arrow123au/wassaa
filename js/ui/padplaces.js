@@ -1,7 +1,9 @@
 // The places where the controller does more than go from button to button (padnav.js): the hub with its 倉庫, the bags of a raid and
 // the map. On an item × opens its card, □ moves it on as a double tap does, △ takes it into the hand. In the hand it goes from cell
 // to cell and over the edge into the next grid; × puts it down, □ turns it, L2 and R2 take it to the next free place, ○ calls it off.
+// The keyboard does the same through the same ring: Enter, M, Space; in the hand Space or Enter, R, Q and E, Esc; in a raid X drops an item.
 import { Pad } from '../core/pad.js';
+import { Keys } from '../core/keys.js';
 import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
@@ -10,6 +12,7 @@ import { findSpace } from '../game/inventory.js';
 import { def } from '../game/itemutil.js';
 import { PadNav, boxOf, cost, visible } from './padnav.js';
 import { Bags, InvUI } from './invui.js';
+import { Hover } from './hover.js';
 import { isGear } from './invcard.js';
 import { Screens } from './screens.js';
 import { HUD } from './hud.js';
@@ -203,14 +206,30 @@ function legendBags(s, el) {
   if (!it) return bare(s) && el && el.matches('.iq') ? [['l2 r2', '欄']] : null;
   const l = [[Pad.ok, '詳細']], w = quickWord(s, it);
   if (w) l.push(['square', w]);
-  l.push(['triangle', '持つ'], ['l2 r2', '欄']);
+  l.push(['triangle', '持つ']);
+  if (PadNav.byKey && canToss(s, it)) l.push(['KeyX', '捨てる']);
+  l.push(['l2 r2', '欄']);
   return l;
+}
+
+const canToss = (s, it) => { const loc = s.mode === 'raid' && s.locate(it); return !!loc && s.ownerOf(loc) !== 'loot' && !s.lockedWhy(it); };
+/** Keys that no button of the controller stands for. el: what the ring is around, null while the mouse is in use: then it is about what lies under it. */
+function keysIn(s, code, el) {
+  if (!s) return false;
+  if (Bags.drag && hold) { if (code === 'KeyR') pressHand('square'); return code === 'KeyR' || code === 'KeyM'; }
+  const it = bare(s) ? itemOf(el || Hover.el) : null;
+  if (!it) return false;
+  if (code === 'KeyM' && el) return pressBags(s, el, 'square');
+  if (code === 'KeyX' || code === 'Delete') return Bags.toss(it);
+  return false;
 }
 
 /** What the two places with bags have in common; s(): the session, or null. */
 const withBags = (s, more) => ({
   move: (dir) => { awaited = null; if (!Bags.drag || !hold) return false; moveHand(dir); return true; },
   holds: () => !!(Bags.drag && hold),
+  busy: () => Bags.carried,
+  keys: (code, el) => keysIn(s(), code, el),
   sub: () => (bare(s()) ? '欄' : ''),
   scroll: (dt) => (Bags.drag && hold ? rush(dt) : false),
   frame() {
@@ -288,6 +307,7 @@ const map = {
   press(el, b) { if (b !== 'back' && b !== 'create' && b !== Pad.buttonOf('map') && !(b === 'ok' && !el && Pad.buttonOf('map') === Pad.ok)) return false; shutMap(); return true; },
   move(dir) { if (Pad.buttonOf('map') !== dir || !Pad.held(dir)) return false; shutMap(); return true; },
   legend(el) {
+    if (PadNav.byKey) return [...(el ? [[Pad.ok, '決定']] : []), [Keys.keyOf('map') + ' ' + Pad.back, '閉じる']];
     const l = [], b = Pad.buttonOf('map');
     if (el) l.push([Pad.ok, '決定']);
     if (PadNav.scrollable()) l.push(['rs', 'スクロール']);
@@ -300,5 +320,5 @@ const map = {
 export function addPlaces() {
   for (const p of [bags, map, hub]) PadNav.add(p);
   // the finger or the mouse takes over, or the controller is gone: nobody could put down what it holds, and nothing else could be taken up
-  on('pad_used', (e) => { if (!e.on && hold) { hold = null; if (Bags.drag) Bags.end(false); } });
+  for (const ev of ['pad_used', 'keys_ring']) on(ev, (e) => { if (!e.on && hold) { hold = null; if (Bags.drag) Bags.end(false); } });
 }

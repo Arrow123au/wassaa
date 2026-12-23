@@ -28,7 +28,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 - 日本語で短く、くだけすぎない。確認ダイアログは敬体（〜しますか？／〜です）。それ以外のボタン・説明・トーストは、常体か体言止め。
 - 用語：セーフポーチは「倒れても残る」、品物の助数詞は「点」、制御盤は「起動する」、体力は「HP」、「全部」は「すべて」、赤い灯は「発炎筒」（「発煙筒」とは書かない）、出口は「脱出地点」、鍵のかかった部屋は「保管庫」。プレイヤーの呼び名は出さないか「客」「同業者」（「ランナー」は他のゲームの用語なので使わない）。使わない語は `tests/words.test.mjs` が見つける。
 - 拠点の画面の文は、`js/ui/dialog.js` の `ph()`（見出しやラベル）、`nm()`（品物の名前）、`tx()`（説明文）に通す。行の終わりに1文字だけ残らず、値段やカタカナの語が途中で切れない。`tx()` は文節で折り返す。`ph()` は句読点と `|` の所でだけ折り返すので、狭い列に長い句を置くときは `|` を足す。
-- **コントローラーでも操作できること**：押せる物は `<button>` で作る。新しい画面は `tests/pad.e2e.mjs` の `SCENES` に足す（決まりは `docs/SYSTEMS.md` §17）。
+- **コントローラーでも操作できること**：押せる物は `<button>` で作る。新しい画面は `tests/pad.e2e.mjs` の `SCENES` に足す（決まりは `docs/SYSTEMS.md` §17）。キーボードも同じ枠を動かすので、これで両方に届く。文の中のボタンやキーは `signed()` で書く。
 - **大きい画面でも崩れないこと**：iPad とパソコンでは、同じ配置を大きく描く。`getBoundingClientRect()` や `clientX` は `js/core/scale.js` の `rectOf()`・`lay()` で直してから使い、CSS では `vw`・`vh` の代わりに `var(--vw)`・`var(--vh)` を使う（`docs/SYSTEMS.md` §19）。
 - 狭い場所（ボタン、チップ、HUD）からはみ出さないか、`node tools/smoke.mjs --shots` の画面写真（`.shots/`）で確かめる。
 
@@ -53,6 +53,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 難度と収支の測定（マップ・敵・装備・値段を変えたときだけ。合否はなく、数字を `docs/SYSTEMS.md` §14 と比べる） | `node tools/autoplay.mjs <マップ> 150`、`node tools/career.mjs --n=12 --raids=30` |
 | E2E（Chromium で iPhone 横・縦・デスクトップ。画面写真は `.shots/`） | `node tools/smoke.mjs --shots` |
 | タッチ・キーボード・コントローラーの入力 E2E | `node tests/input.e2e.mjs` |
+| キーボードだけ、またはマウスで遊ぶ E2E | `node tests/keys.e2e.mjs` |
 | コントローラーだけで遊ぶ E2E（5つの画面サイズ。すべての画面で、押せる物のすべてに枠が届くか） | `node tests/pad.e2e.mjs` |
 | セーブ同期 E2E | `node tests/sync.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |

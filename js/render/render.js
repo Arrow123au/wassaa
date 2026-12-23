@@ -72,7 +72,7 @@ const CHUNK_MAX_PX = 1024;
 const LRU_MIN = 12;                     // chunk canvases kept around at least
 const CAM_EDGE = 0.55;                   // the camera may show up to this fraction of the half view beyond the map edge
 const EDGE_T = 14;                      // tiles beyond the map border until the fog bank is closed (≥ what the camera shows)
-const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOVE = 42, LOOK_IDLE = 14;
+const LOOK_AIM = 72, LOOK_AIM_FULL = 112, LOOK_FIRE = 124, LOOK_MOUSE = 128, LOOK_MOUSE_AIM = 190, LOOK_MOVE = 42, LOOK_IDLE = 14;
 const LASER_LEN = 160;                  // the aiming line every gun has; a fitted laser reaches as far as the shot
 const LAMP_LEN = [0, 260, 300, 350];    // px a lamp lights, by its strength
 const SCOPE_REF = ((VISION && VISION.scopeDeg) || 34) * 0.5 * DEG;   // half angle of the wedge sprite (raid.view.half at 1x)
@@ -687,10 +687,12 @@ function updateCamera(raid, dt) {
   let tx = 0, ty = 0, kLook = 3.2;
   if (st && st.mouse && st.mouse.active && !st.touch && raid.state === 'play' && !p.dead) {
     // mouse: lead toward the cursor (screen offset from the view centre → world px)
-    tx = (st.mouse.x - cssW * 0.5) / zoom * 0.3;
-    ty = (st.mouse.y - cssH * 0.5) / zoom * 0.3;
+    // with the right button held (aimActive) it looks farther ahead
+    const k = st.aimActive ? 0.45 : 0.3, far = st.aimActive ? LOOK_MOUSE_AIM : LOOK_MOUSE;
+    tx = (st.mouse.x - cssW * 0.5) / zoom * k;
+    ty = (st.mouse.y - cssH * 0.5) / zoom * k;
     const l = Math.sqrt(tx * tx + ty * ty);
-    if (l > LOOK_MOUSE) { tx *= LOOK_MOUSE / l; ty *= LOOK_MOUSE / l; }
+    if (l > far) { tx *= far / l; ty *= far / l; }
     kLook = 4.5;
   } else if (st && st.aimActive && st.aimMag > 0.12 && !p.dead) {
     const L = st.fire ? LOOK_FIRE : LOOK_AIM + (LOOK_AIM_FULL - LOOK_AIM) * clamp((st.aimMag - 0.12) / 0.5, 0, 1);
@@ -1400,7 +1402,7 @@ function drawLaser(map, p, st) {
   if (len < 3) return;
   const g = ctx;
   const firing = !!st.fire;
-  let base = (stickAim ? 0.82 : 0.4) * (p.laser ? 0.45 : 1);     // a real laser is the better line
+  let base = (stickAim || st.aimActive ? 0.82 : 0.4) * (p.laser ? 0.45 : 1);     // a real laser is the better line
   if ((typeof p.busy === 'function' && p.busy()) || p.sprinting) base *= 0.35;
   const col = firing ? RED : BONE;
   const lw = 1.5 / zoom;
@@ -1599,7 +1601,7 @@ function drawOverlays(raid, map, p, t) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawMarks(raid, t);
   if (raid.extracting && !p.dead) drawExtractRing(raid, p, t);
-  if (playing && st && st.mouse && st.mouse.active && !st.touch) drawCrosshair(p, st);
+  if (playing && st && st.mouse && st.mouse.active && !st.touch && st.on !== false) drawCrosshair(p, st);
   g.globalAlpha = 1;
 }
 

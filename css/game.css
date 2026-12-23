@@ -85,8 +85,8 @@ img, canvas, svg { display: block; }
 }
 /* what lies above the layers has a place of its own in the window (its distances from the edges are * --z); `scale` comes on top of the
    `transform` that a rule or a script gives it, so that this one counts in px of the page */
-.scaled :is(#toasts, #err, #fps, #padring, #padbar, .inv-ghost, .inv-rot) { scale: var(--z); }
-.scaled :is(#padring, .inv-ghost) { transform-origin: 0 0; }
+.scaled :is(#toasts, #err, #fps, #hover, #padring, #padbar, .inv-ghost, .inv-rot) { scale: var(--z); }
+.scaled :is(#hover, #padring, .inv-ghost) { transform-origin: 0 0; }
 .scaled :is(#padbar, #err, .inv-rot) { transform-origin: 0 100%; }
 
 /* ---- screens */

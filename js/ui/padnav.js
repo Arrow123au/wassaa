@@ -3,12 +3,16 @@
 // the foot of the screen says what the buttons do here. It works on whatever the screens draw: buttons, inputs, items, [data-pad].
 // Places that do more with the buttons (the bags, the hub) hand in what they know with add(): padplaces.js.
 // Everything happens in update(), once a frame. Nothing is to be seen until a controller is used.
+// The keyboard is one more hand for the same ring: the first arrow key brings it up, the mouse or a finger sends it away. Enter decides,
+// Space too (an item it takes into the hand), M moves an item on, Q and E turn the tabs over; Esc goes back as it always does. A key
+// works at once, in key(); what a held one goes on doing is left to update().
 import { Pad } from '../core/pad.js';
+import { codeOf } from '../core/keys.js';
 import { emit, on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
 import { UI, rectOf } from '../core/scale.js';
-import { glyph, repaint } from './padglyph.js';
+import { glyph, keycap, repaint } from './padglyph.js';
 
 const SEL = 'button, a[href], input:not([type="hidden"]), select, summary, [role="button"], [role="option"], [tabindex="0"], [data-pad], .ii, .lr';
 const NOT = '.ig, .inv-slots, [data-nopad]';                              // whole grids: one stop each for the keyboard, not for the ring
@@ -32,9 +36,11 @@ let shown = false, ringBox = '', shownBar = '', barT = 0;
 let acted = false;              // the controller was in use in the frame before
 let dir = '', dirT = 0, dirN = 0, stickDir = '', rep = false, okT = 0, guardT = 0, wary = false, frameN = 0, pressN = -9;
 let late = false;               // a direction was held when this place came up (the walk, the button that opened it): it counts only after it has been let go
+let byKey = false;              // the keyboard carries the ring
+const down = new Set();         // the keys it holds: arrows, and Enter or Space
 let hunt = null;                // { d, n }: the list has been scrolled on, look again
 let lane = null;                // the row and the column along which the ring has come through a grid of items: { x, y } px from the corner of cur
-let seize = null;               // { fn, until, el, line }: the settings want to know the next button (capture)
+let seize = null;               // { fn, until, el, line, keys }: the settings want to know the next button, or the next key (capture)
 const memory = new Map();       // place key -> mark
 
 // ------------------------------------------------------------------ looking around
@@ -279,11 +285,19 @@ function showBar(v) {
 function drawBar(t) {
   if (t < barT) return;
   barT = t + 300;
-  const l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + UI.w + JSON.stringify(l);
+  let l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual();
+  if (byKey) l = l.filter(([b]) => b !== 'rs');                   // the wheel scrolls, and the ring takes the list along
+  const key = Pad.state.kind + byKey + UI.w + JSON.stringify(l);
   if (key === shownBar) return;
   shownBar = key;
-  bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + String(names).split(' ').map((n) => glyph(n)).join('') + '<b>' + word + '</b></span>').join('');
+  bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + picsOf(String(names)) + '<b>' + word + '</b></span>').join('');
   fitBar();
+}
+/** The buttons of the line, or the keys that do the same here. */
+function picsOf(names) {
+  if (!byKey) return names.split(' ').map((n) => glyph(n)).join('');
+  const held = !!(place && place.holds && place.holds()), KEY = { [Pad.ok]: 'Enter', [Pad.back]: 'Escape', square: held ? 'KeyR' : 'KeyM', triangle: 'Space', dpad: 'arrows', dpadx: 'arrowsx', l1: 'KeyQ', r1: 'KeyE', l2: 'KeyQ', r2: 'KeyE' };
+  return (names === 'l2 r2' && !held && place && place.tabs ? keycap('ShiftLeft') : '') + names.split(' ').map((n) => keycap(KEY[n] || n)).join('');
 }
 const SPARE = ['rs', 'dpad', 'l1 r1', 'l2 r2'];                             // what a narrow line does without, the first first
 /** On a narrow phone closer together, and what then still does not fit goes. */
@@ -403,6 +417,7 @@ function scrollBy(dt) {
 
 /** The direction held this frame, d-pad before stick, '' for none. */
 function heldDir() {
+  if (byKey) { let d = ''; for (const c of down) if (ARROW[c]) d = ARROW[c]; return d; }
   for (const d of DIRS) if (Pad.held(d)) return d;
   const s = Pad.state;
   if (s.lm < (stickDir ? STICK_OFF : STICK_ON)) { stickDir = ''; return ''; }
@@ -435,13 +450,113 @@ function buttons(t, dt) {
   if (Pad.take(Pad.ok)) {
     rep = !!(cur && cur.closest('[data-padrep]')); okT = t + PRESS_FIRST;
     if (!has('ok')) press(cur);
-  } else if (rep && Pad.held(Pad.ok)) { if (t >= okT && cur && cur.isConnected && cur.closest('[data-padrep]')) { okT = t + PRESS_NEXT; press(cur); } } else rep = false;
+  } else if (rep && (Pad.held(Pad.ok) || (byKey && (down.has('Enter') || down.has('Space'))))) { if (t >= okT && cur && cur.isConnected && cur.closest('[data-padrep]')) { okT = t + PRESS_NEXT; press(cur); } } else rep = false;
   if (Pad.take(Pad.back) && !has('back')) { const f = writing(); if (f) f.blur(); else App.back(); }
   for (const b of OTHERS) if (Pad.hit(b) && has(b)) Pad.take(b);
   if (p === dialog && Pad.take('options')) App.back();             // the raid must not hear it: it would clear the dialog away unanswered
   const by = Pad.take('r1') ? 1 : Pad.take('l1') ? -1 : 0, sub = Pad.take('r2') ? 1 : Pad.take('l2') ? -1 : 0;
   if (by && !has(by > 0 ? 'r1' : 'l1')) turn(p.tabs ? p.tabs() : null, by);
   if (sub && !has(sub > 0 ? 'r2' : 'l2')) turn(subs(), sub);
+}
+
+// ------------------------------------------------------------------ the keyboard
+const ARROW = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const TURNS = { KeyQ: -1, PageUp: -1, KeyE: 1, PageDown: 1 };
+const MOD = /^(Control|Alt|Meta|Shift)/;
+
+function setKeys(v) {
+  if (byKey === v) return;
+  byKey = v; barT = 0;
+  if (!v) down.clear();
+  document.body.classList.toggle('keynav', v);
+  emit('keys_ring', { on: v });
+}
+
+/** The thing that has the focus, if the ring can lie around it: the keys go on from where the mouse or Tab has been. */
+function focused(el) {
+  const all = things();
+  if (all.includes(el)) return el;
+  const own = el && el.matches && el.matches(NOT) ? all.filter((e) => el.contains(e)) : [];
+  return own.find((e) => e._it) || own[0] || null;
+}
+
+/** A key goes down: is it one for the menus? All others are left to those who listened before (input.js, screens.js, the dialogs). */
+function key(e) {
+  if (!ring || e.defaultPrevented || e.isTrusted === false) return false;
+  const code = codeOf(e), t = performance.now();
+  if (seize) {
+    if ((e.ctrlKey || e.metaKey || e.altKey) && !MOD.test(code)) return false;
+    if (e.repeat) return true;
+    const { fn, keys } = seize;
+    seize = null; guardT = t + SETTLE; barT = 0;
+    down.add(code); dir = heldDir(); late = true;
+    fn(keys && code !== 'Escape' ? code : '');
+    return true;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  const act = document.activeElement, field = typed(e.target) || typed(act) ? act : null, d = ARROW[code];
+  if (field && (e.isComposing || e.keyCode === 229 || (d !== 'up' && d !== 'down'))) return false;                  // what is written stays with the field
+  if (e.repeat) return byKey && !!place && (!!d || code === 'Enter' || code === 'Space');                          // held ones go on in update()
+  const [p, el] = findPlace();
+  if (!p || (p.busy && p.busy())) return false;
+  const on = byKey, item = act && act._it && el.contains(act);
+  const start = () => { setKeys(true); return look(t); };
+  if (d) {
+    const from = on ? null : act;
+    down.delete(code); down.add(code);
+    if (!start()) return false;
+    dir = d; dirT = t + REP_FIRST; dirN = 0; late = false; hunt = null;
+    if (!on) {                                                      // the first one shows the ring, and goes on from where the focus is
+      const f = focused(from);
+      if (!f || (!f._it && place.first && place.first(things()))) return true;             // where the screen itself has put the focus is no choice of the player's
+      focus(f);
+      if (f !== from) return true;
+    }
+    step(d); drawRing();
+    return true;
+  }
+  const by = TURNS[code];
+  if (by) {
+    const held = p.holds && p.holds();
+    if (p.tabs && !e.shiftKey && !held) { if (!on) { place = place || p; rootEl = rootEl || el; } turn(p.tabs(), by); return true; }
+    if (!on && !p.press) return false;
+    if (!start()) return false;
+    if (!(place.press && place.press(cur, by > 0 ? 'r2' : 'l2'))) turn(subs(), by);
+    return true;
+  }
+  if (!on && item && (code === 'Enter' || code === 'Space' || code === 'KeyM')) { if (!start()) return false; focus(act); }   // Tab has led to it
+  if (!byKey) return !!(p.keys && p.keys(code, null, e));
+  if (!look(t)) return false;
+  if (place.keys && place.keys(code, cur, e)) { barT = 0; return true; }
+  const has = (b) => !!(place.press && place.press(cur, b)), held = place.holds && place.holds();
+  if (code === 'Escape') return !!held && has('back') ? true : place !== dialog && has('back');
+  if (code !== 'Enter' && code !== 'Space') return false;
+  if (!cur && !held) return false;
+  down.add(code);
+  if (t < guardT || document.body.classList.contains('scr-fresh')) { if (wary) guardT = Math.max(guardT, t + QUIET); return true; }
+  pressN = frameN; barT = 0;
+  if (cur && cur._it && !held && (code === 'Space' || e.shiftKey)) { has(code === 'Space' ? 'triangle' : 'square'); return true; }
+  rep = !!(cur && cur.closest('[data-padrep]')); okT = t + PRESS_FIRST;
+  if (!has('ok')) press(cur);
+  return true;
+}
+
+function listen() {
+  window.addEventListener('keydown', (e) => { if (key(e) && e.cancelable) e.preventDefault(); }, true);
+  window.addEventListener('keyup', (e) => {
+    const code = codeOf(e);
+    if (down.delete(code) && !ARROW[code] && e.cancelable) e.preventDefault();       // Space would press the button once more when it comes up
+    if (e.key === 'Meta') down.clear();
+  }, true);
+  window.addEventListener('blur', () => down.clear());
+  window.addEventListener('pointerdown', () => setKeys(false), { capture: true, passive: true });
+  let way = 0, wayT = 0;                                                             // a mouse that is only touched, or a list that moves under it, is no hand
+  window.addEventListener('pointermove', (e) => {
+    if (!byKey || e.pointerType !== 'mouse') return;
+    if (e.timeStamp - wayT > 250) way = 0;
+    wayT = e.timeStamp; way += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (way > 24) { way = 0; setKeys(false); }
+  }, { capture: true, passive: true });
 }
 
 // ------------------------------------------------------------------ places
@@ -460,12 +575,44 @@ function findPlace() {
   return (el = screen.on()) ? [screen, el] : [null, null];
 }
 
+/** The place the player is in now, and the ring in it; false when there is none, or nobody who would need one. */
+function look(t) {
+  const act = Pad.state.used || byKey, back = act && !acted, [p, el] = act ? findPlace() : [null, null];
+  acted = act;
+  if (!p) {
+    if (shown) { ringBox = ''; ring.classList.remove('on'); showBar(false); }
+    place = null; rootEl = null; cur = null; hunt = null; rep = false; dir = act ? heldDir() : '';
+    if (act && Pad.hit(Pad.buttonOf('pause'))) pressN = frameN;  // the dialog that comes now is the one asked for
+    return false;
+  }
+  const k = p.key ? p.key() : '';
+  if (p === place && k === placeKey && el !== rootEl && p !== dialog) { rootEl = el; refind(); }   // drawn anew: a card after its item has changed
+  if (p !== place || el !== rootEl || k !== placeKey) {
+    const again = place === dialog;
+    place = p; rootEl = el; placeKey = k; cur = null; mark = null; hunt = null; rep = false; barT = 0;
+    dir = heldDir(); late = !!dir;
+    wary = p === dialog && !back && frameN - pressN > 3;          // it came by itself: what the player asks for is there in the next frame
+    if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
+    if (!shown) showBar(true);
+    first(again);
+    if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring
+  } else if (!(p.holds && p.holds())) {
+    const a = document.activeElement;
+    if (!cur || !cur.isConnected || (cur._it || null) !== (mark ? mark.it : null) || (!cur.disabled && !usable(cur))) refind();
+    // busy for a moment, or for good; one more and one less keep the ring at their end: the next press must not do the opposite
+    else if (cur.disabled && !cur.closest('[data-padrep]')) { if (!mark.off) mark.off = t; else if (t - mark.off > 600) refind(); }
+    else if (a && a !== cur && a !== lastAct && a !== document.body && rootEl.contains(a) && a.matches(SEL) && usable(a)) focus(a);   // the screen has moved the focus itself
+    if (cur && !cur.disabled && mark) mark.off = 0;
+  }
+  return true;
+}
+
 export const PadNav = {
   /**
    * A place that knows more about itself. `on()` gives its element while it is what the player sees, else null; the rest is
    * optional: key() a name under which the place of the ring is remembered; first(all) where to start, start(all) where when nothing is
    * remembered; press(el, button) for 'ok', 'back', 'square', 'l1' … → used?; move(dir, el) → used?; holds() something is in the hand: no
-   * ring; scroll(dt) → used?; tabs() what L1 and R1 turn over; sub() a word for what L2 and R2 do; home() nowhere to go back to; frame()
+   * ring; scroll(dt) → used?; keys(code, el, event) → used?: a key that no button stands for (el: null while the mouse is in use); busy() no keys now; tabs() what L1 and R1 turn over; sub() a word for what L2 and R2 do; home() nowhere to go back to; frame()
    * once a frame; legend(el) [[buttons, word] …], or null for the usual one.
    */
   add(p) { places.push(p); return p; },
@@ -475,7 +622,8 @@ export const PadNav = {
     ring = document.createElement('div'); ring.id = 'padring'; ring.setAttribute('aria-hidden', 'true');
     bar = document.createElement('div'); bar.id = 'padbar'; bar.setAttribute('aria-hidden', 'true');
     document.body.append(ring, bar);
-    for (const ev of ['pad', 'pad_signs']) on(ev, () => { shownBar = ''; barT = 0; repaint(); });
+    listen();
+    for (const ev of ['pad', 'pad_signs', 'pad_used', 'keys_used']) on(ev, () => { shownBar = ''; barT = 0; repaint(); });
   },
 
   /** Once a frame, after Pad.poll() and before the raid takes its presses. */
@@ -486,36 +634,13 @@ export const PadNav = {
       const { fn, el: from, until } = seize, b = Pad.anyHit(), gone = !!from && !visible(from);
       Pad.takeAll();
       if (!b && !gone && t < until) { if (shown) drawBar(t); return; }
+      const keys = seize.keys;
       seize = null; guardT = t + SETTLE; barT = 0; dir = heldDir(); late = true;
-      fn(gone ? '' : b);
+      fn(gone || keys ? '' : b);
     }
-    const act = Pad.state.used, back = act && !acted, [p, el] = act ? findPlace() : [null, null];
-    acted = act;
-    if (!p) {
-      if (shown) { ringBox = ''; ring.classList.remove('on'); showBar(false); }
-      place = null; rootEl = null; cur = null; hunt = null; rep = false; dir = act ? heldDir() : '';
-      if (act && Pad.hit(Pad.buttonOf('pause'))) pressN = frameN;  // the dialog that comes now is the one asked for
-      return;
-    }
-    const k = p.key ? p.key() : '';
-    if (p === place && k === placeKey && el !== rootEl && p !== dialog) { rootEl = el; refind(); }   // drawn anew: a card after its item has changed
-    if (p !== place || el !== rootEl || k !== placeKey) {
-      const again = place === dialog;
-      place = p; rootEl = el; placeKey = k; cur = null; mark = null; hunt = null; rep = false; barT = 0;
-      dir = heldDir(); late = !!dir;
-      wary = p === dialog && !back && frameN - pressN > 3;          // it came by itself: what the player asks for is there in the next frame
-      if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
-      if (!shown) showBar(true);
-      first(again);
-      if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring
-    } else if (!(p.holds && p.holds())) {
-      const a = document.activeElement;
-      if (!cur || !cur.isConnected || (cur._it || null) !== (mark ? mark.it : null) || (!cur.disabled && !usable(cur))) refind();
-      // busy for a moment, or for good; one more and one less keep the ring at their end: the next press must not do the opposite
-      else if (cur.disabled && !cur.closest('[data-padrep]')) { if (!mark.off) mark.off = t; else if (t - mark.off > 600) refind(); }
-      else if (a && a !== cur && a !== lastAct && a !== document.body && rootEl.contains(a) && a.matches(SEL) && usable(a)) focus(a);   // the screen has moved the focus itself
-      if (cur && !cur.disabled && mark) mark.off = 0;
-    }
+    if (Pad.state.used) setKeys(false);
+    if (!look(t)) return;
+    const p = place;
     buttons(t, dt);
     if (place !== p || !rootEl.isConnected) return;
     if (p.frame) p.frame(dt);
@@ -540,17 +665,19 @@ export const PadNav = {
 
   /**
    * The next button pressed goes to fn(name) and does nothing else; '' when none was pressed within `ms`, when another question comes or
-   * when `el`, where it is asked, is gone from the screen. `line`: what the foot says until then.
+   * when `el`, where it is asked, is gone from the screen. `line`: what the foot says until then. `keys`: a key is asked for (its code; Esc: '').
    */
-  capture(fn, { ms = 6000, el = null, line = '' } = {}) {
+  capture(fn, { ms = 6000, el = null, line = '', keys = false } = {}) {
     const old = seize;
-    seize = { fn, el, line, until: performance.now() + ms }; barT = 0;
+    seize = { fn, el, line, keys, until: performance.now() + ms }; barT = 0;
     if (old) old.fn('');
   },
 
   /** Is there anything for the right stick? */
   scrollable: () => !!rootEl && !!scrollBox(),
 
+  /** The keyboard carries the ring. */
+  get byKey() { return byKey; },
   get cur() { return cur; },
   get root() { return rootEl; },
   focus, press, things, scrollerOf, seen,

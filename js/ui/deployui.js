@@ -20,6 +20,7 @@ import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
 import { nm, nms, ph, tx } from './dialog.js';
 import { signed } from './padglyph.js';
+import { Keys } from '../core/keys.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
@@ -127,7 +128,7 @@ function saveTipsPref(open) { tipsPref = open; try { localStorage.setItem(TIPS_K
 const raidTime = (m) => (m && m.timeLimit) || RAID.timeLimit;   // a wide map gives more time
 
 function tipsHTML(open, m) {
-  const ctl = Pad.state.used ? ['{ls}で移動、{rs}で狙い、{do:fire}で射撃。', '{do:sprint}で走り、{do:sneak}で忍び足。'] : isTouch()
+  const ctl = Pad.state.used || Keys.state.used ? ['{ls}で移動、{rs}で狙い、{do:fire}で射撃。', '{do:sprint}で走り、{do:sneak}で忍び足。'] : isTouch()
     ? ['標準では左スティックで移動、右を深く倒すと射撃。', '移動スティックを軽く倒すと忍び足。']
     : ['WASDで移動、クリックで射撃。', 'Shiftで走り、Cで忍び足。'];
   const tips = [
