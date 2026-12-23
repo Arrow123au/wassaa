@@ -103,6 +103,7 @@ test('the first raids, on every map: true as well, although the first two may be
     for (let n = 1; n <= 4; n++) {
       const f = commsIntel(p), next = nextRaid(p), { raid } = start(p);
       assert.deepEqual([next.mapDef, next.near], [map, n <= 2]);
+      if (n === 1) assert.ok(raid.cond.fog === 'light' && f.pairText.includes('薄霧'), 'the very first raid is in thin fog');
       faults.push(...wrong(f, raid).map((w) => map + ' ' + shop + ', raid ' + n + ', ' + w));
       raid.t = 130; raid.end('extracted', raid.extracts[0]);
       applyRaidResult(p, raid.result);

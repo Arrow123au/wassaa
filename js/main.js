@@ -180,7 +180,7 @@ async function startRaid(opts = {}) {
     raid = new Raid({
       ...next, inv: prof.loadout, profile: prof,
       ...(G.params.seed && { seed: Number(G.params.seed) }),
-      fog: ['light', 'heavy', 'rain', 'night'].includes(G.params.fog) ? G.params.fog : undefined,
+      ...(['light', 'heavy', 'rain', 'night'].includes(G.params.fog) && { fog: G.params.fog }),
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,

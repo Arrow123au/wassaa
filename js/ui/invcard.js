@@ -7,6 +7,7 @@ import { hasIssued, isHotItem, sellPrice } from '../game/profile.js';
 import { repairOffer } from '../game/care.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
+import { traitOf } from '../data/traits.js';
 import { factRows, fitsText, gunBars, gunsFor, usesOf } from './itemfacts.js';
 import { rarOf } from './invlist.js';
 import { button, fmtKg, fmtN, h, iconSrc, svg } from './invgrid.js';
@@ -110,6 +111,13 @@ function socketsEl(it) {
   return box;
 }
 
+/** What only the worn piece does, so that nobody gives it up without knowing: 「手当ての早さ なし（今 +15%）」 */
+export function lostRows(facts, worn) {
+  const has = new Set(facts.map((r) => r.k));
+  return worn.filter((r) => !has.has(r.k) && r.k !== '耐久' && (r.tone || r.k === '防護等級'))
+    .map((r) => ({ k: r.k, v: r.k === '補助装備' ? '付けられる' : 'なし', tone: r.tone === 'bad' ? 'good' : 'bad' }));
+}
+
 /** Names of guns something is good for: 「ケストレル AR、ハウンド E9」 */
 const gunNames = (l) => { const n = [...new Set(l.map((g) => def(g).name))]; return n.slice(0, 2).join('、') + (n.length > 2 ? ' ほか' + (n.length - 2) + '丁' : ''); };
 
@@ -157,13 +165,14 @@ export function buildCard(s, it, loc) {
       const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);
       e.append(h('i', '', own.k), h('b', '', own.v), q); left.appendChild(e);
     }
-    left.appendChild(barsEl(it, worn, worn ? '装備中の' + def(worn).name + 'と比べて' : it.p ? '部品を付ける前と比べて' : ''));
+    const his = worn && traitOf(def(worn));
+    left.appendChild(barsEl(it, worn, worn ? '装備中の' + def(worn).name + (his ? '（' + his.name + '）' : '') + 'と比べて' : it.p ? '部品を付ける前と比べて' : ''));
     const so = socketsEl(it);
     if (so) left.appendChild(so);
   }
-  const dl = h('dl', 'icard-st'), wornRows = worn && d.type !== 'weapon' ? new Map(factRows(worn).map((r) => [r.k, r.v])) : null;
+  const dl = h('dl', 'icard-st'), wornFacts = worn && d.type !== 'weapon' ? factRows(worn) : [], wornRows = new Map(wornFacts.map((r) => [r.k, r.v]));
   const row = (r) => {
-    const e = h('div', (r.wide ? 'wide ' : '') + (r.tone || '')), dd = h('dd', '', r.v), old = wornRows && r.k !== '中身' ? wornRows.get(r.k) : undefined;
+    const e = h('div', (r.wide ? 'wide ' : '') + (r.tone || '')), dd = h('dd', '', r.v), old = r.k !== '中身' ? wornRows.get(r.k) : undefined;
     if (old !== undefined && old !== r.v) { dd.appendChild(h('small', '', '（今 ' + old + '）')); e.classList.add('wide'); }
     e.append(h('dt', '', r.k), dd);
     if (r.p !== undefined) { const b = h('i', 'icard-bar'); b.style.setProperty('--p', Math.max(0, Math.min(1, r.p)).toFixed(3)); b.style.setProperty('--m', (r.m ?? 1).toFixed(3)); e.appendChild(b); }
@@ -171,6 +180,7 @@ export function buildCard(s, it, loc) {
   };
   for (const r of facts.filter((q) => q.wide && q !== own)) row(r);   // first the wide ones, so that the two columns keep no gap
   for (const r of facts.filter((q) => !q.wide)) row(r);
+  for (const r of lostRows(facts, wornFacts)) row(r);
   row({ k: '重量', v: fmtKg(itemWeight(it)) + ' kg' });
   row({ k: 'サイズ', v: (d.w || 1) + '×' + (d.h || 1) });
   if (d.type === 'part') { const g = gunsFor(it, s.guns()), t = fitsText(d); if (t) row({ k: '合う銃', v: t, wide: true }); row({ k: '持っている銃', v: g.length ? gunNames(g) : '合う物がない', wide: true, tone: g.length ? 'good' : 'bad' }); }

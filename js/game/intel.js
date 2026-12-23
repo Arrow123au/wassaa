@@ -28,10 +28,13 @@ export function nextRaidSeed(p, mapId) {
   return h || 1;
 }
 
-/** The raid that comes next on `mapId`, in the words of `new Raid`: { mapDef, seed, near }. near: the first two may begin beside an exit. */
+/**
+ * The raid that comes next on `mapId`, in the words of `new Raid`: { mapDef, seed, near, fog? }. near: the first two may begin
+ * beside an exit; fog: the very first is in thin fog, the weather one sees most in (night on a phone is nothing to start with).
+ */
 export function nextRaid(p, mapId) {
   const mapDef = mapById(mapId || p?.flags?.map || 'port', p?.level ?? 1).id;
-  return { mapDef, seed: nextRaidSeed(p, mapDef), near: (p?.stats?.raids | 0) < 2 };
+  return { mapDef, seed: nextRaidSeed(p, mapDef), near: (p?.stats?.raids | 0) < 2, ...(p?.flags?.tutorial && { fog: 'light' }) };
 }
 
 /** Leave for that raid. It is looked up first: beginRaid() counts the departure, and after that the next one is another. */
@@ -60,7 +63,7 @@ function placeName(map, tx, ty) {
 export function commsIntel(p, mapId) {
   const next = nextRaid(p, mapId), m = mapById(next.mapDef, p?.level ?? 1), { seed } = next;
   const commsLv = moduleLevel(p, 'comms');
-  const key = [seed, m.id, p?.level ?? 1, next.near ? 1 : 0].join(':');
+  const key = [seed, m.id, p?.level ?? 1, next.near ? 1 : 0, next.fog || ''].join(':');
   let raw = _cache.key === key ? _cache.data : null;
   if (!raw) {
     const simProf = { level: p?.level ?? 1, flags: { tutorial: !!p?.flags?.tutorial, recordings: [] }, hideout: { bench: 0, store: 0, net: 0, med: 0, safe: 0, comms: 0, tray: [] } };

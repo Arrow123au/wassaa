@@ -10,6 +10,7 @@ import { TRAITS } from '../js/data/traits.js';
 import { FX_NAMES, capped } from '../js/raid/body.js';
 import { throwRange } from '../js/raid/throw.js';
 import { UNIT, factLine, factRows } from '../js/ui/itemfacts.js';
+import { lostRows } from '../js/ui/invcard.js';
 import { newProfile, beginRaid } from '../js/game/profile.js';
 import { newItem, def, gearEffects } from '../js/game/itemutil.js';
 import { autoPlace } from '../js/game/inventory.js';
@@ -229,4 +230,17 @@ test('a helmet that leaves no room for auxiliary gear shuts off its effects as w
   assert.equal(gearEffects(inv('helm_combat')).carry, carry);
   assert.equal(gearEffects(inv('helm_earcup')).carry || 0, 0);
   assert.deepEqual([capped('med', 90), capped('med', 20), capped('stam', 300)], [60, 20, 300], 'and no sum counts for more than its cap');
+});
+
+test('the card of a piece of gear names what only the worn one does: nothing is given up unseen', () => {
+  const lost = (id, worn) => lostRows(factRows(id), factRows(worn)).map((r) => r.k + ' ' + r.v + ' ' + r.tone);
+  assert.deepEqual(lost('helm_combat', 'helm_brigade'), ['爆風への備え なし bad', '手当ての早さ なし bad']);
+  assert.ok(lost('helm_combat', 'helm_earcup').includes('補助装備 付けられる good'));
+  for (const type of ['armor', 'helmet', 'aux', 'rig', 'backpack']) {
+    const L = Object.values(ITEMS).filter((d) => d.type === type), a = L[7].id;
+    for (const w of L) {
+      const has = new Set(factRows(a).map((r) => r.k)), rows = lostRows(factRows(a), factRows(w.id)), out = factRows(w.id).filter((r) => r.tone && !has.has(r.k) && r.k !== '耐久');
+      assert.ok(out.every((r) => rows.some((q) => q.k === r.k && q.tone !== r.tone)), a + ' against ' + w.id);
+    }
+  }
 });

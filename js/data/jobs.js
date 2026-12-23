@@ -129,8 +129,8 @@ export const TRADER_TASKS = [
     reward: { cr: 12000, xp: 900, items: [['key_port_19', 1]] }, requires: ['yu_names'], minLevel: 3,
   },
   {
-    id: 'yu_pages', name: '図鑑の四分の一', giver: 'yura',
-    desc: '四百五十。やっと四分の一だけど、ここまで来た人は少ないよ。',
+    id: 'yu_pages', name: '四百五十の名前', giver: 'yura',
+    desc: '四百五十。先はまだ長いけど、ここまで来た人は少ないよ。',
     goal: { type: 'dex', n: 450 },
     reward: { cr: 34000, xp: 2600, items: [['key_refinery_17', 1], ['key_shipyard_16', 1]] }, requires: ['yu_names'], minLevel: 6,
   },
