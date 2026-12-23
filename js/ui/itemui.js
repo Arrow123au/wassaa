@@ -115,7 +115,7 @@ function useRow(u) {
   const inner = svg(USE_ICON[u.kind]) + '<span>' + ph(u.text) + '</span>', to = linked(u);
   return to ? '<button type="button" class="card-l"' + to + '>' + inner + svg('chevron', 'go') + '</button>' : '<p class="card-l">' + inner + '</p>';
 }
-const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd></div>';
+const factHTML = (r) => '<div class="card-r' + (r.wide ? ' wide' : '') + (r.tone ? ' ' + r.tone : '') + '"><dt>' + esc(r.k) + '</dt><dd>' + esc(r.v) + (r.say ? '<small>' + tx(r.say) + '</small>' : '') + (r.p !== undefined ? '<span class="bar" data-p="' + r.p + '"><i></i></span>' : '') + '</dd></div>';
 
 /** The guns the player has, and the names of those among them that a part goes on or a round is for. */
 export const gunsOf = (p) => ownedItems(p).filter((it) => def(it).type === 'weapon');

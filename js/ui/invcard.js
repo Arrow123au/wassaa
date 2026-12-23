@@ -147,7 +147,12 @@ export function buildCard(s, it, loc) {
   const want = wantLines(it.id, 3);
   if (want) left.appendChild(want);
   const inv = s.inv, worn = wornLike(inv, it);
+  const facts = factRows(it, { time: (sec, x) => s.useTime(sec, x) }), own = facts.find((r) => r.say);
   if (d.type === 'weapon') {
+    if (own) {   // what makes it another gun than the rest stands first: on a phone the card is cut below the bars
+      const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);
+      e.append(h('i', '', own.k), h('b', '', own.v), q); left.appendChild(e);
+    }
     left.appendChild(barsEl(it, worn, worn ? '装備中の' + def(worn).name + 'と比べて' : it.p ? '部品を付ける前と比べて' : ''));
     const so = socketsEl(it);
     if (so) left.appendChild(so);
@@ -160,8 +165,7 @@ export function buildCard(s, it, loc) {
     if (r.p !== undefined) { const b = h('i', 'icard-bar'); b.style.setProperty('--p', Math.max(0, Math.min(1, r.p)).toFixed(3)); b.style.setProperty('--m', (r.m ?? 1).toFixed(3)); e.appendChild(b); }
     dl.appendChild(e);
   };
-  const facts = factRows(it, { time: (sec, x) => s.useTime(sec, x) });
-  for (const r of facts.filter((q) => q.wide)) row(r);   // first the wide ones, so that the two columns keep no gap
+  for (const r of facts.filter((q) => q.wide && q !== own)) row(r);   // first the wide ones, so that the two columns keep no gap
   for (const r of facts.filter((q) => !q.wide)) row(r);
   row({ k: '重量', v: fmtKg(itemWeight(it)) + ' kg' });
   row({ k: 'サイズ', v: (d.w || 1) + '×' + (d.h || 1) });

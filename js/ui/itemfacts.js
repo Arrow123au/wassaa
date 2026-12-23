@@ -1,6 +1,6 @@
 // What there is to say about an item: the rows of its card, the short line of an offer, what it is good for. Data only, no DOM.
 //   factLine(x)      one line: 「突撃銃 · 5.56mm · 30発」
-//   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), m? (the bar cannot get beyond it again), tone? ('good' | 'bad'), wide? }]
+//   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), m? (the bar cannot get beyond it again), tone? ('good' | 'bad' | 'own'), wide?, say? (a sentence below v) }]
 //                    x: instance, definition or id; o.time(seconds, definition) → text: how long this runner takes to use it
 //   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
@@ -76,7 +76,7 @@ const ROWS = {
   weapon(it, d) {
     const g = gunDef(it), ld = it.ld, own = traitOf(d);
     return [
-      ...(own ? [row('持ち味', own.name + '：' + own.say, { wide: true, tone: 'good' })] : []),
+      ...(own ? [row('持ち味', own.name, { wide: true, tone: 'own', say: own.say })] : []),
       row('口径', CALIBER_NAMES[d.caliber]), row('装弾数', magOf(it) + '発'), row('連射', g.rpm + '発/分'), row('射撃', d.auto ? '連射' : d.burst ? d.burst + '点射' : '単発'),
       ...(ld ? [row('装填中', ld.n > 0 && ld.a ? ld.n + '発 · ' + (def(ld.a).short || def(ld.a).name) : '空')] : []), ...(it.u ? wearRow(it) : []),
     ];

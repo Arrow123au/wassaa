@@ -74,7 +74,7 @@ test('every trait has a name and a line that fit the card, and the line says the
 test('the card and the line of an offer name the trait, and a search finds it', async () => {
   mk('ar_kestrel', { tr: 'bore' });
   const r = factRows('t_gun').find((x) => x.k === '持ち味');
-  assert.ok(r && r.wide && r.v === '撃ち抜き：' + TRAITS.bore.say);
+  assert.ok(r && r.wide && r.v === '撃ち抜き' && r.say === TRAITS.bore.say);
   assert.ok(factLine('t_gun').endsWith('撃ち抜き'));
   const { search } = await import('../js/ui/invlist.js');
   assert.equal(search([newItem('t_gun'), newItem('smg_wasp')], '撃ち抜き').length >= 1, true);

@@ -80,6 +80,9 @@
 .card-r dd { flex: 0 1 auto; min-width: 0; margin: 0; color: var(--bone); font-weight: 700; text-align: right; }
 .card-r.good dd { color: var(--good); }
 .card-r.bad dd { color: #ff9c8f; }
+.card-r.own { justify-content: flex-start; gap: 10px; }   /* 持ち味: its name, and below it in a sentence what it does */
+.card-r.own dd { color: var(--good); text-align: left; }
+.card-r.own small { display: block; margin-top: 1px; color: var(--bone-2); font: 500 12.5px/1.5 var(--f-jp); }
 .card-r dd .bar { width: 64px; margin: 4px 0 0 auto; }
 .card-fit { display: flex; align-items: flex-start; gap: 7px; margin: 10px 0 0; color: var(--mist); font-size: 12.5px; line-height: 1.5; }
 .card-fit.good { color: var(--good); }
