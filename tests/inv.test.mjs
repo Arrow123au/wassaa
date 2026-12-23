@@ -1,4 +1,4 @@
-// node --test tests/*.test.mjs — the inventory: order among 1,740 kinds of things, fitting parts in a raid, the body panel.
+// node --test tests/*.test.mjs — the inventory: order among 3,279 kinds of things, fitting parts in a raid, the body panel.
 import test from 'node:test';
 import assert from 'node:assert';
 import { CAT_NAMES, ITEMS, TYPE_NAMES } from '../js/data/items.js';

@@ -44,17 +44,18 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 内容 | コマンド |
 |---|---|
 | 単体テスト（フォント検査を含む） | `node --test tests/*.test.mjs` |
-| マップ検査（3マップ） | `node tools/mapcheck.mjs` |
-| アイテム検査 | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check` |
+| マップ検査（4マップ） | `node tools/mapcheck.mjs` |
+| アイテム検査 | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/balance.mjs`（同じ強さの品、安い品にすべて負ける品、値段の外れ） |
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
 | E2E（Chromium で iPhone 横・縦・デスクトップ。画面写真は `.shots/`） | `node tools/smoke.mjs --shots` |
 | タッチ操作 E2E | `node tests/input.e2e.mjs` |
 | セーブ同期 E2E | `node tests/sync.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
+| 更新案内・作業台・図鑑、調査、地域限定の幻、漂着物の交換、「詰めて取る」の E2E | `node tests/release.e2e.mjs`、`dive.e2e.mjs`、`tide.e2e.mjs`、`salvage.e2e.mjs`、`repack.e2e.mjs`（どれも `tests/`） |
 | 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
 | 拠点・リザルト・レイドの状態表示とヒントの E2E（9つの画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
-| 霧中通信 E2E（3マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
+| 霧中通信 E2E（4マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | レイドの HUD の重なり・はみ出し（全サイズ・左右・大きさ 3 段階、`--shots=<dir>` で画像） | `node tests/hudlayout.mjs` |
 | レイドの HUD E2E（手当て・投擲・弾詰まり・警告を実際のタップで） | `node tests/hud.e2e.mjs` |
@@ -69,15 +70,16 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
 | `js/core/` | セーブ（save.js）、入力、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
-| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js） |
+| `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、調査（dive.js）、封鎖物資箱（supply.js）、その3つが共有する処理（container.js）、銃の持ち味（traits.js） |
 | `js/world/` | マップ、経路探索、視界 |
-| `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
+| `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、検疫岬の設備は cape.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
 | `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui、settingsui）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
-| `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js）、隠れ家の処理 |
-| `js/data/` | アイテム（items.js と cat/*.js）、出る場所（loot.js、pools.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs）、マップ検査、アイテム検査（catlint.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
+| `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js、dexpack.js）、調査（dive.js）、予報と通信室（intel.js）、漂着物の交換（salvage.js）、「詰めて取る」（repack.js）、隠れ家の処理 |
+| `js/data/` | アイテム（items.js と cat/*.js）、銃の持ち味（traits.js）、図鑑の並び（dexpages.js。並べ替えない・足さない）、出る場所（loot.js、pools.js、wanted.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、調査（dives.js）、マップ（maps.js に登録） |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
+- アイテムの性能を決めるときは、`docs/SYSTEMS.md` §16 の決まりに従う。同じ種類の品どうしで、強さの違いが分からないものを作らない（`tests/variety.test.mjs`）。
 - アイテムの値段・種類・希少さを変えたら、`node tools/catlint.mjs` で検査し、`node tools/mkbarter.mjs` で `js/data/barter.js` を作り直す（`js/data/barter.js` は手で直さない）。
 
 ## モジュールを足す・消すとき

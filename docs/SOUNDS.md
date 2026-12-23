@@ -25,7 +25,7 @@
 | `open.*`、`search.*`、`pickup.*`、`drop.*`、`zip` | 箱を開ける、探る、品物の材質ごとの音（`itemSoundOf()`） |
 | `lock_force`、`lock_break`、`key_turn`、`door_unlock`、`switch`、`siren`、`radio`、`signal`、`signal_lock`、`supply` | 扉と仕掛け |
 | `ui.*`、`extract_*`、`survive`、`kia`、`mia` | 画面と結果 |
-| `amb.*` | 3マップと屋内と白潮のループ、遠くの単発音 |
+| `amb.*` | マップと屋内と白潮のループ、遠くの単発音 |
 
 一度きりの音は `Audio.play(名前, { x, y })`、続く音は `Audio.loop(キー, 名前, opts)` で鳴らす。
 

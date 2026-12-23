@@ -88,7 +88,7 @@ export function svg(name, cls = '') {
 }
 
 // ------------------------------------------------------------------ pictures of items
-// A picture takes a phone one to four milliseconds to draw and there are 3,240 of them, so the markup only reserves the
+// A picture takes a phone one to four milliseconds to draw and there are 3,279 of them, so the markup only reserves the
 // place: a <canvas> that names the item. paintIcons() (called by post) fills those it has drawn before at once, the others
 // a few per frame, the latest request first.
 const FRAME_MS = 5;
