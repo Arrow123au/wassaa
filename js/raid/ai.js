@@ -374,7 +374,7 @@ function makeBrain(raid, a, info, kind, role) {
     phase: 0, phaseEnd: 0, sweepN: 0, endT: 0, sx: 0, sy: 0,
     // rival
     rphase: 'roam', leaveAt: 1e9, rzone: null, cont: null, lootN: 0, lootEnd: 0, lootNoiseT: 0, ex: null, exitT: 0,
-    rivalFail: 0, curT: -1, curious: false,
+    rivalFail: 0, hemmed: 0, curT: -1, curious: false,
     // throwables: carries some, no throw before, the way out of danger, the push that follows a throw
     throws: false, smoke: false, throwT: raid.t + 8, runX: 0, runY: 0, runT: 0, pushFrom: 0, pushT: 0,
     // squad: who goes together, where the one in front went; mates in the same fight, how many of them have gone round since we did
@@ -1040,9 +1040,9 @@ function canInv(b, x, y) { return leashed(b, x, y, b.P.invLeash); }
  * the goal; without one the way already found counts. Whoever stands close by may still walk away.
  */
 function pastEntry(raid, a, b, x, y) {
-  const way = x === undefined, riv = b.kind === 'rival';
+  const way = x === undefined, riv = b.kind === 'rival', wide = riv && b.hemmed < 3;   // a rival whose every way out is refused may pass as near as the others
   if (raid.t >= (riv ? ENTRY_T_RIVAL : ENTRY_T) || (way && b.navState !== NAV_GO)) return false;
-  const [ex, ey] = raid.start, lim = Math.min((riv ? ENTRY_R_RIVAL : ENTRY_R) * T, Math.sqrt(dist2(a.x, a.y, ex, ey)) - 1) ** 2;
+  const [ex, ey] = raid.start, lim = Math.min((wide ? ENTRY_R_RIVAL : ENTRY_R) * T, Math.sqrt(dist2(a.x, a.y, ex, ey)) - 1) ** 2;
   let px = a.x, py = a.y;
   for (let i = way ? b.pi : -1; i < (way ? b.pathN : 0); i++) {
     const nx = way ? b.path[i * 2] : x, ny = way ? b.path[i * 2 + 1] : y, dx = nx - px, dy = ny - py;
@@ -1524,7 +1524,7 @@ function patrolRival(raid, S, a, b, dt) {
   }
   const st = navTo(raid, S, a, b, b.goalX, b.goalY, 'walk', dt, 12);
   scanMove(raid, S, a, b, dt);
-  if (pastEntry(raid, a, b)) { b.hasGoal = false; b.cont = b.rzone = null; b.waitT = raid.rng.range(0.5, 1); b.baseA = a.face; return; }
+  if (pastEntry(raid, a, b)) { b.hasGoal = false; b.cont = b.rzone = null; b.waitT = raid.rng.range(0.5, 1); b.baseA = a.face; b.hemmed++; return; }
   if (st === NAV_DONE) {
     b.hasGoal = false;
     if (b.cont) {

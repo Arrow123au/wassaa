@@ -536,14 +536,14 @@ function rivalsLeave(MAP, minutes) {
     const same = [], other = [];
     for (let seed = 1; seed <= 5; seed++) for (const back of [10, 5]) {
       const r = mkRaid(arena(40, 24, (rect) => rect(17, 14, 17, 20, '#')), seed), p = r.player; p.god = true;
-      const o = spawn(r, 'warden', 9, 10, { role: 'sentry', face: 0 }); put(p, 20, 10, Math.PI);
+      const o = spawn(r, 'warden', 9, 10, { role: 'sentry', face: 0 }); arm(o, 'ar_kestrel'); put(p, 20, 10, Math.PI);   // a shotgun would not fire that far, and nobody settles who does not fire
       const stay = (tx, ty, t) => { for (let i = 0; i < t / DT; i++) { put(p, tx, ty); put(o, 9, 10); r.update(DT, null); } };
       stay(20, 10, 8); const held = o.brain.settle; stay(19, 17, 2); const hid = !o.brain.tVis;
       put(p, 20, back); for (let i = 0; i < 30 && !o.brain.tVis; i++) { put(p, 20, back); put(o, 9, 10); r.update(DT, null); }
       if (held > 0.95 && hid && o.brain.tVis) (back === 10 ? same : other).push(o.brain.settle);
     }
     check('8 difficulty: two seconds behind a wall: out of the same corner he looks into a settled gun, five tiles beside it he is walked in on again',
-      same.length >= 4 && other.length >= 4 && Math.min(...same) > 0.9 && Math.max(...other) < 0.45, same.map(f2).join(' ') + ' / ' + other.map(f2).join(' '));
+      same.length === 5 && other.length === 5 && Math.min(...same) > 0.9 && Math.max(...other) < 0.45, same.map(f2).join(' ') + ' / ' + other.map(f2).join(' '));
   }
   delete RAID.threat.arena;
   check('8 difficulty: the sharpest map leaves the same time at the first sign', sharp.all.filter((x) => x < 1.5).length <= 3 && Math.min(...sharp.all) >= 1.2, ttkInfo(sharp.all) + ' at threat ' + Math.max(...Object.values(RAID.threat)));
