@@ -1,5 +1,5 @@
 // 図鑑 and collections (core). Pure data logic, no DOM.
-//   p.dex    every item the player has had in hand, as a string of four-character codes (the ids themselves would take 30 KB)
+//   p.dex    discoveries stored as individual codes and compact pages (dexpack.js)
 //   p.sets   { <set id>: true (handed in) | [ids handed in so far] }
 //   p.rumor  { id, map, lock, until } a 幻 item lies in that locked container until the round `until` (shop.js shopRound)
 import { ITEMS } from '../data/items.js';
@@ -10,8 +10,8 @@ import { MAPS } from '../data/maps.js';
 import { def, newItem } from './itemutil.js';
 import { allItems, autoPlace, takeItems } from './inventory.js';
 import { addTrust, shopRound } from './shop.js';
+import { DIGITS, readIndex, writeIndex } from './dexpack.js';
 
-const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const codes = new Map();
 /** Four characters for an item id (24 bits of FNV-1a). tests/data.test.mjs makes sure that no two items share one. */
 export function dexCode(id) {
@@ -29,7 +29,7 @@ export function dexCode(id) {
 let cache = { s: null, set: null };
 function known(p) {
   const s = typeof p.dex === 'string' ? p.dex : '';
-  if (cache.s !== s) { const set = new Set(); for (let i = 0; i + 4 <= s.length; i += 4) set.add(s.substr(i, 4)); cache = { s, set }; }
+  if (cache.s !== s) cache = { s, set: readIndex(s) };
   return cache.set;
 }
 export const inDex = (p, id) => known(p).has(dexCode(id));
@@ -42,7 +42,7 @@ export function dexAdd(p, ids) {
     if (k.has(c)) continue;
     k.add(c); fresh.push(id);
   }
-  if (fresh.length) { p.dex = (typeof p.dex === 'string' ? p.dex : '') + fresh.map(dexCode).join(''); cache = { s: p.dex, set: k }; }
+  if (fresh.length) { p.dex = writeIndex(k); cache = { s: p.dex, set: k }; }
   return fresh;
 }
 /** Everything in the stash and on the player counts as known. */

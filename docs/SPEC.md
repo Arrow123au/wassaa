@@ -166,6 +166,11 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
+The discovery index `dex` stays a string. Legacy entries contain four characters per id. For a dense release page
+`js/game/dexpack.js` writes a four-character header such as `!008` and fixed groups of 18 flags (`~` and three
+six-bit digits). Bit positions are immutable in `js/data/dexpages.js`. Keep old pages when adding a new one.
+Migration reads both formats, and a new discovery repacks only if smaller. An old client cannot display packed entries.
+
 ### 3.5 Actors (raid, `js/raid/actor.js`, core)
 Fields every module may read:
 ```
