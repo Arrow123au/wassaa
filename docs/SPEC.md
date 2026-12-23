@@ -193,13 +193,13 @@ Methods (core): `activeWeapon()`, `ammoInMag()`, `tryFire(raid)`, `startReload(r
 raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   player: Actor, actors: Actor[] (player included), bullets: Bullet[], containers: Container[],
   ground: GroundItem[], extracts: Extract[], switches: Switch[], noises: Noise[],
-  cond: { fog:'light'|'heavy', label, visRange },
+  cond: { fog:'light'|'heavy'|'rain'|'night', label, visRange, noiseMul, lampMul, heatMul } (the row of `WEATHER` in js/config.js),
   stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, switches: [ids], killer, how (what gave out: head, chest, bleed, thirst, hunger, gas, fire) }, startValue (CR at stake), start: [x, y],
   quiet (s of peace left at the start, §10), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
   signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1),
-  view: { R, R2, half, heat, zoom } (how far the player sees, with a scope raised), thrown, clouds, fires, rares, perks }
+  view: { R, R2, half, heat, zoom, amp } (how far the player sees, with a scope raised), thrown, clouds, fires, rares, perks }
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
@@ -294,9 +294,10 @@ The numbers live in `js/config.js`, those of the runner's body in `js/raid/body.
   (`FACTION`, more for bosses) and three hit zones (`COMBAT.zones`, `COMBAT.mul`).
 - Speeds: sneak 55, walk 115, sprint 185 px/s, less with wounds, armour and weight. Weight: `PLAYER.weight`: free up to `soft`, `slow` at
   `hard`, no running above it.
-- Vision: `raid.updateView()` works out `raid.view` every frame: `R` (fog, helmet, effects), `R2` in a narrow wedge while a scope is
-  raised, `heat` for thermal sights; plus 360° peripheral radius 90 px. Whoever asks how far the player sees reads `raid.view`, not
-  `cond.visRange`. Enemies are drawn only when inside that area AND in line of sight. Terrain outside stays dimly visible.
+- Vision: `raid.updateView()` works out `raid.view` every frame: `R` (weather, helmet, effects, at night also `nv` or the lamp), `R2` in a
+  narrow wedge while a scope is raised, `heat` for thermal devices (§15); plus 360° peripheral radius 90 px. Whoever asks how far the
+  player sees reads `raid.view`, not `cond.visRange`. Enemies are drawn only when inside that area AND in line of sight. Terrain outside
+  stays dimly visible.
 - Penetration chance = clamp(0.5 + (pen − tier·10)·0.05 + (1 − dur/maxDur)·0.25, 0.03, 0.97), tiers 1–6. A round that gets through does
   `penDmgMul` of its damage; a stopped one bruises (`bluntMul` for enemies, `WOUND.blunt` for the runner). Both wear the armour down
   (`armorDmg`). Armour protects the parts in its `cov` only.
@@ -375,7 +376,9 @@ ui_sell, ui_error, ui_task, levelup, kia, mia, survive; the cue names of `js/dat
 The effects are recordings (CC0) in `assets/sfx/`, see docs/SOUNDS.md. While a bank is missing, the synthesis plays instead.
 More opts: shot `set` (from `soundSetOf(def)`), `sup`, `indoor`; reload `set`, `time` (s); open, search, pickup, drop, heal `kind`;
 heal `time` (s, long treatments go on that long); any sound `delay` (s, up to 10). `stop(group)` ends the player's own `heal`, `search` or `reload` sounds.
-`setIndoor(bool)` picks the reflections, `setTide(0..1)` the white tide, `loop(key, name|null, opts)` holds a sound.
+`setIndoor(bool)` picks the reflections, `setTide(0..1)` the white tide, `setRain(0..1)` the rain, `loop(key, name|null, opts)` holds a sound.
+Any placed sound takes `reach` (how far it carries in this weather, 1 = as usual): `present.js` passes `raid.cond.noiseMul` for the steps,
+shots and reloads of others, so that the rain hides them from the player as it hides him from them.
 Never throws; silently no-ops without Web Audio. `Audio.info()` → `{ state, ambient, volumes, music, tune, … }`: `music` is
 true while a tune is sounding (also when its volume is 0), `tune` is its id. `node tools/audiocheck.mjs` renders every sound
 and tune offline and checks peaks, levels and gaps.
@@ -516,7 +519,8 @@ state changes for voice and HUD. Budget: ≤ 2 A* and ≤ 2 cover searches per r
 re-evaluates perception at 8–12 Hz. Must never throw. All behaviour numbers per kind stand in `KIND`.
 
 **What it may know.** 90–100° cone, range from `raid.cond.visRange` (×0.85 for strays, never farther than the runner sees), detection
-meter 0.4–2 s (faster near and central, slower while the runner sneaks), a lamp or laser that points at it, noises of `raid.noises`
+meter 0.4–2 s (faster near and central, slower while the runner sneaks), a lamp or laser that points at it, at night the runner's lamp from
+beyond its own sight (`glow`, §15: it comes to look, it does not shoot), noises of `raid.noises`
 within their radius: it goes to the place of the NOISE, never to where the runner is now.
 
 **Fire.** First shot ≥ 0.54 s after it notices (strays ≥ 0.65 s); the first shots pass beside the target and close in over 1.5–3.5 s
@@ -1007,7 +1011,18 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 
 ## 15. BETA 0.9 Additions (Cape Map, Weather/Time, Comms Room, 32 Recipes)
 - **4th Map (`cape`, 鴎崎検疫岬)**: `114×86`, `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`). Boss `灯守` (`boss_cape`, `PAL_KEEPER`), 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 4 extracts (`seawall_stairs` always, `cove_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55s).
-- **Weather & Time-of-Day (`WEATHER` in `js/config.js`)**: `light` (薄霧, visRange 520), `heavy` (濃霧, visRange 400), `rain` (雨, visRange 470, noiseMul 0.72 on `step`/`shot`/`impact`/`loot`, procedural rain streaks), `night` (夜, visRange 340, lampMul 1.45 + close cone, heatMul 1.25, deep darkness memory tint).
+- **Weather & Time-of-Day (`WEATHER` in `js/config.js`)**: the only source of sight distances: `light` (薄霧, visRange 560), `heavy` (濃霧,
+  visRange 400), `rain` (雨, visRange 470, noiseMul 0.72 on `step`/`shot`/`impact`/`loot`, rain in the picture outdoors only and in the
+  ambience), `night` (夜, visRange 340, lampMul 1.45, heatMul 1.25, deep darkness memory tint).
+  - *Night*: goggles, helmets and drops with `nv` and the gun lamp (`LAMP.nv` by strength 1–3) widen `view.R` by so many % of the weather's range;
+    the best one counts, they do not add up. A scope's `nv` widens only the wedge `R2`, eased in with the zoom (`view.amp`).
+  - *Lamps*: `lamp` = 1, 2, 3 (`gunsys.js` keeps the brightest on the gun, a helmet may carry one). At night the runner's lamp is noticed from
+    `LAMP.shows` px, beyond the enemies' own sight, by whom it points at (35°) or who has it in his field of view, with nothing between them:
+    he goes to look (`glow` in `ai.js`). `nv` gives nobody away.
+  - *Heat*: `view.heat` = tiles × 32 × heatMul; where heatMul is above 1 (thick fog, night) at least `R` + 40 % of that, so every device shows warm
+    bodies beyond the end of sight.
+  - *Light on others*: whoever stands in the open in the light of the lighthouse, of the runner's or of his own lamp shows as a dark outline from
+    beyond the sight (`updateGlimpses` in `render.js`). A picture only: `seenByPlayer` stays false, no aim assist, no mark.
 - **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaid(profile, mapId)` is the raid that comes next, in the words of `new Raid` (`{ mapDef, seed, near }`); its seed hangs on `flags.shop`, the map and `flags.outs`, the count of departures that `beginRaid()` raises and nothing ever takes back (a raid that was broken off does not come again; `joinOuts` takes over the higher count of another device or tab, see the `saw` hook of `save.js`). `depart(profile)` looks it up, then calls `beginRaid()`, and `main.js` starts exactly that raid. `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
 - **32 Bench Recipes (`RECIPES` in `js/data/hideout.js`)**: 10 Lv 1, 12 Lv 2, 10 Lv 3 recipes turning catalog chemicals, cloths, tools, and electronics into gun parts, throwables, medical splints/kits, maintenance/lock tools, and AP ammo while satisfying the strict no-profit invariant.
 ## 16. 潮の記憶

@@ -4,16 +4,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LAMP, NOISE, TILE, VISION, WEATHER } from '../js/config.js';
+import { Audio, RAIN_SR, rainData, renderScene } from '../js/core/audio.js';
+import { emit } from '../js/core/events.js';
+import { G } from '../js/core/state.js';
 import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
+import { PART_STATS } from '../js/data/gunsys.js';
 import { gunDef, partFits } from '../js/game/gun.js';
 import { newItem } from '../js/game/itemutil.js';
 import { emptyLoadout } from '../js/game/profile.js';
+import { better } from '../js/ui/invlist.js';
 import { factLine, factRows } from '../js/ui/itemfacts.js';
 import { Raid } from '../js/raid/raid.js';
 import { lighthouseBeam } from '../js/render/cape.js';
 import { shaftAt } from '../js/render/haze.js';
-import { lightOn, rainSplash, rainStreak } from '../js/render/render.js';
+import { lampLen, lightOn, rainSplash, rainStreak } from '../js/render/render.js';
 import { GameMap } from '../js/world/map.js';
 
 const T = TILE, FOGS = Object.keys(WEATHER), DEG = Math.PI / 180;
@@ -74,7 +79,7 @@ test('the weather table is the only source of sight distances', () => {
 
 // ---------------------------------------------------------------- night vision
 
-const GOGGLES = ['aux_t_cave', 'aux_lampscope', 'aux_monotube', 'aux_bino', 'aux_quad'];      // by price
+const GOGGLES = ['aux_t_cave', 'aux_lampscope', 'aux_monotube', 'aux_bino', 'aux_quad', 'x_aux_abyss'];      // by price
 const AMPLIFIERS = ['st_t_dawn', 'st_nt_yomawari', 'st_nt_futatsume', 'st_t_light'];
 const PLAIN = { st_t_dawn: 'st_sc_ashibumi', st_nt_yomawari: 'st_sc_sabaku', st_nt_futatsume: 'st_sc_misaki', st_t_light: 'st_sc_misaki' };   // plain glass: as dear or dearer
 
@@ -87,7 +92,7 @@ test('whoever pays for night vision sees farther at night than the man with a ki
     assert.ok(r > before, ITEMS[id].name + ': ' + m(r).toFixed(1) + ' m after ' + m(before).toFixed(1) + ' m');
     before = r;
   }
-  for (const id of ['helm_quad', 'x_aux_abyss', 'aux_t_press']) assert.ok(eye(id) > torch + 0.8 * T, ITEMS[id].name);
+  for (const id of ['helm_quad', 'aux_t_press']) assert.ok(eye(id) > torch + 0.8 * T, ITEMS[id].name);
   assert.ok(before < 17.2 * T, 'and nobody sees at night as far as in light fog');
   for (let i = 1; i < GOGGLES.length; i++) assert.ok(ITEMS[GOGGLES[i]].value > ITEMS[GOGGLES[i - 1]].value, 'the list goes by price');
 });
@@ -201,7 +206,28 @@ test('gun lamps come in three strengths, which the card shows and the night resp
   assert.match(card('tac_l_todaimori'), /ライト 強い\|夜の見通し \+25%/);
   assert.match(card('tac_l_todaimori'), /敵が光に気づく 17 m/);
   assert.match(card('aux_monotube'), /夜の見通し \+26%/);
-  assert.match(factLine('aux_quad'), /熱を見る 12 m · 夜の見通し \+45%/);
+  assert.match(factLine('aux_quad'), /熱を見る 12 m · 夜の見通し \+42%/);
+  // what sits on the gun helps only the eye behind it, and says so; the lamp beside it always counts
+  assert.match(card('st_nt_futatsume'), /夜の見通し \+34%（狙う間）/);
+  assert.match(card('st_th_koba'), /熱を見る 6 m（狙う間）/);
+  assert.match(card(newItem('ar_kestrel', { p: { tac: 'tac_l_todaimori', st: 'st_nt_futatsume' } })), /ライト 強い\|夜の見通し \+25%\|夜の見通し \+34%（狙う間）/);
+});
+
+test('no lamp, goggle, thermal device or amplifying scope is matched in everything by one that costs no more', () => {
+  const worth = (d) => ({ lamp: d.lamp || 0, laser: d.laser ? 1 : 0, nv: d.nv || 0, heat: d.heat || 0, zoom: d.zoom || 1, tier: d.tier || 0, dur: d.dur || 0, speed: d.speedMul || 1, room: d.noaux ? 0 : 1, light: -(d.type === 'part' ? 0 : d.weight),
+    ...Object.fromEntries(['hear', 'sight', 'fog', 'flash', 'aim'].map((k) => [k, d[k] || 0])), ...Object.fromEntries(Object.keys(PART_STATS).map((k) => [k, (d.mod?.[k] || 0) * PART_STATS[k].good])) });
+  const all = Object.values(ITEMS).filter((d) => ['part', 'aux', 'helmet'].includes(d.type) && (d.lamp || d.nv || d.heat));
+  for (const a of all) for (const b of all) {
+    if (a === b || a.type !== b.type || a.slot !== b.slot || b.value > a.value || !(a.fits || []).every((f) => b.fits.includes(f))) continue;
+    const x = worth(a), y = worth(b);
+    assert.ok(Object.keys(x).some((k) => x[k] > y[k]), a.name + ' (' + a.value + ' CR) does nothing better than ' + b.name + ' (' + b.value + ' CR)');
+  }
+});
+
+test('the arrow in the bag knows night vision and warmth: nobody is told to keep the brass spyglass instead', () => {
+  const arrow = (id, worn) => better(newItem(id), newItem(worn));
+  for (const id of ['aux_lampscope', 'aux_monotube', 'aux_bino', 'aux_quad', 'x_aux_abyss', 'aux_thermcam']) assert.equal(arrow(id, 'aux_spyglass'), 1, ITEMS[id].name);
+  assert.ok(arrow('aux_quad', 'aux_bino') === 1 && arrow('aux_bino', 'aux_monotube') >= 0 && arrow('x_aux_abyss', 'aux_quad') >= 0, 'the dearest are not called worse');
 });
 
 test('a gun keeps the brightest of its lamps, a helmet can carry one too', () => {
@@ -288,6 +314,15 @@ test('the beam of the lighthouse goes round, and lights a person only while it i
   assert.equal(shaftAt(0, 0, 0.1, 100, 50, 5), shaftAt(0, 0, 0.1 - 2 * Math.PI, 100, 50, 5));
 });
 
+test('a stronger lamp lights farther, and every lamp farther in the dark than in the fog', () => {
+  const len = (lamp, fog) => lampLen(lamp, { fog, ...WEATHER[fog] });
+  for (const fog of FOGS) assert.ok(len(0, fog) === 0 && len(1, fog) > 200 && len(1, fog) < len(2, fog) && len(2, fog) < len(3, fog), fog);
+  for (const s of [1, 2, 3]) {
+    assert.ok(len(s, 'night') > len(s, 'light') * 1.3 && len(s, 'heavy') < len(s, 'light'), 'strength ' + s);
+    assert.ok(LAMP.shows[s] > WEATHER.night.visRange && LAMP.shows[s] > len(s, 'night'), 'the light itself is seen from beyond what it lights');
+  }
+});
+
 test('a lamp shows who carries it and who stands before it', () => {
   const K = new Float32Array(256), L = new Float32Array(256);
   const man = { id: 1, x: 0, y: 0, aim: 0, lamp: 2 }, before = { id: 2, x: 200, y: 10, aim: 0, lamp: 0 }, behind = { id: 3, x: -80, y: 0, aim: 0, lamp: 0 }, acts = [man, before, behind];
@@ -331,4 +366,114 @@ test('rain dampens steps, shots and rummaging alike, and nothing else', () => {
   for (const k of ['signal', 'switch', 'door', 'voice', 'force', 'supply']) assert.equal(r(k), 1000, k);
   raid.noises.length = 0;
   assert.ok(NOISE.step.walk > 0 && WEATHER.rain.noiseMul === 0.72);
+});
+
+// ---------------------------------------------------------------- how rain sounds
+
+/** Power of a signal at n/2 frequencies, averaged over the windows of the loop. */
+function spectrum(x, n) {
+  const P = new Float64Array(n / 2), re = new Float64Array(n), im = new Float64Array(n);
+  for (let at = 0; at < x.length; at += n) {
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 1, j = i; b < n; b <<= 1, j >>= 1) r = (r << 1) | (j & 1); re[r] = x[(at + i) % x.length] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / n)); im[r] = 0; }
+    for (let h = 1; h < n; h <<= 1) for (let k = 0; k < h; k++) {
+      const c = Math.cos(Math.PI * k / h), s = -Math.sin(Math.PI * k / h);
+      for (let i = k; i < n; i += 2 * h) { const j = i + h, a = re[j] * c - im[j] * s, b = re[j] * s + im[j] * c; re[j] = re[i] - a; im[j] = im[i] - b; re[i] += a; im[i] += b; }
+    }
+    for (let i = 0; i < n / 2; i++) P[i] += re[i] * re[i] + im[i] * im[i];
+  }
+  return P;
+}
+
+test('the rain is a loop of noise and drops: no seam, no tone, no clipping, and it is not the same on both ears', () => {
+  const [l, r] = rainData(), n = l.length;
+  assert.ok(n === r.length && n / RAIN_SR > 8, 'long enough that nobody hears it come round');
+  for (const y of [l, r]) {
+    let sum = 0, dc = 0, peak = 0;
+    const jump = [];
+    for (let i = 0; i < n; i++) { const v = y[i]; assert.ok(Number.isFinite(v)); sum += v * v; dc += v; peak = Math.max(peak, Math.abs(v)); if (i % 7 === 0) jump.push(Math.abs(v - y[(i + 1) % n])); }
+    const rms = Math.sqrt(sum / n);
+    assert.ok(peak <= 0.91 && rms > 0.06 && rms < 0.25 && Math.abs(dc / n) < 0.002, [peak, rms, dc / n].join());
+    jump.sort((a, b) => a - b);
+    assert.ok(Math.abs(y[0] - y[n - 1]) < jump[Math.floor(jump.length * 0.98)], 'the end joins the start');
+    // the level just before and just after the seam is that of the rest
+    let edge = 0;
+    for (let i = -1200; i < 1200; i++) edge += y[(i + n) % n] ** 2;
+    assert.ok(Math.abs(10 * Math.log10(edge / 2400 / (rms * rms))) < 4, 'nor does it swell or fade there');
+    const P = spectrum(y, 4096), hz = RAIN_SR / 4096, band = (a, b) => { let s = 0; for (let i = Math.ceil(a / hz); i < b / hz; i++) s += P[i]; return s; };
+    for (let i = 60; i < P.length - 40; i++) { const near = [...P.subarray(i - 40, i + 41)].sort((a, b) => a - b)[40]; assert.ok(P[i] < near * 4, 'a tone at ' + Math.round(i * hz) + ' Hz'); }
+    assert.ok(band(1000, 8000) > 4 * band(60, 700) && band(500, 4000) > band(4000, 12000), 'it hisses, softly');
+  }
+  let c = 0, a = 0, b = 0;
+  for (let i = 0; i < n; i++) { c += l[i] * r[i]; a += l[i] * l[i]; b += r[i] * r[i]; }
+  assert.ok(Math.abs(c) / Math.sqrt(a * b) < 0.4, 'wide');
+});
+
+/** Just enough of Web Audio to see which nodes the engine builds: every node keeps what it was set to and what it feeds. */
+function fakeAudio() {
+  const made = [];
+  class Param { constructor(v) { this.value = v; } setValueAtTime(v) { this.value = v; return this; } linearRampToValueAtTime(v) { this.value = v; return this; } setTargetAtTime(v) { this.value = v; return this; } exponentialRampToValueAtTime(v) { this.value = v; return this; } setValueCurveAtTime() { return this; } cancelScheduledValues() { return this; } }
+  const node = (kind) => {
+    const o = { kind, to: [], connect(x) { this.to.push(x); return x; }, disconnect() { this.to.length = 0; }, start() { this.on = true; }, stop() { this.off = true; } };
+    for (const k of ['gain', 'frequency', 'Q', 'detune', 'delayTime', 'pan', 'threshold', 'knee', 'ratio', 'attack', 'release', 'playbackRate', 'offset']) o[k] = new Param(1);
+    made.push(o);
+    return o;
+  };
+  return class {
+    constructor(ch, length, sampleRate) { this.sampleRate = sampleRate; this.length = length; this.currentTime = 0; this.state = 'running'; this.destination = node('out'); this.made = made; }
+    createBuffer(ch, length, sampleRate) { const d = Array.from({ length: ch }, () => new Float32Array(length)); return { length, sampleRate, numberOfChannels: ch, duration: length / sampleRate, getChannelData: (i) => d[i] }; }
+    startRendering() { return Promise.resolve(this.createBuffer(2, 8, this.sampleRate)); }
+    static made = made;
+    static { for (const k of ['Gain', 'BiquadFilter', 'DynamicsCompressor', 'WaveShaper', 'Convolver', 'StereoPanner', 'BufferSource', 'Delay', 'Oscillator']) this.prototype['create' + k] = () => node(k); }
+  };
+}
+
+test('rain joins the ambience of a map, is dull and softer under a roof, follows the slider, and stays out of the safehouse', async () => {
+  const keep = globalThis.OfflineAudioContext, Fake = globalThis.OfflineAudioContext = fakeAudio();
+  const beds = () => Fake.made.filter((x) => x.kind === 'BufferSource' && x.loop && x.buffer?.numberOfChannels === 2 && x.buffer.sampleRate === RAIN_SR && x.on);
+  const scene = (fn) => { Fake.made.length = 0; return renderScene(2, fn, { samples: false }); };
+  try {
+    await scene((e) => { e.startAmbient('port'); });
+    assert.equal(beds().length, 0, 'dry weather');
+    await scene((e) => {
+      e.setRain(1); e.startAmbient('cape');
+      const [b] = beds(), lp = b.to[0], g = lp.to[0], open = g.gain.value;
+      assert.equal(beds().length, 1);
+      assert.ok(open > 0 && lp.frequency.value > 8000);
+      assert.ok(g.to.includes(e.amb.out) && e.amb.out.to.includes(e.ambBus), 'behind the slider of the ambience and the master');
+      e.setIndoor(true);
+      assert.ok(g.gain.value < open && lp.frequency.value < 2000, 'a roof overhead');
+      e.setIndoor(false);
+      assert.equal(g.gain.value, open);
+      e.setRain(0); assert.equal(g.gain.value, 0, 'it stops');
+      e.setRain(1); e.setTide(1); assert.equal(beds().length, 1, 'one bed, whatever else changes');
+      e.stopAmbient(); assert.ok(b.off);
+    });
+    await scene((e) => { e.setRain(1); e.startAmbient('hub'); });
+    assert.equal(beds().length, 0, 'no rain in the safehouse');
+  } finally { if (keep) globalThis.OfflineAudioContext = keep; else delete globalThis.OfflineAudioContext; }
+  Audio.setRain(1); Audio.setRain(NaN); Audio.setRain(0);          // and without Web Audio nothing happens
+});
+
+test('in the rain the runner hears the others from as much less far as they hear him', async () => {
+  const { initPresent, presentBegin } = await import('../js/raid/present.js');
+  const log = [], rain = [], keep = { play: Audio.play, setRain: Audio.setRain, raid: G.raid };
+  Audio.play = (n, o = {}) => { log.push([n, o]); return true; };
+  Audio.setRain = (v) => rain.push(v);
+  const gun = () => ITEMS.ar_kestrel, me = { kind: 'player', x: 0, y: 0, weaponDef: gun }, foe = { kind: 'ai', x: 0, y: 0, weaponDef: gun };
+  const heard = (fog, type, data) => {
+    G.raid = { player: me, los: () => true, clouds: [], cond: { fog, noiseMul: WEATHER[fog].noiseMul }, map: { isIndoor: () => false, raySight: () => true, blocksMove: () => false } };
+    log.length = 0; emit(type, data); return log[0];
+  };
+  const step = (fog, d, a = foe) => heard(fog, 'step', { a, x: d, y: 0, surface: 'concrete', mode: 'walk' });
+  try {
+    initPresent();
+    assert.ok(step('light', 420), 'in the fog a step carries that far');
+    assert.equal(step('rain', 420), undefined, 'in the rain it does not');
+    assert.equal(step('rain', 300)[1].reach, WEATHER.rain.noiseMul);
+    assert.equal(heard('rain', 'shot', { a: foe, x: 300, y: 0, ang: 0, wclass: 'rifle' })[1].reach, WEATHER.rain.noiseMul);
+    assert.equal(step('rain', 0, me)[1].reach, undefined, 'his own steps he hears as ever');
+    assert.equal(step('night', 300)[1].reach, WEATHER.night.noiseMul, 'and in the quiet of the night a little farther');
+    presentBegin(G.raid); heard('rain', 'none', {}); presentBegin(G.raid);
+    assert.deepEqual(rain, [0, 1], 'and the raid says whether it rains');
+  } finally { Object.assign(Audio, { play: keep.play, setRain: keep.setRain }); G.raid = keep.raid; }
 });

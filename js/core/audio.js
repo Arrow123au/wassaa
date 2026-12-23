@@ -15,6 +15,7 @@
  *   Buses: guns (→ compressor) and sfx (→ muffle lowpass), ui (never muffled), amb and music (→ duck: they step back under
  *   close gunfire). All → master → limiter → soft clipper → output.
  *   A shared ConvolverNode with a procedural harbour slap-back IR provides the outdoor space.
+ * - Rain (setRain) is computed too: a loop of noise and drops that joins the bed of the map.
  * - Never throws; everything silently no-ops without Web Audio (e.g. in node tests).
  */
 import { clamp, makeRng } from './util.js';
@@ -103,6 +104,82 @@ function noiseData(sr) {
   c = { white: seamless(w, f), pink: seamless(p, f), brown: seamless(b, f), nwave: nwaveData(sr) };
   _noise.set(sr, c);
   return c;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rain. Nobody recorded it for us, so it is computed once: a stereo loop without beginning or end. Its noise is exactly as long
+// as the loop, every filter has run in on the end of it before its output counts, and a drop that falls at the end goes on at the
+// start: the last sample joins the first.
+// ---------------------------------------------------------------------------------------------
+export const RAIN_SR = 24000;
+const RAIN_SEC = 11, TWO_PI = Math.PI * 2;
+/** In steps of a millisecond or a few (rainLoop). Returns [left, right], loudest sample 0.9. */
+function* rainSteps(sr, sec, seed) {
+  const N = Math.round(sr * sec), run = Math.round(sr * 0.12), CUT = 8000, pcm = [];
+  let st = (seed * 0x9e3779b1) | 1;
+  const rnd = () => { st ^= st << 13; st ^= st >>> 17; st ^= st << 5; return (st >>> 0) / 4294967296; };
+  const pole = (f) => 1 - Math.exp(-2 * Math.PI * f / sr);
+  const aLow = pole(1600), aCut = pole(600), aHigh = pole(3000), aHiss = pole(1500);
+  // it rains now harder, now softer: whole waves per loop, so that this joins too
+  const WAVES = 512, swell = [];
+  for (let c = 0; c < 2; c++) {
+    const w = new Float32Array(WAVES + 1), ph = [rnd(), rnd(), rnd()];
+    for (let i = 0; i <= WAVES; i++) { const u = i / WAVES; w[i] = 1 + 0.09 * Math.sin(TWO_PI * (u + ph[0])) + 0.07 * Math.sin(TWO_PI * (3 * u + ph[1])) + 0.05 * Math.sin(TWO_PI * (7 * u + ph[2])); }
+    swell.push(w);
+  }
+  for (let c = 0; c < 2; c++) {
+    const x = new Float32Array(N), y = new Float32Array(N), w = swell[c], v = swell[1 - c];
+    for (let i = 0; i < N;) { for (const e = Math.min(N, i + CUT * 4); i < e; i++) { st ^= st << 13; st ^= st >>> 17; st ^= st << 5; x[i] = (st >>> 0) / 2147483648 - 1; } yield; }
+    let a = 0, b = 0, d = 0, e1 = 0, o = 0, p = 0, q = 0, r = 0;
+    for (let i = -run; i < N;) {
+      for (const e = Math.min(N, i + CUT); i < e; i++) {
+        const s = x[i < 0 ? i + N : i];
+        a += aLow * (s - a); b += aLow * (a - b); d += aCut * (b - d); e1 += aCut * (b - d - e1);         // the body of it: ground, water, walls
+        o += aHigh * (s - o); p += aHigh * (o - p); q += aHiss * (p - q); r += aHiss * (p - q - r);      // the hiss above it
+        if (i >= 0) { const u = i * WAVES / N, j = u | 0, g = u - j; y[i] = (b - d - e1) * (w[j] + (w[j + 1] - w[j]) * g) + (p - q - r) * (v[j] + (v[j + 1] - v[j]) * g); }
+      }
+      yield;
+    }
+    pcm.push(y);
+  }
+  // single drops: short soft puffs of noise, most of them hardly to be told apart, a few close by
+  let sum = 0;
+  for (let i = 0; i < N; i++) sum += pcm[0][i] * pcm[0][i];
+  const rms = Math.sqrt(sum / N);
+  for (let k = 0, n = Math.round(sec * 240); k < n; k++) {
+    const near = k % 17 === 0, at = (rnd() * N) | 0, tau = sr * (near ? 0.0028 + 0.0035 * rnd() : 0.0007 + 0.0016 * rnd()), len = Math.min(N, Math.ceil(tau * 6)), pan = rnd();
+    const lvl = rms * (near ? 26 : 12) * (0.2 + 0.8 * rnd() * rnd()), f = pole(near ? 1300 + 1900 * rnd() : 2400 + 4200 * rnd()), l = lvl * Math.sqrt(1 - pan), m = lvl * Math.sqrt(pan), rise = sr * 0.0004;
+    let g = 0, h = 0, z = 0;
+    for (let i = 0; i < len; i++) {
+      g += f * (rnd() * 2 - 1 - g); h += f * (g - h); z += aCut * (h - z);
+      const o = (h - z) * Math.exp(-i / tau) * Math.min(1, i / rise) * Math.min(1, (len - i) / rise), j = (at + i) % N;
+      pcm[0][j] += o * l; pcm[1][j] += o * m;
+    }
+    if (k % 100 === 99) yield;
+  }
+  let pk = 0;
+  for (const y of pcm) { for (let i = 0; i < N; i++) { const s = y[i] < 0 ? -y[i] : y[i]; if (s > pk) pk = s; } yield; }
+  for (const y of pcm) { for (let i = 0; i < N; i++) y[i] *= 0.9 / pk; yield; }
+  return pcm;
+}
+/** The whole loop at once (tools and tests; the game computes it in small steps: rainLoop). @returns {[Float32Array, Float32Array]} */
+export function rainData(sr = RAIN_SR, sec = RAIN_SEC, seed = 5) {
+  const g = rainSteps(sr, sec, seed);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+let _rain = null;   // { pcm, job }: there while it rains on the raid
+/** Compute the loop in the background, once: about 6 ms at a time, then the picture has its turn. */
+function rainLoop() {
+  if (_rain) return _rain.job;
+  const me = _rain = { pcm: null, job: null }, now = () => (GL.performance && GL.performance.now ? GL.performance.now() : Date.now());
+  return me.job = (async () => {
+    const g = rainSteps(RAIN_SR, RAIN_SEC, 5);
+    for (let t = now(); ;) {
+      const r = g.next();
+      if (r.done) { me.pcm = r.value; return; }
+      if (now() - t > 6) { await new Promise((f) => setTimeout(f, 0)); t = now(); }
+    }
+  })();
 }
 
 function fillBuffer(buf, arr, ch = 0) {
@@ -1149,6 +1226,8 @@ const AMB_CFG = {
 };
 /** A new shot of the same gun within this time belongs to the burst (s): its reflections are already sounding. */
 const BURST = 0.25;
+/** Level of the rain in the open: as loud as the bed of the harbour (tools/audiotest.html measures both). */
+const RAIN_GAIN = 0.13;
 const sstep = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const GROUND = { grass: 'soft', gravel: 'soft', water: '', metal: 'metal' };
 /** Final ceiling: straight up to 0.8, then rounded, never above 0.98. Catches what the limiter lets through. */
@@ -1166,6 +1245,8 @@ function warn(e) {
   if (_warned++ < 5) { try { console.warn('[audio] ' + (e && e.message ? e.message : e)); } catch (_) { /* ignore */ } }
 }
 const num = (x) => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' ? Number(x) : NaN);
+/** The weather: a sound with reach 0.7 (rain) is as faint at 7 m as it would be at 10 in light fog. */
+const reachOf = (o) => (o.reach > 0 ? clamp(o.reach, 0.1, 2) : 1);
 
 function onVoiceEnded() {
   // `this` is the source node that carried the voice; tear down its per-voice nodes.
@@ -1230,6 +1311,7 @@ class Engine {
     this.samples = opt.samples !== false; // use the recorded banks as far as they are loaded
     this.indoor = false;        // listener under a roof: other reflections
     this.tide = 0;              // the deadly fog, 0..1
+    this.rain = 0;              // how hard it rains, 0..1
     this.ground = 'concrete';   // what the player last stepped on: brass falls on it
     this.tails = new Map();     // reflections per gun: { t, slot, id }
     this.bodies = new Map();    // last round of each gun: { t, v: [[slot, id], …] }
@@ -1401,7 +1483,7 @@ class Engine {
     const ui = S.cat === 'ui', amb = S.cat === 'amb';
     let gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1, fc = 0, pan = 0, u = 0;
     if (!ui && !amb && Number.isFinite(o.x) && Number.isFinite(o.y)) {
-      const dx = o.x - this.lx, dy = o.y - this.ly, d = Math.sqrt(dx * dx + dy * dy);
+      const dx = o.x - this.lx, dy = o.y - this.ly, d = Math.sqrt(dx * dx + dy * dy) / reachOf(o);
       let range = name === 'shot' ? GUN[P.wclass].range : S.range;
       if (name === 'step') range *= P.mode === 'sprint' ? 1.15 : P.mode === 'sneak' ? 0.6 : 1;
       if (d >= range) { this.stats.culled++; return false; }
@@ -1467,7 +1549,7 @@ class Engine {
     Q.gain = Number.isFinite(o.vol) ? clamp(o.vol, 0, 4) : 1; Q.fc = 0; Q.pan = 0; Q.u = 0; Q.d = 0; Q.own = true;
     if (Number.isFinite(o.x) && Number.isFinite(o.y)) {
       Q.own = false;
-      const dx = o.x - this.lx, dy = o.y - this.ly, d = Math.sqrt(dx * dx + dy * dy);
+      const dx = o.x - this.lx, dy = o.y - this.ly, d = Math.sqrt(dx * dx + dy * dy) / reachOf(o);
       if (d >= range) { this.stats.culled++; return false; }
       const u = d / range, u2 = u * u;
       Q.d = d; Q.u = u;
@@ -1707,6 +1789,14 @@ class Engine {
     this._ambMix(1.2);
   }
 
+  /** How hard it rains on this raid, 0..1. */
+  setRain(v) {
+    v = num(v);
+    this.rain = Number.isFinite(v) ? clamp(v, 0, 1) : 0;
+    if (this.rain > 0 && !this.offline) rainLoop().catch(warn); else if (!(this.rain > 0)) _rain = null;
+    this._ambMix(1.2);
+  }
+
   /** Something was loaded: use it. Synth renders that a recording replaces are dropped. */
   _banksChanged() {
     const P = {};
@@ -1848,7 +1938,7 @@ class Engine {
     if (!K) return;
     this._ready();
     const k = this.kit, ctx = this.ctx, t = ctx.currentTime, r = this.rng, cfg = AMB_CFG[K];
-    const a = { kind: K, rec: false, srcs: [], out: gn(k, 0, this.ambBus), ev: [], evIn: null, dl: null, beds: Object.create(null) };
+    const a = { kind: K, rec: false, srcs: [], out: gn(k, 0, this.ambBus), ev: [], evIn: null, dl: null, beds: Object.create(null), rain: null };
     a.out.gain.setValueAtTime(0, t);
     a.out.gain.linearRampToValueAtTime(1, t + 2.5);
     a.evIn = gn(k, 1, a.out);
@@ -1884,11 +1974,33 @@ class Engine {
   /** Levels of the recorded beds: the map, muffled and with room tone under a roof, and the fog. Starts a bed when it is needed. */
   _ambMix(tc) {
     const a = this.amb;
-    if (!a || !this.samples) return;
+    if (!a) return;
+    this._rainMix(a, tc);
+    if (!this.samples) return;
     const map = AMB_CFG[a.kind].loop, inside = a.kind === 'hub' ? 1 : this.indoor ? 1 : 0;
     if (a.rec && a.kind !== 'hub') this._bed(a, map, inside ? 0.4 : 1, inside ? 900 : 0, tc);
     if (inside) this._bed(a, 'amb.indoor', a.kind === 'hub' ? 1.6 : 1, 0, tc); else if (a.beds['amb.indoor']) this._bed(a, 'amb.indoor', 0, 0, tc);
     if (a.kind !== 'hub' && (this.tide > 0 || a.beds['amb.tide'])) this._bed(a, 'amb.tide', this.tide, inside ? 700 : 0, tc);
+  }
+
+  /** Rain over the bed of the map: a hiss in the open, dull and softer under a roof. It never rains in the safehouse. */
+  _rainMix(a, tc) {
+    const on = a.kind === 'hub' ? 0 : this.rain, k = this.kit, ctx = this.ctx;
+    if (!a.rain) {
+      if (!(on > 0)) return;
+      if (this.offline && !(_rain && _rain.pcm)) _rain = { pcm: rainData(), job: Promise.resolve() };
+      if (!_rain || !_rain.pcm) { rainLoop().then(() => { if (this.amb === a && !a.rain) this._rainMix(a, 1.2); }).catch(warn); return; }
+      const [l, r] = _rain.pcm, buf = ctx.createBuffer(2, l.length, RAIN_SR), src = ctx.createBufferSource(), g = gn(k, 0, a.out), lp = filt(k, 'lowpass', FNEAR, -3, g);
+      fillBuffer(buf, l, 0); fillBuffer(buf, r, 1);
+      src.buffer = buf;
+      src.loop = true;
+      src.connect(lp);
+      src.start(ctx.currentTime, this.rng() * buf.duration * 0.98);
+      a.srcs.push(src);
+      a.rain = { g, lp };
+    }
+    const level = on * RAIN_GAIN * (this.indoor ? 0.75 : 1), fc = fcl(k, this.indoor ? 1200 : FNEAR), t = ctx.currentTime;   // the roof takes the hiss
+    if (tc > 0) { a.rain.g.gain.setTargetAtTime(level, t, tc); a.rain.lp.frequency.setTargetAtTime(fc, t, tc); } else { a.rain.g.gain.value = level; a.rain.lp.frequency.value = fc; }
   }
 
   _bed(a, name, level, fc, tc) {
@@ -2048,7 +2160,7 @@ class Engine {
       state: this.ctx.state, sampleRate: this.ctx.sampleRate, voices: this.activeVoices(), muffle: this.muffle,
       heartbeat: this.hb, ambient: this.amb ? this.amb.kind : null, volumes: { ...this.vol },
       music: !!(this.mus && this.mus.player && this.ctx.currentTime >= this.mus.at), tune: this.mus ? this.mus.id : null,
-      bake: { ...this.bk }, banks: bankInfo(), indoor: this.indoor, tide: this.tide, loops: this.loops.size, ...this.stats,
+      bake: { ...this.bk }, banks: bankInfo(), indoor: this.indoor, tide: this.tide, rain: this.amb && this.amb.rain ? this.rain : 0, loops: this.loops.size, ...this.stats,
     };
   }
 }
@@ -2057,7 +2169,7 @@ class Engine {
 // Public facade (live engine, created lazily in init())
 // ---------------------------------------------------------------------------------------------
 let _eng = null, _tried = false, _unlocked = false, _autoSusp = false;
-const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0 };
+const _pend = { vol: null, lx: 0, ly: 0, muffle: 0, amb: null, music: null, tune: null, indoor: false, tide: 0, rain: 0 };
 
 /** Start the ambient bed and the music requested while the context could not run (no user gesture yet, or hidden). */
 function startPending() {
@@ -2118,7 +2230,7 @@ export const Audio = {
       _eng.setListener(_pend.lx, _pend.ly);
       if (_pend.muffle) _eng.setMuffle(_pend.muffle);
       if (_pend.tune) _eng.setTune(_pend.tune);
-      _eng.indoor = _pend.indoor; _eng.tide = _pend.tide;
+      _eng.indoor = _pend.indoor; _eng.tide = _pend.tide; _eng.rain = _pend.rain;
       const eng = _eng;
       try { ctx.addEventListener('statechange', startPending); } catch (e) { /* old Safari: covered by unlock() */ }
       setTimeout(() => { try { eng._ready(); } catch (e) { warn(e); } }, 250);   // the title is painted first; a sound that comes earlier does it itself
@@ -2165,7 +2277,7 @@ export const Audio = {
   /**
    * Play a sound. opts: { x, y (world px; omit = non-positional), vol (0..4, default 1), rate (pitch/speed),
    * wclass (shot, reload), surface + mode (step), surface (hit_wall), occluded (bool), set (sound set of a shot, see
-   * soundSetOf), sup (suppressed), indoor (reflections of a room; default: setIndoor), kind (heal, search, open, pickup,
+   * soundSetOf), sup (suppressed), reach (how far it carries in this weather, 1 = as usual), indoor (reflections of a room; default: setIndoor), kind (heal, search, open, pickup,
    * drop: which sort, e.g. 'paper'), cls + time (reload: weapon class and duration in s; heal: duration), heavy (whiz),
    * delay (s) }.
    * A name of the cue table works too ('hit.glass', 'explode' for the layered explosion). While its recordings are loading, the synth plays.
@@ -2195,7 +2307,12 @@ export const Audio = {
     try { const n = num(v); _pend.tide = Number.isFinite(n) ? clamp(n, 0, 1) : 0; if (_eng) _eng.setTide(v); } catch (e) { warn(e); }
   },
 
-  /** Start the ambient bed: a map ('port', 'refinery', 'shipyard') or 'hub' (safehouse). Same kind again is a no-op. */
+  /** Rain on this raid: 0 = none, 1 = the weather 雨. It sounds together with the ambient bed of a map, duller under a roof. */
+  setRain(v) {
+    try { const n = num(v); _pend.rain = Number.isFinite(n) ? clamp(n, 0, 1) : 0; if (_eng) _eng.setRain(_pend.rain); } catch (e) { warn(e); }
+  },
+
+  /** Start the ambient bed: a map ('port', 'refinery', 'shipyard', 'cape') or 'hub' (safehouse). Same kind again is a no-op. */
   startAmbient(kind) {
     try {
       const e = live();
@@ -2284,7 +2401,7 @@ export async function renderSound(name, params = {}, cfg = {}) {
  * Render a scene through a full offline Engine (buses, distance model, reverb, limiter, ambient).
  * `setup(engine)` schedules things: engine.play(name, {...opts, when: seconds}), engine.setListener,
  * engine.startAmbient(kind, {forceEvents}), engine.startMusic(kind), engine.setHeartbeat(i), engine.setMuffle(m),
- * engine.setVolumes. It may return a promise (a recording has to be decoded first: engine.mus.ready).
+ * engine.setVolumes, engine.setRain(v), engine.setIndoor(on). It may return a promise (a recording has to be decoded first: engine.mus.ready).
  * Recordings are used as far as loadBanks() has loaded them; cfg.samples = false renders the synthesis alone.
  * @returns {Promise<{buffer: AudioBuffer, stats: object}|null>}
  */

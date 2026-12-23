@@ -170,6 +170,7 @@ for (const [title, items] of GROUPS) {
   s.innerHTML = '<h2>環境音・心音・こもり</h2><div class="row"></div><div class="row" style="margin-top:6px"><label>心音 <input id="hb" type="range" min="0" max="1" step="0.05" value="0"></label><label>こもり <input id="muf" type="range" min="0" max="1" step="0.05" value="0"></label></div>';
   const row = s.children[1];
   for (const [l, fn] of [['港 port', () => { start(); Audio.startAmbient('port'); }], ['製油所 refinery', () => { start(); Audio.startAmbient('refinery'); }], ['造船所 shipyard', () => { start(); Audio.startAmbient('shipyard'); }], ['隠れ家 hub', () => { start(); Audio.startAmbient('hub'); }],
+    ['雨 入切', () => { start(); Audio.setRain(Audio.info().rain ? 0 : 1); }], ['屋根 入切', () => { start(); Audio.setIndoor(!Audio.info().indoor); }],
     ['停止', () => Audio.stopAmbient()], ['全停止', () => { Audio.stopAll(); Audio.stopAmbient(); Audio.setHeartbeat(0); $('hb').value = 0; }]]) {
     const b = document.createElement('button'); b.textContent = l; b.onclick = fn; row.appendChild(b);
   }
@@ -533,8 +534,22 @@ async function recordedChecks() {
   add(lateRms(heal, 0, 0.28) < -80 && lateRms(heal, 4, 5) > -55 && lateRms(heal, 6, 6.4) < -80, '治療: 終わりまで手が動き、そこで止まる', [lateRms(heal, 0, 0.28), lateRms(heal, 4, 5), lateRms(heal, 6, 6.4)].map((v) => +v.toFixed(1)));
   const boom = await sc(3, (e) => e.play('explode', { x: 60, y: 0, when: 0.3 })), far = await sc(3, (e) => e.play('explode', { x: 1800, y: 0, when: 0.3 }));
   add(boom.peak <= 1 && boom.rmsDb > far.rmsDb + 12 && far.centroid < boom.centroid * 0.6, '爆発: 近くは重く、遠くは低い', { near: +boom.rmsDb.toFixed(1), far: +far.rmsDb.toFixed(1), hz: [Math.round(boom.centroid), Math.round(far.centroid)] });
+  // The rain is computed (audio.js rainData). On its own, from the third second on, over more than one round of its loop:
+  // as loud as the bed of the harbour, softer and dull under a roof, no click, and none in the safehouse.
+  const bed = async (kind, rain, roof, solo) => {
+    const r = await sc(16, (e) => {
+      e.setRain(rain); if (roof) e.setIndoor(true); e.startAmbient(kind);
+      e.amb.evIn.gain.value = 0; if (solo) for (const b of Object.values(e.amb.beds)) b.g.gain.value = 0;
+    });
+    let s = 0, n = 0, jump = 0, hi = 0;
+    for (let c = 0; c < 2; c++) { const y = r.buf.getChannelData(c); let q = 0; for (let i = 3 * r.buf.sampleRate; i < y.length; i++) { s += y[i] * y[i]; n++; jump = Math.max(jump, Math.abs(y[i] - y[i - 1])); q += 0.2 * (y[i] - q); hi += (y[i] - q) ** 2; } }
+    const rms = Math.sqrt(s / n);
+    return { db: +db(rms).toFixed(1), jump: +(jump / rms).toFixed(1), high: +(hi / s).toFixed(3) };
+  };
+  const port = await bed('port', 0), rain = await bed('port', 1, false, true), roof = await bed('port', 1, true, true), home = await bed('hub', 1, false, true);
+  add(Math.abs(rain.db - port.db) < 4 && rain.jump < 6 && roof.db < rain.db - 6 && roof.db > rain.db - 16 && roof.high < rain.high * 0.6 && home.db < -80, '雨: 港の環境音と同じ大きさ、屋根の下では小さくこもり、隠れ家では鳴らない', { port, rain, roof, home });
   const all = await sc(6, (e) => { // everything at once
-    e.startAmbient('refinery', { forceEvents: true }); e.setTide(1); e.loop('f', 'fire_loop', { x: 90, y: 0 });
+    e.setRain(1); e.startAmbient('refinery', { forceEvents: true }); e.setTide(1); e.loop('f', 'fire_loop', { x: 90, y: 0 });
     for (let i = 0; i < 50; i++) e.play('shot', { set: 'lmg', when: 0.3 + i * 0.09 });
     for (let i = 0; i < 50; i++) e.play('shot', { set: sets[i % sets.length], x: 300 + i * 9, y: -200, when: 0.35 + i * 0.1 });
     for (let i = 0; i < 4; i++) e.play('explode', { x: -150, y: 60, when: 1 + i });
