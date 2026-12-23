@@ -1,6 +1,6 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
 import { PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
-import { def, itemWeight, WEAR_MAX } from '../game/itemutil.js';
+import { def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef, jamChance, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
@@ -113,15 +113,8 @@ export class Actor {
     this.refreshLoad();
   }
 
-  /** What vest, helmet, auxiliary gear, rig and pack do for whoever wears them (fx= in their rows): { effect: sum }. */
-  gearFx() {
-    const out = {}, inv = this.inv;
-    for (const it of [inv.armor, this.helmet, this.aux, inv.rig, inv.backpack]) {
-      const f = it && def(it).fx;
-      if (f) for (const k in f) out[k] = (out[k] || 0) + f[k];
-    }
-    return out;
-  }
+  /** What the gear that is worn does besides protecting and carrying: { effect: sum }. */
+  gearFx() { return gearEffects({ armor: this.inv.armor, helmet: this.helmet, aux: this.aux, rig: this.inv.rig, backpack: this.inv.backpack }); }
 
   /** Sum of a sense from gear and medicine in %: hear, sight, fog, flash, heat, aim. */
   feels(k) { return (this.sense[k] || 0) + ((this.fit && this.fit[k]) || 0); }

@@ -12,7 +12,7 @@
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
-import { def, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
+import { def, gearEffects, newItem, itemSize, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGrid, allowedIn, cellOwner, usedCells, pouchRefuses, addRounds, countItem, loadRounds, removeItem, unloadRounds } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
@@ -1474,8 +1474,11 @@ class Session {
     } catch (e) { /* odd data */ }
     return { kg, cr };
   }
-  /** Extra strength in kg: medicine and collections in a raid, collections at home. */
-  moreLoad() { return this.mode === 'raid' ? (this.raid && this.raid.player.fit && this.raid.player.fit.carry) || 0 : G.profile ? setPerk(G.profile, 'carry') || 0 : 0; }
+  /** Extra strength in kg: medicine, collections and gear in a raid, collections and gear at home. */
+  moreLoad() {
+    if (this.mode === 'raid') return (this.raid && this.raid.player.fit && this.raid.player.fit.carry) || 0;
+    return G.profile ? (setPerk(G.profile, 'carry') || 0) + (gearEffects(G.profile.loadout).carry || 0) : 0;
+  }
 
   // ---------------------------------------------------------- the stash: filter, search, order, list
   /** Is the stash shown as it is (not filtered, not searched, not as a list)? */
