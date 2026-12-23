@@ -174,3 +174,17 @@ test('a rumour is true: the 幻 item lies in the container it names, and only on
     assert.ok(!away.containers.some((c) => c.grid.items.some((e) => e.it.id === id)), 'somewhere else as well');
   }
 });
+
+test('a bulky rumour kept from 0.8 is searchable even at a lock smaller than the item', () => {
+  for (const [id, lock] of [['x_bp_sail', 'port_19'], ['x_ikkaku', 'port_12'], ['x_fresnel', 'port_12']]) {
+    const p = newProfile();
+    p.rumor = { id, map: 'port', lock, until: 3 };
+    const raid = start('port', { profile: p }), c = box(raid, lock);
+    const e = c.grid.items.find((e) => e.it.id === id);
+    assert.ok(e && c.orig.has(e.it.u), id);
+    assert.equal(c.total, c.grid.items.length);
+    assert.deepEqual(c.orig, new Set(c.grid.items.map((e) => e.it.u)));
+    assert.equal(raid.revealedCount(c), 0);
+    assert.ok(isLocked(c) && !c.searched);
+  }
+});

@@ -1,4 +1,4 @@
-// Order among 1,740 kinds of things: what a filter shows, what a search finds, how a list is sorted, what a bulk sale leaves
+// Order among 3,240 kinds of things: what a filter shows, what a search finds, how a list is sorted, what a bulk sale leaves
 // alone, which find is the best one, and whether a piece of gear beats the one that is worn. Pure logic, no DOM.
 import { CALIBERS, PART_SLOTS, WCLASS } from '../data/gunsys.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';

@@ -895,7 +895,7 @@ function enterReturn(raid, a, b) {
 
 /**
  * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
- * softens fights with the player only — reaction, spread and pauses / skill, settle time and grace / skill^1.5. Clamped to
+ * softens fights with the player only — reaction, spread and pauses / skill, settle time and grace / skill². Clamped to
  * [0.4, 1]; never applies to the boss and its guards (b.elite).
  */
 function skillVs(raid, b, tgt) {
@@ -1673,7 +1673,7 @@ function stCombat(raid, S, a, b, dt) {
     mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
     if (mv > 1.2) mv = 1.2;
     // (the walk-in is a courtesy to the player: other AI are walked in on faster)
-    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, S) * sk * Math.sqrt(sk) / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * Math.sqrt(sk))));
+    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, S) * sk * sk / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * sk)));
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;
@@ -2300,7 +2300,7 @@ function shoot(raid, S, a, b, dt) {
   const runner = tgt.kind === 'player';
   if (runner) {
     if (tgt.hurtT > FIGHT_GAP) S.hit0 = raid.t;
-    if ((raid.t - S.hit0) * sk * Math.sqrt(sk) < GRACE) a.mark = -1;
+    if ((raid.t - S.hit0) * sk * sk < GRACE) a.mark = -1;
   }
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);

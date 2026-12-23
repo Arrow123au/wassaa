@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 1,670 items of BETA 0.8 are written and drawn
+# FOGLINE カタログ — how the 3,240 items are written and drawn
 
-The items of BETA 0.8 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8 and the 1,500 additions of 潮の記憶 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -14,6 +14,24 @@ The items of BETA 0.8 live in `js/data/cat/*.js` (one line of text per item) and
 | `goods_a` | goods: elec tool hard ind chem build medsup sea | `g_` | `ga_` |
 | `goods_b` | goods: house cloth office jewel art doc coll toy sport souv | `g_` | `gb_` |
 | `rare` | the 「幻」 items (rarity 6) of any type | `x_` | `rx_` |
+
+### 潮の記憶 (1,500)
+
+`js/data/tide.js` exports `TIDE` in publication order. Counts in this table are disjoint. The final row includes another eight guns, four parts, six pieces of equipment and thirty valuables.
+
+| data / drawing suffix | count | contents | new form prefix |
+|---|---:|---|---|
+| `tideguns` | 168 | 112 weapons across 19 families and 56 loads for 14 calibres | `tg_` |
+| `tideparts` | 320 | 40 parts for each of the eight sockets | `tp_` |
+| `tidegear` | 264 | body and head protection, rigs, packs | `tw_` |
+| `tidefield` | 248 | 42 throwables, 30 tools, 68 medicines, 108 provisions | `tf_` |
+| `tideworks` | 201 | trades and industrial supplies | `tx_` |
+| `tidetown` | 251 | keepsakes and goods from the town | `ty_` |
+| `tiderare` | 48 | regional 「幻」, 16 per map, ids `x_t_*` | `tr_` |
+
+- Import icons from `js/render/plates.js` to register every drawing. It re-exports the original API. Some variants use existing forms. Shared details live in `tidepaint.js`. [All 48 new rarities](qa/tide-rare.webp).
+- Each release has a fixed page of four-character discovery codes in `js/data/dexpages.js`. Never reorder codes, reassign an id or reuse a page. Use a new page for a future collection. Tests verify the published codes and reject collisions.
+- Prices and item ids feed the generated exchanges. Run `node tools/mkbarter.mjs`, then `node tools/mkbarter.mjs --check`. Run `node tools/preload.mjs` after adding modules. For kana search check `js/ui/kana.js` and the font subset too.
 
 **Originality is a hard rule.** FOGLINE is a game of its own. No real makers, brands, model names or trademarks, and no names,
 items, looks or texts from other games, films or books. Measures of calibers (5.56mm) and plain nouns are fine. Weapons are called

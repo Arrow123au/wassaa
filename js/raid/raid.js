@@ -800,12 +800,25 @@ function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined, 
  */
 function placeRumor(raid) {
   const r = raid.profile?.rumor;
-  if (!r || r.map !== raid.map.id || def(r.id).missing) return;
+  if (!r || r.map !== raid.map.id) return;
+  const d = def(r.id);
+  if (d.rarity !== 6 || (d.map && d.map !== r.map)) return;
   const c = raid.containers.find((x) => x.lock && x.lock.id === r.lock);
   if (!c || c.grid.items.some((e) => e.it.id === r.id)) return;
-  const it = newItem(r.id);
-  while (!autoPlace(c.grid, it) && c.grid.items.length) c.grid.items.pop();
-  c.orig.add(it.u); c.total = c.grid.items.length; c.searched = false;
+  const it = newItem(r.id), g = c.grid;
+  // A rumour can predate this version. Keep the promised location even when its usual grid
+  // cannot hold the find in either orientation (e.g. a 4×4 sail pack in a 3×3 safe).
+  if (!(d.w <= g.w && d.h <= g.h || d.h <= g.w && d.w <= g.h)) {
+    const turn = Math.max(g.w, d.h) * Math.max(g.h, d.w) < Math.max(g.w, d.w) * Math.max(g.h, d.h);
+    g.w = Math.max(g.w, turn ? d.h : d.w);
+    g.h = Math.max(g.h, turn ? d.w : d.h);
+  }
+  while (!autoPlace(g, it)) {
+    const removed = g.items.pop();
+    if (!removed) return;
+    c.orig.delete(removed.it.u);
+  }
+  c.orig.add(it.u); c.total = g.items.length; c.searched = false;
 }
 
 function rectDist(px, py, rx, ry, rw, rh) {

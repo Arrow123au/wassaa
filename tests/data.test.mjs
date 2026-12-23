@@ -73,7 +73,7 @@ async function tryImport(path) { try { return await import(path); } catch { retu
 const INV = await tryImport('../js/game/inventory.js');
 const CONFIG = await tryImport('../js/config.js');
 const MAP = await tryImport('../js/data/map_port.js');
-const ICONS_MOD = await tryImport('../js/render/icons.js');
+const ICONS_MOD = await tryImport('../js/render/plates.js');
 
 /** Validate one item instance against SPEC §3.2. Returns an error string or ''. */
 function instanceError(it) {
@@ -256,8 +256,8 @@ test('every weapon caliber has FMJ and AP ammo (ammoFor)', () => {
   assert.equal(ammoFor('9mm', 'weird'), 'a9_fmj');
 });
 
-test('icons used by items exist in the renderer (when js/render/icons.js is loadable)', (t) => {
-  if (!ICONS_MOD || !Array.isArray(ICONS_MOD.ICON_KEYS)) { t.diagnostic('icons.js not loadable in node — skipped'); return; }
+test('icons used by items exist in the renderer (when js/render/plates.js is loadable)', (t) => {
+  if (!ICONS_MOD || !Array.isArray(ICONS_MOD.ICON_KEYS)) { t.diagnostic('plates.js not loadable in node — skipped'); return; }
   const forms = ICONS_MOD.forms();
   for (const d of Object.values(ITEMS)) assert.ok(forms.includes(d.icon), d.id + ' icon ' + d.icon);
   for (const f of forms) assert.ok(Object.values(ITEMS).some((d) => d.icon === f), f + ' is drawn for nothing');

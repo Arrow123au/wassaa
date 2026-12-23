@@ -461,7 +461,7 @@ export function rollContainerGrid(kind, tier, rng, o = {}) {
  * lost ones. The amounts are measured with whole careers (docs/SYSTEMS.md §14).
  */
 export const MAP_GOODS = {
-  port: { chance: 0.3, pool: [['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
+  port: { chance: 0.3, pool: [['v_whisky', 0.12], ['@sea:3', 3], ['@elec:3', 3], ['@coll:3', 3], ['@souv:3-4', 1.5], ['@jewel:3', 1], ['@toy:2-4', 1]] },
   refinery: { chance: 0.95, pool: [['v_catalyst', 3], ['v_ampoule', 2], ['v_gauge', 0.8], ['v_board', 0.8], ['v_battery', 0.6], ['v_tools', 0.6], ['@ind:3', 2], ['@ind:4', 2.5], ['@elec:4', 2], ['@chem:4', 2], ['@part:4', 1.2], ['@ind:5', 0.25], ['@elec:5', 0.25]],
     weapon: '@part:3-4', med: '@med:3-4', body: '@jewel:3-4' },
   shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
@@ -510,13 +510,13 @@ export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
 const SUPPLY_STAGES = [
   {
     level: 5, load: 'ap', spare: ['ap', 1, 1.5],
-    guns: [['ar_kestrel', 26], ['br_vulture', 24], ['dmr_heron', 15], ['smg_wasp', 10], ['@rifle:3', 17], ['@dmr:2-3', 8]],
+    guns: [['ar_kestrel', 26], ['br_vulture', 24], ['dmr_heron', 15], ['smg_wasp', 10], ['@rifle:2-3', 17], ['@dmr:2-3', 8]],
     meds: [1, [['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2], ['@med:3', 6]]],
     vals: [1, [['v_catalyst', 3], ['v_fogvial', 2.5], ['v_docs', 2.5], ['v_ampoule', 2.5], ['v_manifest', 2.5], ['v_goldbar', 1], ['key_vault', 0.5]]],
   },
   {
     level: 3, load: 'fmj', spare: ['ap', 0.5, 1],
-    guns: [['ar_kestrel', 5], ['smg_wasp', 2], ['sg_mule', 1], ['@rifle:2', 4]],
+    guns: [['ar_kestrel', 5], ['smg_wasp', 2], ['sg_mule', 1], ['@rifle:1-2', 4]],
     meds: [1, [['surgkit', 3], ['adrenaline', 3], ['antidote', 2], ['medkit', 3], ['@med:2-3', 4]]],
     vals: [1, [['v_manifest', 3], ['v_drive', 3], ['v_binoc', 2], ['v_docs', 1]]],
   },

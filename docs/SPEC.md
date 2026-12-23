@@ -1,5 +1,6 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> 潮の記憶 expands the catalogue to 3,240 and introduces map-specific rarities. See §15.
 > BETA 0.8 added the body with its wounds, gun parts, thrown things, locked boxes, six traders, insurance, collections, 1,670
 > items and recorded sound. They are described in **`docs/SYSTEMS.md`** (rules and where they live), **`docs/CATALOG.md`** (how an item
 > is written and drawn) and **`docs/SOUNDS.md`** (how a sound is made and played). This file keeps the contracts between the modules;
@@ -71,7 +72,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
-| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 1,670 items with drawings (docs/CATALOG.md) |
+| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 3,170 additions to the original 70 with drawings (docs/CATALOG.md) |
 | js/raid/body.js, throw.js, lock.js, js/game/gun.js, shop.js, care.js, dex.js | core | the systems of BETA 0.8 (docs/SYSTEMS.md) |
 | js/core/samples.js, js/data/sfx.js (generated), assets/sfx/, tools/sfxpack.py | audio agent | recorded sound (docs/SOUNDS.md) |
 | js/core/audio.js | audio agent | procedural Web Audio |
@@ -396,7 +397,8 @@ buffer, start, fadeIn)` plays a decoded recording, or the synthesised tune when 
 `createScore(ctx, out, start)` is that tune: one 24-bar, 72 BPM loop (80 s) whose opening three notes and two answers echo
 the story at 02:17. Delayed ticks skip missed notes. Leaving the hub fades it in 180 ms and stops its sources after 200 ms.
 
-### js/render/icons.js
+### js/render/plates.js
+Import from here for all items. This registers the new drawings and re-exports the original `icons.js` API.
 `ICON_KEYS` (the §6.1 vocabulary), `drawIcon(ctx, key, x, y, w, h, opts)`,
 `iconCanvas(def, cellPx=48, dpr=2, rotated=false) → HTMLCanvasElement` (cached),
 `iconURL(def, cellPx=48, dpr=2, rotated=false) → dataURL` (cached). Takes item DEF objects (never imports items.js).
@@ -999,3 +1001,16 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 - **News** (`js/ui/news.js`): `newsDue(p)` is true once for a profile with raids behind it. `App.show('hub')` offers the card 450 ms later,
   never over another dialog, and saves when it is closed. With `?dev` it only comes with `&news` as well. 設定 opens it again.
 - **設定**: 「操作のしかた」 puts the bindings of `js/core/input.js` into words (`HOW` in settingsui.js): change both together.
+
+## 15. 潮の記憶
+
+- `js/data/tide.js` exports the 1,500 additional definitions. `ITEMS` and `def(id)` in `js/data/items.js` remain the lookup API.
+  Rarity 6 includes 48 new finds bound to one map each. These never enter daily stock or a barter payout. Normal rarity weights
+  and the chance of a separate rare roll stay independent of the number of entries.
+- A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
+  Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
+- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`. A complete index uses 732 characters.
+  The save transport is unchanged. Upgrade all clients before syncing compressed pages.
+- Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
+  by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.
+- `node tests/tide.e2e.mjs --shots` exercises actual loot, return, reload and kana search at four viewport sizes on all three maps.

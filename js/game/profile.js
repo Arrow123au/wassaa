@@ -679,8 +679,12 @@ export function applyRaidResult(p, result, opts = {}) {
   returnsArrive(p);
   const insured = shielded ? [] : claimInsurance(p, ins, backup, p.loadout, chance, guns);   // comes back after the next one
   const caught = opts.net === false || !netEligible(result) ? [] : netCatch(p, opts.rng || makeRng(seed));
+  const returned = result.state === 'extracted' ? result.picked || [] : [];
+  const fresh = [...dexAdd(p, returned), ...noteOwned(p)];
+  // A quick extraction (or the safe pouch) still fulfils the rumour. Only an eligible raid
+  // advances the market and rolls the next one, after counting today's discoveries.
+  if (p.rumor && (fresh.includes(p.rumor.id) || returned.includes(p.rumor.id))) p.rumor = null;
   if (netEligible(result)) { shopState(p); rollRumor(p, chance); }
-  const fresh = [...dexAdd(p, result.state === 'extracted' ? result.picked || [] : []), ...noteOwned(p)];
   if (fresh.length) refreshTasks(p, done);          // the 図鑑 may have grown enough for a job
   return { levelUps, tasksDone: done, xp: result.xp || 0, protected: shielded, caught, recording, insured, fresh, covered: !!(ins && ins.length), fee, gone };
 }

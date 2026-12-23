@@ -12,7 +12,7 @@ figcaption{max-width:180px;text-align:center;color:#9fb0a8}figcaption b{color:#e
 <script type="module">
 const q = new URLSearchParams(location.search), mod = q.get('m'), from = +q.get('from') || 0, n = +q.get('n') || 60, only = q.get('only');
 const kit = await import('../js/render/iconkit.js');
-await import('../js/render/icons.js');
+await import('../js/render/plates.js');
 if (mod !== 'items') await import(`../js/render/ico_${mod}.js`);
 const list = mod === 'items' ? Object.values((await import('../js/data/items.js')).ITEMS) : (await import(`../js/data/cat/${mod}.js`)).default;
 await document.fonts.load('800 20px "Big Shoulders Display"');

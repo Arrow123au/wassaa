@@ -119,16 +119,24 @@ export function barterUses(itemId) {
   return uses.get(itemId) || [];
 }
 const given = (it) => !it.issued && !(it.g && it.g.items.length) && !it.p;
-const count = (p, id) => { let n = 0; for (const it of allItems([p.stash])) if (it.id === id && given(it)) n += def(it).stack ? it.n || 1 : 1; return n; };
+// Count once per visit, including the contents of stored bags. Do not retain the result across moves or sales.
+function tradeCounts(p) {
+  const held = new Map();
+  for (const it of allItems([p.stash])) {
+    if (!given(it)) continue;
+    held.set(it.id, (held.get(it.id) || 0) + (def(it).stack ? it.n || 1 : 1));
+  }
+  return held;
+}
 
 /**
  * Barter rows of a trader: [{ row, def, n, give: [{ id, n, have }], ok, locked, left }]. Goods come from the stash. Each can be
  * done `max` times per round.
  */
 export function barterOf(p, id) {
-  const lv = trustLevel(p, id), sold = shopState(p).sold;
+  const lv = trustLevel(p, id), sold = shopState(p).sold, held = tradeCounts(p);
   return BARTER.filter((b) => b.by === id && ITEMS[b.get[0]]).map((b) => {
-    const give = b.give.map(([gid, n]) => ({ id: gid, n, have: count(p, gid) }));
+    const give = b.give.map(([gid, n]) => ({ id: gid, n, have: held.get(gid) || 0 }));
     const left = Math.max(0, (b.max || 1) - (sold['x/' + b.id] || 0)), locked = b.lv > lv;
     return { row: b, def: def(b.get[0]), n: b.get[1] || 1, give, locked, left, ok: !locked && left > 0 && give.every((g) => g.have >= g.n) };
   });

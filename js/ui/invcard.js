@@ -15,7 +15,7 @@ import { nm, tx } from './dialog.js';
 export const GEAR_TYPES = ['weapon', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 export const isGear = (d) => GEAR_TYPES.includes(d.type);
 /** 「使う」 of a medicine, 「食べる」 or 「飲む」 of a meal. */
-export const useWord = (d) => (d.type !== 'food' ? '使う' : (d.use.w || 0) > (d.use.e || 0) ? '飲む' : '食べる');
+export const useWord = (d) => (d.type !== 'food' ? '使う' : (d.drink ?? ((d.use.w || 0) > (d.use.e || 0))) ? '飲む' : '食べる');
 
 /** The piece this one would take the place of (null: none, or it is worn itself). */
 export function wornLike(inv, it) {

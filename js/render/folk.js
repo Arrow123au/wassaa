@@ -173,8 +173,8 @@ function gunModel(cls, d, p, plain) {
     case 'pistol': {
       sup = 0;
       if (mag > Math.max(17, base)) add(-0.8, 1, 2.6, mag > 25 ? 4.6 : 3, IRON2);
-      if (d.icon === 'gun_rvl') { add(-1.6, -1.2, 4, 2.4, body); add(4, -1, 6 + more, 2, IRON2); add(1.4, -2.2, 3.2, 4.4, STEEL); add(2.8, -1.8, 0.7, 3.6, IRON); tip = 10 + more; }
-      else { const big = d.icon === 'gun_gul' ? 1.4 : 0; add(-1.5, -1.5, 9 + big, 3, body); add(-0.5, -0.6, 7.5 + big, 1.2, IRON2); add(5.6 + big, -1.5, 0.7, 3, IRON3); tip = 7.5 + big + more; if (more > 0) add(7 + big, -0.8, more + 0.5, 1.6, IRON2); }
+      if (d.fam === 'rvl') { add(-1.6, -1.2, 4, 2.4, body); add(4, -1, 6 + more, 2, IRON2); add(1.4, -2.2, 3.2, 4.4, STEEL); add(2.8, -1.8, 0.7, 3.6, IRON); tip = 10 + more; }
+      else { const big = d.fam === 'gul' ? 1.4 : 0; add(-1.5, -1.5, 9 + big, 3, body); add(-0.5, -0.6, 7.5 + big, 1.2, IRON2); add(5.6 + big, -1.5, 0.7, 3, IRON3); tip = 7.5 + big + more; if (more > 0) add(7 + big, -0.8, more + 0.5, 1.6, IRON2); }
       break;
     }
     case 'smg': {
@@ -182,7 +182,7 @@ function gunModel(cls, d, p, plain) {
       const s = col(stk, IRON2);
       if (stk) add(-8.5, -1.5, 7.5, 3, s); else { add(-8, -1.7, 7, 0.9, s); add(-8, 0.8, 7, 0.9, s); add(-8.9, -2, 1.3, 4, s); }
       add(-2, -1.9, 10.5, 3.8, body); add(0, -0.7, 6, 1.4, IRON3);
-      if (d.icon === 'gun_trn' || d.id === 'smg_tern') { add(8.5, -1.8, 10 + more, 3.6, col(brl, fore)); tip = 18.5 + more; }
+      if (d.fam === 'trn') { add(8.5, -1.8, 10 + more, 3.6, col(brl, fore)); tip = 18.5 + more; }
       else { add(8.5, -1.2, 5 + more, 2.4, col(brl, fore)); add(8.8, -1.6, 2, 3.2, IRON2); tip = 13.5 + more; }
       break;
     }
@@ -190,7 +190,7 @@ function gunModel(cls, d, p, plain) {
       add(-10, -1.6, 9, 3.2, col(stk, wood)); add(-10.6, -1.7, 1.2, 3.4, DARK);
       if (DOUBLE.has(d.id)) { add(-1, -2, 6, 4, body); add(5, -2, 14 + more, 1.9, IRON2); add(5, 0.1, 14 + more, 1.9, IRON2); add(7.5, -2.3, 7, 4.6, wood); sup = 11; tip = 19 + more; }
       else {
-        const box2 = d.icon === 'gun_cor' && mag > 5;
+        const box2 = d.fam === 'cor' && mag > 5;
         if (box2 && !d.pump) box(3, 3.2);
         add(-1, -1.8, 7, 3.6, body); add(6, -1.1, 15.5 + more, 2.2, IRON2); add(6, -1.6, 13, 0.7, IRON3); add(9.5, -2.2, 6.5, 4.4, col(grp, wood));
         add(11, -2.2, 0.6, 4.4, 'rgba(0,0,0,0.35)'); add(13, -2.2, 0.6, 4.4, 'rgba(0,0,0,0.35)'); tip = 21.5 + more;
@@ -223,11 +223,11 @@ function gunModel(cls, d, p, plain) {
       break;
     }
     default: {
-      box(d.icon === 'gun_yad' ? -4.5 : 3.2, 3.2);
-      if (d.icon === 'gun_yad') {               // magazine behind the grip, short and thick
+      box(d.fam === 'yad' ? -4.5 : 3.2, 3.2);
+      if (d.fam === 'yad') {               // magazine behind the grip, short and thick
         add(-10, -2.1, 11, 4.2, tint ? mix(IRON2, tint, 0.45) : IRON2); add(1, -1.8, 9, 3.6, body); add(10, -0.8, 6 + more, 1.6, col(brl, IRON)); tip = 16 + more; sup = 8;
       } else {
-        const big = d.icon === 'gun_vul' || d.id === 'br_vulture' ? 1.5 : 0;
+        const big = d.fam === 'vul' ? 1.5 : 0;
         add(-10, -1.5, 9, 3, col(stk, big ? wood : IRON2)); add(-10.5, -1.8, 1.4, 3.6, DARK); add(-1, -1.8, 9.5, 3.6, body); add(8.5, -1.6, 8 + big, 3.2, big && !tint ? WOOD : fore);
         for (let k = 0; k < 3; k++) add(10 + k * 2.2, -0.5, 1.1, 1, DARK);
         add(16.5 + big, -0.7, 6 + more, 1.4, col(brl, IRON)); add(20.5 + big + more, -1.1, 1.6, 2.2, IRON2); tip = 22.5 + big + more;
@@ -237,7 +237,10 @@ function gunModel(cls, d, p, plain) {
   if (grp && cls !== 'pistol' && cls !== 'shotgun') add(sup - 0.6, 1.4, 1.8, 2.4, col(grp, IRON2));
   if (bi) { add(bi, -3.4, 7, 0.9, STEEL); add(bi, 2.5, 7, 0.9, STEEL); add(bi - 0.8, -3.4, 1.2, 6.8, IRON2); }
   // muzzle: a silencer is long and thick, a flame hider or a brake is a short collar
-  if (mz) {
+  if (d.sup && !mz && d.fam !== 'trn') {
+    const l = cls === 'pistol' ? 5 : 8;
+    add(tip - 1, -1.7, l + 1, 3.4, fore); tip += l;
+  } else if (mz) {
     if (mz.sup) { const l = cls === 'pistol' ? 7.5 : cls === 'smg' ? 8.5 : 10, r = cls === 'pistol' ? 1.6 : cls === 'shotgun' ? 2.2 : 1.9; add(tip, -r, l, r * 2, col(mz, DARK)); add(tip, -r, 1, r * 2, STEEL); add(tip + l - 1, -r, 1, r * 2, IRON2); tip += l; }
     else { add(tip - 0.3, -1.5, 3.2, 3, col(mz, IRON2)); add(tip + 0.7, -1.5, 0.6, 3, DARK); add(tip + 1.9, -1.5, 0.6, 3, DARK); tip += 2.9; }
   }
@@ -493,8 +496,17 @@ function paintFace(g, face, hx, r) {
     }
   }
 }
-const FACES = { ar_muff: 'muff', ar_ear: 'ear', ar_gog: 'gog', ar_shield: 'shield', ar_mask: 'mask', ar_mono: 'mono', ar_nv: 'nv', rx_abysseye: 'abyss' };
-const faceOf = (it) => { const d = it ? def(it) : null; return !d ? '' : d.icon === 'ar_nv' && d.heat ? 'heat' : FACES[d.icon] || ''; };
+const FACES = {
+  tw_cans: 'muff', tw_valve: 'mask', tw_heat: 'heat', tr_quartz: 'mask',
+  ar_muff: 'muff', ar_ear: 'ear', ar_gog: 'gog', ar_shield: 'shield', ar_mask: 'mask', ar_mono: 'mono', ar_nv: 'nv', rx_abysseye: 'abyss',
+};
+function faceOf(it) {
+  if (!it) return '';
+  const d = def(it);
+  if (d.icon === 'tw_band') return d.fog ? 'mask' : 'gog';
+  if (d.icon === 'ar_nv' && d.heat) return 'heat';
+  return FACES[d.icon] || '';
+}
 function paintLeg(g, P) {
   g.lineCap = 'round';
   g.strokeStyle = OUT; g.lineWidth = 5.4; g.beginPath(); g.moveTo(-9, 0); g.lineTo(0, 0); g.stroke();
@@ -575,7 +587,7 @@ function howOf(it) {
   let k = HOWS.get(id);
   if (k === undefined) {
     const d = def(it), i = d.icon || '';
-    k = d.type === 'food' ? (/pet|can|flask|glass|tank|carton|stick|tea|big|jelly/.test(i) ? DRINK : EAT) : /inj|syringe|amp|serum|antidote/.test(i) ? JAB : /pill|blister|tube|drop|inhal|sach/.test(i) ? PILL
+    k = d.type === 'food' ? (d.drink || /jelly/.test(i) ? DRINK : EAT) : /inj|syringe|amp|serum|antidote/.test(i) ? JAB : /pill|blister|tube|drop|inhal|sach/.test(i) ? PILL
       : /wrap|bandage|hemostat|tq|splint|brace|patch/.test(i) ? ROLL : KIT;
     HOWS.set(id, k);
   }

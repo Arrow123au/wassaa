@@ -63,7 +63,7 @@ let movedT = -1e4;                                         // when a list was la
 let iconURL = null, iconBlob = null, raf = 0;     // iconBlob: encoded in the background; null once a page refuses such pictures
 const urls = new Map(), queue = [], waiting = [];
 export const ready = () => !!iconURL;
-import('../render/icons.js').then((m) => {
+import('../render/plates.js').then((m) => {
   if (!m || typeof m.iconURL !== 'function') return;
   iconURL = m.iconURL; iconBlob = m.iconBlob || null;
   for (const f of waiting) { try { f(); } catch (e) { /* the screen is gone */ } }

@@ -27,6 +27,7 @@ export function drawThrowable(g, d, x, y, ang, k) {
   g.translate(x, y); g.rotate(ang); g.scale(k, k);
   const a = lighter(d && d.tint), b = (d && d.tint2) || '#2a3030', kind = d && d.kind;
   switch (d && d.icon) {
+    case 'tf_pod':
     case 'pb_th_frag':
       g.fillStyle = OUT; g.beginPath(); g.ellipse(-0.6, 0, 6.2, 5.2, 0, 0, TAU); g.fill(); g.fillRect(4, -2.1, 4, 4.2);
       g.fillStyle = a; g.beginPath(); g.ellipse(-0.6, 0, 5.2, 4.2, 0, 0, TAU); g.fill();
@@ -70,6 +71,7 @@ export function drawThrowable(g, d, x, y, ang, k) {
       g.fillStyle = a; g.beginPath(); g.arc(0, 0, 4.1, 0, TAU); g.fill();
       g.fillStyle = b; g.fillRect(-4, -0.8, 8, 1.6);
       break;
+    case 'tf_flare':
     case 'pb_th_flare':
       g.fillStyle = OUT; g.fillRect(-8.4, -2, 16.4, 4);
       g.fillStyle = a; g.fillRect(-7.6, -1.2, 12, 2.4);
