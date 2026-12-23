@@ -29,6 +29,7 @@ let shown = false, ringBox = '', shownBar = '', barT = 0;
 let acted = false;              // the controller was in use in the frame before
 let dir = '', dirT = 0, dirN = 0, stickDir = '', rep = false, okT = 0, guardT = 0, pressT = -1e9;
 let hunt = null;                // { d, n }: the list has been scrolled on, look again
+let lane = null;                // the row and the column along which the ring has come through a grid of items: { x, y } px from the corner of cur
 let seize = null;               // { fn, until }: the settings want to know the next button (capture)
 const memory = new Map();       // place key -> mark
 
@@ -70,8 +71,11 @@ function seen(el) {
 const things = () => [...rootEl.querySelectorAll(SEL)].filter(usable);
 
 const ASIDE = 1200;                                                       // what sideways means a thing that is not beside it
-/** How far it is from rectangle a to rectangle b in a direction; Infinity when it does not lie there. */
-export function cost(a, b, d) {
+/**
+ * How far it is from rectangle a to rectangle b in a direction; Infinity when it does not lie there. `way` (y for left and right, x for
+ * up and down): of two things that lie equally near the one on this line is meant, else the one whose middle is nearer.
+ */
+export function cost(a, b, d, way) {
   const hor = d === 'left' || d === 'right', back = d === 'left' || d === 'up';
   const gap = hor ? (back ? a.l - b.r : b.l - a.r) : (back ? a.t - b.b : b.t - a.b);
   const mid = hor ? ((b.l + b.r) - (a.l + a.r)) / 2 : ((b.t + b.b) - (a.t + a.b)) / 2;
@@ -79,7 +83,8 @@ export function cost(a, b, d) {
   const size = hor ? Math.min(a.r - a.l, b.r - b.l) : Math.min(a.b - a.t, b.b - b.t);
   if (gap < -Math.max(6, size * 0.45)) return Infinity;                            // … and most of it beyond the edge
   const over = hor ? Math.max(0, b.t - a.b, a.t - b.b) : Math.max(0, b.l - a.r, a.l - b.r);
-  const skew = hor ? Math.abs((b.t + b.b) - (a.t + a.b)) / 2 : Math.abs((b.l + b.r) - (a.l + a.r)) / 2;
+  const mids = hor ? Math.abs((b.t + b.b) - (a.t + a.b)) / 2 : Math.abs((b.l + b.r) - (a.l + a.r)) / 2;
+  const skew = way === undefined ? mids : Math.max(0, hor ? b.t - way : b.l - way, hor ? way - b.b : way - b.r) + mids * 0.02;
   // sideways whatever is beside it comes before all that is not; up and down the next line comes before one further on that lies straight below
   return Math.max(0, gap) + (hor ? (over ? ASIDE : 0) + over * 3 : Math.min(over * 3, 70)) + Math.min(skew, 400) * 0.22;
 }
@@ -96,10 +101,21 @@ function atEdge(el) {
   return { l: Math.max(r.l, q.l), r: Math.min(r.r, q.r), t: below ? q.b - 2 : q.t, b: below ? q.b : q.t + 2, far: below ? r.t - q.b : q.t - r.b };
 }
 
-function next(from, d, at = cur) {
+/** In a grid of items small ones lie between big ones: there the ring keeps the row or column of cells that it goes along, or it would pass them by. */
+const gridOf = (el) => (el && el._it ? el.closest('.ig') : null);
+const LANE = 20;                                                          // px: about the middle of a cell
+const middle = (el) => { const r = el.getBoundingClientRect(); return { x: r.width / 2 - 1, y: r.height / 2 - 1 }; };
+/** The lane after a step: the line it came along, just inside the thing. */
+function laneIn(el, d, x, y) {
+  const r = boxOf(el), w = r.r - r.l, h = r.b - r.t, clamp = (v, m) => Math.max(1, Math.min(m - 1, v));
+  if (d === 'left' || d === 'right') return { x: d === 'right' ? Math.min(LANE, w / 2) : w - Math.min(LANE, w / 2), y: clamp(y - r.t, h) };
+  return { x: clamp(x - r.l, w), y: d === 'down' ? Math.min(LANE, h / 2) : h - Math.min(LANE, h / 2) };
+}
+
+function next(from, d, at = cur, ln = lane) {
   const sc = at && scrollerOf(at), sx = at && scrollerOf(at, true), ver = d === 'up' || d === 'down', line = ver && at && lineOf(at);
   if (line) { const l = boxOf(line); from = { l: l.l, r: l.r, t: Math.min(from.t, l.t), b: Math.max(from.b, l.b) }; }
-  const all = things();
+  const all = things(), grid = gridOf(at), a = grid && boxOf(at), l = grid && (ln || middle(at)), on = grid ? (ver ? a.l + l.x : a.t + l.y) : undefined;
   let best = null, low = Infinity;
   for (const el of all) {
     if (el === at || (at && (el.contains(at) || at.contains(el))) || (line && line.contains(el))) continue;
@@ -108,7 +124,7 @@ function next(from, d, at = cur) {
     if (!b) { b = atEdge(el); if (!b || !(b.r > b.l)) continue; far = (ver ? 40 : 9000) + Math.min(900, Math.max(0, b.far)) * 0.05; }   // … before what is scrolled away
     if (mine && ver) { const l = lineOf(el); if (l) b = boxOf(l); }
     if (mine && !ver && (b.t >= from.b || b.b <= from.t) && !seen(el)) continue;    // sideways never to something far up or down the list
-    let c = cost(from, b, d) + far;
+    let c = cost(from, b, d, grid && grid === gridOf(el) ? on : undefined) + far;
     if (c === Infinity) continue;
     if ((sc || sx) && !mine) c += ver && sc ? 5000 : 60;                            // rather stay in the list: up and down to its very end
     if (c < low) { low = c; best = el; }
@@ -132,6 +148,7 @@ function focus(el, { scroll = true, sound = false } = {}) {
   if (!el) return;
   const moved = el !== cur;
   cur = el;
+  if (moved) lane = null;
   if (scroll) bring(el);
   // a text field brings up the keyboard: only when it is pressed
   if (!typed(el)) { try { el.focus({ preventScroll: true }); } catch (e) { /* cannot have it */ } } else if (document.activeElement && document.activeElement !== el && document.activeElement !== document.body) document.activeElement.blur();
@@ -248,13 +265,27 @@ function step(d) {
     if (q) { const above = from.b < q.t + 3, y = above ? q.t : q.b; d = above ? 'down' : 'up'; from = { l: from.l, r: from.r, t: above ? y - 2 : y + 1, b: above ? y - 1 : y + 2 }; }
   }
   const el = next(from, d);
-  if (el) { focus(el, { sound: true }); return; }
+  if (el) { go(el, d); return; }
   // the end of what is drawn, but not of the list: scroll on and look again
   const x = d === 'left' || d === 'right', sc = scrollerOf(cur, x);
   if (!sc) return;
   const at = x ? sc.scrollLeft : sc.scrollTop, by = (x ? sc.clientWidth : sc.clientHeight) * 0.5 * (d === 'left' || d === 'up' ? -1 : 1);
   if (x) sc.scrollLeft += by; else sc.scrollTop += by;
   if ((x ? sc.scrollLeft : sc.scrollTop) !== at) hunt = { d, n: 4 };
+}
+
+/** One step on, along its lane. */
+function go(el, d) {
+  const l = laneTo(el, d);
+  focus(el, { sound: true });
+  lane = l;
+}
+/** What the lane is after a step from `at` in direction d to `el`; null outside a grid of items. */
+function laneTo(el, d, at = cur, ln = lane) {
+  const g = gridOf(at);
+  if (!g || g !== gridOf(el)) return null;
+  const a = boxOf(at), l = ln || middle(at);
+  return laneIn(el, d, a.l + l.x, a.t + l.y);
 }
 
 function slide(el, by) {
@@ -336,7 +367,7 @@ function buttons(t, dt) {
   else if (d && t >= dirT) { dirN++; dirT = t + (dirN > FAST_AFTER ? REP_FAST : REP_NEXT); step(d); }
   if (hunt) {                                                      // a list that is drawn as it scrolls
     const el = d && d !== hunt.d ? null : cur && cur.isConnected ? next(boxOf(cur), hunt.d) : null;
-    if (el) { hunt = null; focus(el, { sound: true }); } else if (--hunt.n <= 0) hunt = null;
+    if (el) { const d1 = hunt.d; hunt = null; go(el, d1); } else if (--hunt.n <= 0) hunt = null;
   }
   if (!(place.scroll && place.scroll(dt))) scrollBy(dt);
   if (Pad.anyHit()) { pressT = t; barT = 0; }
@@ -450,8 +481,12 @@ export const PadNav = {
   get cur() { return cur; },
   get root() { return rootEl; },
   focus, press, things, scrollerOf, seen,
-  /** The thing a direction leads to from another one, or null (tests). */
-  way: (el, d) => next(boxOf(el), d, el),
+  /** For the tests: where a direction leads from a thing on which the ring has come along a lane: [thing, lane], or null. On a slider left and right are its own. */
+  way(el, d, ln = null) {
+    const to = el.type === 'range' && (d === 'left' || d === 'right') ? null : next(boxOf(el), d, el, ln);
+    return to ? [to, laneTo(to, d, el, ln)] : null;
+  },
+  get lane() { return lane; },
   /** Look for the ring's place anew in the next frame: at this item, or where it was. */
   seek(it, r) { mark = { el: null, it, k: '', d: '', box: null, r }; cur = null; barT = 0; },
 };

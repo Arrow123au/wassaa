@@ -1,6 +1,6 @@
 // End-to-end test for js/core/input.js (input agent) on tools/inputtest.html.
 // Real multi-touch via CDP Input.dispatchTouchEvent on an emulated 844x390 phone, portrait 390x844 layout,
-// desktop keyboard + mouse, a mocked standard gamepad, and layout sweeps (sizes x scales x handedness).
+// desktop keyboard + mouse, a made-up controller, and layout sweeps (sizes x scales x handedness).
 // Pre-installed Playwright Chromium; never runs `playwright install`.
 // Usage: node tests/input.e2e.mjs [--port=8778] [--shots] [--keep]   (prints PASS/FAIL per check; exit 1 on failure)
 //   --shots  also writes .shots/input-landscape.png, input-portrait.png, input-active.png (+ extras)
@@ -690,56 +690,129 @@ try {
     await page.evaluate(() => __tt.Input.setLayout({ leftHanded: false }));
     await frames(page);
 
-    // ---- mocked gamepad (standard mapping)
-    await page.evaluate(() => {
-      const pad = { id: 'mock', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
-      window.__pad = pad;
-      navigator.getGamepads = () => [pad];
-      window.dispatchEvent(new Event('gamepadconnected'));
-      __tt.reset();
-    });
-    await frames(page, 2);
-    await page.evaluate(() => { __pad.axes[0] = 0.08; __pad.axes[1] = 0.1; });
-    await frames(page, 2);
-    s = await st(page);
-    const deadOk = s.moveMag === 0;
-    await page.evaluate(() => { __pad.axes[0] = 1; __pad.axes[1] = 0; __pad.axes[2] = 0; __pad.axes[3] = -1; __pad.buttons[7].value = 1; __pad.buttons[7].pressed = true; });
-    await frames(page, 3);
-    s = await st(page);
-    check('gamepad: dead zone, left stick move, right stick aim, RT fire', deadOk && near(s.move.x, 1, 0.02) && s.aimActive && s.aim.y < -0.9 && s.fire && !s.touch, JSON.stringify({ m: s.move, a: s.aim, f: s.fire }));
-    await page.evaluate(() => { __pad.buttons[0].pressed = true; __pad.buttons[0].value = 1; });
-    await frames(page, 6);
-    await page.evaluate(() => { __pad.buttons[0].pressed = false; __pad.buttons[0].value = 0; __pad.buttons[2].pressed = true; });
-    await frames(page, 3);
-    const pc = await tt(page, () => ({ i: __tt.counts.interact || 0, r: __tt.counts.reload || 0, cls: document.querySelector('.tc-layer').className }));
-    check('gamepad: A (held 6 frames) -> interact once, X -> reload; touch controls hide', pc.i === 1 && pc.r === 1 && !/is-show/.test(pc.cls), JSON.stringify(pc));
-    await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; for (const b of __pad.buttons) { b.pressed = false; b.value = 0; } });
-    await frames(page, 2);
-    const pad = (i, v) => page.evaluate(([i, v]) => { __pad.buttons[i].value = v; __pad.buttons[i].pressed = v > 0.5; }, [i, v]);
-    await tt(page, () => __tt.reset());
-    await pad(6, 1);
-    await page.evaluate(() => { __pad.axes[2] = 0.7; });
-    await frames(page, 3);
-    s = await st(page);
-    const lt = { on: s.throwAim.on, x: s.throwAim.x, n: await tt(page, () => __tt.counts.throw || 0) };
-    await pad(6, 0);
-    await frames(page, 3);
-    const lt1 = await tt(page, () => __tt.counts.throw || 0);
-    await pad(6, 1); await frames(page, 3); await pad(1, 1); await frames(page, 3);
-    s = await st(page);
-    const ltOff = !s.throwAim.on && !s.sneak;
-    await pad(1, 0); await pad(6, 0); await frames(page, 3); await pad(11, 1); await frames(page, 3); await pad(11, 0);
-    const lt2 = await tt(page, () => ({ t: __tt.counts.throw || 0, n: __tt.counts.throwNext || 0 }));
-    check('gamepad: LT held aims the throw with the right stick, let go throws; B calls it off (no sneak); R3 = next kind', lt.on && lt.x > 0.5 && lt.n === 0 && lt1 === 1 && ltOff && lt2.t === 1 && lt2.n === 1, JSON.stringify({ lt, lt1, ltOff, lt2 }));
-    await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; for (const b of __pad.buttons) { b.pressed = false; b.value = 0; } });
-    await frames(page, 2);
-    await tp.down(1, 150, 280); await tp.glide(1, 180, 280);
-    await frames(page, 2);
-    s = await st(page);
-    const back = await tt(page, () => document.querySelector('.tc-layer').className);
-    check('touch after gamepad: controls come back, touch works', s.touch && /is-show/.test(back) && s.move.x > 0.5, back);
-    await tp.upAll();
-    await frames(page);
+    // ---- the controller (standard layout, made up: navigator.getGamepads); names of the buttons as in js/core/pad.js
+    {
+      const PAD = { cross: 0, circle: 1, square: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7, create: 8, options: 9, l3: 10, r3: 11, up: 12, down: 13, left: 14, right: 15, ps: 16, touch: 17 };
+      await page.evaluate(() => {
+        const pad = { id: 'mock', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, touched: false, value: 0 })) };
+        window.__pad = pad;
+        navigator.getGamepads = () => [pad];
+        window.dispatchEvent(new Event('gamepadconnected'));
+        __tt.reset();
+      });
+      const pad = (b, v) => page.evaluate(([i, v]) => { __pad.buttons[i].value = v; __pad.buttons[i].pressed = v > 0.05; }, [PAD[b], v]);
+      const hit = async (b, n = 3) => { await pad(b, 1); await frames(page, n); await pad(b, 0); await frames(page, 2); };
+      const rest = async () => { await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; for (const b of __pad.buttons) { b.pressed = false; b.value = 0; } }); await frames(page, 2); };
+      const counts = () => tt(page, () => ({ ...__tt.counts }));
+      await frames(page, 2);
+      await page.evaluate(() => { __pad.axes[0] = 0.08; __pad.axes[1] = 0.1; });
+      await frames(page, 2);
+      s = await st(page);
+      const deadOk = s.moveMag === 0;
+      await page.evaluate(() => { __pad.axes[0] = 1; __pad.axes[1] = 0; __pad.axes[2] = 0; __pad.axes[3] = -1; __pad.buttons[7].value = 1; __pad.buttons[7].pressed = true; });
+      await frames(page, 3);
+      s = await st(page);
+      check('controller: dead zone, left stick move, right stick aim, R2 fire', deadOk && near(s.move.x, 1, 0.02) && s.aimActive && s.aim.y < -0.9 && s.fire && !s.touch && s.pad, JSON.stringify({ m: s.move, a: s.aim, f: s.fire }));
+      await hit('cross', 6);
+      await hit('square');
+      const pc = await tt(page, () => ({ i: __tt.counts.interact || 0, r: __tt.counts.reload || 0, cls: document.querySelector('.tc-layer').className }));
+      check('controller: × (held 6 frames) -> interact once, □ -> reload; touch controls hide', pc.i === 1 && pc.r === 1 && !/is-show/.test(pc.cls), JSON.stringify(pc));
+      await rest();
+
+      // R2 a tenth of the way (the browser calls it pressed) is no shot; L2 holds the line without one
+      await pad('r2', 0.12); await frames(page, 2);
+      const light = (await st(page)).fire;
+      await pad('r2', 0); await pad('l2', 1); await frames(page, 3);
+      s = await st(page);
+      check('controller: a light touch of R2 does not fire, L2 aims without firing', !light && s.aimActive && !s.fire && near(Math.hypot(s.aim.x, s.aim.y), 1, 0.02), JSON.stringify({ light, a: s.aim, f: s.fire }));
+      await rest();
+
+      // the throw: held, aimed with the right stick, thrown by letting go
+      await tt(page, () => __tt.reset());
+      await pad('r1', 1);
+      await page.evaluate(() => { __pad.axes[2] = 0.7; });
+      await frames(page, 3);
+      s = await st(page);
+      const lt = { on: s.throwAim.on, x: s.throwAim.x, n: (await counts()).throw || 0 };
+      await pad('r1', 0);
+      await frames(page, 3);
+      const lt1 = (await counts()).throw || 0;
+      await pad('r1', 1); await frames(page, 3); await pad('circle', 1); await frames(page, 3);
+      s = await st(page);
+      const ltOff = !s.throwAim.on && !s.sneak;
+      await pad('circle', 0); await pad('r1', 0); await frames(page, 3); await hit('r3');
+      const lt2 = await tt(page, () => ({ t: __tt.counts.throw || 0, n: __tt.counts.throwNext || 0 }));
+      check('controller: R1 held aims the throw with the right stick, let go throws; ○ calls it off (no sneak); R3 = next kind', lt.on && lt.x > 0.5 && lt.n === 0 && lt1 === 1 && ltOff && lt2.t === 1 && lt2.n === 1, JSON.stringify({ lt, lt1, ltOff, lt2 }));
+      await rest();
+
+      // every other button does its one thing, once
+      const each = {};
+      for (const [b, act] of Object.entries({ triangle: 'swap', l1: 'heal', up: 'map', right: 'inventory', down: 'body', left: 'guide', options: 'pause', create: 'map', touch: 'inventory' })) {
+        await tt(page, () => __tt.reset());
+        await hit(b);
+        const c = await counts();
+        if (c[act] !== 1 || Object.values(c).reduce((x, y) => x + y, 0) !== 1) each[b] = c;
+      }
+      await tt(page, () => __tt.reset());
+      await hit('ps');
+      const ps = Object.values(await counts()).reduce((x, y) => x + y, 0);
+      check('controller: △ L1 ↑ → ↓ ← Options, Create and the touch pad: one action each; the PS button none', Object.keys(each).length === 0 && ps === 0, JSON.stringify({ each, ps }));
+      await hit('circle');
+      const sn1 = (await st(page)).sneak;
+      await hit('circle');
+      const sn2 = (await st(page)).sneak;
+      await page.evaluate(() => { __pad.axes[0] = 1; }); await frames(page, 2); await hit('l3');
+      const run = (await st(page)).sprint;
+      await rest(); await frames(page, 2);
+      const run2 = (await st(page)).sprint;
+      check('controller: ○ goes low and up again, L3 sprints until the stick rests', sn1 && !sn2 && run && !run2, JSON.stringify({ sn1, sn2, run, run2 }));
+
+      // under a menu only Options gets through; a trigger that is still down when the menu closes does not fire
+      await tt(page, () => { __tt.reset(); __tt.Input.enable(false); });
+      for (const b of ['cross', 'square', 'l1', 'right', 'up']) await hit(b);
+      const quiet = await counts();
+      await hit('options');
+      const pz = await counts();
+      await pad('r2', 1); await frames(page, 3);
+      await tt(page, () => __tt.Input.enable(true)); await frames(page, 4);
+      const still = (await st(page)).fire;
+      await pad('r2', 0); await frames(page, 2); await pad('r2', 1); await frames(page, 2);
+      const again = (await st(page)).fire;
+      await rest();
+      check('controller: nothing but Options under a menu; R2 held over its end fires only after it has been let go', Object.values(quiet).every((v) => !v) && pz.pause === 1 && !still && again, JSON.stringify({ quiet, pz, still, again }));
+
+      // ○ and × changed over, an assignment of one's own, the sticks changed over
+      await tt(page, async () => { (await import('/js/core/pad.js')).Pad.setOptions({ swap: true, map: { reload: 'l3', sprint: 'square' }, swapSticks: true }); __tt.reset(); });
+      await hit('circle'); await hit('l3');
+      await page.evaluate(() => { __pad.axes[2] = 1; }); await frames(page, 2);
+      s = await st(page);
+      const sw = { c: await counts(), m: r2(s.move.x), a: s.aimActive };
+      await tt(page, async () => { (await import('/js/core/pad.js')).Pad.setOptions({ swap: false, map: null, swapSticks: false }); });
+      await rest();
+      check('controller: ○ and × changed over, another button for the reload, the sticks changed over', sw.c.interact === 1 && sw.c.reload === 1 && !sw.c.sprint && near(sw.m, 1, 0.02) && !sw.a, JSON.stringify(sw));
+
+      // gone, and back: nothing stays pushed, and the press that wakes it up does nothing else
+      await page.evaluate(() => { __pad.axes[0] = 1; }); await pad('r2', 1); await frames(page, 3);
+      await page.evaluate(() => { __pad.connected = false; }); await frames(page, 2);
+      s = await st(page);
+      const lostOk = !s.fire && s.moveMag === 0 && !s.pad;
+      await page.evaluate(() => { __pad.axes[0] = 0; __pad.buttons[7].value = 0; __pad.buttons[7].pressed = false; });
+      await tt(page, () => __tt.reset());
+      await pad('square', 1); await page.evaluate(() => { __pad.connected = true; window.dispatchEvent(new Event('gamepadconnected')); }); await frames(page, 4); await pad('square', 0); await frames(page, 2);
+      const wake = await counts();
+      await hit('square');
+      const woke = await counts();
+      check('controller: unplugged nothing stays pushed; the press that brings it back does nothing, the next one does', lostOk && !wake.reload && woke.reload === 1, JSON.stringify({ lostOk, wake, woke }));
+
+      await page.evaluate(() => { __pad.axes = [0, 0, 0, 0]; });
+      await tp.down(1, 150, 280); await tp.glide(1, 180, 280);
+      await frames(page, 2);
+      s = await st(page);
+      const back = await tt(page, () => document.querySelector('.tc-layer').className);
+      check('touch after the controller: controls come back, touch works', s.touch && !s.pad && /is-show/.test(back) && s.move.x > 0.5, back);
+      await tp.upAll();
+      await frames(page);
+    }
 
     // ---- screenshots (landscape)
     if (opt.shots) {
