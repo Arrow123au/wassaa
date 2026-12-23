@@ -173,7 +173,7 @@ export function seedSkills(p) {
   const kills = (...k) => k.reduce((a, c) => a + (g[c] || 0), 0);
   const raw = {
     pistol: kills('pistol') * 1.6, smg: kills('smg') * 1.6, shot: kills('shotgun') * 1.6, rifle: kills('rifle', 'lmg') * 1.6, far: kills('dmr', 'sniper') * 1.6,
-    load: n * 3, carry: out * 1.1, run: n * 2, wear: n * 3, food: out * 0.8, heal: n * 2.5, search: n * 4, lock: (s.unlocked || 0) * 2.5, quiet: n, ear: n * 1.5,
+    load: n * 3, carry: out * 0.3, run: n * 2, wear: n * 3, food: out * 0.15, heal: n * 2.5, search: n * 4, lock: (s.unlocked || 0) * 2.5, quiet: n, ear: n * 1.5,
     throw: kills('throw') * 2.5, deal: (s.totalEarned || 0) / 10000, craft: build * 6,
   };
   for (const id in raw) if (raw[id] >= 1) o[id] = Math.min(top, Math.round(raw[id]));

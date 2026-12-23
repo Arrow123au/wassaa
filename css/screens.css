@@ -204,6 +204,7 @@
 .hub-cr b { color: var(--bone); font-size: 24px; font-weight: 800; line-height: 1; }
 .hub-cr small { color: var(--mist); font: 700 13px/1 var(--f-num); }
 .hub-cloud .cloud-tx { color: var(--mist-2); }
+.hub-head .hub-cloud.lost .cloud-tx { display: inline; color: #ffb3a8; }   /* nothing is kept: said in words, however small the window is */
 
 .hub-tabs {
   grid-area: tabs; display: flex; flex-direction: column; gap: 0; overflow-y: auto; overflow-x: hidden;

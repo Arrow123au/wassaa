@@ -249,19 +249,23 @@ let mapCompose = true, mapT = 0, mapMeRot = -1, mapMeX = -1e9, mapMeY = -1e9;
  * ---------------------------------------------------------------------------------------------- */
 function build() {
   root.classList.add('hud');
-  // cue canvas + full-screen tints live in a sibling layer under the touch controls (z 3 < .tc-layer 5),
-  // so vignettes and edge wedges never wash out or cover a button
+  // cue canvas + full-screen tints lie beside the HUD, under the touch controls (z 3 < .tc-layer 5), so vignettes and edge wedges never
+  // wash out or cover a button. The canvas has the pixels of the window, not of the page: inside a layer that is drawn larger
+  // (js/core/scale.js) every frame of it would be scaled anew, which costs a computer without a graphics card half its frames
+  cv = document.createElement('canvas');
+  cv.className = 'hud-cv';
+  cv.setAttribute('aria-hidden', 'true');
   under = document.createElement('div');
   under.className = 'hud-under';
   under.setAttribute('aria-hidden', 'true');
   under.innerHTML =
-    '<canvas class="hud-cv"></canvas>' +
     '<div class="hud-vig hv-tide"></div>' +
     '<div class="hud-vig hv-sup"></div>' +
     '<div class="hud-vig hv-haz"></div>' +
     '<div class="hud-vig hv-hp"><i></i></div>' +
     '<div class="hud-vig hv-hurt"></div>';
   if (root.parentNode) root.parentNode.insertBefore(under, root); else root.appendChild(under);
+  under.before(cv);
   root.innerHTML =
     // status (top-left, right of the pause button)
     '<div class="hud-st hud-tap" role="button" tabindex="-1" aria-label="体の状態を開く">' +
@@ -327,7 +331,6 @@ function build() {
 
   const q = (s) => root.querySelector(s);
   const qu = (s) => under.querySelector(s);
-  cv = qu('.hud-cv');
   ctx = cv.getContext('2d');
   E.vTide = qu('.hv-tide'); E.vSup = qu('.hv-sup'); E.vHp = qu('.hv-hp'); E.vHurt = qu('.hv-hurt'); E.vHaz = qu('.hv-haz');
   E.st = q('.hud-st'); E.chips = q('.hs-chips'); E.hp = q('.hs-hp'); E.hpFill = q('.hs-hpb .hs-fill'); E.hpTrail = q('.hs-trail');
@@ -2636,7 +2639,7 @@ export const HUD = {
   show(on) {
     if (!root) return;
     root.style.display = on ? '' : 'none';
-    if (under) under.style.display = on ? '' : 'none';
+    if (under) under.style.display = cv.style.display = on ? '' : 'none';
     if (on) { onResize(null); syncLayout(true); if (introOn) placeIntro(); }   // begin() ran while the screen was hidden: nothing had a size yet
     else closeMap();
   },

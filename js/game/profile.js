@@ -179,6 +179,7 @@ export function migrate(p) {
   p.stash = mendGrid(p.stash, makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), true);
   p.stash.k = 'stash'; p.loadout.pockets.k = 'pockets'; p.loadout.pouch.k = 'pouch';
   for (const k of ['rig', 'backpack']) { const it = p.loadout[k]; if (it && it.g) it.g.k = k === 'rig' ? 'rig' : 'bp'; }
+  if (!(p.cut > 0)) delete p.cut;                                                      // when the last raid began that was cut off
   if (!isObj(p.inRaid)) p.inRaid = null;
   else if (isObj(p.inRaid.backup)) mendLoadout(p.inRaid.backup); else delete p.inRaid.backup;
   ensureHideout(p); // old saves get an empty hideout; the safe pouch grows to the 金庫 size (never shrinks)
@@ -617,6 +618,7 @@ export function joinOuts(p, other) {
  */
 export function recoverInterruptedRaid(p, o = {}) {
   if (!p.inRaid) return '';
+  p.cut = Math.max(p.cut || 0, p.inRaid.at || 0);          // the page that may still play it (another tab) ends it there, too (main.js otherSaved)
   if (o.danger) {
     const r = applyRaidResult(p, { state: 'mia', kills: {}, xp: 0, switches: [], interrupted: true });
     trimGuns(p);

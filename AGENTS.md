@@ -19,7 +19,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 ## 必ず守ること
 - **独自性**：既存のゲームの名前・キャラクター・マップ・見た目・音楽を再現しない。固有名詞はすべてオリジナルにする。
 - **依存を増やさない**：npm パッケージ、package.json、ビルド工程、CDN や外部サーバーからの読み込みを足さない。アーティファクトでは外部への通信ができない（フォントも同梱している。下の「フォント」）。
-- **セーブを壊さない**：`js/core/save.js`（クラウド同期と衝突の解決）は、必要なときだけ最小限に変え、`tests/sync.e2e.mjs` を必ず通す。プロフィールの形を変えたら、`js/game/profile.js` の `migrate()` で古いセーブを読めるようにする。
+- **セーブを壊さない**：`js/core/save.js`（クラウド同期と衝突の解決）は、必要なときだけ最小限に変え、`tests/sync.e2e.mjs` と `tests/tabs.e2e.mjs` を必ず通す。プロフィールの形を変えたら、`js/game/profile.js` の `migrate()` で古いセーブを読めるようにする。
 - **テストを消さない・条件を緩めない**。仕様を変えて期待値が変わるときだけ直し、理由をプルリクエストに書く。
 - **個人情報を入れない**：このリポジトリは公開されている。コミットの作者は `fogline-dev <dev@fogline.local>` にする（作業の最初に `git config user.name "fogline-dev"` と `git config user.email "dev@fogline.local"`）。名前・メールアドレス・トークン・鍵を、コード・コミット・ドキュメントに書かない。
 - 大きな変更（新しい仕組み、セーブ形式、経済バランスの大幅な変更）は、プルリクエストを分けて小さくする。
@@ -55,7 +55,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | タッチ・キーボード・コントローラーの入力 E2E | `node tests/input.e2e.mjs` |
 | キーボードだけ、またはマウスで遊ぶ E2E | `node tests/keys.e2e.mjs` |
 | コントローラーだけで遊ぶ E2E（5つの画面サイズ。すべての画面で、押せる物のすべてに枠が届くか） | `node tests/pad.e2e.mjs` |
-| セーブ同期 E2E | `node tests/sync.e2e.mjs` |
+| セーブ同期 E2E、2つのタブで開いたときの E2E | `node tests/sync.e2e.mjs`、`node tests/tabs.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
 | 更新案内・作業台・図鑑、調査、地域限定の幻、漂着物の交換、「詰めて取る」の E2E | `node tests/release.e2e.mjs`、`dive.e2e.mjs`、`tide.e2e.mjs`、`salvage.e2e.mjs`、`repack.e2e.mjs`（どれも `tests/`） |
 | 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
@@ -75,7 +75,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 場所 | 中身 |
 |---|---|
 | `js/main.js` | 起動、画面の切り替え、出撃 |
-| `js/core/` | セーブ（save.js）、入力（input.js）、キーとその割り当て（keys.js）、コントローラー（pad.js）、大きい窓での拡大（scale.js）、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
+| `js/core/` | セーブ（save.js）、タブをまたいだレイドの持ち主（oneraid.js）、入力（input.js）、キーとその割り当て（keys.js）、コントローラー（pad.js）、大きい窓での拡大（scale.js）、効果音（audio.js、samples.js）、曲（music.js、score.js）、イベント、共通処理 |
 | `js/raid/` | レイド本体（raid.js）、人（actor.js）と体（body.js）、敵AI、戦闘、投げ物（throw.js）、鍵（lock.js）、プレイヤー、演出（present.js）と鳴り続ける音（soundscape.js）、霧中通信（signal.js）、封鎖物資箱（supply.js）、その2つが共有する処理（container.js）、調査（dive.js）、銃の持ち味（traits.js）、腕前のために行いを数える（deeds.js） |
 | `js/world/` | マップ、経路探索、視界 |
 | `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、検疫岬の設備は cape.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |

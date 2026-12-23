@@ -2327,6 +2327,8 @@ function onKey(e) {
   if (cut) { cut.click(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.pane) { s.leavePane(); e.preventDefault(); e.stopPropagation(); return; }
+  // what a click has chosen is let go first; the ring only passes by, and with it the way back stays short
+  if (s === hubS && !document.body.matches('.keynav, .padmenu') && s.ins.drop && s.ins.drop()) { e.preventDefault(); e.stopPropagation(); return; }
   if (s === raidS && !G.raid) { InvUI.close(); e.preventDefault(); e.stopPropagation(); }
   // in a raid, Esc reaches main.js as the 'pause' action, which closes the overlay
 }

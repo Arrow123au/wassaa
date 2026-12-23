@@ -605,6 +605,14 @@ try {
     check('device switch: <4px mouse jitter keeps touch; real travel hides controls; next touch restores', stillTouch && toMouse && s.touch && !s.mouse.active && /is-show/.test(backCls) && s.move.x > 0.5, JSON.stringify({ stillTouch, toMouse, back: backCls }));
     await tp.upAll();
     await frames(page);
+    // an iPad with a mouse: the raid is started by a finger on a button of another screen. The controls are there at once
+    await page.mouse.move(470, 250, { steps: 4 }); await page.mouse.move(400, 200, { steps: 4 }); await frames(page, 2);
+    const viaMouse = !(await st(page)).touch;
+    await page.evaluate(() => { const b = document.createElement('button'); b.id = 'elsewhere'; b.style.cssText = 'position:fixed;left:300px;top:150px;width:90px;height:60px;z-index:99999'; document.body.append(b); });
+    await tp.down(3, 340, 180); await tp.up(3); await frames(page, 2);
+    s = await st(page);
+    check('a finger on another screen brings the controls back, too, before the raid begins', viaMouse && s.touch && !s.fire && s.moveMag === 0, JSON.stringify({ viaMouse, touch: s.touch }));
+    await page.evaluate(() => document.getElementById('elsewhere').remove());
 
     // ---- enable(false)
     await page.evaluate(() => __tt.Input.enable(false));

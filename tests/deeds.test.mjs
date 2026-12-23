@@ -288,7 +288,7 @@ test('old saves: the career so far counts, twice changes nothing, unknown skills
   const old = () => { const p = newProfile(); delete p.skills; delete p.skillRound; Object.assign(p.stats, { raids: 60, survived: 25, time: 60 * 215, unlocked: 41, totalEarned: 1500000, guns: { rifle: 118, pistol: 20, dmr: 28, throw: 8 } }); p.hideout = { bench: 2, store: 1, net: 0, med: 2, safe: 0, comms: 0 }; return p; };
   const p = migrate(old()), lv = (id) => levelOf(p.skills[id]);
   // the table of the design, section 5
-  assert.deepEqual(['rifle', 'carry', 'search', 'load', 'wear', 'heal', 'deal', 'run', 'lock', 'ear', 'quiet', 'far', 'pistol', 'craft', 'throw', 'shot'].map(lv), [10, 12, 12, 10, 10, 9, 9, 8, 7, 6, 5, 4, 3, 3, 2, 0]);
+  assert.deepEqual(['rifle', 'carry', 'search', 'load', 'wear', 'heal', 'deal', 'run', 'lock', 'ear', 'quiet', 'far', 'pistol', 'craft', 'throw', 'food', 'shot'].map(lv), [10, 5, 12, 10, 10, 9, 9, 8, 7, 6, 5, 4, 3, 3, 2, 3, 0]);
   assert.ok(Object.values(p.skills).every((n) => n <= pointsAt(15)));
   const once = JSON.stringify([p.skills, p.skillRound]); migrate(p); assert.equal(JSON.stringify([p.skills, p.skillRound]), once);
   const fresh = newProfile(); delete fresh.skills; assert.deepEqual(migrate(fresh).skills, {}, 'who never went out knows nothing');

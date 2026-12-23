@@ -91,7 +91,7 @@ export function hits() {
     const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, at = document.elementFromPoint(x, y); n++;
     if (!at || !(b.contains(at) || at.contains(b) || at.closest('label')?.control === b)) out.push(S.name(b) + ' is covered by ' + (at ? S.name(at) : 'nothing'));
   }
-  if (!n) out.push('there is nothing to press');
+  if (!n && !document.querySelector('#hud.keys')) out.push('there is nothing to press');      // in a raid with keyboard and mouse the signs take no click: each is a shot
   return out;
 }
 /** A picture has as many px as the screen shows of it (`share` of them): no blurred icons, charts or maps. (The banks of fog behind the title are larger than the window, and meant to be soft.) */
@@ -219,7 +219,7 @@ export async function walk(page, name, touch, { part = '', shot = null, own = 1 
   if (part !== 'raid') for (const t of TABS) {
     await F((t) => document.querySelector('.hub-tab[data-tab="' + t + '"]').click(), t); await wait(450); await see(t);
   }
-  if (part !== 'raid' && own === 1) await large(page, name);
+  if (part !== 'raid' && own === 1) { await large(page, name); if (touch) await page.touchscreen.tap(await F(() => innerWidth / 2), 3); }   // it has used the mouse and Esc: back to the fingers
   if (part === 'hub') return;
   await F(() => window.__fog.App.startRaid({ skipChecks: true })); await page.waitForFunction(() => window.__fog.G.raid?.state === 'play', null, { timeout: 15000 });
   await F(() => { const r = window.__fog.G.raid; r.quiet = 1e9; r.player.god = true; for (const a of r.actors) if (a !== r.player) { a.x = 40; a.y = 40; } });

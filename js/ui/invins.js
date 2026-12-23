@@ -77,6 +77,13 @@ export class Inspector {
     }
   }
   chosen(it) { return this.on && !!it && it === this.pick; }
+  /** One step back: the chosen item is let go. Returns whether there was one. */
+  drop() {
+    if (!this.on || !this.pick) return false;
+    clearTimeout(this.t);
+    this.mark(null); this.over = null; this.show(null);
+    return true;
+  }
 
   /** Something in the bags has changed: write it anew, or give up an item that is gone. */
   sync() {

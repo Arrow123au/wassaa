@@ -9,7 +9,7 @@ import { on } from '../core/events.js';
 import { esc, fmt } from '../core/util.js';
 import { XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
-import { modalOpen, ph } from './dialog.js';
+import { modalOpen, ph, toast } from './dialog.js';
 import { signed } from './padglyph.js';
 import { Keys, codeOf, converting } from '../core/keys.js';
 import { InvUI } from './invui.js';
@@ -51,10 +51,12 @@ function setText(el, s) { if (el && el.textContent !== s) el.textContent = s; }
 // ------------------------------------------------------------------ cloud status (title, hub header, settings)
 function updateCloud() {
   const st = saveState();
+  if (st === 'none' && lastCloud !== st) toast('このブラウザには保存できない。ページを閉じると進行は消える', 'bad', 9000);
   lastCloud = st;
   const [label, cls] = CLOUD[st] || CLOUD.off;
   document.querySelectorAll('[data-cloud]').forEach((el) => {
     el.dataset.st = cls;
+    el.classList.toggle('lost', st === 'none');
     el.title = label;
     const tx = el.querySelector('.cloud-tx');
     if (tx) setText(tx, label);

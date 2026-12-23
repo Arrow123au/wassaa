@@ -842,6 +842,12 @@ function onPointerEnd(e) {
   else buttonUp(o, cancelled);
 }
 
+/** A finger anywhere, also in the hub: who starts a raid with it finds the buttons there. (On the layer itself onPointerDown decides: what was not to be seen is not pressed.) */
+function onWindowPointerDown(e) {
+  if (touchMode || e.pointerType === 'mouse' || e.isTrusted === false || layer.contains(e.target)) return;
+  setTouchMode(true);
+}
+
 function onWindowPointerMove(e) {
   if (e.pointerType !== 'mouse') return;
   state.mouse.x = e.clientX - rect.left; state.mouse.y = e.clientY - rect.top;
@@ -1079,6 +1085,7 @@ export const Input = {
     // control-layer touches never produce synthetic mouse events or clicks: buttons act on pointerdown and
     // may open an overlay (inventory, loot, pause) whose buttons would then catch the ghost click
     layer.addEventListener('touchend', onContext, nf);
+    window.addEventListener('pointerdown', onWindowPointerDown, { capture: true, passive: true });
     window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
     window.addEventListener('keydown', onKeyDown, nf);
     window.addEventListener('keyup', onKeyUp, { passive: true });
