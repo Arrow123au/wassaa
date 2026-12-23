@@ -1097,7 +1097,7 @@ export const Input = {
 
   /**
    * Enable/disable gameplay input. false: hides the touch controls, releases every pointer and zeroes
-   * move/aim/fire/sprint, held keys are let go; keyboard presses for 'inventory', 'map' and 'pause' still register, and `pause` of the controller.
+   * move/aim/fire/sprint, held keys are let go (a quiet step that is switched on stays: nobody stands up to search a box); keyboard presses for 'inventory', 'map' and 'pause' still register, and `pause` of the controller.
    * true after false starts a ~300 ms grace: touches that began before are ignored, touch taps that start
    * in it never become 'tapshot', and touch / mouse fire cannot start in it (moving works at once).
    * @param {boolean} [on=true]
@@ -1114,7 +1114,7 @@ export const Input = {
       state.move.x = state.move.y = 0; state.moveMag = 0;
       state.aimActive = false; state.aimMag = 0;
       state.fire = false; state.fireEdge = false; prevFire = false;
-      state.sprint = false; state.sneak = false;
+      state.sprint = false; state.sneak = sneakToggle;
     }
     applyLayer();
     refreshSticks(false);
@@ -1166,7 +1166,7 @@ export const Input = {
       else if (mag === 0 && sprintToggleMoved && ((state.touch && !mv.active) || (sprintRest += dt) >= SPRINT_REST)) { sprintToggle = false; sprintToggleMoved = false; }
     }
     state.sprint = enabled && !sprintBlocked && (autoSprint || sprintLock || sprintToggle || sprintKeys > 0);
-    state.sneak = enabled && sneakToggle;
+    state.sneak = sneakToggle;
 
     // ---- aim: touch stick (+ linger) > controller > right mouse button
     if (enabled && am.active) {
@@ -1311,6 +1311,13 @@ export const Input = {
   haptic(pattern) { return haptic(pattern); },
   /** Where the player looks (rad), before update(): a trigger pulled while the right stick rests goes there. */
   setFace(a) { faceAng = a; },
+
+  /** A new raid begins at a walk: nothing of the last one is still switched on. */
+  fresh() {
+    sneakToggle = sprintToggle = sprintToggleMoved = false;
+    autoSprint = sprintLock = false; sprintHold = 0;
+    state.sneak = state.sprint = false;
+  },
 
   /** Turn sprint off (toggle, auto-sprint, lock, Shift) until the move input is released or re-pushed. */
   cancelSprint() {

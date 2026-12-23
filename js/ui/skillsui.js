@@ -24,12 +24,12 @@ export function skillsHTML(p) {
 /** The card of a skill: what it does now and at the next level, what comes later, what trains it. */
 export function skillCard(p, id) {
   const x = SKILLS[id], st = standing(p.skills?.[id]), lv = st.lv, more = lv < MAX;
-  const rows = x.fx.map((f) => { const from = f[3] || 0, off = lv < from; return '<tr' + (off ? ' class="off"' : '') + '><th scope="row">' + ph(f[1]) + '</th>' + (off ? '<td colspan="2">Lv ' + (from + 1) + ' から</td>' : '<td class="num">' + (lv ? sayValue(f, lv) : '—') + '</td>' + (more ? '<td class="num nx">' + sayValue(f, lv + 1) + '</td>' : '')) + '</tr>'; }).join('');
+  const rows = x.fx.map((f) => { const from = f[3] || 0, off = from > 0 && lv <= from; return '<tr' + (off ? ' class="off"' : '') + '><th scope="row">' + ph(f[1]) + '</th>' + (off ? '<td colspan="2">Lv ' + (from + 1) + ' から</td>' : '<td class="num">' + (lv ? sayValue(f, lv) : '—') + '</td>' + (more ? '<td class="num nx">' + sayValue(f, lv + 1) + '</td>' : '')) + '</tr>'; }).join('');
   return sheet('<header class="hd-top"><div class="card-id"><h3>' + ph(x.n) + '</h3><p>' + markOf(lv) + '</p></div>' + lvHTML(lv) + '<button type="button" class="st-x" data-close aria-label="閉じる">' + svg('x') + '</button></header>' +
     '<div class="sk-d scroll"><div>' + bar(st) + '<p class="sk-nx">' + (more ? 'Lv ' + (lv + 1) + ' まで あと <b class="num">' + (Math.ceil(st.next * 10) / 10) + '</b>' : 'もう教わることはない') + '</p>' +
     '<table class="sk-t"><thead><tr><th scope="col">効き目</th><th scope="col">いま</th>' + (more ? '<th scope="col">Lv ' + (lv + 1) + '</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '<div><p class="sk-top' + (more ? '' : ' on') + '"><b class="num">Lv ' + MAX + '</b><span>' + tx(x.top) + '</span></p>' +
-    '<h4>育て方</h4><p>' + ph(x.by) + '</p>' + (more ? '<small>' + tx(x.g === 'port' ? '一度に続けるほど、伸びは鈍る。次に出撃すると、また伸びる。' : '同じ出撃で続けるほど、伸びは鈍る。倒れた出撃の伸びは半分。') + '</small>' : '') + '</div></div>', { cls: 'card sk-dlg' + (more ? '' : ' top'), label: x.n });
+    '<h4>育て方</h4><p>' + ph(x.by) + '</p>' + (more ? '<small>' + tx(x.g === 'port' ? '一度に続けるほど、伸びは鈍る。2分以上の出撃のあと、また伸びる。' : '同じ出撃で続けるほど、伸びは鈍る。倒れた出撃の伸びは半分。') + '</small>' : '') + '</div></div>', { cls: 'card sk-dlg' + (more ? '' : ' top'), label: x.n });
 }
 
 /** The part 「腕前」 of the result screen: levels first, then the most gained; four rows, the rest in a word. */

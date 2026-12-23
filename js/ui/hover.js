@@ -8,7 +8,7 @@ import { G } from '../core/state.js';
 import { BARTER } from '../data/barter.js';
 import { RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { def, itemValue } from '../game/itemutil.js';
-import { usesOf, factRows, gunBars } from './itemfacts.js';
+import { usesOf, factRows, gunBars, hands } from './itemfacts.js';
 import { barRow, isGear, wornLike } from './invcard.js';
 import { kindName } from './itemui.js';
 import { fmtN, h } from './invgrid.js';
@@ -59,7 +59,7 @@ function fill({ it }) {
     for (const i of [0, 1, 3]) bars.append(barRow(a[i].k, a[i].p, b ? b[i].p : a[i].base));
     kids.push(bars);
   }
-  const all = factRows(it).filter((r) => !r.say), was = new Map((worn ? factRows(worn) : []).map((r) => [r.k, r])), first = (FIRST[d.type] || []).map((k) => all.find((r) => r.k === k)).filter(Boolean);
+  const all = factRows(it, hands()).filter((r) => !r.say), was = new Map((worn ? factRows(worn) : []).map((r) => [r.k, r])), first = (FIRST[d.type] || []).map((k) => all.find((r) => r.k === k)).filter(Boolean);
   const rows = [...first, ...all.filter((r) => !first.includes(r) && r.tone && !r.wide)].slice(0, 3), dl = h('dl', 'hv-f');
   for (const r of rows) {
     const e = h('div', r.tone || ''), dd = h('dd', '', r.v.replace(/（[^）]*マス）/, '')), q = d.type === 'weapon' ? null : diffOf(r, was.get(r.k));

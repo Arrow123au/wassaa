@@ -231,6 +231,22 @@ test('the sale warning also knows the job that the XP of a waiting reward will o
   assert.equal(handoverWarning(p, newItem('v_drive')), '');
 });
 
+test('... and the jobs that take any of a kind of goods: what they would take, alone or inside a bag', () => {
+  const kinds = ALL_TASKS.filter((t) => t.goal.type === 'handover' && t.goal.cat);
+  assert.ok(kinds.length >= 4, String(kinds.length));
+  for (const t of kinds) {
+    const p = newProfile(), all = Object.values(ITEMS).filter((d) => d.cat === t.goal.cat), it = newItem(all.find((d) => d.rarity < 5).id), dear = all.find((d) => d.rarity >= 5), other = Object.values(ITEMS).find((d) => d.cat && d.cat !== t.goal.cat);
+    for (const x of ALL_TASKS) if (p.tasks[x.id] && x.id !== t.id) p.tasks[x.id] = { state: 'claimed', progress: 0 };
+    p.tasks[t.id] = { state: 'claimed', progress: 0 }; assert.equal(handoverWarning(p, it), '', t.id);
+    p.tasks[t.id] = { state: 'active', progress: 0 };
+    assert.equal(handoverWarning(p, it), '依頼「' + t.name + '」に必要な品です。');
+    const bag = newItem('bp_day'); assert.ok(autoPlace(bag.g, it));
+    assert.equal(handoverWarning(p, bag), '依頼「' + t.name + '」に' + def(it).name + 'が必要です。');
+    if (dear) assert.equal(handoverWarning(p, newItem(dear.id)), '', 'it does not take the finest');
+    assert.equal(handoverWarning(p, newItem(other.id)), '');
+  }
+});
+
 test('[6] claimTask is all-or-nothing when the stash is nearly full', () => {
   const p = newProfile();
   p.tasks.stray_cull = { state: 'done', progress: 5 };

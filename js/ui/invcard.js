@@ -9,7 +9,7 @@ import { lesson } from '../game/skills.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { traitOf } from '../data/traits.js';
-import { factRows, fitsText, gunBars, gunsFor, usesOf } from './itemfacts.js';
+import { factRows, fitsText, gunBars, gunsFor, hands, usesOf } from './itemfacts.js';
 import { rarOf } from './invlist.js';
 import { button, fmtKg, fmtN, h, iconSrc, setIcon, svg } from './invgrid.js';
 import { nm, tx } from './dialog.js';
@@ -169,7 +169,7 @@ export function buildCard(s, it, loc, big = 0) {
   const want = wantLines(it.id, 3);
   if (want) left.appendChild(want);
   const inv = s.inv, worn = wornLike(inv, it);
-  const facts = factRows(it, { time: (sec, x) => s.useTime(sec, x), sk: s.skills() }), own = facts.find((r) => r.say);
+  const facts = factRows(it, hands()), own = facts.find((r) => r.say);
   if (d.type === 'weapon') {
     if (own) {   // what makes it another gun than the rest stands first: on a phone the card is cut below the bars
       const e = h('p', 'icard-own'), q = h('span'); q.innerHTML = tx(own.say);

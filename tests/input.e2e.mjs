@@ -613,9 +613,17 @@ try {
     await frames(page);
     s = await st(page);
     const offCls = await tt(page, () => document.querySelector('.tc-layer').className);
-    check('enable(false): controls hidden, touches ignored, state zeroed', /is-off/.test(offCls) && !/is-show/.test(offCls) && s.moveMag === 0, offCls);
+    check('enable(false): controls hidden, touches ignored, state zeroed', /is-off/.test(offCls) && !/is-show/.test(offCls) && s.moveMag === 0 && !s.sneak, offCls);
     await tp.upAll();
     await page.evaluate(() => __tt.Input.enable(true));
+    await frames(page);
+    // the quiet step is a state, not a held button: it lasts while a box is searched, and ends with the raid
+    const low = await btnCentre(page, 'sneak'), crouch = [];
+    await tp.down(5, low.x, low.y); await tp.up(5); await frames(page); crouch.push((await st(page)).sneak);
+    await page.evaluate(() => __tt.Input.enable(false)); await frames(page, 3); crouch.push((await st(page)).sneak);
+    await page.evaluate(() => __tt.Input.enable(true)); await frames(page, 2); crouch.push((await st(page)).sneak);
+    await page.evaluate(() => __tt.Input.fresh()); await frames(page, 2); crouch.push((await st(page)).sneak);
+    check('the quiet step stays while a menu is open; a new raid begins without it', crouch.join() === 'true,true,true,false', crouch.join());
     await frames(page);
     await tp.down(1, 150, 280); await tp.glide(1, 190, 280);
     await frames(page);

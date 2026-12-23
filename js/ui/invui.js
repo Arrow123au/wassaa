@@ -19,11 +19,10 @@ import { canPlace, place, findSpace, stacksWith, mergeStack, splitStack, sortGri
 import { SLOTS, SLOT_NAMES, slotAccepts, fixBagKind, sell, sellEach, sellPrice, hasIssued, handoverWarning, packedLoot, stowLoot } from '../game/profile.js';
 import { FIELD_SLOTS, fitPart, partFits, stripPart } from '../game/gun.js';
 import { mendWith, readBook, toolFits, useAtHome } from '../game/care.js';
-import { raidPerks } from '../game/hideout.js';
 import { setPerk } from '../game/dex.js';
 import { makeRoom } from '../game/repack.js';
 import { loadEffect } from '../raid/actor.js';
-import { applyUse, capped } from '../raid/body.js';
+import { applyUse } from '../raid/body.js';
 import { throwPick } from '../raid/throw.js';
 import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
@@ -308,13 +307,6 @@ class Session {
 
   /** What the runner has learned (skills.js skillSet): fixed for the raid, in the hub as it is now. */
   skills() { return this.mode === 'raid' && this.raid ? this.raid.player.sk : skillSet(G.profile); }
-
-  /** 「1.5秒」 as Actor.startHeal counts it, with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と腕前 -40%）」. */
-  useTime(sec, d) {
-    const med = d.type === 'med', bay = med ? this.healMul() : 1, hand = med ? this.handMul() : 1, mul = bay * hand;
-    const why = [bay < 1 ? '医務室' : '', hand < 1 && this.gearMed() > 0 ? '装備' : '', hand < 1 && this.skills().heal.med > 0 ? '腕前' : ''].filter(Boolean).join('と');
-    return Math.round((sec || 2) * mul * 100) / 100 + '秒' + (why && mul < 0.995 ? '（' + why + ' -' + Math.round((1 - mul) * 100) + '%）' : '');
-  }
 
   /** What a moved item sounds like: cloth, steel, paper …, put on, picked up or laid down. */
   moveSound(it) {
@@ -1968,21 +1960,6 @@ class Session {
     if (toEnd) card.scrollTop = card.scrollHeight;
     this.cardMore();
   }
-
-  /** Med use time ×: the raid player's (set at spawn from the 隠れ家 医務室), in the hub what the next raid gets. */
-  healMul() {
-    let m = 1;
-    try { m = this.mode === 'raid' ? (this.raid && this.raid.player ? this.raid.player.healMul : 1) : raidPerks(G.profile).healMul; } catch (e) { m = 1; }
-    return Number.isFinite(m) && m > 0 ? m : 1;
-  }
-  /** Treatment time × of the runner: in the raid wounded arms and all that quickens the hands, in the hub the gear that is worn and the skill. */
-  handMul() {
-    const f = this.mode === 'raid' ? this.raid && this.raid.player && this.raid.player.fit : null;
-    if (f) return f.hands / f.med;
-    return 1 / (1 + capped('med', this.gearMed() + this.skills().heal.med * 100) / 100);
-  }
-  gearMed() { return (this.inv && gearEffects(this.inv).med) || 0; }
-
 
   elOf(it) {
     for (const v of this.views) { const el = v.map.get(it); if (el) return el; }

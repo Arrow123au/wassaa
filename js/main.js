@@ -220,6 +220,8 @@ async function startRaid(opts = {}) {
   safe(() => Render.begin(raid), 'render.begin');
   safe(() => HUD.begin(raid), 'hud.begin');
   safe(() => Coach.begin(raid), 'coach.begin');
+  safe(() => Input.fresh(), 'input.fresh');
+  unsaid = null;
   show('raid');
   safe(() => { Audio.setIndoor(false); Audio.setTide(0); Audio.startAmbient(raid.map.id); }, 'audio.ambient');
   last = performance.now();
@@ -405,6 +407,7 @@ function raidFrame(raid, dt) {
   safe(() => InvUI.update(raid, dt), 'invui.update');
   safe(() => HUD.update(raid, dt), 'hud.update');
   safe(() => Coach.update(raid, dt), 'coach.update');
+  if (unsaid && !HUD.tipsOpen()) { const s = unsaid; unsaid = null; skillToast(s); }
   safe(() => Render.draw(raid, simDt), 'render.draw');
 }
 
@@ -557,10 +560,11 @@ function wireApp() {
 }
 
 const learned = new Map();
+let unsaid = null;               // 腕前: the line that has to wait until the cards of the first raid are gone
 /** 腕前: in a raid what a safe return would bring; in the port the new level, one line after a whole sale, and below the line of the sale itself. */
 function skillToast({ id, lv, port }) {
   const name = SKILLS[id].n;
-  if (!port) { if (G.raid && !HUD.tipsOpen()) App.toast(name + 'に手応え。帰れば Lv ' + lv, 'good'); return; }
+  if (!port) { if (!G.raid) return; if (HUD.tipsOpen()) unsaid = { id, lv }; else App.toast(name + 'に手応え。帰れば Lv ' + lv, 'good'); return; }
   if (!learned.size) queueMicrotask(() => { for (const [n, l] of learned) App.toast(n + 'が Lv ' + l + ' になった', 'good'); learned.clear(); });
   learned.set(name, lv);
 }

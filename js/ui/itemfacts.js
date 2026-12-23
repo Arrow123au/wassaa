@@ -3,6 +3,7 @@
 //   factRows(x, o)   [{ k (label), v (text), p? (bar 0..1), m? (the bar cannot get beyond it again), tone? ('good' | 'bad' | 'own'), wide?, say? (a sentence below v) }]
 //                    x: instance, definition or id; o.time(seconds, definition) → text: how long this runner takes to use it;
 //                    o.sk: what he has learned (skills.js skillSet), for the amounts of medicine and meals
+//   hands()          the o of the player as he is now, in the raid or in the port
 //   usesOf(p, id)    [{ kind: 'set'|'barter'|'task'|'craft'|'upgrade'|'read', text, id, n }] what somebody wants the item for
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
@@ -11,15 +12,15 @@ import { MAPS } from '../data/maps.js';
 import { TRADERS } from '../data/traders.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { LAMP, TILE } from '../config.js';
-import { def, magOf, wear } from '../game/itemutil.js';
+import { def, gearEffects, magOf, wear } from '../game/itemutil.js';
 import { gunDef, partFits } from '../game/gun.js';
 import { MAT_CARE } from '../game/care.js';
 import { barterUses } from '../game/shop.js';
-import { GUN_SKILL, SKILLS, lesson, levelOf, skilledUse } from '../game/skills.js';
+import { GUN_SKILL, SKILLS, lesson, levelOf, skillSet, skilledUse } from '../game/skills.js';
 import { G } from '../core/state.js';
 import { setsWanting } from '../game/dex.js';
-import { MODULES, RECIPES, moduleLevel, levelData } from '../game/hideout.js';
-import { FX_NAMES } from '../raid/body.js';
+import { MODULES, RECIPES, moduleLevel, levelData, raidPerks } from '../game/hideout.js';
+import { FX_NAMES, capped } from '../raid/body.js';
 import { decoyReach } from '../raid/throw.js';
 import { traitOf } from '../data/traits.js';
 
@@ -150,6 +151,20 @@ function teachRows(t) {
   return [row('読むと', v || '教わることは、もうない', { wide: true, tone: v ? 'good' : 'bad' }), row('教わる上限', 'Lv ' + t.to)];
 }
 const goodsRows = (it, d) => [...(d.teach ? teachRows(d.teach) : []), ...(CAT_NAMES[d.cat] ? [row('種類', CAT_NAMES[d.cat])] : []), ...(d.map ? [row('出る場所', MAPS[d.map].name)] : [])];
+
+/**
+ * What the player makes of medicine and food, in the raid or in the port: { sk, mul(d) (the time of a use ×), time(sec, d) }, the last as
+ * Actor.startHeal counts it and with what makes it faster: 「1.5秒（医務室 -25%）」, 「1.1秒（医務室と腕前 -40%）」.
+ */
+export function hands() {
+  const a = G.raid && G.raid.player, p = G.profile, inv = a ? a.inv : p && p.loadout, sk = a ? a.sk : skillSet(p), gear = (inv && gearEffects(inv).med) || 0;
+  const bay = a ? a.healMul || 1 : raidPerks(p).healMul, own = a && a.fit ? a.fit.hands / a.fit.med : 1 / (1 + capped('med', gear + sk.heal.med * 100) / 100);   // in the raid wounded arms count, too
+  const mul = (d) => (d.type === 'med' ? bay * own : 1);
+  return { sk, mul, time(sec, d) {
+    const m = mul(d), why = m === 1 ? '' : [bay < 1 ? '医務室' : '', own < 1 && gear > 0 ? '装備' : '', own < 1 && sk.heal.med > 0 ? '腕前' : ''].filter(Boolean).join('と');
+    return Math.round((sec || 2) * m * 100) / 100 + '秒' + (why && m < 0.995 ? '（' + why + ' -' + Math.round((1 - m) * 100) + '%）' : '');
+  } };
+}
 
 /** Rows of the card of an item. x: instance, definition or id. */
 export function factRows(x, o = {}) {

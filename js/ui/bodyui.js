@@ -12,7 +12,7 @@ import { skillSet, skilledUse } from '../game/skills.js';
 import { BODY, FX_NAMES, PARTS, bleeds, condition, destroyed, embody, heavyBleeds, mendable, needs, useScore } from '../raid/body.js';
 import { LACK } from '../raid/player.js';
 import { bodyWords, liveFigure, partClass, partsOfBody } from './bodyview.js';
-import { UNIT, factLine } from './itemfacts.js';
+import { UNIT, factLine, hands } from './itemfacts.js';
 import { useWord } from './invcard.js';
 import { button, h, setIcon } from './invgrid.js';
 import { ph, tx } from './dialog.js';
@@ -165,7 +165,7 @@ export function bodyPane(s) {
     b.setAttribute('aria-label', useWord(r.d) + '：' + r.d.name + (left ? '、' + left : '') + '。' + (r.does.join('、') || factLine(r.d)) + (time ? '。' + time : ''));
     return b;
   };
-  const secs = (d) => (d.use.time || 2) * (d.type === 'med' ? s.healMul() * s.handMul() : 1);
+  const secs = (d) => (d.use.time || 2) * hands().mul(d);
 
   function drawBody() {
     const b = a.body, parts = partsOfBody(b);
