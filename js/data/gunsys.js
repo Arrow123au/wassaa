@@ -101,6 +101,7 @@ export function mkWeapon(o) {
   return {
     slot: o.slot || c.slot, wclass: o.wclass, fam: o.fam, caliber: o.caliber, mag: o.mag, rpm: o.rpm, auto: !!o.auto,
     ...(o.burst ? { burst: o.burst } : null), ...(o.no ? { no: o.no } : null), ...(o.sup ? { sup: 1 } : null),
+    ...(o.lamp ? { lamp: o.lamp } : null), ...(o.nv ? { nv: o.nv } : null),   // built in: a lamp (1-3), a sight that sees at night
     spread: r2(c.spread / acc), moveSpread: r2(c.moveSpread / han), bloom: r2(c.bloom / ctl), bloomMax: c.bloomMax, bloomRecover: r2(c.bloomRecover * Math.sqrt(ctl)),
     dmgMul: dmg, speed: Math.round(cal.v * c.vMul * Math.sqrt(rng)), range: Math.round(c.range * rng), reload: r2(c.reload / han), equip: r2(c.equip / han),
     noise: Math.round(c.noise * noi), kick: r2(c.kick / ctl), rel: o.rel ?? 1,

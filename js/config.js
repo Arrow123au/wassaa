@@ -27,12 +27,32 @@ export const PLAYER = {
   clearJam: 1.1,             // s to clear a stoppage
 };
 
+/**
+ * Weather and time of day. The only place that says how far people see: visRange (px) goes for the runner and for the enemies
+ * (raid.cond), and VISION.range below is taken from it. noiseMul: how far steps and shots carry, for the enemies' ears and for
+ * the player's; lampMul: how long the cone of a gun lamp is drawn; heatMul: reach of a thermal sight, above 1 it also shows
+ * warm bodies beyond the end of the usual sight (raid.updateView). note: the line of the radio room.
+ */
+export const WEATHER = {
+  light: { id: 'light', label: '薄霧', visRange: 560, noiseMul: 1, lampMul: 1, heatMul: 1, note: '視界良好・敵からもよく見える' },
+  heavy: { id: 'heavy', label: '濃霧', visRange: 400, noiseMul: 1, lampMul: 0.92, heatMul: 1.1, note: '視界不良・熱画像が有効' },
+  rain:  { id: 'rain',  label: '雨',   visRange: 470, noiseMul: 0.72, lampMul: 1, heatMul: 1, note: '雨音で足音と銃声が届きにくい' },
+  night: { id: 'night', label: '夜',   visRange: 340, noiseMul: 1.05, lampMul: 1.45, heatMul: 1.25, note: '暗闇・敵も遠くは見えない' },
+};
+
 export const VISION = {
   coneDeg: 115,
   peripheral: 90,
   scopeDeg: 34,              // the wedge a scope opens beyond the usual range (÷ its magnification)
-  range: { light: 560, heavy: 380 },
+  range: { light: WEATHER.light.visRange, heavy: WEATHER.heavy.visRange },   // the clearest and the thickest fog
 };
+
+/**
+ * Gun lamps at night by their strength, lamp=1, 2, 3 in the catalogue (index = strength).
+ * nv: % more sight, the same measure as nv= of night-vision gear, and the better of the two counts;
+ * shows: px from which others notice the light itself, farther than anybody sees at night (ai.js glow).
+ */
+export const LAMP = { nv: [0, 12, 18, 25], shows: [0, 400, 470, 540] };
 
 export const COMBAT = {
   zones: { head: 0.12, torso: 0.58, limbs: 0.30 },
@@ -100,11 +120,3 @@ export const HOSTILE = {
 };
 
 export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 8], ground: [6, 4] };
-
-/** Weather & time-of-day conditions (BETA 0.9). */
-export const WEATHER = {
-  light: { id: 'light', label: '薄霧', visRange: 560, noiseMul: 1, lampMul: 1, heatMul: 1, note: '視界良好・音も通りやすい' },
-  heavy: { id: 'heavy', label: '濃霧', visRange: 400, noiseMul: 1, lampMul: 0.92, heatMul: 1.1, note: '視界不良・熱画像が有効' },
-  rain:  { id: 'rain',  label: '雨',   visRange: 470, noiseMul: 0.72, lampMul: 1, heatMul: 1, note: '雨音で足音と銃声が届きにくい' },
-  night: { id: 'night', label: '夜',   visRange: 340, noiseMul: 1.05, lampMul: 1.45, heatMul: 1.25, note: '暗闇・銃ライトと熱画像が有効' },
-};

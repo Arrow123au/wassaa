@@ -151,7 +151,7 @@ export default [
     aux_t_fire | 溶断灯の厚い遮光面 | 溶断面 | ar_shield.1 #b59966 #485856 *crane | 11100 | 3 | 強い火花を見続けた作業員の顔を守った。景色は暗くなる。 | 2x1 kg=0.42 flash=56 sight=-7
     aux_t_glint | 反射光の射撃片 | 反射片 | ar_mono.2 #b59966 #485856 *fish | 15500 | 3 | 目の端にだけ細い帯が光る。遠くの的を狙いやすい。 | kg=0.16 aim=11 sight=4
     aux_t_arch | 偏光帯「水平」 | 水平帯 | tw_band.2 #503e39 #8caeaf *fish | 37100 | 4 | 波の照り返しを消す帯。照星だけがはっきり浮く。 | kg=0.141 flash=58 aim=8 sight=-4
-    aux_t_press | 厚層の精密保護眼鏡 | 精密眼 | ar_gog.2 #535d6d #a5cfcd *crane | 30600 | 4 | 圧力を測る目盛りが読める。暗い所でも遠くがぼやけにくい。 | kg=0.24 flash=42 aim=10 sight=5
+    aux_t_press | 厚層の精密保護眼鏡 | 精密眼 | ar_gog.2 #535d6d #a5cfcd *crane | 30600 | 4 | 圧力を測る目盛りが読める。暗い所でも遠くがぼやけにくい。 | kg=0.24 flash=42 aim=10 sight=5 nv=18
     aux_t_sun | 太陽炉の作業面 | 太陽炉 | ar_shield.2 #526f78 #dbb470 *flower | 75300 | 5 | 白い閃光にも強い。こめかみを押さえる金具が音をふさぐ。 | 2x1 kg=0.49 flash=78 aim=10 hear=-8
     aux_t_rag | 炭粉を挟んだ口布 | 炭口布 | tw_band.3 #795e49 #9ebcbe *paw | 1800 | 1 | 水を一滴落とすと灰色に染まる。白潮の息苦しさを少し減らす。 | kg=0.08 fog=9 hear=-3
     aux_t_oil | 給油場の紙マスク | 給油面 | ar_mask.6 #34434b #d26d48 *flower | 1900 | 1 | 紙のひだが鼻まで覆う。濃い白潮には頼りない。 | kg=0.089 fog=11 sight=-3
@@ -165,7 +165,7 @@ export default [
     aux_t_dew | 結露止めの耐霧面 | 結露面 | tw_valve.3 #503e39 #8caeaf *leaf | 34000 | 4 | 冷たい朝でも窓が曇らない。混じった白潮を薄める。 | 2x1 kg=0.54 fog=38 sight=6 aim=-4
     aux_t_north | 北方観測の循環面 | 循環面 | tw_valve.4 #795e49 #9ebcbe *drop | 54000 | 5 | 凍った海の上で何度も試した。白潮に長く耐える大きな面。 | 2x1 kg=0.77 fog=53 hear=-12 sight=-5
     aux_t_mist | 白潮対策の試作半面 | 白潮面 | ar_mask.3 #39636c #e8e4cb *maple | 66900 | 5 | 避難所へ回る前の試作品。光を和らげ、霧の痛みを減らす。 | 2x1 kg=0.46 fog=46 flash=38 hear=-8
-    aux_t_cave | 洞穴の暗所用双眼鏡 | 洞穴鏡 | ar_nv #49716b #b7d6c8 *paw | 6700 | 3 | 洞窟を測る装備。薄暗い所でも視界を広く保つ。 | 2x1 kg=0.357 sight=11 hear=-5
+    aux_t_cave | 洞穴の暗所用双眼鏡 | 洞穴鏡 | ar_nv #49716b #b7d6c8 *paw | 6700 | 3 | 洞窟を測る装備。薄暗い所でも視界を広く保つ。 | 2x1 kg=0.357 sight=11 hear=-5 nv=18
     aux_t_dockeye | 船番の距離片 | 船距片 | ar_mono #526f78 #dbb470 *paw | 13000 | 3 | 片目で二本の線を合わせると、向こう岸までのおよそが分かる。 | kg=0.196 sight=8 aim=6
     aux_t_slope | 坂道の単眼熱源計 | 坂熱計 | tw_heat #8c945e #403f39 *flower | 37700 | 4 | 坂の上に立つ人の熱が映る。見える範囲は狭い。 | 2x1 kg=0.386 heat=6 aim=5 sight=-4
     aux_t_pipe | 配管の温度検査鏡 | 配管鏡 | ar_nv.1 #8e8869 #5c6666 *maple | 31200 | 4 | 漏れた熱の筋を検査する器具。霧の中の人も温かく見える。 | 2x1 kg=0.423 heat=7 flash=18 hear=-6

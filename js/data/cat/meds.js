@@ -85,7 +85,7 @@ export default [
     med_in_rk9     | 荷役剤 RK-9        | RK-9     | md_inj.4 #cf8f3a #6f8f94 *RK9   | 5400  | 3 | 背中の荷が半分に思える。あとで膝がそれを思い出す。 | b=carry:12:300 a=stam:-15:150,run:-4:120
     med_in_sg4     | 静手剤 SG-4        | SG-4     | md_inj.0 #4f7f5a #2f3b3a *SG4   | 8600  | 4 | 時計職人の手のように指が静まる。呼吸を忘れないこと。 | b=aim:16:100 a=aim:-8:90
     med_in_tt11    | 鈍化剤 TT-11       | TT-11    | md_inj.4 #a03f30 #5b3f4a *TT11  | 14500 | 4 | 皮膚が厚くなったように、打撃が遠い。後から倍になって返ってくる。 | b=res:14:75 a=res:-8:75
-    med_in_mi5     | 夜目剤 YM-5        | YM-5     | md_inj.2 #6b5a86 #cfcabb *eye   | 5000  | 3 | 霧の薄い所まで見通せる。切れるころ、灯がやけにまぶしい。 | b=sight:14:180 a=sight:-8:120
+    med_in_mi5     | 夜目剤 YM-5        | YM-5     | md_inj.2 #6b5a86 #cfcabb *eye   | 5000  | 3 | 霧の薄い所まで見通せる。切れるころ、灯がやけにまぶしい。 | b=sight:14:180,nv:20:180 a=sight:-8:120
     med_in_ne2     | 忍び足剤 NE-2      | NE-2     | md_inj.3 #3b4048 #d9b04a *paw | 5200  | 3 | 足首の力が抜け、床板がきしまない。そのぶん足は遅くなる。 | b=quiet:28:150,run:-3:150 a=stam:-10:90
     med_in_kk6     | 聞き耳剤 KK-6      | KK-6     | md_inj.3 #8fae5e #f0e6c8 *note | 4700  | 3 | 遠くの滴の音まで数えられる。効き目が切れると、綿を詰めたようになる。 | b=hear:25:180 a=hear:-15:120
     med_in_se8     | 再生促進剤 SE-8    | SE-8     | md_inj.1 #a5568a #ddd3b8 *SE8   | 11800 | 4 | 傷口が目に見えて寄っていく。体は代わりにひどく腹を空かせる。 | b=reg:50:75 a=hunger:-35:240

@@ -8,7 +8,7 @@ export default [
     @ cls=pistol fam=hnd
     pistol_terrier   | テリア T9        | テリア   | gun_hnd.0 #3c4347 #59625f | 1900  | 1 | 霧浜工廠の短い拳銃。私服の警備員が上着の下に入れていた。隠しやすいが、すぐ弾が尽きる。 | cal=9mm mag=10 rpm=410 acc=0.88 ctl=0.9 han=1.16 dmg=0.94 rng=0.88 rel=1.02 kg=0.62
     pistol_setter    | セッター R22     | セッター | gun_hnd.1 #7a4a34 #4a5052 | 1450  | 1 | 射撃場の貸し出し用。銃把に番号札の跡が残る。練習にはなるが、人は止まらない。 | cal=22 mag=12 rpm=440 acc=1.12 ctl=1.18 han=1.02 dmg=0.82 rng=0.84 rel=0.9 noi=0.88 kg=0.88
-    pistol_husky     | ハスキー N9      | ハスキー | gun_hnd.2 #6e7f86 #8d9997 | 3500  | 2 | 冷凍倉庫の夜警が選んだ拳銃。凍っても動くよう、すき間を広く作ってある。灯りは標準装備。 | cal=9mm mag=17 rpm=400 acc=0.94 ctl=1.02 han=0.94 dmg=1 rng=0.96 rel=1.18 kg=0.96
+    pistol_husky     | ハスキー N9      | ハスキー | gun_hnd.2 #6e7f86 #8d9997 | 3500  | 2 | 冷凍倉庫の夜警が選んだ拳銃。凍っても動くよう、すき間を広く作ってある。灯りは標準装備。 | cal=9mm mag=17 rpm=400 acc=0.94 ctl=1.02 han=0.94 dmg=1 rng=0.96 rel=1.18 kg=0.96 lamp=1
     pistol_mastiff   | マスチフ N45     | マスチフ | gun_hnd.3 #33393b #6a706d | 3700  | 2 | 太い11.4mmを撃つ鋼の拳銃。重さが反動を吸うかわりに、抜くのは遅い。 | cal=45 mag=9 rpm=340 acc=1 ctl=1.04 han=0.88 dmg=1.08 rng=0.94 rel=1.08 kg=1.18
     pistol_pointer   | ポインター G9    | ポインタ | gun_hnd.4 #8a7a58 #3e4648 | 6300  | 3 | 汐路製作所の競技用。長い遊底と照準器で遠くの的を拾う。鞘に収まらず、狭い通路では持て余す。 | cal=9mm mag=15 rpm=420 acc=1.22 ctl=1.08 han=0.86 dmg=1.02 rng=1.12 rel=0.92 kg=1.12
     pistol_saluki    | サルーキ U9      | サルーキ | gun_hnd.5 #3a5a72 #9aa3a0 | 8900  | 4 | 早撃ち大会の優勝者が残した一丁。制退器のおかげで銃口が跳ねない。音だけは人一倍大きい。 | cal=9mm mag=18 rpm=480 acc=1.14 ctl=1.22 han=1.12 dmg=0.98 rng=0.96 rel=0.9 noi=1.2 kg=1.15
@@ -127,7 +127,7 @@ export default [
     dmr_ahodori   | アホウドリ A68   | アホウドリ  | gun_she.3 #b8b7a4 #2f3739 | 53500 | 4 | 翼の長い海鳥の名をもつ6.8mm。いったん構えれば風を選ばない。走りながらでは本当に当たらない。 | cal=68 mag=15 rpm=330 acc=1.18 ctl=1.16 han=0.82 dmg=1.08 rng=1.18 rel=0.98 kg=5 5x2
     @ cls=dmr fam=her
     dmr_sasagoi   | ササゴイ G56     | ササゴイ   | gun_her.0 #6f4b30 #3f4748 | 19600 | 1 | 疑似餌で魚を釣る小さなサギの名。川べりの密猟者が使った木製の銃で、弾倉は浅い。 | cal=556 mag=8 rpm=280 acc=1.06 ctl=0.96 han=0.94 dmg=0.96 rng=0.98 rel=0.94 kg=4
-    dmr_goisagi   | ゴイサギ N76     | ゴイサギ   | gun_her.1 #39424a #4c5558 | 29000 | 2 | 夜に鳴く鳥の銃。暗所用の太い眼鏡を載せ、灯りの消えた埠頭を見張っていた。眼鏡の分だけ重い。 | cal=762 mag=10 rpm=230 acc=1.04 ctl=0.98 han=0.82 dmg=1.04 rng=1.04 rel=1.06 kg=5.2
+    dmr_goisagi   | ゴイサギ N76     | ゴイサギ   | gun_her.1 #39424a #4c5558 | 29000 | 2 | 夜に鳴く鳥の銃。暗所用の太い眼鏡を載せ、灯りの消えた埠頭を見張っていた。眼鏡の分だけ重い。 | cal=762 mag=10 rpm=230 acc=1.04 ctl=0.98 han=0.82 dmg=1.04 rng=1.04 rel=1.06 kg=5.2 nv=24
     dmr_aosagi    | アオサギ B68     | アオサギ   | gun_her.2 #587184 #454e52 | 31500 | 2 | じっと待って一突きにする鳥。6.8mmで反動が軽く、二発目が早い。細い造りで乱暴な扱いを嫌う。 | cal=68 mag=15 rpm=340 acc=1.02 ctl=1.12 han=1.02 dmg=0.94 rng=1.02 rel=0.92 kg=4.4
     dmr_kounotori | コウノトリ S86   | コウノトリ  | gun_her.3 #55594d #343b3c | 42500 | 3 | 8.6mmを自動で送る大物。運んでくるのは赤ん坊ではない。五発しか入らず、二脚なしでは話にならない。 | cal=86 mag=5 rpm=200 acc=1.04 ctl=0.94 han=0.82 dmg=1.12 rng=1.18 rel=1.02 kg=7.2 6x2
     dmr_tancho    | タンチョウ T76   | タンチョウ  | gun_her.4 #c9c7ba #3a4245 | 70500 | 5 | 黒崎精機の最上位。白い銃床に朱の封印が一つ。千の試し撃ちに通った銃だけが世に出た。長くて重い。 | cal=762 mag=15 rpm=300 acc=1.22 ctl=1.18 han=0.84 dmg=1.12 rng=1.18 rel=1.04 kg=5.8 6x2

@@ -92,7 +92,7 @@ export default [
     @ 2x2 tier=2 kg=0.9 dur=26 mat=poly spd=0
     helm_brim     | つば広の保安帽       | つば広帽   | ar_hard.1             | 2100 | 1 | 塗装工が好んだ全周つばの帽子。革の鉢巻きが汗をよく吸う。 | kg=0.8 dur=24
     helm_earcup   | 耳当て付き保安帽     | 耳当て帽   | ar_hard.2 *gear       | 2700 | 2 | 機関室の騒音から耳を守る一体型。静かすぎて、足音も遠のく。 | kg=1.0 dur=27 hear=-12 noaux=1
-    helm_lamp     | 坑内灯のヘルメット   | 灯火ヘル   | ar_hard.3             | 3100 | 2 | 地下水路の点検に使われた。灯りは弱いが、額の金具は頑丈そのもの。 | kg=1.1 dur=28
+    helm_lamp     | 坑内灯のヘルメット   | 灯火ヘル   | ar_hard.3             | 3100 | 2 | 地下水路の点検に使われた。灯りは弱いが、額の金具は頑丈そのもの。 | kg=1.1 dur=28 lamp=1
     helm_strip    | 鉄帯の保安帽         | 鉄帯帽     | ar_hard.4             | 2300 | 1 | 樹脂の帽子に鉄の帯を鋲で足した。造船所の見張りが始めた工夫。 | kg=1.2 dur=32 mat=steel spd=-1 map=shipyard
     helm_leather  | 革の操縦帽           | 操縦帽     | ar_hat.3              | 2500 | 2 | 畝のある牛革が衝撃を散らす。耳の金具には昔、受話器が付いていた。 | kg=0.7 dur=20 mat=aramid hear=-5
     helm_fur      | 毛皮の鉄板帽         | 毛皮帽     | ar_hat.4 *snow        | 2800 | 2 | 額の鉄板を毛皮で包んだ北回りの船員帽。耳を下ろすと世界が黙る。 | kg=0.9 dur=25 mat=steel hear=-10
@@ -142,7 +142,7 @@ export default [
     // tier 6
     @ 2x2 tier=6 kg=3.6 dur=72 mat=comp spd=-4 face=1 noaux=1
     helm_ember    | 細灯の角面兜         | 角面兜     | ar_high.1             | 82000 | 5 | 面取りの殻に琥珀色の灯が二筋。暗がりで出会えば、先に足がすくむ。 | kg=3.9 dur=78 mat=titan hear=-9 sight=-8
-    helm_quad     | 四つ目の観測兜       | 四つ目兜   | ar_high.2 *eye        | 98000 | 5 | 四つの受光筒が霧の奥の輪郭を拾う。電池の切れた夜は、ただ重い兜だ。 | kg=3.4 dur=64 hear=-8 sight=6
+    helm_quad     | 四つ目の観測兜       | 四つ目兜   | ar_high.2 *eye        | 98000 | 5 | 四つの受光筒が霧の奥の輪郭を拾う。電池の切れた夜は、ただ重い兜だ。 | kg=3.4 dur=64 hear=-8 sight=6 nv=40
     helm_admiral  | 金線の提督兜         | 提督兜     | ar_high.4             | 118000 | 5 | 封鎖艦隊の司令のために作られた二点のうちの一つ。もう片方は海の中。 | kg=4.2 dur=85 mat=titan hear=-6 sight=-5 spd=-5
   `),
   ...table('aux', `
@@ -182,12 +182,12 @@ export default [
     aux_rebreath  | 循環式の呼吸具       | 循環器 | ar_mask.6             | 46000 | 5 | 吐いた息を洗って戻す救難隊の装置。白潮の中でも、空気は自分のものだ。 | 2x2 kg=1.9 fog=75 hear=-8 sight=-4
     // night and heat
     @ 2x1 kg=0.4
-    aux_monotube  | 単眼の暗視筒         | 暗視筒 | ar_nv.0 #5a6562       | 16500 | 3 | 片目に緑の世界、片目に闇。慣れるまでは階段で必ず一度つまずく。 | kg=0.35 sight=14 flash=-15 aim=-1
-    aux_bino      | 双眼の暗視装置       | 双暗視 | ar_nv.1 *moon         | 31000 | 4 | 夜間班の額にあった双筒。距離感は戻るが、閃光を浴びると目が焼ける。 | 2x2 kg=0.6 sight=22 flash=-30
-    aux_thermclip | 着脱式の熱感眼       | 熱感眼 | ar_nv.2               | 42000 | 4 | 霧越しに体温の影だけが赤く立つ。輪郭がにじむので、狙いは甘くなる。 | kg=0.5 heat=7 sight=-6 aim=-2
+    aux_monotube  | 単眼の暗視筒         | 暗視筒 | ar_nv.0 #5a6562       | 16500 | 3 | 片目に緑の世界、片目に闇。慣れるまでは階段で必ず一度つまずく。 | kg=0.35 sight=14 flash=-15 aim=-1 nv=26
+    aux_bino      | 双眼の暗視装置       | 双暗視 | ar_nv.1 *moon         | 31000 | 4 | 夜間班の額にあった双筒。距離感は戻るが、閃光を浴びると目が焼ける。 | 2x2 kg=0.6 sight=22 flash=-30 nv=34
+    aux_thermclip | 着脱式の熱感眼       | 熱感眼 | ar_nv.2               | 42000 | 4 | 霧越しに体温の影だけが赤く立つ。輪郭がにじむので、狙いは甘くなる。 | kg=0.5 heat=9 sight=-6 aim=-2
     aux_thermcam  | 船火事用の熱画像機   | 熱画像 | ar_nv.4               | 36000 | 4 | 煙の中の人を探すための手持ち機。画面をのぞく間、周りは見えない。 | 2x2 kg=0.9 heat=9 sight=-15 map=shipyard
-    aux_quad      | 四眼の熱融合装置     | 四眼   | ar_nv.3 *eye          | 94000 | 5 | 光と熱を一枚の絵に重ねる最後期の試作。首にかかる重さは値段の重さ。 | 2x2 kg=0.9 heat=12 sight=12 flash=-20
-    aux_lampscope | 灯台守の夜光鏡       | 夜光鏡 | ar_nv.5 *tower        | 12500 | 3 | 弁当箱ほどの初期の暗視鏡。映りは粗いが、灯台の夜はこれで足りた。 | 2x2 kg=1.3 sight=11 hear=-3
+    aux_quad      | 四眼の熱融合装置     | 四眼   | ar_nv.3 *eye          | 94000 | 5 | 光と熱を一枚の絵に重ねる最後期の試作。首にかかる重さは値段の重さ。 | 2x2 kg=0.9 heat=12 sight=12 flash=-20 nv=45
+    aux_lampscope | 灯台守の夜光鏡       | 夜光鏡 | ar_nv.5 *tower        | 12500 | 3 | 弁当箱ほどの初期の暗視鏡。映りは粗いが、灯台の夜はこれで足りた。 | 2x2 kg=1.3 sight=11 hear=-3 nv=22
     // one eye
     @ 2x1 kg=0.3
     aux_spyglass  | 真ちゅうの遠眼鏡   | 遠眼鏡 | ar_mono.0 *anchor     | 7200 | 3 | 船長室の引き出しで眠っていた三段の筒。伸ばすと沖の浮標が手前に来る。 | kg=0.45 sight=10 aim=-2

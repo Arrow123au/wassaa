@@ -58,10 +58,10 @@ const BUILD = {
       ...(x.full ? { falloff: { full: x.full, half: x.half, min: x.min } } : null), ...pick(x, ['acc', 'rec', 'noi', 'spd', 'frag']),
     };
   },
-  part: (x) => ({ slot: x.slot, fits: x.fits.map(String), mod: pick(x, ['acc', 'mov', 'rec', 'stl', 'han', 'rld', 'rng', 'dmg', 'rpm', 'noi', 'rel']), ...pick(x, ['mag', 'zoom', 'sup', 'flash', 'lamp', 'laser', 'heat']) }),
+  part: (x) => ({ slot: x.slot, fits: x.fits.map(String), mod: pick(x, ['acc', 'mov', 'rec', 'stl', 'han', 'rld', 'rng', 'dmg', 'rpm', 'noi', 'rel']), ...pick(x, ['mag', 'zoom', 'sup', 'flash', 'lamp', 'laser', 'heat', 'nv']) }),
   armor: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', cov: x.cov || [] }),
-  helmet: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', ...pick(x, ['hear', 'sight', 'face', 'noaux']) }),
-  aux: (x) => pick(x, ['hear', 'sight', 'fog', 'heat', 'flash', 'aim', 'smell']),
+  helmet: (x) => ({ tier: x.tier, dur: x.dur, speedMul: 1 + (x.spd || 0) / 100, mat: x.mat || 'aramid', ...pick(x, ['hear', 'sight', 'nv', 'lamp', 'face', 'noaux']) }),
+  aux: (x) => pick(x, ['hear', 'sight', 'nv', 'fog', 'heat', 'flash', 'aim', 'smell']),
   rig: (x) => ({ grid: x.grid, speedMul: 1 + (x.spd || 0) / 100, ...pick(x, ['rld']), ...(x.tier ? { tier: x.tier, dur: x.dur, mat: x.mat || 'aramid', cov: x.cov || [] } : null) }),
   backpack: (x) => ({ grid: x.grid, speedMul: 1 + (x.spd || 0) / 100, ...pick(x, ['load']) }),
   med: (x) => ({
