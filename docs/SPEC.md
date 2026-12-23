@@ -175,7 +175,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   hideout: { bench, store, net, med, safe, comms: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
-  skills: { [skill]: points }, skillRound: [round, 駆け引き, 手仕事],   // 腕前, docs/SYSTEMS.md §21
+  skills: { [id]: points }, skillRound: [round of the shops, raw 駆け引き, raw 手仕事],   // 腕前, js/game/skills.js, docs/SYSTEMS.md §21
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
