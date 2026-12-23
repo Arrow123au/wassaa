@@ -30,7 +30,7 @@ district was sealed. Contractors slip in to salvage valuables and sell them to a
   code: never show ランナー, it is another game's term for its players (docs/research/brief.md §6). Currency: クレジット, written `CR` (e.g. `12,500 CR`).
 - Hostile factions: ストレイ (Strays — scavenger gangs, weak gear), ウォーデン (Wardens — remnants of the
   old cordon force, good gear, guard the HQ), ライバル (Rivals — contractors of other brokers, AI, who loot and extract),
-  bosses 「鉄面」 at the port, 「残火」 in the refinery control block, and 「鯨骨」 in the shipyard hull assembly hall.
+  bosses 「鉄面」 at the port, 「残火」 in the refinery control block, 「鯨骨」 in the shipyard hull assembly hall, and 「霧角」 in the lighthouse of the cape.
 - Traders: ブローカー「ミナト」(Broker Minato: goods, insurance), ヨイチ (guns), ナギ (medicine), カンナ (armour), トウジ (tools), ユラ (keys, curios, rumours).
   Makers and places in item texts: 霧浜工廠, 黒崎精機, 汐路製作所, 三ツ瀬銃砲店; 鴎崎, 汐尾, 砂倉, 三ツ瀬. All invented.
 - Safe pouch: セーフポーチ (2×2, up to 4×3 with the 隠れ家 金庫; survives
@@ -251,8 +251,10 @@ Floor under container/spawn chars = the most common floor among its 4 neighbours
 
 Zones: `{ id, name (JP), rect:[x,y,w,h], tier:1..3 }` — loot quality and AI placement.
 Extracts: `{ id, name, rect:[x,y,w,h], kind, p? (chance), cost? (paid), switchId?, delay? (s) }`.
-Switches: `{ id, name, x, y }`. aiSpawns: `{ x, y, faction:'stray'|'warden'|'rival', n, zone }`.
-boss: `{ x, y, guards: n, name? }`. The default boss name is 鉄面.
+Switches: `{ id, name, x, y }`. aiSpawns: `{ x, y, faction:'stray'|'warden'|'rival', n, zone, post? }`; `post: 1` marks a warden post
+away from the headquarters (`tools/mapcheck.mjs` wants all others in or around the tier-3 zone).
+boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `holds: 1`: he keeps his ground instead of walking up and
+fires long bursts with every automatic gun (js/raid/ai.js).
 
 `js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), and 黒崎造船所 (`shipyard`, 110×84).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
@@ -530,7 +532,7 @@ anew (hint `corner`, coach.js). `RAID.threat` makes everybody but a boss and his
 
 **Together.** Who starts at one point is a squad (`joinSquad`): the first one leads, the others keep 2–3 tiles behind, the last looks
 back. In a fight one goes round while the others hold the runner down (`b.mates`, `rank`, `going`); fire at the place where he went out
-of sight (`sup`); wardens hold positions, bosses advance with their guards, strays may run when hurt or when one of them falls.
+of sight (`sup`); wardens hold positions, bosses advance with their guards (one with `holds` waits for the runner instead), strays may run when hurt or when one of them falls.
 - *Ambush* (`enterAmbush`): 45 % of the strays who hear somebody hide beside the doorway he will come through. The bolt of the gun is
   heard when the runner is near and cannot see him: a warning every time.
 - *Radio* (`callHelp`): a warden needs `CALL_TIME` 1.7 s, does not shoot meanwhile, everybody hears it and the HUD shows it (event `radio`
@@ -1004,7 +1006,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 
 
 ## 15. BETA 0.9 Additions (Cape Map, Weather/Time, Comms Room, 32 Recipes)
-- **4th Map (`cape`, 鴎崎検疫岬)**: `114×86`, `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`). Boss `灯守` (`boss_cape`, `PAL_KEEPER`), 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 4 extracts (`seawall_stairs` always, `cove_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55s).
+- **4th Map (`cape`, 鴎崎検疫岬)**: `114×86`, `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`: the open cargo cage 荷揚げ籠). Boss `霧角`, once the man of the fog horn (`boss_cape`, `PAL_KEEPER`, `holds`), `strayCap` 17, warden posts at 測候・無線棟, 旧検疫病棟 and 断崖索道駅 (`post`), all starts of the player on the landward side in the west, 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 4 extracts (`seawall_stairs` always, `cove_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55s).
 - **Weather & Time-of-Day (`WEATHER` in `js/config.js`)**: `light` (薄霧, visRange 520), `heavy` (濃霧, visRange 400), `rain` (雨, visRange 470, noiseMul 0.72 on `step`/`shot`/`impact`/`loot`, procedural rain streaks), `night` (夜, visRange 340, lampMul 1.45 + close cone, heatMul 1.25, deep darkness memory tint).
 - **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaidSeed(profile, mapId)` locks upcoming raid seed; `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
 - **32 Bench Recipes (`RECIPES` in `js/data/hideout.js`)**: 10 Lv 1, 12 Lv 2, 10 Lv 3 recipes turning catalog chemicals, cloths, tools, and electronics into gun parts, throwables, medical splints/kits, maintenance/lock tools, and AP ammo while satisfying the strict no-profit invariant.

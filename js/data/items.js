@@ -406,24 +406,24 @@ export const ITEMS = {
   // ───────────────────────────── keys ─────────────────────────────
   key_vault: {
     id: 'key_vault', name: '保管庫カードキー', short: '保管庫', type: 'key', w: 1, h: 1, weight: 0.02, value: 15000,
-    rarity: 5, icon: 'keycard', desc: '各地の保管庫を開く共通カード。鉄面、残火、鯨骨、灯守が持っている。',
+    rarity: 5, icon: 'keycard', desc: '各地の保管庫を開く共通カード。鉄面、残火、鯨骨、霧角が持っている。',
     opens: 'vault',
   },
 
   // ───────────────────────────── BETA 0.9: 鴎崎検疫岬 ─────────────────────────────
   ar_gannet: {
-    id: 'ar_gannet', name: 'カツオドリ K76', short: 'カツオ', type: 'weapon', w: 4, h: 2, weight: 3.9, value: 28000,
-    rarity: 4, icon: 'rifle', tint: '#5c7c8a', desc: '鴎崎の灯台守が手入れしていた消音小銃。潮風でも作動は乱れず、一発が重い。',
+    id: 'ar_gannet', name: 'ウトウ K76', short: 'ウトウ', type: 'weapon', w: 4, h: 2, weight: 3.9, value: 36000,
+    rarity: 4, icon: 'rifle', tint: '#5c7c8a', desc: '日が落ちてから巣へ戻る海鳥の名を持つ消音小銃。鴎崎の霧笛番が手入れしていたもので、潮風にも強く、一発が重い。',
     slot: 'primary', wclass: 'rifle', caliber: '762', mag: 20, rpm: 560, auto: true,
     spread: 1.9, moveSpread: 5.4, bloom: 0.95, bloomMax: 8, bloomRecover: 12,
     dmgMul: 1.04, speed: 1580, range: 910, reload: 2.5, equip: 0.68, noise: 540, kick: 0.28,
   },
   v_lens: {
     id: 'v_lens', name: '灯台の分光硝子', short: '分光硝子', type: 'valuable', w: 1, h: 1, weight: 0.35, value: 5200,
-    rarity: 3, icon: 'prism', tint: '#7ec8d9', desc: '鴎崎の通信箱に残された回転灯の硝子。霧の中でも光を遠くへ届ける。ミナトへの納品に使う。',
+    rarity: 3, icon: 'prism', tint: '#7ec8d9', desc: '鴎崎の通信箱に残された、予備灯の替え硝子。霧の中でも光を遠くへ届ける。ミナトへの納品に使う。',
   },
   v_logbook: {
-    id: 'v_logbook', name: '検疫停泊日誌', short: '停泊日誌', type: 'valuable', w: 1, h: 2, weight: 0.4, value: 9200,
+    id: 'v_logbook', name: '検疫停泊日誌', short: '停泊日誌', type: 'valuable', w: 2, h: 1, weight: 0.4, value: 9200,
     rarity: 4, icon: 'documents', tint: '#5b8280', desc: '封鎖の夜に検疫桟橋へ着けた船の記録。時刻の欄が潮水で滲んでいる。',
   },
 };
@@ -433,7 +433,7 @@ const MORE = {
   // weapons: platform (parts that fit), reliability, sound set
   pistol_hound: { fam: 'hnd', rel: 1.1 }, smg_wasp: { fam: 'wsp', rel: 0.95 }, sg_mule: { fam: 'mul', rel: 1.15 }, ar_kestrel: { fam: 'kes', rel: 1 },
   br_vulture: { fam: 'vul', rel: 0.95 }, dmr_heron: { fam: 'her', rel: 1 }, smg_tern: { fam: 'trn', rel: 1, sup: 1 }, dmr_shear: { fam: 'she', rel: 1.05 },
-  sg_cormorant: { fam: 'cor', rel: 0.9 }, ar_gannet: { fam: 'vul', rel: 1.05, sup: 1 },
+  sg_cormorant: { fam: 'cor', rel: 0.9 }, ar_gannet: { fam: 'vul', rel: 1.05, sup: 1, no: ['mz'] },
   // protection: material, what is covered besides the chest
   vest_soft: { mat: 'aramid', cov: ['belly'] }, vest_plate: { mat: 'ceramic', cov: [] }, vest_heavy: { mat: 'steel', cov: ['belly', 'neck', 'arms'] },
   helm_cap: { mat: 'poly' }, helm_combat: { mat: 'comp' }, helm_heavy: { mat: 'steel', face: 1, hear: -15, sight: -5 },
