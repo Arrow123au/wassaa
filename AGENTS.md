@@ -48,6 +48,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | アイテム検査 | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/balance.mjs`（同じ強さの品、安い品にすべて負ける品、値段の外れ） |
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
+| 難度と収支の測定（マップ・敵・装備・値段を変えたときだけ。合否はなく、数字を `docs/SYSTEMS.md` §14 と比べる） | `node tools/autoplay.mjs <マップ> 150`、`node tools/career.mjs --n=12 --raids=30` |
 | E2E（Chromium で iPhone 横・縦・デスクトップ。画面写真は `.shots/`） | `node tools/smoke.mjs --shots` |
 | タッチ操作 E2E | `node tests/input.e2e.mjs` |
 | セーブ同期 E2E | `node tests/sync.e2e.mjs` |
@@ -75,8 +76,8 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | `js/render/` | 描画。人物は folk.js、煙と霧は soft.js・haze.js・thrown.js、製油所の設備は refinery.js、造船所の設備は shipyard.js、検疫岬の設備は cape.js、受信機は signal.js。アイテムの絵は icons.js と ico_*.js（道具は iconkit.js） |
 | `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui、settingsui）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
 | `js/game/` | プロフィール（レイド結果、補充、特需）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js、dexpack.js）、調査（dive.js）、予報と通信室（intel.js）、漂着物の交換（salvage.js）、「詰めて取る」（repack.js）、隠れ家の処理 |
-| `js/data/` | アイテム（items.js と cat/*.js）、銃の持ち味（traits.js）、図鑑の並び（dexpages.js。並べ替えない・足さない）、出る場所（loot.js、pools.js、wanted.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、調査（dives.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
+| `js/data/` | アイテム（items.js と cat/*.js）、銃の持ち味（traits.js）、図鑑の並び（dexpages.js。公開したページは並べ替えない・足さない。新しい品は新しいページに置く）、出る場所（loot.js、pools.js、wanted.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、調査（dives.js）、マップ（maps.js に登録） |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、自動プレイによる難度と収支の測定（autoplay.mjs、career.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 - アイテムの性能を決めるときは、`docs/SYSTEMS.md` §16 の決まりに従う。同じ種類の品どうしで、強さの違いが分からないものを作らない（`tests/variety.test.mjs`）。

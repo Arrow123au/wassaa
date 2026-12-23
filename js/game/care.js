@@ -9,13 +9,17 @@ import { raidPerks, moduleLevel } from './hideout.js';
 import { shopRound, addTrust } from './shop.js';
 import { dexNote, setPerk } from './dex.js';
 import { FIELD_SLOTS } from './gun.js';
-import { applyUse, BODY, BODY_HP, embody, PARTS, saveBody } from '../raid/body.js';
+import { applyUse, BODY, BODY_HP, embody, GONE, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
-/** per minute: hp share of every part, a destroyed part starts at half of it; water and energy up to `meal`; frac: minutes until a bone holds */
+/** per minute: hp share of every part (a destroyed one: `broken` times that until it moves again at GONE); water and energy up to `meal`; frac: minutes until a bone holds */
 export const REST = { hp: 0.03, broken: 0.5, food: 3, meal: 70, frac: 25, perLevel: 0.5 };
 
 const restRate = (p) => (1 + REST.perLevel * moduleLevel(p, 'med')) * (1 + setPerk(p, 'rest') / 100);
+/** Minutes of rest until a part moves again, its share after `min` minutes, minutes until it is whole. */
+const numb = (v) => Math.max(0, GONE - v) / (REST.hp * REST.broken);
+const rested = (v, min) => Math.min(1, min < numb(v) ? v + REST.hp * REST.broken * min : Math.max(v, GONE) + REST.hp * (min - numb(v)));
+const whole = (v) => numb(v) + (1 - Math.max(v, GONE)) / REST.hp;
 const well = (b) => !b.frac.length && PARTS.every((k) => b.hp[k] >= 0.995) && b.w >= REST.meal && b.e >= REST.meal;
 
 /** The body at this moment: rested since it was saved. null = nothing wrong. Does not change the profile. */
@@ -24,7 +28,7 @@ export function bodyNow(p, now = Date.now()) {
   if (!s || !s.hp) return null;
   const min = Math.max(0, Math.min(1e5, (now - (s.at || now)) / 60000)) * restRate(p);
   const b = { hp: {}, frac: min >= REST.frac - (s.fr || 0) ? [] : (s.frac || []).slice(), w: Math.max(s.w, Math.min(REST.meal, s.w + REST.food * min)), e: Math.max(s.e, Math.min(REST.meal, s.e + REST.food * min)), fr: (s.fr || 0) + min, at: now };
-  for (const k of PARTS) b.hp[k] = Math.min(1, (s.hp[k] ?? 1) + REST.hp * min * ((s.hp[k] ?? 1) <= 0 ? REST.broken : 1));
+  for (const k of PARTS) b.hp[k] = rested(s.hp[k] ?? 1, min);
   return well(b) ? null : b;
 }
 /** Write the rested body into the profile (before anything else changes it, and when a raid starts). */
@@ -33,13 +37,13 @@ export function settleBody(p, now = Date.now()) { p.body = bodyNow(p, now); retu
 /** How the runner is: { hp, max (points without bonus), share, worst: 'ok'|'light'|'bad', label, parts: [{ id, name, share, frac, gone }], w, e, minutes until the wounds are healed } */
 export function bodyReport(p, now = Date.now()) {
   const b = bodyNow(p, now);
-  const parts = PARTS.map((id) => ({ id, name: BODY[id].name, share: b ? b.hp[id] : 1, frac: !!b && b.frac.includes(id), gone: !!b && b.hp[id] <= 0 }));
+  const parts = PARTS.map((id) => ({ id, name: BODY[id].name, share: b ? b.hp[id] : 1, frac: !!b && b.frac.includes(id), gone: !!b && b.hp[id] < GONE }));
   let hp = 0, low = 1;
   for (const q of parts) { hp += q.share * BODY[q.id].hp; low = Math.min(low, q.share); }
   const share = hp / BODY_HP, bones = parts.some((q) => q.frac), gone = parts.some((q) => q.gone);
   const worst = gone || bones || share < 0.5 || low < 0.25 ? 'bad' : share < 0.93 ? 'light' : 'ok';
   const rate = restRate(p);
-  const minutes = Math.ceil(Math.max((1 - low) / REST.hp, bones ? REST.frac - (b.fr || 0) : 0) / rate);
+  const minutes = Math.ceil(Math.max(whole(low), bones ? REST.frac - (b.fr || 0) : 0) / rate - 1e-6);
   return { hp: Math.round(hp), max: BODY_HP, share, worst, label: { ok: '良好', light: '軽傷', bad: '重傷' }[worst], parts, w: Math.round(b ? b.w : 100), e: Math.round(b ? b.e : 100), minutes: worst === 'ok' ? 0 : minutes };
 }
 
@@ -54,6 +58,7 @@ export function useAtHome(p, it, grid) {
   applyUse(a, { ...d.use, b: [], a: [] });
   const after = saveBody(a.body);
   if (JSON.stringify(after) === before) return { ok: false, msg: 'いまは必要ない' };
+  if (b) for (const k of PARTS) after.hp[k] = after.hp[k] || b.hp[k];      // a part that does not move yet keeps the rest it had
   p.body = { ...after, fr: b ? b.fr : 0, at: Date.now() };
   if (well(p.body)) p.body = null;
   if (d.uses > 1 && (it.q ?? d.uses) > 1) it.q = (it.q ?? d.uses) - 1;
@@ -71,7 +76,7 @@ export function clinicOffer(p, now = Date.now()) {
   if (!b) return null;
   const rows = [];
   let lack = 0, gone = 0;
-  for (const k of PARTS) { lack += (1 - b.hp[k]) * BODY[k].hp; if (b.hp[k] <= 0) gone++; }
+  for (const k of PARTS) { lack += (1 - b.hp[k]) * BODY[k].hp; if (b.hp[k] < GONE) gone++; }
   if (lack >= 1) rows.push({ label: '手当て（HP +' + Math.round(lack) + '）', cr: Math.round(lack * CLINIC.hp / 10) * 10 });
   if (gone) rows.push({ label: '手術（' + gone + 'か所）', cr: gone * CLINIC.gone });
   if (b.frac.length) rows.push({ label: '骨折の固定（' + b.frac.length + 'か所）', cr: b.frac.length * CLINIC.frac });

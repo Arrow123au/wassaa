@@ -77,7 +77,7 @@ export function woundText(r) {
 }
 function clinicHTML(p) {
   const r = bodyReport(p), o = clinicOffer(p), need = (k, v) => '<div class="cl-need' + (v < 40 ? ' low' : '') + '"><span>' + svg(k === '水分' ? 'drop' : 'meal') + k + '</span><b class="num">' + v + '</b><span class="bar" data-p="' + v / 100 + '"><i></i></span></div>';
-  const body = '<div class="cl-body"><div class="cl-fig">' + bodyFigure(partsOfReport(r)) + '</div><div class="cl-st"><p class="cl-w ' + r.worst + '"><b>' + r.label + '</b><span class="num">HP ' + r.hp + ' / ' + r.max + '</span></p>' + need('水分', r.w) + need('食事', r.e) + '</div></div>';
+  const body = '<div class="cl-body"><div class="cl-fig">' + bodyFigure(partsOfReport(r)) + '</div><div class="cl-st"><p class="cl-w ' + r.worst + '"><b>' + r.label + '</b><span class="num">HP ' + r.hp + ' / ' + r.max + '</span></p>' + need('水分', r.w) + need('栄養', r.e) + '</div></div>';
   if (!o) return '<div class="clinic ok">' + body + '<div class="cl-do">' + none('どこも悪くない。|そのまま出撃できる') + '</div></div>';
   const short = p.credits < o.cr;     // who cannot pay finds the free treatment first
   const pay = '<button class="btn' + (short ? '' : ' primary') + ' cl-go" type="button" data-act="treat"' + (short ? ' aria-disabled="true"' : '') + '>すべて治す <b class="num">' + fmt(o.cr) + '</b> CR</button>';

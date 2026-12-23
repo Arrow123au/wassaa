@@ -32,13 +32,17 @@ Simulation events (payload fields):
  death       { a, killer }
  whiz        { x, y }                                  bullet passed close to the player
  dry         { a }                                     empty magazine click
- reload      { a, phase: 'start'|'done' }
+ jam         { a, w }                                  a round is stuck: pulling the trigger again or reloading clears it
+ reload      { a, phase: 'start'|'one'|'done', clear }  one: a single round went in; clear: a stoppage
  swap        { a, phase: 'start'|'done' }
  heal        { a, phase: 'start'|'done'|'cancel', it }
  step        { a, x, y, surface, mode }
  bleed       { a }                                     bleeding started/increased
+ open        { c }                                     a container is opened by anybody
  search      { c, done }                               an item revealed while searching
+ rare        { id }                                    a 幻 item came to light: once per raid and kind
  loot_open   { target }  loot_close {}
+ unlock      { phase: 'start'|'tick'|'done'|'cancel', way, c }   a lock is opened, with a key or by force (raid/lock.js)
  pickup      { it }  drop { it }
  switch      { s }  door { tx, ty }
  signal      { phase: 'pulse'|'located'|'secured', at }  霧中通信
@@ -47,7 +51,14 @@ Simulation events (payload fields):
  siren       { ex }                                   a switch exit has just opened
  tide        { phase: 'start'|'tick', dmg }           the white tide after the time limit
  toast       { msg, kind: 'info'|'warn'|'good'|'bad' }
+ toss        { a, phase: 'start'|'out', it, kind }    something is thrown (raid/throw.js)
+ bounce      { x, y, kind, surface }                  … it hits the ground
+ boom        { x, y, kind, r, dur, by }               … it goes off
+ decoy       { x, y }                                 … it makes its noise
+ flashed     { dur }                                  the player is blinded
+ burn        { a, kind, dmg }                         somebody stands in fire or gas
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
+ radio       { a, phase: 'start'|'done' }             an enemy calls the others
  raid_end    { state, result }
  ui_buy      {}                                       a paid exit was opened (cash sound)
  render_quality { q, auto, slow }                     the renderer lowered the quality by itself

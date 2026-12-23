@@ -39,6 +39,9 @@ export const FX_CAP = { run: [-35, 22], aim: [-60, 40], quiet: [-50, 60], res: [
 /** One step of an effect that a player notices (tools/balance.mjs, the arrows in the bag). */
 export const FX_STEP = { reg: 2, carry: 4, run: 3, aim: 6, res: 5, hear: 8, sight: 5, stam: 12, quiet: 10, search: 10, fog: 15, thirst: 12, hunger: 12, med: 12, blast: 18, clot: 18, swap: 12, toss: 10, nv: 9 };
 
+/** Between two raids a destroyed part stays useless until it has rested to this share of its hit points (game/care.js). */
+export const GONE = 0.05;
+
 /**
  * A body at full strength, or as it was left by the last raid.
  * @param {object} [saved] profile.body: { hp: {part: n}, frac: [parts], w, e }
@@ -49,7 +52,7 @@ export function makeBody(saved, bonus = 0) {
   for (const k of PARTS) {
     b.max[k] = Math.round(BODY[k].hp * (1 + bonus / 100));
     const v = saved && saved.hp ? saved.hp[k] : null;
-    b.hp[k] = Number.isFinite(v) ? clamp(v * b.max[k], BODY[k].vital ? 5 : 0, b.max[k]) : b.max[k];
+    b.hp[k] = Number.isFinite(v) ? clamp(v < GONE ? 0 : v * b.max[k], BODY[k].vital ? 5 : 0, b.max[k]) : b.max[k];
   }
   if (saved) {
     for (const k of saved.frac || []) if (BODY[k] && BODY[k].limb) b.frac[k] = 1;
@@ -59,10 +62,10 @@ export function makeBody(saved, bonus = 0) {
   return b;
 }
 
-/** What the profile keeps of a body: shares of the maximum (0..1), so that a better 医務室 never hurts anybody. */
+/** What the profile keeps of a body: shares of the maximum (0..1), so that a better 医務室 never hurts anybody. Only a destroyed part is below GONE. */
 export function saveBody(b) {
   const hp = {};
-  for (const k of PARTS) hp[k] = Math.round(clamp(b.hp[k] / BODY[k].hp, 0, 1) * 1000) / 1000;
+  for (const k of PARTS) hp[k] = destroyed(b, k) ? 0 : Math.round(clamp(b.hp[k] / BODY[k].hp, GONE, 1) * 1000) / 1000;
   return { hp, frac: PARTS.filter((k) => b.frac[k]), w: Math.round(b.water), e: Math.round(b.energy) };
 }
 

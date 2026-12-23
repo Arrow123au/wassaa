@@ -1829,16 +1829,19 @@ class Session {
     watchBack();
   }
 
-  /** After a resize / rotation: sheet mode below 560 px, otherwise re-place and clamp inside the overlay. */
+  /** After a resize / rotation: two halves on a low screen, sheet mode below 560 px, otherwise re-place and clamp inside the overlay. */
   refitCard() {
     const card = this.cardEl, root = this.root;
     if (!card || !root) return;
     const W = root.clientWidth;
+    card.classList.toggle('wide2', !!this.low);
     if (W < 560) {
       if (!card.classList.contains('sheet') || card.style.left || card.style.top) {
         card.classList.add('sheet');
         card.style.left = ''; card.style.top = '';
       }
+      wholeRows(card);
+      this.cardMore();
       return;
     }
     if (card.classList.contains('sheet')) {

@@ -70,6 +70,7 @@ function compare(p, map, file, n, seed) {
 
 for (const map of Object.values(MAPS)) {
   const files = DIVES.filter((f) => f.map === map.id), rows = [];
+  if (!files.length) { console.log(map.name + '　調査はまだない'); continue; }
   for (const [j, file] of files.entries()) {
     const p = newProfile();
     p.level = map.minLevel || 1; p.stats.raids = 9; p.flags.tutorial = false;

@@ -62,13 +62,16 @@ async function everyCard([k, of]) {
   Object.assign(p.loadout, Object.fromEntries(Object.entries({ primary: 'ar_kestrel', armor: 'vest_plate', helmet: 'helm_brigade', aux: 'aux_neckband', rig: 'rig_medic', backpack: 'bp_ambulance' }).map(([q, id]) => [q, U.newItem(id)])));
   F.App.show('hub', 'deploy'); F.App.show('hub', 'stash'); await new Promise((r) => setTimeout(r, 400)); delete Object.prototype.cardEl;
   s.locate = () => ({ kind: 'grid', grid: p.stash, x: 0, y: 0, r: 0, index: 0 }); s.elOf = () => null;
-  for (const d of Object.values(ITEMS).filter((e, i) => !e.issue && !e.missing && i % of === k)) {
-    s.openCard(U.newItem(d.id, d.stack ? { n: Math.min(3, d.stack) } : {}), null); n++;
+  const T = window.__inv = {};   // the page was loaded anew
+  T.card = (id) => s.openCard(U.newItem(id, ITEMS[id].stack ? { n: Math.min(3, ITEMS[id].stack) } : {}), null);
+  /** What is wrong with the card on the screen, or ''. */
+  T.fault = () => {
     const c = document.querySelector('.icard'), r = c.getBoundingClientRect(), x = c.querySelector('.icard-x').getBoundingClientRect(), q = document.createRange();
     const cut = [...c.querySelectorAll('dd, dt, b, p, h3, small, button')].find((e) => getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1);
     const under = [...c.querySelectorAll('.icard-n, .icard-t > *')].some((e) => { q.selectNodeContents(e); return [...q.getClientRects()].some((t) => t.right > x.left + 8 && t.bottom > x.top + 6 && t.top < x.bottom - 6); });
-    if (cut || under || r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) bad.push(d.id + (cut ? ' ' + (cut.previousSibling?.textContent || '') + ' ' + cut.textContent : under ? ' ×' : ' out'));
-  }
+    return cut ? 'cut ' + (cut.previousSibling?.textContent || '') + ' ' + cut.textContent : under ? '×' : r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5 ? 'out' : '';
+  };
+  for (const d of Object.values(ITEMS).filter((e, i) => !e.issue && !e.missing && i % of === k)) { T.card(d.id); n++; const f = T.fault(); if (f) bad.push(d.id + ' ' + f); }
   return { n, bad };
 }
 
@@ -270,6 +273,13 @@ async function run(browser, W, H) {
   await page.goto('http://127.0.0.1:' + port + '/?dev=1&scene=hub&seed=7'); await page.waitForFunction(() => window.__fog && window.__fog.G.profile);
   const cards = await look(everyCard, [ALL.findIndex((s) => s[0] === W && s[1] === H), ALL.length]);
   check(D + 'the cards of ' + cards.n + ' items: every value in full, nothing under the ×', cards.n > 500 && !cards.bad.length, [cards.bad.length, ...cards.bad.slice(0, 6)]);
+  // the screen is turned while a card is open, and turned back
+  const turned = [];
+  for (const id of ['aux_neckband', 'vest_plate', 'ar_kestrel', 'st_t_dawn']) {
+    await look((i) => window.__inv.card(i), id);
+    for (const [w, h] of [[H, W], [W, H]]) { await page.setViewportSize({ width: w, height: h }); await wait(200); const f = await look(() => window.__inv.fault()); if (f) turned.push(w + 'x' + h + ' ' + id + ' ' + f); }
+  }
+  check(D + 'a card that is open when the screen is turned shows every value in full', !turned.length, turned);
   check(D + 'no errors', !errors.length, errors.slice(0, 3));
   await ctx.close();
 }

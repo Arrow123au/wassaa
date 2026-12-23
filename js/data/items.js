@@ -1,8 +1,8 @@
-// FOGLINE item definitions: the first 70 items, and all of them together (ITEMS). The other 3,170 are written as tables in
+// FOGLINE item definitions: the first 70 items, three of the cape, and all of them together (ITEMS). The other 3,206 are written as tables in
 // js/data/cat/ (docs/CATALOG.md) and merged in at the end of this file. Field contract: docs/SPEC.md §3.1.
 // Every name/term here is original to FOGLINE.
 //
-// Economy anchors (base `value` in CR; trader buys at ×1.25, sells at ×0.55):
+// Economy anchors (base `value` in CR; the player buys at about ×1.25 and sells at ×0.5 at most: js/data/traders.js):
 //   start 25,000 CR · starter pistol 2,500 · rifle 14,000 · plate carrier 11,000
 //   ammo `value` is PER ROUND · armor/helmet value scales with durability (itemutil.itemValue)
 // Grid footprints: pistols 2×1, SMG 3×2, long guns 4×2 / 5×2, vests 2×3 / 3×3, helmets 2×2,

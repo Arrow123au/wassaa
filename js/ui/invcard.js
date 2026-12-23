@@ -121,10 +121,11 @@ export function lostRows(facts, worn) {
 /** Names of guns something is good for: 「ケストレル AR、ハウンド E9」 */
 const gunNames = (l) => { const n = [...new Set(l.map((g) => def(g).name))]; return n.slice(0, 2).join('、') + (n.length > 2 ? ' ほか' + (n.length - 2) + '丁' : ''); };
 
-/** Two facts stand side by side; one that is cut there gets a line of its own (568×320: 取付位置 補助装置). For the card once it is on the screen. */
+/** Two facts stand side by side; one that is cut there gets a line of its own (568×320: 取付位置 補助装置). For the card once it is on the screen, and again when the screen is turned. */
 export function wholeRows(card) {
+  for (const e of card.querySelectorAll('.icard-st > .solo')) e.classList.remove('wide', 'solo');   // from the last time
   const cut = [...card.querySelectorAll('.icard-st > :not(.wide) > dd')].filter((e) => e.scrollWidth > e.clientWidth);
-  for (const e of cut) e.parentNode.classList.add('wide');
+  for (const e of cut) e.parentNode.classList.add('wide', 'solo');
 }
 
 /**

@@ -1,6 +1,7 @@
 // FOGLINE — checks the catalogue (js/data/cat/*.js) and its drawings. The rules are in docs/CATALOG.md.
 //   node tools/catlint.mjs [guns parts_a …]   problems of these modules (default: all); exit code 1 if there are any
 // Every module is loaded on its own, so a broken one never hides the problems of the others.
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CALIBERS, WCLASS, FAMILIES, PART_SLOTS, PART_STATS } from '../js/data/gunsys.js';
@@ -155,6 +156,8 @@ export async function lint(only) {
     if (only.includes(m)) { if (e1) say(m, 'data', e1.message); if (e2) say(m, 'drawings', e2.stack.split('\n').slice(0, 2).join(' ')); }
     for (const d of (data && data.default) || []) all.push([m, d]);
   }
+  for (const f of readdirSync(path.join(root, 'js/data/cat'))) if (f !== 'row.js' && !MODULES.includes(f.replace(/\.js$/, ''))) say(f, 'file', 'not in MODULES of tools/catlint.mjs, so nothing in it would be checked');
+  for (const m of only) if (!MODULES.includes(m)) say(m, 'module', 'not in MODULES of tools/catlint.mjs');
   const old = (await imp('js/data/items.js'))[0];
   const cat = new Set(all.map(([, d]) => d.id));
   for (const d of Object.values((old && old.ITEMS) || {})) if (!cat.has(d.id)) all.unshift(['items', d]);

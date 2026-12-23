@@ -74,7 +74,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
 | js/data/items.js, js/data/loot.js, js/data/traders.js, js/data/tasks.js | data agent | content & balance |
-| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 3,209 additions to the original 70 with drawings (docs/CATALOG.md) |
+| js/data/cat/*.js, js/data/gunsys.js, pools.js, locks.js, sets.js, barter.js (generated), js/render/ico_*.js, iconkit.js | data agent | the catalogue: 3,206 of the 3,209 additions to the original 70 with drawings; the cape's `ar_gannet`, `v_lens`, `v_logbook` stand in items.js (docs/CATALOG.md) |
 | js/raid/body.js, throw.js, lock.js, js/game/gun.js, shop.js, care.js, dex.js | core | the systems of BETA 0.8 (docs/SYSTEMS.md) |
 | js/core/samples.js, js/data/sfx.js (generated), assets/sfx/, tools/sfxpack.py | audio agent | recorded sound (docs/SOUNDS.md) |
 | js/core/audio.js | audio agent | procedural Web Audio |
@@ -83,12 +83,18 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/render/fx.js | fx agent | particles, decals, lights, screen shake |
 | js/core/input.js | input agent | touch joysticks/buttons + keyboard/mouse |
 | js/render/render.js | render agent (wave 2) | camera, static layer, lighting, entity drawing |
-| js/render/refinery.js, shipyard.js, signal.js | render agent (wave 2) | site art of two maps, the radio |
+| js/render/refinery.js, shipyard.js, cape.js, signal.js | render agent (wave 2) | site art of three maps, the radio |
 | js/raid/ai.js | ai agent (wave 2) | enemy behaviour |
 | js/ui/hud.js | hud agent (wave 2) | in-raid HUD |
 | js/ui/invui.js, screens.js, hubparts.js, dialog.js, css/{inv,screens}.css | ui agents (wave 2) | inventory grids, hub and result screens |
 | js/ui/signals.js, signalnav.js, css/signals.css | ui agents (wave 2) | 霧中通信: journal, banner, guide in the raid (§13) |
 | js/data/hideout.js, js/game/hideout.js, js/ui/hideoutui.js, css/hideout.css | hideout (§12) | 隠れ家 data, logic, hub tab |
+| js/data/traits.js, wanted.js, js/raid/traits.js, tools/balance.mjs | data agent | 持ち味 of the guns, goods that are asked for, the check for twins (SYSTEMS.md §6, §16) |
+| js/data/signals.js, jobs.js, dives.js, js/game/dive.js, js/raid/dive.js, js/ui/diveui.js, bay.js, css/dive.css | core, ui agents | stations and recordings (§13), jobs of the traders, 調査 (§16, SYSTEMS.md §10) |
+| js/data/tide.js, dexpages.js, js/game/dexpack.js, salvage.js, repack.js, js/ui/dexui.js, salvageui.js | core, ui agents | the chapter 潮の記憶: its goods, the pages of the 図鑑 and how they are saved, 漂着物の交換, 詰めて取る (§16, SYSTEMS.md §9) |
+| js/game/intel.js | core | the next raid, its forecast and the reports of the 通信室 (SYSTEMS.md §15) |
+| js/raid/present.js, soundscape.js, js/render/folk.js, haze.js, thrown.js, soft.js | fx, render and audio agents | what an event looks and sounds like; people, fog, thrown things |
+| js/render/plates.js, tidepaint.js | art agent | the way into all item pictures; tools of the drawings of 潮の記憶 |
 
 ## 3. Data model
 
@@ -108,7 +114,7 @@ and `food`; every field of every type is described in `docs/CATALOG.md`. The cor
   `moveSpread` (deg added at full speed), `bloom` (deg added per shot), `bloomMax` (deg),
   `bloomRecover` (deg/s), `dmgMul`, `speed` (bullet px/s), `range` (px), `reload` (s), `equip` (s),
   `noise` (px radius heard by AI), `kick` (camera shake 0..1).
-- `type:'ammo'`: `caliber`, `dmg`, `pen` (0..60), `armorDmg` (0..1), `pellets` (default 1), `stack`
+- `type:'ammo'`: `caliber`, `dmg`, `pen` (0..75), `armorDmg` (0..1), `pellets` (default 1), `stack`
   (max per stack), `tracer` (CSS color). `value` is per round.
 - `type:'armor'|'helmet'`: `tier` (1..6), `dur` (max durability), `speedMul` (≤1).
 - `type:'rig'|'backpack'`: `grid:[w,h]`, `speedMul`.
@@ -125,7 +131,7 @@ Required ids (other modules reference them; the data agent may add more but must
 `v_watch, v_ring, v_lighter, v_drive, v_phone, v_board, v_battery, v_fogvial, v_ampoule, v_binoc,`
 `v_camera, v_tools, v_goldbar, v_docs, v_cat, v_whisky, v_radio, v_canned,`
 `j_bolts, j_wires, j_tape, j_fuel, key_vault`, plus the items of alpha 0.6 and 0.7: weapons `smg_tern, dmr_shear, sg_cormorant`
-(rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`,
+(rewards of the radio jobs, §13), radio cargo and finds `v_spool, v_chart, v_relay, v_prism, v_mallet, v_axe`, those of the cape (BETA 0.9) `ar_gannet, v_lens, v_logbook`,
 `hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filter`.
 
 ### 3.2 Item instances (saved in profile; plain JSON)
@@ -159,11 +165,11 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
 { v:1, savedAt, credits, xp, level, stash: Grid(10×40),
   loadout: { primary, secondary, armor, helmet, aux, rig, backpack: item|null, pockets: Grid(4×1), pouch: Grid(2×2) },
   tasks: { [taskId]: { state:'locked'|'active'|'done'|'claimed', progress:number } },
-  stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned },
-  settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps,
+  stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned, streak, bestStreak, unlocked, heads, far, time, guns:{[class]: kills} },
+  settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide'|'capehorn', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps,
     voice, controlScale, controlOpacity, silentAudio, shake, fullscreen },
-  flags: { map: 'port'|'refinery'|'shipyard', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
-  hideout: { bench, store, net, med, safe: 0..3, tray: [item instances] },   // 隠れ家, see §12
+  flags: { map: 'port'|'refinery'|'shipyard'|'cape', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
+  hideout: { bench, store, net, med, safe, comms: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
   rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
@@ -209,12 +215,12 @@ Extract = { id, name, kind:'always'|'chance'|'paid'|'switch', x, y, w, h (world 
             openAt? (raid t when a switch-extract becomes usable) }
 Switch  = { id, name, x, y, on }
 Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voice'|'impact'|'reload'|'heal'|'door'|'switch'|
-            'signal'|'supply' }   // 'switch': control panel, also the siren of an exit that opens; 'signal': the radio
+            'signal'|'supply'|'force'|'throw' }   // 'switch': control panel, also the siren of an exit that opens; 'signal': the radio
 ```
 Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`,
 `raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.interactTarget` (set by `updateInteract()`).
 
-### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all three raid destinations
+### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all four raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
 All rows have equal length (width 90–120 tiles, height 64–90 tiles). Coordinates in metadata are TILE
 coordinates. Legend (one char = one tile):
@@ -258,24 +264,24 @@ away from the headquarters (`tools/mapcheck.mjs` wants all others in or around t
 boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `holds: 1`: he keeps his ground instead of walking up and
 fires long bursts with every automatic gun (js/raid/ai.js).
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), and 黒崎造船所 (`shipyard`, 110×84).
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.
 
 The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mjs` emits the collision
 grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
-`node tools/mapcheck.mjs` to validate all three destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
+`node tools/mapcheck.mjs` to validate all four destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
 
-The two later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
+The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,
-jewel and art goods; there also gun cases, medicine shelves and bodies). Locked containers roll it three times. The numbers and why:
+jewel and art goods; cape always: fog samples, gold bars, electronics, tools, office and medical goods, auxiliary gear and parts, log books in its filing cabinets; at the last three also gun cases, medicine shelves and bodies). Locked containers roll it three times. The numbers and why:
 `docs/SYSTEMS.md` §14.
 
 `js/data/tasks.js` exports `ALL_TASKS` for the hub and progression, combining `TASKS` (port),
-`REFINERY_TASKS`, `SHIPYARD_TASKS` and `SIGNAL_TASKS`. Raid goals use `goal.map`, with old goals and old results defaulting to
+`REFINERY_TASKS`, `SHIPYARD_TASKS`, `CAPE_TASKS`, `SIGNAL_TASKS` and the `TRADER_TASKS` of `js/data/jobs.js`. Raid goals use `goal.map`, with old goals and old results defaulting to
 `port`. The shared inventory still supplies handovers. The tug job can earn credit on the same
 trip as its prerequisite power job. Claim the power reward first.
 
@@ -392,8 +398,8 @@ Music plays in the safehouse (title and hub) and on the result screen. A raid ha
 `main.js` `show()` calls `startMusic('hub')`, `stopMusic()` + `prepareMusic()` (downloads the debrief music during the raid)
 and `startMusic('result')`. `startAmbient('port')` also stops any music.
 
-`TUNES`: `lantern` 十三番船の灯 (synthesised by score.js, the default), `lowtide` 引き潮 (`assets/bgm_hub.mp3`) and `debrief`
-(`assets/bgm_result.mp3`). `gain` levels all three to about −23 LUFS. The recordings fade in and out, so each pass starts
+`TUNES`: `lantern` 十三番船の灯 (synthesised by score.js, the default), `lowtide` 引き潮 (`assets/bgm_hub.mp3`), `capehorn` 岬の灯 (`assets/bgm_cape.mp3`) and `debrief`
+(`assets/bgm_result.mp3`). `gain` levels all four to about −23 LUFS. The recordings fade in and out, so each pass starts
 `join` seconds before the previous one ends. 設定 offers `HUB_TUNES` as 拠点の曲 (`profile.settings.tune`, default `lantern`)
 and one slider 音楽 (`profile.settings.music`, 0–1, default 0.6, squared gain) on its own bus. The debrief waits for the
 survive / KIA / MIA sound. A recording that cannot be loaded falls back to the synthesised tune in the hub and to silence on
@@ -441,7 +447,7 @@ Integration facts (core, already implemented):
 - CSS files (each owned by one agent; index.html links all): `css/game.css` (core: variables, reset, `.btn`, `.panel`,
   dialogs, toasts, screen switching), `css/input.css` (input), `css/hud.css` (hud), `css/inv.css` (invui),
   `css/screens.css` (screens), `css/hideout.css` (隠れ家), `css/signals.css` (霧中通信),
-  `css/card.css` (item card), `css/trade.css` (取引), `css/jobs.css` (依頼), `css/deploy.css` (出撃), `css/dex.css` (図鑑), `css/result.css`
+  `css/card.css` (item card), `css/trade.css` (取引), `css/jobs.css` (依頼), `css/deploy.css` (出撃), `css/dex.css` (図鑑), `css/dive.css` (調査), `css/result.css`
   (result). Use the variables from game.css (`--ink`, `--bone`, `--mist`, `--slate-0..3`, `--red`,
   `--good`, `--warn`, `--f-num`, `--f-jp`, `--f-head`, `--safe-t/r/b/l`).
 - `js/boot-guard.js` (a classic script, so it runs even when no module does) watches the loading screen: after 12 s it asks for
@@ -508,7 +514,7 @@ shadowBlur / ctx.filter / per-frame allocations; integer coordinates for blits.
 | `thrown.js` | `raid.thrown`, the preview while the player aims a throw (`p.throwAt`), burning ground, flames, flares |
 | `haze.js` | what hangs in the air, in the fog buffer: smoke and gas (`raid.clouds`), the beam of a lamp, people seen by their warmth, the white-out (`raid.blind`) |
 | `soft.js` | helpers for soft pictures and noise; `calm()`: the player wants less motion |
-| `sprites.js`, `fx.js`, `refinery.js`, `shipyard.js`, `signal.js` | ground and walls, containers and their locks, sparks and flashes, the equipment of two maps, the radio |
+| `sprites.js`, `fx.js`, `refinery.js`, `shipyard.js`, `cape.js`, `signal.js` | ground and walls, containers and their locks, sparks and flashes, the equipment of three maps, the radio |
 
 Pictures of people are cached per look and put together per frame; clouds repaint a picture of their own every 8 frames.
 Nothing is drawn of an enemy out of sight, his laser included. To look at everything at once: `tools/arttest.html?view=gear&page=guns|wear|acts|things`,
@@ -546,9 +552,9 @@ of sight (`sup`); wardens hold positions, bosses advance with their guards (one 
   One call in 45 s for the whole map.
 - *Wounds* (`patchUp`): out of sight, whoever carries medicine uses it and is helpless for those seconds.
 - *Throws* (`considerThrow`): only at a runner who stays behind cover, never where one of theirs stands; a live grenade makes them run, but
-  some notice it late (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and a fifth of the rivals are
+  some notice it late (`KIND.daze`, `danger` in throw.js): about half of the strays, two of five wardens and three of ten rivals are
   caught by a splinter grenade thrown at somebody who stands.
-- *Rivals* rummage, fight anyone, leave after 4–5.5 min; 40 % of them wait at an exit for somebody with a full bag, and can be heard.
+- *Rivals* rummage, fight anyone, leave after 3.75–5.5 min; 40 % of them wait at an exit for somebody with a full bag, and can be heard.
 
 Fights between the factions stay local, so that a runner who takes his time finds neither an empty map nor a dead boss:
 none starts before 45 s (`AVA_GRACE`); another AI is engaged within 7 tiles, when it attacks, or inside a guarded zone
@@ -568,12 +574,12 @@ Noises other than gunfire and voices turn heads, and only a repeated one draws s
 quarter of its radius.
 
 **The start.** Of half the entries, drawn by lot, the player gets the one farthest from the enemies. From the third raid on (`near` false,
-set by main.js) entries within 30 tiles of an exit that stands open are left out (`FAR`). Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol walks to a place within
-18 tiles of it or past it, no rival for 80 s within 30 (`ENTRY_T`, `ENTRY_R`, `ENTRY_T_RIVAL`, `ENTRY_R_RIVAL`; `pastEntry` tests the straight
+see `nextRaid` in js/game/intel.js) entries within 30 tiles of an exit that stands open are left out (`FAR`). Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol walks to a place within
+18 tiles of it or past it, no rival for 80 s within 30, or within 18 once three of his ways were refused (`brain.hemmed`; `ENTRY_T`, `ENTRY_R`, `ENTRY_T_RIVAL`, `ENTRY_R_RIVAL`; `pastEntry` tests the straight
 line to a goal and then the way that was found). Whoever stands closer may walk away.
 
 Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 105–140 s, then every 110–160 s, none in
-the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11) and,
+the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11, cape 17) and,
 if no rival is alive, one new rival at an entry point: the two of the start rarely live longer than three minutes.
 
 ### js/ui/hud.js, css/hud.css (hud agent)
@@ -583,7 +589,7 @@ export const HUD = {
   begin(raid),               // reset; show the intro card (map, time limit, fog condition, extracts)
   update(raid, dt),          // per frame; diff-based DOM writes only; drives Input.setButton() for the contextual
                              // interact label (raid.interactTarget), heal, throw and swap, progress of the actions
-  damage(fromAngle, amount), hitMarker(kind /* 'hit'|'armor'|'kill' */), feed(text, kind), toast(msg, kind /* + 'tip' */),
+  damage(fromAngle, amount), hitMarker(kind /* 'hit'|'armor'|'kill'|'own' */), feed(text, kind), toast(msg, kind /* + 'tip' */),
   toggleMap(raid), mapOpen(), tipsOpen() /* the tip card of the first raid is up */, end(),
 };
 ```
@@ -612,7 +618,7 @@ at the edge of the map and the player comes to stand under it, it turns see-thro
 beside the thumb buttons, too, under the countdown, whose ring shrinks from 46 to 30 px where they would have no room
 (`beside()`, `LZ.place`). The words of the action button stand beside it; on a small phone held sideways, where they would lie
 over the player and what they name, they go above the weapon card (`promptAt()`, class `pr-low`), and the player under them
-is seen through. `tests/hudlayout.mjs` lays the HUD out in 863 ways (sizes with and without the bars of a browser,
+is seen through. `tests/hudlayout.mjs` lays the HUD out in 972 ways (sizes with and without the bars of a browser,
 both hands, control scales, full states) and finds overlaps, cut text, small targets and words over the player: a new block
 has to be added to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 
@@ -668,7 +674,7 @@ save status and version) and hub (`#scr-hub`: header with credits, level, cloud 
 | 隠れ家 | `hideoutui.js` | §12, §14.6 |
 | 取引 | `shopui.js` (goods, barter, selling), `careui.js` (clinic, repairs, insurance, keys), `faceui.js` (traders), `itemui.js` (an item's card) | SYSTEMS.md §7, §8 |
 | 依頼 | `jobsui.js` | §14.5 |
-| 記録 | `recordsui.js`, `signals.js` (無線記録), `dexui.js` (図鑑, 収集) | §14.5, SYSTEMS.md §9, §10 |
+| 記録 | `recordsui.js`, `signals.js` (無線記録), `dexui.js` (図鑑, 収集), `diveui.js` and `bay.js` (調査) | §14.5, §16, SYSTEMS.md §9, §10 |
 | 設定 | `settingsui.js`, `news.js` | §14.6 |
 | result (`#scr-result`, arg `{ result, applied }`) | `resultui.js` | §14.6 |
 
@@ -743,7 +749,7 @@ Permanent upgrades bought in the hub with CR + items from raids (a money and jun
 timers). Data `js/data/hideout.js`, logic `js/game/hideout.js` (pure, no DOM, works on a profile), hub tab
 `js/ui/hideoutui.js` (`Panes.hideout`, registered by screens.js) + `css/hideout.css`.
 
-**Profile.** `p.hideout = { bench, store, net, med, safe, tray }`: module levels 0 (not built) … 3, `tray` = drift-net catches
+**Profile.** `p.hideout = { bench, store, net, med, safe, comms, tray }`: module levels 0 (not built) … 3, `tray` = drift-net catches
 (plain item instances, `newItem` shape). `newProfile()` creates it; `migrate()` calls `ensureHideout(p)`, which adds it to
 old saves (nothing else changes), clamps levels to 0..3, makes `tray` an array and grows the safe pouch and the stash (below).
 
@@ -863,15 +869,16 @@ Unsupported test maps can return null. Neither object blocks movement.
 Opening the case supplies the next uncollected entry for the map. `Raid.end` reports its
 `recordingId`. Only `applyRaidResult` on successful extraction archives the matching map's ID.
 Death, first-run protection, MIA and interrupted sessions never bank an entry. Migration normalises
-the IDs against the nine local recordings. The record uses no inventory space. The physical items use
+the IDs against the twelve local recordings. The record uses no inventory space. The physical items use
 normal collection, pouch and loss rules. Each case has the local handover item, medical supplies,
-10–18 rounds of the station's ammo (9mm AP, 5.56 AP, at the shipyard 12ga slugs) and a 40% chance of a local valuable. Cases remain available after the story ends.
+10–18 rounds of the station's ammo (9mm AP, 5.56 AP, at the shipyard 12ga slugs, at the cape 7.62 AP) and a 40% chance of a local valuable. Cases remain available after the story ends.
 
 | Station | Delivery | Optional find | Final job unlock |
 |---|---|---|---|
 | 霧浜港務局 · 84.6 MHz | v_spool | v_chart | smg_tern · ウミツバメ Y9 |
 | 潮見消防隊 · 92.1 MHz | v_relay | v_prism | dmr_shear · ミズナギ R56 |
 | 黒崎船渠 · 79.3 MHz | v_mallet | v_axe | sg_cormorant · ウミウ Y12 |
+| 鴎崎灯台局 · 68.4 MHz | v_lens | v_logbook | ar_gannet · ウトウ K76 |
 
 Each station has a three-job chain. Extract one recording, hand over the cargo, then complete the
 three-entry collection. For `goal.type === 'extract' && goal.signal`, progress is the archive count
@@ -899,7 +906,7 @@ chosen when it lands, because it depends on where the runner is by then. The cra
   `{ x, y, tx, ty, container, t, active, reached, calls, callAt, called }`. `supplyState(drop)` is `burning` → `out`
   (the crate stays and can be looted) → `empty`.
 - **Contents** (`rollSupplyDrop(rng, level)`): always a flare case (v_flarebox), a loaded gun with spare rounds,
-  medicine and one valuable. Three stages by the level the map asks for: about 26,000 / 38,000 / 54,000 CR. No AP
+  medicine and one valuable. Four stages by the level the map asks for: about 26,000 / 38,000 / 55,000 / 72,000 CR. No AP
   rounds, battle rifle or vault key on the port.
 - **Who comes**: the landing is a noise within 40 tiles, and everybody calm looks up. Then 1–3 enemies, one every 10 s,
   are called by `aiLure`: a rival who can see the light first, then whoever is nearest. Strays and wardens walk over and
@@ -938,7 +945,7 @@ Static parts are painted chunk by chunk (`paintYardGround` under the tiles, `pai
 plain sprite is left out). The girders of the crane hang above everybody: `drawOverhead` in render.js draws one cached bitmap that
 fades to 22% as soon as the player or an enemy in sight comes under the steel. `drawBarge` is the barge at its berth.
 
-On all three maps the ground does not stop at the border: the static layer is painted 14 tiles further (`outskirts()`: the sea stays
+On all four maps the ground does not stop at the border: the static layer is painted 14 tiles further (`outskirts()`: the sea stays
 sea, roads run on) and dissolves there into a fog bank. Collision, sight and spawns keep the exact border.
 
 Tests: `tests/map_shipyard.test.mjs`, `tests/sim.test.mjs`, `tests/ai.test.mjs`.
@@ -1001,7 +1008,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 ### 14.6 Hub, result and news in BETA 0.8
 
 - **出撃** (`js/ui/deployui.js`, `css/deploy.css`): body and the minutes until it is healed (`bodyReport`), one tap to treat (or the free
-  treatment) and one to the clinic; insured gear that came back; three areas with danger, active jobs and the kinds of goods met most often
+  treatment) and one to the clinic; insured gear that came back; four areas with danger, active jobs and the kinds of goods met most often
   (measured over a dozen raids each, facts in `AREA`); insurance switch from the second raid on. Everything `deployWarning` and
   `deployNotes` report is one line above 出撃する; it opens the sheet 「出撃の前に」 with a button for every point.
 - **隠れ家** (`js/ui/hideoutui.js`): a list of the six modules, one shown at a time. `open({ id })` takes the id of a module or a recipe.
@@ -1033,7 +1040,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
     bodies beyond the end of sight.
   - *Light on others*: whoever stands in the open in the light of the lighthouse, of the runner's or of his own lamp shows as a dark outline from
     beyond the sight (`updateGlimpses` in `render.js`). A picture only: `seenByPlayer` stays false, no aim assist, no mark.
-- **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaid(profile, mapId)` is the raid that comes next, in the words of `new Raid` (`{ mapDef, seed, near }`); its seed hangs on `flags.shop`, the map and `flags.outs`, the count of departures that `beginRaid()` raises and nothing ever takes back (a raid that was broken off does not come again; `joinOuts` takes over the higher count of another device or tab, see the `saw` hook of `save.js`). `depart(profile)` looks it up, then calls `beginRaid()`, and `main.js` starts exactly that raid. `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
+- **Comms Room (`MODULES.comms` & `js/game/intel.js`)**: `nextRaid(profile, mapId)` is the raid that comes next, in the words of `new Raid` (`{ mapDef, seed, near, fog? }`; `fog: 'light'` only for the very first raid); its seed hangs on `flags.shop`, the map and `flags.outs`, the count of departures that `beginRaid()` raises and nothing ever takes back (a raid that was broken off does not come again; `joinOuts` takes over the higher count of another device or tab, see the `saw` hook of `save.js`). `depart(profile)` looks it up, then calls `beginRaid()`, and `main.js` starts exactly that raid. `commsIntel(profile, mapId)` runs an isolated dry-run `Raid` roll so pre-raid forecasts (Lv 0: 2-way pair; Lv 1: radio receiver zone; Lv 2: confirmed weather + supply drop timestamp; Lv 3: chance extract open/closed + `ex.known = true` at `t = 0`) match `startRaid` 100%.
 - **21 more recipes (`RECIPES` in `js/data/hideout.js`)**: 8 for Lv 1, 8 for Lv 2, 5 for Lv 3 that turn chemicals, cloth, tools and electronics from the catalogue into gun parts, throwables, splints and kits, tools for guns and locks, and AP rounds. With the original 11 and the 26 of §17 the bench knows 58. None of them pays: what comes out sells for less than what went in plus the fee, with every selling perk (`tests/hideout.test.mjs`, `tests/release.test.mjs`).
 - **What somebody asks for lies about more often (`js/data/wanted.js`)**: among goods of one rarity those that a recipe or a handover job needs count ten times, pieces of a collection and what ミナト pays more for three times (`wantedWeight(id)`, read by `listOf` in `js/data/pools.js`). With 960 kinds of goods they could not be looked for otherwise. The worth of a box does not change by it.
 
@@ -1044,11 +1051,11 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
   and the chance of a separate rare roll stay independent of the number of entries.
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
-- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`. A complete index uses 732 characters.
+- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape. A complete index uses 748 characters.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.
-- `node tests/tide.e2e.mjs --shots` exercises actual loot, return, reload and kana search at four viewport sizes on all three maps.
+- `node tests/tide.e2e.mjs --shots` exercises actual loot, return, reload and kana search at five viewport sizes on all four maps.
 
 ## 16. Investigations (調査)
 

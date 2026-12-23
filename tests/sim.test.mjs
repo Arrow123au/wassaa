@@ -40,6 +40,7 @@ for (const map of Object.values(MAPS)) for (let seed = 1; seed <= 25; seed++) {
 // (the first seed that starts there) and with a few fixed seeds
 for (const [id, level, wardens, exit, secs, seeds] of [
   ['port', 1, 3, 'pier', 90, []], ['refinery', 3, 3, 'outfall', 75, [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', 90, [1, 3, 6, 8, 12]],
+  ['cape', 7, 8, 'seawall_stairs', 90, []],
 ]) {
   const left = new Set(new GameMap(MAPS[id]).spawnTiles.map(String));
   for (let seed = 1; seed <= 600 && (left.size || seed <= Math.max(0, ...seeds)); seed++) {

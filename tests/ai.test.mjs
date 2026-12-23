@@ -1,5 +1,5 @@
 // FOGLINE — enemy AI behaviour tests (ai agent). Run: node tests/ai.test.mjs
-// Uses the real Raid (all three maps and small handcrafted arenas). Prints PASS/FAIL lines plus measured numbers;
+// Uses the real Raid (all four maps and small handcrafted arenas). Prints PASS/FAIL lines plus measured numbers;
 // exits with code 1 when anything fails. Takes about a minute (5 seeds × 10 simulated minutes of every map).
 // The port keeps its place in the order, the other maps follow at the end: actor ids count on through the whole file and
 // set when an enemy looks up, so a change to one map would reshuffle every raid that is played after it.

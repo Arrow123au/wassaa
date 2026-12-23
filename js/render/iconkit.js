@@ -1,5 +1,5 @@
 // FOGLINE — icon kit (art): the engine every item picture is drawn with. Canvas 2D paths only: no images, no emoji.
-// js/render/icons.js holds the first 68 drawings and the public API; the drawings of the catalogue are in ico_*.js.
+// js/render/icons.js holds the drawings of the 73 items that stand in js/data/items.js and the public API; those of the catalogue are in ico_*.js.
 //
 // A form is registered as  D.<key> = { w, h, v?, minW?, maxW?, rot?, alt?, draw(R, W, H, o) }:
 //   w, h        design box in units (h is usually 100); drawIcon() fits it into the cells, keeping its aspect

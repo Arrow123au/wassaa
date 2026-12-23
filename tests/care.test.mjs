@@ -11,9 +11,9 @@ import { allItems, autoPlace, countItem, makeGrid } from '../js/game/inventory.j
 import { itemValue, newItem, wear } from '../js/game/itemutil.js';
 import { partFits, stripPart } from '../js/game/gun.js';
 import { Raid } from '../js/raid/raid.js';
-import { applyRaidResult, beginRaid, giveItems, migrate, newProfile, recoverInterruptedRaid } from '../js/game/profile.js';
+import { applyRaidResult, beginRaid, deployNotes, giveItems, migrate, newProfile, recoverInterruptedRaid } from '../js/game/profile.js';
 import { shopRound } from '../js/game/shop.js';
-import { PARTS } from '../js/raid/body.js';
+import { destroyed, makeBody, PARTS, saveBody } from '../js/raid/body.js';
 
 const MIN = 60000, T0 = 1.8e12;
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -45,6 +45,40 @@ test('wounds heal between raids, by the clock; the 医務室 makes it faster; no
   settleBody(p, T0 + 15 * MIN);
   assert.ok(p.body.frac.length === 1 && p.body.fr === 15);
   assert.deepEqual(bodyNow(p, T0 + 26 * MIN).frac, []);
+});
+
+test('a destroyed part stays useless at home until it has rested: the report, the clinic and the next raid agree, a medkit does not mend it', (t) => {
+  let now = T0; t.mock.method(Date, 'now', () => now);
+  const p = runner(), leg = () => bodyReport(p).parts.find((q) => q.id === 'legL'), surgery = () => (clinicOffer(p)?.rows || []).filter((x) => x.label === '手術（1か所）').length;
+  const home = () => bodyAfterRaid(p, 'extracted', { hp: { ...all(1), legL: 0 }, frac: [], w: 100, e: 100 }, now);
+  home();
+  for (const min of [0, 0.001, 1, 3]) {
+    now = T0 + min * MIN;
+    assert.deepEqual([leg().gone, bodyReport(p).worst, surgery(), destroyed(makeBody(bodyNow(p)), 'legL')], [true, 'bad', 1, true], min + ' minutes');
+  }
+  assert.ok(deployNotes(p).includes('重傷のまま'));
+  now = T0 + 4 * MIN;
+  assert.deepEqual([leg().gone, surgery(), destroyed(makeBody(bodyNow(p)), 'legL')], [false, 0, false], 'it moves again');
+  // the minutes on the screen are the minutes it takes, with and without 医務室
+  for (const lv of [0, 2]) {
+    p.hideout.med = lv; now = T0; home();
+    const m = bodyReport(p).minutes;
+    now = T0 + (m - 1.2) * MIN; assert.ok(bodyNow(p), 'level ' + lv + ', nearly');
+    now = T0 + m * MIN; assert.equal(bodyNow(p), null, 'level ' + lv + ', ' + m + ' minutes');
+  }
+  // medicine: nothing for a medkit to do, a meal does not cost the rest it had, a surgery kit brings it back
+  p.hideout.med = 0; now = T0; home(); p.body.w = 50;
+  for (const id of ['medkit', 'drink_tap', 'surgkit']) giveItems(p.stash, id, 1);
+  const take = (id) => useAtHome(p, p.stash.items.find((e) => e.it.id === id).it, p.stash).ok;
+  now = T0 + 2 * MIN;
+  assert.deepEqual([take('medkit'), take('drink_tap'), leg().gone], [false, true, true]);
+  now = T0 + 3.5 * MIN; assert.equal(leg().gone, false, 'the two minutes before the drink count');
+  now = T0; home(); assert.ok(take('surgkit') && !leg().gone && leg().share > 0.2 && surgery() === 0);
+  // a part that still moved at the end of the raid, however little was left of it, never counts as destroyed
+  const b = makeBody(); b.hp.armR = 0.4;
+  bodyAfterRaid(p, 'extracted', saveBody(b), now);
+  assert.equal(bodyReport(p).parts.find((q) => q.id === 'armR').gone, false);
+  assert.equal(destroyed(makeBody(bodyNow(p)), 'armR'), false);
 });
 
 test('wounds of a save whose clock was ahead (set right since, or another device) heal from the moment it is opened', () => {

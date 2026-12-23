@@ -50,8 +50,9 @@ function stationLog(p, map, all) {
 }
 
 /**
- * ミナト answers in two steps: once the port and the refinery are complete (the ship came back), then once the shipyard is
- * too (the man who stayed). Between the lines stands the shipwright's knock from the recordings, three and two.
+ * ミナト answers in three steps: once the port and the refinery are complete (the ship came back), once the shipyard is too
+ * (the man who stayed), and once the cape is as well (the man of the foghorn). Between the first two lines stands the
+ * shipwright's knock from the recordings, three and two.
  */
 function finale(all, full, portrait) {
   const hasMap = (m) => RECORDINGS.filter((r) => r.map === m).every((r) => all.includes(r));

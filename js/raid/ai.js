@@ -1040,7 +1040,7 @@ function canInv(b, x, y) { return leashed(b, x, y, b.P.invLeash); }
  * the goal; without one the way already found counts. Whoever stands close by may still walk away.
  */
 function pastEntry(raid, a, b, x, y) {
-  const way = x === undefined, riv = b.kind === 'rival', wide = riv && b.hemmed < 3;   // a rival whose every way out is refused may pass as near as the others
+  const way = x === undefined, riv = b.kind === 'rival', wide = riv && b.hemmed < 3;   // a rival who was refused three ways (in all, not in a row) may pass as near as the others
   if (raid.t >= (riv ? ENTRY_T_RIVAL : ENTRY_T) || (way && b.navState !== NAV_GO)) return false;
   const [ex, ey] = raid.start, lim = Math.min((wide ? ENTRY_R_RIVAL : ENTRY_R) * T, Math.sqrt(dist2(a.x, a.y, ex, ey)) - 1) ** 2;
   let px = a.x, py = a.y;
