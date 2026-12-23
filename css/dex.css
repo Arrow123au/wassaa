@@ -171,7 +171,7 @@
   .dx { grid-template-columns: 178px minmax(0, 1fr); }
   .dx-side { overflow: auto; scrollbar-width: none; }      /* the counters go up, so that the kinds have the whole height */
   .dx-side::-webkit-scrollbar { display: none; }
-  .dx-kinds { flex: none; overflow: visible; }
+  .dx-side .dx-kinds { flex: none; overflow: visible; }
   .css { gap: 8px; }
   .rc-t, .rc-g { min-height: 68px; padding: 6px 12px; }
   .rc-a, .rc-b { gap: 10px; }

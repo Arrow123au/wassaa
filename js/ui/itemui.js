@@ -147,7 +147,7 @@ export async function itemCard(x, ctx, o = {}) {
   const p = G.profile, it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
   const uses = safe(() => usesOf(p, d.id), []) || [], from = safe(() => sourcesOf(d.id, p), []) || [], have = safe(() => ownedCount(p, d.id), 0);
   let n = 1;
-  const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量"><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
+  const amount = () => (o.max > 1 ? '<div class="qty" role="group" aria-label="数量" data-padrep><button class="qb" type="button" data-act="less" aria-label="減らす"' + (n <= 1 ? ' disabled' : '') + '>' + svg('minus') + '</button><b class="num" aria-live="polite">' + n +
     '</b><button class="qb" type="button" data-act="more" aria-label="増やす"' + (n >= o.max ? ' disabled' : '') + '>' + svg('plus') + '</button></div>' : '') + (o.total ? '<span class="card-sum">' + o.total(n) + '</span>' : '');
   const bars = d.type === 'weapon' ? '<div class="card-bars">' + gunBars(it).map((b) => '<div><span>' + esc(b.k) + '</span><span class="bar" data-p="' + b.p.toFixed(3) + '"><i></i></span></div>').join('') + '</div>' : '';
   const kind = kindName(d), rows = factRows(it).filter((r) => r.k !== '種類' && (it.u || r.k !== '数量')), goods = d.type === 'valuable' || d.type === 'junk';

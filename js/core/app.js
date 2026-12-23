@@ -16,6 +16,8 @@ export const App = {
   haptic: (pattern) => {},
   /** Reset the save (after confirm). */
   resetSave: () => {},
+  /** One step back, as Escape and the back gesture of a phone do it (screens.js). Returns whether there was one. */
+  back: () => false,
   /** Open the settings panel (implemented by screens.js, wired by main). */
   openSettings: () => {},
   /** Apply profile.settings to audio/input/render (call after changing settings). */

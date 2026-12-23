@@ -6,6 +6,7 @@
 // only the status block (tap = the body), the weapon card (tap = swap), the extract guide (tap = next extract), the tip card and the map overlay
 // take pointer events.
 import { Input } from '../core/input.js';
+import { Pad } from '../core/pad.js';
 import { Render } from '../render/render.js';
 import { G } from '../core/state.js';
 import { on } from '../core/events.js';
@@ -30,6 +31,7 @@ import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
 import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
+import { sign, signed } from './padglyph.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -65,8 +67,17 @@ const TIPS_DESK = [
   '傷を負ったら H。|いま要る手当てを|選んで使う。',
 ];
 
-/** px every phrase of every tip needs (13 px text; a letter or a digit rather less). */
-const TIP_PARTS = [tipSticks(false), tipSticks(true), ...TIPS_TOUCH, ...TIPS_DESK].map((t) => t.split('|').map((s) => s.length * 13));
+const TIPS_PAD = [
+  '{ls}で移動、|{rs}で狙い、|{do:fire}で撃つ。|{do:sprint}を押すと走る。',
+  '箱や遺体に|近づいて{do:interact}で|調べる。|中身は|少しずつ|見えてくる。',
+  '{do:reload}で装填、|{do:swap}で|持ち替え。|{do:inventory}で所持品、|{do:map}で地図。',
+  '{do:guide}で|案内を切り替え。|脱出地点に|7秒とどまれば|帰還。',
+  '傷を負ったら{do:heal}。|いま要る手当てを|選んで使う。',
+];
+
+/** px every phrase of every tip needs (13 px text; a letter or a digit rather less; the picture of a button is as wide as two). */
+const tipParts = (t) => t.replace(/\{[^}]+\}/g, 'xx').split('|').map((s) => s.length * 13);
+const TIP_PARTS = [tipSticks(false), tipSticks(true), ...TIPS_TOUCH, ...TIPS_DESK].map(tipParts), TIP_PARTS_PAD = TIPS_PAD.map(tipParts);
 
 // precomputed style strings (no per-frame string building)
 const SX = new Array(201);
@@ -113,6 +124,8 @@ const IC = {
   dot: '<circle cx="12" cy="12" r="3.4"/>',
   lamp: '<path d="M12 2.6a6.6 6.6 0 0 0-3.9 11.9c.8.6 1.2 1.3 1.2 2.2v.5h5.4v-.5c0-.9.4-1.6 1.2-2.2A6.6 6.6 0 0 0 12 2.6zM9.6 18.8h4.8v1.4H9.6zm1 2.4h2.8l-.6 1h-1.6z"/>',
   me: '<path d="M21 12 5 4.5l3.6 7.5L5 19.5z"/>',
+  sneak: '<circle cx="15.7" cy="5.3" r="2.1"/><path d="M13.6 8.3c-2.6.5-4.6 2.1-5.4 4.8M12.9 9.6l2.3 3.1 2.7.5M8.2 13.1l4.7 1.8-.8 4.7h2.5M8.2 13.1l-2 4.2-2.6 2.2M3 21.4h18"/>',
+  lob: '<path d="M7.2 15.4C8 9.6 11.9 6.3 18 6.2"/><path d="M14.9 3 18.2 6.2 15 9.5"/><circle cx="6.6" cy="18.4" r="2.6"/>',
 };
 /** A span of time on a chip: seconds of the last minute, else minutes. */
 const span = (s) => (s < 60 ? num(s) : num(Math.ceil(s / 60)) + '分');
@@ -134,6 +147,7 @@ let inited = false;
 let cur = null;               // raid the HUD was begun for
 let touchUI = false;          // coarse pointer device (phone / tablet)
 let touchCls = null;          // last value of the root 'touch' class (mirrors Input.state.touch)
+let hand = '';                // what the player holds: 'pad', 'touch' (a phone) or 'keys'; it decides which words and pictures stand here
 const E = {};                 // element refs
 
 // cue canvas
@@ -218,7 +232,7 @@ const B_SPRINT = { tone: '', label: null };
 
 // intro / tips
 let introOn = false, introT = 0;
-let tips = null, tipIdx = -1, tipT = 0, tipWait = 0;
+let tips = false, tipIdx = -1, tipT = 0, tipWait = 0;
 let tipOff = false;      // its × put the card away; the next one comes when its time is over
 
 // toasts / feed
@@ -275,7 +289,7 @@ function build() {
     // burning supply flare off-screen: arrow and distance at the edge of the free play area
     '<div class="hud-flare" aria-hidden="true"><span class="hf-arr">' + svg(IC.arrow, 'f') + '</span><b class="num"></b></div>' +
     // interact prompt (full contextual label next to the interact button)
-    '<div class="hud-prompt" hidden><span class="hp-key num">F</span><span class="hp-l"><span class="hp-t"></span><span class="hp-c"></span></span></div>' +
+    '<div class="hud-prompt" hidden><span class="hp-key num"></span><span class="hp-l"><span class="hp-t"></span><span class="hp-c"></span></span></div>' +
     // weapon card (bottom-centre)
     '<div class="hud-wp hud-tap" role="button" tabindex="-1" aria-label="武器を持ち替える">' +
       '<span class="hw-l"><span class="hw-pic"><i class="hw-gun"></i></span>' +
@@ -285,6 +299,8 @@ function build() {
       '<span class="hw-act"></span><span class="hw-name"></span><span class="hw-jam"><b>弾詰まり</b><span></span></span><i class="hw-prog"><i></i></i>' +
     '</div>' +
     // extraction countdown + centre message
+    // with a controller: what the treatment button, the throwing button and the quiet step are at
+    '<div class="hud-acts" hidden>' + ACTS.map((k) => '<span class="ha ha-' + k + '" hidden><i class="ha-pic">' + svg(k === 'heal' ? IC.cross : k === 'sneak' ? IC.sneak : IC.lob) + '</i><b class="num"></b><small></small>' + sign('do:' + k) + '</span>').join('') + '</div>' +
     '<div class="hud-ex" hidden><svg class="hx-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="hx-bg" cx="50" cy="50" r="44"/>' +
       '<circle class="hx-fg" cx="50" cy="50" r="44"/></svg><b class="hx-n num"></b><span class="hx-l"><span>脱出中</span><span class="hx-name"></span></span></div>' +
     // work on a lock: how far, with what, and what it costs
@@ -325,6 +341,8 @@ function build() {
   E.wp = q('.hud-wp'); E.wName = q('.hw-name'); E.wMode = q('.hw-mode'); E.wAmmo = q('.hw-ammo');
   E.wMag = q('.hw-mag'); E.wRes = q('.hw-res'); E.wSlots = q('.hw-slots'); E.wAct = q('.hw-act'); E.wProg = q('.hw-prog i');
   E.wGun = q('.hw-gun'); E.wHush = q('.hw-hush'); E.wCond = q('.hw-cond'); E.wCondN = q('.hw-cond b'); E.wCal = q('.hw-cal'); E.wJam = q('.hw-jam span');
+  E.acts = q('.hud-acts');
+  for (const k of ACTS) { const el = q('.ha-' + k); act3[k] = { el, pic: el.firstChild, num: el.querySelector('b'), lab: el.querySelector('small'), on: false, img: null, label: '', badge: null, tone: '' }; }
   E.lock = q('.hud-lock'); E.lkN = q('.hk-n'); E.lkFg = q('.hud-lock .hx-fg'); E.lkWay = q('.hk-l b'); E.lkSay = q('.hk-l span');
   E.ex = q('.hud-ex'); E.exN = q('.hx-n'); E.exFg = q('.hud-ex .hx-fg'); E.exName = q('.hx-name');
   E.msg = q('.hud-msg'); E.intro = q('.hud-intro');
@@ -346,12 +364,7 @@ function build() {
     if (!r || r.state !== 'play' || r.paused) return;
     r.player.startSwap(r);
   });
-  tap(E.guide, () => {
-    if (!cur || !exInfo || !exInfo.length) return;
-    if (cur.dive?.tracking) trackPoint(null);
-    else if (cur.signal?.tracking) trackPoint(diveTarget(cur.dive) ? cur.dive : null);
-    else cycleGuide();
-  });
+  tap(E.guide, nextGuide);
   tap(E.tip, (ev, on) => { if (on?.closest?.('.tp-x')) dropTip(); else nextTip(); });
   const toggleSignal = () => {
     if (!mapOn || !signalTarget(cur?.signal)) return;
@@ -566,9 +579,10 @@ function syncLayout(force) {
   // (desktop, and wherever it would lie over the player beside the button: see promptAt)
   const bi = B.interact;
   LZ.prW = w; LZ.prMax = w * 0.46; LZ.prSide = 0; LZ.prRoom = 1e9;
-  LZ.prB = tm ? wpTop - 8 : h - sf.b - 76;
+  LZ.prB = wpTop - (tm ? 8 : 23);                 // without touch controls the name of the gun and 「弾詰まりを直している」 stand between the two
   set('--pr-b', h - LZ.prB);
   root.style.removeProperty('--pr-max');
+  if (!tm && portrait) { LZ.prMax = w - (hand === 'pad' ? 148 : 40); set('--pr-max', LZ.prMax); }   // beside the tiles of the controller, or with the width to itself
   if (tm && bi) {
     if (!portrait) {
       const leftSide = bi.x > w / 2;
@@ -602,13 +616,14 @@ function tipBand() {
   try { Render.setSafeBand(tipUp() && !tipYield && !portrait ? Math.max(LZ.bT, LZ.colTop + tipH(LZ.tipW)) : LZ.bT, LZ.wpT); } catch (e) { /* renderer missing */ }
 }
 /** The words of the card. */
-const tipHTML = () => { const t = tips[tipIdx]; return phrase(typeof t === 'function' ? t() : t); };
+const tipCount = () => (hand === 'pad' ? TIPS_PAD : TIPS_DESK).length;
+const tipHTML = () => signed(hand === 'pad' ? TIPS_PAD[tipIdx] : hand === 'keys' ? TIPS_DESK[tipIdx] : tipIdx ? TIPS_TOUCH[tipIdx - 1] : tipSticks(!!G.profile?.settings?.leftHanded), phrase);
 
 /** Height of the tip card at width w: the tip with the most lines, what stands beside the text taken off. */
 function tipH(w) {
   const room = w - (w < TIP_SLIM ? 60 : 102);
   let most = 1;
-  for (const parts of TIP_PARTS) {
+  for (const parts of hand === 'pad' ? TIP_PARTS_PAD : TIP_PARTS) {
     let n = 1, x = 0;
     for (const p of parts) { if (x && x + p > room) { n++; x = 0; } x += p; }
     most = Math.max(most, n);
@@ -806,6 +821,7 @@ function bindEvents() {
   on('tide', (e) => { if (e && e.phase === 'start') hurt = Math.max(hurt, 0.5); });
   on('door', () => { mapImgVer = -1; });
   on('switch', () => { mapCompose = true; });
+  on('pad_bar', () => { mapCompose = true; });                    // the line at the foot takes some of its height (padnav.js)
   on('render_quality', (e) => {
     if (!e || !e.q || e.q === renderQ) return;
     renderQ = e.q;
@@ -1013,6 +1029,14 @@ function trackPoint(point) {
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
 
+/** On to the next thing the arrow at the top can lead to: every way out, the radio trail, the investigation. */
+function nextGuide() {
+  if (!cur || !exInfo || !exInfo.length) return;
+  if (cur.dive?.tracking) trackPoint(null);
+  else if (cur.signal?.tracking) trackPoint(diveTarget(cur.dive) ? cur.dive : null);
+  else cycleGuide();
+}
+
 function cycleGuide() {
   const n = exInfo.length;
   const auto = autoIndex(exInfo);
@@ -1179,7 +1203,7 @@ function updateWeapon(p, dt) {
     setText(E.wAct, act === 1 ? '装填中' : act === 2 ? (def(p.heal.it).type === 'food' ? '飲食中' : '治療中') : act === 3 ? '持ち替え中' : act === 4 ? '弾詰まりを直している' : '');
     E.wp.classList.toggle('busy', act > 0 && act < 5);
     E.wp.classList.toggle('jam', act === 5);
-    if (act === 5) setText(E.wJam, touchCls ? '「直す」を押せ' : 'R で直す');
+    if (act === 5) jamWords();
   }
   const o = act === 1 || act === 4 ? p.reload : act === 2 ? p.heal : act === 3 ? p.swap : null;
   const pr = o && o.total > 0 ? Math.round(clamp(o.t / o.total, 0, 1) * 200) : 0;
@@ -1192,6 +1216,42 @@ function updateWeapon(p, dt) {
     for (let i = 0; i < 2; i++) { s[i].classList.toggle('on', (slots & 1) === i); s[i].classList.toggle('has', !!(slots & (2 << i))); }
     E.wp.classList.toggle('one', !(ws[0] && ws[1]));
   }
+}
+
+const jamWords = () => { E.wJam.innerHTML = touchCls ? '「直す」を押せ' : hand === 'pad' ? sign('do:reload') + 'で直す' : 'R で直す'; };
+
+/** Another thing is in the player's hands now: what stands on the screen names its buttons. */
+function handChanged(h) {
+  hand = h;
+  root.classList.toggle('pad', h === 'pad');
+  E.promptK.innerHTML = h === 'pad' ? sign('do:interact') : 'F';
+  if (wAct === 5) jamWords();
+  if (tipUp()) { tipIdx = Math.min(tipIdx, tipCount() - 1); setText(E.tipN, (tipIdx + 1) + '/' + tipCount()); E.tipT.innerHTML = tipHTML(); }
+  if (introOn) { const f = E.intro.querySelector('.hi-foot'); if (f) f.textContent = introFoot(); }
+  LY.w = -1;                                         // the tip card may need another size
+}
+
+/**
+ * Without the touch buttons nothing says what the treatment button would use, what is next to be thrown and whether the feet are
+ * quiet: with a controller these three stand in the corner, each with its button. Written only when something has changed.
+ */
+const ACTS = ['sneak', 'throw', 'heal'], act3 = {};
+function updateActs() {
+  const on = hand === 'pad';
+  if (on !== act3.on) { act3.on = on; show(E.acts, on); }
+  if (!on) return;
+  put3('sneak', Input.state.sneak, null, '', null, '');
+  put3('throw', B_THROW.visible, B_THROW.img, '', B_THROW.badge, '');
+  put3('heal', !!(B_HEAL.label || B_HEAL.badge), B_HEAL.img, B_HEAL.label || '', B_HEAL.badge, B_HEAL.tone);
+}
+function put3(k, on, img, label, badge, tone) {
+  const a = act3[k];
+  if (on !== a.on) { a.on = on; show(a.el, on); }
+  if (!on) return;
+  if (img !== a.img) { a.img = img; a.pic.style.backgroundImage = img ? 'url("' + img + '")' : ''; a.el.classList.toggle('pic', !!img); }
+  if (label !== a.label) { a.label = label; setText(a.lab, label); }
+  if (badge !== a.badge) { a.badge = badge; setText(a.num, badge > 1 ? '×' + num(badge) : ''); }
+  if (tone !== a.tone) { a.tone = tone; a.el.dataset.tone = tone; }
 }
 
 const share = (o) => (o && o.total > 0 ? o.t / o.total : 0);
@@ -1375,7 +1435,7 @@ function addLine(list, box, max, text, kind, life, icon) {
   const el = document.createElement('div');
   el.className = 'ln ' + (kind || 'info');
   el.innerHTML = (icon ? svg(icon, 'f') : '') + '<span class="ln-t"></span><span class="ln-n num"></span>';
-  el.querySelector('.ln-t').innerHTML = textHTML(text);
+  el.querySelector('.ln-t').innerHTML = signed(text, textHTML);
   box.appendChild(el);
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
@@ -1410,6 +1470,8 @@ function tickLines(list, dt) {
 
 function clearLines(list) { for (const o of list) o.el.remove(); list.length = 0; }
 
+const introFoot = () => (hand === 'pad' ? 'ボタンを押すと閉じる' : touchUI ? 'タップで閉じる' : 'クリックかキーで閉じる');
+
 function showIntro(raid) {
   const m = raid.map;
   const md = m.def || {};
@@ -1430,7 +1492,7 @@ function showIntro(raid) {
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
     '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul>' +
-    '<div class="hi-foot">' + (touchUI ? 'タップで閉じる' : 'クリックかキーで閉じる') + '</div><i class="hi-bar"></i>';
+    '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
   show(E.intro, true);
   introOn = true; introT = 0;
@@ -1450,8 +1512,8 @@ function endIntro(now) {
 function nextTip() {
   if (!tips) return;
   tipIdx++; tipOff = false;
-  if (tipIdx >= tips.length) { endTips(); return; }
-  setText(E.tipN, (tipIdx + 1) + '/' + tips.length);
+  if (tipIdx >= tipCount()) { endTips(); return; }
+  setText(E.tipN, (tipIdx + 1) + '/' + tipCount());
   E.tipT.innerHTML = tipHTML();
   show(E.tip, true);
   E.tip.classList.remove('in');
@@ -1465,7 +1527,7 @@ function nextTip() {
 /** The × puts this card away, not the ones after it: the next one still comes, in its own time. */
 function dropTip() {
   if (!tips) return;
-  if (tipIdx >= tips.length - 1) { endTips(); return; }
+  if (tipIdx >= tipCount() - 1) { endTips(); return; }
   tipOff = true; tipT = Math.min(tipT, TIP_TIME - TIP_REST);
   show(E.tip, false);
   tipBand();
@@ -1474,7 +1536,7 @@ function dropTip() {
 
 function endTips() {
   const was = !!tips;
-  tips = null; tipIdx = -1; tipWait = 0; tipYield = tipOff = false;
+  tips = false; tipIdx = -1; tipWait = 0; tipYield = tipOff = false;
   if (was) tipBand();
   if (E.tip) show(E.tip, false);
   if (was && E.col) applyColTop(true);
@@ -1486,7 +1548,10 @@ function overlayOpen(raid) {
 
 function tickIntroTips(raid, dt) {
   const held = overlayOpen(raid);
-  if (introOn && !held) { introT += dt; if (introT >= INTRO_TIME) endIntro(false); }
+  if (introOn && !held) {
+    introT += dt;
+    if (introT >= INTRO_TIME || (introT > 0.35 && hand === 'pad' && performance.now() - Pad.state.t < 200)) endIntro(false);   // any button of the controller, too
+  }
   if (!tips || introOn || held) return;
   // the card stepped aside for a toast that did not fit beside it: same tip, same time left once there is room
   // (fitColumn retries whenever the column changes)
@@ -2481,6 +2546,8 @@ function resetDom() {
   E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
 
+const handNow = () => (Input.state.pad ? 'pad' : touchUI ? 'touch' : 'keys');
+
 function beginRaid(raid, intro) {
   cur = raid;
   resetCaches();
@@ -2490,12 +2557,12 @@ function beginRaid(raid, intro) {
   try { touchUI = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { touchUI = false; }
   touchCls = !!(Input.state && Input.state.touch);
   root.classList.toggle('touch', touchCls);
+  handChanged(handNow());
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
   if (raid.player) recount(raid.player);
   if (intro) {
     showIntro(raid);
-    const tut = G.profile && G.profile.flags && G.profile.flags.tutorial;
-    tips = !tut ? null : touchUI ? [() => tipSticks(!!G.profile.settings?.leftHanded), ...TIPS_TOUCH] : TIPS_DESK;
+    tips = !!(G.profile && G.profile.flags && G.profile.flags.tutorial);
     tipIdx = -1; tipT = 0; tipWait = 0.9;
   }
   syncLayout(true);
@@ -2561,6 +2628,8 @@ export const HUD = {
     const cueDt = raid.paused ? 0 : dt;
     const tm = !!(Input.state && Input.state.touch);
     if (tm !== touchCls) { touchCls = tm; root.classList.toggle('touch', tm); }
+    const h = handNow();
+    if (h !== hand) handChanged(h);
     syncLayout(false);
     if (!cvW) onResize(null);
     slowT -= dt;
@@ -2575,6 +2644,7 @@ export const HUD = {
     updateGuide(raid, p);
     updateWeapon(p, dt);
     updateButtons(raid, p);
+    updateActs();
     updateCenter(raid, dt);
     updateLock(raid);
     updateTints(raid, p, dt);
@@ -2645,6 +2715,8 @@ export const HUD = {
     const life = k === 'rare' ? 6.5 : clamp(1.2 + t.length * (k === 'tip' ? 0.11 : 0.085), TOAST_LIFE, k === 'tip' ? 7 : 6) + (k === 'bad' ? 1 : 0);
     addLine(toasts, E.toasts, TOAST_MAX, t, k, life, k === 'tip' ? IC.lamp : null);
   },
+
+  nextGuide,
 
   /** Open / close the full-screen map. */
   toggleMap(raid) {

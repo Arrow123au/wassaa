@@ -7,6 +7,7 @@ import { Audio, healSoundOf, itemSoundOf, loadCue, soundSetOf } from '../core/au
 import { FX } from '../render/fx.js';
 import { muzzleOf } from '../render/folk.js';
 import { Input } from '../core/input.js';
+import { Pad } from '../core/pad.js';
 import { HUD } from '../ui/hud.js';
 import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
@@ -79,7 +80,7 @@ export function initPresent() {
     }
   });
   // thrown things, burns and locks: the picture only
-  on('boom', (e) => fx(() => FX.boom(e.kind, e.x, e.y, e.r, 1 - Math.sqrt(d2(e.x, e.y)) / (e.r * 2 + 260), G.raid.map.surfaceAt(e.x, e.y))));
+  on('boom', (e) => { const near = 1 - Math.sqrt(d2(e.x, e.y)) / (e.r * 2 + 420); if (near > 0.05) Pad.rumble('boom', 0.3 + near * 0.9); fx(() => FX.boom(e.kind, e.x, e.y, e.r, 1 - Math.sqrt(d2(e.x, e.y)) / (e.r * 2 + 260), G.raid.map.surfaceAt(e.x, e.y))); });
   on('bounce', (e) => fx(() => FX.bounce(e.x, e.y, e.surface)));
   on('decoy', (e) => fx(() => FX.pop(e.x, e.y)));
   on('burn', (e) => fx(() => FX.burn(e.a.x, e.a.y, e.kind)));
@@ -110,6 +111,7 @@ export function initPresent() {
     play('death', { x: a.x, y: a.y, occluded: occluded(a.x, a.y) });
     fx(() => FX.blood(a.x, a.y, a.face || 0, 2));
     fx(() => FX.decal('pool', a.x, a.y, a.face || 0));
+    if (isPlayer(a)) Pad.rumble([420, 90, 260]);
     if (isPlayer(killer) && !isPlayer(a)) {
       hud(() => HUD.hitMarker('kill'));
       hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good'));
@@ -171,7 +173,7 @@ export function initPresent() {
     if (!e.done) play('search', { kind: e.c.kind, vol: 0.8, delay: 0.1 });
     else if (!e.it) play('zip', { vol: 0.7 });
   });
-  on('raid_end', () => { Audio.loop('supply', null); for (const g of ['heal', 'search', 'reload', 'breath']) Audio.stop(g); });
+  on('raid_end', (e) => { if (e && e.state === 'extracted') Pad.rumble('extract'); Audio.loop('supply', null); for (const g of ['heal', 'search', 'reload', 'breath']) Audio.stop(g); });
   on('pickup', ({ it }) => {
     play('pickup', { kind: it ? itemSoundOf(def(it)) : '' }); try { Input.haptic('pickup'); } catch (err) { /* ignore */ } });
   on('drop', ({ it }) => play('drop', { kind: it ? itemSoundOf(def(it)) : '' }));

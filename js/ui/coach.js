@@ -47,6 +47,16 @@ export const TIPS = {
   pay: '有料の脱出地点はCRを払えば通れる。払った額は戻らない',
 };
 
+/** The same with a controller in the hands, where the buttons are others. */
+export const TIPS_PAD = {
+  inv: '{triangle}で品を持ち、{ok}で置く。{square}ならすぐに移せる。セーフポーチの中身は倒れても残る',
+  bleed: '出血している。{do:heal}で止血しろ',
+  body: '左上の人形は体の各部。{do:body}で詳しく見える',
+  throw: '{do:throw}を押したまま{rs}で狙える。離すと投げる',
+  jam: '弾が詰まったら{do:reload}。傷んだ銃ほどよく詰まる。修理はヨイチの店で',
+};
+const words = (id) => (Input.state.pad && TIPS_PAD[id]) || TIPS[id];
+
 let raid = null, active = false, early = false, queue = [], since = GAP, tRaid = 0, calm = 0;
 let offs = [];
 
@@ -127,7 +137,7 @@ export const Coach = {
       if (invOpen() && !r.paused && !modalOpen()) {
         if (!seen().inv && !queue.includes('inv')) want('inv');
         const i = queue.indexOf('inv');
-        if (i >= 0 && InvUI.hint && InvUI.hint(TIPS.inv)) { queue.splice(i, 1); seen().inv = 1; }
+        if (i >= 0 && InvUI.hint && InvUI.hint(words('inv'))) { queue.splice(i, 1); seen().inv = 1; }
       }
       return; // tRaid and the spacing timer stand still
     }
@@ -135,13 +145,13 @@ export const Coach = {
     const p = r.player;
     if (p) {
       const tut = !!(G.profile && G.profile.flags && G.profile.flags.tutorial);
-      if (tRaid > (tut ? 40 : 12) && isTouch()) want('tap');
+      if (tRaid > (tut ? 40 : 12) && isTouch() && !Input.state.pad) want('tap');
       if (tRaid > 50) want('sound');
       const it = r.interactTarget;
       if (it && it.type === 'switch') want('switch');
       if (it && it.type === 'pay') want('pay');
       if (atLock(r)) want('lock');
-      if (tRaid > 20 && tRaid % 1 < dt && isTouch() && !seen().throw && throwPick(p)) want('throw');   // walks through the bags: once a second
+      if (tRaid > 20 && tRaid % 1 < dt && (isTouch() || Input.state.pad) && !seen().throw && throwPick(p)) want('throw');   // walks through the bags: once a second
       if (low(p)) want('lowhp');
       const b = p.body;
       if (b) { if (b.water < 35) want('water'); if (b.energy < 35) want('food'); if (some(b.frac)) want('frac'); }
@@ -161,7 +171,7 @@ export const Coach = {
       if (i >= 0) {
         const id = queue[i];
         let shown = false;
-        try { HUD.toast(TIPS[id], 'tip'); shown = true; } catch (e) { /* stays queued */ }
+        try { HUD.toast(words(id), 'tip'); shown = true; } catch (e) { /* stays queued */ }
         if (shown) { queue.splice(i, 1); seen()[id] = 1; since = 0; }
       }
     }

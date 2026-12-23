@@ -30,7 +30,7 @@ export function updatePlayer(raid, p, dt, input) {
   const mx = st.move.x || 0, my = st.move.y || 0;
   const mag = Math.min(1, Math.hypot(mx, my));
   let mode = 'walk';
-  if (st.sneak || (st.touch && mag > 0.05 && mag < 0.45)) mode = 'sneak';
+  if (st.sneak || ((st.touch || st.pad) && mag > 0.05 && mag < 0.45)) mode = 'sneak';   // a stick that is only tilted
   const wantsFire = !!st.fire;
   if (st.sprint && mag > 0.3 && !wantsFire && !p.heal && p.stamina > (p.sprinting ? 0 : PLAYER.stamina.minToSprint)) mode = 'sprint';
   if (mode === 'sprint' && (p.reload || p.heavy || (p.fit && p.fit.noSprint))) {

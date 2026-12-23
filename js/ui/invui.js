@@ -27,6 +27,7 @@ import { ITEMS } from '../data/items.js';
 import { TRADERS } from '../data/traders.js';
 import { gunsFor } from './itemfacts.js';
 import { tx } from './dialog.js';
+import { signed } from './padglyph.js';
 import {
   GridView, ListView, SCALE_X, button, cellBadge, cellLabel, fmtKg, fmtN, fmtShort, drawAhead, gridSig, h, iconCellFor, iconSrc, idOf, itemEl, itemSig, paintItem, ready, setIcon, svg, whenReady,
 } from './invgrid.js';
@@ -1190,6 +1191,7 @@ class Session {
     this.filterBtn.appendChild(this.filterEl);
     sh.append(this.filterBtn, this.chipBox, find, tool('search', 'find', '探す'), this.orderBtn = tool('sort', 'order', '並べ替え'), this.viewBtn, this.bulkBtn = tool('coin', 'bulk', 'まとめて売る'));
     this.stowEl = button('btn ist-stow', '', 'stow');
+    this.stowEl.dataset.padfirst = '';                              // home from a raid: the ring starts here (padnav.js)
     this.stowEl.innerHTML = svg('stow') + '<span></span>';
     this.stowEl.hidden = true;
     this.stashScroll = h('div', 'ist-scroll');
@@ -1776,7 +1778,7 @@ class Session {
       return;
     }
     if (!this.msgEl) return;
-    this.msgEl.innerHTML = tx(text);
+    this.msgEl.innerHTML = signed(text, tx);
     this.msgEl.className = 'inv-msg on ' + kind;
     this.msgT = secs;
   }
@@ -2114,6 +2116,7 @@ let press = null;     // pending press { s, pid, type, x0, y0, x, y, it, el, tim
 let drag = null;      // active drag
 let lastTap = null;   // { s, it, el, t, timer }
 let ghost = null, rotBtn = null, listening = false;
+const PAD = 'pad';    // the pid of a drag with the controller
 
 function onDown(s, e) {
   if (s.mode === 'raid') e.stopPropagation();
@@ -2296,7 +2299,7 @@ function startDrag() {
   s.collectTargets(it);
   const left = !!(G.profile && G.profile.settings && G.profile.settings.leftHanded);
   rotBtn.classList.toggle('right', left);
-  rotBtn.classList.toggle('on', (d.w || 1) !== (d.h || 1));
+  rotBtn.classList.toggle('on', p.pid !== PAD && (d.w || 1) !== (d.h || 1));
   ghost.classList.add('on');
   try { App.haptic(12); } catch (e) { /* ignore */ }
   moveDrag();
@@ -2447,6 +2450,7 @@ function dragLoop() {
   if (!d) return;
   const s = d.s;
   if (!s.root || !s.root.clientWidth) { endDrag(false); ghost.classList.remove('on'); return; }   // another tab lies on top now
+  if (d.pid === PAD) { d.raf = requestAnimationFrame(dragLoop); return; }   // it goes from cell to cell and scrolls for itself (padplaces.js)
   if (s.rectsDirty) s.measureTargets();
   const px = d.x, py = d.y;
   const hy = d.top + d.H / 2;   // the point that picks the drop target
@@ -2482,6 +2486,15 @@ function dragLoop() {
   d.raf = requestAnimationFrame(dragLoop);
 }
 
+/** Say why it cannot be put down where it is. */
+function refuse({ s, it, target: t }) {
+  App.sfx('ui_error');
+  if (!t) s.msg('ここには置けない', 'warn');
+  else if (t.msg) s.msg(t.msg, t.kind === 'store' ? 'info' : 'warn');
+  else if (t.kind === 'slot') s.msg(s.slotShut(t.slot) || (slotAccepts(t.slot, it) ? '入れ替えられない' : t.slot === 'primary' && def(it).type === 'weapon' ? 'この銃はサブ武器にだけ装備できる' : 'そこには装備できない'), 'warn');
+  else if (t.kind === 'cell') s.msg(t.mixed ? ISSUED_NO : refusal(t.grid, it) || 'そこには置けない', 'warn', 3.2);
+}
+
 /** Finish (commit = drop at the current target) or cancel a drag. */
 function endDrag(commit) {
   const d = drag;
@@ -2495,16 +2508,8 @@ function endDrag(commit) {
     if (d.target.ok) {
       try { ok = s.applyDrop(d); } catch (e) { console.error(e); ok = false; }
     }
-    if (!ok) {
-      App.sfx('ui_error');
-      if (d.target.msg) s.msg(d.target.msg, d.target.kind === 'store' ? 'info' : 'warn');
-      else if (d.target.kind === 'slot') s.msg(s.slotShut(d.target.slot) || (slotAccepts(d.target.slot, d.it) ? '入れ替えられない' : d.target.slot === 'primary' && def(d.it).type === 'weapon' ? 'この銃はサブ武器にだけ装備できる' : 'そこには装備できない'), 'warn');
-      else if (d.target.kind === 'cell') s.msg(d.target.mixed ? ISSUED_NO : refusal(d.target.grid, d.it) || 'そこには置けない', 'warn', 3.2);
-    }
-  } else if (commit) {
-    App.sfx('ui_error');
-    s.msg('ここには置けない', 'warn');
-  }
+    if (!ok) refuse(d);
+  } else if (commit) refuse(d);
   s.clearDropHints();
   if (s.root) s.root.classList.remove('dragging');
   if (d.el) d.el.classList.remove('drag-src');
@@ -2558,6 +2563,30 @@ function dropRaid(s) {
   if (s.root) s.root.classList.remove('looting');
   if (s.lootCol) s.lootCol.classList.remove('has');
 }
+
+// ------------------------------------------------------------------ for the controller (padplaces.js)
+/** The open bags, and an item in the hand that goes from place to place (`to`) instead of following a finger. */
+export const Bags = {
+  /** The session that can be seen: over a raid, or in the open 倉庫 tab. */
+  get s() { return raidS && raidS.open ? raidS : hubS && hubS.root && hubS.root.clientWidth ? hubS : null; },
+  get drag() { return drag && drag.pid === PAD ? drag : null; },
+  /** Take up the item of an element. */
+  lift(el) {
+    const s = this.s;
+    if (!s || drag || !el || !el._it || !s.root.contains(el)) return false;
+    const r = el.getBoundingClientRect(), h = s.cell / 2, x = r.left + h, y = r.top + h;   // held by the middle of its first cell
+    cancelPress();
+    press = { s, pid: PAD, type: 'mouse', x0: x, y0: y, x, y, it: el._it, el, timer: 0 };
+    startDrag();
+    return !!drag;
+  },
+  /** Bring its upper left corner to a point of the screen. */
+  to(x, y) { drag.x = x + drag.offX; drag.y = y + drag.offY; moveDrag(); },
+  turn: rotateDrag,
+  /** Put it down, or back to where it came from. */
+  end: endDrag,
+  refuse() { refuse(drag); },
+};
 
 // ------------------------------------------------------------------ public API
 export const InvUI = {

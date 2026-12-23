@@ -1056,7 +1056,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
 .sp-f .num { margin-left: 10px; font: 700 17px/1 var(--f-num); }
 .inv-root.low .ip-sale { width: min(620px, 100%); }
 .inv-root.low .ip-sale .sp { display: grid; grid-template: auto minmax(0, 1fr) / 220px minmax(0, 1fr); gap: 0 14px; overflow: hidden; }
-.inv-root.low .ip-sale .sp-o { grid-template-columns: 1fr; gap: 4px; align-content: start; }
+.inv-root.low .ip-sale .sp-o { grid-template-columns: 1fr; gap: 4px; align-content: start; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }   /* 320 px high: two of the four are further down */
 .inv-root.low .ip-sale .sp-b { min-height: 38px; }
 .inv-root.low .ip-sale .sp-i { margin-bottom: 5px; }
 .inv-root.low .ip-sale .sp-s { grid-area: 1 / 2 / 3 / 3; margin: 0; border: 0; }

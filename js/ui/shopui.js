@@ -226,7 +226,7 @@ export const Trade = {
       if (!views.some(([k]) => k === trade.view)) trade.view = 'goods';
       const mark = young ? '' : safe(() => serviceMark(p, id), '');
       const sub = views.length ? '<div class="sub" role="tablist" aria-label="' + esc(T.name) + '">' + views.map(([k, l]) => '<button type="button" role="tab" aria-selected="' + (trade.view === k) + '" data-act="view" data-v="' + k + '">' + l + (k === 'barter' && can ? '<span class="n">' + can + '</span>' : k === 'service' && mark ? '<i class="tr-dot ' + mark + '"></i>' : '') + '</button>').join('') + '</div>' : '';
-      const hint = young ? hintHTML('goods', ph('品をタップすると説明が開く。|弾は銃と同じ口径を選ぶ')) : trade.view === 'barter' ? hintHTML('barter', ph('倉庫にある品と引き換える。|売るより得な組み合わせが多い')) : trade.view === 'goods' ? hintHTML('trust', ph('買っても売っても交換しても|信頼が上がり、|良い品が並ぶ')) : '';
+      const hint = young ? hintHTML('goods', ph('品を選ぶと説明が開く。|弾は銃と同じ口径を選ぶ')) : trade.view === 'barter' ? hintHTML('barter', ph('倉庫にある品と引き換える。|売るより得な組み合わせが多い')) : trade.view === 'goods' ? hintHTML('trust', ph('買っても売っても交換しても|信頼が上がり、|良い品が並ぶ')) : '';
       // on a low screen the hint stands in for the way to the next step of trust: the first good stays in sight
       const low = hint && !young && matchMedia('(max-height: 440px), (max-width: 400px) and (max-height: 700px)').matches;
       if (trade.view === 'goods') body = goodsHTML(p, id, young);

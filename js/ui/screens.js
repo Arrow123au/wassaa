@@ -4,10 +4,13 @@
 // tick(dt) every frame outside raids and openSettings() from the in-raid pause menu (Promise, resolves on close).
 import { App } from '../core/app.js';
 import { G, saveState } from '../core/state.js';
+import { Pad } from '../core/pad.js';
+import { on } from '../core/events.js';
 import { esc, fmt } from '../core/util.js';
 import { XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
-import { modalOpen } from './dialog.js';
+import { modalOpen, ph } from './dialog.js';
+import { signed } from './padglyph.js';
 import { InvUI } from './invui.js';
 import { Panes, resetHubState } from './hubparts.js';
 import { svg, post, safe, isTouch } from './kitui.js';
@@ -97,7 +100,7 @@ function buildTitle(root) {
       '<div class="ti-logo">' + signalTitle(G.profile) +
         '<h1 class="ti-name">FOGLINE</h1><div class="ti-kana">フォグライン<span class="ti-chapter">潮の記憶</span></div>' +
         '<p class="ti-tag">霧の港から、生きて持ち帰れ。</p></div>' +
-      '<button class="ti-start" type="button"><span class="ti-start-tx">' + (isTouch() ? 'タップで開始' : 'クリックで開始') + '</span></button>' +
+      '<button class="ti-start" type="button"><span class="ti-start-tx">' + startWord() + '</span></button>' +
       '<div class="ti-foot"><span class="cloud ti-cloud" data-cloud>' + svg('cloud') + '<span class="cloud-tx"></span></span>' +
       '<span class="ti-rot">' + svg('rotate') + '横画面でのプレイを推奨</span></div>' +
     '</div>' +
@@ -105,6 +108,9 @@ function buildTitle(root) {
   '</div>';
   root.addEventListener('click', startFromTitle);
 }
+
+/** What the button of the title says: with what it is pressed. */
+const startWord = () => (Pad.state.used ? signed('{ok}で開始', ph) : isTouch() ? 'タップで開始' : 'クリックで開始');
 
 function startFromTitle() {
   if (G.screen !== 'title') return;
@@ -299,14 +305,24 @@ function offerNews() {
 const armBack = () => { if (history.state !== 'fog') safe(() => history.pushState('fog', '')); };
 function onBack(e) {
   if (e.state === 'fog') return;                                             // a step forward
-  const raid = G.screen === 'raid';
-  if (raid && (settingsOpen || !modalOpen())) App.raidBack();
-  else if ((document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) && !raid) {   // nothing took the key
-    if (G.screen === 'result') Result.home();
-    else if (G.screen === 'hub' && curTab !== 'deploy') setTab('deploy');
-    else return;                                                             // nowhere to go back to: the next press leaves the game
-  }
+  if (G.screen === 'raid' && !modalOpen()) App.raidBack();
+  else if (!stepBack()) return;                                              // nowhere to go back to: the next press leaves the game
   armBack();
+}
+
+/** One step back, as Escape does it, and where nothing takes the key on to the first tab of the hub. Returns whether there was one. */
+function stepBack() {
+  const raid = G.screen === 'raid';
+  if (raid && settingsOpen) { App.raidBack(); return true; }
+  const at = document.activeElement || document.body;
+  const key = (type) => at.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+  const taken = !key('keydown');
+  key('keyup');
+  if (taken || raid) return true;
+  if (G.screen === 'result') Result.home();
+  else if (G.screen === 'hub' && !modalOpen() && curTab !== 'deploy') { App.sfx('ui.tab'); setTab('deploy'); }
+  else return false;
+  return true;
 }
 
 // ------------------------------------------------------------------ keyboard (desktop)
@@ -377,6 +393,7 @@ export const Screens = {
     if (R.result) Result.bind(R.result);
     document.body.classList.toggle('touch', isTouch());
     window.addEventListener('keydown', onKey);
+    on('pad_used', () => { const el = R.title && R.title.querySelector('.ti-start-tx'); if (el) el.innerHTML = startWord(); });
     if (/Android/.test(navigator.userAgent)) {
       window.addEventListener('pointerup', armBack, { capture: true, passive: true });
       window.addEventListener('popstate', onBack);
@@ -409,6 +426,10 @@ export const Screens = {
     if (saveState() !== lastCloud) updateCloud();
     Result.tick(dt);
   },
+
+  /** The open tab of the hub, and one step back (○ on the controller). */
+  get tab() { return curTab; },
+  back: stepBack,
 
   /** Settings panel in #modal. Resolves when it is closed. */
   openSettings() {

@@ -1,5 +1,5 @@
 // FOGLINE input (input agent): floating twin-stick touch controls + contextual buttons, keyboard/mouse
-// and standard-mapping gamepad, merged into one live `Input.state` object.
+// and the controller (pad.js), merged into one live `Input.state` object.
 //
 // Integration (raid screen):
 //   Input.init(raidRootEl)        once (idempotent). Builds <div class="tc-layer"> inside the root
@@ -11,6 +11,7 @@
 // screen axes (+x right, +y down). The module touches the DOM only from init() on, so importing it is
 // side-effect free. update() does not allocate (DOM transform strings are built only when a stick moves).
 import { clamp } from './util.js';
+import { Pad } from './pad.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Tunables. Lengths are CSS px at control scale 1 (multiplied by the effective layout scale).
@@ -62,9 +63,7 @@ const THROW_LEAST = 0.16;        // ... just off the rim = this much of it (belo
 const THROW_OUT = 4;             // the finger leaves the button this far beyond the rim ...
 const THROW_BACK = 2;            // ... and calls the throw off when it is back this far inside it
 const THROW_EDGE = 4;            // beside a screen edge the whole range is reached this far from it
-const PAD_DEAD = 0.15;           // gamepad stick dead zone
-const PAD_AIM = 0.25;            // right stick magnitude for aimActive
-const PAD_TRIGGER = 0.30;        // RT value for fire, LT value for the throw (they release below 0.2)
+const PAD_AIM = 0.25;            // right stick magnitude for aimActive (its dead zone is already off, pad.js)
 const PRESS_TTL = 1000;          // ms an unconsumed press stays pending
 const WHEEL_STEP = 40;           // accumulated wheel delta (px) per swap
 const WHEEL_GAP = 220;           // ms min between wheel swaps
@@ -73,8 +72,8 @@ const ENABLE_GRACE = 300;        // ms after re-enabling (an overlay closed): no
 const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
 
 /** Every action pressed() knows. */
-const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'heal', 'throw', 'throwNext', 'inventory', 'map', 'pause', 'sprint', 'sneak', 'tapshot']);
-/** Actions that keyboard/gamepad still register while disabled (so the same key closes an overlay). */
+const ACTIONS = Object.freeze(['reload', 'interact', 'swap', 'heal', 'throw', 'throwNext', 'inventory', 'map', 'body', 'guide', 'pause', 'sprint', 'sneak', 'tapshot']);
+/** Actions that the keyboard still registers while disabled (so the same key closes an overlay). */
 const SYSTEM = { inventory: 1, map: 1, pause: 1 };
 
 // Keyboard: KeyboardEvent.code -> action (press) / movement / hold.
@@ -89,10 +88,9 @@ const KEY_THROW = 'KeyG';        // held: aim at the cursor; let go: throw; Esc 
 // e.key fallback when e.code is empty (some virtual keyboards)
 const KEY_FALLBACK = { Escape: 'Escape', Esc: 'Escape', Tab: 'Tab', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft', Control: 'ControlLeft', ' ': 'Space' };
 
-// Gamepad (standard mapping) button index -> action.
-const PAD_PRESS = { 0: 'interact', 1: 'sneak', 2: 'reload', 3: 'inventory', 4: 'heal', 5: 'swap', 8: 'map', 9: 'pause', 10: 'sprint', 11: 'throwNext' };
-const PAD_THROW = 6;             // LT: held = aim the throw with the right stick, let go = throw; B calls it off
-const PAD_CANCEL = 1;
+// Controller: which button does what is said in pad.js (PAD_MAP, or the player's own assignment). `fire`, `aim` and `throw` are held;
+// the throw is aimed with the right stick and thrown by letting go, and the button that goes back in the menus (○) calls it off.
+const PAD_PRESS = ['interact', 'sneak', 'reload', 'inventory', 'heal', 'swap', 'map', 'body', 'guide', 'pause', 'sprint', 'throwNext'];
 
 // Button visuals: [action, size, caption]. Captions are short Japanese labels inside the circle.
 const BTN_DEFS = [
@@ -140,7 +138,7 @@ const state = {
   sprint: false, sneak: false,
   throwAim: { on: false, x: 0, y: 0 },
   mouse: { x: 0, y: 0, active: false },
-  touch: false,
+  touch: false, pad: false,      // what is in the player's hands: the screen, the controller, else keys and mouse
 };
 
 let inited = false;
@@ -245,11 +243,12 @@ let fireLatch = false, prevFire = false;
 let wheelAcc = 0, wheelT = 0;
 
 // ---- gamepad
-let padKnown = false, padFresh = true;
-const padPrev = new Uint8Array(24);
 let padMoveX = 0, padMoveY = 0, padMoveMag = 0;
 let padAimX = 0, padAimY = 0, padAimMag = 0;
-let padFire = false, padThrow = false, padDirX = 1, padDirY = 0;
+let padFire = false, padAim = false, padThrow = false;
+let padDirX = 1, padDirY = 0;    // where it aims while the right stick rests: as the player looked when the trigger went down, or as last aimed
+let faceAng = NaN;               // where the player looks (setFace)
+let padShut = false;             // a trigger was down when the controls came back (a menu closed): nothing until it is let go
 
 // ---- visual flags of the layer
 let fShow = null, fTouch = null, fOff = null, fLeft = null, fPortrait = null, fMv = false, fAm = false;
@@ -641,7 +640,7 @@ function toggleSneak() {
 
 /* ------------------------------------------------------------------------------------------------
  * Throw: a button that is held. Letting go throws: straight ahead after a tap, where the finger dragged to otherwise.
- * Back on the button (or Esc, the right mouse button, B on a gamepad) calls it off.
+ * Back on the button (or Esc, the right mouse button, ○ on the controller) calls it off.
  * ---------------------------------------------------------------------------------------------- */
 function throwStart(src) {
   if (thr.src) return;
@@ -921,72 +920,35 @@ function onKeyUp(e) {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Gamepad
+ * Controller
  * ---------------------------------------------------------------------------------------------- */
-function pollPad() {
-  let pads = null;
-  try { pads = navigator.getGamepads ? navigator.getGamepads() : null; } catch (e) { pads = null; }
-  let gp = null;
-  if (pads) {
-    for (let i = 0; i < pads.length; i++) {
-      const p = pads[i];
-      if (!p || p.connected === false) continue;
-      if (!gp || (p.mapping === 'standard' && gp.mapping !== 'standard')) gp = p;
-    }
+const padHeld = () => Pad.held(Pad.buttonOf('fire')) || Pad.held(Pad.buttonOf('aim')) || Pad.held(Pad.buttonOf('throw'));
+function readPad() {
+  const s = Pad.state;
+  state.pad = s.used;
+  if (!s.on) { padMoveMag = padAimMag = 0; padFire = padAim = padThrow = false; if (thr.src === 'pad') throwEnd(false); return; }
+  padMoveX = s.lx; padMoveY = s.ly; padMoveMag = s.lm;
+  padAimX = s.rx; padAimY = s.ry; padAimMag = s.rm;
+  if (padShut && !padHeld()) padShut = false;
+  const free = enabled && !padShut, steer = s.rm > PAD_AIM;
+  const fire = free && Pad.held(Pad.buttonOf('fire')), aim = free && Pad.held(Pad.buttonOf('aim')), toss = free && Pad.held(Pad.buttonOf('throw'));
+  if (steer) { padDirX = s.rx / s.rm; padDirY = s.ry / s.rm; }
+  else if (!padFire && !padAim) { if (faceAng === faceAng) { padDirX = Math.cos(faceAng); padDirY = Math.sin(faceAng); } else if (s.lm > 0.3) { padDirX = s.lx / s.lm; padDirY = s.ly / s.lm; } }
+  if (fire && !padFire) fireLatch = true;
+  padFire = fire; padAim = aim;
+  if (toss && !padThrow) throwStart('pad');
+  else if (!toss && padThrow && thr.src === 'pad') throwEnd(true);
+  padThrow = toss;
+  if (thr.src === 'pad' && !thr.off) { state.throwAim.x = steer ? s.rx : 0; state.throwAim.y = steer ? s.ry : 0; }
+  if (enabled && thr.src && !thr.off && Pad.take(Pad.back)) throwOff();
+  for (let i = 0; i < PAD_PRESS.length; i++) {
+    const act = PAD_PRESS[i];
+    if ((!enabled && act !== 'pause') || !Pad.takeFor(act)) continue;      // in a menu the buttons belong to it (ui/padnav.js)
+    if (act === 'sneak') toggleSneak();
+    else if (act === 'sprint') toggleSprint();
+    else press(act);
   }
-  if (!gp) { padMoveMag = padAimMag = 0; padFire = false; padThrow = false; padFresh = true; if (thr.src === 'pad') throwEnd(false); return; }
-  const ax = gp.axes, bt = gp.buttons;
-  // left stick (+ d-pad) -> move
-  let lx = ax.length > 1 ? ax[0] : 0, ly = ax.length > 1 ? ax[1] : 0;
-  let m = Math.sqrt(lx * lx + ly * ly);
-  if (m < PAD_DEAD) { lx = ly = 0; m = 0; } else { const k = Math.min(1, (m - PAD_DEAD) / (1 - PAD_DEAD)) / m; lx *= k; ly *= k; m = Math.min(1, m * k); }
-  const dl = padBtn(bt, 14) - padBtn(bt, 15), du = padBtn(bt, 12) - padBtn(bt, 13);
-  if (m === 0 && (dl !== 0 || du !== 0)) { lx = -dl; ly = -du; m = Math.sqrt(lx * lx + ly * ly); lx /= m; ly /= m; m = 1; }
-  padMoveX = lx; padMoveY = ly; padMoveMag = m;
-  // right stick -> aim
-  let rx = ax.length > 3 ? ax[2] : 0, ry = ax.length > 3 ? ax[3] : 0;
-  let r = Math.sqrt(rx * rx + ry * ry);
-  if (r < PAD_DEAD) { rx = ry = 0; r = 0; } else { const k = Math.min(1, (r - PAD_DEAD) / (1 - PAD_DEAD)) / r; rx *= k; ry *= k; r = Math.min(1, r * k); }
-  padAimX = rx; padAimY = ry; padAimMag = r;
-  if (r > PAD_AIM) { padDirX = rx / r; padDirY = ry / r; } else if (m > 0.3) { padDirX = lx / m; padDirY = ly / m; }
-  // RT -> fire (hysteresis)
-  const rt = bt.length > 7 && bt[7] ? (typeof bt[7] === 'object' ? bt[7].value : bt[7]) : 0;
-  const rtOn = padFire ? rt > 0.2 : rt > PAD_TRIGGER;
-  let any = false;
-  if (rtOn && !padFire) fireLatch = true;
-  padFire = rtOn;
-  // LT -> the throw: the right stick aims it
-  const lt = bt.length > PAD_THROW && bt[PAD_THROW] ? (typeof bt[PAD_THROW] === 'object' ? bt[PAD_THROW].value : bt[PAD_THROW]) : 0;
-  const ltOn = padThrow ? lt > 0.2 : lt > PAD_TRIGGER;
-  if (ltOn && !padThrow && enabled && !padFresh) { throwStart('pad'); any = true; }
-  else if (!ltOn && padThrow && thr.src === 'pad') throwEnd(true);
-  padThrow = ltOn;
-  if (thr.src === 'pad' && !thr.off) { state.throwAim.x = r > PAD_AIM ? rx : 0; state.throwAim.y = r > PAD_AIM ? ry : 0; }
-  // buttons (edge-triggered)
-  const n = Math.min(bt.length, padPrev.length);
-  for (let i = 0; i < n; i++) {
-    const v = padBtn(bt, i);
-    if (v && !padPrev[i] && !padFresh) {
-      any = true;
-      const act = PAD_PRESS[i];
-      if (act && (enabled || SYSTEM[act])) {
-        if (i === PAD_CANCEL && thr.src && !thr.off) throwOff();
-        else if (act === 'sneak') toggleSneak();
-        else if (act === 'sprint') toggleSprint();
-        else press(act);
-      }
-    }
-    padPrev[i] = v;
-  }
-  padFresh = false;
-  if (any || m > 0 || r > PAD_AIM || padFire) usePad();
-}
-
-function padBtn(bt, i) {
-  const b = bt[i];
-  if (!b) return 0;
-  if (typeof b === 'object') return b.pressed || b.value > 0.5 ? 1 : 0;
-  return b > 0.5 ? 1 : 0;
+  if (s.used) usePad();
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1035,7 +997,7 @@ function onContext(e) { if (e.cancelable) e.preventDefault(); }
  * `state` fields (live object, same identity forever; refreshed by update()):
  *  - move {x,y} in [-1,1]^2, |move| <= 1 (screen axes); moveMag in [0,1]
  *  - aim {x,y} unit-ish aim-stick / right-stick vector; aimActive; aimMag in [0,1]
- *  - fire (trigger held: aim stick beyond the fire ring, LMB, gamepad RT); fireEdge (one update after false->true)
+ *  - fire (trigger held: aim stick beyond the fire ring, LMB, the controller's R2); fireEdge (one update after false->true)
  *  - sprint, sneak (resolved toggles / holds / auto-sprint)
  *  - throwAim {on, x, y}: on while the throw is held and not called off; x, y the drag as a fraction of the range (|v| <= 1,
  *    0,0 = no drag). Letting go sets on = false, keeps x, y and presses 'throw'; a call-off presses nothing
@@ -1048,7 +1010,7 @@ export const Input = {
   ACTIONS,
 
   /**
-   * Build the touch-control layer inside `rootEl` and attach keyboard/mouse/gamepad listeners.
+   * Build the touch-control layer inside `rootEl` and attach keyboard and mouse listeners.
    * Idempotent: a second call never double-binds (a different root just re-parents the layer).
    * @param {HTMLElement} rootEl raid screen container (positioned, full screen; holds canvas + HUD)
    * @returns {typeof Input}
@@ -1091,13 +1053,7 @@ export const Input = {
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('gamepadconnected', () => { padKnown = true; padFresh = true; });
-    window.addEventListener('gamepaddisconnected', () => {
-      let n = 0;
-      try { const ps = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of ps || []) if (p) n++; } catch (e) { n = 0; }
-      padKnown = n > 0;
-      if (!padKnown) { padMoveMag = padAimMag = 0; padFire = false; padThrow = false; if (thr.src === 'pad') throwEnd(false); }
-    });
+    Pad.init();
     try { if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize); } catch (e) { /* ignore */ }
     try { if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(root); } } catch (e) { ro = null; }
     let coarse = false;
@@ -1109,7 +1065,7 @@ export const Input = {
 
   /**
    * Enable/disable gameplay input. false: hides the touch controls, releases every pointer and zeroes
-   * move/aim/fire/sprint; keyboard + gamepad presses for 'inventory', 'map' and 'pause' still register.
+   * move/aim/fire/sprint; keyboard presses for 'inventory', 'map' and 'pause' still register, and `pause` of the controller.
    * true after false starts a ~300 ms grace: touches that began before are ignored, touch taps that start
    * in it never become 'tapshot', and touch / mouse fire cannot start in it (moving works at once).
    * @param {boolean} [on=true]
@@ -1118,7 +1074,7 @@ export const Input = {
     on = on === undefined ? true : !!on;
     if (on === enabled) return;
     enabled = on;
-    if (on) { enableT = nowMs(); graceUntil = enableT + ENABLE_GRACE; }
+    if (on) { enableT = nowMs(); graceUntil = enableT + ENABLE_GRACE; padShut = padHeld(); }
     if (!on) {
       releaseAll(false);
       sprintToggle = false; sprintBlocked = false;
@@ -1133,7 +1089,7 @@ export const Input = {
   },
 
   /**
-   * Per-frame update; call once per frame BEFORE the simulation. Polls the gamepad, runs the
+   * Per-frame update; call once per frame BEFORE the simulation. Reads the controller, runs the
    * sprint-hold / aim-linger timers, resolves all sources into `state` and refreshes visuals.
    * Does not allocate.
    * @param {number} dt seconds since the previous frame
@@ -1143,9 +1099,10 @@ export const Input = {
     if (dt > 0.25) dt = 0.25;
     rectTimer -= dt;
     if (rectTimer <= 0 && inited) { rectTimer = 1; refreshRect(); }
-    if (padKnown) pollPad();
+    if (!Pad.driven) Pad.poll();                                // the main loop does it for the whole game
+    readPad();
 
-    // ---- move: touch stick > gamepad > keyboard
+    // ---- move: touch stick > controller > keyboard
     let mx = 0, my = 0, mag = 0;
     if (enabled) {
       if (mv.active) { mx = mv.vx; my = mv.vy; mag = mv.mag; }
@@ -1179,16 +1136,16 @@ export const Input = {
     state.sprint = enabled && !sprintBlocked && (autoSprint || sprintLock || sprintToggle || shiftHeld);
     state.sneak = enabled && (sneakToggle || ctrlHeld);
 
-    // ---- aim: touch stick (+ linger) > gamepad right stick
+    // ---- aim: touch stick (+ linger) > controller
     if (enabled && am.active) {
       state.aim.x = am.vx; state.aim.y = am.vy; state.aimMag = am.mag;
       state.aimActive = am.mag > AIM_ACTIVE;
     } else if (enabled && aimLinger > 0) {
       aimLinger -= dt;
       state.aim.x = lastAimX; state.aim.y = lastAimY; state.aimMag = lastAimMag; state.aimActive = true;
-    } else if (enabled && (padAimMag > PAD_AIM || (padFire && padKnown))) {
+    } else if (enabled && (padAimMag > PAD_AIM || padFire || padAim)) {
       if (padAimMag > PAD_AIM) { state.aim.x = padAimX; state.aim.y = padAimY; state.aimMag = padAimMag; }
-      else { state.aim.x = padDirX; state.aim.y = padDirY; state.aimMag = 1; }   // RT without right stick: fire where facing/moving
+      else { state.aim.x = padDirX; state.aim.y = padDirY; state.aimMag = 1; }   // a trigger without the right stick: hold the line
       state.aimActive = true;
     } else {
       state.aimActive = false; state.aimMag = 0;
@@ -1316,6 +1273,8 @@ export const Input = {
    * @returns {boolean} whether a vibration was requested
    */
   haptic(pattern) { return haptic(pattern); },
+  /** Where the player looks (rad), before update(): a trigger pulled while the right stick rests goes there. */
+  setFace(a) { faceAng = a; },
 
   /** Turn sprint off (toggle, auto-sprint, lock, Shift) until the move input is released or re-pushed. */
   cancelSprint() {
@@ -1333,6 +1292,7 @@ export const Input = {
 };
 
 function haptic(pattern) {
+  if (Pad.state.used) return Pad.rumble(pattern);              // the hands are on the controller: it has a setting of its own
   if (!hapticsOn) return false;
   const nav = typeof navigator !== 'undefined' ? navigator : null;
   if (!nav || typeof nav.vibrate !== 'function') return false;

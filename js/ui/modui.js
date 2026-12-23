@@ -108,6 +108,7 @@ export class ModPane {
     this.lines.setAttribute('class', 'mod-ln'); this.lines.setAttribute('aria-hidden', 'true');
     this.img = h('img', 'mod-img'); this.img.alt = ''; this.img.draggable = false;
     st.append(this.lines, this.img);
+    st.dataset.padtabs = '';   // L2 and R2 go from place to place (padnav.js)
     this.tiles = {};
     for (const [row, keys] of [['t', TOP], ['b', LOW]]) keys.forEach((k, i) => {
       const b = button('ms ms-' + row, '', 'm-slot'), im = h('img', 'ms-i');
@@ -145,6 +146,8 @@ export class ModPane {
     }
     if (row && row._opt) { this.api.sfx('ui_click'); this.pick = this.pick === row._opt.id ? null : row._opt.id; this.refresh(); }
   }
+  /** What the gun would be with this part (null: as it is), without a tap: the ring of the controller has come to it (padplaces.js). */
+  look(o) { const id = o ? o.id : null; if (id !== this.pick) { this.pick = id; this.refresh(); } }
   choose(k) { if (!k || k === this.slot) return; this.api.sfx('ui_click'); this.slot = k; this.pick = null; this.refresh(); this.list.scrollTop = 0; }
   /** The next of the guns at hand; a part the player came with stays in view if it fits. */
   turn(d) {

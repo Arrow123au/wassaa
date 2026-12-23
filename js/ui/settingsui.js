@@ -1,11 +1,15 @@
 // 設定 (hub): the form, also used by the in-raid settings dialog.
 import { App } from '../core/app.js';
 import { G, saveState } from '../core/state.js';
+import { Pad, PAD_MAP } from '../core/pad.js';
+import { on } from '../core/events.js';
 import { esc } from '../core/util.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
 import { ph, tx } from './dialog.js';
 import { setHTML, isTouch, isIOS, svg } from './kitui.js';
 import { showNews, NEWS } from './news.js';
+import { signed, sign } from './padglyph.js';
+import { PadNav } from './padnav.js';
 
 const pct = (v) => Math.round(v * 100) + '%';
 function settingDefs(opts) {
@@ -23,6 +27,14 @@ function settingDefs(opts) {
     { k: 'leftHanded', type: 'toggle', label: '左利き操作', note: 'スティックとボタンを|左右入れ替える' },
     { k: 'controlScale', type: 'range', label: 'ボタンの大きさ', note: '横画面では|画面に収まる大きさまで', min: 0.85, max: 1.25, step: 0.05, fmt: pct },
     { k: 'controlOpacity', type: 'range', label: 'ボタンの濃さ', min: 0.3, max: 1, step: 0.05, fmt: pct },
+    { sec: 'コントローラー' },
+    { type: 'pad' },
+    { k: 'padRumble', type: 'toggle', label: 'コントローラーの振動', note: 'iPhoneなど、|振動しない端末もある' },
+    { k: 'padDead', type: 'range', label: 'スティックの遊び', note: '触れないのに動くときは|大きくする', min: 0.05, max: 0.35, step: 0.05, fmt: pct },
+    { k: 'padSwap', type: 'toggle', label: '決定と戻るを入れ替える', note: 'いまは{ok}で決定、|{back}で戻る' },
+    { k: 'padSticks', type: 'toggle', label: '左右のスティックを|入れ替える' },
+    { k: 'padSigns', type: 'seg', label: 'ボタンの絵', opts: [['auto', '自動'], ['ps', 'PS'], ['xbox', 'Xbox'], ['nin', 'Switch']] },
+    { type: 'bind' },
     { sec: '画面' },
     { k: 'quality', type: 'seg', label: '画質', opts: [['low', '低'], ['med', '中'], ['high', '高']], note: 'カクつくときは「低」に' },
     { k: 'shake', type: 'toggle', label: '画面の揺れ' },
@@ -38,7 +50,7 @@ function settingDefs(opts) {
   return list;
 }
 
-const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true };
+const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true, padRumble: true, padDead: 0.15, padSwap: false, padSticks: false, padSigns: 'auto' };
 function getSetting(k) {
   const s = (G.profile && G.profile.settings) || {};
   return s[k] === undefined ? SET_DEFAULT[k] : s[k];
@@ -47,7 +59,9 @@ function getSetting(k) {
 function rowHTML(d) {
   const v = getSetting(d.k);
   const id = 'st-' + d.k;
-  const note = d.note ? '<span class="st-note">' + ph(d.note) + '</span>' : '';
+  const note = d.note ? '<span class="st-note">' + signed(d.note, ph) + '</span>' : '';
+  if (d.type === 'pad') return '<div class="st-row"><span class="st-lab">接続<span class="st-note ph" data-padtext>' + ph(padText()) + '</span></span></div>';
+  if (d.type === 'bind') return bindHTML();
   if (d.type === 'range') {
     const n = Number(v) || 0;
     const frac = (n - d.min) / (d.max - d.min);
@@ -57,7 +71,7 @@ function rowHTML(d) {
   }
   if (d.type === 'toggle') {
     const on = v !== false && v !== 0 && v != null;
-    return '<div class="st-row"><span class="st-lab" id="' + id + '">' + esc(d.label) + note + '</span>' +
+    return '<div class="st-row"><span class="st-lab" id="' + id + '">' + ph(d.label) + note + '</span>' +
       '<button class="st-tog" type="button" role="switch" aria-checked="' + on + '" aria-labelledby="' + id + '" data-st="tog" data-k="' + d.k + '"><i></i></button></div>';
   }
   if (d.type === 'seg') {
@@ -77,15 +91,42 @@ const HOW = {
   keys: ['キーボードとマウス', [
     ['W A S D', '移動。Shift で走り、C で忍び足'], ['マウス', '狙う。左クリックで射撃'], ['G', '押して狙い、離すと投げる。|Esc か右クリックで取り消し'], ['T', '次の投げ物に替える'],
     ['H', '回復'], ['R', 'リロード、弾詰まりを直す'], ['Q', '武器の持ち替え'], ['E / F', '調べる'], ['Tab / I', '所持品'], ['M', '地図'], ['Esc / P', '一時停止']]],
-  pad: ['ゲームパッド', [
-    ['左スティック', '移動。押し込むと走る'], ['右スティック', '狙う。押し込むと|次の投げ物に替える'], ['RT', '射撃'], ['LT', '押して右スティックで狙い、|離すと投げる。B で取り消し'],
-    ['A', '調べる'], ['B', '忍び足'], ['X', 'リロード'], ['Y', '所持品'], ['LB', '回復'], ['RB', '武器の持ち替え'], ['VIEW', '地図'], ['MENU', '一時停止']]],
+  pad: ['コントローラー', [
+    ['{ls}', '移動。軽く倒すと忍び足'], ['{rs}', '狙う'], ['{do:fire}', '射撃'], ['{do:aim}', '押している間、|その向きに構える'],
+    ['{do:throw}', '押して{rs}で狙い、|離すと投げる。|{back}で取り消し'], ['{do:throwNext}', '次の投げ物に替える'],
+    ['{do:heal}', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['{do:reload}', '弾を込める。|弾詰まりもこれで直す'], ['{do:swap}', '武器を持ち替える'],
+    ['{do:interact}', '調べる。箱、扉、鍵、制御盤'], ['{do:sneak}', '忍び足'], ['{do:sprint}', '走る'], ['{do:inventory}', '所持品'], ['{do:body}', '体の状態'], ['{do:map}', '地図'],
+    ['{do:guide}', '案内する脱出地点を|替える'], ['{do:pause}', '一時停止'],
+    ['{l1}{r1}', '拠点で、タブを替える'], ['{l2}{r2}', '欄や種類を替える'], ['{square}', '品物に合わせて、|手早く移す'], ['{triangle}', '品物に合わせて、|手に持つ。{ok}で置き、|{square}で回す']]],
 };
 function howHTML() {
-  const row = ([k, t]) => '<div><dt>' + ph(k) + '</dt><dd>' + ph(t) + '</dd></div>';
-  return '<section class="st-sec st-how"><h3 class="st-h">操作のしかた</h3>' + (isTouch() ? ['touch', 'pad', 'keys'] : ['keys', 'pad', 'touch']).map((k, i) =>
+  const row = ([k, t]) => '<div><dt>' + signed(k, ph) + '</dt><dd>' + signed(t, ph) + '</dd></div>', order = isTouch() ? ['touch', 'pad', 'keys'] : ['keys', 'pad', 'touch'];
+  if (Pad.state.on) order.sort((a, b) => (b === 'pad') - (a === 'pad'));
+  return '<section class="st-sec st-how"><h3 class="st-h">操作のしかた</h3>' + order.map((k, i) =>
     '<details' + (i ? '' : ' data-first') + '><summary>' + HOW[k][0] + svg('chevron') + '</summary><dl>' + HOW[k][1].map(row).join('') + '</dl></details>').join('') + '</section>';
 }
+
+// ------------------------------------------------------------------ the controller
+const BINDS = { fire: '射撃', aim: '構える', throw: '投げる', throwNext: '次の投げ物', heal: '回復', reload: 'リロード', swap: '武器の持ち替え', interact: '調べる', sneak: '忍び足', sprint: '走る',
+  inventory: '所持品', body: '体の状態', map: '地図', guide: '脱出地点の案内', pause: '一時停止' };
+const padText = () => (!Pad.state.on ? 'なし。BluetoothかUSBで|つなぎ、|ボタンを一つ押す' : (Pad.state.name || 'コントローラー') + (Pad.state.rumbles ? '' : '。|この端末では|振動しない'));
+function bindHTML() {
+  return '<details class="st-bind"><summary>レイド中の|ボタンの割り当て'.replace('|', '<wbr>') + svg('chevron') + '</summary><div class="st-binds">' + Object.keys(PAD_MAP).map((a) =>
+    '<div class="st-row"><span class="st-lab" id="st-b-' + a + '">' + ph(BINDS[a]) + '</span><button class="btn small" type="button" data-st="bind" data-k="' + a + '" aria-labelledby="st-b-' + a + '">' + sign('do:' + a) + '</button></div>').join('') +
+    '</div><button class="btn small st-unbind" type="button" data-st="unbind">標準に戻す</button></details>';
+}
+/** Ask for the button that is to do `action`: the next one pressed. What did it before gets the one that is free now. */
+function bind(btn, action) {
+  if (!Pad.state.on) { App.sfx('ui_error'); App.toast('先にコントローラーをつなぐ', 'warn'); return; }
+  App.sfx('ui_click');
+  btn.classList.add('wait'); btn.textContent = '押して選ぶ';
+  PadNav.capture((name) => {
+    btn.classList.remove('wait');
+    if (name && name !== 'ps') { App.sfx('ui.equip'); setSetting('padMap', Pad.assign(action, name)); }
+    btn.innerHTML = sign('do:' + action);
+  });
+}
+on('pad', () => { if (typeof document !== 'undefined') for (const el of document.querySelectorAll('[data-padtext]')) el.innerHTML = ph(padText()); });
 
 const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える' };
 
@@ -167,6 +208,10 @@ export function bindSettings(root) {
       for (const x of grp.children) { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }
       setSetting(k, b.dataset.v);
       App.sfx('ui_click');
+    } else if (b.dataset.st === 'bind') bind(b, k);
+    else if (b.dataset.st === 'unbind') {
+      setSetting('padMap', null);
+      App.sfx('ui_click'); App.toast('標準の割り当てに戻した', 'info');
     } else if (b.dataset.st === 'news') {
       App.sfx('ui_click');
       showNews(G.profile).then(() => { App.save(); if (b.isConnected) b.focus({ preventScroll: true }); });

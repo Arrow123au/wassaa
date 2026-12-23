@@ -10,15 +10,19 @@ import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
 import { Raid } from './raid/raid.js';
 import { Input } from './core/input.js';
+import { Pad } from './core/pad.js';
+import { stayAwake } from './core/awake.js';
 import { Audio } from './core/audio.js';
 import { FX } from './render/fx.js';
 import { Render } from './render/render.js';
 import { HUD } from './ui/hud.js';
-import { InvUI } from './ui/invui.js';
+import { InvUI, Bags } from './ui/invui.js';
 import { Screens } from './ui/screens.js';
 import { initDialogs, toast, clearToasts, confirmDialog, modal, modalOpen } from './ui/dialog.js';
 import { initPresent, present, presentBegin } from './raid/present.js';
 import { Coach } from './ui/coach.js';
+import { PadNav } from './ui/padnav.js';
+import { addPlaces } from './ui/padplaces.js';
 import { esc, fmt, fmtTime } from './core/util.js';
 import { ECON } from './config.js';
 
@@ -104,6 +108,7 @@ function applySettings() {
   safe(() => Audio.setVolumes({ master: s.vol ?? 0.8, sfx: s.sfx ?? 1, amb: s.amb ?? 0.7, music: s.music ?? 0.6 }), 'audio.volumes');
   safe(() => Audio.setTune(s.tune), 'audio.tune');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
+  safe(() => Pad.setOptions({ dead: s.padDead ?? 0.15, swap: !!s.padSwap, swapSticks: !!s.padSticks, rumble: s.padRumble !== false, signs: s.padSigns || 'auto', map: s.padMap }), 'pad.options');
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
   // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)
   safe(() => { const rq = Render.quality ? Render.quality() : (s.quality || 'med'); FX.setQuality(rq === 'min' ? 'low' : rq); }, 'fx.quality');
@@ -263,7 +268,7 @@ function onRaidEnd({ state, result }) {
 }
 
 // ------------------------------------------------------------------ pause
-function openPause() {
+function openPause(why = '') {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') return;
   paused = true;
@@ -274,6 +279,7 @@ function openPause() {
   const open = ex.filter((e) => e.status === 'open').length;
   const html = '<h2 class="dlg-title">一時停止</h2>' +
     '<p class="dlg-sub">' + esc(raid.map.name || '') + '　残り ' + esc(fmtTime(raid.timeLeft)) + '　' + esc(raid.cond.label) + '</p>' +
+    (why ? '<p class="dlg-note dlg-why" data-pausewhy>' + esc(why) + '</p>' : '') +
     '<p class="dlg-note">使える脱出地点：' + open + ' か所。止まっている間は時間も敵も止まります。</p>' +
     (safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '');
   modal(html, [
@@ -309,6 +315,7 @@ function frame(now) {
   last = now;
   if (!(dt > 0)) dt = 0;
   if (dt > 0.1) dt = 0.1;
+  safe(() => padFrame(now, dt), 'pad');
   try {
     const raid = G.raid;
     if (G.screen === 'raid' && raid) raidFrame(raid, dt);
@@ -327,6 +334,26 @@ function frame(now) {
   }
 }
 
+// ------------------------------------------------------------------ controller
+const AWAKE_MS = 180e3;   // so long after the last press the screen of the phone may go dark outside a raid
+let padT = -1e9, padCheck = 0, padMute = 0;
+/** Poll the controller, let the menus have their presses; the raid gets what is left (Input.update). */
+function padFrame(now, dt) {
+  Pad.poll(now);
+  if (Pad.state.used && (Pad.anyHit() || Pad.state.lm > 0.3)) {
+    padT = now;
+    if (padMute >= 0) {
+      if (Audio.ready) padMute = -1;
+      else {
+        Audio.unlock();   // counts as a gesture in Chrome; where it does not, one touch is needed, and that has to be said
+        if (!padMute) padMute = now; else if (now - padMute > 1500) { padMute = -1; App.toast('音を出すには、画面に一度触れる', 'info'); }
+      }
+    }
+  }
+  PadNav.update(dt, now);
+  if (now - padCheck > 1000) { padCheck = now; stayAwake(Pad.state.used && !hidden && (now - padT < AWAKE_MS || (!!G.raid && !paused))); }
+}
+
 /** One step back in the raid: out of the pause menu, the map or the bags, else into the pause menu. */
 function raidBack() {
   const raid = G.raid;
@@ -334,6 +361,7 @@ function raidBack() {
 }
 
 function raidFrame(raid, dt) {
+  if (raid.player) Input.setFace(raid.player.face);
   safe(() => Input.update(dt), 'input.update');
   const playing = raid.state === 'play' && !ending;
   // global actions (keyboard works even while touch input is disabled)
@@ -342,6 +370,8 @@ function raidFrame(raid, dt) {
     // inventory and full map never stack (the map would open invisibly under the inventory)
     if (Input.pressed('inventory')) { if (safe(() => HUD.mapOpen())) safe(() => HUD.toggleMap(raid), 'hud.map'); toggleInventory(raid); }
     if (Input.pressed('map')) { if (safe(() => InvUI.isOpen())) toggleInventory(raid); safe(() => HUD.toggleMap(raid), 'hud.map'); }
+    if (Input.pressed('body')) safe(() => InvUI.showBody(raid), 'invui.body');
+    if (Input.pressed('guide')) safe(() => HUD.nextGuide(), 'hud.guide');
   }
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
@@ -449,7 +479,7 @@ function askConflict(local, remote) {
 // ------------------------------------------------------------------ dev helpers (QA automation)
 function devHandle() {
   return {
-    G, App, Input, Render, HUD, InvUI, Screens, Audio, FX, emit, save, VERSION,
+    G, App, Input, Pad, PadNav, Bags, Render, HUD, InvUI, Screens, Audio, FX, emit, save, VERSION,
     /** Give an item to the stash (hub) or the player's carried grids (raid). */
     give(id, n = 1) {
       if (!def(id) || def(id).missing) return 'unknown item ' + id;
@@ -478,6 +508,7 @@ function devHandle() {
 function wireApp() {
   Object.assign(App, {
     raidBack,
+    back: () => safe(() => Screens.back(), 'back'),
     startRaid: (o) => startRaid(o),
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
     save: () => { const p = G.profile; if (!p) return; if (!G.raid) refreshTasks(p); save(p); },
@@ -517,8 +548,19 @@ function wireEvents() {
   on('toast', ({ msg, kind }) => App.toast(msg, kind));
   on('door', () => safe(() => Render.invalidateStatic(), 'render.invalidate'));
 
+  // the controller comes and goes; without it nobody holds the player: the raid stops
+  on('pad', ({ on: there, used, name }) => {
+    const why = document.querySelector('[data-pausewhy]');
+    if (there) { if (why) why.textContent = 'コントローラーを接続しました。'; else App.toast((name || 'コントローラー') + ' を接続した', 'good'); return; }
+    if (why) why.textContent = 'コントローラーの接続が切れました。';
+    if (!used) return;
+    if (G.screen === 'raid' && G.raid && G.raid.state === 'play' && !paused) openPause('コントローラーの接続が切れました。');
+    else if (!why) App.toast('コントローラーの接続が切れた', 'warn');
+  });
+
   const gesture = () => unlockAudio();
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, gesture, { capture: true, passive: true });
+  window.addEventListener('gamepadconnected', () => safe(() => Audio.unlock(), 'audio.unlock'));   // the one moment in which Safari lets a controller start the sound
   window.addEventListener('pointerup', (e) => { if (G.screen === 'title' && e.pointerType === 'touch') tryFullscreen(); }, { capture: true, passive: true });
 
   document.addEventListener('visibilitychange', () => {
@@ -578,6 +620,8 @@ function boot(hotData) {
   safe(() => HUD.init($('hud')), 'hud.init');
   safe(() => InvUI.init(), 'invui.init');
   safe(() => Screens.init(), 'screens.init');
+  Pad.driven = true;
+  safe(() => { Pad.init(); PadNav.init(); addPlaces(); }, 'pad.init');
   initPresent();
   wireApp();
   wireEvents();

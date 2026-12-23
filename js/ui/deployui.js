@@ -1,6 +1,7 @@
 // 出撃 (hub): the map, the state of the body, the loadout, news from the traders and the way out into the fog.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
+import { Pad } from '../core/pad.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { PLAYER, RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
@@ -18,6 +19,7 @@ import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
 import { nm, nms, ph, tx } from './dialog.js';
+import { signed } from './padglyph.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
 import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
@@ -123,7 +125,7 @@ function loadTipsPref() { try { const v = localStorage.getItem(TIPS_KEY); return
 function saveTipsPref(open) { tipsPref = open; try { localStorage.setItem(TIPS_KEY, open ? 'open' : 'closed'); } catch (e) { /* storage blocked */ } }
 
 function tipsHTML(open) {
-  const ctl = isTouch()
+  const ctl = Pad.state.used ? ['{ls}で移動、{rs}で狙い、{do:fire}で射撃。', '{do:sprint}で走り、{do:sneak}で忍び足。'] : isTouch()
     ? ['標準では左スティックで移動、右を深く倒すと射撃。', '移動スティックを軽く倒すと忍び足。']
     : ['WASDで移動、クリックで射撃。', 'Shiftで走り、Cで忍び足。'];
   const tips = [
@@ -135,7 +137,7 @@ function tipsHTML(open) {
   return '<details class="panel dp-tips"' + (open ? ' open' : '') + '>' +
     '<summary class="dp-tips-h" data-act="tips"><h3>はじめての出撃</h3><span class="tag red">新人向け</span>' +
     '<span class="dp-tips-tg"><span class="t-closed">コツを見る</span><span class="t-open">たたむ</span>' + svg('chevron') + '</span></summary><ol>' +
-    tips.map(([a, b]) => '<li><span><b>' + tx(a) + '</b><wbr>' + tx(b) + '</span></li>').join('') + '</ol></details>';
+    tips.map(([a, b]) => '<li><span><b>' + signed(a, tx) + '</b><wbr>' + signed(b, tx) + '</span></li>').join('') + '</ol></details>';
 }
 
 // What sets the areas apart. danger: 1 to 4, a step for each map that is harder to get out of alive than the one before (measured in

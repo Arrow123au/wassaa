@@ -17,7 +17,7 @@ export const nm = (s) => ph((String(s).length > 8 ? String(s).replace(/[^|]{3,}?
 export const nms = (list, sep = '・') => list.map(nm).join(sep + '<wbr>');
 // Running text ends its lines between phrases (弾の|一発が|親指より|太い), so no word is cut in two. A phrase ends with hiragana before kanji,
 // katakana, a number, Latin or an opening bracket. What only looks like an end stays together: 取り出す, 真ん中, 取っ手, お守り, 一か所.
-const CJK = '\u3400-\u9fff\u3005', NEXT = '(?=[' + CJK + 'ァ-\u30f6A-Za-z\\d「（])';
+const CJK = '\u3400-\u9fff\u3005', NEXT = '(?=[' + CJK + 'ァ-\u30f6A-Za-z\\d「（\ue000-\ue01f])';   // the last: a button of the controller (padglyph.js)
 const STEM = /[きぎしじちみびぱべけげせめれえねっんお]$/, FULL = /(?:だけ|さえ|これ|それ|とき|ばん|たん|ぶん|たび|ただし|もし|しかし)$/, RI = /(?:より|[っん].り|ばかり|あまり|まわり|理やり)$/;
 const onePiece = (run, before, after) => (STEM.test(run) ? !FULL.test(run) : run.endsWith('り') ? !RI.test(run)
   : /(?:のど[袋飴]|まつ毛|つや消|こう[側岸])$/.test(run + after) || (run === 'い' || run === 'ろ' ? /[\u3400-\u9fff]/.test(before) && /[\u3400-\u9fff]/.test(after) : run === 'か' && /[一二三四五六七八九十数]/.test(before) && /[所月国年]/.test(after)));
