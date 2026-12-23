@@ -68,6 +68,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/config.js | core | tuning constants |
 | js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
+| js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): so far only a test of it |
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
 | js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
 | js/raid/signal.js, supply.js, container.js | core | the two optional encounters (§13, §14.1) and what they share |

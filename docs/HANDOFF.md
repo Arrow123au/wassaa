@@ -32,17 +32,17 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナル（SPEC §0）。
 
 ## 0.5 遊べる版（claude.ai Artifact）
-- claude.ai Artifact「FOGLINE」（BETA 0.8、バージョン 1797957094-ac2f）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
-- 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面）
+- claude.ai Artifact「FOGLINE」（BETA 0.9＋コントローラー対応、バージョン 1798037765-743d）: https://claude.ai/artifact/2WwbtreCuGxsjiBQ4qWpBh （オーナーのみ閲覧可。共有は Share メニューから）
+- 宣言済みの機能: db（クラウドセーブ `data/users/<id>/save`）, user, sample（ミナトの寸評）, tts（読み上げ）, ui（全画面）, room（ほかの人のページとの回線。いまは「回線を確かめる」だけ。SYSTEMS §18）
 - 更新は Claude Code の publish_files で、変更ファイルだけを送る（パッチモード）。使わなくなったファイルは `remove` で消す。
 
 ## 0.6 開発体制
 - **Codex（主な開発）**：GitHub のリポジトリで main から作業し、プルリクエストを作る。ルールは `AGENTS.md`。
-- **オーナー**：プルリクエストを GitHub でマージする。
+- **オーナー**：何を作るかを決め、Codex に依頼文を渡す。プルリクエストは GitHub でマージするか、Claude に「まとめて」と頼む（2人で同時に進めているときは、後のほう）。
 - **Claude（主な開発・遊べる版）**：設計・レビュー・統合と、アーティファクトの更新（main が変わったら全テストを実行してから更新）。
 - **Gemini**：画像、曲、文章の校正、マップや仕組みの下書き。Google ドライブの「FOGLINE（Gemini・Codex 用）」フォルダに説明と資料がある。
 - **Suno**：曲（§5）。
-- 同時に作業するときは、先に「どのファイルを触るか」を分けておく。**いつも最新の main（または最新の ZIP）から始める。**
+- 同時に作業するときは、先に「どのファイルを触るか」を分けておく（いまの分担は §3）。**いつも最新の main（または最新の ZIP）から始める。**
 
 ## 1. 技術構成
 
@@ -74,7 +74,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | 敵AI（1件の node テストとして実行され、中に数十のチェックがある） | `node tests/ai.test.mjs` |
   | E2E（Chromium で iPhone 横・縦・デスクトップ。4マップに出撃） | `node tools/smoke.mjs --shots` |
   | タッチ・キーボード・コントローラーの入力 E2E（115件） | `node tests/input.e2e.mjs` |
-  | コントローラーだけで遊ぶ E2E（タイトルから結果まで、買い物と設定、枠が飛ばないこと、47の画面で押せる物のすべてに枠が届くか。5つの画面サイズ） | `node tests/pad.e2e.mjs` |
+  | コントローラーだけで遊ぶ E2E（タイトルから結果まで、買い物と設定、枠が飛ばないこと、48の画面で押せる物のすべてに枠が届くか。5つの画面サイズ） | `node tests/pad.e2e.mjs` |
   | セーブ同期 E2E（25件。偽のクラウドを複数の「端末」で共有。中断したレイドと、遊んでいる途中の更新の扱いも） | `node tests/sync.e2e.mjs` |
   | 隠れ家 E2E（110件。縦・横・小さい横の3画面で、建設・製作・回収・金庫・売却） | `node tests/hideout.e2e.mjs` |
   | 予報と通信室 E2E（15件。出撃の画面が知らせたとおりのレイドが始まる。4マップ、中断、通信室の増設、始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
@@ -84,6 +84,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | レイドの HUD E2E（手当て・投擲・弾詰まり・鍵・警告・地図を、実際のタップで） | `node tests/hud.e2e.mjs` |
   | HUD の配置（1,146通り。13の画面サイズ。指で触るとき、マウスのとき、コントローラーのとき。ブラウザのバーが出た低い画面も、左右の手、操作部の大きさ、情報が一番多い状態で、重なり・文字切れ・小さい的・キャラに重なる案内を探す） | `node tests/hudlayout.mjs` |
   | 持ち物 E2E（一杯の倉庫で、絞り込み・検索・整理・まとめ売り・銃の改造・ドラッグ。6つの画面サイズで、品物が増えも減りもしないこと、文字が切れないこと） | `node tests/inv.e2e.mjs` |
+  | 回線を確かめる画面 E2E（2つのページが互いを見つけ、往復の時間を測る） | `node tests/line.e2e.mjs` |
   | 音声（効果音と4つの曲の音量・途切れ・レイド中の無音） | `node tools/audiocheck.mjs --quiet` |
   | WebKit E2E（Safari と同じ系統のエンジンで、起動・音・7つのタブ・倉庫のドラッグ・4マップでの指の操作・再読み込み。`apt-get install -y --no-install-recommends webkit2gtk-driver xvfb` が必要で、なければ飛ばす） | `node tests/webkit.e2e.mjs` |
 
@@ -215,25 +216,28 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 8. **夜の奥の地区は、自動プレイでは生き残りやすい**：造船所と鴎崎の夜は46%、ほかの天候では23%（[SYSTEMS.md](SYSTEMS.md) §14）。敵も遠くが見えないため。人には画面が暗いぶん難しくなるので、実機で遊んで「夜だけ楽だ」と感じるなら、夜の敵の見える距離か人数で直す。薄霧・濃霧・雨の差は誤差の範囲。
 9. **使っていない古い画像**：`docs/qa/` の `alpha06.png`・`signal.png`・`ja-ui-alpha05.png`（Codex が 0.5〜0.6 で作った確認用の画面）と、`beta08.webp`（前の版の README の画像）・`tide-refinery-568x320-loot.webp`・`tide-shipyard-390x844-loot.webp` は、どこからも参照していない。消してよい（`signal.png` には白地に赤い十字の絵が写っている）。
 
-## 3. 次の開発タスク（Codex / Claude）
+## 3. 次の大型アップデート（BETA 1.0）の分担
 
-各タスクは独立しています。終えたら §1 のテストをすべて実行し、緑のまま保ってください。
+オーナーの要望（2026-12-23）：本格派の作品のように技能がレベルで育つこと、アイテムをあと約1,000点、iPad とパソコン（キーボードとマウス）への対応、今あるマップをもっと広くすること、できれば4人でのオンライン。**2人で同時に進めるので、触るファイルを分けてある。**
 
-### N1. 実機での確認（iPhone / Android）
-- Chromium のエミュレーションとパソコン版の WebKit でしか確かめていない。オーナーに遊んでもらい、気づいた点を集めて直す。
-- 見る点：スティックと投げるボタンの反応、コントローラー（接続、振動、L2・R2 の重さ、画面が消えないか）、射撃とエイム補助、文字の読みやすさ（屋外）、発熱と電池、録音の音量と音切れ（マナーモード、Bluetooth）、難度、途中で電話が来たときの復帰、「戻る」の操作（課題2）。
+| 仕事 | 担当 | 指示書 |
+|---|---|---|
+| A. アイテム約1,000点 | **Codex** | [CODEX_ITEMS.md](CODEX_ITEMS.md)。4つのプルリクエストに分ける |
+| B. 今ある4つのマップを広げる（新しい区域をつなげる） | **Codex** | [CODEX_MAPS.md](CODEX_MAPS.md)。マップ1つにつき、プルリクエスト1つ |
+| C. 技能とレベル（銃の扱い、手当て、漁り、隠密など） | Claude | ─ |
+| D. iPad とパソコンの画面、キーボードとマウス | Claude | ─ |
+| E. 広いマップを軽く動かす仕組み、出撃の時間、敵の数 | Claude | CODEX_MAPS.md の「先に main に入るもの」 |
+| F. 4人までのオンライン | Claude | ─ |
 
-### N2. 鴎崎の調査と幻
-- 「調査」は霧浜・潮見・黒崎に16件ずつあり、鴎崎にはまだない。鴎崎だけで見つかる幻16点と、調査16件（記録48枚、後日談4節）を加える。箱36か所（`cape_01`〜`cape_36`）は、もうある。
-- 品を足すときは [CATALOG.md](CATALOG.md) の書き方で `js/data/cat/` に置き、図鑑は `js/data/dexpages.js` に**新しいページ**（`!011`）を足す（いまあるページの並びは動かさない）。新しいモジュールは `js/data/items.js`・`js/render/plates.js`・`tools/catlint.mjs` の `MODULES` に登録する。`node tools/balance.mjs`、`node tools/catlint.mjs`、`node tools/mkbarter.mjs` を実行する。
-- 物語は、十三番船・ミナト・検疫桟橋の記録（`js/data/signals.js`）と食い違わないこと。完了条件は `tests/dive.test.mjs`・`tests/dive.e2e.mjs`・`tests/tide.test.mjs` を鴎崎まで広げ、ページと点数を数えるテスト（`tests/dexpack.test.mjs`・`tests/hub.test.mjs`・`tests/hub.e2e.mjs`）と `js/ui/news.js` の数字も合わせて緑。
+- **始め方**：いつも最新の main から。A と B は同時に進めてよい（触るファイルが重ならない）。同じ仕事の次のプルリクエストは、前のものの上に続けて作ってよい。
+- **まとめ方**：プルリクエストは Claude が手元で1つにまとめ、全テストとバランスの確認をしてから main に入れる。オーナーがマージする必要はない。
+- **Claude が触るファイル**（A と B では変えない）：`js/main.js`、`js/config.js`、`js/core/*`、`js/raid/*`、`js/ui/*`（`kana.js` と `news.js` の数字を除く）、`js/world/*`、`js/render/render.js`、`js/game/profile.js`、`css/*`。直したほうがよい所を見つけたら、変えずにプルリクエストの説明欄に書く。
 
-### N3. 手触りの調整
-- 持ち味と装備の効果は、自動プレイと射撃の試験でしか測っていない。人が遊んで「違いが分からない」「強すぎる」と感じた品を、1点ずつ直す。直したら `node tools/balance.mjs` をもう一度。
-
-### N4. 5つ目のマップ
-- 追加の手順は SPEC §3.7 と `js/data/maps.js`。生成スクリプト（固定シード）、専用の描画、無線の局と記録3件（`js/data/signals.js`）、鍵のかかった箱と鍵（`js/data/locks.js`）、依頼、`tools/mapcheck.mjs`・`tests/sim.test.mjs`・`tools/smoke.mjs`（`TOURS` はデータから作られる。その下の確認 `'refinery,shipyard,cape'`）への追加までで1組。難度は `node tools/autoplay.mjs` で測り、いちばん奥の地区なら鴎崎（生還25%前後）を目安にする。鴎崎（`tools/mapgen_cape.mjs`・`js/render/cape.js`）が手本になる。
-- 既存ゲームのマップや配置を真似しない。
+### そのあとの仕事
+- **N1. 実機での確認（iPhone / Android / iPad / パソコン）**：Chromium のエミュレーションとパソコン版の WebKit でしか確かめていない。見る点は、スティックと投げるボタンの反応、コントローラー（接続、振動、L2・R2 の重さ、画面が消えないか）、射撃とエイム補助、文字の読みやすさ（屋外）、発熱と電池、録音の音量と音切れ（マナーモード、Bluetooth）、難度、途中で電話が来たときの復帰、「戻る」の操作（課題2）。
+- **N2. 鴎崎の調査と幻**：「調査」は霧浜・潮見・黒崎に16件ずつあり、鴎崎にはまだない。鴎崎だけで見つかる幻16点と、調査16件（記録48枚、後日談4節）を加える。箱36か所（`cape_01`〜`cape_36`）は、もうある。品の足し方は [CATALOG.md](CATALOG.md) と CODEX_ITEMS.md。物語は、十三番船・ミナト・検疫桟橋の記録（`js/data/signals.js`）と食い違わないこと。完了条件は `tests/dive.test.mjs`・`tests/dive.e2e.mjs`・`tests/tide.test.mjs` を鴎崎まで広げ、ページと点数を数えるテスト（`tests/dexpack.test.mjs`・`tests/hub.test.mjs`・`tests/hub.e2e.mjs`）と `js/ui/news.js` の数字も合わせて緑。**A と B が終わってから。**
+- **N3. 手触りの調整**：持ち味と装備の効果は、自動プレイと射撃の試験でしか測っていない。人が遊んで「違いが分からない」「強すぎる」と感じた品を、1点ずつ直す。直したら `node tools/balance.mjs` をもう一度。
+- 5つ目のマップは、当面は作らない（オーナーの希望は、今あるマップを広げること）。足すときの手順は SPEC §3.7 と `js/data/maps.js`。
 
 ### Codex への依頼文テンプレート（コピペ用）
 Codex はリポジトリの `AGENTS.md` を自動で読むので、依頼は「何を作るか」だけで足ります。
@@ -250,10 +254,10 @@ AGENTS.md のテストをすべて実行してから、プルリクエストを�
 - **始める前に**：Drive の `fogline-src.zip` と `00_はじめに` を必ず最新のものに読み直す（古い ZIP から作ると、あとで他の人の変更とぶつかる）。
 - **G1. 鴎崎の調査の下書き**：§3 の N2 で使う物語と、品の名前・説明。
 - **G2. 名前と説明の校正**：`js/data/cat/*.js`・`js/data/items.js`（アイテム3,279点）を、自然で短い表現に直す提案。文体と用語は AGENTS.md「画面の文言」。
-- **G3. 5つ目のマップの企画**：§3 の N4 のもとになる。ASCII のマップを描くなら SPEC §3.7 の記号表に従う。文章だけの設計でもよい。
+- **G3. 広げる区域の見どころ**：[CODEX_MAPS.md](CODEX_MAPS.md) にある新しい区域ごとに、目印になる建物、拾える物、そこで起きた出来事を2〜3行ずつ。既存ゲームの場所に似せない。
 - **G4. 商人の台詞**：`js/data/traders.js`。
 - **G5. 難易度と報酬の見直し**：[SYSTEMS.md](SYSTEMS.md) §14・§16 とオーナーの感想をもとに、変更案を表で出す。
-- **G6. 画像と曲**：5つ目のマップの構想画、収集の挿絵、タイトルの別案、拠点の別の曲（§5）。実在の人物や既存ゲームのキャラに似せないこと。
+- **G6. 画像と曲**：広げる区域の構想画、収集の挿絵、タイトルの別案、拠点の別の曲（§5）。実在の人物や既存ゲームのキャラに似せないこと。
   - 使用中の画像：`assets/minato.webp`・`yoichi.webp`・`nagi.webp`・`kanna.webp`・`toji.webp`・`yura.webp`（商人6人）、`assets/stars.webp`・`assets/stars-upright.webp`（タイトルの星読み盤。横長と縦長）、`assets/signal.webp`（出撃画面の霧中通信と記録の無線機）、`assets/icon-192.png` と `favicon.ico`（アプリのアイコン）、`assets/keyart-960.jpg`（拠点と結果画面の背景）。
 
 ## 5. 曲と音（Suno / Gemini）

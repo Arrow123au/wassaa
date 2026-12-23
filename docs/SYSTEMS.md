@@ -162,6 +162,7 @@ BETA 0.8 で、体・銃・投げ物・鍵・商人・治療・保険・図鑑�
 | `tests/invlogic.test.mjs` | 持ち物の判断：体の画面の提案、銃への落とし込み、改造台、まとめ売り |
 | `tests/folk.test.mjs` | 人と銃の絵：装備と部品が見た目に出ること、銃口の位置 |
 | `tests/cape.test.mjs` | 鴎崎検疫岬：出撃地点と持ち場、霧角の得物と戦い方、場所と鍵の名前、物語の食い違い、依頼の報酬、専用の絵 |
+| `tests/line.test.mjs` / `tests/line.e2e.mjs` | 回線の試し：往復の時間、途切れ、判定、でたらめな値、2つのページでの操作（§18） |
 | `tests/autoplay.test.mjs` | 自動プレイの道具（`tools/autoplay.mjs`、§14）が4マップで動き、同じ番号なら同じ結果になること |
 
 ## 14. 難易度と収支（`js/config.js`, `js/raid/ai.js`, `js/data/loot.js`）
@@ -318,3 +319,15 @@ PS5 の DualSense を基準に作った。Xbox や Switch のコントローラ�
 - 画面を保つ決まりは、WebKit の [`HTMLMediaElement::shouldDisableSleep()`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/HTMLMediaElement.cpp) と [`WakeLock::request()`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/screen-wake-lock/WakeLock.cpp)、Chrome の [`VideoWakeLock::ShouldBeActive()`](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/html/media/video_wake_lock.cc) で読んだ。Linux の WebKit では、枠の中でも外でも、実際に画面が保たれるのを確かめた。**本物の iPhone では試していない。**
 
 **試し方**：本物がなくても、`navigator.getGamepads` を差し替えれば動く（`tests/pad.e2e.mjs`）。画面を足したら、同じファイルの `SCENES` にも足す。そこに並ぶすべての画面で、押せる物のすべてに枠が届くことを、5つの画面サイズで確かめている。`--part=keep` は、枠が飛ばないこと、出たばかりの画面が押し間違いを受け取らないこと、設定が効くことを見る。
+
+## 18. ほかの人のページとの回線（`js/net/room.js`, `js/net/linetest.js`, `js/ui/lineui.js`）
+
+4人で遊ぶ機能の準備。いまあるのは、回線を確かめる画面だけ（設定 →「4人で遊ぶ準備」→「試す」）。**まだ一緒には遊べない。**
+
+- **回線**は claude.ai のアーティファクトの機能 `room`。いま同じページを開いている人どうしが、小さな状態（presence。1ページに1つ、4 KiB まで、毎秒およそ30回まで）を見せ合える。何も保存されない。自前のサーバーはいらない。
+- つなげるのは、claude.ai にログインしていて、アーティファクトに招待された人だけ。ログインしていない人や、公開リンクで開いた人はつなげない（`openLobby()` が `null` を返す）。GitHub から取って自分で動かした場合も同じで、設定にこの欄は出ない。
+- 使うのは presence だけ。イベント（`emit`）を送るには編集者の権限がいるので、招待した友だちには使えない。
+- **ほかの人から来た値は信用しない。** 読む側が、数の範囲と形を1つずつ確かめる（`int()`）。端末の種類は番号で受け取り、文字は受け取らない。
+- **測り方**：それぞれが毎秒12回、レイドの親になるページが送る量（約300バイト）に番号を付けて出し、「あなたの何番を、何ミリ秒前に聞いた」と返す。だから時計を合わせなくても、往復の時間が分かる。1秒を超える沈黙は「途切れ」。裏に回ったページの沈黙は数えない。
+- **判定**（20秒後から。`GOOD`）：往復の中央値が 500 ms までで、毎秒9回以上届き、途切れが1分に1回より少なければ「良い」。1秒を超えれば「遅すぎる」。
+- 試し方：本物がなくても、`tests/fakeroom.mjs` が同じ形の回線の代わりをする（遅れ・むら・欠けを選べる。node と、1つのブラウザの2ページの両方で使える）。

@@ -478,7 +478,7 @@ const SCENES = [
   ['取引: 売る', 'trade', mode('sell')], ['取引: 売る品', 'trade', '[data-act="look"]'], ['取引: 選んで売る', 'trade', '[data-act="pickon"]'], ['取引: また買う', 'trade', '[data-act="pickoff"]', mode('buy')],
   ['依頼', 'tasks'], ['依頼: 品', 'tasks', '[data-act="item"]'], ['?依頼: 納品', 'tasks', '[data-act="hand"]'],
   ['記録', 'records', T(0)], ['記録: 戦績', 'records', T(1)], ['記録: 図鑑', 'records', T(2)], ['記録: 図鑑の品', 'records', T(2), '[data-act="thing"]'], ['?記録: 図鑑の分類', 'records', T(2), '[data-act="kinds"]'], ['記録: 収集', 'records', T(3)], ['?記録: 収集の品', 'records', T(3), '[data-act="piece"]'], ['記録: 調査', 'records', T(4)], ['?記録: 調査の中身', 'records', T(4), '[data-act="file"]'],
-  ['設定', 'settings'], ['設定: ボタンの割り当て', 'settings', '.st-bind summary'],
+  ['設定', 'settings'], ['設定: ボタンの割り当て', 'settings', '.st-bind summary'], ['設定: 回線を確かめる', 'settings', '[data-st="line"]'],
 ];
 async function reach(P) {
   const { check, hit, wait, ev } = P;
