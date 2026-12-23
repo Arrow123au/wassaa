@@ -38,7 +38,7 @@ import { filterPane, loadPane, loadWords, orderPane, salePane } from './invpane.
 import { bodyPane, stateWord } from './bodyui.js';
 import { focusIn, leaveTo, trapTab } from './invkeys.js';
 import { Hover } from './hover.js';
-import { codeOf } from '../core/keys.js';
+import { codeOf, converting } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
 import { Inspector } from './invins.js';
@@ -1197,7 +1197,7 @@ class Session {
     const find = this.findEl = h('div', 'ist-find'), inp = this.findIn = h('input', '');
     inp.type = 'search'; inp.placeholder = '名前・口径・効果'; inp.setAttribute('aria-label', '倉庫の中を探す'); inp.autocomplete = 'off'; inp.enterKeyHint = 'search'; inp.maxLength = 30;
     inp.addEventListener('input', () => this.setQuery(inp.value));
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.preventDefault(); } e.stopPropagation(); });
+    inp.addEventListener('keydown', (e) => { if (converting(e)) { e.stopPropagation(); return; } if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.preventDefault(); } e.stopPropagation(); });
     find.append(inp, tool('x', 'findoff', '検索をやめる'));
     this.viewBtn = tool('list', 'view', '');
     this.filterBtn = tool('filter', 'filters', '絞り込み');
@@ -2323,6 +2323,8 @@ function onKey(e) {
     if (k === 'Tab') { trapTab(box, e.shiftKey); stay(); return; }
     return;
   }
+  const cut = s.root.querySelector('.icard-split:not([hidden]) [data-a="c-splitback"]');   // about to split a stack, in a card or beside the grids: one step back
+  if (cut) { cut.click(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.cardEl) { s.closeCard(); e.preventDefault(); e.stopPropagation(); return; }
   if (s.pane) { s.leavePane(); e.preventDefault(); e.stopPropagation(); return; }
   if (s === raidS && !G.raid) { InvUI.close(); e.preventDefault(); e.stopPropagation(); }

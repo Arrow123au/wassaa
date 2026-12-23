@@ -390,7 +390,7 @@ function raidFrame(raid, dt) {
     if (Input.pressed('map')) { if (safe(() => InvUI.isOpen())) toggleInventory(raid); safe(() => HUD.toggleMap(raid), 'hud.map'); }
     if (Input.pressed('body')) safe(() => InvUI.showBody(raid), 'invui.body');
     if (Input.pressed('guide')) safe(() => HUD.nextGuide(), 'hud.guide');
-  }
+  } else for (const a of ['inventory', 'map', 'body', 'guide']) Input.pressed(a);   // pressed in the pause menu: not to be kept for afterwards
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
 

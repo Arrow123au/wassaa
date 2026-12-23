@@ -79,6 +79,8 @@ const PAD_SETTLE = 0.08;         // ... until it has been still, or on its way o
 const PRESS_TTL = 1000;          // ms an unconsumed press stays pending
 const WHEEL_STEP = 40;           // accumulated wheel delta (px) per swap
 const WHEEL_GAP = 220;           // ms min between wheel swaps
+const WHEEL_REST = 160;          // ms without the wheel after which it begins anew
+const WHEEL_FLOW = 60;           // ms between the steps of a swipe on a trackpad, which come with every frame: at most; the notches of a wheel lie further apart
 const FIRE_HAPTIC_GAP = 60;      // ms min between 'fire' vibrations
 const ENABLE_GRACE = 300;        // ms after re-enabling (an overlay closed): no tap-shot, no fire start
 const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
@@ -218,7 +220,7 @@ const hints = { move: null, aim: null };
 // ---- pointers: pointerId -> owner (mv | am | OWN_MOUSE | button record)
 const OWN_MOUSE = { mouse: true };
 const owners = new Map();
-let mouseFire = false, mouseAim = false;
+let mouseFire = false, mouseAim = false, mouseLeft = false;   // the last: the button itself, also while it may not fire yet
 let mouseRefX = NaN, mouseRefY = NaN;   // first mouse sample since touch mode began (fake-move filter)
 
 // ---- throw: src = who holds it ('touch' | 'key' | 'pad', '' nobody), out = the finger has left the button once,
@@ -247,7 +249,7 @@ let aimLinger = 0, lastAimX = 0, lastAimY = 0, lastAimMag = 0;
 let fireLatch = false, prevFire = false;
 
 // ---- wheel
-let wheelAcc = 0, wheelT = 0;
+let wheelAcc = 0, wheelT = 0, wheelLast = 0, wheelDone = false;
 
 // ---- gamepad
 let padMoveX = 0, padMoveY = 0, padMoveMag = 0;
@@ -274,7 +276,7 @@ function press(action) {
 function isTypingTarget(el) {
   if (!el || el === document.body) return false;
   const tag = el.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!el.isContentEditable;
+  return (tag === 'INPUT' ? !/^(range|checkbox|radio|button|submit)$/.test(el.type) : tag === 'TEXTAREA' || tag === 'SELECT') || !!el.isContentEditable;   // a slider takes no letters: Esc works on it
 }
 
 function cls(el, name, on) { if (el) el.classList.toggle(name, on); }
@@ -787,9 +789,8 @@ function onPointerDown(e) {
     if (e.cancelable) e.preventDefault();
     const b = controlsVisible() ? hitButton(x, y) : null;
     if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
-    if (e.button !== 0 && e.button !== 2) return;
-    owners.set(id, OWN_MOUSE); capture(id);
-    mouseButtons(e.buttons || (e.button ? 2 : 1));
+    owners.set(id, OWN_MOUSE); capture(id);                 // also for the wheel or a thumb button: while one is held, the others come as moves
+    mouseButtons(e.buttons || [1, 4, 2][e.button] || 0);
     return;
   }
   // touch / pen
@@ -808,7 +809,7 @@ function onPointerDown(e) {
 
 /** What the buttons of the mouse do: left fires, right aims without firing and calls a throw off. The second one to go down comes as a move. */
 function mouseButtons(b) {
-  const left = (b & 1) !== 0, right = (b & 2) !== 0;
+  const left = mouseLeft = (b & 1) !== 0, right = (b & 2) !== 0;
   if (left && !mouseFire && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }
   if (!left) mouseFire = false;
   if (right && !mouseAim && thr.src && !thr.off) throwOff();
@@ -837,7 +838,7 @@ function onPointerEnd(e) {
   owners.delete(id);
   const cancelled = e.type !== 'pointerup';
   if (o === mv || o === am) stickEnd(o, e.timeStamp || nowMs(), cancelled);
-  else if (o === OWN_MOUSE) mouseFire = mouseAim = false;
+  else if (o === OWN_MOUSE) mouseFire = mouseAim = mouseLeft = false;
   else buttonUp(o, cancelled);
 }
 
@@ -857,12 +858,15 @@ function onWindowPointerMove(e) {
 function onWheel(e) {
   if (!enabled || e.ctrlKey) return;                          // with Ctrl the browser makes the page larger
   if (e.cancelable) e.preventDefault();
+  const t = nowMs(), rest = t - wheelLast;
+  wheelLast = t;
+  if (rest > WHEEL_REST) { wheelAcc = 0; wheelDone = false; }
+  else if (wheelDone && rest < WHEEL_FLOW) return;            // a swipe on a trackpad rolls on for a second: it was one step
   let dy = e.deltaY;
   if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 400;
   wheelAcc += dy;
-  const t = nowMs();
   if (Math.abs(wheelAcc) >= WHEEL_STEP) {
-    wheelAcc = 0;
+    wheelAcc = 0; wheelDone = true;
     if (t - wheelT >= WHEEL_GAP) { wheelT = t; press(thr.src ? 'throwNext' : 'swap'); useMouse(); }
   }
 }
@@ -884,11 +888,11 @@ function releaseAll(keys) {
     owners.delete(id);
     try { if (layer) layer.releasePointerCapture(id); } catch (e) { /* ignore */ }
     if (o === mv || o === am) stickEnd(o, nowMs(), true);
-    else if (o === OWN_MOUSE) mouseFire = mouseAim = false;
+    else if (o === OWN_MOUSE) mouseFire = mouseAim = mouseLeft = false;
     else { o.downN = 0; applyBtn(o); }
   }
   throwEnd(false);
-  mouseFire = mouseAim = false; fireLatch = false; aimLinger = 0;
+  mouseFire = mouseAim = mouseLeft = false; fireLatch = false; aimLinger = 0;
   autoSprint = false; sprintLock = false; sprintHold = 0;
   if (keys) releaseKeys();
 }
@@ -1191,6 +1195,7 @@ export const Input = {
     if (enabled && am.active && !am.fire && am.mag >= FIRE_RING && graceUntil > 0 && nowMs() >= graceUntil) {
       am.fire = true; fireLatch = true; graceUntil = 0;   // held past the ring through the grace window
     }
+    if (enabled && mouseLeft && !mouseFire && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }   // ... and so the button of the mouse
     const f = enabled && ((am.active && am.fire) || mouseFire || padFire || fireLatch);
     fireLatch = false;
     state.fireEdge = f && !prevFire;

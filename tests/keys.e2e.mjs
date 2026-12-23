@@ -5,7 +5,10 @@
 //   signs  the pictures follow the hand: keys, controller, finger; 「キーの表示」 off
 //   mouse  facts of an item under the pointer, right click, Shift and Alt, an item turned while it is dragged, let go outside, dropped; in a raid the
 //          right button aims; 取引: facts, and a right click that buys nothing
-// node tests/keys.e2e.mjs [--port=8797] [--size=1280x800,1920x1080] [--part=play,bind,signs,mouse] [--shots=<dir>]    (PASS/FAIL per check; exit 1 on a failure)
+//   desk   what went wrong at a desk: the thumb button of the mouse in a raid, shots over the signs of the raid, the button held while a menu
+//          closes, keys pressed in the pause menu, a slider with the focus, a menu key given to the bags, a word still being converted, Esc
+//          where the foot offers it, a swipe on a trackpad, the frame of the browser after the mouse has taken over
+// node tests/keys.e2e.mjs [--port=8797] [--size=1280x800,1920x1080] [--part=play,bind,signs,mouse,desk] [--shots=<dir>]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -15,7 +18,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const opt = (k, d) => process.argv.find((v) => v.startsWith('--' + k + '='))?.slice(k.length + 3) ?? d;
 const port = Number(opt('port', 8797)), base = 'http://localhost:' + port + '/index.html?dev=1&seed=74&fog=light';
-const sizes = opt('size', '1280x800,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,bind,signs,mouse').split(','), dir = opt('shots', '');
+const sizes = opt('size', '1280x800,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,bind,signs,mouse,desk').split(','), dir = opt('shots', '');
 if (dir) mkdirSync(dir, { recursive: true });
 let passed = 0, failed = 0;
 
@@ -361,7 +364,90 @@ async function mouse(P) {
   check('raid: a right click opens the card there (or chooses it for the column), Esc closes only that', !!rc && !rc.look && r2.bags, { rc, bags: r2.bags });
 }
 
-const RUN = { play, bind, signs, mouse };
+// ------------------------------------------------------------------ desk
+async function desk(P) {
+  const { check, kb, ms, key, wait, ev, shot, mid, q, until, page } = P;
+  await fresh(P); await key('Enter'); await until(() => window.__fog.G.screen === 'hub'); await P.quiet();
+  const tab = () => ev(() => window.__fog.Screens.tab), cdp = await page.context().newCDPSession(page);
+
+  // ---- the hub: Esc where the foot offers it, the digits by their place
+  await key('Digit5', 200); const t5 = await tab(); await key('ArrowDown', 80); const foot = await ev(() => document.querySelector('#padbar').innerText.includes('戻る')); await key('Escape', 200); const t1 = await tab();
+  check('Esc leads from any tab back to the first, as the line at the foot says', t5 === 'tasks' && foot && t1 === 'deploy', { t5, foot, t1 });
+  await ev(() => { for (const type of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(type, { code: 'Digit4', key: "'", bubbles: true, cancelable: true })); }); await wait(200);
+  check('the row of digits opens the tabs on a French keyboard, too', (await tab()) === 'trade', await tab());
+  await ms.move(P.w / 2, P.h / 2); await ms.move(P.w / 2 + 60, P.h / 2 + 10, { steps: 5 }); await key('Digit2', 300);
+  if (!(await ev(() => !!document.querySelector('.ist-find input')?.checkVisibility()))) { const b = await mid('[data-a="find"]'); if (b) await ms.click(...b); await wait(250); }
+  await ev(() => document.querySelector('.ist-find input').focus()); await kb.type('ab'); await wait(80);
+  const conv = (k) => ev((k) => { const f = document.querySelector('.ist-find input'); f.dispatchEvent(new KeyboardEvent('keydown', { code: k, key: k, isComposing: true, bubbles: true, cancelable: true })); return { there: document.activeElement === f, v: f.value, tab: window.__fog.Screens.tab }; }, k);
+  const c1 = await conv('Enter'), c2 = await conv('Escape');
+  check('Enter and Esc for a word still being converted belong to the IME', c1.there && c1.v === 'ab' && c2.there && c2.v === 'ab' && c2.tab === 'stash', { c1, c2 });
+  await kb.press('Escape'); await wait(80); await kb.press('Escape'); await wait(80); if ((await tab()) === 'stash') await key('Escape', 200);
+
+  // ---- the frame of the browser
+  await key('Digit4', 250); await key('ArrowDown', 60); await key('ArrowRight', 60); await key('ArrowDown', 60); await ms.move(P.w / 2, P.h / 2 + 40); await ms.move(P.w / 2 + 90, P.h / 2 + 60, { steps: 6 }); await wait(150);
+  const line = () => ev(() => { const e = document.activeElement; return e && e !== document.body ? getComputedStyle(e).outlineStyle : 'none'; }), l1 = await line(); await shot('nofocus'); await kb.press('Tab'); await wait(80); const l2 = await line();
+  check('the mouse has taken over: no frame stays where the ring was; Tab brings the one of the browser', l1 === 'none' && l2 !== 'none', { l1, l2 });
+
+  // ---- a raid
+  await field(P); const cx = P.w / 2 + 200, cy = P.h / 2 - 80, rounds = async () => (await q()).ammo;
+  const back = async () => { await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: cx, y: cy, button: 'back', buttons: 8, clickCount: 1 }); await wait(50); await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx, y: cy, button: 'back', buttons: 0, clickCount: 1 }); await wait(500); };
+  await ms.move(cx, cy); await kb.press('KeyC'); await kb.press('KeyC'); await wait(100); const mark = await ev(() => (window.__same = Math.random())), has = await ev(() => history.state);
+  await back(); let u = await q().catch(() => null); const same = await ev(() => window.__same || 0).catch(() => 0);
+  if (!same || same !== mark || !u.modal) await ev(() => history.back()).catch(() => {});                  // a browser that leaves the button to the page: the step back itself
+  await wait(400); u = await q().catch(() => null); await shot('back');
+  check('raid: the thumb button of the mouse stops the raid, and does not leave the page', has === 'fog' && !!u && u.modal && u.paused && (await ev(() => window.__same || 0)) === mark, { has, u: u && [u.modal, u.paused] });
+  await key('KeyM', 80); await key('Tab', 80); await key('KeyN', 80); await key('Escape', 400); const u2 = await q(); await wait(200);
+  check('raid: what is pressed in the pause menu does not open the map or the bags afterwards', !u2.modal && !u2.map && !u2.bags && !(await q()).map, { modal: u2.modal, map: u2.map, bags: u2.bags });
+  await ev(() => history.back()).catch(() => {}); await wait(400); const u3 = await q().catch(() => null); if (u3 && u3.modal) await key('Escape', 400);
+  check('raid: and so the second time', !!u3 && u3.modal && (await ev(() => window.__same || 0)) === mark);
+
+  const over = await ev(() => ['.hud-st', '.ht-guide', '.hud-wp'].map((s) => { const e = document.querySelector('#hud ' + s), r = e.getBoundingClientRect(); return [s, r.left + r.width / 2, r.top + r.height / 2]; })), dead = [];
+  for (const [s, x, y] of over) { await ev(() => { const p = window.__fog.G.raid.player, w = p.activeWeapon(); w.ld.n = 20; }); await ms.move(x, y); await wait(120); const a = await rounds(); await ms.down(); await wait(160); await ms.up(); await wait(60); const v = await q(); if (!(v.ammo < a) || v.bags || v.modal || v.to !== null) dead.push([s, a, v.ammo, v.bags, v.to]); await wait(120); }
+  check('raid: a click over the signs of the raid is a shot, not a tap on them', !dead.length, dead);
+  await ms.move(cx, cy); await ev(() => { window.__fog.G.raid.player.activeWeapon().ld.n = 25; }); await key('Tab', 350); await kb.press('Tab'); await ms.down(); await wait(900); const g = await q(); await ms.up(); await wait(120);
+  check('raid: the button pressed while the bags close fires as soon as it may', !g.bags && g.ammo < 25, g.ammo);
+  await ev(() => { window.__fog.G.raid.player.activeWeapon().ld.n = 25; }); await ms.down({ button: 'middle' }); await wait(80); await ms.down(); await wait(250); const g2 = await q(); await ms.up(); await wait(60); const g3 = await rounds(); await wait(250); const g4 = await rounds(); await ms.up({ button: 'middle' });
+  check('raid: the left button fires while the wheel is held down, and stops', g2.ammo < 25 && g4 === g3, [g2.ammo, g3, g4]);
+  const swaps = () => ev(() => { const p = window.__fog.G.raid.player; if (!window.__sw) { window.__sw = { n: 0, last: p.wi }; const f = () => { const w = p.swap ? p.swap.to : p.wi; if (w !== window.__sw.last) { window.__sw.last = w; window.__sw.n++; } requestAnimationFrame(f); }; f(); } const n = window.__sw.n; window.__sw.n = 0; return n; });
+  await swaps(); await ev(async () => { const l = document.querySelector('.tc-layer'), t0 = performance.now(); for (let i = 0; i < 45; i++) { l.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.max(2, 60 - i * 1.4), deltaMode: 0, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, Math.max(0, t0 + (i + 1) * 16 - performance.now()))); } }); await wait(900); const w1 = await swaps();
+  for (let i = 0; i < 2; i++) { await ms.wheel(0, 100); await wait(1300); } const w2 = await swaps();
+  check('raid: one swipe on a trackpad changes the weapon once, two notches of a wheel twice', w1 === 1 && w2 === 2, { w1, w2 });
+  // the quiet step stays while a box is searched
+  await ev(() => { window.__fog.G.raid.player.sneaking = false; }); await key('KeyC', 120); const n0 = (await q()).sneak; await key('Tab', 350); const n1 = await ev(() => window.__fog.G.raid.player.sneaking); await key('Tab', 300); const n2 = (await q()).sneak; await key('KeyC', 80);
+  check('raid: the quiet step stays while the bags are open, and after', n0 && n1 && n2 && !(await q()).sneak, [n0, n1, n2]);
+  // a stack about to be split: Esc is one step
+  await key('Tab', 350); const st = await ev(() => { const e = [...document.querySelectorAll('.inv-raid .ii')].find((x) => x._it && x._it.n > 1 && x.checkVisibility()); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  if (check('raid: there is a stack in the bags', !!st)) {
+    await ms.click(st[0], st[1], { button: 'right' }); await wait(300); const b = await mid('[data-a="c-split"]'); if (b) await ms.click(...b); await wait(200); const s = () => ev(() => !!document.querySelector('.icard-split:not([hidden])')), s1 = await s(); await shot('split'); await key('Escape', 200); const s2 = await s(), b2 = (await q()).bags;
+    check('raid: Esc closes the row that splits a stack, and only that', !!b && s1 && !s2 && b2, { b: !!b, s1, s2, b2 });
+    for (let i = 0; i < 2 && (await q()).bags; i++) await key('Escape', 250);
+  } else await key('Tab', 300);
+
+  // ---- the settings in a raid
+  await key('Escape', 350); await ev(() => { window.__fog.Screens.openSettings(); }); await wait(500); const sl = await mid('.st-dlg input[type="range"]'); await ms.click(...sl); await wait(80);
+  const f1 = await ev(() => document.activeElement.type), seen = []; for (let i = 0; i < 4; i++) { await kb.press('Tab'); await wait(40); seen.push(await ev(() => { const e = document.activeElement; return !!e.closest('.st-dlg') && e !== document.body; })); } const u4 = await q();
+  await ms.click(...(await mid('.st-dlg input[type="range"]'))); await wait(80); const open = await ev(() => !!document.querySelector('.st-dlg')); await kb.press('Escape'); await wait(400);
+  check('raid: with a slider in hand Tab goes round in the settings and Esc closes them', f1 === 'range' && seen.every(Boolean) && !u4.bags && open && !(await ev(() => !!document.querySelector('.st-dlg'))), { f1, seen, bags: u4.bags });
+  await ev(() => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; }); if ((await q()).paused) { await key('Escape', 350); if ((await q()).modal) await key('Escape', 350); }
+
+  // ---- a key that moves things in the menus, given to what the raid opens
+  await ev(() => { const F = window.__fog; F.G.profile.settings.keyMap = { ...F.Keys.map, inventory: 'KeyX', map: 'KeyR', reload: 'KeyL' }; F.App.applySettings(); }); await wait(80);
+  const cnt = () => ev(() => window.__fog.G.raid.player.carriedGrids().reduce((n, g) => n + g.items.length, 0)), k0 = await cnt();
+  await key('KeyX', 350); const o1 = (await q()).bags; await key('ArrowDown', 80); await key('ArrowRight', 80); await key('KeyX', 350); const o2 = (await q()).bags; await key('KeyR', 350); const o3 = (await q()).map; await key('ArrowDown', 80); await key('KeyR', 350); const o4 = (await q()).map;
+  check('raid: the key that opened the bags or the map closes them, though it does something else in menus', o1 && !o2 && o3 && !o4 && (await cnt()) === k0, { o1, o2, o3, o4, k: [k0, await cnt()] });
+  await ev(() => { const F = window.__fog; F.G.profile.settings.keyMap = null; F.App.applySettings(); });
+
+  // ---- the result: not with the key that was meant for the raid, then Esc goes home
+  await ev(() => window.__fog.extract()); await until(() => window.__fog.G.screen === 'result', null, 9000); await kb.press('Escape'); await wait(60); const r1 = await ev(() => window.__fog.G.screen); await P.quiet(); await wait(700); await key('Escape', 300);
+  check('the result: Esc goes home, but not when it came up just now', r1 === 'result' && (await until(() => window.__fog.G.screen === 'hub', null, 3000)), r1);
+
+  // ---- a key asked for, and asked for again
+  await P.quiet(); await key('Digit7', 250); await ev(() => { document.querySelector('.st-keys').open = true; }); await wait(150);
+  const row = '.st-keys [data-st="keybind"][data-k="reload"]'; let p = await mid(row); await ms.click(...p); await wait(120); const a1 = await ev((s) => document.querySelector(s).classList.contains('wait'), row); p = await mid(row); await ms.click(...p); await wait(120); const a2 = await ev((s) => document.querySelector(s).classList.contains('wait'), row); await key('KeyV', 150);
+  check('a second click on the button that asks for a key calls it off', a1 && !a2 && (await ev(() => window.__fog.Keys.map.reload)) === 'KeyR', { a1, a2, k: await ev(() => window.__fog.Keys.map.reload) });
+}
+
+const RUN = { play, bind, signs, mouse, desk };
 try {
   for (const [w, h] of sizes) for (const part of parts) {
     let P = null;

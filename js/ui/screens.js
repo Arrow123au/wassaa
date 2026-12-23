@@ -11,10 +11,11 @@ import { XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
 import { modalOpen, ph } from './dialog.js';
 import { signed } from './padglyph.js';
-import { Keys } from '../core/keys.js';
+import { Keys, codeOf, converting } from '../core/keys.js';
 import { InvUI } from './invui.js';
+import { trapTab } from './invkeys.js';
 import { Panes, resetHubState } from './hubparts.js';
-import { svg, post, safe, isTouch } from './kitui.js';
+import { svg, post, safe, isIOS, isTouch } from './kitui.js';
 import { settingsHTML, bindSettings, flushSettingsSave, updateSettingsCloud } from './settingsui.js';
 import { claimableCount } from './jobsui.js';
 import { Result } from './resultui.js';
@@ -294,11 +295,14 @@ function offerNews() {
   }, 450);                                                     // the second half of a double tap on the title is over
 }
 
-// ------------------------------------------------------------------ the back button of Android
+// ------------------------------------------------------------------ the back button of Android, the thumb button of a mouse
 // It goes one step back in the game, as Escape does, instead of leaving the page: in a fight that would cost all the player
-// carries. Every touch keeps one step in the browser's history for it. Not on iOS: such a step would wake the swipe from
-// the edge, right under the left stick.
-const armBack = () => { if (history.state !== 'fog') safe(() => history.pushState('fog', '')); };
+// carries. Every touch, click or key keeps one step in the browser's history for it, but not the press that is itself on its way
+// back (the thumb button, Alt or Cmd with an arrow). Not on iPhone and iPad: such a step would wake the swipe from the edge, right
+// under the left stick.
+const armBack = (e) => { if (!(e && (e.button > 2 || e.altKey || e.metaKey || e.ctrlKey)) && history.state !== 'fog') safe(() => history.pushState('fog', '')); };
+/** Is there such a button here: on Android always, elsewhere with a mouse? */
+const goesBack = () => { try { return /Android/.test(navigator.userAgent) || (!isIOS() && matchMedia('(any-pointer: fine)').matches); } catch (e) { return false; } };
 function onBack(e) {
   if (e.state === 'fog') return;                                             // a step forward
   if (G.screen === 'raid' && !modalOpen()) App.raidBack();
@@ -306,7 +310,7 @@ function onBack(e) {
   armBack();
 }
 
-/** One step back, as Escape does it, and where nothing takes the key on to the first tab of the hub. Returns whether there was one. */
+/** One step back, as Escape does it. Returns whether there was one. */
 function stepBack() {
   const raid = G.screen === 'raid';
   if (raid && settingsOpen) { App.raidBack(); return true; }
@@ -314,11 +318,7 @@ function stepBack() {
   const key = (type) => at.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
   const taken = !key('keydown');
   key('keyup');
-  if (taken || raid) return true;
-  if (G.screen === 'result') Result.home();
-  else if (G.screen === 'hub' && !modalOpen() && curTab !== 'deploy') { App.sfx('ui.tab'); setTab('deploy'); }
-  else return false;
-  return true;
+  return taken || raid;
 }
 
 // ------------------------------------------------------------------ keyboard (desktop)
@@ -327,13 +327,15 @@ function onKey(e) {
   if (modalOpen()) return;
   const t = e.target;
   const tag = t && t.tagName;
-  if (tag === 'INPUT' && e.key === 'Escape' && !e.isComposing) { t.blur(); return; }     // out of the field first
+  if (tag === 'INPUT' && e.key === 'Escape' && !converting(e)) { t.blur(); return; }     // out of the field first
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
-  else if (G.screen === 'result' && e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); Result.home(); }
-  else if (G.screen === 'hub' && e.key === 'Escape' && trail.length) { e.preventDefault(); goBack(); }
-  else if (G.screen === 'hub' && e.key >= '1' && e.key <= String(TAB_IDS.length)) {
-    const id = TAB_IDS[Number(e.key) - 1];
+  else if (G.screen === 'result' && (e.key === 'Escape' || (e.key === 'Enter' && !(t && t.closest && t.closest('button'))))) {
+    e.preventDefault();
+    if (!document.body.classList.contains('scr-fresh')) Result.home();                    // not with the key that was meant for the raid
+  } else if (G.screen === 'hub' && e.key === 'Escape') { if (trail.length || curTab !== 'deploy') { e.preventDefault(); if (trail.length) goBack(); else { App.sfx('ui.tab'); setTab('deploy'); } } }
+  else if (G.screen === 'hub') {
+    const n = /^Digit([1-9])$/.exec(codeOf(e)) || /^([1-9])$/.exec(e.key), id = n && TAB_IDS[n[1] - 1];     // the place of the key: the same with an IME and on a French keyboard
     if (id && id !== curTab) { App.sfx('ui.tab'); trail.length = 0; setTab(id); }
   }
 }
@@ -357,12 +359,16 @@ function openSettingsDialog() {
     bindSettings(root);
     let done = false;
     const obs = new MutationObserver(() => { if (!root.isConnected) finish(); });
-    const key = (e) => { if (!e.defaultPrevented && e.key === 'Escape' && G.screen !== 'raid') { e.preventDefault(); finish(); } };
+    const key = (e) => {
+      if (e.defaultPrevented || !root.isConnected) return;
+      if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); trapTab(root, e.shiftKey); }      // in a raid it would open the bags
+      else if (e.key === 'Escape' && G.screen !== 'raid') { e.preventDefault(); e.stopPropagation(); finish(); }
+    };
     function finish() {
       if (done) return;
       done = true;
       obs.disconnect();
-      window.removeEventListener('keydown', key);
+      window.removeEventListener('keydown', key, true);
       flushSettingsSave();
       if (root.isConnected) { m.classList.remove('on'); m.innerHTML = ''; }
       settingsOpen = null;
@@ -371,7 +377,7 @@ function openSettingsDialog() {
     }
     root.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) { App.sfx('ui_click'); finish(); } });
     obs.observe(m, { childList: true });
-    window.addEventListener('keydown', key);
+    window.addEventListener('keydown', key, true);
   });
   return settingsOpen;
 }
@@ -391,8 +397,8 @@ export const Screens = {
     document.body.classList.toggle('touch', isTouch());
     window.addEventListener('keydown', onKey);
     for (const ev of ['pad_used', 'keys_used']) on(ev, () => { const el = R.title && R.title.querySelector('.ti-start-tx'); if (el) el.innerHTML = startWord(); });
-    if (/Android/.test(navigator.userAgent)) {
-      window.addEventListener('pointerup', armBack, { capture: true, passive: true });
+    if (goesBack()) {
+      for (const ev of ['pointerup', 'keydown']) window.addEventListener(ev, armBack, { capture: true, passive: true });
       window.addEventListener('popstate', onBack);
     }
     updateCloud();

@@ -17,6 +17,8 @@
 .hud-keys .pgs { display: inline-flex; }
 .hud-keys .pg { height: 19px; vertical-align: 0; }
 /* 設定 → キーの表示 */
+/* what a finger taps lies in the field of fire of a mouse: B, N and Q do the same */
+#hud.keys :is(.hud-st, .ht-guide, .hud-wp) { pointer-events: none; }
 body.keysoff #hud.keys :is(.hp-key, .hw-k, .hud-keys, .ha .pgs) { display: none; }
 body.hudkeys #fps { right: auto; left: calc((var(--safe-l) + 12px) * var(--z, 1)); bottom: calc((var(--safe-b) + 40px) * var(--z, 1)); transform-origin: 0 100%; }
 

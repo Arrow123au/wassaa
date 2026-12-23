@@ -25,6 +25,8 @@ const SHIFT = /^Shift(Left|Right)$/;
 const BY_KEY = { Escape: 'Escape', Esc: 'Escape', Tab: 'Tab', Enter: 'Enter', ' ': 'Space', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft' };
 
 export const codeOf = (e) => e.code || BY_KEY[e.key] || '';
+/** Is a word still being converted (Japanese input)? Then Enter and Esc belong to the IME; Safari says so only by the number of the key. */
+export const converting = (e) => e.isComposing || e.keyCode === 229;
 /** Can the key be given to the action? Shift alone only to 走る: anywhere else it would change what the next key writes. */
 export const keyFits = (code, action) => USABLE.test(code) || (action === 'sprint' && SHIFT.test(code));
 

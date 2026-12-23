@@ -283,6 +283,7 @@ const hub = withBags(hubBags, {
 
 const raidBags = () => (G.raid && InvUI.isOpen() ? Bags.s : null);
 const bags = withBags(raidBags, {
+  shut: 'inventory',
   on: () => { const s = raidBags(); return s && s.root ? layerOf(s) || s.root : null; },
   key: () => 'bags' + layerKey(raidBags()),
   first: (all) => firstIn(raidBags(), all),
@@ -301,6 +302,7 @@ const bags = withBags(raidBags, {
 // ------------------------------------------------------------------ the map
 const shutMap = () => HUD.toggleMap(G.raid);
 const map = {
+  shut: 'map',
   on: () => (G.raid && HUD.mapOpen() ? document.querySelector('#hud .hud-map') : null),
   key: () => 'map',
   // the button that has opened it closes it, also when it is one of the d-pad; × only when there is nothing in the ring to decide on
