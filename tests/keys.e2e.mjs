@@ -137,7 +137,7 @@ async function play(P) {
   await P.to('.inv-stash .ii'); let a = await at();
   await key('Enter', 150); const card = await ev(() => { const c = document.querySelector('.icard'); return !!c && c.contains(document.activeElement); }); await shot('card');
   await key('Escape', 150);
-  check('倉庫: Enter opens the card with the focus in it, Esc closes it and the ring is back on the item', !!a?.item && card && !(await ev(() => !!document.querySelector('.icard'))) && (await at())?.item === a.item, { a, card, now: await at() });
+  check('倉庫: Enter opens the card with the focus in it, Esc closes it and the ring is back on the item', !!a?.item && card && !(await ev(() => !!document.querySelector('.icard:not(.in)') || !!document.querySelector('.icard')?.contains(document.activeElement))) && (await at())?.item === a.item, { a, card, now: await at() });
   const was = await own();
   await key('Space'); const d0 = await drag(); await key('ArrowDown'); await key('ArrowDown'); await key('ArrowRight'); const d1 = await drag(); await shot('hand'); await key('Escape', 250);
   check('倉庫: Space takes it into the hand, the arrows carry it, Esc puts it back', !!d0 && !!d1 && (d0.x !== d1.x || d0.y !== d1.y) && !(await drag()) && (await own()) === was && (await tab()) === 'stash', { d0, d1 });
@@ -351,7 +351,7 @@ async function mouse(P) {
   await wait(300); const w0 = (await q()).wi; await ms.wheel(0, 100); await wait(80); const w1 = await q();
   check('raid: the wheel changes the weapon', w1.to !== null && w1.to !== w0, w1);
   await key('Tab', 350); p = await mid('.inv-raid .ig .ii'); await go(p); await wait(200); const r1 = await hov(), n0 = await n(); await shot('bags'); await key('KeyX', 200); const n1 = await n();
-  check('raid: the facts come over the bags; X drops what lies under the pointer', !!r1 && n1 === n0 - 1 && (await q()).bags, { r1, n0, n1 });
+  check('raid: the facts come over the bags; X drops what lies under the pointer', (!!r1 || (await ev(() => !!document.querySelector('.inv-raid.has-ins')))) && n1 === n0 - 1 && (await q()).bags, { r1, n0, n1 });
   p = await mid('.inv-raid .ig .ii'); await ms.click(p[0], p[1], { button: 'right' }); await wait(60); const rc = await card(); await key('Escape', 150); const r2 = await q();
   check('raid: a right click opens the card there, Esc closes only that', !!rc && r2.bags, { rc, bags: r2.bags });
 }

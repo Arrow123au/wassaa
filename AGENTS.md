@@ -59,7 +59,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
 | 更新案内・作業台・図鑑、調査、地域限定の幻、漂着物の交換、「詰めて取る」の E2E | `node tests/release.e2e.mjs`、`dive.e2e.mjs`、`tide.e2e.mjs`、`salvage.e2e.mjs`、`repack.e2e.mjs`（どれも `tests/`） |
 | 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
-| 拠点・リザルト・レイドの状態表示とヒントの E2E（9つの画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
+| 拠点・リザルト・レイドの状態表示とヒントの E2E（13の画面サイズ、ノッチの余白、動きを減らす設定） | `node tests/hub.e2e.mjs` |
 | 霧中通信 E2E（4マップで受信から納品まで） | `node tests/signal.e2e.mjs` |
 | タイトル・曲・記録・リザルト E2E | `node tests/presentation.e2e.mjs` |
 | レイドの HUD の重なり・はみ出し（全サイズ・左右・大きさ 3 段階、`--shots=<dir>` で画像） | `node tests/hudlayout.mjs` |

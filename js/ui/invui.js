@@ -42,6 +42,7 @@ import { Hover } from './hover.js';
 import { codeOf } from '../core/keys.js';
 import { ModPane } from './modui.js';
 import { factLine } from './itemfacts.js';
+import { Inspector } from './invins.js';
 
 // ------------------------------------------------------------------ constants
 const LONG_MS = 300;          // long-press to lift an item (touch / pen)
@@ -52,6 +53,7 @@ const CONFIRM_SELL = 5000;    // ask before selling items worth this much
 const SIG_EVERY = 0.15;       // s between checks for changes made outside the UI (reload, heal, damage)
 const EDGE_DWELL = 220;       // ms a dragged item rests near a column edge before the column auto-scrolls
 const LOOT_COLS = 6;          // a wider grid (a corpse) is shown packed into this many columns
+const INS_MIN = 270, INS_MAX = 380, INS_CELL = 42, INS_H = 560;   // the inspector: px of its width, the cells and the height it wants beside it
 const LOW = 430;              // px of height below which everything is laid out tighter (phones held sideways)
 const first = (type) => Object.values(ITEMS).find((d) => d.type === type && !d.issue && !d.missing);
 const SLOT_SIL = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', aux: first('aux')?.id, armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
@@ -92,6 +94,7 @@ class Session {
     this.pane = null;          // { kind, el, act?, layout?, destroy? }: workbench, filters, order, sale, weight
     this.open = false;
     this.cardEl = null; this.cardIt = null;
+    this.ins = { on: false, card: null, chosen: () => false };   // the inspector (invins.js), once the page is built
     this.said = []; this.saidAt = 0;   // hub: the messages on the screen, and when the last one came
     this.sigT = 0; this.lastHurt = 99; this.msgT = 0; this.slotSigV = NaN;
     this.touched = new Set(); this.slotsTouched = false;
@@ -153,6 +156,7 @@ class Session {
     }
     if (p && p.jams && p.jams.has(it)) flags += '<b>詰</b>';
     if (!view && this.idleWhy(it, null)) cls += ' idle';
+    if (this.ins && this.ins.chosen(it)) cls += ' sel';
     return { cls, flags, slot: !view };
   }
   /** Is one of the guns the player wears chambered for it? */
@@ -1031,13 +1035,13 @@ class Session {
     this.renderTotals();
     if (this.pane && this.pane.kind === 'mod' && !this.locate(this.pane.gun)) this.closePane();
     if (this.onBody()) this.pane.refresh();
-    if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
-    else if (this.cardEl && this.cardIt) this.openCard(this.cardIt, null, true);
+    this.freshCard();
   }
 
   // ---------------------------------------------------------- DOM: build
   buildCommon(root) {
     this.root = root;
+    this.ins = new Inspector(this);
     this.slots = {};
     const slotBox = h('div', 'inv-slots');
     slotBox.tabIndex = 0; slotBox.setAttribute('role', 'group'); slotBox.setAttribute('aria-label', '装備');
@@ -1161,7 +1165,7 @@ class Session {
     loot.append(lh, this.lootScroll, this.groundEl);
     this.lootCol = loot;
     this.lootHead = lh;
-    body.append(self, loot);
+    body.append(self, loot, this.ins.el);
     this.msgEl = h('div', 'inv-msg');
     this.flashEl = h('div', 'inv-flash');
     this.hitEl = h('div', 'inv-hit');
@@ -1221,7 +1225,7 @@ class Session {
     this.noneEl.hidden = true;
     st.append(sh, this.stowEl, this.stashScroll);
     this.stashCol = st;
-    body.append(self, st);
+    body.append(self, st, this.ins.el);
     root.appendChild(body);
     this.carriedCol.appendChild(this.carriedBox);
     this.stashView = new GridView(this, 'stash', '倉庫');
@@ -1275,29 +1279,41 @@ class Session {
     const bpW = inv && inv.backpack && gridOk(inv.backpack.g) ? inv.backpack.g.w : 0;
     const rigW = inv && inv.rig && gridOk(inv.rig.g) ? inv.rig.g.w : 0;
     const carriedCols = Math.max(6, bpW, rigW);
-    let layout, cell, maxCell = W >= 1000 && H >= 600 ? 56 : 48;
+    let layout, cell, maxCell = W >= 1500 && H >= 740 ? 64 : W >= 1000 && H >= 600 ? 56 : 48, insW = 0;
+    // px left for the inspector (invins.js) beside `n` columns of cells; a bigger bag makes the cells smaller, but does not drive it away
+    const tall = W >= 600 && H >= 700 && W < H * 1.05 && !(this.mode === 'hub' && W >= 1020 && W >= H);   // a tablet upright
+    const withIns = (fixed, n) => {
+      if (W < 1020 || H < INS_H || (W - fixed - INS_MIN) / (n + 6) < INS_CELL) return 0;
+      const want = Math.min(INS_MAX, Math.max(INS_MIN, Math.round(INS_MIN + (W - 1250) * 0.16)));
+      const c = Math.max(INS_CELL - 6, Math.min(maxCell, Math.floor((W - fixed - want) / (n + carriedCols))));
+      insW = Math.min(INS_MAX, Math.floor(W - fixed - c * (n + carriedCols)));
+      return insW >= INS_MIN - 24 ? c : (insW = 0);
+    };
     if (this.mode === 'raid') {
       const lg = this.lootGrid;
       const lootCols = lg ? Math.max(4, Math.min(LOOT_COLS, lg.w)) : 5;
-      if (W >= 560 && W >= H * 1.05) {
+      if ((cell = withIns(116, 3 + LOOT_COLS))) layout = 'land';
+      else if (W >= 560 && W >= H * 1.05) {
         layout = 'land';
         // slots column ≈ 3 cells, carried, loot; fixed px: paddings, gaps, borders
         cell = Math.floor((W - (H <= LOW ? 84 : 90)) / (3 + carriedCols + lootCols));   // the paddings of .low are smaller
       } else {
         layout = 'port';
         cell = Math.floor((W - 32) / Math.max(carriedCols, lootCols));
+        if (tall) { maxCell = 64; cell = Math.min(cell, Math.floor((W - 232) / 8)); }   // beside the box its name and buttons, beside the bags what is worn
       }
       cell = Math.max(layout === 'land' ? 26 : 32, Math.min(maxCell, cell));
     } else {
       if (W >= 1020 && W >= H) {
         layout = 'wide';
-        cell = Math.floor((W - 110) / (3.1 + carriedCols + 10));
+        cell = withIns(138, 3.1 + 10) || Math.floor((W - 110) / (3.1 + carriedCols + 10));
       } else if (W >= 480 && W >= H * 1.05) {   // landscape phones (the SE's hub pane is ~590 px wide)
         layout = 'land';
         cell = Math.floor((W - (H <= LOW ? 62 : 84)) / (carriedCols + 10));   // the paddings of .low are smaller
       } else {
         layout = 'port';
         cell = Math.floor((W - 30) / 10);
+        if (tall) maxCell = 72;
       }
       cell = Math.max(layout === 'land' ? 25 : 28, Math.min(maxCell, cell));
     }
@@ -1307,6 +1323,13 @@ class Session {
     root.classList.toggle('short', short);
     let tile = short ? 46 : Math.max(this.mode === 'hub' ? 52 : 48, Math.round(cell * (layout === 'port' ? 1.75 : 1.5)));   // hub: tiles stay readable
     if (this.mode === 'raid' && layout === 'land') tile = Math.max(48, Math.min(tile, Math.floor((H - 96) / 4.6)));   // two guns and three rows are in sight at once
+    if (tall && layout === 'port') tile = Math.max(52, Math.min(112, Math.floor((H * 0.5 - (this.mode === 'hub' ? 134 : 60)) / 4.6)));   // the same beside the bags, in the upper half
+    if (insW && this.mode === 'hub') tile = Math.max(72, tile);
+    root.classList.toggle('tall', tall && layout === 'port');
+    root.classList.toggle('roomy', layout !== 'port' && W >= 960 && H >= 520);
+    if (this.ins.on && !insW && this.cardEl) this.closeCard();
+    this.ins.set(insW > 0);
+    if (insW) root.style.setProperty('--ins', insW + 'px');
     const changed = layout !== this.layout || cell !== this.cell || tile !== this.tile;
     if (layout !== this.layout) {
       root.classList.remove('land', 'port', 'wide');
@@ -1456,7 +1479,8 @@ class Session {
   setLoot(l) {
     const prevW = this.lootView.grid ? this.lootView.grid.w : -1;
     this.syncLoot();
-    if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
+    if (this.ins.on) this.freshCard();
+    else if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
     const w = l && l.grid ? l.grid.w : -1;
     if (w !== prevW) this.scheduleLayout();
   }
@@ -1630,7 +1654,7 @@ class Session {
   }
   paintRow(el, r) {
     el._it = r.its[0];
-    el.className = 'lr r' + rarOf(r.d) + (drag && r.its.includes(drag.it) ? ' drag-src' : '');
+    el.className = 'lr r' + rarOf(r.d) + (drag && r.its.includes(drag.it) ? ' drag-src' : '') + (this.ins.chosen(r.its[0]) ? ' sel' : '');
     setIcon(el._img, r.d, 0, 40);
     el._n.innerHTML = '';
     el._n.append(r.d.name, ...(r.n > 1 ? [h('span', 'num', '×' + r.n)] : []));
@@ -1733,7 +1757,7 @@ class Session {
       this.renderTotals();
       const m = this.pane && this.pane.kind === 'mod' ? this.pane : null;
       if (m) { if (this.locate(m.gun)) m.refresh(); else this.closePane(); }
-      if (this.cardEl && this.cardIt) { if (!this.locate(this.cardIt)) this.closeCard(); else this.openCard(this.cardIt, null, true); }
+      this.freshCard();
     }
   }
 
@@ -1844,10 +1868,21 @@ class Session {
   shownName() { return look.query.trim() ? '「' + look.query.trim() + '」で見つけた物' : look.filter === 'all' ? '倉庫のすべて' : filterName(look.filter); }
 
   // ---------------------------------------------------------- item card
+  /** Something has changed: the card is written anew, or closes when its item is gone. */
+  freshCard() {
+    const it = this.cardEl ? this.cardIt : null, there = !!it && !!this.locate(it);
+    if (this.ins.on) {
+      this.ins.sync();
+      if (there) this.cardEl = this.ins.card;
+    }
+    if (it && !there) this.closeCard();
+    else if (it && !this.ins.on) this.openCard(it, null, true);
+  }
+
   closeCard() {
     const it = this.cardIt, held = !!this.cardEl && this.cardEl.contains(document.activeElement);
-    if (this.cardEl) { this.cardEl.remove(); this.cardEl = null; }
-    this.cardIt = null;
+    if (this.cardEl && this.cardEl !== this.ins.card) this.cardEl.remove();
+    this.cardEl = this.cardIt = null;
     if (held) leaveTo(this.elOf(it), this.root);   // the keyboard goes back to the item
     watchBack();
   }
@@ -1855,7 +1890,7 @@ class Session {
   /** After a resize / rotation: two halves on a low screen, sheet mode below 560 px, otherwise re-place and clamp inside the overlay. */
   refitCard() {
     const card = this.cardEl, root = this.root;
-    if (!card || !root) return;
+    if (!card || !root || card === this.ins.card) return;
     const W = root.clientWidth;
     card.classList.toggle('wide2', !!this.low);
     if (W < 560) {
@@ -1876,6 +1911,7 @@ class Session {
 
   /**
    * Show details + actions for an item. anchor = element to sit next to (null keeps the current spot).
+   * Where the inspector is, the card stands there already, and this only leads the keyboard and the controller into it.
    * @param {object} it @param {HTMLElement|null} anchor @param {boolean} [keep] refresh in place
    */
   openCard(it, anchor, keep) {
@@ -1883,6 +1919,12 @@ class Session {
     const loc = this.locate(it);
     if (!loc) { this.closeCard(); return; }
     if (!keep) this.hush();
+    if (this.ins.on) {
+      this.ins.choose(it);
+      this.cardEl = this.ins.card; this.cardIt = it;
+      watchBack();
+      return;
+    }
     const prev = this.cardEl;
     const prevPos = keep && prev ? { l: prev.style.left, t: prev.style.top, sheet: prev.classList.contains('sheet') } : null;
     // a refresh in place keeps the split row (and its value) and the card's scroll position
@@ -1917,7 +1959,7 @@ class Session {
   /** Keep the card inside the overlay after its content changed (split row shown / hidden). */
   fitCard(toEnd) {
     const card = this.cardEl, root = this.root;
-    if (!card || !root) return;
+    if (!card || !root || card === this.ins.card) return;
     if (!card.classList.contains('sheet')) {
       const H = root.clientHeight, ch = card.offsetHeight;
       const t = parseFloat(card.style.top) || 0;
@@ -1973,7 +2015,7 @@ class Session {
   }
 
   cardAction(a, b) {
-    const it = this.cardIt;
+    const card = b.closest('.icard'), it = card ? card._it : this.cardIt;
     if (a === 'close') { this.closeCard(); return; }
     if (!it) return;
     switch (a) {
@@ -1997,19 +2039,19 @@ class Session {
       case 'sellkind': this.sellKind(it); break;
       case 'unload': this.unload(it); break;
       case 'split': {
-        const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
-        const acts = this.cardEl && this.cardEl.querySelector('.icard-act');
-        if (sp && acts) { sp.hidden = false; acts.hidden = true; this.fitCard(true); this.cardEl._range.focus({ preventScroll: true }); }
+        const sp = card && card.querySelector('.icard-split');
+        const acts = card && card.querySelector('.icard-act');
+        if (sp && acts) { sp.hidden = false; acts.hidden = true; this.fitCard(true); card._range.focus({ preventScroll: true }); }
         break;
       }
       case 'splitback': {
-        const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
-        const acts = this.cardEl && this.cardEl.querySelector('.icard-act');
-        if (sp && acts) { sp.hidden = true; acts.hidden = false; this.fitCard(false); focusIn(this.cardEl, 'c-split'); }
+        const sp = card && card.querySelector('.icard-split');
+        const acts = card && card.querySelector('.icard-act');
+        if (sp && acts) { sp.hidden = true; acts.hidden = false; this.fitCard(false); focusIn(card, 'c-split'); }
         break;
       }
       case 'splitgo': {
-        const n = this.cardEl && this.cardEl._range ? Number(this.cardEl._range.value) : 0;
+        const n = card && card._range ? Number(card._range.value) : 0;
         if (this.split(it, n)) this.closeCard();
         break;
       }
@@ -2253,7 +2295,7 @@ function onTap(p) {
     if (lastTap === lt) lastTap = null;
     if (!lt.s.root || drag) return;
     App.sfx('ui_click');
-    lt.s.openCard(lt.it, lt.el.isConnected ? lt.el : null);
+    if (lt.s.ins.on) lt.s.ins.choose(lt.it); else lt.s.openCard(lt.it, lt.el.isConnected ? lt.el : null);
   }, DBL_MS);
   lastTap = lt;
 }

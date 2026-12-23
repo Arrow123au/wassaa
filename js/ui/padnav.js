@@ -80,7 +80,9 @@ function seen(el) {
   }
   return r.r - r.l > 2 && r.b - r.t > 2 ? r : null;
 }
-const things = () => [...rootEl.querySelectorAll(SEL)].filter(usable);
+/** The inspector beside the bags (invins.js) is a card like any other: ✕ on an item goes into it, no direction does. */
+const beside = (el) => !!el.closest('.inv-ins') && !rootEl.closest('.inv-ins');
+const things = () => [...rootEl.querySelectorAll(SEL)].filter((el) => usable(el) && !beside(el));
 
 const ASIDE = 1200;                                                       // what sideways means a thing that is not beside it
 /**

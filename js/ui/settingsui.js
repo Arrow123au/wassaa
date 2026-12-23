@@ -291,9 +291,20 @@ export function updateSettingsCloud(root, status) {
   if (el) el.textContent = CLOUD_TEXT[status] || '';
 }
 
+/** A wide pane: the sections in two columns of about the same height, in their order (first the left one, down, then the right). */
+function twoColumns(st) {
+  const secs = [...st.querySelectorAll(':scope > .st-sec')], high = secs.map((x) => x.offsetHeight), all = high.reduce((a, b) => a + b, 0);
+  const box = document.createElement('div'), cols = [0, 1].map(() => { const c = document.createElement('div'); c.className = 'st-col'; box.append(c); return c; });
+  box.className = 'st-two';
+  let y = 0;
+  secs.forEach((x, i) => { cols[y + high[i] / 2 < all / 2 ? 0 : 1].append(x); y += high[i]; });
+  st.prepend(box);
+}
+
 export const Settings = {
   render(el) {
     setHTML(el, '<div class="st-wrap">' + settingsHTML({}) + '</div>');
+    if (el.closest('.rm-lg')) twoColumns(el.querySelector('.st'));
     bindSettings(el);
   },
 };

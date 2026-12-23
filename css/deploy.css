@@ -2,6 +2,7 @@
 
 .dp { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
 .dp-scroll { display: contents; }
+.dp-side { display: none; }
 .dp-left { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .dp-right { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .dp-cta { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
@@ -326,3 +327,34 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 #scr-hub .dp-back { padding: 6px; }
 @container (max-width: 270px) { .lo-ghost:nth-child(n+2) { display: none; } }
 @container (max-width: 270px) { .dp-back .nw-ic { display: none; } .dp-back .nw { padding-left: 10px; } }
+
+/* ---------------------------------------------------------------- large windows (classes of .hub-main: js/ui/room.js) */
+.rm-lg .dp-map-body { grid-template-columns: minmax(0, 1.5fr) minmax(190px, 1fr); gap: 18px; }
+.rm-xl .dp-facts, .rm-up .dp-facts { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.25fr); gap: 4px 14px; }
+.rm-lg .dp { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: minmax(0, max-content) auto minmax(0, 1fr); gap: 14px; }   /* 出撃する stands under the map, however tall the window is */
+.rm-lg .dp-left { grid-row: 1 / span 3; }
+/* gear | where to, and off | the radio, the news, the tips */
+.rm-lg .dp.apart { grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.4fr) minmax(290px, 0.8fr); gap: 16px; max-width: 1560px; margin: 0 auto; }
+.dp.apart .dp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.rm-lg .dp.apart .dp-side { grid-column: 3; grid-row: 1 / span 3; }
+.rm-xl:not(.rm-xx) .dp.apart .lo-list { gap: 4px; }
+.rm-xl:not(.rm-xx) .dp.apart .lo-row { min-height: 48px; padding-top: 2px; padding-bottom: 2px; }
+.rm-xl:not(.rm-xx) .dp.apart .lo-slot em { display: none; }
+.rm-xl:not(.rm-xx) .dp.apart .lo-grids { gap: 10px 16px; }
+.rm-xl .dp.apart .dp-map-body { grid-template-columns: minmax(0, 1.75fr) minmax(190px, 1fr); }
+.rm-xl .ex-name, .rm-xl .dp-choice { font-size: 14px; }
+.rm-xx .dp-ex { gap: 13px; }
+.rm-xx .ex-name { font-size: 15px; }
+.rm-xx .ex-k, .rm-xx .zn { font-size: 13px; }
+/* a tablet upright: the map over the whole width, below it the gear beside the rest */
+.rm-up .dp { gap: 12px; }
+.rm-up .dp-scroll { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 12px; }
+.rm-up .dp-right { display: flex; grid-column: 1 / -1; order: -1; overflow: visible; }
+.rm-up .dp.apart .dp-left { display: flex; grid-row: auto; overflow: visible; }
+.rm-up .dp-side { overflow: visible; }
+.rm-up .dp-map-body { grid-template-columns: minmax(0, 1.25fr) minmax(200px, 1fr); gap: 20px; }
+.rm-up .dp-choice { font-size: 15px; }
+.rm-up .ex-name { font-size: 15px; }
+.rm-up .ex-k, .rm-up .zn { font-size: 13px; }
+.rm-up .dp-ex { gap: 13px; }
+.rm-up .dp-go { min-height: 62px; }

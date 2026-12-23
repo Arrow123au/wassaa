@@ -235,7 +235,7 @@ export class ModPane {
   layout() {
     const st = this.stage, W = st.clientWidth, H = st.clientHeight, d = def(this.gun);
     if (!W || !H) return;
-    const tile = this.tiles.st.offsetHeight, room = H - tile * 2 - 8, k = Math.min((W - 8) / d.w, room / d.h, 92), w = Math.round(d.w * k), hh = Math.round(d.h * k);
+    const tile = this.tiles.st.offsetHeight, room = H - tile * 2 - 8, k = Math.min((W - 8) / d.w, room / d.h, 170), w = Math.round(d.w * k), hh = Math.round(d.h * k);
     const x = Math.round((W - w) / 2), y = Math.round((H - hh) / 2), src = iconSrc(d, 0, Math.max(40, Math.ceil(k / 8) * 8));
     if (src) { this.img.src = src; this.img.hidden = false; } else this.img.hidden = true;
     Object.assign(this.img.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' });

@@ -1,5 +1,6 @@
 // The screen after a raid: what came home, what was lost and what comes back, the wounds, the jobs, the 図鑑, XP. Everything is
 // worked out by applyRaidResult (js/game/profile.js) before; this only shows it. js/ui/screens.js calls Result.
+import { watchRoom } from './room.js';
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
@@ -74,6 +75,7 @@ function woundsHTML(p, kind) {
 
 function render(root, arg) {
   const token = ++resultToken;
+  root._room?.();
   const a = arg && arg.result ? arg : G.lastResult;
   count.list.length = 0;
   if (!a || !a.result) {
@@ -320,6 +322,7 @@ function goHome() {
 }
 
 function bindResult(root) {
+  root._room = watchRoom(root);
   root.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled || !root.contains(b)) return;

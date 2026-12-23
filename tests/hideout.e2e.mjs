@@ -377,7 +377,7 @@ try {
       }, [root, id]);
       if (!at) return 'no ' + id;
       await page.mouse.click(at.x, at.y);
-      await waitFor(page, (r) => !!document.querySelector(r + ' .icard'), root, 2000);
+      await waitFor(page, ([r, i]) => { const c = document.querySelector(r + ' .icard'); return !!c && (!c._it || c._it.id === i); }, [root, id], 2000);   // the inspector shows the last item until this one is chosen
       const t = await page.evaluate((r) => {
         const row = [...document.querySelectorAll(r + ' .icard .icard-st > div')].find((d) => (d.querySelector('dt') || {}).textContent === '使用時間');
         const dd = row && row.querySelector('dd');

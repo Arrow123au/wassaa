@@ -154,3 +154,19 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
   .rs-t > b, .rs-t .num { font-size: 19px; }
   .rs-t:not(.big) .long { font-size: 16px; }
 }
+
+/* large windows (js/ui/room.js): one block in the middle, with the way home right under it */
+.rm-lg .rs, .rm-up .rs { justify-content: center; }
+.rm-lg .rs-body, .rm-up .rs-body { flex: 0 1 auto; }
+.rm-lg .rs-body, .rm-lg .rs-foot { padding-left: max(32px, 50% - 650px); padding-right: max(32px, 50% - 650px); }
+.rm-lg .rs-foot, .rm-up .rs-foot { padding-top: 16px; padding-bottom: calc(var(--safe-b) + 22px); border-top: 0; background: none; }
+.rm-lg .rs-home { min-width: 280px; }
+.rm-lg .rs-title { font-size: clamp(44px, 6 * var(--vh, 1vh) + 1.4 * var(--vw, 1vw), 72px); }
+.rm-lg .rs-grid { gap: 18px; margin-top: 18px; }
+.rm-xl .rs-main, .rm-xl .rs-side { gap: 12px; }
+.rm-xl .rs-t { padding: 12px 16px; }
+.rm-xl .rs-t > b, .rm-xl .rs-t .num { font-size: 30px; }
+.rm-xl .rs-t.big > b { font-size: 42px; }
+.rm-up .rs-body, .rm-up .rs-foot { padding-left: max(28px, 50% - 380px); padding-right: max(28px, 50% - 380px); }
+.rm-up .rs-tiles, .rm-up .rs-grid, .rm-up .rs-main, .rm-up .rs-side { gap: 12px; }
+.rm-up .rs-t, .rm-up .rs-t.big, .rm-up .rs-t.kills { padding: 13px 16px; }

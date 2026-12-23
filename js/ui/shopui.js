@@ -238,7 +238,7 @@ export const Trade = {
         mount = (pane) => {
           const box = pane.querySelector('.tr-win'), two = box.clientWidth >= 860, wide = !two && box.clientWidth >= 680;
           box.classList.toggle('wide', wide);
-          const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: wide ? 66 : 118, min: two ? 400 : 0, gap: 6, html: (i) => barterRow(rows[i]) });
+          const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: wide ? 66 : 118, min: two ? 380 : 0, gap: 6, html: (i) => barterRow(rows[i]) });
           const at = rows.findIndex((o) => o.row.id === trade.found);
           if (at >= 0) { l.show(at)?.firstChild.classList.add('found'); trade.found = null; }
         };
@@ -259,7 +259,7 @@ export const Trade = {
       lastOf.sell = rows;
       if (rows.length) mount = (pane) => {
         const box = pane.querySelector('.tr-win'), slim = box.clientWidth < 330;   // a name of two lines and the marks below it need the higher row there
-        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: slim ? 72 : 64, min: 380, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
+        const l = longList(pane, box, pane.querySelector('.tr-list'), { n: rows.length, h: slim ? 72 : 64, min: box.clientWidth >= 640 ? 316 : 380, gap: 6, html: (i) => sellRow(rows[i], p, W, slim) });
         const at = trade.found ? rows.findIndex((r) => r.d.id === trade.found) : -1;
         if (at >= 0) l.show(at);
       };

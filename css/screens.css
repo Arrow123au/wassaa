@@ -303,6 +303,12 @@
 /* ================================================================ 設定 (settings: hub tab and dialog) */
 .st-wrap { max-width: 760px; }
 .st { display: flex; flex-direction: column; gap: 14px; }
+/* large windows (js/ui/room.js): two columns; which section stands where is settled once, so that nothing jumps when one is opened */
+.st-two { display: contents; }
+.rm-lg .st-wrap { max-width: 1220px; margin: 0 auto; }
+.rm-up .st-wrap { margin: 0 auto; }
+.rm-lg .st-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+.rm-lg .st-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .st-sec { display: flex; flex-direction: column; padding: 4px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(18, 27, 25, 0.86); }
 .st-h { margin: 8px 0 2px; color: var(--mist-2); font: 700 12px/1.2 var(--f-jp); }
 .st-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 54px; padding: 6px 0; border-top: 1px solid rgba(159, 179, 171, 0.1); }

@@ -25,7 +25,7 @@ let box = null, over = null, timer = 0, x = 0, y = 0, goneT = -1e9, listening = 
 function under(t) {
   if (!t || !t.closest) return null;
   const el = t.closest('.ii, .lr');
-  if (el) return el._it && !el.closest('.has-ins') && !el.closest('.dragging') ? { el, it: el._it } : null;
+  if (el) return el._it && !el.closest('.dragging') ? { el, it: el._it } : null;
   const row = t.closest(GOODS);
   if (!row || !row.closest('[data-pane="trade"]')) return null;
   const own = row.querySelector('[data-u]'), p = G.profile;
@@ -88,6 +88,7 @@ function hide() {
 function show() {
   timer = 0;
   if (!over || !over.el.isConnected || (over.el.classList.contains('ii') && over.el._it !== over.it)) { over = null; return; }
+  if (over.el.closest('.has-ins')) return;                                    // the column beside the grids says it; a key still means this item
   if (!box) { box = document.createElement('div'); box.id = 'hover'; box.setAttribute('aria-hidden', 'true'); document.body.append(box); }
   fill(over); box.classList.add('on'); place();
 }
@@ -96,7 +97,7 @@ function moved(e) {
   if (e.pointerType !== 'mouse' || e.buttons) { if (over) hide(); return; }
   x = e.clientX; y = e.clientY;
   if (over && over.el.contains(e.target) && (!over.el._it || over.el._it === over.it)) { if (box && box.classList.contains('on')) place(); return; }
-  const u = document.querySelector('.icard') ? null : under(e.target);     // an open card says all of it
+  const u = document.querySelector('.icard:not(.in)') ? null : under(e.target);     // an open card says all of it
   const warm = (box && box.classList.contains('on')) || performance.now() - goneT < 200;
   hide();
   if (u) { over = u; timer = setTimeout(show, warm ? NEXT : WAIT); }

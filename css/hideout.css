@@ -30,6 +30,9 @@
 
 /* ---- the chosen module */
 .ho-card { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.ho-side, .ho-use { display: contents; }
+.ho-use > * { order: 1; }
+.ho-next, .ho-max { order: 2; }
 .ho-h { display: flex; align-items: center; gap: 12px; }
 .ho-ic { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid var(--line); border-radius: 9px; background: rgba(8, 13, 12, 0.45); color: var(--bone); }
 #scr-hub .ho-ic .ic { width: 28px; height: 28px; }
@@ -227,3 +230,25 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
   .sv-filters { padding-top: 3px; }
   .sv-foot { padding: 6px 10px; }
 }
+
+/* large windows (js/ui/room.js): what the module is and what it costs to build on stay in sight beside what is made there */
+.rm-lg .ho { max-width: 1240px; margin: 0 auto; gap: 16px; }
+.rm-lg .ho-mod { padding-left: 14px; gap: 13px; }
+.rm-lg .ho-mod b { font-size: 14.5px; }
+.rm-lg .ho-mod small { font-size: 12px; }
+#scr-hub .rm-lg .ho-card { padding: 18px 20px 20px; }
+.rm-lg .ho-name { font-size: 21px; }
+.rm-lg .ho-card.solo .ho-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px 28px; }
+.rm-lg .ho-card.solo .ho-next, .rm-lg .ho-card.solo .ho-max { grid-column: 2; grid-row: 1 / span 2; margin: 0; padding: 2px 0 0 28px; border: 0; border-left: 1px solid var(--line); }
+.rm-xl .ho-card:not(.solo) { display: grid; grid-template-columns: minmax(270px, 0.62fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+.rm-xl .ho-card:not(.solo) .ho-side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; }
+.rm-xl .ho-card:not(.solo) .ho-use { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-left: 24px; border-left: 1px solid var(--line); }
+.rm-xl .ho-card:not(.solo) .ho-use { container-type: inline-size; }
+.rm-xl .ho-work .ho-jump { display: none; }   /* it is in sight */
+.rm-xl .ho-use > .ho-sub:first-child { padding-top: 0; border-top: 0; }
+.rm-xl .ho-card:not(.solo) .ho-cost { grid-template-columns: minmax(0, 1fr); }
+.rm-up .ho-mod { padding: 11px 4px 10px; }
+.rm-up .ho-mod b { font-size: 13px; }
+#scr-hub .rm-up .ho-card { padding: 16px 18px 18px; gap: 12px; }
+.rm-up .ho-name { font-size: 20px; }
+.rm-up .ho-card.solo .ho-up { max-width: 340px; margin-left: auto; }
