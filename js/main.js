@@ -11,7 +11,7 @@ import { newItem, def } from './game/itemutil.js';
 import { Raid } from './raid/raid.js';
 import { Input } from './core/input.js';
 import { Pad } from './core/pad.js';
-import { stayAwake } from './core/awake.js';
+import { stayAwake, awakeTouch, awakeWaits } from './core/awake.js';
 import { Audio } from './core/audio.js';
 import { FX } from './render/fx.js';
 import { Render } from './render/render.js';
@@ -109,6 +109,7 @@ function applySettings() {
   safe(() => Audio.setTune(s.tune), 'audio.tune');
   safe(() => Input.setLayout({ leftHanded: !!s.leftHanded, haptics: s.haptics !== false, scale: s.controlScale || 1, opacity: s.controlOpacity || 1 }), 'input.layout');
   safe(() => Pad.setOptions({ dead: s.padDead ?? 0.15, swap: !!s.padSwap, swapSticks: !!s.padSticks, rumble: s.padRumble !== false, signs: s.padSigns || 'auto', map: s.padMap }), 'pad.options');
+  awakeOn = s.padAwake !== false;
   safe(() => Render.setQuality(s.quality || 'med'), 'render.quality');
   // FX follows the renderer's effective level (it may have stepped down by itself on a slow phone)
   safe(() => { const rq = Render.quality ? Render.quality() : (s.quality || 'med'); FX.setQuality(rq === 'min' ? 'low' : rq); }, 'fx.quality');
@@ -336,7 +337,7 @@ function frame(now) {
 
 // ------------------------------------------------------------------ controller
 const AWAKE_MS = 180e3;   // so long after the last press the screen of the phone may go dark outside a raid
-let padT = -1e9, padCheck = 0, padMute = 0;
+let padT = -1e9, padCheck = 0, padMute = 0, padDark = 0, awakeOn = true;
 /** Poll the controller, let the menus have their presses; the raid gets what is left (Input.update). */
 function padFrame(now, dt) {
   Pad.poll(now);
@@ -351,7 +352,12 @@ function padFrame(now, dt) {
     }
   }
   PadNav.update(dt, now);
-  if (now - padCheck > 1000) { padCheck = now; stayAwake(Pad.state.used && !hidden && (now - padT < AWAKE_MS || (!!G.raid && !paused))); }
+  if (now - padCheck > 1000) {
+    padCheck = now;
+    stayAwake(Pad.state.used && !hidden && awakeOn && (now - padT < AWAKE_MS || (!!G.raid && !paused)), Audio.ctx);
+    padDark = padDark < 0 || !awakeWaits() ? Math.min(padDark, 0) : padDark + 1;   // -1: said once
+    if (padDark > 3) { padDark = -1; App.toast('画面が暗くならないよう、一度触れる', 'info'); }
+  }
 }
 
 /** One step back in the raid: out of the pause menu, the map or the bags, else into the pause menu. */
@@ -558,7 +564,7 @@ function wireEvents() {
     else if (!why) App.toast('コントローラーの接続が切れた', 'warn');
   });
 
-  const gesture = () => unlockAudio();
+  const gesture = () => { unlockAudio(); safe(() => awakeTouch(Audio.ctx), 'awake'); };
   for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, gesture, { capture: true, passive: true });
   window.addEventListener('gamepadconnected', () => safe(() => Audio.unlock(), 'audio.unlock'));   // the one moment in which Safari lets a controller start the sound
   window.addEventListener('pointerup', (e) => { if (G.screen === 'title' && e.pointerType === 'touch') tryFullscreen(); }, { capture: true, passive: true });

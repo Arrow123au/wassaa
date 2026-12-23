@@ -291,7 +291,10 @@ PS5 の DualSense を基準に作った。Xbox や Switch のコントローラ�
 - **持ち物**（`js/ui/padplaces.js`）：品の上で×は札、□は「次の場所へ移す」、△は手に持つ。手に持つと、方向キーで1マスずつ、右スティックで速く動く。×で置く、□で回す、L2・R2 で次の空きへ、○でやめる。
 - **文の中のボタン**：`signed('弾が詰まったら{do:reload}', tx)` のように書く。`{do:動作}` は割り当てどおりのボタン、`{ok}`・`{back}` は決定と戻る、`{ls}`・`{l1}` などはそのもの。○や△の字はフォントに入っていないので、絵で出す。
 - **手の持ち替え**：画面に触れる、マウスを動かす、キーを押すと、枠と下の案内は消える。もう一度コントローラーを使うと、最初の1回は枠を出すだけで、何も起きない。レイド中に接続が切れると、一時停止して理由を出す。
-- **画面を消さない**（`js/core/awake.js`）：画面に触れずに遊ぶので、放っておくとスマホの画面が消える。使っている間は消えないようにする。
+- **画面を暗くしない**（`js/core/awake.js`、設定 `padAwake`）：スマホは、コントローラーのボタンを「画面に触れた」とは数えない。放っておくと、レイドの途中で画面が消える。使っている間だけ、次の順に試す。
+  1. ブラウザの Wake Lock。
+  2. それが断られる場所（claude.ai の枠の中など）では、見えない場所で小さな動画を流す。Chrome は無音の動画でも画面を保つ。Safari と、iPhone のほかのブラウザは、**音の付いた動画でしか保たない**ので、無音の音声を1本付ける。その間、iPhone はページを動画の再生中とみなす。マナーモードでも音が鳴り、ほかのアプリの音楽は止まる。設定の説明にもそう出す。
+  3. Safari は、どちらも画面に触れた直後にしか許さない。そのため、触れるたびに `awakeTouch()` を呼ぶ。一度許されれば、あとは触れなくてよい。
 
 **ブラウザの違い**（2026-12-23 に仕様・ソース・不具合の記録を読んで調べたもの。**本物のコントローラーでは試していない**）
 
@@ -300,5 +303,6 @@ PS5 の DualSense を基準に作った。Xbox や Switch のコントローラ�
 - 振動は、Mac の Safari 16.4 以降と Chrome 148 以降、一部の Android と Linux だけ。Windows の Chrome では DualSense は震えない。Firefox には機能がない。
 - 標準の並びで渡さない古いブラウザ（Firefox 152 より前、Chrome 88 より前）でも、PS のコントローラーだけは並びを直して読む（`RAW`）。
 - 音は、最初に画面へ触れるまで出せないブラウザがある（Safari）。そのときだけ、画面に触れるよう知らせる。
+- 画面を保つ決まりは、WebKit の [`HTMLMediaElement::shouldDisableSleep()`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/HTMLMediaElement.cpp) と [`WakeLock::request()`](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/Modules/screen-wake-lock/WakeLock.cpp)、Chrome の [`VideoWakeLock::ShouldBeActive()`](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/html/media/video_wake_lock.cc) で読んだ。Linux の WebKit では、枠の中でも外でも、実際に画面が保たれるのを確かめた。**本物の iPhone では試していない。**
 
 **試し方**：本物がなくても、`navigator.getGamepads` を差し替えれば動く（`tests/pad.e2e.mjs`）。画面を足したら、同じファイルの `SCENES` にも足す。そこに並ぶすべての画面で、押せる物のすべてに枠が届くことを、5つの画面サイズで確かめている。

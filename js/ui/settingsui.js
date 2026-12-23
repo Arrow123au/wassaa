@@ -2,6 +2,7 @@
 import { App } from '../core/app.js';
 import { G, saveState } from '../core/state.js';
 import { Pad, PAD_MAP } from '../core/pad.js';
+import { awakeSounds } from '../core/awake.js';
 import { on } from '../core/events.js';
 import { esc } from '../core/util.js';
 import { TUNES, HUB_TUNES } from '../core/music.js';
@@ -30,6 +31,7 @@ function settingDefs(opts) {
     { sec: 'コントローラー' },
     { type: 'pad' },
     { k: 'padRumble', type: 'toggle', label: 'コントローラーの振動', note: 'iPhoneなど、|振動しない端末もある' },
+    { k: 'padAwake', type: 'toggle', label: '画面を暗くしない', note: awakeSounds() ? 'コントローラーで遊ぶ間。|マナーモード中も鳴り、|他アプリの音は止まる' : 'コントローラーで遊ぶ間、|触れなくても|消えない' },
     { k: 'padDead', type: 'range', label: 'スティックの遊び', note: '触れないのに動くときは|大きくする', min: 0.05, max: 0.35, step: 0.05, fmt: pct },
     { k: 'padSwap', type: 'toggle', label: '決定と戻るを入れ替える', note: 'いまは{ok}で決定、|{back}で戻る' },
     { k: 'padSticks', type: 'toggle', label: '左右のスティックを|入れ替える' },
@@ -50,7 +52,7 @@ function settingDefs(opts) {
   return list;
 }
 
-const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true, padRumble: true, padDead: 0.15, padSwap: false, padSticks: false, padSigns: 'auto' };
+const SET_DEFAULT = { vol: 0.8, sfx: 1, amb: 0.7, music: 0.6, tune: 'lantern', haptics: true, aimAssist: true, leftHanded: false, controlScale: 1, controlOpacity: 1, quality: 'med', shake: true, showFps: false, silentAudio: false, fullscreen: true, padRumble: true, padAwake: true, padDead: 0.15, padSwap: false, padSticks: false, padSigns: 'auto' };
 function getSetting(k) {
   const s = (G.profile && G.profile.settings) || {};
   return s[k] === undefined ? SET_DEFAULT[k] : s[k];

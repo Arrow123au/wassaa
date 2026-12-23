@@ -169,7 +169,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   stats: { raids, survived, kia, mia, kills:{stray,warden,rival,boss}, bestHaul, totalEarned, streak, bestStreak, unlocked, heads, far, time, guns:{[class]: kills} },
   settings: { vol, sfx, amb, music, tune:'lantern'|'lowtide'|'capehorn', haptics, aimAssist, leftHanded, quality:'low'|'med'|'high', showFps,
     voice, controlScale, controlOpacity, silentAudio, shake, fullscreen,
-    padSwap (○ decides), padRumble, padDead 0.05..0.35, padSticks (left and right changed over), padSigns:'auto'|'ps'|'xbox'|'nin', padMap: { [action]: button } | null },
+    padSwap (○ decides), padRumble, padAwake (the screen stays on), padDead 0.05..0.35, padSticks (left and right changed over), padSigns:'auto'|'ps'|'xbox'|'nin', padMap: { [action]: button } | null },
   flags: { map: 'port'|'refinery'|'shipyard'|'cape', recordings: string[], trackSignal: boolean, /* tutorial, freeKitAt, tips, ... */ },
   hideout: { bench, store, net, med, safe, comms: 0..3, tray: [item instances] },   // 隠れ家, see §12
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,

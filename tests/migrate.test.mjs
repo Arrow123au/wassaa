@@ -70,7 +70,7 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
   assert.ok(Number.isInteger(rest['flags.shop']) && rest['flags.shop'] >= 0); delete rest['flags.shop'];
   assert.ok(rest.dex.length > 0 && ownedItems(p).every((it) => inDex(p, it.id))); delete rest.dex;
   // BETA 0.9: the controller
-  for (const [k, v] of Object.entries({ padSwap: false, padRumble: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null })) { assert.deepEqual(rest['settings.' + k], v, k); delete rest['settings.' + k]; }
+  for (const [k, v] of Object.entries({ padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null })) { assert.deepEqual(rest['settings.' + k], v, k); delete rest['settings.' + k]; }
   assert.deepEqual(rest, {
     'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }),
     'loadout.aux': null, 'hideout.store': 0, 'hideout.comms': 0, 'flags.ins': false, 'stats.unlocked': 0, 'stats.heads': 0, 'stats.far': 0, 'stats.time': 0, 'stats.guns': {}, ...(old.inRaid && { 'inRaid.backup.aux': null }),

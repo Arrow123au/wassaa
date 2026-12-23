@@ -2373,6 +2373,8 @@ export const Audio = {
   stopAll() { try { if (_eng) _eng.stopAll(); } catch (e) { warn(e); } },
   /** True once the context exists and is running. */
   get ready() { return !!(_eng && _eng.ctx.state === 'running'); },
+  /** The context itself, or null: core/awake.js takes a silent track from it. */
+  get ctx() { return _eng ? _eng.ctx : null; },
   /** Debug snapshot: state, voices, banks, bake progress, counters. */
   info() { try { return _eng ? _eng.info() : { state: 'unavailable' }; } catch (e) { return { state: 'error' }; } },
 };
