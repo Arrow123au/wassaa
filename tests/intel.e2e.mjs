@@ -31,9 +31,9 @@ await booted();
 
 /** What 出撃 says about the next raid, and what the save counts. */
 const says = () => page.evaluate(() => {
-  const facts = Object.fromEntries([...document.querySelectorAll('.dp-facts > div')].map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent.replace(/\u00a0/g, ' ')]));
+  const rows = [...document.querySelectorAll('.dp-facts > div')].map((d) => d.textContent.replace(/\u00a0/g, ' '));
   const { profile: p } = window.__fog.G;
-  return { map: document.querySelector('.dp-choice[aria-pressed="true"]').dataset.map, weather: facts['天候'], room: facts['通信室'] || '', raids: p.stats.raids, outs: p.flags.outs | 0, kit: JSON.stringify([p.credits, p.loadout]).replace(/"u":"\w*",?/g, '') };
+  return { map: document.querySelector('.dp-choice[aria-pressed="true"]').dataset.map, weather: rows.find((r) => r.startsWith('天候')) || '', room: rows.filter((r) => !r.startsWith('天候')).join(' '), raids: p.stats.raids, outs: p.flags.outs | 0, kit: JSON.stringify([p.credits, p.loadout]).replace(/"u":"\w*",?/g, '') };
 });
 /** 出撃する is tapped and every question answered with yes. What kind of raid is it? */
 async function go() {
@@ -55,7 +55,7 @@ const seeds = [];
 function compare(name, said, raid, lv) {
   const state = ([n, open]) => new RegExp(n + '[^、。]{0,2}' + (open ? '開放' : '閉鎖')).test(said.room);
   const ok = said.map === raid.map && said.weather.includes(raid.weather) && (lv < 2 || /確定/.test(said.weather)) && !seeds.includes(raid.seed) &&
-    (lv < 1 ? !said.room : said.room.includes(raid.zone + (raid.inside ? '' : 'の外れ'))) && said.room.includes(raid.crate) === lv >= 2 && (lv < 3 || raid.exits.every(state));
+    (lv < 1 ? !/受信機/.test(said.room) : new RegExp('受信機[は：]?' + raid.zone + (raid.inside ? '(?!の外れ)' : 'の外れ')).test(said.room)) && said.room.includes(raid.crate) === lv >= 2 && (lv < 3 || raid.exits.every(state));
   seeds.push(raid.seed);
   check(ok, name, JSON.stringify([said.weather, said.room, raid]));
 }
@@ -99,7 +99,7 @@ await page.evaluate(() => { const { G, App } = window.__fog; G.profile.hideout.c
 said = await says();
 await page.evaluate(() => { const { G, App } = window.__fog; G.profile.hideout.comms = 2; App.save(); window.__fog.Screens.refresh(); });
 now = await says();
-check(!said.room && said.weather.includes(now.weather.replace(/（.*/, '')) && /確定/.test(now.weather), 'a new 通信室 names one of the two that were forecast', said.weather + ' / ' + now.weather);
+check(!/受信機/.test(said.room) && said.weather.includes(now.weather.replace(/^天候|（.*/g, '')) && /確定/.test(now.weather), 'a new 通信室 names one of the two that were forecast', said.weather + ' / ' + now.weather);
 compare('with the new 通信室', now, await go(), 2);
 await home();
 
@@ -115,7 +115,7 @@ for (let i = 0; i < 20 && !(await page.evaluate(() => /レイドの準備に失�
 await page.evaluate(() => { delete window.__fog.G.params.seed; });
 now = await says();
 const real = await page.evaluate(async () => { const { G } = window.__fog, f = (await import('./js/game/intel.js')).commsIntel(G.profile); return [G.screen, G.raid === null, G.profile.inRaid === null, f.forecast, document.querySelector('.dp-go').disabled]; });
-check(now.raids === said.raids && now.outs === said.outs + 1 && now.kit === said.kit && now.weather === real[3] && JSON.stringify(real.slice(0, 3)) === '["hub",true,true]' && !real[4], 'a raid that could not start: nothing is lost, the forecast is the one of the next try', JSON.stringify([said, now, real].map((x) => (x.kit ? { ...x, kit: undefined } : x))));
+check(now.raids === said.raids && now.outs === said.outs + 1 && now.kit === said.kit && now.weather === '天候' + real[3] && JSON.stringify(real.slice(0, 3)) === '["hub",true,true]' && !real[4], 'a raid that could not start: nothing is lost, the forecast is the one of the next try', JSON.stringify([said, now, real].map((x) => (x.kit ? { ...x, kit: undefined } : x))));
 compare('the next try', now, await go(), 2);
 
 check(!errors.length, 'no page errors', errors.join(' | '));
