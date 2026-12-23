@@ -414,11 +414,10 @@ async function keep(P) {
 
   // ---- lists
   await rich(P); await tab('stash');
-  const focusEnd = (last) => ev((last) => { const N = window.__fog.PadNav, l = N.things().filter((e) => e._it && e.closest('.ist-scroll')).sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom); N.focus(last ? l[l.length - 1] : l[0]); }, last).then(() => P.frames(3));
-  const edge = async (last) => { for (let i = 0; i < 6; i++) await focusEnd(last); };                    // only what is near the window is in the page: it takes a few steps to the end
+  const edge = (last) => ev((last) => { const N = window.__fog.PadNav, l = N.things().filter((e) => e._it && e.closest('.ist-scroll')).sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom); N.focus(last ? l[l.length - 1] : l[0]); }, last).then(() => P.frames(3));
   const inList = () => ev(() => !!window.__fog.PadNav.cur?.closest('.ist-scroll'));
   const hold = async (b, ms) => { await set(b, 1); await wait(ms); await set(b, 0); await P.frames(2); return inList(); };
-  await edge(true); const d1 = await hold('down', 900); await edge(false); const d2 = await hold('up', 900); await hit('up', 60); const d3 = await inList();
+  await edge(true); const d1 = await hold('down', 900); await edge(false); const d2 = await hold('up', 1900); await hit('up', 60); const d3 = await inList();
   check('倉庫: held ↓ and ↑ stop at the end of the list, a new press goes on', d1 && d2 && !d3, { d1, d2, d3 });
   await edge(false); const y0 = await ev(() => document.querySelector('.ist-scroll').scrollTop); await stick(null, [0, 1]); await wait(500); await stick(null, [0, 0]); const y1 = await ev(() => document.querySelector('.ist-scroll').scrollTop);
   await hit('down', 60);

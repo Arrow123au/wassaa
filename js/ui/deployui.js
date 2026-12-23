@@ -301,7 +301,7 @@ export const Deploy = {
   },
   /** Where there is room (room.js), what is not needed to go stands in a column of its own: the radio, the news and the tips. */
   room(el) {
-    const dp = el.querySelector('.dp'), main = el.closest('.hub-main');
+    const dp = el.querySelector('.dp'), main = dp && el.closest('.hub-main');
     if (!main || !(main.classList.contains('rm-xl') || main.classList.contains('rm-up'))) return;
     dp.classList.add('apart');
     dp.querySelector('.dp-side').append(...[...dp.querySelectorAll('.dp-left > *, .dp-right > *')].filter((e) => !e.matches('.dp-lo, .dp-map, .dp-back, .dp-body')));
