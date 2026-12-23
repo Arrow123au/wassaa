@@ -34,6 +34,9 @@ function play(name, opts) { try { Audio.play(name, opts); } catch (e) { /* audio
 function fx(fn) { try { fn(); } catch (e) { /* visual only */ } }
 function hud(fn) { try { fn(); } catch (e) { /* hud cue only */ } }
 
+/** How far sounds carry in this weather: the rain that hides the runner's steps from the enemies hides theirs from him. */
+const reach = () => G.raid?.cond?.noiseMul || 1;
+
 /** Adds what the weapon in an actor's hands sounds like: sound set, suppressor, length of the reload. */
 function gunOf(a, o) {
   try {
@@ -63,7 +66,7 @@ export function initPresent() {
       try { Input.haptic('fire'); } catch (err) { /* ignore */ }
       play('shot', gunOf(a, { wclass: e.wclass }));
     } else {
-      play('shot', gunOf(a, { x: e.x, y: e.y, wclass: e.wclass, occluded: occluded(e.x, e.y) }));
+      play('shot', gunOf(a, { x: e.x, y: e.y, wclass: e.wclass, occluded: occluded(e.x, e.y), reach: reach() }));
     }
   });
 
@@ -118,12 +121,12 @@ export function initPresent() {
 
   on('reload', ({ a, phase, clear }) => {
     if (clear) {   // a stoppage: the bolt is worked by hand
-      if (phase === 'start') { if (isPlayer(a)) play('unjam'); else if (d2(a.x, a.y) < 300 * 300) play('unjam', { x: a.x, y: a.y, vol: 0.6 }); }
+      if (phase === 'start') { if (isPlayer(a)) play('unjam'); else if (d2(a.x, a.y) < 300 * 300) play('unjam', { x: a.x, y: a.y, vol: 0.6, reach: reach() }); }
       return;
     }
     const name = phase === 'done' ? 'reload_done' : 'reload', time = phase === 'done' ? 1 : 0; // 1: the magazine already went in
     if (isPlayer(a)) play(name, gunOf(a, { time }));
-    else if (d2(a.x, a.y) < 420 * 420) play(name, gunOf(a, { x: a.x, y: a.y, vol: 0.6, time }));
+    else if (d2(a.x, a.y) < 420 * 420) play(name, gunOf(a, { x: a.x, y: a.y, vol: 0.6, time, reach: reach() }));
   });
 
   on('swap', ({ a, phase }) => { if (phase === 'start' && isPlayer(a)) play('swap'); });
@@ -137,9 +140,9 @@ export function initPresent() {
   });
 
   on('step', (e) => {
-    const a = e.a;
+    const a = e.a, far = 560 * reach();
     if (isPlayer(a)) play('step', { surface: e.surface, mode: e.mode });
-    else if (d2(e.x, e.y) < 560 * 560) play('step', { x: e.x, y: e.y, vol: 1.7, surface: e.surface, mode: e.mode, occluded: occluded(e.x, e.y) });   // others stand out: the ear is the only warning in the fog
+    else if (d2(e.x, e.y) < far * far) play('step', { x: e.x, y: e.y, vol: 1.7, surface: e.surface, mode: e.mode, occluded: occluded(e.x, e.y), reach: reach() });   // others stand out: the ear is the only warning in the fog
     if (e.mode !== 'sneak' && d2(e.x, e.y) < 700 * 700) fx(() => FX.dust(e.x, e.y, Math.atan2(a.vy || 0, a.vx || 0), e.surface, e.mode === 'sprint' ? 1 : 0.5));
   });
 
@@ -251,5 +254,6 @@ export function present(raid, dt, paused) {
 /** Per-raid setup for presentation modules (call after FX.reset at raid start). */
 export function presentBegin(raid) {
   lastBeat = -1; lastMuffle = -1; breathT = 0; winded = false; resetSoundscape();
+  try { Audio.setRain(raid.cond && raid.cond.fog === 'rain' ? 1 : 0); } catch (e) { /* ignore */ }   // before the ambience of the map starts
   fx(() => FX.setCollider((x, y) => raid.map.blocksMove(Math.floor(x / 32), Math.floor(y / 32))));
 }
