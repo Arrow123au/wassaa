@@ -1143,6 +1143,8 @@ const AMB_CFG = {
     ['amb.gust', 30, 80, 18, 40], ['amb_creak', 35, 80, 20, 45], ['amb.distant_shots', 50, 150, 35, 90]], evLp: 0, evGain: 1 },
   shipyard: { loop: 'amb.shipyard', ev: [['amb_creak', 12, 34, 4, 12], ['amb_clank', 20, 50, 8, 20], ['amb_drip', 12, 30, 5, 12],
     ['amb_foghorn', 55, 120, 25, 50], ['amb.thunder', 80, 200, 45, 110], ['amb.gust', 35, 80, 18, 40], ['amb.distant_shots', 60, 160, 40, 100]], evLp: 0, evGain: 1 },
+  cape: { loop: 'amb.port', ev: [['amb_foghorn', 28, 65, 8, 20], ['amb.gust', 18, 45, 6, 16], ['amb_gull', 26, 60, 10, 24],
+    ['amb_bell', 38, 85, 18, 40], ['amb.thunder', 70, 180, 35, 90], ['amb_drip', 14, 34, 6, 15], ['amb.distant_shots', 55, 150, 35, 90]], evLp: 0, evGain: 1 },
   hub: { loop: 'amb.indoor', ev: [['amb_drip', 5, 14, 2, 6], ['amb_creak', 30, 70, 12, 30], ['amb_foghorn', 70, 140, 25, 60]], evLp: 450, evGain: 0.6 },
 };
 /** A new shot of the same gun within this time belongs to the burst (s): its reflections are already sounding. */
@@ -1872,7 +1874,8 @@ class Engine {
 
   /** The beds of this place; those of the other maps leave the memory. */
   _loadAmbience(K) {
-    const want = K === 'hub' ? ['amb_indoor'] : ['amb_' + K, 'amb_indoor', 'amb_tide'];
+    const loopCue = AMB_CFG[K] && cueOf(AMB_CFG[K].loop);
+    const want = K === 'hub' ? ['amb_indoor'] : [loopCue ? loopCue.bank : 'amb_' + K, 'amb_indoor', 'amb_tide'];
     for (const b of ['amb_port', 'amb_refinery', 'amb_shipyard', 'amb_tide']) if (!want.includes(b)) dropBank(b);
     loadBanks(want).then(() => { if (this.amb && this.amb.kind === K) this._banksChanged(); }).catch(warn);
     this.loadSamples().catch(warn);

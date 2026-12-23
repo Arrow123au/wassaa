@@ -18,7 +18,7 @@ export const RARITY_LOCKED = [
 ];
 
 /** The farther a map, the better its goods: weight of the rarities 3 to 5 in what lies there (containers and ground). */
-export const MAP_RICH = { port: 1, refinery: 1.05, shipyard: 1.3 };
+export const MAP_RICH = { port: 1, refinery: 1.05, shipyard: 1.3, cape: 1.48 };
 
 const index = new Map();          // tag → [ids of rarity 1, …, ids of rarity 5]
 const rares = [];                 // ids of rarity 6

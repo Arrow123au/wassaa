@@ -10,10 +10,11 @@ import { createScore } from './score.js';
 export const TUNES = {
   lantern: { name: '十三番船の灯' },
   lowtide: { name: '引き潮', file: 'assets/bgm_hub.mp3', gain: 0.52, join: 3.6 },
+  capehorn: { name: '岬の灯', file: 'assets/bgm_cape.mp3', gain: 0.56, join: 3.6 },
   debrief: { name: '', file: 'assets/bgm_result.mp3', gain: 0.6, join: 2.2 },
 };
 /** Tunes offered in 設定. The first is the default and the fallback when a recording cannot be loaded. */
-export const HUB_TUNES = ['lantern', 'lowtide'];
+export const HUB_TUNES = ['lantern', 'lowtide', 'capehorn'];
 
 const tapes = Object.create(null); // compressed files, kept for the session: decoding again costs less than the memory
 

@@ -154,7 +154,7 @@ export async function lint(only) {
     const text = (d.name + ' ' + d.short + ' ' + d.desc).toLowerCase();
     for (const b of BANNED) if (text.includes(b)) bad('names something real or forbidden: ' + b);
     for (const k of ['tint', 'tint2']) if (d[k] !== undefined && !isColor(d[k])) bad(k + ' ' + d[k]);
-    if (d.map && !['port', 'refinery', 'shipyard'].includes(d.map)) bad('map ' + d.map);
+    if (d.map && !['port', 'refinery', 'shipyard', 'cape'].includes(d.map)) bad('map ' + d.map);
     TYPE[d.type](d, bad);
     if (!kit.D[d.icon]) { bad('no drawing for form ' + d.icon); continue; }
     if (d.iv && d.iv >= kit.formV(d.icon)) bad(`form ${d.icon} has ${kit.formV(d.icon)} variants, not .${d.iv}`);

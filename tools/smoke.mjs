@@ -30,6 +30,8 @@ const TOURS = [
     jobs: ['power_on', 'tug_home', 'pipe_sweep', 'pressure_check', 'last_ember', 'catalyst_hunt', 'black_gold', 'tide_call', 'tide_relay', 'tide_watch'] },
   { map: 'shipyard', name: '黒崎造船所', level: 5, sw: '水門制御盤', ride: 'crane_barge', delay: 50, exits: 4, power: 'flood_gate', home: 'barge_out',
     jobs: ['flood_gate', 'barge_out', 'lost_manifest', 'keel_breaker', 'yard_call', 'yard_mallet', 'yard_watch', 'mi_night', 'mi_morning'] },
+  { map: 'cape', name: '鴎崎検疫岬', level: 7, sw: '巻揚機制御盤', ride: 'gondola', delay: 55, exits: 4, power: 'cape_winch', home: 'cape_gondola',
+    jobs: ['cape_winch', 'cape_gondola', 'cape_logbook', 'cape_keeper', 'cape_call', 'cape_lens', 'cape_watch'] },
 ];
 
 let failures = 0;
@@ -76,7 +78,7 @@ try {
     // 隠れ家 tab (five modules since 0.8 in a list, the chosen one beside it): a real tap/click opens it; the 7-tab bar fits without scrolling
     const tabSel = '.hub-tab[data-tab="hideout"]';
     if (dev === 'desktop') await page.click(tabSel); else await page.tap(tabSel);
-    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 5 && document.querySelectorAll('.ho-card').length === 1, null, 3000))) fail(dev, '隠れ家 tab did not open');
+    if (!(await waitFor(() => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 6 && document.querySelectorAll('.ho-card').length === 1, null, 3000))) fail(dev, '隠れ家 tab did not open');
     else {
       const bar = await page.evaluate(() => {
         const nav = document.querySelector('.hub-tabs'), r = nav.getBoundingClientRect();

@@ -127,7 +127,7 @@ try {
 
     // ---- open the tab
     await page.tap('.hub-tab[data-tab="hideout"]');
-    check(D + ' 隠れ家 tab opens with the five modules and the card of one', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 5 && document.querySelectorAll('.ho-card').length === 1, null, 3000));
+    check(D + ' 隠れ家 tab opens with the five modules and the card of one', await waitFor(page, () => document.querySelectorAll('.hub-pane[data-pane="hideout"]:not([hidden]) .ho-mod').length === 6 && document.querySelectorAll('.ho-card').length === 1, null, 3000));
     const title = await page.evaluate(() => document.querySelector('.hub-title').textContent);
     check(D + ' header title', title === '隠れ家', title);
     const ov = await page.evaluate(() => { const el = document.querySelector('.hub-pane[data-pane="hideout"]'); return { sw: el.scrollWidth, cw: el.clientWidth }; });

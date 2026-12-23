@@ -83,27 +83,30 @@ test('an ellipsis that opens a sentence keeps its first word, one inside a sente
   assert.deepEqual(kept(tx('三つ、間を置いて二つ。霧笛を止めろ。')), ['三つ', '二つ', '止めろ。']);
 });
 
-test('journal: ミナト answers after the port and the refinery, and once more after the shipyard', () => {
+test('journal: ミナト answers after the port and the refinery, after the shipyard, and once more after the cape', () => {
   const lines = (ids) => signalJournal({ level: 9, flags: { recordings: ids } }, '').match(/<section class="sg-finale".*?<\/section>/)?.[0].match(/<p>.*?<\/p>/g)?.map(text) ?? [];
   const n = RECORDINGS.length;
-  assert.equal(n, 9);
+  assert.equal(n, 12);
   for (let mask = 0; mask < 1 << n; mask++) {
     const have = RECORDINGS.filter((r, i) => mask >> i & 1);
-    const six = have.filter((r) => r.map !== 'shipyard').length === 6;
-    assert.equal(lines(have.map((r) => r.id)).length, !six ? 0 : have.length === n ? 2 : 1, have.map((r) => r.id).join());
+    const base6 = have.filter((r) => r.map === 'port' || r.map === 'refinery').length === 6;
+    const yard3 = have.filter((r) => r.map === 'shipyard').length === 3;
+    const expected = !base6 ? 0 : 1 + (yard3 ? 1 : 0) + (have.length === n ? 1 : 0);
+    assert.equal(lines(have.map((r) => r.id)).length, expected, have.map((r) => r.id).join());
   }
-  const [first, second] = lines(RECORDINGS.map((r) => r.id));
+  const [first, second, third] = lines(RECORDINGS.map((r) => r.id));
   assert.match(first, /まだ名前の欄が空白だったよ。/);
   assert.equal(second, '「名簿に載らなかった男が、もう一人いる。水門を押さえて残った棟梁だ。……今は真鍮の面をかぶって、誰も通さない。」');
+  assert.match(third, /消えた灯台から降りてこない/);
 });
 
-test('journal: the steps leave only with the last recording, and the cover then speaks of three stations', () => {
+test('journal: the steps leave only with the last recording, and the cover then speaks of four stations', () => {
   const page = (ids) => signalJournal({ level: 9, flags: { recordings: ids } }, '');
   const all = RECORDINGS.map((r) => r.id);
   for (const id of all) assert.match(page(all.filter((x) => x !== id)), /class="sg-how"/, 'without ' + id);
   assert.doesNotMatch(page(all), /class="sg-how"/);
-  assert.match(text(page(all)), /三つの局/);
-  assert.doesNotMatch(text(page(all)), /二つの局/);
+  assert.match(text(page(all)), /四つの局/);
+  assert.doesNotMatch(text(page(all)), /三つの局|二つの局/);
 });
 
 test('取引: every trader has a service that can be drawn, for a new player and for one in trouble', () => {

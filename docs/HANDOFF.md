@@ -19,13 +19,14 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   - 倒れると、セーフポーチ（2×2。隠れ家の金庫で最大4×3）以外の持ち物をすべて失う。保険をかけた装備は、戻ることがある。
   - 傷は体の7つの部位に残り、帰ったあとも続く。薬・時間・診療所で治す。
   - 10:00 を過ぎると「白潮」が来て、HPが削られ続ける。
-- **出撃先は3つ**：
+- **出撃先は4つ**：
 
   | 出撃先 | 解放 | 広さ | ボス | 無線（霧中通信） |
   |---|---|---|---|---|
   | 霧浜港湾地区 `port` | Lv 1 | 120×90 | 鉄面 | 霧浜港務局 84.6 MHz |
   | 潮見製油所 `refinery` | Lv 3 | 100×80 | 残火 | 潮見消防隊 92.1 MHz |
   | 黒崎造船所 `shipyard` | Lv 5 | 110×84 | 鯨骨 | 黒崎船渠 79.3 MHz |
+  | 鴎崎検疫岬 `cape` | Lv 7 | 114×86 | 灯守 | 鴎崎灯台局 68.4 MHz |
 
 - **拠点（ハブ）**のタブは、出撃（出撃先・体の具合・保険・補充）、倉庫、隠れ家（設備の強化）、取引（商人6人）、依頼、記録（図鑑・収集・無線記録・戦績）、設定の7つ。
 - **独自性ルール（厳守）**：既存ゲームの名前・キャラ・アート・音楽・マップ・見た目を再現しないこと。固有名詞はすべてオリジナル（SPEC §0）。
@@ -60,9 +61,9 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   |---|---|
   | 単体テスト（34ファイル。データ・体・銃の部品・投げ物・鍵・店・治療と保険・図鑑・持ち物・人の絵・効果音・経路・視界・マップ・経済・補充・古いセーブ・戦闘・隠れ家・霧中通信・封鎖物資箱・拠点の画面・フォント・使わない語） | `node --test tests/*.test.mjs` |
   | アイテムの検査（1,670品の書き方・値段・重さ・絵） | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check` |
-  | マップ検査（3マップ） | `node tools/mapcheck.mjs` |
+  | マップ検査（4マップ） | `node tools/mapcheck.mjs` |
   | フォント検査（同梱フォントに足りない文字がないか。足りなければ AGENTS.md「フォント」） | `node tools/fontcheck.mjs` |
-  | シミュレーション（3マップを歩いて脱出） | `node tests/sim.test.mjs` |
+  | シミュレーション（4マップを歩いて脱出） | `node tests/sim.test.mjs` |
   | 敵AI（1件の node テストとして実行され、中に数十のチェックがある） | `node tests/ai.test.mjs` |
   | E2E（Chromium で iPhone 横・縦・デスクトップ。3マップに出撃） | `node tools/smoke.mjs --shots` |
   | タッチ操作 E2E（105件） | `node tests/input.e2e.mjs` |
@@ -88,16 +89,29 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | シミュレーション（DOMなし） | `js/raid/raid.js`, `actor.js`, `body.js`（7つの部位・傷・薬の効き目）, `combat.js`, `player.js`, `throw.js`（投げ物・煙・火）, `lock.js`（鍵と開錠）, `ai.js`, `js/world/*`（map, path, vis） |
 | レイド中の任意の目標 | `js/raid/signal.js`（受信機と通信箱）, `supply.js`（封鎖物資箱）, `container.js`（漁る処理の共通部分） |
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |
-| 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`（マップ専用の設備）, `signal.js`（受信機） |
+| 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`・`cape.js`（マップ専用の設備）, `signal.js`（受信機） |
 | アイテムの絵 | `js/render/icons.js`（元の70品）, `iconkit.js`（共通の描画道具）, `ico_*.js`（追加した1,670品） |
 | レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機への案内）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
 | 持ち物の UI | `js/ui/invui.js`（全体）, `invgrid.js`（格子）, `invcard.js`（品物の札）, `invlist.js`・`kana.js`（一覧と検索）, `invpane.js`（絞り込み・並べ替え・まとめ売り・重さ）, `modui.js`（銃の改造）, `itemfacts.js`（品物の数字の言い方） |
 | 拠点の UI | `js/ui/screens.js`（枠・タイトル）, `hubparts.js`（共通の部品）, `resultui.js`（結果）, `deployui.js`（出撃）, `kitui.js`・`careui.js`（装備と体の具合）, `mapui.js`, `shopui.js`・`faceui.js`・`itemui.js`（取引・商人・品物の札）, `jobsui.js`（依頼）, `hideoutui.js`（隠れ家）, `recordsui.js`・`dexui.js`・`signals.js`（図鑑・収集・戦績・無線記録）, `settingsui.js`, `news.js`（更新のお知らせ）, `dialog.js` |
-| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（追加した1,670品）, `gunsys.js`（部品の合う・合わない）, `loot.js`・`pools.js`（どこから何が出るか）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（3マップを登録） |
-| ゲームロジック（DOMなし） | `js/game/profile.js`（プロフィール・レイド結果・補充・特需）, `inventory.js`, `itemutil.js`, `gun.js`（部品と詰まり）, `shop.js`（信頼・品ぞろえ・交換・修理屋）, `care.js`（家での手当て・診療所・修理・保険）, `dex.js`（図鑑・収集・噂）, `hideout.js`（強化・製作・漂着網） |
+| データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（追加した1,670品）, `gunsys.js`（部品の合う・合わない）, `loot.js`・`pools.js`（どこから何が出るか）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
+| ゲームロジック（DOMなし） | `js/game/profile.js`（プロフィール・レイド結果・補充・特需）, `inventory.js`, `itemutil.js`, `gun.js`（部品と詰まり）, `shop.js`（信頼・品ぞろえ・交換・修理屋）, `care.js`（家での手当て・診療所・修理・保険）, `dex.js`（図鑑・収集・噂）, `hideout.js`（強化・製作・漂着網）, `intel.js`（出撃前シード・天候予報・通信室傍受） |
 | 仕様 | `docs/SPEC.md`（API契約。§9 = UIモジュール、§12 = 隠れ家、§13 = 霧中通信、§14 = 造船所・封鎖物資箱・補充・特需）, `docs/SYSTEMS.md`（0.8 の仕組み）, `docs/CATALOG.md`（アイテム）, `docs/SOUNDS.md`（音）, `docs/research/brief.md` |
 
-## 2. 現状（BETA 0.8・2026-12-22）
+## 2. 現状（BETA 0.9・2026-12-23）
+
+BETA 0.8 の基盤（1,740品・7部位負傷・8枠銃改造・商人6人・CC0録音効果音）を一切崩さず、HANDOFF の「次の開発タスク N2・N3・N4・N5」および「G4・G6」を一括実装した超大型アップデートです。
+
+**0.9 で追加したもの**
+- **第4の出撃先「鴎崎検疫岬（`cape`）」**（Lv 7 解放・114×86・9区域・コンテナ99個）：回転フレネル照射灯を持つ「鴎崎灯台」、戦前の「旧検疫病棟」、暗渠でつながる「地下潮位渠」、「測候・無線棟」、巻揚機制御盤（`sw_winch`）から55秒で籠が昇る「断崖索道駅」（`索道ゴンドラ`）、有料脱出「検疫通用門」（6,000 CR）、不定期「海食洞の舟着場」（45%）、常設「南防潮階段」。ボス「灯守」（`PAL_KEEPER`・`boss_cape`）、施錠コンテナ36か所（`cape_01`〜`cape_36`）＋専用鍵36本（`key_cape_01`〜`key_cape_36`）、第4無線局「鴎崎灯台局 68.4 MHz」＋「十三番船」新記録3件（全4局12件完結・ミナト3段フィナーレ）＋報酬消音小銃「カツオドリ K76（`ar_gannet`）」・分光硝子（`v_lens`）・検疫停泊日誌（`v_logbook`）（総アイテム **1,779品**）、新規依頼7件（計64件）。生成スクリプト `tools/mapgen_cape.mjs`、専用描画 `js/render/cape.js`、構想画 `assets/cape_concept.jpg`。
+- **天候と時間帯（N2）**：従来の「薄霧」「濃霧」に **「雨」**（視界470px・足音/銃声/着弾/漁り音の聴取半径 ×0.72・雨筋描画）と **「夜」**（視界340px・深い暗闇・銃のライト部品で近距離コーン拡大＆倍率1.45・熱画像サイト倍率1.25・屋外灯の輝き強化）を追加し、出撃画面に事前予報を表示。
+- **隠れ家 第6設備「通信室（`comms`）」（N3）**：`js/game/intel.js` により出撃前シードを `(profile, mapId, raids)` ごとに決定論的に確定。Lv 1 で霧中通信の受信機区画を特定、Lv 2 で天候の確定＆封鎖物資箱の投下時刻を傍受、Lv 3 で不定期脱出地点の開放／閉鎖を出撃前に傍受しレイド開始時から地図に表示。実際の `new Raid` と100%一致。
+- **作業台レシピ大幅拡充（N4）**：11種 → **32種**（Lv 1: 10種、Lv 2: 12種、Lv 3: 10種）。カタログの化学・産業・布・工具・電子素材から改造部品（消音器・ドットサイト・作業灯・熱画像照準器）、投げ物（手製破片弾・発煙缶・火炎瓶・閃光弾・長時間発炎筒）、医薬品（添え木・鎮痛錠・アルミ副木・止血帯・外科キット）、整備・開錠具、徹甲弾を製作可能。全32種で無利益不変条件を100%遵守。
+- **商人6人の台詞拡充（G4）＆第3の拠点曲「岬の灯」（G6）**：設定画面から選べる拠点BGMに `assets/bgm_cape.mp3`（「岬の灯」、−23 LUFS 正規化・フェード処理済み）を追加。
+
+---
+
+## 2.1 前版（BETA 0.8・2026-12-22）
 
 製品版へ向けた最初の大型アップデートです。ねらいは、アイテムを1,500品以上足すこと、めったに出ない品を作ること、難度をこの種のゲームの本格派に近づけること、音を作り直すことの4つです。
 

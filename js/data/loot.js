@@ -467,6 +467,8 @@ export const MAP_GOODS = {
   shipyard: { chance: 1, pool: [['v_goldbar', 3], ['v_flarebox', 1.5], ['v_manifest', 1.2], ['v_binoc', 0.5], ['@sea:4', 3], ['@jewel:4', 4], ['@coll:4', 1.5], ['@part:4-5', 2], ['@art:4', 2],
     ['@sea:5', 1.2], ['@jewel:5', 1.2], ['@part:5', 1.5], ['@art:5', 0.4]],
     weapon: '@part:4', med: '@med:4', body: '@jewel:4' },
+  cape: { chance: 1, pool: [['v_fogvial', 2.4], ['v_goldbar', 2.2], ['v_logbook', 1.4], ['@elec:4-5', 6.5], ['@tool:3-5', 6.5], ['@office:3-5', 6.5], ['@part:4-5', 2.2], ['@elec:5', 1.8], ['@tool:5', 1.4]],
+    weapon: '@part:4-5', med: '@med:4-5', body: '@elec:4-5' },
 };
 const GOODS_IN = ['crate', 'tool', 'locker', 'file', 'safe'];   // a medicine shelf, a gun case and a body hold their own kind of goods (or none)
 
@@ -509,6 +511,12 @@ export const SUPPLY_CRATE = { name: '封鎖物資箱', grid: [5, 4] };
  */
 const SUPPLY_STAGES = [
   {
+    level: 7, load: 'ap', spare: ['ap', 1.2, 1.8],
+    guns: [['dmr_heron', 26], ['br_vulture', 24], ['@rifle:4', 20], ['@dmr:3-4', 18], ['@sniper:3-4', 12]],
+    meds: [1, [['surgkit', 5], ['antidote', 5], ['adrenaline', 3], ['@med:3-4', 6]]],
+    vals: [1, [['v_goldbar', 2.5], ['v_fogvial', 3], ['v_catalyst', 2.5], ['v_docs', 2], ['key_vault', 0.9]]],
+  },
+  {
     level: 5, load: 'ap', spare: ['ap', 1, 1.5],
     guns: [['ar_kestrel', 26], ['br_vulture', 24], ['dmr_heron', 15], ['smg_wasp', 10], ['@rifle:3', 17], ['@dmr:2-3', 8]],
     meds: [1, [['surgkit', 4], ['antidote', 4], ['adrenaline', 3], ['hemostat', 2], ['@med:3', 6]]],
@@ -542,7 +550,7 @@ function pickRow(rows, R, o) {
  * @param {number} [level] level requirement of the map (without a map: the highest stage)
  * @returns {object[]} item instances that fit SUPPLY_CRATE.grid when placed in order
  */
-export function rollSupplyDrop(rng, level = 5) {
+export function rollSupplyDrop(rng, level = SUPPLY_STAGES[0].level) {
   const R = asRng(rng);
   const S = SUPPLY_STAGES.find((s) => level >= s.level) || SUPPLY_STAGES[SUPPLY_STAGES.length - 1];
   const o = { tier: 2, fit: [4, 2] }, small = { tier: 2, fit: [2, 1] };
@@ -647,6 +655,7 @@ export const LOADOUTS = {
   // the fire of the refinery and the heavy gun of the shipyard
   boss_refinery: { ...BOSS, primary: [['br_vulture', 25], ['@rifle:4-5', 40], ['@lmg:3', 20], ['@shotgun:4-5', 15]], throws: [1, 4, [['@throw:fire:2-5', 7], ['@throw:gas:2-4', 2], ['@throw:frag:3-4', 2]]] },
   boss_shipyard: { ...BOSS, primary: [['@lmg:3-5', 60], ['br_vulture', 20], ['@rifle:5', 20]], throws: [1, 3, [['@throw:frag:3-5', 7], ['@throw:flash:3-4', 3]]] },
+  boss_cape: { ...BOSS, primary: [['@dmr:4-5', 50], ['@sniper:4-5', 25], ['br_vulture', 25]], throws: [1, 4, [['@throw:flash:3-4', 5], ['@throw:smoke:2-3', 3], ['@throw:frag:3-5', 2]]] },
 };
 
 const BODY_GRID = CONTAINERS.body.grid;

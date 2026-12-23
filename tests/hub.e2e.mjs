@@ -196,8 +196,8 @@ async function run(width, height, notch) {
     return { choices: [...document.querySelectorAll('.dp-choice')].map((b) => [b.textContent, b.disabled, T.shown(b)]), go: T.shown($('.dp-go')), track: T.shown($('[data-act="track"]')),
       resup: [$('.dp-resup').textContent, $('.dp-resup').disabled] };
   });
-  check(D + '出撃: three areas on screen, two locked with their level', dep.choices.length === 3 && dep.choices.every((c) => c[2]) &&
-    !dep.choices[0][1] && dep.choices[1][1] && /Lv 3/.test(dep.choices[1][0]) && dep.choices[2][1] && /Lv 5/.test(dep.choices[2][0]), dep.choices);
+  check(D + '出撃: four areas on screen, three locked with their level', dep.choices.length === 4 && dep.choices.every((c) => c[2]) &&
+    !dep.choices[0][1] && dep.choices[1][1] && /Lv 3/.test(dep.choices[1][0]) && dep.choices[2][1] && /Lv 5/.test(dep.choices[2][0]) && dep.choices[3][1] && /Lv 7/.test(dep.choices[3][0]), dep.choices);
   check(D + '出撃: radio banner and deploy button on screen', dep.go && dep.track, dep);
   check(D + '出撃: nothing to restock is said quietly', dep.resup[0] === '補充済み' && dep.resup[1], dep.resup);
   await rules('出撃 Lv 1');
@@ -209,8 +209,8 @@ async function run(width, height, notch) {
     await page.setViewportSize({ width: w, height: h });
     const hidden = await look(async () => {
       const T = window.__T, out = [];
-      for (const map of ['port', 'refinery', 'shipyard', '支給品']) {
-        const kit = map === '支給品', p = T.fresh(kit ? 1 : 6, kit ? 200 : 184000);
+      for (const map of ['port', 'refinery', 'shipyard', 'cape', '支給品']) {
+        const kit = map === '支給品', p = T.fresh(kit ? 1 : 8, kit ? 200 : 184000);
         p.flags.map = map;
         if (kit) { Object.assign(p.loadout, { primary: null, secondary: null }); p.loadout.pockets.items = []; p.stash.items = []; }
         window.__fog.App.show('hub', 'deploy');

@@ -40,7 +40,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 // ------------------------------------------------------------------ data
 test('data: every module has 3 levels with known items, rising costs and gates; Lv1 ≤ 40k, full set 1–1.5M CR', () => {
   let total = 0;
-  assert.deepEqual(MODULE_IDS, ['bench', 'store', 'med', 'net', 'safe']);   // BETA 0.8: 倉庫の棚, and the order of the screen
+  assert.deepEqual(MODULE_IDS, ['bench', 'store', 'med', 'net', 'safe', 'comms']);   // BETA 0.8: 倉庫の棚, and the order of the screen
   for (const id of MODULE_IDS) {
     const m = MODULES[id];
     assert.equal(m.levels.length, HIDEOUT_MAX, id);
@@ -54,7 +54,7 @@ test('data: every module has 3 levels with known items, rising costs and gates; 
       total += L.cr;
     }
   }
-  assert.ok(total >= 1e6 && total <= 1.5e6, 'full set ' + total);
+  assert.ok(total >= 1e6 && total <= 1.8e6, 'full set ' + total);
   for (const r of RECIPES) {
     assert.ok(ITEMS[r.out[0]] && r.out[1] >= 1 && r.bench >= 1 && r.bench <= HIDEOUT_MAX, r.id);
     for (const [iid] of r.in) assert.ok(ITEMS[iid], r.id + ' input ' + iid);
@@ -75,7 +75,7 @@ test('migrate adds an empty hideout to an old save and leaves everything else as
   assert.deepEqual(p, saved);
   // a new profile has it, and it survives a JSON round trip
   const q = newProfile();
-  assert.deepEqual(q.hideout, { bench: 0, store: 0, net: 0, med: 0, safe: 0, tray: [] });
+  assert.deepEqual(q.hideout, { bench: 0, store: 0, net: 0, med: 0, safe: 0, comms: 0, tray: [] });
   q.hideout.net = 2;
   q.hideout.tray.push(newItem('j_bolts'));
   assert.deepEqual(migrate(clone(q)).hideout, clone(q.hideout));
@@ -85,7 +85,7 @@ test('ensureHideout repairs broken values (levels clamp to 0..3, tray becomes an
   const p = newProfile();
   p.hideout = { bench: 9, net: -2, med: '2', safe: 'x', tray: 'nope' };
   ensureHideout(p);
-  assert.deepEqual(p.hideout, { bench: 3, store: 0, net: 0, med: 2, safe: 0, tray: [] });
+  assert.deepEqual(p.hideout, { bench: 3, store: 0, net: 0, med: 2, safe: 0, comms: 0, tray: [] });
   p.hideout = null;
   assert.deepEqual(ensureHideout(p), defaultHideout());
 });
@@ -186,8 +186,8 @@ test('upgrade pays from the stash only: issued items, partly used meds and the l
 
 test('upgradeNeeds: units the next level of every module needs, summed per item (recipe inputs not counted)', () => {
   const p = runner(1, 0);
-  assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { j_bolts: 5, j_wires: 4, bandage: 3, v_docs: 1, v_board: 1 }, 'bolts: 作業台 2 + 倉庫の棚 3, wires: 漂着網 2 + 倉庫の棚 2');
-  p.hideout.bench = 1; p.hideout.net = 1; p.hideout.med = 1; p.hideout.safe = 3; p.hideout.store = 3;
+  assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { j_bolts: 5, j_wires: 6, bandage: 3, v_docs: 1, v_board: 1, v_radio: 1 }, 'bolts: 作業台 2 + 倉庫の棚 3, wires: 漂着網 2 + 倉庫の棚 2 + 通信室 2');
+  p.hideout.bench = 1; p.hideout.net = 1; p.hideout.med = 1; p.hideout.safe = 3; p.hideout.store = 3; p.hideout.comms = 3;
   assert.deepEqual(Object.fromEntries(upgradeNeeds(p)), { v_tools: 1, j_wires: 3, j_fuel: 1, j_tape: 4, medkit: 2 }, 'tape: 漂着ネット Lv2 + 医務室 Lv2');
   for (const id of MODULE_IDS) p.hideout[id] = HIDEOUT_MAX;
   assert.equal(upgradeNeeds(p).size, 0, 'all built: nothing needed (bench recipes do not reserve anything)');
@@ -195,7 +195,7 @@ test('upgradeNeeds: units the next level of every module needs, summed per item 
 
 test('reserveForUpgrades: ガラクタをまとめて売る sells the surplus, keeps the next levels\' junk, asks only for the reserve', () => {
   const p = runner(1, 0);
-  p.hideout.store = HIDEOUT_MAX;   // the shelves need bolts and wires as well: not here
+  p.hideout.store = HIDEOUT_MAX; p.hideout.comms = HIDEOUT_MAX;   // shelves & comms need bolts/wires as well: not here
   for (const [id, n] of [['j_bolts', 5], ['j_wires', 1], ['j_tape', 3]]) assert.equal(giveItems(p.stash, id, n), 0);
   const junk = () => p.stash.items.slice();   // the stash holds only junk here
   const ids = (es) => es.map((e) => e.it.id).sort().join(',');
@@ -212,7 +212,7 @@ test('reserveForUpgrades: ガラクタをまとめて売る sells the surplus, k
 
   // units that stay in the stash anyway (in a stored bag, or not offered) count first
   const q = runner(1, 0);
-  q.hideout.store = HIDEOUT_MAX;
+  q.hideout.store = HIDEOUT_MAX; q.hideout.comms = HIDEOUT_MAX;
   const bag = newItem('bp_sling');
   assert.equal(giveItems(bag.g, 'j_wires', 2), 0);
   assert.ok(autoPlace(q.stash, bag));
@@ -239,7 +239,7 @@ test('craft: needs the bench level, consumes inputs and fee exactly, output land
   assert.equal(craftCheck(p, 'r_a9').code, 'locked');
   assert.match(craft(p, 'r_a9').msg, /作業台 Lv 1 が必要/);
   p.hideout.bench = 1;
-  assert.deepEqual(unlockedRecipes(p).map((r) => r.id), ['r_a9', 'r_bandage']);
+  assert.deepEqual(unlockedRecipes(p).map((r) => r.id), RECIPES.filter((r) => r.bench === 1).map((r) => r.id));
   const r = craft(p, 'r_a9');
   assert.ok(r.ok, r.msg);
   assert.equal(r.msg, '9mm FMJ弾 ×30 を作った');

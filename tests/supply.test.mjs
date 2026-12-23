@@ -18,7 +18,7 @@ import { FX } from '../js/render/fx.js';
 import { drawContainer } from '../js/render/sprites.js';
 
 const DT = 1 / 30;
-const STAGE = { port: 26000, refinery: 38000, shipyard: 54000 };
+const STAGE = { port: 26000, refinery: 38000, shipyard: 54000, cape: 68000 };
 const LEVEL = Object.fromEntries(Object.keys(STAGE).map((id) => [id, MAPS[id].minLevel ?? 1]));
 
 function start(map, seed, o = {}) {
@@ -234,10 +234,11 @@ for (const map of Object.keys(STAGE)) {
 
 test('rollSupplyDrop works without a map and between the stages', () => {
   const worth = (level) => { const rng = makeRng(3); let v = 0; for (let i = 0; i < 400; i++) v += rollSupplyDrop(rng, level).reduce((s, it) => s + itemValue(it), 0); return v / 400; };
-  assert.equal(worth(undefined), worth(5));
+  assert.equal(worth(undefined), worth(7));
+  assert.equal(worth(6), worth(5));
   assert.equal(worth(4), worth(3));
   assert.equal(worth(2), worth(1));
-  assert.equal(worth(9), worth(5));
+  assert.equal(worth(9), worth(7));
   assert.equal(worth(0), worth(1));
 });
 

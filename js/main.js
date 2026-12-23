@@ -1,3 +1,4 @@
+import { nextRaidSeed } from './game/intel.js';
 // FOGLINE — boot, main loop, screen switching, raid lifecycle and pause menu (core).
 import { G, saveState } from './core/state.js';
 import { App } from './core/app.js';
@@ -171,8 +172,8 @@ async function startRaid(opts = {}) {
   try {
     raid = new Raid({
       mapDef: prof.flags?.map ?? MAP_PORT, inv: prof.loadout, profile: prof,
-      seed: G.params.seed != null && G.params.seed !== '' ? Number(G.params.seed) : undefined,
-      fog: G.params.fog === 'heavy' || G.params.fog === 'light' ? G.params.fog : undefined,
+      seed: G.params.seed != null && G.params.seed !== '' ? Number(G.params.seed) : nextRaidSeed(prof, prof.flags?.map),
+      fog: ['light', 'heavy', 'rain', 'night'].includes(G.params.fog) ? G.params.fog : undefined,
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,

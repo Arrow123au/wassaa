@@ -54,11 +54,14 @@ function stationLog(p, map, all) {
  * too (the man who stayed). Between the lines stands the shipwright's knock from the recordings, three and two.
  */
 function finale(all, full, portrait) {
-  if (!RECORDINGS.every((r) => r.map === 'shipyard' || all.includes(r))) return '';
+  const hasMap = (m) => RECORDINGS.filter((r) => r.map === m).every((r) => all.includes(r));
+  if (!(hasMap('port') && hasMap('refinery'))) return '';
+  const yardDone = hasMap('shipyard');
   return '<section class="sg-finale" aria-label="ミナトの話"><div class="tr-emb">' + portrait + '</div><div><b>ミナト</b>' +
     '<p>' + tx('「あの船が戻った朝、俺は名簿を受け取った。最後の一行は、まだ名前の欄が空白だったよ。」') + '</p>' +
-    (full ? '<div class="sg-knock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+    (yardDone ? '<div class="sg-knock" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
       '<p>' + tx('「名簿に載らなかった男が、もう一人いる。水門を押さえて残った棟梁だ。……今は真鍮の面をかぶって、誰も通さない。」') + '</p>' : '') +
+    (full ? '<p>' + tx('「そして岬の灯を伏せ、産声を聞いてから霧笛で水路を教えた灯台守がいた。……あいつもまだ、消えた灯台から降りてこない。」') + '</p>' : '') +
   '</div></section>';
 }
 
@@ -67,7 +70,7 @@ export function signalJournal(p, portrait) {
   return '<section class="sg-journal" aria-label="無線記録">' +
     '<header class="sg-cover">' + art +
       '<div class="sg-kicker">' + wave + '霧中通信　無線記録 ' + all.length + ' / ' + RECORDINGS.length + '</div>' +
-      '<h3>十三番船</h3><p>' + ph(full ? '封鎖の夜、三つの局が聞いた声。' : '封鎖の夜、名簿から消えた一隻の|行方を追う。') + '</p>' +
+      '<h3>十三番船</h3><p>' + ph(full ? '封鎖の夜、四つの局が聞いた声。' : '封鎖の夜、名簿から消えた一隻の|行方を追う。') + '</p>' +
     '</header>' + finale(all, full, portrait) +
     (full ? '' : '<ol class="sg-how"><li><b>受信機を追う</b>' + ph('出撃前かレイド中の地図で|追跡を選ぶ。') + '</li>' +
       '<li><b>円内で' + SIGNAL.duration + '秒受信</b>' + ph('音が敵を呼ぶ。半径' + SIGNAL.radius / TILE + 'mを離れると中断。戻れば再開。') + '</li>' +

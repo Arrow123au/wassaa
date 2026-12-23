@@ -41,6 +41,7 @@ import * as SP from './sprites.js';
 import { laserOf, muzzleOf, setFigureScale, forgetFigures } from './folk.js';
 import { drawTug } from './refinery.js';
 import { drawBarge, paintCraneTop, craneClearance } from './shipyard.js';
+import { drawGondola, lighthouseBeam } from './cape.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
@@ -149,6 +150,8 @@ function fogTable(from, to) {
 // memory darkness: dark slate (light fog) / greyer, thicker slate (heavy fog) → pale white tide
 const MEM_LIGHT = fogTable([8, 14, 13, 0.83], [170, 184, 178, 0.9]);
 const MEM_HEAVY = fogTable([21, 30, 28, 0.87], [170, 184, 178, 0.92]);
+const MEM_RAIN  = fogTable([12, 20, 23, 0.86], [162, 176, 174, 0.91]);
+const MEM_NIGHT = fogTable([3, 7, 12, 0.94], [148, 164, 162, 0.92]);
 
 /* ============================================================================================ state */
 let cv = null, ctx = null, ro = null;
@@ -881,6 +884,11 @@ function gatherLights(raid, p, t) {
     const fl = still ? 1 : 1 + 0.07 * Math.sin(t * 19 + c.id) + 0.05 * Math.sin(t * 31 + c.id * 2);
     if (lightAt(p, n, c.x, c.y, (fire ? c.r * 1.6 + 100 : c.R * 1.4) * (0.94 + 0.06 * fl), (fire ? 0.86 : 0.95) * on * fl)) { LG[n] = fire ? 1.6 : 2.1; LC[n++] = fire ? '#ff9c4a' : '#ff4c3a'; }
   }
+  if (raid.map?.def?.tower && n < LMAX) {
+    const tw = raid.map.def.tower, lx = (tw.x + tw.w / 2) * T, ly = (tw.y + tw.h / 2) * T;
+    const night = raid.cond?.fog === 'night';
+    if (lightAt(p, n, lx, ly, night ? 260 : 180, night ? 0.95 : 0.72)) { LG[n] = 1.7; LC[n++] = '#ffe29a'; }
+  }
   nLgt = n;
 }
 function lightAt(p, n, x, y, r, i) {
@@ -905,19 +913,19 @@ function beamLength(map, x, y, ang, len) {
  * light is seen from farther off than the person, but not through walls or smoke.
  */
 function updateLamps(raid, map, p, dt) {
-  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0;
+  const acts = raid.actors, f = dt > 0 ? Math.min(1, dt * 9) : 0, lLen = LAMP_LEN * (raid.cond?.lampMul || 1), reachMul = raid.cond?.fog === 'night' ? 1.85 : 1.5;
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k], i = a.id & 255;
     if (!a.lamp && !(lampK[i] > 0)) continue;
     let want = 0;
-    if (a.lamp && !a.dead && !a.swap && inView(a.x, a.y, LAMP_LEN)) {
+    if (a.lamp && !a.dead && !a.swap && inView(a.x, a.y, lLen)) {
       if (a === p) want = raid.state === 'play' ? 1 : 0;
       else {
         const dx = a.x - p.x, dy = a.y - p.y, d = Math.sqrt(dx * dx + dy * dy);
         if (a.seenByPlayer && !a.warm) want = 1;
-        else if (d < sR * 1.5 && raid.los && raid.los(p.x, p.y, a.x, a.y)) want = 0.75 * (1 - sstep((d - sR) / (sR * 0.5)));
+        else if (d < sR * reachMul && raid.los && raid.los(p.x, p.y, a.x, a.y)) want = 0.82 * (1 - sstep((d - sR) / (sR * (reachMul - 0.8))));
       }
-      if (want > 0) lampL[i] = beamLength(map, a.x, a.y, a.aim, LAMP_LEN);
+      if (want > 0) lampL[i] = beamLength(map, a.x, a.y, a.aim, lLen);
     }
     lampK[i] += (want - lampK[i]) * (a.dead ? 1 : f);
     if (lampK[i] < 0.02) lampK[i] = 0;
@@ -935,7 +943,8 @@ function litPath(f) {
 function drawFog(raid, p, t) {
   const f = fctx;
   if (!f || !SPR || fw < 2) return;
-  const heavy = !!(raid.cond && raid.cond.fog === 'heavy');
+  const fogKind = (raid.cond && raid.cond.fog) || 'light';
+  const heavy = fogKind === 'heavy', rain = fogKind === 'rain', night = fogKind === 'night';
   const tk = tideK(raid), R = sR;
   const fs = S / fogDiv, fx = ox / fogDiv, fy = oy / fogDiv;
   HZ.start(f, fs, fx, fy, vx0, vy0, vx1, vy1);
@@ -944,7 +953,7 @@ function drawFog(raid, p, t) {
   f.globalAlpha = 1;
   f.clearRect(0, 0, fw, fh);
   const ti = Math.min(TIDE_STEPS - 1, Math.round(tk * (TIDE_STEPS - 1)));
-  const dark = heavy ? MEM_HEAVY[ti] : MEM_LIGHT[ti];
+  const dark = night ? MEM_NIGHT[ti] : rain ? MEM_RAIN[ti] : heavy ? MEM_HEAVY[ti] : MEM_LIGHT[ti];
   f.fillStyle = dark;
   f.fillRect(0, 0, fw, fh);
   // fog drifting through the dark
@@ -1001,6 +1010,8 @@ function drawFog(raid, p, t) {
     const a = acts[k], lk = lampK[a.id & 255];
     if (lk > 0 && a !== p && !a.dead && a.lamp) HZ.drawShaft(a.x, a.y, a.aim, lampL[a.id & 255], lk);
   }
+  const beam = raid.map?.def?.tower ? lighthouseBeam(raid.map.def, t, fogKind) : null;
+  if (beam && inView(beam.x, beam.y, beam.len)) HZ.drawShaft(beam.x, beam.y, beam.ang, beam.len, beam.k);
 
   // smoke and gas, only where walls do not hide them
   if (raid.clouds && raid.clouds.length && HZ.drawCloudsBehind(raid, t, inPoly)) {
@@ -1052,24 +1063,48 @@ function drawFog(raid, p, t) {
     g.imageSmoothingEnabled = true;
     g.drawImage(F, 0, 0, fw, fh, 0, 0, fw * fogDiv, fh * fogDiv);
   }
-  drawGlow(g, acts, p);
+  drawGlow(g, acts, p, raid, t);
+  if (rain) drawRain(g, t);
 }
 
 /** Additive light on the ground: the same lights as in the fog, and the beams of the lamps. */
-function drawGlow(g, acts, p) {
+function drawGlow(g, acts, p, raid, t) {
+  const night = raid?.cond?.fog === 'night', mul = night ? 1.35 : 1;
   g.setTransform(S, 0, 0, S, ox, oy);
   g.globalCompositeOperation = 'lighter';
   for (let k = 0; k < nLgt; k++) {
     const r = LR[k] * (LIN[k] ? 0.85 : 0.7);
-    g.globalAlpha = Math.min(1, LI[k] * LG[k] * (LIN[k] ? 0.32 : 0.16));
+    g.globalAlpha = Math.min(1, LI[k] * LG[k] * (LIN[k] ? 0.32 : 0.16) * mul);
     g.drawImage(glowFor(LC[k]), LX[k] - r, LY[k] - r, r * 2, r * 2);
   }
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k], i = a.id & 255;
     if (lampK[i] > 0 && a.lamp && !a.dead) HZ.shaftGlow(g, S, ox, oy, a.x, a.y, a.aim, lampL[i], lampK[i]);
   }
+  const beam = raid?.map?.def?.tower ? lighthouseBeam(raid.map.def, t || 0, raid.cond?.fog) : null;
+  if (beam && inView(beam.x, beam.y, beam.len)) HZ.shaftGlow(g, S, ox, oy, beam.x, beam.y, beam.ang, beam.len, beam.k);
   g.globalCompositeOperation = 'source-over';
   g.globalAlpha = 1;
+}
+
+/** Procedural slanted coastal rain streaks & ground splash ticks (1 batched stroke, 0 allocations). */
+function drawRain(g, t) {
+  if (calm()) return;
+  const n = qual.fx === 'low' ? 26 : 64, spanX = vx1 - vx0 + 120, spanY = vy1 - vy0 + 120;
+  if (!(spanX > 0 && spanY > 0)) return;
+  g.setTransform(S, 0, 0, S, ox, oy);
+  g.strokeStyle = 'rgba(186,210,214,0.26)';
+  g.lineWidth = Math.max(1, 1.15 / zoom);
+  g.beginPath();
+  for (let i = 0; i < n; i++) {
+    const h1 = ((i * 2654435761) >>> 0) / 4294967296, h2 = (((i + 17) * 2246822519) >>> 0) / 4294967296;
+    const sp = 520 + h1 * 240;
+    const rx = vx0 - 60 + (((h1 * spanX - t * sp * 0.24) % spanX) + spanX) % spanX;
+    const ry = vy0 - 60 + (((h2 * spanY + t * sp) % spanY) + spanY) % spanY;
+    g.moveTo(rx, ry);
+    g.lineTo(rx - 7, ry + 26);
+  }
+  g.stroke();
 }
 
 /* ============================================================================================ overhead */
@@ -1135,6 +1170,7 @@ function drawWorld(raid, map, p, t) {
     const ex = exs[k];
     if (ex?.id === 'tug' && map.def?.pier) drawTug(g, map.def.pier, ex, t, TILE, inView);
     if (ex?.id === 'crane_barge' && map.def?.quay) drawBarge(g, map.def.quay, ex, t, TILE, inView);
+    if (ex?.id === 'gondola' && map.def?.cable) drawGondola(g, map.def.cable, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
     ex.active = ex === exing;
     if (ex.known === false) {

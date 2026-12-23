@@ -59,7 +59,10 @@ test('the smaller map holds fewer strays, at the start and later', () => {
 });
 
 test('a level-3 map choice survives loading, older or invalid choices safely resolve to port', () => {
-  assert.deepEqual(MAPS, { port, refinery, shipyard });
+  assert.deepEqual(Object.keys(MAPS), ['port', 'refinery', 'shipyard', 'cape']);
+  assert.equal(MAPS.port, port);
+  assert.equal(MAPS.refinery, refinery);
+  assert.equal(MAPS.shipyard, shipyard);
   assert.equal(mapById('refinery'), refinery);
   assert.equal(mapById('refinery', 2), port);
   assert.equal(mapById('refinery', 3), refinery);

@@ -96,6 +96,11 @@ const PAL_KEEL = pal({
   cloth: '#263a49', cloth2: '#1d2d39', pants: '#1c2428', vest: '#2d3b3e', vest2: '#1f292c', vestHi: '#b88a4b', pouch: '#324145',
   helm: '#2b3e4c', cap: '#22313c', pack: '#2a3438', pack2: '#1c2427', mask: '#c28e4e', band: '#8fd2dc', stripe: '#8fd2dc',
 });
+// 灯守 — weathered storm-oilskin green-slate coat, brass lantern hood visor and warm amber keeper band.
+const PAL_KEEPER = pal({
+  cloth: '#2c3d38', cloth2: '#1f2c28', pants: '#1a2220', vest: '#3a463d', vest2: '#28312a', vestHi: '#d4a64a', pouch: '#343f37',
+  helm: '#384a44', cap: '#2c3a35', pack: '#2e3832', pack2: '#1e2622', mask: '#d6b25e', band: '#f0c46c', stripe: '#f0c46c',
+});
 const PAL_CIV = pal({
   cloth: '#4b5661', cloth2: '#434d57', pants: '#2f3438', vest: '#4a4f4c', vest2: '#3a3f3d', vestHi: '#5d6360', pouch: '#444947',
   helm: '#4a4a40', cap: '#3e4a52', pack: '#46443b', pack2: '#38362f', hair: '#2a2520', skin: '#b39883',
@@ -140,7 +145,7 @@ function palOf(a) {
     case 'stray': return PAL_STRAY[strHash(a.id) % PAL_STRAY.length];
     case 'warden': return PAL_WARDEN;
     case 'rival': return PAL_RIVAL;
-    case 'boss': return a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
+    case 'boss': return a.bossMap === 'cape' ? PAL_KEEPER : a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
     case 'civ': case 'civilian': return PAL_CIV;
     default: return runnerPal(a.armor, a.helmet, a.inv && a.inv.backpack);
   }

@@ -11,7 +11,7 @@ export const RAID = {
   strayCap: 14,              // max strays alive at once (initial + reinforcements); a map may set its own
   reinforceFirst: [105, 140],// seconds until the first wave of reinforcements: before the supply crate lands ...
   reinforceEvery: [110, 160],// ... and between the later ones: strays, and a new rival if none is left
-  threat: { port: 2.6, refinery: 1.4, shipyard: 3 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
+  threat: { port: 2.6, refinery: 1.4, shipyard: 3, cape: 3.2 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
   groundLoot: [26, 34],      // loose items per raid
 };
 
@@ -100,3 +100,11 @@ export const HOSTILE = {
 };
 
 export const GRIDS = { stash: [10, 40], pockets: [4, 1], pouch: [2, 2], corpse: [8, 8], ground: [6, 4] };
+
+/** Weather & time-of-day conditions (BETA 0.9). */
+export const WEATHER = {
+  light: { id: 'light', label: '薄霧', visRange: 560, noiseMul: 1, lampMul: 1, heatMul: 1, note: '視界良好・音も通りやすい' },
+  heavy: { id: 'heavy', label: '濃霧', visRange: 400, noiseMul: 1, lampMul: 0.92, heatMul: 1.1, note: '視界不良・熱画像が有効' },
+  rain:  { id: 'rain',  label: '雨',   visRange: 470, noiseMul: 0.72, lampMul: 1, heatMul: 1, note: '雨音で足音と銃声が届きにくい' },
+  night: { id: 'night', label: '夜',   visRange: 340, noiseMul: 1.05, lampMul: 1.45, heatMul: 1.25, note: '暗闇・銃ライトと熱画像が有効' },
+};

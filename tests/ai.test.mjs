@@ -722,5 +722,14 @@ for (const MAP of Object.values(MAPS)) {
     bad.map(([k, q]) => k + ': ' + q.met + ' of ' + q.n).join(', ') + ' (' + raids + ' raids, ' + by.size + ' of ' + want + ' entries, ' + near + ' of ' + goals + ' goals near)');
 }
 
+// ───────────────────── 14. BETA 0.9: 鴎崎検疫岬 full AI robustness, unstuck, rival extract & frame budget ─────────────────────
+{
+  const MAP = MAPS.cape;
+  robustness(MAP);
+  noStuck(MAP, 30);
+  if (!QUICK) rivalsLeave(MAP, 10);
+  cost(MAP);
+}
+
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');
 process.exit(fails ? 1 : 0);

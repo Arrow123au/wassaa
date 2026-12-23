@@ -23,6 +23,7 @@ const JOBS = {
   port: { call: 'port_call', next: 'port_spool', title: '巻き戻す夜' },
   refinery: { call: 'tide_call', next: 'tide_relay', title: '燃え残り' },
   shipyard: { call: 'yard_call', next: 'yard_mallet', title: '三つと二つ' },
+  cape: { call: 'cape_call', next: 'cape_lens', title: '暗礁の硝子' },
 };
 const base = 'http://localhost:' + port + '/index.html?dev=1&scene=hub&seed=73&god&fog=light';
 const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -251,7 +252,7 @@ async function charts(width, height, map) {
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
-  for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'shipyard'], [1280, 800, 'refinery'], [390, 844, 'shipyard']]) {
+  for (const [w, h, map] of [[844, 390, 'port'], [390, 844, 'refinery'], [640, 360, 'shipyard'], [844, 390, 'cape'], [1280, 800, 'refinery'], [390, 844, 'shipyard']]) {
     await exercise(w, h, map);
   }
   for (const map of Object.keys(MAPS)) await charts(390, 844, map);

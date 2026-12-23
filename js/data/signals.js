@@ -5,6 +5,7 @@ export const STATIONS = {
   port: { name: '霧浜港務局', frequency: '84.6', cargo: 'v_spool', find: 'v_chart', weapon: 'smg_tern', ammo: 'a9_ap' },
   refinery: { name: '潮見消防隊', frequency: '92.1', cargo: 'v_relay', find: 'v_prism', weapon: 'dmr_shear', ammo: 'a556_ap' },
   shipyard: { name: '黒崎船渠', frequency: '79.3', cargo: 'v_mallet', find: 'v_axe', weapon: 'sg_cormorant', ammo: 'a12_slug' },
+  cape: { name: '鴎崎灯台局', frequency: '68.4', cargo: 'v_lens', find: 'v_logbook', weapon: 'ar_gannet', ammo: 'a762_ap' },
 };
 
 export const RECORDINGS = [
@@ -26,6 +27,12 @@ export const RECORDINGS = [
     text: '棟梁が木槌で船底を叩いて回ってる。三つ、間を置いて二つ。「漏れなし」の合図だ。……よし、片肺で出す。ドックに水を入れろ。' },
   { id: 'gate', map: 'shipyard', time: '02:03', title: '水門の男',
     text: '停電で水門が止まった。棟梁が手で押さえてる。十三番、今のうちに抜けろ！　……棟梁は？　乗ってない。手を離したら、門が閉まるんだ。' },
+  { id: 'lens', map: 'cape', time: '02:44', title: '灯を伏せろ',
+    text: 'こちら鴎崎灯台。封鎖艇が湾口を掃いている。回転灯は今すぐ消す。……案ずるな、暗礁の水路だけは予備灯で海面を照らしておく。' },
+  { id: 'quarantine', map: 'cape', time: '03:19', title: '検疫桟橋の産声',
+    text: '波が高い。片肺じゃ岬を越えられん。一度、検疫桟橋に着けろ。旧病棟に湯と清潔な布がある。……急げ、赤ん坊が待っちゃくれない。' },
+  { id: 'horn', map: 'cape', time: '04:12', title: '夜明けの水路',
+    text: '母子ともに無事だ。東の潮が緩んだ。霧笛を三つ、間を置いて二つ鳴らす。その音だけを頼りに沖へ出ろ。……灯台には俺が残る。' },
 ];
 
 export function recordingsFor(map) {

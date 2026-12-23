@@ -30,6 +30,7 @@ import { drawThrowable } from './thrown.js';
 import { alphaSprite, calm, fillCirc, hashInt, mix, mul, rgba, rr, strHash } from './soft.js';
 import { paintRefinery } from './refinery.js';
 import { paintShipyard, paintYardGround, ownedTiles } from './shipyard.js';
+import { paintCape, paintCapeGround, ownedTiles as ownedCapeTiles } from './cape.js';
 
 const TS = 32;                 // design tile size (SPEC TILE)
 const OUT = '#060a0a';         // outline for characters and props
@@ -1319,7 +1320,8 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
   const scale = fin(map.tile, TS) > 0 ? fin(map.tile, TS) / TS : 1;
   const prevX = X, prevM = M, prevOwn = OWN;
   const site = map.def?.id === 'refinery' ? map.def : null, yard = map.def?.id === 'shipyard' && map.def.shells ? map.def : null;
-  X = ctx; M = map; OWN = yard ? ownedTiles(map) : null;
+  const cape = map.def?.id === 'cape' && map.def.tower ? map.def : null;
+  X = ctx; M = map; OWN = yard ? ownedTiles(map) : cape ? ownedCapeTiles(map) : null;
   ctx.save();
   try {
     if (scale !== 1) ctx.scale(scale, scale);
@@ -1348,6 +1350,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
       }
     }
     if (yard) paintYardGround(ctx, yard, TS, tx0, ty0, tx1, ty1);
+    if (cape) paintCapeGround(ctx, cape, TS, tx0, ty0, tx1, ty1);
     // pass 2 — cast shadows / ambient occlusion on everything that is not a tall blocker
     for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
       const c = S(tx, ty);
@@ -1376,6 +1379,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
     }
     if (site) paintRefinery(ctx, site, TS, mx0, my0, mx1, my1);
     if (yard) paintShipyard(ctx, yard, TS, mx0, my0, mx1, my1);
+    if (cape) paintCape(ctx, cape, TS, mx0, my0, mx1, my1);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeShadow(tx, ty);
     for (let ty = my0; ty < my1; ty++) for (let tx = mx0; tx < mx1; tx++) if (C(tx, ty) === 'T') treeCanopy(tx, ty);
   } catch (e) {

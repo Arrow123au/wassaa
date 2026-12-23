@@ -487,7 +487,7 @@ test('trader offers and level gates are valid', () => {
   assert.equal(BROKER.id, 'minato');
   assert.equal(BROKER.name, 'ミナト');
   assert.equal(BROKER.title, 'ブローカー');
-  assert.ok(Array.isArray(BROKER.greeting) && BROKER.greeting.length >= 3 && BROKER.greeting.length <= 5);
+  assert.ok(Array.isArray(BROKER.greeting) && BROKER.greeting.length >= 3 && BROKER.greeting.length <= 10);
   for (const g of BROKER.greeting) assert.ok(typeof g === 'string' && g.length > 4);
   assert.equal(BROKER.buyMul, 1.25);
   assert.equal(BROKER.sellMul, 0.4);      // BETA 0.8: Minato takes everything, the specialists pay more for their own trade

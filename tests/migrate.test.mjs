@@ -51,7 +51,7 @@ function added(old, now, at = '', out = {}) {
 const NEW_ACTIVE = {   // new jobs a runner of that level and progress can start at once
   v05: ['flood_gate', 'port_call', 'tide_call', 'yard_call'],
   v06radio: ['pipe_sweep', 'pressure_check', 'catalyst_hunt', 'flood_gate', 'yard_call'],
-  v06yard: ['port_call', 'tide_call', 'yard_call'],
+  v06yard: ['port_call', 'tide_call', 'yard_call', 'cape_winch', 'cape_call'],
 };
 const BY_TRADER = new Set(TRADER_TASKS.map((t) => t.id));   // BETA 0.8: the jobs of the six traders
 for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, new fields get their defaults', () => {
@@ -71,7 +71,7 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
   assert.ok(rest.dex.length > 0 && ownedItems(p).every((it) => inDex(p, it.id))); delete rest.dex;
   assert.deepEqual(rest, {
     'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }),
-    'loadout.aux': null, 'hideout.store': 0, 'flags.ins': false, 'stats.unlocked': 0, 'stats.heads': 0, 'stats.far': 0, 'stats.time': 0, 'stats.guns': {}, ...(old.inRaid && { 'inRaid.backup.aux': null }),
+    'loadout.aux': null, 'hideout.store': 0, 'hideout.comms': 0, 'flags.ins': false, 'stats.unlocked': 0, 'stats.heads': 0, 'stats.far': 0, 'stats.time': 0, 'stats.guns': {}, ...(old.inRaid && { 'inRaid.backup.aux': null }),
     trust: {}, shop: { round: 0, sold: {}, lv: {} }, body: null, returns: [], sets: {}, rumor: null,
   });
   // the fixtures are worth something as a test only while the player's settings differ from the defaults

@@ -9,6 +9,7 @@ import {
   MODULES, MODULE_IDS, RECIPES, HIDEOUT_MAX, moduleLevel, levelData, upgradeCheck, upgrade, craftCheck, craft,
   unlockedRecipes, collect, collectAll, trayCap, readyUpgrades,
 } from '../game/hideout.js';
+import { commsIntel } from '../game/intel.js';
 import { itemSoundOf } from '../core/samples.js';
 import { svg, itemImg, itemName, setHTML, safe, reveal, hintHTML, hintRead } from './kitui.js';
 import { itemCard, ownedCount } from './itemui.js';
@@ -83,6 +84,23 @@ function trayHTML(p, lv) {
 }
 
 /** What the next level brings and costs. The bench also shows what it will be able to make. */
+function commsHTML(p, lv) {
+  if (lv <= 0) return '';
+  const info = safe(() => commsIntel(p, p.flags?.map), null);
+  if (!info) return '';
+  const rows = [['対象地域', esc(info.mapName)], ['霧中通信', esc(info.radioZone) + ' 付近で電波']];
+  if (lv >= 2) {
+    rows.push(['現地天候', esc(info.forecast) + '（' + esc(info.note) + '）']);
+    rows.push(['封鎖物資箱', info.dropAt != null ? '残り ' + esc(info.dropLeftText) + ' 頃に投下予定' : '投下なし']);
+  }
+  if (lv >= 3) {
+    for (const ex of info.chanceExtracts) rows.push([esc(ex.name), ex.open ? '開放を確認（脱出可能）' : '閉鎖中（使用不可）']);
+    if (info.paidSummary) rows.push(['有料通過', esc(info.paidSummary)]);
+  }
+  return '<section class="ho-sub"><header class="ho-sub-h"><h4>次回の傍受報告</h4><span class="ho-sub-s">出撃準備タブにも表示</span></header>' +
+    '<dl class="dp-facts">' + rows.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
+}
+
 function nextHTML(p, id, lv, chk) {
   const next = levelData(id, lv + 1);
   if (!next) return '<p class="ho-note ho-max">' + svg('check') + 'これ以上は強化できない</p>';
@@ -98,7 +116,7 @@ function nextHTML(p, id, lv, chk) {
 
 function moduleCard(p, id) {
   const m = MODULES[id], lv = moduleLevel(p, id), cur = levelData(id, lv), chk = check(p, id);
-  const use = id === 'bench' ? benchHTML(p, lv) : id === 'net' ? trayHTML(p, lv) : '';
+  const use = id === 'bench' ? benchHTML(p, lv) : id === 'net' ? trayHTML(p, lv) : id === 'comms' ? commsHTML(p, lv) : '';
   return '<article class="panel ho-card' + (lv ? '' : ' unbuilt') + (chk.ok ? ' ready' : '') + '" data-mod="' + id + '">' +
     '<header class="ho-h"><span class="ho-ic">' + svg(m.icon) + '</span><div class="ho-t"><h3 class="ho-name">' + esc(m.name) + '</h3>' +
     '<span class="ho-lv num">Lv ' + lv + '<small>/' + HIDEOUT_MAX + '</small></span><p class="ho-desc">' + tx(m.desc) + '</p></div></header>' +

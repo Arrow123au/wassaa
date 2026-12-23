@@ -1,5 +1,5 @@
 // Raid: owns one session in the map — spawning, per-frame simulation, interaction, extraction (core).
-import { RAID, VISION, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
+import { RAID, VISION, WEATHER, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
 import { makeRng, angleDiff, dist2, fmt } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
@@ -13,7 +13,7 @@ import { updateBullets } from './combat.js';
 import { updatePlayer } from './player.js';
 import { aiInit, aiUpdate } from './ai.js';
 import { HOSTILE } from '../config.js';
-import { raidPerks } from '../game/hideout.js';
+import { raidPerks, moduleLevel } from '../game/hideout.js';
 import { perksOf } from '../game/dex.js';
 import { searchable } from './container.js';
 import { isLocked, keyFor, lockAt, lockLabel, startUnlock, stopUnlock, updateUnlock, wearOut } from './lock.js';
@@ -42,8 +42,10 @@ export class Raid {
     this.timeLimit = o.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
-    const fog = o.fog || (rng() < 0.62 ? 'light' : 'heavy');
-    this.cond = { fog, label: fog === 'heavy' ? '濃霧' : '薄霧', visRange: VISION.range[fog] };
+    const rollW = () => { const u = rng(); return u < 0.38 ? 'light' : u < 0.62 ? 'heavy' : u < 0.82 ? 'rain' : 'night'; };
+    const fog = (o.fog && WEATHER[o.fog]) ? o.fog : rollW();
+    const wcfg = WEATHER[fog] || WEATHER.light;
+    this.cond = { fog: wcfg.id, label: wcfg.label, visRange: wcfg.visRange, noiseMul: wcfg.noiseMul, lampMul: wcfg.lampMul, heatMul: wcfg.heatMul };
     this.actors = [];
     this.bullets = [];
     this.thrown = []; this.clouds = []; this.blind = null;   // throw.js
@@ -66,7 +68,7 @@ export class Raid {
     this.switches = (md.switches || []).map((s) => ({ ...s, x: s.x * T + T / 2, y: s.y * T + T / 2, on: false }));
     this.extracts = (md.extracts || []).map((e) => {
       const ex = { ...e, x: e.rect[0] * T, y: e.rect[1] * T, w: e.rect[2] * T, h: e.rect[3] * T, open: true, known: true, paid: false, openAt: null };
-      if (e.kind === 'chance') { ex.open = rng() < (e.p ?? 0.5); ex.known = false; }
+      if (e.kind === 'chance') { ex.open = rng() < (e.p ?? 0.5); ex.known = moduleLevel(this.profile, 'comms') >= 3; }
       if (e.kind === 'switch') ex.open = false;
       if (e.kind === 'paid') ex.open = false;
       ex.kindLabel = EX_KIND_LABEL[e.kind] || '';
@@ -186,7 +188,10 @@ export class Raid {
   movedFromStart(r) { return dist2(this.player.x, this.player.y, this.start[0], this.start[1]) > r * r; }
   /** Can (x1, y1) be seen from (x0, y0)? Walls and smoke are in the way. */
   los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1) && !(this.clouds.length && smoked(this, x0, y0, x1, y1)); }
-  emitNoise(x, y, r, kind, src) { this.noises.push({ x, y, r, t: 0, kind, src: src || null }); }
+  emitNoise(x, y, r, kind, src) {
+    const atten = (kind === 'step' || kind === 'shot' || kind === 'impact' || kind === 'loot') ? (this.cond?.noiseMul ?? 1) : 1;
+    this.noises.push({ x, y, r: r * atten, t: 0, kind, src: src || null });
+  }
   screenToWorld(sx, sy) { const c = this.cam; return [c.x + (sx - c.vw / 2) / c.zoom, c.y + (sy - c.vh / 2) / c.zoom]; }
 
   /**
@@ -395,13 +400,14 @@ export class Raid {
    */
   updateView() {
     const p = this.player, w = p.weaponDef(), v = this.view || (this.view = { R: 0, R2: 0, half: 0, heat: 0, zoom: 1 });
-    v.R = this.cond.visRange * (1 + Math.max(-45, Math.min(45, p.feels('sight'))) / 100);
+    const nightLamp = this.cond.fog === 'night' && p.lamp && !p.dead && !p.swap ? 56 : 0;
+    v.R = (this.cond.visRange + nightLamp) * (1 + Math.max(-45, Math.min(45, p.feels('sight'))) / 100);
     const zoom = p.aiming && !p.busy() && w && w.zoom > 1.05 ? w.zoom : 1;
     v.zoom += (zoom - v.zoom) * 0.12;                                          // the eye needs a moment to settle behind the glass
     if (Math.abs(zoom - v.zoom) < 0.01) v.zoom = zoom;
     v.R2 = v.R * (1 + (v.zoom - 1) * 0.62);
     v.half = VISION.scopeDeg / 2 / v.zoom * Math.PI / 180;
-    v.heat = Math.max(p.sense.heat, p.aiming && w ? w.heat || 0 : 0) * T;
+    v.heat = Math.max(p.sense.heat, p.aiming && w ? w.heat || 0 : 0) * T * (this.cond.heatMul || 1);
     return v;
   }
 

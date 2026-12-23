@@ -1,3 +1,4 @@
+import { commsIntel } from '../game/intel.js';
 // 出撃 (hub): the map, the state of the body, the loadout, news from the traders and the way out into the fog.
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
@@ -141,6 +142,7 @@ export const AREA = {
   port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
   refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療器材' },
   shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
+  cape: { danger: 3, word: '極めて高い', loot: '電子部品・工具・事務用品' },
 };
 const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b></i>'; };
 
@@ -169,8 +171,15 @@ function mapCardHTML(p, m) {
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
     (sw ? '<div class="dp-route">' + svg('clock') + '<span class="ph"><b>' + esc(route.name) + '</b> ' + esc(sw.name) + 'を<wbr>起動後' + route.delay + '秒<span class="opt">で到着</span></span></div>' : '') +
     '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
-    '<dl class="dp-facts"><div><dt>危険</dt><dd>' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
-      '<div><dt>制限</dt><dd><b class="num">' + fmtTime(RAID.timeLimit) + '</b></dd></div><div><dt>霧</dt><dd>出るたびに変わる</dd></div></dl>' +
+    (() => {
+      const ci = safe(() => commsIntel(p, m.id), null);
+      const wText = ci ? esc(ci.forecast) : '出るたびに変わる';
+      const intel = ci && ci.commsLv >= 1 ? '<div><dt>通信室</dt><dd>' + ph('受信機：' + ci.radioZone +
+        (ci.commsLv >= 2 && ci.dropAt != null ? '｜物資箱：残り' + ci.dropLeftText + '頃' : '') +
+        (ci.commsLv >= 3 && ci.chanceExtracts.length ? '｜' + ci.chanceExtracts.map((e) => e.name + (e.open ? '：開放' : '：閉鎖')).join('・') : '')) + '</dd></div>' : '';
+      return '<dl class="dp-facts"><div><dt>危険</dt><dd>' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
+        '<div><dt>制限</dt><dd><b class="num">' + fmtTime(RAID.timeLimit) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + intel + '</dl>';
+    })() +
     '</section>';
 }
 

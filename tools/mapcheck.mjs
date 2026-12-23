@@ -27,7 +27,7 @@ export const BORDER_OK = '#%HfT~';
 const EXTRACT_KINDS = ['always', 'chance', 'paid', 'switch'];
 const FACTIONS = ['stray', 'warden', 'rival'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const MAP_SIZES = { port: [120, 90], refinery: [100, 80], shipyard: [110, 84] };
+const MAP_SIZES = { port: [120, 90], refinery: [100, 80], shipyard: [110, 84], cape: [114, 86] };
 
 /**
  * Validate a map definition object.
@@ -41,7 +41,7 @@ export function checkMap(map, opt = {}) {
   const err = (m) => errors.push(m);
   const warn = (m) => warnings.push(m);
   const hqRadius = opt.hqRadius ?? 25;
-  const fourKindMap = map?.id === 'refinery' || map?.id === 'shipyard';
+  const fourKindMap = map?.id === 'refinery' || map?.id === 'shipyard' || map?.id === 'cape';
   const defSize = MAP_SIZES[map?.id] || MAP_SIZES.port;
   const expectW = opt.expectW ?? defSize[0], expectH = opt.expectH ?? defSize[1];
 
@@ -476,7 +476,7 @@ if (isMain) {
   const args = process.argv.slice(2);
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const file = args.find((a) => !a.startsWith('--'));
-  const files = file ? [path.resolve(file)] : ['port', 'refinery', 'shipyard'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
+  const files = file ? [path.resolve(file)] : ['port', 'refinery', 'shipyard', 'cape'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
   try {
     const reports = {};
     for (const f of files) {

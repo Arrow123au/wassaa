@@ -111,8 +111,8 @@ async function play(width, height, driverPort) {
     await w.drag(from, [from[0] + 60, from[1] + 90]);
     await sleep(300);
     assert.notEqual(await place(), before, 'an item can be dragged in the stash');
-    for (const map of ['port', 'refinery', 'shipyard']) {
-      await w.js('const f = window.__fog; f.G.profile.level = 6; f.G.profile.xp = 11200; f.G.profile.flags.map = arguments[0]; f.App.startRaid({ skipChecks: true });', map);
+    for (const map of ['port', 'refinery', 'shipyard', 'cape']) {
+      await w.js('const f = window.__fog; f.G.profile.level = 8; f.G.profile.xp = 21580; f.G.profile.flags.map = arguments[0]; f.App.startRaid({ skipChecks: true });', map);
       await w.until('window.__fog.G.screen === "raid" && window.__fog.G.raid && window.__fog.G.raid.t > 0.2');
       await w.js('for (const e of document.querySelectorAll(".hud-intro")) e.click();');
       await sleep(400);

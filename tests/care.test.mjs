@@ -75,7 +75,7 @@ test('coming home: extraction keeps the wounds, death and white tide leave the r
 });
 
 test('the clinic: the price follows the wounds, she treats the poor for nothing, but not the rich', (t) => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });   // wounds heal with the clock: two offers a moment apart would differ
+  const _now = Date.now(); t.mock.method(Date, 'now', () => _now);   // wounds heal with the clock: two offers a moment apart would differ
   const p = runner();
   p.credits = 50000; p.body = null;
   assert.equal(clinicOffer(p), null);

@@ -109,7 +109,7 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 @media (orientation: landscape) and (max-width: 760px) { .ho { grid-template-columns: 146px minmax(0, 1fr); gap: 10px; } .ho-mod { gap: 7px; padding: 4px 8px 4px 5px; } }
 @media (orientation: portrait) {
   .ho { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
-  .ho-mods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; overflow: visible; }
+  .ho-mods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; overflow: visible; }
   .ho-mod { flex-direction: column; justify-content: flex-start; gap: 4px; max-height: none; padding: 8px 2px 7px; text-align: center; }
   .ho-mod-tx { align-items: center; gap: 5px; }
   .ho-mod b { font-size: 12px; }
@@ -117,3 +117,6 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
   .ho-mod .ho-mark { position: absolute; right: 3px; top: 3px; }
   .ho-pips i { width: 11px; }
 }
+
+@media (orientation: portrait) and (min-width: 560px) { .ho-mods { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (orientation: landscape) and (max-height: 440px) { .ho-mod { min-height: 46px; } }

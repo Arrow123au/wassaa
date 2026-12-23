@@ -25,7 +25,7 @@ export const SWITCH_NAMES_BY_MAP = namesByMap('switches');
 export const EXTRACT_NAMES = EXTRACT_NAMES_BY_MAP.port;
 export const SWITCH_NAMES = SWITCH_NAMES_BY_MAP.port;
 /** Vehicle extracts read 「〜で脱出」, the rest 「〜から脱出」. */
-const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'], shipyard: ['crane_barge'] };
+const BY_VEHICLE = { port: ['pier', 'train'], refinery: ['tug'], shipyard: ['crane_barge'], cape: ['gondola'] };
 /** The particle after the name of a way out: 「渡し舟で」, 「給水塔から」. */
 export const exitParticle = (map, id) => ((BY_VEHICLE[map] || []).includes(id) ? 'で' : 'から');
 /** Faction display names. */
@@ -211,7 +211,38 @@ export const SHIPYARD_TASKS = [
 
 // A signal extraction requires a distinct recording, credited even before the job unlocks.
 // The physical cargo is optional for the recording but has to be handed in separately.
-const { port, refinery, shipyard } = STATIONS;
+export const CAPE_TASKS = [
+  {
+    id: 'cape_winch', name: '断崖の巻揚機', giver: 'minato',
+    desc: '鴎崎の断崖索道駅にある巻揚機制御盤を起動してこい。海上の籠が動けば、崖下へ抜ける道が開く。',
+    goal: { map: 'cape', type: 'switch', switch: 'sw_winch', n: 1 },
+    reward: { cr: 14000, xp: 1400, items: [['surgkit', 1], ['a762_ap', 20]] },
+    requires: [], minLevel: 7,
+  },
+  {
+    id: 'cape_gondola', name: '霧を越える籠', giver: 'minato',
+    desc: '巻揚機を回せば55秒で索道ゴンドラが上がる。嵐の崖からそいつに乗って帰ってこい。',
+    goal: { map: 'cape', type: 'extract_via', extract: 'gondola', n: 1 },
+    reward: { cr: 18000, xp: 1700, items: [['antidote', 1], ['bp_hiker', 1]] },
+    requires: ['cape_winch'], minLevel: 7,
+  },
+  {
+    id: 'cape_logbook', name: '検疫の夜', giver: 'minato',
+    desc: '旧検疫病棟か測候所の棚から、検疫停泊日誌を2点集めて持ってこい。あの夜に着岸した船を調べたい。',
+    goal: { map: 'cape', type: 'handover', item: 'v_logbook', n: 2 },
+    reward: { cr: 24000, xp: 2000, items: [['vest_heavy', 1]] },
+    requires: ['cape_winch'], minLevel: 7,
+  },
+  {
+    id: 'cape_keeper', name: '消えた灯台守', giver: 'minato',
+    desc: '鴎崎灯台に立てこもる頭目「灯守」を倒せ。回転灯を消した夜から、ずっと岬を封じている男だ。',
+    goal: { map: 'cape', type: 'kill', faction: 'boss', n: 1 },
+    reward: { cr: 36000, xp: 2800, items: [['key_vault', 1], ['a762_ap', 40]] },
+    requires: ['cape_gondola', 'cape_logbook'], minLevel: 8,
+  },
+];
+
+const { port, refinery, shipyard, cape } = STATIONS;
 export const SIGNAL_TASKS = [
   {
     id: 'port_call', name: '途切れた点呼', giver: 'minato',
@@ -276,10 +307,31 @@ export const SIGNAL_TASKS = [
     reward: { cr: 9000, xp: 1100, items: [[shipyard.weapon, 1], [shipyard.ammo, 36]] },
     requires: ['yard_mallet'], minLevel: 5, unlock: shipyard.weapon,
   },
+  {
+    id: 'cape_call', name: '伏せられた灯', giver: 'minato',
+    desc: '鴎崎の測候無線が68.4 MHzで鳴っている。岬の受信機で声を拾い、通信箱を開けて生きて帰れ。',
+    goal: { map: 'cape', type: 'extract', signal: true, n: 1 },
+    reward: { cr: 6500, xp: 700, items: [['surgkit', 1]] },
+    requires: [], minLevel: 7,
+  },
+  {
+    id: 'cape_lens', name: '暗礁の硝子', giver: 'minato',
+    desc: '封鎖艇の目を盗んで暗礁だけを照らした予備灯がある。鴎崎の通信箱から分光硝子を持ってきてくれ。',
+    goal: { map: 'cape', type: 'handover', item: cape.cargo, n: 1 },
+    reward: { cr: 9500, xp: 900, items: [['a762_ap', 24]] },
+    requires: ['cape_call'], minLevel: 7,
+  },
+  {
+    id: 'cape_watch', name: '夜明けの霧笛', giver: 'minato',
+    desc: '検疫桟橋で生まれた命と、岬に残った灯台守の記録をすべて揃えてくれ。礼にカツオドリを譲ろう。',
+    goal: { map: 'cape', type: 'extract', signal: true, n: recordingsFor('cape').length },
+    reward: { cr: 13000, xp: 1500, items: [[cape.weapon, 1], [cape.ammo, 40]] },
+    requires: ['cape_lens'], minLevel: 7, unlock: cape.weapon,
+  },
 ];
 
 /** All campaigns, sharing a single id namespace for saves and rewards. */
-export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS, ...SIGNAL_TASKS, ...TRADER_TASKS];
+export const ALL_TASKS = [...TASKS, ...REFINERY_TASKS, ...SHIPYARD_TASKS, ...CAPE_TASKS, ...SIGNAL_TASKS, ...TRADER_TASKS];
 export const TASK_BY_ID = Object.fromEntries(ALL_TASKS.map((t) => [t.id, t]));
 
 /** Where a goal is worked on: the name of a map, 「どの場所でも」, or '' when it is not done in raids. */

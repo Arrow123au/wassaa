@@ -15,7 +15,7 @@ export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIM
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 /** A fresh hideout: nothing built, empty tray. */
-export function defaultHideout() { return { bench: 0, store: 0, net: 0, med: 0, safe: 0, tray: [] }; }
+export function defaultHideout() { return { bench: 0, store: 0, net: 0, med: 0, safe: 0, comms: 0, tray: [] }; }
 
 /** Normalise p.hideout (adds it to old saves) and grow the safe pouch to the 金庫 size. Returns p.hideout. */
 export function ensureHideout(p) {
