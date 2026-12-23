@@ -7,6 +7,7 @@ import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady } from './core/save.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
+import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
 import { Raid } from './raid/raid.js';
@@ -230,7 +231,8 @@ async function abandonRaid() {
   if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
   const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
     : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。' + (G.profile?.inRaid?.ins?.length ? '保険をかけた装備は、戻ることがあります。' : '');
-  const ok = await confirmDialog('レイドを放棄しますか？\n' + lost, '放棄する', '続ける', true);
+  const ask = 'レイドを放棄しますか？\n' + lost + '腕前も伸びません。';
+  const ok = await confirmDialog(ask, '放棄する', '続ける', true);
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
   closePause(true);
@@ -551,12 +553,22 @@ function wireApp() {
   });
 }
 
+const learned = new Map();
+/** 腕前: in a raid what a safe return would bring; in the port the new level, one line after a whole sale, and below the line of the sale itself. */
+function skillToast({ id, lv, port }) {
+  const name = SKILLS[id].n;
+  if (!port) { if (G.raid && !HUD.tipsOpen()) App.toast(name + 'に手応え。帰れば Lv ' + lv, 'good'); return; }
+  if (!learned.size) queueMicrotask(() => { for (const [n, l] of learned) App.toast(n + 'が Lv ' + l + ' になった', 'good'); learned.clear(); });
+  learned.set(name, lv);
+}
+
 function wireEvents() {
   let qToast = false;
   on('render_quality', (e) => { if (e && e.auto && G.raid && !qToast) { qToast = true; safe(() => HUD.toast('動作が重いため画質を自動で下げた', 'info'), 'toast'); } });
   on('raid_end', onRaidEnd);
   on('loot_open', () => { if (G.raid) safe(() => InvUI.openRaid(G.raid), 'invui.open'); });
   on('toast', ({ msg, kind }) => App.toast(msg, kind));
+  on('skill', skillToast);
   on('door', () => safe(() => Render.invalidateStatic(), 'render.invalidate'));
 
   // the controller comes and goes; without it nobody holds the player: the raid stops

@@ -1,0 +1,75 @@
+/* FOGLINE 記録 → 腕前 (js/ui/skillsui.js): the rows of the skills, the card of one, and its part of the result screen. */
+.sk-page { max-width: 1500px; }
+.sk-sum { margin: 0 2px 8px; color: var(--mist); font-size: 12px; }
+.sk-sum b { color: var(--bone); font-size: 22px; font-weight: 800; }
+.sk-sum small { font-size: 14px; }
+#scr-hub .hint + .sk-sum { margin-top: 10px; }
+.sk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sk-g { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sk-g .tk-sec { margin: 0 2px 1px; }
+.sk-r {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 10px; width: 100%; min-height: 64px; padding: 8px 12px 9px; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(18, 27, 25, 0.88); color: var(--bone); font: 500 13px/1.4 var(--f-jp); text-align: left; cursor: pointer; touch-action: manipulation;
+}
+.sk-r:hover { background: #1b2724; }
+.sk-n { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
+.sk-n b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.sk-n small { color: var(--warn); font-size: 12px; white-space: nowrap; }
+.sk-lv { font-size: 19px; font-weight: 800; line-height: 1; }
+#scr-hub .sk-r .sk-bar { grid-column: 1 / -1; height: 4px; }
+#scr-hub .sk-r .sk-bar > i { background: var(--bone-2); }
+#scr-hub .sk-r.top .sk-bar > i { background: var(--warn); }
+.sk-r.top .sk-lv { color: var(--warn); }
+.sk-r.none .sk-n small, .sk-r.none .sk-lv { color: var(--mist); }
+.sk-fx { grid-column: 1 / -1; color: var(--mist); font-size: 12px; line-height: 1.45; }
+@media (min-width: 720px) {
+  .sk { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+  .sk-g.gun { order: 1; } .sk-g.field { order: 2; } .sk-g.body { order: 3; } .sk-g.port { order: 4; }
+}
+@media (min-width: 1100px) {
+  .sk { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: 'gun body field' 'gun port field'; grid-template-rows: auto 1fr; }
+  .sk-g.gun { grid-area: gun; } .sk-g.body { grid-area: body; } .sk-g.field { grid-area: field; } .sk-g.port { grid-area: port; }
+}
+/* ---- the card */
+.dlg.card.sk-dlg { width: min(100%, 460px); max-height: 100%; }
+.sk-dlg .card-id h3 { font: 700 18px/1.3 var(--f-jp); }      /* 弾込め and 錠前 close up in the heavy face of the titles */
+.sk-dlg .card-id p { color: var(--warn); }
+.sk-dlg .sk-lv { color: var(--bone); font-size: 24px; }
+.sk-d { flex: 1 1 auto; min-height: 0; padding: 12px 14px 14px; overflow: auto; color: var(--bone-2); font-size: 13px; line-height: 1.5; }
+.sk-d .sk-bar { height: 6px; margin: 0; }
+.sk-d .sk-bar > i { background: var(--bone); }
+.sk-dlg.top .sk-lv { color: var(--warn); }
+.sk-dlg.top .sk-bar > i { background: var(--warn); }
+.sk-d .sk-nx { margin: 5px 0 10px; color: var(--mist); font-size: 12px; }
+.sk-d .sk-nx b { color: var(--bone); font-size: 15px; }
+.sk-t { width: 100%; border-collapse: collapse; }
+.sk-t th, .sk-t td { padding: 6px 0; border-top: 1px solid rgba(159, 179, 171, 0.13); font-weight: 500; text-align: right; white-space: nowrap; }
+.sk-t th { text-align: left; white-space: normal; }
+.sk-t thead th { border: 0; padding: 0 0 3px; color: var(--mist); font-size: 12px; }
+.sk-t thead th:nth-child(n + 2) { width: 74px; text-align: right; }
+.sk-t td.num { color: var(--bone); font-size: 16px; font-weight: 700; }
+.sk-t td.nx { color: var(--good); }
+.sk-t tr.off { color: var(--mist); }
+.sk-top { display: flex; align-items: baseline; gap: 10px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--mist); }
+.sk-top b { flex: none; font-size: 15px; }
+.sk-top.on { border-color: rgba(232, 184, 92, 0.5); background: rgba(232, 184, 92, 0.08); color: var(--bone); }
+.sk-d h4 { margin: 12px 0 2px; color: var(--bone); font-size: 13px; }
+.sk-d h4 + p { margin: 0 0 4px; }
+.sk-d small { color: var(--mist); font-size: 12px; }
+@media (orientation: landscape) and (max-height: 440px) {      /* side by side, so that all of it is seen at once */
+  .dlg.card.sk-dlg { width: min(100%, 680px); }
+  .sk-d { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 20px; padding: 10px 14px; }
+  .sk-d .sk-top { margin-top: 0; }
+}
+/* ---- the result screen */
+.rs-sk { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 9px 12px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(18, 27, 25, 0.88); color: var(--bone); font: 500 13px/1.4 var(--f-jp); text-align: left; cursor: pointer; touch-action: manipulation; animation: sc-rise .5s var(--ease) .25s both; }
+.rs-sk-h { display: flex; align-items: center; gap: 9px; }
+.rs-sk-h small, .rs-sk-m { color: var(--mist); font-size: 12px; }
+#scr-result .rs-sk-h .ic { width: 16px; height: 16px; margin-left: auto; color: var(--mist); }
+.rs-sk-r { display: grid; grid-template-columns: 74px 84px minmax(0, 1fr) 42px; align-items: center; gap: 9px; }
+.rs-sk-r b { font-weight: 500; white-space: nowrap; }
+.rs-sk-r .num { font-size: 14px; }
+.rs-sk-r em { color: var(--good); font-style: normal; text-align: right; }
+.rs-sk-r.up b, .rs-sk-r.up > .num:nth-child(2) { color: var(--warn); font-weight: 700; }
+#scr-result .rs-sk .sk-bar > i { position: absolute; inset: 0; width: 100%; border-radius: inherit; background: var(--bone-2); transform: scaleX(var(--p, 0)); transform-origin: 0 50%; animation: rs-xp 1.1s var(--ease) .6s backwards; }
+#scr-result .rs-sk .up .sk-bar > i { background: var(--warn); }

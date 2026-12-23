@@ -10,6 +10,7 @@
 // modui.js (workbench), bodyui.js (the body and what helps it), invpane.js (filter, order, sale and weight panes). This file holds the session: what moves where, and
 // the pointer. Every move is all or nothing. The path per frame while open allocates nothing.
 import { G } from '../core/state.js';
+import { DEED, train } from '../game/skills.js';
 import { App } from '../core/app.js';
 import { UI, lay, rectOf } from '../core/scale.js';
 import { healSoundOf, itemSoundOf } from '../core/samples.js';
@@ -866,6 +867,7 @@ class Session {
     if (!loc || loc.kind !== 'grid') return false;
     const r = mendWith(tool, it, loc.grid);
     if (!r.ok) { App.sfx('ui_error'); this.msg(r.msg, 'warn'); return false; }
+    if (this.mode !== 'raid') train(G.profile, 'craft', DEED.mend);
     this.touched.add(loc.grid);
     this.reworked(it);
     App.sfx('ui.repair');

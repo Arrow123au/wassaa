@@ -415,7 +415,7 @@ export function play(p, map, seed, o = {}) {
   p.inRaid = null; const cr = p.credits; p.credits = 1e6; care.bodyAfterRaid(p, alive ? 'extracted' : 'dead', result && result.body); const cl = care.clinicOffer(p); if (cl) clinic = cl.cr; p.credits = cr;
   const net = Math.round(sale - rounds - medCost - repair - clinic - gearLoss);
   return { seed, map, state, t: +raid.t.toFixed(1), kills: result ? result.kills : raid.stats.kills, loot: result ? result.lootValue : 0, killer: raid.stats.killer, diedOf: a.diedOf, fog: raid.cond.fog, gun: kit[0].id, armor: kit.some((e) => def(e.id).type === 'armor') ? def(kit.find((e) => def(e.id).type === 'armor').id).tier : 0,
-    ...S, shots: raid.stats.shots, landed: raid.stats.hits, dmg: Math.round(raid.stats.dmgTaken), at: [ti(a.x), ti(a.y)], mode, kitCost: Math.round(kitCost), sale: Math.round(sale), rounds: Math.round(rounds), medCost: Math.round(medCost), repair: Math.round(repair), clinic: Math.round(clinic), gearLoss: Math.round(gearLoss), net, water: Math.round(a.body.water) };
+    ...S, shots: raid.stats.shots, landed: raid.stats.hits, dmg: Math.round(raid.stats.dmgTaken), at: [ti(a.x), ti(a.y)], mode, kitCost: Math.round(kitCost), sale: Math.round(sale), rounds: Math.round(rounds), medCost: Math.round(medCost), repair: Math.round(repair), clinic: Math.round(clinic), gearLoss: Math.round(gearLoss), net, water: Math.round(a.body.water), skills: result ? result.skills : {} };
 }
 
 // ------------------------------------------------------------------------------------------------ what many raids add up to

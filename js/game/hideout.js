@@ -8,6 +8,7 @@ import { fmt } from '../core/util.js';
 import { def, newItem } from './itemutil.js';
 import { makeGrid, autoPlace } from './inventory.js';
 import { dexNote } from './dex.js';
+import { DEED, train } from './skills.js';
 import { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME } from '../data/hideout.js';
 
 export { MODULES, MODULE_IDS, HIDEOUT_MAX, RECIPES, NET_TABLES, NET_MIN_RAID_TIME };
@@ -149,6 +150,7 @@ export function upgrade(p, id) {
   p.stash.items = sim.items;
   p.credits -= c.next.cr || 0;
   h[id] = c.lv + 1;
+  train(p, 'craft', DEED.build);
   if (id === 'safe') growPouch(p);
   if (id === 'store') growStash(p);
   const name = MODULES[id].name;
@@ -232,6 +234,7 @@ export function craft(p, rid) {
   if (giveInto(sim, r.out[0], r.out[1]) > 0) return { ok: false, msg: '倉庫に空きがない', code: 'full' };
   p.stash.items = sim.items;
   p.credits -= r.fee || 0;
+  train(p, 'craft', DEED.craft);
   dexNote(p, [p.stash]);
   return { ok: true, code: 'ok', msg: def(r.out[0]).name + ' ×' + r.out[1] + ' を作った' };
 }

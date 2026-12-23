@@ -540,6 +540,8 @@ async function run(width, height, notch) {
   await press('.of.sv[data-item="ar_kestrel"] [data-act="usetool"]');
   const tooled = await look(() => { const p = window.__fog.G.profile; return [p.loadout.primary.d, p.credits, p.stash.items.find((e) => e.it.id === 'tool_gun_parts')?.it.q]; });
   check(D + '取引: a tool of the player mends for free and wears off', tooled[0] > 90 && tooled[1] === 90000 && tooled[2] === 1, tooled);
+  check(D + '取引: … and the hand learns from it, once per use, not from the preview', await look(async () => { const { DEED } = await import('/js/game/skills.js'); return window.__fog.G.profile.skillRound[2] === DEED.mend; }));
+  check(D + '取引: a new level in a skill of the port is said below the rest', await look(async () => { const { train } = await import('/js/game/skills.js'), p = window.__fog.G.profile; train(p, 'craft', 3); train(p, 'craft', 5); await new Promise((r) => setTimeout(r, 50)); return [...document.querySelectorAll('#toasts > *')].filter((e) => e.textContent === '手仕事が Lv 1 になった').length === 1 && document.querySelector('#toasts').lastChild.textContent.startsWith('手仕事'); }));
 
   // the clinic: paid, and free for those who have nothing
   await visit({ trader: 'nagi', view: 'service' });
@@ -840,6 +842,29 @@ async function run(width, height, notch) {
   await past('stats');
   await rules('記録 戦績');
   check(D + '記録: the numbers of a career', await look(() => { const t = document.querySelector('.rc').textContent; return ['164回', '最長 11回', '163か所', '69時間50分', '1,380', '214', '61', '2/38'].every((x) => t.includes(x)); }));
+  // ------------------------------------------------------------------ 腕前: nobody, an old save and the top
+  const skilled = (who) => look(async (who) => {
+    const T = window.__T, S = await import('/js/game/skills.js'), prof = await import('/js/game/profile.js'), { memo } = await import('/js/ui/kitui.js'), p = T.fresh(9);
+    memo.set('hint.skills', '');
+    if (who === 'old') { Object.assign(p.stats, { raids: 60, time: 60 * 410, unlocked: 31, totalEarned: 1870000, guns: { rifle: 118, smg: 9, pistol: 24, dmr: 26, throw: 8 } }); delete p.skills; prof.migrate(p); }
+    if (who === 'top') S.SKILL_IDS.forEach((id, i) => { p.skills[id] = S.pointsAt(i % 4 === 3 ? 29 : 30) + (i % 4 === 3 ? 31.4 : 0); });
+    window.__fog.App.show('hub', { tab: 'records', view: 'skills' });
+    return { ids: S.SKILL_IDS, sum: S.SKILL_IDS.reduce((n, id) => n + S.levelOf(p.skills[id]), 0) };
+  }, who);
+  for (const who of ['new', 'old', 'top']) {
+    const want = await skilled(who);
+    await rules('記録 腕前 ' + who);
+    const got = await look(() => ({ rows: [...document.querySelectorAll('.sk-r')].map((e) => [e.dataset.id, +e.querySelector('.sk-lv').textContent.slice(3), e.querySelector('.sk-fx').textContent, e.tagName]), sum: document.querySelector('.sk-sum').textContent, wide: document.querySelector('.hub-pane:not([hidden])').scrollWidth <= document.querySelector('.hub-pane:not([hidden])').clientWidth + 1, tab: document.querySelector('.rc-tabs [aria-selected="true"]').textContent }));
+    check(D + '腕前 ' + who + ': all 18, each says what it does or what trains it', got.rows.length === 18 && want.ids.every((id) => got.rows.some((r) => r[0] === id)) && got.rows.every((r) => r[3] === 'BUTTON' && (r[1] ? /[+−][\d.]+(%| kg)/ : /[うくすつる]$/).test(r[2])) && got.sum === '合計 Lv ' + want.sum + '/540' && got.wide && got.tab === '腕前', got);
+    await press('.sk-r[data-id="' + (who === 'old' ? 'load' : 'carry') + '"]');
+    await page.waitForTimeout(320);
+    await rules('腕前 card ' + who, '#modal');
+    const card = await look(() => ({ t: document.querySelector('.sk-dlg')?.textContent || '', cols: document.querySelectorAll('.sk-t thead th').length }));
+    check(D + '腕前 ' + who + ': the card has what is, what comes and how', !/NaN|undefined/.test(card.t) && /育て方/.test(card.t) && (who === 'new' ? /Lv 1 まで あと 8/ : who === 'old' ? /Lv 16 から/ : /もう教わることはない/).test(card.t) && card.cols === (who === 'top' ? 2 : 3), card);
+    await press('#modal [data-close] >> nth=0');
+  }
+  await press('.sk-page .hint');
+  check(D + '腕前: the hint goes for good', await look(() => { window.__fog.Screens.refresh(); return !document.querySelector('.sk-page .hint'); }));
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
@@ -938,6 +963,24 @@ async function run(width, height, notch) {
     check(D + what + ': says what happened, 拠点へ on screen', expected.test(text) && await look(() => window.__T.shown('.rs-home') && window.__T.shown('.rs-t.big')), text.slice(0, 160));
     await rules(what, '#scr-result');
   }
+  // what a raid taught: levels first, four rows and the rest in a word; the way to the page; nothing when there is nothing
+  const taught = (state, raw, killer = null) => look(async ([state, raw, killer]) => { const T = window.__T, S = await import('/js/game/skills.js'), p = T.fresh(5); p.skills = { search: 168, rifle: 300, heal: 60 }; return T.result({ state, killer }, { skills: S.settle(p, raw, state === 'extracted') }); }, [state, raw, killer]);
+  const panel = () => look(() => { const e = document.querySelector('.rs-sk'); return e && { rows: [...e.querySelectorAll('.rs-sk-r')].map((r) => [...r.children].filter((c) => !c.matches('.bar')).map((c) => c.textContent).join(' ')), head: e.querySelector('.rs-sk-h').textContent, rest: e.querySelector('.rs-sk-m')?.textContent, tag: e.tagName }; });
+  await taught('extracted', { search: 14, rifle: 9, heal: 4, lock: 7, ear: 5, run: 3, food: 2 });
+  const home = await panel();
+  check(D + 'リザルト 腕前: four rows, the levels first', home && home.tag === 'BUTTON' && home.head === '腕前' && home.rows.join('|') === '探し物 Lv 9 → 10 +11|小銃 Lv 14 +8.5|錠前 Lv 0 +7|聞き耳 Lv 0 +5' && home.rest === 'ほか3つも伸びた', home);
+  await rules('リザルト 腕前', '#scr-result');
+  await taught('dead', { search: 14, rifle: 9 }, 'stray');
+  check(D + 'リザルト 腕前: the dead learn half', /^腕前倒れたので、伸びは半分$/.test((await panel()).head) && /\+5\.5/.test((await panel()).rows[0]), await panel());
+  await rules('リザルト 腕前 死亡', '#scr-result');
+  await taught('extracted', {});
+  check(D + 'リザルト 腕前: no panel without a gain', await panel() === null);
+  await taught('mia', { search: 14 }, 'tide');
+  await look(() => document.querySelector('.rs-sk').scrollIntoView({ block: 'center' }));
+  await press('.rs-sk');
+  await settle();
+  check(D + 'リザルト 腕前: a press leads to the page', await look(() => window.__fog.G.screen === 'hub' && document.querySelectorAll('.sk-r').length === 18));
+  await taught('extracted', {});
   if (land) check(D + 'リザルト: the six numbers fill two rows', await look(() => new Set([...document.querySelectorAll('.rs-t')].map((e) => Math.round(e.getBoundingClientRect().top))).size === 2));
 
   // ------------------------------------------------------------------ 所持品 in a raid: the widest grid is a corpse's
@@ -968,6 +1011,12 @@ async function run(width, height, notch) {
     return bad;
   });
   check(D + 'hints and toasts of the raid: no broken line', !said.length, said);
+  check(D + 'raid: a quiet word when a safe return would bring a level', await look(async () => {
+    const S = await import('/js/game/skills.js'), F = window.__fog, r = F.G.raid, d = r.deeds; r.player.hurtT = 99; r.player.god = true; r.actors.forEach((a) => { if (a.kind === 'ai') a.brain.state = 'patrol'; });
+    d.t = 60; d.saidAt = 0; d.count('search', 8.5); d.step(r, 0);
+    await new Promise((res) => requestAnimationFrame(res));
+    return [...document.querySelectorAll('#hud .ln-t')].some((e) => e.textContent === '探し物に手応え。帰れば Lv ' + (S.levelOf((F.G.profile.skills.search || 0) + 8) || 1));
+  }));
 
   // ------------------------------------------------------------------ in the raid, for both hands: what grows or comes up keeps clear of the buttons, the clock and the player
   for (const left of phone ? [false, true] : []) {
