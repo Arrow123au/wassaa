@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { makeRng } from '../js/core/util.js';
 import { TIDE } from '../js/data/tide.js';
+import { TREK } from '../js/data/trek.js';
 import { ITEMS } from '../js/data/items.js';
 import { PAGES } from '../js/data/dexpages.js';
 import { BARTER } from '../js/data/barter.js';
@@ -35,7 +36,7 @@ const start = (map, p = newProfile()) => new Raid({ mapDef: MAPS[map], inv: p.lo
 test('1,500 additions are distinct and illustrated, including 16 幻 on each of the first three shores', () => {
   assert.equal(TIDE.length, 1500);
   assert.equal(fresh.size, TIDE.length);
-  assert.equal(all.length, 1740 + 1500 + 39);
+  assert.equal(all.length, 1740 + 1500 + 39 + TREK.length);
   assert.equal(new Set(all.map((d) => d.name)).size, all.length);
   assert.equal(new Set(TIDE.map((d) => d.desc)).size, TIDE.length);
   const drawings = new Set(forms());
@@ -89,8 +90,8 @@ test('the 0.9 page retains its published bit positions across full saves and spa
   for (const d of rare) assert.ok(inDex(q, d.id), d.id);
   for (const code of sample) assert.ok(q.dex.includes(code), code);
   dexAdd(q, Object.keys(ITEMS).reverse());
-  assert.equal(q.dex.length, 748);
-  assert.deepEqual(dexCount(migrate(JSON.parse(JSON.stringify(q)))), { have: 3279, of: 3279 });
+  assert.equal(q.dex.length, Object.values(PAGES).reduce((n, l) => n + 4 + 4 * Math.ceil(l.length / 18), 0));
+  assert.deepEqual(dexCount(migrate(JSON.parse(JSON.stringify(q)))), { have: all.length, of: all.length });
 });
 
 test('all new items can fit and be drawn in a reachable container on every eligible map, nowhere else', () => {

@@ -1,5 +1,5 @@
 // FOGLINE — pictures of catalogue items as they look in the stash: small (38 px a cell, a phone) and larger (64 px).
-//   node tools/catsheet.mjs <module> <out.png> [--from=0] [--n=60] [--only=<form|id prefix|type>] [--width=1500] [--port=9401]
+//   node tools/catsheet.mjs <module> <out.png> [--from=0] [--n=60] [--only=<form or its prefix|id prefix|type>] [--width=1500] [--port=9401]
 // The module `items` shows the hand-written items of js/data/items.js. Give every run that may overlap its own port.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';

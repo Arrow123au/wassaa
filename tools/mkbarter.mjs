@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { TIDE } from '../js/data/tide.js';
+import { TREK } from '../js/data/trek.js';
 import { RARE_MARKUP, TRUST } from '../js/data/traders.js';
 import { BARTER } from '../js/data/barter.js';
 
@@ -35,6 +36,17 @@ const TIDE_OFFERS = {
 };
 const tidePlan = Object.fromEntries(Object.entries(TIDE_OFFERS).map(([id, out]) => [id, { out, cats: PLAN[id].cats }]));
 
+// 渡りの支度: a third list of its own. What it gives is new, what it takes may be any goods, and each new kind of goods is taken by somebody.
+// A handbook (teach=) is taken but never given: it is found, not bought.
+const TREK_OFFERS = {
+  yoichi: { weapon: 20, part: 20, ammo: 4 },
+  nagi: { med: 14, food: 8 },
+  kanna: { armor: 9, helmet: 8, aux: 7, rig: 6, backpack: 6 },
+  toji: { throw: 7, tool: 6 },
+  yura: { valuable: 12 },
+};
+const trekPlan = Object.fromEntries(Object.entries(TREK_OFFERS).map(([id, out]) => [id, { out, cats: [...PLAN[id].cats, 'book'] }]));
+
 const pack = (d) => (d.type === 'ammo' ? Math.max(5, Math.round(d.stack / (d.rarity > 2 ? 3 : 1.5) / 5) * 5) : 1);
 const trustOf = (d) => Math.max(1, d.rarity - 1);
 const price = (d, n, lv) => d.value * n * TRUST[lv - 1].mul * RARE_MARKUP[d.rarity - 1];
@@ -45,7 +57,7 @@ const WORTH = [0.75, 0.97];
 /** Does a deal of the last run still keep the rules? */
 function holds(r) {
   const d = ITEMS[r.get[0]];
-  if (!d || d.issue || d.story || d.rarity > 5 || r.lv !== trustOf(d) || r.get[1] !== pack(d) || r.max !== (d.rarity > 3 ? 1 : 2)) return false;
+  if (!d || d.issue || d.story || d.teach || d.rarity > 5 || r.lv !== trustOf(d) || r.get[1] !== pack(d) || r.max !== (d.rarity > 3 ? 1 : 2)) return false;
   let sum = 0;
   for (const [id, n] of r.give) { if (!ITEMS[id] || ITEMS[id].rarity > 5) return false; sum += ITEMS[id].value * n; }
   const part = sum / price(d, r.get[1], r.lv);
@@ -53,21 +65,23 @@ function holds(r) {
 }
 const old = process.argv.includes('--fresh') ? [] : BARTER.filter(holds);
 
-function generate(plan, stock, seed, kept) {
+function generate(plan, stock, seed, kept, takes = stock, before = [], spare = []) {
   const R = makeRng(seed);
   const all = stock.filter((d) => !d.issue && !d.story && d.rarity < 6);
-  const goods = all.filter((d) => (d.type === 'valuable' || d.type === 'junk') && d.cat);
+  const goods = takes.filter((d) => !d.issue && !d.story && d.rarity < 6 && (d.type === 'valuable' || d.type === 'junk') && d.cat), own = new Set(stock);
+  const older = spare.filter((d) => !d.issue && !d.story && !d.map && d.rarity < 6);
   const used = new Map(goods.map((d) => [d.id, 0]));
 
   /** Two to four goods worth `want` together: many tries, those that nobody asks for yet count more. */
-  function basket(cats, want, not) {
+  function basket(cats, want, not, must = null) {
     let best = null, score = Infinity;
     const pool = goods.filter((d) => cats.includes(d.cat) && d.id !== not && d.value < want * 0.93 && d.value * most(d) > want * 0.06);
     if (pool.length < 2) return null;
     for (let t = 0; t < 900; t++) {
       const k = want < 2500 ? 2 : R.int(2, 4), pick = new Map();
       let left = want;
-      for (let i = 0; i < k && left > 0; i++) {
+      if (must) { pick.set(must.id, 1); left -= must.value; }
+      for (let i = must ? 1 : 0; i < k && left > 0; i++) {
         const last = i === k - 1, fit = pool.filter((d) => !pick.has(d.id) && d.value <= left * 1.06 && (!last || d.value * most(d) > left * 0.8));
         if (!fit.length) break;
         const d = R.weighted(fit.map((g) => [g, (used.get(g.id) ? 1 : 9) * (g.cat === cats[0] ? 1.4 : 1)]));
@@ -84,14 +98,15 @@ function generate(plan, stock, seed, kept) {
   }
 
   const rows = [], ids = new Map(), left = new Map();
+  for (const r of before) ids.set(r.get[0], Math.max(ids.get(r.get[0]) || 0, Number(r.id.slice(r.get[0].length + 1)) || 1));
   for (const r of kept) {
     const [id] = r.get, k = Number(r.id.slice(id.length + 1)) || 1, sort = r.by + '/' + ITEMS[id].type;
-    rows.push(r); ids.set(id, Math.max(ids.get(id) || 0, k)); left.set(sort, (left.get(sort) || 0) + 1);
+    rows.push(r); ids.set(id, Math.max(ids.get(id) || 0, k)); if (own.has(ITEMS[id])) left.set(sort, (left.get(sort) || 0) + 1);
     for (const [g] of r.give) if (used.has(g)) used.set(g, used.get(g) + 1);
   }
-  function add(by, d, cats = plan[by].cats) {
+  function add(by, d, cats = plan[by].cats, must = null) {
     const lv = trustOf(d), n = pack(d), want = price(d, n, lv) * R.range(0.8, 0.92);
-    const give = basket(cats, want, d.id);
+    const give = basket(cats, want, d.id, must);
     if (!give) return false;
     const k = (ids.get(d.id) || 0) + 1; ids.set(d.id, k);
     for (const [id] of give) used.set(id, used.get(id) + 1);
@@ -99,7 +114,7 @@ function generate(plan, stock, seed, kept) {
     return true;
   }
   function plentiful(d) {
-    if (d.type === 'valuable') return !d.map && plan.yura.cats.includes(d.cat) && d.rarity >= 2;
+    if (d.type === 'valuable') return !d.map && !d.teach && plan.yura.cats.includes(d.cat) && d.rarity >= 2;
     if (['med', 'throw', 'tool'].includes(d.type)) return d.value >= 900;
     return d.type === 'ammo' ? d.pen >= 22 : d.rarity >= 2;
   }
@@ -115,24 +130,30 @@ function generate(plan, stock, seed, kept) {
   }
   // what nobody asks for yet
   for (let round = 0; round < 6; round++) {
-    for (const g of goods.filter((d) => !used.get(d.id)).sort((a, b) => b.value - a.value)) {
+    for (const g of goods.filter((d) => own.has(d) && !used.get(d.id)).sort((a, b) => b.value - a.value)) {
       if (used.get(g.id)) continue;
       const by = Object.keys(plan).find((t) => plan[t].cats.includes(g.cat) && R() < 0.6) || Object.keys(plan).find((t) => plan[t].cats.includes(g.cat));
-      const types = Object.keys(plan[by].out).filter((t) => t !== 'goods');
+      // an earlier chapter: one trader, eight tries, as before. The newest: every trader who takes this kind, every new thing he could give, then every older one, the piece itself always in the basket.
+      const wide = takes !== stock, takers = wide ? R.shuffle(Object.keys(plan).filter((t) => plan[t].cats.includes(g.cat))) : [by];
       const lo = g.value * 1.05, hi = Math.max(g.value * 7, 2600);
-      const list = R.shuffle(all.filter((d) => types.includes(d.type) && plentiful(d) && (ids.get(d.id) || 0) < (g.value > 10000 ? 2 : 1) && price(d, pack(d), trustOf(d)) * 0.86 > lo && price(d, pack(d), trustOf(d)) * 0.86 < hi));
-      for (const d of list.slice(0, 8)) if (add(by, d, [g.cat, ...plan[by].cats])) break;
+      found: for (const from of wide ? [all, older] : [all]) for (const t of takers) {
+        const types = Object.keys(plan[t].out).filter((x) => x !== 'goods');
+        const list = R.shuffle(from.filter((d) => d !== g && types.includes(d.type) && plentiful(d) && (ids.get(d.id) || 0) < (wide || g.value > 10000 ? 2 : 1) && price(d, pack(d), trustOf(d)) * 0.86 > lo && price(d, pack(d), trustOf(d)) * 0.86 < hi));
+        for (const d of wide ? list : list.slice(0, 8)) if (add(t, d, [g.cat, ...plan[t].cats], wide ? g : null)) break found;
+      }
     }
   }
   rows.sort((a, b) => order.indexOf(a.by) - order.indexOf(b.by) || a.lv - b.lv || ITEMS[a.get[0]].value * a.get[1] - ITEMS[b.get[0]].value * b.get[1]);
-  return { rows, none: goods.filter((d) => !used.get(d.id)) };
+  return { rows, none: goods.filter((d) => own.has(d) && !used.get(d.id)) };
 }
 
-const tideIds = new Set(TIDE.map((d) => d.id));
-const earlier = generate(PLAN, Object.values(ITEMS).filter((d) => !tideIds.has(d.id)), 20261222, old.filter((r) => !tideIds.has(r.get[0])));
-const later = generate(tidePlan, TIDE, 20261223, old.filter((r) => tideIds.has(r.get[0])));
-const rows = [...earlier.rows, ...later.rows];
-const none = [...earlier.none, ...later.none];
+const tideIds = new Set(TIDE.map((d) => d.id)), trekIds = new Set(TREK.map((d) => d.id));
+const trekRow = (r) => trekIds.has(r.get[0]) || r.give.some(([g]) => trekIds.has(g));
+const earlier = generate(PLAN, Object.values(ITEMS).filter((d) => !tideIds.has(d.id) && !trekIds.has(d.id)), 20261222, old.filter((r) => !tideIds.has(r.get[0]) && !trekRow(r)));
+const later = generate(tidePlan, TIDE, 20261223, old.filter((r) => tideIds.has(r.get[0]) && !trekRow(r)));
+const newest = generate(trekPlan, TREK, 20261224, old.filter(trekRow), Object.values(ITEMS), [...earlier.rows, ...later.rows], Object.values(ITEMS).filter((d) => !tideIds.has(d.id) && !trekIds.has(d.id)));
+const rows = [...earlier.rows, ...later.rows, ...newest.rows];
+const none = [...earlier.none, ...later.none, ...newest.none];
 const text = `// FOGLINE — barter rows. Made by tools/mkbarter.mjs from the catalogue; do not edit by hand.
 // { id, by: trader, lv: trust, max: times per round, get: [item, n], give: [[item, n], …] }
 const row = ([id, by, lv, max, get, give]) => ({ id, by, lv, max, get, give });

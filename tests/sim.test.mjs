@@ -36,23 +36,22 @@ for (const map of Object.values(MAPS)) for (let seed = 1; seed <= 25; seed++) {
   for (const a of raid.actors) ok(!raid.map.blocksMove(Math.floor(a.x / 32), Math.floor(a.y / 32)), 'actor on walkable tile ' + tag + ' ' + a.faction);
 }
 
-// ---- walk to the exit that is always open and hold for the normal countdown: from every entry point of every map
-// (the first seed that starts there) and with a few fixed seeds
+// ---- walk to the exit that is always open and hold for the normal countdown: from every entry point of every map, one
+// after the other (left to the draw, one entry of the cape comes up in about one raid of 600), and with a few fixed seeds
 for (const [id, level, wardens, exit, secs, seeds] of [
   ['port', 1, 3, 'pier', 90, []], ['refinery', 3, 3, 'outfall', 75, [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', 90, [1, 3, 6, 8, 12]],
   ['cape', 7, 8, 'seawall_stairs', 90, []],
 ]) {
-  const left = new Set(new GameMap(MAPS[id]).spawnTiles.map(String));
-  for (let seed = 1; seed <= 600 && (left.size || seed <= Math.max(0, ...seeds)); seed++) {
+  for (const [seed, entry] of [...new GameMap(MAPS[id]).spawnTiles.map((at, i) => [i + 1, at]), ...seeds.map((s) => [s, null])]) {
     clearAll();
     const p = newProfile();
     p.xp = XP.levels[level - 1]; p.flags.map = id; p.flags.tutorial = false;
     migrate(p);
     beginRaid(p);
-    const r = new Raid({ mapDef: p.flags.map, inv: p.loadout, profile: p, seed, near: true, dev: { god: true } });   // near: every entry, also those beside an exit
+    const r = new Raid({ mapDef: entry ? { ...MAPS[id], playerSpawns: [entry] } : p.flags.map, inv: p.loadout, profile: p, seed, near: true, dev: { god: true } });   // near: also the entries beside an exit
     const a = r.player, inp = mkInput(), from = [Math.floor(a.x / TILE), Math.floor(a.y / TILE)];
-    if (!left.delete(String(from)) && !seeds.includes(seed)) continue;
     const tag = id + ' seed ' + seed + ' from ' + from;
+    ok(!entry || String(from) === String(entry), tag + ' begins at its entry');
     const reachable = o => r.map.reachable(Math.floor(o.x / TILE), Math.floor(o.y / TILE));
     ok(r.map.id === id && r.actors.every(reachable), tag + ' reachable spawns');
     ok(r.countAlive('boss') === 1 && r.countAlive('warden') >= wardens && r.countAlive('stray') > 0, tag + ' enemies');
@@ -79,7 +78,6 @@ for (const [id, level, wardens, exit, secs, seeds] of [
       ok(p.stats.survived === 1 && !p.inRaid && p.flags.map === id, tag + ' result applied');
     }
   }
-  ok(!left.size, id + ': no raid started from ' + [...left].join(' '));
 }
 
 // ---- long simulation with random input

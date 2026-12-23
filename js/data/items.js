@@ -1,4 +1,4 @@
-// FOGLINE item definitions: the first 70 items, three of the cape, and all of them together (ITEMS). The other 3,206 are written as tables in
+// FOGLINE item definitions: the first 70 items, three of the cape, and all of them together (ITEMS). All others are written as tables in
 // js/data/cat/ (docs/CATALOG.md) and merged in at the end of this file. Field contract: docs/SPEC.md §3.1.
 // Every name/term here is original to FOGLINE.
 //
@@ -19,6 +19,7 @@ import GOODS_A from './cat/goods_a.js';
 import GOODS_B from './cat/goods_b.js';
 import RARE from './cat/rare.js';
 import { TIDE } from './tide.js';
+import { TREK } from './trek.js';
 
 /** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
@@ -40,7 +41,7 @@ export const TYPE_NAMES = {
 export const CAT_NAMES = {
   elec: '電子部品', tool: '工具', hard: '金物', ind: '産業部品', chem: '薬品・燃料', build: '建材', medsup: '医療器材', sea: '船具・漁具',
   house: '日用品', cloth: '衣類・布', office: '事務用品', jewel: '宝飾', art: '美術・骨董', doc: '文書・情報', coll: '収集品', toy: '玩具・遊戯',
-  sport: '運動用品', souv: '土産',
+  sport: '運動用品', souv: '土産', book: '手引き書',
 };
 
 /** Display names for calibers. */
@@ -458,7 +459,7 @@ Object.assign(ITEMS.surgkit.use, { bl: 2, sg: 42 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 
-for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE]) {
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK]) {
   for (const d of list) {
     if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
     else ITEMS[d.id] = d;

@@ -238,7 +238,7 @@ test('音楽: three tunes for the hub, each recording with a volume and a join o
 });
 
 test('出撃: 「よく出る品」 names goods that do lie there clearly more often than on the other maps', () => {
-  const N = 10, share = {};
+  const N = 60, share = {};                                // ten raids a map gave a ratio that was off by a tenth: now and then red by chance
   for (const id of Object.keys(MAPS)) {
     const by = {};
     let all = 0;

@@ -690,15 +690,14 @@ for (const MAP of [MAPS.refinery, MAPS.shipyard]) {
 
 // ───────────────────── 13. nobody strolls to the entry point, or past it, at first ─────────────────────
 // An idle runner, who reads the chart or sorts the bag, is left alone for half a minute wherever he comes in: one bad entry
-// among ten would hide in an average.
+// among ten would hide in an average. So every entry is tried by itself; one that the draw almost never picks counts as well.
 for (const MAP of Object.values(MAPS)) {
   const N = QUICK ? 1 : 4, by = new Map(), want = MAP.playerSpawns.length;
   let goals = 0, near = 0;
-  for (let seed = 1; seed <= 400 && (by.size < want || [...by.values()].some((q) => q.n < N)); seed++) {
+  for (let seed = 1; seed <= N * want; seed++) {
     clearAll();
-    const raid = mkRaid(MAP, 700 + seed * 13, { quiet: 5 }), [x, y] = raid.start, at = Math.floor(x / T) + ',' + Math.floor(y / T);
+    const raid = mkRaid({ ...MAP, playerSpawns: [MAP.playerSpawns[seed % want]] }, 700 + seed * 13, { quiet: 5 }), [x, y] = raid.start, at = Math.floor(x / T) + ',' + Math.floor(y / T);
     const q = by.get(at) || by.set(at, { n: 0, met: 0 }).get(at);
-    if (q.n >= N) continue;
     q.n++;
     let first = 0;
     on('alert', ({ a, level }) => { if (level === 'combat' && a.brain.tgt === raid.player) first ||= raid.t; });
@@ -718,7 +717,7 @@ for (const MAP of Object.values(MAPS)) {
     if (first) q.met++;
   }
   const raids = [...by.values()].reduce((n, q) => n + q.n, 0), bad = [...by].filter(([, q]) => q.met);
-  check('13 [' + MAP.id + '] an idle runner is left alone for half a minute at every entry, no patrol heads for it', !near && !bad.length && by.size >= want - 1,
+  check('13 [' + MAP.id + '] an idle runner is left alone for half a minute at every entry, no patrol heads for it', !near && !bad.length && by.size === want,
     bad.map(([k, q]) => k + ': ' + q.met + ' of ' + q.n).join(', ') + ' (' + raids + ' raids, ' + by.size + ' of ' + want + ' entries, ' + near + ' of ' + goals + ' goals near)');
 }
 

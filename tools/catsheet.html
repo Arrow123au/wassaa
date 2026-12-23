@@ -17,7 +17,7 @@ if (mod !== 'items') await import(`../js/render/ico_${mod}.js`);
 const list = mod === 'items' ? Object.values((await import('../js/data/items.js')).ITEMS) : (await import(`../js/data/cat/${mod}.js`)).default;
 await document.fonts.load('800 20px "Big Shoulders Display"');
 const RAR = ['', '#3a4744', '#3f5a4b', '#2f5566', '#5b4a78', '#7a5a22', '#8a2f4a'];
-const sel = list.filter((d) => !only || d.icon.split('.')[0] === only || d.id.startsWith(only) || d.type === only).slice(from, from + n);
+const sel = list.filter((d) => !only || d.icon.startsWith(only) || d.id.startsWith(only) || d.type === only).slice(from, from + n);
 for (const d of sel) {
   const f = document.createElement('figure'), c = document.createElement('div'); c.className = 'c';
   for (const cell of [38, 64]) {

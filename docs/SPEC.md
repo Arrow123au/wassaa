@@ -1,7 +1,7 @@
 # FOGLINE — spec (shared contract for all contributors)
 
 > BETA 0.9 潮の記憶 is two updates in one: a fourth map with rain and night, the radio room and 21 recipes (§15.1), and 1,500 goods with
-> investigations, 26 recipes, collections and filters (§§15.2–19). The catalogue holds 3,279 items, and every gun and every piece of gear was given
+> investigations, 26 recipes, collections and filters (§§15.2–19). The catalogue holds 3,303 items, and every gun and every piece of gear was given
 > numbers of its own (`docs/CATALOG.md` §2, `docs/SYSTEMS.md` §16).
 > BETA 0.8 added the body with its wounds, gun parts, thrown things, locked boxes, six traders, insurance, collections, 1,670
 > items and recorded sound. They are described in **`docs/SYSTEMS.md`** (rules and where they live), **`docs/CATALOG.md`** (how an item
@@ -94,6 +94,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/data/traits.js, wanted.js, js/raid/traits.js, tools/balance.mjs | data agent | 持ち味 of the guns, goods that are asked for, the check for twins (SYSTEMS.md §6, §16) |
 | js/data/signals.js, jobs.js, dives.js, js/game/dive.js, js/raid/dive.js, js/ui/diveui.js, bay.js, css/dive.css | core, ui agents | stations and recordings (§13), jobs of the traders, 調査 (§16, SYSTEMS.md §10) |
 | js/data/tide.js, dexpages.js, js/game/dexpack.js, salvage.js, repack.js, js/ui/dexui.js, salvageui.js | core, ui agents | the chapter 潮の記憶: its goods, the pages of the 図鑑 and how they are saved, 漂着物の交換, 詰めて取る (§16, SYSTEMS.md §9) |
+| js/data/trek.js, tools/stockcheck.mjs, dexpage.mjs | data agent | the chapter 渡りの支度: its goods, its quotas and the check of every new thing (docs/CODEX_ITEMS.md) |
 | js/game/intel.js | core | the next raid, its forecast and the reports of the 通信室 (SYSTEMS.md §15) |
 | js/raid/present.js, soundscape.js, js/render/folk.js, haze.js, thrown.js, soft.js | fx, render and audio agents | what an event looks and sounds like; people, fog, thrown things |
 | js/render/plates.js, tidepaint.js | art agent | the way into all item pictures; tools of the drawings of 潮の記憶 |
@@ -602,7 +603,7 @@ Noises other than gunfire and voices turn heads, and only a repeated one draws s
 quarter of its radius.
 
 **The start.** Of half the entries, drawn by lot, the player gets the one farthest from the enemies. From the third raid on (`near` false,
-see `nextRaid` in js/game/intel.js) entries within 30 tiles of an exit that stands open are left out (`FAR`). Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol walks to a place within
+see `nextRaid` in js/game/intel.js) entries within 30 tiles of an exit that stands open are left out (`FAR`). Nobody starts within 22 tiles of the entry point, nor closer than `CALM_R` in its sight (raid.js, constructor). For the first 40 s no patrol, wardens on their round included, walks to a place within
 18 tiles of it or past it, no rival for 80 s within 30, or within 18 once three of his ways were refused (`brain.hemmed`; `ENTRY_T`, `ENTRY_R`, `ENTRY_T_RIVAL`, `ENTRY_R_RIVAL`; `pastEntry` tests the straight
 line to a goal and then the way that was found). Whoever stands closer may walk away.
 
@@ -1079,7 +1080,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
   and the chance of a separate rare roll stay independent of the number of entries.
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
-- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape. A complete index uses 748 characters.
+- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` the 24 handbooks. A complete index uses 760 characters.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.

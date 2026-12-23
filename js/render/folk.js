@@ -538,7 +538,7 @@ function faceOf(it) {
   const d = def(it);
   if (d.icon === 'tw_band') return d.fog ? 'mask' : 'gog';
   if (d.icon === 'ar_nv' && d.heat) return 'heat';
-  return FACES[d.icon] || '';
+  return FACES[d.icon] || (d.heat ? 'heat' : d.nv ? 'nv' : d.flash > 0 ? 'shield' : d.hear > 0 ? 'ear' : d.fog > 0 ? 'mask' : 'gog');   // a drawing without a line above: by what the thing does
 }
 function paintLeg(g, P) {
   g.lineCap = 'round';

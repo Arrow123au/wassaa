@@ -1331,6 +1331,7 @@ function patrolLoop(raid, S, a, b, dt) {
   }
   if (!b.hasGoal) {
     const p = pts[b.ptI % pts.length];
+    if (pastEntry(raid, a, b, p[0], p[1])) { b.ptI = (b.ptI + 1) % pts.length; b.waitT = 0.5; b.baseA = a.face; hold(raid, a, b, dt); return; }   // first the other places of the round
     b.goalX = p[0]; b.goalY = p[1]; b.hasGoal = true; navReset(b);
   }
   const st = navTo(raid, S, a, b, b.goalX, b.goalY, 'walk', dt, 12);
@@ -1345,7 +1346,7 @@ function patrolLoop(raid, S, a, b, dt) {
     } else { b.waitT = raid.rng.range(1, 3); b.baseA = a.face; }
     b.lookT = 0;
     b.ptI = (b.ptI + 1) % pts.length;
-  } else if (st === NAV_FAIL) {
+  } else if (st === NAV_FAIL || pastEntry(raid, a, b)) {
     b.hasGoal = false; b.ptI = (b.ptI + 1) % pts.length; b.waitT = 0.5;
   }
 }
