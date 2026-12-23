@@ -708,9 +708,9 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync. A dialog that is open there is
   cancelled first (`hooks.makeWay`, as if Escape was pressed); only one without a way out (two saves to choose from) stays, and a raid always goes on.
-  Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. When a newer copy came in at that moment and goes to
-  another place, has another forecast or other gear than the screen said, it asks first. Every other copy of the save that is seen,
-  adopted or not, tells which raids it has handed out (`hooks.saw`, `joinOuts` in profile.js). `tests/sync.e2e.mjs` covers this.
+  Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. When the copy that came in at that moment goes to
+  another place, wears other gear, or has used up the raid that was forecast, it asks first. Every other copy of the save that is
+  seen, adopted or not, tells which raids it has handed out (`hooks.saw`, `joinOuts` in profile.js). `tests/sync.e2e.mjs` covers this.
   `G.kept` is false while this device stores nothing (blocked or full); without a cloud `saveState()` is then 'none': the
   status says 「保存できない」 and a toast warns once after the start.
 - `window.__fog` only with `?dev`. Inventory and full map are mutually exclusive. The pause menu closes at raid end.
