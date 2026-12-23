@@ -2208,7 +2208,7 @@ function onMenu(e) {
   e.preventDefault();
   if (t.closest('.icard, .iback')) return;
   cancelPress();
-  const el = t.closest('.ii, .lr'), it = el && el._it, at = { getBoundingClientRect: () => new DOMRect(e.clientX, e.clientY - 24, 4, 0) };
+  const el = t.closest('.ii, .lr'), it = el && el._it, at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY - 24, width: 4, height: 0 }) };
   s.closeCard();
   if (!it) return;
   if (lastTap) { clearTimeout(lastTap.timer); lastTap = null; }

@@ -284,7 +284,9 @@ function showBar(v) {
 function drawBar(t) {
   if (t < barT) return;
   barT = t + 300;
-  const l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + byKey + innerWidth + JSON.stringify(l);
+  let l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual();
+  if (byKey) l = l.filter(([b]) => b !== 'rs');                   // the wheel scrolls, and the ring takes the list along
+  const key = Pad.state.kind + byKey + innerWidth + JSON.stringify(l);
   if (key === shownBar) return;
   shownBar = key;
   bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + picsOf(String(names)) + '<b>' + word + '</b></span>').join('');
@@ -473,7 +475,8 @@ function setKeys(v) {
 function focused(el) {
   const all = things();
   if (all.includes(el)) return el;
-  return el && el.matches && el.matches(NOT) ? all.find((e) => el.contains(e)) || null : null;
+  const own = el && el.matches && el.matches(NOT) ? all.filter((e) => el.contains(e)) : [];
+  return own.find((e) => e._it) || own[0] || null;
 }
 
 /** A key goes down: is it one for the menus? All others are left to those who listened before (input.js, screens.js, the dialogs). */
@@ -504,7 +507,7 @@ function key(e) {
     dir = d; dirT = t + REP_FIRST; dirN = 0; late = false; hunt = null;
     if (!on) {                                                      // the first one shows the ring, and goes on from where the focus is
       const f = focused(from);
-      if (!f) return true;
+      if (!f || (!f._it && place.first && place.first(things()))) return true;             // where the screen itself has put the focus is no choice of the player's
       focus(f);
       if (f !== from) return true;
     }

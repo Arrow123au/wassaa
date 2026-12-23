@@ -83,15 +83,17 @@ export const spoken = (name) => (WORD[Pad.state.kind] || WORD.ps)[name] || SPOKE
 
 /** The button that a sign means: 'do:reload' what does that in a raid (the player may have moved it), 'ok' and 'back' in the menus, 'off' for a throw, else itself. */
 const meant = (s) => (s.startsWith('do:') ? Pad.buttonOf(s.slice(3)) : s === 'ok' ? Pad.ok : s === 'back' ? Pad.back : s === 'off' ? Pad.off : s);
-/** What a sign shows now, and what a screen reader says. In front of it 'pad:' or 'key:' is always the controller or the keyboard ('key:KeyM', 'key:do:map'). */
-function shown(s) {
-  const fix = /^(pad|key):(.+)$/.exec(s), n = fix ? fix[2] : s;
-  if (fix ? fix[1] === 'key' : byKeys()) { const c = code(n); return [keycap(c), said(c)]; }
+/** What a sign shows now, and what a screen reader says; of: 'pad' or 'key' when it is always the one of them. */
+function shown(n, of) {
+  if (of ? of === 'key' : byKeys()) { const c = code(n); return [keycap(c), said(c)]; }
   const b = meant(n);
   return [glyph(b), spoken(b)];
 }
-/** A sign in a page: it is drawn anew when the hand, the controller or the assignment changes (repaint). */
-export function sign(s) { const [pic, word] = shown(s); return '<i class="pgs" role="img" data-pg="' + s + '" aria-label="' + word.replace(/"/g, '&quot;') + '">' + pic + '</i>'; }
+/**
+ * A sign in a page: it is drawn anew when the hand, the controller or the assignment changes (repaint). With 'pad:' or 'key:' in front
+ * it is always the button of the controller or the key ('key:KeyM', 'key:do:map').
+ */
+export function sign(s) { const m = /^(pad|key):(.+)$/.exec(s), of = m ? m[1] : '', n = m ? m[2] : s, [pic, word] = shown(n, of); return '<i class="pgs" role="img" data-pg="' + n + (of ? '" data-hand="' + of : '') + '" aria-label="' + word.replace(/"/g, '&quot;') + '">' + pic + '</i>'; }
 
 /** A text in which {do:reload}, {ok}, {ls} … stand for buttons or keys, set by `fn` (ph or tx of dialog.js); of: 'pad:' or 'key:' for all of them. */
 export function signed(text, fn, of = '') {
@@ -103,5 +105,5 @@ export function signed(text, fn, of = '') {
 }
 
 export function repaint() {
-  for (const el of document.querySelectorAll('[data-pg]')) { const [pic, word] = shown(el.dataset.pg); el.innerHTML = pic; el.setAttribute('aria-label', word); }
+  for (const el of document.querySelectorAll('[data-pg]')) { const [pic, word] = shown(el.dataset.pg, el.dataset.hand); el.innerHTML = pic; el.setAttribute('aria-label', word); }
 }

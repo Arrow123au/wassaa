@@ -6,8 +6,8 @@
 #hud.keys .hp-key .pg { height: 23px; vertical-align: 0; }
 .hw-k { position: absolute; display: none; line-height: 0; }
 .hw-k .pg { height: 16px; }
-#hud.keys .hw-k1 { display: block; right: calc(50% + 22px); top: -8px; }
-#hud.keys .hw-k2 { display: block; left: calc(50% + 22px); top: -8px; }
+#hud.keys .hw-k1 { display: block; right: calc(50% + 22px); top: -6px; }
+#hud.keys .hw-k2 { display: block; left: calc(50% + 22px); top: -6px; }
 .hud-wp.one .hw-k1, .hud-wp.one .hw-k2, .hud-wp.none .hw-k { visibility: hidden; }
 .hw-kr .pg { height: 22px; }
 #hud.keys .hud-wp:is(.low, .empty):not(.dry, .busy, .jam) .hw-kr { display: block; right: -9px; top: -9px; }

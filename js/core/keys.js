@@ -111,7 +111,7 @@ export const Keys = {
   init() {
     if (listening || typeof window === 'undefined') return;
     listening = true;
-    try { state.used = state.there = !matchMedia('(pointer: coarse)').matches; } catch (e) { /* no mouse then */ }
+    try { setUsed(!matchMedia('(pointer: coarse)').matches); } catch (e) { /* no mouse then */ }
     window.addEventListener('keydown', (e) => {
       if (e.isTrusted === false || writes(e.target) || !codeOf(e)) return;     // the keyboard of a phone that writes into a field is none
       if (!e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && e.key !== 'Process' && printed[e.code] === undefined && e.key && e.key.length === 1) {
