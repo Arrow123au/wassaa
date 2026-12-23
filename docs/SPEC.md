@@ -328,7 +328,7 @@ Touch (landscape and portrait): floating move stick on the left half (small defl
 floating aim stick on the right half (deflection ≥ 0.62 = fire; ring turns red), buttons: reload (also clears a stoppage),
 swap, heal (again = stop), interact (contextual, large), sprint toggle, sneak toggle, inventory, map, pause. Throwing: hold the
 button and pull away from it to aim, let go to throw, back onto the button to call it off, a tap throws ahead; the chip beside
-it takes the next kind. Aim assist: gentle magnetism toward visible enemies (setting): ±10°, 60 % on touch, ±9° with a controller.
+it takes the next kind. Aim assist: gentle magnetism toward visible enemies (setting): ±10°, 60 %, for the finger and for the stick of a controller.
 Haptics via navigator.vibrate where supported.
 Keyboard/mouse: WASD move, mouse aim, LMB fire, Shift sprint, C sneak toggle, R reload, Q swap, H heal, G held and let go = throw
 (Esc or the right button calls it off), T next kind, F/E interact, Tab/I inventory, M map, Esc/P pause.

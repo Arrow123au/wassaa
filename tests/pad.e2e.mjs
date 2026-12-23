@@ -2,8 +2,9 @@
 //   play   title → hub → 倉庫 (card, quick move, an item in the hand) → raid (sticks, triggers, every button, a box, wounds, a throw,
 //          the map, the pause, the controller unplugged) → result → hub, and the finger takes over
 //   shop   several of a thing bought, the settings: another button for an action, the signs, ○ and × changed over
+//   keep   what the hand relies on: the ring stays where it was, no press goes to what has only just come up, the settings arrive
 //   reach  on every screen of the hub each thing that can be pressed is reached by the ring from where it starts
-// node tests/pad.e2e.mjs [--port=8799] [--size=844x390,…] [--part=play,shop,reach] [--shots]    (PASS/FAIL per check; exit 1 on a failure)
+// node tests/pad.e2e.mjs [--port=8799] [--size=844x390,…] [--part=play,shop,keep,reach] [--shots]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -13,7 +14,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const opt = (k, d) => process.argv.find((v) => v.startsWith('--' + k + '='))?.slice(k.length + 3) ?? d;
 const port = Number(opt('port', 8799)), base = 'http://localhost:' + port + '/index.html?dev=1&seed=74&fog=light';
-const sizes = opt('size', '844x390,390x844,568x320,320x568,1280x800').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,shop,reach').split(',');
+const sizes = opt('size', '844x390,390x844,568x320,320x568,1280x800').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,shop,keep,reach').split(',');
 const shots = process.argv.includes('--shots'), dir = root + '.shots/pad/';
 if (shots) mkdirSync(dir, { recursive: true });
 
@@ -49,6 +50,8 @@ async function open(w, h, part) {
       new MutationObserver(() => {
         const q = b.getBoundingClientRect();
         if (b.checkVisibility() && [...b.children].some((e) => { const r = e.getBoundingClientRect(); return r.left < q.left + 2 || r.right > q.right - 2; })) window.__cut.push(b.innerText.replace(/\s+/g, ' ').trim());
+        const f = document.getElementById('fps'), c = f && f.checkVisibility() ? f.getBoundingClientRect() : null;     // the counter of frames stands beside it or not at all
+        if (b.checkVisibility() && c && [...b.children].some((e) => { const r = e.getBoundingClientRect(); return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top; })) window.__cut.push('fps: ' + b.innerText.replace(/\s+/g, ' ').trim());
       }).observe(b, { childList: true, attributes: true });
     };
     watch();
@@ -61,7 +64,13 @@ async function open(w, h, part) {
       const N = window.__fog.PadNav, ids = new Map(), id = (e) => { if (!ids.has(e)) ids.set(e, ids.size); return ids.get(e); };
       const key = (e, l) => id(e) + (l && lanes ? ':' + Math.round(l.x / 12) + ',' + Math.round(l.y / 12) : '');
       if (!N.cur || N.cur === goal) return goal ? (N.cur ? '' : 'none') : new Set();
-      const q = [[N.cur, N.lane, '']], been = new Set([key(N.cur, N.lane)]), got = new Set([N.cur]);
+      const q = [[N.cur, N.lane, '']], been = new Set([key(N.cur, N.lane)]), got = new Set([N.cur]), all = new Set(goal ? [] : N.things());
+      // a direction leads to a thing; into a row of tabs or choices to the one that is chosen
+      const right = (e, to) => {
+        const row = to.closest('[role="tablist"], [role="radiogroup"], [role="group"]');
+        const on = row && !row.contains(e) ? [...row.querySelectorAll('[aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]')].filter((x) => all.has(x)) : [];
+        return all.has(to) && (on.length !== 1 || on[0] === to || !N.seen(on[0]));
+      };
       while (q.length) {
         const [e, l, first] = q.shift();
         if (!e.isConnected) continue;
@@ -70,6 +79,7 @@ async function open(w, h, part) {
           const to = N.way(e, d, l), k = to && key(...to);
           if (!to || been.has(k)) continue;
           if (to[0] === goal) return first || d;
+          if (!goal && !right(e, to[0])) window.__odd.push((e.textContent || e.className).trim().slice(0, 14) + ' ' + d + ' ' + (to[0].getAttribute('aria-label') || to[0].textContent || to[0].tagName).trim().slice(0, 14));
           been.add(k); got.add(to[0]); q.push([...to, first || d]);
         }
       }
@@ -155,7 +165,8 @@ async function play(P) {
   for (let i = 0; i < 6; i++) { await hit('r1', 60); seenTabs.push(await tab()); lines.push(await P.legend()); }
   await hit('r1', 60); const round = await tab(); await hit('l1', 60); const last = await tab(); await hit('r1', 60);
   check('R1 and L1 turn all seven tabs over, round and round', new Set(seenTabs).size === 7 && round === seenTabs[0] && last === seenTabs[6], { seenTabs, round, last });
-  check('the line at the foot says what the buttons do, and "back" only where there is something to go back to', lines.every((l, i) => /タブ/.test(l) && /(決定|調整|詳細)/.test(l) && (seenTabs[i] === 'stash' || /戻る/.test(l) === (seenTabs[i] !== 'deploy'))), lines);
+  // on a narrow phone the line of an item in the 倉庫 has no room for the tabs
+  check('the line at the foot says what the buttons do, and "back" only where there is something to go back to', lines.every((l, i) => (/タブ/.test(l) || (seenTabs[i] === 'stash' && P.w < 400)) && /(決定|調整|詳細)/.test(l) && (seenTabs[i] === 'stash' || /戻る/.test(l) === (seenTabs[i] !== 'deploy'))), lines);
 
   // ---- the 倉庫: card, quick move, an item in the hand
   await hit('r1', 200);
@@ -347,6 +358,114 @@ async function shop(P) {
   await shot('swapped');
 }
 
+// ------------------------------------------------------------------ keep
+/** What the hand relies on: the ring stays where it was, and no press goes to something that has only just come up. */
+async function keep(P) {
+  const { page, check, hit, set, stick, wait, ev, at, until, legend } = P;
+  await enter(P);
+  const fresh = () => ev(() => { const F = window.__fog; F.reset(); F.G.profile.flags.tutorial = false; F.G.profile.settings.vol = 0; F.Screens.show('hub', {}); }).then(() => wait(120)).then(P.quiet);
+  const tab = (t) => ev((t) => document.querySelector('.hub-tab[data-tab="' + t + '"]').click(), t).then(() => wait(160));
+  /** The ring onto a thing without the way there: by a selector and a part of its name, or an item by what holds it. */
+  const put = async (sel, text = '') => { const ok = await ev(([s, t]) => { const N = window.__fog.PadNav, e = [...document.querySelectorAll(s)].find((x) => N.things().includes(x) && (x.getAttribute('aria-label') || x.textContent).includes(t)); if (e) N.focus(e); return !!e; }, [sel, text]); await P.frames(2); return ok; };
+  const item = async (f) => { const ok = await ev((f) => { const N = window.__fog.PadNav, L = window.__fog.G.profile.loadout, e = N.things().find((x) => x._it && new Function('it', 'L', 'el', 'return ' + f)(x._it, L, x)); if (e) N.focus(e); return !!e; }, f); await P.frames(2); return ok; };
+  const act = () => ev(() => { const e = window.__fog.PadNav.cur; return e ? e.dataset.a || e.dataset.act || (e._it ? 'item' : e.type || e.className) : ''; });
+  const modal = () => ev(() => document.getElementById('modal').classList.contains('on'));
+  const dragged = () => ev(() => !!window.__fog.Bags.drag);
+
+  // ---- what has just come up
+  await ev(() => window.__fog.App.show('title')); await P.quiet(); await hit('cross'); await until(() => window.__fog.G.screen === 'hub');
+  for (let i = 0; i < 3; i++) await hit('cross');
+  await wait(500);
+  check('a second × on the title goes to nothing of the hub', await ev(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid) && !(await modal()));
+  const comes = () => ev(async () => { const { confirmDialog } = await import('/js/ui/dialog.js'); window.__said = 'open'; confirmDialog('この端末のデータを使いますか？', '使う', '使わない').then((v) => { window.__said = v; }); });
+  await wait(600); await comes(); await wait(80); await hit('cross'); const e1 = await ev(() => window.__said); await wait(150);
+  await hit('cross'); await wait(330); await hit('cross'); const e2 = await ev(() => window.__said); await wait(700); await hit('cross'); const e3 = await ev(() => window.__said);
+  check('a dialog that comes by itself is answered only after nothing has been pressed for a while', e1 === 'open' && e2 === 'open' && e3 === true, { e1, e2, e3 });
+
+  // ---- a card, a pane, the search
+  await fresh(); await hit('r1', 200);
+  check('倉庫: the ring starts among the items', !!(await at())?.item, await at());
+  const gun = await item('it === L.secondary'); await hit('cross', 200);
+  const load = await put('[data-a="c-unload"], [data-a="c-load"]'), l0 = await act(); await hit('cross', 450); const l1 = await act(); await hit('cross', 450); const l2 = await act();
+  check('倉庫: 弾を抜く and 弾を込める take turns under the ring', gun && load && l0 !== l1 && l0 === l2 && /c-(un)?load/.test(l1), { gun, load, l0, l1, l2 });
+  await hit('circle', 150);
+  const heap = await item('it.n > 5 && el.closest(".inv-root")'); await hit('cross', 200); await put('[data-a="c-split"]'); await hit('cross', 200); const s0 = await act(), sl = await legend();
+  await hit('circle', 150); const s1 = await act(); await hit('cross', 200); await hit('right');
+  const count = () => ev(() => [...document.querySelectorAll('.inv-root .ii')].filter((e) => e._it).length), n0 = await count(); await hit('cross', 250); const n1 = await count();
+  check('倉庫: × on the slider of 分割 splits, ○ goes one step back', heap && s0 === 'range' && /調整 分ける 戻る/.test(sl) && s1 === 'c-split' && n1 === n0 + 1 && (await act()) === 'item', { heap, s0, sl, s1, n0, n1, now: await act() });
+  const pane = [];
+  for (const a of ['order', 'filters']) { await put('.hub-pane:not([hidden]) [data-a="' + a + '"]'); await hit('cross', 250); pane.push(await ev(() => { const e = window.__fog.PadNav.cur; return !!e && !/close$/.test(e.dataset.a || '') && !!e.closest('.op, .fp') && (e.matches('.on') || !document.querySelector('.op .on, .fp .on')); })); await hit('circle', 200); }
+  check('倉庫: 並べ替え and 絞り込み open with the ring on what is chosen, not on their ×', pane.join() === 'true,true', pane);
+  if (!(await put('.hub-pane:not([hidden]) [data-a="find"]'))) await put('.ist-find input');
+  await hit('cross', 200); const f0 = await ev(() => { const N = window.__fog.PadNav; return N.cur && N.cur.type === 'search' && document.activeElement === N.cur; }), fl = await legend();
+  await hit('circle', 200); const f1 = await ev(() => ({ tab: window.__fog.Screens.tab, in: document.activeElement.tagName, ring: window.__fog.PadNav.cur?.type }));
+  check('倉庫: 探す puts the ring into the field, ○ only ends the writing', f0 && /入力を終える/.test(fl) && f1.tab === 'stash' && f1.in !== 'INPUT' && f1.ring === 'search', { f0, fl, f1 });
+  await ev(() => document.querySelector('[data-a="findoff"]').click()); await wait(120);
+
+  // ---- an item in the hand
+  await ev(() => { const F = window.__fog; F.give(F.G.profile.loadout.secondary.id, 1); }); await tab('deploy'); await tab('stash');
+  const spare = await item('it.id === L.secondary.id && it !== L.secondary'); await hit('triangle'); const hops = [];
+  for (let i = 0; i < 7; i++) { await hit('r2'); hops.push(await ev(() => { const { drag: d, s } = window.__fog.Bags, t = d && d.target; return !t ? 'none' : t.slot ? t.slot + (s.slots[t.slot].it ? ' full' : '') : 'cell'; })); }
+  check('倉庫: L2 and R2 take it to free places only', spare && hops.some((x) => x !== 'none') && !hops.some((x) => /full/.test(x)), { spare, hops });
+  if (P.w < 1000) await page.touchscreen.tap(P.w / 2, 3); else await page.mouse.click(P.w / 2, 3);
+  await wait(150); const h1 = await dragged(); await hit('down', 60); const r0 = await at(); await hit('down', 60); await hit('up', 60); const r1 = await at(), again = await item('it === L.secondary'); await hit('triangle'); const h2 = await dragged();
+  await ev(() => { window.__padOn = false; }); await wait(150); const h3 = await dragged(); await ev(() => { window.__padOn = true; }); await hit('l3', 150); await hit('l3', 60);
+  check('倉庫: a tap or an unplugged controller puts back what it holds, and it can take up the next', !h1 && !!r0 && !!r1 && again && h2 && !h3, { h1, r0, r1, again, h2, h3 });
+
+  // ---- lists
+  await rich(P); await tab('stash');
+  const edge = (last) => ev((last) => { const N = window.__fog.PadNav, l = N.things().filter((e) => e._it && e.closest('.ist-scroll')).sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom); N.focus(last ? l[l.length - 1] : l[0]); }, last).then(() => P.frames(3));
+  const inList = () => ev(() => !!window.__fog.PadNav.cur?.closest('.ist-scroll'));
+  const hold = async (b, ms) => { await set(b, 1); await wait(ms); await set(b, 0); await P.frames(2); return inList(); };
+  await edge(true); const d1 = await hold('down', 900); await edge(false); const d2 = await hold('up', 900); await hit('up', 60); const d3 = await inList();
+  check('倉庫: held ↓ and ↑ stop at the end of the list, a new press goes on', d1 && d2 && !d3, { d1, d2, d3 });
+  await edge(false); const y0 = await ev(() => document.querySelector('.ist-scroll').scrollTop); await stick(null, [0, 1]); await wait(500); await stick(null, [0, 0]); const y1 = await ev(() => document.querySelector('.ist-scroll').scrollTop);
+  await hit('down', 60);
+  check('倉庫: the right stick scrolls, and the ring goes on with what can be seen', y1 > y0 + 100 && await ev(() => !!window.__fog.PadNav.seen(window.__fog.PadNav.cur)), { y0, y1 });
+
+  await fresh(); await ev(() => { const F = window.__fog; F.G.profile.loadout.secondary.ld.n = 1; F.Screens.refresh(); }); await tab('stash'); await tab('deploy'); const fill = await put('.hub-pane:not([hidden]) button', '補充'), b0 = await ev(() => { const r = window.__fog.PadNav.cur.getBoundingClientRect(); return [r.left, r.top]; }); await hit('cross', 500);
+  const b1 = await ev(() => { const e = window.__fog.PadNav.cur, r = e.getBoundingClientRect(); return [r.left, r.top, e.closest('.hub-tabs, .hub-head') ? 'out' : '']; });
+  check('出撃: after 補充 the ring stays beside where it was', fill && !b1[2] && Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) < 160, { fill, b0, b1 });
+  await put('.hub-tab', '取引'); await hit('cross', 200); await hit('circle', 250);
+  check('back on a tab the ring is in it, not among the tabs', await ev(() => { const F = window.__fog, e = F.PadNav.cur; return F.Screens.tab === 'deploy' && !!e && !e.closest('.hub-tabs'); }), await at());
+
+  // ---- the settings, and what they are for
+  await tab('settings'); await ev(() => { document.querySelector('.st-bind').open = true; }); await wait(80);
+  const asks = '[data-st="bind"][data-k="', kept = () => ev(() => JSON.stringify(window.__fog.G.profile.settings.padMap));
+  await put(asks + 'reload"]'); await hit('cross', 420); const q0 = await legend(); await put(asks + 'swap"]'); await ev(() => document.querySelector('[data-st="bind"][data-k="swap"]').click()); await P.frames(2);
+  const q1 = await ev(() => ['reload', 'swap'].map((k) => document.querySelector('[data-st="bind"][data-k="' + k + '"]').classList.contains('wait'))); await tab('stash'); await hit('r3', 100); const q2 = await kept();
+  check('設定: while a button is asked for, the foot says so; another question or another tab ends it', /割り当てるボタン/.test(q0) && q1.join() === 'false,true' && (q2 === 'null' || q2 === undefined), { q0, q1, q2 });
+  const state = (o, l, r) => ev((o) => { const F = window.__fog; Object.assign(F.G.profile.settings, o); F.App.applySettings(); }, o).then(() => stick(l, r)).then(() => P.frames(3)).then(() => ev(() => { const s = window.__fog.Pad.state; return [s.lm, s.lx, s.rx].map((v) => +v.toFixed(2)); }));
+  const z1 = await state({ padDead: 0.35 }, [0.3, 0], [0, 0]), z2 = await state({ padDead: 0.1 }, [0.3, 0], [0, 0]), z3 = await state({ padDead: 0.15, padSticks: true }, [0.9, 0], [0, 0]); await state({ padSticks: false }, [0, 0], [0, 0]);
+  check('設定: あそび and 左右のスティックを入れ替える arrive', z1[0] === 0 && z2[0] > 0.1 && z3[1] === 0 && z3[2] > 0.8, { z1, z2, z3 });
+  const shake = (v) => ev((v) => { const F = window.__fog, n = window.__shakes; F.G.profile.settings.padRumble = v; F.App.applySettings(); F.Pad.rumble('boom'); return window.__shakes - n; }, v), k0 = await shake(false), k1 = await shake(true);
+  check('設定: 振動 arrives', k0 === 0 && k1 === 1, { k0, k1 });
+  const lit = (on) => ev((on) => { const F = window.__fog; F.G.profile.settings.padAwake = on; F.App.applySettings(); }, on).then(() => P.until(async (on) => !!(await import('/js/core/awake.js')).awakeBy() === on, on, 6000));
+  await hit('l3'); const w1 = await lit(true), w2 = await lit(false), w3 = await lit(true);
+  check('設定: 画面を暗くしない arrives', w1 && w2 && w3, { w1, w2, w3 });
+  await ev(() => { window.__pad.timestamp = 5; }); await stick([0, 0.8]); await P.frames(3); const v0 = await ev(() => window.__fog.Pad.state.lm); await ev(() => window.dispatchEvent(new Event('blur'))); await P.frames(3); const v1 = await ev(() => window.__fog.Pad.state.lm);
+  await ev(() => { window.__pad.timestamp = 6; }); await P.frames(3); const v2 = await ev(() => window.__fog.Pad.state.lm); await stick([0, 0]); await ev(() => { window.__pad.timestamp = 7; });
+  check('a page that loses the focus lets go of the stick', v0 > 0.5 && v1 === 0 && v2 > 0.5, { v0, v1, v2 });
+
+  // ---- over the raid
+  await fresh(); await ev(() => window.__fog.App.startRaid({ skipChecks: true })); await until(() => window.__fog.G.raid && window.__fog.G.raid.state === 'play' && window.__fog.G.screen === 'raid', null, 15000); await wait(500);
+  await ev(() => { const r = window.__fog.G.raid; r.actors = [r.player]; r.spawnAI = () => null; r.player.god = true; }); await hit('l3', 60);
+  const q = () => ev(() => { const F = window.__fog; return { bags: F.InvUI.isOpen(), map: F.HUD.mapOpen(), modal: document.getElementById('modal').classList.contains('on'), paused: !!F.G.raid.paused, word: document.getElementById('modal').textContent.replace(/\s+/g, ' ').slice(0, 24) }; });
+  await set('up', 1); await wait(800); const m1 = (await q()).map; await set('up', 0); await P.frames(2); await hit('up', 250); const m2 = (await q()).map;
+  check('raid: the map stays open while the ↑ that has opened it is still held', m1 && !m2, { m1, m2 });
+  await stick([-1, 0.3]); await wait(150); await hit('options', 700); const p1 = await at(); await stick([0, 0]); await P.frames(2); await hit('left', 60); const p2 = await at(); await hit('options', 300); const p3 = await q();
+  check('raid: who pauses while walking has the ring on 再開, and Options goes on', /再開/.test(p1?.text) && !/再開/.test(p2?.text) && !p3.paused && !p3.modal, { p1, p2, p3 });
+  await hit('options', 400); await put('#modal button', '放棄'); await hit('cross', 400); const g1 = await q(); await hit('options', 400); const g2 = await q(); await hit('circle', 300); const g3 = await q();
+  check('raid: Options in a question answers it as ○ does, the raid does not hear it', /放棄しますか/.test(g1.word) && g2.paused && /一時停止/.test(g2.word) && !g3.paused && !g3.modal, { g1, g2, g3 });
+  const give = (a, b) => ev(([a, b]) => { const F = window.__fog, s = F.G.profile.settings; s.padMap = null; F.App.applySettings(); if (a) { s.padMap = F.Pad.assign(a, b); F.App.applySettings(); } }, [a, b]);
+  await give('pause', 'right'); await hit('options', 350); const c1 = await q(); await hit('right', 80); await hit('left', 80); const c2 = await q(); await hit('options', 300); const c3 = await q(); await hit('right', 400); const c4 = await q(); await hit('right', 150); const c5 = await q(); await hit('circle', 300);
+  check('raid: a direction that pauses in the raid only carries the ring in the bags and in the pause', c1.bags && c2.bags && !c2.paused && !c3.bags && c4.paused && c5.paused && c5.modal && !(await q()).paused, { c1, c2, c3, c4, c5 });
+  const maps = [];
+  for (const b of ['square', 'cross', 'circle']) { await give('map', b); await hit(b, 350); const o = (await q()).map, l = await legend(); await ev(() => { window.__fog.PadNav.focus(null); }); await hit(b, 350); const c = (await q()).map; maps.push([b, o, !c || b === 'cross', l]); if (c) await hit('circle', 300); }
+  check('raid: the map on □, × or ○: the same button closes it, the foot names it once', maps.every(([, o, c, l]) => o && c && /閉じる$/.test(l)) && !(await q()).map, maps);
+  await give();
+}
+
 // ------------------------------------------------------------------ reach
 const T = (i) => ({ all: '[role="tab"]:not(.hub-tab)', i }), who = (i) => ({ all: '[data-act="who"]', i }), mod = (i) => ({ all: '[data-act="mod"]', i });
 const mode = (v) => '[data-act="mode"][data-v="' + v + '"]', view = (v) => '[data-act="view"][data-v="' + v + '"]';
@@ -386,7 +505,8 @@ async function reach(P) {
     await P.frames(3);
     const r = await ev(() => {
       const N = window.__fog.PadNav, start = N.cur, say = (e) => e.tagName.toLowerCase() + '.' + String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 2).join('.') + ' "' + (e.getAttribute('aria-label') || e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 24) + '"';
-      if (!start) return { n: 0, left: ['no ring'] };
+      if (!start) return { n: 0, left: ['no ring'], odd: [], over: [] };
+      window.__odd = [];
       const shown = !!N.seen(start) && document.getElementById('padring').classList.contains('on'), all = N.things();
       let got = window.__ways(null, (e) => N.focus(e), false);
       if (all.some((e) => !got.has(e))) { N.focus(start); got = window.__ways(null, (e) => N.focus(e)); }
@@ -414,10 +534,11 @@ async function reach(P) {
         }
       }
       N.focus(start);
-      return { n: all.length, left: all.filter((e) => !got.has(e)).map(say), shown, start: say(start), over: [...new Set(over)] };
+      return { n: all.length, left: all.filter((e) => !got.has(e)).map(say), shown, start: say(start), over: [...new Set(over)], odd: [...new Set(window.__odd)] };
     });
     check(name + ': the ring gets to all ' + r.n + ' things', r.shown && !r.left.length, { shown: r.shown, start: r.start, left: r.left.slice(0, 6) });
     check(name + ': and lies over no writing beside them', !r.over.length, r.over.slice(0, 8));
+    check(name + ': into a row of choices it comes to the one that is chosen', !r.odd.length, r.odd.slice(0, 6));
     await hit('circle', 60);
   }
 }
@@ -429,7 +550,7 @@ const one = async () => {
     let P = null;
     try {
       P = await open(w, h, part);
-      await { play, shop, reach }[part](P);
+      await { play, shop, keep, reach }[part](P);
     } catch (e) { failed++; console.log('FAIL ' + part + ' ' + w + 'x' + h + ': stopped  [' + String(e.message || e).split('\n')[0] + ']'); if (P) await P.page.screenshot({ path: root + '.shots/pad-stopped.png' }).catch(() => {}); }
     if (P) {
       const cut = await P.ev(() => [...new Set(window.__cut)]).catch(() => ['gone']);

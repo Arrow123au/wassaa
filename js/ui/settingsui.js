@@ -126,7 +126,7 @@ function bind(btn, action) {
     btn.classList.remove('wait');
     if (name && name !== 'ps') { App.sfx('ui.equip'); setSetting('padMap', Pad.assign(action, name)); }
     btn.innerHTML = sign('do:' + action);
-  });
+  }, { el: btn, line: '割り当てるボタンを押す。6秒待つと取り消し' });
 }
 on('pad', () => { if (typeof document !== 'undefined') for (const el of document.querySelectorAll('[data-padtext]')) el.innerHTML = ph(padText()); });
 

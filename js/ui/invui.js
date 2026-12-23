@@ -1183,7 +1183,7 @@ class Session {
     const find = this.findEl = h('div', 'ist-find'), inp = this.findIn = h('input', '');
     inp.type = 'search'; inp.placeholder = '名前・口径・効果'; inp.setAttribute('aria-label', '倉庫の中を探す'); inp.autocomplete = 'off'; inp.enterKeyHint = 'search'; inp.maxLength = 30;
     inp.addEventListener('input', () => this.setQuery(inp.value));
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.stopPropagation(); } else e.stopPropagation(); });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape' || e.key === 'Esc') { this.showFind(false); e.preventDefault(); } e.stopPropagation(); });
     find.append(inp, tool('x', 'findoff', '検索をやめる'));
     this.viewBtn = tool('list', 'view', '');
     this.filterBtn = tool('filter', 'filters', '絞り込み');
@@ -1977,13 +1977,13 @@ class Session {
       case 'split': {
         const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
         const acts = this.cardEl && this.cardEl.querySelector('.icard-act');
-        if (sp && acts) { sp.hidden = false; acts.hidden = true; this.fitCard(true); }
+        if (sp && acts) { sp.hidden = false; acts.hidden = true; this.fitCard(true); this.cardEl._range.focus({ preventScroll: true }); }
         break;
       }
       case 'splitback': {
         const sp = this.cardEl && this.cardEl.querySelector('.icard-split');
         const acts = this.cardEl && this.cardEl.querySelector('.icard-act');
-        if (sp && acts) { sp.hidden = true; acts.hidden = false; this.fitCard(false); }
+        if (sp && acts) { sp.hidden = true; acts.hidden = false; this.fitCard(false); focusIn(this.cardEl, 'c-split'); }
         break;
       }
       case 'splitgo': {

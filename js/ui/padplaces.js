@@ -2,6 +2,7 @@
 // the map. On an item × opens its card, □ moves it on as a double tap does, △ takes it into the hand. In the hand it goes from cell
 // to cell and over the edge into the next grid; × puts it down, □ turns it, L2 and R2 take it to the next free place, ○ calls it off.
 import { Pad } from '../core/pad.js';
+import { on } from '../core/events.js';
 import { G } from '../core/state.js';
 import { App } from '../core/app.js';
 import { findSpace } from '../game/inventory.js';
@@ -95,6 +96,7 @@ function hop(by) {
   for (let k = 1; k < n; k++) {
     const t = all[(at + by * k + n * k) % n];
     if (!can(t) || (t.type === 'slot' && d.loc.kind === 'slot' && d.loc.slot === t.slot)) continue;
+    if (t.type === 'slot' && s.slots[t.slot] && s.slots[t.slot].it) continue;             // there the two would change places
     if (!cells(t)) { if (t.type === 'slot' || t.type === 'ground' || t.view?.real !== d.loc.grid) { enter(t); return; } continue; }
     if (t.view.grid === d.loc.grid) continue;
     const spot = findSpace(t.view.grid, d.it);
@@ -162,8 +164,20 @@ function quickWord(s, it) {
   return owner === 'loot' ? '取る' : loc.kind === 'slot' ? 'バッグへ' : s.lootGrid ? '移す' : wear ? '装備' : '';
 }
 
+/** The row in a card that splits a stack, while it is open. */
+const splitOf = (s) => (s && s.cardEl ? s.cardEl.querySelector('.icard-split:not([hidden])') : null);
+/** × on its slider splits, ○ goes one step back, as 戻る beside it does. */
+function pressSplit(row, el, b) {
+  const back = b === 'back';
+  if (!back && !(b === 'ok' && el && el.type === 'range')) return false;
+  row.querySelector(back ? '[data-a="c-splitback"]' : '[data-a="c-splitgo"]').click();
+  return true;
+}
+
 function pressBags(s, el, b) {
   if (Bags.drag) return pressHand(b);
+  const row = splitOf(s);
+  if (row && pressSplit(row, el, b)) return true;
   awaited = null;
   const it = bare(s) ? itemOf(el) : null;
   if (it) {
@@ -183,8 +197,9 @@ function legendBags(s, el) {
     l.push(['l2 r2', '次の空き'], [Pad.back, 'やめる']);
     return l;
   }
+  if (splitOf(s) && el && el.type === 'range') return [['dpadx', '調整'], [Pad.ok, '分ける'], [Pad.back, '戻る']];
   const it = bare(s) ? itemOf(el) : null;
-  if (!it) return el && el.matches('.iq') ? [['l2 r2', '欄']] : null;
+  if (!it) return bare(s) && el && el.matches('.iq') ? [['l2 r2', '欄']] : null;
   const l = [[Pad.ok, '詳細']], w = quickWord(s, it);
   if (w) l.push(['square', w]);
   l.push(['triangle', '持つ'], ['l2 r2', '欄']);
@@ -195,6 +210,7 @@ function legendBags(s, el) {
 const withBags = (s, more) => ({
   move: (dir) => { awaited = null; if (!Bags.drag || !hold) return false; moveHand(dir); return true; },
   holds: () => !!(Bags.drag && hold),
+  sub: () => (bare(s()) ? '欄' : ''),
   scroll: (dt) => (Bags.drag && hold ? rush(dt) : false),
   frame() {
     const d = Bags.drag, b = s();
@@ -210,7 +226,10 @@ const withBags = (s, more) => ({
 function firstIn(s, all) {
   if (!s) return null;
   if (s.cardEl) return all.find((e) => !/close$/.test(e.dataset.a || '')) || null;
-  if (s.paneBox) return all.find((e) => e.matches('.best, .ms.on')) || null;   // the treatment that is needed most; the place for a part that is shown
+  if (s.paneBox) {                                                            // the treatment that is needed most, the place for a part that is shown, what the pane is for, what is chosen in it
+    for (const q of ['.best, .ms.on', '.primary', '[aria-pressed="true"], [aria-checked="true"], .on']) { const e = all.find((x) => x.matches(q)); if (e) return e; }
+    return all.find((e) => !/close$/.test(e.dataset.a || '')) || null;
+  }
   if (s.mode !== 'raid') return null;
   const loot = all.filter((e) => s.lootCol.contains(e)), got = loot.find(itemOf), dark = !got && s.lootGrid && [...s.lootCol.querySelectorAll('.iq')].find(visible);
   if (dark) awaited = s;
@@ -223,6 +242,10 @@ const hub = withBags(hubBags, {
   on: () => (G.screen === 'hub' ? layerOf(hubBags()) || document.getElementById('scr-hub') : null),
   key: () => 'hub:' + Screens.tab + layerKey(hubBags()),
   first: (all) => (layerOf(hubBags()) ? firstIn(hubBags(), all) : null),
+  start(all) {                                                                 // among the items, where the work is
+    const s = hubBags();
+    return s ? [s.stashCol, s.carriedBox, s.slotBox].map((c) => all.find((e) => itemOf(e) && c && c.contains(e) && PadNav.seen(e))).find(Boolean) : null;
+  },
   tabs: () => [...document.querySelectorAll('#scr-hub .hub-tab')],
   home: () => Screens.atHome && !layerOf(hubBags()),
   press(el, b) {
@@ -233,7 +256,7 @@ const hub = withBags(hubBags, {
   },
   legend(el) {
     const l = hubBags() ? legendBags(hubBags(), el) : null;
-    if (l && !Bags.drag) l.push(['l1 r1', 'タブ']);
+    if (l && bare(hubBags()) && !Bags.drag) l.push(['l1 r1', 'タブ']);
     return l;
   },
 });
@@ -245,12 +268,12 @@ const bags = withBags(raidBags, {
   first: (all) => firstIn(raidBags(), all),
   press(el, b) {
     if (pressBags(raidBags(), el, b)) return true;
-    if (b === 'touch') { InvUI.close(); return true; }                         // it has opened them, too
+    if (b === 'touch' || (b === Pad.buttonOf('inventory') && b !== 'square' && b !== 'triangle')) { InvUI.close(); return true; }   // what has opened them, as far as it has nothing else to do here
     return false;
   },
   legend(el) {
     const s = raidBags(), l = s ? legendBags(s, el) : null;
-    if (l && !Bags.drag) l.push([Pad.back, '閉じる']);
+    if (l && bare(s) && !Bags.drag) l.push([Pad.back, '閉じる']);
     return l;
   },
 });
@@ -260,17 +283,21 @@ const shutMap = () => HUD.toggleMap(G.raid);
 const map = {
   on: () => (G.raid && HUD.mapOpen() ? document.querySelector('#hud .hud-map') : null),
   key: () => 'map',
-  press(el, b) { if (b !== 'back' && b !== 'create') return false; shutMap(); return true; },
-  // the button that has opened it closes it, also when it is one of the d-pad
+  // the button that has opened it closes it, also when it is one of the d-pad; × only when there is nothing in the ring to decide on
+  press(el, b) { if (b !== 'back' && b !== 'create' && b !== Pad.buttonOf('map') && !(b === 'ok' && !el && Pad.buttonOf('map') === Pad.ok)) return false; shutMap(); return true; },
   move(dir) { if (Pad.buttonOf('map') !== dir || !Pad.held(dir)) return false; shutMap(); return true; },
   legend(el) {
-    const l = [];
+    const l = [], b = Pad.buttonOf('map');
     if (el) l.push([Pad.ok, '決定']);
     if (PadNav.scrollable()) l.push(['rs', 'スクロール']);
-    l.push([Pad.buttonOf('map') + ' ' + Pad.back, '閉じる']);
+    l.push([(b === Pad.back || (b === Pad.ok && el) ? '' : b + ' ') + Pad.back, '閉じる']);
     return l;
   },
 };
 
 /** Make them known; the first that is on wins (main.js). */
-export function addPlaces() { for (const p of [bags, map, hub]) PadNav.add(p); }
+export function addPlaces() {
+  for (const p of [bags, map, hub]) PadNav.add(p);
+  // the finger or the mouse takes over, or the controller is gone: nobody could put down what it holds, and nothing else could be taken up
+  on('pad_used', (e) => { if (!e.on && hold) { hold = null; if (Bags.drag) Bags.end(false); } });
+}

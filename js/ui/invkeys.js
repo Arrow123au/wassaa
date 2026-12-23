@@ -3,9 +3,14 @@
 // While a card or a pane is open, Tab and the arrows up and down stay inside it, and closing it gives the focus back.
 const inView = (e) => e.checkVisibility ? e.checkVisibility() : !!e.offsetParent;
 
-/** Focus the first thing to press in a card or pane, or the button that does `act`. */
+/**
+ * Focus the first thing to press in a card or pane, or the button that does `act`: what is drawn anew keeps the focus where it was. When that
+ * button is gone, it goes to the one that took its place, else to the ×: the next press must not do something else.
+ */
+const TWIN = { 'c-load': 'c-unload', 'c-unload': 'c-load' };
 export function focusIn(box, act = '') {
-  const all = stops(box), b = (act && all.find((e) => e.dataset.a === act)) || all.find((e) => !/close$/.test(e.dataset.a || '')) || all[0];
+  const all = stops(box), by = (a) => all.find((e) => e.dataset.a === a), shut = all.find((e) => /close$/.test(e.dataset.a || ''));
+  const b = (act && (by(act) || by(TWIN[act]) || shut)) || all.find((e) => e !== shut) || all[0];
   if (b) b.focus({ preventScroll: true });
 }
 const stops = (box) => [...box.querySelectorAll('button, input, [tabindex="0"]')].filter((e) => !e.disabled && inView(e));

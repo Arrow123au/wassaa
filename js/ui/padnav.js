@@ -16,7 +16,9 @@ const PRESS_FIRST = 430, PRESS_NEXT = 95;                                 // …
 const STICK_ON = 0.55, STICK_OFF = 0.35;
 const SCROLL = 1500;                                                      // px a second with the right stick pushed all the way
 const EDGE = 14;                                                          // px that a thing brought into view keeps from the edge
-const SETTLE = 280, SURPRISE = 700;                                       // ms a dialog takes no press: one the player asked for, one that came by itself
+const SETTLE = 280, SURPRISE = 700, QUIET = 500;                          // ms a dialog takes no press: one the player asked for; one that came by itself, and then until so long after the last press
+const ROWS = '[role="tablist"], [role="radiogroup"], [role="group"], .st-seg';                                              // rows of tabs and choices …
+const CHOSEN = '[aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .on';                             // … and what is open or chosen in them
 
 const DIRS = ['up', 'down', 'left', 'right'];
 const places = [];
@@ -27,10 +29,11 @@ let mark = null;                // … and what is known of it, to find it again
 let place = null, rootEl = null, placeKey = '', lastAct = null;
 let shown = false, ringBox = '', shownBar = '', barT = 0;
 let acted = false;              // the controller was in use in the frame before
-let dir = '', dirT = 0, dirN = 0, stickDir = '', rep = false, okT = 0, guardT = 0, pressT = -1e9;
+let dir = '', dirT = 0, dirN = 0, stickDir = '', rep = false, okT = 0, guardT = 0, wary = false, frameN = 0, pressN = -9;
+let late = false;               // a direction was held when this place came up (the walk, the button that opened it): it counts only after it has been let go
 let hunt = null;                // { d, n }: the list has been scrolled on, look again
 let lane = null;                // the row and the column along which the ring has come through a grid of items: { x, y } px from the corner of cur
-let seize = null;               // { fn, until }: the settings want to know the next button (capture)
+let seize = null;               // { fn, until, el, line }: the settings want to know the next button (capture)
 const memory = new Map();       // place key -> mark
 
 // ------------------------------------------------------------------ looking around
@@ -42,6 +45,8 @@ export function visible(el) {
 }
 const isThing = (el) => !el.matches(NOT) && !el.closest('[inert]') && (!el.matches('.ii, .lr') || !!el._it);
 const usable = (el) => !el.disabled && isThing(el) && visible(el);
+/** The × of a card, a pane or a sheet: the ring never goes there by itself. */
+const shuts = (el) => el.matches('[data-close], .st-x, .icard-x') || /close$/.test(el.dataset.a || '');
 
 function scrolls(el, x) {
   if (x ? el.scrollWidth <= el.clientWidth + 1 : el.scrollHeight <= el.clientHeight + 1) return false;
@@ -82,7 +87,8 @@ export function cost(a, b, d, way) {
   if ((back ? -mid : mid) < 2) return Infinity;                                    // its middle has to lie further that way …
   const size = hor ? Math.min(a.r - a.l, b.r - b.l) : Math.min(a.b - a.t, b.b - b.t);
   if (gap < -Math.max(6, size * 0.45)) return Infinity;                            // … and most of it beyond the edge
-  const over = hor ? Math.max(0, b.t - a.b, a.t - b.b) : Math.max(0, b.l - a.r, a.l - b.r);
+  const real = hor ? Math.min(6, 0.3 * Math.min(a.b - a.t, b.b - b.t)) : 0;        // beside it is what has a few px of height in common, not what only touches its line
+  const over = hor ? Math.max(0, b.t - a.b + real, a.t - b.b + real) : Math.max(0, b.l - a.r, a.l - b.r);
   const mids = hor ? Math.abs((b.t + b.b) - (a.t + a.b)) / 2 : Math.abs((b.l + b.r) - (a.l + a.r)) / 2;
   const skew = way === undefined ? mids : Math.max(0, hor ? b.t - way : b.l - way, hor ? way - b.b : way - b.r) + mids * 0.02;
   // sideways whatever is beside it comes before all that is not; up and down the next line comes before one further on that lies straight below
@@ -115,7 +121,15 @@ function laneIn(el, d, x, y) {
 function next(from, d, at = cur, ln = lane) {
   const sc = at && scrollerOf(at), sx = at && scrollerOf(at, true), ver = d === 'up' || d === 'down', line = ver && at && lineOf(at);
   if (line) { const l = boxOf(line); from = { l: l.l, r: l.r, t: Math.min(from.t, l.t), b: Math.max(from.b, l.b) }; }
-  const all = things(), grid = gridOf(at), a = grid && boxOf(at), l = grid && (ln || middle(at)), on = grid ? (ver ? a.l + l.x : a.t + l.y) : undefined;
+  const all = things(), lists = new Map(), grid = gridOf(at), a = grid && boxOf(at), l = grid && (ln || middle(at)), on = grid ? (ver ? a.l + l.x : a.t + l.y) : undefined;
+  // up and down go on in this column: not into a list beside it, nor into the column of tabs
+  const listOf = (el) => { const p = el.parentElement; if (!lists.has(p)) lists.set(p, scrollerOf(el)); return lists.get(p); };
+  const aside = (el, b) => {
+    const q = listOf(el);
+    if (!sc && !q && !el.closest('.hub-tabs')) return false;
+    const m = sc ? boxOf(sc) : from, o = q ? boxOf(q) : b;
+    return o.r <= m.l + 2 || o.l >= m.r - 2;
+  };
   let best = null, low = Infinity;
   for (const el of all) {
     if (el === at || (at && (el.contains(at) || at.contains(el))) || (line && line.contains(el))) continue;
@@ -127,14 +141,21 @@ function next(from, d, at = cur, ln = lane) {
     let c = cost(from, b, d, grid && grid === gridOf(el) ? on : undefined) + far;
     if (c === Infinity) continue;
     if ((sc || sx) && !mine) c += ver && sc ? 5000 : 60;                            // rather stay in the list: up and down to its very end
-    if (c < low) { low = c; best = el; }
+    if (c < low && !(ver && at && !mine && aside(el, b))) { low = c; best = el; }
   }
   // a row that has been broken: from the end of one line to the start of the next
-  if (!ver && at && low >= ASIDE && !at._it) { const kin = [...at.parentElement.children].filter((e) => all.includes(e)), n = kin[kin.indexOf(at) + (d === 'right' ? 1 : -1)]; if (n && kin.includes(at)) return n; }
-  // into a row of tabs or choices from outside: to the one that is open or chosen
-  const row = best && best.closest('[role="tablist"], [role="radiogroup"], .st-seg');
-  if (row && !(at && row.contains(at))) { const o = [...row.querySelectorAll('[aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .on')].find(usable); if (o && (seen(o) || (sc && sc.contains(o)))) best = o; }
-  return best;
+  if (!ver && at && low >= ASIDE && !at._it) {
+    const kin = [...at.parentElement.children].filter((e) => all.includes(e)), n = kin.includes(at) && kin[kin.indexOf(at) + (d === 'right' ? 1 : -1)];
+    if (n && (d === 'right' ? boxOf(n).l < boxOf(at).l - 8 : boxOf(n).l > boxOf(at).l + 8)) return n;
+  }
+  return best && enter(best, at, all, sc);
+}
+/** Into a row of tabs or choices from outside: to the one that is open or chosen. */
+function enter(el, at, all, sc = null) {
+  const row = el.closest(ROWS);
+  if (!row || (at && row.contains(at))) return el;
+  const on = [...row.querySelectorAll(CHOSEN)].filter((e) => all.includes(e));
+  return on.length === 1 && (seen(on[0]) || (sc && sc.contains(on[0]))) ? on[0] : el;
 }
 
 // ------------------------------------------------------------------ the ring
@@ -154,7 +175,7 @@ function focus(el, { scroll = true, sound = false } = {}) {
   if (!typed(el)) { try { el.focus({ preventScroll: true }); } catch (e) { /* cannot have it */ } } else if (document.activeElement && document.activeElement !== el && document.activeElement !== document.body) document.activeElement.blur();
   lastAct = document.activeElement;
   mark = markOf(el);
-  if (place) memory.set(placeKey, mark);
+  if (place && !el.closest('.hub-tabs')) memory.set(placeKey, mark);         // back on this screen it is in it, not on the way out of it
   if (moved) barT = 0;
   if (moved && sound) App.sfx('ui.tab', { vol: 0.3 });
 }
@@ -207,16 +228,18 @@ function refind() {
   const act = document.activeElement;
   if (!el && act !== lastAct && all.includes(act)) el = act;
   if (!el) {
-    const near = all.filter((e) => seen(e)), own = mark && mark.box && mark.box.isConnected ? near.filter((e) => mark.box.contains(e)) : [], body = near.filter((e) => !e.closest('.hub-tabs, header'));
+    const near = all.filter((e) => seen(e)), body = near.filter((e) => !e.closest('.hub-tabs, .hub-head') && !shuts(e)), own = mark && mark.box && mark.box.isConnected ? body.filter((e) => mark.box.contains(e)) : [];
     el = nearest(own.length ? own : body.length ? body : near.length ? near : all, mark && mark.r);
+    if (el) el = enter(el, null, all);
   }
   if (el) focus(el); else cur = null;
 }
 
 /** Where the ring starts in a place it comes to; `again`: a dialog that was opened from here has closed. */
 function first(again) {
-  const all = things(), act = document.activeElement, own = all.filter((e) => !e.closest('[role="tablist"], header')), open = all.filter((e) => e.getAttribute('aria-selected') === 'true'), was = memory.get(placeKey);
-  const el = (place.first && place.first(all)) || (!again && all.find((e) => e.matches('[data-padfirst]'))) || recall(was, all) || (own.includes(act) && act) || (again && was && nearest(own.filter(seen), was.r)) ||
+  const all = things(), act = document.activeElement, own = all.filter((e) => !e.closest('[role="tablist"], header') && !shuts(e)), open = all.filter((e) => e.getAttribute('aria-selected') === 'true'), was = memory.get(placeKey);
+  const el = (again && recall(was, all)) || (place.first && place.first(all)) || (!again && all.find((e) => e.matches('[data-padfirst]'))) || recall(was, all) || (own.includes(act) && act) ||
+    (again && was && nearest(own.filter(seen), was.r)) || (place.start && place.start(all)) ||
     own.find((e) => e.matches('.primary:not([data-close])') && seen(e)) || own.find(seen) ||
     open.find((e) => seen(e) && !e.closest('.hub-tabs')) || own[0] || open[0] || all[0];
   if (el) focus(el); else cur = null;
@@ -255,7 +278,7 @@ function showBar(v) {
 function drawBar(t) {
   if (t < barT) return;
   barT = t + 300;
-  const l = (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + innerWidth + JSON.stringify(l);
+  const l = seize ? [['', seize.line]] : (place.legend && place.legend(cur)) || PadNav.usual(), key = Pad.state.kind + innerWidth + JSON.stringify(l);
   if (key === shownBar) return;
   shownBar = key;
   bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + String(names).split(' ').map((n) => glyph(n)).join('') + '<b>' + word + '</b></span>').join('');
@@ -266,9 +289,12 @@ const SPARE = ['rs', 'dpad', 'l1 r1', 'l2 r2'];                             // w
 function fitBar() {
   const over = () => !!bar.lastElementChild && bar.lastElementChild.getBoundingClientRect().right > bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight) + 0.5;
   bar.classList.remove('slim');
-  if (!over()) return;
-  bar.classList.add('slim');
-  for (const b of SPARE) { if (!over()) return; const e = bar.querySelector('[data-b="' + b + '"]'); if (e) e.remove(); }
+  if (over()) {
+    bar.classList.add('slim');
+    for (const b of SPARE) { const e = over() && bar.querySelector('[data-b="' + b + '"]'); if (e) e.remove(); }
+  }
+  const q = bar.firstElementChild;
+  document.body.classList.toggle('padfull', !!q && q.getBoundingClientRect().left < bar.getBoundingClientRect().left + parseFloat(getComputedStyle(bar).paddingLeft) + 52);   // no room beside it for the counter of frames
 }
 
 // ------------------------------------------------------------------ what the buttons do
@@ -282,7 +308,7 @@ function step(d) {
     const sc = scrollerOf(cur), q = sc && boxOf(sc);
     if (q) { const above = from.b < q.t + 3, y = above ? q.t : q.b; d = above ? 'down' : 'up'; from = { l: from.l, r: from.r, t: above ? y - 2 : y + 1, b: above ? y - 1 : y + 2 }; }
   }
-  const el = next(from, d);
+  const el = ahead(from, d);
   if (el) { go(el, d); return; }
   // the end of what is drawn, but not of the list: scroll on and look again
   const x = d === 'left' || d === 'right', sc = scrollerOf(cur, x);
@@ -292,6 +318,11 @@ function step(d) {
   if ((x ? sc.scrollLeft : sc.scrollTop) !== at) hunt = { d, n: 4 };
 }
 
+/** The next thing in a direction. Held up or down, the ring stops at the end of its list: only a new press leads out of it. */
+function ahead(from, d) {
+  const el = next(from, d), sc = el && dirN && (d === 'up' || d === 'down') ? scrollerOf(cur) : null;
+  return sc && !sc.contains(el) ? null : el;
+}
 /** One step on, along its lane. */
 function go(el, d) {
   const l = laneTo(el, d);
@@ -314,6 +345,9 @@ function slide(el, by) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
+
+/** The text field that is being written in: ○ leaves it (and puts the keyboard of a phone away) before it leaves anything else. */
+const writing = () => { const a = document.activeElement; return a && a.tagName === 'INPUT' && typed(a) && rootEl && rootEl.contains(a) ? a : null; };
 
 /** Press the thing in the ring as a finger would. */
 function press(el) {
@@ -381,21 +415,27 @@ const OTHERS = ['square', 'triangle', 'l3', 'r3', 'create', 'touch', 'options'];
 function buttons(t, dt) {
   // directions, with their repeat
   const d = heldDir();
-  if (d !== dir) { dir = d; dirT = t + REP_FIRST; dirN = 0; if (d) step(d); }
+  if (!d) late = false;
+  if (late) dir = d;
+  else if (d !== dir) { dir = d; dirT = t + REP_FIRST; dirN = 0; if (d) step(d); }
   else if (d && t >= dirT) { dirN++; dirT = t + (dirN > FAST_AFTER ? REP_FAST : REP_NEXT); step(d); }
   if (hunt) {                                                      // a list that is drawn as it scrolls
-    const el = d && d !== hunt.d ? null : cur && cur.isConnected ? next(boxOf(cur), hunt.d) : null;
+    const el = d && d !== hunt.d ? null : cur && cur.isConnected ? ahead(boxOf(cur), hunt.d) : null;
     if (el) { const d1 = hunt.d; hunt = null; go(el, d1); } else if (--hunt.n <= 0) hunt = null;
   }
   if (!(place.scroll && place.scroll(dt))) scrollBy(dt);
-  if (Pad.anyHit()) { pressT = t; barT = 0; }
-  if (t < guardT || document.body.classList.contains('scr-fresh')) { Pad.takeAll(); return; }   // what has just come up takes no press meant for what was there (main.js TAP_GUARD)
+  if (Pad.anyHit()) barT = 0;
+  for (const b of DIRS) Pad.take(b);                               // here they carry the ring, whatever the player has put on them for the raid
+  const hit = !!Pad.anyHit();
+  // what has just come up takes no press meant for what was there (main.js TAP_GUARD); who goes on pressing has not read it yet
+  if (t < guardT || document.body.classList.contains('scr-fresh')) { if (hit && wary) guardT = Math.max(guardT, t + QUIET); Pad.takeAll(); return; }
+  if (hit) pressN = frameN;
   const p = place, has = (b) => !!(p.press && p.press(cur, b));
   if (Pad.take(Pad.ok)) {
     rep = !!(cur && cur.closest('[data-padrep]')); okT = t + PRESS_FIRST;
     if (!has('ok')) press(cur);
   } else if (rep && Pad.held(Pad.ok)) { if (t >= okT && cur && cur.isConnected && cur.closest('[data-padrep]')) { okT = t + PRESS_NEXT; press(cur); } } else rep = false;
-  if (Pad.take(Pad.back) && !has('back')) App.back();
+  if (Pad.take(Pad.back) && !has('back')) { const f = writing(); if (f) f.blur(); else App.back(); }
   for (const b of OTHERS) if (Pad.hit(b) && has(b)) Pad.take(b);
   if (p === dialog && Pad.take('options')) App.back();             // the raid must not hear it: it would clear the dialog away unanswered
   const by = Pad.take('r1') ? 1 : Pad.take('l1') ? -1 : 0, sub = Pad.take('r2') ? 1 : Pad.take('l2') ? -1 : 0;
@@ -422,9 +462,10 @@ function findPlace() {
 export const PadNav = {
   /**
    * A place that knows more about itself. `on()` gives its element while it is what the player sees, else null; the rest is
-   * optional: key() a name under which the place of the ring is remembered; first(all) where to start; press(el, button) for 'ok',
-   * 'back', 'square', 'l1' … → used?; move(dir, el) → used?; holds() something is in the hand: no ring; scroll(dt) → used?;
-   * tabs() what L1 and R1 turn over; home() nowhere to go back to; frame() once a frame; legend(el) [[buttons, word] …], or null for the usual one.
+   * optional: key() a name under which the place of the ring is remembered; first(all) where to start, start(all) where when nothing is
+   * remembered; press(el, button) for 'ok', 'back', 'square', 'l1' … → used?; move(dir, el) → used?; holds() something is in the hand: no
+   * ring; scroll(dt) → used?; tabs() what L1 and R1 turn over; sub() a word for what L2 and R2 do; home() nowhere to go back to; frame()
+   * once a frame; legend(el) [[buttons, word] …], or null for the usual one.
    */
   add(p) { places.push(p); return p; },
 
@@ -439,19 +480,20 @@ export const PadNav = {
   /** Once a frame, after Pad.poll() and before the raid takes its presses. */
   update(dt, t = performance.now()) {
     if (!ring) return;
+    frameN++;
     if (seize) {
-      const b = Pad.anyHit(), f = seize.fn;
+      const { fn, el: from, until } = seize, b = Pad.anyHit(), gone = !!from && !visible(from);
       Pad.takeAll();
-      if (!b && t < seize.until) return;
-      seize = null; guardT = t + SETTLE;
-      f(b);
+      if (!b && !gone && t < until) { if (shown) drawBar(t); return; }
+      seize = null; guardT = t + SETTLE; barT = 0; dir = heldDir(); late = true;
+      fn(gone ? '' : b);
     }
     const act = Pad.state.used, back = act && !acted, [p, el] = act ? findPlace() : [null, null];
     acted = act;
     if (!p) {
       if (shown) { ringBox = ''; ring.classList.remove('on'); showBar(false); }
       place = null; rootEl = null; cur = null; hunt = null; rep = false; dir = act ? heldDir() : '';
-      if (act && Pad.hit(Pad.buttonOf('pause'))) pressT = t;       // the dialog that comes now is the one asked for
+      if (act && Pad.hit(Pad.buttonOf('pause'))) pressN = frameN;  // the dialog that comes now is the one asked for
       return;
     }
     const k = p.key ? p.key() : '';
@@ -459,8 +501,9 @@ export const PadNav = {
     if (p !== place || el !== rootEl || k !== placeKey) {
       const again = place === dialog;
       place = p; rootEl = el; placeKey = k; cur = null; mark = null; hunt = null; rep = false; barT = 0;
-      dir = heldDir(); dirT = t + REP_FIRST;                       // a direction that is still held goes on after a pause
-      if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (t - pressT < 600 ? SETTLE : SURPRISE); }
+      dir = heldDir(); late = !!dir;
+      wary = p === dialog && !back && frameN - pressN > 3;          // it came by itself: what the player asks for is there in the next frame
+      if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
       if (!shown) showBar(true);
       first(again);
       if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring
@@ -475,24 +518,34 @@ export const PadNav = {
     buttons(t, dt);
     if (place !== p || !rootEl.isConnected) return;
     if (p.frame) p.frame(dt);
-    if (cur && cur.isConnected && mark) mark.r = boxOf(cur);
-    lastAct = document.activeElement;
+    // when the press has hidden the thing, its place and the focus it has given away are what refind() goes by
+    const here = !!cur && visible(cur);
+    if (here && mark) mark.r = boxOf(cur);
+    if (here || !cur) lastAct = document.activeElement;
     drawRing(); drawBar(t);
   },
 
   /** The usual line at the foot. */
   usual() {
-    const l = [];
+    if (writing()) return [[Pad.back, '入力を終える']];
+    const l = [], sub = place && place.sub ? place.sub() : '';
     if (cur) l.push(cur.type === 'range' ? ['dpadx', '調整'] : [Pad.ok, typed(cur) ? '入力' : '決定']);
     if (!(place && place.home && place.home())) l.push([Pad.back, '戻る']);
     if (place && place.tabs) l.push(['l1 r1', 'タブ']);
-    if (rootEl && subs().length) l.push(['l2 r2', '切り替え']);
+    if (sub || (rootEl && subs().length)) l.push(['l2 r2', sub || '切り替え']);
     if (rootEl && scrollBox()) l.push(['rs', 'スクロール']);
     return l;
   },
 
-  /** The next button pressed goes to fn(name) and does nothing else; '' when none was pressed within `ms`. */
-  capture(fn, ms = 6000) { seize = { fn, until: performance.now() + ms }; },
+  /**
+   * The next button pressed goes to fn(name) and does nothing else; '' when none was pressed within `ms`, when another question comes or
+   * when `el`, where it is asked, is gone from the screen. `line`: what the foot says until then.
+   */
+  capture(fn, { ms = 6000, el = null, line = '' } = {}) {
+    const old = seize;
+    seize = { fn, el, line, until: performance.now() + ms }; barT = 0;
+    if (old) old.fn('');
+  },
 
   /** Is there anything for the right stick? */
   scrollable: () => !!rootEl && !!scrollBox(),
