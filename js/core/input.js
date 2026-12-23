@@ -26,13 +26,14 @@ const SNEAK_EDGE = 0.45;         // move magnitude below this = sneak (player.js
 const SPRINT_EDGE = 0.85;        // auto-sprint: magnitude above this ...
 const SPRINT_HOLD = 0.25;        // ... held this long (s)
 const SPRINT_EXIT = 0.70;        // auto-sprint ends (and a cancelSprint() block clears) below this magnitude
+const SPRINT_REST = 0.2;         // s without moving that end a sprint switched on: turning round passes through the middle of the stick (a finger that lifts ends it at once)
 const LOCK_DIST = 92;            // sprint-lock chevron target: centre this far above the move base centre
 const LOCK_R = 22;               // ... radius; the finger inside it locks sprint until the stick is released
 const LOCK_LANE = 15;            // deg either side of straight up where the base does not drag-follow
 const AIM_ACTIVE = 0.12;         // aim stick magnitude for aimActive
 const FIRE_RING = 0.62;          // aim magnitude at/after which fire = true (drawn as the fire ring)
 const FIRE_HYST = 0.04;          // fire releases below FIRE_RING - FIRE_HYST (no chatter on the ring)
-const AIM_LINGER = 0.20;         // s aimActive stays on (fire off) after the aim finger lifts
+const AIM_LINGER = 0.20;         // s aimActive stays on (fire off) after the aim finger lifts or the right stick is let go
 const TAP_TIME = 180;            // ms: an aim-zone touch shorter than this ...
 const TAP_MOVE = 12;             // px: ... that moved less than this = pressed('tapshot')
 const MOVE_ZONE_W = 0.45;        // landscape move zone: near 45% of the width ...
@@ -65,6 +66,8 @@ const THROW_OUT = 4;             // the finger leaves the button this far beyond
 const THROW_BACK = 2;            // ... and calls the throw off when it is back this far inside it
 const THROW_EDGE = 4;            // beside a screen edge the whole range is reached this far from it
 const PAD_AIM = 0.25;            // right stick magnitude for aimActive (its dead zone is already off, pad.js)
+const PAD_FALL = 5;              // the right stick coming in faster than this (whole ways a second) has been let go: a throw stays aimed where it was ...
+const PAD_SETTLE = 0.08;         // ... until it has been still, or on its way out, for this long (s)
 const PRESS_TTL = 1000;          // ms an unconsumed press stays pending
 const WHEEL_STEP = 40;           // accumulated wheel delta (px) per swap
 const WHEEL_GAP = 220;           // ms min between wheel swaps
@@ -90,7 +93,7 @@ const KEY_THROW = 'KeyG';        // held: aim at the cursor; let go: throw; Esc 
 const KEY_FALLBACK = { Escape: 'Escape', Esc: 'Escape', Tab: 'Tab', ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Shift: 'ShiftLeft', Control: 'ControlLeft', ' ': 'Space' };
 
 // Controller: which button does what is said in pad.js (PAD_MAP, or the player's own assignment). `fire`, `aim` and `throw` are held;
-// the throw is aimed with the right stick and thrown by letting go, and the button that goes back in the menus (○) calls it off.
+// the throw is aimed with the right stick and thrown by letting go, and the button that goes back in the menus (○) calls it off (Pad.off).
 const PAD_PRESS = ['interact', 'sneak', 'reload', 'inventory', 'heal', 'swap', 'map', 'body', 'guide', 'pause', 'sprint', 'throwNext'];
 
 // Button visuals: [action, size, caption]. Captions are short Japanese labels inside the circle.
@@ -232,7 +235,7 @@ const kbDir = [0, 0, 0, 0];             // up, down, left, right held counts
 let shiftHeld = false, ctrlHeld = false;
 
 // ---- sprint / sneak
-let sprintToggle = false, sprintToggleMoved = false;
+let sprintToggle = false, sprintToggleMoved = false, sprintRest = 0;
 let autoSprint = false, sprintHold = 0, sprintLock = false, sprintBlocked = false;
 let sneakToggle = false;
 
@@ -249,7 +252,9 @@ let padAimX = 0, padAimY = 0, padAimMag = 0;
 let padFire = false, padAim = false, padThrow = false;
 let padDirX = 1, padDirY = 0;    // where it aims while the right stick rests: as the player looked when the trigger went down, or as last aimed
 let faceAng = NaN;               // where the player looks (setFace)
-let padShut = false;             // a trigger was down when the controls came back (a menu closed): nothing until it is let go
+let padRest = 1e9;               // s since the right stick was let go
+let padFall = 0, padWas = 0;     // the throw: s until the stick counts again, and how far out it was in the frame before
+let shutFire = false, shutThrow = false;   // the button was down when the controls came back (a menu closed): nothing until it is let go
 
 // ---- visual flags of the layer
 let fShow = null, fTouch = null, fOff = null, fLeft = null, fPortrait = null, fMv = false, fAm = false;
@@ -923,25 +928,29 @@ function onKeyUp(e) {
 /* ------------------------------------------------------------------------------------------------
  * Controller
  * ---------------------------------------------------------------------------------------------- */
-const padHeld = () => Pad.held(Pad.buttonOf('fire')) || Pad.held(Pad.buttonOf('aim')) || Pad.held(Pad.buttonOf('throw'));
-function readPad() {
+function readPad(dt) {
   const s = Pad.state;
   state.pad = s.used;
-  if (!s.on) { padMoveMag = padAimMag = 0; padFire = padAim = padThrow = false; if (thr.src === 'pad') throwEnd(false); return; }
+  if (!s.on) { padMoveMag = padAimMag = 0; padRest = 1e9; padFire = padAim = padThrow = false; if (thr.src === 'pad') throwEnd(false); return; }
   padMoveX = s.lx; padMoveY = s.ly; padMoveMag = s.lm;
   padAimX = s.rx; padAimY = s.ry; padAimMag = s.rm;
-  if (padShut && !padHeld()) padShut = false;
-  const free = enabled && !padShut, steer = s.rm > PAD_AIM;
-  const fire = free && Pad.held(Pad.buttonOf('fire')), aim = free && Pad.held(Pad.buttonOf('aim')), toss = free && Pad.held(Pad.buttonOf('throw'));
+  const steer = s.rm > PAD_AIM, fireDown = Pad.held(Pad.buttonOf('fire')), tossDown = Pad.held(Pad.buttonOf('throw'));
+  if (!fireDown) shutFire = false;
+  if (!tossDown) shutThrow = false;
+  const fire = enabled && fireDown && !shutFire, aim = enabled && Pad.held(Pad.buttonOf('aim')), toss = enabled && tossDown && !shutThrow;
+  padRest = steer ? 0 : padRest + dt;
   if (steer) { padDirX = s.rx / s.rm; padDirY = s.ry / s.rm; }
-  else if (!padFire && !padAim) { if (faceAng === faceAng) { padDirX = Math.cos(faceAng); padDirY = Math.sin(faceAng); } else if (s.lm > 0.3) { padDirX = s.lx / s.lm; padDirY = s.ly / s.lm; } }
+  else if (!padFire && !padAim && padRest >= AIM_LINGER) { if (faceAng === faceAng) { padDirX = Math.cos(faceAng); padDirY = Math.sin(faceAng); } else if (s.lm > 0.3) { padDirX = s.lx / s.lm; padDirY = s.ly / s.lm; } }
   if (fire && !padFire) fireLatch = true;
   padFire = fire; padAim = aim;
   if (toss && !padThrow) throwStart('pad');
   else if (!toss && padThrow && thr.src === 'pad') throwEnd(true);
   padThrow = toss;
-  if (thr.src === 'pad' && !thr.off) { state.throwAim.x = steer ? s.rx : 0; state.throwAim.y = steer ? s.ry : 0; }
-  if (enabled && thr.src && !thr.off && Pad.take(Pad.back)) throwOff();
+  // thumb and trigger finger let go together, never quite: what the stick says on its way back does not count, and it stays aimed where it was
+  padFall = padWas - s.rm > PAD_FALL * dt ? PAD_SETTLE : padFall - dt;
+  padWas = s.rm;
+  if (thr.src === 'pad' && !thr.off && steer && padFall <= 0) { state.throwAim.x = s.rx; state.throwAim.y = s.ry; }
+  if (enabled && thr.src && !thr.off && Pad.take(Pad.off)) throwOff();
   for (let i = 0; i < PAD_PRESS.length; i++) {
     const act = PAD_PRESS[i];
     if ((!enabled && act !== 'pause') || !Pad.takeFor(act)) continue;      // in a menu the buttons belong to it (ui/padnav.js)
@@ -1077,7 +1086,7 @@ export const Input = {
     on = on === undefined ? true : !!on;
     if (on === enabled) return;
     enabled = on;
-    if (on) { enableT = nowMs(); graceUntil = enableT + ENABLE_GRACE; padShut = padHeld(); }
+    if (on) { enableT = nowMs(); graceUntil = enableT + ENABLE_GRACE; shutFire = Pad.held(Pad.buttonOf('fire')); shutThrow = Pad.held(Pad.buttonOf('throw')); padRest = 1e9; }
     if (!on) {
       releaseAll(false);
       sprintToggle = false; sprintBlocked = false;
@@ -1103,7 +1112,7 @@ export const Input = {
     rectTimer -= dt;
     if (rectTimer <= 0 && inited) { rectTimer = 1; refreshRect(); }
     if (!Pad.driven) Pad.poll();                                // the main loop does it for the whole game
-    readPad();
+    readPad(dt);
 
     // ---- move: touch stick > controller > keyboard
     let mx = 0, my = 0, mag = 0;
@@ -1133,8 +1142,8 @@ export const Input = {
     } else { sprintHold = 0; autoSprint = false; }
     if (sprintBlocked && (mag === 0 || (mv.active && mv.mag < SPRINT_EXIT))) sprintBlocked = false;
     if (sprintToggle) {
-      if (mag > 0.2) sprintToggleMoved = true;
-      else if (mag === 0 && sprintToggleMoved) { sprintToggle = false; sprintToggleMoved = false; }
+      if (mag > 0.2) { sprintToggleMoved = true; sprintRest = 0; }
+      else if (mag === 0 && sprintToggleMoved && ((state.touch && !mv.active) || (sprintRest += dt) >= SPRINT_REST)) { sprintToggle = false; sprintToggleMoved = false; }
     }
     state.sprint = enabled && !sprintBlocked && (autoSprint || sprintLock || sprintToggle || shiftHeld);
     state.sneak = enabled && (sneakToggle || ctrlHeld);
@@ -1146,9 +1155,9 @@ export const Input = {
     } else if (enabled && aimLinger > 0) {
       aimLinger -= dt;
       state.aim.x = lastAimX; state.aim.y = lastAimY; state.aimMag = lastAimMag; state.aimActive = true;
-    } else if (enabled && (padAimMag > PAD_AIM || padFire || padAim)) {
+    } else if (enabled && (padRest < AIM_LINGER || padFire || padAim)) {
       if (padAimMag > PAD_AIM) { state.aim.x = padAimX; state.aim.y = padAimY; state.aimMag = padAimMag; }
-      else { state.aim.x = padDirX; state.aim.y = padDirY; state.aimMag = 1; }   // a trigger without the right stick: hold the line
+      else { state.aim.x = padDirX; state.aim.y = padDirY; state.aimMag = 1; }   // just let go, or a trigger without the right stick: hold the line
       state.aimActive = true;
     } else {
       state.aimActive = false; state.aimMag = 0;

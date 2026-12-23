@@ -34,7 +34,7 @@ function settingDefs(opts) {
     { k: 'padAwake', type: 'toggle', label: '画面を暗くしない', note: awakeSounds() ? 'コントローラーで遊ぶ間。|マナーモード中も鳴り、|他アプリの音は止まる' : 'コントローラーで遊ぶ間、|触れなくても|消えない' },
     { k: 'padDead', type: 'range', label: 'スティックの遊び', note: '触れないのに動くときは|大きくする', min: 0.05, max: 0.35, step: 0.05, fmt: pct },
     { k: 'padSwap', type: 'toggle', label: '決定と戻るを入れ替える', note: 'いまは{ok}で決定、|{back}で戻る' },
-    { k: 'padSticks', type: 'toggle', label: '左右のスティックを|入れ替える' },
+    { k: 'padSticks', type: 'toggle', label: '左右のスティックを|入れ替える', note: '押し込みも|入れ替わる' },
     { k: 'padSigns', type: 'seg', label: 'ボタンの絵', opts: [['auto', '自動'], ['ps', 'PS'], ['xbox', 'Xbox'], ['nin', 'Switch']] },
     { type: 'bind' },
     { sec: '画面' },
@@ -95,7 +95,7 @@ const HOW = {
     ['H', '回復'], ['R', 'リロード、弾詰まりを直す'], ['Q', '武器の持ち替え'], ['E / F', '調べる'], ['Tab / I', '所持品'], ['M', '地図'], ['Esc / P', '一時停止']]],
   pad: ['コントローラー', [
     ['{ls}', '移動。軽く倒すと忍び足'], ['{rs}', '狙う'], ['{do:fire}', '射撃'], ['{do:aim}', '押している間、|その向きに構える'],
-    ['{do:throw}', '押して{rs}で狙い、|離すと投げる。|{back}で取り消し'], ['{do:throwNext}', '次の投げ物に替える'],
+    ['{do:throw}', '押して{rs}で狙い、|離すと投げる。|{off}で取り消し'], ['{do:throwNext}', '次の投げ物に替える'],
     ['{do:heal}', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['{do:reload}', '弾を込める。|弾詰まりもこれで直す'], ['{do:swap}', '武器を持ち替える'],
     ['{do:interact}', '調べる。箱、扉、鍵、制御盤'], ['{do:sneak}', '忍び足'], ['{do:sprint}', '走る'], ['{do:inventory}', '所持品'], ['{do:body}', '体の状態'], ['{do:map}', '地図'],
     ['{do:guide}', '案内する脱出地点を|替える'], ['{do:pause}', '一時停止'],

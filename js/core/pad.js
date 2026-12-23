@@ -17,6 +17,8 @@ export const PAD_MAP = Object.freeze({
 });
 /** What the two buttons in the middle do as well, where the browser knows them (Safari not the touch pad) and nothing else is on them. */
 const ALSO = { create: 'map', touch: 'inventory' };
+/** `ls` is the stick that moves and `rs` the one that aims, `l3` and `r3` their presses: with the sticks changed over they lie on the other side. */
+const OTHER_SIDE = { ls: 'rs', rs: 'ls', l3: 'r3', r3: 'l3' };
 
 const TRIGGER_ON = 0.3, TRIGGER_OFF = 0.2;   // a trigger counts as pressed above the first and as let go below the second
 const BUTTON_ON = 0.5;
@@ -219,6 +221,7 @@ export const Pad = {
     if (frozen) { if (num(p.timestamp) === frozen) return; frozen = 0; }
     readRaw(p);
     const s = opt.swapSticks ? 2 : 0;
+    if (s) { const q = val[10]; val[10] = val[11]; val[11] = q; }
     stick(axis[s], axis[s + 1], 0); stick(axis[2 - s], axis[3 - s], 1);
     state.l2 = val[6]; state.r2 = val[7];
     let any = state.lm > 0.25 || state.rm > 0.25;
@@ -245,6 +248,10 @@ export const Pad = {
   /** The button that decides and the one that goes back: × and ○, or the other way round. */
   get ok() { return swapped() ? 'circle' : 'cross'; },
   get back() { return swapped() ? 'cross' : 'circle'; },
+  /** What calls off a throw while it is held: the button that goes back, or the one that decides where the throw itself lies on that. */
+  get off() { return this.buttonOf('throw') === this.back ? this.ok : this.back; },
+  /** Where a stick or its press is on the controller itself, for the pictures. */
+  real(name) { return (opt.swapSticks && OTHER_SIDE[name]) || name; },
   /** What each action has been given (a copy), and what the settings store when `action` gets `button`: the two change places. */
   get map() { return { ...map }; },
   assign(action, button) {
@@ -304,7 +311,7 @@ function canShake(p) { try { return !!((p.vibrationActuator && p.vibrationActuat
 /** A saved assignment, repaired: unknown names go, no button does two things, everything has one. The PS button belongs to the system. */
 export function cleanMap(m) {
   const out = {}, used = new Set();
-  for (const a of Object.keys(PAD_MAP)) { const b = m && m[a]; if (typeof b === 'string' && b in IX && b !== 'ps' && !used.has(b)) { out[a] = b; used.add(b); } }
+  for (const a of Object.keys(PAD_MAP)) { const b = m && m[a]; if (PAD_NAMES.includes(b) && b !== 'ps' && !used.has(b)) { out[a] = b; used.add(b); } }
   for (const a of Object.keys(PAD_MAP)) {
     if (out[a]) continue;
     const b = !used.has(PAD_MAP[a]) ? PAD_MAP[a] : PAD_NAMES.find((n) => n !== 'ps' && n !== 'touch' && n !== 'create' && !used.has(n));

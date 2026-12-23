@@ -7,8 +7,7 @@ import { emit } from '../core/events.js';
 import { needs, useScore } from './body.js';
 import { cycleThrow, landing, startThrow, throwPick, throwRange, throwTarget } from './throw.js';
 
-const ASSIST_DEG = 9;            // gamepad stick: gentle magnetism
-const TOUCH_ASSIST_DEG = 10;     // touch aim stick: cone (±deg) in which the aim bends toward a visible hostile
+const TOUCH_ASSIST_DEG = 10;     // aim stick, on the glass or on the controller: cone (±deg) in which the aim bends toward a visible hostile
 const TOUCH_ASSIST_PULL = 0.6;   // ... by this fraction of the angle (tapering to 0 over the outer 40% of the cone)
 const NO_TARGET_GAP = 5;         // s between '見えている敵がいない' toasts
 const SEMI_HOLD_INTERVAL = 0.22; // s between held-trigger shots of an ordinary semi-auto weapon (270 a minute) on touch: half of it is the finger, the rest the gun
@@ -48,7 +47,7 @@ export function updatePlayer(raid, p, dt, input) {
     aiming = true;
   } else if (st.aimActive && (st.aimMag || 0) > 0.12) {
     let ang = Math.atan2(st.aim.y, st.aim.x);
-    if (settings.aimAssist !== false) ang = st.touch ? touchAssist(raid, p, ang) : assist(raid, p, ang);
+    if (settings.aimAssist !== false) ang = touchAssist(raid, p, ang);
     p.aim = ang;
     aiming = true;
   }
@@ -152,22 +151,8 @@ function tapTarget(raid, p) {
   return best;
 }
 
-/** Gentle aim magnetism toward visible hostiles near the aim direction. */
-function assist(raid, p, ang) {
-  let best = null, bestDiff = ASSIST_DEG * DEG;
-  for (const a of raid.actors) {
-    if (a === p || a.dead || !a.seenByPlayer || !raid.hostile(p, a)) continue;
-    const ta = Math.atan2(a.y - p.y, a.x - p.x);
-    const d = Math.abs(angleDiff(ang, ta));
-    if (d < bestDiff) { bestDiff = d; best = ta; }
-  }
-  if (best == null) return ang;
-  const k = 0.55 * (1 - bestDiff / (ASSIST_DEG * DEG));
-  return ang + angleDiff(ang, best) * k;
-}
-
 /**
- * Touch aim stick assist: bend the aim toward the nearest visible hostile within ±TOUCH_ASSIST_DEG of the stick
+ * Aim assist of a stick, the finger's or the controller's: bend the aim toward the nearest visible hostile within ±TOUCH_ASSIST_DEG of the stick
  * direction and within sight/weapon range, by TOUCH_ASSIST_PULL of the angle (less near the cone edge, so the
  * aim never jumps). Exported for tests.
  */

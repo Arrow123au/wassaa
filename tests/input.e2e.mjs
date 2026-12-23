@@ -745,6 +745,36 @@ try {
       check('controller: R1 held aims the throw with the right stick, let go throws; ○ calls it off (no sneak); R3 = next kind', lt.on && lt.x > 0.5 && lt.n === 0 && lt1 === 1 && ltOff && lt2.t === 1 && lt2.n === 1, JSON.stringify({ lt, lt1, ltOff, lt2 }));
       await rest();
 
+      // thumb and finger never let go in the same moment: the stick springs back over some frames, the throw goes where it was aimed; drawn in slowly it goes shorter
+      const path = (list) => page.evaluate((list) => new Promise((res) => { let i = 0; const f = () => { if (i >= list.length) return res(); __pad.axes[2] = list[i++]; requestAnimationFrame(f); }; f(); }), list);
+      await tt(page, () => __tt.reset());
+      const far = [];
+      for (const left of [[0.7], [0.7, 0.45, 0.2], [0.7, 0.45, 0.2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0.98, 0.94, 0.9, 0.86, 0.82, 0.78, 0.74, 0.7, 0.66, 0.62, 0.58, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55]]) {
+        await pad('r1', 1); await path(Array(12).fill(0.95)); await path(left);
+        await pad('r1', 0); await frames(page, 3);
+        s = await st(page); far.push(r2(s.throwAim.x));
+        await page.evaluate(() => { __pad.axes[2] = 0; }); await frames(page, 8);
+      }
+      const n4 = (await counts()).throw || 0;
+      await pad('r1', 1); await frames(page, 6); await pad('r1', 0); await frames(page, 3);
+      const straight = (await st(page)).throwAim;
+      check('controller: a stick that springs back before R1 is let go leaves the throw where it was aimed; drawn in slowly it is shorter; never pushed: straight ahead', far.slice(0, 3).every((x) => x > 0.97) && near(far[3], 0.5, 0.03) && n4 === 4 && straight.x === 0 && straight.y === 0, JSON.stringify({ far, n4, straight }));
+      await rest();
+
+      // the throw on the button that goes back: the other one calls it off
+      await tt(page, async () => { (await import('/js/core/pad.js')).Pad.setOptions({ map: { throw: 'circle', sneak: 'r1' } }); __tt.reset(); });
+      await pad('circle', 1); await frames(page, 4);
+      const on1 = (await st(page)).throwAim.on;
+      await pad('circle', 0); await frames(page, 3);
+      const c1 = await counts();
+      await pad('circle', 1); await frames(page, 3); await hit('cross');
+      const on2 = (await st(page)).throwAim.on;
+      await pad('circle', 0); await frames(page, 3);
+      const c2 = await counts();
+      await tt(page, async () => { (await import('/js/core/pad.js')).Pad.setOptions({ map: null }); });
+      check('controller: the throw put on ○ works, and × calls it off', on1 && c1.throw === 1 && !on2 && c2.throw === 1 && !c2.interact, JSON.stringify({ on1, c1, on2, c2 }));
+      await rest();
+
       // every other button does its one thing, once
       const each = {};
       for (const [b, act] of Object.entries({ triangle: 'swap', l1: 'heal', up: 'map', right: 'inventory', down: 'body', left: 'guide', options: 'pause', create: 'map', touch: 'inventory' })) {
@@ -763,9 +793,28 @@ try {
       const sn2 = (await st(page)).sneak;
       await page.evaluate(() => { __pad.axes[0] = 1; }); await frames(page, 2); await hit('l3');
       const run = (await st(page)).sprint;
-      await rest(); await frames(page, 2);
+      // turning round the stick passes through the middle
+      const turn = [];
+      for (const x of [0.5, 0, 0, -0.5, -1, 0, 1]) { await page.evaluate((x) => { __pad.axes[0] = x; }, x); await frames(page, 2); turn.push((await st(page)).sprint); }
+      await rest(); await page.waitForTimeout(260); await frames(page, 2);
       const run2 = (await st(page)).sprint;
-      check('controller: ○ goes low and up again, L3 sprints until the stick rests', sn1 && !sn2 && run && !run2, JSON.stringify({ sn1, sn2, run, run2 }));
+      check('controller: ○ goes low and up again, L3 sprints, also while turning round, until the stick rests', sn1 && !sn2 && run && turn.every(Boolean) && !run2, JSON.stringify({ sn1, sn2, run, turn, run2 }));
+
+      // the right stick let go keeps the line for a moment, R2 or L2 without it take it from where the player looks
+      await page.evaluate(() => { __pad.axes[3] = -1; }); await frames(page, 3);
+      await page.evaluate(() => { __pad.axes[3] = 0; }); await frames(page, 3);
+      s = await st(page);
+      const keeps = s.aimActive && s.aim.y < -0.95 && !s.fire;
+      await page.waitForTimeout(260); await frames(page, 2);
+      const ends = !(await st(page)).aimActive;
+      await tt(page, () => { __tt.Input.setFace(2.5); }); await frames(page, 2); await pad('r2', 1); await frames(page, 3);
+      s = await st(page);
+      const looks = s.fire && near(s.aim.x, Math.cos(2.5), 0.02) && near(s.aim.y, Math.sin(2.5), 0.02);
+      await tt(page, () => { __tt.Input.setFace(0.4); }); await frames(page, 3);
+      s = await st(page);
+      const line = near(s.aim.x, Math.cos(2.5), 0.02);
+      check('controller: the aim stays for a moment when the stick is let go; R2 alone fires where the player looks and holds that line', keeps && ends && looks && line, JSON.stringify({ keeps, ends, looks, line }));
+      await rest(); await page.waitForTimeout(220);
 
       // under a menu only Options gets through; a trigger that is still down when the menu closes does not fire
       await tt(page, () => { __tt.reset(); __tt.Input.enable(false); });
@@ -779,11 +828,18 @@ try {
       await pad('r2', 0); await frames(page, 2); await pad('r2', 1); await frames(page, 2);
       const again = (await st(page)).fire;
       await rest();
+      await tt(page, () => __tt.Input.enable(false)); await pad('l2', 1); await pad('r1', 1); await frames(page, 3);
+      await tt(page, () => { __tt.reset(); __tt.Input.enable(true); }); await frames(page, 3);
+      s = await st(page);
+      const l2 = { aims: s.aimActive, toss: s.throwAim.on };
+      await pad('r2', 1); await frames(page, 2); l2.fires = (await st(page)).fire;
+      await rest(); l2.threw = (await counts()).throw || 0;
       check('controller: nothing but Options under a menu; R2 held over its end fires only after it has been let go', Object.values(quiet).every((v) => !v) && pz.pause === 1 && !still && again, JSON.stringify({ quiet, pz, still, again }));
+      check('controller: L2 held over the end of a menu aims at once and R2 fires beside it; R1 held over it throws nothing', l2.aims && !l2.toss && l2.fires && !l2.threw, JSON.stringify(l2));
 
       // ○ and × changed over, an assignment of one's own, the sticks changed over
       await tt(page, async () => { (await import('/js/core/pad.js')).Pad.setOptions({ swap: true, map: { reload: 'l3', sprint: 'square' }, swapSticks: true }); __tt.reset(); });
-      await hit('circle'); await hit('l3');
+      await hit('circle'); await hit('r3');                                            // the press goes with the stick
       await page.evaluate(() => { __pad.axes[2] = 1; }); await frames(page, 2);
       s = await st(page);
       const sw = { c: await counts(), m: r2(s.move.x), a: s.aimActive };

@@ -133,10 +133,30 @@ test('× decides and ○ goes back, on a Nintendo controller the other way round
   assert.deepEqual([Pad.state.kind, Pad.ok], ['ps', 'cross'], 'the signs that are shown decide');
 });
 
+test('what calls a throw off: the button that goes back, or the other one where the throw lies on it', () => {
+  plug();
+  assert.equal(Pad.off, 'circle');
+  Pad.setOptions({ map: Pad.assign('throw', 'circle') }); assert.deepEqual([Pad.buttonOf('throw'), Pad.off], ['circle', 'cross']);
+  Pad.setOptions({ map: null, swap: true }); assert.equal(Pad.off, 'cross');
+  Pad.setOptions({ map: Pad.assign('throw', 'cross') }); assert.deepEqual([Pad.buttonOf('throw'), Pad.off], ['cross', 'circle']);
+});
+
+test('sticks changed over: their presses go with them, and the pictures name the side they are on', () => {
+  const p = plug();
+  Pad.setOptions({ signs: 'ps' });
+  const before = ['ls', 'rs', 'l3', 'r3'].map((n) => [glyph(n), spoken(n)]);
+  Pad.setOptions({ swapSticks: true });
+  assert.deepEqual(['rs', 'ls', 'r3', 'l3'].map((n) => [glyph(n), spoken(n)]), before);
+  assert.equal(glyph('l1'), glyph(Pad.real('l1')));
+  set(p, 'r3'); poll();
+  assert.deepEqual(hits(), ['l3'], 'R3 is under the thumb that moves now, and runs');
+  Pad.setOptions({ swapSticks: false });
+});
+
 test('the assignment: whatever was saved, every action has one button and no button two', () => {
   assert.deepEqual(cleanMap(null), { ...PAD_MAP });
   assert.deepEqual(cleanMap(defaultSettings().padMap), { ...PAD_MAP });
-  for (const m of [{}, 7, 'x', { reload: 'cross' }, { reload: 'ps' }, { reload: 'nothing', fire: 3, more: 'l1' }, { reload: 'touch', swap: 'touch' }, { fire: 'cross', interact: 'cross', aim: 'circle' }, Object.fromEntries(Object.keys(PAD_MAP).map((a) => [a, 'l1']))]) {
+  for (const m of [{}, 7, 'x', { reload: 'cross' }, { reload: 'ps' }, { reload: 'nothing', fire: 3, more: 'l1' }, { reload: 'toString', fire: 'constructor' }, { reload: 'touch', swap: 'touch' }, { fire: 'cross', interact: 'cross', aim: 'circle' }, Object.fromEntries(Object.keys(PAD_MAP).map((a) => [a, 'l1']))]) {
     const c = cleanMap(m), b = Object.values(c);
     assert.deepEqual(Object.keys(c).sort(), Object.keys(PAD_MAP).sort());
     assert.ok(new Set(b).size === b.length && b.every((x) => PAD_NAMES.includes(x) && x !== 'ps'), JSON.stringify([m, c]));

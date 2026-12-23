@@ -22,9 +22,10 @@ const arms = (list) => svg('pg-dpad', 24, '<path class="pg-key" d="' + CROSS + '
 
 /**
  * The picture of a button or stick.
- * @param {string} name a name of PAD_NAMES, or 'ls' | 'rs' (the sticks), 'dpad', 'dpadx' (left and right), 'dpady'
+ * @param {string} name a name of PAD_NAMES, or 'ls' | 'rs' (the stick that moves, the one that aims), 'dpad', 'dpadx' (left and right), 'dpady'
  */
 export function glyph(name, kind = Pad.state.kind) {
+  name = Pad.real(name);
   const w = (WORD[kind] || WORD.ps)[name];
   if (w) return SIGN[name] ? round(text(w)) : wide(text(w, 15));
   if (SIGN[name]) return round(SIGN[name]);
@@ -44,10 +45,10 @@ export function glyph(name, kind = Pad.state.kind) {
 
 const SPOKEN = { cross: '×', circle: '丸', square: '四角', triangle: '三角', ls: '左スティック', rs: '右スティック', l3: '左スティックの押し込み', r3: '右スティックの押し込み', up: '方向キーの上', down: '方向キーの下', left: '方向キーの左', right: '方向キーの右', dpad: '方向キー', options: 'オプション', create: 'クリエイト', touch: 'タッチパッド' };
 /** Its name for a screen reader. */
-export const spoken = (name) => (WORD[Pad.state.kind] || WORD.ps)[name] || SPOKEN[name] || '';
+export const spoken = (name) => (WORD[Pad.state.kind] || WORD.ps)[name] || SPOKEN[Pad.real(name)] || '';
 
-/** The button that a sign means: 'do:reload' what does that in a raid (the player may have moved it), 'ok' and 'back' in the menus, else itself. */
-const meant = (s) => (s.startsWith('do:') ? Pad.buttonOf(s.slice(3)) : s === 'ok' ? Pad.ok : s === 'back' ? Pad.back : s);
+/** The button that a sign means: 'do:reload' what does that in a raid (the player may have moved it), 'ok' and 'back' in the menus, 'off' for a throw, else itself. */
+const meant = (s) => (s.startsWith('do:') ? Pad.buttonOf(s.slice(3)) : s === 'ok' ? Pad.ok : s === 'back' ? Pad.back : s === 'off' ? Pad.off : s);
 /** A sign in a page: it is drawn anew when the controller or the assignment changes (repaint). */
 export const sign = (s) => '<i class="pgs" role="img" data-pg="' + s + '" aria-label="' + spoken(meant(s)) + '">' + glyph(meant(s)) + '</i>';
 
