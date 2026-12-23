@@ -66,6 +66,38 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 .ho-sub-h .btn { margin-left: auto; }
 .ho-req { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; font-weight: 700; }
 #scr-hub .ho-req .ic { width: 14px; height: 14px; }
+/* Bench filters. Both rows wrap above the list, with no horizontal swipe on a small phone. */
+.ho-work .ho-sub-h { gap: 5px 10px; flex-wrap: wrap; }
+.ho-work .ho-jump, .ho-filters button, .ho-none button {
+  appearance: none; color: var(--mist); background: transparent; font: 700 13px/1.25 var(--f-jp);
+  border: 0; padding: 0 5px; cursor: pointer; min-width: 44px; min-height: 44px; touch-action: manipulation;
+}
+.ho-work button.ho-jump {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 13px;
+  color: #f0ce92; margin: -4px 0 -4px auto; padding: 0;
+}
+#scr-hub .ho-work .ho-jump .ic { transform: rotate(90deg); width: 15px; height: 15px; }
+.ho-filters { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.ho-kind, .ho-stock { display: grid; align-items: stretch; gap: 3px; }
+.ho-kind { grid-template-columns: repeat(6, minmax(44px, 1fr)); flex: 1 1 335px; }
+.ho-stock { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 268px; }
+.ho-filters button { border-radius: 6px; padding: 0; white-space: nowrap; }
+.ho-kind button { color: #c0cdc7; background-color: #141c1a; border: 1px solid var(--line); }
+.ho-kind button[aria-pressed=true] { color: var(--bone); border-color: #aabeb2; background-color: #2c3d37; }
+.ho-stock button { display: flex; align-items: center; justify-content: center; gap: 6px; background: #0a100f66; }
+.ho-stock .num { font-size: 16px; line-height: 1; }
+.ho-stock button[aria-pressed=true] { color: #a3d9b9; box-shadow: 0 -2px 0 #82bf9c inset; background: #132a21; }
+.ho-filters button:active { background-color: #314842; }
+.ho-none { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 5px; margin: 0; color: var(--mist); font-size: 13px; }
+.ho-none button { color: var(--bone); text-decoration: underline; text-underline-offset: 4px; }
+@container (max-width: 338px) {
+  .ho-kind, .ho-stock { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ho-filters button { font-size: 12px; }
+  .ho-stock button { gap: 4px; }
+  .ho-work .ho-sub-h { gap: 4px 8px; }
+  .ho-work .ho-sub-s { flex: 1; }
+}
+
 .ho-rcs, .ho-tray { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 @container (min-width: 700px) { .ho-rcs, .ho-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
@@ -75,7 +107,7 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 .ho-rc-ic { flex: none; display: grid; grid-template-rows: 100%; place-items: center; width: 46px; height: 40px; border-radius: 5px; box-shadow: inset 0 -2px 0 var(--rc, transparent); }
 .ho-rc-n { min-width: 0; color: var(--bone); font-size: 13px; font-weight: 700; line-height: 1.3; }
 .ho-rc-n b { margin-left: 5px; color: var(--bone); font-size: 15px; }
-.ho-rc-n small { display: block; color: var(--mist); font-size: 11.5px; font-weight: 500; }
+.ho-rc-n small { display: block; color: var(--mist); font-size: 12px; font-weight: 500; }
 .ho-rc.off .ho-rc-n { color: var(--bone-2); }
 .ho-rc-in { display: flex; align-items: center; gap: 5px; }
 .ho-chip { display: inline-flex; align-items: center; gap: 4px; height: 44px; padding: 1px 8px 1px 3px; border: 0; border-radius: 6px; background: rgba(159, 179, 171, 0.08); box-shadow: inset 0 -2px 0 var(--rc, transparent); font: inherit; touch-action: manipulation; }
@@ -85,7 +117,7 @@ button.ho-ci, .ho-chip, .ho-rc-out, .ho-soon-i { cursor: pointer; }
 .ho-chip.short b, .ho-mk .short { color: #ff9b8c; }
 #scr-hub .ho-mk { flex-direction: column; gap: 2px; min-width: 66px; min-height: 44px; padding: 0 10px; line-height: 1.1; }
 .ho-mk .num { font-size: 13px; }
-@container (max-width: 430px) {   /* the materials move below the name */
+@container (max-width: 485px) or ((min-width: 700px) and (max-width: 966px)) {   /* the materials move below the name */
   .ho-rc { grid-template-columns: minmax(0, 1fr) auto; }
   .ho-rc-in { grid-column: 1 / -1; grid-row: 2; }
 }

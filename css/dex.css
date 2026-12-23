@@ -73,6 +73,10 @@
 #scr-hub .dx-k:focus-visible { outline-offset: -3px; }
 .dx-k.sub { padding-left: 22px; color: var(--mist); font-weight: 500; }
 .dx-k.sub.on { color: var(--bone); }
+.dx-k[data-k="tide"].sub { padding-left: 14px; padding-right: 6px; gap: 4px; }
+.dx-k[data-k="tide"]:not(.sub) { color: #d6c1f8; background-color: #c7a4ff0a; }
+.dx-k[data-k="tide"].on { box-shadow: inset 3px 0 0 #cbaeef; background-color: #3a3049; }
+.dx-k[data-k="tide"] .bar > i { background-color: #cbaeef; }
 .dx-k .dx-ct b { font-size: 16px; font-weight: 700; }
 .dx-k .dx-ct small { font-size: 13px; }
 #scr-hub .dx-k .bar, .dx-dlg .dx-k .bar { position: absolute; left: 9px; right: 9px; bottom: 4px; height: 2px; margin: 0; }

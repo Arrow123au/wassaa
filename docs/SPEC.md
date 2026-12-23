@@ -1,6 +1,6 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> 潮の記憶 expands the catalogue to 3,240 and introduces map-specific rarities. See §15.
+> BETA 0.9 潮の記憶 expands the catalogue to 3,240, introduces investigations and extends the workbench, collections and filters. See §§15–17.
 > BETA 0.8 added the body with its wounds, gun parts, thrown things, locked boxes, six traders, insurance, collections, 1,670
 > items and recorded sound. They are described in **`docs/SYSTEMS.md`** (rules and where they live), **`docs/CATALOG.md`** (how an item
 > is written and drawn) and **`docs/SOUNDS.md`** (how a sound is made and played). This file keeps the contracts between the modules;
@@ -745,9 +745,9 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store 
 
 | Module | Lv | CR | Items (stash) | Player Lv | Effect |
 |---|---|---|---|---|---|
-| 作業台 bench | 1 | 15,000 | ボルトとナット×2 | 1 | recipes: 9mm FMJ×30, ガーゼ包帯×2 |
-| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 圧迫止血帯, 救急キット |
-| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 7.62 AP×15, 外科キット, 対霧吸入器 |
+| 作業台 bench | 1 | 15,000 | ボルトとナット×2 | 1 | 9mm FMJ×30, ガーゼ包帯×2 and 9 recipes from §17 |
+| | 2 | 45,000 | 精密工具セット×1, 銅線の束×3 | 3 | + 5.56 FMJ×30, 12ga バックショット×20, 圧迫止血帯, 救急キット and 10 recipes from §17 |
+| | 3 | 120,000 | 制御基板×2, 燃料缶×2 | 5 | + 7.62 FMJ×30, 5.56 AP×20, 7.62 AP×15, 外科キット, 対霧吸入器 and 7 recipes from §17 |
 | 漂着網 net | 1 | 10,000 | 銅線の束×2 | 1 | 1 catch per raid of 2+ min, junk-heavy table `shore`, tray 3 |
 | | 2 | 40,000 | 燃料缶×1, ダクトテープ×2 | 3 | table `tide` (adds cheap valuables), tray 4 |
 | | 3 | 100,000 | 大容量バッテリー×1, 携帯無線機×1 | 5 | 2 catches, tray 6 |
@@ -763,7 +763,7 @@ Module fields: net `rolls, cap, table`; med `hpBonus, healMul, bleedMul`; store 
 
 Level 1 of every module costs 10–40k CR (2–3 ordinary raids); the full set is 1,495,000 CR plus the items.
 
-Recipes (bench level, inputs + fee → output; the broker pays ×0.4 of the value, the trader of the trade ×0.5): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
+The original 11 recipes (bench level, inputs + fee → output; the broker pays ×0.4 of the value, the trader of the trade ×0.5): 1 `r_a9` ボルト+銅線+200 → 9mm FMJ×30;
 1 `r_bandage` テープ+300 → 包帯×2; 2 `r_a556` ボルト×2+銅線+300 → 5.56 FMJ×30; 2 `r_buck` ボルト+テープ+100 →
 バックショット×20; 2 `r_hemostat` 包帯+テープ+300 → 圧迫止血帯; 2 `r_medkit` 包帯×2+テープ+1,000 → 救急キット;
 3 `r_a762` ボルト×2+燃料缶+200 → 7.62 FMJ×30; 3 `r_a556ap` 銅線×2+ボルト+600 → 5.56 AP×20;
@@ -821,7 +821,7 @@ Recipes (bench level, inputs + fee → output; the broker pays ×0.4 of the valu
 **UI** (隠れ家 tab, 3rd of 7): one card per module — icon, name, Lv n/3 with pips, current and next effect, cost rows
 (required level, CR, items with icon and have/need from the stash; red when short) and 設置する / 強化する
 (`aria-disabled` with the reason when not possible; a tap explains it in a toast; otherwise a confirm dialog). 作業台
-lists unlocked recipes with 作る (materials have/need, fee, reason when short). 漂着網 shows the tray with 回収 /
+lists unlocked recipes with 作る (materials have/need, fee, reason when short) and the filters from §17. 漂着網 shows the tray with 回収 /
 すべて回収. Sounds: ui_task (upgrade), ui_buy (craft), pickup (collect), ui_error (refusal). The tab bar keeps 7 tabs
 without scrolling, each at least 44 px high with a 12 px label at every supported size (844×390: 48 px, 640×360: 50 px,
 568×320: 44.6 px, 844×390 with a 21 px home bar: 45 px). Landscape screens of 385 px or less hide the wordmark to make that
@@ -967,7 +967,7 @@ Tests: `tests/resupply.test.mjs`, `tests/econ.test.mjs`, `tests/migrate.test.mjs
   worn or packed in a bag leads to 倉庫.
 - **依頼** (js/ui/jobsui.js): finished jobs with a reward first, then the active ones (chips by place from seven on), locked jobs folded by trader, claimed ones at the end. A kind of goods is handed in through a sheet: `offerOf` puts what a collection, another job or a module wants last and leaves it unchosen; `handover(p, id, {itemId: n})` takes only what was chosen. For a single item the game asks only when the last spare piece is wanted elsewhere. `open({task})` leads to a job.
   (`details.tk-fold`, `data-act="fold"`).
-- **記録** has four views in one row: 無線記録, 戦績, 図鑑, 収集 (`goTab('records', {view: 'logs'|'stats'|'dex'|'sets', set, type, rar, own})`). 図鑑 and 収集 are js/ui/dexui.js: a windowed wall of all items, unknown ones as dark shapes without a name (a search by name never finds them, their card gives only clues); 26 collections, those the stash can give to first. `stats` also counts `unlocked` (locks), `heads`, `far` (m), `time` (s) and `guns` {class: kills}, added in `applyRaidResult`.
+- **記録** has five views in one row. 無線記録, 戦績, 図鑑, 収集, 調査 (`goTab('records', {view: 'logs'|'stats'|'dex'|'sets'|'dive', set, type, rar, own, file})`). 図鑑 and 収集 are js/ui/dexui.js: a windowed wall of all items, unknown ones as dark shapes without a name (a search by name never finds them, their card gives only clues). The 38 collections list those the stash can give to first. `stats` also counts `unlocked` (locks), `heads`, `far` (m), `time` (s) and `guns` {class: kills}, added in `applyRaidResult`.
 - **記録**: the three stations stand in one column or in three. The ending comes in two steps once all nine recordings are in.
 - `resetHubState()` forgets opened groups and chosen quantities when another profile is loaded.
 - Labels go through `ph()` (a line ends only after punctuation, a dot or a `|` mark), item names through `nm()` (also where kanji
@@ -1038,3 +1038,42 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (nine window sizes from 320×56
 - `node --test tests/dive.test.mjs` covers all 192 steps. `node tests/dive.e2e.mjs --shots` exercises the real UI for six
   four-raid sequences, including reload, guidance, ending conditions and the archive. Tests fix positions, earlier discoveries,
   combat safety and elapsed frames. They do not measure the likelihood of survival.
+
+## 17. 潮の記憶 at the hub
+
+### 17.1 Finding things
+
+- The 図鑑 accepts a UI-only filter `{ type: 'tide', sub }` in `dexRows`. An empty `sub` selects all of `TIDE`.
+  The nine mutually exclusive groups are `weapon`, `gear` (armor, helmets, auxiliary gear, rigs and packs),
+  `ammo`, `part`, `throw`, `tool`, `med`, `food` and `goods` (junk and valuables).
+  The three additional filters match an exact `d.map`. A general drop never counts as an exclusive.
+- `dexTally(p, scope)` returns the added counts under `tide` and, when the chapter is selected, the rarity
+  counters for that selection under `localRar`. Both use pairs of discovered and total. World totals stay disjoint.
+  Ownership and text search are applied afterwards. Undiscovered names remain hidden.
+- There are 38 collections. Each trader adds two. The twelve additions include three sets made solely of
+  regional 幻. A missing silhouette from those three sets opens the investigation. The clue name is exposed
+  to assistive technology until the real name is discovered. A gifted object goes into the stash and index.
+- `setStates(p)` reads the stash and stored bags once for all 38 sets. A new call always reads current stock.
+  The individual view still calls `setState(p, id)`. Gifting an item is independent of selling or handing in
+  a copy for another purpose. Completing a set once gives its benefits for the life of that profile.
+
+### 17.2 Crafting
+
+- `RECIPES` retains the original eleven IDs. The 26 new recipes begin with `r_t_`. Bench levels 1, 2 and 3
+  unlock nine, ten and seven more, for cumulative totals of 11, 25 and 37. Eight make medical items,
+  seven make one of each type of throwable, eight make parts covering all slots, and three make tools.
+  The inputs in these recipes also have barter offers. All use the same stash transaction as §12.
+- Filters select a kind and availability. 材料あり means materials and fee are available. あと1点 means exactly
+  one missing unit across all material rows, with enough CR. A full stash can still block the transaction.
+  Tapping 強化へ jumps to the next level. Following a recipe link clears both filters and shows the selected
+  row even if the required level has yet to be reached. Its actual `craftCheck` still applies.
+
+### 17.3 Title and checks
+
+The title uses the two original star charts in `assets/stars.webp` and `assets/stars-upright.webp`.
+The browser selects the portrait at aspect ratios up to 4:5. The first tap starts audio as before.
+Players who have played at least one raid on an older version get the 0.9 news once.
+
+Run `node --test tests/release.test.mjs` and `node tests/release.e2e.mjs --shots`. The latter exercises the
+title, a returning profile, a partial supply of materials, a craft, the link from a set to a locked lead,
+a hand-in, reloading and the chapter filters. The full gallery uses a separate fixture to exercise long lists.

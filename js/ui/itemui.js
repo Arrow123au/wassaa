@@ -6,7 +6,7 @@ import { App } from '../core/app.js';
 import { esc, fmt } from '../core/util.js';
 import { def, itemWeight } from '../game/itemutil.js';
 import { handoverList, ownedItems } from '../game/profile.js';
-import { setState } from '../game/dex.js';
+import { setStates } from '../game/dex.js';
 import { levelData, MODULE_IDS, moduleLevel } from '../game/hideout.js';
 import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { WCLASS } from '../data/gunsys.js';
@@ -40,7 +40,7 @@ export function ownedCount(p, id) {
 export function wantsOf(p) {
   const task = new Map(), set = new Map(), up = new Map();
   for (const t of ALL_TASKS) if (t.goal.type === 'handover' && p.tasks[t.id]?.state === 'active') for (const id of t.goal.item ? [t.goal.item] : handoverList(p, t)) task.set(id, t.name);
-  for (const s of SETS) { const st = setState(p, s.id); if (!st.done) for (const i of st.items) if (!i.given && !set.has(i.id)) set.set(i.id, s.name); }
+  for (const st of setStates(p)) if (!st.done) for (const i of st.items) if (!i.given && !set.has(i.id)) set.set(i.id, st.set.name);
   for (const m of MODULE_IDS) for (const [id] of levelData(m, moduleLevel(p, m) + 1)?.items || []) up.set(id, m);
   return { task, set, up };
 }

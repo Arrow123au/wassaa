@@ -736,7 +736,7 @@ async function run(width, height, notch) {
   check(D + '収集: a link leads to the collection', await look(() => { const r = document.querySelector('[data-set="yard"].found').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 60; }));
   await rules('記録 収集');
   const order2 = await look(() => [...document.querySelectorAll('[data-pane="records"] :is(.tk-sec, .tk-fold > summary)')].map((e) => e.textContent.replace(/納めた.*/, '')));
-  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている21|そろった2組', order2);
+  check(D + '収集: what can be given, what is open, what is complete', order2.join('|') === '納められる3|集めている33|そろった2組', order2);
   check(D + '収集: the bonuses in force', await look(() => /経験値 \+3%/.test(document.querySelector('.cs-on').textContent) && /錠を外す時間 -8%/.test(document.querySelector('.cs-on').textContent)));
   await press('[data-act="give"][data-id="yard"]');
   await page.waitForTimeout(320);

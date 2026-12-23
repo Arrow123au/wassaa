@@ -21,8 +21,8 @@ export function hideoutBadge(p) {
   return tray + (safe(() => readyUpgrades(p).length, 0) || 0);
 }
 
-const view = { mod: null, found: null };      // the module shown (null: whatever wants attention) and the recipe a link leads to
-export function resetHideout() { view.mod = view.found = null; }
+const view = { mod: null, found: null, kind: 'all', stock: 'all' };      // the module shown (null: whatever wants attention) and the recipe a link leads to
+export function resetHideout() { view.mod = view.found = null; view.kind = view.stock = 'all'; }
 
 const pipsHTML = (lv) => '<span class="ho-pips" aria-hidden="true">' + Array.from({ length: HIDEOUT_MAX }, (_, i) => '<i' + (i < lv ? ' class="on"' : '') + '></i>').join('') + '</span>';
 const trayOf = (p) => (p.hideout && p.hideout.tray) || [];
@@ -42,8 +42,8 @@ function matHTML(x, cls = '') {
     '<b class="num">' + Math.min(x.have, 999) + '<small>/' + x.need + '</small></b></button>';
 }
 
-function recipeHTML(p, r) {
-  const c = safe(() => craftCheck(p, r.id), { ok: false, rows: [], msg: '' }), out = def(r.out[0]);
+function recipeHTML(p, { r, c }) {
+  const out = def(r.out[0]);
   const fee = c.rows.find((x) => x.id === 'cr'), have = ownedCount(p, r.out[0]);
   const chips = c.rows.filter((x) => x.id !== 'cr').map((x) => {
     const d = def(x.id);
@@ -56,12 +56,34 @@ function recipeHTML(p, r) {
     '</li>';
 }
 
+const KINDS = { all: 'すべて', med: '薬', ammo: '弾薬', part: '部品', throw: '投げ物', tool: '工具' };
+const STOCK = { all: '指定なし', ready: '材料あり', one: 'あと1点' };
+function buttons(key, labels, counts) {
+  return Object.entries(labels).map(([val, label]) =>
+    '<button type="button" data-act="' + key + '" data-v="' + val + '" aria-pressed="' + (view[key] === val) + '">' +
+      ph(label) + (counts ? '<b class="num">' + counts[val] + '</b>' : '') + '</button>').join('');
+}
+
 function benchHTML(p, lv) {
-  if (lv <= 0) return '';
-  const list = safe(() => unlockedRecipes(p), []) || [], ok = (r) => safe(() => craftCheck(p, r.id).ok, false);
-  const now = list.filter(ok), later = list.filter((r) => !now.includes(r));
-  return '<section class="ho-sub"><header class="ho-sub-h"><h4>作れる物</h4><span class="ho-sub-s">' + ph(now.length ? '材料は倉庫から使う' : '材料が足りない。|品をタップすると入手先') + '</span></header>' +
-    '<ul class="ho-rcs">' + now.concat(later).map((r) => recipeHTML(p, r)).join('') + '</ul></section>';
+  const linked = view.found && RECIPES.find((r) => r.id === view.found && r.bench > lv);
+  const preview = linked ? '<section class="ho-sub"><header class="ho-sub-h"><h4>' + ph('作業台 Lv ' + linked.bench + ' で解放') + '</h4></header>' +
+      '<ul class="ho-rcs">' + recipeHTML(p, { r: linked, c: craftCheck(p, linked.id) }) + '</ul></section>' : '';
+  if (lv <= 0) return preview;
+  // Count readiness once per recipe. "あと1点" is a single unit of material, with enough CR for the fee.
+  const list = unlockedRecipes(p).filter((r) => view.kind === 'all' || def(r.out[0]).type === view.kind).map((r) => {
+    const c = craftCheck(p, r.id);
+    const miss = c.rows.reduce((n, x) => n + (x.ok ? 0 : x.id === 'cr' ? Infinity : x.need - x.have), 0);
+    return { r, c, miss };
+  });
+  const counts = { all: list.length, ready: list.filter((o) => o.c.ok).length, one: list.filter((o) => o.miss === 1).length };
+  const show = list.filter((o) => view.stock === 'all' || (view.stock === 'ready' ? o.c.ok : o.miss === 1)).sort((a, b) => a.miss - b.miss);
+  const jump = lv < HIDEOUT_MAX ? '<button type="button" class="ho-jump" data-act="next">' + ph('強化へ') + svg('chevron') + '</button>' : '';
+  return preview + '<section class="ho-sub ho-work"><header class="ho-sub-h"><h4>' + ph('作れる物') + '</h4>' +
+    '<span class="ho-sub-s">' + ph('倉庫の材料と|費用で絞り込み') + '</span>' + jump + '</header>' +
+    '<div class="ho-filters"><div class="ho-kind" role="group" aria-label="作る物の種類">' + buttons('kind', KINDS) +
+    '</div><div class="ho-stock" role="group" aria-label="倉庫の材料と費用">' + buttons('stock', STOCK, counts) + '</div></div>' +
+    (show.length ? '<ul class="ho-rcs">' + show.map((o) => recipeHTML(p, o)).join('') + '</ul>'
+      : '<p class="ho-none">' + ph('条件に合う品がない') + '<button type="button" data-act="clear">' + ph('すべて見る') + '</button></p>') + '</section>';
 }
 
 function trayHTML(p, lv) {
@@ -132,10 +154,11 @@ async function upgradeFlow(p, id, ctx) {
 
 export const HideoutPane = {
   /** The hub was entered: what came in or can be built stands first again. */
-  visit() { view.mod = view.found = null; },
+  visit() { resetHideout(); },
   /** A link from the card of an item: { id } of a module, a recipe, or the net. */
   open(o) {
     const r = RECIPES.find((x) => x.id === o.id);
+    view.kind = view.stock = 'all';
     view.found = r ? r.id : null;
     view.mod = r ? 'bench' : MODULES[o.id] ? o.id : 'net';
   },
@@ -158,6 +181,20 @@ export const HideoutPane = {
       case 'mod': if (view.mod !== btn.dataset.id) { view.mod = btn.dataset.id; App.sfx('ui.tab'); ctx.rerender(); } return;
       case 'item': App.sfx('ui_click'); itemCard(btn.dataset.id, ctx); return;
       case 'up': upgradeFlow(p, btn.dataset.id, ctx); return;
+      case 'next': reveal(btn.closest('.ho-card').querySelector('.ho-next'), 'start'); return;
+      case 'kind': case 'stock': case 'clear': {
+        if (act === 'clear') view.kind = view.stock = 'all';
+        else if (Object.hasOwn(act === 'kind' ? KINDS : STOCK, btn.dataset.v)) view[act] = btn.dataset.v;
+        else return;
+        const pane = btn.closest('.hub-pane');
+        App.sfx('ui.tab'); ctx.rerender();
+        const menu = pane?.querySelector('.ho-work');
+        if (menu) {
+          menu.scrollIntoView({ block: 'start', behavior: 'instant' });
+          menu.querySelector('[data-act="' + (act === 'clear' ? 'kind' : act) + '"][aria-pressed="true"]')?.focus({ preventScroll: true });
+        }
+        return;
+      }
       case 'craft': {
         const r = safe(() => craft(p, btn.dataset.id), { ok: false, msg: '' });
         if (r.ok) { App.sfx('ui.craft'); App.save(); App.toast(r.msg, 'good'); }

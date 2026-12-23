@@ -157,7 +157,7 @@ test('図鑑: every type is on the wall and the picture of an unknown thing is d
   assert.doesNotMatch(html, /undefined|NaN/);
 });
 
-test('収集: groups, the mark on the tab and the texts of all 26', () => {
+test('収集: groups, the mark on the tab and the texts of all 38', () => {
   const p = newProfile();
   assert.equal(setsReady(p), 0);
   assert.equal(setsBy(p).open.length, SETS.length);

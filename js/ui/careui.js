@@ -8,7 +8,7 @@ import { ownedItems } from '../game/profile.js';
 import { bodyReport, clinicOffer, collectReturns, insurable, insuranceCost, mender, mendWith, repair, repairOffer, returnsReady, toolFits, treat } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { partsOf, sockets } from '../game/gun.js';
-import { SETS, dexCount, inDex, setState } from '../game/dex.js';
+import { SETS, dexCount, inDex, setStates } from '../game/dex.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { MAPS } from '../data/maps.js';
 import { TRADERS } from '../data/traders.js';
@@ -142,7 +142,7 @@ function rumorHTML(p) {
 }
 function yuraHTML(p) {
   const gauge = (name, c, icon) => '<div class="gauge"><span>' + svg(icon) + name + '</span><b class="num">' + c.have + '<small>/' + c.of + '</small></b><span class="bar" data-p="' + (c.have / Math.max(1, c.of)).toFixed(3) + '"><i></i></span></div>';
-  const states = SETS.map((s) => setState(p, s.id)), ready = states.filter((s) => s.ready), done = states.filter((s) => s.done).length;
+  const states = setStates(p), ready = states.filter((s) => s.ready), done = states.filter((s) => s.done).length;
   return sec('幻の品の噂') + rumorHTML(p) +
     sec('図鑑', '見つけた品を書き留める') + '<div class="gauges">' + gauge('すべて', dexCount(p), 'book') + gauge('書類', dexCount(p, (d) => d.cat === 'doc'), 'records') + gauge('幻の品', dexCount(p, (d) => d.rarity >= 6), 'eye') + '</div>' + link('todex', 'book', '図鑑を開く') +
     sec('収集', done + ' / ' + SETS.length + ' 組') + (ready.length ? ready.slice(0, 6).map((s) => '<button class="set-r" type="button" data-act="toset" data-id="' + esc(s.set.id) + '"><span><b>' + esc(s.set.name) + '</b><small>' + TRADERS[s.set.by].name + '・納めた品 ' + s.given + ' / ' + s.items.length + '</small></span><span class="tag set">納められる ' + s.items.filter((i) => i.have).length + '点</span>' + svg('chevron') + '</button>').join('') : none('いま納められる品はない。|「収集」の印が付いた品は売らずに残す')) + link('todex', 'shelf', '収集を見る', ' data-v="sets"');

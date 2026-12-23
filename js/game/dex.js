@@ -63,12 +63,17 @@ export function dexCount(p, pred = null) {
 const setById = new Map(SETS.map((s) => [s.id, s]));
 export { SETS };
 const plain = (it) => !it.issued;
-const inStash = (p, id) => allItems([p.stash]).some((it) => it.id === id && plain(it));
+const offerings = (p) => new Set(allItems([p.stash]).filter(plain).map((it) => it.id));
+/** One fresh inventory pass for a whole screen, also covering goods inside a bag. Never cache across a trade. */
+export function setStates(p) {
+  const stock = offerings(p);
+  return SETS.map((s) => setState(p, s.id, stock));
+}
 /** State of a collection: { set, items: [{ id, given, have }], done, ready } */
-export function setState(p, id) {
+export function setState(p, id, stock = offerings(p)) {
   const s = setById.get(id), st = (p.sets && p.sets[id]) || [];
   const done = st === true;
-  const items = s.items.map((i) => ({ id: i, given: done || st.includes(i), have: !done && !st.includes(i) && inStash(p, i) }));
+  const items = s.items.map((i) => ({ id: i, given: done || st.includes(i), have: !done && !st.includes(i) && stock.has(i) }));
   return { set: s, items, done, given: items.filter((i) => i.given).length, ready: !done && items.some((i) => i.have) };
 }
 /** Collections an item belongs to and that still want it. */
