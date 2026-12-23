@@ -8,7 +8,8 @@
 //   lay(v)                  px of the window (clientX, getBoundingClientRect) → px of the page the parts are laid out in
 //   rectOf(el)              its getBoundingClientRect() in px of the page
 //   onScreen(v)             px of the page → px of the window
-//   sideOf(w, h)            px left and right of an ultrawide window that hold nothing but fog: HUD and view keep to the middle
+//   sideOf(w, h)            px left and right of an ultrawide window that hold nothing but fog: every screen and the view keep to the
+//                           middle, 16:9 at most. For the screens the sides are part of --safe-l and --safe-r, as a notch is
 // ResizeObserver, clientWidth, offsetWidth, scrollTop and CSS lengths are px of the page already. In CSS: --z, --vw and --vh (1/100 of the
 // page), and --safe-t … --safe-l in px of the page (css/game.css).
 import { clamp } from './util.js';
@@ -40,15 +41,19 @@ export function rectOf(el) {
 const WIDE = 2.3;                                        // wider than a phone lying on its side, or a low browser window on a 16:9 screen: ultrawide
 export const sideOf = (w, h) => (h >= 600 && w > h * WIDE ? (w - h * 16 / 9) / 2 : 0);
 
-let own = () => 1, finger = null;
+let own = () => 1, side = 0, finger = null;
 /** Is a finger the main pointer (an iPad with a trackpad has a mouse)? */
 export function coarse() { try { return finger ? finger.matches : matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
 
 export function applyScale() {
   const w = window.innerWidth, h = window.innerHeight, z = fit(w, h, coarse(), own()), was = UI.z;
   UI.z = z; UI.w = w / z; UI.h = h / z;
+  const root = document.documentElement, s = Math.round(sideOf(w, h) / z);
+  if (s !== side) {
+    side = s; root.classList.toggle('wide', s > 0);
+    if (s) root.style.setProperty('--side', s + 'px'); else root.style.removeProperty('--side');
+  }
   if (z === was) return;
-  const root = document.documentElement;
   root.classList.toggle('scaled', z !== 1);
   if (z === 1) root.style.removeProperty('--z'); else root.style.setProperty('--z', String(z));
   emit('ui_scale', { z });

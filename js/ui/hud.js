@@ -431,8 +431,6 @@ function syncLayout(force) {
   portrait = !!L.portrait;
   root.classList.toggle('is-portrait', portrait);
   const set = (k, v) => root.style.setProperty(k, Math.round(v) + 'px');
-  // an ultrawide window: the map and the tiles of the controller keep to the middle as well
-  for (const [k, v] of [['--safe-l', sf.l], ['--safe-r', sf.r]]) if (sideOf(w, h)) set(k, v); else root.style.removeProperty(k);
   const pz = B.pause, inv = B.inventory, mp = B.map;
   const top = Math.round(sf.t + 10);
   const stL = Math.round(tm && pz ? pz.x + pz.r + 10 : sf.l + 12);   // right of the pause button (touch only)
@@ -527,7 +525,7 @@ function syncLayout(force) {
     Bx.w = clamp(2 * halfFree(circ(THUMBS.concat(CORNERS), 'interact'), Bx.t, Bx.t + Bx.h, 8), 240, 440);
   } else {
     const right = Math.min(inv ? inv.x - inv.r : w, mp ? mp.x - mp.r : w) - 8;
-    set('--st-w', Math.max(140, (inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL));
+    set('--st-w', clamp((inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL, 140, 420));
     const tcTop = top + 74;            // under the status block, which spans the width here
     set('--tc-top', tcTop);
     set('--tc-w', Math.min(300, 2 * (right - w / 2)));
@@ -1816,7 +1814,7 @@ function drawCues(raid, dt) {
   }
 
   // ---- damage wedges at the screen edge toward the attacker
-  const m = 12;
+  const m = 12, mx = m + sideOf(cam.vw, cam.vh);   // an ultrawide window: at the edge of what is seen
   for (let i = 0; i < WEDGE_N; i++) {
     const age = wAge[i];
     if (age >= WEDGE_LIFE) continue;
@@ -1824,7 +1822,7 @@ function drawCues(raid, dt) {
     const a = (1 - k * k) * clamp(0.6 + wAmt[i] / 45, 0.6, 1);
     const ang = wAng[i];
     const c = Math.cos(ang), s = Math.sin(ang);
-    const tx = c > 1e-4 ? (vw - m - sx) / c : c < -1e-4 ? (m - sx) / c : 1e9;
+    const tx = c > 1e-4 ? (vw - mx - sx) / c : c < -1e-4 ? (mx - sx) / c : 1e9;
     const ty = s > 1e-4 ? (vh - m - sy) / s : s < -1e-4 ? (m - sy) / s : 1e9;
     let t = Math.max(40, Math.min(tx, ty));
     const L = 30 + Math.min(24, wAmt[i] * 0.6) + 6 * Math.max(0, 1 - age / 0.15);

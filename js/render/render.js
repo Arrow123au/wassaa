@@ -64,7 +64,7 @@ const VIEW_LAND = 680;                  // landscape: world px across the (verti
 const ZOOM_LAND_MIN = 0.52;             // landscape widening never zooms out past this (actors stay readable)
 const ZOOM_MIN = 0.5, ZOOM_MAX = 1.5;
 const VIEW_MOST = 720;                  // ... but a very large window zooms in further: its short side never shows more world px than this
-const SIDE_FOG = 130;                   // CSS px in which the fog at the sides of an ultrawide window closes, half of it on either side of the edge
+const SIDE_RGB = '9,14,13', SIDE_FOG = 260;                   // CSS px in which the fog at the sides of an ultrawide window closes, half of it on either side of the edge
 const FOG_PX = 6e5;                     // px of the fog buffer at most (it is soft anyway)
 const BAND_PAD = 24;                    // CSS px the player keeps from the HUD's top band / weapon card (look-ahead)
 const CHUNK_TILES = 16;                 // preferred chunk size (tiles); halved while a chunk would exceed 1024 px
@@ -988,17 +988,16 @@ function litPath(f) {
 }
 
 /** An ultrawide window sees no further to the sides than a 16:9 one: there the fog is closed. */
-function closeSides(f, dark) {
+function closeSides(f) {
   const k = dpr / fogDiv, a = (side - SIDE_FOG / 2) * k, b = (side + SIDE_FOG / 2) * k;
   f.setTransform(1, 0, 0, 1, 0, 0);
   f.globalAlpha = 1;
-  f.fillStyle = VOID; f.fillRect(0, 0, a, fh); f.fillRect(fw - a, 0, a, fh);
+  f.fillStyle = 'rgb(' + SIDE_RGB + ')'; f.fillRect(0, 0, a + 1, fh); f.fillRect(fw - a - 1, 0, a + 1, fh);
   for (const [x0, x1] of [[a, b], [fw - a, fw - b]]) {
     const g = f.createLinearGradient(x0, 0, x1, 0);
-    g.addColorStop(0, VOID); g.addColorStop(0.5, 'rgba(24,34,31,0.6)'); g.addColorStop(1, 'rgba(24,34,31,0)');
-    f.fillStyle = g; f.fillRect(Math.min(x0, x1), 0, Math.abs(x1 - x0), fh);
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, 'rgba(' + SIDE_RGB + ',' + sstep(1 - i / 4).toFixed(3) + ')');
+    f.fillStyle = g; f.fillRect(Math.min(x0, x1), 0, b - a, fh);
   }
-  f.fillStyle = dark; f.fillRect(0, 0, a, fh); f.fillRect(fw - a, 0, a, fh);
 }
 
 function drawFog(raid, p, t) {
@@ -1111,7 +1110,7 @@ function drawFog(raid, p, t) {
     f.fillRect(0, 0, fw, fh);
     f.globalAlpha = 1;
   }
-  if (side) closeSides(f, dark);
+  if (side) closeSides(f);
   if (raid.blind && !p.dead) HZ.drawBlind(raid.blind, fw, fh);
 
   if (debug.prof) profMark(profT, 7, f);

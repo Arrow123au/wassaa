@@ -331,7 +331,7 @@ function frame(now) {
     fps.acc += dt; fps.n++;
     if (fps.acc >= 0.5) {
       const st = Render.stats || {};
-      fps.el.textContent = Math.round(fps.n / fps.acc) + ' fps' + (st.ms != null ? ' · ' + st.ms.toFixed(1) + ' ms' : '') + (st.dpr ? ' · ' + st.dpr + 'x' : '');
+      fps.el.textContent = Math.round(fps.n / fps.acc) + ' fps' + (st.ms != null ? ' · ' + st.ms.toFixed(1) + ' ms' : '') + (st.dpr ? ' · ' + +st.dpr.toFixed(2) + 'x' : '');
       fps.acc = 0; fps.n = 0;
     }
   }

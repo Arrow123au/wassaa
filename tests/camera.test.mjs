@@ -31,6 +31,12 @@ test('tablet / desktop landscape: wider vertical view, zoom within the clamp', (
   }
 });
 
+test('a very large window zooms in instead of showing more', () => {
+  for (const [w, h] of [[2560, 1300], [3840, 2000], [3440, 1330]]) assert.ok(halfV(w, h) <= 360.01, `${w}x${h}: half view ${halfV(w, h).toFixed(0)}`);
+  // the widest view of all: a low window that is not yet ultrawide
+  for (const [w, h] of [[1920, 860], [1920, 950], [2560, 1300], [3840, 2000]]) assert.ok(w / 2 / viewZoom(w, h) <= 782, `${w}x${h}: half width ${(w / 2 / viewZoom(w, h)).toFixed(0)}`);
+});
+
 test('zoom is continuous through a square screen (rotation does not jump at 1:1)', () => {
   assert.ok(Math.abs(viewZoom(600, 600) - viewZoom(601, 600)) < 0.01);
   assert.ok(Math.abs(viewZoom(600, 600) - viewZoom(600, 601)) < 0.01);

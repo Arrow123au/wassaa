@@ -72,9 +72,11 @@ img, canvas, svg { display: block; }
   --vw: calc(1vw / var(--z));
   --vh: calc(1vh / var(--z));
   --safe-t: calc(env(safe-area-inset-top, 0px) / var(--z));
-  --safe-r: calc(env(safe-area-inset-right, 0px) / var(--z));
   --safe-b: calc(env(safe-area-inset-bottom, 0px) / var(--z));
-  --safe-l: calc(env(safe-area-inset-left, 0px) / var(--z));
+}
+:root:is(.scaled, .wide) {   /* .wide: an ultrawide window, whose sides stay empty */
+  --safe-r: calc(env(safe-area-inset-right, 0px) / var(--z, 1) + var(--side, 0px));
+  --safe-l: calc(env(safe-area-inset-left, 0px) / var(--z, 1) + var(--side, 0px));
 }
 .scaled :is(#scr-title, #scr-hub, #scr-result, #hud, .hud-under, .tc-layer, #inv-overlay, #modal) {
   right: auto; bottom: auto; width: calc(100% / var(--z)); height: calc(100% / var(--z)); transform: scale(var(--z)); transform-origin: 0 0;
@@ -308,6 +310,6 @@ body[data-screen="hub"] #toasts, body[data-screen="title"] #toasts, body[data-sc
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important; scroll-behavior: auto !important;
+    transition: none !important; scroll-behavior: auto !important;
   }
 }

@@ -13,7 +13,7 @@
 import { clamp } from './util.js';
 import { Pad } from './pad.js';
 import { on as listen } from './events.js';
-import { lay, sideOf } from './scale.js';
+import { lay } from './scale.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Tunables. Lengths are CSS px at control scale 1 (multiplied by the effective layout scale).
@@ -402,11 +402,7 @@ function readSafe() {
     s.l = parseFloat(cs.paddingLeft) || 0;
   } catch (e) { /* keep zeros */ }
 }
-/** On an ultrawide screen everything stays in the middle: the sides count as edges. */
-function keepIn(w, h) {
-  const s = layoutInfo.safe, d = sideOf(w, h);
-  if (d) { s.l = Math.max(s.l, d); s.r = Math.max(s.r, d); }
-}
+
 
 function place(action, x, y, s) {
   const b = btnBy[action];
@@ -428,7 +424,7 @@ function layout() {
   if (!root || !layer) return;
   refreshRect();
   const w = Math.floor(lay(root.clientWidth)), h = Math.floor(lay(root.clientHeight));
-  readSafe(); keepIn(w, h);
+  readSafe();
   const sf = layoutInfo.safe;
   const Lx = sf.l, Rx = w - sf.r, Ty = sf.t, By = h - sf.b;
   const portrait = h > w, tab = portrait ? w >= TAB_W && h >= TAB_H : h >= TAB_LOW, own = tab ? userScale * TAB_SCALE : userScale, edge = tab ? TAB_EDGE : EDGE;
