@@ -54,7 +54,7 @@ export function openDive(o) {
 export function diveBanner(p, map) {
   const active = activeDive(p), on = active?.map === map.id;
   const title = active ? '調査中・' + active.f.title : '潮の記憶';
-  const line = !active ? 'この地区の幻を探す' : on ? active.site.zone + '・' + part(active) : MAPS[active.map].name + 'で調査';
+  const line = !active ? 'この地区の|幻を探す' : on ? active.site.zone + '・' + part(active) : COAST[active.map] + 'で調査';
   return '<button type="button" class="dv-banner' + (on ? ' on' : '') + '" data-act="dives">' +
     (active ? pic(active.id, false, 56) : '<span class="dv-compass">' + svg('pin') + '</span>') +
     '<span><b>' + ph(title) + '</b><span>' + ph(line) + '</span></span>' +

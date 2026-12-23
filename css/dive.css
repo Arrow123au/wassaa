@@ -1,6 +1,6 @@
 /* 記録 → 調査. The lavender diamond matches the live map. */
 .dv, .dv-banner {
-  --dv-ink: #191923; --dv-lilac: #d5bfff; --dv-rule: rgba(186, 161, 224, .28);
+  --dv-lilac: #d5bfff; --dv-rule: rgba(186, 161, 224, .28);
   --dv-grid: linear-gradient(90deg, #c3c7ec08 1px, transparent 1px), linear-gradient(#c3c7ec08 1px, transparent 1px);
 }
 .dv { width: 100%; max-width: 1120px; margin: 0 auto; font-size: 14px; }
@@ -15,7 +15,7 @@
 .dv-count b::after { content: ' '; }
 .dv-banner {
   width: 100%; display: flex; flex: none; gap: 11px; text-align: left; align-items: center; padding: 10px 12px;
-  border: 1px solid var(--dv-rule); border-radius: 10px; background: linear-gradient(115deg, #282335, #151d21);
+  border: 1px solid var(--dv-rule); border-radius: 10px; background: linear-gradient(115deg, #263635, #141d1d);
 }
 .dv-banner.on { border-color: #8974b0; }
 @media (orientation: portrait) {
@@ -46,7 +46,7 @@
   flex: 1; display: flex; justify-content: center; border-radius: 8px; align-items: center; gap: 12px; padding: 5px 4px;
   background: #16201e; color: var(--mist); border: 1px solid var(--line);
 }
-.dv-shores button[aria-pressed="true"] { background: #292435; color: var(--dv-lilac); border-color: #ad94d3; }
+.dv-shores button[aria-pressed="true"] { background: #283334; color: var(--dv-lilac); border-color: #ad94d3; }
 .dv-shores .ic { width: 15px; height: 15px; }
 .dv-sort { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 12px 0; }
 .dv-sort h4 { font-size: 17px; letter-spacing: .04em; }
@@ -58,18 +58,18 @@
 .dv-grid { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 8px; }
 .dv-case {
   display: flex; align-items: center; flex-direction: column; position: relative; min-width: 0; padding: 18px 8px 12px;
-  background: var(--dv-grid), radial-gradient(ellipse at 50% 35%, #323441 0%, #191d23 62%, #121919);
+  background: var(--dv-grid), radial-gradient(ellipse at 50% 35%, #334142 0%, #192221 62%, #101817);
   background-size: 18px 18px, 18px 18px, cover; border: 1px solid #3e454b; border-radius: 10px;
 }
 .dv-case.on { border-color: #c4a9eb; box-shadow: 0 0 0 1px #c4a9eb inset; }
-.dv-case.done { background: radial-gradient(ellipse at 50% 35%, #48405e, #252333 72%); border-color: #796493; }
+.dv-case.done { background: radial-gradient(ellipse at 50% 35%, #385449, #1a2c28 72%); border-color: #567f70; }
 .dv-index { position: absolute; top: 8px; left: 11px; font-size: 16px; color: #a8b2bf; line-height: 1; }
 .dv-badge { position: absolute; top: 6px; right: 8px; font-weight: 700; color: var(--dv-lilac); font-size: 12px; }
 .dv-case.done .dv-badge { color: #97e2b4; }
 .dv-case.locked .dv-badge { color: #e5cc99; }
 .dv-case.prime:not(.on) {
   border-color: #b59963;
-  background: var(--dv-grid), radial-gradient(ellipse at 50% 35%, #5c4550 0%, #2b2329 58%, #1d1a1b);
+  background: var(--dv-grid), radial-gradient(ellipse at 50% 35%, #635134 0%, #302b23 58%, #181913);
   background-size: 18px 18px, 18px 18px, cover;
 }
 .dv-case.prime .dv-index { color: #f8d592; }
@@ -101,7 +101,7 @@
 .dv-plate {
   display: flex; flex-direction: column; justify-content: center; gap: 16px;
   position: relative; isolation: isolate; text-align: center; border-color: #7c6a93;
-  background: var(--dv-grid), radial-gradient(ellipse at 50% 16%, #453759 0%, #242335 57%, #161721);
+  background: var(--dv-grid), radial-gradient(ellipse at 50% 16%, #425a55 0%, #232f2f 57%, #111b1b);
   background-size: 24px 24px, 24px 24px, cover;
 }
 .dv-display { position: relative; display: grid; place-items: center; min-width: 0; }
@@ -264,4 +264,13 @@
   .dv-after .dv-count b { font-size: 17px; }
   .dv-after p { font-size: 13px; }
   .dv-side:has(.dv-after[open]) { position: static; }
+}
+
+@media (orientation: landscape) and (max-width: 730px) {
+  .dv-banner { padding: 7px; gap: 6px; }
+  .dv-banner > .dv-pic, .dv-compass { width: 32px; }
+  .dv-banner b:not(.num) { font-size: 13px; }
+  .dv-banner > .ic { width: 12px; }
+  .dv-banner .dv-count { font-size: 13px; }
+  .dv-banner .dv-count b { font-size: 17px; }
 }
