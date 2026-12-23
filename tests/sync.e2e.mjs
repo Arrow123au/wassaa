@@ -120,6 +120,17 @@ a = await device('A', PROG);
 await deployAndExtract(a);
 check(cloud().credits >= 999999 && (await prof(a)).credits >= 999999, 'late cloud answer is adopted before the raid', JSON.stringify(cloud()));
 await closeAll();
+// the copy that comes in at the press of the button goes to another place than the screen said: the game asks first
+resetStore(3000); store.docs.set(DOC, legacyDoc(variant({ credits: 61000, savedAt: Date.now(), flags: { ...PROG.flags, map: 'refinery' } })));
+a = await device('A', variant({ flags: { ...PROG.flags, map: 'port' } }));
+await a.evaluate(() => { window.__fog.App.startRaid(); });
+await a.waitForFunction(() => /別の端末で進めたデータ/.test(document.querySelector('#modal.on')?.textContent || ''), null, { timeout: 12000 }).catch(() => {});
+const asked = await modalText(a);
+if (asked) await tapText(a, '#modal .dlg-row button', '確かめる');
+await a.waitForTimeout(600);
+const hub = await a.evaluate(() => { const { G } = window.__fog; return [G.screen, G.raid === null, G.profile.stats.raids, G.profile.flags.map, document.querySelector('.dp-map-name').textContent]; });
+check(/出撃先・予報・装備/.test(asked) && JSON.stringify(hub.slice(0, 4)) === '["hub",true,8,"refinery"]' && !/埠頭/.test(hub[4]), 'the cloud copy goes somewhere else: asked first, and the screen shows it', JSON.stringify([asked.slice(0, 30), ...hub]));
+await closeAll();
 
 // 4. two devices with live listeners follow each other without dialogs
 resetStore(); store.docs.set(DOC, legacyDoc(PROG));
@@ -142,6 +153,8 @@ for (let i = 0; i < 60 && !store.sets.includes('B'); i++) await new Promise((r) 
 await a.waitForTimeout(300);
 await deployAndExtract(a); // asks "another device is mid-raid", then plays on
 await b.waitForTimeout(1200);
+const both = [await a.evaluate(() => window.__fog.G.lastResult.result.seed), await b.evaluate(() => window.__fog.G.raid.seed)];
+check(both[0] !== both[1], 'the raid that is being played on one device is not handed out on the other', both.join(' / '));
 check(await b.evaluate(() => !!window.__fog.G.raid && window.__fog.G.profile.stats.raids === 9 && window.__fog.G.profile.xp === 5559), 'running raid keeps its own profile');
 await b.evaluate(() => { const f = window.__fog; f.god(true); f.step(60 * 20, 1 / 60); f.extract(); });
 await b.waitForFunction(() => window.__fog.G.screen === 'result', null, { timeout: 10000 });
