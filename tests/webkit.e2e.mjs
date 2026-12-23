@@ -78,6 +78,7 @@ const FINGERS = `if (!window.__finger) { const under = new Map(); window.__finge
     clientX: x, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, width: 20, height: 20 })); }; }
   const wait = (ms) => new Promise((r) => setTimeout(r, ms)), f = window.__fog, raid = f.G.raid, p = raid.player, S = f.Input.state;
   const y = innerHeight * (innerHeight > innerWidth ? .82 : .7), L = innerWidth * .22, R = innerWidth * .78;   // no button there
+  const far = 58 * (Math.min(innerWidth, innerHeight) >= 700 ? 1.15 * (+document.documentElement.style.getPropertyValue('--z') || 1) : 1);   // the sticks of an iPad are drawn larger
 `;
 
 async function play(width, height, driverPort) {
@@ -123,7 +124,7 @@ async function play(width, height, driverPort) {
       const held = await w.call(FINGERS + `
         const x0 = p.x, y0 = p.y, best = { move: 0, dist: 0 };
         for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {   // at least one side of a start is free
-          __finger('pointerdown', 11, L, y); __finger('pointermove', 11, L + dx * 58, y + dy * 58);
+          __finger('pointerdown', 11, L, y); __finger('pointermove', 11, L + dx * far, y + dy * far);
           for (let i = 0; i < 14 && best.dist <= 12; i++) { await wait(100); best.move = Math.max(best.move, S.moveMag); best.dist = Math.max(best.dist, Math.hypot(p.x - x0, p.y - y0)); }
           if (best.dist > 12) break;
           __finger('pointerup', 11, L, y); await wait(60);
