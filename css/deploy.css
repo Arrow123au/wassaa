@@ -252,8 +252,9 @@
 @media (orientation: portrait) and (max-width: 380px) {
   .dp-kit .opt { display: none; }
 }
-.dp-cta { position: relative; }
-.dp.more .dp-cta::before { content: ''; position: absolute; top: -12px; left: calc(50% - 4px); width: 9px; height: 9px; border: solid var(--bone-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }   /* in the gap below the column */
+.dp-cta, .dp-coop { position: relative; }
+.dp.more :is(.dp-cta, .dp-coop)::before { content: ''; position: absolute; top: -12px; left: calc(50% - 4px); width: 9px; height: 9px; border: solid var(--bone-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }   /* in the gap below the column */
+.dp.more.crew .dp-cta::before { content: none; }   /* 仲間と歩く stands between them */
 .dp.more :is(.dp-look, .dp-facts) { opacity: 0; }   /* the upper edge of a line or of the picture looks like a fault; a screen reader still finds them. Beside the exits the picture stays: .dp-look has no box there */
 
 /* ---------------------------------------------------------------- the body, when something is wrong with it */
@@ -397,6 +398,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
   .dp-coop .nw-tx small { font-size: 11.5px; line-height: 1.35; }
   .dp.crew .dp-left { grid-row: 2 / span 2; }
   .dp.crew .dp-right { grid-row: 1 / span 2; }
+  .dp.more.crew .dp-cta::before { content: ''; } .dp.more.crew .dp-coop::before { content: none; }
 }
 
 /* ---------------------------------------------------------------- the large map (bigmap.js): lying down everything that is not the chart stands in a strip beside it,

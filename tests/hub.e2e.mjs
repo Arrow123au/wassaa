@@ -320,8 +320,8 @@ async function run(width, height, how) {
         if (!ways.length || all9 === soft || !(all9 || ((small || kit) && some))) out.hidden.push(map + ' .dp-ex li ' + JSON.stringify(ways) + (soft ? ' soft' : ''));
         // where nothing shows yet of the facts, an arrow says that something follows, and no sliver of a line stands above it
         const end = ['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s)).find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
-        const line = document.querySelector('.dp-facts dt').getBoundingClientRect().top < end - 8, arrow = getComputedStyle(document.querySelector('.dp-cta'), '::before').content !== 'none';
-        if (line === arrow || line !== (getComputedStyle(document.querySelector('.dp-facts')).opacity === '1')) out.hidden.push(map + ' arrow');
+        const line = document.querySelector('.dp-facts dt').getBoundingClientRect().top < end - 8, below = [...document.querySelectorAll('.dp-cta, .dp-coop')].filter((b) => getComputedStyle(b, '::before').content !== 'none').map((b) => b.getBoundingClientRect().top - end), arrow = below.length === 1 && below[0] > 0 && below[0] < 16;
+        if (line === arrow || (line && below.length) || line !== (getComputedStyle(document.querySelector('.dp-facts')).opacity === '1')) out.hidden.push(map + ' arrow ' + below.map(Math.round));   // it stands in the gap right below the list
         const pic = document.querySelector('.dp-mapimg'), look = getComputedStyle(pic.parentElement), top = pic.getBoundingClientRect().top;
         if (look.display === 'contents' || look.opacity === '1' ? top > end - 8 && top < end : !arrow) out.hidden.push(map + ' picture');   // nor a sliver of the picture; it is gone only while the arrow stands for it
         // what they say: the kinds from the surest on, each with its exits, their numbers (as on the picture) and what differs between them
