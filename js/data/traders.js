@@ -125,7 +125,7 @@ export const TRADERS = {
     lines: { buy: ['手入れは忘れるな。', '癖のある子だが、当たる。', 'いい鉄だ。無駄撃ちはするなよ。', '弾倉のばねは確かめておいた。'], sell: ['部品取りにはなる。', 'まだ撃てるな。引き取ろう。', '悪くない銃身だ。磨けば生き返る。'], poor: ['弾より軽い財布だな。', '銭が足りん。まずは生きて稼いでこい。'], locked: ['そいつは、もう少し腕を見てからだ。'], levelup: ['いい目になった。奥の棚を開けよう。', 'あんたの腕なら、こいつを預けても惜しくない。'] },
     base: roundOffers(),
     rota: [['@pistol', 3, 1], ['@smg', 3, 1], ['@shotgun', 2, 1], ['@rifle', 3, 1], ['@dmr', 1, 2], ['@sniper', 1, 2], ['@lmg', 1, 3],
-      ['@ammo', 7, 1], ['@part:mag', 4, 1], ['@part:st', 2, 1], ['@part:mz', 2, 1], ['@part:grp', 1, 1], ['@part:tac', 1, 1], ['@part:stk', 1, 1], ['@part:brl', 2, 2], ['@part:inr', 1, 2]],
+      ['@ammo', 7, 1], ['@part:mag', 4, 1], ['@part:st', 3, 1], ['@part:mz', 3, 1], ['@part:grp', 2, 1], ['@part:tac', 2, 1], ['@part:stk', 2, 1], ['@part:brl', 2, 2], ['@part:inr', 2, 2]],
   },
   nagi: {
     id: 'nagi', name: 'ナギ', title: '診療所の医者', color: '#4f9c92', service: 'clinic', rate: 0.5, buys: ['med', 'food', 'medsup', 'chem'],
@@ -149,7 +149,7 @@ export const TRADERS = {
     greeting: ['壊れてんのは物か、人か。人なら隣だ。', 'ねじ一本で動くもんもある。捨てる前に持ってこい。', '缶の中身は聞くな。投げれば分かる。', '船は出ねえが、手は動かしとかねえとな。', '鴎崎の索道は俺らが組んだ。油さえ差せばまだ動くさ。', '夜道じゃ発炎筒が一本あるだけで命拾いするぞ。'],
     lines: { buy: ['手をはさむなよ。', '安全な道具なんてねえ。使い手しだいだ。', 'ピンを抜いたら迷わず投げろよ。'], sell: ['こりゃいい鋼だ。', 'ばらせば三つは作れる。', 'いい工具だ。手になじむまで使い込んであるな。'], poor: ['ただで持ってく気か。'], locked: ['素人にゃ渡せねえ。'], levelup: ['もう素人じゃねえな。好きに見ていけ。', 'あんたなら使いこなせるだろ。特製の筒も並べておくぜ。'] },
     base: [],
-    rota: [['@throw:frag', 2, 1], ['@throw:smoke', 1, 1], ['@throw:flash', 1, 1], ['@throw:fire', 1, 1], ['@throw:decoy', 1, 1], ['@throw:gas', 1, 2], ['@throw:flare', 1, 1], ['@kit', 6, 1], ['@hard', 2, 1], ['@tool', 1, 1], ['@ind', 1, 2]],
+    rota: [['@throw:frag', 2, 1], ['@throw:smoke', 1, 1], ['@throw:flash', 1, 1], ['@throw:fire', 1, 1], ['@throw:decoy', 1, 1], ['@throw:gas', 1, 2], ['@throw:flare', 1, 1], ['@kit', 8, 1], ['@hard', 2, 1], ['@tool', 1, 1], ['@ind', 1, 2]],
   },
   yura: {
     id: 'yura', name: 'ユラ', title: '古物と噂', color: '#b06a86', service: 'rumor', rate: 0.5, buys: ['key', 'doc', 'book', 'elec', 'jewel', 'art', 'coll', 'souv', 'toy'],

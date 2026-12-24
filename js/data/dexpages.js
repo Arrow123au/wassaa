@@ -248,4 +248,22 @@ export const PAGES = Object.freeze({
     Bl5Q w1hz S88U dKTp 1IwN ONbg CI0f 1ocU ThUY DIhe _2nu VPYW aNjg BaKL 6YAc pzI0 eDhb 6hOE
     72OQ H5TS lAZg FkiL cCD4 G65Z VhVF x-Yl XdHM v8Y6 xZnf 0v8Z Tdtq 7fih
   `),
+  // 渡りの支度: 255 items
+  '!015': table(`
+    IKLi bFCk hSU5 cxBP vrjy g1oO YKLK E_KK Otwv tLT2 tVz4 xm48 rG7p h0lr X9_U 4K5G VMSI 6F4V
+    cN8- 3zY- rogr -i7q iKDy wNCb boO_ Dgrk aCv9 8fCQ TXkn VVTz B0uB zi3L ovQ7 tixQ ApI9 Fa5f
+    1d70 96lb eucE ybGi YFXr 7GXd la1t oFro 5Geh WOSm ltZm jm5f eJKt wTcz -cUr CZYt dL4d vsqU
+    Yke3 28aN IQAy JGWr eaYt _ysx O8Bv JQ8t pGfi jSWM pldv YmZd 7wT0 SZHA zGkZ zcWJ dXNw LEfU
+    E0rf SboS zI6s HjCU afYw N8Sq K3iW BVWz HeyE YPQQ LOd7 3JAZ cpRb R0hT 9g8j Nv3R bzTr riR4
+    _YH_ lbHH _dwC Qt6T WZ2q QFQ2 QG2i T_p0 79YJ Onb6 04Wt kksD XUbg mVtu T0r4 tw37 Z__V M9rk
+    gcGr 5AqY 4hUV vFnh kaWw 5X8f Z8Gc d9G0 XVJU S_7e oZoR 51-f 5Et3 HnnD rFyV 5VPm CQAa GKqL
+    3nYl -g4M J4xJ 7X2S Ma2d YhSg 6ic5 wdOQ PdoM cvzF GpJd 8pTK maDi _p7F HzuH 1BLp cu4A vEEy
+    AeLy tC1R 6JpB YZ4r YkAa Gwmp KkRe OZx9 ru9V bZWp ApfS -qG9 3OBK G4ep pSE2 whxE qz7f -lKe
+    ReoP zdg3 Ktpg 7SYA l5aY Bs60 Rxxa PNwk td9D vtvd RyF0 arro Lk8m uOGI qglm fNzX HdbJ kVgz
+    43x5 yNb8 _rzH jVdo eyLu WsVa 6mt- 6r8F 35d7 1W-g dOMt GRN4 Hnsk HFLh O4qN abWp 3yxT M99C
+    wH_2 i0eM QRGe -rCN H-0y fail gbOi kGbf Tkig 8sI9 vN-Y 7to3 Z46p AiS_ ku-b 0RWp EiKH a_ai
+    9UHT WDxO kGqB 4X9P 3VNZ en_l BVHo NT87 KHcq B8li 8o1f Zdfr ITFs 2FoS MbM5 B7LQ wNPL levk
+    309l 47tK V3kI uB92 NeqY FL60 Z4Xo bxJX wBoh ykKM R2Vv -qKR CuM5 H5_g w99p 3QAt xG8A 5SHl
+    ypzM pmwQ qhue
+  `),
 });

@@ -19,6 +19,7 @@ const DONE = [
   ['field', '!012', 216, 'f738aa86d29d8e25781f157e75680342657be7fdfe6fbf947bd1a2dbd053a4fe'],
   ['wear', '!013', 275, '4c3c7d555839735c56cd2811747bb5bcb71378f07dec7bfc79678dfacc9cf403'],
   ['guns', '!014', 230, '14e006493adc96f347c432a6c4cacdea84b181d1f91e78d044d74c0cc1657b34'],
+  ['parts', '!015', 255, '109147032c2b4497703dff1ac4d5ca58352830f5c2afeda572c9e658e390e3c7'],
 ];
 
 test('every finished module keeps its quotas, and nothing in it is a copy of another thing', () => {

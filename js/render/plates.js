@@ -9,5 +9,6 @@ import './ico_trekbook.js';
 import './ico_trekfield.js';
 import './ico_trekwear.js';
 import './ico_trekguns.js';
+import './ico_trekparts.js';
 import './ico_tidetown.js';
 import './ico_tiderare.js';
