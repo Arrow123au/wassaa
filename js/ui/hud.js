@@ -37,6 +37,7 @@ import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { drawSign, signNo } from './pingmarks.js';
+import { Mates } from './matesui.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -55,6 +56,7 @@ const INTRO_TIME = 4.2;
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
 const KEY_ROW = 172;                              // px: the names of three keys, to the left of the weapon card
+const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 168, LYING_LOW = 560;     // px: width of the list of the others at most and at least, of the guide in two lines beside it; a lower window is a phone on its side
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
@@ -151,6 +153,7 @@ let inited = false;
 let cur = null;               // raid the HUD was begun for
 let touchUI = false;          // coarse pointer device (phone / tablet)
 let touchCls = null;          // last value of the root 'touch' class (mirrors Input.state.touch)
+let mates = 0;                // how many others are in this raid; 0 = he plays alone, and matesui.js is asked nothing
 let hand = '';                // what the player holds: 'pad', 'touch' (a phone) or 'keys'; it decides which words and pictures stand here
 const E = {};                 // element refs
 
@@ -163,6 +166,8 @@ const pCat = new Uint8Array(PING_N), pSeen = new Uint8Array(PING_N), pFac = new 
 const pX = new Float32Array(PING_N), pY = new Float32Array(PING_N);   // world point of the noise
 const chX = new Float32Array(CH_N), chY = new Float32Array(CH_N), chA = new Float32Array(CH_N), chK = new Uint8Array(CH_N);
 let chN = 0;
+const arX = new Float32Array(PING_N), arY = new Float32Array(PING_N);   // middle of the arcs at the edge that tell of a noise beyond the picture
+let arN = 0;
 const EP = [0, 0];                              // edgePoint() result
 const wAng = new Float32Array(WEDGE_N), wAge = new Float32Array(WEDGE_N).fill(99), wAmt = new Float32Array(WEDGE_N);
 const wX = new Float32Array(WEDGE_N), wY = new Float32Array(WEDGE_N), wR = new Float32Array(WEDGE_N);   // circle around the drawn wedge
@@ -196,7 +201,7 @@ let colH = 0;            // last measured column height
 let lineSeq = 0;         // creation order of toast / feed lines
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
 let tipThru = false;     // the runner stands under the tip card
-const colB = [0, 0, 0], colL = [0, 0, 0], colR = [0, 0, 0];
+const colB = [0, 0, 0, 0], colL = [0, 0, 0, 0], colR = [0, 0, 0, 0];
 let colN = 0;            // visible column blocks (see fitColumn)
 let portrait = false;
 
@@ -508,6 +513,7 @@ function syncLayout(force) {
     let tcW = tcFit();
     if (tcW < 210) { stW = Math.max(132, stW - (210 - tcW) / 2); tcW = tcFit(); }
     tcW = Math.max(180, tcW);
+    if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; }
     set('--st-w', stW);
     set('--tc-top', top);
     set('--tc-w', tcW);
@@ -517,7 +523,8 @@ function syncLayout(force) {
     exY = Math.min(h / 2 + 84, wpTop - 8 - exR);
     colMax = exY - exR - 10;
     // kill feed: top-right band between the timer strip and the corner buttons when wide enough, else in the column
-    const bandL = w / 2 + tcW / 2 + 8;
+    let bandL = w / 2 + tcW / 2 + 8;
+    if (mates) bandL = matesLying(h, top, stL, stW, bandL, tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r, thumbs, gap);
     let bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
     for (const c of about) if (c.x > w / 2 && c.y - c.r - 6 < top + FEED_ROWS) bandR = Math.min(bandR, c.x - c.r - 8);
     feedBand = bandR - bandL >= 160;
@@ -549,11 +556,11 @@ function syncLayout(force) {
     set('--st-w', clamp((inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL, 140, 420));
     const tcTop = top + 74;            // under the status block, which spans the width here
     set('--tc-top', tcTop);
-    set('--tc-w', Math.min(300, 2 * (right - w / 2)));
+    set('--tc-w', mates ? matesUpright(w, sf, tcTop, right) : Math.min(300, 2 * (right - w / 2)));
     colTop = tcTop + 82;
     let cTop = wpTop;
     for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
-    colMax = cTop - 8;
+    colMax = cTop - 8 - (pad ? PAD_ROW : 0);
     colW = tipW = Math.min(380, w - sf.l - sf.r - 24);
     // extraction countdown: head of the column (the column moves down while it shows), smaller where that would leave no room
     // for a message between it and the buttons (a phone upright, with the bars of a browser)
@@ -639,6 +646,40 @@ function syncLayout(force) {
   if (mapOn) mapCompose = true;
 }
 
+/**
+ * The list of the others, held upright: left of the clock. One line of it fits there; two or three also need the rows beside the way out, and where the
+ * window has no room for both, clock and way out step to the right, the way out in two lines. Returns the width of the two.
+ */
+function matesUpright(w, sf, y, right) {
+  const x = sf.l + 12, wide = Math.min(300, 2 * (right - w / 2)), beside = w / 2 - wide / 2 - 8 - x, slim = mates > 1 && beside < 150;
+  const tw = slim ? Math.min(GUIDE_SLIM, right - x - 8 - MATES_LEAST) : wide;
+  root.classList.toggle('tc-slim', slim);
+  root.style.setProperty('--tc-x', Math.round(slim ? right - tw / 2 : w / 2) + 'px');
+  Mates.layout(x, y, Math.min(MATES_W, slim ? right - tw - 8 - x : mates > 1 ? beside : w / 2 - 62 - x));   // 62: half the clock while the white tide takes its toll
+  return tw;
+}
+
+/**
+ * … on its side: under the status block where that is out of the way of the hands and of the fight (a tablet, a window). A phone has its only free place
+ * between the clock and the corner buttons, above those for throwing; where that is too low for lines with a name they are half as high (mini).
+ * Returns where the band is free to the right of it.
+ */
+function matesLying(h, top, stL, stW, bandL, bandR, thumbs, gap) {
+  const y = top + 74, [l, r] = gap(thumbs, y, y + mates * 30 + 6, 8);
+  if (h >= LYING_LOW && l <= stL && r >= stL + stW) { Mates.layout(stL, y, Math.min(214, stW)); return bandL; }
+  /** Width of a box from bandL and top down to y1 that stays 4 px clear of every button. */
+  const upTo = (y1) => {
+    let x = bandR - 8;
+    for (const c of thumbs) { const dy = Math.max(0, c.y - y1), q = c.r + 4; if (c.x > bandL && dy < q) x = Math.min(x, c.x - Math.sqrt(q * q - dy * dy)); }
+    return Math.floor(Math.min(MATES_W, x - bandL));
+  };
+  let wide = upTo(top + mates * 25 + 6), mini = false;
+  if (wide < MATES_LEAST) { wide = upTo(top + mates * 15 + 4); mini = true; }
+  if (wide < MATES_LEAST) wide = 0;
+  Mates.layout(bandL, top, wide, mini);
+  return wide ? bandL + wide + 8 : bandL;
+}
+
 /** Is a tip card up (or aside for a message, for a moment)? */
 const tipUp = () => !!tips && tipIdx >= 0 && !tipOff;
 /** Rows the camera keeps the player in: below the tip card while one is up (landscape), else below the timer strip. */
@@ -700,9 +741,9 @@ function fitColumn() {
     h = E.col.offsetHeight;
   }
   colH = h;
-  // visible blocks (tip card, toasts, column feed): bottom edge, left and right edge from the centre, for the prompt check
+  // visible blocks (tip card, toasts, column feed, the word that the line is gone): bottom edge, left and right edge from the centre, for the prompt check
   colN = 0;
-  for (const el of [E.tip, E.toasts, feedInCol ? E.feed : null]) {
+  for (const el of [E.tip, E.toasts, feedInCol ? E.feed : null, mates ? Mates.block : null]) {
     if (!el || el.hidden || !el.firstChild) continue;
     const bh = el.offsetHeight;
     if (!bh) continue;
@@ -767,6 +808,14 @@ function promptBlocked(txt) {
   return false;
 }
 
+let inHW = -1, inY0 = 0, inY1 = 0;   // half the width of the intro card, its upper and its lower edge; -1: not measured since it was placed
+/** Does a box of half size hw × hh at (x, y) touch the intro card? */
+function introHit(x, y, hw, hh) {
+  if (!introOn) return false;
+  if (inHW < 0) { inHW = E.intro.offsetWidth / 2; inY0 = E.intro.offsetTop; inY1 = inY0 + E.intro.offsetHeight; }
+  return Math.abs(x - LZ.prW / 2) < hw + inHW && y + hh > inY0 && y - hh < inY1;
+}
+
 /** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden). */
 function placeIntro() {
   const el = E.intro;
@@ -776,6 +825,7 @@ function placeIntro() {
     root.style.setProperty('--in-h', Math.max(80, Math.round(b.h)) + 'px');
     el.classList.toggle('narrow', b.w < 300);
     root.classList.toggle('intro-hide', hide);
+    inHW = -1;
   };
   const need = () => el.scrollHeight;
   el.classList.remove('compact');
@@ -1313,12 +1363,12 @@ function updateButtons(raid, p) {
   }
   let pOn = !!txt && !promptBlocked(txt);
   // the view looks ahead and may bring the player under the words beside the button: they go above the weapon card, and stay there
-  if (pOn && !PR.low && !portrait && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, 14)) { promptAway = true; pOn = !promptBlocked(txt); }
+  if (pOn && !PR.low && !portrait && standsAt(raid.player, PR.x0, PR.y0, PR.x1, PR.y1, 14)) { promptAway = true; pOn = !promptBlocked(txt); }
   const low = pOn && PR.low;
   if (pOn !== promptOn || low !== promptLow) { promptOn = pOn; promptLow = low; root.classList.toggle('pr-low', low); show(E.prompt, pOn); }
   if (pOn && PR.one !== promptOne) { promptOne = PR.one; E.prompt.classList.toggle('one', PR.one); }
   // upright, and without touch controls, there is no other place for them: while he stands there they let him through
-  const thru = pOn && standsAt(raid, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 16 : 12);
+  const thru = pOn && standsAt(raid.player, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 16 : 12);
   if (thru !== promptThru) { promptThru = thru; E.prompt.classList.toggle('thru', thru); }
 
   // treatment: what would be used, how many are left, why, and how urgent it is
@@ -1457,7 +1507,8 @@ function updateTints(raid, p, dt) {
 /* ------------------------------------------------------------------------------------------------
  * Toasts / feed / intro / tips
  * ---------------------------------------------------------------------------------------------- */
-function addLine(list, box, max, text, kind, life, icon) {
+/** icon: markup of the picture in front of it; html: the line itself where it is not plain text (js/ui/matesui.js: names in it are no signs). */
+function addLine(list, box, max, text, kind, life, icon, html) {
   if (kind === 'rare') { addRare(text, life); return; }
   const last = list.length ? list[list.length - 1] : null;
   if (last && last.msg === text && last.t < life * 0.6) {
@@ -1469,8 +1520,8 @@ function addLine(list, box, max, text, kind, life, icon) {
   }
   const el = document.createElement('div');
   el.className = 'ln ' + (kind || 'info');
-  el.innerHTML = (icon ? svg(icon, 'f') : '') + '<span class="ln-t"></span><span class="ln-n num"></span>';
-  el.querySelector('.ln-t').innerHTML = signed(text, textHTML);
+  el.innerHTML = (icon || '') + '<span class="ln-t"></span><span class="ln-n num"></span>';
+  el.querySelector('.ln-t').innerHTML = html || signed(text, textHTML);
   box.appendChild(el);
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
@@ -1547,6 +1598,7 @@ function showIntro(raid) {
 function endIntro(now) {
   if (!introOn) return;
   introOn = false;
+  if (cur && (cur.trial || cur.line?.trial)) HUD.toast('試し歩き。装備は減らず、品も持ち帰れない', 'tip');
   root.classList.remove('intro-hide');
   if (now) { show(E.intro, false); return; }
   E.intro.classList.add('out');
@@ -1615,18 +1667,18 @@ function camOf(raid) {
   return CAM;
 }
 
-/** Is the player drawn in this box of the screen, or within m px of it? */
-function standsAt(raid, x0, y0, x1, y1, m) {
-  const c = camOf(raid);
+/** Is somebody drawn in this box of the screen, or within m px of it? */
+function standsAt(a, x0, y0, x1, y1, m) {
+  const c = cur && camOf(cur);
   if (!c || !(c.zoom > 0)) return false;
-  const x = (raid.player.x - c.x) * c.zoom + c.vw / 2, y = (raid.player.y - c.y) * c.zoom + c.vh / 2;
+  const x = (a.x - c.x) * c.zoom + c.vw / 2, y = (a.y - c.y) * c.zoom + c.vh / 2;
   return x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
 }
 
 /** At the edge of the map, and on the smallest phones while he walks, the runner is drawn under the tip card: it lets him through. */
 function seeThrough(raid) {
   if (!raid.cam || !colN) return;
-  const mid = LZ.prW / 2, on = standsAt(raid, mid + colL[0], LZ.colTopCur, mid + colR[0], LZ.colTopCur + colB[0], tipThru ? 7 : 4);
+  const mid = LZ.prW / 2, on = standsAt(raid.player, mid + colL[0], LZ.colTopCur, mid + colR[0], LZ.colTopCur + colB[0], tipThru ? 7 : 4);
   if (on !== tipThru) { tipThru = on; E.tip.classList.toggle('thru', on); }
 }
 
@@ -1644,13 +1696,14 @@ function inView(raid, p, x, y, d2) {
 }
 
 function considerNoise(raid, p, n) {
-  if (!n || n.src === p || n.src?.remote) return;   // what the mates do is no warning
+  if (!n || n.src === p) return;
   const k = n.kind;
   if (k === 'impact') return;
   const cat = k === 'shot' ? 1 : (k === 'step' || k === 'voice') ? 0 : 2;
   const range = earshot(p, n);
   const dx = n.x - p.x, dy = n.y - p.y, d2 = dx * dx + dy * dy;
   if (d2 > range * range || d2 < 18 * 18) return;
+  if (n.src?.remote) { if (mates) Mates.heard(n.src, n.x, n.y); return; }   // what the others do is no warning
   // a seen source needs no ping, unless it is off-screen or under the HUD bands (landscape: north / south)
   const seen = !!(n.src && n.src.seenByPlayer && !n.src.dead);
   if (seen) { if (!offScreen(raid, n.x, n.y)) return; }
@@ -1751,6 +1804,7 @@ function drawCues(raid, dt) {
   const z = cam.zoom || 1, vw = cam.vw || cvW, vh = cam.vh || cvH;
   const p = raid.player;
   const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
+  arN = 0;
   collectChevrons(raid, cam, z, vw, vh, sx, sy);
   collectDanger(raid, p, dt);
   if (nadeN > 0 !== alarm) { alarm = nadeN > 0; root.classList.toggle('alarm', alarm); }   // messages step back while a fuse burns
@@ -1827,6 +1881,7 @@ function drawCues(raid, dt) {
       edgePoint(sx, sy, c, s, 10, vw, vh);
       const er = Math.hypot(EP[0] - sx, EP[1] - sy), hs = 15 / er;
       if (er > R + 24) {   // (an edge that close to the ring adds nothing)
+        arX[arN] = EP[0]; arY[arN++] = EP[1];
         ctx.globalAlpha = a * 0.55; ctx.strokeStyle = C_SHADE; ctx.lineWidth = 8;
         ctx.beginPath(); ctx.arc(sx, sy, er, ang - hs, ang + hs); ctx.stroke();
         ctx.globalAlpha = a * 0.9; ctx.strokeStyle = cat === 1 ? C_RED : cat === 0 ? C_BONE : C_OCHRE; ctx.lineWidth = 4;
@@ -2163,6 +2218,26 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
     }
   }
   return false;
+}
+
+/**
+ * Would a pin of the others (half size hw × hh) at (x, y) cover a control, words, a countdown, the flare, the cross of the mouse, or anything that tells of
+ * danger: a mark round the runner, an enemy's arrow or a noise at the edge, a wedge? The mates are the first to make room.
+ */
+function pinHit(x, y, hw, hh) {
+  if ((nadeN || hzKind || rdA ? spotTaken(x, y, 2, hw, hh) : ctlHit(x, y, 2, hw, hh)) || introHit(x, y, hw + 4, hh + 4)) return true;
+  for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < hw + 15 && Math.abs(y - chY[i]) < hh + 15) return true;
+  for (let i = 0; i < arN; i++) if (Math.abs(x - arX[i]) < hw + 17 && Math.abs(y - arY[i]) < hh + 17) return true;
+  for (let i = 0; i < WEDGE_N; i++) {
+    if (wAge[i] < WEDGE_LIFE && Math.hypot(Math.max(0, Math.abs(x - wX[i]) - hw), Math.max(0, Math.abs(y - wY[i]) - hh)) < wR[i] + 2) return true;
+  }
+  if (flOn && Math.abs(x - flX) < hw + FL_W + 4 && Math.abs(y - flY) < hh + FL_H + 4) return true;
+  const dx = x - LZ.prW / 2;
+  for (let i = 0; i < colN; i++) if (dx + hw > colL[i] - 4 && dx - hw < colR[i] + 4 && y - hh < LZ.colTopCur + colB[i] + 4) return true;
+  if ((exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6) return true;
+  if (msgOn && Math.abs(dx) < hw + 130 && Math.abs(y - LZ.exY) < hh + 28) return true;
+  const mouse = Input.state.mouse;
+  return !!(mouse && mouse.active && Math.abs(x - lay(mouse.x)) < hw + 30 && Math.abs(y - lay(mouse.y)) < hh + 30);
 }
 
 /** Edge marker toward the burning supply flare. It steps aside for damage wedges and is gone once the crate is reached. */
@@ -2522,6 +2597,7 @@ function updateMapList(raid) {
     const label = d.copied ? '記録を持って脱出' : d.held ? '品を忘れずに脱出' : d.left ? '置いた品を拾い直す' : d.site.zone + 'の|' + d.site.box + 'を|' + (d.final ? '開けて回収' : '最後まで調べる');
     h += '<h4 class="hm-h dive">調査・' + esc(d.title) + '</h4><p class="hm-p">' + phrase(label) + '</p>';
   }
+  if (mates) h += Mates.rows();
   if (know.keys.length || know.master || know.other) {
     h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
     for (const q of know.keys) h += '<div class="hm-row k"><i>' + q.n + '</i><span class="ml-n">' + esc(q.name) + '</span><span class="ml-l">' + esc(q.box) + '</span>' + metres(q.dist) + '</div>';
@@ -2580,6 +2656,7 @@ function updateMap(raid, dt, slow) {
   const p = raid.player;
   const k = mapS / TILE;
   const x = Math.round(mapOX + p.x * k), y = Math.round(mapOY + p.y * k);
+  if (mates) Mates.chart(k, mapOX, mapOY, mapView.bw, mapView.bh, x, y);
   let ri = Math.round(p.face * 90 / Math.PI) % 180;
   if (ri < 0) ri += 180;
   if (x !== mapMeX || y !== mapMeY || ri !== mapMeRot) {
@@ -2611,6 +2688,7 @@ function resetCaches() {
 
 function resetDom() {
   if (!E.st) return;
+  if (mates) { Mates.end(); mates = 0; root.classList.remove('tc-slim'); root.style.removeProperty('--tc-x'); }
   show(E.ex, false); show(E.lock, false); E.msg.className = 'hud-msg';
   show(E.end, false); E.end.className = 'hud-end';
   show(E.intro, false); introOn = false;
@@ -2624,6 +2702,15 @@ function resetDom() {
   E.clock.classList.remove('warn', 'tide');
   E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
+
+/** What matesui.js uses of this module. */
+const LENT = {
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh), fit: fitColumn,
+  get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
+  toast: (text, kind) => HUD.toast(text, kind),
+  /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
+  line: (hard, key, cls, pic, html) => (hard ? addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html) : addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html)),
+};
 
 const handNow = () => (Input.state.pad ? 'pad' : Input.state.touch || (touchUI && !Keys.state.used) ? 'touch' : 'keys');
 
@@ -2639,6 +2726,7 @@ function beginRaid(raid, intro) {
   handChanged(handNow());
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
   if (raid.player) recount(raid.player);
+  if (raid.party && raid.party.length > 1) mates = Mates.begin(raid, LENT);
   if (intro) {
     showIntro(raid);
     tips = !!(G.profile && G.profile.flags && G.profile.flags.tutorial);
@@ -2734,6 +2822,7 @@ export const HUD = {
     if (raid.state === 'play' && !raid.paused) scanNoises(raid);
     drawCues(raid, cueDt);
     updateFlare(raid, p);
+    if (mates) Mates.update(cueDt);
     if (mapOn) updateMap(raid, dt, slow);
   },
 
@@ -2779,7 +2868,7 @@ export const HUD = {
    */
   feed(text, kind) {
     if (!E.feed || !text) return;
-    addLine(feeds, E.feed, FEED_MAX, String(text), kind || 'info', FEED_LIFE, kind === 'good' ? IC.kill : IC.dot);
+    addLine(feeds, E.feed, FEED_MAX, String(text), kind || 'info', FEED_LIFE, svg(kind === 'good' ? IC.kill : IC.dot, 'f'));
   },
 
   /**
@@ -2793,7 +2882,7 @@ export const HUD = {
     const t = String(msg);
     // long lines (first-raid coaching) stay up long enough to read
     const life = k === 'rare' ? 6.5 : clamp(1.2 + t.length * (k === 'tip' ? 0.11 : 0.085), TOAST_LIFE, k === 'tip' ? 7 : 6) + (k === 'bad' ? 1 : 0);
-    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, k === 'tip' ? IC.lamp : null);
+    addLine(toasts, E.toasts, TOAST_MAX, t, k, life, k === 'tip' ? svg(IC.lamp, 'f') : '');
   },
 
   nextGuide,
@@ -2824,7 +2913,7 @@ export const HUD = {
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
       danger: { nades: nadeN, cloud: hzKind, radio: !!rdA, marks: Array.from({ length: spotN / 3 }, (_, i) => Array.from(spots.subarray(i * 3, i * 3 + 3), Math.round)) }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
-      flare: flOn ? [flX, flY, flDist] : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
+      flare: flOn ? [flX, flY, flDist] : null, mates: mates ? Mates.dbg() : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 
   /** Raid over: hide everything and reset state. */
