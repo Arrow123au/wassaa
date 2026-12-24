@@ -35,6 +35,7 @@ export function coopRow(p) {
 let lobby = null, timer = 0, turn = 0;                           // the meeting; its beat; which opening of the line is still wanted
 let s = null, shown = '', barred = false, leaving = false;       // the sheet, what is on it, whether there is no line, whether he is being asked if he means to leave
 let walked = '', pressed = 0, last = null;                       // the map of the last walk; when he said ready; what the last look showed
+let copied = { at: -Infinity, ok: true };                        // when the invitation was copied last, and whether that worked. Said in the sheet: a toast lies under its dark
 
 /** Milliseconds that never run backwards and go on while the device sleeps, which performance.now() does not do everywhere. */
 const clock = (() => {
@@ -148,12 +149,13 @@ async function invite(code) {
   const text = 'FOGLINEの部屋で待っている。出撃の画面の「仲間と歩く」で、コード ' + code;
   let ok = true;
   try { await navigator.clipboard.writeText(text); } catch (e) { ok = byHand(text); }
-  App.toast(ok ? '招待の文を写した。仲間に送る' : '写せなかった。コード ' + code + ' を仲間に伝える', ok ? 'good' : 'warn');
+  copied = { at: clock(), ok };
+  draw();
 }
 /** Where a page in a frame may not use the clipboard: out of a field, as people do it. */
 function byHand(text) {
   const f = document.createElement('textarea'), had = document.activeElement;
-  f.value = text; f.readOnly = true; f.className = 'co-out'; s.root.append(f); f.select();
+  f.value = text; f.readOnly = true; f.className = 'co-out'; document.body.append(f); f.select();
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) { /* not there either */ }
   f.remove(); if (had) had.focus({ preventScroll: true });
@@ -180,7 +182,7 @@ const whom = (n) => (n.mine ? 'この端末' : folk(n.who));
 const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"') + '>' + svg(sign) + ph(text) + '</p>';
 /** Above everything else: the line itself, or what has gone wrong last. */
 const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.line === 'cut' && v.state !== 'room' ? lineHTML('clock', 'つなぎ直している…')
-  : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note)) : '');
+  : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note)) : '');
 const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
 
 /** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. */
@@ -254,8 +256,8 @@ function listFoot(v) {
   return '<button class="btn ghost" type="button" data-close>閉じる</button>' + button('make', '部屋を作る', open ? '' : 'primary', v.line !== 'ok');
 }
 
-const COPIES = COPY + '招待の文を写す', waits = (v) => v.lead && v.step.what === 'alone';                                       // alone: then this is the thing to do
-function headHTML(v) { return '<h3 class="dlg-title">部屋 <b class="num">' + v.code + '</b></h3>' + (v.places.length < MOST && !waits(v) ? button('copy', COPIES, 'small') : ''); }
+const justNow = (ms) => clock() - copied.at < ms, copies = () => (copied.ok && justNow(2500) ? svg('check') + '写した' : COPY + '招待の文を写す'), waits = (v) => v.lead && v.step.what === 'alone';                                       // alone: then this is the thing to do
+function headHTML(v) { return '<h3 class="dlg-title">部屋 <b class="num">' + v.code + '</b></h3>' + (v.places.length < MOST && !waits(v) ? button('copy', copies(), 'small') : ''); }
 const STATE = { raid: ['deploy', '出撃中'], quiet: ['clock', '通信待ち'], lead: ['star', 'まとめ役'], ready: ['check', '準備よし'], busy: ['', '準備中'] };
 function placeHTML(p) {
   if (!p) return '<li class="none"><i></i><span>空き</span></li>';
@@ -279,5 +281,5 @@ function roomFoot(v) {
   if (leaving) return button('stay', '戻る', 'ghost') + button('out', '部屋を出る', 'danger');
   const { what } = v.step, asking = what === 'asking';            // closed: where he cannot go, there is nothing to be ready for
   return button('leave', '部屋を出る', 'ghost', asking) + (!v.lead ? button('ready', v.ready ? '準備を取り消す' : '準備よし', v.ready ? '' : 'primary', asking || (what === 'closed' && !v.ready), FIRST)
-    : waits(v) ? button('copy', COPIES, 'primary', false, FIRST) : button('go', '出撃する', 'primary', what !== 'go', FIRST));
+    : waits(v) ? button('copy', copies(), 'primary', false, FIRST) : button('go', '出撃する', 'primary', what !== 'go', FIRST));
 }

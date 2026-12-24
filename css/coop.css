@@ -49,7 +49,7 @@
 /* the room */
 .co-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
 .co-h .num { margin-left: 4px; color: var(--good); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: .1em; }
-.co-h .btn { min-height: 44px; }
+.co-h .btn { min-width: 132px; min-height: 44px; }
 @media (max-width: 350px) { .co-h .num { font-size: 26px; } .co-h .btn { gap: 6px; padding: 0 9px; font-size: 12.5px; } }
 .co-places { display: grid; gap: 5px; list-style: none; }
 .co-places li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 12px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }

@@ -45,7 +45,7 @@ async function standIn([name, level]) {
   const { Link } = await import('./js/net/link.js'), { G, App, Screens } = window.__fog, p = G.profile;
   Object.assign(p.flags, { tutorial: false, callsign: name }); Object.assign(p.stats, { raids: 7 }); p.level = level; p.settings.vol = 0;
   window.__saves = 0; App.save = () => { window.__saves++; return true; };
-  window.__walks = []; window.__said = []; const toast = App.toast; App.toast = (t, k) => { window.__said.push(t); return toast(t, k); };
+  window.__walks = [];
   App.partyHash = (g) => (Math.imul(g.seed, 31) + g.map.length * 7 + g.party) >>> 0;
   App.startParty = (go, over) => {
     window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, trial: go.trial, me: go.me, seats: go.seats, names: go.names }); App.show('title');
@@ -144,8 +144,10 @@ async function touch(check) {
     await a.evaluate((no) => { navigator.clipboard.writeText('').then(() => { if (no) navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); }, spoil); await a.waitForTimeout(60);
     await a.bringToFront(); await a.tap(act('copy')); await a.waitForTimeout(150);
     const got = await a.evaluate(() => navigator.clipboard.readText()).catch((e) => String(e));
-    check(got.includes(code) && got.includes('仲間と歩く') && !/ナギサ/.test(got), 'the invitation is copied ' + how, got);
+    check(got.includes(code) && got.includes('仲間と歩く') && !/ナギサ/.test(got) && await a.locator(act('copy')).innerText() === '写した', 'the invitation is copied ' + how + ', and the button says so', got);
   }
+  await a.evaluate(() => { window.__copy = document.execCommand; document.execCommand = () => false; }); await a.tap(act('copy'));
+  check(await says(a, /写せなかった。コードを仲間に伝える/) && await a.locator(act('copy')).innerText() === '招待の文を写す', 'refused altogether: it says what to do instead');
   // the other one finds the room
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b);
   check(/ナギサ の部屋/.test(await text(b)) && (await text(b)).includes(code) && /1\/4人/.test(await text(b)), 'the room stands in the list of the other');
