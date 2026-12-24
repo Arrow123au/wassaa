@@ -68,7 +68,7 @@ test('they come more often, and a second rival with them', () => {
 
 test('with every wave comes a patrol of wardens: together, from out of sight, to make its round where one of the people is', () => {
   for (const map of PLACES) for (const n of [1, 2, 3, 4]) {
-    const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[n], WAVES = 12, cap = foes(r).filter((a) => a.faction === 'warden').length + Math.ceil(3 * most); let sent = 0;
+    const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[map][n], WAVES = 12, cap = foes(r).filter((a) => a.faction === 'warden').length + Math.ceil(3 * most); let sent = 0;
     alone(r);
     for (let i = 0; i < WAVES; i++) {
       const had = r.spawned, at = r.strayPoints[i % r.strayPoints.length]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements();
@@ -91,12 +91,12 @@ test('who is gone is not looked for any more: the patrols are as large as for th
     for (const a of r.enemies) if (a) a.dead = true;
     const had = r.spawned, at = r.strayPoints[0]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements(); sizes.push(r.enemies.slice(had).filter((a) => a.faction === 'warden').length);
   }
-  assert.deepEqual(sizes, [4, 3, 2, 1].map((n) => COOP.patrol[n]));
+  assert.deepEqual(sizes, [4, 3, 2, 1].map((n) => COOP.patrol.shipyard[n]));
 });
 
 test('the longest raid of four does not bring more enemies than the line has numbers for', () => {
   for (const map of PLACES) {
-    const r = start(map, 11, { party: 4 }), waves = 1 + Math.floor((r.timeLimit - 90 - RAID.reinforceFirst[0]) / (RAID.reinforceEvery[0] * COOP.wave[4])), most = r.settled + waves * (1 + (r.map.def.wave || [1, 2])[1] + COOP.patrol[4]);
+    const r = start(map, 11, { party: 4 }), waves = 1 + Math.floor((r.timeLimit - 90 - RAID.reinforceFirst[0]) / (RAID.reinforceEvery[0] * COOP.wave[4])), most = r.settled + waves * (1 + (r.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[map][4]));
     assert.ok(most <= FOES, `${map}: ${r.settled} at first, up to ${most} after ${waves} waves`);
   }
 });

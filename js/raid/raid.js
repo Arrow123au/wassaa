@@ -874,7 +874,7 @@ export class Raid {
       const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
-    const patrol = this.co ? COOP.patrol[people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
+    const patrol = this.co ? COOP.patrol[this.map.id][people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
     if (patrol && far.length && this.countAlive('warden') < this.posted + 3 * patrol) this.sendPatrol(this.rng.pick(people), far, patrol);
     const alive = this.countAlive('stray');
     if (alive >= this.strayCap || !far.length) return;
