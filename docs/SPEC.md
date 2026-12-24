@@ -313,7 +313,7 @@ The port keeps its original 120×90 area in the northwest. A full raid lasts 900
 3–5 strays per wave and five rivals. 沖の渡し場 is always open. 赤灯台の舟 opens with probability 0.5. 東検問所 costs 4,000 CR.
 The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 184×152), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 184×152), 黒崎造船所 (`shipyard`, 200×160) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.
@@ -327,6 +327,11 @@ The original 100×80 block connects to the new districts through two fence openi
 A raid lasts 900 seconds, with 83–109 loose items, up to 36 strays, 3–4 per wave, and five rivals.
 油槽船の救命艇 is always open. 社宅の山道 opens with probability 0.5. The 発電機の起動盤 panel in 自家発電所
 calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each available exit requires a 7-second hold.
+
+The shipyard retains the original 110×84 berth, dock and barge route. Two piers to the east and two passages to the south
+connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 42 strays, 3–5 per wave and five rivals.
+沖の係船杭 is always open. 貯木場のいかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
+資材の運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
 
 The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,

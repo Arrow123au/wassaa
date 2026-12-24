@@ -40,6 +40,18 @@ const plans = {
     cache: [161, 110, 5, 6, 'KSW'],
     ride: ['sw_turbine', 'railcar', 50],
   },
+  shipyard: {
+    size: [200, 160], strayCap: 42, groundLoot: [80, 104], wave: [3, 5], water: [114, 92],
+    openings: [[98, 1, 12, 4, '.'], [98, 72, 12, 4, '.'], [50, 83, 7, 1, '.'], [1, 83, 6, 1, ':']],
+    bridgeCover: [[99, 1, 2, 1], [105, 4, 2, 1], [99, 75, 2, 1], [105, 72, 2, 1]],
+    totals: [20, 310, 66, 17, 7],
+    boxes: {
+      mould: 20, propeller: 22, chainworks: 20, rafts: 12, towtank: 24, subshed: 34,
+      bascule: 10, breakers: 20, crewhuts: 18, scrap: 12, boilers: 12,
+    },
+    cache: [169, 126, 2, 9, 'MSW'],
+    ride: ['sw_bridge', 'carrier', 55],
+  },
 };
 
 function paint(rows, [x, y, w, h], tile) {
@@ -72,6 +84,12 @@ for (const [id, spec] of Object.entries(plans)) {
     assert.deepEqual(m.opened, spec.openings.map(r => r.slice(0, 4)));
     const rows = core.rows.slice();
     for (const r of spec.openings) paint(rows, r, r[4]);
+    // On the long sea crossings the edge has low cover. All other opened cells must be bare floor.
+    for (const r of spec.bridgeCover || []) {
+      const [x, y, w, h] = r;
+      assert.ok(spec.openings.some(([i, j, a, b]) => x >= i && y >= j && x + w <= i + a && y + h <= j + b));
+      paint(rows, r, 'c');
+    }
     assert.deepEqual(m.rows.slice(0, h).map(row => row.slice(0, w)), rows);
     for (const [key, value] of Object.entries(core)) {
       if (key === 'rows' || key === 'strayCap') continue;

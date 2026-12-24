@@ -42,8 +42,8 @@ test('Kurosaki Shipyard passes mapcheck, level-5 gate, pathfinding, vault, paid 
   assert.ok(report.ok, report.errors.join('\n'));
   assert.deepEqual(report.warnings, []);
   const map = new GameMap(shipyard);
-  assert.deepEqual([map.id, map.name, map.w, map.h], ['shipyard', '黒崎造船所', 110, 84]);
-  assert.deepEqual(shipyard.extracts.map((e) => e.kind).sort(), ['always', 'chance', 'paid', 'switch']);
+  assert.deepEqual([map.id, map.name, map.w, map.h], ['shipyard', '黒崎造船所', 200, 160]);
+  assert.deepEqual(shipyard.extracts.map((e) => e.kind).sort(), ['always', 'always', 'chance', 'chance', 'paid', 'switch', 'switch']);
   assert.deepEqual(new Set(map.containers.map((c) => c.ch)), new Set(Object.keys(CHAR_TO_KIND)));
 
   // Level-5 unlock gate
@@ -54,12 +54,12 @@ test('Kurosaki Shipyard passes mapcheck, level-5 gate, pathfinding, vault, paid 
   low.flags.map = 'shipyard';
   assert.equal(new Raid({ mapDef: low.flags.map, inv: low.loadout, profile: low, seed: 3 }).map.id, 'port');
 
-  // Every player spawn reaches the floodgate panel and all 4 extracts while vault door is locked
+  // Every player spawn reaches both panels and all 7 extracts while vault door is locked
   const center = (n) => (n + 0.5) * TILE;
   const goals = shipyard.extracts.map(({ rect: [x, y, w, h] }) => [x + Math.floor(w / 2), y + Math.floor(h / 2)]);
   goals.push(...shipyard.switches.map((s) => [s.x, s.y]));
   for (const sp of shipyard.playerSpawns) for (const [x, y] of goals) {
-    const path = findPath(map, center(sp.x), center(sp.y), center(x), center(y), { snap: 0 });
+    const path = findPath(map, center(sp.x), center(sp.y), center(x), center(y), { snap: 0, maxNodes: map.w * map.h });
     assert.deepEqual(path?.slice(-2), [center(x), center(y)], 'path from ' + [sp.x, sp.y] + ' to ' + [x, y]);
   }
 
