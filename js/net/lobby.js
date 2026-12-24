@@ -12,7 +12,7 @@
 //                                          j        seconds since he came, renewed all the time: he is there, and this is who was here first
 //                                          d q r    on a phone, the maps open to him, ready
 //                                          mk m     his claim to be the maker, and the maker's map
-//                                          i        the number of the newest start he knows of
+//                                          i        the number of the last start he has agreed to
 //                                          g k x y  a start: the question, an answer, the signal, why it came to nothing
 //   Where the platform refuses rooms of their own everything stands in the one object in the lobby.
 //
@@ -32,7 +32,7 @@ import { PROTOCOL, roomName, cleanName, decode } from './codec.js';
 
 export const MOST = 4;                                           // people in a room
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', DIGITS = '23456789';  // without I L O 0 1: a code is read aloud and typed in
-const SAY = 1800, QUIET = 10000, LOST = 45000;                   // ms: what I say is renewed; so silent, he is waited for; so silent, he does not count any more
+const SAY = 1800, SOON = 600, QUIET = 10000, LOST = 45000;       // ms: what I say is renewed; the same during a start; so silent, he is waited for; so silent, he does not count any more
 const CLAIM = 1500, TIE = 1000, CROWD = 1000;                    // ms without a maker before the next in line claims; came at once; a fifth is given to settle
 const TAKEN = 1000, SETTLE = 700, FOUND = 4000, JOIN = 12000;    // ms until a new code is free; a room is seen as a whole; there is no such room; there is no line
 const AGREE = 8000, BOUND = 15000, ALONE = 3000, NAP = 3000;     // ms for all to answer; an answer binds; the same without the one who asked; without a tick: I have slept
@@ -44,7 +44,8 @@ export const NAMELESS = '同業者';
 
 export const isCode = (s) => typeof s === 'string' && /^[A-HJKMNP-Z2-9]{4}$/.test(s);
 const int = (v, from, to) => (Number.isInteger(v) && v >= from && v <= to ? v : null);
-const newer = (a, b) => { const d = (a - b) & (LAP - 1); return d > 0 && d < LAP / 2; };
+/** Numbers go round: is a after b? And is it b itself, or one of those shortly before it? */
+const newer = (a, b) => { const d = (a - b) & (LAP - 1); return d > 0 && d < LAP / 2; }, stale = (a, b) => ((b - a) & (LAP - 1)) < 8;
 
 export class Lobby {
   /**
@@ -57,7 +58,7 @@ export class Lobby {
   constructor({ lobby, join, now, rand = Math.random, v, h, d = false, name = '', maps, open, hash, start }) {
     Object.assign(this, { lobby, join, now, rand, h, maps, hash, start });
     this.v = v + '/' + PROTOCOL;
-    this.self = { id: '', n: cleanName(name), d: d ? 1 : 0, q: maps.reduce((q, m, i) => (open.includes(m) ? q | 1 << i : q), 0), mk: 0, r: false, born: 0, heard: 0, raid: false };
+    this.self = { id: '', n: cleanName(name), d: d ? 1 : 0, q: maps.reduce((q, m, i) => (open.includes(m) ? q | 1 << i : q), 0), mk: 0, r: false, i: null, born: 0, heard: 0, raid: false, no: null };
     this.state = 'list';                                         // list, make or enter (at the door), room, raid, end
     this.note = null;                                            // { what, who: [names] }: what has gone wrong last
     this.map = open[0]; this.turn = 0; this.said = new Map(); this.last = now(); this.dead = false;
@@ -66,11 +67,11 @@ export class Lobby {
   }
   clear() {
     this.room = null; this.named = false; this.code = ''; this.people = new Map(); this.offRoom = null;
-    this.top = 0; this.seen = this.done = null;                  // the highest claim; the newest start anybody knows of, and the last one that I have answered
+    this.top = 0;                                                // the highest claim ever seen here
     this.ask = this.ans = this.x = this.y = null;                // my question, the answer that binds me, my signal, my reason
     this.walk = this.orphan = this.crowd = this.found = null;    // how the last walk was; since when: no maker, too many, somebody behind the door
     this.built = -Infinity;
-    Object.assign(this.self, { mk: 0, r: false });
+    Object.assign(this.self, { mk: 0, r: false });               // but not i: whoever comes back must not agree to a number that somebody out there still walks in
   }
 
   // ------------------------------------------------------------------ reading
@@ -101,7 +102,7 @@ export class Lobby {
       let p = this.people.get(peer);
       if (!p) this.people.set(peer, p = { ...d, id: peer, born: d.raid ? EVER : t, word: null, heard: t, ...(d.raid && { mk: null }) });        // mk null: a walker of whom I do not know whether he is the maker
       else if (!d.raid) Object.assign(p, d);
-      p.here = true; p.raid = d.raid; p.f = d.raid ? presence.f : null;
+      p.here = true; p.raid = d.raid; p.no = d.raid ? (decode({ f: presence.f }).follow || {}).raid : null;     // no: the raid he walks in
       const word = d.raid ? presence.p : d.j;
       if (word !== p.word) {
         p.word = word; p.heard = t;
@@ -111,7 +112,6 @@ export class Lobby {
       }
       if (d.raid) continue;
       this.top = Math.max(this.top, d.mk);
-      for (const i of [d.i, d.g && d.g.i]) if (i !== null && (this.seen === null || newer(i, this.seen))) this.seen = i;
     }
     for (const [id, p] of this.people) if (!p.here && t - p.heard > LOST) this.people.delete(id);
   }
@@ -179,10 +179,12 @@ export class Lobby {
   go() {
     const t = this.now(), me = this.self, crew = this.state === 'room' ? this.crew(t) : [];
     if (!crew.length || this.step(t, crew).what !== 'go') return false;
-    this.seen = ((this.seen ?? 0) + 1) % LAP;
+    // A number that nobody here can take for an old one, and not that of a raid in which somebody is still out
+    let i = crew.reduce((n, o) => (o.i !== null && (n === null || newer(o.i, n)) ? o.i : n), null) ?? 0;
+    do i = (i + 1) % LAP; while (crew.some((o) => o.no === (i & 63) || (o.i !== null && stale(i, o.i))));
     // The first seat moves the enemies: a PC or tablet rather than a phone, which darkens and changes to other apps
     const p = crew.filter((o) => !o.raid).sort((a, b) => a.d - b.d || (b === me) - (a === me)).map((o) => o.id);
-    this.ask = { g: { i: this.seen, m: this.map, s: 1 + Math.floor(this.rand() * (2 ** 31 - 1)), p, t: 1 }, until: t + AGREE };
+    this.ask = { g: { i, m: this.map, s: 1 + Math.floor(this.rand() * (2 ** 31 - 1)), p, t: 1 }, until: t + AGREE };
     me.r = true; this.y = this.note = null;
     this.speak(t);
     return true;
@@ -237,7 +239,7 @@ export class Lobby {
     if (this.ans) { this.judge(t, crew); return; }
     const g = this.ask ? this.ask.g : lead && lead !== me && !lead.raid && me.r ? lead.g : null;
     if (!g) return;
-    const mine = g.p.includes(me.id) && g.p.includes(lead.id) && this.opens(me, g.m) && (this.done === null || newer(g.i, this.done));
+    const mine = this.ask || (g.p.includes(me.id) && g.p.includes(lead.id) && this.opens(me, g.m) && (me.i === null || !stale(g.i, me.i)));
     if (mine && t - this.built > 1000) this.answer(g, lead.id);  // building a world takes a while: nobody can make me do it all the time
   }
 
@@ -245,7 +247,7 @@ export class Lobby {
   answer(g, from) {
     let h = 0;
     try { h = this.hash({ map: g.m, seed: g.s, party: g.p.length, trial: true }) >>> 0; } catch (e) { console.error('[lobby]', e); }
-    this.built = this.now(); this.done = g.i; this.note = null;
+    this.built = this.now(); this.self.i = g.i; this.note = null;
     this.ans = { g, from, h, until: this.built + BOUND };
   }
 
@@ -259,7 +261,7 @@ export class Lobby {
       else if (!late.length) { const odd = seats((p) => p.k.h !== h); if (odd.length) this.fail('world', odd, crew); else this.begin(); }
       return;
     }
-    if (who.some((p) => p && p.here && (p.raid ? (decode({ f: p.f }).follow || {}).raid === (g.i & 63) : p.id === from && p.x === g.i))) { this.begin(); return; }
+    if (who.some((p) => p && p.here && (p.raid ? p.no === (g.i & 63) : p.id === from && p.x === g.i))) { this.begin(); return; }
     const lead = this.people.get(from), gone = !lead || !lead.here || lead.raid;
     if (gone) this.ans.until = Math.min(this.ans.until, t + ALONE);              // perhaps the others know more
     if (!gone && !(lead.g && lead.g.i === g.i)) { const y = lead.y && lead.y.i === g.i ? lead.y : null; this.told(y ? y.w : 'off', y ? y.p : [], g, crew); }
@@ -295,7 +297,7 @@ export class Lobby {
     const hall = here && me.mk ? { ...who, c: code, m: this.map, s: Math.min(MOST, this.crew(t).length), o: this.ask || this.x !== null ? 0 : 1 } : who;
     if (!here) { this.say(this.lobby, hall, t); return; }
     const mine = {
-      ...who, c: code, d: me.d, q: me.q, r: me.r ? 1 : 0, i: this.seen, ...(me.mk && { mk: me.mk, m: this.map }),
+      ...who, c: code, d: me.d, q: me.q, r: me.r ? 1 : 0, i: me.i, ...(me.mk && { mk: me.mk, m: this.map }),
       g: this.ask && this.ask.g, k: ans && { i: ans.g.i, h: ans.h }, x: this.x, y: this.y,
     };
     if (this.named) this.say(this.lobby, hall, t);
@@ -304,7 +306,7 @@ export class Lobby {
   /** Everything I have to say in a room, whenever it has changed, and again and again: a word may get lost. */
   say(room, what, t, j = null) {
     const text = JSON.stringify(what), was = this.said.get(room);
-    if (was && was.text === text && t - was.t < SAY) return;
+    if (was && was.text === text && t - was.t < (this.ask || this.ans ? SOON : SAY)) return;
     this.said.set(room, { text, t });
     hush((async () => room.presence({ ...NOTHING, ...what, j }))(), () => this.said.delete(room));
   }

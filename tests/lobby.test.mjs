@@ -34,8 +34,9 @@ function town({ seed = 1, named = true, net = {}, line = { loss: 0 } } = {}) {
   const walk = (p, go, over) => {
     const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null };
     const at = clock.now(), link = new Link({ room: go.room, clock: () => clock.now() / 1000, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: (clock.now() - at) / 1000, foes: [], later: [] } : null }) });
-    p.raids.push({ ...go, at, code: p.lobby.code }); p.link = link;
-    p.home = (o = {}) => { if (!p.link) return; link.stop(); p.link = null; over({ how: 'out', exit: '渡し舟', t: (clock.now() - at) / 1000, alone: false, line: { rtt: 160, rate: 11, gaps: 0 }, ...o }); };
+    const raid = { ...go, at, to: Infinity, code: p.lobby.code };
+    p.raids.push(raid); p.link = link;
+    p.home = (o = {}) => { if (!p.link) return; link.stop(); p.link = null; raid.to = clock.now(); over({ how: 'out', exit: '渡し舟', t: (clock.now() - at) / 1000, alone: false, line: { rtt: 160, rate: 11, gaps: 0 }, ...o }); };
     return true;
   };
   /** Lets time go by; each(t) is called before every step. */
@@ -476,7 +477,7 @@ both('questions that are none of my business, or make no sense', async (o) => {
 
 test('the numbers of the starts go round', async () => {
   const t = await together(2), [a, b] = t.pages;
-  a.lobby.seen = 65534; await t.run(500);
+  a.lobby.self.i = 65534; await t.run(500);
   for (const [n, raid] of [63, 0, 1].entries()) {
     b.lobby.ready(true); await t.run(500);
     assert.equal(a.lobby.go(), true); await t.run(1500);
@@ -493,4 +494,83 @@ both('the highest claim there can be does not block a room', async (o) => {
   assert.deepEqual([lead([a, b]), a.lobby.self.mk], [['Np0', 'Np0'], 9999]);
   for (const p of [a, b]) p.lobby.leave();
   await t.run(300); assert.equal(MOST, 4);
+});
+
+// ------------------------------------------------------------------ evenings
+/** People come, go, fall asleep, lose words, walk and come home, all at random, in every second evening with a fool among them who says whatever he
+ *  likes. Then it is quiet for a minute. What is not as it should be? */
+async function evening(seed, named) {
+  const rng = makeRng(seed * 7919 + (named ? 1 : 2)), line = { loss: 0 }, codes = new Set(), bad = [];
+  const t = town({ seed, named, line, net: { latency: rng.range(30, 350), jitter: rng.range(0, 120), stall: rng.chance(0.3) ? 0.03 : 0, stallMs: 1500 } });
+  const come = () => { const p = t.page('p' + String.fromCharCode(97 + rng.int(0, 25)) + t.pages.length, { lobby: { d: rng.chance(0.5) } }); p.act = t.clock.now() + rng.range(300, 6000); };
+  const here = () => t.pages.filter((p) => p.lobby.state !== 'end');
+  // In the background nothing runs, and nobody hears that page: the others see it gone after a while, or only silent
+  const sleep = (p, now) => {
+    const unseen = rng.chance(0.5), { rooms } = p;
+    p.asleep = true; p.up = now + rng.range(500, rng.chance(0.3) ? 70000 : 12000);
+    for (const r of rooms) { r.unseen = unseen; r.cut(true, unseen); }
+    if (rng.chance(0.7)) t.clock.after(2000, () => { if (p.asleep) for (const r of rooms) t.wire.post({ room: r.name, peer: p.id, k: 'bye' }); });
+  };
+  const wake = (p) => { p.asleep = false; p.every = STEP; for (const r of p.rooms) r.cut(false, r.unseen); };
+  const act = (p, now) => {
+    const { lobby } = p, v = lobby.view(), dice = rng();
+    if (v.code) codes.add(v.code);
+    p.refuse = rng.chance(0.03);
+    if (dice < 0.07) sleep(p, now);
+    else if (dice < 0.1) p.every = rng.pick([STEP, 1000, 1000, 9000]);           // a browser that counts slowly
+    else if (dice < 0.13) line.loss = rng.pick([0, 0, 0.1, 0.3, 0.6]);
+    else if (dice < 0.15 && v.state !== 'raid') { lobby.end(); if (rng.chance(0.7)) come(); }
+    else if (v.state === 'list') {
+      const open = v.rooms.filter((r) => r.state === 'open');
+      if (!codes.size || dice > 0.8) lobby.create(rng.pick(MAPS)); else lobby.enter(open.length && dice < 0.6 ? rng.pick(open).code : rng.pick([...codes]));
+    } else if (v.state === 'raid') { if (dice > 0.75) p.home(); }
+    else if (dice > (v.state === 'room' ? 0.97 : 0.95)) lobby.leave();
+    else if (v.lead) { if (v.step.what === 'go') lobby.go(); else if (dice > 0.85) lobby.pick(rng.pick(MAPS)); }
+    else if (v.state === 'room') lobby.ready(rng.chance(0.85));
+  };
+  let fool = null, word = 1, speaks = seed % 2 ? Infinity : rng.range(5000, 30000);
+  const nonsense = (now) => {
+    if (now < speaks || !codes.size) return;
+    speaks = now + rng.range(100, 3000);
+    if (!fool || rng.chance(0.05)) { if (fool) fool.room.leave(); const code = rng.pick([...codes]); fool = { ...liar(t, code, named), code }; }
+    const d = { v: 'BETA 1/' + PROTOCOL, h: 'abc', n: 'Z', c: fool.code, m: null, s: null, o: null, j: word++, d: 0, q: 15, r: 1, mk: null, i: 0, g: null, k: null, x: null, y: null, p: null, f: null };
+    for (let i = rng.int(0, 4); i > 0; i--) d[rng.pick(Object.keys(d))] = rng.chance(0.3) ? rng.int(0, 70000) : rng.pick(JUNK) ?? null;
+    fool.say(d);
+  };
+  for (let i = rng.int(2, 6); i > 0; i--) come();
+  await t.run(rng.range(40000, 140000), (now) => {
+    nonsense(now);
+    for (const p of here()) if (p.asleep) { if (now >= p.up) wake(p); } else if (now >= p.act) { p.act = now + rng.range(200, 5000); act(p, now); }
+  });
+
+  if (fool) fool.room.leave();
+  line.loss = 0.02;
+  for (const p of here()) { if (p.asleep) wake(p); Object.assign(p, { every: STEP, refuse: false, act: t.clock.now() + rng.range(0, 4000) }); }
+  await t.run(70000, (now) => { for (const p of here()) if (p.link && now >= p.act) p.home(); });
+  const rooms = new Map(), now = t.clock.now();
+  for (const p of here()) {
+    if (!['list', 'room'].includes(p.lobby.state) || p.lobby.ask || p.lobby.ans) bad.push(p.id + ' is stuck: ' + p.lobby.state);
+    if (p.lobby.state === 'room') rooms.set(p.lobby.code, [...(rooms.get(p.lobby.code) || []), p]);
+  }
+  const same = (l, f) => new Set(l.map(f)).size === 1;
+  for (const [code, l] of rooms) {
+    if (l.length > MOST || !same(l, (p) => p.lobby.crew(now).map((x) => x.id).sort().join()) || l[0].lobby.crew(now).length !== l.length) bad.push(code + ': they do not see the same people');
+    if (l.filter((p) => p.view().lead).length !== 1 || !same(l, (p) => p.view().maker)) bad.push(code + ': they have ' + lead(l));
+  }
+  // Whoever is out with somebody is out in the same raid
+  const all = t.pages.flatMap((p) => p.raids.map((r) => ({ ...r, by: p.id }))), out = all.length;
+  for (const a of all) for (const b of all) if (a.by < b.by && a.at < b.to && b.at < a.to && a.raid === b.raid && (a.seats.includes(b.by) || b.seats.includes(a.by)) && (a.me === b.me || !same([a, b], (r) => [r.code, r.map, r.seed, r.seats].join()))) bad.push('two raids: ' + a.by + ' and ' + b.by);
+  // … and it can begin at once
+  const groups = [...rooms.values()].filter((l) => l.length > 1);
+  for (const p of here()) { p.lobby.ready(true); p.had = p.raids.length; }
+  await t.run(6000);
+  for (const l of groups) if (!l.find((p) => p.view().lead)?.lobby.go()) bad.push('nobody can give the signal: ' + JSON.stringify(l.map((p) => p.view().step)));
+  await t.run(10000);
+  for (const l of groups) if (!l.every((p) => p.raids.length === p.had + 1) || !same(l, (p) => p.raids.at(-1).seed)) bad.push('not all have started: ' + JSON.stringify(l.map((p) => [p.id, p.lobby.state, p.view().note])));
+  return { bad, out, groups: groups.length };
+}
+both('100 evenings at random: afterwards everybody has the same maker, nobody is in another raid than the others, nobody is stuck', async ({ named }) => {
+  let out = 0, groups = 0;
+  for (let seed = 1; seed <= 100; seed++) { const e = await evening(seed, named); assert.deepEqual(e.bad, [], 'seed ' + seed); out += e.out; groups += e.groups; }
+  assert.ok(out > 300 && groups > 60, 'enough has happened: ' + out + ' walks, ' + groups + ' rooms');
 });
