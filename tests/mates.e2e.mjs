@@ -110,7 +110,7 @@ async function all(page, size) {
 
   // pins: from every side, at the edge of what is free, with the metres, and the tip points at him; none for whoever is in the picture
   const pins = await run(() => {
-    const T = window.__t, out = [], W = innerWidth, H = innerHeight, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1; let bare = 0;
+    const T = window.__t, out = [], W = innerWidth, H = innerHeight; let bare = 0;
     T.begin();
     for (let k = 0; k < 16; k++) {
       const c = Math.cos(k * Math.PI / 8 + 0.1), s = Math.sin(k * Math.PI / 8 + 0.1);
@@ -126,7 +126,6 @@ async function all(page, size) {
       }
       if (d[2].pin) out.push([k, 'a pin for somebody in the picture']);
     }
-    void z;
     return [out, bare];
   });
   ok(n('a pin for each who is not in the picture, from sixteen sides (' + pins[1] + ' of 32 without room for the metres)'), !pins[0].length && pins[1] <= 4, pins);
@@ -137,6 +136,19 @@ async function all(page, size) {
     return [out, a, b, c];
   });
   ok(n('silent: a pale pin; on the ground: a red one; out or when he is dead himself: none'), /pale/.test(look[0][0]) && !/pale|down/.test(look[0][2]) && /down/.test(look[0][1]) && look[1] === 'true,true,true' && look[2] === 'true,true,false' && look[3] === 'false,false,false', look);
+  const room = await run(() => {
+    const T = window.__t, { r, M } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, pin = () => T.dbg().mates[0].pin, out = [];
+    for (const who of [r.actors.find((a) => a.kind !== 'player' && !a.dead), M[1]]) for (const [dx, dy] of [[1600, 60], [-1600, 40], [60, -1600], [60, 1600]]) {
+      T.begin(2); T.put(0, dx, dy); T.run(0.6);
+      const a = pin(), c = r.cam; if (!a) { out.push('no pin'); continue; }
+      Object.assign(who, { x: c.x + (a[0] * z - c.vw / 2) / c.zoom, y: c.y + (a[1] * z - c.vh / 2) / c.zoom, seenByPlayer: true }); T.run(0.3);
+      const b = pin(), [x, y] = T.at(who);
+      if (!b || (Math.abs(b[0] - x) < 28 && Math.abs(b[1] - y) < 34)) out.push([who.kind, dx, dy, a, b, [x, y].map(Math.round)]);
+      Object.assign(who, { x: 40, y: 40, seenByPlayer: false });
+    }
+    return out;
+  });
+  ok(n('a pin makes room for an enemy who comes into the picture under it, and for another of the others'), !room.length, room);
 
   // tags: at the figure while he is seen, without the name beside an enemy, and beyond the sight only where he was heard
   const tags = await run(() => {
@@ -156,7 +168,7 @@ async function all(page, size) {
 
   // the chart: a dot each, apart from each other and from the runner's own mark, inside the window; whoever is out has none
   const chart = await run(() => {
-    const T = window.__t, { M, p, r, H } = T, out = {}, dots = () => T.dbg().mates.map((m) => m.dot), gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const T = window.__t, { M, r, H } = T, out = {}, dots = () => T.dbg().mates.map((m) => m.dot), gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     const me = () => /translate\((-?[\d.]+)px, ?(-?[\d.]+)px/.exec(document.querySelector('.hm-me').style.transform)?.slice(1).map(Number), least = () => { const d = dots(), a = me(); let m = 1e9; for (let i = 0; i < 3; i++) { if (a) m = Math.min(m, gap(d[i], a)); for (let j = 0; j < i; j++) m = Math.min(m, gap(d[i], d[j])); } return Math.round(m); };
     T.begin(); T.put(0, 900, 0); T.put(1, 0, 640); T.put(2, -900, -640); H.toggleMap(r); T.run(0.5);
     const d = dots(), v = document.querySelector('.hm-view'), k = (d[0][0] - d[2][0]) / 1800;
@@ -166,7 +178,7 @@ async function all(page, size) {
     H.mapZoom(8); T.put(0, 3000, 0); T.put(1, 3000, 10); T.put(2, 0, -3000); T.run(1);
     out.inside = dots().every((q) => q[0] >= 9 && q[1] >= 9 && q[0] <= v.clientWidth - 9 && q[1] <= v.clientHeight - 9); out.edge = [...document.querySelectorAll('.mt-dot')].map((e) => e.classList.contains('edge')).join(); out.apart = least();
     M[0].left = true; M[1].dead = true; M[2].away = true; T.run(0.3); out.after = [...document.querySelectorAll('.mt-dot')].map((e) => (getComputedStyle(e).display === 'none' ? 'none' : e.className.replace(/mt-dot|edge/g, '').trim())).join();
-    out.said = [...document.querySelectorAll('.hm-row.mt-r .ml-l')].map((e) => e.textContent).join(); H.toggleMap(r); void p;
+    out.said = [...document.querySelectorAll('.hm-row.mt-r .ml-l')].map((e) => e.textContent).join(); H.toggleMap(r);
     return out;
   });
   ok(n('the chart: dots to scale, never on top of each other, those beyond its window at the edge'), Math.abs(chart.scale[0] - chart.scale[1]) <= 3 && chart.crowd >= 16 && chart.inside && chart.edge === 'true,true,true' && chart.apart >= 16, chart);
@@ -242,9 +254,10 @@ try {
     const T = window.__t; T.begin(3, { line: { state: 'ok', rtt: 90 } }); T.put(0, 60, -90); T.M[0].seenByPlayer = true; T.run(2);
     let n = 0; const o = new MutationObserver((l) => { n += l.length; }); for (const e of document.querySelectorAll('.mt-list, .mt-tag, .mt-pin, .mt-net, .mt-cut')) o.observe(e, { subtree: true, childList: true, attributes: true, characterData: true });
     for (let i = 0; i < 30; i++) await new Promise((q) => requestAnimationFrame(q)); o.disconnect();
-    const N = 4000, use = () => { for (let i = 0; i < N; i++) T.Mates.update(0.001); };
-    use(); window.gc(); const m0 = performance.memory.usedJSHeapSize, t0 = performance.now(); use(); const ms = (performance.now() - t0) / N, bytes = (performance.memory.usedJSHeapSize - m0) / N;
-    return [n, Math.round(ms * 1000) / 1000, Math.round(bytes)];
+    const N = 300, use = () => { const m = performance.memory.usedJSHeapSize; for (let i = 0; i < N; i++) T.Mates.update(0.016); return (performance.memory.usedJSHeapSize - m) / N; };
+    for (let i = 0; i < 12; i++) use(); window.gc();
+    const t0 = performance.now(), each = Array.from({ length: 15 }, use).sort((a, b) => a - b);   // (the middle one: the collector may come by during another)
+    return [n, Math.round((performance.now() - t0) / 15 / N * 1000) / 1000, Math.round(each[7])];
   });
   ok('a frame in which nothing changes writes nothing (' + quiet[1] + ' ms, ' + quiet[2] + ' bytes)', quiet[0] === 0 && quiet[1] < 1 && quiet[2] < 600, quiet);
   // the list never hides the runner or an enemy, and takes no touch

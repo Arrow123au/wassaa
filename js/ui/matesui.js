@@ -47,14 +47,14 @@ const shareOf = (a) => clamp(a.hp / (a.maxHp || 300), 0, 1) || 0;
 const PX = [-300, 4200], TX = [], TY = [], METRES = [];
 const tr = (list, axis, n) => { const i = clamp(Math.round(n), PX[0], PX[1]) - PX[0]; return list[i] || (list[i] = 'translate' + axis + '(' + (i + PX[0]) + 'px)'); };
 const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
-const far = (p, a) => Math.min(999, Math.round(Math.hypot(a.x - p.x, a.y - p.y) / TILE)) || 0;
+const far = (p, a) => { const dx = a.x - p.x, dy = a.y - p.y; return Math.min(999, Math.round(Math.sqrt(dx * dx + dy * dy) / TILE)) || 0; };
 /** Index into the table of turns of hud.js (2° each). */
 const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180;
 const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.style.transform = tr(TY, 'Y', y); };
 
 /* ------------------------------------------------------------------------------------------------ state */
 const PIN_W = 17, PIN_H = 23, PIN_BARE = 14;              // half the size of a pin with its metres, and of one without them (matches the CSS)
-const PIN_NEAR = 92, PIN_GAP = 28, PIN_KEEP = 24;         // px a pin keeps from the runner; px inside the picture from which it goes; px of detour it takes to stay where it is
+const PIN_NEAR = 92, PIN_GAP = 28;                        // px a pin keeps from the runner; px inside the picture from which it goes
 const HEARD = 1.3;                                        // s a number stands where something of him was heard
 const SLOW = 0.1;                                         // s between two looks at the list
 const FAREWELL = 8;                                       // s the list stays when nobody is left in it
@@ -75,7 +75,7 @@ const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + 
 function mateOf(a) {
   const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
     wide: 0, tagName: null, tagUp: true, tagPale: null, tagDown: null, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
-    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0,
+    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, atX: 0, atY: 0,
     dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
     '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
@@ -194,9 +194,31 @@ function updateList(p) {
   if (t !== thru) { thru = t; el.list.classList.toggle('thru', t); }
 }
 
+/* ------------------------------------------------------------------------------------------------ who is in sight */
+const SEEN = 24, seenX = new Float32Array(SEEN), seenY = new Float32Array(SEEN);   // on the page, in this frame: first those who may shoot (foeN), then the others
+const FOE_MARK = 32;                                      // px over an enemy's head that belong to the mark of his alarm (render.js)
+let foeN = 0, seenN = 0, head = 0;
+function lookAround(p, cam) {
+  const z = cam.zoom;
+  seenN = 0; head = 12 * z + FOE_MARK;
+  for (let k = 0; k < 2; k++) {
+    for (const o of raid.actors) {
+      if (seenN === SEEN || (o.kind === 'player') !== (k > 0) || o === p || o.dead || !o.seenByPlayer) continue;
+      seenX[seenN] = (o.x - cam.x) * z + cam.vw / 2; seenY[seenN++] = (o.y - cam.y) * z + cam.vh / 2;
+    }
+    if (!k) foeN = seenN;
+  }
+}
+/** Does a box of half size hw × hh at (x, y) touch one of the first n, or what stands over his head? */
+function onSomebody(x, y, hw, hh, n) {
+  for (let i = 0; i < n; i++) if (Math.abs(x - seenX[i]) < hw + 16 && y - seenY[i] < hh + 23 && seenY[i] - y < hh + (i < foeN ? head : 16)) return true;
+  return false;
+}
+
 /* ------------------------------------------------------------------------------------------------ pins at the edge */
-/** Would a pin of half size hw × hh at (x, y) cover the list or another pin? */
+/** Would a pin of half size hw × hh at (x, y) cover somebody in sight, the list or another pin? */
 function pinTaken(m, x, y, hw, hh) {
+  if (onSomebody(x, y, hw, hh, seenN)) return true;
   if (listOn && x + hw > place.x - 4 && x - hw < place.x + place.w + 4 && y + hh > place.y - 4 && y - hh < place.y + el.h + 4) return true;
   for (const o of turnOf) {
     if (o === m) return false;                            // whoever chose before him has his place already
@@ -205,32 +227,49 @@ function pinTaken(m, x, y, hw, hh) {
   return false;
 }
 
-const AT = [0, 0];
-const TURN = 0.13, TURNS = 21;                            // step along the edge (rad), and how many to both sides
+const TURN = 0.08, TURNS = 33;                            // rad between two places along the edge, and how many there are
+const STEP = 6, DEAR = 1.6;                               // px between two places further in, and how much of a detour each of those px counts
+const KEEP = 6;                                           // px of detour that each turn away from where it stands counts: it does not leap to and fro
+const SEEK = 0.25;                                        // s between two looks for a better place
+const AT = new Int32Array(2);                             // the place that is being tried
+const WAY = new Float64Array(9);                          // angle of the way to him; the runner; the runner moved into the box; the box for the middle of the pin (numbers kept like this make no garbage)
 /**
- * Place for the pin of m → AT: where the way to him leaves the free part of the picture. If something is there: the nearest free place beside it along the
- * edge or a little further in, whichever is less of a detour; its tip still points the true way. It never comes near to the runner. False: no room now.
+ * The place where the way to him leaves the box, `side` turns to the right or left (< 0) of that and `back` steps further in → AT. Returns how many px of a
+ * detour that is; -1: it is more than half way to the runner, or too near to him.
  */
-function pinPlace(m, sx, sy, ang, x0, y0, x1, y1, hw, hh) {
-  x0 += hw + 3; x1 -= hw + 3; y0 += hh + 3; y1 -= hh + 3;
-  const px = clamp(sx, x0, x1), py = clamp(sy, y0, y1);
-  let best = 1e9;
+function spot(side, back) {
+  const a = WAY[0] + side * TURN, c = Math.cos(a), s = Math.sin(a), px = WAY[3], py = WAY[4];
+  const edge = Math.min(c > 1e-4 ? (WAY[7] - px) / c : c < -1e-4 ? (WAY[5] - px) / c : 1e9, s > 1e-4 ? (WAY[8] - py) / s : s < -1e-4 ? (WAY[6] - py) / s : 1e9), t = edge - back * STEP;
+  AT[0] = Math.round(px + c * t); AT[1] = Math.round(py + s * t);
+  const dx = AT[0] - WAY[1], dy = AT[1] - WAY[2];
+  return t < edge * 0.45 || dx * dx + dy * dy < PIN_NEAR * PIN_NEAR ? -1 : Math.round(Math.abs(side) * TURN * Math.min(edge, 260) + back * STEP * DEAR);
+}
+const blocked = (m, hw, hh) => env.taken(AT[0], AT[1], hw, hh) || pinTaken(m, AT[0], AT[1], hw, hh);
+
+/**
+ * Place for a pin of half size hw × hh → AT: where the way to him leaves the free part of the picture, or beside it if something is there, wherever that is
+ * the least detour; its tip still points the true way. It stays beside the way as it stands, and looks for something better now and then, or at once
+ * when something comes under it. False: no room now (m.back < 0).
+ */
+function pinPlace(m, x0, y0, x1, y1, hw, hh) {
+  WAY[5] = x0 + hw + 3; WAY[6] = y0 + hh + 3; WAY[7] = x1 - hw - 3; WAY[8] = y1 - hh - 3;
+  WAY[3] = clamp(WAY[1], WAY[5], WAY[7]); WAY[4] = clamp(WAY[2], WAY[6], WAY[8]);
+  if (m.back < 0) { if (m.seekT > 0) return false; }      // there was none a moment ago
+  else if ((m.seekT > 0 || !(m.side || m.back)) && spot(m.side, m.back) >= 0 && !blocked(m, hw, hh)) return true;
+  let least = 1e9, side = 0, back = -1;
   for (let k = 0; k < TURNS; k++) {
-    const off = ((k + 1) >> 1) * TURN, a = ang + (k & 1 ? off : -off), c = Math.cos(a), s = Math.sin(a);
-    const far = Math.min(c > 1e-4 ? (x1 - px) / c : c < -1e-4 ? (x0 - px) / c : 1e9, s > 1e-4 ? (y1 - py) / s : s < -1e-4 ? (y0 - py) / s : 1e9), aside = off * Math.min(far, 260);
-    if (aside - PIN_KEEP >= best) break;
-    for (let t = far; t >= far * 0.45 && aside + (far - t) * 1.6 - PIN_KEEP < best; t -= 6) {
-      const x = Math.round(px + c * t), y = Math.round(py + s * t);
-      if (Math.hypot(x - sx, y - sy) < PIN_NEAR) break;
-      const cost = aside + (far - t) * 1.6 - (m.pinOn && Math.abs(x - m.pinX) + Math.abs(y - m.pinY) < 26 ? PIN_KEEP : 0);   // it does not leap to and fro between two places
-      if (cost >= best || env.taken(x, y, hw, hh) || pinTaken(m, x, y, hw, hh)) continue;
-      best = cost; AT[0] = x; AT[1] = y;
+    const to = k & 1 ? (k + 1) >> 1 : -(k >> 1), leap = m.pinOn ? Math.abs(to - m.side) * KEEP : 0;
+    for (let n = 0; ; n++) {
+      const way = spot(to, n);
+      if (way < 0 || way + leap >= least) break;
+      if (!blocked(m, hw, hh)) { least = way + leap; side = to; back = n; break; }
     }
   }
-  return best < 1e9;
+  m.side = side; m.back = back; m.seekT = SEEK;
+  return back >= 0 && spot(side, back) >= 0;
 }
 
-function updatePin(m, p, cam, live) {
+function updatePin(m, p, cam, live, dt) {
   const a = m.a, z = cam.zoom, vw = cam.vw, vh = cam.vh, free = env.free;
   let on = live && !gone(a);
   const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
@@ -238,19 +277,27 @@ function updatePin(m, p, cam, live) {
     const x0 = Math.max(0, free.sL), x1 = Math.min(vw, free.sR), y0 = free.bT, y1 = Math.min(vh, free.bB), g = m.pinOn ? PIN_GAP : 0;   // a swaying camera must not make it blink
     on = x < x0 + g || x > x1 - g || y < y0 + g || y > y1 - g;
     if (on) {
-      const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
-      const ang = Math.atan2(y - sy, x - sx);
+      WAY[1] = (p.x - cam.x) * z + vw / 2; WAY[2] = (p.y - cam.y) * z + vh / 2;
+      WAY[0] = Math.atan2(y - WAY[2], x - WAY[1]);
       // where everything is full the metres go (the list has them), and do not come back for a moment
       let bare = m.bareT > 0;
-      if (!bare && !pinPlace(m, sx, sy, ang, x0, y0, x1, y1, PIN_W, PIN_H)) { bare = true; m.bareT = 0.8; }
+      if (!bare && !pinPlace(m, x0, y0, x1, y1, PIN_W, PIN_H)) { bare = true; m.bareT = 0.8; m.seekT = 0; }
       if (bare !== m.bare) { m.bare = bare; m.pin.classList.toggle('bare', bare); }
-      on = !bare || pinPlace(m, sx, sy, ang, x0, y0, x1, y1, PIN_BARE, PIN_BARE);
+      on = !bare || pinPlace(m, x0, y0, x1, y1, PIN_BARE, PIN_BARE);
     }
   }
-  if (on !== m.pinOn) { m.pinOn = on; m.pin.classList.toggle('on', on); }
+  const anew = on !== m.pinOn;
+  if (anew) { m.pinOn = on; m.pin.classList.toggle('on', on); }
   if (!on) return;
-  if (AT[0] !== m.pinX || AT[1] !== m.pinY) { m.pinX = AT[0]; m.pinY = AT[1]; put(m.pin, m.pinX, m.pinY); }
-  const rot = turn(y - m.pinY, x - m.pinX), up = rot > 22 && rot < 68, d = far(p, a), light = pale(a), down = !!a.down;
+  m.pinX = AT[0]; m.pinY = AT[1];
+  // round an obstacle it goes in hops: they are drawn as a short glide, and only a way across the picture as a leap
+  const ex = m.pinX - m.atX, ey = m.pinY - m.atY;
+  if (ex || ey) {
+    const k = anew || Math.abs(ex) + Math.abs(ey) > 140 ? 1 : Math.min(1, dt * 16);
+    m.atX = Math.abs(ex) < 1 ? m.pinX : m.atX + ex * k; m.atY = Math.abs(ey) < 1 ? m.pinY : m.atY + ey * k;
+    put(m.pin, m.atX, m.atY);
+  }
+  const rot = turn(y - m.atY, x - m.atX), up = rot > 22 && rot < 68, d = far(p, a), light = pale(a), down = !!a.down;
   if (rot !== m.pinRot) { m.pinRot = rot; m.pinA.style.transform = env.ROT[rot]; }
   if (up !== m.pinUp) { m.pinUp = up; m.pin.classList.toggle('up', up); }     // the tip points down: the metres stand above
   if (d !== m.pinD) { m.pinD = d; m.pinT.textContent = metres(d); }
@@ -260,7 +307,6 @@ function updatePin(m, p, cam, live) {
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
 const BODY = 21, TAG_H = 9;                               // px of the world a figure takes up to every side of him; half the height of a tag
-const FOE_MARK = 42;                                      // px over an enemy's head that belong to the mark of his alarm (render.js)
 /** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */
 function costOf(i, up, cam, p) {
   const m = mates[i], a = m.a, z = cam.zoom, off = BODY + 13 / z, y = up ? a.y - off : a.y + off, half = m.wide / 2 + 12, hw = half / z, hh = TAG_H / z;
@@ -270,7 +316,7 @@ function costOf(i, up, cam, p) {
   if (env.control((a.x - cam.x) * z + cam.vw / 2, (y - cam.y) * z + cam.vh / 2, half, TAG_H)) n += 5;
   for (const o of raid.actors) {
     if (o === a || o === p || !o.seenByPlayer || o.dead) continue;
-    if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - a.x) < hw + 13 && y - o.y < hh + 13 && y - o.y > -14 - FOE_MARK / z) n += 6;
+    if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - a.x) < hw + 13 && y - o.y < hh + 13 && o.y - y < hh + 12 + FOE_MARK / z) n += 6;
   }
   for (let j = 0; j < i; j++) {
     const o = mates[j], oy = o.tagUp ? o.a.y - off : o.a.y + off;
@@ -288,16 +334,10 @@ function chooseSides(p) {
 }
 
 /** Is somebody who may shoot, the cross of the mouse or a button so near to the name (half its width: hw) at (x, y) that it would stand in the way? */
-function inTheWay(cam, x, y, hw) {
-  const mouse = Input.state.mouse, z = cam.zoom;
+function inTheWay(x, y, hw) {
+  const mouse = Input.state.mouse;
   if (mouse && mouse.active && Math.abs(mouse.x / UI.z - x) < hw + 18 && Math.abs(mouse.y / UI.z - y) < 34) return true;
-  if (env.control(x, y, hw, TAG_H)) return true;
-  for (const o of raid.actors) {
-    if (o.kind === 'player' || o.dead || !o.seenByPlayer) continue;
-    const dy = y - ((o.y - cam.y) * z + cam.vh / 2);
-    if (Math.abs((o.x - cam.x) * z + cam.vw / 2 - x) < hw + 16 && dy < 32 && dy > -14 * z - FOE_MARK) return true;
-  }
-  return false;
+  return env.control(x, y, hw, TAG_H) || onSomebody(x, y, hw, TAG_H, foeN);
 }
 
 /**
@@ -320,9 +360,9 @@ function drawn() {
     const plain = k === 1, on = k > 0;
     if (on) {
       const off = plain ? BODY * z + 13 : 0, half = m.tagName ? m.wide / 2 + 16 : 12;
-      const sx = clamp((x - cam.x) * z + cam.vw / 2, half, Math.max(half, cam.vw - half)), sy = (y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off);
+      const sx = Math.round(clamp((x - cam.x) * z + cam.vw / 2, half, Math.max(half, cam.vw - half))), sy = Math.round((y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off));
       put(m.tag, sx, sy);
-      if (plain && inTheWay(cam, sx, sy, m.wide / 2 + 14)) m.muteT = 0.8;
+      if (plain && inTheWay(sx, sy, m.wide / 2 + 14)) m.muteT = 0.8;
       const word = plain && m.muteT <= 0, light = plain && pale(a), down = !!a.down;
       if (word !== m.tagName) { m.tagName = word; m.tag.classList.toggle('word', word); }
       if (light !== m.tagPale) { m.tagPale = light; m.tag.classList.toggle('pale', light); }
@@ -354,7 +394,7 @@ export const Mates = {
     el.cut.hidden = true;
     for (const m of mates) { el.list.append(m.row); env.under.append(m.tag); env.root.append(m.pin); env.view.append(m.dot); }
     env.root.append(el.list); env.clock.append(el.net); env.column.prepend(el.cut);
-    slowT = aloneT = cutT = 0; listOn = thru = cutOn = false; bars = null; lineTold = '';
+    slowT = aloneT = cutT = foeN = seenN = 0; listOn = thru = cutOn = false; bars = null; lineTold = '';
     Render.onDrawn(drawn);
     for (const m of mates) updateRow(m, r.player);
     return mates.length;
@@ -387,11 +427,13 @@ export const Mates = {
     slowT -= dt;
     if (slowT <= 0) { slowT = SLOW; updateList(p); }
     const live = raid.state === 'play' && !p.dead && !!cam && cam.zoom > 0;
+    if (live) lookAround(p, cam); else foeN = seenN = 0;
     for (const m of turnOf) {
       if (m.earT > 0) m.earT -= dt;
       if (m.muteT > 0) m.muteT -= dt;
       if (m.bareT > 0) m.bareT -= dt;
-      if (cam) updatePin(m, p, cam, live);
+      if (m.seekT > 0) m.seekT -= dt;
+      if (cam) updatePin(m, p, cam, live, dt);
     }
   },
 
