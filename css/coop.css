@@ -10,7 +10,7 @@
 .co-b { flex: 0 1 auto !important; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0 calc(-1 * var(--edge)); padding: 2px var(--edge); }
 .co-b > * { flex: none; }
 .co .dlg-row .btn { flex: 1 1 0; min-height: 50px; padding: 0 10px; }
-.co .dlg-row .primary { flex-grow: 1.5; }
+.co .dlg-row :is(.primary, .two) { flex-grow: 1.5; }
 .co :is(.btn, .co-top, .co-step) .ic { flex: none; width: 20px; height: 20px; }
 .co-bar { padding: 14px 0; color: var(--bone); font-size: 15px; line-height: 1.6; }
 .co-b > :empty, .co-top:empty, .co-mode:empty { display: none; }
@@ -58,9 +58,10 @@
 .co-mode { display: flex; flex-direction: column; gap: 5px; }
 .co-mode p { color: var(--bone-2); font-size: 13px; line-height: 1.45; }
 .co-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.co-mode .co-is { display: flex; align-items: center; gap: 4px 12px; padding: 7px 12px; border-left: 3px solid var(--mist); background: rgba(159, 179, 171, 0.1); }
+.co-is { --edge-is: var(--mist); --wash: rgba(159, 179, 171, 0.1); }
+.co-is.real { --edge-is: var(--red); --wash: rgba(255, 77, 58, 0.13); }
+.co-mode .co-is { display: flex; align-items: center; gap: 4px 12px; padding: 7px 12px; border-left: 3px solid var(--edge-is); background: var(--wash); }
 .co-is b { flex: none; color: var(--bone); font-size: 17px; }
-.co-mode .co-is.real { border-color: var(--red); background: rgba(255, 77, 58, 0.13); }
 .co-places { display: grid; gap: 5px; list-style: none; }
 .co-places li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 12px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
 .co-places li > i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--mist); }
@@ -152,18 +153,24 @@
   .co-room .co-step { flex: 1 1 0; min-width: 0; min-height: 46px; }
   .co-room .dlg-row { flex: none; flex-wrap: nowrap; margin: 0; }
   .co-room .dlg-row .btn { flex: none; min-width: 104px; }
-  .co-room .dlg-row .primary, .co-room .dlg-row .two { min-width: 156px; }
+  .co-room .dlg-row :is(.primary, .two) { min-width: 156px; }
   .co .dlg-row .btn { min-height: 46px; }
 }
 @media (orientation: landscape) and (max-height: 350px) {
+  .co-mode .co-is { display: contents; }                          /* what all the others read takes the places of what the maker has there */
+  .co-is b { grid-area: 1 / 2; align-self: center; justify-self: start; padding: 5px 16px 5px 12px; border-left: 3px solid var(--edge-is); background: var(--wash); }
+  .co-is > span { grid-area: 2 / 1 / auto / -1; margin-top: 3px; }
+  .co-top p { padding: 5px 12px; font-size: 13.5px; }
+  .co-room .co-step p { font-size: 13.5px; line-height: 1.4; }
   .co-places { gap: 3px; }
   .co-places li { min-height: 28px; padding-top: 0; padding-bottom: 0; }
   .co-walk { gap: 2px; padding: 5px 10px 7px; }
   .co-walk h4 { display: none; }
 }
 
-/* the room without its sheet, in the header of the hub on every tab: a button of its own line on a phone held upright, in the line where it lies down */
-.hub-room { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 10px; border: 2px solid transparent; border-radius: 9px; background: rgba(140, 196, 154, 0.12) padding-box; box-shadow: inset 0 0 0 1px var(--good); color: var(--bone); font: 700 13px/1 var(--f-jp); white-space: nowrap; cursor: pointer; touch-action: manipulation; }   /* the line lies inside: where the header is as high as the button, it would touch the edge of the screen */
+/* the room without its sheet, in the header of the hub on every tab: in a line of its own on a phone held upright, among the others where it lies down.
+   There the figures of the experience make way for it, and the title where there is a way back or nothing can be saved: the tab beside it says the same. */
+.hub-room { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 44px; margin-left: auto; padding: 0 8px 0 10px; border: 2px solid transparent; border-radius: 9px; background: rgba(140, 196, 154, 0.12) padding-box; box-shadow: inset 0 0 0 1px var(--good); color: var(--bone); font: 700 13px/1 var(--f-jp); white-space: nowrap; cursor: pointer; touch-action: manipulation; }   /* the line lies inside: where the header is as high as the button, it would touch the edge of the screen */
 .hub-room[hidden] { display: none; }
 .hub-room .ic { flex: none; width: 20px; height: 20px; color: var(--good); }
 .hub-room .ic:last-child { width: 16px; height: 16px; color: var(--mist); }
@@ -172,10 +179,11 @@
 .hub-room em { font-style: normal; }
 .hub-room > i { position: absolute; top: -2px; right: -2px; width: 13px; height: 13px; border: 2px solid var(--slate-1); border-radius: 50%; background: var(--red); }
 .hub-room:disabled { opacity: .42; cursor: default; }
-@media (orientation: landscape) and (max-width: 760px) { .in-room .hub-xpbar { display: none; } .hub-room { gap: 6px; padding: 0 6px 0 8px; } }
+@media (orientation: landscape) and (max-width: 960px) { .in-room .hub-lv { flex: none; } .in-room :is(.hub-xpbar, .hub-xp), .has-back .in-room .hub-title, .in-room:has(.hub-cloud.lost) .hub-title { display: none; } }
+@media (orientation: landscape) and (max-width: 600px) { .in-room .hub-head { gap: 10px; } .hub-room { gap: 6px; padding: 0 7px; } .hub-room .ic:last-child, .has-back .in-room:has(.hub-cloud.lost) .hub-lv { display: none; } }
 @media (orientation: portrait) and (max-width: 559px) {
   .hub.in-room { grid-template-rows: calc(var(--safe-t) + 104px) minmax(0, 1fr) calc(var(--safe-b) + 60px); }
-  .in-room .hub-head { flex-wrap: wrap; align-content: center; row-gap: 8px; }
-  .in-room .hub-room { order: 1; flex: 1 0 100%; height: 48px; }
+  .in-room .hub-head { padding-bottom: 52px; }                    /* the line above it stays as it is */
+  .in-room .hub-room { position: absolute; left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); bottom: 5px; height: 48px; }
   .in-room .hub-room em { margin-left: auto; }
 }

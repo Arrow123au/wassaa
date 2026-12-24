@@ -1,13 +1,17 @@
-// 「仲間と歩く」 on two pages of one browser, with a stand-in for claude.use('room') (tests/fakeroom.mjs) and one for the walk itself
-// (App.startParty and App.partyHash are replaced: only the meeting is on trial here).
+// 「仲間と出撃」 on two pages of one browser, with a stand-in for claude.use('room') (tests/fakeroom.mjs) and one for the raid itself
+// (App.startParty, partyHash, partySeed and readyForRaid are replaced: only the meeting is on trial here).
 //   touch  from the row on the 出撃 tab to the start on both pages and back into the room, twice; the call sign, the code, the invitation,
 //          what closes the sheet and what only puts it aside
+//   real   the same for real (本番): who chooses it and how all the others see it, what each page asks first (yes, no, after a while, never), what takes a
+//          yes back, whose raid it is, and the way back
+//   bar    the room without its sheet: the button in the header of the hub at every size of tests/hub.e2e.mjs and on every tab, with a finger, the keyboard and
+//          the controller; what makes its dot; a raid of his own
 //   line   where there is no line, or none for him, or one that takes long or never comes; the row before the first raid, and while his own raid is being made
 //   keys   the same as touch with nothing but the keyboard
 //   pad    the same with nothing but the controller, on a line that refuses rooms of their own; the ring gets to everything
 //   looks  every state of the sheet at six sizes, as the maker of a room has it: nothing sticks out, is cut off, too small to read or to hit, and what one
 //          waits for is in sight; guest   the same as a beginner has it who comes into somebody else's
-// node tests/coop.e2e.mjs [--port=9011] [--part=touch,line,keys,pad,looks,guest] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
+// node tests/coop.e2e.mjs [--port=9011] [--part=touch,real,bar,line,keys,pad,looks,guest] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +22,7 @@ import { inBrowser } from './fakeroom.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
-const PORT = Number(arg('port', 9011)), SHOTS = arg('shots', ''), PARTS = arg('part', 'touch,line,keys,pad,looks,guest').split(','), ORIGIN = 'http://localhost:' + PORT;
+const PORT = Number(arg('port', 9011)), SHOTS = arg('shots', ''), PARTS = arg('part', 'touch,real,bar,line,keys,pad,looks,guest').split(','), ORIGIN = 'http://localhost:' + PORT;
 let passed = 0, fails = 0;
 const checker = (part) => (ok, name, info) => { if (ok) passed++; else fails++; console.log((ok ? 'PASS ' : 'FAIL ') + part + ': ' + name + (ok || info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
 
@@ -35,26 +39,31 @@ const HELP = `for (const f of ['getItem', 'setItem']) { const was = Storage.prot
   window.__asked = 0; { const c = window.claude, use = c && c.use; if (use) c.use = (n) => { if (n === 'room') window.__asked++; return use(n); }; }
   window.__pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__padOn ? window.__pad : null, null, null, null] });
-  // the directions to press to get the ring to a thing (null: there is no way, or the ring's thing has just been drawn anew); without one: what it cannot get to
+  // the directions to press to get the ring to a thing (null: there is no way, or the ring's thing has just been drawn anew); without one: what it cannot get to.
+  // A thing it goes to is scrolled into sight (padnav.js bring), and from there the ways are others: so it is here, and all is put back at the end
   window.__ways = (sel) => {
     const N = window.__fog.PadNav; if (!N.root || !N.cur?.isConnected) return null;
     const all = N.things(), goal = sel && [...document.querySelectorAll(sel)].find((e) => all.includes(e)), q = [[N.cur, N.lane, []]], been = new Set([N.cur]);
     if (sel && !goal) return null;
-    for (const [e, l, d] of q) { if (e === goal) return d; for (const k of ['up', 'down', 'left', 'right']) { const to = N.way(e, k, l); if (to && !been.has(to[0])) { been.add(to[0]); q.push([to[0], to[1], [...d, k]]); } } }
-    return sel ? null : all.filter((e) => !been.has(e)).map((e) => e.textContent.trim() || e.id);
+    const was = [...N.root.querySelectorAll('.scroll')].map((e) => [e, e.scrollTop]), back = (r) => { for (const [e, y] of was) e.scrollTop = y; return r; };
+    for (const [e, l, d] of q) { if (e === goal) return back(d); if (e !== N.cur) e.scrollIntoView({ block: 'nearest' }); for (const k of ['up', 'down', 'left', 'right']) { const to = N.way(e, k, l); if (to && !been.has(to[0])) { been.add(to[0]); q.push([to[0], to[1], [...d, k]]); } } }
+    return back(sel ? null : all.filter((e) => !been.has(e)).map((e) => e.textContent.trim() || e.id));
   };`;
-/** The walk, as far as the lobby knows it: another screen, the real line of a raid (js/net/link.js) in the same room, and over() when it is done. */
+/** The raid, as far as the lobby knows it: another screen, the real line of a raid (js/net/link.js) in the same room, and over() when it is done. And what a page is asked before it. */
 async function standIn([name, level]) {
   const { Link } = await import('./js/net/link.js'), { G, App, Screens } = window.__fog, p = G.profile;
   Object.assign(p.flags, { tutorial: false, callsign: name }); Object.assign(p.stats, { raids: 7 }); p.level = level; p.settings.vol = 0;
   window.__saves = 0; App.save = () => { window.__saves++; return true; };
   window.__walks = [];
-  App.partyHash = (g) => (Math.imul(g.seed, 31) + g.map.length * 7 + g.party) >>> 0;
+  window.__asks = []; window.__may = async () => true; window.__next = 70000 + (name.charCodeAt(0) || 0);
+  App.partyHash = (g) => { window.__asks.push('hash'); return (Math.imul(g.seed, 31) + g.map.length * 7 + g.party + (g.near ? 101 : 0) + (g.trial ? 0 : 1009)) >>> 0; };
+  App.partySeed = (map) => { window.__asks.push('seed ' + map); return { seed: window.__next, near: true }; };
+  App.readyForRaid = (map) => { window.__asks.push('may ' + map); return window.__may(map); };
   App.startParty = (go, over) => {
-    window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, trial: go.trial, me: go.me, seats: go.seats, names: go.names }); App.show('title');
+    window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, near: go.near, trial: go.trial, me: go.me, seats: go.seats, names: go.names }); App.show('title');
     const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null }, clock = () => performance.now() / 1000, at = clock();
     const link = new Link({ room: go.room, clock, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: clock() - at, foes: [], later: [] } : null }) }), beat = setInterval(() => link.frame(), 50);
-    window.__back = (walk) => { clearInterval(beat); link.stop(); App.show('hub', 'deploy'); over(walk); };
+    window.__back = (walk) => { clearInterval(beat); link.stop(); if (walk.late) setTimeout(() => App.show('hub', 'deploy'), walk.late); else App.show('hub', 'deploy'); over(walk); };
     return true;
   };
   Screens.refresh();
@@ -108,7 +117,7 @@ async function open(ctx, w, h, name = '', level = 8) {
   await p.waitForFunction(() => !document.body.classList.contains('scr-fresh'));
   return p;
 }
-const act = (a) => '.coop [data-act="' + a + '"]', text = (p) => p.evaluate(() => (document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' '));
+const act = (a) => '.coop [data-act="' + a + '"]', mode = (t) => '.co-kind[data-v="' + t + '"]', text = (p) => p.evaluate(() => (document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' '));
 const says = (p, re, ms = 9000) => p.waitForFunction((r) => new RegExp(r).test((document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' ')), re.source, { timeout: ms }).then(() => true, () => false);
 const places = (p) => p.evaluate(() => [...document.querySelectorAll('.co-places li:not(.none)')].map((e) => e.querySelector('bdi').textContent + ' ' + e.querySelector('em').textContent));
 const people = (p, n, state = '') => p.waitForFunction(([n, s]) => { const l = [...document.querySelectorAll('.co-places li:not(.none)')]; return l.length === n && (!s || l.some((e) => e.className === s)); }, [n, state], { timeout: 12000 });
@@ -118,15 +127,17 @@ const WALK = { how: 'out', exit: '渡し舟', t: 760, alone: false, line: { rtt:
 const back = (p, w = {}) => p.evaluate((o) => window.__back(o), { ...WALK, ...w });
 const settled = (p) => p.waitForTimeout(330);                    // a sheet that has just come up takes no taps (kitui.js)
 const calm = (p) => p.waitForTimeout(430);                       // the button that comes up under the finger takes no second half of a double tap (coopui.js AFTER)
+/** 準備よし, from somebody who has read what the room is for now: whoever presses sooner after a change means what stood there before (coopui.js LOOK). */
+const ready = async (p) => { await p.waitForTimeout(760); await p.tap(act('ready')); };
 /** Two taps in the same place, as they come from a finger in a hurry. */
 const twice = async (p, sel, gap) => { const r = await p.locator(sel).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.touchscreen.tap(x, y); await p.waitForTimeout(gap); await p.touchscreen.tap(x, y); return [x, y]; };
 
-/** Both have set off into the same raid, each at his own place. */
-async function both(check, a, b, n, name) {
+/** Both have set off into the same raid, each at his own place. real: 本番 */
+async function both(check, a, b, n, name, real = false) {
   await Promise.all([a, b].map((p) => p.waitForFunction((n) => window.__walks.length === n, n)));
   const [x, y] = [(await walks(a))[n - 1], (await walks(b))[n - 1]], { me, ...rest } = x, { me: other, ...same } = y;
-  check(JSON.stringify(rest) === JSON.stringify(same) && me === 0 && other === 1 && x.seats.length === 2 && x.trial === true && x.seed >= 1 && x.seed < 2 ** 31, name + ': both set off into the same raid, each at his own place', [x, y]);
-  check(await a.evaluate(() => !document.querySelector('.coop')) && await b.evaluate(() => !document.querySelector('.coop')), name + ': the sheet makes way for the walk');
+  check(JSON.stringify(rest) === JSON.stringify(same) && me === 0 && other === 1 && x.seats.length === 2 && x.trial === !real && x.near === real && x.seed >= 1 && x.seed < 2 ** 31, name + ': both set off into the same raid, each at his own place', [x, y]);
+  check(await a.evaluate(() => !document.querySelector('.coop')) && await b.evaluate(() => !document.querySelector('.coop')), name + ': the sheet makes way');
   return x;
 }
 
@@ -169,7 +180,7 @@ async function touch(check) {
     await a.evaluate((no) => { navigator.clipboard.writeText('').then(() => { if (no) navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); }, spoil); await a.waitForTimeout(60);
     await a.bringToFront(); await a.tap(act('copy')); await a.waitForTimeout(150);
     const got = await a.evaluate(() => navigator.clipboard.readText()).catch((e) => String(e));
-    check(got.endsWith('コード ' + code) && ['招待のリンク', 'claude.ai にログイン', '初めてなら、先に1回出撃する', '「仲間と歩く」'].every((s) => got.includes(s)) && !/ナギサ/.test(got) && await a.locator(act('copy')).innerText() === '写した', 'the invitation is copied ' + how + ', and the button says so', got);
+    check(got.endsWith('コード ' + code) && ['招待のリンク', 'claude.ai にログイン', '初めてなら、先に1回出撃する', '「仲間と出撃」'].every((s) => got.includes(s)) && !/ナギサ/.test(got) && got.length <= 200 && await a.locator(act('copy')).innerText() === '写した', 'the invitation is copied ' + how + ', and the button says so', got);
   }
   await a.evaluate(() => { window.__copy = document.execCommand; document.execCommand = () => false; }); await a.tap(act('copy'));
   check(await says(a, /写せなかった。コードを仲間に伝える/) && await a.locator(act('copy')).innerText() === '招待の文を写す', 'refused altogether: it says what to do instead');
@@ -186,7 +197,7 @@ async function touch(check) {
   check(await a.locator(act('go')).isDisabled() && /ハヤテの準備を待っている/.test(await step(a)) && /「準備よし」を押す/.test(await step(b)), 'he waits for the other, and says so; the other is told what to do');
   await a.tap('.co-map[data-map="refinery"]');
   check(await says(b, /潮見製油所 ナギサが決める/), 'where to: the maker decides, the other sees it');
-  await b.tap(act('ready')); await people(a, 2, 'ready');
+  await ready(b); await people(a, 2, 'ready');
   await a.waitForSelector(act('go') + ':not(:disabled)');
   check(/ナギサの合図を待っている/.test(await step(b)) && /出撃できる/.test(await step(a)), 'ready: the one may set off, the other waits for his sign');
   await b.waitForTimeout(450); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':disabled'); await b.waitForTimeout(450); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)');
@@ -210,16 +221,16 @@ async function touch(check) {
   // the walk cannot begin on one of the two pages (App.startParty says no: this save plays in another tab)
   await b.evaluate(() => { const { App } = window.__fog; window.__start = App.startParty; App.startParty = () => false; });
   await settled(b); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go')); await a.waitForFunction(() => window.__walks.length === 3);
-  check(await says(b, /いまは出撃できない。別のタブで遊んでいないか確かめる ナギサ .*出撃中 ハヤテ 自分 準備中/), 'one who cannot begin just now stays, and is told why', await text(b));
+  check(await says(b, /いまは出撃できない。別のタブで遊んでいないか確かめる .*ナギサ .*出撃中 ハヤテ 自分 準備中/), 'one who cannot begin just now stays, and is told why', await text(b));
   await b.evaluate(() => { window.__fog.App.startParty = window.__start; });
   await back(a, { alone: true, line: { rtt: 190, rate: 11.8, gaps: 0, often: 0, gone: 'his', secs: 250 } }); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
   check(await says(a, /0 回 仲間の通信が途中で切れた。回線が悪いか、ページを閉じたか/) && await a.locator('.co-say.slow').count() === 1, 'the other one has gone without a word: that may mean two things', await text(a));
-  // what puts it aside, what closes it
+  // what takes the sheet away for a moment, and what closes it
   await a.touchscreen.tap(195, 20); await a.waitForTimeout(100);
   check(await a.locator('.co-places').count() === 1, 'in a room a tap on the dark closes nothing');
   await a.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); const gone = await a.locator('.coop').count();
   await a.waitForSelector('.co-places');
-  check(gone === 0 && await a.locator('.co-h .num').innerText() === code, 'the game itself wants the dialogs away (another copy of the save): aside, and back in the same room');
+  check(gone === 0 && await a.locator('.co-h .num').innerText() === code, 'the game itself wants the dialogs away (another copy of the save): out of the way, and back in the same room');
   await a.evaluate(() => { window.__fog.App.confirm('別の話です。', 'はい', 'いいえ').then((v) => { window.__other = v; }); }); await a.waitForTimeout(700);
   check(await a.locator('.coop').count() === 0 && (await places(b)).length === 2, 'another dialog takes its place: the room goes on');
   await a.locator('#modal .btn').first().click(); await a.waitForSelector('.co-places');
@@ -239,7 +250,7 @@ async function touch(check) {
   await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1);
   await b.fill('#co-code', code.slice(0, 2) + ' - ' + code.slice(2)); await b.tap(act('code')); await people(b, 2); check(true, 'and in two halves with a hyphen');
   await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1);
-  await b.fill('#co-code', 'FOGLINEの部屋で待っている。出撃の画面の「仲間と歩く」で、コード ' + code); await b.tap(act('code')); await people(b, 2);
+  await b.fill('#co-code', 'FOGLINEの部屋で待っている。出撃の画面の「仲間と出撃」で、コード ' + code); await b.tap(act('code')); await people(b, 2);
   check(await b.locator('.co-h .num').innerText() === code, 'and the whole invitation pasted into the field does as well');
   await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1); await b.touchscreen.tap(420, 6); await b.waitForTimeout(200);
   check(await b.locator('.coop').count() === 0 && await b.evaluate(() => !document.getElementById('modal').classList.contains('on')), 'in the list a tap on the dark closes the sheet');
@@ -257,6 +268,152 @@ async function touch(check) {
   await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
   await b.waitForSelector('.co-entry');
   check(await b.waitForFunction(() => !/見つからない/.test(document.querySelector('.coop').textContent), null, { timeout: 7000 }).then(() => true, () => false), '「見つからない」 goes when the room stands in the list');
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ for real
+async function real(check) {
+  const ctx = await town(), a = await open(ctx, 390, 844, 'ナギサ'), b = await open(ctx, 390, 844, 'ハヤテ');
+  const asks = (p) => p.evaluate(() => window.__asks.splice(0).join()), goes = act('go') + ':not(:disabled)', chosen = (p) => p.evaluate(() => [...document.querySelectorAll('.co-kind')].map((e) => e.getAttribute('aria-pressed')).join());
+  /** What his page answers from now on when he wants to set off for real: at once, when the test says so (__say), never, or what he presses himself. */
+  const may = (p, how) => p.evaluate((h) => { window.__may = { yes: async () => true, no: async () => false, later: () => new Promise((r) => { window.__say = r; }), ask: () => window.__fog.App.confirm('弾がありません。\nこのまま出撃しますか？', '出撃する', 'やめる') }[h]; }, how);
+  const none = async () => (await places(a)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && await b.locator('.co-places .ready').count() === 0;
+  // the first room ever made on this device is for nothing, and then it is what he chose last
+  await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
+  check(await chosen(a) === 'false,true' && await says(a, /本番 試し歩き 装備は減らず、何も持ち帰れない。回線を確かめられる/) && await a.locator('.co-sky').count() === 0, 'the first room of all is a 試し歩き, and it says what that is', await text(a));
+  await a.tap(mode(0)); check(await says(a, /装備も戦利品も本物。倒れて助けが間に合わなければ、持ち込んだ装備を失う/) && await chosen(a) === 'true,false', '本番: one line says what is at stake');
+  await calm(a); await a.tap(act('leave')); await a.waitForSelector('#co-code'); await calm(a); await calm(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
+  check(await chosen(a) === 'true,false', 'the next room is what he chose last', await text(a));
+  // how the other one sees it
+  await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b);
+  check(/ナギサ の部屋 本番 ?霧浜港湾地区/.test(await text(b)), 'the list says that it is for real', await text(b));
+  await b.tap('.co-entry'); await people(b, 2); await people(a, 2);
+  const hub = await a.evaluate(async () => (await import('./js/game/intel.js')).commsIntel(window.__fog.G.profile, 'port').forecast), sky = (p) => p.evaluate(() => document.querySelector('.co-sky')?.innerText.replace(/\s+/g, ''));
+  check(await says(b, /本番 装備も戦利品も本物/) && await b.locator('.co-kind').count() === 0 && await b.waitForSelector('.co-sky').then(() => true) && await sky(b) === '天候' + hub && await sky(a) === '天候' + hub, 'he reads that it is for real, and what the hub of the maker says about the weather, in the same words', [hub, await sky(a), await sky(b)]);
+  await a.evaluate(() => { window.__fog.G.profile.hideout.comms = 3; }); const sure = await a.evaluate(async () => (await import('./js/game/intel.js')).commsIntel(window.__fog.G.profile, 'port').forecast);
+  check(/（確定）$/.test(sure) && await b.waitForFunction((t) => document.querySelector('.co-sky').innerText.replace(/\s+/g, '') === '天候' + t, sure).then(() => true, () => false), 'and that it is certain, when his radio is good enough', [sure, await sky(b)]);
+  check(await asks(a) === '' && await asks(b) === '', 'nobody has been asked anything yet, and no raid has been looked up');
+  // 準備よし: his own page is asked first
+  await may(b, 'later'); await b.tap(act('ready'));
+  check(await says(b, /出撃できるか確かめている… 拠点に戻る 確かめている… 本番・霧浜港湾地区/), 'it takes a while, and the button says so', await text(b));
+  for (let i = 0; i < 2; i++) { await b.waitForTimeout(600); await b.tap(act('ready'), { force: true }); }
+  check(await asks(b) === 'may port' && await none(), 'it takes no second press, and nobody counts him as ready');
+  await b.evaluate(() => window.__say(false)); check(await says(b, /いまは出撃できない。別のタブで遊んでいないか確かめる/) && await none(), 'no, without a word: then the sheet says something');
+  await may(b, 'ask'); await ready(b); await b.waitForSelector('.dlg-msg'); await b.waitForTimeout(700);
+  check(await b.locator('.coop').count() === 0 && await none() && await a.locator('.co-places .home').count() === 0 && await b.locator('.hub-room:not([hidden])').count() === 0, 'what he is asked stands where the sheet was; the room goes on, and he is not at his gear', await places(a));
+  await b.locator('#modal .btn').first().tap(); await b.waitForSelector('.co-places'); await b.waitForTimeout(300); check(await none() && await b.locator('.co-top p').count() === 0, 'he thinks better of it: not ready, and he need not be told');
+  await ready(b); await b.waitForSelector('.dlg-msg'); await b.locator('#modal .btn').last().tap(); await people(a, 2, 'ready'); check(await says(b, /ナギサの合図を待っている 拠点に戻る 準備を取り消す 本番・霧浜港湾地区/), 'yes: ready, and the button still says for what', await text(b));
+  // what he has said yes to is not what the maker wants now
+  await a.tap('.co-map[data-map="refinery"]'); check(await says(b, /行き先が変わった。もう一度準備よしを押す/) && await none(), 'another map: his 準備 is taken back, and he is told');
+  await may(b, 'later'); await ready(b); await says(b, /確かめている/); await a.tap('.co-map[data-map="port"]'); check(await says(b, /行き先が変わった/) && await b.locator(act('ready')).getAttribute('aria-disabled') === null, 'the map changes while he is being asked');
+  await b.evaluate(() => window.__say(true)); await b.waitForTimeout(700); check(await none(), 'and the yes that comes afterwards is for nothing');
+  await may(b, 'yes'); await ready(b); await people(a, 2, 'ready'); await asks(b);
+  await a.tap(mode(1)); check(await says(b, /試し歩きに変わった。もう一度準備よしを押す/) && await none() && await b.locator('.co-sky').count() === 0, 'another mode: the same');
+  await ready(b); await people(a, 2, 'ready'); check(await asks(b) === '', 'for a 試し歩き nobody is asked');
+  await a.tap(mode(0)); check(await says(b, /本番に変わった。もう一度準備よしを押す/) && await none(), 'nobody slips from a 試し歩き into a 本番');
+  await a.waitForTimeout(450); await a.tap(mode(1)); await b.waitForSelector('.co-is.trial'); await b.waitForTimeout(760); await asks(b);
+  await a.tap(mode(0)); await b.waitForSelector('.co-is.real'); await b.tap(act('ready')); await b.waitForTimeout(600); check(await asks(b) === '' && await none() && await says(b, /本番に変わった/), 'a finger that was already on its way when it became real has not said yes to that', await text(b));
+  // another copy of the save
+  await ready(b); await people(a, 2, 'ready'); await b.evaluate(() => { const { G } = window.__fog; G.profile = structuredClone(G.profile); });
+  check(await says(b, /セーブが変わった。もう一度準備よしを押す/) && await people(a, 2, 'busy').then(none, () => false), 'another copy of the save: the yes was one of the old one'); await ready(b); await people(a, 2, 'ready');
+  // the maker: his own page first, and nobody else hears of it before
+  await asks(a); await asks(b); await may(a, 'later'); await a.waitForSelector(goes); await a.tap(act('go')); check(await says(a, /出撃できるか確かめている… 拠点に戻る 確かめている…/), 'the maker is asked as well'); await a.waitForTimeout(600); await a.tap(act('go'), { force: true }); await a.waitForTimeout(700);
+  check(await asks(a) === 'may port' && await asks(b) === '' && /ナギサの合図を待っている/.test(await step(b)), 'once, and before anybody else is; no raid has been looked up yet');
+  await a.evaluate(() => window.__say(false)); check(await says(a, /いまは出撃できない/), 'no: nobody sets off'); await may(a, 'yes'); await a.waitForSelector(goes); await a.waitForTimeout(450); await a.tap(act('go'));
+  const one = await both(check, a, b, 1, 'for real', true), [x, y] = [await asks(a), await asks(b)];
+  check(one.seed === await a.evaluate(() => window.__next) && one.map === 'port' && x === 'may port,seed port,hash' && y === 'hash', 'it is the next raid of the maker, looked up only now', [one, x, y]);
+  // back from it: the room is there, the sheet only where he has asked for it on the page of the result
+  await b.waitForTimeout(600); await b.evaluate(() => window.__back({ how: 'raid', back: false, late: 1200 })); await b.waitForSelector('.hub-room:not([hidden])'); await b.waitForTimeout(700);
+  check(await b.locator('.coop').count() === 0 && (await b.locator('.hub-room').innerText()).includes(await a.evaluate(() => window.__walks.length && '人')), 'back in the hub, and only the bar says that there is a room', await b.locator('.hub-room').innerText());
+  await a.evaluate(() => window.__back({ how: 'raid', back: true })); await a.waitForSelector('.co-places'); await people(a, 2, 'home');
+  check((await places(a)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && await a.locator('.co-how').count() === 0 && /拠点/.test(await a.locator('.co-places .home').innerText()) && await chosen(a) === 'true,false', 'the one who wanted the room sees it, with the other one at his gear, and no word about a walk', await text(a));
+  // a question that another dialog has pushed away is never answered
+  await b.tap('.hub-room'); await b.waitForSelector('.co-places'); await settled(b); await may(b, 'ask'); await b.tap(act('ready')); await b.waitForSelector('.dlg-msg'); await b.evaluate(() => { window.__fog.App.confirm('別の話です。', 'はい', 'いいえ'); }); await b.waitForTimeout(400);
+  await b.locator('#modal .btn').first().tap(); await b.waitForSelector('.co-places'); check(await says(b, /確かめている…/), 'a question pushed away by another dialog');
+  check(await says(b, /いまは出撃できない/, 20000) && await none(), 'is a no after a while, and he can press again'); await may(b, 'yes'); await ready(b); await people(a, 2, 'ready');
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ the room without its sheet
+const HUB = [[844, 390], [844, 390, 'notch'], [667, 375], [640, 360], [568, 320], [390, 844], [360, 640], [320, 568], [841, 701], [1124, 781], [713, 1026], [1280, 800], [1371, 771], [1600, 812]], TABS = ['deploy', 'stash', 'hideout', 'trade', 'tasks', 'records', 'settings'];
+/** What the bar does to the header, which has none of these faults without it: it can be hit, lies over nothing, and pushes nothing out or together. */
+function crowd() {
+  const bar = document.querySelector('.hub-room'), hub = bar.closest('.hub'), head = hub.querySelector('.hub-head'), r = bar.getBoundingClientRect(), name = (e) => '.' + e.className.toString().split(' ')[0];
+  const look = () => {
+    const out = [], all = [...head.children, ...hub.querySelectorAll('.hub-main, .hub-tabs, .hub-brand')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().width).map((e) => [name(e), e.getBoundingClientRect()]);
+    all.forEach(([n, a], i) => { for (const [m, b] of all.slice(i + 1)) if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5) out.push(n + ' over ' + m); });
+    for (const e of head.children) if (e.checkVisibility() && e.scrollWidth > e.clientWidth + 1 && e.clientWidth) out.push('cut off: ' + name(e));
+    if (head.scrollWidth > head.clientWidth + 1) out.push('the header runs over');
+    return out;
+  };
+  const out = bar.contains(document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)) ? look() : ['something lies over it', ...look()];
+  bar.style.display = 'none'; hub.classList.remove('in-room'); const was = look(); bar.style.display = ''; hub.classList.add('in-room');
+  return out.filter((x) => !was.includes(x));
+}
+async function bar(check) {
+  const { ctx, a, enter, every } = await stage(check, 'ナギサ', 45), there = '.hub-room:not([hidden])', dot = there + ' > i', line = async () => (await a.locator(there).innerText()).replace(/\s+/g, '');
+  await a.evaluate(() => { const { App } = window.__fog, was = App.sfx; window.__heard = []; App.sfx = (n) => { window.__heard.push(n); return was(n); }; Object.assign(window.__fog.G.profile, { credits: 12345678 }); window.__fog.Screens.refresh(); });
+  const heard = () => a.evaluate(() => window.__heard.splice(0));
+  check(await a.locator('.hub-room').count() === 0 && await a.locator('.in-room').count() === 0, 'without a room there is no bar');
+  await a.evaluate(async () => { const { Lobby } = await import('./js/net/lobby.js'), was = Lobby.prototype.newCode; Lobby.prototype.newCode = function () { Lobby.prototype.newCode = was; return 'M8WW'; }; });      // as wide as a code can be
+  await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); const code = await a.locator('.co-h .num').innerText();
+  check(await a.locator(there).count() === 0, 'nor under the sheet');
+  await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15 }); await enter('c', code, { n: 'ハヤテ', d: 1, q: 15 }); await people(a, 3); await a.waitForTimeout(500);
+  // a hurried second tap: under 「拠点に戻る」 lies what begins a raid of his own
+  await a.evaluate(() => { window.__began = 0; const { App } = window.__fog; window.__own = App.startRaid; App.startRaid = () => { window.__began++; return new Promise((r) => { window.__done = r; }); }; });
+  await a.setViewportSize({ width: 320, height: 568 }); await a.waitForTimeout(150); await twice(a, act('base'), 150); await a.waitForSelector(there); await a.waitForTimeout(200);
+  check(await line() === '部屋' + code + '3人' && await a.locator('.coop').count() === 0 && await a.evaluate(() => window.__began === 0 && !document.querySelector('.dlg-msg')), '「拠点に戻る」, tapped twice: the bar says which room and how many are in it, and nothing else has been pressed', await line());
+  // every size, every tab
+  for (const [w, h, how] of HUB) {
+    await a.setViewportSize({ width: w, height: h }); await a.evaluate((n) => { for (const [k, v] of [['l', 47], ['r', 47], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, n ? v + 'px' : ''); dispatchEvent(new Event('resize')); }, how === 'notch');
+    const bad = [];
+    for (const tab of TABS) {
+      await a.evaluate((t) => { document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, tab); await a.waitForTimeout(70);
+      bad.push(...(await a.evaluate(crowd)).map((x) => tab + ': ' + x), ...(await a.evaluate(faults, '.hub-room')).map((x) => tab + ': ' + x));
+      if (['deploy', 'stash', 'trade'].includes(tab)) await shot(a, 'bar-' + tab + '-' + w + 'x' + h + (how || ''));
+    }
+    await a.evaluate(() => { document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await a.waitForTimeout(60); await a.evaluate(() => { document.querySelector('.dp-edit').click(); }); await a.waitForSelector('.has-back'); await a.waitForTimeout(80);
+    // with a way back in the header; and where nothing can be saved, which it says in words
+    for (const lost of ['', '保存できない']) { await a.evaluate((t) => { const c = document.querySelector('.hub-cloud'); c.classList.toggle('lost', !!t); c.querySelector('.cloud-tx').textContent = t; }, lost); bad.push(...(await a.evaluate(crowd)).map((x) => 'with a way back' + (lost && ', ' + lost) + ': ' + x)); }
+    await shot(a, 'bar-back-' + w + 'x' + h + (how || ''));
+    check(!bad.length, 'the bar at ' + w + 'x' + h + (how ? ' with a notch' : '') + ', on every tab', bad.slice(0, 6));
+  }
+  // with the controller, from wherever the ring is
+  await byPad(a)('down');
+  for (const [w, h] of [[844, 390], [390, 844], [1280, 800]]) {
+    await a.setViewportSize({ width: w, height: h }); const lost = [];
+    for (const tab of TABS) {
+      await a.evaluate((t) => { window.__padOn = true; Object.assign(window.__pad.buttons[13], { value: 1, pressed: true }); document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, tab); await frames(a); await a.evaluate(() => Object.assign(window.__pad.buttons[13], { value: 0, pressed: false })); await a.waitForTimeout(200);
+      if (!await a.waitForFunction(() => window.__ways('.hub-room'), null, { timeout: 2500 }).then((x) => x.jsonValue(), () => null)) lost.push(tab);
+    }
+    check(!lost.length, 'the ring gets to the bar at ' + w + 'x' + h + ' from every tab', lost);
+  }
+  await a.evaluate(() => { window.__padOn = false; document.querySelector('.hub-tab[data-tab="stash"]').click(); }); await a.setViewportSize({ width: 390, height: 844 }); await a.waitForTimeout(300);
+  // the dot, and what one hears of it
+  check(await a.locator(dot).count() === 0, 'nobody waits for him: no dot'); await heard();
+  await enter('b', code, { r: 1, m: 'port' }); await a.waitForSelector(dot); await a.waitForTimeout(600); check(!(await heard()).includes('signal'), 'one waits for him, and the other has not been ready for so long that he may go without him: a dot, and nothing to hear');
+  await enter('c', code, { r: 1, m: 'port' }); await a.waitForFunction(() => window.__heard.includes('signal')); await a.waitForTimeout(600); const told = await heard();
+  check(told.filter((x) => x === 'signal').length === 1 && /仲間が待っている/.test(await a.locator(there).getAttribute('aria-label')), 'all the others are ready: a dot, and one signal to hear', told);
+  await every(a, 'the bar with its dot', [there], '.hub-room', SIZES);
+  await enter('b', code, { r: null, m: null }); await a.waitForFunction((s) => !document.querySelector(s), dot); check(true, 'and none any more when one of them has thought better of it');
+  // back to the sheet: the same room, wherever he was
+  await a.setViewportSize({ width: 390, height: 844 }); await a.tap(there); await a.waitForSelector('.co-places'); check(await a.locator('.co-h .num').innerText() === code && await a.locator(there).count() === 0 && await a.evaluate(() => document.querySelector('#scr-hub').dataset.tab) === 'stash', 'the bar brings the sheet back, over the tab he is on');
+  await settled(a); await a.tap(act('base')); await a.waitForSelector(there);
+  // a raid of his own
+  await a.evaluate(() => { document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await a.waitForTimeout(450); await a.tap('.dp-go'); await a.waitForSelector('.dlg-msg');
+  check(/^部屋を出て、一人で出撃しますか？$/.test((await a.locator('.dlg-msg').innerText()).trim()) && await a.evaluate(() => window.__began) === 0, 'a raid of his own: he is asked first'); await shot(a, 'bar-alone');
+  await a.locator('#modal .btn').first().tap(); await a.waitForTimeout(500); check(await a.evaluate(() => window.__began) === 0 && await line() === '部屋' + code + '3人' && !(await a.locator('.dp-go').isDisabled()), 'he thinks better of it: he is still in the room');
+  await a.tap('.dp-go'); await a.waitForSelector('.dlg-msg'); await a.locator('#modal .btn').last().tap(); await a.waitForFunction(() => window.__began === 1);
+  check(await a.locator('.hub-room').isDisabled() && await a.locator('.dp-coop').isDisabled() && await a.evaluate(() => { const b = document.querySelector('.hub-room'); b.disabled = false; b.click(); b.disabled = true; return !document.querySelector('.coop'); }), 'while it is being made neither the bar nor the row opens anything');
+  await a.evaluate(() => window.__done(false)); await a.waitForSelector('.dp-go:not(:disabled)'); await a.waitForTimeout(300); check(!(await a.locator('.hub-room').isDisabled()) && await line() === '部屋' + code + '3人', 'nothing came of it: the room is still his');
+  await a.tap('.dp-go'); await a.waitForSelector('.dlg-msg'); await a.locator('#modal .btn').last().tap(); await a.waitForFunction(() => window.__began === 2); await a.evaluate(() => { window.__fog.App.show('title'); window.__done(true); });
+  await a.waitForFunction(() => !document.querySelector('.in-room')); await a.evaluate(() => window.__fog.App.show('hub', 'deploy')); await a.waitForTimeout(500); check(await a.locator(there).count() === 0 && await a.locator('.coop').count() === 0 && await a.locator('.dp-go').isEnabled(), 'it has begun: he is out of the room, and nothing of it is left in the header');
+  // out of the room without having asked for it
+  await a.evaluate(async () => { const r = await window.claude.use('room'), was = r.join; r.join = async (n) => (window.__room = await was.call(r, n)); });
+  await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await calm(a); await a.tap(act('base')); await a.waitForSelector(there);
+  await a.evaluate(() => { window.__room.presence = () => Promise.reject(new Error('no')); }); const out = await a.waitForFunction((s) => /部屋から外れた/.test(document.querySelector(s)?.textContent), there, { timeout: 25000 }).then(() => true, () => false);
+  check(out && await a.locator(dot).count() === 1, 'nobody hears him any more: the bar says that he is out of the room', await line()); await every(a, 'out of the room', [there], '.hub-room', SIZES);
+  await a.setViewportSize({ width: 390, height: 844 }); await a.tap(there); check(await says(a, /つながらない。少し待って、もう一度試す/) && await a.locator('#co-code').count() === 1, 'and the sheet why'); await settled(a); await a.locator('.coop [data-close]').tap(); await a.waitForTimeout(300); check(await a.locator(there).count() === 0, 'closed: no bar any more');
   await ctx.close();
 }
 
@@ -281,7 +438,7 @@ async function line(check) {
     await e.tap('.dp-coop'); await e.waitForSelector('.coop');
     if (net.deny) check(await says(e, /この開き方では使えない.*招待してもらい/) && await e.locator('.coop button').count() === 1, 'a line, but not for him: the same words, and not that he should reload');
     else if (net.late > 3e3) check(await says(e, /つないでいる/) && await says(e, /つながらない。少し待って、もう一度試す/, 24000) && await e.locator('.coop [data-act="make"]').isDisabled(), 'a line that is there and never opens: after a while it says so', await text(e));
-    else if (net.mute) check(await says(e, /^仲間と歩く つないでいる… 時間がかかっている。claude\.ai にログインしているか、招待されて開いたかを確かめる。 閉じる$/, 12000) && await e.evaluate(faults, '.coop').then((l) => !l.length), 'the platform says nothing at all: what may be the reason', await text(e));
+    else if (net.mute) check(await says(e, /^仲間と出撃 つないでいる… 時間がかかっている。claude\.ai にログインしているか、招待されて開いたかを確かめる。 閉じる$/, 12000) && await e.evaluate(faults, '.coop').then((l) => !l.length), 'the platform says nothing at all: what may be the reason', await text(e));
     else check(await says(e, /つないでいる/) && await e.locator('.coop [data-act="make"]').isDisabled() && await says(e, /いまは開いている部屋がない/) && !(await e.locator('.coop').innerText()).includes('つな') && !(await e.locator('.coop [data-act="make"]').isDisabled()), 'the line is on its way: it says so, and then there is one');
     if (net.deny || net.mute) for (const [w, h] of [[320, 568], [568, 320], [844, 390]]) { await e.setViewportSize({ width: w, height: h }); await e.waitForTimeout(120); const bad = await e.evaluate(faults, '.coop'); check(!bad.length, 'without a line, at ' + w + 'x' + h, bad); await shot(e, 'line-' + (net.deny ? 'barred' : 'late') + '-' + w + 'x' + h); }
     await cx.close();
@@ -331,26 +488,36 @@ async function hands(check, ctx, hit, size, name) {
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'make'); check(true, 'the ring starts at 「部屋を作る」');
   await lost('the list'); await do_('cross'); await do_('cross'); check(await a.waitForSelector('.co-places', { timeout: 6000 }).then(() => true, () => false), '「部屋を作る」 pressed twice: there is a room, 「やめる」 has not been pressed');
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'copy'); check(true, 'alone in the room it stands at the invitation');
-  await a.waitForTimeout(300); await do_('circle'); check(await says(a, /部屋を閉じますか？/), 'one step back, alone: asked as well, for a slip closes no room'); check(await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'stay', null, { timeout: 2000 }).then(() => true, () => false), 'and the ring is on 「戻る」, not on the red one'); await do_('circle'); await a.waitForSelector(act('copy') + '.primary');
+  await do_('cross'); await press(check, a, do_, act('leave')); check(await says(a, /部屋を閉じますか？/), 'whoever has given the code to somebody is asked before the room is closed'); check(await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'stay', null, { timeout: 2000 }).then(() => true, () => false), 'and the ring is on 「戻る」, not on the red one'); await do_('circle'); await a.waitForSelector(act('copy') + '.primary');
   await lost('the room');
+  await press(check, a, do_, mode(0)); check(await says(a, /装備も戦利品も本物/) && await a.locator(mode(0)).getAttribute('aria-pressed') === 'true', 'for real, chosen without a finger'); await press(check, a, do_, mode(1)); check(await says(a, /装備は減らず、何も持ち帰れない/), 'and back');
+  // one step back: the hub, and the room goes on. The ring is at what brings the sheet back
+  const his = await a.locator('.co-h .num').innerText();
+  await a.waitForTimeout(500); await do_('circle'); await a.waitForSelector('.hub-room:not([hidden])'); await a.waitForTimeout(760);
+  check(await a.evaluate(() => !document.querySelector('.coop') && window.__fog.G.screen === 'hub') && await a.waitForFunction(() => window.__fog.PadNav.cur?.matches('.dp-coop, .hub-room'), null, { timeout: 2000 }).then(() => true, () => false), 'one step back puts the sheet aside, and the ring stands at what brings it back', await a.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90)));
+  await press(check, a, do_, '.hub-room'); await a.waitForSelector('.co-places'); await a.waitForTimeout(300);
+  check(await a.locator('.co-h .num').innerText() === his, 'the bar is reached as well, and it is the same room');
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(a, 2);
   await press(check, a, do_, '.co-map[data-map="cape"]'); check(await says(b, /鴎崎検疫岬/), 'he chooses where to go');
-  await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(60);
+  await ready(b); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(60);
   check(await a.evaluate(() => window.__fog.PadNav.cur?.dataset.map) === 'cape', 'the ring stays where it was while the others come and go');
-  await do_('circle'); check(await says(a, /部屋を出ますか？/), 'back: asked first'); await do_('circle'); await a.waitForSelector(act('go'));
+  await press(check, a, do_, act('leave')); check(await says(a, /部屋を出ますか？/), 'out: asked first'); await a.waitForTimeout(430); await do_('circle'); await a.waitForSelector(act('go'));
   await press(check, a, do_, act('go')); await both(check, a, b, 1, 'the walk');
   await a.waitForTimeout(300); await back(a, { how: 'dead', exit: '' }); await back(b); await people(a, 2); await a.waitForTimeout(760);     // what comes by itself takes no press for longer (padnav.js SURPRISE)
   check(/力尽きた/.test(await text(a)), 'and back again');
-  await lost('after the walk');
-  await do_('circle'); await a.waitForSelector(act('out')); await press(check, a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
+  await lost('after the walk'); await press(check, a, do_, act('base')); await a.waitForSelector('.hub-room:not([hidden])'); await a.waitForTimeout(760); await press(check, a, do_, '.hub-room'); await a.waitForSelector('.co-how'); await a.waitForTimeout(300);
+  check(await a.locator('.co-h .num').innerText() === his, 'to 「拠点に戻る」 under what scrolls, and back: the same room, and the result of the walk is still there');
+  await press(check, a, do_, act('leave')); await a.waitForSelector(act('out')); await press(check, a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
   if (name === 'keys') {                                         // the code by hand; in the field the keys are letters, Escape leads out of it
     await press(check, a, do_, '#co-code'); await a.keyboard.type((await b.locator('.co-h .num').innerText()).toLowerCase()); await a.keyboard.press('Escape');
     check(await a.evaluate(() => document.activeElement.id !== 'co-code' && !!document.querySelector('#co-code')), 'Escape leads out of the field and closes nothing');
     await a.focus('#co-code'); await a.keyboard.press('Enter'); await people(a, 2); check(true, 'Enter in the field goes in');
-    await a.keyboard.press('Escape'); await press(check, a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
+    await press(check, a, do_, act('leave')); await press(check, a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
   }
   await do_('circle'); await a.waitForTimeout(200);
-  check(await a.evaluate(() => !document.querySelector('.coop') && window.__fog.G.screen === 'hub' && window.__fog.PadNav.cur?.dataset.act === 'coop'), 'back once more: closed, and the ring is on the row again', await a.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90)));
+  check(await a.evaluate(() => !document.querySelector('.coop') && !document.querySelector('.hub-room:not([hidden])') && !!window.__fog.PadNav.cur?.checkVisibility()), 'back once more: closed; the bar through which he came is gone, and the ring stands on something that is there', await a.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90)));
+  await press(check, a, do_, '.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await a.waitForTimeout(760); await do_('circle'); await a.waitForTimeout(200);
+  check(await a.evaluate(() => !document.querySelector('.coop') && window.__fog.G.screen === 'hub' && window.__fog.PadNav.cur?.dataset.act === 'coop'), 'and through the row and back: the ring is on the row again', await a.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90)));
   await ctx.close();
 }
 
@@ -383,7 +550,7 @@ async function stage(check, who, level) {
   };
   return { ctx, a, g, lobby, enter, every };
 }
-const DOORS = ['[data-act="make"]', '.coop [data-close]', '.dlg-title'], FOOT = ['.co-step', '.co-h .num', '.coop .dlg-row .btn'], ALL = [...FOOT, '.co-places li'];
+const DOORS = ['[data-act="make"]', '.coop [data-close]', '.dlg-title'], FOOT = ['.co-step', '.co-h .num', '.co-kind, .co-is > b', '.co-mode > p:not(.co-is), .co-is > span', '.coop .dlg-row .btn'], ALL = [...FOOT, '.co-places li'];
 async function looks(check) {
   const { ctx, a, g, lobby, enter, every } = await stage(check, 'ナギサ', 8);
   await every(a, 'the row', ['.dp-coop', '.dp-go', '.dp-choice'], '.dp-coop');
@@ -399,8 +566,9 @@ async function looks(check) {
   await a.evaluate(() => { window.__fog.G.profile.stats.raids = 7; window.__fog.Screens.refresh(); });
   await a.click('.dp-coop'); await a.waitForSelector(act('make'));
   await every(a, 'the list, nobody there', [...DOORS, '#co-code', '#co-name']);
-  await lobby('w1', { n: '霧の中の案内人八', c: 'K7QM', m: 'port', s: 1, o: 1 }); await lobby('w2', { n: 'WWWWWWWW', c: 'M4WW', m: 'refinery', s: 4, o: 1 });
-  await lobby('w3', { n: '', c: 'B2CD', m: 'shipyard', s: 3, o: 0 }); await lobby('w4', { n: '古い人', c: 'C3DE', m: 'cape', s: 2, o: 1, h: 'other' }); await a.waitForFunction(() => document.querySelectorAll('.co-entry').length === 4);
+  await lobby('w1', { n: '霧の中の案内人八', c: 'K7QM', m: 'port', t: 0, s: 1, o: 1 }); await lobby('w2', { n: 'WWWWWWWW', c: 'M4WW', m: 'refinery', t: 1, s: 4, o: 1 });
+  await lobby('w3', { n: '', c: 'B2CD', m: 'shipyard', t: 0, s: 3, o: 0 }); await lobby('w4', { n: '古い人', c: 'C3DE', m: 'cape', s: 2, o: 1, h: 'other' }); await a.waitForFunction(() => document.querySelectorAll('.co-entry').length === 4);
+  check(await a.evaluate(() => ['K7QM', 'M4WW', 'B2CD', 'C3DE'].map((c) => document.querySelector('[data-v="' + c + '"] .co-tag')?.textContent || '').join()) === '本番,試し歩き,本番,', 'the list says of every room that one could enter whether it is for real');
   await a.fill('#co-code', 'zz9z'); await a.click(act('code')); await every(a, 'looking for a room', ['.co-top p', act('stop')], '.coop', SIZES.slice(0, 3));
   await a.waitForFunction(() => /見つからない/.test(document.querySelector('.co-top').textContent)); await every(a, 'the list with four rooms and a note', [...DOORS, '.co-top p']);
   // a room of his own
@@ -412,14 +580,16 @@ async function looks(check) {
     const rows = await a.evaluate(() => { const l = [...document.querySelectorAll('.co-map')].map((e) => Math.round(e.getBoundingClientRect().top)); return [...new Set(l)].map((t) => l.filter((x) => x === t).length); });
     check(rows.every((x) => x === n), 'the destinations at ' + w + 'x' + h + ': no line is shorter than the others', rows);
   }
-  await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1 }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
+  await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1, m: 'port' }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
   await g.evaluate(() => { window.who.c.mute = true; });         // ten seconds from now he will be shown as silent
   await every(a, 'four in the room', ALL);
-  await a.click('.co-map[data-map="shipyard"]'); await a.waitForSelector('.co-places .shut'); await every(a, 'one of them cannot go there', ALL);
-  await a.click(act('leave')); await every(a, 'does he mean to leave', ALL); await a.click(act('stay')); await a.click('.co-map[data-map="port"]');
-  await enter('d', code, { r: 1 }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
+  await a.click(mode(0)); await a.waitForSelector('.co-sky'); await enter('b', code, { r: 2 }); await enter('c', code, { b: 1 }); await people(a, 4, 'home'); await every(a, 'four in the room, for real', ALL);
+  await a.click(mode(1)); await enter('b', code, { r: 1 }); await enter('c', code, { b: null });
+  await a.click('.co-map[data-map="shipyard"]'); await enter('b', code, { m: 'shipyard' }); await a.waitForSelector('.co-places .shut'); await every(a, 'one of them cannot go there', ALL);
+  await a.click(act('leave')); await every(a, 'does he mean to leave', ALL); await a.click(act('stay')); await a.click('.co-map[data-map="port"]'); await enter('b', code, { m: 'port' });
+  await enter('d', code, { r: 1, m: 'port' }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
   await a.waitForFunction(() => /待たずに出撃もできる/.test(document.querySelector('.co-step').textContent), null, { timeout: 24000 }); await every(a, 'one who is not ready holds up nobody', ALL); check(!(await a.locator(act('go')).isDisabled()), 'and the others may set off without him');
-  await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1 }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
+  await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1, m: 'port' }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
   await a.click(act('go')); await a.waitForFunction(() => /地図を合わせている/.test(document.querySelector('.co-step').textContent)); await every(a, 'the maps are compared', ALL, '.coop', SIZES.slice(0, 3)); check(!(await a.locator(act('leave')).isDisabled()), 'nobody is kept in the room by that');
   await a.waitForFunction(() => /とつながらない。もう一度出撃する/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
   const answer = (id, k) => g.evaluate(async ([id, k]) => { const w = window.who[id]; for (let n = 0; n < 200; n++) { const q = w.in.peers().map((p) => p.presence.g).find((x) => x && x.i !== w.had); if (q) { w.had = q.i; w.in.presence({ k: { i: q.i, h: 0, ...k } }); return true; } await new Promise((r) => setTimeout(r, 50)); } return false; }, [id, k]);
@@ -444,6 +614,10 @@ async function guest(check) {
   await low.waitForFunction(() => /まだ行けない/.test(document.querySelector('.co-step').textContent)); await every(low, 'he cannot go there himself', ALL);
   check(await low.locator(act('ready')).isDisabled(), 'and there is nothing to be ready for');
   await enter('m', 'K7QM', { m: 'port' }); await low.waitForFunction(() => /準備よし/.test(document.querySelector('.co-step').textContent)); await every(low, 'he is asked to be ready', ALL);
+  await enter('m', 'K7QM', { t: 0, u: [0, 1, 0] }); await low.waitForSelector('.co-sky'); await every(low, 'he is asked to be ready, for real', [...ALL, '.co-sky']); check(await low.evaluate(() => document.querySelector('.co-sky').innerText.replace(/\s+/g, '')) === '天候薄霧か濃霧の見込み', 'the numbers of the maker, in words');
+  for (const u of [[9, 9, 1], [0, 9, 0], null]) { await enter('m', 'K7QM', { u }); await low.waitForTimeout(260); check(await low.locator('.co-sky').count() === 0, 'numbers that mean nothing say nothing: ' + JSON.stringify(u)); }
+  await low.evaluate(() => { window.__may = () => new Promise((r) => { window.__say = r; }); }); await low.waitForTimeout(700); await low.click(act('ready')); await low.waitForFunction(() => /確かめている/.test(document.querySelector('.co-step').textContent)); await every(low, 'his page asks him', ALL);
+  await enter('m', 'K7QM', { t: 1, u: null }); await low.waitForFunction(() => /試し歩きに変わった/.test(document.querySelector('.co-top').textContent)); await every(low, 'it is something else now', [...FOOT, '.co-top p', '.co-places li:not(.none)'], '.coop', SIZES.slice(1)); await low.evaluate(() => window.__say(true)); await low.waitForTimeout(700);
   await low.click(act('ready')); await every(low, 'he waits for the sign', ALL, '.coop', SIZES.slice(0, 3));
   // a start that comes to nothing, because this page's answer has not reached the maker
   const seat = await low.evaluate(async () => (await window.claude.use('room')).peers().find((p) => p.sameTab).peer), h = await low.evaluate(() => window.__fog.App.partyHash({ seed: 5, map: 'port', party: 2 }));
@@ -458,10 +632,10 @@ async function guest(check) {
 }
 
 const t0 = Date.now(), RUN = {
-  touch, line, looks, guest, keys: async (check) => hands(check, await town(), byKey, [1280, 800], 'keys'), pad: async (check) => hands(check, await town({ named: false }), byPad, [844, 390], 'pad'),
+  touch, real, bar, line, looks, guest, keys: async (check) => hands(check, await town(), byKey, [1280, 800], 'keys'), pad: async (check) => hands(check, await town({ named: false }), byPad, [844, 390], 'pad'),
 };
 const run = async (l) => { for (const k of l.filter((k) => PARTS.includes(k))) { const t = Date.now(); await RUN[k](checker(k)); console.log('      ' + k + ': ' + Math.round((Date.now() - t) / 1000) + ' s'); } };
-await Promise.all([run(['touch', 'keys', 'pad']), run(['looks']), run(['guest', 'line'])]);
+await Promise.all([run(['touch', 'keys', 'pad']), run(['looks', 'real']), run(['guest', 'line', 'bar'])]);
 checker('all')(!errors.length, 'no error on any page', errors.slice(0, 5));
 await browser.close();
 console.log(`\n${passed} passed, ${fails} failed, ${Math.round((Date.now() - t0) / 1000)} s`);

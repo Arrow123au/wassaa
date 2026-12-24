@@ -105,8 +105,8 @@ export const inRoom = () => !!lobby && lobby.state === 'room';
 function aside() { const it = s; s = last = null; draw(); if (it) it.close(ASIDE); }          // the bar first: the ring and the keys go back to it
 /** 「拠点に戻る」. Not in the moment after his own signal: the others have heard it, and the raid is about to begin. */
 function putAside() { if (lobby.aside(true)) { put = true; leaving = false; aside(); } }
-/** A raid of his own is about to begin (deployui.js), and it would begin under the sheet. */
-export function holdCoop(yes) { held = yes; draw(); }
+/** A raid of his own is about to begin (deployui.js), and it would begin under the sheet. off: it has begun, and with that he is out of the room. */
+export function holdCoop(yes, off = false) { held = yes; if (off) stop(); else draw(); }
 
 function escape(e) {
   if (e.key !== 'Escape' || e.defaultPrevented || converting(e) || !s) return;
@@ -127,7 +127,7 @@ function beat() {
   lobby.tick();
   if (lobby.state !== 'raid') {
     if (!hub && t - landed > LAND) { aside(); stop(); return; }  // he is somewhere else, in a raid of his own perhaps: nothing may lie over that
-    if (hub && !s && !put && !modalOpen()) raise();
+    if (hub && !s && !put && !held && !modalOpen()) raise();
     // Without the sheet nobody is ready, and no signal counts; what his own page asks him for that (may) stands only in its place
     const out = !s && (put || !check);
     if (lobby.state === 'room' && out !== lobby.self.b) lobby.aside(out);

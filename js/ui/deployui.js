@@ -381,7 +381,7 @@ export const Deploy = {
     if (act === 'deploy') {
       if (deploying) return;
       App.sfx('ui_click');
-      // The room is left when his raid begins (coopui.js), and not before: he may still think better of it
+      // He is out of the room when his raid has begun, and not before: he may still think better of it
       if (inRoom()) App.confirm('部屋を出て、一人で出撃しますか？', '出撃する', 'やめる').then((yes) => { if (yes) setOut(); }); else setOut();
     }
   },
@@ -391,5 +391,5 @@ function setOut() {
   deploying = true;
   const hold = (yes) => { holdCoop(yes); for (const b of document.querySelectorAll('.dp-go, .dp-coop:not(.early)')) b.disabled = yes; };   // the pane may have been redrawn meanwhile
   hold(true);
-  Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => { deploying = false; if (ok) holdCoop(false); else hold(false); });
+  Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => { deploying = false; if (ok) holdCoop(false, true); else hold(false); });
 }
