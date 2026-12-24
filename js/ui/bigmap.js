@@ -15,6 +15,7 @@ import { EX_COLOR, KINDS, TILE_RGB } from './mapui.js';
 import { sheet, svg } from './kitui.js';
 
 const P = 8;                                                                // px a tile of the painted ground
+const MOST = 9e6;                                                           // px of the canvas: a large screen with fine dots does not need them all
 const PAN = 620;                                                            // px a second with the right stick or an arrow key, as in a raid (padplaces.js)
 const NEARER = new Set(['+', '=', ';']), FURTHER = new Set(['-', '_']);     // as they are printed on the boards
 const ARROW = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -153,7 +154,7 @@ export function openChart(m) {
     if (!(bw > 20) || !(bh > 20)) return;
     dirty = false;
     view.size(bw, bh, W, H);
-    const { s: k, ox, oy, whole, most } = view, dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z), cw = W * k, ch = H * k;
+    const { s: k, ox, oy, whole, most } = view, dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z, Math.sqrt(MOST / (bw * bh))), cw = W * k, ch = H * k;
     if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
     // the scale: at the foot of the window, on the side where it covers no mark; of the whole chart the names keep clear of it
     const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), at = [0, bw - long - 48].map((x) => [x - ox, bh - 30 - oy, x - ox + long + 48, bh - oy]);

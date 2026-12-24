@@ -316,6 +316,9 @@ async function run(width, height, how) {
         const soft = ['.dp-right', '.dp-scroll'].some((s) => { const c = getComputedStyle(document.querySelector(s)); return c.display !== 'contents' && c.maskImage.includes('gradient'); });
         const some = kit && small ? ways[0][0] : ways[0].every(Boolean) && ways[1][0];
         if (!ways.length || all9 === soft || !(all9 || ((small || kit) && some))) out.hidden.push(map + ' .dp-ex li ' + JSON.stringify(ways) + (soft ? ' soft' : ''));
+        // where nothing shows yet of what follows the exits, an arrow says that something does
+        const end = ['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s)).find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
+        if (document.querySelector('.dp-facts').getBoundingClientRect().top < end - 8 === (getComputedStyle(document.querySelector('.dp-cta'), '::before').content !== 'none')) out.hidden.push(map + ' arrow');
         // what they say: the kinds from the surest on, each with its exits, their numbers (as on the picture) and what differs between them
         const m = M.mapById(kit ? 'port' : id, 8), KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' }, panel = (e) => m.switches.find((s) => s.id === e.switchId).name;
         const want = Object.keys(KIND).map((k) => [KIND[k], m.extracts.map((e, i) => [e, i]).filter(([e]) => e.kind === k).map(([e, i]) => (i + 1) + e.name + (k === 'chance' ? Math.round(e.p * 100) + '%' : k === 'paid' ? e.cost.toLocaleString('en-US') + ' CR' : k === 'switch' ? panel(e) + 'で' + e.delay + '秒後' : ''))]).filter(([, l]) => l.length);

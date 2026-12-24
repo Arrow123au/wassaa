@@ -246,17 +246,21 @@ function openCheck(ctx) {
   } }).done.then(() => { if (tell) { G.profile.flags.insTold = true; App.save(); ctx.rerender(); } });
 }
 
-/** On the smallest phones the list of exits goes on below the edge of its column. It ends softly there (.cut), so that one sees that there is more. */
+/**
+ * On the smallest phones the list of exits goes on below the edge of its column. It ends softly there (.cut), so that one sees that there is more.
+ * Where the exits just fit, nothing shows yet of what follows them, the picture and the facts: a small arrow under the column says so (.more).
+ */
 let edge = null;
 function softEnd(dp) {
-  const last = [...dp.querySelectorAll('.dp-ex li')].at(-1);
+  const last = [...dp.querySelectorAll('.dp-ex li')].at(-1), facts = dp.querySelector('.dp-facts');
   edge?.disconnect();
   if (!last || typeof IntersectionObserver !== 'function') return;
   edge = new IntersectionObserver(() => {
-    const box = [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents');
-    dp.classList.toggle('cut', last.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom + 1);
-  }, { threshold: [0, 1] });
-  edge.observe(last);
+    const end = [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
+    dp.classList.toggle('cut', last.getBoundingClientRect().bottom > end + 1);
+    dp.classList.toggle('more', facts.getBoundingClientRect().top > end - 8);
+  }, { threshold: [0, 0.2, 1] });
+  edge.observe(last); edge.observe(facts);
 }
 
 /**
@@ -268,7 +272,7 @@ if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { i
 function openMap(m) {
   App.sfx('ui_click');
   import('./bigmap.js').then(({ openChart }) => {
-    if (deploying || G.screen !== 'hub' || modalOpen()) return;
+    if (deploying || modalOpen() || !document.querySelector('#scr-hub .dp-mapimg')?.offsetParent) return;      // he has gone on while it was loading
     const c = chart = openChart(m);
     c.done.then(() => { if (chart === c) chart = null; });
   }).catch((e) => { console.error('[deploy] map', e); App.toast('地図を開けなかった', 'warn'); });
