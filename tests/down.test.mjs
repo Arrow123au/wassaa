@@ -206,7 +206,7 @@ test('over the line: the helper falls in the last second of his work: he had don
 });
 
 test('over the line: two help him, and both fall right after it: what each of them has done is remembered', () => {
-  const w = pages(4, { calm: true }), [a, b, c, d] = w.pages; beside(w, 24); w.put(3, a.raid.player.x + 400, a.raid.player.y); w.run(1); fall(w, 0); assert.ok(begins(w, 1, 0)); w.run(2); assert.ok(begins(w, 2, 0)); w.run(1); fall(w, 1); assert.ok(lies(w, 1));
+  const w = pages(4, { calm: true }), [a, , c, d] = w.pages; beside(w, 24); w.put(3, a.raid.player.x + 400, a.raid.player.y); w.run(1); fall(w, 0); assert.ok(begins(w, 1, 0)); w.run(2); assert.ok(begins(w, 2, 0)); w.run(1); fall(w, 1); assert.ok(lies(w, 1));
   assert.ok(w.until(() => c.raid.helping.t > D.help - 0.25, 6) !== null); Object.assign(a.room.net, { stall: 1, stallMs: 1000 }); w.run(0.15); a.room.net.stall = 0; w.until(() => !c.raid.helping, 1); fall(w, 2); d.raid.end('extracted', d.raid.extracts[0]);
   w.run(2.5); assert.ok(isUp(w, 0)); assert.ok(lies(w, 1) && lies(w, 2));
 });
@@ -246,7 +246,7 @@ test('over the line: nothing is heard of one of them for some seconds in the mid
 
 test('over the line: while nothing is heard of him he ends his work and dies: nobody has seen him stop, so it counts', () => {
   for (const [before, after] of [[1.1, 0.9], [0.7, 0.4], [0.6, 0.1]]) {
-    const w = pages(2, { calm: true }), [a, b] = w.pages, line = (cut) => { for (const p of w.pages) p.room.cut(cut); }; beside(w); a.raid.stats.downs = D.times; fall(w, 1); assert.ok(begins(w, 0, 1));
+    const w = pages(2, { calm: true }), [a] = w.pages, line = (cut) => { for (const p of w.pages) p.room.cut(cut); }; beside(w); a.raid.stats.downs = D.times; fall(w, 1); assert.ok(begins(w, 0, 1));
     assert.ok(w.until(() => a.raid.helping.t > D.help - before, 6) !== null); line(true); w.until(() => !a.raid.helping, 2); w.run(after); fall(w, 0); assert.ok(a.raid.player.dead);
     w.run(4 - before - after); assert.ok(lies(w, 1) && w.mate(1, 0).silent > 0); line(false); w.run(2.5);
     assert.ok(isUp(w, 1), `the line went ${before} s before the end, he died ${after} s after it`);
@@ -278,7 +278,7 @@ test('over the line: two help the same one: he is up after the first of them, an
 });
 
 test('over the line: the third one leaves through an exit while one is helped, and whoever lies in his exit does not hold him up', () => {
-  const w = pages(3, { calm: true }), [a, b, c] = w.pages, ex = c.raid.extracts.find((e) => e.kind === 'always'); beside(w); fall(w, 1); assert.ok(begins(w, 0, 1));
+  const w = pages(3, { calm: true }), [, , c] = w.pages, ex = c.raid.extracts.find((e) => e.kind === 'always'); beside(w); fall(w, 1); assert.ok(begins(w, 0, 1));
   w.put(2, ex.x + ex.w / 2, ex.y + ex.h / 2); w.run(1); assert.ok(c.raid.extracting); w.until(() => c.raid.result, 8); assert.equal(c.raid.result.state, 'extracted'); assert.ok(w.until(() => isUp(w, 1), 6) !== null && isUp(w, 0));
   const v = pages(3, { calm: true }), x = v.pages[1].raid.extracts.find((e) => e.kind === 'always'); v.pages.forEach((p, i) => v.put(i, x.x + x.w / 2 + 6 * i, x.y + x.h / 2)); v.run(2); fall(v, 1); assert.ok(v.until(() => v.pages[0].raid.result && v.pages[2].raid.result, 8) !== null); v.run(1);
   assert.ok(v.pages[1].raid.player.dead, 'they have gone without him'); assert.deepEqual(v.pages.map((p) => p.raid.result?.state), ['extracted', undefined, 'extracted']);
