@@ -368,3 +368,23 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .rm-up .ex-k, .rm-up .zn { font-size: 13px; }
 .rm-up .dp-ex { gap: 13px; }
 .rm-up .dp-go { min-height: 62px; }
+
+/* ---------------------------------------------------------------- 仲間と歩く (coopui.js), only there with a line to others (.co): above 出撃する; on a phone
+   lying down, where that column has nothing to spare, above the gear */
+.dp.co { grid-template-rows: minmax(0, 1fr) auto auto; }
+.dp.co .dp-left { grid-row: 1 / span 3; }
+.dp-coop { grid-column: 2; grid-row: 2; flex: none; border: 1px solid var(--line); }
+.dp-coop:disabled { color: var(--mist); cursor: default; }
+.dp.co .dp-cta { grid-row: 3; }
+#scr-hub .dp-coop .nw-ic .ic { width: 26px; height: 26px; color: var(--good); }
+#scr-hub .dp-coop:disabled .nw-ic .ic { color: var(--mist-2); }
+.rm-lg .dp.co { grid-template-rows: minmax(0, max-content) auto auto minmax(0, 1fr); }
+.rm-lg .dp.co .dp-left, .rm-lg .dp.co.apart .dp-side { grid-row: 1 / span 4; }
+@media (orientation: landscape) and (max-height: 440px) {
+  .dp.co { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .dp-coop { grid-column: 1; grid-row: 1; min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
+  .dp-coop .nw-ic { height: 38px; }
+  .dp-coop .nw-tx small { font-size: 11.5px; line-height: 1.35; }
+  .dp.co .dp-left { grid-row: 2 / span 2; }
+  .dp.co .dp-right { grid-row: 1 / span 2; }
+}

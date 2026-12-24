@@ -55,7 +55,7 @@ export function newProfile() {
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0,
       unlocked: 0, heads: 0, far: 0, time: 0, guns: {} },   // locks opened, kills to the head, farthest kill (m), seconds outside, kills by class of the gun
-    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false },   // demand: raids counted for hotDemand
+    settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false, callsign: '' },   // demand: raids counted for hotDemand; callsign: what others see, typed in by the player (coopui.js)
     inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
     hideout: defaultHideout(), // 隠れ家: module levels + drift-net tray (js/game/hideout.js)
