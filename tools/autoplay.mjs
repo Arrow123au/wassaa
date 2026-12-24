@@ -7,7 +7,7 @@
 //   --skills=20  all 腕前 at that level   --skills=heal:30,load:15  only these (default: none)
 //   --from=1  first seed   --log  one JSON line per raid   --trace=<seed>  what the player does in that raid, step by step
 // 120 raids give the survival rate within about ±4.5 points; take the same seeds before and after a change. tools/career.mjs
-// plays whole careers with the same player and the real economy.
+// plays whole careers with the same player and the real economy, tools/coplay.mjs real raids of up to four of them together.
 import { pathToFileURL } from 'node:url';
 import { TILE as T, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
@@ -19,6 +19,7 @@ import * as prof from '../js/game/profile.js';
 import { MAX, SKILL_IDS, pointsAt } from '../js/game/skills.js';
 import * as body from '../js/raid/body.js';
 import * as lock from '../js/raid/lock.js';
+import { busy, counts } from '../js/raid/party.js';
 import { healPick } from '../js/raid/player.js';
 import { Raid } from '../js/raid/raid.js';
 import * as thr from '../js/raid/throw.js';
@@ -31,7 +32,7 @@ const TRACE = opt('trace') ? Number(opt('trace')) : null;
 
 // ------------------------------------------------------------------------------------------------ what a player of that level takes along
 const pick = (r, rows) => { let s = 0; for (const x of rows) s += x[1]; let v = r() * s; for (const x of rows) { v -= x[1]; if (v <= 0) return x[0]; } return rows[0][0]; };
-const KITS = {
+export const KITS = {
   port: { level: 3, gun: [[['smg_wasp', 'a9_fmj', 150], 5], [['ar_kestrel', 'a556_fmj', 120], 3], [['sg_mule', 'a12_buck', 36], 2]], armor: [['vest_soft', 7], [null, 1.5], ['vest_plate', 1.5]],
     helmet: [['helm_cap', 6], ['helm_combat', 2], [null, 2]], backpack: 'bp_day', rig: 'rig_chest', meds: ['medkit', 'hemostat', 'bandage', 'bandage'], th: [0.4, ['th_frag_tin', 'th_smoke_white']], tier3: 0.6, cap: 3.2 },
   refinery: { level: 6, gun: [[['ar_kestrel', 'a556_fmj', 150], 6], [['br_vulture', 'a762_fmj', 100], 1.5], [['smg_wasp', 'a9_ap', 150], 1.5], [['dmr_heron', 'a762_fmj', 60], 1]], armor: [['vest_plate', 8], ['vest_heavy', 1], ['vest_soft', 1]],
@@ -46,6 +47,7 @@ KITS.low = { ...KITS.port, armor: [['vest_soft', 1]], helmet: [['helm_cap', 1]],
 KITS.mid = { ...KITS.refinery, armor: [['vest_plate', 1]], helmet: [['helm_combat', 1]], gun: [[['ar_kestrel', 'a556_fmj', 150], 1]] };
 KITS.high = { ...KITS.shipyard, armor: [['vest_heavy', 1]], helmet: [['helm_heavy', 1]], gun: [[['ar_kestrel', 'a556_ap', 150], 1]] };
 
+const BOLD = 0.5;                                          // so much more trouble he takes on for every friend within 15 m
 const REACH = { pistol: 8, smg: 10, shotgun: 6.5, rifle: 15, dmr: 17, sniper: 17, lmg: 15 };   // tiles: from farther away he does not open a fight
 
 function mkInput() {
@@ -96,6 +98,9 @@ export function play(p, map, seed, o = {}) {
 /**
  * The same player step by step: it gives { raid, inp } and wants to be asked again when somebody has moved the raid on by DT with that input. So several of them can
  * play side by side. Then o.raid is the raid, begun outside (p.inRaid too), and o.on what listens to the events of this page only.
+ *   In a real raid of several people (raid.co) he does what a friend does, by what the HUD and the map show him of the others: he stays within 25 m of the first
+ * of them while he searches, closes up with whoever is fighting, goes to who has fallen when nobody shoots any more and helps him up, lies still when he is down
+ * himself, and at the exit he waits for the others as long as there is time. When to go home they have agreed on before.
  */
 export function* steps(p, map, seed, o = {}) {
   const K = o.K || KITS[map] || KITS.shipyard, L = p.loadout;
@@ -107,20 +112,20 @@ export function* steps(p, map, seed, o = {}) {
     clearAll();               // before the raid begins: it may listen itself
     prof.beginRaid(p);
   }
-  const raid = o.raid || new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog });
+  const raid = o.raid || new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog, near: o.near });
   if (o.setup) o.setup(raid);
   if (o.skill) raid.aiSkill = o.skill;
-  const a = raid.player, gm = raid.map, inp = mkInput(), step = { raid, inp }, st = inp.state, rng = makeRng(seed * 7919 + 5);
+  const a = raid.player, gm = raid.map, inp = mkInput(), step = { raid, inp }, st = inp.state, rng = makeRng(seed * 7919 + 5 + a.seat * 104729);
   const W = gm.w, H = gm.h, grid = { w: W, h: H, walkable: (x, y) => gm.walkable(x, y) };
   const cx = (t) => t * T + HT, ti = (v) => Math.floor(v / T);
-  const trace = TRACE === seed ? (...s) => console.log(raid.t.toFixed(1).padStart(6), ...s) : null;
+  const trace = TRACE === seed ? (...s) => console.log(raid.t.toFixed(1).padStart(6), ...(raid.co ? ['P' + (a.seat + 1)] : []), ...s) : null;
   const S = { firstSeen: -1, met: 0, fc: null, hits: 0, hitSeen: 0, hitHeard: 0, meds: 0, forced: 0, picked: 0, corpses: 0, opened: 0, tiers: [0, 0, 0, 0], jams: 0, thrown: 0, smokes: 0, nades: 0, fled: 0, last: [], fights: 0, bossSeen: false, wmax: 0, dmgBy: {} };
   let result = null, path = null, pi = 0, goal = null, mode = 'loot', stuck = 0, lx = a.x, ly = a.y, i = 0;
   const visited = new Set(), known = new Map(), pings = []; let lastNoise = null;
   hear('raid_end', (e) => { result = e.result; });
   hear('jam', () => S.jams++);
   hear('heal', (e) => { if (e.a === a && e.phase === 'done') S.meds++; });
-  hear('toss', (e) => { if (e.phase === 'out' && e.a !== a) S.nades++; });
+  hear('toss', (e) => { if (e.phase === 'out' && e.a.kind === 'ai') S.nades++; });
   let hitDir = null, hitT = -9, dmgRecent = 0;
   hear('hit', (e) => {
     if (e.target !== a) return;
@@ -207,11 +212,11 @@ export function* steps(p, map, seed, o = {}) {
 
   // ---------------------------------------------------------------- where to go
   const threatNear = (x, y, r) => { let w = 0; for (const [o, k] of known) { if (o.dead) continue; const lord = danger(o) > 2.1, q = Math.hypot(k.x - x, k.y - y) / T; if (raid.t - k.t < (lord ? 600 : 60) && q < (lord ? 15 : r)) w = Math.max(w, lord ? 2 : 1); } return w; };
-  function nextLoot() {
+  function nextLoot(first) {
     let best = null, bd = 1e9;
     for (const o of raid.actors) if (o.dead && o.loot && o.loot.items.length && !visited.has(o) && known.has(o)) { const d = Math.hypot(o.x - a.x, o.y - a.y) * 0.45; if (d < bd && d < 9 * T) { bd = d; best = o; } }
     for (const c of raid.containers) {
-      if (visited.has(c) || !c.tx) continue;
+      if (visited.has(c) || !c.tx || (first && off(c, first) > TOGETHER)) continue;
       let w = c.tier === 3 ? 1.35 * K.tier3 : c.tier === 2 ? 1.2 : 1;
       if (lock.isLocked(c)) { const way = lock.lockWay(raid, c).way; if (way === 'force' && (c._no ??= rng() > 0.3)) continue; w *= way === 'force' ? 1.1 : 1.8; }
       const th = threatNear(c.x, c.y, 9); if (th) w *= th > 1 ? 0.08 : 0.3;
@@ -220,21 +225,46 @@ export function* steps(p, map, seed, o = {}) {
     }
     return best;
   }
-  const exits = () => raid.extracts.filter((e) => e.kind === 'always' || (e.kind === 'chance' && e.known && e.open) || (e.kind === 'paid' && (e.cost || 0) <= 3000 && p.credits > 8000) || (e.kind === 'switch' && e.open)).sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) + threatNear(x.x, x.y, 8) * 900 - Math.hypot(y.x - a.x, y.y - a.y) - threatNear(y.x, y.y, 8) * 900);
-  const LV = (opt('leave') || '380,500').split(',').map(Number), leaveAt = LV[0] + (LV[1] - LV[0]) * rng();
+  const exits = () => { const m = middle(), way = (x) => Math.hypot(x.x - m.x, x.y - m.y) + threatNear(x.x, x.y, 8) * 900; return raid.extracts.filter((e) => e.kind === 'always' || (e.kind === 'chance' && e.known && e.open) || (e.kind === 'paid' && (e.cost || 0) <= 3000 && p.credits > 8000) || (e.kind === 'switch' && e.open)).sort((x, y) => way(x) - way(y)); };
+  const LV = (opt('leave') || '380,500').split(',').map(Number), leaveAt = (LV[0] + (LV[1] - LV[0]) * (raid.co ? makeRng(seed * 7919 + 3) : rng)()) * (raid.timeLimit / 600);
+
+  // ---------------------------------------------------------------- with others: of them he knows what the HUD and the map show (alone there is nobody, and nothing of this runs)
+  const mates = raid.co ? raid.party.filter((q) => q !== a) : [], off = (q, o = a) => Math.hypot(q.x - o.x, q.y - o.y), TOGETHER = 25 * T, BESIDE = 5 * T;
+  const fired = new Map(), posts = new Map(), noWay = new Map();     // by mate: when he last shot; at which exit he stands, and since when; there is no way to him just now
+  if (mates.length) hear('shot', (e) => { if (e.a.remote) fired.set(e.a, raid.t); });
+  /** Who is on his feet and on the line, in the order of the seats: the first of all, me included, sets the way. */
+  const pals = () => mates.filter((q) => counts(q) && !q.silent);
+  const middle = () => { const l = mates.length ? [a, ...pals()] : [a]; return { x: mean(l.map((q) => q.x)), y: mean(l.map((q) => q.y)) }; };
+  /** Is q in this exit, or at most m px away from it? */
+  const at = (ex, q, m = 0) => q.x >= ex.x - m && q.x <= ex.x + ex.w + m && q.y >= ex.y - m && q.y <= ex.y + ex.h + m;
+  /** The nearest one who lies there, can still be reached in time (the seconds are on the screen) and has nobody at work beside him. */
+  const fallen = () => mates.filter((q) => q.down && !q.dead && !q.left && !q.away && !q.silent && !(q.raised > 0) && !(noWay.get(q) > raid.t) && off(q) / 100 + 6 < Math.min(q.rest, raid.timeLeft) && !mates.some((o) => busy(o, 'help') && off(o, q) < 3 * T))
+    .reduce((m, q) => (m && off(m) <= off(q) ? m : q), null);
+  /** The exit at which one of them has been standing for a while: he wants to go home. */
+  function waited(ps) {
+    for (const q of mates) {
+      const ex = ps.includes(q) && !q.moving && (!q.doing || q.doing === 'exit') ? raid.extracts.find((e) => at(e, q, 3 * T) && (raid.usable(e) || e.kind === 'paid')) : null, old = posts.get(q);
+      if (!ex) posts.delete(q); else if (!old || old.ex !== ex) posts.set(q, { ex, t: raid.t });
+      if (ex && raid.t - posts.get(q).t > 6) return ex;
+    }
+    return null;
+  }
 
   // ---------------------------------------------------------------- the player
+  let join = null, wait = 0;                     // with others: to whom he is on his way; s for which he has been waiting for whoever lags
   let tgt = null, react = 0, err = 0, errT = 0, calm = 9, strafe = 1, strafeT = 0, cov = null, covT = -9, phase = '', phT = 0, peeks = 0, flee = null, fleeT = -9, look = null, lookT = 2, holdT = 0, holdA = 0, fireOn = 0, busyT = 0, avoidT = -9, dodgeT = -9, dodge = null, nadeT = 0, hide = null, blindShots = 0, sneakT = -9, scanAt = 5, scanA = 0;
-  const end = 60 * 660;
+  const end = 60 * (raid.timeLimit + 60);
   for (; i < end && !result; i++) {
     if (o.done && o.done(raid)) break;
     st.sprint = st.sneak = st.fire = st.aimActive = false; st.throwAim.on = false;
     let mx = 0, my = 0;
     if (raid.state !== 'play') { st.move.x = st.move.y = 0; yield step; continue; }
+    if (a.down) { path = goal = join = flee = cov = hide = tgt = alarm = null; holdT = wait = 0; inp.clear(); st.move.x = st.move.y = 0; yield step; continue; }      // he lies still, so that whoever comes finds him
     if (dmgRecent > 0) dmgRecent = Math.max(0, dmgRecent - 25 * DT);
     if (alarm && raid.t >= alarm.t) { hitDir = alarm.dir; hitT = raid.t; alarm = null; }
     // -------- eyes and ears
-    let seen = 0, cap = K.cap * (0.45 + 0.55 * share()), sumD = 0, aware = 0; const vis = [];
+    const ps = mates.length ? pals() : mates;
+    let seen = 0, cap = K.cap * (0.45 + 0.55 * share()) * (1 + BOLD * ps.reduce((n, q) => n + (off(q) < 15 * T), 0)), sumD = 0, aware = 0; const vis = [];
     for (const o of raid.actors) {
       if (o === a || o.dead || !o.seenByPlayer || !raid.hostile(a, o)) continue;
       let k = known.get(o);
@@ -267,8 +297,8 @@ export function* steps(p, map, seed, o = {}) {
 
     // -------- a grenade, fire or gas: away from it
     if (raid.thrown.length || raid.clouds.length) {
-      for (const g of raid.thrown) { if (!g.landed || g.by === a && g.kind !== 'frag' || !['frag', 'fire', 'gas', 'flash'].includes(g.kind)) continue; if ((g._n ??= raid.t + 0.3 + 0.35 * rng()) > raid.t) continue; const R = ((g.d.rad || 4) * 1.15) * T; if (Math.hypot(g.x - a.x, g.y - a.y) < R && gm.raySight(g.x, g.y, a.x, a.y)) { dodge = g; dodgeT = raid.t + 0.4; } }
-      for (const c of raid.clouds) if (c.dps > 0 && Math.hypot(c.x - a.x, c.y - a.y) < c.r + 16) { dodge = c; dodgeT = raid.t + 0.3; }
+      for (const g of raid.thrown) { if (!g.landed || g.by?.remote || g.by === a && g.kind !== 'frag' || !['frag', 'fire', 'gas', 'flash'].includes(g.kind)) continue; if ((g._n ??= raid.t + 0.3 + 0.35 * rng()) > raid.t) continue; const R = ((g.d.rad || 4) * 1.15) * T; if (Math.hypot(g.x - a.x, g.y - a.y) < R && gm.raySight(g.x, g.y, a.x, a.y)) { dodge = g; dodgeT = raid.t + 0.4; } }
+      for (const c of raid.clouds) if (c.dps > 0 && !c.by?.remote && Math.hypot(c.x - a.x, c.y - a.y) < c.r + 16) { dodge = c; dodgeT = raid.t + 0.3; }
     }
     if (raid.t < dodgeT && dodge) {
       if (raid.looting) raid.closeLoot(); if (a.heal) inp.press('heal');
@@ -295,6 +325,11 @@ export function* steps(p, map, seed, o = {}) {
         st.move.x = mx; st.move.y = my; yield step; continue;
       }
     }
+
+    // -------- somebody lies there. Who is at work on him finishes it unless he is shot at, or has only just begun when an enemy comes
+    const lies = ps.length < mates.length ? fallen() : null;
+    if (raid.helping && raid.t - hitT > 0.4 && (raid.helping.t > 2.5 || !tgt)) { if (tgt) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = tgt.x - a.x; st.aim.y = tgt.y - a.y; } st.move.x = st.move.y = 0; path = null; yield step; continue; }
+    if (lies && calm > 1) cov = null;
 
     // -------- the fight
     const fight = tgt || (hot && calm < 3.5) || (cov && calm < 6);
@@ -360,6 +395,19 @@ export function* steps(p, map, seed, o = {}) {
     // -------- quiet again: bind up, reload, listen
     if (cov && calm > 6) cov = null;
     if (hide && calm > 3) { hide = null; path = null; }
+    if (lies && calm > 1) {                                       // to him first: his time runs, everything else can wait
+      if (raid.looting) raid.closeLoot(); if (raid.unlocking || (a.heal && lies.rest < 25)) inp.press(raid.unlocking ? 'interact' : 'heal');
+      hide = join = null; mx = my = 0;
+      if (!raid.unlocking && !a.heal) {
+        if (raid.interactTarget?.type === 'help') { inp.press('interact'); path = null; } else {
+          if ((goal !== lies || i % 30 === 0) && !go(lies.x, lies.y)) noWay.set(lies, raid.t + 5);
+          goal = lies;
+          if (path) { while (pi < path.length && Math.hypot(path[pi] - a.x, path[pi + 1] - a.y) < 10) pi += 2; if (pi < path.length) { const dx = path[pi] - a.x, dy = path[pi + 1] - a.y, l = Math.hypot(dx, dy) || 1; mx = dx / l; my = dy / l; st.sprint = a.stamina > 25; } else path = null; }
+        }
+      }
+      st.move.x = mx; st.move.y = my; yield step; continue;
+    }
+    if (goal && goal.kind === 'player' && goal !== join) goal = path = null;
     if (a.heal) { st.move.x = st.move.y = 0; if (hitDir != null && raid.t - hitT < 20) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(hitDir); st.aim.y = Math.sin(hitDir); } yield step; continue; }
     if (a.jammed() && !a.reload && !raid.unlocking && i % 20 === 0) inp.press('reload');
     else if (calm > 1.2 && !a.busy() && !raid.unlocking && i % 20 === 0 && wd && a.ammoInMag() < magOf(w) * (calm > 4 ? 0.85 : 0.5) && a.ammoCount(wd.caliber) > 0) inp.press('reload');
@@ -393,6 +441,27 @@ export function* steps(p, map, seed, o = {}) {
     uiT = 0;
     const out = a.ammoCount(wd ? wd.caliber : '') + a.ammoInMag() < 12;
     if (mode === 'loot' && (raid.t > leaveAt || (raid.t > 150 && idle > 2 && (freeCells() < 3 || a.weight > 25)) || (freeCells() < 3 && raid.t > 300) || (raid.t > 60 && (meds() === 0 && share() < 0.6 || vital() < 0.3 || out)))) { mode = 'exit'; goal = null; path = null; trace?.('EXIT MODE'); }
+    // -------- with others
+    if (mates.length) {
+      const first = ps.length && ps[0].seat < a.seat ? ps[0] : null, ex = waited(mode === 'loot' ? ps : first ? [first] : []), busyAt = ps.find((q) => raid.t - (fired.get(q) ?? -9) < 1.5 && off(q) > 9 * T && off(q) < TOGETHER * 1.4);
+      if (ex && ex !== goal) { mode = 'exit'; goal = ex; path = join = null; go(ex.x + ex.w / 2, ex.y + ex.h / 2); trace?.('EXIT, for one of us waits at', ex.id); }
+      if (join && (mode === 'exit' || !ps.includes(join) || off(join) < BESIDE)) { join = goal = path = null; }
+      if (mode === 'loot' && !join && !hide) {
+        const lag = first || ps.reduce((m, q) => (m && off(m) >= off(q) ? m : q), null);
+        if (busyAt) join = busyAt; else if (lag && off(lag) > TOGETHER) { if (first || (wait += DT) > 12) join = lag; } else wait = 0;
+        if (join) { wait = 0; goal = path = null; } else if (wait > 0 || (first && !goal && (i % 30 || !(goal = nextLoot(first))))) {      // he waits for them, or beside the first, who still has something to do
+          if (!wait && off(first) > BESIDE * 1.6) join = first;
+          const an = raid.t * 1.3 % 6.28; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = st.move.y = 0; path = null; yield step; continue;
+        } else if (first && goal && !path && !go(goal.x, goal.y)) { visited.add(goal); goal = null; }
+      }
+      if (join) { goal = join; if (i % 30 === 0 || !path) go(join.x, join.y); }
+      // At the exit he waits beside it until all are there, as long as there is time.
+      if (mode === 'exit' && goal && goal.kind !== 'player' && raid.timeLeft > 75 && at(goal, a, 3 * T) && ps.some((q) => !at(goal, q, 9 * T))) {
+        mx = my = 0;
+        if (at(goal, a, 6)) { mx = Math.sign(a.x - goal.x - goal.w / 2); my = Math.sign(a.y - goal.y - goal.h / 2); if (!gm.walkable(ti(a.x + mx * 24), ti(a.y))) mx = 0; if (!gm.walkable(ti(a.x), ti(a.y + my * 24))) my = 0; }
+        const an = raid.t * 1.3 % 6.28; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = mx; st.move.y = my; path = null; yield step; continue;
+      }
+    }
     if (!goal && !hide) {
       if (mode === 'loot') { goal = nextLoot(); if (!goal) mode = 'exit'; else if (!go(goal.x, goal.y)) { visited.add(goal); goal = null; } } else { goal = exits()[0]; if (goal && !go(goal.x + goal.w / 2, goal.y + goal.h / 2)) goal = null; }
     }
