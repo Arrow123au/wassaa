@@ -2,7 +2,9 @@
 import { extend } from './mapwide.mjs';
 
 const plan = {
-  size: [208,160], strayCap: 50, groundLoot: [75,99], wave: [3,5],
+  size: [208,160], strayCap: 45, groundLoot: [75,99], wave: [3,5],
+  decks: [[98,43,5,7], [114,18,12,4], [110,118,22,4], [155,21,2,6], [179,8,4,2], [191,8,4,2], [179,26,4,2], [191,26,4,2], [186,13,2,3],
+    [180,51,9,36], [84,147,5,11], [6,154,5,4]],   // the cage's landing, the two bridges, the trenches, the deck of the wreck, the quays
   opened: [[99,18,15,4,'.'],[103,70,11,4,':'],[40,80,6,6,':']],
   land: [[126,1,81,158,':'],[4,96,106,63,':']],
   cross: [[114,18,12,4,'='],[114,70,12,4,':'],[40,86,6,10,':'],[110,118,16,4,'=']],
@@ -12,6 +14,7 @@ export function widen(base) {
   const kit = extend(base, plan, 0x63617065);
   const { fill, scatter, prop, decal, district, finish } = kit;
   fill(207,1,1,158,'#'); fill(126,0,82,1,'#');
+  fill(207,44,1,38,'~'); fill(207,86,1,8,'~');   // no sea wall along the wreck's shore: the signal boat comes in there
   // The old cable runs to this pier on the other shore. Keep its entire approach low.
   fill(126,41,39,11,'.');
   prop('anchorTower',145,44,3,6,'#');
@@ -95,7 +98,7 @@ function soundwalls({ fill, block, building, gaps, scatter, prop, decal, lamp, p
     '#':[[139,3,4,2],[160,18,2,4],[142,23,2,4]],
   });
   lamp(159,18,'e'); lamp(154,27,'n'); lamp(153,8,'s');
-  patrol([[140,17,2],[155,32,2]],[[150,6]]);
+  patrol([[140,17,2],[155,32,2]],[[150,6,2]]);
 }
 
 // B. A blast wall separates the buried store from the observation post.
@@ -217,7 +220,7 @@ function stranded({ fill, block, building, gaps, scatter, prop, decal, lamp, pat
     v:[[175,72,2,4],[191,85,3,2],[184,91,4,2]],
   });
   lamp(176,62,'e'); lamp(179,75,'w'); lamp(192,74,'w');
-  patrol([[172,65,3],[195,74,2]],[[184,67]]);
+  patrol([[172,65,3],[195,74,2]],[[184,67,2]]);
 }
 
 // E. Brine evaporated in shallow trays. Broken dikes, sluice gates and floors
@@ -337,7 +340,7 @@ function furnace({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
   prop('racks',35,149,1,4,'c'); prop('racks',41,148,1,5,'c');
   prop('racks',44,148,1,3,'c');
   fill(6,154,5,4,'=');
-  decal('quay',6,154,5,4); decal('tender',1,150,3,9);
+  decal('quay',6,154,5,4);
   scatter({
     L:[[33,147],[37,147],[43,147],[46,150],[39,154],[37,141]],
     M:[[38,133],[41,141],[46,133],[50,141],[46,154]],
@@ -353,7 +356,7 @@ function furnace({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
   for (const [x,y,w,h] of [[24,134,2,2],[32,140,1,3],[25,146,2,2],[30,150,2,2],
     [13,142,1,3],[14,147,3,2],[21,136,2,2]]) prop('ashHopper',x,y,w,h,'#');
   lamp(36,135,'w'); lamp(42,146,'n'); lamp(47,151,'e');
-  patrol([[25,137,2],[42,151,2]],[[49,133,2]]);
+  patrol([[25,137,2],[42,151,2]],[[49,133]]);
 }
 
 // I. Exposed seabird colonies on pale rock. Cuts through the cliff leave

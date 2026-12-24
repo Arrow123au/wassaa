@@ -608,14 +608,14 @@ test('the harder map pays better: an average container, open or locked, is worth
 });
 
 test('the log books of the cape stand on its shelves, where the job sends for two of them, and more than one a raid without a lock', () => {
-  const p = newProfile(), RAIDS = 60, n = { all: 0, shelf: 0, open: 0 };
+  const p = newProfile(), RAIDS = 60, n = { all: 0, shelf: 0, open: 0 }, shelves = [...MAPS.cape.rows.join('')].filter((c) => c === 'F').length;
   p.level = MAPS.cape.minLevel || 1;
   for (let seed = 1; seed <= RAIDS; seed++) for (const c of new Raid({ mapDef: 'cape', inv: emptyLoadout(), profile: p, seed, supply: false }).containers) {
     const k = allItems([c.grid]).filter((it) => it.id === 'v_logbook').length;
     n.all += k; if (c.kind === 'file') n.shelf += k; if (!c.lock) n.open += k;
   }
-  const say = JSON.stringify(n) + ' in ' + RAIDS + ' raids';
-  assert.ok(n.all > 3 * RAIDS && n.all < 7 * RAIDS, say);
+  const say = JSON.stringify(n) + ' in ' + RAIDS + ' raids on ' + shelves + ' shelves', a = n.all / RAIDS / shelves;
+  assert.ok(n.all > 3 * RAIDS && a > 0.27 && a < 0.64, say);   // one in two or three shelves: whoever looks through half a dozen has the two
   assert.ok(n.shelf > n.all * 0.9 && n.open > RAIDS, say);
 });
 

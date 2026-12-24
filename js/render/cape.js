@@ -860,14 +860,6 @@ const GROUND = {
       blot(g,x,y,3+rnd(k+i,i)*9,1+i%3,i%3===0?FADE:'rgba(16,15,12,.42)',k+i);
     }
   },
-  tender(g,w,h,k) {
-    ripples(g,w,h,k);
-    g.translate(7,18);
-    cutter(g,w-14,h-36,'#487d79');
-    lip(g,22,h*.31,39,57,'#afaa8e');
-    rect(g,26,h*.33,30,11,'#314c50');
-    ring(g,42,h*.6,12,5,OXIDE);
-  },
   beacon(g,w,h) {
     const x=w*.5,y=h*.5;
     disc(g,x,y,18,SOOT); disc(g,x,y,14,'#314444');
@@ -1085,6 +1077,40 @@ export function drawGondola(g, cable, ex, t, tile, inView) {
   for (const sy of [-span, span]) {
     rect(g, -18, sy - 5, 36, 10, INK); rect(g, -16.5, sy - 3.5, 33, 7, '#7c8883'); rect(g, -16.5, sy - 3.5, 33, 1.4, 'rgba(236,244,238,0.4)');
     for (const sx of [-10, 10]) { disc(g, sx, sy, 4.6, INK); disc(g, sx, sy, 3.4, '#b89047'); }
+  }
+  g.restore();
+}
+
+const MORSE = [0.9, 0.3, 0.3, 0.3, 0.9, 0.3, 0.3, 1.6];   // on, off, on, … in seconds: the lamp of the signal boat answers the battery
+function lampOn(t) { let s = t % 4.9, i = 0; while (s >= MORSE[i]) s -= MORSE[i++]; return i % 2 === 0; }
+
+/**
+ * The boats of the cape. 海食洞の舟 and 水先船 lie at their places only on the days they are there; 信号船 comes down the shore from the
+ * north once the lamp of the battery has been lit, and puts out a plank.
+ */
+export function drawCapeBoat(g, ex, t, tile, inView) {
+  if (ex.id !== 'signal_boat' ? !ex.open : ex.openAt == null) return;
+  const left = ex.id === 'signal_boat' ? Math.max(0, ex.openAt - t) : 0;
+  const x = ex.id === 'pilot_boat' ? 2.4 * tile : ex.id === 'cove_boat' ? ex.x + ex.w / 2 : 205.9 * tile;
+  const y = ex.id === 'pilot_boat' ? 154.5 * tile : ex.id === 'cove_boat' ? 77.5 * tile : (77.9 - 0.55 * left) * tile;
+  if (!inView(x, y, 150)) return;
+  g.save(); g.translate(x + 0.8 * Math.sin(t * 1.1), y + 1.1 * Math.sin(t * 0.9)); g.rotate(0.006 * Math.sin(t * 0.7));
+  if (ex.id === 'cove_boat') { g.translate(-86, -29); blot(g, 88, 34, 84, 26, SHADE + '0.4)'); cutter(g, 172, 58, '#6f6a4c'); line(g, '#a98f62', 2, [120, 8, 128, -20]); }
+  else if (ex.id === 'pilot_boat') {
+    g.translate(-41, -126); blot(g, 46, 132, 40, 118, SHADE + '0.4)');
+    cutter(g, 82, 252, '#487d79'); lip(g, 22, 78, 39, 57, '#afaa8e'); rect(g, 26, 83, 30, 11, '#314c50'); ring(g, 42, 151, 12, 5, OXIDE);
+    line(g, '#a98f62', 2, [74, 206, 118, 214]);
+  } else {
+    if (left > 0) for (const s of [-1, 1]) line(g, 'rgba(205,226,222,0.22)', 3, [s * 20, -108, s * 34, -150, s * 52, -196]);   // the wake
+    else { rect(g, -8, 104, 15, 44, INK); rect(g, -6, 106, 11, 40, WOOD[3]); for (let i = 0; i < 4; i++) rect(g, -6, 112 + i * 9, 11, 2, WOOD[0]); }
+    blot(g, 5, 6, 38, 112, SHADE + '0.42)');
+    g.save(); g.rotate(Math.PI); g.translate(-39, -113); cutter(g, 78, 226, '#54686c'); g.restore();
+    lip(g, -22, -52, 44, 66, '#b9b59d'); rect(g, -18, 0, 36, 10, '#2f474c'); rect(g, -18, -48, 36, 3, OXIDE);
+    ring(g, 0, -78, 11, 5, OXIDE);
+    rect(g, -2.5, 30, 5, 44, INK); rect(g, -1.5, 31, 3, 42, SALT); line(g, SALT, 2, [-13, 44, 13, 44]);                          // the mast
+    const on = left > 0 || lampOn(t);
+    if (on) { disc(g, 0, 50, 34, 'rgba(255,214,140,0.13)'); disc(g, 0, 50, 15, 'rgba(255,221,150,0.3)'); }
+    disc(g, 0, 50, 6.4, INK); disc(g, 0, 50, 4.6, on ? '#fff0c0' : '#6b6552');
   }
   g.restore();
 }
