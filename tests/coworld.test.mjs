@@ -38,7 +38,7 @@ class Page {
   constructor(seat, seats, map, seed, room, time) {
     const raid = this.raid = build(map, seed, { seat, party: seats.length });
     raid.world = seat ? 'shown' : 'own';
-    Object.assign(this, { seat, room, rest: [], roles: [], still: false, away: false, cost: 0 });
+    Object.assign(this, { seat, room, rest: [], roles: [], lost: new Set(), still: false, away: false, cost: 0 });
     const me = () => { const a = raid.player; return { x: a.x, y: a.y, face: a.face, aim: a.aim, gait: 'stand', hp: 1, life: 'up', act: '' }; };
     this.link = new Link({ room, clock: () => time.now() / 1000 + 1000 * seat + 17, seats, me: seat, size: [raid.map.pxW, raid.map.pxH], say: (lead) => ({ me: me(), name: 'p' + seat, world: lead ? packWorld(raid) : null }) });
     this.world = new World(raid, { tell: (type, o) => this.link.tell(type, o), foeShoot: (o) => this.link.foeShoot(o), leads: () => this.link.seat.leads });
@@ -53,7 +53,11 @@ class Page {
     const off = link.raidTime === null ? 0 : link.raidTime - raid.t;
     if (Math.abs(off) > 2) raid.t = link.raidTime;
     raid.pace = 1 + clamp(off, -0.1, 0.1);
-    for (const m of link.others) if (m.state) raid.party[m.seat].showAt(raid, { x: m.x, y: m.y, aim: m.aim, face: m.face, gait: m.state.gait }, DT);
+    for (const m of link.others) {
+      const a = raid.party[m.seat];
+      if (m.state) a.showAt(raid, { x: m.x, y: m.y, aim: m.aim, face: m.face, gait: m.state.gait }, DT);
+      if (link.now - m.heard > 3 && !this.lost.has(a)) { this.lost.add(a); emit('mate', { phase: 'lost', a }); } else if (link.now - m.heard < 1 && this.lost.delete(a)) emit('mate', { phase: 'found', a });
+    }
     const from = performance.now();
     world.show(link, DT);
     if (!this.still) raid.update(DT, IDLE);
@@ -72,7 +76,7 @@ function party(n, map, { seed = 5, t = 90, net = {} } = {}) {
   const whose = (a) => seen[pages.findIndex((p) => p.raid.enemies.includes(a))];
   on('shot', ({ a }) => { if (a.kind === 'ai') whose(a).shots++; }); on('death', ({ a }) => whose(a).died.push(a.n));
   on('alert', ({ a, level }) => { if (level === 'combat') whose(a).alerts.push([g.now, a.n]); });
-  on('mate', (e) => seen[pages.findIndex((p) => p.raid.party.includes(e.a))].mates.push([e.phase, e.a.seat]));
+  on('mate', (e) => { if (e.phase !== 'lost' && e.phase !== 'found') seen[pages.findIndex((p) => p.raid.party.includes(e.a))].mates.push([e.phase, e.a.seat]); });
   for (const p of pages) p.raid.t = t;
   const look = (p, s) => p.raid.enemies.forEach((a, i) => {
     const o = s.last[i];
@@ -128,4 +132,79 @@ test('a guest sees the raid that the host thinks: places, dead, doors, switches,
   }
   assert.ok(shots > 150 && dead > 15 && late > 20, `there were fights: ${shots} shots, ${dead} dead, ${late} newcomers`);
   assert.ok(cost[1] < cost[0] * 0.8, `who only shows them has less to do: ${cost.map((x) => (x / 4 / 64 / FPS).toFixed(3))} ms a frame`);
+});
+
+test('whoever takes over goes on with everybody as he was shown: nobody stands up, nobody jumps, nobody forgets that he was fighting', () => {
+  let fights = 0, on2 = 0;
+  for (const map of PLACES) for (const seed of [5, 6]) {
+    const g = party(3, map, { seed }), [h, q, r] = g.pages, { raid } = q, at = `${map} ${seed}: `;
+    q.walkTo(raid.switches[0]); if (raid.signal) h.walkTo(h.raid.signal.radio);
+    g.run(3); h.raid.supplyDropAt = 0; brawl(h.raid, 5); raid.flip(raid.switches[0], raid.player); if (raid.signal) tuneIn(h.raid, h.raid.player);
+    for (let i = 0; i < 30 && (fighting(h.raid).length < 4 || h.raid.enemies.every((a) => !a.dead)); i++) g.run(0.5);
+    h.room.leave(); h.away = true;
+    const dead = h.raid.enemies.filter((a) => a.dead).map((a) => a.n), exit = h.raid.extracts.find((e) => e.kind === 'switch')?.openAt, look = () => raid.enemies.map((a) => a && { a, x: a.x, y: a.y, aim: a.aim, hp: a.hp, dead: a.dead, wi: a.wi, state: a.brain.state, call: a.alert });
+    let was = look(), step = null;
+    for (let i = 0; i < 4 * FPS && !step; i++) { g.run(DT); if (q.link.seat.leads) step = g.now; else was = look(); }
+    assert.ok(step && raid.world === 'own', at + 'the next page leads'); assert.equal(raid.enemies.length, was.length);
+    raid.enemies.forEach((a, i) => {                             // the first frame in which he thinks for himself
+      const b = was[i], who = `${at}foe ${i + 1} (${b.state})`;
+      assert.ok(a === b.a && a.dead === b.dead, who); if (a.dead) return;
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 9 && Math.abs(angleDiff(a.aim, b.aim)) < 0.5 && Math.abs(a.hp - b.hp) < 1 && a.wi === b.wi, `${who} goes on from where he is: ${[a.x - b.x, a.y - b.y, angleDiff(a.aim, b.aim), a.hp - b.hp]}`);
+      if (b.state !== 'combat') return;
+      fights++; if (a.brain.state === 'combat' && a.brain.tgt && !a.brain.tgt.dead) on2++; else assert.ok(['search', 'investigate', 'combat'].includes(a.brain.state), who + ' looks for him: ' + a.brain.state);
+    });
+    const fought = was.filter((b) => b && !b.dead && b.state === 'combat').map((b) => b.a.n), before = g.seen[1].shots;
+    assert.deepEqual(g.seen[1].alerts.filter(([t, n]) => t >= step - 0.01 && t < step + 0.5 && fought.includes(n)), [], at + 'and nobody cries out a second time');
+    if (fought.length > 3) { g.run(4); assert.ok(g.seen[1].shots > before, at + 'the shooting goes on'); }
+    g.run(12);
+    assert.ok(raid.nextReinforce > raid.t && raid.enemies.length <= was.length + 3, at + 'no wave comes at once');
+    if (raid.supplyDrop) assert.ok(raid.supplyDrop.callAt > raid.supplyDrop.t - 1 && raid.supplyDrop.calls <= raid.supplyDrop.callers);
+    if (exit) assert.ok(Math.abs(raid.extracts.find((e) => e.kind === 'switch').openAt - exit) < 0.5, at + 'the exit comes when it was to come');
+    if (raid.signal) assert.equal(raid.signal.stage, r.raid.signal.stage);
+    g.halt(); calm();
+    assert.deepEqual(apart(q, r), [], at); assert.ok(dead.every((n) => r.raid.enemies[n - 1].dead));
+    for (const s of g.seen.slice(1)) assert.deepEqual([s.rose, s.leapt], [[], []], at + 'and the third page has seen nothing of it');
+    assert.deepEqual([q.roles, r.roles], [['follow', 'lead'], ['follow', 'follow']]);
+  }
+  assert.ok(fights > 30 && on2 > fights * 0.7, `${on2} of ${fights} go on fighting the one they fought`);
+});
+
+test('a host whose line stops for a moment goes on with his own world, not with the one he once took over', () => {
+  const g = party(3, 'port'), [h, q, r] = g.pages, { raid } = q;
+  g.run(1); h.room.leave(); h.away = true; g.run(14);
+  assert.ok(q.link.seat.leads && q.link.foes.length === raid.settled, 'the line still has them as they stood when he took over');
+  const was = q.link.foes.filter((f, i) => Math.hypot(f.x - raid.enemies[i].x, f.y - raid.enemies[i].y) > 60).length;
+  assert.ok(was > 5, 'and since then they have gone on');
+  q.room.cut(true); g.run(2.2);
+  const at = raid.enemies.map((a) => [a.x, a.y]), alarm = raid.nextReinforce;
+  assert.deepEqual([q.link.seat.state, raid.world], ['cut', 'shown']); g.run(0.1);
+  raid.enemies.forEach((a, i) => assert.deepEqual([a.x, a.y], at[i], 'without a line everybody stands'));
+  q.room.cut(false); g.run(0.2);
+  assert.deepEqual([q.link.seat.state, raid.world, raid.nextReinforce], ['lead', 'own', alarm]);
+  raid.enemies.forEach((a, i) => assert.ok(Math.hypot(a.x - at[i][0], a.y - at[i][1]) < 70, 'on from there: ' + (i + 1)));
+  g.run(1); g.halt(); calm(); assert.deepEqual(apart(q, r), []); assert.deepEqual(q.roles, ['follow', 'lead', 'cut', 'lead']);
+});
+
+test('two pages that have led apart for a while agree again: the dead, the newcomers, the crate, and what was taken stays taken', () => {
+  for (const [map, seed] of [['cape', 5], ['refinery', 7]]) {
+    const g = party(3, map, { seed }), [h, q, r] = g.pages, hr = h.raid, qr = q.raid, tile = (o) => hr.map.nearestFree(o.x, o.y, 3).map((v) => Math.floor(v / T)), spots = hr.map.spawnTiles.map(([x, y]) => tile({ x: x * T, y: y * T }));
+    g.run(1); h.room.cut(true, true); g.run(13);                 // nobody hears him any more, and he does not know. For 10 s they would still believe him who has died
+    assert.ok(h.link.seat.leads && q.link.seat.leads);
+    const [a, b] = hr.enemies.filter((o) => !o.dead && o.faction === 'stray').map((o) => o.n - 1);
+    hr.kill(hr.enemies[a], null); qr.kill(qr.enemies[b], null);
+    const body = hr.enemies[a].loot, had = body.items.length, taken = body.items.pop().it.id;
+    hr.player.x = hr.enemies[a].x; hr.player.y = hr.enemies[a].y; hr.openLoot({ type: 'corpse', obj: hr.enemies[a], grid: body, name: '' });
+    land(hr, ...spots[0]); land(qr, ...spots[1]); const gone = hr.supplyDrop.container.grid.items.pop().it.id;
+    hr.spawnAI('rival', hr.enemies[a].x, hr.enemies[a].y, { role: 'rival' }); brawl(hr, 1); hr.spawnAI('stray', 600, 600, { role: 'patrol' });
+    qr.spawnAI('stray', 700, 700, { role: 'patrol', reinforcement: true }); qr.spawnAI('rival', 800, 800, { role: 'rival' });
+    const late = gear(qr.enemies[qr.settled]); g.run(0.5); h.room.cut(false); g.run(4);
+    assert.deepEqual([h.link.seat.host, q.link.seat.host], [1, 1], 'most of them follow the other one');
+    const x = hr.enemies[a], d = hr.supplyDrop;
+    assert.ok(!x.dead && !hr.looting, 'where he leads this one lives'); assert.ok(hr.enemies[b].dead);
+    assert.equal(hr.enemies.length, qr.enemies.length); assert.ok(late === gear(hr.enemies[hr.settled]), 'the other man under the same number'); assert.equal(hr.enemies[hr.settled].faction, 'stray');
+    assert.deepEqual([d.tx, d.ty, hr.containers.filter((c) => c.kind === 'supply').length, hr.map.walkable(...spots[0])], [...spots[1], 1, true], 'the crate stands elsewhere, and only there');
+    assert.ok(!ids(d.container.grid).split().includes(gone) && d.container.grid.items.length === qr.supplyDrop.container.grid.items.length - 1, 'what was taken out of it is gone');
+    g.halt(); calm(); assert.deepEqual(apart(q, r), []); d.container.grid.items.push(...qr.supplyDrop.container.grid.items.filter((e) => e.it.id === gone).slice(0, 1)); assert.deepEqual(apart(q, h), []);
+    hr.world = 'own'; hr.kill(x, null); assert.equal(x.loot.items.length, had - 1, `${taken} does not come back with him`);
+  }
 });

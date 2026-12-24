@@ -23,8 +23,9 @@ const T = TILE, BURN = SUPPLY.burn / 14;                         // the flare of
 const ROOM = { door: 8, switch: 4, pay: EXITS, lock: 64 };       // so many of each have a place in a message (codec.js WORLD)
 const LOOKS = ['patrol', 'suspicious', 'search', 'combat'], ALERT = [0, 0.4, 0.6, 1];       // what an enemy has in mind, as far as one can see it, and the ring round his mark
 const STAGES = ['idle', 'receiving', 'located'];
-const RISE = 1.5, AGAIN = 3, INSIST = 2;                         // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
-                                                                 // more what is open here only; until I believe somebody who by my picture does not stand at it
+const RISE = 1.5, AGAIN = 3, INSIST = 2, BEFORE = 12;            // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
+                                                                 // more what is open here only; until I believe somebody who by my picture does not stand at it; so long before I
+                                                                 // noticed that somebody was gone he may have heard nothing any more
 /** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements). Twice that, for hosts who take turns have each a clock. */
 const most = (raid) => raid.settled + 2 * (1 + (raid.map.def.wave || [1, 2])[1]) * Math.ceil((raid.t + 30) / RAID.reinforceEvery[0]);
 
@@ -108,6 +109,7 @@ export class World {
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
     this.fell = [];                                              // where somebody died before he had come in here
     this.picks = new Map();                                      // of every box: when a rival took something out of it, so that it counts once
+    this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
@@ -117,9 +119,14 @@ export class World {
       on('unlock', (e) => { if (me(e.a) && e.phase === 'done') did(e.c); }),
       on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
       on('shot', (e) => this.shot(e.a)),
-      on('death', ({ a, killer }) => {
-        const foe = this.foe(a);
-        if (foe >= 0) co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n) => n > 0), x: a.x, y: a.y });
+      on('death', ({ a, killer }) => this.fallen(a, killer)),
+      on('mate', ({ phase, a }) => {
+        if (a !== raid.party[a?.seat]) return;
+        if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
+          const long = raid.t - this.away[a.seat];               // nobody has kept for him who has died meanwhile (link.js): that they are dead he sees, but not where they lie
+          for (const o of raid.enemies) if (o?.loot && o.dead && o.deathT < long) this.fallen(o, null);
+          this.away[a.seat] = undefined;
+        }
       }),
       on('toss', ({ a, phase, it }) => {
         const foe = phase === 'out' && it ? this.foe(a) : -1, g = raid.thrown[raid.thrown.length - 1];
@@ -141,6 +148,10 @@ export class World {
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
   /** I have opened this. */
   tell(x) { this.co.tell(x.type, x.type === 'pay' ? { exit: x.n } : { n: x.n, open: true }); }
+  fallen(a, killer) {
+    const foe = this.foe(a);
+    if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n) => n > 0), x: a.x, y: a.y });
+  }
   /** An enemy has fired. Whom he aims at everybody sees somewhere else, so what counts is how far off him it goes. */
   shot(a) {
     const foe = this.foe(a);
@@ -298,10 +309,9 @@ export class World {
 
   /** Once for everybody, and he lies where he lies on the other pages. The word of the last host still counts when I have taken over. */
   died(e, a) {
-    const { raid } = this, by = e.by === null ? null : raid.party[e.by] || null;
-    if (!a) { this.fell[e.foe] = [e.x, e.y]; return; }
-    if (a.dead) return;
-    if (raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T))) { a.x = e.x; a.y = e.y; }
+    const { raid } = this, by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
+    if (!a || (!a.inv && raid.world === 'shown')) { this.fell[e.foe] = here ? [e.x, e.y] : null; delete raid.enemies[e.foe]; return; }       // (gone lays him there)
+    if (here && (!a.dead || raid.world === 'shown')) { a.x = e.x; a.y = e.y; }
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, e.ago > 1);                          // (mine only if I have hit him)
   }
 
