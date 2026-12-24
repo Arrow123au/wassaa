@@ -645,3 +645,23 @@ export function drawTug(g, pier, ex, t, tile, inView) {
   g.fillStyle = '#d3b071'; g.fillRect(-16, 69, 32, 4);
   g.restore();
 }
+
+/**
+ * The railcar (構内軌道車) stands on its track in every raid, dark and without power. Once the generator feeds the line its lamps flicker;
+ * they burn steadily, with the doors lit, as soon as it takes people along. The way out lies one tile south of it.
+ */
+export function drawRailcar(g, ex, t, tile, inView) {
+  if (ex.openAt == null) return;
+  const x = ex.x + 1.5 * tile, y = ex.y - tile, left = ex.openAt - t, on = left <= 0 ? 1 : Math.sin(t * 9) + Math.sin(t * 23) > 1.7 * Math.min(1, left / 40) - 0.7 ? 0.7 : 0.12;
+  if (!inView(x, y, 9 * tile)) return;
+  g.save(); g.translate(x, y); g.globalAlpha *= on;
+  for (const sx of [-31, 31]) {
+    const glow = g.createRadialGradient(sx, 0, 2, sx, 34, 92);
+    glow.addColorStop(0, '#ffe7a6b0'); glow.addColorStop(1, '#ffe7a600');
+    g.fillStyle = glow; g.beginPath(); g.moveTo(sx - 6, 0); g.lineTo(sx - 34, 96); g.lineTo(sx + 34, 96); g.lineTo(sx + 6, 0); g.closePath(); g.fill();
+    disc(g, sx, -4, 6, '#2a2417'); disc(g, sx, -4, 4.4, '#fff1c4');
+  }
+  for (const wy of [-7 * tile + 10, -34]) rect(g, -34, wy, 68, 20, '#f6d68a80');   // the cab at either end, over its panes
+  if (left <= 0) for (const sx of [-47, 43]) rect(g, sx, -4 * tile - 1, 4, 14, '#83e2a4');
+  g.restore();
+}

@@ -16,6 +16,8 @@ import { newItem } from '../js/game/itemutil.js';
 import { GameMap } from '../js/world/map.js';
 import { findPath } from '../js/world/path.js';
 import { Raid } from '../js/raid/raid.js';
+import { clearAll, on } from '../js/core/events.js';
+import { drawRailcar } from '../js/render/refinery.js';
 
 function profile(level = 3) {
   const p = newProfile();
@@ -48,6 +50,36 @@ test('refinery passes mapcheck and has its own seven routes, loot and boss', () 
   assert.equal(boss.name, '残火');
   assert.equal(boss.bossMap, map.id);
   assert.equal(start(11, profile(1)).actors.find(a => a.faction === 'boss').name, '鉄面');
+});
+
+test('the railcar is dark until the generator runs, flickers while the line is charged and then shines without a break', () => {
+  const [x, y, w, h] = refinery.extracts.find(e => e.id === 'railcar').rect, ex = { id: 'railcar', x: x * 32, y: y * 32, w: w * 32, h: h * 32 };
+  /** How bright it is at t: null = nothing is drawn. */
+  const bright = (openAt, t, seen = true) => {
+    let a = null; const state = { globalAlpha: 1 }, glow = { addColorStop() {} };
+    const g = new Proxy({}, { get: (_, k) => (k in state ? state[k] : k === 'fill' ? () => { a = state.globalAlpha; } : k === 'createRadialGradient' ? () => glow : () => {}), set: (_, k, v) => { state[k] = v; return true; } });
+    drawRailcar(g, { ...ex, openAt }, t, 32, () => seen); return a;
+  };
+  const over = (openAt, from, to) => { const all = new Set(); for (let t = from; t < to; t += 0.05) all.add(bright(openAt, t)); return [...all].sort(); };
+  assert.equal(bright(null, 100), null);
+  assert.equal(bright(130, 140, false), null);
+  assert.deepEqual(over(130, 80, 130), [0.12, 0.7]);
+  assert.deepEqual(over(130, 130.05, 180), [1]);
+  assert.ok([0, 1, 2].every(i => new GameMap(refinery).walkable(x + i, y - 1)), 'nothing lies between its door and its way out');
+  assert.ok(refinery.props.some(p => p.kind === 'tram' && p.x === x && p.y + p.h === y - 1), 'the car ends one tile north of its way out');
+});
+
+test('a ride that comes is waited for, one that stands there already has to get its power', t => {
+  t.after(clearAll);
+  const profile = newProfile(), raid = new Raid({ mapDef: refinery, inv: profile.loadout, profile, seed: 31 }), said = [];
+  on('toast', e => said.push(e.msg));
+  const label = id => raid.extractInfo().find(e => e.id === id).label;
+  assert.deepEqual([label('tug'), label('railcar')], ['要起動', '要起動']);
+  raid.t = 10; for (const s of raid.switches) raid.flip(s, raid.player);
+  assert.deepEqual([label('tug'), label('railcar')], ['到着まで 45秒', '動くまで 50秒']);
+  raid.t = 61; raid.updateSwitchExtracts();
+  assert.deepEqual(said, ['非常電源を起動。連絡曳船の到着まで 45 秒', '発電機の起動盤を起動。構内軌道車が動くまで 50 秒', '連絡曳船が到着した', '構内軌道車に電気が来た']);
+  assert.deepEqual([label('tug'), label('railcar')], ['脱出可能', '脱出可能']);
 });
 
 test('the smaller map holds fewer strays, at the start and later', () => {
