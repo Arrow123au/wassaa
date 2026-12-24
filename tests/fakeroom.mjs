@@ -43,7 +43,7 @@ export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'v
     });
   });
   const api = {
-    name, stats,
+    name, stats, net: n,                                         // (net: a test can make the line slower on the way)
     async presence(patch) {
       if (over || !alive) throw err(over || 'invalid_argument');
       const next = { ...mine, ...patch };

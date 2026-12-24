@@ -597,6 +597,7 @@ function look(t) {
     dir = heldDir(); late = !!dir;
     wary = p === dialog && !back && frameN - pressN > 3;          // it came by itself: what the player asks for is there in the next frame
     if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
+    else if (again && !back) guardT = Math.max(guardT, t + SETTLE);                 // and what lay under a dialog takes none that was meant for it (dialog.js noTwin)
     if (!shown) showBar(true);
     first(again);
     if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring

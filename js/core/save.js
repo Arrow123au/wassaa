@@ -121,6 +121,8 @@ export function storedRaid() {
 
 /** The same progress in both, whoever saved it and when? */
 const bare = (p) => JSON.stringify({ ...p, rev: 0, wid: 0, savedAt: 0, sync: 0, body: p.body && { ...p.body, at: 0 } });
+/** … and whatever he has set? (The copy in the cloud has no `sync`: with it the keys would stand in another order.) */
+const played = ({ sync, settings, ...p }) => bare({ ...p, flags: { ...p.flags, callsign: 0 } });
 /** Has another tab saved since this page last wrote or took over the copy on this device? Then neither may wipe out the other. */
 function parted(p) {
   const raw = readRaw();
@@ -168,6 +170,12 @@ function stamp(p) {
   p.savedAt = Date.now();
   p.sync = { cloud: cloudBase, past: line(heldVer, past) };
 }
+
+/**
+ * What he has set while nothing may be saved (a walk with others) goes into the copy on this device all the same, as the version that it is: it is
+ * there if the page ends before the next save, and it is no second copy to choose from.
+ */
+export function keepHere(p = G.profile) { if (p && readRaw() === held) writeLocal(p); }
 
 /** Page hiding: what has changed since goes into our own copy (what another page wrote is left alone), and a waiting cloud write goes out. */
 export function flush() {
@@ -279,6 +287,7 @@ function reconcile(cur) {
     if ((cur.savedAt || 0) > (p.savedAt || 0) + 1000) take(cur); else { setBase(cur.ver); schedule(); }
     return;
   }
+  if (played(p) === played(cur.prof)) { onFrom(cur); return; }              // only what he has set is different (on two devices, after the same walk): nothing is lost with either
   pending = cur; pendingKind = 'conflict';                                  // both changed: the player chooses
   status('error', 'conflict');
   ask();

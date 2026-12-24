@@ -14,7 +14,7 @@ import { GOOD, deviceKind } from '../net/linetest.js';
 import { CALM, RATE } from '../net/link.js';
 import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
 import { joinNamed, lineThere, openLobby } from '../net/room.js';
-import { modalOpen, ph, tx } from './dialog.js';
+import { modalOpen, noTwin, ph, tx } from './dialog.js';
 import { isTouch, memo, setHTML, sheet, svg } from './kitui.js';
 
 const BEAT = 250, TWICE = 400, SLOW = 8000;                      // ms: a look at the others; the second half of a double tap is no change of mind; the platform takes its time over the line
@@ -34,7 +34,7 @@ export function coopRow(p, off = false) {
 
 let lobby = null, timer = 0, turn = 0;                           // the meeting; its beat; which opening of the line is still wanted
 let s = null, shown = '', barred = false, late = false, leaving = false;     // the sheet, what is on it, whether there is no line, or it takes long, whether he is being asked if he means to leave
-let walked = '', pressed = 0, last = null;                       // the map of the last walk; when he said ready; what the last look showed
+let walked = '', pressed = -Infinity, before = '', last = null;  // the map of the last walk; when he pressed something last, and what; what the last look showed
 let copied = { at: -Infinity, ok: true, code: '' };              // when the invitation was copied last, whether that worked, and to which room. Said in the sheet: a toast lies under its dark
 
 /** Milliseconds that never run backwards and go on while the device sleeps, which performance.now() does not do everywhere. */
@@ -123,11 +123,17 @@ function depart(go, over) {
 }
 
 // ------------------------------------------------------------------ presses
-function press(b) {
-  const act = b.dataset.act, field = (f) => s.root.querySelector('[data-f="' + f + '"]');
+/** What gets the ring when the button before it has been pressed. A key or a × pressed twice in a hurry would take the first one back, or make a room nobody wants (a finger: noTwin in dialog.js). */
+const AFTER = { stop: ['make', 'enter', 'code'], make: ['stop', 'out', 'leave'], stay: ['leave'], leave: ['stay'], ready: ['ready'] };
+/** b: the button, or what stands for it; e: the click, if there was one */
+function press(b, sheet, e) {
+  const act = b.dataset.act, field = (f) => s.root.querySelector('[data-f="' + f + '"]'), t = clock();
   if (!lobby) return;
   if (act === 'copy') { App.sfx('ui_click'); invite(lobby.code); return; }
-  if (act === 'ready') { const t = clock(); if (t - pressed < TWICE) return; pressed = t; lobby.ready(!lobby.self.r); } else if (act === 'go') lobby.go();
+  if (t - pressed < TWICE && !b.dataset.slip && AFTER[act]?.includes(before)) return;
+  pressed = t; before = act;
+  const was = lobby.state + leaving;
+  if (act === 'ready') lobby.ready(!lobby.self.r); else if (act === 'go') lobby.go();
   else if (act === 'map') lobby.pick(b.dataset.map);
   else if (act === 'leave') { if (lobby.view().places.length > 1 || copied.code === lobby.code || b.dataset.slip) leaving = true; else lobby.leave(); } else if (act === 'stay') leaving = false;      // with him goes a room to which somebody may be on his way
   else if (act === 'out') { leaving = false; lobby.leave(); } else if (act === 'stop') lobby.leave();
@@ -136,8 +142,10 @@ function press(b) {
     if (act === 'make') lobby.create(G.profile.flags.map);
     else lobby.enter(act === 'enter' ? b.dataset.v : codeIn(field('code').value));
   }
+  if (e && lobby.state + leaving !== was) noTwin(e);             // another foot under the sheet, and another button under the finger
   App.sfx(lobby.note && lobby.note.what === 'code' ? 'ui_error' : 'ui_click');
   draw();
+  if (leaving) s.root.querySelector('[data-act="stay"]').focus({ preventScroll: true });     // as in every question that cannot be taken back (dialog.js): the ring would lie on the red one
 }
 
 /** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it. */
@@ -182,7 +190,7 @@ const STEP = {
   line: ['clock', () => 'つなぎ直している…'], maker: ['clock', () => 'まとめ役を|決めている…'], asking: ['clock', () => '全員の地図を|合わせている…'],
   alone: ['clock', () => '仲間を待っている。|コードを伝えて、|入ってもらう'], back: ['clock', (w) => w + 'が|戻るのを|待っている'], quiet: ['clock', (w) => w + 'の|返事を|待っている'],
   busy: ['clock', (w) => w + 'の|準備を|待っている'], signal: ['clock', (w) => w + 'の|合図を|待っている'], ready: ['deploy', () => '用意ができたら|「準備よし」を押す'],
-  go: ['check', () => '全員の準備ができた。|出撃できる'], rest: ['clock', (w) => w + 'の|準備を待っている。|待たずに出撃もできる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
+  go: ['check', () => '全員の準備ができた。|出撃できる'], rest: ['clock', (w) => w + 'を|待っている。|待たずに出撃もできる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
 };
 /** What has gone wrong last. lead: only the maker can give the signal once more, all the others wait for it */
 const NOTE = {
@@ -197,12 +205,14 @@ const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた
   : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? (v.note.what === 'role' ? lineHTML('star', NOTE.role(v.note), 'soft') : lineHTML('warn', NOTE[v.note.what](v.note, v.lead, v.about))) : '');
 const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
 
-/** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. */
-function verdict({ line, t }) {
-  const { rtt, rate, gaps } = line;
-  if (!rtt || t < GOOD.after) return ['', '短すぎて、|回線の良し悪しは|わからない'];
+/** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. What counts is the time
+ *  together: whoever goes on alone has no line that could be judged. And if it has not come back by the end, that says it all. */
+function verdict({ line }) {
+  const { rtt, rate, often, lost, secs } = line;
+  if (lost) return ['bad', '回線が切れた。|一緒に遊ぶのは|難しい'];
+  if (!rtt || secs < GOOD.after) return ['', '短すぎて、|回線の良し悪しは|わからない'];
   if (rtt > GOOD.slow) return ['bad', '回線が遅すぎる。|一緒に遊ぶには|向かない'];
-  if ((gaps && gaps / Math.max(1, t / 60) >= GOOD.gaps) || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。|一緒に遊ぶのは|難しい'];
+  if (often >= GOOD.gaps || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。|一緒に遊ぶのは|難しい'];
   return rtt > GOOD.rtt ? ['slow', '回線が遅い。|遊べるが、|敵が遅れて動く'] : ['good', '回線は良い。|これなら|一緒に遊べる'];
 }
 function walkHTML(w) {
