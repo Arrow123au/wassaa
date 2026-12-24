@@ -303,8 +303,9 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
   const to = near(u, 40), lay = where(z), other = near(z, 60); died(u, to, { ago: 2 }); assert.deepEqual([...dead(u), ...where(u)], [true, ...to]); assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', u, ...to]]);
   raid.spawnAI('rival', 700, 700, { role: 'rival' }); died(last + 1, [700, 700]); assert.deepEqual(dead(last + 1), [false]); died(z, other); assert.deepEqual(where(z), lay);
   world.follow(); g.say(); assert.deepEqual(where(z), other, 'unless it was I who had not heard of the others');
-  // one who is not my host yet, and becomes it a moment later
-  const lies = near(z, 60); world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); g.say(); assert.deepEqual(where(z), other); world.follow(); g.say({ ...packWorld(host), seat: 2 }); assert.deepEqual(where(z), lies); calm();
+  // one who is not my host yet, and becomes it a moment later; my clock is set by his meanwhile, for I have slept
+  const next = (lies, s, jump) => { world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); for (let t = 0; t < s; t += DT) g.say(); assert.notDeepEqual(where(z), lies); raid.t += jump; world.follow(); g.say({ ...packWorld(host), seat: 2 }); return where(z); };
+  const lies = near(z, 60); assert.deepEqual(next(lies, 0.2, 96), lies); assert.deepEqual(next(near(z, 60), 3.2, 0), lies, 'but not what he said long before that'); calm();
 });
 
 test('two pay the same toll before either has heard of the other: whoever sits higher has his back, once, and nobody else anything', () => {

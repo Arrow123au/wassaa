@@ -191,7 +191,7 @@ test('nobody believes a hit that cannot be', () => {
 test('a hit just before his end counts: his page has told both, and the end may be here first', () => {
   const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);
   mate.dead = true; h.co.world.ended[1] = h.co.world.now - 0.3; const say = (ago) => { const { hp } = a; h.co.world.hear({ type: 'hit', seat: 1, nth: 0, ago, foe: i, dmg: 20, part: 1, flags: 0 }); return hp - a.hp; };
-  assert.equal(say(0.2), 20); h.co.world.ended[1] -= 3; assert.equal(say(0.2), 0);
+  assert.equal(say(0.2), 20); w.run(3); assert.equal(say(0.2), 0, 'but not for ever');
 });
 
 // ---------------------------------------------------------------- somebody else thinks for the enemies from now on

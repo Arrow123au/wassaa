@@ -73,12 +73,12 @@ const key = (e) => e.n + e.man;
 /**
  * p.tick(): what the page does in 1/60 s. every: on a slow phone there is a picture only every second or fourth time, and no step of the raid is longer than 1/30 s (js/main.js).
  * did: [as a guest, as host], each [s, damage, rounds], as long as all of them are in the raid: later the last one leads, and has all the enemies for himself
- * hung: he has left the page of his result, and the raid is over for his page as well; closed: the page is gone, with all that was on it; out: from when to when it has heard nothing; aloneAt:
+ * hung: he has left the page of his result, and the raid is over for his page as well; closed: the page is gone, with all that was on it; goneAt: when that was; out: from when to when it has heard nothing; aloneAt:
  * since when it goes on alone, for good, in a world of its own
  */
 function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, leave, chores, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
+  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, goneAt: Infinity, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
@@ -187,6 +187,7 @@ function checks(w, say) {
   const who = (p) => 'P' + (p.me + 1), lifeOf = ({ raid, closed }) => (raid.player.dead ? 'dead' : raid.result || closed ? 'left' : raid.player.down ? 'down' : 'up');
   return () => {
     w.two = w.pages.filter((p) => p.raid && !p.closed && !p.hung && !p.asleep && p.co.link.seat.leads).length > 1 ? Math.min(w.two, w.now()) : Infinity;
+    for (const p of w.pages) if (p.closed || p.hung) p.goneAt = Math.min(p.goneAt, w.now());
     const all = w.pages.filter(there), calm = w.pages.every((p) => p.closed || p.hung || (there(p) && w.now() > p.shaky));
     for (const p of w.pages) if (p.raid && !p.closed) for (const a of p.raid.enemies) if (a?.brainError && !a.told) { a.told = true; say('an enemy could not think: ' + a.faction + ' ' + a.n, p); }
     lasts('hosts', calm && all.some(plays) && all.filter((p) => p.co.link.seat.leads).length !== 1, 6, () => all.filter((p) => p.co.link.seat.leads).length + ' hosts: ' + all.map((p) => who(p) + ' ' + p.co.link.seat.state).join(', '));
@@ -237,11 +238,13 @@ function reckon(w, say) {
   const { pages } = w, on_ = pages.filter((p) => p.raid), calm = pages.every((p) => p.shaky < 0 && !p.closed);
   if (new Set(on_.map((p) => p.hash)).size > 1) say('the pages have built different worlds', null);
   // Every enemy whom one of the people has killed is booked once, by the one who did it, and whoever has done his part finds that with him, as long as he is still in the raid and
-  // hears of it. Only while there are two worlds, because a page has heard nothing for too long, the same man may be killed in both of them.
+  // hears of it. Only while there are two worlds, because a page has heard nothing for too long, the same man may be killed in both of them; or if whoever has killed him had gone
+  // before the other page was there again (never): nobody could tell it any more.
   const by = (l) => { const m = new Map(); for (const e of l) m.set(key(e), [...(m.get(key(e)) || []), e]); return m; }, text = (e) => 'P' + (e.me + 1) + ' t ' + e.at.toFixed(1);
   const booked = by(pages.flatMap((p) => p.booked)), told = by(pages.flatMap((p) => p.deaths)), said = (k) => (told.get(k) || []).map((d) => text(d) + ' by ' + (d.by === null ? 'nobody' : 'P' + (d.by + 1))).join(', ') || 'nowhere';
   const odd = (fine, what) => (fine ? w.notes : w.bad).push(what), hears = (me, at) => { const p = pages[me]; return !p.closed && !out(p, at, 10) && Math.min(p.died ?? Infinity, p.ended ?? Infinity) > at + 1 && w.now() > at + 3; };
-  for (const [k, l] of booked) if (l.length > 1 || !told.has(k)) odd((told.get(k) || []).some((d) => d.apart), 'enemy ' + k + ' is the kill of ' + l.map(text).join(' and ') + '; he has died: ' + said(k));
+  const never = (d, e) => pages[e.me].out.some(([from, to]) => from <= d.at && to > Math.min(pages[d.me].goneAt, e.at));
+  for (const [k, l] of booked) if (l.length > 1 || !told.has(k)) odd((told.get(k) || []).some((d) => d.apart) || l.some((d) => l.some((e) => d.at < e.at && never(d, e))), 'enemy ' + k + ' is the kill of ' + l.map(text).join(' and ') + '; he has died: ' + said(k));
   for (const [k, l] of told) for (const d of l) {
     if (d.by !== null && !booked.has(k) && hears(d.by, d.at)) odd(d.apart, 'enemy ' + k + ' is booked by nobody; he has died: ' + said(k));
     for (const h of d.helpers) if (d.by !== null && h !== d.by && hears(h, d.at) && !pages[h].helped.has(k) && !(booked.get(k) || []).some((e) => e.me === h)) odd(d.apart, 'P' + (h + 1) + ' has helped with enemy ' + k + ', but does not know it; he has died: ' + said(k));

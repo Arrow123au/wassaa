@@ -133,10 +133,10 @@ export class World {
   constructor(raid, co) {
     Object.assign(this, { raid, co, things: things(raid) });
     this.link = null; this.w = null;                             // the line; the last world I have looked at
-    this.now = 0;                                                // s for which I have shown the world: the clock of the raid may jump while I do (coraid.js)
+    this.now = 0;                                                // s for which this page has been running: the clock of the raid may jump (coraid.js)
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
-    this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came
+    this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came (this.now)
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
@@ -200,7 +200,7 @@ export class World {
   }
 
   // ---------------------------------------------------------------- the others show it
-  /** Once a frame before the raid's own step, as long as another page thinks for the enemies, or none (no line: everybody stands). */
+  /** Once a frame before the raid's own step. There is something to show as long as another page thinks for the enemies, or none (no line: everybody stands). */
   show(link, dt) {
     const { raid } = this, w = link.world;
     this.link = link; this.now += dt;
@@ -209,7 +209,7 @@ export class World {
     if (w && w !== this.w) {
       const same = this.w?.seat === w.seat;
       this.w = w;
-      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && raid.t - t < AGAIN) this.died({ ...e, ago: e.ago + raid.t - t }, raid.enemies[e.foe]);     // said a moment before he was my host
+      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && this.now - t < AGAIN) this.died({ ...e, ago: e.ago + this.now - t }, raid.enemies[e.foe]);     // said a moment before he was my host
       this.apply(w);
     }
     this.figures(link.foes === this.had ? NOBODY : link.foes, dt);
@@ -370,7 +370,7 @@ export class World {
    */
   died(e, a) {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
-    if (w?.seat !== e.seat && this.late.push([e, raid.t]) > FOES) this.late.shift();
+    if (w?.seat !== e.seat && this.late.push([e, this.now]) > FOES) this.late.shift();
     if (own ? !a?.inv || e.foe >= (this.had?.length || 0) : w?.seat !== e.seat) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
     if (!a?.inv) { delete raid.enemies[e.foe]; return; }                                       // (gone lays him there)
