@@ -51,7 +51,7 @@ test('refinery passes mapcheck and has its own seven routes, loot and boss', () 
 });
 
 test('the smaller map holds fewer strays, at the start and later', () => {
-  assert.equal(refinery.strayCap, 36);
+  assert.equal(refinery.strayCap, 31);
   assert.ok(refinery.strayCap < port.strayCap);
   for (let seed = 1; seed <= 40; seed++) {
     const r = start(seed), n = () => r.countAlive('stray');

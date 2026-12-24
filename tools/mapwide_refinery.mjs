@@ -2,7 +2,9 @@
 import { extend } from './mapwide.mjs';
 
 const plan = {
-  size: [184,152], strayCap: 36, groundLoot: [83,109], wave: [3,4],
+  size: [184,152], strayCap: 31, groundLoot: [83,109], wave: [3,4],
+  // Metal without a roof: the pipe walk, the tracks, the two cooling towers, the deck of the tanker (not her tank 4 and not the engine room), the jetties.
+  decks: [[88,1,20,3], [178,40,4,26], [111,59,9,9], [130,59,9,9], [155,83,12,17], [156,107,10,2], [156,109,4,8], [106,137,5,10], [127,137,5,10]],
   opened: [[8,79,4,1,'"'], [30,79,4,1,':'], [88,1,12,3,'='], [88,68,12,4,':']],
   land: [[108,1,75,71,'.'], [1,80,34,71,':'], [35,88,148,63,':'], [100,78,83,10,'.']],
   cross: [[100,1,8,3,'='], [100,68,8,4,':'], [120,72,6,6,','], [172,72,6,6,',']],

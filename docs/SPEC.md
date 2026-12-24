@@ -337,7 +337,7 @@ grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the rende
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds.
 The original 100×80 block connects to the new districts through two fence openings, the pipe walk and the embankment.
-A raid lasts 900 seconds, with 83–109 loose items, up to 36 strays, 3–4 per wave, and five rivals.
+A raid lasts 900 seconds, with 83–109 loose items, up to 31 strays, 3–4 per wave, and five rivals.
 油槽船の救命艇 is always open. 社宅の山道 opens with probability 0.5. The 発電機の起動盤 panel in 自家発電所
 calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each available exit requires a 7-second hold.
 
