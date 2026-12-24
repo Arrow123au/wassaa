@@ -185,6 +185,7 @@ async function run(width, height, how) {
   const look = (fn, arg) => page.evaluate(fn, arg);
   // entry animations; on a machine with a lot to do the fade of the tab has not even begun after 260 ms
   const settle = () => page.waitForTimeout(260).then(() => page.waitForFunction(() => !document.querySelector('.hub-pane')?.getAnimations().some((a) => a.playState === 'running')));
+  const carded = () => page.waitForFunction(() => window.__fog.G.raid.t > 0.5);   // the card of the beginning takes no press in its first third of a second, and on a busy machine that is long
   const rules = async (what, sel = '#scr-hub') => {
     await settle();
     if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-' + what.replace(/[^\wぁ-鿿ァ-ー]+/g, '_') + '.png') });
@@ -1229,7 +1230,7 @@ async function run(width, height, how) {
     }, [left, seed]);
     await settle();
     if (left) check(D + 'raid: nothing of the last one, which ended during a treatment, is left in the status panel', await look(() => ![...document.querySelectorAll('.hs-chip:not(.hs-load)')].some((e) => e.checkVisibility())));
-    await page.touchscreen.tap(width / 2, height / 2);   // puts the intro card away
+    await carded(); await page.touchscreen.tap(width / 2, height / 2);   // puts the intro card away
     const seen = [], bad = [];
     for (let i = 0; i < 4; i++) {
       await page.waitForFunction((n) => { const e = document.querySelector('.hud-tip'); return !e.hidden && e.textContent.startsWith(n + '/4'); }, i + 1);
@@ -1255,7 +1256,7 @@ async function run(width, height, how) {
   }
   if (phone) {   // the × puts one card away, the next one comes a little later; every other part of the card shows it at once
     await look(async () => { const F = window.__fog; F.G.raid.end('mia'); await new Promise((r) => setTimeout(r, 1300)); const p = window.__T.fresh(1); p.flags.tutorial = true; await F.App.startRaid({ skipChecks: true }); document.body.classList.remove('scr-fresh'); });
-    await settle();
+    await settle(); await carded();
     await page.touchscreen.tap(width / 2, height / 2);
     await page.waitForFunction(() => !document.querySelector('.hud-tip').hidden);
     await settle();
