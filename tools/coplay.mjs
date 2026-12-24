@@ -196,7 +196,8 @@ function checks(w, say) {
       const same = (key, wrong, s, what) => lasts(g.me + key, tie && wrong(), s, what, g);
       if (tie !== !!g.tie || (tie && g.tie !== h)) for (const k of [...since.keys()]) if (k.startsWith(g.me + ' ') && / (foe|thing|exit|crate|signal)/.test(k)) since.delete(k);
       g.tie = tie ? h : null;
-      same(' clock', () => Math.abs(g.raid.t - h.raid.t) > 1.5, 4, () => 'his clock is off by ' + (g.raid.t - h.raid.t).toFixed(1) + ' s');
+      // (less than 2 s, as he hears it, are made good a tenth of a second in every second: APART and DRIFT in js/net/coraid.js)
+      const off = h ? g.raid.t - h.raid.t : 0; for (const [most, s] of [[2.6, 4], [1, 25]]) same(' clock' + s, () => Math.abs(off) > most, s, () => 'his clock is off by ' + off.toFixed(1) + ' s');
       if (tie) for (let i = 0; i < Math.max(h.raid.enemies.length, g.raid.enemies.length); i++) {
         const x = h.raid.enemies[i], y = g.raid.enemies[i], tell = () => 'enemy ' + (i + 1) + ' (' + (x || y)?.faction + ') is ' + stands(y) + ', and where the host is, ' + stands(x);
         same(' foe' + i, () => stands(x) !== stands(y) && h.raid.state === 'play', 5, tell);
