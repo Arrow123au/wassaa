@@ -134,7 +134,8 @@ async function play(width, height, driverPort) {
       assert.equal(held.map, map);
       assert.ok(held.touch && held.move > .9 && held.dist > 12 && held.aim && held.shots > 0 && held.buttons >= 7, map + ': the sticks move, aim and fire ' + JSON.stringify(held));
       await w.shot('raid-' + map);
-      const freed = await w.call(FINGERS + ` __finger('pointerup', 12, R, y); __finger('pointerup', 11, L, y); await wait(200); const n = raid.stats.shots; await wait(500); return [S.moveMag, S.aimActive, S.fire, raid.stats.shots - n];`);
+      const freed = await w.call(FINGERS + ` const later = async (s) => { const t = raid.t; for (let i = 0; i < 160 && raid.t < t + s; i++) await wait(50); };   // by the clock of the raid: on a busy machine this browser draws two or three frames a second, and the aim stays for 0.2 s
+        __finger('pointerup', 12, R, y); __finger('pointerup', 11, L, y); await later(0.3); const n = raid.stats.shots; await later(0.4); return [S.moveMag, S.aimActive, S.fire, raid.stats.shots - n];`);
       assert.deepEqual(freed, [0, false, false, 0], map + ': all stops when the fingers are gone');
       await w.js('const r = window.__fog.G.raid; r.end("extracted", r.extracts.find((e) => e.open));');
       await w.until('window.__fog.G.screen === "result"');

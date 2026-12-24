@@ -151,6 +151,9 @@ export async function large(page, name) {
     for (const [map, m] of Object.entries(MAPS)) {
       p.flags.map = map; window.__fog.Screens.refresh();
       await new Promise((r) => setTimeout(r, 320));
+      const news = document.querySelector('.dp-facts > div:nth-child(5) .ph'), far = m.zones.map((z) => z.name).sort((a, b) => b.length - a.length)[0] + 'の外れ';      // which raid comes next decides what the radio has to say: here the longest it ever has
+      if (news) { news.innerHTML = news.innerHTML.replace(/^(受信機は(?:<wbr>)?)[^、]*/, '$1' + far); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 60))); }
+      if (!news || !news.textContent.startsWith('受信機は' + far)) out.push(map + ' not the longest news: ' + news?.textContent);
       const all = ['.dp-facts dd', '.dp-ex li', '.dp-choice', '.dp-go'].map((q) => [...document.querySelectorAll(q)]);
       if (all[0].length < 5 || all[1].length !== m.extracts.length || all[2].length !== Object.keys(MAPS).length || all[3].length !== 1) out.push(map + ': ' + all.map((l) => l.length));
       out.push(...all.flat().filter((e) => { const r = window.__S.seen(e); return !r || r.whole.bottom - r.bottom > 1.5 || r.top - r.whole.top > 1.5; }).map((e) => map + ' ' + (e.matches('dd') ? e.previousElementSibling : e).textContent));
