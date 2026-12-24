@@ -232,7 +232,7 @@ const TURN = 0.08, TURNS = 33;                            // rad between two pla
 const STEP = 6, DEAR = 1.6;                               // px between two places further in, and how much of a detour each of those px counts
 const KEEP = 6;                                           // px of detour that each turn away from where it stands counts: it does not leap to and fro
 const SEEK = 0.25;                                        // s between two looks for a better place
-const SPARE = 3;                                          // px round a new place that have to be free as well: a gap that only just fits is gone in the next frame
+const SPARE = 3;                                          // px round a new place with metres that have to be free as well: a gap that only just fits is gone in the next frame
 const AT = new Int32Array(2);                             // the place that is being tried
 const WAY = new Float64Array(9);                          // angle of the way to him; the runner; the runner moved into the box; the box for the middle of the pin (numbers kept like this make no garbage)
 /**
@@ -264,7 +264,7 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
     for (let n = 0; ; n++) {
       const way = spot(to, n);
       if (way < 0 || way + leap >= least) break;
-      const more = to === m.side && n === m.back ? 0 : SPARE;
+      const more = hw === PIN_BARE || (to === m.side && n === m.back) ? 0 : SPARE;
       if (!blocked(m, hw + more, hh + more)) { least = way + leap; side = to; back = n; break; }
     }
   }
