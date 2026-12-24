@@ -569,7 +569,7 @@ export class Raid {
         this.map.setDoorOpen(dr.tx, dr.ty);
         if (def(key).lock) wearOut(this, key);   // the vault card stays, a master key loses one use
         this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
-        emit('door', { tx: dr.tx, ty: dr.ty });
+        emit('door', { a: p, tx: dr.tx, ty: dr.ty });
         emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
         return true;
       }

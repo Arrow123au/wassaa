@@ -8,7 +8,8 @@ import { MAPS } from '../js/data/maps.js';
 import { allItems } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { beginRaid, newProfile } from '../js/game/profile.js';
-import { SKILL_IDS, pointsAt } from '../js/game/skills.js';
+import { DEED, SKILL_IDS, pointsAt } from '../js/game/skills.js';
+import { isLocked, startUnlock, updateUnlock } from '../js/raid/lock.js';
 import { counts, entryPlaces, nearest, searched, stillIn, watched, worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { updateBullets } from '../js/raid/combat.js';
@@ -352,6 +353,13 @@ test('whoever takes the world over goes on in time: in his first second nobody c
     const n = r.actors.length, now = () => [r.actors.length - n, r.supplyDrop.called.size, r.containers.filter((c) => c.kind === 'supply').length]; r.supplyDrop.calls = 3;
     run(r, 40); assert.deepEqual(now(), [0, 0, 1], map); r.world = 'own'; run(r, 1); assert.deepEqual(now(), [0, 0, 1], map);
   }
+});
+
+test('what a mate opens teaches me nothing, what I open does', () => {
+  const r = start('port', 4, { party: 2 }), [me, mate] = r.party, door = r.map.doors[0], [his, mine] = r.containers.filter(isLocked), learnt = () => r.deeds.raw.lock || 0; r.deeds.step(r, DT);
+  emit('unlock', { a: mate, phase: 'done', way: 'force', c: his }); emit('door', { a: mate, tx: door.tx, ty: door.ty }); assert.equal(learnt(), 0);
+  startUnlock(r, mine); while (r.unlocking) updateUnlock(r, 0.5); assert.equal(learnt(), DEED.force);
+  me.inv.pockets.items = [{ it: newItem('key_vault'), x: 0, y: 0 }]; r.interactTarget = { type: 'door', obj: door }; assert.ok(r.interact() && door.open); assert.equal(learnt(), DEED.force + DEED.key);
 });
 
 test('a mate is heard where he is; nothing of his shakes my screen or my hands', async () => {
