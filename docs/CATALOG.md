@@ -140,6 +140,8 @@ Every caliber needs `a<cal>_fmj` and `a<cal>_ap` (20 gauge: `a20_buck`, `a20_slu
   `stk` A B C D E · `inr`: weapon classes. Every family, socket and class needs parts at several prices, common ones the most.
 - Changes, in % of the weapon's value: `acc` `mov` `stl` `han` `rld` `rng` `dmg` `rpm` `rel` more is better, **`rec` recoil and `noi` loudness less is better**.
   Parts have a price: most help one or two things by 7–22 and cost something else 5–12. The best reach 25. `noi` of a silencer −35…−68 with `sup=1`.
+  `dmg` and `rpm` are the dearest: only `mz` `brl` `mag` `inr` may raise them, one of the two, by 6 at most (all parts together lift a gun by no more
+  than a fifth, tests/variety.test.mjs).
 - `mag=40` capacity (magazines, always), `zoom=1.5` (sights: how far you see along the barrel; 1.1 dot … 2.1 long scope; from 1.4 on it costs something, mostly `han`/`mov`),
   `heat=8` (thermal sight: tiles), `nv=28` (sight that amplifies light: % more sight at night along the barrel, 8–42), `flash=1` hides the muzzle
   flash, `lamp=1|2|3` light by strength (weak, medium, strong), `laser=1` laser.

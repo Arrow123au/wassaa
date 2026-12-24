@@ -23,7 +23,7 @@ export default [
 
     mz_tk_pool | 水鏡の返し金 | 水鏡返し | kp_fin.3 #b4c5ba #355368 *ring | 2100 | 2 | ひときわ大きく跳ね、すぐに元の所へ落ち着く。水色の輪が目印。 | slot=mz fits=S stl=20 rec=6 kg=.13
 
-    mz_tk_horn | 角笛の消炎口 | 消炎口 | kp_hood.3 #8a7947 #363d49 *arrow | 2800 | 2 | 光を外へ出さず、一撃が重くなる。歩きながらでは先が振れる。 | slot=mz fits=M flash=1 dmg=8 mov=-6 kg=.18
+    mz_tk_horn | 角笛の消炎口 | 消炎口 | kp_hood.3 #8a7947 #363d49 *arrow | 2800 | 2 | 光を外へ出さず、重い一撃が遠くまで残る。歩きながらでは先が振れる。 | slot=mz fits=M flash=1 dmg=4 rng=8 mov=-6 kg=.18
 
     mz_tk_bell | 渡し守の伏せ鐘 | 伏せ鐘 | kp_hush.2 #668d9c #e5dfbe *anchor | 2850 | 2 | 毛布が残る古い鐘で音を遠ざけた。撃つたびに先が浮く。 | slot=mz fits=L 2x1 sup=1 noi=-45 rec=8 kg=.42
 
@@ -50,7 +50,7 @@ export default [
 
     mz_tk_shore | 朝焼けの火隠し窓 | 火隠し窓 | kp_hood.3 #6c5147 #dab16e *sun | 9200 | 3 | 小さな窓から遠くへ正確に届ける。光は見えず、手には強く返る。 | slot=mz fits=S flash=1 rng=14 acc=9 rec=6 kg=.17
 
-    mz_tk_sled | 雪運びのそり金 | そり金 | kp_fin.2 #5e7684 #91bbae *snow | 6500 | 3 | そりのように太い鉄が一撃を重くし、跳ねを吸う。構え直しは遅い。 | slot=mz fits=X dmg=9 rec=-8 han=-9 kg=.24
+    mz_tk_sled | 雪運びのそり金 | そり金 | kp_fin.2 #5e7684 #91bbae *snow | 6500 | 3 | そりのように太い鉄が一撃を重くし、跳ねを吸う。構え直しは遅い。 | slot=mz fits=X dmg=5 rec=-15 han=-9 kg=.24
 
     mz_tk_wing | 夜渡りの双翼 | 双翼 | kp_hood.2 #385d55 #cf9260 *bird | 14600 | 4 | 暗がりに光を残さず、跳ねをほとんど感じさせない。弾は広がる。 | slot=mz fits=S flash=1 rec=-23 acc=-6 kg=.16
 
@@ -62,7 +62,7 @@ export default [
 
     mz_tk_leaf | 矢羽工の整え板 | 整え板 | kp_fin.0 #447a73 #e3d7a9 *leaf | 15000 | 4 | 細かな筋が弾をそろえ、次の狙いもすぐ戻る。持ち替えるときに袖を拾う。 | slot=mz fits=G acc=21 stl=9 han=-10 kg=.24
 
-    mz_tk_flash | 花火師の昼の星 | 昼の星 | kp_hood.1 #9a5141 #eed6ae *star4 | 41800 | 5 | 飛び出す足に合わせて強い一発が出る。光はなくても、音で居場所が割れる。 | slot=mz fits=S flash=1 dmg=11 mov=12 noi=14 kg=.14
+    mz_tk_flash | 花火師の昼の星 | 昼の星 | kp_hood.1 #9a5141 #eed6ae *star4 | 41800 | 5 | 飛び出す足に合わせて強い一発が出る。光はなくても、音で居場所が割れる。 | slot=mz fits=S flash=1 dmg=6 mov=19 noi=14 kg=.14
 
     mz_tk_drum | 潜水鐘の二重消音器 | 二重の鐘 | kp_hush.1 #8d9f92 #613f43 *helm | 36000 | 5 | 光も音も奥に沈め、揺れを早く静める。重い先は足の動きについてこない。 | slot=mz fits=G 2x1 sup=1 noi=-63 flash=1 stl=7 mov=-14 kg=.53
 
@@ -204,7 +204,7 @@ export default [
     grp_tk_rail | 軽便線の横すべり板 | すべり板 | kp_scale.0 #5e7684 #91bbae *arrow | 2850 | 2 | 歩きながら弾を替えて、すぐ前を向ける。撃つたびに手首が上がる。 | slot=grp fits=hand rld=11 mov=10 rec=6 kg=.08
     grp_tk_vine | ツタ編みの巻き手 | 巻き手 | kp_scale.2 #92996c #354d42 *leaf | 2300 | 2 | 絡んだ筋に指を入れると揺れが早く消える。泥が残りやすい。 | slot=grp fits=hand stl=19 rel=-6 kg=.16
 
-    grp_tk_pump | 水くみ場の押し下げ棒 | 押し棒 | kp_peg.1 #335965 #cea37c *drop | 1970 | 2 | 早い連射の跳ねを上から押さえる。棒の遊びで弾は少し散る。 | slot=grp fits=long rpm=6 rec=-10 acc=-8 kg=.24
+    grp_tk_pump | 水くみ場の押し下げ棒 | 押し棒 | kp_peg.1 #335965 #cea37c *drop | 1970 | 2 | 早い連射の跳ねを上から押さえる。棒の遊びで弾は少し散る。 | slot=grp fits=long rec=-14 stl=5 acc=-8 kg=.24
 
     grp_tk_bridge | 吊り橋の取っ手 | 橋の手 | kp_loop.2 #447a73 #e3d7a9 *tower | 2300 | 2 | 足元が揺れても狙いを早く戻せる。手を輪から抜くときに弾倉が当たる。 | slot=grp fits=long stl=13 mov=8 rld=-9 kg=.18
 
@@ -306,15 +306,15 @@ export default [
 
     inr_tk_snow | 雪山行きの軽い芯 | 軽い芯 | kp_spring.0 #668d9c #e5dfbe *snow | 890 | 1 | 手袋のままで素早く構えるための軽い芯。雪原の先までは届かない。 | slot=inr fits=sniper han=12 rng=-5 kg=.09
 
-    inr_tk_tide | 時化前の早回り輪 | 早回り輪 | kp_cam.2 #385d55 #cf9260 *wave | 710 | 1 | 急いで回るむき出しの輪。砂が付くと止まりやすい。 | slot=inr fits=lmg rpm=7 rel=-6 kg=.08
+    inr_tk_tide | 時化前の早回り輪 | 早回り輪 | kp_cam.2 #385d55 #cf9260 *wave | 710 | 1 | 急いで回るむき出しの輪。砂が付くと止まりやすい。 | slot=inr fits=lmg rpm=5 rld=6 rel=-6 kg=.08
 
-    inr_tk_skip | 小舟の跳ね板 | 跳ね板 | kp_latch.3 #8d663f #a8c2ba *fish | 1810 | 2 | 軽い板を指が追うほど早く撃てる。手首も勢いよく持ち上がる。 | slot=inr fits=pistol rpm=11 rec=5 kg=.08
+    inr_tk_skip | 小舟の跳ね板 | 跳ね板 | kp_latch.3 #8d663f #a8c2ba *fish | 1810 | 2 | 軽い板を指が追うほど早く撃てる。手首も勢いよく持ち上がる。 | slot=inr fits=pistol rpm=6 stl=9 rec=7 kg=.08
 
     inr_tk_cotton | 綿打ち屋の受けばね | 受けばね | kp_spring.3 #cdc0a0 #3b666d *flower | 2600 | 2 | やわらかな巻きが反動を軽くして、弾を素早く受ける。歩くとぶれる。 | slot=inr fits=smg rec=-13 rld=7 mov=-8 kg=.07
 
     inr_tk_thread | 糸車の送り歯 | 送り歯 | kp_cam.3 #795b6b #ecc170 *gear | 2600 | 2 | 並べた弾を真っすぐ早く送り出す。細かい歯は手入れがいる。 | slot=inr fits=shotgun rld=11 acc=8 rel=-7 kg=.12
 
-    inr_tk_ox | 荷役場の重い引き金 | 重引き金 | kp_latch.2 #ad6455 #3d3c39 *mount | 2250 | 2 | 一度引くと重い一発が出る。指先がしばらく揺れる。 | slot=inr fits=rifle dmg=9 stl=-6 kg=.11
+    inr_tk_ox | 荷役場の重い引き金 | 重引き金 | kp_latch.2 #ad6455 #3d3c39 *mount | 2250 | 2 | 一度引くと、重い一発が遠くまで届く。指先がしばらく揺れる。 | slot=inr fits=rifle dmg=5 rng=11 stl=-6 kg=.11
 
     inr_tk_spire | 鉄塔の背高ばね | 背高ばね | kp_spring.1 #536065 #d58b67 *tower | 1700 | 2 | 屋根の列を越える勢いがある。狙いの幅も広い。 | slot=inr fits=dmr rng=16 acc=-4 kg=.14
 
@@ -322,33 +322,33 @@ export default [
 
     inr_tk_crab | カニかごの二本爪 | 二本爪 | kp_latch.1 #9a5141 #eed6ae *crab | 1850 | 2 | 二枚の爪が次の一発へ素早く戻す。細い点を狙うには遊びがある。 | slot=inr fits=lmg stl=18 acc=-5 kg=.09
 
-    inr_tk_swirl | 川下りの早瀬車 | 早瀬車 | kp_cam.2 #335965 #cea37c *wave | 2100 | 2 | 急な流れのように弾が続く。動くと先が左右に流れる。 | slot=inr fits=rifle rpm=12 mov=-6 kg=.08
+    inr_tk_swirl | 川下りの早瀬車 | 早瀬車 | kp_cam.2 #335965 #cea37c *wave | 2100 | 2 | 急な流れのように弾が続く。動くと先が左右に流れる。 | slot=inr fits=rifle rpm=5 stl=11 mov=-7 kg=.08
 
     inr_tk_boot | 靴底革の包みばね | 包みばね | kp_spring.3 #6c5147 #dab16e *paw | 5700 | 3 | 砂を通さない厚い革が跳ねを和らげる。抜くには重い。 | slot=inr fits=pistol rel=14 rec=-10 han=-7 kg=.11
 
-    inr_tk_flit | かるた取りの返し爪 | 返し爪 | kp_latch.3 #5e7684 #91bbae *star | 6800 | 3 | 紙をはじくように早く戻り、次の一発が続く。弾を替えるときは爪が当たる。 | slot=inr fits=smg stl=11 rpm=10 rld=-7 kg=.08
+    inr_tk_flit | かるた取りの返し爪 | 返し爪 | kp_latch.3 #5e7684 #91bbae *star | 6800 | 3 | 紙をはじくように同じ所へ早く戻り、次の一発が続く。弾を替えるときは爪が当たる。 | slot=inr fits=smg stl=10 acc=7 rpm=6 rld=-7 kg=.08
 
-    inr_tk_harbor | 防波堤の波切り芯 | 波切り芯 | kp_spring.1 #416e8c #e5ceab *ship | 7000 | 3 | 太い波を切るだけの力が沖まで残る。肩に戻る波も大きい。 | slot=inr fits=shotgun dmg=8 rng=11 rec=6 kg=.13
+    inr_tk_harbor | 防波堤の波切り芯 | 波切り芯 | kp_spring.1 #416e8c #e5ceab *ship | 7000 | 3 | 太い波を切るだけの力が沖まで残る。肩に戻る波も大きい。 | slot=inr fits=shotgun dmg=6 rng=16 rec=6 kg=.13
 
     inr_tk_lift | 荷上げ台の早送り歯 | 早送り歯 | kp_cam.3 #c69f57 #435a48 *arrow | 4850 | 3 | 弾を替えて構え直すまでが早い。歩くと上下に揺れる。 | slot=inr fits=rifle rld=13 han=12 mov=-6 kg=.09
 
     inr_tk_seal | 水道局の水切り弁 | 水切り弁 | kp_latch.0 #385d55 #cf9260 *drop | 5950 | 3 | 雨に打たれても正確に点を打つ。戻りにひと息かかる。 | slot=inr fits=dmr acc=10 rel=13 stl=-6 kg=.16
 
-    inr_tk_drum | 船祭りの小太鼓車 | 小太鼓車 | kp_cam.1 #9a5141 #eed6ae *ring | 5000 | 3 | 弾倉を替えても音がすぐに続く。雨の日は手入れを欠かせない。 | slot=inr fits=sniper rpm=10 rld=9 rel=-7 kg=.21
+    inr_tk_drum | 船祭りの小太鼓車 | 小太鼓車 | kp_cam.1 #9a5141 #eed6ae *ring | 5000 | 3 | 弾倉を替えても音がすぐに続く。雨の日は手入れを欠かせない。 | slot=inr fits=sniper rpm=6 rld=15 rel=-7 kg=.21
 
     inr_tk_block | 石切り場の太巻き芯 | 太巻き芯 | kp_spring.0 #8a7947 #363d49 *hex | 7300 | 3 | 太い巻きの間を粉が抜け、跳ねも小さい。離れた所では勢いが落ちる。 | slot=inr fits=lmg rec=-16 rel=8 rng=-7 kg=.24
 
-    inr_tk_clam | 貝割りの力金 | 力金 | kp_latch.1 #cdc0a0 #3b666d *quarter | 15000 | 4 | 持ち上げてすぐに強い一撃を出せる。小さな的は外しやすい。 | slot=inr fits=smg dmg=10 han=12 acc=-6 kg=.12
+    inr_tk_clam | 貝割りの力金 | 力金 | kp_latch.1 #cdc0a0 #3b666d *quarter | 15000 | 4 | 持ち上げてすぐに強い一撃を出せる。小さな的は外しやすい。 | slot=inr fits=smg dmg=6 han=21 acc=-6 kg=.12
 
     inr_tk_wash | 砂洗いの穴あき車 | 穴あき車 | kp_cam.0 #b4c5ba #355368 *sun | 10900 | 4 | 砂が落ちて弾の入れ替えが軽い。薄い輪のぶん、肩への当たりは強い。 | slot=inr fits=smg rel=16 rld=14 rec=5 kg=.17
 
-    inr_tk_beak | 川鳥のついばみ金 | ついばみ | kp_latch.2 #49637b #e8bd74 *bird | 14000 | 4 | くちばしが同じ所を続けて拾う。細い先にごみがかみやすい。 | slot=inr fits=dmr rpm=11 stl=14 rel=-7 kg=.19
+    inr_tk_beak | 川鳥のついばみ金 | ついばみ | kp_latch.2 #49637b #e8bd74 *bird | 14000 | 4 | くちばしが同じ所を続けて拾う。細い先にごみがかみやすい。 | slot=inr fits=dmr rpm=6 stl=20 rel=-7 kg=.19
 
     inr_tk_chalk | 白線引きの替え芯 | 替え芯 | kp_spring.2 #9eaaae #665030 *band | 14300 | 4 | 白い筋に沿って正確に弾が進む。弾を替える手は早いが構えは遅い。 | slot=inr fits=pistol acc=13 rld=15 han=-6 kg=.16
 
     inr_tk_potter | 焼き物師の回し台 | 回し台 | kp_cam.3 #b57b45 #3f5359 *flower | 13700 | 4 | 重い台は灰にも跳ねにも強い。歩いていると先が振られる。 | slot=inr fits=lmg rec=-16 rel=13 mov=-7 kg=.23
 
-    inr_tk_spout | 間欠泉の早戻し棒 | 早戻し棒 | kp_latch.0 #335965 #cea37c *crown | 34100 | 5 | 重い一発の後、弾も狙いもすぐに戻る。勢いで肩が上がる。 | slot=inr fits=shotgun dmg=8 rld=17 stl=7 rec=8 kg=.26
+    inr_tk_spout | 間欠泉の早戻し棒 | 早戻し棒 | kp_latch.0 #335965 #cea37c *crown | 34100 | 5 | 重い一発の後、弾も狙いもすぐに戻る。勢いで肩が上がる。 | slot=inr fits=shotgun dmg=6 rld=19 stl=9 rec=8 kg=.26
 
     inr_tk_long | 灯台下の長い波止め | 長波止め | kp_spring.1 #c69f57 #435a48 *anchor | 42900 | 5 | 潮にも負けず遠くまで届き、反動も小さい。長い芯が手に重い。 | slot=inr fits=sniper 2x1 rec=-14 rng=13 rel=9 han=-7 kg=.31
   `),
