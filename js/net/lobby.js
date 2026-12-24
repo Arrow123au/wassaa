@@ -99,14 +99,17 @@ export class Lobby {
       // In the lobby there are walkers of other rooms as well: only those I know from before are mine
       if (d.raid ? !this.named && !this.people.has(peer) : d.c !== this.code || !d.same) { if (!d.raid) this.people.delete(peer); continue; }
       let p = this.people.get(peer);
-      if (!p) this.people.set(peer, p = { ...d, id: peer, born: EVER, word: null, heard: t, ...(d.raid && { mk: null }) });        // mk null: a walker of whom I do not know whether he is the maker
+      if (!p) this.people.set(peer, p = { ...d, id: peer, born: d.raid ? EVER : t, word: null, heard: t, ...(d.raid && { mk: null }) });        // mk null: a walker of whom I do not know whether he is the maker
       else if (!d.raid) Object.assign(p, d);
       p.here = true; p.raid = d.raid; p.f = d.raid ? presence.f : null;
       const word = d.raid ? presence.p : d.j;
-      if (word !== p.word) { p.word = word; p.heard = t; }
+      if (word !== p.word) {
+        p.word = word; p.heard = t;
+        // The quickest of his words says best when he came; one far off means that he has come anew
+        const born = t - word * 1000;
+        if (!d.raid && (born < p.born || born > p.born + 5000)) p.born = born;
+      }
       if (d.raid) continue;
-      // The quickest of his words says best when he came; one far off means that he has come anew
-      if (d.j !== null) { const born = t - d.j * 1000; if (born < p.born || born > p.born + 5000) p.born = born; }
       this.top = Math.max(this.top, d.mk);
       for (const i of [d.i, d.g && d.g.i]) if (i !== null && (this.seen === null || newer(i, this.seen))) this.seen = i;
     }
