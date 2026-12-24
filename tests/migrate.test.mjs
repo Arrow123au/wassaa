@@ -74,7 +74,7 @@ for (const name of Object.keys(SAVES)) test(name + ': nothing is lost or reset, 
   for (const [k, v] of Object.entries({ padSwap: false, padRumble: true, padAwake: true, padDead: 0.15, padSticks: false, padSigns: 'auto', padMap: null, keyMap: null, keySigns: true, uiScale: 1 })) { assert.deepEqual(rest['settings.' + k], v, k); delete rest['settings.' + k]; }
   assert.deepEqual(rest, {
     'settings.tune': defaultSettings().tune, 'flags.demand': 0, ...(name !== 'v06radio' && { 'flags.recordings': [], 'flags.trackSignal': false }),
-    'loadout.aux': null, 'hideout.store': 0, 'hideout.comms': 0, 'flags.ins': false, 'flags.callsign': '', 'stats.unlocked': 0, 'stats.heads': 0, 'stats.far': 0, 'stats.time': 0, 'stats.guns': {}, ...(old.inRaid && { 'inRaid.backup.aux': null }),
+    'loadout.aux': null, 'hideout.store': 0, 'hideout.comms': 0, 'flags.ins': false, 'flags.callsign': '', 'stats.unlocked': 0, 'stats.heads': 0, 'stats.far': 0, 'stats.time': 0, 'stats.guns': {}, 'stats.party': { raids: 0, helped: 0, out: 0 }, ...(old.inRaid && { 'inRaid.backup.aux': null }),
     trust: {}, shop: { round: 0, sold: {}, lv: {} }, body: null, returns: [], sets: {}, rumor: null,
     skills: seedSkills(p), skillRound: [0, 0, 0],   // 腕前: what the career so far has taught
   });

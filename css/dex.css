@@ -33,6 +33,7 @@
 #scr-hub .rc-k.boss .bar > i { background: var(--red); }
 .rc-best { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 0; padding-top: 8px; border-top: 1px solid var(--line); color: var(--mist); font-size: 12.5px; }
 .rc-best b { color: var(--bone); font-size: 17px; }
+.rc-sec > .rc-best { justify-content: flex-start; column-gap: 18px; padding: 7px 2px 0; border: 0; }      /* raids with others, under the tiles */
 .rc-trust ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin: 6px 0 0; padding: 0; list-style: none; }
 .rc-trust li { display: flex; align-items: center; gap: 8px; color: var(--bone-2); font-size: 12.5px; }
 .rc-trust li .face { flex: none; width: 28px; height: 28px; border-radius: 7px; }

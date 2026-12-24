@@ -5,7 +5,7 @@ import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
-import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
+import { holdRaid, freeRaid, raidRuns, takeTurn, hasTurn } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
@@ -87,6 +87,7 @@ function guardTaps() {
 function show(name, arg) {
   if (!SCREENS.includes(name)) return;
   if (name !== G.screen && name !== 'raid') guardTaps();
+  if (party) party.back = !!(arg && arg.room);      // 「部屋へ戻る」 (js/ui/resultui.js)
   G.screen = name;
   for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }
   document.body.dataset.screen = name;
@@ -165,34 +166,47 @@ async function waitCloudSettled(ms) {
 const QUIET = 5, FIRST_QUIET = 35;
 
 /** What the deploy screen has told the player about the raid he starts: where it goes and the forecast of it, and his gear. */
-const plan = (p) => [nextRaid(p), p.loadout].map((x) => JSON.stringify(x));
+const plan = (p, map) => [nextRaid(p, map), p.loadout].map((x) => JSON.stringify(x));
+/** Does the save stand in the way of a raid? There is none, it is in one already, here or in another tab, or there are two copies and he has to choose. */
+const barred = () => !G.profile || !!G.raid || ending || !!away || hasPending() || isParted();
+
+/**
+ * All that is settled and asked before a raid, alone or with others: on `map`, else where the deploy screen goes. Then `go`, in the same moment as the last look
+ * at the save. → what that says; false: something is in the way, or he does not want to
+ */
+async function mayGo(go, map) {
+  const p = G.profile, [raid0, gear0] = plan(p, map);
+  // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
+  if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
+  if (hasPending() && modalOpen()) makeWay();             // the sheet of the room (coopui.js): nothing is taken over as long as it is open
+  safe(() => resolvePending(), 'sync');                   // swaps in a newer copy, or asks when both changed
+  if (pendingState() === 'raid') {
+    if (!(await confirmDialog('別の端末でレイドが進行中です。\nこの端末で出撃すると、あちらのレイド結果とは別の進行になります（あとでどちらかを選びます）。', '出撃する', 'やめる'))) return false;
+    keepLocal();
+  }
+  if (hasPending() || isParted() || away) return false;
+  // that copy may go somewhere else or wear other gear than the screen said when he pressed the button, or the raid that was forecast is used up
+  const [raid1, gear1] = plan(G.profile, map);
+  if ((raid1 !== raid0 || (G.profile !== p && gear1 !== gear0)) &&
+    !(await confirmDialog('別の端末で進めたデータを確認しました。\n出撃先・予報・装備のどれかが、先ほどの画面とは違います。このまま出撃しますか？', '出撃する', '確かめる'))) return false;
+  if (G.cloud.status !== 'off' && !isCloudReady() &&
+    !(await confirmDialog('クラウドに接続できません。\nこのまま出撃すると進行はこの端末に保存され、つながったときに同期します。', 'このまま出撃', 'やめる'))) return false;
+  if (G.raid || ending) return false;
+  const warn = safe(() => deployWarning(G.profile), 'deployWarning');
+  if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
+  const seen = G.profile;
+  safe(() => resolvePending(), 'sync');                   // another tab may have gone on in this very moment: no question comes up over the raid
+  return !barred() && G.profile === seen && go();
+}
 
 async function startRaid(opts = {}) {
-  const p = G.profile;
-  if (!p || G.raid || ending || away) return false;
-  if (!opts.skipChecks) {
-    const [raid0, gear0] = plan(p);
-    // settle the cloud save first: a newer copy from another device must not be overwritten by this raid
-    if (G.cloud.status === 'connecting') { toast('クラウドと同期中…', 'info', 2000); await waitCloudSettled(10000); }
-    safe(() => resolvePending(), 'sync');                   // swaps in a newer copy, or asks when both changed
-    if (pendingState() === 'raid') {
-      if (!(await confirmDialog('別の端末でレイドが進行中です。\nこの端末で出撃すると、あちらのレイド結果とは別の進行になります（あとでどちらかを選びます）。', '出撃する', 'やめる'))) return false;
-      keepLocal();
-    }
-    if (hasPending() || isParted() || away) return false;
-    // that copy may go somewhere else or wear other gear than the screen said when he pressed the button, or the raid that was forecast is used up
-    const [raid1, gear1] = plan(G.profile);
-    if ((raid1 !== raid0 || (G.profile !== p && gear1 !== gear0)) &&
-      !(await confirmDialog('別の端末で進めたデータを確認しました。\n出撃先・予報・装備のどれかが、先ほどの画面とは違います。このまま出撃しますか？', '出撃する', '確かめる'))) return false;
-    if (G.cloud.status !== 'off' && !isCloudReady() &&
-      !(await confirmDialog('クラウドに接続できません。\nこのまま出撃すると進行はこの端末に保存され、つながったときに同期します。', 'このまま出撃', 'やめる'))) return false;
-    if (G.raid || ending) return false;
-    const warn = safe(() => deployWarning(G.profile), 'deployWarning');
-    if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
-    const seen = G.profile;
-    safe(() => resolvePending(), 'sync');                   // another tab may have gone on in this very moment: no question comes up over the raid
-    if (G.raid || ending || away || hasPending() || isParted() || G.profile !== seen) return false;
-  }
+  if (!G.profile || G.raid || ending || away) return false;
+  if (party) { await party.done; if (G.raid || ending || away) return false; }      // the last words of the raid before, with others
+  return opts.skipChecks ? setOff() : mayGo(setOff);
+}
+
+/** Alone, and at once. */
+function setOff() {
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
   const next = depart(prof);   // as forecast (intel.js)
@@ -211,17 +225,19 @@ async function startRaid(opts = {}) {
     });
     // ?dev=1&party=2 (to 4): the others stand beside me in the gear of a rival, so that the picture can be looked at; &seat=1 (to 3): as somebody else than the first sees it
     for (const a of raid.party) if (a.remote) { Object.assign(a.inv, rollLoadout('rival', makeRng(raid.seed + a.seat))); a.syncFromInv(); }
-  } catch (e) {
-    reportError(e, 'raid');
-    recoverInterruptedRaid(prof);
-    save(prof);
-    freeRaid();
-    safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
-    toast('レイドの準備に失敗した', 'bad', 5000);
-    return false;
-  }
+  } catch (e) { return calledOff(prof, e); }
   raid.aiSkill = gentle(prof);
   return enterRaid(raid);
+}
+/** He has set out, and the raid could not be built: it has cost nothing. */
+function calledOff(p, e) {
+  reportError(e, 'raid');
+  recoverInterruptedRaid(p);
+  save(p);
+  freeRaid();
+  safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
+  toast('レイドの準備に失敗した', 'bad', 5000);
+  return false;
 }
 /** A player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit. */
 const gentle = (p) => { const nth = (p.stats && p.stats.raids) | 0; return nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1; };
@@ -246,9 +262,11 @@ function enterRaid(raid) {
   return true;
 }
 
-// A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. A trial (試し歩き) costs nothing and brings nothing: it works on a
-// copy of the save, and nothing that startRaid() and onRaidEnd() do with the save happens here. No lock either: two tabs of one browser can walk together.
-let party = null;          // { co, over (App.startParty), quit: he has left through the menu, shut: when the page has said that it is being closed, was: his settings at the beginning }
+// A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. For real (本番) the save goes the way that it goes alone: what
+// startRaid() asks has been asked before (readyForRaid), and from depart() to bringHome() it is the same, whatever the others or the line do. A trial (試し歩き)
+// costs nothing and brings nothing: it works on a copy of the save, and nothing of all that happens. No lock either: two tabs of one browser can walk together.
+let party = null;          // { co: null as soon as the line is not needed any more, over (App.startParty), trial, done: kept when over is about to be said, free,
+                           //   quit: he has left through the menu, shut: when the page has said that it is being closed, was: his settings at the beginning, back: he wants to go back to the room }
 
 /** What he has set during a walk is saved when he is back, in whatever copy of the save counts then: saved at once it would be a second copy to choose from as soon as another device has gone on. */
 let setOut = null;         // { was, now }: the settings when the walk began, and as he has them
@@ -260,29 +278,67 @@ function keepSettings() {
   App.save();
 }
 
+/** The raid that he would have next there, for everybody in the room that he has made: it is the one his forecast speaks of. */
+function partySeed(map) {
+  const { mapDef, seed, near, fog } = nextRaid(G.profile, map);
+  if (mapDef !== map || fog) throw new Error('not open to him: ' + map);      // (fog: his first raid, which he plays alone)
+  return { seed, near };
+}
+
+/** May he set out for real, and does he want to? Begins nothing. Whoever is on his first raid does that alone. */
+async function readyForRaid(map) {
+  if (party) await party.done;
+  if (!G.profile || G.raid || ending || away || firstRaid() || !(await mayGo(() => true, map))) return false;
+  await takeTurn();                                         // of two tabs in one room only one can go (oneraid.js)
+  return !barred();
+}
+
 /** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. null: nothing can begin here just now (startParty). */
 function partyHash(g) {
-  if (!G.profile || G.raid || ending || away) return null;
+  if (party || (g.trial === false ? barred() || !hasTurn() : !G.profile || G.raid || ending || away)) return null;
   const raid = safe(() => partyRaid(G.profile, g), 'party.hash');
   return raid ? worldHash(raid) : 0;
 }
 
 /** The page goes to the background, or is back: the others are told, and the next one moves the enemies meanwhile. */
-const partyAway = (gone) => { if (party) safe(() => party.co.hide(gone), 'party.hide'); };
-/** It is being closed. (If it stays after all, raidFrame says so.) */
+const partyAway = (gone) => { if (party && party.co) safe(() => party.co.hide(gone), 'party.hide'); };
+/** It is being closed. (If it stays after all, partyFrame says so.) */
 const lastWords = () => { if (party) { party.shut = performance.now(); partyAway(true); } };
+/** The line, once a frame: before the raid goes on, and when mine is over as long as the others are of interest. */
+function partyFrame(dt) {
+  if (party.co.away && !hidden && performance.now() - party.shut > 2000) partyAway(false);      // the page has not been closed after all
+  safe(() => party.co.frame(dt), 'party');
+}
+/** The line is not needed any more. */
+function hangUp() {
+  removeEventListener('beforeunload', lastWords);
+  safe(() => party.co.stop(), 'party.stop');
+  party.co = null;
+}
 
-/** Begins at once, for the others do not wait. */
+/**
+ * Begins at once, for the others do not wait. For real only what cannot be asked any more is looked at: that this save, and no other copy of it, is free to go. Then he
+ * sets out as alone, and the raid is played on the save itself. If anything but `trial: false` stands in go, nothing is at stake.
+ */
 function startParty(go, over) {
-  const p = G.profile;
-  if (!p || G.raid || ending || away || !canBegin(go)) return false;
+  if (party || !canBegin(go) || !G.profile || G.raid || ending || away) return false;
+  const trial = go.trial !== false, p = G.profile;
   let raid, co;
+  if (!trial) {
+    if (modalOpen()) makeWay();                             // a question of the hub: under it no other copy would be noticed
+    safe(() => resolvePending(), 'sync');
+    if (barred() || !hasTurn() || G.profile !== p) return false;
+    depart(p);                 // (where to, the room has settled)
+    holdRaid(p.inRaid.at);     // before other tabs hear of it
+    save(p);
+  }
   try {
-    raid = partyRaid(p, { ...go, party: go.seats.length, seat: go.me }, { quiet: QUIET });
+    raid = partyRaid(p, { ...go, trial, party: go.seats.length, seat: go.me }, { quiet: QUIET }, !trial);
     raid.aiSkill = gentle(p);
     co = new CoRaid({ raid, go });
-  } catch (e) { reportError(e, 'party'); return false; }
-  party = { co, over, quit: false, shut: -1e9, was: structuredClone(p.settings) };
+  } catch (e) { if (!trial) return calledOff(p, e); reportError(e, 'party'); return false; }
+  party = { co, over, trial, quit: false, shut: -1e9, was: structuredClone(p.settings), back: false };
+  party.done = new Promise((r) => { party.free = r; });
   if (hidden) partyAway(true);
   addEventListener('beforeunload', lastWords);
   unlockAudio();
@@ -290,21 +346,50 @@ function startParty(go, over) {
   return enterRaid(raid);
 }
 
-/** There is no result. The line stays for a moment: everybody has to hear that he is out, and from a host who comes after him. */
+/** ms after my own end: the line stays for a moment, for everybody has to hear that I am out, and from a host who comes after him. */
+const lingers = (ms, co) => ms < 1200 || (ms < 3000 && !co.settled);
+/** The room is free again, and with it this page for the next raid. */
+function partyOver(end) {
+  const { over, free } = party;
+  party = null;
+  safe(() => { resolvePending(); keepSettings(); }, 'sync');         // what has happened to the save meanwhile comes first
+  free();
+  if (over) safe(() => over(end), 'party.over');
+}
+
+/** The end of a trial: there is no result. */
 function endParty(state, { exName, time }) {
-  const { co, over, quit } = party, t0 = performance.now(), how = quit ? 'quit' : { extracted: 'out', dead: 'dead' }[state] || 'time';
+  const { co, quit } = party, t0 = performance.now(), how = quit ? 'quit' : { extracted: 'out', dead: 'dead' }[state] || 'time';
   const iv = setInterval(() => {
-    const t = performance.now() - t0;
-    if (t < 1200 || (t < 3000 && !co.settled)) return;
+    if (lingers(performance.now() - t0, co)) return;
     clearInterval(iv);
-    removeEventListener('beforeunload', lastWords);
-    safe(() => co.stop(), 'party.stop');
-    party = null;
+    hangUp();
     clearRaid();
     show('hub', 'deploy');
-    safe(() => { resolvePending(); keepSettings(); }, 'sync');       // what has happened to the save meanwhile comes first
-    if (over) safe(() => over({ how, exit: exName || '', t: time, alone: co.alone, line: co.report() }), 'party.over');
+    partyOver({ how, exit: exName || '', t: time, alone: co.alone, line: co.report() });
   }, 100);
+}
+
+/**
+ * The end of a real raid with others: what came of it is in the save (bringHome), and nothing changes that any more. But 「仲間の結果」 on the page of the result goes on: so
+ * does the line, as long as he looks at it and one of them is still out there, at most until the white tide has taken the last of them. When he has left that page the room is free.
+ * last: what that page shows (G.lastResult); none, if his raid was cut off
+ */
+function seeThemHome({ timeLeft }, last) {
+  const { co } = party, t0 = performance.now(), most = (timeLeft + 60) * 1000;
+  const step = () => {
+    const t = performance.now() - t0, gone = !G.raid && G.screen !== 'result';
+    if (party.co) {
+      if (!G.raid) partyFrame(0.1);                                  // (raidFrame does it as long as there is a picture)
+      const mates = safe(() => co.fates(), 'party.fates') || [];
+      if (last && JSON.stringify(mates) !== JSON.stringify(last.mates)) last.mates = mates;
+      if (!lingers(t, co) && (gone || t > most || !mates.some((m) => m.how === 'in' || m.how === 'down'))) hangUp();
+    }
+    if (party.co || !gone) return;
+    clearInterval(iv);
+    partyOver({ how: 'raid', back: party.back });
+  }, iv = setInterval(step, 100);
+  step();
 }
 
 /** The first raid is protected: whatever happens, the kit comes back (applyRaidResult). */
@@ -316,8 +401,8 @@ async function abandonRaid() {
   const own = raid.trial ? '試し歩きをやめて、部屋に戻りますか？\n装備は減りません。' : '';
   const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
     : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。' + (G.profile?.inRaid?.ins?.length ? '保険をかけた装備は、戻ることがあります。' : '');
-  const ask = 'レイドを放棄しますか？\n' + lost + '腕前も伸びません。';
-  const ok = await confirmDialog(own || ask, own ? '抜ける' : '放棄する', '続ける', !own);
+  const ask = (party ? 'レイドを抜けますか？\n' : 'レイドを放棄しますか？\n') + lost + '腕前も伸びません。' + (party && !party.co.solitary ? '\n仲間のレイドは続きます。' : '');
+  const ok = await confirmDialog(own || ask, party ? '抜ける' : '放棄する', '続ける', !own);
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
   closePause(true);
@@ -328,13 +413,16 @@ async function abandonRaid() {
 function onRaidEnd({ state, result }) {
   if (ending) return;
   ending = true;
-  if (!party) bringHome(result);
+  const { raid } = G;
+  if (!raid.trial) bringHome(result);
   safe(() => {
     if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else if (state === 'dead') Audio.play('kia');
-    else if (!G.raid.trial) Audio.play('mia');             // after a trial nobody is missing
+    else if (!raid.trial) Audio.play('mia');               // after a trial nobody is missing
   }, 'audio');
   hushRaid();
-  if (party) endParty(state, result); else setTimeout(() => { clearRaid(); show('result', G.lastResult); }, state === 'extracted' ? 1100 : 400);
+  if (raid.trial) { endParty(state, result); return; }
+  if (party) seeThemHome(raid, G.lastResult);
+  setTimeout(() => { clearRaid(); show('result', G.lastResult); }, state === 'extracted' ? 1100 : 400);
 }
 /** What the raid has brought and what it has cost goes into the save. */
 function bringHome(result) {
@@ -464,7 +552,7 @@ function padFrame(now, dt) {
   if (now - padCheck > 1000) {
     padCheck = now;
     const pad = Pad.state.used && (now - padT < AWAKE_MS || (!!G.raid && !(paused && raidStops())));
-    stayAwake(!hidden && awakeOn && (pad || inRoom() || !!party), Audio.ctx, !pad);      // who waits for his friends, or has lain down among them, does not touch the phone either
+    stayAwake(!hidden && awakeOn && (pad || inRoom() || !!(party && party.co)), Audio.ctx, !pad);      // who waits for his friends, or has lain down among them, does not touch the phone either
     padDark = padDark < 0 || !awakeWaits() ? Math.min(padDark, 0) : padDark + 1;   // -1: said once
     if (padDark > 3) { padDark = -1; App.toast('画面が暗くならないよう、一度触れる', 'info'); }
   }
@@ -492,10 +580,7 @@ function raidFrame(raid, dt) {
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
 
-  if (party) {
-    if (party.co.away && !hidden && performance.now() - party.shut > 2000) partyAway(false);      // it has not been closed after all
-    safe(() => party.co.frame(dt), 'party');
-  }
+  if (party && party.co) partyFrame(dt);
   const stops = raidStops(), simDt = stops ? 0 : dt;
   if (simDt > 0) {
     const n = Math.max(1, Math.ceil(simDt / (1 / 30)));
@@ -581,6 +666,7 @@ function otherSaved(other) {
   if (!G.raid || ending || !r || !(other.cut >= r.at)) return;
   freeRaid();
   markDanger = null;
+  if (party) { const { raid } = G; ending = true; raid.end('mia'); seeThemHome(raid); }      // for the others he has left; here nothing is booked (onRaidEnd: ending)
   hushRaid();
   clearRaid();
   show('hub');
@@ -694,9 +780,9 @@ function wireApp() {
     raidBack,
     back: () => safe(() => Screens.back(), 'back'),
     startRaid: (o) => startRaid(o),
-    startParty, partyHash,
+    startParty, partySeed, readyForRaid, partyHash,
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
-    save: () => { const p = G.profile; if (!p) return; if (party) { setOut ??= { was: party.was, now: p.settings }; keepHere(p); return; } if (!G.raid) refreshTasks(p); save(p); },
+    save: () => { const p = G.profile; if (!p) return; if (party && party.trial) { setOut ??= { was: party.was, now: p.settings }; keepHere(p); return; } if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),

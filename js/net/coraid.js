@@ -44,22 +44,26 @@ const NOISES = [['loot', NOISE.search], ['force', NOISE.force], ['reload', NOISE
 const ARM = { arms: 0, toss: FX_CAP.toss[1] };                   // nobody throws farther than with this one
 
 // ------------------------------------------------------------------ the raid that a room has agreed on
-const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(MAPS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 31;
+const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(MAPS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 32;      // (nextRaidSeed in js/game/intel.js)
 /** Can this be begun? Map, seed and seats have come over the line. */
 export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room && Array.isArray(seats) && seats.length > 1 && seats.length <= SEATS && new Set(seats).size === seats.length
   && seats.every((s) => !!s && typeof s === 'string') && Number.isInteger(me) && !!seats[me] && Number.isInteger(raid) && raid >= 0 && raid < 64 && realPlace(map, seed);
 
 /**
- * The raid of { map, seed, party: how many, seat, trial }, or null: the same world on every page, whoever plays there (worldHash). It works on a copy
- * of the profile and of the kit, and what belongs to the next real raid (a rumour, a dive) stays out of it. Only the settings are the live ones, for
- * the raid asks them how to aim. Nobody has to limp through a trial, and no job counts there. more: what else Raid takes.
+ * The raid of { map, seed, near, party: how many, seat, trial }, or null: the same world on every page, whoever plays there (worldHash). To compare that,
+ * and for a trial, it works on a copy of the profile and of the kit, and what belongs to the next real raid (a rumour, a dive) stays out of it. Only the
+ * settings are the live ones, for the raid asks them how to aim. Nobody has to limp through a trial, and no job counts there. more: what else Raid takes.
+ * live: he has set out for it (beginRaid). Then it plays on the save itself, as alone; a rumour and a dive change only the boxes of his own page.
  */
-export function partyRaid(profile, { map, seed, party, seat = 0, trial = false }, more = {}) {
+export function partyRaid(profile, { map, seed, near = false, party, seat = 0, trial = false }, more = {}, live = false) {
   if (!realPlace(map, seed) || !(party > 1 && party <= SEATS)) return null;
-  const p = structuredClone(profile);
-  p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
-  if (trial) { p.body = null; p.tasks = {}; } else settleBody(p);
-  return new Raid({ ...more, mapDef: MAPS[map], seed, inv: p.loadout, profile: p, party, seat, trial: !!trial });
+  let p = profile;
+  if (trial || !live) {
+    p = structuredClone(profile);
+    p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
+    if (trial) { p.body = null; p.tasks = {}; } else settleBody(p);
+  }
+  return new Raid({ ...more, mapDef: MAPS[map], seed, near: !!near, inv: p.loadout, profile: p, party, seat, trial: !!trial });
 }
 
 // ------------------------------------------------------------------ what goes out
@@ -237,9 +241,26 @@ export class CoRaid {
     if (away !== a.away) { a.away = away; tell(away ? 'away' : 'back'); }
     a.silent = mute > SILENT && !away ? mute : 0;
     if (a.left || raid.line.state !== 'ok' || !this.link.up) return;                             // (without a line it is me of whom nobody hears)
-    // Whoever has put his page away says nothing, and stands there as long as the room knows it. Whoever comes back after all is there again (above).
-    if (mute > CLOSED && mute > (this.known(a) ? (away ? Infinity : GONE) : away ? ASLEEP : CLOSED)) { this.leave(o, away ? 'quit' : 'lost'); if (away) tell('quit'); this.anybody(); }
+    if (this.missed(o, mute)) { this.leave(o, away ? 'quit' : 'lost'); if (away) tell('quit'); this.anybody(); }      // (whoever comes back after all is there again: above)
     else if (mute > LOST && !away && !o.lost) { o.lost = true; o.broke = m.heard > this.awake; tell('lost'); }     // (if I was away myself, he may just as well have gone home meanwhile)
+  }
+  /** Has he been silent for so long that nobody waits for him? Whoever has put his page away says nothing, and stands there as long as the room knows it. */
+  missed({ a, m }, mute) { const away = m.state?.act === 'away'; return mute > CLOSED && mute > (this.known(a) ? (away ? Infinity : GONE) : away ? ASLEEP : CLOSED); }
+  /**
+   * How the others have fared, for the page of my result: [{ seat, name, how, exit }] by seat. how: 'in' the raid still, 'down', 'out' (exit: the id of the one he took), 'dead',
+   * 'quit', 'lost'. After my own end their figures stand still, so this goes by what they say themselves. How it has ended for somebody stays so; only who is lost may be heard again.
+   */
+  fates() {
+    const { raid, link: { now } } = this;
+    return this.others.map((o) => {
+      if (o.fate) return o.fate;
+      const { a, m } = o, s = m.state, mute = now - Math.max(m.heard, this.awake), here = mute < SILENT && m.heard > this.awake && !this.alone;
+      const out = s?.life === 'out', exit = (out && raid.extracts[s.exit]?.id) || null, left = here && a.gone === 'lost' ? '' : a.gone;
+      const how = a.dead || s?.life === 'dead' ? 'dead' : exit ? 'out' : left || (out || (mute > 1 && this.elsewhere(o)) ? 'quit' : this.missed(o, mute) ? (s?.act === 'away' ? 'quit' : 'lost') : s?.life === 'down' ? 'down' : 'in');
+      const fate = { seat: a.seat, name: a.name, how, exit };
+      if (['out', 'dead', 'quit'].includes(how)) o.fate = fate;
+      return fate;
+    });
   }
   /** Whom the room has there now, with what he says. */
   peer(a) { const label = this.link.seats[a.seat]; return this.room.peers().find((p) => p.peer === label); }

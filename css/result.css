@@ -75,6 +75,24 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
 .rs-hurt-tx b .num { color: var(--mist); font-size: 14px; }
 .rs-hurt-tx small { color: var(--mist); font-size: 12px; }
 
+/* the others (仲間の結果): beside the numbers and above everything else there; upright above the numbers. What nobody knows yet is grey. */
+.rs-with { grid-template-rows: auto 1fr; row-gap: 10px; }
+.rs-with > .rs-main { grid-row: 1 / 3; }
+.rs-with > .rs-side { grid-column: 2; }
+.rs-mates { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 9px 14px 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(18, 27, 25, 0.88); animation: sc-rise .5s var(--ease) .12s both; }
+.rs-mates .card-h > span { color: var(--mist); font-size: 12px; white-space: nowrap; }
+.rs-mates .card-h b { color: var(--bone); font-size: 16px; }
+.rs-mates ol { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.rs-mates li { display: flex; align-items: center; gap: 9px; }
+.rs-mates li > b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--seat); color: #050b0c; font-size: 17px; font-weight: 800; line-height: 1; }
+.rs-mates li p { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; min-width: 0; margin: 0; }
+.rs-mates li p > span { min-width: 0; color: var(--bone); font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.rs-mates li em { color: var(--mist); font-size: 13px; font-style: normal; line-height: 1.4; }
+.rs-mates .out em { color: var(--good); }
+.rs-mates :is(.dead, .down) em { color: #ff9c8f; }
+.rs-home-xp { margin: 0; padding-top: 7px; border-top: 1px solid var(--line); color: var(--good); font-size: 13px; }
+.rs-home-xp b { font-size: 16px; }
+
 .rs-loot { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgba(18, 27, 25, 0.88); animation: sc-rise .5s var(--ease) .18s both; }
 .rs-loot .card-h .num { color: var(--mist); font-size: 15px; white-space: nowrap; }
 .rs-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 144px), 1fr)); gap: 6px; }
@@ -102,7 +120,8 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
   border-top: 1px solid var(--line); background: rgba(8, 13, 12, 0.85);
 }
 .rs-home { min-width: 200px; min-height: 52px; justify-content: space-between; font-size: 17px; }
-.rs-ask { min-height: 52px; }
+.rs-ask, .rs-base { min-height: 52px; }
+.rs-base { min-width: 120px; }
 @media (orientation: landscape) and (max-height: 500px) {
   .rs-body { padding-top: calc(var(--safe-t) + 10px); }
   .rs-title { margin-top: 2px; font-size: clamp(28px, 8 * var(--vh), 42px); }
@@ -118,7 +137,9 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
   .rs-t.big > b { font-size: 28px; }
   .rs-l, .rs-s { font-size: 11.5px; }
   .rs-foot { padding-top: 7px; padding-bottom: calc(var(--safe-b) + 7px); }
-  .rs-home, .rs-ask { min-height: 48px; }
+  .rs-home, .rs-ask, .rs-base { min-height: 48px; }
+  .rs-with { row-gap: 8px; }
+  .rs-mates { padding: 5px 9px 8px; }
 }
 /* small phones: the tiles need the width more than the loot list */
 @media (orientation: landscape) and (max-width: 700px) {
@@ -132,10 +153,13 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
 }
 @media (orientation: landscape) and (max-height: 345px) {
   .rs-foot { padding-top: 5px; padding-bottom: calc(var(--safe-b) + 5px); }
-  .rs-home, .rs-ask { min-height: 44px; }
+  .rs-home, .rs-ask, .rs-base { min-height: 44px; }
 }
 @media (orientation: portrait) {
   .rs-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .rs-with { grid-template-rows: none; }
+  .rs-with > * { grid-area: auto !important; }
+  .rs-mates { order: -1; padding: 7px 12px 10px; }
   .rs-main, .rs-side { gap: 8px; }
   .rs-tiles { gap: 6px; }
   .rs-t { padding: 8px 9px; }
@@ -149,7 +173,13 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
   .rs-home { flex: 1 1 auto; min-width: 0; }
   .rs-it-n { font-size: 11.5px; }
 }
+/* two ways out leave no room for the comment of ミナト beside them */
+@media (orientation: portrait) and (max-width: 520px) {
+  .rs-foot:has(.rs-base) { flex-wrap: wrap; }
+  .rs-foot:has(.rs-base) .rs-ask { flex: 1 1 100%; min-height: 44px; }
+}
 @media (orientation: portrait) and (max-width: 340px) {
+  .rs-base { min-width: 96px; }
   .rs-t { padding: 8px 7px; }
   .rs-t > b, .rs-t .num { font-size: 19px; }
   .rs-t:not(.big) .long { font-size: 16px; }

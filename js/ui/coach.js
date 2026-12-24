@@ -66,6 +66,7 @@ export const TIPS_KEYS = {
 };
 const words = (id) => {
   const p = raid && raid.player;
+  if (id === 'lowhp' && raid && raid.co) return '頭か胸のHPが尽きると倒れる。物陰で手当てしろ';      // with others he can be helped up (js/raid/down.js)
   if (id === 'load' && p && p.fit && p.sk) return Math.round(loadEffect(0, p.fit.carry, p.sk.carry).hard * 10) / 10 + LOAD;
   return (byKeys() && TIPS_KEYS[id]) || ((Input.state.pad || byKeys()) && TIPS_PAD[id]) || TIPS[id];
 };
@@ -144,7 +145,7 @@ export const Coach = {
   },
   /** Per frame (after HUD.update). */
   update(r, dt) {
-    if (!active || !r || r !== raid || r.state !== 'play') return;
+    if (!active || !r || r !== raid || r.state !== 'play' || r.player.down) return;
     if (covered(r)) {
       // the inventory hint belongs in the inventory: show it there (not while a dialog sits on top)
       if (invOpen() && !r.paused && !modalOpen()) {

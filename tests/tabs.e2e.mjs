@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { inBrowser } from './fakeroom.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const opt = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1], PORT = Number(opt('port') || 8782), ORIGIN = 'http://localhost:' + PORT, KEY = 'fogline.profile.v1';
@@ -15,15 +16,22 @@ process.on('exit', () => { try { server.kill(); } catch (e) { /* gone */ } });
 for (let i = 0; i < 50; i++) { try { if ((await fetch(ORIGIN + '/index.html')).ok) break; } catch (e) { /* not yet */ } await new Promise((r) => setTimeout(r, 100)); }
 const browser = await chromium.launch(), errors = [];
 
-/** One person's browser. cloud: a stand-in for the database of claude.ai (one copy, no listener); locks: false: a browser without Web Locks. */
-async function person(prof, { cloud = null, locks = true } = {}) {
+/** One person's browser. cloud: a stand-in for the database of claude.ai (one copy, no listener); locks: false: a browser without Web Locks. friends: those who can meet
+ *  in a room, as a list of their browsers (tests/fakeroom.mjs): the tabs of one hear each other anyway, what they say goes to the others through the first of them. */
+async function person(prof, { cloud = null, locks = true, friends = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, reducedMotion: 'reduce', storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: KEY, value: JSON.stringify(prof) }] }] } });
   if (!locks) await ctx.addInitScript(() => Object.defineProperty(Object.getPrototypeOf(navigator), 'locks', { value: undefined }));
   if (cloud) await ctx.exposeBinding('__cloud', (src, data) => { if (data) { cloud.doc = data; cloud.sets++; } return cloud.doc; });
+  if (friends) {
+    friends.push(ctx);
+    await ctx.exposeBinding('__wire', ({ page }, m) => { if (page === ctx.pages()[0]) for (const c of friends) if (c !== ctx) c.pages()[0]?.evaluate((s) => window.__hear(s), m).catch(() => {}); });
+    await ctx.addInitScript({ content: inBrowser({ latency: 60 }) + `(() => { const c = new BroadcastChannel('fakeroom'); c.onmessage = (e) => window.__wire(JSON.stringify(e.data)); window.__hear = (s) => c.postMessage(JSON.parse(s)); })();` });
+  }
   await ctx.addInitScript((cloud) => {
+    const room = window.claude && window.claude.use;
     const snap = (r) => ({ exists: r != null, data: () => (r == null ? undefined : JSON.parse(r)), metadata: {} }), db = { doc: () => ({ get: async () => snap(await window.__cloud()), set: async (d) => { await window.__cloud(JSON.stringify(d)); } }) };
     let kept = null; try { kept = JSON.parse(sessionStorage.getItem('__hot')); sessionStorage.removeItem('__hot'); } catch (e) { /* no storage yet */ }
-    window.claude = { hot: { ready: (start) => start(kept || {}), snapshot: (fn) => { window.__snapshot = fn; } }, use: async (n) => (!cloud ? null : n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
+    window.claude = { hot: { ready: (start) => start(kept || {}), snapshot: (fn) => { window.__snapshot = fn; } }, use: async (n) => (n === 'room' && room ? room(n) : !cloud ? null : n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
   }, !!cloud);
   return ctx;
 }
@@ -42,6 +50,13 @@ const now = (p) => p.evaluate(() => { const { G } = window.__fog, q = G.profile;
 const kept = (p) => p.evaluate((k) => { const q = JSON.parse(localStorage.getItem(k)); return { raids: q.stats.raids, mia: q.stats.mia | 0, xp: q.xp, credits: q.credits, inRaid: !!q.inRaid }; }, KEY);
 const deploy = async (p) => { await p.evaluate(() => { window.__fog.App.startRaid({ skipChecks: true }); }); await until(p, () => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid'); await p.evaluate(() => { const r = window.__fog.G.raid; r.quiet = 1e9; r.player.god = true; for (const a of r.actors) if (a !== r.player) { a.x = 40; a.y = 40; } }); await p.waitForTimeout(700); };
 const fight = async (p) => { await p.evaluate(() => { const r = window.__fog.G.raid; window.__hurt = setInterval(() => { r.player.hurtT = 0; }, 50); }); await p.waitForTimeout(900); };
+/** All of them on one real raid, at the same moment (App.startParty, js/main.js). → who has begun */
+const together = async (pages, raid) => {
+  for (const p of pages) await p.evaluate(async () => { const { on } = await import('/js/core/events.js'); window.__room = await window.claude.use('room'); if (!window.__over) { window.__over = []; window.__mates = []; on('mate', (e) => window.__mates.push(e.phase)); } });
+  await Promise.all(pages.map((p) => until(p, (n) => window.__room.peers().length >= n, pages.length))); const seats = await Promise.all(pages.map((p) => p.evaluate(() => window.__room.peers()[0].peer)));
+  const go = { map: 'port', seed: 4711 + raid, near: false, trial: false, seats, names: pages.map((p, i) => 'P' + i), raid };
+  return Promise.all(pages.map((p, me) => p.evaluate(([go, me]) => { const ok = window.__fog.App.startParty({ ...go, me, room: window.__room }, (i) => window.__over.push(i)); if (ok) { const r = window.__fog.G.raid; r.quiet = 1e9; r.player.god = true; } return ok; }, [go, me])));
+};
 const home = async (p) => { await p.evaluate(() => { window.__fog.give('v_goldbar', 1); window.__fog.extract(); }); await until(p, () => window.__fog.G.screen === 'result'); };
 const sameAs = (a, b, keys = ['raids', 'mia', 'xp', 'credits', 'inRaid']) => keys.every((k) => a[k] === b[k]);
 
@@ -200,6 +215,33 @@ const parts = {
     await b.evaluate(([k, rev, wid]) => { const q = JSON.parse(localStorage.getItem(k)); q.sync = { ...q.sync, past: [q.rev + '/' + q.wid, rev + '/' + wid, ...q.sync.past] }; q.credits += 20; q.rev += 1; const raw = JSON.stringify(q); localStorage.setItem(k, raw); window.dispatchEvent(new window.StorageEvent('storage', { key: k, newValue: raw })); }, [KEY, own[1], own[2]]);
     check(asked && await quiet(b) && await until(b, (c) => window.__fog.G.profile.credits === c, own[0] + 1020, 5000) && !(await text(b)), 'a question that has nothing left to choose goes away by itself', [asked, own, await now(b), await text(b)]);
     await ctx.close();
+  },
+  /** A real raid with others in it: for a second tab it is a raid like any other. */
+  async K() {
+    const friends = [], ctx = await person(PROG, { friends }), fc = await person({ ...PROG, wid: 'friend' }, { friends }), a = await open(ctx), f = await open(fc);
+    check((await together([a, f], 1)).join() === 'true,true' && (await kept(a)).inRaid, 'two people set out together'); await a.waitForTimeout(700);
+    const b = await open(ctx, ''); check(await says(b, AWAY) && (await now(a)).raid && !(await text(a)), 'a second tab says that a raid is going on in the first one', await text(b));
+    // cut off by the second tab: for the others he has left, for his save it is a raid cut off
+    await press(b, 'ここで続ける'); await quiet(b); await until(b, () => !window.__fog.G.profile.inRaid); const nb = await now(b);
+    check(nb.raids === 8 && nb.mia === 0 && nb.kit && await until(a, () => window.__fog.G.screen === 'hub' && !window.__fog.G.raid) && sameAs(await now(a), nb) && /レイドは終わった/.test(await toasts(a)), '「ここで続ける」 ends it in the first tab, and the kit comes back', [nb, await now(a)]);
+    check(await until(f, () => window.__mates.includes('quit')) && (await now(f)).raid && await until(a, () => window.__over.length === 1) && await a.evaluate(() => window.__over[0].how === 'raid' && !window.__over[0].back && !window.__fog.co),
+      'his friend hears that he has left, and goes on; the room is free again', [await f.evaluate(() => window.__mates), await a.evaluate(() => window.__over)]);
+    await home(f);
+    // two tabs of one browser in one room: it is one save, and the raid would begin in both at the same moment. Only the one goes in which he has said yes last, and the
+    // other one says so when the room asks for the number of its world
+    await f.evaluate(() => window.__fog.App.show('hub')); await until(f, () => window.__over.length === 1); await b.evaluate(() => window.__fog.App.show('hub'));
+    const yes = (p) => p.evaluate(() => { return window.__fog.App.readyForRaid('port'); }), asked = (p, trial = false) => p.evaluate((trial) => window.__fog.App.partyHash({ map: 'port', seed: 5, near: false, trial, party: 3 }), trial);
+    const said = [await yes(a), await asked(a) > 0, await yes(b), await asked(a), await asked(b) > 0, await asked(a, true) > 0, await yes(a), await asked(a) > 0, await asked(b)];
+    check(said.join() === 'true,true,true,,true,true,true,true,', 'two tabs of one browser in one room: a yes for real in one of them takes back that of the other, a walk is open to both', said);
+    const begun = await together([a, b, f], 2), [who, idle] = [a, b];
+    check(begun.join() === 'true,false,true' && await says(idle, AWAY) && !(await now(idle)).raid && (await kept(a)).raids === 9, 'and only that one sets out', [begun, await now(a), await now(b), await kept(a)]);
+    // its result, and what the other tab does while he looks at it and his friend is still out there
+    await home(who); check(await quiet(idle) && sameAs(await now(idle), await now(who)) && (await now(who)).xp > PROG.xp, 'the other one goes on from the result', [await now(idle), await now(who)]);
+    await idle.evaluate(() => { const f = window.__fog; f.G.profile.credits += 100; f.App.save(); });
+    check(await until(who, (c) => window.__fog.G.profile.credits === c, (await now(idle)).credits) && await who.evaluate(() => window.__fog.G.screen === 'result' && !!window.__fog.co), 'and is followed as long as the page of the result is open, with the line still up', [await now(who), await now(idle)]);
+    await home(f); await who.evaluate(() => window.__fog.App.show('hub', { tab: 'deploy', room: true }));
+    check(await until(who, (n) => window.__over.length === n && window.__over.at(-1).back === true, who === a ? 2 : 1) && sameAs(await now(who), await kept(who)) && !(await text(who)) && !(await text(idle)), 'back into the room, and nothing is asked', [await who.evaluate(() => window.__over), await text(who)]);
+    await ctx.close(); await fc.close();
   },
   /** The storage of the browser is full (or blocked) from some moment on: said once, and in the header at any size. */
   async H() {

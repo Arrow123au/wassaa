@@ -121,9 +121,9 @@ test('the raid of a room: the same world on every page, whoever plays there, and
 
 test('what cannot be begun is not begun', () => {
   const go = { room: {}, seats: ['a', 'b'], me: 1, raid: 0, map: 'port', seed: 1 };
-  assert.ok(canBegin(go) && canBegin({ ...go, seats: ['a', 'b', 'c', 'd'], raid: 63, seed: 2 ** 31 - 1 }));
+  assert.ok(canBegin(go) && canBegin({ ...go, seats: ['a', 'b', 'c', 'd'], raid: 63, seed: 2 ** 32 - 1 }));
   for (const bad of [{ room: null }, { seats: ['a'] }, { seats: 'ab' }, { seats: ['a', 'a'] }, { seats: ['a', ''] }, { seats: ['a', 7] }, { seats: ['a', 'b', 'c', 'd', 'e'] }, { me: 2 }, { me: -1 }, { me: '1' }, { me: 0.5 }, { raid: 64 }, { raid: -1 }, { raid: null },
-    { map: 'nowhere' }, { map: '__proto__' }, { map: null }, { seed: 0 }, { seed: 1.5 }, { seed: NaN }, { seed: '7' }, { seed: 2 ** 31 }]) assert.ok(!canBegin({ ...go, ...bad }), JSON.stringify(bad));
+    { map: 'nowhere' }, { map: '__proto__' }, { map: null }, { seed: 0 }, { seed: 1.5 }, { seed: NaN }, { seed: '7' }, { seed: 2 ** 32 }]) assert.ok(!canBegin({ ...go, ...bad }), JSON.stringify(bad));
   assert.ok(!canBegin() && !partyRaid(profile(), { map: 'nowhere', seed: 1, party: 2 }) && !partyRaid(profile(), { map: 'port', seed: 1, party: 1 }) && !partyRaid(profile(), { map: 'port', seed: 1, party: 5 }));
 });
 
