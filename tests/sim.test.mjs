@@ -39,7 +39,7 @@ for (const map of Object.values(MAPS)) for (let seed = 1; seed <= 25; seed++) {
 // ---- walk to the exit that is always open and hold for the normal countdown: from every entry point of every map, one
 // after the other (left to the draw, one entry of the cape comes up in about one raid of 600), and with a few fixed seeds
 for (const [id, level, wardens, exit, seeds] of [
-  ['port', 1, 23, 'pier', []], ['refinery', 3, 3, 'outfall', [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', [1, 3, 6, 8, 12]],
+  ['port', 1, 23, 'pier', []], ['refinery', 3, 19, 'outfall', [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', [1, 3, 6, 8, 12]],
   ['cape', 7, 8, 'seawall_stairs', []],
 ]) {
   const map = new GameMap(MAPS[id]), [x, y, w, h] = MAPS[id].extracts.find(e => e.kind === 'always').rect;

@@ -326,7 +326,7 @@ The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 sec
 (js/render/port.js, called by render.js like `drawTug`, `drawBarge` and `drawGondola`) brings the barge in from the sea once `openAt` is
 set, and shows the boat of 赤灯台 only in the raids in which its exit is open.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 184×152), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.
@@ -335,7 +335,11 @@ The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mj
 grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
 `node tools/mapcheck.mjs` to validate all four destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
-連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
+連絡曳船 to the east pier after 45 seconds.
+The original 100×80 block connects to the new districts through two fence openings, the pipe walk and the embankment.
+A raid lasts 900 seconds, with 83–109 loose items, up to 36 strays, 3–4 per wave, and five rivals.
+油槽船の救命艇 is always open. 社宅の山道 opens with probability 0.5. The 発電機の起動盤 panel in 自家発電所
+calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each available exit requires a 7-second hold.
 
 The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,

@@ -41,7 +41,12 @@ const LIMITS = {
     zones: [22, 24], exits: [3, 2, 2, 2], stray: [29, 33], warden: [10, 12], rivals: 5, floor: [20500, 24500],
     water: [[0, 90, 83, 8], [87, 90, 59, 8], [120, 79, 26, 11], [152, 79, 56, 19], [216, 79, 8, 19]],
   },
-  refinery: original(100, 80),
+  refinery: {
+    size: [184, 152], core: [100, 80], players: [14, 16], boxes: [270, 300], safes: [8, 10], bodies: [25, 33],
+    zones: [19, 21], exits: [2, 2, 1, 2], stray: [24, 28], warden: [10, 12], rivals: 5, floor: [16500, 20000],
+    // Leave room for the tug, the mooring off the old shoal and the channel between the two bridges.
+    water: [[96, 4, 5, 55], [35, 80, 65, 8], [100, 72, 20, 6], [126, 72, 46, 6], [178, 72, 6, 6]],
+  },
   shipyard: original(110, 84),
   cape: original(114, 86),
 };

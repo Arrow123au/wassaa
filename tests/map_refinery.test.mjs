@@ -32,14 +32,16 @@ function enter(raid, ex) {
   raid.updateInteract();
 }
 
-test('refinery passes mapcheck and has its own four routes, loot and boss', () => {
+test('refinery passes mapcheck and has its own seven routes, loot and boss', () => {
   const report = checkMap(refinery);
   assert.ok(report.ok, report.errors.join('\n'));
   assert.deepEqual(report.warnings, []);
   const map = new GameMap(refinery);
-  assert.deepEqual([map.id, map.name, map.w, map.h], ['refinery', '潮見製油所', 100, 80]);
-  assert.deepEqual(refinery.extracts.map(e => e.kind).sort(), ['always', 'chance', 'paid', 'switch']);
-  assert.equal(new Set(refinery.extracts.map(e => e.id)).size, 4);
+  assert.deepEqual([map.id, map.name, map.w, map.h], ['refinery', '潮見製油所', 184, 152]);
+  assert.deepEqual(refinery.extracts.map(e => e.kind).sort(), ['always', 'always', 'chance', 'chance', 'paid', 'switch', 'switch']);
+  assert.equal(new Set(refinery.extracts.map(e => e.id)).size, 7);
+  assert.deepEqual(refinery.extracts.slice(4).map(e => e.id), ['lifeboat', 'hillpath', 'railcar']);
+  assert.deepEqual(refinery.switches.map(s => s.id), ['sw_power', 'sw_turbine']);
   assert.deepEqual(new Set(map.containers.map(c => c.ch)), new Set(Object.keys(CHAR_TO_KIND)));
   const r = start();
   const boss = r.actors.find(a => a.faction === 'boss');
@@ -49,12 +51,13 @@ test('refinery passes mapcheck and has its own four routes, loot and boss', () =
 });
 
 test('the smaller map holds fewer strays, at the start and later', () => {
-  assert.equal(refinery.strayCap, 11);
+  assert.equal(refinery.strayCap, 36);
+  assert.ok(refinery.strayCap < port.strayCap);
   for (let seed = 1; seed <= 40; seed++) {
     const r = start(seed), n = () => r.countAlive('stray');
-    assert.ok(n() >= 8 && n() <= 9, n() + ' strays at the start');
+    assert.equal(n(), refinery.strayCap - 3, n() + ' strays at the start');
     for (let i = 0; i < 6; i++) { r.t = r.nextReinforce; r.timeLeft = 300; r.updateReinforcements(); }
-    assert.equal(n(), 11);
+    assert.equal(n(), refinery.strayCap);
   }
 });
 
@@ -96,7 +99,7 @@ test('all entry points have a walkable path to the panel and all exits with the 
   const goals = refinery.extracts.map(({ rect: [x, y, w, h] }) => [x + Math.floor(w / 2), y + Math.floor(h / 2)]);
   goals.push(...refinery.switches.map(s => [s.x, s.y]));
   for (const p of refinery.playerSpawns) for (const [x, y] of goals) {
-    const path = findPath(map, center(p.x), center(p.y), center(x), center(y), { snap: 0 });
+    const path = findPath(map, center(p.x), center(p.y), center(x), center(y), { snap: 0, maxNodes: map.w * map.h });
     assert.deepEqual(path?.slice(-2), [center(x), center(y)], 'path from ' + [p.x, p.y] + ' to ' + [x, y]);
   }
 });
