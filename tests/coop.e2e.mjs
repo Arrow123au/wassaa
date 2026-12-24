@@ -36,6 +36,7 @@ const browser = await chromium.launch(), errors = [];
 // ------------------------------------------------------------------ in the page
 /** How often the platform is asked for the line; a controller; where the ring can go. */
 const HELP = `for (const f of ['getItem', 'setItem']) { const was = Storage.prototype[f]; Storage.prototype[f] = function (k, v) { return was.call(k === 'fogline.callsign' ? sessionStorage : this, k, v); }; }   // the pages of a test share one device: each keeps its own name
+  window.__taps = []; addEventListener('click', (e) => { if (e.detail) window.__taps.push(e.timeStamp); }, true);
   window.__asked = 0; { const c = window.claude, use = c && c.use; if (use) c.use = (n) => { if (n === 'room') window.__asked++; return use(n); }; }
   window.__pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__padOn ? window.__pad : null, null, null, null] });
@@ -131,6 +132,8 @@ const calm = (p) => p.waitForTimeout(430);                       // the button t
 const ready = async (p) => { await p.waitForTimeout(760); await p.tap(act('ready')); };
 /** Two taps in the same place, as they come from a finger in a hurry. */
 const twice = async (p, sel, gap) => { const r = await p.locator(sel).boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; await p.touchscreen.tap(x, y); await p.waitForTimeout(gap); await p.touchscreen.tap(x, y); return [x, y]; };
+/** On a busy machine the second one comes later than it was sent: then it was no double tap for the page either, and the test has to make another one. */
+const late = (p) => p.evaluate(() => window.__taps.at(-1) - window.__taps.at(-2) > 390);
 
 /** Both have set off into the same raid, each at his own place. real: 本番 */
 async function both(check, a, b, n, name, real = false) {
@@ -150,12 +153,14 @@ async function touch(check) {
   // a hurried tap too many: under 「閉じる」 lies the button that begins a raid of his own, with all that he carries
   await a.evaluate(() => { window.__began = 0; const { App } = window.__fog; window.__own = App.startRaid; App.startRaid = () => { window.__began++; return Promise.resolve(false); }; });
   await a.setViewportSize({ width: 320, height: 568 }); await a.waitForTimeout(150);
+  const reopen = async () => { await a.waitForTimeout(450); await a.waitForSelector('.dp-coop:not(:disabled)'); await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); };
   for (const gap of [40, 150, 300]) {
-    const at = await twice(a, '.coop [data-close]', gap); await a.waitForTimeout(120);
+    let at = await twice(a, '.coop [data-close]', gap); await a.waitForTimeout(120);
+    for (let i = 0; i < 9 && await late(a); i++) { await a.evaluate(() => { window.__began = 0; }); await reopen(); at = await twice(a, '.coop [data-close]', gap); await a.waitForTimeout(120); }
     const under = await a.evaluate(([x, y]) => [!document.querySelector('.coop'), !!document.elementFromPoint(x, y).closest('.dp-go'), window.__began], at);
     check(under[0] && under[1] && under[2] === 0, 'closed by two taps ' + gap + ' ms apart: the second one begins no raid', under);
     if (gap === 300) { await a.waitForTimeout(450); await a.touchscreen.tap(...at); await a.waitForTimeout(60); check(await a.evaluate(() => window.__began) === 1, 'and half a second later the button does what it says'); await a.waitForSelector('.dp-go:not(:disabled)'); }
-    await a.waitForTimeout(450); await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a);
+    await reopen();
   }
   await a.evaluate(() => { window.__fog.App.startRaid = window.__own; }); await a.setViewportSize({ width: 390, height: 844 }); await a.waitForTimeout(150);
   for (const gap of [60, 250, 600]) {                             // (making it takes a second: whoever taps once more in it is impatient, and has not changed his mind)
@@ -229,7 +234,7 @@ async function touch(check) {
   // what takes the sheet away for a moment, and what closes it
   await a.touchscreen.tap(195, 20); await a.waitForTimeout(100);
   check(await a.locator('.co-places').count() === 1, 'in a room a tap on the dark closes nothing');
-  await a.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); const gone = await a.locator('.coop').count();
+  const gone = await a.evaluate(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return document.querySelectorAll('.coop').length; });
   await a.waitForSelector('.co-places');
   check(gone === 0 && await a.locator('.co-h .num').innerText() === code, 'the game itself wants the dialogs away (another copy of the save): out of the way, and back in the same room');
   await a.evaluate(() => { window.__fog.App.confirm('別の話です。', 'はい', 'いいえ').then((v) => { window.__other = v; }); }); await a.waitForTimeout(700);
@@ -616,7 +621,7 @@ async function guest(check) {
   check(await low.locator(act('ready')).isDisabled(), 'and there is nothing to be ready for');
   await enter('m', 'K7QM', { m: 'port' }); await low.waitForFunction(() => /準備よし/.test(document.querySelector('.co-step').textContent)); await every(low, 'he is asked to be ready', ALL);
   await enter('m', 'K7QM', { t: 0, u: [0, 1, 0] }); await low.waitForSelector('.co-sky'); await every(low, 'he is asked to be ready, for real', [...ALL, '.co-sky']); check(await low.evaluate(() => document.querySelector('.co-sky').innerText.replace(/\s+/g, '')) === '天候薄霧か濃霧の見込み', 'the numbers of the maker, in words');
-  for (const u of [[9, 9, 1], [0, 9, 0], null]) { await enter('m', 'K7QM', { u }); await low.waitForTimeout(260); check(await low.locator('.co-sky').count() === 0, 'numbers that mean nothing say nothing: ' + JSON.stringify(u)); }
+  for (const u of [[9, 9, 1], [0, 9, 0], null]) { await enter('m', 'K7QM', { u: [0, 1, 0] }); await low.waitForSelector('.co-sky'); await enter('m', 'K7QM', { u }); check(await low.waitForFunction(() => !document.querySelector('.co-sky'), null, { timeout: 5000 }).then(() => true, () => false), 'numbers that mean nothing say nothing: ' + JSON.stringify(u)); }
   await low.evaluate(() => { window.__may = () => new Promise((r) => { window.__say = r; }); }); await low.waitForTimeout(700); await low.click(act('ready')); await low.waitForFunction(() => /確かめている/.test(document.querySelector('.co-step').textContent)); await every(low, 'his page asks him', ALL);
   await enter('m', 'K7QM', { t: 1, u: null }); await low.waitForFunction(() => /試し歩きに変わった/.test(document.querySelector('.co-top').textContent)); await every(low, 'it is something else now', [...FOOT, '.co-top p', '.co-places li:not(.none)'], '.coop', SIZES.slice(1)); await low.evaluate(() => window.__say(true)); await low.waitForTimeout(700);
   await low.click(act('ready')); await every(low, 'he waits for the sign', ALL, '.coop', SIZES.slice(0, 3));
