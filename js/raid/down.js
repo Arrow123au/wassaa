@@ -82,9 +82,10 @@ export function giveUp(raid) {
   return true;
 }
 
-/** What my own player can do on the ground: crawl, and turn. Not while somebody is at work beside him, else a thumb on the stick would take him out of reach. */
+/** What my own player can do on the ground: crawl, and turn. Not while somebody is at work beside him, or may be though nothing is heard of him: else a thumb on the stick
+ *  would take him out of reach. */
 export function crawl(raid, dt, { x, y }) {
-  const p = raid.player, k = raid.lying?.near ? 0 : 1;
+  const p = raid.player, k = raid.lying?.work.some((t) => t > 0) ? 0 : 1;
   p.moveInput(raid, x * k, y * k, dt, 'crawl');
   if (p.moving) { p.faceTowards(Math.atan2(y, x), dt, PLAYER.turnRate / 3); p.aim = p.face; }
 }
@@ -118,7 +119,7 @@ function lie(raid, dt) {
       if (mine[n] && (!l.by || work[n] > work[l.by.seat])) l.by = a;
     } else {
       if (work[n] > ENOUGH && mine[n] === 2 && !counts(a)) { getUp(raid, D.up, a); return; }
-      if (!a.silent) work[n] = 0;                                                     // (while nothing is heard of him nobody has seen him stop)
+      if (!a.silent || a.silent > SILENT) work[n] = 0;                                // (while nothing is heard of him nobody has seen him stop)
     }
   }
   if (l.near) { l.seen += dt; l.none = l.lost = 0; return; }                            // as long as somebody works on me it does not end

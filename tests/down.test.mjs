@@ -234,14 +234,17 @@ test('over the line: his last words come all at once: what he had done before he
 });
 
 test('over the line: nothing is heard of one of them for some seconds in the middle of it: the work goes on, and he hears of it afterwards', () => {
-  for (const line of [0, 1]) for (const [at, gap] of [[0.5, 3], [2, 4], [4, 3]]) {
-    const w = pages(2, { calm: true }), [a] = w.pages; let broken = 0; beside(w); fall(w, 1); assert.ok(begins(w, 0, 1)); on('help', (e) => { if (e.phase === 'cancel') broken++; });
+  for (const thumb of [0, 1]) for (const line of [0, 1]) for (const [at, gap] of [[0.5, 3], [2, 4], [4, 3], [2.5, 6]]) {
+    const w = pages(2, { calm: true }), [a, b] = w.pages; let broken = 0; beside(w); fall(w, 1); b.input.state.move = { x: thumb, y: 0 }; assert.ok(begins(w, 0, 1)); on('help', (e) => { if (e.phase === 'cancel') broken++; });
     assert.ok(w.until(() => a.raid.helping.t > at, 6) !== null); w.pages[line].room.cut(true); w.run(gap - 0.1); assert.ok(w.mate(0, 1).silent > 0 && lies(w, 1)); w.run(0.1); w.pages[line].room.cut(false);
-    w.run(Math.max(0, D.help - at - gap) + 1); assert.ok(isUp(w, 1), `line ${line} for ${gap} s, ${at} s after the beginning`); assert.equal(broken, 0);
+    w.run(Math.max(0, D.help - at - gap) + 1); assert.ok(isUp(w, 1), `line ${line} for ${gap} s, ${at} s after the beginning${thumb ? ', and his thumb is on the stick' : ''}`); assert.equal(broken, 0);
   }
   // … but it is not begun with somebody of whom nothing is heard
   const { r, p, mates: [a], run, input } = one(2); a.x = p.x + 40; a.y = p.y; a.down = true; a.silent = 3; run(0.1); assert.equal(r.interactTarget?.type === 'help', false); assert.ok(!startHelp(r, a));
   a.silent = 0; run(0.1); input.press('interact'); run(1); a.silent = 3; run(1); assert.ok(r.helping); a.down = false; run(0.1); assert.equal(r.helping, null, 'he stands');
+  // … and whoever lies there is not held for ever by somebody who has fallen silent at it
+  const g = one(3), [c, d] = g.mates; c.x = g.p.x + 30; c.y = g.p.y; d.x = g.p.x + 400; strike(g.r); c.doing = 'help'; g.run(1); g.input.state.move.x = -1; const { x } = g.p;
+  c.silent = 2.6; g.run(1); assert.equal(g.p.x, x); c.silent = 10.1; g.run(1); assert.ok(g.p.x < x - 15); assert.ok(g.p.down);
 });
 
 test('over the line: while nothing is heard of him he ends his work and dies: nobody has seen him stop, so it counts', () => {
