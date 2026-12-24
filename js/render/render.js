@@ -42,9 +42,9 @@ import { steadyFeet } from '../raid/traits.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
 import { laserOf, muzzleOf, setFigureScale, forgetFigures, SEATS } from './folk.js';
-import { drawTug } from './refinery.js';
-import { drawBarge, paintCraneTop, craneClearance } from './shipyard.js';
-import { drawGondola, lighthouseBeam } from './cape.js';
+import { drawRailcar, drawTug } from './refinery.js';
+import { drawBarge, drawCarrier, drawRaft, paintCraneTop, craneClearance } from './shipyard.js';
+import { drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
 import { drawBoat } from './port.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
@@ -1257,8 +1257,12 @@ function drawWorld(raid, map, p, t) {
   for (let k = 0; k < exs.length; k++) {
     const ex = exs[k];
     if (ex?.id === 'tug' && map.def?.pier) drawTug(g, map.def.pier, ex, t, TILE, inView);
+    if (ex?.id === 'railcar') drawRailcar(g, ex, t, TILE, inView);
     if (ex?.id === 'crane_barge' && map.def?.quay) drawBarge(g, map.def.quay, ex, t, TILE, inView);
+    if (ex?.id === 'carrier') drawCarrier(g, ex, t, TILE, inView);
+    if (ex?.id === 'timber_raft') drawRaft(g, ex, t, TILE, inView);
     if (ex?.id === 'gondola' && map.def?.cable) drawGondola(g, map.def.cable, ex, t, TILE, inView);
+    if (ex?.id === 'cove_boat' || ex?.id === 'pilot_boat' || ex?.id === 'signal_boat') drawCapeBoat(g, ex, t, TILE, inView);
     if (ex?.id === 'power_barge' || ex?.id === 'redlight_boat') drawBoat(g, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
     ex.active = ex === exing;

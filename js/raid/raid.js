@@ -35,6 +35,9 @@ const FAR = 30 * T;          // px from the entry to every exit that stands open
 const DYING = 2.4;           // s from the death of my own player to the end of the raid
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
+/** A ride that was called is on its way here, or stands here already and only waits for its power (`stands` of the exit). */
+const wait = (ex) => (ex.stands ? 'が動くまで ' : 'の到着まで ');
+
 export class Raid {
   /**
    * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, quiet? (s, see updateQuiet), supply? (false: no supply crate), near? (true: he may come in beside an exit), party? (how many people, 1 to 4), seat? (which of them I am, from 0), trial? }
@@ -635,7 +638,7 @@ export class Raid {
     if (by) this.emitNoise(s.x, s.y, NOISE.switch, 'switch', by);
     emit('switch', { s, a: by });
     const route = this.extracts.find((e) => e.switchId === s.id);
-    if (route && this.isMe(by)) emit('toast', { msg: s.name + 'を起動。' + route.name + 'の到着まで ' + Math.round(route.delay ?? 60) + ' 秒', kind: 'info' });
+    if (route && this.isMe(by)) emit('toast', { msg: s.name + 'を起動。' + route.name + wait(route) + Math.round(route.delay ?? 60) + ' 秒', kind: 'info' });
     return true;
   }
 
@@ -812,7 +815,7 @@ export class Raid {
       if (inEx.kind === 'paid') msg = '通過料 ' + fmt(inEx.cost) + ' CR が必要';
       if (inEx.kind === 'switch') {
         const sw = this.switches.find((s) => s.id === inEx.switchId);
-        msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の起動が必要' : inEx.name + 'の到着まで ' + Math.ceil(inEx.openAt - this.t) + ' 秒';
+        msg = inEx.openAt == null ? (sw?.name || '制御盤') + 'の起動が必要' : inEx.name + wait(inEx) + Math.ceil(inEx.openAt - this.t) + ' 秒';
       }
       if (inEx.kind !== 'chance' || this.t - inEx.knownAt > 8) emit('toast', { msg, kind: 'warn' });   // it said so on the way in
     }
@@ -831,7 +834,7 @@ export class Raid {
     for (const ex of this.extracts) {
       if (ex.kind === 'switch' && ex.openAt != null && !ex.open && this.t >= ex.openAt) {
         ex.open = true;
-        emit('toast', { msg: ex.name + 'が到着した', kind: 'good' });
+        emit('toast', { msg: ex.name + (ex.stands ? 'に電気が来た' : 'が到着した'), kind: 'good' });
         emit('siren', { ex });
         this.emitNoise(ex.x + ex.w / 2, ex.y + ex.h / 2, 1400, 'switch', null);
       }
@@ -851,7 +854,7 @@ export class Raid {
       else if (ex.kind === 'paid' && !ex.paid) { status = 'paid'; label = fmt(ex.cost) + ' CR'; }
       else if (ex.kind === 'switch') {
         if (ex.openAt == null) { status = 'locked'; label = '要起動'; }
-        else if (this.t < ex.openAt) { status = 'pending'; label = '到着まで ' + Math.ceil(ex.openAt - this.t) + '秒'; }
+        else if (this.t < ex.openAt) { status = 'pending'; label = (ex.stands ? '動くまで ' : '到着まで ') + Math.ceil(ex.openAt - this.t) + '秒'; }
       }
       const dx = ex.x + ex.w / 2 - p.x, dy = ex.y + ex.h / 2 - p.y, foot = onFoot(this.map, ex, p.x, p.y);
       return { ex, id: ex.id, name: ex.name, kind: ex.kind, status, label, dist: foot >= 0 ? foot : Math.hypot(dx, dy), ang: Math.atan2(dy, dx) };

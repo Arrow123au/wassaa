@@ -4,8 +4,8 @@ import { ph, tx } from './dialog.js';
 import { sheet } from './kitui.js';
 
 export const NEWS = {
-  id: '1.4',
-  title: 'BETA 1.4　仲間と戦う',
+  id: '1.5',
+  title: 'BETA 1.5　仲間と戦う',
   lead: '2人から4人で、本番のレイドへ。一人のレイドは、これまでと変わらない。',
   rows: [
     ['始め方', '「出撃」の「仲間と出撃」で部屋を作り、4文字のコードを仲間に伝える。本番か試し歩きかは、まとめ役が選ぶ。'],

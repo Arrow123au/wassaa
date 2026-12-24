@@ -37,13 +37,16 @@ const inMid = ([a, b], v) => v >= a && v <= b;
 // ------------------------------------------------------------------ the raid
 test('the cape: every raid begins on the landward side, far from the way out that is always open', () => {
   const always = cape.extracts.filter((e) => e.kind === 'always');
-  assert.equal(always.length, 1);
-  const [ex, ey, ew, eh] = always[0].rect, seen = new Set();
+  assert.equal(always.length, 2);
+  assert.deepEqual(always.map(e => e.id), ['seawall_stairs', 'gauge_pier']);
+  const seen = new Set();
   for (let seed = 1; seed <= 60; seed++) {
     const p = veteran(), r = new Raid({ mapDef: 'cape', inv: beginRaid(p), profile: p, seed }), x = r.player.x / T, y = r.player.y / T;
     seen.add(Math.round(x) + ',' + Math.round(y));
     assert.ok(x < 34, 'seed ' + seed + ': starts at ' + x.toFixed(0) + ',' + y.toFixed(0));
-    assert.ok(Math.hypot(x - ex - ew / 2, y - ey - eh / 2) > 60, 'seed ' + seed + ': the open stairs are across the headland');
+    for (const { id, rect: [ex, ey, ew, eh] } of always) {
+      assert.ok(Math.hypot(x - ex - ew / 2, y - ey - eh / 2) > 60, 'seed ' + seed + ': across the headland from ' + id);
+    }
     for (const s of cape.aiSpawns.filter((a) => a.faction === 'warden')) assert.ok(Math.hypot(x - s.x, y - s.y) > 22, 'seed ' + seed + ': a warden post at the start');
   }
   assert.ok(seen.size >= 5, 'from several places: ' + [...seen].join(' '));
@@ -51,7 +54,7 @@ test('the cape: every raid begins on the landward side, far from the way out tha
 
 test('the cape: every group of good houses has its own warden patrol; posts away from the lighthouse are marked as such', () => {
   const wardens = cape.aiSpawns.filter((a) => a.faction === 'warden'), hq = cape.zones.find((z) => z.tier === 3);
-  for (const id of ['weather', 'pavilion', 'cableway', 'lighthouse']) {
+  for (const id of ['weather', 'pavilion', 'cableway', 'lighthouse', 'soundwalls', 'battery', 'farward', 'stranded', 'furnace']) {
     const at = wardens.filter((w) => inRect(zone(id).rect, w.x, w.y));
     assert.ok(at.length >= 1 && at.every((w) => w.zone === id), zone(id).name + ' has a patrol of its own');
   }

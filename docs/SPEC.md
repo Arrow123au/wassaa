@@ -1,6 +1,8 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes (§3.7). The other three maps follow.
+> BETA 1.4 広がる三つの岸 widens the other three maps: refinery 184×152, shipyard 200×160, cape 208×160 tiles, 7 exits and 15 minutes each (§3.7).
+>
+> BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes.
 >
 > BETA 1.2 lets two to four people meet in a room and walk one map together (a trial: nothing is at stake, enemies leave people alone); see
 > `docs/SYSTEMS.md` §18. A raid alone is the same to the bit.
@@ -326,7 +328,7 @@ The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 sec
 (js/render/port.js, called by render.js like `drawTug`, `drawBarge` and `drawGondola`) brings the barge in from the sea once `openAt` is
 set, and shows the boat of 赤灯台 only in the raids in which its exit is open.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 184×152), 黒崎造船所 (`shipyard`, 200×160) and 鴎崎検疫岬 (`cape`, 208×160).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.
@@ -335,7 +337,23 @@ The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mj
 grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
 `node tools/mapcheck.mjs` to validate all four destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
-連絡曳船 to the east pier after 45 seconds. Each available exit requires a 7-second hold.
+連絡曳船 to the east pier after 45 seconds.
+The original 100×80 block connects to the new districts through two fence openings, the pipe walk and the embankment.
+A raid lasts 900 seconds, with 83–109 loose items, up to 31 strays, 3–4 per wave, and five rivals.
+油槽船の救命艇 is always open. 社宅の山道 opens with probability 0.5. The 発電機の起動盤 panel in 自家発電所
+calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each available exit requires a 7-second hold.
+
+The shipyard retains the original 110×84 berth, dock and barge route. Two piers to the east and two passages to the south
+connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 39 strays, 3–5 per wave and five rivals.
+沖の係船杭 is always open. 丸太いかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
+資材運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
+
+The cape keeps the 114×86 lighthouse headland in the northwest. Two eastward crossings and a tidal path south
+lead to ten districts, including a second warden stronghold at 離れ病棟. A floating bridge connects the two shores.
+The existing cable ends at a support on the east shore. The four new entries are on the western edge.
+A 900-second raid has 75–99 loose items, up to 45 strays, 3–5 per wave and five rivals. 検潮桟橋 is always open.
+水先船 calls southwest of 焼却場 with probability 0.45. The signal at 旧砲台 calls 信号船 to the rocks just east of 座礁した検疫船 in 55 seconds. `drawCapeBoat` (js/render/cape.js) draws 水先船 and 海食洞の舟 only in the raids in
+which they call, and lets 信号船 come down the coast once its lamp is lit.
 
 The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,
@@ -1019,7 +1037,7 @@ comes from a row of its own (`rowOf(raid.seed, CONTENT)`), the same wherever and
 
 Tests: `tests/supply.test.mjs`.
 
-### 14.2 黒崎造船所 (`shipyard`, 110×84, Lv 5)
+### 14.2 黒崎造船所 (`shipyard`, 200×160, core 110×84, Lv 5)
 
 `tools/mapgen_shipyard.mjs` (fixed seed) writes each landmark once: its collision tiles and the geometry
 `js/render/shipyard.js` draws it from, so the picture and the walls cannot drift apart. The map definition therefore
@@ -1031,8 +1049,8 @@ launching ways and keel blocks one can crouch behind, a gantry crane across it. 
 drained, with the engine that hull No. 13 left behind. The hall (`assembly`) has a bow section round the post of 鯨骨 and three
 guards, the vault door at (49,31) and the 水門制御盤 at (58,44) in its south-east corner. The steel yard, the freight gate and the
 workshops are in the north, the paint shop, the fitting-out quay (the crane barge docks there) and a work pontoon in the south.
-Nine zones, nine entry points. The generator checks that every yard space has two ways in, and the raid that nobody starts in an
-enemy's sight.
+The core has nine zones and nine entry points; `tools/mapwide_shipyard.mjs` adds eleven zones and eight entries to the east and south of it.
+The generator checks that every yard space has two ways in, and the raid that nobody starts in an enemy's sight.
 
 | Extract | Kind |
 |---|---|
@@ -1040,10 +1058,14 @@ enemy's sight.
 | 防波堤灯台 `beacon` | chance 0.50 |
 | 資材搬出門 `freight_gate` | paid, 5,000 CR |
 | 起重機船 `crane_barge` | 水門制御盤 `sw_flood`, 50 s |
+| 沖の係船杭 `mooring` | always |
+| 丸太いかだ `timber_raft` | chance 0.50 |
+| 資材運搬車 `carrier` | 橋の信号盤 `sw_bridge`, 55 s |
 
 Static parts are painted chunk by chunk (`paintYardGround` under the tiles, `paintShipyard` over them, `ownedTiles` = tiles whose
 plain sprite is left out). The girders of the crane hang above everybody: `drawOverhead` in render.js draws one cached bitmap that
-fades to 22% as soon as the player or an enemy in sight comes under the steel. `drawBarge` is the barge at its berth.
+fades to 22% as soon as the player or an enemy in sight comes under the steel. `drawBarge` is the barge at its berth,
+`drawCarrier` the gate in the west wall and the truck that backs in through it, `drawRaft` the raft that lies there only when its exit is open.
 
 On all four maps the ground does not stop at the border: the static layer is painted 14 tiles further (`outskirts()`: the sea stays
 sea, roads run on) and dissolves there into a fog bank. Collision, sight and spawns keep the exact border.

@@ -389,7 +389,7 @@ const PROP = {
   },
   /** The hand wheel of the floodgate, worn bright where someone held it. */
   capstan(g, w, h) {
-    g.translate(w / 2, h / 2);
+    g.translate(w / 2, h / 2); g.scale(Math.min(w, h) / T, Math.min(w, h) / T);
     disc(g, 3, 5, 14, SHADE + '0.45)'); disc(g, 0, 0, 14.5, INK); disc(g, 0, 0, 13, '#3a4542'); ring(g, 10.5, 4, '#8a6d3a'); ring(g, 10.8, 1.4, '#e0c183');
     g.save(); for (let i = 0; i < 6; i++) { g.rotate(TAU / 6); rect(g, 2, -1.3, 9, 2.6, '#a98548'); } g.restore(); disc(g, 0, 0, 3.4, '#d3b071');
   },
@@ -422,13 +422,460 @@ const PROP = {
     }
   },
 };
-function drawProp(g, p) {
+// ── The east workshops and the salvage beach ─────────────────────────────────────────
+// Local coordinates are in pixels. All solids, including the four parts of the sub,
+// are clipped to the exact footprints in the collision grid.
+function trim(g, w, h, color, edge = '#8d9790') {
+  rect(g, 0, 0, w, h, INK);
+  rect(g, 2, 2, w - 4, h - 4, color);
+  rect(g, 2, 2, w - 4, 2, edge);
+  rect(g, 2, 4, 2, h - 6, edge);
+  rect(g, w - 5, 3, 3, h - 6, SHADE + '0.42)');
+  rect(g, 3, h - 6, w - 6, 4, SHADE + '0.47)');
+}
+function studs(g, x, y, dx, dy, n) {
+  for (let i = 0; i < n; i++) {
+    disc(g, x + dx * i, y + dy * i, 2.8, INK);
+    disc(g, x + dx * i - .5, y + dy * i - .7, 1.8, '#aeb6a8');
+  }
+}
+function warningStrip(g, x, y, w) {
+  rect(g, x, y, w, 8, '#151a18');
+  for (let i = 0; i < w - 13; i += 16) {
+    line(g, '#d7a24b', 6, [x + i + 4, y + 6, x + i + 10, y + 2]);
+  }
+}
+function vent(g, x, y, w, h) {
+  rect(g, x, y, w, h, '#101716');
+  for (let v = y + 2; v < y + h - 2; v += 6) rect(g, x + 2, v, w - 4, 2, '#697775');
+}
+function inspectionCover(g, x, y, r, color) {
+  g.save(); g.translate(x, y);
+  disc(g, 0, 0, r, INK);
+  disc(g, 0, 0, r - 3, color);
+  ring(g, r - 5, 2, '#909d93');
+  for (let i = 0; i < 8; i++) {
+    disc(g, 0, r - 8, 1.8, INK); g.rotate(TAU / 8);
+  }
+  rect(g, -r * .46, -3, r * .92, 6, INK);
+  rect(g, -r * .44, -2, r * .88, 3, '#a7ada2');
+  g.restore();
+}
+
+function screwBed(g, w, h) {
+  trim(g, w, h, '#394545');
+  for (const x of [8, w - 46]) for (const y of [8, h - 46]) {
+    rect(g, x, y, 38, 38, '#232d2b');
+    studs(g, x + 8, y + 8, 22, 0, 2); studs(g, x + 8, y + 30, 22, 0, 2);
+  }
+  g.translate(w / 2, h / 2);
+  ring(g, 111, 13, '#202726'); ring(g, 116, 1.4, '#707e76');
+  const bronze = g.createLinearGradient(-10, -54, 36, 44);
+  for (const [t,c] of [[0,'#554329'],[.35,'#ac8242'],[.63,'#dbb46c'],[.68,'#bd9150'],[1,'#66432b']]) bronze.addColorStop(t,c);
+  for (let i = 0; i < 5; i++) {
+    g.rotate(TAU / 5);
+    g.beginPath(); g.moveTo(12, -10);
+    g.bezierCurveTo(37, -34, 62, -70, 93, -53);
+    g.bezierCurveTo(122, -38, 119, 9, 99, 19);
+    g.bezierCurveTo(74, 32, 50, 11, 12, 12);
+    g.closePath(); g.strokeStyle = INK; g.lineWidth = 5; g.stroke();
+    g.fillStyle = bronze; g.fill();
+    g.beginPath(); g.moveTo(21, -10); g.bezierCurveTo(61, -14, 93, -26, 102, -42);
+    g.strokeStyle = 'rgba(254,224,158,0.47)'; g.lineWidth = 3; g.stroke();
+    for (let j = 0; j < 4; j++) blot(g, 57 + j * 11, -4 - j * 5, 4, 2, '#886039', -.3);
+  }
+  disc(g, 0, 0, 28, INK); disc(g, 0, 0, 25, '#c79a59');
+  ring(g, 21, 3, '#845a32'); disc(g, 0, 0, 14, '#262925'); ring(g, 12, 2, '#65513c');
+  for (let i = 0; i < 10; i++) { disc(g, 0, 18, 2, '#51341d'); g.rotate(TAU / 10); }
+}
+
+function pressureVessel(g, w, h, k, half) {
+  trim(g, w, h, '#453933');
+  const barrel = g.createLinearGradient(0, 0, w, 0);
+  for (const [t,c] of [[0,'#362c27'],[.14,'#755646'],[.31,'#b08a6c'],[.51,'#946449'],[.83,'#68402e'],[1,'#37271e']]) barrel.addColorStop(t,c);
+  rect(g, 2, 5, w - 4, h - 10, barrel); rust(g, w, h, half ? 16 : 55, k);
+  for (const y of [3, 35, h / 2 - 5, h - 45, h - 14]) {
+    steel(g, 1, y, w - 2, 10, '#888579', '#252b28');
+    studs(g, 8, y + 5, 14, 0, Math.floor(w / 14));
+  }
+  if (half) {
+    rect(g, w / 2 - 4, 12, 7, h - 23, '#855036');
+    rect(g, w / 2 - 3, 12, 2, h - 23, '#deb98a');
+  } else {
+    inspectionCover(g, w * .5, 74, 20, '#78543d');
+    vent(g, 28, h - 93, 40, 32);
+    number(g, 2 + Math.floor(rnd(k) * 3), w / 2 - 6, h - 171, 18, CHALK + '0.6)');
+  }
+}
+function submarine(g, w, h, k, part) {
+  const bow = part === 'bow', end = part === 'stern';
+  const green = '#3d6261';
+  trim(g, w, h, green, '#94aea4');
+  const sx = part === 'starboard' ? 96 : 0;
+  const skin = g.createLinearGradient(-sx, 0, 160 - sx, 0);
+  for (const [t,c] of [[0,'#172629'],[.15,'#396261'],[.33,'#6b8982'],[.58,'#4d6c68'],[.87,'#294747'],[1,'#172b30']]) skin.addColorStop(t,c);
+  rect(g, 2, 2, w - 4, h - 4, skin);
+  for (let y = 10; y < h; y += 44) {
+    rect(g, 2, y, w - 4, 2, '#213b3b'); rect(g, 3, y + 2, w - 6, 1, '#85978c');
+    studs(g, 9, y - 4, 23, 0, Math.ceil((w - 18) / 23));
+  }
+  rust(g, w, h, 11, k, .17);
+  if (bow || end) {
+    g.save();
+    if (end) { g.translate(w, h); g.rotate(Math.PI); }
+    g.fillStyle = '#172422'; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, 0);
+    g.lineTo(w, 78); g.bezierCurveTo(w - 5, -16, 5, -16, 0, 78); g.closePath(); g.fill();
+    for (const x of [14, w - 24]) {
+      steel(g, x, 46, 10, h - 52, '#bcc6b4', '#56645d');
+      disc(g, x + 5, 54, 3, '#ffc275');
+    }
+    if (end) {
+      rect(g, 45, 19, 70, 40, '#233e3d');
+      for (const x of [48,83]) vent(g, x, 22, 29, 34);
+      inspectionCover(g, 80, 104, 29, green);
+      for (const y of [154, 174]) steel(g, 39, y, 82, 12, '#adbcb1', '#2d4847');
+      warningStrip(g, 39, h - 19, 86);
+    } else {
+      inspectionCover(g, 80, 54, 27, green);
+      warningStrip(g, 36, h - 19, 88);
+    }
+    g.restore();
+    number(g, 21, 67, end ? 83 : 84, 20, CHALK + '0.65)');
+  } else {
+    const x = part === 'port' ? w - 6 : 2;
+    rect(g, x, 2, 4, h - 4, '#bd9b61');
+    if (w > 36) {
+      inspectionCover(g, 31, 60, 17, green);
+      vent(g, 17, h - 88, 26, 47);
+    }
+  }
+}
+
+function workshopProp(g, p, w, h, k) {
+  g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  switch (p.style) {
+    case 'propeller': screwBed(g, w, h); break;
+    case 'boiler': case 'half':
+      pressureVessel(g, w, h, k, p.style === 'half'); break;
+    case 'bow': case 'stern': case 'port': case 'starboard':
+      submarine(g, w, h, k, p.style); break;
+    case 'frame': case 'rib':
+      trim(g, w, h, '#763e30', '#bd7b59');
+      for (let y = 7; y < h - 12; y += 31) {
+        rect(g, 8, y, w - 16, 15, '#352621');
+        rect(g, 11, y + 2, w - 22, 8, '#241f1b');
+        rect(g, 6, y + 17, w - 12, 3, '#cf7351');
+        studs(g, 8, y + 23, w - 16, 0, 2);
+      }
+      rust(g, w, h, 24, k);
+      break;
+    case 'templates':
+      trim(g, w, h, '#3d3d30');
+      for (let x = 6; x < w - 7; x += 11) {
+        const y = 6 + 7 * rnd(x,k);
+        rect(g, x, y, 9, h - y - 6, WOOD[x % 4]); rect(g, x, y, 8, 1.7, '#d9c7a0');
+      }
+      for (let x = 21; x < w; x += 51) rect(g, x, 0, 5, h, '#6d8280');
+      break;
+    case 'gantry':
+      trim(g, w, h, '#525b54');
+      for (const x of [7,w - 15]) steel(g, x, 5, 8, h - 10, '#e8a84c', '#975721');
+      warningStrip(g, 0, h - 10, w);
+      line(g, '#ceb76c', 4, [10, 6, w - 11, h - 14]);
+      line(g, '#ac803c', 4, [10, h - 14, w - 11, 6]);
+      break;
+    case 'saw':
+      trim(g, w, h, '#435654');
+      for (let x = 11; x < w; x += 17) rect(g, x, 6, 8, h - 12, '#202d2b');
+      g.translate(w / 2, h / 2); disc(g, 0, 0, 21, '#a0b0ac');
+      for (let i = 0; i < 18; i++) { rect(g, -2, 19, 5, 6, '#c3cbc0'); g.rotate(TAU / 18); }
+      ring(g, 17, 2, '#697777'); disc(g, 0, 0, 8, INK); disc(g, 0, 0, 4, '#c89e4f');
+      break;
+    case 'forge':
+      trim(g, w, h, '#524a3e'); g.translate(w / 2, h / 2);
+      disc(g, 0, 0, 42, '#211e19'); ring(g, 38, 5, '#9b7651');
+      for (let i = 0; i < 12; i++) {
+        rect(g, -8, -34, 15, 10, i % 3 === 1 ? '#733c29' : '#984d28');
+        g.rotate(TAU / 12);
+      }
+      disc(g, 0, 0, 20, '#49211b'); ring(g, 18, 3, '#c26832');
+      for (let i = 0; i < 10; i++) blot(g, 25 * rnd(k,i) - 13, 21 * rnd(i,k) - 10, 1 + i % 4, 1.9, '#c77d41', i);
+      break;
+    case 'battery':
+      trim(g, w, h, '#3d5451');
+      for (let y = 6; y < h - 21; y += 23) {
+        rect(g, 4, y, w - 8, 19, '#121b19'); rect(g, 6, y + 3, w - 12, 13, '#657371');
+        disc(g, 10, y + 9, 3, '#b65543'); disc(g, w - 10, y + 9, 3, '#b3bc9e');
+      }
+      break;
+    case 'bridgePanel':
+      trim(g, w, h, '#415654');
+      vent(g, 6, 6, 27, 20);
+      for (const [i,c] of ['#8cb984','#e3b15f','#80463b'].entries()) {
+        disc(g, 44 + 15 * i, 15, 7, INK); disc(g, 44 + 15 * i, 15, 4.5, c);
+      }
+      rect(g, w - 13, 5, 5, 21, '#bcc0a7');
+      break;
+    case 'bunks':
+      trim(g, w, h, '#373f3b');
+      for (const x of [4, w / 2 + 2]) {
+        rect(g, x, 4, w / 2 - 6, h - 10, '#716e59');
+        rect(g, x + 3, 6, w / 2 - 12, 12, '#bcb59a');
+        rect(g, x + 1, 22, w / 2 - 8, h - 30, rnd(k,x) > .5 ? '#4c665d' : '#4e585a');
+        rect(g, x + 1, 22, w / 2 - 8, 3, '#a49f83');
+        for (let y = 29; y < h - 13; y += 8) line(g, SHADE + '0.24)', 1, [x + 2, y, x + 20, y + 2]);
+      }
+      for (let y = 0; y < h; y += 16) rect(g, 0, y, w, 1, '#26332e');
+      break;
+    case 'screen':
+      trim(g, w, h, '#455961');
+      rect(g, 8, 4, 9, h - 9, '#9db0aa');
+      for (let y = 9; y < h - 7; y += 15) line(g, '#ce9949', 6, [18, y, w - 3, y + 8]);
+      break;
+    case 'logs':
+      trim(g, w, h, '#463825');
+      for (let y = 8; y < h - 6; y += 15) steel(g, 3, y - 5, w - 6, 13, '#a2784b', '#423021');
+      for (const x of [12, w - 16]) rect(g, x, 0, 4, h, '#292f2e');
+      break;
+    case 'platform':
+      trim(g, w, h, '#535f59');
+      for (let x = 8; x < w - 8; x += 15) rect(g, x, 6, 7, h - 16, '#2d3936');
+      warningStrip(g, 0, h - 11, w);
+      break;
+  }
+}
+
+// Small floor paintings. The large loft drawing is made in four clipped panels,
+// all measured from the same centre line. No full-map canvas is allocated.
+function bodyPlan(g, w, h, k, p) {
+  g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  for (let i = 0; i < h; i += 16) {
+    rect(g, 0, i, w, 16, ['#4d483c','#464339','#504a40','#4a463d'][Math.floor(rnd(k,i) * 4)]);
+    rect(g, 0, i, w, 1, '#242720');
+    for (let x = (i % 48) * 3; x < w; x += 140) rect(g, x, i, 1.5, 16, '#2d2c22');
+  }
+  g.translate(-p.dx * T, -p.dy * T);
+  const chalk = CHALK + '0.82)';
+  for (let x = 32; x <= 864; x += 32) {
+    line(g, CHALK + '0.26)', 1, [x, 21, x, 491]);
+    if (x % 64 === 0) for (const y of [32,480]) line(g, chalk, 2, [x - 6, y, x + 6, y]);
+  }
+  for (let y = 32; y <= 480; y += 32) line(g, CHALK + '0.22)', 1, [18, y, 878, y]);
+  for (const y of [144,368]) line(g, chalk, 2, [20, y, 876, y]);
+  for (const side of [-1,1]) {
+    g.save(); g.translate(0, 144); g.scale(1,side);
+    for (const b of [32,65,91]) {
+      g.beginPath(); g.moveTo(66,0); g.bezierCurveTo(77,b,180,b,310,b);
+      g.lineTo(520,b); g.bezierCurveTo(700,b,761,b * .35,835,0);
+      g.lineWidth = b === 91 ? 3.5 : 1.4; g.strokeStyle = chalk; g.stroke();
+    }
+    g.restore();
+  }
+  g.strokeStyle = chalk; g.lineWidth = 3.5;
+  g.beginPath(); g.moveTo(69, 325); g.lineTo(82,390); g.lineTo(201,430); g.lineTo(717,430);
+  g.bezierCurveTo(804, 429, 825, 383, 845, 278); g.bezierCurveTo(724,347,298,339,69,325); g.stroke();
+  g.lineWidth = 1.8;
+  for (let x = 144; x <= 750; x += 48) {
+    g.beginPath(); g.moveTo(x,333); g.bezierCurveTo(x + 9, 391, x + 2, 414, x - 17, 430); g.stroke();
+  }
+  for (const [x,y,n] of [[37,110,1],[37,350,2],[814,406,4]]) number(g,n,x,y,20,chalk);
+}
+function planks(g, w, h, vertical, dark = false) {
+  if (vertical) { g.translate(w, 0); g.rotate(Math.PI / 2); [w,h] = [h,w]; }
+  rect(g, 0, 0, w, h, dark ? '#273133' : '#3b403a');
+  for (let x = 1; x < w; x += 16) {
+    rect(g, x, 2, 14, h - 4, dark ? '#506160' : WOOD[(x >> 4) % 4]);
+    rect(g, x, 4, 1, h - 8, CHALK + '0.18)');
+  }
+  for (const y of [1,h - 5]) {
+    rect(g, 0, y, w, 4, '#969480');
+    for (let x = 8; x < w; x += 32) disc(g, x, y + 2, 2, INK);
+  }
+}
+function floatingLogs(g, w, h, k, p) {
+  if (p.south) {
+    // The east-west bundles are on top of the vertical ones.
+    g.beginPath();
+    for (let i = 0; i < p.h; i++) {
+      const y = p.y + i;
+      if (y < 45 || (y >= 48 && y < 53) || (y >= 57 && y < 61) || (y >= 64 && y < 69)
+        || (y >= 73 && y < 76) || y >= 79) g.rect(0, i * T, w, T);
+    }
+    g.clip(); g.translate(w,0); g.rotate(Math.PI / 2); [w,h] = [h,w];
+  }
+  rect(g, 0, 0, w, h, '#0a2525');
+  for (let y = 0; y < h; y += 16) {
+    const stagger = Math.floor(rnd(y,k) * 9);
+    for (let x = -stagger; x < w; x += 96) {
+      const left = Math.max(x, 0), length = Math.min(x + 94, w) - left;
+      if (length <= 0) continue;
+      steel(g, left, y + 1, length, 14, (x + y) % 3 ? '#816044' : '#9e7951', '#342e22');
+      line(g, SHADE + '0.35)', 1.5, [left, y + 5, left + length, y + 7]);
+      if (x > 0) rect(g, x, y + 3, 3, 10, '#c8a470');
+    }
+  }
+  for (let x = 18; x < w; x += 84) {
+    rect(g, x, 0, 7, h, INK);
+    rect(g, x + 2, 0, 3, h, '#a69876');
+    for (let y = 1; y < h; y += 16) rect(g, x + 1, y, 5, 3, '#564935');
+  }
+}
+function launch(g, w, h) {
+  g.translate(w / 2, h / 2);
+  const r = Math.min(w * .43, h * .2), len = h * .46;
+  g.fillStyle = '#925437'; g.strokeStyle = INK; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(0, -len); g.quadraticCurveTo(r, -len * .8, r, -len * .26);
+  g.lineTo(.91 * r, len); g.lineTo(-.91 * r, len); g.lineTo(-r, -len * .26);
+  g.quadraticCurveTo(-r, -len * .8, 0, -len); g.closePath(); g.fill(); g.stroke();
+  rect(g, -r + 5, -len * .43, r * 2 - 10, len * 1.32, '#392e24');
+  for (const y of [-.28,.2,.66]) rect(g, -r, len * y, r * 2, 8, '#bba57c');
+  rect(g, -6, len - 11, 12, 19, '#161a19');
+}
+const WORKSHOP_FLOOR = {
+  bodyPlan,
+  gangway(g,w,h) { planks(g,w,h,false); },
+  walkway(g,w,h) { planks(g,w,h,true); },
+  drawbridge(g,w,h) {
+    planks(g,w,h,false,true);
+    for (let x = 10; x < w; x += 26) rect(g,x,h / 2 - 2,16,4,CHALK+'0.64)');
+    for (const x of [3, w - 14]) {
+      rect(g,x,0,11,h,INK); rect(g,x+2,0,5,h,'#9c752c');
+      studs(g,x+6,10,0,21,9);
+    }
+  },
+  pad(g,w,h) {
+    g.translate(w / 2,h / 2); ring(g,161,16,'#262e2c'); ring(g,166,2,'#92937e');
+    for (let i = 0; i < 32; i++) { rect(g,153,-4,16,8,'#9a7940'); g.rotate(TAU / 32); }
+  },
+  pit(g,w,h,k) {
+    rect(g,T,T,w-2*T,h-2*T,'#1d1a18');
+    rect(g,T+6,T+6,w-2*T-12,h-2*T-12,'#352b24');
+    g.translate(w/2,h/2); ring(g,77,9,'#120f0f'); ring(g,70,3,'#966546');
+    for (let i=0;i<7;i++) {
+      g.rotate(TAU/7);
+      blot(g,54,0,14,7,'#1b1816',i+k); rect(g,11,-5,41,10,'#271a15');
+    }
+  },
+  tension(g,w,h) {
+    rect(g,0,11,w,h-22,'#232b2a');
+    steel(g,0,15,w,h-30,'#353e3c','#0b100f');
+    for (const y of [7,h-11]) rect(g,0,y,w,4,'#929c8e');
+    for (let x=0;x<w;x+=16) rect(g,x,1,2,x%64 ? 6 : 11,'#d6b06d');
+    for (let x=0;x<w;x+=48) rect(g,x,h/2-1,35,2,'#848f84');
+  },
+  lograft: floatingLogs,
+  towrail(g,w,h) {
+    for (const y of [0,h-T]) {
+      for (let x=0;x<w;x+=16) rect(g,x+1,y+4,8,24,'#29302d');
+      for (const t of [6,22]) steel(g,0,y+t,w,5,'#bdc4b8','#34433d');
+      rect(g,0,y+14,w,3,'#aa7833');
+    }
+  },
+  model(g,w,h) { g.translate(0,h); g.rotate(-Math.PI/2); launch(g,h,w); },
+  tubeHatch(g,w,h) {
+    planks(g,w,h,false,true);
+    for (const y of [1,h-10]) warningStrip(g,0,y,w);
+  },
+  grating(g,w,h) {
+    rect(g,0,0,w,h,'#283635');
+    for (let y=0;y<h;y+=6) rect(g,3,y,w-6,2,'#677974');
+    for (const x of [1,w-3]) rect(g,x,0,2,h,'#98a398');
+  },
+  launch,
+  stakes(g,w,h) {
+    for (const [x,y] of [[12,18],[12,h-19],[w-24,h-19]]) {
+      disc(g,x+3,y+5,12,INK); disc(g,x,y,12,'#786147'); disc(g,x,y,7,'#9c825e');
+    }
+    line(g,'#b39c75',3,[w-24,h-19,w,h-55]);
+  },
+  stopbar(g,w,h) {
+    for (let y=7;y<h-8;y+=18) line(g,CHALK+'0.6)',6,[w-24,y+11,w-16,y]);
+  },
+  section(g,w,h) {
+    // Cross-cut ends run back towards the keel of the same broken ship.
+    g.fillStyle = 'rgba(97,58,39,0.44)';
+    g.beginPath(); g.moveTo(38,14); g.lineTo(w-38,14); g.lineTo(w-38,h-74);
+    g.quadraticCurveTo(w/2,h+25,38,h-74); g.closePath(); g.fill();
+    g.lineWidth=8; g.strokeStyle='#784b37'; g.stroke();
+    for (let y=6;y<h-35;y+=32) {
+      rect(g,0,y,w,8,'#322d28'); rect(g,0,y,w,2,'#987155');
+    }
+    for (const x of [92,w-95]) rect(g,x,0,3,h,'#716552');
+    number(g,13,w/2-29,62,38,CHALK+'0.6)');
+  },
+  sawcuts(g,w,h) {
+    for (let x=5;x<w;x+=39) line(g,'#282621',2,[x,0,x+4,h]);
+    for (let y=8;y<h;y+=36) line(g,'#795437',2,[0,y,w,y-8]);
+  },
+  rug(g,w,h,k) {
+    rect(g,0,0,w,h,rnd(k)<.5?'#674d42':'#495752');
+    for (const x of [6,w-10]) rect(g,x,0,4,h,'#a99e81');
+  },
+  bath(g,w,h) {
+    rect(g,0,0,w,h,'#777969'); rect(g,7,7,w-14,h-14,'#365753');
+    for (let i=16;i<w;i+=16) {
+      rect(g,i,7,1,h-14,'#627d74'); rect(g,7,i,w-14,1,'#627d74');
+    }
+    for (let i=8;i<h-4;i+=23) rect(g,0,i,6,2,'#bbb8a5');
+  },
+  carrierGate(g,w,h) {
+    rect(g,0,0,9,h,'#171c1a');
+    for(let y=8;y<h-12;y+=22) line(g,'#d7a249',6,[2,y,8,y+10]);
+    for(const y of [h/2-22,h/2+22]) line(g,CHALK+'0.55)',5,[w/2,y-12,w/2-15,y,w/2,y+12]);
+  },
+  // Match the stepped tops of the nine piles. The apron below them is low cover.
+  heap(g,w,h,k,p) {
+    g.beginPath();
+    g.rect(T,0,w-2*T,h-T); g.rect(0,2*T,T,h-3*T); g.rect(w-T,T,T,h-3*T);
+    g.clip();
+    rect(g,0,0,w,h,'#262d2b');
+    const metal = [['#8a5340','#604238','#784d39'],['#6b7d77','#525f5a','#506162'],['#706459','#51463e','#706c59']][p.n];
+    for (let i=0;i<w*h/370;i++) {
+      const x=rnd(k,i)*w, y=rnd(i,k)*(h-T), l=26+Math.floor(rnd(k+1,i)*54);
+      const d = [9,14,27][p.n];
+      g.save(); g.translate(x,y); g.rotate((rnd(k-i)-.5)*1.8);
+      rect(g,-l/2-2,-d/2-1,l+4,d+5,'rgba(4,8,8,0.8)');
+      rect(g,-l/2,-d/2,l,d,metal[i%3]);
+      rect(g,-l/2,-d/2,l,2,CHALK+'0.38)');
+      if (!p.n) rect(g,-l/2,1,l,2,'#302826');
+      if (p.n===1) {
+        rect(g,-l/2,3,l,4,'#3d4844');
+        blot(g,l/2-1,0,3,6,INK);
+      }
+      if (p.n===2) {
+        rect(g,-l/2+1,-d/2,2,d,'#7f7768');
+        for (const x of [4-l/2,l/2-4]) disc(g,x,-8,2,INK);
+        rust(g,l/2,d/2,2,k-i);
+      }
+      g.restore();
+    }
+  },
+  tube(g,w,h) {
+    rect(g,0,0,w,h,'#242925');
+    for(let y=6;y<h;y+=20) rect(g,0,y,w,3,'#51514a');
+    for(const y of [6,h-16]) warningStrip(g,0,y,w);
+  },
+  chalk(g,w,h) {
+    for (let i=0;i<4;i++) {
+      const x=i*w/4;
+      line(g,CHALK+'0.3)',2,[x,1,x,h-1,x+65,h-1]);
+      number(g,1+i,x+25,h/2-12,22,CHALK+'0.58)');
+    }
+  },
+};
+
+function drawProp(g, p, openings) {
   const w = p.w * T, h = p.h * T, k = p.x * 13 + p.y * 7;
   g.save(); g.translate(p.x * T, p.y * T);
+  // The stacks at the bridge heads must not cast shadows onto the old dock.
+  if (openings?.some(([x, y, dx, dy]) => p.x >= x && p.x < x + dx && p.y >= y && p.y < y + dy)) {
+    g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  }
   if (TALL.has(p.kind) && p.kind !== 'light') { rect(g, 7, 10, w, h, SHADE + '0.3)'); rect(g, 4, 6, w, h, SHADE + '0.3)'); }
   else if (!['capstan', 'light', 'tetra'].includes(p.kind)) rect(g, 3, 5, w - 1, h - 1, SHADE + '0.38)');
   // a turned prop keeps the light on its upper left: its local top edge becomes the left edge
-  if (LONG.has(p.kind) && p.h > p.w) { g.translate(0, h); g.rotate(-Math.PI / 2); PROP[p.kind](g, h, w, k); } else PROP[p.kind](g, w, h, k);
+  if (p.style) workshopProp(g, p, w, h, k);
+  else if (LONG.has(p.kind) && p.h > p.w) { g.translate(0, h); g.rotate(-Math.PI / 2); PROP[p.kind](g, h, w, k); } else PROP[p.kind](g, w, h, k);
   g.restore();
 }
 
@@ -539,6 +986,7 @@ function paintGate(g, [gx, gy, gw, gh], face) {
 
 const worn = (k, i, a) => 'rgba(202,154,70,' + (a * (0.35 + 0.65 * rnd(k, i))).toFixed(2) + ')';
 const DECAL = {
+  ...WORKSHOP_FLOOR,
   /** Outline of a storage bay, worn by the forklifts. */
   bay(g, w, h, k) {
     for (let x = 0, i = 0; x < w; x += 24, i++) { const l = Math.min(20, w - x); rect(g, x, 0, l, 3, worn(k, i, 0.5)); rect(g, x, h - 3, l, 3, worn(k, i + 40, 0.5)); }
@@ -614,7 +1062,7 @@ const DECAL = {
     rect(g, 0, 0, w, h, q);
   },
 };
-const LATE = new Set(['lamp', 'gate']);   // also has a part above the walls and fences
+const LATE = new Set(['lamp', 'gate', 'heap']);   // also has a part above the walls and fences
 function drawDecal(g, p) { g.save(); g.translate(p.x * T, p.y * T); DECAL[p.kind](g, p.w * T, p.h * T, Math.round(p.x * 13 + p.y * 7), p); g.restore(); }
 /** The lamp itself: a small hood on the outer face of the wall. */
 function lampHead(g, p) {
@@ -787,7 +1235,7 @@ export function paintShipyard(g, def, tile, x0, y0, x1, y1) {
     g.save(); g.translate(8, 12); strake(g, sh, p[0], p[1], p[1] + p[2], -2, 26); g.fillStyle = SHADE + '0.42)'; g.fill(); g.restore();
   }
   for (const k of def.keel) if (vis(k.x, k.y, k.w, k.h + 1)) keelBar(g, k);
-  for (const p of def.props) if (p.kind !== 'boxes' && vis(p.x, p.y, p.w + 1, p.h + 1)) drawProp(g, p);
+  for (const p of def.props) if (p.kind !== 'boxes' && vis(p.x, p.y, p.w + 1, p.h + 1)) drawProp(g, p, def.opened);
   for (const sh of def.shells) {
     for (const p of sh.plates) if (vis(sh.cx - 9, p[1], 18, p[2])) plating(g, sh, p);
     const tip = sh.down ? sh.y0 + sh.hb.length - 2 : sh.y0;
@@ -876,5 +1324,61 @@ export function drawBarge(g, quay, ex, t, tile, inView) {
   // Pulsing beacon
   disc(g, 0, 24, 5, '#ff7746');
   disc(g, 0, 24, 10 + 3 * Math.sin(t * 4.8), 'rgba(255,105,62,0.32)');
+  g.restore();
+}
+
+/** Exit 資材運搬車: the gate in the west wall. Its lamp blinks from the call on, the leaf slides aside, and the truck backs in with its ramp down. */
+export function drawCarrier(g, ex, t, tile, inView) {
+  const y = ex.y + ex.h / 2;
+  if (!inView(ex.x, y, 300)) return;
+  const left = ex.openAt == null ? Infinity : ex.openAt - t, ajar = Math.max(0, Math.min(1, (10 - left) / 4)), x = ex.x - tile;
+  g.save(); g.translate(x, y);                                                     // x = 0: the outer face of the wall
+  rect(g, 0, -60, tile, 120, '#161d1c'); rect(g, 0, -60, tile, 5, SHADE + '0.6)');
+  for (const i of [18, 26]) rect(g, i, -60, 2, 120, '#3d4845');                      // the rail the leaf runs on
+  if (left < 6) { g.save(); g.translate(-44 * Math.max(0, left), 0); truck(g, t, left <= 0); g.restore(); }
+  g.save(); g.translate(17, -58 - 114 * ajar);
+  rect(g, -1, -1, 13, 118, INK); rect(g, 1, 1, 9, 114, '#66736b'); rect(g, 1, 1, 2, 114, '#a4ae9f');
+  for (let j = 8; j < 110; j += 18) line(g, '#d7a249', 4, [2, j + 8, 9, j]);
+  g.restore();
+  for (const s of [-1, 1]) { rect(g, -2, s * 66 - 7, tile + 6, 14, INK); rect(g, 0, s * 66 - 5, tile + 2, 10, '#8d978c'); rect(g, 0, s * 66 - 5, tile + 2, 2, '#c3cab9'); }
+  const lamp = left === Infinity ? '255,96,66,' : left > 0 ? '255,190,88,' : '131,226,164,', lit = left === Infinity || left <= 0 || t % 0.9 < 0.5;
+  disc(g, tile - 5, 66, 4.5, INK); disc(g, tile - 5, 66, 3, 'rgba(' + lamp + (lit ? '1)' : '0.25)')); if (lit) disc(g, tile - 5, 66, 11, 'rgba(' + lamp + '0.2)');
+  g.restore();
+}
+
+/** Seen from above, its tail to the east: cab, load of plates under chains, an empty stretch of deck and the ramp. */
+function truck(g, t, down) {
+  rect(g, -176, -44, 266, 98, SHADE + '0.42)');
+  for (const s of [-1, 1]) for (const i of [-160, -84, -58, 2, 28]) rect(g, i, s * 48 - 6, 22, 12, '#0b1010');
+  rect(g, -112, -49, 196, 98, INK); rect(g, -110, -47, 192, 94, '#4b5853');
+  for (let i = -104; i < 80; i += 12) rect(g, i, -44, 2, 88, 'rgba(8,13,12,0.34)');
+  for (const s of [-1, 1]) { rect(g, -110, s * 45 - 2, 192, 4, '#a9803d'); for (let i = -104; i < 78; i += 22) rect(g, i, s * 45 - 2, 9, 4, '#1b211e'); }
+  for (let i = 0; i < 3; i++) { rect(g, -102 + i * 4, -36 + i * 5, 92, 62, INK); rect(g, -100 + i * 4, -34 + i * 5, 88, 58, PLATE[i]); rect(g, -100 + i * 4, -34 + i * 5, 88, 2, '#8b968c'); }
+  for (const i of [-72, -28]) line(g, '#a6afa3', 2.5, [i, -44, i + 3, 0, i, 44]);
+  rect(g, -178, -41, 60, 82, INK); rect(g, -176, -39, 56, 78, '#a8502f'); rect(g, -176, -39, 56, 3, '#d98a5e');
+  rect(g, -168, -33, 13, 66, '#16211f'); rect(g, -166, -31, 4, 62, '#5d7a78'); rect(g, -150, -30, 26, 60, '#8d4227');
+  disc(g, -137, 0, 4, '#ffb95c'); disc(g, -137, 0, 11 + 3 * Math.sin(t * 6), 'rgba(255,176,76,0.24)');
+  if (down) {
+    rect(g, 84, -41, 30, 86, SHADE + '0.4)'); rect(g, 82, -42, 30, 84, INK); rect(g, 83, -40, 27, 80, '#5e6b64');
+    for (let i = 86; i < 108; i += 6) rect(g, i, -38, 2, 76, '#29322f');
+  } else { rect(g, 80, -42, 7, 84, INK); rect(g, 81, -40, 4, 80, '#7a877f'); }
+  for (const s of [-1, 1]) { disc(g, 80, s * 43, 3, '#ff5a3c'); disc(g, 80, s * 43, 8, 'rgba(255,90,60,0.25)'); }
+}
+
+/** Exit 丸太いかだ: on the days it is open a raft lies outside the log pond, a pole on its logs and a lantern at its end. */
+export function drawRaft(g, ex, t, tile, inView) {
+  const x = ex.x + ex.w + tile / 2, y = ex.y + ex.h / 2;
+  if (!ex.open || !inView(x, y, 120)) return;
+  g.save(); g.translate(x + 0.5 * Math.sin(t * 1.1), y + 1.2 * Math.sin(t * 0.9));
+  line(g, '#ae9063', 2, [-8, -34, -26, -40]); line(g, '#ae9063', 2, [-8, 40, -26, 46]);
+  rect(g, -12, -72, 28, 152, SHADE + '0.45)');
+  for (let i = 0; i < 4; i++) {
+    const a = -76 + 6 * rnd(i, 7), b = 74 + 6 * rnd(7, i), c = -13 + i * 6.6;
+    rect(g, c - 0.8, a - 1, 7.4, b - a + 2, INK); rect(g, c, a, 5.8, b - a, WOOD[i]); rect(g, c, a, 1.6, b - a, '#a5835a'); rect(g, c, a, 5.8, 3, '#d3b17b'); rect(g, c, b - 3, 5.8, 3, '#c39d68');
+  }
+  for (const j of [-52, 0, 50]) { rect(g, -14, j - 3, 28, 7, INK); rect(g, -13, j - 2, 26, 5, '#7d6240'); for (let i = 0; i < 4; i++) rect(g, -11.6 + i * 6.6, j - 3, 3, 7, '#c9b083'); }
+  line(g, INK, 4.5, [-7, 44, 5, -66]); line(g, '#c2a06b', 2.5, [-7, 44, 5, -66]);
+  const f = 1 + 0.12 * Math.sin(t * 9) * Math.sin(t * 5.3);
+  rect(g, -4, 58, 8, 9, INK); disc(g, 0, 62, 26 * f, 'rgba(255,196,104,0.13)'); disc(g, 0, 62, 12 * f, 'rgba(255,205,120,0.28)'); disc(g, 0, 62, 3, '#fff0c0');
   g.restore();
 }

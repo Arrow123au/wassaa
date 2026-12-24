@@ -64,11 +64,13 @@ async function stage() {
   const shown = (e) => (e && getComputedStyle(e).display !== 'none' ? e.textContent : ''), num = (s, k) => +(new RegExp(k + '\\((-?[\\d.]+)').exec(s)?.[1] ?? NaN);
   const T = window.__t = {
     M, p, r, H, Mates, live,
-    /** A raid with so many others begins; its intro is over. */
+    /** The card of the beginning is read to its end (a map with many exits needs longer), and it is gone. */
+    card() { for (let k = 0; k < 200 && H._dbg().introOn; k++) H.update(r, 0.1); T.run(0.4); },
+    /** A raid with so many others begins; its card is over. */
     begin(n = 3, set = {}) {
       r.party = party.slice(0, n + 1); r.line = undefined; r.trial = false; Object.assign(r, set);
       M.forEach((a, i) => { Object.assign(a, { name: ['ナギサ', 'しろくまの友だち', 'WWWWWWWW'][i], hp: 300, dead: false, down: false, left: false, away: false, silent: 0, doing: '', seenByPlayer: false }); T.put(i, 2000, 300 * i); });
-      H.begin(r); T.run(4.6);
+      H.begin(r); T.card();
     },
     /** The i-th of them stands dx, dy px of the world from the runner. */
     put(i, dx, dy) { M[i].x = p.x + dx; M[i].y = p.y + dy; },
@@ -267,7 +269,7 @@ async function all(page, size) {
     for (const me of [1, 2, 3]) {
       const left = [0, 1, 2, 3].filter((k) => k !== me), want = left.map((k) => k + 1 + SEATS[k]).join();
       T.begin(); p.seat = me; M.forEach((a, i) => { a.seat = left[i]; a.name = ''; }); r.party = [...M.slice(0, me), p, ...M.slice(me)];
-      H.begin(r); T.run(4.6); T.emit('down', 0); H.toggleMap(r); T.run(0.3);
+      H.begin(r); T.card(); T.emit('down', 0); H.toggleMap(r); T.run(0.3);
       for (const where of ['#hud .mt-row .mt-n', '#hud .mt-pin .mt-n', '.hud-under .mt-tag .mt-n', '.mt-dot .mt-n', '.mt-r .mt-n']) { const got = $(where).map((e) => e.textContent + e.style.getPropertyValue('--seat')).join(); if (got !== want) out.push([me + 1, where, got]); }
       if (!$('.mt-h')[0].textContent.endsWith('自分は' + (me + 1) + '番')) out.push([me + 1, $('.mt-h')[0].textContent]);
       if (T.list().map((q) => q.name).join() !== left.map((k) => '同業者' + (k + 1)).join() || T.lines().join() !== '同業者1が倒れた') out.push([me + 1, T.list().map((q) => q.name), T.lines()]);
@@ -339,7 +341,7 @@ try {
   // a trial says once what it is, when the card of the beginning is gone; no other raid does
   const trial = await phone.evaluate(() => {
     const T = window.__t, W = '試し歩き。敵は襲わず、撃っても効かない。装備は減らず、品も持ち帰れない', seen = () => T.lines().filter((s) => s === W).length;
-    T.r.trial = true; T.r.party = [T.p, ...T.M]; T.H.begin(T.r); T.H.update(T.r, 0.1); const early = seen(); T.run(4.6); const now = seen(); T.run(9); const later = seen(); T.begin(); return [early, now, later, seen()];
+    T.r.trial = true; T.r.party = [T.p, ...T.M]; T.H.begin(T.r); T.H.update(T.r, 0.1); const early = seen(); T.card(); const now = seen(); T.run(9); const later = seen(); T.begin(); return [early, now, later, seen()];
   });
   ok('a trial says once what it is', trial.join() === '0,1,0,0', trial);
 

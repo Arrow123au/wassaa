@@ -1,6 +1,6 @@
 // FOGLINE BETA 0.9 comprehensive feature & regression tests.
 // Covers:
-//   1. 鴎崎検疫岬 (cape, Lv 7, 114x86, generator invariance, pathfinding, vault, paid gate, 55s cargo cage, boss 霧角,
+//   1. 鴎崎検疫岬 (cape, Lv 7, 208x160, generator invariance, pathfinding, vault, paid gate, 55s cargo cage, boss 霧角,
 //      36 locked containers & 36 keys, 鴎崎灯台局 68.4 MHz + 3 recordings + ar_gannet, CAPE_TASKS, js/render/cape.js)
 //   2. Weather & Time-of-Day (light / heavy / rain / night, rain 0.72x noise attenuation, night visRange + lamp/thermal)
 //   3. Hideout 6th module 通信室 (comms Lv 1..3, nextRaidSeed & commsIntel 100% agreement with new Raid)
@@ -64,7 +64,7 @@ test('BETA 0.9: 鴎崎検疫岬 passes mapcheck, matches mapgen_cape output, gat
   assert.equal(capeDef.id, 'cape');
   assert.equal(capeDef.name, '鴎崎検疫岬');
   assert.equal(capeDef.minLevel, 7);
-  assert.deepEqual([capeDef.rows[0].length, capeDef.rows.length], [114, 86]);
+  assert.deepEqual([capeDef.rows[0].length, capeDef.rows.length], [208, 160]);
 
   // Generator output matches js/data/map_cape.js byte-for-byte
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cape-')), tmpOut = path.join(dir, 'map.js');
@@ -78,12 +78,12 @@ test('BETA 0.9: 鴎崎検疫岬 passes mapcheck, matches mapgen_cape output, gat
   assert.equal(mapById('cape', 6).id, 'port');
   assert.equal(mapById('cape', 7).id, 'cape');
 
-  // Every player spawn reaches sw_winch and all 4 extracts with the vault door sealed
+  // Every player spawn reaches both panels and all 7 extracts with the vault door sealed
   const p0 = lvProfile(8, 50000); const tm = new Raid({ mapDef: 'cape', inv: beginRaid(p0), profile: p0, seed: 7 }).map;
   const sw = capeDef.switches.find((s) => s.id === 'sw_winch');
   assert.ok(sw, 'sw_winch exists');
   const goals = [
-    ['sw_winch', sw.x, sw.y],
+    ...capeDef.switches.map(({ id, x, y }) => [id, x, y]),
     ...capeDef.extracts.map(({ id, rect: [x, y, w, h] }) => [id, x + Math.floor(w / 2), y + Math.floor(h / 2)]),
   ];
   for (const sp of capeDef.playerSpawns) {

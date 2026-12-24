@@ -2735,7 +2735,7 @@ function updateMapList(raid) {
   for (const e of [...exInfo || []].sort((a, b) => a.dist - b.dist)) {
     // the short form of a ride on its way: the column is narrow, and the name of the exit must stay whole
     // (always open: that is worth saying; of a ride that has come and a toll that is paid, that they are open now)
-    const label = e.status === 'open' && e.kind === 'always' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace('到着まで ', 'あと') : e.label;
+    const label = e.status === 'open' && e.kind === 'always' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace(/^(到着|動く)まで /, 'あと') : e.label;
     const sw = e.status === 'locked' && raid.switches?.length > 1 && raid.switches.find((q) => q.id === e.ex.switchId);   // several panels: which one calls it
     h += '<li class="st-' + esc(e.status) + (e.ex === gEx ? ' sel' : '') + '"><i></i><span class="ml-n">' + esc(e.name) + '</span>' +
       '<span class="ml-l">' + esc(label) + '</span>' +

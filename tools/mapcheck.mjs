@@ -41,9 +41,26 @@ const LIMITS = {
     zones: [22, 24], exits: [3, 2, 2, 2], stray: [29, 33], warden: [10, 12], rivals: 5, floor: [20500, 24500],
     water: [[0, 90, 83, 8], [87, 90, 59, 8], [120, 79, 26, 11], [152, 79, 56, 19], [216, 79, 8, 19]],
   },
-  refinery: original(100, 80),
-  shipyard: original(110, 84),
-  cape: original(114, 86),
+  refinery: {
+    size: [184, 152], core: [100, 80], players: [14, 16], boxes: [270, 300], safes: [8, 10], bodies: [25, 33],
+    zones: [19, 21], exits: [2, 2, 1, 2], stray: [24, 28], warden: [10, 12], rivals: 5, floor: [16500, 20000],
+    // Leave room for the tug, the mooring off the old shoal and the channel between the two bridges.
+    water: [[96, 4, 5, 55], [35, 80, 65, 8], [100, 72, 20, 6], [126, 72, 46, 6], [178, 72, 6, 6]],
+  },
+  shipyard: {
+    size: [200, 160], core: [110, 84], players: [16, 18], boxes: [295, 325], safes: [9, 11], bodies: [27, 35],
+    zones: [19, 21], exits: [2, 2, 1, 2], stray: [26, 30], warden: [11, 13], rivals: 5, floor: [17500, 21000],
+    // The crane barge and both channels. Only the bascule crosses the southern channel.
+    water: [[104, 12, 5, 52], [110, 5, 4, 67], [114, 44, 8, 28], [23, 84, 27, 8],
+      [57, 76, 65, 16], [113, 92, 9, 26], [113, 124, 9, 36]],
+  },
+  cape: {
+    size: [208, 160], core: [114, 86], players: [11, 13], boxes: [280, 310], safes: [9, 11], bodies: [26, 34],
+    zones: [18, 20], exits: [2, 2, 1, 2], stray: [29, 33], warden: [10, 12], rivals: 5, floor: [18500, 22000],
+    // The eastern channel carries the cargo cage. Keep the tidal approach and floating bridge separate.
+    water: [[103, 43, 23, 8], [114, 0, 12, 18], [114, 22, 12, 48], [114, 74, 12, 44],
+      [0, 86, 40, 10], [46, 86, 68, 10], [110, 96, 4, 22], [110, 122, 16, 38]],
+  },
 };
 
 const between = (n, [lo, hi]) => n >= lo && n <= hi;

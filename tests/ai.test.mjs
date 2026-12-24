@@ -349,7 +349,8 @@ function noStuck(MAP, limit) {
         k.moved += Math.hypot(a.x - k.px, a.y - k.py); k.px = a.x; k.py = a.y;
         const s = a.brain.state;
         if (s !== k.s) { k.s = s; (k.turns ||= []).push(raid.t); while (raid.t - k.turns[0] > 2) k.turns.shift(); if (k.turns.length > flips) { flips = k.turns.length; flipWho = '#' + a.id + ' ' + a.brain.kind + ' ' + s + ' @' + tileOf(a).join(','); } }
-        const calmState = s === 'patrol' || s === 'investigate' || s === 'return';
+        const calmState = s === 'patrol' || s === 'investigate' || s === 'return', lead = a.brain.sq?.list.find((q) => !q.dead);
+        if (s === 'patrol' && lead && lead !== a && (lead.brain.waitT > 0 || lead.brain.state === 'suspicious')) k.t0 += DT;   // the first of his squad holds a post or listens: whoever stays beside him has nowhere to go
         if (!calmState || Math.hypot(a.x - k.ax, a.y - k.ay) > T) { k.ax = a.x; k.ay = a.y; k.t0 = raid.t; k.w = undefined; }
         else if (a.brain.stimKind === 'ambush' && s === 'investigate' || a.brain.rphase === 'watch') { k.w ??= raid.t; wait = Math.max(wait, raid.t - k.w); k.t0 = raid.t; }   // lies in wait, on purpose
         else { k.w = undefined; if (raid.t - k.t0 > worst) { worst = raid.t - k.t0; worstWho = '#' + a.id + ' ' + a.brain.kind + ' ' + s + ' @' + tileOf(a).join(','); } }
