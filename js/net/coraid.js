@@ -307,7 +307,9 @@ export class CoRaid {
   thrown(o, { kind, x, y, tx, ty, fuse, ago }) {
     const { a } = o, id = throwOf(kind), d = id && def(id);
     if (!d || Math.hypot(x - a.x, y - a.y) > REACH + TOP * ago) return;
-    const to = landing(this.raid, { x, y, fit: ARM }, d, tx, ty);
+    // Places cross the line in whole px, so what just passes a corner on his page may meet it on mine: a way one px beside it will do as well.
+    const l = Math.hypot(tx - x, ty - y) || 1, u = (y - ty) / l, v = (tx - x) / l, [to, ...beside] = [0, 1, -1].map((k) => landing(this.raid, { x: x + u * k, y: y + v * k, fit: ARM }, d, tx + u * k, ty + v * k)), far = (p) => Math.hypot(p.x - x, p.y - y);
+    for (const p of beside) if (far(p) > far(to) + 2) Object.assign(to, p);
     if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago)) o.spent = o.m.state;
   }
 

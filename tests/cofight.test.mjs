@@ -5,12 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { autoPlace } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
+import { throwNumber } from '../js/net/catalog.js';
 import { hardest } from '../js/net/coworld.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
-import { startThrow } from '../js/raid/throw.js';
+import { landing, startThrow } from '../js/raid/throw.js';
 import { pages } from './copages.mjs';
 
 const T = TILE, sum = (l) => l.reduce((a, b) => a + b, 0), near = (a, b, e = 0.02, say = '') => assert.ok(Math.abs(a - b) <= e, `${say} ${a} is not ${b}`);
@@ -154,6 +156,21 @@ test('what somebody throws in the moment before he falls, dies or puts his page 
     if (end === 'asleep') { g.co.hide(true); g.on = false; } else { w.page = g; if (end === 'dead') g.raid.stats.downs = COOP.down.times; p.body.hp.chest = 0; p.diedOf = 'chest'; g.raid.kill(p, null); w.page = null; assert.equal(end === 'dead' ? p.dead : p.down, true); }
     hangs(0); w.run(6); assert.deepEqual([seen.sort(), see('death', 0).map((l) => l.by), foe.dead, o.raid.enemies[i].dead], [[0, 1, 2], [1], true, true], end + ' ' + late);
   }
+});
+
+test('a throw that only just passes a corner lands in the same place on the other pages, though places cross the line in whole px; through a wall there is no way', () => {
+  const w = pages(2, { map: 'port', calm: true }); w.run(1);
+  const [h, g] = w.pages, { map } = h.raid, [o] = h.co.others, d = def('th_frag_tin'), rng = makeRng(5), far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), whole = (p) => ({ x: Math.round(p.x), y: Math.round(p.y) }), fit = { toss: 0 };
+  let close = 0, walls = 0;
+  for (let i = 0; i < 60000 && (close < 12 || walls < 12); i++) {
+    const from = { x: rng.range(2, map.w - 2) * T, y: rng.range(2, map.h - 2) * T }, a = rng() * Math.PI * 2, to = { x: from.x + Math.cos(a) * 250, y: from.y + Math.sin(a) * 250 }; if (!map.walkable(Math.floor(from.x / T), Math.floor(from.y / T))) continue;
+    const s = whole(from), t = whole(to), here = landing(g.raid, { ...from, fit }, d, to.x, to.y), there = landing(h.raid, { ...s, fit }, d, t.x, t.y), free = far(here, from) > 245, cut = far(there, s) < 200;
+    if (!cut || (free ? close >= 12 : walls >= 12 || far(here, from) > 200)) continue;
+    if (free) close++; else walls++;
+    Object.assign(o.a, s); h.co.thrown(o, { kind: throwNumber(d.id), ...s, tx: t.x, ty: t.y, fuse: 3, ago: 0 }); const { tx: x, ty: y } = h.raid.thrown.pop();
+    if (free) assert.ok(far({ x, y }, to) < 4, `${i}: ${far({ x, y }, to).toFixed(0)} px beside it`); else assert.ok(far({ x, y }, s) < 240, `${i}: it has gone through a wall`);
+  }
+  assert.ok(close === 12 && walls === 12, close + ' ' + walls);
 });
 
 // ---------------------------------------------------------------- what cannot be
