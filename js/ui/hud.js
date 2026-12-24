@@ -816,7 +816,19 @@ function introHit(x, y, hw, hh) {
   return Math.abs(x - LZ.prW / 2) < hw + inHW && y + hh > inY0 && y - hh < inY1;
 }
 
-/** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden). */
+/**
+ * The ways out on the intro card, the nearest first (showIntro): the first n of them, and one line that says how many more there are.
+ * The nearest one that is open for sure is always among them: with a full box it takes the last place.
+ */
+function introRows(n) {
+  const rows = [...E.intro.querySelectorAll('.hi-list li')], sure = rows.findIndex((li) => li.classList.contains('sure')), more = E.intro.querySelector('.hi-more');
+  rows.forEach((li, i) => { li.hidden = sure < n ? i >= n : i >= n - 1 && i !== sure; });
+  more.hidden = n >= rows.length;
+  if (!more.hidden) more.textContent = 'ほか' + (rows.length - n) + 'か所は地図に';
+  return rows.length;
+}
+
+/** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden); what does not fit into that either is left to the chart. */
 function placeIntro() {
   const el = E.intro;
   const put = (b, hide) => {
@@ -828,6 +840,7 @@ function placeIntro() {
     inHW = -1;
   };
   const need = () => el.scrollHeight;
+  let n = introRows(Infinity);
   el.classList.remove('compact');
   put(LZ.inA, false);
   if (need() <= LZ.inA.h) return;
@@ -836,6 +849,7 @@ function placeIntro() {
   el.classList.remove('compact');
   put(LZ.inB, true);
   if (need() > LZ.inB.h) el.classList.add('compact');
+  while (n > 1 && need() > LZ.inB.h) introRows(--n);
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1575,12 +1589,14 @@ function showIntro(raid) {
   const md = m.def || {};
   let list = [];
   try { list = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { list = []; }
+  list.sort((a, b) => a.dist - b.dist);
+  const sure = list.find((e) => e.kind === 'always');
   let rows = '';
   for (const e of list) {
     let deg = Math.round(e.ang * 180 / Math.PI);
     const ex = e.ex || {};
     const kind = (ex.kindLabel || '') + (e.kind === 'paid' && ex.cost ? ' ' + fmt(ex.cost) + ' CR' : '');
-    rows += '<li class="st-' + esc(e.status) + '"><span class="hi-arr" style="transform:rotate(' + deg + 'deg)">' + svg(IC.arrow, 'f') + '</span>' +
+    rows += '<li class="st-' + esc(e.status) + (e === sure ? ' sure' : '') + '"><span class="hi-arr" style="transform:rotate(' + deg + 'deg)">' + svg(IC.arrow, 'f') + '</span>' +
       '<span class="hi-nm">' + esc(e.name) + '</span><span class="hi-kd">' + esc(kind) + '</span>' +
       '<span class="hi-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
@@ -1589,7 +1605,7 @@ function showIntro(raid) {
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
-    '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul>' +
+    '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
     '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
   show(E.intro, true);

@@ -258,7 +258,7 @@ async function charts(width, height, map) {
 // Where the list beside the chart is narrow: iPhone SE 2/3, iPhone 12 to 14 and their mini (the cut-outs take from the width, too), the smallest phones, and upright.
 const NARROW = [[667, 375, 0], [812, 375, 44], [844, 390, 47], [640, 360, 0], [568, 320, 0], [390, 844, 0], [360, 640, 0], [320, 568, 0]];
 
-/** The card at the start of a raid and the list beside the chart name every exit in full, in every state it can have; the list also the keys in the pockets and their boxes. */
+/** The card at the start of a raid and the list beside the chart name the exits in full: the card the nearest ones, as many as fit; the list every one, in every state it can have, and the keys in the pockets and their boxes. */
 async function exits(map) {
   const page = await browser.newPage({ ...devices['iPhone 13'], viewport: { width: 844, height: 390 }, deviceScaleFactor: 1 });
   try {
@@ -291,11 +291,27 @@ async function exits(map) {
           }
         };
         await wait(60);
-        HUD.begin(r); await wait(60);
-        const card = document.querySelector('.hud-intro');
-        if (card.hidden || card.querySelectorAll('.hi-list li').length !== r.extracts.length) bad.push(name + ': no opening card');
-        if (card.scrollHeight > card.clientHeight + 1) bad.push(name + ': the opening card is cut by ' + (card.scrollHeight - card.clientHeight) + ' px');
-        whole(card.querySelectorAll('.hi-map, .hi-en, .hi-nm, .hi-kd'), 'opening card');
+        // from three ways in: whole rows, the nearest exits first, the nearest one that is always open among them, a line that counts the others, and none left out that would have fitted
+        const card = document.querySelector('.hud-intro'), way = r.map.spawnTiles, was = [r.player.x, r.player.y], kinds = r.extracts.map((e) => e.kind), near = () => r.extractInfo().sort((a, b) => a.dist - b.dist);
+        for (const k of [0, way.length >> 1, way.length - 1, 'far']) {   // far: only the farthest exit is open for sure
+          if (k === 'far') near().forEach((e, i, l) => { e.ex.kind = i < l.length - 1 ? 'chance' : 'always'; });
+          else [r.player.x, r.player.y] = way[k].map((v) => v * 32 + 16);
+          HUD.begin(r); await wait(60);
+          const all = near(), sure = all.find((e) => e.kind === 'always'), more = card.querySelector('.hi-more'), box = card.getBoundingClientRect(), at = name + ', way in ' + (way[k] || k);
+          const [li, off] = [true, false].map((on) => [...card.querySelectorAll('.hi-list li')].filter((e) => e.offsetHeight > 0 === on)), want = all.slice(0, li.length);
+          if (li.length && !want.includes(sure)) want[li.length - 1] = sure;
+          if (card.hidden || !li.length || li.length + off.length !== all.length) bad.push(at + ': no opening card');
+          if (card.scrollHeight > card.clientHeight + 1 || li.some((e) => e.getBoundingClientRect().bottom > box.bottom)) bad.push(at + ': the opening card is cut by ' + (card.scrollHeight - card.clientHeight) + ' px');
+          const got = li.map((e) => e.querySelector('.hi-nm').textContent + ' ' + e.querySelector('.hi-d').textContent), due = want.map((e) => e.name + ' ' + Math.max(1, Math.round(e.dist / 32)) + 'm');
+          if (got.join() !== due.join()) bad.push(at + ': the card names ' + got + ', the nearest are ' + due);
+          if ((more.offsetHeight ? more.textContent : '') !== (off.length ? 'ほか' + off.length + 'か所は地図に' : '')) bad.push(at + ': ' + off.length + ' exits are not on the card, it says ' + more.textContent);
+          whole([...card.querySelectorAll('.hi-map, .hi-en, .hi-nm, .hi-kd, .hi-more')].filter((e) => e.offsetHeight), 'opening card');
+          if (off.length) {
+            off[0].hidden = false; more.hidden = off.length === 1;
+            if (card.scrollHeight <= parseFloat(getComputedStyle(card).maxHeight)) bad.push(at + ': one more exit would fit on the card');
+          }
+        }
+        [r.player.x, r.player.y] = was; r.extracts.forEach((e, i) => { e.kind = kinds[i]; });
         for (const state of ['unknown', 'closed', 'open', 'pending']) {
           for (const e of r.extracts) {
             if (e.kind === 'chance') { e.known = state !== 'unknown'; e.open = state === 'open'; }
@@ -314,7 +330,7 @@ async function exits(map) {
       }, [w + 'x' + h, notch]));
     }
     assert.deepEqual(cut, [], 'names of the exits and keys in full on the chart of ' + map);
-    console.log('PASS ' + map + ' • chart: every exit and key by its full name on ' + NARROW.length + ' narrow screens');
+    console.log('PASS ' + map + ' • card and chart: the exits and keys by their full names on ' + NARROW.length + ' narrow screens');
   } finally { await page.close(); }
 }
 
