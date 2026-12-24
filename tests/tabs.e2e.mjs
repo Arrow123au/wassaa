@@ -176,12 +176,13 @@ const parts = {
   async J() {
     const ctx = await person(PROG), a = await open(ctx), b = await open(ctx);
     // what has just been put into the pouch stays, also when the other window cuts the raid off in a fight
-    await deploy(a); await says(b, AWAY);
+    // (who plays is in front: a page at the back draws no frames in a whole Chromium, so nothing would happen in its raid)
+    await a.bringToFront(); await deploy(a); await says(b, AWAY);
     const put = await a.evaluate(() => {
       const f = window.__fog, p = f.G.profile, pouch = p.loadout.pouch, grids = () => f.G.raid.player.carriedGrids().filter((g) => g !== pouch); for (const g of grids()) g.items.length = 0; pouch.items.length = 0;
       f.give('v_goldbar', 1); const e = pouch.items[0] || grids().flatMap((g) => g.items.splice(0))[0]; pouch.items = [Object.assign(e, { x: 0, y: 0 })]; return pouch.items.map((e) => e.it.id);
     });
-    await fight(a); await press(b, 'ここで続ける'); const guarded = await b.evaluate(() => document.body.classList.contains('scr-fresh')); await until(b, () => window.__fog.G.profile.stats.raids === 9); const pouch = await b.evaluate(() => window.__fog.G.profile.loadout.pouch.items.map((e) => e.it.id));
+    await fight(a); await b.bringToFront(); await press(b, 'ここで続ける'); const guarded = await b.evaluate(() => document.body.classList.contains('scr-fresh')); await until(b, () => window.__fog.G.profile.stats.raids === 9); const pouch = await b.evaluate(() => window.__fog.G.profile.loadout.pouch.items.map((e) => e.it.id));
     check(put.length === 1 && String(pouch) === String(put) && (await now(b)).mia === 1, 'what has just been put into the pouch stays, whoever cuts the raid off', [put, pouch, await now(b)]);
     // the button is pressed twice: the second tap must not reach what lies behind the question
     check(guarded && await until(b, () => !document.body.classList.contains('scr-fresh'), null, 3000), 'the second of two quick taps on the answer does nothing');

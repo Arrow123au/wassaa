@@ -94,7 +94,7 @@ async function play(width, height) {
     await hub();
     step = 'update';
     await page.waitForSelector('.news-dlg');
-    assert.match(await page.locator('.news-dlg').textContent(), /3,303点/);
+    assert.ok((await page.locator('.news-dlg').textContent()).includes(Object.keys(ITEMS).length.toLocaleString('en-US') + '点'), 'the news tells how many items there are');
     await shot('news');
     await press('.news-dlg [data-close]');
     step = 'workbench';
