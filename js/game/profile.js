@@ -54,7 +54,8 @@ export function newProfile() {
     v: PROFILE_VERSION, savedAt: Date.now(), credits: ECON.startCredits, xp: 0, level: 1,
     stash: makeGrid(GRIDS.stash[0], GRIDS.stash[1], 'stash'), loadout: emptyLoadout(), tasks: {},
     stats: { raids: 0, survived: 0, kia: 0, mia: 0, kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, bestHaul: 0, totalEarned: 0, streak: 0, bestStreak: 0,
-      unlocked: 0, heads: 0, far: 0, time: 0, guns: {} },   // locks opened, kills to the head, farthest kill (m), seconds outside, kills by class of the gun
+      unlocked: 0, heads: 0, far: 0, time: 0, guns: {},     // locks opened, kills to the head, farthest kill (m), seconds outside, kills by class of the gun
+      party: { raids: 0, helped: 0, out: 0 } },             // with others: raids, how often somebody was helped up, how often they came out together
     settings: defaultSettings(), flags: { tutorial: true, freeKitAt: -1, map: 'port', recordings: [], trackSignal: false, demand: 0, shop: Math.floor(Math.random() * 0x7fffffff), ins: false, callsign: '' },   // demand: raids counted for hotDemand; callsign: what others see, typed in by the player, last on any of his devices (coopui.js)
     inRaid: null, // freeKitAt: stats.raids at the last free-kit claim (-1 = never)
     fresh: true, // untouched starter profile: a cloud save always wins over it
@@ -171,7 +172,7 @@ export function migrate(p) {
   p.fresh = p.fresh === true; // only a profile explicitly saved as untouched stays fresh
   fill(p, base);
   for (const k of ['settings', 'stats', 'flags']) fill(p[k], base[k]);
-  fill(p.stats.kills, base.stats.kills);
+  for (const k of ['kills', 'party']) fill(p.stats[k], base.stats[k]);
   mendCape(p);
   p.flags.recordings = archived(p).map((r) => r.id);
   if (p.flags.freeKitAt > 1e9) p.flags.freeKitAt = -1; // old saves stored a timestamp
@@ -504,9 +505,12 @@ export function refreshTasks(p, done = null) {
   return became;
 }
 
-/** Kills of a raid that count for a goal: by faction, or from the log ([faction, class of the gun, head, metres]) when it asks how. */
-export function killsFor(g, kills, log) {
-  if (!g.wclass && !g.head && !g.from) return g.faction ? kills[g.faction] || 0 : Object.values(kills).reduce((s, n) => s + n, 0);
+/**
+ * Kills of a raid that count for a goal: by faction, or from the log ([faction, class of the gun, head, metres]) when it asks how. assists: { faction: n } that
+ * somebody else has finished after I had hit them. They count where only the enemy matters; how he was killed is up to whoever has done it.
+ */
+export function killsFor(g, kills, log, assists = {}) {
+  if (!g.wclass && !g.head && !g.from) return [kills, assists].reduce((s, o) => s + (g.faction ? o[g.faction] || 0 : Object.values(o).reduce((a, n) => a + n, 0)), 0);
   return (log || []).filter(([f, cls, head, m]) => (!g.faction || f === g.faction) && (!g.wclass || cls === g.wclass) && (!g.head || head) && m >= (g.from || 0)).length;
 }
 
@@ -699,6 +703,7 @@ export function applyRaidResult(p, result, opts = {}) {
     if (head) st.heads = (st.heads || 0) + 1;
     if (m > (st.far || 0)) st.far = m;
   }
+  if (result.party > 1) { st.party.raids++; st.party.helped += result.helps; if (result.home) st.party.out++; }      // (home: only who gets out himself comes home with others)
   if (result.state === 'extracted') {
     const entry = RECORDINGS.find((r) => r.map === result.map && r.id === result.recordingId);
     if (entry && !archived(p).includes(entry)) {
@@ -731,7 +736,7 @@ export function applyRaidResult(p, result, opts = {}) {
     }
     if (s.state !== 'active') continue;
     switch (g.type) {
-      case 'kill': { const n = killsFor(g, k, result.log); if (n) progressTask(p, t, n, done); break; }
+      case 'kill': { const n = killsFor(g, k, result.log, result.assists); if (n) progressTask(p, t, n, done); break; }
       case 'unlock': if (result.unlocked > 0) progressTask(p, t, result.unlocked, done); break;
       case 'extract': if (result.state === 'extracted' && (!g.signal || recording)) progressTask(p, t, 1, done); break;
       case 'extract_via': if (result.state === 'extracted' && result.exId === g.extract) progressTask(p, t, 1, done); break;
