@@ -342,7 +342,7 @@ A raid lasts 900 seconds, with 83–109 loose items, up to 31 strays, 3–4 per 
 calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each available exit requires a 7-second hold.
 
 The shipyard retains the original 110×84 berth, dock and barge route. Two piers to the east and two passages to the south
-connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 42 strays, 3–5 per wave and five rivals.
+connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 39 strays, 3–5 per wave and five rivals.
 沖の係船杭 is always open. 丸太いかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
 資材運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
 
@@ -1028,7 +1028,7 @@ comes from a row of its own (`rowOf(raid.seed, CONTENT)`), the same wherever and
 
 Tests: `tests/supply.test.mjs`.
 
-### 14.2 黒崎造船所 (`shipyard`, 110×84, Lv 5)
+### 14.2 黒崎造船所 (`shipyard`, 200×160, core 110×84, Lv 5)
 
 `tools/mapgen_shipyard.mjs` (fixed seed) writes each landmark once: its collision tiles and the geometry
 `js/render/shipyard.js` draws it from, so the picture and the walls cannot drift apart. The map definition therefore
@@ -1040,8 +1040,8 @@ launching ways and keel blocks one can crouch behind, a gantry crane across it. 
 drained, with the engine that hull No. 13 left behind. The hall (`assembly`) has a bow section round the post of 鯨骨 and three
 guards, the vault door at (49,31) and the 水門制御盤 at (58,44) in its south-east corner. The steel yard, the freight gate and the
 workshops are in the north, the paint shop, the fitting-out quay (the crane barge docks there) and a work pontoon in the south.
-Nine zones, nine entry points. The generator checks that every yard space has two ways in, and the raid that nobody starts in an
-enemy's sight.
+The core has nine zones and nine entry points; `tools/mapwide_shipyard.mjs` adds eleven zones and eight entries to the east and south of it.
+The generator checks that every yard space has two ways in, and the raid that nobody starts in an enemy's sight.
 
 | Extract | Kind |
 |---|---|
@@ -1049,10 +1049,14 @@ enemy's sight.
 | 防波堤灯台 `beacon` | chance 0.50 |
 | 資材搬出門 `freight_gate` | paid, 5,000 CR |
 | 起重機船 `crane_barge` | 水門制御盤 `sw_flood`, 50 s |
+| 沖の係船杭 `mooring` | always |
+| 丸太いかだ `timber_raft` | chance 0.50 |
+| 資材運搬車 `carrier` | 橋の信号盤 `sw_bridge`, 55 s |
 
 Static parts are painted chunk by chunk (`paintYardGround` under the tiles, `paintShipyard` over them, `ownedTiles` = tiles whose
 plain sprite is left out). The girders of the crane hang above everybody: `drawOverhead` in render.js draws one cached bitmap that
-fades to 22% as soon as the player or an enemy in sight comes under the steel. `drawBarge` is the barge at its berth.
+fades to 22% as soon as the player or an enemy in sight comes under the steel. `drawBarge` is the barge at its berth,
+`drawCarrier` the gate in the west wall and the truck that backs in through it, `drawRaft` the raft that lies there only when its exit is open.
 
 On all four maps the ground does not stop at the border: the static layer is painted 14 tiles further (`outskirts()`: the sea stays
 sea, roads run on) and dissolves there into a fog bank. Collision, sight and spawns keep the exact border.
