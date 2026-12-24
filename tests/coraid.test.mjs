@@ -42,7 +42,7 @@ const gaitOf = (a) => (a.sneaking ? 'sneak' : !a.moving ? 'stand' : a.sprinting 
 function walk(n, { map = 'port', seed = 7, net = {}, fps = 60, kit = () => {}, late = [], bots = true, limit } = {}) {
   clearAll();
   const time = handClock(), bus = memoryBus(), rand = makeRng(seed + 99), rng = makeRng(seed), seats = NAMES.slice(0, n).map((_, i) => 'peer' + i), dt = 1 / fps;
-  const now = () => time.now() / 1000, w = { pages: [], page: null, log: [], now, dt };
+  const now = () => time.now() / 1000, w = { pages: [], page: null, log: [], now, dt, bus };
   for (let me = 0; me < n; me++) {
     const p = profile(); kit(p.loadout, me);
     const skew = me ? rng.range(0, 3000) : 1500, room = makeRoom({ bus, clock: time, peer: seats[me], net, rand });
@@ -263,9 +263,16 @@ test('the host puts his page away: at once another one leads, and he stands ther
   for (const p of [b, c]) { assert.deepEqual(w.told(p.me), ['away 0', 'back 0']); assert.ok(!p.raid.party[0].away); }
   assert.deepEqual(w.told(0), [], 'of the others he has nothing to hear: they have been there all the time');
   assert.ok(a.raid.world === 'shown' && Math.abs(a.raid.t - b.raid.t) < 0.4, 'he follows, by the clock of the new one: ' + (a.raid.t - b.raid.t));
-  // and this time the page is closed while it is away
-  c.co.hide(true); c.on = false; w.run(3); c.room.leave(); w.run(12);
-  assert.deepEqual(w.told(1).slice(2), ['away 2', 'quit 2']); assert.ok(b.raid.party[2].left && b.raid.party[2].gone === 'quit');
+});
+
+test('a phone in the background loses its line as well: he stands there for two minutes, and may still come back after that', () => {
+  const w = walk(2, { net: { latency: 90, jitter: 15 } }), [a, b] = w.pages, m = w.mate(1, 0);
+  w.run(4); a.co.hide(true); a.on = false; w.run(1); w.bus.post({ k: 'bye', room: '', peer: 'peer0' });
+  w.run(100); assert.equal(b.room.peers().length, 1); assert.ok(m.away && !m.left && !b.co.solitary); assert.deepEqual(w.told(1), ['away 0']);
+  w.run(30); assert.deepEqual(w.told(1), ['away 0', 'quit 0', 'alone']); assert.ok(m.left && m.gone === 'quit' && !b.raid.actors.includes(m) && b.co.solitary && b.raid.state === 'play');
+  a.on = true; a.co.hide(false); w.run(3);
+  assert.deepEqual(w.told(1).slice(3), ['back 0']); assert.ok(!m.left && !m.away && m.gone === '' && b.raid.actors.includes(m) && !b.co.solitary && far(m, a.raid.player) < 90);
+  assert.ok(a.raid.world === 'shown' && Math.abs(a.raid.t - b.raid.t) < 0.4 && a.raid.party[1].left === false, 'and he goes on where the other one is: ' + (a.raid.t - b.raid.t));
 });
 
 test('the host vanishes without a word: he is silent, then lost, then gone, and may come back', () => {

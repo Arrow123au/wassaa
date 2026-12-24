@@ -27,7 +27,8 @@ import { Link, TOP } from './link.js';
 const stride = (dt) => Math.max(TOP * 1.3 * dt, Math.min(600 * dt, 11));
 const FAR = 96, STUCK = 0.2;                                     // px from which on it is set there at once (as in link.js); s without getting nearer: something is in the way that was not there for him
 const SILENT = 2.5, LOST = 6;                                    // s without a word from somebody until it shows, and until it is worth a line
-const CLOSED = 10, GONE = 45;                                    // … and until his figure goes: where the room does not know his page any more, and in any case
+const CLOSED = 10, GONE = 45, ASLEEP = 120;                      // … and until his figure goes: where the room does not know his page any more (then he goes on alone by now: seat.js), where it
+                                                                 // does, and where he had put it away: a phone lets go of the line within seconds, and yet he may be back in a minute
 const DRIFT = 0.1, APART = 2;                                    // a guest's clock runs so much faster or slower at most; s off from which on it is set
 const STALE = 0.6;                                               // s without news of the host: where his clock stands nobody knows
 const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
@@ -217,8 +218,8 @@ export class CoRaid {
     if (away !== a.away) { a.away = away; tell(away ? 'away' : 'back'); }
     a.silent = mute > SILENT && !away ? mute : 0;
     if (a.left || raid.line.state !== 'ok' || !this.link.up) return;                             // (without a line it is me of whom nobody hears)
-    // Whoever has put his page away says nothing, and stands there as long as the room knows his page.
-    if (mute > CLOSED && ((mute > GONE && !away) || !this.known(a))) { this.leave(o, away ? 'quit' : 'lost'); if (away) tell('quit'); this.anybody(); }
+    // Whoever has put his page away says nothing, and stands there as long as the room knows it. Whoever comes back after all is there again (above).
+    if (mute > CLOSED && mute > (this.known(a) ? (away ? Infinity : GONE) : away ? ASLEEP : CLOSED)) { this.leave(o, away ? 'quit' : 'lost'); if (away) tell('quit'); this.anybody(); }
     else if (mute > LOST && !away && !o.lost) { o.lost = true; tell('lost'); }
   }
   known(a) { const label = this.link.seats[a.seat]; return this.room.peers().some((p) => p.peer === label); }
