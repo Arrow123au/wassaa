@@ -1319,7 +1319,7 @@ function drawWorld(raid, map, p, t) {
   let ring = false;
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
-    if (!a || a.dead || a === p || !a.seenByPlayer || a.warm || !(a.hurtT < 0.08)) continue;
+    if (!a || a.dead || a.kind === 'player' || !a.seenByPlayer || a.warm || !(a.hurtT < 0.08)) continue;
     if (!ring) { g.strokeStyle = BONE; g.lineWidth = 2.2; ring = true; }
     g.globalAlpha = 0.9 * (1 - a.hurtT / 0.08);
     g.beginPath(); g.arc(a.x, a.y, (a.r || 12) + 4 + a.hurtT * 60, 0, TAU); g.stroke();
@@ -1440,9 +1440,9 @@ function drawLasers(raid, map, p) {
     if (!m) continue;
     const mx = m.x, my = m.y, c = Math.cos(a.aim), s = Math.sin(a.aim), h = map.rayBullet(a.x, a.y, a.x + c * L, a.y + s * L, a.x, a.y);
     let len = h && h.hit ? h.t * L : L, end = !!(h && h.hit), onYou = false;
-    for (let i = k < 0 ? 0 : -1; i < acts.length; i++) {          // people stop it as well
+    for (let i = k < 0 ? 0 : -1; i < acts.length; i++) {          // whoever stops a bullet stops it as well
       const o = i < 0 ? p : acts[i];
-      if (!o || o === a || o.dead || (o !== p && !o.seenByPlayer)) continue;
+      if (!o || o === a || o.dead || (a.kind === 'player' && o.kind === 'player') || (o !== p && !o.seenByPlayer)) continue;
       const dx = o.x - a.x, dy = o.y - a.y, u = dx * c + dy * s, r = (o.r || 12) - 1, v = dx * s - dy * c;
       if (u > 8 && u < len && v < r && v > -r) { len = u - Math.sqrt(r * r - v * v); end = true; onYou = o === p; }
     }

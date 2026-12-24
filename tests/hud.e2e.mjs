@@ -142,4 +142,34 @@ const lost = await page.evaluate(async () => {
   hide(false); await wait(1500); return { n: window.__cvs.length, out };
 });
 ok('back from the background: nothing is drawn that the phone has thrown away', lost.n > 40 && !Object.keys(lost.out).length, lost);
+// several people in one raid: what stops it alone (the menu, a question, a hidden page) no longer does, a mate gets none of the marks of an enemy, and the receiver runs with him
+for (const [n, q] of [[2, 'dev=1&party=2'], [1, 'dev=1'], [1, 'party=2']]) {
+  await page.goto('http://localhost:' + port + '/index.html?seed=73&' + q, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__fogBooted);
+  const got = await page.evaluate(async () => {
+    const { G } = await import('/js/core/state.js'), { App } = await import('/js/core/app.js'), { HUD } = await import('/js/ui/hud.js'), { ITEMS } = await import('/js/data/items.js'), { modal } = await import('/js/ui/dialog.js'), wait = (ms) => new Promise((q) => setTimeout(q, ms));
+    G.profile.flags.tutorial = false; Object.assign(G.profile.settings, { tips: false, vol: 0 }); App.applySettings(); await App.startRaid({ skipChecks: true }); await wait(400);
+    const r = G.raid, me = r.player, mate = r.party[1], goes = async () => { await wait(150); const t = r.t; await wait(300); return r.t > t; }, close = async () => { document.querySelector('.dlg .primary').click(); await wait(300); };
+    const hide = (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); };
+    r.quiet = 1e9; me.god = true; const out = { people: r.party.length, on: await goes() };
+    modal('?'); out.question = await goes(); await close();
+    hide(true); out.hidden = await goes(); hide(false); out.menu = await goes(); out.says = document.querySelector('.dlg').textContent.includes('時間も敵も止まります'); await close(); out.after = await goes();
+    if (!mate) return out;
+    const { x: gx, y: gy } = mate, s = r.signal, says = async (at) => { Object.assign(mate, at); await wait(250); return document.querySelector('.ht-name').textContent; };
+    s.tracking = true; s.phase = 'receiving'; out.radio = [await says({ x: s.radio.x, y: s.radio.y }), await says({ x: gx, y: gy })].join(); s.tracking = false; s.phase = 'idle';
+    // whoever is looked at stands four tiles before me with nothing behind him, what he threw lies beside me
+    let x, y; for (let a = 0; a < 6.3; a += 0.1) { x = me.x + Math.cos(a) * 128; y = me.y + Math.sin(a) * 128; if (!r.map.rayBullet(me.x, me.y, 2 * x - me.x, 2 * y - me.y, me.x, me.y).hit) break; }
+    const P = CanvasRenderingContext2D.prototype, arc = P.arc, d = Object.values(ITEMS).find((d) => d.kind === 'frag'); me.face = me.aim = Math.atan2(y - me.y, x - me.x);
+    const gun = me.weapons[me.wi]; gun.p = { ...gun.p, tac: 'tac_h_saikoro' }; me.syncFromInv();   // with a laser: its dot lies on an enemy, a mate stops neither it nor my rounds
+    const marks = async (by) => {
+      let rings = 0, dots = 0; P.arc = function (u, v, k, ...a) { const d = Math.hypot(u - by.x, v - by.y); if (d < 1 && k > by.r + 3) rings++; if (k < 4 && Math.abs(d - by.r) < 2) dots++; return arc.call(this, u, v, k, ...a); };
+      by.x = x; by.y = y; by.vx = by.vy = 0; Object.defineProperty(by, 'hurtT', { configurable: true, get: () => 0.01, set() {} });
+      r.emitNoise(me.x + 900, me.y, 2000, 'shot', by); r.thrown.push({ id: 1, d, kind: 'frag', x: gx, y: gy, sx: x, sy: y, tx: gx, ty: gy, t: 0.3, fly: 0.2, fuse: 3, by, landed: true, z: 0 }); r.clouds.push({ id: 2, kind: 'fire', x: gx, y: gy, r: 70, R: 70, t: 2, dur: 5, by, dps: 0.0001, next: 99 });
+      await wait(200); const h = HUD._dbg(); P.arc = arc; r.thrown.length = r.clouds.length = 0; Object.defineProperty(by, 'hurtT', { configurable: true, writable: true, value: 99 }); await wait(1500);
+      return [h.pings, h.danger.nades, h.danger.cloud || '', rings > 0, dots > 0, by.seenByPlayer].join();
+    };
+    out.mate = await marks(mate); mate.x -= 400; out.foe = await marks(r.actors.find((a) => a.kind === 'ai' && !a.dead)); return out;
+  });
+  ok('party: ' + q, JSON.stringify(got) === JSON.stringify({ people: n, on: true, question: n > 1, hidden: n > 1, menu: n > 1, says: n < 2, after: true, ...(n > 1 && { radio: '受信中,受信中断', mate: '0,0,,false,false,true', foe: '1,1,fire,true,true,true' }) }), got);
+}
 await b.close(); server.kill(); process.exit(bad ? 1 : 0);
