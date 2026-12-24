@@ -2698,6 +2698,8 @@ function hold(raid, a, b, dt) {
     const px = -o.vy / vl, py = o.vx / vl;
     const side = px * ox + py * oy >= 0 ? 1 : -1;
     if (freeDir(raid, a, px * side, py * side, 12)) { move(raid, a, b, px * side, py * side, dt, 'walk'); return; }
+    if (freeDir(raid, a, -px * side, -py * side, 12)) { move(raid, a, b, -px * side, -py * side, dt, 'walk'); return; }   // a wall there: the other side
+    if (freeDir(raid, a, o.vx / vl, o.vy / vl, 12)) { move(raid, a, b, o.vx / vl, o.vy / vl, dt, 'walk'); return; }        // walls on both sides: on, ahead of him
   }
   move(raid, a, b, 0, 0, dt, 'walk');
 }
