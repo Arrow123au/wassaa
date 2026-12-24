@@ -194,8 +194,8 @@ export default {
     {"id":"terminal","name":"新客船ターミナル","rect":[72,100,60,38],"tier":3},
     {"id":"linerpier","name":"客船桟橋","rect":[72,140,60,21],"tier":1},
     {"id":"exportcars","name":"輸出車置場","rect":[140,100,38,30],"tier":1},
-    {"id":"silo","name":"穀物サイロ","rect":[140,132,38,28],"tier":2},
-    {"id":"buoys","name":"灯浮標置場","rect":[184,100,38,30],"tier":1},
+    {"id":"silo","name":"サイロ群","rect":[140,132,38,28],"tier":2},
+    {"id":"buoys","name":"浮標置場","rect":[184,100,38,30],"tier":1},
     {"id":"redlight","name":"赤灯台","rect":[184,132,38,28],"tier":2},
   ],
   extracts: [
