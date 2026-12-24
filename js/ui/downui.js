@@ -184,9 +184,9 @@ export const Down = {
     box.x0 = Math.round(row ? mid - wide / 2 : right ? x0 : x1 - wide); box.x1 = box.x0 + Math.round(wide);
     s.left = box.x0 + 'px'; s.width = Math.round(wide) + 'px';
     box.y1 = foot; box.y0 = foot - el.card.offsetHeight;                                 // (not its rectangle on the screen: it may just be on its way in)
-    // the word: over the ring of the stick, else over the card
+    // the word: over the ring of the stick, on its outer side (the middle is for the lines that tell something), else over the card
     el.word.classList.toggle('touch', !!m);
-    const x = Math.round(m ? m.x : (box.x0 + box.x1) / 2), y = wordBox.y1 = Math.round(m ? m.y - m.r - 8 : box.y0 - 7), half = el.word.offsetWidth / 2;
+    const half = el.word.offsetWidth / 2, x = Math.round(!m ? (box.x0 + box.x1) / 2 : right ? Math.max(m.x, w - safe.r - half - 8) : Math.min(m.x, safe.l + half + 8)), y = wordBox.y1 = Math.round(m ? m.y - m.r - 8 : box.y0 - 7);
     el.word.style.left = x + 'px'; el.word.style.top = y + 'px';
     wordBox.x0 = x - half; wordBox.x1 = x + half; wordBox.y0 = y - 28;
     return portrait && touch && !row ? Math.min(box.y0, m.y - m.r) : box.y0;

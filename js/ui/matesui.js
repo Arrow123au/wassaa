@@ -458,7 +458,7 @@ export const Mates = {
     const s = el.list.style;
     s.left = x + 'px'; s.top = y + 'px'; s.width = Math.max(0, w) + 'px';
     const c = el.list.classList;
-    c.toggle('mini', mini); c.toggle('slim', w < (mini ? 104 : 118)); c.toggle('tiny', !mini && w < 96);
+    c.toggle('mini', mini); c.toggle('slim', w < (mini ? 104 : 118)); c.toggle('tiny', !mini && w < 96); c.toggle('least', mini && w < 90);
     el.h = el.list.offsetHeight;
     updateList(raid.player);
   },
@@ -519,9 +519,10 @@ export const Mates = {
     }
   },
 
-  /** Their section in the list beside the chart. */
+  /** Their section in the list beside the chart, and which of them I am; or how long I still lie there: the chart covers everything else that says so. */
   rows() {
-    let h = '<h4 class="hm-h mt-h"><span>仲間</span><span>自分は' + seatNo(raid.player) + '番</span></h4>';
+    const l = raid.lying;
+    let h = '<h4 class="hm-h mt-h"><span>仲間</span><span' + (l ? ' class="' + (l.by ? 'help' : 'down') + '"' : '') + '>' + (!l ? '自分は' + seatNo(raid.player) + '番' : l.by ? '助けられている…' : '倒れた　残り' + Math.ceil(l.left) + '秒') + '</span></h4>';
     for (const m of mates) {
       const st = stateOf(m);
       h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + (st === DOWN ? lies(restOf(m.a)) : st.w) + '</span>' +

@@ -326,6 +326,7 @@
 .mini > .mt-row:is(.busy, .far, .gone, .down) > .mt-say { display: block; grid-area: 1 / 2 / 2 / 4; margin: 0; line-height: 15px; }
 .mini > .mt-row:is(.busy, .far, .gone) > :is(.mt-hp, .mt-way), .mini > .mt-row.down > .mt-way { display: none; }
 .mini:not(.slim) > .mt-row.down > .mt-way { display: flex; }
+.least > .mt-row.down > .mt-say > :first-child { display: none; }        /* no room for more than his seconds: the row is red */
 /* he needs help: a red ring that beats, the number in it stands still */
 :is(.mt-row, .mt-tag, .mt-pin, .mt-dot).down .mt-n::after { content: ""; position: absolute; inset: -3px; border: 2.5px solid var(--red); border-radius: 50%; animation: hud-blink .9s ease-in-out infinite; }
 .mt-row.down .mt-n::after { inset: -2px; border-width: 2px; }
@@ -391,7 +392,7 @@
 .mt-clock > :last-child { stroke: #ff6a57; stroke-dasharray: 106.8 999; transition: stroke-dashoffset .3s linear; }
 .mt-pin.late .mt-clock > :last-child { animation: hud-blink .9s ease-in-out infinite; }
 .mt-pin.down span { bottom: 15px; font-size: 15px; line-height: 15px; }
-.mt-pin.down em { position: absolute; left: -10px; right: -10px; bottom: 0; line-height: 15px; text-align: center; }
+.mt-pin.down em { position: absolute; left: 0; right: 0; bottom: 0; line-height: 15px; text-align: center; }
 .mt-pin.down.up .mt-n { top: 41px; }
 .mt-pin.down.up i { top: 27px; }
 .mt-pin.down.up .mt-clock { top: 32px; }
@@ -411,6 +412,8 @@
 .mt-dot.dead > div::after { content: ""; position: absolute; left: -11px; top: -1px; width: 22px; height: 2px; background: #0b1314; box-shadow: 0 0 0 .5px var(--mist); transform: rotate(-45deg); }
 .hm-h.mt-h { display: flex; justify-content: space-between; padding-right: 5px; color: #b9d8d2; }
 .mt-h span:last-child { color: var(--mist); }
+.mt-h > span.down { color: #ff8472; }
+.mt-h > span.help { color: #8fd9b8; }
 .hm-row.mt-r .mt-n { width: 17px; height: 17px; }
 .hm-row.mt-r .ml-l { color: #ffdfa3; }
 .hm-row.mt-r.down .ml-l { color: #ff8d7d; }
@@ -846,6 +849,7 @@
 /* his time stands still */
 .hud-down.still { border-color: rgba(159, 179, 171, .5); }
 .still .hd-t, .still .hd-left { color: var(--mist); }
+.still :is(.hd-in, .hd-say) { column-gap: 8px; }
 .still > .hd-bar > i { background: var(--mist); }
 /* he can still move: at the stick, or over the card */
 .hd-word { position: absolute; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: rgba(8, 13, 12, .74); font: 700 13px/18px var(--f-jp); white-space: nowrap; transform: translate(-50%, -100%); animation: hud-fade .3s ease; }

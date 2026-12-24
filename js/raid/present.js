@@ -241,7 +241,7 @@ function lying(l, dt) {
   if (s !== lastSec) { lastSec = s; if (s <= LAST && !still) { try { Pad.rumble('beat') || Input.haptic(12); } catch (e) { /* ignore */ } } }
   handsT = l.by ? handsT - dt : 0;
   if (l.by && handsT <= 0) { handsT = 2.3; play('heal', { kind: 'bandage', x: l.by.x, y: l.by.y }); }
-  return still ? 0.3 : l.left <= LAST ? 1 : 0.55;
+  return still ? 0.3 : l.lost || l.left <= LAST ? 1 : 0.55;
 }
 
 /**

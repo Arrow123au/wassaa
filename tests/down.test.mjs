@@ -308,3 +308,26 @@ test('whoever helps in an exit does not go home in the middle of it', () => {
 test('over the line: his last seconds do not get longer because the clock of a guest is set back', () => {
   const w = pages(2, { calm: true }), [, b] = w.pages; beside(w); b.raid.stats.downs = D.times; fall(w, 1); assert.equal(b.raid.state, 'dying'); w.run(0.5); b.raid.t -= 20; b.co.follow = () => {}; w.run(2.1); assert.equal(b.raid.state, 'dead');
 });
+
+test('what is heard and felt of it', async () => {
+  const [{ G }, { Audio }, { Input }, { emit }, { initPresent, present, presentBegin }] = await Promise.all(['core/state', 'core/audio', 'core/input', 'core/events', 'raid/present'].map((f) => import(`../js/${f}.js`)));
+  const { r, p, mates: [a], run } = one(2), log = [], keep = { play: Audio.play, stop: Audio.stop, setHeartbeat: Audio.setHeartbeat }, { haptic } = Input;
+  let beat = null, felt = 0;
+  Object.assign(Audio, { play: (n, o = {}) => { log.push((o.kind || n) + (o.x === undefined ? '' : ' there')); return true; }, stop: (k) => log.push('stop ' + k), setHeartbeat: (v) => { beat = v; } });
+  Input.haptic = () => { felt++; return true; };
+  const live = (s) => run(s, () => present(r, DT)), of = (f) => { log.length = felt = 0; f(); return log.filter((n) => n !== 'breath_hurt'); };
+  try {
+    G.raid = r; initPresent(); presentBegin(r); a.x = p.x + 30; a.y = p.y;
+    assert.deepEqual(of(() => { strike(r); live(1); }), ['fall']); assert.equal(felt, 1); assert.equal(beat, 0.55);
+    a.doing = 'help'; assert.deepEqual(of(() => live(4)), ['bandage there', 'bandage there'], 'somebody is at work beside me'); assert.equal(beat, 0.3); assert.equal(felt, 0);
+    a.doing = ''; of(() => live(D.s - 1 - 9.5)); assert.equal(beat, 1); assert.equal(felt, 1); of(() => live(4)); assert.equal(felt, 4, 'the last ones are counted in the hand');
+    a.doing = 'help'; live(0.1); assert.deepEqual(of(() => { helped(r, a); present(r, DT); }), ['cloth', 'swap']); assert.ok(!p.down && beat < 0.5, 'the heart is calmer');
+    a.doing = ''; a.down = true;
+    assert.deepEqual(of(() => { startHelp(r, a); live(1); }), ['bandage']); assert.deepEqual(of(() => stopHelp(r)), ['stop heal', 'ui_error']);
+    startHelp(r, a); assert.deepEqual(of(() => { a.down = false; live(0.1); }), ['stop heal'], 'somebody else was quicker: that is no mistake');
+    a.down = true; startHelp(r, a); assert.deepEqual(of(() => live(D.help + 0.2)), ['stop heal']); assert.deepEqual(of(() => { a.down = false; live(0.1); }), ['ui.equip']); assert.equal(felt, 1);
+    assert.deepEqual(of(() => emit('mate', { phase: 'down', a })), ['heartbeat', 'heartbeat', 'fall there']); assert.equal(felt, 1);
+    a.x = p.x + 60 * T; assert.deepEqual(of(() => emit('mate', { phase: 'down', a })), ['heartbeat', 'heartbeat'], 'however far off he is');
+    assert.deepEqual(of(() => { emit('down', { a, killer: null }); emit('up', { a, by: p }); }), [], 'only what happens to me');
+  } finally { Object.assign(Audio, keep); Input.haptic = haptic; G.raid = null; }
+});
