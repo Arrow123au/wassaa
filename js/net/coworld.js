@@ -8,7 +8,7 @@
 // thing, and whether whoever says he has opened it stands at it.
 import { NOISE, RAID, SUPPLY, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
-import { angleDiff, dist2 } from '../core/util.js';
+import { angleDiff, clamp, dist2 } from '../core/util.js';
 import { def } from '../game/itemutil.js';
 import { aiTake, bearing, boltCue, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
 import { unlockedBy } from '../raid/lock.js';
@@ -189,7 +189,7 @@ export class World {
     const { raid } = this, d = raid.supplyDrop, p = raid.player, x = (sx + 0.5) * T, y = (sy + 0.5) * T, from = n < 15 ? (n - 1) * BURN : SUPPLY.burn;
     if (d && (!n || d.tx !== sx || d.ty !== sy)) lift(raid);
     if (!n) return;
-    if (raid.supplyDrop) d.t = Math.max(from - 0.5, n < 15 ? Math.min(d.t, from + BURN + 0.5) : d.t);       // the time of its flare, when the two have come apart
+    if (raid.supplyDrop) d.t = n < 15 ? clamp(d.t, from - 0.5, from + BURN + 0.5) : Math.max(d.t, from);    // how far its flare has burnt down, when the two have come apart
     else if (raid.map.walkable(sx, sy) && dist2(p.x, p.y, x, y) > T * T) land(raid, sx, sy, from);          // (never on top of me: then the next message has to do it)
   }
 
@@ -226,13 +226,12 @@ export class World {
     this.hands(a, s.act || '', dt);
   }
 
-  /** What is new of him: what he has in mind, what he holds, how he is. */
+  /** What is new of him: what he has in mind, what he holds (his lamp and his laser go with it), how he is. */
   look(a, s) {
     const b = a.brain, hp = Math.max(1, s.hp * a.maxHp), hurt = a.hp - hp;
     b.state = LOOKS[s.alert]; a.alert = ALERT[s.alert]; b.tgt = s.target < SEATS && s.target !== null ? this.raid.party[s.target] || null : null;
     a.swap = null;
     if (s.gun !== a.wi && a.weapons[s.gun]) { a.wi = s.gun; a.refreshLook(); }
-    if (s.lamp !== a.lamp > 0 || s.laser !== a.laser) { a.refreshLook(); if (!s.lamp) a.lamp = 0; a.laser = s.laser; }
     a.hp = hp;
     if (hurt > a.maxHp * 0.08) { a.hurtT = 0; emit('hit', { target: a, from: null, zone: 'torso', dmg: hurt, blocked: false, armored: false, own: false, x: a.x, y: a.y, ang: a.aim + Math.PI }); }
   }
