@@ -30,8 +30,10 @@ const MERCY = 1.5;                            // s after getting up in which no 
 export const canCome = (a) => a.remote && counts(a) && !a.silent;
 /** Does he lie there, and not only because the word that I have helped him up is still on its way? */
 const lying = (a) => a.down && !(a.raised > 0);
-/** … where I could help him? */
-const lies = (a) => a.remote && a.down && !(a.raised > AGAIN) && !a.dead && !a.left && !a.away && !a.silent;
+/** … where I am helping him? Nothing may be heard of him for a while: he hears of it afterwards. */
+const stays = (a) => a.remote && a.down && !(a.raised > AGAIN) && !a.dead && !a.left && !a.away;
+/** … where I could begin to? */
+const lies = (a) => stays(a) && !a.silent;
 /** … or may he be up and here again in a moment: his page is in the background, or nothing has been heard of him for a while? */
 const back = (a) => a.remote && !a.dead && !a.left && !lying(a);
 /** Has the line taken him away, or he himself, but not the raid? */
@@ -173,7 +175,7 @@ export function stopHelp(raid) {
 
 function help(raid, dt) {
   const h = raid.helping, p = raid.player;
-  if (raid.state !== 'play' || !counts(p) || !lies(h.to) || p.reload || p.heal || p.toss || p.swap || p.sprinting || p.fireCd > 0 || raid.looting || raid.unlocking ||
+  if (raid.state !== 'play' || !counts(p) || !stays(h.to) || p.reload || p.heal || p.toss || p.swap || p.sprinting || p.fireCd > 0 || raid.looting || raid.unlocking ||
     reach(p, h.to) > RAID.interactRange + SLACK) { stopHelp(raid); return; }
   h.t += dt;
   if (h.t >= h.total) done(raid);

@@ -233,6 +233,17 @@ test('over the line: his last words come all at once: what he had done before he
   }
 });
 
+test('over the line: nothing is heard of one of them for some seconds in the middle of it: the work goes on, and he hears of it afterwards', () => {
+  for (const line of [0, 1]) for (const [at, gap] of [[0.5, 3], [2, 4], [4, 3]]) {
+    const w = pages(2, { calm: true }), [a] = w.pages; let broken = 0; beside(w); fall(w, 1); assert.ok(begins(w, 0, 1)); on('help', (e) => { if (e.phase === 'cancel') broken++; });
+    assert.ok(w.until(() => a.raid.helping.t > at, 6) !== null); w.pages[line].room.cut(true); w.run(gap - 0.1); assert.ok(w.mate(0, 1).silent > 0 && lies(w, 1)); w.run(0.1); w.pages[line].room.cut(false);
+    w.run(Math.max(0, D.help - at - gap) + 1); assert.ok(isUp(w, 1), `line ${line} for ${gap} s, ${at} s after the beginning`); assert.equal(broken, 0);
+  }
+  // … but it is not begun with somebody of whom nothing is heard
+  const { r, p, mates: [a], run, input } = one(2); a.x = p.x + 40; a.y = p.y; a.down = true; a.silent = 3; run(0.1); assert.equal(r.interactTarget?.type === 'help', false); assert.ok(!startHelp(r, a));
+  a.silent = 0; run(0.1); input.press('interact'); run(1); a.silent = 3; run(1); assert.ok(r.helping); a.down = false; run(0.1); assert.equal(r.helping, null, 'he stands');
+});
+
 test('over the line: while nothing is heard of him he ends his work and dies: nobody has seen him stop, so it counts', () => {
   for (const [before, after] of [[1.1, 0.9], [0.7, 0.4], [0.6, 0.1]]) {
     const w = pages(2, { calm: true }), [a, b] = w.pages, line = (cut) => { for (const p of w.pages) p.room.cut(cut); }; beside(w); a.raid.stats.downs = D.times; fall(w, 1); assert.ok(begins(w, 0, 1));
