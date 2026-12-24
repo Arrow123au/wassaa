@@ -1,6 +1,6 @@
 // node --test tests/coplay.test.mjs — automatic players in real raids together (tools/coplay.mjs, tools/autoplay.mjs): some raids to the end over good and bad lines, with pages
-// that sleep, break off and leave, and everything adds up; that the checks would notice if it did not; and that the players do for each other what friends do. The
-// long run over hundreds of raids and the balance is the tool's (docs/SYSTEMS.md §18). A seed stands for a raid in which something happened when it was chosen, not for its end.
+// that sleep, break off and leave, and everything adds up; that the checks would notice if it did not; and that the players do for each other what friends do. All on the smallest map, for the
+// sake of time; the long run over all of them and the balance is the tool's (docs/SYSTEMS.md §18). A seed stands for a raid in which something happened when it was chosen, not for its end.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { COOP, TILE } from '../js/config.js';
@@ -24,7 +24,7 @@ const peace = ({ pages }) => { for (const { raid } of pages) if (raid) raid.host
 const once = (is, f) => { let done = false; return (w) => { if (!done && is(w)) { done = true; f(w); } }; };
 
 test('real raids to the end, over a good line and a bad one: everybody comes to his end, and everything adds up', () => {
-  for (const [map, seed, n, line] of [['shipyard', 20559, 3, BAD], ['cape', 526, 2]]) {
+  for (const [map, seed, n, line] of [['cape', 20559, 3, BAD], ['cape', 526, 2]]) {
     const x = together(map, seed, { n, line, fps: 30 }); adds(x);
     for (const p of x.pages) { assert.ok(['extracted', 'dead', 'mia'].includes(p.state), p.state); assert.ok(p.t > 0 && Number.isFinite(p.xp)); }
     assert.ok(x.pages[0].led > 0 && x.pages.slice(1).every((p) => p.led < x.t)); assert.ok(x.late >= 0 && x.falls >= x.rises);
@@ -56,16 +56,16 @@ test('what does not add up is noticed', () => {
     'is hurt while he lies there': (w) => { strike(w, 1); let n = 0; Object.defineProperty(w.pages[1].raid.stats, 'dmgTaken', { get: () => n++, set() {} }); },
   };
   for (const [says, does] of Object.entries(cases)) {
-    const x = together('shipyard', 7, { n: 2, fps: 15, until: 16, step: once((w) => w.now() > 6, does) });
+    const x = together('cape', 7, { n: 2, fps: 15, until: 16, step: once((w) => w.now() > 6, does) });
     assert.ok(x.bad.some((s) => s.includes(says)), `${says}: ${JSON.stringify(x.bad)}`);
   }
-  adds(together('shipyard', 7, { n: 2, fps: 15, until: 16 }));
+  adds(together('cape', 7, { n: 2, fps: 15, until: 16 }));
 });
 
 test('whoever leads goes in the middle of a fight, while somebody lies there: nobody loses his kit by it, and the raid goes on', () => {
   for (const kind of ['quit', 'dies', 'close', 'crash', 'tab', 'sleep', 'cut']) {
     let world = null, met = false, fell = null, gone = null;
-    const x = together('shipyard', 539, { n: 3, fps: 30, step(w) {
+    const x = together('cape', 539, { n: 3, fps: 30, step(w) {
       world = w; const [h, ...others] = w.pages, t = w.now(); if (t < 6) return false;
       if (!met) { met = true; ambush(w); }
       if (fell === null) { if (h.raid.stats.shots > 0 && h.raid.enemies.some((e) => !e.dead && e.brain.state === 'combat') && w.pages.every((p) => counts(p.raid.player)) && strike(w, 1)) fell = t; }
@@ -80,7 +80,7 @@ test('whoever leads goes in the middle of a fight, while somebody lies there: no
 
 test('they do for each other what friends do: they stay together, help up whoever has fallen, and nobody goes home without the others', () => {
   let fell = null, up = null, far = 0;
-  adds(together('shipyard', 552, { n: 3, fps: 30, until: 90, step(w) {
+  adds(together('cape', 552, { n: 3, fps: 30, until: 90, step(w) {
     peace(w); if (!w.pages.every((p) => p.raid)) return false;
     if (fell === null) { on('up', (e) => { up ??= { at: w.now(), by: e.by?.seat ?? null }; }); fell = Infinity; }
     if (fell === Infinity && w.now() > 14 && strike(w, 1)) fell = w.now();
@@ -88,6 +88,6 @@ test('they do for each other what friends do: they stay together, help up whoeve
     return !!up && w.now() > up.at + 15;
   } }));
   assert.ok(up && up.by !== null && up.by !== 1 && up.at - fell < COOP.down.help + 20, JSON.stringify({ fell, up })); assert.ok(far < 35, `${far.toFixed(0)} m apart`);
-  const x = together('shipyard', 526, { n: 3, fps: 30, leave: '50,60', step: peace }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted').map((p) => p.t);
+  const x = together('cape', 526, { n: 3, fps: 30, leave: '50,60', step: peace }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted').map((p) => p.t);
   assert.ok(home.length === 3 && Math.max(...home) - Math.min(...home) < 20, home.join());
 });

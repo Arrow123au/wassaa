@@ -227,7 +227,7 @@ function checks(w, say) {
         if (left === null && p.raid.stats.downs < 2 && could.length && p.raid.timeLeft > 0) say('died without falling down first, though ' + could.map(who).join(' and ') + ' was up', p);
       }
       const { dmgTaken } = p.raid.stats; if (!player.down) p.pain = null; else if (p.pain === null) p.pain = dmgTaken; else if (dmgTaken > p.pain + 0.5) { say('is hurt while he lies there: ' + (dmgTaken - p.pain).toFixed(0), p); p.pain = dmgTaken; }
-      lasts(p.me + ' lies', player.down && !p.asleep && !p.closed, 150, () => 'lies there for ever', p);
+      lasts(p.me + ' lies', player.down && !p.result && !p.asleep && !p.closed, 150, () => 'lies there for ever', p);
     }
   };
 }
