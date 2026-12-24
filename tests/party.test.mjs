@@ -12,7 +12,7 @@ import { SKILL_IDS, pointsAt } from '../js/game/skills.js';
 import { counts, entryPlaces, nearest, searched, stillIn, watched, worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { updateBullets } from '../js/raid/combat.js';
-import { updateSignal } from '../js/raid/signal.js';
+import { interactSignal, signalInteraction, signalTarget, updateSignal } from '../js/raid/signal.js';
 import { updateSupply } from '../js/raid/supply.js';
 import { updateThrown } from '../js/raid/throw.js';
 import { handTrait } from '../js/raid/traits.js';
@@ -332,6 +332,15 @@ test('a page that only shows the world: enemies stay as they are put, nobody com
   put(me, 40, 20); a.tryFire(r); fly(r, 0.5); assert.deepEqual([b.hp, r.bullets.length], [b.maxHp, 0], 'what they do to each other is known where they think');
   put(me, 32, 12); put(b, 26, 3); a.fireCd = a.bloom = 0; a.tryFire(r); fly(r, 0.5); assert.ok(me.hp < me.maxHp, 'what they do to me is decided here');
   const x = a.x; put(me, 20.3, 12); run(r, 0.1); assert.ok(a.x === x && me.x > 20.8 * T, 'I give way to them, they do not to me');
+});
+
+test('how far the receiver is, is one thing for all; that the case is open is known only of my own', () => {
+  const home = (opened, told) => {   // I open my case or not, then the other page says how far it is, and I go home
+    const r = start('port', 1, { party: 2 }), s = r.signal; s.phase = 'located';
+    if (opened) { r.player.x = s.cache.x; r.player.y = s.cache.y; assert.ok(interactSignal(r, signalInteraction(r))); }
+    s.phase = told; const goal = signalTarget(s); r.end('extracted'); return [s.phase, goal === s.cache, r.result.recordingId];
+  };
+  assert.deepEqual([home(false, 'secured'), home(true, 'located'), home(false, 'located')], [['located', true, null], ['secured', false, 'roll'], ['located', true, null]]);
 });
 
 test('a mate is heard where he is; nothing of his shakes my screen or my hands', async () => {

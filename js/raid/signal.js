@@ -32,7 +32,10 @@ export function createSignal(raid) {
   autoPlace(grid, newItem(station.ammo, { n: rng.int(10, 18) }));
   if (rng.chance(0.4)) autoPlace(grid, newItem(station.find));
   return {
-    phase: 'idle', elapsed: 0, need: SIGNAL.duration * (1 + raid.player.sk.ear.tune), tracking: raid.profile?.flags?.trackSignal === true,
+    // How far the receiver is (stage) is one thing for all, and set from outside where another page keeps the time. The case is one for each:
+    // 'secured' is only who has opened his own, whatever the others have done.
+    stage: 'idle', get phase() { return this.cache.opened ? 'secured' : this.stage; }, set phase(v) { this.stage = v === 'secured' ? 'located' : v; },
+    elapsed: 0, need: SIGNAL.duration * (1 + raid.player.sk.ear.tune), tracking: raid.profile?.flags?.trackSignal === true,
     station, recording: nextRecording(raid.profile, map) || null, radio,
     // Keep the cache separate from normal loot so rivals cannot open it before the frequency is known.
     cache: searchable('signal', 'signal', '通信箱', box.tx, box.ty, grid, 2),
@@ -97,7 +100,6 @@ export function interactSignal(raid, target) {
   } else {
     const c = s.cache;
     if (!c.opened) {
-      s.phase = 'secured';
       s.tracking = false;
       c.opened = true;
       emit('open', { c });
