@@ -104,7 +104,7 @@ export class World {
   /** One for each raid, made before its first step. co: { tell(type, fields), foeShoot(shot), leads() } of js/net/coraid.js. */
   constructor(raid, co) {
     Object.assign(this, { raid, co, things: things(raid) });
-    this.w = null;                                               // the last world I have looked at
+    this.link = null; this.w = null;                             // the line; the last world I have looked at
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
     this.fell = [];                                              // where somebody died before he had come in here
@@ -141,6 +141,8 @@ export class World {
   }
   end() { for (const off of this.offs) off(); }
 
+  /** What was s seconds ago for the host, by the clock of the raid here: after a pause that has still to be set (link.raidTime), and then it has to be right. */
+  ago(s) { const { raid, link } = this; return raid.t - (link?.raidTime ?? raid.t) + s; }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
   /** I have opened this. */
@@ -161,6 +163,7 @@ export class World {
   /** Once a frame before the raid's own step, as long as another page thinks for the enemies, or none (no line: everybody stands). */
   show(link, dt) {
     const { raid } = this, w = link.world;
+    this.link = link;
     if (this.co.leads()) return;
     raid.world = 'shown';
     if (w && w !== this.w) { this.w = w; this.apply(w); }
@@ -176,7 +179,7 @@ export class World {
       ex.openAt = Math.min(ex.openAt ?? raid.t, raid.t);
     });
     for (const x of this.things) {
-      if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, 0); } else if (x.is() && raid.t - (x.odd ??= raid.t) > AGAIN) { x.odd = raid.t; this.tell(x); }
+      if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, this.ago(0)); } else if (x.is() && raid.t - (x.odd ??= raid.t) > AGAIN) { x.odd = raid.t; this.tell(x); }
     }
     if (raid.signal && w.signal) showSignal(raid, STAGES[w.signal] === 'located' ? 1 : Math.min(0.99, w.signalT / 127));
     this.crate(w);
@@ -300,7 +303,7 @@ export class World {
     const { t, party } = this.raid, n = e.type === 'pay' ? e.exit : e.n, x = this.things.find((k) => k.type === e.type && k.n === n), by = party[e.seat];
     if (!x || !by || e.open === false) return;
     const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
-    if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, e.ago);
+    if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago));
     if (!his || x.known) return;
     x.known = true;
     if (e.ago < 8) emit('mate', { ...x.mate, a: by });

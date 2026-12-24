@@ -51,9 +51,6 @@ class Page {
       this.roles.push(e.state);
       if (e.state === 'lead' || e.state === 'alone') world.lead(link); else world.follow();
     }
-    const off = link.raidTime === null ? 0 : link.raidTime - raid.t;
-    if (Math.abs(off) > 2) raid.t = link.raidTime;
-    raid.pace = 1 + clamp(off, -0.1, 0.1);
     for (const m of link.others) {
       const a = raid.party[m.seat];
       if (m.state) a.showAt(raid, { x: m.x, y: m.y, aim: m.aim, face: m.face, gait: m.state.gait }, DT);
@@ -61,6 +58,9 @@ class Page {
     }
     const from = performance.now();
     world.show(link, DT);
+    const off = link.raidTime === null ? 0 : link.raidTime - raid.t;       // (after that: the clock of somebody who has slept is still wrong when he sees the world)
+    if (Math.abs(off) > 2) raid.t = link.raidTime;
+    raid.pace = 1 + clamp(off, -0.1, 0.1);
     if (!this.still) raid.update(DT, IDLE);
     this.cost += performance.now() - from;
   }
@@ -219,7 +219,8 @@ test('who has slept for a while finds everything as it is by now, also those who
     h.walkTo(a.switches[0]); g.run(1); a.flip(a.switches[0], a.player);
     const late = a.enemies.slice(a.settled); for (const o of late.slice(0, 2)) a.kill(o, null);
     g.run(12); const dead = a.enemies.filter((o) => o.dead && !o.left).length; assert.ok(dead > 4 && late.length > 4, `${dead} ${late.length}`);
-    const woke = g.now; r.away = false; r.link.hide(false); g.run(4); g.halt(); calm();
+    const woke = g.now, comes = a.extracts.find((e) => e.openAt !== null).openAt; r.away = false; r.link.hide(false); g.run(4); g.halt(); calm();
+    assert.ok(r.raid.extracts.find((e) => e.openAt !== null).openAt > comes - 0.5, 'an exit on its way is not there before its time');
     assert.deepEqual(apart(h, r, false), [], map);               // (what a rival has carried off meanwhile is still there for him: everybody has boxes of his own)
     assert.deepEqual(g.seen[2].died.filter((n) => g.seen[0].when[n] < woke - 1.2), [], 'and only who dies now is heard');
   }
