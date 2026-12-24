@@ -109,9 +109,9 @@ test('the raid of a room: the same world on every page, whoever plays there, and
   one.flags.dive = { id: 'd', pages: {} }; one.loadout.primary = kit;
   const text = JSON.stringify(one);
   for (const map in MAPS) {
-    const go = { map, seed: 4711, party: 3, trial: true }, a = partyRaid(one, go), b = partyRaid(two, { ...go, seat: 2 }), [, h, other] = [a, a, partyRaid(two, { ...go, seed: 4712 })].map(worldHash);
+    const go = { map, seed: 4711, party: 3, trial: true }, a = partyRaid(one, go), b = partyRaid(two, { ...go, seat: 2 }), [h, novice, other] = [a, partyRaid(newProfile(), { ...go, seat: 1 }), partyRaid(two, { ...go, seed: 4712 })].map(worldHash);
     assert.ok(a.trial && a.party.length === 3 && b.player.seat === 2 && a.player.inv.primary.id === 'ar_kestrel', map);
-    assert.ok(h === worldHash(b) && h !== other, map + ': one world for all, another seed another one');
+    assert.ok(h === worldHash(b) && h === novice && h !== other, map + ': one world for all, another seed another one');
     assert.ok(a.profile !== one && !a.profile.inRaid && !a.profile.rumor && !a.profile.flags.dive && a.player.hp === a.player.maxHp && a.profile.settings === one.settings, map + ': a copy, without what the next real raid has');
     a.player.inv.primary.ld.n = 0; a.profile.xp = 1; for (let i = 0; i < 30; i++) a.update(1 / 30, hands());
   }

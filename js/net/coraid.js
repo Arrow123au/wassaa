@@ -118,12 +118,13 @@ export class CoRaid {
     this.attach();
   }
 
-  /** What moves the enemies: there from the start, or it has just come. */
+  /** What moves the enemies: there from the start, or it has just come (then it has not heard who moves them). */
   attach() {
     const { raid, link } = this, { World, packWorld } = this.using = this.given || parts;
     this.world?.end();
     this.pack = packWorld;
     this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me: link.me });
+    if (raid.world === 'shown') this.world.follow();
   }
 
   // ---------------------------------------------------------------- speaking
@@ -204,7 +205,7 @@ export class CoRaid {
       if (a.left) { a.left = this.empty = false; a.gone = ''; if (!raid.actors.includes(a)) raid.actors.unshift(a); }
       if (o.lost) { o.lost = false; tell('found'); }
     }
-    if (s?.life === 'dead') { raid.kill(a, null); tell('dead'); this.anybody(); return; }
+    if (s?.life === 'dead') { raid.kill(a, null); a.doing = ''; a.silent = 0; tell('dead'); this.anybody(); return; }
     if (s?.life === 'out') {
       const ex = raid.extracts[s.exit], late = raid.trial && raid.timeLeft < 3;                // (then the time is up for all of them, and nobody has left the others)
       o.out = true; this.leave(o, ex ? 'out' : 'quit');
