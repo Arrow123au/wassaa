@@ -65,7 +65,9 @@ test('four pages, four seats, four different people: one world, and each stands 
   for (const map of PLACES) {
     const raids = PEOPLE.map((p, seat) => start(map, 11, { party: 4, seat }, p())), [a] = raids;
     assert.equal(new Set(raids.map(worldHash)).size, 1, map);
-    assert.equal(worldHash(start(map, 11)), worldHash(a), map + ': alone it is the same world too');
+    const alone = start(map, 11), base = (r) => { r.actors = r.actors.filter((x) => x.kind === 'player' || x.n <= alone.settled); return worldHash(r); };
+    assert.equal(worldHash(start(map, 11, { party: 4, trial: true })), worldHash(alone), map + ': a walk is through the same world as alone');
+    assert.equal(base(start(map, 11, { party: 4 })), worldHash(alone), map + ': and so is a raid for real, but for those who come on top (tests/coop.test.mjs)');
     raids.forEach((r, seat) => {
       assert.ok(r.player === r.party[seat] && r.party.every((p, i) => p.seat === i && p.remote === (i !== seat) && r.actors[i] === p));
       assert.deepEqual(r.party.map((p) => [p.x, p.y, p.face]), a.party.map((p) => [p.x, p.y, p.face]), map + ': the same places from every seat');
@@ -73,7 +75,7 @@ test('four pages, four seats, four different people: one world, and each stands 
     });
     assert.notEqual(worldHash(start(map, 12)), worldHash(a), 'another raid is another number');
     const told = newProfile(), lock = a.containers.find((c) => c.lock).lock.id, find = (r) => r.containers.find((c) => c.lock?.id === lock).grid.items.some((e) => e.it.id === 'x_key_master'); told.rumor = { map, id: 'x_key_master', lock };
-    const b = start(map, 11, {}, told); assert.deepEqual([find(b), find(a), worldHash(b) === worldHash(a)], [true, false, true], map + ': a rumour puts a 幻 item into the box of one page only');
+    const b = start(map, 11, { party: 4 }, told); assert.deepEqual([find(b), find(a), worldHash(b) === worldHash(a)], [true, false, true], map + ': a rumour puts a 幻 item into the box of one page only');
   }
 });
 

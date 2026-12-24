@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -88,7 +88,7 @@ const foe = nth(8, FOES), exit = nth(4, EXITS);
 export const ME = record({
   at: clock(18), x: num(PLACE + 1, 0.5), y: num(PLACE + 1, 0.5), face: turn(8), aim: turn(9), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), hp: share(6),
   life: word(2, 'up', 'down', 'dead', 'out'), act: word(4, '', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'),
-  gun: num(2), lamp: num(2), laser: flag, bleed: flag, exit,     // lamp: 0 off, else its strength
+  gun: num(2), lamp: num(2), laser: flag, bleed: flag, exit, rest: num(6),       // lamp: 0 off, else its strength; rest: s that he can still lie there (life 'down')
 });
 /** `l`: what I look like, and how well others hear and see me. Items are numbers up to 8,191; 0 is none, so the caller counts from 1. */
 export const LOOK = record({
@@ -112,7 +112,9 @@ const EVENTS = record({ first: num(16), count: num(8) });
 const EVENT = record({ type: num(5), at: clock(12) });
 const place = { x: num(PLACE), y: num(PLACE) };
 const TYPES = Object.entries({
-  hit: { foe: must(foe), dmg: num(8), part: num(3), flags: num(3) },             // all pellets of one shot on one enemy are one hit
+  // All pellets of one shot on one enemy are one hit. dmg: what it has taken off his hit points; part: 0 head, 1 body, 2 limbs, + 3 if armour was in the way;
+  // flags: 1 a bleeding wound, 2 the armour has stopped it, 4 it leaves behind what the 持ち味 of the gun or the round does (raid/traits.js leave)
+  hit: { foe: must(foe), dmg: num(12, 0.5), part: num(3), flags: num(3) },
   door: { n: num(3), open: flag },
   switch: { n: num(2) },
   pay: { exit: must(exit) },
@@ -133,7 +135,7 @@ export const EVENT_TYPES = TYPES.map((r) => r.type);
  *  the raid. foes and later: see packWorld. The limits are those of the widest maps: 8 doors, 4 switches, 9 exits, 64 locks. */
 const WORLD = record({
   t: clock(18), count: num(8), later: num(8), doors: row(8, flag), switches: row(4, flag), exits: row(EXITS, num(2)), locks: row(64, flag),
-  supply: num(4), sx: num(8), sy: num(8), tide: num(2), signal: num(3), signalT: num(7),
+  supply: num(4), sx: num(8), sy: num(8), tide: num(2), signal: num(3), signalT: num(7), wave: num(8),        // wave: s until the next ones come in
 });
 const FOE = record({
   x: num(PLACE), y: num(PLACE), aim: turn(7), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), alert: num(2),

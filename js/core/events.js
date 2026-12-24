@@ -29,7 +29,9 @@ Simulation events (payload fields):
  shot        { a, x, y, ang, wclass }                 muzzle position
  impact      { x, y, ang, surface, block, b }         bullet stopped by wall/cover/water
  hit         { target, from, zone, dmg, blocked, x, y, ang, armor }
- death       { a, killer }
+ death       { a, killer, fell }                      fell: he has been lying there since 'fall', and that was the picture and the sound of it
+ fall        { a, killer }  rise { a }                 a real raid of several people: an enemy falls as this page sees it, by a hit of mine, and nothing is counted yet: 'death' follows
+                                                      from the page that thinks for him, or he lives after all and stands up again (Raid.fell)
  whiz        { x, y }                                  bullet passed close to the player
  dry         { a }                                     empty magazine click
  jam         { a, w }                                  a round is stuck: pulling the trigger again or reloading clears it
@@ -60,6 +62,8 @@ Simulation events (payload fields):
  burn        { a, kind, dmg, c }                      somebody stands in fire or gas; c: the cloud, with by
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  radio       { a, phase: 'start'|'done' }             an enemy calls the others
+ down        { killer }  up { by }                    I lie on the ground, and am up again (raid/down.js); by: who has helped me, null: nobody. Of the others: mate
+ help        { phase: 'start'|'done'|'cancel', to }   I help one of the others up
  raid_end    { state, result }
  mate        { phase, a, … }                          one of the others (js/net/coraid.js, coworld.js). phase: 'out' { exit: name or '' }, 'dead', 'quit' (left through the menu),
                                                       'down', 'up', 'away' (his page is in the background), 'back', 'lost' (nothing heard of him any more), 'found' (heard again),

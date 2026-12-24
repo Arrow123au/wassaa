@@ -119,6 +119,23 @@ export const FACTION = {
   boss:   { hp: 240, r: 14, name: '鉄面' },
 };
 
+/**
+ * A real raid of several people (raid.co; docs/SYSTEMS.md §18). The rows go by how many set out, 2, 3 or 4; 0 and 1 are the raid of one, and stay that.
+ * There are more enemies, not tougher ones: only who has a name, and his guards, hold more.
+ */
+export const COOP = {
+  strays: [0, 0, 3, 6, 9],   // so many more are there from the start, and so many more may be alive at once
+  rivals: [0, 0, 0, 1, 1],   // ... and so many more rivals, now and later
+  wave: [1, 1, 0.8, 0.65, 0.55],                               // x the time between two waves of reinforcements
+  boss: [1, 1, 1.6, 2.2, 2.8], guard: [1, 1, 1.25, 1.5, 1.75], // x their hit points
+  // Down instead of dead as long as somebody else is up (raid/down.js): s until it is over, how often in a raid, px/s of whoever crawls, s of help, and how much of head and chest is back then;
+  // alone: how much if there is nobody left to help because of the line
+  down: { s: 45, times: 2, speed: 30, help: 5, up: 0.35, alone: 0.2 },
+  // An enemy one of us has finished: who took this part of his hit points has helped (of a boss' less will do), and who stood within so many metres was there; their part of the experience.
+  // home: what everybody who is out as well, or on his way out, adds to all of it
+  part: 0.25, bossPart: 0.1, help: 0.6, metres: 40, near: 0.3, home: 0.1,
+};
+
 // Hostility matrix: everyone hostile to the player; strays vs wardens vs rivals also fight each other.
 export const HOSTILE = {
   runner: { stray: 1, warden: 1, rival: 1, boss: 1 },

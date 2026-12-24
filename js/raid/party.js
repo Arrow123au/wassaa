@@ -1,7 +1,7 @@
 // Several people in one raid (core): who counts, where they begin, what the others are busy with, and the check that every page has
 // built the same world. raid.party = the people by seat, raid.player = the one on this screen. The others are `remote`: figures whose
 // place, aim, gait, HP and flags are set from outside. What hurts them and what it costs them is decided on their own pages. No DOM access.
-import { RAID, TILE } from '../config.js';
+import { COOP, RAID, TILE } from '../config.js';
 import { dist2 } from '../core/util.js';
 import { allItems } from '../game/inventory.js';
 import { def } from '../game/itemutil.js';
@@ -42,6 +42,9 @@ export const searched = (raid, c) => (!!raid.looting && raid.looting.obj === c) 
 /** Does anybody see a? Where the others look is not asked: near enough and nothing in between will do. */
 export const watched = (raid, a) => a.seenByPlayer ||
   raid.party.some((p) => p.remote && counts(p) && dist2(p.x, p.y, a.x, a.y) < raid.cond.visRange ** 2 && raid.los(p.x, p.y, a.x, a.y));
+
+/** Has the one in this seat done so much of the damage to an enemy that the kill is his work as well? */
+export const partOf = (a, seat) => a.dealt[seat] >= a.maxHp * (a.faction === 'boss' ? COOP.bossPart : COOP.part);
 
 const WORN = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'];
 /**

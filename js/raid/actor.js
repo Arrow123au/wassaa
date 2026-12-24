@@ -58,6 +58,7 @@ export class Actor {
     this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
     this.silent = 0;           // s since his page was last heard, 0 as long as that is not worth a word (js/net/coraid.js)
     this.loud = 1;             // how loud his steps are, ×, where it cannot be worked out here: one of the others
+    this.lag = 0;              // s until his page knows what an enemy does here, and as many again until this one knows how he takes it: the enemies wait for him less long (js/net/coraid.js)
     this.aiSkill = 1;          // how practised one of the people is: below 1 the enemies are gentler to him (ai.js skillVs)
     this.faction = o.faction || 'stray';
     this.name = o.name || f.name || '';
@@ -91,6 +92,7 @@ export class Actor {
     this.half = null; this.guarded = false;   // special effects of skills: a reload that was broken off { w, share, at }; the first round was caught by the armour
     this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
     this.dead = false; this.deathT = 0; this.loot = null;
+    this.fallen = false;       // dead only as this page sees it (Raid.fell)
     this.seenByPlayer = false;
     this.hurtT = 99; this.warnT = -99; this.lastAttacker = null; this.bledBy = null; this.alert = 0; this.brain = null;
     this.dealt = [0, 0, 0, 0];   // damage the people have done to him, by seat

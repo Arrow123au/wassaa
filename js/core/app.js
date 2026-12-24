@@ -9,6 +9,13 @@ export const App = {
    * again: { how: 'out' | 'time' | 'quit' | 'dead', exit: name or '', t: s, line: { rtt: ms or 0, rate: messages a second, gaps }, alone }.
    */
   startParty: (go, over) => false,
+  /**
+   * The next real raid of this player on a map, as the maker of a room has it: { seed, near }. It is the one his forecast speaks of, and nobody can have another
+   * one by asking again. The others get both with the word to begin.
+   */
+  partySeed: (map) => ({ seed: 1 + Math.floor(Math.random() * (2 ** 31 - 2)), near: false }),
+  /** Before 準備よし for a real raid: everything startRaid() would ask first is asked now. Resolves whether he may set out. */
+  readyForRaid: async (map) => true,
   /** The world that would be built for g ({ map, seed, party, trial }), as a number to compare with the others' (worldHash of js/raid/party.js). */
   partyHash: (g) => 0,
   /** Persist the profile (debounced cloud). */
