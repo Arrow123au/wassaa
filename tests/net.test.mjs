@@ -336,6 +336,9 @@ function raid(n, secs, { net = {}, script = [], seed = 1, start = [], halts = fa
     if (p.link.world.t < p.t - 1) p.back++;                      // what he has seen happen has not happened any more
     p.t = p.link.world.t; p.line = '0' + fromLocks(p.link.world.locks);
   };
+  // Asleep twice is asleep once, and its clock never runs backwards.
+  const rest = (p, now) => { if (!p.asleep) { p.asleep = true; p.slept = now; } };
+  const rise = (p, now) => { if (p.asleep) { p.asleep = false; if (halts) p.skew -= now - p.slept; p.wait?.(); p.wait = null; } };
   const out = { pages, two: 0, still: 0, time }; let still = 0, left = [...script];
   for (let f = 0; f < secs * fps; f++) {
     const now = f / fps;
@@ -343,13 +346,11 @@ function raid(n, secs, { net = {}, script = [], seed = 1, start = [], halts = fa
     for (const [, what, who, more] of left.filter((s) => s[0] <= now)) {
       const p = pages[who];
       if (p.gone) continue;
-      if (what === 'sleep') { p.asleep = true; p.slept = now; }
-      if (what === 'wake') { p.asleep = false; if (halts) p.skew -= now - p.slept; if (p.wait) p.wait(); p.wait = null; }
+      if (what === 'sleep') rest(p, now); if (what === 'wake') rise(p, now);
       if (what === 'cut') p.room.cut(true, !!more); if (what === 'mend') p.room.cut(false);
       if (what === 'close') { p.gone = p.asleep = true; p.room.leave(); }
       if (what === 'dies') p.life = 'dead';
-      if (what === 'away') { p.link.hide(true); p.asleep = true; p.slept = now; }
-      if (what === 'back') { p.asleep = false; if (halts) p.skew -= now - p.slept; if (p.wait) p.wait(); p.wait = null; p.link.hide(false); }
+      if (what === 'away') { p.link.hide(true); rest(p, now); } if (what === 'back') { rise(p, now); p.link.hide(false); }
     }
     left = left.filter((s) => s[0] > now);
     each(now, pages);
