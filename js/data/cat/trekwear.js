@@ -32,7 +32,7 @@ export default [
     vest_tk_sleeve | 旅の水そで | 水そで | kw_coat.2 #416e8c #e5ceab *drop | 22700 | 3 | そでの内側に細い水袋があり、肩を寄せれば口に届く。 | tier=3 2x3 dur=80 mat=comp spd=-2 cov=arms fx=thirst:18 kg=4.16
     vest_tk_rattle | 桟橋の急ぎ胴 | 急ぎ胴 | kw_stave.0 #9a5141 #eed6ae *arrow | 8100 | 2 | 走るたび胸の節が開いて足が伸びる。節が戻る音は大きい。 | tier=3 2x3 dur=45 mat=poly spd=-4 fx=run:4,quiet:-10 kg=4.74
     vest_tk_leaf | 竹林の合わせ鎖 | 合わせ鎖 | kw_mail.0 #385d55 #cf9260 *leaf | 22600 | 3 | 輪がこすれる所だけ竹の皮で包んだ。静かだが覆う所は少ない。 | tier=3 2x3 dur=60 mat=titan spd=-1 fx=quiet:16 kg=4.78
-    vest_tk_heat | 湯守の焼き腹板 | 湯守板 | kw_wrap.3 #9a5141 #eed6ae *sun | 10800 | 3 | ぬるい板を当てている間は傷がふさがる。水は多めに要る。 | tier=3 2x3 dur=98 mat=ceramic spd=-4 cov=belly fx=reg:2,thirst:-15 kg=5.21
+    vest_tk_heat | 湯守の焼き腹板 | 湯守板 | kw_wrap.3 #9a5141 #eed6ae *sun | 10800 | 3 | ぬるい板を当てている間は傷がふさがる。水は多めに要る。 | tier=3 2x3 dur=98 mat=ceramic spd=-4 cov=belly fx=reg:1,thirst:-15 kg=5.21
     vest_tk_seashell | 聞き耳の腹帯 | 聞き耳 | kw_wrap.1 #668d9c #e5dfbe *note | 10800 | 2 | 胸の二つの布筒が小さな物音を耳元へ運ぶ。 | tier=3 2x3 dur=50 mat=aramid spd=-3 cov=belly fx=hear:9 kg=5.35
     vest_tk_medbay | 砂州救護の腰前掛け | 砂州掛 | kw_bib.2 #447a73 #e3d7a9 *heart | 17900 | 3 | 腹の手当て袋を広げると脚まで覆う。銃の帯に掛かりやすい。 | tier=3 2x3 dur=76 mat=alu spd=-3 cov=belly,legs fx=med:24,swap:-14 kg=5.45
     vest_tk_gull | 岬走りのわき開き | 岬走り | kw_coat.0 #416e8c #e5ceab *bird | 24800 | 3 | 胸の板を細くして、走っても深く息を吸えるようにした。 | tier=3 2x3 dur=87 mat=alu spd=-3 fx=run:3,stam:14 kg=5.93
@@ -76,7 +76,7 @@ export default [
     vest_tk_chute | 落とし口の検品胴 | 検品胴 | kw_stave.3 #6c5147 #dab16e *eye | 172900 | 5 | 腹の戸を開くと仕分け台が出て、脚の板で支えられる。 | tier=6 3x3 dur=112 mat=comp spd=-7 cov=belly,legs fx=search:24 kg=10.25
     vest_tk_crane | 起重機下の腹鎖 | 重腹鎖 | kw_mail.1 #55604d #d8aa5d *crane | 197100 | 5 | 荷の重みも爆風も胸から腕へ抜ける。むき出しの脚は守れない。 | tier=6 3x3 dur=119 mat=titan spd=-9 cov=belly,arms fx=blast:35,carry:4 kg=11.84
     vest_tk_barrel | 穀物船のたが締め胴 | たが締め | kw_stave.3 #c69f57 #435a48 *leaf | 136000 | 5 | 首と脚の焼き板が打撃を散らす。腹側には焼いた豆の小袋がある。 | tier=6 3x3 dur=153 mat=ceramic spd=-8 cov=legs,neck fx=res:4,hunger:19 kg=13.43
-    vest_tk_ward | 救護塔の歩く寝台 | 救護塔 | kw_suit.3 #447a73 #e3d7a9 *heart | 132700 | 5 | 体を包む板ごとに手当て布が付く。傷が閉じるまで運ぶには重い。 | tier=6 3x3 dur=140 mat=alu spd=-13 cov=belly,arms,legs,neck fx=med:24,reg:2 kg=16.58
+    vest_tk_ward | 救護塔の歩く寝台 | 救護塔 | kw_suit.3 #447a73 #e3d7a9 *heart | 150000 | 5 | 体を包む板ごとに手当て布が付く。傷が閉じるまで運ぶには重い。 | tier=6 3x3 dur=140 mat=alu spd=-13 cov=belly,arms,legs,neck fx=med:24,reg:2 kg=16.58
     vest_tk_steel | 炉前の大振り鎧 | 大振鎧 | kw_mail.3 #536065 #d58b67 *flame | 161400 | 5 | 投げ腕の鉄輪が血を抑えつつ勢いを付ける。首と手足が鉄で重く、腹は空いたままだ。 | tier=6 3x3 dur=133 mat=steel spd=-16 cov=arms,legs,neck fx=clot:30,toss:24 kg=18.68
   `),
   ...table('helmet', `
@@ -106,7 +106,7 @@ export default [
     helm_tk_grain | 砂利拾いの広耳 | 砂利耳 | kw_ears.0 #607652 #dcc48f *note | 4200 | 2 | 石が落ちる音から隠れたすき間を探せる。正面の窓は細い。 | 2x2 tier=3 dur=32 mat=alu spd=-1 hear=9 sight=-6 fx=search:14 kg=1.05
     helm_tk_weak | 積み場の豆灯帽 | 豆灯帽 | kw_lamp.0 #8d663f #a8c2ba *hex | 3800 | 2 | 淡い光で手元を照らす。後ろの電池が耳を押さえる。 | 2x2 tier=3 dur=34 mat=poly spd=-1 hear=-15 noaux=1 lamp=1 kg=1.24
     helm_tk_quiet | 浜風の音通し | 浜風耳 | kw_ears.2 #416e8c #e5ceab *wave | 8800 | 3 | 耳の前に風穴を開け、動く所は布で押さえた。足音を隠して聞ける。 | 2x2 tier=3 dur=39 mat=poly spd=0 hear=12 fx=quiet:16 kg=1.37
-    helm_tk_dewline | 湯煙の回復帽 | 湯煙帽 | kw_bell.1 #795b6b #ecc170 *drop | 7000 | 3 | 傷を休めるぬるい布が耳を覆う。遠い音が細くなる。 | 2x2 tier=3 dur=48 mat=aramid spd=-1 hear=-8 fx=reg:2 kg=1.46
+    helm_tk_dewline | 湯煙の回復帽 | 湯煙帽 | kw_bell.1 #795b6b #ecc170 *drop | 7000 | 3 | 傷を休めるぬるい布が耳を覆う。遠い音が細くなる。 | 2x2 tier=3 dur=48 mat=aramid spd=-1 hear=-12 fx=reg:1 kg=1.46
     helm_tk_watch | 夜間測りの二灯帽 | 測り灯 | kw_lamp.1 #9a5141 #eed6ae *eye | 6950 | 3 | 二つの灯で遠くを測れる。歩くたびに電池の金具が鳴る。 | 2x2 tier=3 dur=44 mat=comp spd=-1 lamp=2 sight=4 fx=quiet:-10 kg=1.52
     helm_tk_stitch | 船縫いの止血帽 | 船縫帽 | kw_bell.2 #cdc0a0 #3b666d *heart | 6200 | 2 | あごからほどくと血止めの帯が出る。布が厚く、耳が遠い。 | 2x2 tier=3 dur=38 mat=alu spd=-2 hear=-8 fx=med:20,clot:18 kg=1.55
     helm_tk_float | 水鳥番の軽い笠 | 水鳥笠 | kw_brim.3 #447a73 #e3d7a9 *crane | 6800 | 2 | 走ると風がつばを持ち上げ、遠くまで見通せる。中には帯が通らない。 | 2x2 tier=3 dur=41 mat=aramid spd=-2 sight=4 noaux=1 fx=run:3 kg=1.67
@@ -121,7 +121,7 @@ export default [
     helm_tk_fern | 潮草のしのび笠 | 潮草笠 | kw_brim.3 #607652 #dcc48f *leaf | 26200 | 4 | 柔らかいつばに潮草のすじが通る。音を立てずに遠くを探れる。 | 2x2 tier=4 dur=59 mat=comp spd=-2 sight=8 fx=quiet:18 kg=1.86
     helm_tk_scoop | 塩舟の聞きかぶと | 塩舟耳 | kw_ears.3 #385d55 #cf9260 *ship | 18100 | 3 | 波音の中でも声を拾う。丸い耳覆いに銃のひもを滑らせて替える。 | 2x2 tier=4 dur=53 mat=poly spd=-3 hear=7 fx=swap:18 kg=1.95
     helm_tk_aid | 泊まり番の救護帽 | 泊り帽 | kw_lamp.3 #668d9c #e5dfbe *heart | 21600 | 4 | 暗視で小さな傷を見分け、すぐ処置できる。耳元の器具が音を遮る。 | 2x2 tier=4 dur=56 mat=alu spd=-2 nv=31 hear=-9 fx=med:15 kg=2.09
-    helm_tk_balm | 養生小屋の包み帽 | 養生帽 | kw_ears.2 #447a73 #e3d7a9 *heart | 11600 | 3 | 傷を冷やす詰め物を耳の下まで入れた。音はくぐもって届く。 | 2x2 tier=4 dur=46 mat=comp spd=-3 hear=-9 fx=reg:2 kg=2.2
+    helm_tk_balm | 養生小屋の包み帽 | 養生帽 | kw_ears.2 #447a73 #e3d7a9 *heart | 14000 | 3 | 傷を冷やす詰め物を耳の下まで入れた。音はくぐもって届く。 | 2x2 tier=4 dur=46 mat=comp spd=-3 hear=-9 fx=reg:1 kg=2.2
     helm_tk_mend | 焼き継ぎの聞き面 | 継ぎ面 | kw_face.0 #cdc0a0 #3b666d *note | 20600 | 4 | 耳の通り道を残した焼き物の面だ。裏の布が傷に当たって熱を取る。 | 2x2 tier=4 dur=64 mat=ceramic spd=-1 hear=8 face=1 fx=reg:2 kg=2.27
     helm_tk_mistlight | 水道工の霧よけ灯 | 霧よけ灯 | kw_lamp.1 #536065 #d58b67 *drop | 16300 | 3 | 白い霧を通しにくい布に二灯を付けた。布が耳まで下り、ほかの面は着けられない。 | 2x2 tier=4 dur=52 mat=alu spd=-2 lamp=2 noaux=1 fx=fog:21 kg=2.37
     helm_tk_mill | 歯車工の目盛り帽 | 目盛り | kw_brim.0 #c69f57 #435a48 *gear | 10400 | 3 | つばの目盛りで探し物も狙いも定めやすい。視野の上が欠ける。 | 2x2 tier=4 dur=60 mat=ceramic spd=-2 sight=-5 fx=search:19,aim:6 kg=2.43
@@ -132,19 +132,19 @@ export default [
     helm_tk_beach | 堤防番の割り面 | 割り面 | kw_face.3 #55604d #d8aa5d *anchor | 33700 | 4 | 風を割る鉄の鼻が正面の爆風に強い。横を向くには首の力が要る。 | 2x2 tier=4 dur=62 mat=steel spd=-4 face=1 fx=blast:30 kg=2.92
 
     helm_tk_spring | 角打ち台の跳ね笠 | 跳ね笠 | kw_brim.1 #92996c #354d42 *bolt | 48400 | 5 | 遠くまで見えるつばが上へ跳ねる。銃を替えるたびに頭を下げずに済む。 | 2x2 tier=5 dur=64 mat=comp spd=-1 sight=7 fx=swap:18 kg=2.27
-    helm_tk_surf | 投網師の潮聞き | 潮聞き | kw_ears.0 #49637b #e8bd74 *fish | 20900 | 4 | 投げる合図は遠くからでも届く。潮を避ける板で見える所が狭い。 | 2x2 tier=5 dur=61 mat=ceramic spd=-3 hear=10 sight=-6 fx=toss:20 kg=2.32
-    helm_tk_snow | 雪道の暗視かぶと | 雪道帽 | kw_lamp.3 #b4c5ba #355368 *moon | 68700 | 5 | 息が窓を曇らせない二重の通気口がある。暗視のまま長く歩ける。 | 2x2 tier=5 dur=70 mat=titan spd=-2 nv=35 fx=stam:18 kg=2.6
-    helm_tk_angel | 湯治船の窓かぶと | 湯治帽 | kw_bell.2 #9eaaae #665030 *ship | 26100 | 4 | 小窓から沖を見ている間も、額の布で傷がゆっくり閉じる。内側に余白がない。 | 2x2 tier=5 dur=57 mat=alu spd=-3 sight=4 noaux=1 fx=reg:2 kg=3.05
-    helm_tk_iron | 製板所のしめ面 | 製板面 | kw_face.2 #8d9f92 #613f43 *bars | 20300 | 4 | 固い焼き板が傷口を布ごと押さえる。前も耳もわずかに開くだけだ。 | 2x2 tier=5 dur=74 mat=ceramic spd=-4 face=1 hear=-12 sight=-5 fx=clot:25 kg=3.21
-    helm_tk_medic | 海上医の呼び面 | 海上面 | kw_face.3 #416e8c #e5ceab *note | 62300 | 5 | 横穴を通した面で呼び声を拾い、手当て用の帯をほどく。 | 2x2 tier=5 dur=76 mat=comp spd=-3 face=1 hear=10 fx=med:20 kg=3.41
-    helm_tk_kiln | 炉守の三つ目灯 | 三目灯 | kw_lamp.2 #9a5141 #eed6ae *flame | 70300 | 5 | 顔の前まで届く鉄のひさしが三灯を守り、衝撃も散らす。 | 2x2 tier=5 dur=73 mat=steel spd=-5 lamp=3 face=1 fx=res:3 kg=3.48
-    helm_tk_car | 浮き車の荷役灯 | 荷役灯 | kw_lamp.1 #9d865f #794236 *gear | 25900 | 4 | 二灯の間を荷ひもが通る。両脇を電池で固めて耳が遠い。 | 2x2 tier=5 dur=60 mat=steel spd=-5 noaux=1 hear=-18 lamp=2 fx=carry:5 kg=3.6
+    helm_tk_surf | 投網師の潮聞き | 潮聞き | kw_ears.0 #49637b #e8bd74 *fish | 30500 | 4 | 投げる合図は遠くからでも届く。潮を避ける板で見える所が狭い。 | 2x2 tier=5 dur=61 mat=ceramic spd=-3 hear=10 sight=-6 fx=toss:20 kg=2.32
+    helm_tk_snow | 雪道の暗視かぶと | 雪道帽 | kw_lamp.3 #b4c5ba #355368 *moon | 60000 | 5 | 息が窓を曇らせない二重の通気口がある。暗視のまま長く歩ける。 | 2x2 tier=5 dur=70 mat=titan spd=-2 nv=35 fx=stam:18 kg=2.6
+    helm_tk_angel | 湯治船の窓かぶと | 湯治帽 | kw_bell.2 #9eaaae #665030 *ship | 31000 | 4 | 小窓から沖を見ている間も、額の布で傷がゆっくり閉じる。内側に余白がない。 | 2x2 tier=5 dur=57 mat=alu spd=-3 sight=4 noaux=1 fx=reg:2 kg=3.05
+    helm_tk_iron | 製板所のしめ面 | 製板面 | kw_face.2 #8d9f92 #613f43 *bars | 26500 | 4 | 固い焼き板が傷口を布ごと押さえる。前も耳もわずかに開くだけだ。 | 2x2 tier=5 dur=74 mat=ceramic spd=-4 face=1 hear=-12 sight=-5 fx=clot:25 kg=3.21
+    helm_tk_medic | 海上医の呼び面 | 海上面 | kw_face.3 #416e8c #e5ceab *note | 50000 | 5 | 横穴を通した面で呼び声を拾い、手当て用の帯をほどく。 | 2x2 tier=5 dur=76 mat=comp spd=-3 face=1 hear=10 fx=med:20 kg=3.41
+    helm_tk_kiln | 炉守の三つ目灯 | 三目灯 | kw_lamp.2 #9a5141 #eed6ae *flame | 50000 | 5 | 顔の前まで届く鉄のひさしが三灯を守り、衝撃も散らす。 | 2x2 tier=5 dur=73 mat=steel spd=-5 lamp=3 face=1 fx=res:3 kg=3.48
+    helm_tk_car | 浮き車の荷役灯 | 荷役灯 | kw_lamp.1 #9d865f #794236 *gear | 34000 | 4 | 二灯の間を荷ひもが通る。両脇を電池で固めて耳が遠い。 | 2x2 tier=5 dur=60 mat=steel spd=-5 noaux=1 hear=-18 lamp=2 fx=carry:5 kg=3.6
 
-    helm_tk_ridge | 雲上台の夜探し | 夜探し | kw_lamp.3 #49637b #e8bd74 *eye | 90300 | 5 | 増光した景色を広い窓で追い、暗い箱も見渡せる。ほかの物は頭に着けられない。 | 2x2 tier=6 dur=74 mat=titan spd=-3 sight=5 nv=42 noaux=1 fx=search:18 kg=3.2
-    helm_tk_breaker | 投げ綱の波頭面 | 波頭面 | kw_face.1 #668d9c #e5dfbe *wave | 70100 | 5 | 顔の焼き板が衝撃を横へ送る。後ろの重みで遠投が利く。 | 2x2 tier=6 dur=80 mat=ceramic spd=-3 face=1 fx=res:4,toss:16 kg=3.42
-    helm_tk_gale | 夜舟救護の光冠 | 光冠 | kw_lamp.2 #447a73 #e3d7a9 *heart | 68100 | 5 | 三灯で照らしながら声の出所を拾える。内側の布で傷が少しずつふさがる。 | 2x2 tier=6 dur=83 mat=comp spd=-4 hear=10 lamp=3 fx=reg:2 kg=3.68
-    helm_tk_peak | 塔運びの見台笠 | 見台笠 | kw_brim.3 #536065 #d58b67 *tower | 60800 | 5 | 重い荷を頭の輪で支えたまま遠くを見渡せる。音がこもるのが難点だ。 | 2x2 tier=6 dur=75 mat=titan spd=-4 sight=7 hear=-6 fx=carry:5 kg=3.75
-    helm_tk_arch | 石橋工の山形面 | 山形面 | kw_face.0 #6c5147 #dab16e *mount | 80200 | 5 | 顔の前で鉄の板が山を作る。爆風は分かれて抜け、声は中に届きにくい。 | 2x2 tier=6 dur=85 mat=steel spd=-5 face=1 hear=-12 fx=blast:38 kg=4.18
+    helm_tk_ridge | 雲上台の夜探し | 夜探し | kw_lamp.3 #49637b #e8bd74 *eye | 115000 | 5 | 増光した景色を広い窓で追い、暗い箱も見渡せる。ほかの物は頭に着けられない。 | 2x2 tier=6 dur=74 mat=titan spd=-3 sight=5 nv=42 noaux=1 fx=search:18 kg=3.2
+    helm_tk_breaker | 投げ綱の波頭面 | 波頭面 | kw_face.1 #668d9c #e5dfbe *wave | 84000 | 5 | 顔の焼き板が衝撃を横へ送る。後ろの重みで遠投が利く。 | 2x2 tier=6 dur=80 mat=ceramic spd=-3 face=1 fx=res:4,toss:16 kg=3.42
+    helm_tk_gale | 夜舟救護の光冠 | 光冠 | kw_lamp.2 #447a73 #e3d7a9 *heart | 98000 | 5 | 三灯で照らしながら声の出所を拾える。内側の布で傷が少しずつふさがる。 | 2x2 tier=6 dur=83 mat=comp spd=-4 hear=10 lamp=3 fx=reg:2 kg=3.68
+    helm_tk_peak | 塔運びの見台笠 | 見台笠 | kw_brim.3 #536065 #d58b67 *tower | 91000 | 5 | 重い荷を頭の輪で支えたまま遠くを見渡せる。音がこもるのが難点だ。 | 2x2 tier=6 dur=75 mat=titan spd=-4 sight=7 hear=-6 fx=carry:5 kg=3.75
+    helm_tk_arch | 石橋工の山形面 | 山形面 | kw_face.0 #6c5147 #dab16e *mount | 97000 | 5 | 顔の前で鉄の板が山を作る。爆風は分かれて抜け、声は中に届きにくい。 | 2x2 tier=6 dur=85 mat=steel spd=-5 face=1 hear=-12 fx=blast:38 kg=4.18
   `),
   ...table('aux', `
     aux_tk_pine | 松葉の小耳 | 小耳 | kw_dish.1 #607652 #dcc48f *leaf | 1150 | 1 | 耳元で松葉がかすかな音を拾う。静かに歩ける代わりに息が詰まる。 | hear=14 aim=-6 fx=quiet:15,stam:-14 kg=.06
@@ -252,7 +252,7 @@ export default [
     rig_tk_hook | 飛び綱の投げ着 | 飛綱着 | kw_vest.2 #49637b #e8bd74 *wave | 33400 | 3 | 肩が回るように胸だけ固めた。袋の間から大きく腕を振れる。 | 3x3 grid=4x3 spd=-4 rld=7 tier=3 dur=79 mat=comp fx=toss:17 kg=5.82
     rig_tk_chip | 石割りの防風袋 | 防風袋 | kw_pouch.2 #b57b45 #3f5359 *mount | 23500 | 3 | 腹と脚を守る鉄板の下に袋が続く。爆風に強いが足取りは重い。 | 3x3 grid=4x3 spd=-6 rld=6 tier=2 dur=68 mat=steel cov=belly,legs fx=blast:24 kg=5.9
     rig_tk_camp | 野営医の脚袋 | 脚袋 | kw_pouch.2 #668d9c #e5dfbe *heart | 49500 | 4 | 脚を守る当ての裏に処置台を折り込んだ。しゃがむとすぐ使える。 | 3x3 grid=4x3 spd=-5 rld=8 tier=4 dur=90 mat=comp cov=legs fx=med:23 kg=7.93
-    rig_tk_wharf | 防波堤の替え胴着 | 替胴着 | kw_vest.3 #9a5141 #eed6ae *shield | 74600 | 5 | 首と腕を守る板の下で二つの掛け具が動き、銃の持ち替えを助ける。 | 3x3 grid=4x3 spd=-8 rld=5 tier=6 dur=97 mat=titan cov=arms,neck fx=swap:18 kg=11.64
+    rig_tk_wharf | 防波堤の替え胴着 | 替胴着 | kw_vest.3 #9a5141 #eed6ae *shield | 130000 | 5 | 首と腕を守る板の下で二つの掛け具が動き、銃の持ち替えを助ける。 | 3x3 grid=4x3 spd=-8 rld=5 tier=6 dur=97 mat=titan cov=arms,neck fx=swap:18 kg=11.64
 
     rig_tk_wood | 運材班の大腹箱 | 大腹箱 | kw_drawer.3 #55604d #d8aa5d *mount | 33400 | 3 | 焼き板の腹を棚にして荷を運ぶ。弾を取り出すには箱をずらす。 | 3x3 grid=5x3 spd=-7 rld=-5 tier=3 dur=68 mat=ceramic cov=belly fx=carry:4 kg=7.4
     rig_tk_cleat | 港番の早替え胴 | 早替胴 | kw_vest.3 #536065 #d58b67 *anchor | 54000 | 4 | 腕と腹に厚い鉄が入る。肩の留めが左右に開いて次の銃が出る。 | 3x3 grid=5x3 spd=-6 rld=6 tier=3 dur=98 mat=steel cov=arms,belly fx=swap:16 kg=8.25

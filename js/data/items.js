@@ -106,7 +106,7 @@ export const ITEMS = {
     dmgMul: 0.9, speed: 1100, range: 525, reload: 1.9, equip: 0.42, noise: 390, kick: 0.12,
   },
   dmr_shear: {
-    id: 'dmr_shear', name: 'ミズナギ R56', short: 'ミズナギ', type: 'weapon', w: 4, h: 2, weight: 3.6, value: 19700,
+    id: 'dmr_shear', name: 'ミズナギ R56', short: 'ミズナギ', type: 'weapon', w: 4, h: 2, weight: 3.6, value: 29000,
     rarity: 4, icon: 'dmr', tint: '#a96b46', desc: '潮見の高架通路で使われていた精密射手銃。反動が軽く、次の一発が早い。',
     slot: 'primary', wclass: 'dmr', caliber: '556', mag: 16, rpm: 350, auto: false,
     spread: 1.25, moveSpread: 5.8, bloom: 1.5, bloomMax: 5, bloomRecover: 11,

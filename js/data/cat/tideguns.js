@@ -51,7 +51,7 @@ export default [
     smg_anago | アナゴ 流9 | アナゴ | tg_tob #86674c #495867 *bird | 6800 | 1 | 穴子筒にかかって上がった。刻印はさびて読めず、筒の名で呼ばれている。 | kg=2 cal=9mm mag=21 rpm=700 auto=1 acc=1.1 ctl=.9 han=1.1 dmg=.95 rng=.85 rel=.66 noi=1 tr=slow
     smg_katakuchi | カタクチ 流9 | カタクチ | tg_tob.1 #77867c #473b36 *wave | 11100 | 2 | 船大工が削った肩当ては、濡れた上着の上でも滑りにくい。 | kg=2.7 cal=9mm mag=34 rpm=760 auto=1 acc=1.05 ctl=1.6 han=.68 dmg=1.02 rng=1 rel=.98 noi=1 tr=steady mv=1.1
     smg_mezashi | メザシ 流57 | メザシ | tg_tob.2 #8d704c #443f3f *fish | 10300 | 2 | 三発の弾痕を串で刺したように並べる競技用。 | kg=2.2 cal=57 mag=21 rpm=660 burst=3 acc=1.45 ctl=1.2 han=.88 dmg=1.12 rng=1.1 rel=.72 noi=1.08 tr=bore
-    smg_urume | ウルメ 流57 | ウルメ | tg_tob.3 #687372 #364a4b *flame | 14800 | 3 | 丸いのぞき穴を備える。一発が重く、撃つたびに肩と耳へ返ってくる。 | kg=2.6 cal=57 mag=32 rpm=780 auto=1 acc=1.2 ctl=.75 han=.88 dmg=1.24 rng=1.15 rel=1 noi=1.3 tr=rico
+    smg_urume | ウルメ 流57 | ウルメ | tg_tob.3 #687372 #364a4b *flame | 14800 | 3 | 丸いのぞき穴を備える。一発が重く、撃つたびに肩と耳へ返ってくる。 | kg=2.6 cal=57 mag=32 rpm=780 auto=1 acc=1.2 ctl=.75 han=.88 dmg=1.5 rng=1.15 rel=1 noi=1.3 tr=rico
     smg_bora | ボラ 流9 | ボラ | tg_tob.4 #40595c #9ca69a *crab | 19300 | 4 | 水揚げ場の自警団が使った。浜に放り出しても動く。 | kg=2.4 cal=9mm mag=35 rpm=1000 auto=1 acc=1 ctl=1 han=1 dmg=1.04 rng=1.12 rel=1.45 noi=1.08 tr=sure
     smg_akakaji | アカカジキ 流57 | アカカジ | tg_tob.5 #82734c #4d5e63 *bird | 24500 | 5 | 黒崎の高速艇に固定していた銃。ひと息で弾倉が空になる。 | kg=3.2 cal=57 mag=44 rpm=1130 auto=1 acc=1.2 ctl=1.1 han=1.3 dmg=1.08 rng=1 rel=1.1 noi=.95 tr=spin eq=.8
 

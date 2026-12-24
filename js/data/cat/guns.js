@@ -43,12 +43,12 @@ export default [
     smg_tsuchi     | ツチバチ D45     | ツチバチ   | gun_wsp.2 #57503f #60625a | 9900  | 2 | 11.4mmをゆっくり刻む角ばった銃。泥の岸壁を引きずっても詰まらない。遠くの相手には届かない。 | cal=45 mag=25 rpm=450 acc=.88 ctl=1 han=.92 dmg=1.25 rng=.7 rel=1.45 kg=3.4 tr=sure
     smg_kumabachi  | クマバチ K45     | クマバチ   | gun_wsp.3 #2f3335 #4d4a3c | 11600 | 2 | 円い弾倉に四十五発。羽音の低い大きな蜂で、持って走ると腰が痛くなる。 | cal=45 mag=45 rpm=550 acc=.82 ctl=1.2 han=.66 dmg=1 rng=.9 rel=.95 kg=4.4 tr=pin noi=.9
     smg_jigabachi  | ジガバチ J9      | ジガバチ   | gun_wsp.5 #4f5f62 #363d3f | 14600 | 3 | 銃身を伸ばした見張り用の型。9mmにしては遠くを刺すが、物陰で振り回すには長い。 | cal=9mm mag=28 rpm=600 acc=1.6 ctl=1.1 han=.7 dmg=1 rng=1.45 rel=.9 kg=3.4 4x2 tr=far
-    smg_bekko      | ベッコウ B9      | ベッコウ   | gun_wsp.6 #a0692f #353c3e | 16200 | 3 | 速い回転を制退器で押さえ込んだ改造機。べっ甲色の樹脂は、汐路製作所の売れ残りだそうだ。 | cal=9mm mag=34 rpm=1080 acc=1.1 ctl=1.5 han=1.1 dmg=.88 rng=.92 rel=.76 noi=1.25 kg=2.8 tr=spin
+    smg_bekko      | ベッコウ B9      | ベッコウ   | gun_wsp.6 #a0692f #353c3e | 16200 | 3 | 速い回転を制退器で押さえ込んだ改造機。べっ甲色の樹脂は、汐路製作所の売れ残りだそうだ。 | cal=9mm mag=38 rpm=1290 acc=1.1 ctl=1.5 han=1.1 dmg=1.08 rng=.92 rel=.76 noi=1.25 kg=2.8 tr=spin
     smg_suzume     | スズメバチ S45   | スズメバチ  | gun_wsp.7 #c08a34 #2c3234 | 21500 | 4 | 霧浜工廠の突入隊用。二本つないだ弾倉で息切れを隠す。巣をつつくなら、これを持つ側でいたい。 | cal=45 mag=30 rpm=860 acc=1.1 ctl=1.45 han=1.2 dmg=1.06 rng=.9 rel=1.04 noi=1.15 kg=3.2 tr=topup eq=1.1 rl=1.25
     @ cls=smg fam=trn auto=1 sup=1 noi=0.5
     smg_hime       | ヒメウミツバメ D9 | ヒメツバメ  | gun_trn.1 #54646a #474f50 | 10800 | 2 | 夜釣り船に見せかけた巡視艇の備品。小さく静かで、弾倉も小さい。 | cal=9mm mag=16 rpm=640 acc=1 ctl=1.1 han=1.25 dmg=1.02 rng=1 rel=1.04 kg=1.7 tr=topup rl=1.3 noi=.5
     smg_koshijiro  | コシジロ C45     | コシジロ   | gun_trn.0 #5b6562 #3a4243 | 15200 | 3 | もともと音より遅い11.4mmを消音器に通した銃。聞こえるのは遊底の金属音くらいだ。 | cal=45 mag=20 rpm=450 acc=1.15 ctl=1 han=.82 dmg=1.32 rng=1.15 rel=1.2 kg=3.3 tr=ambush noi=.45
-    smg_kurotsuba  | クロウミツバメ X9 | クロツバメ  | gun_trn.2 #262c2e #1f2527 | 16800 | 3 | つや消しの黒で塗り込めた潜入用。照準器の光まで外から見えない。手入れを怠ると消音器が目詰まりする。 | cal=9mm mag=26 rpm=700 acc=1.5 ctl=1.2 han=1.1 dmg=1.1 rng=1.15 rel=.68 kg=2.7 tr=first noi=.5
+    smg_kurotsuba  | クロウミツバメ X9 | クロツバメ  | gun_trn.2 #262c2e #1f2527 | 16800 | 3 | つや消しの黒で塗り込めた潜入用。照準器の光まで外から見えない。手入れを怠ると消音器が目詰まりする。 | cal=9mm mag=26 rpm=700 acc=1.5 ctl=1.2 han=1.1 dmg=1.38 rng=1.35 rel=.68 kg=2.7 tr=first noi=.5
     smg_anadori    | アナドリ A76     | アナドリ   | gun_trn.3 #4b5540 #3b4244 | 23800 | 4 | 7.62mm短を撃つ消音銃。侮れない重さの弾が、せき払いほどの音で出る。肩への返りは、せき払いでは済まない。 | cal=762s mag=20 rpm=450 acc=1.15 ctl=.68 han=.82 dmg=1.18 rng=1.25 rel=.93 kg=3.8 tr=shove rl=.9 noi=.5
     smg_shirohara  | シロハラ N9      | シロハラ   | gun_trn.4 #a5a698 #495255 | 28500 | 5 | 黒崎精機が十二丁だけ組んだ特別品。通し番号の七番だけ行方が知れない。軽い弾しか使えないのが惜しい。 | cal=9mm mag=32 rpm=940 acc=1.6 ctl=1.5 han=1.25 dmg=1.02 rng=1.25 rel=1.2 kg=2.4 tr=stride mv=1.2 noi=.45
     @ cls=smg fam=tob auto=1
