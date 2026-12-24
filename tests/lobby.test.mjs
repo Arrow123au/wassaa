@@ -171,6 +171,15 @@ both('two come through the door at once and only one place is free: the same one
   }
 });
 
+test('however soon somebody comes after the maker, both see the same list, the maker in front', async () => {
+  for (let ms = 0; ms <= 2000; ms += 100) {
+    const t = town({ seed: ms + 1 }), b = t.page('a'), a = t.page('b');                                                    // the later one has the smaller label
+    await t.run(300); a.lobby.create('port'); while (a.lobby.state !== 'room') await t.run(STEP);
+    await t.run(ms); b.lobby.enter(a.lobby.code); await t.run(3000);
+    for (const p of [a, b]) assert.deepEqual(p.view().places.map((x) => x.name), ['Nb', 'Na'], ms + ' ms, on the page of ' + p.id);
+  }
+});
+
 both('another version is shown, but closed', async (o) => {
   const t = town(o), a = t.page('a'), b = t.page('b', { lobby: { v: 'BETA 2' } }), c = t.page('c', { lobby: { h: 'other' } });
   await t.run(300);

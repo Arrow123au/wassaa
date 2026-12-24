@@ -130,8 +130,10 @@ export class Lobby {
     return out;
   }
   maker(crew) { return crew.reduce((b, p) => (p.mk && (!b || p.mk > b.mk || (p.mk === b.mk && p.id < b.id)) ? p : b), null); }
+  /** The people as they are shown, the maker in front: so two who came almost a second apart see the same list, whichever of them each page takes for the first. */
+  shown(crew) { const lead = this.maker(crew); return lead ? [lead, ...crew.filter((p) => p !== lead)] : crew; }
   /** How somebody is called here: by his call sign, or by his place. */
-  called(p, crew) { return (p && p.n) || NAMELESS + (crew.indexOf(p) + 1 || ''); }
+  called(p, crew) { return (p && p.n) || NAMELESS + (this.shown(crew).indexOf(p) + 1 || ''); }
   opens(p, map) { return !!(p.q >> this.maps.indexOf(map) & 1); }
 
   // ------------------------------------------------------------------ what I do
@@ -350,7 +352,7 @@ export class Lobby {
     const crew = this.crew(t), lead = this.maker(crew), map = lead === me ? this.map : (lead && lead.m) || '';
     return {
       state, code, note, walk, line, map, lead: lead === me, maker: lead ? this.called(lead, crew) : '', ready: me.r, step: this.step(t, crew),
-      places: crew.slice(0, MOST).map((p) => ({
+      places: this.shown(crew).slice(0, MOST).map((p) => ({
         name: this.called(p, crew), me: p === me, lead: p === lead, phone: !!p.d, shut: !p.raid && !!map && !this.opens(p, map),
         state: p.raid ? 'raid' : t - p.heard >= QUIET ? 'quiet' : p === lead ? 'lead' : p.r ? 'ready' : 'busy',
       })),

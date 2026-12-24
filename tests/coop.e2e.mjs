@@ -174,6 +174,12 @@ async function touch(check) {
   const two = await both(check, a, b, 2, 'the second walk');
   check(two.raid === one.raid + 1 && two.seed !== one.seed, 'the second walk: another number, another world', [one, two]);
   await back(b); await people(b, 2, 'raid'); await back(a); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
+  // the walk cannot begin on one of the two pages (App.startParty says no: this save plays in another tab)
+  await b.evaluate(() => { const { App } = window.__fog; window.__start = App.startParty; App.startParty = () => false; });
+  await settled(b); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go')); await a.waitForFunction(() => window.__walks.length === 3);
+  check(await says(b, /いまは出撃できない。別のタブで遊んでいないか確かめる ナギサ .*出撃中 ハヤテ 自分 準備中/), 'one who cannot begin just now stays, and is told why', await text(b));
+  await b.evaluate(() => { window.__fog.App.startParty = window.__start; });
+  await back(a); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
   // what puts it aside, what closes it
   await a.touchscreen.tap(195, 20); await a.waitForTimeout(100);
   check(await a.locator('.co-places').count() === 1, 'in a room a tap on the dark closes nothing');
