@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
 import { SETS } from '../js/data/sets.js';
 import { XP } from '../js/config.js';
+import { NEWS } from '../js/ui/news.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -94,7 +95,8 @@ async function play(width, height) {
     await hub();
     step = 'update';
     await page.waitForSelector('.news-dlg');
-    assert.ok((await page.locator('.news-dlg').textContent()).includes(Object.keys(ITEMS).length.toLocaleString('en-US') + '点'), 'the news tells how many items there are');
+    const bare = (t) => t.replace(/[\s\u200b\u2060|]/g, ''), told = bare(await page.locator('.news-dlg').textContent());      // (its numbers: tests/news.test.mjs)
+    for (const t of [NEWS.title, NEWS.lead, ...NEWS.rows.flat()]) assert.ok(told.includes(bare(t)), 'the card tells: ' + t);
     await shot('news');
     await press('.news-dlg [data-close]');
     step = 'workbench';
