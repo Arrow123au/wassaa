@@ -1171,7 +1171,7 @@ async function newsAndBack() {
   await page.locator('.news-dlg [data-close]').tap();
   await page.evaluate(() => window.__fog.App.show('hub', 'settings'));
   await page.waitForTimeout(900);
-  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.id === '1.0'));
+  check('news: once for a returning player, its button in sight', first && whole && await page.evaluate(() => !document.querySelector('.news-dlg') && window.__fog.G.profile.flags.news === window.__T.M.NEWS.id && window.__T.M.NEWS.title.startsWith('BETA ' + window.__T.M.NEWS.id + '　')));
   await page.locator('[data-st="news"]').tap();
   check('news: again from 設定', await page.evaluate(() => !!document.querySelector('.news-dlg')));
   await page.waitForTimeout(400);
