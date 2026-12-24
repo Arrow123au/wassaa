@@ -7,7 +7,7 @@ import { G, saveState } from '../core/state.js';
 import { Pad } from '../core/pad.js';
 import { on } from '../core/events.js';
 import { esc, fmt } from '../core/util.js';
-import { XP } from '../config.js';
+import { VERSION, XP } from '../config.js';
 import { levelFor, nextLevelXp } from '../game/profile.js';
 import { modalOpen, ph, toast } from './dialog.js';
 import { signed } from './padglyph.js';
@@ -24,7 +24,6 @@ import { hideoutBadge } from './hideoutui.js';
 import { signalTitle } from './signals.js';
 import { watchRoom } from './room.js';
 
-const VERSION = 'BETA 1.1';
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: '取引', tasks: '依頼', records: '記録', settings: '設定' };

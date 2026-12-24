@@ -44,8 +44,8 @@ Simulation events (payload fields):
  loot_open   { target }  loot_close {}
  unlock      { a, phase: 'start'|'tick'|'done'|'cancel', way, c }  a lock is opened, with a key or by force (raid/lock.js)
  pickup      { it }  drop { it }
- switch      { s }  door { a, tx, ty }
- signal      { phase: 'pulse'|'located'|'secured', at, far }  霧中通信. far: one of the others is with it, not the one on this screen
+ switch      { s, a }  door { a, tx, ty }                a: who has done it (null: nobody knows)
+ signal      { phase: 'pulse'|'located'|'secured', at, far, a }  霧中通信. far: one of the others is with it, not the one on this screen; a: who has just switched the receiver on, only with the first pulse
  supply_drop { drop }                                 the supply crate is down and its flare burns (raid/supply.js)
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
  siren       { ex }                                   a switch exit has just opened
@@ -65,6 +65,7 @@ Simulation events (payload fields):
                                                       'down', 'up', 'away' (his page is in the background), 'back', 'lost' (nothing heard of him any more), 'found' (heard again),
                                                       'switch' { s }, 'pay' { ex }, 'vault', 'lock' { c }; and without a: 'alone' (nobody else is left in the raid),
                                                       'cut' (this page has no line; the enemies stand still), 'joined' (it is back), 'solo' (it goes on alone, for good)
- ui_buy      {}                                       a paid exit was opened (cash sound)
+ ui_buy      { ex }                                   a paid exit was opened (cash sound)
+ pocket      { a, c }                                 a rival takes the best piece out of a crate or a body (raid/ai.js)
  render_quality { q, auto, slow }                     the renderer lowered the quality by itself
 */

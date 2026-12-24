@@ -5,7 +5,7 @@
 // page for a film player: the game is heard with the phone on silent too, and another app's music stops. The switch in the settings
 // says so (padAwake). WebKit gives either only to a touch: awakeTouch() belongs into the handler of one.
 const STUCK = 4000;   // ms after which a film that shows nothing is made anew
-let want = false, audio = null;
+let want = false, audio = null, hush = false;
 let lock = null, asking = false, noLock = false, given = false, tries = 0;
 let film = null, refused = false;
 
@@ -43,6 +43,7 @@ function make() {
 }
 
 function play() {
+  if (hush && webkit()) { stop(); return; }
   try {
     const now = performance.now();
     if (film && (film._audio !== (webkit() ? audio : null) || (!film.paused && film.readyState < 2 && now - film._at > STUCK))) { stop(); film.srcObject = null; film = null; }
@@ -64,9 +65,10 @@ function drop() {
   stop();
 }
 
-/** Say once a second whether the screen has to stay on. @param {boolean} on @param {AudioContext|null} ctx the game's, for the silent track */
-export function stayAwake(on, ctx) {
-  want = !!on; audio = ctx || null;
+/** Say once a second whether the screen has to stay on. @param {boolean} on @param {AudioContext|null} ctx the game's, for the silent track
+ *  @param {boolean} quiet not at the price of a film with sound: a phone on silent would begin to be heard */
+export function stayAwake(on, ctx, quiet = false) {
+  want = !!on; audio = ctx || null; hush = quiet;
   if (typeof document === 'undefined') return;
   if (!want) { refused = false; drop(); return; }
   if (asking || lock || document.hidden) return;

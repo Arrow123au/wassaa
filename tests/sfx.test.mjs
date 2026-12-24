@@ -178,11 +178,13 @@ test('events of a raid reach the right sounds', async () => {
     assert.deepEqual(of('decoy', { x: 300, y: 100 }), ['shot']);
     assert.ok(hit(me, { from: foe, broke: true }).includes('bone') && !hit(me, { from: foe }).includes('bone'));
     const box = { x: 100, y: 100, kind: 'safe' };
-    assert.deepEqual(of('unlock', { phase: 'start', way: 'key', c: box }), ['key_turn']);
+    assert.deepEqual(of('unlock', { a: me, phase: 'start', way: 'key', c: box }), ['key_turn']);
     stopped.length = 0;
-    assert.deepEqual(of('unlock', { phase: 'start', way: 'force', c: box }), []);
-    assert.deepEqual(of('unlock', { phase: 'tick', way: 'force', c: box }), ['hit.metal']);
-    assert.deepEqual(of('unlock', { phase: 'done', way: 'force', c: box }), ['lock_break']);
+    assert.deepEqual(of('unlock', { a: me, phase: 'start', way: 'force', c: box }), []);
+    assert.deepEqual(of('unlock', { a: me, phase: 'tick', way: 'force', c: box }), ['hit.metal']);
+    // one of the others is done with his: it is heard, and the scraping of mine goes on
+    { const n = stopped.length; assert.deepEqual(of('unlock', { a: { ...me, kind: 'mate' }, phase: 'done', way: 'pick', c: box }), ['key_turn']); assert.equal(stopped.length, n); }
+    assert.deepEqual(of('unlock', { a: me, phase: 'done', way: 'force', c: box }), ['lock_break']);
     assert.deepEqual(stopped, ['lock:lock_force', 'lock:null']);
     stopped.length = 0;
     G.raid.clouds.push({ id: 7, kind: 'fire', x: 1, y: 2 }, { id: 8, kind: 'smoke', x: 1, y: 2 });

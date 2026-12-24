@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { VERSION } from '../js/config.js';
 import { NEWS, newsDue } from '../js/ui/news.js';
 import { newProfile, migrate } from '../js/game/profile.js';
 import { ITEMS } from '../js/data/items.js';
@@ -52,9 +53,12 @@ test('the card tells of all parts of the version: the goods, where they are foun
 
 test('the version is the same in all places that name it', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-  for (const f of ['js/main.js', 'js/ui/screens.js', 'js/ui/settingsui.js', 'js/ui/news.js']) {
-    const found = [...read(f).replace(/(^|\s)\/\/.*$/gm, '').matchAll(/BETA (\d\.\d)/g)].map((m) => m[1]);
-    assert.ok(found.length > 0, f);
-    assert.deepEqual([...new Set(found)], [NEWS.id], f);
+  assert.equal(VERSION, 'BETA ' + NEWS.id);
+  assert.ok(NEWS.title.startsWith(VERSION), NEWS.title);
+  // it stands in js/config.js, and everybody else reads it there
+  for (const f of ['js/main.js', 'js/ui/screens.js', 'js/ui/settingsui.js', 'js/ui/coopui.js']) {
+    const code = read(f).replace(/(^|\s)\/\/.*$/gm, '');
+    assert.ok(!/BETA \d/.test(code), f);
+    assert.match(code, /import \{[^}]*\bVERSION\b[^}]*\} from '(\.|\.\.)\/config\.js'/, f);
   }
 });

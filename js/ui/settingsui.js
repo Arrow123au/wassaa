@@ -15,6 +15,7 @@ import { Keys, KEY_MAP } from '../core/keys.js';
 import { PadNav } from './padnav.js';
 import { showLine } from './lineui.js';
 import { lineThere } from '../net/room.js';
+import { VERSION } from '../config.js';
 
 const pct = (v) => Math.round(v * 100) + '%';
 function settingDefs(opts) {
@@ -199,10 +200,10 @@ export function settingsHTML(opts = {}) {
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  if (!opts.inRaid && (lineThere() || G.dev)) h += '<section class="st-sec"><h3 class="st-h">4人で遊ぶ準備</h3><div class="st-row"><span class="st-lab">' + ph('回線を|確かめる') + '<span class="st-note">' + ph('まだ一緒には遊べない。|できるかどうかを、|2台で試す') +
+  if (!opts.inRaid && (lineThere() || G.dev)) h += '<section class="st-sec"><h3 class="st-h">仲間と遊ぶ</h3><div class="st-row"><span class="st-lab">' + ph('回線を|確かめる') + '<span class="st-note">' + ph('もう1台の端末や|仲間の端末との、|遅れと途切れを測る') +
     '</span></span><button class="btn small" type="button" data-st="line">試す</button></div></section>';
   if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('BETA ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div></section>';
-  h += '<p class="st-credit">' + tx('FOGLINE BETA 1.1　「十三番船の灯」はブラウザで合成。「岬の灯」は録音。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機と星読み盤の絵は OpenAI、商人6人の肖像と港の背景は Canva で制作。') + '</p>';
+  h += '<p class="st-credit">' + tx('FOGLINE ' + VERSION + '　「十三番船の灯」はブラウザで合成。「岬の灯」は録音。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機と星読み盤の絵は OpenAI、商人6人の肖像と港の背景は Canva で制作。') + '</p>';
   return h + '</div>';
 }
 

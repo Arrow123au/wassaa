@@ -21,6 +21,7 @@ import { landing, showThrow } from '../raid/throw.js';
 import { handTrait } from '../raid/traits.js';
 import { idOf, numberOf, throwNumber, throwOf } from './catalog.js';
 import { SEATS, cleanName } from './codec.js';
+import { World, packWorld } from './coworld.js';
 import { Link, TOP } from './link.js';
 
 /** px that a figure may be moved in a frame of dt s to where it should be: more than anybody can run, but not so many at once that it looks like a jump. */
@@ -59,13 +60,6 @@ export function partyRaid(profile, { map, seed, party, seat = 0, trial = false }
   return new Raid({ ...more, mapDef: MAPS[map], seed, inv: p.loadout, profile: p, party, seat, trial: !!trial });
 }
 
-// ------------------------------------------------------------------ the world
-/** What there is without coworld.js: nobody moves the enemies for a guest, and of the world a host tells only the time. */
-class Still { constructor(raid) { this.raid = raid; } show() {} hear() { return false; } lead() { this.raid.world = 'own'; } follow() { this.raid.world = 'shown'; } end() {} }
-let parts = { World: Still, packWorld: (raid) => ({ t: raid.t, foes: [], later: [] }) }, asked = null;
-/** Fetches coworld.js. Asked for as soon as a room compares its worlds, so that it is here when the raid begins. */
-export const fetchWorld = () => (asked ??= import('./coworld.js').then((m) => { parts = m; }, () => { asked = null; }));
-
 // ------------------------------------------------------------------ what goes out
 /** What I am busy with, as a word of ME.act. The receiver last: one can do anything beside it, but who only stays there has his reason. */
 function actOf(raid) {
@@ -100,11 +94,10 @@ export class CoRaid {
    * raid   just built (partyRaid), before its first step
    * go     what the room has agreed on: { room, seats, me, names, raid } (App.startParty)
    * clock  () => s that runs on evenly; date: () => ms of the day, which runs on where the device sleeps and the clock stands still
-   * world  { World, packWorld }, for a test; otherwise what fetchWorld() has brought
    */
-  constructor({ raid, go, clock = () => performance.now() / 1000, date = Date.now, world = null }) {
+  constructor({ raid, go, clock = () => performance.now() / 1000, date = Date.now }) {
     const { room, seats, me, names = [] } = go, now = clock();
-    Object.assign(this, { raid, room, clock, date, given: world, name: cleanName(names[me]) });
+    Object.assign(this, { raid, room, clock, date, name: cleanName(names[me]) });
     this.away = this.alone = this.empty = false;                 // my page is in the background; I go on without the others, for good; it has been said that nobody else is left
     this.awake = this.before = now; this.day = date();           // since when I listen; the frame before this one, by both clocks
     this.cuts = this.rtt = 0; this.timed = -Infinity;
@@ -116,15 +109,8 @@ export class CoRaid {
     for (const { a } of this.others) a.name = cleanName(names[a.seat]) || '同業者' + (a.seat + 1);
     raid.overheard = (kind, r) => { const k = NOISES.findIndex((x) => x[0] === kind); if (k >= 0) this.link.tell('noise', { kind: k, r }); };
     this.offs = [on('shot', (e) => { if (e.a === raid.player) this.link.shoot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); })];
-    this.attach();
-  }
-
-  /** What moves the enemies: there from the start, or it has just come (then it has not heard who moves them). */
-  attach() {
-    const { raid, link } = this, { World, packWorld } = this.using = this.given || parts;
-    this.world?.end();
-    this.pack = packWorld;
-    this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me: link.me });
+    const { link } = this;
+    this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me });
     if (raid.world === 'shown') this.world.follow();
   }
 
@@ -141,7 +127,7 @@ export class CoRaid {
         gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
         skill: Math.max(0, SKILL.indexOf(p.aiSkill)), loud: p.footfall(handTrait(p, p.weaponDef())), seen: 1,
       },
-      name: this.name, world: lead ? this.pack(raid) : null,
+      name: this.name, world: lead ? packWorld(raid) : null,
     };
   }
   /** g: what has just left my hand (raid.thrown). */
@@ -165,7 +151,6 @@ export class CoRaid {
   frame(dt) {
     const { raid, link } = this;
     if (this.date() - this.day > NAP && !this.away) this.hide(false);
-    if (this.using !== (this.given || parts)) this.attach();
     for (const o of this.others) if (o.n < WARM) this.warm(o);
     const news = link.frame(), now = link.now;
     if (now - this.before > 1) this.listen(now);

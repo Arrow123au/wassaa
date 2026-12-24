@@ -381,7 +381,7 @@ test('an enemy throws what he carries, once; a rival takes the same piece here; 
   // locks: I am at one, somebody else opens it, or another one
   const p = raid.player, [one, two] = raid.locks.map((x, i) => [x, i]).filter(([x]) => isLocked(x)), cries = []; on('unlock', (e) => cries.push([e.phase, e.a === p]));
   p.x = one[0].x; p.y = one[0].y; startUnlock(raid, one[0]); g.near(2, two[0]); g.hear('lock', { seat: 2, n: two[1] }); assert.ok(!isLocked(two[0]) && raid.unlocking);
-  g.near(2, one[0]); g.hear('lock', { seat: 2, n: one[1] }); assert.ok(!isLocked(one[0]) && !raid.unlocking); assert.deepEqual(cries, [['start', true], ['cancel', true], ['done', false]]); assert.equal(raid.stats.unlocked || 0, 0); calm();
+  g.near(2, one[0]); g.hear('lock', { seat: 2, n: one[1] }); assert.ok(!isLocked(one[0]) && !raid.unlocking); assert.deepEqual(cries, [['start', true], ['done', false], ['cancel', true], ['done', false]]); assert.equal(raid.stats.unlocked || 0, 0); calm();
 });
 
 test('the crate stands where the host says, burns as long as his, and never comes down on me', () => {

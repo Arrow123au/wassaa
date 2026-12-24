@@ -117,7 +117,7 @@ const TYPES = Object.entries({
   switch: { n: num(2) },
   pay: { exit: must(exit) },
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes
-  box: { n: must(nth(9, 511)) },                                                 // a rival has emptied it
+  box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
   died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), ...place },   // with the place, so that he lies at the same spot on every page
   toss: { kind: num(7), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
   noise: { kind: num(4), r: num(6, 32) },

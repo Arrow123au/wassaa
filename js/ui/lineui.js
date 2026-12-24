@@ -17,7 +17,7 @@ function row(o) {
 
 /** Opens the sheet; resolves when it is closed. */
 export async function showLine() {
-  const s = sheet('<h3 class="dlg-title">' + ph('回線を確かめる') + '</h3><p class="dlg-sub">' + tx('4人で遊ぶ機能を作るための試し。もう1台の端末や、招待した人の端末でも、この画面を開く。') + '</p>' +
+  const s = sheet('<h3 class="dlg-title">' + ph('回線を確かめる') + '</h3><p class="dlg-sub">' + tx('一緒に遊べる回線かどうかを測る。もう1台の端末や、招待した人の端末でも、この画面を開く。') + '</p>' +
     '<div class="lnt scroll" aria-live="off"><p class="lnt-say" role="status">' + ph('つないでいる…') + '</p></div><div class="dlg-row"><button class="btn primary" type="button" data-close>閉じる</button></div>', { cls: 'line-dlg', label: '回線を確かめる' });
   if (!s.root) return;
   const box = s.root.querySelector('.lnt');

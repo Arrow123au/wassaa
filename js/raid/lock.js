@@ -88,7 +88,7 @@ export function wearOut(raid, it) {
 export function unlockedBy(raid, c, by) {
   if (raid.unlocking?.c === c) stopUnlock(raid);
   c.lock.open = true;
-  if (by && !raid.unlocking) emit('unlock', { a: by, phase: 'done', way: 'pick', c });   // (while I am at another one the sound of that goes on: soundscape.js)
+  if (by) emit('unlock', { a: by, phase: 'done', way: 'pick', c });
 }
 
 export function updateUnlock(raid, dt) {

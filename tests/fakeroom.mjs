@@ -79,4 +79,5 @@ export function handClock() {
 export const inBrowser = (net = {}) => `(() => { const makeRoom = ${makeRoom}; const c = new BroadcastChannel('fakeroom');
   const bus = { post: (m) => c.postMessage(m), on: (f) => c.addEventListener('message', (e) => f(e.data)) }, clock = { now: () => performance.now(), after: (ms, fn) => setTimeout(fn, ms) };
   let room = null; const peer = Math.random().toString(36).slice(2, 12);
+  addEventListener('pagehide', () => { if (room) room.leave(); });                 // a closed page is gone at once
   window.claude = { use: async (n) => (n === 'room' ? (room = room || makeRoom({ bus, clock, peer, net: ${JSON.stringify(net)} })) : null) }; })();`;

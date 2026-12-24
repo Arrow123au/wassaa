@@ -1469,6 +1469,8 @@ function updateCenter(raid, dt) {
     if (k === 'kia') {
       const f = raid.stats && raid.stats.killer;
       note = deathText(f, raid.map.id, raid.stats && raid.stats.how);
+    } else if (raid.trial && k === 'mia') {                // nobody is missing: the time is up, or he has had enough
+      big = '試し歩き終了'; sub = ''; note = raid.timeLeft > 0 ? '' : '時間になった';
     } else if (k === 'mia') {
       big = '行方不明'; sub = 'MIA';
       note = raid.tideKilled || (raid.stats && raid.stats.killer === 'tide') ? '白潮に呑まれた' : '霧の中に消えた';
@@ -2729,7 +2731,7 @@ function beginRaid(raid, intro) {
   if (raid.party && raid.party.length > 1) mates = Mates.begin(raid, LENT);
   if (intro) {
     showIntro(raid);
-    tips = !!(G.profile && G.profile.flags && G.profile.flags.tutorial);
+    tips = !raid.trial && !!(G.profile && G.profile.flags && G.profile.flags.tutorial);
     tipIdx = -1; tipT = 0; tipWait = 0.9;
   }
   syncLayout(true);

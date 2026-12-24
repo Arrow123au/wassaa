@@ -33,7 +33,7 @@ const DOING = table({ heal: busy('手当て中'), search: busy('漁り中'), unl
 function stateOf(m) {
   const a = m.a;
   if (a.dead) return DEAD;
-  if (a.left) return m.quit ? QUIT : OUT;
+  if (a.left) return a.gone === 'lost' ? PARTED : m.quit ? QUIT : OUT;
   if (aloneT) return PARTED;
   return a.down ? DOWN : a.silent > 0 ? SILENT : a.away ? AWAY : DOING[a.doing] || FINE;
 }
@@ -110,6 +110,7 @@ function happened(e) {
   if (e.phase === 'joined' || e.phase === 'solo' || e.phase === 'alone') { ofLine(e.phase); return; }
   const m = mates.find((q) => q.a === e.a), say = SAY[e.phase];
   if (!m || !say) return;
+  if ((e.phase === 'back' || e.phase === 'found') && (aloneT || LAST.has(m.told.life))) { aloneT = 0; lineTold = m.told.life = ''; m.quit = false; }   // a page that was given up is there again
   // the same thing twice is told once: of how he is the last word counts, of what he did the thing it was done to
   const kind = STATUS[e.phase], thing = kind ? null : thingOf(e);
   if (LAST.has(m.told.life) || (kind ? m.told[kind] === e.phase : m.done.has(thing))) return;

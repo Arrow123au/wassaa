@@ -14,7 +14,7 @@ import { newItem, def } from './game/itemutil.js';
 import { rollLoadout } from './data/loot.js';
 import { Raid } from './raid/raid.js';
 import { worldHash } from './raid/party.js';
-import { CoRaid, canBegin, fetchWorld, partyRaid } from './net/coraid.js';
+import { CoRaid, canBegin, partyRaid } from './net/coraid.js';
 import { Input } from './core/input.js';
 import { Pad } from './core/pad.js';
 import { Keys } from './core/keys.js';
@@ -31,9 +31,9 @@ import { Coach } from './ui/coach.js';
 import { PadNav } from './ui/padnav.js';
 import { addPlaces } from './ui/padplaces.js';
 import { clamp, esc, fmt, fmtTime, makeRng } from './core/util.js';
-import { ECON } from './config.js';
+import { inRoom } from './ui/coopui.js';
+import { ECON, VERSION } from './config.js';
 
-const VERSION = 'BETA 1.1';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 
@@ -207,9 +207,9 @@ async function startRaid(opts = {}) {
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
-      party: G.dev ? clamp(G.params.party | 0, 1, 4) : 1,
+      party: G.dev ? clamp(G.params.party | 0, 1, 4) : 1, seat: G.dev ? clamp(G.params.seat | 0, 0, clamp(G.params.party | 0, 1, 4) - 1) : 0,
     });
-    // ?dev=1&party=2 (to 4): the others stand beside me in the gear of a rival, so that the picture can be looked at
+    // ?dev=1&party=2 (to 4): the others stand beside me in the gear of a rival, so that the picture can be looked at; &seat=1 (to 3): as somebody else than the first sees it
     for (const a of raid.party) if (a.remote) { Object.assign(a.inv, rollLoadout('rival', makeRng(raid.seed + a.seat))); a.syncFromInv(); }
   } catch (e) {
     reportError(e, 'raid');
@@ -252,7 +252,6 @@ let party = null;          // { co, over (App.startParty), quit: he has left thr
 
 /** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. */
 function partyHash(g) {
-  fetchWorld();            // it will soon be needed
   const raid = G.profile && safe(() => partyRaid(G.profile, g), 'party.hash');
   return raid ? worldHash(raid) : 0;
 }
@@ -273,7 +272,6 @@ function startParty(go, over) {
     co = new CoRaid({ raid, go });
   } catch (e) { reportError(e, 'party'); return false; }
   party = { co, over, quit: false, shut: -1e9 };
-  fetchWorld();
   if (hidden) partyAway(true);
   addEventListener('beforeunload', lastWords);
   unlockAudio();
@@ -454,7 +452,8 @@ function padFrame(now, dt) {
   PadNav.update(dt, now);
   if (now - padCheck > 1000) {
     padCheck = now;
-    stayAwake(Pad.state.used && !hidden && awakeOn && (now - padT < AWAKE_MS || (!!G.raid && !(paused && raidStops()))), Audio.ctx);
+    const pad = Pad.state.used && (now - padT < AWAKE_MS || (!!G.raid && !(paused && raidStops())));
+    stayAwake(!hidden && awakeOn && (pad || inRoom()), Audio.ctx, !pad);      // who waits for his friends does not touch the phone either
     padDark = padDark < 0 || !awakeWaits() ? Math.min(padDark, 0) : padDark + 1;   // -1: said once
     if (padDark > 3) { padDark = -1; App.toast('画面が暗くならないよう、一度触れる', 'info'); }
   }

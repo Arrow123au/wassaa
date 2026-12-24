@@ -50,14 +50,14 @@ export function initSoundscape() {
   });
   on('hit', (e) => { if (e.broke && isPlayer(e.target)) play('bone', { delay: 0.06 }); });
   // a lock: the key turns, a tool scrapes, or somebody goes at it with force
-  on('unlock', ({ phase, way, c }) => {
+  on('unlock', ({ a, phase, way, c }) => {
     if (!c) return;
-    const o = at(c.x, c.y, { occluded: false });
+    const o = at(c.x, c.y, { occluded: false }), mine = isPlayer(a);      // the scraping is only ever mine: one of the others may be done while I am still at it
     if (phase === 'start') {
-      if (way === 'key') play('key_turn', o); else { lock = 'lock'; loop(lock, 'lock_force', { ...o, vol: way === 'force' ? 1.1 : 0.4 }); }
+      if (way === 'key') play('key_turn', o); else if (mine) { lock = 'lock'; loop(lock, 'lock_force', { ...o, vol: way === 'force' ? 1.1 : 0.4 }); }
     } else if (phase === 'tick' && way === 'force') play('hit.metal', { ...o, vol: 0.8 });
     else if (phase === 'done' || phase === 'cancel') {
-      if (lock) { loop(lock, null); lock = ''; }
+      if (lock && mine) { loop(lock, null); lock = ''; }
       if (phase === 'done') { if (way === 'force') play('lock_break', o); else play(way === 'key' ? 'switch' : 'key_turn', { ...o, vol: 0.6 }); }
     }
   });

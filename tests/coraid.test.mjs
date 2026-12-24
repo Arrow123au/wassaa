@@ -13,11 +13,10 @@ import { newItem } from '../js/game/itemutil.js';
 import { newProfile } from '../js/game/profile.js';
 import { numberOf, throwNumber } from '../js/net/catalog.js';
 import { TICKS } from '../js/net/codec.js';
-import { CoRaid, canBegin, fetchWorld, partyRaid } from '../js/net/coraid.js';
+import { CoRaid, canBegin, partyRaid } from '../js/net/coraid.js';
 import { worldHash } from '../js/raid/party.js';
 import { handClock, makeRoom, memoryBus } from './fakeroom.mjs';
 
-await fetchWorld();
 const NAMES = ['ミナト', 'シオ', '', 'トバリ'], JUMP = 12;
 const hands = () => { const set = new Set(); return { set, state: { move: { x: 0, y: 0 }, aim: { x: 0, y: 0 } }, pressed: (k) => set.delete(k) }; };
 const profile = (more = {}) => { const p = newProfile(); p.flags.tutorial = false; p.level = 10; return Object.assign(p, more); };

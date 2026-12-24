@@ -205,7 +205,7 @@ export function initPresent() {
 /** The picture runs on for a second after the end; a sound that is started then would go on in the hub. */
 const going = (raid) => raid.state === 'play' || raid.state === 'dying';
 
-let lastBeat = -1, lastMuffle = -1, lastTide = 0, breathT = 0, winded = false;
+let lastBeat = -1, lastMuffle = -1, lastTide = 0, breathT = 0, winded = false, hissing = false;
 
 /**
  * Per-frame presentation update (listener position, heartbeat, muffling, particles).
@@ -247,7 +247,7 @@ export function present(raid, dt, paused) {
     FX.trails(raid.bullets);
     FX.update(dt);
     const sd = raid.supplyDrop;
-    if (sd && going(raid)) Audio.loop('supply', sd.active ? 'flare' : null, sd);
+    if ((sd || hissing) && going(raid)) { Audio.loop('supply', sd?.active ? 'flare' : null, sd || undefined); hissing = !!sd; }   // (another page's world may take the crate away again: supply.js lift)
     // it dies down over its last seconds; nothing to paint while it is far off the screen
     if (sd?.active && d2(sd.x, sd.y) < 1200 * 1200) {
       const x = sd.x + SUPPLY.flare[0], y = sd.y + SUPPLY.flare[1];
@@ -258,7 +258,7 @@ export function present(raid, dt, paused) {
 
 /** Per-raid setup for presentation modules (call after FX.reset at raid start). */
 export function presentBegin(raid) {
-  lastBeat = -1; lastMuffle = -1; breathT = 0; winded = false; resetSoundscape();
+  lastBeat = -1; lastMuffle = -1; breathT = 0; winded = hissing = false; resetSoundscape();
   try { Audio.setRain(raid.cond && raid.cond.fog === 'rain' ? 1 : 0); } catch (e) { /* ignore */ }   // before the ambience of the map starts
   fx(() => FX.setCollider((x, y) => raid.map.blocksMove(Math.floor(x / 32), Math.floor(y / 32))));
 }

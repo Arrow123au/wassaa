@@ -5,6 +5,7 @@ import { App } from '../core/app.js';
 import { converting } from '../core/keys.js';
 import { G } from '../core/state.js';
 import { esc, fmtTime } from '../core/util.js';
+import { VERSION } from '../config.js';
 import { MAPS } from '../data/maps.js';
 import { exitParticle } from '../data/tasks.js';
 import { listPrint } from '../net/catalog.js';
@@ -14,8 +15,7 @@ import { CALM, RATE } from '../net/link.js';
 import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
 import { joinNamed, lineThere, openLobby } from '../net/room.js';
 import { modalOpen, ph, tx } from './dialog.js';
-import { setHTML, sheet, svg } from './kitui.js';
-import { NEWS } from './news.js';
+import { isTouch, setHTML, sheet, svg } from './kitui.js';
 
 const BEAT = 250, TWICE = 400;                                   // ms: a look at the others; the second half of a double tap is no change of mind
 const ASIDE = 'aside';
@@ -54,7 +54,7 @@ export async function showCoop() {
   if (!room) { barred = true; draw(); return; }
   const p = G.profile, maps = Object.keys(MAPS);
   lobby = new Lobby({
-    lobby: room, join: (name) => joinNamed(room, name), now: clock, v: NEWS.id, h: listPrint(), d: [1, 3].includes(deviceKind()), name: p.flags.callsign,
+    lobby: room, join: (name) => joinNamed(room, name), now: clock, v: VERSION, h: listPrint(), d: [1, 3].includes(deviceKind()), name: p.flags.callsign,
     maps, open: maps.filter((id) => p.level >= (MAPS[id].minLevel ?? 1)), hash: (g) => App.partyHash(g), start: depart,
   });
   timer = setInterval(beat, BEAT);
@@ -88,7 +88,8 @@ function raise() {
   });
   draw();
 }
-const inRoom = () => !!lobby && lobby.state === 'room';
+/** In a room with others, or waiting for them (js/main.js keeps the screen on). */
+export const inRoom = () => !!lobby && lobby.state === 'room';
 /** Out of the way for a while. */
 function aside() { const it = s; s = null; if (it) it.close(ASIDE); }
 
@@ -236,7 +237,7 @@ const FRAME = {
     '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(G.profile.flags.callsign) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
     '</section></div><div class="dlg-row"></div>',
   room: () => '<header class="co-h"></header><div class="co-top" role="status"></div><div class="co-b scroll" data-sk="co"><section class="co-walk"></section><ol class="co-places"></ol><section class="co-to"></section>' +
-    '<p class="co-foot">' + tx('仲間と出撃中は止まらない。メニューを開いても時間と敵は動く。') + '</p></div><footer><div class="co-step" role="status"></div><div class="dlg-row"></div></footer>',
+    '<p class="co-foot">' + tx('仲間と出撃中は止まらない。メニューを開いても時間と敵は動く。') + (isTouch() ? '<br>' + tx('端末の画面が消えると部屋から外れ、つけると戻る。') : '') + '</p></div><footer><div class="co-step" role="status"></div><div class="dlg-row"></div></footer>',
 };
 const PARTS = {
   wait: { '.co-bar': () => (barred ? tx('この開き方では使えない。作った人に招待してもらい、claude.ai にログインして開く。') : ph('つないでいる…')) },

@@ -276,7 +276,7 @@ async function looks(check) {
   const ctx = await town({ latency: 20, jitter: 0 }), a = await open(ctx, 390, 844, 'ナギサ'), low = await open(ctx, 390, 844, 'ハヤテ', 1), g = await ctx.newPage();
   // people made up: a page that only talks, in as many voices as needed, once a second
   await g.goto(ORIGIN + '/css/coop.css');
-  const print = await a.evaluate(async () => ({ v: (await import('./js/ui/news.js')).NEWS.id + '/' + (await import('./js/net/codec.js')).PROTOCOL, h: (await import('./js/net/catalog.js')).listPrint(), door: (await import('./js/net/codec.js')).roomName('') }));
+  const print = await a.evaluate(async () => ({ v: (await import('./js/config.js')).VERSION + '/' + (await import('./js/net/codec.js')).PROTOCOL, h: (await import('./js/net/catalog.js')).listPrint(), door: (await import('./js/net/codec.js')).roomName('') }));
   await g.evaluate(([src, print]) => {
     const who = window.who = {}, voice = () => { (0, eval)(src); return window.claude.use('room'); };
     const age = (w) => Math.round((performance.now() - w.at) / 100) / 10;                            // j: how long he has been in the room
