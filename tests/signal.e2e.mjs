@@ -122,7 +122,7 @@ async function exercise(width, height, map) {
     await action('map', 'm');
     await press('.hm-signal');
     await has(() => window.__fog.G.raid.signal.tracking && !window.__fog.HUD.mapOpen());
-    await press('.ht-guide');
+    if (mobile) await press('.ht-guide'); else await page.keyboard.press('KeyN');   // with a mouse a click on the HUD is a shot
     await has(() => !window.__fog.G.raid.signal.tracking);
     await go('radio');
     await has(() => window.__fog.G.raid.interactTarget?.type === 'receive');

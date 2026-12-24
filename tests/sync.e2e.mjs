@@ -2,7 +2,7 @@
 // Usage: node tests/sync.e2e.mjs [--port=8781]   (PASS/FAIL per check; exit 1 on failure)
 // Covers: empty cloud upload, starter never uploaded, settings-only changes never beat cloud progress,
 // a late cloud answer before deploy, live follow between devices, no swap under a running raid,
-// the conflict dialog (both choices), two tabs sharing localStorage, interrupted raids, and an update of the game while it is played.
+// the conflict dialog (both choices), two devices that save in the same moment, two tabs sharing localStorage, interrupted raids, and an update of the game while it is played.
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -43,8 +43,8 @@ const INIT = `(() => {
 
 const browser = await chromium.launch();
 const pages = [];
-const store = { docs: new Map(), sets: [], cfg: { delay: 300 } };
-const resetStore = (delay = 300) => { store.docs.clear(); store.sets.length = 0; store.cfg.delay = delay; };
+const store = { docs: new Map(), sets: [], cfg: { delay: 300 }, lag: {} };   // lag: how long a write of that device takes to arrive (ms)
+const resetStore = (delay = 300) => { store.docs.clear(); store.sets.length = 0; store.cfg.delay = delay; store.lag = {}; };
 
 async function device(label, prof, { live = true, ctx = null } = {}) {
   const opts = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 };
@@ -55,11 +55,15 @@ async function device(label, prof, { live = true, ctx = null } = {}) {
       if (op === 'cfg') return store.cfg;
       if (op === 'get') return store.docs.has(p) ? store.docs.get(p) : null;
       if (op === 'set') {
+        if (store.lag[label]) return new Promise((r) => setTimeout(r, store.lag[label])).then(put);
+        return put();
+      }
+      return null;
+      function put() {
         store.docs.set(p, data); store.sets.push(label);
         for (const pg of pages) if (pg._label !== label && pg._live && !pg.isClosed()) setTimeout(() => pg.evaluate((q) => window.__fakePush && window.__fakePush(q), p).catch(() => {}), 60);
         return true;
       }
-      return null;
     });
     await ctx.addInitScript(INIT);
   }
@@ -194,6 +198,40 @@ await b.waitForTimeout(1500);
 check(JSON.stringify(await prof(b)).includes('"raids":9') && JSON.stringify(cloud()) === JSON.stringify(aCloud), 'choosing the cloud adopts it', JSON.stringify(await prof(b)));
 await closeAll();
 
+// 6b. two devices save in the same moment: each finds the cloud as it was, the slower one writes over the other without having
+// seen it (there are no transactions). The one that was written over must ask instead of just taking over the other copy
+{
+  const cross = async (then) => {
+    resetStore(); store.docs.set(DOC, legacyDoc(PROG));
+    a = await device('A', PROG); b = await device('B', PROG); await settle(a); await settle(b);
+    for (const [d, by] of [[a, 1000], [b, 20]]) { await d.evaluate((n) => { window.__fog.G.profile.credits += n; window.__fog.App.save(); }, by); await a.waitForTimeout(1900); }
+    const start = cloud().credits;                                  // both have saved once and stand at the same copy
+    store.sets.length = 0; store.lag = { B: 2500 };
+    await b.evaluate(() => { window.__fog.G.profile.credits += 300; window.__fog.App.save(); });
+    await a.waitForTimeout(700);
+    await a.evaluate(() => { window.__fog.G.profile.credits += 5000; window.__fog.App.save(); });
+    await a.waitForTimeout(4500);
+    const said = [await modalText(a), await modalText(b)].map((t) => /セーブデータが2つあります/.test(t)), sets = store.sets.join('');
+    store.lag = {};
+    const out = await then(start, said, sets);
+    await closeAll();
+    return out;
+  };
+  await cross(async (start, said, sets) => {
+    check(sets === 'AB' && said[0] && !said[1], 'two devices save in the same moment: the one that was written over asks', JSON.stringify([sets, said, start, (await prof(a)).credits, cloud().credits]));
+    await tapText(a, '#modal .dlg-row button', 'この端末のデータ').catch(() => {});
+    await a.waitForTimeout(2200);
+    check(cloud().credits === start + 5000 && (await prof(a)).credits === start + 5000 && (await prof(b)).credits === start + 5000, 'its copy goes on, also on the other device', JSON.stringify([start, cloud().credits, (await prof(a)).credits, (await prof(b)).credits]));
+  });
+  await cross(async (start) => {
+    await tapText(a, '#modal .dlg-row button', 'クラウドのデータ').catch(() => {});
+    await a.waitForTimeout(2200);
+    check(cloud().credits === start + 300 && (await prof(a)).credits === start + 300 && !(await modalText(a)) && !(await modalText(b)), 'or the other one, and nobody asks again', JSON.stringify([start, cloud().credits, (await prof(a)).credits, await modalText(b)]));
+    for (const [d, by] of [[b, 7], [a, 9], [b, 11]]) { await d.evaluate((n) => { window.__fog.G.profile.credits += n; window.__fog.App.save(); }, by); await a.waitForTimeout(1900); }
+    check(cloud().credits === start + 327 && (await prof(a)).credits === start + 327 && (await prof(b)).credits === start + 327 && !(await modalText(a)) && !(await modalText(b)), 'then both follow each other as before', JSON.stringify([cloud().credits, start]));
+  });
+}
+
 // 7. two tabs (shared localStorage, no cloud): a background tab never clobbers the other tab's raid
 {
   const opts = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 };
@@ -261,9 +299,10 @@ await closeAll();
   resetStore();
   const r = await device('U', PROG);
   await settle(r);
-  /** Reload the way the runtime does after an update; `edit` changes what it hands over. */
-  const update = async (edit = '') => {
+  /** Reload the way the runtime does after an update; `edit` changes what it hands over; `then`: what happens between that and the reload. */
+  const update = async (edit = '', then = null) => {
     await r.evaluate((e) => { const s = JSON.parse(JSON.stringify(window.__snapshot())); new Function('s', e)(s); sessionStorage.setItem('__hot', JSON.stringify(s)); }, edit);
+    if (then) await then();
     await r.reload({ waitUntil: 'load' });
     await r.waitForFunction(() => window.__fogBooted === true, null, { timeout: 10000 });
     await r.waitForTimeout(900);
@@ -291,7 +330,8 @@ await closeAll();
   const older = await update('s.profile.credits = 1; s.profile.savedAt -= 60e3;');
   check(older.credits === before.credits && !/中断/.test(older.toast), 'a snapshot older than the local save never replaces it', JSON.stringify(older));
   await fight();
-  const stale = await update('s.at -= 600e3;');
+  // the page has played on since then: the fight is noted anew
+  const stale = await update('s.at -= 600e3;', () => r.waitForFunction(() => { window.__fog.G.raid.player.hurtT = 0; return JSON.parse(localStorage.getItem('fogline.raidmark.v1')).d === 1; }, null, { timeout: 9000, polling: 100 }));
   check(stale.mia === mia0 + 1 && !stale.kit, 'a snapshot from an update long ago saves nobody from a fight', JSON.stringify(stale));
   await closeAll();
 }

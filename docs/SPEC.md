@@ -181,7 +181,7 @@ the content rules by grid kind `k`: a bag goes only into the stash, loot or (emp
   trust: { [trader]: CR traded }, shop, body: wounds carried home | null, returns: insured gear on its way back,
   dex: string, sets: { [set]: {…} }, rumor: null | { … },   // BETA 0.8, docs/SYSTEMS.md §11
   skills: { [id]: points }, skillRound: [round of the shops, raw 駆け引き, raw 手仕事],   // 腕前, js/game/skills.js, docs/SYSTEMS.md §21
-  rev, wid, sync: { cloud: {rev, wid} }, resetAt? }   // save versioning (js/core/save.js, see §11)
+  rev, wid, sync: { cloud: {rev, wid, past}, past }, resetAt? }   // save versioning (js/core/save.js, see §11)
 ```
 
 The discovery index `dex` stays a string. Legacy entries contain four characters per id. For a dense release page
@@ -770,7 +770,8 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
   listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
   runs (also a raid still running elsewhere, < 20 min), and otherwise the player picks a copy in a dialog
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
-  never beat progress. Tabs: `flush()` only rewrites this tab's own copy; `storage` events keep idle tabs in sync; two tabs that both went on, and
+  never beat progress. A cloud copy that another tab of this device put there is no other progress: the list of versions this one goes on from
+  (`sync.past`, SYSTEMS §11.1) tells. Tabs: `flush()` only rewrites a version this page made itself; `storage` events keep idle tabs in sync; two tabs that both went on, and
   a raid that another tab plays, are settled as in SYSTEMS §11.1 (`js/core/oneraid.js`, `tests/tabs.e2e.mjs`). A dialog that is open there is
   cancelled first (`hooks.makeWay`, as if Escape was pressed); only one without a way out (two saves to choose from) stays, and a raid always goes on.
   Deploy waits ≤ 10 s for the first cloud answer, then offers to deploy offline. When the copy that came in at that moment goes to

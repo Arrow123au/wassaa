@@ -4,7 +4,7 @@ import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
-import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, letGo, storedRaid, takeLocal } from './core/save.js';
+import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
@@ -72,16 +72,18 @@ function parseParams() {
 const TAP_GUARD = 500;   // ms in which a menu that has just come up takes no taps: the button of the last one lay in the same place
 let guardT = 0, guardN = 0;
 
+function guardTaps() {
+  document.body.classList.add('scr-fresh');
+  const from = (ms) => { clearTimeout(guardT); guardT = setTimeout(() => document.body.classList.remove('scr-fresh'), ms); };
+  from(TAP_GUARD * 3);
+  // the time counts from when it can be seen: a slow device takes a while to draw it the first time
+  const shown = ++guardN;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (shown === guardN) from(TAP_GUARD); }));
+}
+
 function show(name, arg) {
   if (!SCREENS.includes(name)) return;
-  if (name !== G.screen && name !== 'raid') {
-    document.body.classList.add('scr-fresh');
-    const from = (ms) => { clearTimeout(guardT); guardT = setTimeout(() => document.body.classList.remove('scr-fresh'), ms); };
-    from(TAP_GUARD * 3);
-    // the time counts from when it can be seen: a slow device takes a while to draw it the first time
-    const shown = ++guardN;
-    requestAnimationFrame(() => requestAnimationFrame(() => { if (shown === guardN) from(TAP_GUARD); }));
-  }
+  if (name !== G.screen && name !== 'raid') guardTaps();
   G.screen = name;
   for (const s of SCREENS) { const el = $('scr-' + s); if (el) el.classList.toggle('on', s === name); }
   document.body.dataset.screen = name;
@@ -184,7 +186,9 @@ async function startRaid(opts = {}) {
     if (G.raid || ending) return false;
     const warn = safe(() => deployWarning(G.profile), 'deployWarning');
     if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
-    if (G.raid || ending || away || hasPending() || isParted()) return false;
+    const seen = G.profile;
+    safe(() => resolvePending(), 'sync');                   // another tab may have gone on in this very moment: no question comes up over the raid
+    if (G.raid || ending || away || hasPending() || isParted() || G.profile !== seen) return false;
   }
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
@@ -216,7 +220,7 @@ async function startRaid(opts = {}) {
   G.raid = raid;
   paused = false;
   ending = false;
-  markT = 0;
+  markT = 0; markPouch = null;
   writeMark(raid, true);
   safe(() => FX.reset(), 'fx.reset');
   safe(() => presentBegin(raid), 'present.begin');
@@ -426,11 +430,13 @@ function raidFrame(raid, dt) {
 // hurt, an enemy fighting them, white tide). If the page dies (reload, app closed, crash), boot() reads it back: a quiet
 // moment gives the pre-raid kit back, danger counts as MIA. Kept apart from the profile so it never syncs or uploads.
 const MARK = 'fogline.raidmark.v1';
-let markDanger = null, markT = 0;
+let markDanger = null, markPouch = null, markT = 0, handedOver = -1e9;   // handedOver: when a newer version of the game took over what this page has: it is replaced now
 function writeMark(raid, force) {
   const p = G.profile;
   if (!raid || raid !== G.raid || raid.state !== 'play' || ending || !p || !p.inRaid) return;
-  const d = !!safe(() => raid.inDanger(), 'raid.danger');
+  const pouch = JSON.stringify(p.loadout.pouch);           // it stays the player's, whatever happens: so it is kept as soon as it changes
+  if (pouch !== markPouch) { if (markPouch !== null) flush(); markPouch = pouch; }
+  const d = performance.now() - handedOver > 3000 && !!safe(() => raid.inDanger(), 'raid.danger');   // an update costs nothing, whichever tab settles the raid
   if (!force && d === markDanger) return;
   markDanger = d;
   try { localStorage.setItem(MARK, JSON.stringify({ at: p.inRaid.at, d: d ? 1 : 0, t: Date.now() })); } catch (e) { /* storage blocked */ }
@@ -460,12 +466,13 @@ async function raidElsewhere(at) {
   const html = '<div class="dlg-away"><h2 class="dlg-title">別のタブでレイド中</h2>' +
     '<p class="dlg-note">' + tx('このセーブデータのレイドが、別のタブ（または画面）で続いています。終わると、ここでも続きから遊べます。') + '</p>' +
     '<p class="dlg-note">' + tx('ここで続けると、向こうのレイドはその場で終わります。戦闘中でなければ出撃前の装備に戻り、戦闘中なら MIA（行方不明）になります。') + '</p></div>';
-  let here = false, free = 0;
+  let here = false, free = 0, go = null;
+  const pressed = new Promise((r) => { go = r; });
   while (!here && storedRaid()) {
     away = storedRaid();
-    if (!awayDlg() && (!modalOpen() || makeWay())) modal(html, [{ label: 'ここで続ける', value: true, primary: true }]).then((v) => { here = v === true; });
+    if (!awayDlg() && (!modalOpen() || makeWay())) modal(html, [{ label: 'ここで続ける', value: true, primary: true }]).then((v) => { if (v === true) { here = true; guardTaps(); go(); } });
     for (let i = 0; i < 7 && !here; i++) await new Promise((r) => setTimeout(r, 100));
-    if (here || (await raidRuns(away)) !== false) free = 0; else if (++free > 1) break;    // that tab is closed (twice: it may be about to begin)
+    if (here || (await Promise.race([raidRuns(away), pressed])) !== false) free = 0; else if (++free > 1) break;    // that tab is closed (twice: it may be about to begin)
   }
   if (awayDlg()) closeModal();
   away = 0;
@@ -534,22 +541,32 @@ function saveLine(p) {
     (p.inRaid ? '・レイド中' : '') + '（' + when + ' 保存）';
 }
 
-/** Both this device and the cloud (tab: this page and another tab) changed since they last agreed: the player keeps one. null = ask later. */
-function askConflict(local, remote, tab) {
+/**
+ * Both this device and the cloud (tab: this page and another tab) changed since they last agreed: the player keeps one. null = ask later.
+ * The other one can go on while the question is open: its line does so, too.
+ */
+function askConflict(local, other, tab, again) {
   if (modalOpen()) return Promise.resolve(null);
+  let remote = other();
+  const line = () => tx((tab ? '別のタブ' : 'クラウド') + '：' + saveLine(remote));
   const score = (p) => ((p.xp | 0) + ((p.stats && p.stats.raids) | 0) * 50);
   const preferRemote = score(remote) > score(local);
   const html = '<div class="dlg-sync"><h2 class="dlg-title">' + ph('セーブデータが|2つあります') + '</h2>' +
-    '<p class="dlg-note">' + tx('別の' + (tab ? 'タブ（または画面）' : '端末（またはタブ）') + 'でも遊んだため、進行が分かれました。使う方を選んでください。選ばなかった方は消えます。') + '</p>' +
+    '<p class="dlg-note">' + tx('別の' + (tab ? 'タブ（または画面）' : '端末（またはタブ）') + 'でも遊んだため、進行が分かれました。使う方を選んでください。選ばなかった方は消えます。') + (again ? '<br>' + tx('選んでいる間に、もう一方のデータが変わりました。もう一度選んでください。') : '') + '</p>' +
     '<p class="dlg-sub">' + tx((tab ? 'この画面' : 'この端末') + '：' + saveLine(local)) + '</p>' +
-    '<p class="dlg-sub">' + tx((tab ? '別のタブ' : 'クラウド') + '：' + saveLine(remote)) + '</p></div>';
+    '<p class="dlg-sub" data-other>' + line() + '</p></div>';
   return new Promise((resolve) => {
     let done = false;
-    const iv = setInterval(() => { if (!done && !document.querySelector('#modal .dlg-sync')) { done = true; clearInterval(iv); resolve(null); } }, 500);
+    const end = (v) => { if (done) return; done = true; clearInterval(iv); if (v) guardTaps(); resolve(v ? { choice: v, of: remote } : null); };
+    const iv = setInterval(() => {
+      const el = document.querySelector('#modal .dlg-sync'), o = other();
+      if (!el || !o) { if (el) closeModal(); end(null); return; }
+      if (o !== remote) { remote = o; el.querySelector('[data-other]').innerHTML = line(); }
+    }, 250);
     modal(html, [
       { label: tab ? 'この画面のデータ' : 'この端末のデータ', value: 'local', primary: !preferRemote },
       { label: tab ? '別のタブのデータ' : 'クラウドのデータ', value: 'remote', primary: preferRemote },
-    ]).then((v) => { if (done) return; done = true; clearInterval(iv); resolve(v === 'local' || v === 'remote' ? v : null); });
+    ]).then((v) => end(v === 'local' || v === 'remote' ? v : null));
   });
 }
 
@@ -682,36 +699,48 @@ function wireEvents() {
   if (err) err.querySelector('.err-x').addEventListener('click', () => { err.hidden = true; });
 }
 
-function boot(hotData) {
-  parseParams();
-  initDialogs();
-  fps.el = $('fps');
+/** again: the save on this device has changed while it was found out who plays its raid. */
+function boot(hotData, again) {
+  if (!again) { parseParams(); initDialogs(); fps.el = $('fps'); }
 
   // profile: hot-reload snapshot > local save > new. A snapshot comes along when a newer version of the game has replaced
   // the page. That is never the player's doing: a raid cut off by it costs nothing, even in the middle of a fight.
-  // A local copy saved later (another tab) is still the better one.
-  const hot = hotData && hotData.profile, updated = !!hot && !(Date.now() - hotData.at > 120e3);
-  let p = null;
+  // A local copy that goes on from it, or was saved later (another tab), is still the better one. When the two have parted, asked
+  // already or not yet, the player is asked again; so he is when he has loaded the page anew himself with the question open.
+  const left = again ? null : leftOpen(), hot = (hotData && hotData.profile) || left, updated = !!hot && hot !== left && !(Date.now() - hotData.at > 120e3);
+  let p = null, took = false;
   try { p = loadLocal(); } catch (e) { p = null; }
-  if (hot && !(p && (p.savedAt || 0) > (hot.savedAt || 0))) { p = hot; if (hotData.parted) letGo(); }
+  if (hot) {
+    const how = standing(p, hot), apart = how === 'apart' || (!how && (hot === left || !!hotData.parted));
+    if (apart || how === 'back' || (how !== 'on' && !(p && (p.savedAt || 0) > (hot.savedAt || 0)))) { p = hot; took = true; goOnFrom(p, apart); }
+  }
   p = p ? migrate(p) : newProfile();
   G.profile = p;
-  attach(p);
-  // a raid that was going on: cut off by the update of this very page, or by a page that is gone, or does another tab still play it?
-  const own = updated && hotData.raid !== false;
-  if (p.inRaid && !own) raidRuns(p.inRaid.at).then((runs) => setTimeout(() => begin(p, own, runs ? p.inRaid.at : 0))); else begin(p, own, 0);   // (from a timer an error reaches boot-guard.js)
+  // A raid that was going on: did the page play it that has just been replaced, does another tab still play it, or is its page gone?
+  // (`raid` in the snapshot tells the first; BETA 0.9 had none, nor the lock that tells the second.)
+  const at = p.inRaid ? p.inRaid.at : 0, was = updated && hot.inRaid && hotData.raid !== false ? hot.inRaid.at : 0;
+  if (!at) { begin(p, was ? 'cut' : '', 0); return; }
+  if (at === was && hotData.raid) { begin(p, 'own', 0); return; }
+  raidRuns(at).then((runs) => setTimeout(() => {                                          // (from a timer an error reaches boot-guard.js)
+    if (!took && !again && storedRaid() !== at) { boot(hotData, true); return; }        // it has come home in the meantime
+    if (at === was && !runs) begin(p, 'own', 0);
+    else begin(p, '', runs || (runs === null && updated) ? at : 0);                         // no locks: a page that was replaced and did not play it knows of one that does
+  }, runs === false ? 200 : 0));                                                          // let go of just now: what that page has saved may take a moment to get here
 }
 
-/** The rest of it. own: a raid is cut off by an update; elsewhere: when the raid began that another tab plays, 0: none. */
-function begin(p, own, elsewhere) {
-  let recovered = '';
+/**
+ * The rest of it. how: 'own': the update of this very page has cut its raid off; 'cut': and another tab has settled it already;
+ * elsewhere: when the raid began that another tab plays, 0: none.
+ */
+function begin(p, how, elsewhere) {
+  let recovered = how === 'cut' ? 'updated' : '';
+  attach(p);
   if (!elsewhere) {
-    recovered = recoverInterruptedRaid(p, { danger: !own && markedDanger(p) });
-    if (own && recovered) recovered = 'updated';
-    clearMark();
-    if (recovered) save(p);
+    const r = recoverInterruptedRaid(p, { danger: how !== 'own' && markedDanger(p) });
+    if (r) { recovered = how === 'own' ? 'updated' : r; save(p); }
+    if (!storedRaid()) clearMark();                          // (with a question open the save on this device may be in the raid of another tab)
   }
-  Hot.snapshot(() => ({ profile: G.profile, at: Date.now(), raid: !!G.raid, parted: isParted() }));
+  Hot.snapshot(() => { handedOver = performance.now(); writeMark(G.raid, true); return { profile: G.profile, at: Date.now(), raid: !!G.raid, parted: isParted() }; });
 
   safe(() => watchScale(() => G.profile?.settings?.uiScale), 'scale');
   safe(() => Audio.init(), 'audio.init');
