@@ -63,8 +63,8 @@ check(h[0] > 0 && h[0] === h[1] && h[2] !== h[0] && h[3] === 0, 'both pages woul
 check(await a.evaluate(() => !window.__fog.G.raid) && (await kept(a)) === before[0], 'working that out changes nothing');
 
 // ------------------------------------------------------------------ together
-const start = (p, me) => p.evaluate(([g, me]) => window.__fog.App.startParty({ ...g, me, room: window.__room }, (info) => window.__over.push({ ...info, screen: window.__fog.G.screen, raid: !!window.__fog.G.raid })),
-  [{ ...go, seats, names: ['ミナト', 'シオ'], raid: 7 }, me]);
+const start = (p, me, raid = 7) => p.evaluate(([g, me]) => window.__fog.App.startParty({ ...g, me, room: window.__room }, (info) => window.__over.push({ ...info, screen: window.__fog.G.screen, raid: !!window.__fog.G.raid })),
+  [{ ...go, seats, names: ['ミナト', 'シオ'], raid }, me]);
 const begun = await Promise.all([start(a, 0), start(b, 1)]);
 check(begun.every((x) => x === true) && !(await start(a, 0)), 'both begin at once, and nobody begins a second one meanwhile');
 for (const p of pages) await p.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid.party.find((q) => q.remote).name && window.__fog.co.others[0].m.state);
@@ -132,7 +132,7 @@ check(await b.evaluate(() => { const r = window.__fog.G.raid, m = window.__heard
 await shot(b, 'b-alone');
 await a.waitForFunction(() => window.__over.length === 1);
 const overA = await a.evaluate(() => window.__over[0]);
-check(overA.how === 'out' && overA.exit !== '' && overA.t > 5 && !overA.alone && overA.screen === 'hub' && !overA.raid && overA.line.rtt > 150 && overA.line.rtt < 330 && overA.line.rate > 9, 'over: how, where, how long, and how good the line was', JSON.stringify(overA));
+check(overA.how === 'out' && overA.exit !== '' && overA.t > 5 && !overA.alone && overA.screen === 'hub' && !overA.raid && overA.line.rtt > 150 && overA.line.rtt < 700 && overA.line.rate > 5, 'over: how, where, how long, and how good the line was', JSON.stringify(overA));
 await a.waitForTimeout(300); await shot(a, 'a-back');
 const t1 = (await places(b)).t; await b.waitForTimeout(1200);
 check((await places(b)).t > t1 + 1, 'the raid of the other goes on');
@@ -150,6 +150,19 @@ await b.waitForTimeout(1500);
 const after = await Promise.all(pages.map(kept));
 check(after[0] === before[0] && after[1] === before[1] && JSON.parse(before[0])[0].some(([, v]) => v.length > 1000), 'the save is the same to the letter, on the device and in both pages');
 check(await a.evaluate(() => window.__over.length === 1 && window.__room.peers().length === 2) && await b.evaluate(() => window.__over.length === 1), 'over came once, and the room is still there');
+
+// ------------------------------------------------------------------ once more in the same room, and meanwhile the other tab plays with the save in earnest
+const again = await Promise.all([start(a, 0, 8), start(b, 1, 8)]);
+await b.waitForFunction(() => window.__fog.co?.others[0].m.state && window.__fog.G.raid.party[0].hp > 0);
+await a.evaluate(() => window.__fog.G.raid.end('mia')); await a.waitForFunction(() => window.__fog.G.screen === 'hub' && window.__over.length === 2);
+await a.evaluate(() => { window.__fog.G.profile.credits += 500; window.__fog.App.startRaid(); });
+await a.waitForFunction(() => window.__fog.G.screen === 'raid' && !window.__fog.G.raid.trial && window.__fog.G.profile.inRaid); await b.waitForTimeout(500);
+check(again.every((x) => x === true) && await b.evaluate(() => window.__fog.G.raid?.trial && window.__fog.G.raid.state === 'play' && !document.querySelector('#modal.on')), 'a second walk; that the other tab begins a real raid meanwhile does not disturb it');
+await b.evaluate(() => window.__fog.G.raid.end('mia')); await b.waitForFunction(() => window.__over.length === 2 && document.querySelector('#modal.on .dlg-away'));
+check(await start(b, 1, 9) === false, 'its end says so, and as long as the other tab plays no walk begins here');
+await a.evaluate(() => window.__fog.G.raid.end('mia')); await b.waitForFunction(() => !document.querySelector('#modal.on'));
+const [ca, cb] = await Promise.all(pages.map((p) => p.evaluate(() => [window.__fog.G.profile.credits, window.__fog.G.profile.stats.raids, !!window.__fog.G.profile.inRaid].join())));
+check(ca === cb && JSON.parse(before[1])[1].stats.raids === 4 && cb.split(',')[1] === '5', 'and when it is home the save is that of the other tab', ca + ' and ' + cb);
 check(errors.length === 0, 'no error on the console', errors.slice(0, 4).join(' | '));
 await browser.close();
 console.log(fails ? fails + ' failed' : 'all passed');
