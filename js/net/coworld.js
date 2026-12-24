@@ -78,8 +78,13 @@ function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
   const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null }); };
   map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
+  extracts.forEach((ex, n) => {
+    if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 });
+    // Which a panel has called, and it is there. Whoever has slept meanwhile does not know since when the panel is on, and he may lead by now: he believes those who
+    // insist, wherever they stand. If he did not even know of the panel, that was long ago, and he hears no siren.
+    if (ex.kind === 'switch') add('pay', n, ex, 0, 0, -Infinity, null, { is: () => ex.open, open: () => { ex.open = ex.openAt === null; ex.openAt = Math.min(ex.openAt ?? raid.t, raid.t); }, said: (w) => w.exits[n] === 1 });
+  });
   switches.forEach((s, n) => add('switch', n, s, s.x, s.y, 0, { phase: 'switch', s }, { is: () => s.on, open: (by, ago) => raid.flip(s, by, ago), said: (w) => w.switches[n] }));
-  extracts.forEach((ex, n) => { if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 }); });
   locks.forEach((c, n) => add('lock', n, c, c.x, c.y, 0, { phase: 'lock', c }, { is: () => c.lock.open, open: (by) => unlockedBy(raid, c, by), said: (w) => w.locks[n] }));
   if (signal) {                                                  // codec.js has no word of its own for the receiver: it is one more panel, or one more lock
     const [type, n] = switches.length < ROOM.switch ? ['switch', switches.length] : ['lock', locks.length], { x, y } = signal.radio;
@@ -178,11 +183,6 @@ export class World {
   /** What is open there opens here. Nothing ever closes again; and what is open only here he has not heard of, so I tell once more. */
   apply(w) {
     const { raid } = this;
-    raid.extracts.forEach((ex, n) => {                           // what a switch has called is there already
-      if (ex.kind !== 'switch' || ex.open || w.exits[n] !== 1) return;
-      if (ex.openAt === null) ex.open = true;                    // and I did not even know of the switch: that was long ago, no siren
-      ex.openAt = Math.min(ex.openAt ?? raid.t, raid.t);
-    });
     for (const x of this.things) {
       if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, this.ago(0)); } else if (x.is() && this.now - (x.odd ??= this.now) > AGAIN) { x.odd = this.now; this.tell(x); }
     }
@@ -321,7 +321,7 @@ export class World {
    */
   died(e, a) {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
-    if (own) this.late.push([e, raid.t]); else if (w && w.seat !== e.seat) return;             // (no world yet: he has just become my host)
+    if (own) { if (this.late.push([e, raid.t]) > FOES) this.late.shift(); } else if (w && w.seat !== e.seat) return;            // (no world yet: he has just become my host)
     if (own && (!a?.inv || e.foe >= (this.had?.length || 0))) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
     if (!a?.inv) { delete raid.enemies[e.foe]; return; }                                       // (gone lays him there)

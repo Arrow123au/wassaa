@@ -226,6 +226,29 @@ test('who has slept for a while finds everything as it is by now, also those who
   }
 });
 
+test('a night in which nobody has a good line for long: whoever leads, in the end all of them see the same', () => {
+  const SPELLS = [                                               // what befalls a page, how it is well again, and how many seconds that takes at most
+    [(p) => { p.link.hide(true); p.away = true; }, (p) => { p.away = false; p.link.hide(false); }, 30], [(p) => { p.away = true; }, (p) => { p.away = false; }, 4],
+    [(p) => p.room.cut(true), (p) => p.room.cut(false), 7], [(p) => p.room.cut(true, true), (p) => p.room.cut(false, true), 6],
+  ];
+  let turns = 0;
+  for (const [map, seed] of [['port', 5], ['cape', 6]]) {
+    const g = party(4, map, { seed, t: 60, net: { jitter: 25, loss: 0.02, stall: 0.005 } }), { pages } = g, rand = makeRng(seed + 100), ill = new Map(); let next = 4;
+    g.run(115, () => {
+      for (const [p, [until, well]] of ill) if (g.now > until) { well(p); ill.delete(p); }
+      if (g.now < next || g.now > 72) return;
+      next = g.now + 1.5 + 5 * rand();
+      const fit = pages.filter((p) => !ill.has(p)), h = fit.find((p) => p.link.seat.leads), p = (rand() < 0.6 && h) || fit[Math.floor(rand() * fit.length)], [sick, well, long] = SPELLS[Math.floor(rand() * 4)];
+      if (h && rand() < 0.35) brawl(h.raid, 2);
+      if (fit.length > 2) { sick(p); ill.set(p, [g.now + 0.5 + long * rand() ** 2, well]); }                   // (two of them are always well)
+    });
+    const h = g.halt(); calm(); assert.equal(ill.size, 0);
+    for (const p of pages) if (p !== h) assert.deepEqual(apart(h, p, false), [], `${map} ${seed}, page ${p.seat}`);
+    turns += pages.reduce((n, p) => n + p.roles.filter((x) => x === 'lead').length, 0);
+  }
+  assert.ok(turns > 16, turns + ' times somebody else has begun to lead');
+});
+
 // ------------------------------------------------------------------ by hand: one page, and every word that comes in is chosen
 /** A guest whose line is played by the test: what he tells stands in told, what the bus says in heard. say(w): the host's next message. */
 function guest(map, { seed = 5, t = 90, seat = 1 } = {}) {
@@ -261,6 +284,27 @@ test('it does not matter whether the word or the world comes first, nor whether 
   calm();
 });
 
+test('the dead lie where the host says, also when clocks jump, hosts change, and two men have come under one number', () => {
+  const g = guest('cape', { t: 60 }), { raid, host, world, link, told } = g, [x, y, z, u] = alive(raid, 'stray').map((a) => a.n - 1), foe = (i) => raid.enemies[i], where = (i) => [foe(i).x, foe(i).y];
+  const near = (i, dx) => raid.map.nearestFree(foe(i).x + dx, foe(i).y, 4), died = (i, [px, py], o) => g.hear('died', { foe: i, by: null, head: false, helpers: [false, false, false, false], x: px, y: py, ...o });
+  const frames = (s) => { for (let t = 0; t < s; t += DT) { g.say(); raid.update(DT, IDLE); } }, dead = (...l) => l.map((i) => foe(i).dead);
+  // the word of his death comes before the world without him, and just then the clock is set
+  frames(0.2); died(x, near(x, 40)); assert.deepEqual(dead(x), [true]); raid.t += 12; frames(1.2); assert.deepEqual(dead(x), [true], 'nobody stands up because the clock has jumped');
+  frames(0.6); assert.deepEqual(dead(x), [false], 'only when the host insists on it');
+  died(y, near(y, 40), { seat: 2 }); assert.deepEqual(dead(y), [false], 'who is not my host does not say who dies');
+  // I have led for a while and let ten rivals in; there ten strays have come, and my clock says that there cannot be so many yet
+  raid.t = 60; link.raidTime = 240; for (let i = 0; i < 10; i++) { raid.spawnAI('rival', raid.start[0] + 900, raid.start[1], { role: 'rival' }); host.spawnAI('stray', 700, 700, { role: 'patrol', reinforcement: true }); }
+  const last = raid.enemies.length - 1; g.say(); const men = raid.enemies.slice(raid.settled); frames(0.5);
+  assert.deepEqual([raid.enemies.length, men.map((a) => a.faction + a.dead).join()], [last + 1, Array(10).fill('strayfalse').join()], 'the others go, and these come'); assert.deepEqual(raid.enemies.slice(raid.settled), men, 'once');
+  // he goes, and I go on: whoever has died lately, I say where he lies
+  host.kill(host.enemies[z], null); frames(0.2); assert.deepEqual([...dead(z), told.length], [true, 0]); world.lead(link);
+  assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', z, ...where(z)]]);
+  // his last words still count, and I pass them on; but not of a man whom I have let in myself, and where somebody lies already he stays
+  const to = near(u, 40), lay = where(z), other = near(z, 60); died(u, to, { ago: 2 }); assert.deepEqual([...dead(u), ...where(u)], [true, ...to]); assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', u, ...to]]);
+  raid.spawnAI('rival', 700, 700, { role: 'rival' }); died(last + 1, [700, 700]); assert.deepEqual(dead(last + 1), [false]); died(z, other); assert.deepEqual(where(z), lay);
+  world.follow(); assert.deepEqual(where(z), other, 'unless it was I who had not heard of the others'); calm();
+});
+
 test('nobody opens from afar; who says it again after a while is believed, but nobody is named for it; and I say again what the host has missed', () => {
   const g = guest('port'), { raid } = g, door = raid.map.doors[0], ex = raid.extracts.findIndex((e) => e.kind === 'paid'), at = { x: door.tx * T, y: door.ty * T }, rest = (s) => { for (let i = 0; i < s / DT; i++) { g.say(); raid.update(DT, IDLE); } };
   g.near(0, { x: at.x + 700, y: at.y }); g.hear('door', { n: 0, open: true }); g.hear('door', { n: 0, open: true }); assert.ok(!door.open);
@@ -270,7 +314,11 @@ test('nobody opens from afar; who says it again after a while is believed, but n
   assert.equal(raid.profile.credits, money, 'he has paid, not I'); assert.deepEqual(g.heard.filter((x) => x[0] === 'mate').map(([, e]) => [e.phase, e.a.seat, e.ex]), [['pay', 2, raid.extracts[ex]]]);
   raid.flip(raid.switches[0], raid.player); assert.deepEqual(g.told, [{ type: 'switch', n: 0, open: true }], 'mine I tell at once');
   rest(2.5); assert.equal(g.told.length, 1); rest(0.7); assert.deepEqual(g.told.slice(1).map((e) => e.type).sort(), ['door', 'pay', 'switch'], 'and what is not open where the host is, once more after three seconds');
-  rest(1); assert.equal(g.told.length, 4); assert.deepEqual(raid.stats.switches, [raid.switches[0].id]); calm();
+  rest(1); assert.equal(g.told.length, 4); assert.deepEqual(raid.stats.switches, [raid.switches[0].id]);
+  // the exit that it calls is there after a minute. Did I sleep meanwhile, I do not know since when it is on; so I believe whoever insists, and then say so myself
+  const n = raid.extracts.findIndex((e) => e.kind === 'switch'), last = raid.extracts[n], claim = () => { g.near(2, { x: last.x, y: last.y }); g.hear('pay', { seat: 2, exit: n }); rest(DT); return last.open; }, calls = () => g.told.filter((e) => e.type === 'pay' && e.exit === n).length;
+  g.host.flip(g.host.switches[0], null); assert.ok(!claim() && last.openAt > raid.t + 40, 'not because somebody stands there'); rest(2.1); assert.equal(calls(), 0); assert.ok(claim());
+  assert.equal(packWorld(g.host).exits[n], 3); rest(3.2); assert.equal(calls(), 1, 'the host has it on its way'); g.host.extracts[n].open = true; rest(4); assert.equal(calls(), 1); assert.equal(g.count('mate'), 1); calm();
   g.world.end(); g.told.length = 0; raid.flip(raid.switches[0], raid.player); raid.openVault(door, raid.player); emit('ui_buy', { ex: raid.extracts[ex] }); assert.deepEqual(g.told, [], 'after the end nobody listens any more');
 });
 
@@ -378,7 +426,7 @@ test('all there is to say fits into a message, for the maps of today and for the
     assert.deepEqual([w.foes.length, w.later.length, w.foes.filter((f) => typeof f === 'object').length], [raid.settled, 0, raid.settled]);
     assert.ok(g.pages[0].room.stats.max < 520 && g.pages[1].room.stats.max < 180, `${map}: ${raid.settled} enemies, host ${g.pages[0].room.stats.max} bytes, guest ${g.pages[1].room.stats.max}`);
     assert.ok(raid.map.doors.length <= 8 && raid.switches.length <= 4 && raid.extracts.length <= EXITS && raid.locks.length + (raid.switches.length < 4 ? 0 : 1) <= 64 && raid.containers.length + 1 + 100 < 511, map + ': everything has its place');
-    assert.equal(g.pages[1].world.things.length, raid.map.doors.length + raid.switches.length + raid.locks.length + raid.extracts.filter((e) => e.kind === 'paid').length + (raid.signal ? 1 : 0));
+    assert.equal(g.pages[1].world.things.length, raid.map.doors.length + raid.switches.length + raid.locks.length + raid.extracts.filter((e) => e.kind === 'paid' || e.kind === 'switch').length + (raid.signal ? 1 : 0));
   }
   const g = party(4, 'cape'), { raid } = g.pages[0]; while (raid.enemies.length < 110) raid.spawnAI('stray', 900, 900, { role: 'patrol', reinforcement: true });
   g.run(1); assert.equal(g.pages[0].link.stats.refused, 0); assert.ok(g.pages[0].room.stats.max < 1900, `110 enemies, of whom ${110 - raid.settled} came later: ${g.pages[0].room.stats.max} bytes`);
