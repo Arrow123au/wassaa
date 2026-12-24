@@ -9,7 +9,7 @@ export const SIZES = [[667, 375], [640, 360], [568, 320], [844, 390], [932, 430]
 export const TABLETS = [[1180, 820], [820, 1180]], DESKS = [[1280, 800], [1920, 1080]];
 export const SCALES = [1, 0.8, 1.3];
 /** States with others in the raid, for a page with ?party=4. */
-export const MATES = ['m1 exit', 'm2 lock', 'm3 work', 'm3 cut work', 'm3 alone left'];
+export const MATES = ['m3 intro', 'm1 exit', 'm2 lock', 'm3 work', 'm3 cut work', 'm3 alone left'];
 
 /** Runs in the page: everything at once that a raid can show. */
 export async function fill() {
@@ -59,17 +59,18 @@ export async function fill() {
   };
   // the others: as many as the state says, with names as long as they can be, each beyond the picture on another side
   const party = [...r.party], NAMES = ['霧浜港の見張り番', '白熊の友だち仲間', 'WWWWWWWW'], AWAY = [[-2600, -2300], [2800, 900], [-900, 2700]];
-  const mates = (n, line) => {
+  const mates = (n, line, intro) => {
     r.party = party.slice(0, n + 1); r.line = { state: line || 'ok', rtt: 90, trial: false };
     party.slice(1).forEach((a, i) => Object.assign(a, { name: NAMES[i], x: p.x + AWAY[i][0], y: p.y + AWAY[i][1], hp: [240, 0, 90][i], doing: i ? '' : 'heal', down: i === 1, silent: i === 2 && line ? 4 : 0, left: line === 'alone' }));
-    H.begin(r); for (let i = 0; i < 60; i++) H.update(r, 0.1);
+    H.begin(r); for (let i = 0; i < (intro ? 9 : 60); i++) H.update(r, 0.1);
+    if (intro) return;
     if (line === 'alone') ev.emit('mate', { phase: 'alone' });
     else { ev.emit('mate', { phase: 'down', a: party[Math.min(n, 2)] }); ev.emit('mate', { phase: 'switch', a: party[1], s: [...r.switches].sort((x, y) => y.name.length - x.name.length)[0] }); }
   };
   window.__state = (name) => {
     const [head, many, , line] = /^m(\d) ((cut|alone) )?/.exec(name) || [''];   // 「m3 cut work」: three others, the line is cut
-    if (many) mates(+many, line);
     name = name.slice(head.length);
+    if (many) mates(+many, line, name === 'intro');
     p.jams.clear(); r.extracting = null; r.unlocking = null; r.interactTarget = null; p.heal = null;
     // the view leads ahead of him: he looks the way that brings him nearest to the words of the action button
     p.face = p.aim = innerHeight > innerWidth ? -Math.PI / 2 : F.G.profile.settings.leftHanded ? 0 : Math.PI; p.sinceShot = 0;
@@ -104,7 +105,9 @@ export function problems(touch) {
   const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
   add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.ha', 'tile of the controller'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-keys', 'keys'); add('.hw-k', 'key at the gun'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
   add('.mt-list', 'list of the others'); add('.mt-pin.on > div', 'pin'); add('.mt-net', 'mark of the line'); add('.mt-cut', 'word that the line is gone');
-  const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]);
+  // the card of the beginning goes at a touch, and may lie over what steps aside for it: only what tells of the others keeps off it
+  const START = 'card of the beginning', ours = (b) => b[2].closest('.mt-list, .mt-pin'); add('.hud-intro', START);
+  const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]) || (a[0] === START && !ours(b)) || (b[0] === START && !ours(a));
   const ex = vis(document.querySelector('#hud .hx-name'));
   if (ex && ex.height > 34) out.push('the name of the exit takes more than two lines');
   const n = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join(',');
@@ -137,8 +140,7 @@ export function problems(touch) {
   const M = F.HUD._dbg().mates;
   if (M) {
     const list = vis(document.querySelector('#hud .mt-list')), x = ((me.x - cam.x) * cam.zoom + cam.vw / 2) / z, y = ((me.y - cam.y) * cam.zoom + cam.vh / 2) / z;
-    if (!list) out.push('no list of the others');
-    else if (x > list.left - 3 && x < list.right + 3 && y > list.top - 3 && y < list.bottom + 3 && !M.thru) out.push('the list over the player');
+    if (!list) { if (!document.querySelector('#hud.intro-hide')) out.push('no list of the others'); } else if (x > list.left - 3 && x < list.right + 3 && y > list.top - 3 && y < list.bottom + 3 && !M.thru) out.push('the list over the player');
     M.mates.forEach((m, i) => { if (!m.pin && !['脱出した', '力尽きた', '通信切れ', '通信待ち'].includes(m.state) && !vis(document.querySelectorAll('#hud .mt-way')[i]) && W > 320) out.push('no way to ' + m.no); });
   }
   if (touch) {
@@ -147,6 +149,7 @@ export function problems(touch) {
       if (b.hitR * 2 < 44) out.push(k + ' touch target ' + Math.round(b.hitR * 2));
       if (b.x - b.r < -0.5 || b.y - b.r < -0.5 || b.x + b.r > W + 0.5 || b.y + b.r > H + 0.5) out.push(k + ' leaves the screen');
       for (const [name, r] of boxes) {
+        if (name === START) continue;
         const d = Math.hypot(b.x - Math.max(r.left, Math.min(b.x, r.right)), b.y - Math.max(r.top, Math.min(b.y, r.bottom)));
         if (d < b.r - 1) out.push(name + ' over button ' + k + ' by ' + Math.round(b.r - d));
       }

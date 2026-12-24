@@ -808,6 +808,14 @@ function promptBlocked(txt) {
   return false;
 }
 
+let inHW = -1, inY0 = 0, inY1 = 0;   // half the width of the intro card, its upper and its lower edge; -1: not measured since it was placed
+/** Does a box of half size hw × hh at (x, y) touch the intro card? */
+function introHit(x, y, hw, hh) {
+  if (!introOn) return false;
+  if (inHW < 0) { inHW = E.intro.offsetWidth / 2; inY0 = E.intro.offsetTop; inY1 = inY0 + E.intro.offsetHeight; }
+  return Math.abs(x - LZ.prW / 2) < hw + inHW && y + hh > inY0 && y - hh < inY1;
+}
+
 /** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden). */
 function placeIntro() {
   const el = E.intro;
@@ -817,6 +825,7 @@ function placeIntro() {
     root.style.setProperty('--in-h', Math.max(80, Math.round(b.h)) + 'px');
     el.classList.toggle('narrow', b.w < 300);
     root.classList.toggle('intro-hide', hide);
+    inHW = -1;
   };
   const need = () => el.scrollHeight;
   el.classList.remove('compact');
@@ -2216,7 +2225,7 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
  * danger: a mark round the runner, an enemy's arrow or a noise at the edge, a wedge? The mates are the first to make room.
  */
 function pinHit(x, y, hw, hh) {
-  if (nadeN || hzKind || rdA ? spotTaken(x, y, 2, hw, hh) : ctlHit(x, y, 2, hw, hh)) return true;
+  if ((nadeN || hzKind || rdA ? spotTaken(x, y, 2, hw, hh) : ctlHit(x, y, 2, hw, hh)) || introHit(x, y, hw + 4, hh + 4)) return true;
   for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < hw + 15 && Math.abs(y - chY[i]) < hh + 15) return true;
   for (let i = 0; i < arN; i++) if (Math.abs(x - arX[i]) < hw + 17 && Math.abs(y - arY[i]) < hh + 17) return true;
   for (let i = 0; i < WEDGE_N; i++) {
@@ -2696,7 +2705,7 @@ function resetDom() {
 
 /** What matesui.js uses of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh), fit: fitColumn,
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh), fit: fitColumn,
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
