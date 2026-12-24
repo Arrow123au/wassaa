@@ -141,9 +141,10 @@ test('search by reading knows every kanji an item name is written with', () => {
 test('a search over the whole catalogue takes no time a player would notice', () => {
   const all = everything();
   search(all, 'あ', reads);
-  const t = performance.now();
+  const t = process.cpuUsage();   // the work itself: a clock on the wall would also count the other test files that share the processor
   for (const q of ['だ', 'だん', 'だんや', 'だんやく', '弾薬', '5.56']) search(all, q, reads);
-  assert.ok((performance.now() - t) / 6 < 60, 'ms per letter: ' + ((performance.now() - t) / 6).toFixed(1));
+  const u = process.cpuUsage(t), ms = (u.user + u.system) / 6000;
+  assert.ok(ms < 60, 'ms per letter: ' + ms.toFixed(1));
 });
 
 test('a bulk sale leaves what somebody wants, free-issue goods, filled bags and 幻 things', () => {
