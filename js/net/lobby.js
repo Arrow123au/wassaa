@@ -53,6 +53,7 @@ const HAND = 150, VAIN = 4;                                      // ms between t
 const DEAF = 60000, TIMES = 3;                                   // so often without an answer in this time, and the others set off without him
 const REFUSED = 3000, NEVER = 20000, TOLD = 12000;               // ms in which the platform takes no word of mine: nobody can see me; without any line since the sheet was opened; that it says who has the role now
 const TOP = 9999, LAP = 1 << 16;                                 // the highest claim (from there on the label decides); the numbers of the starts go round
+const SEEDS = 2 ** 32 - 1;                                       // the seed of the next real raid has 32 bits (nextRaidSeed in js/game/intel.js), and the forecast is true for no other
 const EVER = -1e12, BEFORE = 5000;                               // here since before I came; ms after which a walker whom I have not seen until then was not
 /** Everything that I or the raid (codec.js) may have left in my presence: it goes with the next thing I say. */
 const NOTHING = Object.fromEntries('v h n c m t s o j d q r b mk u i g k x y p l f a e w'.split(' ').map((k) => [k, null]));
@@ -111,7 +112,7 @@ export class Lobby {
       same: o.v === this.v && o.h === this.h, n: cleanName(o.n), c: isCode(o.c) ? o.c : '', m: map(o.m), t: o.t === 0 ? 0 : 1, s: int(o.s, 1, MOST), o: o.o === 1,
       j: Number.isFinite(o.j) && o.j >= 0 ? o.j : null, d: o.d === 1 ? 1 : 0, q: int(o.q, 0, 2 ** this.maps.length - 1) ?? 0, r: int(o.r, 0, 2) ?? 0, b: o.b === 1, mk: int(o.mk, 1, TOP) ?? 0, i: no(o.i),
       u: Array.isArray(o.u) && o.u.length === 3 && o.u.every((v, i) => int(v, 0, i < 2 ? 9 : 1) !== null) ? o.u : null,
-      g: no(g.i) !== null && map(g.m) && int(g.s, 1, 2 ** 31 - 1) && (g.t === 0 ? g.n === undefined || g.n === 1 : g.t === 1 && g.n === undefined) && list(g.p, 2, (p) => typeof p === 'string') ? g : null,
+      g: no(g.i) !== null && map(g.m) && int(g.s, 1, SEEDS) && (g.t === 0 ? g.n === undefined || g.n === 1 : g.t === 1 && g.n === undefined) && list(g.p, 2, (p) => typeof p === 'string') ? g : null,
       k: no(k.i) !== null && int(k.h, 0, 2 ** 32 - 1) !== null ? k : null, x: no(o.x),
       y: no(y.i) !== null && ['deaf', 'world', 'busy'].includes(y.w) && list(y.p, 1, (s) => int(s, 0, MOST - 1) !== null) ? y : null,
       raid: typeof o.p === 'string',
@@ -284,7 +285,7 @@ export class Lobby {
     // other one, or somebody could have a look at his next raid before it counts
     let next = null;
     try { next = this.trial ? { seed: 1 + Math.floor(this.rand() * (2 ** 31 - 1)) } : this.seed(this.map); } catch (e) { console.error('[lobby]', e); }
-    if (int(next?.seed, 1, 2 ** 31 - 1) === null) { this.note = { what: 'busy' }; return false; }
+    if (int(next?.seed, 1, SEEDS) === null) { this.note = { what: 'busy' }; return false; }
     // A number that nobody here can take for an old one, and not that of a raid in which somebody is still out
     let i = all.reduce((n, o) => (o.i !== null && (n === null || newer(o.i, n)) ? o.i : n), null) ?? 0;
     do i = (i + 1) % LAP; while (all.some((o) => o.no === (i & 63) || (o.i !== null && stale(i, o.i))));

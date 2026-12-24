@@ -386,7 +386,7 @@ function sameRaid(pages, n = 0) {
     assert.ok(r, pages[i].id + ' has not started');
     for (const k of ['map', 'seed', 'near', 'raid', 'seats', 'names', 'trial']) assert.deepEqual(r[k], first[k], k);
     assert.equal(r.seats[r.me], pages[i].id);
-    assert.ok(r.room === pages[i].lobby.room && Number.isInteger(r.seed) && r.seed > 0 && r.seed < 2 ** 31 && r.raid >= 0 && r.raid < 64 && typeof r.trial === 'boolean' && typeof r.near === 'boolean' && !(r.trial && r.near));
+    assert.ok(r.room === pages[i].lobby.room && Number.isInteger(r.seed) && r.seed > 0 && r.seed < 2 ** 32 && r.raid >= 0 && r.raid < 64 && typeof r.trial === 'boolean' && typeof r.near === 'boolean' && !(r.trial && r.near));
   }
   assert.equal(new Set(all.map((r) => r.me)).size, all.length);
   return first;
@@ -720,6 +720,9 @@ both('for real it is the next raid of the maker: nobody asks for it before the s
     for (const p of t.pages) p.home(); await t.run(3000); await allReady(t); a.lobby.go(); await t.run(2000);
     assert.deepEqual([sameRaid(t.pages, n).seed !== a.raids[n - 1].seed, a.raids[n].near], [true, n < 2], 'when he has set out it is another one');
   }
+  // half of them have all 32 bits (nextRaidSeed)
+  a.lobby.seed = () => ({ seed: 2 ** 32 - 1, near: false }); for (const p of t.pages) p.home(); await t.run(3000); await allReady(t); a.lobby.go(); await t.run(2000);
+  assert.equal(sameRaid(t.pages, 3).seed, 2 ** 32 - 1);
 });
 
 both('a 試し歩き is not the next real raid of anybody, and nobody has to answer anything for it', async (o) => {
@@ -730,7 +733,7 @@ both('a 試し歩き is not the next real raid of anybody, and nobody has to ans
 test('no next raid, or one that cannot be: nobody is asked, and the maker is told', async () => {
   const t = await together(2, { real: true }), [a, b] = t.pages, log = console.error; console.error = () => {};
   try {
-    for (const seed of [() => null, () => ({}), () => ({ seed: 0 }), () => ({ seed: 2 ** 31 }), () => ({ seed: 1.5 }), () => { throw new Error('a test'); }]) {
+    for (const seed of [() => null, () => ({}), () => ({ seed: 0 }), () => ({ seed: 2 ** 32 }), () => ({ seed: 1.5 }), () => { throw new Error('a test'); }]) {
       a.lobby.seed = seed; b.lobby.ready(true); await t.run(500); a.lobby.go(); await t.run(1000);
       assert.deepEqual([a.view().note, b.asked, states(t.pages)], [{ what: 'busy' }, 0, ['room', 'room']]);
     }
@@ -919,7 +922,7 @@ both('questions that are none of my business, or make no sense', async (o) => {
   a.lobby.mine = false;                                          // (else the role would come back to him)
   base.mk = 5; base.m = 'port'; z.say({ ...base, j: j++ }); await t.run(1000);
   assert.deepEqual(lead([a, b]), ['Z', 'Z']);
-  for (const bad of [{ m: 'atlantis' }, { s: 0 }, { s: 2 ** 31 }, { s: 1.5 }, { p: ['zz', 'p0'] }, { p: ['p0', 'p1'] }, { p: ['zz', 'p1', 'p1'] }, { p: ['zz'] }, { p: ['zz', 'p1', 'c', 'd', 'e'] }, { t: 0 }, { i: -1 }, { i: 70000 }, { i: null }]) await ask({ ...good, ...bad });
+  for (const bad of [{ m: 'atlantis' }, { s: 0 }, { s: 2 ** 32 }, { s: 1.5 }, { p: ['zz', 'p0'] }, { p: ['p0', 'p1'] }, { p: ['zz', 'p1', 'p1'] }, { p: ['zz'] }, { p: ['zz', 'p1', 'c', 'd', 'e'] }, { t: 0 }, { i: -1 }, { i: 70000 }, { i: null }]) await ask({ ...good, ...bad });
   assert.equal(b.asked, before);
   await ask(null, { x: 7 }); assert.equal(b.lobby.state, 'room', 'a signal without a question');
   b.lobby.ready(false); await ask(good); assert.equal(b.asked, before, 'I am not ready');
