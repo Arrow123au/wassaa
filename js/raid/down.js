@@ -3,7 +3,8 @@
 // page, as everything that is done to him; the others know from his state (ME.life 'down', ME.rest) that he lies there and for how long.
 //   raid.lying     null, or while I lie there { left: s, lain: s so far, by: who is helping me now, near: who is at work beside me, whomever he helps,
 //                  work: [s that the one in this seat has been at it], mine: [is it me whom he helps, as far as can be told: 2 surely, 1 probably, 0 no], seen: s in which my time
-//                  has stood still because of that, none: s without anybody who could come, lost: s in which all of them lie there, killer }
+//                  has stood still because of that, none: s without anybody who could come, lost: s in which all of them lie there, killer,
+//                  over: it is, for good }
 //   raid.helping   null, or while I help { to: whom, t, total }
 //   mate.raised    s that I still wait for him to stand up: my part is done, but his page has the last word
 // No problem of the line costs anybody his kit: the time runs only while somebody can come, and if the line has taken the others away I get up by myself.
@@ -40,7 +41,10 @@ const perhaps = (raid) => raid.party.length > 2 && raid.party.some((a) => a.remo
 /** My own player has no hit points left (Raid.kill asks first). True: he goes down and lives; false: he is dead. */
 export function goDown(raid, killer) {
   const p = raid.player;
-  if (p.down) { p.down = false; raid.lying = null; return false; }                    // the time was up, or nobody can come any more
+  if (p.down) {
+    if (!raid.lying.over) return true;                                                // the next splinter of the burst that has felled him
+    p.down = false; raid.lying = null; return false;
+  }
   if (raid.helping?.t > ENOUGH) done(raid);
   if (!raid.co || raid.state !== 'play' || raid.tide || raid.stats.downs >= D.times || !(raid.party.some((a) => back(a) && !a.away && !(a.silent > SILENT)) || perhaps(raid))) return false;
   if (p.heal) p.cancelHeal();
@@ -65,10 +69,13 @@ function getUp(raid, share, by) {
   emit('up', { a: p, by });
 }
 
+/** The time is up, or nobody can come any more. */
+function die(raid) { raid.lying.over = true; raid.kill(raid.player, raid.lying.killer); }
+
 /** I do not want to wait any longer. */
 export function giveUp(raid) {
   if (!raid.player.down || raid.state !== 'play') return false;
-  raid.kill(raid.player, raid.lying.killer);
+  die(raid);
   return true;
 }
 
@@ -114,13 +121,13 @@ function lie(raid, dt) {
   if (l.near) { l.seen += dt; l.none = l.lost = 0; return; }                            // as long as somebody works on me it does not end
   if (raid.party.some(here)) {
     l.none = l.lost = 0; l.left -= dt;
-    if (l.left <= 0) raid.kill(p, l.killer);
+    if (l.left <= 0) die(raid);
     return;
   }
   // Nobody can come now. Is it the line, or are they all dead, down or out?
   if (!raid.party.some(gone)) {
     l.lost += dt;
-    if (l.lost > LATE || !perhaps(raid)) raid.kill(p, l.killer);
+    if (l.lost > LATE || !perhaps(raid)) die(raid);
     return;
   }
   l.none += dt; l.lost = 0;

@@ -11,6 +11,7 @@ import { bleeds, condition } from '../js/raid/body.js';
 import { downLeft, giveUp, helped, startHelp, stopHelp } from '../js/raid/down.js';
 import { counts } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
+import { showThrow } from '../js/raid/throw.js';
 import { empty, hands, pages, somebody } from './copages.mjs';
 
 const T = TILE, DT = 1 / 30, D = COOP.down;
@@ -230,6 +231,35 @@ test('over the line: his last words come all at once: what he had done before he
   }
 });
 
+test('over the line: whoever leads goes, sleeps or falls in the middle of it: that has nothing to do with the two on the ground', () => {
+  const lead = (w) => w.pages.filter((p) => p.on && p.raid.world === 'own' && !p.raid.result).map((p) => p.me);
+  for (const [what, go] of [['goes home', (p) => p.raid.end('extracted', p.raid.extracts[0])], ['closes his page', (p) => { p.on = false; p.room.leave(); }], ['puts it away', (p) => { p.co.hide(true); p.on = false; }], ['loses his line', (p) => p.room.cut(true)], ['falls', (p, w) => fall(w, p.me)], ['dies', (p, w) => { p.raid.stats.downs = D.times; fall(w, p.me); }]]) {
+    const w = pages(3, { calm: true }), [a, b, c] = w.pages; beside(w); assert.deepEqual(lead(w), [0]); fall(w, 1); w.run(3); const left = downLeft(b.raid); assert.ok(begins(w, 2, 1)); w.run(2); go(a, w); w.run(1);
+    assert.ok(b.raid.lying.by && c.raid.helping, what); near(downLeft(b.raid), left, 1); assert.ok(w.until(() => isUp(w, 1), 4) !== null, what); w.run(1.5); assert.deepEqual([c.raid.stats.helps, w.mate(2, 1).down], [1, false], what); w.run(6);
+    assert.deepEqual(lead(w).filter((i) => i || what !== 'loses his line'), what === 'falls' ? [0] : [1], what);
+  }
+  // he lies there himself, and his page goes to sleep and comes back: his time has stood still, and he is helped by the one who leads now
+  const w = pages(3, { calm: true }), [a] = w.pages; beside(w); fall(w, 0); w.run(5); a.co.hide(true); a.on = false; w.run(8); assert.deepEqual(lead(w), [1]); assert.ok(!begins(w, 1, 0) || w.pages[1].raid.helping === null, 'an empty page cannot be helped');
+  a.on = true; a.co.hide(false); w.run(1); assert.ok(lies(w, 0)); near(downLeft(a.raid), D.s - 6, 1.5); assert.ok(begins(w, 1, 0)); assert.ok(w.until(() => isUp(w, 0), 8) !== null);
+  // … and whoever helps puts his page away in the middle: it goes on when he is back
+  const v = pages(2, { calm: true }), [h, l] = v.pages; beside(v); fall(v, 1); assert.ok(begins(v, 0, 1)); v.run(2); h.co.hide(true); h.on = false; v.run(6); assert.ok(lies(v, 1) && l.raid.lying.none > 4); h.on = true; h.co.hide(false); assert.ok(v.until(() => isUp(v, 1), 8) !== null);
+  near(l.raid.player.body.hp.chest, l.raid.player.body.max.chest * D.up, 0.5);
+});
+
+test('over the line: two help the same one: he is up after the first of them, and both have done it if they were about as fast', () => {
+  for (const [later, helps] of [[0.05, [1, 1]], [1.5, [1, 0]]]) {
+    const w = pages(3, { calm: true }), [a, b, c] = w.pages; beside(w, 24); w.put(1, a.raid.player.x + 24, a.raid.player.y); w.run(1); fall(w, 1); w.until(() => w.mate(0, 1).down && w.mate(2, 1).down, 3); w.run(0.1); const from = w.now(); a.input.press('interact'); w.run(later); c.input.press('interact'); w.run(0.2); assert.ok(a.raid.helping && c.raid.helping);
+    assert.ok(w.until(() => isUp(w, 1), 8) !== null); near(w.now() - from, D.help, 0.7); w.run(1); assert.deepEqual([a.raid.stats.helps, c.raid.stats.helps], helps, 'the second ' + later + ' s later'); assert.equal(c.raid.helping, null); assert.equal(b.raid.stats.downs, 1);
+  }
+});
+
+test('over the line: the third one leaves through an exit while one is helped, and whoever lies in his exit does not hold him up', () => {
+  const w = pages(3, { calm: true }), [a, b, c] = w.pages, ex = c.raid.extracts.find((e) => e.kind === 'always'); beside(w); fall(w, 1); assert.ok(begins(w, 0, 1));
+  w.put(2, ex.x + ex.w / 2, ex.y + ex.h / 2); w.run(1); assert.ok(c.raid.extracting); w.until(() => c.raid.result, 8); assert.equal(c.raid.result.state, 'extracted'); assert.ok(w.until(() => isUp(w, 1), 6) !== null && isUp(w, 0));
+  const v = pages(3, { calm: true }), x = v.pages[1].raid.extracts.find((e) => e.kind === 'always'); v.pages.forEach((p, i) => v.put(i, x.x + x.w / 2 + 6 * i, x.y + x.h / 2)); v.run(2); fall(v, 1); assert.ok(v.until(() => v.pages[0].raid.result && v.pages[2].raid.result, 8) !== null); v.run(1);
+  assert.ok(v.pages[1].raid.player.dead, 'they have gone without him'); assert.deepEqual(v.pages.map((p) => p.raid.result?.state), ['extracted', undefined, 'extracted']);
+});
+
 test('over the line: where the enemies are thought for, too, nobody turns on him for a moment', () => {
   const w = pages(2, { calm: true }), [a, b] = w.pages; beside(w); const m = w.mate(0, 1), foe = { faction: 'stray' };
   fall(w, 1); assert.ok(begins(w, 0, 1)); assert.equal(a.raid.world, 'own'); assert.ok(w.until(() => !m.down, 8) !== null);
@@ -243,6 +273,19 @@ test('over the line: he goes on crawling until he sees that he is being helped, 
     const from = b.raid.player.x; assert.ok(w.until(() => isUp(w, 1), 8) !== null, `from ${d} px, ${net.latency || 80} ms`); assert.ok(b.raid.player.x - from > 5, 'he did crawl');
     assert.equal(w.log.filter((l) => l.me === 0 && l.k === 'help' && l.phase === 'cancel').length, 0);
   }
+});
+
+/** Something bursts at my feet, thrown by an enemy who is gone by then. */
+const burst = (r, id, by = r.spawnAI('stray', r.player.x + 4 * T, r.player.y, { role: 'patrol' })) => { const d = newItem(id), { x, y } = r.player; r.actors = r.actors.filter((a) => a !== by); showThrow(r, by, { id: d.id, x, y, tx: x, ty: y, fuse: 0.1 }); };
+
+test('a grenade that fells me does not kill me with its next splinter, and what bursts over somebody who lies there does nothing to him', () => {
+  { const { r, p, run, heard } = one(2); burst(r, 'th_frag_heavy'); run(1); assert.ok(p.down && !p.dead, 'one burst, many splinters'); assert.equal(heard.filter((h) => h === 'down').length, 1); assert.equal(r.stats.downs, 1); }
+  for (const id of ['th_frag_heavy', 'th_fire_can', 'th_gas_tear', 'th_flash_twin']) {
+    const { r, p, run } = one(2); strike(r); run(0.5); const was = JSON.stringify([p.body.hp, p.body.fx, p.stun, p.hp]); burst(r, id); run(6);
+    assert.ok(p.down, id); assert.equal(JSON.stringify([p.body.hp, p.body.fx, p.stun, p.hp]), was, id); assert.equal(r.blind, null); assert.equal(r.stats.dmgTaken, 0);
+  }
+  const { r, p, run } = one(2), foe = r.spawnAI('stray', p.x + 4 * T, p.y, { role: 'patrol' }), w = foe.weaponDef(); r.actors = r.actors.filter((a) => a !== foe); strike(r); run(0.5); const was = JSON.stringify(p.body.hp);
+  for (let i = 0; i < 20; i++) { r.spawnBullet(foe, foe.x, foe.y, Math.atan2(p.y - foe.y, p.x - foe.x), { dmg: 60, pen: 40 }, w); run(0.1); } assert.ok(p.down); assert.equal(JSON.stringify(p.body.hp), was);
 });
 
 test('whoever presses twice in his hurry has pressed once', () => {
