@@ -1,0 +1,326 @@
+// 「仲間と歩く」 on two pages of one browser, with a stand-in for claude.use('room') (tests/fakeroom.mjs) and one for the walk itself
+// (App.startParty and App.partyHash are replaced: only the meeting is on trial here).
+//   touch  from the row on the 出撃 tab to the start on both pages and back into the room, twice; the call sign, the code, the invitation,
+//          what closes the sheet and what only puts it aside
+//   keys   the same with nothing but the keyboard
+//   pad    the same with nothing but the controller, on a line that refuses rooms of their own; the ring gets to everything
+//   looks  every state of the sheet at six sizes: nothing sticks out, is cut off, too small to read or to hit, and what one waits for is in sight
+// node tests/coop.e2e.mjs [--port=9011] [--part=touch,keys,pad,looks] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { inBrowser } from './fakeroom.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
+const PORT = Number(arg('port', 9011)), SHOTS = arg('shots', ''), PARTS = arg('part', 'touch,keys,pad,looks').split(','), ORIGIN = 'http://localhost:' + PORT;
+let passed = 0, fails = 0, part = '';
+const T0 = Date.now(); const check = (ok, name, info) => { if (ok) passed++; else fails++; console.log(((Date.now() - T0) / 1000).toFixed(1) + (ok ? ' PASS ' : ' FAIL ') + part + ': ' + name + (ok || info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
+
+const server = spawn(process.execPath, [path.join(root, 'tools/serve.mjs'), String(PORT)], { cwd: root, stdio: 'ignore' });
+process.on('exit', () => { try { server.kill(); } catch (e) { /* gone */ } });
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL ' + part + ' crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 3).join(' ') : e)); process.exit(1); });
+const up = async () => { try { return (await fetch(ORIGIN + '/index.html')).ok; } catch (e) { return false; } };
+for (let i = 0; i < 50 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
+const browser = await chromium.launch(), errors = [];
+
+// ------------------------------------------------------------------ in the page
+/** How often the platform is asked for the line; a controller; where the ring can go. */
+const HELP = `window.__asked = 0; { const c = window.claude, use = c && c.use; if (use) c.use = (n) => { if (n === 'room') window.__asked++; return use(n); }; }
+  window.__pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
+  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__padOn ? window.__pad : null, null, null, null] });
+  // the directions to press to get the ring to a thing (null: there is no way); without one: what it cannot get to
+  window.__ways = (sel) => {
+    const N = window.__fog.PadNav, all = N.things(), goal = sel && [...document.querySelectorAll(sel)].find((e) => all.includes(e)), q = [[N.cur, N.lane, []]], been = new Set([N.cur]);
+    if (!N.cur || (sel && !goal)) return null;
+    for (const [e, l, d] of q) { if (e === goal) return d; for (const k of ['up', 'down', 'left', 'right']) { const to = N.way(e, k, l); if (to && !been.has(to[0])) { been.add(to[0]); q.push([to[0], to[1], [...d, k]]); } } }
+    return sel ? null : all.filter((e) => !been.has(e)).map((e) => e.textContent.trim() || e.id);
+  };`;
+/** The walk, as far as the lobby knows it: another screen, the real line of a raid (js/net/link.js) in the same room, and over() when it is done. */
+async function standIn([name, level]) {
+  const { Link } = await import('./js/net/link.js'), { G, App, Screens } = window.__fog, p = G.profile;
+  Object.assign(p.flags, { tutorial: false, callsign: name }); Object.assign(p.stats, { raids: 7 }); p.level = level; p.settings.vol = 0;
+  window.__saves = 0; App.save = () => { window.__saves++; return true; };
+  window.__walks = []; window.__said = []; const toast = App.toast; App.toast = (t, k) => { window.__said.push(t); return toast(t, k); };
+  App.partyHash = (g) => (Math.imul(g.seed, 31) + g.map.length * 7 + g.party) >>> 0;
+  App.startParty = (go, over) => {
+    window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, trial: go.trial, me: go.me, seats: go.seats, names: go.names }); App.show('title');
+    const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null }, clock = () => performance.now() / 1000, at = clock();
+    const link = new Link({ room: go.room, clock, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: clock() - at, foes: [], later: [] } : null }) }), beat = setInterval(() => link.frame(), 50);
+    window.__back = (walk) => { clearInterval(beat); link.stop(); App.show('hub', 'deploy'); over(walk); };
+    return true;
+  };
+  Screens.refresh();
+}
+/** What is wrong with the sheet (or the row) as it stands. */
+function faults(sel) {
+  const box = document.querySelector(sel), out = [], range = document.createRange(), lines = [], q = box.getBoundingClientRect(), name = (e) => e.tagName.toLowerCase() + '.' + e.className;
+  if (q.left < -0.5 || q.top < -0.5 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5) out.push('sticks out: ' + [q.left, q.top, q.right, q.bottom].map(Math.round));
+  if (document.scrollingElement.scrollWidth > innerWidth + 1) out.push('the page is wider than the window');
+  for (const e of box.querySelectorAll('*')) if (e.scrollWidth > e.clientWidth + 1.5 && e.clientWidth && getComputedStyle(e).display !== 'inline' && !e.closest('svg, input')) out.push('too wide: ' + name(e));
+  for (const e of box.matches('button') ? [box] : box.querySelectorAll('button, input')) { const r = e.getBoundingClientRect(); if (r.width && (r.width < 43.5 || r.height < 43.5)) out.push('target ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + name(e)); }
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), rows = new Map();
+  while (walk.nextNode()) {
+    const n = walk.currentNode, el = n.parentElement, s = n.data.trim(), size = parseFloat(getComputedStyle(el).fontSize);
+    if (!s || !el.checkVisibility()) continue;
+    if (size < 11.45) out.push(size + ' px "' + s.slice(0, 12) + '"');
+    let block = el; while (block !== box && getComputedStyle(block).display === 'inline') block = block.parentElement;
+    const scroll = el.closest('.co-b'), v = (scroll || box).getBoundingClientRect();
+    for (let i = 0; i < n.length; i++) {
+      range.setStart(n, i); range.setEnd(n, i + 1);
+      const r = range.getClientRects()[0]; if (!r || r.width < 0.5) continue;
+      const mid = (r.top + r.bottom) / 2, l = rows.get(block) || []; if (!l.length) rows.set(block, l);
+      if (l.length && Math.abs(l.at(-1).y - mid) < r.height * 0.6) l.at(-1).t += n.data[i]; else l.push({ y: mid, t: n.data[i] });
+      if (r.left < v.left - 1 || r.right > v.right + 1 || (!scroll && (mid - size * 0.4 < v.top || mid + size * 0.4 > v.bottom))) { out.push('cut off "' + s.slice(0, 16) + '"'); break; }
+      if (mid > v.top && mid < v.bottom) lines.push({ block, l: r.left, r: r.right, t: mid - size * 0.4, b: mid + size * 0.4, s });
+    }
+  }
+  for (const l of rows.values()) if (l.length > 1 && ([...l.at(-1).t.trim()].length < 2 || l.slice(1).some((r) => /^[。、・）」！？ーッャュョ]/.test(r.t)))) out.push('ends badly: ' + l.map((r) => r.t).join('/'));
+  lines.forEach((a, i) => { for (const b of lines.slice(i + 1)) if (a.block !== b.block && Math.min(a.r, b.r) - Math.max(a.l, b.l) > 2 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 2.5) out.push('"' + a.s.slice(0, 12) + '" over "' + b.s.slice(0, 12) + '"'); });
+  return [...new Set(out)];
+}
+/** In sight without scrolling. */
+const seen = (sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(), c = e.closest('.scroll, .dp-scroll'), v = c && getComputedStyle(c).display !== 'contents' ? c.getBoundingClientRect() : { top: 0, bottom: innerHeight }; return r.height > 0 && r.top >= v.top - 1 && r.bottom <= v.bottom + 1; });
+
+// ------------------------------------------------------------------ the pages
+/** People of a test share a context, and so a BroadcastChannel. */
+async function town(net = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
+  ctx.setDefaultTimeout(12000);
+  await ctx.addInitScript({ content: inBrowser({ latency: 60, jitter: 25, ...net }) + HELP });
+  return ctx;
+}
+async function open(ctx, w, h, name = '', level = 8) {
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(name + ': ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(name + ': ' + m.text()); });
+  await p.setViewportSize({ width: w, height: h });
+  await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub', null, { timeout: 20000 });
+  await p.evaluate(standIn, [name, level]);
+  await p.waitForFunction(() => !document.body.classList.contains('scr-fresh'));
+  return p;
+}
+const act = (a) => '.coop [data-act="' + a + '"]', text = (p) => p.evaluate(() => (document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' '));
+const says = (p, re, ms = 9000) => p.waitForFunction((r) => new RegExp(r).test((document.querySelector('.coop')?.innerText || '').replace(/\s+/g, ' ')), re.source, { timeout: ms }).then(() => true, () => false);
+const places = (p) => p.evaluate(() => [...document.querySelectorAll('.co-places li:not(.none)')].map((e) => e.querySelector('bdi').textContent + ' ' + e.querySelector('em').textContent));
+const people = (p, n, state = '') => p.waitForFunction(([n, s]) => { const l = [...document.querySelectorAll('.co-places li:not(.none)')]; return l.length === n && (!s || l.some((e) => e.className === s)); }, [n, state], { timeout: 12000 });
+const step = (p) => p.evaluate(() => document.querySelector('.co-step').innerText.replace(/\s+/g, ' ')), walks = (p) => p.evaluate(() => window.__walks);
+const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
+const WALK = { how: 'out', exit: '渡し舟', t: 760, alone: false, line: { rtt: 182, rate: 11.2, gaps: 0 } };
+const back = (p, w = {}) => p.evaluate((o) => window.__back(o), { ...WALK, ...w });
+const settled = (p) => p.waitForTimeout(330);                    // a sheet that has just come up takes no taps (kitui.js)
+
+/** Both have set off into the same raid, each at his own place. */
+async function both(a, b, n, name) {
+  await Promise.all([a, b].map((p) => p.waitForFunction((n) => window.__walks.length === n, n)));
+  const [x, y] = [(await walks(a))[n - 1], (await walks(b))[n - 1]], { me, ...rest } = x, { me: other, ...same } = y;
+  check(JSON.stringify(rest) === JSON.stringify(same) && me === 0 && other === 1 && x.seats.length === 2 && x.trial === true && x.seed >= 1 && x.seed < 2 ** 31, name + ': both set off into the same raid, each at his own place', [x, y]);
+  check(await a.evaluate(() => !document.querySelector('.coop')) && await b.evaluate(() => !document.querySelector('.coop')), name + ': the sheet makes way for the walk');
+  return x;
+}
+
+// ------------------------------------------------------------------ touch
+async function touch() {
+  const ctx = await town(), a = await open(ctx, 390, 844), b = await open(ctx, 844, 390, 'ハヤテ');
+  check(await a.evaluate(() => window.__asked === 0 && !document.querySelector('.dp-coop').disabled), 'the row is there, and the platform has not been asked for anything');
+  await a.tap('.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
+  check(await a.evaluate(() => window.__asked) === 1, 'the line is asked for when the sheet is opened');
+  check(/いまは開いている部屋がない/.test(await text(a)) && await a.locator('#co-name').inputValue() === '' && await a.locator('#co-name').getAttribute('placeholder') === '同業者', 'nobody there; the call sign is empty, and no name is suggested');
+  // the call sign
+  await a.fill('#co-name', '  ナギサ\u200b\u202e  <b>長い名前'); await a.locator('#co-name').blur();
+  check(await a.evaluate(() => window.__fog.G.profile.flags.callsign) === 'ナギサ <b>長' && await a.evaluate(() => window.__saves) === 1, 'a call sign is cleaned, cut at eight and saved', await a.evaluate(() => window.__fog.G.profile.flags.callsign));
+  await a.fill('#co-name', 'ナギサ'); await a.tap(act('make'));
+  await a.waitForSelector('.co-places');
+  const code = await a.locator('.co-h .num').innerText();
+  check(/^[A-Z]\d[A-Z]{2}$/.test(code) && await a.evaluate(() => window.__fog.G.profile.flags.callsign) === 'ナギサ', 'typed and straight on to 「部屋を作る」: a room with a code, and the name counts', code);
+  check(/仲間を待っている/.test(await step(a)) && await a.locator(act('go')).count() === 0, 'alone: he is told what he waits for, and the button is the invitation');
+  // the invitation
+  for (const [how, spoil] of [['through the clipboard', false], ['by hand where the clipboard is refused', true]]) {
+    await a.evaluate((no) => { navigator.clipboard.writeText('').then(() => { if (no) navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); }, spoil); await a.waitForTimeout(60);
+    await a.bringToFront(); await a.tap(act('copy')); await a.waitForTimeout(150);
+    const got = await a.evaluate(() => navigator.clipboard.readText()).catch((e) => String(e));
+    check(got.includes(code) && got.includes('仲間と歩く') && !/ナギサ/.test(got), 'the invitation is copied ' + how, got);
+  }
+  // the other one finds the room
+  await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b);
+  check(/ナギサ の部屋/.test(await text(b)) && (await text(b)).includes(code) && /1\/4人/.test(await text(b)), 'the room stands in the list of the other');
+  await b.tap('.co-entry'); await people(b, 2); await people(a, 2);
+  check((await places(a)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && (await places(b)).join() === (await places(a)).join(), 'both see both', [await places(a), await places(b)]);
+  check(await a.locator(act('go')).isDisabled() && /ハヤテの準備を待っている/.test(await step(a)) && /「準備よし」を押す/.test(await step(b)), 'he waits for the other, and says so; the other is told what to do');
+  await a.tap('.co-map[data-map="refinery"]');
+  check(await says(b, /潮見製油所 ナギサが決める/), 'where to: the maker decides, the other sees it');
+  await b.tap(act('ready')); await people(a, 2, 'ready');
+  await a.waitForSelector(act('go') + ':not(:disabled)');
+  check(/ナギサの合図を待っている/.test(await step(b)) && /出撃できる/.test(await step(a)), 'ready: the one may set off, the other waits for his sign');
+  await b.waitForTimeout(450); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':disabled'); await b.waitForTimeout(450); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)');
+  await a.tap(act('go'));
+  const one = await both(a, b, 1, 'the first walk');
+  check(one.map === 'refinery' && one.names.join() === 'ナギサ,ハヤテ', 'the map and the names arrive', one);
+  // back, one after the other
+  await b.waitForTimeout(600); await back(b, { exit: '北搬出門' }); await b.waitForSelector('.co-walk h4');
+  check(await says(b, /北搬出門から脱出 歩いた時間 12:40.*182 ミリ秒.*毎秒 11\.2 回.*0 回 回線は良い/), 'back: the sheet is there again, and says how the walk was', await text(b));
+  check((await places(b)).join() === 'ナギサ 出撃中,ハヤテ 準備中' && /ナギサが戻るのを待っている|「準備よし」を押す/.test(await step(b)), 'the other is still out there', [await places(b), await step(b)]);
+  await back(a, { how: 'quit', exit: '', t: 12, line: { rtt: 0, rate: 0, gaps: 0 } }); await people(a, 2); await people(b, 2, 'lead');
+  check(/途中で抜けた 歩いた時間 0:12.*– ミリ秒.*短すぎて/.test(await text(a)), 'left at once: nothing is made up about the line', await text(a));
+  check((await places(b)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && await b.locator('.co-places .ready').count() === 0, 'nobody is ready any more, the maker is the same', await places(b));
+  await settled(b); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go'));
+  const two = await both(a, b, 2, 'the second walk');
+  check(two.raid === one.raid + 1 && two.seed !== one.seed, 'the second walk: another number, another world', [one, two]);
+  await back(b); await people(b, 2, 'raid'); await back(a); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
+  // what puts it aside, what closes it
+  await a.touchscreen.tap(195, 20); await a.waitForTimeout(100);
+  check(await a.locator('.co-places').count() === 1, 'in a room a tap on the dark closes nothing');
+  await a.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))); const gone = await a.locator('.coop').count();
+  await a.waitForSelector('.co-places');
+  check(gone === 0 && await a.locator('.co-h .num').innerText() === code, 'the game itself wants the dialogs away (another copy of the save): aside, and back in the same room');
+  await a.evaluate(() => { window.__fog.App.confirm('別の話です。', 'はい', 'いいえ').then((v) => { window.__other = v; }); }); await a.waitForTimeout(700);
+  check(await a.locator('.coop').count() === 0 && (await places(b)).length === 2, 'another dialog takes its place: the room goes on');
+  await a.locator('#modal .btn').first().click(); await a.waitForSelector('.co-places');
+  check(await a.locator('.co-h .num').innerText() === code && await a.evaluate(() => window.__other !== undefined), 'and the sheet comes back when it is answered');
+  // out, and in again by the code
+  await settled(b); await b.tap(act('leave'));
+  check(await says(b, /部屋を出ますか？ 同じコードでまた入れます。/), 'leaving is asked for once');
+  await b.tap(act('stay')); await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1);
+  await b.fill('#co-code', 'QQ'); await b.tap(act('code'));
+  check(/コードは4文字/.test(await text(b)), 'half a code');
+  await b.fill('#co-code', code[0] + '9ZZ'); await b.tap(act('code'));
+  check(await says(b, /を探している/), 'a code that nobody has: it says that it looks');
+  check(await says(b, /部屋が見つからない/), 'and that there is nothing');
+  const wide = [...code.toLowerCase()].map((c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)).join('');                  // as a Japanese keyboard types it
+  await b.fill('#co-code', ' ' + wide); await b.tap(act('code')); await people(b, 2);
+  check(await b.locator('.co-h .num').innerText() === code, 'the code in wide small letters is the same code');
+  await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1); await b.touchscreen.tap(420, 6); await b.waitForTimeout(200);
+  check(await b.locator('.coop').count() === 0 && await b.evaluate(() => !document.getElementById('modal').classList.contains('on')), 'in the list a tap on the dark closes the sheet');
+  await a.tap(act('leave')); await a.waitForSelector('#co-code'); await a.locator('.coop [data-close]').tap(); await a.waitForTimeout(250);
+  const rest = await a.evaluate(async () => (await window.claude.use('room')).peers().map((p) => Object.keys(p.presence).length));
+  check(rest.every((n) => n === 0), 'closed: nothing of either is left in the lobby', rest);
+  await ctx.close();
+  // where there is no line, before the first raid, and a line that never opens
+  const none = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await none.goto(ORIGIN + '/index.html?scene=hub', { waitUntil: 'load' }); await none.waitForFunction(() => window.__fogBooted === true && document.querySelector('.dp-go'));
+  check(await none.locator('.dp-coop').count() === 0 && await none.locator('.dp.crew').count() === 0, 'outside claude.ai there is no such row, and nothing has moved for it');
+  await none.context().close();
+  const shy = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); await shy.addInitScript({ content: 'window.claude = { use: async () => null };' + HELP });
+  const c = await open(shy, 390, 844);
+  await c.evaluate(() => { window.__fog.G.profile.stats.raids = 0; window.__fog.Screens.refresh(); });
+  check(await c.locator('.dp-coop').isDisabled() && /最初のレイドを終えると使える/.test(await c.locator('.dp-coop').innerText()), 'before the first raid it is closed, and says when it opens');
+  await c.evaluate(() => { window.__fog.G.profile.stats.raids = 1; window.__fog.Screens.refresh(); }); await c.tap('.dp-coop');
+  check(await says(c, /この開き方では使えない/) && await c.locator('.coop button').count() === 1, 'no line: it says why, and offers nothing else');
+  await shot(c, 'looks-barred'); await shy.close();
+}
+
+// ------------------------------------------------------------------ keys and pad
+const IX = { cross: 0, circle: 1, up: 12, down: 13, left: 14, right: 15 }, KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape' };
+const byKey = (p) => async (b) => { await p.keyboard.press(KEY[b]); await p.waitForTimeout(40); };
+const frames = (p) => p.evaluate(() => new Promise((r) => { let k = 2; const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
+const byPad = (p) => async (b) => { for (const v of [1, 0]) { await p.evaluate(([i, v]) => { window.__padOn = true; Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); }, [IX[b], v]); await frames(p); } };
+/** The ring to a thing, and press. */
+async function press(p, hit, sel) {
+  await p.waitForSelector(sel + ':not(:disabled)');
+  for (let i = 0; i < 12; i++) {                                 // what comes and goes in the sheet may push it off the way
+    const way = await p.evaluate((s) => window.__ways(s), sel);
+    if (way && !way.length) { await hit('cross'); return true; }
+    if (!way) await p.waitForTimeout(80); else await hit(way[0]);
+  }
+  check(false, 'the ring gets to ' + sel, await p.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 120)));
+  return false;
+}
+async function hands(ctx, hit, size, name) {
+  const a = await open(ctx, ...size, 'ナギサ'), b = await open(ctx, 390, 844, 'ハヤテ'), do_ = hit(a);
+  const lost = async (where) => { const r = await a.evaluate(() => window.__ways()); check(r && !r.length, where + ': the ring gets to everything', r || 'no ring'); };
+  await a.bringToFront(); await do_('down'); await press(a, do_, '.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
+  await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'make'); check(true, 'the ring starts at 「部屋を作る」');
+  await lost('the list'); await do_('cross'); await a.waitForSelector('.co-places');
+  await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'copy'); check(true, 'alone in the room it stands at the invitation');
+  await lost('the room');
+  await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(a, 2);
+  await press(a, do_, '.co-map[data-map="cape"]'); check(await says(b, /鴎崎検疫岬/), 'he chooses where to go');
+  await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(60);
+  check(await a.evaluate(() => window.__fog.PadNav.cur?.dataset.map) === 'cape', 'the ring stays where it was while the others come and go');
+  await do_('circle'); check(await says(a, /部屋を出ますか？/), 'back: asked first'); await do_('circle'); await a.waitForSelector(act('go'));
+  await press(a, do_, act('go')); await both(a, b, 1, 'the walk');
+  await a.waitForTimeout(300); await back(a, { how: 'dead', exit: '' }); await back(b); await people(a, 2); await settled(a);
+  check(/力尽きた/.test(await text(a)), 'and back again');
+  await lost('after the walk');
+  await do_('circle'); await a.waitForSelector(act('out')); await press(a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
+  if (name === 'keys') {                                         // the code by hand; in the field the keys are letters, Escape leads out of it
+    await press(a, do_, '#co-code'); await a.keyboard.type((await b.locator('.co-h .num').innerText()).toLowerCase()); await a.keyboard.press('Escape');
+    check(await a.evaluate(() => document.activeElement.id !== 'co-code' && !!document.querySelector('#co-code')), 'Escape leads out of the field and closes nothing');
+    await a.focus('#co-code'); await a.keyboard.press('Enter'); await people(a, 2); check(true, 'Enter in the field goes in');
+    await a.keyboard.press('Escape'); await press(a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
+  }
+  await do_('circle'); await a.waitForTimeout(200);
+  check(await a.evaluate(() => !document.querySelector('.coop') && window.__fog.G.screen === 'hub' && window.__fog.PadNav.cur?.dataset.act === 'coop'), 'back once more: closed, and the ring is on the row again', await a.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90)));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ looks
+const SIZES = [[320, 568], [390, 844], [568, 320], [844, 390], [1180, 820], [1440, 900]];
+async function looks() {
+  const ctx = await town({ latency: 20, jitter: 0 }), a = await open(ctx, 390, 844, 'ナギサ'), low = await open(ctx, 390, 844, 'ハヤテ', 1), g = await ctx.newPage();
+  // people made up: a page that only talks, in as many voices as needed, once a second
+  await g.goto(ORIGIN + '/css/coop.css');
+  const print = await a.evaluate(async () => ({ v: (await import('./js/ui/news.js')).NEWS.id + '/' + (await import('./js/net/codec.js')).PROTOCOL, h: (await import('./js/net/catalog.js')).listPrint(), door: (await import('./js/net/codec.js')).roomName('') }));
+  await g.evaluate(([src, print]) => {
+    const who = window.who = {}, voice = () => { (0, eval)(src); return window.claude.use('room'); };
+    setInterval(() => { for (const w of Object.values(who)) if (w.in && !w.mute) w.in.presence({ j: ++w.j }); }, 1000);
+    window.lobby = async (id, said) => { const w = who[id] ||= { room: await voice(), j: 0 }; w.room.presence({ v: print.v, h: print.h, ...said }); };
+    window.enter = async (id, code, said) => { const w = who[id] ||= { room: await voice(), j: 0 }; w.in ||= await w.room.join(print.door + code); w.j = said.j ?? w.j; w.in.presence({ v: print.v, h: print.h, c: code, j: w.j, ...said }); };
+  }, [inBrowser({ latency: 20 }), print]);
+  const lobby = (id, said) => g.evaluate(([id, s]) => window.lobby(id, s), [id, said]), enter = (id, code, said) => g.evaluate(([id, c, s]) => window.enter(id, c, s), [id, code, said]);
+  /** One state at every size. all: what must be in sight without scrolling */
+  const every = async (p, name, all = [], sel = '.coop', sizes = SIZES) => {
+    for (const [w, h] of sizes) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(110);
+      const bad = await p.evaluate(faults, sel), hid = [];
+      for (const s of all) { const r = await p.evaluate(seen, s); if (!r.length || r.includes(false)) hid.push(s); }
+      check(!bad.length && !hid.length, name + ' at ' + w + 'x' + h, [...bad.slice(0, 6), ...hid.map((s) => 'out of sight: ' + s)]);
+      await shot(p, 'looks-' + name.replace(/[^a-z0-9]+/gi, '-') + '-' + w + 'x' + h);
+    }
+  };
+  await every(a, 'the row', ['.dp-coop', '.dp-go', '.dp-choice'], '.dp-coop');
+  for (const [w, h] of SIZES) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(60); check(await a.evaluate(() => { const s = document.querySelector('.dp-coop small'); return s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight) < 2.2; }), 'the row at ' + w + 'x' + h + ': its small text takes two lines at most'); }
+  await a.evaluate(() => { window.__fog.G.profile.stats.raids = 0; window.__fog.Screens.refresh(); }); await every(a, 'the closed row', ['.dp-coop', '.dp-go'], '.dp-coop', SIZES.slice(0, 3));
+  await a.evaluate(() => { window.__fog.G.profile.stats.raids = 7; window.__fog.Screens.refresh(); });
+  await a.click('.dp-coop'); await a.waitForSelector(act('make'));
+  const DOORS = ['[data-act="make"]', '.coop [data-close]', '.dlg-title'];
+  await every(a, 'the list, nobody there', [...DOORS, '#co-code', '#co-name']);
+  await lobby('w1', { n: '霧の中の案内人八', c: 'K7QM', m: 'port', s: 1, o: 1 }); await lobby('w2', { n: 'WWWWWWWW', c: 'M4WW', m: 'refinery', s: 4, o: 1 });
+  await lobby('w3', { n: '', c: 'B2CD', m: 'shipyard', s: 3, o: 0 }); await lobby('w4', { n: '古い人', c: 'C3DE', m: 'cape', s: 2, o: 1, h: 'other' }); await a.waitForFunction(() => document.querySelectorAll('.co-entry').length === 4);
+  await a.fill('#co-code', 'zz9z'); await a.click(act('code')); await every(a, 'looking for a room', ['.co-top p', act('stop')], '.coop', SIZES.slice(0, 3));
+  await a.waitForFunction(() => /見つからない/.test(document.querySelector('.co-top').textContent)); await every(a, 'the list with four rooms and a note', [...DOORS, '.co-top p']);
+  // a room of his own
+  const FOOT = ['.co-step', '.co-h .num', '.coop .dlg-row .btn'], ALL = [...FOOT, '.co-places li'];
+  await a.click(act('make')); await a.waitForSelector('.co-places'); const code = await a.locator('.co-h .num').innerText();
+  await every(a, 'alone in the room', ALL);
+  await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1 }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
+  await every(a, 'four in the room', ALL);
+  await a.click('.co-map[data-map="shipyard"]'); await a.waitForSelector('.co-places .shut'); await every(a, 'one of them cannot go there', ALL);
+  await a.click(act('leave')); await every(a, 'does he mean to leave', ALL); await a.click(act('stay')); await a.click('.co-map[data-map="port"]');
+  await g.evaluate(() => { window.who.c.mute = true; }); await enter('d', code, { r: 1 }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
+  await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1, j: 30 }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
+  await a.click(act('go')); await a.waitForFunction(() => /地図を合わせている/.test(document.querySelector('.co-step').textContent)); await every(a, 'the maps are compared', ALL, '.coop', SIZES.slice(0, 3));
+  await a.waitForFunction(() => /つながらない/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
+  // in somebody else's, with a map he cannot go to
+  await enter('m', 'K7QM', { n: '霧の中の案内人八', d: 0, q: 15, m: 'cape', mk: 1, j: 9 }); await low.click('.dp-coop'); await low.waitForSelector('[data-v="K7QM"]'); await settled(low); await low.click('[data-v="K7QM"]'); await people(low, 2);
+  await low.waitForFunction(() => /まだ行けない/.test(document.querySelector('.co-step').textContent)); await every(low, 'he cannot go there himself', ALL);
+  await enter('m', 'K7QM', { m: 'port' }); await low.waitForFunction(() => /準備よし/.test(document.querySelector('.co-step').textContent)); await every(low, 'he is asked to be ready', ALL);
+  await low.click(act('ready')); await every(low, 'he waits for the sign', ALL, '.coop', SIZES.slice(0, 3));
+  // back from a walk: the longest words there are
+  const seat = await low.evaluate(async () => (await window.claude.use('room')).peers().find((p) => p.sameTab).peer), h = await low.evaluate(() => window.__fog.App.partyHash({ seed: 5, map: 'port', party: 2 }));
+  await g.evaluate(async ([seat]) => { const w = window.who.m, me = w.in.peers().find((p) => p.sameTab).peer; w.in.presence({ g: { i: 1, m: 'port', s: 5, p: [me, seat], t: 1 }, k: { i: 1, h: 0 } }); }, [seat]);
+  await low.waitForTimeout(400); await g.evaluate((h) => window.who.m.in.presence({ k: { i: 1, h }, x: 1 }), h); await low.waitForFunction(() => window.__walks.length === 1);
+  const exit = await low.evaluate(async () => Object.values((await import('./js/data/maps.js')).MAPS.port.extracts).map((e) => e.name).sort((x, y) => y.length - x.length)[0]);
+  await back(low, { exit, t: 1500, alone: true, line: { rtt: 1240, rate: 11.9, gaps: 12 } }); await low.waitForSelector('.co-walk h4'); await every(low, 'back from the walk', [...FOOT, '.co-how', '.co-walk dl']);
+  await ctx.close();
+}
+
+const HANDS = { keys: [{}, byKey, [1280, 800]], pad: [{ named: false }, byPad, [844, 390]] }, t0 = Date.now();
+for (part of PARTS) { const t = Date.now(); if (HANDS[part]) { const [net, hit, size] = HANDS[part]; await hands(await town(net), hit, size, part); } else await (part === 'touch' ? touch : looks)(); console.log('      ' + part + ': ' + Math.round((Date.now() - t) / 1000) + ' s'); }
+part = 'all'; check(!errors.length, 'no error on any page', errors.slice(0, 5));
+await browser.close();
+console.log(`\n${passed} passed, ${fails} failed, ${Math.round((Date.now() - t0) / 1000)} s`);
+process.exit(fails ? 1 : 0);

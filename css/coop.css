@@ -10,15 +10,15 @@
 .co-b > * { flex: none; }
 .co .dlg-row .btn { flex: 1 1 0; min-height: 50px; padding: 0 10px; }
 .co .dlg-row .primary { flex-grow: 1.5; }
-.co .btn .ic, .co-step .ic, .co-note .ic { flex: none; width: 20px; height: 20px; }
+.co :is(.btn, .co-top, .co-step) .ic { flex: none; width: 20px; height: 20px; }
 .co-bar { padding: 14px 0; color: var(--bone); font-size: 15px; line-height: 1.6; }
+.co-b > :empty, .co-top:empty { display: none; }
 
-.co-note, .co-step { display: flex; align-items: center; gap: 9px; font-size: 14px; line-height: 1.45; }
-.co-note { padding: 8px 12px; border-left: 3px solid var(--warn); background: rgba(216, 192, 122, 0.1); color: var(--bone); }
-.co-note .ic { color: var(--warn); }
-.co-note.soft { border-color: var(--mist-2); background: rgba(159, 179, 171, 0.08); }
-.co-note.soft .ic { color: var(--mist); }
-.co-top:empty { display: none; }
+:is(.co-top, .co-step) p { display: flex; align-items: center; gap: 9px; color: var(--bone); font-size: 14px; line-height: 1.45; }
+.co-top p { padding: 8px 12px; border-left: 3px solid var(--warn); background: rgba(216, 192, 122, 0.1); }
+.co-top .ic { color: var(--warn); }
+.co-top .soft { border-color: var(--mist-2); background: rgba(159, 179, 171, 0.08); }
+.co-top .soft .ic { color: var(--mist); }
 
 /* the list */
 .co-open, .co-to { display: flex; flex-direction: column; gap: 6px; }
@@ -74,10 +74,11 @@
 .co-map .ic { width: 13px; height: 13px; }
 .co-foot { color: var(--mist-2); font-size: 12px; line-height: 1.5; }
 .co footer { display: flex; flex-direction: column; gap: 9px; }
-.co-step { min-height: 40px; color: var(--bone); font-size: 15px; font-weight: 700; }
+.co-step { display: grid; align-items: center; min-height: 40px; }
+.co-step p { font-size: 15px; font-weight: 700; }
 .co-step .ic { color: var(--mist); }
-.co-step.good, .co-step.good .ic { color: var(--good); }
-.co-step.warn .ic { color: var(--warn); }
+.co-step .good, .co-step .good .ic { color: var(--good); }
+.co-step .warn .ic { color: var(--warn); }
 
 /* how the last walk was */
 .co-walk { display: flex; flex-direction: column; gap: 5px; padding: 9px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
