@@ -287,9 +287,9 @@ test('each wave of reinforcements brings a new rival if none is left, far from t
     const wave = () => { r.t = r.nextReinforce; r.timeLeft = r.timeLimit - r.t; r.updateReinforcements(); };
     assert.ok(r.nextReinforce >= RAID.reinforceFirst[0] && r.nextReinforce <= RAID.reinforceFirst[1]);
     const before = rivals();
-    assert.equal(before.length, 2);
+    assert.equal(before.length, MAPS[map].rivals ?? 2);
     wave();
-    assert.deepEqual(rivals(), before, 'one more although two are alive');
+    assert.deepEqual(rivals(), before, 'one more although every rival is alive');
     for (const a of before) r.kill(a, null);
     wave();
     const [a, more] = rivals(), p = r.player;
@@ -450,7 +450,8 @@ test('it counts as reached once the player stands before it', () => {
 });
 
 test('it never lands too late, during an extraction or a reception, or after the end', () => {
-  const due = (seed = 7) => { const r = start('port', seed); r.actors = [r.player]; r.t = r.supplyDropAt; r.timeLeft = r.timeLimit - r.t; return r; };
+  // The tile five steps east of the receiver must be reachable for the reception check.
+  const due = (seed = 3) => { const r = start('port', seed); r.actors = [r.player]; r.t = r.supplyDropAt; r.timeLeft = r.timeLimit - r.t; return r; };
   const late = due();
   late.timeLeft = SUPPLY.minLeft - 1;
   updateSupply(late, DT);
@@ -476,6 +477,7 @@ test('it never lands too late, during an extraction or a reception, or after the
   listening.player.x = listening.signal.radio.x; listening.player.y = listening.signal.radio.y;
   updateSupply(listening, DT);
   assert.equal(listening.supplyDrop, null);
+  assert.ok(listening.map.reachable(listening.signal.radio.tx + 5, listening.signal.radio.ty));
   listening.player.x += 5 * TILE;
   updateSupply(listening, DT);
   assert.ok(listening.supplyDrop, 'a broken-off reception must not hold it up for good');

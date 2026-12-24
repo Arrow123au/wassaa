@@ -209,11 +209,15 @@ export function play(p, map, seed, o = {}) {
     return best;
   }
   const exits = () => raid.extracts.filter((e) => e.kind === 'always' || (e.kind === 'chance' && e.known && e.open) || (e.kind === 'paid' && (e.cost || 0) <= 3000 && p.credits > 8000) || (e.kind === 'switch' && e.open)).sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) + threatNear(x.x, x.y, 8) * 900 - Math.hypot(y.x - a.x, y.y - a.y) - threatNear(y.x, y.y, 8) * 900);
-  const LV = (opt('leave') || '380,500').split(',').map(Number), leaveAt = LV[0] + (LV[1] - LV[0]) * rng();
+  const LV = (opt('leave') || '380,500').split(',').map(Number);
+  const leaveAt = (LV[0] + (LV[1] - LV[0]) * rng()) * (raid.timeLimit / 600);
+  // Count only fixed boxes outside the old shore, not the signal case or the air drop.
+  const core = gm.def.core;
+  if (core) S.openedNew = 0;
 
   // ---------------------------------------------------------------- the player
   let tgt = null, react = 0, err = 0, errT = 0, calm = 9, strafe = 1, strafeT = 0, cov = null, covT = -9, phase = '', phT = 0, peeks = 0, flee = null, fleeT = -9, look = null, lookT = 2, holdT = 0, holdA = 0, fireOn = 0, busyT = 0, avoidT = -9, dodgeT = -9, dodge = null, nadeT = 0, hide = null, blindShots = 0, sneakT = -9, scanAt = 5, scanA = 0;
-  const end = 60 * 660;
+  const end = 60 * (raid.timeLimit + 60);
   for (; i < end && !result; i++) {
     if (o.done && o.done(raid)) break;
     st.sprint = st.sneak = st.fire = st.aimActive = false; st.throwAim.on = false;
@@ -372,7 +376,13 @@ export function play(p, map, seed, o = {}) {
       if (l.type !== 'container' || c.searched) {
         uiT += DT;
         if (uiT > (l.type === 'container' ? 1.2 : 2) + 0.65 * Math.min(8, l.grid.items.length)) {      // reading and dragging takes a while
-          const k = takeFrom(l.grid, l.type === 'corpse'); S.picked += k; idle = k ? 0 : idle + 1; raid.closeLoot(); visited.add(c); if (l.type === 'corpse') S.corpses++; else if (l.type === 'container') { S.opened++; S.tiers[c.tier || 0]++; } goal = null; path = null; uiT = 0;
+          const k = takeFrom(l.grid, l.type === 'corpse'); S.picked += k; idle = k ? 0 : idle + 1; raid.closeLoot(); visited.add(c);
+          if (l.type === 'corpse') S.corpses++;
+          else if (l.type === 'container') {
+            S.opened++; S.tiers[c.tier || 0]++;
+            if (core && (c.tx >= core[2] || c.ty >= core[3]) && 'KWMFXSLB'.includes(gm.charAt(c.tx, c.ty))) S.openedNew++;
+          }
+          goal = null; path = null; uiT = 0;
           trace?.('LOOT', l.type, c.kind || '', 'took', k, 'free', freeCells(), 'kg', a.weight.toFixed(1));
         }
       }

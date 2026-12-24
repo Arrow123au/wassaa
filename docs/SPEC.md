@@ -255,7 +255,7 @@ Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all four raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
-All rows have equal length (width 90–120 tiles, height 64–90 tiles). Coordinates in metadata are TILE
+All rows have equal length (width 90–224 tiles, height 64–168 tiles). Coordinates in metadata are TILE
 coordinates. Legend (one char = one tile):
 
 | ch | meaning | move | sight | bullets |
@@ -303,9 +303,16 @@ the waves keep up, one per wave (without it a new one comes only when none is le
 before it was widened. A map with `core` counts as wide: waves come from stray points 900 to 2,200 px from the runner instead of from
 anywhere, and rivals prefer the next districts (tier² ÷ (1 + distance ÷ 40 tiles)²). A search for a way looks at 3,500 tiles at the most
 on maps of up to 12,000 tiles, above that at 35 % of them. At most five entries, drawn at random, are compared before the raid begins at
-the one farthest from everybody, so that every entry of a map with 18 of them is used. Tests: `tests/wide.test.mjs`.
+the one farthest from everybody. See `tests/wide.test.mjs` for the engine contract.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
+Wide maps grow east and south only. `opened` lists `[x, y, w, h]` rectangles inside `core` where a wall or water became a passage.
+Only the build checks read these rectangles. `tests/mapwide.test.mjs` compares all other original tiles and the order and contents
+of the original records with `tests/fixtures/core_<id>.json`. Each opening on its own must connect the old bank to every new floor
+with the vault closed. Keep the original generator seed and use a separate stream per new district in `tools/mapwide.mjs`.
+The port keeps its original 120×90 area in the northwest. A full raid lasts 900 seconds, with 81–105 loose items, a cap of 48 strays,
+3–5 strays per wave and five rivals. The feeder at 東変電所 powers the barge at 東の荷揚げ場 after 60 seconds.
+
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.

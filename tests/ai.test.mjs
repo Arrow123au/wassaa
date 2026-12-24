@@ -595,7 +595,7 @@ function cost(MAP) {
     AI_DEBUG.profile = true;
     const n = Math.round(secs / DT);
     const frame = new Float64Array(n);
-    let maxPaths = 0, upd = 0, aiN = 0, combatFrames = 0;
+    let maxPaths = 0, upd = 0, aiN = 0, combatFrames = 0, aliveFrames = 0;
     const cpu0 = process.cpuUsage(), wall0 = performance.now();
     for (let i = 0; i < n; i++) {
       for (const a of raid.actors) if (a.kind === 'ai') a.god = true;    // nobody dies: all spawns stay active
@@ -607,7 +607,7 @@ function cost(MAP) {
       maxPaths = Math.max(maxPaths, AI_DEBUG.paths - p0);
       let c = 0;
       for (const a of raid.actors) if (a.kind === 'ai' && !a.dead) { c++; if (a.brain.state === 'combat') combatFrames++; }
-      aiN = c;
+      aiN = c; aliveFrames += c;
     }
     AI_DEBUG.profile = false;
     const fr = Array.from(frame);
@@ -618,8 +618,10 @@ function cost(MAP) {
       + ' ms/frame avg, p99 ' + pct(fr, 0.99).toFixed(3) + ', max ' + Math.max(...fr).toFixed(2) + ' ms); raid.update total ' + (upd / secs).toFixed(1)
       + ' ms/s; A* ' + AI_DEBUG.paths + ' (' + (AI_DEBUG.paths / secs).toFixed(1) + '/s, max ' + maxPaths + '/frame, ' + AI_DEBUG.pathFails + ' failed, '
       + AI_DEBUG.queued + ' queued), cover/fire-spot searches ' + AI_DEBUG.covers + ', AI-in-combat share ' + (combatFrames / n / Math.max(1, aiN) * 100).toFixed(0) + '%');
-    check('9 performance [' + MAP.id + ', ' + label + ']: aiUpdate < 30 ms per simulated second, A* budget <= 2 per frame', perSec < 30 && maxPaths <= 2,
-      perSec.toFixed(2) + ' ms/s, max ' + maxPaths + ' A*/frame');
+    const unit = MAP.core ? ' ms/s per living enemy' : ' ms/s';
+    const cost = MAP.core ? perSec / (aliveFrames / n) : perSec, budget = MAP.core ? 0.6 : 30;
+    check('9 performance [' + MAP.id + ', ' + label + ']: aiUpdate < ' + budget + unit + ', A* budget <= 2 per frame',
+      cost < budget && maxPaths <= 2, cost.toFixed(3) + unit + ', max ' + maxPaths + ' A*/frame');
   }
 }
 cost(MAPS.port);
