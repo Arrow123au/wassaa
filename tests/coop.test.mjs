@@ -81,7 +81,7 @@ test('with every wave comes a patrol of wardens: together, from out of sight, to
       for (const a of came) { for (const p of r.party) assert.ok(far(a, [p.x, p.y]) > 700, tag + ', ' + Math.round(far(a, [p.x, p.y])) + ' px from somebody'); a.dead = true; }
     }
     assert.ok(Math.abs(sent - most * WAVES) <= (most % 1 ? 4 : 0), `${map}, ${n} people: ${sent} in ${WAVES} waves`);
-    for (let i = 0; i < 20; i++) { r.t = r.nextReinforce; r.updateReinforcements(); }
+    for (let i = 0; i < 3 + cap; i++) { r.t = r.nextReinforce; r.updateReinforcements(); }
     const alive = r.countAlive('warden'); assert.ok(n === 1 ? alive === 0 : alive >= cap && alive < cap + most, `${map}, ${n} people: ${alive} wardens if nobody shoots them, ${cap} would do`);
   }
 });
