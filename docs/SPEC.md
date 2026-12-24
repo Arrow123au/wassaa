@@ -204,7 +204,7 @@ armor, helmet (item instances or null), weapons:[it|null, it|null], wi (active i
 reload: null | { t, total }, heal: null | { t, total, it }, fireCd, bloom (deg),
 dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each frame),
 hurtT (seconds since last damage), lastAttacker (actor|null), alert (0..1, AI), brain (AI state object),
-dealt (damage done to him by the people, by seat)
+dealt (damage done to him by the people, by seat), lastHit ({ zone, cls, m }: how the one on this screen has hit him last)
 of the people: seat, remote (he plays on another page, here he is a figure), me (the one on this screen: a person, not remote), down, away, left
 (on the ground, his page in the background, out: nobody fights him), doing ('' | 'search' | 'exit', of the remote ones), aiSkill (below 1 the enemies are gentler to him)
 ```
@@ -245,8 +245,10 @@ same map, seed and options are the same world on every page, whoever sits where 
 (party.js) tells, taken before the first `update`. The others are `remote`: place, aim, gait, HP and flags are written from outside, and
 `tick` counts only the timers of the picture for them (the same for enemies in a 'shown' world). What a page decides: everything about its own
 player, and what his bullets hit; with world 'own' also the enemies, what they suffer from each other and from grenades, who comes, the crate,
-the receiver. Nothing here hurts or costs a remote person anything; enemy bullets end at him, those of the people pass through people, and his own
-are only seen and heard. `counts(a)` (party.js) is false for whoever is dead, down, away or out: enemies and bullets ignore him.
+the receiver. In a 'shown' world the clocks of the waves and of the callers run on without sending anybody, so whoever takes it over goes on in
+time; the crate is put on the tile the other page names (`land(raid, tx, ty)`, supply.js). Nothing here hurts or costs a remote person
+anything; enemy bullets end at him, those of the people pass through people, and his own are only seen and heard. `counts(a)` (party.js) is
+false for whoever is dead, down, away or out: enemies and bullets ignore him, and what he was busy with (`doing`) has ended.
 Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops()` (main.js) says: alone behind a menu, a question or a hidden page, with others never.
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all four raid destinations
@@ -935,6 +937,9 @@ Unsupported test maps can return null. Neither object blocks movement.
 | receiving | Accumulate 12 seconds (`signal.need`; 聞き耳 shortens it) inside 3 m. Moving outside pauses progress. AI hears a signal within 18 m at 0, 4 and 8 seconds of reception. With several people it runs while any of them is inside; for whoever is not (`far` in the event `signal`) it makes no sound and counts nothing for 腕前. |
 | located | The case appears on the chart. A nearby player with line of sight can open it. |
 | secured | Return to exit guidance. Reopening reuses the same inventory and search progress. |
+
+How far the receiver is, is one thing for all the people (`signal.stage`: idle, receiving, located); the case is one for each. `signal.phase`
+therefore reads `secured` only for whoever has opened his own, and only he brings a record home.
 
 Opening the case supplies the next uncollected entry for the map. `Raid.end` reports its
 `recordingId`. Only `applyRaidResult` on successful extraction archives the matching map's ID.
