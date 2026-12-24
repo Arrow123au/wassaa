@@ -291,7 +291,14 @@ async function looks(check) {
   };
   await every(a, 'the row', ['.dp-coop', '.dp-go', '.dp-choice'], '.dp-coop');
   for (const [w, h] of SIZES) { await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(60); check(await a.evaluate(() => { const s = document.querySelector('.dp-coop small'); return s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight) < 2.2; }), 'the row at ' + w + 'x' + h + ': its small text takes two lines at most'); }
-  await a.evaluate(() => { window.__fog.G.profile.stats.raids = 0; window.__fog.Screens.refresh(); }); await every(a, 'the closed row', ['.dp-coop', '.dp-go'], '.dp-coop', SIZES.slice(0, 3));
+  // the row takes height from the column above it: what the map card is for stays in sight all the same, and not in the soft edge at the end of the column
+  await a.evaluate(() => { window.__fog.G.profile.hideout.comms = 3; window.__fog.Screens.refresh(); });
+  for (const [w, h] of [[1024, 768], [1133, 664], [1133, 744], [1180, 820], [1194, 834], [1280, 800], [1366, 768]]) {
+    await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(150);
+    const low = await a.evaluate(() => { const c = document.querySelector('.dp-right').getBoundingClientRect(); return [...document.querySelectorAll('.dp-facts dd')].filter((e) => e.getBoundingClientRect().bottom > c.bottom - 12).map((e) => e.previousElementSibling.textContent); });
+    check(!low.length, 'the row at ' + w + 'x' + h + ': time, weather and what the radio knows stay in sight above it', low);
+  }
+  await a.evaluate(() => { window.__fog.G.profile.hideout.comms = 0; window.__fog.G.profile.stats.raids = 0; window.__fog.Screens.refresh(); }); await every(a, 'the closed row', ['.dp-coop', '.dp-go'], '.dp-coop', SIZES.slice(0, 3));
   await a.evaluate(() => { window.__fog.G.profile.stats.raids = 7; window.__fog.Screens.refresh(); });
   await a.click('.dp-coop'); await a.waitForSelector(act('make'));
   const DOORS = ['[data-act="make"]', '.coop [data-close]', '.dlg-title'];
@@ -312,7 +319,7 @@ async function looks(check) {
   await enter('d', code, { r: 1 }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
   await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1 }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
   await a.click(act('go')); await a.waitForFunction(() => /地図を合わせている/.test(document.querySelector('.co-step').textContent)); await every(a, 'the maps are compared', ALL, '.coop', SIZES.slice(0, 3));
-  await a.waitForFunction(() => /届かなかった。もう一度出撃する/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
+  await a.waitForFunction(() => /とつながらない。もう一度出撃する/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
   // a beginner: his own room, where three maps are still closed, and somebody else's, who wants to go to one of them
   await low.click('.dp-coop'); await low.waitForSelector(act('make')); await settled(low); await low.click(act('make')); await low.waitForSelector('.co-places');
   check(await low.locator('.co-map:disabled').count() === 3 && /Lv 7/.test(await text(low)), 'a beginner sees which maps are closed to him, and from which level'); await every(low, 'a beginner in his own room', ALL);

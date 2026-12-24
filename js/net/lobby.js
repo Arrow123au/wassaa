@@ -8,8 +8,9 @@
 //
 //   in the lobby, the room of everybody    v h n    version, catalogue, call sign: of whoever has the sheet open
 //                                          c m s o  code, map, people, open: of the maker of a room. The list of open rooms is made of these
-//   in the room                            v h n c  as above. Whoever says my code and plays the same version is in my room
-//                                          j        seconds since he came, renewed all the time: he is there, and this is who was here first
+//   in the room                            v h n c  as above
+//                                          j        seconds since he came, renewed all the time: he is there, and this is who was here first.
+//                                                   Whoever says my code and this and plays the same version is in my room
 //                                          d q r    on a phone, the maps open to him, ready
 //                                          mk m     his claim to be the maker, and the maker's map
 //                                          i        the number of the last start he has agreed to
@@ -98,7 +99,7 @@ export class Lobby {
     for (const p of this.people.values()) p.here = false;
     for (const { peer, presence, d } of this.others(this.room)) {
       // In the lobby there are walkers of other rooms as well: only those I know from before are mine
-      if (d.raid ? !this.named && !this.people.has(peer) : d.c !== this.code || !d.same) { if (!d.raid) this.people.delete(peer); continue; }
+      if (d.raid ? !this.named && !this.people.has(peer) : d.c !== this.code || !d.same || d.j === null) { if (!d.raid) this.people.delete(peer); continue; }
       let p = this.people.get(peer);
       if (!p) this.people.set(peer, p = { ...d, id: peer, born: d.raid ? EVER : t, word: null, heard: t, ...(d.raid && { mk: null }) });        // mk null: a walker of whom I do not know whether he is the maker
       else if (!d.raid) Object.assign(p, d);
@@ -207,21 +208,24 @@ export class Lobby {
   door(t) {
     const late = t - this.since;
     if (!this.room) { if (late > JOIN) this.leave('line'); return; }
-    const all = this.others(this.room), mine = all.filter(({ d }) => d.c === this.code), away = this.named ? all.filter(({ d }) => d.raid).length : 0;
+    const all = this.others(this.room), said = all.filter(({ d }) => d.c === this.code), mine = said.filter(({ d }) => d.j !== null), away = this.named ? all.filter(({ d }) => d.raid).length : 0;
     if (this.state === 'make') {
-      if (this.named ? all.length : mine.length) { this.leave(); this.knock('make', this.newCode()); } else if (late > TAKEN) this.settle(t, 1);
+      if (this.named ? all.length : said.length) { this.leave(); this.knock('make', this.newCode()); } else if (late > TAKEN) this.settle(t, 1);
       return;
     }
-    if (!mine.length && !away) { if (late > FOUND) this.leave('none'); return; }
+    if (!said.length && !away) { if (late > FOUND) this.leave('none'); return; }
     this.found ??= t;
     if (t - this.found < SETTLE) return;                         // not all of them are seen at once
-    if (!mine.length) this.leave('out'); else if (!mine.some(({ d }) => d.same)) this.leave('version');
+    // Only the maker's entry in the lobby, and nobody in here: they have a room of their own, and it was this page that did not get into it
+    if (!mine.length) this.leave(away ? 'out' : 'line'); else if (!mine.some(({ d }) => d.same)) this.leave('version');
     else if (mine.length + away >= MOST) this.leave('full'); else this.settle(t, 0);
   }
   settle(t, mk) { this.state = 'room'; this.self.born = t; this.self.mk = this.top = mk; }
 
   meet(t) {
-    const me = this.self;
+    const me = this.self, { code } = this;
+    // Somebody is at home in the lobby with our code, and that is where everybody who comes now will go. All of us see it, and all of us move there
+    if (this.named && !this.ask && !this.ans && this.others(this.lobby).some(({ d }) => d.c === code && d.same && d.j !== null)) { this.leave(); this.knock('enter', code); return; }
     let crew = this.crew(t);
     if (crew.length <= MOST) this.crowd = null;
     else { this.crowd ??= t; if (t - this.crowd > CROWD && crew.indexOf(me) >= MOST) { this.leave('full'); return; } }

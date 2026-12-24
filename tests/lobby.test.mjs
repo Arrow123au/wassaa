@@ -13,8 +13,9 @@ const MAPS = ['port', 'refinery', 'shipyard', 'cape'], STEP = 100;
 /** A world in short: the same question gives the same number on every page. */
 const sum = (g) => (Math.imul(g.seed, 31) + Math.imul(MAPS.indexOf(g.map) + 1, 7919) + g.party) >>> 0;
 
-/** Pages that can meet. named: does the platform allow rooms of their own? line.loss: of every single word on its way to every single page. */
-function town({ seed = 1, named = true, net = {}, line = { loss: 0 } } = {}) {
+/** Pages that can meet. named: does the platform allow rooms of their own? shut: how often a page does not get into one all the same. line.loss: of every
+ *  single word on its way to every single page. */
+function town({ seed = 1, named = true, shut = 0, net = {}, line = { loss: 0 } } = {}) {
   const rand = makeRng(seed), clock = handClock(), wire = memoryBus(), pages = [];
   const page = (id, o = {}) => {
     // deaf(m): what this page does not get to hear
@@ -23,7 +24,7 @@ function town({ seed = 1, named = true, net = {}, line = { loss: 0 } } = {}) {
     p.room = known(makeRoom({ bus, clock, peer: id, rand, net: { latency: 80, jitter: 20, named, ...net, ...o.net } }));
     p.lobby = new Lobby({
       lobby: p.room, now: clock.now, rand, v: 'BETA 1', h: 'abc', name: 'N' + id, maps: MAPS, open: MAPS, d: false,
-      join: async (name) => { const got = await joinNamed(p.room, name); if (got.named) known(got.room); return got; },
+      join: async (name) => { const got = shut && rand() < shut ? { room: p.room, named: false } : await joinNamed(p.room, name); if (got.named) known(got.room); return got; },
       hash: (g) => { p.asked++; return sum(g); }, start: (go, over) => (p.refuse ? false : walk(p, go, over)), ...o.lobby,
     });
     p.view = () => p.lobby.view();
@@ -131,6 +132,19 @@ test('changing one’s mind at the door, and a line that never answers', async (
   b.lobby.create('port'); c.lobby.enter('K7QM');
   await t.run(1000); assert.deepEqual([b.view().state, c.view().note], ['make', { what: 'line' }]);
   await t.run(12000); assert.deepEqual([b.view().state, b.view().note], ['list', { what: 'line' }]);
+});
+
+test('a room of their own that only this page does not get into: he is told so, and does not sit beside the maker’s entry in the lobby', async () => {
+  const t = town(), [a, b, c] = ['a', 'b', 'c'].map((id) => t.page(id, id === 'b' ? { lobby: { join: async (name) => (b.shut ? { room: b.room, named: false } : joinNamed(b.room, name)) }, page: { shut: true } } : {}));
+  await t.run(500); a.lobby.create('port'); await t.run(1800);
+  b.lobby.enter(a.lobby.code); c.lobby.enter(a.lobby.code); await t.run(2000);
+  assert.deepEqual([b.view().state, b.view().note], ['list', { what: 'line' }]);
+  b.shut = false; b.lobby.enter(a.lobby.code); await t.run(2000);
+  assert.deepEqual([a, b, c].map((p) => p.view().places.length), [3, 3, 3], 'the next attempt works');
+  // the other way round: only the maker was refused. Then his room is the lobby, and the others come to him there
+  const u = town(), [d, e] = ['d', 'e'].map((id) => u.page(id, id === 'd' ? { net: { named: false } } : {}));
+  await u.run(500); d.lobby.create('port'); await u.run(1800); e.lobby.enter(d.lobby.code); await u.run(2000);
+  assert.deepEqual([lead([d, e]), d.view().places.length, e.lobby.room === e.room], [['Nd', 'Nd'], 2, true]);
 });
 
 both('four are full: the fifth is told so at the door', async (o) => {
@@ -450,6 +464,17 @@ both('nonsense in every key: nobody stumbles, nobody starts, and the others get 
   sameRaid(t.pages);
 });
 
+test('somebody in the lobby says that he is in our room: we all go there, so that nobody who comes later misses the others', async () => {
+  const t = await together(2), c = t.page('c'), z = liar(t, t.code, false), all = [...t.pages, c];
+  await t.run(500); z.say({ v: 'BETA 1/' + PROTOCOL, h: 'abc', n: 'Z', c: t.code, j: 1, d: 0, q: 15, r: 0 });
+  await t.run(300); c.lobby.enter(t.code); await t.run(6000);
+  assert.deepEqual([all.map((p) => p.view().places.length), new Set(lead(all)).size], [[4, 4, 4], 1]);
+  await z.room.leave(); await t.run(1000);
+  for (const p of all) p.lobby.ready(true);
+  await t.run(4000); assert.equal(all.find((p) => p.view().lead).lobby.go(), true); await t.run(1500);
+  sameRaid(all);
+});
+
 both('questions that are none of my business, or make no sense', async (o) => {
   const t = await together(2, o), [a, b] = t.pages, z = liar(t, t.code, o.named), good = { i: 7, m: 'port', s: 99, p: ['zz', 'p0', 'p1'], t: 1 };
   const base = { v: 'BETA 1/' + PROTOCOL, h: 'abc', n: 'Z', c: t.code, d: 0, q: 15, r: 1, i: 0 };
@@ -499,9 +524,9 @@ both('the highest claim there can be does not block a room', async (o) => {
 // ------------------------------------------------------------------ evenings
 /** People come, go, fall asleep, lose words, walk and come home, all at random, in every second evening with a fool among them who says whatever he
  *  likes. Then it is quiet for a minute. What is not as it should be? */
-async function evening(seed, named) {
+async function evening(seed, named, shut = 0) {
   const rng = makeRng(seed * 7919 + (named ? 1 : 2)), line = { loss: 0 }, codes = new Set(), bad = [];
-  const t = town({ seed, named, line, net: { latency: rng.range(30, 350), jitter: rng.range(0, 120), stall: rng.chance(0.3) ? 0.03 : 0, stallMs: 1500 } });
+  const t = town({ seed, named, shut, line, net: { latency: rng.range(30, 350), jitter: rng.range(0, 120), stall: rng.chance(0.3) ? 0.03 : 0, stallMs: 1500 } });
   const come = () => { const p = t.page('p' + String.fromCharCode(97 + rng.int(0, 25)) + t.pages.length, { lobby: { d: rng.chance(0.5) } }); p.act = t.clock.now() + rng.range(300, 6000); };
   const here = () => t.pages.filter((p) => p.lobby.state !== 'end');
   // In the background nothing runs, and nobody hears that page: the others see it gone after a while, or only silent
@@ -532,7 +557,7 @@ async function evening(seed, named) {
   const nonsense = (now) => {
     if (now < speaks || !codes.size) return;
     speaks = now + rng.range(100, 3000);
-    if (!fool || rng.chance(0.05)) { if (fool) fool.room.leave(); const code = rng.pick([...codes]); fool = { ...liar(t, code, named), code }; }
+    if (!fool || rng.chance(0.05)) { if (fool) fool.room.leave(); const code = rng.pick([...codes]); fool = { ...liar(t, code, named && rng.chance(0.7)), code }; }
     const d = { v: 'BETA 1/' + PROTOCOL, h: 'abc', n: 'Z', c: fool.code, m: null, s: null, o: null, j: word++, d: 0, q: 15, r: 1, mk: null, i: 0, g: null, k: null, x: null, y: null, p: null, f: null };
     for (let i = rng.int(0, 4); i > 0; i--) d[rng.pick(Object.keys(d))] = rng.chance(0.3) ? rng.int(0, 70000) : rng.pick(JUNK) ?? null;
     fool.say(d);
@@ -569,8 +594,10 @@ async function evening(seed, named) {
   for (const l of groups) if (!l.every((p) => p.raids.length === p.had + 1) || !same(l, (p) => p.raids.at(-1).seed)) bad.push('not all have started: ' + JSON.stringify(l.map((p) => [p.id, p.lobby.state, p.view().note])));
   return { bad, out, groups: groups.length };
 }
-both('100 evenings at random: afterwards everybody has the same maker, nobody is in another raid than the others, nobody is stuck', async ({ named }) => {
+const evenings = async (n, named, shut) => {
   let out = 0, groups = 0;
-  for (let seed = 1; seed <= 100; seed++) { const e = await evening(seed, named); assert.deepEqual(e.bad, [], 'seed ' + seed); out += e.out; groups += e.groups; }
-  assert.ok(out > 300 && groups > 60, 'enough has happened: ' + out + ' walks, ' + groups + ' rooms');
-});
+  for (let seed = 1; seed <= n; seed++) { const e = await evening(seed, named, shut); assert.deepEqual(e.bad, [], 'seed ' + seed); out += e.out; groups += e.groups; }
+  assert.ok(out > 3 * n && groups > 0.5 * n, 'enough has happened: ' + out + ' walks, ' + groups + ' rooms');
+};
+both('100 evenings at random: afterwards everybody has the same maker, nobody is in another raid than the others, nobody is stuck', ({ named }) => evenings(100, named));
+test('50 evenings on which every fourth attempt to get into a room of its own fails', () => evenings(50, true, 0.25));
