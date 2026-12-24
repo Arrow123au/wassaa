@@ -73,8 +73,8 @@ export class Lobby {
    * maps    the ids of all maps, in the same order on every page; open   those of them that I may enter
    * hash    (g) => App.partyHash(g); start   (go, over) => App.startParty(go, over)
    * For a 本番: seed   (map) => App.partySeed(map), { seed, near } of my own next raid there; sky   (map) => its forecast, [weather, weather, 1: certain]
-   * may     (map) => App.readyForRaid(map), a promise that is kept at some time: can I set out? mark   () => the copy of the save that counts, null
-   *         while one has to be chosen
+   * may     (map) => App.readyForRaid(map), a promise that is kept at some time: can I set out? true: yes, false: I do not want to, anything else: it
+   *         cannot be now, and nobody has told me. mark   () => the copy of the save that counts, null while one has to be chosen
    */
   constructor({ lobby, join, now, rand = Math.random, v, h, d = false, name = '', maps, open, hash, start, seed, sky, may, mark }) {
     Object.assign(this, { lobby, join, now, rand, h, maps, hash, start, seed, sky, may, mark });
@@ -242,7 +242,7 @@ export class Lobby {
     (async () => this.may(this.aim.m))().catch((e) => { console.error('[lobby]', e); }).then((ok) => {
       if (this.test !== mine) return;
       this.test = null;
-      if (ok === true) { this.held = this.mark(); if (this.held === null) this.note = { what: 'save' }; else then(); }
+      if (ok === true) { this.held = this.mark(); if (this.held === null) this.note = { what: 'save' }; else then(); } else if (ok !== false) this.note = { what: 'busy' };
       this.tick();
     });
   }

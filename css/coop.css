@@ -1,18 +1,19 @@
-/* 仲間と歩く (js/ui/coopui.js): the open rooms, and the room in which one waits for the others. The colours say one thing each: green is ready, sand is
-   something to put right. Variables from game.css; the row on the 出撃 tab stands in deploy.css. */
-.dlg.coop { display: flex; flex-direction: column; width: min(100%, 540px); padding: 16px 16px 14px; overflow: hidden; }
+/* 仲間と出撃 (js/ui/coopui.js): the open rooms, the room in which one waits for the others, and the bar in the header of the hub while the sheet is put
+   aside. The colours say one thing each: green is ready, sand is something to put right, red is for real. Variables from game.css; the row on the
+   出撃 tab stands in deploy.css. */
+.dlg.coop { --edge: 16px; display: flex; flex-direction: column; width: min(100%, 540px); padding: 16px var(--edge) 14px; overflow: hidden; }
 .co { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .co > * { flex: none; }
 :where(.co) :is(p, h4, ol, dl, dd) { margin: 0; padding: 0; }
 .co h4 { color: var(--mist); font: 700 12.5px/1.4 var(--f-jp); }
 .co .dlg-title { margin: 0; }
-.co-b { flex: 0 1 auto !important; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0 -16px; padding: 2px 16px; }
+.co-b { flex: 0 1 auto !important; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0 calc(-1 * var(--edge)); padding: 2px var(--edge); }
 .co-b > * { flex: none; }
 .co .dlg-row .btn { flex: 1 1 0; min-height: 50px; padding: 0 10px; }
 .co .dlg-row .primary { flex-grow: 1.5; }
 .co :is(.btn, .co-top, .co-step) .ic { flex: none; width: 20px; height: 20px; }
 .co-bar { padding: 14px 0; color: var(--bone); font-size: 15px; line-height: 1.6; }
-.co-b > :empty, .co-top:empty { display: none; }
+.co-b > :empty, .co-top:empty, .co-mode:empty { display: none; }
 
 :is(.co-top, .co-step) p { display: flex; align-items: center; gap: 9px; color: var(--bone); font-size: 14px; line-height: 1.45; }
 .co-top p { padding: 8px 12px; border-left: 3px solid var(--warn); background: rgba(216, 192, 122, 0.1); }
@@ -28,7 +29,10 @@
 .co-entry > span { flex: 1 1 auto; min-width: 0; }
 .co-entry b { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .co-entry small { display: block; color: var(--mist); font-size: 12px; line-height: 1.45; }
-.co-entry small i { margin-left: 8px; font-size: 14px; font-style: normal; font-weight: 700; letter-spacing: .06em; }
+.co-entry small .num { margin-left: 8px; font-size: 14px; font-style: normal; font-weight: 700; letter-spacing: .06em; }
+.co-tag { display: inline-block; margin-right: 7px; padding: 0 6px; border-radius: 4px; background: rgba(159, 179, 171, 0.2); color: var(--bone); font-style: normal; font-weight: 700; line-height: 1.5; }
+.co-tag.real { background: var(--red-2); color: #fff; }
+.off .co-tag { opacity: .7; }
 .co-entry em { flex: none; color: var(--bone); font-size: 13px; font-style: normal; font-weight: 700; }
 .co-entry em b { font-size: 19px; }
 .co-entry .ic { flex: none; width: 18px; height: 18px; color: var(--good); }
@@ -49,8 +53,14 @@
 /* the room */
 .co-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
 .co-h .num { margin-left: 4px; color: var(--good); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: .1em; }
-.co-h .btn { min-width: 132px; min-height: 44px; }
-@media (max-width: 350px) { .co-h .num { font-size: 26px; } .co-h .btn { gap: 6px; padding: 0 9px; font-size: 12.5px; } }
+.co-h .btn { min-height: 44px; }
+/* for real or not: what the maker chooses, and what all the others read */
+.co-mode { display: flex; flex-direction: column; gap: 5px; }
+.co-mode p { color: var(--bone-2); font-size: 13px; line-height: 1.45; }
+.co-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.co-mode .co-is { display: flex; align-items: center; gap: 4px 12px; padding: 7px 12px; border-left: 3px solid var(--mist); background: rgba(159, 179, 171, 0.1); }
+.co-is b { flex: none; color: var(--bone); font-size: 17px; }
+.co-mode .co-is.real { border-color: var(--red); background: rgba(255, 77, 58, 0.13); }
 .co-places { display: grid; gap: 5px; list-style: none; }
 .co-places li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 12px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
 .co-places li > i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--mist); }
@@ -63,18 +73,30 @@
 :is(.co-places .ready, .co-places .lead) :is(em, i) { color: var(--good); }
 .co-places .quiet :is(em, i), .co-places em.shut { color: var(--warn); }
 .co-places .none { border-style: dashed; background: none; color: var(--mist-2); font-size: 13px; }
+.co-places .ask { padding: 0; border: 0; }
+.co-places .ask .btn { flex: 1 1 auto; min-height: 44px; border-style: dashed; }
 .co-to > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 .co-to > p b { font-size: 17px; }
 .co-to > p small { color: var(--mist); font-size: 13px; }
 .co-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 @media (min-width: 560px) and (min-height: 501px) { .co-maps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.co-map { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--slate-1); color: var(--bone-2); font: 700 14px/1.3 var(--f-jp); cursor: pointer; touch-action: manipulation; }
+:is(.co-map, .co-kind) { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--slate-1); color: var(--bone-2); font: 700 14px/1.3 var(--f-jp); cursor: pointer; touch-action: manipulation; }
 .co-map[aria-pressed="true"] { border-color: var(--good); background: rgba(140, 196, 154, 0.12); color: var(--bone); }
-.co-map:disabled { color: var(--mist); cursor: default; }
+:is(.co-map, .co-kind):disabled { color: var(--mist); cursor: default; }
+.co-kind[aria-pressed="true"] { border-color: var(--mist); background: rgba(159, 179, 171, 0.2); color: var(--bone); }
+.co-kind.real[aria-pressed="true"] { border-color: var(--red); background: rgba(255, 77, 58, 0.2); }
 .co-map small { display: flex; align-items: center; gap: 3px; color: var(--mist-2); font-size: 12px; font-weight: 500; }
 .co-map .ic { width: 13px; height: 13px; }
+.co-to > .co-sky { align-items: center; gap: 0 8px; color: var(--bone); font-size: 14px; }
+.co-sky .ic { flex: none; width: 18px; height: 18px; color: var(--mist); }
+.co-sky > span:not(.ph) { color: var(--mist); font-size: 13px; }
 .co-foot { color: var(--mist-2); font-size: 12px; line-height: 1.5; }
 .co footer { display: flex; flex-direction: column; gap: 9px; }
+/* what he says yes to stands on the button: the word, and under it whether it is for real and where to */
+.co .dlg-row .two { flex-direction: column; gap: 1px; padding: 2px 4px; line-height: 1.25; }
+.two small { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.co .primary.trial { border-color: var(--mist); background: var(--slate-4); }
+.co .primary.trial:hover { background: #3f5549; }
 .co-step { display: grid; align-items: center; min-height: 40px; }
 .co-step p { font-size: 15px; font-weight: 700; }
 .co-step .ic { color: var(--mist); }
@@ -95,28 +117,65 @@
 
 /* a small phone: all four places and the destination in one view */
 @media (orientation: portrait) and (max-height: 620px) {
-  .co-b { gap: 10px; }
-  .co-places li { min-height: 37px; }
+  .dlg.coop { --edge: 14px; padding-top: 11px; padding-bottom: 12px; }
+  .co { gap: 8px; }
+  .co-b { gap: 8px; }
+  .co-mode { gap: 3px; }
+  .co-mode p { font-size: 12.5px; line-height: 1.4; }
+  .co-kind { min-height: 44px; }
+  .co-places { gap: 4px; }
+  .co-places li { min-height: 36px; }
   .co-step { min-height: 36px; }
+  .co-step p { font-size: 14px; line-height: 1.35; }
 }
 /* a phone lying down: who is here on the left, all the rest beside it */
 @media (orientation: landscape) and (max-height: 500px) {
-  .dlg.coop { width: min(100%, 780px); padding: 10px 14px; }
+  .dlg.coop { --edge: 14px; width: min(100%, 780px); padding: 10px var(--edge); }
   .co { gap: 7px; }
-  .co-b { display: grid; align-items: start; gap: 8px 18px; margin: 0 -14px; padding: 1px 14px; }
+  .co-b { display: grid; align-items: start; gap: 8px 18px; padding-top: 1px; padding-bottom: 1px; }
   .co-list .co-b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .co-list .dlg-sub { font-size: 13px; line-height: 1.45; }
   .co-room .co-b { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
   .co-room .co-b > * { grid-column: 2; }
   .co-room .co-places { grid-column: 1; grid-row: 1 / span 4; }
-  .co-step { min-height: 30px; }
+  /* the height is what is scarce: the mode stands beside the code, and the buttons beside what one waits for */
+  .co-room { display: grid; grid-template: auto auto auto minmax(0, 1fr) auto / auto minmax(0, 1fr) auto; gap: 0 14px; }
+  .co-room > .co-h, .co-room > .co-mode { display: contents; }
+  .co-h .dlg-title { grid-area: 1 / 1; align-self: center; }
+  .co-h .btn { grid-area: 1 / 3; align-self: start; }
+  .co-modes, .co-mode .co-is { grid-area: 1 / 2; }
+  .co-modes { max-width: 300px; }
+  .co-mode > p { grid-area: 2 / 1 / auto / -1; margin-top: 3px; }
+  .co-room > .co-top { grid-area: 3 / 1 / auto / -1; margin-top: 7px; }
+  .co-room > .co-b { grid-area: 4 / 1 / auto / -1; margin-top: 7px; }
+  .co-room > footer { grid-area: 5 / 1 / auto / -1; flex-direction: row; align-items: end; gap: 12px; margin-top: 7px; }
+  .co-room .co-step { flex: 1 1 0; min-width: 0; min-height: 46px; }
+  .co-room .dlg-row { flex: none; flex-wrap: nowrap; margin: 0; }
+  .co-room .dlg-row .btn { flex: none; min-width: 104px; }
+  .co-room .dlg-row .primary, .co-room .dlg-row .two { min-width: 156px; }
   .co .dlg-row .btn { min-height: 46px; }
 }
 @media (orientation: landscape) and (max-height: 350px) {
   .co-places { gap: 3px; }
   .co-places li { min-height: 28px; padding-top: 0; padding-bottom: 0; }
-  .co-step { min-height: 24px; }
-  .co footer { gap: 6px; }
   .co-walk { gap: 2px; padding: 5px 10px 7px; }
   .co-walk h4 { display: none; }
+}
+
+/* the room without its sheet, in the header of the hub on every tab: a button of its own line on a phone held upright, in the line where it lies down */
+.hub-room { position: relative; flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 10px; border: 2px solid transparent; border-radius: 9px; background: rgba(140, 196, 154, 0.12) padding-box; box-shadow: inset 0 0 0 1px var(--good); color: var(--bone); font: 700 13px/1 var(--f-jp); white-space: nowrap; cursor: pointer; touch-action: manipulation; }   /* the line lies inside: where the header is as high as the button, it would touch the edge of the screen */
+.hub-room[hidden] { display: none; }
+.hub-room .ic { flex: none; width: 20px; height: 20px; color: var(--good); }
+.hub-room .ic:last-child { width: 16px; height: 16px; color: var(--mist); }
+.hub-room .num { font-size: 18px; font-weight: 800; }
+.hub-room span .num { letter-spacing: .06em; }
+.hub-room em { font-style: normal; }
+.hub-room > i { position: absolute; top: -2px; right: -2px; width: 13px; height: 13px; border: 2px solid var(--slate-1); border-radius: 50%; background: var(--red); }
+.hub-room:disabled { opacity: .42; cursor: default; }
+@media (orientation: landscape) and (max-width: 760px) { .in-room .hub-xpbar { display: none; } .hub-room { gap: 6px; padding: 0 6px 0 8px; } }
+@media (orientation: portrait) and (max-width: 559px) {
+  .hub.in-room { grid-template-rows: calc(var(--safe-t) + 104px) minmax(0, 1fr) calc(var(--safe-b) + 60px); }
+  .in-room .hub-head { flex-wrap: wrap; align-content: center; row-gap: 8px; }
+  .in-room .hub-room { order: 1; flex: 1 0 100%; height: 48px; }
+  .in-room .hub-room em { margin-left: auto; }
 }

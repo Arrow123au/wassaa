@@ -742,7 +742,7 @@ both('for real his own page asks him first: no, yes, or only after a while, and 
   assert.deepEqual([b.checks.length, b.view().ready, b.view().step.what, a.view().step.what], [1, false, 'check', 'busy']);
   q.say(false); await t.run(500); assert.deepEqual([b.view().ready, b.view().step.what, b.view().note], [false, 'ready', null]);
   console.error = () => {};
-  try { for (const no of [() => 1, () => undefined, () => { throw new Error('a test'); }, async () => { throw new Error('a test'); }]) { b.may = no; b.lobby.ready(true); await t.run(300); assert.deepEqual([b.view().ready, b.view().step.what], [false, 'ready'], 'only a yes is a yes'); } } finally { console.error = log; }
+  try { for (const no of [() => 1, () => undefined, () => { throw new Error('a test'); }, async () => { throw new Error('a test'); }]) { b.may = no; b.lobby.ready(true); await t.run(300); assert.deepEqual([b.view().ready, b.view().step.what, b.view().note], [false, 'ready', { what: 'busy' }], 'only a yes is a yes, and where he has not said no himself he is told'); } } finally { console.error = log; }
   q = later(); b.may = () => q.till; b.lobby.ready(true); await t.run(500); q.say(true); await t.run(500);
   assert.deepEqual([b.view().ready, a.view().step.what], [true, 'go']);
   // the maker, when he wants to set off: until he has answered nobody else is asked anything
