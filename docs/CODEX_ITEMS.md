@@ -437,7 +437,7 @@ node --input-type=module -e "import { ITEMS } from './js/data/items.js'; console
 
 1. `git fetch origin main`。1本目は `origin/main` から、2本目からは**前の本のブランチの先頭から**枝を切る。この文書では、枝を切ったもとを `BASE` と書く。コミットの作者は `AGENTS.md` のとおり `fogline-dev <dev@fogline.local>`。
 2. 比べるための main を別の場所に出す：`git worktree add ../fogline-main origin/main`（終わったら `git worktree remove ../fogline-main`）。
-3. 変える前の結果を控える：`node tools/stockcheck.mjs`（1本目の前は `book: PASS 24点`）、`node tools/catlint.mjs`（1本目の前は `PASS 3230 items`）、`node tools/balance.mjs`（すべて 0 have a twin・0 beaten）、`node tools/mkbarter.mjs --check`（`barter.js is up to date`）、`node --test tests/*.test.mjs`（552件、`# fail 0`）。
+3. 変える前の結果を控える：`node tools/stockcheck.mjs`（1本目の前は `book: PASS 24点`）、`node tools/catlint.mjs`（1本目の前は `PASS 3230 items`）、`node tools/balance.mjs`（すべて 0 have a twin・0 beaten）、`node tools/mkbarter.mjs --check`（`barter.js is up to date`）、`node --test tests/*.test.mjs`（622件、`# fail 0`）。
 
 ### 1本目 `field`（216点）
 
