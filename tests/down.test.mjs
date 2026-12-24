@@ -15,11 +15,11 @@ import { showThrow } from '../js/raid/throw.js';
 import { empty, hands, pages, somebody } from './copages.mjs';
 
 const T = TILE, DT = 1 / 30, D = COOP.down;
-/** A raid of n on one page, without anybody else in it. The others stand beside me. */
+/** A raid of n on one page, without anybody else in it. All stand beside each other on the open road along the quay, wherever the draw of the entry would have put them. */
 function one(n = 2, o = {}) {
   clearAll();
   const p = somebody(), r = new Raid({ mapDef: 'port', inv: beginRaid(p), profile: p, seed: 11, party: n, ...o }), heard = [];
-  empty(r);
+  empty(r); r.party.forEach((a, i) => { a.x = (30.5 + i) * T; a.y = 71.5 * T; });
   for (const k of ['down', 'up', 'help', 'heal', 'loot_close', 'extract_cancel', 'death']) on(k, (e) => heard.push(k + (e.phase ? ' ' + e.phase : '')));
   const input = hands();
   return { r, p: r.player, mates: r.party.filter((a) => a.remote), heard, input, run: (s, each) => { for (let i = 0; i < Math.round(s / DT); i++) { each?.(); r.update(DT, input); } } };
@@ -132,7 +132,7 @@ test('I help somebody: whom, from where, and what puts an end to it', () => {
     ['he crawls away', () => at(a, RAID.interactRange + a.r + 36), () => at(a, 40)], ['he is up', () => { a.down = false; }, () => { a.down = true; }], ['he is dead', () => { a.dead = true; }, () => { a.dead = false; }],
     ['his page is away', () => { a.away = true; }, () => { a.away = false; }], ['I have shot', () => { p.fireCd = 0.2; }, () => {}], ['I treat myself', () => { p.heal = { t: 0, total: 5, it: newItem('med_bandage') }; }, () => { p.heal = null; }],
     ['I run', () => { input.state.move.x = -1; input.state.sprint = true; }, () => { input.state.move.x = 0; input.state.sprint = false; p.stamina = 100; at(a, 40); at(b, 50); }],
-  ]) { begin(); set(); run(0.4); assert.equal(r.helping, null, what); assert.ok(heard.includes('help cancel'), what); undo(); run(0.3); }
+  ]) { begin(); set(); run(0.4); assert.equal(r.helping, null, what); assert.ok(heard.includes('help cancel'), what); undo(); run(0.3); at(a, 40); at(b, 50); }   // (whoever has run slides on a little)
   begin(); b.down = false; strike(r); assert.ok(p.down && r.helping === null, 'I go down myself'); r.lying.lain = 9; assert.ok(helped(r, b)); b.down = true;
   begin(); run(D.help - 0.3); assert.ok(r.helping); run(0.4); assert.equal(r.helping, null); assert.ok(heard.includes('help done') && !heard.includes('help cancel')); assert.equal(r.stats.helps, 0, 'his page has the last word');
   assert.equal(r.interactTarget.obj, b, 'he is given a moment'); a.down = false; run(0.1); assert.equal(r.stats.helps, 1); assert.ok(heard.includes('help up'));
