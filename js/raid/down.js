@@ -82,10 +82,12 @@ export function giveUp(raid) {
   return true;
 }
 
-/** What my own player can do on the ground: crawl, and turn. Not while somebody is at work beside him, or may be though nothing is heard of him: else a thumb on the stick
- *  would take him out of reach. */
+/** Must he keep still? Somebody is at work beside him, or may be though nothing is heard of him: a thumb on the stick would take him out of reach. */
+export const held = (raid) => !!raid.lying?.work.some((t) => t > 0);
+
+/** What my own player can do on the ground: crawl, and turn. */
 export function crawl(raid, dt, { x, y }) {
-  const p = raid.player, k = raid.lying?.work.some((t) => t > 0) ? 0 : 1;
+  const p = raid.player, k = held(raid) ? 0 : 1;
   p.moveInput(raid, x * k, y * k, dt, 'crawl');
   if (p.moving) { p.faceTowards(Math.atan2(y, x), dt, PLAYER.turnRate / 3); p.aim = p.face; }
 }

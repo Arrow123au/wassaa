@@ -10,7 +10,7 @@ import { on } from '../core/events.js';
 import { Input } from '../core/input.js';
 import { G } from '../core/state.js';
 import { clamp, dist2, esc } from '../core/util.js';
-import { canCome, giveUp, LAST } from '../raid/down.js';
+import { canCome, giveUp, held, LAST } from '../raid/down.js';
 import { confirmDialog, modalOpen, ph as phrase } from './dialog.js';
 import { badge, callName } from './matesui.js';
 import { sign } from './padglyph.js';
@@ -163,7 +163,7 @@ export const Down = {
     if (out !== outOn) { outOn = out; el.out.classList.toggle('on', out); }
     if (Input.pressed('interact')) askOut();
     if (raid.player.moving) moved += dt;
-    const word = moved < MOVED && !l.by;
+    const word = moved < MOVED && !held(raid);
     if (word !== wordOn) { wordOn = word; show(el.word, word); }
   },
 

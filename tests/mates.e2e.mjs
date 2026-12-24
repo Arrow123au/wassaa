@@ -249,12 +249,16 @@ async function all(page, size) {
     out.said = [...document.querySelectorAll('.hm-row.mt-r .ml-l')].map((e) => e.textContent).join(); H.toggleMap(r);
     // he lies there himself: the chart closes, and says it when he opens it again
     T.begin(); Object.assign(M[1], { down: true, rest: 12 }); H.toggleMap(r); T.run(0.2); T.p.down = true; r.lying = { left: 27.4, lain: 3, by: null, near: null, work: [0, 0, 0, 0], mine: [], seen: 0, none: 0, lost: 0 }; T.run(0.2); out.fell = [H.mapOpen()];
+    // that he can move is said at the stick only when he can: not while somebody is at work beside him, nor while nothing is heard of whoever was
+    const word = (o, s) => { Object.assign(r.lying, o); r.lying.work[0] = s; T.run(0.1); return H._dbg().down.word; };
+    out.word = [word({}, 0), word({ by: M[0], near: M[0] }, 2), word({ by: null }, 3), word({ near: null }, 3), word({}, 0)];
     const head = () => document.querySelector('.mt-h').textContent.replace(/\s+/g, ' '); H.toggleMap(r); T.run(0.2); out.fell.push(H.mapOpen(), head(), document.querySelectorAll('.hm-row.mt-r .ml-l')[1].textContent); H.toggleMap(r);
     r.lying.by = M[0]; H.toggleMap(r); T.run(0.2); out.fell.push(head()); H.toggleMap(r); r.lying = null; T.p.down = false; T.run(0.2); out.fell.push(document.querySelector('.hud-down').hidden);
     return out;
   });
   ok(n('the chart: dots to scale, never on top of each other, those beyond its window at the edge'), Math.abs(chart.scale[0] - chart.scale[1]) <= 3 && chart.crowd >= 16 && chart.inside && chart.edge === 'true,true,true' && chart.apart >= 16, chart);
   ok(n('beside it everybody with his state, and which number he has himself'), chart.rows.join() === '2ナギサ28m,3しろくまの友だち20m,4WWWWWWWW35m' && chart.own === '仲間自分は1番' && chart.after === 'none,dead,pale' && chart.said === '脱出した,力尽きた,離席中', chart);
+  ok(n('the word that he can move stands there only while he can'), chart.word.join() === 'true,false,false,false,true', chart.word);
   ok(n('when he lies there himself the chart closes, and has his own time in it if he opens it'), chart.fell.join('|') === 'false|true|仲間倒れた 残り28秒|倒れた 12秒|仲間助けられている…|true', chart.fell);
 
   // on a guest's page the first seat is somebody else's: everybody keeps his number and his colour, wherever one looks
