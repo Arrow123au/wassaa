@@ -631,7 +631,7 @@ export class Raid {
     if (s.on) return false;
     s.on = true;
     for (const ex of this.extracts) if (ex.kind === 'switch' && ex.switchId === s.id && !ex.open) ex.openAt = this.t - ago + (ex.delay ?? 60);
-    if (this.isMe(by)) this.stats.switches.push(s.id);
+    if (this.isMe(by) || this.co) this.stats.switches.push(s.id);      // with others the job counts whoever pulls it: it can be pulled only once
     if (by) this.emitNoise(s.x, s.y, NOISE.switch, 'switch', by);
     emit('switch', { s, a: by });
     const route = this.extracts.find((e) => e.switchId === s.id);

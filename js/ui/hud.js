@@ -2468,7 +2468,7 @@ function learn(raid) {
       if (!st || st.state !== 'active' || !RAID_GOALS.includes(g.type) || (g.map !== 'any' && (g.map || 'port') !== id)) continue;
       let now = st.progress || 0;
       const of = g.n || 1, s = raid.stats;
-      if (g.type === 'kill') now += killsFor(g, s.kills, s.log);
+      if (g.type === 'kill') now += killsFor(g, s.kills, s.log, s.assists);
       else if (g.type === 'unlock') now += s.unlocked || 0;
       else if (g.type === 'switch') { if (s.switches.includes(g.switch)) now++; else know.sw.add(g.switch); }
       else if (g.type === 'handover') now += handoverHave(prof, t);
