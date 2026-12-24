@@ -179,7 +179,7 @@ export class World {
     if (w && w !== this.w) {
       const same = this.w?.seat === w.seat;
       this.w = w;
-      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && raid.t - t < AGAIN) this.died(e, raid.enemies[e.foe]);      // said a moment before he was my host
+      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && raid.t - t < AGAIN) this.died({ ...e, ago: e.ago + raid.t - t }, raid.enemies[e.foe]);     // said a moment before he was my host
       this.apply(w);
     }
     this.figures(link.foes === this.had ? NOBODY : link.foes, dt);
