@@ -89,28 +89,40 @@ export function outfit(kitId, r) {
  * end: the raw result), mapDef, setup(raid), done(raid) to stop early. Returns one row of numbers.
  */
 export function play(p, map, seed, o = {}) {
+  const hand = steps(p, map, seed, o);
+  for (;;) { const { done, value } = hand.next(); if (done) return value; value.raid.update(DT, value.inp); }
+}
+
+/**
+ * The same player step by step: it gives { raid, inp } and wants to be asked again when somebody has moved the raid on by DT with that input. So several of them can
+ * play side by side. Then o.raid is the raid, begun outside (p.inRaid too), and o.on what listens to the events of this page only.
+ */
+export function* steps(p, map, seed, o = {}) {
   const K = o.K || KITS[map] || KITS.shipyard, L = p.loadout;
   const all = () => { const eq = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'].filter((k) => L[k]).map((k) => ({ it: L[k] })); return allItems([{ items: eq }, L.pockets, L.pouch]); };
   const kit = all().map((it) => ({ u: it.u, id: it.id, n: it.n || 1, q: it.q ?? 1, cost: buyCost(it), d: it.d }));
   const kitCost = kit.reduce((s, e) => s + e.cost, 0), kitU = new Set(kit.map((e) => e.u));
-  clearAll();                 // before the raid begins: it may listen itself
-  prof.beginRaid(p);
-  const raid = new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog });
+  const hear = o.on || on;
+  if (!o.raid) {
+    clearAll();               // before the raid begins: it may listen itself
+    prof.beginRaid(p);
+  }
+  const raid = o.raid || new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog });
   if (o.setup) o.setup(raid);
   if (o.skill) raid.aiSkill = o.skill;
-  const a = raid.player, gm = raid.map, inp = mkInput(), st = inp.state, rng = makeRng(seed * 7919 + 5);
+  const a = raid.player, gm = raid.map, inp = mkInput(), step = { raid, inp }, st = inp.state, rng = makeRng(seed * 7919 + 5);
   const W = gm.w, H = gm.h, grid = { w: W, h: H, walkable: (x, y) => gm.walkable(x, y) };
   const cx = (t) => t * T + HT, ti = (v) => Math.floor(v / T);
   const trace = TRACE === seed ? (...s) => console.log(raid.t.toFixed(1).padStart(6), ...s) : null;
   const S = { firstSeen: -1, met: 0, fc: null, hits: 0, hitSeen: 0, hitHeard: 0, meds: 0, forced: 0, picked: 0, corpses: 0, opened: 0, tiers: [0, 0, 0, 0], jams: 0, thrown: 0, smokes: 0, nades: 0, fled: 0, last: [], fights: 0, bossSeen: false, wmax: 0, dmgBy: {} };
   let result = null, path = null, pi = 0, goal = null, mode = 'loot', stuck = 0, lx = a.x, ly = a.y, i = 0;
   const visited = new Set(), known = new Map(), pings = []; let lastNoise = null;
-  on('raid_end', (e) => { result = e.result; });
-  on('jam', () => S.jams++);
-  on('heal', (e) => { if (e.a === a && e.phase === 'done') S.meds++; });
-  on('toss', (e) => { if (e.phase === 'out' && e.a !== a) S.nades++; });
+  hear('raid_end', (e) => { result = e.result; });
+  hear('jam', () => S.jams++);
+  hear('heal', (e) => { if (e.a === a && e.phase === 'done') S.meds++; });
+  hear('toss', (e) => { if (e.phase === 'out' && e.a !== a) S.nades++; });
   let hitDir = null, hitT = -9, dmgRecent = 0;
-  on('hit', (e) => {
+  hear('hit', (e) => {
     if (e.target !== a) return;
     S.hits++; dmgRecent += e.dmg;
     if (!e.from) return;
@@ -123,7 +135,7 @@ export function play(p, map, seed, o = {}) {
   });
   // a bullet past the ear is noticed like a hit: turn to where the crack came from (a human needs a third to three quarters of a second)
   let alarm = null;
-  on('whiz', (e) => { if (e.from && e.from !== a && !alarm && raid.t - hitT > 0.8) alarm = { t: raid.t + 0.4 + 0.35 * rng(), w: 1, dir: Math.atan2(e.from.y - a.y, e.from.x - a.x) + (rng() - 0.5) * 0.5 }; });
+  hear('whiz', (e) => { if (e.from && e.from !== a && !alarm && raid.t - hitT > 0.8) alarm = { t: raid.t + 0.4 + 0.35 * rng(), w: 1, dir: Math.atan2(e.from.y - a.y, e.from.x - a.x) + (rng() - 0.5) * 0.5 }; });
   const go = (x, y) => { const q = findPath(grid, a.x, a.y, x, y, { maxNodes: 14000 }); path = q && q.length ? smoothPath(grid, q, a.r + 1, T, a.x, a.y) : null; pi = 0; return !!path; };
   const bags = () => [L.rig && L.rig.g, L.pockets, L.backpack && L.backpack.g].filter(Boolean);
   const meds = () => allItems(a.carriedGrids()).filter((x) => def(x).type === 'med').length;
@@ -218,7 +230,7 @@ export function play(p, map, seed, o = {}) {
     if (o.done && o.done(raid)) break;
     st.sprint = st.sneak = st.fire = st.aimActive = false; st.throwAim.on = false;
     let mx = 0, my = 0;
-    if (raid.state !== 'play') { st.move.x = st.move.y = 0; raid.update(DT, inp); continue; }
+    if (raid.state !== 'play') { st.move.x = st.move.y = 0; yield step; continue; }
     if (dmgRecent > 0) dmgRecent = Math.max(0, dmgRecent - 25 * DT);
     if (alarm && raid.t >= alarm.t) { hitDir = alarm.dir; hitT = raid.t; alarm = null; }
     // -------- eyes and ears
@@ -262,7 +274,7 @@ export function play(p, map, seed, o = {}) {
       if (raid.looting) raid.closeLoot(); if (a.heal) inp.press('heal');
       const away = Math.atan2(a.y - dodge.y, a.x - dodge.x); let bx = Math.cos(away), by = Math.sin(away), bq = -1;
       for (const of of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) { const ux = Math.cos(away + of), uy = Math.sin(away + of); let f = 0; for (let q = 1; q <= 5; q++) { if (!gm.walkable(ti(a.x + ux * q * 24), ti(a.y + uy * q * 24))) break; f = q; } const s = f - Math.abs(of) * 1.2; if (s > bq) { bq = s; bx = ux; by = uy; } }
-      st.move.x = bx; st.move.y = by; st.sprint = a.stamina > 12; path = null; raid.update(DT, inp); continue;
+      st.move.x = bx; st.move.y = by; st.sprint = a.stamina > 12; path = null; yield step; continue;
     }
 
     // -------- badly hurt with somebody after us: smoke, run, bind up
@@ -280,7 +292,7 @@ export function play(p, map, seed, o = {}) {
       if (!path || pi >= path.length || raid.t - fleeT > 9 || near) { flee = null; path = null; } else {
         while (pi < path.length && Math.hypot(path[pi] - a.x, path[pi + 1] - a.y) < 10) pi += 2;
         if (pi < path.length) { const dx = path[pi] - a.x, dy = path[pi + 1] - a.y, d = Math.hypot(dx, dy) || 1; mx = dx / d; my = dy / d; st.sprint = a.stamina > 14; }
-        st.move.x = mx; st.move.y = my; raid.update(DT, inp); continue;
+        st.move.x = mx; st.move.y = my; yield step; continue;
       }
     }
 
@@ -295,7 +307,7 @@ export function play(p, map, seed, o = {}) {
         st.sneak = d < 11 * T; if (raid.t - avoidT > 4) { avoidT = raid.t; const h = hideSpot(vis.map((o) => o), 16, true, false); goal = null; if (h) { go(h.x, h.y); hide = h; } trace?.('AVOID', tgt.faction, (d / T).toFixed(0), sumD, cap.toFixed(1)); }
         if (path) { while (pi < path.length && Math.hypot(path[pi] - a.x, path[pi + 1] - a.y) < 10) pi += 2; if (pi < path.length) { const dx = path[pi] - a.x, dy = path[pi + 1] - a.y, l = Math.hypot(dx, dy) || 1; mx = dx / l; my = dy / l; } else path = null; }
         st.aimActive = true; st.aimMag = 0.5; st.aim.x = (tgt.x - a.x) / d; st.aim.y = (tgt.y - a.y) / d;
-        if (st.sneak) { mx *= 0.4; my *= 0.4; } st.move.x = mx; st.move.y = my; raid.update(DT, inp); continue;
+        if (st.sneak) { mx *= 0.4; my *= 0.4; } st.move.x = mx; st.move.y = my; yield step; continue;
       }
       // aim
       if (main) {
@@ -342,31 +354,31 @@ export function play(p, map, seed, o = {}) {
         const an = Math.atan2(tgt.y - a.y, tgt.x - a.x), id = (REACH[wd?.wclass] || 9) * T * 0.6, f = d > id * 1.35 ? 0.35 : d < 4 * T ? -0.6 : 0, c = Math.cos(an), s = Math.sin(an);
         if (hot) { mx = -s * strafe * 0.8 + c * f; my = c * strafe * 0.8 + s * f; if (!gm.walkable(ti(a.x + mx * 34), ti(a.y + my * 34))) { strafe = -strafe; mx = -mx; my = -my; } }
       } else if (hot && raid.t - hitT < 2 && calm < 2) { const h = !path && hideSpot(recent, 10, false, false); if (h) go(h.x, h.y); along(); st.sprint = a.stamina > 20; }
-      st.move.x = mx; st.move.y = my; raid.update(DT, inp); continue;
+      st.move.x = mx; st.move.y = my; yield step; continue;
     }
 
     // -------- quiet again: bind up, reload, listen
     if (cov && calm > 6) cov = null;
     if (hide && calm > 3) { hide = null; path = null; }
-    if (a.heal) { st.move.x = st.move.y = 0; if (hitDir != null && raid.t - hitT < 20) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(hitDir); st.aim.y = Math.sin(hitDir); } raid.update(DT, inp); continue; }
+    if (a.heal) { st.move.x = st.move.y = 0; if (hitDir != null && raid.t - hitT < 20) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(hitDir); st.aim.y = Math.sin(hitDir); } yield step; continue; }
     if (a.jammed() && !a.reload && !raid.unlocking && i % 20 === 0) inp.press('reload');
     else if (calm > 1.2 && !a.busy() && !raid.unlocking && i % 20 === 0 && wd && a.ammoInMag() < magOf(w) * (calm > 4 ? 0.85 : 0.5) && a.ammoCount(wd.caliber) > 0) inp.press('reload');
     if (calm > 1.5 && a.wi === 1 && L.primary && !a.busy() && !raid.unlocking && i % 30 === 0 && (L.primary.ld?.n || a.ammoCount(def(L.primary).caliber))) inp.press('swap');
     if (calm > 1.2 && !a.busy() && i % 30 === 0) {
       const h = healPick(a);
-      if (h && h.it && !(h.need.id === 'heal' && a.maxHp - a.hp < 26 && vital() > 0.75) && h.need.id !== 'stamina') { if (raid.looting) raid.closeLoot(); if (raid.unlocking) inp.press('interact'); inp.press('heal'); st.move.x = st.move.y = 0; raid.update(DT, inp); continue; }
+      if (h && h.it && !(h.need.id === 'heal' && a.maxHp - a.hp < 26 && vital() > 0.75) && h.need.id !== 'stamina') { if (raid.looting) raid.closeLoot(); if (raid.unlocking) inp.press('interact'); inp.press('heal'); st.move.x = st.move.y = 0; yield step; continue; }
     }
     // steps or a voice close by and nobody to be seen: stand still, gun up, listen
     let near = null;
     for (const q of pings) if (raid.t - q.t < 0.5 && q.src && q.src.kind === 'ai' && !q.src.dead && (q.kind === 'step' || q.kind === 'voice' || q.kind === 'reload') && q.d < 8 * T && !(near && near.d < q.d)) near = q;
     if (near && raid.t > holdT + 9 && !raid.extracting && !(raid.unlocking)) { holdT = raid.t + 2.2 + 1.5 * rng(); holdA = near.an; if (raid.looting) raid.closeLoot(); trace?.('HOLD', near.kind, (near.d / T).toFixed(1)); }
     if (near && raid.t < holdT) holdA = near.an;
-    if (raid.t < holdT) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(holdA); st.aim.y = Math.sin(holdA); st.sneak = true; st.move.x = st.move.y = 0; raid.update(DT, inp); continue; }
+    if (raid.t < holdT) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(holdA); st.aim.y = Math.sin(holdA); st.sneak = true; st.move.x = st.move.y = 0; yield step; continue; }
     if (near) sneakT = raid.t + 4;
-    if (raid.t > scanAt && !raid.extracting && !raid.unlocking && !raid.looting) { if (raid.t < scanAt + 1.8) { const an = scanA + Math.floor((raid.t - scanAt) / 0.6) * 1.9; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = st.move.y = 0; raid.update(DT, inp); continue; } scanAt = raid.t + 16 + 16 * rng(); scanA = rng() * 6.28; }
+    if (raid.t > scanAt && !raid.extracting && !raid.unlocking && !raid.looting) { if (raid.t < scanAt + 1.8) { const an = scanA + Math.floor((raid.t - scanAt) / 0.6) * 1.9; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = st.move.y = 0; yield step; continue; } scanAt = raid.t + 16 + 16 * rng(); scanA = rng() * 6.28; }
 
     // -------- loot
-    if (raid.unlocking) { st.move.x = st.move.y = 0; raid.update(DT, inp); continue; }
+    if (raid.unlocking) { st.move.x = st.move.y = 0; yield step; continue; }
     if (raid.looting) {
       const l = raid.looting, c = l.obj; st.move.x = st.move.y = 0;
       if (l.type !== 'container' || c.searched) {
@@ -376,7 +388,7 @@ export function play(p, map, seed, o = {}) {
           trace?.('LOOT', l.type, c.kind || '', 'took', k, 'free', freeCells(), 'kg', a.weight.toFixed(1));
         }
       }
-      raid.update(DT, inp); continue;
+      yield step; continue;
     }
     uiT = 0;
     const out = a.ammoCount(wd ? wd.caliber : '') + a.ammoInMag() < 12;
@@ -386,7 +398,7 @@ export function play(p, map, seed, o = {}) {
     }
     if (goal && !path && i % 30 === 0) { if (mode === 'loot') go(goal.x, goal.y); else go(goal.x + goal.w / 2, goal.y + goal.h / 2); }
     const itg = raid.interactTarget;
-    if (goal && mode === 'loot' && itg && itg.obj === goal) { if (lock.isLocked(goal) && a.busy()) { st.move.x = st.move.y = 0; raid.update(DT, inp); continue; } inp.press('interact'); path = null; st.move.x = st.move.y = 0; raid.update(DT, inp); if (raid.unlocking) S.forced++; else if (lock.isLocked(goal)) { visited.add(goal); goal = null; } continue; }
+    if (goal && mode === 'loot' && itg && itg.obj === goal) { if (lock.isLocked(goal) && a.busy()) { st.move.x = st.move.y = 0; yield step; continue; } inp.press('interact'); path = null; st.move.x = st.move.y = 0; yield step; if (raid.unlocking) S.forced++; else if (lock.isLocked(goal)) { visited.add(goal); goal = null; } continue; }
     if (itg && itg.type === 'ground' && !visited.has(itg.obj) && itg.obj.grid.items.length === 1 && calm > 2) { const it = itg.obj.grid.items[0].it, dd = def(it); visited.add(itg.obj); if ((worth(it) > FLOOR || dd.type === 'med' || (dd.type === 'ammo' && cal().includes(dd.caliber))) && a.weight < 27) inp.press('interact'); }
     if (goal && mode === 'exit' && itg && itg.type === 'pay' && !goal.paid) inp.press('interact');
     if (path) {
@@ -403,7 +415,7 @@ export function play(p, map, seed, o = {}) {
     else if (face != null) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(face); st.aim.y = Math.sin(face); }
     else if (look != null && mv) { const an = Math.atan2(my, mx) + look; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); }
     st.move.x = mx; st.move.y = my;
-    raid.update(DT, inp);
+    yield step;
   }
 
   if (o.career) return { result: result || { state: 'mia', kills: {}, xp: 0, map, seed, t: raid.t, log: [] }, t: raid.t, S, a, raid };
