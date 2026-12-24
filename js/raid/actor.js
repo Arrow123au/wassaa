@@ -55,6 +55,7 @@ export class Actor {
     this.seat = o.seat || 0; this.remote = !!o.remote;
     this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; not in this raid any more
     this.rest = 0;             // s that one of the others can still lie there, as his page has said it last. Of my own player raid/down.js knows it
+    this.raised = 0; this.mercy = 0;                           // raid/down.js: s that I wait for him to stand up; and s after that in which no enemy turns on him
     this.gone = '';            // … and why: 'out' through an exit, 'quit' through the menu or by closing the page, 'lost': nothing was heard of him for too long
     this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
     this.silent = 0;           // s since his page was last heard, 0 as long as that is not worth a word (js/net/coraid.js)
@@ -238,6 +239,7 @@ export class Actor {
 
   /** The steps that belong to `moved` px of his way. */
   walked(raid, moved, hand) {
+    if (this.down) return;                                     // nobody hears him crawl
     this.stepAcc += moved;
     const stride = STRIDE[this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk'];
     if (this.stepAcc >= stride) {
@@ -295,6 +297,7 @@ export class Actor {
     if (this.stun > 0) this.stun -= dt;
     if (this.slowT > 0) this.slowT -= dt;
     if (this.blindT > 0) this.blindT -= dt;
+    if (this.mercy > 0) this.mercy -= dt;
     this.stillT = this.speed > 8 ? 0 : this.stillT + dt;
     const wd = this.weaponDef();
     this.restT += dt;

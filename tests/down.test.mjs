@@ -1,0 +1,177 @@
+// node --test tests/down.test.mjs — down instead of dead, and helped up again (js/raid/down.js). First one page with figures moved by hand, then two to four pages over
+// the stand-in for the room: all ways into it and out of it, and that no trouble of the line costs anybody his kit.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { COOP, RAID, TILE } from '../js/config.js';
+import { clearAll, on } from '../js/core/events.js';
+import { newItem } from '../js/game/itemutil.js';
+import { beginRaid } from '../js/game/profile.js';
+import { DEED } from '../js/game/skills.js';
+import { bleeds, condition } from '../js/raid/body.js';
+import { downLeft, giveUp, helped, startHelp, stopHelp } from '../js/raid/down.js';
+import { counts } from '../js/raid/party.js';
+import { Raid } from '../js/raid/raid.js';
+import { empty, hands, pages, somebody } from './copages.mjs';
+
+const T = TILE, DT = 1 / 30, D = COOP.down;
+/** A raid of n on one page, without anybody else in it. The others stand beside me. */
+function one(n = 2, o = {}) {
+  clearAll();
+  const p = somebody(), r = new Raid({ mapDef: 'port', inv: beginRaid(p), profile: p, seed: 11, party: n, ...o }), heard = [];
+  empty(r);
+  for (const k of ['down', 'up', 'help', 'heal', 'loot_close', 'extract_cancel', 'death']) on(k, (e) => heard.push(k + (e.phase ? ' ' + e.phase : '')));
+  const input = hands();
+  return { r, p: r.player, mates: r.party.filter((a) => a.remote), heard, input, run: (s, each) => { for (let i = 0; i < Math.round(s / DT); i++) { each?.(); r.update(DT, input); } } };
+}
+const strike = (r, k = 'chest') => { r.player.body.hp[k] = 0; r.player.diedOf = k; r.kill(r.player, null); };
+const near = (a, b, e = 0.02) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
+
+// ------------------------------------------------------------------ one page
+test('who goes down, and who is dead', () => {
+  const goes = (n, set = () => {}, o) => { const g = one(n, o); set(g); strike(g.r); assert.equal(g.p.dead, !g.p.down); assert.equal(g.r.state, g.p.down ? 'play' : 'dying'); return g.p.down; };
+  assert.equal(goes(2), true); assert.equal(goes(4), true);
+  assert.equal(goes(1), false, 'alone as ever'); assert.equal(goes(2, () => {}, { trial: true }), false);
+  for (const [k, v] of [['dead', true], ['down', true], ['away', true], ['left', true], ['silent', 10.1]]) {
+    assert.equal(goes(2, ({ mates: [a] }) => { a[k] = v; }), false, 'nobody is left who could come: ' + k);
+    assert.equal(goes(3, ({ mates: [a] }) => { a[k] = v; }), true, 'one is, though the other: ' + k);
+  }
+  assert.equal(goes(2, ({ mates: [a] }) => { a.silent = 9; }), true, 'he may be heard again');
+  assert.equal(goes(2, ({ r }) => { r.tide = { t: 0, acc: 0 }; }), false, 'not in the white tide');
+  assert.equal(goes(2, ({ r }) => { r.stats.downs = D.times; }), false, 'twice, and then no more');
+});
+
+test('whatever I was doing ends, and on the ground there is nothing to do but crawl', () => {
+  const { r, p, heard, input, run } = one(2), box = r.containers.find((c) => !c.lock);
+  p.x = box.x; p.y = box.y + T; r.openContainer(box); p.heal = { t: 0, total: 9, it: newItem('med_bandage') }; p.reload = { t: 0, total: 2 }; p.swap = { t: 0, total: 1, to: 1 };
+  r.extracting = { ex: r.extracts[0], t: 3, last: 4 }; input.state.fire = true; p.bleed = 1; p.body.heavy.legL = 1;
+  strike(r); run(0.1);
+  assert.deepEqual([r.looting, p.heal, p.reload, p.swap, p.toss, r.extracting, r.unlocking, r.interactTarget], [null, null, null, null, null, null, null, null]);
+  for (const k of ['down', 'heal cancel', 'loot_close', 'extract_cancel']) assert.equal(heard.filter((h) => h === k).length, 1, k);
+  const hp = p.hp, water = p.body.water, from = { x: p.x, y: p.y }, shots = r.stats.shots, noises = r.noises.length;
+  Object.assign(input.state, { move: { x: 1, y: 0 }, sprint: true, aimActive: true, aimMag: 1, aim: { x: 0, y: 1 } }); for (const k of ['reload', 'heal', 'interact', 'swap', 'throw', 'tapshot']) input.press(k);
+  run(3);
+  const way = Math.hypot(p.x - from.x, p.y - from.y);
+  assert.ok(way > 20 && way <= D.speed * 3 + 1, `crawled ${way.toFixed(0)} px`);
+  assert.deepEqual([p.hp, p.body.water, r.stats.shots, r.noises.length, p.heal, p.reload], [hp, water, shots, noises, null, null]);
+  assert.ok(r.inDanger()); near(downLeft(r), D.s - 3.1, 0.1);
+  Object.assign(input.state, { fire: false, aimActive: false, move: { x: 0, y: 0 } });
+});
+
+test('nobody turns on him, nothing hits him, and nobody stumbles over him; for a moment not even when he is up again', () => {
+  const { r, p, run } = one(2), foe = r.spawnAI('stray', p.x + 3 * T, p.y, { role: 'patrol' });
+  foe.hp = foe.maxHp; r.actors = r.actors.filter((a) => a !== foe || true);
+  assert.ok(r.hostile(foe, p)); strike(r); assert.ok(!r.hostile(foe, p) && !counts(p));
+  r.actors = r.actors.filter((a) => a !== foe);
+  r.lying.lain = 9; const [a] = r.party.filter((x) => x.remote); a.x = p.x + 20; a.y = p.y;
+  assert.ok(helped(r, a)); assert.ok(counts(p) && !r.hostile(foe, p), 'a moment of mercy'); run(1.6); assert.ok(r.hostile(foe, p));
+});
+
+test('the time runs while somebody could come, and stands still while he is at work', () => {
+  const { r, p, mates: [a], run } = one(2);
+  strike(r); run(10); near(downLeft(r), D.s - 10, 0.1);
+  a.x = p.x + 30; a.y = p.y; a.doing = 'help'; run(4); near(downLeft(r), D.s - 10, 0.1); assert.equal(r.lying.by, a);
+  a.x = p.x + 4 * T; run(1); near(downLeft(r), D.s - 11, 0.1); assert.equal(r.lying.by, null, 'from over there he does nothing');
+  a.x = p.x + 30; run(0.5); a.doing = ''; run(D.s - 11 - 0.2); assert.ok(p.down); run(0.4);
+  assert.ok(p.dead && !p.down && r.lying === null && r.state === 'dying'); assert.deepEqual([r.stats.downs, r.stats.how], [1, 'chest']);
+  run(3); assert.equal(r.result.state, 'dead'); assert.equal(r.result.downs, 1);
+});
+
+test('when nobody can come any more', () => {
+  for (const [what, set] of [['dead', { dead: true }], ['down himself', { down: true }], ['out', { left: true, gone: 'out' }]]) {
+    const { r, p, mates: [a], run } = one(2); strike(r); run(1); Object.assign(a, set); run(0.1); assert.ok(p.dead, what + ': then it is over');
+  }
+  const { r, p, mates: [a, b], run } = one(3); strike(r); Object.assign(a, { dead: true }); run(1); assert.ok(p.down, 'one is still there'); Object.assign(b, { left: true, gone: 'out' }); run(0.1); assert.ok(p.dead);
+  for (const [what, set, s] of [['his page is closed', { left: true, gone: 'lost' }, 0.1], ['he has left the raid', { left: true, gone: 'quit' }, 0.1], ['his page is away', { away: true }, 12.1], ['nothing is heard of him', { silent: 3 }, 12.1]]) {
+    const g = one(2); strike(g.r); g.run(5); Object.assign(g.mates[0], set); g.run(s - 0.09); if (s > 1) { assert.ok(g.p.down); near(downLeft(g.r), D.s - 5, 0.1); } g.run(0.2);
+    assert.ok(!g.p.down && !g.p.dead, what + ': the line costs nobody his kit'); near(g.p.body.hp.chest, g.p.body.max.chest * D.alone, 0.2); assert.deepEqual(g.heard.filter((h) => h === 'up' || h === 'down'), ['down', 'up']);
+  }
+  const g = one(3); strike(g.r); Object.assign(g.mates[0], { dead: true }); Object.assign(g.mates[1], { away: true }); g.run(5); Object.assign(g.mates[1], { away: false }); g.run(1); assert.ok(g.p.down); near(g.r.lying.left, D.s - 1, 0.1);
+});
+
+test('up again: what he is like then', () => {
+  const { r, p, mates: [a], heard } = one(2), b = p.body;
+  Object.assign(b.hp, { head: 4, belly: 0, legL: 10 }); b.frac.armL = 1; b.heavy.legL = 1; b.light.armR = 50; p.bleed = 2; p.bledBy = a;
+  strike(r); r.lying.lain = 9; a.x = p.x + 40; a.y = p.y;
+  assert.ok(helped(r, a));
+  near(b.hp.head, b.max.head * D.up); near(b.hp.chest, b.max.chest * D.up); assert.deepEqual([b.hp.belly, b.hp.legL, b.frac.armL], [0, 10, 1], 'what is broken stays broken');
+  assert.deepEqual([bleeds(b), p.bleed, p.bledBy, p.down, r.lying, r.state], [0, 0, null, false, null, 'play']); assert.deepEqual(p.fit, condition(b)); assert.deepEqual(heard, ['down', 'up']);
+  b.hp.head = b.max.head; strike(r); r.lying.lain = 9; assert.ok(helped(r, a)); near(b.hp.head, b.max.head, 0.01);
+  strike(r); assert.ok(p.dead, 'the third time'); assert.equal(r.stats.downs, 2);
+});
+
+test('nobody is believed who cannot have done it', () => {
+  const g = one(3), { r, p, mates: [a, b], run } = g; a.x = b.x = p.x + 30; a.y = b.y = p.y;
+  assert.ok(!helped(r, a), 'I stand'); strike(r);
+  assert.ok(!helped(r, a), 'so fast nobody is'); run(D.help - 1); assert.ok(!helped(r, a));
+  a.doing = 'help'; run(D.help / 2 + 0.1); a.doing = ''; assert.ok(!helped(r, p) && !helped(r, {}) && !helped(r, null));
+  for (const [k, v] of [['down', true], ['dead', true], ['away', true], ['left', true], ['x', p.x + 97]]) { const was = a[k]; a[k] = v; assert.ok(!helped(r, a), k); a[k] = was; }
+  assert.ok(helped(r, a)); assert.ok(!helped(r, a), 'once');
+});
+
+test('giving up', () => {
+  const { r, p, run } = one(2); assert.ok(!giveUp(r)); strike(r); run(1); assert.ok(giveUp(r) && p.dead && r.state === 'dying'); assert.ok(!giveUp(r));
+});
+
+test('it was there before the white tide came: it does not touch him; and it goes on where it was', () => {
+  const { r, p, run } = one(2, { timeLimit: 5 }); r.t = 3; strike(r); run(4); assert.ok(r.tide && p.down); const hp = p.hp; run(10); assert.equal(p.hp, hp); assert.ok(p.down);
+});
+
+test('I help somebody: whom, from where, and what puts an end to it', () => {
+  const g = one(3), { r, p, mates: [a, b], run, input, heard } = g, at = (m, d) => { m.x = p.x + d; m.y = p.y; };
+  a.name = 'シオ'; b.name = 'ナギ'; at(a, 40); at(b, 50); run(0.1); assert.equal(r.interactTarget?.type === 'help', false);
+  a.down = b.down = true; run(0.1); assert.deepEqual([r.interactTarget.type, r.interactTarget.obj, r.interactTarget.label], ['help', a, 'シオを助け起こす']);
+  at(a, 300); run(0.1); assert.equal(r.interactTarget.obj, b); at(a, 40);
+  const begin = () => { stopHelp(r); run(0.1); input.press('interact'); run(0.1); assert.equal(r.helping?.to, a); heard.length = 0; };
+  begin(); assert.equal(r.interactTarget.label, '助け起こしている…'); input.press('interact'); run(0.1); assert.equal(r.helping, null, 'pressed again'); assert.deepEqual(heard, ['help cancel']);
+  for (const [what, set, undo] of [
+    ['he crawls away', () => at(a, RAID.interactRange + a.r + 14), () => at(a, 40)], ['he is up', () => { a.down = false; }, () => { a.down = true; }], ['he is dead', () => { a.dead = true; }, () => { a.dead = false; }],
+    ['his page is away', () => { a.away = true; }, () => { a.away = false; }], ['I have shot', () => { p.fireCd = 0.2; }, () => {}], ['I treat myself', () => { p.heal = { t: 0, total: 5, it: newItem('med_bandage') }; }, () => { p.heal = null; }],
+    ['I run', () => { input.state.move.x = -1; input.state.sprint = true; }, () => { input.state.move.x = 0; input.state.sprint = false; p.stamina = 100; at(a, 40); at(b, 50); }],
+  ]) { begin(); set(); run(0.4); assert.equal(r.helping, null, what); assert.ok(heard.includes('help cancel'), what); undo(); run(0.3); }
+  begin(); b.down = false; strike(r); assert.ok(p.down && r.helping === null, 'I go down myself'); r.lying.lain = 9; assert.ok(helped(r, b)); b.down = true;
+  begin(); run(D.help - 0.3); assert.ok(r.helping); run(0.4); assert.equal(r.helping, null); assert.ok(heard.includes('help done') && !heard.includes('help cancel')); assert.equal(r.stats.helps, 0, 'his page has the last word');
+  assert.equal(r.interactTarget.obj, b, 'he is given a moment'); a.down = false; run(0.1); assert.equal(r.stats.helps, 1); assert.ok(heard.includes('help up'));
+  a.down = true; run(0.1); assert.equal(r.interactTarget.obj, a);
+  assert.ok(!startHelp(r, p) && !startHelp(r, { remote: true, down: true, x: p.x, y: p.y, r: 14, away: true }));
+});
+
+test('it is a lesson in 手当て, once for each of them', () => {
+  const { r, p, mates: [a], run, input } = one(2); a.x = p.x + 30; a.y = p.y;
+  const help = () => { a.down = true; run(0.1); input.press('interact'); run(D.help + 0.3); a.down = false; run(0.2); };
+  help(); assert.deepEqual([r.stats.helps, r.deeds.raw.heal], [1, DEED.help]); help(); assert.deepEqual([r.stats.helps, r.deeds.raw.heal], [2, DEED.help]);
+});
+
+// ------------------------------------------------------------------ several pages
+/** Beside each other, away from the entry's exits, and everybody has heard of everybody. */
+const beside = (w, d = 40) => { const { x, y } = w.pages[0].raid.player; w.pages.forEach((p, i) => { if (i) w.put(i, x + d * i, y); }); w.run(2.5); };
+const fall = (w, me) => { const p = w.pages[me]; w.page = p; strike(p.raid); w.page = null; return p.raid; };
+
+test('over the line: he falls, I see it, I help him, he stands', () => {
+  for (const net of [{}, { latency: 250, jitter: 60, loss: 0.05 }]) {
+    const w = pages(2, { calm: true, net }), [a, b] = w.pages; beside(w); assert.ok(w.mate(0, 1) && !w.mate(0, 1).down);
+    fall(w, 1); assert.ok(b.raid.player.down); const seen = w.until(() => w.mate(0, 1).down, 2); assert.ok(seen !== null && seen < 1.2, 'seen after ' + seen);
+    w.run(1); near(w.mate(0, 1).rest, downLeft(b.raid), 2); assert.deepEqual(w.told(0).slice(-1), ['down 1']);
+    a.input.press('interact'); w.run(1); assert.ok(a.raid.helping && b.raid.lying.by); const left = downLeft(b.raid); w.run(3); assert.equal(downLeft(b.raid), left);
+    assert.ok(w.until(() => !b.raid.player.down, 4) !== null); assert.ok(!b.raid.player.dead); near(b.raid.player.body.hp.chest, b.raid.player.body.max.chest * D.up, 0.5);
+    assert.ok(w.until(() => !w.mate(0, 1).down, 2) !== null); w.run(0.2); assert.equal(a.raid.stats.helps, 1); assert.deepEqual(w.told(0).slice(-2), ['down 1', 'up 1']);
+    assert.deepEqual([b.raid.stats.downs, b.raid.stats.helps, a.raid.stats.downs], [1, 0, 0]);
+  }
+});
+
+test('over the line: trouble with it costs nobody his kit', () => {
+  const up = (w, me) => !w.pages[me].raid.player.down && !w.pages[me].raid.player.dead;
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(3); w.pages[1].room.cut(true); assert.ok(w.until(() => up(w, 1), 14) !== null, 'my line is gone'); assert.ok(w.pages[1].co.alone); }
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(3); w.pages[0].on = false; w.pages[0].room.leave(); assert.ok(w.until(() => up(w, 1), 20) !== null, 'he closes his page without a word'); }
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 0); w.run(3); w.pages[1].co.hide(true); w.pages[1].on = false; assert.ok(w.until(() => up(w, 0), 20) !== null, 'he puts it away'); }
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(1); w.pages[0].raid.end('mia'); assert.ok(w.until(() => up(w, 1), 20) !== null, 'he leaves through the menu'); }
+  { const w = pages(3, { calm: true }); beside(w); fall(w, 1); w.run(2); w.pages[0].co.hide(true); w.pages[0].on = false; w.run(6); assert.ok(w.pages[1].raid.player.down, 'the third is still there'); near(downLeft(w.pages[1].raid), D.s - 8, 1);
+    assert.notEqual(w.pages[1].raid.world === 'own', w.pages[2].raid.world === 'own', 'and one of the two leads'); w.pages[2].input.press('interact'); assert.ok(w.until(() => up(w, 1), 8) !== null); }
+});
+
+test('over the line: when all of them are down, dead or out', () => {
+  const over = (w, me) => w.pages[me].raid.player.dead;
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 0); fall(w, 1); assert.ok(w.pages.every((p) => p.raid.player.down), 'at the same moment, each believes in the other'); w.run(2); assert.ok(over(w, 0) && over(w, 1)); }
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(2); w.pages[0].raid.end('extracted', w.pages[0].raid.extracts[0]); w.run(2); assert.ok(over(w, 1), 'he has gone home'); assert.equal(w.pages[0].raid.result.home, 0); }
+  { const w = pages(3, { calm: true }); beside(w); fall(w, 1); w.run(1); fall(w, 0); w.run(2); assert.ok(w.pages[0].raid.player.down && w.pages[1].raid.player.down);
+    w.pages[2].input.press('interact'); assert.ok(w.until(() => !w.pages[0].raid.player.down || !w.pages[1].raid.player.down, 9) !== null); assert.ok(!over(w, 0) && !over(w, 1)); }
+});

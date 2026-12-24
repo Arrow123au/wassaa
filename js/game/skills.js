@@ -59,7 +59,7 @@ export function standing(pt = 0) {
 export const DEED = {
   hit: 0.4, kill: 0.6, reload: 4, unjam: 4,                     // hit: the first 3 on an enemy; reload: after a third of the magazine was fired
   haul: 0.03, sprint: 0.03, plate: 1.8, meal: 3, fed: 0.8,      // haul, sprint: a square for the first time; fed: a minute on the way
-  light: 2, heavy: 4, frac: 4, surgery: 5, hp: 0.08,            // hp: a point of health
+  light: 2, heavy: 4, frac: 4, surgery: 5, hp: 0.08, help: 5,   // hp: a point of health; help: one of the others is on his feet again
   box: [0.6, 0.6, 0.9, 1.5], corpse: 0.4, key: 2, tool: 4, force: 5,   // box: by the tier of the place
   stalk: 0.1, ambush: 2, heard: 0.8, radio: 4, crate: 3, throw: 4, smoke: 3,   // stalk: a square; heard: an enemy; throw: an enemy
   hitMax: 3, plateMax: 8, mealMin: 10, mealMax: 2, stalkMax: 12, throwMax: 3,   // on one enemy; in a raid; points of water and energy for a meal; meals; squares past one enemy; enemies per throw

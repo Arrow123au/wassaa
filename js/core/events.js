@@ -62,8 +62,8 @@ Simulation events (payload fields):
  burn        { a, kind, dmg, c }                      somebody stands in fire or gas; c: the cloud, with by
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  radio       { a, phase: 'start'|'done' }             an enemy calls the others
- down        { killer }  up { by }                    I lie on the ground, and am up again (raid/down.js); by: who has helped me, null: nobody. Of the others: mate
- help        { phase: 'start'|'done'|'cancel', to }   I help one of the others up
+ down        { a, killer }  up { a, by }              a, the one on this screen, lies on the ground and is up again (raid/down.js); by: who has helped him, null: nobody. Of the others: mate
+ help        { phase: 'start'|'cancel'|'done'|'up', to }  I help one of the others up. done: my part of it; up: he stands (his page has the last word)
  raid_end    { state, result }
  mate        { phase, a, … }                          one of the others (js/net/coraid.js, coworld.js). phase: 'out' { exit: name or '' }, 'dead', 'quit' (left through the menu),
                                                       'down', 'up', 'away' (his page is in the background), 'back', 'lost' (nothing heard of him any more), 'found' (heard again),

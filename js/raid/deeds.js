@@ -69,6 +69,7 @@ export class Deeds {
       on('signal', (e) => { if (e.phase !== 'pulse' && !e.far && this.first('signal ' + e.phase)) this.count('ear', DEED.radio); }),
       on('toss', (e) => { if (mine(e.a) && e.phase === 'out' && (e.kind === 'smoke' || e.kind === 'decoy') && this.pressed(raid)) this.count('throw', DEED.smoke); }),
       on('boom', (e) => { this.boom = mine(e.by) ? { x: e.x, y: e.y, r: e.r, kind: e.kind, hurt: new Set(), blind: new Map(raid.actors.map((a) => [a, a.blindT || 0])) } : null; }),
+      on('help', (e) => { if (e.phase === 'up' && raid.party[e.to?.seat] === e.to && this.first(e.to)) this.count('heal', DEED.help); }),      // one of us, once: nobody lies down for the other to practise
       on('burn', (e) => { if (e.c && mine(e.c.by) && foe(e.a)) { let s = this.clouds.get(e.c); if (!s) this.clouds.set(e.c, s = new Set()); this.caught(s, e.a); } }),
     ];
     this.off = () => { for (const f of offs) f(); };
@@ -81,6 +82,7 @@ export class Deeds {
   step(raid, dt) {
     if (raid.state !== 'play') return;
     if (!this.off) this.listen(raid);
+    if (raid.player.down) return;                   // on the ground there is nothing to learn
     const p = raid.player, b = p.body;
     this.t += dt;
     this.feet(raid, p);

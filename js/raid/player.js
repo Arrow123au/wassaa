@@ -5,6 +5,7 @@ import { allItems } from '../game/inventory.js';
 import { angleDiff, DEG } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { needs, useScore } from './body.js';
+import { crawl } from './down.js';
 import { cycleThrow, landing, startThrow, throwPick, throwRange, throwTarget } from './throw.js';
 
 const TOUCH_ASSIST_DEG = 10;     // aim stick, on the glass or on the controller: cone (±deg) in which the aim bends toward a visible hostile
@@ -23,6 +24,7 @@ const TAP_CONE = 70 * Math.PI / 180;  // tap-shot prefers targets within this an
 export function updatePlayer(raid, p, dt, input) {
   if (p.dead || !input) return;
   const st = input.state;
+  if (p.down) { p.trigWas = !!st.fire; crawl(raid, dt, st.move); return; }      // on the ground nothing else is left to him
   const settings = (raid.profile && raid.profile.settings) || {};
 
   // ---- movement

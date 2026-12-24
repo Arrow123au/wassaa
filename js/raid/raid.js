@@ -72,7 +72,7 @@ export class Raid {
     this.extracting = null;
     this.looting = null;       // { type: 'container'|'corpse'|'ground', obj, grid, name }
     this.unlocking = null;     // lock.js
-    this.helping = null;       // down.js: { to: whom I am helping up, t, total }
+    this.lying = null; this.helping = null;      // down.js: I lie on the ground; I am helping somebody up
     this.interactTarget = null;
     this.suppress = 0;
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };
@@ -226,7 +226,7 @@ export class Raid {
   // ---------------------------------------------------------------- helpers
   countAlive(faction) { let n = 0; for (const a of this.actors) if (!a.dead && a.faction === faction) n++; return n; }
   /** Would a attack b? Nobody attacks one of the people in a trial or while the raid opens in peace, nor whoever is down, away or out (of the dead the callers know). */
-  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(b.kind === 'player' && (this.trial || this.quiet > 0 || b.down || b.away || b.left)); }
+  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(b.kind === 'player' && (this.trial || this.quiet > 0 || b.down || b.away || b.left || b.mercy > 0)); }
   /** Is a the one on this screen? What `kind` tells is only that he is one of the people. */
   isMe(a) { return a === this.player; }
   /** How practised I am (js/main.js: below 1 in the first raids); everybody has such a number of his own. */
@@ -263,7 +263,7 @@ export class Raid {
   inDanger() {
     const p = this.player;
     if (!p || this.state !== 'play') return false;
-    if (p.dead || p.hurtT < 20 || (p.bleed | 0) > 0 || p.hp < p.maxHp * 0.35 || this.timeLeft <= 0) return true;
+    if (p.dead || p.down || p.hurtT < 20 || (p.bleed | 0) > 0 || p.hp < p.maxHp * 0.35 || this.timeLeft <= 0) return true;
     for (const a of this.actors) {
       const b = a.brain;
       if (a !== p && !a.dead && b && b.state === 'combat' && b.tgt === p) return true;
@@ -428,6 +428,7 @@ export class Raid {
     td.t += dt;
     const dps = RAID.tide.base + Math.floor(td.t / RAID.tide.every) * RAID.tide.ramp;
     td.dps = dps;
+    if (p.down) return;                                        // it does not touch whoever lies on the ground; but he had to be there before it came (down.js)
     td.acc += dps * dt;
     if (td.acc < 1 || p.dead) return;
     const n = Math.floor(td.acc);
@@ -458,12 +459,12 @@ export class Raid {
     const acts = this.actors, n = acts.length, X = this.px, Y = this.py, moves = (a) => !a.remote && (this.world === 'own' || a === this.player);
     for (let i = 0; i < n; i++) {
       const a = acts[i];
-      if (a.dead) continue;
+      if (a.dead || a.down) continue;
       for (let j = i + 1; j < n; j++) {
         const nx = X[j] - X[i], ny = Y[j] - Y[i];
         if (nx > T || nx < -T || ny > T || ny < -T) continue;   // (two bodies are 28 px at most)
         const b = acts[j];
-        if (b.dead) continue;
+        if (b.dead || b.down) continue;
         const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
         const d2 = dx * dx + dy * dy;
         if (d2 >= rr * rr || d2 < 1e-6 || (a.kind === 'player' && b.kind === 'player')) continue;
@@ -786,7 +787,7 @@ export class Raid {
   updateExtract(dt) {
     const p = this.player;
     let inEx = null;
-    for (const ex of this.extracts) {
+    if (!p.down) for (const ex of this.extracts) {
       if (p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h) { inEx = ex; break; }
     }
     // chance extracts reveal themselves when you get close
