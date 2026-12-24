@@ -312,7 +312,7 @@ async function looks(check) {
   await enter('d', code, { r: 1 }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
   await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1 }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
   await a.click(act('go')); await a.waitForFunction(() => /地図を合わせている/.test(document.querySelector('.co-step').textContent)); await every(a, 'the maps are compared', ALL, '.coop', SIZES.slice(0, 3));
-  await a.waitForFunction(() => /つながらない/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
+  await a.waitForFunction(() => /届かなかった。もう一度出撃する/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
   // a beginner: his own room, where three maps are still closed, and somebody else's, who wants to go to one of them
   await low.click('.dp-coop'); await low.waitForSelector(act('make')); await settled(low); await low.click(act('make')); await low.waitForSelector('.co-places');
   check(await low.locator('.co-map:disabled').count() === 3 && /Lv 7/.test(await text(low)), 'a beginner sees which maps are closed to him, and from which level'); await every(low, 'a beginner in his own room', ALL);
@@ -322,10 +322,13 @@ async function looks(check) {
   check(await low.locator(act('ready')).isDisabled(), 'and there is nothing to be ready for');
   await enter('m', 'K7QM', { m: 'port' }); await low.waitForFunction(() => /準備よし/.test(document.querySelector('.co-step').textContent)); await every(low, 'he is asked to be ready', ALL);
   await low.click(act('ready')); await every(low, 'he waits for the sign', ALL, '.coop', SIZES.slice(0, 3));
-  // back from a walk: the longest words there are
+  // a start that comes to nothing, because this page's answer has not reached the maker
   const seat = await low.evaluate(async () => (await window.claude.use('room')).peers().find((p) => p.sameTab).peer), h = await low.evaluate(() => window.__fog.App.partyHash({ seed: 5, map: 'port', party: 2 }));
-  await g.evaluate(async ([seat]) => { const w = window.who.m, me = w.in.peers().find((p) => p.sameTab).peer; w.in.presence({ g: { i: 1, m: 'port', s: 5, p: [me, seat], t: 1 }, k: { i: 1, h: 0 } }); }, [seat]);
-  await low.waitForTimeout(400); await g.evaluate((h) => window.who.m.in.presence({ k: { i: 1, h }, x: 1 }), h); await low.waitForFunction(() => window.__walks.length === 1);
+  const ask = (i) => g.evaluate(([seat, i]) => { const w = window.who.m, me = w.in.peers().find((p) => p.sameTab).peer; w.in.presence({ g: { i, m: 'port', s: 5, p: [me, seat], t: 1 }, k: { i, h: 0 }, y: null }); }, [seat, i]);
+  await ask(1); await low.waitForFunction(() => /地図を合わせている/.test(document.querySelector('.co-step').textContent)); await g.evaluate(() => window.who.m.in.presence({ g: null, k: null, y: { i: 1, w: 'deaf', p: [1] } }));
+  await low.waitForFunction(() => /この端末の返事が届かなかった。次の合図を待つ/.test(document.querySelector('.co-top').textContent)); await every(low, 'his answer has not arrived', FOOT);
+  // back from a walk: the longest words there are
+  await ask(2); await low.waitForTimeout(400); await g.evaluate((h) => window.who.m.in.presence({ k: { i: 2, h }, x: 2 }), h); await low.waitForFunction(() => window.__walks.length === 1);
   const exit = await low.evaluate(async () => Object.values((await import('./js/data/maps.js')).MAPS.port.extracts).map((e) => e.name).sort((x, y) => y.length - x.length)[0]);
   await back(low, { exit, t: 1500, alone: true, line: { rtt: 1240, rate: 11.9, gaps: 12 } }); await low.waitForSelector('.co-how'); await every(low, 'back from the walk', [...FOOT, '.co-how', '.co-walk dl']);
   await ctx.close();

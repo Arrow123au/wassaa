@@ -108,6 +108,7 @@
   .co-room .co-b { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
   .co-room .co-b > * { grid-column: 2; }
   .co-room .co-places { grid-column: 1; grid-row: 1 / span 4; }
+  .co-maps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .co-step { min-height: 30px; }
   .co .dlg-row .btn { min-height: 46px; }
 }

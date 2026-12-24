@@ -170,21 +170,21 @@ const folk = (who) => { const l = who.map((n) => n.replace(/\|/g, '/')); return 
 /** What this page is waiting for (lobby.js step): the sign, and the words. */
 const STEP = {
   line: ['clock', () => 'つなぎ直している…'], maker: ['clock', () => 'まとめ役を|決めている…'], asking: ['clock', () => '全員の地図を|合わせている…'],
-  alone: ['clock', () => '仲間を待っている。|コードを伝えて、|入ってもらう'], back: ['clock', (w) => w + 'が|戻るのを|待っている'], quiet: ['clock', (w) => w + 'の返事を|待っている'],
-  busy: ['clock', (w) => w + 'の準備を|待っている'], signal: ['clock', (w) => w + 'の合図を|待っている'], ready: ['deploy', () => '用意ができたら|「準備よし」を押す'],
+  alone: ['clock', () => '仲間を待っている。|コードを伝えて、|入ってもらう'], back: ['clock', (w) => w + 'が|戻るのを|待っている'], quiet: ['clock', (w) => w + 'の|返事を|待っている'],
+  busy: ['clock', (w) => w + 'の|準備を|待っている'], signal: ['clock', (w) => w + 'の|合図を|待っている'], ready: ['deploy', () => '用意ができたら|「準備よし」を押す'],
   go: ['check', () => '全員の準備ができた。|出撃できる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
 };
-/** What has gone wrong last. */
+/** What has gone wrong last. lead: only the maker can give the signal once more, all the others wait for it */
 const NOTE = {
   code: () => 'コードは4文字。|英字と数字', none: () => '部屋が見つからない。|相手もこの画面を|開いておく', full: () => 'その部屋は満員', out: () => 'その部屋は|もう出撃した。|戻るまで待つ',
   version: () => '版が違う。|どちらもページを|開き直す', line: () => 'つながらない。|少し待って、|もう一度試す', busy: () => 'いまは出撃できない。|別のタブで遊んでいないか|確かめる', off: () => '出撃は取り消された',
-  deaf: (n) => whom(n) + 'と|つながらない。|もう一度出撃する', world: (n) => whom(n) + 'の地図が|合わない。|全員がページを|開き直す',
+  deaf: (n, lead) => whom(n) + 'の|返事が|届かなかった。|' + (lead ? 'もう一度出撃する' : '次の合図を待つ'), world: (n) => whom(n) + 'の|地図が|合わない。|全員がページを|開き直す',
 };
 const whom = (n) => (n.mine ? 'この端末' : folk(n.who));
 const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"') + '>' + svg(sign) + ph(text) + '</p>';
 /** Above everything else: the line itself, or what has gone wrong last. */
 const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.line === 'cut' && v.state !== 'room' ? lineHTML('clock', 'つなぎ直している…')
-  : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note)) : '');
+  : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note, v.lead)) : '');
 const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
 
 /** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. */

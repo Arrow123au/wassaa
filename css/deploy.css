@@ -382,6 +382,10 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .rm-lg .dp.crew .dp-left, .rm-lg .dp.crew.apart .dp-side { grid-row: 1 / span 4; }
 .rm-lg .dp.crew .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 676px, 176px); }
 .rm-xl .dp.crew .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 598px, 176px); }
+/* where the column goes on below, it ends softly: the bare border of the next box would look like a stray line above the row */
+@media (orientation: landscape) and (min-height: 441px) {
+  .dp.crew .dp-right::after { content: ''; position: sticky; bottom: 0; flex: none; height: 16px; margin-top: -10px; background: linear-gradient(transparent, var(--slate-1) 75%); pointer-events: none; }
+}
 @media (orientation: landscape) and (max-height: 440px) {
   .dp.crew { grid-template-rows: auto minmax(0, 1fr) auto; }
   .dp-coop { grid-column: 1; grid-row: 1; min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
