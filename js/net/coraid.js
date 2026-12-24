@@ -299,7 +299,7 @@ export class CoRaid {
     if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
     else if (e.type === 'toss' && e.foe === null) { if (can && e.ago < BYGONE) this.thrown(o, e); }
-    else if (e.type === 'help') { if (can && e.who === raid.seat) helped(raid, o.a); }
+    else if (e.type === 'help') { if (o && e.who === raid.seat) helped(raid, o.a); }          // (whoever has fallen or gone since then has done it all the same: raid/down.js)
     else this.world.hear(e);
   }
   thrown(o, { kind, x, y, tx, ty, fuse, ago }) {
