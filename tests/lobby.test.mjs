@@ -672,6 +672,10 @@ both('"ready" was said to this map and this mode: a change of either takes it ba
     c.lobby.ready(true); await t.run(15000); assert.equal(a.view().step.what, 'busy'); c.lobby.ready(false);
   }
   assert.ok(t.pages.every((p) => !p.raids.length));
+  // and once the others are being asked, it stays what they are being asked for
+  await allReady(t); assert.ok(a.lobby.go()); a.lobby.pick('cape', false);
+  assert.deepEqual([a.view().map, a.view().trial, a.view().step.what], ['port', true, 'asking']);
+  await t.run(3000); assert.equal(sameRaid(t.pages).map, 'port');
 });
 
 both('what he says to the old one does not count for the new one, however late he hears of it', async (o) => {
