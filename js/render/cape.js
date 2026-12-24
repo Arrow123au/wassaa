@@ -505,6 +505,55 @@ const SHORE = {
     for (let y=46;y<83;y+=7) rect(g,w-16,y,11,2,BRASS);
   },
 
+  // Moss collects in the joints of the cemetery's split stone retaining walls.
+  revetment(g, w, h, k) {
+    clipDeck(g, w, h);
+    rect(g, 0, 0, w, h, INK);
+    rect(g, 2, 3, w - 4, h - 6, '#252e2b');
+    const rows = Math.max(2, Math.round(h / 16)), depth = (h - 7) / rows;
+    for (let j = 0; j < rows; j++) {
+      const y = 2 + j * depth;
+      for (let x = 2, i = 0; x < w - 3; i++) {
+        let width = Math.min(w - 2 - x, 19 + Math.floor(13 * rnd(k + i, j)));
+        if (x + width > w - 14) width = w - 2 - x;
+        const d = rnd(k + j, x);
+        rect(g, x, y, width - 1, depth - 1, STONE[Math.floor(d * STONE.length)]);
+        rect(g, x + 1, y, width - 3, 2, FADE);
+        rect(g, x, y + 1, 2, depth - 4, FADE);
+        if (d < .36) line(g, SOOT, 1.6, [x + 6,y, x + 9,y + 4, x + 7,y + 8, x + 12,y + depth - 2]);
+        if (d > .66 || j === rows - 1) {
+          for (let n = 0; n < 3; n++) {
+            const u = x + 4 + rnd(k + j + n, x + n) * (width - 7);
+            blot(g, u, y + depth - 3 - n, 4 - n, 2.4, n ? '#647455' : '#344737', n - .6);
+          }
+        }
+        x += width;
+      }
+    }
+  },
+  // Cooled ash is collected in high iron hoppers. A slotted lid faces each furnace.
+  ashHopper(g, w, h, k) {
+    clipDeck(g, w, h);
+    lip(g, 1, 1, w - 2, h - 3, '#60564a');
+    lip(g, 5, 5, w - 10, h - 12, '#302f2c');
+    for (let y = 10; y < h - 10; y += 7) {
+      rect(g, 8, y, w - 16, 4, rnd(k,y) > .5 ? '#645951' : '#4f4841');
+      rect(g, 8, y, w - 16, 1, SALT);
+    }
+    for (let x = 28; x < w - 12; x += 29) {
+      rect(g, x - 3, 5, 8, h - 11, INK);
+      rect(g, x - 2, 5, 5, h - 12, OXIDE);
+    }
+    for (const x of [4, w - 5]) {
+      rect(g, x - 1, 6, 3, h - 14, '#937458');
+      for (let y = 8; y < h - 6; y += 16) {
+        disc(g, x, y, 2.8, INK);
+        disc(g, x, y - .5, 1.7, BRASS);
+      }
+    }
+    rect(g, w / 2 - 10, h - 9, 20, 6, INK);
+    for (let x = w / 2 - 9; x < w / 2 + 7; x += 6) line(g, BRASS, 3, [x,h - 4, x + 3,h - 8]);
+  },
   stones(g,w,h,k) {
     for (let x=0;x<w;x+=T*3) {
       const d=rnd(k,x), size=12+d*9;
