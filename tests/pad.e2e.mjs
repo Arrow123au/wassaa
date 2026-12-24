@@ -375,13 +375,19 @@ async function keep(P) {
 
   // ---- what has just come up
   await ev(() => window.__fog.App.show('title')); await P.quiet(); await hit('cross'); await until(() => window.__fog.G.screen === 'hub');
-  for (let i = 0; i < 3; i++) await hit('cross');
+  for (let i = 0; i < 3 && await ev(() => document.body.classList.contains('scr-fresh')); i++) await hit('cross');      // on a slow machine the third press would come after the pause, and be one that is meant
   await wait(500);
   check('a second × on the title goes to nothing of the hub', await ev(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid) && !(await modal()));
   const comes = () => ev(async () => { const { confirmDialog } = await import('/js/ui/dialog.js'); window.__said = 'open'; confirmDialog('この端末のデータを使いますか？', '使う', '使わない').then((v) => { window.__said = v; }); });
-  await wait(600); await comes(); await wait(80); await hit('cross'); const e1 = await ev(() => window.__said); await wait(150);
-  await hit('cross'); await wait(330); await hit('cross'); const e2 = await ev(() => window.__said); await wait(700); await hit('cross'); const e3 = await ev(() => window.__said);
-  check('a dialog that comes by itself is answered only after nothing has been pressed for a while', e1 === 'open' && e2 === 'open' && e3 === true, { e1, e2, e3 });
+  const now = () => ev(() => performance.now()), tap = async () => { const t = await now(); await hit('cross'); return t; };
+  let e1, e2, e3, gaps;
+  for (let i = 0; i < 5 && !(gaps && Math.max(...gaps) < 440); i++) {      // the presses have to come quicker than the dialog waits (500 ms): again, if the machine was too slow for that
+    if (i) { await wait(900); if (await modal()) await hit('circle'); }
+    await wait(600); await comes(); const t0 = await now(); await wait(80); const t1 = await tap(); e1 = await ev(() => window.__said); await wait(150);
+    const t2 = await tap(); await wait(i ? 200 : 330); const t3 = await tap(); e2 = await ev(() => window.__said); await wait(700); await hit('cross'); e3 = await ev(() => window.__said);
+    gaps = [t1 - t0, t2 - t1, t3 - t2].map(Math.round);
+  }
+  check('a dialog that comes by itself is answered only after nothing has been pressed for a while', e1 === 'open' && e2 === 'open' && e3 === true, { e1, e2, e3, gaps });
 
   // ---- a card, a pane, the search
   await fresh(); await hit('r1', 200);
