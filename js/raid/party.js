@@ -32,9 +32,12 @@ export function entryPlaces(map, [x, y], n) {
   return Array.from({ length: n }, (_, k) => (k && tiles[k] ? tiles[k].map((t) => (t + 0.5) * TILE) : [x, y]));
 }
 
+/** Is one of the others at it? What he said last does not hold any more once he is down, away, out or dead. */
+export const busy = (a, what) => a.remote && a.doing === what && counts(a);
+
 /** Has anybody this box or body open? Of the others only that they are searching is known, and it is what they stand at. */
 export const searched = (raid, c) => (!!raid.looting && raid.looting.obj === c) ||
-  raid.party.some((a) => a.remote && a.doing === 'search' && dist2(a.x, a.y, c.x, c.y) < BESIDE * BESIDE);
+  raid.party.some((a) => busy(a, 'search') && dist2(a.x, a.y, c.x, c.y) < BESIDE * BESIDE);
 
 /** Does anybody see a? Where the others look is not asked: near enough and nothing in between will do. */
 export const watched = (raid, a) => a.seenByPlayer ||

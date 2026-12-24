@@ -7,7 +7,7 @@ import { SUPPLY_CRATE, rollSupplyDrop } from '../data/loot.js';
 import { makeGrid, autoPlace } from '../game/inventory.js';
 import { aiFree, aiLure } from './ai.js';
 import { searchable, reservedTiles, walkingSites } from './container.js';
-import { stillIn } from './party.js';
+import { busy, stillIn } from './party.js';
 import { listening } from './signal.js';
 
 const RING = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -94,7 +94,7 @@ export function updateSupply(raid, dt) {
   const d = raid.supplyDrop, world = raid.world === 'own';
   if (!d) {
     // One thing at a time: it waits for the extraction countdown and for a runner who is listening to the radio.
-    if (!world || raid.t < raid.supplyDropAt || raid.extracting || raid.party.some((p) => p.doing === 'exit') || listening(raid)) return;
+    if (!world || raid.t < raid.supplyDropAt || raid.extracting || raid.party.some((p) => busy(p, 'exit')) || listening(raid)) return;
     if (raid.timeLeft < SUPPLY.minLeft || !raid.extracts.length) raid.supplyDropAt = Infinity;
     else if (!land(raid)) raid.supplyDropAt = raid.t + 3;   // no fitting spot around the people right now
     return;

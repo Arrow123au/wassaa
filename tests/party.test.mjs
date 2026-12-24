@@ -101,7 +101,7 @@ test('who is down, away, out or dead counts for nobody; new things keep away fro
   assert.ok(counts(mate) && r.hostile(a, mate) && nearest(r, a.x, a.y) === mate && watched(r, a) && searched(r, box));
   for (const k of ['down', 'away', 'left', 'dead']) {
     mate[k] = true;
-    assert.deepEqual([counts(mate), nearest(r, a.x, a.y) === me, watched(r, a), stillIn(r).length, r.hostile(a, mate) && k !== 'dead'], [false, true, false, k === 'down' || k === 'away' ? 2 : 1, false], k);
+    assert.deepEqual([counts(mate), nearest(r, a.x, a.y) === me, watched(r, a), searched(r, box), stillIn(r).length, r.hostile(a, mate) && k !== 'dead'], [false, true, false, false, k === 'down' || k === 'away' ? 2 : 1, false], k);
     mate[k] = false;
   }
   put(mate, 30, 12); assert.ok(!searched(r, box)); r.looting = { obj: box }; assert.ok(searched(r, box), 'mine counts as well');
@@ -295,6 +295,7 @@ test('the supply crate lands near one of them, out of sight of all, and waits wh
   assert.ok(near[0] > 2 && near[1] > 2 && halls > 2, near.join(' ') + ' ' + halls);
   const [r, , mate] = apart('port', 1), s = r.signal;
   mate.doing = 'exit'; assert.equal(drop(r), null); mate.doing = '';
+  for (const k of ['down', 'away', 'left', 'dead']) { const [q, , he] = apart('port', 1); he.doing = 'exit'; he[k] = true; assert.ok(drop(q), 'nobody waits for him who is ' + k); }
   s.phase = 'receiving'; mate.x = s.radio.x; mate.y = s.radio.y; assert.equal(drop(r), null);
   s.phase = 'idle'; r.world = 'shown'; assert.equal(drop(r), null, 'where it lands is decided where the enemies think'); r.world = 'own';
   const d = drop(r), calls = (world) => { const at = d.t = d.callAt; r.world = world; updateSupply(r, DT); return d.callAt > at; };
