@@ -54,7 +54,7 @@ function sortOf(a) {
 function newcomer(raid, sort, x, y) {
   const [faction, info] = SORTS[sort], from = (p) => dist2(p.x * T, p.y * T, x, y), points = info.reinforcement ? raid.strayPoints : [];
   const spawn = points.length ? points.reduce((p, q) => (from(q) < from(p) ? q : p)) : null;
-  return [faction, spawn ? { ...info, spawn, zone: spawn.zone } : info];
+  return [faction, { ...info, ...(spawn && { spawn, zone: spawn.zone }) }];                 // (his own: Raid.once() writes in it)
 }
 
 // ------------------------------------------------------------------ the host: how everything is

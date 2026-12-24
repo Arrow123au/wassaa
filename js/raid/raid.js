@@ -923,9 +923,11 @@ export class Raid {
     if (a.faction === 'boss' && killer?.kind !== 'player' && this.world === 'own' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
     a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
     if (this.isMe(killer) && a.kind !== 'player') {
-      this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
       const h = a.lastHit || {};
-      this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+      if (this.once(a)) {
+        this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
+        this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+      }
       if (killer.sk.rifle.top && GUN_SKILL[h.cls] === 'rifle') killer.bloom = 0;
     } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
     if (!quiet) emit('death', { a, killer, fell });
@@ -944,9 +946,11 @@ export class Raid {
   share(a, helped, quiet) {
     const p = this.player, { stats } = this, f = a.faction;
     if (this.state !== 'play') return;
-    if (helped && a.lastHit) stats.assists[f] = (stats.assists[f] || 0) + 1;
-    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2) stats.near[f] = (stats.near[f] || 0) + 1;
+    if (helped && a.lastHit) { if (this.once(a)) stats.assists[f] = (stats.assists[f] || 0) + 1; }
+    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2 && this.once(a)) stats.near[f] = (stats.near[f] || 0) + 1;
   }
+  /** Nobody counts twice for me. After a break of the line he may stand up again, because he still lives where the host is (js/net/coworld.js), and die once more. */
+  once({ info }) { return !info?.had && (!info || (info.had = true)); }
 
   buildCorpseLoot(a) {
     const inv = a.inv;
