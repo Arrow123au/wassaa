@@ -13,6 +13,8 @@ import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
 import { rollLoadout } from './data/loot.js';
 import { Raid } from './raid/raid.js';
+import { worldHash } from './raid/party.js';
+import { CoRaid, canBegin, fetchWorld, partyRaid } from './net/coraid.js';
 import { Input } from './core/input.js';
 import { Pad } from './core/pad.js';
 import { Keys } from './core/keys.js';
@@ -196,7 +198,6 @@ async function startRaid(opts = {}) {
   const next = depart(prof);   // as forecast (intel.js)
   holdRaid(prof.inRaid.at);    // before other tabs hear of it
   save(prof);
-  const nth = (prof.stats && prof.stats.raids) | 0;
   let raid;
   try {
     raid = new Raid({
@@ -219,8 +220,14 @@ async function startRaid(opts = {}) {
     toast('レイドの準備に失敗した', 'bad', 5000);
     return false;
   }
-  // a player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit
-  raid.aiSkill = nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1;
+  raid.aiSkill = gentle(prof);
+  return enterRaid(raid);
+}
+/** A player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit. */
+const gentle = (p) => { const nth = (p.stats && p.stats.raids) | 0; return nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1; };
+
+/** The raid is built: its picture, its sound and its controls begin. */
+function enterRaid(raid) {
   G.raid = raid;
   paused = false;
   ending = false;
@@ -230,7 +237,7 @@ async function startRaid(opts = {}) {
   safe(() => presentBegin(raid), 'present.begin');
   safe(() => Render.begin(raid), 'render.begin');
   safe(() => HUD.begin(raid), 'hud.begin');
-  safe(() => Coach.begin(raid), 'coach.begin');
+  if (!raid.trial) safe(() => Coach.begin(raid), 'coach.begin');
   safe(() => Input.fresh(), 'input.fresh');
   unsaid = null;
   show('raid');
@@ -239,25 +246,89 @@ async function startRaid(opts = {}) {
   return true;
 }
 
+// A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. A trial (試し歩き) costs nothing and brings nothing: it works on a
+// copy of the save, and nothing that startRaid() and onRaidEnd() do with the save happens here. No lock either: two tabs of one browser can walk together.
+let party = null;          // { co, over (App.startParty), quit: he has left through the menu, shut: when the page has said that it is being closed }
+
+/** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. */
+function partyHash(g) {
+  fetchWorld();            // it will soon be needed
+  const raid = G.profile && safe(() => partyRaid(G.profile, g), 'party.hash');
+  return raid ? worldHash(raid) : 0;
+}
+
+/** The page goes to the background, or is back: the others are told, and the next one moves the enemies meanwhile. */
+const partyAway = (gone) => { if (party) safe(() => party.co.hide(gone), 'party.hide'); };
+/** It is being closed. (If it stays after all, raidFrame says so.) */
+const lastWords = () => { if (party) { party.shut = performance.now(); partyAway(true); } };
+
+/** Begins at once, for the others do not wait. */
+function startParty(go, over) {
+  const p = G.profile;
+  if (!p || G.raid || ending || away || !canBegin(go)) return false;
+  let raid, co;
+  try {
+    raid = partyRaid(p, { ...go, party: go.seats.length, seat: go.me }, { quiet: QUIET });
+    raid.aiSkill = gentle(p);
+    co = new CoRaid({ raid, go });
+  } catch (e) { reportError(e, 'party'); return false; }
+  party = { co, over, quit: false, shut: -1e9 };
+  fetchWorld();
+  if (hidden) partyAway(true);
+  addEventListener('beforeunload', lastWords);
+  unlockAudio();
+  if (modalOpen()) closeModal();   // a question of the hub
+  return enterRaid(raid);
+}
+
+/** There is no result. The line stays for a moment: everybody has to hear that he is out, and from a host who comes after him. */
+function endParty(state, { exName, time }) {
+  const { co, over, quit } = party, t0 = performance.now(), how = quit ? 'quit' : { extracted: 'out', dead: 'dead' }[state] || 'time';
+  const iv = setInterval(() => {
+    const t = performance.now() - t0;
+    if (t < 1200 || (t < 3000 && !co.settled)) return;
+    clearInterval(iv);
+    removeEventListener('beforeunload', lastWords);
+    safe(() => co.stop(), 'party.stop');
+    party = null;
+    clearRaid();
+    show('hub', 'deploy');
+    safe(() => resolvePending(), 'sync');                  // what has happened to the save meanwhile comes first
+    if (over) safe(() => over({ how, exit: exName || '', t: time, alone: co.alone, line: co.report() }), 'party.over');
+  }, 100);
+}
+
 /** The first raid is protected: whatever happens, the kit comes back (applyRaidResult). */
 const firstRaid = () => !!G.profile?.flags?.tutorial;
 
 async function abandonRaid() {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') { if (paused) closePause(); return; }
+  const own = raid.trial ? '試し歩きをやめて、部屋に戻りますか？\n装備は減りません。' : '';
   const lost = firstRaid() ? '拾った物は失われます（セーフポーチの中身を除く）。初回の保護で、持ち込んだ装備は戻ります。'
     : '持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。' + (G.profile?.inRaid?.ins?.length ? '保険をかけた装備は、戻ることがあります。' : '');
   const ask = 'レイドを放棄しますか？\n' + lost + '腕前も伸びません。';
-  const ok = await confirmDialog(ask, '放棄する', '続ける', true);
+  const ok = await confirmDialog(own || ask, own ? '抜ける' : '放棄する', '続ける', !own);
   if (G.raid !== raid || raid.state !== 'play') { if (paused) closePause(); return; }
   if (!ok) { if (paused) openPause(); return; }
   closePause(true);
+  if (party) party.quit = true;
   raid.end('mia');
 }
 
 function onRaidEnd({ state, result }) {
   if (ending) return;
   ending = true;
+  if (!party) bringHome(result);
+  safe(() => {
+    if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else if (state === 'dead') Audio.play('kia');
+    else if (!G.raid.trial) Audio.play('mia');             // after a trial nobody is missing
+  }, 'audio');
+  hushRaid();
+  if (party) endParty(state, result); else setTimeout(() => { clearRaid(); show('result', G.lastResult); }, state === 'extracted' ? 1100 : 400);
+}
+/** What the raid has brought and what it has cost goes into the save. */
+function bringHome(result) {
   const p = G.profile;
   let applied = { levelUps: 0, tasksDone: [], xp: result.xp || 0 };
   try { applied = applyRaidResult(p, result) || applied; } catch (e) { reportError(e, 'applyRaidResult'); p.inRaid = null; }
@@ -267,11 +338,6 @@ function onRaidEnd({ state, result }) {
   save(p);
   freeRaid();
   G.lastResult = { result, applied };
-  safe(() => {
-    if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else Audio.play(state === 'dead' ? 'kia' : 'mia');
-  }, 'audio');
-  hushRaid();
-  setTimeout(() => { clearRaid(); show('result', G.lastResult); }, state === 'extracted' ? 1100 : 400);
 }
 
 /** The raid is over: nothing of it is heard, open or to be steered any more. */
@@ -305,20 +371,21 @@ function openPause(why = '') {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') return;
   paused = true;
-  raid.paused = raidStops();
+  const stops = raid.paused = raidStops();
   setInput(false);
-  safe(() => Audio.setMuffle(0.85), 'audio');
+  if (stops) safe(() => Audio.setMuffle(0.85), 'audio');      // else he has to hear what goes on around him
   const ex = raid.extractInfo ? safe(() => raid.extractInfo()) || [] : [];
   const open = ex.filter((e) => e.status === 'open').length;
-  const html = '<h2 class="dlg-title">一時停止</h2>' +
-    '<p class="dlg-sub">' + esc(raid.map.name || '') + '　残り ' + esc(fmtTime(raid.timeLeft)) + '　' + esc(raid.cond.label) + '</p>' +
+  const html = '<h2 class="dlg-title">' + (stops ? '一時停止' : 'メニュー') + '</h2>' +
+    '<p class="dlg-sub">' + esc(raid.map.name || '') + (stops ? '　残り ' + esc(fmtTime(raid.timeLeft)) : '') + '　' + esc(raid.cond.label) + '</p>' +
     (why ? '<p class="dlg-note dlg-why" data-pausewhy>' + esc(why) + '</p>' : '') +
-    '<p class="dlg-note">使える脱出地点：' + open + ' か所。' + (raid.paused ? '止まっている間は時間も敵も止まります。' : '') + '</p>' +
-    (safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '');
+    '<p class="dlg-note">使える脱出地点：' + open + ' か所。' + (stops ? '止まっている間は時間も敵も止まります。' : '') + '</p>' +
+    (stops ? '' : '<p class="dlg-note">' + tx((party && party.co.solitary ? '仲間と始めたレイドは、一人になっても止まりません。' : '仲間と出撃中は止まりません。') + '開いている間も時間と敵は動きます。') + '</p>') +
+    (!raid.trial && safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '');
   modal(html, [
     { label: '設定', value: 'settings' },
-    { label: 'レイドを放棄', value: 'abandon' },
-    { label: '再開', value: 'resume', primary: true },
+    { label: stops ? 'レイドを放棄' : 'レイドを抜ける', value: 'abandon' },
+    { label: stops ? '再開' : '戻る', value: 'resume', primary: true },
   ], 'resume').then(async (v) => {
     if (!G.raid || G.raid !== raid) return;
     if (v === 'settings') { await Promise.resolve(safe(() => Screens.openSettings(), 'settings')); applySettings(); openPause(); return; }
@@ -387,7 +454,7 @@ function padFrame(now, dt) {
   PadNav.update(dt, now);
   if (now - padCheck > 1000) {
     padCheck = now;
-    stayAwake(Pad.state.used && !hidden && awakeOn && (now - padT < AWAKE_MS || (!!G.raid && !paused)), Audio.ctx);
+    stayAwake(Pad.state.used && !hidden && awakeOn && (now - padT < AWAKE_MS || (!!G.raid && !(paused && raidStops()))), Audio.ctx);
     padDark = padDark < 0 || !awakeWaits() ? Math.min(padDark, 0) : padDark + 1;   // -1: said once
     if (padDark > 3) { padDark = -1; App.toast('画面が暗くならないよう、一度触れる', 'info'); }
   }
@@ -415,14 +482,18 @@ function raidFrame(raid, dt) {
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
 
-  const simDt = raidStops() ? 0 : dt;
+  if (party) {
+    if (party.co.away && !hidden && performance.now() - party.shut > 2000) partyAway(false);      // it has not been closed after all
+    safe(() => party.co.frame(dt), 'party');
+  }
+  const stops = raidStops(), simDt = stops ? 0 : dt;
   if (simDt > 0) {
     const n = Math.max(1, Math.ceil(simDt / (1 / 30)));
     const sdt = simDt / n;
     for (let i = 0; i < n; i++) raid.update(sdt, Input);
   }
   if (playing && (markT += dt) >= 0.5) { markT = 0; writeMark(raid); }
-  safe(() => present(raid, simDt, paused), 'present');
+  safe(() => present(raid, simDt, paused && stops), 'present');
   const invOpen = !!safe(() => InvUI.isOpen());
   if (invOpen !== hudHidden) { hudHidden = invOpen; const h = document.getElementById('hud'); if (h) h.style.visibility = invOpen ? 'hidden' : ''; }
   safe(() => InvUI.update(raid, dt), 'invui.update');
@@ -581,6 +652,8 @@ function askConflict(local, other, tab, again) {
 function devHandle() {
   return {
     G, App, Input, Pad, Keys, PadNav, Bags, Render, HUD, InvUI, Screens, Audio, FX, emit, save, VERSION,
+    /** What plays the others of a raid (js/net/coraid.js); null alone. */
+    get co() { return party && party.co; },
     /** Give an item to the stash (hub) or the player's carried grids (raid). */
     give(id, n = 1) {
       if (!def(id) || def(id).missing) return 'unknown item ' + id;
@@ -611,6 +684,7 @@ function wireApp() {
     raidBack,
     back: () => safe(() => Screens.back(), 'back'),
     startRaid: (o) => startRaid(o),
+    startParty, partyHash,
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
     save: () => { const p = G.profile; if (!p) return; if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
@@ -680,15 +754,17 @@ function wireEvents() {
     if (hidden) {
       writeMark(G.raid, true);
       flush();
-      if (G.screen === 'raid' && G.raid && G.raid.state === 'play' && !paused) openPause();
+      partyAway(true);
+      if (!party && G.screen === 'raid' && G.raid && G.raid.state === 'play' && !paused) openPause();
       // audio.js suspends/resumes its own context on visibilitychange
     } else {
       last = performance.now();
+      partyAway(false);
       // iOS can purge canvas backing stores while hidden without a contextlost event
       safe(() => Render.invalidateStatic(), 'render.invalidate');
     }
   });
-  window.addEventListener('pagehide', () => { writeMark(G.raid, true); flush(); freeRaid(); });
+  window.addEventListener('pagehide', () => { writeMark(G.raid, true); flush(); freeRaid(); lastWords(); });
   window.addEventListener('pageshow', (e) => { if (e.persisted && G.raid && G.profile.inRaid) holdRaid(G.profile.inRaid.at); });
   let rz = 0;
   const onResize = () => {
@@ -747,7 +823,7 @@ function begin(p, how, elsewhere) {
     if (r) { recovered = how === 'own' ? 'updated' : r; save(p); }
     if (!storedRaid()) clearMark();                          // (with a question open the save on this device may be in the raid of another tab)
   }
-  Hot.snapshot(() => { handedOver = performance.now(); writeMark(G.raid, true); return { profile: G.profile, at: Date.now(), raid: !!G.raid, parted: isParted() }; });
+  Hot.snapshot(() => { handedOver = performance.now(); writeMark(G.raid, true); lastWords(); return { profile: G.profile, at: Date.now(), raid: !!G.raid, parted: isParted() }; });
 
   safe(() => watchScale(() => G.profile?.settings?.uiScale), 'scale');
   safe(() => Audio.init(), 'audio.init');

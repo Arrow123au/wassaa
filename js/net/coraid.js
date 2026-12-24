@@ -46,13 +46,13 @@ export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room &&
 /**
  * The raid of { map, seed, party: how many, seat, trial }, or null: the same world on every page, whoever plays there (worldHash). It works on a copy
  * of the profile and of the kit, and what belongs to the next real raid (a rumour, a dive) stays out of it. Only the settings are the live ones, for
- * the raid asks them how to aim. Nobody has to limp through a trial. more: what else Raid takes.
+ * the raid asks them how to aim. Nobody has to limp through a trial, and no job counts there. more: what else Raid takes.
  */
 export function partyRaid(profile, { map, seed, party, seat = 0, trial = false }, more = {}) {
   if (!realPlace(map, seed) || !(party > 1 && party <= SEATS)) return null;
   const p = structuredClone(profile);
   p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
-  if (trial) p.body = null; else settleBody(p);
+  if (trial) { p.body = null; p.tasks = {}; } else settleBody(p);
   return new Raid({ ...more, mapDef: MAPS[map], seed, inv: p.loadout, profile: p, party, seat, trial: !!trial });
 }
 
@@ -149,6 +149,8 @@ export class CoRaid {
   /** I have not listened until now: that nothing came says nothing about the others, nor about the line. */
   listen(now) { this.awake = this.before = now; this.day = this.date(); for (const o of this.others) o.last = now; }
 
+  /** Am I the only one left, whether the others are gone or my line is? */
+  get solitary() { return this.alone || this.empty; }
   /** My raid is over. Has somebody else got the world by now, so that nobody needs me any more? */
   get settled() { return !this.link.seat.leads || this.alone || !this.others.some((o) => inRaid(o) && !o.a.away && !o.a.silent); }
   stop() { this.link.stop(); this.world.end(); for (const off of this.offs) off(); this.raid.overheard = null; }
