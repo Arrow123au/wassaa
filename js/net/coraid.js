@@ -5,7 +5,7 @@
 //   NOTHING that comes in is trusted. link.js has looked at form, range and speed; what it leaves to the game (its accept()) is checked here: an item
 // exists and is of the right sort, a throw begins at the one who throws and goes no farther than an arm can, a noise is no louder than its kind, and
 // whoever is dead or out stays so. Nothing here gives anybody an item, credits, experience or a job, and the player's save is never touched.
-import { NOISE } from '../config.js';
+import { NOISE, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { clamp } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
@@ -23,7 +23,8 @@ import { idOf, numberOf, throwNumber, throwOf } from './catalog.js';
 import { SEATS, cleanName } from './codec.js';
 import { Link, TOP } from './link.js';
 
-const CATCH = 600;                                               // px/s: so fast a figure is brought to where it should be; more would look like a jump
+/** px that a figure may be moved in a frame of dt s to where it should be: more than anybody can run, but not so many at once that it looks like a jump. */
+const stride = (dt) => Math.max(TOP * 1.3 * dt, Math.min(600 * dt, 11));
 const FAR = 96, STUCK = 0.2;                                     // px from which on it is set there at once (as in link.js); s without getting nearer: something is in the way that was not there for him
 const SILENT = 2.5, LOST = 6;                                    // s without a word from somebody until it shows, and until it is worth a line
 const CLOSED = 10, GONE = 45;                                    // … and until his figure goes: where the room does not know his page any more, and in any case
@@ -151,8 +152,11 @@ export class CoRaid {
 
   /** Am I the only one left, whether the others are gone or my line is? */
   get solitary() { return this.alone || this.empty; }
-  /** My raid is over. Has somebody else got the world by now, so that nobody needs me any more? */
-  get settled() { return !this.link.seat.leads || this.alone || !this.others.some((o) => inRaid(o) && !o.a.away && !o.a.silent); }
+  /** My raid is over. Has somebody else got the world by now, or is nobody left to get it, so that my page can fall silent? */
+  get settled() {
+    const { seat, others, now } = this.link, plays = ({ last: s, heard }) => !!s && (s.life === 'up' || s.life === 'down') && s.act !== 'away' && now - heard < SILENT;
+    return !seat.leads || this.alone || !others.some(plays);
+  }
   stop() { this.link.stop(); this.world.end(); for (const off of this.offs) off(); this.raid.overheard = null; }
 
   // ---------------------------------------------------------------- once a frame, before the raid is updated
@@ -225,14 +229,13 @@ export class CoRaid {
 
   /** Brings his figure to where the line shows him, on a way that he can have gone, and gives it what he wears and does. */
   show(o, dt) {
-    const { a, m } = o, { raid } = this, { map } = raid, s = m.state;
-    let { x, y } = map.moveCircle(m.x, m.y, a.r, 0, 0);          // what the line has drawn on from his last places may lie inside a wall
-    const dx = x - a.x, dy = y - a.y, way = Math.hypot(dx, dy), step = Math.min(way, CATCH * dt), sure = m.play.t <= m.list[m.list.length - 1].t;
-    if (way > 0.01 && way < FAR && o.stuck < STUCK) {
-      const q = map.moveCircle(a.x, a.y, a.r, dx / way * step, dy / way * step), left = Math.hypot(x - q.x, y - q.y);
-      o.stuck = sure && way - left < step / 3 ? o.stuck + dt : 0;
-      x = q.x; y = q.y;
-    } else o.stuck = 0;
+    const { a, m } = o, { raid } = this, { map } = raid, s = m.state, dx = m.x - a.x, dy = m.y - a.y, way = Math.hypot(dx, dy), step = Math.min(way, stride(dt));
+    let { x, y } = a;
+    if (way > 1 && way < FAR && o.stuck < STUCK) {
+      ({ x, y } = map.moveCircle(x, y, a.r, dx / way * step, dy / way * step));
+      const sure = m.play.t <= m.list[m.list.length - 1].t;      // else the line has only drawn him on from his last places, and that may lead into a wall
+      o.stuck = sure && way - Math.hypot(m.x - x, m.y - y) < step / 3 ? o.stuck + dt : 0;
+    } else if (!map.blocksMove(Math.floor(m.x / TILE), Math.floor(m.y / TILE))) { ({ x, y } = map.moveCircle(m.x, m.y, a.r, 0, 0)); o.stuck = 0; }
     const act = s === o.spent ? '' : s.act;                      // whoever has just shot does not go on loading, though the message before that says so
     if (m.look !== o.look) this.dress(o);
     if (a.wi !== s.gun && a.weapons[s.gun]) { a.wi = s.gun; a.refreshLook(); }
