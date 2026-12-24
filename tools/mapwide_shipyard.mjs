@@ -2,7 +2,8 @@
 import { extend } from './mapwide.mjs';
 
 const plan = {
-  size: [200,160], strayCap: 42, groundLoot: [80,104], wave: [3,5],
+  size: [200,160], strayCap: 39, groundLoot: [80,104], wave: [3,5],
+  decks: [[130,72,24,2], [113,118,28,6]],   // the chain test bed, the drawbridge
   opened: [[98,1,12,4,'.'],[98,72,12,4,'.'],[50,83,7,1,'.'],[1,83,6,1,':']],
   land: [[114,1,85,43,'.'],[122,44,77,115,'.'],[1,92,112,67,'.'],[1,84,22,8,':']],
   cross: [[110,1,4,4,'.'],[110,72,12,4,'.'],[50,84,7,8,'.'],[113,118,9,6,'=']],
@@ -87,7 +88,7 @@ function mould({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
     v:[[141,35,4,2]], T:[[121,2,2],[123,40,3,2],[147,3]],
   });
   lamp(132,7,'n'); lamp(153,22,'e'); lamp(137,32,'s');
-  patrol([[145,19,2]],[[132,30,2]]);
+  patrol([[145,19,2]],[[132,30]]);
 }
 
 // B. The blades fill a circular bronze blank on a square steel bed.
@@ -133,7 +134,7 @@ function chainworks({ building, gaps, fill, scatter, prop, decal, lamp, patrol }
     v:[[126,54,2,4],[150,44,4,2],[132,76,4,2]], T:[[126,51],[125,71],[152,78]],
   });
   lamp(129,50,'w'); lamp(154,53,'e'); lamp(142,57,'s');
-  patrol([[132,61,2],[149,68,2]],[[142,54]]);
+  patrol([[132,61,2],[149,68,2]],[[142,54,2]]);
 }
 
 // D. Rafts cross the sawmill pond in both directions. The last one doubles as an exit.
@@ -192,7 +193,7 @@ function towtank({ block, fill, gaps, building, scatter, prop, decal, lamp, patr
     v:[[135,85,4,2],[142,105,4,2],[187,85,4,2]], T:[[129,85],[186,105]],
   });
   lamp(137,89,'s'); lamp(174,89,'s'); lamp(193,97,'e');
-  patrol([[136,91,2],[181,101,2]],[[162,93,2]]);
+  patrol([[136,91,2],[181,101,2]],[[162,93]]);
 }
 
 // F. A 5 by 20 sub in a flooded 9 by 26 slip. Both gangways lead straight to a

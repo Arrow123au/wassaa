@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { paintTiles } from '../js/render/sprites.js';
 import { GameMap } from '../js/world/map.js';
 import { drawBoat } from '../js/render/port.js';
+import { drawCarrier, drawRaft } from '../js/render/shipyard.js';
 import port from '../js/data/map_port.js';
 import refinery from '../js/data/map_refinery.js';
 import shipyard from '../js/data/map_shipyard.js';
@@ -59,4 +60,44 @@ test('the barge of the port comes in from the sea when its panel is on, and the 
   assert.equal(lies(exit('redlight_boat', { open: false }), 5), null);
   assert.ok(water(lies(exit('redlight_boat', { open: true }), 5)));
   for (const id of ['pier', 'outer_ferry', 'train']) assert.equal(lies(exit(id, { open: true, openAt: 1 }), 5), null, id);
+});
+
+/** Every rectangle a painter fills, in world px: [x, y, w, h]. */
+function boxes(draw) {
+  const all = [], stack = []; let at = [0, 0];
+  const ctx = new Proxy({}, {
+    get: (_, k) => k === 'translate' ? (x, y) => { at = [at[0] + x, at[1] + y]; } : k === 'save' ? () => stack.push(at) : k === 'restore' ? () => { at = stack.pop(); }
+      : k === 'fillRect' ? (x, y, w, h) => all.push([at[0] + x, at[1] + y, w, h]) : () => undefined,
+    set: () => true,
+  });
+  draw(ctx); return all;
+}
+
+test('the truck of the shipyard waits outside a shut gate, backs in once the bridge has signalled, and stops with its ramp in the way out', () => {
+  const T = 32, [x, y, w, h] = shipyard.extracts.find((e) => e.id === 'carrier').rect, ex = { id: 'carrier', x: x * T, y: y * T, w: w * T, h: h * T };
+  const drawn = (openAt, t) => boxes((g) => drawCarrier(g, { ...ex, openAt }, t, T, () => true)), east = (r) => Math.max(...r.map((b) => b[0] + b[2])), west = (r) => Math.min(...r.map((b) => b[0]));
+  assert.equal(x, 1); assert.ok(shipyard.rows.slice(y, y + h).every((r) => r[0] === '#'), 'the gate is in the wall on the west side');
+  const shut = drawn(null, 100);
+  assert.ok(west(shut) >= -4 && east(shut) <= T + 8, 'nothing but the gate');
+  assert.deepEqual(drawn(155, 100), shut, 'the same picture until the truck is near');
+  const tail = [5, 4, 3, 2, 1, 0].map((left) => east(drawn(155, 155 - left).filter((b) => b[3] === 98)));        // the end of its deck
+  assert.ok(tail[0] < 0 && tail.every((v, i) => !i || v > tail[i - 1]), 'from outside, nearer every second: ' + tail);
+  const there = drawn(155, 155.5);
+  assert.ok(east(there) > ex.x + 2 * T && east(there) < ex.x + ex.w - 8, 'its ramp ends on the way out');
+  assert.ok(west(there) < -4 * T, 'its cab stands outside the wall');
+  assert.deepEqual(there, drawn(155, 170), 'and it stays there');
+  /** The leaf of the gate: the only thing 13 px wide and as long as the gateway. */
+  const leaf = (r) => r.find((b) => b[2] === 13 && b[3] === 118), gap = ex.y + ex.h / 2;
+  assert.ok(leaf(shut)[1] < gap - 55 && leaf(shut)[1] + 118 > gap + 55, 'shut');
+  assert.ok(leaf(there)[1] + 118 <= gap - 48, 'out of its way');
+  assert.equal(boxes((g) => drawCarrier(g, { ...ex, openAt: 5 }, 9, T, () => false)).length, 0, 'out of sight');
+});
+
+test('the raft of the shipyard lies on the water beside its landing, and only on the days it runs', () => {
+  const T = 32, [x, y, w, h] = shipyard.extracts.find((e) => e.id === 'timber_raft').rect, ex = { id: 'timber_raft', x: x * T, y: y * T, w: w * T, h: h * T };
+  const drawn = (open, t) => boxes((g) => drawRaft(g, { ...ex, open }, t, T, () => true));
+  assert.equal(drawn(false, 5).length, 0);
+  const raft = drawn(true, 5); assert.ok(raft.length > 10);
+  for (const [i, j, a, b] of raft) for (const [u, v] of [[i + 2, j + 2], [i + a - 2, j + b - 2]]) assert.equal(shipyard.rows[Math.floor(v / T)][Math.floor(u / T)], '~', (u / T).toFixed(1) + ',' + (v / T).toFixed(1));
+  assert.ok(Math.min(...raft.map((b) => b[0])) - (ex.x + ex.w) < 8, 'one step from the landing');
 });

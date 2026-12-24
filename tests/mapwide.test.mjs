@@ -46,10 +46,11 @@ const plans = {
     ride: ['sw_turbine', 'railcar', 50],
   },
   shipyard: {
-    size: [200, 160], strayCap: 42, groundLoot: [80, 104], wave: [3, 5], water: [114, 92],
+    size: [200, 160], strayCap: 39, groundLoot: [80, 104], wave: [3, 5], water: [114, 92],
+    decks: [[130, 72, 24, 2], [113, 118, 28, 6]], sky: [[132, 72], [152, 73], [117, 120]], roof: [[140, 51], [132, 92], [164, 118], [186, 119]],
     openings: [[98, 1, 12, 4, '.'], [98, 72, 12, 4, '.'], [50, 83, 7, 1, '.'], [1, 83, 6, 1, ':']],
     bridgeCover: [[99, 1, 2, 1], [105, 4, 2, 1], [99, 75, 2, 1], [105, 72, 2, 1]],
-    totals: [20, 310, 66, 17, 7],
+    totals: [20, 310, 62, 17, 7],
     boxes: {
       mould: 20, propeller: 22, chainworks: 20, rafts: 12, towtank: 24, subshed: 34,
       bascule: 10, breakers: 20, crewhuts: 18, scrap: 12, boilers: 12,

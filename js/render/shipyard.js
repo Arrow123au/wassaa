@@ -389,7 +389,7 @@ const PROP = {
   },
   /** The hand wheel of the floodgate, worn bright where someone held it. */
   capstan(g, w, h) {
-    g.translate(w / 2, h / 2);
+    g.translate(w / 2, h / 2); g.scale(Math.min(w, h) / T, Math.min(w, h) / T);
     disc(g, 3, 5, 14, SHADE + '0.45)'); disc(g, 0, 0, 14.5, INK); disc(g, 0, 0, 13, '#3a4542'); ring(g, 10.5, 4, '#8a6d3a'); ring(g, 10.8, 1.4, '#e0c183');
     g.save(); for (let i = 0; i < 6; i++) { g.rotate(TAU / 6); rect(g, 2, -1.3, 9, 2.6, '#a98548'); } g.restore(); disc(g, 0, 0, 3.4, '#d3b071');
   },
@@ -1324,5 +1324,61 @@ export function drawBarge(g, quay, ex, t, tile, inView) {
   // Pulsing beacon
   disc(g, 0, 24, 5, '#ff7746');
   disc(g, 0, 24, 10 + 3 * Math.sin(t * 4.8), 'rgba(255,105,62,0.32)');
+  g.restore();
+}
+
+/** Exit 資材運搬車: the gate in the west wall. Its lamp blinks from the call on, the leaf slides aside, and the truck backs in with its ramp down. */
+export function drawCarrier(g, ex, t, tile, inView) {
+  const y = ex.y + ex.h / 2;
+  if (!inView(ex.x, y, 300)) return;
+  const left = ex.openAt == null ? Infinity : ex.openAt - t, ajar = Math.max(0, Math.min(1, (10 - left) / 4)), x = ex.x - tile;
+  g.save(); g.translate(x, y);                                                     // x = 0: the outer face of the wall
+  rect(g, 0, -60, tile, 120, '#161d1c'); rect(g, 0, -60, tile, 5, SHADE + '0.6)');
+  for (const i of [18, 26]) rect(g, i, -60, 2, 120, '#3d4845');                      // the rail the leaf runs on
+  if (left < 6) { g.save(); g.translate(-44 * Math.max(0, left), 0); truck(g, t, left <= 0); g.restore(); }
+  g.save(); g.translate(17, -58 - 114 * ajar);
+  rect(g, -1, -1, 13, 118, INK); rect(g, 1, 1, 9, 114, '#66736b'); rect(g, 1, 1, 2, 114, '#a4ae9f');
+  for (let j = 8; j < 110; j += 18) line(g, '#d7a249', 4, [2, j + 8, 9, j]);
+  g.restore();
+  for (const s of [-1, 1]) { rect(g, -2, s * 66 - 7, tile + 6, 14, INK); rect(g, 0, s * 66 - 5, tile + 2, 10, '#8d978c'); rect(g, 0, s * 66 - 5, tile + 2, 2, '#c3cab9'); }
+  const lamp = left === Infinity ? '255,96,66,' : left > 0 ? '255,190,88,' : '131,226,164,', lit = left === Infinity || left <= 0 || t % 0.9 < 0.5;
+  disc(g, tile - 5, 66, 4.5, INK); disc(g, tile - 5, 66, 3, 'rgba(' + lamp + (lit ? '1)' : '0.25)')); if (lit) disc(g, tile - 5, 66, 11, 'rgba(' + lamp + '0.2)');
+  g.restore();
+}
+
+/** Seen from above, its tail to the east: cab, load of plates under chains, an empty stretch of deck and the ramp. */
+function truck(g, t, down) {
+  rect(g, -176, -44, 266, 98, SHADE + '0.42)');
+  for (const s of [-1, 1]) for (const i of [-160, -84, -58, 2, 28]) rect(g, i, s * 48 - 6, 22, 12, '#0b1010');
+  rect(g, -112, -49, 196, 98, INK); rect(g, -110, -47, 192, 94, '#4b5853');
+  for (let i = -104; i < 80; i += 12) rect(g, i, -44, 2, 88, 'rgba(8,13,12,0.34)');
+  for (const s of [-1, 1]) { rect(g, -110, s * 45 - 2, 192, 4, '#a9803d'); for (let i = -104; i < 78; i += 22) rect(g, i, s * 45 - 2, 9, 4, '#1b211e'); }
+  for (let i = 0; i < 3; i++) { rect(g, -102 + i * 4, -36 + i * 5, 92, 62, INK); rect(g, -100 + i * 4, -34 + i * 5, 88, 58, PLATE[i]); rect(g, -100 + i * 4, -34 + i * 5, 88, 2, '#8b968c'); }
+  for (const i of [-72, -28]) line(g, '#a6afa3', 2.5, [i, -44, i + 3, 0, i, 44]);
+  rect(g, -178, -41, 60, 82, INK); rect(g, -176, -39, 56, 78, '#a8502f'); rect(g, -176, -39, 56, 3, '#d98a5e');
+  rect(g, -168, -33, 13, 66, '#16211f'); rect(g, -166, -31, 4, 62, '#5d7a78'); rect(g, -150, -30, 26, 60, '#8d4227');
+  disc(g, -137, 0, 4, '#ffb95c'); disc(g, -137, 0, 11 + 3 * Math.sin(t * 6), 'rgba(255,176,76,0.24)');
+  if (down) {
+    rect(g, 84, -41, 30, 86, SHADE + '0.4)'); rect(g, 82, -42, 30, 84, INK); rect(g, 83, -40, 27, 80, '#5e6b64');
+    for (let i = 86; i < 108; i += 6) rect(g, i, -38, 2, 76, '#29322f');
+  } else { rect(g, 80, -42, 7, 84, INK); rect(g, 81, -40, 4, 80, '#7a877f'); }
+  for (const s of [-1, 1]) { disc(g, 80, s * 43, 3, '#ff5a3c'); disc(g, 80, s * 43, 8, 'rgba(255,90,60,0.25)'); }
+}
+
+/** Exit 丸太いかだ: on the days it is open a raft lies outside the log pond, a pole on its logs and a lantern at its end. */
+export function drawRaft(g, ex, t, tile, inView) {
+  const x = ex.x + ex.w + tile / 2, y = ex.y + ex.h / 2;
+  if (!ex.open || !inView(x, y, 120)) return;
+  g.save(); g.translate(x + 0.5 * Math.sin(t * 1.1), y + 1.2 * Math.sin(t * 0.9));
+  line(g, '#ae9063', 2, [-8, -34, -26, -40]); line(g, '#ae9063', 2, [-8, 40, -26, 46]);
+  rect(g, -12, -72, 28, 152, SHADE + '0.45)');
+  for (let i = 0; i < 4; i++) {
+    const a = -76 + 6 * rnd(i, 7), b = 74 + 6 * rnd(7, i), c = -13 + i * 6.6;
+    rect(g, c - 0.8, a - 1, 7.4, b - a + 2, INK); rect(g, c, a, 5.8, b - a, WOOD[i]); rect(g, c, a, 1.6, b - a, '#a5835a'); rect(g, c, a, 5.8, 3, '#d3b17b'); rect(g, c, b - 3, 5.8, 3, '#c39d68');
+  }
+  for (const j of [-52, 0, 50]) { rect(g, -14, j - 3, 28, 7, INK); rect(g, -13, j - 2, 26, 5, '#7d6240'); for (let i = 0; i < 4; i++) rect(g, -11.6 + i * 6.6, j - 3, 3, 7, '#c9b083'); }
+  line(g, INK, 4.5, [-7, 44, 5, -66]); line(g, '#c2a06b', 2.5, [-7, 44, 5, -66]);
+  const f = 1 + 0.12 * Math.sin(t * 9) * Math.sin(t * 5.3);
+  rect(g, -4, 58, 8, 9, INK); disc(g, 0, 62, 26 * f, 'rgba(255,196,104,0.13)'); disc(g, 0, 62, 12 * f, 'rgba(255,205,120,0.28)'); disc(g, 0, 62, 3, '#fff0c0');
   g.restore();
 }

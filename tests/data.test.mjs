@@ -666,7 +666,7 @@ test('tasks are valid, reference real ids and form an acyclic chain', () => {
   assert.equal(goalText({ type: 'extract_via', extract: 'train', n: 1 }, null), '最終貨物便で脱出する', 'null names must not throw');
   assert.equal(goalText({ type: 'switch', switch: 'sw_signal', n: 1 }, null), '信号所の制御盤を起動する');
   // 「舟で脱出」, 「門から脱出」: whatever carries somebody away is in the list of js/data/tasks.js, also on the ground a map has grown by
-  for (const m of Object.values(MAPS)) for (const e of m.extracts) assert.equal(exitParticle(m.id, e.id), /(舟|船|艇|艀|便|籠|車)$/.test(e.name) ? 'で' : 'から', m.name + '：' + e.name);
+  for (const m of Object.values(MAPS)) for (const e of m.extracts) assert.equal(exitParticle(m.id, e.id), /(舟|船|艇|艀|便|籠|車|いかだ)$/.test(e.name) ? 'で' : 'から', m.name + '：' + e.name);
 });
 
 test('BETA 0.8: the jobs of the six traders', () => {
