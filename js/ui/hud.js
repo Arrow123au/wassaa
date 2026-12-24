@@ -56,7 +56,7 @@ const INTRO_TIME = 4.2;
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
 const KEY_ROW = 172;                              // px: the names of three keys, to the left of the weapon card
-const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 176;     // px: the list of the others at most and at least; the guide in two lines beside it
+const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 168, LYING_LOW = 560;     // px: width of the list of the others at most and at least, of the guide in two lines beside it; a lower window is a phone on its side
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
@@ -513,6 +513,7 @@ function syncLayout(force) {
     let tcW = tcFit();
     if (tcW < 210) { stW = Math.max(132, stW - (210 - tcW) / 2); tcW = tcFit(); }
     tcW = Math.max(180, tcW);
+    if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; }
     set('--st-w', stW);
     set('--tc-top', top);
     set('--tc-w', tcW);
@@ -523,7 +524,7 @@ function syncLayout(force) {
     colMax = exY - exR - 10;
     // kill feed: top-right band between the timer strip and the corner buttons when wide enough, else in the column
     let bandL = w / 2 + tcW / 2 + 8;
-    if (mates) bandL = matesLying(w, h, sf, top, stL, stW, bandL, tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r, thumbs, gap);
+    if (mates) bandL = matesLying(h, top, stL, stW, bandL, tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r, thumbs, gap);
     let bandR = (tm && inv ? Math.min(inv.x - inv.r, mp ? mp.x - mp.r : 1e9) : w - sf.r) - 8;
     for (const c of about) if (c.x > w / 2 && c.y - c.r - 6 < top + FEED_ROWS) bandR = Math.min(bandR, c.x - c.r - 8);
     feedBand = bandR - bandL >= 160;
@@ -659,18 +660,24 @@ function matesUpright(w, sf, y, right) {
 }
 
 /**
- * … on its side: under the status block where that is out of the way of the hands and of the fight (a tablet, a window), else in the band between the clock
- * and the corner buttons, on a phone the only place that no thumb and no part of the fight needs. Returns where the band is still free.
+ * … on its side: under the status block where that is out of the way of the hands and of the fight (a tablet, a window). A phone has its only free place
+ * between the clock and the corner buttons, above those for throwing; where that is too low for lines with a name they are half as high (mini).
+ * Returns where the band is free to the right of it.
  */
-function matesLying(w, h, sf, top, stL, stW, bandL, bandR, thumbs, gap) {
-  const y = top + 74, tall = mates * 28 + 6, [l, r] = gap(thumbs, y, y + tall, 8);
-  root.classList.remove('tc-slim'); root.style.removeProperty('--tc-x');
-  if (h >= 560 && l <= stL && r >= stL + stW) { Mates.layout(stL, y, Math.min(214, stW)); return bandL; }
-  bandR -= 8;
-  for (const c of thumbs) if (c.x > w / 2 && c.y - c.r - 6 < top + mates * 24 + 6) bandR = Math.min(bandR, c.x - c.r - 8);
-  const wide = Math.min(MATES_W, bandR - bandL);
-  Mates.layout(bandL, top, wide < MATES_LEAST ? 0 : wide);
-  return wide < MATES_LEAST ? bandL : bandL + wide + 8;
+function matesLying(h, top, stL, stW, bandL, bandR, thumbs, gap) {
+  const y = top + 74, [l, r] = gap(thumbs, y, y + mates * 30 + 6, 8);
+  if (h >= LYING_LOW && l <= stL && r >= stL + stW) { Mates.layout(stL, y, Math.min(214, stW)); return bandL; }
+  /** Width of a box from bandL and top down to y1 that stays 4 px clear of every button. */
+  const upTo = (y1) => {
+    let x = bandR - 8;
+    for (const c of thumbs) { const dy = Math.max(0, c.y - y1), q = c.r + 4; if (c.x > bandL && dy < q) x = Math.min(x, c.x - Math.sqrt(q * q - dy * dy)); }
+    return Math.floor(Math.min(MATES_W, x - bandL));
+  };
+  let wide = upTo(top + mates * 24 + 6), mini = false;
+  if (wide < MATES_LEAST) { wide = upTo(top + mates * 15 + 4); mini = true; }
+  if (wide < MATES_LEAST) wide = 0;
+  Mates.layout(bandL, top, wide, mini);
+  return wide ? bandL + wide + 8 : bandL;
 }
 
 /** Is a tip card up (or aside for a message, for a moment)? */
