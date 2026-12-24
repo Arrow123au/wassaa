@@ -227,9 +227,9 @@ export class Lobby {
    */
   ready(on, map = this.aim.m, trial = !!this.aim.t) {
     const me = this.self, { aim } = this, t = this.now(), yes = () => { me.r = 2 - aim.t; me.m = aim.m; };
-    if (this.state !== 'room' || me.b || this.ans || this.test || me.mk || (on && (!aim.m || !this.maker(this.crew(t))))) return;
+    if (this.state !== 'room' || me.b || this.ans || me.mk || (on && (this.test || !aim.m || !this.maker(this.crew(t))))) return;
     this.note = null;
-    if (!on) me.r = 0; else if (map !== aim.m || trial !== !!aim.t) this.note = { what: 'turn', map, trial }; else if (aim.t) yes(); else if (!me.r) this.check(yes);
+    if (!on) { me.r = 0; this.test = null; } else if (map !== aim.m || trial !== !!aim.t) this.note = { what: 'turn', map, trial }; else if (aim.t) yes(); else if (!me.r) this.check(yes);
     this.speak(t);
   }
   /**
