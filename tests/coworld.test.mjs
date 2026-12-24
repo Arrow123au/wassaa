@@ -366,7 +366,7 @@ test('a host who sends nothing but nonsense breaks nothing, gives nothing, and l
     calm(); assert.equal(me(), was, 'nothing of mine has changed'); assert.ok(Math.hypot(q.raid.player.x - q.raid.start[0], q.raid.player.y - q.raid.start[1]) < 100, 'I still stand where I stood, or beside it: somebody may have pushed me');
     for (const { raid } of [q, r]) {
       assert.ok(raid.actors.every((a) => [a.x, a.y, a.aim, a.face, a.hp, a.vx, a.vy].every(Number.isFinite) && a.x >= 0 && a.y >= 0 && a.x <= pxW && a.y <= pxH)); assert.ok(raid.containers.filter((c) => c.kind === 'supply').length <= 1);
-      assert.ok(raid.enemies.length <= raid.settled + 12, `more than there can be are not let in: ${raid.enemies.length} of ${raid.settled}`); assert.ok(raid.enemies.every((a, i) => !a || a.n === i + 1)); assert.equal(raid.spawned, raid.enemies.length);
+      assert.ok(raid.enemies.length <= raid.settled + 3 * 2 * 3, `more than there can be are not let in: ${raid.enemies.length} of ${raid.settled}`); assert.ok(raid.enemies.every((a, i) => !a || a.n === i + 1)); assert.equal(raid.spawned, raid.enemies.length);
     }
     liar.room.leave(); liar.away = true; g.run(8); assert.ok(q.link.seat.leads); g.run(8); g.halt(); calm(); assert.deepEqual(apart(q, r, false).filter((x) => !x.startsWith('body')), [], map); assert.equal(me(), was);
   }
