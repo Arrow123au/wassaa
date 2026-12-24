@@ -158,11 +158,6 @@ const GROUND = {
     rect(g, 4, h - 12, w - 8, 4, paint);
     for (let i = 0; i < p.n; i++) rect(g, 8 + i * 13, h - 35, 6, 19, paint);
   },
-  lighter(g, w, h) {
-    plate(g, 1, 2, w - 2, h - 4, '#475b56'); stripes(g, 6, 5, w - 14);
-    for (let i = 25; i < w - 12; i += 16) rect(g, i, 16, 1, h - 27, shadow);
-    rope(g, 24, 30, 15); for (const i of [16, w - 17]) disc(g, i, h - 15, 6, ink);
-  },
   runner(g, w, h) { rect(g, 0, 3, w, h - 6, '#8f4a3044'); rect(g, 0, 5, w, 2, paint); rect(g, 0, h - 6, w, 2, paint); },
   rope(g, w, h) { rope(g, w / 2, h / 2, 22); },
   rose(g, w, h) {
@@ -426,4 +421,57 @@ export function ownedTiles(map) {
   }
   owners.set(map.def, o);
   return o;
+}
+
+/**
+ * The vessels of two ways out are there only when somebody can board them. The electric barge (電動艀) comes in from the sea along the quay
+ * once its panel is on, and lets down its ramp; the keeper's boat (赤灯台の舟) lies at the jetty in the raids in which it runs.
+ */
+export function drawBoat(g, ex, t, tile, inView) {
+  const barge = ex.id === 'power_barge';
+  if (barge ? ex.openAt == null : ex.id !== 'redlight_boat' || !ex.open) return;
+  const left = barge ? Math.max(0, ex.openAt - t) : 0, x = ex.x + ex.w / 2 + left * tile * 0.9, y = ex.y + ex.h + (barge ? tile + 66 : 92);
+  if (!inView(x, y, 190)) return;
+  g.save();
+  if (barge && !left) ramp(g, x, ex.y + ex.h - 10, tile + 22);
+  g.translate(x + Math.sin(t * 1.3), y + 1.4 * Math.sin(t * 1.8)); g.rotate(0.008 * Math.sin(t));
+  if (barge) lighter(g, t, left); else { g.translate(-36, -88); launch(g, 72, 176, sea); line(g, '#ae9063', 2, 52, 40, 70, -8); }
+  g.restore();
+}
+
+/** The ramp of the barge over the edge of the quay. */
+function ramp(g, x, y, h) {
+  rect(g, x - 38, y + 4, 84, h, shadow); rect(g, x - 42, y, 84, h, ink); rect(g, x - 40, y + 2, 80, h - 4, '#5f716b');
+  for (let i = 6; i < h - 4; i += 7) rect(g, x - 38, y + i, 76, 2, '#33443f');
+  for (const i of [-40, 35]) rect(g, x + i, y + 2, 5, h - 4, brass);
+}
+
+/** Seen from above, bow to the west: accumulators under steel lids, their cable to the wheelhouse at the stern. */
+function lighter(g, t, left) {
+  if (left > 0) {
+    g.strokeStyle = '#97bfb14d'; g.lineWidth = 3;
+    for (let i = 0; i < 5; i++) {
+      const d = (i * 18 + t * 30) % 90;
+      g.beginPath(); g.ellipse(94 + d, 0, 9, 40 + d * 0.3, 0, -Math.PI / 2, Math.PI / 2); g.stroke();
+    }
+  }
+  poly(g, shadow, -88, -46, -74, -56, 98, -56, 98, 72, -74, 72, -88, 60);
+  poly(g, ink, -98, -50, -84, -64, 88, -64, 94, -58, 94, 58, 88, 64, -84, 64, -98, 50);
+  poly(g, '#2c4a49', -94, -48, -82, -60, 86, -60, 90, -56, 90, 56, 86, 60, -82, 60, -94, 48);
+  poly(g, '#50635d', -86, -44, -77, -53, 82, -53, 82, 53, -77, 53, -86, 44);
+  for (let i = -66; i < 82; i += 18) rect(g, i, -52, 1, 104, shadow);
+  rect(g, -78, 0, 160, 1, shadow);
+  stripes(g, -44, -53, 88, 8);                                                       // where the ramp comes down
+  for (const i of [-66, 66]) { disc(g, i, -63, 8, '#0c1414'); disc(g, i, -63, 4, '#2e3938'); }
+  for (let i = 0; i < 3; i++) {
+    plate(g, -66 + i * 34, 14, 29, 32, '#76857d', '#2a3939'); vent(g, -61 + i * 34, 20, 19, 12);
+    disc(g, -51.5 + i * 34, 39, 5, '#8fe0a62e'); disc(g, -51.5 + i * 34, 39, 2.2, left > 0 && i === (t * 3 | 0) % 3 ? '#e7ffe9' : '#8fd6a0');
+  }
+  line(g, ink, 5, 34, 30, 44, 30, 48, 22); line(g, '#c98d3f', 2.5, 34, 30, 44, 30, 48, 22);
+  rope(g, -64, -24, 12);
+  for (const [i, j] of [[-84, -36], [-84, 36], [76, -44], [76, 44]]) { disc(g, i, j, 4.5, ink); disc(g, i, j, 2.5, '#93a09a'); }
+  plate(g, 42, -30, 36, 60, '#c6c3a9', '#59685f');                                   // the wheelhouse, glass all round
+  for (let j = -25; j < 24; j += 11) rect(g, 44, j, 5, 8, '#1e3637');
+  rect(g, 53, -22, 19, 40, '#98a596'); rect(g, 53, -22, 19, 2, light); vent(g, 56, -14, 13, 12);
+  disc(g, 63, 10, 4, '#f7ce70'); disc(g, 63, 10, 8 + 2.5 * Math.sin(5 * t), '#ffd86c40');
 }

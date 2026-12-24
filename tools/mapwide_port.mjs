@@ -2,7 +2,8 @@
 import { extend } from './mapwide.mjs';
 
 const plan = {
-  size: [224, 168], strayCap: 48, groundLoot: [81, 105], goods: 0.6, wave: [3, 5],
+  size: [224, 168], strayCap: 38, groundLoot: [81, 105], goods: 0.6, wave: [3, 5],
+  decks: [[90, 79, 27, 8], [74, 150, 55, 10], [138, 16, 12, 12]],   // the old freighter, the liner, the turntable
   opened: [[119,9,1,4,':'], [119,58,1,4,'.'], [119,70,1,3,','], [119,73,1,5,'.'], [83,86,4,4,'.']],
   land: [[120,1,103,78,'.'], [16,98,207,65,'.']],
   cross: [[83,90,4,8,'.'], [146,79,6,19,','], [208,79,8,19,':']],
@@ -124,7 +125,7 @@ function substation({ fill, building, gaps, scatter, prop, decal, lamp, patrol }
     K:[[178,3],[213,21]], B:[[219,12]],
   });
   lamp(191,21,'s'); lamp(201,19,'e');
-  patrol([[214,18,2]],[[189,23,2]]);
+  patrol([[214,18,2]],[[189,23]]);
 }
 
 // C. A passage between the west pair, six distinct storage plans and a roofless court.
@@ -176,10 +177,10 @@ function coldstore({ building, gaps, scatter, prop, decal, lamp, patrol }) {
     L:[[194,52],[200,60]], B:[[194,64],[213,48]],
   });
   lamp(179,46,'w'); lamp(196,49,'e'); lamp(205,65,'s');
-  patrol([[202,56,2]],[[183,48,2]]);
+  patrol([[202,56,2]],[[183,48]]);
 }
 
-// E. Marks on the quay continue under the partition stacks. The powered lighter sits at berth 5.
+// E. Marks on the quay continue under the partition stacks. The barge comes to berth 5 when its panel is on (drawBoat in js/render/port.js).
 function eastlanding({ building, gaps, scatter, decal, prop, lamp, patrol }) {
   building(128,69,8,5,'#'); gaps([[128,71],[135,71]],[[131,73]]);
   for (const x of [124,144,164,185,205]) decal('berth',x,74,12,4,{ n:Math.round((x-124)/20)+1 });
@@ -191,7 +192,7 @@ function eastlanding({ building, gaps, scatter, decal, prop, lamp, patrol }) {
     F:[[133,70]], K:[[124,73],[142,76],[152,73],[161,75],[174,74],[188,75],[198,72],[211,77]],
     X:[[129,72],[213,74]], B:[[153,77],[195,73]], W:[[182,77]],
   });
-  decal('lighter',218,74,5,4); prop('drum',217,71,2,2,'c');
+  prop('drum',217,71,2,2,'c');
   lamp(129,73,'s'); lamp(180,74,'w'); lamp(215,73,'e');
   patrol([[153,74,2],[191,75]]);
 }
@@ -383,7 +384,7 @@ function buoys({ building, gaps, scatter, fill, lamp, prop, decal, patrol }) {
 }
 
 // M. The keeper's path curves south of the breakwater. Only the red cap shows above it.
-function redlight({ building, gaps, scatter, fill, prop, decal, lamp, patrol }) {
+function redlight({ building, gaps, scatter, fill, disc, prop, decal, lamp, patrol }) {
   fill(184,132,39,31,':');
   fill(187,136,26,19,'"');
   for (const [x,y,w,h] of [[184,159,39,4],[192,157,7,2],[211,155,3,4],[216,159,7,1],[218,133,5,7],[221,142,2,12]]) fill(x,y,w,h,'~');
@@ -391,9 +392,8 @@ function redlight({ building, gaps, scatter, fill, prop, decal, lamp, patrol }) 
   building(188,138,14,11,'%');
   fill(194,139,1,9,'#');
   gaps([[188,142,1,2],[194,145,1,2],[196,148,2],[201,140,1,2]],[[190,138],[198,138],[201,146],[191,148]]);
-  prop('beacon',210,144,5,5,'H');
+  disc(210,144,5,'H'); prop('beacon',210,144,5,5);
   decal('rim',208,142,9,9);
-  decal('tender',217,158,4,6);
   scatter({
     '#':[[184,151,6,2],[193,151,4,2],[200,154,3,2],[204,150,2,6],[204,140,2,6],[206,136,6,2],
       [214,135,3,4],[216,141,4,2],[218,143,2,3],[216,150,4,2],[218,152,2,2],[207,156,3,2]],

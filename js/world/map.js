@@ -18,6 +18,8 @@ MOVE[c('D')] = 1; SIGHT[c('D')] = 1; BULLET[c('D')] = 2;
 for (const ch of '_=+') INDOOR[c(ch)] = 1;
 MOVE[c(' ')] = 1; SIGHT[c(' ')] = 1; BULLET[c(' ')] = 2; // unknown/void
 
+const DECK = c('=');
+
 export const CONTAINER_CHARS = 'KWMFXSLB';
 const SURFACE = { '"': 'grass', ',': 'asphalt', '.': 'concrete', ':': 'gravel', '_': 'indoor', '=': 'metal', '+': 'indoor' };
 
@@ -28,6 +30,7 @@ export class GameMap {
     this.id = mdef.id;
     this.name = mdef.name;
     this.tile = TILE;
+    this.decks = mdef.decks || null;
     const rows = mdef.rows;
     this.h = rows.length;
     this.w = rows.reduce((m, r) => Math.max(m, r.length), 0);
@@ -115,7 +118,9 @@ export class GameMap {
   blocksSight(tx, ty) { return SIGHT[this.code(tx, ty)] === 1; }
   bulletBlock(tx, ty) { return BULLET[this.code(tx, ty)]; }
   walkable(tx, ty) { return MOVE[this.code(tx, ty)] === 0; }
-  isIndoor(tx, ty) { return INDOOR[this.floor[ty * this.w + tx] || 0] === 1 && this.inBounds(tx, ty); }
+  isIndoor(tx, ty) { return INDOOR[this.floor[ty * this.w + tx] || 0] === 1 && this.inBounds(tx, ty) && !(this.decks && this.onDeck(tx, ty)); }
+  /** Metal under the open sky (def.decks: a ship's deck, a turntable): it rains there, and no wall answers a shot. */
+  onDeck(tx, ty) { return this.floor[ty * this.w + tx] === DECK && this.decks.some(([x, y, w, h]) => tx >= x && tx < x + w && ty >= y && ty < y + h); }
   isWater(tx, ty) { return this.code(tx, ty) === 126; }
   /** Footstep surface at world position. */
   surfaceAt(x, y) {

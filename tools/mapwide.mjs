@@ -10,9 +10,9 @@ const cells = function* ([x, y, w, h]) {
 };
 
 export function extend(base, plan, seed) {
-  const { size: [W, H], land, cross, opened, strayCap, groundLoot, goods, wave } = plan;
+  const { size: [W, H], land, cross, opened, strayCap, groundLoot, goods, wave, decks } = plan;
   const core = [0, 0, base.rows[0].length, base.rows.length];
-  const map = { ...base, timeLimit: 900, strayCap, groundLoot, goods, wave, rivals: 5, core, opened: opened.map(r => r.slice(0, 4)) };
+  const map = { ...base, timeLimit: 900, strayCap, groundLoot, goods, wave, rivals: 5, decks, core, opened: opened.map(r => r.slice(0, 4)) };
   for (const k of ['zones', 'extracts', 'switches', 'playerSpawns', 'aiSpawns', 'props', 'decals']) map[k] = [...(base[k] || [])];
   const rows = Array.from({ length: H }, (_, y) => [...(base.rows[y] || '').padEnd(W, '~')]);
   const at = (x, y) => rows[y]?.[x] ?? ' ';

@@ -7,7 +7,7 @@ import { RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
-import { bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
+import { LOW, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
@@ -76,7 +76,7 @@ function emptyRow(lo) {
 // ------------------------------------------------------------------ the body: only when something is wrong with it
 function bodyHTML(p) {
   const r = safe(() => bodyReport(p));
-  if (!r || (r.worst === 'ok' && r.w >= 50 && r.e >= 50)) return '';
+  if (!r || (r.worst === 'ok' && r.w >= LOW && r.e >= LOW)) return '';
   const o = safe(() => clinicOffer(p)), what = woundText(r);
   const act = !o ? '' : p.credits >= o.cr ? '<button class="btn small" type="button" data-act="treat"><span>治す</span><span class="num">−' + fmt(o.cr) + '</span></button>'
     : o.free ? '<button class="btn small" type="button" data-act="treatfree">無料で治す</button>' : '';

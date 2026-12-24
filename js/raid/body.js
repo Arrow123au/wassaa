@@ -26,7 +26,7 @@ export const WOUND = {
   overflow: 0.7,                                   // of the damage to a destroyed part goes to the others
   drain: 0.6,                                      // ... and of its bleeding
   limb: 0.9, blunt: 0.22, scar: 0.75, scarTop: 0.9, // surgery brings a part back with so much of its maximum (scarTop: by a master of 手当て)
-  water: 0.085, energy: 0.07, sprint: 1.7,         // a whole raid costs about 50 water and 40 energy, however long it is (a.thirst)
+  water: 0.085, energy: 0.07, sprint: 1.7,         // ten minutes cost about 50 water and 40 energy, a raid of fifteen 77 and 63
   starve: 0.5,                                     // damage while water or energy is at 0
   rest: 0.08, restFrom: 65,                        // slow recovery while both are above restFrom and nothing bleeds
 };
@@ -181,7 +181,7 @@ export function tickBody(a, dt) {
     if (b.light[k]) { hurt(b, k, WOUND.light.dps * mul * dt, WOUND.drain); b.light[k] -= dt; if (b.light[k] <= 0) delete b.light[k]; cause = 'bleed'; }
     if (b.heavy[k]) { hurt(b, k, WOUND.heavy.dps * mul * dt, WOUND.drain); cause = 'bleed'; }
   }
-  const work = (a.sprinting ? WOUND.sprint : 1) * (a.thirst ?? 1), belly = destroyed(b, 'belly') ? 4 : 1;
+  const work = a.sprinting ? WOUND.sprint : 1, belly = destroyed(b, 'belly') ? 4 : 1;
   b.water = Math.max(0, b.water - WOUND.water * work * belly * (1 - clamp(fx(b, 'thirst'), -80, 80) / 100) * dt);
   b.energy = Math.max(0, b.energy - WOUND.energy * work * belly * (1 - clamp(fx(b, 'hunger'), -80, 80) / 100) * dt);
   if (b.water <= 0 || b.energy <= 0) { hurtAll(b, WOUND.starve * (b.water <= 0 && b.energy <= 0 ? 2 : 1) * dt); cause = cause || 'starve'; }
