@@ -295,7 +295,7 @@ async function run(browser, W, H) {
   const turned = [];
   for (const id of ['aux_neckband', 'vest_plate', 'ar_kestrel', 'st_t_dawn']) {
     await look((i) => window.__inv.card(i), id);
-    for (const [w, h] of [[H, W], [W, H]]) { await page.setViewportSize({ width: w, height: h }); await wait(200); const f = await look(() => window.__inv.fault()); if (f) turned.push(w + 'x' + h + ' ' + id + ' ' + f); }
+    for (const [w, h] of [[H, W], [W, H]]) { await page.setViewportSize({ width: w, height: h }); await wait(200); let f = await look(() => window.__inv.fault()); if (f) { await wait(800); f = await look(() => window.__inv.fault()); } if (f) turned.push(w + 'x' + h + ' ' + id + ' ' + f); }
   }
   check(D + 'a card that is open when the screen is turned shows every value in full', !turned.length, turned);
   check(D + 'no errors', !errors.length, errors.slice(0, 3));

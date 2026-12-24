@@ -29,7 +29,7 @@ function check(name, ok, detail) {
 
 /** Runs in the page: builds profiles and measures the screen. */
 async function inPage() {
-  const F = window.__fog, M = Object.assign({}, ...await Promise.all(['config', 'data/tasks', 'data/items', 'data/maps', 'data/signals',
+  const F = window.__fog, seam = new RegExp('(' + (await import('./js/ui/dialog.js')).SEAMS + ')$'), M = Object.assign({}, ...await Promise.all(['config', 'data/tasks', 'data/items', 'data/maps', 'data/signals',
     'game/profile', 'game/itemutil', 'game/inventory', 'game/shop', 'game/care', 'game/dex', 'game/intel', 'data/traders', 'data/barter', 'data/hideout', 'data/locks', 'ui/news'].map((f) => import('./js/' + f + '.js'))));
   const vis = (el) => !!el && el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className?.baseVal ?? el.className).trim().replace(/\s+/g, '.');
@@ -85,7 +85,7 @@ async function inPage() {
         l.slice(1).forEach((b, i) => {
           if (/^[。、・：）」！？ーぁぃぅぇぉっゃゅょァィゥェォッャュョ]/.test(b)) out.push('a line starts with "' + b.slice(0, 8) + '"');
           const word = (/[ァ-ヶー]+$/.exec(l[i])?.[0] ?? '') + '/' + (/^[ァ-ヶー]+/.exec(b)?.[0] ?? '');
-          const two = /(ディスク|ロータリー|ラチェット|トイレット|デジタル|クランプ|マイクロ)$/.test(l[i]);   // between two loan words, where nm() (dialog.js) lets a long name break
+          const two = seam.test(l[i]);   // between two words, where nm() (dialog.js) lets a long name break
           if ((!/^\/|\/$/.test(word) && word.length <= 11 && !two) || (/\d$/.test(l[i]) && /^[\d,.]/.test(b))) out.push('cut in two: "' + l[i].slice(-10) + '/' + b.slice(0, 10) + '"');
         });
       }
