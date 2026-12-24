@@ -160,7 +160,7 @@ test('whoever takes over goes on with everybody as he was shown: nobody stands u
     assert.deepEqual(g.seen[1].alerts.filter(([t, n]) => t >= step - 0.01 && t < step + 0.5 && fought.includes(n)), [], at + 'and nobody cries out a second time');
     if (fought.length > 3) { g.run(4); assert.ok(g.seen[1].shots > before, at + 'the shooting goes on'); }
     g.run(12);
-    assert.ok(raid.nextReinforce > raid.t && raid.enemies.length <= was.length + 3, at + 'no wave comes at once');
+    assert.ok(raid.nextReinforce > raid.t && raid.enemies.length <= was.length + 1 + (raid.map.def.wave || [1, 2])[1], at + 'no wave comes at once');   // one there may have been by now: a rival and as many strays as a wave of this map has
     const d = raid.supplyDrop; if (d) assert.ok((!d.calls || d.callAt > d.t - 1) && d.calls <= d.callers, at + 'and they are not all sent to the crate at once');
     if (exit) assert.ok(Math.abs(raid.extracts.find((e) => e.kind === 'switch').openAt - exit) < 1, at + 'the exit comes when it was to come');
     if (raid.signal) assert.equal(raid.signal.stage, r.raid.signal.stage);
@@ -426,7 +426,7 @@ test('all there is to say fits into a message, for the maps of today and for the
   for (const map of PLACES) {
     const g = party(4, map, { t: 0 }), { raid } = g.pages[0], w = packWorld(raid); g.run(3);
     assert.deepEqual([w.foes.length, w.later.length, w.foes.filter((f) => typeof f === 'object').length], [raid.settled, 0, raid.settled]);
-    assert.ok(g.pages[0].room.stats.max < 520 && g.pages[1].room.stats.max < 180, `${map}: ${raid.settled} enemies, host ${g.pages[0].room.stats.max} bytes, guest ${g.pages[1].room.stats.max}`);
+    assert.ok(g.pages[0].room.stats.max < 160 + 9 * raid.settled && g.pages[1].room.stats.max < 180, `${map}: ${raid.settled} enemies, host ${g.pages[0].room.stats.max} bytes, guest ${g.pages[1].room.stats.max}`);
     assert.ok(raid.map.doors.length <= 8 && raid.switches.length <= 4 && raid.extracts.length <= EXITS && raid.locks.length + (raid.switches.length < 4 ? 0 : 1) <= 64 && raid.containers.length + 1 + 100 < 511, map + ': everything has its place');
     assert.equal(g.pages[1].world.things.length, raid.map.doors.length + raid.switches.length + raid.locks.length + raid.extracts.filter((e) => e.kind === 'paid' || e.kind === 'switch').length + (raid.signal ? 1 : 0));
   }

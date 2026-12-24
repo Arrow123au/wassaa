@@ -159,10 +159,11 @@ function roomMat(tx, ty) {
 }
 function buildRooms(w, h, ver) {
   const n = w * h, mat = new Uint8Array(n).fill(255), room = new Uint8Array(n), q = new Int32Array(n);
+  const [, , cw, ch] = M.def?.core || [0, 0, w, h];             // a map that has grown: the rooms it had keep the floors they had
   for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) if (effFloor(tx, ty) === '_') room[ty * w + tx] = 1;
   for (let i = 0; i < n; i++) {
     if (!room[i] || mat[i] !== 255) continue;
-    const m = hashInt(i, 1, 43) % 4;
+    const x = i % w, y = (i - x) / w, m = hashInt(x < cw && y < ch ? y * cw + x : i, 1, 43) % 4;
     let qh = 0, qt = 0;
     q[qt++] = i; mat[i] = m;
     while (qh < qt) {
