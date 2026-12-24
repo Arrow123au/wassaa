@@ -64,8 +64,8 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
     { id: 'slip', name: '進水路', kind: 'always' }, { id: 'beacon', name: '防波堤灯台', kind: 'chance', p: 0.5 },
     { id: 'freight_gate', name: '資材搬出門', kind: 'paid', cost: 5000 },
     { id: 'crane_barge', name: '起重機船', kind: 'switch', switchId: 'sw_flood', delay: 50 },
-    { id: 'mooring', name: '沖の係船杭', kind: 'always' }, { id: 'timber_raft', name: '貯木場のいかだ', kind: 'chance', p: 0.5 },
-    { id: 'carrier', name: '資材の運搬車', kind: 'switch', switchId: 'sw_bridge', delay: 55 }]);
+    { id: 'mooring', name: '沖の係船杭', kind: 'always' }, { id: 'timber_raft', name: '丸太いかだ', kind: 'chance', p: 0.5 },
+    { id: 'carrier', name: '資材運搬車', kind: 'switch', switchId: 'sw_bridge', delay: 55 }]);
   assert.deepEqual(shipyard.switches[1], { id: 'sw_bridge', name: '橋の信号盤', x: 128, y: 130 });
 
   // 「水門制御盤は組立棟の南東」

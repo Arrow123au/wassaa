@@ -330,8 +330,8 @@ calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each availabl
 
 The shipyard retains the original 110×84 berth, dock and barge route. Two piers to the east and two passages to the south
 connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 42 strays, 3–5 per wave and five rivals.
-沖の係船杭 is always open. 貯木場のいかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
-資材の運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
+沖の係船杭 is always open. 丸太いかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
+資材運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
 
 The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,
