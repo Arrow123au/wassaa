@@ -1,9 +1,11 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> BETA 1.0 渡りの支度 adds skills that grow by doing (`js/game/skills.js`, `docs/SYSTEMS.md` §21), handbooks that teach them, layouts for
+> BETA 1.1 渡りの支度 brings the goods of the chapter: 976 of them, four books by one plan (`docs/CODEX_ITEMS.md`), 4,279 items in all, and a
+> map of the raid that can be enlarged (`docs/SYSTEMS.md` §17, §20).
+> BETA 1.0 渡りの支度 added skills that grow by doing (`js/game/skills.js`, `docs/SYSTEMS.md` §21), handbooks that teach them, layouts for
 > tablets and computers (§19 there) and the keyboard and the mouse as full inputs (§20 there).
 > BETA 0.9 潮の記憶 is two updates in one: a fourth map with rain and night, the radio room and 21 recipes (§15.1), and 1,500 goods with
-> investigations, 26 recipes, collections and filters (§§15.2–19). The catalogue holds 3,303 items, and every gun and every piece of gear was given
+> investigations, 26 recipes, collections and filters (§§15.2–19). Every gun and every piece of gear was given
 > numbers of its own (`docs/CATALOG.md` §2, `docs/SYSTEMS.md` §16).
 > BETA 0.8 added the body with its wounds, gun parts, thrown things, locked boxes, six traders, insurance, collections, 1,670
 > items and recorded sound. They are described in **`docs/SYSTEMS.md`** (rules and where they live), **`docs/CATALOG.md`** (how an item
@@ -1105,7 +1107,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
   and the chance of a separate rare roll stay independent of the number of entries.
 - A rumour prefers an unknown find from an unlocked map. A locked box expands to fit the promised item when needed.
   Bringing it home clears the rumour even before the two-minute threshold for a shop turn.
-- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` the 24 handbooks. A complete index uses 760 characters.
+- Discovery page `!009` holds 1,500 flags in 84 four-character chunks, in addition to `!008`; `!010` holds the 39 goods of the cape, `!011` to `!015` those of 渡りの支度 (24 handbooks, then 216, 275, 230 and 255). A complete index uses 1,000 characters.
   The save transport is unchanged. Upgrade all clients before syncing compressed pages.
 - Actor rendering reads the weapon family, built-in suppressor and headgear traits from the definition. A drink is identified
   by its data, independently of its icon or id. Ranges for the supply crate and the warning window are in SYSTEMS §14.

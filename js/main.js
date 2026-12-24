@@ -30,7 +30,7 @@ import { addPlaces } from './ui/padplaces.js';
 import { esc, fmt, fmtTime } from './core/util.js';
 import { ECON } from './config.js';
 
-const VERSION = 'BETA 1.0';
+const VERSION = 'BETA 1.1';
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
 

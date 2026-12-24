@@ -29,13 +29,19 @@ The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記
 | `tidetown` | 251 | keepsakes and goods from the town | `ty_` |
 | `tiderare` | 48 | regional 「幻」, 16 for each of the first three maps, ids `x_t_*` | `tr_` |
 
-### 渡りの支度 (24 of 1,000)
+### 渡りの支度 (1,000)
 
 `js/data/trek.js` exports `TREK`: one list per module. The plan, the quotas and the way to work are in [CODEX_ITEMS.md](CODEX_ITEMS.md).
 
 | data / drawing suffix | count | contents | new form prefix |
 |---|---:|---|---|
 | `trekbook` | 24 | handbooks (`cat=book`), one or more for each of the 18 skills, ids `hb_*` and `hbx_*` | `kb_` |
+| `trekfield` | 216 | 80 medicines, 62 kinds of food, 38 drinks, 36 goods | `kf_` |
+| `trekwear` | 275 | 70 body armours, 60 helmets, 45 pieces of headgear, 50 rigs, 50 packs | `kw_` |
+| `trekguns` | 230 | 130 weapons across 19 families, 30 loads, 40 magazines, 30 barrels | `kg_` |
+| `trekparts` | 255 | 190 parts for the other six sockets, 40 throwables, 25 tools | `kp_` |
+
+The ids of the last four contain `_tk_`.
 
 - Import icons from `js/render/plates.js` to register every drawing. It re-exports the original API. Some variants use existing forms. Shared details live in `tidepaint.js`. [All 48 new rarities](qa/tide-rare.webp).
 - Each release has a fixed page of four-character discovery codes in `js/data/dexpages.js`. Never reorder codes, reassign an id or reuse a page. Use a new page for a future collection. Tests verify the published codes and reject collisions.
@@ -72,7 +78,8 @@ export default [
   comments; **ASCII only** in them, because the font check reads the whole string.
 - **id** `[a-z0-9_]`, 3–24 characters, unique, never changed later (saves hold it).
 - **name** 2–16 characters, unique in the whole game. **short** is the label on the cell: at most 6 characters, and at most 4 full-width
-  ones if the item is one cell wide or high (ASCII counts .55).
+  ones if the item is one cell wide or high (ASCII counts .55). A round: at most 3, without the calibre in front, which the cell
+  leaves out; its drawing writes it in the lower left corner (`calibre()` in `js/render/tidepaint.js`).
 - **form** the drawing; variant 0 is the default. `#tint` main colour, `#tint2` second colour, `*mark` emblem or up to 4 characters.
   Two items must never look the same: vary form, variant, colours and mark. Two items next to each other in a bag must be told apart at 38 px a
   cell, so do not rely on small colour shifts.

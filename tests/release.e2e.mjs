@@ -142,7 +142,7 @@ async function play(width, height) {
       const { inDex } = await import('./js/game/dex.js'), f = window.__fog, p = f.G.profile;
       f.G.dev = false; f.App.applySettings();
       return [p.flags.news, p.sets.tide_morning, p.credits, inDex(p, 'kit_t_reedkey'), inDex(p, 'bp_t_baguette')];
-    }), ['1.0', true, 9200 + morning.reward.cr, true, true]);
+    }), ['1.1', true, 9200 + morning.reward.cr, true, true]);
     step = 'saved finds';
     await press('.ti-start'); await hub(); await tab('records'); await records('dex');
     await filter('');

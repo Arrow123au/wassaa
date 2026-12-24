@@ -5,7 +5,10 @@ import fs from 'node:fs';
 import { NEWS, newsDue } from '../js/ui/news.js';
 import { newProfile, migrate } from '../js/game/profile.js';
 import { ITEMS } from '../js/data/items.js';
-import { MAX, SKILLS, SKILL_IDS } from '../js/game/skills.js';
+import { TREK } from '../js/data/trek.js';
+import { BARTER } from '../js/data/barter.js';
+import { TRADER_IDS } from '../js/data/traders.js';
+import { traderStock } from '../js/game/shop.js';
 
 const text = NEWS.rows.map((r) => r.join('：')).join('\n');
 
@@ -24,21 +27,27 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  const all = Object.values(ITEMS), n = (x) => x.toLocaleString('ja-JP'), books = all.filter((d) => d.teach).length;
+  const all = Object.values(ITEMS), n = (x) => x.toLocaleString('ja-JP');
+  const fresh = TREK.filter((d) => !d.teach), of = (...types) => fresh.filter((d) => types.includes(d.type)).length;   // the handbooks came with BETA 1.0
+  const guns = of('weapon'), gear = of('armor', 'helmet', 'aux', 'rig', 'backpack'), parts = of('part'), food = of('med', 'food');
   assert.ok(text.includes('合わせて' + n(all.length) + '点'), n(all.length));
-  assert.ok(text.includes('忍び足など' + SKILL_IDS.length + 'の技'), 'skills');
-  assert.equal(text.split('Lv ' + MAX).length, 3, 'the highest level');
-  assert.ok(text.includes('腕前が伸びる本。' + books + '点'), 'handbooks');
-  // and no other number stands on it that nobody checks
-  const known = [all.length, SKILL_IDS.length, MAX, books].map(n);
-  for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
+  assert.ok(NEWS.lead.includes('新しく' + n(fresh.length) + '点'), n(fresh.length));
+  for (const s of ['銃' + guns + '挺', '防具とバッグなど' + gear + '点', '銃の部品' + parts + '点', '薬と食べ物' + food + '点']) assert.ok(text.includes(s), s);
+  // and no other number stands on it that nobody checks (two fingers, L2 and R2 are no counts)
+  const known = [all.length, fresh.length, guns, gear, parts, food].map(n);
+  for (const m of (NEWS.lead + text).replace(/2本の指|L2|R2/g, '').match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
 });
 
-test('the card tells of all parts of the version: the skills with the books, the large screens, keys and mouse', () => {
-  for (const s of ['「腕前」', '「記録」', '「読む」', 'iPad', 'パソコン', 'キーボード', 'マウス', '「設定」']) assert.ok(text.includes(s), s);
-  // what it says the hands do, some skill does
-  const by = Object.values(SKILLS).flatMap((s) => s.fx.map((f) => f[1])).join('|');
-  for (const s of ['反動', '治療の速さ', '漁る速さ', '忍び足の速さ']) assert.ok(by.includes(s), s);
+test('the card tells of all parts of the version: the goods, where they are found and listed, the map of the raid', () => {
+  for (const s of ['「持ち味」', '商人', '物々交換', '「記録」', '「図鑑」', '「渡りの支度」', 'レイド中の地図', '2本の指', 'ホイール', 'L2とR2']) assert.ok(text.includes(s), s);
+  // the chapter it names is one of the 図鑑, and the traders do offer the new goods
+  assert.ok(fs.readFileSync(new URL('../js/ui/dexui.js', import.meta.url), 'utf8').includes("name: '渡りの支度'"));
+  const ids = new Set(TREK.map((d) => d.id));
+  assert.ok(BARTER.some((r) => ids.has(r.get[0])), 'barter');
+  const p = newProfile(), seen = new Set();
+  p.level = 12;
+  for (p.flags.demand = 1; p.flags.demand <= 6; p.flags.demand++) for (const t of TRADER_IDS) for (const o of traderStock(p, t)) if (ids.has(o.id)) seen.add(t);
+  assert.deepEqual(TRADER_IDS.filter((t) => !seen.has(t)), ['yura'], 'five of the six traders show some of them within six rounds (Yura deals in keys, papers and old things)');
 });
 
 test('the version is the same in all places that name it', () => {
