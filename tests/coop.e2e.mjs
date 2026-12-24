@@ -311,6 +311,11 @@ async function looks(check) {
   const FOOT = ['.co-step', '.co-h .num', '.coop .dlg-row .btn'], ALL = [...FOOT, '.co-places li'];
   await a.click(act('make')); await a.waitForSelector('.co-places'); const code = await a.locator('.co-h .num').innerText();
   await every(a, 'alone in the room', ALL);
+  for (const [w, h, n] of [[320, 568, 2], [414, 896, 2], [430, 932, 2], [844, 390, 2], [744, 1133, 4], [1180, 820, 4]]) {
+    await a.setViewportSize({ width: w, height: h }); await a.waitForTimeout(60);
+    const rows = await a.evaluate(() => { const l = [...document.querySelectorAll('.co-map')].map((e) => Math.round(e.getBoundingClientRect().top)); return [...new Set(l)].map((t) => l.filter((x) => x === t).length); });
+    check(rows.every((x) => x === n), 'the destinations at ' + w + 'x' + h + ': no line is shorter than the others', rows);
+  }
   await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1 }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
   await g.evaluate(() => { window.who.c.mute = true; });         // ten seconds from now he will be shown as silent
   await every(a, 'four in the room', ALL);
