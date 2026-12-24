@@ -63,7 +63,7 @@ async function standIn([name, level]) {
     window.__walks.push({ raid: go.raid, map: go.map, seed: go.seed, near: go.near, trial: go.trial, me: go.me, seats: go.seats, names: go.names }); App.show('title');
     const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null }, clock = () => performance.now() / 1000, at = clock();
     const link = new Link({ room: go.room, clock, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: clock() - at, foes: [], later: [] } : null }) }), beat = setInterval(() => link.frame(), 50);
-    window.__back = (walk) => { clearInterval(beat); link.stop(); if (walk.late) setTimeout(() => App.show('hub', 'deploy'), walk.late); else App.show('hub', 'deploy'); over(walk); };
+    window.__back = (walk) => { clearInterval(beat); link.stop(); if (walk.page) G.screen = walk.page; if (walk.late) setTimeout(() => App.show('hub', 'deploy'), walk.late); else App.show('hub', 'deploy'); over(walk); };
     return true;
   };
   Screens.refresh();
@@ -178,9 +178,10 @@ async function touch(check) {
   // the invitation
   for (const [how, spoil] of [['through the clipboard', false], ['by hand where the clipboard is refused', true]]) {
     await a.evaluate((no) => { navigator.clipboard.writeText('').then(() => { if (no) navigator.clipboard.writeText = () => Promise.reject(new Error('no')); }); }, spoil); await a.waitForTimeout(60);
-    await a.bringToFront(); await a.tap(act('copy')); await a.waitForTimeout(150);
-    const got = await a.evaluate(() => navigator.clipboard.readText()).catch((e) => String(e));
-    check(got.endsWith('コード ' + code) && ['招待のリンク', 'claude.ai にログイン', '初めてなら、先に1回出撃する', '「仲間と出撃」'].every((s) => got.includes(s)) && !/ナギサ/.test(got) && got.length <= 200 && await a.locator(act('copy')).innerText() === '写した', 'the invitation is copied ' + how + ', and the button says so', got);
+    await a.bringToFront(); await a.tap(act('copy'));
+    // what the button says is gone after 2.5 s, which is not long on a busy machine: it is looked at first
+    const said = await a.waitForFunction((s) => document.querySelector(s).innerText === '写した', act('copy'), { timeout: 2500 }).then(() => true, () => false), got = await a.evaluate(() => navigator.clipboard.readText()).catch((e) => String(e));
+    check(got.endsWith('コード ' + code) && ['招待のリンク', 'claude.ai にログイン', '初めてなら、先に1回出撃する', '「仲間と出撃」'].every((s) => got.includes(s)) && !/ナギサ/.test(got) && got.length <= 200 && said, 'the invitation is copied ' + how + ', and the button says so', got);
   }
   await a.evaluate(() => { window.__copy = document.execCommand; document.execCommand = () => false; }); await a.tap(act('copy'));
   check(await says(a, /写せなかった。コードを仲間に伝える/) && await a.locator(act('copy')).innerText() === '招待の文を写す', 'refused altogether: it says what to do instead');
@@ -323,9 +324,9 @@ async function real(check) {
   const one = await both(check, a, b, 1, 'for real', true), [x, y] = [await asks(a), await asks(b)];
   check(one.seed === await a.evaluate(() => window.__next) && one.map === 'port' && x === 'may port,seed port,hash' && y === 'hash', 'it is the next raid of the maker, looked up only now', [one, x, y]);
   // back from it: the room is there, the sheet only where he has asked for it on the page of the result
-  await b.waitForTimeout(600); await b.evaluate(() => window.__back({ how: 'raid', back: false, late: 1200 })); await b.waitForSelector('.hub-room:not([hidden])'); await b.waitForTimeout(700);
-  check(await b.locator('.coop').count() === 0 && (await b.locator('.hub-room').innerText()).includes(await a.evaluate(() => window.__walks.length && '人')), 'back in the hub, and only the bar says that there is a room', await b.locator('.hub-room').innerText());
-  await a.evaluate(() => window.__back({ how: 'raid', back: true })); await a.waitForSelector('.co-places'); await people(a, 2, 'home');
+  await b.waitForTimeout(600); await b.evaluate(() => window.__back({ how: 'raid', back: false, page: 'result', late: 4000 })); await b.waitForSelector('.hub-room:not([hidden])'); await b.waitForTimeout(700);
+  check(await b.locator('.coop').count() === 0 && (await b.locator('.hub-room').innerText()).includes(await a.evaluate(() => window.__walks.length && '人')), 'back in the hub after the page of the result, and only the bar says that there is a room', await b.locator('.hub-room').innerText());
+  await a.evaluate(() => window.__back({ how: 'raid', back: true, late: 1200 })); await a.waitForSelector('.co-places'); await people(a, 2, 'home');
   check((await places(a)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && await a.locator('.co-how').count() === 0 && /拠点/.test(await a.locator('.co-places .home').innerText()) && await chosen(a) === 'true,false', 'the one who wanted the room sees it, with the other one at his gear, and no word about a walk', await text(a));
   // a question that another dialog has pushed away is never answered
   await b.tap('.hub-room'); await b.waitForSelector('.co-places'); await settled(b); await may(b, 'ask'); await b.tap(act('ready')); await b.waitForSelector('.dlg-msg'); await b.evaluate(() => { window.__fog.App.confirm('別の話です。', 'はい', 'いいえ'); }); await b.waitForTimeout(400);

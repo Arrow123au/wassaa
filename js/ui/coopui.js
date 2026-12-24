@@ -126,7 +126,8 @@ function beat() {
   lobby.allow(openMaps());
   lobby.tick();
   if (lobby.state !== 'raid') {
-    if (!hub && t - landed > LAND) { aside(); stop(); return; }  // he is somewhere else, in a raid of his own perhaps: nothing may lie over that
+    // While he reads the page of the result the room waits for him. Anywhere else but in the hub he is in a raid of his own, and nothing may lie over that
+    if (!hub && G.screen !== 'result' && t - landed > LAND) { aside(); stop(); return; }
     if (hub && !s && !put && !held && !modalOpen()) raise();
     // Without the sheet nobody is ready, and no signal counts; what his own page asks him for that (may) stands only in its place
     const out = !s && (put || !check);
