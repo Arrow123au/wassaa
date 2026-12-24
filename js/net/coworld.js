@@ -26,9 +26,6 @@ const STAGES = ['idle', 'receiving', 'located'];
 const RISE = 1.5, AGAIN = 3, INSIST = 2, BEFORE = 12;            // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
                                                                  // more what is open here only; until I believe somebody who by my picture does not stand at it; so long before I
                                                                  // noticed that somebody was gone he may have heard nothing any more
-/** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements). Twice that, for hosts who take turns have each a clock. */
-const most = (raid) => raid.settled + 2 * (1 + (raid.map.def.wave || [1, 2])[1]) * Math.ceil((raid.t + 30) / RAID.reinforceEvery[0]);
-
 /** What sort of man a number stands for, where he came after the start: 3 bits. All that Raid.spawnAI can be asked for, the common ones first. */
 const SORTS = [
   ['stray', { role: 'patrol', reinforcement: true }], ['rival', { role: 'rival' }], ['warden', { role: 'patrol' }], ['warden', { role: 'guard' }],
@@ -105,9 +102,10 @@ export class World {
   constructor(raid, co) {
     Object.assign(this, { raid, co, things: things(raid) });
     this.link = null; this.w = null;                             // the line; the last world I have looked at
+    this.now = 0;                                                // s for which I have shown the world: the clock of the raid may jump while I do (coraid.js)
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
-    this.fell = [];                                              // where somebody died before he had come in here
+    this.fell = [];                                              // by enemy: where his body lies, as far as a host has said
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
@@ -143,6 +141,8 @@ export class World {
 
   /** What was s seconds ago for the host, by the clock of the raid here: after a pause that has still to be set (link.raidTime), and then it has to be right. */
   ago(s) { const { raid, link } = this; return raid.t - (link?.raidTime ?? raid.t) + s; }
+  /** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements). Twice that, for hosts who take turns have each a clock. */
+  most() { const { raid } = this; return raid.settled + 2 * (1 + (raid.map.def.wave || [1, 2])[1]) * Math.ceil((Math.max(raid.t, this.link?.raidTime ?? 0) + 30) / RAID.reinforceEvery[0]); }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
   /** I have opened this. */
@@ -163,7 +163,7 @@ export class World {
   /** Once a frame before the raid's own step, as long as another page thinks for the enemies, or none (no line: everybody stands). */
   show(link, dt) {
     const { raid } = this, w = link.world;
-    this.link = link;
+    this.link = link; this.now += dt;
     if (this.co.leads()) return;
     raid.world = 'shown';
     if (w && w !== this.w) { this.w = w; this.apply(w); }
@@ -179,7 +179,7 @@ export class World {
       ex.openAt = Math.min(ex.openAt ?? raid.t, raid.t);
     });
     for (const x of this.things) {
-      if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, this.ago(0)); } else if (x.is() && raid.t - (x.odd ??= raid.t) > AGAIN) { x.odd = raid.t; this.tell(x); }
+      if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, this.ago(0)); } else if (x.is() && this.now - (x.odd ??= this.now) > AGAIN) { x.odd = this.now; this.tell(x); }
     }
     if (raid.signal && w.signal) showSignal(raid, STAGES[w.signal] === 'located' ? 1 : Math.min(0.99, w.signalT / 127));
     this.crate(w);
@@ -205,21 +205,21 @@ export class World {
 
   figure(i, f, dt) {
     const { raid } = this, s = f?.state || null; let a = raid.enemies[i] || null, who = null;
-    if (a && !a.left && i >= raid.settled && typeof f?.kind === 'number' && sortOf(a) !== f.kind) { this.leave(a); a = null; }    // while I led, somebody else has come in under this number
+    if (a && i >= raid.settled && typeof f?.kind === 'number' && sortOf(a) !== f.kind) { if (!a.left) this.leave(a); a = null; }    // while I led, somebody else has come in under this number
     if (f?.gone) { this.risen[i] = null; this.gone(i, a, f); return; }
     if (!s) { if (a && !a.dead) a.showAt(raid, place(a.x, a.y, a.aim, a.face, 'stand'), dt); return; }
-    if (!a && i >= most(raid)) return;
+    if (!a && i >= this.most()) return;
     const fresh = s !== this.news[i];
     this.news[i] = s;
     if (a?.dead) {
-      if (!a.left && (!fresh || raid.t - (this.risen[i] ??= raid.t) < RISE)) return;             // (his death may have been told a moment before the world without him)
+      if (!a.left && (!fresh || this.now - (this.risen[i] ??= this.now) < RISE)) return;         // (his death may have been told a moment before the world without him)
       who = [a.faction, a.loot ? { ...a.info, remains: a.loot } : a.info]; this.leave(a); a = null;      // (what has been taken from him is gone)
     }
     if (!a) {
       who ??= f.kind === null ? null : newcomer(raid, f.kind, f.x, f.y);
       a = who && this.bring(i, who, f.x, f.y);
       if (!a) return;
-      a.hp = s.hp * a.maxHp; this.risen[i] = null;
+      a.hp = s.hp * a.maxHp; this.risen[i] = this.fell[i] = null;
     }
     if (fresh) this.look(a, s);
     a.showAt(raid, place(f.x, f.y, f.aim, f.face, s.gait), dt);
@@ -259,9 +259,9 @@ export class World {
 
   /** He is dead where the host is, or has left the map. Of one who has never been seen here only that is kept, and the place if it is known. */
   gone(i, a, f) {
-    const { raid } = this, out = f.gone === 'out';
-    if (a && out) { if (!a.left) this.leave(a); } else if (a) raid.kill(a, null, true); else if (f.kind !== null && i < most(raid)) {
-      const [x, y] = this.fell[i] || raid.start, who = newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
+    const { raid } = this, out = f.gone === 'out', at = this.fell[i];
+    if (a && out) { if (!a.left) this.leave(a); } else if (a) { if (at && !a.dead) [a.x, a.y] = at; raid.kill(a, null, true); } else if (f.kind !== null && i < this.most()) {
+      const [x, y] = at || raid.start, who = newcomer(raid, f.kind, x, y), body = !out && at && this.bring(i, who, x, y);
       if (body) raid.kill(body, null, true); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
       raid.spawned = raid.enemies.length;
     }
@@ -316,7 +316,8 @@ export class World {
   died(e, a) {
     const { raid, w } = this, by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
     const his = raid.world === 'shown' && (!w || w.seat === e.seat);                           // (no world yet: he has just become my host)
-    if (!a || (!a.inv && his)) { this.fell[e.foe] = here ? [e.x, e.y] : null; delete raid.enemies[e.foe]; return; }        // (gone lays him there)
+    if (here && (his || !a?.dead)) this.fell[e.foe] = [e.x, e.y];
+    if (!a || (!a.inv && his)) { delete raid.enemies[e.foe]; return; }                         // (gone lays him there)
     if (here && (!a.dead || his)) { a.x = e.x; a.y = e.y; }
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, e.ago > 1);                          // (mine only if I have hit him)
   }
