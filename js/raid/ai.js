@@ -1,6 +1,6 @@
 // FOGLINE — enemy AI (ai agent, wave 2). SPEC §9 'js/raid/ai.js'.
 // Public API: aiInit(raid, a, info), aiUpdate(raid, a, dt). For enemies who are thought for on another page (js/net/coworld.js): aiTake when
-// that changes, bearing, radioCall, boltCue, stepCue, rummage and pocketBest for what there is to see and to hear of them. AI_DEBUG is for tools/tests.
+// that changes, bearing, radioCall, boltCue, stepCue, rummage, pocketBest and medFor for what there is to see and to hear of them. AI_DEBUG is for tools/tests.
 //
 // Every AI keeps a.brain (state object; a.brain.state ∈ patrol|suspicious|investigate|combat|search|return) and
 // a.alert (0..1 detection meter). The renderer draws '?' for suspicious/investigate/search and '!' for combat.
@@ -365,7 +365,7 @@ export function aiTake(raid, a, level, act, target) {
   if (was.leader) b.leader = raid.enemies[was.leader.n - 1];
   b.heading = dir; b.anchorT += raid.rng.range(2, 8);
   a.toss = a.swap = null;                                      // (what he was about to throw, and where to, has never been said)
-  if (a.heal && !(a.heal.it = medFor(a))) a.heal = null;
+  if (a.heal && !(a.heal.it ||= medFor(a))) a.heal = null;
   setState(raid, a, b, 'patrol');
   a.accMul = b.P.acc;
   if (level > 2 && target && raid.hostile(a, target) && counts(target)) {
@@ -495,11 +495,11 @@ function think(raid, a, b, dt) {
 }
 
 /** The best thing this actor carries against his wounds, or null. */
-function medFor(a) {
+export function medFor(a, bleeds = a.bleed > 0) {
   let best = null, top = 0;
   for (const g of a.carriedGrids()) for (const e of g.items) {
     const u = def(e.it).type === 'med' ? def(e.it).use : null;
-    const v = u ? (u.heal || 0) + (a.bleed > 0 && u.stopBleed ? 25 : 0) : 0;
+    const v = u ? (u.heal || 0) + (bleeds && u.stopBleed ? 25 : 0) : 0;
     if (v > top) { top = v; best = e.it; }
   }
   return best;

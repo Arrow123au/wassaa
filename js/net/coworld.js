@@ -10,7 +10,7 @@ import { NOISE, RAID, SUPPLY, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { angleDiff, clamp, dist2 } from '../core/util.js';
 import { def } from '../game/itemutil.js';
-import { aiTake, bearing, boltCue, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
+import { aiTake, bearing, boltCue, medFor, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
 import { unlockedBy } from '../raid/lock.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
@@ -233,11 +233,14 @@ export class World {
     if (hurt > a.maxHp * 0.08) { a.hurtT = 0; emit('hit', { target: a, from: null, zone: 'torso', dmg: hurt, blocked: false, armored: false, own: false, x: a.x, y: a.y, ang: a.aim + Math.PI }); }
   }
 
+  /** What he does with his hands. If he was as good as done with it when he stops, it is done: the gun is loaded, and what he has treated himself with is gone. */
   hands(a, act, dt) {
     const { raid } = this, starts = (act === 'reload' || act === 'heal') && !a[act];
     if (a.reload && act !== 'reload' && a.reload.t > a.reload.total * 0.8) a.finishReload(raid);
+    if (a.heal?.it && act !== 'heal' && a.heal.t > a.heal.total * 0.8) { const { hp } = a; a.finishHeal(raid); a.hp = hp; }     // (how he is now the host says)
     a.showHands(act, dt);
     if (starts) a.handNoise(raid, NOISE[act], act);
+    if (starts && act === 'heal' && (a.heal.it = medFor(a) || medFor(a, true))) a.heal.total = def(a.heal.it).use.time || 2;      // (that he bleeds nobody tells)
     if (act === 'search') rummage(raid, a);
   }
 

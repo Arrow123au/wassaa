@@ -6,13 +6,13 @@ import { TILE } from '../js/config.js';
 import { clearAll, emit, on } from '../js/core/events.js';
 import { angleDiff, clamp, makeRng } from '../js/core/util.js';
 import { allItems } from '../js/game/inventory.js';
-import { newItem } from '../js/game/itemutil.js';
+import { def, newItem } from '../js/game/itemutil.js';
 import { beginRaid, newProfile } from '../js/game/profile.js';
 import { throwNumber } from '../js/net/catalog.js';
 import { EVENT_TYPES, EXITS, FOES } from '../js/net/codec.js';
 import { World, packWorld } from '../js/net/coworld.js';
 import { Link } from '../js/net/link.js';
-import { bearing } from '../js/raid/ai.js';
+import { bearing, medFor } from '../js/raid/ai.js';
 import { isLocked, startUnlock } from '../js/raid/lock.js';
 import { Raid } from '../js/raid/raid.js';
 import { tuneIn } from '../js/raid/signal.js';
@@ -77,7 +77,7 @@ function party(n, map, { seed = 5, t = 90, net = {} } = {}) {
   const whose = (a) => seen[pages.findIndex((p) => p.raid.enemies.includes(a))];
   on('shot', ({ a }) => { if (a.kind === 'ai') whose(a).shots++; }); on('death', ({ a }) => { const s = whose(a); s.died.push(a.n); s.when[a.n] = g.now; });
   on('alert', ({ a, level }) => { if (level === 'combat') whose(a).alerts.push([g.now, a.n]); });
-  on('pocket', ({ c }) => { c.robbed = true; });                 // what is the best piece depends on how it has been shot up, and that only the host knows
+  on('pocket', ({ a, c }) => { a.robbed = c.robbed = true; });   // what is the best piece depends on how it has been shot up, and that only the host knows
   on('mate', (e) => { if (e.phase !== 'lost' && e.phase !== 'found') seen[pages.findIndex((p) => p.raid.party.includes(e.a))].mates.push([e.phase, e.a.seat]); });
   for (const p of pages) p.raid.t = t;
   const look = (p, s) => p.raid.enemies.forEach((a, i) => {
@@ -284,7 +284,9 @@ test('what an enemy does looks and sounds here as it does where he is thought fo
   noises(); g.heard.length = 0; a.activeWeapon().ld = { a: 'a9_fmj', n: 1 };
   const long = a.weaponDef().reload; for (let t = 0; t < long; t += DT) step({ act: 'reload' }); step();
   assert.ok(!a.reload && a.activeWeapon().ld.n === a.weaponDef().mag, 'loaded: ' + a.activeWeapon().ld.n); assert.deepEqual(g.heard.filter((x) => x[0] === 'reload').map(([, e]) => e.phase), ['start', 'done']);
-  for (let i = 0; i < 20; i++) step({ act: 'heal' }); assert.ok(a.heal); step(); assert.ok(!a.heal); assert.equal(g.count('heal'), 1);
+  const kit = newItem('medkit'), full = kit.q ?? def(kit).uses; a.inv.pockets.items.unshift({ it: kit, x: 0, y: 0, rot: 0 }); assert.equal(medFor(a), kit);
+  for (let i = 0; i < 20; i++) step({ act: 'heal' }); assert.ok(a.heal); step(); assert.ok(!a.heal); assert.deepEqual([g.count('heal'), kit.q ?? full], [1, full], 'he has broken it off');
+  step({ hp: 0.5 }); for (let t = 0; t < 3; t += DT) step({ act: 'heal', hp: 0.5 }); step({ hp: 0.7 }); step({ hp: 0.7 }); assert.deepEqual([kit.q, g.count('heal', (e) => e.phase === 'done'), Math.round(100 * a.hp / a.maxHp), g.count('hit')], [full - 1, 1, 70, 1], 'and now it is used up here as well');
   // he is hurt, and by whom nobody asks
   g.heard.length = 0; step({ hp: 0.5 }); assert.ok(a.hurtT < 0.1 && Math.abs(a.hp - a.maxHp / 2) < 1); assert.deepEqual(g.heard.filter((x) => x[0] === 'hit').map(([, e]) => [e.target, e.from]), [[a, null]]); step({ hp: 0.02 }); assert.ok(a.hp >= 1 && !a.dead, 'only the host says who dies');
   // what he says
