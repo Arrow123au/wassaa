@@ -1,7 +1,8 @@
 // Down instead of dead (倒れる・助け起こす), in a real raid of several people (raid.co; docs/SYSTEMS.md §18). Alone nothing of this file ever runs. No DOM access.
 //   Whoever has no hit points left lies on the ground as long as one of the others is up, and one of them can help him. What becomes of him is decided on his own
 // page, as everything that is done to him; the others know from his state (ME.life 'down', ME.rest) that he lies there and for how long.
-//   raid.lying     null, or while I lie there { left: s, lain: s so far, by: who is helping me now, seen: s that I have seen somebody at it, none: s without anybody who could come, killer }
+//   raid.lying     null, or while I lie there { left: s, lain: s so far, by: who is helping me now, work: s that he has been at it, seen: s in which my time has stood still because
+//                  somebody was at work beside me, none: s without anybody who could come, killer }
 //   raid.helping   null, or while I help { to: whom, t, total }
 //   mate.raised    s that I still wait for him to stand up: my part is done, but his page has the last word
 // No problem of the line costs anybody his kit: the time runs only while somebody can come, and if the line has taken the others away I get up by myself.
@@ -15,28 +16,34 @@ import { busy, counts } from './party.js';
 const D = COOP.down;
 const SILENT = 10, WAIT = 12;                 // s: nothing heard of him for so long, he does not count any more; so long I wait for somebody to come back before I get up by myself
 const BESIDE = 3 * TILE;                      // px: whoever helps me is that near, as I see him: both of us are shown a little late
-const SLACK = 12;                             // px that he may come away from me while I help him
+const SLACK = 30;                             // px that he may come away from me while I help him: on a slow line he crawls on for more than a second before he sees that I do
+const TWICE = 0.6;                            // s in which pressing again is only the haste of the first press, and does not mean stop
+const ENOUGH = D.help - 0.5;                  // s of work on me that I have seen: if he falls right after it he had done it, and only his word for it has come too late
 const RAISED = 3;                             // s from the end of my work until he stands: there and back over the line, and his page has to agree
 const MERCY = 1.5;                            // s after getting up in which no enemy turns on him (Raid.hostile)
 
 /** Is he up and here? */
 const here = (a) => a.remote && counts(a) && !a.silent;
-/** … or may he be again in a moment: his page is in the background, or nothing has been heard of him for a while? */
-const back = (a) => a.remote && !a.dead && !a.left && !a.down;
+/** Does he lie there, and not only because the word that I have helped him up is still on its way? */
+const lying = (a) => a.down && !(a.raised > 0);
+/** … where I could help him? */
+const lies = (a) => a.remote && lying(a) && !a.dead && !a.left && !a.away && !a.silent;
+/** … or may he be up and here again in a moment: his page is in the background, or nothing has been heard of him for a while? */
+const back = (a) => a.remote && !a.dead && !a.left && !lying(a);
 /** Has the line taken him away, or he himself, but not the raid? */
-const gone = (a) => a.remote && !a.dead && (a.left ? a.gone !== 'out' : !a.down);
+const gone = (a) => a.remote && !a.dead && (a.left ? a.gone !== 'out' : !lying(a));
 
 /** My own player has no hit points left (Raid.kill asks first). True: he goes down and lives; false: he is dead. */
 export function goDown(raid, killer) {
   const p = raid.player;
   if (p.down) { p.down = false; raid.lying = null; return false; }                    // the time was up, or nobody can come any more
-  if (!raid.co || raid.state !== 'play' || raid.tide || raid.stats.downs >= D.times || !raid.party.some((a) => a.remote && counts(a) && !(a.silent > SILENT))) return false;
+  if (!raid.co || raid.state !== 'play' || raid.tide || raid.stats.downs >= D.times || !raid.party.some((a) => back(a) && !a.away && !(a.silent > SILENT))) return false;
   if (p.heal) p.cancelHeal();
   p.reload = p.swap = p.toss = p.throwAt = null; p.burst = 0; p.aiming = p.sprinting = false; p.vx = p.vy = 0;
   stopHelp(raid); stopUnlock(raid); raid.closeLoot();
   p.down = true; p.mercy = 0;
   raid.stats.downs++;
-  raid.lying = { left: D.s, lain: 0, by: null, seen: 0, none: 0, killer };
+  raid.lying = { left: D.s, lain: 0, by: null, work: 0, seen: 0, none: 0, killer };
   emit('down', { a: p, killer });
   return true;
 }
@@ -69,7 +76,9 @@ export function crawl(raid, dt, { x, y }) {
 
 /** Once a step, after the people have moved: the time of whoever lies there, and the work of whoever helps. */
 export function updateDown(raid, dt) {
-  for (const a of raid.party) if (a.raised > 0) {
+  for (const a of raid.party) {
+    if (a.remote && a.down) a.mercy = MERCY;                                          // it begins to run out when he stands: here the enemies may be thought for
+    if (!(a.raised > 0)) continue;
     if (!a.down && counts(a)) { a.raised = 0; raid.stats.helps++; emit('help', { phase: 'up', to: a }); } else a.raised -= dt;
   }
   if (raid.helping) help(raid, dt);
@@ -77,10 +86,13 @@ export function updateDown(raid, dt) {
 }
 
 function lie(raid, dt) {
-  const l = raid.lying, p = raid.player, near = (a) => dist2(a.x, a.y, p.x, p.y) < BESIDE * BESIDE;
+  const l = raid.lying, p = raid.player, was = l.by, at = raid.party.filter((a) => busy(a, 'help') && !a.silent && dist2(a.x, a.y, p.x, p.y) < BESIDE * BESIDE);
   l.lain += dt;
-  l.by = raid.party.find((a) => busy(a, 'help') && !a.silent && near(a)) || null;
-  if (l.by) { l.seen += dt; l.none = 0; return; }                                     // as long as somebody works on me it does not end
+  // The line does not say whom he helps: whoever lies nearest to him. If somebody else does, my time stands still all the same, for I may be wrong.
+  l.by = at.find((a) => !raid.party.some((o) => lies(o) && dist2(o.x, o.y, a.x, a.y) < dist2(p.x, p.y, a.x, a.y))) || null;
+  if (was && !counts(was) && l.work > ENOUGH) { getUp(raid, D.up, was); return; }
+  l.work = l.by ? (l.by === was ? l.work + dt : dt) : 0;
+  if (at.length) { l.seen += dt; l.none = 0; return; }                                // as long as somebody works on me it does not end
   if (raid.party.some(here)) {
     l.none = 0; l.left -= dt;
     if (l.left <= 0) raid.kill(p, l.killer);
@@ -94,7 +106,6 @@ function lie(raid, dt) {
 
 // ------------------------------------------------------------------ helping
 const reach = (p, a) => Math.sqrt(dist2(p.x, p.y, a.x, a.y)) - a.r;
-const lies = (a) => a.remote && a.down && !a.dead && !a.left && !a.away && !a.silent && !(a.raised > 0);
 
 /** Whom can I help up from here? As Raid.updateInteract has it: { type: 'help', obj: mate, d, label }, or null. */
 export function helpTarget(raid) {
@@ -111,7 +122,7 @@ export function helpTarget(raid) {
 /** I begin to help him, or stop. */
 export function startHelp(raid, mate) {
   const p = raid.player;
-  if (raid.helping) { stopHelp(raid); return false; }
+  if (raid.helping) { if (raid.helping.t > TWICE) stopHelp(raid); return false; }
   if (!raid.co || !counts(p) || !lies(mate)) return false;
   if (p.heal) p.cancelHeal();
   p.reload = null; p.burst = 0;

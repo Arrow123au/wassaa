@@ -122,9 +122,9 @@ test('I help somebody: whom, from where, and what puts an end to it', () => {
   a.down = b.down = true; run(0.1); assert.deepEqual([r.interactTarget.type, r.interactTarget.obj, r.interactTarget.label], ['help', a, 'シオを助け起こす']);
   at(a, 300); run(0.1); assert.equal(r.interactTarget.obj, b); at(a, 40);
   const begin = () => { stopHelp(r); run(0.1); input.press('interact'); run(0.1); assert.equal(r.helping?.to, a); heard.length = 0; };
-  begin(); assert.equal(r.interactTarget.label, '助け起こしている…'); input.press('interact'); run(0.1); assert.equal(r.helping, null, 'pressed again'); assert.deepEqual(heard, ['help cancel']);
+  begin(); assert.equal(r.interactTarget.label, '助け起こしている…'); run(0.6); input.press('interact'); run(0.1); assert.equal(r.helping, null, 'pressed again'); assert.deepEqual(heard, ['help cancel']);
   for (const [what, set, undo] of [
-    ['he crawls away', () => at(a, RAID.interactRange + a.r + 14), () => at(a, 40)], ['he is up', () => { a.down = false; }, () => { a.down = true; }], ['he is dead', () => { a.dead = true; }, () => { a.dead = false; }],
+    ['he crawls away', () => at(a, RAID.interactRange + a.r + 36), () => at(a, 40)], ['he is up', () => { a.down = false; }, () => { a.down = true; }], ['he is dead', () => { a.dead = true; }, () => { a.dead = false; }],
     ['his page is away', () => { a.away = true; }, () => { a.away = false; }], ['I have shot', () => { p.fireCd = 0.2; }, () => {}], ['I treat myself', () => { p.heal = { t: 0, total: 5, it: newItem('med_bandage') }; }, () => { p.heal = null; }],
     ['I run', () => { input.state.move.x = -1; input.state.sprint = true; }, () => { input.state.move.x = 0; input.state.sprint = false; p.stamina = 100; at(a, 40); at(b, 50); }],
   ]) { begin(); set(); run(0.4); assert.equal(r.helping, null, what); assert.ok(heard.includes('help cancel'), what); undo(); run(0.3); }
@@ -174,4 +174,66 @@ test('over the line: when all of them are down, dead or out', () => {
   { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(2); w.pages[0].raid.end('extracted', w.pages[0].raid.extracts[0]); w.run(2); assert.ok(over(w, 1), 'he has gone home'); assert.equal(w.pages[0].raid.result.home, 0); }
   { const w = pages(3, { calm: true }); beside(w); fall(w, 1); w.run(1); fall(w, 0); w.run(2); assert.ok(w.pages[0].raid.player.down && w.pages[1].raid.player.down);
     w.pages[2].input.press('interact'); assert.ok(w.until(() => !w.pages[0].raid.player.down || !w.pages[1].raid.player.down, 9) !== null); assert.ok(!over(w, 0) && !over(w, 1)); }
+});
+
+// ------------------------------------------------------------------ where it could break: each of these was a hole once
+const SLOW = { latency: 250, jitter: 60, loss: 0.05 }, isUp = (w, me) => !w.pages[me].raid.player.down && !w.pages[me].raid.player.dead, lies = (w, me) => w.pages[me].raid.player.down;
+/** Page `by` begins to help as soon as he sees the other one lying there. Gives false if he did not get to it. */
+const begins = (w, by, to) => { if (w.until(() => w.mate(by, to).down, 3) === null) return false; w.run(0.1); w.pages[by].input.press('interact'); w.run(0.1); return w.pages[by].raid.helping?.to === w.mate(by, to); };
+
+test('over the line: he falls just after he has helped somebody: that one can come to him now, so he goes down and is not dead', () => {
+  for (const [after, net] of [[0, {}], [0.2, {}], [0.7, SLOW]]) {
+    const w = pages(2, { calm: true, net }), [a, b] = w.pages; beside(w); fall(w, 1); assert.ok(begins(w, 0, 1));
+    assert.ok(w.until(() => !a.raid.helping, 7) !== null); w.run(after); fall(w, 0); assert.ok(lies(w, 0), 'after ' + after);
+    assert.ok(w.until(() => isUp(w, 1), 3) !== null); w.run(1); assert.ok(lies(w, 0)); near(downLeft(a.raid), D.s, 3);
+    assert.ok(begins(w, 1, 0)); assert.ok(w.until(() => isUp(w, 0), 8) !== null); w.run(0.7); assert.deepEqual([a.raid.stats.helps, b.raid.stats.helps], [1, 1]);
+  }
+  const g = one(2); g.mates[0].down = true; g.mates[0].raised = 2; strike(g.r); g.run(1); assert.ok(g.p.down); g.run(1.2); assert.ok(g.p.dead, 'but he did not get up');
+});
+
+test('over the line: his last words come all at once: what he had done before he fell counts', () => {
+  for (const what of ['down', 'dead', 'away']) for (const after of [0.05, 0.15, 0.3]) {
+    const w = pages(3, { calm: true }), [a, b, c] = w.pages; beside(w); w.put(2, a.raid.player.x + 400, a.raid.player.y); w.run(1); if (what === 'dead') a.raid.stats.downs = D.times;
+    fall(w, 1); assert.ok(begins(w, 0, 1)); assert.ok(w.until(() => a.raid.helping.t > D.help - 0.25, 6) !== null);
+    Object.assign(b.room.net, { stall: 1, stallMs: 1000 }); w.run(0.15); b.room.net.stall = 0; w.until(() => !a.raid.helping, 1); w.run(after);
+    if (what === 'away') { a.co.hide(true); a.on = false; } else fall(w, 0);
+    c.raid.end('extracted', c.raid.extracts[0]); w.run(2.5);
+    assert.ok(isUp(w, 1), `${what} ${after} s after it: ${b.raid.player.dead ? 'dead' : 'down'}`); near(b.raid.player.body.hp.chest, b.raid.player.body.max.chest * D.up, 0.5);
+  }
+});
+
+test('over the line: where the enemies are thought for, too, nobody turns on him for a moment', () => {
+  const w = pages(2, { calm: true }), [a, b] = w.pages; beside(w); const m = w.mate(0, 1), foe = { faction: 'stray' };
+  fall(w, 1); assert.ok(begins(w, 0, 1)); assert.equal(a.raid.world, 'own'); assert.ok(w.until(() => !m.down, 8) !== null);
+  assert.ok(!a.raid.hostile(foe, m)); w.run(1.2); assert.ok(!a.raid.hostile(foe, m)); w.run(0.5); assert.ok(a.raid.hostile(foe, m) && a.raid.hostile(foe, a.raid.player)); assert.ok(isUp(w, 1) && b.raid.hostile(foe, b.raid.player));
+});
+
+test('over the line: he goes on crawling until he sees that he is being helped, and that does not take him out of reach', () => {
+  for (const net of [{}, SLOW]) for (const d of [30, 44]) {
+    const w = pages(2, { calm: true, net, seed: 8 }), [a, b] = w.pages; beside(w, d); fall(w, 1); b.input.state.move = { x: 1, y: 0 };      // (open ground to his right)
+    w.until(() => w.mate(0, 1).down, 3); const { x } = w.mate(0, 1); w.put(0, x - d, a.raid.player.y); w.run(0.1); a.input.press('interact'); w.run(0.1); assert.ok(a.raid.helping, 'from ' + d);
+    const from = b.raid.player.x; assert.ok(w.until(() => isUp(w, 1), 8) !== null, `from ${d} px, ${net.latency || 80} ms`); assert.ok(b.raid.player.x - from > 5, 'he did crawl');
+    assert.equal(w.log.filter((l) => l.me === 0 && l.k === 'help' && l.phase === 'cancel').length, 0);
+  }
+});
+
+test('whoever presses twice in his hurry has pressed once', () => {
+  const { r, p, mates: [a], run, input } = one(2); a.x = p.x + 30; a.y = p.y; a.down = true; run(0.1);
+  input.press('interact'); run(0.1); input.press('interact'); run(0.2); assert.ok(r.helping); run(0.4); input.press('interact'); run(0.1); assert.equal(r.helping, null, 'and later it means stop');
+});
+
+test('two lie beside each other, and one is helped: the time of both stands still, but only one is told that it is about him', () => {
+  const { r, p, mates: [a, b], run, input } = one(3); strike(r); b.down = true; b.x = p.x + 40; b.y = p.y; a.x = p.x + 60; a.y = p.y; a.doing = 'help';
+  run(1); near(downLeft(r), D.s, 0.1); assert.equal(r.lying.by, null); const { x } = p; input.state.move.x = -1; run(1); assert.ok(p.x < x - 20, 'he can still crawl'); input.state.move.x = 0;
+  a.x = p.x + 10; run(0.1); assert.equal(r.lying.by, a);
+});
+
+test('whoever helps in an exit does not go home in the middle of it', () => {
+  const { r, p, mates: [a], run, input, heard } = one(2), ex = r.extracts.find((e) => e.kind === 'always'); p.x = ex.x + ex.w / 2; p.y = ex.y + ex.h / 2; a.x = p.x + 30; a.y = p.y; a.down = true;
+  run(RAID.extractTime - 2); const { t } = r.extracting; input.press('interact'); run(D.help - 0.3); assert.ok(r.helping); near(r.extracting.t, t, 0.1); run(0.5); assert.equal(r.helping, null); a.down = false; assert.equal(r.state, 'play');
+  run(1.6); assert.equal(r.state, 'play'); run(0.5); assert.equal(r.state, 'extracted'); assert.ok(!heard.includes('extract_cancel'));
+});
+
+test('over the line: his last seconds do not get longer because the clock of a guest is set back', () => {
+  const w = pages(2, { calm: true }), [, b] = w.pages; beside(w); b.raid.stats.downs = D.times; fall(w, 1); assert.equal(b.raid.state, 'dying'); w.run(0.5); b.raid.t -= 20; b.co.follow = () => {}; w.run(2.1); assert.equal(b.raid.state, 'dead');
 });

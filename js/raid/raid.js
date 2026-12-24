@@ -31,6 +31,7 @@ const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the star
 const CALM_R = 860;          // px: nobody begins the raid in sight of the entry within this distance (more than the clearest fog lets see)
 const MARKED = 40 * T;       // px: as far as somebody who was hit by a tracer can be seen glowing
 const FAR = 30 * T;          // px from the entry to every exit that stands open: the way home leads through the map
+const DYING = 2.4;           // s from the death of my own player to the end of the raid
 const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
 
 export class Raid {
@@ -392,7 +393,7 @@ export class Raid {
     for (let i = this.noises.length - 1; i >= 0; i--) { const n = this.noises[i]; n.t += dt; if (n.t > 0.6) this.noises.splice(i, 1); }
     this.suppress = Math.max(0, this.suppress - dt * 0.6);
 
-    if (this.state === 'dying') { if (this.t >= this.endAt) this.end(this.deathState || 'dead'); return; }
+    if (this.state === 'dying') { if (this.co ? p.deathT >= DYING : this.t >= this.endAt) this.end(this.deathState || 'dead'); return; }      // (the clock of a guest may jump)
 
     this.updateVisibility();
     if (!this.trial) this.deeds.step(this, dt);
@@ -798,7 +799,7 @@ export class Raid {
     }
     if (inEx && this.usable(inEx)) {
       if (!this.extracting || this.extracting.ex !== inEx) { this.extracting = { ex: inEx, t: 0, last: RAID.extractTime }; emit('extract_open', { ex: inEx }); }
-      this.extracting.t += dt;
+      if (!this.helping) this.extracting.t += dt;                // whoever helps somebody up does not go home in the middle of it
       const left = RAID.extractTime - this.extracting.t;
       if (Math.ceil(left) < Math.ceil(this.extracting.last)) emit('extract_tick', { ex: inEx, left: Math.ceil(left) });
       this.extracting.last = left;
@@ -926,7 +927,7 @@ export class Raid {
       this.deathState = this.tideKilled ? 'mia' : 'dead';
       this.closeLoot(); stopUnlock(this);
       this.state = 'dying';
-      this.endAt = this.t + 2.4;
+      this.endAt = this.t + DYING;
     }
   }
 
