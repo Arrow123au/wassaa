@@ -50,7 +50,7 @@ export class Raid {
     this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
     this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
     this.co = !this.trial && o.party > 1;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
-    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'patrol', 'boss', 'guard'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
+    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'guard'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
@@ -213,7 +213,7 @@ export class Raid {
    * boxes, its weather and whoever is in it stay as they are alone. So does the entry; and they too keep away from it (constructor).
    */
   addMore(entries) {
-    const { strays, rivals, patrol } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
+    const { strays, rivals } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
     this.strayCap += strays;
     for (let i = 0; i < strays && at.length; i++) {
       const sp = at[i % at.length];
@@ -222,7 +222,7 @@ export class Raid {
     const far = own.shuffle(entries.map(([x, y]) => [(x + 0.5) * T, (y + 0.5) * T])).filter(([x, y]) => dist2(x, y, px, py) > 900 * 900);
     for (let i = 0; i < rivals && i < far.length; i++) this.spawnAI('rival', ...far[i], { role: 'rival' });
     this.settled = this.spawned;
-    this.wardenCap = this.countAlive('warden') + Math.ceil(3 * patrol);      // those at their posts, and three patrols: however long the raid lasts
+    this.posted = this.countAlive('warden');                     // so many wardens stand at their posts
   }
 
   // ---------------------------------------------------------------- helpers
@@ -874,7 +874,8 @@ export class Raid {
       const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
-    if (this.more.patrol && far.length && people.length && this.countAlive('warden') < this.wardenCap) this.sendPatrol(this.rng.pick(people), far);
+    const patrol = this.co ? COOP.patrol[people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
+    if (patrol && far.length && this.countAlive('warden') < this.posted + 3 * patrol) this.sendPatrol(this.rng.pick(people), far, patrol);
     const alive = this.countAlive('stray');
     if (alive >= this.strayCap || !far.length) return;
     const sp = this.rng.pick(far);
@@ -882,10 +883,10 @@ export class Raid {
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
-  /** Several people are looked for: with every wave comes a patrol of wardens, from the next of these places, and makes its round where one of them has been. 2.5: two or three. */
-  sendPatrol({ x, y }, far) {
+  /** Several people are looked for: with every wave comes a patrol of n wardens, from the next of these places, and makes its round where one of them has been. 2.5: two or three. */
+  sendPatrol({ x, y }, far, n) {
     const from = (s) => dist2(s.x * T, s.y * T, x, y), sp = far.reduce((p, q) => (from(q) < from(p) ? q : p)), zone = this.map.zoneAt(Math.floor(x / T), Math.floor(y / T))?.id ?? sp.zone;
-    for (let i = Math.floor(this.more.patrol + this.rng()); i > 0; i--) this.spawnAI('warden', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone, spawn: sp });
+    for (let i = Math.floor(n + this.rng()); i > 0; i--) this.spawnAI('warden', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone, spawn: sp });
   }
 
   /**

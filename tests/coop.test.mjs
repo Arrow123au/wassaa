@@ -47,7 +47,7 @@ test('more people meet more enemies in the world that is there for one', () => {
 
 test('a walk and a raid alone have nothing of it', () => {
   const one = start('port', 11), walk = start('port', 11, { party: 4, trial: true });
-  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, patrol: 0, boss: 1, guard: 1 }, RAID.strayCap]);
+  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, RAID.strayCap]);
   assert.equal(worldHash(one), worldHash(walk));
   one.state = 'play'; one.end('extracted', one.extracts[0]);
   for (const k of ['party', 'assists', 'near', 'helps', 'downs', 'home']) assert.ok(!(k in one.result), k);
@@ -82,6 +82,16 @@ test('with every wave comes a patrol of wardens: together, from out of sight, to
     for (let i = 0; i < 20; i++) { r.t = r.nextReinforce; r.updateReinforcements(); }
     const alive = r.countAlive('warden'); assert.ok(n === 1 ? alive === 0 : alive >= cap && alive < cap + most, `${map}, ${n} people: ${alive} wardens if nobody shoots them, ${cap} would do`);
   }
+});
+
+test('who is gone is not looked for any more: the patrols are as large as for those who are left, and nobody comes for the last one but those who come to one alone', () => {
+  const r = start('shipyard', 31, { party: 4, supply: false }), sizes = []; alone(r);
+  for (const gone of [null, 'dead', 'left', 'left']) {
+    if (gone) r.party[4 - sizes.length][gone] = true;
+    for (const a of r.enemies) if (a) a.dead = true;
+    const had = r.spawned, at = r.strayPoints[0]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements(); sizes.push(r.enemies.slice(had).filter((a) => a.faction === 'warden').length);
+  }
+  assert.deepEqual(sizes, [4, 3, 2, 1].map((n) => COOP.patrol[n]));
 });
 
 test('who falls is not yet dead: nothing is counted and nothing is to be had from him, until it is said; or he stands up again', () => {

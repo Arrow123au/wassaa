@@ -9,7 +9,7 @@
 //   An enemy is his number (a.n, Raid.enemies): it makes the man, his face and his gear (Raid.spawnAI), so nothing of that has to travel.
 //   NOTHING that comes in is trusted. link.js and codec.js have looked at who speaks, at form and range; here it is asked whether there is such a
 // thing, and whether whoever says he has opened it stands at it.
-import { COMBAT, NOISE, RAID, SUPPLY, TILE } from '../config.js';
+import { COMBAT, COOP, NOISE, RAID, SUPPLY, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { angleDiff, clamp, dist2, fmt } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
@@ -177,7 +177,7 @@ export class World {
   /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
   most() {
     const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, link?.raidTime ?? 0) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
-    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(raid.more.patrol));
+    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[raid.party.length]));
   }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }

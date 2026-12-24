@@ -127,7 +127,7 @@ export const COOP = {
   strays: [0, 0, 2, 4, 6],   // so many more are there from the start, and so many more may be alive at once
   rivals: [0, 0, 0, 1, 1],   // ... and so many more rivals, now and later
   wave: [1, 1, 0.8, 0.65, 0.55],                               // x the time between two waves of reinforcements
-  patrol: [0, 0, 2, 4, 5],                                     // so many wardens come with every wave, to where the people are
+  patrol: [0, 0, 2, 4, 5],                                     // so many wardens come with every wave, to where the people are: by how many of them are still in the raid
   boss: [1, 1, 1.6, 2.2, 2.8], guard: [1, 1, 1.25, 1.5, 1.75], // x their hit points
   // Down instead of dead as long as somebody else is up (raid/down.js): s until it is over, how often in a raid, px/s of whoever crawls, s of help, and how much of head and chest is back then;
   // alone: how much if there is nobody left to help because of the line
