@@ -53,14 +53,20 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
   const report = checkMap(shipyard);
   assert.ok(report.ok, report.errors.join('\n'));
   assert.deepEqual(report.warnings, []);
-  assert.deepEqual([map.id, map.name, map.w, map.h, shipyard.minLevel], ['shipyard', '黒崎造船所', 110, 84, 5]);
+  assert.deepEqual([map.id, map.name, map.w, map.h, shipyard.minLevel], ['shipyard', '黒崎造船所', 200, 160, 5]);
   assert.deepEqual(shipyard.zones.map((z) => [z.id, z.name, z.tier]), [
     ['steel', '鋼材置場', 1], ['gate', '資材搬入区', 1], ['foundry', '艤装工場', 2], ['cranes', 'クレーン軌道', 2], ['assembly', '船体組立棟', 3],
-    ['drydock', '第一乾ドック', 2], ['slipway', '南船台', 1], ['paintshop', '塗装・溶接棟', 2], ['mole', '艤装岸壁', 2]]);
+    ['drydock', '第一乾ドック', 2], ['slipway', '南船台', 1], ['paintshop', '塗装・溶接棟', 2], ['mole', '艤装岸壁', 2],
+    ['mould', '現図場', 2], ['propeller', '推進器棟', 2], ['chainworks', '製鎖工場', 2], ['rafts', '貯木場', 1],
+    ['towtank', '試験水槽', 2], ['subshed', '潜水艇庫', 3], ['bascule', '跳ね橋', 1], ['breakers', '解体浜', 2],
+    ['crewhuts', '工員宿舎', 1], ['scrap', '古鉄置場', 1], ['boilers', '汽缶置場', 1]]);
   assert.deepEqual(shipyard.extracts.map(({ rect, ...e }) => e), [
     { id: 'slip', name: '進水路', kind: 'always' }, { id: 'beacon', name: '防波堤灯台', kind: 'chance', p: 0.5 },
     { id: 'freight_gate', name: '資材搬出門', kind: 'paid', cost: 5000 },
-    { id: 'crane_barge', name: '起重機船', kind: 'switch', switchId: 'sw_flood', delay: 50 }]);
+    { id: 'crane_barge', name: '起重機船', kind: 'switch', switchId: 'sw_flood', delay: 50 },
+    { id: 'mooring', name: '沖の係船杭', kind: 'always' }, { id: 'timber_raft', name: '丸太いかだ', kind: 'chance', p: 0.5 },
+    { id: 'carrier', name: '資材運搬車', kind: 'switch', switchId: 'sw_bridge', delay: 55 }]);
+  assert.deepEqual(shipyard.switches[1], { id: 'sw_bridge', name: '橋の信号盤', x: 128, y: 130 });
 
   // 「水門制御盤は組立棟の南東」
   const hall = shipyard.zones.find((z) => z.id === 'assembly').rect, [panel] = shipyard.switches;
@@ -71,13 +77,23 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
 
   const force = {};
   for (const a of shipyard.aiSpawns) force[a.faction] = (force[a.faction] || 0) + a.n;
-  assert.deepEqual(force, { stray: 14, warden: 5, rival: 2 });
+  assert.deepEqual(force, { stray: 51, warden: 18, rival: 5 });
   assert.deepEqual([shipyard.boss.name, shipyard.boss.guards], ['鯨骨', 3]);
-  assert.ok(shipyard.playerSpawns.length >= 8);
+  assert.equal(shipyard.playerSpawns.length, 17);
 
   // the value of a raid hangs on this mix and on how much of it lies in which tier
   const kinds = {}, tiers = {};
-  for (const c of map.containers) { kinds[c.ch] = (kinds[c.ch] || 0) + 1; const t = map.tierAt(c.tx, c.ty); tiers[t] = (tiers[t] || 0) + 1; }
+  const allKinds = {}, allTiers = {};
+  for (const c of map.containers) {
+    const t = map.tierAt(c.tx, c.ty);
+    allKinds[c.ch] = (allKinds[c.ch] || 0) + 1;
+    allTiers[t] = (allTiers[t] || 0) + 1;
+    if (!inRect(c.tx, c.ty, shipyard.core)) continue;
+    kinds[c.ch] = (kinds[c.ch] || 0) + 1;
+    tiers[t] = (tiers[t] || 0) + 1;
+  }
+  assert.deepEqual(allKinds, { K: 67, F: 29, L: 48, M: 17, S: 10, W: 17, B: 31, X: 91 });
+  assert.deepEqual(allTiers, { 1: 92, 2: 168, 3: 50 });
   assert.deepEqual(kinds, { K: 21, F: 10, L: 15, M: 9, S: 5, W: 7, B: 12, X: 27 });
   assert.deepEqual(tiers, { 1: 28, 2: 62, 3: 16 });
 });
@@ -242,9 +258,9 @@ test('raids start fair and use all entry points; the supply crate lands where ev
       assert.ok(!map.blocksMove(Math.floor(a.x / T), Math.floor(a.y / T)));
     }
     assert.equal(n.boss, 1);
-    assert.equal(n.rival, 2);
-    assert.equal(n.warden, 5 + shipyard.boss.guards);
-    assert.ok(n.stray >= RAID.strayCap - 3 && n.stray <= RAID.strayCap - 2, n.stray + ' strays at the start');
+    assert.equal(n.rival, 5);
+    assert.equal(n.warden, 18 + shipyard.boss.guards);
+    assert.ok(n.stray >= shipyard.strayCap - 3 && n.stray <= shipyard.strayCap - 2, n.stray + ' strays at the start');
     if (seed > 60) continue;
     r.t = r.supplyDropAt;
     updateSupply(r, 0.1);

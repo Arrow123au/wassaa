@@ -47,7 +47,13 @@ const LIMITS = {
     // Leave room for the tug, the mooring off the old shoal and the channel between the two bridges.
     water: [[96, 4, 5, 55], [35, 80, 65, 8], [100, 72, 20, 6], [126, 72, 46, 6], [178, 72, 6, 6]],
   },
-  shipyard: original(110, 84),
+  shipyard: {
+    size: [200, 160], core: [110, 84], players: [16, 18], boxes: [295, 325], safes: [9, 11], bodies: [27, 35],
+    zones: [19, 21], exits: [2, 2, 1, 2], stray: [26, 30], warden: [11, 13], rivals: 5, floor: [17500, 21000],
+    // The crane barge and both channels. Only the bascule crosses the southern channel.
+    water: [[104, 12, 5, 52], [110, 5, 4, 67], [114, 44, 8, 28], [23, 84, 27, 8],
+      [57, 76, 65, 16], [113, 92, 9, 26], [113, 124, 9, 36]],
+  },
   cape: original(114, 86),
 };
 
