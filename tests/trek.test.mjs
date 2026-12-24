@@ -16,6 +16,7 @@ import { PLAN, check, size } from '../tools/stockcheck.mjs';
 /** Finished modules and their page in the 図鑑: [module, page, number of items, sha-256 of the page]. Every pull request adds one line and never changes an older one. */
 const DONE = [
   ['book', '!011', 24, '44aa21ebf2162d2e918518a217ced84d2bba352356001fbefdd4e0e608c414ff'],
+  ['field', '!012', 216, 'f738aa86d29d8e25781f157e75680342657be7fdfe6fbf947bd1a2dbd053a4fe'],
 ];
 
 test('every finished module keeps its quotas, and nothing in it is a copy of another thing', () => {
