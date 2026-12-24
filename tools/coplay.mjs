@@ -37,7 +37,7 @@ const LINES = [{ rtt: 60, jitter: 10, loss: 0 }, { rtt: 120, jitter: 30, loss: 1
 export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, fps, host = -1, until = Infinity, step } = {}) {
   clearAll();
   const r = makeRng(seed * 6151 + n), time = handClock(), bus = memoryBus(), now = () => time.now() / 1000, seats = Array.from({ length: n }, (_, i) => 'peer' + i);
-  const w = { map, seed, n, now, pages: [], page: null, bad: [], notes: [], two: Infinity, bus, time };                 // (two: since when two pages think for the enemies, each for its own)
+  const w = { map, seed, n, line, now, pages: [], page: null, bad: [], notes: [], two: Infinity, bus, time };                 // (two: since when two pages think for the enemies, each for its own)
   const say = (what, p = w.page) => w.bad.push('t ' + now().toFixed(1) + (p ? ' P' + (p.me + 1) : '') + ' ' + what);
   const within = (p, f) => { const was = w.page; w.page = p; try { f(); } catch (e) { say('exception: ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | ')); } w.page = was; };
   const cry = console.error; console.error = (...x) => say('error: ' + x.map((e) => (e?.stack || String(e)).split('\n').slice(0, 4).join(' | ')).join(' '));
@@ -76,7 +76,7 @@ const key = (e) => e.n + e.man;
  */
 function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], helped: new Set(), deaths: [], paid: 0, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
+  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], paid: 0, pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
@@ -86,18 +86,22 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     p.hash = n > 1 ? worldHash(raid) : 0; p.credits = raid.profile.credits; p.own = new Set(allItems(raid.playerGrids(true)).map((it) => it.u));
     // Whose kill is it, and who has done his part? Asked where it is booked: each kill once, on one page, and what the page that thinks for the enemies says of the others on theirs.
     raid.kill = (a, ...more) => {
-      const had = sum(raid.stats.kills), part = sum(raid.stats.assists), up = !a.dead || a.fallen, own = raid.world === 'own', { lying } = raid;
+      const had = sum(raid.stats.kills), part = sum(raid.stats.assists), any = had + part + sum(raid.stats.near), up = !a.dead || a.fallen, own = raid.world === 'own', { lying } = raid;
       Raid.prototype.kill.call(raid, a, ...more);
       if (a === raid.player && up && a.dead) p.death = { at: w.now(), left: lying ? lying.left : null };
       if (a.kind !== 'ai') return;
       const e = { n: a.n, man: a.faction + (a.info?.reinforcement ? '+' : ''), at: w.now(), me };
       if (sum(raid.stats.kills) > had) p.booked.push(e);
       if (sum(raid.stats.assists) > part) p.helped.add(key(e));
+      const times = sum(raid.stats.kills) + sum(raid.stats.assists) + sum(raid.stats.near) - any;
+      if (times > 1 || (times && p.counted.has(e.n))) say('enemy ' + key(e) + ' is counted ' + (times > 1 ? times + ' times at once' : 'once more'), p); else if (times) p.counted.add(e.n);
+      if (up && !p.felled.has(e.n)) p.felled.set(e.n, e.at);
       if (own && up && a.dead) p.deaths.push({ ...e, apart: out(p, e.at) || w.now() - w.two > 1.5, by: a.slayer?.kind === 'player' ? a.slayer.seat : null, helpers: raid.party.map((x) => x.seat).filter((s) => partOf(a, s)) });
     };
     p.co = n > 1 ? new CoRaid({ raid, go: { room: p.room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: p.clock, date: () => 1.7e12 + w.time.now() }) : null;
     p.mine('raid_end', (e) => { p.result = e.result; p.ended = w.now(); });
-    p.mine('fall', () => p.falls++); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
+    p.mine('toss', (e) => { const g = raid.thrown.at(-1); if (e.phase === 'out') p.thrown.push({ who: e.a.kind === 'player' ? 'P' + (e.a.seat + 1) : 'enemy ' + e.a.n, foe: e.a.n, own: raid.isMe(e.a) || (e.a.kind === 'ai' && raid.world === 'own'), x: g.tx, y: g.ty, at: w.now() }); });
+    p.mine('fall', (e) => { p.falls++; p.felled.set(e.a.n, w.now()); }); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
     p.mine('ui_buy', (e) => { p.paid += e.ex.cost || 0; p.tolls = [...(p.tolls || []), e.ex.id]; });
     p.mine('up', (e) => w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')));
     hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, on: p.mine });
@@ -189,12 +193,14 @@ function checks(w, say) {
         const x = h.raid.enemies[i], y = g.raid.enemies[i], tell = () => 'enemy ' + (i + 1) + ' (' + (x || y)?.faction + ') is ' + stands(y) + ', and where the host is, ' + stands(x);
         same(' foe' + i, () => stands(x) !== stands(y) && h.raid.state === 'play', 5, tell);
         same(' foeat' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.hypot(x.x - y.x, x.y - y.y) > 6 * T, 4, () => tell() + ', ' + Math.round(Math.hypot(x.x - y.x, x.y - y.y) / T) + ' m from there');
+        same(' foehp' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.abs(x.hp - y.hp) > 0.2 * x.maxHp && h.raid.state === 'play', 3, () => tell() + ', and has ' + y.hp.toFixed(0) + ' HP instead of ' + x.hp.toFixed(0));
         same(' foebody' + i, () => stands(x) === 'dead' && stands(y) === 'dead' && !!x.loot && !!y.loot && Math.hypot(x.x - y.x, x.y - y.y) > 3 * T, 6, () => tell() + ', his body ' + Math.round(Math.hypot(x.x - y.x, x.y - y.y) / T) + ' m from there');
       }
       if (tie) g.co.world.things.forEach((t, k) => { const o = h.co.world.things[k]; same(' thing' + k, () => t.is() !== o.is() && h.raid.state === 'play', 8, () => t.type + ' ' + t.n + ' is ' + (t.is() ? 'open' : 'closed') + ' here only'); });
       if (plays(g)) for (const q of w.pages) if (q !== g && q.raid) {
         const a = g.raid.party[q.me], life = lifeOf(q), here = a.dead ? 'dead' : a.left ? 'left' : a.down ? 'down' : 'up', fine = q.closed || q.hung ? w.now() > q.shaky && a.left | a.dead : there(q);
         lasts(g.me + ' life' + q.me, (q.closed ? !q.co.alone : there(q)) && life !== here, q.closed || q.hung ? 60 : 8, () => who(q) + ' is ' + here + ', but ' + life, g);
+        lasts(g.me + ' hp' + q.me, fine && plays(q) && life === 'up' && here === 'up' && Math.abs(a.hp / a.maxHp - q.raid.player.hp / q.raid.player.maxHp) > 0.2, 4, () => who(q) + ' has ' + a.hp.toFixed(0) + ' HP here instead of ' + q.raid.player.hp.toFixed(0), g);
         lasts(g.me + ' mate' + q.me, fine && plays(q) && life === 'up' && here === 'up' && Math.hypot(a.x - q.raid.player.x, a.y - q.raid.player.y) > 6 * T, 4, () => who(q) + ' stands ' + Math.round(Math.hypot(a.x - q.raid.player.x, a.y - q.raid.player.y) / T) + ' m from where he is', g);
       }
     }
@@ -208,6 +214,7 @@ function checks(w, say) {
         if (left === null && p.raid.stats.downs < 2 && could.length && p.raid.timeLeft > 0) say('died without falling down first, though ' + could.map(who).join(' and ') + ' was up', p);
       }
       if (player.down !== !!p.wasDown) { p.wasDown = player.down; if (!player.down) p.upAt = w.now(); }
+      const { dmgTaken } = p.raid.stats; if (!player.down) p.pain = null; else if (p.pain === null) p.pain = dmgTaken; else if (dmgTaken > p.pain + 0.5) { say('is hurt while he lies there: ' + (dmgTaken - p.pain).toFixed(0), p); p.pain = dmgTaken; }
       lasts(p.me + ' lies', player.down && !p.asleep && !p.closed, 150, () => 'lies there for ever', p);
     }
   };
@@ -226,6 +233,10 @@ function reckon(w, say) {
   for (const [k, l] of told) for (const d of l) {
     if (d.by !== null && !booked.has(k) && hears(d.by, d.at)) odd(d.apart, 'enemy ' + k + ' is booked by nobody; he has died: ' + said(k));
     for (const h of d.helpers) if (d.by !== null && h !== d.by && hears(h, d.at) && !pages[h].helped.has(k) && !(booked.get(k) || []).some((e) => e.me === h)) odd(d.apart, 'P' + (h + 1) + ' has helped with enemy ' + k + ', but does not know it; he has died: ' + said(k));
+  }
+  // Whatever is thrown flies on every page, on a line that takes less than 2 s for it (js/net/coraid.js BYGONE); only not where he who throws it has fallen in that very moment.
+  if (calm && w.line.rtt <= 200) for (const p of on_) for (const x of p.thrown) if (x.own) for (const q of on_) {
+    if (q !== p && hears(q.me, x.at) && !(q.felled.get(x.foe) < x.at + 1) && !q.thrown.some((y) => y.who === x.who && Math.abs(y.at - x.at) < 3 && Math.hypot(y.x - x.x, y.y - x.y) < 2 * T)) say('has never seen what ' + x.who + ' threw at t ' + x.at.toFixed(1), q);
   }
   // what everybody has is his own, and each thing is there once
   const whose = new Map();

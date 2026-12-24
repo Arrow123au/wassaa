@@ -7,6 +7,7 @@ import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
 import { newItem } from '../js/game/itemutil.js';
 import { counts } from '../js/raid/party.js';
+import { showThrow } from '../js/raid/throw.js';
 import { together } from '../tools/coplay.mjs';
 
 const BAD = { rtt: 320, jitter: 60, loss: 1, oneLine: true, stall: 3 }, adds = (x) => assert.deepEqual(x.bad, [], `${x.map} ${x.seed}, ${x.n} people`);
@@ -39,6 +40,11 @@ test('what does not add up is noticed', () => {
     'is off by': (w) => { w.pages[1].co.follow = () => {}; w.pages[1].raid.t += 5; },
     'P1 stands': (w) => { w.pages[1].co.show = () => {}; const [a] = w.pages[1].raid.party; a.x += 60 * TILE; },
     'could not think': (w) => { w.pages[0].raid.enemies[0].brainError = true; },
+    'HP instead of': (w) => { Object.defineProperty(w.pages[1].raid.enemies.find((e) => !e.dead), 'hp', { get: () => 5, set() {} }); },
+    'HP here instead of': (w) => { Object.defineProperty(w.pages[1].raid.party[0], 'hp', { get: () => 40, set() {} }); },
+    'is counted once more': (w) => { const [h] = w.pages, a = h.raid.enemies.find((e) => !e.dead); w.page = h; h.raid.kill(a, h.raid.player); a.dead = false; h.raid.kill(a, h.raid.player); w.page = null; },
+    'has never seen what P1 threw': (w) => { const [h, g] = w.pages, a = h.raid.player; g.co.thrown = () => {}; w.page = h; showThrow(h.raid, a, { id: 'th_frag_tin', x: a.x, y: a.y, tx: a.x + 90, ty: a.y, fuse: 3 }, 0); w.page = null; },
+    'is hurt while he lies there': (w) => { strike(w, 1); let n = 0; Object.defineProperty(w.pages[1].raid.stats, 'dmgTaken', { get: () => n++, set() {} }); },
   };
   for (const [says, does] of Object.entries(cases)) {
     const x = together('port', 7, { n: 2, fps: 15, until: 16, step: once((w) => w.now() > 6, does) });
