@@ -58,7 +58,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | コントローラーだけで遊ぶ E2E（5つの画面サイズ。すべての画面で、押せる物のすべてに枠が届くか） | `node tests/pad.e2e.mjs` |
 | セーブ同期 E2E、2つのタブで開いたときの E2E | `node tests/sync.e2e.mjs`、`node tests/tabs.e2e.mjs` |
 | 回線を確かめる画面 E2E（2つのページ。部屋は `tests/fakeroom.mjs` が代わりをする） | `node tests/line.e2e.mjs` |
-| 仲間と歩く E2E（部屋で集まる、2つのページで同じマップを歩く、仲間の見え方） | `node tests/coop.e2e.mjs`、`node tests/walk.e2e.mjs`、`node tests/mates.e2e.mjs` |
+| 仲間と歩く E2E（3人が集まって歩いて部屋へ戻るまで、部屋、2つのページで同じマップを歩く、仲間の見え方） | `node tests/together.e2e.mjs`、`coop.e2e.mjs`、`walk.e2e.mjs`、`mates.e2e.mjs`（どれも `tests/`） |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
 | 更新案内・作業台・図鑑、調査、地域限定の幻、漂着物の交換、「詰めて取る」の E2E | `node tests/release.e2e.mjs`、`dive.e2e.mjs`、`tide.e2e.mjs`、`salvage.e2e.mjs`、`repack.e2e.mjs`（どれも `tests/`） |
 | 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |

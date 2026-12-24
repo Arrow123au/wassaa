@@ -410,7 +410,7 @@ PS5 の DualSense を基準に作った。Xbox や Switch のコントローラ�
 - 分かれているあいだに世界を1人で動かしていたページが戻ると、敵が、ほかの人の所での場所へ飛ぶ。自分の所でだけ倒れた敵は、起き上がる。
 - 倒れている仲間（`down`）の人形は、まだ立って見える。試し歩きでは誰も倒れない。
 - 同じ通行料を2人がほぼ同時に払うと、2人とも減る。試し歩きのクレジットは写しなので害はない。
-- 試験：`tests/lobby.test.mjs`・`coraid.test.mjs`・`coworld.test.mjs`（node）、`tests/coop.e2e.mjs`（部屋）・`walk.e2e.mjs`（2つのページで歩く）・`mates.e2e.mjs`（見え方）。1人のレイドが変わっていないことは、同じ種の自動プレイを前の版と比べて確かめる。
+- 試験：`tests/lobby.test.mjs`・`coraid.test.mjs`・`coworld.test.mjs`（node）、`tests/together.e2e.mjs`（3人で通し）・`coop.e2e.mjs`（部屋）・`walk.e2e.mjs`（2つのページで歩く）・`mates.e2e.mjs`（見え方）。1人のレイドが変わっていないことは、同じ種の自動プレイを前の版と比べて確かめる。
 
 ## 19. 大きい画面（`js/core/scale.js`, `css/large.css`）
 

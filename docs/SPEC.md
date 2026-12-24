@@ -74,7 +74,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
 | js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): rooms, what is said and when, who leads, the test of the line |
-| js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs | core | meeting before a walk together: open rooms, my room, ready, the common start |
+| js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs, tests/together.e2e.mjs | core | meeting before a walk together: open rooms, my room, ready, the common start |
 | js/net/coraid.js, js/net/coworld.js, tests/coraid.test.mjs, tests/coworld.test.mjs, tests/walk.e2e.mjs | core | the people and the world of a raid that several pages share |
 | js/ui/matesui.js, tests/mates.e2e.mjs | core | how the others are shown in a raid: list, ring and name, pins, map, lines, the state of the line |
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
