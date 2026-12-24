@@ -396,6 +396,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 #scr-hub .dp-coop:disabled .nw-ic .ic { color: var(--mist-2); }
 .rm-lg .dp.crew { grid-template-rows: minmax(0, max-content) auto auto minmax(0, 1fr); }
 .rm-lg .dp.crew .dp-left, .rm-lg .dp.crew.apart .dp-side { grid-row: 1 / span 4; }
+@media (max-height: 680px) { @container (max-width: 479px) { .rm-lg .dp.crew .dp-ex-wrap .dp-sub { display: none; } .rm-lg .dp.crew .dp-map-body { --pic: 26cqw; } } }   /* the smallest tablet lying in a browser: the heading and a part of the picture make room for what the radio knows */
 @container (min-width: 480px) { .dp.crew .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 609px, 145px)); } }   /* the row takes its share of the height */
 @container (min-width: 600px) { .dp.crew .dp-map-body { --pic: min((100cqw - 320px) * .75, max(100 * var(--vh) - 609px, 145px), 240px); } }
 @media (orientation: portrait) { @container (max-width: 419px) {   /* upright phones: time and weather share a line where both fit; beside 仲間と歩く the picture and the heading make room for what the radio knows */
