@@ -1,0 +1,371 @@
+// node --test tests/coraid.test.mjs — people on several pages in one raid (js/net/coraid.js): two to four real raids over the stand-in for the room
+// (fakeroom.mjs) and a clock moved by hand. Every page has a clock, a profile and frames of its own. The world of the enemies and doors is
+// coworld.js and has tests of its own; where that file exists it plays along here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PLAYER } from '../js/config.js';
+import { clearAll, on } from '../js/core/events.js';
+import { angleDiff, makeRng } from '../js/core/util.js';
+import { ITEMS } from '../js/data/items.js';
+import { MAPS } from '../js/data/maps.js';
+import { gunDef, partFits } from '../js/game/gun.js';
+import { newItem } from '../js/game/itemutil.js';
+import { newProfile } from '../js/game/profile.js';
+import { numberOf, throwNumber } from '../js/net/catalog.js';
+import { TICKS } from '../js/net/codec.js';
+import { CoRaid, canBegin, fetchWorld, partyRaid } from '../js/net/coraid.js';
+import { worldHash } from '../js/raid/party.js';
+import { handClock, makeRoom, memoryBus } from './fakeroom.mjs';
+
+await fetchWorld();
+const NAMES = ['ミナト', 'シオ', '', 'トバリ'], JUMP = 12;
+const hands = () => { const set = new Set(); return { set, state: { move: { x: 0, y: 0 }, aim: { x: 0, y: 0 } }, pressed: (k) => set.delete(k) }; };
+const profile = (more = {}) => { const p = newProfile(); p.flags.tutorial = false; p.level = 10; return Object.assign(p, more); };
+const median = (l, q = 0.5) => (l.length ? Float64Array.from(l).sort()[Math.min(l.length - 1, Math.floor(l.length * q))] : 0);
+
+/** Goes about as people do: stands, sneaks, walks, runs, turns off, and where a wall is in the way somewhere else. */
+function wanderer(rng, dt) {
+  let left = 0, dir = rng.range(0, 6.28), how = 'walk', stuck = 0;
+  return ({ raid, input: { state } }) => {
+    left -= dt; stuck = how !== 'stand' && raid.player.speed < PLAYER.speed[how] * 0.6 ? stuck + dt : 0;
+    if (left <= 0 || stuck > 0.4) { how = stuck > 0.4 ? 'walk' : rng.weighted([['stand', 1], ['sneak', 1], ['walk', 4], ['sprint', 4]]); dir = stuck > 0.4 ? rng.range(0, 6.28) : dir + rng.range(-1.2, 1.2); left = rng.range(0.5, 3); stuck = 0; }
+    const v = how === 'stand' ? 0 : 1;
+    state.move.x = Math.cos(dir) * v; state.move.y = Math.sin(dir) * v; state.sprint = how === 'sprint'; state.sneak = how === 'sneak';
+  };
+}
+const gaitOf = (a) => (a.sneaking ? 'sneak' : !a.moving ? 'stand' : a.sprinting ? 'sprint' : 'walk');
+
+/**
+ * n pages in one room. page: { me, raid, co, room, input, bot, on, way: where he was, frame by frame }; on = false: no frame of it runs any more.
+ * kit(loadout, seat): what he takes along; late: s after which a seat begins. run(s, each): everybody's frames, one page after the other.
+ */
+function walk(n, { map = 'port', seed = 7, net = {}, fps = 60, kit = () => {}, late = [], bots = true, limit } = {}) {
+  clearAll();
+  const time = handClock(), bus = memoryBus(), rand = makeRng(seed + 99), rng = makeRng(seed), seats = NAMES.slice(0, n).map((_, i) => 'peer' + i), dt = 1 / fps;
+  const now = () => time.now() / 1000, w = { pages: [], page: null, log: [], now, dt, bus };
+  for (let me = 0; me < n; me++) {
+    const p = profile(); kit(p.loadout, me);
+    const skew = me ? rng.range(0, 3000) : 1500, room = makeRoom({ bus, clock: time, peer: seats[me], net, rand });
+    const page = { me, room, skew, profile: p, input: hands(), on: true, way: [], bot: bots ? wanderer(makeRng(seed * 31 + me), dt) : null, raid: null, co: null };
+    page.begin = () => {
+      page.raid = partyRaid(p, { map, seed, party: n, seat: me, trial: true }, { quiet: 5, timeLimit: limit });
+      page.co = new CoRaid({ raid: page.raid, go: { room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: () => now() + skew, date: () => 1.7e12 + time.now() });
+    };
+    w.pages.push(page); if (!late[me]) page.begin();
+  }
+  for (const k of ['mate', 'shot', 'toss', 'step']) on(k, (e) => w.log.push({ me: w.page?.me, at: now(), k, e, seat: e.a?.seat, phase: e.phase }));
+  w.run = (s, each) => {
+    for (const end = now() + s; now() < end - 1e-9;) for (const p of w.pages) {
+      time.run(1000 / fps / n);
+      if (!p.on || now() < (late[p.me] || 0)) continue;
+      w.page = p;
+      if (!p.raid) p.begin();
+      p.bot?.(p); p.co.frame(dt); p.raid.update(dt, p.input);
+      p.way.push({ t: now(), x: p.raid.player.x, y: p.raid.player.y, gait: gaitOf(p.raid.player) });
+      each?.(p); w.page = null;
+    }
+  };
+  /** What page me has been told about the people: ['out 0', 'alone' …] */
+  w.told = (me) => w.log.filter((l) => l.me === me && l.k === 'mate').map((l) => l.phase + (l.seat === undefined ? '' : ' ' + l.seat));
+  w.mate = (me, seat) => w.pages[me].raid.party[seat];
+  return w;
+}
+/** Where he was at t. */
+function at(way, t) {
+  let i = way.length - 1; while (i > 0 && way[i].t > t) i--;
+  const a = way[i], b = way[i + 1], k = b ? Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))) : 0;
+  return { x: a.x + ((b || a).x - a.x) * k, y: a.y + ((b || a).y - a.y) * k, gait: a.gait };
+}
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** On the line a clock begins anew after 2 ** 18 ticks (codec.js): so many s ago is meant. */
+const ago = (s) => ((s % LAP) + LAP) % LAP, LAP = 2 ** 18 / TICKS;
+
+/** Walks on for so long and compares what every page shows with where they are: now: px from the place of this moment; then: px from the place of the
+ *  moment that is shown. jumps: frames with a step over 12 px; walls: frames inside one; statue: share of the frames in which he stood and should not have. */
+function look(w, s) {
+  const r = { now: [], then: [], frames: 0, jumps: 0, worst: 0, walls: 0, moving: 0, statue: 0, gait: 0 }, was = new Map();
+  w.run(s, (p) => {
+    for (const { a, m } of p.co.others) {
+      const { way, skew } = w.pages[a.seat], t = w.now() - ago(w.now() + skew - m.play.t), real = at(way, t), before = at(way, t - 0.25), key = p.me * 9 + a.seat, h = was.get(key) || [];
+      was.set(key, h); r.frames++;
+      if (gaitOf(a) === real.gait) r.gait++;
+      if (h.length) { const step = far(a, h[h.length - 1]); if (step > JUMP) r.jumps++; r.worst = Math.max(r.worst, step); }
+      h.push({ x: a.x, y: a.y }); if (h.length > 0.25 / w.dt) h.shift();
+      if (far(real, before) > 12) { r.moving++; r.now.push(far(a, at(way, w.now()))); r.then.push(far(a, real)); if (h.length > 0.2 / w.dt && far(a, h[0]) < 2) r.statue++; }
+      const q = p.raid.map.moveCircle(a.x, a.y, a.r - 1, 0, 0); if (far(a, q) > 0.5) r.walls++;
+    }
+  });
+  return r;
+}
+const report = (t, name, r, w) => t.diagnostic(`${name}: from where he is now ${median(r.now).toFixed(0)} px, 95 of 100 within ${median(r.now, 0.95).toFixed(0)}; from where he was then ${median(r.then).toFixed(1)}, `
+  + `${median(r.then, 0.95).toFixed(1)}, at most ${median(r.then, 1).toFixed(0)}; steps over ${JUMP} px ${r.jumps} of ${r.frames} frames, the longest ${r.worst.toFixed(1)}; in walls ${r.walls}; standing wrongly ${(100 * r.statue / r.moving).toFixed(2)} %; `
+  + `gait ${(100 * r.gait / r.frames).toFixed(1)} %; clock ${w.pages.slice(1).map((p) => (p.raid.t - w.pages[0].raid.t).toFixed(2)).join(' ')} s; ${JSON.stringify(w.pages[1].co.report())}`);
+
+// ------------------------------------------------------------------ the raid
+test('the raid of a room: the same world on every page, whoever plays there, and his save stays as it is', () => {
+  const kit = newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } }), hurt = { hp: { ...newProfile().body?.hp, head: 1 }, frac: ['legL'], w: 40, e: 40, at: 1 };
+  const one = profile({ inRaid: { at: 5 }, rumor: { id: 'x', map: 'port', lock: 'y', until: 9 }, body: hurt }), two = profile({ level: 40, xp: 9e5 });
+  one.flags.dive = { id: 'd', pages: {} }; one.loadout.primary = kit;
+  const text = JSON.stringify(one);
+  for (const map in MAPS) {
+    const go = { map, seed: 4711, party: 3, trial: true }, a = partyRaid(one, go), b = partyRaid(two, { ...go, seat: 2 }), [h, novice, other] = [a, partyRaid(newProfile(), { ...go, seat: 1 }), partyRaid(two, { ...go, seed: 4712 })].map(worldHash);
+    assert.ok(a.trial && a.party.length === 3 && b.player.seat === 2 && a.player.inv.primary.id === 'ar_kestrel', map);
+    assert.ok(h === worldHash(b) && h === novice && h !== other, map + ': one world for all, another seed another one');
+    assert.ok(a.profile !== one && !a.profile.inRaid && !a.profile.rumor && !a.profile.flags.dive && a.player.hp === a.player.maxHp && a.profile.settings === one.settings, map + ': a copy, without what the next real raid has');
+    a.player.inv.primary.ld.n = 0; a.profile.xp = 1; for (let i = 0; i < 30; i++) a.update(1 / 30, hands());
+  }
+  assert.equal(JSON.stringify(one), text);
+});
+
+test('what cannot be begun is not begun', () => {
+  const go = { room: {}, seats: ['a', 'b'], me: 1, raid: 0, map: 'port', seed: 1 };
+  assert.ok(canBegin(go) && canBegin({ ...go, seats: ['a', 'b', 'c', 'd'], raid: 63, seed: 2 ** 31 - 1 }));
+  for (const bad of [{ room: null }, { seats: ['a'] }, { seats: 'ab' }, { seats: ['a', 'a'] }, { seats: ['a', ''] }, { seats: ['a', 7] }, { seats: ['a', 'b', 'c', 'd', 'e'] }, { me: 2 }, { me: -1 }, { me: '1' }, { me: 0.5 }, { raid: 64 }, { raid: -1 }, { raid: null },
+    { map: 'nowhere' }, { map: '__proto__' }, { map: null }, { seed: 0 }, { seed: 1.5 }, { seed: NaN }, { seed: '7' }, { seed: 2 ** 31 }]) assert.ok(!canBegin({ ...go, ...bad }), JSON.stringify(bad));
+  assert.ok(!canBegin() && !partyRaid(profile(), { map: 'nowhere', seed: 1, party: 2 }) && !partyRaid(profile(), { map: 'port', seed: 1, party: 1 }) && !partyRaid(profile(), { map: 'port', seed: 1, party: 5 }));
+});
+
+// ------------------------------------------------------------------ where they are shown
+test('two on a good line: close behind where they are, without a jump, on their feet, by one clock', (t) => {
+  const w = walk(2, { net: { latency: 90, jitter: 15, loss: 0.02, stall: 0.01 } });
+  w.run(1.5);
+  const r = look(w, 45); report(t, '90 ms', r, w);
+  assert.ok(median(r.then, 0.99) < 40 && median(r.now, 0.95) < 60, 'where he was a moment ago');
+  assert.ok(r.jumps === 0 && r.walls === 0 && r.statue / r.moving < 0.02 && r.gait / r.frames > 0.9);
+  const [a, b] = w.pages.map((p) => p.raid), { link } = w.pages[1].co;
+  assert.ok(Math.abs(a.t - b.t) < 0.3 && Math.abs(b.t - link.raidTime) < 0.1, 'the clocks agree: ' + (a.t - b.t));
+  assert.deepEqual([w.told(0), w.told(1)], [[], []]);
+  assert.deepEqual([w.mate(0, 1).name, w.mate(1, 0).name, a.line.state, b.line.trial], ['シオ', 'ミナト', 'ok', true]);
+  const q = w.pages[1].co.report(); assert.ok(q.rtt > 170 && q.rtt < 280 && q.rate > 10.5 && q.rate < 13 && q.gaps === 0, JSON.stringify(q));
+});
+
+test('four on a bad line, and on a phone that draws 30 pictures a second', (t) => {
+  for (const [n, map, fps] of [[4, 'refinery', 60], [2, 'shipyard', 30]]) {
+    const w = walk(n, { map, fps, net: { latency: 250, jitter: 40, loss: 0.02, stall: 0.01 } });
+    w.run(3);
+    const r = look(w, 30); report(t, '250 ms, ' + n + ' people, ' + fps + ' fps', r, w);
+    assert.ok(median(r.then, 0.99) < 40 && median(r.now, 0.95) < 120);
+    assert.ok(r.jumps === 0 && r.walls === 0 && r.statue / r.moving < 0.02 && r.gait / r.frames > 0.9);
+    for (const p of w.pages.slice(1)) assert.ok(Math.abs(p.raid.t - p.co.link.raidTime) < 0.15, 'by the clock of the host, as it is shown here');
+  }
+});
+
+test('whoever begins a moment later stands at the entry until then, and is in time soon', () => {
+  const w = walk(3, { net: { latency: 90, jitter: 15 }, late: [0, 0.4, 0.9] });
+  w.run(0.8); assert.ok(far(w.mate(0, 2), partyRaid(profile(), { map: 'port', seed: 7, party: 3, trial: true }).party[2]) < 1);
+  w.run(20);
+  const [a, b, c] = w.pages.map((p) => p.raid.t);
+  assert.ok(Math.abs(a - b) < 0.3 && Math.abs(a - c) < 0.3, [a, b, c].join());
+  assert.deepEqual([0, 1, 2].map(w.told), [[], [], []]);
+  assert.ok(w.pages.every((p) => p.co.others.every((o) => o.m.state)));
+});
+
+test('what is late while the raid still loads is soon made up for: the words of the others, and my own clock', () => {
+  for (const net of [{ latency: 90, jitter: 10 }, { latency: 250, jitter: 40, loss: 0.02 }]) {
+    const w = walk(2, { net }), [, b] = w.pages, { link } = b.co, { play } = link.mates[0], { post } = w.bus, wait = [];
+    w.bus.post = (m) => { wait.push(m); if (w.now() > 0.6) for (const x of wait.splice(0)) post(x); };       // both pages are busy with their first pictures, and what they say and hear waits
+    w.run(0.05); b.on = false; w.run(1); b.on = true;
+    w.run(2); assert.ok(play.lag - play.best < 0.3 && Math.abs(b.raid.t - link.raidTime) < 0.15, `later than the line needs by ${play.lag - play.best}, his clock by ${b.raid.t - link.raidTime}`);
+    const r = look(w, 4); assert.ok(r.jumps === 0 && median(r.now, 0.95) < (net.latency > 200 ? 120 : 60), 'from where he is now ' + median(r.now, 0.95));
+  }
+});
+
+test('where a door is still closed here he does not stand in it for ever', () => {
+  const w = walk(2, { bots: false, net: { latency: 60 } }), [a] = w.pages;
+  w.run(1);
+  const { map } = a.raid, p = a.raid.player, m = w.mate(1, 0), was = map.moveCircle;
+  w.pages[1].raid.map.moveCircle = function (x, y, r, dx, dy) { const q = was.call(this, x, y, r, dx, dy); if (x < p.x + 20 && q.x > p.x - 20 && dx > 0) q.x = Math.min(q.x, m.x); return q; };
+  const x0 = p.x; p.x += 60; w.run(1.2);
+  assert.ok(Math.abs(m.x - p.x) < 1, 'he went through on his page: ' + (m.x - x0));
+});
+
+// ------------------------------------------------------------------ what they wear and do
+const SILENCER = Object.values(ITEMS).find((d) => d.type === 'part' && d.sup && partFits('ar_kestrel', d));
+const first = (type, tier) => newItem(Object.values(ITEMS).find((d) => d.type === type && d.tier === tier).id);
+test('he is seen with his guns, his plates and his bag, and with what he takes in hand', () => {
+  const kit = (l, me) => { if (me) return; l.primary = newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 }, p: { [SILENCER.slot]: SILENCER.id } }); l.armor = first('armor', 4); l.helmet = first('helmet', 3); };
+  const w = walk(2, { bots: false, kit, net: { latency: 90, jitter: 15, loss: 0.02 } }), [a] = w.pages;
+  w.run(2.5);
+  const p = a.raid.player, m = w.mate(1, 0);
+  const same = (why) => assert.deepEqual([m.inv.primary?.id, m.inv.secondary?.id, !!gunDef(m.activeWeapon()).sup, m.wi, m.armorTier, m.helmetTier, m.packSize, m.lamp, m.laser, m.aiSkill],
+    [p.inv.primary?.id, p.inv.secondary?.id, !!gunDef(p.activeWeapon()).sup, p.wi, p.armorTier, p.helmetTier, p.packSize, p.lamp, p.laser, p.aiSkill], why);
+  same('at the start'); assert.ok(m.armorTier === 4 && m.helmetTier === 3 && gunDef(m.inv.primary).sup && Math.abs(m.loud - p.loud) < 0.6);
+  a.input.set.add('swap'); w.run(2); assert.equal(p.wi, 1); same('the other gun');
+  p.inv.primary = null; p.inv.armor = null; p.syncFromInv(); w.run(2.5); same('without them');
+  p.lamp = 2; p.laser = !p.laser; w.run(0.6); same('light');
+});
+
+test('what his hands do: the word beside his name, and the sounds that belong to it', () => {
+  const w = walk(2, { bots: false, net: { latency: 90 } }), [a, b] = w.pages, r = a.raid, p = r.player, m = w.mate(1, 0), heard = [], make = b.raid.emitNoise;
+  b.raid.emitNoise = function (x, y, rad, kind, src) { if (src === m) heard.push([kind, Math.round(rad), Math.round(far({ x, y }, p))]); return make.call(this, x, y, rad, kind, src); };
+  w.run(1);
+  p.activeWeapon().ld.n = 1; a.input.set.add('reload'); w.run(0.5); assert.equal(m.doing, 'reload');
+  w.run(4); assert.equal(m.doing, '');
+  assert.deepEqual(heard, [['reload', 90, 0]], 'once, and not louder than it is');
+  heard.length = 0;
+  for (const [kind, rad] of [['loot', 110], ['force', 700], ['heal', 60], ['door', 300], ['step', 200], ['switch', 500], ['impact', 200]]) r.emitNoise(p.x, p.y, rad, kind, p);
+  r.emitNoise(p.x, p.y, 500, 'loot', w.mate(0, 1));
+  w.run(1);
+  assert.deepEqual(heard.map((x) => x[0]), ['loot', 'force', 'heal'], 'only what the other page cannot make itself, and only mine');
+  r.signal.phase = 'receiving'; p.x = r.signal.radio.x; p.y = r.signal.radio.y; w.run(0.6); assert.equal(m.doing, 'radio');
+  r.looting = { type: 'container', obj: {}, grid: { items: [] } }; r.updateLooting = () => {}; w.run(0.5); assert.equal(m.doing, 'search');
+});
+
+test('every shot and every throw is there once, where he stands and where he aims', () => {
+  const kit = (l) => { l.primary = newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } }); l.pockets.items.length = 0; l.pockets.items.push({ it: newItem('th_frag_cast', { n: 2 }), x: 0, y: 0, rot: 0 }); };
+  for (const net of [{ latency: 90 }, { latency: 250, jitter: 40, loss: 0.05, stall: 0.02 }]) {
+    const w = walk(2, { bots: false, kit, net }), [a, b] = w.pages, p = a.raid.player, m = w.mate(1, 0), { state } = a.input;
+    w.run(6);
+    Object.assign(state, { aimActive: true, aim: { x: 0.6, y: 0.8 }, aimMag: 1, fire: true, touch: true, move: { x: -0.5, y: 0 } }); w.run(1.5);
+    Object.assign(state, { aimActive: false, aimMag: 0, fire: false, move: { x: 0, y: 0 } }); w.run(1.5);
+    const shots = (me, a) => w.log.filter((l) => l.me === me && l.k === 'shot' && l.e.a === a), mine = shots(0, p), his = shots(1, m);
+    assert.ok(mine.length > 8, 'he has fired: ' + mine.length); assert.equal(his.length, mine.length);
+    his.forEach((l, i) => assert.ok(Math.abs(angleDiff(l.e.ang, mine[i].e.ang)) < 0.02 && far(l.e, mine[i].e) < 40 && l.at - mine[i].at < 1, 'shot ' + i + ': ' + far(l.e, mine[i].e).toFixed(0) + ' px, ' + (l.at - mine[i].at).toFixed(2) + ' s'));
+    assert.ok(m.inv.primary.ld.n >= 0 && b.raid.player.inv.primary.ld.n === 30 && b.raid.stats.shots === 0, 'and it costs nobody else anything');
+    let gone = null; for (const g of [a, b]) g.raid.thrown.push = function (x) { if (g === a) gone = x; else if (gone) gone.there = x; return Array.prototype.push.call(this, x); };
+    state.throwAim = { on: true, x: 0.5, y: 0.3 }; w.run(0.3); state.throwAim = { on: false, x: 0.5, y: 0.3 }; a.input.set.add('throw'); w.run(3);
+    assert.ok(gone?.there, 'it flies on both pages'); assert.ok(far({ x: gone.tx, y: gone.ty }, { x: gone.there.tx, y: gone.there.ty }) < 6 && gone.there.d.id === 'th_frag_cast' && gone.there.by === m);
+    assert.equal(w.log.filter((l) => l.me === 1 && l.k === 'toss' && l.e.a === m && l.phase === 'out').length, 1);
+  }
+});
+
+// ------------------------------------------------------------------ who is out, away, silent
+test('one goes out through an exit: the others hear where, the next one moves the enemies, and the raid goes on', () => {
+  const w = walk(3, { net: { latency: 90, jitter: 15 } }), [a, b, c] = w.pages;
+  w.run(5);
+  const ex = a.raid.extracts.find((e) => e.open);
+  a.raid.end('extracted', ex); assert.ok(!a.co.settled, 'his page goes on speaking');
+  w.run(1.2); assert.ok(a.co.settled, 'until somebody else has the enemies'); a.co.stop(); a.on = false;
+  w.run(1);
+  for (const p of [b, c]) {
+    assert.deepEqual(w.told(p.me), ['out 0']); assert.equal(w.log.find((l) => l.me === p.me && l.k === 'mate').e.exit, ex.name);
+    const m = p.raid.party[0]; assert.ok(m.left && m.gone === 'out' && !p.raid.actors.includes(m) && p.raid.state === 'play' && p.raid.line.state === 'ok');
+  }
+  assert.ok(b.co.link.seat.leads && b.raid.world === 'own' && !c.co.link.seat.leads && c.raid.world === 'shown');
+  w.run(20); assert.ok(Math.abs(b.raid.t - c.raid.t) < 0.3);
+  b.raid.end('mia'); w.run(1.2); b.co.stop(); b.on = false; w.run(0.5);
+  assert.deepEqual(w.told(2), ['out 0', 'quit 1', 'alone']); assert.ok(c.raid.party[1].gone === 'quit' && c.co.solitary && !c.co.alone);
+  const { t } = c.raid; w.run(20); assert.ok(c.raid.t > t + 19 && c.raid.world === 'own' && c.raid.state === 'play', 'alone it goes on as well');
+  assert.deepEqual(w.told(2).slice(3), []);
+});
+
+test('the time is up for all: nobody has left the others', () => {
+  const w = walk(2, { net: { latency: 200, jitter: 20 }, limit: 6 });
+  w.run(8); assert.deepEqual(w.pages.map((p) => p.raid.state), ['mia', 'mia']); assert.deepEqual([w.told(0), w.told(1)], [[], []]); assert.ok(w.pages.every((p) => p.co.settled));
+});
+
+test('whoever is on the ground, up again, dead: once each, and the dead stay dead', () => {
+  const w = walk(2, { net: { latency: 90, loss: 0.02 } }), [a, b] = w.pages, p = a.raid.player, m = w.mate(1, 0);
+  w.run(2); p.down = true; w.run(1); assert.ok(m.down && b.raid.state === 'play'); p.down = false; w.run(1); assert.ok(!m.down);
+  p.dead = true; w.run(1); assert.ok(m.dead && b.raid.actors.includes(m), 'he lies there');
+  p.dead = false; w.run(1); assert.ok(m.dead);
+  assert.deepEqual(w.told(1), ['down 0', 'up 0', 'dead 0', 'alone']);
+});
+
+test('the host puts his page away: at once another one leads, and he stands there until he is back', () => {
+  const w = walk(3, { net: { latency: 90, jitter: 15, loss: 0.02 } }), [a, b, c] = w.pages;
+  w.run(4); a.co.hide(true); a.on = false;
+  w.run(0.8); assert.ok(b.co.link.seat.leads && b.raid.world === 'own' && c.co.link.seat.host === 1);
+  w.run(60);
+  for (const p of [b, c]) { const m = p.raid.party[0]; assert.deepEqual(w.told(p.me), ['away 0']); assert.ok(m.away && !m.left && m.silent === 0 && p.raid.actors.includes(m) && m.doing === 'away' && m.speed < 1); }
+  a.on = true; a.co.hide(false); w.run(3);
+  for (const p of [b, c]) { assert.deepEqual(w.told(p.me), ['away 0', 'back 0']); assert.ok(!p.raid.party[0].away); }
+  assert.deepEqual(w.told(0), [], 'of the others he has nothing to hear: they have been there all the time');
+  assert.ok(a.raid.world === 'shown' && Math.abs(a.raid.t - b.raid.t) < 0.4, 'he follows, by the clock of the new one: ' + (a.raid.t - b.raid.t));
+});
+
+test('a phone in the background loses its line as well: he stands there for two minutes, and may still come back after that', () => {
+  const w = walk(2, { net: { latency: 90, jitter: 15 } }), [a, b] = w.pages, m = w.mate(1, 0);
+  w.run(4); a.co.hide(true); a.on = false; w.run(1); w.bus.post({ k: 'bye', room: '', peer: 'peer0' });
+  w.run(100); assert.equal(b.room.peers().length, 1); assert.ok(m.away && !m.left && !b.co.solitary); assert.deepEqual(w.told(1), ['away 0']);
+  w.run(30); assert.deepEqual(w.told(1), ['away 0', 'quit 0', 'alone']); assert.ok(m.left && m.gone === 'quit' && !b.raid.actors.includes(m) && b.co.solitary && b.raid.state === 'play');
+  a.on = true; a.co.hide(false); w.run(3);
+  assert.deepEqual(w.told(1).slice(3), ['back 0']); assert.ok(!m.left && !m.away && m.gone === '' && b.raid.actors.includes(m) && !b.co.solitary && far(m, a.raid.player) < 90);
+  assert.ok(a.raid.world === 'shown' && Math.abs(a.raid.t - b.raid.t) < 0.4 && a.raid.party[1].left === false, 'and he goes on where the other one is: ' + (a.raid.t - b.raid.t));
+});
+
+test('the host vanishes without a word: he is silent, then lost, then gone, and may come back', () => {
+  const w = walk(3, { net: { latency: 90, jitter: 15 } }), [a, b, c] = w.pages;
+  w.run(4); a.on = false; a.room.cut(true, true);
+  w.run(2.3); assert.equal(w.mate(1, 0).silent, 0); w.run(0.9);
+  assert.ok(w.mate(1, 0).silent > 2.5 && b.co.link.seat.leads && c.co.link.seat.host === 1, 'after three seconds somebody else leads');
+  assert.deepEqual(w.told(1), []);
+  w.run(4); assert.deepEqual([w.told(1), w.told(2)], [['lost 0'], ['lost 0']]); assert.ok(b.raid.actors.includes(w.mate(1, 0)), 'he still stands there');
+  w.run(40); assert.ok(w.mate(1, 0).left && w.mate(1, 0).gone === 'lost' && !b.raid.actors.includes(w.mate(1, 0)));
+  a.on = true; a.room.cut(false, true); w.run(3);
+  assert.ok(!w.mate(1, 0).left && b.raid.actors.includes(w.mate(1, 0)) && w.mate(1, 0).silent === 0); assert.deepEqual([w.told(1), w.told(2)], [['lost 0', 'found 0'], ['lost 0', 'found 0']]);
+  assert.ok(far(w.mate(1, 0), a.raid.player) < 90);
+  // a room that does not know the page any more: no need to wait so long
+  a.on = false; a.room.leave(); w.run(12); assert.ok(w.mate(1, 0).left); assert.deepEqual(w.told(1).slice(2), ['lost 0']);
+});
+
+test('my own line is cut: the others have not gone, and when it is back everything goes on', () => {
+  const w = walk(3, { net: { latency: 90, jitter: 15 } }), [, b] = w.pages;
+  w.run(5); b.room.cut(true); w.run(2.6);
+  assert.deepEqual(w.told(1), ['cut']); assert.ok(b.raid.line.state === 'cut' && b.raid.world === 'shown' && b.raid.state === 'play');
+  w.run(3); assert.deepEqual(w.told(1), ['cut']); assert.ok(b.raid.party.every((x) => !x.left), 'nobody is called lost for it');
+  b.room.cut(false); w.run(4);
+  assert.deepEqual(w.told(1), ['cut', 'joined']); assert.ok(b.raid.line.state === 'ok' && b.raid.party.every((x) => !x.silent && !x.left) && Math.abs(b.raid.t - w.pages[0].raid.t) < 0.4);
+  assert.deepEqual(w.told(0).filter((x) => x !== 'lost 1' && x !== 'found 1'), []);
+  assert.ok(b.co.report().gaps >= 1 && !b.co.alone);
+});
+
+test('and when it stays away he goes on alone, for good', () => {
+  const w = walk(2, { net: { latency: 90 } }), [a, b] = w.pages;
+  w.run(5); b.room.cut(true); w.run(12);
+  assert.deepEqual(w.told(1), ['cut', 'solo']); assert.ok(b.raid.line.state === 'alone' && b.co.alone && b.co.solitary && b.raid.world === 'own' && b.raid.party[0].left && b.raid.pace === 1);
+  assert.deepEqual(w.told(0), ['lost 1']); w.run(40); assert.deepEqual(w.told(0), ['lost 1', 'alone']);
+  b.room.cut(false); w.run(3); assert.deepEqual(w.told(1), ['cut', 'solo'], 'nobody comes back into it'); assert.ok(b.raid.party[0].left && b.co.settled);
+  const x = b.raid.player.x; w.run(3); assert.ok(b.raid.state === 'play' && b.raid.player.x !== x && a.raid.state === 'play');
+});
+
+test('a page that has slept without saying so throws nobody back into its old world', () => {
+  const w = walk(2, { net: { latency: 90 } }), [a, b] = w.pages, clock = a.co.clock;
+  w.run(5);
+  // the host sleeps for a minute and his clock stands still meanwhile, only the date runs on
+  const at = clock(); a.co.clock = a.co.link.clock = () => at; a.on = false; w.run(60); const off = clock() - at; a.co.clock = a.co.link.clock = () => clock() - off; a.on = true;
+  const { t } = b.raid; let back = 0;
+  w.run(6, (p) => { if (p === b && b.raid.t < t - 0.5) back++; });
+  assert.ok(back === 0 && b.co.link.seat.leads && !a.co.link.seat.leads && Math.abs(a.raid.t - b.raid.t) < 0.6, 'he follows now: ' + (a.raid.t - b.raid.t));
+  w.run(8); assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.3);
+});
+
+// ------------------------------------------------------------------ what one of them could send
+const LOUD = { loot: 110, force: 720, reload: 90, heal: 60 };
+test('garbage: nothing falls over, nobody gets anything, no figure goes where it cannot', () => {
+  const w = walk(3, { bots: false, net: { latency: 60 } }), [a, b, c] = w.pages, m = w.mate(1, 0);
+  w.run(2);
+  const kit = JSON.stringify([b.raid.player.inv, b.profile]), say = a.co.link.say, rng = makeRng(5), pick = (l) => l[Math.floor(rng() * l.length)];
+  const med = numberOf('medkit'), gun = numberOf('ar_kestrel'), pistol = b.raid.player.inv.secondary.id, { pxW, pxH } = b.raid.map, noise = []; let wild = false;
+  const make = b.raid.emitNoise; b.raid.emitNoise = function (x, y, r, kind, src) { if (src === m && kind in LOUD) noise.push([kind, r]); return make.call(this, x, y, r, kind, src); };
+  a.co.link.say = (lead) => { const s = say(lead); if (!wild) return s;
+    Object.assign(s.me, { x: rng() * pxW, y: rng() * pxH, hp: rng(), gait: pick(['stand', 'sprint']), act: pick(['', 'heal', 'throw', 'exit']), gun: Math.floor(rng() * 4), lamp: 3, laser: true, bleed: true, exit: 8 });
+    Object.assign(s.look, { gun0: pick([med, numberOf(pistol), 2047, 0]), gun1: pick([gun, med, 2046]), armor: 7, helmet: 7, pack: 3, skill: 3, loud: 1.55 }); s.name = '<img src=x>あ'; return s; };
+  wild = true;
+  w.run(20, (p) => {
+    if (p === a) {
+      a.co.link.tell('noise', { kind: Math.floor(rng() * 16), r: 4000 });
+      a.co.link.tell('toss', { kind: pick([throwNumber('th_frag_cast'), 120]), foe: null, x: rng() * pxW, y: rng() * pxH, tx: rng() * pxW, ty: rng() * pxH, fuse: 12 });
+      a.co.link.tell(pick(['door', 'switch', 'pay', 'help', 'call']), { n: 7, s: 7, ex: 7, who: 1, x: 1, y: 1, kind: 7 }); a.co.link.shoot(rng() * 6);
+    }
+    for (const x of p.raid.party) { assert.ok(Number.isFinite(x.x + x.y + x.aim + x.face + x.hp) && x.hp > 0 && x.x > 0 && x.y > 0 && x.x < pxW && x.y < pxH); const q = p.raid.map.moveCircle(x.x, x.y, x.r - 1, 0, 0); assert.ok(far(x, q) < 1, 'nobody is shown inside a wall'); }
+  });
+  assert.ok(m.inv.primary === null || m.inv.primary.id === 'ar_kestrel', 'no first aid kit in his hands: ' + m.inv.primary?.id);
+  assert.ok(noise.length > 5 && noise.every(([k, r]) => r <= LOUD[k]), 'no noise louder than its kind');
+  assert.ok(b.raid.thrown.concat(c.raid.thrown).every((g) => g.fuse <= 8));
+  assert.equal(JSON.stringify([b.raid.player.inv, b.profile]), kit, 'and nobody has more or less for it');
+  assert.ok(b.raid.state === 'play' && c.raid.state === 'play' && a.raid.state === 'play' && !/[<>]/.test(m.name));
+  wild = false; w.run(3); assert.ok(far(m, a.raid.player) < 5, 'as soon as he makes sense again he is right again');
+  // and what a page can put into the room without our code
+  for (const bad of [{ p: 'x' }, { p: '\u0000\uffff'.repeat(40) }, { p: 7 }, { p: 'A'.repeat(3000) }, { e: 'zzz', s: {}, w: [1] }, { l: '~', a: null }]) { a.room.presence(bad).catch(() => {}); w.run(0.2); }
+  w.run(2); assert.ok(far(m, a.raid.player) < 5 && w.pages.every((p) => p.raid.state === 'play'));
+});
+
+test('after the end nothing listens any more, and the last words stay in the room', () => {
+  const w = walk(2, { net: { latency: 60 } }), [a, b] = w.pages;
+  w.run(3); a.raid.end('mia'); w.run(1.3); a.co.stop(); a.on = false;
+  const mine = a.room.peers().find((p) => p.isMe).presence; assert.ok(typeof mine.p === 'string', 'whoever looks into the room now sees that he is out');
+  const { sent } = a.room.stats; a.raid.player.tryFire(a.raid); a.raid.emitNoise(1, 1, 100, 'loot', a.raid.player); w.run(1);
+  assert.ok(a.room.stats.sent === sent && a.raid.overheard === null && a.co.link.shots.length === 0); assert.deepEqual(w.told(1), ['quit 0', 'alone']); assert.ok(b.raid.state === 'play');
+});
