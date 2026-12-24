@@ -10,8 +10,10 @@
 //   --fps=30   so many pictures a second on every page (60, 30 or 15; without it most have 60 and some fewer): with 30 a raid takes half the time
 //   --coop='{"rivals":[0,0,1,2,3]}'   to try other numbers than those of js/config.js
 //   --kit= --skills= --from= --leave=   as in tools/autoplay.mjs   --log  one JSON line per raid   --trace=<seed>  what everybody does in that raid, step by step
+//   --read=a.txt,b.txt   plays nothing: the numbers of what --log has written, so that the parts can run side by side (with raids of one among them: the experience against his)
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { COOP, TILE as T } from '../js/config.js';
+import { COOP, TILE as T, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { MAPS } from '../js/data/maps.js';
@@ -21,7 +23,7 @@ import { CoRaid, partyRaid } from '../js/net/coraid.js';
 import { partOf, worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { handClock, makeRoom, memoryBus } from '../tests/fakeroom.mjs';
-import { KITS, outfit, steps, summary, train } from './autoplay.mjs';
+import { KITS, outfit, steps, train } from './autoplay.mjs';
 
 const TICK = 1 / 60, QUIET = 5, NAMES = ['ミナト', 'シオ', 'ナギ', 'トバリ'];      // (QUIET: as in js/main.js)
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), mean = (l) => (l.length ? sum(l) / l.length : 0);
@@ -58,9 +60,9 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
     if (!off) for (const p of w.pages) if (!p.closed && !p.result) say('his raid has never ended: ' + p.raid?.state + ', ' + p.raid?.line.state, p);
   } finally { console.error = cry; for (const p of w.pages) p.co?.stop?.(); clearAll(); }
   const raids = w.pages.map((p) => p.raid).filter(Boolean);
-  return { seed, map, n, line, bad: w.bad, notes: w.notes, t: +now().toFixed(0), late: Math.max(...raids.map((x) => x.spawned - x.settled)), falls: w.pages.reduce((s, p) => s + p.falls, 0), rises: w.pages.reduce((s, p) => s + p.rises, 0),
+  return { seed, map, n, line, bad: w.bad, notes: w.notes, t: +now().toFixed(0), foes: Math.max(...raids.map((x) => x.spawned)), late: Math.max(...raids.map((x) => x.spawned - x.settled)), bytes: Math.max(...w.pages.map((p) => p.room.stats.max)), falls: w.pages.reduce((s, p) => s + p.falls, 0), rises: w.pages.reduce((s, p) => s + p.rises, 0),
     pages: w.pages.map((p) => ({ ...p.row, state: p.closed ? 'gone' : p.result?.state ?? 'none', seat: p.me, xp: p.result?.xp ?? 0, downs: p.raid?.stats.downs ?? 0, helps: p.raid?.stats.helps ?? 0, home: p.result?.home ?? 0,
-      assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, led: +p.led.toFixed(0), how: p.how })) };
+      assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), worth: ['kills', 'assists', 'near'].map((k) => Object.entries(p.raid?.stats[k] ?? {}).reduce((s, [f, x]) => s + x * XP.kill[f], 0)), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, led: +p.led.toFixed(0), how: p.how })) };
 }
 
 /** An enemy, as every page has him: his number and what he is. */
@@ -97,7 +99,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     p.mine('raid_end', (e) => { p.result = e.result; p.ended = w.now(); });
     p.mine('fall', () => p.falls++); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
     p.mine('ui_buy', (e) => { p.paid += e.ex.cost || 0; p.tolls = [...(p.tolls || []), e.ex.id]; });
-    p.mine('down', () => { p.fell = w.now(); }); p.mine('up', (e) => { p.fell = null; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')); });
+    p.mine('up', (e) => w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')));
     hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, on: p.mine });
   };
   p.tick = () => {
@@ -244,22 +246,24 @@ function reckon(w, say) {
 }
 
 // ------------------------------------------------------------------------------------------------ what many raids add up to
-const pc = (x) => (100 * x).toFixed(0) + '%';
-/** One line for raids of the same size: how many of the people came home, and what they brought. */
-export function table(rs) {
-  const minute = (f) => { const l = ps.filter((p) => p.t && f(p.led > p.t / 2)); return (60 * sum(l.map((p) => p.dealt)) / sum(l.map((p) => p.t))).toFixed(0); };
-  const ps = rs.flatMap((x) => x.pages), home = ps.filter((p) => p.state === 'extracted'), hours = ps.reduce((s, p) => s + (p.t || 0), 0) / 3600, per = (f, d = 1) => mean(ps.map(f)).toFixed(d);
-  return summary(ps.filter((p) => p.kills)).replace(/^n=\d+/, `${rs.length} raids of ${rs[0].n}`) + ` | loot of a survivor ${mean(home.map((p) => p.loot)).toFixed(0)} | all home ${pc(mean(rs.map((x) => +x.pages.every((p) => p.state === 'extracted'))))}` +
-    ` | down ${per((p) => p.downs, 2)} helped ${per((p) => p.helps, 2)} | assists ${per((p) => p.assists)} near ${per((p) => p.near)} | came later ${mean(rs.map((x) => x.late)).toFixed(1)} | XP ${per((p) => p.xp, 0)}, an hour ${(ps.reduce((s, p) => s + p.xp, 0) / hours).toFixed(0)}` +
-    (rs[0].n > 1 ? ` | damage a minute as host ${minute((led) => led)}, as guest ${minute((led) => !led)}` : '') + ` | rises ${rs.reduce((s, x) => s + x.rises, 0)} of ${rs.reduce((s, x) => s + x.falls, 0)}`;
+/** One line for raids of the same size. Who sets out together comes home together, so a raid is one throw of the dice, not two or four: ± is reckoned by raids. alone: the experience an hour of one alone, to compare with. */
+export function table(rs, alone = 0) {
+  const ps = rs.flatMap((x) => x.pages), out = ps.filter((p) => p.state === 'extracted'), time = sum(ps.map((p) => p.t || 0)), per = (f, d = 1) => mean(ps.map(f)).toFixed(d), pc = (x) => (100 * x).toFixed(0), xp = 3600 * sum(ps.map((p) => p.xp)) / time;
+  const part = rs.map((x) => mean(x.pages.map((p) => +(p.state === 'extracted')))), home = mean(part), off = Math.sqrt(mean(part.map((x) => (x - home) ** 2)) / Math.max(1, rs.length - 1)), died = {};
+  for (const p of ps) if (p.state === 'dead') died[p.killer || '?'] = (died[p.killer || '?'] || 0) + 1;
+  const minute = (led) => { const l = ps.filter((p) => p.t && (p.led > p.t / 2) === led); return (60 * sum(l.map((p) => p.dealt)) / sum(l.map((p) => p.t))).toFixed(0); };
+  return `${rs.length} raids of ${rs[0].n}: home ${pc(home)} ±${pc(off)} % (all ${pc(mean(part.map((x) => +(x === 1))))}, nobody ${pc(mean(part.map((x) => +(x === 0))))}) | ${(time / ps.length).toFixed(0)} s | kills ${per((p) => sum(p.kills || {}))} (${Object.keys(XP.kill).map((k) => k + ' ' + per((p) => p.kills?.[k] || 0)).join(', ')})` +
+    ` | loot of a survivor ${mean(out.map((p) => p.loot)).toFixed(0)} | XP an hour ${xp.toFixed(0)}${alone ? ', ×' + (xp / alone).toFixed(2) : ''} | came later ${mean(rs.map((x) => x.late)).toFixed(1)} | died of ${Object.entries(died).sort((a, b) => b[1] - a[1]).map(([k, x]) => k + ' ' + x).join(', ') || 'nothing'}` +
+    (rs[0].n > 1 ? ` | down ${per((p) => p.downs, 2)}, helped up ${per((p) => p.helps, 2)} | assists ${per((p) => p.assists)}, near ${per((p) => p.near)} | damage a minute as host ${minute(true)}, as guest ${minute(false)} | rises ${sum(rs.map((x) => x.rises))} of ${sum(rs.map((x) => x.falls))}` : '');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2).filter((a) => !a.startsWith('--')), opt = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1] || d;
   const [map = 'port', count = '12'] = args, maps = map === 'all' ? Object.keys(MAPS) : [map], [lo, hi = lo] = opt('party', '2..4').split('..').map(Number), rs = [], t0 = Date.now(), only = opt('trace');
   if (!maps.every((m) => MAPS[m]) || !(lo >= 1 && hi <= 4 && lo <= hi)) throw new Error('coplay.mjs <map or all> <raids> --party=1 to 4, or 2..4');
+  for (const f of opt('read', '').split(',').filter(Boolean)) rs.push(...readFileSync(f, 'utf8').split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)));
   Object.assign(COOP, JSON.parse(opt('coop', '{}')));
-  for (let i = 0; i < Number(count); i++) {
+  for (let i = 0, plays = opt('read') ? 0 : Number(count); i < plays; i++) {
     const seed = Number(opt('from', 1)) + i * 13, n = lo + (i % (hi - lo + 1)), m = maps[Math.floor(i / (hi - lo + 1)) % maps.length], line = opt('rtt') === 'mixed' ? LINES[(seed * 7) % LINES.length] : { rtt: Number(opt('rtt', 120)), jitter: Number(opt('jitter', 30)), loss: Number(opt('loss', 1)) };
     if (only && Number(only) !== seed) continue;
     const x = together(m, seed, { n, line, trouble: Number(opt('trouble', 0)), kit: opt('kit', undefined), skills: opt('skills'), fps: Number(opt('fps', 0)) || undefined, host: Number(opt('host', -1)) });
@@ -268,7 +272,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     for (const b of x.bad) console.log(`BAD ${m} seed ${seed}, ${n} people, line ${JSON.stringify(line)}: ${b}`);
     if (x.bad.length || only) for (const s of x.notes) console.log('    ' + s);
   }
-  for (const m of maps) for (let n = lo; n <= hi; n++) { const l = rs.filter((x) => x.map === m && x.n === n); if (l.length) console.log(m + ': ' + table(l)); }
+  for (const n of [1, 2, 3, 4]) for (const m of [...Object.keys(MAPS), '']) {
+    const l = rs.filter((x) => x.n === n && (!m || x.map === m)), one = rs.filter((x) => x.n === 1 && (!m || x.map === m)).flatMap((x) => x.pages);
+    if (l.length && (m || l.some((x) => x.map !== l[0].map))) console.log((m || 'all maps') + ': ' + table(l, one.length && 3600 * sum(one.map((p) => p.xp)) / sum(one.map((p) => p.t || 0))));
+  }
   const bad = rs.reduce((s, x) => s + x.bad.length, 0);
   console.log(`${rs.length} raids, ${bad} things that do not add up (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   if (bad) process.exitCode = 1;
