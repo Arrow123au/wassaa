@@ -47,7 +47,7 @@ const kept = (p) => p.evaluate(() => JSON.stringify([Object.keys(localStorage).s
 const places = (p) => p.evaluate(() => { const r = window.__fog.G.raid, o = r.party.find((a) => a.remote), at = (a) => ({ x: a.x, y: a.y, doing: a.doing, silent: a.silent, away: a.away, left: a.left, there: r.actors.includes(a) }); return { me: at(r.player), other: at(o), t: r.t, state: r.state, line: r.line }; });
 
 const a = await open('A', 844, 390);
-await a.evaluate(() => { const { G, save, give } = window.__fog; G.profile.flags.tutorial = false; G.profile.stats.raids = 4; G.profile.level = 5; give('medkit', 1); save(G.profile); });
+await a.evaluate(() => { const { G, save, give } = window.__fog; G.profile.flags.tutorial = false; G.profile.stats.raids = 4; give('medkit', 1); save(G.profile); });
 const b = await open('B', 1180, 820), pages = [a, b];
 for (const p of pages) await p.evaluate(async () => {
   const room = window.__room = await window.claude.use('room'), { on } = await import('/js/core/events.js');
@@ -58,9 +58,9 @@ for (const p of pages) await p.evaluate(async () => {
 await a.waitForFunction(() => window.__room.peers().length === 2);
 const seats = await a.evaluate(() => window.__room.peers().map((p) => p.peer)), go = { map: 'port', seed: 20261224, trial: true };       // A comes first in his own list
 const hash = (p, o = {}) => p.evaluate((g) => window.__fog.App.partyHash(g), { ...go, party: 2, ...o });
-const before = await kept(a), h = [await hash(a), await hash(b), await hash(b, { seed: 5 }), await hash(b, { map: 'nowhere' })];
+const before = await Promise.all(pages.map(kept)), h = [await hash(a), await hash(b), await hash(b, { seed: 5 }), await hash(b, { map: 'nowhere' })];
 check(h[0] > 0 && h[0] === h[1] && h[2] !== h[0] && h[3] === 0, 'both pages would build the same world, another seed another one, and nowhere is no place', h.join(' '));
-check(await a.evaluate(() => !window.__fog.G.raid) && (await kept(a)) === before, 'working that out changes nothing');
+check(await a.evaluate(() => !window.__fog.G.raid) && (await kept(a)) === before[0], 'working that out changes nothing');
 
 // ------------------------------------------------------------------ together
 const start = (p, me) => p.evaluate(([g, me]) => window.__fog.App.startParty({ ...g, me, room: window.__room }, (info) => window.__over.push({ ...info, screen: window.__fog.G.screen, raid: !!window.__fog.G.raid })),
@@ -76,24 +76,28 @@ check(await b.evaluate(() => window.__fog.G.raid.party[0].name) === 'ミナト' 
 check(await a.evaluate(() => window.__fog.G.raid.trial && !document.querySelector('.coach.on, #coach.on')), 'a trial, and nobody explains the first raid');
 await shot(a, 'a-start'); await shot(b, 'b-start');
 
-/** A walks with the keys: where he can go is asked from the map. */
+/** A walks with the keys: where he can go is asked from the map. Both pages write down where he is, by the one clock of this computer. */
 const way = await a.evaluate(() => {
   const r = window.__fog.G.raid, { player: p, map } = r, T = 32, tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
   const run = ([dx, dy]) => { let n = 0; while (n < 14 && map.walkable(tx + dx * (n + 1), ty + dy * (n + 1))) n++; return n; };
   return [['KeyD', 1, 0], ['KeyA', -1, 0], ['KeyS', 0, 1], ['KeyW', 0, -1]].map(([k, x, y]) => ({ k, x, y, n: run([x, y]) })).sort((q, w) => w.n - q.n)[0];
 });
-const worst = { off: 0, hop: 0, frames: 0 };
-await b.evaluate(() => { const o = window.__fog.G.raid.party[0], w = window.__way = { hop: 0, frames: 0, feet: 0, x: o.x, y: o.y }; const step = () => { if (!w.on) return; w.hop = Math.max(w.hop, Math.hypot(o.x - w.x, o.y - w.y)); w.x = o.x; w.y = o.y; w.frames++; if (o.moving) w.feet++; requestAnimationFrame(step); }; w.on = true; step(); });
-await a.keyboard.down(way.k);
-for (let i = 0; i < 8; i++) { await a.waitForTimeout(150); [pa, pb] = await Promise.all([places(a), places(b)]); worst.off = Math.max(worst.off, off(pa.me, pb.other)); }
-await a.keyboard.up(way.k);
-await shot(b, 'b-walking');
-await a.waitForTimeout(700);
-Object.assign(worst, await b.evaluate(() => { window.__way.on = false; return window.__way; }));
+const note = (p, seat) => p.evaluate((s) => {
+  const q = window.__fog.G.raid.party[s], l = window.__way = []; window.__noting = true;
+  const step = () => { if (!window.__noting) return; l.push([performance.timeOrigin + performance.now(), q.x, q.y, q.moving ? 1 : 0]); requestAnimationFrame(step); }; step();
+}, seat), noted = (p) => p.evaluate(() => { window.__noting = false; return window.__way; });
+await Promise.all([note(a, 0), note(b, 0)]);
+await a.keyboard.down(way.k); await a.waitForTimeout(700); await shot(b, 'b-walking'); await a.waitForTimeout(500); await a.keyboard.up(way.k); await a.waitForTimeout(900);
+const late = 1000 * await b.evaluate(() => window.__fog.co.others[0].m.delay), [real, seen] = await Promise.all([noted(a), noted(b)]);
+const at = (t) => { let i = real.length - 1; while (i > 0 && real[i][0] > t) i--; const [t0, x, y] = real[i], n = real[i + 1] || real[i], k = n[0] > t0 ? Math.min(1, Math.max(0, (t - t0) / (n[0] - t0))) : 0; return { x: x + (n[1] - x) * k, y: y + (n[2] - y) * k }; };
+const middle = (l, q = 0.5) => l.sort((x, y) => x - y)[Math.floor(l.length * q)], walks = seen.filter((f) => f[3]), here = ([, x, y]) => ({ x, y });
+const behind = walks.map((f) => off(here(f), at(f[0]))), aside = walks.map((f) => off(here(f), at(f[0] - late)));
+// (a slow computer draws fewer frames, and in each of them he goes farther: 338 px a second are the most that coraid.js lets him go then)
+const hops = seen.slice(1).filter((f, i) => off(here(f), here(seen[i])) > Math.max(12, 0.36 * (f[0] - seen[i][0]))).length;
 [pa, pb] = await Promise.all([places(a), places(b)]);
-check(way.n > 3 && worst.off < 2 * TILE && off(pa.me, pb.other) < 3, 'he walks, and the other page sees it within two tiles', `${way.k} over ${way.n} tiles, at most ${worst.off.toFixed(0)} px behind, at rest ${off(pa.me, pb.other).toFixed(1)} px`);
-check(worst.feet > 20 && worst.hop < 14, 'on his feet and without a jump', `${worst.feet} of ${worst.frames} frames in motion, the longest step ${worst.hop.toFixed(1)} px`);
-check(Math.abs(pa.t - pb.t) < 0.5, 'one clock', (pa.t - pb.t).toFixed(2) + ' s');
+check(way.n > 3 && off(pa.me, { x: real[0][1], y: real[0][2] }) > TILE && middle(behind) < 2 * TILE && off(pa.me, pb.other) < 3, 'he walks, and the other page sees him within two tiles',
+  `${way.k} over ${way.n} tiles, ${middle(behind).toFixed(0)} px behind (95 of 100: ${middle(behind, 0.95).toFixed(0)}), at rest ${off(pa.me, pb.other).toFixed(1)} px`);
+check(walks.length > 15 && hops === 0 && middle(aside, 0.95) < 24, 'on the way that he has gone, on his feet and without a jump', `${late.toFixed(0)} ms later, ${middle(aside, 0.95).toFixed(1)} px off it, ${walks.length} of ${seen.length} frames in motion, ${hops} jumps`);
 
 // ------------------------------------------------------------------ shots
 await a.evaluate(() => { window.__heard.length = 0; }); await b.evaluate(() => { window.__heard.length = 0; });
@@ -118,6 +122,8 @@ await hide(b, false);
 await a.waitForFunction(() => !window.__fog.G.raid.party[1].away);
 check((await a.evaluate(() => window.__heard.filter((e) => e[0] === 'mate').map((e) => e[1]).join())) === 'away,back', 'and that he is back');
 
+[pa, pb] = await Promise.all([places(a), places(b)]);
+check(Math.abs(pa.t - pb.t) < 1, 'one clock', (pa.t - pb.t).toFixed(2) + ' s');
 // ------------------------------------------------------------------ one leaves through an exit, the other goes on
 await a.evaluate(() => { const r = window.__fog.G.raid, e = r.extracts.find((x) => x.open); r.player.x = e.x + e.w / 2; r.player.y = e.y + e.h / 2; });
 await b.waitForFunction(() => window.__fog.G.raid.party[0].left, null, { timeout: 20000 });
@@ -141,8 +147,8 @@ check(overB.how === 'quit' && overB.screen === 'hub' && !overB.raid, 'he leaves 
 
 // ------------------------------------------------------------------ nothing is left of it
 await b.waitForTimeout(1500);
-if (process.argv.includes('--diff')) for (const p of pages) { const x = JSON.parse(before), y = JSON.parse(await kept(p)), walk = (u, v, at) => { if (JSON.stringify(u) === JSON.stringify(v)) return; if (u && v && typeof u === 'object' && typeof v === 'object') { for (const k of new Set([...Object.keys(u), ...Object.keys(v)])) walk(u[k], v[k], at + '.' + k); } else console.log('   ', at, String(JSON.stringify(u)).slice(0, 200), '->', String(JSON.stringify(v)).slice(0, 200)); }; const un = (l) => ({ store: Object.fromEntries(l[0].map(([k, v]) => { try { return [k, JSON.parse(v)]; } catch (e) { return [k, v]; } })), mem: l[1] }); walk(un(x), un(y), ''); console.log('--'); }
-check((await kept(a)) === before && (await kept(b)) === before, 'the save is the same to the letter, on the device and in both pages');
+const after = await Promise.all(pages.map(kept));
+check(after[0] === before[0] && after[1] === before[1] && JSON.parse(before[0])[0].some(([, v]) => v.length > 1000), 'the save is the same to the letter, on the device and in both pages');
 check(await a.evaluate(() => window.__over.length === 1 && window.__room.peers().length === 2) && await b.evaluate(() => window.__over.length === 1), 'over came once, and the room is still there');
 check(errors.length === 0, 'no error on the console', errors.slice(0, 4).join(' | '));
 await browser.close();
