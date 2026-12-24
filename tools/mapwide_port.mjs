@@ -53,8 +53,8 @@ export function widen(base) {
   district('terminal','新客船ターミナル',[72,100,60,38],3,terminal);
   district('linerpier','客船桟橋',[72,140,60,21],1,linerpier);
   district('exportcars','輸出車置場',[140,100,38,30],1,exportcars);
-  district('silo','穀物サイロ',[140,132,38,28],2,silo);
-  district('buoys','灯浮標置場',[184,100,38,30],1,buoys);
+  district('silo','サイロ群',[140,132,38,28],2,silo);
+  district('buoys','浮標置場',[184,100,38,30],1,buoys);
   district('redlight','赤灯台',[184,132,38,28],2,redlight);
 
   roadworks(kit);
