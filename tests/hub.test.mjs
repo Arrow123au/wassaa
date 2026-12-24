@@ -303,13 +303,14 @@ test('出撃: on the large map the scale covers no exit and no plate while a cor
   assert.ok(moved > 10, 'the test must see it move: ' + moved);
 });
 
-test('出撃: on the large map the plate of a panel never stands on a red district that has no name of its own: it would be taken for its name', () => {
+test('出撃: on the large map the plate of a panel never stands on a red district that has no name of its own and is not the one it stands in: it would be taken for its name', () => {
   const width = (t, px) => [...t].reduce((n, c) => n + (c < '\u0100' ? 0.6 : 1), 0) * px;
   for (const m of Object.values(MAPS)) {
     const W = m.rows[0].length, H = m.rows.length, least = Math.min(304 / W, 304 / H), most = Math.max(12, least * 1.8);
     for (let i = 0; i <= 60; i++) {
       const s = least * (most / least) ** (i / 60), px = Math.min(19, Math.max(12, Math.round(s * 3))), { names } = layNames(m, s, width, { px, small: px - 0.5, taken: [] }), told = names.filter((n) => n.of === 'zone').map((n) => n.text);
-      for (const n of names.filter((n) => n.of === 'panel')) for (const z of m.zones.filter((z) => z.tier === 3 && !told.includes(z.name))) {
+      const within = (p, [x, y, w, h]) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h, panel = (n) => m.switches.find((p) => p.name === n.text);
+      for (const n of names.filter((n) => n.of === 'panel')) for (const z of m.zones.filter((z) => z.tier === 3 && !told.includes(z.name) && !within(panel(n), z.rect))) {
         const [x, y, w, h] = z.rect.map((v) => v * s), over = Math.max(0, Math.min(n.x + n.w / 2, x + w) - Math.max(n.x - n.w / 2, x)) * Math.max(0, Math.min(n.y + n.h / 2, y + h) - Math.max(n.y - n.h / 2, y));
         assert.ok(over < n.w * n.h / 2, m.id + ' at ' + s.toFixed(2) + ': ' + n.text + ' on ' + z.name);
       }
