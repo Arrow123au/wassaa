@@ -477,8 +477,9 @@ test('it never lands too late, during an extraction or a reception, or after the
   listening.player.x = listening.signal.radio.x; listening.player.y = listening.signal.radio.y;
   updateSupply(listening, DT);
   assert.equal(listening.supplyDrop, null);
-  assert.ok(listening.map.reachable(listening.signal.radio.tx + 5, listening.signal.radio.ty));
-  listening.player.x += 5 * TILE;
+  const { tx, ty } = listening.signal.radio, away = [[5, 0], [-5, 0], [0, 5], [0, -5]].find(([ax, ay]) => listening.map.reachable(tx + ax, ty + ay));      // wherever the receiver stands on this map
+  assert.ok(away, 'somewhere to go');
+  listening.player.x += away[0] * TILE; listening.player.y += away[1] * TILE;
   updateSupply(listening, DT);
   assert.ok(listening.supplyDrop, 'a broken-off reception must not hold it up for good');
 
