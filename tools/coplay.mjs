@@ -207,7 +207,7 @@ function checks(w, say) {
       if (tie && h.raid.state === 'play') {
         g.raid.extracts.forEach((e, k) => same(' exit' + k, () => g.raid.usable(e) !== h.raid.usable(h.raid.extracts[k]), 6, () => 'the exit ' + e.id + ' is ' + (g.raid.usable(e) ? 'open' : 'closed') + ' here only'));
         const [a, b] = [g, h].map(({ raid: { supplyDrop: d } }) => (d ? d.tx + '/' + d.ty : 'nowhere')); same(' crate', () => a !== b, 6, () => 'the supply crate is ' + a + ', and where the host is, ' + b);
-        const [c, d] = [g, h].map(({ raid: { signal: s } }) => (s ? s.stage + (s.stage === 'receiving' && !s.elapsed ? ', but hears nothing' : '') : 'nowhere')); same(' signal', () => c !== d, 6, () => 'the receiver is ' + c + ', and where the host is, ' + d);
+        const [c, d] = [g, h].map(({ raid: { signal: s } }) => ({ is: s?.stage ?? 'nowhere', has: s ? s.elapsed / s.need : 0 })); same(' signal', () => c.is !== d.is || Math.abs(c.has - d.has) > 0.2, 6, () => 'the receiver is ' + [c, d].map((x) => x.is + ' ' + (100 * x.has).toFixed(0) + ' %').join(', and where the host is, '));
       }
       if (tie) g.co.world.things.forEach((t, k) => { const o = h.co.world.things[k]; same(' thing' + k, () => t.is() !== o.is() && h.raid.state === 'play', 8, () => t.type + ' ' + t.n + ' is ' + (t.is() ? 'open' : 'closed') + ' here only'); });
       if (plays(g)) for (const q of w.pages) if (q !== g && q.raid) {

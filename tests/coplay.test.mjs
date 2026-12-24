@@ -8,6 +8,8 @@ import { on } from '../js/core/events.js';
 import { newItem } from '../js/game/itemutil.js';
 import { counts } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
+import { tuneIn } from '../js/raid/signal.js';
+import { land } from '../js/raid/supply.js';
 import { showThrow } from '../js/raid/throw.js';
 import { together } from '../tools/coplay.mjs';
 
@@ -47,6 +49,10 @@ test('what does not add up is noticed', () => {
     'HP here instead of': (w) => { Object.defineProperty(w.pages[1].raid.party[0], 'hp', { get: () => 40, set() {} }); },
     'is counted once more': (w) => { const [h] = w.pages, a = h.raid.enemies.find((e) => !e.dead); w.page = h; h.raid.kill(a, h.raid.player); a.dead = false; h.raid.kill(a, h.raid.player); w.page = null; },
     'has never seen what P1 threw': (w) => { const [h, g] = w.pages, a = h.raid.player; g.co.thrown = () => {}; w.page = h; showThrow(h.raid, a, { id: 'th_frag_tin', x: a.x, y: a.y, tx: a.x + 90, ty: a.y, fuse: 3 }, 0); w.page = null; },
+    'and another man': (w) => { w.pages[1].raid.enemies.find((e) => !e.dead && e.faction === 'stray').faction = 'warden'; },
+    'here only': (w) => { w.pages[1].raid.usable = () => false; },
+    'the supply crate is': (w) => { const { raid, co } = w.pages[1], [x, y] = raid.map.nearestFree(raid.player.x + 9 * TILE, raid.player.y, 6); co.world.crate = () => {}; land(raid, Math.floor(x / TILE), Math.floor(y / TILE)); },
+    'the receiver is receiving 0 %, and where the host is, idle': (w) => { const { raid, co } = w.pages[1]; co.world.things.length = 0; tuneIn(raid, null); },
     'is hurt while he lies there': (w) => { strike(w, 1); let n = 0; Object.defineProperty(w.pages[1].raid.stats, 'dmgTaken', { get: () => n++, set() {} }); },
   };
   for (const [says, does] of Object.entries(cases)) {
