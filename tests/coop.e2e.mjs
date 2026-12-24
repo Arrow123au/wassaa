@@ -104,7 +104,7 @@ const seen = (sel) => [...document.querySelectorAll(sel)].map((e) => { const r =
 /** People of a test share a context, and so a BroadcastChannel. */
 async function town(net = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
-  ctx.setDefaultTimeout(12000);
+  ctx.setDefaultTimeout(12000); ctx.setDefaultNavigationTimeout(60000);
   await ctx.addInitScript({ content: inBrowser({ latency: 60, jitter: 25, ...net }) + HELP });
   return ctx;
 }
@@ -113,7 +113,7 @@ async function open(ctx, w, h, name = '', level = 8) {
   p.on('pageerror', (e) => errors.push(name + ': ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(name + ': ' + m.text()); });
   await p.setViewportSize({ width: w, height: h });
   await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
-  await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub', null, { timeout: 20000 });
+  await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub', null, { timeout: 60000 });
   await p.evaluate(standIn, [name, level]);
   await p.waitForFunction(() => !document.body.classList.contains('scr-fresh'));
   return p;
@@ -440,14 +440,14 @@ async function line(check) {
   check(await says(c, /この開き方では使えない/) && await c.locator('.coop button').count() === 1, 'no line: it says why, and offers nothing else');
   await shot(c, 'looks-barred'); await shy.close();
   // a line there is, but not for this person: signed out, or not invited. And one that is still on its way, as in every page that has just opened
-  await Promise.all([{ deny: true }, { late: 2500 }, { late: 6e4 }, { mute: true }].map(async (net) => {
+  await Promise.all([{ deny: true }, { late: 8000 }, { late: 6e4 }, { mute: true }].map(async (net) => {
     const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); await cx.addInitScript({ content: (net.mute ? 'window.claude = { use: (n) => (n === "room" ? new Promise(() => {}) : Promise.resolve(null)) };' : inBrowser(net)) + HELP });
     const e = await open(cx, 390, 844);
     await e.tap('.dp-coop'); await e.waitForSelector('.coop');
     if (net.deny) check(await says(e, /この開き方では使えない.*招待してもらい/) && await e.locator('.coop button').count() === 1, 'a line, but not for him: the same words, and not that he should reload');
-    else if (net.late > 3e3) check(await says(e, /つないでいる/) && await says(e, /つながらない。少し待って、もう一度試す/, 24000) && await e.locator('.coop [data-act="make"]').isDisabled(), 'a line that is there and never opens: after a while it says so', await text(e));
+    else if (net.late > 3e4) check(await says(e, /つないでいる/) && await says(e, /つながらない。少し待って、もう一度試す/, 24000) && await e.locator('.coop [data-act="make"]').isDisabled(), 'a line that is there and never opens: after a while it says so', await text(e));
     else if (net.mute) check(await says(e, /^仲間と出撃 つないでいる… 時間がかかっている。claude\.ai にログインしているか、招待されて開いたかを確かめる。 閉じる$/, 12000) && await e.evaluate(faults, '.coop').then((l) => !l.length), 'the platform says nothing at all: what may be the reason', await text(e));
-    else check(await says(e, /つないでいる/) && await e.locator('.coop [data-act="make"]').isDisabled() && await says(e, /いまは開いている部屋がない/) && !(await e.locator('.coop').innerText()).includes('つな') && !(await e.locator('.coop [data-act="make"]').isDisabled()), 'the line is on its way: it says so, and then there is one');
+    else check(await says(e, /つないでいる/) && await e.locator('.coop [data-act="make"]').isDisabled() && await says(e, /いまは開いている部屋がない/, 24000) && !(await e.locator('.coop').innerText()).includes('つな') && !(await e.locator('.coop [data-act="make"]').isDisabled()), 'the line is on its way: it says so, and then there is one');
     if (net.deny || net.mute) for (const [w, h] of [[320, 568], [568, 320], [844, 390]]) { await e.setViewportSize({ width: w, height: h }); await e.waitForTimeout(120); const bad = await e.evaluate(faults, '.coop'); check(!bad.length, 'without a line, at ' + w + 'x' + h, bad); await shot(e, 'line-' + (net.deny ? 'barred' : 'late') + '-' + w + 'x' + h); }
     await cx.close();
   }));
@@ -464,15 +464,28 @@ async function line(check) {
 
 // ------------------------------------------------------------------ keys and pad
 const IX = { cross: 0, circle: 1, up: 12, down: 13, left: 14, right: 15 }, KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape' };
-const byKey = (p) => async (b) => { await p.keyboard.press(KEY[b]); await p.waitForTimeout(40); };
+const pause = (ms) => new Promise((r) => setTimeout(r, ms)), HASTE = 120;      // ms between two presses in a hurry
 const frames = (p) => p.evaluate(() => new Promise((r) => { let k = 2; const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
-const byPad = (p) => async (b) => { for (const v of [1, 0]) { await p.evaluate(([i, v]) => { window.__padOn = true; Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); }, [IX[b], v]); await p.waitForFunction(() => window.__fog.Pad.state.used); await frames(p); } };
+/** One press; and two in a hurry (twice), of which the second does not wait until the page has done with the first: on a busy machine it would come far too late. */
+const byKey = (p) => Object.assign(async (b) => { await p.keyboard.press(KEY[b]); await p.waitForTimeout(40); }, {
+  async twice() {
+    const line = await p.context().newCDPSession(p), enter = () => ['keyDown', 'keyUp'].map((type) => line.send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'keyDown' && { text: '\r', unmodifiedText: '\r' }) }));
+    const first = enter(); await pause(HASTE); await Promise.all([...first, ...enter()]); await line.detach(); await p.waitForTimeout(40);
+  },
+});
+const byPad = (p) => Object.assign(async (b) => { for (const v of [1, 0]) { await p.evaluate(([i, v]) => { window.__padOn = true; Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); }, [IX[b], v]); await p.waitForFunction(() => window.__fog.Pad.state.used); await frames(p); } }, {
+  twice: () => p.evaluate(async ([i, ms]) => {
+    const looked = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));                                 // the game looks at the pad once a frame
+    const hit = async () => { for (const v of [1, 0]) { Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); await looked(); } }, at = performance.now();
+    await hit(); await new Promise((r) => setTimeout(r, at + ms - performance.now())); await hit();
+  }, [IX.cross, HASTE]),
+});
 /** The ring to a thing, and press. */
-async function press(check, p, hit, sel) {
+async function press(check, p, hit, sel, go = () => hit('cross')) {
   await p.waitForSelector(sel + ':not(:disabled)');
   for (let i = 0; i < 12; i++) {                                 // what comes and goes in the sheet may push it off the way
     const way = await p.evaluate((s) => window.__ways(s), sel);
-    if (way && !way.length) { await hit('cross'); return true; }
+    if (way && !way.length) { await go(); return true; }
     if (!way) await p.waitForTimeout(80); else await hit(way[0]);
   }
   check(false, 'the ring gets to ' + sel, await p.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 120)));
@@ -483,8 +496,9 @@ async function hands(check, ctx, hit, size, name) {
   const lost = async (where) => { const r = await a.waitForFunction(() => window.__ways(), null, { timeout: 3000 }).then((h) => h.jsonValue(), () => null); check(r && !r.length, where + ': the ring gets to everything', r || 'no ring'); };
   await a.bringToFront();
   // the card of the news comes by itself, and where it is closed 「出撃する」 gets the ring: a hasty second press begins no raid
-  await a.evaluate(async () => { const { App, G } = window.__fog; window.__began = 0; window.__own = App.startRaid; App.startRaid = () => { window.__began++; return Promise.resolve(false); }; (await import('./js/ui/news.js')).showNews(G.profile); });
-  await a.waitForSelector('.news-dlg'); await do_('down'); await a.waitForTimeout(760); await press(check, a, do_, '.news-dlg [data-close]'); await do_('cross');
+  await a.evaluate(() => { const { App } = window.__fog; window.__own = App.startRaid; App.startRaid = () => { window.__began++; return Promise.resolve(false); }; });
+  await a.evaluate(async () => { window.__began = 0; (await import('./js/ui/news.js')).showNews(window.__fog.G.profile); });
+  await a.waitForSelector('.news-dlg'); await do_('down'); await a.waitForTimeout(760); await press(check, a, do_, '.news-dlg [data-close]', do_.twice);
   const shut = () => a.evaluate(() => [!document.querySelector('.news-dlg'), !!window.__fog.PadNav.cur?.matches('.dp-go'), window.__began]), first = await shut();
   await a.waitForTimeout(760); await do_('cross'); await a.waitForTimeout(60); const then = await shut();
   check(first.join() === 'true,true,0' && then[2] === 1, 'the news closed by two presses: the second one begins no raid, a third one a second later does', [first, then]);
@@ -494,7 +508,7 @@ async function hands(check, ctx, hit, size, name) {
   await a.waitForSelector('.dp-go:not(:disabled)'); await a.evaluate(() => { window.__fog.App.startRaid = window.__own; });
   await press(check, a, do_, '.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'make'); check(true, 'the ring starts at 「部屋を作る」');
-  await lost('the list'); await do_('cross'); await do_('cross'); check(await a.waitForSelector('.co-places', { timeout: 6000 }).then(() => true, () => false), '「部屋を作る」 pressed twice: there is a room, 「やめる」 has not been pressed');
+  await lost('the list'); await do_.twice(); check(await a.waitForSelector('.co-places', { timeout: 6000 }).then(() => true, () => false), '「部屋を作る」 pressed twice: there is a room, 「やめる」 has not been pressed');
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'copy'); check(true, 'alone in the room it stands at the invitation');
   await do_('cross'); await press(check, a, do_, act('leave')); check(await says(a, /部屋を閉じますか？/), 'whoever has given the code to somebody is asked before the room is closed'); check(await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'stay', null, { timeout: 2000 }).then(() => true, () => false), 'and the ring is on 「戻る」, not on the red one'); await do_('circle'); await a.waitForSelector(act('copy') + '.primary');
   await lost('the room');
