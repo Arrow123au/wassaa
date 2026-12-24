@@ -117,7 +117,7 @@ for (const [map, fog] of pairs) {
     p.level = 20; p.xp = 1e6; p.flags.map = map; F.G.params.fog = fog; F.App.show('hub'); await wait(200);
     await F.App.startRaid({ skipChecks: true }); await wait(300);
     const e = document.querySelector('.hud-intro'), r = F.G.raid;
-    return { on: !e.hidden, map: r.map.id, fog: r.cond.fog, sight: Math.round((r.view?.R || r.cond.visRange) / 32), text: e.textContent, over: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 };
+    return { on: !e.hidden, map: r.map.id, fog: r.cond.fog, sight: Math.round((r.view?.R || r.cond.visRange) / 32), text: e.innerText, over: e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 };
   }, [map, fog]);
   ok('opening card: ' + MAPS[map].name + ', ' + WEATHER[fog].label, card.on && !card.over && card.map === map && card.fog === fog && [MAPS[map].name, '天候 ' + WEATHER[fog].label, '視界 ' + card.sight + 'm', ...MAPS[map].extracts.map((x) => x.name)].every((t) => card.text.includes(t)), card);
 }
