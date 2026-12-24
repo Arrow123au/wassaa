@@ -283,7 +283,7 @@ function foam({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
     X:[[82,126],[86,139],[55,138]], W:[[71,123],[81,141]], K:[[74,129]], S:[[86,134]], B:[[74,139]],
   });
   lamp(55,126,'w'); lamp(65,130,'s'); lamp(81,125,'s');
-  patrol([[60,134,2]],[[84,134]]);
+  patrol([[61,135,2]],[[82,131]]);
 }
 
 // J. Two 17-tile sections, separated by a six-tile break. Reach tank no. 4 behind the
@@ -356,7 +356,7 @@ function intake({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
     F:[[114,125]], B:[[109,136],[133,135]],
   });
   lamp(106,123,'w'); lamp(115,124,'e'); lamp(129,135,'s');
-  patrol([[119,130,2]],[],[[135,136]]);
+  patrol([[126,132,2]],[],[[136,136]]);
 }
 
 // Break up straight sightlines on the approaches, leaving the valves and bridges clear.
