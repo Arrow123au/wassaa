@@ -188,8 +188,8 @@ export default {
     {"id":"dispatch_gate","name":"北搬出門","rect":[42,1,4,3],"kind":"paid","cost":4000},
     {"id":"tug","name":"連絡曳船","rect":[91,52,4,4],"kind":"switch","switchId":"sw_power","delay":45},
     {"id":"lifeboat","name":"油槽船の救命艇","rect":[177,132,5,4],"kind":"always"},
-    {"id":"hillpath","name":"社宅裏の山道","rect":[1,122,4,5],"kind":"chance","p":0.5},
-    {"id":"railcar","name":"構内の軌道車","rect":[178,60,4,5],"kind":"switch","switchId":"sw_turbine","delay":50},
+    {"id":"hillpath","name":"社宅の山道","rect":[1,122,4,5],"kind":"chance","p":0.5},
+    {"id":"railcar","name":"構内軌道車","rect":[178,60,4,5],"kind":"switch","switchId":"sw_turbine","delay":50},
   ],
   switches: [
     {"id":"sw_power","name":"非常電源","x":55,"y":41},

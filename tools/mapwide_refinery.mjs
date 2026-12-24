@@ -58,8 +58,8 @@ export function widen(base) {
     [[126,3],[181,49],[180,100],[149,146],[118,149],[67,149],[3,104]],
     [
       ['lifeboat','油槽船の救命艇',[177,132,5,4],'always'],
-      ['hillpath','社宅裏の山道',[1,122,4,5],'chance',{ p:.5 }],
-      ['railcar','構内の軌道車',[178,60,4,5],'switch',{ switchId:'sw_turbine', delay:50 }],
+      ['hillpath','社宅の山道',[1,122,4,5],'chance',{ p:.5 }],
+      ['railcar','構内軌道車',[178,60,4,5],'switch',{ switchId:'sw_turbine', delay:50 }],
     ],
     { id:'sw_turbine', name:'発電機の起動盤', x:126, y:54 },
   );
