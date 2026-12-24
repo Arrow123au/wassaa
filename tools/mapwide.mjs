@@ -20,6 +20,12 @@ export function extend(base, plan, seed) {
     if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x >= W || y < 0 || y >= H) throw Error('Outside map ' + [x, y]);
     if (inside(x, y, core) && !map.opened.some(r => inside(x, y, r))) throw Error('Protected core ' + [x, y]);
   };
+  // Metadata can put a picture, light pool or destination over old ground
+  // without writing a tile. Check the full footprint, including partial tiles.
+  function protect(x, y, w, h) {
+    if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) throw Error('Invalid footprint ' + [x, y, w, h]);
+    for (let j = Math.floor(y); j < y + h; j++) for (let i = Math.floor(x); i < x + w; i++) ensure(i, j);
+  }
   function mark(x, y, c, over = FLOOR) {
     ensure(x, y);
     if (over && !over.includes(at(x, y))) throw Error('Cannot put ' + c + ' over ' + at(x, y) + ' at ' + [x, y]);
@@ -49,8 +55,10 @@ export function extend(base, plan, seed) {
   }
   // Art coordinates are in tiles. Larger installations are assembled from small pieces.
   function art(list, kind, x, y, w, h, extra) {
-    if (Math.max(w, h) > 16 || Math.min(w, h) <= 0) throw Error('Split artwork ' + kind + ' at ' + [x, y]);
-    list.push({ kind, x, y, w, h, ...extra });
+    const piece = { kind, x, y, w, h, ...extra };
+    if (Math.max(piece.w, piece.h) > 16) throw Error('Split artwork ' + kind + ' at ' + [x, y]);
+    protect(piece.x, piece.y, piece.w, piece.h);
+    list.push(piece);
   }
   const decal = (...args) => art(map.decals, ...args);
   function prop(kind, x, y, w, h, solid, extra) {
@@ -66,6 +74,7 @@ export function extend(base, plan, seed) {
   let number = 0;
   function district(id, name, rect, tier, build) {
     const rng = makeRng(seed ^ Math.imul(++number, 0x9e3779b1));
+    protect(...rect);
     map.zones.push({ id, name, rect, tier });
     function patrol(strays, wardens = [], rivals = []) {
       for (const [faction, groups] of [['stray', strays], ['warden', wardens], ['rival', rivals]]) {
@@ -90,9 +99,11 @@ export function extend(base, plan, seed) {
       map.playerSpawns.push({ x, y });
     }
     for (const [id, name, rect, kind, options] of exits) {
+      protect(...rect);
       for (const [x, y] of cells(rect)) if (!FLOOR.includes(at(x, y))) throw Error('Blocked exit ' + id + ' ' + [x, y]);
       map.extracts.push({ id, name, rect, kind, ...options });
     }
+    ensure(panel.x, panel.y);
     if (!WALK.includes(at(panel.x, panel.y))) throw Error('Blocked panel ' + panel.id);
     map.switches.push(panel);
     map.rows = rows.map(r => r.join(''));

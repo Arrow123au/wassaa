@@ -81,7 +81,8 @@ function roundhouse({ fill, building, gaps, disc, scatter, decal, prop, lamp, pa
   }
   disc(138,16,12,'=');
   // Thread the main line under the first shed, then fan the sidings into the pit.
-  decal('track',119,9,13,7); decal('lead',132,14,12,9);
+  // Only the straight segment crosses the old fence at the approved opening.
+  decal('track',119,9,3,3); decal('trackBend',121,9,11,7); decal('lead',132,14,12,9);
   for (const x of [135,143,151]) decal('fan',Math.min(144,x)-1,14,Math.abs(x-144)+2,9,{ dx:x-143.5 });
   decal('spur',132,15,2,11); decal('spur',155,18,2,12);
   decal('branch',126,14,3,2); decal('branch',155,14,6,5,{ bend:1 });

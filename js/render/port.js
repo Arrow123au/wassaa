@@ -121,9 +121,10 @@ const GROUND = {
     rect(g, w - 20, 0, 5, h, paint); stripes(g, 6, 5, w - 10); stripes(g, 6, h - 14, w - 10);
     for (let i = 0; i < 3; i++) line(g, paint, 4, 25 + i * 27, 95, 39 + i * 27, 111, 25 + i * 27, 127);
   },
-  track(g, w) {
-    rail(g, 0, 48, 80, 48); rail(g, 80, 48, 132, 142);
-    rail(g, 132, 142, 179, 192); rail(g, 179, 192, w, 192);
+  track(g) { rail(g, 0, 48, 80, 48); },
+  trackBend(g, w) {
+    rail(g, 16, 48, 68, 142);
+    rail(g, 68, 142, 115, 192); rail(g, 115, 192, w, 192);
   },
   lead(g, w) { rail(g, 0, 32, w, 256); },
   fan(g, w, h, p) {

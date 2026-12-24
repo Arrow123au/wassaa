@@ -41,6 +41,12 @@ test('the wide builder refuses a stroke into the core, including the far end of 
   const kit = extend(base, plan, 1);
   assert.throws(() => kit.mark(2, 1, 'K'), /Protected core/);
   assert.throws(() => kit.fill(4, 1, 2, 2, '.'), /Protected core/);
+  assert.throws(() => kit.decal('track', 4, 1, 3, 1.5), /Protected core/);
+  assert.throws(() => kit.prop('shed', 4, 1, 1, 2), /Protected core/);
+  assert.throws(() => kit.district('old', '元の地区', [2, 1, 4, 1], 1, () => {}), /Protected core/);
+  assert.throws(() => kit.finish([], [['exit', '船', [1, 1, 3, 1], 'always']], { x: 4, y: 1 }), /Protected core/);
+  assert.throws(() => kit.finish([], [], { x: 1, y: 1 }), /Protected core/);
+  assert.doesNotThrow(() => kit.decal('track', 4, 1, 3, 1));
   assert.equal(base.rows[1], '#...#');
 });
 
@@ -66,6 +72,12 @@ for (const [id, spec] of Object.entries(plans)) {
     }
     for (const key of ['props', 'decals']) for (const piece of m[key].slice(core[key]?.length || 0)) {
       assert.ok(piece.w <= 16 && piece.h <= 16, piece.kind);
+      for (let y = Math.floor(piece.y); y < piece.y + piece.h; y++) {
+        for (let x = Math.floor(piece.x); x < piece.x + piece.w; x++) {
+          if (x >= w || y >= h) continue;
+          assert.ok(m.opened.some(([a, b, dx, dy]) => x >= a && x < a + dx && y >= b && y < b + dy), piece.kind);
+        }
+      }
     }
   });
 
