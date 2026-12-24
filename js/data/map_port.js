@@ -286,6 +286,7 @@ export default {
   timeLimit: 900,
   strayCap: 48,
   groundLoot: [81,105],
+  goods: 0.6,
   wave: [3,5],
   rivals: 5,
   core: [0,0,120,90],

@@ -10,8 +10,10 @@ import { MAPS } from '../js/data/maps.js';
 import { RAID, TILE, XP } from '../js/config.js';
 import { GameMap } from '../js/world/map.js';
 import { findPath } from '../js/world/path.js';
-import { Raid } from '../js/raid/raid.js';
+import { drawEntry, Raid } from '../js/raid/raid.js';
 import { clearAll } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
+import { itemValue } from '../js/game/itemutil.js';
 import { newProfile, migrate } from '../js/game/profile.js';
 import { checkMap } from '../tools/mapcheck.mjs';
 import { extend } from '../tools/mapwide.mjs';
@@ -19,7 +21,7 @@ import { extend } from '../tools/mapwide.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const plans = {
   port: {
-    size: [224, 168], strayCap: 48, groundLoot: [81, 105], wave: [3, 5], water: [120, 80],
+    size: [224, 168], strayCap: 48, groundLoot: [81, 105], goods: 0.6, wave: [3, 5], water: [120, 80],
     openings: [[119, 9, 1, 4, ':'], [119, 58, 1, 4, '.'], [119, 70, 1, 3, ','], [119, 73, 1, 5, '.'], [83, 86, 4, 4, '.']],
     totals: [23, 330, 74, 18, 9],
     boxes: {
@@ -67,7 +69,7 @@ for (const [id, spec] of Object.entries(plans)) {
       const current = Array.isArray(value) ? m[key].slice(0, value.length) : m[key];
       assert.deepEqual(current, value, key);
     }
-    for (const key of ['timeLimit', 'rivals', 'strayCap', 'groundLoot', 'wave']) {
+    for (const key of ['timeLimit', 'rivals', 'strayCap', 'groundLoot', 'goods', 'wave']) {
       assert.deepEqual(m[key], ({ timeLimit: 900, rivals: 5, ...spec })[key], key);
     }
     for (const key of ['props', 'decals']) for (const piece of m[key].slice(core[key]?.length || 0)) {
@@ -208,24 +210,40 @@ for (const [id, spec] of Object.entries(plans)) {
     assert.equal(raid.result.exId, exitId);
   });
 
-  test(id + ': all entries participate in 240 early raids, including entries close to exits', t => {
+  // The first raids may begin anywhere, also next to an exit. The lot is drawn 40 times in each of 60 worlds: what a single world holds
+  // changes with every number of the balance, and an entry in the middle of the old town wins only once in a few hundred raids.
+  test(id + ': all entries participate in the lot of the early raids, including entries close to exits', t => {
     t.after(clearAll);
-    const usage = new Map(m.playerSpawns.map(({ x, y }) => [[x, y].join(','), 0]));
-    for (let i = 1; i <= 240; i++) {
+    const spawns = m.playerSpawns.map(({ x, y }) => [x, y]), usage = new Map(spawns.map(e => [e.join(','), 0]));
+    const tile = at => at.map(a => Math.floor(a / TILE)).join(',');
+    for (let i = 1; i <= 60; i++) {
       clearAll();
       const p = newProfile();
       p.xp = XP.levels[(m.minLevel || 1) - 1];
       p.flags.map = id;
       const profile = migrate(p);
       const raid = new Raid({ mapDef: m, inv: profile.loadout, profile, seed: i * 31, near: true });
-      const key = raid.start.map(a => Math.floor(a / TILE)).join(',');
-      assert.ok(usage.has(key), key);
-      usage.set(key, usage.get(key) + 1);
+      assert.ok(usage.has(tile(raid.start)), 'the raid begins at an entry: ' + tile(raid.start));
+      const foes = raid.actors.filter(a => a.kind !== 'player'), rng = makeRng(i * 977);
+      for (let k = 0; k < 40; k++) { const key = tile(drawEntry(spawns, foes, rng)); usage.set(key, usage.get(key) + 1); }
     }
     for (const [key, count] of usage) {
       if (id === 'cape' && key === '98,53') continue; // original fallback for late rivals
       assert.ok(count >= 3, key + ' used only ' + count + ' times');
     }
+  });
+
+  // Nothing is locked in the new districts yet, and what is locked is worth three times as much. The open boxes at least must pay alike.
+  test(id + ': an open box of the new ground is worth as much as an open one of the old', t => {
+    t.after(clearAll);
+    const worth = [[], []];
+    for (let i = 1; i <= 16; i++) {
+      clearAll();
+      const raid = new Raid({ mapDef: m, inv: newProfile().loadout, seed: i * 77 });
+      for (const c of raid.containers) if (!c.lock) worth[+(c.tx >= m.core[2] || c.ty >= m.core[3])].push(c.grid.items.reduce((sum, e) => sum + itemValue(e.it), 0));
+    }
+    const [old, fresh] = worth.map(list => list.reduce((a, b) => a + b, 0) / list.length);
+    assert.ok(fresh > 0.92 * old && fresh < 1.25 * old, 'old ' + Math.round(old) + ', new ' + Math.round(fresh) + ': change `goods` in the plan');
   });
 
   test(id + ': the checker detects damage to each new invariant', () => {

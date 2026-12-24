@@ -1,5 +1,7 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes (§3.7). The other three maps follow.
+>
 > BETA 1.2 lets two to four people meet in a room and walk one map together (a trial: nothing is at stake, enemies leave people alone); see
 > `docs/SYSTEMS.md` §18. A raid alone is the same to the bit.
 >
@@ -304,12 +306,13 @@ boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `ho
 fires long bursts with every automatic gun (js/raid/ai.js).
 
 A map may bring its own numbers; what it leaves out comes from `RAID`. `strayCap`: strays alive at once (the raid begins with 3 fewer).
-Meant for wide maps: `timeLimit` (s), `groundLoot: [min, max]` loose items, `wave: [min, max]` strays per reinforcement, `rivals`: how many
-the waves keep up, one per wave (without it a new one comes only when none is left), and `core: [x, y, w, h]`, the part the map had
-before it was widened. A map with `core` counts as wide: waves come from stray points 900 to 2,200 px from the runner instead of from
-anywhere, and rivals prefer the next districts (tier² ÷ (1 + distance ÷ 40 tiles)²). A search for a way looks at 3,500 tiles at the most
-on maps of up to 12,000 tiles, above that at 35 % of them. At most five entries, drawn at random, are compared before the raid begins at
-the one farthest from everybody. See `tests/wide.test.mjs` for the engine contract.
+Meant for wide maps: `timeLimit` (s), `groundLoot: [min, max]` loose items, `goods`: how many finds of the place (`MAP_GOODS`) a box outside
+`core` holds on the average, in place of the map's own chance (nothing is locked out there, and the way has to pay), `wave: [min, max]`
+strays per reinforcement, `rivals`: how many the waves keep up, one per wave (without it a new one comes only when none is left), and `core:
+[x, y, w, h]`, the part the map had before it was widened. A map with `core` counts as wide: waves come from stray points 900 to 2,200 px
+from the runner instead of from anywhere, and rivals prefer the next districts (tier² ÷ (1 + distance ÷ 40 tiles)²). A search for a way
+looks at 3,500 tiles at the most on maps of up to 12,000 tiles, above that at 35 % of them. At most five entries, drawn at random, are
+compared before the raid begins at the one farthest from everybody. See `tests/wide.test.mjs` for the engine contract.
 
 Wide maps grow east and south only. `opened` lists `[x, y, w, h]` rectangles inside `core` where a wall or water became a passage.
 Only the build checks read these rectangles. `tests/mapwide.test.mjs` compares all other original tiles and the order and contents
