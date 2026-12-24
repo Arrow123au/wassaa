@@ -54,11 +54,14 @@ async function exercise(width, height, map) {
   };
   const go = (key) => page.evaluate((k) => {
     const r = window.__fog.G.raid, p = r.player, obj = r.signal[k];
-    const offset = [[-1, 0], [1, 0], [0, 1], [0, -1]].find(([x, y]) => r.map.walkable(obj.tx + x, obj.ty + y));
-    p.x = obj.x + offset[0] * 32;
-    p.y = obj.y + offset[1] * 32;
-    p.face = p.aim = Math.atan2(obj.y - p.y, obj.x - p.x);
-    r.updateInteract();
+    const sides = [[-1, 0], [1, 0], [0, 1], [0, -1]].filter(([x, y]) => r.map.walkable(obj.tx + x, obj.ty + y));
+    const stand = ([x, y]) => {
+      p.x = obj.x + x * 32; p.y = obj.y + y * 32;
+      p.face = p.aim = Math.atan2(obj.y - p.y, obj.x - p.x);
+      r.updateInteract();
+      return r.interactTarget?.obj === obj;
+    };
+    if (!sides.some(stand)) stand(sides[0]);   // halfway to another box the nearer one has the prompt: step round, as a person does
   }, key);
   try {
     await page.goto(base);
