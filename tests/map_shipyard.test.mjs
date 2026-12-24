@@ -57,8 +57,8 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
   assert.deepEqual(shipyard.zones.map((z) => [z.id, z.name, z.tier]), [
     ['steel', '鋼材置場', 1], ['gate', '資材搬入区', 1], ['foundry', '艤装工場', 2], ['cranes', 'クレーン軌道', 2], ['assembly', '船体組立棟', 3],
     ['drydock', '第一乾ドック', 2], ['slipway', '南船台', 1], ['paintshop', '塗装・溶接棟', 2], ['mole', '艤装岸壁', 2],
-    ['mould', '現図場', 2], ['propeller', '推進器工場', 2], ['chainworks', '製鎖工場', 2], ['rafts', '貯木場', 1],
-    ['towtank', '試験水槽', 2], ['subshed', '潜水艇の整備棟', 3], ['bascule', '跳ね橋', 1], ['breakers', '解体浜', 2],
+    ['mould', '現図場', 2], ['propeller', '推進器棟', 2], ['chainworks', '製鎖工場', 2], ['rafts', '貯木場', 1],
+    ['towtank', '試験水槽', 2], ['subshed', '潜水艇庫', 3], ['bascule', '跳ね橋', 1], ['breakers', '解体浜', 2],
     ['crewhuts', '工員宿舎', 1], ['scrap', '古鉄置場', 1], ['boilers', '汽缶置場', 1]]);
   assert.deepEqual(shipyard.extracts.map(({ rect, ...e }) => e), [
     { id: 'slip', name: '進水路', kind: 'always' }, { id: 'beacon', name: '防波堤灯台', kind: 'chance', p: 0.5 },

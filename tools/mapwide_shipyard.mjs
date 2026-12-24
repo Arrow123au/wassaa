@@ -40,11 +40,11 @@ export function widen(base) {
   decal('gangway',98,1,16,4); decal('gangway',98,72,12,4); decal('gangway',110,72,12,4);
   decal('walkway',50,83,7,9); decal('drawbridge',113,118,10,6);
   district('mould','現図場',[115,2,40,36],2,mould);
-  district('propeller','推進器工場',[158,2,40,36],2,propeller);
+  district('propeller','推進器棟',[158,2,40,36],2,propeller);
   district('chainworks','製鎖工場',[124,44,34,36],2,chainworks);
   district('rafts','貯木場',[162,42,36,38],1,rafts);
   district('towtank','試験水槽',[124,84,74,24],2,towtank);
-  district('subshed','潜水艇の整備棟',[150,112,48,44],3,subshed);
+  district('subshed','潜水艇庫',[150,112,48,44],3,subshed);
   district('bascule','跳ね橋',[124,112,24,44],1,bascule);
   district('breakers','解体浜',[2,94,50,34],2,breakers);
   district('crewhuts','工員宿舎',[2,130,50,28],1,crewhuts);
