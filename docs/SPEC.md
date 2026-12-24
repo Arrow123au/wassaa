@@ -74,6 +74,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): so far only a test of it |
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
 | js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
+| js/raid/party.js, tests/party.test.mjs | core | several people in one raid: who counts, where they begin, the check that every page built the same world (§3.6, docs/SYSTEMS.md §18) |
 | js/raid/signal.js, supply.js, container.js | core | the two optional encounters (§13, §14.1) and what they share |
 | js/game/itemutil.js, js/game/inventory.js, js/game/profile.js | core | item helpers, grid logic, profile/economy |
 | js/data/maps.js, js/data/map_*.js, tools/map* | map agent | the map content |
@@ -192,7 +193,8 @@ Migration reads both formats, and a new discovery repacks only if smaller. An ol
 ### 3.5 Actors (raid, `js/raid/actor.js`, core)
 Fields every module may read:
 ```
-id, kind:'player'|'ai', faction:'runner'|'stray'|'warden'|'rival'|'boss', name,
+id, kind:'player'|'ai' ('player': one of the people, not always the one on this screen), faction:'runner'|'stray'|'warden'|'rival'|'boss', name,
+n (enemies: which one it is in the order they came, from 1, the same on every page; what is rolled for him comes from `rowOf(raid.seed, n)`),
 x, y, r (radius px), vx, vy, face (body/look angle), aim (weapon angle), speed (current px/s),
 hp, maxHp, bleed (0..3 stacks), stamina (0..100), sprinting, sneaking, moving,
 body (the player only: parts, wounds, water, food, effects; hp and maxHp are then the sums), fit (what the wounds do to speed, aim and hands),
@@ -201,7 +203,10 @@ perks (finished collections and skills as one sum, keys of `FX_NAMES` and `pry`;
 armor, helmet (item instances or null), weapons:[it|null, it|null], wi (active index),
 reload: null | { t, total }, heal: null | { t, total, it }, fireCd, bloom (deg),
 dead, deathT, loot: Grid (AI corpse inventory), seenByPlayer (bool, set each frame),
-hurtT (seconds since last damage), lastAttacker (actor|null), alert (0..1, AI), brain (AI state object)
+hurtT (seconds since last damage), lastAttacker (actor|null), alert (0..1, AI), brain (AI state object),
+dealt (damage done to him by the people, by seat)
+of the people: seat, remote (he plays on another page, here he is a figure), me (the one on this screen: a person, not remote), down, away, left
+(on the ground, his page in the background, out: nobody fights him), doing ('' | 'search' | 'exit', of the remote ones), aiSkill (below 1 the enemies are gentler to him)
 ```
 Methods (core): `activeWeapon()`, `ammoInMag()`, `tryFire(raid)`, `startReload(raid)`,
 `startSwap(raid)`, `startHeal(raid, it)`, `moveInput(raid, dx, dy, dt, mode)` (mode 'sneak'|'walk'|'sprint'),
@@ -210,10 +215,12 @@ Methods (core): `activeWeapon()`, `ammoInMag()`, `tryFire(raid)`, `startReload(r
 ### 3.6 Raid (`js/raid/raid.js`, core)
 ```
 raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
-  player: Actor, actors: Actor[] (player included), bullets: Bullet[], containers: Container[],
+  player: Actor (the one on this screen), party: Actor[] (the people by seat, 1 to 4; alone [player]), seat (mine: party[seat] === player),
+  world: 'own'|'shown' (does this page think for the enemies? 'shown': they, who comes, the crate and the receiver are set from outside),
+  actors: Actor[] (the people included), spawned (how many enemies have come), bullets: Bullet[], containers: Container[],
   ground: GroundItem[], extracts: Extract[], switches: Switch[], noises: Noise[],
   cond: { fog:'light'|'heavy'|'rain'|'night', label, visRange, noiseMul, lampMul, heatMul } (the row of `WEATHER` in js/config.js),
-  stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, switches: [ids], killer, how (what gave out: head, chest, bleed, thirst, hunger, gas, fire) }, startValue (CR at stake), start: [x, y],
+  stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, switches: [ids], killer, how (what gave out: head, chest, bleed, thirst, hunger, gas, fire) }, startValue (CR at stake), start: [x, y] (the entry, the same for all), begun: [x, y] (my own place at it),
   quiet (s of peace left at the start, §10), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
   extracting: null|{ ex, t },
@@ -230,8 +237,17 @@ Switch  = { id, name, x, y, on }
 Noise   = { x, y, r, t (age s), src: actor|null, kind:'shot'|'step'|'loot'|'voice'|'impact'|'reload'|'heal'|'door'|'switch'|
             'signal'|'supply'|'force'|'throw' }   // 'switch': control panel, also the siren of an exit that opens; 'signal': the radio
 ```
-Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`,
+Raid API used by other modules: `raid.emitNoise(x,y,r,kind,src)`, `raid.hostile(a,b)`, `raid.isMe(a)`,
 `raid.los(x0,y0,x1,y1)` (sight), `raid.spawnBullet(...)`, `raid.interactTarget` (set by `updateInteract()`).
+
+**Several people** (`new Raid({ …, party: n, seat: k })`: n people from 1 to 4, I sit on k from 0; without them one, as ever). Raids with the
+same map, seed and options are the same world on every page, whoever sits where and whatever he has learned or carries: `worldHash(raid)`
+(party.js) tells, taken before the first `update`. The others are `remote`: place, aim, gait, HP and flags are written from outside, and
+`tick` counts only the timers of the picture for them (the same for enemies in a 'shown' world). What a page decides: everything about its own
+player, and what his bullets hit; with world 'own' also the enemies, what they suffer from each other and from grenades, who comes, the crate,
+the receiver. Nothing here hurts or costs a remote person anything; enemy bullets end at him, those of the people pass through people, and his own
+are only seen and heard. `counts(a)` (party.js) is false for whoever is dead, down, away or out: enemies and bullets ignore him.
+Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops()` (main.js) says: alone behind a menu, a question or a hidden page, with others never.
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all four raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
@@ -392,7 +408,8 @@ hemostat, antidote, v_gauge, v_manifest, v_catalyst, v_flarebox, j_valve, j_filt
 - `node tools/shot.mjs <url> <out.png> [--device="iPhone 13 landscape"] [--wait=ms] [--eval="js run before the shot"]`
   takes a Playwright screenshot (pre-installed Chromium; never run `playwright install`).
 - URL params: `?dev=1` `window.__fog` debug handle, fps line and every row of 設定, `?scene=raid` jump straight into a raid
-  with the profile's own loadout (it counts as a real raid), `?seed=N` fixed raid seed, `?scene=hub`.
+  with the profile's own loadout (it counts as a real raid), `?seed=N` fixed raid seed, `?scene=hub`;
+  with `?dev` also `&party=2` (to 4): figures of the others stand beside the player (§3.6).
 - Pure modules get node tests in `tests/*.test.mjs` runnable with `node --test tests/*.test.mjs`.
 
 ## 8. Leaf module APIs (wave 1)
@@ -587,7 +604,8 @@ of a fight is a warning from everybody, however long he has aimed: until it has 
 find arms and legs (`mark`). A fight ends after `FIGHT_GAP` s without a shot at him. Out of sight for up to `HOLD_T` s the gun stays on
 the corner where he vanished: out of the same corner again he looks into a settled aim, more than `HELD` away from it he is walked in on
 anew (hint `corner`, coach.js). `RAID.threat` makes everybody but a boss and his guards surer only once the aim has settled.
-`raid.aiSkill` < 1 softens the first five raids.
+`aiSkill` < 1 of the one they fight (`raid.aiSkill` is mine) softens the first five raids. Each of the people has a fight of his own (`fightOf`): the
+warning, the slow settling and the grace start anew for whoever is shot at first.
 
 **Together.** Who starts at one point is a squad (`joinSquad`): the first one leads, the others keep 2–3 tiles behind, the last looks
 back. In a fight one goes round while the others hold the runner down (`b.mates`, `rank`, `going`); fire at the place where he went out
@@ -611,7 +629,7 @@ for the first 150 s (`RIVAL_CORE`). Out of the fight for 10 s an enemy binds its
 (`AI_BIND`, `AI_BIND_RUNNER`, actor.js): a few hits from afar do not bleed a boss out. Other enemies do a boss 35 % of
 their damage and never make him bleed (`BOSS_AVA`). An enemy who bleeds to death is the kill of whoever hit him last,
 but a wound opened by the runner stays his (`bledBy`), whoever hits the enemy afterwards. A boss who has lost half of
-his health to the runner (`byRunner`) is the runner's kill, whoever fires the last bullet.
+his health to the people (`dealt`, by seat) is the kill of the one who did most, whichever enemy fires the last bullet.
 With the runner out of reach 50–80 % of the first strays and wardens are alive after 5 minutes (test: a third, and the
 boss). Two of one side who block each other in a doorway: the one with the higher id steps aside; outside combat a spot
 that one of ours already stands on counts as reached.
@@ -626,7 +644,7 @@ see `nextRaid` in js/game/intel.js) entries within 30 tiles of an exit that stan
 line to a goal and then the way that was found). Whoever stands closer may walk away.
 
 Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 105–140 s, then every 110–160 s, none in
-the last 90 s, always more than 28 tiles from the runner. A wave is 1–2 strays up to the map's cap (14, refinery 11, cape 17) and,
+the last 90 s, always more than 28 tiles from each of the people. A wave is 1–2 strays up to the map's cap (14, refinery 11, cape 17) and,
 if no rival is alive, one new rival at an entry point: the two of the start rarely live longer than three minutes.
 
 ### js/ui/hud.js, css/hud.css (hud agent)
@@ -752,7 +770,7 @@ completed jobs; bag contents count too. After delivery, there is no task warning
   registered with `Hot.snapshot`) is not the player's doing: the kit always comes back.
 - A raid opens in peace (`new Raid({ quiet })`, `updateQuiet`): while the intro card is up, in the first raid also the tips, no
   enemy turns on the player (`hostile(enemy, player)` is false). It ends after 5 s (first raid 35 s), with the first shot or
-  6 tiles from the start.
+  6 tiles from the entry; with several people it is for all, and any of them ends it.
 - After a change to the title, hub or result screen taps are ignored for half a second (`body.scr-fresh`, `TAP_GUARD` in
   main.js): 拠点へ lies where 出撃する comes up.
 - `js/ui/coach.js` (core): one-time contextual hints via `HUD.toast(msg, 'tip')`: the basics (`BASIC`) during a profile's first 3 raids, the
@@ -907,14 +925,14 @@ only. Tapping a tracked guide returns to exits. The chart and guide reuse an A* 
 waypoints, recalculated after a half-tile move, a target change or an opened door.
 
 `createSignal(raid)` uses a private seeded stream. A bounded four-neighbour flood picks the receiver
-11–17 walking steps from the actual player spawn, then the case 18–27 steps from the receiver.
+11–17 walking steps from the entry (`raid.start`), then the case 18–27 steps from the receiver.
 Both must have at least three open sides and avoid exits, other loot, switches and doors.
 Unsupported test maps can return null. Neither object blocks movement.
 
 | Phase | Rule |
 |---|---|
 | idle | Use 受信 within interaction range and line of sight. This also turns tracking on. |
-| receiving | Accumulate 12 seconds (`signal.need`; 聞き耳 shortens it) inside 3 m. Moving outside pauses progress. AI hears a signal within 18 m at 0, 4 and 8 seconds of reception. |
+| receiving | Accumulate 12 seconds (`signal.need`; 聞き耳 shortens it) inside 3 m. Moving outside pauses progress. AI hears a signal within 18 m at 0, 4 and 8 seconds of reception. With several people it runs while any of them is inside; for whoever is not (`far` in the event `signal`) it makes no sound and counts nothing for 腕前. |
 | located | The case appears on the chart. A nearby player with line of sight can open it. |
 | secured | Return to exit guidance. Reopening reuses the same inventory and search progress. |
 
@@ -945,11 +963,13 @@ The unit and browser checks are `tests/signal.test.mjs` and `tests/signal.e2e.mj
 One crate per raid lands under a burning hand flare (発炎筒). It is optional, like the radio encounter, and
 independent of it. `scheduleSupply(raid, on)` fixes only the moment at raid start: 180–230 s in. The place is
 chosen when it lands, because it depends on where the runner is by then. The crate has its own seeded stream
-(`raid.supplyRng`), so the same seed gives the same loot, spawns and AI decisions with and without it.
+(`raid.supplyRng`), so the same seed gives the same loot, spawns and AI decisions with and without it; what is in it
+comes from a row of its own (`rowOf(raid.seed, CONTENT)`), the same wherever and whenever it lands.
 `new Raid({ …, supply: false })` leaves it out (tests, measurements).
 
 - **When**: it waits while an extraction countdown runs or while the runner is receiving a radio signal. With less
-  than 150 s left it does not come at all.
+  than 150 s left it does not come at all. With several people it waits for any of them, lands out of sight of all and
+  near one, whoever that is.
 - **Where** (`landingSite`): outdoor floor with all eight neighbours free, 22–60 walking steps and at least 15 tiles in a
   straight line from the runner, out of their sight, 8 tiles from every exit and 18 from the boss's post, clear of loot,
   switches, doors and the radio. Of up to 16 random spots it takes the first that at least two enemies would come to, or the best of them.
