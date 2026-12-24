@@ -112,7 +112,7 @@ export class World {
     this.now = 0;                                                // s for which I have shown the world: the clock of the raid may jump while I do (coraid.js)
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
-    this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths that came while I led, and when
+    this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
@@ -176,7 +176,12 @@ export class World {
     this.link = link; this.now += dt;
     if (this.co.leads()) return;
     raid.world = 'shown';
-    if (w && w !== this.w) { this.w = w; this.apply(w); }
+    if (w && w !== this.w) {
+      const same = this.w?.seat === w.seat;
+      this.w = w;
+      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && raid.t - t < AGAIN) this.died(e, raid.enemies[e.foe]);      // said a moment before he was my host
+      this.apply(w);
+    }
     this.figures(link.foes === this.had ? NOBODY : link.foes, dt);
   }
 
@@ -315,14 +320,13 @@ export class World {
   }
 
   /**
-   * Once for everybody, and he lies where he lies on the other pages. What counts is the word of my host. Do I lead, then the last one's still does,
-   * but only of those whom I have from him: whoever has come in since then is another man. And perhaps I lead only because I have not heard anything
-   * of the others for a while: then the same words count when I follow again (follow).
+   * Once for everybody, and he lies where he lies on the other pages. What counts is the word of my host; whoever becomes that a moment later has it
+   * counted then (show). Do I lead, then the last one's still counts, but only of those whom I have from him: who has come in since then is another man.
    */
   died(e, a) {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
-    if (own) { if (this.late.push([e, raid.t]) > FOES) this.late.shift(); } else if (w && w.seat !== e.seat) return;            // (no world yet: he has just become my host)
-    if (own && (!a?.inv || e.foe >= (this.had?.length || 0))) return;
+    if (w?.seat !== e.seat && this.late.push([e, raid.t]) > FOES) this.late.shift();
+    if (own ? !a?.inv || e.foe >= (this.had?.length || 0) : w?.seat !== e.seat) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
     if (!a?.inv) { delete raid.enemies[e.foe]; return; }                                       // (gone lays him there)
     if (here && !(own && a.dead)) { a.x = e.x; a.y = e.y; }
@@ -366,12 +370,8 @@ export class World {
     }
     this.had = foes; raid.world = 'own'; this.anew(); this.bodies(LATELY);
   }
-  /** From now on another page does, or nobody (I have just woken, or have no line). Of whom I have heard a moment ago that he lies elsewhere, that counts now. */
-  follow() {
-    const { raid, late } = this;
-    raid.world = 'shown'; this.anew(); this.late = [];
-    for (const [e, t] of late) if (raid.t - t < AGAIN) this.died(e, raid.enemies[e.foe]);
-  }
+  /** From now on another page does, or nobody (I have just woken, or have no line). */
+  follow() { this.raid.world = 'shown'; this.anew(); }
   anew() { this.w = null; this.news = []; this.risen = []; for (const x of this.things) x.odd = x.claim = null; }
 
   /** Whom he fights: a seat, or 4 for another enemy, and then most likely the nearest one the way he looks. */

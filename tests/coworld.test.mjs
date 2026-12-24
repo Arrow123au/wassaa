@@ -272,7 +272,7 @@ test('it does not matter whether the word or the world comes first, nor whether 
     const make = raid.emitNoise; raid.emitNoise = function (x, y, r, kind, src) { if (kind === 'door' || kind === 'switch') noises.push([kind, src.seat]); make.call(this, x, y, r, kind, src); };
     const words = () => { for (const k in place) { g.near(2, place[k]); assert.ok(g.hear(k, { seat: 2, n: k === 'lock' ? n : 0, open: true })); } assert.ok(g.hear('died', { foe, by: 2, head: true, helpers: [false, false, true, false], x: raid.enemies[foe].x, y: raid.enemies[foe].y })); };
     const world = () => { host.map.doors[0].open = host.switches[0].on = host.locks[n].lock.open = true; host.kill(host.enemies[foe], null); g.say(); };
-    if (first === 'word') words(); else world();
+    g.say(); if (first === 'word') words(); else world();
     assert.deepEqual(is(), [true, true, true, true]);
     if (first === 'word') { g.say(); assert.deepEqual(is(), [true, true, true, true], 'an older world, without them: nothing closes, nobody gets up'); assert.deepEqual(g.told, []); world(); } else words();
     words(); world(); words(); for (let i = 0; i < 90; i++) { g.say(); raid.update(DT, IDLE); }
@@ -302,7 +302,9 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
   // his last words still count, and I pass them on; but not of a man whom I have let in myself, and where somebody lies already he stays
   const to = near(u, 40), lay = where(z), other = near(z, 60); died(u, to, { ago: 2 }); assert.deepEqual([...dead(u), ...where(u)], [true, ...to]); assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', u, ...to]]);
   raid.spawnAI('rival', 700, 700, { role: 'rival' }); died(last + 1, [700, 700]); assert.deepEqual(dead(last + 1), [false]); died(z, other); assert.deepEqual(where(z), lay);
-  world.follow(); assert.deepEqual(where(z), other, 'unless it was I who had not heard of the others'); calm();
+  world.follow(); g.say(); assert.deepEqual(where(z), other, 'unless it was I who had not heard of the others');
+  // one who is not my host yet, and becomes it a moment later
+  const lies = near(z, 60); world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); g.say(); assert.deepEqual(where(z), other); world.follow(); g.say({ ...packWorld(host), seat: 2 }); assert.deepEqual(where(z), lies); calm();
 });
 
 test('nobody opens from afar; who says it again after a while is believed, but nobody is named for it; and I say again what the host has missed', () => {
