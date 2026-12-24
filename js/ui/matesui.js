@@ -1,0 +1,406 @@
+// FOGLINE: the others of a raid with several people, as one of them has them before his eyes (docs/SYSTEMS.md §20).
+//   list     how each of them is: number, name, hit points, how far and where; or in words what he does and what became of him
+//   tag      number and name at the figure as long as the eye has it; beyond that the number alone, where the ear or a light gives him away
+//   pin      at the edge of the picture, toward everybody who is not in it: number, metres, a tip that points at him
+//   dots     on the chart, and a section in the list beside it
+//   lines    what happens to them (event 'mate', js/core/events.js) and to the line; the state of the line stands beside the clock
+// hud.js begins this for a raid with others in it and asks nothing of it in any other: who plays alone has not one element of it and no work.
+// Only fields of the actors are read (name, seat, x, y, hp, dead, down, left, away, silent, doing), raid.line and the event: nothing of js/net. Every
+// one of them may be missing or come twice. Names are what other people typed: text, never markup, and no button signs.
+import { on } from '../core/events.js';
+import { Input } from '../core/input.js';
+import { UI } from '../core/scale.js';
+import { clamp, esc } from '../core/util.js';
+import { TILE } from '../config.js';
+import { Render } from '../render/render.js';
+import { SEATS } from '../render/folk.js';
+import { tx as textHTML } from './dialog.js';
+
+/* ------------------------------------------------------------------------------------------------ who, and how he is */
+export const seatNo = (a) => (a.seat | 0) + 1;
+export const seatCol = (a) => SEATS[a.seat & 3];
+/** What he is called here: his call sign, or 同業者1 to 同業者4. */
+export const callName = (a) => a.name || '同業者' + seatNo(a);
+
+const FINE = { k: '', w: '' };
+const DEAD = { k: 'gone dead', w: '力尽きた' }, OUT = { k: 'gone', w: '脱出した' }, QUIT = { k: 'gone', w: '抜けた' };
+const DOWN = { k: 'down', w: '倒れた' }, SILENT = { k: 'far', w: '通信待ち' }, AWAY = { k: 'far', w: '離席中' };
+const busy = (w) => ({ k: 'busy', w });
+const DOING = { heal: busy('手当て中'), search: busy('漁り中'), unlock: busy('解錠中'), help: busy('救助中'), radio: busy('受信中'), exit: busy('脱出中'), away: AWAY };
+/** The most important thing there is to say about him. What cannot change any more comes first. */
+function stateOf(m) {
+  const a = m.a;
+  if (a.dead) return DEAD;
+  if (a.left) return m.quit ? QUIT : OUT;
+  return a.down ? DOWN : a.silent > 0 ? SILENT : a.away ? AWAY : DOING[a.doing] || FINE;
+}
+const gone = (a) => a.dead || a.left;
+const pale = (a) => !!(a.away || a.silent > 0);
+const LOW = 0.4;                                          // share of the hit points from which a bar is red, as his own is (hud.js)
+const shareOf = (a) => clamp(a.hp / (a.maxHp || 300), 0, 1) || 0;
+
+/* ------------------------------------------------------------------------------------------------ styles without garbage */
+const PX = [-300, 4200], TX = [], TY = [], METRES = [];
+const tr = (list, axis, n) => { const i = clamp(Math.round(n), PX[0], PX[1]) - PX[0]; return list[i] || (list[i] = 'translate' + axis + '(' + (i + PX[0]) + 'px)'); };
+const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
+const far = (p, a) => Math.min(999, Math.round(Math.hypot(a.x - p.x, a.y - p.y) / TILE)) || 0;
+/** Index into the table of turns of hud.js (2° each). */
+const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180;
+const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.style.transform = tr(TY, 'Y', y); };
+
+/* ------------------------------------------------------------------------------------------------ state */
+const PIN_W = 17, PIN_H = 23;                             // half the size of a pin with its metres (matches the CSS)
+const PIN_NEAR = 92, PIN_GAP = 28;                        // px a pin keeps from the runner; px inside the picture from which it goes
+const HEARD = 1.3;                                        // s a number stands where something of him was heard
+const SLOW = 0.1;                                         // s between two looks at the list
+const FAREWELL = 8;                                       // s the list stays when nobody is left in it
+const DOT = 18;                                           // px across a dot on the chart
+let raid = null, env = null, mates = [];
+let el = null;                                            // elements that exist once
+let slowT = 0, aloneT = 0, listOn = false, thru = false, cutT = 0, cutOn = false, bars = null, bound = false;
+const place = { x: 0, y: 0, w: 0 };                       // of the list, in px of the page; w 0 = there is no room for it
+
+const div = (cls, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
+const badge = (a, cls = '') => '<b class="mt-n' + cls + '" style="--seat:' + seatCol(a) + '">' + seatNo(a) + '</b>';
+const ARROW = '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>', TIP = '<path d="M23.4 12 15.6 5.2v13.6z"/>';
+const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + (i + 1) + '"></i>').join('');
+
+/** Everything written into the page about one of them, so that nothing is written twice. */
+function mateOf(a) {
+  const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
+    tagOn: null, tagName: null, tagUp: true, tagPale: null, tagDown: null, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
+    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, side: 1,
+    dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
+  m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
+    '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
+  m.name = m.row.children[1]; m.say = m.row.children[2]; m.bar = m.row.querySelector('.mt-hp > i'); m.arr = m.row.querySelector('.mt-way > i'); m.way = m.row.querySelector('.mt-way > b');
+  m.tag = div('mt-tag', '<div>' + badge(a) + '<span></span></div>');
+  m.tagT = m.tag.querySelector('span');
+  m.pin = div('mt-pin', '<div><i>' + env.svg(TIP, 'f') + '</i>' + badge(a) + '<span></span></div>');
+  m.pinA = m.pin.querySelector('i'); m.pinT = m.pin.querySelector('span');
+  m.dot = div('mt-dot', '<div>' + badge(a) + '</div>');
+  m.dot.style.display = 'none';
+  for (const e of [m.pin, m.dot, m.tag]) e.style.setProperty('--seat', seatCol(a));
+  return m;
+}
+
+/* ------------------------------------------------------------------------------------------------ lines */
+const STATUS = { down: 'life', up: 'life', dead: 'life', out: 'life', quit: 'life', away: 'here', back: 'here', lost: 'line', found: 'line' };
+const LAST = new Set(['dead', 'out', 'quit']);            // after these nothing more is told of him
+const SAY = {
+  down: ['が倒れた', 'bad'], up: ['が起き上がった', 'good'], dead: ['が力尽きた', 'bad'], quit: ['が途中で抜けた', 'info'],
+  out: [(e) => 'が脱出した' + (typeof e.exit === 'string' && e.exit ? '（' + e.exit + '）' : ''), 'good'],
+  away: ['が離席した', 'info'], back: ['が戻った', 'info'], lost: ['との通信が切れた', 'warn'], found: ['との通信が戻った', 'info'],
+  switch: [(e) => 'が' + (e.s?.name || '制御盤') + 'を起動した', 'info'], pay: ['が通過料を支払った', 'info'], vault: ['が保管庫を開けた', 'info'], lock: ['が鍵を開けた', 'info'],
+};
+const HARD = new Set(['down', 'dead', 'lost']);           // these stand under the clock, the others in the quiet feed
+
+function happened(e) {
+  if (!raid || !e) return;
+  if (e.phase === 'cut') { cutT = Math.max(cutT, 4); setCut(true); return; }
+  if (e.phase === 'joined' || e.phase === 'solo' || e.phase === 'alone') { ofLine(e.phase); return; }
+  const m = mates.find((q) => q.a === e.a), say = SAY[e.phase];
+  if (!m || !say) return;
+  // the same thing twice is told once: of his state the last word counts, of what he opened or paid for the thing itself
+  const kind = STATUS[e.phase];
+  if (LAST.has(m.told.life) || (kind ? m.told[kind] === e.phase : m.done.has(e.phase === 'vault' ? 'vault' : e.s || e.ex || e.c || e.phase))) return;
+  if (kind) m.told[kind] = e.phase; else m.done.add(e.phase === 'vault' ? 'vault' : e.s || e.ex || e.c || e.phase);
+  if (e.phase === 'quit') m.quit = true;
+  const rest = typeof say[0] === 'function' ? say[0](e) : say[0], who = callName(m.a);
+  env.line(HARD.has(e.phase), seatNo(m.a) + who + rest, 'mt-ln ' + say[1], badge(m.a), '<bdi class="nb">' + esc(who) + '</bdi>' + textHTML(rest));
+  slowT = 0;
+}
+
+let lineTold = '';
+/** The line came back, or he goes on alone; told once, whether the word comes from the event or from raid.line. */
+function ofLine(phase) {
+  cutT = 0; setCut(false);
+  if (phase === lineTold || (phase === 'joined' && (lineTold === 'solo' || lineTold === 'alone'))) return;
+  const over = lineTold === 'solo' || lineTold === 'alone';
+  lineTold = phase;
+  if (phase === 'joined') { env.toast('通信が戻った', 'good'); return; }
+  if (!over) env.toast(phase === 'solo' ? '通信が切れた。ここからは一人で続ける' : '仲間がいなくなった。ここからは一人だ', 'warn');
+  aloneT = Math.max(aloneT, 0.01);
+}
+
+/** 「つなぎ直している…」 heads the column as long as this page has no line. */
+function setCut(yes) {
+  if (yes) lineTold = lineTold === 'joined' ? '' : lineTold;
+  if (yes === cutOn) return;
+  cutOn = yes;
+  el.cut.hidden = !yes;
+  env.fit();
+}
+
+function updateLine(dt) {
+  const l = raid.line;
+  if (cutT > 0) cutT -= dt;
+  if (l || cutOn) setCut((l && l.state === 'cut') || cutT > 0);
+  if (l && l.state === 'alone' && !aloneT) aloneT = 0.01;
+  const b = !l || l.state === 'alone' ? '' : l.state === 'cut' ? 'cut' : l.rtt > 420 ? 'n1' : l.rtt > 200 ? 'n2' : 'n3';
+  if (b === bars) return;
+  bars = b;
+  el.net.className = 'mt-net ' + b;
+  el.net.hidden = !b;
+}
+
+/* ------------------------------------------------------------------------------------------------ list */
+function updateRow(m, p) {
+  const a = m.a, st = stateOf(m), nick = callName(a);
+  if (nick !== m.nick) { m.nick = nick; m.name.textContent = nick; m.tagT.textContent = nick; }
+  if (st !== m.st) {
+    m.st = st;
+    m.row.className = 'mt-row' + (st.k ? ' ' + st.k : '');
+    m.say.textContent = st.w;
+    if (gone(a)) return;
+  }
+  if (gone(a)) return;
+  const f = shareOf(a), q = a.down ? 0 : Math.round(f * 200), low = f < LOW;
+  if (q !== m.hp) { m.hp = q; m.bar.style.transform = env.SX[q]; }
+  if (low !== m.low) { m.low = low; m.bar.classList.toggle('low', low); }
+  const d = far(p, a), rot = turn(a.y - p.y, a.x - p.x);
+  if (d !== m.d) { m.d = d; m.way.textContent = metres(d); }
+  if (rot !== m.rot) { m.rot = rot; m.arr.style.transform = env.ROT[rot]; }
+}
+
+/** Somebody who may shoot, or the runner himself, is drawn under the list: it lets him through. */
+function coversSomebody(p) {
+  const x1 = place.x + place.w, y1 = place.y + el.list.offsetHeight;
+  if (env.standsAt(p, place.x, place.y, x1, y1, thru ? 7 : 4)) return true;
+  for (const a of raid.actors) if (a.seenByPlayer && !a.dead && a.kind !== 'player' && env.standsAt(a, place.x, place.y, x1, y1, thru ? 10 : 6)) return true;
+  return false;
+}
+
+function updateList(p) {
+  let any = 0;
+  for (const m of mates) { updateRow(m, p); if (!gone(m.a)) any++; }
+  if (!any && !aloneT) aloneT = 0.01;
+  const show = place.w > 0 && !(aloneT > FAREWELL);
+  if (show !== listOn) { listOn = show; el.list.classList.toggle('on', show); }
+  const t = show && coversSomebody(p);
+  if (t !== thru) { thru = t; el.list.classList.toggle('thru', t); }
+}
+
+/* ------------------------------------------------------------------------------------------------ pins at the edge */
+/** Would a pin at (x, y) cover the list or another pin? */
+function pinTaken(m, x, y) {
+  if (listOn && x + PIN_W > place.x - 4 && x - PIN_W < place.x + place.w + 4 && y + PIN_H > place.y - 4 && y - PIN_H < place.y + el.h + 4) return true;
+  for (const o of mates) {
+    if (o === m) return false;                            // whoever sits before him has his place already
+    if (o.pinOn && Math.abs(x - o.pinX) < 2 * PIN_W + 2 && Math.abs(y - o.pinY) < 2 * PIN_H + 2) return true;
+  }
+  return false;
+}
+
+const AT = [0, 0];
+/**
+ * Place for the pin of m → AT: where the way to him leaves the free part of the picture, pulled in until it covers nothing. If that would come too
+ * near to the runner, beside it along the edge; its tip still points the true way. False: there is no room at the moment.
+ */
+function pinPlace(m, sx, sy, ang, x0, y0, x1, y1) {
+  x0 += PIN_W + 3; x1 -= PIN_W + 3; y0 += PIN_H + 3; y1 -= PIN_H + 3;
+  const px = clamp(sx, x0, x1), py = clamp(sy, y0, y1);
+  for (let k = 0; k < 21; k++) {
+    const side = k & 1 ? m.side : -m.side, a = ang + side * ((k + 1) >> 1) * 0.13, c = Math.cos(a), s = Math.sin(a);
+    let t = Math.min(c > 1e-4 ? (x1 - px) / c : c < -1e-4 ? (x0 - px) / c : 1e9, s > 1e-4 ? (y1 - py) / s : s < -1e-4 ? (y0 - py) / s : 1e9);
+    for (const least = t * 0.55; t >= least; t -= 6) {
+      const x = px + c * t, y = py + s * t;
+      if (Math.hypot(x - sx, y - sy) < PIN_NEAR) break;
+      if (env.taken(x, y, PIN_W, PIN_H) || pinTaken(m, x, y)) continue;
+      if (k) m.side = side;                               // he stays on that side next time
+      AT[0] = Math.round(x); AT[1] = Math.round(y);
+      return true;
+    }
+  }
+  return false;
+}
+
+function updatePin(m, p, cam, live) {
+  const a = m.a, z = cam.zoom, vw = cam.vw, vh = cam.vh, free = env.free;
+  let on = live && !gone(a);
+  const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
+  if (on) {
+    const x0 = Math.max(0, free.sL), x1 = Math.min(vw, free.sR), y0 = free.bT, y1 = Math.min(vh, free.bB), g = m.pinOn ? PIN_GAP : 0;   // a swaying camera must not make it blink
+    on = x < x0 + g || x > x1 - g || y < y0 + g || y > y1 - g;
+    if (on) {
+      const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
+      on = pinPlace(m, sx, sy, Math.atan2(y - sy, x - sx), x0, y0, x1, y1);
+    }
+  }
+  if (on !== m.pinOn) { m.pinOn = on; m.pin.classList.toggle('on', on); }
+  if (!on) return;
+  if (AT[0] !== m.pinX || AT[1] !== m.pinY) { m.pinX = AT[0]; m.pinY = AT[1]; put(m.pin, m.pinX, m.pinY); }
+  const rot = turn(y - m.pinY, x - m.pinX), up = rot > 22 && rot < 68, d = far(p, a), light = pale(a), down = !!a.down;
+  if (rot !== m.pinRot) { m.pinRot = rot; m.pinA.style.transform = env.ROT[rot]; }
+  if (up !== m.pinUp) { m.pinUp = up; m.pin.classList.toggle('up', up); }     // the tip points down: the metres stand above
+  if (d !== m.pinD) { m.pinD = d; m.pinT.textContent = metres(d); }
+  if (light !== m.pinPale) { m.pinPale = light; m.pin.classList.toggle('pale', light); }
+  if (down !== m.pinDown) { m.pinDown = down; m.pin.classList.toggle('down', down); }
+}
+
+/* ------------------------------------------------------------------------------------------------ tags at the figures */
+/** Is somebody who may shoot, or the cross of the mouse, so near to the name at (x, y) that it would stand in the way? */
+function inTheWay(cam, x, y) {
+  const mouse = Input.state.mouse, z = cam.zoom;
+  if (mouse && mouse.active && Math.abs(mouse.x / UI.z - x) < 74 && Math.abs(mouse.y / UI.z - y) < 34) return true;
+  for (const o of raid.actors) {
+    if (o.kind === 'player' || o.dead || !o.seenByPlayer) continue;
+    if (Math.abs((o.x - cam.x) * z + cam.vw / 2 - x) < 72 && Math.abs((o.y - cam.y) * z + cam.vh / 2 - y) < 32) return true;
+  }
+  return false;
+}
+
+/**
+ * After each drawn frame, with the camera that drew it: a tag sits still on its figure. Beyond the sight the number stands alone, and only where
+ * something gives him away: his own lamp or a light that falls on him, or for a moment the place where he was heard.
+ */
+function drawn() {
+  if (!raid) return;
+  const cam = env.camera(raid), p = raid.player;
+  if (!cam || !(cam.zoom > 0)) return;
+  const live = raid.state === 'play' && !p.dead, z = cam.zoom;
+  for (const m of mates) {
+    const a = m.a;
+    let k = 0, x = a.x, y = a.y;
+    if (live && !gone(a)) {
+      if (a.seenByPlayer) k = 1;
+      else if (Render.givenAway(a) > 0.12) k = 0.62;
+      else if (m.earT > 0) { k = 0.62 * Math.min(1, m.earT * 2.5); x = m.earX; y = m.earY; }
+    }
+    const plain = k === 1, sx = (x - cam.x) * z + cam.vw / 2, on = k > 0 && sx > -40 && sx < cam.vw + 40;
+    if (on) {
+      // it stands on the far side of him: never between him and the runner
+      const dy = y - p.y;
+      if (m.tagUp ? dy > 14 : dy < -14) m.tagUp = !m.tagUp;
+      const off = (plain ? 21 * z : 0) + (plain ? 13 : 0), sy = (y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off);
+      put(m.tag, sx, sy);
+      if (plain && inTheWay(cam, sx, sy)) m.muteT = 0.8;
+      const word = plain && m.muteT <= 0, light = plain && pale(a), down = !!a.down;
+      if (word !== m.tagName) { m.tagName = word; m.tag.classList.toggle('word', word); }
+      if (light !== m.tagPale) { m.tagPale = light; m.tag.classList.toggle('pale', light); }
+      if (down !== m.tagDown) { m.tagDown = down; m.tag.classList.toggle('down', down); }
+    }
+    const o = on ? Math.round(k * 50) : 0;
+    if (o !== m.shown) { m.shown = o; m.tag.style.opacity = env.OPA[o]; }
+  }
+}
+
+/* ------------------------------------------------------------------------------------------------ what hud.js calls */
+export const Mates = {
+  /**
+   * A raid begins. Its others get their elements here; without any nothing is made.
+   * @param {object} r raid
+   * @param {object} e what the HUD lends: { root, under, column, clock, view (window of the chart), free (LZ), svg, SX, ROT, OPA, camera(raid), taken(x, y, hw, hh),
+   *   standsAt(actor, x0, y0, x1, y1, m), toast(text, kind), line(hard, key, cls, picture, html), fit() }
+   * @returns {number} how many others there are
+   */
+  begin(r, e) {
+    this.end();
+    const others = r.party ? r.party.filter((a) => a.remote) : [];
+    if (!others.length) return 0;
+    raid = r; env = e;
+    if (!bound) { bound = true; on('mate', happened); }
+    mates = others.map(mateOf);
+    el = { list: div('mt-list'), net: document.createElement('span'), cut: div('mt-cut', '<i></i><span>つなぎ直している…</span>'), h: 0 };
+    el.net.className = 'mt-net'; el.net.innerHTML = NET; el.net.hidden = true;
+    el.cut.hidden = true;
+    for (const m of mates) { el.list.append(m.row); env.under.append(m.tag); env.root.append(m.pin); env.view.append(m.dot); }
+    env.root.append(el.list); env.clock.append(el.net); env.column.prepend(el.cut);
+    slowT = aloneT = cutT = 0; listOn = thru = cutOn = false; bars = null; lineTold = '';
+    Render.onDrawn(drawn);
+    for (const m of mates) updateRow(m, r.player);
+    return mates.length;
+  },
+
+  end() {
+    if (!raid) return;
+    Render.onDrawn(null);
+    for (const m of mates) for (const e of [m.row, m.tag, m.pin, m.dot]) e.remove();
+    for (const e of [el.list, el.net, el.cut]) e.remove();
+    raid = env = el = null; mates = [];
+  },
+
+  /** Where the list stands (px of the page); w 0: nowhere. */
+  layout(x, y, w) {
+    Object.assign(place, { x, y, w });
+    const s = el.list.style;
+    s.left = x + 'px'; s.top = y + 'px'; s.width = Math.max(0, w) + 'px';
+    el.list.classList.toggle('slim', w < 118);
+    el.h = el.list.offsetHeight;
+    updateList(raid.player);
+  },
+
+  /** Per frame, after the marks of the danger have their places. */
+  update(dt) {
+    const p = raid.player, cam = env.camera(raid);
+    if (aloneT) aloneT += dt;
+    updateLine(dt);
+    slowT -= dt;
+    if (slowT <= 0) { slowT = SLOW; updateList(p); }
+    const live = raid.state === 'play' && !p.dead && !!cam && cam.zoom > 0;
+    for (const m of mates) {
+      if (m.earT > 0) m.earT -= dt;
+      if (m.muteT > 0) m.muteT -= dt;
+      if (cam) updatePin(m, p, cam, live);
+    }
+  },
+
+  /** Something of him was heard at (x, y): that much is known of somebody who is not in sight. */
+  heard(a, x, y) {
+    for (const m of mates) if (m.a === a) { m.earT = HEARD; m.earX = x; m.earY = y; }
+  },
+
+  /** 「つなぎ直している…」 as a block of the column, for whoever measures it. */
+  get block() { return el ? el.cut : null; },
+
+  /**
+   * The dots on the chart: k px for a px of the world, the chart at (ox, oy) in a window of bw × bh px, the runner's own mark at (mx, my). Whoever is beyond
+   * the window stands at its edge; those who walk together are drawn side by side, or nobody could read their numbers.
+   */
+  chart(k, ox, oy, bw, bh, mx, my) {
+    const r = DOT / 2 + 1;
+    for (const m of mates) { m.dx = ox + m.a.x * k; m.dy = oy + m.a.y * k; }
+    for (let n = 0; n < 4; n++) {
+      for (let i = 0; i < mates.length; i++) {
+        const m = mates[i];
+        if (m.a.left) continue;
+        part(m, mx, my, r + 9, i, 1);
+        for (let j = 0; j < i; j++) if (!mates[j].a.left) { const o = mates[j], x = o.dx, y = o.dy; part(o, m.dx, m.dy, 2 * r, j + 4, 0.5); part(m, x, y, 2 * r, i, 0.5); }
+      }
+    }
+    for (const m of mates) {
+      const a = m.a, show = !a.left, x = clamp(m.dx, r, Math.max(r, bw - r)), y = clamp(m.dy, r, Math.max(r, bh - r));
+      if (show !== m.dotOn) { m.dotOn = show; m.dot.style.display = show ? '' : 'none'; }
+      if (!show) continue;
+      put(m.dot, x, y);
+      const edge = Math.abs(x - m.dx) + Math.abs(y - m.dy) > 2, kind = a.dead ? 3 : a.down ? 2 : pale(a) ? 1 : 0;
+      if (edge !== m.dotEdge) { m.dotEdge = edge; m.dot.classList.toggle('edge', edge); }
+      if (kind !== m.dotK) { m.dotK = kind; m.dot.classList.toggle('pale', kind === 1); m.dot.classList.toggle('down', kind === 2); m.dot.classList.toggle('dead', kind === 3); }
+    }
+  },
+
+  /** Their section in the list beside the chart. */
+  rows() {
+    let h = '<h4 class="hm-h mt-h"><span>仲間</span><span>自分は' + seatNo(raid.player) + '番</span></h4>';
+    for (const m of mates) {
+      const st = stateOf(m);
+      h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + st.w + '</span>' +
+        '<span class="ml-d num">' + (gone(m.a) ? '' : far(raid.player, m.a) + 'm') + '</span></div>';
+    }
+    return h;
+  },
+
+  /** dev / tests */
+  dbg() {
+    return raid && { list: listOn ? [place.x, place.y, place.w, el.h] : null, thru, bars, cut: cutOn, told: lineTold,
+      mates: mates.map((m) => ({ no: seatNo(m.a), state: m.st.w, tag: m.shown ? (m.tagName ? 'name' : 'number') : '', pin: m.pinOn ? [m.pinX, m.pinY, m.pinD] : null, dot: m.dotOn ? [Math.round(m.dx), Math.round(m.dy)] : null })) };
+  },
+};
+
+/** Moves the dot of m away from (x, y) until they are `least` px apart (share: how much of the way is his); from the very same place each goes his own way. */
+function part(m, x, y, least, i, share) {
+  let dx = m.dx - x, dy = m.dy - y, d = Math.hypot(dx, dy);
+  if (d >= least) return;
+  if (d < 0.5) { dx = Math.cos(i * 2.1 - 0.6); dy = Math.sin(i * 2.1 - 0.6); d = 0; } else { dx /= d; dy /= d; }
+  m.dx += dx * (least - d) * share; m.dy += dy * (least - d) * share;
+}

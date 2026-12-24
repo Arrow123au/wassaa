@@ -120,23 +120,31 @@ for (let i = 0; i < 8; i++) {
 }
 
 
+/**
+ * Colours of the people by seat, for the band on the arm, the ring at the feet and everything js/ui/matesui.js shows of them, there always with the number.
+ * None is a red or the yellow of an alarm, and they stay apart from those and from each other for every kind of colour blindness (CIEDE2000 12 at least).
+ */
+export const SEATS = ['#4785ff', '#46f0b2', '#ccadeb', '#c2f5ff'];
+
 const cloth = (c) => desat(c, 0.22);
 /** Colours of the gear somebody chose himself: only the runner's things show their own, the others keep the colour of their side. */
 const ARM_COL = { ar_wvest: '#8f6a3a', ar_apron: '#6b5340', ar_scrap: '#6f736d', ar_jacket: '#4f4c3b', ar_soft: '#4a5450', ar_shell: '#5b635d', ar_band: '#7b6b49', ar_pc: '#5b6045', ar_guard: '#4b5a48',
   ar_suit: '#46525c', ar_light: '#6a7368', vest_soft: '#5a5f52', vest_plate: '#68654a', vest_heavy: '#4e5648', bg_plate: '#5c5a43' };
 const HELM_COL = { ar_hat: '#6c5c44', ar_hard: '#b08a3c', ar_sport: '#5d6d78', ar_moto: '#7a4a3e', ar_pot: '#66694f', ar_tac: '#5a604a', ar_riot: '#3f4b55', ar_closed: '#4a5150', ar_dive: '#8a744a', ar_high: '#59645f' };
 const own = new Map();
-function runnerPal(armor, helmet, pack) {
+/** band: colour on the upper arm, '' for the runner himself. */
+function runnerPal(armor, helmet, pack, band) {
   const ad = armor && def(armor), hd = helmet && def(helmet), pd = pack && def(pack);
   const v = ad ? ad.tint || ARM_COL[ad.icon] || '' : '', h = hd ? hd.tint || HELM_COL[hd.icon] || '' : '', b = pd ? pd.tint || '' : '';
-  if (!v && !h && !b) return PAL_RUNNER;
-  const key = v + h + b;
+  if (!v && !h && !b && !band) return PAL_RUNNER;
+  const key = v + h + b + band;
   let p = own.get(key);
   if (p) return p;
   const o = { cloth: '#ab9870', cloth2: '#958259', pants: '#55503e', vest: '#68654a', vest2: '#4e4c36', vestHi: '#838062', pouch: '#5b5840', helm: '#787152', cap: '#686146', pack: '#5f5943', pack2: '#48432f' };
   if (v) { const c = cloth(v); o.vest = mix(c, '#5a5a4c', 0.18); o.vest2 = mul(o.vest, 0.74); o.vestHi = mix(o.vest, '#dfe3d6', 0.24); o.pouch = mul(o.vest, 0.88); }
   if (h) { const c = cloth(h); o.helm = mix(c, '#66644e', 0.12); o.cap = mul(o.helm, 0.95); }
   if (b) { const c = cloth(b); o.pack = mul(mix(c, '#5f5943', 0.15), 0.95); o.pack2 = mul(o.pack, 0.76); o.roll = mix(o.pack, '#77725f', 0.6); }
+  if (band) o.band = band;
   if (own.size > 60) own.clear();
   own.set(key, p = pal(o));
   return p;
@@ -148,7 +156,7 @@ function palOf(a) {
     case 'rival': return PAL_RIVAL;
     case 'boss': return a.bossMap === 'cape' ? PAL_KEEPER : a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
     case 'civ': case 'civilian': return PAL_CIV;
-    default: return runnerPal(a.armor, a.helmet, a.inv && a.inv.backpack);
+    default: return runnerPal(a.armor, a.helmet, a.inv && a.inv.backpack, a.remote ? SEATS[a.seat & 3] : '');
   }
 }
 

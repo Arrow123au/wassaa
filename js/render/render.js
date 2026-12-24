@@ -40,7 +40,7 @@ import { TRAITS } from '../data/traits.js';
 import { steadyFeet } from '../raid/traits.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
-import { laserOf, muzzleOf, setFigureScale, forgetFigures } from './folk.js';
+import { laserOf, muzzleOf, setFigureScale, forgetFigures, SEATS } from './folk.js';
 import { drawTug } from './refinery.js';
 import { drawBarge, paintCraneTop, craneClearance } from './shipyard.js';
 import { drawGondola, lighthouseBeam } from './cape.js';
@@ -235,6 +235,7 @@ const glowCache = new Map();
 
 // timing
 let lastT = 0, frameDt = 0;
+let after = null;               // runs after every drawn frame (onDrawn)
 // Render.stats: a live object (main reads Render.stats.ms) that is also callable: Render.stats() → plain snapshot.
 const stats = Object.assign(function snapshot() { return Object.assign({}, stats); }, {
   ms: 0, dpr: 1, fps: 0, q: 'med', qUser: 'med', autoDown: 0, slow: 0,
@@ -1307,6 +1308,7 @@ function drawWorld(raid, map, p, t) {
     if (a !== p && !sees(a.x, a.y)) continue;
     if (typeof SP.drawCorpse === 'function') SP.drawCorpse(g, a, t);
   }
+  if (raid.party && raid.party.length > 1) drawRings(g, raid.party);
   // living actors: AI only when seen, the player last (on top)
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
@@ -1331,6 +1333,32 @@ function drawWorld(raid, map, p, t) {
   if (map.def?.crane) drawOverhead(g, map.def.crane, acts, p);
   if (pf) profMark(pf, 6);
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
+}
+
+/** At the feet of everybody who came with the player: a ring in the colour of his seat, as plain as he himself is to be seen. */
+function drawRings(g, party) {
+  for (let k = 0; k < party.length; k++) {
+    const a = party[k];
+    if (!a.remote || a.dead || a.left || !inView(a.x, a.y, 40)) continue;
+    const v = a.seenByPlayer ? 1 : glimK[a.id & 255];
+    if (!(v > 0)) continue;
+    const pic = ringOf(a.seat), r = Math.max(22, 15 / zoom);
+    g.globalAlpha = v * (a.away || a.silent > 0 ? 0.5 : 1);
+    g.drawImage(pic, a.x - r, a.y - r, 2 * r, 2 * r);
+  }
+  g.globalAlpha = 1;
+}
+const rings = [];
+/** The ring of a seat, drawn once: light on a dark edge, so that it stands out on every ground. */
+function ringOf(seat) {
+  const i = seat & 3;
+  if (rings[i]) return rings[i];
+  const c = rings[i] = makeCanvas(128, 128), g = c.getContext('2d');
+  g.beginPath(); g.arc(64, 64, 55, 0, TAU);
+  g.lineWidth = 17; g.strokeStyle = 'rgba(4,8,8,0.55)'; g.stroke();
+  g.globalAlpha = 0.16; g.fillStyle = SEATS[i]; g.fill(); g.globalAlpha = 1;
+  g.lineWidth = 9; g.strokeStyle = SEATS[i]; g.stroke();
+  return c;
 }
 
 /* ============================================================================================ overlays */
@@ -1865,7 +1893,14 @@ export const Render = {
       stats.ms = stats.ms > 0 ? stats.ms * 0.9 + ms * 0.1 : ms;
       adapt(frameDt, dt, raid.state === 'play');
     }
+    if (after) after();
   },
+
+  /** fn runs after every drawn frame, while raid.cam is the camera that drew it: whoever pins parts of the page to something in the world. null = nobody. */
+  onDrawn(fn) { after = fn; },
+
+  /** How plainly somebody who is not in sight betrays himself by light, 0..1: by the lamp he carries, or because light falls on him. */
+  givenAway(a) { const i = a.id & 255; return a.seenByPlayer || a.dead ? 0 : Math.max(glimK[i], lampK[i]); },
 
   /** Raid over: free the chunk canvases and the fog buffer (shrunk to 1×1). */
   end() {

@@ -1,7 +1,7 @@
 /* FOGLINE in-raid HUD (hud agent). Everything lives inside #hud (pointer-events:none; z 10 above the
    touch layer). Positions come from CSS variables that js/ui/hud.js derives from Input.getLayout(),
    so the HUD stays clear of the touch controls and the safe areas. Prefixes: hud- hs- ht- hw- hx- hi-
-   tp- hm- he- hf-. Only .hud-tap elements and the map overlay take pointer events. */
+   tp- hm- he- hf- mt- (the others of a raid with several people, js/ui/matesui.js). Only .hud-tap elements and the map overlay take pointer events. */
 
 #hud.hud {
   --top: calc(var(--safe-t) + 10px);
@@ -161,7 +161,7 @@
 /* ------------------------------------------------------------------ timer + extract guide (top-centre) */
 .hud-top {
   position: absolute;
-  left: 50%;
+  left: var(--tc-x, 50%);
   top: var(--tc-top);
   width: var(--tc-w);
   transform: translateX(-50%);
@@ -239,6 +239,131 @@
 .ht-guide.st-locked, .ht-guide.st-unknown { color: var(--mist); }
 .ht-guide.st-closed { color: var(--mist-2); }
 .ht-guide.st-closed .ht-name { text-decoration: line-through; }
+
+/* the others need the rows beside it (matesUpright in hud.js): name and state one above the other */
+#hud.tc-slim .ht-guide { display: grid; grid-template: 1fr auto / 22px minmax(0, auto) auto; align-items: center; column-gap: 7px; padding: 5px 12px 5px 8px; }
+.tc-slim .ht-arr, .tc-slim .ht-dist { grid-row: 1 / 3; }
+.tc-slim .ht-dist { grid-column: 3; }
+.tc-slim .ht-name, .tc-slim .ht-lbl { grid-column: 2; }
+.tc-slim .ht-lbl { grid-row: 2; }
+.tc-slim .ht-guide:has(.ht-lbl:empty) .ht-name { grid-row: 1 / 3; }
+
+/* ------------------------------------------------------------------ the others: list, tag at the figure, pin at the edge, dot on the chart (js/ui/matesui.js) */
+.mt-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--seat);
+  color: #050b0c;
+  font: 800 14px/1 var(--f-num);
+}
+.mt-list {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 2px 6px 2px 5px;
+  border: 1px solid var(--hud-line);
+  border-radius: 8px;
+  background: var(--hud-bg);
+  opacity: 0;
+  transition: opacity .25s;
+}
+.mt-list.on { opacity: 1; }
+.mt-list.on.thru { opacity: .34; }
+#hud.intro-hide .mt-list { opacity: 0; }
+.mt-row { display: grid; grid-template: 14px 10px / 17px minmax(0, 1fr) auto; align-items: center; column-gap: 6px; height: 24px; }
+.mt-row > .mt-n { grid-row: 1 / 3; }
+.mt-name { overflow: hidden; font: 700 12px/14px var(--f-jp); white-space: nowrap; text-overflow: ellipsis; text-shadow: var(--hud-sh); }
+.mt-say { font: 700 11px/14px var(--f-jp); white-space: nowrap; color: #ffdfa3; }
+.mt-hp { position: relative; height: 5px; overflow: hidden; border-radius: 1.5px; background: rgba(232, 228, 216, .18); }
+.mt-hp > i { position: absolute; inset: 0; transform-origin: 0 50%; background: var(--bone); }
+.mt-hp > i.low { background: var(--red); }
+.mt-way { display: flex; align-items: center; justify-content: flex-end; gap: 3px; min-width: 34px; }
+.mt-way > i { width: 11px; height: 11px; color: var(--mist); }
+.mt-way .hi { width: 100%; height: 100%; }
+.mt-way > b { font: 700 14px/10px var(--f-num); color: var(--bone); text-shadow: var(--hud-sh); }
+.mt-row.down .mt-say { color: #ff8d7d; }
+.mt-row.down .mt-n { box-shadow: 0 0 0 2px var(--red); animation: hud-blink .9s ease-in-out infinite; }
+.mt-row.far > :not(.mt-say) { opacity: .5; }
+.mt-row.far .mt-say, .mt-row.gone .mt-say { color: var(--mist); }
+.mt-row.gone { grid-template-rows: 24px 0; }
+.mt-row.gone > :is(.mt-n, .mt-name) { opacity: .45; }
+.mt-row.gone > :is(.mt-hp, .mt-way) { display: none; }
+/* the narrowest phones: a word takes the place of the name, the number is enough */
+.mt-list.slim { padding: 2px 4px; }
+.slim > .mt-row { column-gap: 5px; }
+.slim > .mt-row:is(.down, .far, .busy, .gone) > .mt-name { display: none; }
+.slim > .mt-row > .mt-say { grid-column: 3; text-align: right; }
+.slim > .mt-row:is(.down, .far, .busy, .gone) > .mt-say { grid-column: 2 / 4; text-align: left; }
+.slim .mt-way { min-width: 0; }
+
+/* the state of the line, beside the clock */
+.ht-clock { position: relative; }
+.mt-net { position: absolute; left: 100%; bottom: 5px; display: flex; align-items: flex-end; gap: 2px; margin-left: 8px; }
+.mt-net i { width: 3px; border-radius: 1px; background: rgba(232, 228, 216, .3); box-shadow: 0 0 2px rgba(0, 0, 0, .8); }
+.mt-net:is(.n1, .n2, .n3) .b1, .mt-net:is(.n2, .n3) .b2, .mt-net.n3 .b3 { background: var(--bone); }
+.mt-net.n1 .b1 { background: #ffce76; }
+.mt-net.cut::after { content: ""; position: absolute; left: -4px; top: 5px; width: 21px; height: 2.5px; border-radius: 1px; background: var(--red); transform: rotate(-32deg); }
+.mt-net.cut { animation: hud-blink 1s ease-in-out infinite; }
+.mt-cut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px 5px 10px;
+  border: 1px solid rgba(255, 206, 118, .6);
+  border-radius: 15px;
+  background: rgba(24, 20, 10, .84);
+  color: #ffdfa3;
+  font: 700 13px/1.3 var(--f-jp);
+}
+.mt-cut > i { width: 13px; height: 13px; border: 2px solid rgba(255, 206, 118, .3); border-top-color: #ffce76; border-radius: 50%; animation: mt-turn 1s linear infinite; }
+
+/* number and name at the figure: under the touch layer, above the fog. The outer box has no width: what is in it stands centred on the spot */
+.mt-tag, .mt-pin, .mt-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; justify-content: center; will-change: transform; }
+.mt-tag { opacity: 0; }
+.mt-tag > div { display: flex; align-items: center; gap: 4px; height: 17px; margin-top: -9px; will-change: transform; }
+.mt-tag .mt-n, .mt-dot .mt-n, .mt-pin .mt-n { box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8), 0 1px 5px rgba(0, 0, 0, .6); }
+.mt-tag span { display: none; max-width: 112px; overflow: hidden; font: 700 12px/17px var(--f-jp); white-space: nowrap; text-overflow: ellipsis; color: #f4f1e8; text-shadow: 0 0 2px #04080a, 0 0 3px #04080a, 0 1px 4px #04080a; }
+.mt-tag.word span { display: block; }
+.mt-tag.pale > div { opacity: .55; }
+.mt-tag.down .mt-n, .mt-pin.down .mt-n, .mt-dot.down .mt-n { box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8), 0 0 0 4px var(--red); animation: hud-blink .9s ease-in-out infinite; }
+
+/* at the edge of the picture: 34 × 46 px (PIN_W, PIN_H in matesui.js), the tip turns round the number, the metres stand on the inner side */
+.mt-pin { opacity: 0; }
+.mt-pin.on { opacity: 1; transition: opacity .15s; }
+.mt-pin > div { position: relative; flex: none; width: 34px; height: 46px; margin-top: -23px; will-change: transform; }
+.mt-pin .mt-n { position: absolute; left: 7px; top: 7px; width: 20px; height: 20px; font-size: 16px; }
+.mt-pin i { position: absolute; left: 0; top: 0; width: 34px; height: 34px; color: var(--seat); }
+.mt-pin i .hi { width: 100%; height: 100%; stroke: rgba(4, 8, 8, .85); stroke-width: 1.6; paint-order: stroke; }
+.mt-pin span { position: absolute; left: -10px; right: -10px; bottom: 0; font: 800 14px/13px var(--f-num); text-align: center; color: #f4f1e8; text-shadow: 0 0 2px #04080a, 0 0 3px #04080a, 0 1px 4px #04080a; }
+.mt-pin.up .mt-n { top: 19px; }
+.mt-pin.up i { top: 12px; }
+.mt-pin.up span { bottom: auto; top: 0; }
+.mt-pin.pale > div { opacity: .5; }
+.mt-pin.down span { color: #ff9f92; }
+
+.mt-dot > div { margin: -9px 0 0; }
+.mt-dot .mt-n { width: 18px; height: 18px; }
+.mt-dot.edge .mt-n { background: #0b1314; color: var(--seat); box-shadow: inset 0 0 0 2px var(--seat); }
+.mt-dot.pale { opacity: .5; }
+.mt-dot.dead .mt-n { background: #55605d; }
+.mt-dot.dead > div::after { content: ""; position: absolute; left: -11px; top: -1px; width: 22px; height: 2px; background: #0b1314; box-shadow: 0 0 0 .5px var(--mist); transform: rotate(-45deg); }
+.hm-h.mt-h { display: flex; justify-content: space-between; padding-right: 5px; color: #b9d8d2; }
+.mt-h span:last-child { color: var(--mist); }
+.hm-row.mt-r .mt-n { width: 17px; height: 17px; }
+.hm-row.mt-r .ml-l { color: #ffdfa3; }
+.hm-row.mt-r.down .ml-l { color: #ff8d7d; }
+.hm-row.mt-r:is(.far, .gone) .ml-l { color: var(--mist); }
+.hm-row.mt-r.gone > :is(.mt-n, .ml-n) { opacity: .5; }
+
+/* a line about one of them carries his number; good and bad of them is not the red of a kill */
+.ln.mt-ln .mt-n { width: 16px; height: 16px; font-size: 13px; }
+#hud .hud-feed .ln.mt-ln, #hud .hud-toasts .ln.mt-ln { border-color: var(--mist); }
+#hud .ln.mt-ln.good { border-color: var(--good) !important; }
+#hud .ln.mt-ln.warn { border-color: var(--warn) !important; }
+#hud .ln.mt-ln.bad { border-color: var(--red) !important; }
 
 /* ------------------------------------------------------------------ tips + toasts (+ portrait feed) column */
 .hud-col {
@@ -816,6 +941,14 @@
   .hw-name { font-size: 14px; }
   .hw-mag { font-size: 32px; }
   .ln { font-size: 14px; }
+  .mt-row { grid-template: 16px 12px / 19px minmax(0, 1fr) auto; height: 28px; }
+  .mt-row.gone { grid-template-rows: 28px 0; }
+  .mt-n { width: 19px; height: 19px; font-size: 15px; }
+  .mt-name { font-size: 13px; line-height: 16px; }
+  .mt-say { font-size: 12px; line-height: 16px; }
+  .mt-way > b { font-size: 16px; line-height: 12px; }
+  .mt-way > i { width: 12px; height: 12px; }
+  .mt-tag span { font-size: 13px; }
 }
 
 /* ------------------------------------------------------------------ motion */
@@ -827,9 +960,11 @@
 @keyframes hud-blink { 50% { opacity: .38; } }
 @keyframes hud-tide { 50% { background-color: rgba(110, 14, 8, .9); border-color: rgba(255, 120, 100, .95); } }
 @keyframes hud-drip { 50% { transform: translateY(1.5px); } }
+@keyframes mt-turn { to { transform: rotate(360deg); } }
 @keyframes hud-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-heavy .hi, .hs-nd.out .hi, .hud-wp.empty .hw-mag, .hud-wp.jam, .rr-sheen, #hud .ln.rare, .ht-clock.tide .ht-tide, .hud-flare.new::after { animation: none; }
+  .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-heavy .hi, .hs-nd.out .hi, .hud-wp.empty .hw-mag, .hud-wp.jam, .rr-sheen, #hud .ln.rare, .ht-clock.tide .ht-tide, .hud-flare.new::after,
+  .mt-row.down .mt-n, .mt-tag.down .mt-n, .mt-pin.down .mt-n, .mt-dot.down .mt-n, .mt-net.cut, .mt-cut > i { animation: none; }
 }
 
 /* the figure with its seven parts (js/ui/bodyview.js): raid HUD, inventory, clinic */
