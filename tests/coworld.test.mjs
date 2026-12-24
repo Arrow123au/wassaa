@@ -232,7 +232,7 @@ test('a night in which nobody has a good line for long: whoever leads, in the en
     [(p) => p.room.cut(true), (p) => p.room.cut(false), 7], [(p) => p.room.cut(true, true), (p) => p.room.cut(false, true), 6],
   ];
   let turns = 0;
-  for (const [map, seed] of [['port', 5], ['cape', 6]]) {
+  for (const [map, seed] of [['port', 3], ['refinery', 12], ['shipyard', 6], ['cape', 9]]) {
     const g = party(4, map, { seed, t: 60, net: { jitter: 25, loss: 0.02, stall: 0.005 } }), { pages } = g, rand = makeRng(seed + 100), ill = new Map(); let next = 4;
     g.run(115, () => {
       for (const [p, [until, well]] of ill) if (g.now > until) { well(p); ill.delete(p); }
@@ -246,7 +246,7 @@ test('a night in which nobody has a good line for long: whoever leads, in the en
     for (const p of pages) if (p !== h) assert.deepEqual(apart(h, p, false), [], `${map} ${seed}, page ${p.seat}`);
     turns += pages.reduce((n, p) => n + p.roles.filter((x) => x === 'lead').length, 0);
   }
-  assert.ok(turns > 16, turns + ' times somebody else has begun to lead');
+  assert.ok(turns > 24, turns + ' times somebody else has begun to lead');
 });
 
 // ------------------------------------------------------------------ by hand: one page, and every word that comes in is chosen

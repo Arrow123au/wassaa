@@ -200,7 +200,7 @@ export class World {
 
   /** Everybody where and how the host shows him. dt 0: nobody goes on, it only settles who is there. */
   figures(foes, dt) {
-    const { raid } = this, list = raid.enemies, n = foes.length;
+    const { raid, w } = this, list = raid.enemies, n = Math.min(foes.length, w ? w.foes.length : Infinity);     // (the line keeps those of an earlier host too)
     if (n && list.length > n) {                                  // I have led for a while and let somebody in of whom the host knows nothing
       for (let i = n; i < list.length; i++) if (list[i] && !list[i].left) this.leave(list[i]);
       raid.spawned = list.length = Math.max(n, raid.settled);
