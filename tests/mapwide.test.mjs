@@ -21,9 +21,10 @@ import { extend } from '../tools/mapwide.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const plans = {
   port: {
-    size: [224, 168], strayCap: 48, groundLoot: [81, 105], goods: 0.6, wave: [3, 5], water: [120, 80],
+    size: [224, 168], strayCap: 38, groundLoot: [81, 105], goods: 0.6, wave: [3, 5], water: [120, 80],
+    decks: [[90, 79, 27, 8], [74, 150, 55, 10], [138, 16, 12, 12]], sky: [[104, 83], [93, 154], [144, 21]], roof: [[93, 83], [105, 156], [127, 8]],
     openings: [[119, 9, 1, 4, ':'], [119, 58, 1, 4, '.'], [119, 70, 1, 3, ','], [119, 73, 1, 5, '.'], [83, 86, 4, 4, '.']],
-    totals: [23, 330, 74, 18, 9],
+    totals: [23, 330, 62, 18, 9],
     boxes: {
       roundhouse: 22, substation: 18, brick: 26, coldstore: 20, eastlanding: 14, crewhouse: 20, nets: 12,
       terminal: 32, linerpier: 14, exportcars: 12, silo: 14, buoys: 10, redlight: 9,
@@ -69,7 +70,7 @@ for (const [id, spec] of Object.entries(plans)) {
       const current = Array.isArray(value) ? m[key].slice(0, value.length) : m[key];
       assert.deepEqual(current, value, key);
     }
-    for (const key of ['timeLimit', 'rivals', 'strayCap', 'groundLoot', 'goods', 'wave']) {
+    for (const key of ['timeLimit', 'rivals', 'strayCap', 'groundLoot', 'goods', 'wave', 'decks']) {
       assert.deepEqual(m[key], ({ timeLimit: 900, rivals: 5, ...spec })[key], key);
     }
     for (const key of ['props', 'decals']) for (const piece of m[key].slice(core[key]?.length || 0)) {
@@ -101,6 +102,19 @@ for (const [id, spec] of Object.entries(plans)) {
     assert.deepEqual([m.zones.length, stats.containers, enemies, m.playerSpawns.length, m.extracts.length], spec.totals);
     assert.equal(stats.entrySpace.length, m.playerSpawns.length);
     assert.ok(stats.entrySpace.every(n => n >= 8));
+  });
+
+  // More strays per tile than on the old ground cost the first minutes: with 48 at the port 29 % of the raids ended within two of them (before: 20 %).
+  test(id + ': as many strays per floor tile at the start as before it was widened', () => {
+    const floor = (rows) => rows.reduce((n, row) => n + [...row].filter(ch => '",.:_=+PB'.includes(ch)).length, 0);
+    const old = (core.strayCap ?? RAID.strayCap) - 3, now = m.strayCap - 3, more = floor(m.rows) / floor(core.rows);
+    assert.ok(now > old * more * 0.9 && now < old * more * 1.1, 'strayCap: about ' + Math.round(3 + old * more));
+  });
+
+  test(id + ': a deck lies under the open sky, a hall under its roof, and both are made of metal', () => {
+    const map = new GameMap(m);
+    for (const [x, y] of spec.sky) assert.ok(map.floorChar(x, y) === '=' && !map.isIndoor(x, y), 'open: ' + [x, y]);
+    for (const [x, y] of spec.roof) assert.ok(map.isIndoor(x, y), 'roofed: ' + [x, y]);
   });
 
   test(id + ': the new districts have the planned stock and the hidden room is stocked', () => {

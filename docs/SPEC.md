@@ -273,7 +273,7 @@ coordinates. Legend (one char = one tile):
 | `.` | outdoor concrete / pavement | ✓ | ✓ | ✓ |
 | `:` | gravel / dirt | ✓ | ✓ | ✓ |
 | `_` | indoor floor (tiles/wood) | ✓ | ✓ | ✓ |
-| `=` | indoor industrial floor | ✓ | ✓ | ✓ |
+| `=` | industrial floor of metal, indoors; inside a rectangle of `decks` under the open sky | ✓ | ✓ | ✓ |
 | `+` | doorway (indoor floor) | ✓ | ✓ | ✓ |
 | `#` | concrete wall, storage tank or flare stack | ✗ | ✗ | full |
 | `%` | brick wall | ✗ | ✗ | full |
@@ -306,6 +306,8 @@ boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `ho
 fires long bursts with every automatic gun (js/raid/ai.js).
 
 A map may bring its own numbers; what it leaves out comes from `RAID`. `strayCap`: strays alive at once (the raid begins with 3 fewer).
+`decks: [[x, y, w, h], …]`: metal floor (`=`) in these rectangles lies in the open (a ship's deck, a turntable). It rains there and no wall
+answers a shot (`GameMap.isIndoor`).
 Meant for wide maps: `timeLimit` (s), `groundLoot: [min, max]` loose items, `goods`: how many finds of the place (`MAP_GOODS`) a box outside
 `core` holds on the average, in place of the map's own chance (nothing is locked out there, and the way has to pay), `wave: [min, max]`
 strays per reinforcement, `rivals`: how many the waves keep up, one per wave (without it a new one comes only when none is left), and `core:
@@ -318,9 +320,11 @@ Wide maps grow east and south only. `opened` lists `[x, y, w, h]` rectangles ins
 Only the build checks read these rectangles. `tests/mapwide.test.mjs` compares all other original tiles and the order and contents
 of the original records with `tests/fixtures/core_<id>.json`. Each opening on its own must connect the old bank to every new floor
 with the vault closed. Keep the original generator seed and use a separate stream per new district in `tools/mapwide.mjs`.
-The port keeps its original 120×90 area in the northwest. A full raid lasts 900 seconds, with 81–105 loose items, a cap of 48 strays,
-3–5 strays per wave and five rivals. 沖の渡し場 is always open. 赤灯台の舟 opens with probability 0.5. 東検問所 costs 4,000 CR.
-The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds.
+The port keeps its original 120×90 area in the northwest. A full raid lasts 900 seconds, with 81–105 loose items, a cap of 38 strays
+(as many per floor tile at the start as before), 3–5 strays per wave and five rivals. 沖の渡し場 is always open. 赤灯台の舟 opens with probability 0.5. 東検問所 costs 4,000 CR.
+The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds. A vessel that is not always there is no `decal`: `drawBoat`
+(js/render/port.js, called by render.js like `drawTug`, `drawBarge` and `drawGondola`) brings the barge in from the sea once `openAt` is
+set, and shows the boat of 赤灯台 only in the raids in which its exit is open.
 
 `js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or

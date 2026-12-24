@@ -6,6 +6,7 @@ import { newProfile, beginRaid } from '../js/game/profile.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
 import { tickBody } from '../js/raid/body.js';
 import { LOW } from '../js/game/care.js';
+import { MAPS } from '../js/data/maps.js';
 import { Raid } from '../js/raid/raid.js';
 
 const W = 200, H = 100, entry = Array.from({ length: 18 }, (_, i) => [i * 11 + 4, i % 2 ? 3 : H - 4]);
