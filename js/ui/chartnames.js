@@ -18,7 +18,6 @@ const STEP = 6, FAR = 26;        // px between the places tried further off, and
 
 const clamp = (v, a, b) => (v > b ? b : v < a ? a : v);
 
-
 /** Around a mark: shares of the way along its sides, from the middle to where only the corners touch, and px of distance to it. */
 const AROUND = [];
 for (const off of [0, 3, 6, 10]) [[0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1], [1, 0], [-1, 0], [0.5, -1], [-0.5, -1], [0.5, 1], [-0.5, 1], [0.25, -1], [-0.25, -1], [0.25, 1], [-0.25, 1], [0.75, -1], [-0.75, -1], [0.75, 1], [-0.75, 1],
