@@ -210,6 +210,23 @@ async function all(page, size) {
   });
   ok(n('the chart: dots to scale, never on top of each other, those beyond its window at the edge'), Math.abs(chart.scale[0] - chart.scale[1]) <= 3 && chart.crowd >= 16 && chart.inside && chart.edge === 'true,true,true' && chart.apart >= 16, chart);
   ok(n('beside it everybody with his state, and which number he has himself'), chart.rows.join() === '2ナギサ28m,3しろくまの友だち20m,4WWWWWWWW35m' && chart.own === '仲間自分は1番' && chart.after === 'none,dead,pale' && chart.said === '脱出した,力尽きた,離席中', chart);
+
+  // on a guest's page the first seat is somebody else's: everybody keeps his number and his colour, wherever one looks
+  const seats = await run(async () => {
+    const T = window.__t, { r, p, M, H } = T, { SEATS } = await import('/js/render/folk.js'), out = [], $ = (s) => [...document.querySelectorAll(s)];
+    for (const me of [1, 2, 3]) {
+      const left = [0, 1, 2, 3].filter((k) => k !== me), want = left.map((k) => k + 1 + SEATS[k]).join();
+      T.begin(); p.seat = me; M.forEach((a, i) => { a.seat = left[i]; a.name = ''; }); r.party = [...M.slice(0, me), p, ...M.slice(me)];
+      H.begin(r); T.run(4.6); T.emit('down', 0); H.toggleMap(r); T.run(0.3);
+      for (const where of ['#hud .mt-row .mt-n', '#hud .mt-pin .mt-n', '.hud-under .mt-tag .mt-n', '.mt-dot .mt-n', '.mt-r .mt-n']) { const got = $(where).map((e) => e.textContent + e.style.getPropertyValue('--seat')).join(); if (got !== want) out.push([me + 1, where, got]); }
+      if (!$('.mt-h')[0].textContent.endsWith('自分は' + (me + 1) + '番')) out.push([me + 1, $('.mt-h')[0].textContent]);
+      if (T.list().map((q) => q.name).join() !== left.map((k) => '同業者' + (k + 1)).join() || T.lines().join() !== '同業者1が倒れた') out.push([me + 1, T.list().map((q) => q.name), T.lines()]);
+      H.toggleMap(r);
+    }
+    p.seat = 0; M.forEach((a, i) => { a.seat = i + 1; }); T.begin();
+    return out;
+  });
+  ok(n('from the second to the fourth seat: number and colour of everybody are the same in the list, at the edge, at the figure and on the chart'), !seats.length, seats);
 }
 
 /** Every line there is. The words and their order do not depend on the size, only whether they fit. */
