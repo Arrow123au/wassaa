@@ -110,7 +110,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | 演出の接着 | `js/raid/present.js`（イベント→音・エフェクト・振動・HUD） |
 | 描画 | `js/render/render.js`（カメラ・霧・視界）, `folk.js`（人物。装備と銃の部品が見た目に出る）, `sprites.js`, `fx.js`, `thrown.js`・`soft.js`・`haze.js`（投げた物・煙・霧）, `refinery.js`・`shipyard.js`・`cape.js`（マップ専用の設備）, `signal.js`（受信機） |
 | アイテムの絵 | `js/render/plates.js`（全品の入口）, `icons.js`（元の70品と鴎崎の3点）, `iconkit.js`（共通の描画道具）, `ico_*.js`（残りの4,206点） |
-| レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機への案内）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
+| レイドの UI | `js/ui/hud.js`, `bodyview.js`（体の図）, `signalnav.js`（受信機と脱出地点への案内。道のりは `js/world/ways.js`）, `coach.js`（ヒント）、CSS は `css/hud.css`・`input.css` |
 | コントローラー | `js/core/pad.js`（ボタンとスティック）, `awake.js`（画面を消さない）, `js/ui/padnav.js`（メニューの枠）, `padplaces.js`（持ち物・地図）, `padglyph.js`（ボタンの絵）, `css/pad.css` |
 | キーボードとマウス | `js/core/keys.js`（キーと割り当て）, `js/ui/hover.js`（品物の要点）, `invkeys.js`（持ち物の中の移動）, `css/keys.css` |
 | 大きい画面 | `js/core/scale.js`（ページの倍率と座標）, `js/ui/room.js`（広さの組）, `invins.js`（倉庫とバッグの右の欄）, `css/large.css` |

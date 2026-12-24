@@ -1,7 +1,8 @@
-// Short-lived presentation cache. Both the overhead guide and the chart use the same walkable route.
+// Short-lived presentation cache. Both the overhead guide and the chart use the same walkable route; to a way out the arrow leads along js/world/ways.js.
 import { TILE } from '../config.js';
 import { TAU } from '../core/util.js';
 import { findPath, smoothPath } from '../world/path.js';
+import { firstLeg } from '../world/ways.js';
 import { signalTarget } from '../raid/signal.js';
 import { diveTarget } from '../raid/dive.js';
 
@@ -23,6 +24,16 @@ function routeTo(raid, s, to) {
   const route = { x, y, to, version: map.version, pts, tail };
   routes.set(s, route);
   return route;
+}
+
+let leg = null;
+/** [x, y]: where the player goes first to get to this exit. The middle of the exit when it can be reached in a straight line, or not at all. */
+export function exitLeg(raid, ex) {
+  const { player: p, map } = raid, x = Math.floor(p.x * 2 / TILE), y = Math.floor(p.y * 2 / TILE);
+  if (!leg || leg.ex !== ex || leg.x !== x || leg.y !== y || leg.version !== map.version) {
+    leg = { ex, x, y, version: map.version, to: firstLeg(map, ex, p.x, p.y, p.r) || [ex.x + ex.w / 2, ex.y + ex.h / 2] };
+  }
+  return leg.to;
 }
 
 function trail(c, raid, pts, k, color) {

@@ -28,7 +28,7 @@ if (opt.shots) fs.mkdirSync(shotsDir, { recursive: true });
 const TOURS = Object.entries(MAPS).filter(([, m]) => m.minLevel > 1).sort((a, b) => a[1].minLevel - b[1].minLevel).map(([map, m]) => {
   const jobs = ALL_TASKS.filter((t) => t.goal.map === map), ride = m.extracts.find((e) => e.kind === 'switch');
   return { map, name: m.name, level: m.minLevel, sw: m.switches[0].name, ride: ride.id, delay: ride.delay, exits: m.extracts.length,
-    calls: m.extracts.filter((e) => e.kind === 'switch').map((e) => e.name + m.switches.find((s) => s.id === e.switchId).name + 'で' + e.delay + '秒後'),
+    calls: m.extracts.filter((e) => e.kind === 'switch').map((e) => e.name + m.switches.find((s) => s.id === e.switchId).name + 'を起動後' + e.delay + '秒'),
     power: jobs.find((t) => t.goal.type === 'switch').id, home: jobs.find((t) => t.goal.type === 'extract_via' && t.goal.extract === ride.id).id, jobs: jobs.map((t) => t.id) };
 });
 if (TOURS.map((t) => t.map).join() !== 'refinery,shipyard,cape' || TOURS.some((t) => t.jobs.length < 7)) throw new Error('unexpected maps or jobs: ' + JSON.stringify(TOURS));
@@ -244,7 +244,7 @@ try {
       const chosen = (t) => window.__fog.G.profile.flags.map === t.map &&
         document.querySelector('[data-map="' + t.map + '"]')?.getAttribute('aria-pressed') === 'true' &&
         document.querySelector('.dp-map-name')?.textContent === t.name &&
-        document.querySelectorAll('.dp-ex li').length === t.exits && t.calls.length > 0 && t.calls.every((c) => [...document.querySelectorAll('.dp-ex li')].some((li) => li.textContent.endsWith(c)));
+        document.querySelectorAll('.dp-ex li').length === t.exits && t.calls.length > 0 && t.calls.every((c) => [...document.querySelectorAll('.dp-ex li')].some((li) => li.textContent.startsWith(c, 1)));
       if (!(await waitFor(chosen, tour)) || (await page.getAttribute('.dp-mapimg img', 'src')) === portImage) throw Error('preview did not update');
       await press('[data-map="port"]');
       if (!(await waitFor(isPort, ways))) throw Error('cannot return to port');

@@ -939,15 +939,18 @@ body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibili
   transition: opacity .3s;
 }
 .hud-intro.out { opacity: 0; }
-/* short screens: no section title / footer, tighter rows; narrow: no kind column */
+/* short screens: no section title / footer, tighter rows; narrow: the kind without the price; cols: the ways out in two columns, down the first and then down the second */
 .hud-intro.compact { padding: 10px 14px 10px; }
 .hud-intro.compact .hi-sec, .hud-intro.compact .hi-foot { display: none; }
 .hud-intro.compact .hi-meta { margin: 3px 0 6px; }
 .hud-intro.compact .hi-list li { min-height: 20px; }
 .hud-intro.compact.narrow .hi-meta { gap: 2px 10px; }
 .hud-intro.compact.narrow .hi-meta > :nth-child(n+3) { display: none; }   /* one line: every way out is worth more than the range of sight */
-.hud-intro.narrow .hi-kd { display: none; }
-.hud-intro.narrow .hi-list li { grid-template-columns: 16px minmax(0, 1fr) 42px; }
+.hud-intro.narrow .hi-kd i { display: none; }
+.hud-intro.narrow .hi-list li { grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 5px; }
+.hud-intro.narrow .hi-kd { font-size: 11px; }
+.hud-intro.narrow .hi-d { min-width: 32px; font-size: 15px; }
+.hud-intro.cols .hi-list { display: grid; grid: repeat(var(--in-r), auto) / 1fr 1fr; grid-auto-flow: column; gap: 2px 28px; }
 /* the intro card may take the top strip on very short screens: status + timer step aside meanwhile */
 .hud-st, .hud-top { transition: opacity .25s; }
 #hud.intro-hide .hud-st, #hud.intro-hide .hud-top { opacity: 0; }
@@ -965,12 +968,13 @@ body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibili
 .hi-arr .hi { width: 100%; height: 100%; }
 .hi-nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hi-kd { font-size: 12px; color: var(--mist); white-space: nowrap; }
+.hi-kd i { font-style: normal; }
 .hi-d { font: 700 16px/1 var(--f-num); text-align: right; }
 .hi-list li.st-open .hi-arr { color: var(--st-open); }
 .hi-list li.st-pending .hi-arr, .hi-list li.st-paid .hi-arr { color: var(--st-cond); }
 .hi-more { margin-top: 4px; padding-left: 24px; font: 500 12px/1.3 var(--f-jp); color: var(--mist); }   /* under the names */
 .hi-foot { margin-top: 9px; font: 500 12px/1 var(--f-jp); color: var(--mist-2); text-align: center; }
-.hi-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--mist); opacity: .55; transform-origin: 0 50%; animation: hud-shrink 4.2s linear forwards; }
+.hi-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--mist); opacity: .55; transform-origin: 0 50%; animation: hud-shrink var(--in-s, 4.2s) linear forwards; }
 
 /* ------------------------------------------------------------------ end titles */
 .hud-end {

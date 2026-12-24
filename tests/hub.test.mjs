@@ -8,7 +8,7 @@ import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
 import { dexHTML, dexRows, dexTally, setsBy, setsHTML, setsReady } from '../js/ui/dexui.js';
 import { AREA } from '../js/ui/deployui.js';
 import { exitsHTML, freeCorner, TILE_RGB, zonesHTML } from '../js/ui/mapui.js';
-import { layNames, paintGround } from '../js/ui/bigmap.js';
+import { layNames, scaleSpot, paintGround } from '../js/ui/bigmap.js';
 import { offerOf } from '../js/ui/jobsui.js';
 import { roomOf } from '../js/ui/room.js';
 import { spanText, statsHTML } from '../js/ui/recordsui.js';
@@ -258,7 +258,7 @@ test('出撃: the exits stand under their kinds, the surest first, each once, wi
     assert.deepEqual(got.map(([cls, word]) => [cls, word]), all.filter(([k]) => m.extracts.some((e) => e.kind === k)).map(([k, w]) => ['k-' + k, w]), m.id + ': the kinds it has, in this order');
     assert.equal(got.flatMap(([, , l]) => l).length, m.extracts.length);
     m.extracts.forEach((e, i) => {
-      const s = m.switches.find((q) => q.id === e.switchId), note = { always: '', chance: Math.round(e.p * 100) + '%', paid: (e.cost || 0).toLocaleString('en-US') + ' CR', switch: s && s.name + 'で' + e.delay + '秒後' }[e.kind];
+      const s = m.switches.find((q) => q.id === e.switchId), note = { always: '', chance: Math.round(e.p * 100) + '%', paid: (e.cost || 0).toLocaleString('en-US') + ' CR', switch: s && s.name + 'を起動後' + e.delay + '秒' + 'で' + e.delay + '秒後' }[e.kind];   // (the ride in both forms: one of them is hidden, deploy.css)
       assert.ok(got.find(([k]) => k === 'k-' + e.kind)[2].includes(i + 1 + e.name + note), m.id + ': ' + e.name);
     });
     assert.doesNotMatch(exitsHTML(m), /<b>中央/);
@@ -276,6 +276,46 @@ test('出撃: the sign on the picture keeps to a corner without an exit', () => 
   const far = (m, c) => Math.min(...m.extracts.map(({ rect: [x, y, w, h] }) => Math.hypot((x + w / 2) / m.rows[0].length - (c[1] === 'r'), (y + h / 2) / m.rows.length - (c[0] === 'b'))));
   for (const m of Object.values(MAPS)) assert.ok(far(m, freeCorner(m)) > 0.12, m.id + ' ' + freeCorner(m));
   for (const [gone, c] of [[8, 'br'], [6, 'bl'], [2, 'tr'], [0, 'tl']]) assert.equal(freeCorner({ ...FULL, extracts: FULL.extracts.filter((_, i) => i !== gone) }), c);
+});
+
+test('出撃: on the large map the scale covers no exit and no plate while a corner of the window is free, stays where it is until one comes under it, and has its place at the foot of the whole chart', () => {
+  const width = (t, px) => [...t].reduce((n, c) => n + (c < '\u0100' ? 0.6 : 1), 0) * px, hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0;
+  let moved = 0;
+  for (const m of Object.values(MAPS)) for (const [bw, bh] of [[504, 304], [780, 324], [374, 732], [1050, 700]]) {
+    const W = m.rows[0].length, H = m.rows.length, least = Math.min(bw / W, bh / H);
+    for (const near of [1, 1.7, 2.89, 4.9]) {
+      const s = least * near, px = Math.min(19, Math.max(12, Math.round(s * 3))), wide = (s * 30 > bw * 0.45 ? 10 : 30) * s + 48, { names } = layNames(m, s, width, { px, small: px - 0.5, taken: [] });
+      const boxes = [...m.extracts.map(({ rect: [x, y, w, h] }) => [(x + w / 2) * s - 16, (y + h / 2) * s - 16, (x + w / 2) * s + 16, (y + h / 2) * s + 16]), ...names.filter((n) => n.of !== 'zone').map((n) => [n.x - n.w / 2, n.y - n.h / 2, n.x + n.w / 2, n.y + n.h / 2])];
+      const mx = Math.max(0, W * s - bw), my = Math.max(0, H * s - bh), at = (right, top, ox, oy) => { const x = (right ? bw - wide : 0) - ox, y = (top ? 0 : bh - 30) - oy; return [x, y, x + wide, y + 30]; };
+      let last = 0;
+      // along the four edges and across, as one pushes it
+      const path = [[0, 1], [1, 1], [1, 0], [0, 0], [1, 1]].flatMap((p, i, l) => (i ? Array.from({ length: 40 }, (_, k) => [l[i - 1][0] + (p[0] - l[i - 1][0]) * k / 40, l[i - 1][1] + (p[1] - l[i - 1][1]) * k / 40]) : []));
+      for (const [u, v] of path) {
+        const ox = mx ? -mx * u : (bw - W * s) / 2, oy = my ? -my * v : (bh - H * s) / 2, whole = near === 1, { corner, box } = scaleSpot({ ox, oy, whole }, bw, bh, wide, whole ? boxes.slice(0, m.extracts.length) : boxes, last);
+        if (whole) { assert.ok(corner < 2); continue; }
+        const under = (b) => boxes.some((q) => hit(b, q)), name = m.id + ' ' + bw + 'x' + bh + ' at ' + s.toFixed(1) + ' ' + [u, v];
+        if ([[0, 0], [1, 0], [0, 1], [1, 1]].some(([r, t]) => !under(at(r, t, ox, oy)))) assert.ok(!under(box), name + ': the scale lies on an exit though a corner is free');
+        if (corner !== last) { moved++; assert.ok(under(at(last & 1, last >> 1, ox, oy)), name + ': it moves though nothing is under it'); }
+        last = corner;
+      }
+    }
+  }
+  assert.ok(moved > 10, 'the test must see it move: ' + moved);
+});
+
+test('出撃: on the large map the plate of a panel never stands on a red district that has no name of its own and is not the one it stands in: it would be taken for its name', () => {
+  const width = (t, px) => [...t].reduce((n, c) => n + (c < '\u0100' ? 0.6 : 1), 0) * px;
+  for (const m of Object.values(MAPS)) {
+    const W = m.rows[0].length, H = m.rows.length, least = Math.min(304 / W, 304 / H), most = Math.max(12, least * 1.8);
+    for (let i = 0; i <= 60; i++) {
+      const s = least * (most / least) ** (i / 60), px = Math.min(19, Math.max(12, Math.round(s * 3))), { names } = layNames(m, s, width, { px, small: px - 0.5, taken: [] }), told = names.filter((n) => n.of === 'zone').map((n) => n.text);
+      const within = (p, [x, y, w, h]) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h, panel = (n) => m.switches.find((p) => p.name === n.text);
+      for (const n of names.filter((n) => n.of === 'panel')) for (const z of m.zones.filter((z) => z.tier === 3 && !told.includes(z.name) && !within(panel(n), z.rect))) {
+        const [x, y, w, h] = z.rect.map((v) => v * s), over = Math.max(0, Math.min(n.x + n.w / 2, x + w) - Math.max(n.x - n.w / 2, x)) * Math.max(0, Math.min(n.y + n.h / 2, y + h) - Math.max(n.y - n.h / 2, y));
+        assert.ok(over < n.w * n.h / 2, m.id + ' at ' + s.toFixed(2) + ': ' + n.text + ' on ' + z.name);
+      }
+    }
+  }
 });
 
 test('出撃: on the large map no name lies on another, on a mark or on the scale at any size, and at the largest none is missing', () => {
