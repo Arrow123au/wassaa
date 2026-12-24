@@ -200,6 +200,7 @@ export async function look(page, name, touch) {
   await page.evaluate(tools);
   await page.waitForFunction(() => window.__S.buttons().some((b) => window.__S.seen(b)), null, { timeout: 4000 }).catch(() => {});   // it has faded in
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForFunction(() => ![...document.querySelectorAll('canvas.it-img')].some((c) => c.width === 1 && window.__S.seen(c)), null, { timeout: 8000 }).catch(() => {});   // the pictures are drawn one after another (kitui.js); one that never comes is found below
   const run = (f, ...a) => page.evaluate(`(${f})(${a.map((x) => JSON.stringify(x)).join(',')})`);
   check(name + ': nothing leaves the window', await run(outside));
   check(name + ': no letter below 12 px', await run(small, 12));

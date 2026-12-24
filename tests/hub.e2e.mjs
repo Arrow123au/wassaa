@@ -217,24 +217,26 @@ async function run(width, height, how) {
       none: [...m.switches.filter((e) => !has('panel', e.name)), ...m.zones.filter((e) => !has('zone', e.name))].map((e) => e.name), scale: document.querySelector('.bm-bar').textContent, bar: document.querySelector('.bm-bar i').getBoundingClientRect().width / n.s / (v.width / n.bw),
       ends: ['out', 'in'].map((a) => document.querySelector('.bm-zoom [data-act="' + a + '"]').getAttribute('aria-disabled')).join() };
   });
+  /** A press whose click has arrived: on a busy machine a finger's comes later than the tap is reported. One that the browser swallows changes nothing, and that is found. */
+  const hit = async (sel) => { await look(() => { window.__hit = false; addEventListener('click', () => { window.__hit = true; }, { capture: true, once: true }); }); await press(sel); await page.waitForFunction(() => window.__hit, null, { timeout: 3000 }).catch(() => {}); };
   /** The large map of one destination, from the picture and back; `hands`: with everything the hands can do on it. */
   const bigMap = async (map, hands) => {
     await look((map) => { window.__T.fresh(8).flags.map = map; window.__fog.App.show('hub', 'deploy'); }, map);
     await settle();
     const N = D + '出撃: the large map of ' + map + ': ', open = () => look(() => document.getElementById('modal').classList.contains('on')), smallest = Math.min(width, height) < 600 ? 11.5 : 12;
-    await press('.dp-mapimg');
+    await hit('.dp-mapimg');
     const c = await chart(), steps = [c];
     check(N + 'the picture opens it: all of the chart, as large as the screen lets it, with the scale', !!c && c.whole && c.x >= 0 && c.y >= 0 && c.x + c.w <= c.bw + 1 && c.y + c.h <= c.bh + 1 && Math.max(c.w / c.bw, c.h / c.bh) > 0.99 && c.share > 0.88 && c.colours > 12 && c.scale === '30m' && Math.abs(c.bar - 30) < 0.6 && c.ends === 'true,false', c);
     if (!c) return;
     await rules('出撃 地図 ' + map, '#modal');
-    while (!steps.at(-1).most && steps.length < 8) { await press('.bm-zoom [data-act="in"]'); steps.push(await chart()); }
+    while (!steps.at(-1).most && steps.length < 8) { await hit('.bm-zoom [data-act="in"]'); steps.push(await chart()); }
     const z = steps.at(-1), over = steps.flatMap((q) => q.over);
     check(N + 'every exit has its name at once, with its kind from the first step on; nothing lies on top of anything, at any step', !over.length && steps.every((q) => !q.noExit.length && q.px >= smallest) && steps.slice(1).every((q) => !q.noKind.length), { over: over.slice(0, 6), names: steps.map((q) => [q.px, q.noExit, q.noKind]) });
     check(N + 'one step with + brings every name that had no room, and at the end + says that it is the end', steps.length > 2 && steps.every((q, i) => !i || (q.s > steps[i - 1].s && !q.whole && !q.none.length)) && z.ends === 'false,true', steps.map((q) => [+q.s.toFixed(2), q.none.length, q.ends]).concat([z.none]));
     await rules('出撃 地図 ' + map + ' near', '#modal');
     if (hands) {
-      await press('.bm-zoom [data-act="whole"]');
-      const all = await chart(); await press('.bm-zoom [data-act="in"]'); await press('.bm-zoom [data-act="in"]'); const near = await chart(); await press('.bm-zoom [data-act="out"]'); const back = await chart(); await press('.bm-zoom [data-act="in"]');
+      await hit('.bm-zoom [data-act="whole"]');
+      const all = await chart(); await hit('.bm-zoom [data-act="in"]'); await hit('.bm-zoom [data-act="in"]'); const near = await chart(); await hit('.bm-zoom [data-act="out"]'); const back = await chart(); await hit('.bm-zoom [data-act="in"]');
       check(N + '全体 shows all of it again, − goes one step back', all.whole && Math.abs(all.s - c.s) < 0.01 && !near.whole && back.s < near.s && back.s > all.s, [all.s, near.s, back.s]);
       // a finger or two, or the mouse and its wheel
       const on = (q, [x, y]) => [q.left + q.bw * x * q.z, q.top + q.bh * y * q.z], b = await chart(), [mx, my] = on(b, [0.5, 0.5]);
@@ -243,7 +245,7 @@ async function run(width, height, how) {
       const d = await chart();
       check(N + 'a drag moves it along with the ' + (phone ? 'finger' : 'mouse'), Math.abs((d.x - b.x) * b.z + 70) < 4 && Math.abs((d.y - b.y) * b.z + 40) < 4 && d.s === b.s && (await open()), [b.x, b.y, d.x, d.y, b.z]);
       if (phone) {
-        await press('.bm-zoom [data-act="whole"]');
+        await hit('.bm-zoom [data-act="whole"]');
         const e = await chart();
         check(N + 'the buttons hear a tap at once after a flick', e.whole, [d.s, e.s]);
         await touch('touchStart', [[mx - 40, my], [mx + 40, my]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[mx - 40 - 10 * i, my], [mx + 40 + 10 * i, my]]); await touch('touchEnd', []); const f = await chart();
@@ -320,6 +322,8 @@ async function run(width, height, how) {
         const end = ['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s)).find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
         const line = document.querySelector('.dp-facts dt').getBoundingClientRect().top < end - 8, arrow = getComputedStyle(document.querySelector('.dp-cta'), '::before').content !== 'none';
         if (line === arrow || line !== (getComputedStyle(document.querySelector('.dp-facts')).opacity === '1')) out.hidden.push(map + ' arrow');
+        const pic = document.querySelector('.dp-mapimg'), look = getComputedStyle(pic.parentElement), top = pic.getBoundingClientRect().top;
+        if (look.display === 'contents' || look.opacity === '1' ? top > end - 8 && top < end : !arrow) out.hidden.push(map + ' picture');   // nor a sliver of the picture; it is gone only while the arrow stands for it
         // what they say: the kinds from the surest on, each with its exits, their numbers (as on the picture) and what differs between them
         const m = M.mapById(kit ? 'port' : id, 8), KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' }, panel = (e) => m.switches.find((s) => s.id === e.switchId).name;
         const want = Object.keys(KIND).map((k) => [KIND[k], m.extracts.map((e, i) => [e, i]).filter(([e]) => e.kind === k).map(([e, i]) => (i + 1) + e.name + (k === 'chance' ? Math.round(e.p * 100) + '%' : k === 'paid' ? e.cost.toLocaleString('en-US') + ' CR' : k === 'switch' ? panel(e) + 'で' + e.delay + '秒後' : ''))]).filter(([, l]) => l.length);
@@ -1188,6 +1192,7 @@ async function run(width, height, how) {
         const off = (x, y) => Math.hypot(Math.max(q.left - x, 0, x - q.right), Math.max(q.top - y, 0, y - q.bottom)), x = v.left + (r.player.x - c.x) * c.zoom + c.vw / 2, y = v.top + (r.player.y - c.y) * c.zoom + c.vh / 2;
         if (n === 3) {   // he comes in at the upper edge of the map, where the camera stops: the card may lie on him, but then he shines through
           r.player.x = 22.5 * 32; r.player.y = 1.5 * 32;
+          for (let f = 0; f < 12; f++) await new Promise((k) => requestAnimationFrame(k));   // the camera crosses the wide map in 4 pictures, however long a busy machine takes for one
           await new Promise((k) => setTimeout(k, 900));
           const y2 = v.top + (r.player.y - c.y) * c.zoom + c.vh / 2, x2 = v.left + (r.player.x - c.x) * c.zoom + c.vw / 2, under = off(x2, y2) < 3, a = getComputedStyle(e).backgroundColor.match(/[\d.]+/g).map(Number);
           if (under !== e.classList.contains('thru') || (under && a[3] > 0.6)) return { edge: [x2, y2].map(Math.round), box: [q.left, q.top, q.right, q.bottom].map(Math.round), cls: e.className, a, on: [], clear: false, breaks: [] };
