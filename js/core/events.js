@@ -61,6 +61,10 @@ Simulation events (payload fields):
  alert       { a, level: 'suspicious'|'combat' }      AI noticed something / spotted a hostile (voice cue)
  radio       { a, phase: 'start'|'done' }             an enemy calls the others
  raid_end    { state, result }
+ mate        { phase, a, … }                          one of the others (js/net/coraid.js, coworld.js). phase: 'out' { exit: name or '' }, 'dead', 'quit' (left through the menu),
+                                                      'down', 'up', 'away' (his page is in the background), 'back', 'lost' (nothing heard of him any more), 'found' (heard again),
+                                                      'switch' { s }, 'pay' { ex }, 'vault', 'lock' { c }; and without a: 'alone' (nobody else is left in the raid),
+                                                      'cut' (this page has no line; the enemies stand still), 'joined' (it is back), 'solo' (it goes on alone, for good)
  ui_buy      {}                                       a paid exit was opened (cash sound)
  render_quality { q, auto, slow }                     the renderer lowered the quality by itself
 */

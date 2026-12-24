@@ -172,9 +172,9 @@ function shelter(raid, x, y, a) {
 
 /**
  * Does this page decide what a grenade, fire or gas of `by` does to a? It bursts on every page: my own hurts me and the enemies me on mine,
- * what the enemies suffer is known where they think, and nobody is hurt by another one of the people.
+ * what the enemies suffer is known where they think, and nobody is hurt by another one of the people. In a trial they neither hurt nor suffer.
  */
-const touches = (raid, a, by) => counts(a) && (a.kind !== 'player' ? raid.world !== 'shown' : a === raid.player && (!by || by === a || by.kind !== 'player'));
+const touches = (raid, a, by) => counts(a) && !(raid.trial && (a.kind === 'player' || by?.kind === 'player')) && (a.kind !== 'player' ? raid.world !== 'shown' : a === raid.player && (!by || by === a || by.kind !== 'player'));
 
 /** Splinters: the nearer, the more of them, and the harder they hit. */
 function blast(raid, g, R) {

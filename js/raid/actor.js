@@ -16,6 +16,7 @@ import { BODY, WOUND, applyUse, bleeds, condition, dead as bodyDead, destroyed, 
 const AI_BIND = 10, AI_BIND_RUNNER = 30;
 const BOSS_AVA = 0.35;                   // of the damage other enemies do to a boss: he is still there when the runner comes
 const STRIDE = { sneak: 44, walk: 56, sprint: 70 };
+const LEAP = 64;                         // px in one frame: farther, a figure moved by another page has been set there and has not walked
 /** How fast a material wears when it is hit (× the damage it takes). */
 const MAT_WEAR = { aramid: 1, poly: 0.9, steel: 0.62, alu: 0.95, ceramic: 1.35, titan: 0.72, comp: 0.82 };
 const FIRST_HIT = 8, WARNING = 0.9;                      // s without a hit after which the next one never finds the player's head (a fight is over, see FIGHT_GAP in ai.js), nor does any other for WARNING s
@@ -53,7 +54,9 @@ export class Actor {
     this.kind = o.kind || 'ai';            // 'player': one of the people, not always the one on this screen (Raid.isMe)
     this.seat = o.seat || 0; this.remote = !!o.remote;
     this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; out through an exit
-    this.doing = '';           // what one of the others is busy with, as far as it matters here: 'search', 'exit'
+    this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
+    this.silent = 0;           // s since his page was last heard, 0 as long as that is not worth a word (js/net/coraid.js)
+    this.loud = 1;             // how loud his steps are, ×, where it cannot be worked out here: one of the others
     this.aiSkill = 1;          // how practised one of the people is: below 1 the enemies are gentler to him (ai.js skillVs)
     this.faction = o.faction || 'stray';
     this.name = o.name || f.name || '';
@@ -223,18 +226,51 @@ export class Actor {
     const S = PLAYER.stamina;
     if (this.sprinting && !this.remote) { this.stamina = Math.max(0, this.stamina - S.sprintDrain * this.drainMul * (hand === 'light' ? TRAITS.light.drain : 1) * (1 + this.sk.run.sprint) * dt); this.staminaT = 0; }
     else { this.staminaT += dt; if (this.staminaT > S.regenDelay) this.stamina = Math.min(S.max, this.stamina + S.regen * (this.fit ? this.fit.stam : 1) * dt); }
-    // footsteps
-    if (this.moving) {
-      this.stepAcc += moved;
-      const stride = STRIDE[this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk'];
-      if (this.stepAcc >= stride) {
-        this.stepAcc = 0;
-        const m = this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk';
-        const surface = raid.map.surfaceAt(this.x, this.y);
-        const soft = this.fit ? (1 - clamp(this.fit.quiet, -50, 60) / 100) * (hand === 'hush' ? TRAITS.hush.k : 1) + this.rattle : 1;   // a heavy pack rattles
-        raid.emitNoise(this.x, this.y, NOISE.step[m] * (surface === 'metal' ? 1.3 : 1) * soft, 'step', this);
-        emit('step', { a: this, x: this.x, y: this.y, surface, mode: m });
-      }
+    if (this.moving) this.walked(raid, moved, hand);
+  }
+
+  /** How loud his steps are, ×. Of one of the others his own page has worked it out. */
+  footfall(hand) { return this.fit ? (1 - clamp(this.fit.quiet, -50, 60) / 100) * (hand === 'hush' ? TRAITS.hush.k : 1) + this.rattle : this.loud; }   // a heavy pack rattles
+
+  /** The steps that belong to `moved` px of his way. */
+  walked(raid, moved, hand) {
+    this.stepAcc += moved;
+    const stride = STRIDE[this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk'];
+    if (this.stepAcc >= stride) {
+      this.stepAcc = 0;
+      const m = this.sprinting ? 'sprint' : this.sneaking ? 'sneak' : 'walk';
+      const surface = raid.map.surfaceAt(this.x, this.y);
+      raid.emitNoise(this.x, this.y, NOISE.step[m] * (surface === 'metal' ? 1.3 : 1) * this.footfall(hand), 'step', this);
+      emit('step', { a: this, x: this.x, y: this.y, surface, mode: m });
+    }
+  }
+
+  /**
+   * Another page moves him: one of the others, or an enemy while they are thought for elsewhere (js/net/coraid.js, coworld.js). Once a
+   * frame, before the raid is updated. s: { x, y, aim, face?, gait: 'stand' | 'sneak' | 'walk' | 'sprint' }, as codec.js reads it. He stands
+   * where s says; how fast he is and the steps to be heard are made here from the way he has gone.
+   */
+  showAt(raid, s, dt) {
+    const dx = s.x - this.x, dy = s.y - this.y, way = Math.hypot(dx, dy), k = dt > 0 && way <= LEAP ? 1 / dt : 0, soft = Math.min(1, dt * 15);
+    this.x = s.x; this.y = s.y; this.aim = s.aim; this.face = s.face ?? s.aim;
+    this.vx += (dx * k - this.vx) * soft; this.vy += (dy * k - this.vy) * soft;      // the line is uneven, a stride is not
+    this.speed = Math.hypot(this.vx, this.vy);
+    this.moving = s.gait !== 'stand' && this.speed > 8;
+    this.sneaking = s.gait === 'sneak'; this.sprinting = s.gait === 'sprint' && this.moving;
+    if (this.moving && k) this.walked(raid, way, '');
+  }
+
+  /**
+   * … and what he does with his hands: a word of ME.act or FOE.act (codec.js). How far he is with it nobody says; it is shown as long as it takes
+   * most of them. tick() leaves these three alone where somebody is only shown, so nothing comes of them here. Does not touch `doing`.
+   */
+  showHands(act, dt) {
+    for (const [k, word] of [['reload', 'reload'], ['heal', 'heal'], ['toss', 'throw']]) {
+      const o = this[k];
+      if (act !== word) { this[k] = null; continue; }
+      if (o) { o.t = Math.min(o.total * 0.95, o.t + dt); continue; }
+      this[k] = { t: 0, total: k === 'reload' ? this.weaponDef()?.reload || 2 : k === 'heal' ? 3 : 0.6, it: null, shown: true };
+      if (k !== 'toss') emit(k, { a: this, phase: 'start', it: null });
     }
   }
 

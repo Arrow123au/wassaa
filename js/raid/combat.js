@@ -55,7 +55,7 @@ const SURF = { '#': 'wall', '%': 'wall', H: 'metal', T: 'wood', D: 'metal', v: '
 /**
  * Every page flies every bullet, but each hit is decided on one page only: what one of the people hits on his own, what hits one of them
  * on his (Actor.takeHit), and what enemies do to each other where they think. Elsewhere the round ends at the body, and that is all.
- * The people's rounds pass through people.
+ * The people's rounds pass through people. In a trial nothing comes of a round that hits one of them or was fired by one.
  */
 export function updateBullets(raid, dt) {
   const map = raid.map;
@@ -85,7 +85,7 @@ export function updateBullets(raid, dt) {
       const t = segCircle(b.x, b.y, nx, ny, a.x, a.y, a.r);
       if (t >= 0 && t < bestT) { bestT = t; best = a; }
     }
-    if (best && (b.owner.remote || (raid.world === 'shown' && !ours && best.kind === 'ai'))) { list.splice(i, 1); continue; }
+    if (best && (b.owner.remote || (raid.world === 'shown' && !ours && best.kind === 'ai') || (raid.trial && (ours || best.kind === 'player')))) { list.splice(i, 1); continue; }
     if (best) {
       const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
       const ang = Math.atan2(b.vy, b.vx);

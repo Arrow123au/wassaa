@@ -44,6 +44,9 @@ export class Raid {
     const mapDef = typeof o.mapDef === 'string' ? mapById(o.mapDef, this.profile?.level ?? 1) : o.mapDef;
     this.map = new GameMap(mapDef);
     this.t = 0;
+    this.overheard = null;     // (kind, r) => …: told of every noise I make, for the others have to hear it as well (js/net/coraid.js)
+    this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
+    this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
@@ -186,7 +189,7 @@ export class Raid {
     if (this.profile?.inRaid) this.profile.inRaid.picked = this.picked;
     this.startPouchUnits = unitCounts([this.player.inv.pouch]);
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
-    if (o.dev && o.dev.god) this.player.god = true;
+    if ((o.dev && o.dev.god) || this.trial) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     this.begun = [this.player.x, this.player.y];
     this.rares = new Set();
@@ -198,8 +201,8 @@ export class Raid {
 
   // ---------------------------------------------------------------- helpers
   countAlive(faction) { let n = 0; for (const a of this.actors) if (!a.dead && a.faction === faction) n++; return n; }
-  /** Would a attack b? Nobody attacks one of the people while the raid opens in peace, nor whoever is down, away or out (of the dead the callers know). */
-  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(b.kind === 'player' && (this.quiet > 0 || b.down || b.away || b.left)); }
+  /** Would a attack b? Nobody attacks one of the people in a trial or while the raid opens in peace, nor whoever is down, away or out (of the dead the callers know). */
+  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(b.kind === 'player' && (this.trial || this.quiet > 0 || b.down || b.away || b.left)); }
   /** Is a the one on this screen? What `kind` tells is only that he is one of the people. */
   isMe(a) { return a === this.player; }
   /** How practised I am (js/main.js: below 1 in the first raids); everybody has such a number of his own. */
@@ -212,6 +215,7 @@ export class Raid {
   emitNoise(x, y, r, kind, src) {
     const atten = (kind === 'step' || kind === 'shot' || kind === 'impact' || kind === 'loot') ? (this.cond?.noiseMul ?? 1) : 1;
     this.noises.push({ x, y, r: r * atten, t: 0, kind, src: src || null });
+    if (this.overheard && src === this.player) this.overheard(kind, r);
   }
   screenToWorld(sx, sy) { const c = this.cam; return [c.x + (sx - c.vw / 2) / c.zoom, c.y + (sy - c.vh / 2) / c.zoom]; }
 
@@ -342,7 +346,7 @@ export class Raid {
   update(dt, input) {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     const world = this.world === 'own';
-    this.t += dt;
+    this.t += dt * this.pace;
     this.timeLeft = Math.max(0, this.timeLimit - this.t);
     const p = this.player;
 
@@ -364,7 +368,7 @@ export class Raid {
     if (this.state === 'dying') { if (this.t >= this.endAt) this.end(this.deathState || 'dead'); return; }
 
     this.updateVisibility();
-    this.deeds.step(this, dt);
+    if (!this.trial) this.deeds.step(this, dt);
     if (world) updateSignal(this, dt);
     this.updateInteract();
     if (this.unlocking) updateUnlock(this, dt);
@@ -373,7 +377,7 @@ export class Raid {
     this.updateSwitchExtracts();
     this.updateReinforcements();
     updateSupply(this, dt);
-    if (this.timeLeft <= 0 && this.state === 'play') this.updateTide(dt);
+    if (this.timeLeft <= 0 && this.state === 'play') { if (this.trial) this.end('mia'); else this.updateTide(dt); }
   }
 
   /**
