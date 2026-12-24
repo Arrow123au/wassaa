@@ -374,15 +374,17 @@ export function shaftGlow(g, S, ox, oy, x, y, ang, len, k) {
 /** Somebody beyond the sight on whom a light falls (k 0..1): the fog gives way round him, just enough for his outline. */
 export function glimpseHole(a, k) { thin(a.x, a.y, 36, 0.72 * k); }
 
+const LONG = [1.6, 0.86];                      // somebody who lies on the ground
 /** He himself, on the game canvas: lit ground and the dark shape of a person before it, nothing of clothes or weapon. g: world transform. */
 export function drawGlimpse(g, a, t, k) {
   if (!SP) return;
   g.globalAlpha = 0.2 * k;
   g.drawImage(SP.lit, a.x - 36, a.y - 36, 72, 72);
-  step(g, SP.foot, a, t, 0.8 * k);
+  if (!a.down) step(g, SP.foot, a, t, 0.8 * k);
   g.globalAlpha = 0.92 * k;
   g.save();
   g.translate(a.x, a.y); g.rotate(a.aim ?? a.face ?? 0);
+  if (a.down) g.scale(...LONG);
   g.drawImage(SP.dark, -20, -20, 40, 40);
   g.restore();
   g.globalAlpha = 1;
@@ -414,10 +416,11 @@ export function warmHole(a) {
 /** The person as the thermal device shows him: heat and movement, no clothes, no weapon, no face. g: world transform. */
 export function drawWarm(g, a, t) {
   if (!SP) return;
-  step(g, SP.leg, a, t, 0.85);
+  if (!a.down) step(g, SP.leg, a, t, 0.85);
   g.globalAlpha = 1;
   g.save();
   g.translate(a.x, a.y); g.rotate(a.aim ?? a.face ?? 0);
+  if (a.down) g.scale(...LONG);
   g.drawImage(SP.warm, -20, -20, 40, 40);
   g.restore();
 }

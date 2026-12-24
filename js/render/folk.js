@@ -3,7 +3,7 @@
 // People on the game canvas and what they carry: body, armour of class 1 to 6, rig, pack, helmet, goggles, and the gun in
 // their hands with its parts. World units (1 = 1 px at zoom 1), camera transform set by the caller.
 //
-//   drawActor(ctx, a, t)        somebody alive          drawCorpse(ctx, a, t)   somebody dead
+//   drawActor(ctx, a, t)        somebody alive, on his feet or on the ground (a.down)          drawCorpse(ctx, a, t)   somebody dead
 //   drawGun(g, it)              a gun lying about (item instance, or a class name); medPack(g, x, y)
 //   muzzleOf(a, out)            where the barrel ends (world px), silencer included
 //   setFigureScale(px)          device px per world px, for the resolution of the cached pictures
@@ -646,12 +646,84 @@ function remedy(g, how, t) {
   }
 }
 
+/* ------------------------------------------------------------------------------------------ on the ground, but alive */
+// He lies on his belly, head to +x, on his forearms, the pack on his back and the gun slung across it, in the colours he has on his feet. The dead lie on
+// their backs, grey, with the pack beside them: nobody shall take the one for the other.
+/** Back, armour and pack of somebody who lies there. */
+function paintBack(g, P, at, pk) {
+  const trunk = (o) => {
+    g.beginPath(); g.moveTo(8.6 + o, 0); g.bezierCurveTo(8.6 + o, -8, 7, -11 - o, 1, -10.6 - o); g.bezierCurveTo(-5, -9.8 - o, -8, -7 - o, -15 - o, -6.4 - o);
+    g.lineTo(-15 - o, 6.4 + o); g.bezierCurveTo(-8, 7 + o, -5, 9.8 + o, 1, 10.6 + o); g.bezierCurveTo(7, 11 + o, 8.6 + o, 8, 8.6 + o, 0); g.closePath();
+  };
+  g.fillStyle = OUT; trunk(0.9); g.fill();
+  g.fillStyle = P.cloth; trunk(0); g.fill();
+  g.save(); trunk(0); g.clip();
+  g.fillStyle = P.pants; g.fillRect(-16, -8, 5.4, 16);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(-11.4, -8, 1.5, 16);                                    // belt
+  g.fillStyle = 'rgba(0,0,0,0.15)'; g.beginPath(); g.ellipse(-3, 5.4, 11, 5.6, -0.1, 0, TAU); g.fill();
+  g.restore();
+  if (at >= 3) {
+    if (at >= 4) shoulders(g, P, at >= 6 ? 6 : 5, at >= 6 ? 3.6 : 3, 10.4, at >= 5);
+    g.fillStyle = OUT; g.beginPath(); rr(g, -9.4, -8.4, 16, 16.8, 3); g.fill();
+    g.fillStyle = P.vest; g.beginPath(); rr(g, -8.6, -7.6, 14.4, 15.2, 2.4); g.fill();
+    g.fillStyle = P.vestHi; g.fillRect(3.6, -6.6, 1.4, 13.2);
+    g.fillStyle = 'rgba(0,0,0,0.26)'; g.fillRect(-8.6, -2.6, 12, 0.9); g.fillRect(-8.6, 2.2, 12, 0.9);
+  } else if (at) {
+    g.fillStyle = OUT; g.beginPath(); g.ellipse(-0.6, 0, 7.6, 9.2, 0, 0, TAU); g.fill();
+    g.fillStyle = P.vest; g.beginPath(); g.ellipse(-0.6, 0, 6.8, 8.4, 0, 0, TAU); g.fill();
+  }
+  if (!pk) return;
+  const w = [0, 8, 10.4, 12.6, 15.4][pk], h = [0, 9.4, 12.6, 15, 16.4][pk], x = 3.8 - w;                 // from the shoulders down
+  g.strokeStyle = OUT; g.lineWidth = 2.4; g.beginPath(); g.moveTo(6.6, -6.4); g.lineTo(1, -4.4); g.moveTo(6.6, 6.4); g.lineTo(1, 4.4); g.stroke();
+  g.strokeStyle = P.pack2; g.lineWidth = 1.4; g.stroke();
+  g.fillStyle = OUT; g.beginPath(); rr(g, x - 0.8, -h / 2 - 0.8, w + 1.6, h + 1.6, 3.2); g.fill();
+  g.fillStyle = P.pack; g.beginPath(); rr(g, x, -h / 2, w, h, 2.6); g.fill();
+  g.fillStyle = P.pack2; g.beginPath(); rr(g, x + w - 3.8, -h / 2, 3.8, h, 1.6); g.fill();               // the flap
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, -h * 0.26, w - 3.8, 0.9); g.fillRect(x, h * 0.26 - 0.9, w - 3.8, 0.9);
+  if (pk >= 3) { g.fillStyle = OUT; g.beginPath(); rr(g, x - 4.4, -h / 2 + 0.6, 4.8, h - 1.2, 2.2); g.fill(); g.fillStyle = P.roll; g.beginPath(); rr(g, x - 3.7, -h / 2 + 1.3, 3.4, h - 2.6, 1.6); g.fill(); }
+}
+/** Limbs as a line through three points, with the hand or the boot at its end. */
+function limb(g, wide, c, x0, y0, x1, y1, x2, y2) {
+  g.lineCap = g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x2, y2);
+  g.strokeStyle = OUT; g.lineWidth = wide + 1.8; g.stroke();
+  g.strokeStyle = c; g.lineWidth = wide; g.stroke();
+}
+/** He lies there: one arm stretched out, the other hand pressed to his side; when he crawls, elbows and knees take turns. */
+function crawler(g, a, l, D, x, y, t) {
+  const P = D.P, moving = !!a.moving, r0 = fin(a.r, 12), still = calm() && !moving;
+  if (!(t - l.lay >= 0 && t - l.lay < 0.5)) l.fell = t;                                                  // (a guest's clock may be set back)
+  l.lay = t;
+  const q = clamp((t - l.fell) / 0.28, 0, 1), k = (r0 > 0 ? r0 : 12) / 12 * 0.94 * (0.8 + 0.2 * q);     // he drops
+  const s = still ? 0 : Math.sin(t * (moving ? 6.4 : 1.8) + (l.sd & 1023) * 0.006136);
+  g.translate(x, y); g.scale(k, k); g.rotate(fin(a.face, 0) + (moving ? s * 0.07 : 0));
+  g.fillStyle = 'rgba(0,0,0,0.32)'; g.beginPath(); g.ellipse(-5, 1.6, 25, 13, 0, 0, TAU); g.fill();
+  for (const u of [-1, 1]) {                                                                              // legs: the knee opposite the arm that reaches comes up
+    const v = moving ? u * s : u < 0 ? 0.55 : -0.7, up = Math.max(0, v), fx = -30 + v * 4.6, fy = u * (6.4 + up * 2);
+    limb(g, 4.6, P.pants, -12, u * 3.6, -20.5 + v * 3.6, u * (5.6 + up * 5), fx, fy);
+    g.fillStyle = OUT; g.beginPath(); g.ellipse(fx - 2.2, fy, 4, 2.9, 0, 0, TAU); g.fill();
+    g.fillStyle = P.boot; g.beginPath(); g.ellipse(fx - 2.2, fy, 3.1, 2.1, 0, 0, TAU); g.fill();
+  }
+  for (const u of [-1, 1]) {
+    const v = moving ? -u * s : 0, on = moving || u < 0, sy = u * 8.6;
+    const ex = on ? 10.5 + v * 3 : -1.5, ey = u * (on ? 13.4 : 14.8), hx = on ? 19 + v * 5.4 + (moving ? 0 : s * 0.7) : 5, hy = u * (on ? 8.4 : 11.4);
+    limb(g, 4, P.cloth2, 3.6, sy, ex, ey, hx, hy);
+    if (P.band) { g.lineCap = 'butt'; g.strokeStyle = P.band; g.lineWidth = 4.1; g.beginPath(); g.moveTo(3.6 + (ex - 3.6) * 0.2, sy + (ey - sy) * 0.2); g.lineTo(3.6 + (ex - 3.6) * 0.8, sy + (ey - sy) * 0.8); g.stroke(); }   // on both arms
+    g.fillStyle = P.glove; g.strokeStyle = OUT; g.lineWidth = 1; g.beginPath(); g.arc(hx, hy, 2.4, 0, TAU); g.fill(); g.stroke();
+  }
+  put(g, D.back || (D.back = pic('b' + P.id + '/' + l.at + l.pk, -19, -16, 30, 32, (c) => paintBack(c, P, l.at, l.pk))));
+  if (l.m) { g.save(); g.translate(3, 6.4); g.rotate(2.86); put(g, l.m.pic); g.restore(); }
+  g.translate(12.4 + (moving ? 0.8 : 0), moving ? -s * 0.6 : 0.8); g.rotate(moving ? -s * 0.12 : 0.24);    // he keeps his head low
+  put(g, D.head);
+}
+
 function actorBody(g, a, x, y, t) {
   const l = lookOf(a), hurt = fin(a.hurtT, 99);
   const D = hurt >= 0 && hurt < 0.12 ? l.b || (l.b = dress(l, l.P.flash)) : l.a, P = D.P;
+  if (a.down) { crawler(g, a, l, D, x, y, t); return; }
   const sneak = !!a.sneaking, moving = !!a.moving, fit = a.fit, lame = moving && fit && fit.legs > 0 ? fit.legs : 0;
   const sprint = !!a.sprinting && moving && !lame;
-  const r0 = fin(a.r, 12), treat = a.heal && !sprint;
+  const r0 = fin(a.r, 12), helps = a.doing === 'help', treat = (a.heal || helps) && !sprint;
   const k = (r0 > 0 ? r0 : 12) / 12 * (sneak ? 0.9 : treat && !moving ? 0.94 : 1);
   let face = fin(a.face, 0);
   const aim = fin(a.aim, face), sd = l.sd;
@@ -698,7 +770,7 @@ function actorBody(g, a, x, y, t) {
   if (m) {
     let sx = m.sup, sy = 0, e = 0;
     gx = m.grip[0]; gy = m.grip[1];
-    if (a.heal) { wr = 1.1; gx -= 3; gy += 1.5; }
+    if (a.heal || helps) { wr = 1.1; gx -= 3; gy += 1.5; }
     else if (a.toss) { wr = pistol ? -0.9 : -0.55; gx -= 4; gy -= 5; }
     else if (a.reload) {
       const tot = fin(a.reload.total, 1) || 1;
@@ -714,8 +786,8 @@ function actorBody(g, a, x, y, t) {
     if (pistol) { lhx = gx + 0.6 * cw + 1.6 * sw2; lhy = gy + 0.6 * sw2 - 1.6 * cw; rhx = gx - 1.1 * sw2; rhy = gy + 1.1 * cw; }
     else { lhx = gx + sx * cw - sy * sw2; lhy = gy + sx * sw2 + sy * cw; rhx = gx - 0.9 * sw2; rhy = gy + 0.9 * cw; }
   } else { const s = moving ? st * 3.2 : 0; lhx = 4 + s; lhy = -8.8; rhx = 4 - s; rhy = 8.8; }
-  if (a.heal) {
-    const how = howOf(a.heal.it), u = calm() ? 0 : Math.sin(t * 7);
+  if (a.heal || helps) {
+    const how = helps ? ROLL : howOf(a.heal.it), u = calm() ? 0 : Math.sin(t * 7);
     const near = how >= PILL ? -2.6 + u * 0.8 : 0;                               // to the mouth, or at work on the wound
     if (how === JAB) { lhx = 4; lhy = -7; rhx = 9.4; rhy = -3.4 + u * 0.5; }
     else if (how >= PILL) { lhx = 6; lhy = -8; rhx = 12 + near; rhy = 3; }

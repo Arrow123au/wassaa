@@ -16,6 +16,7 @@ import { stopUnlock } from './lock.js';
 import { busy, counts } from './party.js';
 
 const D = COOP.down;
+export const LAST = 10;                       // s: the last ones, red and loud on the screen of everybody
 const SILENT = 10, WAIT = 12;                 // s: nothing heard of him for so long, he does not count any more; so long I wait for somebody to come back before I get up by myself
 const BESIDE = 3 * TILE;                      // px: whoever helps me is that near, as I see him: both of us are shown a little late
 const SLACK = 30;                             // px that he may come away from me while I help him: on a slow line he crawls on for more than a second before he sees that I do
@@ -158,6 +159,7 @@ export function startHelp(raid, mate) {
   p.reload = null; p.burst = 0;
   stopUnlock(raid); raid.closeLoot();
   raid.helping = { to: mate, t: 0, total: D.help };
+  p.doing = 'help';                                                                   // (for the figure: js/render/folk.js)
   emit('help', { phase: 'start', to: mate });
   return true;
 }
@@ -165,7 +167,7 @@ export function startHelp(raid, mate) {
 export function stopHelp(raid) {
   const h = raid.helping;
   if (!h) return;
-  raid.helping = null;
+  raid.helping = null; raid.player.doing = '';
   emit('help', { phase: 'cancel', to: h.to });
 }
 
@@ -180,7 +182,7 @@ function help(raid, dt) {
 /** My part of it is done: js/net/coraid.js tells him. */
 function done(raid) {
   const { to } = raid.helping;
-  raid.helping = null;
+  raid.helping = null; raid.player.doing = '';
   to.raised = RAISED;
   emit('help', { phase: 'done', to });
 }

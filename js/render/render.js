@@ -35,8 +35,9 @@
 //   destination-out: dimmed sight everywhere in the polygon, full sight in the 115° view cone (soft sprite rotated to
 //   p.face) and the peripheral circle → FX.lights punched out → faint veil wisps (+ white tide) on top.
 // No shadowBlur, no ctx.filter, no destination-in / source-in. No allocations in the per-frame path.
-import { TILE, VISION, RAID } from '../config.js';
+import { COOP, TILE, VISION, RAID } from '../config.js';
 import { TRAITS } from '../data/traits.js';
+import { downShare, LAST } from '../raid/down.js';
 import { steadyFeet } from '../raid/traits.js';
 import { FX } from './fx.js';
 import * as SP from './sprites.js';
@@ -1308,7 +1309,7 @@ function drawWorld(raid, map, p, t) {
     if (a !== p && !sees(a.x, a.y)) continue;
     if (typeof SP.drawCorpse === 'function') SP.drawCorpse(g, a, t);
   }
-  if (raid.party && raid.party.length > 1) drawRings(g, raid.party);
+  if (raid.party && raid.party.length > 1) drawRings(g, raid.party, t);
   // living actors: AI only when seen, the player last (on top)
   for (let k = 0; k < acts.length; k++) {
     const a = acts[k];
@@ -1335,16 +1336,22 @@ function drawWorld(raid, map, p, t) {
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
 }
 
-/** At the feet of everybody who came with the player: a ring in the colour of his seat, as plain as he himself is to be seen. */
-function drawRings(g, party) {
+/** At the feet of everybody who came with the player: a ring in the colour of his seat, as plain as he himself is to be seen. Round one who lies on the
+ *  ground it is wider and runs out like a clock, with the time in which he can still be helped. */
+function drawRings(g, party, t) {
   for (let k = 0; k < party.length; k++) {
     const a = party[k];
     if (!a.remote || a.dead || a.left || !inView(a.x, a.y, 40)) continue;
     const v = a.seenByPlayer ? 1 : glimK[a.id & 255];
     if (!(v > 0)) continue;
-    const pic = ringOf(a.seat), r = Math.max(22, 15 / zoom);
-    g.globalAlpha = v * (a.away || a.silent > 0 ? 0.5 : 1);
+    const pic = ringOf(a.seat), r = a.down ? Math.max(34, 25 / zoom) : Math.max(22, 15 / zoom), al = v * (a.away || a.silent > 0 ? 0.5 : 1);
+    g.globalAlpha = a.down ? 0.42 * al : al;
     g.drawImage(pic, a.x - r, a.y - r, 2 * r, 2 * r);
+    if (!a.down) continue;
+    const late = a.rest <= LAST, col = late ? RED : SEATS[a.seat & 3];
+    g.globalAlpha = al * (late && !calm() ? 0.7 + 0.3 * Math.sin(t * 7) : 1);
+    g.strokeStyle = col; g.lineCap = 'butt'; g.lineWidth = r * 0.17;
+    g.beginPath(); g.arc(a.x, a.y, r * 0.86, -HALF_PI, -HALF_PI + TAU * downShare(a)); g.stroke();
   }
   g.globalAlpha = 1;
 }
@@ -1398,6 +1405,7 @@ function drawInteract(it, t) {
   let kind = -1, x = 0, y = 0, w = 0, h = 0;
   switch (it.type) {
     case 'corpse': kind = 0; x = o.x; y = o.y; w = 23; break;
+    case 'help': kind = 0; x = o.x; y = o.y; w = 28; break;
     case 'ground': kind = 0; x = o.x; y = o.y; w = 14; break;
     case 'door': kind = 1; x = o.tx * T - 4; y = o.ty * T - 4; w = T + 8; h = T + 8; break;
     case 'pay': kind = 1; x = o.x + 2; y = o.y + 2; w = o.w - 4; h = o.h - 4; break;
@@ -1463,7 +1471,7 @@ function drawLasers(raid, map, p) {
   let on = false;
   for (let k = -1; k < acts.length; k++) {
     const a = k < 0 ? p : acts[k];
-    if (!a || !a.laser || a.dead || (k >= 0 && (a === p || !a.seenByPlayer || a.warm)) || a.sprinting || a.busy() || !inView(a.x, a.y, 40)) continue;
+    if (!a || !a.laser || a.dead || a.down || (k >= 0 && (a === p || !a.seenByPlayer || a.warm)) || a.sprinting || a.busy() || !inView(a.x, a.y, 40)) continue;
     const col = laserOf(a), m = col ? muzzleOf(a) : null;
     if (!m) continue;
     const mx = m.x, my = m.y, c = Math.cos(a.aim), s = Math.sin(a.aim), h = map.rayBullet(a.x, a.y, a.x + c * L, a.y + s * L, a.x, a.y);
@@ -1569,20 +1577,19 @@ function markPic(m) {
   return markPics[m - 1] = c;
 }
 
-function drawExtractRing(raid, p, t) {
-  const e = raid.extracting;
-  const prog = clamp((e.t || 0) / EXTRACT_TIME, 0, 1);
+/** Round somebody, on top of everything: a time that fills up or runs out (prog 0..1): the way out, waiting on the ground, helping. */
+function drawTimeRing(a, prog, col, t) {
   const g = ctx;
-  const sx = (p.x * S + ox) / dpr, sy = (p.y * S + oy) / dpr;
-  const r = 27 + 7 * zoom;
+  const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr;
+  const r = 27 + (a.down ? 14 : 7) * zoom;
   g.lineCap = 'butt';
   g.lineWidth = 5; g.strokeStyle = INK; g.globalAlpha = 0.55;
   g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
-  g.lineWidth = 3; g.strokeStyle = BONE; g.globalAlpha = 0.95;
+  g.lineWidth = 3; g.strokeStyle = col; g.globalAlpha = 0.95;
   g.beginPath(); g.arc(sx, sy, r, -HALF_PI, -HALF_PI + TAU * prog); g.stroke();
-  const a = -HALF_PI + TAU * prog, pu = 0.5 + 0.5 * Math.sin(t * 9);
-  g.fillStyle = BONE; g.globalAlpha = 0.6 + 0.4 * pu;
-  g.beginPath(); g.arc(sx + Math.cos(a) * r, sy + Math.sin(a) * r, 3.2, 0, TAU); g.fill();
+  const e = -HALF_PI + TAU * prog, pu = 0.5 + 0.5 * Math.sin(t * 9);
+  g.fillStyle = col; g.globalAlpha = 0.6 + 0.4 * pu;
+  g.beginPath(); g.arc(sx + Math.cos(e) * r, sy + Math.sin(e) * r, 3.2, 0, TAU); g.fill();
   g.globalAlpha = 1;
 }
 
@@ -1617,20 +1624,22 @@ function drawCrosshair(p, st) {
 function drawOverlays(raid, map, p, t) {
   const g = ctx;
   const st = Input && Input.state;
-  const playing = raid.state === 'play' && !p.dead;
+  const up = raid.state === 'play' && !p.dead && !p.down, { helping: h, lying: l } = raid;
   g.setTransform(S, 0, 0, S, ox, oy);
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
   drawMemory(raid);
-  if (playing && raid.interactTarget) drawInteract(raid.interactTarget, t);
-  if (playing) drawScope(p);
-  if (playing && p.throwAt) TH.drawThrowAim(g, p.throwAt, p, t, zoom);
+  if (up && raid.interactTarget && !h) drawInteract(raid.interactTarget, t);
+  if (up) drawScope(p);
+  if (up && p.throwAt) TH.drawThrowAim(g, p.throwAt, p, t, zoom);
   drawLasers(raid, map, p);
-  if (playing && st && !p.throwAt) drawLaser(map, p, st);
+  if (up && st && !p.throwAt) drawLaser(map, p, st);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawMarks(raid, t);
-  if (raid.extracting && !p.dead) drawExtractRing(raid, p, t);
-  if (playing && st && st.mouse && st.mouse.active && !st.touch && st.on !== false) drawCrosshair(p, st);
+  if (h) drawTimeRing(h.to, clamp(h.t / h.total, 0, 1), CARE, t);
+  else if (raid.extracting && !p.dead) drawTimeRing(p, clamp((raid.extracting.t || 0) / EXTRACT_TIME, 0, 1), BONE, t);
+  if (l && !p.dead) { if (l.by) drawTimeRing(p, clamp(l.work[l.by.seat] / COOP.down.help, 0, 1), CARE, t); else drawTimeRing(p, clamp(l.left / COOP.down.s, 0, 1), l.left <= LAST ? RED : '#ffce76', t); }
+  if (up && st && st.mouse && st.mouse.active && !st.touch && st.on !== false) drawCrosshair(p, st);
   g.globalAlpha = 1;
 }
 
