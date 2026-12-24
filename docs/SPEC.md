@@ -326,7 +326,7 @@ The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 sec
 (js/render/port.js, called by render.js like `drawTug`, `drawBarge` and `drawGondola`) brings the barge in from the sea once `openAt` is
 set, and shows the boat of 赤灯台 only in the raids in which its exit is open.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 184×152), 黒崎造船所 (`shipyard`, 200×160) and 鴎崎検疫岬 (`cape`, 114×86).
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 184×152), 黒崎造船所 (`shipyard`, 200×160) and 鴎崎検疫岬 (`cape`, 208×160).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.
@@ -345,6 +345,12 @@ The shipyard retains the original 110×84 berth, dock and barge route. Two piers
 connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 39 strays, 3–5 per wave and five rivals.
 沖の係船杭 is always open. 丸太いかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
 資材運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
+
+The cape keeps the 114×86 lighthouse headland in the northwest. Two eastward crossings and a tidal path south
+lead to ten districts, including a second warden stronghold at 離れ病棟. A floating bridge connects the two shores.
+The existing cable ends at a support on the east shore. The four new entries are on the western edge.
+A 900-second raid has 75–99 loose items, up to 50 strays, 3–5 per wave and five rivals. 検潮桟橋 is always open.
+水先船 calls southwest of 焼却場 with probability 0.45. The signal at 旧砲台 calls 信号船 to the rocks just east of 座礁した検疫船 in 55 seconds.
 
 The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,

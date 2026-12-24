@@ -58,6 +58,18 @@ const plans = {
     cache: [169, 126, 2, 9, 'MSW'],
     ride: ['sw_bridge', 'carrier', 55],
   },
+  cape: {
+    size: [208, 160], strayCap: 50, groundLoot: [75, 99], wave: [3, 5], water: [114, 43],
+    openings: [[99, 18, 15, 4, '.'], [103, 70, 11, 4, ':'], [40, 80, 6, 6, ':']],
+    bridgeCover: [[101, 18, 2, 1], [107, 21, 2, 1], [113, 18, 1, 1], [104, 73, 2, 1], [110, 70, 2, 1], [40, 81, 1, 2]],
+    totals: [19, 295, 76, 12, 7],
+    boxes: {
+      soundwalls: 18, battery: 22, farward: 36, stranded: 26, saltpans: 14,
+      pilots: 18, graves: 12, furnace: 22, gullrocks: 12, tidegauge: 16,
+    },
+    cache: [153, 16, 6, 4, 'FFKW'],
+    ride: ['sw_signallamp', 'signal_boat', 55],
+  },
 };
 
 function paint(rows, [x, y, w, h], tile) {
@@ -309,6 +321,13 @@ for (const [id, spec] of Object.entries(plans)) {
     broken(copy => { delete copy.aiSpawns.findLast(a => a.faction === 'warden').post; }, /warden without post/);
     broken(copy => { copy.strayCap += 100; }, /stray capacity/);
     broken(copy => { paint(copy.rows, [...spec.water, 1, 1], '#'); }, /water route blocked/);
+    if (id === 'cape') {
+      broken(copy => { paint(copy.rows, [130, 46, 1, 1], '#'); }, /cable route blocked/);
+      assert.deepEqual(m.switches[1], { id: 'sw_signallamp', name: '砲台の信号灯', x: 186, y: 20 });
+      assert.deepEqual(m.props.find(p => p.kind === 'anchorTower'), { kind: 'anchorTower', x: 145, y: 44, w: 3, h: 6 });
+      assert.deepEqual(m.rows.slice(44, 50).map(row => row.slice(145, 148)), Array(6).fill('###'));
+      for (const p of m.playerSpawns.slice(core.playerSpawns.length)) assert.ok(p.x < 34);
+    }
     for (const [k, mouth] of m.opened.entries()) {
       broken(copy => { paint(copy.rows, mouth, '#'); }, new RegExp('opening ' + (k + 1) + ' alone'));
     }

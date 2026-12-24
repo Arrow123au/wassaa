@@ -54,7 +54,13 @@ const LIMITS = {
     water: [[104, 12, 5, 52], [110, 5, 4, 67], [114, 44, 8, 28], [23, 84, 27, 8],
       [57, 76, 65, 16], [113, 92, 9, 26], [113, 124, 9, 36]],
   },
-  cape: original(114, 86),
+  cape: {
+    size: [208, 160], core: [114, 86], players: [11, 13], boxes: [280, 310], safes: [9, 11], bodies: [26, 34],
+    zones: [18, 20], exits: [2, 2, 1, 2], stray: [29, 33], warden: [10, 12], rivals: 5, floor: [18500, 22000],
+    // The eastern channel carries the cargo cage. Keep the tidal approach and floating bridge separate.
+    water: [[103, 43, 23, 8], [114, 0, 12, 18], [114, 22, 12, 48], [114, 74, 12, 44],
+      [0, 86, 40, 10], [46, 86, 68, 10], [110, 96, 4, 22], [110, 122, 16, 38]],
+  },
 };
 
 const between = (n, [lo, hi]) => n >= lo && n <= hi;
