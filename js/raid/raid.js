@@ -598,14 +598,15 @@ export class Raid {
   }
 
   // What one of the people opens is open for everybody. by: who has done it, me or one of the others, or null where nobody knows any more. The
-  // record, the noise and the line are mine only if I did it: the others have their own, and what they make of noise comes from their pages.
+  // noise of it is made on every page, for the enemies are thought for on one of them; the record and the line are mine only if I did it.
 
   /** A control panel is on, for `ago` s already. */
   flip(s, by, ago = 0) {
     if (s.on) return false;
     s.on = true;
     for (const ex of this.extracts) if (ex.kind === 'switch' && ex.switchId === s.id && !ex.open) ex.openAt = this.t - ago + (ex.delay ?? 60);
-    if (this.isMe(by)) { this.stats.switches.push(s.id); this.emitNoise(s.x, s.y, NOISE.switch, 'switch', by); }
+    if (this.isMe(by)) this.stats.switches.push(s.id);
+    if (by) this.emitNoise(s.x, s.y, NOISE.switch, 'switch', by);
     emit('switch', { s, a: by });
     const route = this.extracts.find((e) => e.switchId === s.id);
     if (route && this.isMe(by)) emit('toast', { msg: s.name + 'を起動。' + route.name + 'の到着まで ' + Math.round(route.delay ?? 60) + ' 秒', kind: 'info' });
@@ -615,7 +616,7 @@ export class Raid {
   openVault(dr, by) {
     if (dr.open) return false;
     this.map.setDoorOpen(dr.tx, dr.ty);
-    if (this.isMe(by)) this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', by);
+    if (by) this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', by);
     emit('door', { a: by, tx: dr.tx, ty: dr.ty });
     if (this.isMe(by)) emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
     return true;

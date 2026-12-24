@@ -103,12 +103,12 @@ const place = (x, y, aim, face, how) => { AT.x = x; AT.y = y; AT.aim = aim; AT.f
 export class World {
   /** One for each raid, made before its first step. co: { tell(type, fields), foeShoot(shot), leads() } of js/net/coraid.js. */
   constructor(raid, co) {
-    Object.assign(this, { raid, co, things: things(raid), boxes: raid.containers.length });    // (boxes: without the crate, which comes after them)
+    Object.assign(this, { raid, co, things: things(raid) });
     this.w = null;                                               // the last world I have looked at
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
     this.fell = [];                                              // where somebody died before he had come in here
-    this.picks = new Map();                                      // of every box: when a rival took something out of it, so that it counts once
+    this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
@@ -121,7 +121,7 @@ export class World {
       on('shot', (e) => this.shot(e.a)),
       on('death', ({ a, killer }) => this.fallen(a, killer)),
       on('mate', ({ phase, a }) => {
-        if (a !== raid.party[a?.seat]) return;
+        if (!a || a !== raid.party[a.seat]) return;
         if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
           const long = raid.t - this.away[a.seat];               // nobody has kept for him who has died meanwhile (link.js): that they are dead he sees, but not where they lie
           for (const o of raid.enemies) if (o?.loot && o.dead && o.deathT < long) this.fallen(o, null);
@@ -136,10 +136,7 @@ export class World {
       on('radio', ({ a, phase }) => voice(a, phase === 'done' ? CALLED : CALLS)),
       on('reload', ({ a, phase, clear }) => { if (clear && phase === 'start') voice(a, BOLT); }),
       on('step', ({ a }) => { if (!a.moving) voice(a, STEP); }),
-      on('pocket', ({ a, c }) => {
-        const n = c.grid ? raid.containers.indexOf(c) : this.boxes + c.n;
-        if (n >= 0 && n < 511 && this.foe(a) >= 0) co.tell('box', { n });
-      }),
+      on('pocket', ({ a, c }) => { if (this.foe(a) >= 0) for (const n of [FOES + a.n, c.grid ? 0 : c.n]) co.tell('box', { n }); }),        // who, and then where: picked
     ];
   }
   end() { for (const off of this.offs) off(); }
@@ -325,16 +322,17 @@ export class World {
     showThrow(this.raid, a, { id, x: e.x, y: e.y, tx: e.tx, ty: e.ty, fuse: d.fuse || 0.1 }, e.ago);
   }
 
-  /** A rival has taken the best piece out of the crate or from a body. My box is my own, but he has been at it here as well (unless I am at it: pocketBest). */
+  /**
+   * A rival has taken the best piece out of the crate (0) or from a body (its number). Who it was has come just before, as a number beyond all bodies.
+   * My box is my own, but he has been at it here as well (unless I am at it: pocketBest).
+   */
   picked({ n, t }) {
-    const { raid, boxes } = this, c = n < boxes ? raid.containers[n] : n === boxes ? raid.supplyDrop?.container : raid.enemies[n - boxes - 1];
-    if (this.picks.get(n) === t || !(c?.grid || c?.loot)) return;
-    this.picks.set(n, t);
-    let who = null, near = (3 * T) ** 2;
-    for (const a of raid.enemies) if (a && !a.dead && a.faction === 'rival') { const q = dist2(a.x, a.y, c.x, c.y); if (q < near) { near = q; who = a; } }
-    if (!who) return;
+    const { raid, taker: a } = this, c = n ? raid.enemies[n - 1] : raid.supplyDrop?.container;
+    this.taker = n > FOES ? raid.enemies[n - FOES - 1] : null;
+    if (n > FOES || a?.faction !== 'rival' || a.dead || this.picks[n] === t || !(c?.grid || c?.loot)) return;
+    this.picks[n] = t;
     if (c.grid && !c.opened) { c.opened = true; emit('open', { c }); }
-    pocketBest(raid, who, c);
+    pocketBest(raid, a, c);
   }
 
   // ---------------------------------------------------------------- who thinks

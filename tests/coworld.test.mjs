@@ -77,6 +77,7 @@ function party(n, map, { seed = 5, t = 90, net = {} } = {}) {
   const whose = (a) => seen[pages.findIndex((p) => p.raid.enemies.includes(a))];
   on('shot', ({ a }) => { if (a.kind === 'ai') whose(a).shots++; }); on('death', ({ a }) => { const s = whose(a); s.died.push(a.n); s.when[a.n] = g.now; });
   on('alert', ({ a, level }) => { if (level === 'combat') whose(a).alerts.push([g.now, a.n]); });
+  on('pocket', ({ c }) => { c.robbed = true; });                 // what is the best piece depends on how it has been shot up, and that only the host knows
   on('mate', (e) => { if (e.phase !== 'lost' && e.phase !== 'found') seen[pages.findIndex((p) => p.raid.party.includes(e.a))].mates.push([e.phase, e.a.seat]); });
   for (const p of pages) p.raid.t = t;
   const look = (p, s) => p.raid.enemies.forEach((a, i) => {
@@ -101,7 +102,7 @@ function apart(h, q, loot = true) {
   eq('foes', a.foes.length, b.foes.length);
   a.foes.forEach((x, i) => {
     const y = b.foes[i], [m, o] = [h.raid.enemies[i], q.raid.enemies[i]];
-    if (typeof x === 'string' && x === y) { eq(`body ${i + 1}`, [m.x, m.y], [o.x, o.y], Math.hypot(m.x - o.x, m.y - o.y) < 3); if (loot) eq(`body ${i + 1}`, ids(m.loot), ids(o.loot)); return; }
+    if (typeof x === 'string' && x === y) { eq(`body ${i + 1}`, [m.x, m.y], [o.x, o.y], Math.hypot(m.x - o.x, m.y - o.y) < 3); if (loot) eq(`body ${i + 1}`, ids(m.loot), ids(o.loot), ids(m.loot) === ids(o.loot) || (m.robbed && m.loot.items.length === o.loot.items.length)); return; }
     if (!x || !y || typeof x === 'string' || typeof y === 'string') { eq(`foe ${i + 1}`, x, y); return; }
     eq(`foe ${i + 1}`, x, y, Math.hypot(x.x - y.x, x.y - y.y) < 1 && Math.abs(angleDiff(x.aim, y.aim)) < 0.06 && Math.abs(x.hp - y.hp) < 0.05 && ['alert', 'gun', 'lamp', 'laser'].every((k) => x[k] === y[k]));
   });
@@ -243,7 +244,8 @@ function guest(map, { seed = 5, t = 90, seat = 1 } = {}) {
 test('it does not matter whether the word or the world comes first, nor whether a word comes twice', () => {
   for (const first of ['word', 'world']) {
     const g = guest('shipyard'), { raid, host } = g, door = raid.map.doors[0], panel = raid.switches[0], n = raid.locks.findIndex(isLocked), foe = raid.enemies.findIndex((a) => a.faction === 'stray');
-    const place = { door: { x: door.tx * T, y: door.ty * T }, switch: panel, lock: raid.locks[n] }, is = () => [door.open, panel.on, raid.locks[n].lock.open, raid.enemies[foe].dead];
+    const place = { door: { x: door.tx * T, y: door.ty * T }, switch: panel, lock: raid.locks[n] }, noises = [], is = () => [door.open, panel.on, raid.locks[n].lock.open, raid.enemies[foe].dead];
+    const make = raid.emitNoise; raid.emitNoise = function (x, y, r, kind, src) { if (kind === 'door' || kind === 'switch') noises.push([kind, src.seat]); make.call(this, x, y, r, kind, src); };
     const words = () => { for (const k in place) { g.near(2, place[k]); assert.ok(g.hear(k, { seat: 2, n: k === 'lock' ? n : 0, open: true })); } assert.ok(g.hear('died', { foe, by: 2, head: true, helpers: [false, false, true, false], x: raid.enemies[foe].x, y: raid.enemies[foe].y })); };
     const world = () => { host.map.doors[0].open = host.switches[0].on = host.locks[n].lock.open = true; host.kill(host.enemies[foe], null); g.say(); };
     if (first === 'word') words(); else world();
@@ -253,6 +255,7 @@ test('it does not matter whether the word or the world comes first, nor whether 
     assert.deepEqual(g.heard.filter((x) => x[0] === 'mate').map(([, e]) => [e.phase, e.a.seat]), [['vault', 2], ['switch', 2], ['lock', 2]], first + ' first: once, and by name');
     assert.deepEqual([g.count('death'), g.told.length, raid.stats.kills.stray || 0, raid.enemies.length, is().every(Boolean)], [first === 'word' ? 1 : 0, 0, 0, host.enemies.length, true]);
     if (first === 'word') assert.equal(g.heard.find((x) => x[0] === 'death')[1].killer, raid.party[2]);
+    assert.deepEqual(noises.splice(0), first === 'word' ? [['door', 2], ['switch', 2]] : [], 'who leads lets his enemies hear it');
   }
   calm();
 });
@@ -315,12 +318,13 @@ test('an enemy throws what he carries, once; a rival takes the same piece here; 
   assert.equal(toss({ foe: null }), false, 'one of the people: that is not the world\'s'); for (const e of [{ kind: 9999 }, { x: a.x + 200 }, { tx: a.x + 4000 }, { ago: 30 }]) assert.equal(toss(e), true); assert.deepEqual([raid.thrown.length, bombs()], [0, 1]);
   assert.ok(toss({ ago: 0.2 })); assert.deepEqual([raid.thrown.length, bombs(), raid.thrown[0].by === a], [1, 0, true]); assert.ok(raid.thrown[0].fuse < 10, 'how long it burns is a matter of the thing, not of the message');
   // the crate and a body: always the most valuable piece, and only once for one word
-  const spot = raid.map.nearestFree(a.x + 40, a.y, 3); land(raid, Math.floor(spot[0] / T), Math.floor(spot[1] / T)); const c = raid.supplyDrop.container, had = ids(c.grid), n = raid.containers.length - 1, full = c.grid.items.length;
+  const spot = raid.map.nearestFree(a.x + 40, a.y, 3); land(raid, Math.floor(spot[0] / T), Math.floor(spot[1] / T)); const c = raid.supplyDrop.container, had = ids(c.grid), full = c.grid.items.length;
   const host = build('port', 5, { seat: 0, party: 3 }); land(host, c.tx, c.ty); assert.equal(ids(host.supplyDrop.container.grid), had);
-  g.hear('box', { n, t: 91 }); g.hear('box', { n, t: 91 }); assert.deepEqual([c.grid.items.length, c.opened, a.inv.carry.length > 0], [full - 1, true, true]);
-  const b = raid.enemies.find((x) => x.faction === 'stray'); b.x = a.x; b.y = a.y + 30; raid.kill(b, null); const all = b.loot.items.length; g.hear('box', { n: g.world.boxes + b.n, t: 92 }); assert.equal(b.loot.items.length, all - 1);
-  raid.openLoot({ type: 'corpse', obj: b, grid: b.loot, name: '' }); g.hear('box', { n: g.world.boxes + b.n, t: 93 }); assert.equal(b.loot.items.length, all - 1, 'not out of my hands'); raid.closeLoot();
-  for (const k of [g.world.boxes + 200, 510, 5]) g.hear('box', { n: k, t: 94 }); a.x += 900; g.hear('box', { n, t: 95 }); assert.equal(c.grid.items.length, full - 1, 'nobody is there who could');
+  const pick = (n, t, who = a) => { for (const k of [FOES + who.n, n]) assert.ok(g.hear('box', { n: k, t })); };
+  pick(0, 91); pick(0, 91); assert.deepEqual([c.grid.items.length, c.opened, a.inv.carry.length > 0], [full - 1, true, true]);
+  const b = raid.enemies.find((x) => x.faction === 'stray'); b.x = a.x; b.y = a.y + 30; raid.kill(b, null); const all = b.loot.items.length; pick(b.n, 92); assert.equal(b.loot.items.length, all - 1);
+  raid.openLoot({ type: 'corpse', obj: b, grid: b.loot, name: '' }); pick(b.n, 93); assert.equal(b.loot.items.length, all - 1, 'not out of my hands'); raid.closeLoot();
+  pick(200, 94); g.hear('box', { n: 0, t: 95 }); for (const who of [raid.enemies.find((x) => x.faction === 'warden'), b, { n: 255 }]) pick(0, 95, who); assert.equal(c.grid.items.length, full - 1, 'nobody is named who could');
   // locks: I am at one, somebody else opens it, or another one
   const p = raid.player, [one, two] = raid.locks.map((x, i) => [x, i]).filter(([x]) => isLocked(x)), cries = []; on('unlock', (e) => cries.push([e.phase, e.a === p]));
   p.x = one[0].x; p.y = one[0].y; startUnlock(raid, one[0]); g.near(2, two[0]); g.hear('lock', { seat: 2, n: two[1] }); assert.ok(!isLocked(two[0]) && raid.unlocking);
