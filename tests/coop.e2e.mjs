@@ -318,7 +318,9 @@ async function real(check) {
   await ready(b); await people(a, 2, 'ready'); check(await asks(b) === '', 'for a 試し歩き nobody is asked');
   await a.tap(mode(0)); check(await says(b, /本番に変わった。もう一度準備よしを押す/) && await none(), 'nobody slips from a 試し歩き into a 本番');
   await a.waitForTimeout(450); await a.tap(mode(1)); await b.waitForSelector('.co-is.trial'); await b.waitForTimeout(760); await asks(b);
-  await a.tap(mode(0)); await b.waitForSelector('.co-is.real'); await b.tap(act('ready')); await b.waitForTimeout(600); check(await asks(b) === '' && await none() && await says(b, /本番に変わった/), 'a finger that was already on its way when it became real has not said yes to that', await text(b));
+  // (from inside the page: on a busy machine a tap from here comes when he has long read it)
+  const quick = b.evaluate(() => new Promise((done) => { const eye = setInterval(() => { if (!document.querySelector('.co-is.real')) return; clearInterval(eye); document.querySelector('.coop [data-act="ready"]').click(); done(); }, 20); }));
+  await a.tap(mode(0)); await quick; await b.waitForTimeout(600); check(await asks(b) === '' && await none() && await says(b, /本番に変わった/), 'a finger that was already on its way when it became real has not said yes to that', await text(b));
   // another copy of the save
   await ready(b); await people(a, 2, 'ready'); await b.evaluate(() => { const { G } = window.__fog; G.profile = structuredClone(G.profile); });
   check(await says(b, /セーブが変わった。もう一度準備よしを押す/) && await people(a, 2, 'busy').then(none, () => false), 'another copy of the save: the yes was one of the old one'); await ready(b); await people(a, 2, 'ready');
