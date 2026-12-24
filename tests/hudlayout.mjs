@@ -1,12 +1,15 @@
-// Layout check of the raid HUD, shared by tests/presentation.e2e.mjs and by hand: node tests/hudlayout.mjs [--port=8993] [--shots=<dir>]
+// Layout check of the raid HUD, shared by tests/presentation.e2e.mjs and by hand: node tests/hudlayout.mjs [--port=8993] [--shots=<dir>] [--only=844x390] [--mates=1]
 // Puts the HUD into its fullest states and measures every visible box and button: nothing overlaps, nothing is cut off or leaves
 // the screen, everything that can be tapped is large enough. Every size, both hands, three sizes of the controls; and once more
-// with a controller, where the touch buttons are gone and tiles stand in the corner.
+// with a controller, where the touch buttons are gone and tiles stand in the corner. All of it again with one, two and three others in the
+// raid (js/ui/matesui.js): their list, the pins at the edge, the state of the line.
 export const SIZES = [[667, 375], [640, 360], [568, 320], [844, 390], [932, 430], [390, 844], [360, 640], [320, 568],
   [802, 293], [844, 330], [375, 553], [360, 520]];   // these four: with the bars of a browser
 /** An iPad, both ways round; and a full window on a computer. */
 export const TABLETS = [[1180, 820], [820, 1180]], DESKS = [[1280, 800], [1920, 1080]];
 export const SCALES = [1, 0.8, 1.3];
+/** States with others in the raid, for a page with ?party=4. */
+export const MATES = ['m1 exit', 'm2 lock', 'm3 work', 'm3 cut work', 'm3 alone left'];
 
 /** Runs in the page: everything at once that a raid can show. */
 export async function fill() {
@@ -54,7 +57,19 @@ export async function fill() {
     r.interactTarget = null; H.update(r, 0.001);
     return [list.length, bad];
   };
+  // the others: as many as the state says, with names as long as they can be, each beyond the picture on another side
+  const party = [...r.party], NAMES = ['霧浜港の見張り番', '白熊の友だち仲間', 'WWWWWWWW'], AWAY = [[-2600, -2300], [2800, 900], [-900, 2700]];
+  const mates = (n, line) => {
+    r.party = party.slice(0, n + 1); r.line = { state: line || 'ok', rtt: 90, trial: false };
+    party.slice(1).forEach((a, i) => Object.assign(a, { name: NAMES[i], x: p.x + AWAY[i][0], y: p.y + AWAY[i][1], hp: [240, 0, 90][i], doing: i ? '' : 'heal', down: i === 1, silent: i === 2 && line ? 4 : 0, left: line === 'alone' }));
+    H.begin(r); for (let i = 0; i < 60; i++) H.update(r, 0.1);
+    if (line === 'alone') ev.emit('mate', { phase: 'alone' });
+    else { ev.emit('mate', { phase: 'down', a: party[Math.min(n, 2)] }); ev.emit('mate', { phase: 'switch', a: party[1], s: [...r.switches].sort((x, y) => y.name.length - x.name.length)[0] }); }
+  };
   window.__state = (name) => {
+    const [head, many, , line] = /^m(\d) ((cut|alone) )?/.exec(name) || [''];   // 「m3 cut work」: three others, the line is cut
+    if (many) mates(+many, line);
+    name = name.slice(head.length);
     p.jams.clear(); r.extracting = null; r.unlocking = null; r.interactTarget = null; p.heal = null;
     // the view leads ahead of him: he looks the way that brings him nearest to the words of the action button
     p.face = p.aim = innerHeight > innerWidth ? -Math.PI / 2 : F.G.profile.settings.leftHanded ? 0 : Math.PI; p.sinceShot = 0;
@@ -88,6 +103,7 @@ export function problems(touch) {
   const boxes = [];
   const add = (sel, name) => { for (const e of document.querySelectorAll('#hud ' + sel)) { const r = vis(e); if (r) boxes.push([name || sel, r, e]); } };
   add('.hud-st'); add('.ht-clock'); add('.ht-guide'); add('.hud-tip'); add('.ha', 'tile of the controller'); add('.hud-toasts > .ln', 'toast'); add('.hud-feed > .ln', 'feed'); add('.hud-prompt'); add('.hud-wp'); add('.hw-name', 'gun name'); add('.hud-keys', 'keys'); add('.hw-k', 'key at the gun'); add('.hud-msg'); add('.hud-ex > .hx-ring', 'exit ring'); add('.hud-lock > .hx-ring', 'lock ring'); add('.hx-l', 'exit label'); add('.hk-l', 'lock label');
+  add('.mt-list', 'list of the others'); add('.mt-pin.on > div', 'pin'); add('.mt-net', 'mark of the line'); add('.mt-cut', 'word that the line is gone');
   const rel = (a, b) => a[2].contains(b[2]) || b[2].contains(a[2]);
   const ex = vis(document.querySelector('#hud .hx-name'));
   if (ex && ex.height > 34) out.push('the name of the exit takes more than two lines');
@@ -97,7 +113,7 @@ export function problems(touch) {
     for (const t of [e, ...e.querySelectorAll('*')]) {
       if (t.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !t.textContent.trim() || !vis(t)) continue;
       const s = getComputedStyle(t);
-      if (s.overflowX !== 'visible' && t.scrollWidth > t.clientWidth + 1) out.push(name + ' cuts ' + (t.className || t.tagName) + ' 「' + t.textContent.slice(0, 14) + '」');
+      if (s.overflowX !== 'visible' && t.scrollWidth > t.clientWidth + 1 && !t.matches('.mt-name')) out.push(name + ' cuts ' + (t.className || t.tagName) + ' 「' + t.textContent.slice(0, 14) + '」');
       if (!t.children.length && parseFloat(s.fontSize) * z < 11) out.push(name + ' small text ' + s.fontSize + ' ' + t.className);
       const q = box(t);
       if (!t.children.length && !t.matches('.hw-name') && (q.right > r.right + 1.5 || q.left < r.left - 1.5 || q.bottom > r.bottom + 2.5 || q.top < r.top - 2.5)) out.push(name + ' spills ' + (t.className || t.tagName) + ' ' + n(q) + ' of ' + n(r));
@@ -114,6 +130,16 @@ export function problems(touch) {
     const x = ((me.x - cam.x) * cam.zoom + cam.vw / 2) / z, y = ((me.y - cam.y) * cam.zoom + cam.vh / 2) / z;
     const d = Math.hypot(x - Math.max(pr.left, Math.min(x, pr.right)), y - Math.max(pr.top, Math.min(y, pr.bottom)));
     if (d < 10 && ((touch && W > H) || !document.querySelector('#hud .hud-prompt').matches('.thru'))) out.push('.hud-prompt over the player (' + Math.round(d) + ' px, prompt ' + n(pr) + ', player ' + Math.round(x) + ',' + Math.round(y) + ')');
+  }
+  // the others: the list is there and lets the runner through; whoever is beyond the picture has a pin at its edge, or where everything is full the way
+  // to him stands in the list (on the narrowest phones it has room for that only as long as there is no word to say about him). Of whoever is not heard
+  // nobody knows it for sure.
+  const M = F.HUD._dbg().mates;
+  if (M) {
+    const list = vis(document.querySelector('#hud .mt-list')), x = ((me.x - cam.x) * cam.zoom + cam.vw / 2) / z, y = ((me.y - cam.y) * cam.zoom + cam.vh / 2) / z;
+    if (!list) out.push('no list of the others');
+    else if (x > list.left - 3 && x < list.right + 3 && y > list.top - 3 && y < list.bottom + 3 && !M.thru) out.push('the list over the player');
+    M.mates.forEach((m, i) => { if (!m.pin && !['脱出した', '力尽きた', '通信切れ', '通信待ち'].includes(m.state) && !vis(document.querySelectorAll('#hud .mt-way')[i]) && W > 320) out.push('no way to ' + m.no); });
   }
   if (touch) {
     const B = Object.entries(L.buttons).filter(([, b]) => b.visible);
@@ -193,12 +219,13 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop()
   await once(server.stdout, 'data');
   const browser = await chromium.launch(); let bad = [], n = 0;
   try {
-    for (const [touch, first, pad] of [[true, false], [true, true], [false, false], [false, false, true], [false, true, true]]) {
+    for (const [touch, first, pad, mates] of [[true, false], [true, true], [false, false], [false, false, true], [false, true, true], [true, false, false, true], [false, false, false, true], [false, false, true, true]]) {
+      if (opt('mates') && !mates) continue;
       const phone = touch || pad, page = await browser.newPage({ ...(phone ? devices['iPhone 13'] : {}), viewport: phone ? { width: 667, height: 375 } : { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-      await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god', { first });
+      await intoRaid(page, 'http://localhost:' + port + '/index.html?dev=1&seed=73&god' + (mates ? '&party=4' : ''), { first });
       const all = pad ? [...SIZES, ...DESKS, ...TABLETS] : touch ? [...SIZES, DESKS[0], ...TABLETS] : DESKS, at = ([w, h]) => only === w + 'x' + h;
       const sizes = !only ? all : [...SIZES, ...DESKS, ...TABLETS].some(at) ? all.filter(at) : phone || parseInt(only) >= 1000 ? [only.split('x').map(Number)] : [];   // a size that is not in the list runs all the same
-      const r = await sweep(page, { touch, pad, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock', ...(pad ? ['tip5'] : [])] } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (phone ? '' : '-desk') + '.png' })) });
+      const r = await sweep(page, { touch, pad, sizes, ...(first ? { states: ['tip1', 'tip2', 'tip3', 'tip4', 'tip4 exit', 'tip4 lock', ...(pad ? ['tip5'] : [])] } : mates ? { states: MATES } : {}), shot: dir && ((name, pg) => pg.screenshot({ path: dir + '/' + name.replace(/ /g, '-') + (phone ? '' : '-desk') + '.png' })) });
       n += r.n; bad = bad.concat(r.bad); await page.close();
     }
   } finally { await browser.close(); server.kill(); }

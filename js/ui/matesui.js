@@ -24,7 +24,7 @@ export const callName = (a) => a.name || '同業者' + seatNo(a);
 
 const FINE = { k: '', w: '' };
 const DEAD = { k: 'gone dead', w: '力尽きた' }, OUT = { k: 'gone', w: '脱出した' }, QUIT = { k: 'gone', w: '抜けた' };
-const DOWN = { k: 'down', w: '倒れた' }, SILENT = { k: 'far', w: '通信待ち' }, AWAY = { k: 'far', w: '離席中' };
+const DOWN = { k: 'down', w: '倒れた' }, SILENT = { k: 'far', w: '通信待ち' }, AWAY = { k: 'far', w: '離席中' }, PARTED = { k: 'gone', w: '通信切れ' };
 const busy = (w) => ({ k: 'busy', w });
 const DOING = { heal: busy('手当て中'), search: busy('漁り中'), unlock: busy('解錠中'), help: busy('救助中'), radio: busy('受信中'), exit: busy('脱出中'), away: AWAY };
 /** The most important thing there is to say about him. What cannot change any more comes first. */
@@ -32,9 +32,11 @@ function stateOf(m) {
   const a = m.a;
   if (a.dead) return DEAD;
   if (a.left) return m.quit ? QUIT : OUT;
+  if (aloneT) return PARTED;
   return a.down ? DOWN : a.silent > 0 ? SILENT : a.away ? AWAY : DOING[a.doing] || FINE;
 }
-const gone = (a) => a.dead || a.left;
+/** Nothing more is to be known of him: he is dead or out, or this page goes on alone and what it knows of the others is old. */
+const gone = (a) => aloneT > 0 || a.dead || a.left;
 const pale = (a) => !!(a.away || a.silent > 0);
 const LOW = 0.4;                                          // share of the hit points from which a bar is red, as his own is (hud.js)
 const shareOf = (a) => clamp(a.hp / (a.maxHp || 300), 0, 1) || 0;
@@ -49,15 +51,17 @@ const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180
 const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.style.transform = tr(TY, 'Y', y); };
 
 /* ------------------------------------------------------------------------------------------------ state */
-const PIN_W = 17, PIN_H = 23;                             // half the size of a pin with its metres (matches the CSS)
+const PIN_W = 17, PIN_H = 23, PIN_BARE = 14;              // half the size of a pin with its metres, and of one without them (matches the CSS)
 const PIN_NEAR = 92, PIN_GAP = 28, PIN_KEEP = 24;         // px a pin keeps from the runner; px inside the picture from which it goes; px of detour it takes to stay where it is
 const HEARD = 1.3;                                        // s a number stands where something of him was heard
 const SLOW = 0.1;                                         // s between two looks at the list
 const FAREWELL = 8;                                       // s the list stays when nobody is left in it
 const DOT = 18;                                           // px across a dot on the chart
 let raid = null, env = null, mates = [];
+let turnOf = [];                                          // the same ones in the order in which they choose a place for their pins: whoever lies on the ground first
+let aloneT = 0;                                           // s since he goes on alone (nobody is left, or the line is gone for good); 0: not yet
 let el = null;                                            // elements that exist once
-let slowT = 0, aloneT = 0, listOn = false, thru = false, cutT = 0, cutOn = false, bars = null, bound = false;
+let slowT = 0, listOn = false, thru = false, cutT = 0, cutOn = false, bars = null, bound = false;
 const place = { x: 0, y: 0, w: 0 };                       // of the list, in px of the page; w 0 = there is no room for it
 
 const div = (cls, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
@@ -69,7 +73,7 @@ const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + 
 function mateOf(a) {
   const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
     wide: 0, tagName: null, tagUp: true, tagPale: null, tagDown: null, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
-    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null,
+    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0,
     dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
     '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
@@ -89,11 +93,14 @@ const STATUS = { down: 'life', up: 'life', dead: 'life', out: 'life', quit: 'lif
 const LAST = new Set(['dead', 'out', 'quit']);            // after these nothing more is told of him
 const SAY = {
   down: ['が倒れた', 'bad'], up: ['が起き上がった', 'good'], dead: ['が力尽きた', 'bad'], quit: ['が途中で抜けた', 'info'],
-  out: [(e) => 'が脱出した' + (typeof e.exit === 'string' && e.exit ? '（' + e.exit + '）' : ''), 'good'],
+  out: [(e) => 'が脱出した' + (raid.extracts?.some((x) => x.name === e.exit) ? '（' + e.exit + '）' : ''), 'good'],
   away: ['が離席した', 'info'], back: ['が戻った', 'info'], lost: ['との通信が切れた', 'warn'], found: ['との通信が戻った', 'info'],
   switch: [(e) => 'が' + (e.s?.name || '制御盤') + 'を起動した', 'info'], pay: ['が通過料を支払った', 'info'], vault: ['が保管庫を開けた', 'info'], lock: ['が鍵を開けた', 'info'],
 };
 const HARD = new Set(['down', 'dead', 'lost']);           // these stand under the clock, the others in the quiet feed
+
+/** What he opened, set going or paid for: the thing itself where there is one. */
+const thingOf = (e) => { const t = e.phase === 'switch' ? e.s : e.phase === 'pay' ? e.ex : e.phase === 'lock' ? e.c : null; return t && typeof t === 'object' ? t : e.phase + ':' + t; };
 
 function happened(e) {
   if (!raid || !e) return;
@@ -101,10 +108,10 @@ function happened(e) {
   if (e.phase === 'joined' || e.phase === 'solo' || e.phase === 'alone') { ofLine(e.phase); return; }
   const m = mates.find((q) => q.a === e.a), say = SAY[e.phase];
   if (!m || !say) return;
-  // the same thing twice is told once: of his state the last word counts, of what he opened or paid for the thing itself
-  const kind = STATUS[e.phase];
-  if (LAST.has(m.told.life) || (kind ? m.told[kind] === e.phase : m.done.has(e.phase === 'vault' ? 'vault' : e.s || e.ex || e.c || e.phase))) return;
-  if (kind) m.told[kind] = e.phase; else m.done.add(e.phase === 'vault' ? 'vault' : e.s || e.ex || e.c || e.phase);
+  // the same thing twice is told once: of how he is the last word counts, of what he did the thing it was done to
+  const kind = STATUS[e.phase], thing = kind ? null : thingOf(e);
+  if (LAST.has(m.told.life) || (kind ? m.told[kind] === e.phase : m.done.has(thing))) return;
+  if (kind) m.told[kind] = e.phase; else m.done.add(thing);
   if (e.phase === 'quit') m.quit = true;
   const rest = typeof say[0] === 'function' ? say[0](e) : say[0], who = callName(m.a);
   env.line(HARD.has(e.phase), seatNo(m.a) + who + rest, 'mt-ln ' + say[1], badge(m.a), '<bdi class="nb">' + esc(who) + '</bdi>' + textHTML(rest));
@@ -112,7 +119,7 @@ function happened(e) {
 }
 
 let lineTold = '';
-/** The line came back, or he goes on alone; told once, whether the word comes from the event or from raid.line. */
+/** The line came back, or he goes on alone: each is told once, and after the second there is no coming back. */
 function ofLine(phase) {
   cutT = 0; setCut(false);
   if (phase === lineTold || (phase === 'joined' && (lineTold === 'solo' || lineTold === 'alone'))) return;
@@ -178,6 +185,7 @@ function updateList(p) {
   chooseSides(p);
   let any = 0;
   for (const m of mates) { updateRow(m, p); if (!gone(m.a)) any++; }
+  for (let i = 1; i < turnOf.length; i++) if (turnOf[i].a.down && !turnOf[i - 1].a.down) { const m = turnOf[i]; turnOf[i] = turnOf[i - 1]; turnOf[i - 1] = m; }
   if (!any && !aloneT) aloneT = 0.01;
   const show = place.w > 0 && !(aloneT > FAREWELL);
   if (show !== listOn) { listOn = show; el.list.classList.toggle('on', show); }
@@ -186,12 +194,12 @@ function updateList(p) {
 }
 
 /* ------------------------------------------------------------------------------------------------ pins at the edge */
-/** Would a pin at (x, y) cover the list or another pin? */
-function pinTaken(m, x, y) {
-  if (listOn && x + PIN_W > place.x - 4 && x - PIN_W < place.x + place.w + 4 && y + PIN_H > place.y - 4 && y - PIN_H < place.y + el.h + 4) return true;
-  for (const o of mates) {
-    if (o === m) return false;                            // whoever sits before him has his place already
-    if (o.pinOn && Math.abs(x - o.pinX) < 2 * PIN_W + 2 && Math.abs(y - o.pinY) < 2 * PIN_H + 2) return true;
+/** Would a pin of half size hw × hh at (x, y) cover the list or another pin? */
+function pinTaken(m, x, y, hw, hh) {
+  if (listOn && x + hw > place.x - 4 && x - hw < place.x + place.w + 4 && y + hh > place.y - 4 && y - hh < place.y + el.h + 4) return true;
+  for (const o of turnOf) {
+    if (o === m) return false;                            // whoever chose before him has his place already
+    if (o.pinOn && Math.abs(x - o.pinX) < hw + 2 + (o.bare ? PIN_BARE : PIN_W) && Math.abs(y - o.pinY) < hh + 2 + (o.bare ? PIN_BARE : PIN_H)) return true;
   }
   return false;
 }
@@ -202,8 +210,8 @@ const TURN = 0.13, TURNS = 21;                            // step along the edge
  * Place for the pin of m → AT: where the way to him leaves the free part of the picture. If something is there: the nearest free place beside it along the
  * edge or a little further in, whichever is less of a detour; its tip still points the true way. It never comes near to the runner. False: no room now.
  */
-function pinPlace(m, sx, sy, ang, x0, y0, x1, y1) {
-  x0 += PIN_W + 3; x1 -= PIN_W + 3; y0 += PIN_H + 3; y1 -= PIN_H + 3;
+function pinPlace(m, sx, sy, ang, x0, y0, x1, y1, hw, hh) {
+  x0 += hw + 3; x1 -= hw + 3; y0 += hh + 3; y1 -= hh + 3;
   const px = clamp(sx, x0, x1), py = clamp(sy, y0, y1);
   let best = 1e9;
   for (let k = 0; k < TURNS; k++) {
@@ -214,7 +222,7 @@ function pinPlace(m, sx, sy, ang, x0, y0, x1, y1) {
       const x = Math.round(px + c * t), y = Math.round(py + s * t);
       if (Math.hypot(x - sx, y - sy) < PIN_NEAR) break;
       const cost = aside + (far - t) * 1.6 - (m.pinOn && Math.abs(x - m.pinX) + Math.abs(y - m.pinY) < 26 ? PIN_KEEP : 0);   // it does not leap to and fro between two places
-      if (cost >= best || env.taken(x, y, PIN_W, PIN_H) || pinTaken(m, x, y)) continue;
+      if (cost >= best || env.taken(x, y, hw, hh) || pinTaken(m, x, y, hw, hh)) continue;
       best = cost; AT[0] = x; AT[1] = y;
     }
   }
@@ -230,7 +238,12 @@ function updatePin(m, p, cam, live) {
     on = x < x0 + g || x > x1 - g || y < y0 + g || y > y1 - g;
     if (on) {
       const sx = (p.x - cam.x) * z + vw / 2, sy = (p.y - cam.y) * z + vh / 2;
-      on = pinPlace(m, sx, sy, Math.atan2(y - sy, x - sx), x0, y0, x1, y1);
+      const ang = Math.atan2(y - sy, x - sx);
+      // where everything is full the metres go (the list has them), and do not come back for a moment
+      let bare = m.bareT > 0;
+      if (!bare && !pinPlace(m, sx, sy, ang, x0, y0, x1, y1, PIN_W, PIN_H)) { bare = true; m.bareT = 0.8; }
+      if (bare !== m.bare) { m.bare = bare; m.pin.classList.toggle('bare', bare); }
+      on = !bare || pinPlace(m, sx, sy, ang, x0, y0, x1, y1, PIN_BARE, PIN_BARE);
     }
   }
   if (on !== m.pinOn) { m.pinOn = on; m.pin.classList.toggle('on', on); }
@@ -246,12 +259,13 @@ function updatePin(m, p, cam, live) {
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
 const BODY = 21, TAG_H = 9;                               // px of the world a figure takes up to every side of him; half the height of a tag
-/** How much a tag above (up) or below the figure of the i-th would cover: people, and the tags chosen before it. */
-function costOf(i, up, z, p) {
-  const m = mates[i], a = m.a, off = BODY + 13 / z, y = up ? a.y - off : a.y + off, hw = (m.wide / 2 + 12) / z, hh = TAG_H / z;
+/** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */
+function costOf(i, up, cam, p) {
+  const m = mates[i], a = m.a, z = cam.zoom, off = BODY + 13 / z, y = up ? a.y - off : a.y + off, half = m.wide / 2 + 12, hw = half / z, hh = TAG_H / z;
   const over = (o, r) => Math.abs(o.x - a.x) < hw + r && Math.abs(o.y - y) < hh + r;
   let n = (up ? a.y - p.y > 14 : p.y - a.y > 14) ? 1 : 0;   // rather not between him and the runner
   if (over(p, 13)) n += 4;
+  if (env.control((a.x - cam.x) * z + cam.vw / 2, (y - cam.y) * z + cam.vh / 2, half, TAG_H)) n += 5;
   for (const o of raid.actors) if (o !== a && o !== p && o.seenByPlayer && !o.dead && over(o, 13)) n += o.kind === 'player' ? 3 : 6;
   for (let j = 0; j < i; j++) {
     const o = mates[j], oy = o.tagUp ? o.a.y - off : o.a.y + off;
@@ -260,21 +274,22 @@ function costOf(i, up, z, p) {
   return n;
 }
 function chooseSides(p) {
-  const cam = env.camera(raid), z = cam && cam.zoom;
-  if (!(z > 0)) return;
+  const cam = env.camera(raid);
+  if (!cam || !(cam.zoom > 0)) return;
   for (let i = 0; i < mates.length; i++) {
     const m = mates[i];
-    if (m.a.seenByPlayer && !gone(m.a) && costOf(i, !m.tagUp, z, p) < costOf(i, m.tagUp, z, p)) m.tagUp = !m.tagUp;
+    if (m.a.seenByPlayer && !gone(m.a) && costOf(i, !m.tagUp, cam, p) < costOf(i, m.tagUp, cam, p)) m.tagUp = !m.tagUp;
   }
 }
 
-/** Is somebody who may shoot, or the cross of the mouse, so near to the name at (x, y) that it would stand in the way? */
-function inTheWay(cam, x, y) {
+/** Is somebody who may shoot, the cross of the mouse or a button so near to the name (half its width: hw) at (x, y) that it would stand in the way? */
+function inTheWay(cam, x, y, hw) {
   const mouse = Input.state.mouse, z = cam.zoom;
-  if (mouse && mouse.active && Math.abs(mouse.x / UI.z - x) < 74 && Math.abs(mouse.y / UI.z - y) < 34) return true;
+  if (mouse && mouse.active && Math.abs(mouse.x / UI.z - x) < hw + 18 && Math.abs(mouse.y / UI.z - y) < 34) return true;
+  if (env.control(x, y, hw, TAG_H)) return true;
   for (const o of raid.actors) {
     if (o.kind === 'player' || o.dead || !o.seenByPlayer) continue;
-    if (Math.abs((o.x - cam.x) * z + cam.vw / 2 - x) < 72 && Math.abs((o.y - cam.y) * z + cam.vh / 2 - y) < 32) return true;
+    if (Math.abs((o.x - cam.x) * z + cam.vw / 2 - x) < hw + 16 && Math.abs((o.y - cam.y) * z + cam.vh / 2 - y) < 32) return true;
   }
   return false;
 }
@@ -301,7 +316,7 @@ function drawn() {
       const off = plain ? BODY * z + 13 : 0, half = m.tagName ? m.wide / 2 + 16 : 12;
       const sx = clamp((x - cam.x) * z + cam.vw / 2, half, Math.max(half, cam.vw - half)), sy = (y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off);
       put(m.tag, sx, sy);
-      if (plain && inTheWay(cam, sx, sy)) m.muteT = 0.8;
+      if (plain && inTheWay(cam, sx, sy, m.wide / 2 + 14)) m.muteT = 0.8;
       const word = plain && m.muteT <= 0, light = plain && pale(a), down = !!a.down;
       if (word !== m.tagName) { m.tagName = word; m.tag.classList.toggle('word', word); }
       if (light !== m.tagPale) { m.tagPale = light; m.tag.classList.toggle('pale', light); }
@@ -317,7 +332,7 @@ export const Mates = {
   /**
    * A raid begins. Its others get their elements here; without any nothing is made.
    * @param {object} r raid
-   * @param {object} e what the HUD lends: { root, under, column, clock, view (window of the chart), free (LZ), svg, SX, ROT, OPA, camera(raid), taken(x, y, hw, hh),
+   * @param {object} e what the HUD lends: { root, under, column, clock, view (window of the chart), free (LZ), svg, SX, ROT, OPA, camera(raid), taken(x, y, hw, hh), control(x, y, hw, hh),
    *   standsAt(actor, x0, y0, x1, y1, m), toast(text, kind), line(hard, key, cls, picture, html), fit() }
    * @returns {number} how many others there are
    */
@@ -327,7 +342,7 @@ export const Mates = {
     if (!others.length) return 0;
     raid = r; env = e;
     if (!bound) { bound = true; on('mate', happened); }
-    mates = others.map(mateOf);
+    mates = others.map(mateOf); turnOf = [...mates];
     el = { list: div('mt-list'), net: document.createElement('span'), cut: div('mt-cut', '<i></i><span>つなぎ直している…</span>'), h: 0 };
     el.net.className = 'mt-net'; el.net.innerHTML = NET; el.net.hidden = true;
     el.cut.hidden = true;
@@ -344,7 +359,7 @@ export const Mates = {
     Render.onDrawn(null);
     for (const m of mates) for (const e of [m.row, m.tag, m.pin, m.dot]) e.remove();
     for (const e of [el.list, el.net, el.cut]) e.remove();
-    raid = env = el = null; mates = [];
+    raid = env = el = null; mates = []; turnOf = [];
   },
 
   /** Where the list stands (px of the page); w 0: nowhere. mini: one low line for each. */
@@ -352,9 +367,8 @@ export const Mates = {
     Object.assign(place, { x, y, w });
     const s = el.list.style;
     s.left = x + 'px'; s.top = y + 'px'; s.width = Math.max(0, w) + 'px';
-    el.list.classList.toggle('mini', mini);
-    el.list.classList.toggle('slim', !mini && w < 118);
-    el.list.classList.toggle('tiny', !mini && w < 96);
+    const c = el.list.classList;
+    c.toggle('mini', mini); c.toggle('slim', w < (mini ? 104 : 118)); c.toggle('tiny', !mini && w < 96);
     el.h = el.list.offsetHeight;
     updateList(raid.player);
   },
@@ -367,9 +381,10 @@ export const Mates = {
     slowT -= dt;
     if (slowT <= 0) { slowT = SLOW; updateList(p); }
     const live = raid.state === 'play' && !p.dead && !!cam && cam.zoom > 0;
-    for (const m of mates) {
+    for (const m of turnOf) {
       if (m.earT > 0) m.earT -= dt;
       if (m.muteT > 0) m.muteT -= dt;
+      if (m.bareT > 0) m.bareT -= dt;
       if (cam) updatePin(m, p, cam, live);
     }
   },
@@ -387,23 +402,27 @@ export const Mates = {
    * the window stands at its edge; those who walk together are drawn side by side, or nobody could read their numbers.
    */
   chart(k, ox, oy, bw, bh, mx, my) {
-    const r = DOT / 2 + 1;
-    for (const m of mates) { m.dx = ox + m.a.x * k; m.dy = oy + m.a.y * k; }
-    for (let n = 0; n < 4; n++) {
+    const r = DOT / 2 + 1, x1 = Math.max(r, bw - r), y1 = Math.max(r, bh - r);
+    for (const m of mates) {
+      const a = m.a, show = !gone(a) || a.dead, x = ox + a.x * k, y = oy + a.y * k;
+      if (show !== m.dotOn) { m.dotOn = show; m.dot.style.display = show ? '' : 'none'; }
+      m.dx = clamp(x, r, x1); m.dy = clamp(y, r, y1);
+      const edge = Math.abs(x - m.dx) + Math.abs(y - m.dy) > r;
+      if (edge !== m.dotEdge) { m.dotEdge = edge; m.dot.classList.toggle('edge', edge); }
+    }
+    for (let n = 0; n < 6; n++) {
       for (let i = 0; i < mates.length; i++) {
         const m = mates[i];
-        if (m.a.left) continue;
+        if (!m.dotOn) continue;
         part(m, mx, my, r + 9, i, 1);
-        for (let j = 0; j < i; j++) if (!mates[j].a.left) { const o = mates[j], x = o.dx, y = o.dy; part(o, m.dx, m.dy, 2 * r, j + 4, 0.5); part(m, x, y, 2 * r, i, 0.5); }
+        for (let j = 0; j < i; j++) if (mates[j].dotOn) { const o = mates[j], x = o.dx, y = o.dy; part(o, m.dx, m.dy, 2 * r, j + 4, 0.5); part(m, x, y, 2 * r, i, 0.5); }
+        m.dx = clamp(m.dx, r, x1); m.dy = clamp(m.dy, r, y1);
       }
     }
     for (const m of mates) {
-      const a = m.a, show = !a.left, x = clamp(m.dx, r, Math.max(r, bw - r)), y = clamp(m.dy, r, Math.max(r, bh - r));
-      if (show !== m.dotOn) { m.dotOn = show; m.dot.style.display = show ? '' : 'none'; }
-      if (!show) continue;
-      put(m.dot, x, y);
-      const edge = Math.abs(x - m.dx) + Math.abs(y - m.dy) > 2, kind = a.dead ? 3 : a.down ? 2 : pale(a) ? 1 : 0;
-      if (edge !== m.dotEdge) { m.dotEdge = edge; m.dot.classList.toggle('edge', edge); }
+      if (!m.dotOn) continue;
+      put(m.dot, m.dx, m.dy);
+      const a = m.a, kind = a.dead ? 3 : a.down ? 2 : pale(a) ? 1 : 0;
       if (kind !== m.dotK) { m.dotK = kind; m.dot.classList.toggle('pale', kind === 1); m.dot.classList.toggle('down', kind === 2); m.dot.classList.toggle('dead', kind === 3); }
     }
   },

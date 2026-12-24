@@ -560,7 +560,7 @@ function syncLayout(force) {
     colTop = tcTop + 82;
     let cTop = wpTop;
     for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
-    colMax = cTop - 8;
+    colMax = cTop - 8 - (pad ? PAD_ROW : 0);
     colW = tipW = Math.min(380, w - sf.l - sf.r - 24);
     // extraction countdown: head of the column (the column moves down while it shows), smaller where that would leave no room
     // for a message between it and the buttons (a phone upright, with the bars of a browser)
@@ -673,7 +673,7 @@ function matesLying(h, top, stL, stW, bandL, bandR, thumbs, gap) {
     for (const c of thumbs) { const dy = Math.max(0, c.y - y1), q = c.r + 4; if (c.x > bandL && dy < q) x = Math.min(x, c.x - Math.sqrt(q * q - dy * dy)); }
     return Math.floor(Math.min(MATES_W, x - bandL));
   };
-  let wide = upTo(top + mates * 24 + 6), mini = false;
+  let wide = upTo(top + mates * 25 + 6), mini = false;
   if (wide < MATES_LEAST) { wide = upTo(top + mates * 15 + 4); mini = true; }
   if (wide < MATES_LEAST) wide = 0;
   Mates.layout(bandL, top, wide, mini);
@@ -1589,7 +1589,7 @@ function showIntro(raid) {
 function endIntro(now) {
   if (!introOn) return;
   introOn = false;
-  if (cur && cur.trial) HUD.toast('試し歩き。装備は減らず、品も持ち帰れない', 'tip');
+  if (cur && (cur.trial || cur.line?.trial)) HUD.toast('試し歩き。装備は減らず、品も持ち帰れない', 'tip');
   root.classList.remove('intro-hide');
   if (now) { show(E.intro, false); return; }
   E.intro.classList.add('out');
@@ -2216,7 +2216,7 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
  * danger: a mark round the runner, an enemy's arrow or a noise at the edge, a wedge? The mates are the first to make room.
  */
 function pinHit(x, y, hw, hh) {
-  if (nadeN || hzKind || rdA ? spotTaken(x, y, 5, hw, hh) : ctlHit(x, y, 5, hw, hh)) return true;
+  if (nadeN || hzKind || rdA ? spotTaken(x, y, 2, hw, hh) : ctlHit(x, y, 2, hw, hh)) return true;
   for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < hw + 15 && Math.abs(y - chY[i]) < hh + 15) return true;
   for (let i = 0; i < arN; i++) if (Math.abs(x - arX[i]) < hw + 17 && Math.abs(y - arY[i]) < hh + 17) return true;
   for (let i = 0; i < WEDGE_N; i++) {
@@ -2696,7 +2696,7 @@ function resetDom() {
 
 /** What matesui.js uses of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, fit: fitColumn,
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh), fit: fitColumn,
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
