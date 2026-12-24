@@ -55,17 +55,35 @@ export function inSignalRange(raid, p = raid.player) {
 /** Is it receiving, with somebody within range? Which of the people it is does not matter. */
 export const listening = (raid) => raid.signal?.phase === 'receiving' && raid.party.some((p) => counts(p) && inSignalRange(raid, p));
 
-function pulse(raid) {
+/** by: only with the first one, whoever has just switched it on. */
+function pulse(raid, by) {
   const { radio } = raid.signal;
   raid.emitNoise(radio.x, radio.y, SIGNAL.noise, 'signal', raid.player);
-  emit('signal', { phase: 'pulse', at: radio, far: !inSignalRange(raid) });
+  emit('signal', { phase: 'pulse', at: radio, far: !inSignalRange(raid), a: by });
 }
 
 export function updateSignal(raid, dt) {
+  if (raid.state === 'play' && listening(raid)) receive(raid, raid.signal.elapsed + dt);
+}
+
+/**
+ * Another page keeps the time. stage: how far it says the receiver is; share: how much of the time has passed, 0 to 1. Everybody needs a time of his own
+ * (腕前), hence no seconds. It only goes on, never back, and what has been missed for more than a moment is not made up for call by call.
+ */
+export function showSignal(raid, stage, share) {
   const s = raid.signal;
-  if (raid.state !== 'play' || !listening(raid)) return;
-  const before = s.elapsed;
-  s.elapsed = Math.min(s.need, s.elapsed + dt);
+  if (!s || stage === 'idle') return;
+  if (s.stage === 'idle') tuneIn(raid, null);
+  if (s.stage !== 'receiving') return;
+  const to = stage === 'located' ? s.need : Math.min(share, 0.99) * s.need;
+  if (to - s.elapsed > 1) s.elapsed = to - 0.01;
+  if (to > s.elapsed) receive(raid, to);
+}
+
+/** It has listened until second `to`: the calls on the way, and at the end it knows where the case is. */
+function receive(raid, to) {
+  const s = raid.signal, before = s.elapsed;
+  s.elapsed = Math.min(s.need, to);
   for (let t = SIGNAL.pulse; t < s.need; t += SIGNAL.pulse) {
     if (before < t && s.elapsed >= t) pulse(raid);
   }
@@ -86,18 +104,27 @@ export function signalInteraction(raid) {
   return { type: start ? 'receive' : 'cache', obj, label, d: d - 12 };
 }
 
+/** The receiver is on for everybody, and calls. by: me, one of the others, or null where nobody knows any more who has done it. Only I am on its track then. */
+export function tuneIn(raid, by) {
+  const s = raid.signal;
+  if (s.stage !== 'idle') return false;
+  if (raid.isMe(by)) {
+    s.tracking = true;
+    if (raid.dive) raid.dive.tracking = false;
+  }
+  s.phase = 'receiving';
+  pulse(raid, by);
+  if (raid.isMe(by)) emit('toast', { msg: '円内で受信。音で敵が寄る', kind: 'warn' });
+  return true;
+}
+
 export function interactSignal(raid, target) {
   // The player can move between the prompt and the press. Never accept a stale or distant target.
   const hit = signalInteraction(raid);
   if (!hit || hit.obj !== target.obj || hit.type !== target.type || raid.state !== 'play') return false;
   const s = raid.signal;
-  if (hit.type === 'receive') {
-    s.tracking = true;
-    if (raid.dive) raid.dive.tracking = false;
-    s.phase = 'receiving';
-    pulse(raid);
-    emit('toast', { msg: '円内で受信。音で敵が寄る', kind: 'warn' });
-  } else {
+  if (hit.type === 'receive') tuneIn(raid, raid.player);
+  else {
     const c = s.cache;
     if (!c.opened) {
       s.tracking = false;
