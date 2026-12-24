@@ -24,7 +24,7 @@ const plans = {
     size: [224, 168], strayCap: 38, groundLoot: [81, 105], goods: 0.6, wave: [3, 5], water: [120, 80],
     decks: [[90, 79, 27, 8], [74, 150, 55, 10], [138, 16, 12, 12]], sky: [[104, 83], [93, 154], [144, 21]], roof: [[93, 83], [105, 156], [127, 8]],
     openings: [[119, 9, 1, 4, ':'], [119, 58, 1, 4, '.'], [119, 70, 1, 3, ','], [119, 73, 1, 5, '.'], [83, 86, 4, 4, '.']],
-    totals: [23, 330, 62, 18, 9],
+    totals: [23, 330, 66, 18, 9],
     boxes: {
       roundhouse: 22, substation: 18, brick: 26, coldstore: 20, eastlanding: 14, crewhouse: 20, nets: 12,
       terminal: 32, linerpier: 14, exportcars: 12, silo: 14, buoys: 10, redlight: 9,
