@@ -10,6 +10,9 @@ import { TREK } from '../js/data/trek.js';
 import { BARTER } from '../js/data/barter.js';
 import { TRADER_IDS } from '../js/data/traders.js';
 import { traderStock } from '../js/game/shop.js';
+import { MOST, isCode } from '../js/net/lobby.js';
+import { PARTS } from '../js/raid/body.js';
+import { DIVES } from '../js/data/dives.js';
 
 const text = NEWS.rows.map((r) => r.join('：')).join('\n');
 
@@ -28,20 +31,28 @@ test('a newcomer never sees the news, a returning player once', () => {
 });
 
 test('the numbers on the card are those of the game', () => {
-  const all = Object.values(ITEMS), n = (x) => x.toLocaleString('ja-JP');
-  const fresh = TREK.filter((d) => !d.teach), of = (...types) => fresh.filter((d) => types.includes(d.type)).length;   // the handbooks came with BETA 1.0
-  const guns = of('weapon'), gear = of('armor', 'helmet', 'aux', 'rig', 'backpack'), parts = of('part'), food = of('med', 'food');
-  assert.ok(text.includes('合わせて' + n(all.length) + '点'), n(all.length));
-  assert.ok(NEWS.lead.includes('新しく' + n(fresh.length) + '点'), n(fresh.length));
-  for (const s of ['銃' + guns + '挺', '防具とバッグなど' + gear + '点', '銃の部品' + parts + '点', '薬と食べ物' + food + '点']) assert.ok(text.includes(s), s);
-  // and no other number stands on it that nobody checks (two fingers, L2 and R2 are no counts)
-  const known = [all.length, fresh.length, guns, gear, parts, food].map(n);
-  for (const m of (NEWS.lead + text).replace(/2本の指|L2|R2/g, '').match(/\d[\d,]*/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
+  assert.ok(text.includes('最大' + MOST + '人') && NEWS.lead.startsWith('2人から' + MOST + '人で'), MOST + ' people');
+  assert.ok(text.includes('4文字のコード') && isCode('K7RM') && !isCode('K7R') && !isCode('K7RMA'), 'a code has four characters');
+  // and no other number stands on it that nobody checks
+  for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(['2', String(MOST)].includes(m), m + ' is nobody\'s number');
 });
 
-test('the card tells of all parts of the version: the goods, where they are found and listed, the map of the raid', () => {
-  for (const s of ['「持ち味」', '商人', '物々交換', '「記録」', '「図鑑」', '「渡りの支度」', 'レイド中の地図', '2本の指', 'ホイール', 'L2とR2']) assert.ok(text.includes(s), s);
-  // the chapter it names is one of the 図鑑, and the traders do offer the new goods
+test('the card tells how to walk together, and calls everything as the screens do', () => {
+  const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, ''), coop = read('js/ui/coopui.js');
+  for (const s of ['仲間と歩く', '部屋を作る', 'まとめ役', '最初のレイドを終えると', '試し歩き']) assert.ok(coop.includes(s), s);
+  for (const s of ['「出撃」', '「仲間と歩く」', '部屋を作り', 'まとめ役', '最初のレイドを終えると使える', '試し歩き', '装備は減らず、品も持ち帰れない', 'ログイン', '招待']) assert.ok(text.includes(s), s);
+  assert.ok(read('js/ui/screens.js').includes('出撃'));
+});
+
+test('what the page says of itself to those who search is true', () => {
+  const says = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/<meta name="claude:search" content="([^"]*)"/)[1], n = (x) => x.toLocaleString('ja-JP');
+  const all = Object.values(ITEMS), want = [PARTS.length + 'つの部位', n(all.length) + '点のアイテム', all.filter((d) => d.type === 'weapon').length + '挺の銃', '商人' + TRADER_IDS.length + '人', DIVES.length + '件の調査', '2〜' + MOST + '人'];
+  for (const s of want) assert.ok(says.includes(s), s + ' in: ' + says);
+  assert.equal(says.match(/\d[\d,]*/g).length, want.length + 1, 'no other number that nobody checks');      // 2〜4 are two
+});
+
+test('the goods of BETA 1.1 are still listed as its chapter and offered by the traders', () => {
+  // the chapter is one of the 図鑑, and the traders do offer its goods
   assert.ok(fs.readFileSync(new URL('../js/ui/dexui.js', import.meta.url), 'utf8').includes("name: '渡りの支度'"));
   const ids = new Set(TREK.map((d) => d.id));
   assert.ok(BARTER.some((r) => ids.has(r.get[0])), 'barter');

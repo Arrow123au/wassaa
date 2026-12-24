@@ -1,5 +1,8 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.2 lets two to four people meet in a room and walk one map together (a trial: nothing is at stake, enemies leave people alone); see
+> `docs/SYSTEMS.md` §18. A raid alone is the same to the bit.
+>
 > BETA 1.1 渡りの支度 brings the goods of the chapter: 976 of them, four books by one plan (`docs/CODEX_ITEMS.md`), 4,279 items in all, and a
 > map of the raid that can be enlarged (`docs/SYSTEMS.md` §17, §20).
 > BETA 1.0 渡りの支度 added skills that grow by doing (`js/game/skills.js`, `docs/SYSTEMS.md` §21), handbooks that teach them, layouts for

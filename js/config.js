@@ -1,7 +1,7 @@
 // Tuning constants (core). Gameplay numbers live here so balance passes touch one file.
 
 /** What the title and the settings say; people of different versions cannot walk together (js/net/lobby.js), so any change of the raid, the items or js/net needs a new one. */
-export const VERSION = 'BETA 1.1';
+export const VERSION = 'BETA 1.2';
 
 export const TILE = 32;
 export const PX_PER_M = TILE;  // world scale: 1 m = 1 tile (the HUD distance readout uses the same)
