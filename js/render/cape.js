@@ -129,11 +129,11 @@ function drawDecal(g, p) {
     g.setLineDash([10, 7]); g.strokeRect(x + 2, y + 2, w - 4, h - 4); g.setLineDash([]);
     g.restore();
   } else if (p.kind === 'cross') {
-    // faded pre-war quarantine emblem painted on courtyard concrete
-    const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) * 0.42;
+    // faded pre-war quarantine emblem painted on courtyard concrete, teal like every medical mark here (a red cross is a protected emblem)
+    const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) * 0.42, teal = 'rgba(71,151,137,0.36)';
     ring(g, cx, cy, r, 2.5, 'rgba(196,186,154,0.24)');
-    rect(g, cx - r * 0.55, cy - r * 0.17, r * 1.1, r * 0.34, 'rgba(182,92,74,0.26)');
-    rect(g, cx - r * 0.17, cy - r * 0.55, r * 0.34, r * 1.1, 'rgba(182,92,74,0.26)');
+    rect(g, cx - r * 0.55, cy - r * 0.17, r * 1.1, r * 0.34, teal);
+    for (const s of [-0.55, 0.17]) rect(g, cx - r * 0.17, cy + r * s, r * 0.34, r * 0.38, teal);
   } else if (p.kind === 'trench') {
     rect(g, x, y, w, h, '#141b1a');
     g.strokeStyle = 'rgba(140,152,146,0.28)'; g.lineWidth = 1;
