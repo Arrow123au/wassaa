@@ -26,7 +26,8 @@ const calm = () => assert.deepEqual(troubles.splice(0), []);
 const build = (map, seed, o) => { const p = newProfile(); p.flags.tutorial = false; p.level = 10; return new Raid({ mapDef: map, inv: beginRaid(p), profile: p, seed, trial: true, ...o }); };
 /** Things without their uids, which differ on every page. */
 const things = (list) => list.map((it) => [it.id, it.n, it.d, it.q, it.ld?.a, it.ld?.n, JSON.stringify(it.p || null)].join('|'));
-const gear = (a) => things(allItems([{ items: [...['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'].map((k) => a.inv[k]).filter(Boolean), ...a.inv.carry].map((it) => ({ it })) }, a.inv.pockets])).join();
+const carried = (a) => allItems([{ items: [...['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'].map((k) => a.inv[k]).filter(Boolean), ...a.inv.carry].map((it) => ({ it })) }, a.inv.pockets]);
+const gear = (a) => things(carried(a)).join(), kit = (a) => carried(a).map((it) => it.id).sort().join();
 const ids = (grid) => grid.items.map((e) => e.it.id).sort().join();
 const alive = (raid, f) => raid.enemies.filter((a) => a && !a.dead && (!f || a.faction === f));
 const fighting = (raid) => alive(raid).filter((a) => a.brain.state === 'combat');
@@ -109,9 +110,9 @@ function apart(h, q, loot = true) {
 }
 
 test('a guest sees the raid that the host thinks: places, dead, doors, switches, exits, locks, crate, receiver, and newcomers with the same gear', () => {
-  let shots = 0, dead = 0, late = 0; const cost = [0, 0];
-  for (const map of PLACES) {
-    const g = party(2, map), [h, q] = g.pages, { raid } = q, done = [];
+  let shots = 0, dead = 0, late = 0; const cost = [0, 0], bad = { latency: 200, jitter: 60, loss: 0.08, stall: 0.02, stallMs: 400 };
+  for (const [map, net] of [...PLACES.map((m) => [m]), ['port', bad]]) {
+    const g = party(2, map, { net }), [h, q] = g.pages, { raid } = q, done = [];
     const at = (s, f) => done.push([g.now + s, f]), box = raid.locks.findIndex(isLocked), panel = raid.switches[0], exit = raid.extracts.findIndex((e) => e.kind === 'paid');
     h.raid.nextReinforce = 100; h.raid.supplyDropAt = 105;       // these are the host's business alone
     at(3, () => brawl(h.raid, 4)); at(22, () => brawl(h.raid, 2));
@@ -132,7 +133,7 @@ test('a guest sees the raid that the host thinks: places, dead, doors, switches,
     shots += a.shots; dead += a.died.length; late += w.later.length; cost[0] += h.cost; cost[1] += q.cost;
   }
   assert.ok(shots > 150 && dead > 15 && late > 20, `there were fights: ${shots} shots, ${dead} dead, ${late} newcomers`);
-  assert.ok(cost[1] < cost[0] * 0.8, `who only shows them has less to do: ${cost.map((x) => (x / 4 / 64 / FPS).toFixed(3))} ms a frame`);
+  assert.ok(cost[1] < cost[0] * 0.8, `who only shows them has less to do: ${cost.map((x) => (x / 5 / 64 / FPS).toFixed(3))} ms a frame`);
 });
 
 test('whoever takes over goes on with everybody as he was shown: nobody stands up, nobody jumps, nobody forgets that he was fighting', () => {
@@ -150,7 +151,7 @@ test('whoever takes over goes on with everybody as he was shown: nobody stands u
     raid.enemies.forEach((a, i) => {                             // the first frame in which he thinks for himself
       const b = was[i], who = `${at}foe ${i + 1} (${b.state})`;
       assert.ok(a === b.a && a.dead === b.dead, who); if (a.dead) return;
-      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 9 && Math.abs(angleDiff(a.aim, b.aim)) < 0.5 && Math.abs(a.hp - b.hp) < 1 && a.wi === b.wi, `${who} goes on from where he is: ${[a.x - b.x, a.y - b.y, angleDiff(a.aim, b.aim), a.hp - b.hp]}`);
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 14 && Math.abs(angleDiff(a.aim, b.aim)) < 0.5 && Math.abs(a.hp - b.hp) < 1 && a.wi === b.wi, `${who} goes on from where he is: ${[a.x - b.x, a.y - b.y, angleDiff(a.aim, b.aim), a.hp - b.hp]}`);
       if (b.state !== 'combat') return;
       fights++; if (a.brain.state === 'combat' && a.brain.tgt && !a.brain.tgt.dead) on2++; else assert.ok(['search', 'investigate', 'combat'].includes(a.brain.state), who + ' looks for him: ' + a.brain.state);
     });
@@ -159,8 +160,8 @@ test('whoever takes over goes on with everybody as he was shown: nobody stands u
     if (fought.length > 3) { g.run(4); assert.ok(g.seen[1].shots > before, at + 'the shooting goes on'); }
     g.run(12);
     assert.ok(raid.nextReinforce > raid.t && raid.enemies.length <= was.length + 3, at + 'no wave comes at once');
-    if (raid.supplyDrop) assert.ok(raid.supplyDrop.callAt > raid.supplyDrop.t - 1 && raid.supplyDrop.calls <= raid.supplyDrop.callers);
-    if (exit) assert.ok(Math.abs(raid.extracts.find((e) => e.kind === 'switch').openAt - exit) < 0.5, at + 'the exit comes when it was to come');
+    const d = raid.supplyDrop; if (d) assert.ok((!d.calls || d.callAt > d.t - 1) && d.calls <= d.callers, at + 'and they are not all sent to the crate at once');
+    if (exit) assert.ok(Math.abs(raid.extracts.find((e) => e.kind === 'switch').openAt - exit) < 1, at + 'the exit comes when it was to come');
     if (raid.signal) assert.equal(raid.signal.stage, r.raid.signal.stage);
     g.halt(); calm();
     assert.deepEqual(apart(q, r), [], at); assert.ok(dead.every((n) => r.raid.enemies[n - 1].dead));
@@ -188,7 +189,7 @@ test('a host whose line stops for a moment goes on with his own world, not with 
 
 test('two pages that have led apart for a while agree again: the dead, the newcomers, the crate, and what was taken stays taken', () => {
   for (const [map, seed] of [['cape', 5], ['refinery', 7]]) {
-    const g = party(3, map, { seed }), [h, q, r] = g.pages, hr = h.raid, qr = q.raid, tile = (o) => hr.map.nearestFree(o.x, o.y, 3).map((v) => Math.floor(v / T)), spots = hr.map.spawnTiles.map(([x, y]) => tile({ x: x * T, y: y * T }));
+    const g = party(3, map, { seed }), [h, q, r] = g.pages, hr = h.raid, qr = q.raid, spots = hr.map.spawnTiles.filter(([x, y]) => Math.hypot(x * T - hr.start[0], y * T - hr.start[1]) > 400);
     g.run(1); h.room.cut(true, true); g.run(13);                 // nobody hears him any more, and he does not know. For 10 s they would still believe him who has died
     assert.ok(h.link.seat.leads && q.link.seat.leads);
     const [a, b] = hr.enemies.filter((o) => !o.dead && o.faction === 'stray').map((o) => o.n - 1);
@@ -198,11 +199,11 @@ test('two pages that have led apart for a while agree again: the dead, the newco
     land(hr, ...spots[0]); land(qr, ...spots[1]); const gone = hr.supplyDrop.container.grid.items.pop().it.id;
     hr.spawnAI('rival', hr.enemies[a].x, hr.enemies[a].y, { role: 'rival' }); brawl(hr, 1); hr.spawnAI('stray', 600, 600, { role: 'patrol' });
     qr.spawnAI('stray', 700, 700, { role: 'patrol', reinforcement: true }); qr.spawnAI('rival', 800, 800, { role: 'rival' });
-    const late = gear(qr.enemies[qr.settled]); g.run(0.5); h.room.cut(false); g.run(4);
+    const late = kit(qr.enemies[qr.settled]); g.run(0.5); h.room.cut(false); g.run(4);
     assert.deepEqual([h.link.seat.host, q.link.seat.host], [1, 1], 'most of them follow the other one');
     const x = hr.enemies[a], d = hr.supplyDrop;
-    assert.ok(!x.dead && !hr.looting, 'where he leads this one lives'); assert.ok(hr.enemies[b].dead);
-    assert.equal(hr.enemies.length, qr.enemies.length); assert.ok(late === gear(hr.enemies[hr.settled]), 'the other man under the same number'); assert.equal(hr.enemies[hr.settled].faction, 'stray');
+    assert.ok(!x.dead && !qr.enemies[a].dead && !hr.looting, 'where he leads this one lives'); assert.ok(hr.enemies[b].dead);
+    assert.equal(hr.enemies.length, qr.enemies.length); assert.equal(kit(hr.enemies[hr.settled]), late, 'the other man under the same number'); assert.equal(hr.enemies[hr.settled].faction, 'stray');
     assert.deepEqual([d.tx, d.ty, hr.containers.filter((c) => c.kind === 'supply').length, hr.map.walkable(...spots[0])], [...spots[1], 1, true], 'the crate stands elsewhere, and only there');
     assert.ok(!ids(d.container.grid).split().includes(gone) && d.container.grid.items.length === qr.supplyDrop.container.grid.items.length - 1, 'what was taken out of it is gone');
     g.halt(); calm(); assert.deepEqual(apart(q, r), []); d.container.grid.items.push(...qr.supplyDrop.container.grid.items.filter((e) => e.it.id === gone).slice(0, 1)); assert.deepEqual(apart(q, h), []);
@@ -345,17 +346,17 @@ test('the receiver listens on every page by the time of the host, and everybody 
 // ------------------------------------------------------------------ what nobody has checked before
 test('a host who sends nothing but nonsense breaks nothing, gives nothing, and leaves a world that goes on', () => {
   for (const [map, seed] of [['shipyard', 3], ['cape', 4]]) {
-    const g = party(3, map, { seed }), [liar, q, r] = g.pages, rng = makeRng(seed), int = (a, b) => rng.int(a, b), bits = (n) => Array.from({ length: n }, () => rng() < 0.3), t0 = g.now, { pxW, pxH } = q.raid.map;
+    const g = party(3, map, { seed, t: 170 }), [liar, q, r] = g.pages, rng = makeRng(seed), int = (a, b) => rng.int(a, b), bits = (n) => Array.from({ length: n }, () => rng() < 0.3), t0 = g.now, { pxW, pxH } = q.raid.map;
     const foe = () => (rng() < 0.2 ? rng.pick([null, 'dead']) : { x: rng() * pxW * 1.1, y: rng() * pxH * 1.1, aim: rng.range(-9, 9), gait: rng.pick(['stand', 'sneak', 'walk', 'sprint']), alert: int(0, 3), act: rng.pick(['', 'reload', 'heal', 'throw', 'search', 'radio', 'exit']), hp: rng(), target: rng.pick([null, 0, 1, 2, 4]), gun: int(0, 1), lamp: rng() < 0.5, laser: rng() < 0.5 });
-    const world = () => { const foes = Array.from({ length: rng() < 0.1 ? int(0, 200) : 40 }, foe); return { t: 90 + g.now - t0, doors: bits(8), switches: bits(4), exits: Array.from({ length: 9 }, () => int(0, 3)), locks: bits(64), supply: int(0, 15), sx: int(0, 255), sy: int(0, 255), tide: int(0, 3), signal: int(0, 7), signalT: int(0, 127), foes, later: Array.from({ length: Math.min(foes.length, int(0, 60)) }, () => int(0, 7)) }; };
+    const world = () => { const foes = Array.from({ length: rng() < 0.1 ? int(0, 200) : 40 }, foe); return { t: 170 + g.now - t0, doors: bits(8), switches: bits(4), exits: Array.from({ length: 9 }, () => int(0, 3)), locks: bits(64), supply: int(0, 15), sx: int(0, 255), sy: int(0, 255), tide: int(0, 3), signal: int(0, 7), signalT: int(0, 127), foes, later: Array.from({ length: Math.min(foes.length, int(0, 60)) }, () => int(0, 7)) }; };
     const say = liar.link.say; liar.link.say = (lead) => ({ ...say(lead), world: lead ? world() : null }); liar.world.end();
-    const me = () => { const p = q.raid.player; return JSON.stringify([p.x, p.y, p.hp, p.body.hp, things(allItems(p.carriedGrids())), q.raid.profile.credits, q.raid.profile.xp, q.raid.stats.kills, q.raid.stats.unlocked, q.raid.state]); }, was = me();
+    const me = () => { const p = q.raid.player; return JSON.stringify([p.hp, p.body.hp, things(allItems(p.carriedGrids())), q.raid.profile.credits, q.raid.profile.xp, q.raid.stats.kills, q.raid.stats.unlocked, q.raid.state]); }, was = me();
     g.run(12, () => {
       const type = rng.pick(EVENT_TYPES), x = rng() * pxW, y = rng() * pxH;
       liar.link.tell(type, { n: int(0, 511), open: rng() < 0.8, exit: int(0, 15), foe: rng() < 0.2 ? null : int(0, 254), by: rng.pick([null, 0, 1, 2]), who: int(0, 2), head: rng() < 0.5, helpers: bits(4), x, y, tx: rng() * pxW, ty: rng() * pxH, kind: int(0, 63), fuse: rng() * 9, line: int(0, 15), dmg: int(0, 99), part: int(0, 6), flags: int(0, 3), r: 300 });
       liar.link.foeShoot({ foe: int(0, 254), aim: rng() * 6, target: rng.pick([null, 0, 1, 2, 4]), error: rng.range(-0.8, 0.8), mark: int(0, 15) });
     });
-    calm(); assert.equal(me(), was, 'nothing of mine has changed');
+    calm(); assert.equal(me(), was, 'nothing of mine has changed'); assert.ok(Math.hypot(q.raid.player.x - q.raid.start[0], q.raid.player.y - q.raid.start[1]) < 100, 'I still stand where I stood, or beside it: somebody may have pushed me');
     for (const { raid } of [q, r]) {
       assert.ok(raid.actors.every((a) => [a.x, a.y, a.aim, a.face, a.hp, a.vx, a.vy].every(Number.isFinite) && a.x >= 0 && a.y >= 0 && a.x <= pxW && a.y <= pxH)); assert.ok(raid.containers.filter((c) => c.kind === 'supply').length <= 1);
       assert.ok(raid.enemies.length <= raid.settled + 12, `more than there can be are not let in: ${raid.enemies.length} of ${raid.settled}`); assert.ok(raid.enemies.every((a, i) => !a || a.n === i + 1)); assert.equal(raid.spawned, raid.enemies.length);

@@ -343,7 +343,11 @@ export class World {
     const { raid } = this, { foes } = link;
     if (foes.length && foes !== this.had) {
       this.figures(foes, 0);
-      for (const a of raid.enemies) if (a?.brain && !a.dead) { const s = foes[a.n - 1]?.state; aiTake(raid, a, s ? s.alert : 0, s?.act, s ? this.target(a, s.target) : null); }
+      for (const a of raid.enemies) if (a?.brain && !a.dead) {
+        const s = foes[a.n - 1]?.state, p = raid.map.moveCircle(a.x, a.y, a.r, 0, 0);
+        a.x = p.x; a.y = p.y;                                    // beyond the last place known he may have been shown walking into a wall
+        aiTake(raid, a, s ? s.alert : 0, s?.act, s ? this.target(a, s.target) : null);
+      }
       if (raid.supplyDrop) callOn(raid.supplyDrop);
     }
     this.had = foes; raid.world = 'own'; this.anew();
