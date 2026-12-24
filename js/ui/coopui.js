@@ -213,7 +213,7 @@ function verdict({ line }) {
   if (!rtt || secs < GOOD.after) return ['', '短すぎて、|回線の良し悪しは|わからない'];
   if (rtt > GOOD.slow) return ['bad', '回線が遅すぎる。|一緒に遊ぶには|向かない'];
   if (often >= GOOD.gaps || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。|一緒に遊ぶのは|難しい'];
-  if (gone) return ['slow', '仲間の通信が|途中で切れた。|ページを閉じたのでなければ、|回線が悪い'];
+  if (gone) return ['slow', '仲間の通信が|途中で切れた。|回線が悪いか、|ページを閉じたか'];
   return rtt > GOOD.rtt ? ['slow', '回線が遅い。|遊べるが、|敵が遅れて動く'] : ['good', '回線は良い。|これなら|一緒に遊べる'];
 }
 function walkHTML(w) {

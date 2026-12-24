@@ -45,7 +45,7 @@ async function play(width, height) {
     const b = page.locator(s);
     if (/^(#modal|\.dx-dlg|\.news-dlg|\.cs-done)/.test(s)) {
       await b.waitFor({ state: 'visible' });
-      await page.waitForTimeout(310); // a new sheet intentionally ignores the second tap of a double tap for 280 ms
+      await page.waitForTimeout(420); // the second tap of a double tap is ignored: by a new sheet for 280 ms, and for 400 ms at the place where a sheet has just closed
     }
     return touch ? b.tap() : b.click();
   };

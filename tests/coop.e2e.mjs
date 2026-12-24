@@ -213,7 +213,7 @@ async function touch(check) {
   check(await says(b, /いまは出撃できない。別のタブで遊んでいないか確かめる ナギサ .*出撃中 ハヤテ 自分 準備中/), 'one who cannot begin just now stays, and is told why', await text(b));
   await b.evaluate(() => { window.__fog.App.startParty = window.__start; });
   await back(a, { alone: true, line: { rtt: 190, rate: 11.8, gaps: 0, often: 0, gone: 'his', secs: 250 } }); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
-  check(await says(a, /0 回 仲間の通信が途中で切れた。ページを閉じたのでなければ、回線が悪い/) && await a.locator('.co-say.slow').count() === 1, 'the other one has gone without a word: that may mean two things', await text(a));
+  check(await says(a, /0 回 仲間の通信が途中で切れた。回線が悪いか、ページを閉じたか/) && await a.locator('.co-say.slow').count() === 1, 'the other one has gone without a word: that may mean two things', await text(a));
   // what puts it aside, what closes it
   await a.touchscreen.tap(195, 20); await a.waitForTimeout(100);
   check(await a.locator('.co-places').count() === 1, 'in a room a tap on the dark closes nothing');
