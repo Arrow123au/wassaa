@@ -174,10 +174,10 @@ export class World {
 
   /** What was s seconds ago for the host, by the clock of the raid here: after a pause that has still to be set (link.raidTime), and then it has to be right. */
   ago(s) { const { raid, link } = this; return raid.t - (link?.raidTime ?? raid.t) + s; }
-  /** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
+  /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
   most() {
     const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, link?.raidTime ?? 0) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
-    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1]);
+    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(raid.more.patrol));
   }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }

@@ -33,7 +33,7 @@ test('more people meet more enemies in the world that is there for one', () => {
       assert.ok(r.co && !r.trial && !one.co);
       assert.deepEqual(foes(r).slice(0, base.length).map(who), base, tag + 'whoever is there alone is there, on his place and with his gear');
       assert.deepEqual([r.start, r.cond, r.signal?.radio.tx, r.supplyDropAt, r.containers.map((c) => c.grid.items.map((e) => e.it.id).join())], [one.start, one.cond, one.signal?.radio.tx, one.supplyDropAt, one.containers.map((c) => c.grid.items.map((e) => e.it.id).join())], tag + 'the world');
-      assert.deepEqual([count(more, 'stray'), count(more, 'warden'), count(more, 'rival'), more.length], [COOP.strays[n], COOP.wardens[n], COOP.rivals[n], COOP.strays[n] + COOP.wardens[n] + COOP.rivals[n]], tag + 'so many more');
+      assert.deepEqual([count(more, 'stray'), count(more, 'rival'), more.length], [COOP.strays[n], COOP.rivals[n], COOP.strays[n] + COOP.rivals[n]], tag + 'so many more');
       assert.equal(r.settled, r.spawned, tag + 'all of them are here from the start, nobody has to be told of them');
       assert.equal(r.strayCap, one.strayCap + COOP.strays[n]);
       for (const a of more) assert.ok(far(a, r.start) >= 700 && !(far(a, r.start) < 860 && r.map.raySight(...r.start, a.x, a.y)), tag + 'none near the entry, nor in sight of it: ' + Math.round(far(a, r.start)));
@@ -47,7 +47,7 @@ test('more people meet more enemies in the world that is there for one', () => {
 
 test('a walk and a raid alone have nothing of it', () => {
   const one = start('port', 11), walk = start('port', 11, { party: 4, trial: true });
-  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, wardens: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, RAID.strayCap]);
+  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, patrol: 0, boss: 1, guard: 1 }, RAID.strayCap]);
   assert.equal(worldHash(one), worldHash(walk));
   one.state = 'play'; one.end('extracted', one.extracts[0]);
   for (const k of ['party', 'assists', 'near', 'helps', 'downs', 'home']) assert.ok(!(k in one.result), k);
@@ -64,6 +64,22 @@ test('they come more often, and a second rival with them', () => {
   const [a, d] = [waves(1), waves(4)];
   assert.ok(d.gap > a.gap * COOP.wave[4] * 0.8 && d.gap < a.gap * COOP.wave[4] * 1.2, `${a.gap.toFixed(0)} s alone, ${d.gap.toFixed(0)} s with four`);
   assert.deepEqual([a.rivals, d.rivals], [1, 1 + COOP.rivals[4]]); assert.ok(d.n > a.n);
+});
+
+test('with every wave comes a patrol of wardens: together, from out of sight, to make its round where one of the people is', () => {
+  for (const map of PLACES) for (const n of [1, 2, 3, 4]) {
+    const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[n], WAVES = 12; let sent = 0;
+    alone(r);
+    for (let i = 0; i < WAVES; i++) {
+      const had = r.spawned, at = r.strayPoints[i % r.strayPoints.length]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements();
+      const came = r.enemies.slice(had).filter((a) => a.faction === 'warden'), tag = `${map}, ${n} people, wave ${i}: ${came.length}`; sent += came.length;
+      assert.ok(came.length >= Math.floor(most) && came.length <= Math.ceil(most), tag); if (!came.length) continue;
+      const zones = r.party.map((p) => r.map.zoneAt(Math.floor(p.x / T), Math.floor(p.y / T))?.id), [{ info, brain }] = came;
+      assert.ok(came.every((a) => a.brain.sq && a.brain.sq === brain.sq && a.info.role === 'patrol') && zones.includes(info.zone), tag + ', to ' + info.zone);
+      for (const a of came) for (const p of r.party) assert.ok(far(a, [p.x, p.y]) > 700, tag + ', ' + Math.round(far(a, [p.x, p.y])) + ' px from somebody');
+    }
+    assert.ok(Math.abs(sent - most * WAVES) <= (most % 1 ? 4 : 0), `${map}, ${n} people: ${sent} in ${WAVES} waves`);
+  }
 });
 
 test('who falls is not yet dead: nothing is counted and nothing is to be had from him, until it is said; or he stands up again', () => {
