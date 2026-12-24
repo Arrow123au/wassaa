@@ -177,7 +177,7 @@ function mapCardHTML(p, m) {
     (() => {
       const ci = safe(() => commsIntel(p, m.id), null);
       const wText = ci ? ph(ci.forecast.replace(/か(?=.+の見込み$)|の(?=見込み$)/g, '$&|')) : '出るたびに変わる';
-      const intel = ci && ci.commsLv >= 1 ? '<div><dt>通信室</dt><dd>' + ph('受信機は' + ci.radioZone +
+      const intel = ci && ci.commsLv >= 1 ? '<div><dt>通信室</dt><dd>' + ph('受信機は|' + ci.radioZone +
         (ci.commsLv >= 2 && ci.dropAt != null ? '、|物資箱は残り' + ci.dropLeftText + '頃' : '') +
         (ci.commsLv >= 3 && ci.chanceExtracts.length ? '、|' + ci.chanceExtracts.map((e) => e.name + (e.open ? 'は開放' : 'は閉鎖')).join('、|') : '')) + '</dd></div>' : '';
       return '<dl class="dp-facts"><div><dt>危険</dt><dd class="nb">' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
@@ -249,16 +249,19 @@ function openCheck(ctx) {
 /**
  * On the smallest phones the list of exits goes on below the edge of its column. It ends softly there (.cut), so that one sees that there is more.
  * Where the exits just fit, nothing shows yet of the facts that follow them, or only the upper edge of a line: a small arrow under the column says so (.more).
+ * The observer answers a frame later: until then what is drawn anew ends as it did before.
  */
-let edge = null;
+let edge = null, ends = [];
 function softEnd(dp) {
   const last = [...(dp?.querySelectorAll('.dp-ex li') || [])].at(-1), facts = dp?.querySelector('.dp-facts dt');
   edge?.disconnect();
   if (!last || typeof IntersectionObserver !== 'function') return;
+  dp.classList.add(...ends);
   edge = new IntersectionObserver(() => {
     const end = [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
     dp.classList.toggle('cut', last.getBoundingClientRect().bottom > end + 1);
     dp.classList.toggle('more', facts.getBoundingClientRect().top > end - 8);
+    ends = ['cut', 'more'].filter((c) => dp.classList.contains(c));
   }, { threshold: [0, 0.5, 1] });
   edge.observe(last); edge.observe(facts);
 }

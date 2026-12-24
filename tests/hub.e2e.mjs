@@ -47,7 +47,7 @@ async function inPage() {
     shown(el) {
       if (typeof el === 'string') el = document.querySelector(el);
       if (!vis(el)) return false;
-      const r = el.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      const r = el.getBoundingClientRect();
       const inside = (q) => r.left >= q.left - 1 && r.top >= q.top - 1 && r.right <= q.right + 1 && r.bottom <= q.bottom + 1;
       if (!inside({ left: 0, top: 0, right: innerWidth, bottom: innerHeight })) return false;
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
@@ -55,8 +55,8 @@ async function inPage() {
         if (s.display !== 'contents' && s.overflow !== 'visible' && !inside(a.getBoundingClientRect())) return false;
       }
       document.body.classList.remove('scr-fresh');   // the pause for taps after a change of screen (main.js) hides everything from elementFromPoint
-      const hit = document.elementFromPoint(cx, cy);
-      return !!hit && (el.contains(hit) || hit.contains(el));
+      const lines = [...el.getClientRects()].filter((q, i, all) => all.length === 1 || q.width > 1);   // running text may stand beside and below a picture: the middle of each line, not that of them all
+      return lines.length > 0 && lines.every((q) => { const hit = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2); return !!hit && (el.contains(hit) || hit.contains(el)); });
     },
     /** Lines that end in the wrong place: a single character left on the last one, a katakana word or a number cut in two. */
     breaks(box) {
@@ -291,7 +291,7 @@ async function run(width, height, how) {
 
   // which map, every way out of it with what it asks for, go: one view on every map, with and without the row 仲間と歩く, also when the 支給品 box takes its share, and on
   // the phones between the sizes above. The buttons carry all they ever have to: danger, running jobs, a rumour
-  const near = notch ? [[812, 375], [852, 393]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667]] : [];
+  const near = notch ? [[812, 375], [852, 393]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667], [360, 780]] : [];
   for (const [w, h] of [...near, [width, height]]) {
     await page.setViewportSize({ width: w, height: h });
     const S = await look(async () => {
@@ -309,6 +309,11 @@ async function run(width, height, how) {
         }
         window.__fog.App.show('hub', 'deploy');
         await new Promise((r) => setTimeout(r, 260));
+        if (!kit) {   // which raid comes next decides what the radio has to say: here the longest it ever has, its receiver lies on the outskirts of the district with the longest name
+          const news = document.querySelector('.dp-facts > div:nth-child(5) .ph'), far = M.mapById(id, 8).zones.map((z) => z.name).sort((a, b) => b.length - a.length)[0] + 'の外れ';
+          news.innerHTML = news.innerHTML.replace(/^(受信機は(?:<wbr>)?)[^、]*/, '$1' + far);
+          if (!news.textContent.startsWith('受信機は' + far)) out.hidden.push(map + ' not the longest news: ' + news.textContent);
+        }
         for (const sel of ['.dp-choice', '.dp-state.warn', '.dp-go', ...(kit ? ['[data-act="freekit"]'] : []), ...(crew ? ['[data-act="coop"]'] : []), ...(!kit && innerHeight >= 700 ? ['.dp-facts dd'] : [])]) {
           const els = [...document.querySelectorAll('#scr-hub ' + sel)];
           if ((!els.length && sel !== '.dp-state.warn') || !els.every((el) => T.shown(el))) out.hidden.push(map + ' ' + sel);
