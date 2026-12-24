@@ -374,7 +374,8 @@ test('the host tells of his enemies what the others cannot see, and nothing of w
   raid.thrown.push({ d: { id: frag.id }, sx: a.x, sy: a.y, tx: a.x + 90, ty: a.y, fuse: 2 }); emit('toss', { a, phase: 'out', it: frag, kind: 'frag' }); emit('toss', { a: raid.player, phase: 'out', it: frag, kind: 'frag' });
   assert.deepEqual(g.told, [{ type: 'toss', kind: throwNumber(frag), foe, x: a.x, y: a.y, tx: a.x + 90, ty: a.y, fuse: 2 }], 'mine is not the world\'s'); g.told.length = 0; raid.thrown.length = 0;
   a.dealt[2] = 30; raid.kill(a, raid.party[2]); raid.kill(b, null); assert.deepEqual(g.told.map((e) => [e.type, e.foe, e.by, e.helpers]), [['died', foe, 2, [false, false, true, false]], ['died', b.n - 1, null, [false, false, false, false]]]);
-  g.told.length = 0; emit('mate', { phase: 'lost', a: raid.party[0] }); emit('mate', { phase: 'found', a: raid.party[0] }); assert.deepEqual(g.told.map((e) => e.foe), [foe, b.n - 1], 'and again to who has missed it'); calm();
+  const chief = raid.enemies.find((x) => !x.dead); chief.faction = 'boss'; chief.dealt[1] = chief.maxHp * 0.6; raid.kill(chief, b); assert.equal(g.told[2].by, 1, 'a round of his own guards was the last, but it was his work');
+  g.told.length = 0; emit('mate', { phase: 'lost', a: raid.party[0] }); emit('mate', { phase: 'found', a: raid.party[0] }); assert.deepEqual(g.told.map((e) => [e.foe, e.by]).sort(([m], [n]) => m - n), [[foe, 2], [b.n - 1, null], [chief.n - 1, 1]].sort(([m], [n]) => m - n), 'and again to who has missed it, with the same words'); calm();
 });
 
 test('an enemy throws what he carries, once; a rival takes the same piece here; and a lock that is open for one is open for all', () => {

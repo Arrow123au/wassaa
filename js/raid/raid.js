@@ -918,9 +918,10 @@ export class Raid {
     const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
     a.dead = true; a.down = false; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
-    if (a.kind === 'ai') { a.loot = a.info?.remains || this.buildCorpseLoot(a); a.slayer = killer; }   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
+    if (a.kind === 'ai') a.loot = a.info?.remains || this.buildCorpseLoot(a);   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
     // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
     if (a.faction === 'boss' && killer?.kind !== 'player' && this.world === 'own' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
+    a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
     if (this.isMe(killer) && a.kind !== 'player') {
       this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
       const h = a.lastHit || {};
