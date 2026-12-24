@@ -31,10 +31,9 @@ const T = TILE, BURN = SUPPLY.burn / 14;                         // the flare of
 const ROOM = { door: 8, switch: 4, pay: EXITS, lock: 64 };       // so many of each have a place in a message (codec.js WORLD)
 const LOOKS = ['patrol', 'suspicious', 'search', 'combat'], ALERT = [0, 0.4, 0.6, 1];       // what an enemy has in mind, as far as one can see it, and the ring round his mark
 const STAGES = ['idle', 'receiving', 'located'];
-const RISE = 1.5, AGAIN = 3, INSIST = 2, BEFORE = 12, LATELY = 30;             // s: so long the host has to say that somebody lives before he stands up from the dead here; until I
-                                                                 // tell once more what is open here only; until I believe somebody who by my picture does not stand at it; so long
-                                                                 // before I noticed that somebody was gone he may have heard nothing any more; whoever takes over tells where those
-                                                                 // lie who have died in this time
+const RISE = 1.5, AGAIN = 3, INSIST = 2, LATELY = 30;            // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
+                                                                 // more what is open here only; until I believe somebody who by my picture does not stand at it; whoever takes over
+                                                                 // tells where those lie who have died in this time, or all of them if somebody has come back in it
 
 const ZONES = ['head', 'torso', 'limbs'], HP_STEP = 1 / 31;       // hit.part; the HP of an enemy travel in 31 steps, rounded up (codec.js FOE)
 const KEPT = 10, LATE = 3, AFTER = 1;                            // s: so long a hit is remembered, for the word of a host who has not had it yet; so old, it is not booked any more: whoever has no
@@ -138,7 +137,7 @@ export class World {
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
     this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came (this.now)
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
-    this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
+    this.back = -Infinity;                                       // when the last one came back of whom nothing had been heard, or whose page had slept (this.now)
     this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
     this.ended = [];                                             // by seat: when he fell, died, got out or put his page away (this.now)
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } return x; };
@@ -155,9 +154,8 @@ export class World {
       on('mate', ({ phase, a }) => {
         if (!a || a !== raid.party[a.seat]) return;
         if (['down', 'dead', 'out', 'quit', 'away'].includes(phase)) this.ended[a.seat] = this.now;
-        if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
-          this.bodies(raid.t - this.away[a.seat]); this.away[a.seat] = undefined;
-        }
+        // How long he has heard nothing only he knows. If nobody leads just now (two who come back look who goes on), lead() says it.
+        if (phase === 'back' || phase === 'found') { this.back = this.now; this.bodies(Infinity); }
       }),
       on('toss', ({ a, phase, it }) => {
         const foe = phase === 'out' && it ? this.foe(a) : -1, g = raid.thrown[raid.thrown.length - 1];
@@ -461,7 +459,7 @@ export class World {
       }
       if (raid.supplyDrop) callOn(raid.supplyDrop);
     }
-    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(LATELY); this.settle(foes);
+    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(this.now - this.back < LATELY ? Infinity : LATELY); this.settle(foes);
   }
   /** What the last host may not have booked any more counts now: it is my word. Who has fallen here is dead, and so is he for whom the others' hits have been enough. */
   settle(foes) {

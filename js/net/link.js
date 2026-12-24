@@ -12,7 +12,7 @@
 //   link.hide(true), hide(false)          the page goes to the background, and is back (or has slept): a host hands over in time
 //   link.stop()                           nothing is heard any more; what I said last stays in the room until the game leaves it
 import { clamp, angleDiff, wrapAngle } from '../core/util.js';
-import { encode, decode, near, before, TICKS, EVENT_TYPES } from './codec.js';
+import { encode, decode, near, before, TICKS, EVENT_TYPES, FOES } from './codec.js';
 import { Seat, LISTEN } from './seat.js';
 
 export const RATE = 12, CALM = 6, NEAR = 800;                    // messages a second; and where nobody is within 25 m (px) of each other
@@ -24,7 +24,8 @@ const FADE = 0.09, FAR = 96;                                     // s in which a
 const SHOTS = 50, OLD = 15, GONE = 10, CLAIM = 3;                // ticks for which a shot is repeated; s: nobody waits any more for an older event to be heard,
                                                                  // for a page that has been silent so long, for the one who says such a thing to become the host
 /** More often than this in a second nobody can. Counted by the times he gives himself: what the line had held up is not lost. */
-export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6 };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data
+export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6, died: FOES };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data; and whoever
+                                                                 // comes back is told at once where all of the dead lie
 const OTHERS = 50, WAIT = 600, STALE = 1;                        // of every other event; how many things may wait to be given out; s: so old, a shot is neither heard nor seen any more
 /** These belong to the moment in which the one who does them is shown; the others are given out as soon as they are here. */
 const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss']);
