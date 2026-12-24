@@ -4,7 +4,7 @@
 //   pin      at the edge of the picture, toward everybody who is not in it: number, metres, a tip that points at him
 //   dots     on the chart, and a section in the list beside it
 //   lines    what happens to them (event 'mate', js/core/events.js) and to the line; the state of the line stands beside the clock
-// Whoever lies on the ground goes before the others in all of it, with the seconds in which he can still be helped: his row runs out like a bar, his tag stands
+// Whoever lies on the ground goes before the others in all of it, with the seconds in which he can still be helped: his bar runs out with them, his tag stands
 // where he is even if no eye reaches him, and his pin is larger, chooses its place first and is never left out (js/raid/down.js).
 // hud.js begins this for a raid with others in it and asks nothing of it in any other: who plays alone has not one element of it and no work.
 // Only fields of the actors are read (name, seat, x, y, hp, dead, down, rest, left, away, silent, doing), raid.line and the event; of js/net only what is a good line. Every
@@ -53,7 +53,7 @@ const restOf = (a) => clamp(Math.ceil(a.rest || 0), 0, 99);
 const PX = [-300, 4200], TX = [], TY = [], METRES = [], SECS = [], LIES = [];
 const tr = (list, axis, n) => { const i = clamp(Math.round(n), PX[0], PX[1]) - PX[0]; return list[i] || (list[i] = 'translate' + axis + '(' + (i + PX[0]) + 'px)'); };
 const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
-const secs = (n) => SECS[n] || (SECS[n] = n + '秒'), lies = (n) => LIES[n] || (LIES[n] = DOWN.w + ' ' + n + '秒');
+const secs = (n) => SECS[n] || (SECS[n] = n + '秒'), lies = (n) => LIES[n] || (LIES[n] = '<span>' + DOWN.w + '</span> <span>' + n + '秒</span>');
 const far = (p, a) => { const dx = a.x - p.x, dy = a.y - p.y; return Math.min(999, Math.round(Math.sqrt(dx * dx + dy * dy) / TILE)) || 0; };
 /** Index into the table of turns of hud.js (2° each). */
 const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180;
@@ -180,7 +180,7 @@ function updateRow(m, p) {
   const s = a.down ? restOf(a) : -1, late = a.down && s <= LATE;
   if (s !== m.rest) {
     m.rest = s;
-    if (a.down) { m.say.textContent = lies(s); m.tagS.textContent = m.pinS.textContent = secs(s); m.clock.style.strokeDashoffset = (CLOCK * (1 - downShare(a))).toFixed(1); }
+    if (a.down) { m.say.innerHTML = lies(s); m.tagS.textContent = m.pinS.textContent = secs(s); m.clock.style.strokeDashoffset = (CLOCK * (1 - downShare(a))).toFixed(1); }
   }
   if (late !== m.late) { m.late = late; for (const e of [m.row, m.tag, m.pin]) e.classList.toggle('late', late); }
   const f = shareOf(a), q = Math.round(f * 200), low = f < LOW;
@@ -298,7 +298,7 @@ function updatePin(m, p, cam, live, dt) {
   const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
   if (on) {
     const x0 = Math.max(0, free.sL), x1 = Math.min(vw, free.sR), y0 = free.bT, y1 = Math.min(vh, free.bB), g = m.pinOn ? PIN_GAP : 0;   // a swaying camera must not make it blink
-    on = x < x0 + g || x > x1 - g || y < y0 + g || y > y1 - g;
+    on = x < x0 + g || x > x1 - g || y < y0 + g || y > y1 - g || (down && !a.seenByPlayer && env.control(x, y, 12 + g / 2, 9 + g / 2));      // (or he lies in the dark under a button, where no number could be read)
     if (on) {
       WAY[1] = (p.x - cam.x) * z + vw / 2; WAY[2] = (p.y - cam.y) * z + vh / 2;
       WAY[0] = Math.atan2(y - WAY[2], x - WAY[1]);
@@ -335,7 +335,7 @@ const TAG_H = 9;                                          // half the height of 
 const body = (a) => (a.down ? 34 : 21);                   // px of the world a figure takes up to every side of him; on the ground it is the ring of his time (render.js)
 const tagged = (m) => (m.a.seenByPlayer || m.a.down) && !gone(m.a);
 /** px of the world from him to the middle of his tag: beside the figure, or, where no eye reaches it, on the very spot. */
-const lift = (a, z) => (a.seenByPlayer ? body(a) + 13 / z : 0);
+const lift = (a, z) => (a.seenByPlayer ? body(a) + (raid.helping?.to === a ? 22 : 13) / z : 0);
 /** Half the width of a tag with its name, in px of the page. */
 const wideOf = (m) => m.wide / 2 + (m.a.down ? 30 : 12);
 /** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */

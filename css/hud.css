@@ -294,7 +294,7 @@
 .mt-row.down > .mt-say { display: block; grid-area: 2 / 2; line-height: 11px; color: #ffd9d2; font-variant-numeric: tabular-nums; }
 .mt-row.gone > .mt-name { grid-area: 1 / 2 / 3; }
 .mt-row.gone > :is(.mt-hp, .mt-way) { display: none; }
-/* the whole row is the bar of the time in which he can still be helped */
+/* the bar of his hit points becomes that of the time in which he can still be helped; the words stand on it */
 .mt-row.down { position: relative; isolation: isolate; margin: 0 -4px 0 -3px; padding: 0 4px 0 3px; border-radius: 5px; background: rgba(70, 14, 9, .72); }
 #hud .mt-row.down > .mt-hp { display: block; position: absolute; inset: 0; z-index: -1; height: auto; border-radius: 5px; background: none; }
 .mt-row.down > .mt-hp > i { background: rgba(178, 34, 20, .82); }
@@ -311,7 +311,9 @@
 .tiny > .mt-row > .mt-name { display: none; }
 .tiny > .mt-row > .mt-way { grid-area: 1 / 2 / 2 / 4; justify-content: flex-start; margin: 0; }
 .tiny > .mt-row > .mt-hp { grid-column: 2 / 4; }
-.tiny > .mt-row.down > .mt-way { grid-row: 2; }
+.tiny > .mt-row.down > .mt-way { display: none; }        /* (his pin has the metres) */
+.tiny > .mt-row.down > .mt-say { grid-row: 1 / 3; }
+.tiny > .mt-row.down > .mt-say > span { display: block; line-height: 12px; }
 .mt-row.down.late > .mt-hp > i { animation: hud-blink .9s ease-in-out infinite; }
 .tiny > .mt-row:is(.busy, .far) > .mt-way { display: none; }
 /* a low phone on its side: one line for each, between the clock and the buttons for throwing */
@@ -755,6 +757,7 @@
 .hud-lock.help .hx-fg { stroke: #8fd9b8; }
 .hud-lock.help .hk-l { background: rgba(10, 34, 26, .82); }
 .hud-lock.help .hk-l > span { color: #bfe6d4; }
+@media (max-height: 359px) { .hud-lock.help .hk-l > span { display: none; } }      /* the two of them are right above it */
 .hud-prompt.care { color: #d8f5e8; background: rgba(12, 46, 34, .9); box-shadow: inset 0 0 0 1px rgba(143, 217, 184, .7); }
 .tc-btn[data-tone="care"] .tc-face, .tc-btn[data-tone="care"].is-hl .tc-face { border-color: #a5e8ca; background: rgba(20, 84, 60, .9); color: #fff; box-shadow: 0 0 18px rgba(143, 217, 184, .45); }
 .tc-btn[data-tone="care"] .tc-cap { color: #fff; font-size: 15px; }
@@ -781,7 +784,8 @@
 .hd-bar > i { position: absolute; inset: 0; background: #ffce76; transform-origin: 0 50%; }
 .hd-in { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 12px; }
 .hd-t { flex: none; max-width: 100%; display: flex; flex-wrap: wrap; font: 400 21px/28px var(--f-head); color: #ffce76; white-space: nowrap; }
-.hd-t bdi { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.hd-t > span { display: flex; max-width: 100%; }
+.hd-t bdi { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hd-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 11px; font: 500 13px/20px var(--f-jp); color: var(--bone); }
 .hd-left { white-space: nowrap; }
 .hd-left > b { margin: 0 3px 0 5px; font-size: 27px; font-weight: 800; line-height: 26px; }
@@ -827,10 +831,12 @@
 .stack .hd-in { flex-direction: column; align-items: flex-start; }
 .stack .hd-who { flex: none; max-width: 100%; }
 .stack .hd-t { line-height: 26px; }
+.slim.help .hd-t > :first-child { font-size: 13px; line-height: 20px; }
 /* the last ten seconds */
 .hud-down.late { border-color: #ff6a57; background: rgba(48, 10, 6, .9); }
 .late > .hd-bar > i { background: #ff5a45; }
-.late .hd-left > b { color: #ff8472; animation: hud-blink .9s ease-in-out infinite; }
+.late .hd-t { color: #ffb3a8; }
+.late .hd-left > b { color: #ff8472; animation: hd-beat 1s ease-out infinite; }
 /* somebody is at work: the bar fills */
 .hud-down.help { border-color: #8fd9b8; background: rgba(10, 34, 26, .92); }
 .hud-down.help .hd-t { font: 700 17px/26px var(--f-jp); color: #d8f5e8; }
@@ -846,11 +852,12 @@
 .hd-word .pgs { line-height: 0; }
 .hd-word .pg { height: 20px; vertical-align: 0; }
 /* what belongs to the fight, and what he has no hands for */
-#hud.is-down :is(.hud-wp, .hud-acts, .hud-keys, .hud-prompt, .hud-flare, .hud-lock) { display: none; }
+#hud.is-down :is(.hud-wp, .hud-acts, .hud-prompt, .hud-flare, .hud-lock), #hud.is-down .hud-keys > :not(:nth-child(2)) { display: none; }      /* (the chart still opens) */
 #hud.is-down .hud-st { opacity: .5; }
 #hud.is-down .hud-st.crit .hs-hp { animation: none; }
 body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibility: hidden; }
 @keyframes hd-in { from { opacity: 0; transform: translateY(14px) scale(1.05); } to { opacity: 1; transform: none; } }
+@keyframes hd-beat { 0% { color: #fff; } 60% { color: #ff8472; } }      /* never faint: it is what he looks at */
 
 /* ------------------------------------------------------------------ extraction countdown + centre message */
 .hud-ex {

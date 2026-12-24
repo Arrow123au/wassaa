@@ -224,6 +224,7 @@ let nameT = 0;                // s the name of the gun still stands over its box
 let pick = null, pickUses = 0, pickImg = null, thr = null, thrNext = null, thrImg = null, thrNextImg = null, thrId = null, thrShown = false;
 let iObj = null, iWay = null, iImg = null;
 let lkOn = false, lkProg = -1, lkSec = -1, lkWay = '';
+let helpUp = false;                                  // the countdown of the exit gives its place to the words 「…を助け起こす」
 let exOn = false, exN = -1, exProg = -1, exName = null;
 let msgT = 0, msgOn = false;
 let endKind = null;
@@ -581,7 +582,11 @@ function syncLayout(force) {
   if (portrait && tm) for (const c of Object.values(L.hints || {})) if (c.r > 0) LZ.bB = Math.min(LZ.bB, c.y - c.r);
   if (portrait && pad) LZ.bB -= PAD_ROW;
   const low = downs && Down.on ? Math.min(wpTop, Down.layout(L, tm, large)) : wpTop;      // the card of whoever lies there stands in the place of the weapon card, and is higher
-  if (low < wpTop) { LZ.bB = low; if (!portrait) exY = colTop + 18; }      // (between the figure and the card there is no room for words: they stand under the clock)
+  if (low < wpTop) LZ.bB = low;
+  // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock
+  if (helpUp && !portrait && h < 500) exR = 32;
+  const upTo = portrait ? 0 : low < wpTop ? 18 : helpUp ? exR + 4 : 0;
+  if (upTo) exY = colTop + upTo;
   LZ.sL = sf.l; LZ.sR = w - sf.r;
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
@@ -605,7 +610,7 @@ function syncLayout(force) {
     { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
   set('--ex-r', exR);
   set('--ex-n', exR < 46 ? exR : 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : low < wpTop ? 38 : 0; LZ.exY = exY; LZ.wpT = portrait ? wpTop : low; LZ.tipW = tipW;
+  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 2 * upTo; LZ.exY = exY; LZ.wpT = portrait ? wpTop : low; LZ.tipW = tipW;
   if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
   // kill feed home
@@ -1372,6 +1377,9 @@ function updateButtons(raid, p) {
   const low = pOn && PR.low;
   if (pOn !== promptOn || low !== promptLow) { promptOn = pOn; promptLow = low; root.classList.toggle('pr-low', low); show(E.prompt, pOn); }
   if (pOn && PR.one !== promptOne) { promptOne = PR.one; E.prompt.classList.toggle('one', PR.one); }
+  // somebody lies there and can be helped: a message gives way to those words, and the countdown of the exit goes under the clock
+  if (help && msgOn && !pOn) msgT = 0;
+  if ((help && exOn) !== helpUp) { helpUp = !helpUp; LY.w = -1; }
   // upright, and without touch controls, there is no other place for them: while he stands there they let him through
   const thru = pOn && standsAt(raid.player, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 16 : 12);
   if (thru !== promptThru) { promptThru = thru; E.prompt.classList.toggle('thru', thru); }
@@ -1435,10 +1443,10 @@ function updateLock(raid) {
   if (s !== lkSec) { lkSec = s; setText(E.lkN, num(s)); }
 }
 function helpRing(h) {
-  const a = h.to || h, way = 'help' + a.seat, left = h.to ? h.total - h.t : 0;
-  if (way !== lkWay) {
-    lkWay = way;
-    E.lkWay.innerHTML = '<bdi class="nb">' + esc(callName(a)) + '</bdi>' + phrase('を|助け起こして|いる…'); E.lkSay.innerHTML = phrase('離れるか撃つと|中断する');
+  const left = h.to ? h.total - h.t : 0;
+  if (lkWay !== 'help') {
+    lkWay = 'help';
+    E.lkWay.innerHTML = phrase('助け起こして|いる…'); E.lkSay.innerHTML = phrase('離れるか撃つと|中断する');      // (whom: the ring round him is green, and his name stands there)
     E.lock.className = 'hud-lock help';
   }
   const pr = h.to ? Math.round(clamp(h.t / h.total, 0, 1) * 100) : 100, s = Math.ceil(left);
@@ -2701,7 +2709,7 @@ function resetCaches() {
   gEx = null; gNone = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
   wW = undefined; wG = wId = null; wMag = -1; wMagMax = 0; wLow = null; wRes = -2; wAmmoId = undefined; wAct = -1; wProg = -1; wSlots = -1; wCond = -2; nameT = 0;
   pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
-  lkOn = false; lkProg = lkSec = -1; lkWay = '';
+  lkOn = helpUp = false; lkProg = lkSec = -1; lkWay = '';
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
   endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null; promptAway = false;
   flOn = false; flX = flY = flRot = flDist = -1;

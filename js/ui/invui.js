@@ -1706,7 +1706,7 @@ class Session {
     if (!this.open || !this.root) return;
     if (raid !== this.raid) { this.raid = raid; this.loot = undefined; this.renderAll(true); }
     const p = raid.player;
-    if (!p || p.dead || raid.state !== 'play') { if (this === raidS) InvUI.close(); else this.open = false; return; }
+    if (!p || p.dead || p.down || raid.state !== 'play') { if (this === raidS) InvUI.close(); else this.open = false; return; }
     if (raid.looting !== this.loot) this.setLoot(raid.looting);
     const v = this.lootView;
     if (this.loot && this.loot.type === 'container' && v.grid) {
@@ -2630,6 +2630,13 @@ function lookAhead(raid, dt) {
   if (!s.carriedGrids.call({ inv }, true).some(all)) aheadT = 0.5;
 }
 
+/** Whoever lies on the ground (a raid of several people) does not get at his things; the chart still opens. */
+function noHands(raid) {
+  if (!raid.player?.down) return false;
+  App.toast('倒れている間は、所持品を開けない', 'info');
+  return true;
+}
+
 /** Forget the raid a closed overlay was showing (grids, slots and drag targets hold its objects). */
 function dropRaid(s) {
   if (s.open) return;
@@ -2696,7 +2703,7 @@ export const InvUI = {
 
   /** Show the overlay for a raid (also called again on 'loot_open' while open: binds the new loot). */
   openRaid(raid) {
-    if (!raid) return;
+    if (!raid || noHands(raid)) return;
     if (!raidS || !raidS.root) this.init();
     const s = raidS;
     if (!s) return;
@@ -2744,7 +2751,7 @@ export const InvUI = {
   showBody(raid = G.raid) {
     if (raid && raid.state === 'play') {
       const was = this.isOpen();
-      if (!was) this.openRaid(raid);
+      if (!was) { this.openRaid(raid); if (!this.isOpen()) return; }
       if (raidS && raidS.open && !raidS.onBody()) raidS.showBody(!was);
     } else if (hubS && hubS.root) hubS.showBody();
   },

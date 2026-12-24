@@ -108,7 +108,7 @@ function words(l) {
 /** The bar and the seconds: of the time that is left, or of the work on him. */
 function time(l) {
   const work = l.by ? l.work[l.by.seat] : 0;
-  const q = Math.round(clamp(l.by ? work / D.help : l.left / D.s, 0, 1) * 200), n = Math.max(l.by ? 1 : 0, Math.ceil(l.by ? D.help - work : l.left)), hot = !l.by && l.left <= LAST;
+  const q = Math.round(clamp(l.by ? work / D.help : l.left / D.s, 0, 1) * 200), n = Math.max(l.by ? 1 : 0, Math.ceil(l.by ? D.help - work : l.left)), hot = said === 'lost' || (said === 'time' && l.left <= LAST);
   if (q !== bar) { bar = q; el.bar.style.transform = env.SX[q]; }
   if (n !== secs) { secs = n; el.n.textContent = n; }
   if (hot !== late) { late = hot; el.card.classList.toggle('late', hot); }
@@ -180,7 +180,7 @@ export const Down = {
     if (!row && touch) { if (right) x1 = Math.min(x1, w / 2 - 2); else x0 = Math.max(x0, w / 2 + 2); }      // the half of the other thumb is free
     const wide = Math.min(x1 - x0, row ? ROW_MOST[big ? 1 : 0] : STACK_MOST), mid = clamp(w / 2, x0 + wide / 2, x1 - wide / 2);
     const s = el.card.style;
-    el.card.classList.toggle('stack', !row); el.card.classList.toggle('flip', row && !!right);
+    el.card.classList.toggle('stack', !row); el.card.classList.toggle('slim', wide < 178); el.card.classList.toggle('flip', row && !!right);
     box.x0 = Math.round(row ? mid - wide / 2 : right ? x0 : x1 - wide); box.x1 = box.x0 + Math.round(wide);
     s.left = box.x0 + 'px'; s.width = Math.round(wide) + 'px';
     box.y1 = foot; box.y0 = foot - el.card.offsetHeight;                                 // (not its rectangle on the screen: it may just be on its way in)

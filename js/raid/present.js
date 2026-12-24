@@ -11,7 +11,8 @@ import { Pad } from '../core/pad.js';
 import { HUD } from '../ui/hud.js';
 import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
-import { SUPPLY } from '../config.js';
+import { COOP, SUPPLY } from '../config.js';
+import { LAST } from './down.js';
 import { initSoundscape, resetSoundscape, soundscape } from './soundscape.js';
 
 /** The one on this screen: a mate's shots are heard like everybody's, they shake nothing here. */
@@ -121,6 +122,30 @@ export function initPresent() {
     if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good'));
   });
 
+  // on the ground and up again (raid/down.js). One heart that beats means the same in all of it: somebody's life is running out
+  on('down', ({ a }) => {
+    if (!isPlayer(a)) return;
+    play('fall'); play('breath_hurt', { delay: 0.5 }); breathT = 4;
+    try { Input.haptic([260, 90, 160]); } catch (e) { /* ignore */ }
+  });
+  on('up', ({ a }) => {
+    if (!isPlayer(a)) return;
+    play('cloth', { vol: 1.5 }); play('swap', { delay: 0.3 });
+    try { Input.haptic([18, 55, 18]); } catch (e) { /* ignore */ }
+  });
+  on('help', ({ phase, to }) => {
+    if (phase === 'start') play('heal', { kind: 'bandage', time: COOP.down.help });
+    else if (phase !== 'up') Audio.stop('heal');
+    if (phase === 'cancel' && to.down && !to.dead) play('ui_error', { vol: 0.4 });       // (not if he stands, because somebody else was quicker)
+    if (phase === 'up') { play('ui.equip'); try { Input.haptic('pickup'); } catch (e) { /* ignore */ } }
+  });
+  on('mate', ({ phase, a }) => {
+    if (phase !== 'down') return;
+    for (const delay of [0, 0.65]) play('heartbeat', { i: 1, delay });
+    if (d2(a.x, a.y) < (560 * reach()) ** 2) play('fall', { x: a.x, y: a.y, occluded: occluded(a.x, a.y), reach: reach() });
+    try { Input.haptic([60, 90, 60]); } catch (e) { /* ignore */ }
+  });
+
   on('whiz', (e) => play('whiz', { x: e.x, y: e.y, heavy: !!HEAVY[e.from ? gunOf(e.from, {}).set : ''] }));
   on('dry', ({ a, door }) => { if (isPlayer(a)) play(door ? 'key_turn' : 'dry'); });
 
@@ -208,6 +233,16 @@ export function initPresent() {
 const going = (raid) => raid.state === 'play' || raid.state === 'dying';
 
 let lastBeat = -1, lastMuffle = -1, lastTide = 0, breathT = 0, winded = false, hissing = false;
+let lastSec = -1, handsT = 0;
+
+/** I lie on the ground: how my heart beats (0..1), the last seconds one by one in the hands, and the hands of whoever works on me. */
+function lying(l, dt) {
+  const still = l.by || l.none > 0.4, s = Math.ceil(l.left);                                // his time stands still
+  if (s !== lastSec) { lastSec = s; if (s <= LAST && !still) { try { Pad.rumble('beat') || Input.haptic(12); } catch (e) { /* ignore */ } } }
+  handsT = l.by ? handsT - dt : 0;
+  if (l.by && handsT <= 0) { handsT = 2.3; play('heal', { kind: 'bandage', x: l.by.x, y: l.by.y }); }
+  return still ? 0.3 : l.left <= LAST ? 1 : 0.55;
+}
 
 /**
  * Per-frame presentation update (listener position, heartbeat, muffling, particles).
@@ -226,7 +261,8 @@ export function present(raid, dt, paused) {
   const b = p.body;   // the head and the chest decide
   const frac = !p.maxHp ? 1 : b ? Math.min(p.hp / p.maxHp, b.hp.head / b.max.head, b.hp.chest / b.max.chest) : p.hp / p.maxHp;
   let beat = 0;
-  if (!p.dead && frac < 0.4) beat = 0.25 + (0.4 - frac) / 0.4 * 0.75;
+  if (p.down && raid.lying) beat = lying(raid.lying, dt);
+  else if (!p.dead && frac < 0.4) beat = 0.25 + (0.4 - frac) / 0.4 * 0.75;
   beat = Math.round(beat * 20) / 20;
   if (beat !== lastBeat) { lastBeat = beat; try { Audio.setHeartbeat(beat); } catch (e) { /* ignore */ } }
   // out of breath after a sprint, or badly hurt
@@ -260,7 +296,7 @@ export function present(raid, dt, paused) {
 
 /** Per-raid setup for presentation modules (call after FX.reset at raid start). */
 export function presentBegin(raid) {
-  lastBeat = -1; lastMuffle = -1; breathT = 0; winded = hissing = false; resetSoundscape();
+  lastBeat = lastSec = -1; lastMuffle = -1; breathT = handsT = 0; winded = hissing = false; resetSoundscape();
   try { Audio.setRain(raid.cond && raid.cond.fog === 'rain' ? 1 : 0); } catch (e) { /* ignore */ }   // before the ambience of the map starts
   fx(() => FX.setCollider((x, y) => raid.map.blocksMove(Math.floor(x / 32), Math.floor(y / 32))));
 }

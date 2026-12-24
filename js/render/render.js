@@ -1336,6 +1336,7 @@ function drawWorld(raid, map, p, t) {
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
 }
 
+const DOWN_R = 34;                                        // px of the world: that ring where somebody lies on the ground
 /** At the feet of everybody who came with the player: a ring in the colour of his seat, as plain as he himself is to be seen. Round one who lies on the
  *  ground it is wider and runs out like a clock, with the time in which he can still be helped. */
 function drawRings(g, party, t) {
@@ -1344,7 +1345,7 @@ function drawRings(g, party, t) {
     if (!a.remote || a.dead || a.left || !inView(a.x, a.y, 40)) continue;
     const v = a.seenByPlayer ? 1 : glimK[a.id & 255];
     if (!(v > 0)) continue;
-    const pic = ringOf(a.seat), r = a.down ? Math.max(34, 25 / zoom) : Math.max(22, 15 / zoom), al = v * (a.away || a.silent > 0 ? 0.5 : 1);
+    const pic = ringOf(a.seat), r = a.down ? Math.max(DOWN_R, 25 / zoom) : Math.max(22, 15 / zoom), al = v * (a.away || a.silent > 0 ? 0.5 : 1);
     g.globalAlpha = a.down ? 0.42 * al : al;
     g.drawImage(pic, a.x - r, a.y - r, 2 * r, 2 * r);
     if (!a.down) continue;
@@ -1581,7 +1582,7 @@ function markPic(m) {
 function drawTimeRing(a, prog, col, t) {
   const g = ctx;
   const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr;
-  const r = 27 + (a.down ? 14 : 7) * zoom;
+  const r = a.down ? Math.max(27 + 14 * zoom, DOWN_R * zoom + 9) : 27 + 7 * zoom;      // round somebody who lies there it stands outside the ring of his time
   g.lineCap = 'butt';
   g.lineWidth = 5; g.strokeStyle = INK; g.globalAlpha = 0.55;
   g.beginPath(); g.arc(sx, sy, r, 0, TAU); g.stroke();
@@ -1638,7 +1639,7 @@ function drawOverlays(raid, map, p, t) {
   drawMarks(raid, t);
   if (h) drawTimeRing(h.to, clamp(h.t / h.total, 0, 1), CARE, t);
   else if (raid.extracting && !p.dead) drawTimeRing(p, clamp((raid.extracting.t || 0) / EXTRACT_TIME, 0, 1), BONE, t);
-  if (l && !p.dead) { if (l.by) drawTimeRing(p, clamp(l.work[l.by.seat] / COOP.down.help, 0, 1), CARE, t); else drawTimeRing(p, clamp(l.left / COOP.down.s, 0, 1), l.left <= LAST ? RED : '#ffce76', t); }
+  if (l && !p.dead) { if (l.by) drawTimeRing(p, clamp(l.work[l.by.seat] / COOP.down.help, 0, 1), CARE, t); else drawTimeRing(p, clamp(l.left / COOP.down.s, 0, 1), l.left <= LAST || l.lost ? RED : '#ffce76', t); }
   if (up && st && st.mouse && st.mouse.active && !st.touch && st.on !== false) drawCrosshair(p, st);
   g.globalAlpha = 1;
 }
