@@ -17,7 +17,7 @@ const SOLID = 'W'.charCodeAt(0);   // the legend char of a steel case: blocks mo
 /** Only the moment is fixed at raid start. The place depends on where the people are when it lands. */
 export function scheduleSupply(raid, on = true) {
   raid.supplyRng = makeRng(raid.seed ^ 0x5f3759df);
-  raid.supplyDrop = null;
+  raid.supplyDrop = raid.lifted = null;
   const at = raid.supplyRng.range(...SUPPLY.at);
   raid.supplyDropAt = on ? Math.min(raid.timeLimit * 0.42, at) : Infinity;
 }
@@ -46,26 +46,48 @@ function landingSite(raid) {
   return best;
 }
 
-/** It comes down on this tile, with the same things in it on every page. One that only shows the world is told the tile and the moment. */
-export function land(raid, tx, ty) {
-  const { map } = raid, x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE, rng = rowOf(raid.seed, CONTENT);   // however many spots were looked at before
-  const grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
-  for (const it of rollSupplyDrop(rng, map.def.minLevel ?? 1)) autoPlace(grid, it);
+/** The same things are in it on every page, however many spots were looked at before. */
+function crate(raid, tx, ty) {
+  const rng = rowOf(raid.seed, CONTENT), grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
+  for (const it of rollSupplyDrop(rng, raid.map.def.minLevel ?? 1)) autoPlace(grid, it);
   rng.shuffle(grid.items);   // reveal order
-  const container = searchable('supply', 'supply', SUPPLY_CRATE.name, tx, ty, grid, 3);
-  container.burning = true;
+  return searchable('supply', 'supply', SUPPLY_CRATE.name, tx, ty, grid, 3);
+}
+
+/**
+ * It comes down on this tile. A page that only shows the world is told the tile and the moment, and maybe late: it has been burning for t s, or is out
+ * already and simply stands there. If it has stood elsewhere on this page before (lift), it is the same crate: what I have taken out of it is gone.
+ */
+export function land(raid, tx, ty, t = 0) {
+  const { map } = raid, x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE, at = ty * map.w + tx;
+  const container = raid.lifted ? Object.assign(raid.lifted, { tx, ty, x, y }) : crate(raid, tx, ty);
+  const active = container.burning = t < SUPPLY.burn, callers = raid.supplyRng.int(...SUPPLY.callers), under = map.tiles[at];
   raid.containers.push(container);
   // As solid as every other container, so nobody walks over it or falls on top of it. The free ring around it keeps
   // the walkable area connected; map.version tells paths and the renderer that a tile has changed.
-  map.tiles[ty * map.w + tx] = SOLID;
+  map.tiles[at] = SOLID;
   map.version++;
-  raid.supplyDrop = {
-    x, y, tx, ty, container, t: 0, active: true, reached: false,
-    calls: raid.supplyRng.int(...SUPPLY.callers), callAt: SUPPLY.callFirst, called: new Set(),
-  };
+  raid.supplyDrop = { x, y, tx, ty, under, container, t, active, reached: false, callers, calls: callers, callAt: SUPPLY.callFirst, called: new Set() };
+  if (!active) return;
   raid.emitNoise(x, y, SUPPLY.noise, 'supply', null);
   emit('supply_drop', { drop: raid.supplyDrop });
   emit('toast', { msg: '赤い発炎筒が灯った。封鎖物資箱を地図に記録', kind: 'info' });
+}
+
+/** There is none here after all: this page went on alone for a while, and the one that leads now knows of none, or of one elsewhere. */
+export function lift(raid) {
+  const { map, supplyDrop: d } = raid;
+  if (raid.looting?.obj === d.container) raid.closeLoot();
+  raid.containers.splice(raid.containers.indexOf(d.container), 1);
+  map.tiles[d.ty * map.w + d.tx] = d.under;
+  map.version++;
+  raid.supplyDrop = null; raid.lifted = d.container;
+}
+
+/** From now on this page sends them to look. Whoever has done it so far has called one at every moment that was due. */
+export function callOn(drop) {
+  while (drop.callAt <= drop.t) drop.callAt += SUPPLY.callEvery;
+  drop.calls = Math.max(0, drop.callers - (drop.callAt - SUPPLY.callFirst) / SUPPLY.callEvery);
 }
 
 /**

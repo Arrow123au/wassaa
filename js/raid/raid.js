@@ -58,6 +58,7 @@ export class Raid {
     this.actors = [];
     this.px = new Float64Array(96); this.py = new Float64Array(96);   // where they stand, see readPlaces
     this.spawned = 0;          // how many enemies have come so far (spawnAI)
+    this.enemies = [];         // all of them by number (n - 1), also the dead and those who have left: js/net/coworld.js
     this.bullets = [];
     this.thrown = []; this.clouds = []; this.blind = null;   // throw.js
     this.containers = [];
@@ -103,6 +104,7 @@ export class Raid {
       if (lock) box.lock = { id: lock, open: false, share: 0 };
       this.containers.push(box);
     }
+    this.locks = this.containers.filter((c) => c.lock);   // like doors, switches and exits in the same order on every page: js/net/coworld.js
     placeFind(this, this.profile?.rumor);
 
     // --- loose ground loot
@@ -133,6 +135,7 @@ export class Raid {
       this.spawnAI('boss', bx, by, { role: 'boss' });
       for (let i = 0; i < (md.boss.guards || 0); i++) this.spawnAI('warden', bx + rng.range(-70, 70), by + rng.range(-70, 70), { role: 'guard', leader: this.actors[this.actors.length - 1 - i] });
     }
+    this.settled = this.spawned;   // these are here from the start on; whoever comes after them the other pages have to be told of
     this.nextReinforce = rng.range(RAID.reinforceFirst[0], RAID.reinforceFirst[1]);
 
     // --- the people
@@ -215,7 +218,7 @@ export class Raid {
   emitNoise(x, y, r, kind, src) {
     const atten = (kind === 'step' || kind === 'shot' || kind === 'impact' || kind === 'loot') ? (this.cond?.noiseMul ?? 1) : 1;
     this.noises.push({ x, y, r: r * atten, t: 0, kind, src: src || null });
-    if (this.overheard && src === this.player) this.overheard(kind, r);
+    if (this.overheard && src === this.player && kind !== 'signal') this.overheard(kind, r);   // (the receiver calls on every page by itself: signal.js)
   }
   screenToWorld(sx, sy) { const c = this.cam; return [c.x + (sx - c.vw / 2) / c.zoom, c.y + (sy - c.vh / 2) / c.zoom]; }
 
@@ -313,7 +316,8 @@ export class Raid {
     }
     const boss = faction === 'boss' && this.map.def.boss;
     const a = new Actor({ kind: 'ai', faction, name: boss?.name, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
-    a.n = n;
+    a.n = n; a.info = info;
+    this.enemies[n - 1] = a;
     if (boss) a.bossMap = this.map.id;
     a.infiniteAmmo = true;
     this.actors.push(a);
@@ -570,41 +574,60 @@ export class Raid {
         this.openLoot({ type: 'ground', obj: g, grid: g.grid, name: '地面' });
         return true;
       }
-      case 'switch': {
-        const s = it.obj;
-        s.on = true;
-        this.stats.switches.push(s.id);
-        for (const ex of this.extracts) if (ex.kind === 'switch' && ex.switchId === s.id) ex.openAt = this.t + (ex.delay ?? 60);
-        this.emitNoise(s.x, s.y, NOISE.switch, 'switch', p);
-        emit('switch', { s });
-        const route = this.extracts.find((e) => e.switchId === s.id);
-        if (route) emit('toast', { msg: s.name + 'を起動。' + route.name + 'の到着まで ' + Math.round(route.delay ?? 60) + ' 秒', kind: 'info' });
-        return true;
-      }
+      case 'switch':
+        return this.flip(it.obj, p);
       case 'door': {
         const dr = it.obj;
+        if (dr.open) return false;
         const key = keyFor(this, 'vault');
         if (!key) { emit('toast', { msg: '保管庫カードキーが必要だ', kind: 'warn' }); emit('dry', { a: p, door: it.obj }); return false; }
-        this.map.setDoorOpen(dr.tx, dr.ty);
         if (def(key).lock) wearOut(this, key);   // the vault card stays, a master key loses one use
-        this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', p);
-        emit('door', { a: p, tx: dr.tx, ty: dr.ty });
-        emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
-        return true;
+        return this.openVault(dr, p);
       }
       case 'pay': {
         const ex = it.obj;
         const prof = this.profile;
         const cost = ex.cost || 0;
+        if (ex.paid) return false;
         if (prof && prof.credits < cost) { emit('toast', { msg: 'クレジットが足りない（' + fmt(cost) + ' CR）', kind: 'warn' }); return false; }
         if (prof) prof.credits -= cost;
-        ex.paid = true; ex.open = true;
-        emit('toast', { msg: fmt(cost) + ' CR を支払った。脱出待機…', kind: 'info' });
-        emit('ui_buy', {});
-        return true;
+        return this.payFor(ex, p);
       }
     }
     return false;
+  }
+
+  // What one of the people opens is open for everybody. by: who has done it, me or one of the others, or null where nobody knows any more. The
+  // noise of it is made on every page, for the enemies are thought for on one of them; the record and the line are mine only if I did it.
+
+  /** A control panel is on, for `ago` s already. */
+  flip(s, by, ago = 0) {
+    if (s.on) return false;
+    s.on = true;
+    for (const ex of this.extracts) if (ex.kind === 'switch' && ex.switchId === s.id && !ex.open) ex.openAt = this.t - ago + (ex.delay ?? 60);
+    if (this.isMe(by)) this.stats.switches.push(s.id);
+    if (by) this.emitNoise(s.x, s.y, NOISE.switch, 'switch', by);
+    emit('switch', { s, a: by });
+    const route = this.extracts.find((e) => e.switchId === s.id);
+    if (route && this.isMe(by)) emit('toast', { msg: s.name + 'を起動。' + route.name + 'の到着まで ' + Math.round(route.delay ?? 60) + ' 秒', kind: 'info' });
+    return true;
+  }
+
+  openVault(dr, by) {
+    if (dr.open) return false;
+    this.map.setDoorOpen(dr.tx, dr.ty);
+    if (by) this.emitNoise(dr.tx * T, dr.ty * T, NOISE.door, 'door', by);
+    emit('door', { a: by, tx: dr.tx, ty: dr.ty });
+    if (this.isMe(by)) emit('toast', { msg: '保管庫の扉が開いた', kind: 'good' });
+    return true;
+  }
+
+  /** The toll of an exit is paid, and nobody has to pay it again. */
+  payFor(ex, by) {
+    if (ex.paid) return false;
+    ex.paid = true; ex.open = true;
+    if (this.isMe(by)) { emit('toast', { msg: fmt(ex.cost || 0) + ' CR を支払った。脱出待機…', kind: 'info' }); emit('ui_buy', { ex }); }
+    return true;
   }
 
   openContainer(c) {
@@ -830,13 +853,13 @@ export class Raid {
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
-  /** Called by Actor when hp drops to 0. killer: an actor (one of the people: killer.seat tells which) or null. */
-  kill(a, killer) {
+  /** Called by Actor when hp drops to 0. killer: an actor (one of the people: killer.seat tells which) or null. quiet: he has been lying there for a while (js/net/coworld.js). */
+  kill(a, killer, quiet = false) {
     if (a.dead) return;
     const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
     a.dead = true; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
-    if (a.kind === 'ai') a.loot = this.buildCorpseLoot(a);
+    if (a.kind === 'ai') a.loot = a.info?.remains || this.buildCorpseLoot(a);   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
     // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
     if (a.faction === 'boss' && killer?.kind !== 'player' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
     if (this.isMe(killer) && a.kind !== 'player') {
@@ -845,7 +868,7 @@ export class Raid {
       this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
       if (killer.sk.rifle.top && GUN_SKILL[h.cls] === 'rifle') killer.bloom = 0;
     }
-    emit('death', { a, killer });
+    if (!quiet) emit('death', { a, killer });
     if (this.isMe(a)) {
       this.stats.killer = killer ? killer.faction : this.tideKilled ? 'tide' : null;
       const c = a.diedOf;

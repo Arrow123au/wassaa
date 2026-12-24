@@ -1,5 +1,6 @@
 // FOGLINE — enemy AI (ai agent, wave 2). SPEC §9 'js/raid/ai.js'.
-// Public API: aiInit(raid, a, info), aiUpdate(raid, a, dt). AI_DEBUG is exported for tools/tests only.
+// Public API: aiInit(raid, a, info), aiUpdate(raid, a, dt). For enemies who are thought for on another page (js/net/coworld.js): aiTake when
+// that changes, bearing, radioCall, boltCue, stepCue, rummage, pocketBest and medFor for what there is to see and to hear of them. AI_DEBUG is for tools/tests.
 //
 // Every AI keeps a.brain (state object; a.brain.state ∈ patrol|suspicious|investigate|combat|search|return) and
 // a.alert (0..1 detection meter). The renderer draws '?' for suspicious/investigate/search and '!' for combat.
@@ -342,6 +343,53 @@ export function aiLure(raid, a, drop) {
   return true;
 }
 
+/** Who he is, where he belongs and what he carries. Everything else in his head is of the moment. */
+const LASTING = ['home', 'base', 'zone', 'rect', 'elite', 'guards', 'slot', 'slotJ', 'slotD', 'pts', 'sq', 'reinf', 'reinfDone', 'postA', 'leaveAt', 'watched', 'throws', 'smoke', 'meds'];
+
+/** The farthest place in this direction, up to so many tiles from him, that will do; without one where he stands. */
+function ahead(a, dir, tiles, ok) {
+  for (let d = tiles; d > 0; d--) { const x = a.x + Math.cos(dir) * d * T, y = a.y + Math.sin(dir) * d * T; if (ok(x, y)) return [x, y]; }
+  return [a.x, a.y];
+}
+
+/**
+ * Another page has thought for him, and from now on this one does. Nothing is known of his thoughts but what there was to see. level: 0 he is calm,
+ * 1 has noticed something, 2 looks for it, 3 fights; act: what his hands do ('radio', 'search', 'exit': FOE.act of codec.js, reload and heal
+ * are in a.reload and a.heal); target: whom he fights, if that is known. He goes on with it from where he stands and the way he looks, and
+ * nobody hears or sees a difference: no second '!', no shout, no bandage put away.
+ */
+export function aiTake(raid, a, level, act, target) {
+  const S = shared(raid), was = a.brain, b = a.brain = new Brain(raid, a, a.info, was.kind, was.role, a.n), walks = a.speed > 12, dir = walks ? Math.atan2(a.vy, a.vx) : a.face;
+  const way = (x, y) => lineWalkable(S.grid, a.x, a.y, x, y, a.r, T), sight = (x, y) => raid.map.raySight(a.x, a.y, x, y);
+  for (const k of LASTING) b[k] = was[k];
+  if (was.leader) b.leader = raid.enemies[was.leader.n - 1];
+  b.heading = dir; b.anchorT += raid.rng.range(2, 8);
+  a.toss = a.swap = null;                                      // (what he was about to throw, and where to, has never been said)
+  if (a.heal && !(a.heal.it ||= medFor(a))) a.heal = null;
+  setState(raid, a, b, 'patrol');
+  a.accMul = b.P.acc;
+  if (level > 2 && target && raid.hostile(a, target) && counts(target)) {
+    const seen = raid.los(a.x, a.y, target.x, target.y), heal = a.heal;
+    b.state = 'combat'; b.shoutT = raid.t; a.heal = null;
+    enterCombat(raid, a, b, target, !seen);
+    a.heal = heal;
+    b.reactT = Math.min(b.reactT, 0.3); b.settle = OPEN;
+    if (!seen) [b.lkx, b.lky] = ahead(a, a.face, Math.ceil(b.tD / T), sight);   // he does not know more than he did
+    if (act === 'radio') { b.called = true; b.radioT = CALL_TIME / 2; }
+  } else if (level > 1) enterSearch(raid, a, b, ...ahead(a, dir, 4, way));
+  else if (level) { b.alertEmitT = raid.t; enterSuspicious(raid, a, b, ...ahead(a, a.face, 6, sight), 'sight', false); }
+  else if (act === 'exit') { b.rphase = 'leaving'; b.exitT = raid.t + raid.rng.range(1, 4); }
+  else if (act === 'search') { b.rphase = 'loot'; b.lootEnd = raid.t + raid.rng.range(1, 4); }
+  else if (!walks) b.waitT = raid.rng.range(0.5, 2.5);
+  else if (b.pts) {                                              // the nearest place of his round, best one in front of him
+    const far = ([x, y]) => dist2(a.x, a.y, x, y) * ((x - a.x) * a.vx + (y - a.y) * a.vy < 0 ? 9 : 1);
+    b.ptI = b.pts.indexOf(b.pts.reduce((p, q) => (far(q) < far(p) ? q : p)));
+  } else if (!b.reinf || b.reinfDone) {
+    b.hasGoal = snapReach(raid, S, a, ...ahead(a, dir, b.kind === 'boss' ? 3 : 6, way), 1);
+    if (b.hasGoal) { b.goalX = SX; b.goalY = SY; }
+  }
+}
+
 function fallback(raid, a, dt) {
   const b = a.brain;
   if (b) {
@@ -357,9 +405,8 @@ function fallback(raid, a, dt) {
  * part of an ordinary frame then took a sixth longer.
  */
 class Brain {
-  constructor(raid, a, info, kind, role) {
+  constructor(raid, a, info, kind, role, n = raid.actors.length) {   // n staggers the perception; not a.id, which counts on from raid to raid: a seed repeats its raid
     const home = info.home && info.home.length >= 2 ? info.home : [a.x, a.y];
-    const n = raid.actors.length;   // staggers the perception; not a.id, which counts on from raid to raid: a seed repeats its raid
     this.kind = kind; this.no = n; this.P = KIND[kind]; this.role = role; this.state = 'patrol'; this.stT = raid.t; this.home = home; this.zone = null; this.rect = null;
     this.leader = null; this.slot = 0; this.guards = null; this.heading = 0; this.slotJ = 0; this.slotD = 0; this.anchorX = a.x; this.anchorY = a.y; this.anchorT = raid.t;
     // perception (cached between evaluations)
@@ -448,11 +495,11 @@ function think(raid, a, b, dt) {
 }
 
 /** The best thing this actor carries against his wounds, or null. */
-function medFor(a) {
+export function medFor(a, bleeds = a.bleed > 0) {
   let best = null, top = 0;
   for (const g of a.carriedGrids()) for (const e of g.items) {
     const u = def(e.it).type === 'med' ? def(e.it).use : null;
-    const v = u ? (u.heal || 0) + (a.bleed > 0 && u.stopBleed ? 25 : 0) : 0;
+    const v = u ? (u.heal || 0) + (bleeds && u.stopBleed ? 25 : 0) : 0;
     if (v > top) { top = v; best = e.it; }
   }
   return best;
@@ -910,10 +957,14 @@ function stAmbush(raid, S, a, b, dt) {
   const p = nearest(raid, a.x, a.y);
   if (!b.cued && raid.t - b.stT > 1 && dist2(a.x, a.y, p.x, p.y) < 49 * T * T && !raid.map.raySight(a.x, a.y, p.x, p.y)) {
     b.cued = true;
-    raid.emitNoise(a.x, a.y, NOISE.reload, 'reload', a);
-    emit('reload', { a, phase: 'start', clear: true });
+    boltCue(raid, a);
   }
   if (raid.t >= b.phaseEnd) enterInvestigate(raid, a, b, b.stimX, b.stimY, 'step', false, false);
+}
+
+export function boltCue(raid, a) {
+  raid.emitNoise(a.x, a.y, NOISE.reload, 'reload', a);
+  emit('reload', { a, phase: 'start', clear: true });
 }
 
 function enterSearch(raid, a, b, x, y) {
@@ -1013,8 +1064,13 @@ function callHelp(raid, S, a, b) {
   if (a.busy() || (b.tVis && raid.t < b.callAt + 4)) return;      // rather out of his sight, but not for ever
   b.called = true;
   if (!raid.actors.some((o) => freePatrol(a, o, b))) return;
-  S.callT = raid.t + CALL_GAP;
   b.radioT = CALL_TIME; b.burstLeft = 0;
+  radioCall(raid, a);
+}
+
+/** What there is to hear of a call, wherever it was decided. For a while nobody makes another one. */
+export function radioCall(raid, a) {
+  shared(raid).callT = raid.t + CALL_GAP;
   raid.emitNoise(a.x, a.y, CALL_LOUD, 'voice', a);
   emit('radio', { a, phase: 'start' });
   if (dist2(a.x, a.y, raid.player.x, raid.player.y) < 700 * 700) raid.player.hint(raid, '敵が無線で応援を呼んでいる', 'warn', 20);
@@ -1519,7 +1575,7 @@ function patrolRival(raid, S, a, b, dt) {
       hold(raid, a, b, dt);
       const c = b.cont;
       if (c) a.faceTowards(Math.atan2(c.y - a.y, c.x - a.x), dt, b.P.lookTurn);
-      if (raid.t >= b.lootNoiseT) { b.lootNoiseT = raid.t + raid.rng.range(1, 1.6); raid.emitNoise(a.x, a.y, NOISE.search || 110, 'loot', a); }
+      rummage(raid, a);
       if (raid.t >= b.lootEnd) {
         if (c && (c.kind === 'supply' || c.loot)) pocketBest(raid, a, c);
         b.rphase = 'roam'; b.cont = null; b.hasGoal = false; navReset(b);
@@ -1559,14 +1615,21 @@ function patrolRival(raid, S, a, b, dt) {
   }
 }
 
+/** What there is to hear of him while he goes through a box. */
+export function rummage(raid, a) {
+  const b = a.brain;
+  if (raid.t >= b.lootNoiseT) { b.lootNoiseT = raid.t + raid.rng.range(1, 1.6); raid.emitNoise(a.x, a.y, NOISE.search || 110, 'loot', a); }
+}
+
 /** Rivals only pretend to empty ordinary containers. From the supply crate and from the dead they really carry off the best piece. */
-function pocketBest(raid, a, c) {
+export function pocketBest(raid, a, c) {
   const items = (c.grid || c.loot).items;
   if (!items.length || searched(raid, c)) return;
   let k = 0;
   for (let i = 1; i < items.length; i++) if (itemValue(items[i].it) > itemValue(items[k].it)) k = i;
   a.inv.carry.push(items.splice(k, 1)[0].it);   // it is on the corpse if somebody stops them
   if (c.grid) c.total = items.length;
+  emit('pocket', { a, c });
 }
 
 function rivalPickZone(raid, S, a, b) {
@@ -1658,8 +1721,14 @@ function rivalWatch(raid, S, a, b, dt) {
   }
   hold(raid, a, b, dt);
   lookAround(raid, a, b, dt, b.postA, 40 * DEG);
-  if (raid.t >= b.anchorT) { b.anchorT = raid.t + raid.rng.range(7, 13); raid.emitNoise(a.x, a.y, NOISE.step.walk, 'step', a); emit('step', { a, x: a.x, y: a.y, surface: raid.map.surfaceAt(a.x, a.y), mode: 'sneak' }); }
+  if (raid.t >= b.anchorT) { b.anchorT = raid.t + raid.rng.range(7, 13); stepCue(raid, a); }
   if (raid.t >= b.exitT || raid.timeLeft < 60) { b.rphase = 'extract'; b.ex = null; b.hasGoal = false; navReset(b); }
+}
+
+/** He shifts his weight. */
+export function stepCue(raid, a) {
+  raid.emitNoise(a.x, a.y, NOISE.step.walk, 'step', a);
+  emit('step', { a, x: a.x, y: a.y, surface: raid.map.surfaceAt(a.x, a.y), mode: 'sneak' });
 }
 
 function rivalExtract(raid, S, a, b, dt) {
@@ -2204,14 +2273,22 @@ function coverMove(raid, S, a, b, dt) {
 
 // ── aim & fire
 
+/** So many seconds of its way he aims in front of the target. */
+const lead = (a, b, wd, tgt) => Math.sqrt(dist2(a.x, a.y, tgt.x, tgt.y)) / ((wd && wd.speed) || 1400) * b.P.lead;
+
+/** Which way a steady hand of his would point at tgt. The shots of an enemy travel as what they are off it: everybody has the target somewhere else. */
+export function bearing(a, tgt) {
+  const fl = lead(a, a.brain, a.weaponDef(), tgt);
+  return Math.atan2(tgt.y + tgt.vy * fl - a.y, tgt.x + tgt.vx * fl - a.x);
+}
+
 function aim(raid, a, b, dt) {
   const P = b.P;
   const tgt = b.tgt;
   let ax, ay;
   const wd = a.weaponDef();
   if (b.tVis) {
-    const d = Math.sqrt(dist2(a.x, a.y, tgt.x, tgt.y));
-    const fl = d / ((wd && wd.speed) || 1400) * P.lead;
+    const fl = lead(a, b, wd, tgt);
     ax = tgt.x + tgt.vx * fl; ay = tgt.y + tgt.vy * fl;
   } else { ax = b.lkx; ay = b.lky; }
   // small wandering aim error

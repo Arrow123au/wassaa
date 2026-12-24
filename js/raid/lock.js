@@ -84,6 +84,13 @@ export function wearOut(raid, it) {
   raid.onInventoryChanged();
 }
 
+/** One of the others (or somebody, nobody knows any more who: null) has opened it, and so it is open for all. What I have done at it myself was in vain. */
+export function unlockedBy(raid, c, by) {
+  if (raid.unlocking?.c === c) stopUnlock(raid);
+  c.lock.open = true;
+  if (by && !raid.unlocking) emit('unlock', { a: by, phase: 'done', way: 'pick', c });   // (while I am at another one the sound of that goes on: soundscape.js)
+}
+
 export function updateUnlock(raid, dt) {
   const u = raid.unlocking;
   if (!u) return;
