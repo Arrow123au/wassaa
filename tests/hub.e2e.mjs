@@ -178,7 +178,8 @@ async function run(width, height, how) {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.setDefaultTimeout(8000);
-  const press = (sel, o) => phone ? page.locator(sel).tap(o) : page.locator(sel).click(o);
+  /** A finger, or the mouse. After something in a dialog it comes back no faster than people do: where one has just closed, the second half of a double tap is eaten (js/ui/dialog.js noTwin). */
+  const press = async (sel, o) => { await (phone ? page.locator(sel).tap(o) : page.locator(sel).click(o)); if (sel.startsWith('#modal')) await page.waitForTimeout(420); };
   const look = (fn, arg) => page.evaluate(fn, arg);
   // entry animations; on a machine with a lot to do the fade of the tab has not even begun after 260 ms
   const settle = () => page.waitForTimeout(260).then(() => page.waitForFunction(() => !document.querySelector('.hub-pane')?.getAnimations().some((a) => a.playState === 'running')));
