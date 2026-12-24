@@ -106,8 +106,9 @@ export async function fill() {
     if (name === 'left') { r.extracting = { ex: r.extracts[0], t: 3, last: 7 }; H.update(r, 0.016); r.extracting = null; ev.emit('extract_cancel', {}); lines(); }
     if (name === 'exit') { r.extracting = { ex: exit, t: 3, last: 7 }; r.timeLeft = 95; lines(); }
     for (let i = 0; i < 30; i++) H.update(r, 0.016);
-    F.Render.draw(r, 4);   // the view has come to rest where this state wants it (it moves with the size of the screen and with the tip card)
-    for (let i = 0; i < 3; i++) H.update(r, 0.016);
+    for (let i = 0, x = 1e9, y = 1e9; i < 40 && Math.abs(r.cam.x - x) + Math.abs(r.cam.y - y) > 0.3; i++) { x = r.cam.x; y = r.cam.y; F.Render.draw(r, 0.1); }   // the view comes to rest where this state wants it (it moves with the size of the screen, with the tip card and with a fall)
+    for (let i = 0; i < (many ? 20 : 3); i++) H.update(r, 0.016);   // (a tag looks for its place a few times a second)
+    F.Render.draw(r, 0.016);
   };
   window.__clear = () => { if (!H.tipsOpen()) for (let i = 0; i < 80; i++) H.update(r, 0.25); };
 }

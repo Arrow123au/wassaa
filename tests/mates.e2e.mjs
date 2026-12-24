@@ -150,6 +150,18 @@ async function all(page, size) {
   });
   ok(n('whoever lies there: the same seconds everywhere, his pin the largest and never pushed aside by the others; and he is marked where he lies, seen or not'), lies.says.join('|') === '倒れた 26秒,26秒,26秒,26,000|倒れた 10秒,10秒,10秒,9,111'
     && !!lies.place[0] && Math.hypot(lies.place[0][0] - lies.place[2][0], lies.place[0][1] - lies.place[2][1]) <= 3 && lies.place[1] && lies.place[3] && !lies.near[0] && lies.near[1] === 'name' && lies.near[2] === 'block' && lies.dark === 'name' && lies.up.join() === ',none', lies);
+  // whom I can help: no line lies over him, and where there is no room for the last one it waits until I walk away, or until the next raid
+  const care = await run(() => {
+    const T = window.__t, { r, M, H, p } = T, a = M[1], box = () => { const e = document.querySelector('#hud .hud-toasts'); return e.getClientRects().length ? e.getBoundingClientRect() : null; }, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1;
+    const beside = (v) => { r.interactTarget = v ? { type: 'help', obj: a, d: 10, label: a.name + 'を助け起こす' } : null; T.run(0.3); }, say = () => { for (const t of ['一つ目の知らせ', '二つ目の知らせ', '三つ目の知らせ']) H.toast(t, 'info'); }, out = [];
+    T.begin(2); T.put(1, 34, -22); Object.assign(a, { down: true, hp: 0, rest: 26, seenByPlayer: true }); T.run(0.3);
+    say(); beside(true); const b = box(); out.push(!b || b.bottom / z < Math.min(T.at(a)[1], T.at(p)[1]) - 12);
+    if (!b) T.run(5);                                      // (longer than a line lives)
+    beside(false); out.push(!!box() && T.lines().at(-1) === '三つ目の知らせ');
+    beside(true); T.begin(2); H.toast('次のレイドの知らせ', 'info'); T.run(0.1); out.push(!!box());
+    r.interactTarget = null; a.down = false; return [...out, !b];
+  });
+  ok(n('beside whoever can be helped no line lies over him; the last one is back when one walks away, and nothing of it stays for the next raid'), care.slice(0, 3).join() === 'true,true,true', care);
   const room = await run(() => {
     const T = window.__t, { r, M } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, pin = () => T.dbg().mates[0].pin, out = [];
     for (const who of [r.actors.find((a) => a.kind !== 'player' && !a.dead), M[1]]) for (const [dx, dy] of [[1600, 60], [-1600, 40], [60, -1600], [60, 1600]]) {

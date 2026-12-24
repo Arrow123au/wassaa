@@ -196,6 +196,7 @@ const LZ = {
   exX: 0, exR: 0,   // countdown ring: middle, radius
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
+  tcX: 0, tcW: 0, tcB: 0,   // with others in the raid: clock and way out, middle, width, lower edge
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
   bE: 1e9, tileT: 1e9, tileL: 0, tileR: 0,   // … as far down as the weapon card, for the pin of somebody who lies there; upright, the tiles of the controller over that card
 };
@@ -520,7 +521,7 @@ function syncLayout(force) {
     let tcW = tcFit();
     if (tcW < 210) { stW = Math.max(132, stW - (210 - tcW) / 2); tcW = tcFit(); }
     tcW = Math.max(180, tcW);
-    if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; }
+    if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; LZ.tcX = w / 2; LZ.tcW = tcW; LZ.tcB = top + 74; }
     set('--st-w', stW);
     set('--tc-top', top);
     set('--tc-w', tcW);
@@ -596,8 +597,10 @@ function syncLayout(force) {
       colW = Math.min(colW, w / 2 - (k > 0 ? sf.r : sf.l) - 56); colDx = k * (44 + colW / 2);
     }
   }
-  // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock
-  if (helpUp && !portrait && h < 500) exR = clamp((h / 2 - 30 - colTop) / 2, 20, 32);
+  // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock,
+  // and in the lowest windows, where they would lie on the two of them there, beside them
+  const above = h / 2 - 30 - colTop, aside = helpUp && !portrait && above < 40;
+  if (helpUp && !portrait && h < 500) exR = aside ? 28 : Math.min(32, above / 2);
   const upTo = mine ? 18 : helpUp && !portrait ? exR + 4 : 0;
   if (upTo) exY = colTop + upTo;
   LZ.sL = sf.l; LZ.sR = w - sf.r;
@@ -609,7 +612,7 @@ function syncLayout(force) {
   set('--ex-y', exY);
   // the countdown and its words: in the middle, or as far aside as the buttons ask for
   const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
-  const exX = Math.min(w / 2, exRt - RING_WORDS);
+  const left = w / 2 - 72 - RING_WORDS, exX = !aside ? Math.min(w / 2, exRt - RING_WORDS) : left > exL + exR ? left : Math.min(w / 2 + 72 + exR, exRt - RING_WORDS);
   LZ.exX = Math.max(exL + exR, exX); LZ.exR = exR;
   set('--ex-x', LZ.exX);
   set('--ex-w', Math.max(60, exRt - LZ.exX - exR - 10));   // what is left beside the ring for the name of the exit
@@ -676,7 +679,8 @@ function matesUpright(w, sf, y, right) {
   const x = sf.l + 12, wide = Math.min(300, 2 * (right - w / 2)), beside = w / 2 - wide / 2 - 8 - x, slim = mates > 1 && beside < 150;
   const tw = slim ? Math.min(GUIDE_SLIM, right - x - 8 - MATES_LEAST) : wide;
   root.classList.toggle('tc-slim', slim);
-  root.style.setProperty('--tc-x', Math.round(slim ? right - tw / 2 : w / 2) + 'px');
+  LZ.tcX = Math.round(slim ? right - tw / 2 : w / 2); LZ.tcW = tw; LZ.tcB = y + 74;
+  root.style.setProperty('--tc-x', LZ.tcX + 'px');
   Mates.layout(x, y, Math.min(MATES_W, slim ? right - tw - 8 - x : mates > 1 ? beside : w / 2 - 62 - x));   // 62: half the clock while the white tide takes its toll
   return tw;
 }
@@ -742,14 +746,14 @@ function applyColTop(anew = false) {
  * Keep the tips + toasts (+ feed) column inside its band: drop the oldest lines (never the newest toast);
  * if the newest toast still does not fit, or a countdown or message holds the head of an upright column and leaves too little
  * room, the tip card steps aside (its timer pauses) until they are gone.
- * With somebody beside me whom I can help even the newest toast waits if it would lie over us.
+ * With somebody beside me whom I can help even the newest toast is kept back if it would lie over us.
  * Measures the column (one layout read) only when its content or the band changed, never per frame.
  */
-let loose = false, held = false;
+let loose = false, kept = false;
 function fitColumn() {
   if (!E.col) return;
   const lim = Math.min(LZ.colMax, careY) - LZ.colTopCur;
-  if (held) { held = false; show(E.toasts, true); }
+  if (kept) { kept = false; show(E.toasts, true); }
   if (tipYield && tips && tipIdx >= 0) { tipYield = false; show(E.tip, true); }   // try the card again
   if (loose) { loose = false; E.toasts.classList.remove('loose'); snug(); }
   let h = E.col.offsetHeight;
@@ -761,7 +765,7 @@ function fitColumn() {
     if (best) { best.el.remove(); list.splice(list.indexOf(best), 1); }
     else if (tips && !tipYield && !E.tip.hidden && (toasts.length || LZ.colTopCur > LZ.colTop)) { tipYield = true; show(E.tip, false); }
     else if (!loose && toasts.length) { loose = true; E.toasts.classList.add('loose'); snug(); }   // a tall toast on a small phone: its lines may end inside a phrase
-    else if (!held && toasts.length && careY < 1e9) { held = true; show(E.toasts, false); }
+    else if (!kept && toasts.length && careY < 1e9) { kept = true; show(E.toasts, false); }
     else break;
     h = E.col.offsetHeight;
   }
@@ -783,7 +787,7 @@ function colHit(x, y, hw, hh) {
   for (let i = 0; i < colN; i++) if (dx + hw > colL[i] - 4 && dx - hw < colR[i] + 4 && y - hh < LZ.colTopCur + colB[i] + 4) return true;
   return false;
 }
-/** With a beside me whom I can help, or am helping (null: nobody), the lines keep above the two of us: above the ring of his time and my head; and while I help above his seconds, below which stands my work. */
+/** a: whom I can help, or am helping (null: nobody). The lines keep above the two of us: above the ring of his time and my head, and while I help also above his seconds (my work stands below us). */
 function roomFor(a, p) {
   const c = a && camOf(cur), y = c && c.zoom > 0 ? c.vh / 2 + (Math.min(a.y - 34, p.y - 20) - c.y) * c.zoom - (cur.helping ? 35 : 4) : 1e9;
   if (Math.abs(y - careY) < 6) return;                 // the view glides
@@ -1589,6 +1593,7 @@ function addLine(list, box, max, text, kind, life, icon, html) {
   list.push({ el, t: 0, life, msg: text, n: 1, born: ++lineSeq });
   while (list.length > max) { const o = list.shift(); o.el.remove(); }
   snug([list[list.length - 1]]);
+  if (mates && box === E.feed && !feedInCol) while (list.length > 1 && box.offsetHeight > FEED_ROWS) list.shift().el.remove();      // a line about one of the others may take two rows: the band ends above the column
   if (box === E.toasts || feedInCol) fitColumn();
 }
 
@@ -2744,7 +2749,7 @@ function resetCaches() {
   gEx = null; gNone = null; gStatus = ''; gLabel = null; gDist = -1; gInside = null; gRot = -1; gIdx = -1; gN = -1; gSel = -1; gManual = false;
   wW = undefined; wG = wId = null; wMag = -1; wMagMax = 0; wLow = null; wRes = -2; wAmmoId = undefined; wAct = -1; wProg = -1; wSlots = -1; wCond = -2; nameT = 0;
   pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
-  lkOn = helpUp = held = false; careY = 1e9; lkProg = lkSec = -1; lkWay = '';
+  lkOn = helpUp = false; careY = 1e9; lkProg = lkSec = -1; lkWay = '';
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
   endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null; promptAway = promptHush = false;
   flOn = false; flX = flY = flRot = flDist = -1;
@@ -2772,7 +2777,8 @@ function resetDom() {
 
 /** What matesui.js uses of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), lines: colHit, fit: fitColumn,
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
+  words: (x, y, hw, hh) => colHit(x, y, hw, hh) || (y - hh < LZ.tcB && Math.abs(x - LZ.tcX) < hw + LZ.tcW / 2),
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
@@ -2896,7 +2902,7 @@ export const HUD = {
     updateCenter(raid, dt);
     updateLock(raid);
     updateTints(raid, p, dt);
-    if (!overlayOpen(raid)) tickLines(toasts, dt);   // a message under the loot screen or the map waits to be read
+    if (!overlayOpen(raid) && !kept) tickLines(toasts, dt);   // a message under the loot screen or the map waits to be read, and so does one that is kept back
     tickLines(feeds, dt);
     tickIntroTips(raid, dt);
     if (raid.state === 'play' && !raid.paused) scanNoises(raid);

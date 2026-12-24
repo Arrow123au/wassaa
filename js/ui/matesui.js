@@ -235,10 +235,11 @@ function onSomebody(x, y, hw, hh, n) {
 /* ------------------------------------------------------------------------------------------------ pins at the edge */
 const halfW = (m, bare = m.bare) => (m.a.down ? (bare ? DOWN_BARE : DOWN_W) : bare ? PIN_BARE : PIN_W), halfH = (m, bare = m.bare) => (m.a.down ? (bare ? DOWN_BARE : DOWN_H) : bare ? PIN_BARE : PIN_H);
 const touches = (o, ox, oy, x, y, hw, hh) => Math.abs(x - ox) < hw + 2 + halfW(o) && Math.abs(y - oy) < hh + 2 + halfH(o);
+/** Does a box of half size hw × hh at (x, y) touch the list? */
+const onList = (x, y, hw, hh) => listOn && x + hw > place.x - 4 && x - hw < place.x + place.w + 4 && y + hh > place.y - 4 && y - hh < place.y + el.h + 4;
 /** Would a pin of half size hw × hh at (x, y) cover somebody in sight, the list or another pin? passing: he is on his way through there, and keeps off all the others as they are drawn. */
 function pinTaken(m, x, y, hw, hh, passing = false) {
-  if (onSomebody(x, y, hw, hh, seenN)) return true;
-  if (listOn && x + hw > place.x - 4 && x - hw < place.x + place.w + 4 && y + hh > place.y - 4 && y - hh < place.y + el.h + 4) return true;
+  if (onSomebody(x, y, hw, hh, seenN) || onList(x, y, hw, hh)) return true;
   for (const o of mates) if (o.a.down && o.shown && Math.abs(x - o.tagX) < hw + wideOf(o) + 4 && Math.abs(y - o.tagY) < hh + TAG_H + 3) return true;      // the words at whoever lies there
   for (const o of turnOf) {
     if (o === m) { if (passing) continue; return false; }   // whoever chose before him has his place already
@@ -371,7 +372,7 @@ function costOf(i, up, dx, bare, cam, p) {
   const over = (o, r) => Math.abs(o.x - x) < hw + r && Math.abs(o.y - y) < hh + r, px = (x - cam.x) * z + cam.vw / 2, py = (y - cam.y) * z + cam.vh / 2;
   let n = (up ? a.y - p.y > 14 : p.y - a.y > 14) ? 1 : 0;   // rather not between him and the runner
   if (over(p, 13)) n += 4;
-  if (env.control(px, py, half, TAG_H) || env.lines(px, py, half, TAG_H)) n += 5;
+  if (env.control(px, py, half, TAG_H) || env.words(px, py, half, TAG_H) || onList(px, py, half, TAG_H)) n += 5;
   for (const o of raid.actors) {
     if (o === a || o === p || !o.seenByPlayer || o.dead) continue;
     if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - x) < hw + 13 && y - o.y < hh + 13 && o.y - y < hh + 12 + FOE_MARK / z) n += 6;
@@ -382,7 +383,7 @@ function costOf(i, up, dx, bare, cam, p) {
   }
   return n;
 }
-const SLIDE = [0, 22, -22, 44, -44, 66, -66];             // px that the words at whoever lies there may stand beside him
+const SLIDE = [0, 22, -22, 44, -44, 66, -66, 88, -88];           // px that the words at whoever lies there may stand beside him
 /** His seconds are what counts: they stand beside him where there is something above and below, and rather without his name than under it. If they had to be under a button they go: the list has them. */
 function slide(i, cam, p) {
   const m = mates[i], up0 = m.tagUp, dx0 = m.tagDx;
@@ -390,7 +391,7 @@ function slide(i, cam, p) {
   for (let bare = 0; bare < 2; bare++) {
     let least = costOf(i, up0, dx0, bare > 0, cam, p) + Math.abs(dx0) / 50 - 0.5;      // it stays unless another place is clearly better
     m.tagUp = up0; m.tagDx = dx0;
-    for (let k = 0; k < 2 * SLIDE.length; k++) {
+    for (let k = 0; least > 0 && k < 2 * SLIDE.length; k++) {
       const dx = SLIDE[k >> 1], up = !(k & 1), n = costOf(i, up, dx, bare > 0, cam, p) + Math.abs(dx) / 50;
       if (n < least) { least = n; m.tagUp = up; m.tagDx = dx; }
     }
@@ -426,7 +427,7 @@ function chooseSides(p) {
 function inTheWay(x, y, hw) {
   const mouse = Input.state.mouse;
   if (mouse && mouse.active && Math.abs(mouse.x / UI.z - x) < hw + 18 && Math.abs(mouse.y / UI.z - y) < 34) return true;
-  return env.control(x, y, hw, TAG_H) || env.lines(x, y, hw, TAG_H) || onSomebody(x, y, hw, TAG_H, foeN);
+  return env.control(x, y, hw, TAG_H) || env.words(x, y, hw, TAG_H) || onSomebody(x, y, hw, TAG_H, foeN);
 }
 
 /**
@@ -467,7 +468,7 @@ export const Mates = {
   /**
    * A raid begins. Its others get their elements here; without any nothing is made.
    * @param {object} r raid
-   * @param {object} e what the HUD lends: { root, under, column, clock, view (window of the chart), free (LZ), svg, SX, ROT, OPA, camera(raid), taken(x, y, hw, hh), control(x, y, hw, hh),
+   * @param {object} e what the HUD lends: { root, under, column, clock, view (window of the chart), free (LZ), svg, SX, ROT, OPA, camera(raid), taken(x, y, hw, hh), control(x, y, hw, hh), words(x, y, hw, hh),
    *   standsAt(actor, x0, y0, x1, y1, m), toast(text, kind), line(hard, key, cls, picture, html), fit() }
    * @returns {number} how many others there are
    */
