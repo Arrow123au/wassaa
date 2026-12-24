@@ -177,6 +177,13 @@ test('if the host is lost between a hit and the death, whoever takes over keeps 
   }
 });
 
+test('the host goes right after he has said whose kill it was, and the one whose it was has no line for some seconds: whoever takes over says it again', () => {
+  const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100 } }), i = target(w, { by: 2, hp: 60, armor: null }), see = watch(w, i), [h, next, s] = w.pages;
+  w.run(1); s.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); assert.notEqual(w.until(() => see('fall').length, 3), null); s.bot = null; s.input.state.fire = false; w.run(0.1); s.room.cut(true);
+  assert.notEqual(w.until(() => see('death', 1).length, 2), null); h.on = false; h.room.leave(); w.run(4); assert.deepEqual([see('death', 0)[0].by, see('death', 1)[0].by, next.raid.world, total(s.raid)], [2, 2, 'own', 0]); s.room.cut(false); w.run(3);
+  assert.deepEqual([s.raid.world, total(s.raid), total(next.raid), see('rise').length], ['shown', 1, 0, 0]);
+});
+
 test('whoever takes over knows how much everybody has done, and when the next ones come', () => {
   const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100 } }), i = target(w, { by: 2, hp: 600, armor: null }), foe = w.pages.map((p) => p.raid.enemies[i]);
   w.pages[0].raid.nextReinforce = w.pages[0].raid.t + 60; w.run(1); w.pages[2].bot = shoots((r) => r.enemies[i], (p, a) => a.dealt[2] < 250); w.run(3); const hp = foe[0].hp, due = w.pages[0].raid.nextReinforce; w.pages[0].on = false; w.run(5);

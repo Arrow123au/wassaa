@@ -171,7 +171,7 @@ function checks(w, say) {
       if (tie) g.co.world.things.forEach((t, k) => { const o = h.co.world.things[k]; same(' thing' + k, () => t.is() !== o.is() && h.raid.state === 'play', 8, () => t.type + ' ' + t.n + ' is ' + (t.is() ? 'open' : 'closed') + ' here only'); });
       if (plays(g)) for (const q of w.pages) if (q !== g && q.raid) {
         const a = g.raid.party[q.me], life = lifeOf(q), here = a.dead ? 'dead' : a.left ? 'left' : a.down ? 'down' : 'up', fine = q.closed || q.hung ? w.now() > q.shaky && a.left | a.dead : there(q);
-        lasts(g.me + ' life' + q.me, (q.closed || there(q)) && life !== here, q.closed || q.hung ? 60 : 8, () => who(q) + ' is ' + here + ', but ' + life, g);
+        lasts(g.me + ' life' + q.me, (q.closed ? !q.co.alone : there(q)) && life !== here, q.closed || q.hung ? 60 : 8, () => who(q) + ' is ' + here + ', but ' + life, g);
         lasts(g.me + ' mate' + q.me, fine && plays(q) && life === 'up' && here === 'up' && Math.hypot(a.x - q.raid.player.x, a.y - q.raid.player.y) > 6 * T, 4, () => who(q) + ' stands ' + Math.round(Math.hypot(a.x - q.raid.player.x, a.y - q.raid.player.y) / T) + ' m from where he is', g);
       }
     }

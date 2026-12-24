@@ -187,8 +187,8 @@ export class World {
     const foe = this.foe(a);
     if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), x: a.x, y: a.y });
   }
-  /** Where those lie who have died in the last s seconds. That they are dead is in every message, but not where; and who was away, or had another host, may not know. */
-  bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, null); }
+  /** Where those lie who have died in the last s seconds, and whose work it was. That they are dead is in every message, but not that; and who was away, or had another host, may not know. */
+  bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, a.slayer); }
   /** An enemy has fired. Whom he aims at everybody sees somewhere else, so what counts is how far off him it goes. */
   shot(a) {
     const foe = this.foe(a);
