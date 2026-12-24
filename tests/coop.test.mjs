@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { COOP, RAID, TILE, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
+import { MAPS } from '../js/data/maps.js';
 import { TRAITS } from '../js/data/traits.js';
 import { allItems } from '../js/game/inventory.js';
 import { partFits } from '../js/game/gun.js';
@@ -67,6 +68,7 @@ test('they come more often, and a second rival with them', () => {
 });
 
 test('with every wave comes a patrol of wardens: together, from out of sight, to make its round where one of the people is', () => {
+  for (const map in MAPS) { const [none, alone, two, three, four] = COOP.patrol[map] || []; assert.ok(none === 0 && alone === 0 && two > 0 && three >= two && four >= three, map + ' has patrols of its own size: measure them (tools/coplay.mjs)'); }
   for (const map of PLACES) for (const n of [1, 2, 3, 4]) {
     const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[map][n], WAVES = 12, cap = foes(r).filter((a) => a.faction === 'warden').length + Math.ceil(3 * most); let sent = 0;
     alone(r);
