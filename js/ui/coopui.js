@@ -206,13 +206,14 @@ const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた
 const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
 
 /** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. What counts is the time
- *  together: whoever goes on alone has no line that could be judged. And if it has not come back by the end, that says it all. */
+ *  together: whoever goes on alone has no line that could be judged. And if my own has not come back, that says it all. */
 function verdict({ line }) {
-  const { rtt, rate, often, lost, secs } = line;
-  if (lost) return ['bad', '回線が切れた。|一緒に遊ぶのは|難しい'];
+  const { rtt, rate, often, gone, secs } = line;
+  if (gone === 'mine') return ['bad', '回線が切れた。|一緒に遊ぶのは|難しい'];
   if (!rtt || secs < GOOD.after) return ['', '短すぎて、|回線の良し悪しは|わからない'];
   if (rtt > GOOD.slow) return ['bad', '回線が遅すぎる。|一緒に遊ぶには|向かない'];
   if (often >= GOOD.gaps || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。|一緒に遊ぶのは|難しい'];
+  if (gone) return ['slow', '仲間の通信が|途中で切れた。|ページを閉じたのでなければ、|回線が悪い'];
   return rtt > GOOD.rtt ? ['slow', '回線が遅い。|遊べるが、|敵が遅れて動く'] : ['good', '回線は良い。|これなら|一緒に遊べる'];
 }
 function walkHTML(w) {
@@ -274,7 +275,7 @@ function roomsHTML(v) {
     (r.state === 'version' ? ph('どちらもページを|開き直す') : ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('');
 }
 function listFoot(v) {
-  if (v.state !== 'list') return button('stop', 'やめる');
+  if (v.state !== 'list') return button('stop', 'やめる', 'ghost') + button('make', '部屋を作る', '', true);      // where it was: making a room takes a second, and who taps once more in it wants the room
   const open = v.rooms.some((r) => r.state === 'open');          // then the rooms are what one looks at
   return '<button class="btn ghost" type="button" data-close>閉じる</button>' + button('make', '部屋を作る', open ? '' : 'primary', v.line !== 'ok');
 }

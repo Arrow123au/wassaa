@@ -29,10 +29,10 @@ export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'v
   };
   bus.on((m) => {
     if (!alive || m.peer === peer || m.room !== name || rand() < n.loss) return;
-    const t = clock.now(), hangs = n.stall && rand() < n.stall ? n.stallMs * (0.5 + rand()) : 0, line = n.oneLine ? '' : m.peer;
-    const when = Math.max((due.get(line) || 0) + 0.01, t + n.latency - n.jitter * Math.log(1 - rand() * 0.999) + hangs);     // nothing overtakes on a line
-    due.set(line, when);
-    clock.after(when - t, () => {
+    const t = clock.now(), hangs = n.stall && rand() < n.stall ? n.stallMs * (0.5 + rand()) : 0, from = n.oneLine ? '' : m.peer, line = due.get(from) || { at: 0, q: [] };
+    line.at = Math.max(line.at + 0.01, t + n.latency - n.jitter * Math.log(1 - rand() * 0.999) + hangs); line.q.push(m); due.set(from, line);
+    clock.after(line.at - t, () => {
+      const m = line.q.shift();                                  // nothing overtakes on a line; a browser's timer counts whole ms, and two of them may come the wrong way round
       if (!alive || !online || silent) return;
       if (m.k === 'bye') { if (others.delete(m.peer)) tell(); return; }
       const fresh = !others.has(m.peer);

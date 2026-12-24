@@ -85,7 +85,7 @@ const median = (l) => (l.length ? Float64Array.from(l).sort()[l.length >> 1] : 0
 /** One of the others: a, his figure, and m, what the line knows of him. */
 const other = (a, m, now) => ({
   a, m, look: null, guns: '', spent: null, stuck: 0,             // what he wears; the state in which he has just shot or thrown; s for which something has been in his way
-  lost: false, out: false,                                       // has it been said that nothing is heard of him; has he said himself that he is out
+  lost: false, broke: false, out: false,                         // has it been said that nothing is heard of him; was I listening when he fell silent; has he said himself that he is out
   last: now, n: 0, secs: 0, gaps: 0, aside: false,               // his newest message, how many there were, in how many seconds, and silences of more than 1 s; was he away before it, or I
 });
 const inRaid = (o) => !o.a.dead && !o.a.left;
@@ -103,7 +103,7 @@ export class CoRaid {
     this.awake = this.before = now; this.day = this.began = date();      // since when I listen; the frame before this one, by both clocks
     this.due = 0; this.was = { now, day: this.day };             // how late it is in the raid if nobody sleeps (time), and when that was
     this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
-    this.cuts = 0; this.rtts = []; this.timed = -Infinity;       // how often my own line was gone; ms there and back, once a second
+    this.cuts = 0; this.torn = false; this.rtts = []; this.timed = -Infinity;                 // how often my own line was gone, and has it cost me the others; ms there and back, once a second
     raid.world = me === 0 ? 'own' : 'shown';
     raid.line = { state: 'ok', rtt: 0, trial: raid.trial };
     this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead) });
@@ -193,7 +193,7 @@ export class CoRaid {
     line.state = state === 'cut' || this.alone ? state : 'ok';
     if (line.state === was) return;
     if (state !== 'cut') this.awake = link.now; else if (this.others.some((o) => o.m.heard > this.awake)) this.cuts++;      // (a page that has just woken up has no line yet: it has not been cut off)
-    if (this.alone) for (const o of this.others) if (inRaid(o)) this.leave(o, 'lost');       // nobody comes back from now on, so nobody stands about
+    if (this.alone) for (const o of this.others) if (inRaid(o)) { this.torn = true; this.leave(o, 'lost'); }     // nobody comes back from now on, so nobody stands about
     emit('mate', { phase: state === 'cut' ? 'cut' : this.alone ? 'solo' : 'joined' });
   }
 
@@ -216,11 +216,11 @@ export class CoRaid {
     if (a.dead || o.out) return;
     if (mute < SILENT && m.heard > this.awake) {
       if (a.left) { a.left = this.empty = false; a.gone = ''; if (!raid.actors.includes(a)) raid.actors.unshift(a); }
-      if (o.lost) { o.lost = false; tell('found'); }
+      if (o.lost) { o.lost = o.broke = false; tell('found'); }
     }
     const late = raid.trial && raid.timeLeft < 3;                // (then the time is up for all of them, and nobody has left the others)
     if (s?.life === 'dead') { raid.kill(a, null); a.doing = ''; a.silent = 0; tell('dead'); this.anybody(); return; }
-    if (mute > 1 && this.elsewhere(o)) { o.out = true; o.lost = false; this.leave(o, 'quit'); if (!late) { tell('quit'); this.anybody(); } return; }
+    if (mute > 1 && this.elsewhere(o)) { if (a.left) return; o.lost = o.broke = false; this.leave(o, 'quit'); if (!late) { tell('quit'); this.anybody(); } return; }
     if (s?.life === 'out') {
       const ex = raid.extracts[s.exit];
       o.out = true; this.leave(o, ex ? 'out' : 'quit');
@@ -235,16 +235,17 @@ export class CoRaid {
     if (a.left || raid.line.state !== 'ok' || !this.link.up) return;                             // (without a line it is me of whom nobody hears)
     // Whoever has put his page away says nothing, and stands there as long as the room knows it. Whoever comes back after all is there again (above).
     if (mute > CLOSED && mute > (this.known(a) ? (away ? Infinity : GONE) : away ? ASLEEP : CLOSED)) { this.leave(o, away ? 'quit' : 'lost'); if (away) tell('quit'); this.anybody(); }
-    else if (mute > LOST && !away && !o.lost) { o.lost = true; tell('lost'); }
+    else if (mute > LOST && !away && !o.lost) { o.lost = true; o.broke = m.heard > this.awake; tell('lost'); }     // (if I was away myself, he may just as well have gone home meanwhile)
   }
   /** Whom the room has there now, with what he says. */
   peer(a) { const label = this.link.seats[a.seat]; return this.room.peers().find((p) => p.peer === label); }
   known(a) { return !!this.peer(a); }
-  /** Is he back in the room, or out on another raid? He has said so at the end, but my page slept: then nothing more would come, and he would stand there for ever. */
+  /** Is he back in the room, or out on another raid? He has said so at the end, but my page slept: then nothing more would come, and he would stand there for ever.
+   *  Only his own word counts (`v`: lobby.js says it in everything, and link.js takes it away): whoever has just come back on the line may have none yet. */
   elsewhere({ a, m }) {
     const d = m.at !== null && this.link.up && this.peer(a)?.presence;
     if (!d) return false;
-    if (typeof d.p !== 'string') return true;
+    if (typeof d.p !== 'string') return typeof d.v === 'string';
     const { follow } = decode(d);
     return !!follow && follow.raid !== this.link.raid;
   }
@@ -320,13 +321,13 @@ export class CoRaid {
     if (line.rtt) this.rtts.push(line.rtt);
   }
   /** For the summary after a walk: ms there and back (the slowest of them, as it was most of the time), messages a second from each, how often somebody was silent for more
-   *  than 1 s, and that a minute; for how many s somebody else was there; and whether somebody's line has not come back. */
+   *  than 1 s, and that a minute; for how many s somebody else was there; and who has gone without a word and not come back: 'mine' my own line, 'his' somebody else, whose
+   *  line may have broken, or who may have closed his page: that cannot be told apart, and so it is not counted. */
   report() {
     const { others, cuts } = this, sum = (k) => others.reduce((n, o) => n + o[k], 0), all = sum('secs'), secs = Math.max(0, ...others.map((o) => o.secs)), often = (n, s) => n / Math.max(1, s / 60);
-    const gone = (o) => o.lost || o.a.gone === 'lost';
     return {
-      rtt: median(this.rtts), rate: all > 1 ? Math.round(10 * sum('n') / all) / 10 : 0, secs, lost: others.some(gone),
-      gaps: Math.max(cuts, ...others.map((o) => o.gaps + (gone(o) ? 1 : 0))), often: Math.max(often(cuts, secs), ...others.map((o) => often(o.gaps, o.secs))),
+      rtt: median(this.rtts), rate: all > 1 ? Math.round(10 * sum('n') / all) / 10 : 0, secs, gone: this.torn ? 'mine' : others.some((o) => o.broke) ? 'his' : '',
+      gaps: Math.max(cuts, ...others.map((o) => o.gaps)), often: Math.max(often(cuts, secs), ...others.map((o) => often(o.gaps, o.secs))),
     };
   }
 }

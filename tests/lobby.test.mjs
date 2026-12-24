@@ -789,7 +789,19 @@ both('whoever is ready but never answers, or is ready and is not, holds nobody u
       if (a.lobby.state !== 'room') return;
       if (a.lobby.ask) free = now + 2000; else if (now > free && a.lobby.go()) tries++;            // he reads what has gone wrong, and tries again
     });
-    assert.deepEqual([tries, a.raids.length, b.raids.length], [3, 1, 1], 'twice he is asked, then they go without him'); assert.deepEqual(sameRaid([a, b]).seats.length, 2);
+    assert.deepEqual([tries, a.raids.length, b.raids.length], [3, 1, 1], 'three times he is asked, then they go without him, and nobody has to press again'); assert.deepEqual(sameRaid([a, b]).seats.length, 2);
+  }
+});
+
+both('whoever had a bad moment twice, and is there again, is taken along', async (o) => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const t = await together(3, { ...o, seed }), [a, , c] = t.pages; await allReady(t);
+    for (let i = 0; i < 2; i++) {
+      for (const r of c.rooms) r.cut(true, true); c.asleep = true;
+      a.lobby.go(); await t.run(8600); c.asleep = false; for (const r of c.rooms) r.cut(false, true); await t.run(4000);
+      assert.equal(a.raids.length, 0, 'seed ' + seed); await allReady(t); await t.run(1000);
+    }
+    assert.equal(a.view().step.what, 'go'); a.lobby.go(); await t.run(3000); assert.deepEqual(t.pages.map((p) => p.raids.length), [1, 1, 1], 'seed ' + seed);
   }
 });
 

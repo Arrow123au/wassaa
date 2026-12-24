@@ -84,12 +84,13 @@ const TWIN = 400, SPOT = 48;                                     // ms and px: s
  */
 export function noTwin(e) {
   if (!e.detail) return;                                         // a key or a script; the ring has a pause of its own (padnav.js)
-  const eat = (b) => {
-    if (!b.detail || b.timeStamp - e.timeStamp > TWIN || Math.hypot(b.clientX - e.clientX, b.clientY - e.clientY) > SPOT) return;
+  const off = () => removeEventListener('click', eat, true), eat = (b) => {
+    if (!b.detail) return;
+    if (b.timeStamp - e.timeStamp > TWIN || Math.hypot(b.clientX - e.clientX, b.clientY - e.clientY) > SPOT) { off(); return; }      // he has gone on to something else
     b.preventDefault(); b.stopImmediatePropagation();
   };
   addEventListener('click', eat, true);
-  setTimeout(() => removeEventListener('click', eat, true), 3000);      // long enough for a slow device: the time that counts is that of the taps
+  setTimeout(off, 3000);                                         // long enough for a slow device: the time that counts is that of the taps
 }
 
 /** The dialog itself: resolves with the value of the button pressed. Escape gives `out`; without one a button has to be chosen. */

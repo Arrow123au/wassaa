@@ -42,7 +42,8 @@ const CLAIM = 1500, TIE = 1000, CROWD = 1000;                    // ms without a
 const TAKEN = 1000, SETTLE = 700, FOUND = 4000, JOIN = 12000;    // ms until a new code is free; a room is seen as a whole; there is no such room; there is no line
 const AGREE = 8000, BOUND = 15000, ALONE = 3000, NAP = 3000;     // ms for all to answer; an answer binds; the same without the one who asked; without a tick: I have slept
 const WAIT = 20000, REGAIN = 10000, ROLE = 1500;                 // ms not ready until the others may go without him; between two times that the role comes back; so long mine, its loss is worth a word
-const HAND = 150, VAIN = 3, DEAF = 60000;                        // ms between the signal and my own first step; so many questions that came to nothing, and I am asked again whether I am ready; twice without an answer in this time, and he holds up nobody
+const HAND = 150, VAIN = 4;                                      // ms between the signal and my own first step; so many questions that came to nothing, and I am asked again whether I am ready
+const DEAF = 60000, TIMES = 3;                                   // so often without an answer in this time, and the others set off without him
 const REFUSED = 3000, NEVER = 20000, TOLD = 12000;               // ms in which the platform takes no word of mine: nobody can see me; without any line since the sheet was opened; that it says who has the role now
 const TOP = 9999, LAP = 1 << 16;                                 // the highest claim (from there on the label decides); the numbers of the starts go round
 const EVER = -1e12, BEFORE = 5000;                               // here since before I came; ms after which a walker whom I have not seen until then was not
@@ -146,11 +147,8 @@ export class Lobby {
   /** The people as they are shown, the maker in front: so two who came almost a second apart see the same list, whichever of them each page takes for the
    *  first. And no more than there are places: a fifth has only not gone yet, and nobody waits for him or asks him. */
   shown(crew) { const lead = this.maker(crew); return (lead ? [lead, ...crew.filter((p) => p !== lead)] : crew).slice(0, MOST); }
-  /** Whom nobody has to wait for as long as anybody else is ready: not ready for so long, or twice without an answer to my question. */
-  rest(t, crew) {
-    const others = this.shown(crew).filter((p) => p !== this.self && !p.raid), spent = (p) => (this.deaf.get(p.id) || []).filter((at) => t - at < DEAF).length > 1;
-    return others.some((p) => p.r && !spent(p)) ? others.filter((p) => spent(p) || (!p.r && t - p.idle > WAIT)) : [];
-  }
+  /** Whom nobody has to wait for as long as anybody else is ready: not ready for so long. */
+  rest(t, crew) { const others = this.shown(crew).filter((p) => p !== this.self && !p.raid); return others.some((p) => p.r) ? others.filter((p) => !p.r && t - p.idle > WAIT) : []; }
   /** How somebody is called here: by his call sign, or by his place. */
   called(p, crew) { return (p && p.n) || NAMELESS + (this.shown(crew).indexOf(p) + 1 || ''); }
   opens(p, map) { return !!(p.q >> this.maps.indexOf(map) & 1); }
@@ -199,13 +197,13 @@ export class Lobby {
   pick(map) { if (this.state === 'room' && this.self.mk && !this.ask && this.opens(this.self, map)) { this.map = map; this.speak(this.now()); } }
   rename(name) { this.self.n = cleanName(name); this.speak(this.now()); }
 
-  /** The maker's question to everybody here. */
-  go() {
-    const t = this.now(), me = this.self, crew = this.state === 'room' ? this.crew(t) : [];
+  /** The maker's question to everybody here. without: whom I do not ask once more (fail) */
+  go(without = []) {
+    const t = this.now(), me = this.self, all = this.state === 'room' ? this.crew(t) : [], crew = all.filter((p) => !without.includes(p.id));
     if (!crew.length || !['go', 'rest'].includes(this.step(t, crew).what)) return false;
     // A number that nobody here can take for an old one, and not that of a raid in which somebody is still out
-    let i = crew.reduce((n, o) => (o.i !== null && (n === null || newer(o.i, n)) ? o.i : n), null) ?? 0;
-    do i = (i + 1) % LAP; while (crew.some((o) => o.no === (i & 63) || (o.i !== null && stale(i, o.i))));
+    let i = all.reduce((n, o) => (o.i !== null && (n === null || newer(o.i, n)) ? o.i : n), null) ?? 0;
+    do i = (i + 1) % LAP; while (all.some((o) => o.no === (i & 63) || (o.i !== null && stale(i, o.i))));
     // The first seat moves the enemies: a PC or tablet rather than a phone, which darkens and changes to other apps
     const rest = this.rest(t, crew), p = this.shown(crew).filter((o) => !o.raid && (o === me || (o.r && !rest.includes(o)))).sort((a, b) => a.d - b.d || (b === me) - (a === me)).map((o) => o.id);
     this.ask = { g: { i, m: this.map, s: 1 + Math.floor(this.rand() * (2 ** 31 - 1)), p, t: 1 }, until: t + AGREE };
@@ -319,9 +317,11 @@ export class Lobby {
     else if (t > this.ans.until) this.told('deaf', [g.p.indexOf(from)], g, crew);
   }
   fail(what, seats, crew) {
-    const { g } = this.ask, t = this.now();
-    if (what === 'deaf') for (const s of seats) this.deaf.set(g.p[s], [...(this.deaf.get(g.p[s]) || []).slice(-1), t]);
+    const { g } = this.ask, t = this.now(), mute = what === 'deaf' ? seats.map((s) => g.p[s]).filter((id) => id !== this.self.id) : [];
+    for (const id of mute) this.deaf.set(id, [...(this.deaf.get(id) || []).filter((at) => t - at < DEAF), t].slice(-TIMES));
     this.y = { i: g.i, w: what, p: seats }; this.told(what, seats, g, crew);
+    // It is always the same one, whether his line is bad or his page is not honest: he has had his chances, and the others need not press once more
+    if (mute.length && mute.every((id) => this.deaf.get(id).length >= TIMES)) this.go(mute);
   }
   told(what, seats, g, crew) {
     // My own question said that I am ready; I may want something else now. And nobody can hold me here with one question after the other

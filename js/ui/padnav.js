@@ -21,6 +21,7 @@ const PRESS_FIRST = 430, PRESS_NEXT = 95;                                 // …
 const STICK_ON = 0.55, STICK_OFF = 0.35;
 const SCROLL = 1500;                                                      // px a second with the right stick pushed all the way
 const EDGE = 14;                                                          // px that a thing brought into view keeps from the edge
+const TWIN = 450;                                                         // ms in which what lay under a dialog is not pressed, unless the ring has been moved there (a finger: dialog.js noTwin)
 const SETTLE = 280, SURPRISE = 700, QUIET = 500;                          // ms a dialog takes no press: one the player asked for; one that came by itself, and then until so long after the last press
 const ROWS = '[role="tablist"], [role="radiogroup"], [role="group"], .st-seg';                                              // rows of tabs and choices …
 const CHOSEN = '[aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], .on';                             // … and what is open or chosen in them
@@ -34,7 +35,7 @@ let mark = null;                // … and what is known of it, to find it again
 let place = null, rootEl = null, placeKey = '', lastAct = null;
 let shown = false, ringBox = '', shownBar = '', barT = 0;
 let acted = false;              // the controller was in use in the frame before
-let dir = '', dirT = 0, dirN = 0, stickDir = '', rep = false, okT = 0, guardT = 0, wary = false, frameN = 0, pressN = -9;
+let dir = '', dirT = 0, dirN = 0, stickDir = '', rep = false, okT = 0, guardT = 0, twinT = 0, wary = false, frameN = 0, pressN = -9;
 let late = false;               // a direction was held when this place came up (the walk, the button that opened it): it counts only after it has been let go
 let byKey = false;              // the keyboard carries the ring
 const down = new Set();         // the keys it holds: arrows, and Enter or Space
@@ -435,7 +436,7 @@ function buttons(t, dt) {
   const d = heldDir();
   if (!d) late = false;
   if (late) dir = d;
-  else if (d !== dir) { dir = d; dirT = t + REP_FIRST; dirN = 0; if (d) step(d); }
+  else if (d !== dir) { dir = d; dirT = t + REP_FIRST; dirN = 0; if (d) { twinT = 0; step(d); } }
   else if (d && t >= dirT) { dirN++; dirT = t + (dirN > FAST_AFTER ? REP_FAST : REP_NEXT); step(d); }
   if (hunt) {                                                      // a list that is drawn as it scrolls
     const el = d && d !== hunt.d ? null : cur && cur.isConnected ? ahead(boxOf(cur), hunt.d) : null;
@@ -450,8 +451,7 @@ function buttons(t, dt) {
   if (hit) pressN = frameN;
   const p = place, has = (b) => !!(p.press && p.press(cur, b));
   if (Pad.take(Pad.ok)) {
-    rep = !!(cur && cur.closest('[data-padrep]')); okT = t + PRESS_FIRST;
-    if (!has('ok')) press(cur);
+    if (t >= twinT) { rep = !!(cur && cur.closest('[data-padrep]')); okT = t + PRESS_FIRST; if (!has('ok')) press(cur); }
   } else if (rep && (Pad.held(Pad.ok) || (byKey && (down.has('Enter') || down.has('Space'))))) { if (t >= okT && cur && cur.isConnected && cur.closest('[data-padrep]')) { okT = t + PRESS_NEXT; press(cur); } } else rep = false;
   if (Pad.take(Pad.back) && !has('back')) { const f = writing(); if (f) f.blur(); else App.back(); }
   for (const b of OTHERS) if (Pad.hit(b) && has(b)) Pad.take(b);
@@ -509,7 +509,7 @@ function key(e) {
     const from = on ? null : act;
     down.delete(code); down.add(code);
     if (!start()) return false;
-    dir = d; dirT = t + REP_FIRST; dirN = 0; late = false; hunt = null;
+    dir = d; dirT = t + REP_FIRST; dirN = 0; late = false; hunt = null; twinT = 0;
     if (!on) {                                                      // the first one shows the ring, and goes on from where the focus is
       const f = focused(from);
       if (!f || (!f._it && place.first && place.first(things()))) return true;             // where the screen itself has put the focus is no choice of the player's
@@ -538,6 +538,7 @@ function key(e) {
   if (!cur && !held) return false;
   down.add(code);
   if (t < guardT || document.body.classList.contains('scr-fresh')) { if (wary) guardT = Math.max(guardT, t + QUIET); return true; }
+  if (t < twinT) return true;
   pressN = frameN; barT = 0;
   if (cur && cur._it && !held && (code === 'Space' || e.shiftKey)) { has(code === 'Space' ? 'triangle' : 'square'); return true; }
   rep = !!(cur && cur.closest('[data-padrep]')); okT = t + PRESS_FIRST;
@@ -592,12 +593,12 @@ function look(t) {
   const k = p.key ? p.key() : '';
   if (p === place && k === placeKey && el !== rootEl && p !== dialog) { rootEl = el; refind(); }   // drawn anew: a card after its item has changed
   if (p !== place || el !== rootEl || k !== placeKey) {
-    const again = place === dialog;
+    const again = place === dialog, asked = !wary;
     place = p; rootEl = el; placeKey = k; cur = null; mark = null; hunt = null; rep = false; barT = 0;
     dir = heldDir(); late = !!dir;
     wary = p === dialog && !back && frameN - pressN > 3;          // it came by itself: what the player asks for is there in the next frame
     if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
-    else if (again && !back) guardT = Math.max(guardT, t + SETTLE);                 // and what lay under a dialog takes none that was meant for it (dialog.js noTwin)
+    twinT = again && !back ? t + (asked ? TWIN : SURPRISE) : 0;   // under a dialog that came by itself lies something he has not chosen, and the ring goes there all the same
     if (!shown) showBar(true);
     first(again);
     if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring
