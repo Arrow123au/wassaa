@@ -23,6 +23,8 @@ const GAP = 0.4;                                          // s: a silence of the
 const SLOW = 0.1;                                         // s between two looks at who is nearest
 const ROW_LEAST = 290, ROW_MOST = [440, 520];             // px: the narrowest card with its button beside the words; the widest, on a phone and on a large screen
 const STACK_MOST = 210;                                   // … and of one with the button under them
+const WORDS = 222;                                        // px that 「倒れた 仲間を待つ 残り28秒」 takes in one line: where it has less, the seconds stand beside the first word and the rest below
+const LOW = 330;                                          // px: a window lower than this has no room for words between the clock and whoever lies there; the card says it too
 const STALE = ['interact', 'reload', 'swap', 'weapon1', 'weapon2', 'heal', 'eat', 'throw', 'throwNext', 'tapshot'];   // pressed on the ground: nothing of it is to happen when he stands again
 const ARROW = '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>';
 
@@ -39,7 +41,7 @@ function build() {
   const card = div('hud-down', '<i class="hd-bar"><i></i></i><div class="hd-in"><b class="hd-t"></b><span class="hd-say"><span class="hd-w"></span><span class="hd-left"><span class="hd-u"></span><b class="num"></b>秒</span></span>' +
     '<span class="hd-who"><span></span><i>' + env.svg(ARROW, 'f') + '</i><b class="num"></b></span></div>' +
     '<button class="hd-out" type="button" tabindex="-1">' + sign('do:interact') + '<span>あきらめる</span></button>');
-  const word = div('hd-word', sign('ls') + '<span>ゆっくり動ける</span>'), tint = div('hud-vig hv-down'), q = (s) => card.querySelector(s);
+  const word = div('hd-word', sign('ls') + '<span><b>ゆっくり</b><b>動ける</b></span>'), tint = div('hud-vig hv-down'), q = (s) => card.querySelector(s);
   el = { card, word, tint, bar: q('.hd-bar > i'), t: q('.hd-t'), w: q('.hd-w'), u: q('.hd-u'), n: q('.hd-left > b'), left: q('.hd-left'),
     who: q('.hd-who'), name: q('.hd-who > span'), arr: q('.hd-who > i'), m: q('.hd-who > b'), out: q('.hd-out') };
   card.hidden = word.hidden = true;
@@ -55,7 +57,7 @@ function fall() {
   show(el.card, true);
   el.tint.classList.add('on');
   env.fell(true);
-  env.say('倒れた。仲間が助け起こせる', 'warn', 2.6);
+  if (Input.getLayout().h >= LOW) env.say('倒れた。仲間が助け起こせる', 'warn', 2.6);
 }
 
 function rise() {
@@ -180,15 +182,16 @@ export const Down = {
     if (!row && touch) { if (right) x1 = Math.min(x1, w / 2 - 2); else x0 = Math.max(x0, w / 2 + 2); }      // the half of the other thumb is free
     const wide = Math.min(x1 - x0, row ? ROW_MOST[big ? 1 : 0] : STACK_MOST), mid = clamp(w / 2, x0 + wide / 2, x1 - wide / 2);
     const s = el.card.style;
-    el.card.classList.toggle('stack', !row); el.card.classList.toggle('slim', wide < 178); el.card.classList.toggle('flip', row && !!right);
+    for (const [k, on] of [['stack', !row], ['slim', wide < 178], ['flip', row && !!right], ['fold', wide - (row ? el.out.offsetWidth + 36 : 22) < WORDS]]) el.card.classList.toggle(k, on);
     box.x0 = Math.round(row ? mid - wide / 2 : right ? x0 : x1 - wide); box.x1 = box.x0 + Math.round(wide);
     s.left = box.x0 + 'px'; s.width = Math.round(wide) + 'px';
     box.y1 = foot; box.y0 = foot - el.card.offsetHeight;                                 // (not its rectangle on the screen: it may just be on its way in)
-    // the word: over the ring of the stick, on its outer side (the middle is for the lines that tell something), else over the card
+    // the word: in the ring of the stick, which nobody has touched yet; without one over the card, on a low window beside it
     el.word.classList.toggle('touch', !!m);
-    const half = el.word.offsetWidth / 2, x = Math.round(!m ? (box.x0 + box.x1) / 2 : right ? Math.max(m.x, w - safe.r - half - 8) : Math.min(m.x, safe.l + half + 8)), y = wordBox.y1 = Math.round(m ? m.y - m.r - 8 : box.y0 - 7);
+    const hw = el.word.offsetWidth / 2, hh = el.word.offsetHeight / 2, side = !m && h < LOW && box.x0 - 2 * hw - 10 > safe.l;
+    const x = Math.round(m ? m.x : side ? box.x0 - hw - 10 : (box.x0 + box.x1) / 2), y = Math.round(m ? m.y : side ? (box.y0 + box.y1) / 2 : box.y0 - hh - 7);
     el.word.style.left = x + 'px'; el.word.style.top = y + 'px';
-    wordBox.x0 = x - half; wordBox.x1 = x + half; wordBox.y0 = y - 28;
+    wordBox.x0 = x - hw; wordBox.x1 = x + hw; wordBox.y0 = y - hh; wordBox.y1 = y + hh;
     return portrait && touch && !row ? Math.min(box.y0, m.y - m.r) : box.y0;
   },
 

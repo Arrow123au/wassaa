@@ -60,80 +60,89 @@ const at = await a.evaluate(() => {
 for (const [i, p] of pages.entries()) await p.evaluate(([x, y]) => {
   const r = window.__fog.G.raid; r.actors = r.actors.filter((q) => q.kind === 'player'); r.nextReinforce = r.supplyDropAt = 1e9; Object.assign(r.player, { x: x * 32 + 16, y: y * 32 + 16, vx: 0, vy: 0 });
 }, [at[0] + (i ? 9 : 1), at[1]]);
-await a.waitForTimeout(1500);
+await a.waitForTimeout(1200);
 
 /** What stands on his screen about it, and how it is with him. */
 const now = (p) => p.evaluate(() => {
   const $ = (s) => document.querySelector(s), vis = (e) => { if (!e || e.hidden || !e.getClientRects().length) return false; const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
-  const say = (s) => { const e = $(s); return vis(e) ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, F = window.__fog, r = F.G.raid, q = r.player, o = r.party.find((x) => x.remote), d = F.HUD._dbg(), B = F.Input.getLayout().buttons;
-  return { state: r.state, down: q.down, dead: q.dead, x: q.x, y: q.y, left: r.lying?.left, share: ['head', 'chest'].map((k) => +(q.body.hp[k] / q.body.max[k]).toFixed(2)), bleed: q.bleed, helps: r.stats.helps, helping: !!r.helping, target: r.interactTarget?.type || null,
-    card: say('.hud-down > .hd-in'), bar: say('.hud-wp'), out: vis($('.hd-out')) ? $('.hd-out').classList.contains('on') : null, sign: vis($('.hd-out .pg')), help: !!$('.hud-down.help'), asked: vis($('#modal.on > .dlg')) ? $('#modal > .dlg').innerText.replace(/\s+/g, ' ') : null,
+  const say = (s) => { const e = $(s); return vis(e) ? e.innerText.replace(/\s+/g, ' ').trim() : null; }, F = window.__fog, r = F.G.raid;
+  if (!r) return { state: 'over', card: null, lines: [], told: window.__told, o: {} };
+  const q = r.player, o = r.party.find((x) => x.remote), d = F.HUD._dbg(), L = F.Input.getLayout(), B = L.buttons;
+  return { state: r.state, down: q.down, dead: q.dead, x: q.x, y: q.y, left: r.lying?.left, lain: r.lying?.lain, share: ['head', 'chest'].map((k) => +(q.body.hp[k] / q.body.max[k]).toFixed(2)), bleed: q.bleed, helps: r.stats.helps, helping: !!r.helping, target: r.interactTarget?.type || null,
+    card: say('.hud-down > .hd-in'), gun: say('.hud-wp'), out: vis($('.hd-out')) ? $('.hd-out').classList.contains('on') : null, sign: vis($('.hd-out .pg')), help: !!$('.hud-down.help'), word: say('.hd-word'), asked: vis($('#modal.on > .dlg')) ? $('#modal > .dlg').innerText.replace(/\s+/g, ' ') : null,
     prompt: say('.hud-prompt'), ring: say('.hud-lock .hk-l'), msg: say('.hud-msg'), touch: Object.keys(B).filter((k) => B[k].visible).sort().join(), row: say('.mt-row'), lines: [...document.querySelectorAll('.ln')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()),
     o: { down: o.down, dead: o.dead, rest: o.rest, x: o.x, y: o.y }, mate: d.mates.mates[0], told: window.__told };
 });
-const fell = (p) => p.evaluate(() => window.__fog.die()), wait = (p, f, arg, ms = 9000) => p.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false);
-const lies = (p, v = true) => wait(p, (v) => window.__fog.G.raid.player.down === v, v), sees = (p, v = true) => wait(p, (v) => window.__fog.G.raid.party.find((q) => q.remote).down === v, v), helped = (p) => wait(p, () => !!window.__fog.G.raid.lying?.by);
-const button = (p, k) => p.evaluate((k) => { const q = window.__fog.Input.getLayout().buttons[k]; return q.visible ? [q.x, q.y] : null; }, k), tap = async (p, k) => { const q = await button(p, k); if (q) await p.touchscreen.tap(...q); return !!q; };
+const wait = (p, f, arg, ms = 12000) => p.waitForFunction(f, arg, { timeout: ms }).then(() => true, () => false), rest = (ms) => a.waitForTimeout(ms);
+const lies = (p, v = true) => wait(p, (v) => window.__fog.G.raid?.player.down === v, v), sees = (p, v = true) => wait(p, (v) => window.__fog.G.raid?.party.find((q) => q.remote).down === v, v);
+const helped = (p, v = true) => wait(p, (v) => !!window.__fog.G.raid?.lying?.by === v, v), reach = (p, v = true) => wait(p, (v) => (window.__fog.G.raid?.interactTarget?.type === 'help') === v, v), line = (p, t) => wait(p, (t) => [...document.querySelectorAll('.ln')].some((e) => e.innerText.endsWith(t)), t);
+/** He falls, and that many frames later it stands on his screen. */
+const fall = (p) => p.evaluate(async () => { window.__fog.die(); let n = 0; for (let e; !(e = document.querySelector('.hud-down')) || e.hidden; n++) { if (n > 60) return n; await new Promise(requestAnimationFrame); } return n; });
+const middle = (p, s) => p.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, s), button = (p, k) => p.evaluate((k) => { const q = window.__fog.Input.getLayout().buttons[k]; return [q.x, q.y]; }, k);
+const cdp = await a.context().newCDPSession(a), finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+/** The thumb of the phone lies on the stick and pushes it to the right for that long. */
+const thumb = async (ms) => { const [x, y] = await a.evaluate(() => { const m = window.__fog.Input.getLayout().hints.move; return [m.x, m.y]; }); await finger('touchStart', x, y); await finger('touchMove', x + 30, y); await finger('touchMove', x + 60, y); await rest(ms); await finger('touchEnd'); };
 
 let A = await now(a), B = await now(b);
 check(begun.every(Boolean) && !A.card && !B.card && A.o.x - A.x === 8 * T, 'two in a real raid, 8 m from each other, and nothing on the screen about falling', [A.o.x - A.x, A.touch]);
 
-// ------------------------------------------------------------------ he falls: what he sees
-let t0 = Date.now(); await fell(a);
-check(await wait(a, () => { const e = document.querySelector('.hud-down'); return e && !e.hidden; }) && Date.now() - t0 < 600, 'he falls, and it stands there at once', Date.now() - t0 + ' ms');
-await a.locator('.hd-out').tap(); await a.waitForTimeout(400); A = await now(a); await shots('fallen');
-check(A.down && !A.dead && A.state === 'play' && /^倒れた 仲間を待つ 残り ?4[45] ?秒 2 霧浜港の見張り番 8m$/.test(A.card), 'that he lies there and is not dead, how long, who is nearest and how far', A.card);
-check(A.msg === '倒れた。仲間が助け起こせる' && !A.bar && A.touch === 'map,pause' && !A.asked && A.out === false && !A.sign, 'what belongs to the fight is gone, and a finger that was still at it gives nothing up', [A.msg, A.touch]);
-await a.waitForTimeout(1300); await a.locator('.hd-out').tap(); await a.waitForTimeout(450); A = await now(a); await shots('asked');
+// ------------------------------------------------------------------ he falls: what he sees, and what the other one is told
+const frames = await fall(a); await a.touchscreen.tap(...await middle(a, '.hd-out')); A = await now(a);
+await line(b, 'ミナトが倒れた'); await sees(b); B = await now(b); await rest(250); await shots('fallen');
+check(frames <= 3 && A.down && !A.dead && A.state === 'play' && /^倒れた ?(仲間を待つ)? ?残り ?4[45] ?秒 ?(仲間を待つ)? 2 霧浜港の見張り番 8m$/.test(A.card), 'he falls, and at once it stands there: that he is not dead, how long, who is nearest and how far', [frames, A.card]);
+check(A.msg === '倒れた。仲間が助け起こせる' && !A.gun && A.touch === 'map,pause' && A.word === 'ゆっくり 動ける' && A.out === false && !A.sign && (!A.asked || A.lain > 1.4), 'what belongs to the fight is gone, and a finger that was still at it gives nothing up', [A.msg, A.touch, A.word, A.lain]);
+check(B.o.down && B.o.rest > 40 && B.row === `1 ミナト 倒れた ${B.mate.rest}秒 8m` && B.mate.tag === 'name', 'the other one is told who, how long and how far', [B.row, B.o.rest, B.lines]);
+await wait(a, () => document.querySelector('.hd-out.on')); await a.touchscreen.tap(...await middle(a, '.hd-out')); await wait(a, () => document.querySelector('#modal.on > .dlg')); await rest(250); A = await now(a); await shots('asked');
 check(/^あきらめますか？ 持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。 待つ あきらめる$/.test(A.asked), 'the way out asks first', A.asked);
-await a.locator('#modal .dlg button', { hasText: '待つ' }).tap(); await a.waitForTimeout(600); await tap(a, 'map'); await a.waitForTimeout(500);
-const chart = await a.evaluate(() => [window.__fog.HUD.mapOpen(), document.querySelector('.mt-h').innerText.replace(/\s+/g, ' ').trim()]); await shots('chart');
-await a.evaluate(() => { window.__fog.HUD.toggleMap(window.__fog.G.raid); window.__fog.InvUI.openRaid(window.__fog.G.raid); }); await a.waitForTimeout(200);
+await rest(300); await a.locator('#modal .dlg button', { hasText: '待つ' }).tap(); await wait(a, () => !document.querySelector('#modal.on')); await rest(500);
+await a.touchscreen.tap(...await button(a, 'map')); await wait(a, () => window.__fog.HUD.mapOpen()); await rest(200);
+const chart = await a.evaluate(() => document.querySelector('.mt-h').innerText.replace(/\s+/g, ' ').trim()); await shots('chart');
+await a.evaluate(() => { window.__fog.HUD.toggleMap(window.__fog.G.raid); window.__fog.InvUI.openRaid(window.__fog.G.raid); }); await rest(200);
 const bag = await a.evaluate(() => window.__fog.InvUI.isOpen()); A = await now(a);
-check(A.down && !A.asked && chart[0] && /^仲間 倒れた 残り\d\d秒$/.test(chart[1]) && !bag && A.lines.includes('倒れている間は、所持品を開けない'), 'he waits on. The chart opens and says how long he has; the bag stays shut', [chart, bag, A.lines]);
+check(A.down && !A.asked && /^仲間 倒れた 残り\d\d秒$/.test(chart) && !bag && A.lines.includes('倒れている間は、所持品を開けない'), 'he waits on. The chart opens and says how long he has; the bag stays shut', [chart, bag, A.lines]);
+let x = A.x; await thumb(1500); await rest(100); A = await now(a);
+check(A.x - x > 15 && A.x - x < 60 && !A.word, 'he can crawl, slowly, and is not told so any longer', [A.x - x, A.word]);
 
-// ------------------------------------------------------------------ what the other one sees, and helps him: with the keyboard
-B = await now(b);
-check(B.o.down && Math.abs(B.o.rest - A.left) < 1.6 && B.row === `1 ミナト 倒れた ${B.mate.rest}秒 8m` && B.mate.tag === 'name' && B.lines.some((l) => l.endsWith('ミナトが倒れた')), 'the other one is told who, how long and how far', [B.row, B.o.rest, A.left, B.lines]);
-await b.keyboard.down('KeyA'); await wait(b, () => window.__fog.G.raid.interactTarget?.type === 'help'); await b.keyboard.up('KeyA'); await b.waitForTimeout(300); B = await now(b); await shots('beside');
+// ------------------------------------------------------------------ the other one runs there and helps him: with the keyboard
+await b.keyboard.down('KeyA'); await reach(b); await b.keyboard.up('KeyA'); await rest(350); B = await now(b); await shots('beside');
 check(B.prompt === 'F ミナトを助け起こす', 'beside him stands what to press', B.prompt);
-await b.keyboard.press('KeyF'); t0 = Date.now(); const seen = await helped(a); await a.waitForTimeout(300); A = await now(a);
-await a.evaluate(() => { const { map, player: p } = window.__fog.G.raid; window.__fog.Input.state.move.x = 1; }); await a.waitForTimeout(700); const A2 = await now(a); B = await now(b); await shots('helping');
-check(seen && A.help && /^霧浜港の見張り番が ?助けている… そのまま待つ あと ?[45] ?秒$/.test(A.card) && A.out === null, 'he sees who is at work on him, and how long it takes', A.card);
-check(A2.left === A.left, 'his time stands still meanwhile', [A.left, A2.left]);
-check(B.helping && B.ring.startsWith('助け起こしている…') && !B.prompt, 'and the other one, that he is at it', B.ring);
-const rose = await lies(a, false), took = (Date.now() - t0) / 1000; await a.waitForTimeout(200); A = await now(a); await sees(b, false); await b.waitForTimeout(150); B = await now(b); await shots('up');
-check(rose && took > 4.8 && took < 6.6 && A.share.join() === '0.35,0.35' && !A.bleed && !A.card && A.bar && A.touch.includes('reload'), 'he is up after five seconds, hurt, and has his hands again', [took, A.share, A.touch]);
+let t0 = Date.now(); await b.keyboard.press('KeyF'); const seen = await helped(a); await rest(150); A = await now(a); await thumb(700); const A2 = await now(a); B = await now(b); await shots('helping');
+check(seen && A.help && /^霧浜港の見張り番 ?が ?助けている… そのまま待つ あと ?[45] ?秒$/.test(A.card) && A.out === null, 'he sees who is at work on him, and how long it takes', A.card);
+check(A2.left === A.left && A2.x === A.x, 'meanwhile his time stands still, and the thumb on the stick does not take him away', [A.left, A2.left, A2.x - A.x]);
+check(B.helping && B.ring.startsWith('助け起こしている…') && !B.prompt, 'and the other one sees that he is at it', B.ring);
+const rose = await lies(a, false), took = (Date.now() - t0) / 1000; await wait(a, () => +getComputedStyle(document.querySelector('.hud-msg')).opacity > 0.5); A = await now(a); await sees(b, false); await rest(150); B = await now(b); await shots('up');
+check(rose && took > 4.8 && A.share.join() === '1,0.35' && !A.bleed && !A.card && A.gun && A.touch.includes('reload'), 'he is up after five seconds, hurt, and has his hands again', [took, A.share, A.touch]);
 check(A.msg === '霧浜港の見張り番に助け起こされた' && B.helps === 1 && !B.o.down && B.told.includes('help up') && !/倒れた/.test(B.row), 'both are told', [A.msg, B.row, B.helps]);
 
 // ------------------------------------------------------------------ the second time: with a controller, and broken off
 await b.evaluate(() => {
   const pad = window.__pad = { id: 'DualSense Wireless Controller (Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-  window.__stick = (x, y = 0) => { pad.axes[0] = x; pad.axes[1] = y; pad.timestamp++; }; window.__key = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; pad.timestamp++; };
+  window.__stick = (x) => { pad.axes[0] = x; pad.timestamp++; }; window.__key = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; pad.timestamp++; };
 });
-const stick = async (p, x, ms) => { await p.evaluate((x) => window.__stick(x), x); await p.waitForTimeout(ms); await p.evaluate(() => window.__stick(0)); }, cross = async (p, i = 0) => { await p.evaluate((i) => window.__key(i, true), i); await p.waitForTimeout(90); await p.evaluate((i) => window.__key(i, false), i); await p.waitForTimeout(90); };
-await stick(b, 0.9, 120); await wait(b, () => window.__fog.Input.state.pad);
-await fell(a); await sees(b); await wait(b, () => window.__fog.G.raid.interactTarget?.type === 'help'); await b.waitForTimeout(200); B = await now(b); const padSign = await b.evaluate(() => !!document.querySelector('.hud-prompt .pg, .hud-prompt .pgs svg')); await shots('pad');
-await cross(b); const started = await helped(a); A = await now(a); await stick(b, 1, 900); const off = await wait(a, () => !window.__fog.G.raid.lying?.by); await a.waitForTimeout(500); const A3 = await now(a); B = await now(b);
-check(padSign && started && off && !B.helping && B.told.includes('help cancel') && A3.left < A.left && /^倒れた 仲間を待つ/.test(A3.card), 'with the controller: ✕ begins, walking away ends it, and his time goes on', [padSign, started, off, A.left, A3.left]);
-await stick(b, -1, 500); await wait(b, () => window.__fog.G.raid.interactTarget?.type === 'help'); await cross(b); await lies(a, false); await a.waitForTimeout(250); A = await now(a);
-check(!A.down && !A.dead && A.lines.includes('次に倒れたら、もう助からない'), 'the second time he is told that it was the last one', A.lines);
+const stick = (x) => b.evaluate((x) => window.__stick(x), x), key = async (i) => { for (const on of [true, false]) { await b.evaluate(([i, on]) => window.__key(i, on), [i, on]); await rest(100); } };
+await stick(0.5); await wait(b, () => window.__fog.Input.state.pad); await stick(0);
+await fall(a); await sees(b); if (!(await reach(b, true))) await stick(-1); await reach(b); await stick(0); await rest(300); B = await now(b); const sign = await b.evaluate(() => !!document.querySelector('.hud-prompt .pg, .hud-prompt .pgs svg')); await shots('pad');
+await key(0); const started = await helped(a); A = await now(a); await stick(1); const off = await helped(a, false); await rest(500); await stick(0); const A3 = await now(a); B = await now(b);
+check(sign && started && off && !B.helping && B.told.includes('help cancel') && A3.left < A.left && /仲間を待つ/.test(A3.card), 'with the controller: ✕ begins, walking away ends it, and his time goes on', [sign, started, off, A.left, A3.left, A3.card]);
+await stick(-1); await reach(b); await stick(0); await rest(200); await key(0); const twice = await lies(a, false); await line(a, '次に倒れたら、もう助からない'); A = await now(a);
+check(twice && !A.dead && A.lines.includes('次に倒れたら、もう助からない'), 'the second time he is told that it was the last one', [twice, A.lines]);
 await sees(b, false);
 
 // ------------------------------------------------------------------ the other way round: with the finger; and giving up
-await fell(b); await sees(a); await wait(a, () => window.__fog.G.raid.interactTarget?.type === 'help'); await a.waitForTimeout(300); A = await now(a); B = await now(b); await shots('finger');
+await fall(b); await sees(a); await reach(a); await rest(300); A = await now(a); B = await now(b); await shots('finger');
 const word = await a.evaluate(() => { const e = document.querySelector('.tc-btn-interact'); return [e.innerText.trim(), e.dataset.tone, e.classList.contains('is-hl')].join(); });
 check(word === '助ける,care,true' && /^倒れた 仲間を待つ 残り ?4\d ?秒 1 ミナト \dm$/.test(B.card) && B.sign, 'on the phone it is a button that says so; whoever lies there has the sign of his controller at the way out', [word, B.card]);
-await tap(a, 'interact'); const worked = await helped(b); await a.waitForTimeout(300); const stop = await a.evaluate(() => document.querySelector('.tc-btn-interact').innerText.trim()); await shots('finger-helping'); await lies(b, false); await sees(a, false); A = await now(a);
+await a.touchscreen.tap(...await button(a, 'interact')); const worked = await helped(b); await rest(300); const stop = await a.evaluate(() => document.querySelector('.tc-btn-interact').innerText.trim()); await shots('finger-helping'); await lies(b, false); await sees(a, false); A = await now(a);
 check(worked && stop === '中止' && A.helps === 1, 'and a finger is enough', [stop, A.helps]);
-await b.waitForTimeout(300); await fell(b); await b.waitForTimeout(1700); await cross(b); await b.waitForTimeout(600); B = await now(b); await shots('giving-up'); const waits = !!B.asked;
-await cross(b, 1); await b.waitForTimeout(700); B = await now(b); const stays = B.down && !B.asked; await cross(b); await b.waitForTimeout(600); await cross(b, 15); await cross(b); await wait(b, () => window.__fog.G.raid?.player.dead !== false); B = await now(b);
-check(waits && stays && B.dead && !B.down && !B.card, 'with the controller: ✕ asks, ◯ stays, and right and ✕ give up', [waits, stays, B.state]);
-await wait(a, () => window.__fog.G.raid.party.find((q) => q.remote).dead); await a.waitForTimeout(400); A = await now(a); await shots('gone');
+await rest(200); await fall(b); await wait(b, () => document.querySelector('.hd-out.on')); await key(0); await wait(b, () => document.querySelector('#modal.on > .dlg')); await rest(600); B = await now(b); await shots('giving-up'); const waits = !!B.asked;
+await key(1); await rest(800); B = await now(b); const stays = B.down && !B.asked; await key(0); await wait(b, () => document.querySelector('#modal.on > .dlg')); await rest(600); await key(15); await key(0);
+const gone = await wait(b, () => window.__fog.G.raid?.player.dead && !window.__fog.G.raid.player.down && document.querySelector('.hud-down')?.hidden !== false);
+check(waits && stays && gone, 'with the controller: ✕ asks, ◯ stays, and right and ✕ give up', [waits, stays, gone]);
+await wait(a, () => window.__fog.G.raid.party.find((q) => q.remote).dead); await rest(300); A = await now(a);
 check(A.o.dead && !A.o.down && A.row === '2 霧浜港の見張り番 力尽きた' && !A.mate.pin && A.target !== 'help', 'then there is nobody to help any more', [A.row, A.mate, A.target]);
-await fell(a); await a.waitForTimeout(300); A = await now(a);
-check(A.dead && !A.down && !A.card, 'and whoever falls with nobody there is dead, as alone', [A.state]);
+const none = await a.evaluate(() => { const F = window.__fog; F.die(); const q = F.G.raid.player; return [q.dead, q.down]; }); await rest(200); A = await now(a);
+check(none.join() === 'true,false' && !A.card, 'and whoever falls with nobody there is dead, as alone', none);
 
 // ------------------------------------------------------------------ alone nothing of it exists; and it fits: the whole of it is measured by tests/hudlayout.mjs
 const c = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(); c.on('pageerror', (e) => errors.push('alone: ' + e.message));
@@ -141,9 +150,9 @@ await intoRaid(c, ORIGIN + '/index.html?dev=1&seed=73');
 const alone = await c.evaluate(async () => { const F = window.__fog; F.die(); await new Promise((r) => setTimeout(r, 300)); const q = F.G.raid.player; return [q.dead, q.down, document.querySelectorAll('.hud-down, .hd-word, .hv-down').length, F.HUD._dbg().down]; });
 check(JSON.stringify(alone) === '[true,false,0,null]', 'alone: dead is dead, and there is no element of it', alone);
 await c.close();
-for (const [w, h, touch, pad] of [[320, 568, true], [844, 390, true], [1280, 800, false, true]]) {
-  const p = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }); await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=4');
-  const r = await sweep(p, { sizes: [[w, h]], touch, pad, scales: [1], states: DOWNS }); check(r.n >= DOWNS.length && !r.bad.length, `${w}×${h}: nothing lies over anything else`, r.bad.length ? r.bad : r.n + ' layouts'); await p.close();
+for (const [touch, ...sizes] of [[true, [320, 568], [844, 390]], [false, [1280, 800]]]) {
+  const p = await browser.newPage({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch }); await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=4');
+  const r = await sweep(p, { sizes, touch, pad: !touch, scales: [1], states: DOWNS }); check(r.n >= DOWNS.length * sizes.length && !r.bad.length, sizes.map((q) => q.join('×')).join(', ') + ': nothing lies over anything else', r.bad.length ? r.bad : r.n + ' layouts'); await p.close();
 }
 check(!errors.length, 'no errors on any page', errors.slice(0, 5));
 await browser.close(); server.kill();

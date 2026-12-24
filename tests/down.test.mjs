@@ -114,6 +114,7 @@ test('nobody is believed who cannot have done it', () => {
 
 test('giving up', () => {
   const { r, p, run } = one(2); assert.ok(!giveUp(r)); strike(r); run(1); assert.ok(giveUp(r) && p.dead && r.state === 'dying'); assert.ok(!giveUp(r));
+  const g = one(2); strike(g.r); g.run(1); g.r.end('mia'); g.run(1); assert.deepEqual([g.r.result.state, g.r.result.downs, g.heard.includes('up')], ['mia', 1, false], 'or through the menu');
 });
 
 test('it was there before the white tide came: it does not touch him; and it goes on where it was', () => {
@@ -174,7 +175,8 @@ test('over the line: trouble with it costs nobody his kit', () => {
 
 test('over the line: when all of them are down, dead or out', () => {
   const over = (w, me) => w.pages[me].raid.player.dead;
-  { const w = pages(2, { calm: true }); beside(w); fall(w, 0); fall(w, 1); assert.ok(w.pages.every((p) => p.raid.player.down), 'at the same moment, each believes in the other'); w.run(2); assert.ok(over(w, 0) && over(w, 1)); }
+  { const w = pages(2, { calm: true }); beside(w); fall(w, 0); fall(w, 1); assert.ok(w.pages.every((p) => p.raid.player.down), 'at the same moment, each believes in the other'); w.run(2); assert.ok(over(w, 0) && over(w, 1));
+    for (const i of [0, 1]) assert.deepEqual([w.mate(i, 1 - i).dead, w.mate(i, 1 - i).down], [true, false], 'the dead do not lie there waiting as well'); }
   { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(2); w.pages[0].raid.end('extracted', w.pages[0].raid.extracts[0]); w.run(2); assert.ok(over(w, 1), 'he has gone home'); assert.equal(w.pages[0].raid.result.home, 0); }
   { const w = pages(3, { calm: true }); beside(w); fall(w, 1); w.run(1); fall(w, 0); w.run(2); assert.ok(w.pages[0].raid.player.down && w.pages[1].raid.player.down);
     w.pages[2].input.press('interact'); assert.ok(w.until(() => !w.pages[0].raid.player.down || !w.pages[1].raid.player.down, 9) !== null); assert.ok(!over(w, 0) && !over(w, 1)); }

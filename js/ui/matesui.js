@@ -85,7 +85,7 @@ const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + 
 function mateOf(a) {
   const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
     rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
-    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, atX: 0, atY: 0,
+    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, anyX: 0, anyY: 0, atX: 0, atY: 0,
     dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
     '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
@@ -251,6 +251,7 @@ const TURN = 0.08, TURNS = 33;                            // rad between two pla
 const STEP = 6, DEAR = 1.6;                               // px between two places further in, and how much of a detour each of those px counts
 const KEEP = 6;                                           // px of detour that each turn away from where it stands counts: it does not leap to and fro
 const SEEK = 0.25;                                        // s between two looks for a better place
+const GRID = 8;                                           // px between two places where there is none on the way to him
 const SPARE = 3;                                          // px round a new place with metres that have to be free as well: a gap that only just fits is gone in the next frame
 const AT = new Int32Array(2);                             // the place that is being tried
 const WAY = new Float64Array(9);                          // angle of the way to him; the runner; the runner moved into the box; the box for the middle of the pin (numbers kept like this make no garbage)
@@ -291,9 +292,36 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
   return back >= 0 && spot(side, back) >= 0;
 }
 
+/** Is (x, y) → AT far enough from the runner, and free for the small pin of whoever lies there? */
+function fits(m, x, y) {
+  AT[0] = x; AT[1] = y;
+  const dx = AT[0] - WAY[1], dy = AT[1] - WAY[2];
+  return dx * dx + dy * dy >= PIN_NEAR * PIN_NEAR && !blocked(m, DOWN_BARE, DOWN_BARE);
+}
+/**
+ * For whoever lies there, when there is no room anywhere on the way to him: the free place nearest to where that way leaves the picture, wherever it is,
+ * upright also between the two sticks → AT.
+ * It looks as often as pinPlace does, and stays unless another is clearly nearer. If there is none at all (m.anyX < 0), the pin lies at the edge over whatever is there.
+ */
+function anyPlace(m) {
+  const stay = m.anyX > 0 && fits(m, m.anyX, m.anyY);
+  if (m.seekT === SEEK || !(stay || m.anyX < 0)) {
+    spot(0, 0);
+    const ex = AT[0], ey = AT[1];
+    let least = 1e9;
+    if (stay) least = Math.max(0, Math.hypot(m.anyX - ex, m.anyY - ey) - 3 * GRID); else m.anyX = -1;
+    for (let y = WAY[6], end = env.free.bE - DOWN_BARE - 3; y <= end; y += GRID) for (let x = WAY[5]; x <= WAY[7]; x += GRID) {
+      const q = Math.hypot(x - ex, y - ey);
+      if (q < least && fits(m, x, y)) { least = q; m.anyX = AT[0]; m.anyY = AT[1]; }
+    }
+  }
+  if (m.anyX > 0) { AT[0] = m.anyX; AT[1] = m.anyY; } else spot(0, 0);
+  return true;
+}
+
 function updatePin(m, p, cam, live, dt) {
   const a = m.a, z = cam.zoom, vw = cam.vw, vh = cam.vh, free = env.free, down = !!a.down;
-  if (down !== m.pinDown) { m.pinDown = down; m.pin.classList.toggle('down', down); m.seekT = m.bareT = 0; }      // it has another size now, and needs another place
+  if (down !== m.pinDown) { m.pinDown = down; m.pin.classList.toggle('down', down); m.seekT = m.bareT = m.anyX = 0; }      // it has another size now, and needs another place
   let on = live && !gone(a) && !(a.seenByPlayer && far(p, a) <= BESIDE + (m.pinOn ? 0 : 1));
   const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
   if (on) {
@@ -306,8 +334,7 @@ function updatePin(m, p, cam, live, dt) {
       let bare = m.bareT > 0;
       if (!bare && !pinPlace(m, x0, y0, x1, y1, halfW(m, false), halfH(m, false))) { bare = true; m.bareT = 0.8; m.seekT = 0; }
       if (bare !== m.bare) { m.bare = bare; m.pin.classList.toggle('bare', bare); }
-      on = !bare || pinPlace(m, x0, y0, x1, y1, halfW(m, true), halfH(m, true));
-      if (!on && down) { spot(0, 0); on = true; }           // whoever needs help is not left out for want of room
+      on = !bare || pinPlace(m, x0, y0, x1, y1, halfW(m, true), halfH(m, true)) || (down && anyPlace(m));      // whoever needs help is not left out for want of room
     }
   }
   const anew = on !== m.pinOn;

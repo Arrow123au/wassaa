@@ -161,12 +161,15 @@ export function problems(touch) {
     if (!list) { if (!document.querySelector('#hud.intro-hide')) out.push('no list of the others'); } else if (x > list.left - 3 && x < list.right + 3 && y > list.top - 3 && y < list.bottom + 3 && !M.thru) out.push('the list over the player');
     M.mates.forEach((m, i) => { if (!m.pin && !m.tag && !['脱出した', '力尽きた', '通信切れ', '通信待ち'].includes(m.state) && !vis(document.querySelectorAll('#hud .mt-way')[i]) && W > 320) out.push('no way to ' + m.no); });
   }
-  // whoever lies there: nothing over him and the ring of his time, and no stick under the card; of the others who do, each has his pin, whatever else there is, or lies in the picture
+  // whoever lies there: nothing over him and the ring of his time, and nothing on the stick but the word that stands in its ring; of the others who do, each has his pin, whatever else
+  // there is, or lies in the picture
   if (me.down || M?.mates.some((m) => m.state === '倒れた')) {
     const x = ((me.x - cam.x) * cam.zoom + cam.vw / 2) / z, y = ((me.y - cam.y) * cam.zoom + cam.vh / 2) / z, gap = (r, x, y) => Math.hypot(x - Math.max(r.left, Math.min(x, r.right)), y - Math.max(r.top, Math.min(y, r.bottom)));
     if (me.down) for (const [name, r] of boxes) {
-      if (/^(card of|word that he|pin$|\.hud-msg)/.test(name) && gap(r, x, y) < 30) out.push(name + ' over whoever lies there (' + Math.round(gap(r, x, y)) + ' px)');
-      const m = L.hints.move; if (touch && m.r > 0 && gap(r, m.x, m.y) < m.r - 1) out.push(name + ' over the stick');
+      if (/^(card of|word that|pin$|toast$|feed$|\.hud-msg)/.test(name) && gap(r, x, y) < 30) out.push(name + ' over whoever lies there (' + Math.round(gap(r, x, y)) + ' px)');
+      const m = L.hints.move; if (!(touch && m.r > 0 && gap(r, m.x, m.y) < m.r - 1)) continue;
+      if (name !== 'word that he can move') out.push(name + ' over the stick');
+      else if (Math.hypot(Math.abs((r.left + r.right) / 2 - m.x) + r.width / 2, Math.abs((r.top + r.bottom) / 2 - m.y) + r.height / 2) > m.r) out.push(name + ' does not fit into the ring of the stick');
     }
     for (const m of M.mates) if (m.state === '倒れた' && !m.pin && !m.tag) out.push('no pin for ' + m.no + ', who lies there');
     const out2 = vis(document.querySelector('#hud .hd-out')); if (me.down && !F.G.raid.lying.by && !(out2 && Math.min(out2.width, out2.height) >= 44)) out.push('the way out is not a button of 44 px');

@@ -831,9 +831,14 @@
 .hud-down.flip { flex-direction: row-reverse; padding: 13px 14px 8px 10px; }
 /* upright, beside the stick of a phone: the button under the words */
 .hud-down.stack { flex-direction: column; align-items: stretch; gap: 8px; padding: 13px 10px 10px 12px; }
-.stack .hd-in { flex-direction: column; align-items: flex-start; }
-.stack .hd-who { flex: none; max-width: 100%; }
 .stack .hd-t { line-height: 26px; }
+/* no room for all of it in one line: the seconds stand beside 倒れた; the card is as low as can be, he lies right over it */
+.fold:not(.help) .hd-in { align-items: baseline; column-gap: 7px; }
+.fold:not(.help) .hd-say { display: contents; }
+.fold:not(.help) .hd-w { order: 1; flex: 1 0 100%; font: 500 13px/20px var(--f-jp); color: var(--bone); }
+.fold:not(.help) .hd-left { font: 500 13px/26px var(--f-jp); color: var(--bone); }
+.fold .hd-who { order: 2; }
+.stack.help .hd-in { flex-direction: column; align-items: flex-start; }
 .slim.help .hd-t > :first-child { font-size: 13px; line-height: 20px; }
 /* the last ten seconds */
 .hud-down.late { border-color: #ff6a57; background: rgba(48, 10, 6, .9); }
@@ -851,8 +856,10 @@
 .still .hd-t, .still .hd-left { color: var(--mist); }
 .still :is(.hd-in, .hd-say) { column-gap: 8px; }
 .still > .hd-bar > i { background: var(--mist); }
-/* he can still move: at the stick, or over the card */
-.hd-word { position: absolute; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: rgba(8, 13, 12, .74); font: 700 13px/18px var(--f-jp); white-space: nowrap; transform: translate(-50%, -100%); animation: hud-fade .3s ease; }
+/* he can still move: in the ring of the stick, or over the card */
+.hd-word { position: absolute; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: rgba(8, 13, 12, .74); font: 700 13px/18px var(--f-jp); white-space: nowrap; transform: translate(-50%, -50%); animation: hud-fade .3s ease; }
+.hd-word.touch { padding: 2px 7px; background: rgba(8, 13, 12, .6); line-height: 17px; text-align: center; }
+.hd-word.touch b { display: block; }
 .hd-word .pgs { line-height: 0; }
 .hd-word .pg { height: 20px; vertical-align: 0; }
 /* what belongs to the fight, and what he has no hands for */

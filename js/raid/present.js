@@ -140,7 +140,7 @@ export function initPresent() {
     if (phase === 'up') { play('ui.equip'); try { Input.haptic('pickup'); } catch (e) { /* ignore */ } }
   });
   on('mate', ({ phase, a }) => {
-    if (phase !== 'down') return;
+    if (phase !== 'down' || !a) return;
     for (const delay of [0, 0.65]) play('heartbeat', { i: 1, delay });
     if (d2(a.x, a.y) < (560 * reach()) ** 2) play('fall', { x: a.x, y: a.y, occluded: occluded(a.x, a.y), reach: reach() });
     try { Input.haptic([60, 90, 60]); } catch (e) { /* ignore */ }

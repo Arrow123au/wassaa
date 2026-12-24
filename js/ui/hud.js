@@ -197,6 +197,7 @@ const LZ = {
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
+  bE: 1e9, tileT: 1e9, tileL: 0, tileR: 0,   // … as far down as the weapon card, for the pin of somebody who lies there; upright, the tiles of the controller over that card
 };
 let feedInCol = false;   // kill feed lives in the column (portrait / narrow landscape)
 let colH = 0;            // last measured column height
@@ -483,7 +484,8 @@ function syncLayout(force) {
   set('--st-l', stL);
   // weapon box: as wide as the button of the right thumb beside it allows; the tiles of the controller give way to it
   const pad = hand !== 'touch' && !tm;
-  set('--wp-w', clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236));
+  const wpW = clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236);
+  set('--wp-w', wpW);
   root.classList.toggle('no-keyrow', portrait || w / 2 - 118 - sf.l - 12 - 14 < KEY_ROW);
   root.classList.toggle('ha-slim', pad && !portrait && w / 2 - 118 - sf.r - 12 - 6 < PAD_TILES);
   set('--sb', sf.b);
@@ -497,7 +499,8 @@ function syncLayout(force) {
     }
     return [l, r];
   };
-  const about = circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
+  const mine = downs && Down.on;                          // I lie there: upright nothing stands beside me any more, and the lines end above me
+  const about = mine && portrait ? [] : circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
   /** The widest place beside the buttons from row t down that has `room` px of height (0: what the tip card needs at that width). */
   const beside = (t, room) => {
     let best = null;
@@ -578,14 +581,20 @@ function syncLayout(force) {
   // renderer's vertical look-ahead band ends at the weapon card in both orientations (portrait keeps its long
   // northward lead; the buttons stand beside the player there).
   LZ.bT = colTop + BAND_ROW;
-  LZ.bB = wpTop;
+  LZ.bB = LZ.bE = wpTop;
   if (portrait && tm) for (const c of Object.values(L.hints || {})) if (c.r > 0) LZ.bB = Math.min(LZ.bB, c.y - c.r);
+  LZ.tileT = 1e9;
   if (portrait && pad) LZ.bB -= PAD_ROW;
-  const low = downs && Down.on ? Math.min(wpTop, Down.layout(L, tm, large)) : wpTop;      // the card of whoever lies there stands in the place of the weapon card, and is higher
-  if (low < wpTop) LZ.bB = low;
+  if (portrait && pad && !mine) { LZ.tileT = LZ.bB; LZ.tileR = w / 2 + wpW / 2 + 6; LZ.tileL = LZ.tileR - PAD_TILES - 10; }
+  const low = mine ? Math.min(wpTop, Down.layout(L, tm, large)) : wpTop;      // the card of whoever lies there stands in the place of the weapon card, and is higher
+  if (mine) {
+    LZ.bB = low;
+    if (portrait || h / 2 - 34 - colTop >= 100) colMax = Math.min(colMax, h / 2 - 34);
+    else { colW = Math.min(colW, w / 2 - sf.l - 56); colDx = -44 - colW / 2; }      // no room for a message and two lines between the clock and me: they stand beside me
+  }
   // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock
   if (helpUp && !portrait && h < 500) exR = 32;
-  const upTo = portrait ? 0 : low < wpTop ? 18 : helpUp ? exR + 4 : 0;
+  const upTo = mine ? 18 : helpUp && !portrait ? exR + 4 : 0;
   if (upTo) exY = colTop + upTo;
   LZ.sL = sf.l; LZ.sR = w - sf.r;
   set('--col-w', Math.max(colW, tipW));
@@ -610,7 +619,7 @@ function syncLayout(force) {
     { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
   set('--ex-r', exR);
   set('--ex-n', exR < 46 ? exR : 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 2 * upTo; LZ.exY = exY; LZ.wpT = portrait ? wpTop : low; LZ.tipW = tipW;
+  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait && !mine ? 2 * exR + 10 : 2 * upTo; LZ.exY = exY; LZ.wpT = mine && portrait ? low - 20 : low; LZ.tipW = tipW;
   if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
   // kill feed home
@@ -2251,12 +2260,16 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
   return false;
 }
 
+/** The countdown, or what I work at (a lock, somebody on the ground), and the words beside it. */
+const ringHit = (x, y, hw, hh) => (exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6;
+
 /**
  * Would a pin of the others (half size hw × hh) at (x, y) cover a control, words, a countdown, the flare, the cross of the mouse, or anything that tells of
  * danger: a mark round the runner, an enemy's arrow or a noise at the edge, a wedge? The mates are the first to make room.
  */
 function pinHit(x, y, hw, hh) {
   if ((nadeN || hzKind || rdA ? spotTaken(x, y, 2, hw, hh) : ctlHit(x, y, 2, hw, hh)) || introHit(x, y, hw + 4, hh + 4)) return true;
+  if (y + hh > LZ.tileT && x + hw > LZ.tileL && x - hw < LZ.tileR) return true;      // the tiles of the controller
   for (let i = 0; i < chN; i++) if (Math.abs(x - chX[i]) < hw + 15 && Math.abs(y - chY[i]) < hh + 15) return true;
   for (let i = 0; i < arN; i++) if (Math.abs(x - arX[i]) < hw + 17 && Math.abs(y - arY[i]) < hh + 17) return true;
   for (let i = 0; i < WEDGE_N; i++) {
@@ -2265,7 +2278,7 @@ function pinHit(x, y, hw, hh) {
   if (flOn && Math.abs(x - flX) < hw + FL_W + 4 && Math.abs(y - flY) < hh + FL_H + 4) return true;
   const dx = x - LZ.prW / 2;
   for (let i = 0; i < colN; i++) if (dx + hw > colL[i] - 4 && dx - hw < colR[i] + 4 && y - hh < LZ.colTopCur + colB[i] + 4) return true;
-  if ((exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6) return true;
+  if (ringHit(x, y, hw, hh)) return true;
   if (msgOn && Math.abs(dx) < hw + 130 && Math.abs(y - LZ.exY) < hh + 28) return true;
   const mouse = Input.state.mouse;
   return !!(mouse && mouse.active && Math.abs(x - lay(mouse.x)) < hw + 30 && Math.abs(y - lay(mouse.y)) < hh + 30);
@@ -2737,7 +2750,7 @@ function resetDom() {
 
 /** What matesui.js uses of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh), fit: fitColumn,
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */

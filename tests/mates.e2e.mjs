@@ -93,7 +93,7 @@ async function all(page, size) {
     && Math.abs(q[0].bar - 0.5) < 0.01 && !q[0].low && Math.abs(q[1].bar - 0.2) < 0.01 && q[1].low && q.every((e) => !e.says), q);
   // every state, for every seat; the gravest counts, and a word nobody knows says nothing
   const STATES = [[{ doing: 'heal' }, '手当て中'], [{ doing: 'search' }, '漁り中'], [{ doing: 'unlock' }, '解錠中'], [{ doing: 'help' }, '救助中'], [{ doing: 'radio' }, '受信中'], [{ doing: 'exit' }, '脱出中'], [{ doing: 'away' }, '離席中'], [{ away: true }, '離席中'], [{ silent: 3 }, '通信待ち'],
-    [{ down: true, hp: 0 }, '倒れた'], [{ doing: 'reload' }, ''], [{ doing: 'throw' }, ''], [{ doing: 'constructor' }, ''], [{ doing: 7 }, ''], [{ away: true, silent: 5, doing: 'heal' }, '通信待ち'], [{ down: true, silent: 5, away: true, doing: 'heal' }, '倒れた'], [{ left: true, down: true }, '脱出した'], [{ dead: true, left: true, silent: 9 }, '力尽きた']];
+    [{ down: true, hp: 0, rest: 26 }, '倒れた 26秒'], [{ doing: 'reload' }, ''], [{ doing: 'throw' }, ''], [{ doing: 'constructor' }, ''], [{ doing: 7 }, ''], [{ away: true, silent: 5, doing: 'heal' }, '通信待ち'], [{ down: true, silent: 5, away: true, doing: 'heal', rest: 6.2 }, '倒れた 7秒'], [{ left: true, down: true }, '脱出した'], [{ dead: true, left: true, silent: 9 }, '力尽きた']];
   const wrong = await run((STATES) => {
     const T = window.__t, out = [];
     for (let i = 0; i < 3; i++) for (const [set, word] of STATES) {
@@ -136,6 +136,21 @@ async function all(page, size) {
     return [out, a, b, c];
   });
   ok(n('silent: a pale pin; on the ground: a red one; out or when he is dead himself: none'), /pale/.test(look[0][0]) && !/pale|down/.test(look[0][2]) && /down/.test(look[0][1]) && look[1] === 'true,true,true' && look[2] === 'true,true,false' && look[3] === 'false,false,false', look);
+  // whoever lies there: his seconds are the same in the list, at the edge and at the figure, and red when they are the last ten; his pin is the largest, and stands where it would without the others
+  const lies = await run(() => {
+    const T = window.__t, { M } = T, a = M[2], $ = (s) => document.querySelectorAll(s)[2], parts = () => [$('#hud .mt-row'), $('#hud .mt-pin'), $('.hud-under .mt-tag')], out = { says: [], place: [] }, pin = () => T.dbg().mates[2].pin;
+    const says = () => [T.list()[2].says, $('#hud .mt-pin em').textContent, $('.hud-under .mt-tag em').textContent, Math.round(T.list()[2].bar * 45), parts().map((e) => +e.classList.contains('late')).join('')].join();
+    for (const side of [-1, 1]) {
+      T.begin(); T.put(0, side * 1600, 40); T.put(1, side * 1600, -40); T.put(2, 1600, 0); Object.assign(a, { down: true, hp: 0, rest: 26 }); T.run(1);
+      out.place.push(pin()?.join(), [...document.querySelectorAll('#hud .mt-pin > div')].map((e) => e.offsetWidth).join());
+    }
+    out.says.push(says()); a.rest = 9.3; T.run(0.3); out.says.push(says());
+    T.put(2, 60, -50); a.seenByPlayer = true; T.run(1.2); out.near = [pin(), T.dbg().mates[2].tag, getComputedStyle($('.hud-under .mt-tag em')).display]; a.seenByPlayer = false; T.run(0.6); out.dark = T.dbg().mates[2].tag;
+    Object.assign(a, { down: false, hp: 100, seenByPlayer: true }); T.run(1.2); out.up = [T.list()[2].says, getComputedStyle($('.hud-under .mt-tag em')).display]; a.seenByPlayer = false;
+    return out;
+  });
+  ok(n('whoever lies there: the same seconds everywhere, his pin the largest and never pushed aside by the others; and he is marked where he lies, seen or not'), lies.says.join('|') === '倒れた 26秒,26秒,26秒,26,000|倒れた 10秒,10秒,10秒,9,111'
+    && !!lies.place[0] && lies.place[0] === lies.place[2] && lies.place[3].endsWith(',44') && !lies.near[0] && lies.near[1] === 'name' && lies.near[2] === 'block' && lies.dark === 'name' && lies.up.join() === ',none', lies);
   const room = await run(() => {
     const T = window.__t, { r, M } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, pin = () => T.dbg().mates[0].pin, out = [];
     for (const who of [r.actors.find((a) => a.kind !== 'player' && !a.dead), M[1]]) for (const [dx, dy] of [[1600, 60], [-1600, 40], [60, -1600], [60, 1600]]) {
@@ -164,9 +179,9 @@ async function all(page, size) {
   });
   ok(n('side by side no sign lies on another (' + row[1] + ' of 15 names shown), and nobody beside him has a pin'), !row[0].length && row[1] >= 5, row);
   // on the move, in every frame as it is drawn: they walk round him, each at his own pace, while an enemy runs along the edge of the picture
-  const walk = await run(() => {
+  const walking = (low) => run((low) => {
     const T = window.__t, { r, p, M, H } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, foe = r.actors.find((a) => a.kind !== 'player' && !a.dead), out = new Set(); let drawn = 0;
-    T.begin(); T.run(1);
+    T.begin(); if (low) { M[2].down = true; M[2].rest = 20; } T.run(1);
     const box = (e) => { const q = e.getBoundingClientRect(); return [q.left / z, q.top / z, q.right / z, q.bottom / z]; }, over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
     const pins = [...document.querySelectorAll('#hud .mt-pin')], list = box(document.querySelector('#hud .mt-list')), W = innerWidth / z - 80, L = innerHeight / z - 80, c = r.cam;
     const buttons = matchMedia('(pointer: coarse)').matches ? Object.entries(window.__fog.Input.getLayout().buttons).filter(([, b]) => b.visible) : [];
@@ -178,7 +193,7 @@ async function all(page, size) {
       H.update(r, 1 / 60);
       const at = pins.map((e) => (e.classList.contains('on') ? box(e.firstChild) : null));
       at.forEach((q, i) => {
-        if (!q) return;
+        if (!q) { if (M[i].down) out.add('no pin for him who lies there at frame ' + f); return; }
         drawn++;
         if (at.some((o, j) => o && j < i && over(o, q))) out.add('pin over pin at frame ' + f);
         if (over(q, list)) out.add('pin over the list at frame ' + f);
@@ -188,8 +203,9 @@ async function all(page, size) {
     }
     Object.assign(foe, { x: 40, y: 40, seenByPlayer: false });
     return [[...out].slice(0, 12), out.size, drawn, buttons.length];
-  });
+  }, low), walk = await walking(false), crept = await walking(true);
   ok(n('while they walk no frame shows a pin over another, over the list, a button or an enemy (' + walk[2] + ' of 1800 pins drawn, ' + walk[3] + ' buttons)'), !walk[1] && walk[2] > 1500, walk);
+  ok(n('nor with one of them on the ground, and he has his in every one of them'), !crept[1] && crept[2] > 1400, crept);
 
   // tags: at the figure while he is seen, without the name beside an enemy, and beyond the sight only where he was heard
   const tags = await run(() => {
@@ -220,10 +236,15 @@ async function all(page, size) {
     out.inside = dots().every((q) => q[0] >= 9 && q[1] >= 9 && q[0] <= v.clientWidth - 9 && q[1] <= v.clientHeight - 9); out.edge = [...document.querySelectorAll('.mt-dot')].map((e) => e.classList.contains('edge')).join(); out.apart = least();
     M[0].left = true; M[1].dead = true; M[2].away = true; T.run(0.3); out.after = [...document.querySelectorAll('.mt-dot')].map((e) => (getComputedStyle(e).display === 'none' ? 'none' : e.className.replace(/mt-dot|edge/g, '').trim())).join();
     out.said = [...document.querySelectorAll('.hm-row.mt-r .ml-l')].map((e) => e.textContent).join(); H.toggleMap(r);
+    // he lies there himself: the chart closes, and says it when he opens it again
+    T.begin(); Object.assign(M[1], { down: true, rest: 12 }); H.toggleMap(r); T.run(0.2); T.p.down = true; r.lying = { left: 27.4, lain: 3, by: null, near: null, work: [0, 0, 0, 0], mine: [], seen: 0, none: 0, lost: 0 }; T.run(0.2); out.fell = [H.mapOpen()];
+    const head = () => document.querySelector('.mt-h').textContent.replace(/\s+/g, ' '); H.toggleMap(r); T.run(0.2); out.fell.push(H.mapOpen(), head(), document.querySelectorAll('.hm-row.mt-r .ml-l')[1].textContent); H.toggleMap(r);
+    r.lying.by = M[0]; H.toggleMap(r); T.run(0.2); out.fell.push(head()); H.toggleMap(r); r.lying = null; T.p.down = false; T.run(0.2); out.fell.push(document.querySelector('.hud-down').hidden);
     return out;
   });
   ok(n('the chart: dots to scale, never on top of each other, those beyond its window at the edge'), Math.abs(chart.scale[0] - chart.scale[1]) <= 3 && chart.crowd >= 16 && chart.inside && chart.edge === 'true,true,true' && chart.apart >= 16, chart);
   ok(n('beside it everybody with his state, and which number he has himself'), chart.rows.join() === '2ナギサ28m,3しろくまの友だち20m,4WWWWWWWW35m' && chart.own === '仲間自分は1番' && chart.after === 'none,dead,pale' && chart.said === '脱出した,力尽きた,離席中', chart);
+  ok(n('when he lies there himself the chart closes, and has his own time in it if he opens it'), chart.fell.join('|') === 'false|true|仲間倒れた 残り28秒|倒れた 12秒|仲間助けられている…|true', chart.fell);
 
   // on a guest's page the first seat is somebody else's: everybody keeps his number and his colour, wherever one looks
   const seats = await run(async () => {
@@ -343,12 +364,12 @@ try {
   const solo = await open(true, '');
   const none = await solo.evaluate(async () => {
     const F = window.__fog, r = F.G.raid, { Render } = await import('/js/render/render.js'), ev = await import('/js/core/events.js'); let hooks = 0, calls = 0;
-    const { Mates } = await import('/js/ui/matesui.js'), on = Render.onDrawn; Render.onDrawn = (f) => { hooks++; on(f); };
-    for (const k of Object.keys(Mates)) if (typeof Object.getOwnPropertyDescriptor(Mates, k).value === 'function') { const f = Mates[k]; Mates[k] = function (...a) { calls++; return f.apply(this, a); }; }
+    const { Mates } = await import('/js/ui/matesui.js'), { Down } = await import('/js/ui/downui.js'), on = Render.onDrawn; Render.onDrawn = (f) => { hooks++; on(f); };
+    for (const M of [Mates, Down]) for (const k of Object.keys(M)) if (typeof Object.getOwnPropertyDescriptor(M, k).value === 'function') { const f = M[k]; M[k] = function (...a) { calls++; return f.apply(this, a); }; }
     F.HUD.begin(r); for (let i = 0; i < 60; i++) F.HUD.update(r, 0.1);
     F.HUD.toggleMap(r); for (let i = 0; i < 5; i++) F.HUD.update(r, 0.1); F.HUD.toggleMap(r);
     for (const phase of ['down', 'cut', 'joined', 'alone', 'solo']) ev.emit('mate', { phase, a: r.player }); F.HUD.update(r, 0.1);
-    return [r.party.length, hooks, calls, document.querySelectorAll('[class^="mt-"], [class*=" mt-"]').length, F.HUD._dbg().mates, document.querySelector('#hud').classList.contains('tc-slim'), [...document.querySelectorAll('#hud .ln')].length];
+    return [r.party.length, hooks, calls, document.querySelectorAll('[class^="mt-"], [class*=" mt-"], [class^="hd-"], [class*=" hd-"], .hud-down, .hv-down').length, F.HUD._dbg().mates || F.HUD._dbg().down, document.querySelector('#hud').classList.contains('tc-slim'), [...document.querySelectorAll('#hud .ln')].length];
   });
   ok('alone: no element, no call, no word', none.join() === '1,0,0,0,,false,0', none);
   await solo.close();
