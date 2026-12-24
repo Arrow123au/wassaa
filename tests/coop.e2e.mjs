@@ -32,11 +32,11 @@ const browser = await chromium.launch(), errors = [];
 const HELP = `window.__asked = 0; { const c = window.claude, use = c && c.use; if (use) c.use = (n) => { if (n === 'room') window.__asked++; return use(n); }; }
   window.__pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__padOn ? window.__pad : null, null, null, null] });
-  // the directions to press to get the ring to a thing (null: there is no way); without one: what it cannot get to
+  // the directions to press to get the ring to a thing (null: there is no way, or the ring's thing has just been drawn anew); without one: what it cannot get to
   window.__ways = (sel) => {
-    const N = window.__fog.PadNav; if (!N.root) return null;
+    const N = window.__fog.PadNav; if (!N.root || !N.cur?.isConnected) return null;
     const all = N.things(), goal = sel && [...document.querySelectorAll(sel)].find((e) => all.includes(e)), q = [[N.cur, N.lane, []]], been = new Set([N.cur]);
-    if (!N.cur || (sel && !goal)) return null;
+    if (sel && !goal) return null;
     for (const [e, l, d] of q) { if (e === goal) return d; for (const k of ['up', 'down', 'left', 'right']) { const to = N.way(e, k, l); if (to && !been.has(to[0])) { been.add(to[0]); q.push([to[0], to[1], [...d, k]]); } } }
     return sel ? null : all.filter((e) => !been.has(e)).map((e) => e.textContent.trim() || e.id);
   };`;
@@ -237,7 +237,7 @@ async function press(check, p, hit, sel) {
 }
 async function hands(check, ctx, hit, size, name) {
   const a = await open(ctx, ...size, 'ナギサ'), b = await open(ctx, 390, 844, 'ハヤテ'), do_ = hit(a);
-  const lost = async (where) => { const r = await a.evaluate(() => window.__ways()); check(r && !r.length, where + ': the ring gets to everything', r || 'no ring'); };
+  const lost = async (where) => { const r = await a.waitForFunction(() => window.__ways(), null, { timeout: 3000 }).then((h) => h.jsonValue(), () => null); check(r && !r.length, where + ': the ring gets to everything', r || 'no ring'); };
   await a.bringToFront(); await do_('down'); await press(check, a, do_, '.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'make'); check(true, 'the ring starts at 「部屋を作る」');
   await lost('the list'); await do_('cross'); await a.waitForSelector('.co-places');
