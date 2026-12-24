@@ -149,6 +149,11 @@ test('it is a lesson in 手当て, once for each of them', () => {
 // ------------------------------------------------------------------ several pages
 /** Beside each other, away from the entry's exits, and everybody has heard of everybody. */
 const beside = (w, d = 40) => { const { x, y } = w.pages[0].raid.player; w.pages.forEach((p, i) => { if (i) w.put(i, x + d * i, y); }); w.run(2.5); };
+/** The nearest place with open ground to its right, whatever the map looks like. */
+const open = ({ map, player: { x, y } }) => {
+  const tx = Math.floor(x / T), ty = Math.floor(y / T), free = (i, j) => [-1, 0, 1].every((v) => [-2, -1, 0, 1, 2, 3, 4, 5].every((u) => map.walkable(i + u, j + v)));
+  for (let r = 0; r < 40; r++) for (let i = tx - r; i <= tx + r; i++) for (let j = ty - r; j <= ty + r; j++) if (Math.max(Math.abs(i - tx), Math.abs(j - ty)) === r && free(i, j)) return [(i + 0.5) * T, (j + 0.5) * T];
+};
 const fall = (w, me) => { const p = w.pages[me]; w.page = p; strike(p.raid); w.page = null; return p.raid; };
 
 test('over the line: he falls, I see it, I help him, he stands', () => {
@@ -233,6 +238,15 @@ test('over the line: his last words come all at once: what he had done before he
   }
 });
 
+test('over the line: two lie there, and his word comes in one breath with that he is down, dead or out himself: it counts all the same', () => {
+  for (const what of ['down', 'dead', 'out']) {
+    const w = pages(4, { calm: true, net: { jitter: 0 } }), [a, b] = w.pages, { x, y } = a.raid.player; w.put(1, x + 36, y); w.put(2, x + 72, y); w.put(3, x + 400, y); w.run(2.5); if (what === 'dead') a.raid.stats.downs = D.times;
+    fall(w, 1); fall(w, 2); assert.ok(begins(w, 0, 1)); assert.ok(w.until(() => a.raid.helping.t > D.help - 0.2, 6) !== null);
+    b.room.net.latency = 1000; w.run(0.1); b.room.net.latency = 80; assert.ok(w.until(() => !a.raid.helping, 1) !== null); if (what === 'out') a.raid.end('extracted', a.raid.extracts[0]); else fall(w, 0);
+    w.run(2.5); assert.ok(isUp(w, 1), what); assert.ok(lies(w, 2));
+  }
+});
+
 test('over the line: nothing is heard of one of them for some seconds in the middle of it: the work goes on, and he hears of it afterwards', () => {
   for (const thumb of [0, 1]) for (const line of [0, 1]) for (const [at, gap] of [[0.5, 3], [2, 4], [4, 3], [2.5, 6]]) {
     const w = pages(2, { calm: true }), [a, b] = w.pages; let broken = 0; beside(w); fall(w, 1); b.input.state.move = { x: thumb, y: 0 }; assert.ok(begins(w, 0, 1)); on('help', (e) => { if (e.phase === 'cancel') broken++; });
@@ -295,7 +309,7 @@ test('over the line: where the enemies are thought for, too, nobody turns on him
 
 test('over the line: he goes on crawling until he sees that he is being helped, and that does not take him out of reach', () => {
   for (const net of [{}, SLOW]) for (const d of [30, 44]) {
-    const w = pages(2, { calm: true, net, seed: 8 }), [a, b] = w.pages; beside(w, d); fall(w, 1); b.input.state.move = { x: 1, y: 0 };      // (open ground to his right)
+    const w = pages(2, { calm: true, net, seed: 8 }), [a, b] = w.pages; w.put(0, ...open(a.raid)); beside(w, d); fall(w, 1); b.input.state.move = { x: 1, y: 0 };
     w.until(() => w.mate(0, 1).down, 3); const { x } = w.mate(0, 1); w.put(0, x - d, a.raid.player.y); w.run(0.1); a.input.press('interact'); w.run(0.1); assert.ok(a.raid.helping, 'from ' + d);
     const from = b.raid.player.x; assert.ok(w.until(() => isUp(w, 1), 8) !== null, `from ${d} px, ${net.latency || 80} ms`); assert.ok(b.raid.player.x - from > 5, 'he did crawl');
     assert.equal(w.log.filter((l) => l.me === 0 && l.k === 'help' && l.phase === 'cancel').length, 0);
@@ -311,8 +325,9 @@ test('a grenade that fells me does not kill me with its next splinter, and what 
     const { r, p, run } = one(2); strike(r); run(0.5); const was = JSON.stringify([p.body.hp, p.body.fx, p.stun, p.hp]); burst(r, id); run(6);
     assert.ok(p.down, id); assert.equal(JSON.stringify([p.body.hp, p.body.fx, p.stun, p.hp]), was, id); assert.equal(r.blind, null); assert.equal(r.stats.dmgTaken, 0);
   }
-  const { r, p, run } = one(2), foe = r.spawnAI('stray', p.x + 4 * T, p.y, { role: 'patrol' }), w = foe.weaponDef(); r.actors = r.actors.filter((a) => a !== foe); strike(r); run(0.5); const was = JSON.stringify(p.body.hp);
+  const { r, p, run } = one(2), foe = r.spawnAI('stray', p.x + 4 * T, p.y, { role: 'patrol' }), w = foe.weaponDef(); r.actors = r.actors.filter((a) => a !== foe); strike(r); run(0.5); const was = JSON.stringify(p.body.hp); let whiz = 0; on('whiz', () => whiz++);
   for (let i = 0; i < 20; i++) { r.spawnBullet(foe, foe.x, foe.y, Math.atan2(p.y - foe.y, p.x - foe.x), { dmg: 60, pen: 40 }, w); run(0.1); } assert.ok(p.down); assert.equal(JSON.stringify(p.body.hp), was);
+  assert.equal(whiz, 0, 'and what flies over him is not meant for him');
 });
 
 test('whoever presses twice in his hurry has pressed once', () => {

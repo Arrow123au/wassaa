@@ -219,6 +219,7 @@ export class Raid {
     const far = own.shuffle(entries.map(([x, y]) => [(x + 0.5) * T, (y + 0.5) * T])).filter(([x, y]) => dist2(x, y, px, py) > 900 * 900);
     for (let i = 0; i < rivals && i < far.length; i++) this.spawnAI('rival', ...far[i], { role: 'rival' });
     this.settled = this.spawned;
+    this.posted = this.countAlive('warden');                     // so many wardens stand at their posts
   }
 
   // ---------------------------------------------------------------- helpers
@@ -869,17 +870,24 @@ export class Raid {
       const at = this.rng.pick(entries);
       this.spawnAI('rival', at.x * T + T / 2, at.y * T + T / 2, { role: 'rival' });
     }
-    const alive = this.countAlive('stray');
-    if (alive >= this.strayCap) return;
     let far = this.strayPoints.filter(away);
     if (md.core) {   // a wide map: from the next districts, not from the other end, or they would never arrive
       const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
-    if (!far.length) return;
+    const patrol = this.co ? COOP.patrol[people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
+    if (patrol && far.length && this.countAlive('warden') < this.posted + 3 * patrol) this.sendPatrol(this.rng.pick(people), far, patrol);
+    const alive = this.countAlive('stray');
+    if (alive >= this.strayCap || !far.length) return;
     const sp = this.rng.pick(far);
     const n = Math.min(this.strayCap - alive, this.rng.int(...(md.wave || [1, 2])));
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
+  }
+
+  /** Several people are looked for: with every wave comes a patrol of n wardens, from the next of these places, and makes its round where one of them has been. 2.5: two or three. */
+  sendPatrol({ x, y }, far, n) {
+    const from = (s) => dist2(s.x * T, s.y * T, x, y), sp = far.reduce((p, q) => (from(q) < from(p) ? q : p)), zone = this.map.zoneAt(Math.floor(x / T), Math.floor(y / T))?.id ?? sp.zone;
+    for (let i = Math.floor(n + this.rng()); i > 0; i--) this.spawnAI('warden', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone, spawn: sp });
   }
 
   /**
@@ -911,7 +919,7 @@ export class Raid {
     const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
     a.dead = true; a.down = false; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
-    if (a.kind === 'ai') a.loot = a.info?.remains || this.buildCorpseLoot(a);   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
+    if (a.kind === 'ai') { a.loot = a.info?.remains || this.buildCorpseLoot(a); a.slayer = killer; }   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
     // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
     if (a.faction === 'boss' && killer?.kind !== 'player' && this.world === 'own' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
     if (this.isMe(killer) && a.kind !== 'player') {

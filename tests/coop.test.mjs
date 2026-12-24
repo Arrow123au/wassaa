@@ -9,7 +9,7 @@ import { TRAITS } from '../js/data/traits.js';
 import { allItems } from '../js/game/inventory.js';
 import { partFits } from '../js/game/gun.js';
 import { beginRaid, newProfile } from '../js/game/profile.js';
-import { decode, encode } from '../js/net/codec.js';
+import { decode, encode, FOES } from '../js/net/codec.js';
 import { worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 
@@ -47,7 +47,7 @@ test('more people meet more enemies in the world that is there for one', () => {
 
 test('a walk and a raid alone have nothing of it', () => {
   const one = start('port', 11), walk = start('port', 11, { party: 4, trial: true });
-  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, RAID.strayCap]);
+  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, r.map.def.strayCap ?? RAID.strayCap]);
   assert.equal(worldHash(one), worldHash(walk));
   one.state = 'play'; one.end('extracted', one.extracts[0]);
   for (const k of ['party', 'assists', 'near', 'helps', 'downs', 'home']) assert.ok(!(k in one.result), k);
@@ -59,11 +59,46 @@ test('they come more often, and a second rival with them', () => {
     let last = r.nextReinforce;
     r.actors = r.actors.filter((a) => a.kind === 'player'); r.player.god = true;
     for (let i = 0; i < 480 / 0.1; i++) { r.t += 0.1; r.timeLeft = r.timeLimit - r.t; r.updateReinforcements(); for (const a of r.actors) if (a.kind === 'ai' && a.faction === 'stray') a.dead = true; if (r.nextReinforce !== last) { at.push(r.nextReinforce - last); last = r.nextReinforce; } }
-    return { gap: at.reduce((a, b) => a + b, 0) / at.length, rivals: r.countAlive('rival'), n: r.spawned - r.settled };
+    return { gap: at.reduce((a, b) => a + b, 0) / at.length, rivals: r.countAlive('rival'), most: Math.min(at.length, (r.map.def.rivals || 1) + (n > 1 ? COOP.rivals[n] : 0)), n: r.spawned - r.settled };
   };
   const [a, d] = [waves(1), waves(4)];
   assert.ok(d.gap > a.gap * COOP.wave[4] * 0.8 && d.gap < a.gap * COOP.wave[4] * 1.2, `${a.gap.toFixed(0)} s alone, ${d.gap.toFixed(0)} s with four`);
-  assert.deepEqual([a.rivals, d.rivals], [1, 1 + COOP.rivals[4]]); assert.ok(d.n > a.n);
+  assert.deepEqual([a.rivals, d.rivals], [a.most, d.most], 'one with every wave, until there are as many as the map keeps up'); assert.ok(d.rivals > a.rivals && d.n > a.n);
+});
+
+test('with every wave comes a patrol of wardens: together, from out of sight, to make its round where one of the people is', () => {
+  for (const map of PLACES) for (const n of [1, 2, 3, 4]) {
+    const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[n], WAVES = 12, cap = foes(r).filter((a) => a.faction === 'warden').length + Math.ceil(3 * most); let sent = 0;
+    alone(r);
+    for (let i = 0; i < WAVES; i++) {
+      const had = r.spawned, at = r.strayPoints[i % r.strayPoints.length]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements();
+      const came = r.enemies.slice(had).filter((a) => a.faction === 'warden'), tag = `${map}, ${n} people, wave ${i}: ${came.length}`; sent += came.length;
+      assert.ok(came.length >= Math.floor(most) && came.length <= Math.ceil(most), tag); if (!came.length) continue;
+      const zones = r.party.map((p) => r.map.zoneAt(Math.floor(p.x / T), Math.floor(p.y / T))?.id), [{ info, brain }] = came;
+      assert.ok(came.every((a) => a.brain.sq && a.brain.sq === brain.sq && a.info.role === 'patrol') && zones.includes(info.zone), tag + ', to ' + info.zone);
+      for (const a of came) { for (const p of r.party) assert.ok(far(a, [p.x, p.y]) > 700, tag + ', ' + Math.round(far(a, [p.x, p.y])) + ' px from somebody'); a.dead = true; }
+    }
+    assert.ok(Math.abs(sent - most * WAVES) <= (most % 1 ? 4 : 0), `${map}, ${n} people: ${sent} in ${WAVES} waves`);
+    for (let i = 0; i < 20; i++) { r.t = r.nextReinforce; r.updateReinforcements(); }
+    const alive = r.countAlive('warden'); assert.ok(n === 1 ? alive === 0 : alive >= cap && alive < cap + most, `${map}, ${n} people: ${alive} wardens if nobody shoots them, ${cap} would do`);
+  }
+});
+
+test('who is gone is not looked for any more: the patrols are as large as for those who are left, and nobody comes for the last one but those who come to one alone', () => {
+  const r = start('shipyard', 31, { party: 4, supply: false }), sizes = []; alone(r);
+  for (const gone of [null, 'dead', 'left', 'left']) {
+    if (gone) r.party[4 - sizes.length][gone] = true;
+    for (const a of r.enemies) if (a) a.dead = true;
+    const had = r.spawned, at = r.strayPoints[0]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements(); sizes.push(r.enemies.slice(had).filter((a) => a.faction === 'warden').length);
+  }
+  assert.deepEqual(sizes, [4, 3, 2, 1].map((n) => COOP.patrol[n]));
+});
+
+test('the longest raid of four does not bring more enemies than the line has numbers for', () => {
+  for (const map of PLACES) {
+    const r = start(map, 11, { party: 4 }), waves = 1 + Math.floor((r.timeLimit - 90 - RAID.reinforceFirst[0]) / (RAID.reinforceEvery[0] * COOP.wave[4])), most = r.settled + waves * (1 + (r.map.def.wave || [1, 2])[1] + COOP.patrol[4]);
+    assert.ok(most <= FOES, `${map}: ${r.settled} at first, up to ${most} after ${waves} waves`);
+  }
 });
 
 test('who falls is not yet dead: nothing is counted and nothing is to be had from him, until it is said; or he stands up again', () => {

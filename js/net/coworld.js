@@ -9,9 +9,9 @@
 //   An enemy is his number (a.n, Raid.enemies): it makes the man, his face and his gear (Raid.spawnAI), so nothing of that has to travel.
 //   NOTHING that comes in is trusted. link.js and codec.js have looked at who speaks, at form and range; here it is asked whether there is such a
 // thing, and whether whoever says he has opened it stands at it.
-import { COMBAT, NOISE, RAID, SUPPLY, TILE } from '../config.js';
+import { COMBAT, COOP, NOISE, RAID, SUPPLY, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
-import { angleDiff, clamp, dist2 } from '../core/util.js';
+import { angleDiff, clamp, dist2, fmt } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
 import { TRAITS } from '../data/traits.js';
 import { gunDef } from '../game/gun.js';
@@ -84,12 +84,12 @@ export function packWorld(raid) {
 // ------------------------------------------------------------------ what is opened for all
 /**
  * Every single thing that the people open for each other. type, n: what an event calls it; o: the thing; x, y, r: where one stands to open it;
- * mate: how the HUD is told whose work it was (core/events.js); is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
+ * mate: how the HUD is told whose work it was (core/events.js); paid: when I have paid for it; is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
  * knows who; said(w): is it open where the host is?
  */
 function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
-  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null }); };
+  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null, paid: null }); };
   map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
   extracts.forEach((ex, n) => {
     if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 });
@@ -140,13 +140,13 @@ export class World {
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
-    this.ended = [];                                             // by seat: when he fell, died or got out (this.now)
-    const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
+    this.ended = [];                                             // by seat: when he fell, died, got out or put his page away (this.now)
+    const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } return x; };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
       on('door', (e) => { if (me(e.a)) did(raid.map.doors.find((d) => d.tx === e.tx && d.ty === e.ty)); }),
       on('switch', (e) => { if (me(e.a)) did(e.s); }),
-      on('ui_buy', (e) => did(e?.ex)),
+      on('ui_buy', (e) => { const x = did(e?.ex); if (x) x.paid = raid.t; }),
       on('unlock', (e) => { if (me(e.a) && e.phase === 'done') did(e.c); }),
       on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
       on('shot', (e) => this.shot(e.a)),
@@ -154,7 +154,7 @@ export class World {
       on('hit', (e) => { if (me(e.from) && !e.seen && raid.co && raid.world === 'shown' && raid.enemies[e.target.n - 1] === e.target) this.landed(e); }),
       on('mate', ({ phase, a }) => {
         if (!a || a !== raid.party[a.seat]) return;
-        if (phase === 'down' || phase === 'dead' || phase === 'out' || phase === 'quit') this.ended[a.seat] = this.now;
+        if (['down', 'dead', 'out', 'quit', 'away'].includes(phase)) this.ended[a.seat] = this.now;
         if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
           this.bodies(raid.t - this.away[a.seat]); this.away[a.seat] = undefined;
         }
@@ -174,10 +174,10 @@ export class World {
 
   /** What was s seconds ago for the host, by the clock of the raid here: after a pause that has still to be set (link.raidTime), and then it has to be right. */
   ago(s) { const { raid, link } = this; return raid.t - (link?.raidTime ?? raid.t) + s; }
-  /** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
+  /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
   most() {
     const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, link?.raidTime ?? 0) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
-    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1]);
+    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[raid.party.length]));
   }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
@@ -187,8 +187,8 @@ export class World {
     const foe = this.foe(a);
     if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), x: a.x, y: a.y });
   }
-  /** Where those lie who have died in the last s seconds. That they are dead is in every message, but not where; and who was away, or had another host, may not know. */
-  bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, null); }
+  /** Where those lie who have died in the last s seconds, and whose work it was. That they are dead is in every message, but not that; and who was away, or had another host, may not know. */
+  bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, a.slayer); }
   /** An enemy has fired. Whom he aims at everybody sees somewhere else, so what counts is how far off him it goes. */
   shot(a) {
     const foe = this.foe(a);
@@ -355,6 +355,10 @@ export class World {
     if (!x || !by || e.open === false) return;
     const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
     if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago));
+    // Both of us have paid before either had heard of the other: the toll is his who sits lower, and I have mine back. (Whoever only says once more that it is open does so later: AGAIN.)
+    if (his && x.paid !== null && e.seat < this.raid.player.seat && Math.abs(t - e.ago - x.paid) < AGAIN - 0.5) {
+      x.paid = null; this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `同時に仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' });
+    }
     if (!his || x.known) return;
     x.known = true;
     if (e.ago < 8) emit('mate', { ...x.mate, a: by });
@@ -373,6 +377,7 @@ export class World {
     const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
     if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
     const quiet = e.ago > 1, fell = !a.dead || a.fallen;
+    if (a.thrownAt && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)
     if (quiet && fell) this.fallen(a, by);                       // I lead, and there may be somebody for whom the one who says so has never been the host
   }
@@ -392,6 +397,9 @@ export class World {
   /** So much has been taken off this enemy that the state s of him does not contain yet. */
   open(foe, s) { let n = 0; for (const h of this.hits[foe] || NOBODY) if (!s.need || h.nth >= s.need[h.seat]) n += h.dmg; return n; }
 
+  /** Was he on his feet when he did what I hear of only now, `ago` s later? The line may bring his last hits and throws together with his end. */
+  wasUp(seat, ago) { return counts(this.raid.party[seat]) || this.now - (this.ended[seat] ?? -Infinity) < AFTER + ago; }
+
   /**
    * One of the others has hit an enemy. Can that be? He is up, or has been until a moment ago; from where I see him one of his guns reaches that far, and one
    * shot of it can do so much. Then I book it if I think for the enemies, just as if it had been done here; else it only shows, and is remembered.
@@ -399,7 +407,7 @@ export class World {
   struck(e, a) {
     const { raid } = this, by = raid.party[e.seat], own = raid.world === 'own', zone = ZONES[e.part % 3], armored = e.part > 2, blocked = armored && !!(e.flags & 2);
     if (!raid.co || !a?.inv || !by || e.part > 5 || !(e.dmg > 0) || (a.dead && !a.fallen)) return;
-    if (!counts(by) && !(this.now - (this.ended[e.seat] ?? -Infinity) < AFTER + e.ago)) return;
+    if (!this.wasUp(e.seat, e.ago)) return;
     const far = Math.hypot(a.x - by.x, a.y - by.y);
     if (e.ago > LATE || !by.weapons.some((w) => { const d = w && gunDef(w); return d && far < (d.range || 900) + ROOM_FOR + TOP * e.ago && e.dmg <= hardest(d); })) return;
     if (!own) {

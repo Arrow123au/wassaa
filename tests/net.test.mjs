@@ -786,6 +786,9 @@ test('what cannot be is left out: places off the map, seats that nobody has, mor
     const secs = 40 * 0.09, got = d.out.filter((e) => e.type === type).length;
     assert.ok(got >= most * 3 && got <= most * (secs + 1), `${type}: ${got} of 240 in ${secs} s`);
   }
+  const v = court(2), t = liar({ room: v.rooms[0], me: 0 }); t(lead); v.run(0.1);
+  t((o) => { lead(o); o.events = { first: 0, list: [0, 1, 2, 3, 4, null, null, null].map((foe) => ({ type: 'toss', at: o.me.at, kind: 1, foe, x: 1, y: 1, tx: 1, ty: 1, fuse: 1 })) }; }); v.run(0.5);
+  assert.deepEqual(v.out.filter((e) => e.type === 'toss').map((e) => e.foe), [0, 1, 2, 3, 4, null, null], 'five of his enemies may throw at once, he himself only twice in a second');
   const s = court(2), g = liar({ room: s.rooms[0], me: 0 }); for (let i = 0; i < 40; i++) { g((o) => { o.shots = { own: Array.from({ length: 9 }, (_, k) => ({ age: 8 - k, aim: 1 })) }; }); s.run(0.09); }
   const shots = s.out.filter((e) => e.type === 'shot').length; assert.ok(shots > 70 && shots <= OFTEN.shot * 4.6, 'shots: ' + shots + ' of 360');
 });

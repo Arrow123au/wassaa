@@ -307,6 +307,18 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
   const lies = near(z, 60); world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); g.say(); assert.deepEqual(where(z), other); world.follow(); g.say({ ...packWorld(host), seat: 2 }); assert.deepEqual(where(z), lies); calm();
 });
 
+test('two pay the same toll before either has heard of the other: whoever sits higher has his back, once, and nobody else anything', () => {
+  const left = ({ seat = 1, from = 0, ago = 0, after = 0, mine = true, near = true, twice = false } = {}) => {
+    const g = guest('port', { seat }), { raid } = g, n = raid.extracts.findIndex((e) => e.kind === 'paid'), ex = raid.extracts[n], said = []; on('toast', (e) => said.push(e.msg));
+    raid.profile.credits = 50000; Object.assign(raid.player, { x: ex.x + 10, y: ex.y + 10 }); g.near(from, { x: ex.x - (near ? 0 : 900), y: ex.y }); g.say();
+    if (mine) { raid.updateInteract(); assert.equal(raid.interactTarget.type, 'pay'); assert.ok(raid.interact()); }
+    raid.t += after; for (let i = twice ? 2 : 1; i > 0; i--) g.hear('pay', { seat: from, exit: n, ago }); assert.ok(ex.paid);
+    return [(50000 - raid.profile.credits) / ex.cost, said.filter((s) => s.includes('戻った')).length];
+  };
+  assert.deepEqual([left(), left({ twice: true }), left({ ago: 0.6, after: 0.4 })], [[0, 1], [0, 1], [0, 1]], 'he sits lower: mine comes back, once');
+  assert.deepEqual([left({ from: 2 }), left({ after: 3.1 }), left({ near: false })], [[1, 0], [1, 0], [1, 0]], 'he sits higher; he only says once more that it is open; he does not stand there'); assert.deepEqual(left({ mine: false }), [0, 0], 'I have not paid');
+});
+
 test('nobody opens from afar; who says it again after a while is believed, but nobody is named for it; and I say again what the host has missed', () => {
   const g = guest('port'), { raid } = g, door = raid.map.doors[0], ex = raid.extracts.findIndex((e) => e.kind === 'paid'), at = { x: door.tx * T, y: door.ty * T }, rest = (s) => { for (let i = 0; i < s / DT; i++) { g.say(); raid.update(DT, IDLE); } };
   g.near(0, { x: at.x + 700, y: at.y }); g.hear('door', { n: 0, open: true }); g.hear('door', { n: 0, open: true }); assert.ok(!door.open);
@@ -357,7 +369,8 @@ test('the host tells of his enemies what the others cannot see, and nothing of w
   all(); assert.deepEqual(g.told, [], 'as long as another page thinks for them'); raid.world = 'own'; a.fireCd = 0; all();
   assert.deepEqual(g.told.map((e) => [e.type, e.line ?? e.target]), [['foeShot', null], ['voice', 1], ['voice', 2], ['voice', 5]]); g.told.length = 0;
   raid.party[2].x = a.x + 200; raid.party[2].y = a.y; a.brain.state = 'combat'; a.brain.tgt = raid.party[2]; a.brain.tVis = true; a.mark = 0.2; a.aim = bearing(a, raid.party[2]) + 0.2; a.fireCd = 0; assert.ok(a.tryFire(raid));
-  assert.deepEqual([g.told[0].target, Math.round(g.told[0].error * 100), g.told[0].mark], [2, 20, 9]); a.brain.tgt = b; b.x = a.x; b.y = a.y + 200; a.aim = bearing(a, b); a.fireCd = 0; a.tryFire(raid); assert.equal(g.told[1].target, 4); g.told.length = 0;
+  const [p, q] = raid.bullets.slice(-2), off = p.shot === q.shot ? 0.2 : angleDiff(bearing(a, raid.party[2]), Math.atan2(q.vy, q.vx)); assert.deepEqual([g.told[0].target, g.told[0].mark], [2, 9]);
+  assert.ok(Math.abs(g.told[0].error - off) < 1e-9 && Math.abs(off - 0.2) < 0.1, 'as far off him as the round goes; pellets, as he aims'); a.brain.tgt = b; b.x = a.x; b.y = a.y + 200; a.aim = bearing(a, b); a.fireCd = 0; a.tryFire(raid); assert.equal(g.told[1].target, 4); g.told.length = 0;
   raid.thrown.push({ d: { id: frag.id }, sx: a.x, sy: a.y, tx: a.x + 90, ty: a.y, fuse: 2 }); emit('toss', { a, phase: 'out', it: frag, kind: 'frag' }); emit('toss', { a: raid.player, phase: 'out', it: frag, kind: 'frag' });
   assert.deepEqual(g.told, [{ type: 'toss', kind: throwNumber(frag), foe, x: a.x, y: a.y, tx: a.x + 90, ty: a.y, fuse: 2 }], 'mine is not the world\'s'); g.told.length = 0; raid.thrown.length = 0;
   a.dealt[2] = 30; raid.kill(a, raid.party[2]); raid.kill(b, null); assert.deepEqual(g.told.map((e) => [e.type, e.foe, e.by, e.helpers]), [['died', foe, 2, [false, false, true, false]], ['died', b.n - 1, null, [false, false, false, false]]]);

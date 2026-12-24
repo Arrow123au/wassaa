@@ -105,8 +105,8 @@ export function updateBullets(raid, dt) {
       continue;
     }
     if (b.tr === 'pin') graze(raid, b, b.x, b.y, wallHit ? hx : nx, wallHit ? hy : ny);
-    // near miss on the player: only what is meant for people makes him duck
-    if (!b.whizzed && player && !player.dead && !ours) {
+    // near miss on the player: only what is meant for people makes him duck, and nobody shoots at who lies on the ground
+    if (!b.whizzed && player && !player.dead && !player.down && !ours) {
       if (segDist2(b.x, b.y, nx, ny, player.x, player.y) < whiz2) {
         b.whizzed = true;
         raid.suppress = Math.min(1, (raid.suppress || 0) + 0.25);

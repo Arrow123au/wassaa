@@ -181,10 +181,12 @@ export class CoRaid {
     this.world.tellHits();
     const news = link.frame(), now = link.now;
     if (now - this.before > 1) this.listen(now);
-    for (const e of news) if (e.type === 'role') this.role(e.state);
+    const turn = news.findIndex((e) => e.type === 'role'), last = news.splice(0, Math.max(0, turn));
+    if (!raid.result) for (const e of last) this.happened(e);    // whose work the last dead of the last host were
+    if (turn >= 0) this.role(news.shift().state);
     if (!raid.result && !this.alone) {                           // (after my own end only the line goes on, until everybody has heard of it)
       for (const o of this.others) { this.fate(o, now); if (o.m.state && inRaid(o)) this.show(o, dt); }
-      for (const e of news) if (e.type !== 'role') this.happened(e);
+      for (const e of news) this.happened(e);
       if (raid.world === 'shown') this.world.show(link, dt);
     }
     this.follow(now);
@@ -319,14 +321,16 @@ export class CoRaid {
     const { raid } = this, o = this.others.find((x) => x.a.seat === e.seat), can = !!o && inRaid(o) && !o.a.down && !o.a.away;
     if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
-    else if (e.type === 'toss' && e.foe === null) { if (can && e.ago < BYGONE) this.thrown(o, e); }
-    else if (e.type === 'help') { if (can && e.who === raid.seat) helped(raid, o.a); }
+    else if (e.type === 'toss' && e.foe === null) { if (o && e.ago < BYGONE && this.world.wasUp(e.seat, e.ago)) this.thrown(o, e); }      // (it flies on, whatever has become of him)
+    else if (e.type === 'help') { if (o && e.who === raid.seat) helped(raid, o.a); }          // (whoever has fallen or gone since then has done it all the same: raid/down.js)
     else this.world.hear(e);
   }
   thrown(o, { kind, x, y, tx, ty, fuse, ago }) {
     const { a } = o, id = throwOf(kind), d = id && def(id);
     if (!d || Math.hypot(x - a.x, y - a.y) > REACH + TOP * ago) return;
-    const to = landing(this.raid, { x, y, fit: ARM }, d, tx, ty);
+    // Places cross the line in whole px, so what just passes a corner on his page may meet it on mine: a way one px beside it will do as well.
+    const l = Math.hypot(tx - x, ty - y) || 1, u = (y - ty) / l, v = (tx - x) / l, [to, ...beside] = [0, 1, -1].map((k) => landing(this.raid, { x: x + u * k, y: y + v * k, fit: ARM }, d, tx + u * k, ty + v * k)), far = (p) => Math.hypot(p.x - x, p.y - y);
+    for (const p of beside) if (far(p) > far(to) + 2) Object.assign(to, p);
     if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago)) o.spent = o.m.state;
   }
 

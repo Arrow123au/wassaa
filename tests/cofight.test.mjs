@@ -3,14 +3,16 @@
 // room (copages.mjs), and message by message.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE } from '../js/config.js';
+import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
+import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { autoPlace } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
+import { throwNumber } from '../js/net/catalog.js';
 import { hardest } from '../js/net/coworld.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
-import { startThrow } from '../js/raid/throw.js';
+import { landing, startThrow } from '../js/raid/throw.js';
 import { pages } from './copages.mjs';
 
 const T = TILE, sum = (l) => l.reduce((a, b) => a + b, 0), near = (a, b, e = 0.02, say = '') => assert.ok(Math.abs(a - b) <= e, `${say} ${a} is not ${b}`);
@@ -38,9 +40,11 @@ function target(w, { by = 1, m = 6, f = 'stray', hp, armor, helmet = null, tame 
   });
   return i;
 }
-/** He stays where he is, and turns on nobody. */
+/** He stays where he is ... */
+const stay = (a) => { for (const k of ['x', 'y']) { const at = a[k]; Object.defineProperty(a, k, { get: () => at, set() {}, configurable: true, enumerable: true }); } };
+/** ... and turns on nobody. */
 function hold(raid, a) {
-  for (const k of ['x', 'y']) { const at = a[k]; Object.defineProperty(a, k, { get: () => at, set() {}, configurable: true, enumerable: true }); }
+  stay(a);
   Object.defineProperty(raid, 'quiet', { get: () => 1, set() {}, configurable: true });
 }
 /** Hands that aim at somebody and shoot as long as `on()` says so. */
@@ -137,6 +141,40 @@ test('what a guest throws does to the enemies what it does where they think, and
   }
 });
 
+test('over a slow line he sees the man a few steps from where he is: whom his throw kills over there is his all the same, but not one who was nowhere near it', () => {
+  for (const id of ['th_frag_cast', 'th_fire_bottle']) for (const [off, his] of [[3, true], [30, false]]) {
+    const w = pages(2, { map: 'refinery', calm: true, net: { latency: 250 } }), i = target(w, { m: 8, hp: 20, armor: null }), see = watch(w, i), [h, g] = w.pages, [there, here] = w.pages.map((p) => p.raid.enemies[i]);
+    w.run(1); here.x = there.x + (def(id).rad + off) * T; hold(g.raid, here); const p = g.raid.player, it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, there.x, there.y)); w.run(9);
+    assert.deepEqual([see('hit', 1, (l) => l.by === 1).length, see('death', 0).map((l) => l.by), see('death', 1).map((l) => l.by), total(h.raid)], [0, [1], [his ? 1 : null], 0], id + ' ' + off);
+    assert.deepEqual(g.raid.stats.log.map((l) => l.slice(0, 3)), his ? [['stray', 'throw', 0]] : [], id + ' ' + off);
+  }
+});
+
+test('what somebody throws in the moment before he falls, dies or puts his page away flies on for everybody, also if the line brings both at once', () => {
+  for (const end of ['down', 'dead', 'asleep']) for (const late of [0.05, 0.3, 0.6]) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100, jitter: 0, stallMs: 900 } }), i = target(w, { m: 8, hp: 20, armor: null }), see = watch(w, i), [h, g, o] = w.pages, p = g.raid.player, foe = h.raid.enemies[i], it = newItem('th_frag_cast'), seen = [];
+    on('toss', (e) => { if (e.phase === 'out' && e.a.seat === 1) seen.push(w.page?.me); }); const hangs = (n) => { h.room.net.stall = o.room.net.stall = n; };
+    w.run(1); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, foe.x, foe.y)); hangs(1); assert.ok(w.until(() => seen.length > 0) !== null); w.run(late);
+    if (end === 'asleep') { g.co.hide(true); g.on = false; } else { w.page = g; if (end === 'dead') g.raid.stats.downs = COOP.down.times; p.body.hp.chest = 0; p.diedOf = 'chest'; g.raid.kill(p, null); w.page = null; assert.equal(end === 'dead' ? p.dead : p.down, true); }
+    hangs(0); w.run(6); assert.deepEqual([seen.sort(), see('death', 0).map((l) => l.by), foe.dead, o.raid.enemies[i].dead], [[0, 1, 2], [1], true, true], end + ' ' + late);
+  }
+});
+
+test('a throw that only just passes a corner lands in the same place on the other pages, though places cross the line in whole px; through a wall there is no way', () => {
+  const w = pages(2, { map: 'port', calm: true }); w.run(1);
+  const [h, g] = w.pages, { map } = h.raid, [o] = h.co.others, d = def('th_frag_tin'), rng = makeRng(5), far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), whole = (p) => ({ x: Math.round(p.x), y: Math.round(p.y) }), fit = { toss: 0 };
+  let close = 0, walls = 0;
+  for (let i = 0; i < 60000 && (close < 12 || walls < 12); i++) {
+    const from = { x: rng.range(2, map.w - 2) * T, y: rng.range(2, map.h - 2) * T }, a = rng() * Math.PI * 2, to = { x: from.x + Math.cos(a) * 250, y: from.y + Math.sin(a) * 250 }; if (!map.walkable(Math.floor(from.x / T), Math.floor(from.y / T))) continue;
+    const s = whole(from), t = whole(to), here = landing(g.raid, { ...from, fit }, d, to.x, to.y), there = landing(h.raid, { ...s, fit }, d, t.x, t.y), free = far(here, from) > 245, cut = far(there, s) < 200;
+    if (!cut || (free ? close >= 12 : walls >= 12 || far(here, from) > 200)) continue;
+    if (free) close++; else walls++;
+    Object.assign(o.a, s); h.co.thrown(o, { kind: throwNumber(d.id), ...s, tx: t.x, ty: t.y, fuse: 3, ago: 0 }); const { tx: x, ty: y } = h.raid.thrown.pop();
+    if (free) assert.ok(far({ x, y }, to) < 4, `${i}: ${far({ x, y }, to).toFixed(0)} px beside it`); else assert.ok(far({ x, y }, s) < 240, `${i}: it has gone through a wall`);
+  }
+  assert.ok(close === 12 && walls === 12, close + ' ' + walls);
+});
+
 // ---------------------------------------------------------------- what cannot be
 test('nobody believes a hit that cannot be', () => {
   const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h, g] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);
@@ -168,6 +206,22 @@ test('if the host is lost between a hit and the death, whoever takes over keeps 
   }
 });
 
+test('the host goes right after he has said whose kill it was, and the one whose it was has no line for some seconds: whoever takes over says it again', () => {
+  const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100 } }), i = target(w, { by: 2, hp: 60, armor: null }), see = watch(w, i), [h, next, s] = w.pages;
+  w.run(1); s.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); assert.notEqual(w.until(() => see('fall').length, 3), null); s.bot = null; s.input.state.fire = false; w.run(0.1); s.room.cut(true);
+  assert.notEqual(w.until(() => see('death', 1).length, 2), null); h.on = false; h.room.leave(); w.run(4); assert.deepEqual([see('death', 0)[0].by, see('death', 1)[0].by, next.raid.world, total(s.raid)], [2, 2, 'own', 0]); s.room.cut(false); w.run(3);
+  assert.deepEqual([s.raid.world, total(s.raid), total(next.raid), see('rise').length], ['shown', 1, 0, 0]);
+});
+
+test('the host falls dead in the moment in which he has said whose kill it was: whoever gets the world from him hears that before he goes on with it', () => {
+  for (const latency of [60, 160]) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency } }), i = target(w, { by: 2, hp: 60, armor: null }), see = watch(w, i), [h, next, s] = w.pages, [lead] = h.raid.party;
+    w.run(1); s.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); lead.god = false; h.raid.stats.downs = COOP.down.times;
+    w.run(4, (p) => { if (p === h && !lead.dead && see('death', 0).length) { lead.body.hp.chest = 0; h.raid.kill(lead, null); } }); assert.ok(lead.dead && !lead.down);
+    assert.deepEqual([next.raid.world, ...[0, 1, 2].map((p) => see('death', p).map((l) => l.by).join())], ['own', '2', '2', '2'], latency + ' ms'); assert.deepEqual([total(s.raid), total(next.raid), next.raid.stats.near.stray], [1, 0, 1]);
+  }
+});
+
 test('whoever takes over knows how much everybody has done, and when the next ones come', () => {
   const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100 } }), i = target(w, { by: 2, hp: 600, armor: null }), foe = w.pages.map((p) => p.raid.enemies[i]);
   w.pages[0].raid.nextReinforce = w.pages[0].raid.t + 60; w.run(1); w.pages[2].bot = shoots((r) => r.enemies[i], (p, a) => a.dealt[2] < 250); w.run(3); const hp = foe[0].hp, due = w.pages[0].raid.nextReinforce; w.pages[0].on = false; w.run(5);
@@ -178,7 +232,7 @@ test('whoever takes over knows how much everybody has done, and when the next on
 // ---------------------------------------------------------------- how the enemies take it
 test('an enemy turns on a mate who hits him as on me, and a round that staggers, slows or only passes does so over there', () => {
   const w = pages(2, { map: 'refinery', net: { latency: 100 } }), i = target(w, { hp: 900, armor: null, tame: false }), [h, g] = w.pages, a = h.raid.enemies[i];
-  h.raid.actors = h.raid.actors.filter((x) => x.kind === 'player' || x === a); w.run(0.6); a.aim = a.face = 0; a.brain.state = 'patrol'; a.brain.tgt = null;
+  stay(a); h.raid.actors = h.raid.actors.filter((x) => x.kind === 'player' || x === a); w.run(0.6); a.aim = a.face = 0; a.brain.state = 'patrol'; a.brain.tgt = null;
   let at = null, saw = null; on('hit', (e) => { if (w.page === h && e.target === a) at ??= w.now(); });
   g.bot = shoots((r) => r.enemies[i], (p, e) => e.dealt[1] < 60); w.run(3, (p) => { if (p === h && at !== null && a.brain.tgt === h.raid.party[1]) saw ??= w.now() - at; });
   assert.ok(saw !== null && saw < 1.2, 'he knows who it was: ' + saw);

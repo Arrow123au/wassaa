@@ -190,8 +190,10 @@ const touches = (raid, a, by) => counts(a) && !(raid.trial && (a.kind === 'playe
 /**
  * Where another page thinks for the enemies, what my throw does to one of them is worked out there. Here I only see that it has met him, and it is remembered: if he
  * dies of it, it was I (Raid.kill), and with a throw. n: about how much it takes off.
+ * But over a slow line he may be a few steps from where I see him: whoever is near it may have been in it, and then the word of that page counts (thrownAt: js/net/coworld.js).
  */
 const meets = (raid, a, by) => raid.co && raid.world === 'shown' && by === raid.player && a.kind === 'ai' && counts(a);
+const ASTRAY = 8 * T;             // px
 function met(raid, a, n) { a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += Math.min(n, a.hp); }
 
 /** Splinters: the nearer, the more of them, and the harder they hit. */
@@ -201,6 +203,7 @@ function blast(raid, g, R) {
     const mine = meets(raid, a, by);
     if (!mine && !touches(raid, a, by)) continue;
     const l = Math.hypot(a.x - x, a.y - y);
+    if (mine && l < R + ASTRAY) a.thrownAt = true;
     if (l > R + a.r) continue;
     const s = shelter(raid, x, y, a);
     if (s >= 1) continue;
@@ -240,6 +243,7 @@ function flash(raid, g, R) {
 function dose(raid, c) {
   for (const a of raid.actors) {
     const mine = meets(raid, a, c.by);
+    if (mine && dist2(a.x, a.y, c.x, c.y) < (c.r + ASTRAY) ** 2) a.thrownAt = true;
     if ((!mine && !touches(raid, a, c.by)) || dist2(a.x, a.y, c.x, c.y) > c.r * c.r || !raid.map.raySight(c.x, c.y, a.x, a.y)) continue;
     let n = c.dps * TICK;
     if (mine) { met(raid, a, n); emit('burn', { a, kind: c.kind, dmg: n, c }); continue; }
