@@ -30,7 +30,7 @@ import { handoverHave, killsFor } from '../game/profile.js';
 import { iconURL } from '../render/plates.js';
 import { liveFigure } from './bodyview.js';
 import { MapView, mapGestures } from './mapview.js';
-import { besideMark, inArea, layNames } from './chartnames.js';
+import { barAt, besideMark, inArea, layNames } from './chartnames.js';
 import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
@@ -2483,13 +2483,6 @@ function drawNames(c, { names, at }) {
   });
 }
 
-/** Where the scale bar stands: in a lower corner, or along the lower edge, where no mark is. */
-function barAt(cw, ch, w) {
-  const at = [0, cw - w];
-  for (let x = 12; x < cw - w; x += 12) at.push(x);
-  return at.find((x) => !mapBox.some((b) => b[0] < x + w && b[2] > x && b[3] > ch - 20)) || 0;
-}
-
 function composeMap(raid) {
   const m = raid.map;
   E.map.classList.toggle('near', !mapView.whole);              // upright its window is larger then: it has to be measured after this
@@ -2551,7 +2544,7 @@ function composeMap(raid) {
   if (diveTarget(raid.dive)) keepClear(clamp(raid.dive.box.x * k, 12, cw - 12), clamp(raid.dive.box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
-  const bx = barAt(cw, ch, sb + 40);
+  const bx = barAt(cw, ch, sb + 40, mapBox);
   if (mapView.whole) keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
   nameChart(raid, c, s, cw, ch);
   // extracts

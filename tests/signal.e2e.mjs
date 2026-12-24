@@ -250,7 +250,7 @@ function ink() {
 function readChart(at, near, plain) {
   const { G } = window.__fog, r = G.raid, { HUD } = window.__hud, { texts, plates } = window.__ink, { s } = HUD._chart(), k = s / 32, bad = [], say = (t) => bad.push(at + (near ? ' ' + near + ' nearer' : '') + ': ' + t);
   const over = (a, b) => Math.min(a[2], b[2]) > Math.max(a[0], b[0]) && Math.min(a[3], b[3]) > Math.max(a[1], b[1]), about = (x, y, w, h = w) => [x - w, y - h, x + w, y + h], away = (a, b) => Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3]));
-  const words = texts.filter((q) => !/^\d+$/.test(q.t)), bare = (t) => t.replace(/^(依頼|噂)・/, ''), plateOf = (q) => plates.find((b) => q.b[0] >= b[0] && q.b[2] <= b[2] && q.b[1] >= b[1] - 2 && q.b[3] <= b[3] + 2), named = (name) => words.find((q) => bare(q.t).split('\u3000')[0] === name);
+  const words = texts.filter((q) => !/^\d+$/.test(q.t)).map((q) => (q.t === '30m' ? { t: 'the scale bar', b: [q.b[0] - 7 - 30 * s, ...q.b.slice(1)] } : q)), bare = (t) => t.replace(/^(依頼|噂)・/, ''), plateOf = (q) => plates.find((b) => q.b[0] >= b[0] && q.b[2] <= b[2] && q.b[1] >= b[1] - 2 && q.b[3] <= b[3] + 2), named = (name) => words.find((q) => bare(q.t).split('\u3000')[0] === name);
   if (HUD.mapNear() !== near > 0) say('that is not the ' + (near ? 'near' : 'whole') + ' chart');
   // no name touches another one: not its ink, and not the plate it stands on
   words.forEach((q, i) => {
@@ -259,9 +259,11 @@ function readChart(at, near, plain) {
     for (const b of plates) if (b !== mine && over(b, q.b)) say(q.t + ' lies under a plate');
     if (q.b[0] < -0.5 || q.b[1] < -0.5 || q.b[2] > r.map.w * s + 0.5 || q.b[3] > r.map.h * s + 0.5) say(q.t + ' leaves the chart');
   });
-  // every exit has its name, near its mark, and no name lies on a mark: exits, panels, the crate
+  // every exit has its name, near its mark, and neither a name nor the scale bar lies on a mark: exits, panels, the crate, the radio, the numbers of the keys
   const marks = r.extracts.map((e) => about((e.x + e.w / 2) * k, (e.y + e.h / 2) * k, Math.max(5, e.w * k) / 2, Math.max(5, e.h * k) / 2)), panels = r.switches.map((q) => about(q.x * k, q.y * k, Math.max(4, s * 1.4) * 0.7));
-  const crate = r.supplyDrop, spots = [...marks, ...panels, ...(crate ? [about(crate.x * k, crate.y * k, Math.max(5, s * 1.7) * 0.7)] : [])];
+  const crate = r.supplyDrop, radio = r.signal?.radio, inside = (v, m, all) => Math.min(Math.max(v, m), all - m), signs = [...(radio ? [about(inside(radio.x * k, 11, r.map.w * s), inside(radio.y * k, 11, r.map.h * s), 10)] : []),
+    ...texts.filter((q) => /^\d+$/.test(q.t)).map(({ b }) => about((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 8))];
+  const spots = [...marks, ...panels, ...(crate ? [about(crate.x * k, crate.y * k, Math.max(5, s * 1.7) * 0.7)] : []), ...signs];
   for (const q of words) if (spots.some((b) => over(b, q.b))) say(q.t + ' lies on a mark');
   const reach = near ? (plain ? 16 : 40) : Infinity;   // further off a line leads to it
   r.extracts.forEach((e, i) => { const q = named(e.name); if (!q) say('no name at the exit ' + e.name); else if (away(q.b, marks[i]) > reach) say(e.name + ' stands ' + Math.round(away(q.b, marks[i])) + ' px from its exit'); });
@@ -301,6 +303,7 @@ async function charts(map) {
         const raid = G.raid; raid.supplyDropAt = 0;
         for (let k = 0; k < 300 && !raid.supplyDrop; k++) raid.update(1 / 60, Input);
         raid.actors = [raid.player]; raid.nextReinforce = Infinity;
+        if (i % 2 && raid.signal) Object.assign(raid.signal.radio, { x: raid.map.pxW * [0.75, 0.5, 0.25][i >> 1], y: raid.map.pxH * 0.88 });   // near the lower edge, where the scale bar stands
         return raid.map.id;
       }, [map, levelFor(map), XP.levels[levelFor(map) - 1], i]), map);
       const turn = BY_TURNS.length;
@@ -340,7 +343,7 @@ async function charts(map) {
       HUD.toggleMap(r); return bad;
     }, MAPS[map].switches.length > 1);
     assert.deepEqual([...new Set(bad), ...moved], [], 'the chart of ' + map);
-    console.log('PASS ' + map + ' • chart: no name touches another or a mark, every exit and panel named, at 8 sizes and three zooms in 6 raids; areas named on the whole chart, of ' + MAPS[map].zones.length + ': ' + Object.entries(least).map(([k, n]) => k + ' ' + n).join(', '));
+    console.log('PASS ' + map + ' • chart: no name touches another one, neither a name nor the scale bar a mark, every exit and panel named, at 8 sizes and three zooms in 6 raids; areas named on the whole chart, of ' + MAPS[map].zones.length + ': ' + Object.entries(least).map(([k, n]) => k + ' ' + n).join(', '));
   } finally { await page.close(); }
 }
 

@@ -7,6 +7,7 @@
 //     marks    [x0, y0, x1, y1, soft], what no name may cover; a soft one (it will move on) may be covered by a name that is `soft` too, before that is left out
 //     names    the more important ones first: { w, h, at: () => its places, from: what it belongs to, must, soft, worth }
 //   → { at, loss }: for each name [x, y, k], k the number of its place in `at`, or null: no room for it; and what that costs, the sum of their worth
+//   barAt(cw, ch, w, marks)          the left end of the scale bar on the lower edge, w px wide with a margin of 6 at each end
 // A name that finds all its places taken pushes others to the next best of theirs, but never off the chart. If somebody is still left without a place, it is
 // tried again with him further to the front, and the cheapest try counts. One that `must` stand (an exit, an area that matters) is never left out: it goes as
 // far off as it has to (k = -1: a line should lead to it).
@@ -129,6 +130,19 @@ export function layNames(cw, ch, marks, names, tries = TRIES) {
     if (!best || loss < best.loss) best = { at: at.slice(), loss };
     if (!loss) break;
     order = [...order.filter((i) => badly(i) && names[i].must), ...order.filter((i) => !badly(i) && names[i].must), ...order.filter((i) => badly(i) && !names[i].must), ...order.filter((i) => !badly(i) && !names[i].must)];
+  }
+  return best;
+}
+
+/** The scale bar stands in the left corner, or in the right one, or in between: where no mark is, and if there is no such place, where they reach into it least. */
+export function barAt(cw, ch, w, marks) {
+  const lap = (b, x0, x1, y) => Math.max(0, Math.min(b[2], x1) - Math.max(b[0], x0)) * Math.max(0, b[3] - y), at = [0, cw - w];
+  for (let x = 3; x < cw - w; x += 3) at.push(x);
+  let best = 0, least = Infinity;
+  for (const x of at) {
+    let over = 0;
+    for (const b of marks) over += lap(b, x, x + w, ch - 20) + 99 * lap(b, x + 6, x + w - 6, ch - 15);     // its margin may be touched rather than the bar itself
+    if (over < least) { least = over; best = x; }
   }
   return best;
 }

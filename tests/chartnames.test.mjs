@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../js/data/maps.js';
-import { besideMark, inArea, layNames } from '../js/ui/chartnames.js';
+import { barAt, besideMark, inArea, layNames } from '../js/ui/chartnames.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const em = (t) => [...t].reduce((n, c) => n + (c > '\u2fff' ? 1 : 0.57), 0);
@@ -22,14 +22,14 @@ function chartOf(map, bw, bh, near, rnd, { bare = false, keys = 3 } = {}) {
   for (const q of map.switches) { const m = mark((q.x + 0.5) * s, (q.y + 0.5) * s, Math.max(4, s * 1.4)); if (map.switches.length > 1) name(q.name, zf, m, { must: true }); }
   for (let i = 0; i < keys; i++) anywhere(9);
   if (keys) { anywhere(12); anywhere(13); name('封鎖物資箱', px(3, 10, 13), anywhere(Math.max(5, s * 1.7) + 2), { must: true }); }
+  const bar = 30 * s + 40; if (near === 1) mark(barAt(cw, ch, bar, marks) + bar / 2, ch - 10, bar / 2, 9);
   const me = map.playerSpawns[Math.floor(rnd() * map.playerSpawns.length)]; mark(me.x * s, me.y * s, 10).push(1);
-  if (near === 1) mark(15 * s + 20, ch - 10, 15 * s + 20, 9);
   const mine = map.zones.find(({ rect: [x, y, a, b] }) => me.x >= x && me.x < x + a && me.y >= y && me.y < y + b), rank = (z) => (z === mine ? 9 : z.tier || 1);
   for (const z of [...map.zones].sort((a, b) => rank(b) - rank(a))) {
     const n = { text: z.name, area: true, w: em(z.name) * zf + 2, h: zf * 1.2, soft: true, must: rank(z) > 2, worth: 1 + rank(z) / 5 }, r = z.rect.map((v) => v * s);
     n.from = [r[0] + r[2] / 2, r[1] + r[3] / 2]; n.at = () => inArea(r, n.w, n.h); names.push(n);
   }
-  return { cw, ch, marks, names };
+  return { cw, ch, marks, names, bar };
 }
 /** What is wrong with a layout; and how many areas have their names. */
 function look({ cw, ch, marks, names }, at) {
@@ -92,6 +92,25 @@ test('the wide map: three quarters of its areas on the smallest chart, all of th
     for (let i = 0; i < 18; i++) { const c = chartOf(map, bw, bh, near, rnd, { bare: near === 1, keys: 0 }); got.push(look(c, layNames(c.cw, c.ch, c.marks, c.names).at).areas); }
     const least = near > 1 || bw > 360 ? all : Math.ceil(all * 0.75);
     assert.ok(Math.min(...got) >= least, bw + '×' + bh + ' ×' + near + ': ' + got.join(' ') + ' of ' + all);
+  }
+});
+
+test('the scale bar stands where no mark is: in the left corner, in the right one or in between; with too little room its margins are touched and not the bar', () => {
+  const at = (...marks) => barAt(300, 200, 100, marks);
+  assert.equal(at(), 0);
+  assert.equal(at([5, 150, 20, 170]), 0, 'a mark above it is not in its way');
+  assert.equal(at([5, 185, 20, 195]), 200, 'the left corner is taken');
+  let x = at([5, 185, 20, 195], [280, 185, 295, 195]); assert.ok(x >= 20 && x <= 180, 'both are: ' + x);
+  x = at([0, 180, 9, 199], [100, 180, 300, 199]); assert.ok(x + 6 >= 9 && x + 94 <= 100, 'just room for the bar: ' + x);
+  const tight = [[0, 180, 9, 199], [70, 180, 200, 199], [270, 180, 300, 199]], under = (x) => tight.reduce((n, m) => n + Math.max(0, Math.min(m[2], x + 94) - Math.max(m[0], x + 6)), 0);
+  x = at(...tight); for (let o = 0; o <= 200; o++) assert.ok(under(x) <= under(o), 'no room anywhere: at ' + x + ' marks cover ' + under(x) + ' px of it, at ' + o + ' only ' + under(o));
+  // on every map at every size, with the radio anywhere along the lower edge
+  for (const [id, map] of Object.entries(MAPS)) for (const [bw, bh] of SIZES) {
+    const { cw, ch, marks, bar } = chartOf(map, bw, bh, 1, dice(1), { keys: 0 }), fixed = marks.slice(0, map.extracts.length + map.switches.length);
+    for (let rx = 12; rx <= cw - 12; rx += 7) for (const ry of [12, 20, 30]) {
+      const all = [...fixed, [rx - 12, ch - ry - 12, rx + 12, ch - ry + 12]], b = barAt(cw, ch, bar, all), ink = [b + 6, ch - 15, b + bar - 6, ch - 5];
+      assert.ok(b >= 0 && b + bar <= cw + 0.01 && !all.some((m) => over(m, ink)), id + ' ' + bw + '×' + bh + ', the radio at ' + rx + ': the bar at ' + Math.round(b));
+    }
   }
 });
 
