@@ -63,6 +63,7 @@ const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed i
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
+const GUIDE_ONE = 244;                           // px of the guide at the top in which every way out fits on one line, with its state
 
 // | = here a line may end, and nowhere else: they are the first words a new player reads
 const tipSticks = (left) => (left ? '右スティックで|移動、|左で照準。' : '左スティックで|移動、|右で照準。') + '|外側のリングまで|倒すと射撃。';
@@ -216,6 +217,7 @@ let badFx = 0;                // after-effects at work, to say when one sets in
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
 let gEx = null, gNone = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
+const gRound = [];                               // the ways out shown since the first of this round, each once
 let gReceived = -1;
 let wW = undefined, wG = null, wId = null, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1, wCond = -2;
 let nameT = 0;                // s the name of the gun still stands over its box
@@ -457,6 +459,7 @@ function syncLayout(force) {
   portrait = !!L.portrait;
   root.classList.toggle('is-portrait', portrait);
   const set = (k, v) => root.style.setProperty(k, Math.round(v) + 'px');
+  const guideWide = (v) => { set('--tc-w', v); root.classList.toggle('tc-two', v < GUIDE_ONE); };
   const pz = B.pause, inv = B.inventory, mp = B.map;
   const top = Math.round(sf.t + 10);
   const stL = Math.round(tm && pz ? pz.x + pz.r + 10 : sf.l + 12);   // right of the pause button (touch only)
@@ -517,7 +520,7 @@ function syncLayout(force) {
     if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; }
     set('--st-w', stW);
     set('--tc-top', top);
-    set('--tc-w', tcW);
+    guideWide(tcW);
     colTop = top + 80;
     // extraction countdown: centred between the player and the weapon card
     exR = h < 360 ? 40 : 46;
@@ -557,7 +560,7 @@ function syncLayout(force) {
     set('--st-w', clamp((inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL, 140, 420));
     const tcTop = top + 74;            // under the status block, which spans the width here
     set('--tc-top', tcTop);
-    set('--tc-w', mates ? matesUpright(w, sf, tcTop, right) : Math.min(300, 2 * (right - w / 2)));
+    guideWide(mates ? matesUpright(w, sf, tcTop, right) : Math.min(300, 2 * (right - w / 2)));
     colTop = tcTop + 82;
     let cTop = wpTop;
     for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
@@ -1136,14 +1139,17 @@ function nextGuide() {
 }
 
 function cycleGuide() {
-  const n = exInfo.length;
-  const auto = autoIndex(exInfo);
-  const from = gManual ? gSel : auto;
-  let next = (from + 1) % n;
-  if (next === auto && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
-  if (next === auto && diveTarget(cur.dive)) { trackPoint(cur.dive); return; }
-  if (next === auto) { gManual = false; gSel = -1; }
-  else { gManual = true; gSel = next; }
+  // from the best one on to the nearest that has not been shown in this round, those that stay shut last
+  if (!gManual) { gRound.length = 0; gRound.push(autoIndex(exInfo)); }
+  let next = -1, least = Infinity;
+  exInfo.forEach((e, i) => {
+    const off = e.dist + (e.status === 'closed' ? 1e6 : 0);
+    if (off < least && !gRound.includes(i)) { least = off; next = i; }
+  });
+  if (next < 0 && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
+  if (next < 0 && diveTarget(cur.dive)) { trackPoint(cur.dive); return; }
+  gManual = next >= 0; gSel = next;
+  if (gManual) gRound.push(next);
   gIdx = -1;
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
@@ -1237,8 +1243,8 @@ function updateGuide(raid, p) {
       if (n > 1) h += '<b class="ht-nx"></b>';   // small 'next' arrow: tapping the guide cycles the extracts
       E.gDots.innerHTML = h;
     }
-    const dots = E.gDots.children;
-    for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === idx);
+    const dots = E.gDots.children, at = gManual ? gRound.length - 1 : 0;
+    for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === at);
     E.guide.classList.toggle('manual', gManual);
   }
 }
@@ -2401,21 +2407,22 @@ const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '
 /* The names on the chart: what stands there (chartWords) and where (chartnames.js), kept as long as nothing in it has changed. So they stay where they are while
    the chart is moved, while a ride counts its seconds and while he walks: from = where he was when it was opened or zoomed. */
 let chart = null;                                // { raid, s, key, from, bare, names, at, lost: areas without a name }
-const chartFont = (n) => (n.plate ? 700 : n.bold ? 700 : 500) + ' ' + n.px + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
+const chartWide = new Map();                     // width of a text in its font, while the chart is open
+const chartFont = (n) => (n.plate || n.bold ? 700 : 500) + ' ' + n.px + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
 
 /**
  * What is written on the chart, the more important first: the ways out, the panels, the crate, the areas (his own, the one of the rumour, the dangerous, the near ones).
- * bare: the ways out by their names alone. On a small chart there is no room for more; their colour and the list beside it say the rest.
+ * bare: the names alone. On a small chart there is no room for more; the colour and the list beside it say the rest.
  */
 function chartWords(raid, c, s, cw, ch, bare) {
   const k = s / TILE, bw = mapView.bw, most = clamp(Math.round(Math.min(s * 2.2, bw / 40)), 15, 20);   // larger on a map that is larger than any phone
   const zf = clamp(Math.round(s * 3.1), 10, most), ef = clamp(Math.round(s * 3.3), 11, most), list = [], sws = raid.switches || [], { zone, x: fx, y: fy } = chart.from;
   const add = (kind, text, px, color, more) => {
-    const n = { kind, text, px, color, ...more };
-    c.font = chartFont(n);
-    n.w = c.measureText(text.replace(/\d/g, '0')).width + (n.plate ? 8 : 2); n.h = px * (n.plate ? 1.4 : 1.2);   // seconds go by: the plate stays as wide
-    if (n.mark) n.from = [(n.mark[0] + n.mark[2]) / 2, (n.mark[1] + n.mark[3]) / 2];
-    n.at = n.mark ? besideMark(n.mark, n.w, n.h, cw, ch) : inArea(n.rect, n.w, n.h, cw, ch);
+    const n = { kind, text, px, color, ...more }, font = chartFont(n), as = font + text.replace(/\d/g, '0');   // seconds go by: the plate stays as wide
+    if (!chartWide.has(as)) { c.font = font; chartWide.set(as, c.measureText(as.slice(font.length)).width); }
+    n.w = chartWide.get(as) + (n.plate ? 8 : 2); n.h = px * (n.plate ? 1.4 : 1.2);
+    n.from = n.mark ? [(n.mark[0] + n.mark[2]) / 2, (n.mark[1] + n.mark[3]) / 2] : [n.rect[0] + n.rect[2] / 2, n.rect[1] + n.rect[3] / 2];
+    n.at = () => (n.mark ? besideMark(n.mark, n.w, n.h) : inArea(n.rect, n.w, n.h));
     list.push(n);
   };
   for (const e of exInfo || []) {
@@ -2440,7 +2447,7 @@ function chartWords(raid, c, s, cw, ch, bare) {
     areas.push({ z, told, rank: z === zone ? 9 : told ? 8 : z.tier || 1, off: Math.hypot((x + w / 2) * s - fx, (y + h / 2) * s - fy) });
   }
   areas.sort((a, b) => b.rank - a.rank || a.off - b.off);
-  for (const { z, told, rank } of areas) add('area', (told ? '噂・' : '') + z.name, zf, told ? C_RUMOR : 'rgba(200,214,208,0.78)', { rect: z.rect.map((v) => v * s), id: z.name, worth: rank > 2 ? 5 : 1 + rank / 5 });
+  for (const { z, told, rank } of areas) add('area', (told && !bare ? '噂・' : '') + z.name, zf, told ? C_RUMOR : 'rgba(200,214,208,0.78)', { rect: z.rect.map((v) => v * s), id: z.name, soft: true, must: rank > 2, worth: 1 + rank / 5 });
   return list;
 }
 
@@ -2463,9 +2470,10 @@ function nameChart(raid, c, s, cw, ch) {
 function drawNames(c, { names, at }) {
   c.textAlign = 'center';
   names.forEach((n, i) => {
-    if (!at[i] || !n.mark) return;
-    const [x, y] = at[i], [x0, y0, x1, y1] = n.mark, px = clamp(x, x0, x1), py = clamp(y, y0, y1), qx = clamp(px, x - n.w / 2, x + n.w / 2), qy = clamp(py, y - n.h / 2, y + n.h / 2);
-    if (Math.hypot(qx - px, qy - py) < 7) return;
+    if (!at[i] || !(n.mark || at[i][2] < 0)) return;
+    const [x, y, k] = at[i], [x0, y0, x1, y1] = n.mark || [n.rect[0] + 6, n.rect[1] + 6, n.rect[0] + n.rect[2] - 6, n.rect[1] + n.rect[3] - 6];
+    const px = clamp(x, x0, x1), py = clamp(y, y0, y1), qx = clamp(px, x - n.w / 2, x + n.w / 2), qy = clamp(py, y - n.h / 2, y + n.h / 2);
+    if (k >= 0 && Math.hypot(qx - px, qy - py) < 7) return;
     c.beginPath(); c.moveTo(px, py); c.lineTo(qx, qy);
     c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.7)'; c.stroke(); c.lineWidth = 1.2; c.strokeStyle = n.color; c.stroke();
   });
@@ -2689,7 +2697,7 @@ function openMap(raid) {
   mapOn = true;
   root.classList.add('map-on');
   mapCompose = true; mapSig = ''; mapT = 0;
-  chart = null;
+  chart = null; chartWide.clear();
   updateMap(raid, 0, true);
 }
 
