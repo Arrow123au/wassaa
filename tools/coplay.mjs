@@ -6,6 +6,7 @@
 //   node tools/coplay.mjs port 60 --party=2..4         60 raids of two, three and four by turns; --party=1: alone, to compare with; the map: or all of them by turns
 //   --rtt=120 --jitter=30 --loss=1   the line: ms there and back, ms of unevenness, messages in a hundred that are lost       --rtt=mixed   another one in every raid, good and bad
 //   --trouble=1   pages that go to the background, sleep, are closed, crash or leave, and lines that break or crawl; 0: nothing of it (as without the option), 2: twice as much
+//   --host=1   the page of the second one begins first, and so it thinks for the enemies: is somebody as good on his own page as as a guest?
 //   --fps=30   so many pictures a second on every page (60, 30 or 15; without it most have 60 and some fewer): with 30 a raid takes half the time
 //   --kit= --skills= --from= --leave=   as in tools/autoplay.mjs   --log  one JSON line per raid   --trace=<seed>  what everybody does in that raid, step by step
 import { pathToFileURL } from 'node:url';
@@ -16,7 +17,7 @@ import { MAPS } from '../js/data/maps.js';
 import { allItems } from '../js/game/inventory.js';
 import * as prof from '../js/game/profile.js';
 import { CoRaid, partyRaid } from '../js/net/coraid.js';
-import { counts, worldHash } from '../js/raid/party.js';
+import { partOf, worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 import { handClock, makeRoom, memoryBus } from '../tests/fakeroom.mjs';
 import { KITS, outfit, steps, summary, train } from './autoplay.mjs';
@@ -27,10 +28,10 @@ const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), mean = (l) => (l
 const LINES = [{ rtt: 60, jitter: 10, loss: 0 }, { rtt: 120, jitter: 30, loss: 1 }, { rtt: 200, jitter: 60, loss: 2, stall: 2 }, { rtt: 320, jitter: 60, loss: 1, oneLine: true, stall: 3 }, { rtt: 500, jitter: 100, loss: 8, stall: 5 }];
 
 /**
- * One raid of n people from the entry until it is over for all of them. o: n, line { rtt, jitter, loss, stall, oneLine }, trouble, kit, skills, fps, until (s: stop there),
- * step(world) after every tick. Gives { seed, map, n, line, bad: [what does not add up], pages: [one row for each of them], … }
+ * One raid of n people from the entry until it is over for all of them. o: n, line { rtt, jitter, loss, stall, oneLine }, trouble, kit, skills, fps, host (whose page begins first), until (s: stop there),
+ * step(world) after every tick: there world.befall(me, kind, s) lets something happen to a page (befalls), and if it gives true the raid is broken off. Gives { seed, map, n, line, bad: [what does not add up], pages: [one row for each of them], … }
  */
-export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, fps, until = Infinity, step } = {}) {
+export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, fps, host = -1, until = Infinity, step } = {}) {
   clearAll();
   const r = makeRng(seed * 6151 + n), time = handClock(), bus = memoryBus(), now = () => time.now() / 1000, seats = Array.from({ length: n }, (_, i) => 'peer' + i);
   const w = { map, seed, n, now, pages: [], page: null, bad: [], notes: [], bus, time };
@@ -38,9 +39,11 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
   const within = (p, f) => { const was = w.page; w.page = p; try { f(); } catch (e) { say('exception: ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | ')); } w.page = was; };
   const cry = console.error; console.error = (...x) => say('error: ' + x.map((e) => (e?.stack || String(e)).split('\n').slice(0, 4).join(' | ')).join(' '));
   try {
-    for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, fps, within, say }));
-    if (trouble && n > 1) for (const p of w.pages) p.plan = mishaps(w, p, r, trouble, within);
+    for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, fps, host, within, say }));
+    if (trouble && n > 1) for (const p of w.pages) mishaps(w, p, r, trouble, within);
+    w.befall = (me, kind, s = 1) => befalls(w, w.pages[me], r, within, kind, s);
     const end = Math.min(until, (MAPS[map].timeLimit || 600) + 330), look = n > 1 ? checks(w, say) : () => {};
+    let off = until < Infinity;
     for (let i = 0; now() < end && !w.pages.every((p) => p.closed || p.hung); i++) {
       for (const p of w.pages) {
         time.run(1000 * TICK / n);
@@ -48,10 +51,10 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
         if (!p.closed && !p.hung && !p.asleep && now() >= p.from) within(p, () => p.tick());
       }
       if (i % 15 === 0) look();
-      step?.(w);
+      if (step?.(w)) { off = true; break; }
     }
     if (n > 1) reckon(w, say); else if (w.pages[0].booked.some((b, i, l) => l.findIndex((x) => x.n === b.n) !== i)) say('somebody was killed twice');
-    if (until === Infinity) for (const p of w.pages) if (!p.closed && !p.result) say('his raid has never ended: ' + p.raid?.state + ', ' + p.raid?.line.state, p);
+    if (!off) for (const p of w.pages) if (!p.closed && !p.result) say('his raid has never ended: ' + p.raid?.state + ', ' + p.raid?.line.state, p);
   } finally { console.error = cry; for (const p of w.pages) p.co?.stop?.(); clearAll(); }
   const raids = w.pages.map((p) => p.raid).filter(Boolean);
   return { seed, map, n, line, bad: w.bad, notes: w.notes, t: +now().toFixed(0), late: Math.max(...raids.map((x) => x.spawned - x.settled)), falls: w.pages.reduce((s, p) => s + p.falls, 0), rises: w.pages.reduce((s, p) => s + p.rises, 0),
@@ -59,14 +62,17 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
       assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, led: +p.led.toFixed(0), how: p.how })) };
 }
 
+/** An enemy, as every page has him: his number and what he is. */
+const key = (e) => e.n + e.man;
+
 // ------------------------------------------------------------------------------------------------ a page
 /**
  * p.tick(): what the page does in 1/60 s. every: on a slow phone there is a picture only every second or fourth time, and no step of the raid is longer than 1/30 s (js/main.js).
  * hung: he has left the page of his result, and the raid is over for his page as well; closed: the page is gone, with all that was on it
  */
-function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, within, say }) {
+function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: me ? r() * 1.2 : 0, k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], deaths: [], paid: 0, how: '', shaky: -1e9,
+  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], helped: new Set(), deaths: [], paid: 0, how: '', shaky: -1e9,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
@@ -74,15 +80,16 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     prof.beginRaid(profile);
     const raid = p.raid = n > 1 ? partyRaid(profile, { map, seed, party: n, seat: me }, { quiet: QUIET }, true) : new Raid({ quiet: QUIET, mapDef: MAPS[map], seed, inv: profile.loadout, profile });
     p.hash = n > 1 ? worldHash(raid) : 0; p.credits = raid.profile.credits; p.own = new Set(allItems(raid.playerGrids(true)).map((it) => it.u));
-    // Whose kill is it? Asked where it is booked: once for every enemy, on one page.
+    // Whose kill is it, and who has done his part? Asked where it is booked: each kill once, on one page, and what the page that thinks for the enemies says of the others on theirs.
     raid.kill = (a, ...more) => {
-      const had = sum(raid.stats.kills), up = !a.dead || a.fallen, own = raid.world === 'own', { lying } = raid;
+      const had = sum(raid.stats.kills), part = sum(raid.stats.assists), up = !a.dead || a.fallen, own = raid.world === 'own', { lying } = raid;
       Raid.prototype.kill.call(raid, a, ...more);
       if (a === raid.player && up && a.dead) p.death = { at: w.now(), left: lying ? lying.left : null };
       if (a.kind !== 'ai') return;
       const e = { n: a.n, man: a.faction + (a.info?.reinforcement ? '+' : ''), at: w.now(), me };
       if (sum(raid.stats.kills) > had) p.booked.push(e);
-      if (own && up && a.dead) p.deaths.push({ ...e, by: more[0]?.kind === 'player' ? more[0].seat : null, alone: !!p.co?.alone });
+      if (sum(raid.stats.assists) > part) p.helped.add(key(e));
+      if (own && up && a.dead) p.deaths.push({ ...e, by: a.slayer?.kind === 'player' ? a.slayer.seat : null, helpers: raid.party.map((x) => x.seat).filter((s) => partOf(a, s)) });
     };
     p.co = n > 1 ? new CoRaid({ raid, go: { room: p.room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: p.clock, date: () => 1.7e12 + w.time.now() }) : null;
     p.mine('raid_end', (e) => { p.result = e.result; p.ended = w.now(); });
@@ -115,34 +122,40 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
 }
 
 // ------------------------------------------------------------------------------------------------ what can happen to a page and to a line
-/** One after the other for each page, in the first eight minutes: [{ at, act }]. shaky: until when nobody can expect that this page knows how everything is. */
-function mishaps(w, p, r, trouble, within) {
-  const l = [], peer = 'peer' + p.me, { room } = p, note = (s) => { p.how += (p.how ? ', ' : '') + s + ' at ' + w.now().toFixed(0); w.notes.push('t ' + w.now().toFixed(1) + ' P' + (p.me + 1) + ' ' + s); };
+const ENDS = ['close', 'crash', 'quit'];
+/**
+ * This happens to page p from `at` on, for s seconds: 'sleep', 'tab', 'cut', 'slow'; or for good: 'close', 'crash', 'quit'. It goes into p.plan: [{ at, act }], done one after the other.
+ * p.shaky: until when nobody can expect that this page knows how everything is.
+ */
+function befalls(w, p, r, within, kind, s, at = w.now()) {
+  const { room, plan: l } = p, peer = 'peer' + p.me, note = (what) => { p.how += (p.how ? ', ' : '') + what + ' at ' + w.now().toFixed(0); w.notes.push('t ' + w.now().toFixed(1) + ' P' + (p.me + 1) + ' ' + what); };
   const bye = () => w.bus.post({ room: '', peer, guest: false, kind: 'viewer', k: 'bye' });             // the room has noticed that he is gone
-  const shake = (s) => { p.shaky = Math.max(p.shaky, w.now() + s); }, long = () => r.weighted([[r.range(0.5, 4), 4], [r.range(4, 20), 4], [r.range(20, 150), 2]]);
-  const kinds = {
+  const shake = (more) => { p.shaky = Math.max(p.shaky, w.now() + s + more); }, hide = (away) => { if (p.co) within(p, () => p.co.hide(away)); };
+  ({
     /** The app is changed, or the phone locked: nothing runs any more, and after a while the room lets go of him. Sometimes nobody has told the page. */
-    sleep: (s, at) => {
+    sleep() {
       const told = r() < 0.85, stands = r() < 0.5, gone = at + r.range(3, 25); let from = 0;
-      l.push({ at, act: () => { note('sleeps ' + s.toFixed(0) + ' s'); shake(s + 15); if (told && p.co) within(p, () => p.co.hide(true)); p.asleep = true; from = w.now(); w.time.after(60, () => { if (p.asleep) room.cut(true, true); }); } });
+      l.push({ at, act: () => { note('sleeps ' + s.toFixed(0) + ' s'); shake(15); if (told) hide(true); p.asleep = true; from = w.now(); w.time.after(60, () => { if (p.asleep) room.cut(true, true); }); } });
       if (gone < at + s) l.push({ at: gone, act: bye });
-      l.push({ at: at + s, act: () => { if (stands) p.lost += w.now() - from; p.asleep = false; room.cut(false); if (s > 4) room.cut(true); if (told && p.co) within(p, () => p.co.hide(false)); } });
+      l.push({ at: at + s, act: () => { if (stands) p.lost += w.now() - from; p.asleep = false; room.cut(false); if (s > 4) room.cut(true); if (told) hide(false); } });
       if (s > 4) l.push({ at: at + s + r.range(0.2, 2), act: () => room.cut(false) });
     },
     /** Another tab on a computer: no pictures, but everything is heard. */
-    tab: (s, at) => { l.push({ at, act: () => { note('in the background ' + s.toFixed(0) + ' s'); shake(s + 12); if (p.co) within(p, () => p.co.hide(true)); p.asleep = true; } }, { at: at + s, act: () => { p.asleep = false; if (p.co) within(p, () => p.co.hide(false)); } }); },
-    cut: (s, at) => { const seen = r() < 0.6; l.push({ at, act: () => { note('no line for ' + s.toFixed(0) + ' s' + (seen ? '' : ', and nobody notices')); shake(s + 15); room.cut(true, !seen); } }, { at: at + s, act: () => room.cut(false) }); },
-    slow: (s, at) => { const { net } = room, was = { ...net }; l.push({ at, act: () => { note('a bad line for ' + s.toFixed(0) + ' s'); shake(s + 12); Object.assign(net, { latency: r.range(200, 600), jitter: r.range(30, 200), loss: r.range(0.02, 0.25) }); } }, { at: at + s, act: () => Object.assign(net, was) }); },
-    close: (_, at) => l.push({ at, act: () => { note('closes the page'); if (p.co) within(p, () => p.co.hide(true)); room.leave(); p.closed = true; } }),
-    crash: (_, at) => { l.push({ at, act: () => { note('the page dies'); p.closed = true; room.cut(true, true); w.time.after(r.range(1, 40) * 1000, bye); } }); },
-    quit: (_, at) => l.push({ at, act: () => { if (p.raid?.state === 'play') { note('leaves'); within(p, () => p.raid.end('mia')); } } }),
-  };
-  for (let at = r.range(8, 160); at < 480;) {
-    const kind = r.weighted([['sleep', 3], ['tab', 2], ['cut', 3], ['slow', 2], ['close', 0.6], ['crash', 0.6], ['quit', 0.8]]), s = long();
-    if (r() < 0.5 * trouble) { kinds[kind](s, at); at += s; if (['close', 'crash', 'quit'].includes(kind)) break; }
-    at += r.range(20, 220);
+    tab() { l.push({ at, act: () => { note('in the background ' + s.toFixed(0) + ' s'); shake(12); hide(true); p.asleep = true; } }, { at: at + s, act: () => { p.asleep = false; hide(false); } }); },
+    cut() { const seen = r() < 0.6; l.push({ at, act: () => { note('no line for ' + s.toFixed(0) + ' s' + (seen ? '' : ', and nobody notices')); shake(15); room.cut(true, !seen); } }, { at: at + s, act: () => room.cut(false) }); },
+    slow() { const { net } = room, was = { ...net }; l.push({ at, act: () => { note('a bad line for ' + s.toFixed(0) + ' s'); shake(12); Object.assign(net, { latency: r.range(200, 600), jitter: r.range(30, 200), loss: r.range(0.02, 0.25) }); } }, { at: at + s, act: () => Object.assign(net, was) }); },
+    close() { l.push({ at, act: () => { note('closes the page'); hide(true); room.leave(); p.closed = true; } }); },
+    crash() { l.push({ at, act: () => { note('the page dies'); p.closed = true; room.cut(true, true); w.time.after(r.range(1, 40) * 1000, bye); } }); },
+    quit() { l.push({ at, act: () => { if (p.raid?.state === 'play') { note('leaves'); within(p, () => p.raid.end('mia')); } } }); },
+  })[kind]();
+  l.sort((a, b) => a.at - b.at);
+}
+/** One after the other in the first eight minutes, now and then none. */
+function mishaps(w, p, r, trouble, within) {
+  for (let at = r.range(8, 160); at < 480; at += r.range(20, 220)) {
+    const kind = r.weighted([['sleep', 3], ['tab', 2], ['cut', 3], ['slow', 2], ['close', 0.6], ['crash', 0.6], ['quit', 0.8]]), s = r.weighted([[r.range(0.5, 4), 4], [r.range(4, 20), 4], [r.range(20, 150), 2]]);
+    if (r() < 0.5 * trouble) { befalls(w, p, r, within, kind, s, at); at += s; if (ENDS.includes(kind)) break; }
   }
-  return l.sort((a, b) => a.at - b.at);
 }
 
 // ------------------------------------------------------------------------------------------------ what has to be the same on all pages, while they play
@@ -194,18 +207,15 @@ function checks(w, say) {
 function reckon(w, say) {
   const { pages } = w, on_ = pages.filter((p) => p.raid), calm = pages.every((p) => p.shaky < 0 && !p.closed);
   if (new Set(on_.map((p) => p.hash)).size > 1) say('the pages have built different worlds', null);
-  // every enemy whom one of the people has killed is booked once, by the one who did it (whose raid was still going on)
-  const booked = pages.flatMap((p) => p.booked), deaths = pages.flatMap((p) => p.deaths), key = (e) => e.n + e.man, by = (l, f) => { const m = new Map(); for (const e of l) m.set(f(e), [...(m.get(f(e)) || []), e]); return m; };
-  const told = by(deaths, key), text = (e) => 'P' + (e.me + 1) + ' t ' + e.at.toFixed(1), apart = (l) => l.some((e) => pages[e.me].co.alone || pages[e.me].shaky > 0);
-  for (const [k, l] of by(booked, key)) {
-    if (l.length > 1) (apart(l) ? w.notes : w.bad).push('enemy ' + k + ' is the kill of ' + l.map(text).join(' and ') + ' (died: ' + (told.get(k) || []).map((d) => text(d) + ' by ' + (d.by === null ? 'nobody' : 'P' + (d.by + 1))).join(', ') + ')');
-    if (!told.has(k)) (apart(l) ? w.notes : w.bad).push('enemy ' + k + ' is the kill of ' + l.map(text).join(' and ') + ', but he has died nowhere');
-  }
-  const has = by(booked, key);
+  // Every enemy whom one of the people has killed is booked once, by the one who did it, and whoever has done his part finds that with him; as long as he was still in the raid.
+  // (Whoever has been without a line for too long goes on alone, in a world of his own: there the same man may be killed once more.)
+  const by = (l) => { const m = new Map(); for (const e of l) m.set(key(e), [...(m.get(key(e)) || []), e]); return m; }, text = (e) => 'P' + (e.me + 1) + ' t ' + e.at.toFixed(1), alone = (me) => pages[me].co.alone;
+  const booked = by(pages.flatMap((p) => p.booked)), told = by(pages.flatMap((p) => p.deaths)), said = (k) => (told.get(k) || []).map((d) => text(d) + ' by ' + (d.by === null ? 'nobody' : 'P' + (d.by + 1))).join(', ') || 'nowhere';
+  const odd = (l, what) => (l.some(alone) ? w.notes : w.bad).push(what), was = (me, at) => { const p = pages[me]; return !p.closed && (p.died ?? Infinity) > at + 1 && (p.ended ?? Infinity) > at + 1; };
+  for (const [k, l] of booked) if (l.length > 1 || !told.has(k)) odd([...l, ...(told.get(k) || [])].map((e) => e.me), 'enemy ' + k + ' is the kill of ' + l.map(text).join(' and ') + '; he has died: ' + said(k));
   for (const [k, l] of told) for (const d of l) {
-    if (d.by === null || has.has(k)) continue;
-    const p = pages[d.by], over = p.closed || (p.died ?? Infinity) < d.at + 1 || (p.ended ?? Infinity) < d.at + 1;
-    if (!over) (p.shaky > 0 || pages[d.me].shaky > 0 ? w.notes : w.bad).push('enemy ' + k + ' killed by P' + (d.by + 1) + ' is booked by nobody (' + text(d) + ')');
+    if (d.by !== null && !booked.has(k) && was(d.by, d.at)) odd([d.by, d.me], 'enemy ' + k + ' is booked by nobody; he has died: ' + said(k));
+    for (const h of d.helpers) if (d.by !== null && h !== d.by && was(h, d.at) && !pages[h].helped.has(k) && !(booked.get(k) || []).some((e) => e.me === h)) odd([h, d.me], 'P' + (h + 1) + ' has helped with enemy ' + k + ', but does not know it; he has died: ' + said(k));
   }
   // what everybody has is his own, and each thing is there once
   const whose = new Map();
@@ -229,10 +239,11 @@ function reckon(w, say) {
 const pc = (x) => (100 * x).toFixed(0) + '%';
 /** One line for raids of the same size: how many of the people came home, and what they brought. */
 export function table(rs) {
-  const ps = rs.flatMap((x) => x.pages), N = ps.length, home = ps.filter((p) => p.state === 'extracted'), hours = ps.reduce((s, p) => s + (p.t || 0), 0) / 3600, per = (f, d = 1) => mean(ps.map(f)).toFixed(d);
+  const minute = (f) => { const l = ps.filter((p) => p.t && f(p.led > p.t / 2)); return (60 * sum(l.map((p) => p.dealt)) / sum(l.map((p) => p.t))).toFixed(0); };
+  const ps = rs.flatMap((x) => x.pages), home = ps.filter((p) => p.state === 'extracted'), hours = ps.reduce((s, p) => s + (p.t || 0), 0) / 3600, per = (f, d = 1) => mean(ps.map(f)).toFixed(d);
   return summary(ps.filter((p) => p.kills)).replace(/^n=\d+/, `${rs.length} raids of ${rs[0].n}`) + ` | loot of a survivor ${mean(home.map((p) => p.loot)).toFixed(0)} | all home ${pc(mean(rs.map((x) => +x.pages.every((p) => p.state === 'extracted'))))}` +
     ` | down ${per((p) => p.downs, 2)} helped ${per((p) => p.helps, 2)} | assists ${per((p) => p.assists)} near ${per((p) => p.near)} | came later ${mean(rs.map((x) => x.late)).toFixed(1)} | XP ${per((p) => p.xp, 0)}, an hour ${(ps.reduce((s, p) => s + p.xp, 0) / hours).toFixed(0)}` +
-    ` | rises ${rs.reduce((s, x) => s + x.rises, 0)} of ${rs.reduce((s, x) => s + x.falls, 0)}` + (N ? '' : '');
+    (rs[0].n > 1 ? ` | damage a minute as host ${minute((led) => led)}, as guest ${minute((led) => !led)}` : '') + ` | rises ${rs.reduce((s, x) => s + x.rises, 0)} of ${rs.reduce((s, x) => s + x.falls, 0)}`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -242,7 +253,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (let i = 0; i < Number(count); i++) {
     const seed = Number(opt('from', 1)) + i * 13, n = lo + (i % (hi - lo + 1)), m = maps[Math.floor(i / (hi - lo + 1)) % maps.length], line = opt('rtt') === 'mixed' ? LINES[(seed * 7) % LINES.length] : { rtt: Number(opt('rtt', 120)), jitter: Number(opt('jitter', 30)), loss: Number(opt('loss', 1)) };
     if (only && Number(only) !== seed) continue;
-    const x = together(m, seed, { n, line, trouble: Number(opt('trouble', 0)), kit: opt('kit', undefined), skills: opt('skills'), fps: Number(opt('fps', 0)) || undefined });
+    const x = together(m, seed, { n, line, trouble: Number(opt('trouble', 0)), kit: opt('kit', undefined), skills: opt('skills'), fps: Number(opt('fps', 0)) || undefined, host: Number(opt('host', -1)) });
     rs.push(x);
     if (process.argv.includes('--log')) console.log(JSON.stringify(x));
     for (const b of x.bad) console.log(`BAD ${m} seed ${seed}, ${n} people, line ${JSON.stringify(line)}: ${b}`);
