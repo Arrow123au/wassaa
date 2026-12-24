@@ -252,7 +252,7 @@ function openCheck(ctx) {
  */
 let edge = null;
 function softEnd(dp) {
-  const last = [...dp.querySelectorAll('.dp-ex li')].at(-1), facts = dp.querySelector('.dp-facts dt');
+  const last = [...(dp?.querySelectorAll('.dp-ex li') || [])].at(-1), facts = dp?.querySelector('.dp-facts dt');
   edge?.disconnect();
   if (!last || typeof IntersectionObserver !== 'function') return;
   edge = new IntersectionObserver(() => {
