@@ -420,6 +420,7 @@ test('what must arrive arrives once and in order, on a bad line, after a pause, 
   for (const [what, opts] of Object.entries({
     'a bad line': { net: ROUGH },
     'a slow line': { net: { latency: 400, jitter: 100 } },
+    'one line for all that a page hears': { net: { ...ROUGH, oneLine: true } },
     'a page that hangs for 5 s': { net: ROUGH, script: [[8, 'cut', 2, true], [13, 'mend', 2]] },
     'a page that is cut off for 5 s': { net: ROUGH, script: [[8, 'cut', 1], [13, 'mend', 1]] },
     'one that comes 5 s late': { net: ROUGH, start: [0, 0, 0, 5] },

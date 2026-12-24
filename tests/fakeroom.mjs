@@ -6,9 +6,11 @@
 /**
  * One page in one room. bus: { post(msg), on(fn) }, clock: { now() ms, after(ms, fn) }
  * net, one way: latency ms, jitter ms on average on top (exponential), loss 0..1, stall: share of the messages that hang for about stallMs
+ * oneLine: everything a page hears comes in one behind the other, so what hangs holds up the words of all others as well. Otherwise it holds up
+ * only the same sender's, as if there were a line for every two pages. Which of the two is more like the real room nobody has measured yet.
  */
 export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'viewer', rand = Math.random, net = {} }) {
-  const n = { latency: 80, jitter: 0, loss: 0, stall: 0, stallMs: 300, named: true, ...net }, others = new Map(), subs = new Set(), cons = new Set(), due = new Map();
+  const n = { latency: 80, jitter: 0, loss: 0, stall: 0, stallMs: 300, oneLine: false, named: true, ...net }, others = new Map(), subs = new Set(), cons = new Set(), due = new Map();
   const stats = { sent: 0, bytes: 0, max: 0, refused: 0, heard: 0, heardBytes: 0 };
   let mine = {}, dirty = false, waiting = false, online = true, silent = false, alive = true, last = -1e9, me = null;
   const post = (m) => { if (alive && online && !silent) bus.post({ room: name, peer, guest, kind, ...m }); };
@@ -23,9 +25,9 @@ export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'v
   };
   bus.on((m) => {
     if (!alive || m.peer === peer || m.room !== name || rand() < n.loss) return;
-    const t = clock.now(), hangs = n.stall && rand() < n.stall ? n.stallMs * (0.5 + rand()) : 0;
-    const when = Math.max((due.get(m.peer) || 0) + 0.01, t + n.latency - n.jitter * Math.log(1 - rand() * 0.999) + hangs);   // in order, as on one connection
-    due.set(m.peer, when);
+    const t = clock.now(), hangs = n.stall && rand() < n.stall ? n.stallMs * (0.5 + rand()) : 0, line = n.oneLine ? '' : m.peer;
+    const when = Math.max((due.get(line) || 0) + 0.01, t + n.latency - n.jitter * Math.log(1 - rand() * 0.999) + hangs);     // nothing overtakes on a line
+    due.set(line, when);
     clock.after(when - t, () => {
       if (!alive || !online || silent) return;
       if (m.k === 'bye') { if (others.delete(m.peer)) tell(); return; }

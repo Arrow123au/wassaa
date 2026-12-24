@@ -1,7 +1,9 @@
 // How good is the line of a raid (js/net/link.js)? Four pages in node, each on a clock of its own, over a made-up line (tests/fakeroom.mjs), with
 // four people and 30 enemies who walk, stop, turn and strafe at the speeds of the game. It prints how late and how far off everything is shown,
 // how fast what must arrive arrives, and how much is sent. It is NOT the real service: what that is like shows only 設定 → 回線を確かめる.
-//   node tools/netsim.mjs [--secs=120] [--seed=1] [--foes=30] [--always] [--trace=a.json,b.json,…]
+//   node tools/netsim.mjs [--one] [--secs=120] [--seed=1] [--foes=30] [--always] [--trace=a.json,b.json,…]
+// Without --one there is a line between every two pages, and what hangs holds up only one sender. --one: a page hears everybody over one line, and
+// one message that hangs holds up all of them. That is much worse, and which of the two is right is not known: promise nobody the better numbers.
 // --always: speak 12 times a second even where nobody is near. --trace: walk as recorded instead: every file is a list of moments, 30 a second,
 // each [x, y, aim of the person, then of every enemy x, y, aim, dead]; the first file gives the enemies too.
 import { readFileSync } from 'node:fs';
@@ -78,6 +80,7 @@ export function simulate({ net = {}, secs = 120, pages = 4, foes = 30, seed = 1,
     shots: 0, heard: 0, inTime: 0, twice: 0, still: 0, took: [], ms: 0, n: 0,     // enemies' shots; s without news of them; who led when; frame()
   };
   const told = seats.map(() => []), got = seats.map(() => seats.map(() => new Set())), fired = [], shot = seats.map(() => new Map()), was = new Map(), end = now() + secs;
+  const latest = seats.map(() => [null, 0]);                     // the last world that every page has made use of, and when it came
   /** Is he where he was by the clock by which he is shown, and how far is that from where he is now? Only while he moves. */
   const measure = (way, shown, o, path, behind) => {
     const a = way(shown), b = way(now()), c = way(now() - 0.2);
@@ -97,7 +100,8 @@ export function simulate({ net = {}, secs = 120, pages = 4, foes = 30, seed = 1,
   }
   function watch(l, i) {
     const h = l.mates[l.seat.host];
-    if (l.seat.host !== i) M.still = Math.max(M.still, l.now - Math.max(l.seat.seen[l.seat.host].world, l.seat.since));
+    if (l.world !== latest[i][0] || l.seat.leads) latest[i] = [l.world, now()];
+    M.still = Math.max(M.still, now() - latest[i][1]);
     if (l.seat.host !== i && h.play.t !== null) {
       const shown = h.play.t - skew[l.seat.host]; M.late.push(now() - shown);
       l.foes.forEach((o, k) => {
@@ -148,10 +152,11 @@ export function cost(f) { const l = []; for (let k = 0; k < 60; k++) { const t =
 // ------------------------------------------------------------------ the table
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
-  const how = { secs: +(arg.secs || 120), seed: +(arg.seed || 1), foes: +(arg.foes || 30), always: 'always' in arg, trace: arg.trace ? arg.trace.split(',') : null }, hang = { stall: 0.01, stallMs: 300 };
+  const how = { secs: +(arg.secs || 120), seed: +(arg.seed || 1), foes: +(arg.foes || 30), always: 'always' in arg, trace: arg.trace ? arg.trace.split(',') : null }, hang = { stall: 0.01, stallMs: 300, oneLine: 'one' in arg };
   const px = (l, ...p) => p.map((q) => pct(l, q).toFixed(1).padStart(5)).join(' '), ms = (l, ...p) => p.map((q) => (pct(l, q) * 1000).toFixed(0).padStart(4)).join(' ');
   const share = (a, b) => (100 * a / b).toFixed(1).padStart(5) + ' %', kb = (n) => (n / how.secs / 1000).toFixed(1);
   console.log(`${how.secs} s, 4 pages, ${how.foes} enemies${how.trace ? ', as recorded' : ''}. ms: 50 95 (100) of 100. px of moving figures: 50 95 (99 100) of 100`);
+  console.log(hang.oneLine ? 'Made up: a page hears everybody over one line' : 'Made up: a line between every two pages. With --one it looks worse');
   console.log('one way  jitter  loss | shown late | off the way they went    | behind now  | people: off, behind | without news | sure events ms        | enemies\' shots, in time');
   const more = [];
   for (const [latency, jitter, loss] of LINES) {
