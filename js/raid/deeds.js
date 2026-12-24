@@ -66,7 +66,7 @@ export class Deeds {
       on('loot_open', (e) => { const l = e.target; if (l && l.type === 'corpse' && this.first(l.obj)) this.count('search', DEED.corpse); }),
       on('unlock', (e) => { if (e.phase === 'done' && this.first(e.c.lock || e.c)) this.count('lock', e.way === 'key' ? DEED.key : e.way === 'pick' ? DEED.tool : DEED.force); }),
       on('door', (e) => { if (this.first('door' + e.tx + ',' + e.ty)) this.count('lock', DEED.key); }),
-      on('signal', (e) => { if (e.phase !== 'pulse' && this.first('signal ' + e.phase)) this.count('ear', DEED.radio); }),
+      on('signal', (e) => { if (e.phase !== 'pulse' && !e.far && this.first('signal ' + e.phase)) this.count('ear', DEED.radio); }),
       on('toss', (e) => { if (mine(e.a) && e.phase === 'out' && (e.kind === 'smoke' || e.kind === 'decoy') && this.pressed(raid)) this.count('throw', DEED.smoke); }),
       on('boom', (e) => { this.boom = mine(e.by) ? { x: e.x, y: e.y, r: e.r, kind: e.kind, hurt: new Set(), blind: new Map(raid.actors.map((a) => [a, a.blindT || 0])) } : null; }),
       on('burn', (e) => { if (e.c && mine(e.c.by) && foe(e.a)) { let s = this.clouds.get(e.c); if (!s) this.clouds.set(e.c, s = new Set()); this.caught(s, e.a); } }),

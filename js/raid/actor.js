@@ -41,7 +41,8 @@ export function loadEffect(kg, more = 0, skill = NO_SKILLS.carry) {
 
 export class Actor {
   /**
-   * @param {object} o { kind, faction, x, y, inv, name?, hp?, r?, face?, sk?, perks? }
+   * @param {object} o { kind, faction, x, y, inv, name?, hp?, r?, face?, sk?, perks?, seat?, remote? }
+   * seat: the place of one of the people in raid.party; remote: he plays on another page, here he is only a figure (party.js)
    * sk: skillSet() of the player whose runner this is, perks: his lasting bonuses (withSkills), both worked out once, when the raid begins
    * inv = { primary, secondary, armor, helmet, aux, rig, backpack, pockets, pouch, carry? }
    */
@@ -49,7 +50,11 @@ export class Actor {
     const f = FACTION[o.faction] || FACTION.runner;
     this.id = _nextId++;
     this.sk = o.sk || NO_SKILLS; this.perks = o.perks || NO_PERKS;
-    this.kind = o.kind || 'ai';
+    this.kind = o.kind || 'ai';            // 'player': one of the people, not always the one on this screen (Raid.isMe)
+    this.seat = o.seat || 0; this.remote = !!o.remote;
+    this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; out through an exit
+    this.doing = '';           // what one of the others is busy with, as far as it matters here: 'search', 'exit'
+    this.aiSkill = 1;          // how practised one of the people is: below 1 the enemies are gentler to him (ai.js skillVs)
     this.faction = o.faction || 'stray';
     this.name = o.name || f.name || '';
     this.x = o.x; this.y = o.y;
@@ -83,17 +88,21 @@ export class Actor {
     this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
     this.dead = false; this.deathT = 0; this.loot = null;
     this.seenByPlayer = false;
-    this.hurtT = 99; this.warnT = -99; this.lastAttacker = null; this.bledBy = null; this.byRunner = 0; this.alert = 0; this.brain = null;
+    this.hurtT = 99; this.warnT = -99; this.lastAttacker = null; this.bledBy = null; this.alert = 0; this.brain = null;
+    this.dealt = [0, 0, 0, 0];   // damage the people have done to him, by seat
     this.stepAcc = 0;
     this.speedMul = 1;      // AI may lower
     this.accMul = 1;        // spread multiplier (AI skill)
     this.reloadMul = 1;
-    this.infiniteAmmo = this.kind !== 'player';
+    this.infiniteAmmo = !this.me;
     this.god = false;
     this.loadMul = 1;
     this.wclass = null; this.armorTier = 0; this.helmetTier = 0; this.packSize = 0;
     this.syncFromInv();
   }
+
+  /** Is he the one on this screen (Raid.isMe)? Only he pays, tires, gets hints and has the traits of his guns: the others do on their own pages. */
+  get me() { return this.kind === 'player' && !this.remote; }
 
   /** Re-read equipment from inv (call after inventory changes). */
   syncFromInv() {
@@ -151,7 +160,7 @@ export class Actor {
   }
 
   refreshLoad() {
-    if (this.kind !== 'player') { this.loadMul = 1; return; }
+    if (!this.me) { this.loadMul = 1; return; }
     const l = loadEffect(this.weight = this.totalWeight(), (this.fit && this.fit.carry) || 0, this.sk.carry);
     this.heavy = l.heavy; this.drainMul = l.drain; this.rattle = l.rattle;
     let gearMul = 1;
@@ -207,7 +216,7 @@ export class Actor {
     this.sneaking = mode === 'sneak';
     // stamina
     const S = PLAYER.stamina;
-    if (this.sprinting) { this.stamina = Math.max(0, this.stamina - S.sprintDrain * this.drainMul * (hand === 'light' ? TRAITS.light.drain : 1) * (1 + this.sk.run.sprint) * dt); this.staminaT = 0; }
+    if (this.sprinting && !this.remote) { this.stamina = Math.max(0, this.stamina - S.sprintDrain * this.drainMul * (hand === 'light' ? TRAITS.light.drain : 1) * (1 + this.sk.run.sprint) * dt); this.staminaT = 0; }
     else { this.staminaT += dt; if (this.staminaT > S.regenDelay) this.stamina = Math.min(S.max, this.stamina + S.regen * (this.fit ? this.fit.stam : 1) * dt); }
     // footsteps
     if (this.moving) {
@@ -248,6 +257,7 @@ export class Actor {
       const firing = this.restT < Math.min(COMBAT.gap[0], 60 / (wd.rpm || 300)) + COMBAT.gap[1];
       this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * (firing ? COMBAT.settle : 1) * dt);
     }
+    if (this.remote || (raid.world === 'shown' && this.kind === 'ai')) return;   // his wounds and what his hands do are decided on another page
     // out of the fight they bind their wounds. The runner's hits bleed on for longer, but a few of them do not kill a boss
     // minutes after the runner has left.
     const by = this.bledBy || this.lastAttacker;
@@ -261,7 +271,7 @@ export class Actor {
     if (this.body) { if (!this.bleed) this.bledBy = null; } else if (this.bleed > 0) {
       const loss = this.bleed * COMBAT.bleedDps * (this.bleedMul ?? 1) * dt;
       this.hp -= loss;
-      if (by?.kind === 'player') this.byRunner += loss;
+      if (by?.kind === 'player') this.dealt[by.seat] += loss;
       if (this.god) this.hp = Math.max(1, this.hp);
       if (this.hp <= 0) { raid.kill(this, by); return; }
     } else this.bledBy = null;
@@ -289,7 +299,7 @@ export class Actor {
 
   /** Player-only feedback toast, throttled per message (gap s of raid time). */
   hint(raid, msg, kind = 'info', gap = 2) {
-    if (this.kind !== 'player') return false;
+    if (!this.me) return false;
     const t = raid.t || 0, h = this.hintT || (this.hintT = {});
     if (h[msg] != null && t - h[msg] < gap) return false;
     h[msg] = t;
@@ -313,7 +323,7 @@ export class Actor {
     }
     if (this.sprinting) return false;
     const ammo = def(w.ld.a), tr = shotTrait(raid, this, w, d);
-    if (!tr.free) w.ld.n--;
+    if (!tr.free && !this.remote) w.ld.n--;
     // what the last frame ran over counts: without it every gun fires in whole frames, and 550 a minute is the same as 640
     this.fireCd = 60 / ((d.rpm || 300) * tr.rate) + Math.min(0, this.fireCd);
     this.restT = 0;
@@ -338,13 +348,13 @@ export class Actor {
     _shot++;
     if (bl) for (let i = n0; i < bl.length; i++) bl[i].shot = _shot;                                // the pellets of one shot stay together
     const skill = gunSkill(this, d);
-    if (bl && this.kind === 'player') for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo, d.wclass === 'shotgun' && skill.top); bl[i].dmg *= tr.dmg; bl[i].strong = tr.dmg > 1; }
+    if (bl && this.me) for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo, d.wclass === 'shotgun' && skill.top); bl[i].dmg *= tr.dmg; bl[i].strong = tr.dmg > 1; }
     if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
     else if (bl && bl[n0] && d.wclass === 'shotgun' && pellets === 1) bl[n0].slug = true;       // one heavy ball is worth as much at the end of its way
     const recoil = (1 + (ammo.rec || 0) / 100) * (1 + skill.kick);
     this.bloom = Math.min(d.bloomMax || 8, this.bloom + (d.bloom || 1) * recoil * tr.bloom);
     raid.emitNoise(this.x, this.y, (d.noise || NOISE.shot[d.wclass] || 900) * (1 + (ammo.noi || 0) / 100), 'shot', this);
-    if (this.kind === 'player') {
+    if (this.me) {
       if (raid.stats) {
         raid.stats.shots++;
         if (!tr.free) raid.carried?.set(w.ld.a, (raid.carried.get(w.ld.a) || 0) - 1);
@@ -455,7 +465,7 @@ export class Actor {
   /** Switch to the other weapon slot, or to a certain one: the one in hand stays, nothing happens then. */
   startSwap(raid, to = this.wi === 0 ? 1 : 0) {
     if (this.dead || this.swap || this.heal || this.toss || to === this.wi) return false;
-    if (!this.weapons[to]) { if (this.kind === 'player') emit('toast', { msg: (to === 0 ? 'メイン' : 'サブ') + '武器がない', kind: 'warn' }); return false; }
+    if (!this.weapons[to]) { if (this.me) emit('toast', { msg: (to === 0 ? 'メイン' : 'サブ') + '武器がない', kind: 'warn' }); return false; }
     if (this.reload) this.reload = null;
     const d = gunDef(this.weapons[to]);
     this.swap = { t: 0, total: (d.equip || 0.6) * (this.fit ? this.fit.hands / this.fit.swap : 1) * (handTrait(this, d) === 'snap' ? TRAITS.snap.k : 1) / (1 + gunSkill(this, d).draw), to };
@@ -522,6 +532,7 @@ export class Actor {
    */
   takeHit(raid, h) {
     if (this.dead) return null;
+    if (this.remote) { this.hurtT = 0; return null; }   // it ends at him; what it did to him his own page knows
     if (this.body) return this.takeBodyHit(raid, h);
     const rng = raid.rng;
     const Z = COMBAT.zones;
@@ -546,7 +557,7 @@ export class Actor {
     if (this.god) this.hp = Math.max(1, this.hp);
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
-    if (h.from?.kind === 'player') { this.byRunner += dmg; this.lastHit = { zone, cls: h.cls, m: h.m || 0 }; }
+    if (h.from?.kind === 'player') { this.dealt[h.from.seat] += dmg; this.lastHit = { zone, cls: h.cls, m: h.m || 0 }; }
     emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang });
     if (this.hp <= 0) raid.kill(this, h.from);
     return { zone, dmg, blocked };

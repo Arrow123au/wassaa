@@ -14,7 +14,8 @@ import { TAU } from '../core/util.js';
 import { SUPPLY } from '../config.js';
 import { initSoundscape, resetSoundscape, soundscape } from './soundscape.js';
 
-const isPlayer = (a) => !!a && a.kind === 'player';
+/** The one on this screen: a mate's shots are heard like everybody's, they shake nothing here. */
+const isPlayer = (a) => !!a && a === G.raid?.player;
 
 /** Squared distance from the player (Infinity outside a raid). */
 function d2(x, y) {
@@ -178,7 +179,8 @@ export function initPresent() {
     play('pickup', { kind: it ? itemSoundOf(def(it)) : '' }); try { Input.haptic('pickup'); } catch (err) { /* ignore */ } });
   on('drop', ({ it }) => play('drop', { kind: it ? itemSoundOf(def(it)) : '' }));
   on('switch', ({ s }) => play('switch', { x: s.x, y: s.y }));
-  on('signal', ({ phase }) => {
+  on('signal', ({ phase, far }) => {
+    if (far) return;   // one of the others listens: it sounds and shakes in his hands
     play(phase === 'pulse' ? 'signal' : phase === 'located' ? 'signal_lock' : 'pickup');
     if (phase === 'located') { try { Input.haptic([18, 55, 18]); } catch (e) { /* ignore */ } }
   });

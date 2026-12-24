@@ -45,7 +45,7 @@ Simulation events (payload fields):
  unlock      { phase: 'start'|'tick'|'done'|'cancel', way, c }   a lock is opened, with a key or by force (raid/lock.js)
  pickup      { it }  drop { it }
  switch      { s }  door { tx, ty }
- signal      { phase: 'pulse'|'located'|'secured', at }  霧中通信
+ signal      { phase: 'pulse'|'located'|'secured', at, far }  霧中通信. far: one of the others is with it, not the one on this screen
  supply_drop { drop }                                 the supply crate is down and its flare burns (raid/supply.js)
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
  siren       { ex }                                   a switch exit has just opened

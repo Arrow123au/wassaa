@@ -1774,7 +1774,7 @@ function bindEvents(on) {
     muzzle(e.x, e.y, e.ang, e.wclass);
     const a = e.a;
     if (a && fin(a.x) && fin(a.y)) casing(a.x + (e.x - a.x) * 0.35, a.y + (e.y - a.y) * 0.35, e.ang, e.wclass);
-    if (a && a.kind === 'player') shake((fin(e.kick) ? e.kick : 0.2) * 0.55, e.ang);
+    if (a && a.kind === 'player' && !a.remote) shake((fin(e.kick) ? e.kick : 0.2) * 0.55, e.ang);
   });
   sub('impact', (e) => {
     if (!e) return;
@@ -1790,7 +1790,7 @@ function bindEvents(on) {
       if (e.armored) impact(e.x, e.y, e.ang, e.zone === 'head' ? 'helmet' : 'armor', undefined, undefined, 0.4);
     }
     const t = e.target;
-    if (t && t.kind === 'player') shake(clamp(0.22 + (fin(e.dmg) ? e.dmg : 20) / 90, 0.2, 0.75));
+    if (t && t.kind === 'player' && !t.remote) shake(clamp(0.22 + (fin(e.dmg) ? e.dmg : 20) / 90, 0.2, 0.75));
     if (FX.dmgText === true && fin(e.dmg) && t && t.kind !== 'player') text(e.x, e.y - 14, Math.round(e.dmg), e.zone === 'head' ? '#ff4d3a' : '#e8e4d8');
   });
   sub('death', (e) => {
@@ -1800,7 +1800,7 @@ function bindEvents(on) {
   });
   sub('step', (e) => {
     const a = e && e.a;
-    if (!a || !(a.kind === 'player' || a.seenByPlayer)) return; // never reveal hidden actors
+    if (!a || !((a.kind === 'player' && !a.remote) || a.seenByPlayer)) return; // never reveal hidden actors
     const mode = e.mode;
     const ang = fin(a.vx) && fin(a.vy) && (a.vx !== 0 || a.vy !== 0) ? Math.atan2(a.vy, a.vx) : a.face;
     dust(e.x, e.y, ang, e.surface, mode === 'sprint' ? 1 : mode === 'sneak' ? 0.25 : 0.6);

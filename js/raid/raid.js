@@ -23,6 +23,7 @@ import { checkDive, createDive, diveReport, placeFind } from './dive.js';
 import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
 import { Deeds } from './deeds.js';
+import { entryPlaces, stillIn } from './party.js';
 
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
@@ -33,7 +34,7 @@ const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', s
 
 export class Raid {
   /**
-   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, quiet? (s, see updateQuiet), supply? (false: no supply crate), near? (true: he may come in beside an exit) }
+   * @param {object} o { mapDef (saved id or explicit map object), inv (mutated in place), seed, profile, fog?, dev?, quiet? (s, see updateQuiet), supply? (false: no supply crate), near? (true: he may come in beside an exit), party? (how many people, 1 to 4), seat? (which of them I am, from 0) }
    */
   constructor(o) {
     this.seed = (o.seed ?? Math.floor(Math.random() * 1e9)) >>> 0;
@@ -50,6 +51,7 @@ export class Raid {
     const fog = (o.fog && WEATHER[o.fog]) ? o.fog : rollW();
     const wcfg = WEATHER[fog] || WEATHER.light;
     this.cond = { fog: wcfg.id, label: wcfg.label, visRange: wcfg.visRange, noiseMul: wcfg.noiseMul, lampMul: wcfg.lampMul, heatMul: wcfg.heatMul };
+    this.world = 'own';        // 'shown': another page thinks for the enemies, their state here is set from outside (update)
     this.actors = [];
     this.spawned = 0;          // how many enemies have come so far (spawnAI)
     this.bullets = [];
@@ -129,7 +131,7 @@ export class Raid {
     }
     this.nextReinforce = rng.range(RAID.reinforceFirst[0], RAID.reinforceFirst[1]);
 
-    // --- player
+    // --- the people
     const entries = (md.playerSpawns && md.playerSpawns.length ? md.playerSpawns.map((p) => Array.isArray(p) ? p : [p.x, p.y]) : this.map.spawnTiles);
     const far = o.near ? entries : entries.filter(([x, y]) => this.extracts.every((e) => !e.open || dist2((x + 0.5) * T, (y + 0.5) * T, e.x + e.w / 2, e.y + e.h / 2) > FAR * FAR));
     const spawns = far.length ? far : entries;
@@ -142,10 +144,14 @@ export class Raid {
       if (near > bestScore) { bestScore = near; best = [wx, wy]; }
     }
     best = best || [this.map.pxW / 2, this.map.pxH / 2];
-    const free = this.map.nearestFree(best[0], best[1], 4) || best;
-    const inv = o.inv;
+    // One entry for everybody. What is placed by it (the enemies below, the receiver) is measured from the entry itself and never
+    // from somebody's own place: every page has to build the same world.
+    this.start = this.map.nearestFree(best[0], best[1], 4) || best;
     const sk = skillSet(this.profile);                        // 腕前 and finished collections hang on the runner, not on the raid
-    this.player = new Actor({ kind: 'player', faction: 'runner', x: free[0], y: free[1], inv, name: 'あなた', sk, perks: withSkills(this.profile ? perksOf(this.profile) : null, sk) });
+    this.seat = o.seat || 0;
+    this.party = entryPlaces(this.map, this.start, o.party || 1).map(([x, y], seat) => new Actor({ kind: 'player', faction: 'runner', x, y, seat,
+      ...(seat === this.seat ? { inv: o.inv, name: 'あなた', sk, perks: withSkills(this.profile ? perksOf(this.profile) : null, sk) } : { remote: true }) }));
+    this.player = this.party[this.seat];
     this.luck = makeRng(this.seed ^ 0x5b17c3);                // the chances of 腕前: a stream of its own, so that they shift nothing else
     this.player.infiniteAmmo = false;
     // 隠れ家 医務室 perks (no profile or no med bay → defaults: normal hit points, heal time and bleeding)
@@ -154,12 +160,12 @@ export class Raid {
     this.player.healMul = perks.healMul;
     this.player.bleedMul = perks.bleedMul;
     // face toward the map center
-    this.player.face = this.player.aim = Math.atan2(this.map.pxH / 2 - free[1], this.map.pxW / 2 - free[0]);
-    this.actors.unshift(this.player);
+    for (const a of this.party) a.face = a.aim = Math.atan2(this.map.pxH / 2 - a.y, this.map.pxW / 2 - a.x);
+    this.actors.unshift(...this.party);
     // nobody stands close to the entry or in sight of it: whoever does begins farther off, on the same side if possible
-    const px = this.player.x, py = this.player.y, bad = (x, y) => { const d = dist2(x, y, px, py); return d < 704 * 704 || (d < CALM_R * CALM_R && this.map.raySight(px, py, x, y)); };
+    const [px, py] = this.start, bad = (x, y) => { const d = dist2(x, y, px, py); return d < 704 * 704 || (d < CALM_R * CALM_R && this.map.raySight(px, py, x, y)); };
     for (const a of this.actors) {
-      if (a === this.player || !bad(a.x, a.y)) continue;
+      if (a.kind === 'player' || !bad(a.x, a.y)) continue;
       const away = Math.atan2(a.y - py, a.x - px);
       for (let i = 0; i < 24; i++) {
         const w = away + (i % 8 + 1 >> 1) * (i & 1 ? -0.5 : 0.5), r = 750 + (i >> 3) * 120, p = this.map.nearestFree(px + Math.cos(w) * r, py + Math.sin(w) * r, 5);
@@ -181,7 +187,7 @@ export class Raid {
     this.startValue = this.carriedValue({ pouch: false }); // what is at stake (the safe pouch is never lost)
     if (o.dev && o.dev.god) this.player.god = true;
     this.cam.x = this.player.x; this.cam.y = this.player.y;
-    this.start = [this.player.x, this.player.y];
+    this.begun = [this.player.x, this.player.y];
     this.rares = new Set();
     this.quiet = o.quiet || 0;   // s; see updateQuiet
     this.signal = createSignal(this);
@@ -191,9 +197,15 @@ export class Raid {
 
   // ---------------------------------------------------------------- helpers
   countAlive(faction) { let n = 0; for (const a of this.actors) if (!a.dead && a.faction === faction) n++; return n; }
-  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(this.quiet > 0 && b === this.player); }
-  /** Has the player moved more than r px away from where the raid began? */
-  movedFromStart(r) { return dist2(this.player.x, this.player.y, this.start[0], this.start[1]) > r * r; }
+  /** Would a attack b? Nobody attacks one of the people while the raid opens in peace, nor whoever is down, away or out (of the dead the callers know). */
+  hostile(a, b) { return a !== b && !!(HOSTILE[a.faction] && HOSTILE[a.faction][b.faction]) && !(b.kind === 'player' && (this.quiet > 0 || b.down || b.away || b.left)); }
+  /** Is a the one on this screen? What `kind` tells is only that he is one of the people. */
+  isMe(a) { return a === this.player; }
+  /** How practised I am (js/main.js: below 1 in the first raids); everybody has such a number of his own. */
+  get aiSkill() { return this.player.aiSkill; }
+  set aiSkill(v) { this.player.aiSkill = v; }
+  /** Have I moved more than r px away from where I began? */
+  movedFromStart(r) { return dist2(this.player.x, this.player.y, this.begun[0], this.begun[1]) > r * r; }
   /** Can (x1, y1) be seen from (x0, y0)? Walls and smoke are in the way. */
   los(x0, y0, x1, y1) { return this.map.raySight(x0, y0, x1, y1) && !(this.clouds.length && smoked(this, x0, y0, x1, y1)); }
   emitNoise(x, y, r, kind, src) {
@@ -273,6 +285,7 @@ export class Raid {
   }
 
   spawnBullet(owner, x, y, ang, ammo, wd) {
+    if (owner.remote) this.quiet = 0;   // a shot of somebody else ends the peace of the start as mine does (updateQuiet)
     const sp = (wd.speed || 2000) * (1 + (ammo.spd || 0) / 100);
     this.bullets.push({ x, y, px: x, py: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, ox: owner.x, oy: owner.y,
       dmg: (ammo.dmg || 30) * (wd.dmgMul || 1), pen: ammo.pen ?? 10, armorDmg: ammo.armorDmg ?? 0.4, frag: ammo.frag || 0, shot: null,
@@ -320,19 +333,24 @@ export class Raid {
   }
 
   // ------------------------------------------------------------ main update
+  /**
+   * One step. Three kinds of things happen in it: my own (what I do and what is done to me: every page for its own player), the shared
+   * ones (bullets, grenades, noises, doors on their way: every page for itself, with the same result) and the world (enemies, who comes
+   * and when, the receiver, the crate), which only the page with world === 'own' decides. Alone, all of it is mine.
+   */
   update(dt, input) {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
+    const world = this.world === 'own';
     this.t += dt;
     this.timeLeft = Math.max(0, this.timeLimit - this.t);
     const p = this.player;
 
     if (this.state === 'play') updatePlayer(this, p, dt, input);
     if (this.quiet > 0) this.updateQuiet(dt);
-    let gone = false;
-    for (const a of this.actors) {
-      if (a.kind === 'ai' && !a.dead) { try { aiUpdate(this, a, dt); } catch (e) { console.error(e); a.brainError = (a.brainError || 0) + 1; } gone ||= !!a.left; }
+    if (world) for (const a of this.actors) {
+      if (a.kind === 'ai' && !a.dead) { try { aiUpdate(this, a, dt); } catch (e) { console.error(e); a.brainError = (a.brainError || 0) + 1; } }
     }
-    if (gone) this.actors = this.actors.filter((a) => !a.left);   // a rival went home through an exit: no body stays there
+    if (this.actors.some((a) => a.left)) this.actors = this.actors.filter((a) => !a.left);   // whoever went home through an exit leaves no body there
     for (const a of this.actors) a.tick(this, dt);
     this.separate();
     updateBullets(this, dt);
@@ -346,20 +364,24 @@ export class Raid {
 
     this.updateVisibility();
     this.deeds.step(this, dt);
-    updateSignal(this, dt);
+    if (world) updateSignal(this, dt);
     this.updateInteract();
     if (this.unlocking) updateUnlock(this, dt);
     this.updateLooting(dt);
     this.updateExtract(dt);
     this.updateSwitchExtracts();
-    this.updateReinforcements();
+    if (world) this.updateReinforcements();
     updateSupply(this, dt);
     if (this.timeLeft <= 0 && this.state === 'play') this.updateTide(dt);
   }
 
-  /** A raid opens in peace while the intro (and in the first one the tips) can be read: no enemy turns on the player until the time is up, a shot, or the first steps away. */
+  /**
+   * A raid opens in peace while the intro (and in the first one the tips) can be read: no enemy turns on the people until the time is up,
+   * one of them has shot (the others: spawnBullet) or has walked off from the entry.
+   */
   updateQuiet(dt) {
-    this.quiet = this.stats.shots > 0 || this.movedFromStart(QUIET_LEAVE) ? 0 : Math.max(0, this.quiet - dt);
+    const [x, y] = this.start, off = this.party.some((a) => dist2(a.x, a.y, x, y) > QUIET_LEAVE * QUIET_LEAVE);
+    this.quiet = this.stats.shots > 0 || off ? 0 : Math.max(0, this.quiet - dt);
   }
 
   /** After the timer runs out the white tide (白潮) rolls in: ramping damage until the player extracts or dies. */
@@ -387,8 +409,9 @@ export class Raid {
     if (bodyDead(p.body)) { this.tideKilled = true; this.kill(p, null); }
   }
 
+  /** Nobody stands inside another. Only whoever this page moves gives way; people walk through each other. */
   separate() {
-    const acts = this.actors;
+    const acts = this.actors, moves = (a) => !a.remote && (this.world === 'own' || a === this.player);
     for (let i = 0; i < acts.length; i++) {
       const a = acts[i];
       if (a.dead) continue;
@@ -397,11 +420,11 @@ export class Raid {
         if (b.dead) continue;
         const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
         const d2 = dx * dx + dy * dy;
-        if (d2 >= rr * rr || d2 < 1e-6) continue;
+        if (d2 >= rr * rr || d2 < 1e-6 || (a.kind === 'player' && b.kind === 'player')) continue;
         const d = Math.sqrt(d2), push = (rr - d) * 0.5;
         const ux = dx / d, uy = dy / d;
-        let q = this.map.moveCircle(a.x, a.y, a.r, -ux * push, -uy * push); a.x = q.x; a.y = q.y;
-        q = this.map.moveCircle(b.x, b.y, b.r, ux * push, uy * push); b.x = q.x; b.y = q.y;
+        if (moves(a)) { const q = this.map.moveCircle(a.x, a.y, a.r, -ux * push, -uy * push); a.x = q.x; a.y = q.y; }
+        if (moves(b)) { const q = this.map.moveCircle(b.x, b.y, b.r, ux * push, uy * push); b.x = q.x; b.y = q.y; }
       }
     }
   }
@@ -767,7 +790,7 @@ export class Raid {
     if (this.t < this.nextReinforce || !this.strayPoints.length) return;
     this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
     if (this.timeLeft < 90) return;
-    const p = this.player, md = this.map.def, away = (sp) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900;
+    const md = this.map.def, people = stillIn(this), away = (sp) => people.every((p) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900);
     // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own. A wide map says how many it keeps up.
     const entries = this.countAlive('rival') >= (md.rivals || 1) ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
     if (entries.length) {
@@ -778,7 +801,7 @@ export class Raid {
     if (alive >= this.strayCap) return;
     let far = this.strayPoints.filter(away);
     if (md.core) {   // a wide map: from the next districts, not from the other end, or they would never arrive
-      const near = far.filter((s) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200);
+      const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
     if (!far.length) return;
@@ -787,22 +810,23 @@ export class Raid {
     for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
-  /** Called by Actor when hp drops to 0. */
+  /** Called by Actor when hp drops to 0. killer: an actor (one of the people: killer.seat tells which) or null. */
   kill(a, killer) {
     if (a.dead) return;
     const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
     a.dead = true; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
     if (a.kind === 'ai') a.loot = this.buildCorpseLoot(a);
-    if (a.faction === 'boss' && a.byRunner >= a.maxHp / 2) killer = this.player;   // his guards or a rival may fire the last bullet
-    if (killer === this.player && a !== this.player) {
+    // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
+    if (a.faction === 'boss' && killer?.kind !== 'player' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
+    if (this.isMe(killer) && a.kind !== 'player') {
       this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
       const h = a.lastHit || {};
       this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
       if (killer.sk.rifle.top && GUN_SKILL[h.cls] === 'rifle') killer.bloom = 0;
     }
     emit('death', { a, killer });
-    if (a === this.player) {
+    if (this.isMe(a)) {
       this.stats.killer = killer ? killer.faction : this.tideKilled ? 'tide' : null;
       const c = a.diedOf;
       this.stats.how = c === 'starve' ? (a.body.water <= 0 ? 'thirst' : 'hunger') : ['bleed', 'gas', 'fire'].includes(c) ? c : vital;

@@ -1,7 +1,7 @@
 // Ground hardware is painted under the existing fog/visibility pass, never on top of actors.
 import { SIGNAL } from '../config.js';
 import { TAU } from '../core/util.js';
-import { inSignalRange } from '../raid/signal.js';
+import { inSignalRange, listening } from '../raid/signal.js';
 
 const amber = '#ffce76', dark = '#101918', steel = '#667c75';
 
@@ -87,7 +87,7 @@ export function drawSignal(g, raid, t, hi, inView, inPoly) {
     g.save();
     g.translate(r.x, r.y);
     if (active) {
-      const inside = inSignalRange(raid);
+      const inside = inSignalRange(raid) || listening(raid);
       const color = inside ? amber : '#ff8168';
       g.beginPath();
       g.arc(0, 0, SIGNAL.radius, 0, TAU);

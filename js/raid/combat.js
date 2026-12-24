@@ -1,6 +1,7 @@
 // Bullet simulation (core): swept segment vs tiles (DDA) and vs actor circles.
 import { COMBAT, PX_PER_M } from '../config.js';
 import { emit } from '../core/events.js';
+import { counts } from './party.js';
 import { bounce, graze, leave, meet, pass } from './traits.js';
 
 /** Segment p0->p1 vs circle: smallest t in [0,1] where the segment enters the circle, or -1. */
@@ -51,6 +52,11 @@ function segDist2(x0, y0, x1, y1, px, py) {
 const SURF = { '#': 'wall', '%': 'wall', H: 'metal', T: 'wood', D: 'metal', v: 'metal', c: 'wall',
   K: 'wood', W: 'metal', M: 'metal', F: 'metal', X: 'metal', S: 'metal', L: 'metal' };
 
+/**
+ * Every page flies every bullet, but each hit is decided on one page only: what one of the people hits on his own, what hits one of them
+ * on his (Actor.takeHit), and what enemies do to each other where they think. Elsewhere the round ends at the body, and that is all.
+ * The people's rounds pass through people.
+ */
 export function updateBullets(raid, dt) {
   const map = raid.map;
   const list = raid.bullets;
@@ -68,10 +74,10 @@ export function updateBullets(raid, dt) {
     const hx = hit.x, hy = hit.y, htx = hit.tx, hty = hit.ty, hnx = hit.nx, hny = hit.ny, hblock = hit.block;
     // actors
     let best = null, bestT = tWall;
-    const acts = raid.actors;
+    const acts = raid.actors, ours = b.owner.kind === 'player';
     for (let k = 0; k < acts.length; k++) {
       const a = acts[k];
-      if (a.dead || a === b.owner || a === b.thru) continue;
+      if (!counts(a) || a === b.owner || a === b.thru || (ours && a.kind === 'player')) continue;
       // cheap reject
       const mx = (b.x + nx) * 0.5 - a.x, my = (b.y + ny) * 0.5 - a.y;
       const reach = a.r + Math.abs(nx - b.x) + Math.abs(ny - b.y);
@@ -79,6 +85,7 @@ export function updateBullets(raid, dt) {
       const t = segCircle(b.x, b.y, nx, ny, a.x, a.y, a.r);
       if (t >= 0 && t < bestT) { bestT = t; best = a; }
     }
+    if (best && (b.owner.remote || (raid.world === 'shown' && !ours && best.kind === 'ai'))) { list.splice(i, 1); continue; }
     if (best) {
       const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
       const ang = Math.atan2(b.vy, b.vx);
@@ -95,8 +102,8 @@ export function updateBullets(raid, dt) {
       continue;
     }
     if (b.tr === 'pin') graze(raid, b, b.x, b.y, wallHit ? hx : nx, wallHit ? hy : ny);
-    // near miss on the player
-    if (!b.whizzed && player && !player.dead && b.owner !== player) {
+    // near miss on the player: only what is meant for people makes him duck
+    if (!b.whizzed && player && !player.dead && !ours) {
       if (segDist2(b.x, b.y, nx, ny, player.x, player.y) < whiz2) {
         b.whizzed = true;
         raid.suppress = Math.min(1, (raid.suppress || 0) + 0.25);

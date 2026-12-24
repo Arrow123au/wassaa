@@ -9,6 +9,7 @@ import { allItems } from '../game/inventory.js';
 import { angleDiff, clamp, dist2 } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { bleeds, condition, dead as bodyDead, hurt, hurtAll } from './body.js';
+import { counts } from './party.js';
 
 const T = TILE;
 const SPEED = 540;              // px/s of the throw
@@ -169,11 +170,17 @@ function shelter(raid, x, y, a) {
   return raid.map.rayBullet(x, y, a.x, a.y, -1e6, -1e6).hit ? 0.65 : 0;
 }
 
+/**
+ * Does this page decide what a grenade, fire or gas of `by` does to a? It bursts on every page: my own hurts me and the enemies me on mine,
+ * what the enemies suffer is known where they think, and nobody is hurt by another one of the people.
+ */
+const touches = (raid, a, by) => counts(a) && (a.kind !== 'player' ? raid.world !== 'shown' : a === raid.player && (!by || by === a || by.kind !== 'player'));
+
 /** Splinters: the nearer, the more of them, and the harder they hit. */
 function blast(raid, g, R) {
   const { x, y, d, by } = g;
   for (const a of raid.actors.slice()) {
-    if (a.dead) continue;
+    if (!touches(raid, a, by)) continue;
     const l = Math.hypot(a.x - x, a.y - y);
     if (l > R + a.r) continue;
     const s = shelter(raid, x, y, a);
@@ -192,7 +199,7 @@ function blast(raid, g, R) {
 /** Light and bang: whoever looks at it is blind for a while, everybody near is dazed. */
 function flash(raid, g, R) {
   for (const a of raid.actors) {
-    if (a.dead) continue;
+    if (!touches(raid, a, g.by)) continue;
     const l = Math.hypot(a.x - g.x, a.y - g.y);
     if (l > R || !raid.los(g.x, g.y, a.x, a.y)) continue;
     const off = Math.abs(angleDiff(a.face, Math.atan2(g.y - a.y, g.x - a.x)));
@@ -207,7 +214,7 @@ function flash(raid, g, R) {
 /** Half a second in a fire or in gas. */
 function dose(raid, c) {
   for (const a of raid.actors) {
-    if (a.dead || dist2(a.x, a.y, c.x, c.y) > c.r * c.r || !raid.map.raySight(c.x, c.y, a.x, a.y)) continue;
+    if (!touches(raid, a, c.by) || dist2(a.x, a.y, c.x, c.y) > c.r * c.r || !raid.map.raySight(c.x, c.y, a.x, a.y)) continue;
     let n = c.dps * TICK;
     if (c.kind === 'gas') { n *= 1 - clamp(a.kind === 'player' ? a.feels('fog') : a.helmetTier >= 4 ? 40 : 0, 0, 95) / 100; a.stun = Math.max(a.stun || 0, 0.4); if (a !== raid.player) a.blindT = Math.max(a.blindT || 0, 0.6); }
     if (n <= 0.05) continue;
@@ -223,7 +230,8 @@ function dose(raid, c) {
       if (bodyDead(a.body)) { a.diedOf = c.kind; raid.kill(a, c.by === a ? null : c.by); }
     } else {
       a.hp -= n;
-      if (c.by === raid.player) { a.byRunner += n; a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += n; }
+      if (c.by?.kind === 'player') { a.dealt[c.by.seat] += n; a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; }
+      if (c.by === raid.player) raid.stats.dmgDealt += n;
       emit('burn', { a, kind: c.kind, dmg: n, c });
       if (a.hp <= 0) raid.kill(a, c.by);
     }

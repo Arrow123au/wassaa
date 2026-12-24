@@ -15,7 +15,8 @@
 // ~2–3.5 s of continuous sight (slower against moving targets and for one-/two-hit weapons, drained while the target
 // is out of sight); spread (a.accMul) tightens with it; extra spread at long range and against moving or sneaking
 // targets; short bursts with pauses. An immobile, unarmoured player at 10 tiles survives ≈ 2.5–3 s after the '!'.
-// raid.aiSkill < 1 (a player's first raids) divides reaction, spread and settle against the player (see skillVs).
+// Several people can be in a raid (party.js): each is seen, heard and fought by the same rules, with a warning of his own (fightOf).
+// aiSkill < 1 (a player's first raids) divides reaction, spread and settle against him (see skillVs).
 // One thing reaches farther than sight: at night the lamp of the runner (glow). It shows a light, not a man, so they come to look.
 // Budgets: perception at 8–12 Hz per AI (staggered by id, cached in between), ≤ 2 A* searches and ≤ 2 cover
 // searches per raid update across all AI (module-level queue keyed on raid.t), no per-frame allocations in the hot
@@ -25,6 +26,7 @@ import { emit } from '../core/events.js';
 import { LAMP, TILE, NOISE, PLAYER, RAID, SUPPLY } from '../config.js';
 import { angleDiff } from '../core/util.js';
 import { def, itemValue } from '../game/itemutil.js';
+import { counts, nearest, searched, watched } from './party.js';
 import { carriedThrows, danger, landing, startThrow, throwRange } from './throw.js';
 
 const T = TILE;
@@ -140,7 +142,7 @@ function shared(raid) {
     noiseSeq: 0, shotX: 0, shotY: 0, shotT: -1e9,
     looted: new Set(),
     gaps: [], squads: [], callT: 0,          // doorways (buildGaps), who goes together (joinSquad), no radio call before
-    fire0: 0, fireT: -1e9, hit0: 0,          // the runner's fight: the first and the last shot at him, the first hit (underFire, shoot)
+    fights: new Map(),                       // of each of the people: fightOf
   };
   SHARED.set(raid, S);
   buildComps(raid, S);
@@ -793,7 +795,7 @@ function reactToHit(raid, S, a, b) {
 }
 
 function updateMeter(raid, S, a, b, dt) {
-  if (b.seen && b.seen.dead) b.seen = null;
+  if (b.seen && !counts(b.seen)) b.seen = null;
   if (b.state === 'combat') {
     a.alert = b.tVis ? 1 : Math.max(0.6, a.alert - dt * 0.1);
     return;
@@ -897,7 +899,7 @@ function stAmbush(raid, S, a, b, dt) {
   a.moveInput(raid, 0, 0, dt, 'sneak');            // does not make room for anybody and does not breathe
   a.faceTowards(b.baseA, dt, b.P.lookTurn * 1.5);
   // fair warning: when the runner is near and cannot see him yet, the bolt goes home. (Where the runner is does not guide him.)
-  const p = raid.player;
+  const p = nearest(raid, a.x, a.y);
   if (!b.cued && raid.t - b.stT > 1 && dist2(a.x, a.y, p.x, p.y) < 49 * T * T && !raid.map.raySight(a.x, a.y, p.x, p.y)) {
     b.cued = true;
     raid.emitNoise(a.x, a.y, NOISE.reload, 'reload', a);
@@ -919,14 +921,13 @@ function enterReturn(raid, a, b) {
 }
 
 /**
- * Skill scalar against target tgt: raid.aiSkill (default 1; the game sets it below 1 for a player's first raids)
+ * Skill scalar against target tgt: his aiSkill (default 1; the game sets it below 1 for a player's first raids)
  * softens fights with the player only — reaction, spread and pauses / skill, settle time and grace / skill². Clamped to
  * [0.4, 1]; never applies to the boss and its guards (b.elite).
  */
 function skillVs(raid, b, tgt) {
-  const s = raid.aiSkill;
-  if (b.elite || !tgt || tgt.kind !== 'player' || typeof s !== 'number' || !(s < 1)) return 1;
-  return s > 0.4 ? s : 0.4;
+  if (b.elite || !tgt || tgt.kind !== 'player' || !(tgt.aiSkill < 1)) return 1;
+  return tgt.aiSkill > 0.4 ? tgt.aiSkill : 0.4;
 }
 
 /**
@@ -934,7 +935,7 @@ function skillVs(raid, b, tgt) {
  * chest and head. It grows with the settling, so the first second and a half of a fight is the same everywhere: time to get to cover.
  */
 function edge(raid, b, tgt) {
-  if (b.elite || !tgt || tgt.kind !== 'player' || raid.aiSkill < 1) return 1;
+  if (b.elite || !tgt || tgt.kind !== 'player' || tgt.aiSkill < 1) return 1;
   const k = (b.settle - 0.6) * 2.5;
   return k > 0 ? 1 + ((RAID.threat[raid.map.id] || 1) - 1) * k : 1;
 }
@@ -946,7 +947,13 @@ function edge(raid, b, tgt) {
  */
 const HOLD_T = 3, HELD = 2 * T;
 const OPEN = 0.45, OPEN_T = 1.5, GRACE = 0.9, FIGHT_GAP = 8;
-const underFire = (raid, S) => (raid.t - S.fireT > FIGHT_GAP ? 0 : raid.t - S.fire0);
+/** The fight around one of the people: the first and the last shot at him, the first hit. Everybody gets his own warning. */
+function fightOf(S, tgt) {
+  let f = S.fights.get(tgt);
+  if (!f) S.fights.set(tgt, f = { fire0: 0, fireT: -1e9, hit0: 0 });
+  return f;
+}
+const underFire = (raid, f) => (raid.t - f.fireT > FIGHT_GAP ? 0 : raid.t - f.fire0);
 
 function enterCombat(raid, a, b, tgt, hit) {
   const was = b.state;
@@ -1547,7 +1554,7 @@ function patrolRival(raid, S, a, b, dt) {
 /** Rivals only pretend to empty ordinary containers. From the supply crate and from the dead they really carry off the best piece. */
 function pocketBest(raid, a, c) {
   const items = (c.grid || c.loot).items;
-  if (!items.length || (raid.looting && raid.looting.obj === c)) return;
+  if (!items.length || searched(raid, c)) return;
   let k = 0;
   for (let i = 1; i < items.length; i++) if (itemValue(items[i].it) > itemValue(items[k].it)) k = i;
   a.inv.carry.push(items.splice(k, 1)[0].it);   // it is on the corpse if somebody stops them
@@ -1671,8 +1678,8 @@ function rivalExtract(raid, S, a, b, dt) {
 function rivalLeaving(raid, S, a, b, dt) {
   hold(raid, a, b, dt);
   lookAround(raid, a, b, dt, b.baseA, 120 * DEG);
-  // quietly leave, preferably while the player is not looking
-  if (raid.t < b.exitT || (a.seenByPlayer && raid.t < b.exitT + 10)) return;
+  // quietly leave, preferably while nobody is looking
+  if (raid.t < b.exitT || (raid.t < b.exitT + 10 && watched(raid, a))) return;
   a.dead = true; a.left = true; a.loot = null;
   a.vx = 0; a.vy = 0; a.alert = 0; a.reload = null;
   b.state = 'patrol';
@@ -1684,7 +1691,7 @@ function rivalLeaving(raid, S, a, b, dt) {
 function stCombat(raid, S, a, b, dt) {
   const P = b.P;
   let tgt = b.tgt;
-  if (!tgt || tgt.dead) {
+  if (!tgt || !counts(tgt)) {
     if (b.seen && !b.seen.dead) { retarget(raid, a, b, b.seen); tgt = b.tgt; }
     else { a.alert = 0.6; enterSearch(raid, a, b, b.lkx, b.lky); return; }
   }
@@ -1701,7 +1708,7 @@ function stCombat(raid, S, a, b, dt) {
     mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
     if (mv > 1.2) mv = 1.2;
     // (the walk-in is a courtesy to the player: other AI are walked in on faster)
-    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, S) * sk * sk / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * sk)));
+    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, fightOf(S, tgt)) * sk * sk / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * sk)));
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;
@@ -2325,10 +2332,10 @@ function shoot(raid, S, a, b, dt) {
   } else a.mark = -0.3;
   const P = b.P, E = blind ? 1 : edge(raid, b, tgt), sk = skillVs(raid, b, tgt), slow = (blind ? 1.35 : b.long ? 1.4 : b.tD > 13 * T ? 1.25 : 1) / (E * sk);
   if (E > 1) a.mark = a.mark > 0 ? Math.min(1, a.mark * E) : Math.min(0.25, a.mark + 0.35 * (E - 1));
-  const runner = tgt.kind === 'player';
-  if (runner) {
-    if (tgt.hurtT > FIGHT_GAP) S.hit0 = raid.t;
-    if ((raid.t - S.hit0) * sk * sk < GRACE) a.mark = -1;
+  const f = tgt.kind === 'player' ? fightOf(S, tgt) : null;
+  if (f) {
+    if (tgt.hurtT > FIGHT_GAP) f.hit0 = raid.t;
+    if ((raid.t - f.hit0) * sk * sk < GRACE) a.mark = -1;
   }
   if (wd.auto || wd.burst > 1) {
     if (b.burstLeft <= 0) b.burstLeft = burstLen(raid, a, b, wd);
@@ -2340,7 +2347,7 @@ function shoot(raid, S, a, b, dt) {
     b.burstLeft = 0; b.shotT = raid.t;
     b.pauseT = raid.rng.range(P.semiGap[0], P.semiGap[1]) * slow;
   }
-  if (runner && b.shotT === raid.t) { if (raid.t - S.fireT > FIGHT_GAP) S.fire0 = raid.t; S.fireT = raid.t; }
+  if (f && b.shotT === raid.t) { if (raid.t - f.fireT > FIGHT_GAP) f.fire0 = raid.t; f.fireT = raid.t; }
   if (a.ammoInMag() === 0 && !a.busy()) a.startReload(raid);
 }
 
@@ -2353,7 +2360,7 @@ function lineClear(raid, a, tgt) {
   const acts = raid.actors;
   for (let i = 0; i < acts.length; i++) {
     const o = acts[i];
-    if (o === a || o === tgt || o.dead || raid.hostile(a, o)) continue;
+    if (o === a || o === tgt || !counts(o) || raid.hostile(a, o)) continue;
     const ox = o.x - ax, oy = o.y - ay;
     const u = (ox * dx + oy * dy) / L2;
     if (u <= 0 || u >= 1.05) continue;
