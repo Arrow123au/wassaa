@@ -198,4 +198,38 @@ export const PAGES = Object.freeze({
     GRix ecXv UunR 9nQm wnF7 R9bE -c_e J01A f5Pp t7_- 4M_m Rhjb 7c-F Fg6I 74qn ukAc pVuu 46fV
     42aI NTnW Qpf_ 7z19 iOw5 _AFV
   `),
+  // 渡りの支度: 216 items
+  '!012': table(`
+    teOt DpG4 Ey4z 5S04 d4tb B3t9 0vf3 zO3a _-cS EbSc Z6xj 8UP9 kGuq ztgH afpo 8o55 rJIs eeok
+    I8rk 7O7r -bMp AySJ bfjg qJX6 LJy1 tKwG Ibd- Sfc0 KKtq rGlf zm-m mXb6 zzL1 LpmC nmUT 4iby
+    bZnx wk4i ztGe 3JLG mXkh RRC6 4hCl jc1p Y2SI 7FNA GMty cY1H 0seH GF5r QHnU jJJn lTof egeL
+    6bEJ c7ul PnBr hzOb U5sD asCE FbKm stov dzik Cz7O 1T70 RDKB aZF4 kb0R N8-4 2mLK y3Ri SrRb
+    NcSO UEYx MBIX NFvN 649T K1PW IfoK BnC6 rBz2 _R12 wI74 r1dQ 4Os5 4lNx X7Ka 12Bm YmQN H3ZE
+    3Sw9 2Xq6 KxcT viFZ mNuF TZms XciN Ybvq ihlT 8xJ2 a3rJ rm06 Bkid 5SYD U_hv E-3A _m9f Hd2K
+    QN5u n6U_ 6G_j v7kB U4No GQOx dPPm XPvr 9KBm B4Am PByd r9PC xgs1 -xBV 5yrn 9U38 Gbvo tkHk
+    Y3x0 kWiu x1yj l3WS 2Zq9 M6WA SIdn W-dq 3CcD iskj OHuL CM5D eYnt lRzy oAY7 Nds7 PbFV 7YNC
+    PkRW aHII mg1z oHh2 _2YC ihCj og01 aXyS SRKz TQXM emJF ggql L95L hFAX EwR9 mKoQ nnFW aS9y
+    0b7- x63- AFOH K5CO duDH GmFu 7gEF eMUR okQc G4nF -5Qm Ou6- cPdB lyrv V-VM SC7j 9YU7 ab3k
+    SKdm st_a rSKJ tYhm cDDU E9F0 uxU7 e6r5 oIl7 XRx8 HaaY hs0a Piub IoYw t_Km izHm 9fIh Hcr8
+    09FW 40tD dTEz Md9y rV3v 1iAt oI3w uBdd 87oy -p5a Cd-j nFGL 4oyG -1B4 87Jw x31R fgmK MBwj
+  `),
+  // 渡りの支度: 275 items
+  '!013': table(`
+    5ebk By_o On6U izyl XEAq SeDk Z4Bt odYh YZY2 cgAW oYYs E3df xKEk vck5 JMgH JC3k KIqE zWJZ
+    zcl2 4b8c XaZr HTjv Cr4z TcR- gL82 PQlj 0VCb qVX2 qml7 tSGy s__U 4t-U 39wP VV4A 9xEG MSjy
+    oqaK kvVx iyOe ZmYS 0ItH hBKS Q3Tn oCiK k1af ulpA H9yb e48k BMss KS-z AYWG AgOr A3HV _3_A
+    Xe8d MwIs C6Kw AbS6 46C5 X4vL AFK5 mpia S2Qv cY2q YhQR fJC_ F_Fy PXZ4 Ph_k ZlEK C2WS oLgw
+    K3Vj kuXF J4bH c4Vl iSNK 3rD1 xduT KHYL A8DQ hmP0 vdwP muW4 YfMj z9pp q4eg NoyB PL3c WqM3
+    kOTs XHTP enGA W0fa K6PY Cyip rtoj 4xqp n2rA Q7vr 367G 7IKN 8cw0 X-jO WANn mfEx 1f9z Erg6
+    kc9D T9zN BrNb tlM2 EEz9 k0VH VB3C nbma ptcp V23K SdW9 yRwc EHNv xv_i zuPs NWkC OB1f I5a_
+    82tv 3N9P hzEw p7nN Cipb eUbt 0_kf ujlA bn-F Skma bo-D iA4c eVm4 A5Gp JXbW mQgq NsYy fJdG
+    FHQh 7SW5 o0cD 4tPe qDwa ssen C8E5 wwzT mq7T pZ7t jezL EwWT 0cPT QOxG NgNL EVnO X87- U08W
+    JQ5U 1FE7 L5YB gYKU 74XE k2Tk teO4 2-Xm Sbbt ozWD 2SCC 4pXM 76yq TLC1 3wUS fA4o JmCW o7_g
+    5I1n I-Ua ePt4 494X utu2 BuUm xong lTav DGVT li7A cEH_ fcKC eCcR lPv7 Yy9R jQUf 418o jQL1
+    cLLW -5Fp BB-t HnHb zfRU Nh4g LHuA JGU0 juTr SKRE PKpD 6Kwo HEtq O30a Pvhy 3ICp Ypsg eUNE
+    mbDN bYN3 4NQs G3ix myc_ 1Z1g 0dqd Vrn_ qQh6 aKca 2Atp -2bD ao8x i15e Nrbi JqBI I0zg jbKq
+    _kQ8 ROcO XhNy Gmw2 gxqN erQc pYQz 1T0m 0jDC dn7S laAm 4U3c 7eUQ zncS v11l L2ij Uh5F ohaK
+    w5A9 msXL VE0X O2O0 Hc6Y DBqk SHki 1Ivv XFm5 Obj3 KXyP NdIa rMOO wDQF ZrQi jIwt qMIo czcu
+    KHvJ c7Qj Tk7m sfk4 j_PF
+  `),
 });

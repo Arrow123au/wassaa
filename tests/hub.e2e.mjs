@@ -903,7 +903,7 @@ async function run(width, height, how) {
   await past('dex');
   await rules('記録 図鑑');
   const dex = await look(() => { const M = window.__T.M, p = window.__fog.G.profile; const n = M.dexCount(p); return { sum: document.querySelector('.dx-sum').textContent.replace(/[^\d/]/g, ''), want: n.have + '/' + n.of, cells: document.querySelectorAll('.dx-c').length, leak: [...document.querySelectorAll('.dx-c.dark')].filter((e) => !/？/.test(e.textContent) || e.textContent.trim().length > 1).length, shown: window.__T.shown('.dx-c') }; });
-  check(D + '図鑑: counts all 3,303 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/3303') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
+  check(D + '図鑑: counts all 3,794 items, builds only what is near, keeps the unknown dark', dex.sum === dex.want && dex.want.endsWith('/3794') && dex.cells > 5 && dex.cells < 140 && !dex.leak && dex.shown, dex);
   await look(() => { document.querySelector('.dx-wall').scrollTop = 6000; });
   await settle();
   // points that miss the gaps whatever the number of columns: ten of them have a gap at .2, .5 and .8
