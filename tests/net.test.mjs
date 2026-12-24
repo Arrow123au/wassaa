@@ -205,7 +205,7 @@ test('the game of today fits into the records', () => {            // if not: wi
   for (const [id, mapDef] of Object.entries(MAPS)) {
     const p = newProfile(), r = new Raid({ mapDef, inv: beginRaid(p), profile: p, seed: 1 }), m = r.map;
     const has = { wide: m.w, high: m.h, boxes: m.containers.length, locks: m.containers.filter((c) => c.lock).length, doors: m.doors.length, switches: r.switches.length, exits: r.extracts.length, enemies: r.actors.length };
-    const most = { wide: 256, high: 256, boxes: upTo(MAY.box.n), locks: upTo(MAY.lock.n), doors: upTo(MAY.door.n), switches: upTo(MAY.switch.n), exits: upTo(exit), enemies: 76 };
+    const most = { wide: 256, high: 256, boxes: upTo(MAY.box.n), locks: upTo(MAY.lock.n), doors: upTo(MAY.door.n), switches: upTo(MAY.switch.n), exits: upTo(exit), enemies: 84 };
     for (const k in has) assert.ok(has[k] <= most[k], `${id}: ${has[k]} ${k}, the records hold ${most[k]}`);
   }
   const skill = valueAt(SKILLS.run.fx.find((f) => f[0] === 'fast'), MAX) * STRENGTH, gear = Math.max(1, ...items.map((d) => d.speedMul || 1));

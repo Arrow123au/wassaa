@@ -37,7 +37,7 @@ const plans = {
     decks: [[88, 1, 20, 3], [178, 40, 4, 26], [111, 59, 9, 9], [130, 59, 9, 9], [155, 83, 12, 17], [156, 107, 10, 2], [156, 109, 4, 8], [106, 137, 5, 10], [127, 137, 5, 10]],
     sky: [[94, 2], [181, 45], [116, 60], [160, 92], [157, 108], [159, 113], [108, 142]], roof: [[163, 113], [160, 119], [125, 53]],
     openings: [[8, 79, 4, 1, '"'], [30, 79, 4, 1, ':'], [88, 1, 12, 3, '='], [88, 68, 12, 4, ':']],
-    totals: [20, 285, 53, 15, 7],
+    totals: [20, 285, 56, 15, 7],
     boxes: {
       spheres: 14, cracker: 30, powerhouse: 22, sulfur: 12, lorries: 18, ponds: 10,
       quality: 24, oldhomes: 14, foam: 17, sunken: 18, intake: 10,
@@ -46,11 +46,11 @@ const plans = {
     ride: ['sw_turbine', 'railcar', 50],
   },
   shipyard: {
-    size: [200, 160], strayCap: 39, groundLoot: [80, 104], wave: [3, 5], water: [114, 92],
+    size: [200, 160], strayCap: 42, groundLoot: [80, 104], wave: [3, 5], water: [114, 92],
     decks: [[130, 72, 24, 2], [113, 118, 28, 6]], sky: [[132, 72], [152, 73], [117, 120]], roof: [[140, 51], [132, 92], [164, 118], [186, 119]],
     openings: [[98, 1, 12, 4, '.'], [98, 72, 12, 4, '.'], [50, 83, 7, 1, '.'], [1, 83, 6, 1, ':']],
     bridgeCover: [[99, 1, 2, 1], [105, 4, 2, 1], [99, 75, 2, 1], [105, 72, 2, 1]],
-    totals: [20, 310, 62, 17, 7],
+    totals: [20, 310, 69, 17, 7],
     boxes: {
       mould: 20, propeller: 22, chainworks: 20, rafts: 12, towtank: 24, subshed: 34,
       bascule: 10, breakers: 20, crewhuts: 18, scrap: 12, boilers: 12,
@@ -66,7 +66,7 @@ const plans = {
     roof: [[186, 8], [186, 20], [152, 57], [137, 73], [181, 62], [196, 74], [197, 143], [41, 140], [96, 141], [8, 33]],
     openings: [[99, 18, 15, 4, '.'], [103, 70, 11, 4, ':'], [40, 80, 6, 6, ':']],
     bridgeCover: [[101, 18, 2, 1], [107, 21, 2, 1], [113, 18, 1, 1], [104, 73, 2, 1], [110, 70, 2, 1], [40, 81, 1, 2]],
-    totals: [19, 295, 72, 12, 7],
+    totals: [19, 295, 79, 12, 7],
     boxes: {
       soundwalls: 18, battery: 22, farward: 36, stranded: 26, saltpans: 14,
       pilots: 18, graves: 12, furnace: 22, gullrocks: 12, tidegauge: 16,
@@ -324,6 +324,10 @@ for (const [id, spec] of Object.entries(plans)) {
     broken(copy => { copy.extracts.at(-1).rect.splice(2, 2, 3, 3); }, /extract floor/);
     broken(copy => { delete copy.aiSpawns.findLast(a => a.faction === 'warden').post; }, /warden without post/);
     broken(copy => { copy.strayCap += 100; }, /stray capacity/);
+    broken(copy => {
+      const fresh = copy.playerSpawns.slice(core.playerSpawns.length), away = a => Math.min(...fresh.map(p => Math.hypot(a.x - p.x, a.y - p.y)));
+      copy.aiSpawns.filter(a => a.faction === 'warden').sort((a, b) => away(a) - away(b))[0].n = 5;
+    }, /entry \d+,\d+ has \d+ wardens within 45 tiles/);
     broken(copy => { paint(copy.rows, [...spec.water, 1, 1], '#'); }, /water route blocked/);
     if (id === 'cape') {
       broken(copy => { paint(copy.rows, [130, 46, 1, 1], '#'); }, /cable route blocked/);

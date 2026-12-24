@@ -77,7 +77,7 @@ test('the yard keeps the names and numbers that jobs, texts and the raid rules r
 
   const force = {};
   for (const a of shipyard.aiSpawns) force[a.faction] = (force[a.faction] || 0) + a.n;
-  assert.deepEqual(force, { stray: 51, warden: 17, rival: 5 });
+  assert.deepEqual(force, { stray: 51, warden: 21, rival: 5 });
   assert.deepEqual([shipyard.boss.name, shipyard.boss.guards], ['鯨骨', 3]);
   assert.equal(shipyard.playerSpawns.length, 17);
 
@@ -259,7 +259,7 @@ test('raids start fair and use all entry points; the supply crate lands where ev
     }
     assert.equal(n.boss, 1);
     assert.equal(n.rival, 5);
-    assert.equal(n.warden, 17 + shipyard.boss.guards);
+    assert.equal(n.warden, 21 + shipyard.boss.guards);
     assert.ok(n.stray >= shipyard.strayCap - 3 && n.stray <= shipyard.strayCap - 2, n.stray + ' strays at the start');
     if (seed > 60) continue;
     r.t = r.supplyDropAt;

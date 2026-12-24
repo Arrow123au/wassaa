@@ -2,7 +2,7 @@
 import { extend } from './mapwide.mjs';
 
 const plan = {
-  size: [200,160], strayCap: 39, groundLoot: [80,104], wave: [3,5],
+  size: [200,160], strayCap: 42, groundLoot: [80,104], wave: [3,5],
   decks: [[130,72,24,2], [113,118,28,6]],   // the chain test bed, the drawbridge
   opened: [[98,1,12,4,'.'],[98,72,12,4,'.'],[50,83,7,1,'.'],[1,83,6,1,':']],
   land: [[114,1,85,43,'.'],[122,44,77,115,'.'],[1,92,112,67,'.'],[1,84,22,8,':']],
@@ -193,7 +193,7 @@ function towtank({ block, fill, gaps, building, scatter, prop, decal, lamp, patr
     v:[[135,85,4,2],[142,105,4,2],[187,85,4,2]], T:[[129,85],[186,105]],
   });
   lamp(137,89,'s'); lamp(174,89,'s'); lamp(193,97,'e');
-  patrol([[136,91,2],[181,101,2]],[[162,93]]);
+  patrol([[136,91,2],[181,101,2]],[[150,92]]);
 }
 
 // F. A 5 by 20 sub in a flooded 9 by 26 slip. Both gangways lead straight to a
@@ -230,7 +230,7 @@ function subshed({ building, block, gaps, fill, scatter, prop, decal, lamp, patr
   });
   decal('stakes',191,149,6,6); decal('launch',197,145,2,7);
   lamp(161,125,'w'); lamp(179,135,'e'); lamp(171,147,'s');
-  patrol([],[[155,129,2],[177,135,2],[188,122,2]]);
+  patrol([],[[170,117,2],[187,121],[187,139,2]]);
 }
 
 // G. The traffic light in the old bridge house is wired to the carrier at the opposite gate.
@@ -248,7 +248,7 @@ function bascule({ building, gaps, scatter, prop, decal, lamp, patrol }) {
   });
   decal('stopbar',127,118,4,6);
   lamp(126,132,'w'); lamp(137,131,'e');
-  patrol([[141,137,2]],[[134,133]]);
+  patrol([[141,137,2]]);
 }
 
 // H. Three sawn midships sections. The inner frames face one another across a clear hold.
@@ -271,7 +271,7 @@ function breakers({ building, gaps, scatter, prop, decal, lamp, patrol }) {
   });
   decal('sawcuts',22,122,11,5);
   lamp(34,119,'w'); lamp(46,120,'e'); lamp(41,116,'n');
-  patrol([[23,110,3],[40,101,2]],[],[[25,101]]);
+  patrol([[23,110,3],[40,101,2]],[[42,119,2]],[[25,101]]);
 }
 
 // I. Staggered bunks face a common gravel yard. The delivery gate is in the west wall.
@@ -295,8 +295,8 @@ function crewhuts({ building, gaps, scatter, prop, decal, lamp, patrol }) {
     v:[[2,146,2,4],[6,155,4,2],[33,136,2,4]], T:[[1,139,2],[26,142],[16,154],[35,153],[50,145]],
   });
   decal('carrierGate',1,140,4,5);
-  lamp(9,139,'s'); lamp(24,145,'n'); lamp(42,142,'s');
-  patrol([[11,136,2],[39,140,2]]);
+  lamp(9,139,'s'); lamp(42,142,'s');
+  patrol([[11,136,2],[39,140,2]],[[18,133]]);
 }
 
 // J. Separate bays for bar, pipe and plate. A pile has a tall centre and a low apron.
@@ -318,7 +318,7 @@ function scrap({ fill, block, building, gaps, scatter, prop, decal, lamp, patrol
     v:[[86,102,4,2],[81,106,4,2],[92,113,4,2],[58,111,2,4]],
   });
   lamp(99,122,'w'); lamp(102,118,'n');
-  patrol([[66,104,2],[92,107,2]]);
+  patrol([[66,104,2],[92,107,2]],[[78,115,2],[108,120]]);
 }
 
 // K. Eight intact boilers and four split shells. Their dark centres are open at both ends.

@@ -135,7 +135,7 @@ export const REFINERY_TASKS = [
   },
   {
     id: 'tug_home', name: '二度目の汽笛', giver: 'minato',
-    desc: '非常電源が入れば、45秒で連絡曳船が着く。東のタンカー桟橋だ。北の通路に見張りがいたら、南から回れ。',
+    desc: '非常電源が入れば、45秒で連絡曳船が着く。場所はタンカー桟橋だ。北の通路に見張りがいたら、南から回れ。',
     goal: { map: 'refinery', type: 'extract_via', extract: 'tug', n: 1 },
     reward: { cr: 13000, xp: 950, items: [['v_tools', 1]] },
     requires: ['power_on'], minLevel: 3,
@@ -188,7 +188,7 @@ export const SHIPYARD_TASKS = [
   },
   {
     id: 'barge_out', name: '重い迎え', giver: 'minato',
-    desc: '水門が開けば50秒で、東の艤装岸壁に起重機船が接岸する。岸壁で待てば霧の外まで運んでくれる。一度使って戻ってこい。',
+    desc: '水門が開けば50秒で、艤装岸壁に起重機船が接岸する。岸壁で待てば霧の外まで運んでくれる。一度使って戻ってこい。',
     goal: { map: 'shipyard', type: 'extract_via', extract: 'crane_barge', n: 1 },
     reward: { cr: 20000, xp: 1400, items: [['antidote', 1], ['v_tools', 1]] },
     requires: ['flood_gate'], minLevel: 5,
