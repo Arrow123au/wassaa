@@ -82,35 +82,44 @@
 #scr-hub .dp-choice .ic { width: 17px; height: 17px; }
 #scr-hub .dp-choice small .ic { width: 12px; height: 12px; }
 #scr-hub .dp-choice[aria-pressed="true"] .ic { color: var(--good); }
-.dp-route { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--bone-2); }
-#scr-hub .dp-route .ic { width: 15px; height: 15px; color: var(--mist); }
-.dp-map-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.dp-mapimg { align-self: center; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0a1519; aspect-ratio: 4 / 3; }
-.dp-mapimg img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The exits by kind come first: they are what one has to know. Then the picture beside the facts, then the districts by danger. Where the card is wide enough the picture
+   stands beside the exits. --pic is its height: it gives way before anything that is to be read */
+.dp-map-body { --pic: clamp(66px, 31cqw, 150px); display: flex; flex-direction: column; gap: 10px; }
+.dp-look { display: flow-root; }
+.dp-mapimg { position: relative; float: left; width: calc(var(--pic) * 4 / 3); height: var(--pic); margin: 0 12px 2px 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0a1519; cursor: pointer; touch-action: manipulation; }
+.dp-mapimg img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.dp-wider { position: absolute; inset: auto 3px 3px auto; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: rgba(8, 13, 12, 0.82); color: var(--bone); }
+.dp-wider.at-tr { inset: 3px 3px auto auto; } .dp-wider.at-bl { inset: auto auto 3px 3px; } .dp-wider.at-tl { inset: 3px auto auto 3px; }
+#scr-hub .dp-wider .ic { width: 16px; height: 16px; }
+@container (max-width: 419px) {   /* the facts run on below the picture */
+  .dp-look .dp-facts, .dp-look .dp-facts > div { display: block; }
+  .dp-look :is(dt, dd) { display: inline; }
+  .dp-look dt { margin-right: 7px; }
+}
 .dp-sub { margin-bottom: 4px; color: var(--mist-2); font-size: 11.5px; font-weight: 700; line-height: 1.2; }
-.dp-ex { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.ex { display: grid; grid-template-columns: 22px auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
-.ex-n { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--mist); border-radius: 50%; color: var(--bone); font-size: 13px; font-weight: 800; line-height: 1; }
-.ex.k-always .ex-n { border-color: var(--good); }
-.ex.k-chance .ex-n { border-color: var(--warn); }
-.ex.k-paid .ex-n { border-color: var(--bone); }
-.ex-name { color: var(--bone); font-size: 13px; line-height: 1.25; white-space: nowrap; }
-.ex-k { color: var(--mist); font-size: 12px; line-height: 1.25; white-space: nowrap; }
-.ex.k-always .ex-k { color: var(--good); }
-.ex.k-chance .ex-k { color: var(--warn); }
-.dp-zones { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.zn { display: inline-flex; align-items: center; gap: 6px; color: var(--mist); font-size: 12px; white-space: nowrap; }
-.zn em { color: var(--red); font-style: normal; font-weight: 700; }
-.zn-p { display: inline-flex; gap: 2px; }
-.zn-p b { width: 4px; height: 10px; border-radius: 1px; background: rgba(159, 179, 171, 0.22); }
-.zn.t1 .zn-p b:nth-child(-n+1), .zn.t2 .zn-p b:nth-child(-n+2) { background: var(--mist); }
-.zn.t3 .zn-p b { background: var(--red); }
-@container (min-width: 234px) {
-  .dp-map-body { grid-template-columns: minmax(84px, 1fr) auto; }   /* the list takes what it needs, the map the rest */
-}
-@container (max-width: 233px) {
-  .dp-ex-wrap { order: -1; }   /* one column: the names say more than a thumbnail */
-}
+.dp-ex { --name: 13px; --note: 12px; --ring: 18px; --row: 21px; --gap: 11px; --word: 3em; gap: 6px; }
+.dp-ex, .dp-zones { display: grid; margin: 0; }
+.dp-ex > div, .dp-zones > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
+.dp-ex > div { font-size: var(--note); line-height: var(--row); }
+.dp-ex dt { min-width: var(--word); }
+:is(.dp-ex, .dp-zones) dt { font-weight: 700; white-space: nowrap; }
+:is(.dp-ex, .dp-zones) dd { min-width: 0; margin: 0; }
+:is(.dp-ex, .dp-zones) ul { display: flex; flex-wrap: wrap; gap: 0 11px; margin: 0; padding: 0; list-style: none; }
+.dp-ex ul { column-gap: var(--gap); }
+.dp-ex li { display: flex; flex-wrap: wrap; column-gap: 4px; color: var(--mist); }
+.ex-name { display: inline-flex; align-items: center; gap: 4px; color: var(--bone); font-size: var(--name); white-space: nowrap; }
+.ex-n { display: grid; place-items: center; width: var(--ring); height: var(--ring); border: 2px solid var(--way, var(--mist)); border-radius: 50%; font-size: 12px; font-weight: 800; line-height: 1; }
+.ex-k { white-space: nowrap; }
+.ex-k .num { font-size: var(--name); font-weight: 700; }
+.k-always dt { color: var(--good); } .k-always .ex-n { --way: var(--good); }
+.k-chance :is(dt, .ex-k) { color: var(--warn); } .k-chance .ex-n { --way: var(--warn); }
+.k-paid dt { color: var(--bone); } .k-paid .ex-n { --way: var(--bone); }
+.k-switch dt { color: var(--mist); }
+.dp-zones { gap: 3px; font-size: 12px; line-height: 18px; }
+.dp-zones li { color: var(--mist); white-space: nowrap; }
+.dp-zones .t3 :is(dt, li) { color: #ff7a6b; }
+.dp-zones .t2 dt { color: var(--warn); }
+.dp-zones .t1 dt { color: var(--mist); }
 @container (max-width: 390px) {
   .dp-choice { gap: 3px; padding: 3px 2px; font-size: 12.5px; }
   .dp-choice .opt { display: none; }
@@ -120,20 +129,22 @@
   #scr-hub .dp-choice > .ic { display: none; }   /* the frame already marks the selected map */
 }
 @container (max-width: 290px) {
-  .dp-choice .opt, .dp-route .opt { display: none; }
-  .dp-map-body { gap: 7px; }
-  .ex { grid-template-columns: 18px auto minmax(0, 1fr); column-gap: 5px; }
-  .ex-n { width: 18px; height: 18px; font-size: 12px; }
-  .ex-name { font-size: 12.5px; }
-  .ex-k { font-size: 11.5px; }
+  .dp-choice .opt { display: none; }
 }
+@container (max-width: 310px) { .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; } }   /* two exits of a kind side by side, whatever they cost */
 @container (max-width: 262px) {
   .dp-choice { font-size: 12px; }
 }
-@container (min-width: 520px) {
-  .dp-map-body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
-  .dp-ex { gap: 9px; }
-  .ex-name { font-size: 14px; }
+@container (min-width: 480px) {   /* the picture leaves the exits 290 px: three names or a panel with its seconds in one line */
+  .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 522px, 145px)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 18px; }
+  .dp-look { display: contents; }
+  .dp-mapimg { order: -1; margin: 0; align-self: center; }
+  .dp-look .dp-facts { order: 1; grid-column: 1 / -1; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.25fr); }
+  .dp-zwrap { order: 2; grid-column: 1 / -1; }
+}
+@container (min-width: 600px) {
+  .dp-map-body { --pic: min((100cqw - 320px) * .75, max(100 * var(--vh) - 522px, 145px), 240px); }
+  .dp-ex { --name: 14px; --row: 23px; }
 }
 
 /* deploy call to action */
@@ -179,14 +190,31 @@
   .dp-cta { flex: none; padding-top: 2px; }
   .dp-go { min-height: 56px; }
   .lo-list { grid-template-columns: minmax(0, 1fr); }
-  @container (max-height: 412px) {   /* the banner, the map and the route line need 414: below that the map goes first */
-    .dp-choices { order: -2; }
-    .dp-route { order: -1; }
+  @container (max-height: 412px) {   /* a short phone: the radio as flat as on a phone lying down (signals.css), so that all exits stand below it */
+    .sg-banner { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "heading freq" "tip tip" "buttons buttons"; align-items: center; gap: 4px 10px; padding: 9px 10px; }
+    .sg-banner .sg-kicker { grid-area: freq; gap: 6px; }
+    .sg-banner h3 { grid-area: heading; margin: 0; font-size: 20px; }
+    .sg-banner p { grid-area: tip; font-size: 12px; }
+    .sg-banner .sg-actions { grid-area: buttons; margin-top: 0; }
+    .dp-map { gap: 7px; }
+    .dp-ex-wrap .dp-sub { display: none; }
+    .dp-ex { --row: 18px; gap: 4px; }
   }
 }
-/* phones in landscape: the map buttons, the map with all its extracts, the route line and the deploy button share one view */
+/* phones in landscape: the map buttons, every exit, what is not in order and the deploy button share one view. What a long phone has more in width goes to the map: a
+   small picture beside the exits. On a short one it lies below them */
 @media (orientation: landscape) and (max-height: 440px) {
-  .dp { gap: 10px; }
+  .dp { gap: 10px; grid-template-columns: minmax(0, min(270px, 47%)) minmax(0, 1fr); }
+  @container (max-width: 400px) { .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; } }
+  @container (min-width: 353px) and (min-height: 176px) {
+    .dp-map-body { --pic: min((100cqw - 273px) * .75, 100px); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
+    .dp-look { display: contents; }
+    .dp-mapimg { order: -1; margin: 0; }
+    .dp-look .dp-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; order: 1; grid-column: 1 / -1; }
+    .dp-look .dp-facts > div { display: flex; }
+    .dp-zwrap { order: 2; grid-column: 1 / -1; }
+  }
+  @container (min-width: 400px) { .dp-map-body { --pic: min((100cqw - 312px) * .75, 100px); } }
   .dp-right { container-type: size; }
   #scr-hub .dp-map, #scr-hub .dp-lo { padding: 9px 12px; }
   .dp-map { gap: 7px; }
@@ -195,8 +223,8 @@
   .dp-tips li { font-size: 12px; line-height: 1.4; }
   .dp-tips li::before { font-size: 14px; line-height: 1.25; }
   .dp-go { min-height: 54px; }
-  .dp-ex { gap: 4px; }
-  .dp-mapimg { max-height: max(100cqh - 88px, 112px); }   /* never pushes the route line out, never shorter than five rows */
+  .dp-ex-wrap .dp-sub { display: none; }
+  .dp-ex { --row: 20px; }
   .dp-kit { gap: 8px; padding: 5px 6px 5px 10px; }
   .dp-kit-tx b { font-size: 13px; }
   .dp-kit .btn { padding: 0 12px; }
@@ -214,22 +242,12 @@
   #scr-hub .dp-map { padding-top: 7px; padding-bottom: 7px; }
   .dp-map { gap: 6px; }
   .dp-choice { min-height: 44px; }
-  .dp-ex-wrap .dp-sub { display: none; }
-  .dp-ex { gap: clamp(2px, (100cqh - 188px) / 4, 8px); }   /* the rows spread over what the route line leaves */
-  .ex { grid-template-columns: 18px auto minmax(0, 1fr); }
-  .ex-n { width: 18px; height: 18px; font-size: 12px; }
 }
-@container (max-height: 199px) or (max-width: 260px) {   /* not even that fits, or the route line needs two rows: it stays in view, the map scrolls */
-  .dp-choices { order: -2; }
-  .dp-route { order: -1; }
+@container (max-height: 199px) or (max-width: 280px) {   /* six lines of exits below the buttons */
+  .dp-ex { --row: 18px; gap: 5px; }
 }
-@container (max-height: 199px) and (min-width: 261px) {   /* a short phone with something to put right: the whole map and all five exits still fit */
-  .dp-mapimg { max-height: max(100cqh - 82px, 82px); }
-  .dp-ex { gap: clamp(0px, (100cqh - 172px) / 4, 8px); }
-  .ex { min-height: 17px; line-height: 17px; }
-  .ex-n { width: 17px; height: 17px; font-size: 12px; }
-}
-
+@media (orientation: portrait) { .dp.cut .dp-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
+@media (orientation: landscape) { .dp.cut .dp-right { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: portrait) and (max-width: 380px) {
   .dp-kit .opt { display: none; }
 }
@@ -330,19 +348,9 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 @container (max-width: 270px) { .dp-back .nw-ic { display: none; } .dp-back .nw { padding-left: 10px; } }
 
 /* ---------------------------------------------------------------- large windows (classes of .hub-main: js/ui/room.js) */
-.rm-lg .dp-map-body { grid-template-columns: minmax(0, 1.5fr) minmax(190px, 1fr); gap: 18px; }
 .rm-xl .dp-facts, .rm-up .dp-facts { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.25fr); gap: 4px 14px; }
 .rm-lg .dp { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: minmax(0, max-content) auto minmax(0, 1fr); gap: 14px; }   /* 出撃する stands under the map, however tall the window is */
 .rm-lg .dp-left { grid-row: 1 / span 3; }
-/* the picture of the map takes what the rest leaves, but never less than the list of exits beside it: the time, the weather and what the radio
-   knows are in sight above 出撃する. In a window too low even for that they come first, and the places are what one scrolls to */
-.rm-lg .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 600px, 176px); }
-.rm-xl .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 522px, 176px); }
-@media (max-height: 700px) {
-  .rm-lg .dp-facts { order: 1; }
-  .rm-lg .dp-route { order: 2; }
-  .rm-lg .dp-zwrap { order: 3; }
-}
 /* gear | where to, and off | the radio, the news, the tips */
 .rm-lg .dp.apart { grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.4fr) minmax(290px, 0.8fr); gap: 16px; max-width: 1560px; margin: 0 auto; }
 .dp.apart .dp-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
@@ -351,22 +359,14 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .rm-xl:not(.rm-xx) .dp.apart .lo-row { min-height: 48px; padding-top: 2px; padding-bottom: 2px; }
 .rm-xl:not(.rm-xx) .dp.apart .lo-slot em { display: none; }
 .rm-xl:not(.rm-xx) .dp.apart .lo-grids { gap: 10px 16px; }
-.rm-xl .dp.apart .dp-map-body { grid-template-columns: minmax(0, 1.75fr) minmax(190px, 1fr); }
-.rm-xl .ex-name, .rm-xl .dp-choice { font-size: 14px; }
-.rm-xx .dp-ex { gap: 13px; }
-.rm-xx .ex-name { font-size: 15px; }
-.rm-xx .ex-k, .rm-xx .zn { font-size: 13px; }
+.rm-xl .dp-choice { font-size: 14px; }
 /* a tablet upright: the map over the whole width, below it the gear beside the rest */
 .rm-up .dp { gap: 12px; }
 .rm-up .dp-scroll { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: 12px; }
 .rm-up .dp-right { display: flex; grid-column: 1 / -1; order: -1; overflow: visible; }
 .rm-up .dp.apart .dp-left { display: flex; grid-row: auto; overflow: visible; }
 .rm-up .dp-side { overflow: visible; }
-.rm-up .dp-map-body { grid-template-columns: minmax(0, 1.25fr) minmax(200px, 1fr); gap: 20px; }
 .rm-up .dp-choice { font-size: 15px; }
-.rm-up .ex-name { font-size: 15px; }
-.rm-up .ex-k, .rm-up .zn { font-size: 13px; }
-.rm-up .dp-ex { gap: 13px; }
 .rm-up .dp-go { min-height: 62px; }
 
 /* ---------------------------------------------------------------- 仲間と歩く (coopui.js), only there with a line to others (.crew): above 出撃する; on a phone
@@ -380,25 +380,40 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 #scr-hub .dp-coop:disabled .nw-ic .ic { color: var(--mist-2); }
 .rm-lg .dp.crew { grid-template-rows: minmax(0, max-content) auto auto minmax(0, 1fr); }
 .rm-lg .dp.crew .dp-left, .rm-lg .dp.crew.apart .dp-side { grid-row: 1 / span 4; }
-.rm-lg .dp.crew .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 676px, 176px); }
-.rm-xl .dp.crew .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 598px, 176px); }
-@media (max-height: 680px) { .rm-lg .dp.crew .dp-mapimg { max-height: 158px; } }
-/* the row takes its share of the height, so a window is too low sooner (see above, 700 px): what the radio knows comes before the places */
-@media (orientation: landscape) and (min-height: 441px) and (max-height: 840px) {
-  .dp.crew .dp-facts { order: 1; }
-  .dp.crew .dp-route { order: 2; }
-  .dp.crew .dp-zwrap { order: 3; }
-}
+@container (min-width: 480px) { .dp.crew .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 609px, 145px)); } }   /* the row takes its share of the height */
+@container (min-width: 600px) { .dp.crew .dp-map-body { --pic: min((100cqw - 320px) * .75, max(100 * var(--vh) - 609px, 145px), 240px); } }
 /* where the column goes on below, it ends softly: the bare border of the next box would look like a stray line above the row */
 @media (orientation: landscape) and (min-height: 441px) {
   .dp.crew .dp-right::after { content: ''; position: sticky; bottom: 0; flex: none; height: 16px; margin-top: -10px; background: linear-gradient(transparent, var(--slate-1) 75%); pointer-events: none; }
 }
 @media (orientation: landscape) and (max-height: 440px) {
   .dp.crew { grid-template-rows: auto minmax(0, 1fr) auto; }
-  .dp-coop { grid-column: 1; grid-row: 1; min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
-  .dp-coop .nw-ic { height: 38px; }
+  .dp-coop { grid-column: 1; grid-row: 1; gap: 5px; min-height: 46px; padding: 2px 6px 2px 10px; }
+  .dp-coop .nw-ic { display: none; }
   .dp-coop .nw-tx small { font-size: 11.5px; line-height: 1.35; }
   .dp.crew .dp-left { grid-row: 2 / span 2; }
   .dp.crew .dp-right { grid-row: 1 / span 2; }
 }
-@media (orientation: landscape) and (max-height: 440px) and (max-width: 700px) { .dp-coop { gap: 5px; padding-left: 10px; } .dp-coop .nw-ic { display: none; } }
+
+/* ---------------------------------------------------------------- the large map (bigmap.js): lying down everything that is not the chart stands in a strip beside it,
+   upright above and below it, so that nothing covers it while all of it is in sight */
+#modal:has(> .bigmap) { padding: calc(var(--safe-t) + 4px) calc(var(--safe-r) + 4px) calc(var(--safe-b) + 4px) calc(var(--safe-l) + 4px); }
+.dlg.bigmap { display: grid; grid-template: "view x" auto "view name" minmax(0, 1fr) "view zoom" auto / minmax(0, 1fr) auto; gap: 4px; width: 100%; height: 100%; padding: 3px; overflow: hidden; background: #050807; }
+.bm-view { position: relative; grid-area: view; min-width: 0; min-height: 0; border-radius: 8px; overflow: hidden; touch-action: none; }
+.near > .bm-view { box-shadow: 0 0 0 1px rgba(159, 179, 171, 0.2); cursor: grab; }
+.near > .bm-view:active { cursor: grabbing; }
+.bm-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bm-bar { position: absolute; left: 4px; bottom: 4px; display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 4px; background: rgba(5, 8, 7, 0.84); color: var(--bone); font: 700 13px/1 var(--f-num); pointer-events: none; }
+.bm-bar.right { left: auto; right: 4px; }
+.bm-bar i { height: 6px; border: 2px solid rgba(232, 228, 216, 0.85); border-top: 0; }
+.bm-name { grid-area: name; align-self: center; justify-self: center; margin: 0; color: var(--bone); font: 700 15px/1.3 var(--f-jp); letter-spacing: .06em; writing-mode: vertical-rl; white-space: nowrap; }
+.bm-zoom { grid-area: zoom; display: flex; flex-direction: column-reverse; gap: 6px; }
+.bm-b { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(159, 179, 171, 0.35); border-radius: 50%; background: rgba(14, 21, 20, 0.85); color: var(--bone); font: 700 12px/1 var(--f-jp); cursor: pointer; touch-action: manipulation; }
+.bm-b[aria-disabled="true"] { color: var(--mist-2); border-color: rgba(159, 179, 171, 0.18); cursor: default; }
+.bm-x { grid-area: x; }
+.bm-b .ic { width: 20px; height: 20px; }
+@media (orientation: portrait) {
+  .dlg.bigmap { grid-template: "name x" auto "view view" minmax(0, 1fr) "zoom zoom" auto / minmax(0, 1fr) auto; }
+  .bm-name { justify-self: start; padding-left: 10px; writing-mode: horizontal-tb; }
+  .bm-zoom { flex-direction: row; justify-content: center; gap: 14px; }
+}

@@ -68,9 +68,11 @@ async function inPage() {
         while (block !== box && getComputedStyle(block).display === 'inline') block = block.parentElement;
         if (!blocks.has(block)) blocks.set(block, []);
         const whole = getComputedStyle(n.parentElement).wordBreak === 'keep-all';   // ph() and tx(): a line ends only where dialog.js allows it
+        const column = getComputedStyle(n.parentElement).writingMode === 'vertical-rl';   // there a line runs down, and the next one is to its left
         for (let i = 0, was = null, rows = blocks.get(block); i < n.length; i++) {
           range.setStart(n, i); range.setEnd(n, i + 1);
-          const q = range.getClientRects()[0];
+          let q = range.getClientRects()[0];
+          if (q && column) q = { left: q.top, top: -q.right, bottom: -q.left, width: q.height, height: q.width };
           if (!q || q.width < 0.5) continue;
           const y = (q.top + q.bottom) / 2, row = rows.at(-1);
           if (whole && was !== null && y - was > q.height * 0.6 && !/[\s、。・：！？」）…\-/]/.test(n.data[i - 1]) && !/[（「]/.test(n.data[i])) out.push('a phrase in two: "' + n.data.slice(0, i).trim() + '/' + n.data.slice(i).trim() + '"');
@@ -219,42 +221,57 @@ async function run(width, height, how) {
   check(D + '出撃: nothing to restock is said quietly', dep.resup[0] === '補充済み' && dep.resup[1], dep.resup);
   await rules('出撃 Lv 1');
 
-  // which map, which switch opens which exit, go: one view on every map, also when the 支給品 box takes its share, and on
+  // which map, every way out of it with what it asks for, go: one view on every map, with and without the row 仲間と歩く, also when the 支給品 box takes its share, and on
   // the phones between the sizes above. The buttons carry all they ever have to: danger, running jobs, a rumour
   const near = notch ? [[812, 375], [852, 393]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667]] : [];
   for (const [w, h] of [...near, [width, height]]) {
     await page.setViewportSize({ width: w, height: h });
     const S = await look(async () => {
-      const T = window.__T, M = T.M, ids = Object.keys(M.MAPS), out = { maps: ids.length, hidden: [], bad: [], high: 0, says: [] };
-      for (const map of [...ids, '支給品']) {
-        const kit = map === '支給品', p = T.fresh(kit ? 1 : 8, kit ? 200 : 184000);
-        p.flags.map = map;
+      const T = window.__T, M = T.M, ids = Object.keys(M.MAPS), out = { maps: ids.length, hidden: [], bad: [], high: 0, says: [], exits: [], soft: 0 };
+      const small = Math.min(innerWidth, innerHeight) <= 320;
+      for (const map of [...ids, ...ids.map((id) => id + '+仲間'), '支給品']) {
+        const kit = map === '支給品', crew = map.endsWith('+仲間'), id = map.replace('+仲間', ''), p = T.fresh(kit ? 1 : 8, kit ? 200 : 184000);
+        window.__fog.G.dev = crew;
+        p.flags.map = id;
         if (kit) { Object.assign(p.loadout, { primary: null, secondary: null }); p.loadout.pockets.items = []; p.stash.items = []; }
         else {
           for (const t of M.ALL_TASKS) if (t.goal.map) p.tasks[t.id] = { state: 'active', progress: 0 };
-          p.rumor = { id: 'x_bell', map, lock: M.LOCKS[map][0][0], until: M.shopRound(p) + 2 };
-          p.hideout.comms = 1 + ids.indexOf(map) % 3;
+          p.rumor = { id: 'x_bell', map: id, lock: M.LOCKS[id][0][0], until: M.shopRound(p) + 2 };
+          p.hideout.comms = crew ? 3 : 1 + ids.indexOf(id) % 3;
         }
         window.__fog.App.show('hub', 'deploy');
         await new Promise((r) => setTimeout(r, 260));
-        for (const sel of ['.dp-choice', '.dp-route', '.dp-state.warn', '.dp-go', ...(kit ? ['[data-act="freekit"]'] : ['.dp-ex li'])]) {
+        for (const sel of ['.dp-choice', '.dp-state.warn', '.dp-go', ...(kit ? ['[data-act="freekit"]'] : []), ...(crew ? ['[data-act="coop"]'] : []), ...(!kit && innerHeight >= 700 ? ['.dp-facts dd'] : [])]) {
           const els = [...document.querySelectorAll('#scr-hub ' + sel)];
           if ((!els.length && sel !== '.dp-state.warn') || !els.every((el) => T.shown(el))) out.hidden.push(map + ' ' + sel);
         }
+        // every exit. On the two smallest phones, and beside the box of the 支給品, at least the sure ones and the beginning of the next kind, and the list ends softly where it goes on
+        const ways = [...document.querySelectorAll('.dp-ex > div')].map((g) => [...g.querySelectorAll('li')].map((li) => T.shown(li))), all9 = ways.flat().every(Boolean);
+        const soft = ['.dp-right', '.dp-scroll'].some((s) => { const c = getComputedStyle(document.querySelector(s)); return c.display !== 'contents' && c.maskImage.includes('gradient'); });
+        const some = kit && small ? ways[0][0] : ways[0].every(Boolean) && ways[1][0];
+        if (!ways.length || all9 === soft || !(all9 || ((small || kit) && some))) out.hidden.push(map + ' .dp-ex li ' + JSON.stringify(ways) + (soft ? ' soft' : ''));
+        // what they say: the kinds from the surest on, each with its exits, their numbers (as on the picture) and what differs between them
+        const m = M.mapById(kit ? 'port' : id, 8), KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' }, panel = (e) => m.switches.find((s) => s.id === e.switchId).name;
+        const want = Object.keys(KIND).map((k) => [KIND[k], m.extracts.map((e, i) => [e, i]).filter(([e]) => e.kind === k).map(([e, i]) => (i + 1) + e.name + (k === 'chance' ? Math.round(e.p * 100) + '%' : k === 'paid' ? e.cost.toLocaleString('en-US') + ' CR' : k === 'switch' ? panel(e) + 'で' + e.delay + '秒後' : ''))]).filter(([, l]) => l.length);
+        const says = [...document.querySelectorAll('dl.dp-ex > div')].map((g) => [g.querySelector(':scope > dt').textContent, [...g.querySelectorAll(':scope > dd > ul > li')].map((li) => li.textContent)]);
+        if (JSON.stringify(says) !== JSON.stringify(want)) out.exits.push(map + ' ' + JSON.stringify(says));
+        // a name and its number on one line, whole
+        for (const n of document.querySelectorAll('.dp-ex .ex-name')) { const a = n.querySelector('.ex-n').getBoundingClientRect(), r = document.createRange(); r.selectNode(n.lastChild); const b = r.getClientRects(); if (b.length !== 1 || Math.abs((a.top + a.bottom) - (b[0].top + b[0].bottom)) > 6 || b[0].left < a.right) out.exits.push(map + ' broken: ' + n.textContent); }
         out.high = Math.max(out.high, ...[...document.querySelectorAll('.dp-choice')].map((e) => e.offsetHeight));
         if (kit) continue;
         out.bad.push(...T.rules('#scr-hub').map((b) => map + ' ' + b));
         // the danger as it is drawn: how many of the cells differ from an empty one
         const cells = (el) => [...el.querySelectorAll('.dg b')].map((b) => getComputedStyle(b).backgroundColor), all = [...document.querySelectorAll('.dp-choice')].map(cells), none = all[0].at(-1);
-        const facts = document.querySelector('.dp-facts'), sky = M.commsIntel(p, map).forecast;
-        out.says.push([map, all.map((c) => c.filter((x) => x !== none).length).join(''), cells(facts).filter((x) => x !== none).length, T.shown('.dp-go small') && document.querySelector('.dp-go small').textContent === sky && facts.textContent.includes('天候' + sky), /〜|｜/.test(facts.textContent), [...facts.querySelectorAll('dt')].at(-1).textContent]);
+        const facts = document.querySelector('.dp-facts'), sky = M.commsIntel(p, id).forecast;
+        out.says.push([id, all.map((c) => c.filter((x) => x !== none).length).join(''), cells(facts).filter((x) => x !== none).length, T.shown('.dp-go small') && document.querySelector('.dp-go small').textContent === sky && facts.textContent.includes('天候' + sky), /〜|｜/.test(facts.textContent), [...facts.querySelectorAll('dt')].at(-1).textContent]);
       }
+      window.__fog.G.dev = false;
       return out;
     });
-    // 568×320 has no room for all five exits: there they scroll
-    check(D + '出撃: map buttons, exits, route line and deploy button in one view at ' + w + 'x' + h, S.maps === 4 && !S.hidden.filter((x) => w > 568 || !x.endsWith(' .dp-ex li')).length, S.hidden);
+    check(D + '出撃: map buttons, every exit, what to put right and the deploy button in one view at ' + w + 'x' + h + (h < 700 ? '' : ', the facts too'), S.maps === 4 && !S.hidden.length, S.hidden);
+    check(D + '出撃: each exit stands under its kind with its number and its chance, price or panel with the seconds at ' + w + 'x' + h, !S.exits.length, S.exits);
     check(D + '出撃: with jobs and a rumour on every map the buttons stay one row of 44 to 47 px, nothing breaks a rule at ' + w + 'x' + h, S.high >= 44 && S.high <= 47 && !S.bad.length, [S.high, ...S.bad.slice(0, 6)]);
-    check(D + '出撃: each map shows a danger of its own, the weather stands on the deploy button, the 通信室 reports at ' + w + 'x' + h, S.says.every(([, all, own, sky, odd, last], i) => all === '1234' && own === i + 1 && sky && !odd && last === '通信室'), S.says);
+    check(D + '出撃: each map shows a danger of its own, the weather stands on the deploy button, the 通信室 reports at ' + w + 'x' + h, S.says.length === 2 * S.maps && S.says.every(([, all, own, sky, odd, last], i) => all === '1234' && own === i % S.maps + 1 && sky && !odd && last === '通信室'), S.says);
   }
   // the facts below the map, with everything the 通信室 can tell
   for (const map of await look(() => Object.keys(window.__T.M.MAPS))) {
