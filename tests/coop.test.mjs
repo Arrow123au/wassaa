@@ -68,7 +68,7 @@ test('they come more often, and a second rival with them', () => {
 
 test('with every wave comes a patrol of wardens: together, from out of sight, to make its round where one of the people is', () => {
   for (const map of PLACES) for (const n of [1, 2, 3, 4]) {
-    const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[n], WAVES = 12; let sent = 0;
+    const r = start(map, 31, { party: n, supply: false }), most = COOP.patrol[n], WAVES = 12, cap = foes(r).filter((a) => a.faction === 'warden').length + Math.ceil(3 * most); let sent = 0;
     alone(r);
     for (let i = 0; i < WAVES; i++) {
       const had = r.spawned, at = r.strayPoints[i % r.strayPoints.length]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements();
@@ -76,9 +76,11 @@ test('with every wave comes a patrol of wardens: together, from out of sight, to
       assert.ok(came.length >= Math.floor(most) && came.length <= Math.ceil(most), tag); if (!came.length) continue;
       const zones = r.party.map((p) => r.map.zoneAt(Math.floor(p.x / T), Math.floor(p.y / T))?.id), [{ info, brain }] = came;
       assert.ok(came.every((a) => a.brain.sq && a.brain.sq === brain.sq && a.info.role === 'patrol') && zones.includes(info.zone), tag + ', to ' + info.zone);
-      for (const a of came) for (const p of r.party) assert.ok(far(a, [p.x, p.y]) > 700, tag + ', ' + Math.round(far(a, [p.x, p.y])) + ' px from somebody');
+      for (const a of came) { for (const p of r.party) assert.ok(far(a, [p.x, p.y]) > 700, tag + ', ' + Math.round(far(a, [p.x, p.y])) + ' px from somebody'); a.dead = true; }
     }
     assert.ok(Math.abs(sent - most * WAVES) <= (most % 1 ? 4 : 0), `${map}, ${n} people: ${sent} in ${WAVES} waves`);
+    for (let i = 0; i < 20; i++) { r.t = r.nextReinforce; r.updateReinforcements(); }
+    const alive = r.countAlive('warden'); assert.ok(n === 1 ? alive === 0 : alive >= cap && alive < cap + most, `${map}, ${n} people: ${alive} wardens if nobody shoots them, ${cap} would do`);
   }
 });
 

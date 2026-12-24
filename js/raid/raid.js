@@ -213,7 +213,7 @@ export class Raid {
    * boxes, its weather and whoever is in it stay as they are alone. So does the entry; and they too keep away from it (constructor).
    */
   addMore(entries) {
-    const { strays, rivals } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
+    const { strays, rivals, patrol } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
     this.strayCap += strays;
     for (let i = 0; i < strays && at.length; i++) {
       const sp = at[i % at.length];
@@ -222,6 +222,7 @@ export class Raid {
     const far = own.shuffle(entries.map(([x, y]) => [(x + 0.5) * T, (y + 0.5) * T])).filter(([x, y]) => dist2(x, y, px, py) > 900 * 900);
     for (let i = 0; i < rivals && i < far.length; i++) this.spawnAI('rival', ...far[i], { role: 'rival' });
     this.settled = this.spawned;
+    this.wardenCap = this.countAlive('warden') + Math.ceil(3 * patrol);      // those at their posts, and three patrols: however long the raid lasts
   }
 
   // ---------------------------------------------------------------- helpers
@@ -873,7 +874,7 @@ export class Raid {
       const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
-    if (this.more.patrol && far.length && people.length) this.sendPatrol(this.rng.pick(people), far);
+    if (this.more.patrol && far.length && people.length && this.countAlive('warden') < this.wardenCap) this.sendPatrol(this.rng.pick(people), far);
     const alive = this.countAlive('stray');
     if (alive >= this.strayCap || !far.length) return;
     const sp = this.rng.pick(far);

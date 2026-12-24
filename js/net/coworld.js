@@ -11,7 +11,7 @@
 // thing, and whether whoever says he has opened it stands at it.
 import { COMBAT, NOISE, RAID, SUPPLY, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
-import { angleDiff, clamp, dist2 } from '../core/util.js';
+import { angleDiff, clamp, dist2, fmt } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
 import { TRAITS } from '../data/traits.js';
 import { gunDef } from '../game/gun.js';
@@ -84,12 +84,12 @@ export function packWorld(raid) {
 // ------------------------------------------------------------------ what is opened for all
 /**
  * Every single thing that the people open for each other. type, n: what an event calls it; o: the thing; x, y, r: where one stands to open it;
- * mate: how the HUD is told whose work it was (core/events.js); is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
+ * mate: how the HUD is told whose work it was (core/events.js); paid: when I have paid for it; is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
  * knows who; said(w): is it open where the host is?
  */
 function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
-  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null }); };
+  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null, paid: null }); };
   map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
   extracts.forEach((ex, n) => {
     if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 });
@@ -141,12 +141,12 @@ export class World {
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
     this.ended = [];                                             // by seat: when he fell, died or got out (this.now)
-    const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
+    const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } return x; };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
       on('door', (e) => { if (me(e.a)) did(raid.map.doors.find((d) => d.tx === e.tx && d.ty === e.ty)); }),
       on('switch', (e) => { if (me(e.a)) did(e.s); }),
-      on('ui_buy', (e) => did(e?.ex)),
+      on('ui_buy', (e) => { const x = did(e?.ex); if (x) x.paid = raid.t; }),
       on('unlock', (e) => { if (me(e.a) && e.phase === 'done') did(e.c); }),
       on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
       on('shot', (e) => this.shot(e.a)),
@@ -355,6 +355,10 @@ export class World {
     if (!x || !by || e.open === false) return;
     const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
     if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago));
+    // Both of us have paid before either had heard of the other: the toll is his who sits lower, and I have mine back. (Whoever only says once more that it is open does so later: AGAIN.)
+    if (his && x.paid !== null && e.seat < this.raid.player.seat && Math.abs(t - e.ago - x.paid) < AGAIN - 0.5) {
+      x.paid = null; this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `同時に仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' });
+    }
     if (!his || x.known) return;
     x.known = true;
     if (e.ago < 8) emit('mate', { ...x.mate, a: by });

@@ -62,7 +62,7 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
   const raids = w.pages.map((p) => p.raid).filter(Boolean);
   return { seed, map, n, line, bad: w.bad, notes: w.notes, t: +now().toFixed(0), foes: Math.max(...raids.map((x) => x.spawned)), late: Math.max(...raids.map((x) => x.spawned - x.settled)), bytes: Math.max(...w.pages.map((p) => p.room.stats.max)), falls: w.pages.reduce((s, p) => s + p.falls, 0), rises: w.pages.reduce((s, p) => s + p.rises, 0),
     pages: w.pages.map((p) => ({ ...p.row, state: p.closed ? 'gone' : p.result?.state ?? 'none', seat: p.me, xp: p.result?.xp ?? 0, downs: p.raid?.stats.downs ?? 0, helps: p.raid?.stats.helps ?? 0, home: p.result?.home ?? 0,
-      assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), worth: ['kills', 'assists', 'near'].map((k) => Object.entries(p.raid?.stats[k] ?? {}).reduce((s, [f, x]) => s + x * XP.kill[f], 0)), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, led: +p.led.toFixed(0), how: p.how })) };
+      assists: sum(p.raid?.stats.assists ?? {}), near: sum(p.raid?.stats.near ?? {}), worth: ['kills', 'assists', 'near'].map((k) => Object.entries(p.raid?.stats[k] ?? {}).reduce((s, [f, x]) => s + x * XP.kill[f], 0)), dealt: Math.round(p.raid?.stats.dmgDealt ?? 0), fired: p.raid?.stats.shots ?? 0, did: p.did.map((l) => l.map(Math.round)), led: +p.led.toFixed(0), how: p.how })) };
 }
 
 /** An enemy, as every page has him: his number and what he is. */
@@ -71,12 +71,13 @@ const key = (e) => e.n + e.man;
 // ------------------------------------------------------------------------------------------------ a page
 /**
  * p.tick(): what the page does in 1/60 s. every: on a slow phone there is a picture only every second or fourth time, and no step of the raid is longer than 1/30 s (js/main.js).
+ * did: [as a guest, as host], each [s, damage, rounds], as long as all of them are in the raid: later the last one leads, and has all the enemies for himself
  * hung: he has left the page of his result, and the raid is over for his page as well; closed: the page is gone, with all that was on it; out: from when to when it has heard nothing; aloneAt:
  * since when it goes on alone, for good, in a world of its own
  */
 function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], paid: 0, pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
+  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
@@ -102,7 +103,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     p.mine('raid_end', (e) => { p.result = e.result; p.ended = w.now(); });
     p.mine('toss', (e) => { const g = raid.thrown.at(-1); if (e.phase === 'out') p.thrown.push({ who: e.a.kind === 'player' ? 'P' + (e.a.seat + 1) : 'enemy ' + e.a.n, foe: e.a.n, own: raid.isMe(e.a) || (e.a.kind === 'ai' && raid.world === 'own'), x: g.tx, y: g.ty, at: w.now() }); });
     p.mine('fall', (e) => { p.falls++; p.felled.set(e.a.n, w.now()); }); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
-    p.mine('ui_buy', (e) => { p.paid += e.ex.cost || 0; p.tolls = [...(p.tolls || []), e.ex.id]; });
+    p.mine('ui_buy', (e) => p.tolls.push({ id: e.ex.id, cost: e.ex.cost || 0, at: w.now(), me }));
     p.mine('up', (e) => w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')));
     hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, on: p.mine });
   };
@@ -113,9 +114,11 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     if (p.result) { if (++p.k % 6 === 0 && co) after(); else if (!co) p.hung = true; return; }
     if (++p.k % p.every) return;
     co?.frame(TICK * p.every);
-    if (co?.link.seat.leads) p.led += TICK * p.every;
+    const { stats } = raid, leads = !!co?.link.seat.leads, { dmgDealt, shots } = stats;
+    if (leads) p.led += TICK * p.every;
     if (co?.alone) p.aloneAt = Math.min(p.aloneAt, w.now());
     for (let s = p.every * TICK; s > 1e-9 && !p.result; s -= dt) { const { done, value } = hand.next(); if (done) p.row = value; else inp = value.inp; raid.update(dt, inp); }
+    if (w.pages.every((q) => q.raid?.state === 'play')) [TICK * p.every, stats.dmgDealt - dmgDealt, stats.shots - shots].forEach((x, i) => { p.did[+leads][i] += x; });
   };
   /** As js/main.js does it: the line goes on until everybody has heard of my end, and as long as he looks at the page of the result and somebody is still out there. */
   const after = () => {
@@ -239,18 +242,18 @@ function reckon(w, say) {
     if (q !== p && hears(q.me, x.at) && !(q.felled.get(x.foe) < x.at + 1) && !q.thrown.some((y) => y.who === x.who && Math.abs(y.at - x.at) < 3 && Math.hypot(y.x - x.x, y.y - x.y) < 2 * T)) say('has never seen what ' + x.who + ' threw at t ' + x.at.toFixed(1), q);
   }
   // what everybody has is his own, and each thing is there once
-  const whose = new Map();
+  const whose = new Map(), tolls = on_.flatMap((p) => p.tolls);
   for (const p of on_) {
-    const { raid } = p, there = [...raid.playerGrids(true), ...raid.containers.map((c) => c.grid), ...raid.ground.map((g) => g.grid), ...raid.enemies.filter((a) => a?.loot).map((a) => a.loot)], seen = new Set();
+    const { raid, me } = p, there = [...raid.playerGrids(true), ...raid.containers.map((c) => c.grid), ...raid.ground.map((g) => g.grid), ...raid.enemies.filter((a) => a?.loot).map((a) => a.loot)], seen = new Set();
     for (const it of allItems(there)) { if (seen.has(it.u)) say('there are two of the same ' + it.id, p); seen.add(it.u); if (whose.has(it.u)) say('has a thing of P' + (whose.get(it.u) + 1) + ': ' + it.id, p); whose.set(it.u, p.me); }
-    if (raid.profile.credits !== p.credits - p.paid) say('has ' + (raid.profile.credits - p.credits) + ' CR more than before, and has paid ' + p.paid, p);
+    // Whoever pays the toll of an exit has less; only if one who sits lower has paid at the same moment does he have it back (js/net/coworld.js).
+    const back = p.tolls.filter((x) => tolls.some((y) => y.id === x.id && y.me < me && Math.abs(y.at - x.at) < 2)), paid = sum(p.tolls.map((x) => x.cost)), spent = p.credits - raid.profile.credits;
+    if (spent !== paid - (back.length && hears(me, back[0].at) ? sum(back.map((x) => x.cost)) : 0) && !(back.length && spent === paid - sum(back.map((x) => x.cost)))) say('has ' + -spent + ' CR more than before, and has paid ' + paid, p);
     const { refused, broken, missed, dropped } = p.co.link.stats, { max } = p.room.stats;
     if (refused || broken || max > 4096 || (calm && (missed || dropped))) say('the line: ' + JSON.stringify({ refused, broken, missed, dropped, max }), p);
     if (raid.stats.downs > 2) say('was down ' + raid.stats.downs + ' times', p);
     if (p.result) { const q = raid.profile, had = sum(q.stats.kills); prof.applyRaidResult(q, p.result, { rng: makeRng(1) }); if (sum(q.stats.kills) - had !== p.booked.length) say('his save has ' + (sum(q.stats.kills) - had) + ' kills more, and he has killed ' + p.booked.length, p); }
   }
-  const tolls = on_.flatMap((p) => (p.tolls || []).map((id) => [id, p.me]));
-  for (const [id, me] of tolls) if (tolls.some((t) => t[0] === id && t[1] < me)) w.notes.push('the toll of ' + id + ' is paid twice');
   // who was helped up has a helper
   const ups = w.notes.filter((s) => / up, by P/.test(s)).length, helps = on_.reduce((s, p) => s + p.raid.stats.helps, 0);
   if (calm && helps !== ups) w.notes.push(ups + ' were helped up, and ' + helps + ' have helped');
@@ -262,10 +265,10 @@ export function table(rs, alone = 0) {
   const ps = rs.flatMap((x) => x.pages), out = ps.filter((p) => p.state === 'extracted'), time = sum(ps.map((p) => p.t || 0)), per = (f, d = 1) => mean(ps.map(f)).toFixed(d), pc = (x) => (100 * x).toFixed(0), xp = 3600 * sum(ps.map((p) => p.xp)) / time;
   const part = rs.map((x) => mean(x.pages.map((p) => +(p.state === 'extracted')))), home = mean(part), off = Math.sqrt(mean(part.map((x) => (x - home) ** 2)) / Math.max(1, rs.length - 1)), died = {};
   for (const p of ps) if (p.state === 'dead') died[p.killer || '?'] = (died[p.killer || '?'] || 0) + 1;
-  const minute = (led) => { const l = ps.filter((p) => p.t && (p.led > p.t / 2) === led); return (60 * sum(l.map((p) => p.dealt)) / sum(l.map((p) => p.t))).toFixed(0); };
+  const minute = (leads) => { const l = ps.filter((p) => p.did).map((p) => p.did[leads]); return (60 * sum(l.map((d) => d[1])) / sum(l.map((d) => d[0]))).toFixed(0); };
   return `${rs.length} raids of ${rs[0].n}: home ${pc(home)} ±${pc(off)} % (all ${pc(mean(part.map((x) => +(x === 1))))}, nobody ${pc(mean(part.map((x) => +(x === 0))))}) | ${(time / ps.length).toFixed(0)} s | kills ${per((p) => sum(p.kills || {}))} (${Object.keys(XP.kill).map((k) => k + ' ' + per((p) => p.kills?.[k] || 0)).join(', ')})` +
     ` | loot of a survivor ${mean(out.map((p) => p.loot)).toFixed(0)} | XP an hour ${xp.toFixed(0)}${alone ? ', ×' + (xp / alone).toFixed(2) : ''} | came later ${mean(rs.map((x) => x.late)).toFixed(1)} | died of ${Object.entries(died).sort((a, b) => b[1] - a[1]).map(([k, x]) => k + ' ' + x).join(', ') || 'nothing'}` +
-    (rs[0].n > 1 ? ` | down ${per((p) => p.downs, 2)}, helped up ${per((p) => p.helps, 2)} | assists ${per((p) => p.assists)}, near ${per((p) => p.near)} | damage a minute as host ${minute(true)}, as guest ${minute(false)} | rises ${sum(rs.map((x) => x.rises))} of ${sum(rs.map((x) => x.falls))}` : '');
+    (rs[0].n > 1 ? ` | down ${per((p) => p.downs, 2)}, helped up ${per((p) => p.helps, 2)} | assists ${per((p) => p.assists)}, near ${per((p) => p.near)} | damage a minute as host ${minute(1)}, as guest ${minute(0)} | rises ${sum(rs.map((x) => x.rises))} of ${sum(rs.map((x) => x.falls))}` : '');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
