@@ -67,17 +67,14 @@ export function updateSignal(raid, dt) {
 }
 
 /**
- * Another page keeps the time. stage: how far it says the receiver is; share: how much of the time has passed, 0 to 1. Everybody needs a time of his own
- * (腕前), hence no seconds. It only goes on, never back, and what has been missed for more than a moment is not made up for call by call.
+ * Another page keeps the time, and says how much of it has passed: a share, 1 when the receiver has heard all, for everybody needs a time of his own
+ * (腕前). It only goes on, never back, and what has been missed for more than a moment is not made up for call by call.
  */
-export function showSignal(raid, stage, share) {
-  const s = raid.signal;
-  if (!s || stage === 'idle') return;
-  if (s.stage === 'idle') tuneIn(raid, null);
-  if (s.stage !== 'receiving') return;
-  const to = stage === 'located' ? s.need : Math.min(share, 0.99) * s.need;
+export function showSignal(raid, share) {
+  const s = raid.signal, to = share * s.need;
+  if (s.stage !== 'receiving' || to <= s.elapsed) return;
   if (to - s.elapsed > 1) s.elapsed = to - 0.01;
-  if (to > s.elapsed) receive(raid, to);
+  receive(raid, to);
 }
 
 /** It has listened until second `to`: the calls on the way, and at the end it knows where the case is. */

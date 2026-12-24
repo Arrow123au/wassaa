@@ -1,0 +1,349 @@
+// The world of a raid that several pages share (docs/SYSTEMS.md §18). One of them thinks for the enemies and says how everything is (packWorld),
+// the others show it (World), and each of them can go on with it at any moment. This file knows the raid and the messages, not the room:
+// js/net/coraid.js calls it.
+//   What the host says is how the world IS, and that wins. Events only make a thing quicker and give it its sound, its line and the one who has
+// done it. So whatever was missed, came twice or came in the wrong order is right again with the next message.
+//   An enemy is his number (a.n, Raid.enemies): it makes the man, his face and his gear (Raid.spawnAI), so nothing of that has to travel.
+//   NOTHING that comes in is trusted. link.js and codec.js have looked at who speaks, at form and range; here it is asked whether there is such a
+// thing, and whether whoever says he has opened it stands at it.
+import { NOISE, RAID, SUPPLY, TILE } from '../config.js';
+import { emit, on } from '../core/events.js';
+import { angleDiff, dist2 } from '../core/util.js';
+import { def } from '../game/itemutil.js';
+import { aiTake, bearing, boltCue, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
+import { unlockedBy } from '../raid/lock.js';
+import { showSignal, tuneIn } from '../raid/signal.js';
+import { callOn, land, lift } from '../raid/supply.js';
+import { carriedThrows, showThrow, throwRange } from '../raid/throw.js';
+import { throwNumber, throwOf } from './catalog.js';
+import { EXITS, FOES, SEATS } from './codec.js';
+import { TOP } from './link.js';
+
+const T = TILE, BURN = SUPPLY.burn / 14;                         // the flare of the crate burns down in 14 steps; 0 there is none, 15 it is out
+const ROOM = { door: 8, switch: 4, pay: EXITS, lock: 64 };       // so many of each have a place in a message (codec.js WORLD)
+const LOOKS = ['patrol', 'suspicious', 'search', 'combat'], ALERT = [0, 0.4, 0.6, 1];       // what an enemy has in mind, as far as one can see it, and the ring round his mark
+const STAGES = ['idle', 'receiving', 'located'];
+const RISE = 1.5, AGAIN = 3, INSIST = 2;                         // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
+                                                                 // more what is open here only; until I believe somebody who by my picture does not stand at it
+
+/** What sort of man a number stands for, where he came after the start: 3 bits. All that Raid.spawnAI can be asked for, the common ones first. */
+const SORTS = [
+  ['stray', { role: 'patrol', reinforcement: true }], ['rival', { role: 'rival' }], ['warden', { role: 'patrol' }], ['warden', { role: 'guard' }],
+  ['boss', { role: 'boss' }], ['stray', { role: 'patrol' }], ['warden', { role: 'sentry' }], ['stray', { role: 'sentry' }],
+];
+function sortOf(a) {
+  const role = a?.info.role, same = SORTS.findIndex(([f, i]) => f === a?.faction && i.role === role && !i.reinforcement === !a.info.reinforcement);
+  return same < 0 ? Math.max(0, SORTS.findIndex(([f]) => f === a?.faction)) : same;
+}
+/** [faction, info] of a newcomer of this sort. Who was sent after others came from one of the places where strays come in. */
+function newcomer(raid, sort, x, y) {
+  const [faction, info] = SORTS[sort], from = (p) => dist2(p.x * T, p.y * T, x, y), points = info.reinforcement ? raid.strayPoints : [];
+  const spawn = points.length ? points.reduce((p, q) => (from(q) < from(p) ? q : p)) : null;
+  return [faction, spawn ? { ...info, spawn, zone: spawn.zone } : info];
+}
+
+// ------------------------------------------------------------------ the host: how everything is
+const gaitOf = (a) => (!a.moving ? 'stand' : a.sprinting ? 'sprint' : a.sneaking ? 'sneak' : 'walk');
+const mindOf = (a, s) => (s === 'combat' ? 3 : s === 'investigate' || s === 'search' ? 2 : s === 'suspicious' || a.alert > 0.12 ? 1 : 0);
+const actOf = (a, b) => (a.reload ? 'reload' : a.heal ? 'heal' : a.toss ? 'throw' : b.radioT > 0 ? 'radio' : b.state !== 'patrol' ? '' : b.rphase === 'loot' ? 'search' : b.rphase === 'leaving' ? 'exit' : '');
+function foeState(a) {
+  if (!a || a.left) return null;
+  if (a.dead) return 'dead';
+  const b = a.brain, t = b.state === 'combat' ? b.tgt : null;
+  return { x: a.x, y: a.y, aim: a.aim, gait: gaitOf(a), alert: mindOf(a, b.state), act: actOf(a, b), hp: a.hp / a.maxHp, target: t && (t.kind === 'player' ? t.seat : SEATS), gun: a.wi, lamp: a.lamp > 0, laser: a.laser };
+}
+/** 0 closed, 1 open, 2 paid, 3 on its way */
+const exitState = (ex) => (ex.kind === 'paid' ? (ex.paid ? 2 : 0) : ex.open ? 1 : ex.openAt === null ? 0 : 3);
+
+/** The world as codec.js writes it, for every message of the host. */
+export function packWorld(raid) {
+  const { signal: s, supplyDrop: d } = raid, foes = raid.enemies.slice(0, FOES);
+  return {
+    t: raid.t, doors: raid.map.doors.map((x) => x.open), switches: raid.switches.map((x) => x.on), exits: raid.extracts.map(exitState), locks: raid.locks.map((c) => c.lock.open),
+    supply: d ? Math.min(15, 1 + Math.floor(d.t / BURN)) : 0, sx: d?.tx, sy: d?.ty, tide: raid.tide ? 1 : 0,
+    signal: Math.max(0, STAGES.indexOf(s?.stage)), signalT: s ? Math.round(127 * s.elapsed / s.need) : 0,
+    foes: Array.from(foes, foeState), later: Array.from(foes.slice(raid.settled), sortOf),
+  };
+}
+
+// ------------------------------------------------------------------ what is opened for all
+/**
+ * Every single thing that the people open for each other. type, n: what an event calls it; o: the thing; x, y, r: where one stands to open it;
+ * mate: how the HUD is told whose work it was (core/events.js); is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
+ * knows who; said(w): is it open where the host is?
+ */
+function things(raid) {
+  const { map, switches, extracts, locks, signal } = raid, out = [];
+  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null }); };
+  map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
+  switches.forEach((s, n) => add('switch', n, s, s.x, s.y, 0, { phase: 'switch', s }, { is: () => s.on, open: (by, ago) => raid.flip(s, by, ago), said: (w) => w.switches[n] }));
+  extracts.forEach((ex, n) => { if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 }); });
+  locks.forEach((c, n) => add('lock', n, c, c.x, c.y, 0, { phase: 'lock', c }, { is: () => c.lock.open, open: (by) => unlockedBy(raid, c, by), said: (w) => w.locks[n] }));
+  if (signal) {                                                  // codec.js has no word of its own for the receiver: it is one more panel, or one more lock
+    const [type, n] = switches.length < ROOM.switch ? ['switch', switches.length] : ['lock', locks.length], { x, y } = signal.radio;
+    add(type, n, signal, x, y, 0, { phase: 'switch', s: { id: 'signal', name: '受信機', x, y } }, { is: () => signal.stage !== 'idle', open: (by) => tuneIn(raid, by), said: (w) => w.signal > 0 });
+  }
+  return out;
+}
+
+/** What there is to hear of an enemy besides steps, shots and hands, by the number of the line (event 'voice'). */
+const SUSPECTS = 0, SPOTS = 1, CALLS = 2, CALLED = 3, BOLT = 4, STEP = 5;
+const VOICES = [
+  (raid, a) => emit('alert', { a, level: 'suspicious' }),
+  (raid, a) => { raid.emitNoise(a.x, a.y, NOISE.voice, 'voice', a); emit('alert', { a, level: 'combat' }); },
+  radioCall, (raid, a) => emit('radio', { a, phase: 'done' }), boltCue, stepCue,
+];
+
+const NOBODY = [], AT = { x: 0, y: 0, aim: 0, face: 0, gait: 'stand' };                       // (one sheet for all figures: showAt only reads it)
+const place = (x, y, aim, face, how) => { AT.x = x; AT.y = y; AT.aim = aim; AT.face = face; AT.gait = how; return AT; };
+
+export class World {
+  /** One for each raid, made before its first step. co: { tell(type, fields), foeShoot(shot), leads() } of js/net/coraid.js. */
+  constructor(raid, co) {
+    Object.assign(this, { raid, co, things: things(raid), boxes: raid.containers.length });    // (boxes: without the crate, which comes after them)
+    this.w = null;                                               // the last world I have looked at
+    this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
+    this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
+    this.fell = [];                                              // where somebody died before he had come in here
+    this.picks = new Map();                                      // of every box: when a rival took something out of it, so that it counts once
+    const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
+    const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
+    this.offs = [
+      on('door', (e) => { if (me(e.a)) did(raid.map.doors.find((d) => d.tx === e.tx && d.ty === e.ty)); }),
+      on('switch', (e) => { if (me(e.a)) did(e.s); }),
+      on('ui_buy', (e) => did(e?.ex)),
+      on('unlock', (e) => { if (me(e.a) && e.phase === 'done') did(e.c); }),
+      on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
+      on('shot', (e) => this.shot(e.a)),
+      on('death', ({ a, killer }) => {
+        const foe = this.foe(a);
+        if (foe >= 0) co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n) => n > 0), x: a.x, y: a.y });
+      }),
+      on('toss', ({ a, phase, it }) => {
+        const foe = phase === 'out' && it ? this.foe(a) : -1, g = raid.thrown[raid.thrown.length - 1];
+        if (foe >= 0) co.tell('toss', { kind: throwNumber(it), foe, x: g.sx, y: g.sy, tx: g.tx, ty: g.ty, fuse: g.fuse });
+      }),
+      on('alert', ({ a, level }) => voice(a, level === 'combat' ? SPOTS : SUSPECTS)),
+      on('radio', ({ a, phase }) => voice(a, phase === 'done' ? CALLED : CALLS)),
+      on('reload', ({ a, phase, clear }) => { if (clear && phase === 'start') voice(a, BOLT); }),
+      on('step', ({ a }) => { if (!a.moving) voice(a, STEP); }),
+      on('pocket', ({ a, c }) => {
+        const n = c.grid ? raid.containers.indexOf(c) : this.boxes + c.n;
+        if (n >= 0 && n < 511 && this.foe(a) >= 0) co.tell('box', { n });
+      }),
+    ];
+  }
+  end() { for (const off of this.offs) off(); }
+
+  /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
+  foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
+  /** I have opened this. */
+  tell(x) { this.co.tell(x.type, x.type === 'pay' ? { exit: x.n } : { n: x.n, open: true }); }
+  /** An enemy has fired. Whom he aims at everybody sees somewhere else, so what counts is how far off him it goes. */
+  shot(a) {
+    const foe = this.foe(a);
+    if (foe < 0) return;
+    const b = a.brain, t = b.state === 'combat' && b.tVis ? b.tgt : null, error = t ? angleDiff(bearing(a, t), a.aim) : 0;
+    this.co.foeShoot({ foe, aim: a.aim, target: t && Math.abs(error) < 0.85 ? (t.kind === 'player' ? t.seat : SEATS) : null, error, mark: Math.round(((a.mark || 0) + 1) * 7.5) });
+  }
+
+  // ---------------------------------------------------------------- the others show it
+  /** Once a frame before the raid's own step, as long as another page thinks for the enemies, or none (no line: everybody stands). */
+  show(link, dt) {
+    const { raid } = this, w = link.world;
+    if (this.co.leads()) return;
+    raid.world = 'shown';
+    if (w && w !== this.w) { this.w = w; this.apply(w); }
+    this.figures(link.foes === this.had ? NOBODY : link.foes, dt);
+  }
+
+  /** What is open there opens here. Nothing ever closes again; and what is open only here he has not heard of, so I tell once more. */
+  apply(w) {
+    const { raid } = this;
+    raid.extracts.forEach((ex, n) => {                           // what a switch has called is there already
+      if (ex.kind !== 'switch' || ex.open || w.exits[n] !== 1) return;
+      if (ex.openAt === null) ex.open = true;                    // and I did not even know of the switch: that was long ago, no siren
+      ex.openAt = Math.min(ex.openAt ?? raid.t, raid.t);
+    });
+    for (const x of this.things) {
+      if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, 0); } else if (x.is() && raid.t - (x.odd ??= raid.t) > AGAIN) { x.odd = raid.t; this.tell(x); }
+    }
+    if (raid.signal && w.signal) showSignal(raid, STAGES[w.signal] === 'located' ? 1 : Math.min(0.99, w.signalT / 127));
+    this.crate(w);
+  }
+
+  crate({ supply: n, sx, sy }) {
+    const { raid } = this, d = raid.supplyDrop, p = raid.player, x = (sx + 0.5) * T, y = (sy + 0.5) * T, from = n < 15 ? (n - 1) * BURN : SUPPLY.burn;
+    if (d && (!n || d.tx !== sx || d.ty !== sy)) lift(raid);
+    if (!n) return;
+    if (raid.supplyDrop) d.t = Math.max(from - 0.5, n < 15 ? Math.min(d.t, from + BURN + 0.5) : d.t);       // the time of its flare, when the two have come apart
+    else if (raid.map.walkable(sx, sy) && dist2(p.x, p.y, x, y) > T * T) land(raid, sx, sy, from);          // (never on top of me: then the next message has to do it)
+  }
+
+  /** Everybody where and how the host shows him. dt 0: nobody goes on, it only settles who is there. */
+  figures(foes, dt) {
+    const { raid } = this, list = raid.enemies, n = foes.length;
+    if (n && list.length > n) {                                  // I have led for a while and let somebody in of whom the host knows nothing
+      for (let i = n; i < list.length; i++) if (list[i] && !list[i].left) this.leave(list[i]);
+      raid.spawned = list.length = Math.max(n, raid.settled);
+    }
+    for (let i = 0; i < Math.max(n, list.length); i++) this.figure(i, foes[i], dt);
+  }
+
+  figure(i, f, dt) {
+    const { raid } = this, s = f?.state || null; let a = raid.enemies[i], who = null;
+    if (f?.gone) { this.risen[i] = null; this.gone(i, a, f); return; }
+    if (!s) { if (a && !a.dead) a.showAt(raid, place(a.x, a.y, a.aim, a.face, 'stand'), dt); return; }
+    const fresh = s !== this.news[i];
+    this.news[i] = s;
+    if (a && i >= raid.settled && f.kind !== null && sortOf(a) !== f.kind) { this.leave(a); a = null; }     // I had let in another one under this number
+    else if (a?.dead) {
+      if (!a.left && (!fresh || raid.t - (this.risen[i] ??= raid.t) < RISE)) return;                       // (his death may have been told a moment before the world without him)
+      who = [a.faction, a.info]; this.leave(a); a = null;
+    }
+    if (!a) {
+      who ??= f.kind === null ? null : newcomer(raid, f.kind, f.x, f.y);
+      a = who && this.bring(i, who, f.x, f.y);
+      if (!a) return;
+      a.hp = s.hp * a.maxHp; this.risen[i] = null;
+    }
+    if (fresh) this.look(a, s);
+    a.showAt(raid, place(f.x, f.y, f.aim, f.face, s.gait), dt);
+    this.hands(a, s.act || '', dt);
+  }
+
+  /** What is new of him: what he has in mind, what he holds, how he is. */
+  look(a, s) {
+    const b = a.brain, hp = Math.max(1, s.hp * a.maxHp), hurt = a.hp - hp;
+    b.state = LOOKS[s.alert]; a.alert = ALERT[s.alert]; b.tgt = s.target < SEATS && s.target !== null ? this.raid.party[s.target] || null : null;
+    a.swap = null;
+    if (s.gun !== a.wi && a.weapons[s.gun]) { a.wi = s.gun; a.refreshLook(); }
+    if (s.lamp !== a.lamp > 0 || s.laser !== a.laser) { a.refreshLook(); if (!s.lamp) a.lamp = 0; a.laser = s.laser; }
+    a.hp = hp;
+    if (hurt > a.maxHp * 0.08) { a.hurtT = 0; emit('hit', { target: a, from: null, zone: 'torso', dmg: hurt, blocked: false, armored: false, own: false, x: a.x, y: a.y, ang: a.aim + Math.PI }); }
+  }
+
+  hands(a, act, dt) {
+    const { raid } = this, starts = (act === 'reload' || act === 'heal') && !a[act];
+    if (a.reload && act !== 'reload' && a.reload.t > a.reload.total * 0.8) a.finishReload(raid);
+    a.showHands(act, dt);
+    if (starts) a.handNoise(raid, NOISE[act], act);
+    if (act === 'search') rummage(raid, a);
+  }
+
+  /** The number i + 1 comes in: the same man as on every other page. */
+  bring(i, [faction, info], x, y) {
+    const { raid } = this;
+    raid.spawned = i;
+    const a = raid.spawnAI(faction, x, y, info) || raid.spawnAI(faction, ...raid.start, info);
+    raid.spawned = raid.enemies.length;
+    if (a) { a.x = x; a.y = y; }
+    return a;
+  }
+
+  /** He is dead where the host is, or has left the map. Of one who has never been seen here only that is kept, and the place if it is known. */
+  gone(i, a, f) {
+    const { raid } = this, out = f.gone === 'out';
+    if (a && out) { if (!a.left) this.leave(a); } else if (a) raid.kill(a, null, true); else if (f.kind !== null) {
+      const [x, y] = this.fell[i] || raid.start, who = newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
+      if (body) raid.kill(body, null, true); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
+      raid.spawned = raid.enemies.length;
+    }
+  }
+
+  /** He is not in the raid any more, and no body stays. */
+  leave(a) {
+    if (this.raid.looting?.obj === a) this.raid.closeLoot();
+    a.dead = a.left = true; a.loot = a.reload = a.heal = a.toss = null; a.vx = a.vy = a.alert = 0;
+    if (a.brain) a.brain.state = 'patrol';
+  }
+
+  // ---------------------------------------------------------------- what happens
+  /** One event of Link.frame(). Was it one of the world's? Then nobody else has to look at it. */
+  hear(e) {
+    const { raid } = this, foe = e.foe ?? null, a = foe === null ? null : raid.enemies[foe], up = !!a && !a.dead, shown = raid.world === 'shown';
+    switch (e.type) {
+      case 'door': case 'switch': case 'pay': case 'lock': this.opened(e); return true;
+      case 'died': this.died(e, a); return true;
+      case 'foeShot':
+        if (up && shown) {
+          const t = e.target !== null && e.target < SEATS ? raid.party[e.target] : null;
+          a.mark = e.mark / 7.5 - 1;
+          a.showShot(raid, t ? bearing(a, t) + e.error : e.aim);
+        }
+        return true;
+      case 'voice': if (up && shown && e.ago < 1) VOICES[e.line]?.(raid, a); return true;
+      case 'box': if (shown) this.picked(e); return true;
+      case 'toss': if (foe === null) return false; if (up) this.thrown(a, e); return true;
+      default: return false;
+    }
+  }
+
+  /** One of the others has opened something. Whose work it was is said once, also when the host has said before that it is open. */
+  opened(e) {
+    const n = e.type === 'pay' ? e.exit : e.n, x = this.things.find((k) => k.type === e.type && k.n === n), by = this.raid.party[e.seat];
+    if (!x || !by || e.open === false) return;
+    if (!x.is()) { if (!this.stands(by, x, e.ago)) return; x.open(by, e.ago); }
+    if (!x.known && e.ago < 8) emit('mate', { ...x.mate, a: by });
+    x.known = true;
+  }
+  /** Is he there, as far as I can see? Who says it again after a while is believed: then it is my picture of him that is wrong. */
+  stands(by, x, ago) {
+    const { t } = this.raid;
+    return Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, ago)) || t - (x.claim ??= t) >= INSIST;
+  }
+
+  /** Once for everybody, and he lies where he lies on the other pages. The word of the last host still counts when I have taken over. */
+  died(e, a) {
+    const { raid } = this, by = e.by === null ? null : raid.party[e.by] || null;
+    if (!a) { this.fell[e.foe] = [e.x, e.y]; return; }
+    if (a.dead) return;
+    if (raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T))) { a.x = e.x; a.y = e.y; }
+    raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, e.ago > 1);                          // (mine only if I have hit him)
+  }
+
+  thrown(a, e) {
+    const id = throwOf(e.kind), d = id && def(id), own = carriedThrows(a).find((x) => x.id === id);
+    if (!d || e.ago > (d.fuse || 0) + 1 || dist2(e.x, e.y, a.x, a.y) > (2 * T) ** 2 || Math.hypot(e.tx - e.x, e.ty - e.y) > throwRange(a, d) + T) return;
+    if (own) { if (own.it.n > 1) own.it.n--; else a.removeCarried(own.it); }
+    showThrow(this.raid, a, { id, x: e.x, y: e.y, tx: e.tx, ty: e.ty, fuse: d.fuse || 0.1 }, e.ago);
+  }
+
+  /** A rival has taken the best piece out of the crate or from a body. My box is my own, but he has been at it here as well (unless I am at it: pocketBest). */
+  picked({ n, t }) {
+    const { raid, boxes } = this, c = n < boxes ? raid.containers[n] : n === boxes ? raid.supplyDrop?.container : raid.enemies[n - boxes - 1];
+    if (this.picks.get(n) === t || !(c?.grid || c?.loot)) return;
+    this.picks.set(n, t);
+    let who = null, near = (3 * T) ** 2;
+    for (const a of raid.enemies) if (a && !a.dead && a.faction === 'rival') { const q = dist2(a.x, a.y, c.x, c.y); if (q < near) { near = q; who = a; } }
+    if (!who) return;
+    if (c.grid && !c.opened) { c.opened = true; emit('open', { c }); }
+    pocketBest(raid, who, c);
+  }
+
+  // ---------------------------------------------------------------- who thinks
+  /** From now on I do. Everybody goes on from where and how he is shown; if nobody else has led since I did, mine have only stood still. */
+  lead(link) {
+    const { raid } = this, { foes } = link;
+    if (foes.length && foes !== this.had) {
+      this.figures(foes, 0);
+      for (const a of raid.enemies) if (a?.brain && !a.dead) { const s = foes[a.n - 1]?.state; aiTake(raid, a, s ? s.alert : 0, s?.act, s ? this.target(a, s.target) : null); }
+      if (raid.supplyDrop) callOn(raid.supplyDrop);
+    }
+    this.had = foes; raid.world = 'own'; this.anew();
+  }
+  /** From now on another page does, or nobody (I have just woken, or have no line). */
+  follow() { this.raid.world = 'shown'; this.anew(); }
+  anew() { this.w = null; this.news = []; this.risen = []; for (const x of this.things) x.odd = x.claim = null; }
+
+  /** Whom he fights: a seat, or 4 for another enemy, and then most likely the nearest one the way he looks. */
+  target(a, seat) {
+    const { raid } = this; let best = null, bd = 900 ** 2;
+    if (seat !== SEATS) return seat === null ? null : raid.party[seat] || null;
+    for (const o of raid.actors) {
+      const q = o.kind !== 'ai' || o.dead || !raid.hostile(a, o) ? Infinity : dist2(a.x, a.y, o.x, o.y) * (Math.abs(angleDiff(a.aim, Math.atan2(o.y - a.y, o.x - a.x))) > 0.5 ? 9 : 1);
+      if (q < bd) { bd = q; best = o; }
+    }
+    return best;
+  }
+}

@@ -1,6 +1,6 @@
 // FOGLINE — enemy AI (ai agent, wave 2). SPEC §9 'js/raid/ai.js'.
 // Public API: aiInit(raid, a, info), aiUpdate(raid, a, dt). For enemies who are thought for on another page (js/net/coworld.js): aiTake when
-// that changes, bearing, radioCall, boltCue, stepCue and pocketBest for what there is to see and to hear of them. AI_DEBUG is for tools/tests only.
+// that changes, bearing, radioCall, boltCue, stepCue, rummage and pocketBest for what there is to see and to hear of them. AI_DEBUG is for tools/tests.
 //
 // Every AI keeps a.brain (state object; a.brain.state ∈ patrol|suspicious|investigate|combat|search|return) and
 // a.alert (0..1 detection meter). The renderer draws '?' for suspicious/investigate/search and '!' for combat.
@@ -1575,7 +1575,7 @@ function patrolRival(raid, S, a, b, dt) {
       hold(raid, a, b, dt);
       const c = b.cont;
       if (c) a.faceTowards(Math.atan2(c.y - a.y, c.x - a.x), dt, b.P.lookTurn);
-      if (raid.t >= b.lootNoiseT) { b.lootNoiseT = raid.t + raid.rng.range(1, 1.6); raid.emitNoise(a.x, a.y, NOISE.search || 110, 'loot', a); }
+      rummage(raid, a);
       if (raid.t >= b.lootEnd) {
         if (c && (c.kind === 'supply' || c.loot)) pocketBest(raid, a, c);
         b.rphase = 'roam'; b.cont = null; b.hasGoal = false; navReset(b);
@@ -1613,6 +1613,12 @@ function patrolRival(raid, S, a, b, dt) {
     b.hasGoal = false; b.cont = null; b.rivalFail++;
     if (b.rivalFail > 3) { b.rzone = null; b.rivalFail = 0; }
   }
+}
+
+/** What there is to hear of him while he goes through a box. */
+export function rummage(raid, a) {
+  const b = a.brain;
+  if (raid.t >= b.lootNoiseT) { b.lootNoiseT = raid.t + raid.rng.range(1, 1.6); raid.emitNoise(a.x, a.y, NOISE.search || 110, 'loot', a); }
 }
 
 /** Rivals only pretend to empty ordinary containers. From the supply crate and from the dead they really carry off the best piece. */
