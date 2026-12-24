@@ -6,6 +6,7 @@
 //   node tools/coplay.mjs port 60 --party=2..4         60 raids of two, three and four by turns; --party=1: alone, to compare with; the map: or all of them by turns
 //   --rtt=120 --jitter=30 --loss=1   the line: ms there and back, ms of unevenness, messages in a hundred that are lost       --rtt=mixed   another one in every raid, good and bad
 //   --trouble=1   pages that go to the background, sleep, are closed, crash or leave, and lines that break or crawl; 0: nothing of it (as without the option), 2: twice as much
+//   --fps=30   so many pictures a second on every page (60, 30 or 15; without it most have 60 and some fewer): with 30 a raid takes half the time
 //   --kit= --skills= --from= --leave=   as in tools/autoplay.mjs   --log  one JSON line per raid   --trace=<seed>  what everybody does in that raid, step by step
 import { pathToFileURL } from 'node:url';
 import { TILE as T } from '../js/config.js';
@@ -26,10 +27,10 @@ const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), mean = (l) => (l
 const LINES = [{ rtt: 60, jitter: 10, loss: 0 }, { rtt: 120, jitter: 30, loss: 1 }, { rtt: 200, jitter: 60, loss: 2, stall: 2 }, { rtt: 320, jitter: 60, loss: 1, oneLine: true, stall: 3 }, { rtt: 500, jitter: 100, loss: 8, stall: 5 }];
 
 /**
- * One raid of n people from the entry until it is over for all of them. o: n, line { rtt, jitter, loss, stall, oneLine }, trouble, kit, skills, until (s: stop there),
+ * One raid of n people from the entry until it is over for all of them. o: n, line { rtt, jitter, loss, stall, oneLine }, trouble, kit, skills, fps, until (s: stop there),
  * step(world) after every tick. Gives { seed, map, n, line, bad: [what does not add up], pages: [one row for each of them], … }
  */
-export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, until = Infinity, step } = {}) {
+export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, fps, until = Infinity, step } = {}) {
   clearAll();
   const r = makeRng(seed * 6151 + n), time = handClock(), bus = memoryBus(), now = () => time.now() / 1000, seats = Array.from({ length: n }, (_, i) => 'peer' + i);
   const w = { map, seed, n, now, pages: [], page: null, bad: [], notes: [], bus, time };
@@ -37,7 +38,7 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
   const within = (p, f) => { const was = w.page; w.page = p; try { f(); } catch (e) { say('exception: ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | ')); } w.page = was; };
   const cry = console.error; console.error = (...x) => say('error: ' + x.map((e) => (e?.stack || String(e)).split('\n').slice(0, 4).join(' | ')).join(' '));
   try {
-    for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, within, say }));
+    for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, fps, within, say }));
     if (trouble && n > 1) for (const p of w.pages) p.plan = mishaps(w, p, r, trouble, within);
     const end = Math.min(until, (MAPS[map].timeLimit || 600) + 330), look = n > 1 ? checks(w, say) : () => {};
     for (let i = 0; now() < end && !w.pages.every((p) => p.closed || p.hung); i++) {
@@ -60,23 +61,24 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
 
 // ------------------------------------------------------------------------------------------------ a page
 /**
- * p.tick(): what the page does in 1/60 s. every: on a slow phone there is a picture only every second or third time, and the raid takes as many steps at once.
+ * p.tick(): what the page does in 1/60 s. every: on a slow phone there is a picture only every second or fourth time, and no step of the raid is longer than 1/30 s (js/main.js).
  * hung: he has left the page of his result, and the raid is over for his page as well; closed: the page is gone, with all that was on it
  */
-function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, within, say }) {
+function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: me ? r() * 1.2 : 0, k: 0, every: n > 1 && r() < 0.25 ? r.int(2, 3) : 1, asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], deaths: [], paid: 0, how: '', shaky: -1e9,
+  const p = { me, profile, plan: [], from: me ? r() * 1.2 : 0, k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, falls: 0, rises: 0, booked: [], deaths: [], paid: 0, how: '', shaky: -1e9,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
-  let hand = null, inp = null;
+  let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
   const begin = () => {
     prof.beginRaid(profile);
     const raid = p.raid = n > 1 ? partyRaid(profile, { map, seed, party: n, seat: me }, { quiet: QUIET }, true) : new Raid({ quiet: QUIET, mapDef: MAPS[map], seed, inv: profile.loadout, profile });
     p.hash = n > 1 ? worldHash(raid) : 0; p.credits = raid.profile.credits; p.own = new Set(allItems(raid.playerGrids(true)).map((it) => it.u));
     // Whose kill is it? Asked where it is booked: once for every enemy, on one page.
     raid.kill = (a, ...more) => {
-      const had = sum(raid.stats.kills), up = !a.dead || a.fallen, own = raid.world === 'own';
+      const had = sum(raid.stats.kills), up = !a.dead || a.fallen, own = raid.world === 'own', { lying } = raid;
       Raid.prototype.kill.call(raid, a, ...more);
+      if (a === raid.player && up && a.dead) p.death = { at: w.now(), left: lying ? lying.left : null };
       if (a.kind !== 'ai') return;
       const e = { n: a.n, man: a.faction + (a.info?.reinforcement ? '+' : ''), at: w.now(), me };
       if (sum(raid.stats.kills) > had) p.booked.push(e);
@@ -87,7 +89,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     p.mine('fall', () => p.falls++); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
     p.mine('ui_buy', (e) => { p.paid += e.ex.cost || 0; p.tolls = [...(p.tolls || []), e.ex.id]; });
     p.mine('down', () => { p.fell = w.now(); }); p.mine('up', (e) => { p.fell = null; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')); });
-    hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, on: p.mine });
+    hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, on: p.mine });
   };
   p.tick = () => {
     if (!p.raid) begin();
@@ -97,7 +99,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     if (++p.k % p.every) return;
     co?.frame(TICK * p.every);
     if (co?.link.seat.leads) p.led += TICK * p.every;
-    for (let i = 0; i < p.every && !p.result; i++) { const { done, value } = hand.next(); if (done) p.row = value; else inp = value.inp; p.lay = raid.lying && { ...raid.lying }; raid.update(TICK, inp); }
+    for (let s = p.every * TICK; s > 1e-9 && !p.result; s -= dt) { const { done, value } = hand.next(); if (done) p.row = value; else inp = value.inp; raid.update(dt, inp); }
   };
   /** As js/main.js does it: the line goes on until everybody has heard of my end, and as long as he looks at the page of the result and somebody is still out there. */
   const after = () => {
@@ -174,15 +176,15 @@ function checks(w, say) {
       }
     }
     for (const p of w.pages) if (p.raid) {
-      const { player, state } = p.raid;
-      if (player.dead && !p.died) {                              // nobody may lie there and die because of the line
-        p.died = w.now();
+      const { player } = p.raid;
+      if (p.death && !p.died) {                                  // nobody may lie there and die because of the line
+        p.died = p.death.at;
+        const { left } = p.death;
         const could = w.pages.filter((q) => q !== p && q.raid && !q.closed && !q.asleep && !q.result && !q.raid.player.dead && !q.raid.player.down && w.now() > q.shaky && w.now() > p.shaky && w.now() - (q.upAt ?? -99) > 4 && !q.co.alone && !p.co.alone);
-        if (p.lay && !(p.lay.left <= 0.3) && could.length && !p.gaveUp) say('died on the ground with ' + p.lay.left.toFixed(0) + ' s left, though ' + could.map(who).join(' and ') + ' could have come', p);
-        if (!p.lay && p.raid.stats.downs < 2 && could.length && p.raid.timeLeft > 0) say('died without falling down first, though ' + could.map(who).join(' and ') + ' was up', p);
+        if (left > 0.3 && could.length) say('died on the ground with ' + left.toFixed(0) + ' s left, though ' + could.map(who).join(' and ') + ' could have come', p);
+        if (left === null && p.raid.stats.downs < 2 && could.length && p.raid.timeLeft > 0) say('died without falling down first, though ' + could.map(who).join(' and ') + ' was up', p);
       }
       if (player.down !== !!p.wasDown) { p.wasDown = player.down; if (!player.down) p.upAt = w.now(); }
-      if (state !== 'play' && p.lie) p.lie = null;
       lasts(p.me + ' lies', player.down && !p.asleep && !p.closed, 150, () => 'lies there for ever', p);
     }
   };
@@ -240,7 +242,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (let i = 0; i < Number(count); i++) {
     const seed = Number(opt('from', 1)) + i * 13, n = lo + (i % (hi - lo + 1)), m = maps[Math.floor(i / (hi - lo + 1)) % maps.length], line = opt('rtt') === 'mixed' ? LINES[(seed * 7) % LINES.length] : { rtt: Number(opt('rtt', 120)), jitter: Number(opt('jitter', 30)), loss: Number(opt('loss', 1)) };
     if (only && Number(only) !== seed) continue;
-    const x = together(m, seed, { n, line, trouble: Number(opt('trouble', 0)), kit: opt('kit', undefined), skills: opt('skills') });
+    const x = together(m, seed, { n, line, trouble: Number(opt('trouble', 0)), kit: opt('kit', undefined), skills: opt('skills'), fps: Number(opt('fps', 0)) || undefined });
     rs.push(x);
     if (process.argv.includes('--log')) console.log(JSON.stringify(x));
     for (const b of x.bad) console.log(`BAD ${m} seed ${seed}, ${n} people, line ${JSON.stringify(line)}: ${b}`);

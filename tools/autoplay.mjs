@@ -96,8 +96,8 @@ export function play(p, map, seed, o = {}) {
 }
 
 /**
- * The same player step by step: it gives { raid, inp } and wants to be asked again when somebody has moved the raid on by DT with that input. So several of them can
- * play side by side. Then o.raid is the raid, begun outside (p.inRaid too), and o.on what listens to the events of this page only.
+ * The same player step by step: it gives { raid, inp } and wants to be asked again when somebody has moved the raid on by o.dt (1/60 s, or 1/30 on a slower phone) with
+ * that input. So several of them can play side by side. Then o.raid is the raid, begun outside (p.inRaid too), and o.on what listens to the events of this page only.
  *   In a real raid of several people (raid.co) he does what a friend does, by what the HUD and the map show him of the others: he stays within 25 m of the first
  * of them while he searches, closes up with whoever is fighting, goes to who has fallen when nobody shoots any more and helps him up, lies still when he is down
  * himself, and at the exit he waits for the others as long as there is time. When to go home they have agreed on before.
@@ -107,7 +107,7 @@ export function* steps(p, map, seed, o = {}) {
   const all = () => { const eq = ['primary', 'secondary', 'armor', 'helmet', 'aux', 'rig', 'backpack'].filter((k) => L[k]).map((k) => ({ it: L[k] })); return allItems([{ items: eq }, L.pockets, L.pouch]); };
   const kit = all().map((it) => ({ u: it.u, id: it.id, n: it.n || 1, q: it.q ?? 1, cost: buyCost(it), d: it.d }));
   const kitCost = kit.reduce((s, e) => s + e.cost, 0), kitU = new Set(kit.map((e) => e.u));
-  const hear = o.on || on;
+  const hear = o.on || on, dt = o.dt || DT, tick = Math.round(dt / DT);
   if (!o.raid) {
     clearAll();               // before the raid begins: it may listen itself
     prof.beginRaid(p);
@@ -254,13 +254,13 @@ export function* steps(p, map, seed, o = {}) {
   let join = null, wait = 0;                     // with others: to whom he is on his way; s for which he has been waiting for whoever lags
   let tgt = null, react = 0, err = 0, errT = 0, calm = 9, strafe = 1, strafeT = 0, cov = null, covT = -9, phase = '', phT = 0, peeks = 0, flee = null, fleeT = -9, look = null, lookT = 2, holdT = 0, holdA = 0, fireOn = 0, busyT = 0, avoidT = -9, dodgeT = -9, dodge = null, nadeT = 0, hide = null, blindShots = 0, sneakT = -9, scanAt = 5, scanA = 0;
   const end = 60 * (raid.timeLimit + 60);
-  for (; i < end && !result; i++) {
+  for (; i < end && !result; i += tick) {
     if (o.done && o.done(raid)) break;
     st.sprint = st.sneak = st.fire = st.aimActive = false; st.throwAim.on = false;
     let mx = 0, my = 0;
     if (raid.state !== 'play') { st.move.x = st.move.y = 0; yield step; continue; }
     if (a.down) { path = goal = join = flee = cov = hide = tgt = alarm = null; holdT = wait = 0; inp.clear(); st.move.x = st.move.y = 0; yield step; continue; }      // he lies still, so that whoever comes finds him
-    if (dmgRecent > 0) dmgRecent = Math.max(0, dmgRecent - 25 * DT);
+    if (dmgRecent > 0) dmgRecent = Math.max(0, dmgRecent - 25 * dt);
     if (alarm && raid.t >= alarm.t) { hitDir = alarm.dir; hitT = raid.t; alarm = null; }
     // -------- eyes and ears
     const ps = mates.length ? pals() : mates;
@@ -292,7 +292,7 @@ export function* steps(p, map, seed, o = {}) {
     let best = null, bs = 1e9;
     for (const o of vis) { const k = known.get(o), d = Math.hypot(o.x - a.x, o.y - a.y); const s = d - (k.aware ? 6 * T : 0) - (o === tgt ? 2 * T : 0) - (o.hp < 45 ? 1.5 * T : 0); if (s < bs) { bs = s; best = o; } }
     if (best !== tgt) { tgt = best; if (tgt) { err = gauss(rng) * 0.09; errT = 0.35; fireOn = 0; } }
-    if (tgt || raid.t - hitT < 0.6) { if (calm > 4) S.fights++; calm = 0; } else calm += DT;
+    if (tgt || raid.t - hitT < 0.6) { if (calm > 4) S.fights++; calm = 0; } else calm += dt;
     const hot = aware > 0 || raid.t - hitT < 3;
 
     // -------- a grenade, fire or gas: away from it
@@ -334,7 +334,7 @@ export function* steps(p, map, seed, o = {}) {
     // -------- the fight
     const fight = tgt || (hot && calm < 3.5) || (cov && calm < 6);
     if (fight) {
-      if (raid.looting) { if ((busyT += DT) > 0.35) { raid.closeLoot(); busyT = 0; } } else busyT = 0;
+      if (raid.looting) { if ((busyT += dt) > 0.35) { raid.closeLoot(); busyT = 0; } } else busyT = 0;
       if (raid.unlocking && (hot || sumD > 1.5)) inp.press('interact');
       const d = tgt ? Math.hypot(tgt.x - a.x, tgt.y - a.y) : 1e9, main = tgt ? { x: tgt.x, y: tgt.y } : recent.length ? recent.reduce((q, k) => (k.t > q.t ? k : q)) : null;
       // not noticed yet and not worth it (too many, too far for this gun, the boss): slip away
@@ -347,10 +347,10 @@ export function* steps(p, map, seed, o = {}) {
       // aim
       if (main) {
         if (tgt) {
-          errT -= DT; if (errT <= 0) { errT = 0.4 + 0.15 * rng(); err = gauss(rng) * (0.05 + 0.0006 * (tgt.speed || 0)); }
+          errT -= dt; if (errT <= 0) { errT = 0.4 + 0.15 * rng(); err = gauss(rng) * (0.05 + 0.0006 * (tgt.speed || 0)); }
           const an = Math.atan2(tgt.y - a.y, tgt.x - a.x) + err;
           st.aimActive = true; st.aimMag = 1; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an);
-          fireOn += DT;
+          fireOn += dt;
           const settled = hot || d < 5 * T ? 0.12 : 0.55;        // an enemy that knows nothing: takes aim first
           const cyc = wd && wd.auto ? (fireOn - settled) % (d > 9 * T ? 0.62 : 0.8) < (d > 9 * T ? 0.26 : 0.46) : true;
           st.fire = fireOn > settled && cyc && !a.busy() && d < Math.min(reach * 1.25, (wd?.range || 600));
@@ -385,7 +385,7 @@ export function* steps(p, map, seed, o = {}) {
           if (raid.t >= phT || raid.t - hitT < 0.15 || a.ammoInMag() === 0 || a.jammed()) { phase = 'hide'; phT = raid.t + 0.7 + 0.9 * rng(); }
         }
       } else if (tgt) {
-        strafeT -= DT; if (strafeT <= 0) { strafeT = 0.7 + 0.7 * rng(); strafe = -strafe; }
+        strafeT -= dt; if (strafeT <= 0) { strafeT = 0.7 + 0.7 * rng(); strafe = -strafe; }
         const an = Math.atan2(tgt.y - a.y, tgt.x - a.x), id = (REACH[wd?.wclass] || 9) * T * 0.6, f = d > id * 1.35 ? 0.35 : d < 4 * T ? -0.6 : 0, c = Math.cos(an), s = Math.sin(an);
         if (hot) { mx = -s * strafe * 0.8 + c * f; my = c * strafe * 0.8 + s * f; if (!gm.walkable(ti(a.x + mx * 34), ti(a.y + my * 34))) { strafe = -strafe; mx = -mx; my = -my; } }
       } else if (hot && raid.t - hitT < 2 && calm < 2) { const h = !path && hideSpot(recent, 10, false, false); if (h) go(h.x, h.y); along(); st.sprint = a.stamina > 20; }
@@ -430,7 +430,7 @@ export function* steps(p, map, seed, o = {}) {
     if (raid.looting) {
       const l = raid.looting, c = l.obj; st.move.x = st.move.y = 0;
       if (l.type !== 'container' || c.searched) {
-        uiT += DT;
+        uiT += dt;
         if (uiT > (l.type === 'container' ? 1.2 : 2) + 0.65 * Math.min(8, l.grid.items.length)) {      // reading and dragging takes a while
           const k = takeFrom(l.grid, l.type === 'corpse'); S.picked += k; idle = k ? 0 : idle + 1; raid.closeLoot(); visited.add(c); if (l.type === 'corpse') S.corpses++; else if (l.type === 'container') { S.opened++; S.tiers[c.tier || 0]++; } goal = null; path = null; uiT = 0;
           trace?.('LOOT', l.type, c.kind || '', 'took', k, 'free', freeCells(), 'kg', a.weight.toFixed(1));
@@ -448,7 +448,7 @@ export function* steps(p, map, seed, o = {}) {
       if (join && (mode === 'exit' || !ps.includes(join) || off(join) < BESIDE)) { join = goal = path = null; }
       if (mode === 'loot' && !join && !hide) {
         const lag = first || ps.reduce((m, q) => (m && off(m) >= off(q) ? m : q), null);
-        if (busyAt) join = busyAt; else if (lag && off(lag) > TOGETHER) { if (first || (wait += DT) > 12) join = lag; } else wait = 0;
+        if (busyAt) join = busyAt; else if (lag && off(lag) > TOGETHER) { if (first || (wait += dt) > 12) join = lag; } else wait = 0;
         if (join) { wait = 0; goal = path = null; } else if (wait > 0 || (first && !goal && (i % 30 || !(goal = nextLoot(first))))) {      // he waits for them, or beside the first, who still has something to do
           if (!wait && off(first) > BESIDE * 1.6) join = first;
           const an = raid.t * 1.3 % 6.28; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = st.move.y = 0; path = null; yield step; continue;
@@ -478,7 +478,7 @@ export function* steps(p, map, seed, o = {}) {
     if (i % 90 === 0) { if (Math.hypot(a.x - lx, a.y - ly) < 6 && !raid.extracting) { if (++stuck > 1) { if (goal && mode === 'loot') visited.add(goal); goal = null; path = null; hide = null; stuck = 0; } } else stuck = 0; lx = a.x; ly = a.y; }
     if (raid.t < sneakT) { st.sneak = true; }
     // looks left and right on the way, and towards shots
-    lookT -= DT; if (lookT <= 0) { look = look == null ? (rng() < 0.5 ? 1 : -1) * (60 + 60 * rng()) * D : null; lookT = look == null ? 1.2 + 1.6 * rng() : 0.4 + 0.25 * rng(); }
+    lookT -= dt; if (lookT <= 0) { look = look == null ? (rng() < 0.5 ? 1 : -1) * (60 + 60 * rng()) * D : null; lookT = look == null ? 1.2 + 1.6 * rng() : 0.4 + 0.25 * rng(); }
     const face = raid.t - hitT < 4 && hitDir != null ? hitDir : null, mv = Math.hypot(mx, my) > 0.1;
     if (raid.extracting && !mv) { const an = raid.t * 1.3 % 6.28; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); }
     else if (face != null) { st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(face); st.aim.y = Math.sin(face); }
