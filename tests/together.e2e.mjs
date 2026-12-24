@@ -64,7 +64,8 @@ await c.click('.dp-coop'); await c.waitForSelector('#co-code'); await settled(c)
 await Promise.all(three.map((p) => people(p, 3)));
 const lists = await agree();
 check(lists.every((l) => l === lists[0]) && /^ナギサ まとめ役,ハヤテ 準備中,同業者\d 準備中$/.test(lists[0]), 'three in one room, one out of the list and one with the code', lists);
-await a.tap('.co-map[data-map="cape"]'); await b.tap(act('ready')); await c.click(act('ready'));
+await a.tap('.co-map[data-map="cape"]'); await Promise.all([b, c].map((p) => p.waitForFunction(() => /鴎崎検疫岬/.test(document.querySelector('.co-to').textContent))));
+await b.waitForTimeout(800); await b.tap(act('ready')); await c.click(act('ready'));                                                                // a yes counts only once he can have read what for
 await a.waitForSelector(act('go') + ':not(:disabled)'); await shots('room'); await a.tap(act('go'));
 
 // ------------------------------------------------------------------ one raid

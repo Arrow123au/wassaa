@@ -324,6 +324,10 @@ async function real(check) {
   // another copy of the save
   await ready(b); await people(a, 2, 'ready'); await b.evaluate(() => { const { G } = window.__fog; G.profile = structuredClone(G.profile); });
   check(await says(b, /セーブが変わった。もう一度準備よしを押す/) && await people(a, 2, 'busy').then(none, () => false), 'another copy of the save: the yes was one of the old one'); await ready(b); await people(a, 2, 'ready');
+  // another tab of his browser, in the same room, has said yes after him: only one of them can go (oneraid.js; what takes the turn is App.readyForRaid, which is a stand-in here)
+  const turn = (own) => b.evaluate(async (own) => { const { takeTurn } = await import('/js/core/oneraid.js'); if (own) await takeTurn(); else navigator.locks.request('fogline.turn', { steal: true }, () => new Promise(() => {})).catch(() => {}); }, own);
+  await turn(true); await b.waitForTimeout(300); check(await b.locator('.co-places li.ready').count() > 0 && !/別のタブ/.test(await text(b)), 'his own turn: nothing is said of it');
+  await turn(false); check(await says(b, /別のタブで準備した。ここで遊ぶなら、もう一度準備よしを押す/) && await people(a, 2, 'busy').then(none, () => false), 'another tab has said yes: this one is not ready any more, and it says why'); await turn(true); await ready(b); await people(a, 2, 'ready'); check(!/別のタブ/.test(await text(b)), 'and pressing once more takes the turn back');
   // the maker: his own page first, and nobody else hears of it before
   await asks(a); await asks(b); await may(a, 'later'); await a.waitForSelector(goes); await a.tap(act('go')); check(await says(a, /出撃できるか確かめている… 拠点に戻る 確かめている…/), 'the maker is asked as well'); await a.waitForTimeout(600); await a.tap(act('go'), { force: true }); await a.waitForTimeout(700);
   check(await asks(a) === 'may port' && await asks(b) === '' && /ナギサの合図を待っている/.test(await step(b)), 'once, and before anybody else is; no raid has been looked up yet');

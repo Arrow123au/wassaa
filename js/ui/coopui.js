@@ -4,6 +4,7 @@
 // by hand it waits until he wants it. He is out of the room with 「部屋を出る」, with a raid of his own, or when the page is closed.
 import { App } from '../core/app.js';
 import { converting } from '../core/keys.js';
+import { hasTurn } from '../core/oneraid.js';
 import { hasPending, isParted } from '../core/save.js';
 import { G } from '../core/state.js';
 import { esc, fmtTime } from '../core/util.js';
@@ -146,14 +147,14 @@ function depart(go, over) {
 // ------------------------------------------------------------------ what a raid for real needs of his own page
 /** The maps that he may enter: after a raid, or with another save, there may be more of them. */
 const openMaps = () => Object.keys(MAPS).filter((id) => G.profile.level >= (MAPS[id].minLevel ?? 1));
-/** The save that counts; none, while he has to choose one. */
-const mark = () => (hasPending() || isParted() ? null : G.profile);
+/** The save that counts; none, while he has to choose one, or once another tab of this browser has said yes. */
+const mark = () => (hasPending() || isParted() || !hasTurn() ? null : G.profile);
 /** What his hub says about his next raid there, for the others: two places in the list of the weathers, and whether it is certain. Never words. Asked on every beat, so it is kept for a second. */
 let known = { at: -Infinity };
 function sky(map) {
   const p = G.profile, t = clock();
   if (known.map !== map || known.p !== p || t - known.at > 1000) {
-    const { forecast, confirmed } = commsIntel(p, map), l = SKY.map((w, i) => [forecast.indexOf(w.label), i]).filter(([at]) => at >= 0).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+    const { weathers, confirmed } = commsIntel(p, map), l = weathers.map((k) => SKY.indexOf(WEATHER[k]));
     known = { at: t, map, p, u: l.length ? [l[0], l[1] ?? l[0], confirmed ? 1 : 0] : null };
   }
   return known.u;
@@ -254,7 +255,7 @@ const STEP = {
 /** What has gone wrong last. lead: only the maker can give the signal once more, all the others wait for it; v: what the room is for now */
 const NOTE = {
   turn: (n, lead, code, v) => (n.trial !== v.trial ? MODE[+v.trial][0] + 'に|変わった。|' : n.map !== v.map ? '行き先が|変わった。|' : 'まとめ役が|選び直した。|') + 'もう一度|準備よしを押す',
-  save: (n, lead) => 'セーブが|変わった。|もう一度|' + (lead ? '出撃する' : '準備よしを押す'),
+  save: (n, lead) => (hasTurn() ? 'セーブが|変わった。|もう一度|' : '別のタブで|準備した。|ここで遊ぶなら、|もう一度|') + (lead ? '出撃する' : '準備よしを押す'),
   code: () => 'コードは4文字。|0・1・I・L・O は|使わない', none: () => '部屋が見つからない。|コードを確かめる。|相手もこの画面を|開いておく', full: (n, lead, code) => '部屋 ' + code + ' は|満員', out: (n, lead, code) => '部屋 ' + code + ' は|もう出撃した。|戻るまで待つ',
   version: () => '版が違う。|どちらもページを|開き直す', line: () => 'つながらない。|少し待って、|もう一度試す', busy: (n) => (n.who && n.who.length ? folk(n.who) + 'の端末は、|いま出撃できない。|別のタブで遊んでいないか|確かめてもらう' : 'いまは出撃できない。|別のタブで遊んでいないか|確かめる'), role: (n) => 'まとめ役は|' + folk(n.who) + 'に|替わった', off: () => '出撃は取り消された',
   deaf: (n, lead) => (n.mine ? 'この端末の|返事が|届かなかった。|' : folk(n.who) + 'と|つながらない。|') + (lead ? 'もう一度出撃する' : '次の合図を待つ'), world: (n) => whom(n) + 'の|地図が|合わない。|全員がページを|開き直す',
