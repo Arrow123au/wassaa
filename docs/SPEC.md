@@ -1,6 +1,8 @@
 # FOGLINE — spec (shared contract for all contributors)
 
-> BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes (§3.7). The other three maps follow.
+> BETA 1.4 広がる三つの岸 widens the other three maps: refinery 184×152, shipyard 200×160, cape 208×160 tiles, 7 exits and 15 minutes each (§3.7).
+>
+> BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes.
 >
 > BETA 1.2 lets two to four people meet in a room and walk one map together (a trial: nothing is at stake, enemies leave people alone); see
 > `docs/SYSTEMS.md` §18. A raid alone is the same to the bit.
@@ -349,8 +351,9 @@ connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose i
 The cape keeps the 114×86 lighthouse headland in the northwest. Two eastward crossings and a tidal path south
 lead to ten districts, including a second warden stronghold at 離れ病棟. A floating bridge connects the two shores.
 The existing cable ends at a support on the east shore. The four new entries are on the western edge.
-A 900-second raid has 75–99 loose items, up to 50 strays, 3–5 per wave and five rivals. 検潮桟橋 is always open.
-水先船 calls southwest of 焼却場 with probability 0.45. The signal at 旧砲台 calls 信号船 to the rocks just east of 座礁した検疫船 in 55 seconds.
+A 900-second raid has 75–99 loose items, up to 45 strays, 3–5 per wave and five rivals. 検潮桟橋 is always open.
+水先船 calls southwest of 焼却場 with probability 0.45. The signal at 旧砲台 calls 信号船 to the rocks just east of 座礁した検疫船 in 55 seconds. `drawCapeBoat` (js/render/cape.js) draws 水先船 and 海食洞の舟 only in the raids in
+which they call, and lets 信号船 come down the coast once its lamp is lit.
 
 The later maps are harder, so they pay better: `MAP_GOODS` (`js/data/loot.js`) gives a container one more
 find the place is known for (port 30 %; refinery 95 %: catalyst, ampoules, industrial and electronic goods; shipyard always: gold bars, sea,

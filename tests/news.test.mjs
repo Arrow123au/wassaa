@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { RAID, VERSION } from '../js/config.js';
+import { VERSION } from '../js/config.js';
 import { NEWS, newsDue } from '../js/ui/news.js';
 import { newProfile, migrate } from '../js/game/profile.js';
 import { ITEMS } from '../js/data/items.js';
@@ -31,34 +31,34 @@ test('a newcomer never sees the news, a returning player once', () => {
   assert.equal(newsDue(null), false);
 });
 
-const grown = ['refinery', 'shipyard'].map((id) => MAPS[id]), beyond = (m) => ([x, y]) => x >= m.core[2] || y >= m.core[3];
+const grown = ['refinery', 'shipyard', 'cape'].map((id) => MAPS[id]), beyond = (m) => ([x, y]) => x >= m.core[2] || y >= m.core[3], row = (name) => NEWS.rows.find((r) => r[0] === name)[1];
 
 test('the numbers on the card are those of the game', () => {
-  const old = Object.values(MAPS).filter((m) => !m.timeLimit), same = (f) => { const [a, b] = grown.map(f); assert.equal(a, b, 'the card says it of both'); return a; };
-  const says = {
-    ['約' + same((m) => Math.round(10 * m.rows[0].length * m.rows.length / (m.core[2] * m.core[3])) / 10) + '倍']: NEWS.lead,
-    [same((m) => m.zones.filter((z) => beyond(m)(z.rect)).length) + 'の地区']: NEWS.lead,
-    ['どちらも' + same((m) => m.extracts.filter((e) => !beyond(m)(e.rect)).length) + 'か所から' + same((m) => m.extracts.length) + 'か所に']: text,
-    [grown.map((m) => m.name).join('と') + 'も' + same((m) => m.timeLimit / 60) + '分']: text,
-    [old.map((m) => m.name).join('と') + 'は、これまでどおり' + RAID.timeLimit / 60 + '分']: text,
-  };
-  for (const [s, where] of Object.entries(says)) assert.ok(where.includes(s), s);
+  const same = (f) => { const all = grown.map(f); assert.equal(new Set(all).size, 1, 'the card says it of all three: ' + all); return all[0]; };
+  const says = [
+    [Math.floor(Math.min(...grown.map((m) => m.rows[0].length * m.rows.length / (m.core[2] * m.core[3])))) + '倍をこえる広さ', NEWS.lead],
+    ['どこも' + same((m) => m.extracts.filter((e) => !beyond(m)(e.rect)).length) + 'か所から' + same((m) => m.extracts.length) + 'か所に', text],
+    [Object.keys(MAPS).length + 'つの出撃先のすべてが' + same((m) => m.timeLimit / 60) + '分', text],
+    ...grown.map((m) => [m.zones.filter((z) => beyond(m)(z.rect)).length + 'の地区が加わった', row(m.name)]),
+  ];
+  assert.ok(Object.values(MAPS).every((m) => m.timeLimit === grown[0].timeLimit), 'as long everywhere');
+  for (const [s, where] of says) assert.ok(where.includes(s), s);
   // and no other number stands on it that nobody checks
-  const known = Object.keys(says).join().match(/\d[\d.,]*\d|\d/g);
+  const known = says.map(([s]) => s).join().match(/\d[\d.,]*\d|\d/g);
   for (const m of (NEWS.lead + text).match(/\d[\d.,]*\d|\d/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
 });
 
-test('the card names every new district, the panels and the exits they start, and calls everything as the screens do', () => {
-  const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, '');
+test('the card names new districts, the dangerous ones and what a new panel starts, and calls everything as the screens do', () => {
   for (const m of grown) {
-    const out = beyond(m), row = NEWS.rows.find((r) => r[0] === m.name)[1], [east, south] = row.split('南に'), fresh = m.zones.filter((z) => out(z.rect));
-    for (const z of fresh) assert.ok((z.rect[1] < m.core[3] ? east : south.split('。')[0]).includes(z.name), m.name + ': ' + z.name);
+    const out = beyond(m), says = row(m.name), fresh = m.zones.filter((z) => out(z.rect)).map((z) => z.name), named = says.split('など')[0].split('、');
+    assert.ok(NEWS.lead.includes(m.name) && named.length >= 4 && named.every((n) => fresh.includes(n)), m.name + ': ' + named);
     const [was, now] = [false, true].map((n) => m.zones.filter((z) => z.tier >= 3 && out(z.rect) === n));
-    assert.deepEqual([was.length, now.length], [1, 1]); assert.ok(row.includes(now[0].name + 'は、' + was[0].name + 'と並ぶ危険な場所'), m.name + ': where it is dangerous');
-    const ex = m.extracts.find((e) => e.kind === 'switch' && out(e.rect)), panel = m.switches.find((s) => s.id === ex.switchId), at = m.zones.find(({ rect: [x, y, w, h] }) => panel.x >= x && panel.x < x + w && panel.y >= y && panel.y < y + h);
-    assert.ok(text.includes(at.name + 'の' + panel.name + 'を起動すると、' + ex.name + 'が' + (ex.stands ? '動く' : '迎えに来る')), at.name + ', ' + panel.name + ', ' + ex.name);
+    assert.deepEqual([was.length, now.length], [1, 1]); assert.ok(says.includes(now[0].name + 'は、' + was[0].name + 'と並ぶ危険な場所'), m.name + ': where it is dangerous');
+    const ex = m.extracts.filter((e) => e.kind === 'switch' && out(e.rect)), panels = m.switches.filter((s) => out([s.x, s.y]));
+    assert.deepEqual([ex.length, panels.length, ex[0].switchId], [1, 1, panels[0].id]);
+    assert.ok(row('脱出地点').includes(ex[0].stands ? 'では' + ex[0].name + 'が動き' : 'には' + ex[0].name), ex[0].name);
   }
-  assert.ok(read('js/ui/deployui.js').includes('脱出地点'));
+  assert.ok(fs.readFileSync(new URL('../js/ui/deployui.js', import.meta.url), 'utf8').replace(/\|/g, '').includes('脱出地点'));
 });
 
 test('what the page says of itself to those who search is true', () => {
