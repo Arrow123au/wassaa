@@ -40,9 +40,11 @@ function target(w, { by = 1, m = 6, f = 'stray', hp, armor, helmet = null, tame 
   });
   return i;
 }
-/** He stays where he is, and turns on nobody. */
+/** He stays where he is ... */
+const stay = (a) => { for (const k of ['x', 'y']) { const at = a[k]; Object.defineProperty(a, k, { get: () => at, set() {}, configurable: true, enumerable: true }); } };
+/** ... and turns on nobody. */
 function hold(raid, a) {
-  for (const k of ['x', 'y']) { const at = a[k]; Object.defineProperty(a, k, { get: () => at, set() {}, configurable: true, enumerable: true }); }
+  stay(a);
   Object.defineProperty(raid, 'quiet', { get: () => 1, set() {}, configurable: true });
 }
 /** Hands that aim at somebody and shoot as long as `on()` says so. */
@@ -230,7 +232,7 @@ test('whoever takes over knows how much everybody has done, and when the next on
 // ---------------------------------------------------------------- how the enemies take it
 test('an enemy turns on a mate who hits him as on me, and a round that staggers, slows or only passes does so over there', () => {
   const w = pages(2, { map: 'refinery', net: { latency: 100 } }), i = target(w, { hp: 900, armor: null, tame: false }), [h, g] = w.pages, a = h.raid.enemies[i];
-  h.raid.actors = h.raid.actors.filter((x) => x.kind === 'player' || x === a); w.run(0.6); a.aim = a.face = 0; a.brain.state = 'patrol'; a.brain.tgt = null;
+  stay(a); h.raid.actors = h.raid.actors.filter((x) => x.kind === 'player' || x === a); w.run(0.6); a.aim = a.face = 0; a.brain.state = 'patrol'; a.brain.tgt = null;
   let at = null, saw = null; on('hit', (e) => { if (w.page === h && e.target === a) at ??= w.now(); });
   g.bot = shoots((r) => r.enemies[i], (p, e) => e.dealt[1] < 60); w.run(3, (p) => { if (p === h && at !== null && a.brain.tgt === h.raid.party[1]) saw ??= w.now() - at; });
   assert.ok(saw !== null && saw < 1.2, 'he knows who it was: ' + saw);

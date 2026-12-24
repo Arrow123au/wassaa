@@ -9,7 +9,7 @@ import { TRAITS } from '../js/data/traits.js';
 import { allItems } from '../js/game/inventory.js';
 import { partFits } from '../js/game/gun.js';
 import { beginRaid, newProfile } from '../js/game/profile.js';
-import { decode, encode } from '../js/net/codec.js';
+import { decode, encode, FOES } from '../js/net/codec.js';
 import { worldHash } from '../js/raid/party.js';
 import { Raid } from '../js/raid/raid.js';
 
@@ -92,6 +92,13 @@ test('who is gone is not looked for any more: the patrols are as large as for th
     const had = r.spawned, at = r.strayPoints[0]; r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T)); r.t = r.nextReinforce; r.updateReinforcements(); sizes.push(r.enemies.slice(had).filter((a) => a.faction === 'warden').length);
   }
   assert.deepEqual(sizes, [4, 3, 2, 1].map((n) => COOP.patrol[n]));
+});
+
+test('the longest raid of four does not bring more enemies than the line has numbers for', () => {
+  for (const map of PLACES) {
+    const r = start(map, 11, { party: 4 }), waves = 1 + Math.floor((r.timeLimit - 90 - RAID.reinforceFirst[0]) / (RAID.reinforceEvery[0] * COOP.wave[4])), most = r.settled + waves * (1 + (r.map.def.wave || [1, 2])[1] + COOP.patrol[4]);
+    assert.ok(most <= FOES, `${map}: ${r.settled} at first, up to ${most} after ${waves} waves`);
+  }
 });
 
 test('who falls is not yet dead: nothing is counted and nothing is to be had from him, until it is said; or he stands up again', () => {
