@@ -295,7 +295,7 @@ async function run(width, height, how) {
   check(D + '出撃: nothing to restock is said quietly', dep.resup[0] === '補充済み' && dep.resup[1], dep.resup);
   await rules('出撃 Lv 1');
 
-  // which map, every way out of it with what it asks for, go: one view on every map, with and without the row 仲間と歩く, also when the 支給品 box takes its share, and on
+  // which map, every way out of it with what it asks for, go: one view on every map, with and without the row 仲間と出撃, also when the 支給品 box takes its share, and on
   // the phones between the sizes above. The buttons carry all they ever have to: danger, running jobs, a rumour
   const near = notch ? [[812, 375], [852, 393], [844, 340]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667], [360, 780]] : width === 667 ? [[667, 331], [812, 325]] : [];
   for (const [w, h] of [...near, [width, height]]) {

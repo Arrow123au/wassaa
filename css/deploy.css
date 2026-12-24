@@ -385,7 +385,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .rm-up .dp-choice { font-size: 15px; }
 .rm-up .dp-go { min-height: 62px; }
 
-/* ---------------------------------------------------------------- 仲間と歩く (coopui.js), only there with a line to others (.crew): above 出撃する; on a phone
+/* ---------------------------------------------------------------- 仲間と出撃 (coopui.js), only there with a line to others (.crew): above 出撃する; on a phone
    lying down, where that column has nothing to spare, above the gear */
 .dp.crew { grid-template-rows: minmax(0, 1fr) auto auto; }
 .dp.crew .dp-left { grid-row: 1 / span 3; }
@@ -399,7 +399,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 @media (max-height: 680px) { @container (max-width: 479px) { .rm-lg .dp.crew .dp-ex-wrap .dp-sub { display: none; } .rm-lg .dp.crew .dp-map-body { --pic: 26cqw; } } }   /* the smallest tablet lying in a browser: the heading and a part of the picture make room for what the radio knows */
 @container (min-width: 480px) { .dp.crew .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 609px, 145px)); } }   /* the row takes its share of the height */
 @container (min-width: 600px) { .dp.crew .dp-map-body { --pic: min((100cqw - 320px) * .75, max(100 * var(--vh) - 609px, 145px), 240px); } }
-@media (orientation: portrait) { @container (max-width: 419px) {   /* upright phones: time and weather share a line where both fit; beside 仲間と歩く the picture and the heading make room for what the radio knows */
+@media (orientation: portrait) { @container (max-width: 419px) {   /* upright phones: time and weather share a line where both fit; beside 仲間と出撃 the picture and the heading make room for what the radio knows */
   .dp-look .dp-facts > :is(:nth-child(3), :nth-child(4)) { display: inline-block; margin-right: 10px; }
   .dp.crew .dp-map-body { --pic: max(66px, 22cqw); }
   .dp.crew .dp-ex-wrap .dp-sub { display: none; }
