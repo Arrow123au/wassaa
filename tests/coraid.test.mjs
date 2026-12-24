@@ -318,7 +318,8 @@ test('and when it stays away he goes on alone, for good', () => {
   assert.deepEqual(w.told(1), ['cut', 'solo']); assert.ok(b.raid.line.state === 'alone' && b.co.alone && b.co.solitary && b.raid.world === 'own' && b.raid.party[0].left && b.raid.pace === 1);
   assert.deepEqual(w.told(0), ['lost 1']); w.run(40); assert.deepEqual(w.told(0), ['lost 1', 'alone']);
   b.room.cut(false); w.run(3); assert.deepEqual(w.told(1), ['cut', 'solo'], 'nobody comes back into it'); assert.ok(b.raid.party[0].left && b.co.settled);
-  const x = b.raid.player.x; w.run(3); assert.ok(b.raid.state === 'play' && b.raid.player.x !== x && a.raid.state === 'play');
+  const { x, y } = b.raid.player; w.run(3);      // both, not x alone: he may just be walking along a wall
+  assert.ok(b.raid.state === 'play' && a.raid.state === 'play' && Math.hypot(b.raid.player.x - x, b.raid.player.y - y) > 30, 'he walks on: ' + Math.hypot(b.raid.player.x - x, b.raid.player.y - y));
 });
 
 test('a page that has slept without saying so throws nobody back into its old world', () => {
