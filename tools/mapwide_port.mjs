@@ -152,7 +152,7 @@ function brick({ fill, building, gaps, scatter, decal, prop, lamp, patrol }) {
   prop('clock',143,65,2,2,'H'); prop('gatepost',147,65,2,2,'H');
   decal('cart',135,47,3,5); decal('cart',150,51,4,5);
   lamp(123,50,'s'); lamp(149,62,'s'); lamp(164,50,'s');
-  patrol([[135,48,2],[156,57,2]],[[161,46,1]]);
+  patrol([[135,48,2],[156,57,2]],[[161,46,2]]);
 }
 
 // D. Two offset insulated sheds. The three clear aisles do not line up with the doors.
@@ -359,7 +359,7 @@ function silo({ building, gaps, scatter, disc, fill, lamp, prop, decal, patrol }
   });
   decal('warning',172,138,6,10);
   lamp(148,153,'n'); lamp(174,142,'w');
-  patrol([[149,149,2]],[[148,156]],[[165,149]]);
+  patrol([[149,149,2]],[[148,156,2]],[[165,149]]);
 }
 
 // L. Upright iron buoys on ring stands. The chipped ochre ones have not been repainted.
@@ -402,7 +402,7 @@ function redlight({ building, gaps, scatter, fill, disc, prop, decal, lamp, patr
     K:[[199,135],[210,152]], L:[[193,147],[200,139]], F:[[196,139],[189,139]], M:[[189,147]], W:[[195,144]], S:[[200,147]],
   });
   lamp(197,138,'n'); lamp(188,145,'w'); lamp(212,148,'s');
-  patrol([[197,141,2]],[],[[205,148]]);
+  patrol([[197,141,2]],[[198,145,2]],[[205,148]]);
 }
 
 // Parked vehicles and freight interrupt the long unbroken lanes along the two shores.
