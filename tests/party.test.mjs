@@ -13,7 +13,7 @@ import { counts, entryPlaces, nearest, searched, stillIn, watched, worldHash } f
 import { Raid } from '../js/raid/raid.js';
 import { updateBullets } from '../js/raid/combat.js';
 import { interactSignal, signalInteraction, signalTarget, updateSignal } from '../js/raid/signal.js';
-import { updateSupply } from '../js/raid/supply.js';
+import { land, updateSupply } from '../js/raid/supply.js';
 import { updateThrown } from '../js/raid/throw.js';
 import { handTrait } from '../js/raid/traits.js';
 import { drawSignal } from '../js/render/signal.js';
@@ -298,8 +298,8 @@ test('the supply crate lands near one of them, out of sight of all, and waits wh
   for (const k of ['down', 'away', 'left', 'dead']) { const [q, , he] = apart('port', 1); he.doing = 'exit'; he[k] = true; assert.ok(drop(q), 'nobody waits for him who is ' + k); }
   s.phase = 'receiving'; mate.x = s.radio.x; mate.y = s.radio.y; assert.equal(drop(r), null);
   s.phase = 'idle'; r.world = 'shown'; assert.equal(drop(r), null, 'where it lands is decided where the enemies think'); r.world = 'own';
-  const d = drop(r), calls = (world) => { const at = d.t = d.callAt; r.world = world; updateSupply(r, DT); return d.callAt > at; };
-  assert.deepEqual([calls('shown'), calls('own')], [false, true], 'and who is called to it');
+  const d = drop(r), calls = (world) => { const n = d.called.size; d.t = d.callAt; r.world = world; run(r, DT); return d.called.size - n; }; run(r, DT);
+  assert.deepEqual([calls('shown'), calls('own')], [0, 1], 'and who is called to it');
 });
 
 test('the receiver runs as long as anybody is with it, and looks like it; whoever is not learns nothing from it', () => {
@@ -341,6 +341,17 @@ test('how far the receiver is, is one thing for all; that the case is open is kn
     s.phase = told; const goal = signalTarget(s); r.end('extracted'); return [s.phase, goal === s.cache, r.result.recordingId];
   };
   assert.deepEqual([home(false, 'secured'), home(true, 'located'), home(false, 'located')], [['located', true, null], ['secured', false, 'roll'], ['located', true, null]]);
+});
+
+test('whoever takes the world over goes on in time: in his first second nobody comes, no second crate, no crowd is called to it', () => {
+  for (const map of PLACES) {
+    const [host, r] = [0, 1].map((seat) => { const q = start(map, 5, { party: 2, seat }); q.t = q.supplyDropAt; q.timeLeft = q.timeLimit - q.t; return q; });
+    const crate = ({ map: m, supplyDrop: d }) => [d.x, d.y, m.walkable(d.tx, d.ty), things(d.container.grid.items.map((e) => e.it))];
+    updateSupply(host, DT); r.world = 'shown'; run(r, 1); assert.equal(r.supplyDrop, null);
+    land(r, host.supplyDrop.tx, host.supplyDrop.ty); assert.deepEqual(crate(r), crate(host), map + ': it lands where the other page says, with the same things');
+    const n = r.actors.length, now = () => [r.actors.length - n, r.supplyDrop.called.size, r.containers.filter((c) => c.kind === 'supply').length]; r.supplyDrop.calls = 3;
+    run(r, 40); assert.deepEqual(now(), [0, 0, 1], map); r.world = 'own'; run(r, 1); assert.deepEqual(now(), [0, 0, 1], map);
+  }
 });
 
 test('a mate is heard where he is; nothing of his shakes my screen or my hands', async () => {

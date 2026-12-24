@@ -46,10 +46,9 @@ function landingSite(raid) {
   return best;
 }
 
-function land(raid) {
-  const site = landingSite(raid);
-  if (!site) return null;
-  const { map } = raid, { tx, ty, x, y } = site, rng = rowOf(raid.seed, CONTENT);   // however many spots were looked at before
+/** It comes down on this tile, with the same things in it on every page. One that only shows the world is told the tile and the moment. */
+export function land(raid, tx, ty) {
+  const { map } = raid, x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE, rng = rowOf(raid.seed, CONTENT);   // however many spots were looked at before
   const grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
   for (const it of rollSupplyDrop(rng, map.def.minLevel ?? 1)) autoPlace(grid, it);
   rng.shuffle(grid.items);   // reveal order
@@ -67,7 +66,6 @@ function land(raid) {
   raid.emitNoise(x, y, SUPPLY.noise, 'supply', null);
   emit('supply_drop', { drop: raid.supplyDrop });
   emit('toast', { msg: '赤い発炎筒が灯った。封鎖物資箱を地図に記録', kind: 'info' });
-  return raid.supplyDrop;
 }
 
 /**
@@ -88,15 +86,19 @@ export function supplyState(drop) {
   return c.searched && !c.grid.items.length ? 'empty' : drop.active ? 'burning' : 'out';
 }
 
-/** Where and when it lands and who is called to it is decided where the enemies think. Its light burns on every page, and everybody finds it for himself. */
+/**
+ * Where and when it lands and who is called to it is decided where the enemies think. Its light burns on every page, and everybody finds it
+ * for himself. The clocks run on every page too: whoever takes the world over goes on in time and does not call them all at once.
+ */
 export function updateSupply(raid, dt) {
   if (raid.state !== 'play') return;
   const d = raid.supplyDrop, world = raid.world === 'own';
   if (!d) {
     // One thing at a time: it waits for the extraction countdown and for a runner who is listening to the radio.
     if (!world || raid.t < raid.supplyDropAt || raid.extracting || raid.party.some((p) => busy(p, 'exit')) || listening(raid)) return;
-    if (raid.timeLeft < SUPPLY.minLeft || !raid.extracts.length) raid.supplyDropAt = Infinity;
-    else if (!land(raid)) raid.supplyDropAt = raid.t + 3;   // no fitting spot around the people right now
+    if (raid.timeLeft < SUPPLY.minLeft || !raid.extracts.length) { raid.supplyDropAt = Infinity; return; }
+    const site = landingSite(raid);
+    if (site) land(raid, site.tx, site.ty); else raid.supplyDropAt = raid.t + 3;   // no fitting spot around the people right now
     return;
   }
   d.t += dt;
@@ -104,5 +106,5 @@ export function updateSupply(raid, dt) {
   if (d.t >= SUPPLY.burn || supplyState(d) === 'empty') { d.active = d.container.burning = false; return; }
   const p = raid.player;
   if (!d.reached && (raid.looting?.obj === d.container || (dist2(p.x, p.y, d.x, d.y) < (4 * TILE) ** 2 && raid.los(p.x, p.y, d.x, d.y)))) d.reached = true;
-  if (world && d.calls > 0 && d.t >= d.callAt) { d.callAt += SUPPLY.callEvery; call(raid, d); }
+  if (d.calls > 0 && d.t >= d.callAt) { d.callAt += SUPPLY.callEvery; if (world) call(raid, d); }
 }

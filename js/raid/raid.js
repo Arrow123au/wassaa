@@ -370,7 +370,7 @@ export class Raid {
     this.updateLooting(dt);
     this.updateExtract(dt);
     this.updateSwitchExtracts();
-    if (world) this.updateReinforcements();
+    this.updateReinforcements();
     updateSupply(this, dt);
     if (this.timeLeft <= 0 && this.state === 'play') this.updateTide(dt);
   }
@@ -786,10 +786,11 @@ export class Raid {
     });
   }
 
+  /** The clock runs on every page: whoever takes the world over must not send in his first step what was due long ago. */
   updateReinforcements() {
     if (this.t < this.nextReinforce || !this.strayPoints.length) return;
     this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]);
-    if (this.timeLeft < 90) return;
+    if (this.world !== 'own' || this.timeLeft < 90) return;
     const md = this.map.def, people = stillIn(this), away = (sp) => people.every((p) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900);
     // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own. A wide map says how many it keeps up.
     const entries = this.countAlive('rival') >= (md.rivals || 1) ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
