@@ -143,7 +143,7 @@ check((await b.evaluate(() => window.__fog.G.profile.settings.shake)) === !hapti
 
 // ------------------------------------------------------------------ for real: one save, two devices
 const at2 = (p) => p.evaluate(() => { const { stats: s, inRaid, xp } = window.__fog.G.profile; return { raids: s.raids, together: s.party.raids, xp, inRaid: !!inRaid }; }), lying = () => JSON.parse(JSON.parse(store.get(DOC)).json);
-await a.waitForFunction(() => window.__fog.G.raid === null, null, { timeout: 30000 }); await a.waitForSelector('.co-how', { timeout: 30000 }); await a.waitForTimeout(3000); await settled(a);
+await a.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 3; }); await a.waitForSelector('.co-how', { timeout: 30000 }); await a.waitForTimeout(3000); await settled(a);
 await a.locator(act('leave')).click(); if (await a.locator(act('out')).count()) await a.locator(act('out')).click(); await a.waitForSelector('#co-name'); await a.locator('.coop [data-close]').click(); await a.waitForTimeout(2500);
 const start = [await at2(a), await at2(b)];
 await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await settled(a); await a.tap('.co-kind.real'); await a.tap('.co-map[data-map="port"]');
