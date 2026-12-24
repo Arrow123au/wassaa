@@ -198,8 +198,8 @@ test('what his hands do: the word beside his name, and the sounds that belong to
   r.emitNoise(p.x, p.y, 500, 'loot', w.mate(0, 1));
   w.run(1);
   assert.deepEqual(heard.map((x) => x[0]), ['loot', 'force', 'heal'], 'only what the other page cannot make itself, and only mine');
-  r.looting = { type: 'container', obj: {}, grid: { items: [] } }; r.updateLooting = () => {}; w.run(0.5);
-  assert.ok(m.doing === 'search' || !r.looting, m.doing);
+  r.signal.phase = 'receiving'; p.x = r.signal.radio.x; p.y = r.signal.radio.y; w.run(0.6); assert.equal(m.doing, 'radio');
+  r.looting = { type: 'container', obj: {}, grid: { items: [] } }; r.updateLooting = () => {}; w.run(0.5); assert.equal(m.doing, 'search');
 });
 
 test('every shot and every throw is there once, where he stands and where he aims', () => {

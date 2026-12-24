@@ -65,11 +65,10 @@ let parts = { World: Still, packWorld: (raid) => ({ t: raid.t, foes: [], later: 
 export const fetchWorld = () => (asked ??= import('./coworld.js').then((m) => { parts = m; }, () => { asked = null; }));
 
 // ------------------------------------------------------------------ what goes out
-/** What I am busy with, as a word of ME.act. The receiver first: that I have started it the host learns only from this. */
+/** What I am busy with, as a word of ME.act. The receiver last: one can do anything beside it, but who only stays there has his reason. */
 function actOf(raid) {
   const p = raid.player;
-  if (raid.signal?.phase === 'receiving' && inSignalRange(raid)) return 'radio';
-  return p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : '';
+  return p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : raid.signal?.phase === 'receiving' && inSignalRange(raid) ? 'radio' : '';
 }
 const lifeOf = (raid) => (raid.player.dead ? 'dead' : raid.result ? 'out' : raid.player.down ? 'down' : 'up');
 const silenced = (w) => !!w && !!gunDef(w).sup;
