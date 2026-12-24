@@ -1,7 +1,7 @@
 // node --test tests/hub.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ph, tx } from '../js/ui/dialog.js';
+import { nm, ph, tx } from '../js/ui/dialog.js';
 import { signalJournal } from '../js/ui/signals.js';
 import { RECORDINGS } from '../js/data/signals.js';
 import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
@@ -50,6 +50,13 @@ test('labels: a number keeps its word, an item its type, a quoted name its parti
   assert.deepEqual(kept(ph('いま受けられる依頼はない。|Lv 5 で次の依頼が開く。')), ['Lv 5']);
   assert.deepEqual(kept(ph('品揃えが増えた：ワスプ SMG・ケストレル AR ほか17点')), ['ワスプ SMG', 'ケストレル AR']);
   assert.deepEqual(kept(ph('1回の出撃で|60,000 CR分の|戦利品を|持ち帰る')), ['60,000 CR']);
+});
+
+test('item names: a line never ends inside a word, and a long word in katakana has a seam', () => {
+  const cut = (s) => nm(s).replace(/<wbr>/g, '|').replace(/<[^>]+>/g, '');
+  for (const s of ['リュウキュウ|コノハズク 雲76', 'ハイイロ|ミズナギドリ 丘68', 'アシナガ|ウミツバメ 群9', 'かつぎ屋の|荷のせ帽', '鴎崎の|灯台のれん', '灯台下の|のぞき肩', '潮草の|しのび笠', '船長の|手のひら|望遠鏡', '石干しの|小ダイ',
+    'のり塩いも揚げ', '6.8mm 軟頭弾「桃のほお」', '12ga 大粒弾「五つ浮き」']) assert.equal(cut(s.replace(/\|/g, '')), s);
+  for (const d of Object.values(ITEMS)) assert.doesNotMatch(cut(d.name), /[ァ-ヶー]{9}/, 'nm() in js/ui/dialog.js needs a seam for this name');
 });
 
 test('running text: unchanged, its last word and katakana words stay in one piece', () => {

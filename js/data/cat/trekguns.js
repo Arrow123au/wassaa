@@ -141,29 +141,29 @@ export default [
     a9_tk_cork | 9mm 軽弾「木の栓」 | 木の栓 | kg_case.2 #8d663f #a8c2ba *hex | 19 | 1 | 手にやさしい木の印。傷は開きやすいが、厚い布の前で止まる。 | cal=9mm dmg=30 pen=2 ad=8 acc=-12 rec=-19 spd=-21 frag=19 tr=#e3c497 kg=.012
     a545_tk_horn | 5.45mm 古い弾「夕の笛」 | 夕の笛 | kg_clip.1 #6c5147 #dab16e *note | 32 | 1 | 古い倉で拾い集めた細い弾。よくまとまるが、音が耳に残り、詰まる物も多い。 | cal=545 dmg=33 pen=17 ad=25 jam=126 noi=18 acc=16 tr=#ffca7a kg=.01
     a45_tk_stone | 11.4mm 重弾「焼き石」 | 焼き石 | kg_case.0 #9a5141 #eed6ae *flame | 41 | 1 | 傷を広げる赤土色の頭。遠くへ行く足は遅く、手元の跳ねは強い。 | cal=45 dmg=39 pen=10 ad=16 rec=21 spd=-26 frag=19 jam=80 tr=#efa172 kg=.022
-    a127_tk_tide | 12.7mm 押し弾「大うねり」 | 大うねり | kg_clip.2 #668d9c #e5dfbe *wave | 640 | 2 | 重さで押し返すふくらんだ頭。防具は抜きにくく、こちらの肩も揺れる。 | cal=127 dmg=161 pen=32 ad=66 rec=30 jam=73 acc=-14 frag=18 stop=1 tr=#ffc887 kg=.114
+    a127_tk_tide | 12.7mm 押し弾「大うねり」 | うねり | kg_clip.2 #668d9c #e5dfbe *wave | 640 | 2 | 重さで押し返すふくらんだ頭。防具は抜きにくく、こちらの肩も揺れる。 | cal=127 dmg=161 pen=32 ad=66 rec=30 jam=73 acc=-14 frag=18 stop=1 tr=#ffc887 kg=.114
     a86_tk_cork | 8.6mm 重弾「沖の実」 | 沖の実 | kg_case.2 #ad6455 #3d3c39 *flower | 260 | 2 | 丸い実のような先が傷を広げる。重くて遅く、硬い板に弱い。 | cal=86 dmg=105 pen=27 ad=58 frag=23 spd=-36 jam=68 tr=#eeafa6 kg=.045
     a68_tk_pine | 6.8mm 曳光弾「松あかり」 | 松明り | kg_clip.1 #385d55 #cf9260 *leaf | 75 | 2 | 赤い筋が当たった先を知らせる。続けて撃つと古い油が引っかかる。 | cal=68 dmg=48 pen=28 ad=59 rec=26 lit=1 jam=93 tr=#e27c5e kg=.016
     a357_tk_boat | 9.1mm 軽弾「笹舟」 | 笹舟 | kg_case.1 #416e8c #e5ceab *ship | 46 | 2 | 手元の跳ねが小さく、薄い板を通る。砂が混じった箱には詰まりやすい物がある。 | cal=357 dmg=40 pen=20 ad=34 rec=-25 jam=120 spd=-18 tr=#eadfbd kg=.014
     a57_tk_frost | 5.7mm 静音弾「朝もや」 | 朝もや | kg_case.0 #9eaaae #665030 *moon | 73 | 2 | 傷口を広げる柔らかな頭。音は遠くに届かないが、腕には重い。 | cal=57 dmg=34 pen=9 ad=28 frag=21 rec=17 noi=-25 tr=#ce9d83 kg=.008
-    a12_tk_float | 12ga 大粒弾「五つ浮き」 | 五つ浮き | kg_clip.3 #447a73 #e3d7a9 *ring | 66 | 2 | 五つの大粒が遠くまでまとまる。手元に残る反動は大きい。 | cal=12g dmg=26 n=5 pen=12 ad=19 full=7 half=17 min=.25 rec=26 acc=17 spd=-28 tr=#d3ac7e kg=.039
+    a12_tk_float | 12ga 大粒弾「五つ浮き」 | 五つ浮 | kg_clip.3 #447a73 #e3d7a9 *ring | 66 | 2 | 五つの大粒が遠くまでまとまる。手元に残る反動は大きい。 | cal=12g dmg=26 n=5 pen=12 ad=19 full=7 half=17 min=.25 rec=26 acc=17 spd=-28 tr=#d3ac7e kg=.039
     a762s_tk_plank | 7.62mm短 重弾「渡り板」 | 渡り板 | kg_case.2 #335965 #cea37c *anchor | 54 | 2 | 一発の重みで姿勢を崩す。塩をかぶった古い箱は、手入れした銃にも詰まる。 | cal=762s dmg=64 pen=13 ad=34 spd=-32 stop=1 jam=105 rec=18 tr=#dca26d kg=.017
     a556_tk_shade | 5.56mm 静音弾「木かげ」 | 木かげ | kg_clip.0 #55604d #d8aa5d *leaf | 62 | 2 | 音を落とした細い弾が一点に集まる。動く物を追うには足が遅い。 | cal=556 dmg=41 pen=23 ad=24 noi=-26 spd=-38 acc=21 tr=#f9b96e kg=.012
-    a68_tk_dawn | 6.8mm 軟頭弾「桃のほお」 | 桃のほお | kg_case.3 #795b6b #ecc170 *flower | 72 | 3 | 傷を開く柔らかな先で反動も小さい。遠くから撃つとあちこちに散る。 | cal=68 dmg=73 pen=21 ad=45 rec=-16 acc=-22 jam=-57 frag=18 tr=#ee8995 kg=.015
+    a68_tk_dawn | 6.8mm 軟頭弾「桃のほお」 | 桃の頬 | kg_case.3 #795b6b #ecc170 *flower | 72 | 3 | 傷を開く柔らかな先で反動も小さい。遠くから撃つとあちこちに散る。 | cal=68 dmg=73 pen=21 ad=45 rec=-16 acc=-22 jam=-57 frag=18 tr=#ee8995 kg=.015
     a22_tk_glow | 5.6mm 曳光弾「水の星」 | 水の星 | kg_clip.1 #5e7684 #91bbae *star4 | 20 | 3 | 緑の光が一つ残る。狙いどおりに飛ぶ軽い弾だが、鎧までは抜けない。 | cal=22 dmg=25 pen=8 ad=12 acc=19 rec=-26 lit=1 tr=#97ecbc kg=.003
     a57_tk_reed | 5.7mm 硬芯弾「笹の先」 | 笹の先 | kg_case.3 #92996c #354d42 *arrow | 89 | 3 | 細く硬い芯がすぐに向こうへ届く。反動で次の一発は散りやすい。 | cal=57 dmg=24 pen=31 ad=54 acc=-17 spd=24 jam=-66 rec=18 tr=#c9f3da kg=.006
     a20_tk_jet | 20ga 一粒弾「川原石」 | 川原石 | kg_clip.3 #536065 #d58b67 *mount | 116 | 3 | 丸い弾が一つ、狙った先で相手をよろめかせる。こちらにも強く響く。 | cal=20g dmg=68 pen=20 ad=48 stop=1 rec=23 acc=20 noi=13 tr=#e7a186 kg=.032
     a45_tk_loom | 11.4mm 曳光弾「糸車」 | 糸車 | kg_case.1 #ad6455 #3d3c39 *gear | 78 | 3 | 傷を開く丸い頭が光の糸を引く。手首が跳ね、板にはすぐ止められる。 | cal=45 dmg=61 pen=5 ad=29 rec=26 lit=1 frag=28 jam=-47 tr=#f7a26b kg=.021
-    a545_tk_gull | 5.45mm 静音弾「冬ごもり」 | 冬ごもり | kg_clip.0 #49637b #e8bd74 *bird | 103 | 3 | 冷えた朝でも詰まりにくく、音も小さい。向こうへ届くのは一息あとだ。 | cal=545 dmg=48 pen=27 ad=51 acc=19 spd=-31 jam=-64 noi=-20 tr=#b4cfec kg=.011
+    a545_tk_gull | 5.45mm 静音弾「冬ごもり」 | 冬眠 | kg_clip.0 #49637b #e8bd74 *bird | 103 | 3 | 冷えた朝でも詰まりにくく、音も小さい。向こうへ届くのは一息あとだ。 | cal=545 dmg=48 pen=27 ad=51 acc=19 spd=-31 jam=-64 noi=-20 tr=#b4cfec kg=.011
     a762_tk_sail | 7.62mm 曳光弾「帆の上」 | 帆の上 | kg_case.3 #607652 #dcc48f *ship | 97 | 3 | 光の筋が先に走り、防具を深く削る。古い底のせいで時々止まる。 | cal=762 dmg=61 pen=29 ad=74 rec=21 lit=1 spd=32 jam=55 tr=#edf2b2 kg=.026
     a127_tk_salt | 12.7mm 静音弾「潮の間」 | 潮の間 | kg_clip.2 #335965 #cea37c *wave | 910 | 3 | 重い口径なのに音も肩の揺れも小さい。走る人を追うには弾が遅い。 | cal=127 dmg=133 pen=52 ad=75 noi=-26 spd=-32 rec=-21 acc=15 tr=#9ee6df kg=.112
     a86_tk_red | 8.6mm 押し弾「赤い波」 | 赤い波 | kg_clip.0 #9a5141 #eed6ae *drop | 800 | 4 | 当たった相手の姿勢を崩し、傷を深くする。重みがそろわず遠くでは散りやすい。 | cal=86 dmg=109 pen=45 ad=55 frag=30 acc=-26 stop=1 rec=21 tr=#df9982 kg=.051
     a68_tk_flint | 6.8mm 硬芯弾「火打ち」 | 火打ち | kg_clip.2 #b57b45 #3f5359 *bolt | 238 | 4 | 硬い板を抜いて目印を残す。青い光より遅れて大きな音が響く。 | cal=68 dmg=52 pen=52 ad=80 rec=18 noi=20 spd=36 lit=1 tr=#a3d0fb kg=.018
-    a357_tk_moor | 9.1mm 静音弾「舟つなぎ」 | 舟つなぎ | kg_case.0 #385d55 #cf9260 *anchor | 130 | 4 | 小さな音で足元を揺らす重い弾。まっすぐ飛んでも動く物には遅れが出る。 | cal=357 dmg=55 pen=19 ad=44 stop=1 spd=-35 noi=-32 rec=-18 jam=-48 tr=#dfbfde kg=.015
+    a357_tk_moor | 9.1mm 静音弾「舟つなぎ」 | つなぎ | kg_case.0 #385d55 #cf9260 *anchor | 130 | 4 | 小さな音で足元を揺らす重い弾。まっすぐ飛んでも動く物には遅れが出る。 | cal=357 dmg=55 pen=19 ad=44 stop=1 spd=-35 noi=-32 rec=-18 jam=-48 tr=#dfbfde kg=.015
     a12_tk_scale | 12ga 散弾「魚のうろこ」 | うろこ | kg_clip.3 #8d9f92 #613f43 *fish | 153 | 4 | うろこ形の粒が十一。散らずに遠くへ走るが、一度撃つと肩が浮く。 | cal=12g dmg=13 n=11 pen=15 ad=20 full=6 half=22 min=.32 acc=14 spd=28 rec=25 frag=20 tr=#ffc480 kg=.041
     a762s_tk_rail | 7.62mm短 押し弾「鉄の輪」 | 鉄の輪 | kg_case.1 #8a7947 #363d49 *gear | 220 | 4 | よくそろった先が防具を傷め、姿勢を崩す。硬い輪がこちらの腕にも響く。 | cal=762s dmg=58 pen=34 ad=77 acc=24 rec=21 jam=-62 stop=1 tr=#f0d88b kg=.019
     a127_tk_beacon | 12.7mm 曳光弾「大灯台」 | 大灯台 | am_big.2 #c69f57 #435a48 *bolt | 1800 | 5 | 厚い板の先に明るい印を残す。反動も大きく、続けるとまとまりを欠く。 | cal=127 dmg=142 pen=59 ad=95 spd=29 lit=1 stop=1 rec=32 acc=-18 tr=#e8fb93 kg=.12
-    a86_tk_ice | 8.6mm 硬芯弾「海の氷柱」 | 海の氷柱 | am_big.8 #416e8c #e5ceab *star4 | 900 | 5 | 氷のように透けた印がしばらく残る。厚い物にもよく通るが、撃つ肩は痛む。 | cal=86 dmg=93 pen=57 ad=82 jam=-66 lit=1 acc=20 rec=25 tr=#ffb3a2 kg=.044
+    a86_tk_ice | 8.6mm 硬芯弾「海の氷柱」 | 氷柱 | am_big.8 #416e8c #e5ceab *star4 | 900 | 5 | 氷のように透けた印がしばらく残る。厚い物にもよく通るが、撃つ肩は痛む。 | cal=86 dmg=93 pen=57 ad=82 jam=-66 lit=1 acc=20 rec=25 tr=#ffb3a2 kg=.044
   `),
   ...table('part', `
     mag_tk_fast | ウミウの引き手弾倉 | 引き手 | kg_tin.1 #668d9c #e5dfbe *arrow | 490 | 1 | 太い引き手で八発の箱をすぐ替えられる。先が軽くなり、肩に響く。 | slot=mag 1x2 fits=cor mag=8 rld=21 rec=11 kg=.245

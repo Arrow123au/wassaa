@@ -174,6 +174,12 @@ export async function lint(only) {
     if (!d.name || d.name.length < 2 || d.name.length > 16) bad('name must have 2-16 characters: ' + d.name);
     const vis = [...d.short].reduce((a, c) => a + (/[\x20-\x7e]/.test(c) ? 0.55 : 1), 0);
     if (!d.short || d.short.length > 6 || vis > (Math.min(d.w, d.h) === 1 ? 4 : 6)) bad('short too wide for ' + d.w + 'x' + d.h + ': ' + d.short);
+    if (d.type === 'ammo') {   // the cell shows the name without the calibre, which stands in the drawing (cellLabel() in js/ui/invgrid.js)
+      if ([...d.short.replace(/^[\d.]+(?![\d.\u53f7])/, '')].reduce((a, c) => a + (/[\x20-\x7e]/.test(c) ? 0.55 : 1), 0) > 3) bad('the cell of a round has room for three full-width letters: ' + d.short);
+      const s = kit.D[d.icon] || {}, R = new kit.Rec(s.w || 100, s.h || 100, 0.4, 2.5, kit.LX, kit.LY, 40, o), cal = /^[\d.]+/.exec(d.name);
+      if (s.draw) s.draw(R, R.W, R.H, o);
+      if (!cal || !R.ops.some((x) => x.k === kit.K_TEXT && String(x.str).startsWith(cal[0]))) bad('the drawing does not write the calibre: ' + d.icon);
+    }
     if (!isInt(d.w) || !isInt(d.h) || d.w < 1 || d.h < 1 || d.w > 6 || d.h > 5) bad('size');
     if (!within(d.weight, 0.001, 25)) bad('kg');
     if (!isInt(d.rarity) || d.rarity < 1 || d.rarity > 6) { bad('rarity'); continue; }

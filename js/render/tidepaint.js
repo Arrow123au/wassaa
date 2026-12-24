@@ -7,6 +7,9 @@ export function plate(key, w, v, draw) {
     draw(R, tintOr(o.tint, C.slate), tintOr(o.tint2, C.khaki), o.v, o.mark);
   }};
 }
+const CAL = { 22: '5.6', '9mm': '9', 45: '11.4', 357: '9.1', 57: '5.7', 545: '5.45', 556: '5.56', '762s': '7.62S', 68: '6.8', 762: '7.62', 86: '8.6', 127: '12.7', '12g': '12G', '20g': '20G' };
+/** What gun a round is for, in the lower left corner of its drawing: the cell leaves it out of the name (cellLabel() in js/ui/invgrid.js). */
+export const calibre = (R, o) => R.text(CAL[o.caliber] || '', 0, R.H, Math.min(12, Math.max(7.5, R.lod * .21)));
 export const box = (R, x, y, w, h, col, r = 3, d = 4) => R.part(P().rr(x, y, w, h, r), col, { d });
 export const dot = (R, x, y, r, col, d = 2) => R.part(P().circ(x, y, r), col, { d });
 export const slit = (R, x, y, w, h, col = OUTLINE, a = .74) => R.fill(P().rr(x, y, w, h, Math.min(2, w / 2)), col, { a });

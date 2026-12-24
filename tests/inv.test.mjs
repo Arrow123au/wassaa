@@ -129,6 +129,12 @@ test('search by reading: kana find the kanji, however far they are typed', () =>
   assert.ok(find('ほう').length >= find('ほうたい').length, 'a word can be typed half');
   assert.ok(reads('止血帯', 'しけつたい') && reads('薬莢の箱'.replace('莢', '量'), 'やく'));
   assert.ok(!reads('止血帯', 'ほうたい'));
+  // the readings people type first, also where one of them already holds the kana behind the kanji (包み)
+  for (const [q, re] of [['ふなやど', /舟宿/], ['とあみ', /投網/], ['たび', /足袋/], ['じゃり', /砂利/], ['まくあけ', /幕開け/], ['にあげ', /荷上げ/], ['きっぷ', /切符/], ['とんや', /問屋/], ['つらら', /氷柱/], ['いさりび', /漁火/],
+    ['しけ', /時化/], ['ざぶとん', /座布団/], ['さしもの', /指物/], ['あんどん', /行灯/], ['つつみ', /包み/]]) {
+    if (Object.values(ITEMS).some((d) => re.test(d.name))) assert.ok(find(q).some((n) => re.test(n)), q + ' → ' + find(q).slice(0, 4));
+    else assert.ok(reads(re.source, q), q);
+  }
   assert.equal(find('ぬるぽっぺ').length, 0);
 });
 

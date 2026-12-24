@@ -1,7 +1,7 @@
 // 渡りの支度 — each frame has its own outline. The same painted furniture and
 // fittings recur on the magazines and barrels that go with it.
-import { P, C, OUTLINE, guard, shade, glint, mark } from './iconkit.js';
-import { plate, box, dot, slit, ribs, seal } from './tidepaint.js';
+import { P, C, D, OUTLINE, guard, shade, glint, mark } from './iconkit.js';
+import { plate, box, calibre, dot, slit, ribs, seal } from './tidepaint.js';
 
 function cut(R, points, color, radius = 2, depth = 3) {
   R.part(P().rp(points, radius), color, { d: depth });
@@ -284,6 +284,11 @@ plate('kg_case', 105, 4, (R, a, b, k, m) => {
   }
   round(R, 85, 15 - k * 3, 79 + k * 3, 12, b, false);
 });
+
+for (const key of ['kg_clip', 'kg_case']) {
+  const { draw } = D[key];
+  D[key].draw = (R, W, H, o) => { draw(R, W, H, o); calibre(R, o); };
+}
 
 // A squared box, a curved double row, and a reel with a visible hub.
 plate('kg_tin', 67, 4, (R, a, b, k, m) => {

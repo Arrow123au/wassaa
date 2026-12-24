@@ -1,6 +1,7 @@
 // 潮の記憶 — the field arms. Family determines the frame, the receiver and magazine move together.
 // An enamel stamp in the furniture identifies the handling of a gun even when its legend is hidden.
 import { D, P, C, OUTLINE, guard, shade, mark, tintOr } from './iconkit.js';
+import { calibre } from './tidepaint.js';
 
 const band = (R, x, y, w, h, c, r = 1.5) => R.part(P().rr(x, y, w, h, r), c, { d: h * 0.24 });
 const dye = { bird: '#98cfbc', wave: '#8bb9ca', fish: '#e5c48b', crane: '#e7e1d4', crab: '#e69762', flame: '#e77857', drop: '#93b2c8' };
@@ -138,7 +139,6 @@ for (const [family, [v, w, start, width, kind]] of Object.entries(frames)) {
 }
 
 // Open tins and paper sleeves. The small badge is the same calibre as in the older catalogue.
-const cal = { 22: '5.6', '9mm': '9', 45: '11.4', 357: '9.1', 57: '5.7', 545: '5.45', 556: '5.56', '762s': '7.62S', 68: '6.8', 762: '7.62', 86: '8.6', 127: '12.7', '12g': '12', '20g': '20' };
 for (const kind of ['pistol', 'rifle', 'big', 'shell']) {
   const large = kind === 'big', shell = kind === 'shell', short = kind === 'pistol';
   D['tg_am_' + kind] = { w: 100, h: 100, v: 4, draw(R, W, H, o) {
@@ -163,6 +163,6 @@ for (const kind of ['pistol', 'rifle', 'big', 'shell']) {
     R.part(P().rp([8, a, 92, a, 92, 93, 8, 93], 4), shade(c, -.37));
     R.fill(P().rect(10, a + 2, 80, 6), stripe);
     vents(R, 72 - k * 10, a + 12, k + 1, 10, 14, 5, stripe);
-    R.text(cal[o.caliber] || '', 0, R.H, Math.min(12, Math.max(7.5, R.lod * .21)));
+    calibre(R, o);
   }};
 }
