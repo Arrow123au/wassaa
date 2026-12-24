@@ -1,7 +1,7 @@
 /* FOGLINE in-raid HUD (hud agent). Everything lives inside #hud (pointer-events:none; z 10 above the
    touch layer). Positions come from CSS variables that js/ui/hud.js derives from Input.getLayout(),
    so the HUD stays clear of the touch controls and the safe areas. Prefixes: hud- hs- ht- hw- hx- hi-
-   tp- hm- he- hf- mt- (the others of a raid with several people, js/ui/matesui.js). Only .hud-tap elements and the map overlay take pointer events. */
+   tp- hm- he- hf- mt- (the others of a raid with several people, js/ui/matesui.js) hd- (on the ground, js/ui/downui.js). Only .hud-tap elements and the map overlay take pointer events. */
 
 #hud.hud {
   --top: calc(var(--safe-t) + 10px);
@@ -58,6 +58,8 @@
 .hv-hp.beat > i { animation: hud-beat 1.05s ease-in-out infinite; }
 .hv-hurt { background: radial-gradient(ellipse 82% 76% at 50% 50%, rgba(255, 77, 58, 0) 58%, rgba(255, 77, 58, .34) 100%); }
 .hv-sup { background: radial-gradient(ellipse 72% 66% at 50% 50%, rgba(3, 5, 5, 0) 36%, rgba(3, 5, 5, .62) 82%, rgba(3, 5, 5, .86) 100%); }
+.hv-down { transition: opacity .5s; background: radial-gradient(ellipse 78% 72% at 50% 50%, rgba(4, 7, 10, 0) 44%, rgba(4, 7, 10, .5) 82%, rgba(4, 7, 10, .74) 100%); }
+.hv-down.on { opacity: 1; }
 .hv-tide { background: radial-gradient(ellipse 70% 64% at 50% 50%, rgba(222, 230, 224, 0) 22%, rgba(222, 230, 224, .4) 66%, rgba(238, 242, 236, .84) 100%); }
 
 /* ------------------------------------------------------------------ status (top-left): figure, hit points, water and energy, chips */
@@ -289,10 +291,13 @@
 .mt-row:is(.busy, .far) > .mt-name { grid-column: 2; }
 .mt-row:is(.busy, .far) > .mt-say { display: block; grid-area: 1 / 3; }
 .mt-row.gone > .mt-say { display: block; grid-area: 1 / 3 / 3; }
-.mt-row.down > .mt-say { display: block; grid-area: 2 / 2; line-height: 11px; color: #ffb3a8; }
+.mt-row.down > .mt-say { display: block; grid-area: 2 / 2; line-height: 11px; color: #ffd9d2; font-variant-numeric: tabular-nums; }
 .mt-row.gone > .mt-name { grid-area: 1 / 2 / 3; }
-.mt-row.down > .mt-hp, .mt-row.gone > :is(.mt-hp, .mt-way) { display: none; }
-.mt-row.down { margin: 0 -4px 0 -3px; padding: 0 4px 0 3px; border-radius: 5px; background: rgba(150, 22, 12, .5); }
+.mt-row.gone > :is(.mt-hp, .mt-way) { display: none; }
+/* the whole row is the bar of the time in which he can still be helped */
+.mt-row.down { position: relative; isolation: isolate; margin: 0 -4px 0 -3px; padding: 0 4px 0 3px; border-radius: 5px; background: rgba(70, 14, 9, .72); }
+#hud .mt-row.down > .mt-hp { display: block; position: absolute; inset: 0; z-index: -1; height: auto; border-radius: 5px; background: none; }
+.mt-row.down > .mt-hp > i { background: rgba(178, 34, 20, .82); }
 .mt-row.far > :not(.mt-say) { opacity: .55; }
 .mt-row.gone > :is(.mt-n, .mt-name) { opacity: .45; }
 .mt-row:is(.far, .gone) > .mt-say { color: var(--mist); }
@@ -307,6 +312,7 @@
 .tiny > .mt-row > .mt-way { grid-area: 1 / 2 / 2 / 4; justify-content: flex-start; margin: 0; }
 .tiny > .mt-row > .mt-hp { grid-column: 2 / 4; }
 .tiny > .mt-row.down > .mt-way { grid-row: 2; }
+.mt-row.down.late > .mt-hp > i { animation: hud-blink .9s ease-in-out infinite; }
 .tiny > .mt-row:is(.busy, .far) > .mt-way { display: none; }
 /* a low phone on its side: one line for each, between the clock and the buttons for throwing */
 .mt-list.mini { padding: 1px 4px; }
@@ -316,7 +322,7 @@
 .mini > .mt-row > .mt-hp { grid-area: 1 / 2; }
 .mini > .mt-row > .mt-way { grid-area: 1 / 3; min-width: 0; margin: 0; }
 .mini > .mt-row:is(.busy, .far, .gone, .down) > .mt-say { display: block; grid-area: 1 / 2 / 2 / 4; margin: 0; line-height: 15px; }
-.mini > .mt-row:is(.busy, .far, .gone, .down) > :is(.mt-hp, .mt-way) { display: none; }
+.mini > .mt-row:is(.busy, .far, .gone) > :is(.mt-hp, .mt-way), .mini > .mt-row.down > .mt-way { display: none; }
 .mini:not(.slim) > .mt-row.down > .mt-way { display: flex; }
 /* he needs help: a red ring that beats, the number in it stands still */
 :is(.mt-row, .mt-tag, .mt-pin, .mt-dot).down .mt-n::after { content: ""; position: absolute; inset: -3px; border: 2.5px solid var(--red); border-radius: 50%; animation: hud-blink .9s ease-in-out infinite; }
@@ -350,6 +356,9 @@
 .mt-tag .mt-n, .mt-dot .mt-n, .mt-pin .mt-n { box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8), 0 1px 5px rgba(0, 0, 0, .6); }
 .mt-tag span { display: none; max-width: 112px; overflow: hidden; font: 700 12px/17px var(--f-jp); white-space: nowrap; text-overflow: ellipsis; color: #f4f1e8; text-shadow: 0 0 2px #04080a, 0 0 3px #04080a, 0 1px 4px #04080a; }
 .mt-tag.word span { display: block; }
+.mt-tag em, .mt-pin em { display: none; font: 800 15px/17px var(--f-num), var(--f-jp); font-variant-numeric: tabular-nums; white-space: nowrap; color: #ffb3a8; text-shadow: 0 0 2px #04080a, 0 0 3px #04080a, 0 1px 4px #04080a; }
+:is(.mt-tag, .mt-pin).down em { display: block; }
+:is(.mt-tag, .mt-pin).late em { color: #ff6a57; }
 .mt-tag.pale > div { opacity: .55; }
 
 /* at the edge of the picture: 34 × 46 px (PIN_W, PIN_H in matesui.js), the tip turns round the number, the metres stand on the inner side */
@@ -368,7 +377,29 @@
 .mt-pin.bare i { left: -3px; top: -3px; }
 .mt-pin.bare span { display: none; }
 .mt-pin.pale > div { opacity: .5; }
-.mt-pin.down span { color: #ff9f92; }
+/* he lies on the ground: 44 × 72 px (DOWN_W, DOWN_H), a ring that runs out round the number, metres and seconds below it, or above it where the tip points down */
+.mt-pin.down { z-index: 1; }
+.mt-pin.down > div { width: 44px; height: 72px; margin-top: -36px; }
+.mt-pin.down .mt-n { left: 11px; top: 11px; width: 22px; height: 22px; font-size: 17px; }
+.mt-pin.down .mt-n::after { display: none; }
+.mt-pin.down i { left: -3px; top: -3px; width: 50px; height: 50px; color: var(--red); }
+.mt-clock { display: none; position: absolute; left: 2px; top: 2px; width: 40px; height: 40px; transform: rotate(-90deg); fill: none; stroke-width: 5; }
+.mt-pin.down .mt-clock { display: block; }
+.mt-clock > :first-child { fill: rgba(40, 8, 5, .82); stroke: rgba(40, 8, 5, .9); stroke-width: 7; }
+.mt-clock > :last-child { stroke: #ff6a57; stroke-dasharray: 106.8 999; transition: stroke-dashoffset .3s linear; }
+.mt-pin.late .mt-clock > :last-child { animation: hud-blink .9s ease-in-out infinite; }
+.mt-pin.down span { bottom: 15px; font-size: 15px; line-height: 15px; }
+.mt-pin.down em { position: absolute; left: -10px; right: -10px; bottom: 0; line-height: 15px; text-align: center; }
+.mt-pin.down.up .mt-n { top: 41px; }
+.mt-pin.down.up i { top: 27px; }
+.mt-pin.down.up .mt-clock { top: 32px; }
+.mt-pin.down.up em { bottom: auto; top: 0; }
+.mt-pin.down.up span { bottom: auto; top: 15px; }
+.mt-pin.down.bare > div { width: 40px; height: 40px; margin-top: -20px; }
+.mt-pin.down.bare .mt-n { left: 9px; top: 9px; }
+.mt-pin.down.bare i { left: -5px; top: -5px; }
+.mt-pin.down.bare .mt-clock { left: 0; top: 0; }
+.mt-pin.down.bare :is(span, em) { display: none; }
 
 .mt-dot > div { margin: -9px 0 0; }
 .mt-dot .mt-n { width: 18px; height: 18px; }
@@ -720,6 +751,107 @@
 #hud.lk-on :is(.hw-act, .hw-name) { visibility: hidden; }
 .hud-prompt.loud { color: #ffdfa3; box-shadow: inset 0 0 0 1px rgba(255, 206, 118, .5); }
 
+/* somebody who lies on the ground (raid.helping): the same green at the button, at the words beside it, in the ring and round the two figures */
+.hud-lock.help .hx-fg { stroke: #8fd9b8; }
+.hud-lock.help .hk-l { background: rgba(10, 34, 26, .82); }
+.hud-lock.help .hk-l > span { color: #bfe6d4; }
+.hud-prompt.care { color: #d8f5e8; background: rgba(12, 46, 34, .9); box-shadow: inset 0 0 0 1px rgba(143, 217, 184, .7); }
+.tc-btn[data-tone="care"] .tc-face, .tc-btn[data-tone="care"].is-hl .tc-face { border-color: #a5e8ca; background: rgba(20, 84, 60, .9); color: #fff; box-shadow: 0 0 18px rgba(143, 217, 184, .45); }
+.tc-btn[data-tone="care"] .tc-cap { color: #fff; font-size: 15px; }
+.tc-btn[data-tone="care"].is-sm .tc-cap { font-size: 12px; }
+.tc-btn[data-tone="care"].is-hl::after { border-color: #8fd9b8; }
+.tc-btn[data-tone="care"] .tc-ring { stroke: #a5e8ca; }
+
+/* ------------------------------------------------------------------ on the ground (js/ui/downui.js): the card in the place of the weapon card */
+.hud-down {
+  position: absolute;
+  bottom: calc(var(--sb) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 13px 10px 8px 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 206, 118, .5);
+  border-radius: 10px;
+  background: rgba(12, 12, 10, .86);
+  animation: hd-in .3s ease-out;
+}
+.hd-bar { position: absolute; left: 0; right: 0; top: 0; height: 6px; background: rgba(255, 206, 118, .18); }
+.hd-bar > i { position: absolute; inset: 0; background: #ffce76; transform-origin: 0 50%; }
+.hd-in { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 12px; }
+.hd-t { flex: none; max-width: 100%; display: flex; flex-wrap: wrap; font: 400 21px/28px var(--f-head); color: #ffce76; white-space: nowrap; }
+.hd-t bdi { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.hd-say { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 11px; font: 500 13px/20px var(--f-jp); color: var(--bone); }
+.hd-left { white-space: nowrap; }
+.hd-left > b { margin: 0 3px 0 5px; font-size: 27px; font-weight: 800; line-height: 26px; }
+.hd-who { flex: 1 0 100%; min-width: 0; display: flex; align-items: center; gap: 5px; height: 20px; font: 700 13px/20px var(--f-jp); color: var(--bone); white-space: nowrap; }
+.hd-who > span { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.hd-who bdi { overflow: hidden; text-overflow: ellipsis; }
+.hd-who .mt-n { flex: none; }
+.hd-who > i { flex: none; width: 13px; height: 13px; margin-left: 3px; }
+.hd-who > b { flex: none; font-size: 17px; }
+.hd-who.word { color: #ffdfa3; font-weight: 500; }
+.hd-who.word > :is(i, b) { display: none; }
+.hd-who.none { visibility: hidden; }
+.hd-out {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 96px;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1.5px solid rgba(232, 228, 216, .5);
+  border-radius: 8px;
+  background: rgba(40, 46, 44, .7);
+  color: var(--bone);
+  font: 700 14px/1 var(--f-jp);
+  white-space: nowrap;
+  opacity: .4;
+  transition: opacity .25s;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+.hd-out.on { opacity: 1; }
+.hd-out:active { background: rgba(232, 228, 216, .24); }
+.hd-out .pgs { line-height: 0; }
+.hd-out .pg { height: 24px; vertical-align: 0; }
+#hud.touch .hd-out .pgs, .hd-word.touch .pgs { display: none; }
+.hud-down.flip { flex-direction: row-reverse; padding: 13px 14px 8px 10px; }
+/* upright, beside the stick of a phone: the button under the words */
+.hud-down.stack { flex-direction: column; align-items: stretch; gap: 8px; padding: 13px 10px 10px 12px; }
+.stack .hd-in { flex-direction: column; align-items: flex-start; }
+.stack .hd-who { flex: none; max-width: 100%; }
+.stack .hd-t { line-height: 26px; }
+/* the last ten seconds */
+.hud-down.late { border-color: #ff6a57; background: rgba(48, 10, 6, .9); }
+.late > .hd-bar > i { background: #ff5a45; }
+.late .hd-left > b { color: #ff8472; animation: hud-blink .9s ease-in-out infinite; }
+/* somebody is at work: the bar fills */
+.hud-down.help { border-color: #8fd9b8; background: rgba(10, 34, 26, .92); }
+.hud-down.help .hd-t { font: 700 17px/26px var(--f-jp); color: #d8f5e8; }
+.help :is(.hd-who, .hd-out) { display: none; }
+.help > .hd-bar { background: rgba(143, 217, 184, .2); }
+.help > .hd-bar > i { background: #8fd9b8; }
+/* his time stands still */
+.hud-down.still { border-color: rgba(159, 179, 171, .5); }
+.still .hd-t, .still .hd-left { color: var(--mist); }
+.still > .hd-bar > i { background: var(--mist); }
+/* he can still move: at the stick, or over the card */
+.hd-word { position: absolute; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: rgba(8, 13, 12, .74); font: 700 13px/18px var(--f-jp); white-space: nowrap; transform: translate(-50%, -100%); animation: hud-fade .3s ease; }
+.hd-word .pgs { line-height: 0; }
+.hd-word .pg { height: 20px; vertical-align: 0; }
+/* what belongs to the fight, and what he has no hands for */
+#hud.is-down :is(.hud-wp, .hud-acts, .hud-keys, .hud-prompt, .hud-flare, .hud-lock) { display: none; }
+#hud.is-down .hud-st { opacity: .5; }
+#hud.is-down .hud-st.crit .hs-hp { animation: none; }
+body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibility: hidden; }
+@keyframes hd-in { from { opacity: 0; transform: translateY(14px) scale(1.05); } to { opacity: 1; transform: none; } }
+
 /* ------------------------------------------------------------------ extraction countdown + centre message */
 .hud-ex {
   position: absolute;
@@ -766,6 +898,7 @@
 }
 .hud-msg.on { opacity: 1; }
 .hud-msg.warn { color: var(--warn); }
+.hud-msg.good { color: var(--good); }
 .hud-msg.bad { color: var(--red); }
 
 /* ------------------------------------------------------------------ intro card */
@@ -975,6 +1108,12 @@
   .mt-way > b { font-size: 16px; line-height: 12px; }
   .mt-way > i { width: 12px; height: 12px; }
   .mt-tag span { font-size: 13px; }
+  .hud-down { min-height: 84px; padding: 16px 13px 11px 18px; }
+  .hd-t { font-size: 25px; }
+  .hd-say, .hd-who { font-size: 14px; }
+  .hd-left > b { font-size: 32px; line-height: 30px; }
+  .hd-who > b { font-size: 19px; }
+  .hd-out { min-width: 112px; min-height: 48px; font-size: 15px; }
 }
 
 /* ------------------------------------------------------------------ motion */
@@ -990,7 +1129,7 @@
 @keyframes hud-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
   .hv-hp.beat > i, .hud-st.crit .hs-hp, .hs-heavy .hi, .hs-nd.out .hi, .hud-wp.empty .hw-mag, .hud-wp.jam, .rr-sheen, #hud .ln.rare, .ht-clock.tide .ht-tide, .hud-flare.new::after,
-  :is(.mt-row, .mt-tag, .mt-pin, .mt-dot).down .mt-n::after, .mt-net.cut, .mt-cut > i { animation: none; }
+  .hud-down, .late .hd-left > b, :is(.mt-row, .mt-tag, .mt-pin, .mt-dot).down .mt-n::after, .mt-row.late > .mt-hp > i, .mt-pin.late .mt-clock > :last-child, .mt-net.cut, .mt-cut > i { animation: none; }
 }
 
 /* the figure with its seven parts (js/ui/bodyview.js): raid HUD, inventory, clinic */

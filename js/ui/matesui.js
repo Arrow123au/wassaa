@@ -4,8 +4,10 @@
 //   pin      at the edge of the picture, toward everybody who is not in it: number, metres, a tip that points at him
 //   dots     on the chart, and a section in the list beside it
 //   lines    what happens to them (event 'mate', js/core/events.js) and to the line; the state of the line stands beside the clock
+// Whoever lies on the ground goes before the others in all of it, with the seconds in which he can still be helped: his row runs out like a bar, his tag stands
+// where he is even if no eye reaches him, and his pin is larger, chooses its place first and is never left out (js/raid/down.js).
 // hud.js begins this for a raid with others in it and asks nothing of it in any other: who plays alone has not one element of it and no work.
-// Only fields of the actors are read (name, seat, x, y, hp, dead, down, left, away, silent, doing), raid.line and the event; of js/net only what is a good line. Every
+// Only fields of the actors are read (name, seat, x, y, hp, dead, down, rest, left, away, silent, doing), raid.line and the event; of js/net only what is a good line. Every
 // one of them may be missing or come twice. Names are what other people typed: text, never markup, and no button signs.
 import { on } from '../core/events.js';
 import { Input } from '../core/input.js';
@@ -13,6 +15,7 @@ import { UI } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { TILE } from '../config.js';
 import { GOOD } from '../net/linetest.js';
+import { downShare, LAST as LATE } from '../raid/down.js';
 import { Render } from '../render/render.js';
 import { SEATS } from '../render/folk.js';
 import { tx as textHTML } from './dialog.js';
@@ -42,12 +45,15 @@ function stateOf(m) {
 const gone = (a) => aloneT > 0 || a.dead || a.left;
 const pale = (a) => !!(a.away || a.silent > 0);
 const LOW = 0.4;                                          // share of the hit points from which a bar is red, as his own is (hud.js)
-const shareOf = (a) => clamp(a.hp / (a.maxHp || 300), 0, 1) || 0;
+const shareOf = (a) => (a.down ? downShare(a) : clamp(a.hp / (a.maxHp || 300), 0, 1)) || 0;   // on the ground it is his time that runs out
+/** Whole seconds in which somebody who lies there can still be helped, as his page has said it last. */
+const restOf = (a) => clamp(Math.ceil(a.rest || 0), 0, 99);
 
 /* ------------------------------------------------------------------------------------------------ styles without garbage */
-const PX = [-300, 4200], TX = [], TY = [], METRES = [];
+const PX = [-300, 4200], TX = [], TY = [], METRES = [], SECS = [], LIES = [];
 const tr = (list, axis, n) => { const i = clamp(Math.round(n), PX[0], PX[1]) - PX[0]; return list[i] || (list[i] = 'translate' + axis + '(' + (i + PX[0]) + 'px)'); };
 const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
+const secs = (n) => SECS[n] || (SECS[n] = n + '秒'), lies = (n) => LIES[n] || (LIES[n] = DOWN.w + ' ' + n + '秒');
 const far = (p, a) => { const dx = a.x - p.x, dy = a.y - p.y; return Math.min(999, Math.round(Math.sqrt(dx * dx + dy * dy) / TILE)) || 0; };
 /** Index into the table of turns of hud.js (2° each). */
 const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180;
@@ -55,6 +61,8 @@ const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.s
 
 /* ------------------------------------------------------------------------------------------------ state */
 const PIN_W = 17, PIN_H = 23, PIN_BARE = 14;              // half the size of a pin with its metres, and of one without them (matches the CSS)
+const DOWN_W = 22, DOWN_H = 36, DOWN_BARE = 20;           // … of somebody who lies on the ground: with a ring that runs out, and his seconds under the metres
+const CLOCK = 2 * Math.PI * 17;                           // way round that ring
 const PIN_NEAR = 92, PIN_GAP = 28;                        // px a pin keeps from the runner; px inside the picture from which it goes
 const BESIDE = 4;                                         // m: whoever is in sight so near needs none, even if he stands under the clock
 const HEARD = 1.3;                                        // s a number stands where something of him was heard
@@ -69,23 +77,23 @@ let slowT = 0, listOn = false, thru = false, cutT = 0, cutOn = false, bars = nul
 const place = { x: 0, y: 0, w: 0 };                       // of the list, in px of the page; w 0 = there is no room for it
 
 const div = (cls, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; return e; };
-const badge = (a, cls = '') => '<b class="mt-n' + cls + '" style="--seat:' + seatCol(a) + '">' + seatNo(a) + '</b>';
+export const badge = (a, cls = '') => '<b class="mt-n' + cls + '" style="--seat:' + seatCol(a) + '">' + seatNo(a) + '</b>';
 const ARROW = '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>', TIP = '<path d="M23.6 12 16.2 6.2v11.6z"/>';
 const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + (i + 1) + '"></i>').join('');
 
 /** Everything written into the page about one of them, so that nothing is written twice. */
 function mateOf(a) {
   const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
-    wide: 0, tagName: null, tagUp: true, tagPale: null, tagDown: null, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
+    rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
     pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, atX: 0, atY: 0,
     dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
     '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
   m.name = m.row.children[1]; m.say = m.row.children[2]; m.bar = m.row.querySelector('.mt-hp > i'); m.arr = m.row.querySelector('.mt-way > i'); m.way = m.row.querySelector('.mt-way > b');
-  m.tag = div('mt-tag', '<div>' + badge(a) + '<span></span></div>');
-  m.tagT = m.tag.querySelector('span');
-  m.pin = div('mt-pin', '<div><i>' + env.svg(TIP, 'f') + '</i>' + badge(a) + '<span></span></div>');
-  m.pinA = m.pin.querySelector('i'); m.pinT = m.pin.querySelector('span');
+  m.tag = div('mt-tag', '<div>' + badge(a) + '<span></span><em></em></div>');
+  m.tagT = m.tag.querySelector('span'); m.tagS = m.tag.querySelector('em');
+  m.pin = div('mt-pin', '<div><i>' + env.svg(TIP, 'f') + '</i><svg class="mt-clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17"/></svg>' + badge(a) + '<span></span><em></em></div>');
+  m.pinA = m.pin.querySelector('i'); m.pinT = m.pin.querySelector('span'); m.pinS = m.pin.querySelector('em'); m.clock = m.pin.querySelector('circle:last-child');
   m.dot = div('mt-dot', '<div>' + badge(a) + '</div>');
   m.dot.style.display = 'none';
   for (const e of [m.pin, m.dot, m.tag]) e.style.setProperty('--seat', seatCol(a));
@@ -166,10 +174,16 @@ function updateRow(m, p) {
   if (st !== m.st) {
     m.st = st;
     m.row.className = 'mt-row' + (st.k ? ' ' + st.k : '');
-    m.say.textContent = st.w;
+    m.say.textContent = st.w; m.rest = -2; m.late = null;
   }
   if (gone(a)) return;
-  const f = shareOf(a), q = a.down ? 0 : Math.round(f * 200), low = f < LOW;
+  const s = a.down ? restOf(a) : -1, late = a.down && s <= LATE;
+  if (s !== m.rest) {
+    m.rest = s;
+    if (a.down) { m.say.textContent = lies(s); m.tagS.textContent = m.pinS.textContent = secs(s); m.clock.style.strokeDashoffset = (CLOCK * (1 - downShare(a))).toFixed(1); }
+  }
+  if (late !== m.late) { m.late = late; for (const e of [m.row, m.tag, m.pin]) e.classList.toggle('late', late); }
+  const f = shareOf(a), q = Math.round(f * 200), low = f < LOW;
   if (q !== m.hp) { m.hp = q; m.bar.style.transform = env.SX[q]; }
   if (low !== m.low) { m.low = low; m.bar.classList.toggle('low', low); }
   const d = far(p, a), rot = turn(a.y - p.y, a.x - p.x);
@@ -219,7 +233,8 @@ function onSomebody(x, y, hw, hh, n) {
 }
 
 /* ------------------------------------------------------------------------------------------------ pins at the edge */
-const touches = (o, ox, oy, x, y, hw, hh) => Math.abs(x - ox) < hw + 2 + (o.bare ? PIN_BARE : PIN_W) && Math.abs(y - oy) < hh + 2 + (o.bare ? PIN_BARE : PIN_H);
+const halfW = (m, bare = m.bare) => (m.a.down ? (bare ? DOWN_BARE : DOWN_W) : bare ? PIN_BARE : PIN_W), halfH = (m, bare = m.bare) => (m.a.down ? (bare ? DOWN_BARE : DOWN_H) : bare ? PIN_BARE : PIN_H);
+const touches = (o, ox, oy, x, y, hw, hh) => Math.abs(x - ox) < hw + 2 + halfW(o) && Math.abs(y - oy) < hh + 2 + halfH(o);
 /** Would a pin of half size hw × hh at (x, y) cover somebody in sight, the list or another pin? passing: he is on his way through there, and keeps off all the others as they are drawn. */
 function pinTaken(m, x, y, hw, hh, passing = false) {
   if (onSomebody(x, y, hw, hh, seenN)) return true;
@@ -228,6 +243,7 @@ function pinTaken(m, x, y, hw, hh, passing = false) {
     if (o === m) { if (passing) continue; return false; }   // whoever chose before him has his place already
     if (o.pinOn && (touches(o, o.atX, o.atY, x, y, hw, hh) || (!passing && touches(o, o.pinX, o.pinY, x, y, hw, hh)))) return true;
   }
+  for (const o of mates) if (o.a.down && o.shown && Math.abs(x - o.tagX) < hw + wideOf(o) + 4 && Math.abs(y - o.tagY) < hh + TAG_H + 3) return true;      // the words at whoever lies there
   return false;
 }
 
@@ -267,7 +283,7 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
     for (let n = 0; ; n++) {
       const way = spot(to, n);
       if (way < 0 || way + leap >= least) break;
-      const more = hw === PIN_BARE || (to === m.side && n === m.back) ? 0 : SPARE;
+      const more = hw === halfW(m, true) || (to === m.side && n === m.back) ? 0 : SPARE;
       if (!blocked(m, hw + more, hh + more)) { least = way + leap; side = to; back = n; break; }
     }
   }
@@ -276,7 +292,8 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
 }
 
 function updatePin(m, p, cam, live, dt) {
-  const a = m.a, z = cam.zoom, vw = cam.vw, vh = cam.vh, free = env.free;
+  const a = m.a, z = cam.zoom, vw = cam.vw, vh = cam.vh, free = env.free, down = !!a.down;
+  if (down !== m.pinDown) { m.pinDown = down; m.pin.classList.toggle('down', down); m.seekT = m.bareT = 0; }      // it has another size now, and needs another place
   let on = live && !gone(a) && !(a.seenByPlayer && far(p, a) <= BESIDE + (m.pinOn ? 0 : 1));
   const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
   if (on) {
@@ -287,9 +304,10 @@ function updatePin(m, p, cam, live, dt) {
       WAY[0] = Math.atan2(y - WAY[2], x - WAY[1]);
       // where everything is full the metres go (the list has them), and do not come back for a moment
       let bare = m.bareT > 0;
-      if (!bare && !pinPlace(m, x0, y0, x1, y1, PIN_W, PIN_H)) { bare = true; m.bareT = 0.8; m.seekT = 0; }
+      if (!bare && !pinPlace(m, x0, y0, x1, y1, halfW(m, false), halfH(m, false))) { bare = true; m.bareT = 0.8; m.seekT = 0; }
       if (bare !== m.bare) { m.bare = bare; m.pin.classList.toggle('bare', bare); }
-      on = !bare || pinPlace(m, x0, y0, x1, y1, PIN_BARE, PIN_BARE);
+      on = !bare || pinPlace(m, x0, y0, x1, y1, halfW(m, true), halfH(m, true));
+      if (!on && down) { spot(0, 0); on = true; }           // whoever needs help is not left out for want of room
     }
   }
   const anew = on !== m.pinOn;
@@ -299,26 +317,30 @@ function updatePin(m, p, cam, live, dt) {
   // its place moves in hops: a short one is drawn as a glide as long as the way there is free; across an obstacle, or across the picture, it leaps
   const ex = m.pinX - m.atX, ey = m.pinY - m.atY;
   if (ex || ey) {
-    const k = Math.min(1, dt * 16), hw = m.bare ? PIN_BARE : PIN_W, hh = m.bare ? PIN_BARE : PIN_H;
+    const k = Math.min(1, dt * 16), hw = halfW(m), hh = halfH(m);
     const gx = Math.abs(ex) < 1 ? m.pinX : m.atX + ex * k, gy = Math.abs(ey) < 1 ? m.pinY : m.atY + ey * k;
     const glide = !anew && Math.abs(ex) + Math.abs(ey) <= 140 && !env.taken(gx, gy, hw, hh) && !pinTaken(m, gx, gy, hw, hh, true);
     m.atX = glide ? gx : m.pinX; m.atY = glide ? gy : m.pinY;
     put(m.pin, m.atX, m.atY);
   }
-  const rot = turn(y - m.atY, x - m.atX), up = rot > 22 && rot < 68, d = far(p, a), light = pale(a), down = !!a.down;
+  const rot = turn(y - m.atY, x - m.atX), up = rot > 22 && rot < 68, d = far(p, a), light = pale(a);
   if (rot !== m.pinRot) { m.pinRot = rot; m.pinA.style.transform = env.ROT[rot]; }
   if (up !== m.pinUp) { m.pinUp = up; m.pin.classList.toggle('up', up); }     // the tip points down: the metres stand above
   if (d !== m.pinD) { m.pinD = d; m.pinT.textContent = metres(d); }
   if (light !== m.pinPale) { m.pinPale = light; m.pin.classList.toggle('pale', light); }
-  if (down !== m.pinDown) { m.pinDown = down; m.pin.classList.toggle('down', down); }
 }
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
-const BODY = 21, TAG_H = 9;                               // px of the world a figure takes up to every side of him; half the height of a tag
-const tagged = (m) => m.a.seenByPlayer && !gone(m.a);
+const TAG_H = 9;                                          // half the height of a tag
+const body = (a) => (a.down ? 34 : 21);                   // px of the world a figure takes up to every side of him; on the ground it is the ring of his time (render.js)
+const tagged = (m) => (m.a.seenByPlayer || m.a.down) && !gone(m.a);
+/** px of the world from him to the middle of his tag: beside the figure, or, where no eye reaches it, on the very spot. */
+const lift = (a, z) => (a.seenByPlayer ? body(a) + 13 / z : 0);
+/** Half the width of a tag with its name, in px of the page. */
+const wideOf = (m) => m.wide / 2 + (m.a.down ? 30 : 12);
 /** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */
 function costOf(i, up, cam, p) {
-  const m = mates[i], a = m.a, z = cam.zoom, off = BODY + 13 / z, y = up ? a.y - off : a.y + off, half = m.wide / 2 + 12, hw = half / z, hh = TAG_H / z;
+  const m = mates[i], a = m.a, z = cam.zoom, off = lift(a, z), y = up ? a.y - off : a.y + off, half = wideOf(m), hw = half / z, hh = TAG_H / z;
   const over = (o, r) => Math.abs(o.x - a.x) < hw + r && Math.abs(o.y - y) < hh + r;
   let n = (up ? a.y - p.y > 14 : p.y - a.y > 14) ? 1 : 0;   // rather not between him and the runner
   if (over(p, 13)) n += 4;
@@ -328,8 +350,8 @@ function costOf(i, up, cam, p) {
     if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - a.x) < hw + 13 && y - o.y < hh + 13 && o.y - y < hh + 12 + FOE_MARK / z) n += 6;
   }
   for (let j = 0; j < i; j++) {
-    const o = mates[j], oy = o.tagUp ? o.a.y - off : o.a.y + off;
-    if (tagged(o) && Math.abs(o.a.x - a.x) < hw + (o.wide / 2 + 12) / z && Math.abs(oy - y) < 2 * hh) n += 4;
+    const o = mates[j], at = lift(o.a, z), oy = o.tagUp ? o.a.y - at : o.a.y + at;
+    if (tagged(o) && Math.abs(o.a.x - a.x) < hw + wideOf(o) / z && Math.abs(oy - y) < 2 * hh) n += 4;
   }
   return n;
 }
@@ -337,7 +359,7 @@ function costOf(i, up, cam, p) {
 function makeRoom(i, z) {
   const m = mates[i];
   if (!tagged(m)) return;
-  const side = (o) => o.a.y + (o.tagUp ? -1 : 1) * (BODY + 13 / z);
+  const side = (o) => o.a.y + (o.tagUp ? -1 : 1) * lift(o.a, z);
   for (let j = 0; j < i; j++) {
     const o = mates[j], dx = Math.abs(o.a.x - m.a.x) * z;
     if (!tagged(o) || Math.abs(side(o) - side(m)) * z > 2 * TAG_H) continue;
@@ -364,7 +386,7 @@ function inTheWay(x, y, hw) {
 
 /**
  * After each drawn frame, with the camera that drew it: a tag sits still on its figure. Beyond the sight the number stands alone, and only where
- * something gives him away: his own lamp or a light that falls on him, or for a moment the place where he was heard.
+ * something gives him away: his own lamp or a light that falls on him, or for a moment the place where he was heard. Where somebody lies on the ground is always known.
  */
 function drawn() {
   if (!raid) return;
@@ -375,16 +397,16 @@ function drawn() {
     const a = m.a;
     let k = 0, x = a.x, y = a.y;
     if (live && !m.pinOn && !gone(a)) {
-      if (a.seenByPlayer) k = 1;
+      if (a.seenByPlayer || a.down) k = 1;
       else if (Render.givenAway(a) > 0.12) k = 0.62;
       else if (m.earT > 0) { k = 0.62 * Math.min(1, m.earT * 2.5); x = m.earX; y = m.earY; }
     }
     const plain = k === 1, on = k > 0;
     if (on) {
-      const off = plain ? BODY * z + 13 : 0, half = m.tagName ? m.wide / 2 + 16 : 12;
+      const off = lift(a, z) * z, more = a.down ? 18 : 0, half = (m.tagName ? m.wide / 2 + 16 : 12) + more;
       const sx = Math.round(clamp((x - cam.x) * z + cam.vw / 2, half, Math.max(half, cam.vw - half))), sy = Math.round((y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off));
-      put(m.tag, sx, sy);
-      if (plain && inTheWay(sx, sy, m.wide / 2 + 14)) m.muteT = 0.8;
+      put(m.tag, m.tagX = sx, m.tagY = sy);
+      if (plain && inTheWay(sx, sy, m.wide / 2 + 14 + more)) m.muteT = 0.8;
       const word = plain && m.muteT <= 0, light = plain && pale(a), down = !!a.down;
       if (word !== m.tagName) { m.tagName = word; m.tag.classList.toggle('word', word); }
       if (light !== m.tagPale) { m.tagPale = light; m.tag.classList.toggle('pale', light); }
@@ -502,7 +524,7 @@ export const Mates = {
     let h = '<h4 class="hm-h mt-h"><span>仲間</span><span>自分は' + seatNo(raid.player) + '番</span></h4>';
     for (const m of mates) {
       const st = stateOf(m);
-      h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + st.w + '</span>' +
+      h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + (st === DOWN ? lies(restOf(m.a)) : st.w) + '</span>' +
         '<span class="ml-d num">' + (gone(m.a) ? '' : far(raid.player, m.a) + 'm') + '</span></div>';
     }
     return h;
@@ -511,7 +533,7 @@ export const Mates = {
   /** dev / tests */
   dbg() {
     return raid && { list: listOn ? [place.x, place.y, place.w, el.h] : null, thru, bars, cut: cutOn, told: lineTold,
-      mates: mates.map((m) => ({ no: seatNo(m.a), state: m.st.w, tag: m.shown ? (m.tagName ? 'name' : 'number') : '', pin: m.pinOn ? [m.pinX, m.pinY, m.pinD] : null, dot: m.dotOn ? [Math.round(m.dx), Math.round(m.dy)] : null })) };
+      mates: mates.map((m) => ({ no: seatNo(m.a), state: m.st.w, rest: m.rest, tag: m.shown ? (m.tagName ? 'name' : 'number') : '', pin: m.pinOn ? [m.pinX, m.pinY, m.pinD] : null, dot: m.dotOn ? [Math.round(m.dx), Math.round(m.dy)] : null })) };
   },
 };
 

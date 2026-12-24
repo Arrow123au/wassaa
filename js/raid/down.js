@@ -27,7 +27,7 @@ const RAISED = 5, AGAIN = 2;                  // s from the end of my work until
 const MERCY = 1.5;                            // s after getting up in which no enemy turns on him (Raid.hostile)
 
 /** Is he up and here? */
-const here = (a) => a.remote && counts(a) && !a.silent;
+export const canCome = (a) => a.remote && counts(a) && !a.silent;
 /** Does he lie there, and not only because the word that I have helped him up is still on its way? */
 const lying = (a) => a.down && !(a.raised > 0);
 /** … where I could help him? */
@@ -120,7 +120,7 @@ function lie(raid, dt) {
     }
   }
   if (l.near) { l.seen += dt; l.none = l.lost = 0; return; }                            // as long as somebody works on me it does not end
-  if (raid.party.some(here)) {
+  if (raid.party.some(canCome)) {
     l.none = l.lost = 0; l.left -= dt;
     if (l.left <= 0) die(raid);
     return;

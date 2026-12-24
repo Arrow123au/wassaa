@@ -37,7 +37,8 @@ import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { drawSign, signNo } from './pingmarks.js';
-import { Mates } from './matesui.js';
+import { callName, Mates } from './matesui.js';
+import { Down } from './downui.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -60,7 +61,7 @@ const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 168, LYING_LOW = 560;     //
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
-const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける' };
+const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
 
 // | = here a line may end, and nowhere else: they are the first words a new player reads
@@ -154,6 +155,7 @@ let cur = null;               // raid the HUD was begun for
 let touchUI = false;          // coarse pointer device (phone / tablet)
 let touchCls = null;          // last value of the root 'touch' class (mirrors Input.state.touch)
 let mates = 0;                // how many others are in this raid; 0 = he plays alone, and matesui.js is asked nothing
+let downs = false;            // can one lie on the ground in this raid and be helped up? Only then is downui.js asked anything
 let hand = '';                // what the player holds: 'pad', 'touch' (a phone) or 'keys'; it decides which words and pictures stand here
 const E = {};                 // element refs
 
@@ -231,13 +233,13 @@ const FL_W = 31, FL_H = 12;                     // half size of the flare marker
 let flOn = false, flX = -1, flY = -1, flRot = -1, flDist = -1, flSide = 1;
 
 // interact / buttons
-const B_INT = { visible: false, label: null, img: null, tone: '', progress: 0 };
-const B_HEAL = { badge: null, progress: 0, enabled: true, img: null, tone: '', label: null };
-const B_RELOAD = { progress: 0, highlight: false, tone: '', label: null };
-const B_SWAP = { progress: 0, img: null, tone: '' };
+const B_INT = { visible: false, label: null, img: null, tone: '', progress: 0, highlight: false };
+const B_HEAL = { visible: true, badge: null, progress: 0, enabled: true, img: null, tone: '', label: null };
+const B_RELOAD = { visible: true, progress: 0, highlight: false, tone: '', label: null };
+const B_SWAP = { visible: true, progress: 0, img: null, tone: '' };
 const B_THROW = { visible: false, badge: null, img: null, progress: 0, tone: '' };
 const B_NEXT = { visible: false, img: null };
-const B_SPRINT = { tone: '', label: null };
+const B_SPRINT = { visible: true, tone: '', label: null };
 
 // intro / tips
 let introOn = false, introT = 0;
@@ -374,12 +376,12 @@ function build() {
 
   // ---- interactive bits (pointer events never reach the touch layer below)
   tap(E.st, () => {
-    if (!cur || cur.state !== 'play' || cur.paused || cur.player.dead || InvUI.isOpen()) return;
+    if (!cur || cur.state !== 'play' || cur.paused || cur.player.dead || cur.player.down || InvUI.isOpen()) return;
     if (InvUI.showBody) InvUI.showBody(cur); else InvUI.openRaid(cur);
   });
   tap(E.wp, () => {
     const r = cur;
-    if (!r || r.state !== 'play' || r.paused) return;
+    if (!r || r.state !== 'play' || r.paused || r.player.down) return;
     r.player.startSwap(r);
   });
   tap(E.guide, nextGuide);
@@ -459,7 +461,7 @@ function syncLayout(force) {
   const pz = B.pause, inv = B.inventory, mp = B.map;
   const top = Math.round(sf.t + 10);
   const stL = Math.round(tm && pz ? pz.x + pz.r + 10 : sf.l + 12);   // right of the pause button (touch only)
-  const wpTop = h - sf.b - 8 - (Math.round(onScreen(w)) >= 1000 && Math.round(onScreen(h)) >= 600 ? 56 : 52);    // weapon card top (matches the CSS, whose media rules see the window)
+  const large = Math.round(onScreen(w)) >= 1000 && Math.round(onScreen(h)) >= 600, wpTop = h - sf.b - 8 - (large ? 56 : 52);    // weapon card top (matches the CSS, whose media rules see the window)
   // touch-control circles that boxes must keep clear of (none in desktop mode)
   const circ = (keys, skip) => {
     const out = [];
@@ -578,6 +580,8 @@ function syncLayout(force) {
   LZ.bB = wpTop;
   if (portrait && tm) for (const c of Object.values(L.hints || {})) if (c.r > 0) LZ.bB = Math.min(LZ.bB, c.y - c.r);
   if (portrait && pad) LZ.bB -= PAD_ROW;
+  const low = downs && Down.on ? Math.min(wpTop, Down.layout(L, tm, large)) : wpTop;      // the card of whoever lies there stands in the place of the weapon card, and is higher
+  if (low < wpTop) { LZ.bB = low; if (!portrait) exY = colTop + 18; }      // (between the figure and the card there is no room for words: they stand under the clock)
   LZ.sL = sf.l; LZ.sR = w - sf.r;
   set('--col-w', Math.max(colW, tipW));
   set('--ln-w', colW);
@@ -601,7 +605,7 @@ function syncLayout(force) {
     { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
   set('--ex-r', exR);
   set('--ex-n', exR < 46 ? exR : 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : 0; LZ.exY = exY; LZ.wpT = wpTop; LZ.tipW = tipW;
+  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait ? 2 * exR + 10 : low < wpTop ? 38 : 0; LZ.exY = exY; LZ.wpT = portrait ? wpTop : low; LZ.tipW = tipW;
   if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
   // kill feed home
@@ -704,7 +708,7 @@ function tipH(w) {
 
 /** Column top (+ the portrait shift while the countdown / centre message holds the head), then refit. anew: upright, a tip card came or went. */
 function applyColTop(anew = false) {
-  const t = LZ.colTop + (portrait && (exOn || msgOn || lkOn) ? LZ.colShift : 0);
+  const t = LZ.colTop + (exOn || msgOn || lkOn ? LZ.colShift : 0);
   const at = LZ.place && (anew || t !== LZ.colTopCur) ? LZ.place(t) : null;
   if (at) {
     LZ.colMax = at.max; LZ.colDx = at.dx; LZ.colW = at.w;
@@ -765,7 +769,7 @@ function promptWords(txt) {
   let what = i ? txt.slice(0, i) : txt;
   PW.txt = txt; PW.cost = i ? txt.slice(i + 1, -1) : ''; PW.costW = lineW(PW.cost) * 0.93; PW.two = false;
   if (portrait && lineW(what) > room) {
-    what = what.replace(/(?:を(?:調べる|漁る|拾う|起動|(?:鍵で|こじ)?開ける)|の錠を外す)$/, '');
+    what = what.replace(/(?:を(?:調べる|漁る|拾う|起動|助け起こす|(?:鍵で|こじ)?開ける)|の錠を外す)$/, '');
     if (!i && lineW(what) > room) {
       const parts = nameHTML(what).replace(/<(?!wbr>)[^>]*>/g, '').replace(/ |(?!^)(?=「)/g, '$&<wbr>').split('<wbr>');
       for (let k = 1, best = 1e9; k < parts.length; k++) {   // where both lines are shortest
@@ -1342,8 +1346,8 @@ const share = (o) => (o && o.total > 0 ? o.t / o.total : 0);
 const LOCK_VERB = { key: '開錠', pick: '外す', force: 'こじ開け' };
 
 function updateButtons(raid, p) {
-  const playing = raid.state === 'play' && !p.dead;
-  const t = playing ? raid.interactTarget : null, work = playing ? raid.unlocking : null;
+  const playing = raid.state === 'play' && !p.dead && !p.down;
+  const t = playing ? raid.interactTarget : null, work = playing ? raid.unlocking || raid.helping : null, help = !!t && t.type === 'help';
   if ((t ? t.obj : null) !== iObj) lookAtTarget();
   B_INT.visible = !!t || !!work;
   let label = null;
@@ -1352,14 +1356,15 @@ function updateButtons(raid, p) {
   else if (t) label = t.label.endsWith('（空）') ? '空' : VERB[t.type] || t.label;
   B_INT.label = label;
   B_INT.img = iWay ? iImg : null;
-  B_INT.tone = iWay && iWay.way === 'force' ? 'warn' : '';
-  B_INT.progress = work ? work.t / work.need : 0;
+  B_INT.tone = iWay && iWay.way === 'force' ? 'warn' : help ? 'care' : '';
+  B_INT.progress = work ? work.t / (work.need || work.total) : 0;
+  B_INT.highlight = help && !work;
   // full contextual label beside the button (or above the weapon card without touch controls)
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
   const txt = t && !work ? t.label : null;
   if (txt !== promptTxt) {
     promptTxt = txt; promptAway = false;
-    if (txt) { promptWords(txt); setText(E.promptT, PW.what); setText(E.promptC, PW.cost); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); }
+    if (txt) { promptWords(txt); setText(E.promptT, PW.what); setText(E.promptC, PW.cost); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); E.prompt.classList.toggle('care', help); }
   }
   let pOn = !!txt && !promptBlocked(txt);
   // the view looks ahead and may bring the player under the words beside the button: they go above the weapon card, and stay there
@@ -1392,6 +1397,7 @@ function updateButtons(raid, p) {
   B_NEXT.visible = playing && !!thrNext;
   if (thrNext) B_NEXT.img = thrNextImg;
   B_SPRINT.tone = dNoRun ? 'none' : ''; B_SPRINT.label = dNoRun ? (p.heavy ? '重い' : '脚') : null;
+  B_HEAL.visible = B_RELOAD.visible = B_SWAP.visible = B_SPRINT.visible = !p.down;
   try {
     Input.setButton('interact', B_INT);
     Input.setButton('heal', B_HEAL);
@@ -1406,12 +1412,15 @@ function updateButtons(raid, p) {
 }
 
 /* ------------------------------------------------------------------------------------------------
- * Work on a lock: ring, seconds, and with what (raid.unlocking)
+ * Work on a lock: ring, seconds, and with what (raid.unlocking); and on somebody who lies on the ground (raid.helping)
  * ---------------------------------------------------------------------------------------------- */
 const LOCK_SAY = { key: ['鍵で|開けている', ''], pick: ['工具で|錠を|外している', '物音がする'], force: ['こじ開けて|いる', '大きな音。敵が寄る'] };
+/** Whom I help up, or have just helped: it takes a moment until he stands, and the ring stays full until then. */
+const helping = (raid) => raid.helping || raid.party.find((a) => a.down && a.raised > 0);
 function updateLock(raid) {
-  const u = raid.state === 'play' && !exOn ? raid.unlocking : null;
-  if (!u !== !lkOn) { lkOn = !!u; show(E.lock, lkOn); root.classList.toggle('lk-on', lkOn); lkProg = lkSec = -1; applyColTop(); }
+  const h = downs && raid.state === 'play' && !exOn ? helping(raid) : null, u = raid.state === 'play' && !exOn && !h ? raid.unlocking : null;
+  if (!(u || h) !== !lkOn) { lkOn = !!(u || h); show(E.lock, lkOn); root.classList.toggle('lk-on', lkOn); lkProg = lkSec = -1; if (h) msgT = 0; applyColTop(); }
+  if (h) { helpRing(h); return; }
   if (!u) return;
   if (u.way !== lkWay) {
     lkWay = u.way;
@@ -1425,6 +1434,17 @@ function updateLock(raid) {
   const s = Math.max(1, Math.ceil(u.need - u.t));
   if (s !== lkSec) { lkSec = s; setText(E.lkN, num(s)); }
 }
+function helpRing(h) {
+  const a = h.to || h, way = 'help' + a.seat, left = h.to ? h.total - h.t : 0;
+  if (way !== lkWay) {
+    lkWay = way;
+    E.lkWay.innerHTML = '<bdi class="nb">' + esc(callName(a)) + '</bdi>' + phrase('を|助け起こして|いる…'); E.lkSay.innerHTML = phrase('離れるか撃つと|中断する');
+    E.lock.className = 'hud-lock help';
+  }
+  const pr = h.to ? Math.round(clamp(h.t / h.total, 0, 1) * 100) : 100, s = Math.ceil(left);
+  if (pr !== lkProg) { lkProg = pr; E.lkFg.style.strokeDashoffset = RING[pr]; }
+  if (s !== lkSec) { lkSec = s; setText(E.lkN, s > 0 ? num(s) : ''); }
+}
 
 /* ------------------------------------------------------------------------------------------------
  * Centre: extraction countdown, messages, end titles; full-screen tints
@@ -1437,7 +1457,7 @@ function centerMsg(text, kind, dur) {
 }
 
 function updateCenter(raid, dt) {
-  const x = raid.state === 'play' ? raid.extracting : null;
+  const x = raid.state === 'play' && !raid.helping ? raid.extracting : null;      // (its clock stands still while he helps somebody up: raid.js)
   if (x) {
     if (!exOn) {
       exOn = true; show(E.ex, true); root.classList.add('ex-on'); exN = -1; exProg = -1;
@@ -1488,13 +1508,13 @@ function updateCenter(raid, dt) {
 }
 
 function updateTints(raid, p, dt) {
-  const vig = p.dead ? 1 : clamp((0.55 - vitality) / 0.45, 0, 1);
+  const vig = p.dead ? 1 : p.down ? 0 : clamp((0.55 - vitality) / 0.45, 0, 1);      // on the ground another one stands there (downui.js)
   const v = Math.round(vig * 50);
   if (v !== dVig) { dVig = v; E.vHp.style.opacity = OPA[v]; E.vHp.classList.toggle('beat', vig > 0.55); }
   hurt = Math.max(0, hurt - dt * 2.4);
   const hq = Math.round(Math.min(1, hurt) * 50);
   if (hq !== dHurt) { dHurt = hq; E.vHurt.style.opacity = OPA[hq]; }
-  const sup = clamp(((raid.suppress || 0) - 0.25) / 0.75, 0, 1);
+  const sup = p.down ? 0 : clamp(((raid.suppress || 0) - 0.25) / 0.75, 0, 1);
   const sq = Math.round(sup * 50);
   if (sq !== dSup) { dSup = sq; E.vSup.style.opacity = OPA[sq]; }
   const hz = Math.round((hzKind ? 1 : 0) * 50);
@@ -1986,7 +2006,7 @@ function collectDanger(raid, p, dt) {
     if (rdA.dead && !rdDone) rdA = null;         // he fell before he was through: nobody comes
     else if (rdDone ? (rdDone += dt) > CALL_SHOWN : rdT > CALL_TIME + 1) rdA = null;
   }
-  if (raid.state !== 'play' || p.dead) { rdA = null; return; }
+  if (raid.state !== 'play' || p.dead || p.down) { rdA = null; return; }      // (nothing touches who lies on the ground)
   const th = raid.thrown || [];
   for (let i = 0; i < th.length && nadeN < NADE_N; i++) {
     const g = th[i];
@@ -2140,9 +2160,10 @@ function drawDanger(raid, p, sx, sy, R, vw, vh) {
   }
 }
 
-/** Is the screen point (or a box of half size hw × hh around it) within `m` px of the prompt, a visible touch button or an idle stick ring? */
+/** Is the screen point (or a box of half size hw × hh around it) within `m` px of the prompt, the card of whoever lies there, a visible touch button or an idle stick ring? */
 function ctlHit(x, y, m, hw = 0, hh = 0) {
   if (promptOn && x + hw > PR.x0 - m && x - hw < PR.x1 + m && y + hh > PR.y0 - m && y - hh < PR.y1 + m) return true;
+  if (downs && Down.hit(x, y, m, hw, hh)) return true;
   if (!touchCls) return false;
   let L = null;
   try { L = Input.getLayout(); } catch (e) { return false; }
@@ -2245,7 +2266,7 @@ function pinHit(x, y, hw, hh) {
 /** Edge marker toward the burning supply flare. It steps aside for damage wedges and is gone once the crate is reached. */
 function updateFlare(raid, p) {
   const d = raid.supplyDrop, cam = camOf(raid);
-  let on = !!(d && d.active && !d.reached && raid.state === 'play' && !p.dead && !exOn && cam && cam.zoom > 0);
+  let on = !!(d && d.active && !d.reached && raid.state === 'play' && !p.dead && !p.down && !exOn && cam && cam.zoom > 0);
   if (on) {
     const z = cam.zoom, vw = cam.vw, vh = cam.vh;
     const x0 = Math.max(0, LZ.sL), x1 = Math.min(vw, LZ.sR), y0 = LZ.bT, y1 = Math.min(vh, LZ.wpT);
@@ -2690,6 +2711,7 @@ function resetCaches() {
 
 function resetDom() {
   if (!E.st) return;
+  if (downs) { Down.end(); downs = false; }
   if (mates) { Mates.end(); mates = 0; root.classList.remove('tc-slim'); root.style.removeProperty('--tc-x'); }
   show(E.ex, false); show(E.lock, false); E.msg.className = 'hud-msg';
   show(E.end, false); E.end.className = 'hud-end';
@@ -2714,6 +2736,17 @@ const LENT = {
   line: (hard, key, cls, pic, html) => (hard ? addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html) : addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html)),
 };
 
+/** … and downui.js. fell: he lies there, or he is up again; what belongs to the fight goes, and comes back. */
+const LENT_DOWN = {
+  svg, SX, ROT, tap, say: centerMsg, toast: LENT.toast, again: () => { LY.w = -1; }, get root() { return root; }, get under() { return under; },
+  fell(on) {
+    root.classList.toggle('is-down', on); document.body.classList.toggle('isdown', on);
+    if (on) { closeMap(); if (InvUI.isOpen()) InvUI.close(); endIntro(true); endTips(); }
+    for (const k of ['sneak', 'inventory']) Input.setButton(k, { visible: !on });
+    LY.w = -1;
+  },
+};
+
 const handNow = () => (Input.state.pad ? 'pad' : Input.state.touch || (touchUI && !Keys.state.used) ? 'touch' : 'keys');
 
 function beginRaid(raid, intro) {
@@ -2729,6 +2762,7 @@ function beginRaid(raid, intro) {
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
   if (raid.player) recount(raid.player);
   if (raid.party && raid.party.length > 1) mates = Mates.begin(raid, LENT);
+  if (raid.co) { downs = true; Down.begin(raid, LENT_DOWN); }
   if (intro) {
     showIntro(raid);
     tips = !raid.trial && !!(G.profile && G.profile.flags && G.profile.flags.tutorial);
@@ -2800,6 +2834,7 @@ export const HUD = {
     if (tm !== touchCls) { touchCls = tm; root.classList.toggle('touch', tm); }
     const h = handNow();
     if (h !== hand) handChanged(h);
+    if (downs) Down.update(cueDt);
     syncLayout(false);
     if (!cvW) onResize(null);
     slowT -= dt;
@@ -2895,8 +2930,8 @@ export const HUD = {
     else openMap(raid || cur);
   },
 
-  /** @returns {boolean} whether the tip card of the first raid is up or still has something to say */
-  tipsOpen() { return !!tips && !tipOff; },
+  /** @returns {boolean} whether the tip card of the first raid is up or still has something to say; whoever lies on the ground has no use for hints either */
+  tipsOpen() { return (!!tips && !tipOff) || (downs && Down.on); },
 
   /** @returns {boolean} whether the map overlay is open */
   mapOpen() { return mapOn; },
@@ -2915,7 +2950,7 @@ export const HUD = {
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
       danger: { nades: nadeN, cloud: hzKind, radio: !!rdA, marks: Array.from({ length: spotN / 3 }, (_, i) => Array.from(spots.subarray(i * 3, i * 3 + 3), Math.round)) }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
-      flare: flOn ? [flX, flY, flDist] : null, mates: mates ? Mates.dbg() : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
+      flare: flOn ? [flX, flY, flDist] : null, mates: mates ? Mates.dbg() : null, down: downs ? Down.dbg() : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 
   /** Raid over: hide everything and reset state. */
@@ -2930,7 +2965,7 @@ export const HUD = {
     mapS = 0; mapView.reset();
     try {
       const off = { img: null, tone: '', label: null, badge: null, progress: 0, highlight: false };
-      for (const k of ['heal', 'reload', 'swap', 'sprint']) Input.setButton(k, off);
+      for (const k of ['heal', 'reload', 'swap', 'sprint']) Input.setButton(k, { ...off, visible: true });
       for (const k of ['interact', 'throw', 'throwNext']) Input.setButton(k, { ...off, visible: false });
     } catch (e) { /* ignore */ }
   },
