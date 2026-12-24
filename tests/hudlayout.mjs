@@ -171,7 +171,18 @@ export function problems(touch) {
       if (name !== 'word that he can move') out.push(name + ' over the stick');
       else if (Math.hypot(Math.abs((r.left + r.right) / 2 - m.x) + r.width / 2, Math.abs((r.top + r.bottom) / 2 - m.y) + r.height / 2) > m.r) out.push(name + ' does not fit into the ring of the stick');
     }
-    for (const m of M.mates) if (m.state === '倒れた' && !m.pin && !m.tag) out.push('no pin for ' + m.no + ', who lies there');
+    M.mates.forEach((m, i) => {
+      if (m.state !== '倒れた') return;
+      const a = F.G.raid.party.filter((q) => q !== me)[i], ax = ((a.x - cam.x) * cam.zoom + cam.vw / 2) / z, ay = ((a.y - cam.y) * cam.zoom + cam.vh / 2) / z;
+      if (m.pin) return;
+      if (!(ax > 0 && ay > 0 && ax < W && ay < H && (m.tag || a.seenByPlayer))) { out.push('no pin for ' + m.no + ', who lies there'); return; }
+      const tag = document.querySelectorAll('.hud-under .mt-tag')[i], says = m.tag ? [...tag.querySelectorAll('.mt-n, em')].map(vis).filter(Boolean) : [];
+      for (const [name, r] of boxes) {
+        if (gap(r, ax, ay) < 12) out.push(name + ' over ' + m.no + ', who lies beside me (' + Math.round(gap(r, ax, ay)) + ' px)');
+        if (says.some((q) => Math.min(q.right, r.right) - Math.max(q.left, r.left) > 2 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 2)) out.push(name + ' over the seconds of ' + m.no);
+      }
+      if (touch) for (const [k, b] of Object.entries(L.buttons)) if (b.visible && says.some((q) => gap(q, b.x, b.y) < b.r - 2)) out.push('button ' + k + ' over the seconds of ' + m.no);
+    });
     const out2 = vis(document.querySelector('#hud .hd-out')); if (me.down && !F.G.raid.lying.by && !(out2 && Math.min(out2.width, out2.height) >= 44)) out.push('the way out is not a button of 44 px');
   }
   if (touch) {

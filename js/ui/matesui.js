@@ -84,7 +84,7 @@ const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + 
 /** Everything written into the page about one of them, so that nothing is written twice. */
 function mateOf(a) {
   const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
-    rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
+    rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagDx: 0, tagOff: false, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
     pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, anyX: 0, anyY: 0, atX: 0, atY: 0,
     dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
@@ -239,11 +239,11 @@ const touches = (o, ox, oy, x, y, hw, hh) => Math.abs(x - ox) < hw + 2 + halfW(o
 function pinTaken(m, x, y, hw, hh, passing = false) {
   if (onSomebody(x, y, hw, hh, seenN)) return true;
   if (listOn && x + hw > place.x - 4 && x - hw < place.x + place.w + 4 && y + hh > place.y - 4 && y - hh < place.y + el.h + 4) return true;
+  for (const o of mates) if (o.a.down && o.shown && Math.abs(x - o.tagX) < hw + wideOf(o) + 4 && Math.abs(y - o.tagY) < hh + TAG_H + 3) return true;      // the words at whoever lies there
   for (const o of turnOf) {
     if (o === m) { if (passing) continue; return false; }   // whoever chose before him has his place already
     if (o.pinOn && (touches(o, o.atX, o.atY, x, y, hw, hh) || (!passing && touches(o, o.pinX, o.pinY, x, y, hw, hh)))) return true;
   }
-  for (const o of mates) if (o.a.down && o.shown && Math.abs(x - o.tagX) < hw + wideOf(o) + 4 && Math.abs(y - o.tagY) < hh + TAG_H + 3) return true;      // the words at whoever lies there
   return false;
 }
 
@@ -363,24 +363,40 @@ const body = (a) => (a.down ? 34 : 21);                   // px of the world a f
 const tagged = (m) => (m.a.seenByPlayer || m.a.down) && !gone(m.a);
 /** px of the world from him to the middle of his tag: beside the figure, or, where no eye reaches it, on the very spot. */
 const lift = (a, z) => (a.seenByPlayer ? body(a) + (raid.helping?.to === a ? 22 : 13) / z : 0);
-/** Half the width of a tag with its name, in px of the page. */
-const wideOf = (m) => m.wide / 2 + (m.a.down ? 30 : 12);
-/** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */
-function costOf(i, up, cam, p) {
-  const m = mates[i], a = m.a, z = cam.zoom, off = lift(a, z), y = up ? a.y - off : a.y + off, half = wideOf(m), hw = half / z, hh = TAG_H / z;
-  const over = (o, r) => Math.abs(o.x - a.x) < hw + r && Math.abs(o.y - y) < hh + r;
+/** Half the width of a tag with its name, in px of the page; bare: without it, only the number, and the seconds of whoever lies there. */
+const wideOf = (m, bare = false) => (bare ? 0 : m.wide / 2) + (m.a.down ? 30 : 12);
+/** How much a tag above (up) or below the figure of the i-th, dx px beside him, would cover: people, buttons, words, and the tags chosen before it. From 3 on it is hard to read. */
+function costOf(i, up, dx, bare, cam, p) {
+  const m = mates[i], a = m.a, z = cam.zoom, off = lift(a, z), x = a.x + dx / z, y = up ? a.y - off : a.y + off, half = wideOf(m, bare) + (a.down ? 3 : 0), hw = half / z, hh = TAG_H / z;
+  const over = (o, r) => Math.abs(o.x - x) < hw + r && Math.abs(o.y - y) < hh + r, px = (x - cam.x) * z + cam.vw / 2, py = (y - cam.y) * z + cam.vh / 2;
   let n = (up ? a.y - p.y > 14 : p.y - a.y > 14) ? 1 : 0;   // rather not between him and the runner
   if (over(p, 13)) n += 4;
-  if (env.control((a.x - cam.x) * z + cam.vw / 2, (y - cam.y) * z + cam.vh / 2, half, TAG_H)) n += 5;
+  if (env.control(px, py, half, TAG_H) || env.lines(px, py, half, TAG_H)) n += 5;
   for (const o of raid.actors) {
     if (o === a || o === p || !o.seenByPlayer || o.dead) continue;
-    if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - a.x) < hw + 13 && y - o.y < hh + 13 && o.y - y < hh + 12 + FOE_MARK / z) n += 6;
+    if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - x) < hw + 13 && y - o.y < hh + 13 && o.y - y < hh + 12 + FOE_MARK / z) n += 6;
   }
   for (let j = 0; j < i; j++) {
     const o = mates[j], at = lift(o.a, z), oy = o.tagUp ? o.a.y - at : o.a.y + at;
-    if (tagged(o) && Math.abs(o.a.x - a.x) < hw + wideOf(o) / z && Math.abs(oy - y) < 2 * hh) n += 4;
+    if (tagged(o) && Math.abs(o.a.x + o.tagDx / z - x) < hw + wideOf(o) / z && Math.abs(oy - y) < 2 * hh) n += 4;
   }
   return n;
+}
+const SLIDE = [0, 22, -22, 44, -44, 66, -66];             // px that the words at whoever lies there may stand beside him
+/** His seconds are what counts: they stand beside him where there is something above and below, and rather without his name than under it. If they had to be under a button they go: the list has them. */
+function slide(i, cam, p) {
+  const m = mates[i], up0 = m.tagUp, dx0 = m.tagDx;
+  m.tagOff = false;
+  for (let bare = 0; bare < 2; bare++) {
+    let least = costOf(i, up0, dx0, bare > 0, cam, p) + Math.abs(dx0) / 50 - 0.5;      // it stays unless another place is clearly better
+    m.tagUp = up0; m.tagDx = dx0;
+    for (let k = 0; k < 2 * SLIDE.length; k++) {
+      const dx = SLIDE[k >> 1], up = !(k & 1), n = costOf(i, up, dx, bare > 0, cam, p) + Math.abs(dx) / 50;
+      if (n < least) { least = n; m.tagUp = up; m.tagDx = dx; }
+    }
+    if (bare) { m.muteT = 0.8; m.tagOff = least >= 4.5; }
+    if (least < 3) return;
+  }
 }
 /** Two tags that lie on each other: the number of the one must not stand on the name of the other. Whoever comes later in the list gives way with his name; it stands there. */
 function makeRoom(i, z) {
@@ -388,18 +404,20 @@ function makeRoom(i, z) {
   if (!tagged(m)) return;
   const side = (o) => o.a.y + (o.tagUp ? -1 : 1) * lift(o.a, z);
   for (let j = 0; j < i; j++) {
-    const o = mates[j], dx = Math.abs(o.a.x - m.a.x) * z;
+    const o = mates[j], dx = Math.abs((o.a.x - m.a.x) * z + o.tagDx - m.tagDx);
     if (!tagged(o) || Math.abs(side(o) - side(m)) * z > 2 * TAG_H) continue;
-    if (dx < o.wide / 2 + 26) o.muteT = 0.8;                // (half a name with its number, half the other number)
-    if (dx < m.wide / 2 + 14 + (o.muteT > 0 ? 12 : o.wide / 2 + 14)) m.muteT = 0.8;
+    if (dx < wideOf(o) + wideOf(m, true) + 2) o.muteT = 0.8;
+    if (dx < wideOf(m) + 2 + (o.muteT > 0 ? wideOf(o, true) : wideOf(o) + 2)) m.muteT = 0.8;
   }
 }
 function chooseSides(p) {
   const cam = env.camera(raid);
   if (!cam || !(cam.zoom > 0)) return;
   for (let i = 0; i < mates.length; i++) {
-    const m = mates[i];
-    if (tagged(m) && costOf(i, !m.tagUp, cam, p) < costOf(i, m.tagUp, cam, p)) m.tagUp = !m.tagUp;
+    const m = mates[i], aside = m.a.down && m.a.seenByPlayer;
+    if (!aside) { m.tagDx = 0; m.tagOff = false; }
+    if (!tagged(m)) continue;
+    if (aside) slide(i, cam, p); else if (costOf(i, !m.tagUp, 0, false, cam, p) < costOf(i, m.tagUp, 0, false, cam, p)) m.tagUp = !m.tagUp;
     makeRoom(i, cam.zoom);
   }
 }
@@ -408,7 +426,7 @@ function chooseSides(p) {
 function inTheWay(x, y, hw) {
   const mouse = Input.state.mouse;
   if (mouse && mouse.active && Math.abs(mouse.x / UI.z - x) < hw + 18 && Math.abs(mouse.y / UI.z - y) < 34) return true;
-  return env.control(x, y, hw, TAG_H) || onSomebody(x, y, hw, TAG_H, foeN);
+  return env.control(x, y, hw, TAG_H) || env.lines(x, y, hw, TAG_H) || onSomebody(x, y, hw, TAG_H, foeN);
 }
 
 /**
@@ -424,14 +442,14 @@ function drawn() {
     const a = m.a;
     let k = 0, x = a.x, y = a.y;
     if (live && !m.pinOn && !gone(a)) {
-      if (a.seenByPlayer || a.down) k = 1;
+      if (a.seenByPlayer || a.down) k = m.tagOff ? 0 : 1;
       else if (Render.givenAway(a) > 0.12) k = 0.62;
       else if (m.earT > 0) { k = 0.62 * Math.min(1, m.earT * 2.5); x = m.earX; y = m.earY; }
     }
     const plain = k === 1, on = k > 0;
     if (on) {
       const off = lift(a, z) * z, more = a.down ? 18 : 0, half = (m.tagName ? m.wide / 2 + 16 : 12) + more;
-      const sx = Math.round(clamp((x - cam.x) * z + cam.vw / 2, half, Math.max(half, cam.vw - half))), sy = Math.round((y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off));
+      const sx = Math.round(clamp((x - cam.x) * z + cam.vw / 2 + m.tagDx, half, Math.max(half, cam.vw - half))), sy = Math.round((y - cam.y) * z + cam.vh / 2 + (m.tagUp ? -off : off));
       put(m.tag, m.tagX = sx, m.tagY = sy);
       if (plain && inTheWay(sx, sy, m.wide / 2 + 14 + more)) m.muteT = 0.8;
       const word = plain && m.muteT <= 0, light = plain && pale(a), down = !!a.down;

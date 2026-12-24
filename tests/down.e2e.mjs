@@ -120,7 +120,8 @@ await b.evaluate(() => {
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
   window.__stick = (x) => { pad.axes[0] = x; pad.timestamp++; }; window.__key = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; pad.timestamp++; };
 });
-const stick = (x) => b.evaluate((x) => window.__stick(x), x), key = async (i) => { for (const on of [true, false]) { await b.evaluate(([i, on]) => window.__key(i, on), [i, on]); await rest(100); } };
+/** A press lasts until the page has looked at the controller, however slow it is just now. */
+const stick = (x) => b.evaluate((x) => window.__stick(x), x), key = async (i) => { for (const on of [true, false]) { await b.evaluate(([i, on]) => { window.__key(i, on); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, [i, on]); await rest(70); } };
 await stick(0.5); await wait(b, () => window.__fog.Input.state.pad); await stick(0);
 await fall(a); await sees(b); if (!(await reach(b, true))) await stick(-1); await reach(b); await stick(0); await rest(300); B = await now(b); const sign = await b.evaluate(() => !!document.querySelector('.hud-prompt .pg, .hud-prompt .pgs svg')); await shots('pad');
 await key(0); const started = await helped(a); A = await now(a); await stick(1); const off = await helped(a, false); await rest(500); await stick(0); const A3 = await now(a); B = await now(b);
