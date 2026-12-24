@@ -145,6 +145,15 @@ check(A.o.dead && !A.o.down && A.row === '2 霧浜港の見張り番 力尽き�
 const none = await a.evaluate(() => { const F = window.__fog; F.die(); const q = F.G.raid.player; return [q.dead, q.down]; }); await rest(200); A = await now(a);
 check(none.join() === 'true,false' && !A.card, 'and whoever falls with nobody there is dead, as alone', none);
 
+// ------------------------------------------------------------------ the menu is there on the ground, too, and in it the way out of the raid
+const m = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(); m.on('pageerror', (e) => errors.push('menu: ' + e.message));
+await intoRaid(m, ORIGIN + '/index.html?dev=1&seed=73&party=2');
+const left = () => m.evaluate(() => window.__fog.G.raid.lying.left), menu = (t) => m.locator('#modal .dlg button', t ? { hasText: t } : {}).last();
+await m.evaluate(() => window.__fog.die()); await lies(m); await m.keyboard.press('Escape'); await menu('レイドを抜ける').waitFor(); const l0 = await left(); await rest(500); const l1 = await left();
+await menu('レイドを抜ける').click(); await rest(500); await menu().click(); const home = await wait(m, () => window.__fog.G.screen === 'result' && /行方不明/.test(document.body.innerText));
+check(l1 < l0 && home, 'the menu opens as well: his time goes on behind it, and he can leave the raid', [l0, l1, home]);
+await m.close();
+
 // ------------------------------------------------------------------ alone nothing of it exists; and it fits: the whole of it is measured by tests/hudlayout.mjs
 const c = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(); c.on('pageerror', (e) => errors.push('alone: ' + e.message));
 await intoRaid(c, ORIGIN + '/index.html?dev=1&seed=73');
