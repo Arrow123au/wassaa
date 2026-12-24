@@ -29,7 +29,7 @@ export function coopRow(p) {
   if (!lineThere() && !G.dev) return '';
   const early = !p.stats.raids;
   return '<button type="button" class="nw dp-coop" data-act="coop"' + (early ? ' disabled' : '') + '><span class="nw-ic">' + PEOPLE + '</span><span class="nw-tx"><b>' + ph('仲間と歩く') + '</b><small>' +
-    (early ? ph('最初のレイドを終えると|使える') : ph('最大4人で|同じマップへ。') + '<wbr>' + ph('試し歩きなので、|装備は減らず、|品も持ち帰れない')) + '</small></span>' + svg(early ? 'lock' : 'chevron') + '</button>';
+    (early ? ph('最初のレイドを終えると|使える') : ph('最大4人で|試し歩き。') + '<wbr>' + ph('装備は減らず、|品も持ち帰れない')) + '</small></span>' + svg(early ? 'lock' : 'chevron') + '</button>';
 }
 
 let lobby = null, timer = 0, turn = 0;                           // the meeting; its beat; which opening of the line is still wanted
@@ -171,7 +171,7 @@ const STEP = {
 };
 /** What has gone wrong last. */
 const NOTE = {
-  code: () => 'コードは4文字。英字と数字', none: () => '部屋が見つからない。作った人がこの画面を開いているあいだだけ入れる', full: () => 'その部屋は満員', out: () => 'その部屋はもう出撃した。戻るまで待つ',
+  code: () => 'コードは4文字。英字と数字', none: () => '部屋が見つからない。相手もこの画面を開いておく', full: () => 'その部屋は満員', out: () => 'その部屋はもう出撃した。戻るまで待つ',
   version: () => '版が違う。どちらもページを開き直す', line: () => 'つながらない。少し待って、もう一度試す', busy: () => 'いまは出撃できない。別のタブで遊んでいないか確かめる', off: () => '出撃は取り消された',
   deaf: (n) => (n.mine ? 'この端末' : folk(n.who)) + 'とつながらない。もう一度出撃する', world: (n) => (n.mine ? 'この端末' : folk(n.who)) + 'の地図が合わない。全員がページを開き直す',
 };
@@ -224,14 +224,14 @@ const waitHTML = () => TITLE + (barred ? '<p class="co-bar">' + tx('この開き
 const LIST = () => TITLE + '<p class="dlg-sub">' + tx('最大4人で同じマップを歩く。試し歩きなので、装備は減らず、品も持ち帰れない。') + '</p><div class="co-top"></div>' +
   '<div class="co-b scroll" data-sk="co"><section class="co-open"><h4>' + ph('開いている部屋') + '</h4><div class="co-rooms"></div></section><section class="co-in">' +
   '<label for="co-code">' + ph('部屋のコード') + '</label><div><input id="co-code" data-f="code" type="text" maxlength="8" placeholder="4文字" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn" type="button" data-act="code">入る</button></div>' +
-  '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(G.profile.flags.callsign) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><small>' + ph('8文字まで。|仲間に見える') + '</small></div>' +
+  '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(G.profile.flags.callsign) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
   '</section></div><div class="dlg-row"></div>';
 const listTop = (v) => (v.line === 'dead' ? '<p class="co-note" role="status">' + svg('warn') + tx('回線が切れた。ページを開き直す') + '</p>' : v.line === 'cut' ? '<p class="co-note" role="status">' + svg('clock') + tx('つなぎ直している…') + '</p>'
   : v.state !== 'list' ? '<p class="co-note soft" role="status">' + svg('clock') + tx(v.state === 'make' ? '部屋を作っている…' : '部屋 ' + v.code + ' を探している…') + '</p>' : noteHTML(v.note));
 const listFoot = (v) => (v.state !== 'list' ? '<button class="btn" type="button" data-act="stop">やめる</button>' : '<button class="btn ghost" type="button" data-close>閉じる</button><button class="btn' + (v.rooms.some((r) => r.state === 'open') ? '' : ' primary') + '" type="button" data-act="make"' + (v.line === 'ok' ? '' : ' disabled') + '>部屋を作る</button>');
 const SHUT = { full: '満員', out: '出撃中', version: '版が違う' };
 function roomsHTML(v) {
-  if (v.state === 'list' && !v.rooms.length) return '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
+  if (!v.rooms.length) return '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
   return v.rooms.map((r) => '<button type="button" class="co-entry' + (r.state === 'open' ? '' : ' off') + '" data-act="enter" data-v="' + r.code + '"' + (r.state === 'open' ? '' : ' disabled') + '><span><b><bdi>' + esc(r.name || NAMELESS) + '</bdi> の部屋</b><small>' +
     (r.state === 'version' ? ph('版が違う。|どちらもページを|開き直す') : ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('');
 }
@@ -250,7 +250,7 @@ function targetHTML(v) {
   }).join('') + '</div></section>';
 }
 function footHTML(v) {
-  if (leaving) return '<p class="co-step warn" role="status">' + svg('warn') + tx('部屋を出ますか？ 仲間の画面からも消えます。') + '</p><div class="dlg-row"><button class="btn ghost" type="button" data-act="stay">戻る</button><button class="btn danger" type="button" data-act="out">部屋を出る</button></div>';
+  if (leaving) return '<p class="co-step warn" role="status">' + svg('warn') + tx('部屋を出ますか？ 同じコードでまた入れます。') + '</p><div class="dlg-row"><button class="btn ghost" type="button" data-act="stay">戻る</button><button class="btn danger" type="button" data-act="out">部屋を出る</button></div>';
   const { what, who } = v.step, [sign, say] = STEP[what], asking = what === 'asking';
   const main = !v.lead ? '<button class="btn' + (v.ready ? '' : ' primary') + '" type="button" data-act="ready" data-padfirst' + (asking ? ' disabled' : '') + '>' + (v.ready ? '準備を取り消す' : '準備よし') + '</button>'
     : what === 'alone' ? '<button class="btn primary" type="button" data-act="copy" data-padfirst>' + COPY + '招待の文を写す</button>' : '<button class="btn primary" type="button" data-act="go" data-padfirst' + (what === 'go' ? '' : ' disabled') + '>出撃する</button>';

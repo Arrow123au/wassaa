@@ -369,22 +369,25 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .rm-up .dp-ex { gap: 13px; }
 .rm-up .dp-go { min-height: 62px; }
 
-/* ---------------------------------------------------------------- 仲間と歩く (coopui.js), only there with a line to others (.co): above 出撃する; on a phone
+/* ---------------------------------------------------------------- 仲間と歩く (coopui.js), only there with a line to others (.crew): above 出撃する; on a phone
    lying down, where that column has nothing to spare, above the gear */
-.dp.co { grid-template-rows: minmax(0, 1fr) auto auto; }
-.dp.co .dp-left { grid-row: 1 / span 3; }
+.dp.crew { grid-template-rows: minmax(0, 1fr) auto auto; }
+.dp.crew .dp-left { grid-row: 1 / span 3; }
 .dp-coop { grid-column: 2; grid-row: 2; flex: none; border: 1px solid var(--line); }
 .dp-coop:disabled { color: var(--mist); cursor: default; }
-.dp.co .dp-cta { grid-row: 3; }
+.dp.crew .dp-cta { grid-row: 3; }
 #scr-hub .dp-coop .nw-ic .ic { width: 26px; height: 26px; color: var(--good); }
 #scr-hub .dp-coop:disabled .nw-ic .ic { color: var(--mist-2); }
-.rm-lg .dp.co { grid-template-rows: minmax(0, max-content) auto auto minmax(0, 1fr); }
-.rm-lg .dp.co .dp-left, .rm-lg .dp.co.apart .dp-side { grid-row: 1 / span 4; }
+.rm-lg .dp.crew { grid-template-rows: minmax(0, max-content) auto auto minmax(0, 1fr); }
+.rm-lg .dp.crew .dp-left, .rm-lg .dp.crew.apart .dp-side { grid-row: 1 / span 4; }
+.rm-lg .dp.crew .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 676px, 176px); }
+.rm-xl .dp.crew .dp-mapimg { max-height: max(100 * var(--vh, 1vh) - 598px, 176px); }
 @media (orientation: landscape) and (max-height: 440px) {
-  .dp.co { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .dp.crew { grid-template-rows: auto minmax(0, 1fr) auto; }
   .dp-coop { grid-column: 1; grid-row: 1; min-height: 46px; padding-top: 2px; padding-bottom: 2px; }
   .dp-coop .nw-ic { height: 38px; }
   .dp-coop .nw-tx small { font-size: 11.5px; line-height: 1.35; }
-  .dp.co .dp-left { grid-row: 2 / span 2; }
-  .dp.co .dp-right { grid-row: 1 / span 2; }
+  .dp.crew .dp-left { grid-row: 2 / span 2; }
+  .dp.crew .dp-right { grid-row: 1 / span 2; }
 }
+@media (orientation: landscape) and (max-height: 440px) and (max-width: 700px) { .dp-coop { padding-left: 12px; } .dp-coop .nw-ic { display: none; } }

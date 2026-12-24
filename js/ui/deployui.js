@@ -273,7 +273,7 @@ export const Deploy = {
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
     const { soft, hard } = loadEffect(0, setPerk(p, 'carry') + (gearEffects(lo).carry || 0) + skillOf(p, 'carry', 'carry'), skillSet(p).carry);   // what he can carry with ease, and at all
     const coop = coopRow(p);
-    const html = '<div class="dp' + (coop && ' co') + '">' +
+    const html = '<div class="dp' + (coop && ' crew') + '">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
           backHTML(p) + hurt + (file ? banner : '') + (hurt ? '' : radio) +

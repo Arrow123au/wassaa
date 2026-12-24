@@ -3,7 +3,7 @@
 .dlg.coop { display: flex; flex-direction: column; width: min(100%, 540px); padding: 16px 16px 14px; overflow: hidden; }
 .co { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .co > * { flex: none; }
-.co p, .co h4, .co ol, .co dl { margin: 0; padding: 0; }
+:where(.co) :is(p, h4, ol, dl, dd) { margin: 0; padding: 0; }
 .co h4 { color: var(--mist); font: 700 12.5px/1.4 var(--f-jp); }
 .co .dlg-title { margin: 0; }
 .co-b { flex: 0 1 auto !important; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0 -16px; padding: 2px 16px; }
@@ -23,7 +23,7 @@
 /* the list */
 .co-open, .co-to { display: flex; flex-direction: column; gap: 6px; }
 .co-rooms { display: grid; gap: 6px; }
-.co-none { padding: 13px 12px !important; border: 1px dashed var(--line); border-radius: 8px; color: var(--mist); font-size: 14px; }
+.co-none { padding: 13px 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--mist); font-size: 14px; }
 .co-entry { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 10px 6px 14px; border: 1px solid var(--good); border-radius: 8px; background: rgba(140, 196, 154, 0.1); color: var(--bone); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 .co-entry > span { flex: 1 1 auto; min-width: 0; }
 .co-entry b { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -43,13 +43,14 @@
 #co-code { max-width: 130px; font-family: var(--f-num); font-size: 21px; letter-spacing: .12em; text-transform: uppercase; }
 #co-code::placeholder { font: 500 14px/1.2 var(--f-jp); letter-spacing: 0; }
 #co-name { max-width: 190px; }
-.co-in small { flex: 1 1 60px; color: var(--mist); font-size: 12px; line-height: 1.4; }
+.co-in small { grid-column: 2; margin-top: -4px; color: var(--mist); font-size: 12px; line-height: 1.4; }
 .co-out { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; -webkit-user-select: text; user-select: text; }
 
 /* the room */
 .co-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
 .co-h .num { margin-left: 4px; color: var(--good); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: .1em; }
 .co-h .btn { min-height: 44px; }
+@media (max-width: 350px) { .co-h .num { font-size: 26px; } .co-h .btn { gap: 6px; padding: 0 9px; font-size: 12.5px; } }
 .co-places { display: grid; gap: 5px; list-style: none; }
 .co-places li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 12px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
 .co-places li > i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--mist); }
@@ -65,7 +66,7 @@
 .co-to > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
 .co-to > p b { font-size: 17px; }
 .co-to > p small { color: var(--mist); font-size: 13px; }
-.co-maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
+.co-maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 6px; }
 .co-map { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--slate-1); color: var(--bone-2); font: 700 14px/1.3 var(--f-jp); cursor: pointer; touch-action: manipulation; }
 .co-map[aria-pressed="true"] { border-color: var(--good); background: rgba(140, 196, 154, 0.12); color: var(--bone); }
 .co-map:disabled { color: var(--mist); cursor: default; }
@@ -83,22 +84,35 @@
 .co-how { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; color: var(--mist); font-size: 13px; }
 .co-how > b { color: var(--bone); font-size: 16px; }
 .co-how .num { color: var(--bone); font-size: 16px; }
-.co-walk dl { display: flex; flex-wrap: wrap; gap: 0 18px; color: var(--mist); font-size: 12.5px; }
-.co-walk dl > div { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.co-walk dd { margin: 0; }
-.co-walk dd b { color: var(--bone); font-size: 15px; }
+.co-walk dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 10px; color: var(--mist); font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.co-walk dd b { color: var(--bone); font-size: 16px; }
 .co-say { font-size: 14px; font-weight: 700; line-height: 1.45; }
 .co-say.good { color: var(--good); }
 .co-say.slow { color: var(--warn); }
 .co-say.bad { color: #ffb3a8; }
 
+/* a small phone: all four places and the destination in one view */
+@media (orientation: portrait) and (max-height: 620px) {
+  .co-b { gap: 10px; }
+  .co-places li { min-height: 37px; }
+  .co-step { min-height: 36px; }
+}
 /* a phone lying down: who is here on the left, all the rest beside it */
 @media (orientation: landscape) and (max-height: 500px) {
   .dlg.coop { width: min(100%, 780px); padding: 10px 14px; }
   .co { gap: 7px; }
-  .co-b { margin: 0 -14px; padding: 1px 14px; }
-  .co .dlg-row .btn { min-height: 46px; }
-  .co-list .co-b { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 8px 22px; }
+  .co-b { display: grid; align-items: start; gap: 8px 18px; margin: 0 -14px; padding: 1px 14px; }
+  .co-list .co-b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .co-list .dlg-sub { font-size: 13px; line-height: 1.45; }
-  .co-room .co-b { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 8px 16px; }
+  .co-room .co-b { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
+  .co-room .co-b > * { grid-column: 2; }
+  .co-room .co-places { grid-column: 1; grid-row: 1 / span 4; }
+  .co-step { min-height: 30px; }
+  .co .dlg-row .btn { min-height: 46px; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .co-places { gap: 3px; }
+  .co-places li { min-height: 28px; padding-top: 0; padding-bottom: 0; }
+  .co-step { min-height: 24px; }
+  .co footer { gap: 6px; }
 }
