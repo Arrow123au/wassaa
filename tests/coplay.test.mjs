@@ -47,7 +47,7 @@ test('what does not add up is noticed', () => {
     'could not think': (w) => { w.pages[0].raid.enemies[0].brainError = true; },
     'HP instead of': (w) => { Object.defineProperty(w.pages[1].raid.enemies.find((e) => !e.dead), 'hp', { get: () => 5, set() {} }); },
     'HP here instead of': (w) => { Object.defineProperty(w.pages[1].raid.party[0], 'hp', { get: () => 40, set() {} }); },
-    'is counted once more': (w) => { const [h] = w.pages, a = h.raid.enemies.find((e) => !e.dead); w.page = h; h.raid.kill(a, h.raid.player); a.dead = false; h.raid.kill(a, h.raid.player); w.page = null; },
+    'is counted once more': (w) => { const [h] = w.pages, a = h.raid.enemies.find((e) => !e.dead); w.page = h; h.raid.once = () => true; h.raid.kill(a, h.raid.player); a.dead = false; h.raid.kill(a, h.raid.player); w.page = null; },
     'has never seen what P1 threw': (w) => { const [h, g] = w.pages, a = h.raid.player; g.co.thrown = () => {}; w.page = h; showThrow(h.raid, a, { id: 'th_frag_tin', x: a.x, y: a.y, tx: a.x + 90, ty: a.y, fuse: 3 }, 0); w.page = null; },
     'and another man': (w) => { w.pages[1].raid.enemies.find((e) => !e.dead && e.faction === 'stray').faction = 'warden'; },
     'here only': (w) => { w.pages[1].raid.usable = () => false; },

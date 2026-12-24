@@ -187,7 +187,7 @@ export class CoRaid {
     if (!raid.result && !this.alone) {                           // (after my own end only the line goes on, until everybody has heard of it)
       for (const o of this.others) { this.fate(o, now); if (o.m.state && inRaid(o)) this.show(o, dt); }
       for (const e of news) this.happened(e);
-      if (raid.world === 'shown') this.world.show(link, dt);
+      this.world.show(link, dt);
     }
     this.follow(now);
     this.measure(now);

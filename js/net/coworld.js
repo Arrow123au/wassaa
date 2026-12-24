@@ -31,10 +31,9 @@ const T = TILE, BURN = SUPPLY.burn / 14;                         // the flare of
 const ROOM = { door: 8, switch: 4, pay: EXITS, lock: 64 };       // so many of each have a place in a message (codec.js WORLD)
 const LOOKS = ['patrol', 'suspicious', 'search', 'combat'], ALERT = [0, 0.4, 0.6, 1];       // what an enemy has in mind, as far as one can see it, and the ring round his mark
 const STAGES = ['idle', 'receiving', 'located'];
-const RISE = 1.5, AGAIN = 3, INSIST = 2, BEFORE = 12, LATELY = 30;             // s: so long the host has to say that somebody lives before he stands up from the dead here; until I
-                                                                 // tell once more what is open here only; until I believe somebody who by my picture does not stand at it; so long
-                                                                 // before I noticed that somebody was gone he may have heard nothing any more; whoever takes over tells where those
-                                                                 // lie who have died in this time
+const RISE = 1.5, AGAIN = 3, INSIST = 2, LATELY = 30;            // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
+                                                                 // more what is open here only; until I believe somebody who by my picture does not stand at it; whoever takes over
+                                                                 // tells where those lie who have died in this time, or all of them if somebody has come back in it
 
 const ZONES = ['head', 'torso', 'limbs'], HP_STEP = 1 / 31;       // hit.part; the HP of an enemy travel in 31 steps, rounded up (codec.js FOE)
 const KEPT = 10, LATE = 3, AFTER = 1;                            // s: so long a hit is remembered, for the word of a host who has not had it yet; so old, it is not booked any more: whoever has no
@@ -54,7 +53,7 @@ function sortOf(a) {
 function newcomer(raid, sort, x, y) {
   const [faction, info] = SORTS[sort], from = (p) => dist2(p.x * T, p.y * T, x, y), points = info.reinforcement ? raid.strayPoints : [];
   const spawn = points.length ? points.reduce((p, q) => (from(q) < from(p) ? q : p)) : null;
-  return [faction, spawn ? { ...info, spawn, zone: spawn.zone } : info];
+  return [faction, { ...info, ...(spawn && { spawn, zone: spawn.zone }) }];                 // (his own: Raid.once() writes in it)
 }
 
 // ------------------------------------------------------------------ the host: how everything is
@@ -133,12 +132,12 @@ export class World {
   constructor(raid, co) {
     Object.assign(this, { raid, co, things: things(raid) });
     this.link = null; this.w = null;                             // the line; the last world I have looked at
-    this.now = 0;                                                // s for which I have shown the world: the clock of the raid may jump while I do (coraid.js)
+    this.now = 0;                                                // s for which this page has been running: the clock of the raid may jump (coraid.js)
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
     this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
-    this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came
+    this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came (this.now)
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
-    this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
+    this.back = -Infinity;                                       // when the last one came back of whom nothing had been heard, or whose page had slept (this.now)
     this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
     this.ended = [];                                             // by seat: when he fell, died, got out or put his page away (this.now)
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } return x; };
@@ -155,9 +154,8 @@ export class World {
       on('mate', ({ phase, a }) => {
         if (!a || a !== raid.party[a.seat]) return;
         if (['down', 'dead', 'out', 'quit', 'away'].includes(phase)) this.ended[a.seat] = this.now;
-        if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
-          this.bodies(raid.t - this.away[a.seat]); this.away[a.seat] = undefined;
-        }
+        // How long he has heard nothing only he knows. If nobody leads just now (two who come back look who goes on), lead() says it.
+        if (phase === 'back' || phase === 'found') { this.back = this.now; this.bodies(Infinity); }
       }),
       on('toss', ({ a, phase, it }) => {
         const foe = phase === 'out' && it ? this.foe(a) : -1, g = raid.thrown[raid.thrown.length - 1];
@@ -177,7 +175,7 @@ export class World {
   /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
   most() {
     const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, link?.raidTime ?? 0) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
-    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[raid.party.length]));
+    return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[raid.map.id][raid.party.length]));
   }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
@@ -200,7 +198,7 @@ export class World {
   }
 
   // ---------------------------------------------------------------- the others show it
-  /** Once a frame before the raid's own step, as long as another page thinks for the enemies, or none (no line: everybody stands). */
+  /** Once a frame before the raid's own step. There is something to show as long as another page thinks for the enemies, or none (no line: everybody stands). */
   show(link, dt) {
     const { raid } = this, w = link.world;
     this.link = link; this.now += dt;
@@ -209,7 +207,7 @@ export class World {
     if (w && w !== this.w) {
       const same = this.w?.seat === w.seat;
       this.w = w;
-      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && raid.t - t < AGAIN) this.died({ ...e, ago: e.ago + raid.t - t }, raid.enemies[e.foe]);     // said a moment before he was my host
+      if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && this.now - t < AGAIN) this.died({ ...e, ago: e.ago + this.now - t }, raid.enemies[e.foe]);     // said a moment before he was my host
       this.apply(w);
     }
     this.figures(link.foes === this.had ? NOBODY : link.foes, dt);
@@ -370,7 +368,7 @@ export class World {
    */
   died(e, a) {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
-    if (w?.seat !== e.seat && this.late.push([e, raid.t]) > FOES) this.late.shift();
+    if (w?.seat !== e.seat && this.late.push([e, this.now]) > FOES) this.late.shift();
     if (own ? !a?.inv || e.foe >= (this.had?.length || 0) : w?.seat !== e.seat) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
     if (!a?.inv) { delete raid.enemies[e.foe]; return; }                                       // (gone lays him there)
@@ -461,7 +459,7 @@ export class World {
       }
       if (raid.supplyDrop) callOn(raid.supplyDrop);
     }
-    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(LATELY); this.settle(foes);
+    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(this.now - this.back < LATELY ? Infinity : LATELY); this.settle(foes);
   }
   /** What the last host may not have booked any more counts now: it is my word. Who has fallen here is dead, and so is he for whom the others' hits have been enough. */
   settle(foes) {

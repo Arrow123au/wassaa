@@ -303,8 +303,22 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
   const to = near(u, 40), lay = where(z), other = near(z, 60); died(u, to, { ago: 2 }); assert.deepEqual([...dead(u), ...where(u)], [true, ...to]); assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', u, ...to]]);
   raid.spawnAI('rival', 700, 700, { role: 'rival' }); died(last + 1, [700, 700]); assert.deepEqual(dead(last + 1), [false]); died(z, other); assert.deepEqual(where(z), lay);
   world.follow(); g.say(); assert.deepEqual(where(z), other, 'unless it was I who had not heard of the others');
-  // one who is not my host yet, and becomes it a moment later
-  const lies = near(z, 60); world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); g.say(); assert.deepEqual(where(z), other); world.follow(); g.say({ ...packWorld(host), seat: 2 }); assert.deepEqual(where(z), lies); calm();
+  // one who is not my host yet, and becomes it a moment later; my clock is set by his meanwhile, for I have slept
+  const next = (lies, s, jump) => { world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); for (let t = 0; t < s; t += DT) g.say(); assert.notDeepEqual(where(z), lies); raid.t += jump; world.follow(); g.say({ ...packWorld(host), seat: 2 }); return where(z); };
+  const lies = near(z, 60); assert.deepEqual(next(lies, 0.2, 96), lies); assert.deepEqual(next(near(z, 60), 3.2, 0), lies, 'but not what he said long before that');
+  // somebody comes back while nobody leads: then he hears of all of them from me, as soon as I do; and later only who takes over says once more who has died lately
+  world.follow(); for (const i of [x, y]) host.kill(host.enemies[i], null); g.say();
+  const lie = raid.enemies.filter((a) => a.dead && a.loot), says = () => { world.follow(); g.say(); told.length = 0; world.lead(link); return told.map((e) => e.foe).sort((m, n) => m - n); }; for (const a of lie) a.deathT = 90;
+  world.follow(); g.say(); for (const phase of ['lost', 'found']) emit('mate', { phase, a: raid.party[2] });
+  assert.ok(lie.length > 1); assert.deepEqual(says(), lie.map((a) => a.n - 1)); world.follow(); g.say(packWorld(host), 31); lie[0].deathT = 20; assert.deepEqual(says(), [lie[0].n - 1]); calm();
+});
+
+test('whoever has slept hears where all of them lie, however many have died meanwhile', () => {
+  const g = party(2, 'cape', { t: 600 }), [h, q] = g.pages, { raid } = h; let i = 0;
+  while (raid.enemies.length < 85) raid.spawnAI('stray', ...raid.map.nearestFree(raid.start[0] + 60 * (i % 10), raid.start[1] - 900 - 60 * (i++ % 7), 6), { role: 'patrol', reinforcement: true });
+  g.run(2); assert.equal(q.raid.enemies.length, 85); q.link.hide(true); q.away = true; g.run(5);
+  for (const a of raid.enemies.slice(0, 80)) if (!a.dead) { [a.x, a.y] = raid.map.nearestFree(a.x + 90, a.y, 4); raid.kill(a, null); }
+  g.run(5); q.away = false; q.link.hide(false); g.run(3); assert.equal(q.link.stats.dropped, 0); assert.deepEqual(apart(g.halt(), q, false), []); calm();
 });
 
 test('two pay the same toll before either has heard of the other: whoever sits higher has his back, once, and nobody else anything', () => {
@@ -374,7 +388,8 @@ test('the host tells of his enemies what the others cannot see, and nothing of w
   raid.thrown.push({ d: { id: frag.id }, sx: a.x, sy: a.y, tx: a.x + 90, ty: a.y, fuse: 2 }); emit('toss', { a, phase: 'out', it: frag, kind: 'frag' }); emit('toss', { a: raid.player, phase: 'out', it: frag, kind: 'frag' });
   assert.deepEqual(g.told, [{ type: 'toss', kind: throwNumber(frag), foe, x: a.x, y: a.y, tx: a.x + 90, ty: a.y, fuse: 2 }], 'mine is not the world\'s'); g.told.length = 0; raid.thrown.length = 0;
   a.dealt[2] = 30; raid.kill(a, raid.party[2]); raid.kill(b, null); assert.deepEqual(g.told.map((e) => [e.type, e.foe, e.by, e.helpers]), [['died', foe, 2, [false, false, true, false]], ['died', b.n - 1, null, [false, false, false, false]]]);
-  g.told.length = 0; emit('mate', { phase: 'lost', a: raid.party[0] }); emit('mate', { phase: 'found', a: raid.party[0] }); assert.deepEqual(g.told.map((e) => e.foe), [foe, b.n - 1], 'and again to who has missed it'); calm();
+  const chief = raid.enemies.find((x) => !x.dead); chief.faction = 'boss'; chief.dealt[1] = chief.maxHp * 0.6; raid.kill(chief, b); assert.equal(g.told[2].by, 1, 'a round of his own guards was the last, but it was his work');
+  g.told.length = 0; emit('mate', { phase: 'lost', a: raid.party[0] }); emit('mate', { phase: 'found', a: raid.party[0] }); assert.deepEqual(g.told.map((e) => [e.foe, e.by]).sort(([m], [n]) => m - n), [[foe, 2], [b.n - 1, null], [chief.n - 1, 1]].sort(([m], [n]) => m - n), 'and again to who has missed it, with the same words'); calm();
 });
 
 test('an enemy throws what he carries, once; a rival takes the same piece here; and a lock that is open for one is open for all', () => {

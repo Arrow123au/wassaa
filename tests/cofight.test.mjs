@@ -191,7 +191,7 @@ test('nobody believes a hit that cannot be', () => {
 test('a hit just before his end counts: his page has told both, and the end may be here first', () => {
   const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);
   mate.dead = true; h.co.world.ended[1] = h.co.world.now - 0.3; const say = (ago) => { const { hp } = a; h.co.world.hear({ type: 'hit', seat: 1, nth: 0, ago, foe: i, dmg: 20, part: 1, flags: 0 }); return hp - a.hp; };
-  assert.equal(say(0.2), 20); h.co.world.ended[1] -= 3; assert.equal(say(0.2), 0);
+  assert.equal(say(0.2), 20); w.run(3); assert.equal(say(0.2), 0, 'but not for ever');
 });
 
 // ---------------------------------------------------------------- somebody else thinks for the enemies from now on
@@ -204,6 +204,21 @@ test('if the host is lost between a hit and the death, whoever takes over keeps 
     assert.deepEqual([total(w.pages[shooter].raid), w.pages[shooter].raid.stats.log.length, see('death', shooter).map((l) => l.by), see('rise').length], [1, 1, [shooter], 0], n + ' people');
     if (n === 3) assert.deepEqual([total(w.pages[1].raid), w.pages[1].raid.stats.near.stray], [0, 1]);
   }
+});
+
+test('whom I have killed while I was cut off stands up again, for he still lives where the host is; but he counts only once for me', () => {
+  for (const again of ['by me', 'by a mate']) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency: 60 } }), i = target(w, { by: 2, hp: 100, armor: null }), [h, , s] = w.pages, foe = () => s.raid.enemies[i];
+    const had = () => [total(s.raid), ...[s.raid.stats.assists, s.raid.stats.near].map((o) => sum(Object.values(o))), s.raid.stats.log.length], die = (p, by) => { const a = p.raid.enemies[i]; w.page = p; a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; p.raid.kill(a, p.raid.party[by]); w.page = null; };
+    w.run(1); s.room.cut(true, true); w.run(3.4); assert.equal(s.raid.world, 'own'); die(s, 2); assert.deepEqual(had(), [1, 0, 0, 1]); s.room.cut(false, true);
+    assert.notEqual(w.until(() => s.raid.world === 'shown' && !foe().dead, 8), null, again + ': he stands up again'); foe().lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; die(h, again === 'by me' ? 2 : 1); w.run(1.5);
+    assert.ok(foe().dead && !foe().fallen, again); assert.deepEqual(had(), [1, 0, 0, 1], again);
+  }
+  // but those of the same sort who come in one after the other are each a man of his own
+  const w = pages(2, { map: 'refinery', calm: true, net: { latency: 60 } }), [h, g] = w.pages, n = h.raid.enemies.length, { x, y } = h.raid.player, on = (f) => { w.page = h; f(h.raid); w.page = null; w.run(1.5); };
+  on((r) => { for (const f of ['warden', 'warden', 'rival', 'rival']) r.spawnAI(f, x + 60, y, { role: f === 'rival' ? f : 'patrol' }); }); assert.equal(g.raid.enemies.length, n + 4);
+  for (const a of g.raid.enemies.slice(n)) a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 };
+  on((r) => { for (const a of r.enemies.slice(n)) r.kill(a, r.party[1]); }); assert.deepEqual([g.raid.stats.kills.warden, g.raid.stats.kills.rival, sum(Object.values(h.raid.stats.near))], [2, 2, 4]);
 });
 
 test('the host goes right after he has said whose kill it was, and the one whose it was has no line for some seconds: whoever takes over says it again', () => {

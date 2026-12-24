@@ -878,7 +878,7 @@ export class Raid {
       const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
-    const patrol = this.co ? COOP.patrol[people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
+    const patrol = this.co ? COOP.patrol[this.map.id][people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
     if (patrol && far.length && this.countAlive('warden') < this.posted + 3 * patrol) this.sendPatrol(this.rng.pick(people), far, patrol);
     const alive = this.countAlive('stray');
     if (alive >= this.strayCap || !far.length) return;
@@ -922,13 +922,16 @@ export class Raid {
     const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
     a.dead = true; a.down = false; a.hp = 0; a.deathT = 0; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
-    if (a.kind === 'ai') { a.loot = a.info?.remains || this.buildCorpseLoot(a); a.slayer = killer; }   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
+    if (a.kind === 'ai') a.loot = a.info?.remains || this.buildCorpseLoot(a);   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
     // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
     if (a.faction === 'boss' && killer?.kind !== 'player' && this.world === 'own' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
+    a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
     if (this.isMe(killer) && a.kind !== 'player') {
-      this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
       const h = a.lastHit || {};
-      this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+      if (this.once(a)) {
+        this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
+        this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+      }
       if (killer.sk.rifle.top && GUN_SKILL[h.cls] === 'rifle') killer.bloom = 0;
     } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
     if (!quiet) emit('death', { a, killer, fell });
@@ -947,9 +950,11 @@ export class Raid {
   share(a, helped, quiet) {
     const p = this.player, { stats } = this, f = a.faction;
     if (this.state !== 'play') return;
-    if (helped && a.lastHit) stats.assists[f] = (stats.assists[f] || 0) + 1;
-    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2) stats.near[f] = (stats.near[f] || 0) + 1;
+    if (helped && a.lastHit) { if (this.once(a)) stats.assists[f] = (stats.assists[f] || 0) + 1; }
+    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2 && this.once(a)) stats.near[f] = (stats.near[f] || 0) + 1;
   }
+  /** Nobody counts twice for me. After a break of the line he may stand up again, because he still lives where the host is (js/net/coworld.js), and die once more. */
+  once({ info }) { return !info?.had && (!info || (info.had = true)); }
 
   buildCorpseLoot(a) {
     const inv = a.inv;
