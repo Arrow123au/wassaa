@@ -308,7 +308,7 @@ export class World {
 
   /**
    * Once for everybody, and he lies where he lies on the other pages. The word of the last host still counts when I have taken over. Where somebody
-   * lies who is dead already only my host can say (fallen, again).
+   * lies who is dead here already only my host can say, and does so again to whoever has been away (on 'mate').
    */
   died(e, a) {
     const { raid, w } = this, by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));

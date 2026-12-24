@@ -2,7 +2,7 @@
 // can go on with it at any moment. Real raids over real lines (js/net/link.js on tests/fakeroom.mjs), and every page has a clock of its own.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NOISE, RAID, SUPPLY, TILE } from '../js/config.js';
+import { TILE } from '../js/config.js';
 import { clearAll, emit, on } from '../js/core/events.js';
 import { angleDiff, clamp, makeRng } from '../js/core/util.js';
 import { allItems } from '../js/game/inventory.js';
@@ -271,7 +271,7 @@ test('nobody opens from afar; who says it again after a while is believed, but n
 });
 
 test('what an enemy does looks and sounds here as it does where he is thought for', () => {
-  const g = guest('port'), { raid, host } = g, foe = raid.enemies.findIndex((a) => a.faction === 'stray'), a = raid.enemies[foe], o = host.enemies[foe], p = raid.player, noises = () => raid.noises.splice(0).map((n) => n.kind);
+  const g = guest('port'), { raid, host } = g, foe = raid.enemies.findIndex((a) => a.faction === 'stray'), a = raid.enemies[foe], p = raid.player, noises = () => raid.noises.splice(0).map((n) => n.kind);
   const step = (s = {}) => { const w = packWorld(host); Object.assign(w.foes[foe], s); g.say(w); raid.update(DT, IDLE); };
   step({ alert: 1 }); assert.deepEqual([a.brain.state, a.alert], ['suspicious', 0.4]); step({ alert: 2, act: 'search' }); assert.equal(a.brain.state, 'search'); assert.ok(noises().includes('loot'), 'he rummages in a box');
   step({ alert: 3, target: 1 }); assert.deepEqual([a.brain.state, a.brain.tgt], ['combat', p]); step({ alert: 0 }); assert.deepEqual([a.brain.state, a.alert, a.brain.tgt], ['patrol', 0, null]);
