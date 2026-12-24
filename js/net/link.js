@@ -9,11 +9,11 @@
 //   link.mates, link.foes, link.world     where everybody is shown now, and how doors, locks and exits are
 //   link.raidTime, link.seat.leads        how late it is in the raid for a guest; do I move the enemies?
 //   link.shoot(), foeShoot(), tell()      what the others have to hear of
-//   link.hide(true), hide(false)          the page goes to the background, and is back: a host hands over in time
+//   link.hide(true), hide(false)          the page goes to the background, and is back (or has slept): a host hands over in time
 //   link.stop()                           nothing is heard any more; what I said last stays in the room until the game leaves it
 import { clamp, angleDiff, wrapAngle } from '../core/util.js';
 import { encode, decode, near, before, TICKS, EVENT_TYPES } from './codec.js';
-import { Seat } from './seat.js';
+import { Seat, LISTEN } from './seat.js';
 
 export const RATE = 12, CALM = 6, NEAR = 800;                    // messages a second; and where nobody is within 25 m (px) of each other
 const GATHER = 0.02, APART = 0.034;                              // s: an event waits for others; the room sends every 33 ms at most, and what waits there grows old
@@ -124,10 +124,11 @@ class Foe extends Track {
   turn() { super.turn(); if (this.end) { this.end.t = -Infinity; this.gone = this.end.how; } }
 }
 
-/** The page in one seat. last: its newest state, whether shown or not; look: what it wears; heard: when, by my clock; at: its own clock then, in full ticks. */
+/** The page in one seat. last: its newest state, whether shown or not; look: what it wears; heard: when, by my clock; at: its own clock then, in full ticks;
+ *  world: the last one it has sent, whether it is my host or not: { w, t, term }. */
 class Mate extends Track {
   constructor(seat, now) {
-    super(); this.seat = seat; this.heard = now; this.at = this.last = this.look = this.rtt = null; this.name = ''; this.raw = ''; this.play = new Playout();
+    super(); this.seat = seat; this.heard = now; this.at = this.last = this.look = this.rtt = this.world = null; this.name = ''; this.raw = ''; this.play = new Playout();
     this.need = this.next = 0;                                   // the number of the event he needs next from me, and I from him
     this.shot = -Infinity; this.foeShots = new Map(); this.often = {}; this.echo = [];
   }
@@ -149,6 +150,7 @@ export class Link {
     const now = this.now = clock();
     this.seat = new Seat(me, seats.length, now); this.role = '';
     this.former = -1; this.changed = -Infinity;                  // who was the host before, and since when he is not
+    this.met = null;                                             // when I heard the first word of anybody
     this.mates = seats.map((peer, s) => new Mate(s, now));       // by seat; my own stays empty
     this.others = this.mates.filter((m) => m.seat !== me);
     this.foes = []; this.world = null;                           // as the host has them. While I lead: foes as I took them over, no world
@@ -185,7 +187,9 @@ export class Link {
     this.list.push({ ...o, type, at: ticks(this.time()) });
     this.next = Math.min(this.next, Math.max(this.now + GATHER, this.sent + APART));
   }
-  /** The page goes to the background, or comes back. A phone runs nothing there, so these are the last words, and they name the next host. */
+  /** The page goes to the background, or comes back. A phone runs nothing there, so these are the last words, and they name the next host.
+   *  Call hide(false) as well when the page has slept and nobody has said so. Its clock may have stood still meanwhile, then nothing here can
+   *  notice it: Date.now() can. Without that a host goes on with his old world, and the others are thrown back into it. */
   hide(away) {
     const now = this.time();
     this.away = away;
@@ -248,14 +252,17 @@ export class Link {
     const at = m.at === null ? me.at : near(me.at, 18, m.at + ticks(now - m.heard)), t = at / TICKS;
     if (m.at !== null && at <= m.at) return;                     // older than what I have: the room may say so when the line is back
     m.at = at; m.heard = now; m.play.hear(now, t);
-    this.seat.hear(m.seat, now, { host: follow.host, term: follow.term, leads: d.world !== null, able: inRaid(me) && me.act !== 'away' });
+    this.met ??= now;                                            // I should lead, but they have begun without me and gone on: the same as if I had slept
+    if (this.seat.leads && now - this.met < LISTEN && follow.term > this.seat.term) this.seat.woke(now);
+    const away = me.act === 'away';
+    this.seat.hear(m.seat, now, { host: follow.host, term: follow.term, leads: d.world !== null, able: inRaid(me) && !away, away });
     if (this.inside(me.x, me.y)) { m.last = me; m.push(t, me); } else this.stats.broken++;
     if (d.look) m.look = d.look;
     if (d.name !== null) m.name = d.name;
     if (d.ack) this.acked(m, d.ack, now);
     if (d.shots) this.shotsOf(m, d.shots, at);
     if (d.events) this.eventsOf(m, d.events, at, now);
-    if (d.world && m.seat === this.seat.host) this.see(d.world, m.seat, t, now);
+    if (d.world) { m.world = { w: d.world, t, term: follow.term }; if (m.seat === this.seat.host) this.see(d.world, m.seat, t, now); }
   }
   inside(x, y) { return x === undefined || (x <= this.size[0] && y <= this.size[1]); }
   taken(seat) { return seat === undefined || seat === null || seat < this.seats.length; }
@@ -379,7 +386,9 @@ export class Link {
     this.former = was; this.changed = now;
     if (was === this.me) this.foes = [];                         // until now the game has moved them, and it knows better where they are
     else for (const f of this.foes) f.turn();
-    if (host === this.me) this.world = this.raidTime = null;     // from now on the game moves them, from where they are shown
+    if (host === this.me) { this.world = this.raidTime = null; return; }        // from now on the game moves them, from where they are shown
+    const last = this.mates[host].world;                         // he has sent one before I followed him, and it may be all that is left of it
+    if (last && last.term === this.seat.seen[host].term) this.see(last.w, host, last.t, now);
   }
 
   showTime() {

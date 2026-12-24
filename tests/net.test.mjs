@@ -590,8 +590,38 @@ const MISHAPS = {
   'the host dies': [4, [[10, 'dies', 0]], 1, '01', [], 0.6, 0.6],
   'the host goes to the background and comes back': [4, [[10, 'away', 0], [16, 'back', 0]], 1, '01', [], 0.9, 0.7],
   'of two, the host goes to the background and comes back': [2, [[10, 'away', 0], [16, 'back', 0]], 1, '01', [], 0.9, 0.7],
-  'the host dies while the next one sleeps': [4, [[9, 'sleep', 1], [10, 'dies', 0]], 2, '02', [], 1.5, 1],
+  'the host dies while the next one sleeps': [4, [[9, 'sleep', 1], [10, 'dies', 0]], 2, '02', [], 0.8, 0.8],
   'all are cut off for 4 s, and the room says so': [3, [[10, 'cut', 0], [10, 'cut', 1], [10, 'cut', 2], [14, 'mend', 0], [14, 'mend', 1], [14, 'mend', 2]], 0, '0', [], 1.2, 5],
+  // The first host is back, and the one who has led after him is not there: on from the world of the last one, whoever still has it.
+  'of two, the next one is away as well when the first is back': [2, [[5, 'away', 0], [15, 'away', 1], [17, 'back', 0], [19, 'back', 1]], 0, '010', [], 0.6, 0.7],
+  'the next one closes his page, and then the first is back': [3, [[5, 'away', 0], [14, 'close', 1], [15, 'back', 0]], 2, '012', [], 1, 2.7],
+  'two have led while a guest was away, and both are away when he is back': [3, [[5, 'away', 1], [8, 'away', 0], [14, 'away', 2], [16, 'back', 1], [18, 'back', 2], [19, 'back', 0]], 1, '021', [], 0.9, 0.7],
+  'a guest is back, and only another one knows who has led last': [4, [[5, 'away', 0], [9, 'back', 0], [13, 'away', 2], [14, 'away', 1], [19, 'close', 0], [19.35, 'back', 2], [24, 'back', 1]], 3, '0103', [], 1.5, 2.7],
+  'the host goes to the background and names one who has just done the same, and that one is back': [3, [[10, 'away', 1], [10.05, 'away', 0], [16, 'back', 1]], 2, '02', [], 0.6, 2.2],
+  'the same, but his line is not back yet': [3, [[10, 'away', 1], [10.05, 'away', 0], [10.4, 'cut', 1, true], [16, 'back', 1], [17.5, 'mend', 1]], 2, '02', [], 1.8, 1.8],
+  // The first host is back before his line is: as long as he hears nobody he does not know that he has been replaced.
+  'of two, the host is back, but his line is not yet': [2, [[5, 'away', 0], [5.2, 'cut', 0, true], [15, 'back', 0], [16.2, 'mend', 0]], 1, '01', [], 2, 2],
+  'the same, and he had last heard that the other one was away': [2, [[5, 'away', 1], [8, 'away', 0], [8.1, 'cut', 0, true], [12, 'back', 1], [19, 'back', 0], [20.2, 'mend', 0]], 1, '01', [], 2, 2],
+  'of two, the host is back, and his line long after him': [2, [[5, 'away', 0], [5.2, 'cut', 0, true], [15, 'back', 0], [19, 'mend', 0]], 1, '01', [0], 4.5, 2.7],
+  'of two, the next one was away as well, and the first has gone on without a line': [2, [[5, 'away', 0], [5.2, 'cut', 0, true], [10, 'away', 1], [12, 'back', 0], [17, 'back', 1], [17.1, 'mend', 0]], 1, '01', [0], 1.5, 2.7],
+  'the first has gone on without a line, and is back when the next one has just gone': [3, [[5, 'away', 0], [5.2, 'cut', 0, true], [12, 'back', 0], [16.5, 'close', 1], [17, 'mend', 0]], 2, '012', [0], 6.5, 2.7],
+  'a guest is back, but his line is not yet': [3, [[6, 'cut', 2, true], [6.2, 'away', 2], [14, 'back', 2], [16, 'mend', 2]], 0, '0', [], 0.1, 2.3],
+  // The host cannot lead any more, and nobody is there. The world is his until somebody is.
+  'of two, both go to the background, and the guest is back first': [2, [[5, 'away', 1], [15, 'away', 0], [17, 'back', 1], [19, 'back', 0]], 1, '01', [], 0.6, 0.7],
+  'of two, the host dies while the guest is away': [2, [[6, 'away', 1], [12, 'dies', 0], [18, 'back', 1]], 1, '01', [], 0.6, 0.7],
+  'of two, the guest falls silent, and just then the host dies': [2, [[9.7, 'sleep', 1], [10, 'dies', 0], [16, 'wake', 1]], 1, '01', [], 0.6, 0.7],
+  // Who has led a world of his own does not get the others into it.
+  'the host stands still for 2 s, and just then one is back who was cut off': [3, [[5, 'cut', 2, true], [18.4, 'sleep', 0], [20, 'mend', 2], [20.4, 'wake', 0]], 0, '0', [2], 14, 2.4],
+  'the host falls silent for good, and just then one is back who was cut off': [3, [[5, 'cut', 2, true], [18.4, 'sleep', 0], [20, 'mend', 2]], 1, '01', [2], 15.6, 2.7],
+  'the host stands still for 2 s, and one who was cut off is back for a moment only': [3, [[5, 'cut', 2, true], [14, 'mend', 2], [14.2, 'sleep', 0], [14.4, 'close', 2], [16.4, 'wake', 0]], 0, '0', [], 7.7, 2.4],
+  'the host is cut off, and one of the other two is dead and only watches': [3, [[4, 'dies', 1], [6, 'cut', 0, true], [14, 'mend', 0]], 2, '02', [0], 6.5, 2.6],
+  'a guest is cut off, goes to the background, and then his line is back': [3, [[5, 'cut', 1, true], [12, 'away', 1], [13, 'mend', 1], [18, 'back', 1]], 0, '0', [1], 6.5, 2.4],
+  'but if nobody else is left who can lead, he does': [3, [[4, 'dies', 2], [6, 'cut', 1, true], [13.9, 'close', 0], [14.3, 'mend', 1]], 1, '01', [2], 10, 2.4],
+  // Nobody waits for those who cannot, and nobody listens long where nobody can be leading.
+  'all go to the background, the host as the last one, and a guest is back first': [3, [[5, 'away', 1], [8, 'away', 2], [14, 'away', 0], [18, 'back', 1]], 1, '01', [], 0.1, 0.9],
+  'the last one there looks at something else': [2, [[4, 'dies', 1], [5, 'close', 1], [10, 'away', 0], [16, 'back', 0]], 0, '0', [], 0.1, 0.9],
+  'the host goes to the background, and the next one is dead': [3, [[6, 'dies', 1], [12, 'away', 0]], 2, '02', [], 0.6, 0.7],
+  'the host closes his page, and the next two are dead': [4, [[6, 'dies', 1], [7, 'dies', 2], [12, 'close', 0]], 3, '03', [], 0.9, 2.7],
 };
 test('the enemies never have two masters for long, and nobody is thrown back but who was cut off', () => {
   for (const [what, [n, script, host, line, back, two, still]] of Object.entries(MISHAPS)) for (const halts of [false, true]) {
@@ -602,6 +632,14 @@ test('the enemies never have two masters for long, and nobody is thrown back but
     assert.ok(r.two <= two, `${what}: two minds for ${r.two.toFixed(2)} s`); assert.ok(r.still <= still, `${what}: stood still for ${r.still.toFixed(2)} s`);
     assert.equal(r.early, 0, what + ': nobody is asked for his world before he knows that he leads'); assert.equal(r.steps, 0, what + ': the clock of the raid never runs backwards a little');
   }
+});
+
+test('a host whose page begins late does not throw the others back to the start', () => {
+  for (const start of [[3, 0], [6, 0], [6, 0, 0, 0], [6, 0, 6]]) {
+    const r = raid(start.length, 20, { start });
+    assert.deepEqual([r.hosts, r.leads, r.lines, r.back], [[1], [1], ['01'], []], 'begins at ' + start);
+  }
+  assert.deepEqual([raid(2, 12, { start: [2, 0] }).hosts, raid(2, 12, { start: [2, 0] }).lines], [[0], ['0']], 'two seconds are nothing');
 });
 
 test('whatever goes wrong, and however often: in the end one page leads and all follow it', () => {
@@ -641,6 +679,9 @@ test('a host who leaves is followed until the one he has named has taken over, w
   assert.equal(run(3).host, 0, 'the others wait for him'); assert.deepEqual([run(1).host, run(1).term, run(1).leads], [1, 2, true], 'and he does not wait for anybody');
   assert.equal(run(3, { 1: { host: 1, term: 2, leads: true } }).host, 1);
 
+  const s = new Seat(0, 3, 0), there = { host: 0, term: 1, leads: false, able: true }; let t = 0;       // the one he has named is there, but does not do it
+  for (; t < 3 && s.leads; t += 0.02) { for (const k of [1, 2]) s.hear(k, t, there); s.step(t, true, false); }
+  assert.ok(t > 0.98 && t < 1.08, `he goes on for ${t.toFixed(2)} s`); assert.deepEqual([s.state, s.follow.host], ['follow', 1]);
 });
 
 test('two that lead at the same time: more followers win, then the older one, and never both give way', () => {
@@ -654,6 +695,21 @@ test('two that lead at the same time: more followers win, then the older one, an
   for (; t < 0.38; t += 0.02) { hear(s, t, { 1: other, 2: his, 3: his }); s.step(t); assert.equal(s.leads, true, 'not at once ' + t); }
   for (; t < 0.6; t += 0.02) { hear(s, t, { 1: other }); s.step(t); }
   assert.deepEqual([s.host, s.term, s.state], [1, 5, 'follow']);
+});
+
+test('a sleep is no cut, whom the host has named goes first, and who is away has no vote', () => {
+  const s = new Seat(1, 2, 0), leads = { host: 0, term: 1, leads: true, able: true }, follows = { host: 0, term: 1, leads: false, able: true };
+  s.step(0.02); s.step(10, false); assert.equal(s.state, 'listen', 'the line may be back in a moment');
+
+  const second = new Seat(2, 4, 0); let t = 0;
+  for (; t < 1; t += 0.02) { second.hear(0, t, { ...leads, term: 5 }); second.hear(3, t, follows); second.step(t); }
+  assert.deepEqual(second.follow, { host: 0, term: 5 }, 'whose world I have, I know from its host');
+  const left = t; for (; !second.leads && t < left + 2; t += 0.02) { second.hear(0, t, { host: 3, term: 5, leads: false, able: false }); second.step(t); }
+  assert.ok(t - left > 0.48 && t - left < 0.56, `he had named another one, and I wait ${(t - left).toFixed(2)} s for him, however often he says so`);
+
+  const first = new Seat(0, 4, 0);                               // he was cut off. One of the others went to the background before they had a new host
+  for (t = 0; t < 0.6; t += 0.02) { first.hear(1, t, { ...leads, host: 1, term: 2 }); first.hear(2, t, { ...follows, host: 1 }); first.hear(3, t, { ...follows, able: false, away: true }); first.step(t); }
+  assert.equal(first.host, 1);
 });
 
 // ------------------------------------------------------------------ distrust
