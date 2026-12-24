@@ -330,7 +330,7 @@ const map = {
     const near = HUD.mapNear();
     if (PadNav.byKey) return [...(el ? [[Pad.ok, '決定']] : []), ['l2 r2', '縮小・拡大'], [Keys.keyOf('map') + ' ' + Pad.back, '閉じる']];
     const l = [], b = Pad.buttonOf('map');
-    if (el) l.push([Pad.ok, '決定']);
+    if (el) l.push([Pad.ok, '決定', near]);                          // near by, what the stick does is worth more where the line is narrow
     l.push(['l2 r2', '縮小・拡大']);
     if (near || PadNav.scrollable()) l.push(['rs', near ? '動かす' : 'スクロール']);
     l.push([(b === Pad.back || (b === Pad.ok && el) ? '' : b + ' ') + Pad.back, '閉じる']);

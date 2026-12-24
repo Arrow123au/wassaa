@@ -292,7 +292,7 @@ function drawBar(t) {
   const key = Pad.state.kind + byKey + UI.w + JSON.stringify(l);
   if (key === shownBar) return;
   shownBar = key;
-  bar.innerHTML = l.map(([names, word]) => '<span data-b="' + names + '">' + picsOf(String(names)) + '<b>' + word + '</b></span>').join('');
+  bar.innerHTML = l.map(([names, word, spare]) => '<span data-b="' + names + '"' + (spare ? ' data-spare' : '') + '>' + picsOf(String(names)) + '<b>' + word + '</b></span>').join('');
   fitBar();
 }
 /** The buttons of the line, or the keys that do the same here. */
@@ -301,14 +301,14 @@ function picsOf(names) {
   const held = !!(place && place.holds && place.holds()), KEY = { [Pad.ok]: 'Enter', [Pad.back]: 'Escape', square: held ? 'KeyR' : 'KeyM', triangle: 'Space', dpad: 'arrows', dpadx: 'arrowsx', l1: 'KeyQ', r1: 'KeyE', l2: 'KeyQ', r2: 'KeyE' };
   return (names === 'l2 r2' && !held && place && place.tabs ? keycap('ShiftLeft') : '') + names.split(' ').map((n) => keycap(KEY[n] || n)).join('');
 }
-const SPARE = ['rs', 'dpad', 'l1 r1', 'l2 r2'];                             // what a narrow line does without, the first first
+const SPARE = ['[data-spare]', '[data-b="rs"]', '[data-b="dpad"]', '[data-b="l1 r1"]', '[data-b="l2 r2"]'];   // what a narrow line does without, the first first; a place marks its own with a third value in legend()
 /** On a narrow phone closer together, and what then still does not fit goes. */
 function fitBar() {
   const over = () => !!bar.lastElementChild && rectOf(bar.lastElementChild).right > rectOf(bar).right - parseFloat(getComputedStyle(bar).paddingRight) + 0.5;
   bar.classList.remove('slim');
   if (over()) {
     bar.classList.add('slim');
-    for (const b of SPARE) { const e = over() && bar.querySelector('[data-b="' + b + '"]'); if (e) e.remove(); }
+    for (const s of SPARE) { const e = over() && bar.querySelector(s); if (e) e.remove(); }
   }
   const q = bar.firstElementChild;
   document.body.classList.toggle('padfull', !!q && rectOf(q).left < rectOf(bar).left + parseFloat(getComputedStyle(bar).paddingLeft) + 52);   // no room beside it for the counter of frames
