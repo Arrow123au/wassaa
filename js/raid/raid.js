@@ -72,6 +72,7 @@ export class Raid {
     this.extracting = null;
     this.looting = null;       // { type: 'container'|'corpse'|'ground', obj, grid, name }
     this.unlocking = null;     // lock.js
+    this.helping = null;       // down.js: { to: whom I am helping up, t, total }
     this.interactTarget = null;
     this.suppress = 0;
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };

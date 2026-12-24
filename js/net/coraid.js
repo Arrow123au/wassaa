@@ -15,6 +15,7 @@ import { gunDef, partFits } from '../game/gun.js';
 import { def, newItem } from '../game/itemutil.js';
 import { slotAccepts } from '../game/profile.js';
 import { FX_CAP } from '../raid/body.js';
+import { downLeft, helped } from '../raid/down.js';
 import { Raid } from '../raid/raid.js';
 import { inSignalRange } from '../raid/signal.js';
 import { landing, showThrow } from '../raid/throw.js';
@@ -65,7 +66,7 @@ export function partyRaid(profile, { map, seed, party, seat = 0, trial = false }
 /** What I am busy with, as a word of ME.act. The receiver last: one can do anything beside it, but who only stays there has his reason. */
 function actOf(raid) {
   const p = raid.player;
-  return p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : raid.signal?.phase === 'receiving' && inSignalRange(raid) ? 'radio' : '';
+  return raid.helping ? 'help' : p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : raid.signal?.phase === 'receiving' && inSignalRange(raid) ? 'radio' : '';
 }
 const lifeOf = (raid) => (raid.player.dead ? 'dead' : raid.result ? 'out' : raid.player.down ? 'down' : 'up');
 const silenced = (w) => !!w && !!gunDef(w).sup;
@@ -114,7 +115,8 @@ export class CoRaid {
     this.others = raid.party.filter((a) => a.remote).map((a) => other(a, this.link.mates[a.seat], now));
     for (const { a } of this.others) a.name = cleanName(names[a.seat]) || '同業者' + (a.seat + 1);
     raid.overheard = (kind, r) => { const k = NOISES.findIndex((x) => x[0] === kind); if (k >= 0) this.link.tell('noise', { kind: k, r }); };
-    this.offs = [on('shot', (e) => { if (e.a === raid.player) this.shot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); })];
+    this.offs = [on('shot', (e) => { if (e.a === raid.player) this.shot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); }),
+      on('help', (e) => { if (e.phase === 'done' && raid.party[e.to?.seat] === e.to) this.link.tell('help', { who: e.to.seat }); })];
     const { link } = this;
     this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me });
     if (raid.world === 'shown') this.world.follow();
@@ -133,7 +135,7 @@ export class CoRaid {
     return {
       me: {
         x: p.x, y: p.y, face: p.face, aim: p.aim, gait: p.sneaking ? 'sneak' : !p.moving ? 'stand' : p.sprinting ? 'sprint' : 'walk', hp: p.hp / p.maxHp, life: lifeOf(raid), act: actOf(raid),
-        gun: p.wi, lamp: p.lamp, laser: p.laser, bleed: p.bleed > 0, exit: ex ? raid.extracts.indexOf(ex) : null,
+        gun: p.wi, lamp: p.lamp, laser: p.laser, bleed: p.bleed > 0, exit: ex ? raid.extracts.indexOf(ex) : null, rest: Math.ceil(downLeft(raid)),
       },
       look: {
         gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
@@ -218,6 +220,7 @@ export class CoRaid {
       return;
     }
     const down = s?.life === 'down', away = s?.act === 'away';
+    a.rest = down ? s.rest : 0;
     if (down !== a.down) { a.down = down; tell(down ? 'down' : 'up'); }
     if (away !== a.away) { a.away = away; tell(away ? 'away' : 'back'); }
     a.silent = mute > SILENT && !away ? mute : 0;
@@ -273,6 +276,7 @@ export class CoRaid {
     if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
     else if (e.type === 'toss' && e.foe === null) { if (can && e.ago < BYGONE) this.thrown(o, e); }
+    else if (e.type === 'help') { if (can && e.who === raid.seat) helped(raid, o.a); }
     else this.world.hear(e);
   }
   thrown(o, { kind, x, y, tx, ty, fuse, ago }) {

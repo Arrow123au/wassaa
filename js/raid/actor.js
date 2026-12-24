@@ -1,5 +1,5 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
-import { PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
+import { COOP, PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
 import { def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef, jamChance, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
@@ -54,6 +54,7 @@ export class Actor {
     this.kind = o.kind || 'ai';            // 'player': one of the people, not always the one on this screen (Raid.isMe)
     this.seat = o.seat || 0; this.remote = !!o.remote;
     this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; not in this raid any more
+    this.rest = 0;             // s that one of the others can still lie there, as his page has said it last. Of my own player raid/down.js knows it
     this.gone = '';            // … and why: 'out' through an exit, 'quit' through the menu or by closing the page, 'lost': nothing was heard of him for too long
     this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
     this.silent = 0;           // s since his page was last heard, 0 as long as that is not worth a word (js/net/coraid.js)
@@ -207,7 +208,7 @@ export class Actor {
       if (this.stun > 0) target *= 0.6;
       if (this.slowT > 0) target *= TRAITS.slow.k;
       if (hand === 'light') target *= TRAITS.light.k;
-      if (mode === 'sneak') target *= 1 + this.sk.quiet.sneak; else if (mode === 'sprint') target *= 1 + this.sk.run.fast;
+      if (mode === 'sneak') target *= 1 + this.sk.quiet.sneak; else if (mode === 'sprint') target *= 1 + this.sk.run.fast; else if (mode === 'crawl') target = COOP.down.speed;      // on the ground (raid/down.js)
     }
     const tvx = mag > 0.05 ? (ix / mag) * target : 0;
     const tvy = mag > 0.05 ? (iy / mag) * target : 0;
@@ -224,7 +225,7 @@ export class Actor {
     if (dt > 0 && moved < Math.hypot(this.vx, this.vy) * dt * 0.5) { this.vx = mx / dt; this.vy = my / dt; }
     this.moving = this.speed > 8;
     this.sprinting = mode === 'sprint' && this.moving;
-    this.sneaking = mode === 'sneak';
+    this.sneaking = mode === 'sneak' || mode === 'crawl';
     // stamina
     const S = PLAYER.stamina;
     if (this.sprinting && !this.remote) { this.stamina = Math.max(0, this.stamina - S.sprintDrain * this.drainMul * (hand === 'light' ? TRAITS.light.drain : 1) * (1 + this.sk.run.sprint) * dt); this.staminaT = 0; }
@@ -301,7 +302,7 @@ export class Actor {
       const firing = this.restT < Math.min(COMBAT.gap[0], 60 / (wd.rpm || 300)) + COMBAT.gap[1];
       this.bloom = Math.max(0, this.bloom - (wd.bloomRecover || 10) * (firing ? COMBAT.settle : 1) * dt);
     }
-    if (this.remote || (raid.world === 'shown' && this.kind === 'ai')) return;   // his wounds and what his hands do are decided on another page
+    if (this.down || this.remote || (raid.world === 'shown' && this.kind === 'ai')) return;   // his wounds and what his hands do are decided on another page; and whoever lies on the ground (raid/down.js) gets no worse and does nothing
     // out of the fight they bind their wounds. The runner's hits bleed on for longer, but a few of them do not kill a boss
     // minutes after the runner has left.
     const by = this.bledBy || this.lastAttacker;
