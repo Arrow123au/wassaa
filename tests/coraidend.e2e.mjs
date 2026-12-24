@@ -151,7 +151,9 @@ check((await a.evaluate(() => window.__over[1].back)) && !(await b.evaluate(() =
 
 // ------------------------------------------------------------------ through the menu
 await setOut();
+await a.evaluate(() => { const { G, App } = window.__fog; G.profile.settings.sfx = 0.35; App.save(); });
 const kit = await disk(a);
+check(kit.settings.sfx === 0.35 && kit.inRaid?.backup && kit.inRaid.at === (await a.evaluate(() => window.__fog.G.profile.inRaid.at)), 'what he sets on the way is in the save at once, as it is alone, and the raid goes on');
 await a.keyboard.press('Escape'); await a.waitForSelector('#modal.on .dlg-title'); await a.waitForTimeout(500); await a.locator('#modal .btn', { hasText: /放棄|抜ける/ }).click(); await a.waitForTimeout(500);
 const ask = await text(a, '#modal');
 check(/レイドを抜けますか？/.test(ask) && /持ち込んだ装備と拾った物はすべて失われます/.test(ask) && /仲間のレイドは続きます。/.test(ask) && (await disk(a)).inRaid.at === kit.inRaid.at, 'the menu asks first, and says that the others go on', ask);
