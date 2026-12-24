@@ -14,8 +14,9 @@ import { UI, onScreen, sideOf, lay, rectOf } from '../core/scale.js';
 import { RAID, PLAYER, VISION, TILE } from '../config.js';
 import { signalTarget, inSignalRange, listening } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
+import { onFoot } from '../world/ways.js';
 import { diveTarget } from '../raid/dive.js';
-import { drawDiveOnMap, diveRoute, drawSignalOnMap, signalRoute } from './signalnav.js';
+import { drawDiveOnMap, diveRoute, drawSignalOnMap, exitLeg, signalRoute } from './signalnav.js';
 import { def, WEAR_MAX } from '../game/itemutil.js';
 import { gunDef } from '../game/gun.js';
 import { CALIBER_NAMES } from '../data/items.js';
@@ -53,7 +54,9 @@ const CH_N = 12;                                // edge chevrons drawn at most
 const BAND_ROW = 26;                            // first toast row under the column top: part of the top band
 const HIT_LIFE = [0.3, 0.34, 0.62, 0.46];        // hit, armor, kill, a hit the 持ち味 of the gun made stronger
 const SLOW_STEP = 0.25;                         // s between low-rate refreshes (extract info, carried counts)
-const INTRO_TIME = 4.2;
+const INTRO_TWO = 540, INTRO_WIDE = 600;         // px: from what width on the ways out stand in two columns, and how wide the card gets then
+const INTRO_LEAST = 5;                          // ways out it names at least, before it rather covers the player
+const INTRO_TIME = 4.2, INTRO_ROW = 0.8;         // s the card of the beginning stays: so long at least, and so much for every way out it names
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
 const KEY_ROW = 172;                              // px: the names of three keys, to the left of the weapon card
@@ -197,7 +200,7 @@ const LZ = {
   prY: 0, prX: 0, prSide: 0, prRoom: 1e9, prB: 0, prW: 0, prMax: 200,   // prompt: middle row, anchor x, side (-1 right-anchored, 0 above the weapon card), room beside its button, bottom edge above the card, root width
   exX: 0, exR: 0,   // countdown ring: middle, radius
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
-  inA: { t: 0, h: 0, w: 0 }, inB: { t: 0, h: 0, w: 0 },
+  inA: { t: 0, h: 0, w: 0, w2: 0, over: 0 }, inB: { t: 0, h: 0, w: 0, over: 0 },   // w2: the width there is for two columns, over: the height above the player
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
 };
 let feedInCol = false;   // kill feed lives in the column (portrait / narrow landscape)
@@ -245,7 +248,7 @@ const B_NEXT = { visible: false, img: null };
 const B_SPRINT = { tone: '', label: null };
 
 // intro / tips
-let introOn = false, introT = 0;
+let introOn = false, introT = 0, introLong = INTRO_TIME;
 let tips = false, tipIdx = -1, tipT = 0, tipWait = 0;
 let tipOff = false;      // its × put the card away; the next one comes when its time is over
 
@@ -554,7 +557,8 @@ function syncLayout(force) {
     }
     // intro card: under the timer strip (A) or, if it does not fit there, from the top with the strip hidden (B)
     A.t = colTop; A.h = wpTop - 10 - colTop;
-    A.w = clamp(2 * halfFree(circ(THUMBS, 'interact'), A.t, A.t + A.h, 8), 260, 440);
+    const free = 2 * halfFree(circ(THUMBS, 'interact'), A.t, A.t + A.h, 8);
+    A.w = clamp(free, 260, 440); A.w2 = Math.min(free, INTRO_WIDE, mates ? w - 2 * (stL + stW + 8) : INTRO_WIDE);   // (the list of the others stands under the status block)
     Bx.t = top; Bx.h = wpTop - 10 - top;
     Bx.w = clamp(2 * halfFree(circ(THUMBS.concat(CORNERS), 'interact'), Bx.t, Bx.t + Bx.h, 8), 240, 440);
   } else {
@@ -572,10 +576,11 @@ function syncLayout(force) {
     // for a message between it and the buttons (a phone upright, with the bars of a browser)
     for (exR = 46; exR > 30 && !beside(colTop + 2 * exR + 10, 52); exR -= 2);
     exY = colTop + exR;
-    A.t = colTop; A.h = colMax - colTop; A.w = Math.min(400, w - sf.l - sf.r - 24);
+    A.t = colTop; A.h = colMax - colTop; A.w = Math.min(400, w - sf.l - sf.r - 24); A.w2 = Math.min(INTRO_WIDE, w - sf.l - sf.r - 24);
     Bx.t = top; Bx.h = colMax - top;
     Bx.w = clamp(2 * halfFree(circ(CORNERS), Bx.t, Bx.t + Bx.h, 8), 200, 400);
   }
+  A.over = h / 2 - 22 - A.t; Bx.over = h / 2 - 22 - Bx.t;           // the player stands in the middle of the picture
   // free play area (edge chevrons, off-screen pings): below the timer / guide / first toast row, above the weapon
   // card (landscape) or the place where the thumbs rest (portrait); single buttons are avoided mark by mark. The
   // renderer's vertical look-ahead band ends at the weapon card in both orientations (portrait keeps its long
@@ -834,28 +839,43 @@ function introRows(n) {
   return rows.length;
 }
 
-/** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden); what does not fit into that either is left to the chart. */
+/**
+ * Intro card box: A (under the timer strip), or B (from the top, the strip hidden), and there the roomiest form that leaves the player in sight: whole,
+ * with the ways out in two columns, compact, or with at least INTRO_LEAST of them; what is left out stands on the chart. Where none does, the most that fits.
+ * It stays longer the more it names, but not if he is under it.
+ */
 function placeIntro() {
-  const el = E.intro;
-  const put = (b, hide) => {
+  const el = E.intro, { inA: A, inB: B } = LZ, all = introRows(Infinity), two = all > 5 && A.w2 >= INTRO_TWO;
+  let n = all;
+  const put = (b, form = '') => {
+    const w = form.includes('cols') ? b.w2 : b.w;
     root.style.setProperty('--in-t', Math.round(b.t) + 'px');
-    root.style.setProperty('--in-w', Math.round(b.w) + 'px');
+    root.style.setProperty('--in-w', Math.round(w) + 'px');
     root.style.setProperty('--in-h', Math.max(80, Math.round(b.h)) + 'px');
-    el.classList.toggle('narrow', b.w < 300);
-    root.classList.toggle('intro-hide', hide);
+    for (const c of ['compact', 'cols']) el.classList.toggle(c, form.includes(c));
+    el.classList.toggle('narrow', w < 300);
+    root.classList.toggle('intro-hide', b === B);
     inHW = -1;
   };
-  const need = () => el.scrollHeight;
-  let n = introRows(Infinity);
-  el.classList.remove('compact');
-  put(LZ.inA, false);
-  if (need() <= LZ.inA.h) return;
-  el.classList.add('compact');
-  if (need() <= LZ.inA.h) return;
-  el.classList.remove('compact');
-  put(LZ.inB, true);
-  if (need() > LZ.inB.h) el.classList.add('compact');
-  while (n > 1 && need() > LZ.inB.h) introRows(--n);
+  const need = () => el.scrollHeight, fits = (b, h, form) => { put(b, form); return need() <= h; };
+  /** Compact, and only so many of the ways out, but not fewer than `least`, that it stays within h. */
+  const fewer = (b, h, least) => {
+    put(b, 'compact');
+    for (n = all; n > least && need() > h;) introRows(--n);
+    if (need() <= h) return true;
+    n = introRows(Infinity);
+    return false;
+  };
+  const place = () => {
+    const a = Math.min(A.h, A.over), b = Math.min(B.h, B.over), least = Math.min(all, INTRO_LEAST);
+    if (fits(A, a) || (two && fits(A, a, 'cols')) || fits(A, a, 'compact') || (two && fits(A, a, 'compact cols')) || fewer(A, a, least)) return true;
+    if (portrait && (fits(B, b) || fewer(B, b, least))) return true;
+    if (!fits(A, A.h) && !fits(A, A.h, 'compact') && !fits(B, B.h)) fewer(B, B.h, 1);
+    return false;
+  };
+  el.style.setProperty('--in-r', Math.ceil(all / 2));
+  introLong = place() ? Math.max(INTRO_TIME, n * INTRO_ROW) : INTRO_TIME;
+  el.style.setProperty('--in-s', introLong + 's');
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1115,11 +1135,14 @@ function updateTimer(raid) {
   if (warn !== dWarn) { dWarn = warn; E.clock.classList.toggle('warn', warn); }
 }
 
+const standsIn = (ex, p) => p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h;
+
+/** The way out the arrow leads to by itself: the nearest of the best kind. But whoever stands in the frame and waits for the ride he has called wants to know how long. */
 function autoIndex(list) {
   let best = -1, bestR = 99, bestD = Infinity;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    const r = STATUS_RANK[e.status] ?? 6;
+    const r = e.status === 'pending' && standsIn(e.ex, cur.player) ? -1 : STATUS_RANK[e.status] ?? 6;
     if (r < bestR || (r === bestR && e.dist < bestD)) { best = i; bestR = r; bestD = e.dist; }
   }
   return best;
@@ -1228,10 +1251,10 @@ function updateGuide(raid, p) {
   if (e.status !== gStatus) { gStatus = e.status; E.guide.className = 'ht-guide hud-tap st-' + e.status + (gManual ? ' manual' : ''); gIdx = -1; }
   const lbl = e.status === 'open' ? '' : e.label;
   if (lbl !== gLabel) { gLabel = lbl; setText(E.gLbl, lbl); }
-  const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
-  const dx = cx - p.x, dy = cy - p.y;
-  const inside = p.x >= ex.x && p.x <= ex.x + ex.w && p.y >= ex.y && p.y <= ex.y + ex.h;
-  const m = inside ? 0 : Math.max(1, Math.round(Math.sqrt(dx * dx + dy * dy) / TILE));
+  // how far it is on foot, and where to go first: what lies across the water is not near, and nobody gets there straight on
+  const [cx, cy] = exitLeg(raid, ex), dx = cx - p.x, dy = cy - p.y, foot = onFoot(raid.map, ex, p.x, p.y);
+  const inside = standsIn(ex, p);
+  const m = inside ? 0 : Math.max(1, Math.round((foot >= 0 ? foot : e.dist) / TILE));
   if (m !== gDist || inside !== gInside) { gDist = m; gInside = inside; setText(E.gDist, inside ? 'ここ' : num(m) + 'm'); }
   let ri = Math.round(Math.atan2(dy, dx) * 90 / Math.PI) % 180;
   if (ri < 0) ri += 180;
@@ -1604,9 +1627,9 @@ function showIntro(raid) {
   for (const e of list) {
     let deg = Math.round(e.ang * 180 / Math.PI);
     const ex = e.ex || {};
-    const kind = (ex.kindLabel || '') + (e.kind === 'paid' && ex.cost ? ' ' + fmt(ex.cost) + ' CR' : '');
+    const kind = esc(ex.kindLabel || '') + (e.kind === 'paid' && ex.cost ? '<i> ' + esc(fmt(ex.cost)) + ' CR</i>' : '');
     rows += '<li class="st-' + esc(e.status) + (e === sure ? ' sure' : '') + '"><span class="hi-arr" style="transform:rotate(' + deg + 'deg)">' + svg(IC.arrow, 'f') + '</span>' +
-      '<span class="hi-nm">' + esc(e.name) + '</span><span class="hi-kd">' + esc(kind) + '</span>' +
+      '<span class="hi-nm">' + esc(e.name) + '</span><span class="hi-kd">' + kind + '</span>' +
       '<span class="hi-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
   E.intro.innerHTML =
@@ -1674,7 +1697,7 @@ function tickIntroTips(raid, dt) {
   const held = overlayOpen(raid);
   if (introOn && !held) {
     introT += dt;
-    if (introT >= INTRO_TIME || (introT > 0.35 && hand === 'pad' && performance.now() - Pad.state.t < 200)) endIntro(false);   // any button of the controller, too
+    if (introT >= introLong || (introT > 0.35 && hand === 'pad' && performance.now() - Pad.state.t < 200)) endIntro(false);   // any button of the controller, too
   }
   if (!tips || introOn || held) return;
   // the card stepped aside for a toast that did not fit beside it: same tip, same time left once there is room
@@ -2642,7 +2665,8 @@ function updateMapList(raid) {
   let h = '';
   for (const e of [...exInfo || []].sort((a, b) => a.dist - b.dist)) {
     // the short form of a ride on its way: the column is narrow, and the name of the exit must stay whole
-    const label = e.status === 'open' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace('到着まで ', 'あと') : e.label;
+    // (always open: that is worth saying; of a ride that has come and a toll that is paid, that they are open now)
+    const label = e.status === 'open' && e.kind === 'always' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace('到着まで ', 'あと') : e.label;
     const sw = e.status === 'locked' && raid.switches?.length > 1 && raid.switches.find((q) => q.id === e.ex.switchId);   // several panels: which one calls it
     h += '<li class="st-' + esc(e.status) + (e.ex === gEx ? ' sel' : '') + '"><i></i><span class="ml-n">' + esc(e.name) + '</span>' +
       '<span class="ml-l">' + esc(label) + '</span>' +

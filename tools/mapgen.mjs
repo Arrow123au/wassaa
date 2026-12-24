@@ -618,7 +618,7 @@ meta.boss = { x: 63, y: 12, guards: 3 };   // antechamber south row: ±70px guar
 
 // ================================================================================================
 // output
-const map = widen({ id: 'port', name: '霧浜港湾地区', nameEn: 'Kirihama Port', rows: G.map(r => r.join('')), ...meta });
+const map = widen({ id: 'port', name: '霧浜港湾地区', nameEn: 'Kirihama Port', hint: '給電盤は東変電所', rows: G.map(r => r.join('')), ...meta });
 const { rows } = map;
 const src = source(map, 'mapgen');
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
