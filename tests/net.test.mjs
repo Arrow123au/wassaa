@@ -3,13 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { encode, decode, near, before, cleanName, fingerprint, roomName, EVENT_TYPES, LIMIT, PROTOCOL } from '../js/net/codec.js';
-import { Link, Playout, Track, TOP } from '../js/net/link.js';
+import { Link, Playout, Track, TOP, OFTEN } from '../js/net/link.js';
 import { Seat } from '../js/net/seat.js';
 import { makeRng } from '../js/core/util.js';
 import { PLAYER } from '../js/config.js';
 import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
 import { TRAITS } from '../js/data/traits.js';
+import { partFits } from '../js/game/gun.js';
 import { newProfile, beginRaid } from '../js/game/profile.js';
 import { SKILLS, STRENGTH, MAX, valueAt } from '../js/game/skills.js';
 import { FX_CAP } from '../js/raid/body.js';
@@ -210,6 +211,14 @@ test('the game of today fits into the records', () => {            // if not: wi
   const skill = valueAt(SKILLS.run.fx.find((f) => f[0] === 'fast'), MAX) * STRENGTH, gear = Math.max(1, ...items.map((d) => d.speedMul || 1));
   const run = PLAYER.speed.sprint * gear * TRAITS.light.k * (1 + skill / 100) * (1 + FX_CAP.run[1] / 100);
   assert.ok(run < TOP, `somebody can run ${run.toFixed(0)} px/s: raise TOP in link.js, or he jumps on every other page`);
+  // The fastest a gun can fire: the best part in every slot, and fired for so long that it runs at its full speed. Who shoots through one enemy hits two.
+  const quicker = items.filter((d) => d.type === 'part' && d.mod?.rpm > 0); let fastest = 0;
+  for (const g of items.filter((d) => d.type === 'weapon' && d.rpm)) {
+    const more = {}; for (const p of quicker) if (partFits(g, p)) more[p.slot] = Math.max(more[p.slot] || 0, p.mod.rpm);
+    const shots = g.rpm / 60 * (1 + Object.values(more).reduce((a, b) => a + b, 0) / 100) * (g.tr === 'spin' ? 1 + TRAITS.spin.max : 1); fastest = Math.max(fastest, shots);
+    assert.ok(shots < OFTEN.shot && shots * (g.tr === 'bore' ? 2 : 1) < OFTEN.hit, `${g.id} fires ${shots.toFixed(1)} times a second: raise OFTEN in link.js, or the others lose shots and hits of it`);
+  }
+  assert.ok(fastest > 25, 'the fastest one fires ' + fastest);
 });
 
 test('writing and reading the largest world takes no time', () => {
@@ -261,6 +270,7 @@ test('the delay fits the line, moves slowly and stays between 60 and 350 ms', ()
   assert.ok(calm.delay > 0.09 && calm.delay < 0.12, 'one interval and a little: ' + calm.delay); assert.ok(rough.delay > 0.18 && rough.delay < 0.35, 'rough ' + rough.delay);
   assert.ok(Math.abs(wild.delay - 0.35) < 0.02, 'never more: ' + wild.delay); assert.ok(quick.delay >= 0.06 && quick.delay < 0.08, 'never less: ' + quick.delay);
   for (const x of [calm, rough, wild, quick]) assert.ok(x.worst[0] > 0.87 && x.worst[1] < 1.07, 'time runs on evenly: ' + x.worst);
+  const p = new Playout(); p.hear(10, 9.96); assert.ok(Math.abs(10 - p.time(10) - 0.19) < 1e-9, 'one message says nothing of the line yet: 150 ms to begin with');
 });
 
 test('a message that hangs now and then does not make everything late', () => {
@@ -295,6 +305,13 @@ test('a figure goes on a little when nothing comes, then stands; what comes late
   for (let t = last + 1; t < last + 2; t += step) { k.show(t); most = Math.max(most, Math.abs(k.x - before)); before = k.x; }
   assert.ok(most < 6 && Math.abs(k.x - 150) < 0.5, `the difference fades: at most ${most} px a frame, ends at ${k.x}`);
   k.push(last + 3, at(2000)); k.show(last + 2.9); assert.ok(k.x < 200, 'nobody runs that fast: no way is drawn ' + k.x); k.show(last + 3); assert.equal(k.x, 2000);
+  const on = (l, t) => { const f = new Track(); for (const [t, x] of l) f.push(t, at(x)); f.show(t); return f; };
+  assert.ok(on([[0, 0], [0.083, 15], [0.166, 30], [0.176, 35.5]], 0.276).x < 60, 'two messages 10 ms apart do not say how fast he is');
+  assert.equal(on([[0, 0], [0.05, 0], [3, 200]], 3.15).x, 200, 'nor does one from 3 s ago');
+  for (const [x, shown] of [[90, 0], [100, 100]]) {
+    const f = on([[0, 0]], 0); f.turn(); f.push(50, at(x)); f.show(50);
+    assert.equal(f.x, shown, 'another host says he is somewhere else: up to 3 m that fades, beyond it he is set there');
+  }
   const late = new Track(); late.push(5, at(1)); late.show(4.9); assert.equal(late.state, null, 'nobody is there before his time'); late.show(5); assert.equal(late.x, 1);
   const round = new Track(); round.push(0, { ...at(0), aim: 3.1 }); round.push(0.1, { ...at(0), aim: -3.1 }); round.show(0.05);
   assert.ok(Math.abs(Math.abs(round.aim) - PI) < 0.01, 'turns the short way: ' + round.aim);
@@ -302,44 +319,63 @@ test('a figure goes on a little when nothing comes, then stands; what comes late
 
 // ------------------------------------------------------------------ whole pages
 const SIZE = [4000, 3000];
-/** Which hosts have made this world what it is, one after the other, written into its 64 locks: so a page that is thrown back into an old one can be told. */
+/** Which hosts have made this world what it is, one after the other, written into its 64 locks. */
 const toLocks = (line) => Array.from({ length: 64 }, (_, i) => line[i >> 2] === String(i & 3));
 const fromLocks = (l) => Array.from({ length: 16 }, (_, k) => l.slice(k * 4, k * 4 + 4).indexOf(true)).filter((i) => i >= 0).join('');
 
 /**
- * n pages in one raid for `secs` seconds. script: [s, what, page, more], what being sleep, wake, cut (more: nobody notices), mend, close, dies, away, back.
- * halts: a page that sleeps has a clock that does not run on. start: when the pages begin, s. each(now, pages): before every frame.
+ * n pages in one raid for `secs` seconds. script: [s, what, page, more], what being sleep, wake, cut (more: nobody notices), mend, close, dies, away
+ * (more: it still hears, like a tab on a PC), back. halts: a page that sleeps has a clock that does not run on. start: when the pages begin, s.
+ * each(now, pages): before every frame.
  */
 function raid(n, secs, { net = {}, script = [], seed = 1, start = [], halts = false, each = () => {}, fps = 60, foes = 3 } = {}) {
   const time = handClock(), bus = memoryBus(), rand = makeRng(seed), rng = makeRng(seed + 50), seats = Array.from({ length: n }, (_, i) => 'peer' + i), line = { latency: 100, jitter: 20, ...net };
   const pages = seats.map((peer, i) => ({
     i, skew: rng.range(0, 6000), room: makeRoom({ bus, clock: time, peer, rand, net: line }), life: 'up', x: 500 + 100 * i, y: 700, asleep: false, gone: false, wait: null,
-    host: 0, line: '0', t: 0, foes: Array(foes).fill(true), dead: new Set(),       // his world: whom he follows, who has made it, how late it is, who lives
-    got: [], roles: [], back: 0, rose: 0,                        // what he has heard, how often he was thrown back, how often somebody dead has stood up
+    host: 0, line: '0', w: 0, t: 0, foes: Array(foes).fill(true), dead: new Set(), // his world: whom he follows, who has made it, its number, how late it is, who lives
+    got: [], roles: [], rose: 0, clock: null,                    // what he has heard, how often somebody dead has stood up, the time of the raid that he was shown last
   }));
+  const out = { pages, two: 0, still: 0, time, back: [], early: 0, steps: 0 };
+  // Every host who takes over makes a new world out of the one he has. The number stands where the supply crate is.
+  const worlds = [{ parent: -1, from: 0 }], path = (w) => (w < 0 ? [] : [...path(worlds[w].parent), w]);
+  /** s that p has seen and that have never happened in world w */
+  const lost = (p, w) => {
+    const a = path(p.w), b = path(w), from = (x) => (x === undefined ? Infinity : worlds[x].from); let k = 0;
+    while (k < a.length && a[k] === b[k]) k++;
+    return p.t - Math.min(from(a[k]), from(b[k]));               // the two have been the same until one of them split off
+  };
   const begin = (p) => {
-    const room = { ...p.room, onPeers: (f, dead) => p.room.onPeers((c) => { if (p.asleep) p.wait = () => f(c); else f(c); }, dead) };       // a page that sleeps hears of nothing until it wakes
-    p.link = new Link({ room, seats, me: p.i, size: SIZE, clock: () => time.now() / 1000 + p.skew, say: (lead) => ({
-      me: { x: p.x, y: p.y, face: 0, aim: 0, gait: 'walk', hp: 1, life: p.life, act: '' }, name: 'p' + p.i,
-      world: lead ? { t: p.t, locks: toLocks(p.line.slice(1)), foes: p.foes.map((alive, k) => (alive ? { x: 600 + 40 * k, y: 800, aim: 0, gait: 'stand', hp: 1, target: 0 } : 'dead')) } : null,
-    }) });
+    const room = { ...p.room, onPeers: (f, dead) => p.room.onPeers((c) => { if (p.asleep && !p.hears) p.wait = () => f(c); else f(c); }, dead) };       // a page that sleeps hears of nothing until it wakes
+    p.link = new Link({ room, seats, me: p.i, size: SIZE, clock: () => time.now() / 1000 + p.skew, say: (lead) => {
+      if (lead && p.host !== p.i) out.early++;                   // asked for his world, and nobody has told him yet that he leads
+      return {
+        me: { x: p.x, y: p.y, face: 0, aim: 0, gait: 'walk', hp: 1, life: p.life, act: '' }, name: 'p' + p.i,
+        world: lead ? { t: p.t, locks: toLocks(p.line.slice(1)), sx: p.w & 255, sy: p.w >> 8, foes: p.foes.map((alive, k) => (alive ? { x: 600 + 40 * k, y: 800, aim: 0, gait: 'stand', hp: 1, target: 0 } : 'dead')) } : null,
+      };
+    } });
   };
   const frame = (p) => {
     for (const e of p.link.frame()) {
       if (e.type !== 'role') { p.got.push({ ...e, on: time.now() / 1000 }); if (e.type === 'died') p.foes[e.foe] = false; continue; }
       p.roles.push([time.now() / 1000, e.state, e.seat]);
-      if (e.state === 'lead' && p.host !== p.i) { p.line += p.i; p.link.foes.forEach((f, k) => { p.foes[k] = !f.gone; }); }     // he takes them over as they are shown, the dead as well
+      if (e.state === 'lead' && p.host !== p.i) {
+        worlds.push({ parent: p.w, from: p.t }); p.w = worlds.length - 1; p.line += p.i;
+        p.link.foes.forEach((f, k) => { p.foes[k] = !f.gone; });  // he takes them over as they are shown, the dead as well
+      }
       p.host = e.seat;
     }
     if (p.link.seat.leads) p.t += 1 / fps; else p.link.foes.forEach((f, k) => { p.foes[k] = !f.gone; if (f.gone) p.dead.add(k); else if (p.dead.delete(k)) p.rose++; });
-    if (p.link.seat.leads || !p.link.world) return;
-    if (p.link.world.t < p.t - 1) p.back++;                      // what he has seen happen has not happened any more
-    p.t = p.link.world.t; p.line = '0' + fromLocks(p.link.world.locks);
+    const w = p.link.world, no = w && (w.sx | w.sy << 8), t = p.link.raidTime;
+    if (t !== null && p.clock !== null && t < p.clock && t > p.clock - 1) out.steps++;
+    p.clock = t;
+    if (p.link.seat.leads || !w) return;
+    if (no !== p.w) { if (lost(p, no) > 1) out.back.push(p.i); p.w = no; }         // what he has seen happen has not happened any more
+    p.t = w.t; p.line = '0' + fromLocks(w.locks);
   };
   // Asleep twice is asleep once, and its clock never runs backwards.
-  const rest = (p, now) => { if (!p.asleep) { p.asleep = true; p.slept = now; } };
+  const rest = (p, now, hears = false) => { if (!p.asleep) { p.asleep = true; p.hears = hears; p.slept = now; } };
   const rise = (p, now) => { if (p.asleep) { p.asleep = false; if (halts) p.skew -= now - p.slept; p.wait?.(); p.wait = null; } };
-  const out = { pages, two: 0, still: 0, time }; let still = 0, left = [...script];
+  let still = 0, left = [...script];
   for (let f = 0; f < secs * fps; f++) {
     const now = f / fps;
     for (const p of pages) if (!p.link && now >= (start[p.i] || 0)) begin(p);
@@ -350,7 +386,7 @@ function raid(n, secs, { net = {}, script = [], seed = 1, start = [], halts = fa
       if (what === 'cut') p.room.cut(true, !!more); if (what === 'mend') p.room.cut(false);
       if (what === 'close') { p.gone = p.asleep = true; p.room.leave(); }
       if (what === 'dies') p.life = 'dead';
-      if (what === 'away') { p.link.hide(true); rest(p, now); } if (what === 'back') { rise(p, now); p.link.hide(false); }
+      if (what === 'away') { p.link.hide(true); rest(p, now, !!more); } if (what === 'back') { rise(p, now); p.link.hide(false); }
     }
     left = left.filter((s) => s[0] > now);
     each(now, pages);
@@ -361,7 +397,7 @@ function raid(n, secs, { net = {}, script = [], seed = 1, start = [], halts = fa
     out.still = Math.max(out.still, still);
   }
   const on = pages.filter((p) => !p.gone && !p.asleep && p.link.seat.state !== 'alone');
-  out.hosts = [...new Set(on.map((p) => p.link.seat.host))]; out.leads = on.filter((p) => p.link.seat.leads).map((p) => p.i); out.lines = [...new Set(on.map((p) => p.line))]; out.back = pages.map((p) => p.back);
+  out.hosts = [...new Set(on.map((p) => p.link.seat.host))]; out.leads = on.filter((p) => p.link.seat.leads).map((p) => p.i); out.lines = [...new Set(on.map((p) => p.line))];
   return out;
 }
 const ROUGH = { latency: 120, jitter: 40, loss: 0.1, stall: 0.02, stallMs: 400 };
@@ -482,6 +518,17 @@ test('an enemy who dies in the last moment of a host is dead for all, and does n
   }
 });
 
+test('the word of a new host counts from the start, and he may know better than the last one', () => {
+  const c = court(3), host = liar({ room: c.rooms[0], me: 0 }), next = liar({ room: c.rooms[2], me: 2 }), foe = WORLD(100).foes[0];
+  for (let i = 0; i < 20; i++) { host((o) => { o.world = { ...WORLD(100), foes: [i < 10 ? foe : 'dead'] }; }); c.run(0.09); }
+  assert.equal(c.link.foes[0].gone, 'dead');
+  const lead = (o) => { o.follow = { host: 2, term: 2, raid: 0 }; o.world = WORLD(100); o.events = { first: 0, list: [{ type: 'died', at: 9, foe: 7, by: 2, x: 1, y: 1 }] }; };
+  for (let i = 0; i < 6; i++) { host((o) => { o.world = { ...WORLD(100), foes: ['dead'] }; }); next(lead); c.run(0.09); }
+  assert.deepEqual([c.link.seat.host, c.out.filter((e) => e.type === 'died').length], [0, 0], 'he leads, but here nobody knows yet that he may say so');
+  host((o) => { o.follow.host = 2; }); for (let i = 0; i < 9; i++) { next(lead); c.run(0.09); }
+  assert.deepEqual([c.link.seat.host, c.out.filter((e) => e.type === 'died').map((e) => e.foe), c.link.foes[0].gone], [2, [7], '']);
+});
+
 test('who has led for a while and then follows again keeps nothing of the enemies as he had them', () => {
   let looked = 0;
   const t = raid(3, 16, { foes: 2, script: [[4, 'away', 0], [8, 'away', 1], [11, 'back', 1], [12, 'back', 0]], each: (now, pages) => {
@@ -492,6 +539,36 @@ test('who has led for a while and then follows again keeps nothing of the enemie
   assert.ok(looked > 200); assert.deepEqual([t.hosts, t.pages[1].link.foes.map((f) => f.gone), t.pages[0].link.foes.map((f) => f.gone)], [[2], ['', 'dead'], ['', 'dead']]);
 });
 
+test('a page in the background that still hears: nobody who has died is forgotten, and no shot is heard that is long past', () => {
+  const c = court(2), host = liar({ room: c.rooms[0], me: 0 }), foe = { foe: 0, aim: 1, target: 1 }, died = (k) => ({ type: 'died', at: 9 * 10 * k, foe: k % 255, by: 0, x: 1, y: 1 }); let k = 0;
+  const say = (i) => { if (i % 10 === 0) k++; host((o) => { o.world = WORLD(100); o.shots = { own: [{ age: 5, aim: 1 }, { age: 0, aim: 1 }], foes: [{ ...foe, age: 1 }] }; o.events = { first: k - 1, list: [died(k)] }; }); };
+  say(10); c.run(0.09); c.link.hide(true);
+  for (let i = 11; i < 2400; i++) { say(i); c.time.run(90); assert.ok(c.link.due.length <= 600, 'and what waits does not grow for ever'); }        // three and a half minutes without a frame
+  c.link.hide(false); c.run(1);
+  const got = (type) => c.out.filter((e) => e.type === type);
+  assert.deepEqual(got('died').map((e) => e.foe), Array.from({ length: k }, (_, i) => (i + 1) % 255)); assert.ok(c.link.stats.dropped > 5000);
+  for (const type of ['shot', 'foeShot']) {
+    const l = got(type).map((e) => e.ago); assert.ok(l.length > 2 && l.length < 30 && l.every((s) => s <= 1), `${type}: ${l.length}, the oldest ${Math.max(...l)} s old`);
+  }
+});
+
+test('the last words are heard, however soon they follow the ones before them', () => {
+  const c = court(2), said = () => decode(c.rooms[1].peers()[0].presence).me, ticks = 2 ** 18;
+  for (let i = 0; i < 30; i++) {
+    const sent = c.link.stats.sent; while (c.link.stats.sent === sent) c.run(1 / 60);
+    const was = said(); c.time.run(i % 3 * 4); c.link.hide(true);
+    assert.ok((said().at - was.at + ticks) % ticks > 0 && said().act === 'away', `${i % 3 * 4} ms after the last message`); c.link.hide(false);
+  }
+});
+
+test('the clock of the raid goes on for a moment without news, then it stands; it only runs back into another world, and who leads has none', () => {
+  const c = court(2), host = liar({ room: c.rooms[0], me: 0 }), clock = (...worlds) => { for (const t of worlds) { host((o) => { o.world = { ...WORLD(100), t }; }); c.run(0.09); } return c.link.raidTime; };
+  clock(500, 509, 518, 527, 536); c.run(1); const last = c.link.raidTime; assert.ok(Math.abs(last - 5.51) < 0.011, `${last - 5.36} s after the last world`);
+  assert.equal(clock(480, 489, 498, 507, 516), last, 'it waits'); assert.ok(clock(525, 534, 543, 552, 561, 570, 579) > last);
+  assert.ok(Math.abs(clock(300, 309, 318, 327, 336) - 3.2) < 0.2, 'more than a second back: that is not the same world');
+  c.run(3); assert.deepEqual([c.link.seat.leads, c.link.raidTime], [true, null]);
+});
+
 test('the clock of the raid runs on when its bits have gone round', () => {
   const c = court(2), host = liar({ room: c.rooms[0], me: 0 }), round = 2 ** 18, seen = [];                            // 43 minutes
   for (let i = 0; i < 25; i++) { host((o) => { o.world = { ...WORLD(100), t: round - 90 + i * 9 }; }); c.run(0.09); if (c.link.raidTime !== null) seen.push(c.link.raidTime); }
@@ -499,30 +576,31 @@ test('the clock of the raid runs on when its bits have gone round', () => {
 });
 
 // ------------------------------------------------------------------ who leads
-/** what: [pages, script, who leads in the end, its world came from, how many pages were thrown back, s with two minds at most, s without a world at most] */
+/** what: [pages, script, who leads in the end, its world came from, who was thrown back, s with two minds at most, s without a world at most] */
 const MISHAPS = {
-  'the host sleeps 6 s and comes back': [4, [[10, 'sleep', 0], [16, 'wake', 0]], 1, '01', 0, 0.9, 2.6],
-  'the host sleeps 2 s': [4, [[10, 'sleep', 0], [12, 'wake', 0]], 0, '0', 0, 0.1, 1.9],
-  'a guest is cut off for 6 s, and the room says so': [4, [[10, 'cut', 1], [16, 'mend', 1]], 0, '0', 0, 0.1, 6],
-  'a guest is cut off for 6 s, and nobody notices': [4, [[10, 'cut', 1, true], [16, 'mend', 1]], 0, '0', 0, 4.5, 2.4],
-  'the host is cut off for 6 s, and nobody notices': [4, [[10, 'cut', 0, true], [16, 'mend', 0]], 1, '01', 1, 4.5, 2.6],
-  'of two, the host sleeps 6 s and comes back': [2, [[10, 'sleep', 0], [16, 'wake', 0]], 1, '01', 0, 0.9, 2.6],
-  'of two, the guest is cut off for 6 s, and nobody notices': [2, [[10, 'cut', 1, true], [16, 'mend', 1]], 0, '0', 0, 4.5, 2.4],
-  'the host closes his page, and 5 s later the next one does': [4, [[10, 'close', 0], [15, 'close', 1]], 2, '012', 0, 1.2, 2.7],
-  'the host is cut off for 6 s, and the room says so': [4, [[10, 'cut', 0], [16, 'mend', 0]], 1, '01', 0, 4, 6],
-  'the host dies': [4, [[10, 'dies', 0]], 1, '01', 0, 0.6, 0.6],
-  'the host goes to the background and comes back': [4, [[10, 'away', 0], [16, 'back', 0]], 1, '01', 0, 0.9, 0.7],
-  'of two, the host goes to the background and comes back': [2, [[10, 'away', 0], [16, 'back', 0]], 1, '01', 0, 0.9, 0.7],
-  'the host dies while the next one sleeps': [4, [[9, 'sleep', 1], [10, 'dies', 0]], 2, '02', 0, 1.5, 1],
-  'all are cut off for 4 s, and the room says so': [3, [[10, 'cut', 0], [10, 'cut', 1], [10, 'cut', 2], [14, 'mend', 0], [14, 'mend', 1], [14, 'mend', 2]], 0, '0', 0, 1.2, 5],
+  'the host sleeps 6 s and comes back': [4, [[10, 'sleep', 0], [16, 'wake', 0]], 1, '01', [], 0.9, 2.6],
+  'the host sleeps 2 s': [4, [[10, 'sleep', 0], [12, 'wake', 0]], 0, '0', [], 0.1, 1.9],
+  'a guest is cut off for 6 s, and the room says so': [4, [[10, 'cut', 1], [16, 'mend', 1]], 0, '0', [], 0.1, 6],
+  'a guest is cut off for 6 s, and nobody notices': [4, [[10, 'cut', 1, true], [16, 'mend', 1]], 0, '0', [1], 4.5, 2.4],
+  'the host is cut off for 6 s, and nobody notices': [4, [[10, 'cut', 0, true], [16, 'mend', 0]], 1, '01', [0], 4.5, 2.6],
+  'of two, the host sleeps 6 s and comes back': [2, [[10, 'sleep', 0], [16, 'wake', 0]], 1, '01', [], 0.9, 2.6],
+  'of two, the guest is cut off for 6 s, and nobody notices': [2, [[10, 'cut', 1, true], [16, 'mend', 1]], 0, '0', [1], 4.5, 2.4],
+  'the host closes his page, and 5 s later the next one does': [4, [[10, 'close', 0], [15, 'close', 1]], 2, '012', [], 1.2, 2.7],
+  'the host is cut off for 6 s, and the room says so': [4, [[10, 'cut', 0], [16, 'mend', 0]], 1, '01', [0], 4, 6],
+  'the host dies': [4, [[10, 'dies', 0]], 1, '01', [], 0.6, 0.6],
+  'the host goes to the background and comes back': [4, [[10, 'away', 0], [16, 'back', 0]], 1, '01', [], 0.9, 0.7],
+  'of two, the host goes to the background and comes back': [2, [[10, 'away', 0], [16, 'back', 0]], 1, '01', [], 0.9, 0.7],
+  'the host dies while the next one sleeps': [4, [[9, 'sleep', 1], [10, 'dies', 0]], 2, '02', [], 1.5, 1],
+  'all are cut off for 4 s, and the room says so': [3, [[10, 'cut', 0], [10, 'cut', 1], [10, 'cut', 2], [14, 'mend', 0], [14, 'mend', 1], [14, 'mend', 2]], 0, '0', [], 1.2, 5],
 };
-test('the enemies never have two masters for long, and nobody is thrown back into an old world', () => {
+test('the enemies never have two masters for long, and nobody is thrown back but who was cut off', () => {
   for (const [what, [n, script, host, line, back, two, still]] of Object.entries(MISHAPS)) for (const halts of [false, true]) {
     if (halts && !script.some((s) => s[1] === 'away')) continue;
     const r = raid(n, 26, { script, halts, net: { latency: 150, jitter: 30, stall: 0.01 } });
     assert.deepEqual([r.hosts, r.leads, r.lines], [[host], [host], [line]], what + ': one host, one world');
-    assert.equal(r.back.reduce((a, b) => a + b, 0), back, what + ': thrown back ' + r.back);
+    assert.deepEqual(r.back, back, what + ': thrown back');
     assert.ok(r.two <= two, `${what}: two minds for ${r.two.toFixed(2)} s`); assert.ok(r.still <= still, `${what}: stood still for ${r.still.toFixed(2)} s`);
+    assert.equal(r.early, 0, what + ': nobody is asked for his world before he knows that he leads'); assert.equal(r.steps, 0, what + ': the clock of the raid never runs backwards a little');
   }
 });
 
@@ -536,13 +614,14 @@ test('whatever goes wrong, and however often: in the end one page leads and all 
     script.sort((a, b) => a[0] - b[0]);
     const x = raid(n, script.at(-1)[0] + 12, { script, net, seed: k, foes: 1 });
     assert.ok(x.hosts.length === 1 && x.leads.length === 1 && x.lines.length === 1, `run ${k}, ${n} pages: hosts ${x.hosts}, lead ${x.leads}, worlds ${x.lines}  ${JSON.stringify(script)}`);
+    assert.deepEqual([x.early, x.steps], [0, 0], 'run ' + k);
   }
 });
 
 test('without a line the world stands still after 2 s, and after 8 s everybody goes on alone, for good', () => {
   const r = raid(3, 30, { script: [[10, 'cut', 2], [22, 'mend', 2]] }), p = r.pages[2], roles = p.roles.map((x) => x[1]);
   assert.deepEqual(roles, ['follow', 'cut', 'alone']); assert.ok(Math.abs(p.roles[1][0] - 12) < 0.1 && Math.abs(p.roles[2][0] - 18) < 0.1, String(p.roles));
-  assert.equal(p.link.seat.leads, true); assert.deepEqual([r.hosts, r.leads], [[0], [0]], 'the others go on');
+  assert.deepEqual([p.link.seat.leads, p.link.raidTime], [true, null]); assert.deepEqual([r.hosts, r.leads], [[0], [0]], 'the others go on');
   const sent = p.link.stats.sent; p.link.tell('call', { kind: 1, x: 1, y: 1 });
   for (let i = 0; i < 60; i++) { r.time.run(17); assert.deepEqual(p.link.frame(), []); }
   p.link.hide(true); assert.equal(p.link.stats.sent, sent, 'and say nothing any more');
@@ -561,6 +640,7 @@ test('a host who leaves is followed until the one he has named has taken over, w
   };
   assert.equal(run(3).host, 0, 'the others wait for him'); assert.deepEqual([run(1).host, run(1).term, run(1).leads], [1, 2, true], 'and he does not wait for anybody');
   assert.equal(run(3, { 1: { host: 1, term: 2, leads: true } }).host, 1);
+
 });
 
 test('two that lead at the same time: more followers win, then the older one, and never both give way', () => {
@@ -618,13 +698,15 @@ test('a stranger, an agent and a second host are not listened to', () => {
     d.run(0.09);
   }
   assert.deepEqual(d.out.map((e) => e.type + e.seat), ['role0', 'toss2'], 'of his events only what everybody may say');
-  assert.deepEqual([d.link.seat.host, d.link.foes[0].x, d.link.world.locks[0]], [0, 100, true]);
+  assert.deepEqual([d.link.seat.host, d.link.foes[0].x, d.link.world.locks[0], d.link.due.length], [0, 100, true, 0]);
 });
 
 test('what cannot be is left out: places off the map, seats that nobody has, more than anybody can do in a second', () => {
   const c = court(2), host = liar({ room: c.rooms[0], me: 0 }), lead = (o) => { o.world = WORLD(100); };
   for (let i = 0; i < 12; i++) { host(lead); c.run(0.09); }
   const x0 = c.link.mates[0].x, broken = c.link.stats.broken, say = (change, s = 0.09) => { host((o) => { lead(o); change(o, o.world.foes[0]); }); c.run(s); };
+  c.out.length = 0; say((o) => { o.shots.foes = [{ foe: 0, aim: 1, target: 3, age: 1 }, { foe: 0, aim: 1, target: 1, age: 0 }]; }, 0.3);
+  assert.deepEqual(c.out.map((e) => [e.type, e.target]), [['foeShot', 1]], 'nobody shoots at a seat that nobody has');
   say((o) => { o.me.x = 4000.5; o.follow.host = 3; }); assert.equal(c.link.stats.broken, broken + 1, 'he follows a seat that is not there');
   say((o) => { o.me.x = 4000.5; }); say((o, foe) => { foe.x = 4001; }); assert.equal(c.link.stats.broken, broken + 3, 'he, and then an enemy, off the map');
   say((o, foe) => { foe.target = 3; }, 0.5); assert.equal(c.link.foes[0].state.target, null, 'a seat that nobody has is nobody');
@@ -636,7 +718,7 @@ test('what cannot be is left out: places off the map, seats that nobody has, mor
   ].map((e) => ({ ...e, at: o.me.at })) }; }, 0.5);
   assert.deepEqual(c.out.map((e) => [e.type, e.who]), [['help', 1]], 'and nobody helps himself up');
 
-  for (const [type, most] of [['hit', 25], ['toss', 2], ['call', 1], ['noise', 6]]) {
+  for (const [type, most] of [['hit', OFTEN.hit], ['toss', 2], ['call', 1], ['noise', 6]]) {
     const d = court(2), h = liar({ room: d.rooms[0], me: 0 }), list = []; h(lead); d.run(0.1);
     for (let i = 0; i < 40; i++) {
       for (let k = 0; k < 6; k++) list.push({ type, at: 9 * (i + 2), foe: type === 'hit' ? 0 : null, x: 1, y: 1, tx: 1, ty: 1 });
@@ -647,7 +729,20 @@ test('what cannot be is left out: places off the map, seats that nobody has, mor
     assert.ok(got >= most * 3 && got <= most * (secs + 1), `${type}: ${got} of 240 in ${secs} s`);
   }
   const s = court(2), g = liar({ room: s.rooms[0], me: 0 }); for (let i = 0; i < 40; i++) { g((o) => { o.shots = { own: Array.from({ length: 9 }, (_, k) => ({ age: 8 - k, aim: 1 })) }; }); s.run(0.09); }
-  const shots = s.out.filter((e) => e.type === 'shot').length; assert.ok(shots > 70 && shots <= 25 * 4.6, 'shots: ' + shots + ' of 360');
+  const shots = s.out.filter((e) => e.type === 'shot').length; assert.ok(shots > 70 && shots <= OFTEN.shot * 4.6, 'shots: ' + shots + ' of 360');
+});
+
+test('an event waits 15 s for a mate who speaks but never says that he has it, and no longer', () => {
+  const c = court(2), host = liar({ room: c.rooms[0], me: 0 });
+  for (let i = 0; i < 270; i++) { if (i % 10 === 0) c.link.tell('door', { n: 1, open: true }); host(); c.run(0.09); }
+  assert.ok(c.link.list.length > 14 && c.link.list.length < 19, c.link.list.length + ' of 27');
+});
+
+test('there and back: the quickest of the last answers counts, and only one that can be', () => {
+  const c = court(2), host = liar({ room: c.rooms[0], me: 0 });
+  const after = (secs, n, held = 0) => { for (let i = 0; i < n; i++) { host((o) => { Object.assign(o.ack, { to: 1, heard: Math.round((c.link.now - secs) * 100), held }); }); c.run(0.09); } return c.link.mates[0].rtt; };
+  assert.deepEqual([after(12, 3), after(1, 3, 255), c.link.mates[0].delay], [null, null, null], 'an answer after 12 s, and one from before the question');
+  for (const [secs, n] of [[0.1, 4], [0.4, 17], [0.2, 2]]) { const r = after(secs, n); assert.ok(Math.abs(r - secs) < 0.035, `${r} instead of ${secs}: the line changes`); }
 });
 
 test('a message older than the last one is not believed any more', () => {

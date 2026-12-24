@@ -24,9 +24,12 @@ const FADE = 0.09, FAR = 96;                                     // s in which a
 const SHOTS = 50, OLD = 15, GONE = 10, CLAIM = 3;                // ticks for which a shot is repeated; s: nobody waits any more for an older event to be heard,
                                                                  // for a page that has been silent so long, for the one who says such a thing to become the host
 /** More often than this in a second nobody can. Counted by the times he gives himself: what the line had held up is not lost. */
-const OFTEN = { shot: 25, hit: 25, toss: 2, call: 1, noise: 6 }, OTHERS = 50;
+export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6 };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data
+const OTHERS = 50, WAIT = 600, STALE = 1;                        // of every other event; how many things may wait to be given out; s: so old, a shot is neither heard nor seen any more
 /** These belong to the moment in which the one who does them is shown; the others are given out as soon as they are here. */
 const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss']);
+/** Of these there are many, and soon they are nothing any more. Of what lasts (who has died, whose kill it was, a call) nothing gets lost for them. */
+const PASSING = new Set(['shot', 'foeShot', 'hit', 'voice', 'noise', 'toss']);
 /** Only the host can know these. */
 const hostsWord = (e) => e.type === 'died' || e.type === 'voice' || e.type === 'box' || (e.type === 'toss' && e.foe !== null);
 const ticks = (s) => Math.round(s * TICKS), living = (f) => f !== null && typeof f === 'object';
@@ -150,11 +153,15 @@ export class Link {
     this.others = this.mates.filter((m) => m.seat !== me);
     this.foes = []; this.world = null;                           // as the host has them. While I lead: foes as I took them over, no world
     this.raidT = null; this.raidNow = 0;                         // the host's raid clock in full ticks, and when it was that
+    /** The time of the raid that belongs to the enemies as they are shown now: a guest's raid follows it. null if there is nobody to follow.
+     *  Without news it soon stands still, and it does not run backwards. Who has led himself lets his own clock stand until this one has passed it.
+     *  Only more than a second is another matter: then he has come into another world. */
+    this.raidTime = null;
     this.first = 0; this.list = [];                              // my events that somebody may still need, and the number of the first
     this.shots = []; this.foeShots = []; this.fired = new Map(); // of the last half second; and the last one of every gun
     this.due = [];                                               // what is here, but not given out yet
     this.alive = true; this.away = this.dead = false;            // am I in the raid; is my page in the background; has the room given up
-    this.sent = -Infinity; this.next = now; this.echoTo = me;
+    this.sent = this.said = -Infinity; this.next = now; this.echoTo = me;       // when I spoke last, and the time that stood in it
     this.stats = { sent: 0, refused: 0, broken: 0, dropped: 0, missed: 0 };
     this.off = room.onPeers((c) => this.hear(c.peers), () => { this.dead = true; });
   }
@@ -186,14 +193,15 @@ export class Link {
   }
 
   speak(now) {
-    const lead = this.seat.leads, o = { world: null, ...this.say(lead) }, at = ticks(now);
+    // The time is what tells my messages apart, so no two have the same: the last words may follow the message before them within 10 ms.
+    const lead = this.seat.leads, o = { world: null, ...this.say(lead) }, at = this.said = Math.max(ticks(now), this.said + 1);
     this.alive = inRaid(o.me);
     // An event goes out until everybody has it. Nobody waits for who has long been silent, and for no event for ever.
     let done = this.list.length;
     for (const m of this.others) if (now - m.heard < GONE) done = Math.min(done, Math.max(0, m.need - this.first));
     while (done < this.list.length && this.list[done].at < at - OLD * TICKS) done++;
     this.list.splice(0, done); this.first += done;
-    this.shots = this.shots.filter((x) => x.at > at - SHOTS); this.foeShots = this.foeShots.filter((x) => lead && x.at > at - SHOTS);
+    this.shots = this.shots.filter((x) => x.at > at - SHOTS); this.foeShots = this.foeShots.filter((x) => x.at > at - SHOTS);
     const aged = (l) => l.filter((x) => x.at <= at).map((x) => ({ ...x, age: at - x.at }));
     const d = encode({
       me: { ...o.me, at, act: this.away ? 'away' : o.me.act }, look: o.look, name: o.name, follow: { ...this.seat.follow, raid: this.raid }, ack: this.ack(now),
@@ -306,7 +314,11 @@ export class Link {
     l.push(t); if (l.length > most) l.shift();
     return false;
   }
-  queue(x) { this.due.push(x); if (this.due.length > 600) { this.due.shift(); this.stats.dropped++; } }
+  /** So many wait only where no frame has run for long: a tab in the background of a PC still hears everything. */
+  queue(x) {
+    this.due.push(x);
+    if (this.due.length > WAIT) { this.due.splice(Math.max(0, this.due.findIndex((o) => PASSING.has(o.type))), 1); this.stats.dropped++; }
+  }
 
   /** The world of my host: everything in it as it is, so whoever missed something is right again. */
   see(w, seat, t, now) {
@@ -331,26 +343,31 @@ export class Link {
    * as it is shown. Besides the events of codec.js: shot { aim, no }, foeShot { foe, aim, target, error, mark, no }, and
    * role { seat: the host, state } at the start and whenever that changes. After 'alone' there is nothing more.
    * When it says 'lead' and somebody else has led so far, the game takes over every enemy as he stands in foes, whether he is gone as well: a
-   * host who forgets that lets the dead stand up again on every page.
+   * host who forgets that lets the dead stand up again on every page. foes is empty if nobody has shown me his world since I led myself: then
+   * mine goes on. Not before the frame after that is the game asked for its world.
+   * After a pause much comes at once, and ago is large: it counts, but it wants neither sound nor picture. (Old shots do not come at all.)
    */
   frame() {
     const now = this.time(), seat = this.seat, out = [];
     if (seat.state === 'alone') return out;
     this.decide(now);
-    if (this.role !== seat.state + seat.host) { this.role = seat.state + seat.host; out.push({ type: 'role', seat: seat.host, state: seat.state, ago: 0 }); }
+    const role = seat.state + seat.host, news = this.role !== role;
+    if (news) { this.role = role; out.push({ type: 'role', seat: seat.host, state: seat.state, ago: 0 }); }
     if (seat.state === 'alone') { this.stop(); return out; }
     for (const m of this.others) if (m.at !== null) m.show(m.play.time(now));
     if (seat.host !== this.me && this.mates[seat.host].at !== null) for (const f of this.foes) f.show(this.mates[seat.host].play.t);
+    this.showTime();
     this.due = this.due.filter((x) => {
-      const t = this.mates[x.seat].play.t;
+      const t = this.mates[x.seat].play.t, ago = Math.max(0, t - x.t);
       if (SHOWN.has(x.type) && t < x.t) return true;
+      if (ago > STALE && (x.type === 'shot' || x.type === 'foeShot')) return false;
       // Who leads is known here a moment later than there, so the word of a new host may have to wait. And what the last one said still counts.
       const host = x.seat === seat.host || (x.seat === this.former && now - this.changed < GONE);
       if (hostsWord(x) && !host) return now - x.came < CLAIM;
-      out.push({ ...x, ago: Math.max(0, t - x.t) });
+      out.push({ ...x, ago });
       return false;
     });
-    if (now >= this.next) this.speak(now);
+    if (now >= this.next && !(news && seat.leads)) this.speak(now);        // he does not know yet that his world is asked for: it would still be the old one
     return out;
   }
 
@@ -362,12 +379,13 @@ export class Link {
     this.former = was; this.changed = now;
     if (was === this.me) this.foes = [];                         // until now the game has moved them, and it knows better where they are
     else for (const f of this.foes) f.turn();
-    if (host === this.me) this.world = null;                     // from now on the game moves them, from where they are shown
+    if (host === this.me) this.world = this.raidTime = null;     // from now on the game moves them, from where they are shown
   }
 
-  /** The time of the raid that belongs to the enemies as they are shown now: a guest's raid follows it. null if there is nobody to follow. */
-  get raidTime() {
-    const w = this.world, h = this.seat.host;
-    return w && w.t + (w.seat === h ? Math.min(AHEAD, (this.mates[h].play.t ?? w.at) - w.at) : 0);       // between two hosts it stands still
+  showTime() {
+    const w = this.world;
+    if (!w) return;
+    const t = w.t + Math.min(AHEAD, this.mates[w.seat].play.t - w.at);
+    if (this.raidTime === null || t >= this.raidTime || t < this.raidTime - 1) this.raidTime = t;
   }
 }
