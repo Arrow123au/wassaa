@@ -116,7 +116,7 @@ function lie(raid, dt) {
       if (mine[n] && (!l.by || work[n] > work[l.by.seat])) l.by = a;
     } else {
       if (work[n] > ENOUGH && mine[n] === 2 && !counts(a)) { getUp(raid, D.up, a); return; }
-      work[n] = 0;
+      if (!a.silent) work[n] = 0;                                                     // (while nothing is heard of him nobody has seen him stop)
     }
   }
   if (l.near) { l.seen += dt; l.none = l.lost = 0; return; }                            // as long as somebody works on me it does not end

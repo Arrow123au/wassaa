@@ -233,6 +233,17 @@ test('over the line: his last words come all at once: what he had done before he
   }
 });
 
+test('over the line: while nothing is heard of him he ends his work and dies: nobody has seen him stop, so it counts', () => {
+  for (const [before, after] of [[1.1, 0.9], [0.7, 0.4], [0.6, 0.1]]) {
+    const w = pages(2, { calm: true }), [a, b] = w.pages, line = (cut) => { for (const p of w.pages) p.room.cut(cut); }; beside(w); a.raid.stats.downs = D.times; fall(w, 1); assert.ok(begins(w, 0, 1));
+    assert.ok(w.until(() => a.raid.helping.t > D.help - before, 6) !== null); line(true); w.until(() => !a.raid.helping, 2); w.run(after); fall(w, 0); assert.ok(a.raid.player.dead);
+    w.run(4 - before - after); assert.ok(lies(w, 1) && w.mate(1, 0).silent > 0); line(false); w.run(2.5);
+    assert.ok(isUp(w, 1), `the line went ${before} s before the end, he died ${after} s after it`);
+  }
+  // … but whoever is seen on his feet beside me when he is heard again, and not at it any more, has stopped
+  const { r, p, mates: [a], run } = one(2); strike(r); a.x = p.x + 30; a.y = p.y; a.doing = 'help'; run(4.5); a.silent = 2.6; run(1); a.silent = 0; a.doing = ''; run(0.1); a.down = true; run(0.1); assert.ok(p.dead);
+});
+
 test('over the line: whoever leads goes, sleeps or falls in the middle of it: that has nothing to do with the two on the ground', () => {
   const lead = (w) => w.pages.filter((p) => p.on && p.raid.world === 'own' && !p.raid.result).map((p) => p.me);
   for (const [what, go] of [['goes home', (p) => p.raid.end('extracted', p.raid.extracts[0])], ['closes his page', (p) => { p.on = false; p.room.leave(); }], ['puts it away', (p) => { p.co.hide(true); p.on = false; }], ['loses his line', (p) => p.room.cut(true)], ['falls', (p, w) => fall(w, p.me)], ['dies', (p, w) => { p.raid.stats.downs = D.times; fall(w, p.me); }]]) {
