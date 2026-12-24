@@ -147,11 +147,18 @@ await a.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 3; }
 await a.locator(act('leave')).click(); if (await a.locator(act('out')).count()) await a.locator(act('out')).click(); await a.waitForSelector('#co-name'); await a.locator('.coop [data-close]').click(); await a.waitForTimeout(2500);
 const start = [await at2(a), await at2(b)];
 await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await settled(a); await a.tap('.co-kind.real'); await a.tap('.co-map[data-map="port"]');
-await b.click('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.click('.co-entry'); await b.waitForSelector(act('ready') + ':not(:disabled)'); await settled(b); await b.click(act('ready'));
-await a.waitForSelector(act('go') + ':not(:disabled)'); await settled(a); await a.tap(act('go'));
+await b.click('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.click('.co-entry'); await b.waitForSelector(act('ready') + ':not(:disabled)'); await settled(b);
+// a third one has set out meanwhile: he hears of it before he says yes, in the place of the sheet, and is back in the room with his answer
+const cur = JSON.parse(store.get(DOC)), out3 = JSON.parse(cur.json); Object.assign(out3, { rev: cur.rev + 1, wid: 'fifth', savedAt: Date.now(), inRaid: { at: Date.now(), backup: out3.loadout } }); out3.stats.raids++;
+store.set(DOC, cloudOf(out3, [cur.rev + '/' + cur.wid, ...cur.past])); push(''); await a.waitForTimeout(900); await b.click(act('ready'));
+const q3 = await b.waitForFunction(() => /別の端末でレイドが進行中です/.test(document.querySelector('.dlg-msg')?.textContent || ''), null, { timeout: 8000 }).then(() => true, () => false); await settled(b);
+if (q3) await b.locator('#modal .btn', { hasText: '出撃する' }).click();
+const yes3 = await a.waitForSelector(act('go') + ':not(:disabled)').then(() => true, () => false); await b.waitForSelector('.co-places'); await a.waitForTimeout(1600);
+check(q3 && yes3 && !(await asked()) && await b.locator('.co-places').count() === 1, 'for real with himself, while a third device is out: he is asked before his 準備よし, and with his answer he is back in the room', [q3, yes3]); await settled(a);
+await a.tap(act('go'));
 await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.state === 'play' && !window.__fog.G.raid.trial && window.__fog.co?.others.every((o) => o.m.state))));
 await a.waitForTimeout(3500); const under = [await at2(a), await at2(b)];
-check(under.every((u, i) => u.inRaid && u.raids === start[i].raids + 1) && !(await asked()), 'for real with himself: both devices set out with the same save, and nobody is asked out there', under);
+check(under.every((u, i) => u.inRaid && u.raids === start[i].raids + 1) && !(await asked()), 'both devices set out with the same save, and nobody is asked out there', under);
 await Promise.all(both.map((p) => p.evaluate(() => { const f = window.__fog; f.give('medkit', 1); f.extract(); }))); await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.screen === 'result')));
 await a.waitForTimeout(3000); await shot('own');
 for (const p of [a, b]) { await p.evaluate(() => window.__fog.App.show('hub')); await p.waitForTimeout(3000); }
