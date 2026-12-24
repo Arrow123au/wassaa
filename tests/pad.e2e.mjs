@@ -309,6 +309,14 @@ async function play(P) {
   for (let i = 0; i < 12 && !(await until(() => /拠点へ|倉庫へ/.test(window.__fog.PadNav.cur?.textContent || ''), null, 60)); i++) await hit('down', 40);
   a = await at(); await hit('cross');
   check('× on 「' + (a?.text || '') + '」 leads home', /拠点へ|倉庫へ/.test(a?.text || '') && (await until(() => window.__fog.G.screen === 'hub')), a);
+  // after a raid with others there are two ways: the ring starts on the one back into the room, ○ is the one to the port
+  await ev(() => { const { App } = window.__fog, { show } = App; window.__shown = []; App.show = (name, arg) => { window.__shown.push(name + ' ' + (arg?.room ? 'room' : '')); show(name, arg); }; });
+  const ways = [];
+  for (const key of ['cross', 'circle']) {
+    await ev(() => { const { App, G } = window.__fog; App.show('result', { ...G.lastResult, mates: [{ seat: 1, name: 'シオ', how: 'in', exit: null }] }); }); await P.quiet(); await wait(300);
+    ways.push((await at())?.text); if (key === 'cross') await shot('result-mates'); await hit(key); ways.push(await until(() => window.__fog.G.screen === 'hub') && await ev(() => window.__shown.at(-1)));
+  }
+  check('after a raid with others: the ring starts on 「部屋へ戻る」, ○ leads to the port', /部屋へ戻る/.test(ways[0]) && ways[1] === 'hub room' && ways[3] === 'hub ', ways);
   await P.quiet(); await wait(200);
   // the finger takes over: no ring, no line, words for a finger
   const c = await ev(() => { const r = document.querySelector('#scr-hub .hub-tab[data-tab="records"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });

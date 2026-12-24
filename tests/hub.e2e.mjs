@@ -156,11 +156,11 @@ async function inPage() {
       return [...new Set(out)];
     },
     /** A result screen; the numbers have counted up when it resolves. */
-    async result(r, ap) {
+    async result(r, ap, mates) {
       const result = { state: 'extracted', map: 'shipyard', mapName: '黒崎造船所', exName: '起重機船', killer: null, time: 588, cond: '夜霧（濃い）', kills: { stray: 11, warden: 6, rival: 2, boss: 1 },
         shots: 412, hits: 188, xp: 5480, lootValue: 386420, lostValue: 0, foundLost: 0, dmgDealt: 4120, dmgTaken: 386, found: [], ...r };
       const applied = { levelUps: 0, tasksDone: [], xp: result.xp, protected: false, caught: [], recording: null, ...ap };
-      F.App.show('result', { result, applied });
+      F.App.show('result', { result, applied, ...(mates && { mates }) });
       await new Promise((res) => { const t = setInterval(() => { if ([...document.querySelectorAll('.rs-t [data-count]')].every((el) => el.textContent.replace(/\D/g, '') === el.dataset.count)) { clearInterval(t); res(); } }, 60); });
     },
   };
@@ -991,8 +991,15 @@ async function run(width, height, how) {
     ['リザルト 死亡 first raid', () => { const T = window.__T; T.fresh(1); return T.result({ state: 'dead', exName: null, killer: 'boss', recordingId: 'gate', foundLost: 128420 }, { protected: true, tasksDone: ['stray_cull', 'iron_mask'], levelUps: 0 }); }, /初回の保護で装備が戻った[^]*無線記録を失った/],
     ['リザルト 行方不明', () => { const T = window.__T, p = T.fresh(3); p.hideout.net = 1; p.hideout.tray = [1, 2, 3].map((u) => ({ id: 'j_bolts', u: 't' + u })); return T.result({ state: 'mia', exName: null, killer: 'tide', lostValue: 214800, recordingId: 'match' }, { levelUps: 2, tasksDone: ['pipe_sweep', 'power_on'], covered: true, fee: 1510 }); }, /保険料 1,510 CR[^]*無線記録を失った[^]*トレイが満杯/],
   ];
+  // after a raid with others: a line for each of them, the longest call signs there are, and two ways out beside the comment of ミナト
+  const NAMES = ['なぎさ', '霧浜港の見張り番', 'WWWWWWWW'], ask = () => { document.querySelector('.rs-ask').hidden = false; };
+  RESULTS.push(
+    ['リザルト 仲間と脱出', async ([, N]) => { const T = window.__T; T.fresh(5); await T.result({ found: [], party: 4, assists: { stray: 3, warden: 1 }, helps: 2, home: 2 }, {}, N.map((name, i) => ({ seat: i + 1, name, how: ['out', 'out', 'in'][i], exit: ['crane_barge', 'freight_gate', null][i] }))); },
+      /仲間の結果助け起こした 2 回2なぎさ[^]*脱出3霧浜港の見張り番[^]*脱出4WWWWWWWWまだレイド中一緒に脱出　XP \+20%[^]*拠点へ部屋へ戻る/],
+    ['リザルト 仲間と死亡', async ([, N]) => { const T = window.__T; T.fresh(1); await T.result({ state: 'dead', exName: null, killer: 'stray', how: 'head', party: 3, assists: {}, helps: 0, home: 0, kills: {}, lostValue: 9620 }, {}, [2, 0].map((seat, i) => ({ seat, name: i ? '' : N[2], how: ['quit', 'down'][i], exit: null }))); },
+      /仲間の結果3WWWWWWWW途中で抜けた1同業者1倒れている[^]*拠点へ部屋へ戻る/]);
   for (const [what, make, expected] of RESULTS) {
-    await look(make, LOOT);
+    await look(make, /仲間/.test(what) ? [LOOT, NAMES] : LOOT); if (/仲間/.test(what)) await look(ask);
     await settle();
     const text = await look(() => document.querySelector('#scr-result').textContent);
     check(D + what + ': says what happened, 拠点へ on screen', expected.test(text) && await look(() => window.__T.shown('.rs-home') && window.__T.shown('.rs-t.big')), text.slice(0, 160));

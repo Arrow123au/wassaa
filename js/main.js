@@ -5,7 +5,7 @@ import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
-import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
+import { holdRaid, freeRaid, raidRuns, takeTurn, hasTurn } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
@@ -288,12 +288,14 @@ function partySeed(map) {
 /** May he set out for real, and does he want to? Begins nothing. Whoever is on his first raid does that alone. */
 async function readyForRaid(map) {
   if (party) await party.done;
-  return !!G.profile && !G.raid && !ending && !away && !firstRaid() && !!(await mayGo(() => true, map));
+  if (!G.profile || G.raid || ending || away || firstRaid() || !(await mayGo(() => true, map))) return false;
+  await takeTurn();                                         // of two tabs in one room only one can go (oneraid.js)
+  return !barred();
 }
 
 /** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. null: nothing can begin here just now (startParty). */
 function partyHash(g) {
-  if (party || (g.trial === false ? barred() : !G.profile || G.raid || ending || away)) return null;
+  if (party || (g.trial === false ? barred() || !hasTurn() : !G.profile || G.raid || ending || away)) return null;
   const raid = safe(() => partyRaid(G.profile, g), 'party.hash');
   return raid ? worldHash(raid) : 0;
 }
@@ -325,7 +327,7 @@ function startParty(go, over) {
   if (!trial) {
     if (modalOpen()) makeWay();                             // a question of the hub: under it no other copy would be noticed
     safe(() => resolvePending(), 'sync');
-    if (barred() || G.profile !== p) return false;
+    if (barred() || !hasTurn() || G.profile !== p) return false;
     depart(p);                 // (where to, the room has settled)
     holdRaid(p.inRaid.at);     // before other tabs hear of it
     save(p);

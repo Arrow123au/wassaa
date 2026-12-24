@@ -19,7 +19,7 @@ const check = (ok, name, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' 
 
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.mjs'), String(PORT)], { cwd: root, stdio: 'ignore' });
 process.on('exit', () => { try { server.kill(); } catch (e) { /* gone */ } });
-for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 4).join(' ') : e)); process.exit(1); });
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 14).join(' ') : e)); process.exit(1); });
 const up = async () => { try { return (await fetch(ORIGIN + '/index.html')).ok; } catch (e) { return false; } };
 for (let i = 0; i < 50 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
 
@@ -178,7 +178,7 @@ await a.locator('.rs-base').tap(); await a.waitForFunction(() => window.__over.l
 // ------------------------------------------------------------------ it cannot be built
 await outfit(a, 'なぎさ'); const calm = await disk(a), fail = await a.evaluate((g) => window.__go(g, 0), { map: 'port', seed: 77, near: false, trial: false, seats: ['x', 'y'], names: NAMES, raid: 9, room: false }), kept = await disk(a);
 const same = ['stash', 'loadout', 'stats', 'tasks', 'credits', 'xp', 'level', 'trust', 'hideout'].filter((k) => JSON.stringify(calm[k]) !== JSON.stringify(kept[k]));
-check(!same.length && kept.flags.outs.port === (calm.flags.outs.port | 0) + 1, 'and the save is the one from before, but for the count of the departures', same);
+check(!same.length && kept.flags.outs === (calm.flags.outs | 0) + 1, 'and the save is the one from before, but for the count of the departures', same);
 },
 
 // ------------------------------------------------------------------ the whole way: room, raid, result, room, raid
