@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MAPS } from '../js/data/maps.js';
-import { TILE, XP } from '../js/config.js';
+import { RAID, TILE, XP } from '../js/config.js';
 import { GameMap } from '../js/world/map.js';
 import { findPath } from '../js/world/path.js';
 import { Raid } from '../js/raid/raid.js';
@@ -27,6 +27,7 @@ const plans = {
       terminal: 32, linerpier: 14, exportcars: 12, silo: 14, buoys: 10, redlight: 9,
     },
     cache: [81, 124, 6, 5, 'KKSW'],
+    ride: ['sw_feeder', 'power_barge', 60],
   },
 };
 
@@ -117,6 +118,82 @@ for (const [id, spec] of Object.entries(plans)) {
     [...goals, outside].forEach(visit);
     assert.ok(map.setDoorOpen(tx, ty));
     visit([tx, ty]);
+  });
+
+  // A shortest path alone can miss a blocked side entrance or a one-tile bottleneck.
+  test(id + ': each new doorway can be closed and all new destinations share a two-tile route', () => {
+    const map = new GameMap(m), { w, h } = map, walk = new Uint8Array(w * h);
+    const steps = [-1, 1, -w, w], doors = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      walk[i] = map.walkable(x, y);
+      if (x >= m.core[2] || y >= m.core[3]) doors[i] = m.rows[y][x] === '+';
+    }
+    // Outside edges are closed. Treat one contiguous group of + tiles as one door.
+    function fill(start, canEnter) {
+      const seen = new Uint8Array(w * h), q = [start];
+      assert.ok(canEnter(start));
+      seen[start] = 1;
+      for (let k = 0; k < q.length; k++) for (const d of steps) {
+        const j = q[k] + d;
+        if (seen[j] || !canEnter(j)) continue;
+        seen[j] = 1;
+        q.push(j);
+      }
+      return { seen, q };
+    }
+    const entries = m.playerSpawns.slice(core.playerSpawns.length);
+    const start = entries[0].y * w + entries[0].x;
+    const floor = fill(start, i => walk[i]).q.length;
+    for (let i = 0; i < doors.length; i++) {
+      if (!doors[i]) continue;
+      const group = fill(i, j => doors[j]).q;
+      for (const j of group) doors[j] = walk[j] = 0;
+      assert.equal(fill(start, j => walk[j]).q.length + group.length, floor, 'door at ' + [i % w, Math.floor(i / w)]);
+      for (const j of group) walk[j] = 1;
+    }
+    const wide = i => walk[i] && walk[i + 1] && walk[i + w] && walk[i + w + 1];
+    const pads = i => [i, i - 1, i - w, i - w - 1].filter(wide);
+    const routes = fill(pads(start)[0], wide).seen;
+    const exits = m.extracts.slice(core.extracts.length).map(({ rect: [x, y] }) => ({ x, y }));
+    for (const { x, y } of [...entries, ...exits, ...m.switches.slice(core.switches.length)]) {
+      assert.ok(pads(y * w + x).some(i => routes[i]), 'no two-tile route at ' + [x, y]);
+    }
+  });
+
+  test(id + ': the second ride has its own panel, arrival time and extraction result', t => {
+    t.after(clearAll);
+    const profile = newProfile(), [panelId, exitId, delay] = spec.ride;
+    const raid = new Raid({ mapDef: m, inv: profile.loadout, profile, seed: 31 });
+    const [original, panel] = raid.switches;
+    const rides = raid.extracts.filter(e => e.kind === 'switch');
+    assert.deepEqual(rides.map(e => e.switchId), [original.id, panelId]);
+    const [old, ride] = rides;
+    assert.equal(panel.id, panelId);
+    assert.equal(ride.id, exitId);
+    assert.equal(ride.delay, delay);
+    assert.ok(!raid.usable(ride));
+    raid.t = 10;
+    Object.assign(raid.player, { x: panel.x, y: panel.y });
+    raid.updateInteract();
+    assert.equal(raid.interactTarget?.type, 'switch');
+    assert.ok(raid.interact());
+    assert.ok(panel.on && !original.on);
+    assert.deepEqual(raid.stats.switches, [panelId]);
+    assert.equal(ride.openAt, 10 + delay);
+    Object.assign(raid.player, { x: ride.x + ride.w / 2, y: ride.y + ride.h / 2 });
+    raid.t = ride.openAt - .01;
+    raid.updateSwitchExtracts();
+    raid.updateExtract(RAID.extractTime);
+    assert.ok(!ride.open && !raid.usable(ride));
+    assert.equal(raid.result, null);
+    raid.t = ride.openAt;
+    raid.updateSwitchExtracts();
+    assert.equal(old.openAt, null);
+    assert.ok(!old.open && !raid.usable(old));
+    assert.ok(ride.open && raid.usable(ride));
+    raid.updateExtract(RAID.extractTime);
+    assert.equal(raid.result.exId, exitId);
   });
 
   test(id + ': all entries participate in 240 early raids, including entries close to exits', t => {
