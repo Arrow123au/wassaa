@@ -3,6 +3,8 @@
 // make a save, or the two would have to be reconciled; and what a third device does to the save meanwhile comes in afterwards, without a question. So
 // does a setting that he changes on the way: it is saved when he is back, in the copy of the save that counts then. Until then it lies on the device, if
 // the page should end before that; and where he has changed something on both devices there is nothing to choose between.
+// Last of all a raid for real (本番) with himself: that is one save played on two devices at once. The room cannot see it, so it goes on as it does alone: each device books its own
+// raid, and at home he is asked which of the two copies counts.
 // node tests/devices.e2e.mjs [--port=9061] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -138,6 +140,26 @@ check(!(await asked()) && same[0] === same[1] && same[1] === same[2], 'both have
 await settled(a); await off(); const haptic = await b.evaluate(() => window.__fog.G.profile.settings.shake); await set(b, 'shake', !haptic); await b.waitForTimeout(100); await b.reload({ waitUntil: 'load' });
 await b.waitForFunction(() => window.__fogBooted === true && window.__fog.G.cloud.status === 'ok'); await b.waitForTimeout(600);
 check((await b.evaluate(() => window.__fog.G.profile.settings.shake)) === !haptic && !(await asked()) && (await b.evaluate(() => window.__fog.G.profile.credits)) === 80000, 'his page is loaded anew in the middle of the walk: the setting is still there, and nothing else has changed');
+
+// ------------------------------------------------------------------ for real: one save, two devices
+const at2 = (p) => p.evaluate(() => { const { stats: s, inRaid, xp } = window.__fog.G.profile; return { raids: s.raids, together: s.party.raids, xp, inRaid: !!inRaid }; }), lying = () => JSON.parse(JSON.parse(store.get(DOC)).json);
+await a.waitForFunction(() => window.__fog.G.raid === null, null, { timeout: 30000 }); await a.waitForSelector('.co-how', { timeout: 30000 }); await a.waitForTimeout(3000); await settled(a);
+await a.locator(act('leave')).click(); if (await a.locator(act('out')).count()) await a.locator(act('out')).click(); await a.waitForSelector('#co-name'); await a.locator('.coop [data-close]').click(); await a.waitForTimeout(2500);
+const start = [await at2(a), await at2(b)];
+await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await settled(a); await a.tap('.co-kind.real'); await a.tap('.co-map[data-map="port"]');
+await b.click('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.click('.co-entry'); await b.waitForSelector(act('ready') + ':not(:disabled)'); await settled(b); await b.click(act('ready'));
+await a.waitForSelector(act('go') + ':not(:disabled)'); await settled(a); await a.tap(act('go'));
+await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.state === 'play' && !window.__fog.G.raid.trial && window.__fog.co?.others.every((o) => o.m.state))));
+await a.waitForTimeout(3500); const under = [await at2(a), await at2(b)];
+check(under.every((u, i) => u.inRaid && u.raids === start[i].raids + 1) && !(await asked()), 'for real with himself: both devices set out with the same save, and nobody is asked out there', under);
+await Promise.all(both.map((p) => p.evaluate(() => { const f = window.__fog; f.give('medkit', 1); f.extract(); }))); await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.screen === 'result')));
+await a.waitForTimeout(3000); await shot('own');
+for (const p of [a, b]) { await p.evaluate(() => window.__fog.App.show('hub')); await p.waitForTimeout(3000); }
+const two = await Promise.all(both.map((p) => p.evaluate(() => (document.querySelector('.dlg-sync') ? 1 : 0)))); await shot('two');
+check(two.reduce((x, y) => x + y) === 1, 'at home one of the two asks which copy counts, as after two raids alone', [two, await at2(a), await at2(b), sets.slice(mark)]);
+const chooser = both[two.indexOf(1)] || a; if (two.includes(1)) { await chooser.locator('#modal .dlg-row button', { hasText: 'この端末のデータ' }).click(); await a.waitForTimeout(4000); }
+const ends = [await at2(a), await at2(b)], last = lying();
+check(!(await asked()) && ends.every((e) => !e.inRaid && e.raids === start[0].raids + 1 && e.together === 1 && e.xp === last.xp) && last.stats.party.raids === 1, 'he chooses, and from there both go on with one raid more', [start, ends, last.xp]);
 check(errors.length === 0, 'no error on either page', errors.slice(0, 3).join(' | ') || undefined);
 await browser.close();
 console.log(fails ? fails + ' failed' : 'all passed');

@@ -178,7 +178,9 @@ await a.locator('.rs-base').tap(); await a.waitForFunction(() => window.__over.l
 // ------------------------------------------------------------------ it cannot be built
 await outfit(a, 'なぎさ'); const calm = await disk(a), fail = await a.evaluate((g) => window.__go(g, 0), { map: 'port', seed: 77, near: false, trial: false, seats: ['x', 'y'], names: NAMES, raid: 9, room: false }), kept = await disk(a);
 const same = ['stash', 'loadout', 'stats', 'tasks', 'credits', 'xp', 'level', 'trust', 'hideout'].filter((k) => JSON.stringify(calm[k]) !== JSON.stringify(kept[k]));
+check(fail.ok === false && !kept.inRaid && await a.evaluate(() => !window.__fog.G.raid && !window.__fog.co && window.__fog.G.screen === 'hub') && !(await locks(a)).some((n) => n.startsWith('fogline.raid')) && /レイドの準備に失敗した/.test(await text(a, '#toasts')), 'a raid that cannot be begun: he is told so, and is where he was', fail);
 check(!same.length && kept.flags.outs === (calm.flags.outs | 0) + 1, 'and the save is the one from before, but for the count of the departures', same);
+await a.locator('#err .err-x').tap();                                  // (what went wrong stands there until he closes it, over the foot of the page)
 },
 
 // ------------------------------------------------------------------ the whole way: room, raid, result, room, raid

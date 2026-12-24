@@ -196,7 +196,7 @@ function render(root, arg) {
     '</div>' +
     '<footer class="rs-foot"><button class="btn rs-ask" type="button" data-act="minato" hidden>' + svg('tasks') + 'ミナトの寸評</button>' +
       (mates ? '<button class="btn rs-base" type="button" data-act="hub">拠点へ</button>' : '') +
-      '<button class="btn primary rs-home" type="button" data-act="' + (mates ? 'room">部屋へ戻る' : 'hub">拠点へ') + svg('chevron') + '</button></footer>' +
+      '<button class="btn primary rs-home" type="button" data-act="' + (mates ? 'room" data-padfirst>部屋へ戻る' : 'hub">拠点へ') + svg('chevron') + '</button></footer>' +
   '</div>';
   const bar = root.querySelector('.rs-xp-bar');
   if (bar) bar.style.setProperty('--was', bar.dataset.was);
