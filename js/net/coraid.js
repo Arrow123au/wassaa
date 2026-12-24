@@ -1,0 +1,289 @@
+// The people of a raid that is played on several pages (docs/SYSTEMS.md §18): the glue between a Raid and its line (link.js). What I do goes out
+// from here, and what the others say is shown on their figures, which the raid knows as `remote`: where they go, what they wear and do, their shots,
+// throws and noises, who is out, away or has not been heard for long. The clock of a guest follows the host's. What belongs to the world (enemies,
+// doors, exits, crate …) is coworld.js. No DOM and no timers: tests/coraid.test.mjs plays whole raids of up to four people in node with it.
+//   NOTHING that comes in is trusted. link.js has looked at form, range and speed; what it leaves to the game (its accept()) is checked here: an item
+// exists and is of the right sort, a throw begins at the one who throws and goes no farther than an arm can, a noise is no louder than its kind, and
+// whoever is dead or out stays so. Nothing here gives anybody an item, credits, experience or a job, and the player's save is never touched.
+import { NOISE } from '../config.js';
+import { emit, on } from '../core/events.js';
+import { clamp } from '../core/util.js';
+import { ITEMS } from '../data/items.js';
+import { MAPS } from '../data/maps.js';
+import { settleBody } from '../game/care.js';
+import { gunDef, partFits } from '../game/gun.js';
+import { def, newItem } from '../game/itemutil.js';
+import { slotAccepts } from '../game/profile.js';
+import { FX_CAP } from '../raid/body.js';
+import { Raid } from '../raid/raid.js';
+import { inSignalRange } from '../raid/signal.js';
+import { landing, showThrow } from '../raid/throw.js';
+import { handTrait } from '../raid/traits.js';
+import { idOf, numberOf, throwNumber, throwOf } from './catalog.js';
+import { SEATS, cleanName } from './codec.js';
+import { Link, TOP } from './link.js';
+
+const CATCH = 600;                                               // px/s: so fast a figure is brought to where it should be; more would look like a jump
+const FAR = 96, STUCK = 0.2;                                     // px from which on it is set there at once (as in link.js); s without getting nearer: something is in the way that was not there for him
+const SILENT = 2.5, LOST = 6;                                    // s without a word from somebody until it shows, and until it is worth a line
+const CLOSED = 10, GONE = 45;                                    // … and until his figure goes: where the room does not know his page any more, and in any case
+const DRIFT = 0.1, APART = 2;                                    // a guest's clock runs so much faster or slower at most; s off from which on it is set
+const STALE = 0.6;                                               // s without news of the host: where his clock stands nobody knows
+const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
+const REACH = 64;                                                // px: a throw begins at most 2 m from the one who throws
+const NAP = 2000;                                                // ms of the day between two frames: the page has slept, even if nobody has said so
+const SKILL = [1, 0.95, 0.8];                                    // Actor.aiSkill, as it travels (main.js gentle())
+/** My noises that nobody else can know of, and how far each can reach. Steps, shots, throws and what they hit are made anew on the other pages. */
+const NOISES = [['loot', NOISE.search], ['force', NOISE.force], ['reload', NOISE.reload], ['heal', NOISE.heal]];
+const ARM = { arms: 0, toss: FX_CAP.toss[1] };                   // nobody throws farther than with this one
+
+// ------------------------------------------------------------------ the raid that a room has agreed on
+const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(MAPS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 31;
+/** Can this be begun? Map, seed and seats have come over the line. */
+export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room && Array.isArray(seats) && seats.length > 1 && seats.length <= SEATS && new Set(seats).size === seats.length
+  && seats.every((s) => !!s && typeof s === 'string') && Number.isInteger(me) && !!seats[me] && Number.isInteger(raid) && raid >= 0 && raid < 64 && realPlace(map, seed);
+
+/**
+ * The raid of { map, seed, party: how many, seat, trial }, or null: the same world on every page, whoever plays there (worldHash). It works on a copy
+ * of the profile and of the kit, and what belongs to the next real raid (a rumour, a dive) stays out of it. Only the settings are the live ones, for
+ * the raid asks them how to aim. Nobody has to limp through a trial. more: what else Raid takes.
+ */
+export function partyRaid(profile, { map, seed, party, seat = 0, trial = false }, more = {}) {
+  if (!realPlace(map, seed) || !(party > 1 && party <= SEATS)) return null;
+  const p = structuredClone(profile);
+  p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
+  if (trial) p.body = null; else settleBody(p);
+  return new Raid({ ...more, mapDef: MAPS[map], seed, inv: p.loadout, profile: p, party, seat, trial: !!trial });
+}
+
+// ------------------------------------------------------------------ the world
+/** What there is without coworld.js: nobody moves the enemies for a guest, and of the world a host tells only the time. */
+class Still { constructor(raid) { this.raid = raid; } show() {} hear() { return false; } lead() { this.raid.world = 'own'; } follow() { this.raid.world = 'shown'; } end() {} }
+let parts = { World: Still, packWorld: (raid) => ({ t: raid.t, foes: [], later: [] }) }, asked = null;
+/** Fetches coworld.js. Asked for as soon as a room compares its worlds, so that it is here when the raid begins. */
+export const fetchWorld = () => (asked ??= import('./coworld.js').then((m) => { parts = m; }, () => { asked = null; }));
+
+// ------------------------------------------------------------------ what goes out
+/** What I am busy with, as a word of ME.act. The receiver first: that I have started it the host learns only from this. */
+function actOf(raid) {
+  const p = raid.player;
+  if (raid.signal?.phase === 'receiving' && inSignalRange(raid)) return 'radio';
+  return p.toss ? 'throw' : p.heal ? 'heal' : p.reload ? 'reload' : raid.unlocking ? 'unlock' : raid.looting ? 'search' : raid.extracting ? 'exit' : '';
+}
+const lifeOf = (raid) => (raid.player.dead ? 'dead' : raid.result ? 'out' : raid.player.down ? 'down' : 'up');
+const silenced = (w) => !!w && !!gunDef(w).sup;
+
+// ------------------------------------------------------------------ what comes in
+const SILENCERS = Object.values(ITEMS).filter((d) => d.type === 'part' && d.sup);
+/** A gun from its number, with some silencer if he says so; null for anything that is no gun for this slot. */
+function gunFrom(slot, n, sup) {
+  const id = idOf(n), it = id && def(id).type === 'weapon' ? newItem(id) : null;
+  if (!it || !slotAccepts(slot, it)) return null;
+  const part = sup && !def(id).sup && SILENCERS.find((d) => partFits(it, d));
+  if (part) it.p = { [part.slot]: part.id };
+  return it;
+}
+const median = (l) => (l.length ? Float64Array.from(l).sort()[l.length >> 1] : 0);
+
+/** One of the others: a, his figure, and m, what the line knows of him. */
+const other = (a, m, now) => ({
+  a, m, look: null, guns: '', spent: null, stuck: 0,             // what he wears; the state in which he has just shot or thrown; s for which something has been in his way
+  lost: false, out: false,                                       // has it been said that nothing is heard of him; has he said himself that he is out
+  last: now, n: 0, secs: 0, gaps: 0,                             // his newest message, how many there were, in how many seconds, and silences of more than 1 s
+});
+const inRaid = (o) => !o.a.dead && !o.a.left;
+
+export class CoRaid {
+  /**
+   * raid   just built (partyRaid), before its first step
+   * go     what the room has agreed on: { room, seats, me, names, raid } (App.startParty)
+   * clock  () => s that runs on evenly; date: () => ms of the day, which runs on where the device sleeps and the clock stands still
+   * world  { World, packWorld }, for a test; otherwise what fetchWorld() has brought
+   */
+  constructor({ raid, go, clock = () => performance.now() / 1000, date = Date.now, world = null }) {
+    const { room, seats, me, names = [] } = go, now = clock();
+    Object.assign(this, { raid, room, clock, date, given: world, name: cleanName(names[me]) });
+    this.away = this.alone = this.empty = false;                 // my page is in the background; I go on without the others, for good; it has been said that nobody else is left
+    this.awake = this.before = now; this.day = date();           // since when I listen; the frame before this one, by both clocks
+    this.cuts = this.rtt = 0; this.timed = -Infinity;
+    raid.world = me === 0 ? 'own' : 'shown';
+    raid.line = { state: 'ok', rtt: 0, trial: raid.trial };
+    this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead) });
+    if (raid.trial) this.link.busy = () => true;                 // as often as beside each other, always: a walk is there to show how good the line is
+    this.others = raid.party.filter((a) => a.remote).map((a) => other(a, this.link.mates[a.seat], now));
+    for (const { a } of this.others) a.name = cleanName(names[a.seat]) || '同業者' + (a.seat + 1);
+    raid.overheard = (kind, r) => { const k = NOISES.findIndex((x) => x[0] === kind); if (k >= 0) this.link.tell('noise', { kind: k, r }); };
+    this.offs = [on('shot', (e) => { if (e.a === raid.player) this.link.shoot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); })];
+    this.attach();
+  }
+
+  /** What moves the enemies: there from the start, or it has just come. */
+  attach() {
+    const { raid, link } = this, { World, packWorld } = this.using = this.given || parts;
+    this.world?.end();
+    this.pack = packWorld;
+    this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me: link.me });
+  }
+
+  // ---------------------------------------------------------------- speaking
+  /** Everything I say of myself, as codec.js has it; and of the world, if I move it. */
+  say(lead) {
+    const { raid } = this, p = raid.player, [one, two] = p.weapons, ex = raid.result ? raid.extracts.find((e) => e.id === raid.result.exId) : raid.extracting?.ex;
+    return {
+      me: {
+        x: p.x, y: p.y, face: p.face, aim: p.aim, gait: p.sneaking ? 'sneak' : !p.moving ? 'stand' : p.sprinting ? 'sprint' : 'walk', hp: p.hp / p.maxHp, life: lifeOf(raid), act: actOf(raid),
+        gun: p.wi, lamp: p.lamp, laser: p.laser, bleed: p.bleed > 0, exit: ex ? raid.extracts.indexOf(ex) : null,
+      },
+      look: {
+        gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
+        skill: Math.max(0, SKILL.indexOf(p.aiSkill)), loud: p.footfall(handTrait(p, p.weaponDef())), seen: 1,
+      },
+      name: this.name, world: lead ? this.pack(raid) : null,
+    };
+  }
+  /** g: what has just left my hand (raid.thrown). */
+  threw(g) { this.link.tell('toss', { kind: throwNumber(g.d), foe: null, x: g.sx, y: g.sy, tx: g.tx, ty: g.ty, fuse: g.fuse }); }
+
+  /** The page goes to the background or is being closed: my last words. Or it is back, or has slept. */
+  hide(away) { this.away = away; this.listen(this.clock()); this.link.hide(away); }
+  /** I have not listened until now: that nothing came says nothing about the others, nor about the line. */
+  listen(now) { this.awake = this.before = now; this.day = this.date(); for (const o of this.others) o.last = now; }
+
+  /** My raid is over. Has somebody else got the world by now, so that nobody needs me any more? */
+  get settled() { return !this.link.seat.leads || this.alone || !this.others.some((o) => inRaid(o) && !o.a.away && !o.a.silent); }
+  stop() { this.link.stop(); this.world.end(); for (const off of this.offs) off(); this.raid.overheard = null; }
+
+  // ---------------------------------------------------------------- once a frame, before the raid is updated
+  frame(dt) {
+    const { raid, link } = this;
+    if (this.date() - this.day > NAP && !this.away) this.hide(false);
+    if (this.using !== (this.given || parts)) this.attach();
+    const news = link.frame(), now = link.now;
+    if (now - this.before > 1) this.listen(now);
+    for (const e of news) if (e.type === 'role') this.role(e.state);
+    if (!raid.result && !this.alone) {                           // (after my own end only the line goes on, until everybody has heard of it)
+      for (const o of this.others) { this.fate(o, now); if (o.m.state && inRaid(o)) this.show(o, dt); }
+      for (const e of news) if (e.type !== 'role') this.happened(e);
+      if (raid.world === 'shown') this.world.show(link, dt);
+    }
+    this.follow(now);
+    this.measure(now);
+    this.before = now; this.day = this.date();
+  }
+
+  /** Who moves the enemies has changed. Without a line they stand still, and after a while everybody goes on alone (seat.js). */
+  role(state) {
+    const { raid, link } = this, { line } = raid, was = line.state;
+    this.alone = state === 'alone';
+    if (state === 'lead' || this.alone) { if (raid.world !== 'own') this.world.lead(link); } else this.world.follow();
+    line.state = state === 'cut' || this.alone ? state : 'ok';
+    if (line.state === was) return;
+    if (state === 'cut') this.cuts++; else this.awake = link.now;
+    if (this.alone) for (const o of this.others) if (inRaid(o)) this.leave(o, 'lost');       // nobody comes back from now on, so nobody stands about
+    emit('mate', { phase: state === 'cut' ? 'cut' : this.alone ? 'solo' : 'joined' });
+  }
+
+  /** The clock of a guest goes with the host's as it is shown here, a little faster or slower; only a wholly wrong one is set. */
+  follow(now) {
+    const { raid, link } = this, { seat } = link, off = seat.state === 'follow' && link.raidTime !== null && now - link.mates[seat.host].heard < STALE ? link.raidTime - raid.t : 0;
+    if (Math.abs(off) > APART) { raid.t += off; raid.pace = 1; } else raid.pace = 1 + clamp(off * 0.5, -DRIFT, DRIFT);
+  }
+
+  // ---------------------------------------------------------------- the others
+  /** Is he on his feet, down, dead, out, away, or somebody of whom nothing is heard any more? */
+  fate(o, now) {
+    const { a, m } = o, { raid } = this, s = m.state, mute = now - Math.max(m.heard, this.awake), tell = (phase, more) => emit('mate', { phase, a, ...more });
+    if (a.dead || o.out) return;
+    if (mute < SILENT && m.heard > this.awake) {
+      if (a.left) { a.left = this.empty = false; a.gone = ''; if (!raid.actors.includes(a)) raid.actors.unshift(a); }
+      if (o.lost) { o.lost = false; tell('found'); }
+    }
+    if (s?.life === 'dead') { raid.kill(a, null); tell('dead'); this.anybody(); return; }
+    if (s?.life === 'out') {
+      const ex = raid.extracts[s.exit], late = raid.trial && raid.timeLeft < 3;                // (then the time is up for all of them, and nobody has left the others)
+      o.out = true; this.leave(o, ex ? 'out' : 'quit');
+      if (ex) tell('out', { exit: ex.name || '' }); else if (!late) tell('quit');
+      if (!late) this.anybody();
+      return;
+    }
+    const down = s?.life === 'down', away = s?.act === 'away';
+    if (down !== a.down) { a.down = down; tell(down ? 'down' : 'up'); }
+    if (away !== a.away) { a.away = away; tell(away ? 'away' : 'back'); }
+    a.silent = mute > SILENT && !away ? mute : 0;
+    if (a.left || raid.line.state !== 'ok' || !this.link.up) return;                             // (without a line it is me of whom nobody hears)
+    // Whoever has put his page away says nothing, and stands there as long as the room knows his page.
+    if (mute > CLOSED && ((mute > GONE && !away) || !this.known(a))) { this.leave(o, away ? 'quit' : 'lost'); if (away) tell('quit'); this.anybody(); }
+    else if (mute > LOST && !away && !o.lost) { o.lost = true; tell('lost'); }
+  }
+  known(a) { const label = this.link.seats[a.seat]; return this.room.peers().some((p) => p.peer === label); }
+  /** His figure goes (Raid.update takes it out). how: 'out' through an exit, 'quit' through the menu or by closing the page, 'lost' */
+  leave({ a }, how) { a.left = true; a.gone = how; a.doing = ''; a.down = false; a.silent = 0; }
+  /** Is anybody else left in the raid? That nobody is, is said once. */
+  anybody() { if (!this.empty && !this.others.some(inRaid)) { this.empty = true; emit('mate', { phase: 'alone' }); } }
+
+  /** Brings his figure to where the line shows him, on a way that he can have gone, and gives it what he wears and does. */
+  show(o, dt) {
+    const { a, m } = o, { raid } = this, { map } = raid, s = m.state;
+    let { x, y } = map.moveCircle(m.x, m.y, a.r, 0, 0);          // what the line has drawn on from his last places may lie inside a wall
+    const dx = x - a.x, dy = y - a.y, way = Math.hypot(dx, dy), step = Math.min(way, CATCH * dt), sure = m.play.t <= m.list[m.list.length - 1].t;
+    if (way > 0.01 && way < FAR && o.stuck < STUCK) {
+      const q = map.moveCircle(a.x, a.y, a.r, dx / way * step, dy / way * step), left = Math.hypot(x - q.x, y - q.y);
+      o.stuck = sure && way - left < step / 3 ? o.stuck + dt : 0;
+      x = q.x; y = q.y;
+    } else o.stuck = 0;
+    const act = s === o.spent ? '' : s.act;                      // whoever has just shot does not go on loading, though the message before that says so
+    if (m.look !== o.look) this.dress(o);
+    if (a.wi !== s.gun && a.weapons[s.gun]) { a.wi = s.gun; a.refreshLook(); }
+    a.lamp = s.lamp; a.laser = s.laser; a.bleed = s.bleed ? 1 : 0; a.hp = Math.max(1, s.hp * a.maxHp); a.doing = act;
+    if (o.look) { a.armorTier = o.look.armor; a.helmetTier = o.look.helmet; a.packSize = o.look.pack; }       // (what refreshLook() has found on him is nothing)
+    a.showAt(raid, { x, y, aim: m.aim, face: m.face, gait: s.gait }, dt);
+    a.showHands(act, dt);
+  }
+
+  /** What he wears: guns are real ones, of the rest only what can be seen of it is known. */
+  dress(o) {
+    const { a } = o, l = o.look = o.m.look, guns = [l.gun0, l.gun1, l.quiet0, l.quiet1].join();
+    a.loud = l.loud; a.aiSkill = SKILL[l.skill] || 1;
+    if (guns === o.guns) return;
+    o.guns = guns;
+    a.inv.primary = gunFrom('primary', l.gun0, l.quiet0); a.inv.secondary = gunFrom('secondary', l.gun1, l.quiet1);
+    a.syncFromInv();
+  }
+
+  /** Something that one of them has done. Each thing comes once, in the moment in which he is shown doing it; ago: s that it is late. */
+  happened(e) {
+    const { raid } = this, o = this.others.find((x) => x.a.seat === e.seat), can = !!o && inRaid(o) && !o.a.down && !o.a.away;
+    if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
+    else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
+    else if (e.type === 'toss' && e.foe === null) { if (can && e.ago < BYGONE) this.thrown(o, e); }
+    else this.world.hear(e);
+  }
+  thrown(o, { kind, x, y, tx, ty, fuse, ago }) {
+    const { a } = o, id = throwOf(kind), d = id && def(id);
+    if (!d || Math.hypot(x - a.x, y - a.y) > REACH + TOP * ago) return;
+    const to = landing(this.raid, { x, y, fit: ARM }, d, tx, ty);
+    if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago)) o.spent = o.m.state;
+  }
+
+  // ---------------------------------------------------------------- how good the line is
+  measure(now) {
+    const { line } = this.raid, span = Math.min(0.25, now - this.before);
+    for (const o of this.others) {
+      const l = o.m.play.heard; let k = l.length;
+      if (o.m.at !== null && now - o.m.heard < SILENT && inRaid(o) && !o.a.away) o.secs += span;
+      while (k > 0 && l[k - 1].now > o.last) k--;
+      if (k === l.length) continue;
+      if (o.n && l[k].now - o.last > 1 && !o.a.away) o.gaps++;
+      o.n += l.length - k; o.last = l[l.length - 1].now;
+    }
+    if (now - this.timed < 1) return;
+    this.timed = now;
+    line.rtt = Math.round(1000 * Math.max(0, ...this.others.map((o) => (inRaid(o) && !o.a.away && !this.alone ? median(o.m.echo) : 0))));
+    this.rtt = line.rtt || this.rtt;
+  }
+  /** For the summary after a walk: ms there and back (the slowest of them), messages a second from each, and how often somebody was silent for more than 1 s. */
+  report() {
+    const sum = (k) => this.others.reduce((n, o) => n + o[k], 0), secs = sum('secs');
+    return { rtt: this.rtt, rate: secs > 1 ? Math.round(10 * sum('n') / secs) / 10 : 0, gaps: Math.max(this.cuts, ...this.others.map((o) => o.gaps)) };
+  }
+}

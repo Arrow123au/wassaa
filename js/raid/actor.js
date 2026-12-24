@@ -53,7 +53,8 @@ export class Actor {
     this.sk = o.sk || NO_SKILLS; this.perks = o.perks || NO_PERKS;
     this.kind = o.kind || 'ai';            // 'player': one of the people, not always the one on this screen (Raid.isMe)
     this.seat = o.seat || 0; this.remote = !!o.remote;
-    this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; out through an exit
+    this.down = false; this.away = false; this.left = false;   // on the ground; his page is in the background; not in this raid any more
+    this.gone = '';            // … and why: 'out' through an exit, 'quit' through the menu or by closing the page, 'lost': nothing was heard of him for too long
     this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
     this.silent = 0;           // s since his page was last heard, 0 as long as that is not worth a word (js/net/coraid.js)
     this.loud = 1;             // how loud his steps are, ×, where it cannot be worked out here: one of the others
