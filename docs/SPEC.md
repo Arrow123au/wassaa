@@ -73,7 +73,10 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/config.js | core | tuning constants |
 | js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
-| js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): so far only a test of it |
+| js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): rooms, what is said and when, who leads, the test of the line |
+| js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs | core | meeting before a walk together: open rooms, my room, ready, the common start |
+| js/net/coraid.js, js/net/coworld.js, tests/coraid.test.mjs, tests/coworld.test.mjs, tests/walk.e2e.mjs | core | the people and the world of a raid that several pages share |
+| js/ui/matesui.js, tests/mates.e2e.mjs | core | how the others are shown in a raid: list, ring and name, pins, map, lines, the state of the line |
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
 | js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
 | js/raid/party.js, tests/party.test.mjs | core | several people in one raid: who counts, where they begin, the check that every page built the same world (§3.6, docs/SYSTEMS.md §18) |
@@ -687,7 +690,7 @@ at the edge of the map and the player comes to stand under it, it turns see-thro
 beside the thumb buttons, too, under the countdown, whose ring shrinks from 46 to 30 px where they would have no room
 (`beside()`, `LZ.place`). The words of the action button stand beside it; on a small phone held sideways, where they would lie
 over the player and what they name, they go above the weapon card (`promptAt()`, class `pr-low`), and the player under them
-is seen through. `tests/hudlayout.mjs` lays the HUD out in 1,342 ways (phones, two iPads and two windows on a computer; sizes with and without the bars of a browser,
+is seen through. `tests/hudlayout.mjs` lays the HUD out in 1,990 ways (alone and with others; phones, two iPads and two windows on a computer; sizes with and without the bars of a browser,
 both hands, control scales, full states) and finds overlaps, cut text, small targets and words over the player: a new block
 has to be added to `problems()` there. `js/ui/coach.js` gives one hint at a time, the most urgent first, never within 4 s of a fight.
 

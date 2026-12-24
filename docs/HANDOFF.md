@@ -85,10 +85,13 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | 霧中通信 E2E（4マップで追跡・受信・中断・物資・脱出・保存・納品） | `node tests/signal.e2e.mjs --shots` |
   | タイトル・消音と曲の切り替え・肖像・全記録・出撃と帰還 E2E | `node tests/presentation.e2e.mjs` |
   | レイドの HUD E2E（手当て・投擲・弾詰まり・鍵・警告・地図を、実際のタップで） | `node tests/hud.e2e.mjs` |
-  | HUD の配置（1,342通り。スマホ、iPad（1180×820・820×1180）、パソコン（1280×800・1920×1080）の画面サイズ。指で触るとき、マウスのとき、コントローラーのとき。ブラウザのバーが出た低い画面も、左右の手、操作部の大きさ、情報が一番多い状態で、重なり・文字切れ・小さい的・キャラに重なる案内を探す） | `node tests/hudlayout.mjs` |
+  | HUD の配置（1,990通り。1人のときと、仲間がいるとき。スマホ、iPad（1180×820・820×1180）、パソコン（1280×800・1920×1080）の画面サイズ。指で触るとき、マウスのとき、コントローラーのとき。ブラウザのバーが出た低い画面も、左右の手、操作部の大きさ、情報が一番多い状態で、重なり・文字切れ・小さい的・キャラに重なる案内を探す） | `node tests/hudlayout.mjs` |
   | すべての画面を iPad とパソコンの 19 の窓で（タイトルから結果まで。はみ出し、12 px より小さい文字、40 px より小さいボタン、描いた場所と押す場所のずれ、ぼやけた絵、ドラッグ。1つの組は 100 秒ほど：`--group=ipad`・`split`・`pc`・`wide`） | `node tests/screens.e2e.mjs` |
   | 持ち物 E2E（一杯の倉庫で、絞り込み・検索・整理・まとめ売り・銃の改造・ドラッグ。6つの画面サイズで、品物が増えも減りもしないこと、文字が切れないこと） | `node tests/inv.e2e.mjs` |
   | 回線を確かめる画面 E2E（2つのページが互いを見つけ、往復の時間を測る） | `node tests/line.e2e.mjs` |
+  | 仲間と歩く E2E（187件。2つのページが部屋を作って入り、準備し、出発の合図で同時に始まり、部屋へ戻る。タッチ・キーボード・コントローラー、6つの画面サイズ） | `node tests/coop.e2e.mjs` |
+  | 一緒に歩く E2E（24件。2つのページの本物のレイドで、動き・撃つ・扉・離れる・戻る・まとめ役の交代） | `node tests/walk.e2e.mjs` |
+  | 仲間の見え方 E2E（63件。一覧・印・名前・地図の点・知らせ・回線の印。4つの画面サイズ、1人のときは何も出ないこと） | `node tests/mates.e2e.mjs` |
   | 音声（効果音と4つの曲の音量・途切れ・レイド中の無音） | `node tools/audiocheck.mjs --quiet` |
   | WebKit E2E（Safari と同じ系統のエンジンで、起動・音・7つのタブ・倉庫のドラッグ・4マップでの指の操作・再読み込み。`apt-get install -y --no-install-recommends webkit2gtk-driver xvfb` が必要で、なければ飛ばす） | `node tests/webkit.e2e.mjs` |
 
@@ -110,7 +113,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
 | キーボードとマウス | `js/core/keys.js`（キーと割り当て）, `js/ui/hover.js`（品物の要点）, `invkeys.js`（持ち物の中の移動）, `css/keys.css` |
 | 大きい画面 | `js/core/scale.js`（ページの倍率と座標）, `js/ui/room.js`（広さの組）, `invins.js`（倉庫とバッグの右の欄）, `css/large.css` |
 | 腕前 | `js/game/skills.js`（表・伸び方・効き目）, `js/raid/deeds.js`（レイドの行いを数える）, `js/ui/skillsui.js`（画面）, `pingmarks.js`（音の印の勢力の形） |
-| ほかの人との回線 | `js/net/room.js`, `linetest.js`, `js/ui/lineui.js` |
+| 仲間と歩く | `js/net/lobby.js`（集まる）, `coraid.js`（人）, `coworld.js`（同じ世界）, `codec.js`・`link.js`・`seat.js`（回線）, `room.js`, `linetest.js`、画面は `js/ui/coopui.js`（部屋）, `matesui.js`（仲間の見え方）, `lineui.js`（回線の試し）, `css/coop.css` |
 | 持ち物の UI | `js/ui/invui.js`（全体）, `invgrid.js`（格子）, `invcard.js`（品物の札）, `invlist.js`・`kana.js`（一覧と検索）, `invpane.js`（絞り込み・並べ替え・まとめ売り・重さ）, `modui.js`（銃の改造）, `itemfacts.js`（品物の数字の言い方） |
 | 拠点の UI | `js/ui/screens.js`（枠・タイトル）, `hubparts.js`（共通の部品）, `resultui.js`（結果）, `deployui.js`（出撃）, `kitui.js`・`careui.js`（装備と体の具合）, `mapui.js`, `shopui.js`・`faceui.js`・`itemui.js`（取引・商人・品物の札）, `jobsui.js`（依頼）, `hideoutui.js`（隠れ家）, `recordsui.js`・`dexui.js`・`signals.js`（図鑑・収集・戦績・無線記録）, `settingsui.js`, `news.js`（更新のお知らせ）, `dialog.js` |
 | データ | `js/data/items.js`（全品をまとめる）, `cat/*.js`（残りの4,206点）, `gunsys.js`（部品の合う・合わない）, `traits.js`（持ち味）, `loot.js`・`pools.js`・`wanted.js`（どこから何が出るか、頼まれる品の重み）, `locks.js`（鍵のかかった箱）, `traders.js`・`barter.js`（商人と物々交換）, `tasks.js`・`jobs.js`（依頼）, `sets.js`（収集）, `signals.js`（局と記録）, `hideout.js`（設備・レシピ・漂着網の表）, `maps.js`（4マップを登録） |
@@ -174,7 +177,7 @@ Codex が作った品物976点を入れ、点検して、釣り合いを直し�
 ### 一緒に入れたもの
 
 - **広いマップの土台**：マップファイルに時間・落ちている品の数・増援の人数・ライバルの人数を書けるようにし、遠い道と多くの入口も扱えるようにした（SPEC §3.7、`tests/wide.test.mjs`）。値を書いていない今の4マップは、自動プレイの120回の結果が変える前と1件も違わない。
-- **回線の試し**：設定の「4人で遊ぶ準備」（claude.ai の中だけ）で、2台の間の往復の時間と途切れを測れる（[SYSTEMS.md](SYSTEMS.md) §18）。4人で遊ぶしくみは、この結果を見てから作る。
+- **回線の試し**：設定の「仲間と遊ぶ」（claude.ai の中だけ）で、2台の間の往復の時間と途切れを測れる（[SYSTEMS.md](SYSTEMS.md) §18）。4人で遊ぶしくみは、この結果を見てから作る。
 - 警備の巡回が、出撃から40秒は入口へ向かわないようにした。
 
 ### まだ確かめていないこと
