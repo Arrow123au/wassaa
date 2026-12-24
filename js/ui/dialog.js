@@ -76,6 +76,23 @@ export function clearToasts() {
   return left;
 }
 
+const TWIN = 400, SPOT = 48;                                     // ms and px: so near to the tap before it, and so soon after it, a tap is its second half
+/**
+ * A tap has taken a dialog away. The second half of a double tap must not hit what lay under it: 「出撃する」 lies where many a dialog has its 「閉じる」.
+ * Whatever lies elsewhere takes a tap at once, so whoever works quickly through the stash is not held up.
+ * @param {MouseEvent} e that tap
+ */
+export function noTwin(e) {
+  if (!e.detail) return;                                         // a key or a script; the ring has a pause of its own (padnav.js)
+  const off = () => removeEventListener('click', eat, true), eat = (b) => {
+    if (!b.detail) return;
+    if (b.timeStamp - e.timeStamp > TWIN || Math.hypot(b.clientX - e.clientX, b.clientY - e.clientY) > SPOT) { off(); return; }      // he has gone on to something else
+    b.preventDefault(); b.stopImmediatePropagation();
+  };
+  addEventListener('click', eat, true);
+  setTimeout(off, 3000);                                         // long enough for a slow device: the time that counts is that of the taps
+}
+
 /** The dialog itself: resolves with the value of the button pressed. Escape gives `out`; without one a button has to be chosen. */
 function ask(body, buttons, out, first) {
   return new Promise((resolve) => {
@@ -93,7 +110,7 @@ function ask(body, buttons, out, first) {
       else if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();   // the key that opened the dialog, still held down
     };
     addEventListener('keydown', keys, true);
-    all.forEach((b, i) => b.addEventListener('click', () => done(buttons[i].value)));
+    all.forEach((b, i) => b.addEventListener('click', (e) => { noTwin(e); done(buttons[i].value); }));
     if (first) all[first === 'cancel' ? 0 : all.length - 1].focus();
   });
 }

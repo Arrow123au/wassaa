@@ -359,6 +359,129 @@ test('whoever comes back from another app was away, and the line was not cut, ho
   assert.equal(a.co.report().gaps, 1);
 });
 
+/** The page goes to another app, where a phone lets go of the line as well; and it is back, but the line is there only after so many s. */
+const sleep = (w, p) => { p.co.hide(true); w.run(0.05); p.on = false; p.room.cut(true); };
+const wake = (w, p, after = 0) => { p.on = true; p.co.hide(false); if (after) w.run(after); p.room.cut(false); };
+
+test('two who are both away: the clock goes on all the same, and whoever is back first does not lead the others back', () => {
+  for (const [before, both, limit] of [[100, 16, 600], [30, 200, 600], [5, 5, 120]]) {
+    const w = walk(2, { net: { latency: 90 }, bots: false, limit }), [a, b] = w.pages, ends = [], name = `${before} s, ${both} s`;
+    w.run(20); sleep(w, b); w.run(before); sleep(w, a); w.run(both - 4); wake(w, b); w.run(4); wake(w, a); w.run(10);
+    const t = w.now();
+    assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.5 && Math.abs(b.raid.t - t) < 2.5, `${name}: ${a.raid.t.toFixed(1)} and ${b.raid.t.toFixed(1)} s after ${t.toFixed(1)}`);
+    w.run(limit + 8 - t, (p) => { if (p.raid.state !== 'play') ends[p.me] ??= w.now(); });
+    assert.ok(Math.abs(ends[0] - ends[1]) < 1 && Math.abs(ends[0] - limit) < 3, `${name}: over after ${ends} s`);
+    assert.ok(!w.log.some((l) => l.phase === 'quit' || l.phase === 'alone'), name + ': and nobody is said to have left');
+  }
+});
+
+test('he has led while the host was away, and goes just before the host is back: the two are together again when he comes', () => {
+  // the host then goes on by a word that is older than what the other one knows, for as long as he is away
+  for (const [early, away] of [[0.6, 128], [-0.5, 50], [5, 5]]) {
+    const w = walk(2, { net: { latency: 90, jitter: 20 }, bots: false }), [a, b] = w.pages, ends = [], name = `${early} s before, ${away} s`;
+    w.run(40); sleep(w, a);
+    if (early > 0) { w.run(20 - early); sleep(w, b); w.run(early); wake(w, a); } else { w.run(20); wake(w, a); w.run(-early); sleep(w, b); }
+    w.run(away); wake(w, b); w.run(12);
+    assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.6 && Math.abs(b.raid.t - w.now()) < 2.5, `${name}: ${a.raid.t.toFixed(1)} and ${b.raid.t.toFixed(1)} s after ${w.now().toFixed(1)}`);
+    assert.deepEqual(w.pages.map((p) => p.co.link.seat.host).map((h, _, l) => h === l[0]), [true, true], name + ': one of them leads');
+    if (away < 100) continue;
+    w.run(608 - w.now(), (p) => { if (p.raid.state !== 'play') ends[p.me] ??= w.now(); });
+    assert.ok(Math.abs(ends[0] - ends[1]) < 1 && Math.abs(ends[0] - 600) < 3, `${name}: over after ${ends} s`);
+  }
+});
+
+test('the page of the host is too slow for the raid: the others need not wait for it', () => {
+  const w = walk(2, { net: { latency: 90 }, bots: false, limit: 60 }), [a, b] = w.pages, ends = [], { update } = a.raid;
+  a.raid.update = function (dt, input) { update.call(this, dt * 0.7, input); };                // as main.js does below 10 pictures a second
+  w.run(66, (p) => { if (p.raid.state !== 'play') ends[p.me] ??= w.now(); });
+  assert.ok(Math.abs(ends[0] - 60) < 3 && Math.abs(ends[1] - ends[0]) < 1, 'over after ' + ends);
+});
+
+test('a clock of the day that is set meanwhile does not end the raid', () => {
+  const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages; let more = 0;
+  for (const p of w.pages) { const { date } = p.co; p.co.date = () => date() + more; }
+  w.run(8); more = 3600e3; w.run(8); more = -3600e3; w.run(8);
+  for (const p of w.pages) assert.ok(p.raid.state === 'play' && Math.abs(p.raid.t - w.now()) < 1, 'after ' + p.raid.t);
+  assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.3);
+});
+
+/** What becomes of him who has left the walk: his page stops playing, and in the room it says again that it is there (lobby.js), or it is off with somebody else. */
+function back(w, p, next) {
+  p.raid.end('mia'); w.run(3); p.on = false; p.co.stop();
+  if (next) p.next = new Link({ room: p.room, clock: () => w.now() + p.skew, seats: [p.room.peers()[0].peer, 'peer9'], me: 0, raid: 4, size: [3840, 2880], say: () => ({ me: { x: 50, y: 50, aim: 0, face: 0, gait: 'stand', act: '', hp: 1, life: 'up', gun: 0 }, look: null, name: '' }) });
+  const say = () => { if (next) p.next.frame(); else p.room.presence({ p: null, v: 'BETA 1.2/1', c: 'A2BC', j: w.now() }); };
+  return () => { for (let i = 0; i < 20; i++) { say(); w.run(0.1); } };
+}
+
+test('he has gone back to the room, or on to the next walk, while my page was asleep: then he has left, and is not lost', () => {
+  for (const [away, next] of [[false, false], [true, false], [false, true]]) {
+    const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages, m = () => w.mate(0, 1), name = JSON.stringify([away, next]);
+    w.run(8);
+    if (away) { sleep(w, b); w.run(3); assert.ok(m().away, name); }
+    sleep(w, a); w.run(3); if (away) { wake(w, b); w.run(3); }
+    const says = back(w, b, next); says(); wake(w, a); says(); says();
+    assert.ok(m().left && m().gone === 'quit' && !a.raid.actors.includes(m()) && a.co.solitary, `${name}: gone ${m().gone}, away ${m().away}, silent ${m().silent}`);
+    assert.deepEqual(w.told(0).slice(-2), ['quit 1', 'alone'], name);
+    says(); assert.ok(!a.co.report().gone && a.co.report().gaps === 0, name + ' ' + JSON.stringify(a.co.report()));
+  }
+});
+
+test('whoever comes back on the line may be there for a moment without a word: he has not gone home', () => {
+  for (const mute of [0.5, 1.5, 4]) {
+    const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages, m = () => w.mate(0, 1);
+    w.run(9); sleep(w, b); w.run(9);
+    w.bus.post({ k: 'p', room: '', peer: 'peer1', guest: false, kind: 'viewer', j: '{}' }); w.run(mute);          // the room knows him again, and nothing of what he says
+    wake(w, b); w.run(5);
+    assert.ok(!m().left && !m().away && !m().silent && a.raid.actors.includes(m()), `${mute} s: gone ${m().gone}, away ${m().away}`);
+    assert.deepEqual(w.told(0).filter((k) => /quit|lost|alone/.test(k)), [], mute + ' s'); assert.ok(b.co.link.up);
+  }
+});
+
+test('he closes his page while mine is away: nobody can say that the line has broken', () => {
+  const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages;
+  w.run(30); sleep(w, a); w.run(6); sleep(w, b); w.run(6); wake(w, a); w.bus.post({ k: 'bye', room: '', peer: 'peer1' }); w.run(40);      // (the room that I find again does not know him any more)
+  assert.ok(w.mate(0, 1).left && a.co.solitary, 'he is gone');
+  const r = a.co.report(); assert.ok(!r.gone && r.gaps === 0 && r.secs > 25, JSON.stringify(r));
+});
+
+test('the line of one is gone for good: both hear of it at the end, however long the walk goes on', () => {
+  for (const [good, on] of [[70, 20], [40, 150]]) {
+    const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages;
+    w.run(good); assert.ok(!a.co.report().gone && !b.co.report().gone);
+    b.room.cut(true); w.run(on);
+    for (const p of w.pages) { const r = p.co.report(); assert.ok(r.gone === (p === b ? 'mine' : 'his') && r.gaps === (p === b ? 1 : 0) && Math.abs(r.secs - good) < 4, `page ${p.me}, ${good} s and then alone for ${on}: ` + JSON.stringify(r)); }
+  }
+  // it comes back: nothing is lost, and one break is counted. Or he leaves as one should
+  const w = walk(3, { net: { latency: 90 }, bots: false }), [a, b, c] = w.pages;
+  w.run(20); b.room.cut(true); w.run(3.5); b.room.cut(false); w.run(20);
+  for (const p of w.pages) assert.deepEqual([p.co.report().gone, p.co.report().gaps], ['', 1], 'page ' + p.me);
+  back(w, c); w.run(60); assert.ok(!a.co.report().gone && w.mate(0, 2).gone === 'quit');
+});
+
+test('how long there and back takes is told as it was most of the time, not in the last seconds', () => {
+  for (const [first, then] of [[90, 1500], [900, 90]]) {
+    const net = { latency: first }, w = walk(2, { net, bots: false }), [a, b] = w.pages;
+    w.run(40); const was = a.co.report().rtt;
+    for (const p of w.pages) p.room.net.latency = then;
+    w.run(6);
+    for (const p of [a, b]) assert.ok(Math.abs(p.co.report().rtt - was) < 0.15 * was, `${first} and then ${then} ms: ${was}, ${p.co.report().rtt}`);
+    assert.ok(Math.abs(a.raid.line.rtt - was) > 0.4 * was, 'the sign on the screen shows it as it is now: ' + a.raid.line.rtt);
+  }
+});
+
+test('my own page was away, or slow to begin: that is no break of the line', () => {
+  for (const after of [0, 0.5, 1.2, 2, 3, 5]) {
+    const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages;
+    w.run(9); sleep(w, b); w.run(9); wake(w, b, after); w.run(12);
+    for (const p of [a, b]) assert.deepEqual([p.co.report().gaps, p.co.report().gone], [0, ''], `page ${p.me}, the line is back after ${after} s`);
+  }
+  for (const stall of [1.2, 2.2]) {
+    const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages;
+    w.run(0.4); b.on = false; w.run(stall); b.on = true; w.run(15);                             // the first picture takes long to draw
+    for (const p of [a, b]) assert.equal(p.co.report().gaps, 0, `page ${p.me}, ${stall} s`);
+  }
+});
+
 test('in a trial the first shot says once that no shot counts', () => {
   const w = walk(2, { bots: false }), said = [];
   on('toast', (e) => said.push(e));

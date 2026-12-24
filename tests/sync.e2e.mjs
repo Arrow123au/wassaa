@@ -232,6 +232,17 @@ await closeAll();
   });
 }
 
+// 6c. if only what he has set is different on the two devices, there is nothing to choose between: no question, and what he has set last counts
+resetStore(); store.docs.set(DOC, legacyDoc(PROG));
+a = await device('A', PROG); b = await device('B', PROG, { live: false }); await settle(a); await settle(b);
+const set = () => JSON.parse(JSON.parse(store.docs.get(DOC)).json).settings;
+await a.evaluate(() => { window.__fog.G.profile.settings.music = 0.1; window.__fog.App.save(); }); await a.waitForTimeout(2200);
+check(set().music === 0.1, 'one device has changed a setting');
+await b.evaluate(() => { window.__fog.G.profile.settings.vol = 0.3; window.__fog.App.save(); }); await b.waitForTimeout(3500);
+check(!(await modalText(a)) && !(await modalText(b)) && set().vol === 0.3 && cloud().credits === PROG.credits && (await a.evaluate(() => window.__fog.G.profile.settings.vol)) === 0.3, 'the other one, which has not heard of it, another: nobody is asked, and both go on from there',
+  JSON.stringify([await modalText(b), set().vol, await a.evaluate(() => window.__fog.G.profile.settings.vol)]));
+await closeAll();
+
 // 7. two tabs (shared localStorage, no cloud): a background tab never clobbers the other tab's raid
 {
   const opts = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 };

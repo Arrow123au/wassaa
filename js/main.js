@@ -4,7 +4,7 @@ import { App } from './core/app.js';
 import { on, emit } from './core/events.js';
 import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
-import { loadLocal, save, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
+import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
@@ -696,7 +696,7 @@ function wireApp() {
     startRaid: (o) => startRaid(o),
     startParty, partyHash,
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
-    save: () => { const p = G.profile; if (!p) return; if (party) { setOut ??= { was: party.was, now: p.settings }; return; } if (!G.raid) refreshTasks(p); save(p); },
+    save: () => { const p = G.profile; if (!p) return; if (party) { setOut ??= { was: party.was, now: p.settings }; keepHere(p); return; } if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),

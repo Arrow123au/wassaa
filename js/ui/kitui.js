@@ -5,7 +5,7 @@
 import { esc } from '../core/util.js';
 import { rectOf } from '../core/scale.js';
 import { def, itemSize, itemBadge } from '../game/itemutil.js';
-import { nm } from './dialog.js';
+import { nm, noTwin } from './dialog.js';
 
 // plates.js is loaded dynamically so a missing or broken art module can never stop the game from booting.
 let Icons = null;
@@ -334,9 +334,9 @@ export function sheet(html, { cls = '', label = '', click } = {}) {
   } };
   const tap = (e) => {
     if (performance.now() - born < SETTLE) return;
-    if (e.target === m || e.target.closest('[data-close]')) { s.close(); return; }
     const b = e.target.closest('[data-act]');
-    if (b && !b.disabled && click) safe(() => click(b, s));
+    if (e.target === m || e.target.closest('[data-close]')) s.close(); else if (b && !b.disabled && click) safe(() => click(b, s, e));
+    if (over) noTwin(e);
   };
   const keys = (e) => {
     if (!root.isConnected) { s.close(); return; }                        // another dialog took its place

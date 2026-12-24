@@ -1,7 +1,8 @@
 // One player, two devices, one account: a phone and a computer that share the save (a stand-in for the artifact's database, as in sync.e2e.mjs) and
 // meet in a room (tests/fakeroom.mjs) for a walk together. This is how somebody tries it who has nobody at hand. Neither the meeting nor the walk may
 // make a save, or the two would have to be reconciled; and what a third device does to the save meanwhile comes in afterwards, without a question. So
-// does a setting that he changes on the way: it is saved when he is back, in the copy of the save that counts then.
+// does a setting that he changes on the way: it is saved when he is back, in the copy of the save that counts then. Until then it lies on the device, if
+// the page should end before that; and where he has changed something on both devices there is nothing to choose between.
 // node tests/devices.e2e.mjs [--port=9061] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -115,6 +116,29 @@ check((await has(a)) === want && sets.slice(quiet).join() === 'phone' && lies.cr
 for (const p of [b, a]) { await settled(p); await p.locator(act('leave')).click(); if (await p.locator(act('out')).count()) await p.locator(act('out')).click(); await p.waitForSelector('#co-name'); await p.locator('.coop [data-close]').click(); }
 await b.waitForFunction((w) => { const { credits, settings: s } = window.__fog.G.profile; return [credits, s.shake, s.music].join() === w; }, want, { timeout: 9000 });
 check(!(await asked()) && errors.length === 0, 'and the other device has it too, once its sheet is closed', errors.slice(0, 3).join(' | ') || undefined);
+// ------------------------------------------------------------------ settings changed on both devices in the same walk, and a page that ends on the way
+async function off() {
+  await a.tap('.dp-coop'); await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
+  await b.click('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.click('.co-entry'); await b.waitForSelector(act('ready')); await b.click(act('ready'));
+  await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go'));
+  await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.trial && window.__fog.co?.others.every((o) => o.m.state))));
+}
+/** As the menu does it. */
+const set = (p, k, v) => p.evaluate(([k, v]) => { window.__fog.G.profile.settings[k] = v; window.__fog.App.save(); }, [k, v]), disk = (p) => p.evaluate(() => { const o = JSON.parse(localStorage.getItem('fogline.profile.v1')); return { at: o.rev + '/' + o.wid, ...o.settings }; });
+const all = (p) => p.evaluate(() => JSON.stringify(window.__fog.G.profile.settings));
+await settled(a); await off();
+const at = (await disk(b)).at; await set(a, 'music', 0.5); await set(b, 'amb', 0.35); const mark = sets.length; await b.waitForTimeout(150);
+check((await disk(b)).amb === 0.35 && (await disk(b)).at === at && sets.length === mark, 'a setting changed on the way lies on the device at once, in the same version of the save', await disk(b).then((o) => [o.at, at, o.amb]));
+await Promise.all(both.map((p) => p.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 3; })));
+await Promise.all(both.map((p) => p.waitForSelector('.co-how', { timeout: 30000 }))); await a.waitForTimeout(4500);
+for (const p of [b, a]) { await settled(p); await p.locator(act('leave')).click(); if (await p.locator(act('out')).count()) await p.locator(act('out')).click(); await p.waitForSelector('#co-name'); await p.locator('.coop [data-close]').click(); }
+await a.waitForTimeout(3000);
+const same = [await all(a), await all(b), JSON.stringify(JSON.parse(JSON.parse(store.get(DOC)).json).settings)];
+check(!(await asked()) && same[0] === same[1] && same[1] === same[2], 'both have changed something in the same walk: no question, and both devices and the cloud agree', same.map((s) => [JSON.parse(s).music, JSON.parse(s).amb]));
+await settled(a); await off(); const haptic = await b.evaluate(() => window.__fog.G.profile.settings.shake); await set(b, 'shake', !haptic); await b.waitForTimeout(100); await b.reload({ waitUntil: 'load' });
+await b.waitForFunction(() => window.__fogBooted === true && window.__fog.G.cloud.status === 'ok'); await b.waitForTimeout(600);
+check((await b.evaluate(() => window.__fog.G.profile.settings.shake)) === !haptic && !(await asked()) && (await b.evaluate(() => window.__fog.G.profile.credits)) === 80000, 'his page is loaded anew in the middle of the walk: the setting is still there, and nothing else has changed');
+check(errors.length === 0, 'no error on either page', errors.slice(0, 3).join(' | ') || undefined);
 await browser.close();
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

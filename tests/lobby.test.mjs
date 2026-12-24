@@ -18,9 +18,9 @@ const sum = (g) => (Math.imul(g.seed, 31) + Math.imul(MAPS.indexOf(g.map) + 1, 7
 function town({ seed = 1, named = true, shut = 0, net = {}, line = { loss: 0 } } = {}) {
   const rand = makeRng(seed), clock = handClock(), wire = memoryBus(), pages = [];
   const page = (id, o = {}) => {
-    // deaf(m): what this page does not get to hear
-    const p = { id, raids: [], rooms: [], deaf: () => false, asleep: false, every: STEP, next: 0, link: null, refuse: false, asked: 0, ...o.page };
-    const known = (room) => { p.rooms.push(room); return room; }, bus = { post: wire.post, on: (f) => wire.on((m) => { if (!p.deaf(m) && rand() >= line.loss) f(m); }) };
+    // deaf(m): what this page does not get to hear; late: a list, while the page is frozen: what comes in waits in it
+    const p = { id, raids: [], rooms: [], deaf: () => false, late: null, asleep: false, every: STEP, next: 0, link: null, refuse: false, asked: 0, ...o.page };
+    const known = (room) => { p.rooms.push(room); return room; }, bus = { post: wire.post, on: (f) => wire.on((m) => { if (p.late) p.late.push(() => f(m)); else if (!p.deaf(m) && rand() >= line.loss) f(m); }) };
     p.room = known(makeRoom({ bus, clock, peer: id, rand, net: { latency: 80, jitter: 20, named, ...net, ...o.net } }));
     p.lobby = new Lobby({
       lobby: p.room, now: clock.now, rand, v: 'BETA 1', h: 'abc', name: 'N' + id, maps: MAPS, open: MAPS, d: false,
@@ -33,11 +33,10 @@ function town({ seed = 1, named = true, shut = 0, net = {}, line = { loss: 0 } }
   };
   /** The raid in its place: the real line (js/net/link.js), and somebody who stands still. */
   const walk = (p, go, over) => {
-    const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null };
-    const at = clock.now(), link = new Link({ room: go.room, clock: () => clock.now() / 1000, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: (clock.now() - at) / 1000, foes: [], later: [] } : null }) });
+    const at = clock.now(), link = walker(clock, go);
     const raid = { ...go, at, to: Infinity, code: p.lobby.code };
     p.raids.push(raid); p.link = link;
-    p.home = (o = {}) => { if (!p.link) return; link.stop(); p.link = null; raid.to = clock.now(); over({ how: 'out', exit: '渡し舟', t: (clock.now() - at) / 1000, alone: false, line: { rtt: 160, rate: 11, gaps: 0 }, ...o }); };
+    p.home = (o = {}) => { if (!p.link) return; link.stop(); p.link = null; raid.to = clock.now(); over({ how: 'out', exit: '渡し舟', t: (clock.now() - at) / 1000, alone: false, line: { rtt: 160, rate: 11, gaps: 0, often: 0, lost: false, secs: 60 }, ...o }); };
     return true;
   };
   /** Lets time go by; each(t) is called before every step. */
@@ -50,6 +49,11 @@ function town({ seed = 1, named = true, shut = 0, net = {}, line = { loss: 0 } }
     }
   };
   return { clock, wire, rand, pages, page, run };
+}
+/** What somebody says who walks in the raid `go` and stands still. */
+function walker(clock, go) {
+  const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null }, at = clock.now();
+  return new Link({ room: go.room, clock: () => clock.now() / 1000, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: (clock.now() - at) / 1000, foes: [], later: [] } : null }) });
 }
 /** So many pages in one room, the first of them has made it. */
 async function together(n, o = {}) {
@@ -710,6 +714,152 @@ both('the highest claim there can be does not block a room', async (o) => {
   assert.deepEqual([lead([a, b]), a.lobby.self.mk], [['Np0', 'Np0'], 9999]);
   for (const p of [a, b]) p.lobby.leave();
   await t.run(300); assert.equal(MOST, 4);
+});
+
+/** The platform takes the words of this page for which no(d) is true from nobody: it refuses them. Returns how often that has happened. */
+function refuse(p, no) {
+  let n = 0;
+  for (const r of p.rooms) { const say = r.was ||= r.presence; r.presence = (d) => (no(d) ? (n++, Promise.reject(Object.assign(new Error('upstream_error'), { code: 'upstream_error' }))) : say(d)); }
+  return () => n;
+}
+const HONEST = { v: 'BETA 1/' + PROTOCOL, h: 'abc', n: 'Z', d: 0, q: 15, i: 0 }, inRoom = (t, pages = t.pages) => pages.map((p) => [p.view().state, (p.view().places || []).length]);
+
+test('a word in the lobby, said for a moment and gone again, may call a room away, but does not drive it apart', async () => {
+  for (const ms of [100, 300, 600, 900]) {
+    const t = await together(3), z = liar(t, t.code, false), all = Array(3).fill(['room', 3]);
+    await t.run(500);
+    for (let n = 0; n < 2; n++) {                                // again and again: they stay where they are now
+      z.say({ ...HONEST, c: t.code, j: 1 }); await t.run(ms); z.say({ c: null, j: null }); await t.run(9000);
+      assert.deepEqual([inRoom(t), new Set(lead(t.pages)).size, t.pages.map((p) => p.view().note)], [all, 1, [null, null, null]], ms + ' ms');
+    }
+    const c = t.page('c'); await t.run(500); c.lobby.enter(t.code); await t.run(3000);
+    assert.deepEqual(inRoom(t, [...t.pages, c]), Array(4).fill(['room', 4]), 'and whoever has the code comes to them');
+    for (const p of [...t.pages, c]) p.lobby.ready(true);
+    await t.run(500); assert.equal([...t.pages, c].find((p) => p.view().lead).lobby.go(), true); await t.run(1500); sameRaid([...t.pages, c]);
+  }
+  // and somebody who plays another version does not keep anybody out of it
+  const t = await together(2), z = liar(t, t.code, false), c = t.page('c');
+  z.say({ ...HONEST, v: 'x', h: 'x', c: t.code, j: 1 }); await t.run(500); c.lobby.enter(t.code); await t.run(3000);
+  assert.deepEqual([inRoom(t, [...t.pages, c]), c.view().note], [Array(3).fill(['room', 3]), null]);
+});
+
+both('a word that was refused before the walk throws nobody out after it', async (o) => {
+  const t = await together(2, o), [a, b] = t.pages; await allReady(t);
+  const no = refuse(a, (d) => Number.isInteger(d.x)); a.lobby.go(); await t.run(3000);
+  assert.ok(no() > 0, 'the signal was refused'); sameRaid(t.pages);                                // (the raid itself was one)
+  await t.run(20000); b.home(); a.home(); await t.run(3000);
+  assert.deepEqual([inRoom(t), a.view().note, a.view().walk.how, lead(t.pages)], [Array(2).fill(['room', 2]), null, 'out', ['Np0', 'Np0']]);
+  // the same with a page that sleeps for a while after such a word
+  const one = refuse(a, () => !one()); a.lobby.pick('cape'); assert.equal(one(), 1); a.asleep = true; a.late = [];
+  await t.run(8000); const late = a.late; a.late = null; a.asleep = false; a.lobby.tick(); for (const f of late) f(); await t.run(1000);
+  assert.deepEqual([a.lobby.state, a.view().note, b.view().map], ['room', null, 'cape']);
+  // but if nothing is taken for more than three seconds, he is told, as ever
+  refuse(a, () => true); a.lobby.pick('port'); await t.run(5000);
+  assert.deepEqual([a.lobby.state, a.view().note], ['list', { what: 'line' }]);
+});
+
+both('a fifth in a full room keeps nobody from starting, and only four are asked', async (o) => {
+  const t = await together(4, o), z = liar(t, t.code, o.named), [a] = t.pages; let j = 0;
+  const say = () => z.say({ ...HONEST, c: t.code, j: j += 0.5, r: 1 }), run = async (ms) => { for (let n = 0; n < ms; n += 500) { say(); await t.run(500); } };
+  await allReady(t); await run(3000);
+  assert.deepEqual([inRoom(t), a.view().step.what], [Array(4).fill(['room', 4]), 'go']);
+  assert.equal(a.lobby.go(), true); assert.equal(a.lobby.ask.g.p.length, 4); await run(1500); sameRaid(t.pages);
+  // two people go for the last place at the same time, and all are in a hurry
+  const u = await together(3, o), [d, e] = ['d', 'e'].map((id) => u.page(id)); await u.run(500);
+  for (const p of u.pages.slice(1)) p.lobby.ready(true);
+  for (const p of [d, e]) p.lobby.enter(u.code);
+  const first = u.pages[0]; let asked = 0;
+  await u.run(6000, () => { for (const p of [d, e]) if (p.lobby.state === 'room' && !p.lobby.self.r) p.lobby.ready(true); if (!asked && first.view().places?.length === 4 && first.lobby.go()) asked++; });
+  assert.deepEqual([asked, first.lobby.state, [d, e].map((p) => p.lobby.state).sort()], [1, 'raid', ['list', 'raid']], 'the first try works');
+  sameRaid([...u.pages, d, e].filter((p) => p.lobby.state === 'raid'));
+});
+
+test('a walker who comes up out of nothing does not take the place of somebody who has been here for long', async () => {
+  const t = await together(4), z = liar(t, t.code, true); await t.run(8000);
+  for (let n = 0; n < 10; n++) { z.say({ p: 'x' + n }); await t.run(500); }
+  assert.deepEqual(inRoom(t), Array(4).fill(['room', 4]));
+});
+
+both('whoever is ready but never answers, or is ready and is not, holds nobody up for long', async (o) => {
+  for (const flicker of [false, true]) {
+    const t = await together(2, o), z = liar(t, t.code, o.named), [a, b] = t.pages; let j = 0, r = 1, tries = 0, free = 0;
+    await t.run(60000, (now) => {
+      if (flicker || !(now % 500)) z.say({ ...HONEST, c: t.code, j: j += 0.1, r: r = flicker ? 1 - r : 1 });
+      if (b.lobby.state === 'room' && !b.lobby.self.r) b.lobby.ready(true);
+      if (a.lobby.state !== 'room') return;
+      if (a.lobby.ask) free = now + 2000; else if (now > free && a.lobby.go()) tries++;            // he reads what has gone wrong, and tries again
+    });
+    assert.deepEqual([tries, a.raids.length, b.raids.length], [3, 1, 1], 'three times he is asked, then they go without him, and nobody has to press again'); assert.deepEqual(sameRaid([a, b]).seats.length, 2);
+  }
+});
+
+both('whoever had a bad moment twice, and is there again, is taken along', async (o) => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const t = await together(3, { ...o, seed }), [a, , c] = t.pages; await allReady(t);
+    for (let i = 0; i < 2; i++) {
+      for (const r of c.rooms) r.cut(true, true); c.asleep = true;
+      a.lobby.go(); await t.run(8600); c.asleep = false; for (const r of c.rooms) r.cut(false, true); await t.run(4000);
+      assert.equal(a.raids.length, 0, 'seed ' + seed); await allReady(t); await t.run(1000);
+    }
+    assert.equal(a.view().step.what, 'go'); a.lobby.go(); await t.run(3000); assert.deepEqual(t.pages.map((p) => p.raids.length), [1, 1, 1], 'seed ' + seed);
+  }
+});
+
+both('"ready" was said to the maker I know: nobody else takes me along', async (o) => {
+  for (const id of ['aa', 'zz']) {
+    const t = await together(3, o), [a, b, c] = t.pages, room = makeRoom({ bus: t.wire, clock: t.clock, peer: id, name: o.named ? roomName(t.code) : '' }); let j = 0;
+    await allReady(t); await t.run(500);
+    await t.run(4000, () => { room.presence({ ...HONEST, n: 'Np0', c: t.code, j: j += 0.1, r: 1, mk: 9999, m: 'cape', g: { i: 77, m: 'cape', s: 4242, p: [id, 'p1', 'p2'], t: 1 }, x: 77 }); });
+    assert.deepEqual([states(t.pages), t.pages.map((p) => p.raids.length), [b, c].map((p) => [p.asked, p.view().ready])], [['room', 'room', 'room'], [0, 0, 0], [[0, false], [0, false]]]);
+    // whoever says so again means the new one
+    b.lobby.ready(true); await t.run(2000, () => { room.presence({ j: j += 0.1 }); }); assert.deepEqual([b.raids.length, c.raids.length, a.raids.length], [1, 0, 0]);
+  }
+  // the usual ways of the role: he goes, or is away for a moment, and nobody has to say it again
+  const t = await together(3, o), [a, b, c] = t.pages; await allReady(t); a.lobby.leave(); await t.run(3000);
+  assert.deepEqual([lead([b, c]), c.view().ready, b.view().step.what], [['Np1', 'Np1'], true, 'go']);
+});
+
+both('somebody who only says that he walks already is no signal as long as the maker speaks', async (o) => {
+  const t = await together(3, o), z = liar(t, t.code, o.named), [a, b, c] = t.pages; let j = 0, link = null;
+  await allReady(t); for (let n = 0; n < 4; n++) { z.say({ ...HONEST, c: t.code, j: j += 0.5, r: 1 }); await t.run(500); }
+  assert.equal(a.lobby.go(), true); const { g } = a.lobby.ask;
+  await t.run(3000, () => {
+    if (!link && b.lobby.ans && c.lobby.ans) link = walker(t.clock, { room: z.room, seats: g.p, me: g.p.indexOf('zz'), raid: g.i & 63, names: ['', '', '', ''] });
+    if (link) link.frame();
+  });
+  assert.deepEqual([!!link, t.pages.map((p) => p.raids.length), states(t.pages), a.view().note.what], [true, [0, 0, 0], ['room', 'room', 'room'], 'deaf']);
+});
+
+both('a room is gone from the list even if the last word of its maker was refused', async (o) => {
+  const t = town(o), [a, c] = ['a', 'c'].map((id) => t.page(id)); await t.run(500); a.lobby.create('port'); await t.run(2000);
+  const { code } = a.lobby; assert.equal(c.view().rooms.length, 1);
+  let shut = true; refuse(a, () => shut); a.lobby.end(); await t.run(1500); assert.equal(c.view().rooms.length, 1, 'nobody has heard that he is gone');
+  shut = false; await t.run(4000); assert.deepEqual(c.view().rooms, []);
+  const { sent } = a.room.stats; await t.run(5000); assert.equal(a.room.stats.sent, sent, 'and then he says no more');
+  // the sheet is opened again before that: what the new one says is not wiped out by the old one
+  const again = new Lobby({ lobby: c.room, now: t.clock.now, v: 'BETA 1', h: 'abc', name: 'x', maps: MAPS, open: MAPS, join: (name) => joinNamed(c.room, name), hash: sum, start: () => false }), was = c.room.presence;
+  c.lobby.create('cape'); await t.run(2000); c.room.presence = () => Promise.reject(new Error('no')); again.off(); c.lobby.end(); await t.run(300); c.room.presence = was;
+  const next = new Lobby({ lobby: c.room, now: t.clock.now, v: 'BETA 1', h: 'abc', name: 'neu', maps: MAPS, open: MAPS, join: (name) => joinNamed(c.room, name), hash: sum, start: () => false });
+  next.tick(); await t.run(3000, () => next.tick()); assert.equal(c.room.peers().find((p) => p.sameTab).presence.n, 'neu'); assert.ok(isCode(code));
+});
+
+both('a page that froze right after the question sets nobody off when it wakes up, himself neither', async (o) => {
+  for (const nap of [10000, 20000, 60000]) for (const n of [2, 3]) {
+    const t = await together(n, o), [a, ...rest] = t.pages; await allReady(t);
+    assert.equal(a.lobby.go(), true); a.asleep = true; a.late = [];                                 // the question is out, the answers come to a page that does not run
+    await t.run(nap); assert.ok(rest.every((p) => p.asked === 1));
+    const { late } = a; a.late = null; for (const f of late) f(); await t.run(400); a.asleep = false; await t.run(2500);      // all that had come in, one after the other, and only then the timer
+    assert.deepEqual([t.pages.map((p) => p.raids.length), states(t.pages)], [Array(n).fill(0), Array(n).fill('room')], nap + ' ms, ' + n);
+    await allReady(t); assert.equal(a.lobby.go(), true, 'and the next question works'); await t.run(1500); sameRaid(t.pages);
+  }
+});
+
+both('「見つからない」 stands there until the room is in the list', async (o) => {
+  const t = await together(1, o), [a] = t.pages, b = t.page('b'); await t.run(500);
+  cut(t, a, true); await t.run(500); b.lobby.enter(t.code); await t.run(6000);
+  assert.deepEqual([b.view().note, b.view().rooms], [{ what: 'none' }, []]);
+  cut(t, a, false); await t.run(5000); assert.deepEqual([b.view().note, b.view().rooms.map((r) => r.state)], [null, ['open']]);
+  b.lobby.enter('Q9QQ'); await t.run(6000); await t.run(5000); assert.deepEqual(b.view().note, { what: 'none' }, 'another code is another matter');
 });
 
 // ------------------------------------------------------------------ evenings
