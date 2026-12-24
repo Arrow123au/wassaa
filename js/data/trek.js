@@ -2,5 +2,6 @@
 import BOOK from './cat/trekbook.js';
 import FIELD from './cat/trekfield.js';
 import WEAR from './cat/trekwear.js';
+import GUNS from './cat/trekguns.js';
 
-export const TREK = Object.freeze([...BOOK, ...FIELD, ...WEAR]);
+export const TREK = Object.freeze([...BOOK, ...FIELD, ...WEAR, ...GUNS]);

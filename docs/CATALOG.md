@@ -1,4 +1,4 @@
-# FOGLINE カタログ — how the 3,794 items are written and drawn
+# FOGLINE カタログ — how the 4,024 items are written and drawn
 
 The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶 and the 渡りの支度 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
