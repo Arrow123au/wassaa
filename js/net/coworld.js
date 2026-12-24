@@ -204,15 +204,15 @@ export class World {
   }
 
   figure(i, f, dt) {
-    const { raid } = this, s = f?.state || null; let a = raid.enemies[i], who = null;
+    const { raid } = this, s = f?.state || null; let a = raid.enemies[i] || null, who = null;
+    if (a && !a.left && i >= raid.settled && typeof f?.kind === 'number' && sortOf(a) !== f.kind) { this.leave(a); a = null; }    // while I led, somebody else has come in under this number
     if (f?.gone) { this.risen[i] = null; this.gone(i, a, f); return; }
     if (!s) { if (a && !a.dead) a.showAt(raid, place(a.x, a.y, a.aim, a.face, 'stand'), dt); return; }
     if (!a && i >= most(raid)) return;
     const fresh = s !== this.news[i];
     this.news[i] = s;
-    if (a && i >= raid.settled && f.kind !== null && sortOf(a) !== f.kind) { this.leave(a); a = null; }     // I had let in another one under this number
-    else if (a?.dead) {
-      if (!a.left && (!fresh || raid.t - (this.risen[i] ??= raid.t) < RISE)) return;                       // (his death may have been told a moment before the world without him)
+    if (a?.dead) {
+      if (!a.left && (!fresh || raid.t - (this.risen[i] ??= raid.t) < RISE)) return;             // (his death may have been told a moment before the world without him)
       who = [a.faction, a.loot ? { ...a.info, remains: a.loot } : a.info]; this.leave(a); a = null;      // (what has been taken from him is gone)
     }
     if (!a) {
@@ -306,11 +306,15 @@ export class World {
     if (e.ago < 8) emit('mate', { ...x.mate, a: by });
   }
 
-  /** Once for everybody, and he lies where he lies on the other pages. The word of the last host still counts when I have taken over. */
+  /**
+   * Once for everybody, and he lies where he lies on the other pages. The word of the last host still counts when I have taken over. Where somebody
+   * lies who is dead already only my host can say (fallen, again).
+   */
   died(e, a) {
-    const { raid } = this, by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
-    if (!a || (!a.inv && raid.world === 'shown')) { this.fell[e.foe] = here ? [e.x, e.y] : null; delete raid.enemies[e.foe]; return; }       // (gone lays him there)
-    if (here && (!a.dead || raid.world === 'shown')) { a.x = e.x; a.y = e.y; }
+    const { raid, w } = this, by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
+    const his = raid.world === 'shown' && (!w || w.seat === e.seat);                           // (no world yet: he has just become my host)
+    if (!a || (!a.inv && his)) { this.fell[e.foe] = here ? [e.x, e.y] : null; delete raid.enemies[e.foe]; return; }        // (gone lays him there)
+    if (here && (!a.dead || his)) { a.x = e.x; a.y = e.y; }
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, e.ago > 1);                          // (mine only if I have hit him)
   }
 

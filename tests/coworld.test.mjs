@@ -94,6 +94,7 @@ function party(n, map, { seed = 5, t = 90, net = {} } = {}) {
 /** Where the world of a guest is another one than that of his host: what each of them would say of it (packWorld), and what lies on the ground and is in it. */
 function apart(h, q, loot = true) {
   const [a, b] = [packWorld(h.raid), packWorld(q.raid)], out = [], eq = (what, x, y, ok = JSON.stringify(x) === JSON.stringify(y)) => { if (!ok) out.push(`${what}: ${JSON.stringify(x)} / ${JSON.stringify(y)}`); };
+  for (const w of [a, b]) w.later = w.later.map((k, i) => w.foes[w.foes.length - w.later.length + i] && k);        // (who has left has been anybody)
   for (const k of ['doors', 'switches', 'exits', 'locks', 'sx', 'sy', 'signal', 'later']) eq(k, a[k], b[k]);
   eq('supply', a.supply, b.supply, !a.supply === !b.supply && Math.abs(a.supply - b.supply) < 2); eq('signalT', a.signalT, b.signalT, Math.abs(a.signalT - b.signalT) < 4);
   eq('foes', a.foes.length, b.foes.length);
@@ -232,7 +233,7 @@ function guest(map, { seed = 5, t = 90, seat = 1 } = {}) {
   for (const k of ['mate', 'alert', 'radio', 'reload', 'step', 'hit', 'death', 'shot', 'open', 'signal', 'siren', 'heal']) on(k, (e) => { if (!host.actors.includes(e.a) && !host.actors.includes(e.target)) heard.push([k, e]); });
   const say = (w = packWorld(host), dt = DT) => {
     const first = w.foes.length - w.later.length;
-    link.world = w; link.foes = w.foes.map((s, i) => ({ x: 0, y: 0, aim: 0, face: 0, ...(s?.x === undefined ? { state: null, gone: s === 'dead' ? 'dead' : 'out' } : { ...s, face: s.aim, state: s, gone: '' }), kind: i >= first ? w.later[i - first] : null }));
+    link.world = { seat: 0, ...w }; link.foes = w.foes.map((s, i) => ({ x: 0, y: 0, aim: 0, face: 0, ...(s?.x === undefined ? { state: null, gone: s === 'dead' ? 'dead' : 'out' } : { ...s, face: s.aim, state: s, gone: '' }), kind: i >= first ? w.later[i - first] : null }));
     world.show(link, dt);
   };
   return { raid, host, world, link, told, heard, say, near: (seat, o) => { raid.party[seat].x = o.x; raid.party[seat].y = o.y; }, hear: (type, e) => world.hear({ type, seat: 0, ago: 0, t: raid.t, ...e }), count: (k, f = () => true) => heard.filter((x) => x[0] === k && f(x[1])).length };
@@ -339,4 +340,39 @@ test('the receiver listens on every page by the time of the host, and everybody 
   s.need *= 1.25; g.near(2, s.radio); g.hear('switch', { seat: 2, n: raid.switches.length }); assert.deepEqual([s.stage, s.tracking, calls()], ['receiving', false, 1]); assert.deepEqual(g.heard.filter((x) => x[0] === 'mate').map(([, e]) => [e.phase, e.s.id, e.s.x]), [['switch', 'signal', s.radio.x]]);
   host.signal.phase = 'receiving'; steps(5); assert.ok(Math.abs(s.elapsed / s.need - host.signal.elapsed / host.signal.need) < 0.02); assert.equal(calls(), 2); steps(host.signal.need - 5.2); assert.equal(s.stage, 'receiving'); host.signal.phase = 'located'; steps(0.1); assert.equal(s.stage, 'located');
   const late = guest('shipyard'); late.host.signal.phase = 'receiving'; late.host.signal.elapsed = 9; late.say(); assert.equal(late.raid.signal.stage, 'receiving'); assert.ok(late.count('signal') <= 2, 'what was missed is not made up for call by call'); calm();
+});
+
+// ------------------------------------------------------------------ what nobody has checked before
+test('a host who sends nothing but nonsense breaks nothing, gives nothing, and leaves a world that goes on', () => {
+  for (const [map, seed] of [['shipyard', 3], ['cape', 4]]) {
+    const g = party(3, map, { seed }), [liar, q, r] = g.pages, rng = makeRng(seed), int = (a, b) => rng.int(a, b), bits = (n) => Array.from({ length: n }, () => rng() < 0.3), t0 = g.now, { pxW, pxH } = q.raid.map;
+    const foe = () => (rng() < 0.2 ? rng.pick([null, 'dead']) : { x: rng() * pxW * 1.1, y: rng() * pxH * 1.1, aim: rng.range(-9, 9), gait: rng.pick(['stand', 'sneak', 'walk', 'sprint']), alert: int(0, 3), act: rng.pick(['', 'reload', 'heal', 'throw', 'search', 'radio', 'exit']), hp: rng(), target: rng.pick([null, 0, 1, 2, 4]), gun: int(0, 1), lamp: rng() < 0.5, laser: rng() < 0.5 });
+    const world = () => { const foes = Array.from({ length: rng() < 0.1 ? int(0, 200) : 40 }, foe); return { t: 90 + g.now - t0, doors: bits(8), switches: bits(4), exits: Array.from({ length: 9 }, () => int(0, 3)), locks: bits(64), supply: int(0, 15), sx: int(0, 255), sy: int(0, 255), tide: int(0, 3), signal: int(0, 7), signalT: int(0, 127), foes, later: Array.from({ length: Math.min(foes.length, int(0, 60)) }, () => int(0, 7)) }; };
+    const say = liar.link.say; liar.link.say = (lead) => ({ ...say(lead), world: lead ? world() : null }); liar.world.end();
+    const me = () => { const p = q.raid.player; return JSON.stringify([p.x, p.y, p.hp, p.body.hp, things(allItems(p.carriedGrids())), q.raid.profile.credits, q.raid.profile.xp, q.raid.stats.kills, q.raid.stats.unlocked, q.raid.state]); }, was = me();
+    g.run(12, () => {
+      const type = rng.pick(EVENT_TYPES), x = rng() * pxW, y = rng() * pxH;
+      liar.link.tell(type, { n: int(0, 511), open: rng() < 0.8, exit: int(0, 15), foe: rng() < 0.2 ? null : int(0, 254), by: rng.pick([null, 0, 1, 2]), who: int(0, 2), head: rng() < 0.5, helpers: bits(4), x, y, tx: rng() * pxW, ty: rng() * pxH, kind: int(0, 63), fuse: rng() * 9, line: int(0, 15), dmg: int(0, 99), part: int(0, 6), flags: int(0, 3), r: 300 });
+      liar.link.foeShoot({ foe: int(0, 254), aim: rng() * 6, target: rng.pick([null, 0, 1, 2, 4]), error: rng.range(-0.8, 0.8), mark: int(0, 15) });
+    });
+    calm(); assert.equal(me(), was, 'nothing of mine has changed');
+    for (const { raid } of [q, r]) {
+      assert.ok(raid.actors.every((a) => [a.x, a.y, a.aim, a.face, a.hp, a.vx, a.vy].every(Number.isFinite) && a.x >= 0 && a.y >= 0 && a.x <= pxW && a.y <= pxH)); assert.ok(raid.containers.filter((c) => c.kind === 'supply').length <= 1);
+      assert.ok(raid.enemies.length <= raid.settled + 12, `more than there can be are not let in: ${raid.enemies.length} of ${raid.settled}`); assert.ok(raid.enemies.every((a, i) => !a || a.n === i + 1)); assert.equal(raid.spawned, raid.enemies.length);
+    }
+    liar.room.leave(); liar.away = true; g.run(8); assert.ok(q.link.seat.leads); g.run(8); g.halt(); calm(); assert.deepEqual(apart(q, r, false).filter((x) => !x.startsWith('body')), [], map); assert.equal(me(), was);
+  }
+});
+
+test('all there is to say fits into a message, for the maps of today and for the wide ones', () => {
+  for (const map of PLACES) {
+    const g = party(4, map, { t: 0 }), { raid } = g.pages[0], w = packWorld(raid); g.run(3);
+    assert.deepEqual([w.foes.length, w.later.length, w.foes.filter((f) => typeof f === 'object').length], [raid.settled, 0, raid.settled]);
+    assert.ok(g.pages[0].room.stats.max < 520 && g.pages[1].room.stats.max < 180, `${map}: ${raid.settled} enemies, host ${g.pages[0].room.stats.max} bytes, guest ${g.pages[1].room.stats.max}`);
+    assert.ok(raid.map.doors.length <= 8 && raid.switches.length <= 4 && raid.extracts.length <= EXITS && raid.locks.length + (raid.switches.length < 4 ? 0 : 1) <= 64 && raid.containers.length + 1 + 100 < 511, map + ': everything has its place');
+    assert.equal(g.pages[1].world.things.length, raid.map.doors.length + raid.switches.length + raid.locks.length + raid.extracts.filter((e) => e.kind === 'paid').length + (raid.signal ? 1 : 0));
+  }
+  const g = party(4, 'cape'), { raid } = g.pages[0]; while (raid.enemies.length < 110) raid.spawnAI('stray', 900, 900, { role: 'patrol', reinforcement: true });
+  g.run(1); assert.equal(g.pages[0].link.stats.refused, 0); assert.ok(g.pages[0].room.stats.max < 1900, `110 enemies, of whom ${110 - raid.settled} came later: ${g.pages[0].room.stats.max} bytes`);
+  raid.enemies.length = 0; raid.spawned = 0; for (let i = 0; i < 300; i++) raid.enemies.push(null); assert.equal(packWorld(raid).foes.length, FOES, 'more have no place'); calm();
 });
