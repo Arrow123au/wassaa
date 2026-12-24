@@ -51,6 +51,7 @@ export class Raid {
     const wcfg = WEATHER[fog] || WEATHER.light;
     this.cond = { fog: wcfg.id, label: wcfg.label, visRange: wcfg.visRange, noiseMul: wcfg.noiseMul, lampMul: wcfg.lampMul, heatMul: wcfg.heatMul };
     this.actors = [];
+    this.px = new Float64Array(96); this.py = new Float64Array(96);   // where they stand, see readPlaces
     this.bullets = [];
     this.thrown = []; this.clouds = []; this.blind = null;   // throw.js
     this.containers = [];
@@ -383,12 +384,26 @@ export class Raid {
     if (bodyDead(p.body)) { this.tideKilled = true; this.kill(p, null); }
   }
 
+  /**
+   * Where everybody stands, in two rows of numbers in the order of `actors`; the dead are far away. "Who is near me?" is asked for
+   * every pair in every frame, and nearly always the answer is nobody: from these rows it comes without touching the other one at
+   * all. The rows are up to one step old when the enemies ask, so they only rule out who is too far by more than that (ai.js).
+   */
+  readPlaces() {
+    const acts = this.actors, n = acts.length;
+    if (n > this.px.length) { this.px = new Float64Array(n * 2); this.py = new Float64Array(n * 2); }
+    for (let i = 0; i < n; i++) { const a = acts[i]; this.px[i] = a.dead ? 1e9 : a.x; this.py[i] = a.y; }
+  }
+
   separate() {
-    const acts = this.actors;
-    for (let i = 0; i < acts.length; i++) {
+    this.readPlaces();
+    const acts = this.actors, n = acts.length, X = this.px, Y = this.py;
+    for (let i = 0; i < n; i++) {
       const a = acts[i];
       if (a.dead) continue;
-      for (let j = i + 1; j < acts.length; j++) {
+      for (let j = i + 1; j < n; j++) {
+        const nx = X[j] - X[i], ny = Y[j] - Y[i];
+        if (nx > T || nx < -T || ny > T || ny < -T) continue;   // (two bodies are 28 px at most)
         const b = acts[j];
         if (b.dead) continue;
         const dx = b.x - a.x, dy = b.y - a.y, rr = a.r + b.r;
@@ -396,8 +411,8 @@ export class Raid {
         if (d2 >= rr * rr || d2 < 1e-6) continue;
         const d = Math.sqrt(d2), push = (rr - d) * 0.5;
         const ux = dx / d, uy = dy / d;
-        let q = this.map.moveCircle(a.x, a.y, a.r, -ux * push, -uy * push); a.x = q.x; a.y = q.y;
-        q = this.map.moveCircle(b.x, b.y, b.r, ux * push, uy * push); b.x = q.x; b.y = q.y;
+        let q = this.map.moveCircle(a.x, a.y, a.r, -ux * push, -uy * push); X[i] = a.x = q.x; Y[i] = a.y = q.y;
+        q = this.map.moveCircle(b.x, b.y, b.r, ux * push, uy * push); X[j] = b.x = q.x; Y[j] = b.y = q.y;
       }
     }
   }

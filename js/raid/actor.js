@@ -68,7 +68,7 @@ export class Actor {
     this.sprinting = false; this.sneaking = false; this.moving = false;
     this.inv = o.inv || { primary: null, secondary: null, armor: null, helmet: null, rig: null, backpack: null, pockets: null, pouch: null };
     this.weapons = [null, null];
-    this.wi = 0;
+    this.wi = 0; this.gunOf = null; this.gunNow = null;
     this.armor = null; this.helmet = null; this.aux = null;
     this.body = null; this.fit = null;   // the player's seven body parts (body.js) and how fit he is (condition())
     this.jams = new Set();                 // guns with a stoppage
@@ -162,7 +162,12 @@ export class Actor {
 
   activeWeapon() { return this.weapons[this.wi] || null; }
   /** The gun in hand with its parts worked in (gun.js), or null. */
-  weaponDef() { const w = this.activeWeapon(); return w ? gunDef(w) : null; }
+  weaponDef() {
+    const w = this.activeWeapon();
+    if (!w || this.kind === 'player' || this.dead) return w ? gunDef(w) : null;
+    if (this.gunOf !== w) { this.gunOf = w; this.gunNow = gunDef(w); }   // no enemy changes the parts of his gun: asked for in every frame, worked out once
+    return this.gunNow;
+  }
   /** Does the gun in hand have a stoppage? */
   jammed() { const w = this.activeWeapon(); return !!w && this.jams.has(w); }
   ammoInMag() { const w = this.activeWeapon(); return w && w.ld ? w.ld.n : 0; }

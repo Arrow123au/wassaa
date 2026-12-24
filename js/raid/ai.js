@@ -34,6 +34,7 @@ const PROX = 2 * T;                    // closer than this a target is noticed r
 const PROX2 = PROX * PROX;
 const PATHS_PER_UPDATE = 2;            // global A* budget per raid update
 const COVERS_PER_UPDATE = 2;           // global cover-search budget per raid update
+const NEAR = 2 * T, STALE = 22;        // px; raid.px/py: bodies that may touch (42 px at most) and what a place may be out of date by
 const REPATH2 = (2 * T) * (2 * T);     // goal moved more than 2 tiles → new path
 const DIRECT_MAX2 = (14 * T) * (14 * T);
 const CLOSE = 1.4 * T;                 // px: near enough to a spot that one of our own already stands on
@@ -205,6 +206,7 @@ function frameStart(raid, S) {
   S.frameT = raid.t;
   S.paths = PATHS_PER_UPDATE;
   S.covers = COVERS_PER_UPDATE;
+  raid.readPlaces();
   if (S.compVer !== raid.map.version) buildComps(raid, S);
   const q = S.queue;
   while (S.paths > 0 && q.length > 0) {
@@ -237,7 +239,7 @@ export function aiInit(raid, a, info) {
   const kind = a.faction === 'boss' ? 'boss' : role === 'guard' ? 'guard' : a.faction === 'warden' ? 'warden'
     : a.faction === 'rival' ? 'rival' : 'stray';
   const P = KIND[kind];
-  const b = makeBrain(raid, a, info, kind, role);
+  const b = new Brain(raid, a, info, kind, role);
   a.brain = b;
   a.alert = 0;
   a.accMul = P.acc;
@@ -348,46 +350,50 @@ function fallback(raid, a, dt) {
   if (!b || !b.moved) a.moveInput(raid, 0, 0, dt, 'walk');
 }
 
-function makeBrain(raid, a, info, kind, role) {
-  const home = info.home && info.home.length >= 2 ? info.home : [a.x, a.y];
-  const n = raid.actors.length;   // staggers the perception; not a.id, which counts on from raid to raid: a seed repeats its raid
-  return {
-    kind, no: n, P: KIND[kind], role, state: 'patrol', stT: raid.t, home, zone: null, rect: null,
-    leader: null, slot: 0, guards: null, heading: 0, slotJ: 0, slotD: 0, anchorX: a.x, anchorY: a.y, anchorT: raid.t,
+/**
+ * What one enemy has in his head. A class, not a literal: V8 keeps a literal of 128 fields and more as a hash table, and the enemies'
+ * part of an ordinary frame then took a sixth longer.
+ */
+class Brain {
+  constructor(raid, a, info, kind, role) {
+    const home = info.home && info.home.length >= 2 ? info.home : [a.x, a.y];
+    const n = raid.actors.length;   // staggers the perception; not a.id, which counts on from raid to raid: a seed repeats its raid
+    this.kind = kind; this.no = n; this.P = KIND[kind]; this.role = role; this.state = 'patrol'; this.stT = raid.t; this.home = home; this.zone = null; this.rect = null;
+    this.leader = null; this.slot = 0; this.guards = null; this.heading = 0; this.slotJ = 0; this.slotD = 0; this.anchorX = a.x; this.anchorY = a.y; this.anchorT = raid.t;
     // perception (cached between evaluations)
-    percDt: 1 / (8 + (n % 5)), percIn: ((n * 7) % 10) / 10 * 0.1 + 0.01,
-    seen: null, seenRate: 0, seenD: 0, tgt: null, tVis: false, tD: 0, lkx: 0, lky: 0, lkT: -99, lvx: 0, lvy: 0,
-    noiseSeen: 0, prevHurtT: a.hurtT,
-    stimX: a.x, stimY: a.y, stimKind: '', stimFast: false, stimStrong: false, glowT: -1, susEnd: 0, alertEmitT: -99, shoutT: -99,
+    this.percDt = 1 / (8 + (n % 5)); this.percIn = ((n * 7) % 10) / 10 * 0.1 + 0.01;
+    this.seen = null; this.seenRate = 0; this.seenD = 0; this.tgt = null; this.tVis = false; this.tD = 0; this.lkx = 0; this.lky = 0; this.lkT = -99; this.lvx = 0; this.lvy = 0;
+    this.noiseSeen = 0; this.prevHurtT = a.hurtT;
+    this.stimX = a.x; this.stimY = a.y; this.stimKind = ''; this.stimFast = false; this.stimStrong = false; this.glowT = -1; this.susEnd = 0; this.alertEmitT = -99; this.shoutT = -99;
     // navigation
-    navState: NAV_IDLE, navGX: 0, navGY: 0, endX: 0, endY: 0, navCool: 0, path: null, pathN: 0, pi: 0, dbuf: [0, 0],
-    queued: false, chkT: 0, chkX: a.x, chkY: a.y, stuckT: 0, stuckN: 0, unstickT: 0, usx: 0, usy: 0, moved: false,
-    nwX: a.x, nwY: a.y, nwT: 0, nwSeen: -1,
-    tired: false,
+    this.navState = NAV_IDLE; this.navGX = 0; this.navGY = 0; this.endX = 0; this.endY = 0; this.navCool = 0; this.path = null; this.pathN = 0; this.pi = 0; this.dbuf = [0, 0];
+    this.queued = false; this.chkT = 0; this.chkX = a.x; this.chkY = a.y; this.stuckT = 0; this.stuckN = 0; this.unstickT = 0; this.usx = 0; this.usy = 0; this.moved = false;
+    this.nwX = a.x; this.nwY = a.y; this.nwT = 0; this.nwSeen = -1;
+    this.tired = false;
     // patrol
-    hasGoal: false, goalX: a.x, goalY: a.y, waitT: 0, lookA: a.face, lookT: 0, baseA: a.face, pts: null, ptI: 0,
-    holdPost: false, postA: a.face, reinf: !!info.reinforcement || role === 'reinforce', reinfDone: false,
+    this.hasGoal = false; this.goalX = a.x; this.goalY = a.y; this.waitT = 0; this.lookA = a.face; this.lookT = 0; this.baseA = a.face; this.pts = null; this.ptI = 0;
+    this.holdPost = false; this.postA = a.face; this.reinf = !!info.reinforcement || role === 'reinforce'; this.reinfDone = false;
     // combat
-    cs: CS_NONE, decT: 0, reactT: 0, settle: 0, lostT: 0, aimErr: 0, aimErrTo: 0, aimErrT: 0, burstLeft: 0, pauseT: 0,
-    ffT: 0, ffClear: true, covType: COV_NONE, covX: 0, covY: 0, peekX: 0, peekY: 0, covT: -99, cph: 0, cphT: 0,
-    hiding: false, hideT: 0, lowX: 0, lowY: 0, flankX: 0, flankY: 0, flankEnd: 0,
-    strafeDir: 1, strafeT: 0, fleeX: 0, fleeY: 0, fledT: -99, advX: 0, advY: 0, engageT: 0,
-    blocked: false, blockT: 0, reposT: -99, aimOff: 0, unreach: false, wiSide: 1, leth: 1, pel: 1, missBand: 0, brg: 0, unseenT: 0, heldT: -99, shotT: 0, lastGo: -1, long: false,
+    this.cs = CS_NONE; this.decT = 0; this.reactT = 0; this.settle = 0; this.lostT = 0; this.aimErr = 0; this.aimErrTo = 0; this.aimErrT = 0; this.burstLeft = 0; this.pauseT = 0;
+    this.ffT = 0; this.ffClear = true; this.covType = COV_NONE; this.covX = 0; this.covY = 0; this.peekX = 0; this.peekY = 0; this.covT = -99; this.cph = 0; this.cphT = 0;
+    this.hiding = false; this.hideT = 0; this.lowX = 0; this.lowY = 0; this.flankX = 0; this.flankY = 0; this.flankEnd = 0;
+    this.strafeDir = 1; this.strafeT = 0; this.fleeX = 0; this.fleeY = 0; this.fledT = -99; this.advX = 0; this.advY = 0; this.engageT = 0;
+    this.blocked = false; this.blockT = 0; this.reposT = -99; this.aimOff = 0; this.unreach = false; this.wiSide = 1; this.leth = 1; this.pel = 1; this.missBand = 0; this.brg = 0; this.unseenT = 0; this.heldT = -99; this.shotT = 0; this.lastGo = -1; this.long = false;
     // investigate / search
-    phase: 0, phaseEnd: 0, sweepN: 0, endT: 0, sx: 0, sy: 0,
+    this.phase = 0; this.phaseEnd = 0; this.sweepN = 0; this.endT = 0; this.sx = 0; this.sy = 0;
     // rival
-    rphase: 'roam', leaveAt: 1e9, rzone: null, cont: null, lootN: 0, lootEnd: 0, lootNoiseT: 0, ex: null, exitT: 0,
-    rivalFail: 0, hemmed: 0, curT: -1, curious: false,
+    this.rphase = 'roam'; this.leaveAt = 1e9; this.rzone = null; this.cont = null; this.lootN = 0; this.lootEnd = 0; this.lootNoiseT = 0; this.ex = null; this.exitT = 0;
+    this.rivalFail = 0; this.hemmed = 0; this.curT = -1; this.curious = false;
     // throwables: carries some, no throw before, the way out of danger, the push that follows a throw
-    throws: false, smoke: false, throwT: raid.t + 8, runX: 0, runY: 0, runT: 0, pushFrom: 0, pushT: 0,
+    this.throws = false; this.smoke = false; this.throwT = raid.t + 8; this.runX = 0; this.runY = 0; this.runT = 0; this.pushFrom = 0; this.pushT = 0;
     // squad: who goes together, where the one in front went; mates in the same fight, how many of them have gone round since we did
-    sq: null, folT: 0, joinT: 0, folA: a.face, fallen: 0, mates: 0, rank: 0, going: false, flankT: -1, foes: 0,
+    this.sq = null; this.folT = 0; this.joinT = 0; this.folA = a.face; this.fallen = 0; this.mates = 0; this.rank = 0; this.going = false; this.flankT = -1; this.foes = 0;
     // medicine, radio (seconds left of a call, no call before, done), glances while walking, halts at doorways
-    meds: false, medT: 0, radioT: 0, callAt: 0, called: false, base: null, scanT: 0, scanO: 0, pieT: 0, pieN: 0, pieL: 0, pieA: 0, pieS: 1,
+    this.meds = false; this.medT = 0; this.radioT = 0; this.callAt = 0; this.called = false; this.base = null; this.scanT = 0; this.scanO = 0; this.pieT = 0; this.pieN = 0; this.pieL = 0; this.pieA = 0; this.pieS = 1;
     // fire at the last known place (allowed until, line checked at, line free), smoke between us, an ambush not before, given away
-    supT: 0, supChk: 0, supOk: false, fogged: false, ambT: 0, cued: false, watched: false,
-    err: 0,
-  };
+    this.supT = 0; this.supChk = 0; this.supOk = false; this.fogged = false; this.ambT = 0; this.cued = false; this.watched = false;
+    this.err = 0;
+  }
 }
 
 // ─────────────────────────────────────────────────── main loop ───────────────────────────────────────────────────
@@ -597,8 +603,10 @@ function perceive(raid, S, a, b) {
   const cur = b.tgt && !b.tgt.dead ? b.tgt : null;
   let best = null, bestScore = -1e9, bestRate = 0, bestD = 0;
   let curVis = false, curD = 0, foes = 0;
-  const acts = raid.actors, dark = !!raid.cond && raid.cond.fog === 'night';
+  const acts = raid.actors, dark = !!raid.cond && raid.cond.fog === 'night', X = raid.px, Y = raid.py, far = (R + STALE) * (R + STALE);
   for (let i = 0; i < acts.length; i++) {
+    const nx = X[i] - a.x, ny = Y[i] - a.y;
+    if (nx * nx + ny * ny > far && !(dark && acts[i].kind === 'player')) continue;
     const o = acts[i];
     if (o === a || o.dead) continue;
     const dx = o.x - a.x, dy = o.y - a.y, d2 = dx * dx + dy * dy;
@@ -2568,8 +2576,9 @@ let AVX = 0, AVY = 0;   // scratch result of steer()
 /** Local avoidance: bend the desired direction around actors just ahead (keeps corridors flowing). */
 function steer(raid, a, dx, dy) {
   let sx = dx, sy = dy;
-  const acts = raid.actors;
+  const acts = raid.actors, X = raid.px, Y = raid.py, ax = a.x, ay = a.y;
   for (let i = 0; i < acts.length; i++) {
+    if (Math.abs(X[i] - ax) > NEAR || Math.abs(Y[i] - ay) > NEAR) continue;
     const o = acts[i];
     if (o === a || o.dead) continue;
     const ox = o.x - a.x, oy = o.y - a.y;
@@ -2592,8 +2601,9 @@ function steer(raid, a, dx, dy) {
 
 /** Stand still, but shuffle aside when a moving friendly actor squeezes past. */
 function hold(raid, a, b, dt) {
-  const acts = raid.actors;
+  const acts = raid.actors, X = raid.px, Y = raid.py, ax = a.x, ay = a.y;
   for (let i = 0; i < acts.length; i++) {
+    if (Math.abs(X[i] - ax) > NEAR || Math.abs(Y[i] - ay) > NEAR) continue;
     const o = acts[i];
     if (o === a || o.dead || o.kind !== 'ai' || o.speed < 30 || raid.hostile(a, o)) continue;
     const ox = a.x - o.x, oy = a.y - o.y, rr = a.r + o.r + 6;
