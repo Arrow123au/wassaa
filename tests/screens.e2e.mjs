@@ -145,7 +145,19 @@ export async function large(page, name) {
   if (!(await F(() => document.querySelector('.hub-main').matches('.rm-lg')))) return;
   await F(() => { const h = window.__fog.G.profile.hideout; h.bench = 3; h.comms = 3; });
   await tab('deploy');
-  check(name + ' deploy: danger, time, weather and the news of the radio are in sight', await F(() => [...document.querySelectorAll('.dp-facts dd')].filter((e) => { const r = window.__S.seen(e); return !r || r.whole.bottom - r.bottom > 1.5 || r.top - r.whole.top > 1.5; }).map((e) => e.previousElementSibling.textContent)));
+  check(name + ' deploy: on every map danger, time, weather and the news of the radio are in sight, with every exit, the map buttons and 出撃する', await F(async () => {
+    const p = window.__fog.G.profile, was = [p.level, p.flags.map], out = [], { MAPS } = await import('/js/data/maps.js');
+    p.level = 20;
+    for (const [map, m] of Object.entries(MAPS)) {
+      p.flags.map = map; window.__fog.Screens.refresh();
+      await new Promise((r) => setTimeout(r, 320));
+      const all = ['.dp-facts dd', '.dp-ex li', '.dp-choice', '.dp-go'].map((q) => [...document.querySelectorAll(q)]);
+      if (all[0].length < 5 || all[1].length !== m.extracts.length || all[2].length !== Object.keys(MAPS).length || all[3].length !== 1) out.push(map + ': ' + all.map((l) => l.length));
+      out.push(...all.flat().filter((e) => { const r = window.__S.seen(e); return !r || r.whole.bottom - r.bottom > 1.5 || r.top - r.whole.top > 1.5; }).map((e) => map + ' ' + (e.matches('dd') ? e.previousElementSibling : e).textContent));
+    }
+    [p.level, p.flags.map] = was; window.__fog.Screens.refresh();
+    return out;
+  }));
   await tab('hideout');
   await page.locator('[data-act="mod"][data-id="bench"]').first().click(); await wait(320);
   check(name + ' hideout: the list of the workbench is compact', await F(() => {

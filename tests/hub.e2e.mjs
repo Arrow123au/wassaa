@@ -192,6 +192,72 @@ async function run(width, height, how) {
     check(D + what + ': shared layout rules', !bad.length, bad.slice(0, 6));
   };
   const clean = () => look(() => { document.getElementById('toasts').innerHTML = ''; });
+  /** What the large map shows, what lies on top of something there and which names it has not (yet). */
+  const chart = () => look(async () => {
+    const { BigMap } = await import('./js/ui/bigmap.js'), T = window.__T, m = T.M.MAPS[window.__fog.G.profile.flags.map], frame = () => new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 200 && document.querySelector('.bigmap') && !BigMap.now(); i++) await frame();
+    await frame(); await frame();
+    const n = BigMap.now();
+    if (!n) return null;
+    const box = (q) => [q.x - q.w / 2, q.y - q.h / 2, q.x + q.w / 2, q.y + q.h / 2], round = (q, r) => [q.x - r, q.y - r, q.x + r, q.y + r], hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.1;
+    const w = m.rows[0].length * n.s, h = m.rows.length * n.s, over = [], KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
+    n.names.forEach((a, i) => {
+      const q = box(a), on = [...n.names.slice(i + 1).map((b) => [b.text, box(b)]), ...n.exits.map((e) => ['exit ' + e.n, round(e, n.r)]), ...n.panels.map((p) => [p.name + '’s mark', round(p, n.d)]), ...(n.whole ? [['the scale', n.bar]] : [])].filter(([, b]) => hit(q, b)).map(([t]) => t);
+      if (q[0] < 0 || q[1] < 0 || q[2] > w || q[3] > h) on.push('the edge');
+      if (on.length) over.push(a.text + ' on ' + on.join());
+    });
+    // the marks stand where the things are, all of them on the chart
+    m.extracts.forEach((e, i) => { const q = n.exits.find((x) => x.n === i + 1), [x, y, ew, eh] = e.rect; if (!q || Math.abs(q.x - (x + ew / 2) * n.s) > n.r + 2 || Math.abs(q.y - (y + eh / 2) * n.s) > n.r + 2 || q.x < n.r || q.y < n.r || q.x > w - n.r || q.y > h - n.r) over.push('the mark of ' + e.name); });
+    m.switches.forEach((p) => { const q = n.panels.find((x) => x.name === p.name); if (!q || Math.hypot(q.x - (p.x + 0.5) * n.s, q.y - (p.y + 0.5) * n.s) > 1 || m.extracts[q.n - 1]?.switchId !== p.id) over.push('the mark of ' + p.name); });
+    const has = (of, text, word) => n.names.some((q) => q.of === of && q.text === text && (word === undefined || q.word === word)), c = document.querySelector('.bm-view canvas'), g = c.getContext('2d'), colours = new Set();
+    for (let y = 0.5; y < 24; y++) for (let x = 0.5; x < 24; x++) colours.add(g.getImageData(c.width * x / 24, c.height * y / 24, 1, 1).data.join());
+    const v = document.querySelector('.bm-view').getBoundingClientRect();
+    return { s: n.s, whole: n.whole, most: n.most, x: n.ox, y: n.oy, w, h, bw: n.bw, bh: n.bh, over, colours: colours.size, px: Math.min(...n.names.map((q) => q.px)), left: v.left, top: v.top, z: v.width / n.bw, share: Math.max(v.width / innerWidth, v.height / innerHeight),
+      noExit: m.extracts.filter((e) => !has('exit', e.name)).map((e) => e.name), noKind: m.extracts.filter((e) => !has('exit', e.name, KIND[e.kind])).map((e) => e.name),
+      none: [...m.switches.filter((e) => !has('panel', e.name)), ...m.zones.filter((e) => !has('zone', e.name))].map((e) => e.name), scale: document.querySelector('.bm-bar').textContent, bar: document.querySelector('.bm-bar i').getBoundingClientRect().width / n.s / (v.width / n.bw),
+      ends: ['out', 'in'].map((a) => document.querySelector('.bm-zoom [data-act="' + a + '"]').getAttribute('aria-disabled')).join() };
+  });
+  /** The large map of one destination, from the picture and back; `hands`: with everything the hands can do on it. */
+  const bigMap = async (map, hands) => {
+    await look((map) => { window.__T.fresh(8).flags.map = map; window.__fog.App.show('hub', 'deploy'); }, map);
+    await settle();
+    const N = D + '出撃: the large map of ' + map + ': ', open = () => look(() => document.getElementById('modal').classList.contains('on')), smallest = Math.min(width, height) < 600 ? 11.5 : 12;
+    await press('.dp-mapimg');
+    const c = await chart(), steps = [c];
+    check(N + 'the picture opens it: all of the chart, as large as the screen lets it, with the scale', !!c && c.whole && c.x >= 0 && c.y >= 0 && c.x + c.w <= c.bw + 1 && c.y + c.h <= c.bh + 1 && Math.max(c.w / c.bw, c.h / c.bh) > 0.99 && c.share > 0.88 && c.colours > 12 && c.scale === '30m' && Math.abs(c.bar - 30) < 0.6 && c.ends === 'true,false', c);
+    if (!c) return;
+    await rules('出撃 地図 ' + map, '#modal');
+    while (!steps.at(-1).most && steps.length < 8) { await press('.bm-zoom [data-act="in"]'); steps.push(await chart()); }
+    const z = steps.at(-1), over = steps.flatMap((q) => q.over);
+    check(N + 'every exit has its name at once, with its kind from the first step on; nothing lies on top of anything, at any step', !over.length && steps.every((q) => !q.noExit.length && q.px >= smallest) && steps.slice(1).every((q) => !q.noKind.length), { over: over.slice(0, 6), names: steps.map((q) => [q.px, q.noExit, q.noKind]) });
+    check(N + '+ brings the names that had no room, until none is missing, and then says that it is the end', steps.length > 2 && steps.every((q, i) => !i || (q.s > steps[i - 1].s && !q.whole && q.none.length <= steps[i - 1].none.length)) && !z.none.length && z.ends === 'false,true', steps.map((q) => [+q.s.toFixed(2), q.none.length, q.ends]).concat([z.none]));
+    await rules('出撃 地図 ' + map + ' near', '#modal');
+    if (hands) {
+      await press('.bm-zoom [data-act="whole"]');
+      const all = await chart(); await press('.bm-zoom [data-act="in"]'); await press('.bm-zoom [data-act="in"]'); const near = await chart(); await press('.bm-zoom [data-act="out"]'); const back = await chart(); await press('.bm-zoom [data-act="in"]');
+      check(N + '全体 shows all of it again, − goes one step back', all.whole && Math.abs(all.s - c.s) < 0.01 && !near.whole && back.s < near.s && back.s > all.s, [all.s, near.s, back.s]);
+      // a finger or two, or the mouse and its wheel
+      const on = (q, [x, y]) => [q.left + q.bw * x * q.z, q.top + q.bh * y * q.z], b = await chart(), [mx, my] = on(b, [0.5, 0.5]);
+      const cdp = phone ? await page.context().newCDPSession(page) : null, touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+      if (phone) { await touch('touchStart', [[mx, my]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[mx - 14 * i, my - 8 * i]]); await touch('touchEnd', []); } else { await page.mouse.move(mx, my); await page.mouse.down(); await page.mouse.move(mx - 70, my - 40, { steps: 5 }); await page.mouse.up(); }
+      const d = await chart();
+      check(N + 'a drag moves it along with the ' + (phone ? 'finger' : 'mouse'), Math.abs((d.x - b.x) * b.z + 70) < 4 && Math.abs((d.y - b.y) * b.z + 40) < 4 && d.s === b.s && (await open()), [b.x, b.y, d.x, d.y, b.z]);
+      if (phone) {
+        await press('.bm-zoom [data-act="whole"]');
+        const e = await chart();
+        check(N + 'the buttons hear a tap at once after a flick', e.whole, [d.s, e.s]);
+        await touch('touchStart', [[mx - 40, my], [mx + 40, my]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[mx - 40 - 10 * i, my], [mx + 40 + 10 * i, my]]); await touch('touchEnd', []); const f = await chart();
+        check(N + 'two fingers drawn apart make it larger, as far as they go', Math.abs(f.s / e.s - 2.5) < 0.2 && (await open()), [e.s, f.s]);
+      } else {
+        const spot = [0.6, 0.4], tile = (q) => [(q.bw * spot[0] - q.x) / q.s, (q.bh * spot[1] - q.y) / q.s];
+        await page.mouse.move(...on(d, spot)); await page.mouse.wheel(0, 120); const v = await chart(); await page.mouse.wheel(0, -120); const w = await chart(), [t0, t1, t2] = [d, v, w].map(tile);
+        check(N + 'the wheel makes it smaller and larger around the pointer', v.s < d.s / 1.1 && w.s > v.s * 1.1 && Math.hypot(t0[0] - t1[0], t0[1] - t1[1]) < 0.6 && Math.hypot(t2[0] - t1[0], t2[1] - t1[1]) < 0.6, { s: [d.s, v.s, w.s], t0, t1, t2 });
+      }
+    }
+    if (map === 'refinery') { await page.keyboard.press('Escape'); await page.waitForTimeout(420); } else await press('#modal .bm-x');
+    const shut = [!(await open()), await look(() => document.querySelector('.hub-tab.on').dataset.tab === 'deploy' && document.activeElement?.closest('.dp-mapimg') !== null)];
+    check(N + (map === 'refinery' ? 'Esc' : '×') + ' closes it, and one is at the picture again', shut.every(Boolean), shut);
+  };
   await page.goto('http://localhost:' + port + '/index.html?dev=1&seed=73&god');
   await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
   await look(inPage);
@@ -282,6 +348,9 @@ async function run(width, height, how) {
     if (shots) await page.screenshot({ path: path.join(dir, width + 'x' + height + (notch ? '-notch' : '') + '-出撃_' + map + '.png') });
     check(D + '出撃: the facts of ' + map + ' with the report of the 通信室: shared layout rules', !bad.length, bad.slice(0, 6));
   }
+  // the large map: all of the chart at first, with every exit; each step nearer brings the names there was no room for, and never one on top of another
+  for (const map of await look(() => Object.keys(window.__T.M.MAPS))) await bigMap(map, map === 'port');
+
   // the longest names there are, in every slot and in the rumour
   await look(() => {
     const T = window.__T, M = T.M, p = T.fresh(20, 2486400), all = Object.values(M.ITEMS), long = (f) => M.newItem(all.filter(f).sort((a, b) => b.name.length - a.name.length)[0].id), lo = p.loadout;
@@ -1220,6 +1289,9 @@ async function phoneBack() {
   const home = await at(); await back();
   check('Android: back leaves the game from 出撃, at the second press', home === 'hub,deploy,false' && !page.url().includes('index.html'), [home, page.url()]);
   await enter();
+  await page.locator('.dp-mapimg').tap(); await page.waitForSelector('.bigmap'); await page.waitForTimeout(400);
+  const large = await at(); await back();
+  check('Android: back closes the large map of 出撃', large === 'hub,deploy,true' && (await at()) === 'hub,deploy,false', [large, await at()]);
   await page.locator('.hub-tab[data-tab="trade"]').tap();
   await page.locator('.of-open').first().tap();
   await page.waitForTimeout(400);

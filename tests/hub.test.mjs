@@ -7,6 +7,8 @@ import { RECORDINGS } from '../js/data/signals.js';
 import { SERVICES, serviceHTML, serviceMark } from '../js/ui/careui.js';
 import { dexHTML, dexRows, dexTally, setsBy, setsHTML, setsReady } from '../js/ui/dexui.js';
 import { AREA } from '../js/ui/deployui.js';
+import { exitsHTML, freeCorner, TILE_RGB, zonesHTML } from '../js/ui/mapui.js';
+import { layNames, paintGround } from '../js/ui/bigmap.js';
 import { offerOf } from '../js/ui/jobsui.js';
 import { roomOf } from '../js/ui/room.js';
 import { spanText, statsHTML } from '../js/ui/recordsui.js';
@@ -236,6 +238,86 @@ test('出撃: the forecast names two weathers as a choice, not as a course of ti
     p.hideout.comms = 2;
     assert.equal(commsIntel(p, map).forecast, guess.cond.label + '（確定）');
   }
+});
+
+/** The most a map may hold: 9 exits, 25 districts and 2 panels, with long names, one of them with markup in it. */
+const FULL = {
+  id: 'full', rows: Array.from({ length: 168 }, (_, y) => (y % 40 === 5 ? 'KWMFXSLBP' : '.........') + '"'.repeat(215)),
+  extracts: [['always', 2, 2], ['paid', 108, 1, { cost: 12000 }], ['switch', 219, 3, { switchId: 's1', delay: 60 }], ['chance', 1, 84, { p: 0.45 }], ['always', 110, 80], ['chance', 219, 84, { p: 0.6 }], ['switch', 4, 162, { switchId: 's2', delay: 75 }], ['paid', 112, 163, { cost: 800 }], ['always', 218, 162]]
+    .map(([kind, x, y, more], i) => ({ id: 'e' + i, name: i === 4 ? '<b>中央' : '臨港連絡トンネル' + '東西南北中'[i % 5], kind, rect: [x, y, 4, 4], ...more })),
+  switches: [{ id: 's1', name: '第二変電所の給電盤', x: 150, y: 20 }, { id: 's2', name: '旧水門制御盤', x: 60, y: 130 }],
+  zones: Array.from({ length: 25 }, (_, i) => ({ id: 'z' + i, name: '旧臨港貨物線' + 'あいうえお'[i % 5] + '群', rect: [1 + (i % 5) * 44, 1 + Math.floor(i / 5) * 33, 43, 32], tier: 1 + (i * 7) % 3 })),
+};
+const CHARTS = [...Object.values(MAPS), FULL];
+/** [[class, word, [text of each entry]]] of a list in groups. */
+const groups = (html) => [...html.matchAll(/<div class="([^"]+)"><dt>([^<]+)<\/dt><dd><ul>(.*?)<\/ul><\/dd><\/div>/g)].map(([, cls, word, own]) => [cls, word, [...own.matchAll(/<li>(.*?)<\/li>/g)].map((m) => text(m[1]))]);
+
+test('出撃: the exits stand under their kinds, the surest first, each once, with its number on the picture and what sets it apart', () => {
+  for (const m of CHARTS) {
+    const got = groups(exitsHTML(m)), all = [['always', '常時'], ['chance', '不定期'], ['paid', '有料'], ['switch', '要起動']];
+    assert.deepEqual(got.map(([cls, word]) => [cls, word]), all.filter(([k]) => m.extracts.some((e) => e.kind === k)).map(([k, w]) => ['k-' + k, w]), m.id + ': the kinds it has, in this order');
+    assert.equal(got.flatMap(([, , l]) => l).length, m.extracts.length);
+    m.extracts.forEach((e, i) => {
+      const s = m.switches.find((q) => q.id === e.switchId), note = { always: '', chance: Math.round(e.p * 100) + '%', paid: (e.cost || 0).toLocaleString('en-US') + ' CR', switch: s && s.name + 'で' + e.delay + '秒後' }[e.kind];
+      assert.ok(got.find(([k]) => k === 'k-' + e.kind)[2].includes(i + 1 + e.name + note), m.id + ': ' + e.name);
+    });
+    assert.doesNotMatch(exitsHTML(m), /<b>中央/);
+  }
+});
+
+test('出撃: the districts stand by danger, the dangerous ones first, each once', () => {
+  for (const m of CHARTS) {
+    const got = groups(zonesHTML(m)), tiers = [[3, '危険'], [2, '警戒'], [1, '注意']].filter(([t]) => m.zones.some((z) => (z.tier || 1) === t));
+    assert.deepEqual(got, tiers.map(([t, w]) => ['t' + t, w, m.zones.filter((z) => (z.tier || 1) === t).map((z) => z.name)]), m.id);
+  }
+});
+
+test('出撃: the sign on the picture keeps to a corner without an exit', () => {
+  const far = (m, c) => Math.min(...m.extracts.map(({ rect: [x, y, w, h] }) => Math.hypot((x + w / 2) / m.rows[0].length - (c[1] === 'r'), (y + h / 2) / m.rows.length - (c[0] === 'b'))));
+  for (const m of Object.values(MAPS)) assert.ok(far(m, freeCorner(m)) > 0.12, m.id + ' ' + freeCorner(m));
+  for (const [gone, c] of [[8, 'br'], [6, 'bl'], [2, 'tr'], [0, 'tl']]) assert.equal(freeCorner({ ...FULL, extracts: FULL.extracts.filter((_, i) => i !== gone) }), c);
+});
+
+test('出撃: on the large map no name lies on another, on a mark or on the scale at any size, and at the largest none is missing', () => {
+  const width = (t, px) => [...t].reduce((n, c) => n + (c < '\u0100' ? 0.6 : 1), 0) * px, hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3], round = (q, r) => [q.x - r, q.y - r, q.x + r, q.y + r];
+  for (const m of CHARTS) {
+    const W = m.rows[0].length, H = m.rows.length, least = Math.min(304 / W, 304 / H), most = Math.max(12, least * 1.8);          // the smallest phone … js/ui/mapview.js
+    for (let i = 0; i <= 30; i++) {
+      const s = least * (most / least) ** (i / 30), px = Math.min(19, Math.max(12, Math.round(s * 3))), taken = i < 6 ? [[0, H * s - 30, 90, H * s]] : [], L = layNames(m, s, width, { px, small: px - 0.5, taken }), at = m.id + ' at ' + s.toFixed(2);
+      const boxes = L.names.map((n) => [n.text, [n.x - n.w / 2, n.y - n.h / 2, n.x + n.w / 2, n.y + n.h / 2]]), marks = [...L.exits.map((e) => round(e, L.r)), ...L.panels.map((q) => round(q, L.d)), ...taken];
+      boxes.forEach(([t, b], k) => {
+        assert.ok(b[0] >= 0 && b[1] >= 0 && b[2] <= W * s && b[3] <= H * s, at + ': ' + t + ' leaves the chart');
+        for (const [u, c] of boxes.slice(k + 1)) assert.ok(!hit(b, c), at + ': ' + t + ' on ' + u);
+        for (const c of marks) assert.ok(!hit(b, c), at + ': ' + t + ' on a mark');
+      });
+      assert.deepEqual(L.exits.map((e) => [e.n, e.kind]), m.extracts.map((e, k) => [k + 1, e.kind]), at + ': every exit has its mark');
+      for (const e of L.exits) assert.ok(e.x >= L.r && e.y >= L.r && e.x <= W * s - L.r && e.y <= H * s - L.r, at + ': exit ' + e.n + ' is whole');
+      if (i < 30) continue;
+      const of = (k) => L.names.filter((n) => n.of === k).map((n) => n.text).sort();
+      assert.deepEqual([of('exit'), of('panel'), of('zone')], [m.extracts, m.switches, m.zones].map((l) => l.map((q) => q.name).sort()), at);
+      assert.ok(L.names.every((n) => n.of !== 'exit' || n.word), at + ': each exit with its kind');
+      assert.deepEqual(L.names.filter((n) => n.of === 'panel').map((n) => m.extracts[n.n - 1].switchId).sort(), m.switches.map((q) => q.id).sort(), at + ': each panel with the exit it starts');
+    }
+  }
+});
+
+test('出撃: the large map tells of no box, no buried find and no way in: they are painted as the floor around them', () => {
+  const was = globalThis.document, floors = '",.:_=+'.split('').map((c) => 'rgb(' + TILE_RGB[c].join() + ')');
+  try {
+    for (const m of CHARTS) {
+      const cells = m.rows.map(() => []), g = { fillStyle: '', fillRect(x, y, w, h) { if (h === 8 && w >= 8) for (let i = x / 8; i < (x + w) / 8; i++) cells[y / 8][i] = this.fillStyle; } };
+      globalThis.document = { createElement: () => ({ getContext: () => g }) };
+      paintGround(m);
+      let boxes = 0;
+      m.rows.forEach((row, y) => [...row].forEach((ch, x) => {
+        if (!'KWMFXSLBP'.includes(ch)) { assert.equal(cells[y][x], 'rgb(' + TILE_RGB[ch].join() + ')', m.id + ' ' + x + ',' + y); return; }
+        boxes++;
+        const near = [row[x + 1], row[x - 1], m.rows[y + 1]?.[x], m.rows[y - 1]?.[x]].filter((c) => c && '",.:_=+'.includes(c)).map((c) => 'rgb(' + TILE_RGB[c].join() + ')');
+        assert.ok(floors.includes(cells[y][x]) && (!near.length || near.includes(cells[y][x])), m.id + ' ' + x + ',' + y + ' ' + ch);
+      }));
+      assert.ok(boxes > 20, m.id);
+    }
+  } finally { globalThis.document = was; }
 });
 
 test('音楽: three tunes for the hub, each recording with a volume and a join of its own', () => {

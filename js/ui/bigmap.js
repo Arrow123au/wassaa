@@ -4,6 +4,7 @@
 // deployui.js loads this module when the map is opened for the first time.
 //   openChart(m)              the sheet → { done: Promise, key(e) → used? }: the keys come from deployui.js, before the ring sees them
 //   layNames(m, s, width, o)  what is written on the chart at s px a tile, and where: no name on another one, none on a mark
+//   paintGround(m)            the ground alone on a canvas of its own, P px a tile
 //   BigMap.now()              for the tests: what is drawn at this moment
 import { App } from '../core/app.js';
 import { Pad } from '../core/pad.js';
@@ -72,7 +73,7 @@ function under(rows, x, y) {
   return best;
 }
 /** The ground of a map without any mark, with a line every 10 m. */
-function paintGround(m) {
+export function paintGround(m) {
   const c = document.createElement('canvas'), { rows } = m, W = rows[0].length, H = rows.length, g = (c.width = W * P, c.height = H * P, c.getContext('2d'));
   for (let y = 0; y < H; y++) {
     let was = '', from = 0;
@@ -157,7 +158,7 @@ export function openChart(m) {
     // the scale: at the foot of the window, on the side where it covers no mark; of the whole chart the names keep clear of it
     const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), at = [0, bw - long - 48].map((x) => [x - ox, bh - 30 - oy, x - ox + long + 48, bh - oy]);
     const mark = (b) => (m.extracts || []).some(({ rect: [a, d, w, h] }) => hits(b, around((a + w / 2) * k, (d + h / 2) * k, 16, 16))), right = whole && mark(at[0]) && !mark(at[1]);
-    const most0 = clamp(Math.round(Math.min(k * 2.2, bw / 40)), 14, 19), px = clamp(Math.round(k * 3), 12, most0), small = clamp(Math.round(k * 2.8), 11.5, most0 - 1), key = [k, bw, bh, px].join();
+    const top = clamp(Math.round(Math.min(k * 2.2, bw / 40)), 14, 19), px = clamp(Math.round(k * 3), 12, top), small = clamp(Math.round(k * 2.8), Math.min(UI.w, UI.h) < 600 ? 11.5 : 12, top - 1), key = [k, bw, bh, px].join();
     if (key !== laidFor) { laid = layNames(m, k, width, { px, small, taken: whole ? [at[right ? 1 : 0]] : [] }); laidFor = key; }
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
@@ -189,6 +190,8 @@ export function openChart(m) {
     pan: (dx, dy) => { if (view.pan(dx, dy)) dirty = true; },
     tap() {},
   });
+  // the browser makes nothing of these touches: after a flick it would swallow the next tap for half a second, also one on + or ×
+  box.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   const size = new ResizeObserver(() => { dirty = true; }), up = (e) => held.delete(e.code), none = () => held.clear();
   size.observe(box);
   window.addEventListener('keyup', up, true); window.addEventListener('blur', none);
@@ -206,6 +209,7 @@ export function openChart(m) {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !s.root.isConnected) return false;
       if (NEARER.has(e.key) || FURTHER.has(e.key)) { step(NEARER.has(e.key) ? 1 : -1); return true; }
       if (!ARROW[e.code] || view.whole) return false;
+      if (!e.repeat && view.pan(ARROW[e.code][0] * -24, ARROW[e.code][1] * -24)) dirty = true;      // a short tap can lie between two frames
       held.add(e.code);
       return true;
     },
