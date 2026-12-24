@@ -28,6 +28,7 @@ if (opt.shots) fs.mkdirSync(shotsDir, { recursive: true });
 const TOURS = Object.entries(MAPS).filter(([, m]) => m.minLevel > 1).sort((a, b) => a[1].minLevel - b[1].minLevel).map(([map, m]) => {
   const jobs = ALL_TASKS.filter((t) => t.goal.map === map), ride = m.extracts.find((e) => e.kind === 'switch');
   return { map, name: m.name, level: m.minLevel, sw: m.switches[0].name, ride: ride.id, delay: ride.delay, exits: m.extracts.length,
+    calls: m.extracts.filter((e) => e.kind === 'switch').map((e) => e.name + m.switches.find((s) => s.id === e.switchId).name + 'で' + e.delay + '秒後'),
     power: jobs.find((t) => t.goal.type === 'switch').id, home: jobs.find((t) => t.goal.type === 'extract_via' && t.goal.extract === ride.id).id, jobs: jobs.map((t) => t.id) };
 });
 if (TOURS.map((t) => t.map).join() !== 'refinery,shipyard,cape' || TOURS.some((t) => t.jobs.length < 7)) throw new Error('unexpected maps or jobs: ' + JSON.stringify(TOURS));
@@ -236,36 +237,45 @@ try {
         App.show('hub', 'deploy');
       }, tour.level);
       await press('[data-map="port"]');
-      const isPort = () => window.__fog.G.profile.flags.map === 'port' && document.querySelectorAll('.dp-ex li').length === 5;
-      if (!(await waitFor(isPort))) throw Error('cannot select the port');
+      const isPort = (n) => window.__fog.G.profile.flags.map === 'port' && document.querySelectorAll('.dp-ex li').length === n, ways = MAPS.port.extracts.length;
+      if (!(await waitFor(isPort, ways))) throw Error('cannot select the port');
       const portImage = await page.getAttribute('.dp-mapimg img', 'src', { timeout: 4000 });
       await press('[data-map="' + tour.map + '"]');
       const chosen = (t) => window.__fog.G.profile.flags.map === t.map &&
         document.querySelector('[data-map="' + t.map + '"]')?.getAttribute('aria-pressed') === 'true' &&
         document.querySelector('.dp-map-name')?.textContent === t.name &&
-        document.querySelectorAll('.dp-ex li').length === t.exits && document.querySelector('.dp-route')?.textContent.includes(t.sw);
+        document.querySelectorAll('.dp-ex li').length === t.exits && t.calls.length > 0 && t.calls.every((c) => [...document.querySelectorAll('.dp-ex li')].some((li) => li.textContent.endsWith(c)));
       if (!(await waitFor(chosen, tour)) || (await page.getAttribute('.dp-mapimg img', 'src')) === portImage) throw Error('preview did not update');
       await press('[data-map="port"]');
-      if (!(await waitFor(isPort))) throw Error('cannot return to port');
+      if (!(await waitFor(isPort, ways))) throw Error('cannot return to port');
       await press('[data-map="' + tour.map + '"]');
       await page.goto(`http://localhost:${port}/index.html?dev=1&scene=hub&seed=12`, { waitUntil: 'load' });
       if (!(await waitFor(() => window.__fogBooted && window.__fog?.G.screen === 'hub')) || !(await waitFor(chosen, tour))) throw Error('map selection lost on reload');
       pass(dev, `${tour.map}: Lv ${tour.level} map switch, preview and saved selection`);
       await page.waitForTimeout(350);
-      if (/landscape/.test(dev)) {
+      if (/landscape/.test(dev)) for (const map of tour === TOURS[0] ? ['port', tour.map] : [tour.map]) {
+        if (map === 'port') { await press('[data-map="port"]'); if (!(await waitFor(isPort, ways))) throw Error('cannot look at the port'); }
+        else if (tour === TOURS[0]) { await press('[data-map="' + map + '"]'); if (!(await waitFor(chosen, tour))) throw Error('cannot go back to ' + map); }
         for (const [width, height] of [[640, 360], [844, 390], [vp.width, vp.height]]) {
           await page.setViewportSize({ width, height });
+          // the selector and every exit at once; the picture gives way where there is no room for it, but it is whole as soon as one scrolls there
           const fits = await page.evaluate(async () => {
-            await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const panel = document.querySelector('.dp-right').getBoundingClientRect();
-            return [...document.querySelectorAll('.dp-choice, .dp-mapimg, .dp-ex li')].every(el => {
+            const frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            await frames();
+            const box = document.querySelector('.dp-right'), panel = box.getBoundingClientRect(), image = document.querySelector('.dp-mapimg');
+            const inside = el => {
               const r = el.getBoundingClientRect();
-              return r.top >= panel.top - 1 && r.bottom <= panel.bottom + 1 &&
+              return r.width > 0 && r.top >= panel.top - 1 && r.bottom <= panel.bottom + 1 &&
                 r.left >= panel.left - 1 && r.right <= panel.right + 1 && el.scrollWidth <= el.clientWidth + 1;
-            });
+            };
+            const at = box.scrollTop, all = [...document.querySelectorAll('.dp-choice, .dp-ex li')].every(inside);
+            image.scrollIntoView({ block: 'nearest' }); await frames();
+            const seen = inside(image) && image.getBoundingClientRect().height >= 44;
+            box.scrollTop = at;
+            return all && seen;
           });
-          if (!fits) fail(dev, `${tour.map}: selector, preview and exits must fit at ${width}×${height}`);
-          else pass(dev, `${tour.map}: preview fits at ${width}×${height}`);
+          if (!fits) fail(dev, `${map}: selector and exits must fit at ${width}×${height}, and the preview below or beside them`);
+          else pass(dev, `${map}: selector, exits and preview fit at ${width}×${height}`);
         }
       }
       const n = (6 + 5 * TOURS.indexOf(tour)) + '-' + tour.map;

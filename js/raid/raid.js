@@ -103,7 +103,11 @@ export class Raid {
       let items = [];
       try { items = rollContainer(kind, tier, rng, { map: this.map.id, locked: !!lock }) || []; } catch (e) { console.error(e); }
       for (const it of items) autoPlace(grid, it);
-      for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));   // what is locked up is worth the trouble
+      // What is locked up is worth the trouble. On the ground a map has grown by nothing is locked: there every box holds def.goods finds
+      // on the average (1.4: one, and in four of ten boxes another), or the way out there would not pay.
+      const fresh = md.goods && md.core && (c.tx >= md.core[2] || c.ty >= md.core[3]);
+      if (fresh) for (let g = md.goods; g > 0; g--) autoPlace(grid, rollGoods(this.map.id, kind, rng, g));
+      else for (let i = lock ? 3 : 1; i > 0; i--) autoPlace(grid, rollGoods(this.map.id, kind, rng));
       rng.shuffle(grid.items); // reveal order (search) is array order; packing put the big items first
       const box = searchable('c' + this.containers.length, kind, cd.name, c.tx, c.ty, grid, tier);
       if (lock) box.lock = { id: lock, open: false, share: 0 };
@@ -147,15 +151,7 @@ export class Raid {
     const entries = (md.playerSpawns && md.playerSpawns.length ? md.playerSpawns.map((p) => Array.isArray(p) ? p : [p.x, p.y]) : this.map.spawnTiles);
     const far = o.near ? entries : entries.filter(([x, y]) => this.extracts.every((e) => !e.open || dist2((x + 0.5) * T, (y + 0.5) * T, e.x + e.w / 2, e.y + e.h / 2) > FAR * FAR));
     const spawns = far.length ? far : entries;
-    let best = null, bestScore = -1;
-    const cands = rng.shuffle(spawns.slice()).slice(0, Math.min(5, Math.ceil(spawns.length * 0.5)));   // where the enemies are farthest, but not always the same one
-    for (const [sx, sy] of cands) {
-      const wx = sx * T + T / 2, wy = sy * T + T / 2;
-      let near = Infinity;
-      for (const a of this.actors) near = Math.min(near, dist2(wx, wy, a.x, a.y));
-      if (near > bestScore) { bestScore = near; best = [wx, wy]; }
-    }
-    best = best || [this.map.pxW / 2, this.map.pxH / 2];
+    const best = drawEntry(spawns, this.actors, rng) || [this.map.pxW / 2, this.map.pxH / 2];
     // One entry for everybody. What is placed by it (the enemies below, the receiver) is measured from the entry itself and never
     // from somebody's own place: every page has to build the same world.
     this.start = this.map.nearestFree(best[0], best[1], 4) || best;
@@ -1003,4 +999,16 @@ function bareValue(it) { return itemValue({ ...it, g: undefined, ld: undefined, 
 function rectDist(px, py, rx, ry, rw, rh) {
   const cx = Math.max(rx, Math.min(px, rx + rw)), cy = Math.max(ry, Math.min(py, ry + rh));
   return Math.hypot(px - cx, py - cy);
+}
+
+/** The lot of the entries: of up to five drawn from the list the one where the enemies are farthest, so that it is not always the same one. */
+export function drawEntry(spawns, actors, rng) {
+  let best = null, bestScore = -1;
+  for (const [sx, sy] of rng.shuffle(spawns.slice()).slice(0, Math.min(5, Math.ceil(spawns.length * 0.5)))) {
+    const wx = sx * TILE + TILE / 2, wy = sy * TILE + TILE / 2;
+    let near = Infinity;
+    for (const a of actors) near = Math.min(near, dist2(wx, wy, a.x, a.y));
+    if (near > bestScore) { bestScore = near; best = [wx, wy]; }
+  }
+  return best;
 }

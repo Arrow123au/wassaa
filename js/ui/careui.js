@@ -5,7 +5,7 @@ import { G } from '../core/state.js';
 import { esc, fmt } from '../core/util.js';
 import { def, wear } from '../game/itemutil.js';
 import { ownedItems } from '../game/profile.js';
-import { bodyReport, clinicOffer, collectReturns, insurable, insuranceCost, mender, mendWith, repair, repairOffer, returnsReady, toolFits, treat } from '../game/care.js';
+import { LOW, bodyReport, clinicOffer, collectReturns, insurable, insuranceCost, mender, mendWith, repair, repairOffer, returnsReady, toolFits, treat } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { DEED, skillSet, train } from '../game/skills.js';
 import { partsOf, sockets } from '../game/gun.js';
@@ -73,11 +73,11 @@ export function woundText(r) {
   const broken = (q) => q.frac || q.gone;
   if (at(LEGS, broken).length) out.push('足を引きずる'); if (at(ARMS, broken).length) out.push('銃がぶれる');
   if (at(['head', 'chest'], (q) => q.share < 0.5).length) out.push('頭か胸への一発で|終わりかねない');
-  if (r.w < 40) out.push('喉が渇いている'); if (r.e < 40) out.push('腹が減っている');
+  if (r.w < LOW) out.push('喉が渇いている'); if (r.e < LOW) out.push('腹が減っている');
   return out.slice(0, 2).join('。|');
 }
 function clinicHTML(p) {
-  const r = bodyReport(p), o = clinicOffer(p), need = (k, v) => '<div class="cl-need' + (v < 40 ? ' low' : '') + '"><span>' + svg(k === '水分' ? 'drop' : 'meal') + k + '</span><b class="num">' + v + '</b><span class="bar" data-p="' + v / 100 + '"><i></i></span></div>';
+  const r = bodyReport(p), o = clinicOffer(p), need = (k, v) => '<div class="cl-need' + (v < LOW ? ' low' : '') + '"><span>' + svg(k === '水分' ? 'drop' : 'meal') + k + '</span><b class="num">' + v + '</b><span class="bar" data-p="' + v / 100 + '"><i></i></span></div>';
   const body = '<div class="cl-body"><div class="cl-fig">' + bodyFigure(partsOfReport(r)) + '</div><div class="cl-st"><p class="cl-w ' + r.worst + '"><b>' + r.label + '</b><span class="num">HP ' + r.hp + ' / ' + r.max + '</span></p>' + need('水分', r.w) + need('栄養', r.e) + '</div></div>';
   if (!o) return '<div class="clinic ok">' + body + '<div class="cl-do">' + none('どこも悪くない。|そのまま出撃できる') + '</div></div>';
   const short = p.credits < o.cr;     // who cannot pay finds the free treatment first

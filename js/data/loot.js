@@ -485,12 +485,12 @@ export function goodsOf(mapId, kind) {
   const g = own(MAP_GOODS, mapId) ? MAP_GOODS[mapId] : null, rows = g && (g[kind] || (GOODS_IN.includes(kind) && g.pool));
   return typeof rows === 'string' ? [[rows, 1]] : rows || [];
 }
-/** The extra find for one container of a map, or null.  */
-export function rollGoods(mapId, kind, rng) {
+/** The extra find for one container of a map, or null. chance: other than the map's own (see `goods` in js/raid/raid.js) */
+export function rollGoods(mapId, kind, rng, chance = MAP_GOODS[mapId]?.chance) {
   const rows = goodsOf(mapId, kind);
   if (!rows.length) return null;
   const R = asRng(rng);
-  if (!R.chance(MAP_GOODS[mapId].chance)) return null;
+  if (!R.chance(chance)) return null;
   const id = rows.length > 1 ? R.weighted(rows) : rows[0][0];
   return id[0] === '@' ? lootInstance(pickTag(R, id, { tier: 3, map: mapId, lies: true, fit: CONTAINERS[kind].grid }), 3, R) : newItem(id);
 }

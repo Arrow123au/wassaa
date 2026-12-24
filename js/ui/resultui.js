@@ -7,7 +7,7 @@ import { esc, fmt, fmtTime } from '../core/util.js';
 import { XP } from '../config.js';
 import { nextLevelXp, taskDef, packedLoot } from '../game/profile.js';
 import { def } from '../game/itemutil.js';
-import { bodyReport } from '../game/care.js';
+import { LOW, bodyReport } from '../game/care.js';
 import { moduleLevel, netEligible, trayCap } from '../game/hideout.js';
 import { askClaude, speak, useCap } from '../core/platform.js';
 import { factionName, deathText, exitParticle } from '../data/tasks.js';
@@ -66,10 +66,10 @@ function xpHTML(p, xp, ups) {
 /** The wounds taken home and what they mean; leads to the clinic. */
 function woundsHTML(p, kind) {
   const b = safe(() => bodyReport(p));
-  if (!b || (b.worst === 'ok' && b.w >= 40 && b.e >= 40)) return '';
+  if (!b || (b.worst === 'ok' && b.w >= LOW && b.e >= LOW)) return '';
   const what = woundText(b);
   return '<button type="button" class="rs-hurt ' + b.worst + '" data-act="go" data-tab="trade" data-v="' + esc(JSON.stringify({ trader: 'nagi', view: 'service' })) + '"><span class="rs-fig">' + bodyFigure(partsOfReport(b)) + '</span><span class="rs-hurt-tx">' +
-    '<b>' + (b.worst === 'ok' ? '空腹' : b.label) + '<span class="num">HP ' + b.hp + '/' + b.max + '</span></b>' + (kind === 'ok' ? '' : '<span>' + ph('運ばれて港へ戻った') + '</span>') + (what ? '<span>' + ph(what) + '</span>' : '') +
+    '<b>' + (b.worst === 'ok' ? (b.w <= b.e ? '渇き' : '空腹') : b.label) + '<span class="num">HP ' + b.hp + '/' + b.max + '</span></b>' + (kind === 'ok' ? '' : '<span>' + ph('運ばれて港へ戻った') + '</span>') + (what ? '<span>' + ph(what) + '</span>' : '') +
     '<small>' + ph((b.minutes ? '休めば' + hours(b.minutes) + 'で治る。|' : '') + '急ぐならナギの診療所へ') + '</small></span>' + svg('chevron', 'go') + '</button>';
 }
 

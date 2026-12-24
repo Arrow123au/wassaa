@@ -166,6 +166,16 @@ async function play(P) {
 
   // ---- into the raid
   await fresh(P); await ev(() => window.__fog.Screens.show('hub', {})); await wait(150); await P.quiet(); await key('ArrowDown', 60); await key('Digit1', 250);
+  // the large map of 出撃: + and − at any time, the arrows as soon as there is something to move (before that they are the ring's), Esc closes it
+  {
+    const chart = () => ev(async () => { const { BigMap } = await import('/js/ui/bigmap.js'), n = BigMap.now(); return n && { s: n.s, whole: n.whole, x: n.ox, y: n.oy, ring: window.__fog.PadNav.cur?.dataset.act }; }), hold = async (k) => { await kb.down(k); await wait(300); await kb.up(k); await P.frames(3); };
+    const there = await P.press('.dp-mapimg') && await until(() => !!document.querySelector('.bigmap .bm-bar b:not(:empty)')); await wait(340);
+    const a = await chart(); await key('ArrowDown', 60); const b = await chart(); await key('+', 60); await key('+', 60); const c = await chart(); await shot('map');
+    await hold('ArrowRight'); const d = await chart(); await hold('ArrowUp'); const e = await chart(); await wait(120); const f = await chart(); await key('ArrowLeft'); const l = await chart(); await key('KeyQ', 60); const g = await chart(); await key('KeyE', 60); const n = await chart();
+    for (let i = 0; i < 5; i++) await key('-', 60); const h = await chart(); await key('Escape', 300);
+    check('出撃: on the large map + and − (E and Q too) change its size, the arrows move the ring over all of it and the map when it is near', there && a.whole && a.ring === 'in' && b.whole && b.ring === 'whole' && c.s > a.s * 2 && c.ring === 'whole' && d.x < c.x && d.y === c.y && d.ring === 'whole' && e.y > d.y && f.x === e.x && f.y === e.y && l.x > f.x && g.s < l.s && n.s > g.s && h.whole, { there, a, b, c, d, e, f, l, g, n, h });
+    check('出撃: Esc closes the large map and nothing else', await ev(() => !document.getElementById('modal').classList.contains('on') && window.__fog.G.screen === 'hub' && window.__fog.Screens.tab === 'deploy' && window.__fog.PadNav.cur?.dataset.act === 'bigmap'), await at());
+  }
   check('Enter on 出撃する goes into the raid', (await P.press('.dp-go')) && (await until(() => window.__fog.G.raid && window.__fog.G.screen === 'raid' && window.__fog.G.raid.state === 'play', null, 9000)), await at());
   await field(P); await shot('raid');
   check('raid: no ring; the keys stand at what they do', await ev(() => { const s = (q) => { const e = document.querySelector('#hud ' + q); return !!e && e.checkVisibility() && !!e.querySelector('svg'); }; return !document.querySelector('#padring.on, #padbar.on') && s('.hud-keys') && s('.hw-k1') && s('.hw-k2') && !document.querySelector('.tc-layer.is-show'); }));

@@ -30,6 +30,7 @@ import { handoverHave, killsFor } from '../game/profile.js';
 import { iconURL } from '../render/plates.js';
 import { liveFigure } from './bodyview.js';
 import { MapView, mapGestures } from './mapview.js';
+import { barAt, besideMark, inArea, layNames } from './chartnames.js';
 import { InvUI } from './invui.js';
 import { factionName, deathText, exitParticle, ALL_TASKS, goalText } from '../data/tasks.js';
 import { esc, fmt, fmtTime, clamp, angleDiff, TAU } from '../core/util.js';
@@ -63,6 +64,7 @@ const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed i
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
+const GUIDE_ONE = 244;                           // px of the guide at the top in which every way out fits on one line, with its state
 
 // | = here a line may end, and nowhere else: they are the first words a new player reads
 const tipSticks = (left) => (left ? '右スティックで|移動、|左で照準。' : '左スティックで|移動、|右で照準。') + '|外側のリングまで|倒すと射撃。';
@@ -103,6 +105,8 @@ const TILE_COL = {
   '#': '#9aa7a1', '%': '#a3826d', H: '#4d6a78', T: '#2f4b36', w: '#bcd2d4', f: '#56645f', '~': '#0b1f26',
   v: '#5d483a', c: '#6e5c40', D: '#ff4d3a',
 };
+const TILE_RGB = Object.fromEntries(Object.entries(TILE_COL).map(([k, v]) => [k, [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16))]));
+const MAP_GRAIN = 4;                             // px a tile in the picture of the chart
 
 /* ------------------------------------------------------------------------------------------------
  * Icons (24×24, stroke = currentColor unless class f)
@@ -219,6 +223,7 @@ let badFx = 0;                // after-effects at work, to say when one sets in
 let trail = 1, trailHold = 0;
 let dSecs = -1, dWarn = null, dTide = null, dDps = -1;
 let gEx = null, gNone = null, gStatus = '', gLabel = null, gDist = -1, gInside = null, gRot = -1, gIdx = -1, gN = -1, gSel = -1, gManual = false;
+const gRound = [];                               // the ways out shown since the first of this round, each once
 let gReceived = -1;
 let wW = undefined, wG = null, wId = null, wMag = -1, wMagMax = 0, wLow = null, wRes = -2, wAmmoId = undefined, wAct = -1, wProg = -1, wSlots = -1, wCond = -2;
 let nameT = 0;                // s the name of the gun still stands over its box
@@ -462,6 +467,7 @@ function syncLayout(force) {
   portrait = !!L.portrait;
   root.classList.toggle('is-portrait', portrait);
   const set = (k, v) => root.style.setProperty(k, Math.round(v) + 'px');
+  const guideWide = (v) => { set('--tc-w', v); root.classList.toggle('tc-two', v < GUIDE_ONE); };
   const pz = B.pause, inv = B.inventory, mp = B.map;
   const top = Math.round(sf.t + 10);
   const stL = Math.round(tm && pz ? pz.x + pz.r + 10 : sf.l + 12);   // right of the pause button (touch only)
@@ -524,7 +530,7 @@ function syncLayout(force) {
     if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; LZ.tcX = w / 2; LZ.tcW = tcW; LZ.tcB = top + 74; }
     set('--st-w', stW);
     set('--tc-top', top);
-    set('--tc-w', tcW);
+    guideWide(tcW);
     colTop = top + 80;
     // extraction countdown: centred between the player and the weapon card
     exR = h < 360 ? 40 : 46;
@@ -564,7 +570,7 @@ function syncLayout(force) {
     set('--st-w', clamp((inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL, 140, 420));
     const tcTop = top + 74;            // under the status block, which spans the width here
     set('--tc-top', tcTop);
-    set('--tc-w', mates ? matesUpright(w, sf, tcTop, right) : Math.min(300, 2 * (right - w / 2)));
+    guideWide(mates ? matesUpright(w, sf, tcTop, right) : Math.min(300, 2 * (right - w / 2)));
     colTop = tcTop + 82;
     let cTop = wpTop;
     for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
@@ -858,7 +864,19 @@ function introHit(x, y, hw, hh) {
   return Math.abs(x - LZ.prW / 2) < hw + inHW && y + hh > inY0 && y - hh < inY1;
 }
 
-/** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden). */
+/**
+ * The ways out on the intro card, the nearest first (showIntro): the first n of them, and one line that says how many more there are.
+ * The nearest one that is open for sure is always among them: with a full box it takes the last place.
+ */
+function introRows(n) {
+  const rows = [...E.intro.querySelectorAll('.hi-list li')], sure = rows.findIndex((li) => li.classList.contains('sure')), more = E.intro.querySelector('.hi-more');
+  rows.forEach((li, i) => { li.hidden = sure < n ? i >= n : i >= n - 1 && i !== sure; });
+  more.hidden = n >= rows.length;
+  if (!more.hidden) more.textContent = 'ほか' + (rows.length - n) + 'か所は地図に';
+  return rows.length;
+}
+
+/** Intro card box: A (under the timer strip) if the content fits, compact A, else B (strip hidden); what does not fit into that either is left to the chart. */
 function placeIntro() {
   const el = E.intro;
   const put = (b, hide) => {
@@ -870,6 +888,7 @@ function placeIntro() {
     inHW = -1;
   };
   const need = () => el.scrollHeight;
+  let n = introRows(Infinity);
   el.classList.remove('compact');
   put(LZ.inA, false);
   if (need() <= LZ.inA.h) return;
@@ -878,6 +897,7 @@ function placeIntro() {
   el.classList.remove('compact');
   put(LZ.inB, true);
   if (need() > LZ.inB.h) el.classList.add('compact');
+  while (n > 1 && need() > LZ.inB.h) introRows(--n);
 }
 
 /* ------------------------------------------------------------------------------------------------
@@ -1163,14 +1183,17 @@ function nextGuide() {
 }
 
 function cycleGuide() {
-  const n = exInfo.length;
-  const auto = autoIndex(exInfo);
-  const from = gManual ? gSel : auto;
-  let next = (from + 1) % n;
-  if (next === auto && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
-  if (next === auto && diveTarget(cur.dive)) { trackPoint(cur.dive); return; }
-  if (next === auto) { gManual = false; gSel = -1; }
-  else { gManual = true; gSel = next; }
+  // from the best one on to the nearest that has not been shown in this round, those that stay shut last
+  if (!gManual) { gRound.length = 0; gRound.push(autoIndex(exInfo)); }
+  let next = -1, least = Infinity;
+  exInfo.forEach((e, i) => {
+    const off = e.dist + (e.status === 'closed' ? 1e6 : 0);
+    if (off < least && !gRound.includes(i)) { least = off; next = i; }
+  });
+  if (next < 0 && signalTarget(cur.signal)) { trackPoint(cur.signal); return; }
+  if (next < 0 && diveTarget(cur.dive)) { trackPoint(cur.dive); return; }
+  gManual = next >= 0; gSel = next;
+  if (gManual) gRound.push(next);
   gIdx = -1;
   try { Input.haptic('tick'); } catch (e) { /* ignore */ }
 }
@@ -1264,8 +1287,8 @@ function updateGuide(raid, p) {
       if (n > 1) h += '<b class="ht-nx"></b>';   // small 'next' arrow: tapping the guide cycles the extracts
       E.gDots.innerHTML = h;
     }
-    const dots = E.gDots.children;
-    for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === idx);
+    const dots = E.gDots.children, at = gManual ? gRound.length - 1 : 0;
+    for (let i = 0; i < n; i++) dots[i].classList.toggle('on', i === at);
     E.guide.classList.toggle('manual', gManual);
   }
 }
@@ -1641,12 +1664,14 @@ function showIntro(raid) {
   const md = m.def || {};
   let list = [];
   try { list = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { list = []; }
+  list.sort((a, b) => a.dist - b.dist);
+  const sure = list.find((e) => e.kind === 'always');
   let rows = '';
   for (const e of list) {
     let deg = Math.round(e.ang * 180 / Math.PI);
     const ex = e.ex || {};
     const kind = (ex.kindLabel || '') + (e.kind === 'paid' && ex.cost ? ' ' + fmt(ex.cost) + ' CR' : '');
-    rows += '<li class="st-' + esc(e.status) + '"><span class="hi-arr" style="transform:rotate(' + deg + 'deg)">' + svg(IC.arrow, 'f') + '</span>' +
+    rows += '<li class="st-' + esc(e.status) + (e === sure ? ' sure' : '') + '"><span class="hi-arr" style="transform:rotate(' + deg + 'deg)">' + svg(IC.arrow, 'f') + '</span>' +
       '<span class="hi-nm">' + esc(e.name) + '</span><span class="hi-kd">' + esc(kind) + '</span>' +
       '<span class="hi-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
   }
@@ -1655,7 +1680,7 @@ function showIntro(raid) {
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
-    '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul>' +
+    '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
     '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
   show(E.intro, true);
@@ -2352,74 +2377,39 @@ function clearCues() {
 /* ------------------------------------------------------------------------------------------------
  * Map overlay
  * ---------------------------------------------------------------------------------------------- */
+/**
+ * The ground of the chart as a picture: every tile one px, and that grown to MAP_GRAIN px a tile, which is all it needs (composeMap draws it smooth where it is
+ * smaller than that, and as plain squares where it is larger). A map of 224 × 168 tiles so takes 2.4 MB and a few ms; with a rectangle for every tile it was ten times that.
+ */
 function buildMapImage(raid) {
-  const m = raid.map;
-  const P = UI.z > 1 ? 16 : 8;
-  if (!mapImg) mapImg = document.createElement('canvas');
-  mapImg.width = m.w * P; mapImg.height = m.h * P;
-  const c = mapImg.getContext('2d');
-  c.fillStyle = '#050807';
-  c.fillRect(0, 0, mapImg.width, mapImg.height);
-  for (let ty = 0; ty < m.h; ty++) {
-    let runCol = null, runX = 0;
-    for (let tx = 0; tx <= m.w; tx++) {
-      let col = null;
-      if (tx < m.w) {
-        const ch = m.charAt(tx, ty);
-        col = TILE_COL[ch];
-        if (!col) {
-          if (m.isWater && m.isWater(tx, ty)) col = TILE_COL['~'];
-          else if (m.blocksMove(tx, ty) && !m.isIndoor(tx, ty) && ch !== 'B' && ch !== 'P' && 'KWMFXSL'.indexOf(ch) < 0) col = TILE_COL['#'];
-          else col = TILE_COL[m.floorChar(tx, ty)] || (m.isIndoor(tx, ty) ? TILE_COL._ : TILE_COL['.']);
-        }
+  const m = raid.map, one = document.createElement('canvas');
+  one.width = m.w; one.height = m.h;
+  const o = one.getContext('2d'), im = o.createImageData(m.w, m.h), px = im.data;
+  for (let ty = 0, i = 0; ty < m.h; ty++) {
+    for (let tx = 0; tx < m.w; tx++, i += 4) {
+      const ch = m.charAt(tx, ty);
+      let col = TILE_RGB[ch];
+      if (!col) {
+        if (m.isWater && m.isWater(tx, ty)) col = TILE_RGB['~'];
+        else if (m.blocksMove(tx, ty) && !m.isIndoor(tx, ty) && ch !== 'B' && ch !== 'P' && 'KWMFXSL'.indexOf(ch) < 0) col = TILE_RGB['#'];
+        else col = TILE_RGB[m.floorChar(tx, ty)] || (m.isIndoor(tx, ty) ? TILE_RGB._ : TILE_RGB['.']);
       }
-      if (col !== runCol) {
-        if (runCol) { c.fillStyle = runCol; c.fillRect(runX * P, ty * P, (tx - runX) * P, P); }
-        runCol = col; runX = tx;
-      }
+      px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; px[i + 3] = 255;
     }
   }
-  // 10 m grid for a sense of scale
-  c.strokeStyle = 'rgba(159,179,171,0.08)';
-  c.lineWidth = P / 8;
-  c.beginPath();
-  for (let x = 10; x < m.w; x += 10) { c.moveTo(x * P + 0.5, 0); c.lineTo(x * P + 0.5, m.h * P); }
-  for (let y = 10; y < m.h; y += 10) { c.moveTo(0, y * P + 0.5); c.lineTo(m.w * P, y * P + 0.5); }
-  c.stroke();
+  o.putImageData(im, 0, 0);
+  if (!mapImg) mapImg = document.createElement('canvas');
+  mapImg.width = m.w * MAP_GRAIN; mapImg.height = m.h * MAP_GRAIN;
+  const c = mapImg.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.drawImage(one, 0, 0, mapImg.width, mapImg.height);
   mapImgRaid = raid; mapImgVer = m.version;
 }
 
-/** What the labels on the chart must not cover, in its CSS px: [x0, y0, x1, y1, weight]. */
+/** What the names on the chart must not cover, in its CSS px: [x0, y0, x1, y1, soft] (chartnames.js). */
 const mapBox = [];
-let mapNames = 0;                                // area names that found a free place
-const keepClear = (x, y, hw, hh, w = 1) => mapBox.push([x - hw, y - hh, x + hw, y + hh, w]);
-
-/**
- * Label on a dark plate at the first of its places that covers nothing, else where it covers least. Always inside the
- * chart. A place is [x, sx, y, sy]: a point and which way the plate extends from it (-1, 0 = centred, 1).
- */
-function mapLabel(c, text, px, color, cw, ch, places) {
-  c.font = '700 ' + px + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
-  const hw = c.measureText(text).width / 2 + 4, hh = px * 0.7;
-  let lx = 0, ly = 0, least = Infinity;
-  for (const [ax, sx, ay, sy] of places) {
-    const x = clamp(ax + sx * hw, hw, cw - hw), y = clamp(ay + sy * hh, hh, ch - hh);
-    let cover = 0;
-    for (const b of mapBox) cover += b[4] * Math.max(0, Math.min(b[2], x + hw) - Math.max(b[0], x - hw)) * Math.max(0, Math.min(b[3], y + hh) - Math.max(b[1], y - hh));
-    if (cover < least) { least = cover; lx = x; ly = y; }
-    if (!cover) break;
-  }
-  c.fillStyle = 'rgba(5,8,7,0.8)';
-  c.fillRect(lx - hw, ly - hh, hw * 2, hh * 2);
-  c.fillStyle = color; c.textAlign = 'center'; c.fillText(text, lx, ly + 0.5);
-  keepClear(lx, ly, hw, hh);
-}
-
-const AROUND = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-/** Where in its area a name can stand: shares of the way from the middle to the edges, the nearest first, up and down before sideways. */
-const NAME_SPOTS = [];
-for (let i = -4; i <= 4; i++) for (let j = -8; j <= 8; j++) NAME_SPOTS.push([i / 4, j / 8]);
-NAME_SPOTS.sort((a, b) => Math.hypot(a[0] * 2, a[1]) - Math.hypot(b[0] * 2, b[1]));
+let mapNames = 0;                                // names of areas that found a place
+const keepClear = (x, y, hw, hh, soft = 0) => mapBox.push([x - hw, y - hh, x + hw, y + hh, soft]);
 const C_KEY = '#9fd4e4', C_RUMOR = '#e6a9c2';
 
 /* What the player knows about this place: where his keys fit, the rumour, his jobs. Rebuilt a few times a second while the map is open. */
@@ -2477,6 +2467,91 @@ function keyMark(c, k, x, y) {
 
 const ST_COL = { open: '#8cc49a', pending: '#d8c07a', paid: '#d8c07a', locked: '#9fb3ab', unknown: '#9fb3ab', closed: '#6f827b' };
 
+/* The names on the chart: what stands there (chartWords) and where (chartnames.js), kept as long as nothing in it has changed. So they stay where they are while
+   the chart is moved, while a ride counts its seconds and while he walks: from = where he was when it was opened or zoomed. */
+let chart = null;                                // { raid, s, key, from, bare, names, at, lost: areas without a name }
+const chartWide = new Map();                     // width of a text in its font, while the chart is open
+const chartFont = (n) => (n.plate || n.bold ? 700 : 500) + ' ' + n.px + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif';
+
+/**
+ * What is written on the chart, the more important first: the ways out, the panels, the crate, the areas (his own, the one of the rumour, the dangerous, the near ones).
+ * bare: the names alone. On a small chart there is no room for more; the colour and the list beside it say the rest.
+ */
+function chartWords(raid, c, s, cw, ch, bare) {
+  const k = s / TILE, bw = mapView.bw, most = clamp(Math.round(Math.min(s * 2.2, bw / 40)), 15, 20);   // larger on a map that is larger than any phone
+  const zf = clamp(Math.round(s * 3.1), 10, most), ef = clamp(Math.round(s * 3.3), 11, most), list = [], sws = raid.switches || [], { zone, x: fx, y: fy } = chart.from;
+  const add = (kind, text, px, color, more) => {
+    const n = { kind, text, px, color, ...more }, font = chartFont(n), as = font + text.replace(/\d/g, '0');   // seconds go by: the plate stays as wide
+    if (!chartWide.has(as)) { c.font = font; chartWide.set(as, c.measureText(as.slice(font.length)).width); }
+    n.w = chartWide.get(as) + (n.plate ? 8 : 2); n.h = px * (n.plate ? 1.4 : 1.2);
+    n.from = n.mark ? [(n.mark[0] + n.mark[2]) / 2, (n.mark[1] + n.mark[3]) / 2] : [n.rect[0] + n.rect[2] / 2, n.rect[1] + n.rect[3] / 2];
+    n.at = () => (n.mark ? besideMark(n.mark, n.w, n.h) : inArea(n.rect, n.w, n.h));
+    list.push(n);
+  };
+  for (const e of exInfo || []) {
+    const ex = e.ex, x = (ex.x + ex.w / 2) * k, y = (ex.y + ex.h / 2) * k, hw = Math.max(5, ex.w * k) / 2 + ef * 0.1, hh = Math.max(5, ex.h * k) / 2 + ef * 0.1;
+    add('exit', (know.ex.has(ex.id) ? '依頼・' : '') + e.name + (bare || e.status === 'open' ? '' : '　' + e.label), ef, ST_COL[e.status] || C_MIST, { plate: true, must: true, id: ex.id, strike: bare && e.status === 'closed', mark: [x - hw, y - hh, x + hw, y + hh] });
+  }
+  // one panel: the legend has its name. Of several each says its own, until it has been started
+  for (const sw of sws) {
+    const job = know.sw.has(sw.id), x = sw.x * k, y = sw.y * k, r = Math.max(4, s * 1.4) + 1;
+    if (sw.on || (sws.length < 2 && !job)) continue;
+    add('panel', sws.length < 2 ? '依頼' : (job ? '依頼・' : '') + sw.name, sws.length < 2 ? ef : zf, C_OCHRE, { plate: sws.length < 2, bold: true, must: true, id: sw.id, mark: [x - r, y - r, x + r, y + r] });
+  }
+  const sd = raid.supplyDrop;
+  if (sd) {
+    const st = supplyState(sd), r = Math.max(5, s * 1.7) + 4;
+    add('crate', sd.container.name + (st === 'empty' ? '（空）' : ''), clamp(Math.round(s * 3), 10, 13), st === 'burning' ? '#ffb3a8' : C_MIST, { plate: true, must: true, mark: [sd.x * k - r, sd.y * k - r, sd.x * k + r, sd.y * k + r] });
+  }
+  const areas = [];
+  for (const z of raid.map.zones || []) {
+    if (!z.rect || !z.name) continue;
+    const [x, y, w, h] = z.rect, told = !!know.rumor && z.name === know.rumor.zone;
+    areas.push({ z, told, rank: z === zone ? 9 : told ? 8 : z.tier || 1, off: Math.hypot((x + w / 2) * s - fx, (y + h / 2) * s - fy) });
+  }
+  areas.sort((a, b) => b.rank - a.rank || a.off - b.off);
+  for (const { z, told, rank } of areas) add('area', (told && !bare ? '噂・' : '') + z.name, zf, told ? C_RUMOR : 'rgba(200,214,208,0.78)', { rect: z.rect.map((v) => v * s), id: z.name, soft: true, must: rank > 2, worth: 1 + rank / 5 });
+  return list;
+}
+
+/** Gives every name on the chart its place; mapBox holds the marks. */
+function nameChart(raid, c, s, cw, ch) {
+  const p = raid.player, k = s / TILE, here = raid.map.zoneAt(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
+  if (!chart || chart.raid !== raid || chart.s !== s || (here && chart.lost.includes(here.name))) chart = { raid, s, key: '', from: { x: p.x * k, y: p.y * k, zone: here }, bare: false, names: [], at: [], lost: [] };
+  keepClear(chart.from.x, chart.from.y, 10, 10, 1);              // his arrow: it will move on
+  const words = (bare) => chartWords(raid, c, s, cw, ch, bare), full = words(false);
+  const key = [cw, ch, mapBox.map((b) => b.map(Math.round)), full.map((n) => n.text.replace(/\d/g, '0'))].join('|');
+  if (key === chart.key) { chart.names = chart.bare ? words(true) : full; return chart; }
+  // everything the ways out have to say, if nobody pays for it with his name
+  let names = full, got = layNames(cw, ch, mapBox, full);
+  const less = got.loss ? words(true) : null, alt = less && layNames(cw, ch, mapBox, less);
+  if (less && alt.loss < got.loss) { names = less; got = alt; }
+  return Object.assign(chart, { key, bare: names === less, names, at: got.at, lost: names.filter((n, i) => !got.at[i]).map((n) => n.id) });
+}
+
+/** Writes them: on a dark plate or with a dark edge, and with a line to the mark where one had to step aside. */
+function drawNames(c, { names, at }) {
+  c.textAlign = 'center';
+  names.forEach((n, i) => {
+    if (!at[i] || !(n.mark || at[i][2] < 0)) return;
+    const [x, y, k] = at[i], [x0, y0, x1, y1] = n.mark || [n.rect[0] + 6, n.rect[1] + 6, n.rect[0] + n.rect[2] - 6, n.rect[1] + n.rect[3] - 6];
+    const px = clamp(x, x0, x1), py = clamp(y, y0, y1), qx = clamp(px, x - n.w / 2, x + n.w / 2), qy = clamp(py, y - n.h / 2, y + n.h / 2);
+    if (k >= 0 && Math.hypot(qx - px, qy - py) < 7) return;
+    c.beginPath(); c.moveTo(px, py); c.lineTo(qx, qy);
+    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.7)'; c.stroke(); c.lineWidth = 1.2; c.strokeStyle = n.color; c.stroke();
+  });
+  names.forEach((n, i) => {
+    if (!at[i]) return;
+    const [x, y] = at[i];
+    c.font = chartFont(n);
+    if (n.plate) { c.fillStyle = 'rgba(5,8,7,0.8)'; c.fillRect(x - n.w / 2, y - n.h / 2, n.w, n.h); } else { c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(n.text, x, y); }
+    c.fillStyle = n.color; c.fillText(n.text, x, n.plate ? y + 0.5 : y);
+    if (n.strike) c.fillRect(x - n.w / 2 + 3, Math.round(y) - 0.5, n.w - 6, 1);
+    mapBox.push([x - n.w / 2, y - n.h / 2, x + n.w / 2, y + n.h / 2, 0]);
+    if (n.kind === 'area') mapNames++;
+  });
+}
+
 function composeMap(raid) {
   const m = raid.map;
   E.map.classList.toggle('near', !mapView.whole);              // upright its window is larger then: it has to be measured after this
@@ -2496,13 +2571,17 @@ function composeMap(raid) {
   if (mc.height !== H) mc.height = H;
   const c = mc.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, -px0 * dpr, -py0 * dpr);
-  c.imageSmoothingEnabled = mapView.whole || s * dpr < mapImg.width / m.w;   // larger than it was painted it is all squares: they stay sharp
+  c.imageSmoothingEnabled = s * dpr < MAP_GRAIN;   // larger than it was painted it is all squares: they stay sharp
   try { c.imageSmoothingQuality = 'high'; } catch (e) { /* older engines */ }
   c.clearRect(px0, py0, pw, ph);
   c.drawImage(mapImg, 0, 0, cw, ch);
+  // 10 m grid for a sense of scale
+  c.strokeStyle = 'rgba(159,179,171,0.08)'; c.lineWidth = s / 8;
+  c.beginPath();
+  for (let x = 10; x < m.w; x += 10) { c.moveTo(x * s, 0); c.lineTo(x * s, ch); }
+  for (let y = 10; y < m.h; y += 10) { c.moveTo(0, y * s); c.lineTo(cw, y * s); }
+  c.stroke();
   const k = s / TILE; // world px -> map css px
-  const most = clamp(Math.round(Math.min(s * 2.2, bw / 40)), 15, 20);   // larger on a map that is larger than any phone
-  const zf = clamp(Math.round(s * 3.1), 10, most);   // px of the area names
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
   // switches
@@ -2526,17 +2605,17 @@ function composeMap(raid) {
   }
   const keyAt = know.keys.map((q) => [q, clamp(q.x * k, 10, cw - 10), clamp(q.y * k, 10, ch - 10)]);
   for (const [, x, y] of keyAt) keepClear(x, y, 9, 9);
-  // Marks first, then the labels around them: switches, extracts, the radio or its box, the crate, and the scale bar in the
-  // bottom corner that is free of them. The names of the areas come last: they have room to move.
-  const ef = clamp(Math.round(s * 3.3), 11, most), sb = 30 * s;
+  // Marks first, then the names around them: switches, extracts, the radio or its box, the crate, and the scale bar at the lower edge where it is free of them
+  const sb = 30 * s;
   const list = exInfo || [], sd = raid.supplyDrop, radio = signalTarget(raid.signal);
   const sr = Math.max(5, s * 1.7), dx = sd ? sd.x * k : 0, dy = sd ? sd.y * k : 0;
   for (const { ex } of list) keepClear((ex.x + ex.w / 2) * k, (ex.y + ex.h / 2) * k, Math.max(5, ex.w * k) / 2, Math.max(5, ex.h * k) / 2);
   if (diveTarget(raid.dive)) keepClear(clamp(raid.dive.box.x * k, 12, cw - 12), clamp(raid.dive.box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
-  const bx = mapBox.some((b) => b[0] < sb + 40 && b[3] > ch - 20) ? cw - sb - 40 : 0;
+  const bx = barAt(cw, ch, sb + 40, mapBox);
   if (mapView.whole) keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
+  nameChart(raid, c, s, cw, ch);
   // extracts
   for (const e of list) {
     const ex = e.ex;
@@ -2547,41 +2626,16 @@ function composeMap(raid) {
     if (e.status === 'unknown') c.setLineDash([3, 2]);
     c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     c.setLineDash([]);
-    const mx = x + w / 2, up = y - ef * 0.2, down = y + h + ef * 0.2;
-    mapLabel(c, (know.ex.has(ex.id) ? '依頼・' : '') + e.name + (e.status === 'open' ? '' : '　' + e.label), ef, col, cw, ch,
-      [[mx, 0, up, -1], [mx, 0, down, 1], [x + w, 1, up, -1], [x, -1, up, -1], [x + w, 1, down, 1], [x, -1, down, 1],
-        [x + w + 3, 1, y + h / 2, 0], [x - 3, -1, y + h / 2, 0]]);
-  }
-  for (const sw of raid.switches || []) {
-    if (!know.sw.has(sw.id) || sw.on) continue;
-    const x = sw.x * k, y = sw.y * k, d = Math.max(4, s * 1.4) + 4;
-    mapLabel(c, '依頼', ef, C_OCHRE, cw, ch, AROUND.map(([ax, ay]) => [x + ax * d, ax, y + ay * d, ay]));
   }
   // the supply crate: red while its flare burns, then grey, an empty ring once nothing is left in it
   if (sd) {
-    const st = supplyState(sd), burning = st === 'burning', places = [];
+    const st = supplyState(sd), burning = st === 'burning';
     if (burning) { c.fillStyle = 'rgba(255,77,58,0.28)'; c.beginPath(); c.arc(dx, dy, sr * 2, 0, TAU); c.fill(); }
     c.beginPath(); c.arc(dx, dy, sr * 0.9, 0, TAU);
     c.fillStyle = burning ? C_RED : st === 'out' ? C_MIST : '#0b1110'; c.fill();
     c.lineWidth = 1.5; c.strokeStyle = st === 'empty' ? C_MIST : 'rgba(5,8,7,0.9)'; c.stroke();
-    for (const z of m.zones || []) if (z.rect && z.name) keepClear((z.rect[0] + z.rect[2] / 2) * s, (z.rect[1] + z.rect[3] / 2) * s, z.name.length * zf / 2, zf / 2, 0.2);
-    for (let r = sr + 5; r < sr + 5 + ef * 5; r += ef * 1.6) for (const [sx, sy] of AROUND) places.push([dx + sx * r, sx, dy + sy * r, sy]);
-    mapLabel(c, sd.container.name + (st === 'empty' ? '（空）' : ''), clamp(Math.round(s * 3), 10, 13), burning ? '#ffb3a8' : C_MIST, cw, ch, places);
   }
-  // each area name in the middle of its area, or as near to it as the labels and marks leave room
-  c.font = '500 ' + zf + 'px "Zen Kaku Gothic New", "Hiragino Sans", sans-serif'; c.textAlign = 'center';
-  for (const zn of m.zones || []) {
-    if (!zn.rect || !zn.name) continue;
-    const told = zn === rz, name = (told ? '噂・' : '') + zn.name;
-    const [rx, ry, rw, rh] = zn.rect, hw = c.measureText(name).width / 2, hh = zf * 0.6;
-    const roomX = Math.max(0, rw * s / 2 - hw), roomY = Math.max(0, rh * s / 2 - hh);
-    const free = NAME_SPOTS.map(([i, j]) => [clamp((rx + rw / 2) * s + i * roomX, hw, cw - hw), (ry + rh / 2) * s + j * roomY]).find(([x, y]) =>
-      !mapBox.some((b) => b[4] === 1 && b[0] < x + hw && b[2] > x - hw && b[1] < y + hh && b[3] > y - hh));
-    if (!free) continue;
-    c.lineWidth = 3; c.strokeStyle = 'rgba(5,8,7,0.8)'; c.strokeText(name, ...free);
-    c.fillStyle = told ? C_RUMOR : 'rgba(200,214,208,0.78)'; c.fillText(name, ...free);
-    keepClear(...free, hw, hh); mapNames++;
-  }
+  drawNames(c, chart);
   // scale bar: 30 m (50 m would run over the exits in the middle of the bottom edge). Near by it stands in the corner of the window
   show(E.mBar, !mapView.whole); E.mBar.style.width = Math.round(sb) + 'px';
   if (mapView.whole) {
@@ -2625,6 +2679,7 @@ function mapSignature(raid) {
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
+  if (chart && chart.lost.length) sig += chart.lost.indexOf(raid.map.zoneAt(Math.floor(raid.player.x / TILE), Math.floor(raid.player.y / TILE))?.name);   // he walks into an area that has no name
   return sig + (gEx ? gEx.id : '') + know.sig;
 }
 
@@ -2654,12 +2709,13 @@ function updateMapList(raid) {
     setText(E.mTrack, secured ? '脱出へ' : s.tracking ? '追跡をやめる' : '追跡する');
   }
   let h = '';
-  for (const e of exInfo || []) {
+  for (const e of [...exInfo || []].sort((a, b) => a.dist - b.dist)) {
     // the short form of a ride on its way: the column is narrow, and the name of the exit must stay whole
     const label = e.status === 'open' ? e.ex.kindLabel || '' : e.status === 'pending' ? e.label.replace('到着まで ', 'あと') : e.label;
+    const sw = e.status === 'locked' && raid.switches?.length > 1 && raid.switches.find((q) => q.id === e.ex.switchId);   // several panels: which one calls it
     h += '<li class="st-' + esc(e.status) + (e.ex === gEx ? ' sel' : '') + '"><i></i><span class="ml-n">' + esc(e.name) + '</span>' +
       '<span class="ml-l">' + esc(label) + '</span>' +
-      '<span class="ml-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span></li>';
+      '<span class="ml-d num">' + Math.max(1, Math.round(e.dist / TILE)) + 'm</span>' + (sw ? '<span class="ml-p"><i class="lg lg-sw"></i>' + esc(sw.name) + '</span>' : '') + '</li>';
   }
   if (h !== E.mList._h) { E.mList._h = h; E.mList.innerHTML = h; }
   const metres = (d) => '<span class="ml-d num">' + Math.max(1, Math.round(d / TILE)) + 'm</span>';
@@ -2695,7 +2751,7 @@ function openMap(raid) {
   try { if (!exInfo) exInfo = raid.extractInfo(); } catch (e) { exInfo = []; }
   setText(E.mTitle, raid.map.name || '地図');
   setText(E.mEn, raid.map.def?.hint || raid.map.def?.nameEn || '');
-  setText(E.mSwitch, raid.switches?.[0]?.name || '制御盤');
+  setText(E.mSwitch, raid.switches?.length === 1 ? raid.switches[0].name : '制御盤');   // several: their names stand on the chart and in the rows of their exits
   setText(E.mCond, raid.cond ? raid.cond.label : '');
   E.mBody.style.setProperty('--ar', raid.map.w + '/' + raid.map.h);
   E.mList._h = E.mMore._h = null; E.mTime._t = null; E.mScroll.scrollTop = 0;
@@ -2703,6 +2759,7 @@ function openMap(raid) {
   mapOn = true;
   root.classList.add('map-on');
   mapCompose = true; mapSig = ''; mapT = 0;
+  chart = null; chartWide.clear();
   updateMap(raid, 0, true);
 }
 
@@ -2990,6 +3047,11 @@ export const HUD = {
   mapPan(dx, dy) { if (mapOn && mapView.pan(dx, dy)) placeMap(); },
   mapNear() { return mapOn && mapS > 0 && !mapView.whole; },
 
+  /** dev / tests: what is written on the chart: px a tile, the ways out by their names alone, areas without a name, names and marks in px of the chart */
+  _chart() {
+    return mapOn && chart ? { s: chart.s, bare: chart.bare, lost: chart.lost, names: chart.names.map((n, i) => ({ kind: n.kind, id: n.id, text: n.text, at: chart.at[i], w: n.w, h: n.h })), marks: mapBox.slice(0, mapBox.length - chart.at.filter(Boolean).length) } : null;
+  },
+
   /** dev / tests: a few internal counters */
   _dbg() {
     let pings = 0, wedges = 0, hits = 0;
@@ -3011,7 +3073,7 @@ export const HUD = {
     if (mapImg) { mapImg.width = 1; mapImg.height = 1; }
     mapImgRaid = null; mapImgVer = -1;
     if (E.mCv) { E.mCv.width = 1; E.mCv.height = 1; }
-    mapS = 0; mapView.reset();
+    mapS = 0; mapView.reset(); chart = null;
     try {
       const off = { img: null, tone: '', label: null, badge: null, progress: 0, highlight: false };
       for (const k of ['heal', 'reload', 'swap', 'sprint']) Input.setButton(k, { ...off, visible: true });

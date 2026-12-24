@@ -26,7 +26,7 @@ export const WOUND = {
   overflow: 0.7,                                   // of the damage to a destroyed part goes to the others
   drain: 0.6,                                      // ... and of its bleeding
   limb: 0.9, blunt: 0.22, scar: 0.75, scarTop: 0.9, // surgery brings a part back with so much of its maximum (scarTop: by a master of 手当て)
-  water: 0.085, energy: 0.07, sprint: 1.7,         // a raid of ten minutes costs about 50 water and 40 energy
+  water: 0.085, energy: 0.07, sprint: 1.7,         // ten minutes cost about 50 water and 40 energy, a raid of fifteen 77 and 63
   starve: 0.5,                                     // damage while water or energy is at 0
   rest: 0.08, restFrom: 65,                        // slow recovery while both are above restFrom and nothing bleeds
 };

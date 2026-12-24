@@ -29,6 +29,7 @@ import { RARE, drawGun, FALLEN, fallen, medPack } from './folk.js';
 import { drawThrowable } from './thrown.js';
 import { alphaSprite, calm, fillCirc, hashInt, mix, mul, rgba, rr, strHash } from './soft.js';
 import { paintRefinery } from './refinery.js';
+import { paintPort, paintPortGround, ownedTiles as ownedPortTiles } from './port.js';
 import { paintShipyard, paintYardGround, ownedTiles } from './shipyard.js';
 import { paintCape, paintCapeGround, ownedTiles as ownedCapeTiles } from './cape.js';
 
@@ -158,10 +159,11 @@ function roomMat(tx, ty) {
 }
 function buildRooms(w, h, ver) {
   const n = w * h, mat = new Uint8Array(n).fill(255), room = new Uint8Array(n), q = new Int32Array(n);
+  const [, , cw, ch] = M.def?.core || [0, 0, w, h];             // a map that has grown: the rooms it had keep the floors they had
   for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) if (effFloor(tx, ty) === '_') room[ty * w + tx] = 1;
   for (let i = 0; i < n; i++) {
     if (!room[i] || mat[i] !== 255) continue;
-    const m = hashInt(i, 1, 43) % 4;
+    const x = i % w, y = (i - x) / w, m = hashInt(x < cw && y < ch ? y * cw + x : i, 1, 43) % 4;
     let qh = 0, qt = 0;
     q[qt++] = i; mat[i] = m;
     while (qh < qt) {
@@ -1385,7 +1387,8 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
   const prevX = X, prevM = M, prevOwn = OWN;
   const site = map.def?.id === 'refinery' ? map.def : null, yard = map.def?.id === 'shipyard' && map.def.shells ? map.def : null;
   const cape = map.def?.id === 'cape' && map.def.tower ? map.def : null;
-  X = ctx; M = map; OWN = yard ? ownedTiles(map) : cape ? ownedCapeTiles(map) : null;
+  const port = map.def?.id === 'port' && map.def.core && map.def.props ? map.def : null;
+  X = ctx; M = map; OWN = yard ? ownedTiles(map) : cape ? ownedCapeTiles(map) : port ? ownedPortTiles(map) : null;
   ctx.save();
   try {
     if (scale !== 1) ctx.scale(scale, scale);
@@ -1413,6 +1416,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
         default: paintFloor(isContC(c) ? (fcOf(tx, ty) || majorityFloor(tx, ty, '.')) : '.', tx, ty, tx, ty);
       }
     }
+    if (port) paintPortGround(ctx, port, TS, tx0, ty0, tx1, ty1);
     if (yard) paintYardGround(ctx, yard, TS, tx0, ty0, tx1, ty1);
     if (cape) paintCapeGround(ctx, cape, TS, tx0, ty0, tx1, ty1);
     // pass 2 — cast shadows / ambient occlusion on everything that is not a tall blocker
@@ -1441,6 +1445,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
       if (site?.racks.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
       drawCover(tx, ty);
     }
+    if (port) paintPort(ctx, port, TS, mx0, my0, mx1, my1);
     if (site) paintRefinery(ctx, site, TS, mx0, my0, mx1, my1);
     if (yard) paintShipyard(ctx, yard, TS, mx0, my0, mx1, my1);
     if (cape) paintCape(ctx, cape, TS, mx0, my0, mx1, my1);

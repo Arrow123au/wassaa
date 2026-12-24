@@ -13,6 +13,8 @@ import { NO_SKILLS, SKILLS, skillOf, skillSet, study } from './skills.js';
 import { applyUse, BODY, BODY_HP, embody, GONE, PARTS, saveBody } from '../raid/body.js';
 
 // ------------------------------------------------------------------ the body between raids
+/** Less water or energy than this does not last for ten minutes outside: the hub says so, and whoever has no money gets a meal. */
+export const LOW = 50;
 /** per minute: hp share of every part (a destroyed one: `broken` times that until it moves again at GONE); water and energy up to `meal`; frac: minutes until a bone holds */
 export const REST = { hp: 0.03, broken: 0.5, food: 3, meal: 70, frac: 25, perLevel: 0.5 };
 
@@ -97,7 +99,7 @@ export function clinicOffer(p, now = Date.now()) {
   if (less) for (const r of rows) r.cr = Math.round(r.cr * (1 - less / 100) / 10) * 10;
   const cr = rows.reduce((s, r) => s + r.cr, 0);
   const rep = bodyReport(p, now);
-  return cr ? { rows, cr, free: p.credits < Math.max(CLINIC.poor, cr) && p.credits < CLINIC.poor * 2 && (rep.worst === 'bad' || rep.w < 40 || rep.e < 40) } : null;
+  return cr ? { rows, cr, free: p.credits < Math.max(CLINIC.poor, cr) && p.credits < CLINIC.poor * 2 && (rep.worst === 'bad' || rep.w < LOW || rep.e < LOW) } : null;
 }
 /** Pay for the full treatment, or take the free one (bones set, every part at least 55 %, a meal). */
 export function treat(p, free = false) {

@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { RAID, TILE } from '../js/config.js';
 import { newProfile, beginRaid } from '../js/game/profile.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
+import { tickBody } from '../js/raid/body.js';
+import { LOW } from '../js/game/care.js';
+import { MAPS } from '../js/data/maps.js';
 import { Raid } from '../js/raid/raid.js';
 
 const W = 200, H = 100, entry = Array.from({ length: 18 }, (_, i) => [i * 11 + 4, i % 2 ? 3 : H - 4]);
@@ -27,6 +30,12 @@ test('the map says how long the raid is, how much lies about and how many rivals
   const plain = start(1, { timeLimit: undefined, groundLoot: undefined });
   assert.equal(plain.timeLeft, RAID.timeLimit);
   assert.ok(plain.ground.length <= RAID.groundLoot[1]);
+});
+
+test('water and food for a raid: rested people last for the longest one, and who would not last for ten minutes is told so in the hub', () => {
+  const left = (w, e, limit) => { const p = start(1, { timeLimit: limit }).player; p.body.water = w; p.body.energy = e; for (let t = 0; t < limit; t += 0.5) tickBody(p, 0.5); return [p.body.water, p.body.energy]; };
+  for (const m of Object.values(MAPS)) assert.ok(left(100, 100, m.timeLimit || RAID.timeLimit).every((n) => n > 20), m.name);
+  assert.ok(left(LOW, LOW, RAID.timeLimit)[0] < 1 && left(LOW + 5, LOW + 5, RAID.timeLimit).every((n) => n > 1));
 });
 
 test('waves: as many as the map says, from the next districts; rivals are made up one by one', () => {

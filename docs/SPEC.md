@@ -1,5 +1,7 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes (§3.7). The other three maps follow.
+>
 > BETA 1.2 lets two to four people meet in a room and walk one map together (a trial: nothing is at stake, enemies leave people alone); see
 > `docs/SYSTEMS.md` §18. A raid alone is the same to the bit.
 >
@@ -261,7 +263,7 @@ Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops
 
 ### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all four raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
-All rows have equal length (width 90–120 tiles, height 64–90 tiles). Coordinates in metadata are TILE
+All rows have equal length (width 90–224 tiles, height 64–168 tiles). Coordinates in metadata are TILE
 coordinates. Legend (one char = one tile):
 
 | ch | meaning | move | sight | bullets |
@@ -271,7 +273,7 @@ coordinates. Legend (one char = one tile):
 | `.` | outdoor concrete / pavement | ✓ | ✓ | ✓ |
 | `:` | gravel / dirt | ✓ | ✓ | ✓ |
 | `_` | indoor floor (tiles/wood) | ✓ | ✓ | ✓ |
-| `=` | indoor industrial floor | ✓ | ✓ | ✓ |
+| `=` | industrial floor of metal, indoors; inside a rectangle of `decks` under the open sky | ✓ | ✓ | ✓ |
 | `+` | doorway (indoor floor) | ✓ | ✓ | ✓ |
 | `#` | concrete wall, storage tank or flare stack | ✗ | ✗ | full |
 | `%` | brick wall | ✗ | ✗ | full |
@@ -304,14 +306,27 @@ boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `ho
 fires long bursts with every automatic gun (js/raid/ai.js).
 
 A map may bring its own numbers; what it leaves out comes from `RAID`. `strayCap`: strays alive at once (the raid begins with 3 fewer).
-Meant for wide maps: `timeLimit` (s), `groundLoot: [min, max]` loose items, `wave: [min, max]` strays per reinforcement, `rivals`: how many
-the waves keep up, one per wave (without it a new one comes only when none is left), and `core: [x, y, w, h]`, the part the map had
-before it was widened. A map with `core` counts as wide: waves come from stray points 900 to 2,200 px from the runner instead of from
-anywhere, and rivals prefer the next districts (tier² ÷ (1 + distance ÷ 40 tiles)²). A search for a way looks at 3,500 tiles at the most
-on maps of up to 12,000 tiles, above that at 35 % of them. At most five entries, drawn at random, are compared before the raid begins at
-the one farthest from everybody, so that every entry of a map with 18 of them is used. Tests: `tests/wide.test.mjs`.
+`decks: [[x, y, w, h], …]`: metal floor (`=`) in these rectangles lies in the open (a ship's deck, a turntable). It rains there and no wall
+answers a shot (`GameMap.isIndoor`).
+Meant for wide maps: `timeLimit` (s), `groundLoot: [min, max]` loose items, `goods`: how many finds of the place (`MAP_GOODS`) a box outside
+`core` holds on the average, in place of the map's own chance (nothing is locked out there, and the way has to pay), `wave: [min, max]`
+strays per reinforcement, `rivals`: how many the waves keep up, one per wave (without it a new one comes only when none is left), and `core:
+[x, y, w, h]`, the part the map had before it was widened. A map with `core` counts as wide: waves come from stray points 900 to 2,200 px
+from the runner instead of from anywhere, and rivals prefer the next districts (tier² ÷ (1 + distance ÷ 40 tiles)²). A search for a way
+looks at 3,500 tiles at the most on maps of up to 12,000 tiles, above that at 35 % of them. At most five entries, drawn at random, are
+compared before the raid begins at the one farthest from everybody. See `tests/wide.test.mjs` for the engine contract.
 
-`js/data/maps.js` registers 霧浜港湾地区 (`port`, 120×90), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
+Wide maps grow east and south only. `opened` lists `[x, y, w, h]` rectangles inside `core` where a wall or water became a passage.
+Only the build checks read these rectangles. `tests/mapwide.test.mjs` compares all other original tiles and the order and contents
+of the original records with `tests/fixtures/core_<id>.json`. Each opening on its own must connect the old bank to every new floor
+with the vault closed. Keep the original generator seed and use a separate stream per new district in `tools/mapwide.mjs`.
+The port keeps its original 120×90 area in the northwest. A full raid lasts 900 seconds, with 81–105 loose items, a cap of 38 strays
+(as many per floor tile at the start as before), 3–5 strays per wave and five rivals. 沖の渡し場 is always open. 赤灯台の舟 opens with probability 0.5. 東検問所 costs 4,000 CR.
+The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds. A vessel that is not always there is no `decal`: `drawBoat`
+(js/render/port.js, called by render.js like `drawTug`, `drawBarge` and `drawGondola`) brings the barge in from the sea once `openAt` is
+set, and shows the boat of 赤灯台 only in the raids in which its exit is open.
+
+`js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or
 locked selections fall back to the port. The hub persists `profile.flags.map` and the Raid constructor
 accepts either this id or a full definition. The result records the actual map id.

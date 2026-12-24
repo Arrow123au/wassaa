@@ -38,11 +38,25 @@ for (const map of Object.values(MAPS)) for (let seed = 1; seed <= 25; seed++) {
 
 // ---- walk to the exit that is always open and hold for the normal countdown: from every entry point of every map, one
 // after the other (left to the draw, one entry of the cape comes up in about one raid of 600), and with a few fixed seeds
-for (const [id, level, wardens, exit, secs, seeds] of [
-  ['port', 1, 3, 'pier', 90, []], ['refinery', 3, 3, 'outfall', 75, [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', 90, [1, 3, 6, 8, 12]],
-  ['cape', 7, 8, 'seawall_stairs', 90, []],
+for (const [id, level, wardens, exit, seeds] of [
+  ['port', 1, 23, 'pier', []], ['refinery', 3, 3, 'outfall', [1, 2, 4, 5, 10]], ['shipyard', 5, 4, 'slip', [1, 3, 6, 8, 12]],
+  ['cape', 7, 8, 'seawall_stairs', []],
 ]) {
-  for (const [seed, entry] of [...new GameMap(MAPS[id]).spawnTiles.map((at, i) => [i + 1, at]), ...seeds.map((s) => [s, null])]) {
+  const map = new GameMap(MAPS[id]), [x, y, w, h] = MAPS[id].extracts.find(e => e.kind === 'always').rect;
+  const options = { snap: 0, maxNodes: map.w * map.h };
+  // Keep the route fully automatic, even from the opposite shore: 3.4 m/s plus turns and the countdown.
+  const longest = Math.max(...map.spawnTiles.map(([tx, ty]) => {
+    let a = (tx + .5) * TILE, b = (ty + .5) * TILE, length = 0;
+    const path = findPath(map, a, b, (x + w/2) * TILE, (y + h/2) * TILE, options);
+    if (!path) throw Error('No way home from ' + [tx, ty]);
+    for (let i = 0; i < path.length; i += 2) {
+      length += Math.hypot(path[i] - a, path[i + 1] - b) / TILE;
+      a = path[i]; b = path[i + 1];
+    }
+    return length;
+  }));
+  const secs = Math.ceil(longest / 3.4 + 25);
+  for (const [seed, entry] of [...map.spawnTiles.map((at, i) => [i + 1, at]), ...seeds.map((s) => [s, null])]) {
     clearAll();
     const p = newProfile();
     p.xp = XP.levels[level - 1]; p.flags.map = id; p.flags.tutorial = false;
@@ -58,7 +72,7 @@ for (const [id, level, wardens, exit, secs, seeds] of [
     ok(r.actors.every(o => o === a || Math.hypot(o.x - a.x, o.y - a.y) > 300), tag + ' safe spawn');
     ok(r.containers.some(c => c.total > 0) && r.ground.length > 0 && r.ground.every(reachable), tag + ' loot');
     const ex = r.extracts.find(e => e.kind === 'always');
-    const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, { snap: 0 });
+    const path = findPath(r.map, a.x, a.y, ex.x + ex.w / 2, ex.y + ex.h / 2, options);
     ok(path?.length > 0, tag + ' route');
     if (!path) continue;
     let next = 0;

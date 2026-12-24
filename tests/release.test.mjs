@@ -1,6 +1,7 @@
 // 潮の記憶 — the things that can be done after a successful raid.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { VERSION } from '../js/config.js';
 import { DIVE_BY_ID } from '../js/data/dives.js';
 import { ITEMS } from '../js/data/items.js';
 import { TIDE } from '../js/data/tide.js';
@@ -180,7 +181,7 @@ test('a 0.8 player keeps old progress, receives accurate chapter news once and c
   const back = reload(p);
   assert.equal(newsDue(back), true);
   assert.equal(setState(back, old.id).given, 1);
-  assert.equal(NEWS.id, '1.2');   // (the numbers on the card: tests/news.test.mjs)
+  assert.equal('BETA ' + NEWS.id, VERSION);   // (the numbers on the card: tests/news.test.mjs)
   back.flags.news = NEWS.id;
   dexAdd(back, ['x_t_comet']);
   const again = reload(back);

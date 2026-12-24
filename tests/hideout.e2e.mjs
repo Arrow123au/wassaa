@@ -67,7 +67,7 @@ async function build(page, mod) {
   if (!(await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000))) return -1;
   await page.tap('#modal.on .btn.primary');
   await waitFor(page, (a) => window.__fog.G.profile.hideout[a[0]] > a[1], [mod, before], 3000);
-  await frames(page, 2);
+  await page.waitForTimeout(420);        // the second half of a double tap is eaten where a dialog has just closed (js/ui/dialog.js): press again no faster than people do
   return prof(page, `(p) => p.hideout.${mod}`);
 }
 
@@ -317,7 +317,7 @@ try {
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
     const ask = await waitFor(page, () => /銅線の束 ×3/.test((document.querySelector('#modal.on') || {}).textContent || '') && /隠れ家の強化に必要です。/.test(document.querySelector('#modal.on').textContent), null, 3000);
     if (ask) { await page.waitForTimeout(300); await shot('11-selljunk-ask'); await page.tap('#modal.on .btn.ghost'); }
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(420);
     check(D + ' only the reserve left: the tap asks (隠れ家の強化に必要です。) and cancel keeps it', ask && (await junkN()) === '0,3,2' && (await credits()) === crB, JSON.stringify(jb1));
     await page.tap('.hub-pane[data-pane="trade"] [data-act="selljunk"]');
     const ask2 = await waitFor(page, () => !!document.querySelector('#modal.on .btn.primary'), null, 3000);

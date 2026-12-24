@@ -7,7 +7,7 @@ import { RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
 import { allItems } from '../game/inventory.js';
 import { SLOTS, SLOT_NAMES, freeKitState, claimFreeKit, deployWarning, deployNotes, quickResupply, hotDemand, hotCat, stowLoot } from '../game/profile.js';
-import { bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
+import { LOW, bodyReport, clinicOffer, treat, insurable, insuranceCost, returnsReady, collectReturns } from '../game/care.js';
 import { shopRound } from '../game/shop.js';
 import { commsIntel } from '../game/intel.js';
 import { inDex, setPerk } from '../game/dex.js';
@@ -20,7 +20,7 @@ import { MAPS, mapById } from '../data/maps.js';
 import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
-import { nm, nms, ph, tx } from './dialog.js';
+import { modalOpen, nm, nms, ph, tx } from './dialog.js';
 import { signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { svg, itemImg, miniGrid, setHTML, safe, isTouch, sheet, post } from './kitui.js';
@@ -28,7 +28,7 @@ import { bodyFigure, partsOfReport } from './bodyview.js';
 import { itemCard } from './itemui.js';
 import { trustNews } from './shopui.js';
 import { hours, woundText } from './careui.js';
-import { minimapURL, exKindLabel } from './mapui.js';
+import { exitsHTML, freeCorner, minimapURL, zonesHTML } from './mapui.js';
 import { coopRow, showCoop } from './coopui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
@@ -76,12 +76,12 @@ function emptyRow(lo) {
 // ------------------------------------------------------------------ the body: only when something is wrong with it
 function bodyHTML(p) {
   const r = safe(() => bodyReport(p));
-  if (!r || (r.worst === 'ok' && r.w >= 50 && r.e >= 50)) return '';
+  if (!r || (r.worst === 'ok' && r.w >= LOW && r.e >= LOW)) return '';
   const o = safe(() => clinicOffer(p)), what = woundText(r);
   const act = !o ? '' : p.credits >= o.cr ? '<button class="btn small" type="button" data-act="treat"><span>治す</span><span class="num">−' + fmt(o.cr) + '</span></button>'
     : o.free ? '<button class="btn small" type="button" data-act="treatfree">無料で治す</button>' : '';
   return '<section class="panel dp-body ' + r.worst + '" aria-label="体の状態"><button type="button" class="dp-fig" data-act="clinic" aria-label="ナギの診療所へ">' + bodyFigure(partsOfReport(r)) + '</button>' +
-    '<div class="dp-body-tx"><p class="cl-w ' + r.worst + '"><b>' + (r.worst === 'ok' ? '空腹' : r.label) + '</b><span class="num">HP ' + r.hp + '/' + r.max + '</span></p>' +
+    '<div class="dp-body-tx"><p class="cl-w ' + r.worst + '"><b>' + (r.worst === 'ok' ? (r.w <= r.e ? '渇き' : '空腹') : r.label) + '</b><span class="num">HP ' + r.hp + '/' + r.max + '</span></p>' +
     '<p class="dp-body-s">' + (what ? ph(what) : '') + (what && r.minutes ? '。<wbr>' : '') + (r.minutes ? ph('休めば' + hours(r.minutes) + 'で治る') : '') + '</p>' +
     '<div class="dp-body-a">' + act + '<button class="btn small ghost" type="button" data-act="clinic">診療所</button></div></div></section>';
 }
@@ -149,11 +149,12 @@ function tipsHTML(open, m) {
 // What sets the areas apart. danger: 1 to 4, a step for each map that is harder to get out of alive than the one before (measured in
 // docs/SYSTEMS.md §14); loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
 export const AREA = {
-  port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
+  port: { danger: 1, word: 'ふつう', loot: '収集品・土産・日用品' },
   refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療器材' },
   shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
   cape: { danger: 4, word: '極めて高い', loot: '電子部品・工具・事務用品' },
 };
+const WIDER = '<svg class="ic" viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4H20v5.5M9.5 20H4v-5.5M20 4l-6.6 6.6M4 20l6.6-6.6"/></svg>';
 const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b><b></b></i>'; };
 
 function mapCardHTML(p, m) {
@@ -169,27 +170,20 @@ function mapCardHTML(p, m) {
       '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) +
         (n ? '<span class="dp-mk">' + svg('tasks') + '<b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '</span>' : '')) + '</small></span></button>';
   }).join('');
-  const exs = (m.extracts || []).map((e, i) => '<li class="ex k-' + esc(e.kind) + '"><b class="ex-n num">' + (i + 1) + '</b>' +
-    '<span class="ex-name">' + esc(e.name) + '</span><span class="ex-k">' + esc(exKindLabel(e)) + '</span></li>').join('');
-  const zones = (m.zones || []).map((z) => '<span class="zn t' + (z.tier || 1) + '"><i class="zn-p" aria-hidden="true"><b></b><b></b><b></b></i>' + esc(z.name) +
-    ((z.tier || 1) >= 3 ? '<em>危険</em>' : '') + '</span>').join('');
-  const route = m.extracts.find((e) => e.kind === 'switch');
-  const sw = m.switches.find((s) => s.id === route?.switchId);
   return '<section class="panel dp-map" aria-label="出撃先">' +
     '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + '</div>' +
-    '<div class="dp-map-body">' + (url ? '<div class="dp-mapimg"><img src="' + url + '" alt="' + esc(m.name || '') + 'の地図" draggable="false"></div>' : '') +
-    '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div><ol class="dp-ex">' + exs + '</ol></div></div>' +
-    (sw ? '<div class="dp-route">' + svg('clock') + '<span class="ph"><b>' + esc(route.name) + '</b> ' + esc(sw.name) + 'を<wbr>起動後' + route.delay + '秒<span class="opt">で到着</span></span></div>' : '') +
-    '<div class="dp-zwrap"><div class="dp-sub">区域と危険度</div><div class="dp-zones">' + zones + '</div></div>' +
+    '<div class="dp-map-body"><div class="dp-ex-wrap" role="group" aria-label="脱出地点"><div class="dp-sub" aria-hidden="true">脱出地点</div>' + exitsHTML(m) + '</div>' +
+    '<div class="dp-look">' + (url ? '<button type="button" class="dp-mapimg" data-act="bigmap" aria-label="地図を広げる"><img src="' + url + '" alt="" draggable="false"><i class="dp-wider at-' + freeCorner(m) + '" aria-hidden="true">' + WIDER + '</i></button>' : '') +
     (() => {
       const ci = safe(() => commsIntel(p, m.id), null);
-      const wText = ci ? esc(ci.forecast) : '出るたびに変わる';
+      const wText = ci ? ph(ci.forecast.replace(/か(?=.+の見込み$)|の(?=見込み$)/g, '$&|')) : '出るたびに変わる';
       const intel = ci && ci.commsLv >= 1 ? '<div><dt>通信室</dt><dd>' + ph('受信機は' + ci.radioZone +
         (ci.commsLv >= 2 && ci.dropAt != null ? '、|物資箱は残り' + ci.dropLeftText + '頃' : '') +
         (ci.commsLv >= 3 && ci.chanceExtracts.length ? '、|' + ci.chanceExtracts.map((e) => e.name + (e.open ? 'は開放' : 'は閉鎖')).join('、|') : '')) + '</dd></div>' : '';
-      return '<dl class="dp-facts"><div><dt>危険</dt><dd>' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
+      return '<dl class="dp-facts"><div><dt>危険</dt><dd class="nb">' + danger(m.id) + AREA[m.id].word + '</dd></div><div><dt>よく出る品</dt><dd>' + ph(AREA[m.id].loot) + '</dd></div>' +
         '<div><dt>制限</dt><dd><b class="num">' + fmtTime(raidTime(m)) + '</b></dd></div><div><dt>天候</dt><dd>' + wText + '</dd></div>' + intel + '</dl>';
-    })() +
+    })() + '</div>' +
+    '<div class="dp-zwrap" role="group" aria-label="区域と危険度"><div class="dp-sub" aria-hidden="true">区域と危険度</div>' + zonesHTML(m) + '</div></div>' +
     '</section>';
 }
 
@@ -252,6 +246,38 @@ function openCheck(ctx) {
   } }).done.then(() => { if (tell) { G.profile.flags.insTold = true; App.save(); ctx.rerender(); } });
 }
 
+/**
+ * On the smallest phones the list of exits goes on below the edge of its column. It ends softly there (.cut), so that one sees that there is more.
+ * Where the exits just fit, nothing shows yet of the facts that follow them, or only the upper edge of a line: a small arrow under the column says so (.more).
+ */
+let edge = null;
+function softEnd(dp) {
+  const last = [...(dp?.querySelectorAll('.dp-ex li') || [])].at(-1), facts = dp?.querySelector('.dp-facts dt');
+  edge?.disconnect();
+  if (!last || typeof IntersectionObserver !== 'function') return;
+  edge = new IntersectionObserver(() => {
+    const end = [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
+    dp.classList.toggle('cut', last.getBoundingClientRect().bottom > end + 1);
+    dp.classList.toggle('more', facts.getBoundingClientRect().top > end - 8);
+  }, { threshold: [0, 0.5, 1] });
+  edge.observe(last); edge.observe(facts);
+}
+
+/**
+ * The large map (bigmap.js), loaded when it is asked for. It takes + and −, and the arrow keys while there is something to move, before the ring does: padnav.js, which
+ * listens from the start of the game on, leaves alone what somebody has used already.
+ */
+let chart = null;
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { if (chart?.key(e)) e.preventDefault(); }, true);
+function openMap(m) {
+  App.sfx('ui_click');
+  import('./bigmap.js').then(({ openChart }) => {
+    if (deploying || modalOpen() || !document.querySelector('#scr-hub .dp-mapimg')?.offsetParent) return;      // he has gone on while it was loading
+    const c = chart = openChart(m);
+    c.done.then(() => { if (chart === c) chart = null; });
+  }).catch((e) => { console.error('[deploy] map', e); App.toast('地図を開けなかった', 'warn'); });
+}
+
 let deploying = false, focusDive = false;
 
 export const Deploy = {
@@ -300,6 +326,7 @@ export const Deploy = {
     '</div>';
     setHTML(el, html);
     this.room(el);
+    softEnd(el.querySelector('.dp'));
     // The entry for an active file moves up above the kit. Don't leave it offscreen at the old scroll position.
     if (focusDive) {
       focusDive = false;
@@ -318,6 +345,7 @@ export const Deploy = {
     if (act === 'gostash') { ctx.goTab('stash'); return; }
     if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }
     if (act === 'coop') { if (deploying) return; App.sfx('ui_click'); showCoop(); return; }        // the raid that is about to begin would begin under the sheet
+    if (act === 'bigmap') { if (!deploying) openMap(mapById(p.flags.map, p.level)); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }

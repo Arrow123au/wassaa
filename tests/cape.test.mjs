@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TILE as T, WEATHER, XP } from '../js/config.js';
+import { TILE as T, WEATHER, XP, RAID } from '../js/config.js';
 import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { LOCKS } from '../js/data/locks.js';
@@ -60,8 +60,10 @@ test('the cape: every group of good houses has its own warden patrol; posts away
   assert.deepEqual(checkMap(cape).errors, []);
   const lost = { ...cape, aiSpawns: cape.aiSpawns.map(({ post, ...a }) => a) };
   assert.equal(checkMap(lost).errors.filter((e) => /not in\/around HQ/.test(e)).length, wardens.filter((w) => w.post).length);
-  // more enemies at the same time than anywhere else
-  for (const m of Object.values(MAPS)) if (m !== cape) assert.ok(cape.strayCap > (m.strayCap || 14), m.id);
+  // Compare the number that can be alive at once per reachable floor tile, even while only some maps have grown.
+  const density = m => (m.strayCap ?? RAID.strayCap) / checkMap(m).stats.floor;
+  const hardest = density(cape);
+  for (const m of Object.values(MAPS)) if (m !== cape) assert.ok(hardest > density(m), m.id);
 });
 
 test('the cape: outdoors nobody is more than six tiles from the next piece of cover', () => {

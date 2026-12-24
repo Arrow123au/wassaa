@@ -7,7 +7,7 @@
 //   bodyPane(session)          a pane for Session.showPane (invui.js), kept up to date by update()
 import { G } from '../core/state.js';
 import { def } from '../game/itemutil.js';
-import { bodyNow, bodyReport } from '../game/care.js';
+import { LOW, bodyNow, bodyReport } from '../game/care.js';
 import { skillSet, skilledUse } from '../game/skills.js';
 import { BODY, FX_NAMES, PARTS, bleeds, condition, destroyed, embody, heavyBleeds, mendable, needs, useScore } from '../raid/body.js';
 import { LACK } from '../raid/player.js';
@@ -106,7 +106,7 @@ const fxWords = (f) => ({ t: FX_NAMES[f.id] + ' ' + sign(f.v) + (UNIT[f.id] || '
 /** The state in a word and its tone, for the button that leads here: 「良好」「負傷」「大出血」 */
 export function stateWord(s) {
   if (s.mode === 'hub') {
-    const r = bodyReport(G.profile), dry = r.w < 40 || r.e < 40;
+    const r = bodyReport(G.profile), dry = r.w < LOW || r.e < LOW;
     return { t: r.worst === 'ok' && dry ? (r.w <= r.e ? '渇き' : '空腹') : r.label, tone: r.worst === 'ok' ? (dry ? 'light' : 'ok') : r.worst };
   }
   const n = needs(s.raid.player).filter((x) => x.id !== 'stamina')[0];

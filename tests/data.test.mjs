@@ -16,7 +16,7 @@ import {
   goodsOf, rollContainer, rollContainerGrid, rollGoods, rollGround, rollLoadout, ammoFor, packItems, loadoutItems,
 } from '../js/data/loot.js';
 import { BROKER, TRUST, offersFor, offerPrice } from '../js/data/traders.js';
-import { ALL_TASKS, TASKS, TASK_BY_ID, GOAL_TYPES, EXTRACT_NAMES, SWITCH_NAMES, goalPlace, goalText } from '../js/data/tasks.js';
+import { ALL_TASKS, TASKS, TASK_BY_ID, GOAL_TYPES, EXTRACT_NAMES, SWITCH_NAMES, exitParticle, goalPlace, goalText } from '../js/data/tasks.js';
 import { TRADER_TASKS } from '../js/data/jobs.js';
 import { TRADERS } from '../js/data/traders.js';
 
@@ -665,6 +665,8 @@ test('tasks are valid, reference real ids and form an acyclic chain', () => {
   assert.equal(goalText({ type: 'extract_via', extract: 'gate', n: 1 }, { extractName: () => 'X門' }), 'X門から脱出する');
   assert.equal(goalText({ type: 'extract_via', extract: 'train', n: 1 }, null), '最終貨物便で脱出する', 'null names must not throw');
   assert.equal(goalText({ type: 'switch', switch: 'sw_signal', n: 1 }, null), '信号所の制御盤を起動する');
+  // 「舟で脱出」, 「門から脱出」: whatever carries somebody away is in the list of js/data/tasks.js, also on the ground a map has grown by
+  for (const m of Object.values(MAPS)) for (const e of m.extracts) assert.equal(exitParticle(m.id, e.id), /(舟|船|艀|便|籠)$/.test(e.name) ? 'で' : 'から', m.name + '：' + e.name);
 });
 
 test('BETA 0.8: the jobs of the six traders', () => {

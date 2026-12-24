@@ -13,7 +13,7 @@ import { fmt, makeRng } from '../core/util.js';
 import { defaultHideout, ensureHideout, netCatch, netEligible } from './hideout.js';
 import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from './skills.js';
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
-import { bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
+import { LOW, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
@@ -794,8 +794,8 @@ export function deployNotes(p) {
   else if (!carried.some((it) => def(it).use && def(it).use.bl === 2)) out.push('大出血を止める物がない');
   const body = bodyReport(p);
   if (body.worst === 'bad') out.push(body.parts.some((q) => q.frac) ? '骨折したまま' : '重傷のまま');
-  if (body.w < 35) out.push('喉が渇いている');
-  if (body.e < 35) out.push('腹が減っている');
+  if (body.w < LOW) out.push('喉が渇いている');
+  if (body.e < LOW) out.push('腹が減っている');
   // not a vest in shreds, nor one that protects no better than the rig he wears (the better of the two takes the hits)
   const rigTier = (lo.rig && def(lo.rig).tier) || 0;
   const home = ['armor', 'backpack'].filter((k) => !lo[k] && p.stash.items.some(({ it }) => def(it).type === k && !(it.d < (def(it).dur || 0) * 0.2) && (k !== 'armor' || (def(it).tier || 0) > rigTier)));

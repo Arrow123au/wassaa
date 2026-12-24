@@ -385,8 +385,8 @@ test('he has led while the host was away, and goes just before the host is back:
     assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.6 && Math.abs(b.raid.t - w.now()) < 2.5, `${name}: ${a.raid.t.toFixed(1)} and ${b.raid.t.toFixed(1)} s after ${w.now().toFixed(1)}`);
     assert.deepEqual(w.pages.map((p) => p.co.link.seat.host).map((h, _, l) => h === l[0]), [true, true], name + ': one of them leads');
     if (away < 100) continue;
-    w.run(608 - w.now(), (p) => { if (p.raid.state !== 'play') ends[p.me] ??= w.now(); });
-    assert.ok(Math.abs(ends[0] - ends[1]) < 1 && Math.abs(ends[0] - 600) < 3, `${name}: over after ${ends} s`);
+    const limit = a.raid.timeLimit; w.run(limit + 8 - w.now(), (p) => { if (p.raid.state !== 'play') ends[p.me] ??= w.now(); });      // a wide map gives more time
+    assert.ok(Math.abs(ends[0] - ends[1]) < 1 && Math.abs(ends[0] - limit) < 3, `${name}: over after ${ends} s`);
   }
 });
 
