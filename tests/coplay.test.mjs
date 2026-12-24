@@ -12,6 +12,8 @@ import { together } from '../tools/coplay.mjs';
 const BAD = { rtt: 320, jitter: 60, loss: 1, oneLine: true, stall: 3 }, adds = (x) => assert.deepEqual(x.bad, [], `${x.map} ${x.seed}, ${x.n} people`);
 /** He is hit so that he goes down, on his own page. */
 const strike = (w, me) => { const p = w.pages[me], { raid } = p; w.page = p; raid.player.body.hp.chest = 0; raid.player.diedOf = 'chest'; raid.kill(raid.player, null); w.page = null; return raid.player.down; };
+/** Three strays stand around whoever leads, a few steps away. */
+const ambush = ({ pages: [{ raid }] }) => raid.enemies.filter((e) => !e.dead && e.faction === 'stray').slice(0, 3).forEach((e, i) => { [e.x, e.y] = raid.map.nearestFree(raid.player.x + Math.cos(i * 2) * 9 * TILE, raid.player.y + Math.sin(i * 2) * 9 * TILE, 6); });
 /** Once when it is so. */
 const once = (is, f) => { let done = false; return (w) => { if (!done && is(w)) { done = true; f(w); } }; };
 
@@ -46,16 +48,18 @@ test('what does not add up is noticed', () => {
 });
 
 test('whoever leads goes in the middle of a fight, while somebody lies there: nobody loses his kit by it, and the raid goes on', () => {
-  for (const kind of ['close', 'crash', 'quit', 'sleep', 'cut']) {
-    let world = null, fell = null, gone = false;
+  for (const kind of ['quit', 'dies', 'close', 'crash', 'tab', 'sleep', 'cut']) {
+    let world = null, met = false, fell = null, gone = null;
     const x = together('port', 539, { n: 3, fps: 30, step(w) {
-      world = w; const [h, ...others] = w.pages, t = w.now(); if (!w.pages.every((p) => p.raid)) return false;
+      world = w; const [h, ...others] = w.pages, t = w.now(); if (t < 6) return false;
+      if (!met) { met = true; ambush(w); }
       if (fell === null) { if (h.raid.stats.shots > 0 && h.raid.enemies.some((e) => !e.dead && e.brain.state === 'combat') && w.pages.every((p) => counts(p.raid.player)) && strike(w, 1)) fell = t; }
-      else if (!gone && t > fell + 1.5) { gone = true; w.befall(0, kind, 25); }
-      return (gone && t > fell + 45) || others.every((p) => p.result);
+      else if (gone === null && t > fell + 1.5) { gone = t; if (kind === 'dies') { h.raid.stats.downs = COOP.down.times; strike(w, 0); } else w.befall(0, kind, 12); }
+      return (gone !== null && t > gone + 20) || others.every((p) => p.result);
     } });
-    adds(x); assert.ok(gone, 'there was a fight');
-    const left = world.pages.slice(1).filter((p) => !p.result && !p.raid.player.dead); if (left.length) assert.equal(world.pages.slice(1).filter((p) => p.co.link.seat.leads && p.raid.world === 'own').length, 1, kind);
+    adds(x); assert.ok(gone !== null, 'there was a fight');
+    if (kind === 'dies') assert.ok(x.pages[0].state === 'dead' && world.pages[0].died < gone + 1, 'he is dead');
+    const left = world.pages.filter((p) => !p.closed && !p.result && !p.co.alone); if (left.some((p) => !p.raid.player.dead)) assert.equal(left.filter((p) => p.co.link.seat.leads && p.raid.world === 'own').length, 1, kind + ': one of them thinks for the enemies');
   }
 });
 

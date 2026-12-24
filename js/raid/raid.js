@@ -50,7 +50,7 @@ export class Raid {
     this.pace = 1;             // a guest's clock runs a little faster or slower than time does, until it goes with the host's (js/net/coraid.js)
     this.trial = !!o.trial;    // 試し歩き: nothing is at stake. Nobody attacks the people, they hurt nobody, nothing hurts them, and the end of the time is the end
     this.co = !this.trial && o.party > 1;      // several people, and it is for real. Whatever hangs on it does not exist in the raid of one
-    this.more = Object.fromEntries(['strays', 'rivals', 'wave', 'boss', 'guard'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
+    this.more = Object.fromEntries(['strays', 'wardens', 'rivals', 'wave', 'boss', 'guard'].map((k) => [k, COOP[k][this.co ? o.party : 1]]));
     this.timeLimit = o.timeLimit || this.map.def.timeLimit || RAID.timeLimit;
     this.timeLeft = this.timeLimit;
     this.paused = false;
@@ -213,11 +213,14 @@ export class Raid {
    * boxes, its weather and whoever is in it stay as they are alone. So does the entry; and they too keep away from it (constructor).
    */
   addMore(entries) {
-    const { strays, rivals } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), at = own.shuffle(this.strayPoints.slice()), [px, py] = this.start;
+    const { strays, wardens, rivals } = this.more, own = makeRng(this.seed ^ 0x2c1b3c6d), [px, py] = this.start;
     this.strayCap += strays;
-    for (let i = 0; i < strays && at.length; i++) {
-      const sp = at[i % at.length];
-      this.spawnAI('stray', sp.x * T + T / 2 + own.range(-40, 40), sp.y * T + T / 2 + own.range(-40, 40), { role: 'patrol', zone: sp.zone, spawn: sp });
+    for (const [faction, count] of [['stray', strays], ['warden', wardens]]) {         // where the others of their kind stand, one after the other
+      const at = own.shuffle((this.map.def.aiSpawns || []).filter((s) => s.faction === faction));
+      for (let i = 0; i < count && at.length; i++) {
+        const sp = at[i % at.length];
+        this.spawnAI(faction, sp.x * T + T / 2 + own.range(-40, 40), sp.y * T + T / 2 + own.range(-40, 40), { role: 'patrol', zone: sp.zone, spawn: sp });
+      }
     }
     const far = own.shuffle(entries.map(([x, y]) => [(x + 0.5) * T, (y + 0.5) * T])).filter(([x, y]) => dist2(x, y, px, py) > 900 * 900);
     for (let i = 0; i < rivals && i < far.length; i++) this.spawnAI('rival', ...far[i], { role: 'rival' });

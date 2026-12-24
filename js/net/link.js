@@ -352,7 +352,7 @@ export class Link {
   /**
    * Moves everything on to now, speaks when it is time, and gives what has happened: { type, seat, ago, … }. seat: who says so, ago: s since then,
    * as it is shown. The events of codec.js also have nth, their number with him. Besides them: shot { aim, no }, foeShot { foe, aim, target, error, mark, no }, and
-   * role { seat: the host, state } at the start and whenever that changes. After 'alone' there is nothing more.
+   * role { seat: the host, state } at the start and whenever that changes. What stands before it in the list belongs to the world of the last host. After 'alone' there is nothing more.
    * When it says 'lead' and somebody else has led so far, the game takes over every enemy as he stands in foes, whether he is gone as well: a
    * host who forgets that lets the dead stand up again on every page. foes is empty if nobody has shown me his world since I led myself: then
    * mine goes on. Not before the frame after that is the game asked for its world.
@@ -363,6 +363,8 @@ export class Link {
     if (seat.state === 'alone') return out;
     this.decide(now);
     const role = seat.state + seat.host, news = this.role !== role;
+    // Whoever is dead where the last host was is dead here at once (Foe.turn). So what that host has still said of them comes at once as well, and before anybody goes on with his world.
+    if (news) this.due = this.due.filter((x) => x.type !== 'died' || x.seat !== this.former || !out.push({ ...x, ago: Math.max(0, this.mates[x.seat].play.t - x.t) }));
     if (news) { this.role = role; out.push({ type: 'role', seat: seat.host, state: seat.state, ago: 0 }); }
     if (seat.state === 'alone') { this.stop(); return out; }
     for (const m of this.others) if (m.at !== null) m.show(m.play.time(now));

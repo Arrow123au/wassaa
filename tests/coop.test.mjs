@@ -33,7 +33,7 @@ test('more people meet more enemies in the world that is there for one', () => {
       assert.ok(r.co && !r.trial && !one.co);
       assert.deepEqual(foes(r).slice(0, base.length).map(who), base, tag + 'whoever is there alone is there, on his place and with his gear');
       assert.deepEqual([r.start, r.cond, r.signal?.radio.tx, r.supplyDropAt, r.containers.map((c) => c.grid.items.map((e) => e.it.id).join())], [one.start, one.cond, one.signal?.radio.tx, one.supplyDropAt, one.containers.map((c) => c.grid.items.map((e) => e.it.id).join())], tag + 'the world');
-      assert.deepEqual([count(more, 'stray'), count(more, 'rival'), more.length], [COOP.strays[n], COOP.rivals[n], COOP.strays[n] + COOP.rivals[n]], tag + 'so many more');
+      assert.deepEqual([count(more, 'stray'), count(more, 'warden'), count(more, 'rival'), more.length], [COOP.strays[n], COOP.wardens[n], COOP.rivals[n], COOP.strays[n] + COOP.wardens[n] + COOP.rivals[n]], tag + 'so many more');
       assert.equal(r.settled, r.spawned, tag + 'all of them are here from the start, nobody has to be told of them');
       assert.equal(r.strayCap, one.strayCap + COOP.strays[n]);
       for (const a of more) assert.ok(far(a, r.start) >= 700 && !(far(a, r.start) < 860 && r.map.raySight(...r.start, a.x, a.y)), tag + 'none near the entry, nor in sight of it: ' + Math.round(far(a, r.start)));
@@ -47,7 +47,7 @@ test('more people meet more enemies in the world that is there for one', () => {
 
 test('a walk and a raid alone have nothing of it', () => {
   const one = start('port', 11), walk = start('port', 11, { party: 4, trial: true });
-  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, RAID.strayCap]);
+  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, wardens: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, RAID.strayCap]);
   assert.equal(worldHash(one), worldHash(walk));
   one.state = 'play'; one.end('extracted', one.extracts[0]);
   for (const k of ['party', 'assists', 'near', 'helps', 'downs', 'home']) assert.ok(!(k in one.result), k);

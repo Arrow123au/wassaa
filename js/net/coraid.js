@@ -177,10 +177,12 @@ export class CoRaid {
     this.world.tellHits();
     const news = link.frame(), now = link.now;
     if (now - this.before > 1) this.listen(now);
-    for (const e of news) if (e.type === 'role') this.role(e.state);
+    const turn = news.findIndex((e) => e.type === 'role'), last = news.splice(0, Math.max(0, turn));
+    if (!raid.result) for (const e of last) this.happened(e);    // whose work the last dead of the last host were
+    if (turn >= 0) this.role(news.shift().state);
     if (!raid.result && !this.alone) {                           // (after my own end only the line goes on, until everybody has heard of it)
       for (const o of this.others) { this.fate(o, now); if (o.m.state && inRaid(o)) this.show(o, dt); }
-      for (const e of news) if (e.type !== 'role') this.happened(e);
+      for (const e of news) this.happened(e);
       if (raid.world === 'shown') this.world.show(link, dt);
     }
     this.follow(now);

@@ -3,7 +3,7 @@
 // room (copages.mjs), and message by message.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE } from '../js/config.js';
+import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
 import { autoPlace } from '../js/game/inventory.js';
@@ -182,6 +182,15 @@ test('the host goes right after he has said whose kill it was, and the one whose
   w.run(1); s.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); assert.notEqual(w.until(() => see('fall').length, 3), null); s.bot = null; s.input.state.fire = false; w.run(0.1); s.room.cut(true);
   assert.notEqual(w.until(() => see('death', 1).length, 2), null); h.on = false; h.room.leave(); w.run(4); assert.deepEqual([see('death', 0)[0].by, see('death', 1)[0].by, next.raid.world, total(s.raid)], [2, 2, 'own', 0]); s.room.cut(false); w.run(3);
   assert.deepEqual([s.raid.world, total(s.raid), total(next.raid), see('rise').length], ['shown', 1, 0, 0]);
+});
+
+test('the host falls dead in the moment in which he has said whose kill it was: whoever gets the world from him hears that before he goes on with it', () => {
+  for (const latency of [60, 160]) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency } }), i = target(w, { by: 2, hp: 60, armor: null }), see = watch(w, i), [h, next, s] = w.pages, [lead] = h.raid.party;
+    w.run(1); s.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); lead.god = false; h.raid.stats.downs = COOP.down.times;
+    w.run(4, (p) => { if (p === h && !lead.dead && see('death', 0).length) { lead.body.hp.chest = 0; h.raid.kill(lead, null); } }); assert.ok(lead.dead && !lead.down);
+    assert.deepEqual([next.raid.world, ...[0, 1, 2].map((p) => see('death', p).map((l) => l.by).join())], ['own', '2', '2', '2'], latency + ' ms'); assert.deepEqual([total(s.raid), total(next.raid), next.raid.stats.near.stray], [1, 0, 1]);
+  }
 });
 
 test('whoever takes over knows how much everybody has done, and when the next ones come', () => {
