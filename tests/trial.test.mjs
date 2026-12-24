@@ -6,10 +6,10 @@ import { clearAll, on } from '../js/core/events.js';
 import { ITEMS } from '../js/data/items.js';
 import { newItem } from '../js/game/itemutil.js';
 import { newProfile } from '../js/game/profile.js';
-import { idOf, listPrint, numberOf } from '../js/net/catalog.js';
-import { LOOK } from '../js/net/codec.js';
+import { idOf, listPrint, numberOf, throwNumber, throwOf } from '../js/net/catalog.js';
+import { EVENT_TYPES, LOOK, decode, encode } from '../js/net/codec.js';
 import { Raid } from '../js/raid/raid.js';
-import { startThrow } from '../js/raid/throw.js';
+import { showThrow, startThrow } from '../js/raid/throw.js';
 
 const DT = 1 / 30;
 const start = (o = {}) => { clearAll(); const p = newProfile(); p.flags.tutorial = false; p.level = 10; return new Raid({ mapDef: 'port', inv: p.loadout, profile: p, seed: 11, ...o }); };
@@ -28,7 +28,7 @@ test('a trial: who is shot at does not shoot back, nobody of the people is hurt 
   assert.ok(r.stats.shots > 10, 'he has fired: ' + r.stats.shots);
   assert.equal(r.stats.hits, 0); assert.ok(a.hp === hp && !a.dead);
   assert.ok(!foes(r).some((x) => x.brain.tgt === p), 'nobody turns on him');
-  const g = newItem('frag'); p.inv.pockets.items.length = 0; p.inv.pockets.items.push({ it: g, x: 0, y: 0, rot: 0 }); p.syncFromInv();
+  const g = newItem('th_frag_cast'); p.inv.pockets.items.length = 0; p.inv.pockets.items.push({ it: g, x: 0, y: 0, rot: 0 }); p.syncFromInv();
   assert.ok(startThrow(r, p, g, p.x + 60, p.y));
   for (let i = 0; i < 5 / DT; i++) { a.x = p.x + 60; a.y = p.y; r.update(DT, hands()); }
   assert.ok(a.hp === hp && p.stun <= 0, 'not even by a grenade between them');
@@ -86,6 +86,27 @@ test('what his hands do is shown and nothing comes of it', () => {
   assert.deepEqual(said, ['reload start', 'heal start']);
 });
 
+test('a shot fired on another page is heard and flies here, as often as it is told, and hurts nobody', () => {
+  const r = start({ party: 2 }), m = r.party[1], shots = []; on('shot', (e) => { if (e.a === m) shots.push(e.ang); });
+  assert.equal(m.showShot(r, 0), false, 'without a gun in his hand nothing happens');
+  m.inv.primary = newItem('ar_kestrel'); m.inv.secondary = newItem('pistol_hound'); m.syncFromInv();
+  const a = foes(r)[0], hp = a.hp; a.x = m.x + 100; a.y = m.y;
+  for (let i = 0; i < 40; i++) { assert.ok(m.showShot(r, 0.01 * i, 0)); if (i % 3 === 0) r.update(DT, hands()); a.x = m.x + 100; a.y = m.y; }
+  assert.equal(shots.length, 40); assert.ok(Math.abs(shots[39] - 0.39) < 1e-9 && a.hp === hp);
+  assert.ok(m.wclass === 'rifle' && m.showShot(r, 0, 1) && m.wi === 1 && m.wclass === 'pistol' && m.showShot(r, 0, 0) && m.wi === 0, 'with the gun he has in his hand');
+  m.sprinting = true; m.showHands('reload', DT); assert.ok(m.showShot(r, 1) && m.sprinting && !m.reload && m.aim === 1);
+  assert.ok(r.noises.some((n) => n.src === m && n.kind === 'shot')); assert.equal(r.stats.shots, 0);
+  m.dead = true; assert.equal(m.showShot(r, 0), false);
+});
+
+test('something thrown on another page flies on from where it is by now, and goes off here', () => {
+  const r = start({ party: 2 }), m = r.party[1], booms = []; on('boom', (e) => booms.push([e.kind, e.by === m, Math.round(r.t * 10)]));
+  assert.equal(showThrow(r, m, { id: 'bandage', x: m.x, y: m.y, tx: m.x, ty: m.y, fuse: 1 }), false); assert.equal(showThrow(r, m, { id: 'nothing', x: 0, y: 0, tx: 0, ty: 0, fuse: 1 }), false);
+  assert.ok(showThrow(r, m, { id: throwOf(throwNumber('th_frag_cast')), x: m.x, y: m.y, tx: m.x + 200, ty: m.y, fuse: 2 }, 0.5));
+  for (let i = 0; i < 3 / DT; i++) r.update(DT, hands());
+  assert.deepEqual(booms, [['frag', true, 15]]); assert.equal(r.thrown.length, 0);
+});
+
 test('items on the line: every one has a number that fits, and the number gives it back', () => {
   const ids = Object.keys(ITEMS), bits = LOOK.rows.find((k) => k.name === 'gun0').bits;
   assert.ok(ids.length < 2 ** bits, ids.length + ' items');
@@ -93,5 +114,11 @@ test('items on the line: every one has a number that fits, and the number gives 
   assert.equal(new Set(ids.map(numberOf)).size, ids.length);
   assert.deepEqual([numberOf(null), numberOf('nothing'), numberOf(undefined), idOf(0), idOf(ids.length + 1), idOf(-3), idOf(null)], [0, 0, 0, '', '', '', '']);
   assert.equal(numberOf(newItem('bandage')), numberOf('bandage'));
+  const kinds = ids.filter((id) => ITEMS[id].type === 'throw');
+  assert.ok(kinds.length > 90 && kinds.length <= 128 && EVENT_TYPES.includes('toss'));
+  kinds.forEach((id, i) => { assert.equal(throwNumber(id), i); assert.equal(throwOf(i), id); });
+  assert.deepEqual([throwNumber('bandage'), throwNumber(null), throwOf(-1), throwOf(kinds.length)], [-1, -1, '', '']);
+  const last = decode(encode({ me: { at: 5, x: 1, y: 1, life: 'up' }, follow: { host: 0, term: 1, raid: 0 }, events: { first: 0, list: [{ type: 'toss', at: 1, kind: kinds.length - 1, foe: null, x: 1, y: 1, tx: 9, ty: 9, fuse: Math.max(...kinds.map((id) => ITEMS[id].fuse || 0)) }] } })).events.list[0];
+  assert.equal(throwOf(last.kind), kinds.at(-1)); assert.ok(Math.abs(last.fuse - Math.max(...kinds.map((id) => ITEMS[id].fuse || 0))) < 0.03);
   assert.match(listPrint(), /^[0-9a-z]{4,8}$/); assert.equal(listPrint(), listPrint());
 });

@@ -106,6 +106,18 @@ export function finishThrow(raid, a) {
   emit('toss', { a, phase: 'out', it, kind: d.kind });
 }
 
+/** Something that `by` has thrown on another page, `ago` s since then: o = { id: the item, x, y, tx, ty, fuse }. It flies and goes off here as well. */
+export function showThrow(raid, by, o, ago = 0) {
+  const d = def(o.id);
+  if (d.type !== 'throw') return false;
+  const fly = Math.max(0.22, Math.hypot(o.tx - o.x, o.ty - o.y) / SPEED);
+  by.toss = null;
+  raid.thrown.push({ id: _id++, d, kind: d.kind, x: o.x, y: o.y, sx: o.x, sy: o.y, tx: o.tx, ty: o.ty, t: Math.max(0, ago), fly, fuse: o.fuse, by, landed: false });
+  raid.emitNoise(by.x, by.y, 130, 'throw', by);
+  emit('toss', { a: by, phase: 'out', it: null, kind: d.kind });
+  return true;
+}
+
 /** Everything thrown and everything it left behind, one step on. */
 export function updateThrown(raid, dt) {
   for (let i = raid.thrown.length - 1; i >= 0; i--) {

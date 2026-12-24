@@ -414,6 +414,23 @@ export class Actor {
     return true;
   }
 
+  /**
+   * A shot that has been fired on another page: the same gun, sound and picture, and a round that flies here as well. Where he hits is decided over
+   * there (combat.js), so nothing depends on where exactly it goes. wi: which of his guns, aim: where it pointed. Not twice in one frame of his.
+   */
+  showShot(raid, aim, wi = this.wi) {
+    const w = this.weapons[wi];
+    if (this.dead || !w) return false;
+    if (wi !== this.wi) { this.wi = wi; this.refreshLook(); }
+    this.reload = this.heal = this.toss = this.swap = null; this.jams.delete(w);       // whoever shoots does nothing else with his hands
+    const d = gunDef(w), ran = this.sprinting;
+    if (!w.ld?.a || !(w.ld.n > 0)) w.ld = { a: w.ld?.a || defaultAmmo(d.caliber), n: d.mag || 1 };      // what it is loaded with nobody has said
+    this.aim = aim; this.sprinting = false; this.fireCd = this.bloom = 0;
+    const shot = this.tryFire(raid);
+    this.sprinting = ran; this.wantReload = false;
+    return shot;
+  }
+
   /** Ammo of a caliber available to this actor (player only; AI has infinite reserve). */
   ammoCount(caliber) {
     if (this.infiniteAmmo) return 999;
