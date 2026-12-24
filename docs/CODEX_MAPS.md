@@ -39,7 +39,7 @@
 | テスト | `tests/map_*.test.mjs`、`tests/cape.test.mjs`、`alpha06`・`beta09`・`signal`・`supply`・`sim`・`ai` の期待値（§10）、新しい `tests/mapwide.test.mjs` と `tests/fixtures/core_*.json` |
 | 文書ほか | `docs/SPEC.md` §3.7、`docs/SYSTEMS.md` §14 の表、`docs/HANDOFF.md`、`index.html`（js を足したとき `node tools/preload.mjs` が書く） |
 
-**さわらない**（同時に別の作業が進んでいる）：`js/raid/*`、`js/core/*`、`js/ui/*`、`js/world/*`、`css/*`、`js/render/render.js`、`js/config.js`、`js/main.js`、`js/game/profile.js`、`js/data/cat/*`、`js/data/items.js`、`dexpages.js`、`barter.js`、`loot.js`、`js/render/ico_*.js`、`plates.js`。`js/data/locks.js`、`dives.js`、`tasks.js`、`signals.js` も変えない（もとの地区の座標で名指ししている）。変えないと進めないと分かったら、手を止めてプルリクエストに理由を書く。
+**さわらない**（同時に別の作業が進んでいる）：`js/raid/*`、`js/net/*`、`js/core/*`、`js/ui/*`、`js/world/*`、`css/*`、`js/render/render.js`、`js/config.js`、`js/main.js`、`js/game/profile.js`、`js/data/cat/*`、`js/data/items.js`、`dexpages.js`、`barter.js`、`loot.js`、`js/render/ico_*.js`、`plates.js`。`js/data/locks.js`、`dives.js`、`tasks.js`、`signals.js` も変えない（もとの地区の座標で名指ししている）。変えないと進めないと分かったら、手を止めてプルリクエストに理由を書く。
 
 ## 4. 動かしてはいけないもの
 
@@ -429,6 +429,7 @@ cross  [114,18,12,4]      =   北の吊り橋の東半分
 | `tests/map_refinery.test.mjs`、`map_shipyard.test.mjs`、`alpha06`、`beta09`、`cape` | 大きさ、地区・脱出地点の一覧、箱の内訳（もとの地区の内訳は `core` の中だけを数えて残す）、`strayCap`、敵の人数。`RAID.strayCap` で比べている所は、マップの値を使う |
 | `tests/map_shipyard.test.mjs`、`alpha06`、`map_refinery`、`signal` の `findPath` | `maxNodes: w * h` を足す |
 | `tests/cape.test.mjs` | 敵の数の比べ方（8.4。**港の1本目で直す**）。鴎崎では、常時の脱出地点が2つ（どちらも入口から60マス以上）になる |
+| `tests/party.test.mjs` | 2〜4人のレイドが、どのページでも同じ世界になるか。4枚のマップをそのまま使うので、広げたマップも確かめられる。決まりは変えない。決まった種（`start('port', 4)` など）の地形や置き場所に頼る項が落ちたときだけ、種か距離を合わせる |
 
 `AGENTS.md` のテストの表を、すべて実行する。`tests/hudlayout.mjs`、`hub.e2e.mjs`、`node tools/smoke.mjs --shots` では、地図の画面で名前と脱出地点が重ならずに読めることを画像でも見る。
 
