@@ -9,7 +9,7 @@ import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
 export const PROTOCOL = 1;
-export const roomName = (code) => 'fl' + PROTOCOL + '-' + code;
+export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
   let h = 0x811c9dc5;

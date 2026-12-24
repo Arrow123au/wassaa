@@ -30,6 +30,7 @@
 //
 // NOTHING that comes in is trusted: read() lets through what can be true, and the rest is as if it had not been said.
 import { PROTOCOL, roomName, cleanName, decode } from './codec.js';
+import { deadBy } from './room.js';
 
 export const MOST = 4;                                           // people in a room
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ', DIGITS = '23456789';  // without I L O 0 1: a code is read aloud and typed in
@@ -62,12 +63,13 @@ export class Lobby {
     this.self = { id: '', n: cleanName(name), d: d ? 1 : 0, q: maps.reduce((q, m, i) => (open.includes(m) ? q | 1 << i : q), 0), mk: 0, r: false, i: null, born: 0, heard: 0, raid: false, no: null };
     this.state = 'list';                                         // list, make or enter (at the door), room, raid, end
     this.note = null;                                            // { what, who: [names] }: what has gone wrong last
-    this.map = open[0]; this.turn = 0; this.said = new Map(); this.last = now(); this.dead = false;
+    this.map = open[0]; this.turn = 0; this.said = new Map(); this.last = now();
+    this.dead = ''; this.met = false;                            // why there is no line any more (deadBy); has there ever been one
     this.clear();
-    this.off = lobby.onPeers(() => this.tick(), () => { this.dead = true; });
+    this.off = lobby.onPeers(() => this.tick(), (e) => { this.dead = deadBy(e); });
   }
   clear() {
-    this.room = null; this.named = false; this.code = ''; this.people = new Map(); this.offRoom = null;
+    this.room = null; this.named = this.lost = false; this.code = ''; this.people = new Map(); this.offRoom = null;      // lost: the platform has closed the room
     this.top = 0;                                                // the highest claim ever seen here
     this.ask = this.ans = this.x = this.y = null;                // my question, the answer that binds me, my signal, my reason
     this.walk = this.orphan = this.crowd = this.found = null;    // how the last walk was; since when: no maker, too many, somebody behind the door
@@ -155,7 +157,7 @@ export class Lobby {
     there.then(({ room, named }) => {
       if (turn !== this.turn || this.state === 'end') { if (named) hush(room.leave()); return; }                  // I have gone away meanwhile
       this.room = room; this.named = named; this.since = this.now();
-      if (named) this.offRoom = room.onPeers(() => this.tick(), () => { this.dead = true; });
+      if (named) this.offRoom = room.onPeers(() => this.tick(), () => { if (this.room === room) this.lost = true; });
       this.tick();
     }, () => { if (turn === this.turn) this.leave('line'); });
   }
@@ -198,6 +200,8 @@ export class Lobby {
     const t = this.now(), gap = t - this.last;
     this.last = t;
     if (this.state === 'end') return;
+    this.met ||= this.lobby.connected();
+    if (this.lost && this.state !== 'raid') { this.leave('line'); return; }      // after a cut it could not get me back in: whoever wants to can enter again
     // It was I who has slept, not they who were silent
     if (gap > NAP) { for (const p of this.people.values()) p.heard += gap; this.orphan = this.crowd = null; }
     if (this.state === 'make' || this.state === 'enter') this.door(t);
@@ -347,7 +351,7 @@ export class Lobby {
   }
 
   view() {
-    const t = this.now(), { state, code, note, walk, self: me } = this, line = this.dead ? 'dead' : (this.room || this.lobby).connected() ? 'ok' : 'cut';
+    const t = this.now(), { state, code, note, walk, self: me } = this, line = this.dead || ((this.room || this.lobby).connected() ? 'ok' : this.met ? 'cut' : 'wait');
     if (state !== 'room') return { state, code, note, line, rooms: state === 'list' ? this.rooms() : [] };
     const crew = this.crew(t), lead = this.maker(crew), map = lead === me ? this.map : (lead && lead.m) || '';
     return {

@@ -235,7 +235,8 @@ test('a call sign is plain text of at most eight letters', () => {
 });
 
 test('the name of the room and the sum of the items tell different versions apart', () => {
-  assert.equal(roomName('K7QM'), `fl${PROTOCOL}-K7QM`);
+  assert.equal(roomName('K7QM'), `fl${PROTOCOL}-k7qm`);
+  for (const code of ['A2AA', 'Z9ZZ', 'K7RM']) assert.match(roomName(code), /^[a-z0-9][a-z0-9_.-]{0,47}$/, 'what the platform allows');
   const a = fingerprint(['knife', 'rope', 'lamp']);
   for (const other of [['rope', 'knife', 'lamp'], ['knife', 'rope'], ['kniferope', 'lamp'], ['knife', 'rope', 'lamp', ''], []]) assert.notEqual(fingerprint(other), a);
   assert.equal(fingerprint(['knife', 'rope', 'lamp']), a);

@@ -73,12 +73,21 @@ test('what is sent stays far below the limit, also in a full house', () => {
   for (const r of rooms) { const s = JSON.stringify(r.peers()[0].presence).length; assert.ok(s > 280 && s < 900, s + ' bytes'); }
 });
 
+test('why there is no line any more', () => {
+  const clock = handClock(), bus = memoryBus(), out = makeRoom({ bus, clock, peer: 'a', net: { deny: true } }), a = new LineTest(out, clock.now), room = makeRoom({ bus, clock, peer: 'b' }), b = new LineTest(room, clock.now);
+  clock.run(100);
+  assert.deepEqual([a.dead, b.dead], ['barred', undefined]);
+  room.shut('revoked');
+  assert.equal(b.dead, 'dead');
+});
+
 test('no line outside claude.ai; the lobby where named rooms are refused', async () => {
   assert.equal(lineThere(), false); assert.equal(await openLobby(), null);
   const clock = handClock(), bus = memoryBus(), lobby = makeRoom({ bus, clock, peer: 'a', net: { named: false } });
   assert.deepEqual(await joinNamed(lobby, 'x'), { room: lobby, named: false });
   const other = makeRoom({ bus, clock, peer: 'b' }), got = await joinNamed(other, 'x');
   assert.equal(got.named, true); assert.equal(got.room.name, 'x'); assert.equal(myPeer(got.room), 'b');
+  assert.equal((await joinNamed(other, 'x')).room, got.room); assert.equal((await joinNamed(other, 'X')).named, false, 'a name that the platform does not allow');
   globalThis.window = { claude: { use: async () => null } };
   assert.equal(lineThere(), true); assert.equal(await openLobby(), null);
   globalThis.window = { claude: { use: async (n) => (n === 'room' ? lobby : null) } };

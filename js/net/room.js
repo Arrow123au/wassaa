@@ -23,5 +23,8 @@ export async function joinNamed(lobby, name) {
   try { return { room: await lobby.join(name), named: true }; } catch (e) { return { room: lobby, named: false }; }
 }
 
+/** Why the line is dead, from the one error that a listener ever hears: 'barred' where the platform has never let this person in, and a reload would not help. */
+export const deadBy = (e) => (e && e.code === 'not_granted' ? 'barred' : 'dead');
+
 /** The label the platform gave this page, '' until it has answered. */
 export const myPeer = (room) => (room.peers().find((p) => p.sameTab) || {}).peer || '';

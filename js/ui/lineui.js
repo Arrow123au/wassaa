@@ -23,7 +23,9 @@ export async function showLine() {
   const box = s.root.querySelector('.lnt');
   let test = null, room = null, named = false, beat = 0, draw = 0, over = false;
   const show = (html) => { if (box.innerHTML !== html) box.innerHTML = html; };
+  const barred = () => show('<p class="lnt-say" role="status">' + tx('この開き方では使えない。claude.ai にログインして、招待された人として開く。') + '</p>');
   const paint = () => {
+    if (test.dead === 'barred') { barred(); return; }
     const r = test.report(), all = r.others, most = Math.min(...all.map((o) => o.secs)), left = Math.ceil(GOOD.after - most);
     const say = r.dead ? '回線が切れた。ページを開き直す' : !all.length ? '相手を待っている…' : left > 0 ? '確かめている… 残り ' + left + ' 秒' : '開いているあいだ、確かめ続ける';
     show('<p class="lnt-say" role="status">' + ph(say) + '</p>' + all.map(row).join('') + all.filter((o) => VERDICT[o.verdict]).slice(0, 1).map((o) => '<p class="lnt-end ' + o.verdict + '">' + tx(VERDICT[o.verdict][1] + '。') + '</p>').join('') +
@@ -34,7 +36,7 @@ export async function showLine() {
   s.done.then(end);
   const lobby = await openLobby();
   if (over) return;
-  if (!lobby) { show('<p class="lnt-say" role="status">' + tx('この開き方では使えない。claude.ai にログインして、招待された人として開く。') + '</p>'); await s.done; return; }
+  if (!lobby) { barred(); await s.done; return; }
   ({ room, named } = await joinNamed(lobby, 'fogline-line'));
   test = new LineTest(room, () => performance.now(), deviceKind());
   if (over) { end(); return; }

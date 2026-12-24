@@ -223,6 +223,15 @@ async function touch(check) {
   await c.evaluate(() => { window.__fog.G.profile.stats.raids = 1; window.__fog.Screens.refresh(); }); await c.tap('.dp-coop');
   check(await says(c, /この開き方では使えない/) && await c.locator('.coop button').count() === 1, 'no line: it says why, and offers nothing else');
   await shot(c, 'looks-barred'); await shy.close();
+  // a line there is, but not for this person: signed out, or not invited. And one that is still on its way, as in every page that has just opened
+  for (const net of [{ deny: true }, { late: 2500 }]) {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }); await cx.addInitScript({ content: inBrowser(net) + HELP });
+    const e = await open(cx, 390, 844);
+    await e.tap('.dp-coop'); await e.waitForSelector('.coop');
+    if (net.deny) check(await says(e, /この開き方では使えない.*招待してもらい/) && await e.locator('.coop button').count() === 1, 'a line, but not for him: the same words, and not that he should reload');
+    else check(await says(e, /つないでいる/) && await e.locator('.coop [data-act="make"]').isDisabled() && await says(e, /いまは開いている部屋がない/) && !(await e.locator('.coop').innerText()).includes('つな') && !(await e.locator('.coop [data-act="make"]').isDisabled()), 'the line is on its way: it says so, and then there is one');
+    await cx.close();
+  }
 }
 
 // ------------------------------------------------------------------ keys and pad

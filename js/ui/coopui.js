@@ -184,7 +184,7 @@ const NOTE = {
 const whom = (n) => (n.mine ? 'この端末' : folk(n.who));
 const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"') + '>' + svg(sign) + ph(text) + '</p>';
 /** Above everything else: the line itself, or what has gone wrong last. */
-const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.line === 'cut' && v.state !== 'room' ? lineHTML('clock', 'つなぎ直している…')
+const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.state !== 'room' && (v.line === 'cut' || v.line === 'wait') ? lineHTML('clock', v.line === 'cut' ? 'つなぎ直している…' : 'つないでいる…')
   : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note, v.lead)) : '');
 const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
 
@@ -208,7 +208,9 @@ function walkHTML(w) {
 /** Three pictures, each a frame that stays and the parts in it that change. */
 function draw() {
   if (!s || !s.root) return;
-  const box = s.root.firstElementChild, v = lobby && lobby.view(), kind = !lobby ? 'wait' : v.state === 'room' ? 'room' : 'list', fresh = kind !== shown, on = document.activeElement;
+  const box = s.root.firstElementChild, v = lobby && lobby.view();
+  if (v && v.line === 'barred') barred = true;                   // the platform had a line, but not for this person
+  const kind = !lobby || barred ? 'wait' : v.state === 'room' ? 'room' : 'list', fresh = kind !== shown, on = document.activeElement;
   if (fresh) { shown = kind; box.className = 'co co-' + kind; box.innerHTML = FRAME[kind](); box._parts = {}; }
   if (kind === 'room') tell(v); else last = null;
   for (const [sel, html] of Object.entries(PARTS[kind])) part(box, sel, html(v));
@@ -249,7 +251,7 @@ const FIRST = ' data-padfirst';                                  // where the ri
 
 const SHUT = { full: '満員', out: '出撃中', version: '版が違う' };
 function roomsHTML(v) {
-  if (!v.rooms.length) return '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
+  if (!v.rooms.length) return v.line === 'wait' ? '' : '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
   return v.rooms.map((r) => '<button type="button" class="co-entry' + (r.state === 'open' ? '' : ' off') + '" data-act="enter" data-v="' + r.code + '"' + (r.state === 'open' && v.state === 'list' ? '' : ' disabled') + '><span><b><bdi>' + esc(r.name || NAMELESS) + '</bdi> <span class="nb">の部屋</span></b><small>' +
     (r.state === 'version' ? ph('どちらもページを|開き直す') : ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('');
 }

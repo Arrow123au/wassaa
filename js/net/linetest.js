@@ -2,7 +2,7 @@
 // Every page sets its presence RATE times a second, about as large as the host of a raid will send it. It numbers what it sends and
 // tells everybody the last number it heard from them and how long ago that was: from that each page has the time there and back
 // without comparing clocks. No timers and no screen here (js/ui/lineui.js), so that tests/line.test.mjs can run it on a clock of its own.
-import { myPeer } from './room.js';
+import { deadBy, myPeer } from './room.js';
 
 export const RATE = 12;                                          // updates a second
 const SIZE = 280, GAP = 1000, MOST = 8, KEEP = 400;              // letters of ballast; ms of silence that count as a break; others answered; samples kept
@@ -24,7 +24,7 @@ export class LineTest {
     this.room = room; this.now = now; this.kind = kind;
     this.n = 0; this.sentAt = new Map(); this.others = new Map(); this.away = false; this.refused = 0; this.t0 = now();
     this.ballast = 'x'.repeat(SIZE);
-    this.off = room.onPeers((c) => this.hear(c.peers), () => { this.dead = true; });
+    this.off = room.onPeers((c) => this.hear(c.peers), (e) => { this.dead = deadBy(e); });
   }
 
   /** Say something: called RATE times a second. */

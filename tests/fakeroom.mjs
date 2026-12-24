@@ -8,11 +8,15 @@
  * net, one way: latency ms, jitter ms on average on top (exponential), loss 0..1, stall: share of the messages that hang for about stallMs
  * oneLine: everything a page hears comes in one behind the other, so what hangs holds up the words of all others as well. Otherwise it holds up
  * only the same sender's, as if there were a line for every two pages. Which of the two is more like the real room nobody has measured yet.
+ * late: ms until the platform answers, as when a page has just opened: until then there is no connection and nobody here, not even I. A named room is
+ * entered only after as long again. deny: this person may not be connected: every listener hears not_granted once, and every call is refused with it.
  */
 export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'viewer', rand = Math.random, net = {} }) {
-  const n = { latency: 80, jitter: 0, loss: 0, stall: 0, stallMs: 300, oneLine: false, named: true, ...net }, others = new Map(), subs = new Set(), cons = new Set(), due = new Map();
+  const n = { latency: 80, jitter: 0, loss: 0, stall: 0, stallMs: 300, oneLine: false, named: true, late: 0, deny: false, ...net }, others = new Map(), subs = new Set(), cons = new Set(), fails = new Set(), rooms = new Map(), due = new Map();
   const stats = { sent: 0, bytes: 0, max: 0, refused: 0, heard: 0, heardBytes: 0 };
-  let mine = {}, dirty = false, waiting = false, online = true, silent = false, alive = true, last = -1e9, me = null;
+  const err = (code) => Object.assign(new Error(code), { code });
+  let mine = {}, dirty = false, waiting = false, online = !n.deny && !(n.late && !name), silent = false, alive = true, last = -1e9, me = null, over = n.deny ? 'not_granted' : '';
+  let answered = online;                                         // has the platform ever told this page who is here
   const post = (m) => { if (alive && online && !silent) bus.post({ room: name, peer, guest, kind, ...m }); };
   const self = () => (me = me && me.presence === mine ? me : Object.freeze({ peer, by: null, isMe: true, sameTab: true, kind, guest, presence: mine, updatedAt: last }));
   const tell = () => { for (const f of [...subs]) f({ peers: api.peers(), joined: [], left: [], updated: [] }); };
@@ -41,26 +45,44 @@ export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'v
   const api = {
     name, stats,
     async presence(patch) {
+      if (over || !alive) throw err(over || 'invalid_argument');
       const next = { ...mine, ...patch };
       for (const k of Object.keys(next)) if (next[k] === null) delete next[k];
-      if (size(JSON.stringify(next)) > 4096) { stats.refused++; throw Object.assign(new Error('too large'), { code: 'invalid_argument' }); }
+      if (size(JSON.stringify(next)) > 4096) { stats.refused++; throw err('invalid_argument'); }
       mine = next; dirty = true;
       if (!waiting) { waiting = true; clock.after(Math.max(0, last + 33 - clock.now()), flush); }
     },
-    async emit() { throw Object.assign(new Error('not permitted'), { code: 'not_permitted' }); },          // a viewer may not
-    peers: () => Object.freeze([self(), ...others.values()]),
-    onPeers(f) { subs.add(f); clock.after(0, () => { if (subs.has(f)) f({ peers: api.peers(), joined: api.peers(), left: [], updated: [] }); }); return () => subs.delete(f); },
+    async emit() { throw err(over || 'not_permitted'); },        // a viewer may not
+    peers: () => Object.freeze(answered ? [self(), ...others.values()] : []),
+    onPeers(f, fail = () => {}) {
+      if (over) { clock.after(0, () => fail(err(over))); return () => {}; }
+      subs.add(f); fails.add(fail);
+      clock.after(0, () => { if (subs.has(f)) f({ peers: api.peers(), joined: api.peers(), left: [], updated: [] }); });
+      return () => { subs.delete(f); fails.delete(fail); };
+    },
     on: () => () => {},
     connected: () => online,
     onConnection(f) { cons.add(f); clock.after(0, () => f(online)); return () => cons.delete(f); },
-    async join(room) { if (!n.named) throw Object.assign(new Error('no'), { code: 'not_permitted' }); return makeRoom({ bus, clock, peer, name: room, guest, kind, rand, net }); },
-    async leave() { post({ k: 'bye' }); alive = false; subs.clear(); },
+    async join(room) {
+      if (over) throw err(over);
+      if (typeof room !== 'string' || !/^[a-z0-9][a-z0-9_.-]{0,47}$/.test(room)) throw err('invalid_argument');
+      if (!n.named) throw err('not_permitted');
+      if (n.late) await new Promise((r) => clock.after(n.late, r));
+      let r = rooms.get(room);                                   // whoever is in it already gets the same object
+      if (!r || !r.open()) rooms.set(room, r = makeRoom({ bus, clock, peer, name: room, guest, kind, rand, net }));
+      return r;
+    },
+    open: () => alive && !over,
+    async leave() { post({ k: 'bye' }); alive = false; subs.clear(); fails.clear(); },
     /** for tests: the connection of this page is gone, or back. unseen: nothing gets through any more, and the room does not notice */
     cut(gone, unseen = false) {
       if (silent || (gone && unseen)) silent = gone; else { online = !gone; for (const f of cons) f(online); }
       if (!gone) post({ k: 'p', j: JSON.stringify(mine) });
     },
+    /** … and the platform has ended it for this page, for a reason that every listener hears once */
+    shut(code) { post({ k: 'bye' }); over = code; online = false; others.clear(); const l = [...fails]; subs.clear(); fails.clear(); for (const f of l) f(err(code)); },
   };
+  if (n.late && !name && !over) clock.after(n.late, () => { answered = online = true; post({ k: 'p', j: JSON.stringify(mine) }); for (const f of [...cons]) f(true); tell(); });
   post({ k: 'p', j: '{}' });
   return api;
 }

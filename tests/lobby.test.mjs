@@ -92,6 +92,54 @@ both('somebody makes a room, the others see it in the list and go in by its code
   assert.ok(o.named === (a.lobby.room !== a.room), 'the room is one of its own, or the lobby');
 });
 
+test('a page that has just opened: the platform answers only after a while', async () => {
+  const t = town({ net: { late: 900 } }), [a, b] = ['a', 'b'].map((id) => t.page(id));
+  await t.run(500);
+  assert.deepEqual([a.view().line, a.view().rooms], ['wait', []], 'no line yet, which is not the same as one that has gone');
+  await t.run(700);
+  assert.equal(a.view().line, 'ok');
+  a.lobby.create('port');
+  await t.run(4000);
+  assert.deepEqual([a.view().state, a.view().line, b.view().rooms.length], ['room', 'ok', 1]);
+  b.lobby.enter(a.lobby.code);
+  await t.run(4000);
+  assert.deepEqual([a, b].map((p) => [p.view().state, p.view().places.length]), [['room', 2], ['room', 2]]);
+  a.room.cut(true);
+  await t.run(200); a.lobby.leave(); await t.run(200);
+  assert.equal(a.view().line, 'cut', 'and now it has gone');
+});
+
+test('whoever the platform does not let in hears that, and not that he should reload the page', async () => {
+  const t = town(), a = t.page('a', { net: { deny: true } }), b = t.page('b');
+  await t.run(500);
+  assert.equal(a.view().line, 'barred');
+  b.room.shut('revoked');
+  await t.run(500);
+  assert.equal(b.view().line, 'dead');
+});
+
+test('the platform closes a room of its own for one page: he is back at the list, and can enter again', async () => {
+  const { pages: [a, b, c], run, code } = await together(3);
+  b.lobby.room.shut('limit_reached');
+  await run(400);
+  assert.deepEqual([b.view().state, b.view().note, b.view().line], ['list', { what: 'line' }, 'ok']);
+  assert.equal(a.view().places.length, 2);
+  b.lobby.enter(code);
+  await run(3000);
+  assert.deepEqual([a, b, c].map((p) => p.view().places.length), [3, 3, 3]);
+});
+
+test('… and during a walk he plays on, and hears of it afterwards', async () => {
+  const { pages, run } = await together(2), [a, b] = pages;
+  b.lobby.ready(true); await run(600); a.lobby.go(); await run(3000);
+  assert.deepEqual(states(pages), ['raid', 'raid']);
+  b.lobby.room.shut('upstream_error');
+  await run(3000);
+  assert.equal(b.lobby.state, 'raid');
+  b.home(); await run(500);
+  assert.deepEqual([b.view().state, b.view().note], ['list', { what: 'line' }]);
+});
+
 both('a code that nobody has', async (o) => {
   const t = town(o), a = t.page('a');
   a.lobby.enter('k7qm'); assert.deepEqual([a.view().state, a.view().note], ['list', { what: 'code' }]);
