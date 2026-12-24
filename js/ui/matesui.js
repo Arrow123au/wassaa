@@ -22,11 +22,13 @@ export const seatCol = (a) => SEATS[a.seat & 3];
 /** What he is called here: his call sign, or 同業者1 to 同業者4. */
 export const callName = (a) => a.name || '同業者' + seatNo(a);
 
+/** What is looked up with a word from elsewhere: a table that knows its own words and no others ('constructor'). */
+const table = (o) => Object.assign(Object.create(null), o);
 const FINE = { k: '', w: '' };
 const DEAD = { k: 'gone dead', w: '力尽きた' }, OUT = { k: 'gone', w: '脱出した' }, QUIT = { k: 'gone', w: '抜けた' };
 const DOWN = { k: 'down', w: '倒れた' }, SILENT = { k: 'far', w: '通信待ち' }, AWAY = { k: 'far', w: '離席中' }, PARTED = { k: 'gone', w: '通信切れ' };
 const busy = (w) => ({ k: 'busy', w });
-const DOING = { heal: busy('手当て中'), search: busy('漁り中'), unlock: busy('解錠中'), help: busy('救助中'), radio: busy('受信中'), exit: busy('脱出中'), away: AWAY };
+const DOING = table({ heal: busy('手当て中'), search: busy('漁り中'), unlock: busy('解錠中'), help: busy('救助中'), radio: busy('受信中'), exit: busy('脱出中'), away: AWAY });
 /** The most important thing there is to say about him. What cannot change any more comes first. */
 function stateOf(m) {
   const a = m.a;
@@ -89,14 +91,14 @@ function mateOf(a) {
 }
 
 /* ------------------------------------------------------------------------------------------------ lines */
-const STATUS = { down: 'life', up: 'life', dead: 'life', out: 'life', quit: 'life', away: 'here', back: 'here', lost: 'line', found: 'line' };
+const STATUS = table({ down: 'life', up: 'life', dead: 'life', out: 'life', quit: 'life', away: 'here', back: 'here', lost: 'line', found: 'line' });
 const LAST = new Set(['dead', 'out', 'quit']);            // after these nothing more is told of him
-const SAY = {
+const SAY = table({
   down: ['が倒れた', 'bad'], up: ['が起き上がった', 'good'], dead: ['が力尽きた', 'bad'], quit: ['が途中で抜けた', 'info'],
   out: [(e) => 'が脱出した' + (raid.extracts?.some((x) => x.name === e.exit) ? '（' + e.exit + '）' : ''), 'good'],
   away: ['が離席した', 'info'], back: ['が戻った', 'info'], lost: ['との通信が切れた', 'warn'], found: ['との通信が戻った', 'info'],
   switch: [(e) => 'が' + (e.s?.name || '制御盤') + 'を起動した', 'info'], pay: ['が通過料を支払った', 'info'], vault: ['が保管庫を開けた', 'info'], lock: ['が鍵を開けた', 'info'],
-};
+});
 const HARD = new Set(['down', 'dead', 'lost']);           // these stand under the clock, the others in the quiet feed
 
 /** What he opened, set going or paid for: the thing itself where there is one. */
@@ -162,7 +164,6 @@ function updateRow(m, p) {
     m.st = st;
     m.row.className = 'mt-row' + (st.k ? ' ' + st.k : '');
     m.say.textContent = st.w;
-    if (gone(a)) return;
   }
   if (gone(a)) return;
   const f = shareOf(a), q = a.down ? 0 : Math.round(f * 200), low = f < LOW;
@@ -259,6 +260,7 @@ function updatePin(m, p, cam, live) {
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
 const BODY = 21, TAG_H = 9;                               // px of the world a figure takes up to every side of him; half the height of a tag
+const FOE_MARK = 42;                                      // px over an enemy's head that belong to the mark of his alarm (render.js)
 /** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */
 function costOf(i, up, cam, p) {
   const m = mates[i], a = m.a, z = cam.zoom, off = BODY + 13 / z, y = up ? a.y - off : a.y + off, half = m.wide / 2 + 12, hw = half / z, hh = TAG_H / z;
@@ -266,7 +268,10 @@ function costOf(i, up, cam, p) {
   let n = (up ? a.y - p.y > 14 : p.y - a.y > 14) ? 1 : 0;   // rather not between him and the runner
   if (over(p, 13)) n += 4;
   if (env.control((a.x - cam.x) * z + cam.vw / 2, (y - cam.y) * z + cam.vh / 2, half, TAG_H)) n += 5;
-  for (const o of raid.actors) if (o !== a && o !== p && o.seenByPlayer && !o.dead && over(o, 13)) n += o.kind === 'player' ? 3 : 6;
+  for (const o of raid.actors) {
+    if (o === a || o === p || !o.seenByPlayer || o.dead) continue;
+    if (o.kind === 'player') { if (over(o, 13)) n += 3; } else if (Math.abs(o.x - a.x) < hw + 13 && y - o.y < hh + 13 && y - o.y > -14 - FOE_MARK / z) n += 6;
+  }
   for (let j = 0; j < i; j++) {
     const o = mates[j], oy = o.tagUp ? o.a.y - off : o.a.y + off;
     if (o.shown && Math.abs(o.a.x - a.x) < hw + (o.wide / 2 + 12) / z && Math.abs(oy - y) < 2 * hh) n += 4;
@@ -289,7 +294,8 @@ function inTheWay(cam, x, y, hw) {
   if (env.control(x, y, hw, TAG_H)) return true;
   for (const o of raid.actors) {
     if (o.kind === 'player' || o.dead || !o.seenByPlayer) continue;
-    if (Math.abs((o.x - cam.x) * z + cam.vw / 2 - x) < hw + 16 && Math.abs((o.y - cam.y) * z + cam.vh / 2 - y) < 32) return true;
+    const dy = y - ((o.y - cam.y) * z + cam.vh / 2);
+    if (Math.abs((o.x - cam.x) * z + cam.vw / 2 - x) < hw + 16 && dy < 32 && dy > -14 * z - FOE_MARK) return true;
   }
   return false;
 }
