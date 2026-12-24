@@ -29,7 +29,7 @@ import { itemCard } from './itemui.js';
 import { trustNews } from './shopui.js';
 import { hours, woundText } from './careui.js';
 import { exitsHTML, freeCorner, minimapURL, zonesHTML } from './mapui.js';
-import { coopRow, showCoop } from './coopui.js';
+import { coopRow, holdCoop, inRoom, showCoop } from './coopui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
 
@@ -408,11 +408,16 @@ export const Deploy = {
     }
     if (act === 'deploy') {
       if (deploying) return;
-      deploying = true;
-      const hold = (yes) => { for (const b of document.querySelectorAll('.dp-go, .dp-coop:not(.early)')) b.disabled = yes; };   // the pane may have been redrawn meanwhile
-      hold(true);
       App.sfx('ui_click');
-      Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => { deploying = false; if (!ok) hold(false); });
+      // He is out of the room when his raid has begun, and not before: he may still think better of it
+      if (inRoom()) App.confirm('部屋を出て、一人で出撃しますか？', '出撃する', 'やめる').then((yes) => { if (yes) setOut(); }); else setOut();
     }
   },
 };
+function setOut() {
+  if (deploying) return;
+  deploying = true;
+  const hold = (yes) => { holdCoop(yes); for (const b of document.querySelectorAll('.dp-go, .dp-coop:not(.early)')) b.disabled = yes; };   // the pane may have been redrawn meanwhile
+  hold(true);
+  Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => { deploying = false; if (ok) holdCoop(false, true); else hold(false); });
+}
