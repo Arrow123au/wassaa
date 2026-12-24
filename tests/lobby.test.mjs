@@ -1,4 +1,4 @@
-// Meeting before a walk together (js/net/lobby.js), on the stand-in for the room and a clock of its own: every page only sees what the others have
+// Meeting before a raid together (js/net/lobby.js), on the stand-in for the room and a clock of its own: every page only sees what the others have
 // written about themselves, late, unevenly and not all of it.   node --test tests/lobby.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,9 @@ import { makeRoom, memoryBus, handClock } from './fakeroom.mjs';
 
 const MAPS = ['port', 'refinery', 'shipyard', 'cape'], STEP = 100;
 /** A world in short: the same question gives the same number on every page. */
-const sum = (g) => (Math.imul(g.seed, 31) + Math.imul(MAPS.indexOf(g.map) + 1, 7919) + g.party) >>> 0;
+const sum = (g) => (Math.imul(g.seed, 31) + Math.imul(MAPS.indexOf(g.map) + 1, 7919) + g.party + (g.near ? 101 : 0) + (g.trial ? 0 : 1009)) >>> 0;
+/** The next real raid of somebody on a map: always the same one until he has set out. The first two may begin beside an exit. */
+const nextOf = (p, map) => ({ seed: 1 + ([...p.id + map].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 77 + p.outs * 1000003) >>> 2), near: p.outs < 2 });
 
 /** Pages that can meet. named: does the platform allow rooms of their own? shut: how often a page does not get into one all the same. line.loss: of every
  *  single word on its way to every single page. */
@@ -19,13 +21,16 @@ function town({ seed = 1, named = true, shut = 0, net = {}, line = { loss: 0 } }
   const rand = makeRng(seed), clock = handClock(), wire = memoryBus(), pages = [];
   const page = (id, o = {}) => {
     // deaf(m): what this page does not get to hear; late: a list, while the page is frozen: what comes in waits in it
-    const p = { id, raids: [], rooms: [], deaf: () => false, late: null, asleep: false, every: STEP, next: 0, link: null, refuse: false, asked: 0, ...o.page };
+    // save: the copy that counts; may: what App.readyForRaid would say; yes: what he has agreed to (agree)
+    const p = { id, raids: [], rooms: [], deaf: () => false, late: null, asleep: false, every: STEP, next: 0, link: null, refuse: false, asked: 0, save: {}, may: () => true, checks: [], seeds: [], outs: 0, yes: null, ...o.page };
     const known = (room) => { p.rooms.push(room); return room; }, bus = { post: wire.post, on: (f) => wire.on((m) => { if (p.late) p.late.push(() => f(m)); else if (!p.deaf(m) && rand() >= line.loss) f(m); }) };
     p.room = known(makeRoom({ bus, clock, peer: id, rand, net: { latency: 80, jitter: 20, named, ...net, ...o.net } }));
     p.lobby = new Lobby({
       lobby: p.room, now: clock.now, rand, v: 'BETA 1', h: 'abc', name: 'N' + id, maps: MAPS, open: MAPS, d: false,
       join: async (name) => { const got = shut && rand() < shut ? { room: p.room, named: false } : await joinNamed(p.room, name); if (got.named) known(got.room); return got; },
-      hash: (g) => { p.asked++; return sum(g); }, start: (go, over) => (p.refuse ? false : walk(p, go, over)), ...o.lobby,
+      hash: (g) => { p.asked++; return sum(g); }, start: (go, over) => (p.refuse ? false : walk(p, go, over)),
+      seed: (map) => { p.seeds.push(map); return nextOf(p, map); }, sky: (map) => [MAPS.indexOf(map), 3, p.outs & 1], mark: () => p.save,
+      may: async (map) => { p.checks.push(map); const ok = await p.may(map); if (p.yes) p.yes = ok ? { ...p.yes, save: p.save } : null; return ok; }, ...o.lobby,
     });
     p.view = () => p.lobby.view();
     pages.push(p);
@@ -33,9 +38,9 @@ function town({ seed = 1, named = true, shut = 0, net = {}, line = { loss: 0 } }
   };
   /** The raid in its place: the real line (js/net/link.js), and somebody who stands still. */
   const walk = (p, go, over) => {
-    const at = clock.now(), link = walker(clock, go);
-    const raid = { ...go, at, to: Infinity, code: p.lobby.code };
-    p.raids.push(raid); p.link = link;
+    const at = clock.now(), link = walker(clock, go), { yes } = p;
+    const raid = { ...go, at, to: Infinity, code: p.lobby.code, fair: !!yes && yes.map === go.map && yes.trial === go.trial && (go.trial || yes.save === p.save) && !p.lobby.self.b };
+    p.raids.push(raid); p.link = link; p.yes = null; if (!go.trial) p.outs++;
     p.home = (o = {}) => { if (!p.link) return; link.stop(); p.link = null; raid.to = clock.now(); over({ how: 'out', exit: '渡し舟', t: (clock.now() - at) / 1000, alone: false, line: { rtt: 160, rate: 11, gaps: 0, often: 0, lost: false, secs: 60 }, ...o }); };
     return true;
   };
@@ -55,11 +60,20 @@ function walker(clock, go) {
   const me = { x: 100 + go.me * 60, y: 100, face: 0, aim: 0, gait: 'stand', hp: 1, life: 'up', act: '', gun: 0, lamp: 0, laser: false, bleed: false, exit: null }, at = clock.now();
   return new Link({ room: go.room, clock: () => clock.now() / 1000, seats: go.seats, me: go.me, raid: go.raid, size: [8000, 8000], say: (lead) => ({ me, look: {}, name: go.names[go.me], world: lead ? { t: (clock.now() - at) / 1000, foes: [], later: [] } : null }) });
 }
-/** So many pages in one room, the first of them has made it. */
+/** What somebody does at the sheet: he says yes to what he sees there, or takes it back. What he has agreed to is noted: he may be taken along to this, and to nothing else. */
+function agree(p) {
+  const { lobby } = p, v = p.view(), was = p.yes;
+  p.yes = { map: v.map, trial: v.trial, save: p.save };
+  const ok = v.lead ? lobby.go() : (lobby.ready(true, v.map, v.trial), !!(lobby.self.r || lobby.test));
+  if (!ok) p.yes = was;
+  return ok;
+}
+const refrain = (p) => { p.lobby.ready(false); if (!p.lobby.self.r) p.yes = null; };
+/** So many pages in one room, the first of them has made it. real: for a 本番 */
 async function together(n, o = {}) {
   const t = town(o), pages = Array.from({ length: n }, (_, i) => t.page('p' + i, o.page?.[i]));
   await t.run(500);
-  pages[0].lobby.create(o.map || 'port');
+  pages[0].lobby.create(o.map || 'port', !o.real);
   await t.run(1800);
   for (const p of pages.slice(1)) { p.lobby.enter(pages[0].lobby.code); await t.run(1200); }
   await t.run(1000);
@@ -82,7 +96,7 @@ both('somebody makes a room, the others see it in the list and go in by its code
   await t.run(2000);
   const { code } = a.lobby;
   assert.ok(isCode(code) && !/[ILO01]/.test(code), code);
-  assert.deepEqual(b.view().rooms, [{ code, name: 'Na', map: 'cape', people: 1, state: 'open' }]);
+  assert.deepEqual(b.view().rooms, [{ code, name: 'Na', map: 'cape', trial: true, people: 1, state: 'open' }]);
   assert.deepEqual([a.view().step.what, a.view().lead, a.view().map], ['alone', true, 'cape']);
   b.lobby.enter(code); c.lobby.enter(code);
   assert.equal(b.view().state, 'enter');
@@ -94,7 +108,7 @@ both('somebody makes a room, the others see it in the list and go in by its code
   }
   const d = t.page('d');
   await t.run(1000);
-  assert.deepEqual(d.view().rooms, [{ code, name: 'Na', map: 'cape', people: 3, state: 'open' }], 'a room has one entry, however many are in it');
+  assert.deepEqual(d.view().rooms, [{ code, name: 'Na', map: 'cape', trial: true, people: 3, state: 'open' }], 'a room has one entry, however many are in it');
   assert.ok(o.named === (a.lobby.room !== a.room), 'the room is one of its own, or the lobby');
 });
 
@@ -368,9 +382,9 @@ function sameRaid(pages, n = 0) {
   const all = pages.map((p) => p.raids[n]), [first] = all;
   for (const [i, r] of all.entries()) {
     assert.ok(r, pages[i].id + ' has not started');
-    for (const k of ['map', 'seed', 'raid', 'seats', 'names', 'trial']) assert.deepEqual(r[k], first[k], k);
+    for (const k of ['map', 'seed', 'near', 'raid', 'seats', 'names', 'trial']) assert.deepEqual(r[k], first[k], k);
     assert.equal(r.seats[r.me], pages[i].id);
-    assert.ok(r.room === pages[i].lobby.room && Number.isInteger(r.seed) && r.seed > 0 && r.seed < 2 ** 31 && r.raid >= 0 && r.raid < 64 && r.trial === true);
+    assert.ok(r.room === pages[i].lobby.room && Number.isInteger(r.seed) && r.seed > 0 && r.seed < 2 ** 31 && r.raid >= 0 && r.raid < 64 && typeof r.trial === 'boolean' && typeof r.near === 'boolean' && !(r.trial && r.near));
   }
   assert.equal(new Set(all.map((r) => r.me)).size, all.length);
   return first;
@@ -395,7 +409,7 @@ both('everybody is ready, the maker gives the signal, and all start the same rai
   await t.run(1000);
   const e = t.page('e'); await t.run(1000);
   assert.deepEqual(e.view().rooms.map((x) => x.state), o.named ? ['out'] : []);
-  for (const p of t.pages.slice(0, 3)) assert.deepEqual(Object.keys(p.lobby.room.peers()[0].presence).sort().filter((k) => 'vhcjdqrimkgxyo'.includes(k)), []);
+  for (const p of t.pages.slice(0, 3)) assert.deepEqual(Object.keys(p.lobby.room.peers()[0].presence).sort().filter((k) => 'vhcjdqrimktubgxyo'.includes(k)), []);
   e.lobby.enter(t.code); await t.run(5000);
   assert.deepEqual(e.view().note, { what: o.named ? 'out' : 'none' });
 });
@@ -489,7 +503,7 @@ both('a page that cannot begin just now says so when it is asked: nobody starts,
 both('a start that came to nothing: the maker is not taken to be ready by that, whoever has the say next', async (o) => {
   const t = await together(3, { ...o, page: [{}, {}, { lobby: { hash: (g) => sum(g) + 1 } }] }), [a, b, c] = t.pages;
   await allReady(t); a.lobby.go(); await t.run(2000);
-  assert.deepEqual([a.view().note.what, a.lobby.self.r, b.view().ready], ['world', false, true]);
+  assert.deepEqual([a.view().note.what, a.lobby.self.r, b.view().ready], ['world', 0, true]);
   a.lobby.mine = false; b.lobby.self.mk = 9; c.lobby.leave(); await t.run(2000);
   assert.deepEqual([b.view().lead, b.view().step], [true, { what: 'busy', who: ['Np0'] }]);
 });
@@ -624,7 +638,8 @@ test('a destination that is not open to everybody', async () => {
   assert.deepEqual([a.view().step, b.view().step, a.lobby.go()], [{ what: 'shut', who: ['Np1'] }, { what: 'closed', who: ['Np0'] }, false]);
   assert.deepEqual(c.view().places.map((p) => p.shut), [false, true, false]);
   a.lobby.pick('nowhere'); a.lobby.pick('port'); await t.run(500);
-  assert.deepEqual([a.view().step.what, a.view().map, a.lobby.go()], ['go', 'port', true]);
+  assert.deepEqual([a.view().step.what, a.view().map, a.lobby.go()], ['busy', 'port', false], '"ready" was said to the other one');
+  await allReady(t); assert.deepEqual([a.view().step.what, a.lobby.go()], ['go', true]);
   await t.run(1500); assert.equal(sameRaid(t.pages).map, 'port');
 });
 
@@ -784,7 +799,7 @@ both('whoever is ready but never answers, or is ready and is not, holds nobody u
   for (const flicker of [false, true]) {
     const t = await together(2, o), z = liar(t, t.code, o.named), [a, b] = t.pages; let j = 0, r = 1, tries = 0, free = 0;
     await t.run(60000, (now) => {
-      if (flicker || !(now % 500)) z.say({ ...HONEST, c: t.code, j: j += 0.1, r: r = flicker ? 1 - r : 1 });
+      if (flicker || !(now % 500)) z.say({ ...HONEST, c: t.code, j: j += 0.1, m: 'port', r: r = flicker ? 1 - r : 1 });
       if (b.lobby.state === 'room' && !b.lobby.self.r) b.lobby.ready(true);
       if (a.lobby.state !== 'room') return;
       if (a.lobby.ask) free = now + 2000; else if (now > free && a.lobby.go()) tries++;            // he reads what has gone wrong, and tries again
@@ -821,7 +836,7 @@ both('"ready" was said to the maker I know: nobody else takes me along', async (
 
 both('somebody who only says that he walks already is no signal as long as the maker speaks', async (o) => {
   const t = await together(3, o), z = liar(t, t.code, o.named), [a, b, c] = t.pages; let j = 0, link = null;
-  await allReady(t); for (let n = 0; n < 4; n++) { z.say({ ...HONEST, c: t.code, j: j += 0.5, r: 1 }); await t.run(500); }
+  await allReady(t); for (let n = 0; n < 4; n++) { z.say({ ...HONEST, c: t.code, j: j += 0.5, r: 1, m: 'port' }); await t.run(500); }
   assert.equal(a.lobby.go(), true); const { g } = a.lobby.ask;
   await t.run(3000, () => {
     if (!link && b.lobby.ans && c.lobby.ans) link = walker(t.clock, { room: z.room, seats: g.p, me: g.p.indexOf('zz'), raid: g.i & 63, names: ['', '', '', ''] });
