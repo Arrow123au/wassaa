@@ -202,7 +202,7 @@ test('grenades and fire: my own and those of the enemies are for me, a mate and 
     put(me, 30, 12); put(mate, 32, 12); only(r, a); r.world = world; me.down = down;
     r.thrown.push({ id: 1, d, kind: d.kind, x: at.tx, y: at.ty, sx: at.tx, sy: at.ty, ...at, t: 0, fly: 0.2, fuse: 0.3, by: { me, mate, foe: a }[who], landed: false }); fly(r, d.kind === 'flash' || d.kind === 'gas' ? 2 : 4);
     if (['flash', 'gas'].includes(d.kind)) return [!!r.blind || me.stun > 0, mate.stun > 0 || mate.blindT > 0, a.blindT > 0];
-    return { me: me.hp < me.maxHp, mate: mate.hp < mate.maxHp || mate.stun > 0, foe: a.hp < a.maxHp, dealt: a.dealt.map((n) => n > 0), mine: r.stats.dmgDealt > 0 };
+    return { me: me.hp < me.maxHp, mate: mate.hp < mate.maxHp || mate.stun > 0, foe: a.hp < a.maxHp, dealt: a.dealt.map((n) => n > 0), mine: r.stats.dmgDealt > 0 || !!a.lastHit };
   };
   const any = (kind) => Object.values(ITEMS).find((d) => d.type === 'throw' && d.kind === kind).id;
   for (const kind of ['flash', 'gas']) {
@@ -227,6 +227,8 @@ test('whose kill it is: the seat that did the work, and only mine is counted her
   assert.deepEqual([r.stats.kills.boss, r.stats.log.length], [1, 1]);
   const a = enemy(r, 8, 8, 0, { hp: 10 }); a.takeHit(r, { dmg: 99, pen: 99, from: mate, ang: 0, x: a.x, y: a.y, cls: 'rifle' });
   assert.deepEqual([killers.pop() === mate, a.dealt[1] > 0, a.dealt[0], r.stats.kills.warden, r.stats.log.length], [true, true, 0, 0, 1]);
+  const b = enemy(r, 8, 8, 0), hit = (from, cls) => b.takeHit(r, { dmg: 5, pen: 99, from, ang: 0, x: b.x, y: b.y, cls }); hit(me, 'smg'); hit(mate, 'dmr'); r.kill(b, me);
+  assert.equal(r.stats.log.at(-1)[1], 'smg', 'he bleeds to death by my wound: written down is how I hit him, not how a mate has hit him since');
   r.kill(mate, guard); assert.deepEqual([mate.dead, r.state, r.stats.killer], [true, 'play', null], 'my raid goes on without him');
 });
 

@@ -557,7 +557,8 @@ export class Actor {
     if (this.god) this.hp = Math.max(1, this.hp);
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
-    if (h.from?.kind === 'player') { this.dealt[h.from.seat] += dmg; this.lastHit = { zone, cls: h.cls, m: h.m || 0 }; }
+    if (h.from?.kind === 'player') this.dealt[h.from.seat] += dmg;
+    if (h.from === raid.player) this.lastHit = { zone, cls: h.cls, m: h.m || 0 };   // mine only: kill log, jobs and 腕前 ask it how I hit him, whoever has hit him since
     emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang });
     if (this.hp <= 0) raid.kill(this, h.from);
     return { zone, dmg, blocked };

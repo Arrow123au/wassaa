@@ -230,8 +230,8 @@ function dose(raid, c) {
       if (bodyDead(a.body)) { a.diedOf = c.kind; raid.kill(a, c.by === a ? null : c.by); }
     } else {
       a.hp -= n;
-      if (c.by?.kind === 'player') { a.dealt[c.by.seat] += n; a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; }
-      if (c.by === raid.player) raid.stats.dmgDealt += n;
+      if (c.by?.kind === 'player') a.dealt[c.by.seat] += n;
+      if (c.by === raid.player) { a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += n; }
       emit('burn', { a, kind: c.kind, dmg: n, c });
       if (a.hp <= 0) raid.kill(a, c.by);
     }
