@@ -173,7 +173,13 @@ button.rs-tasks, .rs-hurt { cursor: pointer; touch-action: manipulation; }
   .rs-home { flex: 1 1 auto; min-width: 0; }
   .rs-it-n { font-size: 11.5px; }
 }
+/* two ways out leave no room for the comment of ミナト beside them */
+@media (orientation: portrait) and (max-width: 520px) {
+  .rs-foot:has(.rs-base) { flex-wrap: wrap; }
+  .rs-foot:has(.rs-base) .rs-ask { flex: 1 1 100%; min-height: 44px; }
+}
 @media (orientation: portrait) and (max-width: 340px) {
+  .rs-base { min-width: 96px; }
   .rs-t { padding: 8px 7px; }
   .rs-t > b, .rs-t .num { font-size: 19px; }
   .rs-t:not(.big) .long { font-size: 16px; }

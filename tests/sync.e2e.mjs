@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { inBrowser } from './fakeroom.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,7 +39,8 @@ const INIT = `(() => {
   // what the runtime hands over when a new version replaces the page: put there by update() below, gone after one load
   let kept = null; try { kept = JSON.parse(sessionStorage.getItem('__hot')); sessionStorage.removeItem('__hot'); } catch (e) { /* no storage yet */ }
   const hot = { data: kept || {}, ready: (start) => start(kept || {}), snapshot: (fn) => { window.__snapshot = fn; } };
-  window.claude = { hot, use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
+  const room = window.claude && window.claude.use;                   // only in section 10
+  window.claude = { hot, use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : n === 'room' && room ? room(n) : null) };
 })();`;
 
 const browser = await chromium.launch();
@@ -46,7 +48,7 @@ const pages = [];
 const store = { docs: new Map(), sets: [], cfg: { delay: 300 }, lag: {} };   // lag: how long a write of that device takes to arrive (ms)
 const resetStore = (delay = 300) => { store.docs.clear(); store.sets.length = 0; store.cfg.delay = delay; store.lag = {}; };
 
-async function device(label, prof, { live = true, ctx = null } = {}) {
+async function device(label, prof, { live = true, ctx = null, friends = false } = {}) {
   const opts = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 };
   if (!ctx) {
     const state = prof ? { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: 'fogline.profile.v1', value: JSON.stringify(prof) }] }] } : undefined;
@@ -65,6 +67,7 @@ async function device(label, prof, { live = true, ctx = null } = {}) {
         return true;
       }
     });
+    if (friends) await ctx.addInitScript({ content: inBrowser({ latency: 40 }) });
     await ctx.addInitScript(INIT);
   }
   const page = await ctx.newPage();
@@ -344,6 +347,46 @@ await closeAll();
   // the page has played on since then: the fight is noted anew
   const stale = await update('s.at -= 600e3;', () => r.waitForFunction(() => { window.__fog.G.raid.player.hurtT = 0; return JSON.parse(localStorage.getItem('fogline.raidmark.v1')).d === 1; }, null, { timeout: 9000, polling: 100 }));
   check(stale.mia === mia0 + 1 && !stale.kit, 'a snapshot from an update long ago saves nobody from a fight', JSON.stringify(stale));
+  await closeAll();
+}
+
+// 10. a raid with others: for the save, and for the other devices of whoever is out, it is a raid like any other. (His friend needs no page here: he is in the room when they set out,
+// and nothing is heard of him afterwards. What two real pages do: coraidend.e2e.mjs)
+{
+  const setOut = async (d) => {
+    const ok = await d.evaluate(async () => {
+      const { App, G } = window.__fog, room = await window.claude.use('room'), me = room.peers()[0].peer; window.__over = [];
+      return App.startParty({ map: 'port', ...App.partySeed('port'), trial: false, room, seats: [me, 'friend'], me: 0, names: ['A', 'B'], raid: 1 }, (i) => window.__over.push(i)) && !!G.raid.co;
+    });
+    await d.waitForFunction(() => window.__fog.G.screen === 'raid' && window.__fog.G.raid.state === 'play', null, { timeout: 12000 }); return ok;
+  };
+  const comeHome = async (d) => {
+    await d.evaluate(() => { const f = window.__fog; f.god(true); f.give('v_goldbar', 1); f.step(60 * 20, 1 / 60); f.extract(); });
+    await d.waitForFunction(() => window.__fog.G.screen === 'result', null, { timeout: 10000 }); await d.waitForTimeout(1500);
+  };
+  const may = async (d, then) => { await d.evaluate(() => { window.__may = null; window.__fog.App.readyForRaid('port').then((ok) => { window.__may = ok; }); }); await then(); await d.waitForFunction(() => window.__may !== null, null, { timeout: 15000 }).catch(() => {}); return d.evaluate(() => window.__may); };
+  resetStore(); store.docs.set(DOC, legacyDoc(PROG));
+  a = await device('A', PROG, { friends: true }); b = await device('B', PROG); await settle(a); await settle(b);
+  check(await setOut(a), 'a raid with a friend begins');
+  for (let i = 0; i < 60 && !store.sets.includes('A'); i++) await new Promise((r) => setTimeout(r, 100));
+  await b.waitForTimeout(400); const seen = JSON.parse(JSON.parse(store.docs.get(DOC)).json);
+  const no = await may(b, async () => { await b.waitForFunction(() => /別の端末でレイドが進行中です/.test(document.querySelector('#modal.on')?.textContent || ''), null, { timeout: 8000 }); await tapText(b, '#modal .dlg-row button', 'やめる'); });
+  check(!!seen.inRaid && no === false && !(await b.evaluate(() => window.__fog.G.raid || window.__fog.G.profile.inRaid)), 'his other device knows of it, asks before 準備よし as before a raid alone, and begins nothing', JSON.stringify([!!seen.inRaid, no]));
+  await comeHome(a); await b.waitForTimeout(1200);
+  check((await prof(b)).raids === 9 && (await prof(b)).xp === (await prof(a)).xp && !(await modalText(b)) && !(await modalText(a)), 'the result is there on the other device as well, without a question', JSON.stringify([await prof(a), await prof(b)]));
+  await a.evaluate(() => window.__fog.App.show('hub', { tab: 'deploy', room: true })); await a.waitForFunction(() => window.__over.length === 1, null, { timeout: 6000 }).catch(() => {});
+  check(await a.evaluate(() => window.__over.length === 1 && window.__over[0].how === 'raid' && window.__over[0].back === true), 'and he is back in the room', JSON.stringify(await a.evaluate(() => window.__over)));
+
+  // the other device goes on while he is out there: his raid keeps its own save, and at home he chooses, as alone
+  await a.evaluate(() => window.__fog.App.show('hub')); await setOut(a); store.sets.length = 0; await a.waitForTimeout(1700);
+  await b.evaluate(() => { window.__fog.G.profile.credits += 5000; window.__fog.App.save(); }); await b.waitForTimeout(600);
+  if (/別の端末/.test(await modalText(b))) await b.locator('#modal .btn.primary').first().click(); await b.waitForTimeout(1900);
+  const mine = await prof(a); check(await a.evaluate(() => window.__fog.G.raid?.state === 'play' && !!window.__fog.G.profile.inRaid) && mine.raids === 10 && !(await modalText(a)), 'another device saves during the raid: nothing changes under it, and nobody is asked out there', JSON.stringify(mine));
+  await comeHome(a); const home = await prof(a); await a.evaluate(() => window.__fog.App.show('hub', { tab: 'deploy', room: true })); await a.waitForTimeout(2600);
+  const kept = await a.evaluate(() => { const p = JSON.parse(localStorage.getItem('fogline.profile.v1')); return [p.stats.raids, p.xp, !!p.inRaid]; });
+  check(home.xp > mine.xp && kept.join() === [10, home.xp, false].join(), 'what he has brought home is saved at once', JSON.stringify([home, kept]));
+  if (/セーブデータが2つあります/.test(await modalText(a))) { check(true, 'two copies: he is asked at home'); await tapText(a, '#modal .dlg-row button', 'この端末のデータ'); await a.waitForTimeout(2500); } else check(cloud().credits !== mine.credits + 5000, 'two copies: he is asked at home', JSON.stringify([cloud(), await prof(a), await prof(b), store.sets]));
+  check(cloud().xp === home.xp && (await prof(b)).xp === home.xp && !(await modalText(a)) && !(await modalText(b)), 'and what he chooses counts everywhere', JSON.stringify([cloud(), await prof(a), await prof(b)]));
   await closeAll();
 }
 
