@@ -116,4 +116,6 @@
   .co-places li { min-height: 28px; padding-top: 0; padding-bottom: 0; }
   .co-step { min-height: 24px; }
   .co footer { gap: 6px; }
+  .co-walk { gap: 2px; padding: 5px 10px 7px; }
+  .co-walk h4 { display: none; }
 }

@@ -161,40 +161,42 @@ function byHand(text) {
 }
 
 // ------------------------------------------------------------------ words
-const folk = (who) => (who.length > 2 ? who[0] + 'ほか' + (who.length - 1) + '人' : who.join('と'));
-/** What this page is waiting for (lobby.js step): the words, and the sign in front of them. */
+// A | is where a line may end (ph() in dialog.js); a name brings none of its own
+const folk = (who) => { const l = who.map((n) => n.replace(/\|/g, '/')); return l.length > 2 ? l[0] + 'ほか' + (l.length - 1) + '人' : l.join('と|'); };
+/** What this page is waiting for (lobby.js step): the sign, and the words. */
 const STEP = {
-  line: ['clock', () => 'つなぎ直している…'], maker: ['clock', () => 'まとめ役を決めている…'], asking: ['clock', () => '全員の地図を合わせている…'],
-  alone: ['clock', () => '仲間を待っている。コードを伝えて、入ってもらう'], back: ['clock', (w) => w + 'が戻るのを待っている'], quiet: ['clock', (w) => w + 'の返事を待っている'],
-  busy: ['clock', (w) => w + 'の準備を待っている'], signal: ['clock', (w) => w + 'の合図を待っている'], ready: ['deploy', () => '用意ができたら「準備よし」を押す'],
-  go: ['check', () => '全員の準備ができた。出撃できる'], shut: ['warn', (w) => 'この行き先には、' + w + 'がまだ行けない。行き先を変える'], closed: ['warn', (w) => 'この行き先にはまだ行けない。' + w + 'に変えてもらう'],
+  line: ['clock', () => 'つなぎ直している…'], maker: ['clock', () => 'まとめ役を|決めている…'], asking: ['clock', () => '全員の地図を|合わせている…'],
+  alone: ['clock', () => '仲間を待っている。|コードを伝えて、|入ってもらう'], back: ['clock', (w) => w + 'が|戻るのを|待っている'], quiet: ['clock', (w) => w + 'の返事を|待っている'],
+  busy: ['clock', (w) => w + 'の準備を|待っている'], signal: ['clock', (w) => w + 'の合図を|待っている'], ready: ['deploy', () => '用意ができたら|「準備よし」を押す'],
+  go: ['check', () => '全員の準備ができた。|出撃できる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
 };
 /** What has gone wrong last. */
 const NOTE = {
-  code: () => 'コードは4文字。英字と数字', none: () => '部屋が見つからない。相手もこの画面を開いておく', full: () => 'その部屋は満員', out: () => 'その部屋はもう出撃した。戻るまで待つ',
-  version: () => '版が違う。どちらもページを開き直す', line: () => 'つながらない。少し待って、もう一度試す', busy: () => 'いまは出撃できない。別のタブで遊んでいないか確かめる', off: () => '出撃は取り消された',
-  deaf: (n) => (n.mine ? 'この端末' : folk(n.who)) + 'とつながらない。もう一度出撃する', world: (n) => (n.mine ? 'この端末' : folk(n.who)) + 'の地図が合わない。全員がページを開き直す',
+  code: () => 'コードは4文字。|英字と数字', none: () => '部屋が見つからない。|相手もこの画面を|開いておく', full: () => 'その部屋は満員', out: () => 'その部屋は|もう出撃した。|戻るまで待つ',
+  version: () => '版が違う。|どちらもページを|開き直す', line: () => 'つながらない。|少し待って、|もう一度試す', busy: () => 'いまは出撃できない。|別のタブで遊んでいないか|確かめる', off: () => '出撃は取り消された',
+  deaf: (n) => whom(n) + 'と|つながらない。|もう一度出撃する', world: (n) => whom(n) + 'の地図が|合わない。|全員がページを|開き直す',
 };
-const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"') + '>' + svg(sign) + tx(text) + '</p>';
+const whom = (n) => (n.mine ? 'この端末' : folk(n.who));
+const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"') + '>' + svg(sign) + ph(text) + '</p>';
 /** Above everything else: the line itself, or what has gone wrong last. */
-const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。ページを開き直す') : v.line === 'cut' && v.state !== 'room' ? lineHTML('clock', 'つなぎ直している…')
-  : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note)) : '');
+const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.line === 'cut' && v.state !== 'room' ? lineHTML('clock', 'つなぎ直している…')
+  : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note)) : '');
 const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
 
 /** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. */
 function verdict({ line, t }) {
   const { rtt, rate, gaps } = line;
-  if (!rtt || t < GOOD.after) return ['', '短すぎて、回線の良し悪しはわからない'];
-  if (rtt > GOOD.slow) return ['bad', '回線が遅すぎる。一緒に遊ぶには向かない'];
-  if ((gaps && gaps / Math.max(1, t / 60) >= GOOD.gaps) || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。一緒に遊ぶのは難しい'];
-  return rtt > GOOD.rtt ? ['slow', '回線が遅い。遊べるが、敵が遅れて動く'] : ['good', '回線は良い。これなら一緒に遊べる'];
+  if (!rtt || t < GOOD.after) return ['', '短すぎて、|回線の良し悪しは|わからない'];
+  if (rtt > GOOD.slow) return ['bad', '回線が遅すぎる。|一緒に遊ぶには|向かない'];
+  if ((gaps && gaps / Math.max(1, t / 60) >= GOOD.gaps) || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。|一緒に遊ぶのは|難しい'];
+  return rtt > GOOD.rtt ? ['slow', '回線が遅い。|遊べるが、|敵が遅れて動く'] : ['good', '回線は良い。|これなら|一緒に遊べる'];
 }
 function walkHTML(w) {
   const by = MAPS[walked] && MAPS[walked].extracts.find((e) => e.name === w.exit), [mark, say] = verdict(w);
   const how = { out: by ? by.name + exitParticle(walked, by.id) + '脱出' : '脱出', time: '時間切れ', quit: '途中で抜けた', dead: '力尽きた' }[w.how] || '';
   return '<h4>' + ph('試し歩きの結果') + '</h4><p class="co-how"><b>' + ph(how) + '</b><span>' + ph('歩いた時間') + ' <b class="num">' + fmtTime(w.t) + '</b></span>' + (w.alone ? '<span>' + ph('途中から一人') + '</span>' : '') + '</p>' +
     '<dl><div><dt>往復</dt><dd><b class="num">' + (w.line.rtt || '–') + '</b> ミリ秒</dd></div><div><dt>届いた数</dt><dd>毎秒 <b class="num">' + w.line.rate.toFixed(1) + '</b> 回</dd></div><div><dt>途切れ</dt><dd><b class="num">' + w.line.gaps + '</b> 回</dd></div></dl>' +
-    '<p class="co-say ' + mark + '">' + tx(say) + '</p>';
+    '<p class="co-say ' + mark + '">' + ph(say) + '</p>';
 }
 
 // ------------------------------------------------------------------ the pictures
@@ -243,7 +245,7 @@ const FIRST = ' data-padfirst';                                  // where the ri
 const SHUT = { full: '満員', out: '出撃中', version: '版が違う' };
 function roomsHTML(v) {
   if (!v.rooms.length) return '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
-  return v.rooms.map((r) => '<button type="button" class="co-entry' + (r.state === 'open' ? '' : ' off') + '" data-act="enter" data-v="' + r.code + '"' + (r.state === 'open' && v.state === 'list' ? '' : ' disabled') + '><span><b><bdi>' + esc(r.name || NAMELESS) + '</bdi> の部屋</b><small>' +
+  return v.rooms.map((r) => '<button type="button" class="co-entry' + (r.state === 'open' ? '' : ' off') + '" data-act="enter" data-v="' + r.code + '"' + (r.state === 'open' && v.state === 'list' ? '' : ' disabled') + '><span><b><bdi>' + esc(r.name || NAMELESS) + '</bdi> <span class="nb">の部屋</span></b><small>' +
     (r.state === 'version' ? ph('どちらもページを|開き直す') : ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('');
 }
 function listFoot(v) {
@@ -269,13 +271,13 @@ function targetHTML(v) {
   }).join('') + '</div>';
 }
 function stepHTML(v) {
-  if (leaving) return lineHTML('warn', '部屋を出ますか？ 同じコードでまた入れます。', 'warn');
+  if (leaving) return lineHTML('warn', '部屋を出ますか？ |同じコードで|また入れます。', 'warn');
   const { what, who } = v.step, [sign, say] = STEP[what];
   return lineHTML(sign, say(folk(who)), what === 'go' ? 'good' : sign === 'warn' || what === 'line' ? 'warn' : '');
 }
 function roomFoot(v) {
   if (leaving) return button('stay', '戻る', 'ghost') + button('out', '部屋を出る', 'danger');
-  const { what } = v.step, asking = what === 'asking';
-  return button('leave', '部屋を出る', 'ghost', asking) + (!v.lead ? button('ready', v.ready ? '準備を取り消す' : '準備よし', v.ready ? '' : 'primary', asking, FIRST)
+  const { what } = v.step, asking = what === 'asking';            // closed: where he cannot go, there is nothing to be ready for
+  return button('leave', '部屋を出る', 'ghost', asking) + (!v.lead ? button('ready', v.ready ? '準備を取り消す' : '準備よし', v.ready ? '' : 'primary', asking || (what === 'closed' && !v.ready), FIRST)
     : waits(v) ? button('copy', COPIES, 'primary', false, FIRST) : button('go', '出撃する', 'primary', what !== 'go', FIRST));
 }

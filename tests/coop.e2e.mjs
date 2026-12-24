@@ -34,7 +34,8 @@ const HELP = `window.__asked = 0; { const c = window.claude, use = c && c.use; i
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__padOn ? window.__pad : null, null, null, null] });
   // the directions to press to get the ring to a thing (null: there is no way); without one: what it cannot get to
   window.__ways = (sel) => {
-    const N = window.__fog.PadNav, all = N.things(), goal = sel && [...document.querySelectorAll(sel)].find((e) => all.includes(e)), q = [[N.cur, N.lane, []]], been = new Set([N.cur]);
+    const N = window.__fog.PadNav; if (!N.root) return null;
+    const all = N.things(), goal = sel && [...document.querySelectorAll(sel)].find((e) => all.includes(e)), q = [[N.cur, N.lane, []]], been = new Set([N.cur]);
     if (!N.cur || (sel && !goal)) return null;
     for (const [e, l, d] of q) { if (e === goal) return d; for (const k of ['up', 'down', 'left', 'right']) { const to = N.way(e, k, l); if (to && !been.has(to[0])) { been.add(to[0]); q.push([to[0], to[1], [...d, k]]); } } }
     return sel ? null : all.filter((e) => !been.has(e)).map((e) => e.textContent.trim() || e.id);
@@ -60,7 +61,7 @@ function faults(sel) {
   const box = document.querySelector(sel), out = [], range = document.createRange(), lines = [], q = box.getBoundingClientRect(), name = (e) => e.tagName.toLowerCase() + '.' + e.className;
   if (q.left < -0.5 || q.top < -0.5 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5) out.push('sticks out: ' + [q.left, q.top, q.right, q.bottom].map(Math.round));
   if (document.scrollingElement.scrollWidth > innerWidth + 1) out.push('the page is wider than the window');
-  for (const e of box.querySelectorAll('*')) if (e.scrollWidth > e.clientWidth + 1.5 && e.clientWidth && getComputedStyle(e).display !== 'inline' && !e.closest('svg, input')) out.push('too wide: ' + name(e));
+  for (const e of box.querySelectorAll('.scroll')) if (e.scrollWidth > e.clientWidth + 1) out.push('scrolls sideways: ' + name(e));
   for (const e of box.matches('button') ? [box] : box.querySelectorAll('button, input')) { const r = e.getBoundingClientRect(); if (r.width && (r.width < 43.5 || r.height < 43.5)) out.push('target ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + name(e)); }
   const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), rows = new Map();
   while (walk.nextNode()) {
@@ -68,13 +69,14 @@ function faults(sel) {
     if (!s || !el.checkVisibility()) continue;
     if (size < 11.45) out.push(size + ' px "' + s.slice(0, 12) + '"');
     let block = el; while (block !== box && getComputedStyle(block).display === 'inline') block = block.parentElement;
-    const scroll = el.closest('.co-b'), v = (scroll || box).getBoundingClientRect();
+    const scroll = el.closest('.co-b'), v = (scroll || box).getBoundingClientRect(), frame = el.closest('button, li, .co-top p, .co-walk, .co-none'), f = frame && frame.getBoundingClientRect();
     for (let i = 0; i < n.length; i++) {
       range.setStart(n, i); range.setEnd(n, i + 1);
       const r = range.getClientRects()[0]; if (!r || r.width < 0.5) continue;
       const mid = (r.top + r.bottom) / 2, l = rows.get(block) || []; if (!l.length) rows.set(block, l);
       if (l.length && Math.abs(l.at(-1).y - mid) < r.height * 0.6) l.at(-1).t += n.data[i]; else l.push({ y: mid, t: n.data[i] });
       if (r.left < v.left - 1 || r.right > v.right + 1 || (!scroll && (mid - size * 0.4 < v.top || mid + size * 0.4 > v.bottom))) { out.push('cut off "' + s.slice(0, 16) + '"'); break; }
+      if (f && (r.left < f.left || r.right > f.right || mid - size * 0.4 < f.top || mid + size * 0.4 > f.bottom)) { out.push('"' + s.slice(0, 16) + '" hangs out of ' + name(frame)); break; }
       if (mid > v.top && mid < v.bottom) lines.push({ block, l: r.left, r: r.right, t: mid - size * 0.4, b: mid + size * 0.4, s });
     }
   }
@@ -160,7 +162,7 @@ async function touch() {
   const one = await both(a, b, 1, 'the first walk');
   check(one.map === 'refinery' && one.names.join() === 'ナギサ,ハヤテ', 'the map and the names arrive', one);
   // back, one after the other
-  await b.waitForTimeout(600); await back(b, { exit: '北搬出門' }); await b.waitForSelector('.co-walk h4');
+  await b.waitForTimeout(600); await back(b, { exit: '北搬出門' }); await b.waitForSelector('.co-how');
   check(await says(b, /北搬出門から脱出 歩いた時間 12:40.*182 ミリ秒.*毎秒 11\.2 回.*0 回 回線は良い/), 'back: the sheet is there again, and says how the walk was', await text(b));
   check((await places(b)).join() === 'ナギサ 出撃中,ハヤテ 準備中' && /ナギサが戻るのを待っている|「準備よし」を押す/.test(await step(b)), 'the other is still out there', [await places(b), await step(b)]);
   await back(a, { how: 'quit', exit: '', t: 12, line: { rtt: 0, rate: 0, gaps: 0 } }); await people(a, 2); await people(b, 2, 'lead');
@@ -216,7 +218,7 @@ async function touch() {
 const IX = { cross: 0, circle: 1, up: 12, down: 13, left: 14, right: 15 }, KEY = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cross: 'Enter', circle: 'Escape' };
 const byKey = (p) => async (b) => { await p.keyboard.press(KEY[b]); await p.waitForTimeout(40); };
 const frames = (p) => p.evaluate(() => new Promise((r) => { let k = 2; const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
-const byPad = (p) => async (b) => { for (const v of [1, 0]) { await p.evaluate(([i, v]) => { window.__padOn = true; Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); }, [IX[b], v]); await frames(p); } };
+const byPad = (p) => async (b) => { for (const v of [1, 0]) { await p.evaluate(([i, v]) => { window.__padOn = true; Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); }, [IX[b], v]); await p.waitForFunction(() => window.__fog.Pad.state.used); await frames(p); } };
 /** The ring to a thing, and press. */
 async function press(p, hit, sel) {
   await p.waitForSelector(sel + ':not(:disabled)');
@@ -242,7 +244,7 @@ async function hands(ctx, hit, size, name) {
   check(await a.evaluate(() => window.__fog.PadNav.cur?.dataset.map) === 'cape', 'the ring stays where it was while the others come and go');
   await do_('circle'); check(await says(a, /部屋を出ますか？/), 'back: asked first'); await do_('circle'); await a.waitForSelector(act('go'));
   await press(a, do_, act('go')); await both(a, b, 1, 'the walk');
-  await a.waitForTimeout(300); await back(a, { how: 'dead', exit: '' }); await back(b); await people(a, 2); await settled(a);
+  await a.waitForTimeout(300); await back(a, { how: 'dead', exit: '' }); await back(b); await people(a, 2); await a.waitForTimeout(760);     // what comes by itself takes no press for longer (padnav.js SURPRISE)
   check(/力尽きた/.test(await text(a)), 'and back again');
   await lost('after the walk');
   await do_('circle'); await a.waitForSelector(act('out')); await press(a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
@@ -266,9 +268,10 @@ async function looks() {
   const print = await a.evaluate(async () => ({ v: (await import('./js/ui/news.js')).NEWS.id + '/' + (await import('./js/net/codec.js')).PROTOCOL, h: (await import('./js/net/catalog.js')).listPrint(), door: (await import('./js/net/codec.js')).roomName('') }));
   await g.evaluate(([src, print]) => {
     const who = window.who = {}, voice = () => { (0, eval)(src); return window.claude.use('room'); };
-    setInterval(() => { for (const w of Object.values(who)) if (w.in && !w.mute) w.in.presence({ j: ++w.j }); }, 1000);
-    window.lobby = async (id, said) => { const w = who[id] ||= { room: await voice(), j: 0 }; w.room.presence({ v: print.v, h: print.h, ...said }); };
-    window.enter = async (id, code, said) => { const w = who[id] ||= { room: await voice(), j: 0 }; w.in ||= await w.room.join(print.door + code); w.j = said.j ?? w.j; w.in.presence({ v: print.v, h: print.h, c: code, j: w.j, ...said }); };
+    const age = (w) => Math.round((performance.now() - w.at) / 100) / 10;                            // j: how long he has been in the room
+    setInterval(() => { for (const w of Object.values(who)) if (w.in && !w.mute) w.in.presence({ j: age(w) }); }, 1000);
+    window.lobby = async (id, said) => { const w = who[id] ||= { room: await voice() }; w.room.presence({ v: print.v, h: print.h, ...said }); };
+    window.enter = async (id, code, said) => { const w = who[id] ||= { room: await voice() }; w.in ||= await w.room.join(print.door + code); w.at ??= performance.now() - (said.j || 0) * 1000; w.in.presence({ v: print.v, h: print.h, c: code, ...said, j: age(w) }); };
   }, [inBrowser({ latency: 20 }), print]);
   const lobby = (id, said) => g.evaluate(([id, s]) => window.lobby(id, s), [id, said]), enter = (id, code, said) => g.evaluate(([id, c, s]) => window.enter(id, c, s), [id, code, said]);
   /** One state at every size. all: what must be in sight without scrolling */
@@ -297,16 +300,21 @@ async function looks() {
   await a.click(act('make')); await a.waitForSelector('.co-places'); const code = await a.locator('.co-h .num').innerText();
   await every(a, 'alone in the room', ALL);
   await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1 }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
+  await g.evaluate(() => { window.who.c.mute = true; });         // ten seconds from now he will be shown as silent
   await every(a, 'four in the room', ALL);
   await a.click('.co-map[data-map="shipyard"]'); await a.waitForSelector('.co-places .shut'); await every(a, 'one of them cannot go there', ALL);
   await a.click(act('leave')); await every(a, 'does he mean to leave', ALL); await a.click(act('stay')); await a.click('.co-map[data-map="port"]');
-  await g.evaluate(() => { window.who.c.mute = true; }); await enter('d', code, { r: 1 }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
-  await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1, j: 30 }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
+  await enter('d', code, { r: 1 }); await people(a, 4, 'quiet'); await every(a, 'somebody has gone quiet', ALL, '.coop', SIZES.slice(0, 3));
+  await g.evaluate(() => { window.who.c.mute = false; }); await enter('c', code, { r: 1 }); await a.waitForSelector(act('go') + ':not(:disabled)'); await every(a, 'all ready', ALL);
   await a.click(act('go')); await a.waitForFunction(() => /地図を合わせている/.test(document.querySelector('.co-step').textContent)); await every(a, 'the maps are compared', ALL, '.coop', SIZES.slice(0, 3));
   await a.waitForFunction(() => /つながらない/.test(document.querySelector('.co-top').textContent), null, { timeout: 12000 }); await every(a, 'nobody has answered', FOOT);
-  // in somebody else's, with a map he cannot go to
-  await enter('m', 'K7QM', { n: '霧の中の案内人八', d: 0, q: 15, m: 'cape', mk: 1, j: 9 }); await low.click('.dp-coop'); await low.waitForSelector('[data-v="K7QM"]'); await settled(low); await low.click('[data-v="K7QM"]'); await people(low, 2);
+  // a beginner: his own room, where three maps are still closed, and somebody else's, who wants to go to one of them
+  await low.click('.dp-coop'); await low.waitForSelector(act('make')); await settled(low); await low.click(act('make')); await low.waitForSelector('.co-places');
+  check(await low.locator('.co-map:disabled').count() === 3 && /Lv 7/.test(await text(low)), 'a beginner sees which maps are closed to him, and from which level'); await every(low, 'a beginner in his own room', ALL);
+  await low.click(act('leave')); await low.waitForSelector('#co-code');
+  await enter('m', 'K7QM', { n: '霧の中の案内人八', d: 0, q: 15, m: 'cape', mk: 1, j: 9 }); await low.waitForSelector('[data-v="K7QM"]'); await low.click('[data-v="K7QM"]'); await people(low, 2);
   await low.waitForFunction(() => /まだ行けない/.test(document.querySelector('.co-step').textContent)); await every(low, 'he cannot go there himself', ALL);
+  check(await low.locator(act('ready')).isDisabled(), 'and there is nothing to be ready for');
   await enter('m', 'K7QM', { m: 'port' }); await low.waitForFunction(() => /準備よし/.test(document.querySelector('.co-step').textContent)); await every(low, 'he is asked to be ready', ALL);
   await low.click(act('ready')); await every(low, 'he waits for the sign', ALL, '.coop', SIZES.slice(0, 3));
   // back from a walk: the longest words there are
@@ -314,7 +322,7 @@ async function looks() {
   await g.evaluate(async ([seat]) => { const w = window.who.m, me = w.in.peers().find((p) => p.sameTab).peer; w.in.presence({ g: { i: 1, m: 'port', s: 5, p: [me, seat], t: 1 }, k: { i: 1, h: 0 } }); }, [seat]);
   await low.waitForTimeout(400); await g.evaluate((h) => window.who.m.in.presence({ k: { i: 1, h }, x: 1 }), h); await low.waitForFunction(() => window.__walks.length === 1);
   const exit = await low.evaluate(async () => Object.values((await import('./js/data/maps.js')).MAPS.port.extracts).map((e) => e.name).sort((x, y) => y.length - x.length)[0]);
-  await back(low, { exit, t: 1500, alone: true, line: { rtt: 1240, rate: 11.9, gaps: 12 } }); await low.waitForSelector('.co-walk h4'); await every(low, 'back from the walk', [...FOOT, '.co-how', '.co-walk dl']);
+  await back(low, { exit, t: 1500, alone: true, line: { rtt: 1240, rate: 11.9, gaps: 12 } }); await low.waitForSelector('.co-how'); await every(low, 'back from the walk', [...FOOT, '.co-how', '.co-walk dl']);
   await ctx.close();
 }
 

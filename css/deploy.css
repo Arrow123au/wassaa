@@ -390,4 +390,4 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
   .dp.crew .dp-left { grid-row: 2 / span 2; }
   .dp.crew .dp-right { grid-row: 1 / span 2; }
 }
-@media (orientation: landscape) and (max-height: 440px) and (max-width: 700px) { .dp-coop { padding-left: 12px; } .dp-coop .nw-ic { display: none; } }
+@media (orientation: landscape) and (max-height: 440px) and (max-width: 700px) { .dp-coop { gap: 5px; padding-left: 10px; } .dp-coop .nw-ic { display: none; } }
