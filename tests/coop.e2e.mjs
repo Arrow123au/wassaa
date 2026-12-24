@@ -17,12 +17,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
 const PORT = Number(arg('port', 9011)), SHOTS = arg('shots', ''), PARTS = arg('part', 'touch,keys,pad,looks').split(','), ORIGIN = 'http://localhost:' + PORT;
-let passed = 0, fails = 0, part = '';
-const T0 = Date.now(); const check = (ok, name, info) => { if (ok) passed++; else fails++; console.log(((Date.now() - T0) / 1000).toFixed(1) + (ok ? ' PASS ' : ' FAIL ') + part + ': ' + name + (ok || info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
+let passed = 0, fails = 0;
+const checker = (part) => (ok, name, info) => { if (ok) passed++; else fails++; console.log((ok ? 'PASS ' : 'FAIL ') + part + ': ' + name + (ok || info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
 
 const server = spawn(process.execPath, [path.join(root, 'tools/serve.mjs'), String(PORT)], { cwd: root, stdio: 'ignore' });
 process.on('exit', () => { try { server.kill(); } catch (e) { /* gone */ } });
-for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL ' + part + ' crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 3).join(' ') : e)); process.exit(1); });
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 3).join(' ') : e)); process.exit(1); });
 const up = async () => { try { return (await fetch(ORIGIN + '/index.html')).ok; } catch (e) { return false; } };
 for (let i = 0; i < 50 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
 const browser = await chromium.launch(), errors = [];
@@ -116,7 +116,7 @@ const back = (p, w = {}) => p.evaluate((o) => window.__back(o), { ...WALK, ...w 
 const settled = (p) => p.waitForTimeout(330);                    // a sheet that has just come up takes no taps (kitui.js)
 
 /** Both have set off into the same raid, each at his own place. */
-async function both(a, b, n, name) {
+async function both(check, a, b, n, name) {
   await Promise.all([a, b].map((p) => p.waitForFunction((n) => window.__walks.length === n, n)));
   const [x, y] = [(await walks(a))[n - 1], (await walks(b))[n - 1]], { me, ...rest } = x, { me: other, ...same } = y;
   check(JSON.stringify(rest) === JSON.stringify(same) && me === 0 && other === 1 && x.seats.length === 2 && x.trial === true && x.seed >= 1 && x.seed < 2 ** 31, name + ': both set off into the same raid, each at his own place', [x, y]);
@@ -125,7 +125,7 @@ async function both(a, b, n, name) {
 }
 
 // ------------------------------------------------------------------ touch
-async function touch() {
+async function touch(check) {
   const ctx = await town(), a = await open(ctx, 390, 844), b = await open(ctx, 844, 390, 'ハヤテ');
   check(await a.evaluate(() => window.__asked === 0 && !document.querySelector('.dp-coop').disabled), 'the row is there, and the platform has not been asked for anything');
   await a.tap('.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
@@ -159,7 +159,7 @@ async function touch() {
   check(/ナギサの合図を待っている/.test(await step(b)) && /出撃できる/.test(await step(a)), 'ready: the one may set off, the other waits for his sign');
   await b.waitForTimeout(450); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':disabled'); await b.waitForTimeout(450); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)');
   await a.tap(act('go'));
-  const one = await both(a, b, 1, 'the first walk');
+  const one = await both(check, a, b, 1, 'the first walk');
   check(one.map === 'refinery' && one.names.join() === 'ナギサ,ハヤテ', 'the map and the names arrive', one);
   // back, one after the other
   await b.waitForTimeout(600); await back(b, { exit: '北搬出門' }); await b.waitForSelector('.co-how');
@@ -169,7 +169,7 @@ async function touch() {
   check(/途中で抜けた 歩いた時間 0:12.*– ミリ秒.*短すぎて/.test(await text(a)), 'left at once: nothing is made up about the line', await text(a));
   check((await places(b)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && await b.locator('.co-places .ready').count() === 0, 'nobody is ready any more, the maker is the same', await places(b));
   await settled(b); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go'));
-  const two = await both(a, b, 2, 'the second walk');
+  const two = await both(check, a, b, 2, 'the second walk');
   check(two.raid === one.raid + 1 && two.seed !== one.seed, 'the second walk: another number, another world', [one, two]);
   await back(b); await people(b, 2, 'raid'); await back(a); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
   // what puts it aside, what closes it
@@ -220,7 +220,7 @@ const byKey = (p) => async (b) => { await p.keyboard.press(KEY[b]); await p.wait
 const frames = (p) => p.evaluate(() => new Promise((r) => { let k = 2; const f = () => (k-- > 0 ? requestAnimationFrame(f) : r()); f(); }));
 const byPad = (p) => async (b) => { for (const v of [1, 0]) { await p.evaluate(([i, v]) => { window.__padOn = true; Object.assign(window.__pad.buttons[i], { value: v, pressed: v > 0 }); }, [IX[b], v]); await p.waitForFunction(() => window.__fog.Pad.state.used); await frames(p); } };
 /** The ring to a thing, and press. */
-async function press(p, hit, sel) {
+async function press(check, p, hit, sel) {
   await p.waitForSelector(sel + ':not(:disabled)');
   for (let i = 0; i < 12; i++) {                                 // what comes and goes in the sheet may push it off the way
     const way = await p.evaluate((s) => window.__ways(s), sel);
@@ -230,29 +230,29 @@ async function press(p, hit, sel) {
   check(false, 'the ring gets to ' + sel, await p.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 120)));
   return false;
 }
-async function hands(ctx, hit, size, name) {
+async function hands(check, ctx, hit, size, name) {
   const a = await open(ctx, ...size, 'ナギサ'), b = await open(ctx, 390, 844, 'ハヤテ'), do_ = hit(a);
   const lost = async (where) => { const r = await a.evaluate(() => window.__ways()); check(r && !r.length, where + ': the ring gets to everything', r || 'no ring'); };
-  await a.bringToFront(); await do_('down'); await press(a, do_, '.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
+  await a.bringToFront(); await do_('down'); await press(check, a, do_, '.dp-coop'); await a.waitForSelector(act('make')); await settled(a);
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'make'); check(true, 'the ring starts at 「部屋を作る」');
   await lost('the list'); await do_('cross'); await a.waitForSelector('.co-places');
   await a.waitForFunction(() => window.__fog.PadNav.cur?.dataset.act === 'copy'); check(true, 'alone in the room it stands at the invitation');
   await lost('the room');
   await b.tap('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.tap('.co-entry'); await people(a, 2);
-  await press(a, do_, '.co-map[data-map="cape"]'); check(await says(b, /鴎崎検疫岬/), 'he chooses where to go');
+  await press(check, a, do_, '.co-map[data-map="cape"]'); check(await says(b, /鴎崎検疫岬/), 'he chooses where to go');
   await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(60);
   check(await a.evaluate(() => window.__fog.PadNav.cur?.dataset.map) === 'cape', 'the ring stays where it was while the others come and go');
   await do_('circle'); check(await says(a, /部屋を出ますか？/), 'back: asked first'); await do_('circle'); await a.waitForSelector(act('go'));
-  await press(a, do_, act('go')); await both(a, b, 1, 'the walk');
+  await press(check, a, do_, act('go')); await both(check, a, b, 1, 'the walk');
   await a.waitForTimeout(300); await back(a, { how: 'dead', exit: '' }); await back(b); await people(a, 2); await a.waitForTimeout(760);     // what comes by itself takes no press for longer (padnav.js SURPRISE)
   check(/力尽きた/.test(await text(a)), 'and back again');
   await lost('after the walk');
-  await do_('circle'); await a.waitForSelector(act('out')); await press(a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
+  await do_('circle'); await a.waitForSelector(act('out')); await press(check, a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
   if (name === 'keys') {                                         // the code by hand; in the field the keys are letters, Escape leads out of it
-    await press(a, do_, '#co-code'); await a.keyboard.type((await b.locator('.co-h .num').innerText()).toLowerCase()); await a.keyboard.press('Escape');
+    await press(check, a, do_, '#co-code'); await a.keyboard.type((await b.locator('.co-h .num').innerText()).toLowerCase()); await a.keyboard.press('Escape');
     check(await a.evaluate(() => document.activeElement.id !== 'co-code' && !!document.querySelector('#co-code')), 'Escape leads out of the field and closes nothing');
     await a.focus('#co-code'); await a.keyboard.press('Enter'); await people(a, 2); check(true, 'Enter in the field goes in');
-    await a.keyboard.press('Escape'); await press(a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
+    await a.keyboard.press('Escape'); await press(check, a, do_, act('out')); await a.waitForSelector('#co-code'); await a.waitForTimeout(200);
   }
   await do_('circle'); await a.waitForTimeout(200);
   check(await a.evaluate(() => !document.querySelector('.coop') && window.__fog.G.screen === 'hub' && window.__fog.PadNav.cur?.dataset.act === 'coop'), 'back once more: closed, and the ring is on the row again', await a.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90)));
@@ -261,7 +261,7 @@ async function hands(ctx, hit, size, name) {
 
 // ------------------------------------------------------------------ looks
 const SIZES = [[320, 568], [390, 844], [568, 320], [844, 390], [1180, 820], [1440, 900]];
-async function looks() {
+async function looks(check) {
   const ctx = await town({ latency: 20, jitter: 0 }), a = await open(ctx, 390, 844, 'ナギサ'), low = await open(ctx, 390, 844, 'ハヤテ', 1), g = await ctx.newPage();
   // people made up: a page that only talks, in as many voices as needed, once a second
   await g.goto(ORIGIN + '/css/coop.css');
@@ -326,9 +326,12 @@ async function looks() {
   await ctx.close();
 }
 
-const HANDS = { keys: [{}, byKey, [1280, 800]], pad: [{ named: false }, byPad, [844, 390]] }, t0 = Date.now();
-for (part of PARTS) { const t = Date.now(); if (HANDS[part]) { const [net, hit, size] = HANDS[part]; await hands(await town(net), hit, size, part); } else await (part === 'touch' ? touch : looks)(); console.log('      ' + part + ': ' + Math.round((Date.now() - t) / 1000) + ' s'); }
-part = 'all'; check(!errors.length, 'no error on any page', errors.slice(0, 5));
+const t0 = Date.now(), RUN = {
+  touch, looks, keys: async (check) => hands(check, await town(), byKey, [1280, 800], 'keys'), pad: async (check) => hands(check, await town({ named: false }), byPad, [844, 390], 'pad'),
+};
+const run = async (l) => { for (const k of l.filter((k) => PARTS.includes(k))) { const t = Date.now(); await RUN[k](checker(k)); console.log('      ' + k + ': ' + Math.round((Date.now() - t) / 1000) + ' s'); } };
+await Promise.all([run(['touch', 'keys', 'pad']), run(['looks'])]);
+checker('all')(!errors.length, 'no error on any page', errors.slice(0, 5));
 await browser.close();
 console.log(`\n${passed} passed, ${fails} failed, ${Math.round((Date.now() - t0) / 1000)} s`);
 process.exit(fails ? 1 : 0);
