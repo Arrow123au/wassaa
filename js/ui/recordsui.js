@@ -41,12 +41,13 @@ export function statsHTML(p) {
       '<p class="num">' + ph((lr.state === 'extracted' ? '戦利品の価値 ' + fmt(lr.lootValue || 0) + ' CR' : '損失 ' + fmt(lr.lostValue || 0) + ' CR') + ' · ' + fmt(lr.xp || 0) + ' XP') + '</p></section>';
   }
   const got = (v, label, c, sub) => '<button type="button" class="rc-g' + (v === 'rare' ? ' r6' : '') + '" data-act="to" data-v="' + v + '"><span class="rc-l">' + label + '</span><span class="dx-ct"><b class="num">' + fmt(c[0]) + '</b><small class="num">/' + fmt(c[1]) + '</small></span><span class="bar"><i data-p="' + (c[0] / c[1]).toFixed(3) + '"></i></span>' + (sub ? '<span class="rc-s">' + sub + '</span>' : '') + '</button>';
-  const sec = (title, inner, cls = '') => '<section class="rc-sec"><h3 class="tk-sec">' + title + '</h3><div class="rc-grid' + cls + '">' + inner + '</div></section>';
+  const sec = (title, inner, cls = '', line = '') => '<section class="rc-sec"><h3 class="tk-sec">' + title + '</h3><div class="rc-grid' + cls + '">' + inner + '</div>' + line + '</section>';
+  const withOthers = (o) => (o && o.raids ? '<p class="rc-best"><span>仲間と出撃 <b class="num">' + fmt(o.raids) + '</b>回</span><span>一緒に脱出 <b class="num">' + fmt(o.out) + '</b>回</span><span>助け起こした <b class="num">' + fmt(o.helped) + '</b>回</span></p>' : '');
   return '<div class="rc">' +
     '<div class="rc-a">' +
       sec('出撃', tile('出撃', fmt(raids) + U('回'), s.time >= 60 ? '霧の中に' + spanText(s.time) : '') + tile('生還率', raids ? rate + '%' : '—', fmt(s.survived || 0) + '回生還') +
         tile('死亡 KIA', fmt(s.kia || 0) + U('回')) + tile('行方不明 MIA', fmt(s.mia || 0) + U('回')) +
-        tile('連続生還', fmt(s.streak || 0) + U('回'), '最長 ' + fmt(s.bestStreak || 0) + '回') + tile('開けた錠', fmt(s.unlocked || 0) + U('か所'))) +
+        tile('連続生還', fmt(s.streak || 0) + U('回'), '最長 ' + fmt(s.bestStreak || 0) + '回') + tile('開けた錠', fmt(s.unlocked || 0) + U('か所')), '', withOthers(s.party)) +
       sec('稼ぎ', tile('最高の戦利品', fmt(s.bestHaul || 0) + U('CR'), '1回の出撃で') + tile('総売上', fmt(s.totalEarned || 0) + U('CR')) + tile('純資産', fmt(safe(() => netWorth(p), p.credits)) + U('CR'), '倉庫と装備込み') +
         tile('レベル', fmt(lv), fmt(p.xp || 0) + ' XP' + (XP.levels[lv] ? '' : '・最大')), ' four') +
       sec('集めたもの', got('dex', '図鑑', [t.have, t.of]) + got('sets', '収集', [sets, SETS.length]) + got('rare', '幻の品', t.rar[6]) + got('tasks', '依頼', [jobs, TaskData.ALL_TASKS.length]), ' four') +

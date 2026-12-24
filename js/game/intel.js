@@ -75,11 +75,11 @@ export function commsIntel(p, mapId) {
     // Deterministic 2-way forecast when comms < 2: true condition + one plausible neighbour
     const fRng = makeRng((seed ^ 0x77656174) >>> 0);
     const others = WEATHER_KEYS.filter((k) => k !== r.cond.fog);
-    const alt = WEATHER[fRng.pick(others)] || WEATHER.heavy;
-    const pair = fRng.chance(0.5) ? [r.cond.label, alt.label] : [alt.label, r.cond.label];
+    const alt = fRng.pick(others);
+    const pair = fRng.chance(0.5) ? [r.cond.fog, alt] : [alt, r.cond.fog];
     raw = {
       seed, mapId: m.id, mapName: m.name, cond: r.cond,
-      pairText: pair.join('か'),
+      pair, pairText: pair.map((k) => WEATHER[k].label).join('か'),
       radioZone: radio ? placeName(r.map, radio.tx, radio.ty) : '信号なし',
       dropAt: comes ? Math.round(r.supplyDropAt) : null,
       dropLeftText: comes ? fmtTime(r.timeLimit - r.supplyDropAt) : 'なし',
@@ -97,6 +97,7 @@ export function commsIntel(p, mapId) {
     commsLv,
     confirmed,
     forecast: confirmed ? w.label + '（確定）' : raw.pairText + 'の見込み',
+    weathers: confirmed ? [raw.cond.fog] : raw.pair,                       // the same as keys of WEATHER
     note: w.note,
     paidSummary: raw.paidExtracts.map((e) => e.name + '（' + fmt(e.cost) + ' CR）').join('・'),
   };

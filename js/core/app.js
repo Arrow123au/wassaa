@@ -5,22 +5,24 @@ export const App = {
   startRaid: () => {},
   /**
    * Begin the raid that everybody in a room has agreed on (js/net/lobby.js). go: { room, seats: [peer …] by seat, me: my seat, names: [… by seat],
-   * raid: number of the raid in this room 0 … 63, map, seed, trial }. Returns whether it has begun. over(info) is called once, when the room is free
-   * again: { how: 'out' | 'time' | 'quit' | 'dead', exit: name or '', t: s, line: { rtt: ms or 0, rate: messages a second, gaps }, alone }.
+   * raid: number of the raid in this room 0 … 63, map, seed, near, trial }. Returns whether it has begun. Only `trial: false` is for real (本番): he sets out as with
+   * startRaid(), his save and his kit at stake. over(info) is called once, when the room is free again. After a trial in the hub: { how: 'out' | 'time' | 'quit' | 'dead',
+   * exit: name or '', t: s, line: { rtt: ms or 0, rate: messages a second, gaps }, alone }. For real: { how: 'raid', back }, as soon as he has left the page of his result
+   * and the line has said its last words (at most 3 s after the end); back: he has pressed 「部屋へ戻る」.
    */
   startParty: (go, over) => false,
   /**
-   * The next real raid of this player on a map, as the maker of a room has it: { seed, near }. It is the one his forecast speaks of, and nobody can have another
-   * one by asking again. The others get both with the word to begin.
+   * The next real raid of this player on a map, as the maker of a room has it: { seed: 1 … 2^32 − 1, near }. It is the one his forecast speaks of, and nobody can have
+   * another one by asking again. The others get both with the word to begin. Throws where he cannot go.
    */
-  partySeed: (map) => ({ seed: 1 + Math.floor(Math.random() * (2 ** 31 - 2)), near: false }),
-  /** Before 準備よし for a real raid: everything startRaid() would ask first is asked now. Resolves whether he may set out. */
-  readyForRaid: async (map) => true,
-  /** The world that would be built for g ({ map, seed, party, trial }), as a number to compare with the others' (worldHash of js/raid/party.js). */
+  partySeed: (map) => ({ seed: 1, near: false }),
+  /** Before 準備よし for a real raid: everything startRaid() would ask first is asked now. Resolves whether he may set out. Begins nothing. */
+  readyForRaid: async (map) => false,
+  /** The world that would be built for g ({ map, seed, near, party, trial }), as a number to compare with the others' (worldHash of js/raid/party.js). null: not now. */
   partyHash: (g) => 0,
   /** Persist the profile (debounced cloud). */
   save: () => {},
-  /** Switch screens: 'title' | 'hub' | 'raid' | 'result'. arg = hub tab etc. */
+  /** Switch screens: 'title' | 'hub' | 'raid' | 'result'. arg = hub tab, or { tab, … } (screens.js); room: from the page of the result back into the room */
   show: (name, arg) => {},
   /** Toast message: kind 'info' | 'good' | 'warn' | 'bad'. */
   toast: (msg, kind) => {},

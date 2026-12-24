@@ -333,7 +333,7 @@ function onKey(e) {
   if (G.screen === 'title' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startFromTitle(); }
   else if (G.screen === 'result' && (e.key === 'Escape' || (e.key === 'Enter' && !(t && t.closest && t.closest('button'))))) {
     e.preventDefault();
-    if (!document.body.classList.contains('scr-fresh')) Result.home();                    // not with the key that was meant for the raid
+    if (!document.body.classList.contains('scr-fresh')) Result.home(e.key === 'Enter');     // not with the key that was meant for the raid. Enter: the large button
   } else if (G.screen === 'hub' && e.key === 'Escape') { if (trail.length || curTab !== 'deploy') { e.preventDefault(); if (trail.length) goBack(); else { App.sfx('ui.tab'); setTab('deploy'); } } }
   else if (G.screen === 'hub') {
     const n = /^Digit([1-9])$/.exec(codeOf(e)) || /^([1-9])$/.exec(e.key), id = n && TAB_IDS[n[1] - 1];     // the place of the key: the same with an IME and on a French keyboard
