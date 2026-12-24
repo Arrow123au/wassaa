@@ -29,6 +29,17 @@ const plans = {
     cache: [81, 124, 6, 5, 'KKSW'],
     ride: ['sw_feeder', 'power_barge', 60],
   },
+  refinery: {
+    size: [184, 152], strayCap: 36, groundLoot: [83, 109], wave: [3, 4], water: [100, 40],
+    openings: [[8, 79, 4, 1, '"'], [30, 79, 4, 1, ':'], [88, 1, 12, 3, '='], [88, 68, 12, 4, ':']],
+    totals: [20, 285, 58, 15, 7],
+    boxes: {
+      spheres: 14, cracker: 30, powerhouse: 22, sulfur: 12, lorries: 18, ponds: 10,
+      quality: 24, oldhomes: 14, foam: 17, sunken: 18, intake: 10,
+    },
+    cache: [161, 110, 5, 6, 'KSW'],
+    ride: ['sw_turbine', 'railcar', 50],
+  },
 };
 
 function paint(rows, [x, y, w, h], tile) {
