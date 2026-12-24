@@ -42,16 +42,16 @@ export function widen(base) {
   prop('mooring',47,80,8,3);
   for (const y of [40,53]) decal('rail',178,y,4,13);
 
-  district('spheres','球形タンク区',[109,2,36,32],2,spheres);
+  district('spheres','球形貯槽',[109,2,36,32],2,spheres);
   district('cracker','分解塔',[147,2,35,32],3,cracker);
   district('powerhouse','自家発電所',[109,38,36,32],2,powerhouse);
   district('sulfur','硫黄置場',[147,38,35,32],1,sulfur);
-  district('lorries','ローリー車庫',[2,82,32,32],1,lorries);
+  district('lorries','油送車庫',[2,82,32,32],1,lorries);
   district('ponds','排水処理池',[42,90,50,26],1,ponds);
   district('quality','品質試験所',[102,80,38,34],2,quality);
   district('oldhomes','社宅跡',[2,118,44,31],1,oldhomes);
-  district('foam','化学消防所',[52,120,40,29],2,foam);
-  district('sunken','沈んだ油槽船',[144,80,38,48],2,sunken);
+  district('foam','消防分署',[52,120,40,29],2,foam);
+  district('sunken','油槽船跡',[144,80,38,48],2,sunken);
   district('intake','受入桟橋',[98,118,40,31],1,intake);
   roadside(kit);
   return finish(
