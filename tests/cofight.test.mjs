@@ -137,6 +137,15 @@ test('what a guest throws does to the enemies what it does where they think, and
   }
 });
 
+test('over a slow line he sees the man a few steps from where he is: whom his throw kills over there is his all the same, but not one who was nowhere near it', () => {
+  for (const id of ['th_frag_cast', 'th_fire_bottle']) for (const [off, his] of [[3, true], [30, false]]) {
+    const w = pages(2, { map: 'refinery', calm: true, net: { latency: 250 } }), i = target(w, { m: 8, hp: 20, armor: null }), see = watch(w, i), [h, g] = w.pages, [there, here] = w.pages.map((p) => p.raid.enemies[i]);
+    w.run(1); here.x = there.x + (def(id).rad + off) * T; hold(g.raid, here); const p = g.raid.player, it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, there.x, there.y)); w.run(9);
+    assert.deepEqual([see('hit', 1, (l) => l.by === 1).length, see('death', 0).map((l) => l.by), see('death', 1).map((l) => l.by), total(h.raid)], [0, [1], [his ? 1 : null], 0], id + ' ' + off);
+    assert.deepEqual(g.raid.stats.log.map((l) => l.slice(0, 3)), his ? [['stray', 'throw', 0]] : [], id + ' ' + off);
+  }
+});
+
 // ---------------------------------------------------------------- what cannot be
 test('nobody believes a hit that cannot be', () => {
   const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h, g] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);

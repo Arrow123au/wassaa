@@ -373,6 +373,7 @@ export class World {
     const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
     if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
     const quiet = e.ago > 1, fell = !a.dead || a.fallen;
+    if (a.thrownAt && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)
     if (quiet && fell) this.fallen(a, by);                       // I lead, and there may be somebody for whom the one who says so has never been the host
   }
