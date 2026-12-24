@@ -310,7 +310,8 @@ Only the build checks read these rectangles. `tests/mapwide.test.mjs` compares a
 of the original records with `tests/fixtures/core_<id>.json`. Each opening on its own must connect the old bank to every new floor
 with the vault closed. Keep the original generator seed and use a separate stream per new district in `tools/mapwide.mjs`.
 The port keeps its original 120×90 area in the northwest. A full raid lasts 900 seconds, with 81–105 loose items, a cap of 48 strays,
-3–5 strays per wave and five rivals. The feeder at 東変電所 powers the barge at 東の荷揚げ場 after 60 seconds.
+3–5 strays per wave and five rivals. 沖の渡し場 is always open. 赤灯台の舟 opens with probability 0.5. 東検問所 costs 4,000 CR.
+The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds.
 
 `js/data/maps.js` registers 霧浜港湾地区 (`port`, 224×168), 潮見製油所 (`refinery`, 100×80), 黒崎造船所 (`shipyard`, 110×84) and 鴎崎検疫岬 (`cape`, 114×86).
 `mapById(id, level)` resolves a saved id and checks the optional level gate. Missing, invalid or

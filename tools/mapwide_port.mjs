@@ -63,7 +63,7 @@ export function widen(base) {
     [[140,3],[205,3],[220,52],[218,106],[177,160],[60,161],[18,112],[18,145]],
     [
       ['outer_ferry','沖の渡し場',[96,159,5,3],'always'],
-      ['redlight_boat','赤灯台の小舟',[217,156,4,4],'chance',{ p:.5 }],
+      ['redlight_boat','赤灯台の舟',[217,156,4,4],'chance',{ p:.5 }],
       ['east_gate','東検問所',[219,16,4,5],'paid',{ cost:4000 }],
       ['power_barge','電動艀',[218,74,5,4],'switch',{ switchId:'sw_feeder', delay:60 }],
     ],

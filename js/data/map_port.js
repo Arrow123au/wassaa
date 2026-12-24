@@ -205,7 +205,7 @@ export default {
     {"id":"train","name":"最終貨物便","rect":[113,2,5,3],"kind":"switch","switchId":"sw_signal","delay":60},
     {"id":"tunnel","name":"山手隧道","rect":[114,34,4,4],"kind":"always"},
     {"id":"outer_ferry","name":"沖の渡し場","rect":[96,159,5,3],"kind":"always"},
-    {"id":"redlight_boat","name":"赤灯台の小舟","rect":[217,156,4,4],"kind":"chance","p":0.5},
+    {"id":"redlight_boat","name":"赤灯台の舟","rect":[217,156,4,4],"kind":"chance","p":0.5},
     {"id":"east_gate","name":"東検問所","rect":[219,16,4,5],"kind":"paid","cost":4000},
     {"id":"power_barge","name":"電動艀","rect":[218,74,5,4],"kind":"switch","switchId":"sw_feeder","delay":60},
   ],
