@@ -146,6 +146,16 @@ test('over a slow line he sees the man a few steps from where he is: whom his th
   }
 });
 
+test('what somebody throws in the moment before he falls, dies or puts his page away flies on for everybody, also if the line brings both at once', () => {
+  for (const end of ['down', 'dead', 'asleep']) for (const late of [0.05, 0.3, 0.6]) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100, jitter: 0, stallMs: 900 } }), i = target(w, { m: 8, hp: 20, armor: null }), see = watch(w, i), [h, g, o] = w.pages, p = g.raid.player, foe = h.raid.enemies[i], it = newItem('th_frag_cast'), seen = [];
+    on('toss', (e) => { if (e.phase === 'out' && e.a.seat === 1) seen.push(w.page?.me); }); const hangs = (n) => { h.room.net.stall = o.room.net.stall = n; };
+    w.run(1); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, foe.x, foe.y)); hangs(1); assert.ok(w.until(() => seen.length > 0) !== null); w.run(late);
+    if (end === 'asleep') { g.co.hide(true); g.on = false; } else { w.page = g; if (end === 'dead') g.raid.stats.downs = COOP.down.times; p.body.hp.chest = 0; p.diedOf = 'chest'; g.raid.kill(p, null); w.page = null; assert.equal(end === 'dead' ? p.dead : p.down, true); }
+    hangs(0); w.run(6); assert.deepEqual([seen.sort(), see('death', 0).map((l) => l.by), foe.dead, o.raid.enemies[i].dead], [[0, 1, 2], [1], true, true], end + ' ' + late);
+  }
+});
+
 // ---------------------------------------------------------------- what cannot be
 test('nobody believes a hit that cannot be', () => {
   const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h, g] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);

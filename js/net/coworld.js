@@ -140,7 +140,7 @@ export class World {
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
     this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
-    this.ended = [];                                             // by seat: when he fell, died or got out (this.now)
+    this.ended = [];                                             // by seat: when he fell, died, got out or put his page away (this.now)
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } return x; };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
@@ -154,7 +154,7 @@ export class World {
       on('hit', (e) => { if (me(e.from) && !e.seen && raid.co && raid.world === 'shown' && raid.enemies[e.target.n - 1] === e.target) this.landed(e); }),
       on('mate', ({ phase, a }) => {
         if (!a || a !== raid.party[a.seat]) return;
-        if (phase === 'down' || phase === 'dead' || phase === 'out' || phase === 'quit') this.ended[a.seat] = this.now;
+        if (['down', 'dead', 'out', 'quit', 'away'].includes(phase)) this.ended[a.seat] = this.now;
         if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
           this.bodies(raid.t - this.away[a.seat]); this.away[a.seat] = undefined;
         }
@@ -397,6 +397,9 @@ export class World {
   /** So much has been taken off this enemy that the state s of him does not contain yet. */
   open(foe, s) { let n = 0; for (const h of this.hits[foe] || NOBODY) if (!s.need || h.nth >= s.need[h.seat]) n += h.dmg; return n; }
 
+  /** Was he on his feet when he did what I hear of only now, `ago` s later? The line may bring his last hits and throws together with his end. */
+  wasUp(seat, ago) { return counts(this.raid.party[seat]) || this.now - (this.ended[seat] ?? -Infinity) < AFTER + ago; }
+
   /**
    * One of the others has hit an enemy. Can that be? He is up, or has been until a moment ago; from where I see him one of his guns reaches that far, and one
    * shot of it can do so much. Then I book it if I think for the enemies, just as if it had been done here; else it only shows, and is remembered.
@@ -404,7 +407,7 @@ export class World {
   struck(e, a) {
     const { raid } = this, by = raid.party[e.seat], own = raid.world === 'own', zone = ZONES[e.part % 3], armored = e.part > 2, blocked = armored && !!(e.flags & 2);
     if (!raid.co || !a?.inv || !by || e.part > 5 || !(e.dmg > 0) || (a.dead && !a.fallen)) return;
-    if (!counts(by) && !(this.now - (this.ended[e.seat] ?? -Infinity) < AFTER + e.ago)) return;
+    if (!this.wasUp(e.seat, e.ago)) return;
     const far = Math.hypot(a.x - by.x, a.y - by.y);
     if (e.ago > LATE || !by.weapons.some((w) => { const d = w && gunDef(w); return d && far < (d.range || 900) + ROOM_FOR + TOP * e.ago && e.dmg <= hardest(d); })) return;
     if (!own) {

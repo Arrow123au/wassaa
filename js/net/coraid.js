@@ -300,7 +300,7 @@ export class CoRaid {
     const { raid } = this, o = this.others.find((x) => x.a.seat === e.seat), can = !!o && inRaid(o) && !o.a.down && !o.a.away;
     if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
-    else if (e.type === 'toss' && e.foe === null) { if (can && e.ago < BYGONE) this.thrown(o, e); }
+    else if (e.type === 'toss' && e.foe === null) { if (o && e.ago < BYGONE && this.world.wasUp(e.seat, e.ago)) this.thrown(o, e); }      // (it flies on, whatever has become of him)
     else if (e.type === 'help') { if (o && e.who === raid.seat) helped(raid, o.a); }          // (whoever has fallen or gone since then has done it all the same: raid/down.js)
     else this.world.hear(e);
   }

@@ -190,15 +190,20 @@ function checks(w, say) {
     for (const g of w.pages) {
       const h = plays(g) && w.pages[g.co.link.seat.host], tie = h && h !== g && there(h) && h.co.link.seat.leads;
       const same = (key, wrong, s, what) => lasts(g.me + key, tie && wrong(), s, what, g);
-      if (tie !== !!g.tie || (tie && g.tie !== h)) for (const k of [...since.keys()]) if (k.startsWith(g.me + ' foe') || k.startsWith(g.me + ' thing')) since.delete(k);
+      if (tie !== !!g.tie || (tie && g.tie !== h)) for (const k of [...since.keys()]) if (k.startsWith(g.me + ' ') && / (foe|thing|exit|crate)/.test(k)) since.delete(k);
       g.tie = tie ? h : null;
       same(' clock', () => Math.abs(g.raid.t - h.raid.t) > 1.5, 4, () => 'his clock is off by ' + (g.raid.t - h.raid.t).toFixed(1) + ' s');
       if (tie) for (let i = 0; i < Math.max(h.raid.enemies.length, g.raid.enemies.length); i++) {
         const x = h.raid.enemies[i], y = g.raid.enemies[i], tell = () => 'enemy ' + (i + 1) + ' (' + (x || y)?.faction + ') is ' + stands(y) + ', and where the host is, ' + stands(x);
         same(' foe' + i, () => stands(x) !== stands(y) && h.raid.state === 'play', 5, tell);
+        same(' foeman' + i, () => stands(x) === 'up' && stands(y) === 'up' && (x.faction !== y.faction || x.weapons[0]?.id !== y.weapons[0]?.id), 3, () => tell() + ' and another man: ' + [y, x].map((a) => a.faction + ' with ' + a.weapons[0]?.id).join(' instead of '));
         same(' foeat' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.hypot(x.x - y.x, x.y - y.y) > 6 * T, 4, () => tell() + ', ' + Math.round(Math.hypot(x.x - y.x, x.y - y.y) / T) + ' m from there');
         same(' foehp' + i, () => stands(x) === 'up' && stands(y) === 'up' && Math.abs(x.hp - y.hp) > 0.2 * x.maxHp && h.raid.state === 'play', 3, () => tell() + ', and has ' + y.hp.toFixed(0) + ' HP instead of ' + x.hp.toFixed(0));
         same(' foebody' + i, () => stands(x) === 'dead' && stands(y) === 'dead' && !!x.loot && !!y.loot && Math.hypot(x.x - y.x, x.y - y.y) > 3 * T, 6, () => tell() + ', his body ' + Math.round(Math.hypot(x.x - y.x, x.y - y.y) / T) + ' m from there');
+      }
+      if (tie && h.raid.state === 'play') {
+        g.raid.extracts.forEach((e, k) => same(' exit' + k, () => g.raid.usable(e) !== h.raid.usable(h.raid.extracts[k]), 6, () => 'the exit ' + e.id + ' is ' + (g.raid.usable(e) ? 'open' : 'closed') + ' here only'));
+        const [a, b] = [g, h].map(({ raid: { supplyDrop: d } }) => (d ? d.tx + '/' + d.ty : 'nowhere')); same(' crate', () => a !== b, 6, () => 'the supply crate is ' + a + ', and where the host is, ' + b);
       }
       if (tie) g.co.world.things.forEach((t, k) => { const o = h.co.world.things[k]; same(' thing' + k, () => t.is() !== o.is() && h.raid.state === 'play', 8, () => t.type + ' ' + t.n + ' is ' + (t.is() ? 'open' : 'closed') + ' here only'); });
       if (plays(g)) for (const q of w.pages) if (q !== g && q.raid) {
