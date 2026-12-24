@@ -149,7 +149,7 @@ function tipsHTML(open, m) {
 // What sets the areas apart. danger: 1 to 4, a step for each map that is harder to get out of alive than the one before (measured in
 // docs/SYSTEMS.md §14); loot: the kinds of goods that lie there clearly more often than elsewhere (tests/hub.test.mjs counts them).
 export const AREA = {
-  port: { danger: 1, word: 'ふつう', loot: '収集品・土産・文書' },
+  port: { danger: 1, word: 'ふつう', loot: '収集品・土産・日用品' },
   refinery: { danger: 2, word: '高い', loot: '産業部品・薬品・医療器材' },
   shipyard: { danger: 3, word: 'とても高い', loot: '宝飾・骨董・船具' },
   cape: { danger: 4, word: '極めて高い', loot: '電子部品・工具・事務用品' },
