@@ -8,6 +8,9 @@
 //
 // Also importable: `import { checkMap, formatReport } from './mapcheck.mjs'` (used by tools/mapgen.mjs).
 import path from 'node:path';
+import { statSync } from 'node:fs';
+import { GameMap } from '../js/world/map.js';
+import { findPath } from '../js/world/path.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** Every legal tile char (SPEC §3.7). */
@@ -27,7 +30,86 @@ export const BORDER_OK = '#%HfT~';
 const EXTRACT_KINDS = ['always', 'chance', 'paid', 'switch'];
 const FACTIONS = ['stray', 'warden', 'rival'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const MAP_SIZES = { port: [120, 90], refinery: [100, 80], shipyard: [110, 84], cape: [114, 86] };
+// The original maps retain their limits until they receive a second shoreline (CODEX_MAPS §9).
+const original = (w, h) => ({
+  size: [w, h], players: [8, 10], boxes: [80, 110], safes: [4, 6], bodies: [8, 12],
+  zones: [8, 10], exits: [1, 1, 1, 1], stray: [9, 12], warden: [3, 4], rivals: 2,
+});
+const LIMITS = {
+  port: {
+    size: [224, 168], core: [120, 90], players: [17, 19], boxes: [315, 345], safes: [10, 12], bodies: [26, 34],
+    zones: [22, 24], exits: [3, 2, 2, 2], stray: [29, 33], warden: [10, 12], rivals: 5, floor: [20500, 24500],
+    water: [[0, 90, 83, 8], [87, 90, 59, 8], [120, 79, 26, 11], [152, 79, 56, 19], [216, 79, 8, 19]],
+  },
+  refinery: original(100, 80),
+  shipyard: original(110, 84),
+  cape: original(114, 86),
+};
+
+const between = (n, [lo, hi]) => n >= lo && n <= hi;
+const fix = (n) => +n.toFixed(2);
+const median = (xs) => {
+  const a = xs.slice().sort((x, y) => x - y), k = a.length >> 1;
+  return a.length % 2 ? a[k] : fix((a[k - 1] + a[k]) / 2);
+};
+
+// A fixed fan of rays from tile centres. Precompute the crossed edges once for every origin.
+// As in GameMap, the first solid face clips the ray; low obstacles and glass never do.
+const RAYS = Array.from({ length: 24 }, (_, k) => {
+  const a = k * Math.PI / 12, dx = Math.cos(a), dy = Math.sin(a);
+  const ix = Math.abs(1 / dx), iy = Math.abs(1 / dy), steps = [];
+  let x = 0, y = 0, u = ix / 2, v = iy / 2;
+  while (Math.min(u, v) < 17.5) {
+    const d = Math.min(u, v);
+    if (u < v) { u += ix; x += Math.sign(dx); }
+    else { v += iy; y += Math.sign(dy); }
+    steps.push({ x, y, d });
+  }
+  return steps;
+});
+
+function measure(rows, closed, stats) {
+  const w = rows[0].length, n = closed.length;
+  const solid = new Uint8Array(n), distance = new Int32Array(n).fill(-1);
+  const q = new Int32Array(n);
+  let head = 0, tail = 0;
+  for (let i = 0; i < n; i++) {
+    const c = rows[Math.floor(i / w)][i % w];
+    solid[i] = +SIGHT_BLOCK.includes(c);
+    if (CONTAINER.includes(c)) { distance[i] = 0; q[tail++] = i; }
+  }
+  // Multi-source walking distances to a box including the last step to its lid.
+  while (head < tail) {
+    const i = q[head++];
+    for (const j of [i - w, i + 1, i + w, i - 1]) if (closed[j] && distance[j] < 0) {
+      distance[j] = distance[i] + 1;
+      q[tail++] = j;
+    }
+  }
+  let floor = 0, walk = 0, far = 0, out = 0, sight = 0, open = 0;
+  for (let i = 0; i < n; i++) {
+    if (!closed[i]) continue;
+    floor++; walk += distance[i]; if (distance[i] > 15) far++;
+    const x = i % w, y = Math.floor(i / w);
+    if (!'",.:BP'.includes(rows[y][x])) continue;
+    let total = 0;
+    for (const ray of RAYS) {
+      let r = 17.5;
+      for (const s of ray) {
+        if (x + s.x < 0 || x + s.x >= w || solid[i + s.x + s.y * w] !== 0) { r = s.d; break; }
+      }
+      total += r;
+    }
+    const mean = total / RAYS.length;
+    out++; sight += mean; if (mean > 13) open++;
+  }
+  stats.floor = floor;
+  stats.boxesPer1000 = fix(1000 * stats.containers / floor);
+  stats.boxWalk = fix(walk / floor);
+  stats.boxFarPct = fix(100 * far / floor);
+  stats.sightMean = fix(sight / out);
+  stats.sightOpenPct = fix(100 * open / out);
+}
 
 /**
  * Validate a map definition object.
@@ -41,8 +123,11 @@ export function checkMap(map, opt = {}) {
   const err = (m) => errors.push(m);
   const warn = (m) => warnings.push(m);
   const hqRadius = opt.hqRadius ?? 25;
-  const fourKindMap = map?.id === 'refinery' || map?.id === 'shipyard' || map?.id === 'cape';
-  const defSize = MAP_SIZES[map?.id] || MAP_SIZES.port;
+  const limits = LIMITS[map?.id] || original(120, 90);
+  const wide = !!limits.core, defSize = limits.size;
+  const check = (name, n, range) => {
+    if (!between(n, range)) err(name + ' ' + n + ' (want ' + range.join('-') + ')');
+  };
   const expectW = opt.expectW ?? defSize[0], expectH = opt.expectH ?? defSize[1];
 
   if (!map || !Array.isArray(map.rows) || !map.rows.length) {
@@ -60,6 +145,14 @@ export function checkMap(map, opt = {}) {
   const at = (x, y) => (x >= 0 && y >= 0 && x < w && y < h ? rows[y][x] : '');
   const idx = (x, y) => y * w + x;
   const inRect = (x, y, r) => x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+
+  if (wide && (!Array.isArray(map.core) || map.core.join() !== [0, 0, ...limits.core].join())) err('wrong core size');
+  const old = (x, y) => !wide || inRect(x, y, [0, 0, ...limits.core]);
+  let gm;
+  const visible = (x, y, u, v) => {
+    gm ??= new GameMap(map);
+    return gm.raySight((x + .5) * gm.tile, (y + .5) * gm.tile, (u + .5) * gm.tile, (v + .5) * gm.tile);
+  };
 
   // ---- legend + census
   const counts = {};
@@ -82,17 +175,17 @@ export function checkMap(map, opt = {}) {
   const ps = Array.isArray(map.playerSpawns) ? map.playerSpawns : [];
   if (!Array.isArray(map.playerSpawns)) err('playerSpawns missing');
   stats.playerSpawns = ps.length;
-  if (ps.length < 8 || ps.length > 10) err(`playerSpawns count ${ps.length} (want 8-10)`);
+  check('playerSpawns count', ps.length, limits.players);
   if (pTiles.length !== ps.length) err(`P chars in rows (${pTiles.length}) != playerSpawns entries (${ps.length})`);
   for (const p of ps) if (at(p.x, p.y) !== 'P') err(`playerSpawn ${p.x},${p.y} is not a P tile (${at(p.x, p.y)})`);
   if (!pTiles.length) { err('no P tiles; cannot flood fill'); return { ok: false, errors, warnings, stats }; }
 
   // ---- flood fills (D closed / D open)
-  const flood = (sx, sy, doorOpen) => {
+  const flood = (sx, sy, doorOpen, allow) => {
     const seen = new Uint8Array(w * h);
     const q = new Int32Array(w * h);
     let qh = 0, qt = 0;
-    const ok = (x, y) => { const c = at(x, y); return c !== '' && (WALKABLE.includes(c) || (doorOpen && c === 'D')); };
+    const ok = (x, y) => { const c = at(x, y); return c !== '' && (!allow || allow(idx(x, y))) && (WALKABLE.includes(c) || (doorOpen && c === 'D')); };
     if (!ok(sx, sy)) return seen;
     seen[idx(sx, sy)] = 1; q[qt++] = idx(sx, sy);
     while (qh < qt) {
@@ -163,9 +256,9 @@ export function checkMap(map, opt = {}) {
   stats.containers = containerTotal;
   stats.containerTypes = cont;
   stats.vaultContents = vaultCont;
-  if (containerTotal < 80 || containerTotal > 110) err(`container total ${containerTotal} (want 80-110)`);
-  if ((cont.S || 0) < 4 || (cont.S || 0) > 6) err(`safes S ${cont.S || 0} (want 4-6)`);
-  if ((cont.B || 0) < 8 || (cont.B || 0) > 12) err(`dead bodies B ${cont.B || 0} (want 8-12)`);
+  check('container total', containerTotal, limits.boxes);
+  check('safes S', cont.S || 0, limits.safes);
+  check('dead bodies B', cont.B || 0, limits.bodies);
   if (bodiesIndoor) err(`${bodiesIndoor} dead bodies are indoors (want outdoors)`);
   for (const k of 'KWMFXL') if (!cont[k]) err(`no ${k} containers`);
   if ((vaultCont.S || 0) !== 2 || (vaultCont.W || 0) !== 1 || Object.keys(vaultCont).length !== 2) {
@@ -182,7 +275,7 @@ export function checkMap(map, opt = {}) {
 
   // ---- zones
   const zones = Array.isArray(map.zones) ? map.zones : [];
-  if (zones.length < 8 || zones.length > 10) err(`zones count ${zones.length} (want 8-10)`);
+  check('zones count', zones.length, limits.zones);
   const zoneById = {};
   for (const z of zones) {
     if (!z.id || !z.name || !Array.isArray(z.rect) || z.rect.length !== 4) { err('bad zone ' + JSON.stringify(z)); continue; }
@@ -200,19 +293,21 @@ export function checkMap(map, opt = {}) {
   const zoneOf = (x, y) => zones.find((z) => z.rect && inRect(x, y, z.rect));
 
   // distance (Chebyshev rings) to the outer ring or open water — the coastline counts as an edge
+  const bounds = (x, y) => wide && old(x, y) ? limits.core : [w, h];
   const edgeDist = (x, y) => {
+    const [ew, eh] = bounds(x, y);
     for (let r = 1; r < 40; r++) {
       for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) {
         if (Math.max(Math.abs(i - x), Math.abs(j - y)) !== r) continue;
-        if (i <= 0 || j <= 0 || i >= w - 1 || j >= h - 1 || at(i, j) === '~') return r - 1;
+        if (i <= 0 || j <= 0 || i >= ew - 1 || j >= eh - 1 || at(i, j) === '~') return r - 1;
       }
     }
     return 99;
   };
   // ---- extracts
   const exs = Array.isArray(map.extracts) ? map.extracts : [];
-  if (fourKindMap && (exs.length !== 4 || !EXTRACT_KINDS.every((kind) => exs.some((e) => e.kind === kind)))) {
-    err(`${map.id} needs one always, chance, paid and switch extract each`);
+  for (const [k, kind] of EXTRACT_KINDS.entries()) {
+    if (LIMITS[map.id] && exs.filter((e) => e.kind === kind).length !== limits.exits[k]) err(map.id + ' needs ' + limits.exits[k] + ' ' + kind + ' extracts');
   }
   stats.extracts = exs.length;
   const exReach = [];
@@ -231,7 +326,16 @@ export function checkMap(map, opt = {}) {
     for (let j = y; j < y + eh; j++) for (let i = x; i < x + ew; i++) { if (WALKABLE.includes(at(i, j))) wk++; if (closed[idx(i, j)]) n++; }
     if (n < 4) err(`extract ${e.id} has ${n} reachable tiles (want >= 4)`);
     if (wk < ew * eh) warn(`extract ${e.id} rect has ${ew * eh - wk} non-walkable tiles`);
-    const edge = Math.min(x, y, w - (x + ew), h - (y + eh));
+    if (!old(x, y)) {
+      if (n < 12 || wk !== ew * eh) err('extract floor ' + e.id + ' needs at least 12 clear tiles');
+      let shields = 0;
+      for (let j = y - 5; j < y + eh + 5; j++) for (let i = x - 5; i < x + ew + 5; i++) {
+        if (at(i, j) && '#%HTvcKWMFXSL'.includes(at(i, j))) shields++;
+      }
+      if (shields < 2) warn('little cover at extract ' + e.id);
+    }
+    const [bw, bh] = bounds(x, y);
+    const edge = old(x, y) ? Math.min(x, y, bw - (x + ew), bh - (y + eh)) : edgeDist(x, y);
     if (edge > 12) warn(`extract ${e.id} is ${edge} tiles from the map edge`);
     if (e.rect && Math.min(...[[x, y], [x + ew - 1, y], [x, y + eh - 1], [x + ew - 1, y + eh - 1]].map(([i, j]) => edgeDist(i, j))) > 10) warn(`extract ${e.id} is far from the edge/shore`);
     exReach.push({ e, cx: x + ew / 2, cy: y + eh / 2, n });
@@ -259,25 +363,52 @@ export function checkMap(map, opt = {}) {
     const hx = hq.rect[0] + hq.rect[2] / 2, hy = hq.rect[1] + hq.rect[3] / 2;
     const near = {};
     stats.spawnTable = [];
+    // Walking distance to an exit follows the same eight-way route as the chart.
+    // The original four-way flood to the nearest edge is still in spawnTable.
+    const nearest = [], newOnly = [], always = [];
+    gm ??= new GameMap(map);
+    const routeLength = (x, y, cx, cy) => {
+      let u = (x + .5) * gm.tile, v = (y + .5) * gm.tile, distance = 0;
+      const path = findPath(gm, u, v, cx * gm.tile, cy * gm.tile, { maxNodes: w * h });
+      if (!path) return Infinity;
+      for (let i = 0; i < path.length; i += 2) {
+        distance += Math.hypot(path[i] - u, path[i + 1] - v) / gm.tile;
+        u = path[i]; v = path[i + 1];
+      }
+      return distance;
+    };
     for (const p of ps) {
       const dh = Math.hypot(p.x - hx, p.y - hy);
       if (dh < hqRadius) err(`player spawn ${p.x},${p.y} only ${dh.toFixed(1)} tiles from HQ center`);
       const edge = edgeDist(p.x, p.y);
       if (edge > 6) warn(`player spawn ${p.x},${p.y} is ${edge} tiles from the map edge / shoreline`);
       const d = bfsDist(p.x, p.y);
-      let best = null, bd = Infinity;
+      let best = null, bd = Infinity, ad = Infinity, distance = Infinity;
       const all = [];
-      for (const { e } of exReach) {
+      for (const { e, cx, cy } of exReach) {
         let m = Infinity;
         const [x, y, ew, eh] = e.rect;
         for (let j = y; j < y + eh; j++) for (let i = x; i < x + ew; i++) { const v = d[idx(i, j)]; if (v >= 0 && v < m) m = v; }
+        const length = routeLength(p.x, p.y, cx, cy);
+        distance = Math.min(distance, length);
+        if (e.kind === 'always') ad = Math.min(ad, length);
         all.push(e.id + '=' + m);
         if (m < bd) { bd = m; best = e.id; }
       }
+      nearest.push(fix(distance)); always.push(fix(ad));
+      if (!old(p.x, p.y)) newOnly.push(fix(distance));
       near[best] = (near[best] || 0) + 1;
       stats.spawnTable.push(`P ${p.x},${p.y} hq=${dh.toFixed(0)} nearest=${best} (${all.join(' ')})`);
     }
     stats.spawnNearest = near;
+    stats.exitSteps = [Math.min(...nearest), median(nearest), Math.max(...nearest)];
+    stats.alwaysMedian = median(always);
+    if (wide) {
+      stats.newExitMin = Math.min(...newOnly);
+      stats.newExitMedian = median(newOnly);
+      stats.newExitMax = Math.max(...newOnly);
+      stats.newAlwaysMedian = median(always.filter((_, k) => !old(ps[k].x, ps[k].y)));
+    }
     if (Object.keys(near).length < 4) warn(`player spawns are near only ${Object.keys(near).length} distinct extracts`);
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
       if (Math.hypot(ps[i].x - ps[j].x, ps[i].y - ps[j].y) < 12) warn(`player spawns ${ps[i].x},${ps[i].y} and ${ps[j].x},${ps[j].y} are close`);
@@ -302,9 +433,9 @@ export function checkMap(map, opt = {}) {
     if (arr.length < lo || arr.length > hi) err(`${name} entries ${arr.length} (want ${lo}-${hi})`);
     for (const s of arr) if (s.n < nlo || s.n > nhi) err(`${name} at ${s.x},${s.y} n=${s.n} (want ${nlo}-${nhi})`);
   };
-  range(byF.stray, 9, 12, 1, 3, 'strays');
-  range(byF.warden, 3, 4, 1, 2, 'wardens');
-  range(byF.rival, 2, 2, 1, 1, 'rivals');
+  range(byF.stray, ...limits.stray, 1, 3, 'strays');
+  range(byF.warden, ...limits.warden, 1, 2, 'wardens');
+  range(byF.rival, limits.rivals, limits.rivals, 1, 1, 'rivals');
   for (const s of byF.stray) { const z = zoneById[s.zone]; if (z && z.tier > 2) err(`stray spawn at ${s.x},${s.y} in tier ${z.tier} zone`); }
   if (hq) for (const s of byF.warden) {
     const [x, y, zw, zh] = hq.rect;
@@ -436,10 +567,12 @@ export function checkMap(map, opt = {}) {
       }
     }
     let max = 0, far = 0, out = 0, mx = 0, my = 0;
+    if (wide) stats.newCoverGap = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (!'",.:BP'.includes(rows[y][x]) || !closed[idx(x, y)]) continue;
       out++;
       const v = d[idx(x, y)];
+      if (!old(x, y)) stats.newCoverGap = Math.max(stats.newCoverGap, v);
       if (v > max) { max = v; mx = x; my = y; }
       if (v > 6) far++;
     }
@@ -448,6 +581,87 @@ export function checkMap(map, opt = {}) {
     if (max > 8) warn(`open ground at ${mx},${my} is ${max} tiles from any cover`);
   }
   stats.cover = (counts.c || 0) + (counts.v || 0);
+  measure(rows, closed, stats);
+  stats.mapBytes = opt.bytes ?? Buffer.byteLength(JSON.stringify(map));
+  stats.props = map.props?.length || 0;
+  if (wide) {
+    if (stats.ai.stray < map.strayCap + 9) err('stray capacity needs at least nine extra candidates');
+    if (!Number.isInteger(map.strayCap) || map.strayCap < 1) err('missing strayCap');
+    if (map.rivals !== limits.rivals) err('wrong rival capacity');
+    if (stats.props > 300 || containerTotal > 400) err('too many props or boxes');
+    for (const a of ai) {
+      if (old(a.x, a.y)) continue;
+      if (a.faction === 'warden' && a.post !== 1) err('new warden without post at ' + [a.x, a.y]);
+      for (const p of ps) {
+        const d = Math.hypot(a.x - p.x, a.y - p.y);
+        if (d < (a.faction === 'warden' ? 22 : 15)) err('new patrol too close to entry ' + [p.x, p.y]);
+        if (d <= 17.5 && visible(p.x, p.y, a.x, a.y)) err('new patrol visible from entry ' + [p.x, p.y]);
+      }
+    }
+    // Check all seats in the connected, visible patch around every entry, not just a 3x3 count.
+    stats.entrySpace = [];
+    for (const { x, y } of ps) {
+      const cells = [[x, y]], visited = new Set([idx(x, y)]);
+      for (const [i, j] of cells) for (const [dx, dy] of DIRS) {
+        const u = i + dx, v = j + dy, t = idx(u, v);
+        if (visited.has(t) || !closed[t] || Math.hypot(u - x, v - y) > 2.3 || !visible(x, y, u, v)) continue;
+        visited.add(t); cells.push([u, v]);
+      }
+      stats.entrySpace.push(cells.length);
+      if (cells.length < 8) err('entry space ' + [x, y] + ' has only ' + cells.length + ' tiles');
+      if (!old(x, y) && zoneOf(x, y)?.tier === 3) err('entry inside tier 3 zone ' + [x, y]);
+    }
+
+    // Close all but one opening at a time, then walk from the OLD bank to every new floor.
+    const mouths = map.opened, gate = new Uint8Array(w * h);
+    if (!Array.isArray(mouths) || !mouths.length) err('missing opened passages');
+    else {
+      for (const [k, r] of mouths.entries()) {
+        if (!Array.isArray(r) || r.length !== 4 || !r.every(Number.isInteger) || r[2] < 1 || r[3] < 1 ||
+            !old(r[0], r[1]) || !old(r[0] + r[2] - 1, r[1] + r[3] - 1)) {
+          err('invalid opening ' + k); continue;
+        }
+        for (let y = r[1]; y < r[1] + r[3]; y++) for (let x = r[0]; x < r[0] + r[2]; x++) {
+          if (gate[idx(x, y)]) err('overlapping opening ' + k);
+          gate[idx(x, y)] = k + 1;
+        }
+      }
+      const first = ps.find(({ x, y }) => old(x, y));
+      if (!first) err('no entry in core');
+      else for (let k = 1; k <= mouths.length; k++) {
+        const reach = flood(first.x, first.y, false, (i) => !gate[i] || gate[i] === k);
+        if (rows.some((row, y) => [...row].some((c, x) => !old(x, y) && WALKABLE.includes(c) && !reach[idx(x, y)]))) {
+          err('opening ' + k + ' alone cannot reach the entire extension');
+        }
+      }
+    }
+    for (const [x, y, rw, rh] of limits.water || []) {
+      for (let j = y; j < y + rh; j++) for (let i = x; i < x + rw; i++) {
+        if (!old(i, j) && at(i, j) !== '~') err('water route blocked at ' + [i, j]);
+      }
+    }
+    if (map.id === 'cape') {
+      for (let j = 43; j < 51; j++) for (let i = 126; i < 145; i++) {
+        if (blocks(i, j)) err('cable route blocked at ' + [i, j]);
+      }
+    }
+    const goal = (key, lo, hi) => {
+      if (!between(stats[key], [lo, hi])) warn(key + ' ' + stats[key] + ' outside ' + lo + '..' + hi);
+    };
+    goal('floor', ...limits.floor);
+    goal('boxesPer1000', 13.5, 18);
+    goal('boxWalk', 0, 9);
+    goal('boxFarPct', 0, 15);
+    goal('sightMean', 9, 12);
+    goal('sightOpenPct', 0, map.id === 'cape' ? 45 : 30);
+    goal('newCoverGap', 0, map.id === 'cape' ? 6 : 7);
+    goal('newExitMin', 10, 110);
+    goal('newExitMedian', 25, 45);
+    goal('newExitMax', 10, 110);
+    goal('alwaysMedian', 65, 110);
+    goal('mapBytes', 1, 70000);
+    goal('sightSegments', 1, 5000);
+  }
   return { ok: errors.length === 0, errors, warnings, stats };
 }
 
@@ -460,6 +674,9 @@ export function formatReport(res, map) {
     out.push(`  containers ${s.containers}: ${Object.entries(s.containerTypes || {}).map(([k, v]) => k + '=' + v).join(' ')}  vault: ${JSON.stringify(s.vaultContents)}`);
     out.push(`  doorways ${s.doorways} (${s.doorwayTiles} tiles), windows ${s.windows}, low cover tiles ${s.cover}, sight segments ${s.sightSegments} (max ${s.sightSegmentsMax36}/36x36), dead-end tiles ${s.deadEndTiles}`);
     out.push(`  cover: max gap ${s.coverMaxGap}, outdoor tiles > 6 from cover ${s.coverFarPct}%`);
+    out.push('  floor ' + s.floor + ', boxes/1000 ' + s.boxesPer1000 + ', steps to box ' + s.boxWalk + ' (>15: ' + s.boxFarPct + '%), sight ' + s.sightMean + ' (>13: ' + s.sightOpenPct + '%)');
+    out.push('  nearest exit ' + s.exitSteps?.join('/') + ', always median ' + s.alwaysMedian + ', ' + s.mapBytes + ' bytes, ' + s.props + ' props');
+    if (s.entrySpace) out.push('  new entries ' + [s.newExitMin, s.newExitMedian, s.newExitMax].join('/') + ', always median ' + s.newAlwaysMedian + ', new cover gap ' + s.newCoverGap + ', min entry space ' + Math.min(...s.entrySpace));
     out.push(`  extracts ${s.extractKinds}`);
     out.push(`  ai ${JSON.stringify(s.ai)}  boss->vault door ${s.bossToVaultDoor} steps  player spawns ${s.playerSpawns} nearest ${JSON.stringify(s.spawnNearest)}`);
     if (s.spawnTable) for (const l of s.spawnTable) out.push('    ' + l);
@@ -481,7 +698,7 @@ if (isMain) {
     const reports = {};
     for (const f of files) {
       const { default: map } = await import(pathToFileURL(f).href);
-      const res = checkMap(map);
+      const res = checkMap(map, { bytes: statSync(f).size });
       reports[map.id] = res;
       if (!res.ok) process.exitCode = 1;
       if (args.includes('--json')) continue;

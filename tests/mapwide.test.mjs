@@ -1,0 +1,265 @@
+// Wide maps keep the old save coordinates, locks and story locations intact.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MAPS } from '../js/data/maps.js';
+import { RAID, TILE, XP } from '../js/config.js';
+import { GameMap } from '../js/world/map.js';
+import { findPath } from '../js/world/path.js';
+import { Raid } from '../js/raid/raid.js';
+import { clearAll } from '../js/core/events.js';
+import { newProfile, migrate } from '../js/game/profile.js';
+import { checkMap } from '../tools/mapcheck.mjs';
+import { extend } from '../tools/mapwide.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const plans = {
+  port: {
+    size: [224, 168], strayCap: 48, groundLoot: [81, 105], wave: [3, 5], water: [120, 80],
+    openings: [[119, 9, 1, 4, ':'], [119, 58, 1, 4, '.'], [119, 70, 1, 3, ','], [119, 73, 1, 5, '.'], [83, 86, 4, 4, '.']],
+    totals: [23, 330, 74, 18, 9],
+    boxes: {
+      roundhouse: 22, substation: 18, brick: 26, coldstore: 20, eastlanding: 14, crewhouse: 20, nets: 12,
+      terminal: 32, linerpier: 14, exportcars: 12, silo: 14, buoys: 10, redlight: 9,
+    },
+    cache: [81, 124, 6, 5, 'KKSW'],
+    ride: ['sw_feeder', 'power_barge', 60],
+  },
+};
+
+function paint(rows, [x, y, w, h], tile) {
+  for (let j = y; j < y + h; j++) rows[j] = rows[j].slice(0, x) + tile.repeat(w) + rows[j].slice(x + w);
+}
+
+test('the wide builder refuses a stroke into the core, including the far end of a block', () => {
+  const base = { rows: ['#####', '#...#', '#####'] };
+  const plan = { size: [10, 6], land: [], cross: [], opened: [[4, 1, 1, 1, '.']] };
+  const kit = extend(base, plan, 1);
+  assert.throws(() => kit.mark(2, 1, 'K'), /Protected core/);
+  assert.throws(() => kit.fill(4, 1, 2, 2, '.'), /Protected core/);
+  assert.throws(() => kit.decal('track', 4, 1, 3, 1.5), /Protected core/);
+  assert.throws(() => kit.prop('shed', 4, 1, 1, 2), /Protected core/);
+  assert.throws(() => kit.district('old', '元の地区', [2, 1, 4, 1], 1, () => {}), /Protected core/);
+  assert.throws(() => kit.finish([], [['exit', '船', [1, 1, 3, 1], 'always']], { x: 4, y: 1 }), /Protected core/);
+  assert.throws(() => kit.finish([], [], { x: 1, y: 1 }), /Protected core/);
+  assert.doesNotThrow(() => kit.decal('track', 4, 1, 3, 1));
+  assert.equal(base.rows[1], '#...#');
+});
+
+for (const [id, spec] of Object.entries(plans)) {
+  const m = MAPS[id];
+  const core = JSON.parse(readFileSync(join(root, 'tests/fixtures/core_' + id + '.json'), 'utf8'));
+  const bytes = readFileSync(join(root, 'js/data/map_' + id + '.js'));
+
+  test(id + ': the original tiles except the approved openings and all original records in order', () => {
+    const w = core.rows[0].length, h = core.rows.length;
+    assert.deepEqual(m.core, [0, 0, w, h]);
+    assert.deepEqual(m.opened, spec.openings.map(r => r.slice(0, 4)));
+    const rows = core.rows.slice();
+    for (const r of spec.openings) paint(rows, r, r[4]);
+    assert.deepEqual(m.rows.slice(0, h).map(row => row.slice(0, w)), rows);
+    for (const [key, value] of Object.entries(core)) {
+      if (key === 'rows' || key === 'strayCap') continue;
+      const current = Array.isArray(value) ? m[key].slice(0, value.length) : m[key];
+      assert.deepEqual(current, value, key);
+    }
+    for (const key of ['timeLimit', 'rivals', 'strayCap', 'groundLoot', 'wave']) {
+      assert.deepEqual(m[key], ({ timeLimit: 900, rivals: 5, ...spec })[key], key);
+    }
+    for (const key of ['props', 'decals']) for (const piece of m[key].slice(core[key]?.length || 0)) {
+      assert.ok(piece.w <= 16 && piece.h <= 16, piece.kind);
+      for (let y = Math.floor(piece.y); y < piece.y + piece.h; y++) {
+        for (let x = Math.floor(piece.x); x < piece.x + piece.w; x++) {
+          if (x >= w || y >= h) continue;
+          assert.ok(m.opened.some(([a, b, dx, dy]) => x >= a && x < a + dx && y >= b && y < b + dy), piece.kind);
+        }
+      }
+    }
+  });
+
+  test(id + ': generator output matches the committed file byte for byte', t => {
+    const dir = mkdtempSync(join(tmpdir(), 'fogline-map-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const out = join(dir, 'map.js');
+    const script = 'tools/mapgen' + (id === 'port' ? '' : '_' + id) + '.mjs';
+    execFileSync(process.execPath, [script, '--out=' + out], { cwd: root });
+    assert.ok(readFileSync(out).equals(bytes), 'regenerate ' + id + ' with ' + script);
+  });
+
+  test(id + ': capacity, dimensions, cover, opening paths, density and room for four', () => {
+    const { errors, warnings, stats } = checkMap(m, { bytes: bytes.length });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual([m.rows[0].length, m.rows.length], spec.size);
+    const enemies = m.strayCap - 3 + stats.ai.warden + m.rivals + 1 + m.boss.guards;
+    assert.deepEqual([m.zones.length, stats.containers, enemies, m.playerSpawns.length, m.extracts.length], spec.totals);
+    assert.equal(stats.entrySpace.length, m.playerSpawns.length);
+    assert.ok(stats.entrySpace.every(n => n >= 8));
+  });
+
+  test(id + ': the new districts have the planned stock and the hidden room is stocked', () => {
+    function contents([x, y, w, h]) {
+      const tiles = m.rows.slice(y, y + h).map(row => row.slice(x, x + w)).join('');
+      return [...tiles].filter(c => 'KWMFXSLB'.includes(c)).sort().join('');
+    }
+    const districts = m.zones.slice(core.zones.length);
+    assert.deepEqual(districts.map(z => z.id), Object.keys(spec.boxes));
+    for (const z of districts) assert.equal(contents(z.rect).length, spec.boxes[z.id], z.id);
+    assert.equal(contents(spec.cache), spec.cache[4]);
+  });
+
+  test(id + ': every entry reaches every exit, panel and the locked door, then the open door', () => {
+    const map = new GameMap(m), center = i => (i + .5) * TILE;
+    const goals = m.extracts.map(({ rect: [x, y, w, h] }) => [x + Math.floor(w / 2), y + Math.floor(h / 2)]);
+    goals.push(...m.switches.map(s => [s.x, s.y]));
+    assert.equal(map.doors.length, 1);
+    const [{ tx, ty }] = map.doors;
+    const outside = [[tx - 1, ty], [tx + 1, ty], [tx, ty - 1], [tx, ty + 1]].find(([x, y]) => map.reachable(x, y));
+    assert.ok(outside, 'the vault door must be approachable from outside');
+    function visit([x, y]) {
+      for (const p of m.playerSpawns) {
+        const end = [center(x), center(y)];
+        const path = findPath(map, center(p.x), center(p.y), ...end, { snap: 0, maxNodes: map.w * map.h });
+        assert.deepEqual(path?.slice(-2), end, 'path from ' + [p.x, p.y] + ' to ' + [x, y]);
+      }
+    }
+    [...goals, outside].forEach(visit);
+    assert.ok(map.setDoorOpen(tx, ty));
+    visit([tx, ty]);
+  });
+
+  // A shortest path alone can miss a blocked side entrance or a one-tile bottleneck.
+  test(id + ': each new doorway can be closed and all new destinations share a two-tile route', () => {
+    const map = new GameMap(m), { w, h } = map, walk = new Uint8Array(w * h);
+    const steps = [-1, 1, -w, w], doors = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      walk[i] = map.walkable(x, y);
+      if (x >= m.core[2] || y >= m.core[3]) doors[i] = m.rows[y][x] === '+';
+    }
+    // Outside edges are closed. Treat one contiguous group of + tiles as one door.
+    function fill(start, canEnter) {
+      const seen = new Uint8Array(w * h), q = [start];
+      assert.ok(canEnter(start));
+      seen[start] = 1;
+      for (let k = 0; k < q.length; k++) for (const d of steps) {
+        const j = q[k] + d;
+        if (seen[j] || !canEnter(j)) continue;
+        seen[j] = 1;
+        q.push(j);
+      }
+      return { seen, q };
+    }
+    const entries = m.playerSpawns.slice(core.playerSpawns.length);
+    const start = entries[0].y * w + entries[0].x;
+    const floor = fill(start, i => walk[i]).q.length;
+    for (let i = 0; i < doors.length; i++) {
+      if (!doors[i]) continue;
+      const group = fill(i, j => doors[j]).q;
+      for (const j of group) doors[j] = walk[j] = 0;
+      assert.equal(fill(start, j => walk[j]).q.length + group.length, floor, 'door at ' + [i % w, Math.floor(i / w)]);
+      for (const j of group) walk[j] = 1;
+    }
+    const wide = i => walk[i] && walk[i + 1] && walk[i + w] && walk[i + w + 1];
+    const pads = i => [i, i - 1, i - w, i - w - 1].filter(wide);
+    const routes = fill(pads(start)[0], wide).seen;
+    const exits = m.extracts.slice(core.extracts.length).map(({ rect: [x, y] }) => ({ x, y }));
+    for (const { x, y } of [...entries, ...exits, ...m.switches.slice(core.switches.length)]) {
+      assert.ok(pads(y * w + x).some(i => routes[i]), 'no two-tile route at ' + [x, y]);
+    }
+  });
+
+  test(id + ': the second ride has its own panel, arrival time and extraction result', t => {
+    t.after(clearAll);
+    const profile = newProfile(), [panelId, exitId, delay] = spec.ride;
+    const raid = new Raid({ mapDef: m, inv: profile.loadout, profile, seed: 31 });
+    const [original, panel] = raid.switches;
+    const rides = raid.extracts.filter(e => e.kind === 'switch');
+    assert.deepEqual(rides.map(e => e.switchId), [original.id, panelId]);
+    const [old, ride] = rides;
+    assert.equal(panel.id, panelId);
+    assert.equal(ride.id, exitId);
+    assert.equal(ride.delay, delay);
+    assert.ok(!raid.usable(ride));
+    raid.t = 10;
+    Object.assign(raid.player, { x: panel.x, y: panel.y });
+    raid.updateInteract();
+    assert.equal(raid.interactTarget?.type, 'switch');
+    assert.ok(raid.interact());
+    assert.ok(panel.on && !original.on);
+    assert.deepEqual(raid.stats.switches, [panelId]);
+    assert.equal(ride.openAt, 10 + delay);
+    Object.assign(raid.player, { x: ride.x + ride.w / 2, y: ride.y + ride.h / 2 });
+    raid.t = ride.openAt - .01;
+    raid.updateSwitchExtracts();
+    raid.updateExtract(RAID.extractTime);
+    assert.ok(!ride.open && !raid.usable(ride));
+    assert.equal(raid.result, null);
+    raid.t = ride.openAt;
+    raid.updateSwitchExtracts();
+    assert.equal(old.openAt, null);
+    assert.ok(!old.open && !raid.usable(old));
+    assert.ok(ride.open && raid.usable(ride));
+    raid.updateExtract(RAID.extractTime);
+    assert.equal(raid.result.exId, exitId);
+  });
+
+  test(id + ': all entries participate in 240 early raids, including entries close to exits', t => {
+    t.after(clearAll);
+    const usage = new Map(m.playerSpawns.map(({ x, y }) => [[x, y].join(','), 0]));
+    for (let i = 1; i <= 240; i++) {
+      clearAll();
+      const p = newProfile();
+      p.xp = XP.levels[(m.minLevel || 1) - 1];
+      p.flags.map = id;
+      const profile = migrate(p);
+      const raid = new Raid({ mapDef: m, inv: profile.loadout, profile, seed: i * 31, near: true });
+      const key = raid.start.map(a => Math.floor(a / TILE)).join(',');
+      assert.ok(usage.has(key), key);
+      usage.set(key, usage.get(key) + 1);
+    }
+    for (const [key, count] of usage) {
+      if (id === 'cape' && key === '98,53') continue; // original fallback for late rivals
+      assert.ok(count >= 3, key + ' used only ' + count + ' times');
+    }
+  });
+
+  test(id + ': the checker detects damage to each new invariant', () => {
+    function broken(change, pattern) {
+      const copy = structuredClone(m);
+      change(copy);
+      const { errors, ok } = checkMap(copy);
+      assert.equal(ok, false, String(pattern));
+      assert.match(errors.join('\n'), pattern);
+    }
+    broken(copy => {
+      const { x, y } = copy.playerSpawns.at(-1);
+      paint(copy.rows, [x - 1, y - 1, 3, 3], '#');
+      paint(copy.rows, [x, y, 1, 1], 'P');
+    }, /entry space/);
+    broken(copy => { copy.extracts.at(-1).rect.splice(2, 2, 3, 3); }, /extract floor/);
+    broken(copy => { delete copy.aiSpawns.findLast(a => a.faction === 'warden').post; }, /warden without post/);
+    broken(copy => { copy.strayCap += 100; }, /stray capacity/);
+    broken(copy => { paint(copy.rows, [...spec.water, 1, 1], '#'); }, /water route blocked/);
+    for (const [k, mouth] of m.opened.entries()) {
+      broken(copy => { paint(copy.rows, mouth, '#'); }, new RegExp('opening ' + (k + 1) + ' alone'));
+    }
+    assert.ok(checkMap(m, { bytes: 70001 }).warnings.some(s => s.includes('mapBytes')));
+    const empty = structuredClone(m);
+    // A barren, uninterrupted lot to the east must trigger distance and sight warnings.
+    paint(empty.rows, [core.rows[0].length, 1, m.rows[0].length - core.rows[0].length - 1, m.rows.length - 2], '.');
+    const flat = checkMap(empty);
+    for (const key of ['boxesPer1000', 'boxWalk', 'boxFarPct', 'sightOpenPct', 'newCoverGap']) {
+      assert.ok(flat.warnings.some(w => w.startsWith(key + ' ')), key);
+    }
+    // Isolated tall columns give the renderer far too many edges.
+    for (let y = 2; y < m.rows.length - 2; y += 2) {
+      for (let x = core.rows[0].length + 1; x < m.rows[0].length - 2; x += 2) paint(empty.rows, [x, y, 1, 1], '#');
+    }
+    assert.ok(checkMap(empty).warnings.some(w => w.startsWith('sightSegments ')));
+  });
+}

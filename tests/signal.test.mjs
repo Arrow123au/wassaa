@@ -78,7 +78,7 @@ for (const map of Object.keys(STATIONS)) {
       const { radio, cache } = s;
       positions.add(radio.tx + ',' + radio.ty);
       assert.ok(!r.containers.includes(cache));
-      const route = (from, to) => findPath(r.map, from.x, from.y, to.x, to.y, { snap: 0 });
+      const route = (from, to) => findPath(r.map, from.x, from.y, to.x, to.y, { snap: 0, maxNodes: r.map.w * r.map.h });
       assert.ok(route(r.player, radio));
       assert.ok(route(radio, cache));
       for (const obj of [radio, cache]) {
