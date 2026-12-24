@@ -864,9 +864,13 @@ const WORKSHOP_FLOOR = {
   },
 };
 
-function drawProp(g, p) {
+function drawProp(g, p, openings) {
   const w = p.w * T, h = p.h * T, k = p.x * 13 + p.y * 7;
   g.save(); g.translate(p.x * T, p.y * T);
+  // The stacks at the bridge heads must not cast shadows onto the old dock.
+  if (openings?.some(([x, y, dx, dy]) => p.x >= x && p.x < x + dx && p.y >= y && p.y < y + dy)) {
+    g.beginPath(); g.rect(0, 0, w, h); g.clip();
+  }
   if (TALL.has(p.kind) && p.kind !== 'light') { rect(g, 7, 10, w, h, SHADE + '0.3)'); rect(g, 4, 6, w, h, SHADE + '0.3)'); }
   else if (!['capstan', 'light', 'tetra'].includes(p.kind)) rect(g, 3, 5, w - 1, h - 1, SHADE + '0.38)');
   // a turned prop keeps the light on its upper left: its local top edge becomes the left edge
@@ -1231,7 +1235,7 @@ export function paintShipyard(g, def, tile, x0, y0, x1, y1) {
     g.save(); g.translate(8, 12); strake(g, sh, p[0], p[1], p[1] + p[2], -2, 26); g.fillStyle = SHADE + '0.42)'; g.fill(); g.restore();
   }
   for (const k of def.keel) if (vis(k.x, k.y, k.w, k.h + 1)) keelBar(g, k);
-  for (const p of def.props) if (p.kind !== 'boxes' && vis(p.x, p.y, p.w + 1, p.h + 1)) drawProp(g, p);
+  for (const p of def.props) if (p.kind !== 'boxes' && vis(p.x, p.y, p.w + 1, p.h + 1)) drawProp(g, p, def.opened);
   for (const sh of def.shells) {
     for (const p of sh.plates) if (vis(sh.cx - 9, p[1], 18, p[2])) plating(g, sh, p);
     const tip = sh.down ? sh.y0 + sh.hb.length - 2 : sh.y0;
