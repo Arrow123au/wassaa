@@ -17,7 +17,8 @@ import { COOP, TILE as T, XP } from '../js/config.js';
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
 import { MAPS } from '../js/data/maps.js';
-import { allItems } from '../js/game/inventory.js';
+import { allItems, autoPlaceAny } from '../js/game/inventory.js';
+import { newItem } from '../js/game/itemutil.js';
 import * as prof from '../js/game/profile.js';
 import { CoRaid, partyRaid } from '../js/net/coraid.js';
 import { partOf, worldHash } from '../js/raid/party.js';
@@ -31,10 +32,10 @@ const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0), mean = (l) => (l
 const LINES = [{ rtt: 60, jitter: 10, loss: 0 }, { rtt: 120, jitter: 30, loss: 1 }, { rtt: 200, jitter: 60, loss: 2, stall: 2 }, { rtt: 320, jitter: 60, loss: 1, oneLine: true, stall: 3 }, { rtt: 500, jitter: 100, loss: 8, stall: 5 }];
 
 /**
- * One raid of n people from the entry until it is over for all of them. o: n, line { rtt, jitter, loss, stall, oneLine }, trouble, kit, skills, fps, host (whose page begins first), leave (when they go home at the latest: autoplay.mjs), until (s: stop there),
+ * One raid of n people from the entry until it is over for all of them. o: n, line { rtt, jitter, loss, stall, oneLine }, trouble, kit, skills, fps, host (whose page begins first), leave, chores (when they go home at the latest, and what else they open: autoplay.mjs; chores by themselves where there is trouble), until (s: stop there),
  * step(world) after every tick: there world.befall(me, kind, s) lets something happen to a page (befalls), and if it gives true the raid is broken off. Gives { seed, map, n, line, bad: [what does not add up], pages: [one row for each of them], … }
  */
-export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, fps, host = -1, leave, until = Infinity, step } = {}) {
+export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit = KITS[map] ? map : 'shipyard', skills, fps, host = -1, leave, chores = trouble > 0, until = Infinity, step } = {}) {
   clearAll();
   const r = makeRng(seed * 6151 + n), time = handClock(), bus = memoryBus(), now = () => time.now() / 1000, seats = Array.from({ length: n }, (_, i) => 'peer' + i);
   const w = { map, seed, n, line, now, pages: [], page: null, bad: [], notes: [], two: Infinity, bus, time };                 // (two: since when two pages think for the enemies, each for its own)
@@ -42,7 +43,7 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
   const within = (p, f) => { const was = w.page; w.page = p; try { f(); } catch (e) { say('exception: ' + (e.stack || e).toString().split('\n').slice(0, 4).join(' | ')); } w.page = was; };
   const cry = console.error; console.error = (...x) => say('error: ' + x.map((e) => (e?.stack || String(e)).split('\n').slice(0, 4).join(' | ')).join(' '));
   try {
-    for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, fps, host, leave, within, say }));
+    for (let me = 0; me < n; me++) w.pages.push(page(w, me, { r, map, seed, n, seats, line, kit, skills, fps, host, leave, chores, within, say }));
     if (trouble && n > 1) for (const p of w.pages) mishaps(w, p, r, trouble, within);
     w.befall = (me, kind, s = 1) => befalls(w, w.pages[me], r, within, kind, s);
     const end = Math.min(until, (MAPS[map].timeLimit || 600) + 330), look = n > 1 ? checks(w, say) : () => {};
@@ -75,13 +76,14 @@ const key = (e) => e.n + e.man;
  * hung: he has left the page of his result, and the raid is over for his page as well; closed: the page is gone, with all that was on it; out: from when to when it has heard nothing; aloneAt:
  * since when it goes on alone, for good, in a world of its own
  */
-function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, leave, within, say }) {
+function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, leave, chores, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
   const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
   const begin = () => {
+    if (chores) autoPlaceAny([profile.loadout.pouch, profile.loadout.pockets, profile.loadout.backpack?.g].filter(Boolean), newItem('key_vault'));
     prof.beginRaid(profile);
     const raid = p.raid = n > 1 ? partyRaid(profile, { map, seed, party: n, seat: me }, { quiet: QUIET }, true) : new Raid({ quiet: QUIET, mapDef: MAPS[map], seed, inv: profile.loadout, profile });
     p.hash = n > 1 ? worldHash(raid) : 0; p.credits = raid.profile.credits; p.own = new Set(allItems(raid.playerGrids(true)).map((it) => it.u));
@@ -104,9 +106,10 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
     p.mine('toss', (e) => { const g = raid.thrown.at(-1); if (e.phase === 'out') p.thrown.push({ who: e.a.kind === 'player' ? 'P' + (e.a.seat + 1) : 'enemy ' + e.a.n, foe: e.a.n, own: raid.isMe(e.a) || (e.a.kind === 'ai' && raid.world === 'own'), x: g.tx, y: g.ty, at: w.now() }); });
     p.mine('fall', (e) => { p.falls++; p.felled.set(e.a.n, w.now()); }); p.mine('rise', (e) => { p.rises++; w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' ' + e.a.faction + ' ' + e.a.n + ' stands up again'); });
     p.mine('ui_buy', (e) => p.tolls.push({ id: e.ex.id, cost: e.ex.cost || 0, at: w.now(), me }));
+    for (const [type, what] of [['switch', (e) => e.s?.name], ['door', () => 'the vault'], ['signal', (e) => (e.phase === 'secured' ? 'the case of the receiver' : 'the receiver')]]) p.mine(type, (e) => { if (e.a ? raid.isMe(e.a) : e.phase === 'secured') w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' opens ' + what(e)); });
     p.mine('down', (e) => w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' down, by ' + (e.killer?.faction ? e.killer.faction + ' ' + e.killer.n : e.killer?.kind || 'nobody')));
     p.mine('up', (e) => { p.pain = null; p.upAt = w.now(); w.notes.push('t ' + w.now().toFixed(1) + ' P' + (me + 1) + ' up, ' + (e.by ? 'by P' + (e.by.seat + 1) : 'alone')); });      // (a round that is meant for his helper may fell him again within the same frame)
-    hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, leave, on: p.mine });
+    hand = steps(raid.profile, map, seed, { K: KITS[kit], raid, dt, leave, chores, on: p.mine });
   };
   p.tick = () => {
     if (!p.raid) begin();
@@ -190,7 +193,7 @@ function checks(w, say) {
     for (const g of w.pages) {
       const h = plays(g) && w.pages[g.co.link.seat.host], tie = h && h !== g && there(h) && h.co.link.seat.leads;
       const same = (key, wrong, s, what) => lasts(g.me + key, tie && wrong(), s, what, g);
-      if (tie !== !!g.tie || (tie && g.tie !== h)) for (const k of [...since.keys()]) if (k.startsWith(g.me + ' ') && / (foe|thing|exit|crate)/.test(k)) since.delete(k);
+      if (tie !== !!g.tie || (tie && g.tie !== h)) for (const k of [...since.keys()]) if (k.startsWith(g.me + ' ') && / (foe|thing|exit|crate|signal)/.test(k)) since.delete(k);
       g.tie = tie ? h : null;
       same(' clock', () => Math.abs(g.raid.t - h.raid.t) > 1.5, 4, () => 'his clock is off by ' + (g.raid.t - h.raid.t).toFixed(1) + ' s');
       if (tie) for (let i = 0; i < Math.max(h.raid.enemies.length, g.raid.enemies.length); i++) {
@@ -204,6 +207,7 @@ function checks(w, say) {
       if (tie && h.raid.state === 'play') {
         g.raid.extracts.forEach((e, k) => same(' exit' + k, () => g.raid.usable(e) !== h.raid.usable(h.raid.extracts[k]), 6, () => 'the exit ' + e.id + ' is ' + (g.raid.usable(e) ? 'open' : 'closed') + ' here only'));
         const [a, b] = [g, h].map(({ raid: { supplyDrop: d } }) => (d ? d.tx + '/' + d.ty : 'nowhere')); same(' crate', () => a !== b, 6, () => 'the supply crate is ' + a + ', and where the host is, ' + b);
+        const [c, d] = [g, h].map(({ raid: { signal: s } }) => (s ? s.stage + (s.stage === 'receiving' && !s.elapsed ? ', but hears nothing' : '') : 'nowhere')); same(' signal', () => c !== d, 6, () => 'the receiver is ' + c + ', and where the host is, ' + d);
       }
       if (tie) g.co.world.things.forEach((t, k) => { const o = h.co.world.things[k]; same(' thing' + k, () => t.is() !== o.is() && h.raid.state === 'play', 8, () => t.type + ' ' + t.n + ' is ' + (t.is() ? 'open' : 'closed') + ' here only'); });
       if (plays(g)) for (const q of w.pages) if (q !== g && q.raid) {

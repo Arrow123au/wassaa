@@ -22,6 +22,7 @@ import * as lock from '../js/raid/lock.js';
 import { busy, counts } from '../js/raid/party.js';
 import { healPick } from '../js/raid/player.js';
 import { Raid } from '../js/raid/raid.js';
+import { inSignalRange, signalTarget } from '../js/raid/signal.js';
 import * as thr from '../js/raid/throw.js';
 import { findPath, smoothPath } from '../js/world/path.js';
 
@@ -99,6 +100,7 @@ export function play(p, map, seed, o = {}) {
  * The same player step by step: it gives { raid, inp } and wants to be asked again when somebody has moved the raid on by o.dt (1/60 s, or 1/30 on a slower phone) with
  * that input. So several of them can play side by side. Then o.raid is the raid, begun outside (p.inRaid too), and o.on what listens to the events of this page only.
  * o.leave: from when to when he thinks of going home at the latest, '380,500' s of a raid of ten minutes.
+ * o.chores: he also goes to whatever else there is to open: the panel that calls an exit, the receiver, where he stays until it has heard everything, its case, and the vault if he has the card.
  *   In a real raid of several people (raid.co) he does what a friend does, by what the HUD and the map show him of the others: he stays within 25 m of the first
  * of them while he searches, closes up with whoever is fighting, goes to who has fallen when nobody shoots any more and helps him up, lies still when he is down
  * himself, and at the exit he waits for the others as long as there is time. When to go home they have agreed on before.
@@ -213,8 +215,17 @@ export function* steps(p, map, seed, o = {}) {
 
   // ---------------------------------------------------------------- where to go
   const threatNear = (x, y, r) => { let w = 0; for (const [o, k] of known) { if (o.dead) continue; const lord = danger(o) > 2.1, q = Math.hypot(k.x - x, k.y - y) / T; if (raid.t - k.t < (lord ? 600 : 60) && q < (lord ? 15 : r)) w = Math.max(w, lord ? 2 : 1); } return w; };
+  function chores() {
+    const s = raid.signal, l = raid.switches.filter((x) => !x.on); if (s && s.phase !== 'receiving' && s.phase !== 'secured') l.push(signalTarget(s));
+    if (lock.keyFor(raid, 'vault')) for (const d of raid.map.doors) if (!d.open) {                            // (from the side from which one can get there)
+      if (d.x === undefined) for (const [i, j] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) if (gm.walkable(d.tx + i, d.ty + j) && findPath(grid, a.x, a.y, cx(d.tx + i), cx(d.ty + j), { maxNodes: 14000, snap: 0 })) { d.x = cx(d.tx + i); d.y = cx(d.ty + j); }
+      if (d.x !== undefined) l.push(d);
+    }
+    return l;
+  }
   function nextLoot(first) {
     let best = null, bd = 1e9;
+    if (o.chores) for (const x of chores()) if (!visited.has(x) && !(first && off(x, first) > TOGETHER)) { const d = Math.hypot(x.x - a.x, x.y - a.y) * (0.1 + 0.3 * rng()); if (d < bd) { bd = d; best = x; } }
     for (const o of raid.actors) if (o.dead && o.loot && o.loot.items.length && !visited.has(o) && known.has(o)) { const d = Math.hypot(o.x - a.x, o.y - a.y) * 0.45; if (d < bd && d < 9 * T) { bd = d; best = o; } }
     for (const c of raid.containers) {
       if (visited.has(c) || !c.tx || (first && off(c, first) > TOGETHER)) continue;
@@ -463,6 +474,7 @@ export function* steps(p, map, seed, o = {}) {
         const an = raid.t * 1.3 % 6.28; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = mx; st.move.y = my; path = null; yield step; continue;
       }
     }
+    if (o.chores && raid.signal?.phase === 'receiving' && raid.signal.tracking && inSignalRange(raid)) { const an = raid.t * 1.3 % 6.28; st.aimActive = true; st.aimMag = 0.5; st.aim.x = Math.cos(an); st.aim.y = Math.sin(an); st.move.x = st.move.y = 0; goal = path = null; yield step; continue; }
     if (!goal && !hide) {
       if (mode === 'loot') { goal = nextLoot(); if (!goal) mode = 'exit'; else if (!go(goal.x, goal.y)) { visited.add(goal); goal = null; } } else { goal = exits()[0]; if (goal && !go(goal.x + goal.w / 2, goal.y + goal.h / 2)) goal = null; }
     }
