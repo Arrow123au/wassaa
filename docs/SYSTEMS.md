@@ -168,7 +168,7 @@ BETA 0.8 で、体・銃・投げ物・鍵・商人・治療・保険・図鑑�
 | `tests/shop.test.mjs` | 信頼、品ぞろえ、交換、金が増える抜け道がないこと |
 | `tests/care.test.mjs` | 回復、診療所、修理、保険 |
 | `tests/dex.test.mjs` | 図鑑、収集、噂、幻 |
-| `tests/data.test.mjs` | 4,024点の名前・説明・値段・大きさ・絵 |
+| `tests/data.test.mjs` | 4,279点の名前・説明・値段・大きさ・絵 |
 | `tests/traits.test.mjs` | 25の持ち味、装備の効果、弾の性質が、札のとおりに働くこと |
 | `tests/skills.test.mjs` | 腕前の表と育ち方の式、古いセーブと壊れたセーブ、18の技のどの数字も式に届くこと、Lv 30の効果が30で働き29で働かないこと、金が増える抜け道がないこと（§21.1） |
 | `tests/variety.test.mjs` | 種類ごとに、同じ性能の品も「安い品に全部負ける品」もないこと（`tools/balance.mjs`） |
