@@ -104,6 +104,8 @@ const TILE_COL = {
   '#': '#9aa7a1', '%': '#a3826d', H: '#4d6a78', T: '#2f4b36', w: '#bcd2d4', f: '#56645f', '~': '#0b1f26',
   v: '#5d483a', c: '#6e5c40', D: '#ff4d3a',
 };
+const TILE_RGB = Object.fromEntries(Object.entries(TILE_COL).map(([k, v]) => [k, [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16))]));
+const MAP_GRAIN = 4;                             // px a tile in the picture of the chart
 
 /* ------------------------------------------------------------------------------------------------
  * Icons (24×24, stroke = currentColor unless class f)
@@ -2306,40 +2308,32 @@ function clearCues() {
 /* ------------------------------------------------------------------------------------------------
  * Map overlay
  * ---------------------------------------------------------------------------------------------- */
+/**
+ * The ground of the chart as a picture: every tile one px, and that grown to MAP_GRAIN px a tile, which is all it needs (composeMap draws it smooth where it is
+ * smaller than that, and as plain squares where it is larger). A map of 224 × 168 tiles so takes 2.4 MB and a few ms; with a rectangle for every tile it was ten times that.
+ */
 function buildMapImage(raid) {
-  const m = raid.map;
-  const P = UI.z > 1 ? 16 : 8;
-  if (!mapImg) mapImg = document.createElement('canvas');
-  mapImg.width = m.w * P; mapImg.height = m.h * P;
-  const c = mapImg.getContext('2d');
-  c.fillStyle = '#050807';
-  c.fillRect(0, 0, mapImg.width, mapImg.height);
-  for (let ty = 0; ty < m.h; ty++) {
-    let runCol = null, runX = 0;
-    for (let tx = 0; tx <= m.w; tx++) {
-      let col = null;
-      if (tx < m.w) {
-        const ch = m.charAt(tx, ty);
-        col = TILE_COL[ch];
-        if (!col) {
-          if (m.isWater && m.isWater(tx, ty)) col = TILE_COL['~'];
-          else if (m.blocksMove(tx, ty) && !m.isIndoor(tx, ty) && ch !== 'B' && ch !== 'P' && 'KWMFXSL'.indexOf(ch) < 0) col = TILE_COL['#'];
-          else col = TILE_COL[m.floorChar(tx, ty)] || (m.isIndoor(tx, ty) ? TILE_COL._ : TILE_COL['.']);
-        }
+  const m = raid.map, one = document.createElement('canvas');
+  one.width = m.w; one.height = m.h;
+  const o = one.getContext('2d'), im = o.createImageData(m.w, m.h), px = im.data;
+  for (let ty = 0, i = 0; ty < m.h; ty++) {
+    for (let tx = 0; tx < m.w; tx++, i += 4) {
+      const ch = m.charAt(tx, ty);
+      let col = TILE_RGB[ch];
+      if (!col) {
+        if (m.isWater && m.isWater(tx, ty)) col = TILE_RGB['~'];
+        else if (m.blocksMove(tx, ty) && !m.isIndoor(tx, ty) && ch !== 'B' && ch !== 'P' && 'KWMFXSL'.indexOf(ch) < 0) col = TILE_RGB['#'];
+        else col = TILE_RGB[m.floorChar(tx, ty)] || (m.isIndoor(tx, ty) ? TILE_RGB._ : TILE_RGB['.']);
       }
-      if (col !== runCol) {
-        if (runCol) { c.fillStyle = runCol; c.fillRect(runX * P, ty * P, (tx - runX) * P, P); }
-        runCol = col; runX = tx;
-      }
+      px[i] = col[0]; px[i + 1] = col[1]; px[i + 2] = col[2]; px[i + 3] = 255;
     }
   }
-  // 10 m grid for a sense of scale
-  c.strokeStyle = 'rgba(159,179,171,0.08)';
-  c.lineWidth = P / 8;
-  c.beginPath();
-  for (let x = 10; x < m.w; x += 10) { c.moveTo(x * P + 0.5, 0); c.lineTo(x * P + 0.5, m.h * P); }
-  for (let y = 10; y < m.h; y += 10) { c.moveTo(0, y * P + 0.5); c.lineTo(m.w * P, y * P + 0.5); }
-  c.stroke();
+  o.putImageData(im, 0, 0);
+  if (!mapImg) mapImg = document.createElement('canvas');
+  mapImg.width = m.w * MAP_GRAIN; mapImg.height = m.h * MAP_GRAIN;
+  const c = mapImg.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.drawImage(one, 0, 0, mapImg.width, mapImg.height);
   mapImgRaid = raid; mapImgVer = m.version;
 }
 
@@ -2515,10 +2509,16 @@ function composeMap(raid) {
   if (mc.height !== H) mc.height = H;
   const c = mc.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, -px0 * dpr, -py0 * dpr);
-  c.imageSmoothingEnabled = mapView.whole || s * dpr < mapImg.width / m.w;   // larger than it was painted it is all squares: they stay sharp
+  c.imageSmoothingEnabled = s * dpr < MAP_GRAIN;   // larger than it was painted it is all squares: they stay sharp
   try { c.imageSmoothingQuality = 'high'; } catch (e) { /* older engines */ }
   c.clearRect(px0, py0, pw, ph);
   c.drawImage(mapImg, 0, 0, cw, ch);
+  // 10 m grid for a sense of scale
+  c.strokeStyle = 'rgba(159,179,171,0.08)'; c.lineWidth = s / 8;
+  c.beginPath();
+  for (let x = 10; x < m.w; x += 10) { c.moveTo(x * s, 0); c.lineTo(x * s, ch); }
+  for (let y = 10; y < m.h; y += 10) { c.moveTo(0, y * s); c.lineTo(cw, y * s); }
+  c.stroke();
   const k = s / TILE; // world px -> map css px
   c.textBaseline = 'middle';
   c.lineJoin = 'round';
