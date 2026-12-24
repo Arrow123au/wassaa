@@ -383,7 +383,8 @@ async function exits(map) {
           }
         };
         await wait(60);
-        // from three ways in: whole rows, the nearest exits first, the nearest one that is always open among them, a line that counts the others, and none left out that would have fitted
+        // from three ways in: whole rows, each with its kind, the nearest exits first, the nearest one that is always open among them, a line that counts the others, and none left out
+        // that would have fitted. Upright the player stays in sight below it
         const card = document.querySelector('.hud-intro'), way = r.map.spawnTiles, was = [r.player.x, r.player.y], kinds = r.extracts.map((e) => e.kind), near = () => r.extractInfo().sort((a, b) => a.dist - b.dist);
         for (const k of [0, way.length >> 1, way.length - 1, 'far']) {   // far: only the farthest exit is open for sure
           if (k === 'far') near().forEach((e, i, l) => { e.ex.kind = i < l.length - 1 ? 'chance' : 'always'; });
@@ -393,6 +394,9 @@ async function exits(map) {
           const [li, off] = [true, false].map((on) => [...card.querySelectorAll('.hi-list li')].filter((e) => e.offsetHeight > 0 === on)), want = all.slice(0, li.length);
           if (li.length && !want.includes(sure)) want[li.length - 1] = sure;
           if (card.hidden || !li.length || li.length + off.length !== all.length) bad.push(at + ': no opening card');
+          const below = card.offsetTop + card.offsetHeight, sight = innerHeight > innerWidth ? innerHeight / 2 - 22 - card.offsetTop : Infinity;
+          if (sight < Infinity && below > innerHeight / 2 - 16) bad.push(at + ': the opening card lies on the player, down to ' + below);
+          for (const e of li) if (!(e.querySelector('.hi-kd').offsetWidth > 0)) bad.push(at + ': of what kind is ' + e.textContent + '?');
           if (card.scrollHeight > card.clientHeight + 1 || li.some((e) => e.getBoundingClientRect().bottom > box.bottom)) bad.push(at + ': the opening card is cut by ' + (card.scrollHeight - card.clientHeight) + ' px');
           const got = li.map((e) => e.querySelector('.hi-nm').textContent + ' ' + e.querySelector('.hi-d').textContent), due = want.map((e) => e.name + ' ' + Math.max(1, Math.round(e.dist / 32)) + 'm');
           if (got.join() !== due.join()) bad.push(at + ': the card names ' + got + ', the nearest are ' + due);
@@ -400,7 +404,7 @@ async function exits(map) {
           whole([...card.querySelectorAll('.hi-map, .hi-en, .hi-nm, .hi-kd, .hi-more')].filter((e) => e.offsetHeight), 'opening card');
           if (off.length) {
             off[0].hidden = false; more.hidden = off.length === 1;
-            if (card.scrollHeight <= parseFloat(getComputedStyle(card).maxHeight)) bad.push(at + ': one more exit would fit on the card');
+            if (card.scrollHeight <= Math.min(sight, parseFloat(getComputedStyle(card).maxHeight))) bad.push(at + ': one more exit would fit on the card');
           }
         }
         [r.player.x, r.player.y] = was; r.extracts.forEach((e, i) => { e.kind = kinds[i]; });
@@ -423,6 +427,13 @@ async function exits(map) {
           if (shown.join() !== due.join()) bad.push(name + ' ' + state + ', guide: it shows ' + shown + ', the nearest are ' + due);
           while (guide.matches('.st-signal, .st-dive')) press();
           if (says() !== first) bad.push(name + ' ' + state + ', guide: after all of them comes ' + says());
+          // whoever stands in the frame and waits for the ride he has called reads how long
+          if (state === 'pending') for (const e of r.extracts.filter((x) => x.kind === 'switch')) {
+            const at = [r.player.x, r.player.y]; r.player.x = e.x + e.w / 2; r.player.y = e.y + e.h / 2;
+            for (let i = 0; i < 4; i++) HUD.update(r, 1);
+            const t = guide.textContent; if (![e.name, 'ここ', Math.ceil(e.openAt - r.t) + '秒'].every((s) => t.includes(s))) bad.push(name + ': he waits for ' + e.name + ', the guide says ' + t);
+            [r.player.x, r.player.y] = at; for (let i = 0; i < 4; i++) HUD.update(r, 1);
+          }
           HUD.toggleMap(r); await wait(60);
           if (document.querySelector('.hm-en').getClientRects()[0].height > 20) bad.push(name + ': the hint needs a second line');
           const n = [document.querySelectorAll('.hm-list li').length, document.querySelectorAll('.hm-row.k').length];
@@ -430,6 +441,9 @@ async function exits(map) {
           whole(document.querySelectorAll('.hm-list .ml-n, .hm-list .ml-l, .hm-list .ml-p, .hm-row .ml-n, .hm-row .ml-l'), state);
           const listed = [...document.querySelectorAll('.hm-list .ml-n')].map((e) => e.textContent) + '', want = near().map((e) => e.name) + '';
           if (listed !== want) bad.push(name + ' ' + state + ': the list reads ' + listed + ', the nearest are ' + want);
+          // what is open says so: only one that never closes keeps its kind
+          const open = near().map((e, i) => (e.status === 'open' ? [e.name, document.querySelectorAll('.hm-list .ml-l')[i].textContent, e.kind === 'always' ? '常時' : '脱出可能'] : null)).filter((x) => x && x[1] !== x[2]);
+          if (open.length) bad.push(name + ' ' + state + ', the list: ' + open.join(' / '));
           HUD.toggleMap(r);
         }
         return bad;

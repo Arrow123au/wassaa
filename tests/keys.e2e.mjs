@@ -175,6 +175,12 @@ async function play(P) {
     for (let i = 0; i < 5; i++) await key('-', 60); const h = await chart(); await key('Escape', 300);
     check('出撃: on the large map + and − (E and Q too) change its size, the arrows move the ring over all of it and the map when it is near', there && a.whole && a.ring === 'in' && b.whole && b.ring === 'whole' && c.s > a.s * 2 && c.ring === 'whole' && d.x < c.x && d.y === c.y && d.ring === 'whole' && e.y > d.y && f.x === e.x && f.y === e.y && l.x > f.x && g.s < l.s && n.s > g.s && h.whole, { there, a, b, c, d, e, f, l, g, n, h });
     check('出撃: Esc closes the large map and nothing else', await ev(() => !document.getElementById('modal').classList.contains('on') && window.__fog.G.screen === 'hub' && window.__fog.Screens.tab === 'deploy' && window.__fog.PadNav.cur?.dataset.act === 'bigmap'), await at());
+    // the window is turned while it is open: the tab is drawn anew, and afterwards one is at the new picture
+    const was = P.page.viewportSize(); await P.press('.dp-mapimg'); await until(() => !!document.querySelector('.bigmap .bm-bar b:not(:empty)')); await wait(340);
+    await P.page.setViewportSize({ width: Math.round(was.width * 0.7), height: Math.round(was.height * 0.8) }); await wait(400); await key('Escape', 420);
+    const turned = await ev(() => ({ at: document.activeElement.className, back: !!document.activeElement.closest('#scr-hub .dp-mapimg'), shut: !document.getElementById('modal').classList.contains('on') }));
+    await P.page.setViewportSize(was); await wait(400);
+    check('出撃: Esc leads back to the picture also if the window has changed with the large map open', turned.back && turned.shut, turned);
   }
   check('Enter on 出撃する goes into the raid', (await P.press('.dp-go')) && (await until(() => window.__fog.G.raid && window.__fog.G.screen === 'raid' && window.__fog.G.raid.state === 'play', null, 9000)), await at());
   await field(P); await shot('raid');

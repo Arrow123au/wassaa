@@ -3,6 +3,7 @@ import { LAMP, RAID, VISION, WEATHER, XP, GRIDS, TILE, NOISE, SEARCH } from '../
 import { makeRng, rowOf, angleDiff, dist2, fmt } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
+import { onFoot, renewWay } from '../world/ways.js';
 import { mapById } from '../data/maps.js';
 import { def, itemSize, itemValue } from '../game/itemutil.js';
 import { makeGrid, autoPlace, autoPlaceAny, allItems } from '../game/inventory.js';
@@ -811,9 +812,13 @@ export class Raid {
     }
   }
 
-  /** Extract list for the HUD/map: [{ex, name, status, label, dist, ang}] */
+  /**
+   * Extract list for the HUD/map: [{ex, name, status, label, dist, ang}]. dist: px to go on foot, for a ferry across the water is not near;
+   * ang: the direction in which it lies.
+   */
   extractInfo() {
     const p = this.player;
+    renewWay(this.map, this.extracts);
     return this.extracts.map((ex) => {
       let status = 'open', label = '脱出可能';
       if (ex.kind === 'chance') { if (!ex.known) { status = 'unknown'; label = '不明'; } else if (!ex.open) { status = 'closed'; label = '使用不可'; } }
@@ -822,8 +827,8 @@ export class Raid {
         if (ex.openAt == null) { status = 'locked'; label = '要起動'; }
         else if (this.t < ex.openAt) { status = 'pending'; label = (ex.stands ? '動くまで ' : '到着まで ') + Math.ceil(ex.openAt - this.t) + '秒'; }
       }
-      const cx = ex.x + ex.w / 2, cy = ex.y + ex.h / 2;
-      return { ex, id: ex.id, name: ex.name, kind: ex.kind, status, label, dist: Math.sqrt(dist2(p.x, p.y, cx, cy)), ang: Math.atan2(cy - p.y, cx - p.x) };
+      const dx = ex.x + ex.w / 2 - p.x, dy = ex.y + ex.h / 2 - p.y, foot = onFoot(this.map, ex, p.x, p.y);
+      return { ex, id: ex.id, name: ex.name, kind: ex.kind, status, label, dist: foot >= 0 ? foot : Math.hypot(dx, dy), ang: Math.atan2(dy, dx) };
     });
   }
 

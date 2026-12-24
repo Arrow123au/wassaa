@@ -84,10 +84,11 @@
 #scr-hub .dp-choice[aria-pressed="true"] .ic { color: var(--good); }
 /* The exits by kind come first: they are what one has to know. Then the picture beside the facts, then the districts by danger. Where the card is wide enough the picture
    stands beside the exits. --pic is its height: it gives way before anything that is to be read */
-.dp-map-body { --pic: clamp(66px, 31cqw, 150px); display: flex; flex-direction: column; gap: 10px; }
+.dp-map-body { --pic: clamp(66px, 31cqw, 150px); position: relative; display: flex; flex-direction: column; gap: 10px; }
 .dp-look { display: flow-root; }
 .dp-mapimg { position: relative; float: left; width: calc(var(--pic) * 4 / 3); height: var(--pic); margin: 0 12px 2px 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0a1519; cursor: pointer; touch-action: manipulation; }
 .dp-mapimg img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.dp.tuck .dp-mapimg { --pic: var(--small); position: absolute; top: var(--at); right: 0; float: none; margin: 0; }   /* beside the lines of the exits that end early: deployui.js looks for the place */
 .dp-wider { position: absolute; inset: auto 3px 3px auto; display: grid; place-items: center; width: min(22px, var(--pic) * .32); aspect-ratio: 1; border-radius: 5px; background: rgba(8, 13, 12, 0.82); color: var(--bone); }
 .dp-wider.at-tr { inset: 3px 3px auto auto; } .dp-wider.at-bl { inset: auto auto 3px 3px; } .dp-wider.at-tl { inset: 3px auto auto 3px; }
 #scr-hub .dp-wider .ic { width: 73%; height: 73%; }
@@ -111,6 +112,7 @@
 .ex-n { display: grid; place-items: center; width: var(--ring); height: var(--ring); border: 2px solid var(--way, var(--mist)); border-radius: 50%; font-size: 12px; font-weight: 800; line-height: 1; }
 .ex-k { white-space: nowrap; }
 .ex-k .num { font-size: var(--name); font-weight: 700; }
+.ex-k .brief { display: none; }
 .k-always dt { color: var(--good); } .k-always .ex-n { --way: var(--good); }
 .k-chance :is(dt, .ex-k) { color: var(--warn); } .k-chance .ex-n { --way: var(--warn); }
 .k-paid dt { color: var(--bone); } .k-paid .ex-n { --way: var(--bone); }
@@ -131,7 +133,10 @@
 @container (max-width: 290px) {
   .dp-choice .opt { display: none; }
 }
-@container (max-width: 310px) { .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; } }   /* two exits of a kind side by side, whatever they cost */
+@container (max-width: 310px) {   /* two exits of a kind side by side, whatever they cost */
+  .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; }
+  .ex-k .opt { display: none; } .ex-k .brief { display: inline; }
+}
 @container (max-width: 262px) {
   .dp-choice { font-size: 12px; }
 }
@@ -205,7 +210,10 @@
    small picture beside the exits. On a short one it lies below them */
 @media (orientation: landscape) and (max-height: 440px) {
   .dp { gap: 10px; grid-template-columns: minmax(0, min(270px, 47%)) minmax(0, 1fr); }
-  @container (max-width: 400px) { .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; } }
+  @container (max-width: 400px) {
+    .dp-ex { --name: 12.5px; --note: 11.5px; --ring: 16px; --gap: 6px; --word: 0; }
+    .ex-k .opt { display: none; } .ex-k .brief { display: inline; }
+  }
   @container (min-width: 353px) and (min-height: 176px) {
     .dp-map-body { --pic: min((100cqw - 273px) * .75, 100px); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; }
     .dp-look { display: contents; }
@@ -247,15 +255,18 @@
 @container (max-height: 199px) or (max-width: 280px) {   /* six lines of exits below the buttons */
   .dp-ex { --row: 18px; gap: 5px; }
 }
+@container (max-height: 150px) { .dp-ex { --row: 17px; gap: 4px; } }   /* four of them */
 @media (orientation: portrait) { .dp.cut .dp-scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: landscape) { .dp.cut .dp-right { -webkit-mask-image: linear-gradient(#000 calc(100% - 15px), transparent); mask-image: linear-gradient(#000 calc(100% - 15px), transparent); } }
 @media (orientation: portrait) and (max-width: 380px) {
   .dp-kit .opt { display: none; }
 }
-.dp-cta, .dp-coop { position: relative; }
-.dp.more :is(.dp-cta, .dp-coop)::before { content: ''; position: absolute; top: -12px; left: calc(50% - 4px); width: 9px; height: 9px; border: solid var(--bone-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }   /* in the gap below the column */
-.dp.more.crew .dp-cta::before { content: none; }   /* 仲間と歩く stands between them */
-.dp.more :is(.dp-look, .dp-facts) { opacity: 0; }   /* the upper edge of a line or of the picture looks like a fault; a screen reader still finds them. Beside the exits the picture stays: .dp-look has no box there */
+/* the arrow in the gap below the column: a button that lies over the end of the list and reaches almost to what follows. Without it a finger on the arrow would start the raid */
+.dp-down { display: none; position: relative; z-index: 1; width: 64px; height: 44px; margin: 0 0 -8px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none; grid-column: 2; grid-row: 1; align-self: end; justify-self: center; }
+.dp-down::before { content: ''; position: absolute; bottom: 0; left: calc(50% - 4px); width: 9px; height: 9px; border: solid var(--bone-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.dp.more .dp-down { display: block; }
+@media (orientation: portrait) { .dp-down { flex: none; align-self: center; margin-top: -46px; } .rm-up .dp-down { margin-top: -48px; } }   /* less the gap */
+.dp.more:not(.tuck) .dp-look, .dp.more .dp-facts { opacity: 0; }   /* the upper edge of a line or of the picture looks like a fault; a screen reader still finds them. Beside the exits the picture stays: .dp-look has no box there */
 
 /* ---------------------------------------------------------------- the body, when something is wrong with it */
 .dp-body { display: flex; align-items: center; gap: 12px; flex: none; }
@@ -387,6 +398,12 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .rm-lg .dp.crew .dp-left, .rm-lg .dp.crew.apart .dp-side { grid-row: 1 / span 4; }
 @container (min-width: 480px) { .dp.crew .dp-map-body { --pic: min((100cqw - 308px) * .75, max(100 * var(--vh) - 609px, 145px)); } }   /* the row takes its share of the height */
 @container (min-width: 600px) { .dp.crew .dp-map-body { --pic: min((100cqw - 320px) * .75, max(100 * var(--vh) - 609px, 145px), 240px); } }
+@media (orientation: portrait) { @container (max-width: 419px) {   /* upright phones: time and weather share a line where both fit; beside 仲間と歩く the picture and the heading make room for what the radio knows */
+  .dp-look .dp-facts > :is(:nth-child(3), :nth-child(4)) { display: inline-block; margin-right: 10px; }
+  .dp.crew .dp-map-body { --pic: max(66px, 22cqw); }
+  .dp.crew .dp-ex-wrap .dp-sub { display: none; }
+} }
+@media (orientation: portrait) { @container (max-width: 320px) { .dp.crew .dp-look .dp-facts { font-size: 11.5px; } } }   /* three goods beside the picture in one line */
 /* where the column goes on below, it ends softly: the bare border of the next box would look like a stray line above the row */
 @media (orientation: landscape) and (min-height: 441px) {
   .dp.crew .dp-right::after { content: ''; position: sticky; bottom: 0; flex: none; height: 16px; margin-top: -10px; background: linear-gradient(transparent, var(--slate-1) 75%); pointer-events: none; }
@@ -398,7 +415,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
   .dp-coop .nw-tx small { font-size: 11.5px; line-height: 1.35; }
   .dp.crew .dp-left { grid-row: 2 / span 2; }
   .dp.crew .dp-right { grid-row: 1 / span 2; }
-  .dp.more.crew .dp-cta::before { content: ''; } .dp.more.crew .dp-coop::before { content: none; }
+  .dp.crew .dp-down { grid-row: 1 / span 2; }
 }
 
 /* ---------------------------------------------------------------- the large map (bigmap.js): lying down everything that is not the chart stands in a strip beside it,
@@ -411,6 +428,7 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .bm-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bm-bar { position: absolute; left: 4px; bottom: 4px; display: flex; align-items: center; gap: 5px; padding: 4px 6px; border-radius: 4px; background: rgba(5, 8, 7, 0.84); color: var(--bone); font: 700 13px/1 var(--f-num); pointer-events: none; }
 .bm-bar.right { left: auto; right: 4px; }
+.bm-bar.top { bottom: auto; top: 4px; }
 .bm-bar i { height: 6px; border: 2px solid rgba(232, 228, 216, 0.85); border-top: 0; }
 .bm-name { grid-area: name; align-self: center; justify-self: center; margin: 0; color: var(--bone); font: 700 15px/1.3 var(--f-jp); letter-spacing: .06em; writing-mode: vertical-rl; white-space: nowrap; }
 .bm-zoom { grid-area: zoom; display: flex; flex-direction: column-reverse; gap: 6px; }
