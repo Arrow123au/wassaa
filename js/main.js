@@ -248,11 +248,22 @@ function enterRaid(raid) {
 
 // A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. A trial (試し歩き) costs nothing and brings nothing: it works on a
 // copy of the save, and nothing that startRaid() and onRaidEnd() do with the save happens here. No lock either: two tabs of one browser can walk together.
-let party = null;          // { co, over (App.startParty), quit: he has left through the menu, shut: when the page has said that it is being closed }
+let party = null;          // { co, over (App.startParty), quit: he has left through the menu, shut: when the page has said that it is being closed, was: his settings at the beginning }
 
-/** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. */
+/** What he has set during a walk is saved when he is back, in whatever copy of the save counts then: saved at once it would be a second copy to choose from as soon as another device has gone on. */
+let setOut = null;         // { was, now }: the settings when the walk began, and as he has them
+function keepSettings() {
+  if (!setOut || party || G.raid || ending || away || !G.profile || hasPending() || isParted()) return;
+  const { was, now } = setOut, { settings } = G.profile;
+  setOut = null;
+  if (settings !== now) { for (const k of Object.keys(now)) if (JSON.stringify(now[k]) !== JSON.stringify(was[k])) settings[k] = now[k]; applySettings(); }
+  App.save();
+}
+
+/** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. null: nothing can begin here just now (startParty). */
 function partyHash(g) {
-  const raid = G.profile && safe(() => partyRaid(G.profile, g), 'party.hash');
+  if (!G.profile || G.raid || ending || away) return null;
+  const raid = safe(() => partyRaid(G.profile, g), 'party.hash');
   return raid ? worldHash(raid) : 0;
 }
 
@@ -271,7 +282,7 @@ function startParty(go, over) {
     raid.aiSkill = gentle(p);
     co = new CoRaid({ raid, go });
   } catch (e) { reportError(e, 'party'); return false; }
-  party = { co, over, quit: false, shut: -1e9 };
+  party = { co, over, quit: false, shut: -1e9, was: structuredClone(p.settings) };
   if (hidden) partyAway(true);
   addEventListener('beforeunload', lastWords);
   unlockAudio();
@@ -291,7 +302,7 @@ function endParty(state, { exName, time }) {
     party = null;
     clearRaid();
     show('hub', 'deploy');
-    safe(() => resolvePending(), 'sync');                  // what has happened to the save meanwhile comes first
+    safe(() => { resolvePending(); keepSettings(); }, 'sync');       // what has happened to the save meanwhile comes first
     if (over) safe(() => over({ how, exit: exName || '', t: time, alone: co.alone, line: co.report() }), 'party.over');
   }, 100);
 }
@@ -420,7 +431,7 @@ function frame(now) {
     if (G.screen === 'raid' && raid) raidFrame(raid, dt);
     else {
       Screens.tick(dt);
-      if ((G.screen !== 'result' || isParted()) && now - syncCheck > 2000) { syncCheck = now; resolvePending(); }
+      if ((G.screen !== 'result' || isParted()) && now - syncCheck > 2000) { syncCheck = now; resolvePending(); keepSettings(); }
     }
   } catch (e) { reportError(e, 'frame'); }
   if (fps.el && !fps.el.hidden) {
@@ -453,7 +464,7 @@ function padFrame(now, dt) {
   if (now - padCheck > 1000) {
     padCheck = now;
     const pad = Pad.state.used && (now - padT < AWAKE_MS || (!!G.raid && !(paused && raidStops())));
-    stayAwake(!hidden && awakeOn && (pad || inRoom()), Audio.ctx, !pad);      // who waits for his friends does not touch the phone either
+    stayAwake(!hidden && awakeOn && (pad || inRoom() || !!party), Audio.ctx, !pad);      // who waits for his friends, or has lain down among them, does not touch the phone either
     padDark = padDark < 0 || !awakeWaits() ? Math.min(padDark, 0) : padDark + 1;   // -1: said once
     if (padDark > 3) { padDark = -1; App.toast('画面が暗くならないよう、一度触れる', 'info'); }
   }
@@ -685,7 +696,7 @@ function wireApp() {
     startRaid: (o) => startRaid(o),
     startParty, partyHash,
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
-    save: () => { const p = G.profile; if (!p) return; if (!G.raid) refreshTasks(p); save(p); },
+    save: () => { const p = G.profile; if (!p) return; if (party) { setOut ??= { was: party.was, now: p.settings }; return; } if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),

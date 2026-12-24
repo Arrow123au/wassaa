@@ -14,18 +14,20 @@
 //                                          d q r    on a phone, the maps open to him, ready
 //                                          mk m     his claim to be the maker, and the maker's map
 //                                          i        the number of the last start he has agreed to
-//                                          g k x y  a start: the question, an answer, the signal, why it came to nothing
+//                                          g k x y  a start: the question, an answer (b: I cannot, just now), the signal, why it came to nothing
 //   Where the platform refuses rooms of their own everything stands in the one object in the lobby.
 //
 // Why all of them come to the same answer:
 //   The maker chooses the map and gives the signal. It is whoever has the highest claim, and of equal ones the smaller label. The first one here has 1.
 // When nobody has had a claim for a while, the one longest here says one more than was ever seen, and if he does not (his page may be asleep) the next
 // in line does. Two at once, or somebody back from a cut line with his old claim: the rule decides, and whoever has lost takes his claim back.
-// Whoever walks still has his: the role does not go to the first who comes home.
+// Whoever walks still has his: the role does not go to the first who comes home. Only the one who has made the room takes it back when his page was
+// away for a moment: on a phone he has to leave the game to send somebody the code.
 //   A start is a question that everybody has to answer. The maker asks (g: who in which seat, which map and seed), everybody builds that world and
 // answers with its sum (k), and only when all sums are here and equal does he give the signal (x) and go. Whoever has answered is bound: until the
 // question is taken back or has grown old he answers no other. So two starts with one person in common cannot both come about, and nobody gets
-// into a raid that somebody else in it has not agreed to. The first word of a raid wipes out the signal, therefore anybody among those asked who
+// into a raid that somebody else in it has not agreed to. Whoever does not say for a while that he is ready is not asked: he holds up nobody, and
+// waits in the room until they are back. The first word of a raid wipes out the signal, therefore anybody among those asked who
 // already walks in this very raid is as good as the signal.
 //
 // NOTHING that comes in is trusted: read() lets through what can be true, and the rest is as if it had not been said.
@@ -38,6 +40,9 @@ const SAY = 1800, SOON = 600, QUIET = 10000, LOST = 45000;       // ms: what I s
 const CLAIM = 1500, TIE = 1000, CROWD = 1000;                    // ms without a maker before the next in line claims; came at once; a fifth is given to settle
 const TAKEN = 1000, SETTLE = 700, FOUND = 4000, JOIN = 12000;    // ms until a new code is free; a room is seen as a whole; there is no such room; there is no line
 const AGREE = 8000, BOUND = 15000, ALONE = 3000, NAP = 3000;     // ms for all to answer; an answer binds; the same without the one who asked; without a tick: I have slept
+const WAIT = 20000, REGAIN = 10000, ROLE = 1500;                 // ms not ready until the others may go without him; between two times that the role comes back; so long mine, its loss is worth a word
+const HAND = 150, VAIN = 3;                                      // ms between the signal and my own first step; so many questions that came to nothing, and I am asked again whether I am ready
+const REFUSED = 3000, NEVER = 20000, TOLD = 12000;               // ms in which the platform takes no word of mine: nobody can see me; without any line since the sheet was opened; that it says who has the role now
 const TOP = 9999, LAP = 1 << 16;                                 // the highest claim (from there on the label decides); the numbers of the starts go round
 const EVER = -1e12;                                              // here since before I came
 /** Everything that I or the raid (codec.js) may have left in my presence: it goes with the next thing I say. */
@@ -64,7 +69,8 @@ export class Lobby {
     this.state = 'list';                                         // list, make or enter (at the door), room, raid, end
     this.note = null;                                            // { what, who: [names] }: what has gone wrong last
     this.map = open[0]; this.turn = 0; this.said = new Map(); this.last = now();
-    this.dead = ''; this.met = false;                            // why there is no line any more (deadBy); has there ever been one
+    this.dead = ''; this.met = false; this.opened = now();       // why there is no line any more (deadBy); has there ever been one; since when I ask for it
+    this.about = this.heir = '';                                 // the room that the note speaks of, and who has the role after me
     this.clear();
     this.off = lobby.onPeers(() => this.tick(), (e) => { this.dead = deadBy(e); });
   }
@@ -73,7 +79,8 @@ export class Lobby {
     this.top = 0;                                                // the highest claim ever seen here
     this.ask = this.ans = this.x = this.y = null;                // my question, the answer that binds me, my signal, my reason
     this.walk = this.orphan = this.crowd = this.found = null;    // how the last walk was; since when: no maker, too many, somebody behind the door
-    this.built = -Infinity;
+    this.built = this.regained = -Infinity;
+    this.mine = false; this.led = this.vain = 0; this.mute = null;               // have I made this room; since when is the role mine; questions in vain; since when is every word of mine refused
     Object.assign(this.self, { mk: 0, r: false });               // but not i: whoever comes back must not agree to a number that somebody out there still walks in
   }
 
@@ -87,7 +94,7 @@ export class Lobby {
       j: Number.isFinite(o.j) && o.j >= 0 ? o.j : null, d: o.d === 1 ? 1 : 0, q: int(o.q, 0, 2 ** this.maps.length - 1) ?? 0, r: o.r === 1, mk: int(o.mk, 1, TOP) ?? 0, i: no(o.i),
       g: no(g.i) !== null && map(g.m) && int(g.s, 1, 2 ** 31 - 1) && g.t === 1 && list(g.p, 2, (p) => typeof p === 'string') ? g : null,
       k: no(k.i) !== null && int(k.h, 0, 2 ** 32 - 1) !== null ? k : null, x: no(o.x),
-      y: no(y.i) !== null && (y.w === 'deaf' || y.w === 'world') && list(y.p, 1, (s) => int(s, 0, MOST - 1) !== null) ? y : null,
+      y: no(y.i) !== null && ['deaf', 'world', 'busy'].includes(y.w) && list(y.p, 1, (s) => int(s, 0, MOST - 1) !== null) ? y : null,
       raid: typeof o.p === 'string',
     };
   }
@@ -103,8 +110,8 @@ export class Lobby {
       // In the lobby there are walkers of other rooms as well: only those I know from before are mine
       if (d.raid ? !this.named && !this.people.has(peer) : d.c !== this.code || !d.same || d.j === null) { if (!d.raid) this.people.delete(peer); continue; }
       let p = this.people.get(peer);
-      if (!p) this.people.set(peer, p = { ...d, id: peer, born: d.raid ? EVER : t, word: null, heard: t, ...(d.raid && { mk: null }) });        // mk null: a walker of whom I do not know whether he is the maker
-      else if (!d.raid) Object.assign(p, d);
+      if (!p) this.people.set(peer, p = { ...d, id: peer, born: d.raid ? EVER : t, word: null, heard: t, idle: t, ...(d.raid && { mk: null }) });       // mk null: a walker of whom I do not know whether he is the maker
+      else if (!d.raid) { if (p.raid || (p.r && !d.r) || (p.mk && !d.mk)) p.idle = t; Object.assign(p, d); }        // idle: since when he is here and not ready
       p.here = true; p.raid = d.raid; p.no = d.raid ? (decode({ f: presence.f }).follow || {}).raid : null;     // no: the raid he walks in
       const word = d.raid ? presence.p : d.j;
       if (word !== p.word) {
@@ -150,7 +157,7 @@ export class Lobby {
   newCode() { return [LETTERS, DIGITS, LETTERS, LETTERS].map((l) => l[Math.floor(this.rand() * l.length)]).join(''); }
   knock(how, code) {
     const turn = ++this.turn, said = this.others(this.lobby).filter(({ d }) => d.c === code);
-    this.clear(); this.state = how; this.code = code; this.note = null; this.since = this.now();
+    this.clear(); this.state = how; this.code = this.about = code; this.note = null; this.since = this.now();
     if (how === 'enter' && said.length && !said.some(({ d }) => d.same)) { this.leave('version'); return; }
     // A room whose maker speaks in the lobby itself is there and nowhere else
     const there = said.some(({ d }) => d.j !== null) ? Promise.resolve({ room: this.lobby, named: false }) : this.join(roomName(code));
@@ -165,7 +172,7 @@ export class Lobby {
   leave(why = '') {
     if (this.state === 'raid' || this.state === 'end') return;
     const { room, named, offRoom } = this;
-    this.turn++; this.clear(); this.state = 'list'; this.note = why ? { what: why } : null;
+    this.turn++; this.clear(); this.state = 'list'; this.since = this.now(); this.note = why ? { what: why } : null;
     if (offRoom) offRoom();
     if (room && named) { this.said.delete(room); hush(room.leave()); }
     this.speak(this.now());
@@ -183,12 +190,12 @@ export class Lobby {
   /** The maker's question to everybody here. */
   go() {
     const t = this.now(), me = this.self, crew = this.state === 'room' ? this.crew(t) : [];
-    if (!crew.length || this.step(t, crew).what !== 'go') return false;
+    if (!crew.length || !['go', 'rest'].includes(this.step(t, crew).what)) return false;
     // A number that nobody here can take for an old one, and not that of a raid in which somebody is still out
     let i = crew.reduce((n, o) => (o.i !== null && (n === null || newer(o.i, n)) ? o.i : n), null) ?? 0;
     do i = (i + 1) % LAP; while (crew.some((o) => o.no === (i & 63) || (o.i !== null && stale(i, o.i))));
     // The first seat moves the enemies: a PC or tablet rather than a phone, which darkens and changes to other apps
-    const p = crew.filter((o) => !o.raid).sort((a, b) => a.d - b.d || (b === me) - (a === me)).map((o) => o.id);
+    const p = crew.filter((o) => !o.raid && (o === me || o.r)).sort((a, b) => a.d - b.d || (b === me) - (a === me)).map((o) => o.id);
     this.ask = { g: { i, m: this.map, s: 1 + Math.floor(this.rand() * (2 ** 31 - 1)), p, t: 1 }, until: t + AGREE };
     me.r = true; this.y = this.note = null;
     this.speak(t);
@@ -203,7 +210,12 @@ export class Lobby {
     this.met ||= this.lobby.connected();
     if (this.lost && this.state !== 'raid') { this.leave('line'); return; }      // after a cut it could not get me back in: whoever wants to can enter again
     // It was I who has slept, not they who were silent
-    if (gap > NAP) { for (const p of this.people.values()) p.heard += gap; this.orphan = this.crowd = null; }
+    if (gap > NAP) { for (const p of this.people.values()) { p.heard += gap; p.idle += gap; } this.orphan = this.crowd = null; }
+    // The line is there, but takes nothing from me: nobody can see me, and nobody will come
+    if (this.mute !== null && !(this.room || this.lobby).connected()) this.mute = null;
+    if (this.mute !== null && t - this.mute > REFUSED && ['make', 'enter', 'room'].includes(this.state)) { this.leave('line'); return; }
+    // 「…もう出撃した」, 「…満員」: until one can go in there (what stands in the list in the first moments is older than that)
+    if (this.state === 'list' && this.note && t - this.since > FOUND && ['out', 'full'].includes(this.note.what) && this.rooms().some((r) => r.code === this.about && r.state === 'open')) this.note = null;
     if (this.state === 'make' || this.state === 'enter') this.door(t);
     if (this.state === 'room' || this.state === 'raid') this.look(t);
     if (this.state === 'room' && this.self.id) this.meet(t);
@@ -226,7 +238,7 @@ export class Lobby {
     if (!mine.length) this.leave(away ? 'out' : 'line'); else if (!mine.some(({ d }) => d.same)) this.leave('version');
     else if (mine.length + away >= MOST) this.leave('full'); else this.settle(t, 0);
   }
-  settle(t, mk) { this.state = 'room'; this.self.born = t; this.self.mk = this.top = mk; }
+  settle(t, mk) { this.state = 'room'; this.self.born = t; this.self.mk = this.top = mk; this.mine = !!mk; this.led = t; }
 
   meet(t) {
     const me = this.self, { code } = this;
@@ -237,15 +249,21 @@ export class Lobby {
     else { this.crowd ??= t; if (t - this.crowd > CROWD && crew.indexOf(me) >= MOST) { this.leave('full'); return; } }
 
     let lead = this.maker(crew);
-    if (lead && lead !== me) { me.mk = 0; if (lead.m && !lead.raid && this.opens(me, lead.m)) this.map = lead.m; }             // should I become the maker, it stays with his map
+    if (lead && lead !== me) {
+      if (lead.m && !lead.raid && this.opens(me, lead.m)) this.map = lead.m;     // should I become the maker, it stays with his map
+      if (me.mk && this.mine && !lead.raid && !lead.g && !this.ask && !this.ans && t - this.regained > REGAIN) { this.regained = this.led = t; me.mk = this.top = Math.min(this.top + 1, TOP); lead = this.maker(crew); }
+      if (lead !== me) { if (me.mk && t - this.led > ROLE) { this.note = { what: 'role', mine: false, who: [this.called(lead, crew)] }; this.heir = lead.id; this.led = t; } me.mk = 0; }
+    }
     if (lead || !this.room.connected() || crew.some((p) => p.mk === null)) this.orphan = null;
     else {
       this.orphan ??= t;
       const line = crew.filter((p) => !p.raid && t - p.heard < QUIET);
-      if (t - this.orphan > CLAIM * (1 + line.indexOf(me))) { me.mk = this.top = Math.min(this.top + 1, TOP); lead = me; }
+      if (t - this.orphan > CLAIM * (1 + line.indexOf(me))) { me.mk = this.top = Math.min(this.top + 1, TOP); this.led = t; lead = me; }
     }
 
-    if (this.ask && lead !== me) this.ask = this.ans = null;     // somebody else has the say now
+    if (this.note && this.note.what === 'role' && lead && (lead.id !== this.heir || t - this.led > TOLD)) this.note = null;
+
+    if (this.ask && this.x === null && lead !== me) { this.ask = this.ans = null; me.r = false; }       // somebody else has the say now, and may have other plans
     if (this.ans) { this.judge(t, crew); return; }
     const g = this.ask ? this.ask.g : lead && lead !== me && !lead.raid && me.r ? lead.g : null;
     if (!g) return;
@@ -256,19 +274,21 @@ export class Lobby {
   /** Builds the world that was asked for and says its sum. From now on I am bound. */
   answer(g, from) {
     let h = 0;
-    try { h = this.hash({ map: g.m, seed: g.s, party: g.p.length, trial: true }) >>> 0; } catch (e) { console.error('[lobby]', e); }
+    try { h = this.hash({ map: g.m, seed: g.s, party: g.p.length, trial: true }); } catch (e) { console.error('[lobby]', e); }
     this.built = this.now(); this.self.i = g.i; this.note = null;
-    this.ans = { g, from, h, until: this.built + BOUND };
+    this.ans = { g, from, h: h >>> 0, b: h === null, until: this.built + BOUND };         // null: my page cannot begin just now
   }
 
   /** What has become of the question that I have answered? */
   judge(t, crew) {
-    const { g, from, h } = this.ans, who = g.p.map((id) => this.people.get(id)), me = g.p.indexOf(this.self.id);
+    const { g, from, h, b } = this.ans, who = g.p.map((id) => this.people.get(id)), me = g.p.indexOf(this.self.id);
     if (from === this.self.id) {
+      if (this.x === g.i) { if (t - this.signed >= HAND) this.begin(); return; }   // the signal is given, whatever happens now
       const seats = (bad) => who.flatMap((p, s) => (s !== me && bad(p) ? [s] : [])), mute = (p) => !p || !p.k || p.k.i !== g.i;
-      const left = seats((p) => !p || !p.here || p.raid || !p.r), late = seats(mute);
-      if (left.length || (late.length && t > this.ask.until)) this.fail('deaf', left.length ? left : late, crew);
-      else if (!late.length) { const odd = seats((p) => p.k.h !== h); if (odd.length) this.fail('world', odd, crew); else this.begin(); }
+      const left = seats((p) => !p || !p.here || p.raid || !p.r), late = seats(mute), stuck = b ? [me] : seats((p) => !mute(p) && p.k.b === 1);
+      if (stuck.length) this.fail('busy', stuck, crew);
+      else if (left.length || (late.length && t > this.ask.until)) this.fail('deaf', left.length ? left : late, crew);
+      else if (!late.length) { const odd = seats((p) => p.k.h !== h); if (odd.length) this.fail('world', odd, crew); else this.sign(t, g.i); }
       return;
     }
     if (who.some((p) => p && p.here && (p.raid ? p.no === (g.i & 63) : p.id === from && p.x === g.i))) { this.begin(); return; }
@@ -279,16 +299,19 @@ export class Lobby {
   }
   fail(what, seats, crew) { const { g } = this.ask; this.y = { i: g.i, w: what, p: seats }; this.told(what, seats, g, crew); }
   told(what, seats, g, crew) {
+    // My own question said that I am ready; I may want something else now. And nobody can hold me here with one question after the other
+    if (this.ask || ++this.vain >= VAIN) { this.self.r = false; this.vain = 0; }
     this.ask = this.ans = null;
     this.note = { what, mine: seats.includes(g.p.indexOf(this.self.id)), who: seats.filter((s) => g.p[s] && g.p[s] !== this.self.id).map((s) => this.called(this.people.get(g.p[s]), crew)) };
   }
 
+  /** The signal. I go a moment later than I say so: the first picture of a raid keeps a phone busy for a second or two, and the word might wait as long. */
+  sign(t, i) { this.x = i; this.signed = t; this.speak(t); }
   /** Off, all of us. From here on the room belongs to the raid. */
   begin() {
-    const { g, from } = this.ans, me = this.self;
+    const { g } = this.ans, me = this.self;
     const names = g.p.map((id, s) => (id === me.id ? me.n : (this.people.get(id) || {}).n) || NAMELESS + (s + 1));
-    if (from === me.id) { this.x = g.i; this.speak(this.now()); }                // also tells the lobby that this room has left
-    this.state = 'raid'; this.ask = this.ans = this.x = this.y = this.note = this.walk = null; me.r = false;
+    this.state = 'raid'; this.ask = this.ans = this.x = this.y = this.note = this.walk = null; me.r = false; this.vain = 0;
     let ok = false;
     try { ok = this.start({ room: this.room, seats: [...g.p], me: g.p.indexOf(me.id), names, raid: g.i & 63, map: g.m, seed: g.s, trial: true }, (walk) => this.back(walk)) === true; } catch (e) { console.error('[lobby]', e); }
     if (!ok && this.state === 'raid') { this.state = 'room'; this.note = { what: 'busy' }; this.speak(this.now()); }
@@ -308,7 +331,7 @@ export class Lobby {
     if (!here) { this.say(this.lobby, hall, t); return; }
     const mine = {
       ...who, c: code, d: me.d, q: me.q, r: me.r ? 1 : 0, i: me.i, ...(me.mk && { mk: me.mk, m: this.map }),
-      g: this.ask && this.ask.g, k: ans && { i: ans.g.i, h: ans.h }, x: this.x, y: this.y,
+      g: this.ask && this.ask.g, k: ans && { i: ans.g.i, h: ans.h, ...(ans.b && { b: 1 }) }, x: this.x, y: this.y,
     };
     if (this.named) this.say(this.lobby, hall, t);
     this.say(this.room, this.named ? mine : { ...hall, ...mine }, t, Math.round((t - me.born) / 100) / 10);
@@ -318,21 +341,23 @@ export class Lobby {
     const text = JSON.stringify(what), was = this.said.get(room);
     if (was && was.text === text && t - was.t < (this.ask || this.ans ? SOON : SAY)) return;
     this.said.set(room, { text, t });
-    hush((async () => room.presence({ ...NOTHING, ...what, j }))(), () => this.said.delete(room));
+    const counts = () => room === (this.room || this.lobby);      // where the others look for me
+    hush((async () => { await room.presence({ ...NOTHING, ...what, j }); if (counts()) this.mute = null; })(), () => { this.said.delete(room); if (counts()) this.mute ??= this.now(); });
   }
 
   // ------------------------------------------------------------------ what the screen has to know
   /** What this page is waiting for: { what, who: [names] }, the first thing first. */
   step(t, crew) {
     const me = this.self, lead = this.maker(crew), others = crew.filter((p) => p !== me && !p.raid), say = (what, who = []) => ({ what, who: who.map((p) => this.called(p, crew)) });
-    const quiet = (l) => l.filter((p) => t - p.heard >= QUIET), busy = others.filter((p) => p !== lead && !p.r);
+    const quiet = (l) => l.filter((p) => t - p.heard >= QUIET), idle = (l) => l.filter((p) => p !== lead && !p.r), busy = idle(others);
     if (!this.room.connected()) return say('line');
     if (this.ask || this.ans) return say('asking');
     if (!lead) return say(crew.some((p) => p.raid) ? 'back' : 'maker', crew.filter((p) => p.raid));
     if (lead === me) {
       if (!others.length) { const out = crew.filter((p) => p.raid); return say(out.length ? 'back' : 'alone', out); }
-      const shut = others.filter((p) => !this.opens(p, this.map));
-      return shut.length ? say('shut', shut) : quiet(others).length ? say('quiet', quiet(others)) : busy.length ? say('busy', busy) : say('go');
+      // Whoever has not been ready for so long holds up nobody any more, if anybody else is ready
+      const rest = busy.length < others.length ? busy.filter((p) => t - p.idle > WAIT) : [], here = others.filter((p) => !rest.includes(p)), shut = here.filter((p) => !this.opens(p, this.map));
+      return shut.length ? say('shut', shut) : quiet(here).length ? say('quiet', quiet(here)) : idle(here).length ? say('busy', idle(here)) : rest.length ? say('rest', rest) : say('go');
     }
     if (lead.m && !lead.raid && !this.opens(me, lead.m)) return say('closed', [lead]);
     if (!me.r) return say('ready');
@@ -351,8 +376,8 @@ export class Lobby {
   }
 
   view() {
-    const t = this.now(), { state, code, note, walk, self: me } = this, line = this.dead || ((this.room || this.lobby).connected() ? 'ok' : this.met ? 'cut' : 'wait');
-    if (state !== 'room') return { state, code, note, line, rooms: state === 'list' ? this.rooms() : [] };
+    const t = this.now(), { state, code, note, walk, self: me } = this, line = this.dead || ((this.room || this.lobby).connected() ? 'ok' : this.met ? 'cut' : t - this.opened > NEVER ? 'never' : 'wait');
+    if (state !== 'room') return { state, code, note, about: this.about, line, rooms: state === 'list' ? this.rooms() : [] };
     const crew = this.crew(t), lead = this.maker(crew), map = lead === me ? this.map : (lead && lead.m) || '';
     return {
       state, code, note, walk, line, map, lead: lead === me, maker: lead ? this.called(lead, crew) : '', ready: me.r, step: this.step(t, crew),

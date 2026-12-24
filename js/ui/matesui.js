@@ -5,13 +5,14 @@
 //   dots     on the chart, and a section in the list beside it
 //   lines    what happens to them (event 'mate', js/core/events.js) and to the line; the state of the line stands beside the clock
 // hud.js begins this for a raid with others in it and asks nothing of it in any other: who plays alone has not one element of it and no work.
-// Only fields of the actors are read (name, seat, x, y, hp, dead, down, left, away, silent, doing), raid.line and the event: nothing of js/net. Every
+// Only fields of the actors are read (name, seat, x, y, hp, dead, down, left, away, silent, doing), raid.line and the event; of js/net only what is a good line. Every
 // one of them may be missing or come twice. Names are what other people typed: text, never markup, and no button signs.
 import { on } from '../core/events.js';
 import { Input } from '../core/input.js';
 import { UI } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { TILE } from '../config.js';
+import { GOOD } from '../net/linetest.js';
 import { Render } from '../render/render.js';
 import { SEATS } from '../render/folk.js';
 import { tx as textHTML } from './dialog.js';
@@ -55,6 +56,7 @@ const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.s
 /* ------------------------------------------------------------------------------------------------ state */
 const PIN_W = 17, PIN_H = 23, PIN_BARE = 14;              // half the size of a pin with its metres, and of one without them (matches the CSS)
 const PIN_NEAR = 92, PIN_GAP = 28;                        // px a pin keeps from the runner; px inside the picture from which it goes
+const BESIDE = 4;                                         // m: whoever is in sight so near needs none, even if he stands under the clock
 const HEARD = 1.3;                                        // s a number stands where something of him was heard
 const SLOW = 0.1;                                         // s between two looks at the list
 const FAREWELL = 8;                                       // s the list stays when nobody is left in it
@@ -147,7 +149,7 @@ function updateLine(dt) {
   if (cutT > 0) cutT -= dt;
   if (l || cutOn) setCut((l && l.state === 'cut') || cutT > 0);
   if (l && l.state === 'alone' && !aloneT) aloneT = 0.01;
-  const b = !l || l.state === 'alone' ? '' : l.state === 'cut' ? 'cut' : l.rtt > 420 ? 'n1' : l.rtt > 200 ? 'n2' : 'n3';
+  const b = !l || l.state === 'alone' ? '' : l.state === 'cut' ? 'cut' : l.rtt > GOOD.slow ? 'n1' : l.rtt > GOOD.rtt ? 'n2' : 'n3';        // the words after a walk say the same (coopui.js)
   if (b === bars) return;
   bars = b;
   el.net.className = 'mt-net ' + b;
@@ -275,7 +277,7 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
 
 function updatePin(m, p, cam, live, dt) {
   const a = m.a, z = cam.zoom, vw = cam.vw, vh = cam.vh, free = env.free;
-  let on = live && !gone(a);
+  let on = live && !gone(a) && !(a.seenByPlayer && far(p, a) <= BESIDE + (m.pinOn ? 0 : 1));
   const x = (a.x - cam.x) * z + vw / 2, y = (a.y - cam.y) * z + vh / 2;
   if (on) {
     const x0 = Math.max(0, free.sL), x1 = Math.min(vw, free.sR), y0 = free.bT, y1 = Math.min(vh, free.bB), g = m.pinOn ? PIN_GAP : 0;   // a swaying camera must not make it blink
@@ -313,6 +315,7 @@ function updatePin(m, p, cam, live, dt) {
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
 const BODY = 21, TAG_H = 9;                               // px of the world a figure takes up to every side of him; half the height of a tag
+const tagged = (m) => m.a.seenByPlayer && !gone(m.a);
 /** How much a tag above (up) or below the figure of the i-th would cover: people, buttons, and the tags chosen before it. */
 function costOf(i, up, cam, p) {
   const m = mates[i], a = m.a, z = cam.zoom, off = BODY + 13 / z, y = up ? a.y - off : a.y + off, half = m.wide / 2 + 12, hw = half / z, hh = TAG_H / z;
@@ -326,16 +329,29 @@ function costOf(i, up, cam, p) {
   }
   for (let j = 0; j < i; j++) {
     const o = mates[j], oy = o.tagUp ? o.a.y - off : o.a.y + off;
-    if (o.shown && Math.abs(o.a.x - a.x) < hw + (o.wide / 2 + 12) / z && Math.abs(oy - y) < 2 * hh) n += 4;
+    if (tagged(o) && Math.abs(o.a.x - a.x) < hw + (o.wide / 2 + 12) / z && Math.abs(oy - y) < 2 * hh) n += 4;
   }
   return n;
+}
+/** Two tags that lie on each other: the number of the one must not stand on the name of the other. Whoever comes later in the list gives way with his name; it stands there. */
+function makeRoom(i, z) {
+  const m = mates[i];
+  if (!tagged(m)) return;
+  const side = (o) => o.a.y + (o.tagUp ? -1 : 1) * (BODY + 13 / z);
+  for (let j = 0; j < i; j++) {
+    const o = mates[j], dx = Math.abs(o.a.x - m.a.x) * z;
+    if (!tagged(o) || Math.abs(side(o) - side(m)) * z > 2 * TAG_H) continue;
+    if (dx < o.wide / 2 + 26) o.muteT = 0.8;                // (half a name with its number, half the other number)
+    if (dx < m.wide / 2 + 14 + (o.muteT > 0 ? 12 : o.wide / 2 + 14)) m.muteT = 0.8;
+  }
 }
 function chooseSides(p) {
   const cam = env.camera(raid);
   if (!cam || !(cam.zoom > 0)) return;
   for (let i = 0; i < mates.length; i++) {
     const m = mates[i];
-    if (m.a.seenByPlayer && !gone(m.a) && costOf(i, !m.tagUp, cam, p) < costOf(i, m.tagUp, cam, p)) m.tagUp = !m.tagUp;
+    if (tagged(m) && costOf(i, !m.tagUp, cam, p) < costOf(i, m.tagUp, cam, p)) m.tagUp = !m.tagUp;
+    makeRoom(i, cam.zoom);
   }
 }
 

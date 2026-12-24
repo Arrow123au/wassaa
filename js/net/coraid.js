@@ -34,6 +34,7 @@ const DRIFT = 0.1, APART = 2;                                    // a guest's cl
 const STALE = 0.6;                                               // s without news of the host: where his clock stands nobody knows
 const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
 const REACH = 64;                                                // px: a throw begins at most 2 m from the one who throws
+const AHEAD = 20, BACK = 60;                                     // s that a host's clock may be ahead of what the watch says, for his page may have begun before mine; and by which it may set mine back, all in all
 const NAP = 2000;                                                // ms of the day between two frames: the page has slept, even if nobody has said so
 const WARM = 24;                                                 // messages, two seconds: the first pictures of a raid take long to draw, on his page and on mine, and what he says meanwhile comes late
 const SKILL = [1, 0.95, 0.8];                                    // Actor.aiSkill, as it travels (main.js gentle())
@@ -99,22 +100,33 @@ export class CoRaid {
     const { room, seats, me, names = [] } = go, now = clock();
     Object.assign(this, { raid, room, clock, date, name: cleanName(names[me]) });
     this.away = this.alone = this.empty = false;                 // my page is in the background; I go on without the others, for good; it has been said that nobody else is left
-    this.awake = this.before = now; this.day = date();           // since when I listen; the frame before this one, by both clocks
+    this.awake = this.before = now; this.day = this.began = date();      // since when I listen; the frame before this one, by both clocks
+    this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
     this.cuts = this.rtt = 0; this.timed = -Infinity;
     raid.world = me === 0 ? 'own' : 'shown';
     raid.line = { state: 'ok', rtt: 0, trial: raid.trial };
     this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead) });
+    try { this.begin({ seats, me, names, now }); } catch (e) { this.stop(); throw e; }       // else what listens would go on for ever
+  }
+  begin({ seats, me, names, now }) {
+    const { raid } = this;
     if (raid.trial) this.link.busy = () => true;                 // as often as beside each other, always: a walk is there to show how good the line is
     this.others = raid.party.filter((a) => a.remote).map((a) => other(a, this.link.mates[a.seat], now));
     for (const { a } of this.others) a.name = cleanName(names[a.seat]) || '同業者' + (a.seat + 1);
     raid.overheard = (kind, r) => { const k = NOISES.findIndex((x) => x[0] === kind); if (k >= 0) this.link.tell('noise', { kind: k, r }); };
-    this.offs = [on('shot', (e) => { if (e.a === raid.player) this.link.shoot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); })];
+    this.offs = [on('shot', (e) => { if (e.a === raid.player) this.shot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); })];
     const { link } = this;
     this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me });
     if (raid.world === 'shown') this.world.follow();
   }
 
   // ---------------------------------------------------------------- speaking
+  shot(ang) {
+    this.link.shoot(ang);
+    if (this.fired) return;
+    this.fired = true;
+    if (this.raid.trial) emit('toast', { msg: '試し歩きでは、撃っても効かない', kind: 'tip' });
+  }
   /** Everything I say of myself, as codec.js has it; and of the world, if I move it. */
   say(lead) {
     const { raid } = this, p = raid.player, [one, two] = p.weapons, ex = raid.result ? raid.extracts.find((e) => e.id === raid.result.exId) : raid.extracting?.ex;
@@ -145,7 +157,7 @@ export class CoRaid {
     const { seat, others, now } = this.link, plays = ({ last: s, heard }) => !!s && (s.life === 'up' || s.life === 'down') && s.act !== 'away' && now - heard < SILENT;
     return !seat.leads || this.alone || !others.some(plays);
   }
-  stop() { this.link.stop(); this.world.end(); for (const off of this.offs) off(); this.raid.overheard = null; }
+  stop() { this.link.stop(); this.world?.end(); for (const off of this.offs ?? []) off(); this.raid.overheard = null; }
 
   // ---------------------------------------------------------------- once a frame, before the raid is updated
   frame(dt) {
@@ -177,10 +189,15 @@ export class CoRaid {
     emit('mate', { phase: state === 'cut' ? 'cut' : this.alone ? 'solo' : 'joined' });
   }
 
-  /** The clock of a guest goes with the host's as it is shown here, a little faster or slower. Only a wholly wrong one is set, or one that has stood while the raid was still loading. */
+  /** The clock of a guest goes with the host's as it is shown here, a little faster or slower. Only a wholly wrong one is set, or one that has stood while the raid was still loading;
+   *  and not to a time that cannot be: nobody ends the raid of the others, or keeps them in it, by saying that it is late or early. */
   follow(now) {
     const { raid, link } = this, { seat } = link, off = seat.state === 'follow' && link.raidTime !== null && now - link.mates[seat.host].heard < STALE ? link.raidTime - raid.t : 0;
-    if (Math.abs(off) > APART || (off > DRIFT && this.others.find((o) => o.a.seat === seat.host).n < WARM)) { raid.t += off; raid.pace = 1; } else raid.pace = 1 + clamp(off * 0.5, -DRIFT, DRIFT);
+    const set = Math.abs(off) > APART || (off > DRIFT && this.others.find((o) => o.a.seat === seat.host).n < WARM), can = off > 0 ? raid.t + off < (this.date() - this.began) / 1000 + AHEAD : raid.t + off > 0 && this.back - off < BACK;
+    raid.pace = set ? 1 : 1 + clamp(off * 0.5, -DRIFT, DRIFT);
+    if (!set || !can) return;
+    raid.t += off;
+    if (off < 0) this.back -= off;
   }
 
   // ---------------------------------------------------------------- the others
@@ -273,8 +290,8 @@ export class CoRaid {
       if (o.m.at !== null && now - o.m.heard < SILENT && inRaid(o) && !o.a.away) o.secs += span;
       while (k > 0 && l[k - 1].now > o.last) k--;
       if (k === l.length) continue;
-      if (o.n && l[k].now - o.last > 1 && !o.a.away) o.gaps++;
-      o.n += l.length - k; o.last = l[l.length - 1].now;
+      if (o.n && l[k].now - o.last > 1 && !o.a.away && !o.aside) o.gaps++;                    // (whoever has said that he puts his page away has not been cut off)
+      o.n += l.length - k; o.last = l[l.length - 1].now; o.aside = o.m.last?.act === 'away';
     }
     if (now - this.timed < 1) return;
     this.timed = now;

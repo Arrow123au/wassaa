@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PLAYER } from '../js/config.js';
-import { clearAll, on } from '../js/core/events.js';
+import { clearAll, emit, on } from '../js/core/events.js';
 import { angleDiff, makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { MAPS } from '../js/data/maps.js';
@@ -14,6 +14,8 @@ import { newProfile } from '../js/game/profile.js';
 import { numberOf, throwNumber } from '../js/net/catalog.js';
 import { TICKS } from '../js/net/codec.js';
 import { CoRaid, canBegin, partyRaid } from '../js/net/coraid.js';
+import { World } from '../js/net/coworld.js';
+import { Link } from '../js/net/link.js';
 import { worldHash } from '../js/raid/party.js';
 import { handClock, makeRoom, memoryBus } from './fakeroom.mjs';
 
@@ -328,6 +330,56 @@ test('a page that has slept without saying so throws nobody back into its old wo
   w.run(6, (p) => { if (p === b && b.raid.t < t - 0.5) back++; });
   assert.ok(back === 0 && b.co.link.seat.leads && !a.co.link.seat.leads && Math.abs(a.raid.t - b.raid.t) < 0.6, 'he follows now: ' + (a.raid.t - b.raid.t));
   w.run(8); assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.3);
+});
+
+test('a host cannot end the raid of the others, nor keep them in it, by a clock that cannot be', () => {
+  const w = walk(2, { net: { latency: 90 } }), [a, b] = w.pages, say = a.co.link.say; let wrong = 0;
+  a.co.link.say = (lead) => { const s = say(lead); if (s.world) s.world.t += wrong; return s; };
+  w.run(10); assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.3, 'honest: they go together');
+  wrong = 500; w.run(10); assert.ok(b.raid.t < 24 && b.raid.state === 'play', 'ahead by eight minutes: ' + b.raid.t);
+  wrong = 0; w.run(8); assert.ok(Math.abs(a.raid.t - b.raid.t) < 0.3, 'and with an honest host again they go together again: ' + (a.raid.t - b.raid.t));
+  // always a little more behind: he gives way for a while, and no more; and no raid is before its beginning
+  w.run(40);
+  const at = b.raid.t, began = w.now(); let low = 1e9;
+  w.run(60, (p) => { wrong = -4 * Math.floor((w.now() - began) / 1.5); low = Math.min(low, b.raid.t); });
+  const lost = 60 - (b.raid.t - at);
+  assert.ok(lost > 20 && lost < 70 && low >= 0, 'set back by ' + lost + ' s in 60 s, down to ' + low);
+});
+
+test('whoever comes back from another app was away, and the line was not cut, however late his first word is', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) for (const net of [{ latency: 90 }, { latency: 160, jitter: 90 }]) {
+    const w = walk(3, { seed, net: { ...net }, bots: false }), [a, b, c] = w.pages;
+    w.run(6);
+    b.co.hide(true); w.run(0.05); b.on = false; w.run(1.2 + seed); b.on = true; b.co.hide(false); w.run(5);
+    assert.deepEqual([a, c].map((p) => [p.co.report().gaps, p.co.others.find((o) => o.a.seat === 1).a.away]), [[0, false], [0, false]], 'seed ' + seed);
+  }
+  // but one who does not say so has been cut off
+  const w = walk(2, { net: { latency: 90 }, bots: false }), [a, b] = w.pages;
+  w.run(6); b.room.cut(true, true); w.run(1.6); b.room.cut(false, true); w.run(3);
+  assert.equal(a.co.report().gaps, 1);
+});
+
+test('in a trial the first shot says once that no shot counts', () => {
+  const w = walk(2, { bots: false }), said = [];
+  on('toast', (e) => said.push(e));
+  w.run(2); assert.equal(said.length, 0);
+  for (const p of w.pages) for (let i = 0; i < 3; i++) { w.page = p; emit('shot', { a: p.raid.player, x: 0, y: 0, ang: 1, wclass: 'ar' }); }
+  assert.deepEqual(said, Array(2).fill({ msg: '試し歩きでは、撃っても効かない', kind: 'tip' }));
+});
+
+test('a raid that cannot be built leaves nothing behind that listens', () => {
+  clearAll();
+  const time = handClock(), bus = memoryBus(), room = makeRoom({ bus, clock: time, peer: 'peer1' }), { onPeers } = room, { follow } = World.prototype, { shoot } = Link.prototype;
+  let subs = 0, shots = 0;
+  room.onPeers = (f, e) => { const off = onPeers(f, e); subs++; return () => { subs--; off(); }; };
+  Link.prototype.shoot = () => { shots++; };
+  World.prototype.follow = () => { throw new Error('a test: no such world'); };
+  const raid = partyRaid(profile(), { map: 'port', seed: 7, party: 2, seat: 1, trial: true }, { quiet: 5 }), go = { room, seats: ['peer0', 'peer1'], me: 1, names: ['A', 'B'], raid: 3 };
+  try {
+    assert.throws(() => new CoRaid({ raid, go }), /no such world/);
+    emit('shot', { a: raid.player, x: 0, y: 0, ang: 1 });
+    assert.deepEqual([subs, shots, raid.overheard], [0, 0, null]);
+  } finally { World.prototype.follow = follow; Link.prototype.shoot = shoot; }
 });
 
 // ------------------------------------------------------------------ what one of them could send

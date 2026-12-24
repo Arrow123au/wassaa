@@ -1600,7 +1600,7 @@ function showIntro(raid) {
 function endIntro(now) {
   if (!introOn) return;
   introOn = false;
-  if (cur && (cur.trial || cur.line?.trial)) HUD.toast('試し歩き。装備は減らず、品も持ち帰れない', 'tip');
+  if (cur && (cur.trial || cur.line?.trial)) HUD.toast('試し歩き。敵は襲わず、撃っても効かない。装備は減らず、品も持ち帰れない', 'tip');
   root.classList.remove('intro-hide');
   if (now) { show(E.intro, false); return; }
   E.intro.classList.add('out');

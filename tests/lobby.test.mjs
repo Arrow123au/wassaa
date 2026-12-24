@@ -63,6 +63,8 @@ async function together(n, o = {}) {
 }
 const states = (pages) => pages.map((p) => p.lobby.state), steps = (pages) => pages.map((p) => p.view().step.what);
 const lead = (pages) => pages.map((p) => p.view().maker);
+/** The line of one page breaks, and the platform has noticed; or it is back. */
+const cut = (t, p, yes) => { for (const r of p.rooms) { r.cut(yes); if (yes) t.wire.post({ room: r.name, peer: p.id, k: 'bye' }); } };
 /** Both kinds of platform: with rooms of their own, and with the lobby for everything. */
 const both = (name, fn) => { for (const named of [true, false]) test(name + (named ? '' : ' (without rooms of their own)'), () => fn({ named })); };
 
@@ -286,16 +288,48 @@ both('if the next in line is asleep the one behind him takes over', async (o) =>
   assert.deepEqual(lead([b, c, d]), Array(3).fill('Np2'), 'he wakes up and sees that he is late');
 });
 
-both('a maker whose line was cut comes back to another one, and gives his claim back', async (o) => {
+both('a maker whose line was cut comes back: he has made the room, and the role is his again; whoever had it meanwhile is told', async (o) => {
   const t = await together(3, o), [a, b, c] = t.pages;
-  for (const r of a.rooms) r.cut(true);
-  for (const r of a.rooms) t.wire.post({ room: r.name, peer: 'p0', k: 'bye' });            // the platform has noticed
+  cut(t, a, true);
   await t.run(4000);
   assert.deepEqual([a.view().line, a.view().step.what, ...lead([b, c])], ['cut', 'line', 'Np1', 'Np1']);
-  for (const r of a.rooms) r.cut(false);
+  cut(t, a, false);
   await t.run(3000);
-  assert.deepEqual([...lead(t.pages), a.view().line, a.lobby.self.mk], ['Np1', 'Np1', 'Np1', 'ok', 0]);
+  assert.deepEqual([...lead(t.pages), a.view().line, t.pages.map((p) => p.lobby.self.mk)], ['Np0', 'Np0', 'Np0', 'ok', [3, 0, 0]]);
+  assert.deepEqual(t.pages.map((p) => p.view().note), [null, { what: 'role', mine: false, who: ['Np0'] }, null]);
   assert.equal(t.pages.map((p) => p.view().places.length).join(), '3,3,3');
+  // What the other one has chosen meanwhile stays, and a room that somebody has only inherited does not come back to him
+  await t.run(8000); cut(t, a, true); await t.run(4000);
+  b.lobby.pick('cape'); await t.run(300);
+  cut(t, a, false); await t.run(3000);
+  assert.deepEqual([lead(t.pages), t.pages.map((p) => p.view().map)], [Array(3).fill('Np0'), Array(3).fill('cape')]);
+  a.lobby.end(); await t.run(3000); assert.deepEqual(lead([b, c]), ['Np1', 'Np1']);
+  cut(t, b, true); await t.run(4000); cut(t, b, false); await t.run(3000);
+  assert.deepEqual([lead([b, c]), b.view().note], [['Np2', 'Np2'], { what: 'role', mine: false, who: ['Np2'] }]);
+});
+
+both('a line that breaks again and again: the role does not go to and fro all the time', async (o) => {
+  const t = await together(3, o), [a, b] = t.pages, had = [];
+  for (let i = 0; i < 6; i++) {
+    cut(t, a, true); await t.run(3000); cut(t, a, false); await t.run(1500);
+    had.push(lead([a, b]).join());
+  }
+  assert.ok(had.filter((x, i) => i && x !== had[i - 1]).length <= 1, had.join(' '));
+  await t.run(3000); assert.equal(new Set(lead(t.pages)).size, 1);
+});
+
+both('a maker who comes back while the others are being asked, or walk, leaves them alone', async (o) => {
+  const t = await together(3, o), [a, b, c] = t.pages;
+  cut(t, a, true); await t.run(4000);
+  c.lobby.ready(true); await t.run(500);
+  assert.equal(b.lobby.go(), true);
+  cut(t, a, false); await t.run(1500);
+  assert.deepEqual([states(t.pages), sameRaid([b, c]).seats, a.raids.length], [['room', 'raid', 'raid'], ['p1', 'p2'], 0]);
+  await t.run(4000);
+  a.lobby.ready(true); await t.run(300);
+  assert.deepEqual([a.view().step, a.view().lead], [{ what: 'back', who: ['Np1'] }, false]);
+  b.home(); c.home(); await t.run(3000);
+  assert.deepEqual(lead(t.pages), Array(3).fill('Np1'));
 });
 
 both('silence: he is waited for, and after 45 seconds he does not count any more', async (o) => {
@@ -321,7 +355,7 @@ test('who has slept himself does not take the others for silent', async () => {
   await t.run(100);
   assert.deepEqual(a.view().places.map((p) => p.name).sort(), ['Np0', 'Np1']);
   await t.run(3000);
-  assert.deepEqual(lead([a, b]), ['Np1', 'Np1'], 'b had taken over meanwhile');
+  assert.deepEqual([lead([a, b]), b.view().note], [['Np0', 'Np0'], { what: 'role', mine: false, who: ['Np0'] }], 'b had taken over meanwhile, and hears that he has not got the role any more');
 });
 
 // ------------------------------------------------------------------ the start
@@ -381,6 +415,35 @@ both('a second walk from the same room; ready is off again, the maker stays the 
   assert.notEqual(a.raids[0].seed, a.raids[1].seed);
 });
 
+both('whoever does not say that he is ready holds up nobody for ever', async (o) => {
+  const t = await together(4, o), [a, b, c, d] = t.pages;
+  await t.run(15000);
+  assert.deepEqual([a.view().step.what, a.lobby.go()], ['busy', false], 'nobody is ready: there is nobody to go with');
+  b.lobby.ready(true); await t.run(500);
+  assert.deepEqual([a.view().step.what, a.lobby.go()], ['busy', false], 'some of them have not been here for long');
+  c.lobby.ready(true); await t.run(300); c.lobby.ready(false); await t.run(8000);
+  assert.deepEqual([a.view().step, b.view().step.what], [{ what: 'busy', who: ['Np2'] }, 'busy'], 'one who has only just changed his mind is waited for');
+  await t.run(14000);
+  assert.deepEqual([a.view().step, b.view().step.what], [{ what: 'rest', who: ['Np2', 'Np3'] }, 'busy']);
+  assert.equal(a.lobby.go(), true); await t.run(3000);
+  assert.deepEqual([states(t.pages), sameRaid([a, b]).seats], [['raid', 'raid', 'room', 'room'], ['p0', 'p1']]);
+  assert.deepEqual([c.view().step.what, c.view().places.map((p) => p.state)], ['ready', ['raid', 'raid', 'busy', 'busy']]);
+  a.home(); b.home(); await t.run(3000);
+  b.lobby.ready(true); await t.run(500);
+  assert.equal(a.view().step.what, 'rest', 'they have had their time');
+  d.lobby.ready(true); await t.run(500); assert.deepEqual(a.view().step, { what: 'rest', who: ['Np2'] });
+  assert.equal(a.lobby.go(), true); await t.run(1500);
+  assert.deepEqual(states(t.pages), ['raid', 'raid', 'room', 'raid']);
+});
+
+test('… and a destination that is closed only to him neither', async () => {
+  const t = await together(3, { map: 'cape', page: [{}, {}, { lobby: { open: ['port'] } }] }), [a, b] = t.pages;
+  b.lobby.ready(true); await t.run(21000);
+  assert.deepEqual(a.view().step, { what: 'rest', who: ['Np2'] });
+  assert.equal(a.lobby.go(), true); await t.run(1500);
+  assert.deepEqual(states(t.pages), ['raid', 'raid', 'room']);
+});
+
 both('two go on while the third still walks', async (o) => {
   const t = await together(3, o), [a, b, c] = t.pages;
   await allReady(t); a.lobby.go(); await t.run(3000);
@@ -406,6 +469,76 @@ both('another world on one page: nobody starts, and all are told whose it is', a
   console.error = () => {};
   try { await allReady(broken); broken.pages[0].lobby.go(); await broken.run(2000); } finally { console.error = log; }
   assert.deepEqual(broken.pages[0].view().note, { what: 'world', mine: false, who: ['Np1'] });
+});
+
+both('a page that cannot begin just now says so when it is asked: nobody starts, and all hear whose it is', async (o) => {
+  for (const who of [0, 2]) {
+    const page = [{}, {}, {}]; page[who] = { lobby: { hash: () => null } };
+    const t = await together(3, { ...o, page });
+    await allReady(t); t.pages[0].lobby.go(); await t.run(2000);
+    assert.deepEqual(states(t.pages), ['room', 'room', 'room']);
+    assert.deepEqual(t.pages.map((p, i) => p.view().note), t.pages.map((p, i) => ({ what: 'busy', mine: i === who, who: i === who ? [] : ['Np' + who] })));
+    assert.ok(t.pages.every((p) => !p.raids.length));
+  }
+});
+
+both('a start that came to nothing: the maker is not taken to be ready by that, whoever has the say next', async (o) => {
+  const t = await together(3, { ...o, page: [{}, {}, { lobby: { hash: (g) => sum(g) + 1 } }] }), [a, b, c] = t.pages;
+  await allReady(t); a.lobby.go(); await t.run(2000);
+  assert.deepEqual([a.view().note.what, a.lobby.self.r, b.view().ready], ['world', false, true]);
+  a.lobby.mine = false; b.lobby.self.mk = 9; c.lobby.leave(); await t.run(2000);
+  assert.deepEqual([b.view().lead, b.view().step], [true, { what: 'busy', who: ['Np0'] }]);
+});
+
+both('one question after the other that comes to nothing: whoever is asked is let go', async (o) => {
+  const t = await together(2, o), [a, b] = t.pages, z = liar(t, t.code, o.named);
+  a.lobby.mine = false; b.lobby.ready(true); await t.run(300);
+  const base = { v: 'BETA 1/' + PROTOCOL, h: 'abc', n: 'Z', c: t.code, d: 0, q: 15, r: 1, mk: 5, m: 'port' }, asked = [];
+  z.say({ ...base, j: 1, i: 0 }); await t.run(1000);
+  for (let i = 1; i < 40; i++) {
+    z.say({ ...base, j: i, i, g: { i, m: 'port', s: i, p: ['zz', 'p1'], t: 1 } }); await t.run(1500);
+    asked.push(b.view().step.what);
+    if (i === 2) { b.lobby.leave(); assert.equal(b.view().state, 'list', 'he can go at any time'); b.lobby.enter(t.code); await t.run(2500); b.lobby.ready(true); await t.run(300); }
+  }
+  assert.deepEqual([b.view().ready, b.lobby.state, b.raids.length], [false, 'room', 0]);
+  assert.ok(asked.filter((x) => x === 'asking').length <= 6, asked.join(' '));
+});
+
+test('the maker gives the signal first and begins a moment later: the others are not behind him', async () => {
+  const t = await together(3), at = new Map();
+  await allReady(t);
+  t.pages[0].lobby.go();
+  await t.run(1500, (now) => { for (const p of t.pages) if (p.raids.length && !at.has(p.id)) at.set(p.id, now); });
+  const l = t.pages.map((p) => at.get(p.id));
+  assert.ok(Math.max(...l) - Math.min(...l) <= 200, l.map((x) => x - l[0]).join(' '));
+});
+
+test('the platform is there but takes no word of this page: he hears that, and does not wait in a room that nobody can see', async () => {
+  const t = town(), a = t.page('a'), { presence } = a.room, no = async () => { throw Object.assign(new Error('no'), { code: 'not_permitted' }); };
+  await t.run(500);
+  // in the room itself: that the lobby still hears him is no help to those who are in there
+  a.lobby.create('port'); await t.run(8000, () => { for (const r of a.rooms) if (r !== a.room) r.presence = no; });
+  assert.deepEqual([a.view().state, a.view().note], ['list', { what: 'line' }]);
+  a.room.presence = no; a.lobby.create('port'); await t.run(8000, () => { for (const r of a.rooms) r.presence = no; });
+  assert.deepEqual([a.view().state, a.view().note], ['list', { what: 'line' }]);
+  a.room.presence = presence; a.lobby.create('port'); await t.run(8000);
+  assert.deepEqual([a.view().state, a.view().note], ['room', null]);
+});
+
+test('no line since the sheet was opened: after a while that is said', async () => {
+  const t = town({ net: { late: 60000 } }), a = t.page('a');
+  await t.run(15000); assert.equal(a.view().line, 'wait');
+  await t.run(6000); assert.equal(a.view().line, 'never');
+  await t.run(45000); assert.equal(a.view().line, 'ok', 'and if it comes after all, all is well');
+});
+
+test('「もう出撃した」 stands there until one can go in', async () => {
+  const t = await together(2), [a, b] = t.pages, e = t.page('e');
+  b.lobby.ready(true); await t.run(500); a.lobby.go(); await t.run(3000);
+  e.lobby.enter(t.code); await t.run(6000);
+  assert.deepEqual([e.view().note, e.view().rooms.map((r) => r.state)], [{ what: 'out' }, ['out']]);
+  a.home(); b.home(); await t.run(3000);
+  assert.deepEqual([e.view().note, e.view().rooms.map((r) => r.state)], [null, ['open']]);
 });
 
 both('a page that does not answer: nobody starts, he is named, and the next signal works', async (o) => {
@@ -452,7 +585,7 @@ both('the signal gets lost: the raid itself is one', async (o) => {
     const t = await together(3, o), [a, , c] = t.pages, gone = new Set();
     await allReady(t);
     // From the signal on he hears nothing of anybody, and later only of one of them
-    c.deaf = (m) => m.k === 'p' && (a.raids.length > 0 || 'x' in JSON.parse(m.j)) && !gone.has(m.peer);
+    c.deaf = (m) => m.k === 'p' && (t.pages.some((p) => p.raids.length) || 'x' in JSON.parse(m.j)) && !gone.has(m.peer);
     a.lobby.go(); await t.run(1000 + wake);
     assert.deepEqual([states(t.pages), c.view().step.what], [['raid', 'raid', 'room'], 'asking']);
     gone.add(from); await t.run(1000);
@@ -463,7 +596,7 @@ both('the signal gets lost: the raid itself is one', async (o) => {
 both('too late is too late: after a while an answer binds nobody', async (o) => {
   const t = await together(3, o), [a, , c] = t.pages;
   await allReady(t);
-  c.deaf = (m) => m.k === 'p' && (a.raids.length > 0 || 'x' in JSON.parse(m.j));
+  c.deaf = (m) => m.k === 'p' && (t.pages.some((p) => p.raids.length) || 'x' in JSON.parse(m.j));
   a.lobby.go(); await t.run(17000);
   assert.deepEqual([c.lobby.state, c.view().note], ['room', { what: 'deaf', mine: false, who: ['Np0'] }]);
   c.deaf = () => false; await t.run(3000);
@@ -540,6 +673,7 @@ both('questions that are none of my business, or make no sense', async (o) => {
   const before = b.asked;
   await ask(good); assert.equal(b.asked, before, 'he is not the maker');
   // now he claims to be: then his questions count, if they can be answered at all
+  a.lobby.mine = false;                                          // (else the role would come back to him)
   base.mk = 5; base.m = 'port'; z.say({ ...base, j: j++ }); await t.run(1000);
   assert.deepEqual(lead([a, b]), ['Z', 'Z']);
   for (const bad of [{ m: 'atlantis' }, { s: 0 }, { s: 2 ** 31 }, { s: 1.5 }, { p: ['zz', 'p0'] }, { p: ['p0', 'p1'] }, { p: ['zz', 'p1', 'p1'] }, { p: ['zz'] }, { p: ['zz', 'p1', 'c', 'd', 'e'] }, { t: 0 }, { i: -1 }, { i: 70000 }, { i: null }]) await ask({ ...good, ...bad });
@@ -571,7 +705,7 @@ test('the numbers of the starts go round', async () => {
 both('the highest claim there can be does not block a room', async (o) => {
   const t = await together(2, o), [a, b] = t.pages, z = liar(t, t.code, o.named);
   z.say({ v: 'BETA 1/' + PROTOCOL, h: 'abc', c: t.code, j: 1, mk: 9999 }); await t.run(1000);
-  assert.deepEqual([a.lobby.self.mk, b.lobby.self.mk], [0, 0]);
+  assert.deepEqual([a.lobby.self.mk, b.lobby.self.mk, lead([a, b])], [9999, 0, ['Np0', 'Np0']], 'it does not even get the room: that was made by somebody else');
   await z.room.leave(); await t.run(4000);
   assert.deepEqual([lead([a, b]), a.lobby.self.mk], [['Np0', 'Np0'], 9999]);
   for (const p of [a, b]) p.lobby.leave();

@@ -11,11 +11,13 @@ let asked = null;
 export function openLobby(ms = 75000) {
   if (!lineThere()) return Promise.resolve(null);
   if (!asked) {
-    try { asked = Promise.resolve(window.claude.use('room')).then((r) => r || null, () => null); } catch (e) { asked = Promise.resolve(null); }
-    asked.then((r) => { if (!r) asked = null; });
+    let mine;
+    try { mine = Promise.resolve(window.claude.use('room')).then((r) => r || null, () => null); } catch (e) { mine = Promise.resolve(null); }
+    asked = mine;
+    mine.then((r) => { if (!r && asked === mine) asked = null; });
   }
   let t = 0;
-  return Promise.race([asked, new Promise((r) => { t = setTimeout(r, ms, null); })]).finally(() => clearTimeout(t));
+  return Promise.race([asked, new Promise((r) => { t = setTimeout(() => { asked = null; r(null); }, ms); })]).finally(() => clearTimeout(t));       // no answer: the next time it is asked anew
 }
 
 /** A room of its own for the pages that join `name`. Where named rooms are refused the lobby has to do: { room, named }. */

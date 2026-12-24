@@ -272,7 +272,7 @@ export const Deploy = {
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
     const { soft, hard } = loadEffect(0, setPerk(p, 'carry') + (gearEffects(lo).carry || 0) + skillOf(p, 'carry', 'carry'), skillSet(p).carry);   // what he can carry with ease, and at all
-    const coop = coopRow(p);
+    const coop = coopRow(p, deploying);
     const html = '<div class="dp' + (coop && ' crew') + '">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
@@ -317,7 +317,7 @@ export const Deploy = {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
     if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }
-    if (act === 'coop') { App.sfx('ui_click'); showCoop(); return; }
+    if (act === 'coop') { if (deploying) return; App.sfx('ui_click'); showCoop(); return; }        // the raid that is about to begin would begin under the sheet
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }
@@ -381,13 +381,10 @@ export const Deploy = {
     if (act === 'deploy') {
       if (deploying) return;
       deploying = true;
-      btn.disabled = true;
+      const hold = (yes) => { for (const b of document.querySelectorAll('.dp-go, .dp-coop:not(.early)')) b.disabled = yes; };   // the pane may have been redrawn meanwhile
+      hold(true);
       App.sfx('ui_click');
-      Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => {
-        deploying = false;
-        const go = ok ? null : document.querySelector('.dp-go');   // the pane may have been redrawn meanwhile
-        if (go) go.disabled = false;
-      });
+      Promise.resolve().then(() => App.startRaid()).catch(() => false).then((ok) => { deploying = false; if (!ok) hold(false); });
     }
   },
 };

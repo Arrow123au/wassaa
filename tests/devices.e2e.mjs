@@ -1,6 +1,7 @@
 // One player, two devices, one account: a phone and a computer that share the save (a stand-in for the artifact's database, as in sync.e2e.mjs) and
 // meet in a room (tests/fakeroom.mjs) for a walk together. This is how somebody tries it who has nobody at hand. Neither the meeting nor the walk may
-// make a save, or the two would have to be reconciled; and what a third device does to the save meanwhile comes in afterwards, without a question.
+// make a save, or the two would have to be reconciled; and what a third device does to the save meanwhile comes in afterwards, without a question. So
+// does a setting that he changes on the way: it is saved when he is back, in the copy of the save that counts then.
 // node tests/devices.e2e.mjs [--port=9061] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -77,7 +78,7 @@ const past = [JSON.parse(save).rev + '/' + JSON.parse(save).wid];
 store.set(DOC, cloudOf(third, past)); push('');
 await a.waitForTimeout(1500);
 check((await Promise.all(both.map((p) => p.evaluate(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.profile.credits)))).every((c) => c === 60109), 'another device has saved: nothing changes under a walk');
-await a.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 4; });
+await Promise.all(both.map((p) => p.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 4; })));                  // (on both: nobody follows a clock that cannot be, js/net/coraid.js)
 await Promise.all(both.map((p) => p.waitForSelector('.co-how', { timeout: 30000 }))); await a.waitForTimeout(2400); await shot('back');
 const credits = () => Promise.all(both.map((p) => p.evaluate(() => window.__fog.G.profile.credits)));
 check(!(await asked()) && sets.length === written && (await credits()).every((c) => c === 71234), 'back at home, and in the room at once: what the other device did has come in without a question', [await credits(), sets.slice(written)]);
@@ -93,7 +94,27 @@ for (const p of both) { await settled(p); await p.locator('.coop [data-close]').
 // ------------------------------------------------------------------ the next real save takes the name along
 await a.evaluate(() => { window.__fog.G.profile.credits += 100; window.__fog.App.save(); });
 await b.waitForFunction(() => window.__fog.G.profile.credits === 72445, null, { timeout: 9000 }); await a.waitForTimeout(500);
-check(JSON.parse(JSON.parse(store.get(DOC)).json).credits === 72445 && !(await asked()) && errors.length === 0, 'and the save goes its way as ever', errors.slice(0, 3).join(' | ') || undefined);
+check(JSON.parse(JSON.parse(store.get(DOC)).json).credits === 72445 && !(await asked()), 'and the save goes its way as ever');
+
+// ------------------------------------------------------------------ a setting changed on the way, while another device saves
+await a.tap('.dp-coop'); await a.waitForSelector('#co-name'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places');
+await b.click('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.click('.co-entry'); await b.waitForSelector(act('ready')); await b.click(act('ready'));
+await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go'));
+await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.trial && window.__fog.co?.others.every((o) => o.m.state))));
+const quiet = sets.length, was = await a.evaluate(() => window.__fog.G.profile.settings.shake);
+await a.bringToFront(); await a.keyboard.press('Escape'); await a.waitForSelector('#modal.on .dlg-title'); await settled(a); await a.locator('#modal button', { hasText: '設定' }).tap();
+await a.waitForSelector('.st-dlg [data-k="shake"]'); await settled(a); await a.locator('.st-dlg [data-k="shake"]').tap(); await a.waitForTimeout(200);
+await a.locator('.st-dlg .btn[data-close]').tap(); await a.waitForSelector('#modal .btn:text-is("戻る")'); await settled(a); await a.locator('#modal .btn', { hasText: '戻る' }).tap();
+const now = JSON.parse(store.get(DOC)), fourth = JSON.parse(now.json); Object.assign(fourth, { credits: 80000, rev: now.rev + 1, wid: 'fourth', savedAt: Date.now() }); fourth.settings.music = 0.25;
+store.set(DOC, cloudOf(fourth, [now.rev + '/' + now.wid, ...now.past])); push(''); await a.waitForTimeout(1500);
+check(sets.length === quiet && (await a.evaluate(() => window.__fog.G.profile.settings.shake)) === !was, 'a setting changed on the way counts at once, and makes no save out there', sets.slice(quiet));
+await Promise.all(both.map((p) => p.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 3; })));
+await Promise.all(both.map((p) => p.waitForSelector('.co-how', { timeout: 30000 }))); await a.waitForTimeout(3000);
+const has = (p) => p.evaluate(() => { const { credits, settings: s } = window.__fog.G.profile; return [credits, s.shake, s.music].join(); }), want = [80000, !was, 0.25].join(), lies = JSON.parse(JSON.parse(store.get(DOC)).json);
+check((await has(a)) === want && sets.slice(quiet).join() === 'phone' && lies.credits === 80000 && lies.settings.shake === !was && !(await asked()), 'back at home: what the other device did, and his own setting put into it, with one save and no question', [await has(a), sets.slice(quiet)]);
+for (const p of [b, a]) { await settled(p); await p.locator(act('leave')).click(); if (await p.locator(act('out')).count()) await p.locator(act('out')).click(); await p.waitForSelector('#co-name'); await p.locator('.coop [data-close]').click(); }
+await b.waitForFunction((w) => { const { credits, settings: s } = window.__fog.G.profile; return [credits, s.shake, s.music].join() === w; }, want, { timeout: 9000 });
+check(!(await asked()) && errors.length === 0, 'and the other device has it too, once its sheet is closed', errors.slice(0, 3).join(' | ') || undefined);
 await browser.close();
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);

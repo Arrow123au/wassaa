@@ -128,7 +128,7 @@ check(line.every((l) => l.length === 3 && +l[0].match(/\d+/)?.[0] > 200 && +l[0]
 await settled(b); await b.tap(act('ready')); await c.click(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go')); await begun(2); await a.waitForTimeout(2500);
 const second = await Promise.all(three.map(state));
 check(second.every((s) => s.seed === second[0].seed) && second[0].seed !== sa.seed && second[0].world === 'own', 'the second walk leads through another night', [second.map((s) => s.seed), sa.seed]);
-await a.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 6; });                                                                    // the clock of the leader: the others follow it
+await Promise.all(three.map((p) => p.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 6; })));                                    // on all pages: nobody follows a leader whose clock cannot be (js/net/coraid.js)
 await Promise.all(three.map((p) => p.waitForSelector('.co-how', { timeout: 30000 })));
 check((await Promise.all(three.map((p) => says(p, /時間切れ 歩いた時間/)))).every(Boolean), 'the time is up for all of them', await text(c));
 await Promise.all(three.map((p) => people(p, 3))); await shots('time');

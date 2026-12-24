@@ -34,7 +34,9 @@ export async function showLine() {
   const away = () => { if (test) test.hide(document.hidden); };
   const end = () => { over = true; clearInterval(beat); clearInterval(draw); document.removeEventListener('visibilitychange', away); if (test) { test.stop(); Promise.resolve(named ? room.leave() : room.presence({ lt: null, n: null, d: null, b: null, e: null, x: null })).catch(() => {}); } };
   s.done.then(end);
+  const slow = setTimeout(() => show('<p class="lnt-say" role="status">' + ph('つないでいる…') + '</p><p class="lnt-foot">' + tx('時間がかかっている。claude.ai にログインしているか、招待されて開いたかを確かめる。') + '</p>'), 8000);
   const lobby = await openLobby();
+  clearTimeout(slow);
   if (over) return;
   if (!lobby) { barred(); await s.done; return; }
   ({ room, named } = await joinNamed(lobby, 'fogline-line'));

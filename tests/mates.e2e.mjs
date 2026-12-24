@@ -149,6 +149,20 @@ async function all(page, size) {
     return out;
   });
   ok(n('a pin makes room for an enemy who comes into the picture under it, and for another of the others'), !room.length, room);
+  // as they stand when a raid begins, close beside each other: no number on a name, no name on a name; and no pin for whoever stands beside him, be it under the clock
+  const row = await run(() => {
+    const T = window.__t, out = [], over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 3; let names = 0;      // (on a phone two who touch are 14 px apart, and a number takes 17: a corner of it may touch)
+    for (const at of [[[30, 0], [60, 0], [90, 0]], [[-34, 4], [34, -4], [68, 0]], [[26, 0], [-26, 0], [0, 26]], [[45, -45], [-45, -45], [0, -90]], [[0, -118], [-64, -100], [64, -100]]]) {
+      T.begin(); at.forEach(([x, y], i) => { T.put(i, x, y); T.M[i].seenByPlayer = true; }); T.run(2);
+      const tags = [...document.querySelectorAll('.mt-tag')].map((e) => [...e.querySelectorAll('.mt-n, span')].filter((q) => q.getClientRects().length).map((q) => q.getBoundingClientRect()));
+      tags.forEach((a, i) => tags.forEach((b, j) => { if (j < i && a.some((p) => b.some((q) => over(p, q)))) out.push([at.join(' '), i + 2, 'on', j + 2]); }));
+      names += tags.filter((t) => t.length === 2).length;
+      T.dbg().mates.forEach((m, i) => { if (m.pin) out.push([at.join(' '), i + 2, 'pin']); });
+    }
+    T.begin(); T.M[0].seenByPlayer = true; T.put(0, 0, -1600); T.run(0.6); if (!T.dbg().mates[0].pin) out.push('no pin for one who can be seen, but far away');
+    return [out, names];
+  });
+  ok(n('side by side no sign lies on another (' + row[1] + ' of 15 names shown), and nobody beside him has a pin'), !row[0].length && row[1] >= 5, row);
   // on the move, in every frame as it is drawn: they walk round him, each at his own pace, while an enemy runs along the edge of the picture
   const walk = await run(() => {
     const T = window.__t, { r, p, M, H } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, foe = r.actors.find((a) => a.kind !== 'player' && !a.dead), out = new Set(); let drawn = 0;
@@ -252,7 +266,7 @@ async function lines(page, size) {
   const line = await run(() => {
     const T = window.__t, { r } = T, net = () => { const e = document.querySelector('#hud .mt-net'); return e.hidden ? '' : e.className.replace('mt-net ', ''); }, cut = () => !document.querySelector('#hud .mt-cut').hidden, out = {};
     T.begin(); T.run(0.1); out.none = [net(), cut()];
-    for (const rtt of [0, 90, 300, 900]) { r.line = { state: 'ok', rtt }; T.run(0.1); (out.bars ||= []).push(net()); }
+    for (const rtt of [0, 90, 450, 700, 1200]) { r.line = { state: 'ok', rtt }; T.run(0.1); (out.bars ||= []).push(net()); }
     r.line = { state: 'cut', rtt: 0 }; T.emit('cut'); T.emit('cut'); T.run(0.1); out.cut = [net(), cut(), document.querySelector('#hud .mt-cut').textContent, T.lines().length]; T.run(9); out.still = cut();
     r.line = { state: 'ok', rtt: 90 }; T.emit('joined'); T.emit('joined'); T.run(0.1); out.back = [net(), cut(), T.lines().join()];
     T.run(6); r.line.state = 'cut'; T.emit('cut'); T.run(0.1); r.line.state = 'alone'; T.emit('solo'); T.emit('alone'); T.emit('joined'); T.run(0.1); out.solo = [net(), cut(), T.lines().join(), T.list().map((q) => q.says).join(), T.dbg().mates.some((m) => m.pin || m.tag)];
@@ -261,7 +275,7 @@ async function lines(page, size) {
     T.begin(1); T.emit('cut'); T.run(0.1); out.word = cut(); T.run(5); out.word += ',' + cut();   // the event alone, without raid.line
     return out;
   });
-  ok(n('the state of the line: three bars, a cross, and the word for it until it is back'), line.none.join() === ',false' && line.bars.join() === 'n3,n3,n2,n1' && line.cut.join() === 'cut,true,つなぎ直している…,0' && line.still && line.back.join() === 'n3,false,通信が戻った' && line.word === 'true,false', line);
+  ok(n('the state of the line: three bars, a cross, and the word for it until it is back'), line.none.join() === ',false' && line.bars.join() === 'n3,n3,n3,n2,n1' && line.cut.join() === 'cut,true,つなぎ直している…,0' && line.still && line.back.join() === 'n3,false,通信が戻った' && line.word === 'true,false', line);
   ok(n('he goes on alone: told once; what was known of the others is no longer shown, and their list goes'), line.solo[0] === '' && line.solo[1] === false && line.solo[2] === '通信が切れた。ここからは一人で続ける' && line.solo[3] === '通信切れ,通信切れ,通信切れ' && line.solo[4] === false && line.after === null && line.alone.join('|') === '仲間がいなくなった。ここからは一人だ|脱出した,抜けた', line);
 }
 
@@ -288,7 +302,7 @@ try {
 
   // a trial says once what it is, when the card of the beginning is gone; no other raid does
   const trial = await phone.evaluate(() => {
-    const T = window.__t, W = '試し歩き。装備は減らず、品も持ち帰れない', seen = () => T.lines().filter((s) => s === W).length;
+    const T = window.__t, W = '試し歩き。敵は襲わず、撃っても効かない。装備は減らず、品も持ち帰れない', seen = () => T.lines().filter((s) => s === W).length;
     T.r.trial = true; T.r.party = [T.p, ...T.M]; T.H.begin(T.r); T.H.update(T.r, 0.1); const early = seen(); T.run(4.6); const now = seen(); T.run(9); const later = seen(); T.begin(); return [early, now, later, seen()];
   });
   ok('a trial says once what it is', trial.join() === '0,1,0,0', trial);
