@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { inBrowser } from './fakeroom.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -481,7 +482,7 @@ const T = (i) => ({ all: '[role="tab"]:not(.hub-tab)', i }), who = (i) => ({ all
 const mode = (v) => '[data-act="mode"][data-v="' + v + '"]', view = (v) => '[data-act="view"][data-v="' + v + '"]';
 /** name, tab, what is pressed there; `?` before the name: a screen that this size has not. */
 const SCENES = [
-  ['出撃', 'deploy'], ['出撃: 状態', 'deploy', '.dp-state'], ['出撃: 別の地図', 'deploy', { all: '[data-act="map"]', i: 2 }], ['出撃: 知らせ', 'deploy', '.nw'],
+  ['出撃', 'deploy'], ['出撃: 状態', 'deploy', '.dp-state'], ['出撃: 別の地図', 'deploy', { all: '[data-act="map"]', i: 2 }], ['出撃: 知らせ', 'deploy', '.nw:not(.dp-coop)'], ['出撃: 仲間と歩く', 'deploy', '.dp-coop'],
   ['倉庫', 'stash'], ['倉庫: 銃の詳細', 'stash', { item: 0 }], ['倉庫: 品の詳細', 'stash', { item: 14 }], ['倉庫: 絞り込み', 'stash', '[data-a="filters"]'], ['倉庫: 並べ替え', 'stash', '[data-a="order"]'], ['倉庫: 重さ', 'stash', '[data-a="load"]'], ['倉庫: まとめて売る', 'stash', '[data-a="bulk"]'], ['倉庫: 体', 'stash', '[data-a="body"]'], ['倉庫: 改造', 'stash', '.inv-bench'], ['倉庫: 一覧', 'stash', '[data-a="view"]'], ['倉庫: 検索', 'stash', '[data-a="find"], [data-a="search"]'],
   ['隠れ家', 'hideout'], ['隠れ家: 設備2', 'hideout', mod(1)], ['隠れ家: 設備3', 'hideout', mod(2)], ['隠れ家: 設備4', 'hideout', mod(3)], ['隠れ家: 設備6', 'hideout', mod(5)], ['隠れ家: 品の詳細', 'hideout', mod(0), '[data-act="item"]'],
   ['取引: 買う', 'trade', mode('buy'), who(0)], ['取引: 品', 'trade', mode('buy'), who(2), '[data-act="offer"]'], ['取引: 交換', 'trade', who(2), view('barter')], ['取引: 交換の品', 'trade', who(2), view('barter'), '[data-act="swap"], [data-act="deal"]'], ['取引: 頼みごと', 'trade', view('service')], ['取引: 2人目', 'trade', view('goods'), who(1)], ['取引: 3人目', 'trade', who(2)], ['取引: 5人目', 'trade', who(4)],
@@ -493,6 +494,7 @@ const SCENES = [
 async function reach(P) {
   const { check, hit, wait, ev } = P;
   await enter(P); await rich(P);
+  await ev(inBrowser());                                         // a line to other people's pages, for 仲間と歩く (the room itself: tests/coop.e2e.mjs)
   for (const [title, tab, ...thens] of SCENES) {
     const may = title[0] === '?', name = title.slice(may ? 1 : 0);
     await ev((t) => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="' + t + '"]').click(); }, tab);

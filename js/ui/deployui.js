@@ -29,6 +29,7 @@ import { itemCard } from './itemui.js';
 import { trustNews } from './shopui.js';
 import { hours, woundText } from './careui.js';
 import { minimapURL, exKindLabel } from './mapui.js';
+import { coopRow, showCoop } from './coopui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
 
@@ -271,7 +272,8 @@ export const Deploy = {
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
     const { soft, hard } = loadEffect(0, setPerk(p, 'carry') + (gearEffects(lo).carry || 0) + skillOf(p, 'carry', 'carry'), skillSet(p).carry);   // what he can carry with ease, and at all
-    const html = '<div class="dp">' +
+    const coop = coopRow(p);
+    const html = '<div class="dp' + (coop && ' crew') + '">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
           backHTML(p) + hurt + (file ? banner : '') + (hurt ? '' : radio) +
@@ -285,7 +287,7 @@ export const Deploy = {
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
         '<div class="dp-side scroll" data-sk="dp-s"></div>' +
-      '</div>' +
+      '</div>' + coop +
       '<div class="dp-cta">' +
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
@@ -315,6 +317,7 @@ export const Deploy = {
     const p = G.profile;
     if (act === 'gostash') { ctx.goTab('stash'); return; }
     if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }
+    if (act === 'coop') { App.sfx('ui_click'); showCoop(); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }

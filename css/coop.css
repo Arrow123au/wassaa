@@ -1,0 +1,122 @@
+/* 仲間と歩く (js/ui/coopui.js): the open rooms, and the room in which one waits for the others. The colours say one thing each: green is ready, sand is
+   something to put right. Variables from game.css; the row on the 出撃 tab stands in deploy.css. */
+.dlg.coop { display: flex; flex-direction: column; width: min(100%, 540px); padding: 16px 16px 14px; overflow: hidden; }
+.co { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.co > * { flex: none; }
+:where(.co) :is(p, h4, ol, dl, dd) { margin: 0; padding: 0; }
+.co h4 { color: var(--mist); font: 700 12.5px/1.4 var(--f-jp); }
+.co .dlg-title { margin: 0; }
+.co-b { flex: 0 1 auto !important; display: flex; flex-direction: column; gap: 12px; min-height: 0; margin: 0 -16px; padding: 2px 16px; }
+.co-b > * { flex: none; }
+.co .dlg-row .btn { flex: 1 1 0; min-height: 50px; padding: 0 10px; }
+.co .dlg-row .primary { flex-grow: 1.5; }
+.co :is(.btn, .co-top, .co-step) .ic { flex: none; width: 20px; height: 20px; }
+.co-bar { padding: 14px 0; color: var(--bone); font-size: 15px; line-height: 1.6; }
+.co-b > :empty, .co-top:empty { display: none; }
+
+:is(.co-top, .co-step) p { display: flex; align-items: center; gap: 9px; color: var(--bone); font-size: 14px; line-height: 1.45; }
+.co-top p { padding: 8px 12px; border-left: 3px solid var(--warn); background: rgba(216, 192, 122, 0.1); }
+.co-top .ic { color: var(--warn); }
+.co-top .soft { border-color: var(--mist-2); background: rgba(159, 179, 171, 0.08); }
+.co-top .soft .ic { color: var(--mist); }
+
+/* the list */
+.co-open, .co-to { display: flex; flex-direction: column; gap: 6px; }
+.co-rooms { display: grid; gap: 6px; }
+.co-none { padding: 13px 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--mist); font-size: 14px; }
+.co-entry { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; padding: 6px 10px 6px 14px; border: 1px solid var(--good); border-radius: 8px; background: rgba(140, 196, 154, 0.1); color: var(--bone); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
+.co-entry > span { flex: 1 1 auto; min-width: 0; }
+.co-entry b { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.co-entry small { display: block; color: var(--mist); font-size: 12px; line-height: 1.45; }
+.co-entry small i { margin-left: 8px; font-size: 14px; font-style: normal; font-weight: 700; letter-spacing: .06em; }
+.co-entry em { flex: none; color: var(--bone); font-size: 13px; font-style: normal; font-weight: 700; }
+.co-entry em b { font-size: 19px; }
+.co-entry .ic { flex: none; width: 18px; height: 18px; color: var(--good); }
+.co-entry.off { border-color: var(--line); background: rgba(8, 13, 12, 0.4); color: var(--mist); cursor: default; }
+.co-entry.off em { color: var(--mist); }
+.co-in { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.co-in label { color: var(--mist); font-size: 13px; font-weight: 700; }
+.co-in > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.co-in input { flex: 1 1 auto; width: 100%; min-width: 0; height: 46px; padding: 0 12px; border: 1px solid var(--slate-4); border-radius: 8px; background: var(--slate-0); color: var(--bone); font: 700 16px/1.2 var(--f-jp); -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; }
+.co-in input:focus { border-color: var(--bone); outline: 0; }
+.co-in input::placeholder { color: var(--mist-2); font-weight: 500; }
+#co-code { max-width: 130px; font-family: var(--f-num); font-size: 21px; letter-spacing: .12em; text-transform: uppercase; }
+#co-code::placeholder { font: 500 14px/1.2 var(--f-jp); letter-spacing: 0; }
+#co-name { max-width: 190px; }
+.co-in small { grid-column: 2; margin-top: -4px; color: var(--mist); font-size: 12px; line-height: 1.4; }
+.co-out { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; -webkit-user-select: text; user-select: text; }
+
+/* the room */
+.co-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; }
+.co-h .num { margin-left: 4px; color: var(--good); font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: .1em; }
+.co-h .btn { min-width: 132px; min-height: 44px; }
+@media (max-width: 350px) { .co-h .num { font-size: 26px; } .co-h .btn { gap: 6px; padding: 0 9px; font-size: 12.5px; } }
+.co-places { display: grid; gap: 5px; list-style: none; }
+.co-places li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 3px 12px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
+.co-places li > i { display: grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--mist); }
+.co-places .ic { width: 20px; height: 20px; }
+.co-places li > span { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+.co-places b { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.co-places small { color: var(--mist); font-size: 12px; white-space: nowrap; }
+.co-places em { flex: none; color: var(--mist); font-size: 13px; font-style: normal; font-weight: 700; }
+.co-places .ready { border-color: rgba(140, 196, 154, 0.55); background: rgba(140, 196, 154, 0.1); }
+:is(.co-places .ready, .co-places .lead) :is(em, i) { color: var(--good); }
+.co-places .quiet :is(em, i), .co-places em.shut { color: var(--warn); }
+.co-places .none { border-style: dashed; background: none; color: var(--mist-2); font-size: 13px; }
+.co-to > p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.co-to > p b { font-size: 17px; }
+.co-to > p small { color: var(--mist); font-size: 13px; }
+.co-maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+@media (min-width: 560px) and (min-height: 501px) { .co-maps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.co-map { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--slate-1); color: var(--bone-2); font: 700 14px/1.3 var(--f-jp); cursor: pointer; touch-action: manipulation; }
+.co-map[aria-pressed="true"] { border-color: var(--good); background: rgba(140, 196, 154, 0.12); color: var(--bone); }
+.co-map:disabled { color: var(--mist); cursor: default; }
+.co-map small { display: flex; align-items: center; gap: 3px; color: var(--mist-2); font-size: 12px; font-weight: 500; }
+.co-map .ic { width: 13px; height: 13px; }
+.co-foot { color: var(--mist-2); font-size: 12px; line-height: 1.5; }
+.co footer { display: flex; flex-direction: column; gap: 9px; }
+.co-step { display: grid; align-items: center; min-height: 40px; }
+.co-step p { font-size: 15px; font-weight: 700; }
+.co-step .ic { color: var(--mist); }
+.co-step .good, .co-step .good .ic { color: var(--good); }
+.co-step .warn .ic { color: var(--warn); }
+
+/* how the last walk was */
+.co-walk { display: flex; flex-direction: column; gap: 5px; padding: 9px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
+.co-how { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; color: var(--mist); font-size: 13px; }
+.co-how > b { color: var(--bone); font-size: 16px; }
+.co-how .num { color: var(--bone); font-size: 16px; }
+.co-walk dl { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 10px; color: var(--mist); font-size: 12px; line-height: 1.4; white-space: nowrap; }
+.co-walk dd b { color: var(--bone); font-size: 16px; }
+.co-say { font-size: 14px; font-weight: 700; line-height: 1.45; }
+.co-say.good { color: var(--good); }
+.co-say.slow { color: var(--warn); }
+.co-say.bad { color: #ffb3a8; }
+
+/* a small phone: all four places and the destination in one view */
+@media (orientation: portrait) and (max-height: 620px) {
+  .co-b { gap: 10px; }
+  .co-places li { min-height: 37px; }
+  .co-step { min-height: 36px; }
+}
+/* a phone lying down: who is here on the left, all the rest beside it */
+@media (orientation: landscape) and (max-height: 500px) {
+  .dlg.coop { width: min(100%, 780px); padding: 10px 14px; }
+  .co { gap: 7px; }
+  .co-b { display: grid; align-items: start; gap: 8px 18px; margin: 0 -14px; padding: 1px 14px; }
+  .co-list .co-b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .co-list .dlg-sub { font-size: 13px; line-height: 1.45; }
+  .co-room .co-b { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; }
+  .co-room .co-b > * { grid-column: 2; }
+  .co-room .co-places { grid-column: 1; grid-row: 1 / span 4; }
+  .co-step { min-height: 30px; }
+  .co .dlg-row .btn { min-height: 46px; }
+}
+@media (orientation: landscape) and (max-height: 350px) {
+  .co-places { gap: 3px; }
+  .co-places li { min-height: 28px; padding-top: 0; padding-bottom: 0; }
+  .co-step { min-height: 24px; }
+  .co footer { gap: 6px; }
+  .co-walk { gap: 2px; padding: 5px 10px 7px; }
+  .co-walk h4 { display: none; }
+}

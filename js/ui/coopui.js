@@ -1,0 +1,287 @@
+// 仲間と歩く: the row on the 出撃 tab, and the sheet in which people meet before a walk together. What is true and what may be done is decided in
+// js/net/lobby.js; here it is asked four times a second, drawn, and handed the presses. The meeting outlives the sheet: a walk, or another dialog in
+// its place, takes the sheet away and it comes back. Only closing it by hand, or 「部屋を出る」, leaves the room.
+import { App } from '../core/app.js';
+import { converting } from '../core/keys.js';
+import { G } from '../core/state.js';
+import { esc, fmtTime } from '../core/util.js';
+import { MAPS } from '../data/maps.js';
+import { exitParticle } from '../data/tasks.js';
+import { listPrint } from '../net/catalog.js';
+import { cleanName } from '../net/codec.js';
+import { GOOD, deviceKind } from '../net/linetest.js';
+import { CALM, RATE } from '../net/link.js';
+import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
+import { joinNamed, lineThere, openLobby } from '../net/room.js';
+import { modalOpen, ph, tx } from './dialog.js';
+import { setHTML, sheet, svg } from './kitui.js';
+import { NEWS } from './news.js';
+
+const BEAT = 250, TWICE = 400;                                   // ms: a look at the others; the second half of a double tap is no change of mind
+const ASIDE = 'aside';
+const icon = (paths) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + paths + '</svg>';
+const PEOPLE = icon('<circle cx="8.6" cy="8" r="3.4"/><path d="M2.6 19.6c0-3.7 2.6-6.1 6-6.1s6 2.4 6 6.1"/><path d="M15.4 4.9a3.4 3.4 0 0 1 0 6.2M17.6 13.9c2.4.8 3.8 2.9 3.8 5.7"/>');
+const COPY = icon('<rect x="8.6" y="8.6" width="11.4" height="11.4" rx="1.8"/><path d="M15.4 8.4V5.8A1.8 1.8 0 0 0 13.6 4H5.8A1.8 1.8 0 0 0 4 5.8v7.8a1.8 1.8 0 0 0 1.8 1.8h2.6"/>');
+const MORE = icon('<path d="M6 12h.1M12 12h.1M18 12h.1"/>');
+
+/** The row on the 出撃 tab; '' where there can be no line to anybody. */
+export function coopRow(p) {
+  if (!lineThere() && !G.dev) return '';
+  const early = !p.stats.raids;
+  return '<button type="button" class="nw dp-coop" data-act="coop"' + (early ? ' disabled' : '') + '><span class="nw-ic">' + PEOPLE + '</span><span class="nw-tx"><b>' + ph('仲間と歩く') + '</b><small>' +
+    (early ? ph('最初のレイドを終えると|使える') : ph('最大4人で|試し歩き。') + '<wbr>' + ph('装備は減らず、|品も持ち帰れない')) + '</small></span>' + svg(early ? 'lock' : 'chevron') + '</button>';
+}
+
+let lobby = null, timer = 0, turn = 0;                           // the meeting; its beat; which opening of the line is still wanted
+let s = null, shown = '', barred = false, leaving = false;       // the sheet, what is on it, whether there is no line, whether he is being asked if he means to leave
+let walked = '', pressed = 0, last = null;                       // the map of the last walk; when he said ready; what the last look showed
+let copied = { at: -Infinity, ok: true };                        // when the invitation was copied last, and whether that worked. Said in the sheet: a toast lies under its dark
+
+/** Milliseconds that never run backwards and go on while the device sleeps, which performance.now() does not do everywhere. */
+const clock = (() => {
+  let at = performance.now(), wall = Date.now(), t = 0;
+  return () => { const a = performance.now(), w = Date.now(), d = a - at; t += w - wall > d + 2000 ? w - wall : d; at = a; wall = w; return t; };
+})();
+
+// ------------------------------------------------------------------ the sheet comes and goes
+/** Opens the sheet, and only then asks for the line: the platform may want the player's word for it. */
+export async function showCoop() {
+  if (s) return;
+  raise();
+  if (lobby) return;
+  const mine = ++turn, room = await openLobby();
+  if (mine !== turn) return;                                     // closed meanwhile
+  if (!room) { barred = true; draw(); return; }
+  const p = G.profile, maps = Object.keys(MAPS);
+  lobby = new Lobby({
+    lobby: room, join: (name) => joinNamed(room, name), now: clock, v: NEWS.id, h: listPrint(), d: [1, 3].includes(deviceKind()), name: p.flags.callsign,
+    maps, open: maps.filter((id) => p.level >= (MAPS[id].minLevel ?? 1)), hash: (g) => App.partyHash(g), start: depart,
+  });
+  timer = setInterval(beat, BEAT);
+  document.addEventListener('visibilitychange', beat);
+  beat();
+}
+function stop() {
+  turn++; clearInterval(timer); document.removeEventListener('visibilitychange', beat);
+  if (lobby) lobby.end();
+  lobby = last = null; leaving = false;
+}
+
+function raise() {
+  const m = document.getElementById('modal');
+  // In a room a tap on the dark is a slip, and Escape one step back: before the sheet hears of either
+  const slip = (e) => { if (e.target === m && inRoom()) e.stopImmediatePropagation(); }, back = (e) => escape(e);
+  m.addEventListener('click', slip, true); window.addEventListener('keydown', back, true);
+  shown = ''; barred = false;
+  const mine = s = sheet('<div class="co"></div>', { cls: 'coop', label: '仲間と歩く', click: press });
+  s.root.addEventListener('keydown', (e) => {
+    const f = e.target;
+    if (e.key !== 'Enter' || f.tagName !== 'INPUT' || converting(e)) return;
+    e.preventDefault(); f.blur();
+    if (f.dataset.f === 'code') press({ dataset: { act: 'code' } });
+  });
+  s.root.addEventListener('change', (e) => { if (e.target.dataset.f === 'name') rename(e.target); });
+  s.done.then((v) => {
+    if (s === mine) s = null;
+    m.removeEventListener('click', slip, true); window.removeEventListener('keydown', back, true);
+    if (v !== ASIDE && !(lobby && modalOpen())) stop();          // another dialog has taken its place: it comes back (beat)
+  });
+  draw();
+}
+const inRoom = () => !!lobby && lobby.state === 'room';
+/** Out of the way for a while. */
+function aside() { const it = s; s = null; if (it) it.close(ASIDE); }
+
+function escape(e) {
+  if (e.key !== 'Escape' || e.defaultPrevented || converting(e) || !s) return;
+  const f = document.activeElement;
+  if (!e.cancelable) { e.stopImmediatePropagation(); aside(); return; }                      // main.js makeWay(): another copy of the save wants in, nobody has pressed anything
+  if (f && f.tagName === 'INPUT' && s.root.contains(f)) f.blur();                            // out of the field first
+  else if (lobby && ['make', 'enter'].includes(lobby.state)) press({ dataset: { act: 'stop' } });
+  else if (inRoom()) press({ dataset: { act: leaving ? 'stay' : 'leave' } });
+  else return;
+  e.preventDefault(); e.stopImmediatePropagation();
+}
+
+function beat() {
+  if (!lobby) return;
+  lobby.tick();
+  if (!s && lobby.state !== 'raid') { if (G.screen !== 'hub') { stop(); return; } if (!modalOpen()) raise(); }
+  draw();
+}
+
+/** Off (js/net/lobby.js begin): the sheet makes way, the meeting goes on. Refused, the next beat brings the sheet back and says so. */
+function depart(go, over) {
+  leaving = false; walked = go.map; last = null;
+  aside();
+  return App.startParty(go, (walk) => { over(walk); beat(); }) === true;
+}
+
+// ------------------------------------------------------------------ presses
+function press(b) {
+  const act = b.dataset.act, field = (f) => s.root.querySelector('[data-f="' + f + '"]');
+  if (!lobby) return;
+  if (act === 'copy') { App.sfx('ui_click'); invite(lobby.code); return; }
+  if (act === 'ready') { const t = clock(); if (t - pressed < TWICE) return; pressed = t; lobby.ready(!lobby.self.r); } else if (act === 'go') lobby.go();
+  else if (act === 'map') lobby.pick(b.dataset.map);
+  else if (act === 'leave') { if (lobby.view().places.length > 1) leaving = true; else lobby.leave(); } else if (act === 'stay') leaving = false;
+  else if (act === 'out') { leaving = false; lobby.leave(); } else if (act === 'stop') lobby.leave();
+  else {
+    if (field('name')) rename(field('name'));                    // typed, and then straight on to the button
+    if (act === 'make') lobby.create(G.profile.flags.map);
+    else lobby.enter(act === 'enter' ? b.dataset.v : codeIn(field('code').value));
+  }
+  App.sfx(lobby.note && lobby.note.what === 'code' ? 'ui_error' : 'ui_click');
+  draw();
+}
+
+/** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it. */
+function codeIn(text) { const t = text.normalize('NFKC').toUpperCase(), l = t.match(/[A-Z]\d[A-Z]{2}/g); return l ? l.at(-1) : t.replace(/\s/g, ''); }
+/** The call sign is what the player types here and nothing else: never the name of an account. */
+function rename(f) {
+  const n = cleanName(f.value);
+  f.value = n;
+  if (n === G.profile.flags.callsign) return;
+  G.profile.flags.callsign = n;
+  App.save();
+  if (lobby) lobby.rename(n);
+}
+
+async function invite(code) {
+  const text = 'FOGLINEの部屋で待っている。出撃の画面の「仲間と歩く」で、コード ' + code;
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); } catch (e) { ok = byHand(text); }
+  copied = { at: clock(), ok };
+  draw();
+}
+/** Where a page in a frame may not use the clipboard: out of a field, as people do it. */
+function byHand(text) {
+  const f = document.createElement('textarea'), had = document.activeElement;
+  f.value = text; f.readOnly = true; f.className = 'co-out'; document.body.append(f); f.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { /* not there either */ }
+  f.remove(); if (had) had.focus({ preventScroll: true });
+  return ok;
+}
+
+// ------------------------------------------------------------------ words
+// A | is where a line may end (ph() in dialog.js); a name brings none of its own
+const folk = (who) => { const l = who.map((n) => n.replace(/\|/g, '/')); return l.length > 2 ? l[0] + 'ほか' + (l.length - 1) + '人' : l.join('と|'); };
+/** What this page is waiting for (lobby.js step): the sign, and the words. */
+const STEP = {
+  line: ['clock', () => 'つなぎ直している…'], maker: ['clock', () => 'まとめ役を|決めている…'], asking: ['clock', () => '全員の地図を|合わせている…'],
+  alone: ['clock', () => '仲間を待っている。|コードを伝えて、|入ってもらう'], back: ['clock', (w) => w + 'が|戻るのを|待っている'], quiet: ['clock', (w) => w + 'の|返事を|待っている'],
+  busy: ['clock', (w) => w + 'の|準備を|待っている'], signal: ['clock', (w) => w + 'の|合図を|待っている'], ready: ['deploy', () => '用意ができたら|「準備よし」を押す'],
+  go: ['check', () => '全員の準備ができた。|出撃できる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
+};
+/** What has gone wrong last. lead: only the maker can give the signal once more, all the others wait for it */
+const NOTE = {
+  code: () => 'コードは4文字。|英字と数字', none: () => '部屋が見つからない。|相手もこの画面を|開いておく', full: () => 'その部屋は満員', out: () => 'その部屋は|もう出撃した。|戻るまで待つ',
+  version: () => '版が違う。|どちらもページを|開き直す', line: () => 'つながらない。|少し待って、|もう一度試す', busy: () => 'いまは出撃できない。|別のタブで遊んでいないか|確かめる', off: () => '出撃は取り消された',
+  deaf: (n, lead) => (n.mine ? 'この端末の|返事が|届かなかった。|' : folk(n.who) + 'と|つながらない。|') + (lead ? 'もう一度出撃する' : '次の合図を待つ'), world: (n) => whom(n) + 'の|地図が|合わない。|全員がページを|開き直す',
+};
+const whom = (n) => (n.mine ? 'この端末' : folk(n.who));
+const lineHTML = (sign, text, cls = '') => '<p' + (cls && ' class="' + cls + '"') + '>' + svg(sign) + ph(text) + '</p>';
+/** Above everything else: the line itself, or what has gone wrong last. */
+const topHTML = (v) => (v.line === 'dead' ? lineHTML('warn', '回線が切れた。|ページを開き直す') : v.line === 'cut' && v.state !== 'room' ? lineHTML('clock', 'つなぎ直している…')
+  : v.state === 'room' && !copied.ok && justNow(6000) ? lineHTML('warn', '写せなかった。|コードを仲間に伝える') : v.state === 'make' ? lineHTML('clock', '部屋を作っている…', 'soft') : v.state === 'enter' ? lineHTML('clock', '部屋 ' + v.code + ' を|探している…', 'soft') : v.note ? lineHTML('warn', NOTE[v.note.what](v.note, v.lead)) : '');
+const mapName = (id) => (MAPS[id] ? MAPS[id].name : '');
+
+/** The line after a walk, as the line test judges it (js/net/linetest.js); only that a raid says less where nobody is near. */
+function verdict({ line, t }) {
+  const { rtt, rate, gaps } = line;
+  if (!rtt || t < GOOD.after) return ['', '短すぎて、|回線の良し悪しは|わからない'];
+  if (rtt > GOOD.slow) return ['bad', '回線が遅すぎる。|一緒に遊ぶには|向かない'];
+  if ((gaps && gaps / Math.max(1, t / 60) >= GOOD.gaps) || rate < GOOD.rate * CALM / RATE) return ['bad', '回線が途切れる。|一緒に遊ぶのは|難しい'];
+  return rtt > GOOD.rtt ? ['slow', '回線が遅い。|遊べるが、|敵が遅れて動く'] : ['good', '回線は良い。|これなら|一緒に遊べる'];
+}
+function walkHTML(w) {
+  const by = MAPS[walked] && MAPS[walked].extracts.find((e) => e.name === w.exit), [mark, say] = verdict(w);
+  const how = { out: by ? by.name + exitParticle(walked, by.id) + '脱出' : '脱出', time: '時間切れ', quit: '途中で抜けた', dead: '力尽きた' }[w.how] || '';
+  return '<h4>' + ph('試し歩きの結果') + '</h4><p class="co-how"><b>' + ph(how) + '</b><span>' + ph('歩いた時間') + ' <b class="num">' + fmtTime(w.t) + '</b></span>' + (w.alone ? '<span>' + ph('途中から一人') + '</span>' : '') + '</p>' +
+    '<dl><div><dt>往復</dt><dd><b class="num">' + (w.line.rtt || '–') + '</b> ミリ秒</dd></div><div><dt>届いた数</dt><dd>毎秒 <b class="num">' + w.line.rate.toFixed(1) + '</b> 回</dd></div><div><dt>途切れ</dt><dd><b class="num">' + w.line.gaps + '</b> 回</dd></div></dl>' +
+    '<p class="co-say ' + mark + '">' + ph(say) + '</p>';
+}
+
+// ------------------------------------------------------------------ the pictures
+/** Three pictures, each a frame that stays and the parts in it that change. */
+function draw() {
+  if (!s || !s.root) return;
+  const box = s.root.firstElementChild, v = lobby && lobby.view(), kind = !lobby ? 'wait' : v.state === 'room' ? 'room' : 'list', fresh = kind !== shown, on = document.activeElement;
+  if (fresh) { shown = kind; box.className = 'co co-' + kind; box.innerHTML = FRAME[kind](); box._parts = {}; }
+  if (kind === 'room') tell(v); else last = null;
+  for (const [sel, html] of Object.entries(PARTS[kind])) part(box, sel, html(v));
+  if (kind === 'list') box.querySelectorAll('.co-in .btn').forEach((b) => { b.disabled = v.state !== 'list'; });
+  if (fresh && (!on || !on.isConnected || on === document.body || on === s.root)) (box.querySelector('.primary:not(:disabled)') || s.root).focus({ preventScroll: true });
+}
+/** Only what has changed: the ring, a scrolled list, what is being typed and the button under a finger stay where they are. */
+function part(box, sel, html) {
+  if (box._parts[sel] === html) return;
+  box._parts[sel] = html;
+  setHTML(box.querySelector(sel), html);
+}
+/** Who comes and goes can be heard: the phone lies on the table while one waits. */
+function tell(v) {
+  const now = v.places.length + ',' + v.places.filter((p) => p.state === 'ready').length, go = v.step.what === 'go';
+  if (last && go && !last.go) { App.sfx('signal'); App.haptic('pickup'); } else if (last && last.now !== now && clock() - pressed > TWICE) App.sfx('ui.tab');
+  last = { now, go };
+}
+
+const TITLE = '<h3 class="dlg-title">' + ph('仲間と歩く') + '</h3>';
+const FRAME = {
+  wait: () => TITLE + '<div class="co-bar" role="status"></div><div class="dlg-row"><button class="btn" type="button" data-close>閉じる</button></div>',
+  list: () => TITLE + '<p class="dlg-sub">' + tx('最大4人で同じマップを歩く。試し歩きなので、装備は減らず、品も持ち帰れない。') + '</p><div class="co-top" role="status"></div>' +
+    '<div class="co-b scroll" data-sk="co"><section class="co-open"><h4>' + ph('開いている部屋') + '</h4><div class="co-rooms"></div></section><section class="co-in">' +
+    '<label for="co-code">' + ph('部屋のコード') + '</label><div><input id="co-code" data-f="code" type="text" maxlength="200" placeholder="4文字" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn" type="button" data-act="code">入る</button></div>' +
+    '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(G.profile.flags.callsign) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
+    '</section></div><div class="dlg-row"></div>',
+  room: () => '<header class="co-h"></header><div class="co-top" role="status"></div><div class="co-b scroll" data-sk="co"><section class="co-walk"></section><ol class="co-places"></ol><section class="co-to"></section>' +
+    '<p class="co-foot">' + tx('仲間と出撃中は止まらない。メニューを開いても時間と敵は動く。') + '</p></div><footer><div class="co-step" role="status"></div><div class="dlg-row"></div></footer>',
+};
+const PARTS = {
+  wait: { '.co-bar': () => (barred ? tx('この開き方では使えない。作った人に招待してもらい、claude.ai にログインして開く。') : ph('つないでいる…')) },
+  list: { '.co-top': topHTML, '.co-rooms': roomsHTML, '.dlg-row': listFoot },
+  room: { '.co-h': headHTML, '.co-top': topHTML, '.co-walk': (v) => (v.walk ? walkHTML(v.walk) : ''), '.co-places': (v) => Array.from({ length: MOST }, (_, i) => placeHTML(v.places[i])).join(''), '.co-to': targetHTML, '.co-step': stepHTML, '.dlg-row': roomFoot },
+};
+const button = (act, text, cls = '', off = false, more = '') => '<button class="btn' + (cls && ' ' + cls) + '" type="button" data-act="' + act + '"' + (off ? ' disabled' : '') + more + '>' + text + '</button>';
+const FIRST = ' data-padfirst';                                  // where the ring of the controller starts
+
+const SHUT = { full: '満員', out: '出撃中', version: '版が違う' };
+function roomsHTML(v) {
+  if (!v.rooms.length) return '<p class="co-none">' + ph('いまは開いている部屋がない') + '</p>';
+  return v.rooms.map((r) => '<button type="button" class="co-entry' + (r.state === 'open' ? '' : ' off') + '" data-act="enter" data-v="' + r.code + '"' + (r.state === 'open' && v.state === 'list' ? '' : ' disabled') + '><span><b><bdi>' + esc(r.name || NAMELESS) + '</bdi> <span class="nb">の部屋</span></b><small>' +
+    (r.state === 'version' ? ph('どちらもページを|開き直す') : ph(mapName(r.map)) + '<i class="num">' + r.code + '</i>') + '</small></span>' + (SHUT[r.state] ? '<em>' + SHUT[r.state] + '</em>' : '<em><b class="num">' + r.people + '</b>/' + MOST + '人</em>' + svg('chevron')) + '</button>').join('');
+}
+function listFoot(v) {
+  if (v.state !== 'list') return button('stop', 'やめる');
+  const open = v.rooms.some((r) => r.state === 'open');          // then the rooms are what one looks at
+  return '<button class="btn ghost" type="button" data-close>閉じる</button>' + button('make', '部屋を作る', open ? '' : 'primary', v.line !== 'ok');
+}
+
+const justNow = (ms) => clock() - copied.at < ms, copies = () => (copied.ok && justNow(2500) ? svg('check') + '写した' : COPY + '招待の文を写す'), waits = (v) => v.lead && v.step.what === 'alone';                                       // alone: then this is the thing to do
+function headHTML(v) { return '<h3 class="dlg-title">部屋 <b class="num">' + v.code + '</b></h3>' + (v.places.length < MOST && !waits(v) ? button('copy', copies(), 'small') : ''); }
+const STATE = { raid: ['deploy', '出撃中'], quiet: ['clock', '通信待ち'], lead: ['star', 'まとめ役'], ready: ['check', '準備よし'], busy: ['', '準備中'] };
+function placeHTML(p) {
+  if (!p) return '<li class="none"><i></i><span>空き</span></li>';
+  const [sign, word] = STATE[p.state];
+  return '<li class="' + p.state + '"><i>' + (sign ? svg(sign) : MORE) + '</i><span><b><bdi>' + esc(p.name) + '</bdi></b>' + (p.me ? '<small>自分</small>' : '') + (p.lead && p.state !== 'lead' ? '<small>まとめ役</small>' : '') + '</span>' +
+    (p.shut ? '<em class="shut">' + ph('まだ行けない') : '<em>' + ph(word)) + '</em></li>';
+}
+function targetHTML(v) {
+  if (!v.lead) return '<h4>行き先</h4><p><b>' + ph(mapName(v.map) || '–') + '</b><small>' + (v.maker ? '<bdi>' + esc(v.maker) + '</bdi>が決める' : '') + '</small></p>';
+  return '<h4>行き先</h4><div class="co-maps" role="group" aria-label="行き先">' + Object.values(MAPS).map((m) => {
+    const no = !lobby.opens(lobby.self, m.id);
+    return '<button type="button" class="co-map" data-act="map" data-map="' + m.id + '" aria-pressed="' + (v.map === m.id) + '"' + (no || v.step.what === 'asking' ? ' disabled' : '') + '>' + ph(m.name) + (no ? '<small>' + svg('lock') + 'Lv ' + m.minLevel + '</small>' : '') + '</button>';
+  }).join('') + '</div>';
+}
+function stepHTML(v) {
+  if (leaving) return lineHTML('warn', '部屋を出ますか？ |同じコードで|また入れます。', 'warn');
+  const { what, who } = v.step, [sign, say] = STEP[what];
+  return lineHTML(sign, say(folk(who)), what === 'go' ? 'good' : sign === 'warn' || what === 'line' ? 'warn' : '');
+}
+function roomFoot(v) {
+  if (leaving) return button('stay', '戻る', 'ghost') + button('out', '部屋を出る', 'danger');
+  const { what } = v.step, asking = what === 'asking';            // closed: where he cannot go, there is nothing to be ready for
+  return button('leave', '部屋を出る', 'ghost', asking) + (!v.lead ? button('ready', v.ready ? '準備を取り消す' : '準備よし', v.ready ? '' : 'primary', asking || (what === 'closed' && !v.ready), FIRST)
+    : waits(v) ? button('copy', copies(), 'primary', false, FIRST) : button('go', '出撃する', 'primary', what !== 'go', FIRST));
+}
