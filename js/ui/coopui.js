@@ -15,7 +15,7 @@ import { CALM, RATE } from '../net/link.js';
 import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
 import { joinNamed, lineThere, openLobby } from '../net/room.js';
 import { modalOpen, ph, tx } from './dialog.js';
-import { isTouch, setHTML, sheet, svg } from './kitui.js';
+import { isTouch, memo, setHTML, sheet, svg } from './kitui.js';
 
 const BEAT = 250, TWICE = 400;                                   // ms: a look at the others; the second half of a double tap is no change of mind
 const ASIDE = 'aside';
@@ -54,7 +54,7 @@ export async function showCoop() {
   if (!room) { barred = true; draw(); return; }
   const p = G.profile, maps = Object.keys(MAPS);
   lobby = new Lobby({
-    lobby: room, join: (name) => joinNamed(room, name), now: clock, v: VERSION, h: listPrint(), d: [1, 3].includes(deviceKind()), name: p.flags.callsign,
+    lobby: room, join: (name) => joinNamed(room, name), now: clock, v: VERSION, h: listPrint(), d: [1, 3].includes(deviceKind()), name: callSign(),
     maps, open: maps.filter((id) => p.level >= (MAPS[id].minLevel ?? 1)), hash: (g) => App.partyHash(g), start: depart,
   });
   timer = setInterval(beat, BEAT);
@@ -138,13 +138,17 @@ function press(b) {
 
 /** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it. */
 function codeIn(text) { const t = text.normalize('NFKC').toUpperCase(), l = t.match(/[A-Z]\d[A-Z]{2}/g); return l ? l.at(-1) : t.replace(/\s/g, ''); }
-/** The call sign is what the player types here and nothing else: never the name of an account. */
+/**
+ * The call sign is what the player types here and nothing else: never the name of an account. It belongs to this device; where nothing is kept, the one
+ * that came with the save counts. It makes no save of its own but goes along with the next one: with a name on each of his two devices, both open at
+ * this sheet, a player would else have two saves to choose from (js/core/save.js reconcile).
+ */
+const callSign = () => cleanName(memo.get('callsign') ?? G.profile.flags.callsign);
 function rename(f) {
   const n = cleanName(f.value);
   f.value = n;
-  if (n === G.profile.flags.callsign) return;
-  G.profile.flags.callsign = n;
-  App.save();
+  if (n === callSign()) return;
+  G.profile.flags.callsign = n; memo.set('callsign', n);
   if (lobby) lobby.rename(n);
 }
 
@@ -236,7 +240,7 @@ const FRAME = {
   list: () => TITLE + '<p class="dlg-sub">' + tx('最大4人で同じマップを歩く。試し歩きなので、装備は減らず、品も持ち帰れない。') + '</p><div class="co-top" role="status"></div>' +
     '<div class="co-b scroll" data-sk="co"><section class="co-open"><h4>' + ph('開いている部屋') + '</h4><div class="co-rooms"></div></section><section class="co-in">' +
     '<label for="co-code">' + ph('部屋のコード') + '</label><div><input id="co-code" data-f="code" type="text" maxlength="200" placeholder="4文字" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn" type="button" data-act="code">入る</button></div>' +
-    '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(G.profile.flags.callsign) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
+    '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(callSign()) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
     '</section></div><div class="dlg-row"></div>',
   room: () => '<header class="co-h"></header><div class="co-top" role="status"></div><div class="co-b scroll" data-sk="co"><section class="co-walk"></section><ol class="co-places"></ol><section class="co-to"></section>' +
     '<p class="co-foot">' + tx('仲間と出撃中は止まらない。メニューを開いても時間と敵は動く。') + (isTouch() ? '<br>' + tx('端末の画面が消えると部屋から外れ、つけると戻る。') : '') + '</p></div><footer><div class="co-step" role="status"></div><div class="dlg-row"></div></footer>',

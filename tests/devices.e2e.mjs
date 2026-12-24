@@ -1,0 +1,99 @@
+// One player, two devices, one account: a phone and a computer that share the save (a stand-in for the artifact's database, as in sync.e2e.mjs) and
+// meet in a room (tests/fakeroom.mjs) for a walk together. This is how somebody tries it who has nobody at hand. Neither the meeting nor the walk may
+// make a save, or the two would have to be reconciled; and what a third device does to the save meanwhile comes in afterwards, without a question.
+// node tests/devices.e2e.mjs [--port=9061] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { inBrowser } from './fakeroom.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
+const PORT = Number(arg('port', 9061)), SHOTS = arg('shots', ''), ORIGIN = 'http://localhost:' + PORT, DOC = 'data/users/u1/save';
+let fails = 0;
+const check = (ok, name, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
+
+const server = spawn(process.execPath, [path.join(root, 'tools/serve.mjs'), String(PORT)], { cwd: root, stdio: 'ignore' });
+process.on('exit', () => { try { server.kill(); } catch (e) { /* gone */ } });
+for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 3).join(' ') : e)); process.exit(1); });
+const up = async () => { try { return (await fetch(ORIGIN + '/index.html')).ok; } catch (e) { return false; } };
+for (let i = 0; i < 50 && !(await up()); i++) await new Promise((r) => setTimeout(r, 100));
+
+/** The database, and a wire over which the rooms of the two browsers hear each other. */
+const INIT = inBrowser({ latency: 90, jitter: 30 }) + `(() => {
+  const subs = [], snap = (r, fromCache) => ({ exists: r != null, data: () => (r == null ? undefined : JSON.parse(r)), metadata: { fromCache: !!fromCache } }), room = window.claude.use;
+  window.__push = async (path) => { const r = await window.__db('get', path); for (const s of subs) if (s.live && s.path === path) s.cb(snap(r, false)); };
+  const db = { doc: (path) => ({
+    get: async () => snap(await window.__db('get', path), false), set: async (data) => { await window.__db('set', path, JSON.stringify(data)); },
+    onSnapshot(cb) { const s = { cb, path, live: true }; subs.push(s); (async () => { cb(snap(await window.__db('get', path), true)); await new Promise((r) => setTimeout(r, 200)); const r = await window.__db('get', path); if (s.live) cb(snap(r, false)); })(); return () => { s.live = false; }; },
+  }) };
+  window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : room(n)) };
+  const c = new BroadcastChannel('fakeroom'); c.onmessage = (e) => window.__wire(JSON.stringify(e.data)); window.__hear = (s) => c.postMessage(JSON.parse(s));
+})();`;
+const browser = await chromium.launch(), errors = [], store = new Map(), sets = [], pages = {};
+const others = (label, f) => { for (const [k, p] of Object.entries(pages)) if (k !== label && !p.isClosed()) f(p); };
+const push = (from) => others(from, (p) => p.evaluate((d) => window.__push(d), DOC).catch(() => {}));
+async function device(label, w, h, save) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: label === 'phone', storageState: { cookies: [], origins: [{ origin: ORIGIN, localStorage: [{ name: 'fogline.profile.v1', value: save }] }] } });
+  await ctx.exposeBinding('__db', (src, op, p, data) => { if (op === 'get') return store.get(p) ?? null; store.set(p, data); sets.push(label); setTimeout(push, 60, label); return true; });
+  await ctx.exposeBinding('__wire', (src, m) => others(label, (p) => p.evaluate((s) => window.__hear(s), m).catch(() => {})));
+  await ctx.addInitScript({ content: INIT });
+  const p = await ctx.newPage(); p.setDefaultTimeout(20000);
+  p.on('pageerror', (e) => errors.push(label + ': ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(label + ': ' + m.text()); });
+  await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub' && window.__fog.G.cloud.status === 'ok' && !document.body.classList.contains('scr-fresh'));
+  return p;
+}
+// somebody who has played before; the same save lies on both devices and in the cloud
+const maker = await browser.newPage();
+await maker.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' }); await maker.waitForFunction(() => window.__fogBooted === true);
+const save = await maker.evaluate(() => { const p = window.__fog.G.profile; Object.assign(p, { credits: 60109, xp: 5559, level: 9 }); p.stats.raids = 7; p.flags.tutorial = false; p.settings.vol = 0; window.__fog.App.save(); const s = JSON.parse(localStorage.getItem('fogline.profile.v1')); s.sync = { cloud: { rev: s.rev, wid: s.wid } }; return JSON.stringify(s); });
+await maker.close();
+const cloudOf = (p, past = []) => JSON.stringify({ v: 2, rev: p.rev, wid: p.wid, past, savedAt: p.savedAt, json: JSON.stringify(p) });   // past: what lay there before it (save.js)
+store.set(DOC, cloudOf(JSON.parse(save)));
+const [a, b] = await Promise.all([device('phone', 844, 390, save), device('pc', 1280, 800, save)]); pages.phone = a; pages.pc = b;
+const both = [a, b], kept = (p) => p.evaluate(() => JSON.stringify([localStorage.getItem('fogline.profile.v1'), { ...window.__fog.G.profile, flags: { ...window.__fog.G.profile.flags, callsign: '' } }]));
+const asked = async () => (await Promise.all(both.map((p) => p.evaluate(() => (document.querySelector('.dlg-sync') ? 1 : 0))))).reduce((x, y) => x + y), shot = async (n) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await a.screenshot({ path: path.join(SHOTS, n + '-phone.png') }); await b.screenshot({ path: path.join(SHOTS, n + '-pc.png') }); };
+const act = (x) => '.coop [data-act="' + x + '"]', names = (p) => p.evaluate(() => [...document.querySelectorAll('.co-places li:not(.none) bdi')].map((e) => e.textContent).join()), settled = (p) => p.waitForTimeout(350);
+await a.waitForTimeout(1500);
+const before = await Promise.all(both.map(kept)), written = sets.length;
+
+// ------------------------------------------------------------------ the meeting
+await a.tap('.dp-coop'); await a.waitForSelector('#co-name'); await settled(a); await a.fill('#co-name', 'スマホ'); await a.tap(act('make')); await a.waitForSelector('.co-places');
+await b.click('.dp-coop'); await b.waitForSelector('.co-entry'); await settled(b); await b.fill('#co-name', 'パソコン'); await b.click('.co-entry');
+await Promise.all(both.map((p) => p.waitForFunction(() => document.querySelectorAll('.co-places li:not(.none)').length === 2)));
+check((await names(a)) === 'スマホ,パソコン' && (await names(b)) === 'スマホ,パソコン', 'one account on two devices is two people, each with a name of his own', [await names(a), await names(b)]);
+await b.click(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.waitForTimeout(1600); await shot('room');      // (a save goes to the cloud after 1.2 s)
+check(sets.length === written && !(await asked()) && (await Promise.all(both.map(kept))).every((s, i) => s === before[i]), 'the names have made no save', sets.slice(written));
+await a.tap(act('go'));
+await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.raid?.trial && window.__fog.co?.others.every((o) => o.m.state))));
+
+// ------------------------------------------------------------------ the save goes on elsewhere while they walk
+const third = JSON.parse(save); Object.assign(third, { credits: 71234, rev: third.rev + 1, wid: 'third', savedAt: Date.now() }); third.stats.raids = 8; third.flags.callsign = 'タブレット';
+const past = [JSON.parse(save).rev + '/' + JSON.parse(save).wid];
+store.set(DOC, cloudOf(third, past)); push('');
+await a.waitForTimeout(1500);
+check((await Promise.all(both.map((p) => p.evaluate(() => window.__fog.G.raid?.state === 'play' && window.__fog.G.profile.credits)))).every((c) => c === 60109), 'another device has saved: nothing changes under a walk');
+await a.evaluate(() => { const r = window.__fog.G.raid; r.t = r.timeLimit - 4; });
+await Promise.all(both.map((p) => p.waitForSelector('.co-how', { timeout: 30000 }))); await a.waitForTimeout(2400); await shot('back');
+const credits = () => Promise.all(both.map((p) => p.evaluate(() => window.__fog.G.profile.credits)));
+check(!(await asked()) && sets.length === written && (await credits()).every((c) => c === 71234), 'back at home, and in the room at once: what the other device did has come in without a question', [await credits(), sets.slice(written)]);
+past.unshift(third.rev + '/third'); third.credits = 72345; third.rev++; store.set(DOC, cloudOf(third, past)); push(''); await a.waitForTimeout(2600);
+check((await credits()).every((c) => c === 71234) && await a.locator('.co-places').count() === 1 && await b.locator('.co-places').count() === 1, 'it saves once more: that waits as long as they are in the room', await credits());
+for (const p of [b, a]) { await settled(p); await p.locator(act('leave')).click(); if (await p.locator(act('out')).count()) await p.locator(act('out')).click(); await p.waitForSelector('#co-name'); await p.locator('.coop [data-close]').click(); }
+const came = await Promise.all(both.map((p) => p.waitForFunction(() => window.__fog.G.profile.credits === 72345, null, { timeout: 8000 }).then(() => true, () => false)));
+check(came.every(Boolean) && !(await asked()), 'and is there when the sheet is closed', came);
+await a.tap('.dp-coop'); await b.click('.dp-coop'); await Promise.all(both.map((p) => p.waitForSelector('#co-name')));
+check((await a.inputValue('#co-name')) === 'スマホ' && (await b.inputValue('#co-name')) === 'パソコン', 'and each device keeps its own name');
+for (const p of both) { await settled(p); await p.locator('.coop [data-close]').click(); await p.waitForFunction(() => !document.querySelector('.coop')); }
+
+// ------------------------------------------------------------------ the next real save takes the name along
+await a.evaluate(() => { window.__fog.G.profile.credits += 100; window.__fog.App.save(); });
+await b.waitForFunction(() => window.__fog.G.profile.credits === 72445, null, { timeout: 9000 }); await a.waitForTimeout(500);
+check(JSON.parse(JSON.parse(store.get(DOC)).json).credits === 72445 && !(await asked()) && errors.length === 0, 'and the save goes its way as ever', errors.slice(0, 3).join(' | ') || undefined);
+await browser.close();
+console.log(fails ? fails + ' failed' : 'all passed');
+process.exit(fails ? 1 : 0);

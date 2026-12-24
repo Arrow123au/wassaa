@@ -29,7 +29,8 @@ const browser = await chromium.launch(), errors = [];
 
 // ------------------------------------------------------------------ in the page
 /** How often the platform is asked for the line; a controller; where the ring can go. */
-const HELP = `window.__asked = 0; { const c = window.claude, use = c && c.use; if (use) c.use = (n) => { if (n === 'room') window.__asked++; return use(n); }; }
+const HELP = `for (const f of ['getItem', 'setItem']) { const was = Storage.prototype[f]; Storage.prototype[f] = function (k, v) { return was.call(k === 'fogline.callsign' ? sessionStorage : this, k, v); }; }   // the pages of a test share one device: each keeps its own name
+  window.__asked = 0; { const c = window.claude, use = c && c.use; if (use) c.use = (n) => { if (n === 'room') window.__asked++; return use(n); }; }
   window.__pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) };
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [window.__padOn ? window.__pad : null, null, null, null] });
   // the directions to press to get the ring to a thing (null: there is no way, or the ring's thing has just been drawn anew); without one: what it cannot get to
@@ -133,7 +134,7 @@ async function touch(check) {
   check(/いまは開いている部屋がない/.test(await text(a)) && await a.locator('#co-name').inputValue() === '' && await a.locator('#co-name').getAttribute('placeholder') === '同業者', 'nobody there; the call sign is empty, and no name is suggested');
   // the call sign
   await a.fill('#co-name', '  ナギサ\u200b\u202e  <b>長い名前'); await a.locator('#co-name').blur();
-  check(await a.evaluate(() => window.__fog.G.profile.flags.callsign) === 'ナギサ <b>長' && await a.evaluate(() => window.__saves) === 1, 'a call sign is cleaned, cut at eight and saved', await a.evaluate(() => window.__fog.G.profile.flags.callsign));
+  check(await a.evaluate(() => window.__fog.G.profile.flags.callsign) === 'ナギサ <b>長' && await a.evaluate(() => window.__saves === 0 && localStorage.getItem('fogline.callsign')) === 'ナギサ <b>長', 'a call sign is cleaned, cut at eight and kept, without a save of its own', await a.evaluate(() => window.__fog.G.profile.flags.callsign));
   await a.fill('#co-name', 'ナギサ'); await a.tap(act('make'));
   await a.waitForSelector('.co-places');
   const code = await a.locator('.co-h .num').innerText();
