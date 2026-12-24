@@ -915,6 +915,7 @@ async function run(width, height, how) {
   await rules('図鑑 未入手の品', '#modal');
   check(D + '図鑑: an unknown thing gives a clue, not its name', await look(() => /未入手の品/.test(document.querySelector('.dlg.card').textContent) && document.querySelectorAll('.card-l').length > 0));
   await press('#modal [data-close] >> nth=0');
+  await page.waitForTimeout(450);                                // on the smallest phone the two lie 32 px apart: at once it would be a double tap (noTwin in js/ui/dialog.js)
   await press('.dx-r.r6');
   await page.fill('.dx-q input', 'てがみ');
   await page.waitForTimeout(700);
