@@ -7,6 +7,7 @@ import { COOP, TILE } from '../js/config.js';
 import { on } from '../js/core/events.js';
 import { newItem } from '../js/game/itemutil.js';
 import { counts } from '../js/raid/party.js';
+import { Raid } from '../js/raid/raid.js';
 import { showThrow } from '../js/raid/throw.js';
 import { together } from '../tools/coplay.mjs';
 
@@ -15,11 +16,13 @@ const BAD = { rtt: 320, jitter: 60, loss: 1, oneLine: true, stall: 3 }, adds = (
 const strike = (w, me) => { const p = w.pages[me], { raid } = p; w.page = p; raid.player.body.hp.chest = 0; raid.player.diedOf = 'chest'; raid.kill(raid.player, null); w.page = null; return raid.player.down; };
 /** Three strays stand around whoever leads, a few steps away. */
 const ambush = ({ pages: [{ raid }] }) => raid.enemies.filter((e) => !e.dead && e.faction === 'stray').slice(0, 3).forEach((e, i) => { [e.x, e.y] = raid.map.nearestFree(raid.player.x + Math.cos(i * 2) * 9 * TILE, raid.player.y + Math.sin(i * 2) * 9 * TILE, 6); });
+/** No enemy means any harm to people: what they do for each other shall not hang on the luck of a fight. */
+const peace = ({ pages }) => { for (const { raid } of pages) if (raid) raid.hostile = (a, b) => b.kind !== 'player' && Raid.prototype.hostile.call(raid, a, b); };
 /** Once when it is so. */
 const once = (is, f) => { let done = false; return (w) => { if (!done && is(w)) { done = true; f(w); } }; };
 
 test('real raids to the end, over a good line and a bad one: everybody comes to his end, and everything adds up', () => {
-  for (const [map, seed, n, line] of [['shipyard', 20559, 3, BAD], ['port', 526, 2]]) {
+  for (const [map, seed, n, line] of [['shipyard', 20559, 3, BAD], ['cape', 526, 2]]) {
     const x = together(map, seed, { n, line, fps: 30 }); adds(x);
     for (const p of x.pages) { assert.ok(['extracted', 'dead', 'mia'].includes(p.state), p.state); assert.ok(p.t > 0 && Number.isFinite(p.xp)); }
     assert.ok(x.pages[0].led > 0 && x.pages.slice(1).every((p) => p.led < x.t)); assert.ok(x.late >= 0 && x.falls >= x.rises);
@@ -27,7 +30,7 @@ test('real raids to the end, over a good line and a bad one: everybody comes to 
 });
 
 test('with pages that sleep, break off, are closed and leave: nobody is told anything wrong for longer than it takes to hear better', () => {
-  const x = together('refinery', 40065, { n: 4, line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1, fps: 30 }); adds(x); assert.ok(x.pages.some((p) => p.how), 'something has happened');
+  const x = together('cape', 40065, { n: 4, line: { rtt: 60, jitter: 10, loss: 0 }, trouble: 1, fps: 30 }); adds(x); assert.ok(x.pages.some((p) => p.how), 'something has happened');
 });
 
 test('what does not add up is noticed', () => {
@@ -47,16 +50,16 @@ test('what does not add up is noticed', () => {
     'is hurt while he lies there': (w) => { strike(w, 1); let n = 0; Object.defineProperty(w.pages[1].raid.stats, 'dmgTaken', { get: () => n++, set() {} }); },
   };
   for (const [says, does] of Object.entries(cases)) {
-    const x = together('port', 7, { n: 2, fps: 15, until: 16, step: once((w) => w.now() > 6, does) });
+    const x = together('shipyard', 7, { n: 2, fps: 15, until: 16, step: once((w) => w.now() > 6, does) });
     assert.ok(x.bad.some((s) => s.includes(says)), `${says}: ${JSON.stringify(x.bad)}`);
   }
-  adds(together('port', 7, { n: 2, fps: 15, until: 16 }));
+  adds(together('shipyard', 7, { n: 2, fps: 15, until: 16 }));
 });
 
 test('whoever leads goes in the middle of a fight, while somebody lies there: nobody loses his kit by it, and the raid goes on', () => {
   for (const kind of ['quit', 'dies', 'close', 'crash', 'tab', 'sleep', 'cut']) {
     let world = null, met = false, fell = null, gone = null;
-    const x = together('port', 539, { n: 3, fps: 30, step(w) {
+    const x = together('shipyard', 539, { n: 3, fps: 30, step(w) {
       world = w; const [h, ...others] = w.pages, t = w.now(); if (t < 6) return false;
       if (!met) { met = true; ambush(w); }
       if (fell === null) { if (h.raid.stats.shots > 0 && h.raid.enemies.some((e) => !e.dead && e.brain.state === 'combat') && w.pages.every((p) => counts(p.raid.player)) && strike(w, 1)) fell = t; }
@@ -71,14 +74,14 @@ test('whoever leads goes in the middle of a fight, while somebody lies there: no
 
 test('they do for each other what friends do: they stay together, help up whoever has fallen, and nobody goes home without the others', () => {
   let fell = null, up = null, far = 0;
-  adds(together('port', 552, { n: 3, fps: 30, until: 90, step(w) {
-    if (!w.pages.every((p) => p.raid)) return false;
+  adds(together('shipyard', 552, { n: 3, fps: 30, until: 90, step(w) {
+    peace(w); if (!w.pages.every((p) => p.raid)) return false;
     if (fell === null) { on('up', (e) => { up ??= { at: w.now(), by: e.by?.seat ?? null }; }); fell = Infinity; }
     if (fell === Infinity && w.now() > 14 && strike(w, 1)) fell = w.now();
     const on_ = w.pages.map((p) => p.raid.player).filter(counts); for (const a of on_) far = Math.max(far, Math.min(...on_.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.y - b.y) / TILE), 99 * (on_.length < 2 ? 0 : 1)));
     return !!up && w.now() > up.at + 15;
   } }));
   assert.ok(up && up.by !== null && up.by !== 1 && up.at - fell < COOP.down.help + 20, JSON.stringify({ fell, up })); assert.ok(far < 35, `${far.toFixed(0)} m apart`);
-  const x = together('port', 526, { n: 3, fps: 30 }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted').map((p) => p.t);
-  assert.ok(home.length > 1 && Math.max(...home) - Math.min(...home) < 20, home.join());
+  const x = together('shipyard', 526, { n: 3, fps: 30, leave: '50,60', step: peace }); adds(x); const home = x.pages.filter((p) => p.state === 'extracted').map((p) => p.t);
+  assert.ok(home.length === 3 && Math.max(...home) - Math.min(...home) < 20, home.join());
 });

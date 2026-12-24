@@ -98,6 +98,7 @@ export function play(p, map, seed, o = {}) {
 /**
  * The same player step by step: it gives { raid, inp } and wants to be asked again when somebody has moved the raid on by o.dt (1/60 s, or 1/30 on a slower phone) with
  * that input. So several of them can play side by side. Then o.raid is the raid, begun outside (p.inRaid too), and o.on what listens to the events of this page only.
+ * o.leave: from when to when he thinks of going home at the latest, '380,500' s of a raid of ten minutes.
  *   In a real raid of several people (raid.co) he does what a friend does, by what the HUD and the map show him of the others: he stays within 25 m of the first
  * of them while he searches, closes up with whoever is fighting, goes to who has fallen when nobody shoots any more and helps him up, lies still when he is down
  * himself, and at the exit he waits for the others as long as there is time. When to go home they have agreed on before.
@@ -226,7 +227,7 @@ export function* steps(p, map, seed, o = {}) {
     return best;
   }
   const exits = () => { const m = middle(), way = (x) => Math.hypot(x.x - m.x, x.y - m.y) + threatNear(x.x, x.y, 8) * 900; return raid.extracts.filter((e) => e.kind === 'always' || (e.kind === 'chance' && e.known && e.open) || (e.kind === 'paid' && (e.cost || 0) <= 3000 && p.credits > 8000) || (e.kind === 'switch' && e.open)).sort((x, y) => way(x) - way(y)); };
-  const LV = (opt('leave') || '380,500').split(',').map(Number), leaveAt = (LV[0] + (LV[1] - LV[0]) * (raid.co ? makeRng(seed * 7919 + 3) : rng)()) * (raid.timeLimit / 600);
+  const LV = (o.leave || opt('leave') || '380,500').split(',').map(Number), leaveAt = (LV[0] + (LV[1] - LV[0]) * (raid.co ? makeRng(seed * 7919 + 3) : rng)()) * (raid.timeLimit / 600);
 
   // ---------------------------------------------------------------- with others: of them he knows what the HUD and the map show (alone there is nobody, and nothing of this runs)
   const mates = raid.co ? raid.party.filter((q) => q !== a) : [], off = (q, o = a) => Math.hypot(q.x - o.x, q.y - o.y), TOGETHER = 25 * T, BESIDE = 5 * T;
