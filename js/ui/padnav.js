@@ -664,8 +664,9 @@ export const PadNav = {
     if (cur) l.push(cur.type === 'range' ? ['dpadx', '調整'] : [Pad.ok, typed(cur) ? '入力' : '決定']);
     if (!(place && place.home && place.home())) l.push([Pad.back, '戻る']);
     if (place && place.tabs) l.push(['l1 r1', 'タブ']);
-    if (sub || (rootEl && subs().length)) l.push(['l2 r2', sub || '切り替え']);
-    if (rootEl && scrollBox()) l.push(['rs', 'スクロール']);
+    const row = !sub && rootEl ? subs() : [], stick = rootEl && (rootEl.dataset.padstick || (scrollBox() ? 'スクロール' : ''));
+    if (sub || row.length) l.push(['l2 r2', sub || row[0].parentElement.dataset.padtabs || '切り替え']);   // data-padtabs="…", data-padstick="…": the words of a place of its own
+    if (stick) l.push(['rs', stick]);
     return l;
   },
 

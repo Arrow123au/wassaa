@@ -97,12 +97,15 @@ export function freeCorner(m) {
 // ------------------------------------------------------------------ the exits by kind and the districts by danger
 /** The kinds of exits, the surest first. */
 export const KINDS = [['always', '常時'], ['chance', '不定期'], ['paid', '有料'], ['switch', '要起動']];
-/** What sets an exit apart from the others of its kind: how likely it is open, what it costs, which panel starts it and how long it then takes to come. */
+/** What sets an exit apart from the others of its kind: how likely it is open, what it costs, which panel starts it and how long it then takes to come
+ *  (.brief: the same in fewer letters, for the narrowest lists). */
 function exitNote(m, e) {
   if (e.kind === 'chance') return '<b class="num">' + Math.round((e.p ?? 0.5) * 100) + '%</b>';
   if (e.kind === 'paid') return '<b class="num">' + fmt(e.cost || 0) + '</b> CR';
   const s = e.kind === 'switch' && (m.switches || []).find((q) => q.id === e.switchId);
-  return s ? esc(s.name) + 'で<b class="num">' + e.delay + '</b>秒後' : '';
+  if (!s) return '';
+  const sec = '<b class="num">' + e.delay + '</b>秒';
+  return esc(s.name) + '<span class="opt">を起動後' + sec + '</span><span class="brief">で' + sec + '後</span>';
 }
 const listHTML = (cls, groups) => '<dl class="' + cls + '">' + groups.filter(([, , own]) => own.length)
   .map(([mark, word, own]) => '<div class="' + mark + '"><dt>' + word + '</dt><dd><ul>' + own.map((h) => '<li>' + h + '</li>').join('') + '</ul></dd></div>').join('') + '</dl>';

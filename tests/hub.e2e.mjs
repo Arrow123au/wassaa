@@ -2,7 +2,7 @@
 // insets of a notch, three upright, one unfolded, two iPads and three windows on a computer. What must be visible without scrolling, where a tap leads, and the rules
 // all screens share (text >= 11.5 px, touch targets >= 44 px, nothing cut off, overlapping or sticking out of its row).
 // It looks at every map, module of the 隠れ家, radio station and hub tune there is: the lists come from the data, their number stands in the check.
-// node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--shots]   (PASS/FAIL per check; exit 1 on failure)
+// node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--part=deploy] [--shots]   (PASS/FAIL per check; exit 1 on failure)      --part=deploy: only 出撃 and its large map
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -209,6 +209,10 @@ async function run(width, height, how) {
     // the marks stand where the things are, all of them on the chart
     m.extracts.forEach((e, i) => { const q = n.exits.find((x) => x.n === i + 1), [x, y, ew, eh] = e.rect; if (!q || Math.abs(q.x - (x + ew / 2) * n.s) > n.r + 2 || Math.abs(q.y - (y + eh / 2) * n.s) > n.r + 2 || q.x < n.r || q.y < n.r || q.x > w - n.r || q.y > h - n.r) over.push('the mark of ' + e.name); });
     m.switches.forEach((p) => { const q = n.panels.find((x) => x.name === p.name); if (!q || Math.hypot(q.x - (p.x + 0.5) * n.s, q.y - (p.y + 0.5) * n.s) > 1 || m.extracts[q.n - 1]?.switchId !== p.id) over.push('the mark of ' + p.name); });
+    // nearer, the scale covers no exit and no plate as long as there is a corner of the window without one
+    const things = [...n.exits.map((e) => ['exit ' + e.n, round(e, n.r)]), ...n.names.filter((a) => a.of !== 'zone').map((a) => [a.text, box(a)])], [bx, by] = [n.bar[2] - n.bar[0], n.bar[3] - n.bar[1]], beneath = (b) => things.filter(([, t]) => hit(b, t)).map(([t]) => t);
+    const free = [[0, 0], [n.bw - bx, 0], [0, n.bh - by], [n.bw - bx, n.bh - by]].some(([x, y]) => !beneath([x - n.ox, y - n.oy, x - n.ox + bx, y - n.oy + by]).length);
+    if (!n.whole && free) beneath(n.bar).forEach((t) => over.push('the scale on ' + t));
     const has = (of, text, word) => n.names.some((q) => q.of === of && q.text === text && (word === undefined || q.word === word)), c = document.querySelector('.bm-view canvas'), g = c.getContext('2d'), colours = new Set();
     for (let y = 0.5; y < 24; y++) for (let x = 0.5; x < 24; x++) colours.add(g.getImageData(c.width * x / 24, c.height * y / 24, 1, 1).data.join());
     const v = document.querySelector('.bm-view').getBoundingClientRect();
@@ -243,6 +247,7 @@ async function run(width, height, how) {
       const cdp = phone ? await page.context().newCDPSession(page) : null, touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
       if (phone) { await touch('touchStart', [[mx, my]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[mx - 14 * i, my - 8 * i]]); await touch('touchEnd', []); } else { await page.mouse.move(mx, my); await page.mouse.down(); await page.mouse.move(mx - 70, my - 40, { steps: 5 }); await page.mouse.up(); }
       const d = await chart();
+      check(N + 'the scale stands on no exit wherever one has pushed it', !b.over.length && !d.over.length, [b.over, d.over]);
       check(N + 'a drag moves it along with the ' + (phone ? 'finger' : 'mouse'), Math.abs((d.x - b.x) * b.z + 70) < 4 && Math.abs((d.y - b.y) * b.z + 40) < 4 && d.s === b.s && (await open()), [b.x, b.y, d.x, d.y, b.z]);
       if (phone) {
         await hit('.bm-zoom [data-act="whole"]');
@@ -291,12 +296,12 @@ async function run(width, height, how) {
 
   // which map, every way out of it with what it asks for, go: one view on every map, with and without the row 仲間と歩く, also when the 支給品 box takes its share, and on
   // the phones between the sizes above. The buttons carry all they ever have to: danger, running jobs, a rumour
-  const near = notch ? [[812, 375], [852, 393]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667], [360, 780]] : [];
+  const near = notch ? [[812, 375], [852, 393], [844, 340]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667], [360, 780]] : width === 667 ? [[667, 331], [812, 325]] : [];
   for (const [w, h] of [...near, [width, height]]) {
     await page.setViewportSize({ width: w, height: h });
     const S = await look(async () => {
       const T = window.__T, M = T.M, ids = Object.keys(M.MAPS), out = { maps: ids.length, hidden: [], bad: [], high: 0, says: [], exits: [], soft: 0 };
-      const small = Math.min(innerWidth, innerHeight) <= 320;
+      const small = Math.min(innerWidth, innerHeight) <= 340;
       for (const map of [...ids, ...ids.map((id) => id + '+仲間'), '支給品']) {
         const kit = map === '支給品', crew = map.endsWith('+仲間'), id = map.replace('+仲間', ''), p = T.fresh(kit ? 1 : 8, kit ? 200 : 184000);
         window.__fog.G.dev = crew;
@@ -313,26 +318,45 @@ async function run(width, height, how) {
           const news = document.querySelector('.dp-facts > div:nth-child(5) .ph'), far = M.mapById(id, 8).zones.map((z) => z.name).sort((a, b) => b.length - a.length)[0] + 'の外れ';
           news.innerHTML = news.innerHTML.replace(/^(受信機は(?:<wbr>)?)[^、]*/, '$1' + far);
           if (!news.textContent.startsWith('受信機は' + far)) out.hidden.push(map + ' not the longest news: ' + news.textContent);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // the end of the list looks at its lines anew
         }
         for (const sel of ['.dp-choice', '.dp-state.warn', '.dp-go', ...(kit ? ['[data-act="freekit"]'] : []), ...(crew ? ['[data-act="coop"]'] : []), ...(!kit && innerHeight >= 700 ? ['.dp-facts dd'] : [])]) {
           const els = [...document.querySelectorAll('#scr-hub ' + sel)];
           if ((!els.length && sel !== '.dp-state.warn') || !els.every((el) => T.shown(el))) out.hidden.push(map + ' ' + sel);
         }
-        // every exit. On the two smallest phones, and beside the box of the 支給品, at least the sure ones and the beginning of the next kind, and the list ends softly where it goes on
+        // every exit. On the lowest phones and the narrowest, and beside the box of the 支給品, at least the sure ones and the beginning of the next kind, and the list ends softly where it goes on
+        const next = document.querySelector('.dp-down');
+        next.style.pointerEvents = 'none';   // one sees through it
         const ways = [...document.querySelectorAll('.dp-ex > div')].map((g) => [...g.querySelectorAll('li')].map((li) => T.shown(li))), all9 = ways.flat().every(Boolean);
+        next.style.pointerEvents = '';
+        const lines = (els) => els.flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; });
         const soft = ['.dp-right', '.dp-scroll'].some((s) => { const c = getComputedStyle(document.querySelector(s)); return c.display !== 'contents' && c.maskImage.includes('gradient'); });
         const some = kit && small ? ways[0][0] : ways[0].every(Boolean) && ways[1][0];
-        if (!ways.length || all9 === soft || !(all9 || ((small || kit) && some))) out.hidden.push(map + ' .dp-ex li ' + JSON.stringify(ways) + (soft ? ' soft' : ''));
-        // where nothing shows yet of the facts, an arrow says that something follows, and no sliver of a line stands above it
         const end = ['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s)).find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
-        const line = document.querySelector('.dp-facts dt').getBoundingClientRect().top < end - 8, below = [...document.querySelectorAll('.dp-cta, .dp-coop')].filter((b) => getComputedStyle(b, '::before').content !== 'none').map((b) => b.getBoundingClientRect().top - end), arrow = below.length === 1 && below[0] > 0 && below[0] < 16;
-        if (line === arrow || (line && below.length) || line !== (getComputedStyle(document.querySelector('.dp-facts')).opacity === '1')) out.hidden.push(map + ' arrow ' + below.map(Math.round));   // it stands in the gap right below the list
-        const pic = document.querySelector('.dp-mapimg'), look = getComputedStyle(pic.parentElement), top = pic.getBoundingClientRect().top;
-        if (look.display === 'contents' || look.opacity === '1' ? top > end - 8 && top < end : !arrow) out.hidden.push(map + ' picture');   // nor a sliver of the picture; it is gone only while the arrow stands for it
+        // where not even the first line of the facts is whole, an arrow says that something follows, and no sliver of a line stands above it; a later line that is cut ends softly
+        const first = document.querySelector('.dp-facts dt').getBoundingClientRect(), line = first.bottom <= end + 1, down = next.getBoundingClientRect(), tip = down.bottom - 4.5 - end, arrow = down.height > 0;
+        const half = line && lines([...document.querySelectorAll('.dp-facts > div > *, .dp-zones li')]).some((r) => r.top < end - 3 && r.bottom > end + 2);
+        if (!ways.length || soft !== (!all9 || half) || !(all9 || ((small || kit) && some))) out.hidden.push(map + ' .dp-ex li ' + JSON.stringify(ways) + (soft ? ' soft' : '') + (half ? ' half a line' : ''));
+        if (arrow !== (all9 && !line) || (arrow && (tip < 0 || tip > 8)) || (line || !all9) !== (getComputedStyle(document.querySelector('.dp-facts')).opacity === '1')) out.hidden.push(map + ' arrow ' + [arrow, Math.round(tip)]);   // it stands in the gap right below the list
+        // the picture, the only way to the large map: in sight lying down and where the facts are, on no word of the list, a finger wide; elsewhere never a sliver of it, and gone only while the arrow stands for it
+        const pic = document.querySelector('.dp-mapimg'), q = pic.getBoundingClientRect(), look = getComputedStyle(pic.parentElement);
+        if (!kit && (innerWidth > innerHeight || innerHeight >= 700) && !(q.width >= 44 && q.height >= 43.5 && q.bottom <= end + 1 && pic.contains(document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)))) out.hidden.push(map + ' the way to the large map ' + [q.x, q.y, q.width, q.height].map(Math.round));
+        if (look.display === 'contents' || look.opacity === '1' ? q.top > end - 8 && q.top < end : !arrow) out.hidden.push(map + ' picture');
+        const under = [...document.querySelectorAll('.dp-ex dt, .ex-name, .ex-k')].filter((e) => [...e.getClientRects()].some((r) => r.width && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 0 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 0));
+        if (under.length) out.hidden.push(map + ' the picture lies on ' + under.map((e) => e.textContent));
+        if (arrow) {   // a finger on the arrow, or a little beside it, scrolls on; it must not find 出撃する
+          const at = [-12, 0, 4].map((dy) => document.elementFromPoint(down.x + down.width / 2, end + tip + dy)?.closest('button')?.dataset.act);
+          if (at.join() !== 'down,down,down' || down.width < 44 || down.height < 44) out.hidden.push(map + ' the arrow is ' + at + ' ' + [down.width, down.height]);
+          if (!out.arrow) out.arrow = map;
+        }
         // what they say: the kinds from the surest on, each with its exits, their numbers (as on the picture) and what differs between them
         const m = M.mapById(kit ? 'port' : id, 8), KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' }, panel = (e) => m.switches.find((s) => s.id === e.switchId).name;
-        const want = Object.keys(KIND).map((k) => [KIND[k], m.extracts.map((e, i) => [e, i]).filter(([e]) => e.kind === k).map(([e, i]) => (i + 1) + e.name + (k === 'chance' ? Math.round(e.p * 100) + '%' : k === 'paid' ? e.cost.toLocaleString('en-US') + ' CR' : k === 'switch' ? panel(e) + 'で' + e.delay + '秒後' : ''))]).filter(([, l]) => l.length);
-        const says = [...document.querySelectorAll('dl.dp-ex > div')].map((g) => [g.querySelector(':scope > dt').textContent, [...g.querySelectorAll(':scope > dd > ul > li')].map((li) => li.textContent)]);
+        const want = Object.keys(KIND).map((k) => [KIND[k], m.extracts.map((e, i) => [e, i]).filter(([e]) => e.kind === k).map(([e, i]) => (i + 1) + e.name + (k === 'chance' ? Math.round(e.p * 100) + '%' : k === 'paid' ? e.cost.toLocaleString('en-US') + ' CR' : k === 'switch' ? panel(e) + 'を起動後' + e.delay + '秒' : ''))]).filter(([, l]) => l.length);
+        // what one reads of it: of the panel and its seconds one of two forms, the short one in the narrowest lists and on the lowest screens
+        const read = (li) => { const t = [], w = document.createTreeWalker(li, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.parentElement.checkVisibility()) t.push(w.currentNode.data); return t.join('').replace(/で(\d+)秒後$/, 'を起動後$1秒'); };
+        const says = [...document.querySelectorAll('dl.dp-ex > div')].map((g) => [g.querySelector(':scope > dt').textContent, [...g.querySelectorAll(':scope > dd > ul > li')].map(read)]);
+        const brief = getComputedStyle(document.querySelector('.ex-k .brief')).display !== 'none', small12 = parseFloat(getComputedStyle(document.querySelector('.ex-name')).fontSize) < 13;
+        if (brief !== small12) out.exits.push(map + ' the ' + (brief ? 'short' : 'long') + ' form');   // the short one goes with the small letters of a narrow list
         if (JSON.stringify(says) !== JSON.stringify(want)) out.exits.push(map + ' ' + JSON.stringify(says));
         // a name and its number on one line, whole
         for (const n of document.querySelectorAll('.dp-ex .ex-name')) { const a = n.querySelector('.ex-n').getBoundingClientRect(), r = document.createRange(); r.selectNode(n.lastChild); const b = r.getClientRects(); if (b.length !== 1 || Math.abs((a.top + a.bottom) - (b[0].top + b[0].bottom)) > 6 || b[0].left < a.right) out.exits.push(map + ' broken: ' + n.textContent); }
@@ -348,6 +372,23 @@ async function run(width, height, how) {
       return out;
     });
     check(D + '出撃: map buttons, every exit, what to put right and the deploy button in one view at ' + w + 'x' + h + (h < 700 ? '' : ', the facts too'), S.maps === 4 && !S.hidden.length, S.hidden);
+    if (S.arrow) {   // … for real, on the first map that has one: the facts come into sight, and nothing else happens
+      await look((map) => { const p = window.__T.fresh(8); window.__fog.G.dev = map.endsWith('+仲間'); p.flags.map = map.replace('+仲間', ''); window.__fog.App.show('hub', 'deploy'); }, S.arrow);
+      await settle();
+      const there = await look(() => document.querySelector('.dp-down').offsetHeight > 0);
+      if (there) await hit('.dp-down');
+      await page.waitForTimeout(700);
+      const after = await look(() => { window.__fog.G.dev = false; const end = ['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s)).find((b) => getComputedStyle(b).display !== 'contents'), r = document.querySelector('.dp-facts dt').getBoundingClientRect(); return { screen: window.__fog.G.screen, sheet: document.getElementById('modal').classList.contains('on'), top: Math.round(end.scrollTop), facts: r.bottom <= end.getBoundingClientRect().bottom + 1, arrow: document.querySelector('.dp-down').offsetHeight > 0 }; });
+      check(D + '出撃: the arrow under the list scrolls on to the facts at ' + w + 'x' + h, !there || (after.screen === 'hub' && !after.sheet && after.top > 20 && after.facts && !after.arrow), after);
+      if (phone) {   // a finger that swipes from the arrow upwards moves the list like anywhere else on it
+        await look(() => { for (const s of ['.dp-right', '.dp-scroll']) document.querySelector(s).scrollTop = 0; });
+        await settle();
+        const [x, y] = await look(() => { const r = document.querySelector('.dp-down').getBoundingClientRect(); return [r.x + r.width / 2, r.bottom - 6]; }), cdp = await page.context().newCDPSession(page), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
+        await touch('touchStart', [[x, y]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[x, y - 10 * i]]); await touch('touchEnd', []); await page.waitForTimeout(500);
+        const swept = await look(() => [window.__fog.G.screen, document.getElementById('modal').classList.contains('on'), Math.max(...['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s).scrollTop))]);
+        check(D + '出撃: a finger that swipes from the arrow moves the list along at ' + w + 'x' + h, !there || (swept[0] === 'hub' && !swept[1] && Math.abs(swept[2] - 60) < 4), swept);
+      }
+    }
     check(D + '出撃: each exit stands under its kind with its number and its chance, price or panel with the seconds at ' + w + 'x' + h, !S.exits.length, S.exits);
     check(D + '出撃: with jobs and a rumour on every map the buttons stay one row of 44 to 47 px, nothing breaks a rule at ' + w + 'x' + h, S.high >= 44 && S.high <= 47 && !S.bad.length, [S.high, ...S.bad.slice(0, 6)]);
     check(D + '出撃: each map shows a danger of its own, the weather stands on the deploy button, the 通信室 reports at ' + w + 'x' + h, S.says.length === 2 * S.maps && S.says.every(([, all, own, sky, odd, last], i) => all === '1234' && own === i % S.maps + 1 && sky && !odd && last === '通信室'), S.says);
@@ -363,6 +404,7 @@ async function run(width, height, how) {
   }
   // the large map: all of the chart at first, with every exit; each step nearer brings the names there was no room for, and never one on top of another
   for (const map of await look(() => Object.keys(window.__T.M.MAPS))) await bigMap(map, map === 'port');
+  if (opt('part') === 'deploy') return;
 
   // the longest names there are, in every slot and in the rumour
   await look(() => {
@@ -1328,7 +1370,7 @@ async function phoneBack() {
 try {
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => { throw new Error('server stopped'); })]);
   browser = await chromium.launch();
-  for (const s of [...SIZES, null]) {
+  for (const s of [...SIZES, ...(opt('part') ? [] : [null])]) {
     await (s ? run(...s) : still().then(newsAndBack).then(phoneBack)).catch((e) => check((s ? '[' + s[0] + 'x' + s[1] + '] ' : 'reduced motion: ') + 'runs to the end', false, e.message.split('\n')[0]));
     for (const c of browser.contexts()) await c.close();
   }

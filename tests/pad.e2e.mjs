@@ -566,11 +566,12 @@ async function reach(P) {
   const chart = () => ev(async () => { const { BigMap } = await import('/js/ui/bigmap.js'), n = BigMap.now(); return n && { s: n.s, whole: n.whole, x: n.ox, y: n.oy }; });
   const there = await P.press('.dp-mapimg') && await P.until(() => !!document.querySelector('.bigmap .bm-bar b:not(:empty)')); await wait(340);
   const m0 = await chart(), start = await P.at(), said = await P.legend(); await P.shot('map');
-  await hit('r2', 80); const m1 = await chart(); await hit('cross', 80); await hit('r2', 80); const m2 = await chart(); await P.shot('map-near');
+  await hit('r2', 80); const m1 = await chart(); await hit('cross', 80); await hit('r2', 80); const m2 = await chart(); await wait(160); const near = await P.legend(); await P.shot('map-near');
   await P.stick(null, [0.9, 0.7]); await wait(300); await P.stick(null, [0, 0]); await P.frames(3); const m3 = await chart();
   for (let i = 0; i < 5; i++) await hit('l2', 80); const m4 = await chart();
   await hit('circle', 300); const home = await ev(() => [!document.getElementById('modal').classList.contains('on'), window.__fog.Screens.tab]), on = await P.at();
   check('出撃: on the large map the ring starts at +, R2 and × make it larger, L2 smaller, the right stick moves it', there && m0.whole && start?.text === '拡大' && m1.s > m0.s && m2.s > m1.s && (m3.x < m2.x || m3.y < m2.y) && m3.s === m2.s && m4.whole, { there, m0, start: start?.text, m1, m2, m3, m4 });
+  check('出撃: on the large map the foot says what L2, R2 and the right stick do there, the stick only while there is something to move', /縮小・拡大/.test(said) && !/切り替え|スクロール|動かす/.test(said) && /縮小・拡大/.test(near) && /動かす/.test(near) && !/スクロール/.test(near), { said, near });
   check('出撃: ○ closes the large map and the ring is on the picture again', /戻る/.test(said) && home.join() === 'true,deploy' && on?.data.act === 'bigmap', { said, home, on });
 }
 

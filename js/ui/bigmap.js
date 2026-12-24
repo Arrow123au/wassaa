@@ -36,7 +36,7 @@ const around = (x, y, hw, hh) => [x - hw, y - hh, x + hw, y + hh];
 /**
  * At `s` px a tile: { r, d, exits: [{ n, kind, x, y }], panels: [{ n, x, y }], names: [{ of, text, word, x, y, w, h, px … }] }, px of the chart, x and y the middle.
  * width(text, px, bold) measures. o.px, o.small: type of the exits and of the districts; o.taken: [x0, y0, x1, y1] that have to stay free (the scale).
- * Exits come first, those with the least room before the others, then the panels, the dangerous districts and the rest. What has no room is left out until the chart is larger.
+ * Exits come first, those with the least room before the others, then the dangerous districts, the panels and the other districts. What has no room is left out until the chart is larger.
  */
 export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}) {
   const W = m.rows[0].length * s, H = m.rows.length * s, r = clamp(Math.round(s * 1.9), 10, 14), d = clamp(Math.round(s * 1.3), 5, 9);
@@ -55,13 +55,18 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
     if (next.at.length) put({ of: 'exit', n: next.e.q.n, kind: next.e.q.kind, text: next.e.q.name, word: next.word, px, x: next.at[0][0], y: next.at[0][1], w: next.w, h });
     left = left.filter((e) => e !== next.e);
   }
+  /** The names of the districts from the danger `most` down to `least`, the dangerous ones first. */
+  const zones = (most, least) => {
+    for (const z of (m.zones || []).filter((z) => (z.tier || 1) <= most && (z.tier || 1) >= least).sort((a, b) => (b.tier || 1) - (a.tier || 1))) {
+      const [a, b, zw, zh] = z.rect.map((v) => v * s), w = width(z.name, small, false) + 4, hz = Math.round(small * 1.3);
+      if (w > zw + 6 || hz > zh) continue;
+      const at = SPOTS.map(([i, j]) => [a + zw / 2 + j * Math.max(0, (zw - w) / 2), b + zh / 2 + i * Math.max(0, (zh - hz) / 2)]).find(([x, y]) => fits(around(x, y, w / 2, hz / 2)));
+      if (at) put({ of: 'zone', tier: z.tier || 1, text: z.name, px: small, x: at[0], y: at[1], w, h: hz });
+    }
+  };
+  zones(3, 3);                                      // before the plates of the panels: one of those on a red district without a name would be taken for its name
   for (const q of panels) { const w = width(q.name, px, true) + (q.n ? h + 9 : 10), at = places(q, d, w)[0]; if (at) put({ of: 'panel', n: q.n, text: q.name, px, x: at[0], y: at[1], w, h }); }
-  for (const z of [...(m.zones || [])].sort((a, b) => (b.tier || 1) - (a.tier || 1))) {
-    const [a, b, zw, zh] = z.rect.map((v) => v * s), w = width(z.name, small, false) + 4, hz = Math.round(small * 1.3);
-    if (w > zw + 6 || hz > zh) continue;
-    const at = SPOTS.map(([i, j]) => [a + zw / 2 + j * Math.max(0, (zw - w) / 2), b + zh / 2 + i * Math.max(0, (zh - hz) / 2)]).find(([x, y]) => fits(around(x, y, w / 2, hz / 2)));
-    if (at) put({ of: 'zone', tier: z.tier || 1, text: z.name, px: small, x: at[0], y: at[1], w, h: hz });
-  }
+  zones(2, 1);
   return { r, d, exits, panels, names };
 }
 
@@ -133,6 +138,17 @@ function drawChart(c, m, s, L) {
 }
 
 // ------------------------------------------------------------------ the sheet
+/** The corners of the window in which the scale may stand, those at the foot first: [class, at the right, at the top]. */
+const CORNERS = [['', 0, 0], ['right', 1, 0], ['top', 0, 1], ['top right', 1, 1]], BAR = 30;
+/** How much of the box b lies under the others. */
+const lapOf = (b, boxes) => boxes.reduce((n, q) => n + Math.max(0, Math.min(b[2], q[2]) - Math.max(b[0], q[0])) * Math.max(0, Math.min(b[3], q[3]) - Math.max(b[1], q[1])), 0);
+/** Where the scale stands, `wide` px long, in the window `bw` × `bh` of the view `v`: over none of the `boxes` (exits and their plates) if there is such a corner, and in the one it had (`last`) until
+ *  something comes under it. On the whole chart only at the foot: there the names keep clear of it. → { corner, box on the chart } */
+export function scaleSpot(v, bw, bh, wide, boxes, last = 0) {
+  const at = CORNERS.map(([, right, top]) => { const x = (right ? bw - wide : 0) - v.ox, y = (top ? 0 : bh - BAR) - v.oy; return [x, y, x + wide, y + BAR]; }), lies = at.map((b) => lapOf(b, boxes));
+  const corner = v.whole ? (lies[0] && !lies[1] ? 1 : 0) : lies[last] ? lies.indexOf(Math.min(...lies)) : last;
+  return { corner, box: at[corner] };
+}
 let now = null;
 export const BigMap = { now: () => now && { ...now } };
 
@@ -140,12 +156,12 @@ export function openChart(m) {
   const button = (act, word, inner) => '<button type="button" class="bm-b' + (act === 'whole' ? ' on' : '') + '" data-act="' + act + '" aria-label="' + word + '"' + (act === 'in' ? ' data-padfirst' : '') + '>' + inner + '</button>';
   const s = sheet('<h3 class="bm-name">' + esc(m.name) + '</h3><button type="button" class="bm-b bm-x" data-close aria-label="閉じる">' + svg('x') + '</button>' +
     '<div class="bm-view" role="img" aria-label="' + esc(m.name) + 'の地図"><canvas></canvas><span class="bm-bar"><i></i><b></b></span></div>' +
-    '<div class="bm-zoom" role="group" aria-label="地図の大きさ" data-padtabs>' + button('out', '縮小', svg('minus')) + button('whole', '全体を見る', '全体') + button('in', '拡大', svg('plus')) + '</div>',
+    '<div class="bm-zoom" role="group" aria-label="地図の大きさ" data-padtabs="縮小・拡大">' + button('out', '縮小', svg('minus')) + button('whole', '全体を見る', '全体') + button('in', '拡大', svg('plus')) + '</div>',
   { cls: 'bigmap', label: m.name + 'の地図', click: (b) => { App.sfx('ui_click'); if (b.dataset.act === 'whole') { view.reset(); dirty = true; } else step(b.dataset.act === 'in' ? 1 : -1); } });
   if (!s.root) return { done: s.done, key: () => false };
   const box = s.root.querySelector('.bm-view'), cv = box.querySelector('canvas'), bar = box.querySelector('.bm-bar'), c = cv.getContext('2d'), [out, , into] = s.root.querySelectorAll('.bm-zoom button');
   const view = new MapView(), W = m.rows[0].length, H = m.rows.length, ground = paintGround(m), held = new Set();
-  let dirty = true, laid = null, laidFor = '', raf = 0, last = 0;
+  let dirty = true, laid = null, laidFor = '', corner = 0, raf = 0, last = 0;
   const step = (by) => { if (view.step(by, W / 2, H / 2)) dirty = true; };
   const width = (text, px, bold) => { c.font = (bold ? '700 ' : '500 ') + px + JP; return c.measureText(text).width; };
 
@@ -156,11 +172,13 @@ export function openChart(m) {
     view.size(bw, bh, W, H);
     const { s: k, ox, oy, whole, most } = view, dpr = Math.min(UI.z > 1 ? 3 : 2, (window.devicePixelRatio || 1) * UI.z, Math.sqrt(MOST / (bw * bh))), cw = W * k, ch = H * k;
     if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
-    // the scale: at the foot of the window, on the side where it covers no mark; of the whole chart the names keep clear of it
-    const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), at = [0, bw - long - 48].map((x) => [x - ox, bh - 30 - oy, x - ox + long + 48, bh - oy]);
-    const mark = (b) => (m.extracts || []).some(({ rect: [a, d, w, h] }) => hits(b, around((a + w / 2) * k, (d + h / 2) * k, 16, 16))), right = whole && mark(at[0]) && !mark(at[1]);
+    // the scale: over no exit and no plate. The names of the whole chart are laid around it
+    const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), marks = (m.extracts || []).map(({ rect: [a, d, w, h] }) => around((a + w / 2) * k, (d + h / 2) * k, 16, 16));
+    let spot = scaleSpot(view, bw, bh, long + 48, marks, corner);
     const top = clamp(Math.round(Math.min(k * 2.2, bw / 40)), 14, 19), px = clamp(Math.round(k * 3), 12, top), small = clamp(Math.round(k * 2.8), Math.min(UI.w, UI.h) < 600 ? 11.5 : 12, top - 1), key = [k, bw, bh, px].join();
-    if (key !== laidFor) { laid = layNames(m, k, width, { px, small, taken: whole ? [at[right ? 1 : 0]] : [] }); laidFor = key; }
+    if (key !== laidFor) { laid = layNames(m, k, width, { px, small, taken: whole ? [spot.box] : [] }); laidFor = key; }
+    if (!whole) spot = scaleSpot(view, bw, bh, long + 48, [...marks, ...laid.names.filter((n) => n.of !== 'zone').map((n) => around(n.x, n.y, n.w / 2, n.h / 2))], corner);
+    corner = spot.corner;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
     c.setTransform(dpr, 0, 0, dpr, ox * dpr, oy * dpr);
     c.imageSmoothingEnabled = k * dpr < P;                                  // larger than it was painted it is all squares: they stay sharp
@@ -168,10 +186,11 @@ export function openChart(m) {
     c.textBaseline = 'middle';
     c.drawImage(ground, 0, 0, cw, ch);
     drawChart(c, m, k, laid);
-    bar.lastChild.textContent = m30 + 'm'; bar.firstChild.style.width = long + 'px'; bar.classList.toggle('right', right);
+    bar.lastChild.textContent = m30 + 'm'; bar.firstChild.style.width = long + 'px'; bar.className = 'bm-bar ' + CORNERS[corner][0];
     s.root.classList.toggle('near', !whole);
+    s.root.dataset.padstick = whole ? '' : '動かす';                          // what the foot says of the right stick (padnav.js)
     out.setAttribute('aria-disabled', whole); into.setAttribute('aria-disabled', most);
-    now = { s: k, whole, most, ox, oy, bw, bh, bar: at[right ? 1 : 0], ...laid };
+    now = { s: k, whole, most, ox, oy, bw, bh, bar: spot.box, ...laid };
   }
 
   /** Once a frame: what the stick and the held arrow keys move, and the picture when something has changed. */

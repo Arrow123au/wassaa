@@ -2,6 +2,7 @@
 import { App } from '../core/app.js';
 import { G } from '../core/state.js';
 import { Pad } from '../core/pad.js';
+import { lay, onScreen } from '../core/scale.js';
 import { esc, fmt, fmtTime } from '../core/util.js';
 import { RAID } from '../config.js';
 import { def, gearEffects, itemValue, itemWeight, magOf, wear } from '../game/itemutil.js';
@@ -246,24 +247,62 @@ function openCheck(ctx) {
   } }).done.then(() => { if (tell) { G.profile.flags.insTold = true; App.save(); ctx.rerender(); } });
 }
 
+/** The box the map card scrolls in: a column of its own, or (upright) all of the pane. */
+const column = (dp) => [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents');
 /**
- * On the smallest phones the list of exits goes on below the edge of its column. It ends softly there (.cut), so that one sees that there is more.
- * Where the exits just fit, nothing shows yet of the facts that follow them, or only the upper edge of a line: a small arrow under the column says so (.more).
- * The observer answers a frame later: until then what is drawn anew ends as it did before.
+ * The picture is the only way to the large map. Where it would lie below the edge (phones lying down, the smallest upright ones) it stands, smaller, in the room that the
+ * lines of the exits leave at their right end (.tuck): as large as fits there, never on a word, never smaller than a finger. It is decided by how the list lies before
+ * anybody scrolls, so that nothing jumps under a finger.
  */
-let edge = null, ends = [];
+const SMALL = [100, 88, 75, 62, 52, 44];
+function tuck(dp) {
+  const pic = dp.querySelector('.dp-mapimg'), list = dp.querySelector('.dp-ex'), box = column(dp), r = (e) => e.getBoundingClientRect();
+  dp.classList.remove('tuck');
+  if (!pic || !pic.offsetParent) return;
+  const by = onScreen(box.scrollTop), end = r(box).bottom, cut = r(list).bottom + by > end + 1, body = r(list.closest('.dp-map-body'));
+  if (end - r(pic).top - by >= onScreen(44)) return;
+  const words = [...list.querySelectorAll('dt, .ex-name, .ex-k')].flatMap((e) => [...e.getClientRects()]);
+  const first = r(list).top, from = first - onScreen(4), to = Math.min(r(list).bottom, end - by - (cut ? onScreen(10) : 0));      // from the gap below the map buttons on; the end of a list that goes on is soft
+  for (const small of SMALL) {
+    const h = onScreen(small), left = body.right - h * 4 / 3 - onScreen(small > 44 ? 8 : 4), free = (y) => words.every((q) => q.right <= left || q.bottom + 1 <= y || q.top - 1 >= y + h);
+    let y = from, last;
+    while (y + h <= to && !free(y)) y++;
+    if (y + h > to) continue;
+    for (last = y; last + 1 + h <= to && free(last + 1);) last++;
+    if (y <= first) y = Math.min(first, last); else y += Math.min(last - y, 16) / 2;      // level with the first line; between two long lines in the middle
+    pic.style.setProperty('--small', small + 'px'); pic.style.setProperty('--at', lay(y - body.top) + 'px');
+    dp.classList.add('tuck');
+    return;
+  }
+}
+
+/**
+ * On the smallest phones the list of exits goes on below the edge of its column. It ends softly there (.cut), so that one sees that there is more; so does a line of
+ * the facts or the districts that the edge cuts through. Where the exits just fit and of the facts that follow them not even the first line shows whole, a small arrow under
+ * the column says so (.more); it is a button that scrolls on.
+ */
+let watch = [];
 function softEnd(dp) {
-  const last = [...(dp?.querySelectorAll('.dp-ex li') || [])].at(-1), facts = dp?.querySelector('.dp-facts dt');
-  edge?.disconnect();
-  if (!last || typeof IntersectionObserver !== 'function') return;
-  dp.classList.add(...ends);
-  edge = new IntersectionObserver(() => {
-    const end = [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
-    dp.classList.toggle('cut', last.getBoundingClientRect().bottom > end + 1);
-    dp.classList.toggle('more', facts.getBoundingClientRect().top > end - 8);
-    ends = ['cut', 'more'].filter((c) => dp.classList.contains(c));
-  }, { threshold: [0, 0.5, 1] });
-  edge.observe(last); edge.observe(facts);
+  const all = (s) => [...(dp?.querySelectorAll(s) || [])], last = all('.dp-ex li').at(-1), facts = all('.dp-facts dt')[0], rest = all('.dp-facts > div > *, .dp-zones li');
+  for (const w of watch) w.disconnect();
+  watch = [];
+  if (!last || typeof IntersectionObserver !== 'function' || typeof ResizeObserver !== 'function') return;
+  const look = () => {
+    const end = column(dp).getBoundingClientRect().bottom, on = (r) => r.top < end - 3 && r.bottom > end + 2;          // what shows is more than the air above the letters
+    const lines = (e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; };
+    const cut = last.getBoundingClientRect().bottom > end + 1, more = !cut && facts.getBoundingClientRect().bottom > end + 1;
+    dp.classList.toggle('more', more);
+    dp.classList.toggle('cut', cut || (!more && rest.some((e) => lines(e).some(on))));
+  };
+  watch = [new ResizeObserver(() => { tuck(dp); look(); }), new IntersectionObserver(look, { threshold: [0, 0.25, 0.5, 0.75, 1] })];
+  for (const s of ['.dp-ex-wrap', '.dp-right', '.dp-scroll']) watch[0].observe(dp.querySelector(s));   // before anybody sees it, and whenever a line wraps anew or the window changes
+  for (const e of [last, ...rest]) watch[1].observe(e);                                            // while it scrolls
+  // a finger that begins to swipe on the arrow moves the list as well
+  let from = null;
+  const down = dp.querySelector('.dp-down');
+  down.onpointerdown = (e) => { from = e.pointerType === 'mouse' ? null : { y: e.clientY, box: column(dp), top: column(dp).scrollTop }; };
+  down.onpointermove = (e) => { if (from) from.box.scrollTop = from.top + lay(from.y - e.clientY); };
+  down.onpointerup = down.onpointercancel = () => { from = null; };
 }
 
 /**
@@ -277,7 +316,11 @@ function openMap(m) {
   import('./bigmap.js').then(({ openChart }) => {
     if (deploying || modalOpen() || !document.querySelector('#scr-hub .dp-mapimg')?.offsetParent) return;      // he has gone on while it was loading
     const c = chart = openChart(m);
-    c.done.then(() => { if (chart === c) chart = null; });
+    c.done.then(() => {
+      if (chart === c) chart = null;
+      // the pane behind it has been drawn anew when the window was turned: the picture it came from is another one now
+      if (document.activeElement === document.body) document.querySelector('#scr-hub .dp-mapimg')?.focus({ preventScroll: true });
+    });
   }).catch((e) => { console.error('[deploy] map', e); App.toast('地図を開けなかった', 'warn'); });
 }
 
@@ -316,7 +359,8 @@ export const Deploy = {
           '</section>' + (hurt ? radio : '') + (file ? '' : banner) + '</div>' +
         '<div class="dp-right scroll" data-sk="dp-r">' + (raids === 0 && p.level === 1 ? tips + card : card + newsHTML(p) + tips) + '</div>' +
         '<div class="dp-side scroll" data-sk="dp-s"></div>' +
-      '</div>' + coop +
+      '</div>' +
+      '<button type="button" class="dp-down" data-act="down" aria-label="続きを見る"></button>' + coop +
       '<div class="dp-cta">' +
         (kit ? '<div class="dp-kit">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品を|受け取れる') + '</b><span>' + ph('拳銃・9mm弾・包帯。') + '<wbr><span class="opt">' + ph('武器がなく、銃と弾を買えないときだけ。') + '</span></span></div>' +
           '<button class="btn" type="button" data-act="freekit">受け取る</button></div>'
@@ -348,6 +392,7 @@ export const Deploy = {
     if (act === 'gostash') { ctx.goTab('stash'); return; }
     if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }
     if (act === 'coop') { if (deploying) return; App.sfx('ui_click'); showCoop(); return; }        // the raid that is about to begin would begin under the sheet
+    if (act === 'down') { const box = column(btn.closest('.dp')); box.scrollBy({ top: box.clientHeight * 0.8, behavior: 'smooth' }); return; }
     if (act === 'bigmap') { if (!deploying) openMap(mapById(p.flags.map, p.level)); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
