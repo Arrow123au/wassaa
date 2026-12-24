@@ -160,6 +160,7 @@ export class Raid {
     // 隠れ家 医務室 perks (no profile or no med bay → defaults: normal hit points, heal time and bleeding)
     const perks = raidPerks(this.profile);
     this.player.giveBody(this.profile?.body, perks.hpBonus);
+    this.player.thirst = Math.min(1, RAID.timeLimit / this.timeLimit);   // what rest and the clinic give back has to last for a raid, also for one of 15 minutes
     this.player.healMul = perks.healMul;
     this.player.bleedMul = perks.bleedMul;
     // face toward the map center

@@ -95,7 +95,7 @@ export function play(p, map, seed, o = {}) {
   const kitCost = kit.reduce((s, e) => s + e.cost, 0), kitU = new Set(kit.map((e) => e.u));
   clearAll();                 // before the raid begins: it may listen itself
   prof.beginRaid(p);
-  const raid = new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog });
+  const raid = new Raid({ mapDef: o.mapDef || map, inv: L, seed, profile: p, fog: o.fog, near: o.near });
   if (o.setup) o.setup(raid);
   if (o.skill) raid.aiSkill = o.skill;
   const a = raid.player, gm = raid.map, inp = mkInput(), st = inp.state, rng = makeRng(seed * 7919 + 5);

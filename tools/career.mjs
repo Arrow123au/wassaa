@@ -74,7 +74,7 @@ for (let c = 0; c < N; c++) {
     const map = MAP === 'auto' ? auto(p) : MAP, seed = (S0 + c * 101 + r * 13) >>> 0, kv = SL.reduce((s, k) => s + (p.loadout[k] ? itemValue({ ...p.loadout[k], g: undefined }) : 0), 0), g = p.loadout.primary || p.loadout.secondary;
     const row = { c, r, map, lv: p.level, w0: w, w, cl, bought, kv: Math.round(kv), gun: g?.id, ar: p.loadout.armor?.id, cr: p.credits };
     // the first raid is in thin fog and the enemies are slower at first, as in the game (nextRaid in js/game/intel.js, main.js)
-    const q = play(p, map, seed, { career: true, fog: L0 === 1 && r === 0 ? 'light' : undefined, skill: L0 === 1 ? (r < 2 ? 0.8 : r < 5 ? 0.95 : 0) : 0, K: { tier3: 0.6 + Math.min(0.4, p.level * 0.04), cap: !p.loadout.primary ? 2 : p.level < 5 ? 3.2 : p.level < 9 ? 4 : 5 } });
+    const q = play(p, map, seed, { career: true, near: L0 === 1 && r < 2, fog: L0 === 1 && r === 0 ? 'light' : undefined, skill: L0 === 1 ? (r < 2 ? 0.8 : r < 5 ? 0.95 : 0) : 0, K: { tier3: 0.6 + Math.min(0.4, p.level * 0.04), cap: !p.loadout.primary ? 2 : p.level < 5 ? 3.2 : p.level < 9 ? 4 : 5 } });
     prof.applyRaidResult(p, q.result); if (r === 0) p.flags.tutorial = false;
     p.body && (p.body.at = Date.now());
     row.state = q.result.state; row.t = q.t; row.loot = q.result.lootValue || 0; rows.push(row); way.push(row);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { RAID, TILE } from '../js/config.js';
 import { newProfile, beginRaid } from '../js/game/profile.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
+import { tickBody } from '../js/raid/body.js';
 import { Raid } from '../js/raid/raid.js';
 
 const W = 200, H = 100, entry = Array.from({ length: 18 }, (_, i) => [i * 11 + 4, i % 2 ? 3 : H - 4]);
@@ -27,6 +28,13 @@ test('the map says how long the raid is, how much lies about and how many rivals
   const plain = start(1, { timeLimit: undefined, groundLoot: undefined });
   assert.equal(plain.timeLeft, RAID.timeLimit);
   assert.ok(plain.ground.length <= RAID.groundLoot[1]);
+});
+
+test('a whole raid costs as much water and food on a wide map as on the others', () => {
+  const left = (o) => { const p = start(1, o).player; for (let t = 0; t < (o.timeLimit || RAID.timeLimit); t += 0.5) tickBody(p, 0.5); return [Math.round(p.body.water), Math.round(p.body.energy)]; };
+  assert.deepEqual(left({}).map(Math.sign), [1, 1]);
+  assert.deepEqual(left({ timeLimit: 900 }), left({ timeLimit: undefined }));
+  assert.deepEqual(left({ timeLimit: 300 }).map((n) => n > 70), [true, true]);   // a shorter one costs less, not the same
 });
 
 test('waves: as many as the map says, from the next districts; rivals are made up one by one', () => {

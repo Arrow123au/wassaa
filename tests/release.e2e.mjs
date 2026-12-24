@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ITEMS } from '../js/data/items.js';
 import { SETS } from '../js/data/sets.js';
-import { XP } from '../js/config.js';
+import { VERSION, XP } from '../js/config.js';
 import { NEWS } from '../js/ui/news.js';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
@@ -144,7 +144,7 @@ async function play(width, height) {
       const { inDex } = await import('./js/game/dex.js'), f = window.__fog, p = f.G.profile;
       f.G.dev = false; f.App.applySettings();
       return [p.flags.news, p.sets.tide_morning, p.credits, inDex(p, 'kit_t_reedkey'), inDex(p, 'bp_t_baguette')];
-    }), ['1.2', true, 9200 + morning.reward.cr, true, true]);
+    }), [VERSION.replace('BETA ', ''), true, 9200 + morning.reward.cr, true, true]);
     step = 'saved finds';
     await press('.ti-start'); await hub(); await tab('records'); await records('dex');
     await filter('');
