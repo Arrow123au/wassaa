@@ -370,19 +370,22 @@ function motor(g, w, h, c) {
   slats(g, 16, w * .87, w - 32, h - w * .87 - 23);
   rect(g, 16, h - 18, w - 32, 7, DARK); rect(g, 17, h - 17, 6, 4, '#dca94d'); rect(g, 26, h - 17, 5, 4, RED);
 }
-function heap(g, w, h) {
+function heap(g, w, h, p) {
   // The golden shoulders are low. Dark amber seams trace the solid ridge.
-  const x = w / 2, y = h / 2;
+  const x = w / 2, y = h / 2, own = p ? p.x * 1.7 + p.y : 0;              // no two of them alike
   function drift(r, c) {
     const xy = [];
-    for (let i = 0; i < 18; i++) {
-      const a = i * TAU / 18, mag = r * (.89 + .1 * Math.sin(i * 3.2 + r));
+    for (let i = 0; i < 48; i++) {                                         // poured sulfur runs out softly: no corners
+      const a = i * TAU / 48, mag = r * (.92 + .05 * Math.sin(a * 3 + r * 4 + own) + .03 * Math.sin(a * 5 + r * 9 - own));
       xy.push(x + Math.cos(a) * mag * w / 2, y + Math.sin(a) * mag * h / 2);
     }
     shape(g, c, ...xy);
   }
-  drift(1.13, '#483d20'); drift(1.05, '#9b712d'); drift(.9, '#dbb446'); drift(.61, '#f0ce64');
-  shape(g, '#5d421961', 34, 81, 88, 58, 165, 78, 133, 119, 96, 133);
+  drift(1.13, '#483d20'); drift(1.05, '#9b712d'); drift(.93, '#c99b39'); drift(.8, '#dbb446'); drift(.52, '#e9c65a'); drift(.27, '#f6db83');
+  for (let i = 0; i < 26; i++) {                                           // runnels from the ridge to the foot
+    const a = i * TAU / 26 + .06 * Math.sin(i * 5), n = .34 + .1 * Math.sin(i * 2.3), f = .82 + .1 * Math.sin(i * 1.7);
+    line(g, i % 2 ? '#7a551f3d' : '#fff0b22e', 3, x + Math.cos(a) * n * x, y + Math.sin(a) * n * y, x + Math.cos(a + .05) * f * x, y + Math.sin(a + .05) * f * y);
+  }
   for (let i = 0; i < 152; i++) {
     const r = Math.sqrt((i * 71 % 151) / 151) * .79, a = i * 1.98;
     rect(g, x + Math.cos(a) * r * x, y + Math.sin(a) * r * y, 2 + i % 5, 2 + i % 3, i % 3 ? '#4533114d' : '#fff0b18e');
