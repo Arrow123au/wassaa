@@ -16,8 +16,8 @@ const GLIDE = 0.5;                      // of what moving adds to the spread (Lv
 /** Rounds fired per gun, for the free fourth one. It is not saved: no reason to reload the page. */
 const COUNT = new WeakMap();
 
-/** The trait of the gun in the runner's hand: an id of TRAITS, or ''. */
-export const handTrait = (a, d) => (a.kind === 'player' && d && d.tr) || '';
+/** The trait of the gun in the runner's hand: an id of TRAITS, or ''. Those of the others do their work on their own pages. */
+export const handTrait = (a, d) => (a.kind === 'player' && !a.remote && d && d.tr) || '';
 
 /** What the runner's skill with this gun leaves of the spread that moving adds (also for the crosshair, render.js). */
 export const steadyFeet = (a, d) => (1 + gunSkill(a, d).move) * (d.wclass === 'smg' && gunSkill(a, d).top ? GLIDE : 1);

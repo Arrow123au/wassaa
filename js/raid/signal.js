@@ -6,13 +6,14 @@ import { STATIONS, nextRecording } from '../data/signals.js';
 import { newItem } from '../game/itemutil.js';
 import { makeGrid, autoPlace } from '../game/inventory.js';
 import { searchable, reservedTiles, walkingSites } from './container.js';
+import { counts } from './party.js';
 
-// Both sites are sampled in a band of walking distances and lie well apart from each other and from the runner.
-function site(raid, origin, min, max, reserved, rng) {
-  const { map, player } = raid;
+// Both sites are sampled in a band of walking distances and lie well apart from each other and from the entry.
+function site(raid, entry, origin, min, max, reserved, rng) {
+  const { map } = raid;
   const sites = walkingSites(raid, origin, min, max, reserved, (tx, ty, x, y) => '".,:_='.includes(map.charAt(tx, ty)) &&
     dist2(x, y, origin.x, origin.y) >= (min * 0.65 * TILE) ** 2 &&
-    (origin === player || dist2(x, y, player.x, player.y) >= (13 * TILE) ** 2));
+    (origin === entry || dist2(x, y, entry.x, entry.y) >= (13 * TILE) ** 2));
   return sites.length ? rng.pick(sites) : null;
 }
 
@@ -20,8 +21,9 @@ export function createSignal(raid) {
   const map = raid.map.id;
   if (!Object.hasOwn(STATIONS, map)) return null;
   const rng = makeRng(raid.seed ^ 0x463133), reserved = reservedTiles(raid);
-  const radio = site(raid, raid.player, 11, 17, reserved, rng);
-  const box = radio && site(raid, radio, 18, 27, reserved, rng);
+  const entry = { x: raid.start[0], y: raid.start[1] };   // not the runner: every page has to find the same places
+  const radio = site(raid, entry, entry, 11, 17, reserved, rng);
+  const box = radio && site(raid, entry, radio, 18, 27, reserved, rng);
   if (!box) return null; // e.g. a tiny test map
   const station = STATIONS[map];
   const grid = makeGrid(4, 2, 'loot');
@@ -30,7 +32,10 @@ export function createSignal(raid) {
   autoPlace(grid, newItem(station.ammo, { n: rng.int(10, 18) }));
   if (rng.chance(0.4)) autoPlace(grid, newItem(station.find));
   return {
-    phase: 'idle', elapsed: 0, need: SIGNAL.duration * (1 + raid.player.sk.ear.tune), tracking: raid.profile?.flags?.trackSignal === true,
+    // How far the receiver is (stage) is one thing for all, and set from outside where another page keeps the time. The case is one for each:
+    // 'secured' is only who has opened his own, whatever the others have done.
+    stage: 'idle', get phase() { return this.cache.opened ? 'secured' : this.stage; }, set phase(v) { this.stage = v === 'secured' ? 'located' : v; },
+    elapsed: 0, need: SIGNAL.duration * (1 + raid.player.sk.ear.tune), tracking: raid.profile?.flags?.trackSignal === true,
     station, recording: nextRecording(raid.profile, map) || null, radio,
     // Keep the cache separate from normal loot so rivals cannot open it before the frequency is known.
     cache: searchable('signal', 'signal', '通信箱', box.tx, box.ty, grid, 2),
@@ -42,20 +47,23 @@ export function signalTarget(signal) {
   return signal.phase === 'located' ? signal.cache : signal.radio;
 }
 
-export function inSignalRange(raid) {
-  const { radio } = raid.signal, p = raid.player;
+export function inSignalRange(raid, p = raid.player) {
+  const { radio } = raid.signal;
   return dist2(radio.x, radio.y, p.x, p.y) <= SIGNAL.radius ** 2;
 }
+
+/** Is it receiving, with somebody within range? Which of the people it is does not matter. */
+export const listening = (raid) => raid.signal?.phase === 'receiving' && raid.party.some((p) => counts(p) && inSignalRange(raid, p));
 
 function pulse(raid) {
   const { radio } = raid.signal;
   raid.emitNoise(radio.x, radio.y, SIGNAL.noise, 'signal', raid.player);
-  emit('signal', { phase: 'pulse', at: radio });
+  emit('signal', { phase: 'pulse', at: radio, far: !inSignalRange(raid) });
 }
 
 export function updateSignal(raid, dt) {
   const s = raid.signal;
-  if (s?.phase !== 'receiving' || raid.state !== 'play' || !inSignalRange(raid)) return;
+  if (raid.state !== 'play' || !listening(raid)) return;
   const before = s.elapsed;
   s.elapsed = Math.min(s.need, s.elapsed + dt);
   for (let t = SIGNAL.pulse; t < s.need; t += SIGNAL.pulse) {
@@ -64,7 +72,7 @@ export function updateSignal(raid, dt) {
   if (s.elapsed < s.need - 1e-7) return;
   s.elapsed = s.need;
   s.phase = 'located';
-  emit('signal', { phase: 'located', at: s.radio });
+  emit('signal', { phase: 'located', at: s.radio, far: !inSignalRange(raid) });
   emit('toast', { msg: s.tracking ? '受信完了。通信箱へ向かえ' : '受信完了。地図で通信箱を確認', kind: 'good' });
 }
 
@@ -92,7 +100,6 @@ export function interactSignal(raid, target) {
   } else {
     const c = s.cache;
     if (!c.opened) {
-      s.phase = 'secured';
       s.tracking = false;
       c.opened = true;
       emit('open', { c });

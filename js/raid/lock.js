@@ -61,7 +61,7 @@ export function startUnlock(raid, c) {
   if (p.heal) p.cancelHeal();
   p.reload = null;
   raid.unlocking = { c, ...w, t: 0, x: p.x, y: p.y, beat: 0.35, from: c.lock.share || 0 };
-  emit('unlock', { phase: 'start', way: w.way, c });
+  emit('unlock', { a: p, phase: 'start', way: w.way, c });
   return true;
 }
 
@@ -70,7 +70,7 @@ export function stopUnlock(raid) {
   if (!u) return;
   raid.unlocking = null;
   if (u.way !== 'key') u.c.lock.share = Math.min(0.95, u.from + (1 - u.from) * Math.min(1, u.t / u.need));
-  emit('unlock', { phase: 'cancel', way: u.way, c: u.c });
+  emit('unlock', { a: raid.player, phase: 'cancel', way: u.way, c: u.c });
 }
 
 /** One use of the key or the tool is gone, unless a practised hand (from Lv 16 of 錠前) has spared it. */
@@ -94,7 +94,7 @@ export function updateUnlock(raid, dt) {
   if (u.beat <= 0 && u.way !== 'key') {
     u.beat = STEP;
     raid.emitNoise(u.c.x, u.c.y, u.noise, 'force', p);
-    emit('unlock', { phase: 'tick', way: u.way, c: u.c });
+    emit('unlock', { a: p, phase: 'tick', way: u.way, c: u.c });
   }
   if (u.t < u.need) return;
   raid.unlocking = null;
@@ -102,6 +102,6 @@ export function updateUnlock(raid, dt) {
   raid.stats.unlocked = (raid.stats.unlocked || 0) + 1;
   if (u.way === 'key') { raid.stats.keyed = (raid.stats.keyed || 0) + 1; raid.emitNoise(u.c.x, u.c.y, 3 * TILE, 'door', p); }
   if (u.it) wearOut(raid, u.it);
-  emit('unlock', { phase: 'done', way: u.way, c: u.c });
+  emit('unlock', { a: p, phase: 'done', way: u.way, c: u.c });
   raid.openContainer(u.c);
 }

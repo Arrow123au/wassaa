@@ -11,6 +11,7 @@ import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
 import { newItem, def } from './game/itemutil.js';
+import { rollLoadout } from './data/loot.js';
 import { Raid } from './raid/raid.js';
 import { Input } from './core/input.js';
 import { Pad } from './core/pad.js';
@@ -27,7 +28,7 @@ import { initPresent, present, presentBegin } from './raid/present.js';
 import { Coach } from './ui/coach.js';
 import { PadNav } from './ui/padnav.js';
 import { addPlaces } from './ui/padplaces.js';
-import { esc, fmt, fmtTime } from './core/util.js';
+import { clamp, esc, fmt, fmtTime, makeRng } from './core/util.js';
 import { ECON } from './config.js';
 
 const VERSION = 'BETA 1.1';
@@ -205,7 +206,10 @@ async function startRaid(opts = {}) {
       timeLimit: G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
+      party: G.dev ? clamp(G.params.party | 0, 1, 4) : 1,
     });
+    // ?dev=1&party=2 (to 4): the others stand beside me in the gear of a rival, so that the picture can be looked at
+    for (const a of raid.party) if (a.remote) { Object.assign(a.inv, rollLoadout('rival', makeRng(raid.seed + a.seat))); a.syncFromInv(); }
   } catch (e) {
     reportError(e, 'raid');
     recoverInterruptedRaid(prof);
@@ -294,11 +298,14 @@ function clearRaid() {
 }
 
 // ------------------------------------------------------------------ pause
+/** Does the raid stand still? Alone the menu, any question and a hidden page stop it (a lost controller opens the menu); with others in it nothing does. */
+const raidStops = () => !(G.raid && G.raid.party.length > 1) && (paused || hidden || modalOpen());
+
 function openPause(why = '') {
   const raid = G.raid;
   if (!raid || raid.state !== 'play') return;
   paused = true;
-  raid.paused = true;
+  raid.paused = raidStops();
   setInput(false);
   safe(() => Audio.setMuffle(0.85), 'audio');
   const ex = raid.extractInfo ? safe(() => raid.extractInfo()) || [] : [];
@@ -306,7 +313,7 @@ function openPause(why = '') {
   const html = '<h2 class="dlg-title">一時停止</h2>' +
     '<p class="dlg-sub">' + esc(raid.map.name || '') + '　残り ' + esc(fmtTime(raid.timeLeft)) + '　' + esc(raid.cond.label) + '</p>' +
     (why ? '<p class="dlg-note dlg-why" data-pausewhy>' + esc(why) + '</p>' : '') +
-    '<p class="dlg-note">使える脱出地点：' + open + ' か所。止まっている間は時間も敵も止まります。</p>' +
+    '<p class="dlg-note">使える脱出地点：' + open + ' か所。' + (raid.paused ? '止まっている間は時間も敵も止まります。' : '') + '</p>' +
     (safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '');
   modal(html, [
     { label: '設定', value: 'settings' },
@@ -408,7 +415,7 @@ function raidFrame(raid, dt) {
   const overlay = paused || modalOpen() || !!safe(() => InvUI.isOpen()) || !!safe(() => HUD.mapOpen());
   setInput(playing && !overlay && !hidden);
 
-  const simDt = paused || hidden || modalOpen() ? 0 : dt;
+  const simDt = raidStops() ? 0 : dt;
   if (simDt > 0) {
     const n = Math.max(1, Math.ceil(simDt / (1 / 30)));
     const sdt = simDt / n;

@@ -39,13 +39,13 @@ Simulation events (payload fields):
  step        { a, x, y, surface, mode }
  bleed       { a }                                     bleeding started/increased
  open        { c }                                     a container is opened by anybody
- search      { c, done }                               an item revealed while searching
+ search      { c, done }                               an item revealed while searching; like loot_open, pickup and drop only ever the one on this screen
  rare        { id }                                    a 幻 item came to light: once per raid and kind
  loot_open   { target }  loot_close {}
- unlock      { phase: 'start'|'tick'|'done'|'cancel', way, c }   a lock is opened, with a key or by force (raid/lock.js)
+ unlock      { a, phase: 'start'|'tick'|'done'|'cancel', way, c }  a lock is opened, with a key or by force (raid/lock.js)
  pickup      { it }  drop { it }
- switch      { s }  door { tx, ty }
- signal      { phase: 'pulse'|'located'|'secured', at }  霧中通信
+ switch      { s }  door { a, tx, ty }
+ signal      { phase: 'pulse'|'located'|'secured', at, far }  霧中通信. far: one of the others is with it, not the one on this screen
  supply_drop { drop }                                 the supply crate is down and its flare burns (raid/supply.js)
  extract_open { ex }  extract_tick { ex, left }  extract_cancel { ex }
  siren       { ex }                                   a switch exit has just opened

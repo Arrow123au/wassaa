@@ -12,7 +12,7 @@ import { G } from '../core/state.js';
 import { on } from '../core/events.js';
 import { UI, onScreen, sideOf, lay, rectOf } from '../core/scale.js';
 import { RAID, PLAYER, VISION, TILE } from '../config.js';
-import { signalTarget, inSignalRange } from '../raid/signal.js';
+import { signalTarget, inSignalRange, listening } from '../raid/signal.js';
 import { supplyState } from '../raid/supply.js';
 import { diveTarget } from '../raid/dive.js';
 import { drawDiveOnMap, diveRoute, drawSignalOnMap, signalRoute } from './signalnav.js';
@@ -1085,7 +1085,7 @@ function cycleGuide() {
 
 function updateSignalGuide(raid, p) {
   const s = raid.signal;
-  const receiving = s.phase === 'receiving', inside = receiving && inSignalRange(raid);
+  const receiving = s.phase === 'receiving', inside = receiving && (inSignalRange(raid) || listening(raid));   // it runs, whoever is with it
   const name = receiving ? (inside ? '受信中' : '受信中断') : s.phase === 'located' ? '通信箱' : '受信機';
   if (gStatus !== 'signal') {
     gStatus = 'signal'; gEx = null; gManual = false; gSel = -1; gIdx = -1;
@@ -1644,7 +1644,7 @@ function inView(raid, p, x, y, d2) {
 }
 
 function considerNoise(raid, p, n) {
-  if (!n || n.src === p) return;
+  if (!n || n.src === p || n.src?.remote) return;   // what the mates do is no warning
   const k = n.kind;
   if (k === 'impact') return;
   const cat = k === 'shot' ? 1 : (k === 'step' || k === 'voice') ? 0 : 2;
@@ -1933,7 +1933,7 @@ function collectDanger(raid, p, dt) {
   const th = raid.thrown || [];
   for (let i = 0; i < th.length && nadeN < NADE_N; i++) {
     const g = th[i];
-    if (!NADE[g.kind]) continue;
+    if (!NADE[g.kind] || g.by?.remote) continue;     // what a mate throws does nothing to him, nor does his fire (throw.js touches)
     const mine = g.by === p, reach = (g.d.rad || 4) * TILE * (mine ? 1 : 1.35) + (mine ? 0 : 24);
     const dx = g.tx - p.x, dy = g.ty - p.y, d2 = dx * dx + dy * dy;
     if (d2 > reach * reach || (mine && !g.landed)) continue;
@@ -1946,7 +1946,7 @@ function collectDanger(raid, p, dt) {
   let deep = 0;
   for (let i = 0; i < cl.length; i++) {
     const c = cl[i];
-    if (!(c.dps > 0) || !HAZ[c.kind] || (c.kind === 'gas' && p.feels('fog') >= 90)) continue;
+    if (!(c.dps > 0) || !HAZ[c.kind] || c.by?.remote || (c.kind === 'gas' && p.feels('fog') >= 90)) continue;
     const dx = c.x - p.x, dy = c.y - p.y, in2 = c.r * c.r - dx * dx - dy * dy;
     if (in2 > deep) { deep = in2; hzKind = c.kind; hzX = c.x; hzY = c.y; }
   }

@@ -168,9 +168,9 @@ test('boxes, bodies and locks: every one once', () => {
   const r = hall(), c = { tier: 3 }, d = { tier: 1 }, body = {}, lock = {};
   for (let i = 0; i < 3; i++) { emit('search', { c, done: true }); emit('search', { c: d, done: i === 2 }); emit('loot_open', { target: { type: 'corpse', obj: body } }); emit('loot_open', { target: { type: 'container', obj: c } }); }
   near(r.deeds.raw.search, DEED.box[3] + DEED.box[1] + DEED.corpse);
-  for (const way of ['key', 'force']) { emit('unlock', { phase: 'start', way, c: { lock } }); emit('unlock', { phase: 'done', way, c: { lock } }); }
+  for (const way of ['key', 'force']) { emit('unlock', { a: r.player, phase: 'start', way, c: { lock } }); emit('unlock', { a: r.player, phase: 'done', way, c: { lock } }); }
   near(r.deeds.raw.lock, DEED.key, 'the same lock again');
-  emit('unlock', { phase: 'done', way: 'pick', c: { lock: {} } }); emit('unlock', { phase: 'done', way: 'force', c: { lock: {} } });
+  emit('unlock', { a: r.player, phase: 'done', way: 'pick', c: { lock: {} } }); emit('unlock', { a: r.player, phase: 'done', way: 'force', c: { lock: {} } });
   near(r.deeds.raw.lock, DEED.key + DEED.tool + DEED.force);
 });
 
