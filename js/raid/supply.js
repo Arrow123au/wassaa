@@ -2,7 +2,7 @@
 // and everybody nearby can see the light. Its own RNG leaves the raid's loot, spawns and AI stream untouched.
 import { SUPPLY, TILE } from '../config.js';
 import { emit } from '../core/events.js';
-import { dist2, makeRng } from '../core/util.js';
+import { dist2, makeRng, rowOf } from '../core/util.js';
 import { SUPPLY_CRATE, rollSupplyDrop } from '../data/loot.js';
 import { makeGrid, autoPlace } from '../game/inventory.js';
 import { aiFree, aiLure } from './ai.js';
@@ -10,6 +10,7 @@ import { searchable, reservedTiles, walkingSites } from './container.js';
 import { inSignalRange } from './signal.js';
 
 const RING = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+const CONTENT = -1;                // the number of the crate's own row (enemies count from 1 up)
 const SOLID = 'W'.charCodeAt(0);   // the legend char of a steel case: blocks movement, low cover for bullets
 
 /** Only the moment is fixed at raid start. The place depends on where the player is when it lands. */
@@ -48,7 +49,7 @@ function landingSite(raid) {
 function land(raid) {
   const site = landingSite(raid);
   if (!site) return null;
-  const { map } = raid, { tx, ty, x, y } = site, rng = raid.supplyRng;
+  const { map } = raid, { tx, ty, x, y } = site, rng = rowOf(raid.seed, CONTENT);   // however many spots were looked at before
   const grid = makeGrid(...SUPPLY_CRATE.grid, 'loot');
   for (const it of rollSupplyDrop(rng, map.def.minLevel ?? 1)) autoPlace(grid, it);
   rng.shuffle(grid.items);   // reveal order
@@ -61,7 +62,7 @@ function land(raid) {
   map.version++;
   raid.supplyDrop = {
     x, y, tx, ty, container, t: 0, active: true, reached: false,
-    calls: rng.int(...SUPPLY.callers), callAt: SUPPLY.callFirst, called: new Set(),
+    calls: raid.supplyRng.int(...SUPPLY.callers), callAt: SUPPLY.callFirst, called: new Set(),
   };
   raid.emitNoise(x, y, SUPPLY.noise, 'supply', null);
   emit('supply_drop', { drop: raid.supplyDrop });

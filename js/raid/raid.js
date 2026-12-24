@@ -1,6 +1,6 @@
 // Raid: owns one session in the map — spawning, per-frame simulation, interaction, extraction (core).
 import { LAMP, RAID, VISION, WEATHER, XP, GRIDS, TILE, NOISE, SEARCH } from '../config.js';
-import { makeRng, angleDiff, dist2, fmt } from '../core/util.js';
+import { makeRng, rowOf, angleDiff, dist2, fmt } from '../core/util.js';
 import { emit } from '../core/events.js';
 import { GameMap } from '../world/map.js';
 import { mapById } from '../data/maps.js';
@@ -51,6 +51,7 @@ export class Raid {
     const wcfg = WEATHER[fog] || WEATHER.light;
     this.cond = { fog: wcfg.id, label: wcfg.label, visRange: wcfg.visRange, noiseMul: wcfg.noiseMul, lampMul: wcfg.lampMul, heatMul: wcfg.heatMul };
     this.actors = [];
+    this.spawned = 0;          // how many enemies have come so far (spawnAI)
     this.bullets = [];
     this.thrown = []; this.clouds = []; this.blind = null;   // throw.js
     this.containers = [];
@@ -278,11 +279,13 @@ export class Raid {
       owner, life: 1.2, range: wd.range || 900, travel: 0, color: ammo.tracer || '#ffe9b0', wclass: wd.wclass, whizzed: false });
   }
 
+  /** The next enemy. Everybody has a number, n, in the order they come, and what he carries is rolled from the row of that number: whoever comes fifth is the same man, however the raid has gone until then. */
   spawnAI(faction, x, y, info = {}) {
     const p = this.map.nearestFree(x, y, 5);
     if (!p) return null;
+    const n = ++this.spawned, own = rowOf(this.seed, n);
     let lo = null;
-    try { lo = rollLoadout(info.role === 'guard' ? 'guard' : faction, this.rng, { map: this.map.id }); } catch (e) { console.error(e); }
+    try { lo = rollLoadout(info.role === 'guard' ? 'guard' : faction, own, { map: this.map.id }); } catch (e) { console.error(e); }
     lo = lo || {};
     const inv = { primary: lo.primary || null, secondary: lo.secondary || null, armor: lo.armor || null, helmet: lo.helmet || null, aux: lo.aux || null,
       rig: lo.rig || null, backpack: lo.backpack || null, pockets: makeGrid(4, 1, 'pockets'), pouch: null, carry: [] };
@@ -291,7 +294,8 @@ export class Raid {
       if (!autoPlaceAny([inv.rig && inv.rig.g, inv.backpack && inv.backpack.g, inv.pockets].filter(Boolean), it)) inv.carry.push(it);
     }
     const boss = faction === 'boss' && this.map.def.boss;
-    const a = new Actor({ kind: 'ai', faction, name: boss?.name, x: p[0], y: p[1], inv, face: this.rng() * Math.PI * 2 });
+    const a = new Actor({ kind: 'ai', faction, name: boss?.name, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
+    a.n = n;
     if (boss) a.bossMap = this.map.id;
     a.infiniteAmmo = true;
     this.actors.push(a);

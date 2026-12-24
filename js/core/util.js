@@ -46,6 +46,12 @@ export function makeRng(seed) {
   return rng;
 }
 
+/**
+ * The own row of the nth thing of a raid: it hangs on the seed and on n alone, never on what has been rolled before. So it is the
+ * same on every page of a raid that several people play, and nobody's luck moves anybody else's.
+ */
+export const rowOf = (seed, n) => makeRng((seed ^ Math.imul(n, 0x9e3779b1)) >>> 0);
+
 let _uid = 0;
 /** Short unique id (unique within a session; prefixed with a time-based salt for saves). */
 const _salt = (Date.now() % 1679616).toString(36);
