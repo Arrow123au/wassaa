@@ -47,7 +47,7 @@ test('more people meet more enemies in the world that is there for one', () => {
 
 test('a walk and a raid alone have nothing of it', () => {
   const one = start('port', 11), walk = start('port', 11, { party: 4, trial: true });
-  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, RAID.strayCap]);
+  for (const r of [one, walk]) assert.deepEqual([r.co, r.more, r.strayCap], [false, { strays: 0, rivals: 0, wave: 1, boss: 1, guard: 1 }, r.map.def.strayCap ?? RAID.strayCap]);
   assert.equal(worldHash(one), worldHash(walk));
   one.state = 'play'; one.end('extracted', one.extracts[0]);
   for (const k of ['party', 'assists', 'near', 'helps', 'downs', 'home']) assert.ok(!(k in one.result), k);
@@ -59,11 +59,11 @@ test('they come more often, and a second rival with them', () => {
     let last = r.nextReinforce;
     r.actors = r.actors.filter((a) => a.kind === 'player'); r.player.god = true;
     for (let i = 0; i < 480 / 0.1; i++) { r.t += 0.1; r.timeLeft = r.timeLimit - r.t; r.updateReinforcements(); for (const a of r.actors) if (a.kind === 'ai' && a.faction === 'stray') a.dead = true; if (r.nextReinforce !== last) { at.push(r.nextReinforce - last); last = r.nextReinforce; } }
-    return { gap: at.reduce((a, b) => a + b, 0) / at.length, rivals: r.countAlive('rival'), n: r.spawned - r.settled };
+    return { gap: at.reduce((a, b) => a + b, 0) / at.length, rivals: r.countAlive('rival'), most: Math.min(at.length, (r.map.def.rivals || 1) + (n > 1 ? COOP.rivals[n] : 0)), n: r.spawned - r.settled };
   };
   const [a, d] = [waves(1), waves(4)];
   assert.ok(d.gap > a.gap * COOP.wave[4] * 0.8 && d.gap < a.gap * COOP.wave[4] * 1.2, `${a.gap.toFixed(0)} s alone, ${d.gap.toFixed(0)} s with four`);
-  assert.deepEqual([a.rivals, d.rivals], [1, 1 + COOP.rivals[4]]); assert.ok(d.n > a.n);
+  assert.deepEqual([a.rivals, d.rivals], [a.most, d.most], 'one with every wave, until there are as many as the map keeps up'); assert.ok(d.rivals > a.rivals && d.n > a.n);
 });
 
 test('with every wave comes a patrol of wardens: together, from out of sight, to make its round where one of the people is', () => {

@@ -149,6 +149,11 @@ test('it is a lesson in 手当て, once for each of them', () => {
 // ------------------------------------------------------------------ several pages
 /** Beside each other, away from the entry's exits, and everybody has heard of everybody. */
 const beside = (w, d = 40) => { const { x, y } = w.pages[0].raid.player; w.pages.forEach((p, i) => { if (i) w.put(i, x + d * i, y); }); w.run(2.5); };
+/** The nearest place with open ground to its right, whatever the map looks like. */
+const open = ({ map, player: { x, y } }) => {
+  const tx = Math.floor(x / T), ty = Math.floor(y / T), free = (i, j) => [-1, 0, 1].every((v) => [-2, -1, 0, 1, 2, 3, 4, 5].every((u) => map.walkable(i + u, j + v)));
+  for (let r = 0; r < 40; r++) for (let i = tx - r; i <= tx + r; i++) for (let j = ty - r; j <= ty + r; j++) if (Math.max(Math.abs(i - tx), Math.abs(j - ty)) === r && free(i, j)) return [(i + 0.5) * T, (j + 0.5) * T];
+};
 const fall = (w, me) => { const p = w.pages[me]; w.page = p; strike(p.raid); w.page = null; return p.raid; };
 
 test('over the line: he falls, I see it, I help him, he stands', () => {
@@ -304,7 +309,7 @@ test('over the line: where the enemies are thought for, too, nobody turns on him
 
 test('over the line: he goes on crawling until he sees that he is being helped, and that does not take him out of reach', () => {
   for (const net of [{}, SLOW]) for (const d of [30, 44]) {
-    const w = pages(2, { calm: true, net, seed: 8 }), [a, b] = w.pages; beside(w, d); fall(w, 1); b.input.state.move = { x: 1, y: 0 };      // (open ground to his right)
+    const w = pages(2, { calm: true, net, seed: 8 }), [a, b] = w.pages; w.put(0, ...open(a.raid)); beside(w, d); fall(w, 1); b.input.state.move = { x: 1, y: 0 };
     w.until(() => w.mate(0, 1).down, 3); const { x } = w.mate(0, 1); w.put(0, x - d, a.raid.player.y); w.run(0.1); a.input.press('interact'); w.run(0.1); assert.ok(a.raid.helping, 'from ' + d);
     const from = b.raid.player.x; assert.ok(w.until(() => isUp(w, 1), 8) !== null, `from ${d} px, ${net.latency || 80} ms`); assert.ok(b.raid.player.x - from > 5, 'he did crawl');
     assert.equal(w.log.filter((l) => l.me === 0 && l.k === 'help' && l.phase === 'cancel').length, 0);
