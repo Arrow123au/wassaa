@@ -106,6 +106,9 @@ test('nobody is believed who cannot have done it', () => {
   a.doing = 'help'; run(D.help / 2 + 0.1); a.doing = ''; assert.ok(!helped(r, p) && !helped(r, {}) && !helped(r, null));
   for (const [k, v] of [['down', true], ['dead', true], ['away', true], ['left', true], ['x', p.x + 97]]) { const was = a[k]; a[k] = v; assert.ok(!helped(r, a), k); a[k] = was; }
   assert.ok(helped(r, a)); assert.ok(!helped(r, a), 'once');
+  for (const k of ['down', 'dead', 'away']) {   // … but whoever has fallen in the moment in which he says it has done it, if he was at work until then
+    const h = one(3), [c] = h.mates; c.x = h.p.x + 30; c.y = h.p.y; strike(h.r); h.run(3); c.doing = 'help'; h.run(D.help - 1.5); c[k] = true; assert.ok(helped(h.r, c), k); assert.ok(!h.p.down);
+  }
 });
 
 test('giving up', () => {
@@ -191,6 +194,31 @@ test('over the line: he falls just after he has helped somebody: that one can co
   const g = one(2); g.mates[0].down = true; g.mates[0].raised = 2; strike(g.r); g.run(1); assert.ok(g.p.down); g.run(1.2); assert.ok(g.p.dead, 'but he did not get up');
 });
 
+test('over the line: the helper falls in the last second of his work: he had done it, and one of the two is up. Before that both are dead', () => {
+  for (const third of [false, true]) for (const [t, done] of [[D.help - 1.3, false], [D.help - 0.9, true], [D.help - 0.1, true]]) {
+    const w = pages(2, { calm: true }), [a, b] = w.pages; beside(w); if (third) a.raid.stats.downs = D.times; fall(w, 1); assert.ok(begins(w, 0, 1));
+    assert.ok(w.until(() => a.raid.helping.t > t - 0.05, 6) !== null); fall(w, 0); w.run(1.5);
+    assert.deepEqual([isUp(w, 1), b.raid.player.dead, lies(w, 0), a.raid.player.dead], [done, !done, done && !third, !done || third], `${t} s, ${third ? 'and it was his third time' : ''}`);
+  }
+});
+
+test('over the line: two help him, and both fall right after it: what each of them has done is remembered', () => {
+  const w = pages(4, { calm: true }), [a, b, c, d] = w.pages; beside(w, 24); w.put(3, a.raid.player.x + 400, a.raid.player.y); w.run(1); fall(w, 0); assert.ok(begins(w, 1, 0)); w.run(2); assert.ok(begins(w, 2, 0)); w.run(1); fall(w, 1); assert.ok(lies(w, 1));
+  assert.ok(w.until(() => c.raid.helping.t > D.help - 0.25, 6) !== null); Object.assign(a.room.net, { stall: 1, stallMs: 1000 }); w.run(0.15); a.room.net.stall = 0; w.until(() => !c.raid.helping, 1); fall(w, 2); d.raid.end('extracted', d.raid.extracts[0]);
+  w.run(2.5); assert.ok(isUp(w, 0)); assert.ok(lies(w, 1) && lies(w, 2));
+});
+
+test('over the line: all of them lie there as he sees it, but one has just been helped up: he waits for the word of it', () => {
+  for (const cut of [false, true]) {
+    const w = pages(3, { calm: true }), [a, b, c] = w.pages; beside(w); w.put(0, b.raid.player.x + 200, b.raid.player.y); w.run(1); fall(w, 0); fall(w, 1); assert.ok(begins(w, 2, 1));
+    assert.ok(w.until(() => c.raid.helping.t > D.help - 0.3, 6) !== null); if (cut) a.room.cut(true);
+    w.until(() => isUp(w, 1), 2); fall(w, 2); if (cut) { w.run(1.5); a.room.cut(false); } w.run(2.5);
+    assert.ok(isUp(w, 1)); assert.ok(lies(w, 0), 'he is not dead'); assert.ok(lies(w, 2)); fall(w, 1); w.run(4); assert.ok(w.pages.every((p) => p.raid.player.dead), 'and now it is over for all of them');
+  }
+  // … and whoever is hit in that moment goes down and is not dead at once
+  const g = one(3); for (const a of g.mates) a.down = true; strike(g.r); assert.ok(g.p.down); g.run(1); g.mates[0].down = false; g.run(3); assert.ok(g.p.down); g.mates[0].down = true; g.run(2.9); assert.ok(g.p.down); g.run(0.2); assert.ok(g.p.dead);
+});
+
 test('over the line: his last words come all at once: what he had done before he fell counts', () => {
   for (const what of ['down', 'dead', 'away']) for (const after of [0.05, 0.15, 0.3]) {
     const w = pages(3, { calm: true }), [a, b, c] = w.pages; beside(w); w.put(2, a.raid.player.x + 400, a.raid.player.y); w.run(1); if (what === 'dead') a.raid.stats.downs = D.times;
@@ -224,8 +252,8 @@ test('whoever presses twice in his hurry has pressed once', () => {
 
 test('two lie beside each other, and one is helped: the time of both stands still, but only one is told that it is about him', () => {
   const { r, p, mates: [a, b], run, input } = one(3); strike(r); b.down = true; b.x = p.x + 40; b.y = p.y; a.x = p.x + 60; a.y = p.y; a.doing = 'help';
-  run(1); near(downLeft(r), D.s, 0.1); assert.equal(r.lying.by, null); const { x } = p; input.state.move.x = -1; run(1); assert.ok(p.x < x - 20, 'he can still crawl'); input.state.move.x = 0;
-  a.x = p.x + 10; run(0.1); assert.equal(r.lying.by, a);
+  const { x } = p; input.state.move.x = -1; run(1); near(downLeft(r), D.s, 0.1); near(p.x, x, 2); assert.deepEqual([r.lying.by, r.lying.near], [null, a], 'and nobody crawls away from him: who is meant is only a guess');
+  a.x = p.x + 10; run(0.1); assert.equal(r.lying.by, a); a.doing = ''; run(1); assert.ok(p.x < x - 20); assert.deepEqual([r.lying.by, r.lying.near], [null, null]);
 });
 
 test('whoever helps in an exit does not go home in the middle of it', () => {
