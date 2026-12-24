@@ -25,6 +25,8 @@ const LOOKS = ['patrol', 'suspicious', 'search', 'combat'], ALERT = [0, 0.4, 0.6
 const STAGES = ['idle', 'receiving', 'located'];
 const RISE = 1.5, AGAIN = 3, INSIST = 2;                         // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
                                                                  // more what is open here only; until I believe somebody who by my picture does not stand at it
+/** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements). Twice that, for hosts who take turns have each a clock. */
+const most = (raid) => raid.settled + 2 * (1 + (raid.map.def.wave || [1, 2])[1]) * Math.ceil((raid.t + 30) / RAID.reinforceEvery[0]);
 
 /** What sort of man a number stands for, where he came after the start: 3 bits. All that Raid.spawnAI can be asked for, the common ones first. */
 const SORTS = [
@@ -194,12 +196,13 @@ export class World {
     const { raid } = this, s = f?.state || null; let a = raid.enemies[i], who = null;
     if (f?.gone) { this.risen[i] = null; this.gone(i, a, f); return; }
     if (!s) { if (a && !a.dead) a.showAt(raid, place(a.x, a.y, a.aim, a.face, 'stand'), dt); return; }
+    if (!a && i >= most(raid)) return;
     const fresh = s !== this.news[i];
     this.news[i] = s;
     if (a && i >= raid.settled && f.kind !== null && sortOf(a) !== f.kind) { this.leave(a); a = null; }     // I had let in another one under this number
     else if (a?.dead) {
       if (!a.left && (!fresh || raid.t - (this.risen[i] ??= raid.t) < RISE)) return;                       // (his death may have been told a moment before the world without him)
-      who = [a.faction, a.info]; this.leave(a); a = null;
+      who = [a.faction, a.loot ? { ...a.info, remains: a.loot } : a.info]; this.leave(a); a = null;      // (what has been taken from him is gone)
     }
     if (!a) {
       who ??= f.kind === null ? null : newcomer(raid, f.kind, f.x, f.y);
@@ -244,7 +247,7 @@ export class World {
   /** He is dead where the host is, or has left the map. Of one who has never been seen here only that is kept, and the place if it is known. */
   gone(i, a, f) {
     const { raid } = this, out = f.gone === 'out';
-    if (a && out) { if (!a.left) this.leave(a); } else if (a) raid.kill(a, null, true); else if (f.kind !== null) {
+    if (a && out) { if (!a.left) this.leave(a); } else if (a) raid.kill(a, null, true); else if (f.kind !== null && i < most(raid)) {
       const [x, y] = this.fell[i] || raid.start, who = newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
       if (body) raid.kill(body, null, true); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
       raid.spawned = raid.enemies.length;
@@ -279,18 +282,18 @@ export class World {
     }
   }
 
-  /** One of the others has opened something. Whose work it was is said once, also when the host has said before that it is open. */
+  /**
+   * One of the others says that something is open. If he stands at it, as far as I can see, it is his work, and that is said once, also when the host
+   * has said before that it is open. If not, he has to say it again after a while (apply): then it is open, but whoever has done it.
+   */
   opened(e) {
-    const n = e.type === 'pay' ? e.exit : e.n, x = this.things.find((k) => k.type === e.type && k.n === n), by = this.raid.party[e.seat];
+    const { t, party } = this.raid, n = e.type === 'pay' ? e.exit : e.n, x = this.things.find((k) => k.type === e.type && k.n === n), by = party[e.seat];
     if (!x || !by || e.open === false) return;
-    if (!x.is()) { if (!this.stands(by, x, e.ago)) return; x.open(by, e.ago); }
-    if (!x.known && e.ago < 8) emit('mate', { ...x.mate, a: by });
+    const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
+    if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, e.ago);
+    if (!his || x.known) return;
     x.known = true;
-  }
-  /** Is he there, as far as I can see? Who says it again after a while is believed: then it is my picture of him that is wrong. */
-  stands(by, x, ago) {
-    const { t } = this.raid;
-    return Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, ago)) || t - (x.claim ??= t) >= INSIST;
+    if (e.ago < 8) emit('mate', { ...x.mate, a: by });
   }
 
   /** Once for everybody, and he lies where he lies on the other pages. The word of the last host still counts when I have taken over. */
