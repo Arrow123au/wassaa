@@ -58,7 +58,7 @@ export function widen(base) {
     [[126,3],[181,49],[180,100],[149,146],[118,149],[67,149],[3,104]],
     [
       ['lifeboat','油槽船の救命艇',[177,132,5,4],'always'],
-      ['hillpath','社宅裏の山道',[1,143,4,5],'chance',{ p:.5 }],
+      ['hillpath','社宅裏の山道',[1,122,4,5],'chance',{ p:.5 }],
       ['railcar','構内の軌道車',[178,60,4,5],'switch',{ switchId:'sw_turbine', delay:50 }],
     ],
     { id:'sw_turbine', name:'発電機の起動盤', x:126, y:54 },
@@ -283,7 +283,7 @@ function foam({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
     X:[[82,126],[86,139],[55,138]], W:[[71,123],[81,141]], K:[[74,129]], S:[[86,134]], B:[[74,139]],
   });
   lamp(55,126,'w'); lamp(65,130,'s'); lamp(81,125,'s');
-  patrol([[60,134,2]],[[82,131]]);
+  patrol([[60,134,2]],[[84,134]]);
 }
 
 // J. Two 17-tile sections, separated by a six-tile break. Reach tank no. 4 behind the
@@ -314,6 +314,9 @@ function sunken({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
   prop('diesel',157,117,2,4,'c');
   decal('number',161,110,5,6);
   for (const [x,y] of [[169,110],[170,110],[171,111],[171,112],[171,113],[170,114]]) prop('drum',x,y,1,1,'c');
+
+  // The roof of the winch shed covers the stores below the tanker landing.
+  fill(148,130,11,5,'_'); decal('boatHouse',148,130,11,5);
 
   // The torn centre leaves both the fore and aft openings visible from the shoal.
   scatter({
@@ -353,7 +356,7 @@ function intake({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
     F:[[114,125]], B:[[109,136],[133,135]],
   });
   lamp(106,123,'w'); lamp(115,124,'e'); lamp(129,135,'s');
-  patrol([[126,132,2]],[],[[135,136]]);
+  patrol([[119,130,2]],[],[[135,136]]);
 }
 
 // Break up straight sightlines on the approaches, leaving the valves and bridges clear.

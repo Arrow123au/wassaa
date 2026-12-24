@@ -199,6 +199,32 @@ function lamp(g, w, h, p) {
 }
 
 const SURFACE = {
+  // Shadow of the open sides of the boat shed. The hoist follows twin rails
+  // down the centre. Keep all markings off the crates and load-bearing piers.
+  boatHouse(g, w, h, p, def) {
+    g.beginPath();
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+      if ('_='.includes(def.rows[p.y + y][p.x + x])) g.rect(x * 32, y * 32, 32, 32);
+    }
+    g.clip();
+    if (h > w) { g.translate(w, 0); g.rotate(Math.PI / 2); [w, h] = [h, w]; }
+    rect(g, 0, 0, w, h, '#12242336');
+    for (let x = 0; x < w; x += 64) {
+      line(g, '#05151bb0', 6, x, 8, x + 14, h - 8);
+      line(g, '#11212450', 2, x + 16, 8, x + 76, h - 8);
+    }
+    for (const y of [8, h - 12]) {
+      rect(g, 0, y, w, 5, '#47493e');
+      for (let x = 9; x < w; x += 21) line(g, '#c69e5c', 3, x - 6, y + 5, x, y);
+    }
+    for (const y of [h / 2 - 16, h / 2 + 16]) {
+      rect(g, 12, y, w - 24, 5, DARK); rect(g, 12, y, w - 24, 2, '#828d83');
+      for (let x = 21; x < w - 15; x += 24) disc(g, x, y + 1, 1.7, CHALK);
+    }
+    rect(g, w * .63 - 4, h / 2 - 19, 8, 41, DARK);
+    flange(g, w * .63, h / 2, 11, GOLD);
+  },
+
   canal(g, w, h) {
     for (const x of [5, w - 8]) {
       rect(g, x, 0, 4, h, '#ccaf77'); rect(g, x + 4, 0, 2, h, DARK);
