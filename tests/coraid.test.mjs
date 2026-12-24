@@ -161,6 +161,16 @@ test('whoever begins a moment later stands at the entry until then, and is in ti
   assert.ok(w.pages.every((p) => p.co.others.every((o) => o.m.state)));
 });
 
+test('what is late while the raid still loads is soon made up for: the words of the others, and my own clock', () => {
+  for (const net of [{ latency: 90, jitter: 10 }, { latency: 250, jitter: 40, loss: 0.02 }]) {
+    const w = walk(2, { net }), [, b] = w.pages, { link } = b.co, { play } = link.mates[0], { post } = w.bus, wait = [];
+    w.bus.post = (m) => { wait.push(m); if (w.now() > 0.6) for (const x of wait.splice(0)) post(x); };       // both pages are busy with their first pictures, and what they say and hear waits
+    w.run(0.05); b.on = false; w.run(1); b.on = true;
+    w.run(2); assert.ok(play.lag - play.best < 0.3 && Math.abs(b.raid.t - link.raidTime) < 0.15, `later than the line needs by ${play.lag - play.best}, his clock by ${b.raid.t - link.raidTime}`);
+    const r = look(w, 4); assert.ok(r.jumps === 0 && median(r.now, 0.95) < (net.latency > 200 ? 120 : 60), 'from where he is now ' + median(r.now, 0.95));
+  }
+});
+
 test('where a door is still closed here he does not stand in it for ever', () => {
   const w = walk(2, { bots: false, net: { latency: 60 } }), [a] = w.pages;
   w.run(1);

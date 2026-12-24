@@ -34,6 +34,7 @@ const STALE = 0.6;                                               // s without ne
 const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
 const REACH = 64;                                                // px: a throw begins at most 2 m from the one who throws
 const NAP = 2000;                                                // ms of the day between two frames: the page has slept, even if nobody has said so
+const WARM = 24;                                                 // messages, two seconds: the first pictures of a raid take long to draw, on his page and on mine, and what he says meanwhile comes late
 const SKILL = [1, 0.95, 0.8];                                    // Actor.aiSkill, as it travels (main.js gentle())
 /** My noises that nobody else can know of, and how far each can reach. Steps, shots, throws and what they hit are made anew on the other pages. */
 const NOISES = [['loot', NOISE.search], ['force', NOISE.force], ['reload', NOISE.reload], ['heal', NOISE.heal]];
@@ -165,6 +166,7 @@ export class CoRaid {
     const { raid, link } = this;
     if (this.date() - this.day > NAP && !this.away) this.hide(false);
     if (this.using !== (this.given || parts)) this.attach();
+    for (const o of this.others) if (o.n < WARM) this.warm(o);
     const news = link.frame(), now = link.now;
     if (now - this.before > 1) this.listen(now);
     for (const e of news) if (e.type === 'role') this.role(e.state);
@@ -190,10 +192,10 @@ export class CoRaid {
     emit('mate', { phase: state === 'cut' ? 'cut' : this.alone ? 'solo' : 'joined' });
   }
 
-  /** The clock of a guest goes with the host's as it is shown here, a little faster or slower; only a wholly wrong one is set. */
+  /** The clock of a guest goes with the host's as it is shown here, a little faster or slower. Only a wholly wrong one is set, or one that has stood while the raid was still loading. */
   follow(now) {
     const { raid, link } = this, { seat } = link, off = seat.state === 'follow' && link.raidTime !== null && now - link.mates[seat.host].heard < STALE ? link.raidTime - raid.t : 0;
-    if (Math.abs(off) > APART) { raid.t += off; raid.pace = 1; } else raid.pace = 1 + clamp(off * 0.5, -DRIFT, DRIFT);
+    if (Math.abs(off) > APART || (off > DRIFT && this.others.find((o) => o.a.seat === seat.host).n < WARM)) { raid.t += off; raid.pace = 1; } else raid.pace = 1 + clamp(off * 0.5, -DRIFT, DRIFT);
   }
 
   // ---------------------------------------------------------------- the others
@@ -227,6 +229,13 @@ export class CoRaid {
   leave({ a }, how) { a.left = true; a.gone = how; a.doing = ''; a.down = false; a.silent = 0; }
   /** Is anybody else left in the raid? That nobody is, is said once. */
   anybody() { if (!this.empty && !this.others.some(inRaid)) { this.empty = true; emit('mate', { phase: 'alone' }); } }
+
+  /** What comes late in the first moments says nothing about the line, but link.js would remember it for eight seconds and show him half a second late for
+   *  as long. So it is forgotten, and as long as he has not gone anywhere his clock is set to what it should be: nobody can see that. */
+  warm({ a, m: { last, play } }) {
+    play.heard.splice(0, play.heard.length - 5);
+    if (last && play.lag > play.want && Math.hypot(last.x - a.x, last.y - a.y) < 1) play.lag = play.want;
+  }
 
   /** Brings his figure to where the line shows him, on a way that he can have gone, and gives it what he wears and does. */
   show(o, dt) {
