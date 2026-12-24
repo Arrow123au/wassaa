@@ -64,7 +64,7 @@ function walker(clock, go) {
  *  may be taken along to this, and to nothing else (walk: fair). */
 function agree(p) {
   const { lobby } = p, v = p.view(), was = p.yes;
-  if (v.ready && !v.lead) return true;                           // he has said it already
+  if (!v.lead && (v.ready || lobby.test)) return true;           // he has said it already
   p.yes = { map: v.map, trial: v.trial, lead: v.lead, save: p.save };
   const ok = v.lead ? lobby.go() : (lobby.ready(true, v.map, v.trial), !!(lobby.self.r || lobby.test));
   if (!ok) p.yes = was;
