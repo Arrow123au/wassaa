@@ -116,7 +116,7 @@ const thingOf = (e) => { const t = e.phase === 'switch' ? e.s : e.phase === 'pay
 
 function happened(e) {
   if (!raid || !e) return;
-  if (e.phase === 'cut') { cutT = Math.max(cutT, 4); setCut(true); return; }
+  if (e.phase === 'cut') { cutT = Math.max(cutT, 4); setCut(!raid.lying); return; }
   if (e.phase === 'joined' || e.phase === 'solo' || e.phase === 'alone') { ofLine(e.phase); return; }
   const m = mates.find((q) => q.a === e.a), say = SAY[e.phase];
   if (!m || !say) return;
@@ -155,7 +155,7 @@ function setCut(yes) {
 function updateLine(dt) {
   const l = raid.line;
   if (cutT > 0) cutT -= dt;
-  if (l || cutOn) setCut((l && l.state === 'cut') || cutT > 0);
+  if (l || cutOn || cutT > 0) setCut(((l && l.state === 'cut') || cutT > 0) && !raid.lying);      // (on the ground the card says it: downui.js)
   if (l && l.state === 'alone' && !aloneT) aloneT = 0.01;
   const b = !l || l.state === 'alone' ? '' : l.state === 'cut' ? 'cut' : l.rtt > GOOD.slow ? 'n1' : l.rtt > GOOD.rtt ? 'n2' : 'n3';        // the words after a walk say the same (coopui.js)
   if (b === bars) return;
@@ -166,7 +166,7 @@ function updateLine(dt) {
 
 /* ------------------------------------------------------------------------------------------------ list */
 /** About the width of a name in the type of the tags. */
-const wordW = (s) => { let n = 0; for (const c of s) n += c < '\u0100' ? 7 : 12.5; return n; };
+const wordW = (s) => { let n = 0; for (const c of s) n += c >= '\u0100' ? 12.5 : 'MWm@%'.includes(c) ? 10.4 : c < 'a' ? 8.4 : 7; return n; };
 
 function updateRow(m, p) {
   const a = m.a, st = stateOf(m), nick = callName(a);
@@ -292,11 +292,11 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
   return back >= 0 && spot(side, back) >= 0;
 }
 
-/** Is (x, y) → AT far enough from the runner, and free for the small pin of whoever lies there? */
+/** Is (x, y) → AT free for the small pin of whoever lies there, and not on the runner? (nearer to him than any other: it is this or nothing) */
 function fits(m, x, y) {
   AT[0] = x; AT[1] = y;
   const dx = AT[0] - WAY[1], dy = AT[1] - WAY[2];
-  return dx * dx + dy * dy >= PIN_NEAR * PIN_NEAR && !blocked(m, DOWN_BARE, DOWN_BARE);
+  return dx * dx + dy * dy >= 60 * 60 && !blocked(m, DOWN_BARE, DOWN_BARE);
 }
 /**
  * For whoever lies there, when there is no room anywhere on the way to him: the free place nearest to where that way leaves the picture, wherever it is,

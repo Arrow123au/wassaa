@@ -60,7 +60,7 @@ const at = await a.evaluate(() => {
 for (const [i, p] of pages.entries()) await p.evaluate(([x, y]) => {
   const r = window.__fog.G.raid; r.actors = r.actors.filter((q) => q.kind === 'player'); r.nextReinforce = r.supplyDropAt = 1e9; Object.assign(r.player, { x: x * 32 + 16, y: y * 32 + 16, vx: 0, vy: 0 });
 }, [at[0] + (i ? 9 : 1), at[1]]);
-await a.waitForTimeout(1200);
+for (const p of pages) await p.waitForFunction((d) => { const r = window.__fog.G.raid, o = r.party.find((q) => q.remote); return Math.abs(Math.abs(o.x - r.player.x) - d) < 1; }, 8 * T);      // each of them sees where the other one stands now
 
 /** What stands on his screen about it, and how it is with him. */
 const now = (p) => p.evaluate(() => {

@@ -30,7 +30,7 @@ const ARROW = '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>';
 
 let raid = null, env = null, el = null, bound = false;
 let down = false, helper = null;                          // I lie there; who has helped me up
-let said = '', bar = -1, secs = -1, late = null, near, metres = -1, rot = -1, outOn = null, moved = 0, wordOn = null;
+let said = '', still = false, bar = -1, secs = -1, late = null, near, metres = -1, rot = -1, outOn = null, moved = 0, wordOn = null;
 let slowT = 0, askT = 0, dlg = null;                      // dlg: the question whether to give up, while it is open
 const box = { x0: 0, y0: 0, x1: 0, y1: 0 }, wordBox = { x0: 0, y0: 0, x1: 0, y1: 0 };      // of the card and of the word at the stick, in px of the page
 
@@ -53,7 +53,7 @@ function build() {
 /* ------------------------------------------------------------------------------------------------ down, and up again */
 function fall() {
   down = true; helper = null;
-  said = ''; bar = secs = metres = rot = -1; late = outOn = wordOn = null; near = undefined; moved = slowT = askT = 0;
+  said = ''; still = false; bar = secs = metres = rot = -1; late = outOn = wordOn = null; near = undefined; moved = slowT = askT = 0;
   show(el.card, true);
   el.tint.classList.add('on');
   env.fell(true);
@@ -92,14 +92,14 @@ function closeAsk() {
 }
 
 /* ------------------------------------------------------------------------------------------------ the card */
-/** What there is to say, and whether his time runs: somebody helps him; all of them lie there; nobody can come because of the line; or it runs. */
+/** What there is to say, and whether his time runs: somebody helps him; all of them lie there; nobody can come because of my line, or of theirs; or it runs. */
 function words(l) {
-  const st = l.by ? 'help' + l.by.seat : l.lost > GAP ? 'lost' : l.none > GAP ? 'wait' : 'time';
+  const st = l.by ? 'help' + l.by.seat : l.lost > GAP ? 'lost' : !(l.none > GAP) ? 'time' : raid.line?.state === 'cut' ? 'cut' : 'wait';
   if (st === said) return;
-  said = st;
-  el.card.classList.toggle('help', !!l.by); el.card.classList.toggle('still', st === 'wait');
+  said = st; still = st === 'wait' || st === 'cut';
+  el.card.classList.toggle('help', !!l.by); el.card.classList.toggle('still', still);
   el.t.innerHTML = l.by ? '<span><bdi>' + esc(callName(l.by)) + '</bdi>が</span><span>助けている…</span>' : '倒れた';
-  el.w.innerHTML = l.by ? 'そのまま待つ' : phrase(st === 'lost' ? '起きている|仲間がいない' : st === 'wait' ? '仲間が戻るのを|待つ' : '仲間を待つ');
+  el.w.innerHTML = l.by ? 'そのまま待つ' : phrase({ lost: '起きている|仲間がいない', cut: 'つなぎ|直している…', wait: '仲間が戻るのを|待つ' }[st] || '仲間を待つ');
   el.u.textContent = l.by ? 'あと' : '残り';
   show(el.left, st !== 'lost');
   el.card.setAttribute('aria-label', el.t.textContent + '。' + el.w.textContent);
@@ -121,7 +121,7 @@ function nearest(l) {
   const p = raid.player;
   let a = null, d = Infinity;
   if (!l.by) for (const o of raid.party) if (canCome(o)) { const q = dist2(o.x, o.y, p.x, p.y); if (q < d) { d = q; a = o; } }
-  const who = a || (said === 'wait' ? 'still' : '');
+  const who = a || (still ? 'still' : '');
   if (who !== near) {
     near = who; metres = rot = -1;
     el.who.className = 'hd-who' + (a ? '' : who ? ' word' : ' none');

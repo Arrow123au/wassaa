@@ -590,7 +590,10 @@ function syncLayout(force) {
   if (mine) {
     LZ.bB = low;
     if (portrait || h / 2 - 34 - colTop >= 100) colMax = Math.min(colMax, h / 2 - 34);
-    else { colW = Math.min(colW, w / 2 - sf.l - 56); colDx = -44 - colW / 2; }      // no room for a message and two lines between the clock and me: they stand beside me
+    else {      // no room for a message and two lines between the clock and me: they stand beside me, on the side where the stick is not
+      const m = tm && L.hints.move, k = m && m.x < w / 2 ? 1 : -1;
+      colW = Math.min(colW, w / 2 - (k > 0 ? sf.r : sf.l) - 56); colDx = k * (44 + colW / 2);
+    }
   }
   // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock
   if (helpUp && !portrait && h < 500) exR = 32;

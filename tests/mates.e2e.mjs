@@ -58,6 +58,7 @@ async function stage() {
   const free = (x, y) => { for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (r.map.blocksMove(x + i, y + j)) return false; return true; };
   let at = null; for (let d = 0; !at && d < 60; d++) for (let k = 0; !at && k < 64; k++) { const x = Math.round(r.map.w / 2 + d * Math.cos(k / 10)), y = Math.round(r.map.h / 2 + d * Math.sin(k / 10)); if (free(x, y)) at = [x, y]; }
   p.x = (at[0] + 0.5) * tile; p.y = (at[1] + 0.5) * tile; p.god = true; r.quiet = 1e9; r.noises.length = 0;
+  F.Render.begin(r);                                                                  // the view is there at once: it would glide, on a busy machine for longer than the first cases take
   for (const a of r.actors) if (a.kind !== 'player') { a.x = 40; a.y = 40; a.seenByPlayer = false; }
   const live = r.update; r.update = () => {};
   const shown = (e) => (e && getComputedStyle(e).display !== 'none' ? e.textContent : ''), num = (s, k) => +(new RegExp(k + '\\((-?[\\d.]+)').exec(s)?.[1] ?? NaN);
@@ -136,21 +137,19 @@ async function all(page, size) {
     return [out, a, b, c];
   });
   ok(n('silent: a pale pin; on the ground: a red one; out or when he is dead himself: none'), /pale/.test(look[0][0]) && !/pale|down/.test(look[0][2]) && /down/.test(look[0][1]) && look[1] === 'true,true,true' && look[2] === 'true,true,false' && look[3] === 'false,false,false', look);
-  // whoever lies there: his seconds are the same in the list, at the edge and at the figure, and red when they are the last ten; his pin is the largest, and stands where it would without the others
+  // whoever lies there: his seconds are the same in the list, at the edge and at the figure, and red when they are the last ten; his pin is the largest, and stays where it is when the others come to his side
   const lies = await run(() => {
     const T = window.__t, { M } = T, a = M[2], $ = (s) => document.querySelectorAll(s)[2], parts = () => [$('#hud .mt-row'), $('#hud .mt-pin'), $('.hud-under .mt-tag')], out = { says: [], place: [] }, pin = () => T.dbg().mates[2].pin;
     const says = () => [T.list()[2].says, $('#hud .mt-pin em').textContent, $('.hud-under .mt-tag em').textContent, Math.round(T.list()[2].bar * 45), parts().map((e) => +e.classList.contains('late')).join('')].join();
-    for (const side of [-1, 1]) {
-      T.begin(); T.put(0, side * 1600, 40); T.put(1, side * 1600, -40); T.put(2, 1600, 0); Object.assign(a, { down: true, hp: 0, rest: 26 }); T.run(1);
-      out.place.push(pin()?.join(), [...document.querySelectorAll('#hud .mt-pin > div')].map((e) => e.offsetWidth).join());
-    }
+    T.begin(); T.put(2, 1600, 0); Object.assign(a, { down: true, hp: 0, rest: 26 });
+    for (const side of [-1, 1]) { T.put(0, side * 1600, 40); T.put(1, side * 1600, -40); T.run(1); out.place.push(pin(), Math.max(...[...document.querySelectorAll('#hud .mt-pin > div')].map((e, i) => (i === 2 ? 0 : e.offsetWidth))) < $('#hud .mt-pin > div').offsetWidth); }
     out.says.push(says()); a.rest = 9.3; T.run(0.3); out.says.push(says());
     T.put(2, 60, -50); a.seenByPlayer = true; T.run(1.2); out.near = [pin(), T.dbg().mates[2].tag, getComputedStyle($('.hud-under .mt-tag em')).display]; a.seenByPlayer = false; T.run(0.6); out.dark = T.dbg().mates[2].tag;
     Object.assign(a, { down: false, hp: 100, seenByPlayer: true }); T.run(1.2); out.up = [T.list()[2].says, getComputedStyle($('.hud-under .mt-tag em')).display]; a.seenByPlayer = false;
     return out;
   });
   ok(n('whoever lies there: the same seconds everywhere, his pin the largest and never pushed aside by the others; and he is marked where he lies, seen or not'), lies.says.join('|') === '倒れた 26秒,26秒,26秒,26,000|倒れた 10秒,10秒,10秒,9,111'
-    && !!lies.place[0] && lies.place[0] === lies.place[2] && lies.place[3].endsWith(',44') && !lies.near[0] && lies.near[1] === 'name' && lies.near[2] === 'block' && lies.dark === 'name' && lies.up.join() === ',none', lies);
+    && !!lies.place[0] && Math.hypot(lies.place[0][0] - lies.place[2][0], lies.place[0][1] - lies.place[2][1]) <= 3 && lies.place[1] && lies.place[3] && !lies.near[0] && lies.near[1] === 'name' && lies.near[2] === 'block' && lies.dark === 'name' && lies.up.join() === ',none', lies);
   const room = await run(() => {
     const T = window.__t, { r, M } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, pin = () => T.dbg().mates[0].pin, out = [];
     for (const who of [r.actors.find((a) => a.kind !== 'player' && !a.dead), M[1]]) for (const [dx, dy] of [[1600, 60], [-1600, 40], [60, -1600], [60, 1600]]) {

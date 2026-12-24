@@ -697,6 +697,8 @@ function updateCamera(raid, dt) {
     const l = Math.sqrt(tx * tx + ty * ty);
     if (l > far) { tx *= far / l; ty *= far / l; }
     kLook = 4.5;
+  } else if (p.down) {
+    // whoever lies there cannot aim, and what comes may come from anywhere: he stays in the middle, and the words beside him
   } else if (st && st.aimActive && st.aimMag > 0.12 && !p.dead) {
     const L = st.fire ? LOOK_FIRE : LOOK_AIM + (LOOK_AIM_FULL - LOOK_AIM) * clamp((st.aimMag - 0.12) / 0.5, 0, 1);
     tx = Math.cos(p.aim) * L; ty = Math.sin(p.aim) * L;
