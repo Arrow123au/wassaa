@@ -269,7 +269,7 @@ function sameRaid(pages, n = 0) {
 const allReady = (t, pages = t.pages) => { for (const p of pages.slice(1)) p.lobby.ready(true); return t.run(500); };
 
 both('everybody is ready, the maker gives the signal, and all start the same raid', async (o) => {
-  const t = await together(3, { ...o, map: 'cape', page: [{ lobby: { d: true } }, {}, { lobby: { name: '' } }] }), [a, b, c] = t.pages;
+  const t = await together(3, { ...o, map: 'cape', page: [{ lobby: { d: true } }, {}, { lobby: { name: '' } }] }), [a, b] = t.pages;
   assert.deepEqual([steps(t.pages), a.lobby.go()], [['busy', 'ready', 'ready'], false]);
   b.lobby.ready(true); await t.run(500);
   assert.deepEqual([a.view().step, b.view().step], [{ what: 'busy', who: ['同業者3'] }, { what: 'busy', who: ['同業者3'] }]);
@@ -400,7 +400,7 @@ both('too late is too late: after a while an answer binds nobody', async (o) => 
 });
 
 test('a page that cannot begin just now says so, and the others go without it', async () => {
-  let t = await together(3, { page: [{}, { page: { refuse: true } }, {}] }), [a, b, c] = t.pages;
+  let t = await together(3, { page: [{}, { page: { refuse: true } }, {}] }), [a, b] = t.pages;
   await allReady(t); a.lobby.go(); await t.run(1500);
   assert.deepEqual([states(t.pages), b.view().note, b.view().ready], [['raid', 'room', 'raid'], { what: 'busy' }, false]);
   assert.deepEqual(b.view().places.filter((p) => p.state === 'raid').length, 2);

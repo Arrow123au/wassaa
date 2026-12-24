@@ -129,12 +129,14 @@ function press(b) {
   else {
     if (field('name')) rename(field('name'));                    // typed, and then straight on to the button
     if (act === 'make') lobby.create(G.profile.flags.map);
-    else lobby.enter(act === 'enter' ? b.dataset.v : field('code').value.normalize('NFKC').replace(/\s/g, '').toUpperCase());
+    else lobby.enter(act === 'enter' ? b.dataset.v : codeIn(field('code').value));
   }
   App.sfx(lobby.note && lobby.note.what === 'code' ? 'ui_error' : 'ui_click');
   draw();
 }
 
+/** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it. */
+function codeIn(text) { const t = text.normalize('NFKC').toUpperCase(), l = t.match(/[A-Z]\d[A-Z]{2}/g); return l ? l.at(-1) : t.replace(/\s/g, ''); }
 /** The call sign is what the player types here and nothing else: never the name of an account. */
 function rename(f) {
   const n = cleanName(f.value);
@@ -230,7 +232,7 @@ const FRAME = {
   wait: () => TITLE + '<div class="co-bar" role="status"></div><div class="dlg-row"><button class="btn" type="button" data-close>閉じる</button></div>',
   list: () => TITLE + '<p class="dlg-sub">' + tx('最大4人で同じマップを歩く。試し歩きなので、装備は減らず、品も持ち帰れない。') + '</p><div class="co-top" role="status"></div>' +
     '<div class="co-b scroll" data-sk="co"><section class="co-open"><h4>' + ph('開いている部屋') + '</h4><div class="co-rooms"></div></section><section class="co-in">' +
-    '<label for="co-code">' + ph('部屋のコード') + '</label><div><input id="co-code" data-f="code" type="text" maxlength="8" placeholder="4文字" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn" type="button" data-act="code">入る</button></div>' +
+    '<label for="co-code">' + ph('部屋のコード') + '</label><div><input id="co-code" data-f="code" type="text" maxlength="200" placeholder="4文字" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn" type="button" data-act="code">入る</button></div>' +
     '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(G.profile.flags.callsign) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
     '</section></div><div class="dlg-row"></div>',
   room: () => '<header class="co-h"></header><div class="co-top" role="status"></div><div class="co-b scroll" data-sk="co"><section class="co-walk"></section><ol class="co-places"></ol><section class="co-to"></section>' +

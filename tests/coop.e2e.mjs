@@ -196,6 +196,9 @@ async function touch(check) {
   const wide = [...code.toLowerCase()].map((c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0)).join('');                  // as a Japanese keyboard types it
   await b.fill('#co-code', ' ' + wide); await b.tap(act('code')); await people(b, 2);
   check(await b.locator('.co-h .num').innerText() === code, 'the code in wide small letters is the same code');
+  await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1);
+  await b.fill('#co-code', 'FOGLINEの部屋で待っている。出撃の画面の「仲間と歩く」で、コード ' + code); await b.tap(act('code')); await people(b, 2);
+  check(await b.locator('.co-h .num').innerText() === code, 'and the whole invitation pasted into the field does as well');
   await b.tap(act('leave')); await b.tap(act('out')); await b.waitForSelector('#co-code'); await people(a, 1); await b.touchscreen.tap(420, 6); await b.waitForTimeout(200);
   check(await b.locator('.coop').count() === 0 && await b.evaluate(() => !document.getElementById('modal').classList.contains('on')), 'in the list a tap on the dark closes the sheet');
   await a.tap(act('leave')); await a.waitForSelector('#co-code'); await a.locator('.coop [data-close]').tap(); await a.waitForTimeout(250);
