@@ -216,13 +216,14 @@ function onSomebody(x, y, hw, hh, n) {
 }
 
 /* ------------------------------------------------------------------------------------------------ pins at the edge */
-/** Would a pin of half size hw × hh at (x, y) cover somebody in sight, the list or another pin? */
-function pinTaken(m, x, y, hw, hh) {
+const touches = (o, ox, oy, x, y, hw, hh) => Math.abs(x - ox) < hw + 2 + (o.bare ? PIN_BARE : PIN_W) && Math.abs(y - oy) < hh + 2 + (o.bare ? PIN_BARE : PIN_H);
+/** Would a pin of half size hw × hh at (x, y) cover somebody in sight, the list or another pin? passing: he is on his way through there, and keeps off all the others as they are drawn. */
+function pinTaken(m, x, y, hw, hh, passing = false) {
   if (onSomebody(x, y, hw, hh, seenN)) return true;
   if (listOn && x + hw > place.x - 4 && x - hw < place.x + place.w + 4 && y + hh > place.y - 4 && y - hh < place.y + el.h + 4) return true;
   for (const o of turnOf) {
-    if (o === m) return false;                            // whoever chose before him has his place already
-    if (o.pinOn && Math.abs(x - o.pinX) < hw + 2 + (o.bare ? PIN_BARE : PIN_W) && Math.abs(y - o.pinY) < hh + 2 + (o.bare ? PIN_BARE : PIN_H)) return true;
+    if (o === m) { if (passing) continue; return false; }   // whoever chose before him has his place already
+    if (o.pinOn && (touches(o, o.atX, o.atY, x, y, hw, hh) || (!passing && touches(o, o.pinX, o.pinY, x, y, hw, hh)))) return true;
   }
   return false;
 }
@@ -231,6 +232,7 @@ const TURN = 0.08, TURNS = 33;                            // rad between two pla
 const STEP = 6, DEAR = 1.6;                               // px between two places further in, and how much of a detour each of those px counts
 const KEEP = 6;                                           // px of detour that each turn away from where it stands counts: it does not leap to and fro
 const SEEK = 0.25;                                        // s between two looks for a better place
+const SPARE = 3;                                          // px round a new place that have to be free as well: a gap that only just fits is gone in the next frame
 const AT = new Int32Array(2);                             // the place that is being tried
 const WAY = new Float64Array(9);                          // angle of the way to him; the runner; the runner moved into the box; the box for the middle of the pin (numbers kept like this make no garbage)
 /**
@@ -262,7 +264,8 @@ function pinPlace(m, x0, y0, x1, y1, hw, hh) {
     for (let n = 0; ; n++) {
       const way = spot(to, n);
       if (way < 0 || way + leap >= least) break;
-      if (!blocked(m, hw, hh)) { least = way + leap; side = to; back = n; break; }
+      const more = to === m.side && n === m.back ? 0 : SPARE;
+      if (!blocked(m, hw + more, hh + more)) { least = way + leap; side = to; back = n; break; }
     }
   }
   m.side = side; m.back = back; m.seekT = SEEK;
@@ -290,11 +293,13 @@ function updatePin(m, p, cam, live, dt) {
   if (anew) { m.pinOn = on; m.pin.classList.toggle('on', on); }
   if (!on) return;
   m.pinX = AT[0]; m.pinY = AT[1];
-  // round an obstacle it goes in hops: they are drawn as a short glide, and only a way across the picture as a leap
+  // its place moves in hops: a short one is drawn as a glide as long as the way there is free; across an obstacle, or across the picture, it leaps
   const ex = m.pinX - m.atX, ey = m.pinY - m.atY;
   if (ex || ey) {
-    const k = anew || Math.abs(ex) + Math.abs(ey) > 140 ? 1 : Math.min(1, dt * 16);
-    m.atX = Math.abs(ex) < 1 ? m.pinX : m.atX + ex * k; m.atY = Math.abs(ey) < 1 ? m.pinY : m.atY + ey * k;
+    const k = Math.min(1, dt * 16), hw = m.bare ? PIN_BARE : PIN_W, hh = m.bare ? PIN_BARE : PIN_H;
+    const gx = Math.abs(ex) < 1 ? m.pinX : m.atX + ex * k, gy = Math.abs(ey) < 1 ? m.pinY : m.atY + ey * k;
+    const glide = !anew && Math.abs(ex) + Math.abs(ey) <= 140 && !env.taken(gx, gy, hw, hh) && !pinTaken(m, gx, gy, hw, hh, true);
+    m.atX = glide ? gx : m.pinX; m.atY = glide ? gy : m.pinY;
     put(m.pin, m.atX, m.atY);
   }
   const rot = turn(y - m.atY, x - m.atX), up = rot > 22 && rot < 68, d = far(p, a), light = pale(a), down = !!a.down;

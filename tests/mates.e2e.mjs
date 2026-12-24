@@ -149,6 +149,33 @@ async function all(page, size) {
     return out;
   });
   ok(n('a pin makes room for an enemy who comes into the picture under it, and for another of the others'), !room.length, room);
+  // on the move, in every frame as it is drawn: they walk round him, each at his own pace, while an enemy runs along the edge of the picture
+  const walk = await run(() => {
+    const T = window.__t, { r, p, M, H } = T, z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, foe = r.actors.find((a) => a.kind !== 'player' && !a.dead), out = new Set(); let drawn = 0;
+    T.begin(); T.run(1);
+    const box = (e) => { const q = e.getBoundingClientRect(); return [q.left / z, q.top / z, q.right / z, q.bottom / z]; }, over = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
+    const pins = [...document.querySelectorAll('#hud .mt-pin')], list = box(document.querySelector('#hud .mt-list')), W = innerWidth / z - 80, L = innerHeight / z - 80, c = r.cam;
+    const buttons = matchMedia('(pointer: coarse)').matches ? Object.entries(window.__fog.Input.getLayout().buttons).filter(([, b]) => b.visible) : [];
+    foe.seenByPlayer = true;
+    for (let f = 0; f < 600; f++) {
+      M.forEach((a, i) => { const t = (i === 1 ? -1 : 1) * f * (0.009 + 0.003 * i) + 2 * i; a.x = p.x + Math.cos(t) * 1500; a.y = p.y + Math.sin(t) * 1500; });
+      const d = (f * 5) % (2 * (W + L)), x = 40 + (d < W ? d : d < W + L ? W : d < 2 * W + L ? 2 * W + L - d : 0), y = 40 + (d < W ? 0 : d < W + L ? d - W : d < 2 * W + L ? L : 2 * (W + L) - d);
+      foe.x = c.x + (x * z - c.vw / 2) / c.zoom; foe.y = c.y + (y * z - c.vh / 2) / c.zoom;
+      H.update(r, 1 / 60);
+      const at = pins.map((e) => (e.classList.contains('on') ? box(e.firstChild) : null));
+      at.forEach((q, i) => {
+        if (!q) return;
+        drawn++;
+        if (at.some((o, j) => o && j < i && over(o, q))) out.add('pin over pin at frame ' + f);
+        if (over(q, list)) out.add('pin over the list at frame ' + f);
+        if (over(q, [x - 11, y - 11, x + 11, y + 11])) out.add('pin over an enemy at frame ' + f);
+        for (const [k, b] of buttons) if (Math.hypot(b.x - Math.max(q[0], Math.min(b.x, q[2])), b.y - Math.max(q[1], Math.min(b.y, q[3]))) < b.r - 1) out.add('pin over ' + k + ' at frame ' + f);
+      });
+    }
+    Object.assign(foe, { x: 40, y: 40, seenByPlayer: false });
+    return [[...out].slice(0, 12), out.size, drawn, buttons.length];
+  });
+  ok(n('while they walk no frame shows a pin over another, over the list, a button or an enemy (' + walk[2] + ' of 1800 pins drawn, ' + walk[3] + ' buttons)'), !walk[1] && walk[2] > 1500, walk);
 
   // tags: at the figure while he is seen, without the name beside an enemy, and beyond the sight only where he was heard
   const tags = await run(() => {
