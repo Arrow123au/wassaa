@@ -85,13 +85,16 @@ export function updateBullets(raid, dt) {
       const t = segCircle(b.x, b.y, nx, ny, a.x, a.y, a.r);
       if (t >= 0 && t < bestT) { bestT = t; best = a; }
     }
-    if (best && (b.owner.remote || (raid.world === 'shown' && !ours && best.kind === 'ai') || (raid.trial && (ours || best.kind === 'player')))) { list.splice(i, 1); continue; }
+    if (best && (b.owner.remote || (raid.world === 'shown' && !ours && best.kind === 'ai') || (raid.trial && (ours || best.kind === 'player')))) {
+      if (b.tr === 'pin') graze(raid, b, b.px, b.py, best.x, best.y);
+      list.splice(i, 1); continue;
+    }
     if (best) {
       const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
       const ang = Math.atan2(b.vy, b.vx);
       if (b.owner === player) raid.stats.hits++;
       const far = Math.hypot(ix - b.ox, iy - b.oy), dmg = b.dmg * (b.falloff ? falloffMul(b.falloff, far, b.range / COMBAT.reach.shot) : b.slug ? 1 : reachMul(b.range, far));
-      const h = { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: far / PX_PER_M, from: b.owner, ang, x: ix, y: iy, own: b.strong ? 1 : 0 };
+      const h = { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: far / PX_PER_M, from: b.owner, ang, x: ix, y: iy, own: b.strong ? 1 : 0, lasts: b.stop || b.tr === 'shove' || b.tr === 'slow' };
       if (b.tr) meet(b, best, h);
       const res = best.takeHit(raid, h);
       if ((b.tr || b.lit || b.stop) && !best.dead) leave(raid, b, best);

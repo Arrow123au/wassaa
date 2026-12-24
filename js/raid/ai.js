@@ -46,6 +46,7 @@ const WALK_CAP = 1.3;                  // walk-in offset cap (× the clean-miss 
 // AI-vs-AI fights are slower to start and sloppier than fights with the player, so factions skirmish audibly
 // across the map instead of wiping each other out in the first minute (and the player stays the preferred target).
 const AVA_DETECT = 0.5, AVA_ERR = 1.7, AVA_REACT = 0.35, AVA_SETTLE = 0.6;
+const LAG_MOST = 0.35, REACT_LEAST = 0.2;                      // s: so much at most a bad line takes off an enemy's reaction, and so much is always left of it (early)
 const AVA_RANGE2 = (7 * T) * (7 * T);  // other AI are only engaged when this close, when they attack, or on our turf
 const AVA_LEASH = 16;                  // tiles from home: how far the gunfire of other AI draws anybody
 const RIVAL_CORE = 150;                // s: until then rivals mostly keep out of the tier-3 zone
@@ -1012,7 +1013,18 @@ function fightOf(S, tgt) {
   if (!f) S.fights.set(tgt, f = { fire0: 0, fireT: -1e9, hit0: 0 });
   return f;
 }
+/** What comes off the s after which he shoots at o: one of the people on another page is seen here late, and sees late what is done here. */
+const early = (s, o) => (o.lag ? Math.max(0, Math.min(s - REACT_LEAST, LAG_MOST, 2 * o.lag)) : 0);
+/** So much steadier his aim gets in dt s of sight: slower on whoever runs (mv), and with a gun that kills in one or two hits. */
+const steadier = (b, tgt, mv, sk, dt) => dt * (1 - 0.6 * mv) / (b.P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * sk));
+const haste = (o) => Math.min(1.2, Math.sqrt(o.vx * o.vx + o.vy * o.vy) / PLAYER.speed.sprint);
 const underFire = (raid, f) => (raid.t - f.fireT > FIGHT_GAP ? 0 : raid.t - f.fire0);
+
+/** He shoots at o the earlier for what the line takes (s: the time he would have had), and with a hand as steady as after the whole of it. */
+function hurry(b, o, sk, s) {
+  const t = early(s, o);
+  if (t > 0) { b.reactT = Math.max(0, b.reactT - t); b.settle = Math.min(OPEN, b.settle + steadier(b, o, haste(o), sk, t)); }
+}
 
 function enterCombat(raid, a, b, tgt, hit) {
   const was = b.state;
@@ -1028,7 +1040,7 @@ function enterCombat(raid, a, b, tgt, hit) {
   const sk = skillVs(raid, b, tgt);
   b.reactT = raid.rng.range(b.P.react[0], b.P.react[1]) / sk + (tgt.kind === 'player' ? 0 : AVA_REACT);
   b.settle = 0; b.lostT = 0; b.unseenT = 0; b.burstLeft = 0; b.pauseT = 0; b.aimErrT = 0; b.engageT = raid.t; b.shotT = raid.t;
-  b.wiSide = raid.rng() < 0.5 ? -1 : 1; lethality(a, b);
+  b.wiSide = raid.rng() < 0.5 ? -1 : 1; lethality(a, b); hurry(b, tgt, sk, b.reactT);
   b.cs = CS_NONE; b.decT = 0; b.covType = COV_NONE;
   a.accMul = b.P.acc * 1.8 / sk;
   a.alert = 1;
@@ -1041,8 +1053,10 @@ function retarget(raid, a, b, o) {
   b.tVis = true;
   b.tD = Math.sqrt(dist2(a.x, a.y, o.x, o.y));
   b.lkx = o.x; b.lky = o.y; b.lkT = raid.t; b.lvx = o.vx; b.lvy = o.vy;
-  b.reactT = Math.max(b.reactT, raid.rng.range(0.35, 0.5) / skillVs(raid, b, o));
+  const sk = skillVs(raid, b, o), s = raid.rng.range(0.35, 0.5) / sk;
+  b.reactT = Math.max(b.reactT, s);
   b.settle = Math.min(b.settle, 0.35); b.wiSide = raid.rng() < 0.5 ? -1 : 1;   // new target: the fire walks in again
+  hurry(b, o, sk, s);
   b.lostT = 0; b.unseenT = 0; b.decT = 0; b.burstLeft = 0; b.covType = COV_NONE; b.shotT = Math.max(b.shotT, raid.t - 6);
   if (b.cs === CS_FLANK) b.cs = CS_NONE;
 }
@@ -1785,7 +1799,7 @@ function stCombat(raid, S, a, b, dt) {
     mv = Math.sqrt(tgt.vx * tgt.vx + tgt.vy * tgt.vy) / PLAYER.speed.sprint;
     if (mv > 1.2) mv = 1.2;
     // (the walk-in is a courtesy to the player: other AI are walked in on faster)
-    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, fightOf(S, tgt)) * sk * sk / OPEN_T) : 1, b.settle + dt * (1 - 0.6 * mv) / (P.settleT * b.leth * (tgt.kind === 'player' ? 1 : AVA_SETTLE) / (sk * sk)));
+    b.settle = Math.min(tgt.kind === 'player' ? OPEN + (1 - OPEN) * Math.min(1, underFire(raid, fightOf(S, tgt)) * sk * sk / OPEN_T) : 1, b.settle + steadier(b, tgt, mv, sk, dt));
   } else {
     if (!b.hiding) b.lostT += dt;
     b.unseenT += dt;

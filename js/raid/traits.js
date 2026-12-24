@@ -115,6 +115,7 @@ function hold(raid, a) {
 const PIN2 = (R.pin.m * TILE) ** 2;
 /** A round of a pinning gun flies from (x0, y0) to (x1, y1): everybody close to its way ducks. */
 export function graze(raid, b, x0, y0, x1, y1) {
+  if (raid.world === 'shown') return;                            // he keeps his head down where he thinks
   const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy || 1;
   for (const a of raid.actors) {
     if (a.dead || a === b.owner || !raid.hostile(b.owner, a)) continue;

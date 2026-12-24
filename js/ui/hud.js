@@ -898,7 +898,7 @@ function bindEvents() {
     if (Math.hypot(e.a.x - p.x, e.a.y - p.y) < CALL_HEAR) { rdA = e.a; rdT = 0; rdDone = 0; }
   });
   on('rare', (e) => { rareId = e && e.id; });
-  on('death', (e) => { if (e && e.a) { evX = e.a.x; evY = e.a.y; evPend = true; } });
+  for (const k of ['death', 'fall']) on(k, (e) => { if (e && e.a && !e.fell) { evX = e.a.x; evY = e.a.y; evPend = true; } });
   on('extract_cancel', () => { if (cur && cur.state === 'play') centerMsg('脱出を中断', 'warn', 1.4); });
   on('tide', (e) => { if (e && e.phase === 'start') hurt = Math.max(hurt, 0.5); });
   on('door', () => { mapImgVer = -1; });

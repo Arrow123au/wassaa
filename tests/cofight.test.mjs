@@ -1,0 +1,220 @@
+// node --test tests/cofight.test.mjs — several people fight the same enemies (js/net/coworld.js, js/raid/actor.js takeHit): what one of them hits on his own page is
+// booked on the page that thinks for the enemies, once and in full, and what an enemy does to one of them is as hard for him as for one alone. Over the stand-in for the
+// room (copages.mjs), and message by message.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TILE } from '../js/config.js';
+import { on } from '../js/core/events.js';
+import { ITEMS } from '../js/data/items.js';
+import { autoPlace } from '../js/game/inventory.js';
+import { def, newItem } from '../js/game/itemutil.js';
+import { hardest } from '../js/net/coworld.js';
+import { AI_DEBUG } from '../js/raid/ai.js';
+import { startThrow } from '../js/raid/throw.js';
+import { pages } from './copages.mjs';
+
+const T = TILE, sum = (l) => l.reduce((a, b) => a + b, 0), near = (a, b, e = 0.02, say = '') => assert.ok(Math.abs(a - b) <= e, `${say} ${a} is not ${b}`);
+/** A strip of open ground, 3 tiles high and n wide: the middle of its left end, px. */
+function clear(raid, n) {
+  const { map } = raid, free = (x, y) => map.walkable(x, y) && !map.blocksMove(x, y);
+  for (let y = 4; y < map.h - 6; y++) for (let x = 4, run = 0; x < map.w - 4; x++) {
+    run = free(x, y - 1) && free(x, y) && free(x, y + 1) ? run + 1 : 0;
+    if (run === n) return [(x - n + 1.5) * T, (y + 0.5) * T];
+  }
+  throw new Error('no such place');
+}
+/**
+ * One enemy on every page, on open ground m metres to the right of page `by`; the others stand behind him. tame: he stays there and does nothing.
+ * f: what sort of man, armor: the plate he wears (null: none), hp. Gives his number (his place in raid.enemies).
+ */
+function target(w, { by = 1, m = 6, f = 'stray', hp, armor, helmet = null, tame = true } = {}) {
+  const [x, y] = clear(w.pages[by].raid, m + 10), i = w.pages[by].raid.enemies.findIndex((a) => a.faction === f);
+  w.pages.forEach((p, k) => {
+    const a = p.raid.enemies[i], me = p.raid.player; a.x = x + (m + 6) * T; a.y = y; a.vx = a.vy = 0; a.aim = a.face = 0;
+    if (armor !== undefined) { a.inv.armor = a.armor = armor && newItem(armor); a.inv.helmet = a.helmet = helmet && newItem(helmet); a.armorTier = armor ? def(armor).tier : 0; }
+    if (hp) a.maxHp = a.hp = hp;
+    p.raid.actors.push(a); me.x = x + (k === by ? 6 : 4 - k) * T; me.y = y; me.aim = me.face = 0; me.god = true;
+    if (tame && p.raid.world === 'own') hold(p.raid, a);
+  });
+  return i;
+}
+/** He stays where he is, and turns on nobody. */
+function hold(raid, a) {
+  for (const k of ['x', 'y']) { const at = a[k]; Object.defineProperty(a, k, { get: () => at, set() {}, configurable: true, enumerable: true }); }
+  Object.defineProperty(raid, 'quiet', { get: () => 1, set() {}, configurable: true });
+}
+/** Hands that aim at somebody and shoot as long as `on()` says so. */
+const shoots = (to, on = () => true) => (page) => {
+  const p = page.raid.player, a = to(page.raid), l = Math.hypot(a.x - p.x, a.y - p.y);
+  Object.assign(page.input.state, { aim: { x: (a.x - p.x) / l, y: (a.y - p.y) / l }, aimActive: true, aimMag: 1, fire: on(page, a) });
+};
+
+/** What the pages see of one enemy: every hit, fall, rise and death on every page. hp: what he had on that page after it. */
+function watch(w, i) {
+  const log = [], at = () => +w.now().toFixed(3), his = (e) => e.a === w.page?.raid.enemies[i], me = () => w.page.me;
+  on('hit', (e) => { const a = w.page?.raid.enemies[i]; if (e.target === a) log.push({ k: 'hit', me: me(), at: at(), by: e.from?.seat ?? null, dmg: e.dmg, zone: e.zone, armored: e.armored, blocked: e.blocked, seen: !!e.seen, hp: a.hp }); });
+  on('bleed', (e) => his(e) && log.push({ k: 'bleed', me: me(), at: at() }));
+  on('fall', (e) => his(e) && log.push({ k: 'fall', me: me(), at: at(), by: e.killer?.seat }));
+  on('rise', (e) => his(e) && log.push({ k: 'rise', me: me(), at: at(), hp: e.a.hp }));
+  on('death', (e) => his(e) && log.push({ k: 'death', me: me(), at: at(), by: e.killer?.seat ?? null, fell: !!e.fell }));
+  return (k, me = null, more = () => true) => log.filter((l) => l.k === k && (me === null || l.me === me) && more(l));
+}
+const total = (raid) => sum(Object.values(raid.stats.kills)), quiet = (w) => { for (const p of w.pages) p.bot = null; };
+
+const hits = (l) => l.map((x) => [x.zone, x.armored, x.blocked, x.dmg]);
+const gun = (id, a, n) => (p, seat) => { if (seat) p.loadout.primary = newItem(id, { ld: { a, n } }); };
+
+// ---------------------------------------------------------------- one of the others shoots
+test('what a guest hits is taken off where the enemies think, once and exactly: through plates, with wounds, with pellets, over a bad line', () => {
+  const bad = { latency: 120, jitter: 40, loss: 0.1 };
+  for (const [name, armor, helmet, kit] of [['nothing on', null, null], ['cloth', 'vest_soft', null], ['steel', 'vest_heavy', 'helm_combat'], ['pellets', 'vest_soft', null, gun('sg_mule', 'a12_buck', 6)]]) {
+    const w = pages(2, { map: 'refinery', calm: true, net: bad, kit }), i = target(w, { hp: 3000, armor, helmet, m: kit ? 4 : 6 }), see = watch(w, i), [h, g] = w.pages;
+    const [a, b] = w.pages.map((x) => x.raid.enemies[i]), ups = [], shots = () => g.raid.stats.shots; let was = b.hp;
+    w.run(1); a.bleed = b.bleed = 0; g.bot = shoots((r) => r.enemies[i]);
+    w.run(kit ? 4 : 2.4, (x) => { if (x === g) { if (b.hp > was + 1e-9) ups.push(b.hp - was); was = b.hp; } });
+    g.bot = null; g.input.state.fire = false; w.run(1.5);
+    const mine = see('hit', 1, (l) => !l.seen), booked = see('hit', 0);
+    assert.ok(mine.length > 6, name + ': he has hit ' + mine.length); near(sum(booked.map((l) => l.dmg)), sum(mine.map((l) => l.dmg)), 1e-9, name + ': all of it');
+    assert.ok(mine.every((l) => l.dmg * 2 === Math.round(l.dmg * 2)) && booked.every((l) => l.by === 1 && l.seen), name);
+    if (kit) assert.ok(booked.length < mine.length * 0.7, `a word for several pellets: ${booked.length} for ${mine.length} of ${shots()} shells`); else assert.deepEqual(hits(booked), hits(mine), name + ': shot by shot');
+    assert.equal(see('bleed', 0).length, see('bleed', 1).length, name + ': his wounds'); assert.deepEqual(ups, [], name + ': his strength does not come back because the line is slow');
+    assert.ok(a.dealt[1] >= sum(mine.map((l) => l.dmg)) - 1e-6 && a.lastAttacker === h.raid.party[1], name);
+    assert.ok(b.hp >= a.hp - 1e-6 && b.hp - a.hp < 3000 / 31 + 1, `${name}: what he sees is right: ${a.hp} ${b.hp}`);
+    if (armor) { const x = def(armor).dur - a.armor.d, y = def(armor).dur - b.armor.d; assert.ok(y > 0 && Math.abs(x - y) <= 0.35 * y + 1, `${name}: the plate wears here as there: ${x.toFixed(1)}, ${y.toFixed(1)}`); }
+  }
+});
+
+test('whom a guest has shot down falls at once, and dies once on every page; it is written down with who did it', () => {
+  const w = pages(3, { map: 'refinery', calm: true, net: { latency: 150 } }), i = target(w, { m: 9 }), see = watch(w, i), foe = w.pages.map((p) => p.raid.enemies[i]), gear = foe[1].inv.primary;
+  w.run(1); w.pages[1].bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); w.run(4);
+  const last = see('hit', 1, (l) => !l.seen).pop(), fall = see('fall');
+  assert.deepEqual(fall.map((l) => [l.me, l.by]), [[1, 1]], 'only he sees it before it is said'); assert.equal(fall[0].at, last.at, 'in the frame of the hit');
+  assert.deepEqual([0, 1, 2].map((n) => see('death', n).map((l) => [l.by, l.fell])), [[[1, false]], [[1, true]], [[1, false]]]); assert.ok(see('death', 0)[0].at - fall[0].at < 0.4); assert.equal(see('rise').length, 0);
+  const stats = w.pages.map((p) => p.raid.stats); assert.deepEqual(stats.map((s) => [s.kills.stray, s.log.length, s.near.stray || 0, s.assists.stray || 0]), [[0, 0, 1, 0], [1, 1, 0, 0], [0, 0, 1, 0]]);
+  assert.deepEqual(stats[1].log[0].slice(0, 3), ['stray', 'rifle', last.zone === 'head' ? 1 : 0]); near(stats[1].log[0][3], 9, 1, 'metres');
+  assert.ok(foe.every((a) => a.dead && !a.fallen && a.loot)); assert.equal(foe[1].inv.primary, gear); for (const a of foe) near(a.x, foe[0].x, 8, 'and he lies in one place');
+});
+
+test('who has done his part is a helper, whoever fires the last shot; two at the same moment kill him once', () => {
+  const half = pages(3, { map: 'refinery', calm: true, net: { latency: 90 } }), i = target(half, { hp: 400, armor: null }), foe = half.pages.map((p) => p.raid.enemies[i]), see = watch(half, i);
+  half.run(1); half.pages[1].bot = shoots((r) => r.enemies[i], (p, a) => a.dealt[1] < 200); half.run(3); half.pages[1].bot = null; half.pages[1].input.state.fire = false;
+  assert.ok(foe[0].dealt[1] >= foe[1].dealt[1] && foe[2].dealt[1] === foe[1].dealt[1] && foe[1].dealt[1] >= 200, 'everybody keeps count: ' + foe.map((a) => a.dealt[1])); near(foe[2].hp, foe[0].hp, 400 / 31 + 1, 'and sees how he is');
+  half.pages[2].raid.player.x += 5 * T; half.pages[2].bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); half.run(4);
+  assert.deepEqual(half.pages.map((p) => [total(p.raid), p.raid.stats.assists.stray || 0, p.raid.stats.near.stray || 0]), [[0, 0, 1], [0, 1, 0], [1, 0, 0]]); assert.equal(see('death').length, 3);
+
+  const both = pages(3, { map: 'refinery', calm: true, net: { latency: 110 }, kit: (p, seat) => { if (seat) p.loadout.primary = newItem('ar_kestrel', { ld: { a: 'a556_fmj', n: 30 } }); } }), k = target(both, { hp: 30, armor: null }), look = watch(both, k);
+  both.pages[2].raid.player.x = both.pages[1].raid.player.x + 6 * T * 2 + T; both.run(1);         // one from each side
+  for (const n of [1, 2]) both.pages[n].bot = shoots((r) => r.enemies[k], (p, a) => !a.dead); both.run(3);
+  assert.deepEqual(look('fall').map((l) => l.me).sort(), [1, 2], 'both have shot him down'); assert.deepEqual([0, 1, 2].map((n) => look('death', n).length), [1, 1, 1]); assert.equal(look('rise').length, 0);
+  const kills = both.pages.map((p) => total(p.raid)), helps = both.pages.map((p) => p.raid.stats.assists.stray || 0), who = look('death', 0)[0].by;
+  assert.ok(sum(kills) === 1 && kills[who] === 1 && helps[3 - who] === 1, 'one kill, and the other one has helped: ' + kills + ' ' + helps);
+});
+
+test('if the host has shot him first it is his; and if he does not believe a hit, the man gets up again, with all he has', () => {
+  const w = pages(2, { map: 'refinery', calm: true, net: { latency: 200 } }), i = target(w, { hp: 60, armor: null }), see = watch(w, i), [h, g] = w.pages;
+  w.run(1); g.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); assert.notEqual(w.until(() => see('fall').length, 3), null); h.raid.enemies[i].lastHit = { zone: 'torso', cls: 'rifle', m: 3 }; h.raid.kill(h.raid.enemies[i], h.raid.player); w.run(1.5);
+  assert.deepEqual([see('death', 1).map((l) => [l.by, l.fell]), see('rise').length, total(h.raid), total(g.raid), g.raid.stats.assists.stray], [[[0, true]], 0, 1, 0, 1]);
+
+  const no = pages(2, { map: 'refinery', calm: true, net: { latency: 200 } }), k = target(no, { hp: 60, armor: null }), look = watch(no, k), [x, y] = no.pages, a = y.raid.enemies[k], { armor, info } = a, bag = a.inv;
+  no.run(1); x.co.world.struck = () => {}; y.bot = shoots((r) => r.enemies[k], (p, e) => !e.dead && !look('rise').length); no.run(2.5);
+  const [fall] = look('fall', 1), [rise] = look('rise', 1); assert.ok(rise && rise.at - fall.at > 0.4 && rise.at - fall.at < 1, 'as soon as the host has had it: ' + (rise?.at - fall.at)); assert.equal(look('death').length, 0);
+  assert.ok(y.raid.enemies[k] === a && !a.dead && a.inv === bag && a.armor === armor && a.info === info); near(a.hp, 60, 0.01); assert.deepEqual([total(y.raid), y.raid.stats.log.length], [0, 0]);
+  delete x.co.world.struck; y.bot = shoots((r) => r.enemies[k], (p, e) => !e.dead); no.run(3); assert.deepEqual([a.dead, a.fallen, total(y.raid)], [true, false, 1], 'and he can be shot again');
+});
+
+// ---------------------------------------------------------------- what he throws
+test('what a guest throws does to the enemies what it does where they think, and it counts as his', () => {
+  for (const [id, m, secs] of [['th_frag_cast', 8, 5], ['th_fire_bottle', 8, 9], ['th_gas_pepper', 8, 9], ['th_flash_std', 8, 5]]) {
+    const w = pages(2, { map: 'refinery', calm: true, net: { latency: 130 } }), i = target(w, { m, hp: id === 'th_gas_pepper' ? 6 : 40, armor: null }), see = watch(w, i), [h, g] = w.pages, foe = w.pages.map((p) => p.raid.enemies[i]), burns = [[], []], kind = def(id).kind, told = [];
+    if (kind === 'flash') for (const a of foe) a.maxHp = a.hp = 400;
+    on('burn', (e) => e.a === foe[w.page?.me] && burns[w.page.me].push(e.dmg)); const { tell } = g.co.link; g.co.link.tell = (type, o) => { told.push(type); return tell.call(g.co.link, type, o); };
+    w.run(1); const p = g.raid.player, it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, foe[1].x, foe[1].y)); w.run(secs);
+    assert.ok(!told.includes('hit') && told.includes('toss'), id + ': nothing is told but the throw');
+    if (kind === 'flash') { assert.ok(foe[0].blindT > 0 || foe[0].blinded || see('hit').length === 0, 'blind'); continue; }
+    if (kind === 'frag') assert.ok(see('hit', 0).length && see('hit', 1, (l) => l.seen && l.by === 1).length, 'the mark is on his page as well'); else assert.ok(burns[0].length > 1 && burns[1].length > 1, `${id}: ${burns.map((b) => b.length)}`);
+    assert.deepEqual([see('death', 0).map((l) => l.by), see('death', 1).map((l) => [l.by, l.fell]), see('fall').length], [[1], [[1, false]], 0], id);
+    assert.deepEqual([total(h.raid), g.raid.stats.log.map((l) => l.slice(0, 3))], [0, [['stray', 'throw', 0]]], id); assert.ok(g.raid.stats.dmgDealt > 5, id + ': ' + g.raid.stats.dmgDealt);
+  }
+});
+
+// ---------------------------------------------------------------- what cannot be
+test('nobody believes a hit that cannot be', () => {
+  const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h, g] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);
+  const say = (e = {}) => { const hp = a.hp; h.co.world.hear({ type: 'hit', seat: 1, nth: 0, ago: 0.1, foe: i, dmg: 20, part: 1, flags: 0, ...e }); return hp - a.hp; };
+  assert.equal(say(), 20, 'this one can be'); assert.equal(say({ part: 4, flags: 2, dmg: 3 }), 3);
+  const most = hardest(def('ar_kestrel')); assert.ok(most > 100 && most < 400, 'one round of his rifle: ' + most);
+  for (const [why, e] of [['nobody', { foe: 9999 }], ['no number', { foe: null }], ['nothing', { dmg: 0 }], ['less than nothing', { dmg: -5 }], ['no gun of his can do that', { dmg: most + 1 }], ['no such place', { part: 6 }], ['long ago', { ago: 5 }], ['who is that', { seat: 3 }]]) assert.equal(say(e), 0, why);
+  for (const k of ['dead', 'down', 'away', 'left']) { mate[k] = true; assert.equal(say(), 0, k); mate[k] = false; }
+  const { x } = mate; mate.x = a.x - 60 * T; assert.equal(say(), 0, 'too far'); mate.x = x; assert.equal(say(), 20);
+  w.pages[0].raid.kill(a, null); a.dealt.fill(0); h.co.world.hear({ type: 'hit', seat: 1, nth: 0, ago: 0, foe: i, dmg: 20, part: 1, flags: 0 }); assert.equal(sum(a.dealt), 0, 'on a dead man');
+  const b = h.raid.enemies.find((x) => !x.dead && x !== a); b.inv = null; h.co.world.hear({ type: 'hit', seat: 1, nth: 0, ago: 0, foe: b.n - 1, dmg: 20, part: 1, flags: 0 }); assert.equal(b.hp, b.maxHp);
+});
+
+test('a hit just before his end counts: his page has told both, and the end may be here first', () => {
+  const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { hp: 500, armor: null }), [h] = w.pages, a = h.raid.enemies[i], mate = h.raid.party[1]; w.run(1);
+  mate.dead = true; h.co.world.ended[1] = h.co.world.now - 0.3; const say = (ago) => { const { hp } = a; h.co.world.hear({ type: 'hit', seat: 1, nth: 0, ago, foe: i, dmg: 20, part: 1, flags: 0 }); return hp - a.hp; };
+  assert.equal(say(0.2), 20); h.co.world.ended[1] -= 3; assert.equal(say(0.2), 0);
+});
+
+// ---------------------------------------------------------------- somebody else thinks for the enemies from now on
+test('if the host is lost between a hit and the death, whoever takes over keeps his word, and everybody gets what is his', () => {
+  // the shooter himself takes over; and another one does, who has heard of the hits
+  for (const [n, shooter] of [[2, 1], [3, 2]]) {
+    const w = pages(n, { map: 'refinery', calm: true, net: { latency: 100 } }), i = target(w, { by: shooter, hp: 60, armor: null }), see = watch(w, i), foe = w.pages.map((p) => p.raid.enemies[i]);
+    w.run(1); w.pages[0].on = false; w.pages[shooter].bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); assert.notEqual(w.until(() => see('fall').length, 3), null); w.pages[shooter].bot = null; w.pages[shooter].input.state.fire = false;
+    w.run(6); assert.equal(w.pages[1].raid.world, 'own'); assert.ok(foe[1].dead && !foe[1].fallen && foe[shooter].dead && !foe[shooter].fallen, `${n}: dead for good`);
+    assert.deepEqual([total(w.pages[shooter].raid), w.pages[shooter].raid.stats.log.length, see('death', shooter).map((l) => l.by), see('rise').length], [1, 1, [shooter], 0], n + ' people');
+    if (n === 3) assert.deepEqual([total(w.pages[1].raid), w.pages[1].raid.stats.near.stray], [0, 1]);
+  }
+});
+
+test('whoever takes over knows how much everybody has done, and when the next ones come', () => {
+  const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100 } }), i = target(w, { by: 2, hp: 600, armor: null }), foe = w.pages.map((p) => p.raid.enemies[i]);
+  w.pages[0].raid.nextReinforce = w.pages[0].raid.t + 60; w.run(1); w.pages[2].bot = shoots((r) => r.enemies[i], (p, a) => a.dealt[2] < 250); w.run(3); const hp = foe[0].hp, due = w.pages[0].raid.nextReinforce; w.pages[0].on = false; w.run(5);
+  const lead = w.pages[1].raid; assert.equal(lead.world, 'own'); assert.ok(foe[2].dealt[2] >= 250 && foe[1].dealt[2] >= foe[2].dealt[2]); assert.ok(foe[1].hp <= hp + 600 / 31 + 1, `${foe[1].hp} of ${hp}`);
+  near(lead.nextReinforce, due, 1.5, 'the next ones');
+});
+
+// ---------------------------------------------------------------- how the enemies take it
+test('an enemy turns on a mate who hits him as on me, and a round that staggers, slows or only passes does so over there', () => {
+  const w = pages(2, { map: 'refinery', net: { latency: 100 } }), i = target(w, { hp: 900, armor: null, tame: false }), [h, g] = w.pages, a = h.raid.enemies[i];
+  h.raid.actors = h.raid.actors.filter((x) => x.kind === 'player' || x === a); w.run(0.6); a.aim = a.face = 0; a.brain.state = 'patrol'; a.brain.tgt = null;
+  let at = null, saw = null; on('hit', (e) => { if (w.page === h && e.target === a) at ??= w.now(); });
+  g.bot = shoots((r) => r.enemies[i], (p, e) => e.dealt[1] < 60); w.run(3, (p) => { if (p === h && at !== null && a.brain.tgt === h.raid.party[1]) saw ??= w.now() - at; });
+  assert.ok(saw !== null && saw < 1.2, 'he knows who it was: ' + saw);
+
+  const of = (tr) => Object.values(ITEMS).find((d) => d.type === 'weapon' && d.wclass !== 'pistol' && d.tr === tr), round = (d) => Object.values(ITEMS).find((x) => x.type === 'ammo' && x.caliber === d.caliber).id;
+  for (const tr of ['shove', 'slow', 'pin']) {
+    const d = of(tr), v = pages(2, { map: 'refinery', calm: true, kit: gun(d.id, round(d), 5) }), k = target(v, { hp: 4000, armor: null, m: 7 }), e = v.pages[0].raid.enemies[k], had = { shove: 0, slow: 0, pin: 0 }; v.run(1);
+    if (tr === 'pin') v.pages[1].bot = (p) => { shoots(() => ({ x: e.x, y: e.y + 26 }))(p); }; else v.pages[1].bot = shoots((r) => r.enemies[k]);
+    v.run(3, (p) => { if (p.me) return; had.shove = Math.max(had.shove, e.stun); had.slow = Math.max(had.slow, e.slowT); had.pin = Math.max(had.pin, e.pinT); });
+    for (const k of Object.keys(had)) assert.equal(had[k] > 0, k === tr, `${d.id} (${tr}): ${JSON.stringify(had)}`);
+  }
+});
+
+test('nothing of this happens in a trial walk', () => {
+  const w = pages(2, { map: 'refinery', calm: true, trial: true }), i = target(w, { hp: 200, armor: null }), see = watch(w, i), told = [], { tell } = w.pages[1].co.link; w.pages[1].co.link.tell = (type, o) => { told.push(type); return tell.call(w.pages[1].co.link, type, o); };
+  w.run(1); w.pages[1].bot = shoots((r) => r.enemies[i]); w.run(2); assert.deepEqual([see('hit').length, see('fall').length, told.filter((t) => t === 'hit').length, w.pages[0].raid.enemies[i].hp], [0, 0, 0, 200]); assert.ok(w.pages[1].raid.stats.shots > 5);
+});
+
+// ---------------------------------------------------------------- an enemy shoots at one of them
+test('an enemy shoots at a mate behind a slow line as at somebody alone: as early for him, as well, and the first hit finds neither head nor chest', () => {
+  /** One enemy with a rifle at 10 m of open ground against somebody who walks to and fro, n fights of 8 s: what happens on the page of the one who is shot at. */
+  const fights = (people, latency, n = 14) => {
+    const o = { first: [], hits: 0, shots: 0, early: [] };
+    for (let k = 0; k < n; k++) {
+      const w = pages(people, { map: 'refinery', seed: 300 + k, calm: true, net: { latency, jitter: latency / 8 } }), h = w.pages[0], me = w.pages[people - 1], i = h.raid.enemies.findIndex((a) => a.faction === 'warden' && a.weaponDef()?.wclass === 'rifle'), p = me.raid.player;
+      for (const q of w.pages) { const a = q.raid.enemies[i], y = 21.5 * T; a.x = 51.5 * T; a.y = y; a.aim = a.face = 0; a.maxHp = a.hp = 1e5; q.raid.actors.push(a); q.raid.player.god = true; q.raid.player.x = (q === me ? 61.5 : 76) * T; q.raid.player.y = q === me ? y : 57 * T; }
+      const a = h.raid.enemies[i], mate = h.raid.party[people - 1]; for (const c of ['x', 'y']) { const v = a[c]; Object.defineProperty(a, c, { get: () => v, set() {} }); }
+      h.raid.quiet = 5; w.run(1.2); h.raid.quiet = 0; let from = null, turn = 0, dir = 1; const mine = [];
+      on('shot', (e) => { if (w.page === me && e.a === me.raid.enemies[i]) { o.shots++; mine.first ??= w.now(); } }); on('hit', (e) => { if (w.page === me && e.target === p) { o.hits++; mine.push([w.now(), e.part]); } });
+      h.bot = () => { if (a.brain.state === 'patrol') a.aim = a.face = 0; else from ??= w.now(); };
+      const walk = () => { if ((turn -= w.dt) <= 0 || Math.abs(p.y / T - 21.5) > 2.6) { dir = p.y / T > 21.5 ? -1 : 1; turn = 0.9; } me.input.state.move = { x: 0, y: dir }; }; if (me === h) { const { bot } = h; h.bot = () => { bot(); walk(); }; } else me.bot = walk;
+      w.run(8); if (from !== null && mine.first) o.first.push(mine.first - from); o.early.push(...mine.filter(([t]) => t - mine[0][0] < 0.6).map(([, part]) => part)); assert.equal(mate.lag > 0, people > 1 && latency > 0);
+    }
+    return { share: o.hits / o.shots, first: sum(o.first) / o.first.length, early: o.early, fights: o.first.length };
+  };
+  const alone = fights(1, 0), far = fights(2, 150), say = JSON.stringify([alone, far].map((x) => [x.share.toFixed(3), x.first.toFixed(2), x.fights]));
+  assert.ok(alone.fights >= 12 && far.fights >= 12, say); assert.ok(Math.abs(alone.first - far.first) < 0.15, 'as long until the first shot: ' + say); assert.ok(Math.abs(alone.share - far.share) < 0.12, 'as many hits: ' + say);
+  assert.ok(far.early.length >= 12 && !far.early.includes('head') && !far.early.includes('chest'), 'the first ones are a warning: ' + far.early); assert.equal(AI_DEBUG.errors, 0, AI_DEBUG.lastError || '');
+});

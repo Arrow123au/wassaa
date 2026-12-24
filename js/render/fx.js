@@ -1793,11 +1793,12 @@ function bindEvents(on) {
     if (t && t.kind === 'player' && !t.remote) shake(clamp(0.22 + (fin(e.dmg) ? e.dmg : 20) / 90, 0.2, 0.75));
     if (FX.dmgText === true && fin(e.dmg) && t && t.kind !== 'player') text(e.x, e.y - 14, Math.round(e.dmg), e.zone === 'head' ? '#ff4d3a' : '#e8e4d8');
   });
-  sub('death', (e) => {
+  const pool = (e) => {
     const a = e && e.a;
-    if (!a || !fin(a.x) || !fin(a.y)) return;
+    if (!a || !fin(a.x) || !fin(a.y) || e.fell) return;            // (fell: it has been there since he fell)
     decal('pool', a.x + rr(-3, 3), a.y + rr(-3, 3), rr(0, TAU), rr(14, 19));
-  });
+  };
+  sub('death', pool); sub('fall', pool);
   sub('step', (e) => {
     const a = e && e.a;
     if (!a || !((a.kind === 'player' && !a.remote) || a.seenByPlayer)) return; // never reveal hidden actors

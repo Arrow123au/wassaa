@@ -4,9 +4,11 @@
 // running), and raid.deeds of only one raid listens at a time: 腕前 is tested with one page. raid.t may jump on a guest's page.
 import { clearAll, on } from '../js/core/events.js';
 import { makeRng } from '../js/core/util.js';
+import { MAPS } from '../js/data/maps.js';
 import { newItem } from '../js/game/itemutil.js';
 import { newProfile } from '../js/game/profile.js';
 import { CoRaid, partyRaid } from '../js/net/coraid.js';
+import { Raid } from '../js/raid/raid.js';
 import { handClock, makeRoom, memoryBus } from './fakeroom.mjs';
 
 const NAMES = ['ミナト', 'シオ', 'ナギ', 'トバリ'];
@@ -24,7 +26,7 @@ export function somebody(more = {}) {
 }
 
 /**
- * n pages in one raid. A page: { me, raid, co, room, input, profile, on, bot }; on = false: no frame of it runs any more; bot(page): called before each of its frames.
+ * n pages in one raid (1: somebody alone, without a line, to compare with). A page: { me, raid, co, room, input, profile, on, bot }; on = false: no frame of it runs any more; bot(page): called before each of its frames.
  * o: map, seed, trial, net (fakeroom.mjs), fps, kit(profile, seat), quiet, limit, late: [s after which a seat begins], calm: nobody else is there who thinks, and nobody comes
  */
 export function pages(n, { map = 'port', seed = 7, trial = false, net = {}, fps = 30, kit = () => {}, quiet = 0, limit, late = [], calm = false } = {}) {
@@ -36,9 +38,9 @@ export function pages(n, { map = 'port', seed = 7, trial = false, net = {}, fps 
     const skew = me ? rng.range(0, 3000) : 1500, room = makeRoom({ bus, clock: time, peer: seats[me], net: { latency: 80, jitter: 15, ...net }, rand });
     const page = { me, room, profile, input: hands(), on: true, bot: null, raid: null, co: null };
     page.begin = () => {
-      page.raid = partyRaid(profile, { map, seed, party: n, seat: me, trial }, { quiet, timeLimit: limit });
+      page.raid = n > 1 ? partyRaid(profile, { map, seed, party: n, seat: me, trial }, { quiet, timeLimit: limit }) : new Raid({ quiet, timeLimit: limit, mapDef: MAPS[map], seed, inv: profile.loadout, profile });
       if (calm) empty(page.raid);
-      page.co = new CoRaid({ raid: page.raid, go: { room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: () => now() + skew, date: () => 1.7e12 + time.now() });
+      page.co = n < 2 ? { frame() {} } : new CoRaid({ raid: page.raid, go: { room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: () => now() + skew, date: () => 1.7e12 + time.now() });
     };
     w.pages.push(page); if (!late[me]) page.begin();
   }

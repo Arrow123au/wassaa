@@ -355,8 +355,8 @@ export class Actor {
     return true;
   }
 
-  /** Attempt one shot (respects fire rate). Returns true if a shot was fired. */
-  tryFire(raid) {
+  /** Attempt one shot (respects fire rate). Returns true if a shot was fired. straight: a single round goes exactly where the gun points (showShot). */
+  tryFire(raid, straight = false) {
     const w = this.activeWeapon();
     if (!w || this.dead || this.fireCd > 0 || this.busy()) return false;
     const d = gunDef(w);
@@ -390,13 +390,14 @@ export class Actor {
     if (!raid.map.raySight(this.x, this.y, mx, my) || raid.map.blocksMove(Math.floor(mx / 32), Math.floor(my / 32))) { mx = this.x; my = this.y; }
     const bl = raid.bullets, n0 = bl ? bl.length : 0;
     for (let i = 0; i < pellets; i++) {
-      const jitter = pellets > 1 ? (raid.rng() - 0.5) * stand * 1.4 + (raid.rng() - 0.5) * spread * 0.5 : (raid.rng() - 0.5) * spread;
+      const jitter = pellets > 1 ? (raid.rng() - 0.5) * stand * 1.4 + (raid.rng() - 0.5) * spread * 0.5 : straight ? 0 : (raid.rng() - 0.5) * spread;
       raid.spawnBullet(this, mx, my, this.aim + jitter * DEG, ammo, d);
     }
     _shot++;
     if (bl) for (let i = n0; i < bl.length; i++) bl[i].shot = _shot;                                // the pellets of one shot stay together
     const skill = gunSkill(this, d);
     if (bl && this.me) for (let i = n0; i < bl.length; i++) { arm(bl[i], d.tr, ammo, d.wclass === 'shotgun' && skill.top); bl[i].dmg *= tr.dmg; bl[i].strong = tr.dmg > 1; }
+    else if (bl && this.remote && raid.co && d.tr === 'pin') for (let i = n0; i < bl.length; i++) bl[i].tr = 'pin';      // whom it only passes nobody tells: that is seen where the enemies think
     if (ammo.falloff && bl) for (let i = n0; i < bl.length; i++) bl[i].falloff = ammo.falloff;   // applied in combat.js
     else if (bl && bl[n0] && d.wclass === 'shotgun' && pellets === 1) bl[n0].slug = true;       // one heavy ball is worth as much at the end of its way
     const recoil = (1 + (ammo.rec || 0) / 100) * (1 + skill.kick);
@@ -422,10 +423,11 @@ export class Actor {
   }
 
   /**
-   * A shot that has been fired on another page: the same gun, sound and picture, and a round that flies here as well. Where he hits is decided over
-   * there (combat.js), so nothing depends on where exactly it goes. wi: which of his guns, aim: where it pointed. Not twice in one frame of his.
+   * A shot that has been fired on another page: the same gun, sound and picture, and a round that flies here as well. Where one of the people hits is
+   * decided over there (combat.js), so nothing depends on where exactly it goes. That of an enemy may hit me here: straight, aim is where the round went,
+   * and nothing is added to it. wi: which of his guns. Not twice in one frame of his.
    */
-  showShot(raid, aim, wi = this.wi) {
+  showShot(raid, aim, wi = this.wi, straight = false) {
     const w = this.weapons[wi];
     if (this.dead || !w) return false;
     if (wi !== this.wi) { this.wi = wi; this.refreshLook(); }
@@ -433,7 +435,7 @@ export class Actor {
     const d = gunDef(w), ran = this.sprinting;
     if (!w.ld?.a || !(w.ld.n > 0)) w.ld = { a: w.ld?.a || defaultAmmo(d.caliber), n: d.mag || 1 };      // what it is loaded with nobody has said
     this.aim = aim; this.sprinting = false; this.fireCd = this.bloom = 0;
-    const shot = this.tryFire(raid);
+    const shot = this.tryFire(raid, straight);
     this.sprinting = ran; this.wantReload = false;
     return shot;
   }
@@ -591,9 +593,17 @@ export class Actor {
     return through;
   }
 
+  /** What a hit has done to the plate, as well as another page can tell from what came through it (js/net/coworld.js): the usual round of that gun, and all that it has. */
+  dent(zone, dmg, blocked, armorDmg = 0.4) {
+    const it = zone === 'head' ? this.helmet : this.armor;
+    if (it) it.d = Math.max(0, it.d - dmg / COMBAT.mul[zone] / (blocked ? COMBAT.bluntMul : COMBAT.penDmgMul) * armorDmg * (MAT_WEAR[def(it).mat] ?? 1) * (blocked ? 1 : 0.5));
+  }
+
   /**
-   * Apply a bullet hit. h = { dmg, pen, armorDmg, from, ang, x, y, frag?, shot? }
+   * Apply a bullet hit. h = { dmg, pen, armorDmg, from, ang, x, y, frag?, shot?, lasts? }
    * Returns { zone, dmg, blocked } (and the body part, for the player).
+   *   An enemy who is thought for on another page (raid.world 'shown') is hit here all the same, by my rounds only: all of it is worked out here, my page tells
+   * it (event 'hit', js/net/coworld.js), and over there it is booked. If it was his last he falls, but nothing is counted before it is said there.
    */
   takeHit(raid, h) {
     if (this.dead) return null;
@@ -613,19 +623,21 @@ export class Actor {
       if (this.pierce(rng, armorIt, h)) dmg *= COMBAT.penDmgMul;
       else { blocked = true; dmg *= COMBAT.bluntMul; }
     }
+    const shown = raid.world === 'shown', had = this.bleed;
     if (!blocked && !scuffle && zone !== 'head' && rng() < COMBAT.bleedChance + (h.frag || 0) / 100 && this.bleed < COMBAT.bleedMax) {
       this.bleed++;
       if (h.from?.kind === 'player') this.bledBy = h.from;   // a wound of the runner's stays his, whoever scratches afterwards
       emit('bleed', { a: this });
     }
+    if (shown) dmg = Math.max(0.5, Math.round(dmg * 2) / 2);   // as it travels: here and there he loses the same
     this.hp -= dmg;
     if (this.god) this.hp = Math.max(1, this.hp);
     this.hurtT = 0;
     if (h.from) this.lastAttacker = h.from;
     if (h.from?.kind === 'player') this.dealt[h.from.seat] += dmg;
     if (h.from === raid.player) this.lastHit = { zone, cls: h.cls, m: h.m || 0 };   // mine only: kill log, jobs and 腕前 ask it how I hit him, whoever has hit him since
-    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang });
-    if (this.hp <= 0) raid.kill(this, h.from);
+    emit('hit', { target: this, from: h.from, zone, dmg, blocked, armored, own: !!h.own, x: h.x, y: h.y, ang: h.ang, bled: this.bleed > had, lasts: !!h.lasts, shot: h.shot });
+    if (this.hp <= 0) { if (shown) raid.fell(this, h.from); else raid.kill(this, h.from); }
     return { zone, dmg, blocked };
   }
 

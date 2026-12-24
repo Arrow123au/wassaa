@@ -108,15 +108,17 @@ export function initPresent() {
     }
   });
 
-  on('death', ({ a, killer }) => {
+  const falls = (a, killer) => {
     play('death', { x: a.x, y: a.y, occluded: occluded(a.x, a.y) });
     fx(() => FX.blood(a.x, a.y, a.face || 0, 2));
     fx(() => FX.decal('pool', a.x, a.y, a.face || 0));
     if (isPlayer(a)) Pad.rumble([420, 90, 260]);
-    if (isPlayer(killer) && !isPlayer(a)) {
-      hud(() => HUD.hitMarker('kill'));
-      hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good'));
-    }
+    if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.hitMarker('kill'));
+  };
+  on('fall', ({ a, killer }) => falls(a, killer));       // in a raid of several people one sees him fall a moment before it is said that he is dead
+  on('death', ({ a, killer, fell }) => {
+    if (!fell) falls(a, killer);
+    if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good'));
   });
 
   on('whiz', (e) => play('whiz', { x: e.x, y: e.y, heavy: !!HEAVY[e.from ? gunOf(e.from, {}).set : ''] }));

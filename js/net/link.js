@@ -8,7 +8,7 @@
 //   for (const e of link.frame()) …       once a frame: what has happened since the last one, each thing once
 //   link.mates, link.foes, link.world     where everybody is shown now, and how doors, locks and exits are
 //   link.raidTime, link.seat.leads        how late it is in the raid for a guest; do I move the enemies?
-//   link.shoot(), foeShoot(), tell()      what the others have to hear of
+//   link.shoot(), foeShoot(), tell()      what the others have to hear of; tell() gives the number of the thing, by which the state of an enemy says whether it is in it
 //   link.hide(true), hide(false)          the page goes to the background, and is back (or has slept): a host hands over in time
 //   link.stop()                           nothing is heard any more; what I said last stays in the room until the game leaves it
 import { clamp, angleDiff, wrapAngle } from '../core/util.js';
@@ -129,7 +129,7 @@ class Foe extends Track {
 class Mate extends Track {
   constructor(seat, now) {
     super(); this.seat = seat; this.heard = now; this.at = this.last = this.look = this.rtt = this.world = null; this.name = ''; this.raw = ''; this.play = new Playout();
-    this.need = this.next = 0;                                   // the number of the event he needs next from me, and I from him
+    this.need = this.next = this.told = 0;                       // the number of the event he needs next from me, and I from him; and up to which one of his the game has had them
     this.shot = -Infinity; this.foeShots = new Map(); this.often = {}; this.echo = [];
   }
   /** s from what he does to what is shown of it here; null until he has said how long there and back takes. */
@@ -181,11 +181,12 @@ export class Link {
     this.fired.set(o.foe, at); list.push({ ...o, at });
     return at & 0x3ffff;
   }
-  /** Something has happened that everybody has to hear of. The types and what belongs to them stand in codec.js. */
+  /** Something has happened that everybody has to hear of. The types and what belongs to them stand in codec.js. Gives its number: they go up by one. */
   tell(type, o = {}) {
     if (!EVENT_TYPES.includes(type)) throw new Error('no such event: ' + type);
     this.list.push({ ...o, type, at: ticks(this.time()) });
     this.next = Math.min(this.next, Math.max(this.now + GATHER, this.sent + APART));
+    return this.first + this.list.length - 1;
   }
   /** The page goes to the background, or comes back. A phone runs nothing there, so these are the last words, and they name the next host.
    *  Call hide(false) as well when the page has slept and nobody has said so. Its clock may have stood still meanwhile, then nothing here can
@@ -225,12 +226,12 @@ export class Link {
     return us.some((a) => mates.some((b) => close(a, b))) || (lead ? [...us, ...mates] : us).some((a) => foes.some((b) => close(a, b)));
   }
 
-  /** What I have of everybody; and to one after the other: the clock of your last message, and how long I have had it. */
+  /** What the game has had of everybody (so what a host confirms here is in the world of the same message); and to one after the other: the clock of your last message, and how long I have had it. */
   ack(now) {
     const n = this.seats.length; let to = this.me;
     for (let i = 1; i <= n && to === this.me; i++) { const m = this.mates[(this.echoTo + i) % n]; if (m.at !== null && now - m.heard < 2.5) to = m.seat; }
     this.echoTo = to;
-    return { need: this.mates.map((m) => m.next), to, heard: this.mates[to].at || 0, held: ticks(now) - ticks(this.mates[to].heard) };
+    return { need: this.mates.map((m) => m.told), to, heard: this.mates[to].at || 0, held: ticks(now) - ticks(this.mates[to].heard) };
   }
 
   // ---------------------------------------------------------------- listening
@@ -262,7 +263,7 @@ export class Link {
     if (d.ack) this.acked(m, d.ack, now);
     if (d.shots) this.shotsOf(m, d.shots, at);
     if (d.events) this.eventsOf(m, d.events, at, now);
-    if (d.world) { m.world = { w: d.world, t, term: follow.term }; if (m.seat === this.seat.host) this.see(d.world, m.seat, t, now); }
+    if (d.world) { m.world = { w: d.world, t, term: follow.term, need: d.ack?.need }; if (m.seat === this.seat.host) this.see(m.world, m.seat, now); }
   }
   inside(x, y) { return x === undefined || (x <= this.size[0] && y <= this.size[1]); }
   taken(seat) { return seat === undefined || seat === null || seat < this.seats.length; }
@@ -296,14 +297,14 @@ export class Link {
   eventsOf(m, { first, list }, at, now) {
     if (first > m.next) { this.stats.missed += first - m.next; m.next = first; }              // he has let go of some, for I was silent too long: on from the oldest there is
     for (const e of list.slice(m.next - first)) {
-      m.next++;
-      if (e) this.accept(m, e, before(e.at, 12, at) / TICKS, now); else this.stats.broken++;
+      const nth = m.next++;
+      if (e) this.accept(m, { ...e, nth }, before(e.at, 12, at) / TICKS, now); else this.stats.broken++;
     }
   }
 
   /**
    * One thing that a mate says has happened. Left to the game, because only it can tell:
-   *   hit     the enemy lives, and stands within the range of the mate's gun (+ 2 m) of where he is shown
+   *   hit     the enemy lives, stands within the range of one of the mate's guns, and one shot of it can do so much
    *   toss    there is such a throwable, and it starts at most 2 m from the one who throws it
    *   noise   how far it reaches comes from the table of its kind, never more than is said here
    *   help    I am the one on the ground, and he is beside me
@@ -327,8 +328,10 @@ export class Link {
     if (this.due.length > WAIT) { this.due.splice(Math.max(0, this.due.findIndex((o) => PASSING.has(o.type))), 1); this.stats.dropped++; }
   }
 
-  /** The world of my host: everything in it as it is, so whoever missed something is right again. */
-  see(w, seat, t, now) {
+  /** The world of my host: everything in it as it is, so whoever missed something is right again. The state of an enemy says what it contains (need): of
+   *  every seat the events before this number, and of the host all he has done. */
+  see({ w, t, need: had }, seat, now) {
+    const need = had?.map((n, k) => (k === seat ? Infinity : n));
     this.raidT = this.raidT === null ? w.t : near(w.t, 18, this.raidT + ticks(now - this.raidNow)); this.raidNow = now;
     this.world = { ...w, t: this.raidT / TICKS, seat, at: t };
     const n = w.foes.length, first = n - w.later.length;
@@ -339,6 +342,7 @@ export class Link {
       if (!living(s)) { f.finish(t, s || 'out'); return; }
       if (!this.inside(s.x, s.y)) { this.stats.broken++; return; }
       if (s.target < 4 && !this.taken(s.target)) s.target = null;
+      s.need = need;
       if (f.end) { f.end = null; f.gone = ''; f.list = []; }     // the last host had been wrong about him
       f.push(t, s);
     });
@@ -347,7 +351,7 @@ export class Link {
   // ---------------------------------------------------------------- once a frame
   /**
    * Moves everything on to now, speaks when it is time, and gives what has happened: { type, seat, ago, … }. seat: who says so, ago: s since then,
-   * as it is shown. Besides the events of codec.js: shot { aim, no }, foeShot { foe, aim, target, error, mark, no }, and
+   * as it is shown. The events of codec.js also have nth, their number with him. Besides them: shot { aim, no }, foeShot { foe, aim, target, error, mark, no }, and
    * role { seat: the host, state } at the start and whenever that changes. After 'alone' there is nothing more.
    * When it says 'lead' and somebody else has led so far, the game takes over every enemy as he stands in foes, whether he is gone as well: a
    * host who forgets that lets the dead stand up again on every page. foes is empty if nobody has shown me his world since I led myself: then
@@ -375,6 +379,7 @@ export class Link {
       return false;
     });
     if (now >= this.next && !(news && seat.leads)) this.speak(now);        // he does not know yet that his world is asked for: it would still be the old one
+    for (const m of this.others) m.told = m.next;                // (what he gets now is in his world from the next frame on)
     return out;
   }
 
@@ -388,7 +393,7 @@ export class Link {
     else for (const f of this.foes) f.turn();
     if (host === this.me) { this.world = this.raidTime = null; return; }        // from now on the game moves them, from where they are shown
     const last = this.mates[host].world;                         // he has sent one before I followed him, and it may be all that is left of it
-    if (last && last.term === this.seat.seen[host].term) this.see(last.w, host, last.t, now);
+    if (last && last.term === this.seat.seen[host].term) this.see(last, host, now);
   }
 
   showTime() {

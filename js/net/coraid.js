@@ -148,7 +148,7 @@ export class CoRaid {
   threw(g) { this.link.tell('toss', { kind: throwNumber(g.d), foe: null, x: g.sx, y: g.sy, tx: g.tx, ty: g.ty, fuse: g.fuse }); }
 
   /** The page goes to the background or is being closed: my last words. Or it is back, or has slept. */
-  hide(away) { this.away = away; this.listen(this.clock()); this.link.hide(away); }
+  hide(away) { this.away = away; this.world.tellHits(); this.listen(this.clock()); this.link.hide(away); }
   /** I have not listened until now: that nothing came says nothing about the others, nor about the line. */
   listen(now) { this.awake = this.before = now; this.day = this.date(); for (const o of this.others) o.last = now; }
 
@@ -166,6 +166,7 @@ export class CoRaid {
     const { raid, link } = this;
     if (this.date() - this.day > NAP && !this.away) this.hide(false);
     for (const o of this.others) if (o.n < WARM) this.warm(o);
+    this.world.tellHits();
     const news = link.frame(), now = link.now;
     if (now - this.before > 1) this.listen(now);
     for (const e of news) if (e.type === 'role') this.role(e.state);
@@ -291,6 +292,7 @@ export class CoRaid {
     const { line } = this.raid, span = Math.min(0.25, now - this.before);
     for (const o of this.others) {
       const l = o.m.play.heard; let k = l.length;
+      o.a.lag += ((o.m.delay ?? 0) - o.a.lag) * Math.min(1, span * 2);                          // (the enemies ask it: raid/ai.js sooner)
       if (o.m.at !== null && now - o.m.heard < SILENT && inRaid(o) && !o.a.away) o.secs += span;
       while (k > 0 && l[k - 1].now > o.last) k--;
       if (k === l.length) continue;

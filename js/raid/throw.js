@@ -187,17 +187,30 @@ function shelter(raid, x, y, a) {
  * what the enemies suffer is known where they think, and nobody is hurt by another one of the people. In a trial they neither hurt nor suffer.
  */
 const touches = (raid, a, by) => counts(a) && !(raid.trial && (a.kind === 'player' || by?.kind === 'player')) && (a.kind !== 'player' ? raid.world !== 'shown' : a === raid.player && (!by || by === a || by.kind !== 'player'));
+/**
+ * Where another page thinks for the enemies, what my throw does to one of them is worked out there. Here I only see that it has met him, and it is remembered: if he
+ * dies of it, it was I (Raid.kill), and with a throw. n: about how much it takes off.
+ */
+const meets = (raid, a, by) => raid.co && raid.world === 'shown' && by === raid.player && a.kind === 'ai' && counts(a);
+function met(raid, a, n) { a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += Math.min(n, a.hp); }
 
 /** Splinters: the nearer, the more of them, and the harder they hit. */
 function blast(raid, g, R) {
   const { x, y, d, by } = g;
   for (const a of raid.actors.slice()) {
-    if (!touches(raid, a, by)) continue;
+    const mine = meets(raid, a, by);
+    if (!mine && !touches(raid, a, by)) continue;
     const l = Math.hypot(a.x - x, a.y - y);
     if (l > R + a.r) continue;
     const s = shelter(raid, x, y, a);
     if (s >= 1) continue;
     const k = clamp(1 - l / R, 0, 1), n = Math.max(1, Math.round((2 + 4 * k) * (1 - s)));
+    if (mine) {
+      const dmg = n * (d.dmg || 110) * (0.12 + 0.4 * k) * 0.7;   // (some of it always stays in the plates)
+      met(raid, a, dmg);
+      emit('hit', { target: a, from: by, zone: 'torso', dmg, blocked: false, armored: false, own: false, x: a.x, y: a.y, ang: Math.atan2(a.y - y, a.x - x), seen: true });
+      continue;
+    }
     const ang = Math.atan2(a.y - y, a.x - x), before = a.hp, soft = (a.fit ? 1 - a.fit.blast / 100 : 1) * (by === a && a.sk.throw.top ? 0.5 : 1);
     for (let i = 0; i < n && !a.dead; i++) {
       a.takeHit(raid, { dmg: (d.dmg || 110) * (0.12 + 0.4 * k) * soft, pen: d.pen || 20, armorDmg: 0.5, from: by === a ? null : by, ang, x: a.x - Math.cos(ang) * a.r, y: a.y - Math.sin(ang) * a.r, frag: 10, cls: 'throw' });
@@ -226,8 +239,10 @@ function flash(raid, g, R) {
 /** Half a second in a fire or in gas. */
 function dose(raid, c) {
   for (const a of raid.actors) {
-    if (!touches(raid, a, c.by) || dist2(a.x, a.y, c.x, c.y) > c.r * c.r || !raid.map.raySight(c.x, c.y, a.x, a.y)) continue;
+    const mine = meets(raid, a, c.by);
+    if ((!mine && !touches(raid, a, c.by)) || dist2(a.x, a.y, c.x, c.y) > c.r * c.r || !raid.map.raySight(c.x, c.y, a.x, a.y)) continue;
     let n = c.dps * TICK;
+    if (mine) { met(raid, a, n); emit('burn', { a, kind: c.kind, dmg: n, c }); continue; }
     if (c.kind === 'gas') { n *= 1 - clamp(a.kind === 'player' ? a.feels('fog') : a.helmetTier >= 4 ? 40 : 0, 0, 95) / 100; a.stun = Math.max(a.stun || 0, 0.4); if (a !== raid.player) a.blindT = Math.max(a.blindT || 0, 0.6); }
     if (n <= 0.05) continue;
     a.hurtT = 0;

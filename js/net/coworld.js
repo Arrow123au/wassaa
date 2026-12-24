@@ -3,18 +3,26 @@
 // js/net/coraid.js calls it.
 //   What the host says is how the world IS, and that wins. Events only make a thing quicker and give it its sound, its line and the one who has
 // done it. So whatever was missed, came twice or came in the wrong order is right again with the next message.
+//   In a real raid (raid.co) everybody works out on his own page what his rounds do to an enemy: he aims at what he sees. He tells it as `hit`, the host looks
+// whether it can be and books it, and the enemy dies there. Until the host's word contains it, every page takes such a hit off his HP itself: the state of an
+// enemy says up to which event of every seat it goes (link.js), so nothing is taken off twice and nothing is forgotten, however slow the line is.
 //   An enemy is his number (a.n, Raid.enemies): it makes the man, his face and his gear (Raid.spawnAI), so nothing of that has to travel.
 //   NOTHING that comes in is trusted. link.js and codec.js have looked at who speaks, at form and range; here it is asked whether there is such a
 // thing, and whether whoever says he has opened it stands at it.
-import { NOISE, RAID, SUPPLY, TILE } from '../config.js';
+import { COMBAT, NOISE, RAID, SUPPLY, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { angleDiff, clamp, dist2 } from '../core/util.js';
+import { ITEMS } from '../data/items.js';
+import { TRAITS } from '../data/traits.js';
+import { gunDef } from '../game/gun.js';
 import { def } from '../game/itemutil.js';
 import { aiTake, bearing, boltCue, medFor, pocketBest, radioCall, rummage, stepCue } from '../raid/ai.js';
 import { unlockedBy } from '../raid/lock.js';
+import { counts, partOf } from '../raid/party.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
 import { carriedThrows, showThrow, throwRange } from '../raid/throw.js';
+import { leave } from '../raid/traits.js';
 import { throwNumber, throwOf } from './catalog.js';
 import { EXITS, FOES, SEATS } from './codec.js';
 import { TOP } from './link.js';
@@ -27,6 +35,11 @@ const RISE = 1.5, AGAIN = 3, INSIST = 2, BEFORE = 12, LATELY = 30;             /
                                                                  // tell once more what is open here only; until I believe somebody who by my picture does not stand at it; so long
                                                                  // before I noticed that somebody was gone he may have heard nothing any more; whoever takes over tells where those
                                                                  // lie who have died in this time
+
+const ZONES = ['head', 'torso', 'limbs'], HP_STEP = 1 / 31;       // hit.part; the HP of an enemy travel in 31 steps, rounded up (codec.js FOE)
+const KEPT = 10, LATE = 3, AFTER = 1;                            // s: so long a hit is remembered, for the word of a host who has not had it yet; so old, it is not booked any more: whoever has no
+                                                                 // line shoots at enemies who stand still; and so long after his end a hit of his still counts, for the end may be here first
+const LIFT = 1.21, ROOM_FOR = 2 * T + 1.1 * TOP;                 // what parts can add to a gun, all of them together; px that he and the enemy may have gone meanwhile
 
 /** What sort of man a number stands for, where he came after the start: 3 bits. All that Raid.spawnAI can be asked for, the common ones first. */
 const SORTS = [
@@ -64,7 +77,7 @@ export function packWorld(raid) {
     t: raid.t, doors: raid.map.doors.map((x) => x.open), switches: raid.switches.map((x) => x.on), exits: raid.extracts.map(exitState), locks: raid.locks.map((c) => c.lock.open),
     supply: d ? Math.min(15, 1 + Math.floor(d.t / BURN)) : 0, sx: d?.tx, sy: d?.ty, tide: raid.tide ? 1 : 0,
     signal: Math.max(0, STAGES.indexOf(s?.stage)), signalT: s ? Math.round(127 * s.elapsed / s.need) : 0,
-    foes: Array.from(foes, foeState), later: Array.from(foes.slice(raid.settled), sortOf),
+    foes: Array.from(foes, foeState), later: Array.from(foes.slice(raid.settled), sortOf), wave: raid.nextReinforce - raid.t,
   };
 }
 
@@ -101,6 +114,17 @@ const VOICES = [
   radioCall, (raid, a) => emit('radio', { a, phase: 'done' }), boltCue, stepCue,
 ];
 
+const ROUNDS = Object.values(ITEMS).filter((d) => d.type === 'ammo'), MOST = new Map();
+/** What one shot of this gun can take off an enemy at most: the best round there is for it, all of it, in the head, near or far as its 持ち味 likes it. */
+export function hardest(d) {
+  let n = MOST.get(d.id);
+  if (n === undefined) {
+    const round = Math.max(0, ...ROUNDS.filter((a) => a.caliber === d.caliber).map((a) => (a.dmg || 0) * (a.pellets || 1)));
+    MOST.set(d.id, n = round * (def(d.id).dmgMul || 1) * LIFT * COMBAT.mul.head * Math.max(1, (['ambush', 'near', 'far', 'last'].includes(d.tr) && TRAITS[d.tr].k) || 1) + 0.5);
+  }
+  return n;
+}
+
 const NOBODY = [], AT = { x: 0, y: 0, aim: 0, face: 0, gait: 'stand' };                       // (one sheet for all figures: showAt only reads it)
 const place = (x, y, aim, face, how) => { AT.x = x; AT.y = y; AT.aim = aim; AT.face = face; AT.gait = how; return AT; };
 
@@ -115,6 +139,8 @@ export class World {
     this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.away = [];                                              // by seat: since when nothing is heard of him, or his page sleeps
+    this.mine = []; this.hits = [];                              // my hits since the last frame; by enemy: hits that a host may not have booked yet, mine and the others': { seat, nth, dmg, at }
+    this.ended = [];                                             // by seat: when he fell, died or got out (this.now)
     const did = (o) => { const x = this.things.find((k) => k.o === o); if (x) { x.known = true; this.tell(x); } };
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
@@ -125,8 +151,10 @@ export class World {
       on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
       on('shot', (e) => this.shot(e.a)),
       on('death', ({ a, killer }) => this.fallen(a, killer)),
+      on('hit', (e) => { if (me(e.from) && !e.seen && raid.co && raid.world === 'shown' && raid.enemies[e.target.n - 1] === e.target) this.landed(e); }),
       on('mate', ({ phase, a }) => {
         if (!a || a !== raid.party[a.seat]) return;
+        if (phase === 'down' || phase === 'dead' || phase === 'out' || phase === 'quit') this.ended[a.seat] = this.now;
         if (phase === 'away' || phase === 'lost') this.away[a.seat] ??= raid.t - BEFORE; else if (phase === 'back' || phase === 'found') {
           this.bodies(raid.t - this.away[a.seat]); this.away[a.seat] = undefined;
         }
@@ -157,7 +185,7 @@ export class World {
   tell(x) { this.co.tell(x.type, x.type === 'pay' ? { exit: x.n } : { n: x.n, open: true }); }
   fallen(a, killer) {
     const foe = this.foe(a);
-    if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n) => n > 0), x: a.x, y: a.y });
+    if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), x: a.x, y: a.y });
   }
   /** Where those lie who have died in the last s seconds. That they are dead is in every message, but not where; and who was away, or had another host, may not know. */
   bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, null); }
@@ -165,8 +193,10 @@ export class World {
   shot(a) {
     const foe = this.foe(a);
     if (foe < 0) return;
-    const b = a.brain, t = b.state === 'combat' && b.tVis ? b.tgt : null, error = t ? angleDiff(bearing(a, t), a.aim) : 0;
-    this.co.foeShoot({ foe, aim: a.aim, target: t && Math.abs(error) < 0.85 ? (t.kind === 'player' ? t.seat : SEATS) : null, error, mark: Math.round(((a.mark || 0) + 1) * 7.5) });
+    // Where the round really goes, for on the page of the one who is meant nothing is added to it. The pellets of a shell spread there anew.
+    const l = this.raid.bullets, q = l[l.length - 1], aim = q?.owner === a && l[l.length - 2]?.shot !== q.shot ? Math.atan2(q.vy, q.vx) : a.aim;
+    const b = a.brain, t = b.state === 'combat' && b.tVis ? b.tgt : null, error = t ? angleDiff(bearing(a, t), aim) : 0;
+    this.co.foeShoot({ foe, aim, target: t && Math.abs(error) < 0.85 ? (t.kind === 'player' ? t.seat : SEATS) : null, error, mark: Math.round(((a.mark || 0) + 1) * 7.5) });
   }
 
   // ---------------------------------------------------------------- the others show it
@@ -216,11 +246,18 @@ export class World {
   figure(i, f, dt) {
     const { raid } = this, s = f?.state || null; let a = raid.enemies[i] || null, who = null;
     if (a && i >= raid.settled && typeof f?.kind === 'number' && sortOf(a) !== f.kind) { if (!a.left) this.leave(a); a = null; }    // while I led, somebody else has come in under this number
-    if (f?.gone) { this.risen[i] = null; this.gone(i, a, f); return; }
+    if (f?.gone) {
+      if (a?.fallen && this.now - (this.risen[i] ??= this.now) < RISE) return;                 // (whose work it was is on its way)
+      this.risen[i] = null; this.gone(i, a, f); return;
+    }
     if (!s) { if (a && !a.dead) a.showAt(raid, place(a.x, a.y, a.aim, a.face, 'stand'), dt); return; }
     if (!a && i >= this.most()) return;
     const fresh = s !== this.news[i];
     this.news[i] = s;
+    if (a?.fallen) {                                             // by a hit of mine, as I see it. Has the host had it, and he is still alive there? Then it was not to be
+      if (s.need ? (this.hits[i] || NOBODY).some((h) => h.seat === raid.seat && h.nth >= s.need[h.seat]) : this.now - (this.risen[i] ??= this.now) < RISE) return;
+      this.risen[i] = null; raid.rise(a, s.hp * a.maxHp - this.open(i, s));
+    }
     if (a?.dead) {
       if (!a.left && (!fresh || this.now - (this.risen[i] ??= this.now) < RISE)) return;         // (his death may have been told a moment before the world without him)
       who = [a.faction, a.loot ? { ...a.info, remains: a.loot } : a.info]; this.leave(a); a = null;      // (what has been taken from him is gone)
@@ -238,12 +275,15 @@ export class World {
 
   /** What is new of him: what he has in mind, what he holds (his lamp and his laser go with it), how he is. */
   look(a, s) {
-    const b = a.brain, hp = Math.max(1, s.hp * a.maxHp), hurt = a.hp - hp;
+    const b = a.brain, step = a.maxHp * HP_STEP, most = s.hp * a.maxHp - this.open(a.n - 1, s);
+    // His steps are wide. As long as he does not say otherwise what I have worked out myself counts; else his word, and he rounds up.
+    const hp = Math.max(1, a.hp > most || a.hp < most - step - 0.01 ? most : a.hp), hurt = a.hp - hp;
     b.state = LOOKS[s.alert]; a.alert = ALERT[s.alert]; b.tgt = s.target < SEATS && s.target !== null ? this.raid.party[s.target] || null : null;
     a.swap = null;
     if (s.gun !== a.wi && a.weapons[s.gun]) { a.wi = s.gun; a.refreshLook(); }
     a.hp = hp;
-    if (hurt > a.maxHp * 0.08) { a.hurtT = 0; emit('hit', { target: a, from: null, zone: 'torso', dmg: hurt, blocked: false, armored: false, own: false, x: a.x, y: a.y, ang: a.aim + Math.PI }); }
+    if (a.hurtT > 30) a.bleed = 0;                               // (he has bound it by now: Actor.tick)
+    if (hurt > Math.max(step * 1.01, Math.min(a.maxHp * 0.08, 12))) { a.hurtT = 0; emit('hit', { target: a, from: null, zone: 'torso', dmg: hurt, blocked: false, armored: false, own: false, x: a.x, y: a.y, ang: a.aim + Math.PI }); }
   }
 
   /** What he does with his hands. If he was as good as done with it when he stops, it is done: the gun is loaded, and what he has treated himself with is gone. */
@@ -291,11 +331,12 @@ export class World {
     switch (e.type) {
       case 'door': case 'switch': case 'pay': case 'lock': this.opened(e); return true;
       case 'died': this.died(e, a); return true;
+      case 'hit': this.struck(e, a); return true;
       case 'foeShot':
         if (up && shown) {
           const t = e.target !== null && e.target < SEATS ? raid.party[e.target] : null;
           a.mark = e.mark / 7.5 - 1;
-          a.showShot(raid, t ? bearing(a, t) + e.error : e.aim);
+          a.showShot(raid, t ? bearing(a, t) + e.error : e.aim, a.wi, true);
         }
         return true;
       case 'voice': if (up && shown && e.ago < 1) VOICES[e.line]?.(raid, a); return true;
@@ -329,10 +370,53 @@ export class World {
     if (own ? !a?.inv || e.foe >= (this.had?.length || 0) : w?.seat !== e.seat) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
     if (!a?.inv) { delete raid.enemies[e.foe]; return; }                                       // (gone lays him there)
-    if (here && !(own && a.dead)) { a.x = e.x; a.y = e.y; }
-    const quiet = e.ago > 1, fell = !a.dead;
-    raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet);                              // (mine only if I have hit him)
+    const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
+    if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
+    const quiet = e.ago > 1, fell = !a.dead || a.fallen;
+    raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)
     if (quiet && fell) this.fallen(a, by);                       // I lead, and there may be somebody for whom the one who says so has never been the host
+  }
+
+  // ---------------------------------------------------------------- shots at enemies, where not all of them are thought for here
+  /** A round of mine has met one (Actor.takeHit): what it did is worked out. The pellets of a shell that did the same go together; but of its wounds everyone is told. */
+  landed({ target: a, zone, dmg, blocked, armored, bled, lasts, shot }) {
+    const h = { foe: a.n - 1, shot, part: ZONES.indexOf(zone) + (armored ? 3 : 0), blocked, lasts }, same = this.mine.find((x) => Object.keys(h).every((k) => x[k] === h[k]) && !(bled && x.bled));
+    if (same) { same.dmg += dmg; same.bled ||= bled; } else this.mine.push({ ...h, dmg, bled });
+  }
+  /** Before anything new is heard: what I have hit since the last frame. */
+  tellHits() {
+    const { raid } = this;
+    for (const h of this.mine.splice(0)) this.note(h.foe, raid.seat, this.co.tell('hit', { foe: h.foe, dmg: h.dmg, part: h.part, flags: (h.bled ? 1 : 0) | (h.blocked ? 2 : 0) | (h.lasts ? 4 : 0) }), h.dmg);
+  }
+  note(foe, seat, nth, dmg) { (this.hits[foe] = (this.hits[foe] || NOBODY).filter((h) => this.now - h.at < KEPT)).push({ seat, nth, dmg, at: this.now }); }
+  /** So much has been taken off this enemy that the state s of him does not contain yet. */
+  open(foe, s) { let n = 0; for (const h of this.hits[foe] || NOBODY) if (!s.need || h.nth >= s.need[h.seat]) n += h.dmg; return n; }
+
+  /**
+   * One of the others has hit an enemy. Can that be? He is up, or has been until a moment ago; from where I see him one of his guns reaches that far, and one
+   * shot of it can do so much. Then I book it if I think for the enemies, just as if it had been done here; else it only shows, and is remembered.
+   */
+  struck(e, a) {
+    const { raid } = this, by = raid.party[e.seat], own = raid.world === 'own', zone = ZONES[e.part % 3], armored = e.part > 2, blocked = armored && !!(e.flags & 2);
+    if (!raid.co || !a?.inv || !by || e.part > 5 || !(e.dmg > 0) || (a.dead && !a.fallen)) return;
+    if (!counts(by) && !(this.now - (this.ended[e.seat] ?? -Infinity) < AFTER + e.ago)) return;
+    const far = Math.hypot(a.x - by.x, a.y - by.y);
+    if (e.ago > LATE || !by.weapons.some((w) => { const d = w && gunDef(w); return d && far < (d.range || 900) + ROOM_FOR + TOP * e.ago && e.dmg <= hardest(d); })) return;
+    if (!own) {
+      const s = this.news[e.foe];
+      if (s?.need && e.nth < s.need[e.seat]) { a.dealt[e.seat] += e.dmg; return; }               // (what I see contains it already)
+      this.note(e.foe, e.seat, e.nth, e.dmg);
+    }
+    a.dealt[e.seat] += e.dmg;
+    if (a.fallen) return;
+    const last = a.hp - e.dmg, d = by.weaponDef();
+    a.hp = own ? last : Math.max(1, last);
+    a.hurtT = 0; a.lastAttacker = by;
+    if (armored) a.dent(zone, e.dmg, blocked, ROUNDS.find((x) => x.caliber === d?.caliber)?.armorDmg);
+    if (e.flags & 1 && a.bleed < COMBAT.bleedMax) { a.bleed++; a.bledBy = by; if (e.ago < 1) emit('bleed', { a }); }
+    if (e.ago < 1) emit('hit', { target: a, from: by, zone, dmg: e.dmg, blocked, armored, own: false, x: a.x, y: a.y, ang: Math.atan2(a.y - by.y, a.x - by.x), seen: true });
+    if (!own) return;
+    if (a.hp <= 0) raid.kill(a, by); else if (e.flags & 4) leave(raid, d?.tr === 'slow' ? { tr: 'slow' } : { stop: true }, a);
   }
 
   thrown(a, e) {
@@ -358,9 +442,10 @@ export class World {
   // ---------------------------------------------------------------- who thinks
   /** From now on I do. Everybody goes on from where and how he is shown; if nobody else has led since I did, mine have only stood still. */
   lead(link) {
-    const { raid } = this, { foes } = link;
+    const { raid } = this, { foes } = link, last = this.w;
     if (foes.length && foes !== this.had) {
       this.figures(foes, 0);
+      if (last) raid.nextReinforce = Math.max(raid.t, last.t + last.wave);                     // the next ones come when they would have come
       for (const a of raid.enemies) if (a?.brain && !a.dead) {
         const s = foes[a.n - 1]?.state, p = raid.map.moveCircle(a.x, a.y, a.r, 0, 0);
         a.x = p.x; a.y = p.y;                                    // beyond the last place known he may have been shown walking into a wall
@@ -368,7 +453,16 @@ export class World {
       }
       if (raid.supplyDrop) callOn(raid.supplyDrop);
     }
-    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(LATELY);
+    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(LATELY); this.settle(foes);
+  }
+  /** What the last host may not have booked any more counts now: it is my word. Who has fallen here is dead, and so is he for whom the others' hits have been enough. */
+  settle(foes) {
+    const { raid } = this;
+    raid.enemies.forEach((a, i) => {
+      const s = foes[i]?.state, l = this.hits[i], open = s && l?.length ? this.open(i, s) : 0;
+      if (a?.fallen) raid.kill(a, raid.player); else if (a?.brain && !a.dead && open && s.hp * a.maxHp - open <= 0) raid.kill(a, raid.party[l[l.length - 1].seat]);
+    });
+    this.hits = [];
   }
   /** From now on another page does, or nobody (I have just woken, or have no line). */
   follow() { this.raid.world = 'shown'; this.anew(); }
