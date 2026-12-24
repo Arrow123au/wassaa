@@ -376,8 +376,8 @@ function fGravel(tx, ty, x, y) {
 
 /** Kerb stones next to roads and quay edges next to water (drawn on this tile's side). */
 function hardEdges(tx, ty, x, y) {
-  const g = X;
-  const n = C(tx, ty - 1), s = C(tx, ty + 1), w = C(tx - 1, ty), e = C(tx + 1, ty);
+  const g = X, at = (i, j) => { const c = C(i, j); return c === 'v' && afloat(i, j) ? '~' : c; }; // the quay goes on behind a moored boat
+  const n = at(tx, ty - 1), s = at(tx, ty + 1), w = at(tx - 1, ty), e = at(tx + 1, ty);
   const self = C(tx, ty);
   if (self === '.') {
     g.fillStyle = '#45504d';
@@ -521,7 +521,7 @@ function fWater(tx, ty, x, y) {
   g.fillStyle = '#0a2528';
   g.fillRect(x, y, TS, TS);
   for (let i = 0; i < 2; i++) blot(x, y, 5, 6, 2, 3, rnd() < 0.5 ? 'rgba(24,66,68,0.28)' : 'rgba(2,12,14,0.32)');
-  const n = isLand(C(tx, ty - 1)), s = isLand(C(tx, ty + 1)), w = isLand(C(tx - 1, ty)), e = isLand(C(tx + 1, ty));
+  const n = landAt(tx, ty - 1), s = landAt(tx, ty + 1), w = landAt(tx - 1, ty), e = landAt(tx + 1, ty);
   // shallow glow near land (stacked strips → soft gradient)
   g.fillStyle = 'rgba(48,112,110,0.075)';
   for (let k = 0; k < 3; k++) {
@@ -531,8 +531,8 @@ function fWater(tx, ty, x, y) {
     if (w) g.fillRect(x, y, d, TS);
     if (e) g.fillRect(x + TS - d, y, d, TS);
   }
-  const nw = !n && !w && isLand(C(tx - 1, ty - 1)), ne = !n && !e && isLand(C(tx + 1, ty - 1));
-  const sw = !s && !w && isLand(C(tx - 1, ty + 1)), se = !s && !e && isLand(C(tx + 1, ty + 1));
+  const nw = !n && !w && landAt(tx - 1, ty - 1), ne = !n && !e && landAt(tx + 1, ty - 1);
+  const sw = !s && !w && landAt(tx - 1, ty + 1), se = !s && !e && landAt(tx + 1, ty + 1);
   if (nw) g.fillRect(x, y, 8, 8);
   if (ne) g.fillRect(x + 24, y, 8, 8);
   if (sw) g.fillRect(x, y + 24, 8, 8);
@@ -921,8 +921,23 @@ function buildUnits(w, h, ver) {
       }
     }
   }
-  return { ver, w, h, id, rects: Int32Array.from(rects) };
+  // a vehicle with more water than ground beside it is a boat at its mooring
+  const boat = new Uint8Array(n);
+  for (let u = 0; u < rects.length; u += 5) {
+    const x0 = rects[u], y0 = rects[u + 1], x1 = x0 + rects[u + 2], y1 = y0 + rects[u + 3];
+    if (kind[y0 * w + x0] !== 2) continue;
+    let wet = 0, all = 0;
+    for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1; x++) {
+      if ((x < x0 || x >= x1) === (y < y0 || y >= y1)) continue; // neither inside nor a corner
+      all++; if (C(x, y) === '~') wet++;
+    }
+    if (wet * 2 > all) for (let y = y0; y < y1; y++) boat.fill(1, y * w + x0, y * w + x1);
+  }
+  return { ver, w, h, id, rects: Int32Array.from(rects), boat };
 }
+function afloat(tx, ty) { const U = unitsOf(); return !!U && tx >= 0 && ty >= 0 && tx < U.w && ty < U.h && U.boat[ty * U.w + tx] === 1; }
+/** Ground, or something that stands on it. The water goes on below a boat. */
+function landAt(tx, ty) { const c = C(tx, ty); return isLand(c) && !(c === 'v' && afloat(tx, ty)); }
 
 /*
  * Units touching the paint rect plus a 1-tile margin are collected and drawn in one fixed global
@@ -1112,11 +1127,60 @@ function drawVehicle(gx, gy, gw, gh, horiz) {
     if (v & 1) g.rotate(Math.PI);
     seed(gx, gy, 96);
     g.rotate((rnd() - 0.5) * 0.1);
-    if (W < 40) {
+    if (afloat(gx, gy)) boat(g, L, W, v);
+    else if (W < 40) {
       if (L < 40) tireStack(g, v); else motorbike(g, L, v);
     } else if (W >= 90 || L >= 170) van(g, L, W, v);
     else car(g, L, W, v);
   } finally { g.restore(); }
+}
+/** A launch at its mooring, seen from above, the bow to the right. The long ones carry a wheelhouse, the short ones oars. */
+const HULL = ['#355856', '#6d3b2b', '#3b4e68', '#5d5b48'];
+function boat(g, L, W, v) {
+  const big = L >= 120, l = L - 6, w = Math.min(W - 10, big ? 50 : 40), x0 = -l / 2, x1 = l / 2, y0 = -w / 2, y1 = w / 2, bow = l * 0.36;
+  const paint = HULL[(v >>> 6) % HULL.length];
+  const hull = (d) => {                                                              // her outline, d pixels further in
+    g.beginPath(); g.moveTo(x0 + d + 4, y0 + d); g.lineTo(x1 - bow, y0 + d);
+    g.quadraticCurveTo(x1 - bow * 0.2, y0 + w * 0.08 + d * 0.8, x1 - d * 1.7, 0);
+    g.quadraticCurveTo(x1 - bow * 0.2, y1 - w * 0.08 - d * 0.8, x1 - bow, y1 - d);
+    g.lineTo(x0 + d + 4, y1 - d); g.quadraticCurveTo(x0 + d, y1 - d, x0 + d, y1 - d - 5); g.lineTo(x0 + d, y0 + d + 5); g.quadraticCurveTo(x0 + d, y0 + d, x0 + d + 4, y0 + d); g.closePath();
+  };
+  g.save(); g.translate(2, 4); g.fillStyle = 'rgba(0,0,0,0.42)'; hull(-2); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(206,224,218,0.22)'; g.lineWidth = 1.2; hull(-4); g.stroke();  // the water laps at her
+  g.fillStyle = OUT; hull(-1.2); g.fill();
+  g.fillStyle = paint; hull(0); g.fill();
+  g.strokeStyle = 'rgba(232,228,216,0.40)'; g.lineWidth = 1.4; hull(2.8); g.stroke(); // rubbing strake
+  g.save(); hull(6); g.clip();
+  g.fillStyle = '#54472f'; g.fillRect(x0, y0, l, w);
+  g.fillStyle = 'rgba(0,0,0,0.30)'; for (let y = y0 + 9; y < y1 - 6; y += 6) g.fillRect(x0, y, l, 1);
+  g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x0, y0, l, 9);                         // the upper side throws its shade in
+  g.fillStyle = mix(paint, '#a8aca4', 0.22); g.fillRect(x1 - bow * 0.82, y0, bow, w);  // foredeck
+  g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x1 - bow * 0.82 - 1.5, y0, 1.5, w);
+  g.restore();
+  const dot = (x, y, r, c) => { g.fillStyle = OUT; g.beginPath(); g.arc(x, y, r + 1, 0, TAU); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+  const bench = (x) => { g.fillStyle = OUT; g.fillRect(x - 4, y0 + 5, 8, w - 10); g.fillStyle = '#8a7850'; g.fillRect(x - 3, y0 + 6, 6, w - 12); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x - 3, y0 + 6, 1.5, w - 12); };
+  dot(x1 - bow * 0.5, 0, 2.4, '#8f948c');                                             // bitt
+  if (big) {
+    bench(x0 + 17);
+    const cx = x0 + l * 0.29, cw = l * 0.28, ch = w * 0.62;
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(cx + 2, -ch / 2 + 4, cw, ch);
+    g.fillStyle = OUT; g.beginPath(); rr(g, cx - 1.2, -ch / 2 - 1.2, cw + 2.4, ch + 2.4, 4); g.fill();
+    g.fillStyle = '#142024'; g.beginPath(); rr(g, cx, -ch / 2, cw, ch, 3); g.fill();   // the windscreen shows in front of the roof
+    g.fillStyle = 'rgba(200,226,224,0.34)'; g.fillRect(cx + cw - 3.5, -ch / 2 + 4, 1.4, ch * 0.4);
+    g.fillStyle = '#b3aea0'; g.beginPath(); rr(g, cx, -ch / 2, cw - 6, ch, 3); g.fill();
+    g.fillStyle = 'rgba(0,0,0,0.14)'; g.fillRect(cx + 3, ch / 2 - 4, cw - 12, 2.5);
+    const ring = cx + (cw - 6) / 2;                                                   // a lifebuoy on the roof
+    g.lineWidth = 6.4; g.strokeStyle = OUT; g.beginPath(); g.arc(ring, 0, 7.5, 0, TAU); g.stroke();
+    g.lineWidth = 4.4; g.strokeStyle = '#c4492f'; g.beginPath(); g.arc(ring, 0, 7.5, 0, TAU); g.stroke();
+    g.strokeStyle = '#e8e4d8'; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(ring, 0, 7.5, i * Math.PI / 2 + 0.55, i * Math.PI / 2 + 1.02); g.stroke(); }
+    dot(x1 - bow * 0.76, y0 + w * 0.30, 2, '#f4d396');                                 // her lantern
+  } else {
+    bench(x0 + l * 0.24); bench(x0 + l * 0.47);
+    g.lineCap = 'round'; g.lineWidth = 2.6; g.strokeStyle = OUT; g.beginPath(); g.moveTo(x0 + 9, y0 + 11); g.lineTo(x0 + l * 0.62, y0 + 14); g.moveTo(x0 + 10, y1 - 10); g.lineTo(x0 + l * 0.60, y1 - 14); g.stroke();
+    g.lineWidth = 1.4; g.strokeStyle = '#a8925f'; g.stroke(); g.lineCap = 'butt';
+  }
+  g.fillStyle = OUT; g.beginPath(); rr(g, x0 - 4, -6, 11, 12, 3); g.fill();            // outboard motor
+  g.fillStyle = '#39423f'; g.beginPath(); rr(g, x0 - 3, -5, 9, 10, 2.5); g.fill();
 }
 function car(g, L, W, v) {
   const bl = L - 10, bw = Math.min(W - 10, 54);
@@ -1344,7 +1408,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
         case 'w': pSplitFloor(tx, ty); break;
         case 'f': paintFloor(majorityFloor(tx, ty, ':'), tx, ty, _mfx, _mfy); break;
         case 'T': paintFloor(majorityFloor(tx, ty, '"'), tx, ty, _mfx, _mfy); break;
-        case 'v': paintFloor(majorityFloor(tx, ty, ','), tx, ty, _mfx, _mfy); break;
+        case 'v': if (afloat(tx, ty)) fWater(tx, ty, tx * TS, ty * TS); else paintFloor(majorityFloor(tx, ty, ','), tx, ty, _mfx, _mfy); break;
         case 'c': paintFloor(majorityFloor(tx, ty, '.'), tx, ty, _mfx, _mfy); break;
         default: paintFloor(isContC(c) ? (fcOf(tx, ty) || majorityFloor(tx, ty, '.')) : '.', tx, ty, tx, ty);
       }
