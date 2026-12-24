@@ -230,7 +230,7 @@ async function run(width, height, how) {
     while (!steps.at(-1).most && steps.length < 8) { await press('.bm-zoom [data-act="in"]'); steps.push(await chart()); }
     const z = steps.at(-1), over = steps.flatMap((q) => q.over);
     check(N + 'every exit has its name at once, with its kind from the first step on; nothing lies on top of anything, at any step', !over.length && steps.every((q) => !q.noExit.length && q.px >= smallest) && steps.slice(1).every((q) => !q.noKind.length), { over: over.slice(0, 6), names: steps.map((q) => [q.px, q.noExit, q.noKind]) });
-    check(N + '+ brings the names that had no room, until none is missing, and then says that it is the end', steps.length > 2 && steps.every((q, i) => !i || (q.s > steps[i - 1].s && !q.whole && q.none.length <= steps[i - 1].none.length)) && !z.none.length && z.ends === 'false,true', steps.map((q) => [+q.s.toFixed(2), q.none.length, q.ends]).concat([z.none]));
+    check(N + 'one step with + brings every name that had no room, and at the end + says that it is the end', steps.length > 2 && steps.every((q, i) => !i || (q.s > steps[i - 1].s && !q.whole && !q.none.length)) && z.ends === 'false,true', steps.map((q) => [+q.s.toFixed(2), q.none.length, q.ends]).concat([z.none]));
     await rules('出撃 地図 ' + map + ' near', '#modal');
     if (hands) {
       await press('.bm-zoom [data-act="whole"]');
@@ -316,9 +316,10 @@ async function run(width, height, how) {
         const soft = ['.dp-right', '.dp-scroll'].some((s) => { const c = getComputedStyle(document.querySelector(s)); return c.display !== 'contents' && c.maskImage.includes('gradient'); });
         const some = kit && small ? ways[0][0] : ways[0].every(Boolean) && ways[1][0];
         if (!ways.length || all9 === soft || !(all9 || ((small || kit) && some))) out.hidden.push(map + ' .dp-ex li ' + JSON.stringify(ways) + (soft ? ' soft' : ''));
-        // where nothing shows yet of what follows the exits, an arrow says that something does
+        // where nothing shows yet of the facts, an arrow says that something follows, and no sliver of a line stands above it
         const end = ['.dp-right', '.dp-scroll'].map((s) => document.querySelector(s)).find((b) => getComputedStyle(b).display !== 'contents').getBoundingClientRect().bottom;
-        if (document.querySelector('.dp-facts').getBoundingClientRect().top < end - 8 === (getComputedStyle(document.querySelector('.dp-cta'), '::before').content !== 'none')) out.hidden.push(map + ' arrow');
+        const line = document.querySelector('.dp-facts dt').getBoundingClientRect().top < end - 8, arrow = getComputedStyle(document.querySelector('.dp-cta'), '::before').content !== 'none';
+        if (line === arrow || line !== (getComputedStyle(document.querySelector('.dp-facts')).opacity === '1')) out.hidden.push(map + ' arrow');
         // what they say: the kinds from the surest on, each with its exits, their numbers (as on the picture) and what differs between them
         const m = M.mapById(kit ? 'port' : id, 8), KIND = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' }, panel = (e) => m.switches.find((s) => s.id === e.switchId).name;
         const want = Object.keys(KIND).map((k) => [KIND[k], m.extracts.map((e, i) => [e, i]).filter(([e]) => e.kind === k).map(([e, i]) => (i + 1) + e.name + (k === 'chance' ? Math.round(e.p * 100) + '%' : k === 'paid' ? e.cost.toLocaleString('en-US') + ' CR' : k === 'switch' ? panel(e) + 'で' + e.delay + '秒後' : ''))]).filter(([, l]) => l.length);
