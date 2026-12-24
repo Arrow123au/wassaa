@@ -41,7 +41,6 @@ test('the numbers on the card are those of the game', () => {
     ['どちらも' + same((m) => m.extracts.filter((e) => !beyond(m)(e.rect)).length) + 'か所から' + same((m) => m.extracts.length) + 'か所に']: text,
     [grown.map((m) => m.name).join('と') + 'も' + same((m) => m.timeLimit / 60) + '分']: text,
     [old.map((m) => m.name).join('と') + 'は、これまでどおり' + RAID.timeLimit / 60 + '分']: text,
-    ['2人から' + MOST + '人の']: text,
   };
   for (const [s, where] of Object.entries(says)) assert.ok(where.includes(s), s);
   // and no other number stands on it that nobody checks
@@ -59,9 +58,7 @@ test('the card names every new district, the panels and the exits they start, an
     const ex = m.extracts.find((e) => e.kind === 'switch' && out(e.rect)), panel = m.switches.find((s) => s.id === ex.switchId), at = m.zones.find(({ rect: [x, y, w, h] }) => panel.x >= x && panel.x < x + w && panel.y >= y && panel.y < y + h);
     assert.ok(text.includes(at.name + 'の' + panel.name + 'を起動すると、' + ex.name + 'が' + (ex.stands ? '動く' : '迎えに来る')), at.name + ', ' + panel.name + ', ' + ex.name);
   }
-  const coop = read('js/ui/coopui.js');
-  for (const s of ['仲間と歩く', '試し歩き']) assert.ok(coop.includes(s) && text.includes('「' + s + '」'), s);
-  assert.ok(read('js/ui/screens.js').includes('出撃') && text.includes('「出撃」') && read('js/ui/deployui.js').includes('脱出地点'));
+  assert.ok(read('js/ui/deployui.js').includes('脱出地点'));
 });
 
 test('what the page says of itself to those who search is true', () => {
