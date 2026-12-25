@@ -79,6 +79,15 @@ async function cross(width, height) {
     }, prof);
     await press('.dp-gate'); await page.waitForSelector('.dp-go.sealed');
     await shot('locked');
+    const surveyFits = () => ev(async () => {
+      await document.fonts.ready;
+      const panel = document.querySelector('.at-survey'), label = panel.querySelector('.at-risk');
+      const line = document.createRange();
+      line.selectNodeContents(label);
+      return line.getClientRects().length === 1 && [...panel.querySelectorAll('dt,dd')].every(el =>
+        el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1);
+    });
+    assert.ok(await surveyFits(), tag + ' keeps 最高難度 together beside the chart');
     assert.equal(await ev(() => window.__fog.App.startRaid({ skipChecks: true })), false);
     await press('.dp-go');
     assert.deepEqual(await ev(() => [window.__fog.G.profile.stats.raids, !!window.__fog.G.raid]), [100, false]);
@@ -96,6 +105,7 @@ async function cross(width, height) {
     for (const word of report) { assert.match(word, /信号なし/); assert.doesNotMatch(word, /付近で電波|MHz/); }
     assert.match(report[0], /投下なし.*中央潜水艇/);
     assert.match(report[1], /投下なし/);
+    assert.ok(await surveyFits(), tag + ' leaves room for the radio forecast');
     stage = 'real card from a locker';
     await press('.dp-choice[data-map="port"]');
     await ev(() => window.__fog.App.startRaid({ skipChecks: true }));

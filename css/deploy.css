@@ -485,8 +485,9 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
 .at-pass p, .at-goal, .at-label { font-size: 12.5px; line-height: 1.55; color: var(--bone-2); margin: 2px 0 0; }
 .at-survey { --pic: 130px; display: grid; gap: 10px; grid-template-columns: minmax(0,1fr) 42%; align-items: center; }
 .at-survey .dp-mapimg { width: 100%; height: auto; aspect-ratio: 448 / 294; margin: 0; }
-.at-survey .dp-facts { display: grid; gap: 2px 8px; }
-.at-survey .at-risk { color: #ffa58e; font-weight: bold; }
+/* The island chart already takes the left half, so even on a wide display each fact needs its own row. */
+.at-survey .dp-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; }
+.at-survey .at-risk { color: #ffa58e; font-weight: bold; white-space: nowrap; }
 .at-brief .dp-sub { display: none; }
 .at-brief .k-seals { --way: #82e3dd; color: #82e3dd; }
 .at-brief .dp-ex { gap: 4px; }
