@@ -241,7 +241,8 @@ let caller = null;
 let callBy = '';                        // who holds the ring: 'key' | 'pad', '' nobody
 let ringX = 0, ringY = 0, ringOn = false;   // the middle of the mouse as a stick, once it has moved while the ring is open ...
 let backX = 0, backY = 0;               // ... and where it really is: the aim goes there when the ring closes
-let leanX = 0, leanY = 0, leanOn = false, padShut = false;   // the right stick when the ring opened, whether it chooses yet; it does not steer until it has come to rest
+let leanX = 0, leanY = 0, leanOn = false, padShut = false;   // the right stick when the button went down, then when the ring opened (NaN: it chooses); it does not steer until it has come to rest
+let wasX = 0, wasY = 0, wasRest = 1e9;  // ... and where he aimed when the button went down, and for how long no more
 
 // ---- presses
 const pressT = Object.create(null);
@@ -1042,12 +1043,18 @@ function onKeyUp(e) {
  * ---------------------------------------------------------------------------------------------- */
 /** The button of the calls, and the right stick while their ring is open: it chooses there, and steers again once it has come to rest. */
 function padCalls(s) {
-  if (enabled && !callBy && Pad.takeFor('call')) { callBy = 'pad'; caller.hold(); }
+  if (enabled && !callBy && Pad.takeFor('call')) { callBy = 'pad'; leanX = s.rx; leanY = s.ry; wasX = padDirX; wasY = padDirY; wasRest = padRest; caller.hold(); }
   else if (callBy === 'pad' && !Pad.held(Pad.buttonOf('call'))) { callBy = ''; caller.release(); }
   if (callBy === 'pad' && Pad.take(Pad.off)) caller.off();
   if (!caller.ring) { leanOn = false; if (s.rm <= PAD_AIM) padShut = false; return; }
-  if (!leanOn) { leanOn = padShut = true; leanX = s.rx; leanY = s.ry; }
-  if (leanX === leanX && Math.hypot(s.rx - leanX, s.ry - leanY) >= RING_MOVED) leanX = NaN;       // it has moved: from now on it chooses
+  const moved = Math.hypot(s.rx - leanX, s.ry - leanY);
+  if (!leanOn) {
+    leanOn = padShut = true;
+    if (callBy !== 'pad') wasRest = padRest;
+    // a thumb quicker than the ring has pushed it since the button went down, or across if he was aiming: that was meant for a word, and he aims again where he did
+    if (callBy === 'pad' && moved >= (Math.hypot(leanX, leanY) > PAD_AIM ? 1 : RING_MOVED)) { leanX = NaN; padDirX = wasX; padDirY = wasY; padRest = 0; }
+    else { leanX = s.rx; leanY = s.ry; }
+  } else if (moved >= RING_MOVED) leanX = NaN;       // it has moved: from now on it chooses
   if (leanX !== leanX) caller.lean(s.rx, s.ry);
 }
 
@@ -1062,7 +1069,7 @@ function readPad(dt) {
   if (!fireDown) shutFire = false;
   if (!tossDown) shutThrow = false;
   const fire = enabled && fireDown && !shutFire, aim = enabled && Pad.held(Pad.buttonOf('aim')), toss = enabled && tossDown && !shutThrow;
-  if (steer) padRest = 0; else if (!leanOn) padRest += dt;                    // (while the ring of the calls is open he goes on aiming where he aimed)
+  if (steer) padRest = 0; else if (!leanOn || wasRest >= AIM_LINGER) padRest += dt;      // (who was aiming goes on doing so while the ring of the calls is open)
   if (steer) { padDirX = s.rx / s.rm; padDirY = s.ry / s.rm; }
   else if (!padFire && !padAim && padRest >= AIM_LINGER) { if (faceAng === faceAng) { padDirX = Math.cos(faceAng); padDirY = Math.sin(faceAng); } else if (s.lm > 0.3) { padDirX = s.lx / s.lm; padDirY = s.ly / s.lm; } }
   if (fire && !padFire) fireLatch = true;

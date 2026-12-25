@@ -102,6 +102,7 @@ let held = 0;                                             // ms at which the key
 let choice = -1, letT = 0;                                // which word round the ring is chosen, and since when (ms) nothing points at it any more
 let openT = 0, over = false, again = false;               // s until the field closes, 0: a finger is on it; has that finger left the button yet; was the field open when it came down
 let turn = 0;                                             // rad from the upright at which the outer words of the ring give way to the inner ones
+let lineT = 0, glass = false;                             // s until the last line of a call is gone; do these lines let through who stands under them
 let menu = null;                                          // the dialog that was open last: has it been looked at
 const cells = ROUND.map(() => ({ x: 0, y: 0, w: 0, h: 0, thru: false }));   // the words as they lie now, in px of the page; thru: something that matters is under it
 const area = { x: 0, y: 0, w: 0, h: 0 };                  // … and all of the field
@@ -341,11 +342,20 @@ function drawn(cam, live) {
 }
 
 /* ------------------------------------------------------------------------------------------------ the others */
+const LINE = 5;                                           // s that a line of the feed stands, until it has faded (hud.js)
+/** On a low or an upright picture the lines of the feed run down its middle, above me: as long as somebody is drawn under them, those of the calls let him through. */
+function clearLines(dt) {
+  if (lineT <= 0) return;
+  lineT -= dt;
+  const t = lineT > 0 && raid.actors.some((a) => a !== raid.player && a.seenByPlayer && !a.dead && env.underFeed(a));
+  if (t !== glass) { glass = t; env.feed.classList.toggle('thru', t); }
+}
 /** Somebody has called, I or one of the others: the line, the word at his name, the mark. (The bus has the events of every raid of this process: only ours count.) */
 function heard({ a, kind, x, y }) {
   const c = CALLS[kind], me = a === raid.player;
   if (!c || !raid.party.includes(a)) return;
   env.said(seatNo(a), 'mt-ln ca-ln', badge(a), '<span style="--seat:' + seatCol(a) + '"><bdi class="nb">' + (me ? '自分' : esc(callName(a))) + '</bdi>：' + nameHTML(c.word) + '</span>');
+  lineT = LINE;
   if (!me) Mates.say(a, c.word);
   if (c.at) leave(a, kind, x, y);
 }
@@ -374,7 +384,8 @@ function rows() {
 export const Calls = {
   /**
    * A raid with others in it begins, after Mates. e: what the HUD lends, as there, and { modal (the element of the dialogs), solid(x, y, hw, hh): how much is there that the field must not cover,
-   * aside(x, y, hw, hh): … and what it rather should not: how many of these, said(seat, cls, picture, html): the line of what he said last }.
+   * aside(x, y, hw, hh): … and what it rather should not: how many of these, said(seat, cls, picture, html): the line of what he said last, feed: the element these lines stand in,
+   * underFeed(actor): is he drawn under them }.
    */
   begin(r, e) {
     this.end();
@@ -385,7 +396,7 @@ export const Calls = {
     env.root.append(box);
     el.key.className = 'ca-key'; el.key.innerHTML = sign('do:call') + '<b>合図</b><b>' + CALLS[HELP].word + '</b>';      // with a keyboard, beside the other keys; whoever lies there reads what a short press says
     env.root.querySelector('.hud-keys').append(el.key);
-    wait = held = openT = letT = 0; choice = -1; over = true; menu = null; marks = [];
+    wait = held = openT = letT = lineT = 0; choice = -1; over = true; glass = false; menu = null; marks = [];
     for (const c of cells) c.thru = false;
     offs = [on('call', heard)];
     Mates.onDrawn(drawn);
@@ -397,7 +408,7 @@ export const Calls = {
     Input.lendCalls(null);
     for (const m of [...marks]) drop(m);
     for (const f of offs) f();
-    env.root.classList.remove('calling');
+    env.root.classList.remove('calling'); env.feed.classList.remove('thru');
     el.box.remove(); el.key.remove();
     raid = env = el = null; offs = [];
   },
@@ -413,6 +424,7 @@ export const Calls = {
     if (hands.field || hands.ring) { el.box.classList.toggle('wait', wait > 0); seeThrough(); }
     Input.setButton('call', { enabled: can && wait <= 0, active: hands.field });
     age(dt);
+    clearLines(dt);
     rows();
   },
 

@@ -95,6 +95,7 @@
 
 /* the line in the feed */
 .ca-ln .ln-t > span { font-weight: 700; color: var(--seat); }
+.hud-col > .hud-feed.thru .ca-ln:not(.out) { background: none; opacity: .5; }     /* somebody is drawn under it */
 
 /* the switches in the menu: whatever stands above them, its buttons stay in reach */
 .dlg.ca-menu { display: flex; flex-direction: column; overflow: hidden; }

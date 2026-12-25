@@ -215,7 +215,7 @@ let lineSeq = 0;         // creation order of toast / feed lines
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
 let tipThru = false;     // the runner stands under the tip card
 const colB = [0, 0, 0, 0], colL = [0, 0, 0, 0], colR = [0, 0, 0, 0];
-let colN = 0;            // visible column blocks (see fitColumn)
+let colN = 0, colFeed = -1;   // visible column blocks (see fitColumn); which of them is the feed
 let portrait = false;
 
 // diff caches
@@ -788,12 +788,13 @@ function fitColumn() {
   }
   colH = h;
   // visible blocks (tip card, toasts, column feed, the word that the line is gone): bottom edge, left and right edge from the centre, for the prompt check
-  colN = 0;
+  colN = 0; colFeed = -1;
   for (const el of [E.tip, E.toasts, feedInCol ? E.feed : null, mates ? Mates.block : null]) {
     if (!el || el.hidden || !el.firstChild) continue;
     const bh = el.offsetHeight;
     if (!bh) continue;
     const hw = el.offsetWidth / 2, dx = LZ.colDx + (el === E.tip ? LZ.tipDx : 0);
+    if (el === E.feed) colFeed = colN;
     colB[colN] = el.offsetTop + bh; colL[colN] = dx - hw; colR[colN] = dx + hw; colN++;
   }
 }
@@ -2876,6 +2877,9 @@ const LENT = {
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
   line: (hard, key, cls, pic, html) => (hard ? addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html) : addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html)),
+  /** Is he, or the sign over his head, drawn under the lines of the feed, where these stand in the column? */
+  underFeed: (a) => colFeed >= 0 && standsAt(a, LZ.prW / 2 + colL[colFeed], LZ.colTopCur + (colFeed ? colB[colFeed - 1] : 0), LZ.prW / 2 + colR[colFeed], LZ.colTopCur + colB[colFeed], 16),
+  get feed() { return E.feed; },
   /** What he has called, his seat: one line for each of them, a new one takes the place of the last. */
   said(seat, cls, pic, html) {
     const key = 'call' + seat, i = feeds.findIndex((o) => o.msg === key);

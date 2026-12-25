@@ -123,9 +123,9 @@ await P.tap(2, spot(A.button)); await opened(a, 'field'); await P.tap(2, spot(A.
 check(besides.join() === ',0,false,16,,false,,true', 'a tap beside the words closes them and does nothing else: no shot, no map; so does a second tap on the button', besides);
 await P.up(1); await P.tap(2, spot(A.button)); const t4 = Date.now(); await opened(a, 'field'); await opened(a, ''); const four = Date.now() - t4; await ready(a);
 check(four > 3500 && four < 7000, 'and if nobody chooses, they go by themselves after four seconds', four);
-const ax = spot(A.hints.aim); await P.down(1, stick); await P.move(1, [stick[0] + 50, stick[1]]); await P.down(3, ax); await P.move(3, [ax[0], ax[1] - 30]); await rest(150); await P.down(2, spot(A.button)); F = await now(a); await P.move(2, F.words['助けて']); const three = await now(a); await P.up(2); const [, help] = await said(0); await rest(100); A = await now(a); B = await now(b); await P.up(3); await P.up(1); await shots('help');
+const ax = spot(A.hints.aim); await P.down(1, stick); await P.move(1, [stick[0] + 50, stick[1]]); await P.down(3, ax); await P.move(3, [ax[0], ax[1] - 30]); await rest(150); await P.down(2, spot(A.button)); F = await now(a); await P.move(2, F.words['助けて']); const three = await now(a); await P.up(2); const [, help] = await said(0); await rest(100); A = await now(a); B = await now(b); await P.up(3); await P.up(1);
 check(three.choice === '助けて' && [F, three, A].every((s) => s.walks > 0.7 && s.aiming) && help.kind === 4 && Math.abs(A.aim + Math.PI / 2) < 0.3 && B.marks.some((m) => m.kind === 4), 'with both thumbs on their sticks and a third finger: neither of them is taken away', [three.choice, A.walks, A.aiming, help]);
-await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['待て']); await rest(100); const early = await now(a); await shots('too-early'); await ready(a); await P.tap(2, F.words['待て']); const [, then] = await said(0); A = await now(a);
+await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['待て']); await rest(100); const early = await now(a); await shots('too-early'); await ready(a); await P.tap(2, F.words['待て']); const [, then] = await said(0); A = await now(a); await shots('help');
 check(!early.button.enabled && early.open === 'field' && early.calls.filter((c) => c.seat === 0).length === 3 && then.kind === 2 && !A.open, 'within a second and a half the button is pale and nothing is said; the words stay, and a moment later they do it', [early.button.enabled, early.open, then.kind]);
 await ready(a); await P.down(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(3, F.words['行こう']); await said(0); await ready(a); await P.move(2, F.words['了解']); await P.up(2); await rest(150); A = await now(a);
 check(!A.open && !A.choice && (await kinds(a, 0)) === '16423', 'what a second finger has said closes the words under the first one, and this one says nothing any more', [A.open, A.choice, await kinds(a, 0)]);
@@ -134,10 +134,10 @@ check(!A.open && !A.choice && (await kinds(a, 0)) === '16423', 'what a second fi
 const mid = [640, 400], mouse = (dx, dy) => b.mouse.move(mid[0] + dx, mid[1] + dy, { steps: 4 }), V = (on) => b.keyboard[on ? 'down' : 'up']('KeyV');
 await mouse(-160, 0); await wait(b, () => Math.abs(Math.abs(window.__fog.G.raid.player.aim) - Math.PI) < 0.1); await rest(400); await b.keyboard.press('KeyV'); const [at, own] = await said(1); B = await now(b); const cross = [(at.x - B.cam[0]) * B.zoom + B.cam[2] / 2 - mid[0], (at.y - B.cam[1]) * B.zoom + B.cam[3] / 2 - mid[1]];
 check(at.kind === 0 && same(at, own) && Math.hypot(cross[0] + 160, cross[1]) < 14 && !B.open, 'V, tapped, with nothing in sight: ここへ, where the cross of the mouse stands', [at, cross]);
-await mouse(-200, 0); const foe = await a.evaluate(() => { const r = window.__fog.G.raid, q = r.party.find((o) => o.remote), f = r.spawnAI('stray', q.x - 190, q.y + 40, { role: 'patrol' }); Object.assign(f, { x: q.x - 190, y: q.y + 40 }); return f.id; });
+await mouse(-200, 0); const foe = await a.evaluate(() => { const r = window.__fog.G.raid, q = r.party.find((o) => o.remote), at = { x: q.x - 190, y: q.y + 40, vx: 0, vy: 0 }, f = r.spawnAI('stray', at.x, at.y, { role: 'patrol' }); Object.assign(f, at); window.__stay = setInterval(() => Object.assign(f, at), 16); return f.id; });      // (he does not walk away while the machine is busy)
 await wait(b, () => window.__fog.G.raid.actors.some((q) => q.kind !== 'player' && q.seenByPlayer)); await ready(b); await b.keyboard.press('KeyV'); const [seen, seenB] = await said(1); await rest(150); A = await now(a); B = await now(b); await shots('named');
 check(seen.kind === 1 && seenB.foes.some((d) => d < 2) && same(seen, seenB) && A.lines.filter((l) => l[0] === '2').join() === '2ナギサ：敵だ' && A.marks.some((m) => m.no === 2 && m.kind === 1), 'with an enemy near the line of his gun, whom he sees: 敵だ, and it is the place of that enemy, on the other page as well; of each of them there is one line, what he said last', [seen, seenB]);
-await a.evaluate((id) => { const r = window.__fog.G.raid; r.actors = r.actors.filter((q) => q.id !== id); }, foe); await wait(b, () => window.__fog.G.raid.actors.every((q) => q.kind === 'player'));
+await a.evaluate((id) => { const r = window.__fog.G.raid; clearInterval(window.__stay); r.actors = r.actors.filter((q) => q.id !== id); }, foe); await wait(b, () => window.__fog.G.raid.actors.every((q) => q.kind === 'player'));
 await ready(b); await mouse(-160, 0); await rest(150); await b.keyboard.down('KeyD'); await V(true); await opened(b, 'ring'); B = await now(b); const aim0 = B.aim, x0 = B.x; await mouse(-160 + 30, -60); await chosen(b, '敵だ'); let R = await now(b); await shots('ring'); await b.mouse.down(); await rest(120); await b.mouse.up(); const click = await now(b); await V(false); const [held] = await said(1); await rest(150); B = await now(b); await b.keyboard.up('KeyD');
 check(R.choice === '敵だ' && held.kind === 1 && !B.open && R.focus === 'BODY', 'V, held: eight words round the middle, the mouse chooses by its direction, and letting go says it', [R.choice, held]);
 check(Math.abs(R.aim - aim0) < 0.02 && click.shots === 0 && B.shots === 0 && R.x > x0 && B.x > R.x && Math.abs(Math.atan2(Math.sin(B.aim - aim0), Math.cos(B.aim - aim0))) > 0.1, 'meanwhile he walks on, the gun stays where it was, a click is no shot, and afterwards it points at the mouse again', [aim0, R.aim, B.aim, B.shots, B.x - x0]);
@@ -169,6 +169,8 @@ await brief(); const [quick] = await said(1); B = await now(b);
 check(quick.kind === 0 && !B.map && !B.open, 'create, tapped: what fits, and the map stays shut', [quick, B.map]);
 await ready(b); await lean(0, 0.7, 0); await key(CREATE, true); await opened(b, 'ring'); R = await now(b); await lean(2, -0.4, 0.9); await chosen(b, 'ありがとう'); const R2 = await now(b); await shots('ring-pad'); await lean(2, 0, 0); await key(CREATE, false); const [thanks] = await said(1); await rest(150); B = await now(b); await lean(0, 0, 0);
 check(R2.choice === 'ありがとう' && thanks.kind === 7 && !B.open && !B.map && R2.x > R.x && Math.abs(R2.aim - R.aim) < 0.05 && Math.abs(B.aim - R.aim) < 0.6, 'held, the right stick chooses, the left one walks on; stick and button let go together say it', [R2.choice, thanks, R2.x - R.x, R.aim, R2.aim, B.aim, R.open, R2.open, R2.line, await b.evaluate(() => [window.__fog.Input.state, window.__fog.Pad.state, window.__pad.axes, document.visibilityState])]);
+await ready(b); await lean(2, 0, 0.9); await rest(200); await lean(2, 0, 0); await rest(450); const aimed = (await now(b)).aim; await b.evaluate((i) => { window.__key(i, true); requestAnimationFrame(() => requestAnimationFrame(() => window.__stick(2, -0.9, -0.3))); }, CREATE); await opened(b, 'ring'); await chosen(b, '行こう'); const R3 = await now(b), looks = await wait(b, (v) => Math.abs(Math.atan2(Math.sin(window.__fog.G.raid.player.aim - v), Math.cos(window.__fog.G.raid.player.aim - v))) < 0.05, aimed); await lean(2, 0, 0); await key(CREATE, false); const [quicker] = await said(1);
+check(R3.choice === '行こう' && quicker.kind === 3 && looks && R3.open === 'ring', 'a stick that is quicker than the ring has chosen all the same, and he looks again where he looked', [R3.choice, quicker.kind, aimed, R3.aim]);
 
 // ------------------------------------------------------------------ what stands at his name, and for how long
 await b.evaluate((T) => { const { player: p, party } = window.__fog.G.raid, m = party.find((q) => q.remote); Object.assign(p, { x: m.x + 6 * T, y: m.y, vx: 0, vy: 0 }); }, T);      // well within his sight, however far he has walked meanwhile
@@ -224,6 +226,16 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
   await tap(...q); await opened(p, 'field'); const at = await both(), s0 = await state(); await tap(at?.x ?? 0, at?.y ?? 0); const s1 = await state(); await rest(1700);
   await tap(at?.x ?? 0, at?.y ?? 0); await opened(p, 'field'); const s2 = await state();
   check(!!at && s0 === '/field' && s1 === [1, 4, 0, 5, 7, 6, 3, 2][at.no] + '/' && s2 === s1 + 'field', 'where the picture is so low that a word lies over the button: let go on it, the words stay; a tap on that word says it; and shut, it is the button again', [at, s0, s1, s2]);
+  await inTheOpen(p); await p.evaluate(async () => {
+    const F = window.__fog, r = F.G.raid, { emit } = await import('/js/core/events.js'), m = r.party.find((o) => o.remote), foe = r.actors.find((o) => o.kind !== 'player' && !o.dead); r.actors = r.actors.filter((o) => o.kind === 'player' || o === foe); r.quiet = 1e9;
+    window.__call = () => emit('call', { a: m, kind: 2, x: m.x, y: m.y }); window.__call(); Object.assign(m, { x: r.player.x + 200, y: r.player.y + 100 }); for (let i = 0; i < 100 && F.HUD._dbg().introOn; i++) F.HUD.update(r, 0.1);
+    window.__glass = (yes) => {      // the enemy stands under the line, or below me; the line is a new one all the time
+      Object.assign(foe, { x: r.player.x, y: r.player.y + (yes ? -75 : 90), vx: 0, vy: 0 }); const l = document.querySelector('.hud-col .ca-ln:not(.out)'), q = l && getComputedStyle(l); if (!l) window.__call();
+      return foe.seenByPlayer && !!l && (yes ? Number(q.opacity) < 0.6 && /, 0\)$/.test(q.backgroundColor) : q.opacity === '1' && !/, 0\)$/.test(q.backgroundColor));
+    };
+  });
+  const glass = [await wait(p, (on) => window.__glass(on), true), await wait(p, (on) => window.__glass(on), false), await wait(p, (on) => window.__glass(on), true)];
+  check(glass.every(Boolean), 'on so low a picture the lines run down its middle above me: whoever is drawn under one of them shines through it', glass);
   await ctx.close();
 }
 
@@ -243,15 +255,22 @@ await browser.close();
 console.log(fails ? fails + ' failed' : 'all passed');
 process.exit(fails ? 1 : 0);
 
+/** Puts him into the middle of a place where nothing stands near him. */
+function inTheOpen(p) {
+  return p.evaluate(() => {
+    const { map: m, player } = window.__fog.G.raid, l = [], open = (x, y) => { for (let j = -4; j <= 4; j++) for (let i = -5; i <= 5; i++) if (m.blocksMove(x + i, y + j)) return false; return true; };
+    for (let y = 8; y < m.h - 8; y++) for (let x = 8; x < m.w - 8; x++) if (open(x, y)) l.push([x, y, Math.hypot(x - m.w / 2, y - m.h / 2)]);
+    const [x, y] = l.sort((s, t) => s[2] - t[2])[0]; Object.assign(player, { x: x * 32 + 16, y: y * 32 + 16, vx: 0, vy: 0 });
+  });
+}
+
 /** For the eye: the field and the ring over a fight, the marks in the world and at the edge, and on the chart; four people, one of them on the ground. */
 async function pictures(width, height, fog) {
   const touch = width < 1300, ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1 }), p = await ctx.newPage(); listen(p, width + 'x' + height + fog);
   const take = async (what) => { await p.waitForTimeout(350); await p.screenshot({ path: path.join(SHOTS, `${what}-${width}x${height}${fog ? '-night' : ''}.png`) }); };
-  await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=4' + fog);
+  await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=4' + fog); await inTheOpen(p);
   await p.evaluate(() => {
-    const F = window.__fog, r = F.G.raid, q = r.player, m = r.map, open = (x, y) => { for (let j = -4; j <= 4; j++) for (let i = -5; i <= 5; i++) if (m.blocksMove(x + i, y + j)) return false; return true; }, l = [];
-    for (let y = 8; y < m.h - 8; y++) for (let x = 8; x < m.w - 8; x++) if (open(x, y)) l.push([x, y, Math.hypot(x - m.w / 2, y - m.h / 2)]);
-    const [x, y] = l.sort((s, t) => s[2] - t[2])[0]; Object.assign(q, { x: x * 32 + 16, y: y * 32 + 16 }); r.quiet = 1e9;
+    const F = window.__fog, r = F.G.raid, q = r.player; r.quiet = 1e9;
     r.party.filter((o) => o !== q).forEach((o, i) => Object.assign(o, { name: ['ナギサ', 'しろくまの友だち', 'ハル'][i], x: q.x + [90, -110, 900][i], y: q.y + [-70, 50, 400][i] })); Object.assign(r.party[3], { down: true, rest: 26 });
     r.actors.filter((o) => o.kind !== 'player' && !o.dead).forEach((o, i) => Object.assign(o, i < 3 ? { x: q.x + [130, -90, 60][i], y: q.y + [-40, -80, 110][i], aiSkill: 0 } : { x: 48, y: 48 })); F.Render.begin(r);
     for (let i = 0; i < 100 && F.HUD._dbg().introOn; i++) F.HUD.update(r, 0.1);
