@@ -2640,7 +2640,7 @@ function composeMap(raid) {
   if (diveTarget(raid.dive)) keepClear(clamp(raid.dive.box.x * k, 12, cw - 12), clamp(raid.dive.box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
-  if (mates) for (const q of Calls.spots) keepClear(q.x * k, q.y * k, 13, 13);
+  if (mates) for (const q of Calls.spots(k, cw)) keepClear(q.x, q.y, 13, 13);
   const bx = barAt(cw, ch, sb + 40, mapBox);
   if (mapView.whole) keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
   nameChart(raid, c, s, cw, ch);

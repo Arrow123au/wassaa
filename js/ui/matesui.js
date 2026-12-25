@@ -84,8 +84,8 @@ const ARROW = '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>', TIP = '<path d=
 const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + (i + 1) + '"></i>').join('');
 
 /** A pin and all that is known of its place. a: whom or what it points at; face: what stands in its ring; col: whose colour it has. */
-function pinOf(a, face, col, cls = '') {
-  const pin = div('mt-pin' + cls, '<div><i>' + env.svg(TIP, 'f') + '</i><svg class="mt-clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17"/></svg>' + face + '<span></span><em></em></div>');
+function pinOf(a, face, col) {
+  const pin = div('mt-pin', '<div><i>' + env.svg(TIP, 'f') + '</i><svg class="mt-clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17"/></svg>' + face + '<span></span><em></em></div>');
   pin.style.setProperty('--seat', col);
   return { a, pin, pinA: pin.querySelector('i'), pinT: pin.querySelector('span'), pinS: pin.querySelector('em'), clock: pin.querySelector('circle:last-child'),
     pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, anyX: 0, anyY: 0, atX: 0, atY: 0 };
@@ -550,7 +550,7 @@ export const Mates = {
   /** He asks for help, or does no longer: the sign of it is on his pin and on his dot. */
   sos(a, yes) { for (const m of mates) if (m.a === a) for (const e of [m.pin, m.dot]) e.classList.toggle('sos', yes); },
   /** A pin of a call, which points at a.x, a.y as those of the mates do at them. They choose their places first. */
-  addPin(a, face, col, cls) { const q = pinOf(a, face, col, cls); env.root.append(q.pin); turnOf.push(q); return q; },
+  addPin(a, face, col) { const q = pinOf(a, face, col); env.root.append(q.pin); turnOf.push(q); return q; },
   dropPin(q) { const i = turnOf.indexOf(q); if (i >= 0) turnOf.splice(i, 1); q.pin.remove(); },
   /** Is his own pin there? */
   pinned(a) { return mates.some((m) => m.a === a && m.pinOn); },
@@ -558,7 +558,11 @@ export const Mates = {
   /** Would a box of half size hw × hh at (x, y) cover somebody in sight, what is written at one of them, a pin or the list? */
   covers(x, y, hw, hh) {
     if (onSomebody(x, y, hw, hh, seenN) || onList(x, y, hw, hh)) return true;
-    for (const m of mates) if (m.shown && Math.abs(x - m.tagX) < hw + wideOf(m, !m.tagName) + 3 && Math.abs(y - m.tagY) < hh + TAG_H + (m.sayOn ? SAID : 2)) return true;
+    for (const m of mates) {
+      if (!m.shown || Math.abs(x - m.tagX) >= hw + Math.max(wideOf(m, !m.tagName), m.sayOn ? m.sayW : 0) + 3) continue;
+      const over = m.sayOn && m.tagUp ? SAID : 0, under = m.sayOn && !m.tagUp ? SAID : 0;
+      if (y + hh > m.tagY - TAG_H - 2 - over && y - hh < m.tagY + TAG_H + 2 + under) return true;
+    }
     for (const o of turnOf) if (o.pinOn && touches(o, o.atX, o.atY, x, y, hw, hh)) return true;
     return false;
   },

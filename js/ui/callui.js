@@ -99,10 +99,10 @@ let raid = null, env = null, el = null, offs = [];
 let wait = 0;                                             // s until I may call again
 let held = 0;                                             // ms at which the key went down, 0: it is up, or this press has done what it had to
 let choice = -1, letT = 0;                                // which word round the ring is chosen, and since when (ms) nothing points at it any more
-let openT = 0, over = false, again = false, thru = false; // s until the field closes, 0: a finger is on it; has that finger left the button yet; was the field open when it came down; does somebody stand under it
+let openT = 0, over = false, again = false;               // s until the field closes, 0: a finger is on it; has that finger left the button yet; was the field open when it came down
 let turn = 0;                                             // rad from the upright at which the outer words of the ring give way to the inner ones
-let slowT = 0;
-const cells = ROUND.map(() => ({ x: 0, y: 0, w: 0, h: 0 }));   // the words as they lie now, in px of the page
+let menu = null;                                          // the dialog that was open last: has it been looked at
+const cells = ROUND.map(() => ({ x: 0, y: 0, w: 0, h: 0, thru: false }));   // the words as they lie now, in px of the page; thru: something that matters is under it
 const area = { x: 0, y: 0, w: 0, h: 0 };                  // … and all of the field
 let marks = [];                                           // the oldest first
 const hands = { field: false, ring: false };              // what Input gets (lendCalls)
@@ -165,9 +165,9 @@ function layField() {
 
 /** The ring: a circle where there is room between the clock and what stands at the foot of the picture, a flat one where there is not. */
 function layRing() {
-  const { w, h, safe } = Input.getLayout(), cx = w / 2, cy = h / 2;
-  const room = Math.max(66, Math.min(cy - env.free.tcB, env.free.wpT - cy, 170) - 6), ch = room < 90 ? 30 : 38, cw = Math.min(124, (w - safe.l - safe.r - 2 * MID - 16) / 2);
-  const y1 = room - ch / 2, r = y1 / 0.92, x1 = Math.max(0.38 * r, cw / 2 + 3), y2 = clamp(0.38 * r, ch / 2 + 2, y1 - ch - 4), x2 = Math.max(Math.sqrt(Math.max(0, r * r - y2 * y2)), cw / 2 + MID + 4);
+  const { w, h, safe } = Input.getLayout(), cx = w / 2, cy = h / 2, side = cx - Math.max(safe.l, safe.r) - 6;
+  const room = Math.max(66, Math.min(cy - env.free.tcB, env.free.wpT - cy, 170) - 6), ch = room < 90 ? 30 : 38, cw = Math.min(132, side - MID - 4);
+  const y1 = room - ch / 2, r = y1 / 0.92, x1 = Math.max(0.38 * r, cw / 2 + 3), y2 = clamp(0.38 * r, ch / 2 + 2, y1 - ch - 4), x2 = clamp(Math.sqrt(Math.max(0, r * r - y2 * y2)), cw / 2 + MID + 4, side - cw / 2);
   turn = (Math.atan2(x1, y1) + Math.atan2(x2, y2)) / 2;
   cells.forEach((c, i) => {
     const outer = i % 4 === 0 || i % 4 === 3, x = (outer ? x1 : x2) * (i < 4 ? 1 : -1), y = (outer ? y1 : y2) * (i < 2 || i > 5 ? -1 : 1);
@@ -182,7 +182,7 @@ function open(as) {
   cells.forEach((c, i) => Object.assign(el.words[i].style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }));
   el.box.className = 'ca-box on ' + as + (cells[0].w < 88 || cells[0].h < 48 ? ' small' : '') + (cells[0].w < 70 ? ' tiny' : '') + (Input.state.pad ? ' pad' : '');
   env.root.classList.add('calling');
-  thru = false; choose(-1); lean(0, 0);
+  choose(-1); lean(0, 0);
 }
 function shut() {
   if (!hands.field && !hands.ring) return;
@@ -244,35 +244,39 @@ Object.assign(hands, {
   off() { held = 0; shut(); },
 });
 
-/** Somebody who may shoot is drawn under the words: they let him through. */
+/** A word under which somebody stands who may shoot, or the crosshair, lets it through. */
 function seeThrough() {
-  if (!hands.field) return;
-  let t = false;
-  for (const a of raid.actors) if (!t && a.seenByPlayer && !a.dead && a.kind !== 'player') t = env.standsAt(a, area.x, area.y, area.x + area.w, area.y + area.h, thru ? 14 : 8);
-  if (t !== thru) { thru = t; el.box.classList.toggle('thru', t); }
+  const m = Input.state.mouse, mx = lay(m.x), my = lay(m.y), foes = raid.actors.filter((a) => a.seenByPlayer && !a.dead && a.kind !== 'player');
+  cells.forEach((c, i) => {
+    const x1 = c.x + c.w, y1 = c.y + c.h, more = c.thru ? 14 : 8;
+    const t = foes.some((a) => env.standsAt(a, c.x, c.y, x1, y1, more)) || (m.active && !Input.state.pad && mx > c.x - more && mx < x1 + more && my > c.y - more && my < y1 + more);
+    if (t !== c.thru) { c.thru = t; el.words[i].classList.toggle('thru', t); }
+  });
 }
 
 /* ------------------------------------------------------------------------------------------------ marks */
 const R = 17, TIP = 8;                                    // half the size of a sign in its ring; px of the tip between it and the place
 const LIFT = [3, 14, 0, 0, 20, 15];                       // px of the world that the tip keeps from the place, by kind: an enemy and a box are not covered
-const SIDES = [[0, -1], [1, 0], [-1, 0], [0, 1]];         // over it, beside it, under it
+const SIDES = [0, 90, -90, 180, 45, -45, 135].map((d) => ({ x: Math.sin(d * Math.PI / 180), y: -Math.cos(d * Math.PI / 180), tip: 'rotate(' + d + 'deg)' }));      // over it, beside it, under it, across a corner (not that of the number)
+const AWAY = 26;                                          // px farther off, where it finds no side close to the place
 const LOOK = 0.2;                                         // s between two looks for a better side
 const EMPTY = 0.6;                                        // s in which a mark goes
+const PIN = 13, STEM = 18, LOW = 32;                      // on the chart: px from the middle of a sign to its rim, to the place under it, and how near to the upper edge that has to be for the sign to stand below
 
 /** a means (x, y): the mark of it. The same word of the same person moves; whoever has two already loses the one that has the least time left, and so do all of us with the seventh. */
 function leave(a, kind, x, y) {
   const least = (list) => list.reduce((m, o) => (o.t < m.t ? o : m)), his = marks.filter((m) => m.a === a), same = his.find((m) => m.kind === kind);
   if (same) drop(same); else if (his.length >= MINE) drop(least(his));
   if (marks.length >= ALL) drop(least(marks));
-  const me = a === raid.player, col = seatCol(a), sign = '<b class="ca-r">' + signOf(kind) + '</b>';
-  const m = { a, kind, spot: kind === HELP ? a : { x, y }, t: LASTS, lay: false, side: 0, lookT: 0, dim: null, on: null, out: false, sx: 0, sy: 0, pin: null, dot: null };
-  m.el = div('ca-mark' + (CALLS[kind].bad ? ' bad' : ''), '<div>' + sign + badge(a) + '<u></u></div>');
+  const me = a === raid.player, col = seatCol(a), bad = CALLS[kind].bad ? ' bad' : '', sign = '<b class="ca-r' + bad + '">' + signOf(kind) + '</b>';
+  const m = { a, kind, spot: kind === HELP ? a : { x, y }, t: LASTS, lay: false, side: 0, tip: -1, lookT: 0, dim: null, on: null, out: false, sx: 0, sy: 0, pin: null, dot: null };
+  m.el = div('ca-mark', '<div><u></u>' + sign + badge(a) + '</div>');
   m.el.style.setProperty('--seat', col);
   env.under.append(m.el);
   if (kind !== HELP) {      // whoever asks for help has a pin and a dot of his own already: they get the sign
-    m.pin = Mates.addPin(m.spot, sign, col, ' ca-pin');
+    m.pin = Mates.addPin(m.spot, sign, col);
     m.dot = div('ca-dot', '<div>' + sign + '</div>'); m.dot.style.setProperty('--seat', col);
-    env.view.append(m.dot);
+    env.view.firstChild.after(m.dot);           // on the chart itself, below everybody who is on it
   } else if (!me) Mates.sos(a, true);
   marks.push(m);
 }
@@ -294,7 +298,7 @@ function age(dt) {
   }
 }
 
-/** How much a sign at (x, y) would cover: from 3 on it is something that matters. */
+/** How much a sign at (x, y) would cover of what matters more, 0: nothing. */
 function costAt(m, x, y, cam) {
   const p = raid.player, mouse = Input.state.mouse, z = cam.zoom;
   if (x < R || y < R || x > cam.vw - R || y > cam.vh - R) return 9;
@@ -312,16 +316,15 @@ function drawn(cam, live) {
     const x = (m.spot.x - cam.x) * z + cam.vw / 2, y = (m.spot.y - cam.y) * z + cam.vh / 2, off = R + TIP + (m.kind === HELP && m.a.down ? 34 : LIFT[m.kind]) * z;
     const yes = live && !(m.pin ? m.pin.pinOn : Mates.pinned(m.a)) && x > 0 && y > 0 && x < cam.vw && y < cam.vh;
     if (yes) {
-      const at = (k) => costAt(m, x + SIDES[k][0] * off, y + SIDES[k][1] * off, cam);
+      const n = SIDES.length, sideOf = (k) => SIDES[k % n], offOf = (k) => off + (k < n ? 0 : AWAY), at = (k) => costAt(m, x + sideOf(k).x * offOf(k), y + sideOf(k).y * offOf(k), cam);
       let cost = at(m.side);
       if (cost > 0 && m.lookT <= 0) {
         m.lookT = LOOK;
-        for (let k = 0; k < 4; k++) { const n = at(k); if (n < cost) { cost = n; m.side = k; } }
+        for (let k = 0; k < 2 * n && cost > 0; k++) { const c = at(k); if (c < cost) { cost = c; m.side = k; } }
       }
-      const dim = cost >= 3;
-      m.sx = Math.round(x + SIDES[m.side][0] * off); m.sy = Math.round(y + SIDES[m.side][1] * off);
-      put(m.el, m.sx, m.sy);
-      if (m.el.dataset.side !== String(m.side)) m.el.dataset.side = m.side;
+      const side = sideOf(m.side), dim = cost > 0;
+      put(m.el, m.sx = Math.round(x + side.x * offOf(m.side)), m.sy = Math.round(y + side.y * offOf(m.side)));
+      if (m.side !== m.tip) { m.tip = m.side; m.el.querySelector('u').style.transform = side.tip; }
       if (dim !== m.dim) { m.dim = dim; m.el.classList.toggle('dim', dim); }
     }
     if (yes !== m.on) { m.on = yes; m.el.classList.toggle('on', yes); }
@@ -340,19 +343,22 @@ function heard({ a, kind, x, y }) {
 
 /** A row for each of them in the menu (メニュー, js/main.js), which is built anew whenever it opens: his calls, on or off. */
 function rows() {
-  const body = env.modal.classList.contains('on') && raid.line?.hears ? env.modal.querySelector('.dlg-body') : null;
-  if (!body || body.querySelector('.ca-hush') || body.querySelector('.dlg-title')?.textContent !== 'メニュー') return;
+  const dlg = env.modal.firstElementChild;
+  if (dlg === menu) return;
+  menu = dlg;
+  if (!dlg || !raid.line?.hears || dlg.querySelector('.dlg-title')?.textContent !== 'メニュー') return;
   const list = div('ca-hush');
   for (const a of raid.party) {
     if (!a.remote) continue;
-    const id = 'ca-hush' + seatNo(a), row = div('st-row', '<span class="st-lab" id="' + id + '"><span>' + badge(a) + '<bdi class="nb">' + esc(callName(a)) + '</bdi>の合図</span></span>' +
+    const id = 'ca-hush' + seatNo(a), row = div('st-row', '<span class="st-lab" id="' + id + '"><span>' + badge(a) + '<bdi>' + esc(callName(a)) + '</bdi><span>の合図</span></span></span>' +
       '<button class="st-tog" type="button" role="switch" aria-labelledby="' + id + '"><i></i></button>');
     const sw = row.lastChild, show = () => sw.setAttribute('aria-checked', String(raid.line.hears(a)));
     sw.addEventListener('click', () => { raid.line.hears(a, !raid.line.hears(a)); show(); });
     show();
     list.append(row);
   }
-  body.append(list);
+  dlg.classList.add('ca-menu');
+  dlg.querySelector('.dlg-body').append(list);
 }
 
 /* ------------------------------------------------------------------------------------------------ what hud.js calls */
@@ -368,7 +374,8 @@ export const Calls = {
     box.setAttribute('aria-hidden', 'true');
     el = { box, hub: box.firstChild, dot: box.firstChild.firstChild, words: [...box.querySelectorAll('.ca-w')] };
     env.root.append(box);
-    wait = held = openT = letT = slowT = 0; choice = -1; over = true; thru = false; marks = [];
+    wait = held = openT = letT = 0; choice = -1; over = true; menu = null; marks = [];
+    for (const c of cells) c.thru = false;
     offs = [on('call', heard)];
     Mates.onDrawn(drawn);
     Input.lendCalls(hands);
@@ -395,26 +402,25 @@ export const Calls = {
     if (hands.field || hands.ring) { el.box.classList.toggle('wait', wait > 0); seeThrough(); }
     Input.setButton('call', { enabled: can && wait <= 0, active: hands.field });
     age(dt);
-    slowT -= dt;
-    if (slowT <= 0) { slowT = 0.1; rows(); }
+    rows();
   },
 
-  /** Where the marks are on the chart (px of the world), for its names to keep clear of them; and what tells that there are others now. */
-  get spots() { return marks.filter((m) => m.dot).map((m) => m.spot); },
+  /** The middles of the signs on a chart of k px for a px of the world, cw px across, for its names to keep clear of them; and what tells that there are others now. */
+  spots(k, cw) { return marks.filter((m) => m.dot).map((m) => { const y = m.spot.y * k; return { x: clamp(m.spot.x * k, PIN, cw - PIN), y: y + (y < LOW ? STEM : -STEM) }; }); },
   get sig() { let s = ''; for (const m of marks) if (m.dot) s += '|' + Math.round(m.spot.x) + ',' + Math.round(m.spot.y); return s; },
-  /** The marks on the chart: k px for a px of the world, the chart at (ox, oy) in a window of bw × bh px. What is beyond the window stands at its edge. */
+  /** The marks on the chart: k px for a px of the world, the chart at (ox, oy) in a window of bw × bh px. The sign stands over its place, near the upper edge under it; what is beyond the window has it at the edge. */
   chart(k, ox, oy, bw, bh) {
     for (const m of marks) {
       if (!m.dot) continue;
-      const x = ox + m.spot.x * k, y = oy + m.spot.y * k, cx = clamp(x, 13, Math.max(13, bw - 13)), cy = clamp(y, 13, Math.max(13, bh - 13));
-      put(m.dot, cx, cy);
-      m.dot.classList.toggle('edge', Math.abs(x - cx) + Math.abs(y - cy) > 13);
+      const x = ox + m.spot.x * k, y = oy + m.spot.y * k, how = x < 0 || y < 0 || x > bw || y > bh ? ' edge' : y < LOW ? ' low' : '';
+      put(m.dot, clamp(x, PIN, bw - PIN), how === ' edge' ? clamp(y, PIN, bh - PIN) : y + (how ? STEM : -STEM));
+      if (m.dot.className !== 'ca-dot' + how) m.dot.className = 'ca-dot' + how;
     }
   },
 
   /** dev / tests */
   dbg() {
-    return raid && { open: hands.field ? 'field' : hands.ring ? 'ring' : '', choice: choice < 0 ? '' : CALLS[ROUND[choice]].word, wait, thru, words: cells.map((c, i) => ({ word: CALLS[ROUND[i]].word, ...c })),
+    return raid && { open: hands.field ? 'field' : hands.ring ? 'ring' : '', choice: choice < 0 ? '' : CALLS[ROUND[choice]].word, wait, words: cells.map((c, i) => ({ word: CALLS[ROUND[i]].word, ...c })),
       marks: marks.map((m) => ({ no: seatNo(m.a), kind: m.kind, x: m.spot.x, y: m.spot.y, left: m.t, on: m.on === true, at: [m.sx, m.sy], side: m.side, dim: m.dim === true, pin: m.pin && m.pin.pinOn ? [m.pin.pinX, m.pin.pinY, m.pin.pinD] : null })) };
   },
 };
