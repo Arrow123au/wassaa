@@ -366,6 +366,10 @@ test('he changes to the other gun and shoots at once: also the first round is he
     w.run(1.5 + k * 0.013); assert.equal(p.wi, 0); Object.assign(g.input.state, { touch: true, aim: { x: 0, y: -1 }, aimActive: true, aimMag: 1, fire: true }); w.page = g; assert.ok(p.startSwap(g.raid)); w.page = null; w.run(1.6); g.input.state.fire = false; w.run(1);
     assert.ok(heard[1].length && p.wi === 1); for (const n of [0, 2]) near(heard[n][0], heard[1][0], 12.1, `${latency} ms, ${k}, page ${n}:`);
   }
+  const w = pages(2, { map: 'refinery', calm: true, kit }), g = w.pages[1], p = g.raid.player, m = w.mate(0, 1); let shots = 0;
+  w.run(1.5); m.inv.secondary = null; m.syncFromInv(); on('shot', (e) => { if (e.a === m) shots++; });
+  w.page = g; p.startSwap(g.raid); w.page = null; Object.assign(g.input.state, { touch: true, aim: { x: 0, y: -1 }, aimActive: true, aimMag: 1, fire: true }); w.run(2);
+  assert.ok(p.wi === 1 && shots > 0, 'and if his other gun is not known here, he shoots with the one that is: ' + shots);
 });
 
 test('an enemy turns on a mate who hits him as on me, and a round that staggers, slows or only passes does so over there', () => {
