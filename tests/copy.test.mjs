@@ -9,6 +9,8 @@ import { MODULES } from '../js/data/hideout.js';
 import { TRADER_IDS } from '../js/data/traders.js';
 import { PART_SLOTS } from '../js/data/gunsys.js';
 import { makeRng } from '../js/core/util.js';
+import { cleanKeyMap } from '../js/core/keys.js';
+import { cleanMap } from '../js/core/pad.js';
 import { clean, crc32, gunzip, newer, readCopy, worthCopy, writeCopy } from '../js/core/copy.js';
 import { allItems, autoPlace, makeGrid } from '../js/game/inventory.js';
 import { def, durOf, itemSize, itemValue, itemWeight, magOf, newItem, WEAR_MAX } from '../js/game/itemutil.js';
@@ -68,7 +70,7 @@ test('progress comes back exactly: new, one raid, forty raids, every kit, all sk
   applyRaidResult(p, play(p, 'port', 11, { career: true }).result);
   await comesBack(p, 'after a raid');
   Object.assign(p.flags, { insTold: true, news: '1.4', callsign: '霧の<客>', tips: { tap: 1, inv: 1 }, freeKitAt: 3, dive: { id: null, pages: {} } });
-  Object.assign(p.settings, { padMap: { fire: 'r1', throw: 'r2' }, keyMap: { heal: 'KeyZ' }, uiScale: 1.15, tune: 'capehorn', padDead: 0.30000000000000004, quality: 'low' });
+  Object.assign(p.settings, { padMap: cleanMap({ fire: 'r1', throw: 'r2' }), keyMap: cleanKeyMap({ heal: 'KeyZ' }), uiScale: 1.15, tune: 'capehorn', padDead: 0.30000000000000004, quality: 'low' });
   p.shop.sold = { 'yoichi/a9_fmj': 2 }; p.sets = { letters: ['g_dc_unsent'] };
   await comesBack(p, 'after the player has set this and that');
 });

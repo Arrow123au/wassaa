@@ -14,6 +14,7 @@ import { signed, sign } from './padglyph.js';
 import { Keys, KEY_MAP } from '../core/keys.js';
 import { PadNav } from './padnav.js';
 import { showLine } from './lineui.js';
+import { copyRows, showCopy, showPaste } from './copyui.js';
 import { lineThere } from '../net/room.js';
 import { VERSION } from '../config.js';
 
@@ -197,7 +198,7 @@ export function settingsHTML(opts = {}) {
   if (open) h += '</section>';
   if (!opts.inRaid) {
     const st = saveState();
-    h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note ph" data-cloudtext>' + esc(CLOUD_TEXT[st] || '') + '</span></span></div>' +
+    h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note ph" data-cloudtext>' + esc(CLOUD_TEXT[st] || '') + '</span></span></div>' + copyRows() +
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
@@ -289,6 +290,10 @@ export function bindSettings(root) {
     } else if (b.dataset.st === 'line') {
       App.sfx('ui_click');
       showLine().then(() => { if (b.isConnected) b.focus({ preventScroll: true }); });
+    } else if (b.dataset.st === 'copy' || b.dataset.st === 'paste') {
+      App.sfx('ui_click');
+      flushSettingsSave();
+      (b.dataset.st === 'copy' ? showCopy : showPaste)();
     } else if (b.dataset.st === 'reset') {
       App.sfx('ui_click');
       flushSettingsSave();

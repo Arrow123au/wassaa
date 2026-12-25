@@ -705,6 +705,23 @@ function wireApp() {
       toast('セーブデータを初期化した', 'info');
       return true;
     },
+    restoreSave: (np) => {
+      const old = G.profile, state = pendingState();
+      const no = G.raid || ending || party ? 'レイド中は使えない' : away || storedRaid() ? '別のタブでレイド中。終わってから、もう一度使う' : G.cloud.status === 'connecting' ? 'クラウドを確認中。少し待って、もう一度使う'
+        : state === 'raid' ? '別の端末でレイド中。終わってから、もう一度使う' : state || isParted() ? '別の端末やタブで進めたデータがある。確かめてから、もう一度使う' : '';
+      if (no) { toast(no, 'warn', 5000); return false; }
+      // as with a reset, a new version of the same save. The old one is not taken off the device first: it is still there if the new one finds no room
+      np.rev = (old && old.rev) | 0;
+      np.sync = old && old.sync;
+      np.fresh = false;
+      joinOuts(np, old);
+      G.profile = np;
+      save(np);
+      applySettings();
+      show('hub', 'deploy');
+      toast('引き継ぎコードの進行を読み込んだ', 'good');
+      return true;
+    },
     openSettings: () => Screens.openSettings(),
     applySettings: () => applySettings(),
   });

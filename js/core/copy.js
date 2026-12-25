@@ -301,7 +301,7 @@ export function readCopy(pasted) {
   const no = (why) => ({ ok: false, why });
   if (typeof pasted !== 'string') return no('none');
   const from = Math.max(0, pasted.indexOf('FOGLINE'));
-  const plain = pasted.slice(from, from + TEXT).normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[。｡]/g, '.').replace(NOISE, '');
+  const plain = pasted.slice(from, from + TEXT).normalize('NFKC').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/。/g, '.').replace(NOISE, '');
   const found = [...plain.matchAll(/FOGLINE(\d{1,4})\.([\w+/-]*)(\.?)/g)], code = found.findLast((m) => m[2].length > 40) || found.at(-1);
   if (!code) return no('none');
   const [, kind, body, end] = code;
