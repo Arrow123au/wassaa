@@ -125,7 +125,11 @@ async function exercise(width, height, map) {
     await action('map', 'm');
     await press('.hm-signal');
     await has(() => window.__fog.G.raid.signal.tracking && !window.__fog.HUD.mapOpen());
-    if (mobile) await press('.ht-guide'); else await page.keyboard.press('KeyN');   // with a mouse a click on the HUD is a shot
+    if (mobile) await press('.ht-guide');
+    else {                                                         // with a mouse a click on the HUD is a shot; a key counts from the first frame after the map has closed
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      await page.keyboard.press('KeyN');
+    }
     await has(() => !window.__fog.G.raid.signal.tracking);
     await go('radio');
     await has(() => window.__fog.G.raid.interactTarget?.type === 'receive');
