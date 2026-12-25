@@ -44,6 +44,9 @@ let pendingKind = '';       // 'wait' (swap deferred) | 'raid' (another device i
 let asking = false;
 let bootLegacy = false;     // the local copy came from an older version without version stamps
 let writing = false, again = false, missed = false, timer = null, retry = null;
+let guest = false, may = false;   // the platform has said: this is neither the owner nor an editor; he may write all the same (see `meet`)
+let proven = true;          // false: a guest, and nothing has shown yet that the cloud keeps a save of his
+let unwatch = null;         // ends the listening
 
 const ver = (p) => {
   if (!p || typeof p !== 'object') return null;
@@ -77,7 +80,8 @@ function relate(a, aPast, b, bPast) {
   return [b.wid, ...bPast.map((k) => split(k).wid)].some((w) => who.has(w)) ? 'apart' : '';
 }
 const baseOf = (p) => { const c = p && p.sync && p.sync.cloud; return c && c.wid ? { rev: c.rev | 0, wid: String(c.wid), past: pastOf(c) } : null; };
-const status = (st, msg) => { G.cloud = msg ? { status: st, at: Date.now(), msg } : { status: st, at: Date.now() }; };
+// Until the cloud has shown that it keeps a guest's save there is none for him: it is neither in sync nor broken.
+const status = (st, msg) => { if (!proven && st !== 'connecting') st = 'off'; G.cloud = msg ? { status: st, at: Date.now(), msg } : { status: st, at: Date.now() }; };
 // a copy saved at raid start by a device that may still be playing it (a raid lasts 15 minutes and the tide half a one; the rest is for pauses)
 const raidLive = (p) => !!(p && p.inRaid) && Date.now() - ((p.inRaid && p.inRaid.at) || 0) < 25 * 60e3;
 const summary = (p) => JSON.stringify([p.credits, p.xp, p.stats && p.stats.raids, p.stash && p.stash.items && p.stash.items.length]);
@@ -217,9 +221,23 @@ function docOf(snap) {
 
 function cloudCopy(p) { const { sync, ...rest } = p; return rest; }
 
+// What the platform answers a friend who may only look on: 'invalid_argument' to every write. The others say that the cloud is closed to him.
+const FINAL = ['invalid_argument', 'not_granted', 'capability_disabled', 'capability_removed', 'revoked'];
+/** Has the cloud ended for a guest with this error? No fault, and asking again changes nothing: for this visit it is left alone, the save lies on this device. */
+function over(e) {
+  if (!guest || !FINAL.includes(e && e.code)) return false;
+  clearTimeout(timer); clearTimeout(retry);
+  docRef = pending = timer = retry = null; pendingKind = '';
+  ready = again = missed = false;
+  try { if (unwatch) unwatch(); } catch (err) { /* it is closed anyway */ }
+  unwatch = null;
+  status('off');
+  return true;
+}
+
 async function writeCloud() {
   timer = null;
-  const p = G.profile;
+  const p = G.profile, ref = docRef;
   if (!docRef || !ready || pending || rival || !p) return;
   if (writing) { again = true; return; }
   const V = ver(p);
@@ -227,18 +245,21 @@ async function writeCloud() {
   writing = true;
   try {
     // Read the server copy right before writing: never overwrite a version this profile does not descend from.
-    const snap = await docRef.get();
+    const snap = await ref.get();
     if (snap && snap.metadata && snap.metadata.fromCache) throw new Error('offline');
     const cur = docOf(snap);
+    if (cur) proven = true;
     if (G.profile !== p || !same(ver(p), V)) { again = true; return; } // changed while reading: start over
-    if (pending) return;
+    if (pending || !docRef) return;
     if (cur && same(cur.ver, V)) { setBase(cur.ver); status('ok'); return; }
     if (cur && cur.ver.wid !== SID && !same(cur.ver, cloudBase)) { writing = false; reconcile(cur); return; }
     const on = cur && (same(cur.ver, cloudBase) ? cloudBase : cur.ver), was = on ? line(on, on.past) : [];
-    await docRef.set({ v: 2, rev: V.rev, wid: V.wid, past: was, savedAt: p.savedAt || Date.now(), json: JSON.stringify(cloudCopy(p)) });
+    await ref.set({ v: 2, rev: V.rev, wid: V.wid, past: was, savedAt: p.savedAt || Date.now(), json: JSON.stringify(cloudCopy(p)) });
     setBase({ ...V, past: was });
-    status('ok');
+    proven = true;
+    if (docRef) status('ok');
   } catch (e) {
+    if (!docRef || over(e)) return;
     status('error', String((e && (e.message || e.code)) || e));
     clearTimeout(retry);
     retry = setTimeout(() => schedule(0), 15000);
@@ -251,11 +272,12 @@ async function writeCloud() {
 
 /** The cloud has answered, or holds something else than before. → did it tell anything? */
 function heard(snap) {
+  if (!docRef) return true;                                              // it has ended meanwhile (see `over`)
   if (!snap || (snap.metadata && snap.metadata.fromCache)) return false; // wait for the server, not the cache
   let cur = null;
   try { cur = docOf(snap); } catch (e) { cur = null; }
   if (writing) { if (cur && cur.ver.wid !== SID) missed = true; return true; } // our own copy is on its way: look again when it has arrived
-  if (!ready) { ready = true; status('ok'); }
+  if (!ready || (cur && !proven)) { ready = true; proven = !guest || may || !!cur; status('ok'); }
   try { reconcile(cur); } catch (e) { status('error', String((e && e.message) || e)); }
   return true;
 }
@@ -423,6 +445,17 @@ export const hasPending = () => !!pending;
 /** '' | 'wait' | 'raid' | 'conflict' (see pendingKind). */
 export const pendingState = () => (pending ? pendingKind : '');
 
+/** Who is this? The platform always answers. Where it does not (a stand-in without these questions, a failure, a silence) all is as for the owner. */
+async function meet(user) {
+  const ask = (f, a) => new Promise((done) => {
+    const t = setTimeout(done, 4000, null);
+    new Promise((r) => r(user[f](a))).catch(() => null).then((v) => { clearTimeout(t); done(v); });
+  });
+  if (await ask('isOwner') !== false || await ask('canEdit') !== false) return;
+  may = await ask('can', 'data.write') === true;                          // null: not told, as every guest is
+  guest = true; proven = may || !!cloudBase;                              // what he has comes from a cloud: only its answer can say that it is empty
+}
+
 /**
  * Connect the per-person cloud save. Keeps listening for saves from other devices. Never throws.
  * h: { hasProgress(p), canAdopt(), saw(profile, other), adopt(profile, from), conflict(local, remote) } (see `hooks`).
@@ -432,8 +465,10 @@ export async function initCloud(h = {}) {
   status('connecting');
   const [db, user] = await Promise.all([useCap('db'), useCap('user')]);
   if (!db || !user || typeof user.id !== 'function') { status('off'); return; }
+  const met = meet(user);                                                 // alongside: it keeps nobody waiting
   let id = null;
   try { id = await user.id(); } catch (e) { id = null; }
+  await met;
   if (!id) { status('off'); return; }
   try { docRef = db.doc('data/users/' + id + '/save'); } catch (e) { status('error'); return; }
   await new Promise((resolve) => {
@@ -441,9 +476,9 @@ export async function initCloud(h = {}) {
     const settle = () => { if (!settled) { settled = true; clearTimeout(to); resolve(); } };
     const to = setTimeout(() => { if (!ready) status('error', 'timeout'); settle(); }, 10000);
     const onSnap = (snap) => { if (heard(snap)) settle(); };
-    const fallback = () => { docRef.get().then(onSnap, () => { status('error'); settle(); }); };
+    const fallback = () => { docRef.get().then(onSnap, (e) => { if (!over(e)) status('error'); settle(); }); };
     try {
-      if (typeof docRef.onSnapshot === 'function') docRef.onSnapshot(onSnap, () => { if (!ready) fallback(); else status('error', 'listen'); });
+      if (typeof docRef.onSnapshot === 'function') unwatch = docRef.onSnapshot(onSnap, (e) => { if (over(e)) settle(); else if (!ready) fallback(); else status('error', 'listen'); });
       else fallback();
     } catch (e) { status('error'); settle(); }
   });
