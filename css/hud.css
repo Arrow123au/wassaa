@@ -1081,6 +1081,15 @@ body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibili
 .hm-cv { position: absolute; left: 0; top: 0; border-radius: 3px; box-shadow: 0 0 0 1px rgba(159, 179, 171, .2); }
 .hm-bar { position: absolute; left: 10px; bottom: 9px; box-sizing: border-box; padding: 0 0 2px 4px; border: 2px solid rgba(232, 228, 216, .8); border-top: 0; background: rgba(5, 8, 7, .78); font: 700 12px/1 var(--f-num); color: var(--bone); text-shadow: 0 0 3px #050807, 0 0 3px #050807; pointer-events: none; }   /* names of the chart pass below it */
 /* nearer and further off: under the ×; upright at the foot of the screen, below the whole chart and on it when it is near */
+/* what one of the others does or calls while the chart is open, for 4 s: it hides the lines of the HUD */
+.hm-say {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px);
+  padding: 7px 13px; border-left: 3px solid var(--mist); border-radius: 6px; background: rgba(8, 13, 12, .94); box-shadow: 0 4px 14px rgba(0, 0, 0, .5); font: 500 13px/1.4 var(--f-jp); pointer-events: none;
+}
+.hm-say.good { border-left-color: var(--good); }
+.hm-say.warn { border-left-color: var(--warn); }
+.hm-say.bad { border-left-color: var(--red); }
+.hm-say[hidden] { display: none; }
 .hm-zoom { position: absolute; z-index: 1; top: calc(var(--safe-t) + 62px); right: calc(var(--safe-r) + 8px); display: flex; flex-direction: column; gap: 8px; }
 .hm-zoom button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(159, 179, 171, .35); border-radius: 50%; background: rgba(14, 21, 20, .85); color: var(--bone); cursor: pointer; }
 .hm-zoom button:disabled { opacity: .35; cursor: default; }

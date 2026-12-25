@@ -475,6 +475,7 @@ img:not([src]) { visibility: hidden; }   /* a picture still being drawn: browser
   pointer-events: none;
 }
 .inv-msg.on { opacity: 1; transform: translate(-50%, 0); }
+.inv-msg > .mt-n { display: inline-grid; margin-right: 8px; vertical-align: -3px; }   /* one of the others: his number, as in the list of the HUD */
 .inv-msg.good { border-left-color: var(--good); }
 .inv-msg.warn { border-left-color: var(--warn); }
 .inv-msg.bad { border-left-color: var(--red); }

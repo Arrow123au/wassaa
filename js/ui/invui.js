@@ -2777,6 +2777,17 @@ export const InvUI = {
     return true;
   },
 
+  /**
+   * What one of the others does or calls, in the same line: those of the HUD lie hidden behind the overlay. A card or a pane goes before it, as before every message here.
+   * @param {string} html safe markup, made by hud.js @returns {boolean} whether it was shown
+   */
+  tell(html, kind = 'info', secs = 4) {
+    const s = raidS;
+    if (!s || !s.open || !s.msgEl || s.cardEl || s.pane) return false;
+    s.msgEl.innerHTML = html; s.msgEl.className = 'inv-msg on ' + kind; s.msgT = secs;
+    return true;
+  },
+
   isOpen() { return !!(raidS && raidS.open); },
 
   /** Per frame. Open: loot pane binding, search progress, damage flash, outside changes. Closed: pictures are drawn ahead. */

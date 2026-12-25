@@ -214,6 +214,7 @@ const LZ = {
 let feedInCol = false;   // kill feed lives in the column (portrait / narrow landscape)
 let colH = 0;            // last measured column height
 let lineSeq = 0;         // creation order of toast / feed lines
+let mapSay = 0;          // s that the line about one of the others still stands on the open chart
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
 let tipThru = false;     // the runner stands under the tip card
 const colB = [0, 0, 0, 0], colL = [0, 0, 0, 0], colR = [0, 0, 0, 0];
@@ -352,7 +353,7 @@ function build() {
         '<ul class="hm-list"></ul><div class="hm-more"></div>' +
         '<div class="hm-legend"><span><i class="lg lg-open"></i>脱出可能</span><span><i class="lg lg-cond"></i>条件あり</span>' +
           '<span><i class="lg lg-off"></i>使用不可・不明</span><span><i class="lg lg-sw"></i><span class="hm-switch"></span></span></div></div></div>' +
-      '<div class="hm-body"><div class="hm-view"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span><span class="hm-bar num" hidden>30m</span></div></div>' +
+      '<div class="hm-body"><div class="hm-view"><canvas class="hm-cv"></canvas><span class="hm-me">' + svg(IC.me, 'f') + '</span><span class="hm-bar num" hidden>30m</span></div><div class="hm-say" hidden></div></div>' +
       '<div class="hm-zoom" data-padrep><button class="hm-in" type="button" aria-label="地図を拡大">' + svg(IC.plus) + '</button>' +
         '<button class="hm-out" type="button" aria-label="地図を縮小">' + svg(IC.minus) + '</button></div>' +
       '<button class="hm-x" type="button" aria-label="地図を閉じる">' + svg(IC.close) + '</button>' +
@@ -387,7 +388,7 @@ function build() {
   E.mDive = q('.hm-dive'); E.mFile = q('.hm-dive b'); E.mFollow = q('.hm-dive span');
   E.mSignal = q('.hm-signal'); E.mTarget = q('.hm-signal b'); E.mTrack = q('.hm-signal span:last-child');
   E.mScroll = q('.hm-scroll'); E.mMore = q('.hm-more'); E.mList = q('.hm-list'); E.mBody = q('.hm-body'); E.mCv = q('.hm-cv'); E.mMe = q('.hm-me'); E.mX = q('.hm-x');
-  E.mView = q('.hm-view'); E.mBar = q('.hm-bar'); E.mIn = q('.hm-in'); E.mOut = q('.hm-out');
+  E.mView = q('.hm-view'); E.mSay = q('.hm-say'); E.mBar = q('.hm-bar'); E.mIn = q('.hm-in'); E.mOut = q('.hm-out');
   for (const c of [E.exFg, E.lkFg]) { c.style.strokeDasharray = RING_C.toFixed(1) + ' 999'; c.style.strokeDashoffset = RING[0]; }
 
   // ---- interactive bits (pointer events never reach the touch layer below)
@@ -2812,11 +2813,13 @@ function closeMap() {
   if (!mapOn) return;
   mapOn = false;
   show(E.map, false);
+  mapSay = 0; show(E.mSay, false);
   root.classList.remove('map-on');
 }
 
 function updateMap(raid, dt, slow) {
   if (raid.state !== 'play') { closeMap(); return; }
+  if (mapSay > 0 && (mapSay -= dt) <= 0) show(E.mSay, false);
   if (slow) {
     try { learn(raid); } catch (e) { console.error('[hud]', e); }
     const sig = mapSignature(raid);
@@ -2889,7 +2892,13 @@ const LENT = {
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; }, get modal() { return modalEl; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
-  line: (hard, key, cls, pic, html) => (hard ? addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html) : addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html)),
+  line(hard, key, cls, pic, html) {
+    if (hard) addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html); else addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html);
+    // the bag and the chart hide these lines, and he hears that there is one: it stands there as well
+    const kind = /\b(?:good|warn|bad)\b/.exec(cls)?.[0];
+    if (InvUI.isOpen()) InvUI.tell(pic + '<span>' + html + '</span>', kind, 4);
+    else if (mapOn) { E.mSay.className = 'hm-say ' + (kind || ''); E.mSay.innerHTML = pic + '<span>' + html + '</span>'; mapSay = 4; show(E.mSay, true); }
+  },
   /** Is he, or the sign over his head, drawn under the lines of the feed, where these stand in the column? */
   underFeed: (a) => colFeed >= 0 && standsAt(a, LZ.prW / 2 + colL[colFeed], LZ.colTopCur + (colFeed ? colB[colFeed - 1] : 0), LZ.prW / 2 + colR[colFeed], LZ.colTopCur + colB[colFeed], 16),
   get feed() { return E.feed; },
