@@ -1,0 +1,120 @@
+/* FOGLINE: 合図, what the people of a raid with others call out to each other (js/ui/callui.js): the eight words in a field beside the button or in a ring round the middle,
+   and what a call leaves behind in the world, at the edge of the picture, on the chart and at a name. Who plays alone has not one of these elements. Prefix: ca- */
+
+/* ------------------------------------------------------------------ the words: their places come from the script. No pointer meets them: the touch layer below asks for them (Input.lendCalls) */
+.ca-box { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.ca-box.on { opacity: 1; visibility: visible; transition: opacity .07s; }
+.ca-w {
+  position: absolute; display: flex; align-items: center; justify-content: center; border: 1.5px solid rgba(232, 228, 216, .38); border-radius: 9px;
+  background: rgba(9, 15, 14, .95); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); color: var(--bone);
+}
+.ca-w.bad { border-color: rgba(255, 107, 90, .7); background: rgba(50, 14, 10, .96); color: #ffd2ca; }
+.ca-w em { font: 700 14px/16px var(--f-jp); white-space: nowrap; }
+.ca-s { display: block; flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ca-w .num { display: none; }
+.ca-w.at { border-color: #fff; background: var(--bone); box-shadow: 0 0 0 3px rgba(232, 228, 216, .3), 0 2px 8px rgba(0, 0, 0, .5); color: var(--ink); }
+.ca-w.bad.at { border-color: #ffd2ca; background: var(--red-2); box-shadow: 0 0 0 3px rgba(255, 77, 58, .35), 0 2px 8px rgba(0, 0, 0, .5); color: #fff; }
+.ca-box.wait .ca-w { border-color: rgba(232, 228, 216, .16); color: rgba(232, 228, 216, .5); }      /* one every 1.5 s */
+.ca-box.wait .ca-w.at { background: rgba(120, 128, 122, .5); box-shadow: none; }
+
+.field > .ca-w { flex-direction: column; gap: 3px; }
+.field.small > .ca-w { gap: 1px; }
+.field.small .ca-s { width: 18px; height: 18px; }
+.field.small em { font-size: 12px; line-height: 14px; }
+.field.tiny em { font-size: 11px; }
+.ca-w.thru:not(.at) { border-color: rgba(232, 228, 216, .2); background: rgba(9, 15, 14, .25); box-shadow: none; text-shadow: 0 0 2px #04080a, 0 0 4px #04080a; }      /* somebody who may shoot stands under it, or the crosshair */
+.ca-w.thru:not(.at) .ca-s { opacity: .55; }
+
+.ring > .ca-w { gap: 7px; border-radius: 19px; }
+.ring .ca-s { width: 19px; height: 19px; }
+.ring:not(.pad) .num { display: block; min-width: 8px; margin-right: -1px; font: 800 15px/1 var(--f-num); color: var(--mist); }
+.ring .at .num { color: inherit; }
+.ca-hub { display: none; position: absolute; width: 62px; height: 62px; margin: -31px 0 0 -31px; border: 1.5px solid rgba(232, 228, 216, .34); border-radius: 50%; }
+.ring > .ca-hub { display: block; }
+.ca-hub > i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--bone); box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8); }
+#hud.calling :is(.hud-tap, .hd-out) { pointer-events: none; }                 /* a tap beside the words closes them and does nothing else */
+#hud.calling:not(.alarm) .hud-col, #hud.calling .hud-msg.on { opacity: .3; }     /* one thing to read at a time */
+
+/* ------------------------------------------------------------------ the sign in its ring: the colour of the seat says who, as everywhere */
+.ca-r {
+  display: grid; place-items: center; border-radius: 50%; background: rgba(8, 14, 13, .9); color: #f4f1e8;
+  box-shadow: inset 0 0 0 2.5px var(--seat), 0 0 0 1.5px rgba(4, 8, 8, .8), 0 1px 5px rgba(0, 0, 0, .6);
+}
+.ca-r.bad { background: #6d170d; }
+
+/* in the world, beside the place it means. The outer box has no size, as with the tags */
+.ca-mark, .ca-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.ca-mark { opacity: 0; visibility: hidden; }
+.ca-mark.on { opacity: 1; visibility: visible; transition: opacity .12s; }
+.ca-mark.on.dim { opacity: .42; }
+.ca-mark.on.out { opacity: 0; transition: opacity .6s linear; }
+.ca-mark > div { position: relative; width: 34px; height: 34px; margin: -17px 0 0 -17px; will-change: transform; }
+.ca-mark .ca-r { width: 34px; height: 34px; animation: ca-in .22s var(--ease); }
+.ca-mark .mt-n { position: absolute; right: -7px; top: -6px; width: 17px; height: 17px; font-size: 14px; box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8); }
+.ca-mark > div::after { content: ""; position: absolute; inset: 0; border: 2.5px solid var(--seat); border-radius: 50%; opacity: 0; animation: ca-ping .7s ease-out 2; }
+.ca-mark u { position: absolute; left: 17px; top: 17px; width: 0; height: 0; }                    /* it turns round the middle of the sign, to the place */
+.ca-mark u::after { content: ""; position: absolute; left: -7px; top: 16px; border: 7px solid transparent; border-top: 9px solid var(--seat); border-bottom-width: 0; filter: drop-shadow(0 0 1px rgba(4, 8, 8, .9)); }
+@keyframes ca-in { from { transform: scale(1.7); opacity: 0; } }
+@keyframes ca-ping { from { opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+
+/* at the edge of the picture: a pin as those of the people, with the sign where they have their number */
+.mt-pin .ca-r { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; box-shadow: inset 0 0 0 2px var(--seat), 0 0 0 1.5px rgba(4, 8, 8, .8), 0 1px 5px rgba(0, 0, 0, .6); }
+.mt-pin.up .ca-r { top: 18px; }
+.mt-pin.bare .ca-r { left: 3px; top: 3px; }
+:is(.mt-pin, .ca-dot) .ca-s { width: 14px; height: 14px; stroke-width: 2.4; }
+
+/* on the chart: over its place, or under it; beyond its window it stands at the edge, a little smaller */
+.ca-dot > div { position: relative; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
+.ca-dot .ca-r { width: 24px; height: 24px; }
+.ca-dot > div::before { content: ""; position: absolute; left: 7px; top: 22px; border: 5px solid transparent; border-top: 7px solid var(--seat); border-bottom-width: 0; filter: drop-shadow(0 0 1px rgba(4, 8, 8, .9)); }
+.ca-dot.low > div::before { top: -5px; transform: rotate(180deg); }
+.ca-dot.edge > div::before { display: none; }
+.ca-dot.edge .ca-r { transform: scale(.8); opacity: .8; }
+
+/* whoever asks for help has a pin and a dot already: they get the cross */
+.mt-dot.sos > div { position: relative; }
+:is(.mt-pin, .mt-dot).sos > div::after {
+  content: ""; position: absolute; right: -1px; top: -5px; width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .85);
+  background: linear-gradient(#fff, #fff) center / 9px 3px no-repeat, linear-gradient(#fff, #fff) center / 3px 9px no-repeat, var(--red-2);
+}
+.mt-pin.sos.up > div::after { top: auto; bottom: 22px; }
+.mt-dot.sos > div::after { right: -7px; top: -7px; width: 12px; height: 12px; background-size: 7px 2.5px, 2.5px 7px, auto; }
+
+/* the word at his name, on the side away from him */
+.mt-tag q {
+  display: none; position: absolute; left: 50%; bottom: 100%; padding: 0 8px; border-radius: 11px; background: rgba(8, 14, 13, .9); box-shadow: inset 0 0 0 1.5px var(--seat); quotes: none;
+  font: 700 13px/21px var(--f-jp); white-space: nowrap; color: #f4f1e8; transform: translateX(-50%);
+}
+.mt-tag.says q { display: block; }
+.mt-tag.says.low q { top: 100%; bottom: auto; }
+
+/* its key beside the others at the foot of the picture. Whoever lies there: what a short press says */
+.hud-keys .ca-key b { font-weight: inherit; }
+#hud:not(.is-down) .ca-key b:last-child, #hud.is-down .ca-key b:first-of-type, #hud.no-callkey:not(.is-down) .ca-key { display: none; }
+#hud.is-down .hud-keys > .ca-key { display: inline-flex; color: #ffd2ca; }
+
+/* the line in the feed */
+.ca-ln .ln-t > span { font-weight: 700; color: var(--seat); }
+.hud-col > .hud-feed.thru .ca-ln:not(.out) { background: none; opacity: .5; }     /* somebody is drawn under it */
+
+/* the switches in the menu: whatever stands above them, its buttons stay in reach */
+.dlg.ca-menu { display: flex; flex-direction: column; overflow: hidden; }
+.ca-menu > .dlg-body { flex: 0 1 auto; min-height: 0; overflow: auto; }
+.ca-menu > .dlg-row { flex: none; }
+.ca-hush { border-top: 1px solid var(--line); }
+.ca-hush .st-row { flex-wrap: nowrap; min-height: 48px; padding: 2px 0; border-top: 0; }
+.ca-hush .st-lab > span { display: flex; align-items: center; min-width: 0; }
+.ca-hush .st-lab > span > span { flex: none; }
+.ca-hush .mt-n { margin-right: 8px; }
+.ca-hush bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-height: 440px) and (min-width: 540px) {
+  .dlg.ca-menu { width: min(100%, 640px); padding: 10px 16px; }
+  .ca-menu :is(.dlg-sub, .dlg-note) { margin-bottom: 5px; }
+  .ca-menu .dlg-title { margin-bottom: 0; }
+  .ca-menu > .dlg-body { margin-bottom: 8px; }
+  .ca-hush { display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px; }
+  .ca-hush .st-row { gap: 5px; min-height: 45px; padding: 0; }
+}
+
+@media (min-width: 1000px) and (min-height: 600px) { .ring em { font-size: 15px; } }
+@media (prefers-reduced-motion: reduce) { .ca-mark .ca-r, .ca-mark > div::after { animation: none; } }

@@ -41,6 +41,7 @@ import { Keys } from '../core/keys.js';
 import { drawSign, signNo } from './pingmarks.js';
 import { callName, Mates } from './matesui.js';
 import { Down } from './downui.js';
+import { Calls } from './callui.js';
 
 /* ------------------------------------------------------------------------------------------------
  * Constants
@@ -60,10 +61,11 @@ const INTRO_LEAST = 5;                          // ways out it names at least, b
 const INTRO_TIME = 4.2, INTRO_ROW = 0.8;         // s the card of the beginning stays: so long at least, and so much for every way out it names
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
-const KEY_ROW = 172;                              // px: the names of three keys, to the left of the weapon card
+const KEY_ROW = 172, KEY_CALL = 58;               // px: the names of three keys, to the left of the weapon card; and of a fourth in a raid with others
 const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 168, LYING_LOW = 560;     // px: width of the list of the others at most and at least, of the guide in two lines beside it; a lower window is a phone on its side
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
+const CALLS_W = 207;                             // px: from the edge of the picture to the far side of the field of 合図 (js/ui/callui.js), and a little more
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
@@ -161,7 +163,7 @@ let inited = false;
 let cur = null;               // raid the HUD was begun for
 let touchUI = false;          // coarse pointer device (phone / tablet)
 let touchCls = null;          // last value of the root 'touch' class (mirrors Input.state.touch)
-let mates = 0;                // how many others are in this raid; 0 = he plays alone, and matesui.js is asked nothing
+let mates = 0;                // how many others are in this raid; 0 = he plays alone, and matesui.js and callui.js are asked nothing
 let downs = false;            // can one lie on the ground in this raid and be helped up? Only then is downui.js asked anything
 let hand = '';                // what the player holds: 'pad', 'touch' (a phone) or 'keys'; it decides which words and pictures stand here
 const E = {};                 // element refs
@@ -195,7 +197,7 @@ let nMeds = 0, nAmmo = 0, cntCal = null;
 // layout (from Input.getLayout)
 const LY = { w: -1, h: -1, s: -1, left: null, sl: -1, sr: -1, st: -1, sb: -1, port: null, ctl: null };
 const THUMBS = ['sneak', 'sprint', 'heal', 'swap', 'reload', 'interact'];
-const CORNERS = ['pause', 'inventory', 'map'];
+const CORNERS = ['pause', 'inventory', 'map', 'call'];     // (the last only in a raid with others)
 /** Derived layout (root CSS px) used by the per-frame code; set by syncLayout(). */
 const LZ = {
   colDx: 0, colHome: 0, place: null, colTop: 0, colTopCur: -1, colMax: 1e9, colShift: 0, exY: 0, wpT: 1e9,
@@ -203,7 +205,7 @@ const LZ = {
   exX: 0, exR: 0,   // countdown ring: middle, radius
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0, w2: 0, over: 0 }, inB: { t: 0, h: 0, w: 0, over: 0 },   // w2: the width there is for two columns, over: the height above the player
-  tcX: 0, tcW: 0, tcB: 0,   // with others in the raid: clock and way out, middle, width, lower edge
+  tcX: 0, tcW: 0, tcB: 0, wpW: 0,   // with others in the raid: clock and way out, middle, width, lower edge; width of the weapon card
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
   bE: 1e9, tileT: 1e9, tileL: 0, tileR: 0,   // … as far down as the weapon card, for the pin of somebody who lies there; upright, the tiles of the controller over that card
 };
@@ -213,7 +215,7 @@ let lineSeq = 0;         // creation order of toast / feed lines
 let tipYield = false;    // tip card stepped aside for a toast that did not fit
 let tipThru = false;     // the runner stands under the tip card
 const colB = [0, 0, 0, 0], colL = [0, 0, 0, 0], colR = [0, 0, 0, 0];
-let colN = 0;            // visible column blocks (see fitColumn)
+let colN = 0, colFeed = -1;   // visible column blocks (see fitColumn); which of them is the feed
 let portrait = false;
 
 // diff caches
@@ -481,7 +483,7 @@ function syncLayout(force) {
     if (tm) for (const k of keys) { const c = B[k]; if (c && c.r > 0 && k !== skip) out.push(c); }
     return out;
   };
-  const thumbs = circ(portrait ? THUMBS : THUMBS.concat('throw', 'throwNext'));   // upright they stand beside the player, below the column
+  const thumbs = circ(portrait ? THUMBS : THUMBS.concat('throw', 'throwNext', 'call'));   // upright they stand beside the player, below the column
   // half-width of the widest centred box over rows y0..y1 that stays `pad` px clear of the circles
   const halfFree = (list, y0, y1, pad) => {
     let hw = w / 2 - Math.max(sf.l, sf.r) - 10;
@@ -496,8 +498,9 @@ function syncLayout(force) {
   // weapon box: as wide as the button of the right thumb beside it allows; the tiles of the controller give way to it
   const pad = hand !== 'touch' && !tm;
   const wpW = clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236);
-  set('--wp-w', wpW);
+  set('--wp-w', LZ.wpW = wpW);
   root.classList.toggle('no-keyrow', portrait || w / 2 - 118 - sf.l - 12 - 14 < KEY_ROW);
+  if (mates) root.classList.toggle('no-callkey', w / 2 - 118 - sf.l - 12 - 14 < KEY_ROW + KEY_CALL);
   root.classList.toggle('ha-slim', pad && !portrait && w / 2 - 118 - sf.r - 12 - 6 < PAD_TILES);
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
@@ -511,7 +514,7 @@ function syncLayout(force) {
     return [l, r];
   };
   const mine = downs && Down.on;                          // I lie there: upright nothing stands beside me any more, and the lines end above me
-  const about = mine && portrait ? [] : circ(THUMBS.concat('throw', 'throwNext')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
+  const about = mine && portrait ? [] : circ(THUMBS.concat('throw', 'throwNext', 'call')).filter((c) => c.visible || (c !== B.throw && c !== B.throwNext));
   /** The widest place beside the buttons from row t down that has `room` px of height (0: what the tip card needs at that width). */
   const beside = (t, room) => {
     let best = null;
@@ -565,7 +568,7 @@ function syncLayout(force) {
     }
     // intro card: under the timer strip (A) or, if it does not fit there, from the top with the strip hidden (B)
     A.t = colTop; A.h = wpTop - 10 - colTop;
-    const free = 2 * halfFree(circ(THUMBS, 'interact'), A.t, A.t + A.h, 8);
+    const free = 2 * halfFree(circ(THUMBS.concat('call'), 'interact'), A.t, A.t + A.h, 8);
     A.w = clamp(free, 260, 440); A.w2 = Math.min(free, INTRO_WIDE, mates ? w - 2 * (stL + stW + 8) : INTRO_WIDE);   // (the list of the others stands under the status block)
     Bx.t = top; Bx.h = wpTop - 10 - top;
     Bx.w = clamp(2 * halfFree(circ(THUMBS.concat(CORNERS), 'interact'), Bx.t, Bx.t + Bx.h, 8), 240, 440);
@@ -576,6 +579,7 @@ function syncLayout(force) {
     set('--tc-top', tcTop);
     guideWide(mates ? matesUpright(w, sf, tcTop, right) : Math.min(300, 2 * (right - w / 2)));
     colTop = tcTop + 82;
+    if (tm && B.call) colTop = Math.max(colTop, B.call.y + B.call.r + 8);      // the third of the corner buttons reaches a little lower than the clock
     let cTop = wpTop;
     for (const c of thumbs) cTop = Math.min(cTop, c.y - c.r);
     colMax = cTop - 8 - (pad ? PAD_ROW : 0);
@@ -600,12 +604,14 @@ function syncLayout(force) {
   if (portrait && pad) LZ.bB -= PAD_ROW;
   if (portrait && pad && !mine) { LZ.tileT = LZ.bB; LZ.tileR = w / 2 + wpW / 2 + 6; LZ.tileL = LZ.tileR - PAD_TILES - 10; }
   const low = mine ? Math.min(wpTop, Down.layout(L, tm, large)) : wpTop;      // the card of whoever lies there stands in the place of the weapon card, and is higher
+  let linesT = colTop;                                    // where the messages begin
   if (mine) {
     LZ.bB = low;
     if (portrait || h / 2 - 34 - colTop >= 100) colMax = Math.min(colMax, h / 2 - 34);
     else {      // no room for a message and two lines between the clock and me: they stand beside me, on the side where the stick is not
       const m = tm && L.hints.move, k = m && m.x < w / 2 ? 1 : -1;
       colW = Math.min(colW, w / 2 - (k > 0 ? sf.r : sf.l) - 56); colDx = k * (44 + colW / 2);
+      if (tm && B.call && k > 0) linesT = Math.max(colTop, B.call.y + B.call.r + 6);
     }
   }
   // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock,
@@ -621,9 +627,9 @@ function syncLayout(force) {
   LZ.colHome = colDx; LZ.tipDx = tipDx - colDx;   // the card stands in the column
   set('--tip-dx', LZ.tipDx);
   set('--ex-y', exY);
-  // the countdown and its words: in the middle, or as far aside as the buttons ask for
-  const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
-  const left = w / 2 - 72 - RING_WORDS, exX = !aside ? Math.min(w / 2, exRt - RING_WORDS) : left > exL + exR ? left : Math.min(w / 2 + 72 + exR, exRt - RING_WORDS);
+  // the countdown and its words: in the middle, or as far aside as the buttons ask for; upright the words of 合図 open beside it, not over it
+  const [exL, exRt] = gap(about, exY - exR, exY + exR, 6), calls = portrait && tm && B.call ? w - sf.r - CALLS_W - exR : 1e9;
+  const left = w / 2 - 72 - RING_WORDS, exX = !aside ? Math.min(w / 2, exRt - RING_WORDS, calls) : left > exL + exR ? left : Math.min(w / 2 + 72 + exR, exRt - RING_WORDS);
   LZ.exX = Math.max(exL + exR, exX); LZ.exR = exR;
   set('--ex-x', LZ.exX);
   set('--ex-w', Math.max(60, exRt - LZ.exX - exR - 10));   // what is left beside the ring for the name of the exit
@@ -637,7 +643,7 @@ function syncLayout(force) {
     { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
   set('--ex-r', exR);
   set('--ex-n', exR < 46 ? exR : 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait && !mine ? 2 * exR + 10 : 2 * upTo; LZ.exY = exY; LZ.wpT = mine && portrait ? low - 20 : low; LZ.tipW = tipW;
+  LZ.colTop = linesT; LZ.colMax = colMax; LZ.colShift = portrait && !mine ? 2 * exR + 10 : Math.max(0, colTop + 2 * upTo - linesT); LZ.exY = exY; LZ.wpT = mine && portrait ? low - 20 : low; LZ.tipW = tipW;
   if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
   // kill feed home
@@ -782,12 +788,13 @@ function fitColumn() {
   }
   colH = h;
   // visible blocks (tip card, toasts, column feed, the word that the line is gone): bottom edge, left and right edge from the centre, for the prompt check
-  colN = 0;
+  colN = 0; colFeed = -1;
   for (const el of [E.tip, E.toasts, feedInCol ? E.feed : null, mates ? Mates.block : null]) {
     if (!el || el.hidden || !el.firstChild) continue;
     const bh = el.offsetHeight;
     if (!bh) continue;
     const hw = el.offsetWidth / 2, dx = LZ.colDx + (el === E.tip ? LZ.tipDx : 0);
+    if (el === E.feed) colFeed = colN;
     colB[colN] = el.offsetTop + bh; colL[colN] = dx - hw; colR[colN] = dx + hw; colN++;
   }
 }
@@ -2337,8 +2344,10 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
   return false;
 }
 
+/** With others in the raid: clock and way out. */
+const onClock = (x, y, hw, hh) => y - hh < LZ.tcB && Math.abs(x - LZ.tcX) < hw + LZ.tcW / 2;
 /** The countdown, or what I work at (a lock, somebody on the ground), and the words beside it. */
-const ringHit = (x, y, hw, hh) => (exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6;
+const ringHit = (x, y, hw, hh, m = 6, to = RING_WORDS) => (exOn || lkOn) && x + hw > LZ.exX - LZ.exR - m && x - hw < LZ.exX + to && Math.abs(y - LZ.exY) < hh + LZ.exR + m;
 
 /**
  * Would a pin of the others (half size hw × hh) at (x, y) cover a control, words, a countdown, the flare, the cross of the mouse, or anything that tells of
@@ -2636,6 +2645,7 @@ function composeMap(raid) {
   if (diveTarget(raid.dive)) keepClear(clamp(raid.dive.box.x * k, 12, cw - 12), clamp(raid.dive.box.y * k, 12, ch - 12), 13, 13);
   if (radio) keepClear(clamp(radio.x * k, 11, cw - 11), clamp(radio.y * k, 11, ch - 11), 12, 12);
   if (sd) keepClear(dx, dy, sr + 2, sr + 2);
+  if (mates) for (const q of Calls.spots(k, cw)) keepClear(q.x, q.y, 13, 13);
   const bx = barAt(cw, ch, sb + 40, mapBox);
   if (mapView.whole) keepClear(bx + sb / 2 + 20, ch - 10, sb / 2 + 20, 9);
   nameChart(raid, c, s, cw, ch);
@@ -2702,6 +2712,7 @@ function mapSignature(raid) {
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
+  if (mates) sig += Calls.sig;
   if (chart && chart.lost.length) sig += chart.lost.indexOf(raid.map.zoneAt(Math.floor(raid.player.x / TILE), Math.floor(raid.player.y / TILE))?.name);   // he walks into an area that has no name
   return sig + (gEx ? gEx.id : '') + know.sig;
 }
@@ -2808,7 +2819,7 @@ function updateMap(raid, dt, slow) {
   const p = raid.player;
   const k = mapS / TILE;
   const x = Math.round(mapOX + p.x * k), y = Math.round(mapOY + p.y * k);
-  if (mates) Mates.chart(k, mapOX, mapOY, mapView.bw, mapView.bh, x, y);
+  if (mates) { Mates.chart(k, mapOX, mapOY, mapView.bw, mapView.bh, x, y); Calls.chart(k, mapOX, mapOY, mapView.bw, mapView.bh); }
   let ri = Math.round(p.face * 90 / Math.PI) % 180;
   if (ri < 0) ri += 180;
   if (x !== mapMeX || y !== mapMeY || ri !== mapMeRot) {
@@ -2841,7 +2852,7 @@ function resetCaches() {
 function resetDom() {
   if (!E.st) return;
   if (downs) { Down.end(); downs = false; }
-  if (mates) { Mates.end(); mates = 0; root.classList.remove('tc-slim'); root.style.removeProperty('--tc-x'); }
+  if (mates) { Calls.end(); Mates.end(); mates = 0; root.classList.remove('tc-slim'); root.style.removeProperty('--tc-x'); }
   show(E.ex, false); show(E.lock, false); E.msg.className = 'hud-msg';
   show(E.end, false); E.end.className = 'hud-end';
   show(E.intro, false); introOn = false;
@@ -2856,14 +2867,25 @@ function resetDom() {
   E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
 
-/** What matesui.js uses of this module. */
+/** What matesui.js and callui.js use of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
-  words: (x, y, hw, hh) => colHit(x, y, hw, hh) || (y - hh < LZ.tcB && Math.abs(x - LZ.tcX) < hw + LZ.tcW / 2),
-  get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: (x, y, hw, hh) => pinHit(x, y, hw, hh) || Calls.covers(x, y, hw, hh), control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
+  words: (x, y, hw, hh) => colHit(x, y, hw, hh) || onClock(x, y, hw, hh) || Calls.covers(x, y, hw, hh),
+  solid: (x, y, hw, hh) => onClock(x, y, hw + 4, hh + 4) + ringHit(x, y, hw, hh, 3, LZ.exR + 3) + (downs && Down.hit(x, y, 4, hw, hh)),
+  aside: (x, y, hw, hh) => Mates.lists(x, y, hw, hh) + ringHit(x, y, hw, hh) + (y + hh > LZ.wpT && Math.abs(x - LZ.prW / 2) < hw + LZ.wpW / 2),
+  get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; }, get modal() { return modalEl; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
   line: (hard, key, cls, pic, html) => (hard ? addLine(toasts, E.toasts, TOAST_MAX, key, cls, 4, pic, html) : addLine(feeds, E.feed, FEED_MAX, key, cls, FEED_LIFE, pic, html)),
+  /** Is he, or the sign over his head, drawn under the lines of the feed, where these stand in the column? */
+  underFeed: (a) => colFeed >= 0 && standsAt(a, LZ.prW / 2 + colL[colFeed], LZ.colTopCur + (colFeed ? colB[colFeed - 1] : 0), LZ.prW / 2 + colR[colFeed], LZ.colTopCur + colB[colFeed], 16),
+  get feed() { return E.feed; },
+  /** What he has called, his seat: one line for each of them, a new one takes the place of the last. */
+  said(seat, cls, pic, html) {
+    const key = 'call' + seat, i = feeds.findIndex((o) => o.msg === key);
+    if (i >= 0) feeds.splice(i, 1)[0].el.remove();
+    this.line(false, key, cls, pic, html);
+  },
 };
 
 /** … and downui.js. fell: he lies there, or he is up again; what belongs to the fight goes, and comes back. */
@@ -2891,7 +2913,7 @@ function beginRaid(raid, intro) {
   handChanged(handNow());
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
   if (raid.player) recount(raid.player);
-  if (raid.party && raid.party.length > 1) mates = Mates.begin(raid, LENT);
+  if (raid.party && raid.party.length > 1 && (mates = Mates.begin(raid, LENT))) Calls.begin(raid, LENT);
   if (raid.co) { downs = true; Down.begin(raid, LENT_DOWN); }
   if (intro) {
     showIntro(raid);
@@ -2989,7 +3011,7 @@ export const HUD = {
     if (raid.state === 'play' && !raid.paused) scanNoises(raid);
     drawCues(raid, cueDt);
     updateFlare(raid, p);
-    if (mates) Mates.update(cueDt);
+    if (mates) { Calls.update(cueDt); Mates.update(cueDt); }
     if (mapOn) updateMap(raid, dt, slow);
   },
 
@@ -3085,7 +3107,7 @@ export const HUD = {
     for (let i = 0; i < HIT_N; i++) if (hAge[i] < HIT_LIFE[hKind[i]]) hits++;
     return { pings, wedges, wedge, hits, chevrons: chN, chev: Array.from(chX.subarray(0, chN), (x, i) => [Math.round(x), Math.round(chY[i]), chK[i]]), bands: [LZ.bT, LZ.bB], cvW, cvH, cvDpr, portrait, mapOn, introOn, toasts: toasts.length, feeds: feeds.length,
       danger: { nades: nadeN, cloud: hzKind, radio: !!rdA, marks: Array.from({ length: spotN / 3 }, (_, i) => Array.from(spots.subarray(i * 3, i * 3 + 3), Math.round)) }, know: { keys: know.keys.length, rumor: know.rumor && know.rumor.zone, jobs: know.jobs.length },
-      flare: flOn ? [flX, flY, flDist] : null, mates: mates ? Mates.dbg() : null, down: downs ? Down.dbg() : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
+      flare: flOn ? [flX, flY, flDist] : null, mates: mates ? Mates.dbg() : null, calls: mates ? Calls.dbg() : null, down: downs ? Down.dbg() : null, mapBox: mapBox.map((b) => b.map(Math.round)), mapNames };
   },
 
   /** Raid over: hide everything and reset state. */

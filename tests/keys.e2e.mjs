@@ -8,7 +8,8 @@
 //   desk   what went wrong at a desk: the thumb button of the mouse in a raid, shots over the signs of the raid, the button held while a menu
 //          closes, keys pressed in the pause menu, a slider with the focus, a menu key given to the bags, a word still being converted, Esc
 //          where the foot offers it, a swipe on a trackpad, the frame of the browser after the mouse has taken over
-// node tests/keys.e2e.mjs [--port=8797] [--size=1280x800,1920x1080] [--part=play,bind,signs,mouse,desk] [--shots=<dir>]    (PASS/FAIL per check; exit 1 on a failure)
+//   call   合図: alone its key is nothing; with a mate it is, tapped, held, with a digit; its row in the table and another key for it (the rest: calls.e2e.mjs)
+// node tests/keys.e2e.mjs [--port=8797] [--size=1280x800,1920x1080] [--part=play,bind,signs,mouse,desk,call] [--shots=<dir>]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -18,7 +19,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const opt = (k, d) => process.argv.find((v) => v.startsWith('--' + k + '='))?.slice(k.length + 3) ?? d;
 const port = Number(opt('port', 8797)), base = 'http://localhost:' + port + '/index.html?dev=1&seed=74&fog=light';
-const sizes = opt('size', '1280x800,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,bind,signs,mouse,desk').split(','), dir = opt('shots', '');
+const sizes = opt('size', '1280x800,1920x1080').split(',').map((s) => s.split('x').map(Number)), parts = opt('part', 'play,bind,signs,mouse,desk,call').split(','), dir = opt('shots', '');
 if (dir) mkdirSync(dir, { recursive: true });
 let passed = 0, failed = 0;
 
@@ -464,7 +465,32 @@ async function desk(P) {
   check('a second click on the button that asks for a key calls it off', a1 && !a2 && (await ev(() => window.__fog.Keys.map.reload)) === 'KeyR', { a1, a2, k: await ev(() => window.__fog.Keys.map.reload) });
 }
 
-const RUN = { play, bind, signs, mouse, desk };
+// ------------------------------------------------------------------ call
+async function call(P) {
+  const { check, kb, key, wait, ev, shot, q, until } = P;
+  const hear = () => ev(async () => { window.__calls = []; (await import('/js/core/events.js')).on('call', (e) => window.__calls.push(e.kind)); }), said = () => ev(() => window.__calls.splice(0).join());
+  const seen = () => ev(() => [document.querySelectorAll('.ca-box, .ca-key').length, !!document.querySelector('.ca-box.on.ring'), document.querySelector('.hud-keys .ca-key .pgs')?.getAttribute('aria-label') || ''].join());
+  const ring = (on) => until((on) => !!document.querySelector('.ca-box.on.ring') === on, on), again = () => until(() => window.__fog.Input.getLayout().buttons.call.enabled);
+  await fresh(P); await hear(); await field(P); await key('KeyV', 60); await kb.down('KeyV'); await wait(400); const a0 = await seen(), a1 = await q(); await kb.press('Digit2'); await until(() => window.__fog.G.raid.player.wi === 1); await kb.up('KeyV');
+  check('alone V is nothing: no words, no picture of it at the foot, nothing said, and a digit beside it changes the weapon', a0 === '0,false,' && !(await said()) && !a1.modal && !a1.paused && (await q()).wi === 1, [a0, a1.modal, (await q()).wi]);
+  await P.page.goto(base + '&party=2&scene=raid'); await until(() => window.__fogBooted && window.__fog.G.screen === 'raid' && window.__fog.G.raid.state === 'play', null, 20000); await hear();
+  await ev(() => { const F = window.__fog, r = F.G.raid; r.actors = r.actors.filter((a) => a.kind === 'player'); r.spawnAI = () => null; r.quiet = 1e9; r.player.god = true; Object.assign(F.G.profile.settings, { vol: 0, tips: false }); F.App.applySettings(); });
+  await ev(() => { const p = window.__fog.G.raid.player; window.__swaps = []; const { startSwap } = p; p.startSwap = function (...a) { window.__swaps.push(a[0]); return startSwap.apply(this, a); }; });
+  await key('KeyV', 80); const t0 = await said(), t1 = await seen(); await again();
+  check('with a mate a short press on V says what fits, and its picture stands at the foot', t0 === '0' && t1 === '2,false,Vキー', [t0, t1]);
+  await kb.down('KeyV'); await ring(true); await shot('call'); await kb.press('Digit6'); await wait(60); const h0 = await said(), h1 = await seen(), h2 = await ev(() => window.__swaps.join()); await kb.up('KeyV'); await wait(60); const h3 = await said(); await again();
+  check('held it brings the eight words; a digit says one of them and is no weapon', h0 === '6' && h1.startsWith('2,false') && !h2 && !h3, [h0, h1, h2, h3]);
+  await kb.down('KeyV'); await ring(true); await kb.press('Escape'); await ring(false); await kb.up('KeyV'); await wait(60); const e0 = await said(), e1 = await q(); await key('Escape', 350); const e2 = (await q()).modal; await key('Escape', 350);
+  check('Esc calls it off and opens no menu; the next one does', !e0 && !e1.modal && !e1.paused && e2, [e0, e1.modal, e2]);
+  // its row in the table, and another key
+  const row = '.st-dlg .st-keys [data-st="keybind"][data-k="call"]', cap = () => ev((s) => { const b = document.querySelector(s); return b.closest('.st-row').querySelector('.st-lab').textContent + ' ' + b.querySelector('.pgs').getAttribute('aria-label'); }, row);
+  await key('Escape', 350); await ev(() => { window.__fog.Screens.openSettings(); }); await wait(500); await key('ArrowDown', 60); await P.press('.st-dlg .st-keys summary', 150); const c0 = await cap(); await P.press(row, 60); await key('KeyL', 150); const c1 = await cap(); await shot('call-table');
+  for (let i = 0; i < 3 && (await q()).modal; i++) await key('Escape', 400);
+  await again(); await key('KeyV', 80); const c2 = await said(); await key('KeyL', 80); const c3 = await said(), c4 = await seen();
+  check('in the table it is 合図, and another key can have it: from then on that one calls and stands at the foot, V no more', c0 === '合図 Vキー' && c1 === '合図 Lキー' && !c2 && c3 === '0' && c4 === '2,false,Lキー', [c0, c1, c2, c3, c4]);
+}
+
+const RUN = { play, bind, signs, mouse, desk, call };
 try {
   for (const [w, h] of sizes) for (const part of parts) {
     let P = null;

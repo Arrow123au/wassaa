@@ -65,6 +65,7 @@ Simulation events (payload fields):
  down        { a, killer }  up { a, by }              a, the one on this screen, lies on the ground and is up again (raid/down.js); by: who has helped him, null: nobody. Of the others: mate
  help        { phase: 'start'|'cancel'|'done'|'up', to }  I help one of the others up. done: my part of it; up: he stands (his page has the last word)
  raid_end    { state, result }
+ call        { a, kind, x, y }                         合図 of a raid with others (js/ui/callui.js has the eight words): a has said it, the one on this screen or somebody else; x, y: the place he means
  mate        { phase, a, … }                          one of the others (js/net/coraid.js, coworld.js). phase: 'out' { exit: name or '' }, 'dead', 'quit' (left through the menu),
                                                       'down', 'up', 'away' (his page is in the background), 'back', 'lost' (nothing heard of him any more), 'found' (heard again),
                                                       'switch' { s }, 'pay' { ex }, 'vault', 'lock' { c }; and without a: 'alone' (nobody else is left in the raid),

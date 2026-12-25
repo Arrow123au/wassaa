@@ -90,7 +90,7 @@ check(begun.every(Boolean) && !A.card && !B.card && A.o.x - A.x === 8 * T, 'two 
 const frames = await fall(a); await a.touchscreen.tap(...await middle(a, '.hd-out')); A = await now(a);
 await line(b, 'ミナトが倒れた'); await sees(b); B = await now(b); await rest(250); await shots('fallen');
 check(frames <= 3 && A.down && !A.dead && A.state === 'play' && /^倒れた ?(仲間を待つ)? ?残り ?4[45] ?秒 ?(仲間を待つ)? 2 霧浜港の見張り番 8m$/.test(A.card), 'he falls, and at once it stands there: that he is not dead, how long, who is nearest and how far', [frames, A.card]);
-check(A.msg === '倒れた。仲間が助け起こせる' && !A.gun && A.touch === 'map,pause' && A.word === 'ゆっくり 動ける' && A.out === false && !A.sign && (!A.asked || A.lain > 1.4), 'what belongs to the fight is gone, and a finger that was still at it gives nothing up', [A.msg, A.touch, A.word, A.lain]);
+check(A.msg === '倒れた。仲間が助け起こせる' && !A.gun && A.touch === 'call,map,pause' && A.word === 'ゆっくり 動ける' && A.out === false && !A.sign && (!A.asked || A.lain > 1.4), 'what belongs to the fight is gone, and a finger that was still at it gives nothing up', [A.msg, A.touch, A.word, A.lain]);
 check(B.o.down && B.o.rest > 40 && B.row === `1 ミナト 倒れた ${B.mate.rest}秒 8m` && B.mate.tag === 'name', 'the other one is told who, how long and how far', [B.row, B.o.rest, B.lines]);
 await wait(a, () => document.querySelector('.hd-out.on')); await a.touchscreen.tap(...await middle(a, '.hd-out')); await wait(a, () => document.querySelector('#modal.on > .dlg')); await rest(250); A = await now(a); await shots('asked');
 check(/^あきらめますか？ 持ち込んだ装備と拾った物はすべて失われます（セーフポーチの中身を除く）。 待つ あきらめる$/.test(A.asked), 'the way out asks first', A.asked);

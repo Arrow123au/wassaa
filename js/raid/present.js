@@ -9,6 +9,7 @@ import { muzzleOf } from '../render/folk.js';
 import { Input } from '../core/input.js';
 import { Pad } from '../core/pad.js';
 import { HUD } from '../ui/hud.js';
+import { CALLS } from '../ui/callui.js';
 import { def } from '../game/itemutil.js';
 import { TAU } from '../core/util.js';
 import { COOP, SUPPLY } from '../config.js';
@@ -144,6 +145,16 @@ export function initPresent() {
     for (const delay of [0, 0.65]) play('heartbeat', { i: 1, delay });
     if (d2(a.x, a.y) < (560 * reach()) ** 2) play('fall', { x: a.x, y: a.y, occluded: occluded(a.x, a.y), reach: reach() });
     try { Input.haptic([60, 90, 60]); } catch (e) { /* ignore */ }
+  });
+
+  // 合図: a click of the radio, and from one of the others a tone after it, for danger two high ones. It has no place in the world: a radio is heard as well through a wall
+  on('call', ({ a, kind }) => {
+    if (!G.raid?.party.includes(a) || !CALLS[kind]) return;
+    play('ui_click', { rate: 1.35 });
+    if (isPlayer(a)) return;
+    if (!CALLS[kind].bad) { play('extract_tick', { delay: 0.07, rate: 0.75, vol: 0.5 }); return; }
+    for (const delay of [0.07, 0.19]) play('extract_tick', { delay, rate: 1.4 });
+    try { Input.haptic([40, 70, 40]); } catch (e) { /* ignore */ }
   });
 
   on('whiz', (e) => play('whiz', { x: e.x, y: e.y, heavy: !!HEAVY[e.from ? gunOf(e.from, {}).set : ''] }));

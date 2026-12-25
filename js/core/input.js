@@ -50,7 +50,7 @@ const BTN_THROW = 54;            // throw: tap = ahead, drag = aim
 const BTN_NEXT = 40;             // the chip beside it: another kind of throwable
 const NEXT_MIN = 36;             // ... never drawn smaller than this
 const THROW_GAP = 9;             // from the throw button to 回復 and 調べる
-const BTN_TOP = 48;              // inventory / map
+const BTN_TOP = 48;              // inventory / map / call
 const BTN_PAUSE = 44;            // pause
 const HIT_PAD = 6;               // hit circle extends this far beyond the visual circle
 const HIT_MIN_R = 22;            // ... and is never smaller than a 44 px target
@@ -58,6 +58,7 @@ const SCALE_MIN = 0.66;          // small controls on a small screen: no smaller
 const EDGE = 12;                 // thumb-control margin from the safe-area edges
 const TOP_EDGE = 10;             // margin of the corner system buttons
 const GAP = 10;                  // min gap between neighbouring buttons in a cluster
+const NOOK = 5;                  // ... and round 合図, where there is little room for it
 const HUD_TOP_LEFT_H = 80;       // reserved HUD block (top-left, right of pause): controls stay below it
 const HUD_BOTTOM_W = 280;        // reserved bottom-centre HUD strip (weapon / ammo): idle hints keep out
 const HUD_BOTTOM_H = 64;
@@ -73,6 +74,8 @@ const THROW_LEAST = 0.16;        // ... just off the rim = this much of it (belo
 const THROW_OUT = 4;             // the finger leaves the button this far beyond the rim ...
 const THROW_BACK = 2;            // ... and calls the throw off when it is back this far inside it
 const THROW_EDGE = 4;            // beside a screen edge the whole range is reached this far from it
+const RING_REACH = 70;           // the ring of the calls: the mouse is a stick there, with its rim this far (px) from where it was when the ring opened; beyond that the middle comes along
+const RING_MOVED = 0.45;         // ... and the right stick chooses once it is this far (1 = to the rim) from where it was then: it may still have been aiming
 const PAD_AIM = 0.25;            // right stick magnitude for aimActive (its dead zone is already off, pad.js)
 const PAD_FALL = 5;              // the right stick coming in faster than this (whole ways a second) has been let go: a throw stays aimed where it was ...
 const PAD_SETTLE = 0.08;         // ... until it has been still, or on its way out, for this long (s)
@@ -106,6 +109,7 @@ const BTN_DEFS = [
   ['sprint', BTN_SMALL, '走る'], ['sneak', BTN_SMALL, '忍び足'],
   ['inventory', BTN_TOP, '所持品'], ['map', BTN_TOP, '地図'], ['pause', BTN_PAUSE, ''],
 ];
+const BTN_CALL = ['call', BTN_TOP, '合図'];                           // only while somebody has lent the calls (lendCalls)
 const CONTEXTUAL = { interact: 1, throw: 1, throwNext: 1 };          // shown by the HUD when there is something to do
 const MIRRORED = ['reload', 'swap', 'heal', 'interact', 'throw', 'throwNext', 'sprint', 'sneak'];   // left-handed layout
 
@@ -122,6 +126,7 @@ const ICONS = {
     '<path d="M9.6 6V4.9A1.9 1.9 0 0 1 11.5 3h1a1.9 1.9 0 0 1 1.9 1.9V6"/><path d="M6.4 11.4h11.2"/><path d="M9.2 14.2h5.6v3.4H9.2z"/>',
   map: '<path d="M3.6 6.3 9 4.2l6 2.1 5.4-2.1v13.5L15 19.8l-6-2.1-5.4 2.1z"/><path d="M9 4.2v13.5M15 6.3v13.5"/>',
   pause: '<path d="M9 6.4v11.2M15 6.4v11.2" stroke-width="2.6"/>',
+  call: '<path d="M6 21.2V3.6"/><path d="M6 4.9c2.6-1.5 5.1 1.4 7.6.3 1.7-.8 3.2-.9 4.9-.3v8.3c-1.7-.6-3.2-.5-4.9.3-2.5 1.1-5-1.8-7.6-.3"/>',
   throw: '<path d="M7.2 15.4C8 9.6 11.9 6.3 18 6.2"/><path d="M14.9 3 18.2 6.2 15 9.5"/><circle cx="6.6" cy="18.4" r="2.6"/>',
   throwNext: '<path d="M5.4 8.6h12"/><path d="M14.2 5.2l3.4 3.4-3.4 3.4"/><path d="M18.6 15.8h-12"/><path d="M9.8 12.4l-3.4 3.4 3.4 3.4"/>',
   cancel: '<path d="M6.8 6.8l10.4 10.4M17.2 6.8 6.8 17.2"/>',
@@ -180,7 +185,7 @@ const layoutInfo = {
 // ---- buttons
 const btns = [];
 const btnBy = Object.create(null);
-for (const [action, size, caption] of BTN_DEFS) {
+function newBtn([action, size, caption]) {
   const b = {
     action, base: size, caption,
     el: null, face: null, cap: null, badgeEl: null, ringC: null, picEl: null,
@@ -196,7 +201,9 @@ for (const [action, size, caption] of BTN_DEFS) {
   btns.push(b);
   btnBy[action] = b;
   layoutInfo.buttons[action] = b.info;
+  return b;
 }
+for (const d of BTN_DEFS) newBtn(d);
 
 // ---- sticks
 function makeStick(kind) {
@@ -207,7 +214,7 @@ function makeStick(kind) {
     bx: 0, by: 0,          // base visual centre (origin clamped inside the safe area)
     kx: 0, ky: 0,          // knob offset from the base centre
     vx: 0, vy: 0, mag: 0,  // output vector / magnitude
-    maxD: 0, wasAim: false, fire: false, grace: false,
+    maxD: 0, wasAim: false, fire: false, grace: false, beside: false,   // beside: it came while the words of the calls were open
     el: null, baseEl: null, knobEl: null, subEl: null, lockEl: null,
     // applied visuals
     vOn: false, vbx: 1e9, vby: 1e9, vkx: 1e9, vky: 1e9, vMode: -1, vFire: false, vLock: false,
@@ -220,7 +227,7 @@ const hints = { move: null, aim: null };
 // ---- pointers: pointerId -> owner (mv | am | OWN_MOUSE | button record)
 const OWN_MOUSE = { mouse: true };
 const owners = new Map();
-let mouseFire = false, mouseAim = false, mouseLeft = false;   // the last: the button itself, also while it may not fire yet
+let mouseFire = false, mouseAim = false, mouseLeft = false, mouseShut = false;   // the last two: the button itself, also while it may not fire yet, and not before it has been let go
 let mouseRefX = NaN, mouseRefY = NaN;   // first mouse sample since touch mode began (fake-move filter)
 
 // ---- throw: src = who holds it ('touch' | 'key' | 'pad', '' nobody), out = the finger has left the button once,
@@ -228,6 +235,14 @@ let mouseRefX = NaN, mouseRefY = NaN;   // first mouse sample since touch mode b
 const thr = { src: '', out: false, far: false, off: false, kx: 0, ky: 0 };
 let tossEl = null, tossLine = null, tossKnob = null, tossRing = null;
 let vToss = false, vVoid = false, vtx = 1e9, vty = 1e9;
+
+// ---- calls: what js/ui/callui.js lends for a raid with others in it. null: nobody to call, and neither a button nor a key for it
+let caller = null;
+let callBy = '';                        // who holds the ring: 'key' | 'pad', '' nobody
+let ringX = 0, ringY = 0, ringOn = false;   // the middle of the mouse as a stick, once it has moved while the ring is open ...
+let backX = 0, backY = 0;               // ... and where it really is: the aim goes there when the ring closes
+let leanX = 0, leanY = 0, leanOn = false, padShut = false;   // the right stick when the button went down, then when the ring opened (NaN: it chooses); it does not steer until it has come to rest
+let wasX = 0, wasY = 0, wasRest = 1e9;  // ... and where he aimed when the button went down, and for how long no more
 
 // ---- presses
 const pressT = Object.create(null);
@@ -296,6 +311,26 @@ function svg(c, inner, vb) {
   return '<svg class="' + c + '" viewBox="' + (vb || '0 0 24 24') + '" aria-hidden="true" focusable="false">' + inner + '</svg>';
 }
 
+const btnHtml = (b) => '<div class="tc-btn tc-btn-' + b.action + '" data-action="' + b.action + '"><div class="tc-face">' +
+  svg('tc-ico', ICONS[b.action]) + '<i class="tc-pic"></i>' + (b.caption ? '<span class="tc-cap"></span>' : '') + '</div>' +
+  (b.action === 'throw' ? '<div class="tc-void">' + svg('tc-ico', ICONS.cancel) + '<span>やめる</span></div>' : '') +
+  svg('tc-ring', '<circle cx="50" cy="50" r="46"/>', '0 0 100 100') + '<span class="tc-badge"></span></div>';
+
+function bindBtn(b) {
+  b.el = layer.querySelector('.tc-btn-' + b.action);
+  b.face = b.el.querySelector('.tc-face');
+  b.cap = b.el.querySelector('.tc-cap');
+  b.badgeEl = b.el.querySelector('.tc-badge');
+  b.picEl = b.el.querySelector('.tc-pic');
+  if (b.img) b.picEl.style.backgroundImage = 'url("' + b.img + '")';
+  b.ringC = b.el.querySelector('.tc-ring circle');
+  if (b.cap) b.cap.textContent = b.label == null ? b.caption : String(b.label);
+  b.badgeEl.textContent = b.badge == null ? '' : String(b.badge);
+  b.ringC.style.strokeDasharray = RING_C.toFixed(2) + ' 400';
+  b.ringC.style.strokeDashoffset = RING_DASH[b.pIdx];
+  applyBtn(b);
+}
+
 function buildDom() {
   layer = document.createElement('div');
   layer.className = 'tc-layer';
@@ -303,12 +338,7 @@ function buildDom() {
   let h = '<div class="tc-probe"></div><div class="tc-ctl">';
   h += '<div class="tc-hint tc-hint-move"><i class="tc-hint-ring"></i><i class="tc-hint-sub"></i></div>';
   h += '<div class="tc-hint tc-hint-aim"><i class="tc-hint-ring"></i><i class="tc-hint-sub"></i></div>';
-  for (const b of btns) {
-    h += '<div class="tc-btn tc-btn-' + b.action + '" data-action="' + b.action + '"><div class="tc-face">' +
-      svg('tc-ico', ICONS[b.action]) + '<i class="tc-pic"></i>' + (b.caption ? '<span class="tc-cap"></span>' : '') + '</div>' +
-      (b.action === 'throw' ? '<div class="tc-void">' + svg('tc-ico', ICONS.cancel) + '<span>やめる</span></div>' : '') +
-      svg('tc-ring', '<circle cx="50" cy="50" r="46"/>', '0 0 100 100') + '<span class="tc-badge"></span></div>';
-  }
+  for (const b of btns) h += btnHtml(b);
   h += '<div class="tc-toss"><i class="tc-toss-ring"></i><i class="tc-toss-line"></i><i class="tc-toss-knob"></i></div>';
   h += '<div class="tc-stick tc-stick-move"><div class="tc-base"><i class="tc-sub"></i></div>' +
     '<div class="tc-lock">' + svg('tc-lock-ico', ICONS.sprint) + '</div><div class="tc-knob"><i class="tc-dot"></i></div></div>';
@@ -320,20 +350,7 @@ function buildDom() {
   ctl = layer.querySelector('.tc-ctl');
   hints.move = layer.querySelector('.tc-hint-move');
   hints.aim = layer.querySelector('.tc-hint-aim');
-  for (const b of btns) {
-    b.el = layer.querySelector('.tc-btn-' + b.action);
-    b.face = b.el.querySelector('.tc-face');
-    b.cap = b.el.querySelector('.tc-cap');
-    b.badgeEl = b.el.querySelector('.tc-badge');
-    b.picEl = b.el.querySelector('.tc-pic');
-    if (b.img) b.picEl.style.backgroundImage = 'url("' + b.img + '")';
-    b.ringC = b.el.querySelector('.tc-ring circle');
-    if (b.cap) b.cap.textContent = b.label == null ? b.caption : String(b.label);
-    b.badgeEl.textContent = b.badge == null ? '' : String(b.badge);
-    b.ringC.style.strokeDasharray = RING_C.toFixed(2) + ' 400';
-    b.ringC.style.strokeDashoffset = RING_DASH[b.pIdx];
-    applyBtn(b);
-  }
+  for (const b of btns) bindBtn(b);
   tossEl = layer.querySelector('.tc-toss');
   tossRing = tossEl.children[0]; tossLine = tossEl.children[1]; tossKnob = tossEl.children[2];
   for (const st of [mv, am]) {
@@ -446,12 +463,14 @@ function layout() {
   const mz = layoutInfo.moveZone, az = layoutInfo.aimZone, hm = layoutInfo.hints.move, ha = layoutInfo.hints.aim;
   const rB = STICK_BASE * s / 2;
   hm.r = ha.r = rB;
+  const calls = !!btnBy.call;
   // corner system buttons (never mirrored: the HUD is laid out around them)
   place('pause', Lx + TOP_EDGE + BTN_PAUSE * s / 2, Ty + TOP_EDGE + BTN_PAUSE * s / 2, s);
   if (portrait) {
     const ix = Rx - TOP_EDGE - BTN_TOP * s / 2;
     place('inventory', ix, Ty + TOP_EDGE + BTN_TOP * s / 2, s);
     place('map', ix, Ty + TOP_EDGE + BTN_TOP * s * 1.5 + 10, s);
+    if (calls) place('call', ix, Ty + TOP_EDGE + BTN_TOP * s * 2.5 + 20, s);
     // idle hints rest where the thumbs do, but stay above the bottom-centre HUD strip at small scales
     hm.x = Lx + 100 * s; hm.y = Math.min(By - 140 * s, By - HUD_BOTTOM_H - rB - 4);
     ha.x = Rx - 100 * s;
@@ -467,7 +486,7 @@ function layout() {
     // short screen (no room under the clock) over 回復
     const xt = Rx - Math.max(edge + rT, 62), yth = yt - (BTN * s / 2 + 12 + rT);
     place('throw', xt, yth, s);
-    if (yth - rT - 8 - 2 * rN >= Ty + 100 + 2 * BTN_TOP * s) placeNext(Rx - edge - rN, yth - rT - 8 - rN, rN);
+    if (yth - rT - 8 - 2 * rN >= Ty + (calls ? Math.max(100 + 2 * BTN_TOP * s, 40 + 3 * BTN_TOP * s) : 100 + 2 * BTN_TOP * s)) placeNext(Rx - edge - rN, yth - rT - 8 - rN, rN);
     else {
       const yn = yt - BTN * s / 2 - 8 - rN, far = rT + rN + 6;
       placeNext(Math.min(x1, xt - Math.sqrt(Math.max(0, far * far - (yn - yth) * (yn - yth)))), yn, rN);
@@ -501,9 +520,24 @@ function layout() {
     const up = Math.sqrt(Math.max(0, dh * dh - al * al)), ux = (ix - hx) / D, uy = half / D;
     const xt = hx + ux * al - uy * up, yth = ry - half + uy * al + ux * up;
     place('throw', xt, yth, s);
-    if (leftHanded) placeNext(xt - rT - 8 - rN, yth, rN);
-    else placeNext(hx - 6 * s, ry - half - BTN * s / 2 - 6 - rN, rN);
-    const ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, Bt - 272 * s);
+    let ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, Bt - 272 * s), pocket = !leftHanded;
+    if (calls) {
+      // under 所持品, on a phone a little further in: 持替 is near there. The pocket is its place then; mirrored, the pair for the legs keeps below it
+      const bx = mx - BTN_TOP * s - 10, r = BTN_TOP * s / 2, far = BTN * s / 2 + r + 8, dy = ry - 2 * half - my - 2 * r - 10;
+      let x = leftHanded ? bx : Math.min(bx, rX - Math.sqrt(Math.max(0, far * far - dy * dy))), y = my + 2 * r + 10, q = r;
+      if (leftHanded) ys = Math.max(ys, y + r + 8 + BTN_SMALL * s / 2);
+      else if (Math.hypot(x - hx, y - ry + half) < BTN * s / 2 + r + NOOK) {      // large controls: 回復 is in its way. Between that, 所持品 and 投げる it is as large as they let it be
+        const kx = hx - bx, ky = ry - half - my, d2 = kx * kx + ky * ky;
+        do {
+          const a = r + q + NOOK, b = BTN * s / 2 + q + NOOK, k = (a * a - b * b + d2) / (2 * d2), o = Math.sqrt(Math.max(0, a * a / d2 - k * k));
+          x = bx + kx * k - ky * o; y = my + ky * k + kx * o;
+        } while (Math.hypot(x - xt, y - yth) < rT + q + NOOK && --q > r * SCALE_MIN);
+      }
+      place('call', x, y, s * q / r);
+      if (!leftHanded) pocket = ry - half - BTN * s / 2 - 6 - 2 * rN >= y + q + 8;
+    }
+    if (pocket) placeNext(hx - 6 * s, ry - half - BTN * s / 2 - 6 - rN, rN);
+    else placeNext(xt - rT - 8 - rN, yth, rN);
     const xs = Lx + edge + BTN_SMALL * s / 2;
     place('sneak', xs, ys, s); place('sprint', xs + BTN_SMALL * s + 12, ys, s);
     // idle hints sit where thumbs rest, but keep out of the bottom-centre HUD strip on narrow screens
@@ -579,7 +613,9 @@ function stickStart(st, id, x, y, t) {
   st.id = id; st.active = true; st.t0 = t;
   st.sx = st.ox = x; st.sy = st.oy = y;
   st.kx = st.ky = 0; st.vx = st.vy = st.mag = 0; st.maxD = 0; st.wasAim = false; st.fire = false;
-  st.grace = t < graceUntil;   // a tap that starts in the grace window never becomes a tap-shot
+  st.beside = caller !== null && caller.field;
+  st.grace = t < graceUntil || st.beside;   // a tap that starts in the grace window, or that only closes the words, never becomes a tap-shot
+  if (st.beside && (st === mv ? am : mv).active) caller.off();   // both thumbs steer: nobody is left to choose
   clampBase(st);
   if (st === am) aimLinger = 0;
   else { sprintHold = 0; autoSprint = false; sprintLock = false; }
@@ -623,9 +659,10 @@ function stickMove(st, x, y) {
 function stickEnd(st, t, cancelled) {
   if (!st.active) return;
   st.active = false; st.id = -1;
+  const tap = !cancelled && t - st.t0 < TAP_TIME && st.maxD < TAP_MOVE;
+  if (tap && st.beside && caller) caller.off();
   if (st === am) {
-    const tap = !cancelled && t - st.t0 < TAP_TIME && st.maxD < TAP_MOVE && !st.grace;
-    if (tap) { press('tapshot'); aimLinger = 0; }
+    if (tap && !st.grace) { press('tapshot'); aimLinger = 0; }
     else if (st.wasAim) aimLinger = AIM_LINGER;
     st.fire = false;
   } else {
@@ -748,7 +785,7 @@ function hitButton(x, y) {
 }
 
 function buttonDown(b) {
-  if (!b.enabled) {
+  if (b === btnBy.call ? !caller.press() : !b.enabled) {
     b.denyT = 0.3; applyBtn(b);
     haptic('error');
     return;
@@ -775,20 +812,32 @@ function buttonUp(b, cancelled) {
  * ---------------------------------------------------------------------------------------------- */
 function capture(id) { try { layer.setPointerCapture(id); } catch (e) { /* not capturable */ } }
 
+const xOf = (e) => lay(e.clientX - rect.left), yOf = (e) => lay(e.clientY - rect.top);
+
+/** Has it come down on something: a word of the calls while they are open, or a button? Beside the words it closes them and does nothing else. */
+function onControl(id, x, y) {
+  const words = caller !== null && caller.field;
+  if (words && caller.at(x, y)) { owners.set(id, btnBy.call); capture(id); caller.slide(x, y); return true; }
+  const b = hitButton(x, y);
+  if (!b) return false;
+  if (words && b !== btnBy.call) { caller.off(); return true; }
+  owners.set(id, b); capture(id); buttonDown(b);
+  return true;
+}
+
 function onPointerDown(e) {
   if (!enabled) return;
   const id = e.pointerId;
   if (owners.has(id)) return;
   if (e.timeStamp > 0 && e.timeStamp < enableT) return;     // began while an overlay was still up
-  const x = lay(e.clientX - rect.left), y = lay(e.clientY - rect.top);
+  const x = xOf(e), y = yOf(e);
   const ae = document.activeElement;
   if (ae && isTypingTarget(ae)) { try { ae.blur(); } catch (err) { /* ignore */ } }
   if (e.pointerType === 'mouse' || !e.pointerType) {
     useMouse();
-    state.mouse.x = e.clientX - rect.left; state.mouse.y = e.clientY - rect.top;
+    mouseAt(e);
     if (e.cancelable) e.preventDefault();
-    const b = controlsVisible() ? hitButton(x, y) : null;
-    if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
+    if (controlsVisible() && onControl(id, x, y)) return;
     owners.set(id, OWN_MOUSE); capture(id);                 // also for the wheel or a thumb button: while one is held, the others come as moves
     mouseButtons(e.buttons || [1, 4, 2][e.button] || 0);
     return;
@@ -797,20 +846,20 @@ function onPointerDown(e) {
   if (e.cancelable) e.preventDefault();
   const wasVisible = controlsVisible();
   setTouchMode(true);
-  if (wasVisible) {
-    const b = hitButton(x, y);
-    if (b) { owners.set(id, b); capture(id); buttonDown(b); return; }
-  }
+  if (wasVisible && onControl(id, x, y)) return;
   const t = e.timeStamp || nowMs();
   if (!mv.active && inZone(layoutInfo.moveZone, x, y)) { owners.set(id, mv); capture(id); stickStart(mv, id, x, y, t); return; }
   if (!am.active && inZone(layoutInfo.aimZone, x, y)) { owners.set(id, am); capture(id); stickStart(am, id, x, y, t); return; }
   // anything else: ignored (centre / top strip)
+  if (caller !== null && caller.field) caller.off();
 }
 
 /** What the buttons of the mouse do: left fires, right aims without firing and calls a throw off. The second one to go down comes as a move. */
 function mouseButtons(b) {
-  const left = mouseLeft = (b & 1) !== 0, right = (b & 2) !== 0;
-  if (left && !mouseFire && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }
+  const left = (b & 1) !== 0, right = (b & 2) !== 0;
+  if (!left) mouseShut = false; else if (!mouseLeft && caller !== null && caller.ring) mouseShut = true;     // a click while the ring of the calls is open is no shot, nor does it become one
+  mouseLeft = left;
+  if (left && !mouseFire && !mouseShut && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }
   if (!left) mouseFire = false;
   if (right && !mouseAim && thr.src && !thr.off) throwOff();
   mouseAim = right;
@@ -824,10 +873,13 @@ function onPointerMove(e) {
   if (o === OWN_MOUSE) { if (e.button >= 0) mouseButtons(e.buttons); return; }
   if (o === mv || o === am) {
     if (e.cancelable) e.preventDefault();
-    stickMove(o, lay(e.clientX - rect.left), lay(e.clientY - rect.top));
+    stickMove(o, xOf(e), yOf(e));
   } else if (o === btnBy.throw && thr.src === 'touch') {
     if (e.cancelable) e.preventDefault();
-    throwDrag(lay(e.clientX - rect.left), lay(e.clientY - rect.top));
+    throwDrag(xOf(e), yOf(e));
+  } else if (o === btnBy.call) {
+    if (e.cancelable) e.preventDefault();
+    caller.slide(xOf(e), yOf(e));
   }
 }
 
@@ -838,8 +890,11 @@ function onPointerEnd(e) {
   owners.delete(id);
   const cancelled = e.type !== 'pointerup';
   if (o === mv || o === am) stickEnd(o, e.timeStamp || nowMs(), cancelled);
-  else if (o === OWN_MOUSE) mouseFire = mouseAim = mouseLeft = false;
-  else buttonUp(o, cancelled);
+  else if (o === OWN_MOUSE) mouseFire = mouseAim = mouseLeft = mouseShut = false;
+  else {
+    if (o === btnBy.call) { if (cancelled) caller.off(); else caller.drop(xOf(e), yOf(e)); }
+    buttonUp(o, cancelled);
+  }
 }
 
 /** A finger anywhere, also in the hub: who starts a raid with it finds the buttons there. (On the layer itself onPointerDown decides: what was not to be seen is not pressed.) */
@@ -848,9 +903,20 @@ function onWindowPointerDown(e) {
   setTouchMode(true);
 }
 
+/** The mouse has moved. While the ring of the calls is open it chooses there, a stick whose middle is where it was then, and the aim stays where it was. */
+function mouseAt(e) {
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  if (caller === null || !caller.ring) { state.mouse.x = x; state.mouse.y = y; return; }
+  if (!ringOn) { ringOn = true; ringX = state.mouse.x; ringY = state.mouse.y; }
+  backX = x; backY = y;
+  const dx = x - ringX, dy = y - ringY, d = Math.sqrt(dx * dx + dy * dy), k = d > RING_REACH ? RING_REACH / d : 1;
+  ringX = x - dx * k; ringY = y - dy * k;
+  caller.lean(dx * k / RING_REACH, dy * k / RING_REACH);
+}
+
 function onWindowPointerMove(e) {
   if (e.pointerType !== 'mouse') return;
-  state.mouse.x = e.clientX - rect.left; state.mouse.y = e.clientY - rect.top;
+  mouseAt(e);
   if (touchMode) {
     // Browsers send synthetic mouse moves (layout changes under a parked cursor, e.g. Chromium at load):
     // only real cursor travel (> 4 px from the first sample since touch mode began) leaves touch mode.
@@ -878,6 +944,7 @@ function onWheel(e) {
 }
 
 function releaseTouches() {
+  if (caller !== null && caller.field) caller.off();
   for (const [id, o] of owners) {
     if (o === OWN_MOUSE) continue;
     owners.delete(id);
@@ -890,6 +957,7 @@ function releaseTouches() {
 
 /** Release every pointer, mouse button and held key (blur / hidden / disable). */
 function releaseAll(keys) {
+  if (caller !== null) caller.off();
   for (const [id, o] of owners) {
     owners.delete(id);
     try { if (layer) layer.releasePointerCapture(id); } catch (e) { /* ignore */ }
@@ -898,7 +966,7 @@ function releaseAll(keys) {
     else { o.downN = 0; applyBtn(o); }
   }
   throwEnd(false);
-  mouseFire = mouseAim = mouseLeft = false; fireLatch = false; aimLinger = 0;
+  mouseFire = mouseAim = mouseLeft = mouseShut = false; fireLatch = false; aimLinger = 0;
   autoSprint = false; sprintLock = false; sprintHold = 0;
   if (keys) releaseKeys();
 }
@@ -908,6 +976,7 @@ function releaseKeys() {
   kbDir[0] = kbDir[1] = kbDir[2] = kbDir[3] = 0;
   sprintKeys = 0;
   if (thr.src === 'key') throwEnd(false);
+  if (callBy === 'key') { callBy = ''; caller.off(); }
   if (sneakT) sneakUp();
 }
 
@@ -923,11 +992,24 @@ function rootShown() {
 function sneakDown() { sneakT = nowMs() || 1; sneakWas = sneakToggle; if (!sneakWas) toggleSneak(); }
 function sneakUp() { const long = nowMs() - sneakT >= SNEAK_HOLD; sneakT = 0; if (sneakToggle && (sneakWas || long)) toggleSneak(); }
 
+/** While the key of the calls is down, 1 to 8 choose a word at once and Esc calls it off: neither does what it does otherwise. */
+function callKey(e, code) {
+  const n = /^(?:Digit|Numpad)([1-8])$/.exec(code);
+  if (!n && code !== 'Escape') return false;
+  if (e.cancelable) e.preventDefault();
+  if (keyDown[code] || e.repeat) return true;
+  keyDown[code] = 'none';
+  if (n) caller.pick(n[1] - 1); else caller.off();
+  return true;
+}
+
 function onKeyDown(e) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;     // the menus have used it; the shortcuts of browser and system are left alone
   if (isTypingTarget(e.target) || isTypingTarget(document.activeElement)) return;
   const code = codeOf(e), act = Keys.actionOf(code);                       // not e.key nor isComposing: with a Japanese IME switched on they say nothing
+  if (callBy === 'key' && enabled && callKey(e, code)) return;
   if (!act || !rootShown()) return;                                        // raid screen not displayed: menus keep Tab, Space and arrows
+  if (act === 'call' && caller === null) return;                           // alone there is no such key
   if (!enabled && !SYSTEM[act]) return;                                    // disabled: only inventory / map / pause
   if (e.cancelable) e.preventDefault();                                    // Tab, arrows, Space ...
   if (keyDown[code] || e.repeat) return;                                   // auto-repeat never re-triggers
@@ -938,6 +1020,7 @@ function onKeyDown(e) {
   else if (act === 'sprint') { sprintKeys++; sprintBlocked = false; sneakToggle = false; press('sprint'); }
   else if (act === 'throw') throwStart('key');
   else if (act === 'sneak') { if (!sneakT) sneakDown(); }
+  else if (act === 'call') { if (!callBy) { callBy = 'key'; caller.hold(); } }
   else if (act === 'pause' && enabled && thr.src && !thr.off) throwOff();
   else press(act);
 }
@@ -951,23 +1034,46 @@ function onKeyUp(e) {
   if (dir !== undefined) { if (kbDir[dir] > 0) kbDir[dir]--; }
   else if (act === 'sprint') { if (sprintKeys > 0) sprintKeys--; }
   else if (act === 'throw') { if (thr.src === 'key') throwEnd(true); }
+  else if (act === 'call') { if (callBy === 'key') { callBy = ''; caller.release(); } }
   else if (act === 'sneak' && sneakT && !Object.values(keyDown).includes('sneak')) sneakUp();
 }
 
 /* ------------------------------------------------------------------------------------------------
  * Controller
  * ---------------------------------------------------------------------------------------------- */
+/** The button of the calls, and the right stick while their ring is open: it chooses there, and steers again once it has come to rest. */
+function padCalls(s) {
+  if (enabled && !callBy && Pad.takeFor('call')) { callBy = 'pad'; leanX = s.rx; leanY = s.ry; wasX = padDirX; wasY = padDirY; wasRest = padRest; caller.hold(); }
+  else if (callBy === 'pad' && !Pad.held(Pad.buttonOf('call'))) { callBy = ''; caller.release(); }
+  if (callBy === 'pad' && Pad.take(Pad.off)) caller.off();
+  if (!caller.ring) { leanOn = false; if (s.rm <= PAD_AIM) padShut = false; return; }
+  const moved = Math.hypot(s.rx - leanX, s.ry - leanY);
+  if (!leanOn) {
+    leanOn = padShut = true;
+    if (callBy !== 'pad') wasRest = padRest;
+    // a thumb quicker than the ring has pushed it since the button went down, or across if he was aiming: that was meant for a word. Where it has turned the gun as well, that goes back
+    // to where he aimed, or, if he did not, to where he walks
+    if (callBy === 'pad' && moved >= (Math.hypot(leanX, leanY) > PAD_AIM ? 1 : RING_MOVED)) {
+      leanX = NaN;
+      const walks = wasRest >= AIM_LINGER && !padFire && !padAim && s.lm > 0.05;
+      if (!padRest) { padDirX = walks ? s.lx / s.lm : wasX; padDirY = walks ? s.ly / s.lm : wasY; }
+    } else { leanX = s.rx; leanY = s.ry; }
+  } else if (moved >= RING_MOVED) leanX = NaN;       // it has moved: from now on it chooses
+  if (leanX !== leanX) caller.lean(s.rx, s.ry);
+}
+
 function readPad(dt) {
   const s = Pad.state;
   state.pad = s.used;
-  if (!s.on) { padMoveMag = padAimMag = 0; padRest = 1e9; padFire = padAim = padThrow = false; if (thr.src === 'pad') throwEnd(false); return; }
+  if (!s.on) { padMoveMag = padAimMag = 0; padRest = 1e9; padFire = padAim = padThrow = false; if (thr.src === 'pad') throwEnd(false); if (callBy === 'pad') { callBy = ''; caller.off(); } return; }
   padMoveX = s.lx; padMoveY = s.ly; padMoveMag = s.lm;
-  padAimX = s.rx; padAimY = s.ry; padAimMag = s.rm;
-  const steer = s.rm > PAD_AIM, fireDown = Pad.held(Pad.buttonOf('fire')), tossDown = Pad.held(Pad.buttonOf('throw'));
+  if (caller !== null) padCalls(s);
+  padAimX = s.rx; padAimY = s.ry; padAimMag = padShut ? 0 : s.rm;
+  const steer = padAimMag > PAD_AIM, fireDown = Pad.held(Pad.buttonOf('fire')), tossDown = Pad.held(Pad.buttonOf('throw'));
   if (!fireDown) shutFire = false;
   if (!tossDown) shutThrow = false;
   const fire = enabled && fireDown && !shutFire, aim = enabled && Pad.held(Pad.buttonOf('aim')), toss = enabled && tossDown && !shutThrow;
-  padRest = steer ? 0 : padRest + dt;
+  if (steer) padRest = 0; else if (!leanOn || wasRest >= AIM_LINGER) padRest += dt;      // (who was aiming goes on doing so while the ring of the calls is open)
   if (steer) { padDirX = s.rx / s.rm; padDirY = s.ry / s.rm; }
   else if (!padFire && !padAim && padRest >= AIM_LINGER) { if (faceAng === faceAng) { padDirX = Math.cos(faceAng); padDirY = Math.sin(faceAng); } else if (s.lm > 0.3) { padDirX = s.lx / s.lm; padDirY = s.ly / s.lm; } }
   if (fire && !padFire) fireLatch = true;
@@ -1202,12 +1308,14 @@ export const Input = {
     if (enabled && am.active && !am.fire && am.mag >= FIRE_RING && graceUntil > 0 && nowMs() >= graceUntil) {
       am.fire = true; fireLatch = true; graceUntil = 0;   // held past the ring through the grace window
     }
-    if (enabled && mouseLeft && !mouseFire && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }   // ... and so the button of the mouse
+    if (enabled && mouseLeft && !mouseFire && !mouseShut && nowMs() >= graceUntil) { mouseFire = true; fireLatch = true; }   // ... and so the button of the mouse
     const f = enabled && ((am.active && am.fire) || mouseFire || padFire || fireLatch);
+    const ring = caller !== null && caller.ring, mute = ring && !padFire && !(am.active && am.fire);   // while the ring of the calls is open the mouse does not fire; what was held goes on after it, and is no new shot
     fireLatch = false;
-    state.fireEdge = f && !prevFire;
+    state.fireEdge = f && !prevFire && !mute;
     prevFire = f;
-    state.fire = f;
+    state.fire = f && !mute;
+    if (ringOn && !ring) { ringOn = false; state.mouse.x = backX; state.mouse.y = backY; }
 
     // ---- visuals
     if (!inited) return;
@@ -1238,7 +1346,7 @@ export const Input = {
   /**
    * Partial update of a touch button; DOM is touched only when a value changes (safe to call every frame).
    * Buttons: reload, swap, heal, interact, throw, throwNext (these three hidden until visible:true), sprint, sneak,
-   * inventory, map, pause.
+   * inventory, map, pause; call only while lent (lendCalls).
    * @param {string} action
    * @param {{visible?:boolean, enabled?:boolean, label?:string|null, badge?:string|number|null,
    *          active?:boolean, progress?:number, highlight?:boolean, img?:string|null, tone?:string}} o
@@ -1323,6 +1431,31 @@ export const Input = {
   haptic(pattern) { return haptic(pattern); },
   /** Where the player looks (rad), before update(): a trigger pulled while the right stick rests goes there. */
   setFace(a) { faceAng = a; },
+
+  /**
+   * The calls (合図) of a raid with others in it. As long as they are lent there is a button and a key for them; null: neither.
+   * @param {null|{field: boolean, ring: boolean, press: () => boolean, at: (x: number, y: number) => boolean, slide: (x: number, y: number) => void, drop: (x: number, y: number) => void,
+   *   hold: () => void, release: () => void, lean: (x: number, y: number) => void, pick: (n: number) => void, off: () => void}} o  js/ui/callui.js.
+   *   A finger: press() on the button opens the field (false: not now), at() is there a word, slide() it moves, drop() it is up (px of the page). Key and button of the controller: hold() down, release() up,
+   *   lean() the way that mouse or right stick show (0, 0 the middle, 1 the rim), pick() the n-th word round the ring. off(): nothing of it, whatever is open or held
+   */
+  lendCalls(o) {
+    if (caller) caller.off();
+    caller = o; callBy = '';
+    ringOn = leanOn = padShut = mouseShut = false;
+    const b = btnBy.call;
+    if (o && !b) {
+      const n = newBtn(BTN_CALL);
+      if (layer) { btnBy.pause.el.insertAdjacentHTML('afterend', btnHtml(n)); bindBtn(n); }
+    } else if (!o && b) {
+      for (const [id, own] of owners) if (own === b) owners.delete(id);
+      btns.splice(btns.indexOf(b), 1);
+      delete btnBy.call;
+      layoutInfo.buttons = Object.fromEntries(btns.map((q) => [q.action, q.info]));      // (made anew: after a `delete` every look through it, several in a frame, leaves garbage for the rest of the evening)
+      if (b.el) b.el.remove();
+    } else return;
+    if (inited) layout();
+  },
 
   /** A new raid begins at a walk: nothing of the last one is still switched on. */
   fresh() {

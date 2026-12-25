@@ -17,6 +17,7 @@ export const PAD_MAP = Object.freeze({
 });
 /** What the two buttons in the middle do as well, where the browser knows them (Safari not the touch pad) and nothing else is on them. */
 const ALSO = { create: 'map', touch: 'inventory' };
+const CALL = 'create';                       // … and in a raid with others the first of them calls: input.js takes the press before anything asks for the map
 /** `ls` is the stick that moves and `rs` the one that aims, `l3` and `r3` their presses: with the sticks changed over they lie on the other side. */
 const OTHER_SIDE = { ls: 'rs', rs: 'ls', l3: 'r3', r3: 'l3' };
 
@@ -260,9 +261,9 @@ export const Pad = {
     m[action] = b;
     return m;
   },
-  /** The button of a raid action ('fire', 'reload' …). ○ and × change places with the choice above. */
+  /** The button of a raid action ('fire', 'reload' …), '' for a call where the player has put something else on it. ○ and × change places with the choice above. */
   buttonOf(action) {
-    const b = map[action];
+    const b = action !== 'call' ? map[action] : Object.values(map).includes(CALL) ? '' : CALL;
     return !swapped() ? b : b === 'cross' ? 'circle' : b === 'circle' ? 'cross' : b;
   },
   /** Was the action's button, or the one in the middle that does it too, pressed? Uses the press up. */

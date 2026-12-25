@@ -1,7 +1,7 @@
 /* FOGLINE in-raid HUD (hud agent). Everything lives inside #hud (pointer-events:none; z 10 above the
    touch layer). Positions come from CSS variables that js/ui/hud.js derives from Input.getLayout(),
    so the HUD stays clear of the touch controls and the safe areas. Prefixes: hud- hs- ht- hw- hx- hi-
-   tp- hm- he- hf- mt- (the others of a raid with several people, js/ui/matesui.js) hd- (on the ground, js/ui/downui.js). Only .hud-tap elements and the map overlay take pointer events. */
+   tp- hm- he- hf- mt- (the others of a raid with several people, js/ui/matesui.js) hd- (on the ground, js/ui/downui.js) ca- (合図, css/calls.css). Only .hud-tap elements and the map overlay take pointer events. */
 
 #hud.hud {
   --top: calc(var(--safe-t) + 10px);

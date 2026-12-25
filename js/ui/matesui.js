@@ -4,6 +4,7 @@
 //   pin      at the edge of the picture, toward everybody who is not in it: number, metres, a tip that points at him
 //   dots     on the chart, and a section in the list beside it
 //   lines    what happens to them (event 'mate', js/core/events.js) and to the line; the state of the line stands beside the clock
+//   calls    js/ui/callui.js has what they call out (合図): the word at the name, the sign at whoever wants help, and pins of its own among these
 // Whoever lies on the ground goes before the others in all of it, with the seconds in which he can still be helped: his bar runs out with them, his tag stands
 // where he is even if no eye reaches him, and his pin is larger, chooses its place first and is never left out (js/raid/down.js).
 // hud.js begins this for a raid with others in it and asks nothing of it in any other: who plays alone has not one element of it and no work.
@@ -52,12 +53,12 @@ const restOf = (a) => clamp(Math.ceil(a.rest || 0), 0, 99);
 /* ------------------------------------------------------------------------------------------------ styles without garbage */
 const PX = [-300, 4200], TX = [], TY = [], METRES = [], SECS = [], LIES = [];
 const tr = (list, axis, n) => { const i = clamp(Math.round(n), PX[0], PX[1]) - PX[0]; return list[i] || (list[i] = 'translate' + axis + '(' + (i + PX[0]) + 'px)'); };
-const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
+export const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
 const secs = (n) => SECS[n] || (SECS[n] = n + '秒'), lies = (n) => LIES[n] || (LIES[n] = '<span>' + DOWN.w + '</span> <span>' + n + '秒</span>');
 const far = (p, a) => { const dx = a.x - p.x, dy = a.y - p.y; return Math.min(999, Math.round(Math.sqrt(dx * dx + dy * dy) / TILE)) || 0; };
 /** Index into the table of turns of hud.js (2° each). */
 const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180;
-const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.style.transform = tr(TY, 'Y', y); };
+export const put = (el, x, y) => { el.style.transform = tr(TX, 'X', x); el.firstChild.style.transform = tr(TY, 'Y', y); };
 
 /* ------------------------------------------------------------------------------------------------ state */
 const PIN_W = 17, PIN_H = 23, PIN_BARE = 14;              // half the size of a pin with its metres, and of one without them (matches the CSS)
@@ -69,8 +70,9 @@ const HEARD = 1.3;                                        // s a number stands w
 const SLOW = 0.1;                                         // s between two looks at the list
 const FAREWELL = 8;                                       // s the list stays when nobody is left in it
 const DOT = 18;                                           // px across a dot on the chart
-let raid = null, env = null, mates = [];
-let turnOf = [];                                          // the same ones in the order in which they choose a place for their pins: whoever lies on the ground first
+const SPOKEN = 2.5;                                       // s that the word he has called stands at his name
+let raid = null, env = null, mates = [], after = null;    // after: what else stands still in the picture with the camera that drew it (callui.js)
+let turnOf = [];                                          // the same ones in the order in which they choose a place for their pins: whoever lies on the ground first. After them the pins of the calls
 let aloneT = 0;                                           // s since he goes on alone (nobody is left, or the line is gone for good); 0: not yet
 let el = null;                                            // elements that exist once
 let slowT = 0, listOn = false, thru = false, cutT = 0, cutOn = false, bars = null, bound = false;
@@ -81,22 +83,27 @@ export const badge = (a, cls = '') => '<b class="mt-n' + cls + '" style="--seat:
 const ARROW = '<path d="M21.2 12 8.8 4.2v5.1H2.8v5.4h6v5.1z"/>', TIP = '<path d="M23.6 12 16.2 6.2v11.6z"/>';
 const NET = [4, 8, 12].map((h, i) => '<i style="height:' + h + 'px" class="b' + (i + 1) + '"></i>').join('');
 
+/** A pin and all that is known of its place. a: whom or what it points at; face: what stands in its ring; col: whose colour it has. */
+function pinOf(a, face, col) {
+  const pin = div('mt-pin', '<div><i>' + env.svg(TIP, 'f') + '</i><svg class="mt-clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17"/></svg>' + face + '<span></span><em></em></div>');
+  pin.style.setProperty('--seat', col);
+  return { a, pin, pinA: pin.querySelector('i'), pinT: pin.querySelector('span'), pinS: pin.querySelector('em'), clock: pin.querySelector('circle:last-child'),
+    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, anyX: 0, anyY: 0, atX: 0, atY: 0 };
+}
+
 /** Everything written into the page about one of them, so that nothing is written twice. */
 function mateOf(a) {
-  const m = { a, quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
+  const m = { ...pinOf(a, badge(a), seatCol(a)), quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
     rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagDx: 0, tagOff: false, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
-    pinOn: false, pinX: 0, pinY: 0, pinRot: -1, pinD: -1, pinUp: null, pinPale: null, pinDown: null, bare: false, bareT: 0, side: 0, back: -1, seekT: 0, anyX: 0, anyY: 0, atX: 0, atY: 0,
-    dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
+    sayT: 0, sayW: 0, sayUp: null, sayOn: false, dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
     '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
   m.name = m.row.children[1]; m.say = m.row.children[2]; m.bar = m.row.querySelector('.mt-hp > i'); m.arr = m.row.querySelector('.mt-way > i'); m.way = m.row.querySelector('.mt-way > b');
-  m.tag = div('mt-tag', '<div>' + badge(a) + '<span></span><em></em></div>');
-  m.tagT = m.tag.querySelector('span'); m.tagS = m.tag.querySelector('em');
-  m.pin = div('mt-pin', '<div><i>' + env.svg(TIP, 'f') + '</i><svg class="mt-clock" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17"/><circle cx="20" cy="20" r="17"/></svg>' + badge(a) + '<span></span><em></em></div>');
-  m.pinA = m.pin.querySelector('i'); m.pinT = m.pin.querySelector('span'); m.pinS = m.pin.querySelector('em'); m.clock = m.pin.querySelector('circle:last-child');
+  m.tag = div('mt-tag', '<div>' + badge(a) + '<span></span><em></em><q></q></div>');
+  m.tagT = m.tag.querySelector('span'); m.tagS = m.tag.querySelector('em'); m.tagQ = m.tag.querySelector('q');
   m.dot = div('mt-dot', '<div>' + badge(a) + '</div>');
   m.dot.style.display = 'none';
-  for (const e of [m.pin, m.dot, m.tag]) e.style.setProperty('--seat', seatCol(a));
+  for (const e of [m.dot, m.tag]) e.style.setProperty('--seat', seatCol(a));
   return m;
 }
 
@@ -359,7 +366,7 @@ function updatePin(m, p, cam, live, dt) {
 }
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
-const TAG_H = 9;                                          // half the height of a tag
+const TAG_H = 9, SAID = 19;                               // half the height of a tag; px from its middle to that of the word he has called, on the side away from him
 const body = (a) => (a.down ? 34 : 21);                   // px of the world a figure takes up to every side of him; on the ground it is the ring of his time (render.js)
 const tagged = (m) => (m.a.seenByPlayer || m.a.down) && !gone(m.a);
 /** px of the world from him to the middle of his tag: beside the figure, or, where no eye reaches it, on the very spot. */
@@ -457,10 +464,14 @@ function drawn() {
       if (word !== m.tagName) { m.tagName = word; m.tag.classList.toggle('word', word); }
       if (light !== m.tagPale) { m.tagPale = light; m.tag.classList.toggle('pale', light); }
       if (down !== m.tagDown) { m.tagDown = down; m.tag.classList.toggle('down', down); }
+      const says = plain && m.sayT > 0 && !inTheWay(sx, sy + (m.tagUp ? -SAID : SAID), m.sayW);
+      if (says !== m.sayOn) { m.sayOn = says; m.tag.classList.toggle('says', says); }
+      if (says && m.sayUp !== m.tagUp) { m.sayUp = m.tagUp; m.tag.classList.toggle('low', !m.tagUp); }
     }
     const o = on ? Math.round(k * 50) : 0;
     if (o !== m.shown) { m.shown = o; m.tag.style.opacity = env.OPA[o]; }
   }
+  if (after) after(cam, live);
 }
 
 /* ------------------------------------------------------------------------------------------------ what hud.js calls */
@@ -495,7 +506,7 @@ export const Mates = {
     Render.onDrawn(null);
     for (const m of mates) for (const e of [m.row, m.tag, m.pin, m.dot]) e.remove();
     for (const e of [el.list, el.net, el.cut]) e.remove();
-    raid = env = el = null; mates = []; turnOf = [];
+    raid = env = el = after = null; mates = []; turnOf = [];
   },
 
   /** Where the list stands (px of the page); w 0: nowhere. mini: one low line for each. */
@@ -520,6 +531,7 @@ export const Mates = {
     if (live) lookAround(p, cam); else foeN = seenN = 0;
     for (const m of turnOf) {
       if (m.earT > 0) m.earT -= dt;
+      if (m.sayT > 0) m.sayT -= dt;
       if (m.muteT > 0) m.muteT -= dt;
       if (m.bareT > 0) m.bareT -= dt;
       if (m.seekT > 0) m.seekT -= dt;
@@ -531,6 +543,31 @@ export const Mates = {
   heard(a, x, y) {
     for (const m of mates) if (m.a === a) { m.earT = HEARD; m.earX = x; m.earY = y; }
   },
+
+  // ---- for the calls (js/ui/callui.js)
+  /** He has called something out: as long as he is in sight, the word stands at his name for a moment. */
+  say(a, word) { for (const m of mates) if (m.a === a) { m.sayT = SPOKEN; m.sayW = wordW(word) / 2 + 9; m.tagQ.textContent = word; } },
+  /** He asks for help, or does no longer: the sign of it is on his pin and on his dot. */
+  sos(a, yes) { for (const m of mates) if (m.a === a) for (const e of [m.pin, m.dot]) e.classList.toggle('sos', yes); },
+  /** A pin of a call, which points at a.x, a.y as those of the mates do at them. They choose their places first. */
+  addPin(a, face, col) { const q = pinOf(a, face, col); env.root.append(q.pin); turnOf.push(q); return q; },
+  dropPin(q) { const i = turnOf.indexOf(q); if (i >= 0) turnOf.splice(i, 1); q.pin.remove(); },
+  /** Is his own pin there? */
+  pinned(a) { return mates.some((m) => m.a === a && m.pinOn); },
+  lists: onList,
+  /** Would a box of half size hw × hh at (x, y) cover somebody in sight, what is written at one of them, a pin or the list? */
+  covers(x, y, hw, hh) {
+    if (onSomebody(x, y, hw, hh, seenN) || onList(x, y, hw, hh)) return true;
+    for (const m of mates) {
+      if (!m.shown || Math.abs(x - m.tagX) >= hw + Math.max(wideOf(m, !m.tagName), m.sayOn ? m.sayW : 0) + 3) continue;
+      const over = m.sayOn && m.tagUp ? SAID : 0, under = m.sayOn && !m.tagUp ? SAID : 0;
+      if (y + hh > m.tagY - TAG_H - 2 - over && y - hh < m.tagY + TAG_H + 2 + under) return true;
+    }
+    for (const o of turnOf) if (o.pinOn && touches(o, o.atX, o.atY, x, y, hw, hh)) return true;
+    return false;
+  },
+  /** fn(camera, live) after each drawn frame, once the tags stand in their places. */
+  onDrawn(fn) { after = fn; },
 
   /** 「つなぎ直している…」 as a block of the column, for whoever measures it. */
   get block() { return el ? el.cut : null; },

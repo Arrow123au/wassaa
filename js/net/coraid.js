@@ -41,6 +41,10 @@ const WARM = 24;                                                 // messages, tw
 const SKILL = [1, 0.95, 0.8];                                    // Actor.aiSkill, as it travels (main.js gentle())
 /** My noises that nobody else can know of, and how far each can reach. Steps, shots, throws and what they hit are made anew on the other pages. */
 const NOISES = [['loot', NOISE.search], ['force', NOISE.force], ['reload', NOISE.reload], ['heal', NOISE.heal]];
+const CALLS = 8, EVERY = 1, WAITING = 3, OVER = 8;               // so many words there are (js/ui/callui.js); s between two calls of the same person, by my clock, whatever he says of his; so
+                                                                 // many of his may wait for that; and s after which one says nothing any more: its mark would be gone by now
+/** Whose calls I do not want to hear any more, by their pages: as long as mine is open, so for the whole evening. It is not in the save. */
+const HUSHED = new Set();
 const ARM = { arms: 0, toss: FX_CAP.toss[1] };                   // nobody throws farther than with this one
 
 // ------------------------------------------------------------------ the raid that a room has agreed on
@@ -92,6 +96,7 @@ const other = (a, m, now) => ({
   a, m, look: null, guns: '', spent: null, stuck: 0,             // what he wears; the state in which he has just shot or thrown; s for which something has been in his way
   lost: false, broke: false, out: false,                         // has it been said that nothing is heard of him; was I listening when he fell silent; has he said himself that he is out
   last: now, n: 0, secs: 0, gaps: 0, aside: false,               // his newest message, how many there were, in how many seconds, and silences of more than 1 s; was he away before it, or I
+  calls: [], called: -Infinity,                                  // what he has called and nobody has been told yet, and when I was told the last one
 });
 const inRaid = (o) => !o.a.dead && !o.a.left;
 
@@ -110,7 +115,7 @@ export class CoRaid {
     this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
     this.cuts = 0; this.torn = false; this.rtts = []; this.timed = -Infinity;                 // how often my own line was gone, and has it cost me the others; ms there and back, once a second
     raid.world = me === 0 ? 'own' : 'shown';
-    raid.line = { state: 'ok', rtt: 0, trial: raid.trial };
+    raid.line = { state: 'ok', rtt: 0, trial: raid.trial, hears: (a, on) => this.hears(a, on) };
     this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead) });
     try { this.begin({ seats, me, names, now }); } catch (e) { this.stop(); throw e; }       // else what listens would go on for ever
   }
@@ -121,7 +126,8 @@ export class CoRaid {
     for (const { a } of this.others) a.name = cleanName(names[a.seat]) || '同業者' + (a.seat + 1);
     raid.overheard = (kind, r) => { const k = NOISES.findIndex((x) => x[0] === kind); if (k >= 0) this.link.tell('noise', { kind: k, r }); };
     this.offs = [on('shot', (e) => { if (e.a === raid.player) this.shot(e.ang); }), on('toss', (e) => { if (e.a === raid.player && e.phase === 'out') this.threw(raid.thrown.at(-1)); }),
-      on('help', (e) => { if (e.phase === 'done' && raid.party[e.to?.seat] === e.to) this.link.tell('help', { who: e.to.seat }); })];
+      on('help', (e) => { if (e.phase === 'done' && raid.party[e.to?.seat] === e.to) this.link.tell('help', { who: e.to.seat }); }),
+      on('call', (e) => { if (e.a === raid.player) this.link.tell('call', { kind: e.kind, x: e.x, y: e.y }); })];
     const { link } = this;
     this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me });
     if (raid.world === 'shown') this.world.follow();
@@ -187,6 +193,7 @@ export class CoRaid {
     if (!raid.result && !this.alone) {                           // (after my own end only the line goes on, until everybody has heard of it)
       for (const o of this.others) { this.fate(o, now); if (o.m.state && inRaid(o)) this.show(o, dt); }
       for (const e of news) this.happened(e);
+      for (const o of this.others) this.calling(o, now);
       this.world.show(link, dt);
     }
     this.follow(now);
@@ -323,6 +330,7 @@ export class CoRaid {
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
     else if (e.type === 'toss' && e.foe === null) { if (o && e.ago < BYGONE && this.world.wasUp(e.seat, e.ago)) this.thrown(o, e); }      // (it flies on, whatever has become of him)
     else if (e.type === 'help') { if (o && e.who === raid.seat) helped(raid, o.a); }          // (whoever has fallen or gone since then has done it all the same: raid/down.js)
+    else if (e.type === 'call') { if (o && e.kind < CALLS && e.ago < OVER) { o.calls.push(e); if (o.calls.length > WAITING) o.calls.shift(); } }
     else this.world.hear(e);
   }
   thrown(o, { kind, x, y, tx, ty, fuse, ago }) {
@@ -332,6 +340,21 @@ export class CoRaid {
     const l = Math.hypot(tx - x, ty - y) || 1, u = (y - ty) / l, v = (tx - x) / l, [to, ...beside] = [0, 1, -1].map((k) => landing(this.raid, { x: x + u * k, y: y + v * k, fit: ARM }, d, tx + u * k, ty + v * k)), far = (p) => Math.hypot(p.x - x, p.y - y);
     for (const p of beside) if (far(p) > far(to) + 2) Object.assign(to, p);
     if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago)) o.spent = o.m.state;
+  }
+
+  /** What he calls out, also from the ground. link.js counts by the times he gives himself; here one a second is all that anybody gets to hear of him, and what the line had held up follows in turn. */
+  calling(o, now) {
+    if (now - o.called < EVERY || !o.calls.length) return;
+    const { map } = this.raid, { kind, x, y } = o.calls.shift();
+    if (!inRaid(o) || !this.hears(o.a)) return;
+    o.called = now;
+    emit('call', { a: o.a, kind, x: Math.min(x, map.pxW - 1), y: Math.min(y, map.pxH - 1) });
+  }
+  /** Do I hear the calls of a? on: from now on I do, or do not (メニュー). */
+  hears(a, on) {
+    const page = this.link.seats[a.seat];
+    if (on !== undefined) HUSHED[on ? 'delete' : 'add'](page);
+    return !HUSHED.has(page);
   }
 
   // ---------------------------------------------------------------- how good the line is

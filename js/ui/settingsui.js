@@ -116,12 +116,14 @@ const HOW = {
     ['左スティック', '移動。軽く倒すと忍び足、|倒しきると走る'], ['右スティック', '狙う。外の輪まで倒すと射撃'], ['照準側をタップ', '見えている敵を|自動で狙って1発'],
     ['投げる', '長押しで狙いを決め、|離すと投げる。|ボタンの上へ戻すと取り消し。|タップなら近い敵か前へ投げる'], ['投げるの隣', '次の投げ物に替える'],
     ['持替', '武器を持ち替える'],
-    ['回復', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['リロード', '弾を込める。|弾詰まりもこれで直す'], ['調べる', '箱、扉、鍵、制御盤。|近づくと出る'], ['地図', '指2本で広げると|大きくなる。|なぞると動く']]],
+    ['回復', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['リロード', '弾を込める。|弾詰まりもこれで直す'], ['調べる', '箱、扉、鍵、制御盤。|近づくと出る'], ['地図', '指2本で広げると|大きくなる。|なぞると動く'],
+    ['合図', '仲間に知らせる。|押したまま言葉へ動かし、|離すと送る。|押して開いてから|選んでもよい']]],
   keys: ['キーボードとマウス', [
     ['{move}', '移動。{do:sprint}を押している間は走る'], ['{do:sneak}', '忍び足。長く押すと、|押している間だけ'], ['{mouse}', '狙う。{mouse1}で射撃。|ホイールで持ち替え'], ['{mouse2}', '押している間、|その向きに構える'],
     ['{do:weapon1}{do:weapon2}', 'メイン武器とサブ武器。|{do:swap}で持ち替え'], ['{do:reload}', '弾を込める。|弾詰まりもこれで直す'], ['{do:heal}', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['{do:eat}', '水分と栄養の、|少ないほうを補う'],
     ['{do:throw}', '押して狙い、|離すと投げる。|{Escape}か{mouse2}で取り消し'], ['{do:throwNext}', '次の投げ物に替える'], ['{do:interact}', '調べる。箱、扉、鍵、制御盤'],
-    ['{do:inventory}', '所持品'], ['{do:body}', '体の状態'], ['{do:map}', '地図。ホイールか|{KeyQ}{KeyE}で|大きさを変え、|ドラッグで動かす'], ['{do:guide}', '案内する脱出地点を|替える'], ['{Escape}', '一時停止。|メニューでは戻る'],
+    ['{do:inventory}', '所持品'], ['{do:body}', '体の状態'], ['{do:map}', '地図。ホイールか|{KeyQ}{KeyE}で|大きさを変え、|ドラッグで動かす'], ['{do:guide}', '案内する脱出地点を|替える'],
+    ['{do:call}', '仲間への合図。|見ている物に合う言葉を|すぐに送る。|長く押すと、|マウスか数字で選ぶ'], ['{Escape}', '一時停止。|メニューでは戻る'],
     ['{arrows}', 'メニューで選ぶ。|{Enter}で決定'], ['{KeyQ}{KeyE}', '拠点で、タブを替える'], ['{Space}', '矢印キーで選んだ品物を、|手に持つ。もう一度で置き、|{KeyR}で回す'], ['{KeyM}', '矢印キーで選んだ品物を、|手早く移す'],
     ['{mouse1}', '品物の詳細。|{ShiftLeft}と一緒か、|2回押しで手早く移す。|{AltLeft}と一緒なら着け外し'], ['{mouse2}', '品物の詳細を、|その場ですぐ開く。|ドラッグ中は回す'], ['{KeyX}', 'レイド中、|品物に合わせて捨てる']]],
   pad: ['コントローラー', [
@@ -129,14 +131,15 @@ const HOW = {
     ['{do:throw}', '押して{rs}で狙い、|離すと投げる。|{off}で取り消し'], ['{do:throwNext}', '次の投げ物に替える'],
     ['{do:heal}', 'いちばん急ぐ傷から|手当てする。|もう一度押すと中止'], ['{do:reload}', '弾を込める。|弾詰まりもこれで直す'], ['{do:swap}', '武器を持ち替える'],
     ['{do:interact}', '調べる。箱、扉、鍵、制御盤'], ['{do:sneak}', '忍び足'], ['{do:sprint}', '走る'], ['{do:inventory}', '所持品'], ['{do:body}', '体の状態'], ['{do:map}', '地図。{l2}{r2}で|大きさを変え、|{rs}で動かす'],
-    ['{do:guide}', '案内する脱出地点を|替える'], ['{do:pause}', '一時停止'],
+    ['{do:guide}', '案内する脱出地点を|替える'], ['{do:call}', '仲間への合図。|見ている物に合う言葉を|すぐに送る。|長く押すと、|{rs}で選ぶ'], ['{do:pause}', '一時停止'],
     ['{l1}{r1}', '拠点で、タブを替える'], ['{l2}{r2}', '欄や種類を替える'], ['{square}', '品物に合わせて、|手早く移す'], ['{triangle}', '品物に合わせて、|手に持つ。{ok}で置き、|{square}で回す']]],
 };
 function howHTML() {
   const row = (of) => ([k, t]) => '<div><dt>' + signed(k, ph, of) + '</dt><dd>' + signed(t, ph, of) + '</dd></div>', order = isTouch() ? ['touch', 'pad', 'keys'] : ['keys', 'pad', 'touch'];
   if (Pad.state.on) order.sort((a, b) => (b === 'pad') - (a === 'pad'));
+  const has = ([k]) => k !== '{do:call}' || !!Pad.buttonOf('call');           // (whoever has put something else on that button calls with none)
   return '<section class="st-sec st-how"><h3 class="st-h">操作のしかた</h3>' + order.map((k, i) =>
-    '<details' + (i ? '' : ' data-first') + '><summary>' + HOW[k][0] + svg('chevron') + '</summary><dl>' + HOW[k][1].map(row(k === 'keys' ? 'key:' : 'pad:')).join('') + '</dl></details>').join('') + '</section>';
+    '<details' + (i ? '' : ' data-first') + '><summary>' + HOW[k][0] + svg('chevron') + '</summary><dl>' + (k === 'pad' ? HOW[k][1].filter(has) : HOW[k][1]).map(row(k === 'keys' ? 'key:' : 'pad:')).join('') + '</dl></details>').join('') + '</section>';
 }
 
 // ------------------------------------------------------------------ the controller
@@ -162,7 +165,7 @@ function bind(btn, action) {
 
 // ------------------------------------------------------------------ the keyboard
 const KEY_BINDS = { up: '上へ', left: '左へ', down: '下へ', right: '右へ', sprint: '走る', sneak: '忍び足', interact: '調べる', reload: 'リロード', weapon1: 'メイン武器', weapon2: 'サブ武器', swap: '武器の持ち替え', heal: '回復', eat: '食べる・飲む',
-  throw: '投げる', throwNext: '次の投げ物', inventory: '所持品', body: '体の状態', map: '地図', guide: '脱出地点の案内' };
+  throw: '投げる', throwNext: '次の投げ物', inventory: '所持品', body: '体の状態', map: '地図', guide: '脱出地点の案内', call: '合図' };
 const keybindHTML = () => '<details class="st-bind st-keys"><summary>キーの<wbr>割り当て' + svg('chevron') + '</summary><div class="st-binds">' + Object.keys(KEY_MAP).map((a) =>
   '<div class="st-row"><span class="st-lab" id="st-k-' + a + '">' + ph(KEY_BINDS[a]) + '</span><button class="btn small" type="button" data-st="keybind" data-k="' + a + '" aria-labelledby="st-k-' + a + '">' + sign('key:do:' + a) + '</button></div>').join('') +
   '</div><button class="btn small st-unbind" type="button" data-st="keyunbind">標準に戻す</button></details>';

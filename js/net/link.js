@@ -309,12 +309,13 @@ export class Link {
    *   toss    there is such a throwable, and it starts at most 2 m from the one who throws it
    *   noise   how far it reaches comes from the table of its kind, never more than is said here
    *   help    I am the one on the ground, and he is beside me
+   *   call    it is one of our words, and I want to hear him; a place off the map is moved into it, for it is nothing but a place on a picture
    *   died    once for every enemy, and only for one I know; it is my kill only if I have hit him myself, or something I have thrown went off near him
    *   door, switch, pay, lock, box, foe     there is such a one, and whoever opens or pays stands at it
    * And of a mate's look: the items exist and are what they should be, else he is a bare figure. His name only as textContent.
    */
   accept(m, e, t, now) {
-    const sense = this.inside(e.x, e.y) && this.inside(e.tx, e.ty) && this.taken(e.by) && this.taken(e.who) && e.who !== m.seat;
+    const sense = (e.type === 'call' || this.inside(e.x, e.y)) && this.inside(e.tx, e.ty) && this.taken(e.by) && this.taken(e.who) && e.who !== m.seat;
     if (!sense) this.stats.broken++; else if (!this.tooOften(m, e.type === 'toss' && e.foe !== null ? 'volley' : e.type, t)) this.queue({ ...e, seat: m.seat, t, came: now });   // (his enemies throw as well, and they are many)
   }
   tooOften(m, type, t) {

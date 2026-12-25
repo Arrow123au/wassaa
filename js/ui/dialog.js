@@ -106,7 +106,7 @@ function ask(body, buttons, out, first) {
       if (!dlg.isConnected) { removeEventListener('keydown', keys, true); return; }   // another dialog took its place
       if (e.defaultPrevented) return;                                                // the ring has used it (padnav.js)
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (out !== undefined) done(out); }
-      else if (e.key === 'Tab') { e.preventDefault(); all[(all.indexOf(document.activeElement) + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); const to = [...dlg.querySelectorAll('.ca-hush button'), ...all]; to[(to.indexOf(document.activeElement) + (e.shiftKey ? to.length - 1 : 1)) % to.length].focus(); }      // (the switches of the calls: callui.js)
       else if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();   // the key that opened the dialog, still held down
     };
     addEventListener('keydown', keys, true);

@@ -183,6 +183,14 @@ test('Create opens the map and the touch pad the bags, unless something has been
   assert.deepEqual([tap('create', 'map'), tap('create', 'reload')], [[false, ['create']], [true, []]]);
 });
 
+test('Create calls in a raid with others, where that is asked for first; whoever has put something else there has it there', () => {
+  const p = plug(), tap = (b, ...as) => { set(p, b); poll(); const r = as.map((a) => Pad.takeFor(a)); set(p, b, 0); poll(); return r; };
+  assert.deepEqual([Pad.buttonOf('call'), tap('create', 'call', 'map'), tap('create', 'map'), tap('up', 'call', 'map')], ['create', [true, false], [true], [false, true]]);
+  Pad.setOptions({ map: Pad.assign('reload', 'create') });
+  assert.deepEqual([Pad.buttonOf('call'), tap('create', 'call', 'reload')], ['', [false, true]]);
+  assert.ok(!('call' in PAD_MAP) && !('call' in cleanMap({ call: 'cross' })), 'it is no button that one could put elsewhere');
+});
+
 test('two controllers: the one on which something is pressed, and it stays', () => {
   const p = plug(), q = make({ index: 1, id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)' });
   list = [p, q]; poll();
