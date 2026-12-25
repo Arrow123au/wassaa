@@ -378,14 +378,16 @@ await closeAll();
   check(await a.evaluate(() => window.__over.length === 1 && window.__over[0].how === 'raid' && window.__over[0].back === true), 'and he is back in the room', JSON.stringify(await a.evaluate(() => window.__over)));
 
   // the other device goes on while he is out there: his raid keeps its own save, and at home he chooses, as alone
-  await a.evaluate(() => window.__fog.App.show('hub')); await setOut(a); store.sets.length = 0; await a.waitForTimeout(1700);
-  await b.evaluate(() => { window.__fog.G.profile.credits += 5000; window.__fog.App.save(); }); await b.waitForTimeout(600);
-  if (/別の端末/.test(await modalText(b))) await b.locator('#modal .btn.primary').first().click(); await b.waitForTimeout(1900);
+  const asked = (d) => d.waitForFunction(() => /セーブデータが2つあります/.test(document.querySelector('#modal.on')?.textContent || ''), null, { timeout: 8000 }).then(() => true, () => false);      // (the hub looks every two seconds)
+  const written = async (who) => { for (let i = 0; i < 80 && !store.sets.includes(who); i++) await new Promise((r) => setTimeout(r, 100)); return store.sets.includes(who); };
+  await a.evaluate(() => window.__fog.App.show('hub')); store.sets.length = 0; await setOut(a); await written('A'); await b.waitForTimeout(400);
+  await b.evaluate(() => { window.__fog.G.profile.credits += 5000; window.__fog.App.save(); });
+  const two = await asked(b); await tapText(b, '#modal .dlg-row button', 'この端末のデータ'); check(two && await written('B') && cloud().credits === 65109, 'the other device goes on meanwhile: it is asked, and its own copy goes to the cloud', JSON.stringify(cloud())); await a.waitForTimeout(600);
   const mine = await prof(a); check(await a.evaluate(() => window.__fog.G.raid?.state === 'play' && !!window.__fog.G.profile.inRaid) && mine.raids === 10 && !(await modalText(a)), 'another device saves during the raid: nothing changes under it, and nobody is asked out there', JSON.stringify(mine));
   await comeHome(a); const home = await prof(a); await a.evaluate(() => window.__fog.App.show('hub', { tab: 'deploy', room: true })); await a.waitForTimeout(2600);
   const kept = await a.evaluate(() => { const p = JSON.parse(localStorage.getItem('fogline.profile.v1')); return [p.stats.raids, p.xp, !!p.inRaid]; });
   check(home.xp > mine.xp && kept.join() === [10, home.xp, false].join(), 'what he has brought home is saved at once', JSON.stringify([home, kept]));
-  if (/セーブデータが2つあります/.test(await modalText(a))) { check(true, 'two copies: he is asked at home'); await tapText(a, '#modal .dlg-row button', 'この端末のデータ'); await a.waitForTimeout(2500); } else check(cloud().credits !== mine.credits + 5000, 'two copies: he is asked at home', JSON.stringify([cloud(), await prof(a), await prof(b), store.sets]));
+  check(await asked(a), 'two copies: he is asked at home', JSON.stringify([cloud(), await prof(a), await prof(b), store.sets])); await tapText(a, '#modal .dlg-row button', 'この端末のデータ'); await a.waitForTimeout(2500);
   check(cloud().xp === home.xp && (await prof(b)).xp === home.xp && !(await modalText(a)) && !(await modalText(b)), 'and what he chooses counts everywhere', JSON.stringify([cloud(), await prof(a), await prof(b)]));
   await closeAll();
 }
