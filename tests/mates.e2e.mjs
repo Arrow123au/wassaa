@@ -371,7 +371,7 @@ try {
     let n = 0; const o = new MutationObserver((l) => { n += l.length; }); for (const e of document.querySelectorAll('.mt-list, .mt-tag, .mt-pin, .mt-net, .mt-cut')) o.observe(e, { subtree: true, childList: true, attributes: true, characterData: true });
     for (let i = 0; i < 30; i++) await new Promise((q) => requestAnimationFrame(q)); o.disconnect();
     const N = 300, use = () => { const m = performance.memory.usedJSHeapSize; for (let i = 0; i < N; i++) T.Mates.update(0.016); return (performance.memory.usedJSHeapSize - m) / N; };
-    for (let i = 0; i < 12; i++) use(); window.gc();
+    for (let i = 0, low = 0; i < 12 || (low < 3 && i < 80); i++) { low = use() < 600 ? low + 1 : 0; await new Promise((q) => setTimeout(q, 15)); } window.gc();   // the browser first makes the code fast, on a thread of its own, which a busy computer keeps waiting: until then every number with a fraction is a thing of its own
     const t0 = performance.now(), each = Array.from({ length: 15 }, use).sort((a, b) => a - b);   // (the middle one: the collector may come by during another)
     return [n, Math.round((performance.now() - t0) / 15 / N * 1000) / 1000, Math.round(each[7])];
   });
