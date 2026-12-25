@@ -265,8 +265,8 @@ function reckon(w, say) {
     const { raid, me } = p, there = [...raid.playerGrids(true), ...raid.containers.map((c) => c.grid), ...raid.ground.map((g) => g.grid), ...raid.enemies.filter((a) => a?.loot).map((a) => a.loot)], seen = new Set();
     for (const it of allItems(there)) { if (seen.has(it.u)) say('there are two of the same ' + it.id, p); seen.add(it.u); if (whose.has(it.u)) say('has a thing of P' + (whose.get(it.u) + 1) + ': ' + it.id, p); whose.set(it.u, p.me); }
     // Whoever pays the toll of an exit has less; only if one who sits lower has paid for the same does he have it back, as soon as he hears of that (js/net/coworld.js): at once, or when the line is there again.
-    const cost = (l) => sum(l.map((x) => x.cost)), twice = (s) => p.tolls.filter((x) => tolls.some((y) => y.id === x.id && y.me < me && Math.abs(y.at - x.at) < s)), paid = cost(p.tolls), spent = p.credits - raid.profile.credits;
-    if (spent < paid - cost(twice(Infinity)) || spent > paid - cost(twice(2).filter((x) => hears(me, x.at)))) say('has ' + -spent + ' CR more than before, and has paid ' + paid, p);
+    const cost = (l) => sum(l.map((x) => x.cost)), twice = (s, on = () => true) => p.tolls.filter((x) => tolls.some((y) => y.id === x.id && y.me < me && Math.abs(y.at - x.at) < s && on(y))), paid = cost(p.tolls), spent = p.credits - raid.profile.credits;
+    if (spent < paid - cost(twice(Infinity)) || spent > paid - cost(twice(2, (y) => hears(y.me, y.at)).filter((x) => hears(me, x.at)))) say('has ' + -spent + ' CR more than before, and has paid ' + paid, p);
     const { refused, broken, missed, dropped } = p.co.link.stats, { max } = p.room.stats;
     if (refused || broken || max > 4096 || (calm && (missed || dropped))) say('the line: ' + JSON.stringify({ refused, broken, missed, dropped, max }), p);
     if (raid.stats.downs > 2) say('was down ' + raid.stats.downs + ' times', p);

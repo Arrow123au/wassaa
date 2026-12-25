@@ -39,6 +39,7 @@ const REACH = 64;                                                // px: a throw 
 const HASTE = 0.8, HOLD = 0.1;                                   // s that a throw of his goes off sooner at most, where the enemies are thought for. And s that it is held back there: that it has
                                                                  // killed somebody he shall not hear before it goes off where he is, or that kill has no mark (raid/throw.js blast)
 const AHEAD = 20, BACK = 60;                                     // s that a host's clock may be ahead of what the watch says, for his page may have begun before mine; and by which it may set mine back, all in all
+const STAYS = 2;                                                  // s for which a host has to stay with a time that is earlier than I have counted: until then it may be an old word of his, which comes when the line is back
 const NAP = 2000;                                                // ms of the day between two frames: the page has slept, even if nobody has said so
 const WARM = 24;                                                 // messages, two seconds: the first pictures of a raid take long to draw, on his page and on mine, and what he says meanwhile comes late
 const SKILL = [1, 0.95, 0.8];                                    // Actor.aiSkill, as it travels (main.js gentle())
@@ -116,6 +117,7 @@ export class CoRaid {
     this.away = this.alone = this.empty = false;                 // my page is in the background; I go on without the others, for good; it has been said that nobody else is left
     this.awake = this.before = now; this.day = this.began = date();      // since when I listen; the frame before this one, by both clocks
     this.due = 0; this.was = { now, day: this.day };             // how late it is in the raid if nobody sleeps (time), and when that was
+    this.agreed = now;                                           // when by the word of the host it was last not earlier than that
     this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
     this.cuts = 0; this.torn = false; this.rtts = []; this.timed = -Infinity;                 // how often my own line was gone, and has it cost me the others; ms there and back, once a second
     raid.world = me === 0 ? 'own' : 'shown';
@@ -235,7 +237,8 @@ export class CoRaid {
     const set = host ? Math.abs(off) > APART || (off > DRIFT && this.others.find((o) => o.a.seat === seat.host).n < WARM) : off > BEHIND, can = off > 0 ? raid.t + off < (this.date() - this.began) / 1000 + AHEAD : raid.t + off > 0 && this.back - off < BACK;
     raid.pace = set ? 1 : 1 + clamp(off * 0.5, -DRIFT, DRIFT);
     if (set && can) { raid.t += off; if (off < 0) this.back -= off; }
-    if (host && Math.abs(link.raidTime - raid.t) <= APART) this.due = raid.t;
+    if (!host || link.raidTime > due - BEHIND) this.agreed = now;
+    if (host && Math.abs(link.raidTime - raid.t) <= APART && (this.agreed === now || now - this.agreed > STAYS)) this.due = link.raidTime;
   }
 
   // ---------------------------------------------------------------- the others

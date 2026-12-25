@@ -433,6 +433,21 @@ test('he has led while the host was away, and goes just before the host is back:
   }
 });
 
+test('whoever takes over knows how late it is, though he has slept for a moment just before, or the last word of the other one is an old one', () => {
+  // [who, for how long until the next one]. His own clock only comes closer to that of the host by and by, and an old word comes when the line is back: neither may say how late it is for him who leads.
+  for (const steps of [[['a', 2.5], ['a', 2.4], ['b', 0.6]], [['b', 2.5], ['a', 6.1], ['a', 0.1], ['b', 1.2]], [['b', 6.1], ['a', 2.5], ['b', 1.6], ['a', 1.2]]]) {
+    const w = walk(2, { net: { latency: 400 }, bots: false }), [a, b] = w.pages, name = steps.map(([k, s]) => (k === 'a' ? 'P1 ' : 'P2 ') + s + ' s').join(', ');
+    w.run(2);
+    for (const [k, s] of steps) { const p = k === 'a' ? a : b; if (p.on) sleep(w, p); else wake(w, p); w.run(s); }
+    const lead = w.pages.filter((p) => p.on && p.co.link.seat.leads);
+    assert.ok(lead.length > 0, name + ': somebody leads');
+    for (const p of lead) assert.ok(Math.abs(p.raid.t - w.now()) < 1.5, `${name}: ${p.raid.t.toFixed(1)} s by the clock of P${p.me + 1}, who leads, after ${w.now().toFixed(1)}`);
+    for (const p of w.pages) if (!p.on) wake(w, p);
+    w.run(6);
+    for (const p of w.pages) assert.ok(Math.abs(p.raid.t - w.now()) < 1.5, `${name}: in the end ${p.raid.t.toFixed(1)} s by the clock of P${p.me + 1} after ${w.now().toFixed(1)}`);
+  }
+});
+
 test('the page of the host is too slow for the raid: the others need not wait for it', () => {
   const w = walk(2, { net: { latency: 90 }, bots: false, limit: 60 }), [a, b] = w.pages, ends = [], { update } = a.raid;
   a.raid.update = function (dt, input) { update.call(this, dt * 0.7, input); };                // as main.js does below 10 pictures a second

@@ -328,7 +328,7 @@ test('two put their phones away in turn: whoever has died meanwhile is dead for 
 
 test('a new man comes in at both of two hosts under the same number: that the one of the former host has died is no word about mine', () => {
   for (const latency of [60, 200]) for (const wait of [1, 2.5]) {
-    const w = pages(3, { map: 'refinery', calm: true, net: { latency } }), [a, h, s] = w.pages, say = `${latency} ms, ${wait} s`, come = (p, far) => { w.page = p; const { x, y } = p.raid.player, q = p.raid.spawnAI('rival', x + far, y, { role: 'rival' }); w.page = null; return q.n - 1; };
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency } }), [a, h] = w.pages, say = `${latency} ms, ${wait} s`, come = (p, far) => { w.page = p; const { x, y } = p.raid.player, q = p.raid.spawnAI('rival', x + far, y, { role: 'rival' }); w.page = null; return q.n - 1; };
     w.run(4); a.room.cut(true, true); w.run(3.5); assert.deepEqual([a.raid.world, h.raid.world], ['own', 'own'], say); const i = come(a, 60); assert.equal(come(h, 90), i); w.run(wait);
     w.page = a; a.raid.enemies[i].lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; a.raid.kill(a.raid.enemies[i], a.raid.player); w.page = null; w.run(0.3); a.room.cut(false, true); let fell = 0;
     w.run(10, (p) => { if (p !== a && p.raid.enemies[i].dead) fell++; }); assert.deepEqual([fell, h.raid.world, a.raid.enemies[i].dead], [0, 'own', false], say);
