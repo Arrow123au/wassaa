@@ -371,7 +371,8 @@ function rows() {
   if (dlg === menu) return;
   menu = dlg;
   const line = raid.line;                        // (its own: the raid may end while the menu is still there)
-  if (!dlg || !line?.hears || dlg.querySelector('.dlg-title')?.textContent !== 'メニュー') return;
+  const place = line?.hears && dlg?.querySelector('[data-mates]');
+  if (!place) return;
   const list = div('ca-hush');
   for (const a of raid.party) {
     if (!a.remote) continue;
@@ -383,7 +384,7 @@ function rows() {
     list.append(row);
   }
   dlg.classList.add('ca-menu');
-  dlg.querySelector('.dlg-body').append(list);
+  place.append(list);
 }
 
 /* ------------------------------------------------------------------------------------------------ what hud.js calls */

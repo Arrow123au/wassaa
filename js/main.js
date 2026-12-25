@@ -478,7 +478,8 @@ function openPause(why = '') {
     (why ? '<p class="dlg-note dlg-why" data-pausewhy>' + esc(why) + '</p>' : '') +
     '<p class="dlg-note">使える脱出地点：' + open + ' か所。' + (stops ? '止まっている間は時間も敵も止まります。' : '') + '</p>' +
     (stops ? '' : '<p class="dlg-note">' + tx(party && party.co.solitary ? '仲間と始めたレイドは、一人になっても止まりません。' : '仲間と出撃中は止まりません。') + '<br>' + tx('開いている間も時間と敵は動きます。') + '</p>') +
-    (!raid.trial && safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '');
+    (!raid.trial && safe(() => raid.inDanger(), 'raid.danger') ? '<p class="dlg-note dlg-danger">戦闘中です。いまアプリを閉じたり再読み込みしたりすると MIA（' + (firstRaid() ? '拾った物' : '装備') + 'を失う）になります。</p>' : '') +
+    (stops ? '' : '<div data-mates></div>');                  // (what can be set for each of the others: js/ui/callui.js)
   modal(html, [
     { label: '設定', value: 'settings' },
     { label: stops ? 'レイドを放棄' : 'レイドを抜ける', value: 'abandon' },
