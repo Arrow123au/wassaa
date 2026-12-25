@@ -243,7 +243,7 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
 const solo = await browser.newPage({ viewport: { width: 1280, height: 800 } }); listen(solo, 'alone');
 await intoRaid(solo, ORIGIN + '/index.html?dev=1&seed=73&god');
 await solo.evaluate(async () => {
-  const F = window.__fog, { Calls } = await import('/js/ui/callui.js'), { on } = await import('/js/core/events.js'); window.__n = 0; on('call', () => window.__n++);
+  const { Calls } = await import('/js/ui/callui.js'), { on } = await import('/js/core/events.js'); window.__n = 0; on('call', () => window.__n++);
   for (const k of Object.keys(Calls)) if (typeof Object.getOwnPropertyDescriptor(Calls, k).value === 'function') { const f = Calls[k]; Calls[k] = function (...q) { window.__n++; return f.apply(this, q); }; }
 });
 await solo.keyboard.down('KeyV'); await rest(500); await solo.keyboard.up('KeyV'); await solo.keyboard.press('KeyM'); await rest(500); const alone = await solo.evaluate(left) + ',' + await solo.evaluate(() => [window.__n, document.querySelector('.hud-keys').innerText.includes('合図'), window.__fog.HUD._dbg().calls].join()); await solo.close();

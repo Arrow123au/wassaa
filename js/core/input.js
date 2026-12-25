@@ -1446,7 +1446,8 @@ export const Input = {
     } else if (!o && b) {
       for (const [id, own] of owners) if (own === b) owners.delete(id);
       btns.splice(btns.indexOf(b), 1);
-      delete btnBy.call; delete layoutInfo.buttons.call;
+      delete btnBy.call;
+      layoutInfo.buttons = Object.fromEntries(btns.map((q) => [q.action, q.info]));      // (made anew: after a `delete` every look through it, several in a frame, leaves garbage for the rest of the evening)
       if (b.el) b.el.remove();
     } else return;
     if (inited) layout();
