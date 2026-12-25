@@ -36,7 +36,7 @@ export function widen(base) {
   prop('timber',110,1,2,1,'c'); prop('chain',116,4,2,1,'c');
   prop('chain',110,75,2,1,'c'); prop('timber',116,72,2,1,'c'); prop('chain',121,75,2,1,'c');
   prop('capstan',50,85,2,2,'c'); prop('timber',55,90,2,1,'c');
-  prop('timber',2,86,2,2,'c'); prop('cart',5,90,2,1,'c');
+  prop('timber',2,86,2,2,'c'); prop('cart',5,90,2,2,'c');
   prop('plates',113,118,2,1,'c'); prop('chain',118,123,2,1,'c'); prop('timber',124,118,2,1,'c');
   decal('gangway',98,1,16,4); decal('gangway',98,72,12,4); decal('gangway',110,72,12,4);
   decal('walkway',50,83,7,9); decal('drawbridge',113,118,10,6);
@@ -88,7 +88,7 @@ function mould({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
     v:[[141,35,4,2]], T:[[121,2,2],[123,40,3,2],[147,3]],
   });
   lamp(132,7,'n'); lamp(153,22,'e'); lamp(137,32,'s');
-  patrol([[145,19,2]],[[132,30]]);
+  patrol([[145,19,2]],[[132,30,2]]);
 }
 
 // B. The blades fill a circular bronze blank on a square steel bed.
@@ -142,11 +142,11 @@ function rafts({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
   fill(162,43,37,36,'~');
   for (const [y,h] of [[45,3],[53,4],[61,3],[69,4],[76,3]]) {
     fill(162,y,36,h,':');
-    for (const x of [162,174,186]) decal('lograft',x,y,12,h);
+    for (const x of [162,174,186]) if (x > 162 || y !== 61 && y !== 69) decal('lograft',x,y,12,h);
   }
   for (const [x,w] of [[165,4],[175,3],[183,4],[194,4]]) {
     fill(x,43,w,37,':');
-    for (const [a,b] of [[43,13],[56,14],[70,10]]) decal('lograft',x,a,w,b,{ south:1 });
+    for (const [a,b] of [[43,13],[56,x === 165 ? 4 : 14],[70,10]]) decal('lograft',x,a,w,b,{ south:1 });
   }
   fill(162,60,14,15,':');
   building(164,62,10,11,'%','_');
@@ -159,7 +159,7 @@ function rafts({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
     B:[[175,59],[187,70]],
   });
   lamp(164,66,'w'); lamp(170,62,'n'); lamp(173,68,'e');
-  patrol([[168,55,2],[189,63,2]],[[174,47]],[[178,45]]);
+  patrol([[168,55,2],[189,63,2]],[[174,47,2]],[[178,45]]);
 }
 
 // E. The south edge is an open colonnade; there are four walking tiles on both banks.
@@ -171,7 +171,7 @@ function towtank({ block, fill, gaps, building, scatter, prop, decal, lamp, patr
     [[132,89],[149,89],[152,89],[183,89],[190,89]]);
   fill(133,94,56,5,'~');
   for (const x of [148,174]) {
-    fill(x,94,4,5,',');
+    fill(x,94,4,5,'_');
     low(prop,'chain',[[x,94],[x+3,98]]);
     decal('walkway',x,94,4,5);
   }
@@ -228,7 +228,7 @@ function subshed({ building, block, gaps, fill, scatter, prop, decal, lamp, patr
     S:[[169,130],[185,143]], B:[[158,135],[187,131]],
     v:[[153,114,4,2],[181,130,4,2],[189,147,2,4],[165,152,4,2]], T:[[153,154],[194,124],[194,144]],
   });
-  decal('stakes',191,149,6,6); decal('launch',197,145,2,7);
+  decal('stakes',191,149,7,6); decal('launch',197,145,2,7);
   lamp(161,125,'w'); lamp(179,135,'e'); lamp(171,147,'s');
   patrol([],[[170,117,2],[187,121],[187,139,2]]);
 }
@@ -296,7 +296,7 @@ function crewhuts({ building, gaps, scatter, prop, decal, lamp, patrol }) {
   });
   decal('carrierGate',1,140,4,5);
   lamp(9,139,'s'); lamp(42,142,'s');
-  patrol([[8,134,2],[39,140,2]],[[34,134]]);
+  patrol([[8,134,2],[39,140,2]],[[34,134,2]]);
 }
 
 // J. Separate bays for bar, pipe and plate. A pile has a tall centre and a low apron.

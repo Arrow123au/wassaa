@@ -334,7 +334,7 @@ test('a lamp shows who carries it and who stands before it', () => {
 });
 
 test('it does not rain into the houses', () => {
-  const out = new Float32Array(3), roofed = (map, x, y) => map.isIndoor(Math.floor(x / T), Math.floor(y / T));
+  const out = new Float32Array(3), roofed = (map, x, y) => map.roofed(Math.floor(x / T), Math.floor(y / T));
   for (const id of ['port', 'refinery', 'shipyard', 'cape']) {
     const map = new GameMap(MAPS[id]);
     let drawn = 0, kept = 0, rings = 0;
