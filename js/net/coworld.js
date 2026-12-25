@@ -3,7 +3,8 @@
 // js/net/coraid.js calls it.
 //   What the host says is how the world IS, and that wins. Events only make a thing quicker and give it its sound, its line and the one who has
 // done it. So whatever was missed, came twice or came in the wrong order is right again with the next message.
-//   Only a host whose page has slept can be wrong: he goes on from how it was before. Whom he has alive though he has died meanwhile, whoever knows it tells him.
+//   Only of the time he has not seen himself can the host be wrong: his page has slept, or nobody has led, and he goes on from how it was before. Whom he has alive though he has died
+//   then, whoever knows it tells him. What anybody has done in a world of his own meanwhile, for his line was cut, he does not believe.
 //   In a real raid (raid.co) everybody works out on his own page what his rounds do to an enemy: he aims at what he sees. He tells it as `hit`, the host looks
 // whether it can be and books it, and the enemy dies there. Until the host's word contains it, every page takes such a hit off his HP itself: the state of an
 // enemy says up to which event of every seat it goes (link.js), so nothing is taken off twice and nothing is forgotten, however slow the line is.
@@ -146,6 +147,7 @@ export class World {
     this.link = null; this.w = null;                             // the line; the last world I have looked at
     this.now = 0;                                                // s for which this page has been running: the clock of the raid may jump (coraid.js)
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
+    this.seen = 0; this.gaps = [];                               // how late it was in the raid when I last knew how everything stands; from when to when I did not see it (knows)
     this.news = []; this.risen = []; this.sworn = [];            // by enemy: the last word of the host; since when he has somebody alive who is dead here; and for which such time I have told him
     this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came (this.now)
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
@@ -211,6 +213,17 @@ export class World {
     this.co.tell(x.type, o);
   }
   fallen(a, killer) { if (this.foe(a) >= 0) this.report(a, killer); }
+  /**
+   * At t I know how everything stands: the host has just said it, or I lead. Is it long since I last knew it (most, in s), then I have not seen what happened in between, and who has
+   * died then I may not know, whoever leads now. (A second more on both sides, for two clocks and whole seconds.)
+   */
+  knows(t, most = 1) {
+    const { gaps, seen } = this, last = gaps[gaps.length - 1];
+    if (t - seen > most) { if (last && seen - 1 <= last[1]) last[1] = t + 1; else gaps.push([seen - 1, t + 1]); }
+    this.seen = t;
+  }
+  missed(t) { return this.gaps.some(([from, to]) => t >= from && t <= to); }
+
   /** That he is dead, since when, where he lies and whose work it was. */
   report(a, killer) {
     this.co.tell('died', { foe: a.n - 1, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), when: a.diedAt, x: a.x, y: a.y });
@@ -232,11 +245,11 @@ export class World {
   show(link, dt) {
     const { raid } = this, w = link.world;
     this.link = link; this.now += dt;
-    if (this.co.leads()) return;
+    if (this.co.leads()) { this.knows(raid.t - this.ago(0)); return; }
     raid.world = 'shown';
     if (w && w !== this.w) {
       const same = this.w?.seat === w.seat;
-      this.w = w;
+      this.w = w; this.knows(w.t);
       if (!same) for (const [e, t] of this.late.splice(0)) if (e.seat === w.seat && this.now - t < AGAIN) this.died({ ...e, ago: e.ago + this.now - t }, raid.enemies[e.foe]);     // said a moment before he was my host
       this.apply(w);
     }
@@ -407,8 +420,8 @@ export class World {
 
   /**
    * Once for everybody, and he lies where he lies on the other pages. What counts is the word of my host; whoever becomes that a moment later has it
-   * counted then (show). Do I lead, then the last one's still counts, and what anybody says of the time before I began (link.js frame): my page has slept, as may have
-   * his since. But whoever has come in here only after that is another man under the same number.
+   * counted then (show). Do I lead, then the last one's still counts, and what anybody says of the times I have not seen (knows): his page may have slept since, too. But
+   * whoever has come in here only after that is another man under the same number.
    */
   died(e, a) {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
@@ -495,6 +508,7 @@ export class World {
   /** From now on I do. Everybody goes on from where and how he is shown; if nobody else has led since I did, mine have only stood still. */
   lead(link) {
     const { raid } = this, { foes } = link, last = this.w;
+    this.knows(raid.t - this.ago(0), 0);
     if (foes.length && foes !== this.had) {
       this.figures(foes, 0);
       if (last) raid.nextReinforce = Math.max(raid.t, last.t + last.wave);                     // the next ones come when they would have come
@@ -505,8 +519,8 @@ export class World {
       }
       if (raid.supplyDrop) callOn(raid.supplyDrop);
     }
-    this.had = foes; link.since = raid.t - this.ago(0); raid.world = 'own'; this.anew();
-    for (const [e, t] of this.late.splice(0)) if (this.now - t < AGAIN && e.when <= link.since + 1) this.died({ ...e, ago: e.ago + this.now - t }, raid.enemies[e.foe]);        // said a moment before I was it
+    this.had = foes; raid.world = 'own'; this.anew();
+    for (const [e, t] of this.late.splice(0)) if (this.now - t < AGAIN && this.missed(e.when)) this.died({ ...e, ago: e.ago + this.now - t }, raid.enemies[e.foe]);        // said a moment before I was it
     this.bodies(this.now - this.back < LATELY ? Infinity : LATELY); this.settle(foes);
   }
   /** What the last host may not have booked any more counts now: it is my word. Who has fallen here is dead, and so is he for whom the others' hits have been enough. */

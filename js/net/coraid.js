@@ -120,7 +120,7 @@ export class CoRaid {
     this.cuts = 0; this.torn = false; this.rtts = []; this.timed = -Infinity;                 // how often my own line was gone, and has it cost me the others; ms there and back, once a second
     raid.world = me === 0 ? 'own' : 'shown';
     raid.line = { state: 'ok', mute: false, rtt: 0, trial: raid.trial, hears: (a, on) => this.hears(a, on) };
-    this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead) });
+    this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead), missed: (t) => this.world.missed(t) });
     try { this.begin({ seats, me, names, now }); } catch (e) { this.stop(); throw e; }       // else what listens would go on for ever
   }
   begin({ seats, me, names, now }) {

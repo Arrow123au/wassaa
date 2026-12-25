@@ -284,6 +284,18 @@ test('whom I have killed while I was cut off stands up again, for he still lives
   on((r) => { for (const a of r.enemies.slice(n)) r.kill(a, r.party[1]); }); assert.deepEqual([g.raid.stats.kills.warden, g.raid.stats.kills.rival, sum(Object.values(h.raid.stats.near))], [2, 2, 4]);
 });
 
+test('whom I have killed while I was cut off does not fall dead before the eyes of the others, whatever has become of their host meanwhile', () => {
+  // he goes for good and somebody else leads; he sleeps for a minute while they play on; his page only stands still for three seconds, and he leads on
+  for (const how of ['goes', 'sleeps', 'stutters']) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency: 60 } }), i = target(w, { by: 1, hp: 100, armor: null }), [h, g, s] = w.pages, foe = (p) => p.raid.enemies[i], still = () => (how === 'stutters' ? h : g); let fell = 0;
+    w.run(1); s.room.cut(true, true); w.run(3.4); assert.equal(s.raid.world, 'own'); w.page = s; foe(s).lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; s.raid.kill(foe(s), s.raid.player); w.page = null; w.run(4);
+    if (how === 'goes') { h.on = false; h.room.leave(); } else { h.on = false; if (how === 'sleeps') { w.run(60); h.on = true; h.co.hide(false); w.run(5); } else { w.run(3); h.on = true; } }
+    assert.notEqual(w.until(() => still().raid.world === 'own', 12), null, how); w.run(2); assert.ok(!foe(still()).dead && foe(s).dead, how);
+    s.room.cut(false, true); assert.notEqual(w.until(() => { fell += foe(still()).dead; return s.raid.world === 'shown' && !foe(s).dead; }, 9), null, how + ': he stands up again there');
+    w.run(3); assert.deepEqual([fell, foe(still()).dead, foe(s).dead], [0, false, false], how);
+  }
+});
+
 /** Two phones in turn: a goes to sleep, b leads on and does f(b), then sleeps too, and the room lets go of both. a is back first, with the raid as he knew it, and does g(a); then b is back. */
 function inTurn({ n = 2, first = 0, net = { latency: 60 }, away: [s1, s2, s3] = [14, 6, 15] }, f, g = () => {}) {
   const w = pages(n, { map: 'refinery', calm: true, net }), a = w.pages[first], b = w.pages[1 - first], as = (p, does) => { w.page = p; does(p); w.page = null; w.run(1.5); };

@@ -41,7 +41,7 @@ class Page {
     raid.world = seat ? 'shown' : 'own';
     Object.assign(this, { seat, room, rest: [], roles: [], lost: new Set(), still: false, away: false, cost: 0 });
     const me = () => { const a = raid.player; return { x: a.x, y: a.y, face: a.face, aim: a.aim, gait: 'stand', hp: 1, life: 'up', act: '' }; };
-    this.link = new Link({ room, clock: () => time.now() / 1000 + 1000 * seat + 17, seats, me: seat, size: [raid.map.pxW, raid.map.pxH], say: (lead) => ({ me: me(), name: 'p' + seat, world: lead ? packWorld(raid) : null }) });
+    this.link = new Link({ room, clock: () => time.now() / 1000 + 1000 * seat + 17, seats, me: seat, size: [raid.map.pxW, raid.map.pxH], missed: (t) => this.world.missed(t), say: (lead) => ({ me: me(), name: 'p' + seat, world: lead ? packWorld(raid) : null }) });
     this.world = new World(raid, { tell: (type, o) => this.link.tell(type, o), foeShoot: (o) => this.link.foeShoot(o), leads: () => this.link.seat.leads });
   }
   frame() {
