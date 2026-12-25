@@ -57,7 +57,7 @@ function fall() {
   show(el.card, true);
   el.tint.classList.add('on');
   env.fell(true);
-  if (Input.getLayout().h >= LOW) env.say('倒れた。仲間が助け起こせる', 'warn', 2.6);
+  if (Input.getLayout().h >= LOW) env.say(raid.party.some(canCome) ? '倒れた。仲間が助け起こせる' : '倒れた', 'warn', 2.6);
 }
 
 function rise() {

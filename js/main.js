@@ -771,7 +771,7 @@ function wireApp() {
     save: () => { const p = G.profile; if (!p) return; if (party && party.trial) { setOut ??= { was: party.was, now: p.settings }; keepHere(p); return; } if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
-    confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),
+    confirm: (msg, ok, cancel, grave) => confirmDialog(msg, ok, cancel, grave),
     sfx: (name, opts) => safe(() => Audio.play(name, opts), 'audio'),
     haptic: (pattern) => safe(() => Input.haptic(pattern), 'haptic'),
     resetSave: async () => {

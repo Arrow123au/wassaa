@@ -99,7 +99,7 @@ await a.touchscreen.tap(...await button(a, 'map')); await wait(a, () => window._
 const chart = await a.evaluate(() => document.querySelector('.mt-h').innerText.replace(/\s+/g, ' ').trim()); await shots('chart');
 await a.evaluate(() => { window.__fog.HUD.toggleMap(window.__fog.G.raid); window.__fog.InvUI.openRaid(window.__fog.G.raid); }); await rest(200);
 const bag = await a.evaluate(() => window.__fog.InvUI.isOpen()); A = await now(a);
-check(A.down && !A.asked && /^仲間 倒れた 残り\d\d秒$/.test(chart) && !bag && A.lines.includes('倒れている間は、所持品を開けない'), 'he waits on. The chart opens and says how long he has; the bag stays shut', [chart, bag, A.lines]);
+check(A.down && !A.asked && /^仲間 自分は倒れた 残り\d\d秒$/.test(chart) && !bag && A.lines.includes('倒れている間は、所持品を開けない'), 'he waits on. The chart opens and says how long he has; the bag stays shut', [chart, bag, A.lines]);
 let x = A.x; await thumb(1500); await rest(100); A = await now(a);
 check(A.x - x > 15 && A.x - x < 60 && !A.word, 'he can crawl, slowly, and is not told so any longer', [A.x - x, A.word]);
 
@@ -153,6 +153,20 @@ await m.evaluate(() => window.__fog.die()); await lies(m); await m.keyboard.pres
 await menu('レイドを抜ける').click(); await rest(500); await menu().click(); const home = await wait(m, () => window.__fog.G.screen === 'result' && /行方不明/.test(document.body.innerText));
 check(l1 < l0 && home, 'the menu opens as well: his time goes on behind it, and he can leave the raid', [l0, l1, home]);
 await m.close();
+
+// ------------------------------------------------------------------ nobody is left who could come: it is over at once, or although there was time, and it says why, there and on the page of the result
+for (const [w, h, time] of [[390, 844, false], [844, 390, true], [320, 568, true]]) {
+  const q = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true })).newPage(); q.on('pageerror', (e) => errors.push('nobody: ' + e.message));
+  await intoRaid(q, ORIGIN + '/index.html?dev=1&seed=73&party=2');
+  await q.evaluate((time) => { const F = window.__fog, r = F.G.raid, a = r.party.find((x) => x.remote); if (!time) { a.down = true; a.rest = 40; } F.die(); }, time);
+  if (time) { await lies(q); await rest(400); await q.evaluate(() => { const a = window.__fog.G.raid.party.find((x) => x.remote); a.down = true; a.rest = 40; }); }
+  const said = await wait(q, () => { const e = document.querySelector('.hud-end .he-n'); return e && e.innerText.split('\n').length === 2 && e.innerText.endsWith('助けに来られる仲間がいなかった'); });
+  await rest(500); const end = await q.evaluate(() => { const e = document.querySelector('.hud-end .he-n'), b = e?.getBoundingClientRect(); return b && [e.innerText, b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight]; });
+  if (SHOTS) await q.screenshot({ path: path.join(SHOTS, `nobody-${w}x${h}-end.png`) });
+  const page = await wait(q, () => window.__fog.G.screen === 'result' && document.querySelector('.rs-cause')); await rest(600); const cause = await q.evaluate(() => document.querySelector('.rs-cause')?.innerText); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, `nobody-${w}x${h}-result.png`) });
+  check(said && end?.[1] && page && /.\n助けに来られる仲間がいなかった$/.test(cause || ''), w + '×' + h + (time ? ': the last one who could have come falls as well' : ': the other one lies there already') + ', and he is told', [end, cause]);
+  await q.close();
+}
 
 // ------------------------------------------------------------------ alone nothing of it exists; and it fits: the whole of it is measured by tests/hudlayout.mjs
 const c = await (await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })).newPage(); c.on('pageerror', (e) => errors.push('alone: ' + e.message));

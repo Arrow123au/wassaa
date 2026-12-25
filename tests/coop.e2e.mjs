@@ -75,6 +75,7 @@ function faults(sel) {
   if (q.left < -0.5 || q.top < -0.5 || q.right > innerWidth + 0.5 || q.bottom > innerHeight + 0.5) out.push('sticks out: ' + [q.left, q.top, q.right, q.bottom].map(Math.round));
   if (document.scrollingElement.scrollWidth > innerWidth + 1) out.push('the page is wider than the window');
   for (const e of box.querySelectorAll('.scroll')) if (e.scrollWidth > e.clientWidth + 1) out.push('scrolls sideways: ' + name(e));
+  for (const e of box.querySelectorAll('.co-b')) if (e.classList.contains('more') !== e.scrollHeight - e.clientHeight - e.scrollTop > 6) out.push((e.classList.contains('more') ? 'fades out, though that is the end: ' : 'goes on below, and does not look like it: ') + name(e));
   for (const e of box.matches('button') ? [box] : box.querySelectorAll('button, input')) { const r = e.getBoundingClientRect(); if (r.width && (r.width < 43.5 || r.height < 43.5)) out.push('target ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' ' + name(e)); }
   const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), rows = new Map();
   while (walk.nextNode()) {
@@ -126,6 +127,13 @@ const step = (p) => p.evaluate(() => document.querySelector('.co-step').innerTex
 const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const WALK = { how: 'out', exit: '渡し舟', t: 760, alone: false, line: { rtt: 182, rate: 11.2, gaps: 0, often: 0, gone: '', secs: 700 } };
 const back = (p, w = {}) => p.evaluate((o) => window.__back(o), { ...WALK, ...w });
+/** What is not in order with him. body: as the save has it; bare: nothing in his bags; dry: nothing in the gun either; loot: something from the last raid. {}: all is well */
+const ills = (p, o) => p.evaluate(async (o) => {
+  const P = window.__fog.G.profile, { newItem } = await import('./js/game/itemutil.js'), { autoPlace } = await import('./js/game/inventory.js'); window.__lo ??= structuredClone(P.loadout); P.loadout = structuredClone(window.__lo);
+  const l = P.loadout, bags = [l.pockets, l.rig?.g, l.backpack?.g].filter(Boolean); P.body = o.body ? { hp: {}, frac: [], fr: 0, w: 100, e: 100, at: Date.now(), ...o.body } : null;
+  if (o.bare) for (const g of bags) g.items = []; if (o.dry) for (const w of [l.primary, l.secondary]) if (w?.ld) w.ld.n = 0; if (o.loot) autoPlace(bags[0], newItem(o.loot));
+}, o);
+const ill = (p) => p.evaluate(() => document.querySelector('.own small')?.innerText || '');
 const settled = (p) => p.waitForTimeout(330);                    // a sheet that has just come up takes no taps (kitui.js)
 const calm = (p) => p.waitForTimeout(430);                       // the button that comes up under the finger takes no second half of a double tap (coopui.js AFTER)
 /** 準備よし, from somebody who has read what the room is for now: whoever presses sooner after a change means what stood there before (coopui.js LOOK). */
@@ -224,6 +232,7 @@ async function touch(check) {
   check(await says(b, /190 ミリ秒.*1 回 回線が切れた。一緒に遊ぶのは難しい/), 'a line that has not come back is no good one, however fast it was', await text(b));
   await back(a, { line: { rtt: 190, rate: 11.8, gaps: 5, often: 1.2, gone: '', secs: 250 } }); await people(a, 2); await people(b, 2, 'lead'); await settled(a);
   check(await says(a, /5 回 回線が途切れる。一緒に遊ぶのは難しい/), 'more than one silence a minute', await text(a));
+  await a.tap(mode(0)); await says(a, /装備も戦利品も本物/); check(await a.locator('.co-walk dl').count() === 0 && await a.evaluate(() => { const m = document.querySelector('.co-map').getBoundingClientRect(), b = document.querySelector('.co-b').getBoundingClientRect(); return m.top < b.bottom; }), 'for real the words about the walk are gone: they stood above the maps, and pushed them out of sight'); await calm(a); await a.tap(mode(1)); check(await says(a, /5 回 回線が途切れる/), 'and there again with the next 試し歩き'); await a.waitForTimeout(760);
   // the walk cannot begin on one of the two pages (App.startParty says no: this save plays in another tab)
   await b.evaluate(() => { const { App } = window.__fog; window.__start = App.startParty; App.startParty = () => false; });
   await settled(b); await b.tap(act('ready')); await a.waitForSelector(act('go') + ':not(:disabled)'); await a.tap(act('go')); await a.waitForFunction(() => window.__walks.length === 3);
@@ -299,6 +308,15 @@ async function real(check) {
   await a.evaluate(() => { window.__fog.G.profile.hideout.comms = 3; }); const sure = await a.evaluate(async () => (await import('./js/game/intel.js')).commsIntel(window.__fog.G.profile, 'port').forecast);
   check(/（確定）$/.test(sure) && await b.waitForFunction((t) => document.querySelector('.co-sky').innerText.replace(/\s+/g, '') === '天候' + t, sure).then(() => true, () => false), 'and that it is certain, when his radio is good enough', [sure, await sky(b)]);
   check(await asks(a) === '' && await asks(b) === '', 'nobody has been asked anything yet, and no raid has been looked up');
+  // what is not in order with him: alone the 出撃 tab says it beside its own button, and that lies under the sheet. Here it stands on the way there: the two that weigh most
+  const LOOT = await a.evaluate(async () => { const { ITEMS } = await import('./js/data/items.js'), { deployNotes } = await import('./js/game/profile.js'); return Object.values(ITEMS).find((d) => d.type === 'valuable' && d.w === 1 && d.h === 1).id; });
+  for (const p of [a, b]) {
+    const got = [];
+    for (const o of [{}, { body: { frac: ['legL'], w: 20 } }, { body: { hp: { legL: 0.01 } }, bare: true }, { loot: LOOT }, { bare: true, dry: true, loot: LOOT }, { body: { e: 10 } }, {}]) { await ills(p, o); await p.waitForTimeout(330); got.push(await ill(p)); }
+    check(got.join() === ',骨折・渇き,重傷・医薬品なし,戦利品あり,弾切れ,空腹,', 'what is not in order stands on the button that leads to it, and goes when it is put right', got);
+  }
+  await ills(b, { body: { frac: ['legL'] } }); await b.waitForSelector('.own'); await calm(b); await b.tap('.own'); await b.waitForSelector('.hub-room:not([hidden])'); await b.evaluate(() => window.__fog.Screens.refresh()); check(/骨折したまま/.test(await b.locator('.dp-state.warn').innerText()), 'there he is where he can see to it', await b.locator('.dp-state').innerText()); await b.waitForTimeout(500); await b.tap('.hub-room'); await b.waitForSelector('.co-places'); await settled(b);
+  await a.tap(mode(1)); check(await b.waitForFunction(() => !document.querySelector('.own') && document.querySelector('.co-is.trial'), null, { timeout: 4000 }).then(() => true, () => false), 'for a 試し歩き nothing of it matters'); await calm(a); await a.tap(mode(0)); await b.waitForSelector('.own'); await ills(b, {}); await b.waitForFunction(() => !document.querySelector('.own')); await b.waitForTimeout(760); await asks(a); await asks(b);
   // 準備よし: his own page is asked first
   await may(b, 'later'); await b.tap(act('ready'));
   check(await says(b, /出撃できるか確かめている… 拠点に戻る 確かめている… 本番・霧浜港湾地区/), 'it takes a while, and the button says so', await text(b));
@@ -337,6 +355,7 @@ async function real(check) {
   // back from it: the room is there, the sheet only where he has asked for it on the page of the result
   await b.waitForTimeout(600); await b.evaluate(() => window.__back({ how: 'raid', back: false, page: 'result', late: 4000 })); await b.waitForSelector('.hub-room:not([hidden])'); await b.waitForTimeout(700);
   check(await b.locator('.coop').count() === 0 && (await b.locator('.hub-room').innerText()).includes(await a.evaluate(() => window.__walks.length && '人')), 'back in the hub after the page of the result, and only the bar says that there is a room', await b.locator('.hub-room').innerText());
+  await b.bringToFront(); await byPad(b)('down'); check(await b.waitForFunction(() => window.__fog.PadNav.cur?.matches('.hub-room'), null, { timeout: 3000 }).then(() => true, () => false), 'and there the ring starts, not on what takes him out alone', await b.evaluate(() => window.__fog.PadNav.cur?.outerHTML.slice(0, 90))); await b.evaluate(() => { window.__padOn = false; });
   await a.evaluate(() => window.__back({ how: 'raid', back: true, late: 1200 })); await a.waitForSelector('.co-places'); await people(a, 2, 'home');
   check((await places(a)).join() === 'ナギサ まとめ役,ハヤテ 準備中' && await a.locator('.co-how').count() === 0 && /拠点/.test(await a.locator('.co-places .home').innerText()) && await chosen(a) === 'true,false', 'the one who wanted the room sees it, with the other one at his gear, and no word about a walk', await text(a));
   // a question that another dialog has pushed away is never answered
@@ -413,7 +432,7 @@ async function bar(check) {
   await settled(a); await a.tap(act('base')); await a.waitForSelector(there);
   // a raid of his own
   await a.evaluate(() => { document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await a.waitForTimeout(450); await a.tap('.dp-go'); await a.waitForSelector('.dlg-msg');
-  check(/^部屋を出て、一人で出撃しますか？$/.test((await a.locator('.dlg-msg').innerText()).trim()) && await a.evaluate(() => window.__began) === 0, 'a raid of his own: he is asked first'); await shot(a, 'bar-alone');
+  check(/^部屋を出て、一人で出撃しますか？$/.test((await a.locator('.dlg-msg').innerText()).trim()) && await a.evaluate(() => window.__began) === 0, 'a raid of his own: he is asked first'); await shot(a, 'bar-alone'); check(await a.evaluate(() => document.activeElement?.innerText) === 'やめる', 'and a hasty second press does not take him out of the room');
   await a.locator('#modal .btn').first().tap(); await a.waitForTimeout(500); check(await a.evaluate(() => window.__began) === 0 && await line() === '部屋' + code + '3人' && !(await a.locator('.dp-go').isDisabled()), 'he thinks better of it: he is still in the room');
   await a.tap('.dp-go'); await a.waitForSelector('.dlg-msg'); await a.locator('#modal .btn').last().tap(); await a.waitForFunction(() => window.__began === 1);
   check(await a.locator('.hub-room').isDisabled() && await a.locator('.dp-coop').isDisabled() && await a.evaluate(() => { const b = document.querySelector('.hub-room'); b.disabled = false; b.click(); b.disabled = true; return !document.querySelector('.coop'); }), 'while it is being made neither the bar nor the row opens anything');
@@ -610,6 +629,7 @@ async function looks(check) {
   await g.evaluate(() => { window.who.c.mute = true; });         // ten seconds from now he will be shown as silent
   await every(a, 'four in the room', ALL);
   await a.click(mode(0)); await a.waitForSelector('.co-sky'); await enter('b', code, { r: 2 }); await enter('c', code, { b: 1 }); await people(a, 4, 'home'); await every(a, 'four in the room, for real', ALL);
+  await ills(a, { body: { hp: { legL: 0.01 } }, bare: true }); await a.waitForSelector('.own'); await every(a, 'for real, and he is hurt', [...ALL, '.own small']); await ills(a, {}); await a.waitForFunction(() => !document.querySelector('.own'));
   await a.click(mode(1)); await enter('b', code, { r: 1 }); await enter('c', code, { b: null });
   await a.click('.co-map[data-map="shipyard"]'); await enter('b', code, { m: 'shipyard' }); await a.waitForSelector('.co-places .shut'); await every(a, 'one of them cannot go there', ALL);
   await a.click(act('leave')); await every(a, 'does he mean to leave', ALL); await a.click(act('stay')); await a.click('.co-map[data-map="port"]'); await enter('b', code, { m: 'port' });
@@ -641,6 +661,7 @@ async function guest(check) {
   check(await low.locator(act('ready')).isDisabled(), 'and there is nothing to be ready for');
   await enter('m', 'K7QM', { m: 'port' }); await low.waitForFunction(() => /準備よし/.test(document.querySelector('.co-step').textContent)); await every(low, 'he is asked to be ready', ALL);
   await enter('m', 'K7QM', { t: 0, u: [0, 1, 0] }); await low.waitForSelector('.co-sky'); await every(low, 'he is asked to be ready, for real', [...ALL, '.co-sky']); check(await low.evaluate(() => document.querySelector('.co-sky').innerText.replace(/\s+/g, '')) === '天候薄霧か濃霧の見込み', 'the numbers of the maker, in words');
+  await ills(low, { body: { frac: ['legL'], w: 20 } }); await low.waitForSelector('.own'); await every(low, 'he is asked to be ready, for real, and is hurt', [...ALL, '.co-sky', '.own small']); await ills(low, {}); await low.waitForFunction(() => !document.querySelector('.own'));
   for (const u of [[9, 9, 1], [0, 9, 0], null]) { await enter('m', 'K7QM', { u: [0, 1, 0] }); await low.waitForSelector('.co-sky'); await enter('m', 'K7QM', { u }); check(await low.waitForFunction(() => !document.querySelector('.co-sky'), null, { timeout: 5000 }).then(() => true, () => false), 'numbers that mean nothing say nothing: ' + JSON.stringify(u)); }
   await low.evaluate(() => { window.__may = () => new Promise((r) => { window.__say = r; }); }); await low.waitForTimeout(700); await low.click(act('ready')); await low.waitForFunction(() => /確かめている/.test(document.querySelector('.co-step').textContent)); await every(low, 'his page asks him', ALL);
   await enter('m', 'K7QM', { t: 1, u: null }); await low.waitForFunction(() => /試し歩きに変わった/.test(document.querySelector('.co-top').textContent)); await every(low, 'it is something else now', [...FOOT, '.co-top p', '.co-places li:not(.none)'], '.coop', SIZES.slice(1)); await low.evaluate(() => window.__say(true)); await low.waitForTimeout(700);

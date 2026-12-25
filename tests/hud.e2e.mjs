@@ -38,6 +38,10 @@ ok('thrown: one left', (await btn('throw')).badge === '1', await btn('throw'));
 await page.evaluate(() => { const p = window.__fog.G.raid.player; p.jams.add(p.activeWeapon()); }); await page.waitForTimeout(200);
 let q = await btn('reload'); ok('jam: the button says 直す', q.cap === '直す' && q.tone === 'bad', q);
 await page.touchscreen.tap(q.x, q.y); await page.waitForTimeout(3000); ok('cleared', (await btn('reload')).cap === 'リロード' && !(await page.evaluate(() => window.__fog.G.raid.player.jammed())), await btn('reload'));
+const card = () => page.evaluate(() => document.querySelector('.hud-wp').innerText.replace(/\s+/g, ' ').trim()), armed = await card();
+await page.evaluate(() => { const p = window.__fog.G.raid.player, l = p.inv; window.__guns = [l.primary, l.secondary]; l.primary = l.secondary = null; p.syncFromInv(); }); await page.waitForTimeout(300); const bare = await card();
+await page.evaluate(() => { const p = window.__fog.G.raid.player, l = p.inv; [l.primary, l.secondary] = window.__guns; p.syncFromInv(); }); await page.waitForTimeout(300);
+ok('without a weapon the card shows no number of rounds, and with it again the right one', /\d/.test(armed) && /武器なし/.test(bare) && !/\d/.test(bare) && (await card()).match(/\d+/)?.[0] === armed.match(/\d+/)?.[0], [armed, bare, await card()]);
 // warnings: what the canvas shows is counted, not looked at
 const dbg = () => page.evaluate(async () => (await import('/js/ui/hud.js')).HUD._dbg());
 await page.evaluate(async () => {

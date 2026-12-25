@@ -96,6 +96,8 @@
 /* what he says yes to stands on the button: the word, and under it whether it is for real and where to */
 .co .dlg-row .two { flex-direction: column; gap: 1px; padding: 2px 4px; line-height: 1.25; }
 .two small { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.co .dlg-row .two.own { flex-grow: 1; min-width: 106px; border-color: var(--warn); }      /* something is not in order, and there he can see to it */
+.own small { color: var(--warn); }
 .co .primary.trial { border-color: var(--mist); background: var(--slate-4); }
 .co .primary.trial:hover { background: #3f5549; }
 .co-step { display: grid; align-items: center; min-height: 40px; }

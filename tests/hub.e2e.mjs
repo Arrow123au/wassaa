@@ -1156,8 +1156,9 @@ async function run(width, height, how) {
   await press('[data-st="news"]');
   await page.waitForTimeout(320);
   await rules('設定 新しくなったこと', '#modal');
-  const card = await look(() => { const n = document.querySelector('.news'); return { over: n.scrollHeight - n.clientHeight, close: window.__T.shown('.news-dlg [data-close]'), text: n.textContent }; });
+  const card = await look(() => { const n = document.querySelector('.news'); return { over: n.scrollHeight - n.clientHeight, fades: n.classList.contains('more'), close: window.__T.shown('.news-dlg [data-close]'), text: n.textContent }; });
   check(D + 'news: the whole card without scrolling, its button in sight', (card.over <= 1 || width === 320 || height === 320) && card.close, card);
+  check(D + 'news: where it goes on below its edge it fades out there, and nowhere else', card.fades === card.over > 6, card);
   await press('.news-dlg [data-close]');
   await page.waitForTimeout(260);
 

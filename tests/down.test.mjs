@@ -41,6 +41,15 @@ test('who goes down, and who is dead', () => {
   assert.equal(goes(2, ({ r }) => { r.stats.downs = D.times; }), false, 'twice, and then no more');
 });
 
+test('why it is over at once: he is told where somebody is still in the raid and cannot come; whoever has long been alone knows it', () => {
+  const why = (n, set = () => {}, o) => { const g = one(n, o); set(g); strike(g.r); g.run(6); assert.equal(g.r.state, 'dead'); return g.r.result; };
+  for (const [k, v, told] of [['down', true, true], ['away', true, true], ['silent', 10.1, true], ['dead', true, false], ['left', true, false]]) assert.equal(why(2, ({ mates: [a] }) => { a[k] = v; }).left, told, k);
+  assert.equal(why(3, ({ mates: [a, b] }) => { a.dead = b.down = true; }).left, true, 'one of them lies there: he may have been helped up a moment ago, so it takes three seconds more');
+  assert.equal(why(2, ({ r }) => { r.stats.downs = D.times; }).left, false, 'the third time: that he has been told before');
+  assert.equal(why(2, ({ r }) => { r.tide = { t: 0, acc: 0 }; }).left, false);
+  for (const [n, o] of [[1], [2, { trial: true }]]) assert.ok(!('left' in why(n, () => {}, o)), 'alone nothing of it is in the result');
+});
+
 test('whatever I was doing ends, and on the ground there is nothing to do but crawl', () => {
   const { r, p, heard, input, run } = one(2), box = r.containers.find((c) => !c.lock);
   p.x = box.x; p.y = box.y + T; r.openContainer(box); p.heal = { t: 0, total: 9, it: newItem('med_bandage') }; p.reload = { t: 0, total: 2 }; p.swap = { t: 0, total: 1, to: 1 };
@@ -79,7 +88,8 @@ test('the time runs while somebody could come, and stands still while he is at w
 
 test('when nobody can come any more', () => {
   for (const [what, set] of [['dead', { dead: true }], ['down himself', { down: true }], ['out', { left: true, gone: 'out' }]]) {
-    const { r, p, mates: [a], run } = one(2); strike(r); run(1); Object.assign(a, set); run(0.1); assert.ok(p.dead, what + ': then it is over');
+    const { r, p, mates: [a], run } = one(2); strike(r); run(1); Object.assign(a, set); run(0.1); assert.ok(p.dead, what + ': then it is over'); assert.ok(r.stats.left, 'though he had time: he is told why');
+    run(3); assert.equal(r.result.left, true);
   }
   const { r, p, mates: [a, b], run } = one(3); strike(r); Object.assign(a, { dead: true }); run(1); assert.ok(p.down, 'one is still there'); Object.assign(b, { left: true, gone: 'out' }); run(0.1); assert.ok(p.dead);
   for (const [what, set, s] of [['his page is closed', { left: true, gone: 'lost' }, 0.1], ['he has left the raid', { left: true, gone: 'quit' }, 0.1], ['his page is away', { away: true }, 12.1], ['nothing is heard of him', { silent: 3 }, 12.1]]) {
@@ -113,7 +123,7 @@ test('nobody is believed who cannot have done it', () => {
 });
 
 test('giving up', () => {
-  const { r, p, run } = one(2); assert.ok(!giveUp(r)); strike(r); run(1); assert.ok(giveUp(r) && p.dead && r.state === 'dying'); assert.ok(!giveUp(r));
+  const { r, p, run } = one(2); assert.ok(!giveUp(r)); strike(r); run(1); assert.ok(giveUp(r) && p.dead && r.state === 'dying'); assert.ok(!giveUp(r)); assert.equal(r.stats.left, false, 'that was himself');
   const g = one(2); strike(g.r); g.run(1); g.r.end('mia'); g.run(1); assert.deepEqual([g.r.result.state, g.r.result.downs, g.heard.includes('up')], ['mia', 1, false], 'or through the menu');
 });
 

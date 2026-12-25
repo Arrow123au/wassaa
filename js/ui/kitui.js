@@ -24,6 +24,13 @@ export const reducedMotion = () => { try { return matchMedia('(prefers-reduced-m
 export function reveal(el, block = 'nearest') {
   try { el.scrollIntoView({ block, behavior: reducedMotion() ? 'instant' : 'smooth' }); } catch (e) { /* old engines */ }
 }
+/** What goes on below the edge of a scrolled box fades out there (.more, css/game.css): a clean edge looks like the end. Call it again when something else stands in the box. */
+export function fadeOut(box) {
+  if (!box) return;
+  const look = () => { box.classList.toggle('more', box.scrollHeight - box.clientHeight - box.scrollTop > 6); };
+  if (!box._fades) { box._fades = true; box.addEventListener('scroll', look, { passive: true }); if (window.ResizeObserver) new ResizeObserver(look).observe(box); }
+  look();
+}
 /** Run fn and swallow errors (UI must never take the game down). */
 export function safe(fn, fallback) { try { return fn(); } catch (e) { console.error('[screens]', e); return fallback; } }
 

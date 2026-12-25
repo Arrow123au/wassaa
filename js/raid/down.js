@@ -49,7 +49,8 @@ export function goDown(raid, killer) {
     p.down = false; raid.lying = null; return false;
   }
   if (raid.helping?.t > ENOUGH) done(raid);
-  if (!raid.co || raid.state !== 'play' || raid.tide || raid.stats.downs >= D.times || !(raid.party.some((a) => back(a) && !a.away && !(a.silent > SILENT)) || perhaps(raid))) return false;
+  if (!raid.co || raid.state !== 'play' || raid.tide || raid.stats.downs >= D.times) return false;
+  if (!(raid.party.some((a) => back(a) && !a.away && !(a.silent > SILENT)) || perhaps(raid))) { raid.stats.left = raid.party.some((a) => a.remote && !a.dead && !a.left); return false; }
   if (p.heal) p.cancelHeal();
   p.reload = p.swap = p.toss = p.throwAt = null; p.burst = 0; p.aiming = p.sprinting = false; p.vx = p.vy = 0;
   stopHelp(raid); stopUnlock(raid); raid.closeLoot();
@@ -72,8 +73,8 @@ function getUp(raid, share, by) {
   emit('up', { a: p, by });
 }
 
-/** The time is up, or nobody can come any more. */
-function die(raid) { raid.lying.over = true; raid.kill(raid.player, raid.lying.killer); }
+/** The time is up, or nobody can come any more (left: he had time, and has to be told why it ends all the same). */
+function die(raid, left = false) { raid.lying.over = true; raid.stats.left = left; raid.kill(raid.player, raid.lying.killer); }
 
 /** I do not want to wait any longer. */
 export function giveUp(raid) {
@@ -133,7 +134,7 @@ function lie(raid, dt) {
   // Nobody can come now. Is it the line, or are they all dead, down or out?
   if (!raid.party.some(gone)) {
     l.lost += dt;
-    if (l.lost > LATE || !perhaps(raid)) die(raid);
+    if (l.lost > LATE || !perhaps(raid)) die(raid, true);
     return;
   }
   l.none += dt; l.lost = 0;

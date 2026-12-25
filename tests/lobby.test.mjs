@@ -101,7 +101,7 @@ both('somebody makes a room, the others see it in the list and go in by its code
   assert.deepEqual(b.view().rooms, [{ code, name: 'Na', map: 'cape', trial: true, people: 1, state: 'open' }]);
   assert.deepEqual([a.view().step.what, a.view().lead, a.view().map], ['alone', true, 'cape']);
   b.lobby.enter(code); c.lobby.enter(code);
-  assert.equal(b.view().state, 'enter');
+  assert.equal(b.view().state, 'enter'); assert.equal(b.view().rooms.length, 1, 'while he goes in the list does not say that there is none');
   await t.run(3000);
   for (const p of [a, b, c]) {
     const v = p.view();

@@ -39,7 +39,7 @@ import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { drawSign, signNo } from './pingmarks.js';
-import { callName, Mates } from './matesui.js';
+import { callName, Mates, NOBODY } from './matesui.js';
 import { Down } from './downui.js';
 import { Calls } from './callui.js';
 
@@ -1345,7 +1345,7 @@ function updateWeapon(p, dt) {
     E.wp.classList.toggle('named', nameT > 0);
     E.wp.classList.toggle('none', !w);
     if (!w) { E.wGun.style.backgroundImage = ''; setText(E.wMode, '武器なし'); setText(E.wCal, ''); show(E.wHush, false); show(E.wCond, false); E.wp.setAttribute('aria-label', '武器なし'); }
-    wMag = -1; wRes = -2; wAmmoId = undefined; wMagMax = 0;
+    wMag = wRes = -2; wAmmoId = undefined; wMagMax = 0;      // (-1 is what stands there without a weapon)
   }
   const g = wG;         // with the fitted parts: magazine, silencer (looked up in recount: parts change slowly)
   if (g && g !== wId) {
@@ -1590,7 +1590,7 @@ function updateCenter(raid, dt) {
     let big = '死亡', sub = 'KIA', note = '';
     if (k === 'kia') {
       const f = raid.stats && raid.stats.killer;
-      note = deathText(f, raid.map.id, raid.stats && raid.stats.how);
+      note = deathText(f, raid.map.id, raid.stats && raid.stats.how) + (raid.stats?.left ? '\n' + NOBODY : '');
     } else if (raid.trial && k === 'mia') {                // nobody is missing: the time is up, or he has had enough
       big = '試し歩き終了'; sub = ''; note = raid.timeLeft > 0 ? '' : '時間になった';
     } else if (k === 'mia') {

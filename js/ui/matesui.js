@@ -16,7 +16,7 @@ import { UI } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { TILE } from '../config.js';
 import { GOOD } from '../net/linetest.js';
-import { downShare, LAST as LATE } from '../raid/down.js';
+import { canCome, downShare, LAST as LATE } from '../raid/down.js';
 import { Render } from '../render/render.js';
 import { SEATS } from '../render/folk.js';
 import { tx as textHTML } from './dialog.js';
@@ -26,6 +26,8 @@ export const seatNo = (a) => (a.seat | 0) + 1;
 export const seatCol = (a) => SEATS[a.seat & 3];
 /** What he is called here: his call sign, or 同業者1 to 同業者4. */
 export const callName = (a) => a.name || '同業者' + seatNo(a);
+/** Why it was over although he had fallen for the first time, or still had time (raid.stats.left): under the word for his death, and on the page of the result. */
+export const NOBODY = '助けに来られる仲間がいなかった';
 
 /** What is looked up with a word from elsewhere: a table that knows its own words and no others ('constructor'). */
 const table = (o) => Object.assign(Object.create(null), o);
@@ -93,7 +95,7 @@ function pinOf(a, face, col) {
 
 /** Everything written into the page about one of them, so that nothing is written twice. */
 function mateOf(a) {
-  const m = { ...pinOf(a, badge(a), seatCol(a)), quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
+  const m = { ...pinOf(a, badge(a), seatCol(a)), quit: false, warned: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
     rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagDx: 0, tagOff: false, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
     sayT: 0, sayW: 0, sayOff: 0, sayUp: null, sayOn: false, dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
@@ -133,9 +135,20 @@ function happened(e) {
   if (LAST.has(m.told.life) || (kind ? m.told[kind] === e.phase : m.done.has(thing))) return;
   if (kind) m.told[kind] = e.phase; else m.done.add(thing);
   if (e.phase === 'quit') m.quit = true;
+  if (e.phase === 'up') m.warned = false;
   const rest = typeof say[0] === 'function' ? say[0](e) : say[0], who = callName(m.a);
   env.line(HARD.has(e.phase), seatNo(m.a) + who + rest, 'mt-ln ' + say[1], badge(m.a), '<bdi class="nb">' + esc(who) + '</bdi>' + textHTML(rest));
   slowT = 0;
+}
+
+/** I am about to go home, and he lies there with nobody else who could come to him: with that his time is over (down.js). Whoever does not know the rule would find out too late. */
+function warnLast() {
+  if (!raid.extracting || raid.helping || raid.state !== 'play') return;
+  for (const m of mates) {
+    if (!m.a.down || gone(m.a) || m.warned || mates.some((o) => o !== m && canCome(o.a))) continue;
+    m.warned = true;                                        // (once for each time he falls)
+    env.line(true, seatNo(m.a) + 'last', 'mt-ln bad', badge(m.a), '<bdi class="nb">' + esc(callName(m.a)) + '</bdi>' + textHTML('を残して脱出すると、助からない'));
+  }
 }
 
 let lineTold = '';
@@ -146,7 +159,7 @@ function ofLine(phase) {
   const over = lineTold === 'solo' || lineTold === 'alone';
   lineTold = phase;
   if (phase === 'joined') { env.toast('通信が戻った', 'good'); return; }
-  if (!over) env.toast(phase === 'solo' ? '通信が切れた。ここからは一人で続ける' : '仲間がいなくなった。ここからは一人だ', 'warn');
+  if (!over && raid.state === 'play') env.toast(phase === 'solo' ? '通信が切れた。ここからは一人で続ける' : '仲間がいなくなった。ここからは一人だ', 'warn');      // (whoever dies because the last one has gone does not go on)
   aloneT = Math.max(aloneT, 0.01);
 }
 
@@ -159,12 +172,15 @@ function setCut(yes) {
   env.fit();
 }
 
+/** Is he heard? Is he here, and nothing is heard of him? (Whoever has put his page away says nothing, and that says nothing about the line.) */
+const heard = ({ a }) => !gone(a) && !a.away && !(a.silent > 0), mute = ({ a }) => !gone(a) && a.silent > 0;
 function updateLine(dt) {
   const l = raid.line;
   if (cutT > 0) cutT -= dt;
   if (l || cutOn || cutT > 0) setCut(((l && l.state === 'cut') || cutT > 0) && !raid.lying);      // (on the ground the card says it: downui.js)
   if (l && l.state === 'alone' && !aloneT) aloneT = 0.01;
-  const b = !l || l.state === 'alone' ? '' : l.state === 'cut' ? 'cut' : l.rtt > GOOD.slow ? 'n1' : l.rtt > GOOD.rtt ? 'n2' : 'n3';        // the words after a walk say the same (coopui.js)
+  // Of whom it speaks: of those who are heard. If nobody is any more, my line may be gone without a word from the platform; if nobody is there, there is none
+  const some = mates.some(heard), b = !l || l.state === 'alone' || aloneT ? '' : l.state === 'cut' || (!some && mates.some(mute)) ? 'cut' : !some ? '' : l.rtt > GOOD.slow ? 'n1' : l.rtt > GOOD.rtt ? 'n2' : 'n3';        // the words after a walk say the same (coopui.js)
   if (b === bars) return;
   bars = b;
   el.net.className = 'mt-net ' + b;
@@ -184,7 +200,7 @@ function updateRow(m, p) {
     m.say.textContent = st.w; m.rest = -2; m.late = null;
   }
   if (gone(a)) return;
-  const s = a.down ? restOf(a) : -1, late = a.down && s <= LATE;
+  const s = a.down ? restOf(a) : -1, late = a.down && s <= LATE && raid.helping?.to !== a;      // (while I help him his seconds stand still)
   if (s !== m.rest) {
     m.rest = s;
     if (a.down) { m.say.innerHTML = lies(s); m.tagS.textContent = m.pinS.textContent = secs(s); m.clock.style.strokeDashoffset = (CLOCK * (1 - downShare(a))).toFixed(1); }
@@ -545,7 +561,7 @@ export const Mates = {
     if (aloneT) aloneT += dt;
     updateLine(dt);
     slowT -= dt;
-    if (slowT <= 0) { slowT = SLOW; updateList(p); }
+    if (slowT <= 0) { slowT = SLOW; updateList(p); warnLast(); }
     const live = raid.state === 'play' && !p.dead && !!cam && cam.zoom > 0;
     if (live) lookAround(p, cam); else foeN = seenN = 0;
     for (const m of turnOf) {
@@ -624,7 +640,7 @@ export const Mates = {
   /** Their section in the list beside the chart, and which of them I am; or how long I still lie there: the chart covers everything else that says so. */
   rows() {
     const l = raid.lying;
-    let h = '<h4 class="hm-h mt-h"><span>仲間</span><span' + (l ? ' class="' + (l.by ? 'help' : 'down') + '"' : '') + '>' + (!l ? '自分は' + seatNo(raid.player) + '番' : l.by ? '助けられている…' : '倒れた　残り' + Math.ceil(l.left) + '秒') + '</span></h4>';
+    let h = '<h4 class="hm-h mt-h"><span>仲間</span><span' + (l ? ' class="' + (l.by ? 'help' : 'down') + '"' : '') + '>' + (!l ? '自分は' + seatNo(raid.player) + '番' : l.by ? '自分は助けられている…' : '自分は倒れた　残り' + Math.ceil(l.left) + '秒') + '</span></h4>';
     for (const m of mates) {
       const st = stateOf(m);
       h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + (st === DOWN ? lies(restOf(m.a)) : st.w) + '</span>' +

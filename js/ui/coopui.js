@@ -12,6 +12,7 @@ import { VERSION, WEATHER } from '../config.js';
 import { MAPS } from '../data/maps.js';
 import { exitParticle } from '../data/tasks.js';
 import { commsIntel } from '../game/intel.js';
+import { deployNotes } from '../game/profile.js';
 import { listPrint } from '../net/catalog.js';
 import { cleanName } from '../net/codec.js';
 import { GOOD, deviceKind } from '../net/linetest.js';
@@ -20,7 +21,7 @@ import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
 import { joinNamed, lineThere, openLobby } from '../net/room.js';
 import { modalOpen, noTwin, ph, tx } from './dialog.js';
 import { inviteLine, pressInvite } from './inviteui.js';
-import { isTouch, memo, setHTML, sheet, svg } from './kitui.js';
+import { fadeOut, isTouch, memo, safe, setHTML, sheet, svg } from './kitui.js';
 
 const BEAT = 250, TWICE = 400, SLOW = 8000;                      // ms: a look at the others; the second half of a double tap is no change of mind; the platform takes its time over the line
 const LOOK = 700, LOST = 15000, LAND = 3000;                     // ms: whoever presses so soon after a change still means what stood there before; a question that will not be answered any more; from the picture of a raid back to the hub
@@ -302,6 +303,7 @@ function draw() {
   if (kind === 'room' && (v.map !== sight.map || v.trial !== sight.trial)) sight = { map: v.map, trial: v.trial, at: clock(), old: sight.map && { map: sight.map, trial: sight.trial } };
   for (const [sel, html] of Object.entries(PARTS[kind])) part(box, sel, html(v));
   if (kind === 'list') box.querySelectorAll('.co-in .btn').forEach((b) => { b.disabled = v.state !== 'list'; });
+  fadeOut(box.querySelector('.co-b'));
   if (fresh && (!on || !on.isConnected || on === document.body || on === s.root)) (box.querySelector('.primary:not(:disabled)') || s.root).focus({ preventScroll: true });
 }
 /** Only what has changed: the ring, a scrolled list, what is being typed and the button under a finger stay where they are. */
@@ -347,7 +349,7 @@ const FRAME = {
 const PARTS = {
   wait: { '.co-bar': () => (barred ? tx('この開き方では使えない。このゲームの持ち主に、Commenter（コメント可）で招待してもらい、claude.ai にログインして開く。') : ph('つないでいる…') + (late ? '<br>' + tx('時間がかかっている。claude.ai にログインしているか、招待されて開いたかを確かめる。') : '')) },
   list: { '.co-top': topHTML, '.iv-line': inviteLine, '.co-rooms': roomsHTML, '.dlg-row': listFoot },
-  room: { '.co-h': headHTML, '.co-top': topHTML, '.co-mode': modeHTML, '.co-walk': (v) => (v.walk ? walkHTML(v.walk) : ''), '.co-places': (v) => Array.from({ length: MOST }, (_, i) => placeHTML(v.places[i], i === v.places.length && !waits(v))).join(''), '.co-to': targetHTML, '.co-foot': footHTML, '.co-step': stepHTML, '.dlg-row': roomFoot },
+  room: { '.co-h': headHTML, '.co-top': topHTML, '.co-mode': modeHTML, '.co-walk': (v) => (v.walk && v.trial ? walkHTML(v.walk) : ''), '.co-places': (v) => Array.from({ length: MOST }, (_, i) => placeHTML(v.places[i], i === v.places.length && !waits(v))).join(''), '.co-to': targetHTML, '.co-foot': footHTML, '.co-step': stepHTML, '.dlg-row': roomFoot },
 };
 const button = (act, text, cls = '', off = false, more = '') => '<button class="btn' + (cls && ' ' + cls) + '" type="button" data-act="' + act + '"' + (off ? ' disabled' : '') + more + '>' + text + '</button>';
 const FIRST = ' data-padfirst';                                  // where the ring of the controller starts
@@ -400,11 +402,19 @@ function footHTML(v) {
   return tx(waits(v) ? '入れるのは、claude.ai でこのゲームに招待され、最初のレイドを終えた人。' : '仲間と出撃中は止まらない。メニューを開いても時間と敵は動く。') + '<br>' +
     tx(isTouch() ? 'ほかのアプリを開くか画面が消えると、部屋から外れる。この画面に戻ると、また入る。' : 'スマホの仲間は、ほかのアプリを開くと外れ、戻るとまた入る。');
 }
+/** What is not in order before a raid for real, in a word that finds room on a button: what can cost him most comes first. Alone the 出撃 tab says all of it beside its own button,
+ *  and that lies under the sheet. The two that weigh most; of anything else only that there is something. */
+const LACKS = [[/^重傷/, '重傷'], [/^骨折/, '骨折'], [/の弾がない$/, '弾切れ'], [/^戦利品/, '戦利品あり'], [/^医薬品/, '医薬品なし'], [/予備弾がない$/, '予備弾なし'], [/^喉/, '渇き'], [/^腹/, '空腹']], WIDE = 8;      // letters
+function lacks() {
+  const notes = safe(() => deployNotes(G.profile), []), [a, b] = LACKS.filter(([is]) => notes.some((n) => is.test(n))).map(([, say]) => say);
+  return !a ? (notes.length ? '装備を確かめる' : '') : b && (a + b).length < WIDE ? a + '・' + b : a;
+}
 function roomFoot(v) {
   if (leaving) return button('stay', '戻る', 'ghost') + button('out', v.places.length > 1 ? '部屋を出る' : '部屋を閉じる', 'danger');
   // The button says itself what he agrees to. While his own page asks him it keeps the ring, but takes no press; where he cannot go (closed) there is nothing to be ready for
   const { what } = v.step, wait = what === 'check', look = ' two ' + (v.trial ? 'trial' : 'real'), more = FIRST + (wait ? ' aria-disabled="true"' : ''), to = v.map ? '<small>' + MODE[+v.trial][0] + '・' + mapName(v.map) + '</small>' : '';
   const say = (text) => '<span>' + (wait ? '確かめている…' : text) + '</span>' + to;
-  return button('base', '拠点に戻る', 'ghost') + (!v.lead ? button('ready', say(v.ready ? '準備を取り消す' : '準備よし'), (v.ready ? '' : 'primary') + look, what === 'asking' || (!v.ready && (what === 'closed' || !v.map)), ' data-v="' + (v.ready ? 0 : 1) + '"' + more)
+  const own = v.trial || !v.map ? '' : lacks();
+  return (own ? button('base', '<span>拠点に戻る</span><small>' + own + '</small>', 'ghost two own') : button('base', '拠点に戻る', 'ghost')) + (!v.lead ? button('ready', say(v.ready ? '準備を取り消す' : '準備よし'), (v.ready ? '' : 'primary') + look, what === 'asking' || (!v.ready && (what === 'closed' || !v.map)), ' data-v="' + (v.ready ? 0 : 1) + '"' + more)
     : waits(v) ? button('copy', copies(), 'primary', false, FIRST) : button('go', say('出撃する'), 'primary' + look, !['go', 'rest', 'check'].includes(what), more));
 }

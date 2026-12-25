@@ -998,7 +998,7 @@ body.isdown :is(.tc-hint-aim, .tc-stick-aim, .tc-stick-move .tc-lock) { visibili
 .hud-end.kia .he-t { color: var(--red); }
 .he-s { margin-top: 6px; font: 800 22px/1 var(--f-num); color: var(--mist); }
 .hud-end.mia .he-s { color: #4a5a54; }
-.he-n { margin-top: 8px; font: 500 14px/1.5 var(--f-jp); color: var(--bone-2); }
+.he-n { margin-top: 8px; font: 500 14px/1.5 var(--f-jp); color: var(--bone-2); white-space: pre-line; }
 .hud-end.mia .he-n { color: #34433d; }
 
 /* ------------------------------------------------------------------ map overlay */

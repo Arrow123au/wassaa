@@ -264,7 +264,7 @@ const hub = withBags(hubBags, {
   first: (all) => (layerOf(hubBags()) ? firstIn(hubBags(), all) : null),
   start(all) {                                                                 // among the items, where the work is
     const s = hubBags();
-    return s ? [s.stashCol, s.carriedBox, s.slotBox].map((c) => all.find((e) => itemOf(e) && c && c.contains(e) && PadNav.seen(e))).find(Boolean) : null;
+    return s ? [s.stashCol, s.carriedBox, s.slotBox].map((c) => all.find((e) => itemOf(e) && c && c.contains(e) && PadNav.seen(e))).find(Boolean) : Screens.tab === 'deploy' ? all.find((e) => e.matches('.hub-room')) : null;      // whoever has a room goes back to it, not out alone (coopui.js)
   },
   tabs: () => [...document.querySelectorAll('#scr-hub .hub-tab')],
   home: () => Screens.atHome && !layerOf(hubBags()),

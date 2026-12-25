@@ -261,7 +261,7 @@ async function all(page, size) {
   ok(n('the chart: dots to scale, never on top of each other, those beyond its window at the edge'), Math.abs(chart.scale[0] - chart.scale[1]) <= 3 && chart.crowd >= 16 && chart.inside && chart.edge === 'true,true,true' && chart.apart >= 16, chart);
   ok(n('beside it everybody with his state, and which number he has himself'), chart.rows.join() === '2ナギサ28m,3しろくまの友だち20m,4WWWWWWWW35m' && chart.own === '仲間自分は1番' && chart.after === 'none,dead,pale' && chart.said === '脱出した,力尽きた,離席中', chart);
   ok(n('the word that he can move stands there only while he can'), chart.word.join() === 'true,false,false,false,true', chart.word);
-  ok(n('when he lies there himself the chart closes, and has his own time in it if he opens it'), chart.fell.join('|') === 'false|true|仲間倒れた 残り28秒|倒れた 12秒|仲間助けられている…|true', chart.fell);
+  ok(n('when he lies there himself the chart closes, and has his own time in it if he opens it'), chart.fell.join('|') === 'false|true|仲間自分は倒れた 残り28秒|倒れた 12秒|仲間自分は助けられている…|true', chart.fell);
 
   // on a guest's page the first seat is somebody else's: everybody keeps his number and his colour, wherever one looks
   const seats = await run(async () => {
@@ -311,9 +311,29 @@ async function lines(page, size) {
     T.run(9); out.after = T.dbg().list;
     T.begin(2, { line: { state: 'ok', rtt: 40 } }); T.emit('out', 0, { exit: '' }); T.M[0].left = true; T.emit('quit', 1); T.M[1].left = true; r.line.state = 'alone'; T.emit('alone'); T.emit('solo'); T.run(0.1); out.alone = [T.lines().filter((s) => s.startsWith('仲間')).join(), T.list().map((q) => q.says).join()];
     T.begin(1); T.emit('cut'); T.run(0.1); out.word = cut(); T.run(5); out.word += ',' + cut();   // the event alone, without raid.line
+    // of whom the sign speaks: of those who are heard. set: what becomes of the two others
+    const of = (...set) => { T.begin(2, { line: { state: 'ok', rtt: 90 } }); set.forEach((q, i) => Object.assign(T.M[i], q)); T.run(0.1); return net(); };
+    out.of = [of(), of({ silent: 4 }), of({ silent: 4 }, { silent: 3 }), of({ silent: 4 }, { away: true }), of({ away: true }, { away: true }), of({ dead: true }, { silent: 4 }), of({ dead: true }, { left: true }), of({ left: true }), of({ down: true }, { dead: true })];
+    T.begin(2, { line: { state: 'ok', rtt: 90 } }); T.emit('alone'); T.run(0.1); out.of.push(net());
+    r.line = undefined;
     return out;
   });
+  ok(n('it speaks of those who are heard: crossed out when nobody is any more, gone when nobody is there'), line.of.join() === 'n3,n3,cut,cut,,cut,,n3,n3,', line.of);
   ok(n('the state of the line: three bars, a cross, and the word for it until it is back'), line.none.join() === ',false' && line.bars.join() === 'n3,n3,n3,n2,n1' && line.cut.join() === 'cut,true,つなぎ直している…,0' && line.still && line.back.join() === 'n3,false,通信が戻った' && line.word === 'true,false', line);
+  // about to go home while somebody lies there: the last one who could help him is told what that means, once for each time he falls
+  const last = await run(() => {
+    const T = window.__t, { M, r } = T, out = {}, says = () => T.lines().filter((s) => s.includes('を残して')).join(), go = (yes) => { r.extracting = yes ? { ex: r.extracts[0], t: 1, last: 6 } : null; T.run(0.3); return says(); };
+    T.begin(2); M[0].down = true; M[0].rest = 30; T.run(0.2); out.stays = says(); out.another = go(true); go(false);
+    M[1].down = true; out.both = go(true); T.run(12); out.once = go(true); go(false); T.emit('up', 0); M[0].down = false; T.run(0.2); out.up = go(true); go(false); M[0].down = true; T.emit('down', 0); out.again = go(true);
+    T.begin(2); M[1].left = true; M[0].down = true; M[0].rest = 30; r.helping = { to: M[0], t: 1, total: 5 }; out.helps = go(true); r.helping = null; out.one = go(true); out.fits = [...document.querySelectorAll('#hud .ln.mt-ln')].every((e) => { const b = e.getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; });
+    T.begin(2); M[1].dead = true; M[0].down = M[0].left = true; out.gone = go(true); T.begin(2); M[1].silent = 4; M[0].down = true; out.silent = go(true); go(false);
+    // his seconds stand still while he is being helped: no alarm then
+    const late = () => [...document.querySelectorAll('#hud .mt-row')][0].className.includes('late') || document.querySelector('#hud .mt-pin').className.includes('late'); T.begin(1); M[0].down = true; M[0].rest = 8; T.run(0.3); out.late = [late()]; r.helping = { to: M[0], t: 1, total: 5 }; T.run(0.3); out.late.push(late()); r.helping = null; T.run(0.3); out.late.push(late());
+    T.begin(1);
+    return out;
+  });
+  ok(n('about to go home: whoever alone could help somebody up is told, once each time'), last.stays === '' && last.another === '' && last.both === 'ナギサを残して脱出すると、助からない,しろくまの友だちを残して脱出すると、助からない' && last.once === '' && last.up === '' && last.again === 'ナギサを残して脱出すると、助からない' && last.helps === '' && last.one === 'ナギサを残して脱出すると、助からない' && last.fits && last.gone === '' && last.silent === last.one, last);
+  ok(n('the last seconds of somebody are an alarm, but not while he is being helped'), last.late.join() === 'true,false,true', last.late);
   ok(n('he goes on alone: told once; what was known of the others is no longer shown, and their list goes'), line.solo[0] === '' && line.solo[1] === false && line.solo[2] === '通信が切れた。ここからは一人で続ける' && line.solo[3] === '通信切れ,通信切れ,通信切れ' && line.solo[4] === false && line.after === null && line.alone.join('|') === '仲間がいなくなった。ここからは一人だ|脱出した,抜けた', line);
 }
 

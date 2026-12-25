@@ -498,7 +498,7 @@ export class Lobby {
 
   view() {
     const t = this.now(), { state, code, note, walk, self: me } = this, line = this.dead || ((this.room || this.lobby).connected() ? 'ok' : this.met ? 'cut' : t - this.opened > NEVER ? 'never' : 'wait');
-    if (state !== 'room') return { state, code, note, about: this.about, line, rooms: state === 'list' ? this.rooms() : [] };
+    if (state !== 'room') return { state, code, note, about: this.about, line, rooms: ['list', 'enter', 'make'].includes(state) ? this.rooms() : [] };
     const crew = this.crew(t), all = this.shown(crew), lead = this.maker(crew), mine = lead === me, map = mine ? this.map : (lead && lead.m) || '', step = this.step(t, crew);
     const trial = mine ? this.trial : !!(lead || this.aim).t, here = (p) => !p.raid && !p.b && t - p.heard < QUIET;
     return {

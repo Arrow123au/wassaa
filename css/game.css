@@ -202,6 +202,7 @@ img, canvas, svg { display: block; }
 .dlg.news-dlg { display: flex; flex-direction: column; width: min(100%, 700px); }
 .news-dlg > * { flex: none; }
 .news { flex: 0 1 auto !important; min-height: 0; overflow: auto; margin: 0 0 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 9px 24px; font-size: 13px; line-height: 1.6; }
+:is(.news, .co-b).more { -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }      /* it goes on (kitui.js fadeOut) */
 .news dt { color: var(--bone); font-weight: 700; }
 .news dd { margin: 0; color: var(--bone-2); }
 @media (max-height: 700px) { .news dt, .news dd { display: inline; } .news dt { margin-right: .7em; } }   /* the heading runs into its text */

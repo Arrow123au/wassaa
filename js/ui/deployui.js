@@ -475,7 +475,7 @@ export const Deploy = {
       if (deploying) return;
       App.sfx('ui_click');
       // He is out of the room when his raid has begun, and not before: he may still think better of it
-      if (inRoom()) App.confirm('部屋を出て、一人で出撃しますか？', '出撃する', 'やめる').then((yes) => { if (yes) setOut(); }); else setOut();
+      if (inRoom()) App.confirm('部屋を出て、一人で出撃しますか？', '出撃する', 'やめる', true).then((yes) => { if (yes) setOut(); }); else setOut();
     }
   },
 };

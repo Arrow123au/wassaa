@@ -21,7 +21,7 @@ import { bodyFigure, partsOfReport } from './bodyview.js';
 import { hours, woundText } from './careui.js';
 import { levelNotice } from './mapui.js';
 import { MINATO, face } from './faceui.js';
-import { seatNo, seatCol, callName } from './matesui.js';
+import { seatNo, seatCol, callName, NOBODY } from './matesui.js';
 import { signalResult } from './signals.js';
 import { skillsResult } from './skillsui.js';
 
@@ -186,7 +186,7 @@ function render(root, arg) {
     '<img class="rs-bg" src="assets/keyart-960.jpg" alt="" decoding="async" draggable="false"><div class="rs-shade"></div>' +
     '<div class="rs-body scroll">' +
       '<header class="rs-head"><span class="rs-en num">' + en + '</span><h1 class="rs-title">' + title + '</h1>' +
-        '<p class="rs-cause">' + esc(causeText(r, kind)) + '</p><p class="rs-sub"><span class="rs-parts">' + sub.map((s) => '<span>' + esc(s) + '</span>').join('') + '</span>' +
+        '<p class="rs-cause">' + esc(causeText(r, kind)) + (kind === 'kia' && r.left ? '<br>' + NOBODY : '') + '</p><p class="rs-sub"><span class="rs-parts">' + sub.map((s) => '<span>' + esc(s) + '</span>').join('') + '</span>' +
         // the bar was half full and he died: the first raids say why
         (kind === 'kia' && !mates && /head|chest/.test(r.how) && p && p.stats.raids <= 3 ? ph('頭か胸のHPが尽きると、|ほかが無事でも死ぬ') : '') + '</p></header>' +
       '<div class="rs-grid' + (mates && ' rs-with') + '"><div class="rs-main"><div class="rs-tiles">' + tiles + '</div>' + (p ? safe(() => xpHTML(p, xp, ap.levelUps || 0), '') + safe(() => skillsResult(ap.skills, kind), '') + woundsHTML(p, kind) : '') +

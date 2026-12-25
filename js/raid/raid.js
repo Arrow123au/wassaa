@@ -82,7 +82,7 @@ export class Raid {
     this.suppress = 0;
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };
     this.deeds = new Deeds(this.profile?.skills);   // what the runner of this screen learns (deeds.js)
-    this.stats = { kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, assists: {}, near: {}, helps: 0, downs: 0, shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, switches: [], killer: null, unlocked: 0, keyed: 0, log: [] };   // log: the player's kills, [faction, class of the gun, head, metres]
+    this.stats = { kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, assists: {}, near: {}, helps: 0, downs: 0, left: false, shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, switches: [], killer: null, unlocked: 0, keyed: 0, log: [] };   // log: the player's kills, [faction, class of the gun, head, metres]
     this._pileId = 1;
 
     // --- extracts & switches
@@ -996,7 +996,7 @@ export class Raid {
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares], rareKept,
       picked: Object.keys(this.picked), log: this.stats.log, skills: this.deeds.result(),
       guns: Object.fromEntries(this.startGuns.map((it) => [it.u, { ...it.p }])),    // what still sits on the guns of the kit, wherever they lie
-      ...(this.co && { party: this.party.length, assists: { ...assists }, near: { ...near }, helps, downs, home }),      // home: how many of the others are out as well
+      ...(this.co && { party: this.party.length, assists: { ...assists }, near: { ...near }, helps, downs, home, left: this.stats.left }),      // home: how many of the others are out as well; left: dead because nobody was there who could have helped (down.js)
     };
     emit('raid_end', { state, result: this.result });
   }
