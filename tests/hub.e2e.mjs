@@ -297,7 +297,7 @@ async function run(width, height, how) {
 
   // which map, every way out of it with what it asks for, go: one view on every map, with and without the row 仲間と歩く, also when the 支給品 box takes its share, and on
   // the phones between the sizes above. The buttons carry all they ever have to: danger, running jobs, a rumour
-  const near = notch ? [[812, 375], [852, 393], [844, 340]] : width === 640 ? [[740, 360], [800, 360], [750, 342]] : width === 360 ? [[375, 667], [360, 780]] : width === 667 ? [[667, 331], [812, 325]] : [];
+  const near = notch ? [[812, 375], [852, 393], [844, 340]] : width === 640 ? [[740, 360], [800, 360], [750, 342], [693, 360]] : width === 360 ? [[375, 667], [360, 780]] : width === 667 ? [[667, 331], [812, 325], [640, 340], [692, 320]] : [];
   for (const [w, h] of [...near, [width, height]]) {
     await page.setViewportSize({ width: w, height: h });
     const S = await look(async () => {

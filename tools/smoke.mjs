@@ -27,7 +27,7 @@ if (opt.shots) fs.mkdirSync(shotsDir, { recursive: true });
 // Every destination after the port, read from the data: the ride its switch calls, and its complete job list (extraction jobs + 霧中通信).
 const TOURS = Object.entries(MAPS).filter(([, m]) => m.minLevel > 1).sort((a, b) => a[1].minLevel - b[1].minLevel).map(([map, m]) => {
   const jobs = ALL_TASKS.filter((t) => t.goal.map === map), ride = m.extracts.find((e) => e.kind === 'switch');
-  return { map, name: m.name, level: m.minLevel, sw: m.switches[0].name, ride: ride.id, delay: ride.delay, exits: m.extracts.length,
+  return { map, name: m.name, level: m.minLevel, sw: m.switches.length === 1 ? m.switches[0].name : '制御盤', ride: ride.id, delay: ride.delay, exits: m.extracts.length,
     calls: m.extracts.filter((e) => e.kind === 'switch').map((e) => e.name + m.switches.find((s) => s.id === e.switchId).name + 'を起動後' + e.delay + '秒'),
     power: jobs.find((t) => t.goal.type === 'switch').id, home: jobs.find((t) => t.goal.type === 'extract_via' && t.goal.extract === ride.id).id, jobs: jobs.map((t) => t.id) };
 });
