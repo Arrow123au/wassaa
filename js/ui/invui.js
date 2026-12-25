@@ -2116,7 +2116,6 @@ class Session {
 
   /** Execute a drop. Returns true on success. */
   applyDrop(d) {
-    if (this.mode === 'raid' && this.loot !== this.raid.looting) return false;   // closed between the last frame and pointerup
     const it = d.it;
     const loc = this.locate(it);
     if (!loc || loc.kind !== d.loc.kind || (loc.kind === 'slot' ? loc.slot !== d.loc.slot : loc.grid !== d.loc.grid)) return false;
@@ -2595,6 +2594,7 @@ function endDrag(commit) {
   drag = null;
   if (d.raf) cancelAnimationFrame(d.raf);
   const s = d.s;
+  if (s.mode === 'raid' && s.loot !== s.raid.looting) commit = false;   // closed between the last frame and pointerup
   rotBtn.classList.remove('on');
   let ok = false;
   if (commit && d.target) {
