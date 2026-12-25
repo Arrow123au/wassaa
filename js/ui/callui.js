@@ -232,16 +232,18 @@ Object.assign(hands, {
     if (!hands.field) return;                    // closed under this finger: another one has said it, or the line is cut
     const b = button();
     openT = 0;
-    if (!over && !again && Math.hypot(x - b.x, y - b.y) <= b.r + 4) return;       // still on the button, even where a word lies over it
+    if (!over && Math.hypot(x - b.x, y - b.y) <= b.r + 4) return;       // still on the button, even where a word lies over it
     over = true;
     const i = wordAt(x, y);
     if (i !== choice && i >= 0) Input.haptic('tick');
     choose(i);
   },
   drop(x, y) {
-    if (!hands.field) return;
-    if (over) { hands.slide(x, y); if (choice >= 0 ? say(ROUND[choice]) : true) shut(); } else if (again) shut();
+    let said = false;
+    if (!hands.field) return said;
+    if (over) { hands.slide(x, y); said = choice >= 0 && say(ROUND[choice]); if (said || choice < 0) shut(); } else if (again) shut();
     openT = OPEN; over = true; choose(-1);       // (whoever comes now comes down on a word; one that came too early may be tried again)
+    return said;
   },
   hold() { if (canCall(raid)) { held = now(); shut(); } else Input.haptic('error'); },
   release() {
@@ -291,7 +293,7 @@ function leave(a, kind, x, y) {
   if (kind !== HELP) {      // whoever asks for help has a pin and a dot of his own already: they get the sign
     m.pin = Mates.addPin(m.spot, sign, col);
     m.dot = div('ca-dot', '<div>' + sign + '</div>'); m.dot.style.setProperty('--seat', col);
-    env.view.firstChild.after(m.dot);           // on the chart itself, below everybody who is on it
+    (marks.findLast((o) => o.dot)?.dot || env.view.firstChild).after(m.dot);      // on the chart itself, over the older ones and below everybody who is on it
   } else if (!me) Mates.sos(a, true);
   marks.push(m);
 }
@@ -315,9 +317,9 @@ function age(dt) {
 
 /** How much a sign at (x, y) would cover of what matters more, 0: nothing. */
 function costAt(m, x, y, cam) {
-  const p = raid.player, mouse = Input.state.mouse, z = cam.zoom;
-  if (x < R || y < R || x > cam.vw - R || y > cam.vh - R) return 9;
-  if (env.control(x, y, R, R) || env.words(x, y, R, R)) return 6;
+  const p = raid.player, mouse = Input.state.mouse, z = cam.zoom, { sL, sR } = env.free;
+  if (x < Math.max(0, sL) + R || y < R || x > Math.min(cam.vw, sR) - R || y > cam.vh - R) return 9;      // (nor under the camera of a phone on its side)
+  if (env.control(x, y, R, R) || env.words(x, y, R, R) || env.hidden(x, y, R, R)) return 6;
   if (Mates.covers(x, y, R, R)) return 5;
   if (mouse.active && Math.abs(lay(mouse.x) - x) < R + 18 && Math.abs(lay(mouse.y) - y) < R + 18) return 4;
   if (Math.hypot((p.x - cam.x) * z + cam.vw / 2 - x, (p.y - cam.y) * z + cam.vh / 2 - y) < R + 15 * z) return 3;
@@ -391,7 +393,7 @@ function rows() {
 export const Calls = {
   /**
    * A raid with others in it begins, after Mates. e: what the HUD lends, as there, and { modal (the element of the dialogs), solid(x, y, hw, hh): how much is there that the field must not cover,
-   * aside(x, y, hw, hh): … and what it rather should not: how many of these, said(seat, cls, picture, html): the line of what he said last, feed: the element these lines stand in,
+   * aside(x, y, hw, hh): … and what it rather should not: how many of these, hidden(x, y, hw, hh): is there a card that a sign would lie under, said(seat, cls, picture, html): the line of what he said last, feed: the element these lines stand in,
    * underFeed(actor): is he drawn under them }.
    */
   begin(r, e) {
@@ -430,7 +432,8 @@ export const Calls = {
     if (hands.field && openT > 0 && (openT -= dt) <= 0) shut();
     if (hands.field || hands.ring) {
       const { vw, vh } = env.camera(raid);
-      if (vw !== picW || vh !== picH) layWords();          // the phone has been turned, and the new picture has been drawn once: there they go where they belong, not over a stick nor out of it
+      // the phone has been turned, and the new picture has been drawn once: there they go where they belong, not over a stick nor out of it; and under a finger that was on them may lie another word now
+      if (vw !== picW || vh !== picH) { if (hands.field && over && !openT) shut(); else layWords(); }
       el.box.classList.toggle('wait', wait > 0); seeThrough();
     }
     Input.setButton('call', { enabled: can && wait <= 0, active: hands.field });

@@ -29,10 +29,16 @@ const listen = (p, name) => { p.setDefaultTimeout(15000); p.on('pageerror', (e) 
 /** The channel of the stand-in for the room goes through this process: each of them has a browser context, and with that a save, of his own. */
 const JOIN = `(() => { const l = [], B = window.BroadcastChannel; window.__hear = (m) => { for (const f of l) f({ data: m }); };
   window.BroadcastChannel = function (n) { return n === 'fakeroom' ? { postMessage: (m) => window.__post(m), addEventListener: (t, f) => l.push(f) } : new B(n); }; })();`;
+/** A phone that is put away: its page has no frames any more, and when it is back s seconds of the day have gone by which none of its other clocks knows of. */
+const SLEEP = `(() => {
+  const { now } = Date, raf = window.requestAnimationFrame.bind(window), hide = (v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }; let on = 0, held = null;
+  Date.now = () => now() + on; window.requestAnimationFrame = (f) => (held ? (held.push(f), 0) : raf(f));
+  window.__away = () => { hide(true); held = []; }; window.__back = (s) => { on += s * 1000; const l = held; held = null; hide(false); l.forEach(raf); };
+})();`;
 async function open(name, o) {
   const ctx = await browser.newContext(o), p = await ctx.newPage(); listen(p, name);
   await ctx.exposeBinding('__post', (from, m) => { for (const q of pages) if (q !== p) q.evaluate((m) => window.__hear?.(m), m).catch(() => {}); });
-  await ctx.addInitScript({ content: JOIN + inBrowser({ latency: 90, jitter: 15 }) });
+  await ctx.addInitScript({ content: SLEEP + JOIN + inBrowser({ latency: 90, jitter: 15 }) });
   await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
   await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub');
   pages.push(p);
@@ -201,14 +207,15 @@ check(ways.every(([most, , word, kind]) => most < 0.05 && word === 'ありがと
 await b.evaluate((T) => { const { player: p, party } = window.__fog.G.raid, m = party.find((q) => q.remote); Object.assign(p, { x: m.x + 6 * T, y: m.y, vx: 0, vy: 0 }); }, T);      // well within his sight, however far he has walked meanwhile
 await lean(2, -0.9, 0); await wait(b, () => window.__fog.G.raid.party.find((q) => q.remote).seenByPlayer); await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['行こう']); await said(0); await wait(b, () => document.querySelector('.mt-tag.says q')); B = await now(b); const t0 = Date.now(); await shots('at-his-name'); await wait(b, () => !document.querySelector('.mt-tag.says q')); const stood = Date.now() - t0; await lean(2, 0, 0);
 check(B.says.join() === '行こう' && stood > 1200 && stood < 5000, 'as long as he can be seen the word stands at his name, for two and a half seconds', [B.says, stood]);
+await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['ここへ']); await said(0);
 await a.evaluate(async () => { const { Calls } = await import('/js/ui/callui.js'), { chart } = Calls; Calls.chart = function (...q) { window.__chart = q; return chart.apply(this, q); }; window.__fog.HUD.toggleMap(window.__fog.G.raid); });
-await ready(b); await brief(); await said(1); await wait(a, () => document.querySelector('.ca-dot')); await rest(700); await shots('chart');
+await ready(b); await brief(); await said(1); await wait(a, () => document.querySelectorAll('.ca-dot').length > 1); await rest(700); await shots('chart');
 const chart = await a.evaluate(() => {
-  const H = window.__fog.HUD, [k, ox, oy, bw] = window.__chart, m = H._dbg().calls.marks.filter((q) => q.pin !== undefined && q.kind !== 4).reverse(), v = document.querySelector('.hm-view').getBoundingClientRect(), near = (n, x, y) => Math.abs(n.at[0] - x) < n.w / 2 + 11 && Math.abs(n.at[1] - y) < n.h / 2 + 11;
+  const H = window.__fog.HUD, [k, ox, oy, bw] = window.__chart, m = H._dbg().calls.marks.filter((q) => q.pin !== undefined && q.kind !== 4), v = document.querySelector('.hm-view').getBoundingClientRect(), near = (n, x, y) => Math.abs(n.at[0] - x) < n.w / 2 + 11 && Math.abs(n.at[1] - y) < n.h / 2 + 11;
   return { marks: m.length, off: [...document.querySelectorAll('.ca-dot')].map((e, i) => { const q = e.firstElementChild.getBoundingClientRect(); return Math.round(Math.hypot(q.x + 12 - v.x - Math.max(13, Math.min(bw - 13, ox + m[i].x * k)), Math.abs(q.y + 12 - v.y - oy - m[i].y * k) - 18)); }), names: H._chart().names.filter((n) => n.at).length, under: H._chart().names.filter((n) => n.at && m.some((q) => near(n, q.x * k, q.y * k - 18))).map((n) => n.text) };
 });
 await a.evaluate(() => { window.__fog.HUD.toggleMap(window.__fog.G.raid); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });      // (a finger that comes down in the very moment in which the map goes counts for nothing, on any button)
-check(chart.marks > 0 && chart.off.length === chart.marks && chart.off.every((d) => d <= 2) && chart.names > 2 && !chart.under.length, 'on the chart the sign stands over its place, and no name lies under it', chart);
+check(chart.marks > 1 && chart.off.length === chart.marks && chart.off.every((d) => d <= 2) && chart.names > 2 && !chart.under.length, 'on the chart every sign stands over its place, the newest on top of the others, and no name lies under one', chart);
 
 // ------------------------------------------------------------------ whoever is switched off in the menu
 await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['ここへ']); const went = await said(0), stands = (await now(b)).marks.filter((m) => m.no === 1).length; await b.mouse.move(700, 300); await b.mouse.move(720, 310); await wait(b, () => !window.__fog.Input.state.pad); await b.keyboard.press('KeyP'); await wait(b, () => document.querySelector('#modal.on .ca-hush button')); await rest(450); const row = await b.evaluate(() => [...document.querySelectorAll('.ca-hush .st-row')].map((e) => e.innerText.replace(/\s+/g, '')).join()); await b.locator('.ca-hush button').click(); await rest(200); const off = await b.locator('.ca-hush button').getAttribute('aria-checked'), gone = (await now(b)).marks.filter((m) => m.no === 1).length; await shots('menu'); await b.keyboard.press('Escape'); await wait(b, () => !document.querySelector('#modal.on'));
@@ -220,6 +227,13 @@ await press(9); await wait(b, () => document.querySelector('#modal.on .ca-hush b
 await press(0); const back = await b.locator('.ca-hush button').getAttribute('aria-checked'); await shots('menu-pad'); await press(1); await wait(b, () => !document.querySelector('#modal.on'));
 await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['了解']); const [, again] = await said(0);
 check(back === 'true' && again.kind === 6, 'the controller reaches the switch as well, and from then on he is heard again', [back, ups, again]);
+
+// ------------------------------------------------------------------ the phone is put away for a quarter of a minute
+await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['ここへ']); await said(0); await ready(b); await V(true); await opened(b, 'ring'); await b.keyboard.press('Digit1'); await V(false); await said(1); await rest(200); const before = await now(a);
+await a.evaluate(() => window.__away()); await ready(b); await V(true); await opened(b, 'ring'); await b.keyboard.press('Digit4'); await V(false); await rest(600); const asleep = await kinds(a, 1);
+await a.evaluate(() => window.__back(15)); const [late] = await said(1); await rest(200); A = await now(a); B = await now(b); await shots('back');
+check([before, B].every((s) => s.marks.some((m) => m.no === 1) && s.marks.some((m) => m.kind === 1)) && !A.marks.some((m) => m.no === 1 || m.kind === 1) && !A.lines.some((l) => l.startsWith('1')), 'what was called before it is as old there as it is for the others: neither mark nor line is left', [before.marks.length, before.lines, A.marks, A.lines, B.marks.length, B.lines]);
+check(late.kind === 5 && asleep.length < (await kinds(a, 1)).length && A.marks.some((m) => m.no === 2 && m.kind === 5 && m.left > 6) && A.lines.join() === '2ナギサ：物資がある', 'and what somebody has called just before it was back is new there: heard, and its line and its mark stand', [late, asleep, A.marks, A.lines]);
 
 // ------------------------------------------------------------------ nothing is left of it when the raid is over
 const left = () => [document.querySelectorAll('[class*="ca-"], .tc-btn-call').length, !!window.__fog.Input.getLayout().buttons.call, document.body.classList.contains('calling')].join();
@@ -248,9 +262,24 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
     return null;
   });
   const q = await p.evaluate(() => { const { x, y } = window.__fog.Input.getLayout().buttons.call; return [x, y]; });
-  await tap(...q); await opened(p, 'field'); const at = await both(), s0 = await state(); await tap(at?.x ?? 0, at?.y ?? 0); const s1 = await state(); await rest(1700);
+  await tap(...q); await opened(p, 'field'); const at = await both(), s0 = await state(); await rest(450); await tap(at?.x ?? 0, at?.y ?? 0); const s1 = await state(); await rest(1700);
   await tap(at?.x ?? 0, at?.y ?? 0); await opened(p, 'field'); const s2 = await state();
   check(!!at && s0 === '/field' && s1 === [1, 4, 0, 5, 7, 6, 3, 2][at.no] + '/' && s2 === s1 + 'field', 'where the picture is so low that a word lies over the button: let go on it, the words stay; a tap on that word says it; and shut, it is the button again', [at, s0, s1, s2]);
+  // two taps in a hurry are one: nobody has read a word by then; and once a word has been said, what lay under it is not meant
+  const lower = await p.evaluate(() => { const F = window.__fog, B = F.Input.getLayout().buttons; return F.HUD._dbg().calls.words.map((c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2, word: c.word })).find((w) => ['map', 'inventory'].some((k) => Math.hypot(B[k].x - w.x, B[k].y - w.y) < B[k].r)); });
+  await p.evaluate(() => { window.__downs = []; addEventListener('pointerdown', (e) => window.__downs.push(e.timeStamp), true); });
+  const twice = async (o, before = async () => {}) => {
+    for (let i = 0; i < 8; i++) {
+      await tap(30, 200); await wait(p, () => { const C = window.__fog.HUD._dbg().calls; return !C.open && C.wait <= 0; }); await before(); await p.evaluate(() => { window.__downs = []; window.__kinds = []; });
+      const down = { type: 'touchStart', touchPoints: [{ x: o.x, y: o.y }] }, up = { type: 'touchEnd', touchPoints: [] }; for (const e of [down, up, down, { type: 'touchMove', touchPoints: [{ x: o.x - 3, y: o.y + 2 }] }, up]) await s.send('Input.dispatchTouchEvent', e);
+      await rest(250); const [t0, t1] = await p.evaluate(() => window.__downs); if (t1 - t0 < 300) return [Math.round(t1 - t0), await state(), await p.evaluate(() => window.__fog.HUD.mapOpen() || window.__fog.InvUI.isOpen())];       // (a busy machine takes longer: then once more)
+    }
+    return null;
+  };
+  const hasty = at && await twice(at);
+  check(hasty && hasty[1] === '/' && !hasty[2], 'two taps on the button in a hurry open the words and shut them, also where a word lies over it: nothing is said', hasty);
+  const hurried = lower && await twice(lower, async () => { await tap(...q); await opened(p, 'field'); await rest(450); });
+  check(hurried && /^\d\/$/.test(hurried[1]) && !hurried[2], 'and two on a word say it once and do not press the button that lay under it', [lower, hurried]);
   await inTheOpen(p); await p.evaluate(async () => {
     const F = window.__fog, r = F.G.raid, { emit } = await import('/js/core/events.js'), m = r.party.find((o) => o.remote), foe = r.actors.find((o) => o.kind !== 'player' && !o.dead); r.actors = r.actors.filter((o) => o.kind === 'player' || o === foe); r.quiet = 1e9;
     window.__call = () => emit('call', { a: m, kind: 2, x: m.x, y: m.y }); window.__call(); Object.assign(m, { x: r.player.x + 200, y: r.player.y + 100 }); for (let i = 0; i < 100 && F.HUD._dbg().introOn; i++) F.HUD.update(r, 0.1);
@@ -261,6 +290,48 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
   });
   const glass = [await wait(p, (on) => window.__glass(on), true), await wait(p, (on) => window.__glass(on), false), await wait(p, (on) => window.__glass(on), true)];
   check(glass.every(Boolean), 'on so low a picture the lines run down its middle above me: whoever is drawn under one of them shines through it', glass);
+  const hid = await p.evaluate(async () => {      // two marks at every place along the upper and the lower edge of the free picture
+    const { emit } = await import('/js/core/events.js'), F = window.__fog, r = F.G.raid, m = r.party.find((o) => o.remote), l = []; r.actors = r.actors.filter((o) => o.kind === 'player'); Object.assign(m, { x: r.player.x + 3000, y: r.player.y });
+    for (const y of [116, 124, 236, 248]) for (let x = 20; x < 560; x += 18) {
+      const c = r.cam; for (const kind of [0, 5]) emit('call', { a: m, kind, x: c.x + (x - c.vw / 2) / c.zoom, y: c.y + (y - c.vh / 2) / c.zoom }); for (let i = 0; i < 2; i++) await new Promise((q) => requestAnimationFrame(q));
+      const boxes = ['.hud-st', '.hud-wp'].map((q) => document.querySelector(q).getBoundingClientRect());
+      for (const o of F.HUD._dbg().calls.marks) if (o.on && !o.dim) for (const b of boxes) if (Math.min(o.at[0] + 17, b.right) - Math.max(o.at[0] - 17, b.left) > 3 && Math.min(o.at[1] + 17, b.bottom) - Math.max(o.at[1] - 17, b.top) > 3) l.push([x, y, ...o.at]);
+    }
+    return l;
+  });
+  check(!hid.length, 'no sign in the world lies under the card of my state or of my gun, where nobody could read it', [hid.length, hid.slice(0, 6)]);
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ a raid begins with all of them side by side, and all of them call
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), p = await ctx.newPage(); listen(p, 'together'); await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=4'); await inTheOpen(p);
+  const heap = await p.evaluate(async () => {
+    const { emit } = await import('/js/core/events.js'), F = window.__fog, r = F.G.raid, me = r.player, others = r.party.filter((a) => a.remote), rest = (ms) => new Promise((q) => setTimeout(q, ms)), out = [], from = [[0, 0], [0, -1], [1, 0], [0, 1]], row = [[0, 0], [0, -1], [1, 0], [-1, 0]];
+    r.actors = r.actors.filter((o) => o.kind === 'player'); r.quiet = 1e9; for (let i = 0; i < 100 && F.HUD._dbg().introOn; i++) F.HUD.update(r, 0.1);
+    for (const as of [from, row]) for (let i = 0; i < 4; i++) {      // what each of the four sees
+      as.filter((o, k) => k !== i).forEach(([x, y], k) => Object.assign(others[k], { x: me.x + (x - as[i][0]) * 32, y: me.y + (y - as[i][1]) * 32 })); await rest(900);
+      others.forEach((a, k) => emit('call', { a, kind: [3, 6, 7][k], x: a.x, y: a.y })); await rest(400);
+      const parts = [...document.querySelectorAll('.mt-tag')].filter((t) => +getComputedStyle(t).opacity > 0.1).flatMap((t) => [...t.querySelectorAll('.mt-n, span, q')].map((e) => ({ t, e, q: e.tagName === 'Q', b: e.getBoundingClientRect() }))).filter((o) => o.b.width), words = parts.filter((o) => o.q);
+      const under = (w, o) => Math.min(w.b.right, o.b.right) - Math.max(w.b.left, o.b.left) > 3 && Math.min(w.b.bottom, o.b.bottom) - Math.max(w.b.top, o.b.top) > 3;
+      out.push([words.length, ...words.flatMap((w) => parts.filter((o) => o.t !== w.t && under(w, o)).map((o) => w.e.textContent + ' / ' + o.e.textContent))]); await rest(2500);
+    }
+    return out;
+  });
+  check(heap.every((l) => l.length === 1) && heap.every((l) => l[0] > 0), `${width}x${height}: they stand side by side and all of them call: no word at a name lies on another, nor on a name or a number`, heap);
+  if (width > height) {      // the same phone with a camera in its glass: at one side it takes 48 of the 59 px that the browser asks to leave free at both
+    await p.evaluate(() => { for (const [k, v] of [['l', 59], ['r', 59], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, v + 'px'); document.head.appendChild(document.createElement('style')).textContent = '.tc-probe { padding: 0 59px 21px !important; }'; dispatchEvent(new Event('resize')); }); await rest(400);
+    const lost = await p.evaluate(async () => {
+      const { emit } = await import('/js/core/events.js'), F = window.__fog, r = F.G.raid, a = r.party.find((o) => o.remote), out = []; let n = 0; for (const o of r.party) if (o.remote) Object.assign(o, { x: r.player.x + 3000, y: r.player.y });
+      for (const x of [62, 70, 78, 86, innerWidth - 62, innerWidth - 70, innerWidth - 78, innerWidth - 86]) for (let y = 104; y < 300; y += 13) {
+        const c = r.cam; emit('call', { a, kind: 0, x: c.x + (x - c.vw / 2) / c.zoom, y: c.y + (y - c.vh / 2) / c.zoom }); for (let i = 0; i < 2; i++) await new Promise((q) => requestAnimationFrame(q));
+        const o = F.HUD._dbg().calls.marks.find((m) => m.on); if (o) n++;
+        if (o && Math.abs(o.at[1] - innerHeight / 2) < 63 + 14 && Math.min(o.at[0], innerWidth - o.at[0]) < 48 + 14) out.push([x, y, ...o.at]);
+      }
+      return { n, out };
+    });
+    check(lost.n > 60 && !lost.out.length, 'and none of their signs in the world lies under the camera of the phone, at whichever side it is', [lost.n, lost.out.length, lost.out.slice(0, 6)]);
+  }
   await ctx.close();
 }
 
@@ -281,6 +352,11 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
     turned.push([as, width, is.open === as && is.inside && is.free, Math.max(...is.at.map((v, i) => Math.abs(v - anew.at[i])))]);
   }
   check(turned.length === 4 && turned.every(([, , ok, off]) => ok && off <= 8), 'the phone is turned while the words are open: they lie in the new picture where they would if they were opened there, none outside it or over a stick', turned);
+  await finger('touchStart'); await finger('touchEnd'); await rest(100); await show('field');      // (the first touch after the keys brings the buttons back)
+  const state = () => p.evaluate(() => { const { open, choice, marks } = window.__fog.HUD._dbg().calls; return [open, choice, marks.length].join(); }), foe = await p.evaluate(() => { const c = window.__fog.HUD._dbg().calls.words[0]; return { x: c.x + c.w / 2, y: c.y + c.h / 2 }; });
+  await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [foe] }); await rest(100); const on = await state(); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForFunction(() => window.__fog.G.raid.cam.vw === 390); await rest(100); const held = await state();
+  await finger('touchEnd'); await rest(100); const gone = await state(); await finger('touchStart'); const anew = await opened(p, 'field'); await finger('touchEnd');
+  check(on === 'field,敵だ,0' && held === ',,0' && gone === ',,0' && anew, 'turned with a finger on a word: they close and nothing is said, for another word may lie under it now; and the button opens them as ever', [on, held, gone, anew]);
   await ctx.close();
 }
 
