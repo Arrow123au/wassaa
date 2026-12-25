@@ -23,6 +23,8 @@ import { newsDue, showNews } from './news.js';
 import { hideoutBadge } from './hideoutui.js';
 import { signalTitle } from './signals.js';
 import { watchRoom } from './room.js';
+import { readyInvite } from './inviteui.js';
+import { keepStore } from './homeui.js';
 
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
@@ -411,7 +413,7 @@ export const Screens = {
     if (name !== 'hub') unmountStash();
     if (name !== 'result') Result.leave();
     if (name === 'title') updateCloud();
-    else if (name === 'hub') { updateCloud(); safe(() => showHub(arg)); offerNews(); }
+    else if (name === 'hub') { updateCloud(); readyInvite(); keepStore(G.profile); safe(() => showHub(arg)); offerNews(); }
     else if (name === 'result') safe(() => Result.render(R.result, arg));
   },
 

@@ -15,6 +15,7 @@ import { CALM, RATE } from '../net/link.js';
 import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
 import { joinNamed, lineThere, openLobby } from '../net/room.js';
 import { modalOpen, noTwin, ph, tx } from './dialog.js';
+import { inviteLine, pressInvite } from './inviteui.js';
 import { isTouch, memo, setHTML, sheet, svg } from './kitui.js';
 
 const BEAT = 250, TWICE = 400, SLOW = 8000;                      // ms: a look at the others; the second half of a double tap is no change of mind; the platform takes its time over the line
@@ -130,6 +131,7 @@ function press(b, sheet, e) {
   const act = b.dataset.act, field = (f) => s.root.querySelector('[data-f="' + f + '"]'), t = clock();
   if (!lobby) return;
   if (act === 'copy') { App.sfx('ui_click'); invite(lobby.code); return; }
+  if (act === 'invite') { pressInvite(); return; }
   if (t - pressed < TWICE && !b.dataset.slip && AFTER[act]?.includes(before)) return;
   pressed = t; before = act;
   const was = lobby.state + leaving;
@@ -254,7 +256,7 @@ const TITLE = '<h3 class="dlg-title">' + ph('仲間と歩く') + '</h3>';
 const FRAME = {
   wait: () => TITLE + '<div class="co-bar" role="status"></div><div class="dlg-row"><button class="btn" type="button" data-close>閉じる</button></div>',
   list: () => TITLE + '<p class="dlg-sub">' + tx('最大4人で同じマップを歩く。試し歩きなので、敵は襲わず、撃っても効かない。装備は減らず、品も持ち帰れない。') + '</p><div class="co-top" role="status"></div>' +
-    '<div class="co-b scroll" data-sk="co"><section class="co-open"><h4>' + ph('開いている部屋') + '</h4><div class="co-rooms"></div></section><section class="co-in">' +
+    '<div class="co-b scroll" data-sk="co"><section class="co-open"><div class="iv-line" role="status"></div><h4>' + ph('開いている部屋') + '</h4><div class="co-rooms"></div></section><section class="co-in">' +
     '<label for="co-code">' + ph('部屋のコード') + '</label><div><input id="co-code" data-f="code" type="text" maxlength="200" placeholder="4文字" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn" type="button" data-act="code">入る</button></div>' +
     '<label for="co-name">' + ph('呼び名') + '</label><div><input id="co-name" data-f="name" type="text" maxlength="16" value="' + esc(callSign()) + '" placeholder="' + NAMELESS + '" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div><small>' + ph('仲間に見える名前。|8文字まで') + '</small>' +
     '</section></div><div class="dlg-row"></div>',
@@ -262,7 +264,7 @@ const FRAME = {
 };
 const PARTS = {
   wait: { '.co-bar': () => (barred ? tx('この開き方では使えない。このゲームの持ち主に招待してもらい、claude.ai にログインして開く。') : ph('つないでいる…') + (late ? '<br>' + tx('時間がかかっている。claude.ai にログインしているか、招待されて開いたかを確かめる。') : '')) },
-  list: { '.co-top': topHTML, '.co-rooms': roomsHTML, '.dlg-row': listFoot },
+  list: { '.co-top': topHTML, '.iv-line': inviteLine, '.co-rooms': roomsHTML, '.dlg-row': listFoot },
   room: { '.co-h': headHTML, '.co-top': topHTML, '.co-walk': (v) => (v.walk ? walkHTML(v.walk) : ''), '.co-places': (v) => Array.from({ length: MOST }, (_, i) => placeHTML(v.places[i])).join(''), '.co-to': targetHTML, '.co-foot': footHTML, '.co-step': stepHTML, '.dlg-row': roomFoot },
 };
 const button = (act, text, cls = '', off = false, more = '') => '<button class="btn' + (cls && ' ' + cls) + '" type="button" data-act="' + act + '"' + (off ? ' disabled' : '') + more + '>' + text + '</button>';
