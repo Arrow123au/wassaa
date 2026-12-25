@@ -288,6 +288,25 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
   await ctx.close();
 }
 
+// ------------------------------------------------------------------ a raid begins with all of them side by side, and all of them call
+for (const [width, height] of [[390, 844], [844, 390]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true }), p = await ctx.newPage(); listen(p, 'together'); await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=4'); await inTheOpen(p);
+  const heap = await p.evaluate(async () => {
+    const { emit } = await import('/js/core/events.js'), F = window.__fog, r = F.G.raid, me = r.player, others = r.party.filter((a) => a.remote), rest = (ms) => new Promise((q) => setTimeout(q, ms)), out = [], from = [[0, 0], [0, -1], [1, 0], [0, 1]], row = [[0, 0], [0, -1], [1, 0], [-1, 0]];
+    r.actors = r.actors.filter((o) => o.kind === 'player'); r.quiet = 1e9; for (let i = 0; i < 100 && F.HUD._dbg().introOn; i++) F.HUD.update(r, 0.1);
+    for (const as of [from, row]) for (let i = 0; i < 4; i++) {      // what each of the four sees
+      as.filter((o, k) => k !== i).forEach(([x, y], k) => Object.assign(others[k], { x: me.x + (x - as[i][0]) * 32, y: me.y + (y - as[i][1]) * 32 })); await rest(900);
+      others.forEach((a, k) => emit('call', { a, kind: [3, 6, 7][k], x: a.x, y: a.y })); await rest(400);
+      const parts = [...document.querySelectorAll('.mt-tag')].filter((t) => +getComputedStyle(t).opacity > 0.1).flatMap((t) => [...t.querySelectorAll('.mt-n, span, q')].map((e) => ({ t, e, q: e.tagName === 'Q', b: e.getBoundingClientRect() }))).filter((o) => o.b.width), words = parts.filter((o) => o.q);
+      const under = (w, o) => Math.min(w.b.right, o.b.right) - Math.max(w.b.left, o.b.left) > 3 && Math.min(w.b.bottom, o.b.bottom) - Math.max(w.b.top, o.b.top) > 3;
+      out.push([words.length, ...words.flatMap((w) => parts.filter((o) => o.t !== w.t && under(w, o)).map((o) => w.e.textContent + ' / ' + o.e.textContent))]); await rest(2500);
+    }
+    return out;
+  });
+  check(heap.every((l) => l.length === 1) && heap.every((l) => l[0] > 0), `${width}x${height}: they stand side by side and all of them call: no word at a name lies on another, nor on a name or a number`, heap);
+  await ctx.close();
+}
+
 // ------------------------------------------------------------------ the phone is turned while the words are open
 {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), p = await ctx.newPage(), s = await ctx.newCDPSession(p), turned = []; listen(p, 'turned');

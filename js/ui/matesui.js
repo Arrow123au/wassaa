@@ -95,7 +95,7 @@ function pinOf(a, face, col) {
 function mateOf(a) {
   const m = { ...pinOf(a, badge(a), seatCol(a)), quit: false, told: {}, done: new Set(), st: null, hp: -1, low: null, d: -1, rot: -1, nick: '',
     rest: -1, late: null, wide: 0, tagName: null, tagUp: true, tagDx: 0, tagOff: false, tagPale: null, tagDown: null, tagX: 0, tagY: 0, muteT: 0, shown: 0, earT: 0, earX: 0, earY: 0,
-    sayT: 0, sayW: 0, sayUp: null, sayOn: false, dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
+    sayT: 0, sayW: 0, sayOff: 0, sayUp: null, sayOn: false, dotOn: null, dotEdge: null, dotK: null, dx: 0, dy: 0 };
   m.row = div('mt-row', badge(a) + '<span class="mt-name"></span><span class="mt-say"></span><span class="mt-hp"><i></i></span>' +
     '<span class="mt-way"><i>' + env.svg(ARROW, 'f') + '</i><b></b></span>');
   m.name = m.row.children[1]; m.say = m.row.children[2]; m.bar = m.row.querySelector('.mt-hp > i'); m.arr = m.row.querySelector('.mt-way > i'); m.way = m.row.querySelector('.mt-way > b');
@@ -366,7 +366,7 @@ function updatePin(m, p, cam, live, dt) {
 }
 
 /* ------------------------------------------------------------------------------------------------ tags at the figures */
-const TAG_H = 9, SAID = 19;                               // half the height of a tag; px from its middle to that of the word he has called, on the side away from him
+const TAG_H = 9, SAID = 19, SAID_H = 22;                  // half the height of a tag; px from its middle to that of the word he has called, on the side away from him; the height of such a word
 const body = (a) => (a.down ? 34 : 21);                   // px of the world a figure takes up to every side of him; on the ground it is the ring of his time (render.js)
 const tagged = (m) => (m.a.seenByPlayer || m.a.down) && !gone(m.a);
 /** px of the world from him to the middle of his tag: beside the figure, or, where no eye reaches it, on the very spot. */
@@ -437,6 +437,23 @@ function inTheWay(x, y, hw) {
   return env.control(x, y, hw, TAG_H) || env.words(x, y, hw, TAG_H) || onSomebody(x, y, hw, TAG_H, foeN);
 }
 
+const wordY = (m, off = m.sayOff) => m.tagY + (m.tagUp ? -1 : 1) * (SAID + off);
+/** px by which his word stands farther off than right at his tag, so that it lies on no number, name or word of the others: a raid begins with all of them side by side, and then the words lie one beyond the other. */
+function sayOffOf(m) {
+  let off = 0, more = 1;
+  for (let n = 0; n < 8 && more > 0; n++, off += more) {
+    const y = wordY(m, off), beyond = (at, h) => (Math.abs(at - y) < h ? (m.tagUp ? y - at : at - y) + h : 0);
+    more = 0;
+    for (const o of mates) {
+      if (o === m || !o.shown) continue;
+      const dx = Math.abs(o.tagX - m.tagX) - m.sayW;
+      if (dx < wideOf(o, !o.tagName)) more = Math.max(more, beyond(o.tagY, SAID + 1));
+      if (o.sayOn && dx < o.sayW) more = Math.max(more, beyond(wordY(o), SAID_H));
+    }
+  }
+  return off;
+}
+
 /**
  * After each drawn frame, with the camera that drew it: a tag sits still on its figure. Beyond the sight the number stands alone, and only where
  * something gives him away: his own lamp or a light that falls on him, or for a moment the place where he was heard. Where somebody lies on the ground is always known.
@@ -464,7 +481,9 @@ function drawn() {
       if (word !== m.tagName) { m.tagName = word; m.tag.classList.toggle('word', word); }
       if (light !== m.tagPale) { m.tagPale = light; m.tag.classList.toggle('pale', light); }
       if (down !== m.tagDown) { m.tagDown = down; m.tag.classList.toggle('down', down); }
-      const says = plain && m.sayT > 0 && !inTheWay(sx, sy + (m.tagUp ? -SAID : SAID), m.sayW);
+      const called = plain && m.sayT > 0, by = called ? sayOffOf(m) : 0;
+      if (by !== m.sayOff) { m.sayOff = by; m.tagQ.style.margin = by + 'px 0'; }
+      const says = called && !inTheWay(sx, wordY(m), m.sayW);
       if (says !== m.sayOn) { m.sayOn = says; m.tag.classList.toggle('says', says); }
       if (says && m.sayUp !== m.tagUp) { m.sayUp = m.tagUp; m.tag.classList.toggle('low', !m.tagUp); }
     }
@@ -559,9 +578,9 @@ export const Mates = {
   covers(x, y, hw, hh) {
     if (onSomebody(x, y, hw, hh, seenN) || onList(x, y, hw, hh)) return true;
     for (const m of mates) {
-      if (!m.shown || Math.abs(x - m.tagX) >= hw + Math.max(wideOf(m, !m.tagName), m.sayOn ? m.sayW : 0) + 3) continue;
-      const over = m.sayOn && m.tagUp ? SAID : 0, under = m.sayOn && !m.tagUp ? SAID : 0;
-      if (y + hh > m.tagY - TAG_H - 2 - over && y - hh < m.tagY + TAG_H + 2 + under) return true;
+      if (!m.shown) continue;
+      const dx = Math.abs(x - m.tagX) - hw - 3;
+      if ((dx < wideOf(m, !m.tagName) && Math.abs(y - m.tagY) < hh + TAG_H + 2) || (m.sayOn && dx < m.sayW && Math.abs(y - wordY(m)) < hh + TAG_H + 2)) return true;
     }
     for (const o of turnOf) if (o.pinOn && touches(o, o.atX, o.atY, x, y, hw, hh)) return true;
     return false;
