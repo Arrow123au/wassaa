@@ -17,7 +17,7 @@ import { inShare } from './fakeshare.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
-const PORT = Number(arg('port', 9071)), SHOTS = arg('shots', ''), PARTS = arg('part', 'share,meeting,web,home').split(','), ORIGIN = 'http://localhost:' + PORT, SITE = 'http://localhost:' + (PORT + 1) + '/wassaa/';
+const PORT = Number(arg('port', 9071)), SHOTS = arg('shots', ''), PARTS = arg('part', 'share,meeting,web,home').split(','), ORIGIN = 'http://localhost:' + PORT, SITE = 'http://localhost:' + (PORT + 1) + '/wassaa/', PASSED = SITE + '?openExternalBrowser=1';      // what is passed on: LINE then opens it in the phone's own browser
 let passed = 0, fails = 0;
 const checker = (part) => (ok, name, info) => { if (ok) passed++; else fails++; console.log((ok ? 'PASS ' : 'FAIL ') + part + ': ' + name + (ok || info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
 for (const ev of ['uncaughtException', 'unhandledRejection']) process.on(ev, (e) => { console.log('FAIL crashed: ' + (e && e.message ? e.message.split('\n').slice(0, 3).join(' ') : e)); process.exit(1); });
@@ -47,7 +47,7 @@ async function open({ w = 390, h = 844, touch = true, init = [], url = ORIGIN + 
   for (const content of [PAD, ...init]) await ctx.addInitScript({ content });
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await p.goto(url + (hub ? '?dev=1&scene=hub' : '?dev=1'), { waitUntil: 'load' });
+  await p.goto(url + (url.includes('?') ? '&' : '?') + (hub ? 'dev=1&scene=hub' : 'dev=1'), { waitUntil: 'load' });
   await boot(p);
   await p.evaluate((n) => { const P = window.__fog.G.profile; P.flags.tutorial = false; P.settings.vol = 0; P.stats.raids = n; if (n) P.level = 9; }, raids);
   if (hub) await p.evaluate(() => window.__fog.Screens.refresh());
@@ -285,20 +285,22 @@ async function partWeb() {
   check(r && r.who === '誰でも遊べる' && r.how === 'アカウントは要らない' && r.act === 'リンクを送る' && r.first && r.sight, 'everybody can play, and no account is needed', r);
   await p.locator('[data-st="invite"]').tap(); await p.waitForFunction(() => window.__sent.length);
   const [d, own] = (await p.evaluate(() => window.__sent))[0];
-  check(d.url === SITE && own && d.title === 'FOGLINE' && d.text.length < 60 && !(await toasts(p)).length, 'under a finger: the sheet of the phone, with the link and nothing of this visit in it', [d, own]);
+  check(d.url === PASSED && own && d.title === 'FOGLINE' && d.text.length < 60 && !(await toasts(p)).length, 'under a finger: the sheet of the phone, with the link and nothing of this visit in it', [d, own]);
   await p.evaluate(() => { window.__no = 'AbortError'; }); await p.locator('[data-st="invite"]').tap(); await p.waitForTimeout(300);
   check(!(await toasts(p)).length && !(await p.evaluate(() => document.querySelector('#modal.on'))), 'he has thought better of it: not a word', await toasts(p));
   await p.evaluate(() => { window.__no = 'NotAllowedError'; }); await p.locator('[data-st="invite"]').tap();
-  check(await told(p, LINK) && (await clip(p)) === SITE, 'the phone refuses its sheet: the link is copied instead', await toasts(p)); await p.context().close();
+  check(await told(p, LINK) && (await clip(p)) === PASSED, 'the phone refuses its sheet: the link is copied instead', await toasts(p)); await p.context().close();
   // ---- a computer
   const m = await open({ w: 1280, h: 800, touch: false, url: SITE, init: [sent], grant: CLIP }); await settings(m); r = await row(m); await m.locator('[data-st="invite"]').click();
-  check(r.act === 'リンクを写す' && await told(m, LINK) && (await clip(m)) === SITE && !(await m.evaluate(() => window.__sent.length)), 'with a mouse the link is copied', [r, await toasts(m)]);
+  check(r.act === 'リンクを写す' && await told(m, LINK) && (await clip(m)) === PASSED && !(await m.evaluate(() => window.__sent.length)), 'with a mouse the link is copied', [r, await toasts(m)]);
   await hush(m); await m.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); window.__copied = ''; document.addEventListener('copy', () => { window.__copied = String(document.getSelection()) || document.activeElement.value; }); }); await m.locator('[data-st="invite"]').click();
-  check(await told(m, LINK) && (await m.evaluate(() => window.__copied)) === SITE, 'the clipboard refuses: copied out of a field', await m.evaluate(() => window.__copied));
+  check(await told(m, LINK) && (await m.evaluate(() => window.__copied)) === PASSED, 'the clipboard refuses: copied out of a field', await m.evaluate(() => window.__copied));
   await m.evaluate(() => { document.execCommand = () => false; }); await m.locator('[data-st="invite"]').click(); await m.waitForSelector('.iv-dlg');
   const by = await m.evaluate(() => { const f = document.querySelector('.iv-url'); return [f.value, f.value.slice(f.selectionStart, f.selectionEnd), document.activeElement === f]; });
-  check(by[0] === SITE && by[1] === SITE && by[2] && !(await m.evaluate(faults, '.iv-dlg')).length, 'and that refuses too: the link itself, marked, to be taken by hand', by); await shot(m, 'link_1280x800');
+  check(by[0] === PASSED && by[1] === PASSED && by[2] && !(await m.evaluate(faults, '.iv-dlg')).length, 'and that refuses too: the link itself, marked, to be taken by hand', by); await shot(m, 'link_1280x800');
   await m.keyboard.press('Escape'); await m.waitForFunction(() => !document.querySelector('#modal.on')); await m.context().close();
+  { const e = await open({ url: PASSED, hub: false, init: [sent] }); await e.locator('.ti-start').tap(); await e.waitForFunction(() => window.__fog.G.screen === 'hub' && !document.body.classList.contains('scr-fresh')); await settings(e); await e.locator('[data-st="invite"]').tap(); await e.waitForFunction(() => window.__sent.length);
+    check((await e.evaluate(() => window.__sent[0][0].url)) === PASSED, 'whoever came by that link starts as everybody does, and passes on the same one', await e.evaluate(() => window.__sent)); await e.context().close(); }
   { const e = await open({ url: SITE }); await settings(e); check((await row(e)).act === 'リンクを写す' || await e.evaluate(() => typeof navigator.share === 'function'), 'a phone without such a sheet: the link is copied', await row(e)); await e.context().close(); }
   check(!missing.length, 'below a folder no file is missing', missing.slice(0, 5));
 
@@ -306,7 +308,8 @@ async function partWeb() {
   const man = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest'), 'utf8')), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), at = (html.match(/<link rel="manifest" href="([^"]+)">/) || [])[1];
   const type = (await fetch(ORIGIN + '/' + at)).headers.get('content-type') || '';
   check(at === 'manifest.webmanifest' && /^application\/manifest\+json/.test(type), 'linked relatively, and tools/serve.mjs knows its type', [at, type]);
-  const size = (f) => { const b = fs.readFileSync(path.join(root, f)); return b.readUInt32BE(16) + 'x' + b.readUInt32BE(20); };
+  // a PNG has its size in its first piece, a lossy WebP behind the sign of its first picture, a WebP of the larger kind as one less in three bytes each
+  const size = (f) => { const b = fs.readFileSync(path.join(root, f)), le = (i) => 1 + b.readUIntLE(i, 3), kind = b.toString('latin1', 12, 16); return b[0] === 0x89 ? b.readUInt32BE(16) + 'x' + b.readUInt32BE(20) : kind === 'VP8 ' ? (b.readUInt16LE(26) & 0x3fff) + 'x' + (b.readUInt16LE(28) & 0x3fff) : kind === 'VP8X' ? le(24) + 'x' + le(27) : '?'; };
   check(man.short_name === 'FOGLINE' && man.start_url === './' && man.scope === './' && man.display === 'fullscreen' && man.display_override.join() === 'fullscreen,standalone' && man.background_color === '#0e1514' && man.theme_color === '#0e1514', 'name, start, scope, the whole screen, colours', man);
   check(man.icons.length && man.icons.every((i) => !/^(\/|https?:)/.test(i.src) && size(i.src) === i.sizes), 'every icon is there, in the size it is said to have', man.icons);
   check(fs.existsSync(path.join(root, '.nojekyll')) && fs.statSync(path.join(root, '.nojekyll')).size === 0, '.nojekyll is there and empty');
@@ -346,7 +349,7 @@ async function partHome() {
   await p.locator('.dp-home').tap(); await p.waitForSelector('.home-dlg'); await p.waitForTimeout(320); await p.locator('.home-dlg [data-act="stay"]').tap(); await p.waitForTimeout(200); const away = await there(p);
   await p.reload({ waitUntil: 'load' }); await boot(p); await p.evaluate(() => { window.__fog.G.dev = false; window.__fog.App.show('hub', 'deploy'); });
   check(closed && !away && !(await there(p)), 'closing it leaves the row; 「追加しないで遊ぶ」 puts it away for good', [closed, away, await there(p)]);
-  check((await store(p)) === 'この端末に保存。このブラウザでは、7日間開かないと進行が消える', '保存先 says that the browser forgets', await store(p)); await p.context().close();
+  check((await store(p)) === 'この端末に保存。このブラウザでは、7日間開かないと進行が消える。下の引き継ぎコードで残せる', '保存先 says that the browser forgets, and how to keep it', await store(p)); await p.context().close();
   // ---- with the controller and the keyboard
   { const k = await come(); await k.evaluate(() => document.querySelector('.dp-home').focus()); await k.keyboard.press('Enter'); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(330); await k.keyboard.press('Escape'); await k.waitForTimeout(150); const back = await k.evaluate(() => !document.querySelector('#modal.on') && document.activeElement === document.querySelector('.dp-home'));
     await pad(k, 15); await k.evaluate(() => window.__fog.PadNav.focus(document.querySelector('.dp-home'))); await frames(k); await pad(k); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(400); await pad(k, 1); check(back && await k.waitForFunction(() => !document.querySelector('#modal.on'), null, { timeout: 2000 }).then(() => true, () => false), 'the keyboard and the controller get there and back', back); await k.context().close(); }

@@ -9,6 +9,8 @@ import { modalOpen, ph, tx } from './dialog.js';
 import { isTouch, sheet, svg } from './kitui.js';
 
 const SOON = 1000, LATE = 15000, READ = 7000;                    // ms: in which the sheet of the platform opens, or does not; after which an answer is no longer waited for; to read a word
+// LINE opens a link in a browser of its own, without a home screen and with a store apart. This at the end of the address tells it to use the phone's own browser instead; everybody else takes no notice of it
+const OUTSIDE = '?openExternalBrowser=1';
 let asked = false, wait = false, link = '';                      // whether the platform has been asked, and has not answered yet; the address of a plain web site
 let share = null, st = null;                                     // the button of the platform, and what it says: null while it is not offered to this person
 let presses = 0, opened = false, word = null;                    // which press counts, whether the sheet has opened since, and what has been said in the line of the meeting
@@ -20,7 +22,7 @@ export const plainWeb = () => { try { return !lineThere() && window.top === wind
 export async function readyInvite() {
   if (asked) return;
   asked = true;
-  if (!lineThere()) { if (plainWeb()) link = location.origin + location.pathname.replace(/index\.html$/, ''); redraw(); return; }
+  if (!lineThere()) { if (plainWeb()) link = location.origin + location.pathname.replace(/index\.html$/, '') + OUTSIDE; redraw(); return; }
   wait = true; redraw();
   const over = () => { wait = false; redraw(); }, late = setTimeout(over, LATE);      // then no row that cannot be pressed; if an answer comes after all, so does the row
   try {
