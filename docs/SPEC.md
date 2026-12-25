@@ -1309,6 +1309,8 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
   Each body offers a single independent roll for its own piece, fixed by seed, station and seat. The roll never
   runs again on reopening. The equipment uses the existing four slots and rarity 7. Defeating a chief gives
   access to its body. To keep a relic, take it and extract. It cannot be insured or put in the safe pouch.
+- In the stash, `GridView.moreRows` distinguishes off-screen items from empty rows. A held vertical direction
+  stops on the last item. A new press may move the ring out of the list. The right stick still scrolls freely.
 - `node --test tests/atoll.test.mjs` checks the contracts. `node tests/atoll.e2e.mjs --shots` follows a locker
   find, a paid departure, the chart and ground warning, a staged four-chief clear, loot, extraction and reload.
   See SYSTEMS §22 for the separate full combat benchmark.

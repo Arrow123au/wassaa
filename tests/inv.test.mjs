@@ -10,8 +10,29 @@ import { usesOf } from '../js/ui/itemfacts.js';
 import {
   SORTS, better, bestFind, bulkSale, facets, filterName, findScore, finder, fold, groupKinds, isValuable, isWanted, keepCount, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds,
 } from '../js/ui/invlist.js';
-import { oneOf } from '../js/ui/invgrid.js';
+import { GridView, oneOf } from '../js/ui/invgrid.js';
 import { reads, unread } from '../js/ui/kana.js';
+
+test('a pad can follow a key and its relic through off-screen rows, but stops before empty shelves', () => {
+  const key = newItem('key_atoll'), helm = newItem('relic_glass'), sack = newItem('relic_well');
+  const view = Object.assign(Object.create(GridView.prototype), {
+    grid: makeGrid(10, 64, 'stash'), vis: Infinity, band: [18, 30], map: new Map([[helm, {}]]),
+  });
+  place(view.grid, key, 0, 2);
+  place(view.grid, helm, 0, 20);
+  place(view.grid, sack, 0, 40);
+  const more = () => [view.moreRows('up'), view.moreRows('down')];
+  assert.deepEqual(more(), [true, true]);
+  view.vis = 2;
+  assert.deepEqual(more(), [true, false]);
+  view.vis = Infinity;
+  view.band = [34, 48]; view.map = new Map([[sack, {}]]);
+  assert.deepEqual(more(), [true, false]);
+  view.band = [0, 14]; view.map = new Map([[key, {}]]);
+  assert.deepEqual(more(), [false, true]);
+  view.band = null;
+  assert.deepEqual(more(), [false, false]);
+});
 
 const KINDS = Object.keys(ITEMS);
 const everything = () => KINDS.map((id) => newItem(id));
