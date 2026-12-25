@@ -3,6 +3,9 @@
 > BETA 1.5 仲間と戦う: two to four people fight side by side in one real raid, each with his own kit: more enemies for more people, help for
 > whoever has fallen, everybody's own loot and way out, eight calls instead of a chat (§3.6, `docs/SYSTEMS.md` §18). A raid alone is the same.
 >
+> Since BETA 1.4.1 (友達を誘えるように) whoever is invited keeps his save on his device without being told of errors, the progress can be carried on as text
+> (引き継ぎコード), the game has a button of its own to invite people, and runs as an app on a plain web site (`docs/SYSTEMS.md` §22).
+>
 > BETA 1.4 広がる三つの岸 widens the other three maps: refinery 184×152, shipyard 200×160, cape 208×160 tiles, 7 exits and 15 minutes each (§3.7).
 >
 > BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes.
@@ -83,6 +86,8 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/config.js | core | tuning constants |
 | js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
+| js/core/copy.js, js/ui/copyui.js, tests/copy.test.mjs, tests/friend.e2e.mjs | core | 引き継ぎコード: the whole progress as one text, carried by hand to another device (docs/SYSTEMS.md §22.3) |
+| js/ui/inviteui.js, js/ui/homeui.js, css/invite.css, manifest.webmanifest, tests/fakeshare.mjs, tests/invite.e2e.mjs | core | bringing friends in: the share button of claude.ai, the link of a plain web site, the home screen of a phone (§22.1, §22.4) |
 | js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): rooms, what is said and when, who leads, the test of the line |
 | js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs, tests/together.e2e.mjs, tests/devices.e2e.mjs | core | meeting before a raid together: open rooms, my room, ready, the common start |
 | js/net/coraid.js, js/net/coworld.js, tests/coraid.test.mjs, tests/coworld.test.mjs, tests/cofight.test.mjs, tests/copages.mjs, tests/walk.e2e.mjs, tests/coraidend.e2e.mjs | core | the people and the world of a raid that several pages share; hits, losses and the way home |

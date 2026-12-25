@@ -496,10 +496,11 @@ async function keep(P) {
 // ------------------------------------------------------------------ reach
 const T = (i) => ({ all: '[role="tab"]:not(.hub-tab)', i }), who = (i) => ({ all: '[data-act="who"]', i }), mod = (i) => ({ all: '[data-act="mod"]', i });
 const mode = (v) => '[data-act="mode"][data-v="' + v + '"]', view = (v) => '[data-act="view"][data-v="' + v + '"]';
-/** name, tab, what is pressed there ({ until }: what it waits for); `?` before the name: a screen that this size has not. */
+/** name, tab, what is pressed there ({ until }: what it waits for; { sheet }: a card that only another device brings up, module and function); `?` before the name: a screen that this size has not. */
 const SCENES = [
   ['出撃', 'deploy'], ['出撃: 状態', 'deploy', '.dp-state'], ['出撃: 別の地図', 'deploy', { all: '[data-act="map"]', i: 2 }], ['出撃: 知らせ', 'deploy', '.nw:not(.dp-coop)'], ['出撃: 仲間と出撃', 'deploy', '.dp-coop'],
   ['出撃: 地図を広げる', 'deploy', '.dp-mapimg', { until: '.bigmap .bm-bar b:not(:empty)' }],
+  ['出撃: ホーム画面に追加する', 'deploy', { sheet: ['homeui', 'showHome'] }],
   ['倉庫', 'stash'], ['倉庫: 銃の詳細', 'stash', { item: 0 }], ['倉庫: 品の詳細', 'stash', { item: 14 }], ['倉庫: 絞り込み', 'stash', '[data-a="filters"]'], ['倉庫: 並べ替え', 'stash', '[data-a="order"]'], ['倉庫: 重さ', 'stash', '[data-a="load"]'], ['倉庫: まとめて売る', 'stash', '[data-a="bulk"]'], ['倉庫: 体', 'stash', '[data-a="body"]'], ['倉庫: 改造', 'stash', '.inv-bench'], ['倉庫: 一覧', 'stash', '[data-a="view"]'], ['倉庫: 検索', 'stash', '[data-a="find"], [data-a="search"]'],
   ['隠れ家', 'hideout'], ['隠れ家: 設備2', 'hideout', mod(1)], ['隠れ家: 設備3', 'hideout', mod(2)], ['隠れ家: 設備4', 'hideout', mod(3)], ['隠れ家: 設備6', 'hideout', mod(5)], ['隠れ家: 品の詳細', 'hideout', mod(0), '[data-act="item"]'],
   ['取引: 買う', 'trade', mode('buy'), who(0)], ['取引: 品', 'trade', mode('buy'), who(2), '[data-act="offer"]'], ['取引: 交換', 'trade', who(2), view('barter')], ['取引: 交換の品', 'trade', who(2), view('barter'), '[data-act="swap"], [data-act="deal"]'], ['取引: 頼みごと', 'trade', view('service')], ['取引: 2人目', 'trade', view('goods'), who(1)], ['取引: 3人目', 'trade', who(2)], ['取引: 5人目', 'trade', who(4)],
@@ -507,6 +508,7 @@ const SCENES = [
   ['依頼', 'tasks'], ['依頼: 品', 'tasks', '[data-act="item"]'], ['?依頼: 納品', 'tasks', '[data-act="hand"]'],
   ['記録', 'records', T(0)], ['記録: 戦績', 'records', T(1)], ['記録: 腕前', 'records', T(2)], ['記録: 腕前の詳細', 'records', T(2), '[data-act="skill"]'], ['記録: 図鑑', 'records', T(3)], ['記録: 図鑑の品', 'records', T(3), '[data-act="thing"]'], ['?記録: 図鑑の分類', 'records', T(3), '[data-act="kinds"]'], ['記録: 収集', 'records', T(4)], ['?記録: 収集の品', 'records', T(4), '[data-act="piece"]'], ['記録: 調査', 'records', T(5)], ['?記録: 調査の中身', 'records', T(5), '[data-act="file"]'],
   ['設定', 'settings'], ['設定: ボタンの割り当て', 'settings', '.st-bind summary'], ['?設定: キーの割り当て', 'settings', '.st-keys summary'], ['設定: 回線を確かめる', 'settings', '[data-st="line"]'],
+  ['設定: 引き継ぎコードを作る', 'settings', '[data-st="copy"]'], ['設定: 引き継ぎコードを使う', 'settings', '[data-st="paste"]'],
 ];
 async function reach(P) {
   const { check, hit, wait, ev } = P;
@@ -519,6 +521,7 @@ async function reach(P) {
     let miss = null;
     for (const then of thens) {
       if (then.until) { if (await P.until((q) => !!document.querySelector(q), then.until)) continue; miss = then; break; }
+      if (then.sheet) { await ev(async ([f, fn]) => { (await import('./js/ui/' + f + '.js'))[fn](); }, then.sheet); await wait(330); continue; }
       const ok = await ev((q) => {
         const pane = document.querySelector('.hub-pane:not([hidden])');
         const el = typeof q === 'string' ? [...pane.querySelectorAll(q)].find((e) => e.checkVisibility() && e.getClientRects().length) : q.all ? pane.querySelectorAll(q.all)[q.i] : [...pane.querySelectorAll('.ii')].filter((e) => e._it)[q.item];

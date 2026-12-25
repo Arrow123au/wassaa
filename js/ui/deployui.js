@@ -31,6 +31,8 @@ import { trustNews } from './shopui.js';
 import { hours, woundText } from './careui.js';
 import { exitsHTML, freeCorner, minimapURL, zonesHTML } from './mapui.js';
 import { coopRow, holdCoop, inRoom, showCoop } from './coopui.js';
+import { copyRow, showCopy, showPaste } from './copyui.js';
+import { homeRow, showHome } from './homeui.js';
 
 const SLOT_GHOST = { primary: 'ar_kestrel', secondary: 'pistol_hound', helmet: 'helm_combat', armor: 'vest_plate', rig: 'rig_chest', backpack: 'bp_day' };
 
@@ -357,11 +359,11 @@ export const Deploy = {
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
     const { soft, hard } = loadEffect(0, setPerk(p, 'carry') + (gearEffects(lo).carry || 0) + skillOf(p, 'carry', 'carry'), skillSet(p).carry);   // what he can carry with ease, and at all
-    const coop = coopRow(p, deploying);
+    const home = homeRow(p, deploying), coop = home || coopRow(p, deploying);
     const html = '<div class="dp' + (coop && ' crew') + '">' +
       '<div class="dp-scroll scroll" data-sk="dp">' +
         '<div class="dp-left scroll" data-sk="dp-l">' +
-          backHTML(p) + hurt + (file ? banner : '') + (hurt ? '' : radio) +
+          (home ? '' : copyRow(p)) + backHTML(p) + hurt + (file ? banner : '') + (hurt ? '' : radio) +
           '<section class="panel dp-lo"><header class="card-h"><h3><span class="opt">持ち込む</span>装備</h3><div class="dp-lo-acts">' + resupplyHTML(p) +
             '<button class="btn small ghost dp-edit" type="button" data-act="gostash" aria-label="装備を変更"><span><span class="opt">装備を</span>変更</span>' + svg('chevron') + '</button></div></header>' +
           '<div class="lo-list">' + SLOTS.filter((k) => lo[k]).map((k) => slotRow(lo, k)).join('') + emptyRow(lo) + '</div>' + insHTML(p) +
@@ -405,6 +407,8 @@ export const Deploy = {
     if (act === 'gostash') { ctx.goTab('stash'); return; }
     if (act === 'check') { App.sfx('ui_click'); openCheck(ctx); return; }
     if (act === 'coop') { if (deploying) return; App.sfx('ui_click'); showCoop(); return; }        // the raid that is about to begin would begin under the sheet
+    if (act === 'copy' || act === 'paste') { if (deploying) return; App.sfx('ui_click'); (act === 'copy' ? showCopy : showPaste)().then(() => { if (G.screen === 'hub') ctx.rerender(); }); return; }
+    if (act === 'home') { if (deploying) return; App.sfx('ui_click'); showHome().then((no) => { if (no) ctx.rerender(); }); return; }
     if (act === 'down') { const box = column(btn.closest('.dp')); box.scrollBy({ top: box.clientHeight * 0.8, behavior: 'smooth' }); return; }
     if (act === 'bigmap') { if (!deploying) openMap(mapById(p.flags.map, p.level)); return; }
     if (act === 'clinic') { ctx.goTab('trade', { trader: 'nagi', view: 'service' }); return; }

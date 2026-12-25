@@ -2,7 +2,7 @@
 // insets of a notch, three upright, one unfolded, two iPads and three windows on a computer. What must be visible without scrolling, where a tap leads, and the rules
 // all screens share (text >= 11.5 px, touch targets >= 44 px, nothing cut off, overlapping or sticking out of its row).
 // It looks at every map, module of the 隠れ家, radio station and hub tune there is: the lists come from the data, their number stands in the check.
-// node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--part=deploy] [--shots]   (PASS/FAIL per check; exit 1 on failure)      --part=deploy: only 出撃 and its large map
+// node tests/hub.e2e.mjs [--port=8998] [--size=844x390] [--part=deploy] [--shots]   (PASS/FAIL per check; exit 1 on failure)      --part=deploy: only 出撃 and its large map, --part=code: only the 引き継ぎコード
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -266,11 +266,12 @@ async function run(width, height, how) {
     const shut = [!(await open()), await look(() => document.querySelector('.hub-tab.on').dataset.tab === 'deploy' && document.activeElement?.closest('.dp-mapimg') !== null)];
     check(N + (map === 'refinery' ? 'Esc' : '×') + ' closes it, and one is at the picture again', shut.every(Boolean), shut);
   };
-  await page.goto('http://localhost:' + port + '/index.html?dev=1&seed=73&god');
-  await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
-  await look(inPage);
-  await look(() => document.fonts.ready);
-  if (notch) {
+  const load = async () => {
+    await page.goto('http://localhost:' + port + '/index.html?dev=1&seed=73&god');
+    await page.waitForFunction(() => window.__fogBooted && window.__fog?.G.screen === 'title');
+    await look(inPage);
+    await look(() => document.fonts.ready);
+    if (!notch) return;
     // the screens read --safe-*, the controls of the raid (input.js) the insets themselves
     await look(() => {
       for (const [k, v] of [['l', 47], ['r', 47], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, v + 'px');
@@ -279,7 +280,54 @@ async function run(width, height, how) {
     });
     await settle();
     check(D + 'the controls know the notch', await look(() => { const s = window.__fog.Input.getLayout().safe; return s.l === 47 && s.r === 47 && s.b === 21; }));
-  }
+  };
+  await load();
+
+  /** 引き継ぎコード (js/ui/copyui.js): the rows that lead there and its sheets, with the longest words there are; what it does: friend.e2e.mjs. */
+  const carry = async () => {
+    const word = (t) => page.waitForFunction((t) => document.querySelector('.cy-say')?.textContent.includes(t), t), whole = () => look(() => [...document.querySelectorAll('#modal :is(button, input, p, dt, dd, h3)')].filter((e) => e.textContent || e.value || e.placeholder).filter((e) => !window.__T.shown(e)).map((e) => e.className + ' ' + e.textContent));
+    const sheet = async (sel) => { await press(sel); await page.waitForSelector('#modal.on .cy'); await page.waitForTimeout(400); }, fits = async (what) => { await rules(what, '#modal'); const off = await whole(); check(D + what + ': everything in sight', !off.length, off); };
+    const rich = () => look(async () => { const T = window.__T, p = T.fresh(T.M.XP.levels.length, 123456789); p.xp = 12345678; p.stats.raids = 1234; window.__fog.App.save(); window.__fog.App.show('hub', 'settings'); return (await import('/js/core/copy.js')).writeCopy(p); });
+    const code = await rich();
+    await look(() => document.querySelector('[data-st="paste"]').scrollIntoView({ block: 'center' }));
+    await rules('設定 引き継ぎコード');
+    await sheet('[data-st="copy"]');
+    check(D + '引き継ぎコード: the web site has a file as well', await look(() => [...document.querySelectorAll('#modal .btn')].map((b) => b.textContent).join()) === '閉じる,ファイルに残す,写す');
+    await fits('引き継ぎコード');
+    await press('#modal [data-act="file"]'); await word('ファイルに残した');
+    await fits('引き継ぎコード ファイル');
+    const h = () => look(() => document.querySelector('#modal .dlg-row').offsetHeight), low = await h();
+    await press('#modal [data-act="copy"]'); await word('写した');
+    check(D + '引き継ぎコード: 「写した」 stays in its row', await h() === low, [low, await h()]);
+    await look(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); document.execCommand = () => false; });
+    await press('#modal [data-act="copy"]'); await word('写せなかった');
+    check(D + '引き継ぎコード: nor does it say so when it is not', await look(() => document.querySelector('#modal [data-act="copy"]').textContent) === '写す');
+    await fits('引き継ぎコード 写せなかった');
+    await press('#modal [data-close]');
+    await sheet('[data-st="paste"]');
+    await fits('続きから遊ぶ');
+    for (const [t, w] of [['', '引き継ぎコードがない'], [code.slice(0, 200), 'コードが途中で切れている'], ['FOGLINE9.' + code.slice(9), '新しい版で作ったコード']]) { await page.locator('.cy-f').fill(t); await press('#modal [data-act="look"]'); await word(w); await fits('続きから遊ぶ ' + w); }
+    await page.locator('.cy-f').fill(code);
+    await page.waitForSelector('.cy-two'); await page.waitForTimeout(400);
+    await fits('この進行で続けますか');
+    await press('#modal [data-close]');
+    // in the frame of another site Safari keeps nothing after it is quit
+    await page.addInitScript(() => { window.GestureEvent = function GestureEvent() {}; window.parent = { get location() { throw new DOMException('no', 'SecurityError'); } }; });
+    await load();
+    for (const [what, act, raids] of [['出撃 続きから遊ぶ', 'paste', 0], ['出撃 引き継ぎコードを作る', 'copy', 7]]) {
+      await look((raids) => { window.__fog.G.dev = true /* 仲間と出撃 is there too */; const p = window.__T.fresh(raids ? window.__T.M.XP.levels.length : 1, 25000); p.stats.raids = raids; p.flags.tutorial = !raids; if (raids) { p.credits = 123456789; p.returns = [{ round: 0, items: [window.__T.M.newItem('helm_combat')] }]; } window.__fog.App.show('hub', 'deploy'); }, raids);
+      await rules(what);
+      const seen = await look(() => ({ acts: [...document.querySelectorAll('.dp-copy [data-act]')].map((b) => b.dataset.act).join(), row: window.__T.shown('.dp-copy .nw'), go: window.__T.shown('.dp-go'), coop: window.__T.shown('.dp-coop'), chip: document.querySelector('#scr-hub [data-cloud]').textContent }));
+      check(D + what + ': the row is there, and nothing that starts a raid has gone out of sight', seen.acts === act && seen.row && seen.go && seen.coop && seen.chip === '一時保存', seen);
+    }
+    await look(() => { window.__fog.G.dev = false; });
+    await sheet('.dp-copy .nw');
+    await fits('引き継ぎコード in a frame');
+    await press('#modal [data-close]');
+    await look(() => { window.__fog.App.show('hub', 'settings'); document.querySelector('[data-cloudtext]').scrollIntoView({ block: 'center' }); });
+    await rules('設定 一時保存');
+  };
+  if (opt('part') === 'code') { await carry(); check(D + 'no page errors', !errors.length, errors.slice(0, 3)); return; }
 
   // ------------------------------------------------------------------ 出撃
   await look(() => { window.__T.fresh(1); window.__fog.App.show('hub', 'deploy'); });
@@ -1285,6 +1333,7 @@ async function run(width, height, how) {
     });
     check(D + 'first raid: after a × the next tip still comes, in a few seconds, and the last × is the end', after.join() === 'false,2/4,3/4,4/4,none', after);
   }
+  await carry();
   check(D + 'no page errors', !errors.length, errors.slice(0, 3));
 }
 

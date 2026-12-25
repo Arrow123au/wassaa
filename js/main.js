@@ -6,7 +6,7 @@ import { Hot } from './core/platform.js';
 import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns, takeTurn, hasTurn } from './core/oneraid.js';
-import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
+import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks, hasProgress, saveLine } from './game/profile.js';
 import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
@@ -30,9 +30,9 @@ import { initPresent, present, presentBegin } from './raid/present.js';
 import { Coach } from './ui/coach.js';
 import { PadNav } from './ui/padnav.js';
 import { addPlaces } from './ui/padplaces.js';
-import { clamp, esc, fmt, fmtTime, makeRng } from './core/util.js';
+import { clamp, esc, fmtTime, makeRng } from './core/util.js';
 import { inRoom } from './ui/coopui.js';
-import { ECON, VERSION } from './config.js';
+import { VERSION } from './config.js';
 
 const SCREENS = ['title', 'hub', 'raid', 'result'];
 const $ = (id) => document.getElementById(id);
@@ -678,14 +678,6 @@ function otherSaved(other) {
 }
 
 // ------------------------------------------------------------------ cloud
-/** A profile worth keeping: raids played, XP, credits changed, or a deliberate reset. Settings alone are not. */
-function hasProgress(p) {
-  if (!p || typeof p !== 'object') return false;
-  if (p.resetAt) return true;
-  const raids = (p.stats && p.stats.raids) | 0;
-  return raids > 0 || (p.xp | 0) > 0 || (p.credits != null && p.credits !== ECON.startCredits);
-}
-
 /** The profile may be swapped only in the hub/title with no dialog open (never under a running raid). */
 const canAdopt = () => !G.raid && !ending && G.screen !== 'raid' && !modalOpen();
 
@@ -707,13 +699,6 @@ function adoptProfile(prof, from) {
   safe(() => Screens.refresh(), 'screens.refresh');
   toast(from === 'tab' ? '別のタブで進めたデータを読み込んだ' : 'クラウドのセーブデータを読み込んだ', 'good');
   return recovered || joined;
-}
-
-function saveLine(p) {
-  const d = new Date(p.savedAt || 0);
-  const when = p.savedAt ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '—';
-  return 'Lv ' + (p.level || 1) + '（' + fmt(p.xp || 0) + ' XP）・' + fmt(p.credits || 0) + ' CR・出撃 ' + ((p.stats && p.stats.raids) | 0) + ' 回' +
-    (p.inRaid ? '・レイド中' : '') + '（' + when + ' 保存）';
 }
 
 /**
@@ -799,12 +784,31 @@ function wireApp() {
       np.rev = (old && old.rev) | 0;
       np.sync = old && old.sync;
       np.resetAt = Date.now();
+      if (old && old.cut) np.cut = old.cut;      // a tab that slept in that raid is still told that it is over (otherSaved)
       np.fresh = false;
       G.profile = np;
       save(np);
       applySettings();
       show('hub');
       toast('セーブデータを初期化した', 'info');
+      return true;
+    },
+    restoreSave: (np) => {
+      const old = G.profile, state = pendingState();
+      const no = G.raid || ending || party ? 'レイド中は使えない' : away || storedRaid() ? '別のタブでレイド中。終わってから、もう一度使う' : G.cloud.status === 'connecting' ? 'クラウドを確認中。少し待って、もう一度使う'
+        : state === 'raid' ? '別の端末でレイド中。終わってから、もう一度使う' : state || isParted() ? '別の端末やタブで進めたデータがある。確かめてから、もう一度使う' : '';
+      if (no) { toast(no, 'warn', 5000); return false; }
+      // as with a reset, a new version of the same save. The old one is not taken off the device first: it is still there if the new one finds no room
+      np.rev = (old && old.rev) | 0;
+      np.sync = old && old.sync;
+      if (old && old.cut) np.cut = old.cut;      // as with a reset
+      np.fresh = false;
+      joinOuts(np, old);
+      G.profile = np;
+      save(np);
+      applySettings();
+      show('hub', 'deploy');
+      toast('引き継ぎコードの進行を読み込んだ', 'good');
       return true;
     },
     openSettings: () => Screens.openSettings(),

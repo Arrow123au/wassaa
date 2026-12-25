@@ -14,6 +14,9 @@ import { signed, sign } from './padglyph.js';
 import { Keys, KEY_MAP } from '../core/keys.js';
 import { PadNav } from './padnav.js';
 import { showLine } from './lineui.js';
+import { copyRows, showCopy, showPaste } from './copyui.js';
+import { inviteHTML, invitable, plainWeb, pressInvite } from './inviteui.js';
+import { fades } from './homeui.js';
 import { lineThere } from '../net/room.js';
 import { VERSION } from '../config.js';
 
@@ -186,11 +189,20 @@ on('pad', () => {
   for (const el of document.querySelectorAll('[data-fullnote]')) el.innerHTML = signed(fullNote(), ph);
 });
 
-const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える' };
+const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える',
+  brief: 'この端末に一時保存。ブラウザを終了すると進行が消える。下の引き継ぎコードで残せる' };
+const cloudText = (st) => (st !== 'off' || !plainWeb() ? CLOUD_TEXT[st] || '' : fades() ? 'この端末に保存。このブラウザでは、7日間開かないと進行が消える。下の引き継ぎコードで残せる' : 'この端末に保存');      // a plain web site has no cloud: nobody there has heard of one
+
+/** 仲間と遊ぶ stands at the top: whoever wants to share the game looks for that one row and nothing else. Without a line to others, and nothing to invite with, it is not there. */
+function matesHTML() {
+  const line = lineThere() || G.dev ? '<div class="st-row"><span class="st-lab">' + ph('回線を|確かめる') + '<span class="st-note">' + ph('もう1台の端末や|仲間の端末との、|遅れと途切れを測る') +
+    '</span></span><button class="btn small" type="button" data-st="line">試す</button></div>' : '';
+  return '<section class="st-sec"' + (line || invitable() ? '' : ' hidden') + '><h3 class="st-h">仲間と遊ぶ</h3>' + inviteHTML() + line + '</section>';
+}
 
 /** Settings form markup. opts.inRaid hides save management. */
 export function settingsHTML(opts = {}) {
-  let h = '<div class="st">';
+  let h = '<div class="st">' + (opts.inRaid ? '' : matesHTML());
   let open = false;
   for (const d of settingDefs(opts)) {
     if (d.sec) { if (open) h += '</section>'; if (d.sec === '画面') h += howHTML(); h += '<section class="st-sec"><h3 class="st-h">' + esc(d.sec) + '</h3>'; open = true; continue; }
@@ -199,12 +211,10 @@ export function settingsHTML(opts = {}) {
   if (open) h += '</section>';
   if (!opts.inRaid) {
     const st = saveState();
-    h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note ph" data-cloudtext>' + esc(CLOUD_TEXT[st] || '') + '</span></span></div>' +
+    h += '<section class="st-sec"><h3 class="st-h">セーブデータ</h3><div class="st-row"><span class="st-lab">保存先<span class="st-note ph" data-cloudtext>' + esc(cloudText(st)) + '</span></span></div>' + copyRows() +
       '<div class="st-row"><span class="st-lab">' + ph('最初から|やり直す') + '<span class="st-note">' + ph('所持品・クレジット・進行状況が|すべて消える') + '</span></span>' +
       '<button class="btn danger small" type="button" data-st="reset">セーブデータを初期化</button></div></section>';
   }
-  if (!opts.inRaid && (lineThere() || G.dev)) h += '<section class="st-sec"><h3 class="st-h">仲間と遊ぶ</h3><div class="st-row"><span class="st-lab">' + ph('回線を|確かめる') + '<span class="st-note">' + ph('もう1台の端末や|仲間の端末との、|遅れと途切れを測る') +
-    '</span></span><button class="btn small" type="button" data-st="line">試す</button></div></section>';
   if (!opts.inRaid) h += '<section class="st-sec"><h3 class="st-h">このゲーム</h3><div class="st-row"><span class="st-lab">' + ph('BETA ' + NEWS.id + ' で|変わったこと') + '</span><button class="btn small" type="button" data-st="news">見る</button></div></section>';
   h += '<p class="st-credit">' + tx('FOGLINE ' + VERSION + '　「十三番船の灯」はブラウザで合成。「岬の灯」は録音。効果音は CC0 の録音から制作。「引き潮」と結果画面の曲、アプリのアイコンは Gemini、無線機と星読み盤の絵は OpenAI、商人6人の肖像と港の背景は Canva で制作。') + '</p>';
   return h + '</div>';
@@ -288,9 +298,14 @@ export function bindSettings(root) {
     } else if (b.dataset.st === 'news') {
       App.sfx('ui_click');
       showNews(G.profile).then(() => { App.save(); if (b.isConnected) b.focus({ preventScroll: true }); });
-    } else if (b.dataset.st === 'line') {
+    } else if (b.dataset.st === 'invite') pressInvite();                          // at once: only then it is the person's own click
+    else if (b.dataset.st === 'line') {
       App.sfx('ui_click');
       showLine().then(() => { if (b.isConnected) b.focus({ preventScroll: true }); });
+    } else if (b.dataset.st === 'copy' || b.dataset.st === 'paste') {
+      App.sfx('ui_click');
+      flushSettingsSave();
+      (b.dataset.st === 'copy' ? showCopy : showPaste)();
     } else if (b.dataset.st === 'reset') {
       App.sfx('ui_click');
       flushSettingsSave();
@@ -302,7 +317,7 @@ export function bindSettings(root) {
 /** Update the cloud line inside rendered settings forms. */
 export function updateSettingsCloud(root, status) {
   const el = root && root.querySelector('[data-cloudtext]');
-  if (el) el.textContent = CLOUD_TEXT[status] || '';
+  if (el) el.textContent = cloudText(status);
 }
 
 /** A wide pane: the sections in two columns of about the same height, in their order (first the left one, down, then the right). */
