@@ -314,6 +314,11 @@ function softEnd(dp) {
   for (const s of ['.dp-right', '.dp-scroll']) watch[0].observe(dp.querySelector(s));             // before anybody sees it, and whenever the window changes; not the list, which `tuck` changes itself
   if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (dp.isConnected) lie(); });      // a line wraps anew in the right letters
   for (const e of [last, ...rest]) watch[1].observe(e);                                            // while it scrolls
+  // A longer forecast can wrap without resizing the column. Update the fade before paint, even when
+  // the next intersection callback comes later. Only the column observer may move the map picture.
+  const reflow = new ResizeObserver(look);
+  for (const e of all('.dp-facts, .dp-zones')) reflow.observe(e);
+  watch.push(reflow);
   // a finger that begins to swipe on the arrow moves the list as well
   let from = null;
   const down = dp.querySelector('.dp-down');
