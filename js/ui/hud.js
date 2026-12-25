@@ -207,6 +207,7 @@ const LZ = {
   tipDx: 0, tipW: 400,   // tip card: shift from the centre, width
   inA: { t: 0, h: 0, w: 0, w2: 0, over: 0 }, inB: { t: 0, h: 0, w: 0, over: 0 },   // w2: the width there is for two columns, over: the height above the player
   tcX: 0, tcW: 0, tcB: 0, wpW: 0,   // with others in the raid: clock and way out, middle, width, lower edge; width of the weapon card
+  stL: 0, stR: 0, stB: 0,   // lying: the status block, left, right and lower edge (upright nothing of the world reaches up to it)
   bT: 0, bB: 1e9, sL: 0, sR: 1e9,   // free play area: below the top band, above the bottom band, inside the safe area
   bE: 1e9, tileT: 1e9, tileL: 0, tileR: 0,   // … as far down as the weapon card, for the pin of somebody who lies there; upright, the tiles of the controller over that card
 };
@@ -535,7 +536,7 @@ function syncLayout(force) {
     if (tcW < 210) { stW = Math.max(132, stW - (210 - tcW) / 2); tcW = tcFit(); }
     tcW = Math.max(180, tcW);
     if (mates) { root.classList.toggle('tc-slim', h < LYING_LOW); root.style.removeProperty('--tc-x'); if (h < LYING_LOW) tcW = GUIDE_SLIM; LZ.tcX = w / 2; LZ.tcW = tcW; LZ.tcB = top + 74; }
-    set('--st-w', stW);
+    set('--st-w', stW); LZ.stL = stL; LZ.stR = stL + stW; LZ.stB = top + 68;
     set('--tc-top', top);
     guideWide(tcW);
     colTop = top + 80;
@@ -574,6 +575,7 @@ function syncLayout(force) {
     Bx.t = top; Bx.h = wpTop - 10 - top;
     Bx.w = clamp(2 * halfFree(circ(THUMBS.concat(CORNERS), 'interact'), Bx.t, Bx.t + Bx.h, 8), 240, 440);
   } else {
+    LZ.stB = 0;
     const right = Math.min(inv ? inv.x - inv.r : w, mp ? mp.x - mp.r : w) - 8;
     set('--st-w', clamp((inv ? inv.x - inv.r - 10 : w - sf.r - 70) - stL, 140, 420));
     const tcTop = top + 74;            // under the status block, which spans the width here
@@ -2875,12 +2877,15 @@ function resetDom() {
   E.vHp.style.opacity = E.vSup.style.opacity = E.vTide.style.opacity = E.vHurt.style.opacity = E.vHaz.style.opacity = '0';
 }
 
+const underGun = (x, y, hw, hh) => y + hh > LZ.wpT && Math.abs(x - LZ.prW / 2) < hw + LZ.wpW / 2;
 /** What matesui.js and callui.js use of this module. */
 const LENT = {
   svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: (x, y, hw, hh) => pinHit(x, y, hw, hh) || Calls.covers(x, y, hw, hh), control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
   words: (x, y, hw, hh) => colHit(x, y, hw, hh) || onClock(x, y, hw, hh) || Calls.covers(x, y, hw, hh),
   solid: (x, y, hw, hh) => onClock(x, y, hw + 4, hh + 4) + ringHit(x, y, hw, hh, 3, LZ.exR + 3) + (downs && Down.hit(x, y, 4, hw, hh)),
-  aside: (x, y, hw, hh) => Mates.lists(x, y, hw, hh) + ringHit(x, y, hw, hh) + (y + hh > LZ.wpT && Math.abs(x - LZ.prW / 2) < hw + LZ.wpW / 2),
+  aside: (x, y, hw, hh) => Mates.lists(x, y, hw, hh) + ringHit(x, y, hw, hh) + underGun(x, y, hw, hh),
+  /** Would it lie under the card of my state or of the gun? */
+  hidden: (x, y, hw, hh) => underGun(x, y, hw, hh) || (y - hh < LZ.stB && x + hw > LZ.stL && x - hw < LZ.stR),
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; }, get modal() { return modalEl; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */

@@ -291,7 +291,7 @@ function leave(a, kind, x, y) {
   if (kind !== HELP) {      // whoever asks for help has a pin and a dot of his own already: they get the sign
     m.pin = Mates.addPin(m.spot, sign, col);
     m.dot = div('ca-dot', '<div>' + sign + '</div>'); m.dot.style.setProperty('--seat', col);
-    env.view.firstChild.after(m.dot);           // on the chart itself, below everybody who is on it
+    (marks.findLast((o) => o.dot)?.dot || env.view.firstChild).after(m.dot);      // on the chart itself, over the older ones and below everybody who is on it
   } else if (!me) Mates.sos(a, true);
   marks.push(m);
 }
@@ -317,7 +317,7 @@ function age(dt) {
 function costAt(m, x, y, cam) {
   const p = raid.player, mouse = Input.state.mouse, z = cam.zoom;
   if (x < R || y < R || x > cam.vw - R || y > cam.vh - R) return 9;
-  if (env.control(x, y, R, R) || env.words(x, y, R, R)) return 6;
+  if (env.control(x, y, R, R) || env.words(x, y, R, R) || env.hidden(x, y, R, R)) return 6;
   if (Mates.covers(x, y, R, R)) return 5;
   if (mouse.active && Math.abs(lay(mouse.x) - x) < R + 18 && Math.abs(lay(mouse.y) - y) < R + 18) return 4;
   if (Math.hypot((p.x - cam.x) * z + cam.vw / 2 - x, (p.y - cam.y) * z + cam.vh / 2 - y) < R + 15 * z) return 3;
@@ -390,7 +390,7 @@ function rows() {
 export const Calls = {
   /**
    * A raid with others in it begins, after Mates. e: what the HUD lends, as there, and { modal (the element of the dialogs), solid(x, y, hw, hh): how much is there that the field must not cover,
-   * aside(x, y, hw, hh): … and what it rather should not: how many of these, said(seat, cls, picture, html): the line of what he said last, feed: the element these lines stand in,
+   * aside(x, y, hw, hh): … and what it rather should not: how many of these, hidden(x, y, hw, hh): is there a card that a sign would lie under, said(seat, cls, picture, html): the line of what he said last, feed: the element these lines stand in,
    * underFeed(actor): is he drawn under them }.
    */
   begin(r, e) {

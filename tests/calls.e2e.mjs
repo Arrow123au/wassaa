@@ -207,14 +207,15 @@ check(ways.every(([most, , word, kind]) => most < 0.05 && word === 'ありがと
 await b.evaluate((T) => { const { player: p, party } = window.__fog.G.raid, m = party.find((q) => q.remote); Object.assign(p, { x: m.x + 6 * T, y: m.y, vx: 0, vy: 0 }); }, T);      // well within his sight, however far he has walked meanwhile
 await lean(2, -0.9, 0); await wait(b, () => window.__fog.G.raid.party.find((q) => q.remote).seenByPlayer); await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['行こう']); await said(0); await wait(b, () => document.querySelector('.mt-tag.says q')); B = await now(b); const t0 = Date.now(); await shots('at-his-name'); await wait(b, () => !document.querySelector('.mt-tag.says q')); const stood = Date.now() - t0; await lean(2, 0, 0);
 check(B.says.join() === '行こう' && stood > 1200 && stood < 5000, 'as long as he can be seen the word stands at his name, for two and a half seconds', [B.says, stood]);
+await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['ここへ']); await said(0);
 await a.evaluate(async () => { const { Calls } = await import('/js/ui/callui.js'), { chart } = Calls; Calls.chart = function (...q) { window.__chart = q; return chart.apply(this, q); }; window.__fog.HUD.toggleMap(window.__fog.G.raid); });
-await ready(b); await brief(); await said(1); await wait(a, () => document.querySelector('.ca-dot')); await rest(700); await shots('chart');
+await ready(b); await brief(); await said(1); await wait(a, () => document.querySelectorAll('.ca-dot').length > 1); await rest(700); await shots('chart');
 const chart = await a.evaluate(() => {
-  const H = window.__fog.HUD, [k, ox, oy, bw] = window.__chart, m = H._dbg().calls.marks.filter((q) => q.pin !== undefined && q.kind !== 4).reverse(), v = document.querySelector('.hm-view').getBoundingClientRect(), near = (n, x, y) => Math.abs(n.at[0] - x) < n.w / 2 + 11 && Math.abs(n.at[1] - y) < n.h / 2 + 11;
+  const H = window.__fog.HUD, [k, ox, oy, bw] = window.__chart, m = H._dbg().calls.marks.filter((q) => q.pin !== undefined && q.kind !== 4), v = document.querySelector('.hm-view').getBoundingClientRect(), near = (n, x, y) => Math.abs(n.at[0] - x) < n.w / 2 + 11 && Math.abs(n.at[1] - y) < n.h / 2 + 11;
   return { marks: m.length, off: [...document.querySelectorAll('.ca-dot')].map((e, i) => { const q = e.firstElementChild.getBoundingClientRect(); return Math.round(Math.hypot(q.x + 12 - v.x - Math.max(13, Math.min(bw - 13, ox + m[i].x * k)), Math.abs(q.y + 12 - v.y - oy - m[i].y * k) - 18)); }), names: H._chart().names.filter((n) => n.at).length, under: H._chart().names.filter((n) => n.at && m.some((q) => near(n, q.x * k, q.y * k - 18))).map((n) => n.text) };
 });
 await a.evaluate(() => { window.__fog.HUD.toggleMap(window.__fog.G.raid); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });      // (a finger that comes down in the very moment in which the map goes counts for nothing, on any button)
-check(chart.marks > 0 && chart.off.length === chart.marks && chart.off.every((d) => d <= 2) && chart.names > 2 && !chart.under.length, 'on the chart the sign stands over its place, and no name lies under it', chart);
+check(chart.marks > 1 && chart.off.length === chart.marks && chart.off.every((d) => d <= 2) && chart.names > 2 && !chart.under.length, 'on the chart every sign stands over its place, the newest on top of the others, and no name lies under one', chart);
 
 // ------------------------------------------------------------------ whoever is switched off in the menu
 await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['ここへ']); const went = await said(0), stands = (await now(b)).marks.filter((m) => m.no === 1).length; await b.mouse.move(700, 300); await b.mouse.move(720, 310); await wait(b, () => !window.__fog.Input.state.pad); await b.keyboard.press('KeyP'); await wait(b, () => document.querySelector('#modal.on .ca-hush button')); await rest(450); const row = await b.evaluate(() => [...document.querySelectorAll('.ca-hush .st-row')].map((e) => e.innerText.replace(/\s+/g, '')).join()); await b.locator('.ca-hush button').click(); await rest(200); const off = await b.locator('.ca-hush button').getAttribute('aria-checked'), gone = (await now(b)).marks.filter((m) => m.no === 1).length; await shots('menu'); await b.keyboard.press('Escape'); await wait(b, () => !document.querySelector('#modal.on'));
@@ -274,6 +275,16 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
   });
   const glass = [await wait(p, (on) => window.__glass(on), true), await wait(p, (on) => window.__glass(on), false), await wait(p, (on) => window.__glass(on), true)];
   check(glass.every(Boolean), 'on so low a picture the lines run down its middle above me: whoever is drawn under one of them shines through it', glass);
+  const hid = await p.evaluate(async () => {      // two marks at every place along the upper and the lower edge of the free picture
+    const { emit } = await import('/js/core/events.js'), F = window.__fog, r = F.G.raid, m = r.party.find((o) => o.remote), l = []; r.actors = r.actors.filter((o) => o.kind === 'player'); Object.assign(m, { x: r.player.x + 3000, y: r.player.y });
+    for (const y of [116, 124, 236, 248]) for (let x = 20; x < 560; x += 18) {
+      const c = r.cam; for (const kind of [0, 5]) emit('call', { a: m, kind, x: c.x + (x - c.vw / 2) / c.zoom, y: c.y + (y - c.vh / 2) / c.zoom }); for (let i = 0; i < 2; i++) await new Promise((q) => requestAnimationFrame(q));
+      const boxes = ['.hud-st', '.hud-wp'].map((q) => document.querySelector(q).getBoundingClientRect());
+      for (const o of F.HUD._dbg().calls.marks) if (o.on && !o.dim) for (const b of boxes) if (Math.min(o.at[0] + 17, b.right) - Math.max(o.at[0] - 17, b.left) > 3 && Math.min(o.at[1] + 17, b.bottom) - Math.max(o.at[1] - 17, b.top) > 3) l.push([x, y, ...o.at]);
+    }
+    return l;
+  });
+  check(!hid.length, 'no sign in the world lies under the card of my state or of my gun, where nobody could read it', [hid.length, hid.slice(0, 6)]);
   await ctx.close();
 }
 
