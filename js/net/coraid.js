@@ -4,7 +4,8 @@
 // doors, exits, crate …) is coworld.js. No DOM and no timers: tests/coraid.test.mjs plays whole raids of up to four people in node with it.
 //   NOTHING that comes in is trusted. link.js has looked at form, range and speed; what it leaves to the game (its accept()) is checked here: an item
 // exists and is of the right sort, a throw begins at the one who throws and goes no farther than an arm can, a noise is no louder than its kind, and
-// whoever is dead or out stays so. Nothing here gives anybody an item, credits, experience or a job, and the player's save is never touched.
+// whoever is dead or out stays so. Nothing here gives anybody an item, and the player's save is never touched. What the words of others add to is named in docs/SYSTEMS.md §18:
+// kills, help and its experience, and only where this page knows of its own part in them.
 import { NOISE, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { clamp } from '../core/util.js';
@@ -35,7 +36,7 @@ const DRIFT = 0.1, APART = 2, BEHIND = 0.5;                      // a clock runs
 const STALE = 0.6;                                               // s without news of the host: where his clock stands nobody knows
 const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
 const REACH = 64;                                                // px: a throw begins at most 2 m from the one who throws
-const HASTE = 0.8, HOLD = 0.1;                                   // s that a throw of his is farther on its way at most, where the enemies are thought for: something of its flight is always to be seen. And s that it is held back there: that it has
+const HASTE = 0.8, HOLD = 0.1;                                   // s that a throw of his goes off sooner at most, where the enemies are thought for. And s that it is held back there: that it has
                                                                  // killed somebody he shall not hear before it goes off where he is, or that kill has no mark (raid/throw.js blast)
 const AHEAD = 20, BACK = 60;                                     // s that a host's clock may be ahead of what the watch says, for his page may have begun before mine; and by which it may set mine back, all in all
 const NAP = 2000;                                                // ms of the day between two frames: the page has slept, even if nobody has said so
@@ -338,7 +339,7 @@ export class CoRaid {
   /** Something that one of them has done. Each thing comes once, in the moment in which he is shown doing it; ago: s that it is late. */
   happened(e) {
     const { raid } = this, o = this.others.find((x) => x.a.seat === e.seat), can = !!o && inRaid(o) && !o.a.down && !o.a.away;
-    if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
+    if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim, e.gun)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
     else if (e.type === 'toss' && e.foe === null) { if (o && e.ago < BYGONE && this.world.wasUp(e.seat, e.ago)) this.thrown(o, e); }      // (it flies on, whatever has become of him)
     else if (e.type === 'help') { if (o && e.who === raid.seat) helped(raid, o.a); }          // (whoever has fallen or gone since then has done it all the same: raid/down.js)
@@ -354,7 +355,7 @@ export class CoRaid {
     // He has aimed at what he saw, and that was late already; and I see him throw later still. Where the enemies are thought for it makes up for both, or it would come down
     // behind whoever walks. So it goes off in the moment that he has seen, and among those whom he has seen there: as with his shots, which only his own page decides.
     const ahead = this.raid.world === 'own' ? Math.max(0, Math.min(HASTE, 2 * (o.m.delay || 0) - HOLD)) : 0;
-    if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago + ahead)) o.spent = o.m.state;
+    if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago, ahead)) o.spent = o.m.state;
   }
 
   /** What he calls out, also from the ground. link.js counts by the times he gives himself; here one a second is all that anybody gets to hear of him, and what the line had held up follows in turn. */

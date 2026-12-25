@@ -118,10 +118,9 @@ export function initPresent() {
     if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.hitMarker('kill'));
   };
   on('fall', ({ a, killer }) => falls(a, killer));       // in a raid of several people one sees him fall a moment before it is said that he is dead
-  on('death', ({ a, killer, fell }) => {
-    if (!fell) falls(a, killer);
-    if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good'));
-  });
+  const mine = ({ a, killer }) => { if (isPlayer(killer) && !isPlayer(a)) hud(() => HUD.feed((a.name || '敵') + 'を倒した', 'good')); };
+  on('death', (e) => { if (!e.fell) falls(e.a, e.killer); mine(e); });
+  on('kill', mine);
 
   // on the ground and up again (raid/down.js). One heart that beats means the same in all of it: somebody's life is running out
   on('down', ({ a }) => {

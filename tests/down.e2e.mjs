@@ -172,10 +172,10 @@ for (const [w, h, time] of [[390, 844, false], [844, 390, true], [320, 568, true
   await q.evaluate((time) => { const F = window.__fog, r = F.G.raid, a = r.party.find((x) => x.remote); if (!time) { a.down = true; a.rest = 40; } F.die(); }, time);
   if (time) { await lies(q); await rest(400); await q.evaluate(() => { const a = window.__fog.G.raid.party.find((x) => x.remote); a.down = true; a.rest = 40; }); }
   const said = await wait(q, () => { const e = document.querySelector('.hud-end .he-n'); return e && e.innerText.split('\n').length === 2 && e.innerText.endsWith('助けに来られる仲間がいなかった'); });
-  await rest(500); const end = await q.evaluate(() => { const e = document.querySelector('.hud-end .he-n'), b = e?.getBoundingClientRect(); return b && [e.innerText, b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight]; });
+  await rest(500); const end = await q.evaluate(() => { const e = document.querySelector('.hud-end .he-n'), b = e?.getBoundingClientRect(); return b && [e.innerText, b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, !document.querySelector('.hud-msg.on')]; });
   if (SHOTS) await q.screenshot({ path: path.join(SHOTS, `nobody-${w}x${h}-end.png`) });
   const page = await wait(q, () => window.__fog.G.screen === 'result' && document.querySelector('.rs-cause')); await rest(600); const cause = await q.evaluate(() => document.querySelector('.rs-cause')?.innerText); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, `nobody-${w}x${h}-result.png`) });
-  check(said && end?.[1] && page && /.\n助けに来られる仲間がいなかった$/.test(cause || ''), w + '×' + h + (time ? ': the last one who could have come falls as well' : ': the other one lies there already') + ', and he is told', [end, cause]);
+  check(said && end?.[1] && end[2] && page && /.\n助けに来られる仲間がいなかった$/.test(cause || ''), w + '×' + h + (time ? ': the last one who could have come falls as well' : ': the other one lies there already') + ', and he is told; that a mate can help him does not stand there any more', [end, cause]);
   await q.close();
 }
 

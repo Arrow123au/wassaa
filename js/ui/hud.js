@@ -1590,6 +1590,7 @@ function updateCenter(raid, dt) {
     if (!k) { show(E.end, false); E.end.className = 'hud-end'; return; }
     if (mapOn) closeMap();
     endIntro(true); endTips(); clearLines(toasts); clearLines(feeds);   // the last wounds would lie on the big words
+    msgOn = false; E.msg.className = 'hud-msg';                         // nor is there anything else to say: that a mate can still help him (downui.js)
     let big = '死亡', sub = 'KIA', note = '';
     if (k === 'kia') {
       const f = raid.stats && raid.stats.killer;

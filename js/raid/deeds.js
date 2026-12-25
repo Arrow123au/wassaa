@@ -54,13 +54,13 @@ export class Deeds {
   listen(raid) {
     if (listening && listening !== this) listening.stop();
     listening = this;
-    const mine = (a) => a === raid.player, foe = (a) => !!a && a.kind === 'ai';
+    const mine = (a) => a === raid.player, foe = (a) => !!a && a.kind === 'ai', killed = (e) => { if (foe(e.a) && mine(e.killer)) this.killed(raid, e.a); };
     const offs = [
       on('shot', (e) => { if (mine(e.a)) this.gun(e.a).fired++; }),
       on('reload', (e) => { if (mine(e.a)) this.reloaded(raid, e); }),
       on('bleed', (e) => { if (mine(e.a) && e.part) this.cut = e.heavy ? 'heavy' : 'light'; }),   // the hit that made it follows at once
       on('hit', (e) => { if (mine(e.target)) this.wounded(raid, e, foe(e.from)); else if (mine(e.from) && foe(e.target)) this.struck(raid, e.target); }),
-      on('death', (e) => { if (foe(e.a) && mine(e.killer)) this.killed(raid, e.a); }),
+      on('death', killed), on('kill', killed),
       on('heal', (e) => { if (mine(e.a) && e.phase === 'done') this.treated(raid.player, e.did || []); }),
       on('search', (e) => { if (e.done && this.first(e.c)) this.count('search', DEED.box[clamp(e.c.tier | 0, 0, 3)]); }),
       on('loot_open', (e) => { const l = e.target; if (l && l.type === 'corpse' && this.first(l.obj)) this.count('search', DEED.corpse); }),

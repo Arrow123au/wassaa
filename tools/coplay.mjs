@@ -78,7 +78,7 @@ const key = (e) => e.n + e.man;
  */
 function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, loss = 1, stall = 0, oneLine = false }, kit, skills, fps, host, leave, chores, within, say }) {
   const profile = train(outfit(kit, makeRng(seed * 31 + 7 + me * 7717)), skills), skew = me ? r.range(0, 3000) : 1500;
-  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, goneAt: Infinity, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
+  const p = { me, profile, plan: [], from: host < 0 ? me && r() * 1.2 : me === host ? 0 : 4 + r(), k: 0, every: fps ? 60 / fps : r.weighted([[1, 6], [2, 3], [4, 1]]), asleep: false, closed: false, hung: false, goneAt: Infinity, lost: 0, raid: null, co: null, row: null, result: null, led: 0, did: [[0, 0, 0], [0, 0, 0]], falls: 0, rises: 0, booked: [], last: 0, helped: new Set(), counted: new Set(), felled: new Map(), thrown: [], deaths: [], tolls: [], pain: null, how: '', shaky: -1e9, out: [], aloneAt: Infinity,
     stays: r.pick([2, 15, 1e9]), clock: () => w.now() + skew - p.lost, room: makeRoom({ bus: w.bus, clock: w.time, peer: seats[me], rand: makeRng(seed + 99 + me), net: { latency: rtt / 2, jitter: jitter / 2, loss: loss / 100, stall: stall / 100, stallMs: 700, oneLine } }) };
   p.mine = (type, fn) => on(type, (e) => { if (w.page === p) fn(e); });
   let hand = null, inp = null; const dt = Math.min(2, p.every) * TICK;
@@ -101,6 +101,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
       if (up && !p.felled.has(e.n)) p.felled.set(e.n, e.at);
       if (own && up && a.dead) p.deaths.push({ ...e, apart: out(p, e.at) || w.now() - w.two > 1.5, by: a.slayer?.kind === 'player' ? a.slayer.seat : null, helpers: raid.party.map((x) => x.seat).filter((s) => partOf(a, s)) });
     };
+    raid.end = (...how) => { const had = sum(raid.stats.kills); Raid.prototype.end.call(raid, ...how); p.last += sum(raid.stats.kills) - had; };      // (shot down in the last moment, and nobody has said yet that they are dead)
     p.co = n > 1 ? new CoRaid({ raid, go: { room: p.room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: p.clock, date: () => 1.7e12 + w.time.now() }) : null;
     p.mine('raid_end', (e) => { p.result = e.result; p.ended = w.now(); });
     p.mine('toss', (e) => { const g = raid.thrown.at(-1); if (e.phase === 'out') p.thrown.push({ who: e.a.kind === 'player' ? 'P' + (e.a.seat + 1) : 'enemy ' + e.a.n, foe: e.a.n, own: raid.isMe(e.a) || (e.a.kind === 'ai' && raid.world === 'own'), x: g.tx, y: g.ty, at: w.now() }); });
@@ -267,7 +268,7 @@ function reckon(w, say) {
     const { refused, broken, missed, dropped } = p.co.link.stats, { max } = p.room.stats;
     if (refused || broken || max > 4096 || (calm && (missed || dropped))) say('the line: ' + JSON.stringify({ refused, broken, missed, dropped, max }), p);
     if (raid.stats.downs > 2) say('was down ' + raid.stats.downs + ' times', p);
-    if (p.result) { const q = raid.profile, had = sum(q.stats.kills); prof.applyRaidResult(q, p.result, { rng: makeRng(1) }); if (sum(q.stats.kills) - had !== p.booked.length) say('his save has ' + (sum(q.stats.kills) - had) + ' kills more, and he has killed ' + p.booked.length, p); }
+    if (p.result) { const q = raid.profile, had = sum(q.stats.kills); prof.applyRaidResult(q, p.result, { rng: makeRng(1) }); if (sum(q.stats.kills) - had !== p.booked.length + p.last) say('his save has ' + (sum(q.stats.kills) - had) + ' kills more, and he has killed ' + (p.booked.length + p.last), p); }
   }
   // who was helped up has a helper
   const ups = w.notes.filter((s) => / up, by P/.test(s)).length, helps = on_.reduce((s, p) => s + p.raid.stats.helps, 0);

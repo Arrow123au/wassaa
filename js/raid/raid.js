@@ -948,7 +948,7 @@ export class Raid {
   credit(a, killer, helped, quiet) {
     a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
     if (this.isMe(killer) && a.kind !== 'player') {
-      if (this.score(a) && quiet) this.deeds.killed(this, a);        // (there is no 'death' to hear when it is told late)
+      if (this.score(a) && quiet) emit('kill', { a, killer });
       if (killer.sk.rifle.top && GUN_SKILL[a.lastHit?.cls] === 'rifle') killer.bloom = 0;
     } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
   }
@@ -994,7 +994,7 @@ export class Raid {
   end(state, ex = null) {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     this.closeLoot();
-    for (const a of this.enemies) if (a?.fallen && this.score(a)) this.deeds.killed(this, a);      // shot down in the last moment: the word that he is dead would come too late (fell)
+    for (const a of this.enemies) if (a?.fallen && this.score(a)) emit('kill', { a, killer: this.player });      // shot down in the last moment: the word that he is dead would come too late (fell)
     this.deeds.stop();
     this.state = state;
     const found = this.foundLoot();

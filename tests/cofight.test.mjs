@@ -178,6 +178,20 @@ test('what a guest throws at somebody who walks goes off in the moment that he h
   }
 });
 
+test('everybody sees a throw fly and go off, and only then somebody die of it, whatever the lines are like; and he who threw it has the mark, the kill and what he learns from it', () => {
+  const LINES = [[[30, 8], [30, 8], [30, 8]], [[60, 60], [30, 8], [40, 20]], [[80, 80], [40, 10], [150, 40]], [[200, 50], [200, 50], [60, 10]]];      // ms to each of the three, and by so much uneven
+  for (const lines of LINES) for (const id of ['th_frag_cast', 'th_fire_bottle', 'th_t_cinder']) for (const seed of [40, 41, 42]) {      // (the last one goes off as it lands)
+    const w = pages(3, { map: 'refinery', seed, calm: true }), i = target(w, { m: 8, hp: 8, armor: null }), [h, g] = w.pages, order = [[], [], []], say = `${lines.join(' | ')} ms, ${id}, ${seed}`, sight = []; let mark = 0;
+    w.pages.forEach((p, n) => { Object.assign(p.room.net, { latency: lines[n][0], jitter: lines[n][1] }); if (p !== g) p.raid.deeds.step = () => {}; });
+    on('boom', () => order[w.page.me].push('boom')); on('death', (e) => e.a === w.page.raid.enemies[i] && order[w.page.me].push('death'));
+    for (const k of ['hit', 'burn']) on(k, (e) => { if (w.page === g && (e.target || e.a) === g.raid.enemies[i]) mark++; });
+    w.run(1.5); const p = g.raid.player, a = g.raid.enemies[i], it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, a.x, a.y));
+    w.run(7, (o) => { const [x] = o.raid.thrown; if (x) sight[o.me] ??= x.t / x.fly; });
+    assert.deepEqual(order, Array(3).fill(['boom', 'death']), say); assert.ok(mark > 0, 'the mark: ' + say); assert.deepEqual(w.pages.map((o) => total(o.raid)), [0, 1, 0], say); assert.equal(g.raid.stats.log[0][1], 'throw'); assert.ok(g.raid.deeds.raw.throw >= DEED.throw, 'learned: ' + say);
+    for (const n of [0, 2]) assert.ok(sight[n] < (n || def(id).kind === 'frag' ? 0.4 : 0.8), `page ${n} sees it from ${sight[n].toFixed(2)} of its way on: ${say}`);
+  }
+});
+
 test('the word that a throw of mine has killed him may be here before it goes off here: then it counts as mine, if it will go off near him', () => {
   for (const [far, his] of [[3, true], [30, false]]) {
     const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { m: 8, armor: null }), [, g] = w.pages, a = g.raid.enemies[i], p = g.raid.player; w.run(1);
@@ -342,6 +356,16 @@ test('a quiet gun is as quiet in the hands of a guest as in those of the host: h
     near(heard[0], heard[1], 12.1, id + ' where the enemies are thought for:'); near(heard[2], heard[1], 12.1, id + ' on the page of the third:'); reach.push(heard[1]);
   }
   assert.ok(reach[0] > 2 * reach[1] && reach[1] > reach[2] && reach[2] > 2 * reach[3] && reach[3] > 60 && reach[4] > reach[0], reach.join(' '));
+});
+
+test('he changes to the other gun and shoots at once: also the first round is heard as far as that one is', () => {
+  const pistol = Object.values(ITEMS).find((d) => d.type === 'weapon' && d.wclass === 'pistol'), kit = (p, seat) => { if (seat === 1) p.loadout.secondary = newItem(pistol.id, { ld: { a: defaultAmmo(pistol.caliber), n: 10 } }); };
+  for (const latency of [30, 100, 200]) for (let k = 0; k < 6; k++) {
+    const w = pages(3, { map: 'refinery', calm: true, seed: 11 + k, kit, net: { latency, jitter: latency / 4 } }), [, g] = w.pages, p = g.raid.player, heard = [[], [], []];
+    for (const { raid, me } of w.pages) { const { emitNoise } = raid; raid.emitNoise = (x, y, r, kind, src) => { if (kind === 'shot' && src === raid.party[1]) heard[me].push(r); emitNoise.call(raid, x, y, r, kind, src); }; }
+    w.run(1.5 + k * 0.013); assert.equal(p.wi, 0); Object.assign(g.input.state, { touch: true, aim: { x: 0, y: -1 }, aimActive: true, aimMag: 1, fire: true }); w.page = g; assert.ok(p.startSwap(g.raid)); w.page = null; w.run(1.6); g.input.state.fire = false; w.run(1);
+    assert.ok(heard[1].length && p.wi === 1); for (const n of [0, 2]) near(heard[n][0], heard[1][0], 12.1, `${latency} ms, ${k}, page ${n}:`);
+  }
 });
 
 test('an enemy turns on a mate who hits him as on me, and a round that staggers, slows or only passes does so over there', () => {

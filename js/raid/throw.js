@@ -106,13 +106,16 @@ export function finishThrow(raid, a) {
   emit('toss', { a, phase: 'out', it, kind: d.kind });
 }
 
-/** Something that `by` has thrown on another page, `ago` s since then: o = { id: the item, x, y, tx, ty, fuse }. It flies and goes off here as well. */
-export function showThrow(raid, by, o, ago = 0) {
+/**
+ * Something that `by` has thrown on another page, `ago` s since then: o = { id: the item, x, y, tx, ty, fuse }. It flies and goes off here as well, and `ahead` s
+ * sooner than that. For so much less time it lies on the ground, because one wants to see it come; and what goes off as it lands is half on its way at most.
+ */
+export function showThrow(raid, by, o, ago = 0, ahead = 0) {
   const d = def(o.id);
   if (d.type !== 'throw') return false;
-  const fly = Math.max(0.22, Math.hypot(o.tx - o.x, o.ty - o.y) / SPEED);
+  const fly = Math.max(0.22, Math.hypot(o.tx - o.x, o.ty - o.y) / SPEED), less = clamp(o.fuse - fly, 0, ahead);
   by.toss = null;
-  raid.thrown.push({ id: _id++, d, kind: d.kind, x: o.x, y: o.y, sx: o.x, sy: o.y, tx: o.tx, ty: o.ty, t: Math.max(0, ago), fly, fuse: o.fuse, by, landed: false });
+  raid.thrown.push({ id: _id++, d, kind: d.kind, x: o.x, y: o.y, sx: o.x, sy: o.y, tx: o.tx, ty: o.ty, t: Math.max(0, ago) + Math.min(ahead - less, fly / 2), fly, fuse: o.fuse - less, by, landed: false });
   raid.emitNoise(by.x, by.y, 130, 'throw', by);
   emit('toss', { a: by, phase: 'out', it: null, kind: d.kind });
   return true;
@@ -196,6 +199,14 @@ const meets = (raid, a, by) => raid.co && raid.world === 'shown' && by === raid.
 const ASTRAY = 8 * T;             // px
 /** Will something of mine go off near him that is still in the air here, or lies there? Where the enemies are thought for it may have gone off already. */
 export const nearing = (raid, a) => raid.thrown.some((g) => g.by === raid.player && dist2(g.tx, g.ty, a.x, a.y) < ((g.d.rad || 4) * T + ASTRAY) ** 2);
+const SOON = 0.4;                 // s
+/** Somebody has died at (x, y) by the hand of `by`. If a throw of his is about to go off there, it has done so already where the enemies are thought for: now it does here, and he falls after it. */
+export function overdue(raid, by, x, y) {
+  for (const g of raid.thrown.slice()) if (g.by === by && DREAD[g.kind] && Math.max(g.fuse, g.fly) - g.t < SOON && dist2(g.tx, g.ty, x, y) < (((g.d.rad || 4) + 1) * T) ** 2) {
+    raid.thrown.splice(raid.thrown.indexOf(g), 1); g.x = g.tx; g.y = g.ty;
+    goOff(raid, g);
+  }
+}
 function met(raid, a, n) { a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += Math.min(n, a.hp); }
 
 /** Splinters: the nearer, the more of them, and the harder they hit. */

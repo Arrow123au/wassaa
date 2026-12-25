@@ -265,7 +265,7 @@ export class Link {
     if (d.look) m.look = d.look;
     if (d.name !== null) m.name = d.name;
     if (d.ack) this.acked(m, d.ack, now);
-    if (d.shots) this.shotsOf(m, d.shots, at, now);
+    if (d.shots) this.shotsOf(m, d.shots, at, now, me.gun);
     if (d.events) this.eventsOf(m, d.events, at, now);
     if (d.world) { m.world = { w: d.world, t, term: follow.term, need: d.ack?.need }; if (m.seat === this.seat.host) this.see(m.world, m.seat, now); }
   }
@@ -281,13 +281,16 @@ export class Link {
     m.rtt = Math.min(...m.echo);
   }
 
-  /** A shot stands in about six messages. Its time is its number, so only what is newer than the last one of that gun is news. */
-  shotsOf(m, { own, foes }, at, now) {
+  /**
+   * A shot stands in about six messages. Its time is its number, so only what is newer than the last one of that gun is news. gun: what he has in his hands in that
+   * message. It goes with his shots: the first one after a change lies before the first picture of him that has the other gun.
+   */
+  shotsOf(m, { own, foes }, at, now, gun) {
     for (const { age, aim } of own) {
       const a = at - age, t = a / TICKS;
       if (a <= m.shot) continue;
       m.shot = a;
-      if (!this.tooOften(m, 'shot', t, now)) this.queue({ type: 'shot', seat: m.seat, aim, no: a & 0x3ffff, t });
+      if (!this.tooOften(m, 'shot', t, now)) this.queue({ type: 'shot', seat: m.seat, aim, gun, no: a & 0x3ffff, t });
     }
     if (m.seat === this.seat.host) for (const { age, ...x } of foes) {
       const a = at - age;

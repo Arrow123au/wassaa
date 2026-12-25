@@ -21,7 +21,7 @@ import { unlockedBy } from '../raid/lock.js';
 import { counts, partOf } from '../raid/party.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
-import { carriedThrows, nearing, showThrow, throwRange } from '../raid/throw.js';
+import { carriedThrows, nearing, overdue, showThrow, throwRange } from '../raid/throw.js';
 import { leave } from '../raid/traits.js';
 import { throwNumber, throwOf } from './catalog.js';
 import { EXITS, FOES, SEATS } from './codec.js';
@@ -397,6 +397,7 @@ export class World {
     if (!a?.inv) { if (a) a.left = true; return; }                                             // (nobody has seen him here yet: now that the place is known, gone lays him there)
     const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
     if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
+    if (!own && by) overdue(raid, by, e.x, e.y);
     const quiet = e.ago > 1, fell = !a.dead || a.fallen;
     if ((a.thrownAt || nearing(raid, a)) && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)

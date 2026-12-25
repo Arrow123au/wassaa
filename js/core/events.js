@@ -32,6 +32,7 @@ Simulation events (payload fields):
  death       { a, killer, fell }                      fell: he has been lying there since 'fall', and that was the picture and the sound of it
  fall        { a, killer }  rise { a }                 a real raid of several people: an enemy falls as this page sees it, by a hit of mine, and nothing is counted yet: 'death' follows
                                                       from the page that thinks for him, or he lives after all and stands up again (Raid.fell)
+ kill        { a, killer }                             … or it is told late, or never, because killer has gone home in that moment: he counts, and there is no 'death' (Raid.credit, end)
  whiz        { x, y }                                  bullet passed close to the player
  dry         { a }                                     empty magazine click
  jam         { a, w }                                  a round is stuck: pulling the trigger again or reloading clears it
