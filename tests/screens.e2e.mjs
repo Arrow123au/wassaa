@@ -240,12 +240,13 @@ export async function walk(page, name, touch, { part = '', shot = null, own = 1 
   await F(() => window.__fog.App.startRaid({ skipChecks: true })); await page.waitForFunction(() => window.__fog.G.raid?.state === 'play', null, { timeout: 15000 });
   await F(() => { const r = window.__fog.G.raid; r.quiet = 1e9; r.player.god = true; for (const a of r.actors) if (a !== r.player) { a.x = 40; a.y = 40; } });
   await wait(900); await see('raid');
-  await F(async () => { const F = window.__fog, r = F.G.raid, c = r.containers.find((x) => !x.lock && x.grid?.items.length > 2), { newItem } = await import('/js/game/itemutil.js'), g = r.player.inv.pockets;
+  // a crate far from the corner where all the others stand now: they would push the player away from it, and it would close
+  await F(async () => { const F = window.__fog, r = F.G.raid, c = r.containers.find((x) => !x.lock && x.grid?.items.length > 2 && x.tx + x.ty > 40), { newItem } = await import('/js/game/itemutil.js'), g = r.player.inv.pockets;
     g.items.length = 0; g.items.push({ it: newItem('bandage'), x: 0, y: 0 }); r.onInventoryChanged();
     const n = r.map.nearestFree((c.tx + 0.5) * 32, (c.ty + 1.5) * 32); r.player.x = n[0]; r.player.y = n[1]; r.openLoot({ type: 'container', obj: c, grid: c.grid, name: c.name }); });
   await wait(700); await see('bags');
   // the search is over before anything is dragged: each find of worth puts a line above the crate, and what lies below moves down
-  await F(() => { const c = window.__fog.G.raid.containers.find((x) => !x.lock && x.grid?.items.length > 2); c.searched = true; window.__fog.G.raid.onInventoryChanged(); }); await wait(600);
+  await F(() => { window.__fog.G.raid.looting.obj.searched = true; window.__fog.G.raid.onInventoryChanged(); }); await wait(600);
   check(name + ' bags: a thing that is dragged lands where it is shown', await dragLands(page, touch));
   await F(() => { const F = window.__fog; F.InvUI.close(); F.G.raid.closeLoot(); F.HUD.toggleMap(F.G.raid); }); await page.waitForSelector('.hud-map:not([hidden])'); await wait(400);
   await F(() => Promise.all(document.querySelector('.hud-map').getAnimations().map((a) => a.finished)).then(() => 0)); await see('map');
