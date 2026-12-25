@@ -53,9 +53,9 @@ function row() {
   if (link) return { title, sign: 'check', who: ph('誰でも遊べる'), how: ph('アカウントは要らない'), act: touchShare() ? 'リンクを送る' : 'リンクを写す' };
   if (wait && !(share && st)) return { title, sign: 'clock', who: ph('確かめている…'), how: '', act: '共有する', off: 'まだ確かめている。少し待って、もう一度押す' };
   if (!share || !st) return null;
-  const copy = st.action === 'copy', out = st.action === 'export', known = !out && Object.hasOwn(HOST, st.access) && (copy ? GUEST : HOST)[st.access], says = typeof st.description === 'string' ? esc(st.description) : '';
+  const copy = st.action === 'copy', out = st.action === 'export', known = !out && Object.hasOwn(HOST, st.access) && (copy ? GUEST : HOST)[st.access], says = typeof st.description === 'string' ? tx(st.description) : '';
   const off = st.disabled ? (typeof st.disabled === 'string' ? st.disabled : 'いまは共有できない') : '';
-  return { title: out && st.label ? esc(st.label) : title, sign: known ? known[0] : '', who: known ? ph(known[1]) : says, how: off ? esc(off) : out ? '' : ph(known ? known[2] : NOT_KNOWN[+copy]), act: copy ? 'リンクを写す' : out ? '開く' : '共有する',
+  return { title: out && st.label ? esc(st.label) : title, sign: known ? known[0] : '', who: known ? ph(known[1]) : says, how: off ? tx(off) : out ? '' : ph(known ? known[2] : NOT_KNOWN[+copy]), act: copy ? 'リンクを写す' : out ? '開く' : '共有する',
     main: !copy && !off && st.access === 'owner', off, badge: ['string', 'number'].includes(typeof st.badge) && String(st.badge).length < 4 ? esc(st.badge) : '' };
 }
 const whoHTML = (r) => (r.who ? (r.sign ? svg(r.sign) : '') + '<span>' + r.who + '</span>' : ''), actHTML = (r) => r.act + (r.badge ? '<b class="iv-n num">' + r.badge + '</b>' : '');
@@ -92,7 +92,7 @@ function redraw() {
 export function inviteLine() {
   if (!share || !st || st.access !== 'owner') return '';
   const w = word && performance.now() < word.till ? word : null;
-  return '<p' + (w ? ' class="' + w.kind + '"' : '') + '>' + svg(!w ? 'lock' : w.kind === 'good' ? 'check' : 'warn') + ph(w ? w.text : 'いまは自分だけが|このゲームを開ける。|仲間は、招待するまで|入れない') + '</p><button class="btn small" type="button" data-act="invite">友達を誘う</button>';
+  return '<p' + (w ? ' class="' + w.kind + '"' : '') + '>' + svg(!w ? 'lock' : w.kind === 'good' ? 'check' : 'warn') + ph(w ? w.text : 'いまは自分しか|開けない。|招待するまで|仲間は入れない') + '</p><button class="btn small" type="button" data-act="invite">友達を誘う</button>';
 }
 
 // ------------------------------------------------------------------ a press
