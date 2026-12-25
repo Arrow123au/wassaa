@@ -230,6 +230,7 @@ export function callWords(touch) {
     const gap = (q, x, y) => Math.hypot(x - Math.max(q.x, Math.min(x, q.x + q.w)), y - Math.max(q.y, Math.min(y, q.y + q.h))), over = (q, k) => Math.min(q.x + q.w, k.right) - Math.max(q.x, k.left) > 1 && Math.min(q.y + q.h, k.bottom) - Math.max(q.y, k.top) > 1;
     const cam = r.cam, mx = ((r.player.x - cam.x) * cam.zoom + cam.vw / 2) / z, my = ((r.player.y - cam.y) * cam.zoom + cam.vh / 2) / z;
     const keep = ['.ht-clock', '.ht-guide', '.hud-ex > .hx-ring', '.hud-lock > .hx-ring', '.hud-down', '.hd-out'].flatMap((s) => [...document.querySelectorAll('#hud ' + s)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [s, box(e)]));
+    const pins = [...document.querySelectorAll('#hud .mt-pin.on > div')].map(box);
     if (words.map((q) => q.word).join() !== '敵だ,助けて,ここへ,物資がある,ありがとう,了解,行こう,待て') out.push(name + ': other words, or in another order');
     words.forEach((q, i) => {
       const e = document.querySelectorAll('.ca-box.on .ca-w')[i], at = e && box(e), text = e && box(e.querySelector('em')), font = e && parseFloat(getComputedStyle(e.querySelector('em')).fontSize) * z;
@@ -240,6 +241,7 @@ export function callWords(touch) {
       if (gap(q, W / 2, H0 / 2) < (touch ? 27 : 31)) say(q, 'over the middle');
       if (gap(q, mx, my) < 8 && !q.thru) say(q, 'over me');
       for (const [s, k] of keep) if (over(q, k) && !(q.thru && W < 360)) say(q, 'over ' + s);      // (on the narrowest phones there is no room for ring and countdown side by side: the word lets it through)
+      if (pins.some((k) => over(q, k))) say(q, 'and the pin of somebody on each other');
       if (touch) for (const k of ['move', 'aim']) if (gap(q, L.hints[k].x, L.hints[k].y) < L.hints[k].r) say(q, 'over the stick ' + k);
       const o = words[7 - i];                              // the right half from above, the left half from below: the same places in both
       if (i < 4 && (q.x <= o.x || Math.abs(q.y - o.y) > 1.5 || (i && words[i - 1].y >= q.y))) say(q, 'is not at its place');

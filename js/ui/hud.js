@@ -2346,7 +2346,7 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
 /** With others in the raid: clock and way out. */
 const onClock = (x, y, hw, hh) => y - hh < LZ.tcB && Math.abs(x - LZ.tcX) < hw + LZ.tcW / 2;
 /** The countdown, or what I work at (a lock, somebody on the ground), and the words beside it. */
-const ringHit = (x, y, hw, hh) => (exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6;
+const ringHit = (x, y, hw, hh, m = 6, to = RING_WORDS) => (exOn || lkOn) && x + hw > LZ.exX - LZ.exR - m && x - hw < LZ.exX + to && Math.abs(y - LZ.exY) < hh + LZ.exR + m;
 
 /**
  * Would a pin of the others (half size hw × hh) at (x, y) cover a control, words, a countdown, the flare, the cross of the mouse, or anything that tells of
@@ -2868,9 +2868,9 @@ function resetDom() {
 
 /** What matesui.js and callui.js use of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
-  words: (x, y, hw, hh) => colHit(x, y, hw, hh) || onClock(x, y, hw, hh),
-  solid: (x, y, hw, hh) => onClock(x, y, hw + 4, hh + 4) + (ringHit(x, y, hw, hh) && x - hw < LZ.exX + LZ.exR + 6) + (downs && Down.hit(x, y, 4, hw, hh)),
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: (x, y, hw, hh) => pinHit(x, y, hw, hh) || Calls.covers(x, y, hw, hh), control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
+  words: (x, y, hw, hh) => colHit(x, y, hw, hh) || onClock(x, y, hw, hh) || Calls.covers(x, y, hw, hh),
+  solid: (x, y, hw, hh) => onClock(x, y, hw + 4, hh + 4) + ringHit(x, y, hw, hh, 3, LZ.exR + 3) + (downs && Down.hit(x, y, 4, hw, hh)),
   aside: (x, y, hw, hh) => Mates.lists(x, y, hw, hh) + ringHit(x, y, hw, hh) + (y + hh > LZ.wpT && Math.abs(x - LZ.prW / 2) < hw + LZ.wpW / 2),
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; }, get modal() { return modalEl; },
   toast: (text, kind) => HUD.toast(text, kind),

@@ -144,8 +144,9 @@ export function fieldAt(w, h, safe, btn, bad, cost) {
     }
   };
   SIZES.forEach((s, i) => look(s, i * 22, BESIDE));
-  for (const s of [...SMALL, ...SIZES]) if (!best) look(s, 0, SMALL.includes(s) ? BESIDE : Infinity);
-  if (!best) for (const s of SMALL) look(s, 0, BESIDE, true);      // nowhere at all: where it covers the least of what matters
+  for (const s of SMALL) if (!best) look(s, 0, BESIDE);
+  if (!best) [...SIZES, ...SMALL].forEach((s, i) => look(s, i * 8, Infinity));      // farther away then: a longer way for the thumb is better than words over the clock
+  if (!best) for (const s of SMALL) look(s, 0, BESIDE, true);                       // nowhere at all: where it covers the least of what matters
   return best;
 }
 
@@ -412,6 +413,9 @@ export const Calls = {
     age(dt);
     rows();
   },
+
+  /** Does a box of half size hw × hh at (x, y) lie on a word that is open? Pins and names make way for them. */
+  covers: (x, y, hw, hh) => (hands.field || hands.ring) && cells.some((c) => x + hw > c.x - 2 && x - hw < c.x + c.w + 2 && y + hh > c.y - 2 && y - hh < c.y + c.h + 2),
 
   /** The middles of the signs on a chart of k px for a px of the world, cw px across, for its names to keep clear of them; and what tells that there are others now. */
   spots(k, cw) { return marks.filter((m) => m.dot).map((m) => { const y = m.spot.y * k; return { x: clamp(m.spot.x * k, PIN, cw - PIN), y: y + (y < LOW ? STEM : -STEM) }; }); },
