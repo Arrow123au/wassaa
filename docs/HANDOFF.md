@@ -67,7 +67,7 @@ Codex と Claude が交代で主に開発し、Gemini（画像・文章・曲・
   | 漂着物と材料の交換、無料の回収、製作・収集への移動 | `node tests/salvage.e2e.mjs --shots` |
   | バッグの詰め直し、3×3の防具を回収、脱出、保存 | `node tests/repack.e2e.mjs --shots` |
   | 同じ箱を調査の有無と詰め方で比べる（任意） | `node tools/divecheck.mjs 40` |
-  | 難度と収支を自動プレイで測る（任意。合否はなく、数字が出る。読み方は [SYSTEMS.md](SYSTEMS.md) §14） | `node tools/autoplay.mjs port 120`、`node tools/career.mjs --n=12 --raids=30` |
+  | 難度と収支を自動プレイで測る（任意。合否はなく、数字が出る。読み方は [SYSTEMS.md](SYSTEMS.md) §14） | `node tools/autoplay.mjs port 120`、`node tools/career.mjs --n=12 --raids=30`、2〜4人なら `node tools/coplay.mjs port 40 --party=2..4` |
   | 地域限定の幻（解錠、回収、脱出、再起動、読み検索） | `node tests/tide.e2e.mjs --shots` |
   | マップ検査（4マップ） | `node tools/mapcheck.mjs` |
   | フォント検査（同梱フォントに足りない文字がないか。足りなければ AGENTS.md「フォント」） | `node tools/fontcheck.mjs` |

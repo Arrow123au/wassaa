@@ -51,7 +51,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | アイテム検査 | `node tools/catlint.mjs`、`node tools/mkbarter.mjs --check`、`node tools/balance.mjs`（同じ強さの品、安い品にすべて負ける品、値段の外れ） |
 | シミュレーション | `node tests/sim.test.mjs` |
 | 敵AI | `node tests/ai.test.mjs` |
-| 難度と収支の測定（マップ・敵・装備・値段を変えたときだけ。合否はなく、数字を `docs/SYSTEMS.md` §14 と比べる） | `node tools/autoplay.mjs <マップ> 150`、`node tools/career.mjs --n=12 --raids=30` |
+| 難度と収支の測定（マップ・敵・装備・値段を変えたときだけ。合否はなく、数字を `docs/SYSTEMS.md` §14 と比べる） | `node tools/autoplay.mjs <マップ> 150`、`node tools/career.mjs --n=12 --raids=30`。2〜4人のレイドは `node tools/coplay.mjs <マップ> 40 --party=2..4`（ページどうしの食い違いも見つけ、あれば終了コード1） |
 | E2E（Chromium で iPhone 横・縦・デスクトップ。画面写真は `.shots/`） | `node tools/smoke.mjs --shots` |
 | タッチ・キーボード・コントローラーの入力 E2E | `node tests/input.e2e.mjs` |
 | キーボードだけ、またはマウスで遊ぶ E2E | `node tests/keys.e2e.mjs` |
