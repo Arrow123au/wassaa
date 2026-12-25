@@ -1,4 +1,4 @@
-// FOGLINE: 合図, what the people of a raid with others call out to each other (docs/SYSTEMS.md §20): eight words of ours and no others; what travels is a number.
+// FOGLINE: 合図, what the people of a raid with others call out to each other (docs/SYSTEMS.md §18): eight words of ours and no others; what travels is a number.
 //   words    which there are, which one fits what I look at, and what place each means: without the page, so that tests/calls.test.mjs can ask
 //   hands    a field of two by four beside the button for a finger, a ring round the middle for key and controller: every word at the same place in both, always
 //   marks    what a call leaves behind for a moment: its sign in the world, at the edge of the picture and on the chart
@@ -372,7 +372,7 @@ function rows() {
     const id = 'ca-hush' + seatNo(a), row = div('st-row', '<span class="st-lab" id="' + id + '"><span>' + badge(a) + '<bdi>' + esc(callName(a)) + '</bdi><span>の合図</span></span></span>' +
       '<button class="st-tog" type="button" role="switch" aria-labelledby="' + id + '"><i></i></button>');
     const sw = row.lastChild, show = () => sw.setAttribute('aria-checked', String(raid.line.hears(a)));
-    sw.addEventListener('click', () => { raid.line.hears(a, !raid.line.hears(a)); show(); });
+    sw.addEventListener('click', () => { if (!raid.line.hears(a, !raid.line.hears(a))) for (const m of marks) if (m.a === a) drop(m); show(); });      // what stands there of him goes with it
     show();
     list.append(row);
   }
