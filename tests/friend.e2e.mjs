@@ -315,6 +315,23 @@ parts.G = async () => {
   check(e.chip === LOST && !e.row && await line(own) === 'クラウド同期に失敗。この端末には保存済み', 'the owner: a refused write is a fault, and he reads it', [e, await said(own)]); await own.pg.context().close();
 };
 
+/** With a controller: the ring leads through the sheets, and starts where nothing is lost. */
+parts.H = async () => {
+  const init = () => { window.__pad = { id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => (window.__padOn ? [window.__pad] : []); };
+  for (const prof of [PROG, null]) {
+    const f = await open(await person('plain', { prof, init })), ring = () => f.evaluate(() => (window.__fog.PadNav.cur?.textContent || window.__fog.PadNav.cur?.className || '')), name = prof ? 'a progress lies here: ' : 'nothing lies here: ';
+    const set = (i, v) => f.evaluate(async ([i, v]) => { Object.assign(window.__pad.buttons[i], { pressed: v, value: +v }); window.__padOn = true; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, [i, v]), hit = async (i) => { await set(i, true); await set(i, false); };
+    await f.evaluate(() => window.__fog.App.show('hub', 'settings')); await until(f, () => !document.body.classList.contains('scr-fresh'));
+    await set(10, true); await until(f, () => window.__fog.Pad.state.used); await set(10, false); await wait(500); await f.evaluate(() => window.__fog.PadNav.focus(document.querySelector('[data-st="paste"]')));       // a new screen takes no press at first
+    await hit(0); const field = await until(f, () => window.__fog.PadNav.cur?.classList.contains('cy-f')); await wait(420);
+    await hit(0); const writes = await until(f, () => document.activeElement.classList.contains('cy-f')); await paste(f, CODE.slice(0, -1)); await hit(1);        // the last letter is missing: he has to ask
+    await f.evaluate(() => { document.querySelector('.cy-f').value += '.'; window.__fog.PadNav.focus(document.querySelector('#modal [data-act="look"]')); }); await hit(0); await until(f, () => !!document.querySelector('.cy-two')); await wait(500);
+    const at = await ring(); await hit(0); await wait(400); const [raids] = await now(f);
+    check(field && writes && at === (prof ? 'やめる' : 'この進行で続ける') && raids === (prof ? 8 : 40), 'a controller, ' + name + 'the ring starts at 「' + (prof ? 'やめる' : 'この進行で続ける') + '」', [field, writes, at, raids]);
+    await f.pg.context().close();
+  }
+};
+
 const only = opt('only');
 for (const [k, run] of Object.entries(parts)) if (!only || only.includes(k)) await run().catch((e) => check(false, 'part ' + k + ' runs to the end', e.stack.split('\n').slice(0, 3).join(' ')));
 check(!errors.length, 'no errors in the pages', errors.slice(0, 5));
