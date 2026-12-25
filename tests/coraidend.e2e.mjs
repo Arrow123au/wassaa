@@ -2,7 +2,7 @@
 // js/main.js, js/ui/resultui.js). Out and dead, both out at once with somebody helped up on the way, through the menu, the page loaded anew while he lies there, a raid that cannot be
 // built; and the whole way from the room to the page of the result, back into the room and out again. What the raid itself does is tested in tests/coraid.test.mjs, tests/down.test.mjs
 // and tests/together.e2e.mjs, the four ends and what the line does to them in tests/codepart.test.mjs.
-// node tests/coraidend.e2e.mjs [--port=9131] [--part=ends,room] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
+// node tests/coraidend.e2e.mjs [--port=9131] [--part=ends,room,four] [--shots=dir]    (PASS/FAIL per check; exit 1 on a failure)
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ import { inBrowser } from './fakeroom.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '--' + k + '=' + d).split('=')[1];
-const PORT = Number(arg('port', 9131)), SHOTS = arg('shots', ''), PART = arg('part', 'ends,room').split(','), ORIGIN = 'http://localhost:' + PORT, KEY = 'fogline.profile.v1', DOC = 'data/users/me/save';
+const PORT = Number(arg('port', 9131)), SHOTS = arg('shots', ''), PART = arg('part', 'ends,room,four').split(','), ORIGIN = 'http://localhost:' + PORT, KEY = 'fogline.profile.v1', DOC = 'data/users/me/save';
 let fails = 0;
 const check = (ok, name, info) => { if (!ok) fails++; console.log((ok ? 'PASS ' : 'FAIL ') + name + (info === undefined ? '' : '  ' + (typeof info === 'string' ? info : JSON.stringify(info)))); };
 
@@ -227,6 +227,40 @@ async room() {
   await Promise.all(both.map((p) => p.evaluate(() => window.__fog.extract()))); await Promise.all(both.map(page)); await settled(a);
   await a.locator('.rs-base').tap(); await b.locator('.rs-home').tap(); await people(b, 2); await a.waitForSelector('.hub-room:not([hidden])');
   check(await a.locator('.coop').count() === 0, '「拠点へ」 leaves the room where it is: only the bar tells of it'); await shot(a, '12-a-base');
+},
+
+// ------------------------------------------------------------------ and as many as there can be: a phone upright and lying, a tablet, a PC
+async four() {
+  await Promise.all(both.map(load));
+  const all = [a, b, await person('C', 1280, 800), await person('D', 820, 1180)], [, , c, d] = all, names = ['なぎさ', 'シオ', 'タテジマ', 'ユウナギノミナト'], act = (x) => '.coop [data-act="' + x + '"]', settled = (p) => p.waitForTimeout(480);
+  const every = (f, x) => Promise.all(all.map((p, i) => p.evaluate(f, Array.isArray(x) ? x[i] : x))), wait = (f, x) => Promise.all(all.map((p) => p.waitForFunction(f, x))), pictures = async (n) => { for (const [i, p] of all.entries()) await shot(p, n + '-' + 'abcd'[i]); };
+  for (const p of all) p.setDefaultTimeout(60000);                                // (four browsers at work on one machine)
+  for (const [i, p] of all.entries()) { await outfit(p, names[i]); await p.evaluate(() => window.__fog.App.show('hub', 'deploy')); await settled(p); await p.tap('.dp-coop'); if (p === a) { await a.waitForSelector(act('make') + ':not(:disabled)'); await settled(a); await a.tap(act('make')); await a.waitForSelector('.co-places'); await settled(a); await a.tap('.co-kind.real'); await a.tap('.co-map[data-map="port"]'); } else { await p.waitForSelector('.co-entry'); await settled(p); await p.tap('.co-entry'); } }
+  const people = (n) => wait((n) => document.querySelectorAll('.co-places li:not(.none)').length === n, n); await people(4); await pictures('20');
+  for (const p of all.slice(1)) { await p.waitForSelector(act('ready') + ':not(:disabled)'); await p.tap(act('ready')); }
+  await a.waitForSelector(act('go') + ':not(:disabled)'); await settled(a); await a.tap(act('go')); await wait(() => window.__fog.G.raid?.state === 'play' && !window.__fog.G.raid.trial && window.__fog.co?.others.length === 3 && window.__fog.co.others.every((o) => o.m.state));
+  const world = () => every(() => { const { raid } = window.__fog.G; return [raid.seed, raid.enemies.length, raid.enemies.map((e, i) => (e.dead ? i : -1)).filter((i) => i >= 0).join()]; });
+  let now = await world(); check(new Set(now.map((x) => x.join())).size === 1, 'four in one room, and all four are out in the same raid', now); await pictures('21');
+
+  // they go where somebody stands, and shoot at whoever is near
+  await every((i) => {
+    const { raid } = window.__fog.G, me = raid.player, near = (x, y) => raid.enemies.filter((e) => !e.dead && raid.actors.includes(e)).map((e) => ({ e, d: Math.hypot(e.x - x, e.y - y) })).sort((p, q) => p.d - q.d);
+    window.__fog.god(true); const { e } = near(...raid.start)[0], q = raid.map.moveCircle(e.x, e.y, me.r, 60 * Math.cos(i * 1.6), 60 * Math.sin(i * 1.6)); me.x = q.x; me.y = q.y;
+    window.__fight = setInterval(() => { const n = raid.state === 'play' && near(me.x, me.y).find((o) => o.d < 420 && raid.los(me.x, me.y, o.e.x, o.e.y)); if (n) { me.aim = me.face = Math.atan2(n.e.y - me.y, n.e.x - me.x); me.fireCd = 0; me.tryFire(raid); } }, 250);
+  }, [0, 1, 2, 3]);
+  await a.waitForFunction(() => window.__fog.G.raid.enemies.some((e) => e.dead)); await a.waitForTimeout(9000); await pictures('22'); await every(() => clearInterval(window.__fight)); await a.waitForTimeout(3000);
+  now = await world(); const sums = await every(() => { const s = window.__fog.G.raid.stats, n = (o) => Object.values(o).reduce((x, y) => x + y, 0); return [n(s.kills), n(s.assists), n(s.near)]; }), dead = now[0][2].split(',').length;
+  check(new Set(now.map((x) => x[2])).size === 1 && sums.reduce((n, s) => n + s[0], 0) === dead && sums.every((s) => s[0] + s[1] + s[2] === dead), 'the same enemies are dead for all four; each is the kill of one, and the others have helped or stood by', [now[0][2], sums]);
+
+  // the third falls, the fourth helps him up; two get out, then the third; the fourth dies
+  const put = (p, dx) => p.evaluate((dx) => { const { raid } = window.__fog.G, q = raid.map.moveCircle(raid.start[0], raid.start[1], raid.player.r, dx, 0); raid.player.x = q.x; raid.player.y = q.y; }, dx), out = async (p) => { await p.evaluate(() => { const { raid } = window.__fog.G, e = raid.extracts.find((x) => x.open); raid.player.x = e.x + e.w / 2; raid.player.y = e.y + e.h / 2; }); };
+  await put(c, 0); await put(d, 34); await c.waitForTimeout(900); await hit(c); for (const p of [a, b, d]) await p.waitForFunction(() => window.__fog.G.raid.party[2].down); await a.waitForTimeout(500); await pictures('23');
+  await d.waitForFunction(() => window.__fog.G.raid.interactTarget?.type === 'help'); await d.keyboard.press('KeyE', { delay: 120 }); await c.waitForFunction(() => !window.__fog.G.raid.player.down); await c.evaluate(() => window.__fog.god(true));
+  await out(a); await out(b); await page(a); await page(b); await out(c); await page(c); await d.evaluate(() => window.__fog.die()); await page(d); await wait(() => document.querySelectorAll('.rs-mates .out, .rs-mates .dead').length === 3); await pictures('24');
+  const seen = await Promise.all(all.map(fates)), ends = ['脱出', '脱出', '脱出', '力尽きた'], saves = await Promise.all(all.map(disk));
+  check(seen.every((l, i) => l.map((x) => x[0] + x[1]).join() === names.map((n, k) => k + 1 + n).filter((x, k) => k !== i).join() && l.every((x) => x[2].endsWith(ends[x[0] - 1]))), 'on every page stands what became of the three others', seen);
+  check(saves.every((p) => !p.inRaid && p.stats.party.raids > 0) && saves[3].stats.party.helped === 1 && saves[2].stats.party.out === 1, 'and in every save what is his', saves.map((p) => p.stats.party));
+  for (const p of all) await p.locator('.rs-home').tap(); await people(4); check(await a.locator(act('go')).isDisabled(), 'all four are back in the room'); await pictures('25');
 },
 };
 for (const k of Object.keys(parts)) if (PART.includes(k)) await parts[k]();
