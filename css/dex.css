@@ -87,7 +87,10 @@
 .dlg.card .hd-top .card-id h3 { line-height: 1.5; }
 
 .dx-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
-.dx-rar { flex: none; display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 4px; }
+.dx-rar { flex: none; display: flex; gap: 4px; flex-wrap: wrap; }
+.dx-rar .dx-r { flex: 1 1 44px; }
+.dx-rar .dx-r.r7 i { background: var(--prism); }
+.dx-rar .dx-r.r7.on { background: #355663; }
 .dx-r {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; align-content: center; gap: 0 1px; min-width: 0; min-height: 44px; padding: 3px 0; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.5);
   color: var(--bone); line-height: 1.05; cursor: pointer; touch-action: manipulation;

@@ -9,7 +9,7 @@ import { inDex, handIn, perksOf, SETS, setState, setStates } from '../game/dex.j
 import { CAT_NAMES, ITEMS, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { CALIBERS, PART_SLOTS, WCLASS } from '../data/gunsys.js';
 import { LOCK_BY_ID } from '../data/locks.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS } from '../data/maps.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { TIDE } from '../data/tide.js';
 import { TREK } from '../data/trek.js';
@@ -26,12 +26,12 @@ const names = (t) => Object.entries(t).map(([k, v]) => [k, v.name || v]);
 /** The classes inside a type: [key of an item, [[id, name]]] */
 const SUBS = {
   weapon: [(d) => d.wclass, names(WCLASS)], part: [(d) => d.slot, names(PART_SLOTS)], ammo: [(d) => d.caliber, names(CALIBERS)],
-  key: [(d) => LOCK_BY_ID[d.lock]?.map || 'all', [...names(MAPS), ['all', '共通の鍵']]],
+  key: [(d) => d.entry || LOCK_BY_ID[d.lock]?.map || 'all', [...names(DESTINATIONS), ['all', '共通の鍵']]],
   valuable: [(d) => d.cat, names(CAT_NAMES)], junk: [(d) => d.cat, names(CAT_NAMES)],
 };
 const ALL = Object.values(ITEMS).filter((d) => !d.issue).map((d, i) => ({ d, i, r: kindRank(d), sub: SUBS[d.type] ? SUBS[d.type][0](d) : '' }))
   .sort((a, b) => a.r - b.r || a.d.rarity - b.d.rarity || a.i - b.i);
-const RARITIES = [1, 2, 3, 4, 5, 6];
+const RARITIES = [1, 2, 3, 4, 5, 6, 7];
 
 // A second way into the same catalogue: what came together in one update. A regional piece counts once in its family and once in
 // its district. Keep the ordinary kind totals disjoint. The regional filter is entitlement by map, not every potential drop.
@@ -118,7 +118,7 @@ export function dexHTML(p) {
     '<div class="dx-find"><button type="button" class="dx-b dx-open" data-act="kinds"><span>' + esc(kindLabel()) + '</span>' + svg('chevron') + '</button>' +
       '<label class="dx-q">' + svg('search') + '<input type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="24" placeholder="名前や種類" aria-label="図鑑を検索" value="' + esc(look.q) + '"></label></div>' +
     '<div class="dx-kinds scroll" data-sk="kinds">' + kindList(t) + '</div></aside>' +
-    '<div class="dx-main"><div class="dx-rar" role="group" aria-label="希少度">' + RARITIES.map((r) => { const c = rarity[r] || [0, 0]; return '<button type="button" class="dx-r r' + r + (look.rar === r ? ' on' : '') + '" data-act="rar" data-v="' + r + '" aria-pressed="' + (look.rar === r) + '" aria-label="' + RARITY_NAMES[r] + ' ' + c[0] + '/' + c[1] + '"><i></i><b class="num">' + c[0] + '</b><small class="num">/' + c[1] + '</small></button>'; }).join('') + '</div>' +
+    '<div class="dx-main"><div class="dx-rar" role="group" aria-label="希少度">' + RARITIES.filter(r => r < 7 || rarity[r]).map((r) => { const c = rarity[r] || [0, 0]; return '<button type="button" class="dx-r r' + r + (look.rar === r ? ' on' : '') + '" data-act="rar" data-v="' + r + '" aria-pressed="' + (look.rar === r) + '" aria-label="' + RARITY_NAMES[r] + ' ' + c[0] + '/' + c[1] + '"><i></i><b class="num">' + c[0] + '</b><small class="num">/' + c[1] + '</small></button>'; }).join('') + '</div>' +
     '<p class="dx-say"></p><div class="dx-wall scroll" data-sk="wall"></div></div></div>';
 }
 
@@ -170,6 +170,7 @@ async function kindSheet(p, ctx) {
       const k = b.dataset.k, sub = b.dataset.v;
       App.sfx('ui.tab');
       look.type = k; look.sub = sub;
+      if (look.rar === 7 && CHAPTERS[k] && !t.localRar[7]) look.rar = 0;
       if (!sub && (SUBS[k] || CHAPTERS[k]) && open !== k) {          // its classes come up first; a second tap takes all of it
         open = k;
         const box = sh.root.querySelector('.dx-kinds');

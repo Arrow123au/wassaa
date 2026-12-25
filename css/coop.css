@@ -118,6 +118,13 @@
 .co-say.slow { color: var(--warn); }
 .co-say.bad { color: #ffb3a8; }
 
+/* When a tablet window shrinks to phone size, the new media queries can take effect one frame
+   before the resize listener replaces --z. All four names must still fit beside the destination.
+   These touch sizes always use 1 in core/scale.js. Keep the change inside the open lobby. */
+@media (pointer: coarse) and (max-width: 699px), (pointer: coarse) and (max-height: 559px) {
+  .scaled #modal:has(.dlg.coop) { --z: 1; }
+}
+
 /* a small phone: all four places and the destination in one view */
 @media (orientation: portrait) and (max-height: 620px) {
   .dlg.coop { --edge: 14px; padding-top: 11px; padding-bottom: 12px; }

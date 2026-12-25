@@ -176,7 +176,7 @@ test('two devices or tabs with one save: a raid that one of them has handed out 
 
 test('main.js starts the raid that was forecast: it is looked up before beginRaid() counts the departure', () => {
   const src = fs.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
-  assert.match(src, /const next = depart\(prof\);[\s\S]{0,200}?new Raid\(\{\s*\.\.\.next,/);
+  assert.match(src, /const next = depart\(prof\);[\s\S]{0,480}?new Raid\(\{\s*\.\.\.next,/);
   assert.doesNotMatch(src, /\b(beginRaid|nextRaidSeed)\(/);
   const p = player(5, { raids: 3 }), next = nextRaid(p);
   assert.deepEqual(depart(p), next);

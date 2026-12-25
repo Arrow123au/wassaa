@@ -686,6 +686,10 @@ LOADOUTS.warden_cape = {
   cond: [0.6, 0.94], dur: [0.5, 0.95],
 };
 
+// A closed perimeter. Every patrol at the atoll answers to the same watch.
+LOADOUTS.warden_atoll = { ...LOADOUTS.warden_cape, armor: [['@armor:3-4', 1]], ammo: [3, 4] };
+LOADOUTS.guard_atoll = { ...LOADOUTS.guard, armor: [['@armor:4-5', 1]], ammo: [3, 5] };
+
 const BODY_GRID = CONTAINERS.body.grid;
 
 /** A gun of an enemy: worn, with some parts, the magazine full of `ammo`. */

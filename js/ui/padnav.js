@@ -330,7 +330,8 @@ function step(d) {
   if (el) { go(el, d); return; }
   // The end of what is drawn, but not of the list: scroll on and look again. Only so far that the thing itself stays in sight, for there may be nothing but empty places behind it.
   const x = d === 'left' || d === 'right', back = d === 'left' || d === 'up', sc = scrollerOf(cur, x);
-  if (!sc) return;
+  // Scrolling past the last item recycles the button under the ring and can put it in another bag.
+  if (!sc || (!x && cur._view?.scroller === sc && !cur._view.moreRows(d))) return;
   const at = x ? sc.scrollLeft : sc.scrollTop, c = boxOf(cur), q = boxOf(sc), room = !here ? Infinity : x ? (back ? q.r - c.r : c.l - q.l) : back ? q.b - c.b : c.t - q.t;
   const by = Math.min((x ? sc.clientWidth : sc.clientHeight) * 0.5, Math.max(0, room)) * (back ? -1 : 1);
   if (x) sc.scrollLeft += by; else sc.scrollTop += by;
@@ -339,8 +340,8 @@ function step(d) {
 
 /** The next thing in a direction. Held up or down, the ring stops at the end of its list: only a new press leads out of it. */
 function ahead(from, d) {
-  const el = next(from, d), sc = el && dirN && (d === 'up' || d === 'down') ? scrollerOf(cur) : null;
-  return sc && !sc.contains(el) ? null : el;
+  const el = next(from, d), sc = el && (d === 'up' || d === 'down') ? scrollerOf(cur) : null;
+  return sc && !sc.contains(el) && (dirN || (cur._view?.scroller === sc && cur._view.moreRows(d))) ? null : el;
 }
 /** One step on, along its lane. */
 function go(el, d) {

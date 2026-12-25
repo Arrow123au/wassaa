@@ -72,7 +72,7 @@
 
 /* map card */
 .dp-map { flex: none; display: flex; flex-direction: column; gap: 8px; container-type: inline-size; }
-.dp-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.dp-choices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(46px, .88fr); gap: 4px; }
 .dp-choice { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 46px; padding: 3px 4px;
   border: 1px solid var(--line); border-radius: 6px; color: var(--bone-2); background: var(--slate-1);
   font: 700 14px/1.3 var(--f-jp); touch-action: manipulation; cursor: pointer; }
@@ -311,12 +311,12 @@
 .dp-mk b { color: var(--bone); font-size: 13px; }
 #scr-hub .dp-choice .dp-mk .ic { width: 13px; height: 13px; color: var(--mist); }
 #scr-hub .dp-choice .dp-mk.ru .ic { width: 14px; height: 14px; color: #c9b3ea; }
-@container (max-width: 420px) {   /* the danger, a job and a rumour side by side on a button of 80 px */
+@container (max-width: 526px) {   /* the danger, a job and a rumour side by side on a button of 80 px */
   .dp-choice > span > small { gap: 4px; }
   .dp-choice .dg { gap: 1px; }
   .dp-choice .dg b { width: 6px; }
 }
-@container (max-width: 345px) {   /* four buttons side by side: the name in two lines and the marks below it still make a row of 44 to 46 px */
+@container (max-width: 419px) {   /* five buttons, two lines for the name and one for the marks */
   .dp-choice { padding: 1px 0; line-height: 1.06; }
   .dp-choice .pl { display: block; }
   .dp-choice > span > small { min-height: 12px; gap: 3px; margin-top: 1px; line-height: 1; }
@@ -444,4 +444,76 @@ button.dp-state:not(.soft) { border-color: rgba(255, 77, 58, 0.6); background: r
   .dlg.bigmap { grid-template: "name x" auto "view view" minmax(0, 1fr) "zoom zoom" auto / minmax(0, 1fr) auto; }
   .bm-name { justify-self: start; padding-left: 10px; writing-mode: horizontal-tb; }
   .bm-zoom { flex-direction: row; justify-content: center; gap: 14px; }
+}
+
+/* Four level destinations and the sealed crossing. */
+.dp-gate {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; min-width: 0;
+  padding: 1px 0; font: 700 14px/1.22 var(--f-jp); background: linear-gradient(155deg, #372c26, #241f1e);
+  border: 1px solid #855e43; border-radius: 6px; color: #f2d0a8; cursor: pointer; touch-action: manipulation;
+}
+.dp-gate > span { word-break: keep-all; }
+.dp-gate small { display: flex; align-items: center; gap: 3px; color: #e8ae84; font-size: 12px; font-weight: 600; }
+#scr-hub .dp-gate .ic { width: 12px; height: 12px; }
+.dp-gate.pass { background: #193937; border-color: #609389; color: #e2ffec; }
+.dp-gate.pass small { color: #98e8d1; }
+.dp-gate[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; border-color: currentColor; }
+@container (max-width: 526px) {
+  .dp-choice .opt { display: none; }
+  .dp-choices .dp-choice, .dp-gate { padding-inline: 1px; font-size: 12.5px; }
+}
+@container (max-width: 419px) {
+  .dp-choices { gap: 3px; }
+  .dp-choices .dp-choice, .dp-gate { padding: 1px 0; line-height: 1.06; }
+}
+@container (max-width: 305px) {
+  .dp-choices { gap: 2px; grid-template-columns: minmax(51px,1.12fr) repeat(3,minmax(44px,1fr)) minmax(44px,.88fr); }
+  .dp-choices .dp-choice, .dp-gate { font-size: 12px; }
+  .dp-choice > span > small, .dp-gate small { gap: 1px; }
+  .dp-choice .dg b { width: 4px; }
+}
+@container (max-width: 237px) {
+  .dp-choices { margin-inline: -5px; gap: 1px; grid-template-columns: minmax(49px,1.12fr) repeat(4,minmax(44px,1fr)); }
+  .dp-choices .dp-choice, .dp-gate, .dp-gate small { font-size: 11.5px; }
+}
+.dp-go.sealed { background: #e5b782; color: #221b13; box-shadow: none; }
+.dp-go.sealed .dp-go-jp { font-size: 17px; }
+.dp-go.sealed .dp-dest { color: #412819; }
+.at-pass { display: flex; align-items: center; gap: 10px; padding: 7px 9px; background: #342a22; border: 1px solid #725541; color: #ffcea1; border-radius: 8px; }
+.at-pass.ready { background: #1b3533; border-color: #3a726a; color: #a5ead2; }
+.at-pass .it-img { flex: none; width: 42px; height: 42px; }
+.at-pass b, .at-label b { font-size: 14px; line-height: 1.4; }
+.at-pass p, .at-goal, .at-label { font-size: 12.5px; line-height: 1.55; color: var(--bone-2); margin: 2px 0 0; }
+.at-survey { --pic: 130px; display: grid; gap: 10px; grid-template-columns: minmax(0,1fr) 42%; align-items: center; }
+.at-survey .dp-mapimg { width: 100%; height: auto; aspect-ratio: 448 / 294; margin: 0; }
+/* The island chart already takes the left half, so even on a wide display each fact needs its own row. */
+.at-survey .dp-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; }
+.at-survey .at-risk { color: #ffa58e; font-weight: bold; white-space: nowrap; }
+.at-brief .dp-sub { display: none; }
+.at-brief .k-seals { --way: #82e3dd; color: #82e3dd; }
+.at-brief .dp-ex { gap: 4px; }
+.at-brief .dp-ex dd::after { content: ""; }
+.at-goal { margin: -4px 0 1px; }
+.at-label { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
+.at-label span { color: #9cdecf; }
+.at-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+.at-reward {
+  display: flex; align-items: center; gap: 8px; cursor: pointer; text-align: left; padding: 7px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--slate-1); color: var(--bone); touch-action: manipulation;
+}
+.at-pic { position: relative; display: grid; place-items: center; flex: none; width: 47px; height: 47px; border-radius: 7px; background: #15212a; }
+.at-pic .it-img { width: 43px; height: 43px; object-fit: contain; }
+.at-enemy { display: grid; gap: 2px; line-height: 1.3; }
+.at-enemy small { font-size: 12px; color: var(--mist); }
+.at-enemy b { font-size: 15px; }
+@container (max-width: 401px) {
+  .at-reward { flex-direction: column; padding: 7px 3px; gap: 5px; text-align: center; }
+  .at-pic { width: 100%; }
+  .at-survey { grid-template-columns: minmax(0, 1fr) minmax(126px,44%); }
+  .at-pass { padding: 6px; gap: 5px; }
+  .at-enemy small { font-size: 11.5px; }
+}
+@container (min-width: 472px) {
+  .at-survey .dp-facts { font-size: 14px; gap: 6px 12px; }
+  .at-pass p, .at-goal { font-size: 14px; }
 }

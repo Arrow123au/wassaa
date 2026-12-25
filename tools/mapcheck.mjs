@@ -10,6 +10,8 @@
 import path from 'node:path';
 import { statSync } from 'node:fs';
 import { GameMap } from '../js/world/map.js';
+import { entryPlaces } from '../js/raid/party.js';
+import { onFoot, firstLeg } from '../js/world/ways.js';
 import { findPath } from '../js/world/path.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -64,6 +66,7 @@ const LIMITS = {
     water: [[103, 43, 23, 8], [114, 0, 12, 18], [114, 22, 12, 48], [114, 74, 12, 44],
       [0, 86, 40, 10], [46, 86, 68, 10], [110, 96, 4, 22], [110, 122, 16, 38]],
   },
+  atoll: { size: [448, 294], players: [8, 8] },
 };
 
 const between = (n, [lo, hi]) => n >= lo && n <= hi;
@@ -237,6 +240,12 @@ export function checkMap(map, opt = {}) {
   stats.walkableTiles = walkable;
   stats.walkablePct = +(100 * walkable / (w * h)).toFixed(1);
   stats.vaultInterior = vault;
+
+  // A gated expedition has four heads guarding its one exit, no vault, switches, or level gates.
+  if (map.id === 'atoll') {
+    checkAtoll(map, stats, closed, err);
+    return { ok: errors.length === 0, errors, warnings, stats };
+  }
 
   // ---- vault door
   const dTiles = [];
@@ -692,11 +701,77 @@ export function checkMap(map, opt = {}) {
   return { ok: errors.length === 0, errors, warnings, stats };
 }
 
+function checkAtoll(m, s, closed, err) {
+  const g = new GameMap(m), T = g.tile, { w, h } = g;
+  const free = (x, y) => g.inBounds(x, y) && !!closed[x + y * w];
+  const centre = (x, y) => [(x + .5) * T, (y + .5) * T];
+  const at = ([x, y, w, h]) => ({ x: x * T, y: y * T, w: w * T, h: h * T });
+  const box = ([x, y, a, b]) => [x, y, a, b].every(Number.isInteger) && a > 0 && b > 0 && x > 0 && y > 0 && x + a < w && y + b < h;
+  const each = ([x, y, a, b], check) => {
+    for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) if (!check(i, j)) return false;
+    return true;
+  };
+  if (g.doors.length || s.vaultInterior || m.boss || m.switches.length || m.strayCap !== 0 || m.timeLimit !== 1500) err('invalid atoll rules');
+  if (s.walkableTiles < 78000 || s.walkableTiles > 87000) err('atoll floor area');
+  if (m.sectors.length !== 4 || m.sectors.map(p => p.id).join() !== 'chain,glass,wire,well' ||
+      new Set(m.sectors.map(p => p.boss)).size !== 4) err('four station heads');
+  if (m.zones.length < 37 || new Set(m.zones.map(z => z.id)).size !== m.zones.length) err('invalid zone list');
+  for (const z of m.zones) if (!z.name || !box(z.rect) || ![2, 3].includes(z.tier)) err('invalid zone ' + z.id);
+  for (const r of m.decks) if (!box(r)) err('deck out of bounds ' + r);
+  for (const s of m.sectors) {
+    if (!s.name || !s.boss || g.zoneAt(s.x, s.y)?.id !== s.id || !free(s.x, s.y)) err('invalid station ' + s.id);
+    let high = 0, low = 0;
+    for (let x = s.x - 16; x <= s.x + 16; x++) for (let y = s.y - 16; y <= s.y + 16; y++) {
+      if (g.charAt(x, y) === 'H') high++;
+      if (g.charAt(x, y) === 'c') low++;
+    }
+    if (high < 32 || low < 6) err('not enough cover at ' + s.id);
+  }
+  if (new Set(m.playerSpawns.map(p => p.x + ',' + p.y)).size !== 8) err('need eight different landings');
+  if (m.aiSpawns.length !== 16) err('sixteen watch pairs');
+  for (const p of m.aiSpawns) {
+    if (p.faction !== 'warden' || p.n !== 2 || g.zoneAt(p.x, p.y)?.id !== p.zone || !free(p.x, p.y)) err('invalid post ' + p.zone);
+  }
+  for (const p of m.playerSpawns) {
+    if (entryPlaces(g, centre(p.x, p.y), 4).some(([x, y], i, all) => all.findIndex(([u, v]) => u === x && v === y) !== i)) err('no space for four at ' + [p.x, p.y]);
+    if ([...m.aiSpawns, ...m.sectors].some(a => Math.hypot(p.x - a.x, p.y - a.y) < 30)) err('enemy too close to landing ' + [p.x, p.y]);
+  }
+  const part = new Set();
+  for (const { k, x, y, w, h } of m.props) {
+    if (k !== 'baffle' && !m.sectors.some(q => q.id === k)) err('unknown installation ' + k);
+    if (!box([x, y, w, h]) || !each([x, y, w, h], (i, j) => {
+      const cell = i + j * g.w;
+      if (part.has(cell) || g.charAt(i, j) !== 'H') return false;
+      part.add(cell);
+      return true;
+    })) err('equipment collision or wrong footprint ' + [k, x, y]);
+  }
+  for (const { tx: x, ty: y } of g.containers) if (!DIRS.some(([i, j]) => free(x + i, y + j))) err('unreachable box ' + [x, y]);
+  Object.assign(s, { containers: g.containers.length, sightSegments: g.segCount, props: m.props.length, zones: m.zones.length, legs: [] });
+  if (s.containers < 395 || s.containers > 440 || s.props < 100 || s.sightSegments > 5000) err('atoll content / drawing budget');
+  const ex = m.extracts[0];
+  if (m.extracts.length !== 1 || ex?.kind !== 'seals' || !box(ex.rect) || !each(ex.rect, free)) return err('need one walkable sealed exit');
+  const goals = [...m.sectors.map(q => at([q.x, q.y, 1, 1])), at(ex.rect)];
+  // Exercise the very same distance and guidance as the HUD, from all eight starts and every sector.
+  for (const goal of goals) {
+    const ds = [...m.playerSpawns, ...m.sectors].map(({ x, y }) => {
+      if (!firstLeg(g, goal, ...centre(x, y), 12)) err('missing route from ' + [x, y]);
+      return Math.round(onFoot(g, goal, ...centre(x, y)) / T);
+    });
+    if (ds.some(d => !Number.isFinite(d) || d > 500)) err('bad distances ' + ds);
+    s.legs.push(Math.max(...ds));
+  }
+}
+
 /** Human readable report. */
 export function formatReport(res, map) {
   const s = res.stats, out = [];
   out.push(`FOGLINE map check: ${map && map.id} "${map && map.name}" ${s.size || ''}`);
-  if (s.chars) {
+  if (map?.id === 'atoll' && s.legs) {
+    out.push('  connected floor ' + s.walkableTiles + ' (' + s.walkablePct + '%), boxes ' + s.containers + ', zones ' + s.zones);
+    out.push('  landings ' + s.playerSpawns + ', heads 4, max metres on foot to posts and bell ' + s.legs.join('/'));
+    out.push('  sight segments ' + s.sightSegments + ', props ' + s.props);
+  } else if (s.chars) {
     out.push(`  walkable ${s.walkableTiles} tiles (${s.walkablePct}%), indoor ${s.indoorPct}%, vault interior ${s.vaultInterior}, vault door ${s.vaultDoor}`);
     out.push(`  containers ${s.containers}: ${Object.entries(s.containerTypes || {}).map(([k, v]) => k + '=' + v).join(' ')}  vault: ${JSON.stringify(s.vaultContents)}`);
     out.push(`  doorways ${s.doorways} (${s.doorwayTiles} tiles), windows ${s.windows}, low cover tiles ${s.cover}, sight segments ${s.sightSegments} (max ${s.sightSegmentsMax36}/36x36), dead-end tiles ${s.deadEndTiles}`);
@@ -720,7 +795,7 @@ if (isMain) {
   const args = process.argv.slice(2);
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const file = args.find((a) => !a.startsWith('--'));
-  const files = file ? [path.resolve(file)] : ['port', 'refinery', 'shipyard', 'cape'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
+  const files = file ? [path.resolve(file)] : ['port', 'refinery', 'shipyard', 'cape', 'atoll'].map((id) => path.join(root, 'js/data/map_' + id + '.js'));
   try {
     const reports = {};
     for (const f of files) {

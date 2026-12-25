@@ -97,7 +97,7 @@ function insuranceHTML(p) {
   const rows = LOADOUT.filter(([k]) => p.loadout[k]).map(([k, name]) => {
     const it = p.loadout[k], d = def(it), e = by.get(k);
     return '<div class="ins-r r' + d.rarity + (e ? '' : ' off') + '"><span class="of-ic">' + itemImg(d, false, '', 40) + '</span><span class="ins-n"><small>' + name + '</small>' + itemName(d) + '</span>' +
-      (e ? '<span class="ins-c">見込み<b class="num">' + Math.round(e.chance * 100) + '%</b></span><b class="num ins-p">' + fmt(e.cr) + '</b>' : '<span class="ins-x">' + (it.issued ? '支給品は対象外' : '幻の品は対象外') + '</span>') + '</div>';
+      (e ? '<span class="ins-c">見込み<b class="num">' + Math.round(e.chance * 100) + '%</b></span><b class="num ins-p">' + fmt(e.cr) + '</b>' : '<span class="ins-x">' + (it.issued ? '支給品は対象外' : d.rarity === 7 ? '秘宝級は対象外' : '幻の品は対象外') + '</span>') + '</div>';
   });
   return got + wait + '<button class="sv-sw' + (on ? ' on' : '') + '" type="button" role="switch" aria-checked="' + on + '" data-act="ins"><span class="sw-tx"><b>出撃のたびに保険をかける</b><small>' + ph(on ? '次の出撃で ' + fmt(cr) + ' CR を払う' : '倒れて失くした装備を|手下が探して持ち帰る') + '</small></span><i class="sw" aria-hidden="true"></i></button>' +
     (on && cr > p.credits ? '<p class="sv-note bad">' + ph('クレジットが足りない。|このままだと保険なしで出る') + '</p>' : '') +
@@ -129,7 +129,7 @@ function toolsHTML(p) {
   const guns = ['primary', 'secondary'].map((k) => p.loadout[k]).filter(Boolean);
   const parts = guns.map((g) => { const n = Object.keys(sockets(g)).length, have = partsOf(g).length; return row(g, 'mendsee', '<span class="of-meta">部品 <b class="num">' + have + '/' + n + '</b>' + (have < n ? '<span>空き ' + (n - have) + '</span>' : '') + '</span>', '<button class="btn of-buy one" type="button" data-act="tostash">付け替え</button>'); }).join('');
   const keys = all.filter((it) => def(it).type === 'key').sort((a, b) => def(a).id.localeCompare(def(b).id));
-  const keyRows = keys.map((it) => { const d = def(it), l = LOCK_BY_ID[d.lock]; return '<div class="key-r r' + d.rarity + '"><span class="of-ic">' + itemImg(d, false, '', 34) + '</span><span class="key-n">' + itemName(d) + '<small>' + ph(l ? MAPS[l.map].name + '・' + l.zone + 'の' + l.box : d.lock === 'any' ? 'どの錠も開く' : 'どの港の保管庫も開く') + '</small></span>' + ((l || d.lock === 'any') && d.uses ? '<span class="key-q">あと<b class="num">' + usesLeft(it) + '</b>回</span>' : '') + '</div>'; });
+  const keyRows = keys.map((it) => { const d = def(it), l = LOCK_BY_ID[d.lock]; return '<div class="key-r r' + d.rarity + '"><span class="of-ic">' + itemImg(d, false, '', 34) + '</span><span class="key-n">' + itemName(d) + '<small>' + ph(d.entry ? '遠凪環礁への渡航・|1枚で1回' : l ? MAPS[l.map].name + '・' + l.zone + 'の' + l.box : d.lock === 'any' ? 'どの錠も開く' : 'どの港の保管庫も開く') + '</small></span>' + ((l || d.lock === 'any') && d.uses ? '<span class="key-q">あと<b class="num">' + usesLeft(it) + '</b>回</span>' : '') + '</div>'; });
   return hintHTML('tools', ph('道具があれば自分で直せる。|店に頼むより上限が下がりにくい')) + sec('自分で手入れ') + mend + (parts ? sec('銃の部品') + parts + link('togoods', 'wrench', '部品を見る', ' data-v="part"') : '') +
     sec('手持ちの鍵', keys.length ? keys.length + '本' : '') + (keys.length ? '<div class="keys">' + folded(keyRows, 'keys', 'ほかの鍵') + '</div>' : none('鍵がなくても箱は壊せるが、|音が遠くまで響く。鍵はユラが扱う'));
 }
@@ -145,7 +145,7 @@ function yuraHTML(p) {
   const gauge = (name, c, icon) => '<div class="gauge"><span>' + svg(icon) + name + '</span><b class="num">' + fmt(c.have) + '<small>/' + fmt(c.of) + '</small></b><span class="bar" data-p="' + (c.have / Math.max(1, c.of)).toFixed(3) + '"><i></i></span></div>';
   const states = setStates(p), ready = states.filter((s) => s.ready), done = states.filter((s) => s.done).length;
   return sec('幻の品の噂') + rumorHTML(p) +
-    sec('図鑑', '見つけた品を書き留める') + '<div class="gauges">' + gauge('すべて', dexCount(p), 'book') + gauge('書類', dexCount(p, (d) => d.cat === 'doc'), 'records') + gauge('幻の品', dexCount(p, (d) => d.rarity >= 6), 'eye') + '</div>' + link('todex', 'book', '図鑑を開く') +
+    sec('図鑑', '見つけた品を書き留める') + '<div class="gauges">' + gauge('すべて', dexCount(p), 'book') + gauge('書類', dexCount(p, (d) => d.cat === 'doc'), 'records') + gauge('幻の品', dexCount(p, (d) => d.rarity === 6), 'eye') + '</div>' + link('todex', 'book', '図鑑を開く') +
     sec('収集', done + ' / ' + SETS.length + ' 組') + (ready.length ? ready.slice(0, 6).map((s) => '<button class="set-r" type="button" data-act="toset" data-id="' + esc(s.set.id) + '"><span><b>' + esc(s.set.name) + '</b><small>' + TRADERS[s.set.by].name + '・納めた品 ' + s.given + ' / ' + s.items.length + '</small></span><span class="tag set">納められる ' + s.items.filter((i) => i.have).length + '点</span>' + svg('chevron') + '</button>').join('') : none('いま納められる品はない。|「収集」の印が付いた品は売らずに残す')) + link('todex', 'shelf', '収集を見る', ' data-v="sets"');
 }
 

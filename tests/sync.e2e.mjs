@@ -150,6 +150,9 @@ await closeAll();
   const live = variant({ ...room, rev: 4, wid: 'there', savedAt: Date.now(), inRaid: { at: Date.now() - 22 * 60e3, backup: PROG.loadout }, stats: { ...PROG.stats, raids: 9 }, flags: { ...PROG.flags, outs: 1 } });
   const used = await asks(variant({ ...room, ...at }), live, [['別の端末でレイドが進行中です。', '出撃する'], [other, '確かめる']]);
   check(used === '[2,"hub",true,8,"port",1,true]', 'the raid that was forecast is being played on another device, begun 22 minutes ago and paused in between: asked first, and the screen shows the next one', used);
+  const crossing = { ...live, inRaid: { ...live.inRaid, map: 'atoll', at: Date.now() - 27 * 60e3 } };
+  const ongoing = await asks(variant({ ...room, ...at }), crossing, [['別の端末でレイドが進行中です。', '出撃する'], [other, '確かめる']]);
+  check(ongoing === '[2,"hub",true,8,"port",1,true]', 'the other device is still fighting after a 25-minute atoll raid with two minutes paused', ongoing);
 }
 
 // 4. two devices with live listeners follow each other without dialogs

@@ -422,6 +422,12 @@ export class GridView {
     paintItem(el, e.it, this.s, sz[0], this.s.lookOf(e.it, this));
     posItem(el, e.x, e.y, sz[0], sz[1], c);
   }
+  /** Is another known item beyond the rows built here? A tall stash may end in many empty rows. */
+  moreRows(d) {
+    const b = this.band;
+    return !!b && !!this.grid && this.grid.items.some((e, i) => i < this.vis && e?.it && !this.map.has(e.it) &&
+      (d === 'up' ? e.y < b[0] : e.y >= b[1]));
+  }
   /** After scrolling: build the rows that came into sight. */
   scrolled() { movedT = performance.now(); this.check(); }
   /** Build rows that are in sight and missing. */

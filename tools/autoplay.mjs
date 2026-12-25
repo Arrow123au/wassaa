@@ -560,6 +560,20 @@ export function report(rs) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (args[0] === 'atoll') {
+    const { run, report } = await import('./atollplay.mjs');
+    const kit = opt('kit', 'best'), skills = Number(opt('skills', '30')), rs = [];
+    for (let i = 0; i < Number(args[1] || 150); i++) {
+      const seed = Number(opt('from', 1)) + i * 13;
+      if (TRACE !== null && TRACE !== seed) continue;
+      rs.push(run(seed, { kit, skills, fog: opt('fog'), trace: TRACE === seed }));
+      if (process.argv.includes('--log')) console.log(JSON.stringify(rs.at(-1)));
+    }
+    if (rs.length) console.log('atoll ' + kit + ' Lv' + skills, JSON.stringify(report(rs)));
+  } else runStandard();
+}
+
+function runStandard() {
   const [mapId = 'port', n = '60'] = args, kitId = opt('kit', KITS[mapId] ? mapId : 'shipyard'), rs = [], t0 = Date.now();
   if (!KITS[kitId]) throw new Error('--kit: one of ' + Object.keys(KITS).join(', '));
   for (let s = 0; s < Number(n); s++) {

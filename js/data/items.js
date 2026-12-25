@@ -20,6 +20,7 @@ import GOODS_B from './cat/goods_b.js';
 import RARE from './cat/rare.js';
 import { TIDE } from './tide.js';
 import { TREK } from './trek.js';
+import ATOLL from './cat/atoll.js';
 
 /** Icon keys of the hand-written items below (SPEC §6.1). Kept here so data tests can validate without the renderer. */
 export const ICON_VOCAB = [
@@ -47,8 +48,8 @@ export const CAT_NAMES = {
 /** Display names for calibers. */
 export const CALIBER_NAMES = Object.fromEntries(Object.entries(CALIBERS).map(([k, c]) => [k, c.name]));
 
-/** Rarity labels 1..6 (index = rarity). 幻: the rare finds, never sold in stores. */
-export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級', '幻'];
+/** Rarity labels 1..7 (index = rarity). 幻 and 秘宝級: rare finds, never sold in stores. */
+export const RARITY_NAMES = ['', 'ありふれた', 'やや希少', '希少', '貴重', '伝説級', '幻', '秘宝級'];
 
 /**
  * All item definitions keyed by id (see SPEC §3.1 for fields).
@@ -459,7 +460,7 @@ Object.assign(ITEMS.surgkit.use, { bl: 2, sg: 42 });
 Object.assign(ITEMS.adrenaline.use, { pk: 60, b: [{ id: 'stam', v: 40, s: 60 }, { id: 'run', v: 6, s: 60 }], a: [{ id: 'stam', v: -20, s: 60 }] });
 Object.assign(ITEMS.antidote.use, { b: [{ id: 'fog', v: 45, s: 90 }] });
 
-for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK]) {
+for (const list of [GUNS, PARTS_A, PARTS_B, ARMOR, BAGS, MEDS, GOODS_A, GOODS_B, RARE, TIDE, TREK, ATOLL]) {
   for (const d of list) {
     if (Object.hasOwn(ITEMS, d.id)) console.error('[items] defined twice: ' + d.id);
     else ITEMS[d.id] = d;

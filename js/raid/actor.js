@@ -5,6 +5,7 @@ import { gunDef, jamChance, shotReach, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
+import { ward } from '../game/atoll.js';
 import { CALIBERS } from '../data/gunsys.js';
 import { finishThrow } from './throw.js';
 import { TRAITS } from '../data/traits.js';
@@ -666,6 +667,7 @@ export class Actor {
     this.lastPart = { part, shot: h.shot };
     const cover = this.coverOf(rng, part), armored = !!cover;
     let dmg = h.dmg * (BODY[part].limb ? WOUND.limb : 1) * (1 - clamp(this.fit.res, -50, 60) / 100), blocked = false;
+    if (raid.stations && h.from?.kind === 'ai') dmg *= 1 - ward(this.inv) / 100;
     if (cover) {
       if (this.pierce(rng, cover, h)) dmg *= COMBAT.penDmgMul;
       else { blocked = true; dmg *= WOUND.blunt * (1 + this.sk.wear.blunt); }

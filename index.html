@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>FOGLINE　仲間と戦う</title>
-<meta name="claude:search" content="FOGLINE（フォグライン）は、霧に沈んだ港・製油所・造船所・検疫岬で物資を集めて生きて持ち帰る、見下ろし型の脱出シューター（ベータ版）です。スマホ・iPad・パソコンで遊べ、指でも、キーボードとマウスでも、コントローラーでも動かせます。友達を誘って2〜4人で一緒に出撃でき、倒れた仲間は助け起こせます。進行は「引き継ぎコード」で別の端末へ移せます。箱や遺体を漁り、7つの部位の傷を手当てしながら、時間切れの前に脱出地点へ向かいます。使った技は「腕前」として育ちます。拠点では、4,279点のアイテム、「持ち味」のちがう378挺の銃とその改造、商人6人との取引と物々交換、隠れ家の強化、依頼、図鑑と収集、48件の調査に取り組みます。画面は暗い青緑の霧と赤い発炎筒の光で、ジャンルはエクストラクションシューター、サバイバルアクションです。">
+<meta name="claude:search" content="FOGLINE（フォグライン）は、霧に沈んだ港・製油所・造船所・検疫岬で物資を集めて生きて持ち帰る、見下ろし型の脱出シューター（ベータ版）です。スマホ・iPad・パソコンで遊べ、指でも、キーボードとマウスでも、コントローラーでも動かせます。友達を誘って2〜4人で一緒に出撃でき、倒れた仲間は助け起こせます。進行は「引き継ぎコード」で別の端末へ移せます。箱や遺体を漁り、7つの部位の傷を手当てしながら、時間切れの前に脱出地点へ向かいます。使った技は「腕前」として育ちます。拠点では、4,284点のアイテム、「持ち味」のちがう378挺の銃とその改造、商人6人との取引と物々交換、隠れ家の強化、依頼、図鑑と収集、48件の調査に取り組みます。画面は暗い青緑の霧と赤い発炎筒の光で、ジャンルはエクストラクションシューター、サバイバルアクションです。">
 <meta name="description" content="霧の港から、生きて持ち帰れ。スマホ・iPad・パソコンのブラウザですぐ遊べる、見下ろし型の脱出シューター。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FOGLINE">
@@ -51,6 +51,7 @@
 <link rel="modulepreload" href="js/core/save.js">
 <link rel="modulepreload" href="js/core/oneraid.js">
 <link rel="modulepreload" href="js/game/profile.js">
+<link rel="modulepreload" href="js/game/atoll.js">
 <link rel="modulepreload" href="js/game/intel.js">
 <link rel="modulepreload" href="js/game/skills.js">
 <link rel="modulepreload" href="js/game/inventory.js">
@@ -89,6 +90,7 @@
 <link rel="modulepreload" href="js/game/dive.js">
 <link rel="modulepreload" href="js/game/dex.js">
 <link rel="modulepreload" href="js/data/items.js">
+<link rel="modulepreload" href="js/data/cat/atoll.js">
 <link rel="modulepreload" href="js/data/gunsys.js">
 <link rel="modulepreload" href="js/data/pools.js">
 <link rel="modulepreload" href="js/world/map.js">
@@ -106,6 +108,7 @@
 <link rel="modulepreload" href="js/raid/throw.js">
 <link rel="modulepreload" href="js/raid/deeds.js">
 <link rel="modulepreload" href="js/raid/down.js">
+<link rel="modulepreload" href="js/raid/atoll.js">
 <link rel="modulepreload" href="js/raid/traits.js">
 <link rel="modulepreload" href="js/net/catalog.js">
 <link rel="modulepreload" href="js/net/codec.js">
@@ -121,6 +124,7 @@
 <link rel="modulepreload" href="js/render/shipyard.js">
 <link rel="modulepreload" href="js/render/cape.js">
 <link rel="modulepreload" href="js/render/port.js">
+<link rel="modulepreload" href="js/render/atollfx.js">
 <link rel="modulepreload" href="js/render/signal.js">
 <link rel="modulepreload" href="js/world/vis.js">
 <link rel="modulepreload" href="js/render/haze.js">
@@ -133,6 +137,7 @@
 <link rel="modulepreload" href="js/ui/chartnames.js">
 <link rel="modulepreload" href="js/ui/padglyph.js">
 <link rel="modulepreload" href="js/ui/pingmarks.js">
+<link rel="modulepreload" href="js/ui/atollnav.js">
 <link rel="modulepreload" href="js/ui/matesui.js">
 <link rel="modulepreload" href="js/ui/downui.js">
 <link rel="modulepreload" href="js/ui/callui.js">
@@ -167,6 +172,7 @@
 <link rel="modulepreload" href="js/data/map_refinery.js">
 <link rel="modulepreload" href="js/data/map_shipyard.js">
 <link rel="modulepreload" href="js/data/map_cape.js">
+<link rel="modulepreload" href="js/data/map_atoll.js">
 <link rel="modulepreload" href="js/data/hideout.js">
 <link rel="modulepreload" href="js/data/barter.js">
 <link rel="modulepreload" href="js/data/sets.js">
@@ -182,11 +188,13 @@
 <link rel="modulepreload" href="js/data/cat/rare.js">
 <link rel="modulepreload" href="js/data/tide.js">
 <link rel="modulepreload" href="js/data/trek.js">
+<link rel="modulepreload" href="js/data/cat/row.js">
 <link rel="modulepreload" href="js/data/wanted.js">
 <link rel="modulepreload" href="js/world/path.js">
 <link rel="modulepreload" href="js/net/seat.js">
 <link rel="modulepreload" href="js/data/sfx.js">
 <link rel="modulepreload" href="js/core/score.js">
+<link rel="modulepreload" href="js/render/atoll.js">
 <link rel="modulepreload" href="js/render/icons.js">
 <link rel="modulepreload" href="js/render/ico_tideguns.js">
 <link rel="modulepreload" href="js/render/ico_tideparts.js">
@@ -200,6 +208,7 @@
 <link rel="modulepreload" href="js/render/ico_trekparts.js">
 <link rel="modulepreload" href="js/render/ico_tidetown.js">
 <link rel="modulepreload" href="js/render/ico_tiderare.js">
+<link rel="modulepreload" href="js/render/ico_atoll.js">
 <link rel="modulepreload" href="js/ui/itemui.js">
 <link rel="modulepreload" href="js/ui/deployui.js">
 <link rel="modulepreload" href="js/ui/shopui.js">
@@ -212,7 +221,6 @@
 <link rel="modulepreload" href="js/ui/skillsui.js">
 <link rel="modulepreload" href="js/ui/salvageui.js">
 <link rel="modulepreload" href="js/data/dexpages.js">
-<link rel="modulepreload" href="js/data/cat/row.js">
 <link rel="modulepreload" href="js/data/cat/tideguns.js">
 <link rel="modulepreload" href="js/data/cat/tideparts.js">
 <link rel="modulepreload" href="js/data/cat/tidegear.js">
@@ -237,6 +245,7 @@
 <link rel="modulepreload" href="js/render/ico_rare.js">
 <link rel="modulepreload" href="js/render/tidepaint.js">
 <link rel="modulepreload" href="js/game/salvage.js">
+<link rel="modulepreload" href="js/ui/atollui.js">
 <link rel="modulepreload" href="js/ui/diveui.js">
 <link rel="modulepreload" href="js/ui/dexui.js">
 <link rel="modulepreload" href="js/core/copy.js">

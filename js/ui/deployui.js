@@ -18,6 +18,8 @@ import { ALL_TASKS } from '../data/tasks.js';
 import { LOCK_BY_ID } from '../data/locks.js';
 import { CALIBER_NAMES, CAT_NAMES } from '../data/items.js';
 import { MAPS, mapById } from '../data/maps.js';
+import { ATOLL, PASS_HINT, passage } from '../game/atoll.js';
+import { atollBrief, crossing } from './atollui.js';
 import { diveBanner } from './diveui.js';
 import { activeDive } from '../game/dive.js';
 import { signalBanner } from './signals.js';
@@ -161,7 +163,7 @@ const WIDER = '<svg class="ic" viewBox="0 0 24 24" focusable="false" fill="none"
 const danger = (id) => { const n = (AREA[id] || AREA.port).danger; return '<i class="dg d' + n + '" aria-hidden="true"><b></b><b></b><b></b><b></b></i>'; };
 
 function mapCardHTML(p, m) {
-  const url = minimapURL(m), ru = safe(() => rumorNow(p));
+  const ru = safe(() => rumorNow(p));
   const jobs = (id) => ALL_TASKS.filter((t) => t.goal.map === id && p.tasks[t.id] && p.tasks[t.id].state === 'active').length;
   const choices = Object.values(MAPS).map((dest) => {
     const locked = p.level < (dest.minLevel ?? 1), n = locked ? 0 : jobs(dest.id), rumor = !locked && ru && ru.l.map === dest.id;
@@ -173,8 +175,10 @@ function mapCardHTML(p, m) {
       '<small>' + (locked ? svg('lock') + 'Lv ' + dest.minLevel + '<span class="opt"> で解放</span>' : danger(dest.id) +
         (n ? '<span class="dp-mk">' + svg('tasks') + '<b class="num">' + n + '</b></span>' : '') + (rumor ? '<span class="dp-mk ru">' + svg('ear') + '</span>' : '')) + '</small></span></button>';
   }).join('');
-  return '<section class="panel dp-map" aria-label="出撃先">' +
-    '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + '</div>' +
+  const tabs = '<div class="dp-choices" role="group" aria-label="マップ選択">' + choices + crossing(p, m) + '</div>';
+  if (m.id === ATOLL) return atollBrief(p, m, tabs, WIDER);
+  const url = minimapURL(m);
+  return '<section class="panel dp-map" aria-label="出撃先">' + tabs +
     '<div class="dp-map-body"><div class="dp-ex-wrap" role="group" aria-label="脱出地点"><div class="dp-sub" aria-hidden="true">脱出地点</div>' + exitsHTML(m) + '</div>' +
     '<div class="dp-look">' + (url ? '<button type="button" class="dp-mapimg" data-act="bigmap" aria-label="地図を広げる"><img src="' + url + '" alt="" draggable="false"><i class="dp-wider at-' + freeCorner(m) + '" aria-hidden="true">' + WIDER + '</i></button>' : '') +
     (() => {
@@ -263,7 +267,7 @@ const FORMS = [[], ['fold-c'], ['fold-p'], ['fold-c', 'fold-p'], ['slim']], EVER
 function tuck(dp) {
   const pic = dp.querySelector('.dp-mapimg'), list = dp.querySelector('.dp-ex'), box = column(dp), r = (e) => e.getBoundingClientRect();
   dp.classList.remove('tuck', ...EVERY);
-  if (!pic || !pic.offsetParent) return;
+  if (!pic || !pic.offsetParent || pic.closest('.at-brief')) return;
   const by = onScreen(box.scrollTop), end = r(box).bottom, body = r(list.closest('.dp-map-body')), cut = () => r(list).bottom + by > end + 1, whole = !cut();
   if (end - r(pic).top - by >= onScreen(44)) return;
   const place = () => {
@@ -312,6 +316,11 @@ function softEnd(dp) {
   for (const s of ['.dp-right', '.dp-scroll']) watch[0].observe(dp.querySelector(s));             // before anybody sees it, and whenever the window changes; not the list, which `tuck` changes itself
   if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (dp.isConnected) lie(); });      // a line wraps anew in the right letters
   for (const e of [last, ...rest]) watch[1].observe(e);                                            // while it scrolls
+  // A longer forecast can wrap without resizing the column. Update the fade before paint, even when
+  // the next intersection callback comes later. Only the column observer may move the map picture.
+  const reflow = new ResizeObserver(look);
+  for (const e of all('.dp-facts, .dp-zones')) reflow.observe(e);
+  watch.push(reflow);
   // a finger that begins to swipe on the arrow moves the list as well
   let from = null;
   const down = dp.querySelector('.dp-down');
@@ -353,8 +362,8 @@ export const Deploy = {
     const notes = noteList(p).slice(kit && warn ? 1 : 0);      // the box of the 支給品 already says it
     const tot = loadoutTotals(lo);
     const map = mapById(p.flags.map, p.level);
-    const raids = (p.stats && p.stats.raids) || 0;
-    const tips = raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0, map) : '';
+    const raids = (p.stats && p.stats.raids) || 0, locked = map.id === ATOLL && !passage(p);
+    const tips = map.id !== ATOLL && raids < TIPS_RAIDS ? tipsHTML(tipsPref ?? raids === 0, map) : '';
     const file = activeDive(p), banner = diveBanner(p, map);
     const card = mapCardHTML(p, map), hurt = bodyHTML(p), radio = raids ? signalBanner(p, map) : '';
     // a newcomer sees his gear, the map and the tips; the radio, the traders' news and the insurance come with the first raids
@@ -382,8 +391,9 @@ export const Deploy = {
           : kitSt === 'cooldown' ? '<div class="dp-kit off">' + svg('box') + '<div class="dp-kit-tx"><b>' + ph('支給品は|受け取り済み') + '</b>' + ph('次の出撃のあと、また受け取れる。') + '</div></div>' : '') +
         '<div class="dp-go-row">' + (notes.length ? '<button type="button" class="dp-state warn' + (warn && !kit ? '' : ' soft') + '" data-act="check">' + svg('warn') + '<span>' + noteLine(notes[0]) + '</span>' +
             (notes.length > 1 ? '<span class="dp-more">ほか' + (notes.length - 1) + '件</span>' : '') + '<span class="dp-see">整える' + svg('chevron') + '</span></button>'
-            : kit && warn ? '' : '<div class="dp-state ok">' + svg('check') + ph('準備完了') + '</div>') +
-        '<button class="btn primary dp-go" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') + '><span class="dp-go-jp">出撃する</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
+            : kit && warn ? '' : '<div class="dp-state ok">' + (locked ? svg('lock') + ph('渡航には鍵が必要') : svg('check') + ph('準備完了')) + '</div>') +
+        '<button class="btn primary dp-go' + (locked ? ' sealed' : '') + '" type="button" data-act="deploy"' + (deploying ? ' disabled' : '') +
+          (locked ? ' aria-label="遠凪環礁のカードキーの入手方法"' : '') + '><span class="dp-go-jp">' + (locked ? '鍵の入手先' : '出撃する') + '</span><span class="dp-dest"><span class="dp-map-name">' + esc(map.name) + '</span><small>' + esc(safe(() => commsIntel(p, map.id).forecast, '')) + '</small></span>' + svg('chevron') + '</button></div>' +
       '</div>' +
     '</div>';
     setHTML(el, html);
@@ -415,6 +425,7 @@ export const Deploy = {
     if (act === 'insure') { ctx.goTab('trade', { trader: 'minato', view: 'service' }); return; }
     if (act === 'hot') { ctx.goTab('trade', { mode: 'sell' }); return; }
     if (act === 'shop') { const [trader, kind] = btn.dataset.v.split(':'); ctx.goTab('trade', { trader, view: 'goods', kind }); return; }
+    if (act === 'atollitem') { App.sfx('ui_click'); itemCard(btn.dataset.id, ctx); return; }
     if (act === 'rumor') { if (p.rumor) { App.sfx('ui_click'); itemCard(p.rumor.id, ctx); } return; }
     if (act === 'treat' || act === 'treatfree' || act === 'fetch' || act === 'stow') {
       const r = safe(() => (act === 'treat' ? treat(p) : act === 'treatfree' ? treat(p, true) : act === 'fetch' ? collectReturns(p) : stowLoot(p)), { ok: false, msg: '' });
@@ -473,6 +484,7 @@ export const Deploy = {
     }
     if (act === 'deploy') {
       if (deploying) return;
+      if (p.flags.map === ATOLL && !passage(p)) { App.toast(PASS_HINT, 'warn', 5600); return; }
       App.sfx('ui_click');
       // He is out of the room when his raid has begun, and not before: he may still think better of it
       if (inRoom()) App.confirm('部屋を出て、一人で出撃しますか？', '出撃する', 'やめる', true).then((yes) => { if (yes) setOut(); }); else setOut();

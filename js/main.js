@@ -7,6 +7,7 @@ import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns, takeTurn, hasTurn } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks, hasProgress, saveLine } from './game/profile.js';
+import { ATOLL, PASS_HINT, passage } from './game/atoll.js';
 import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
@@ -195,8 +196,14 @@ async function mayGo(go, map) {
   const warn = safe(() => deployWarning(G.profile), 'deployWarning');
   if (warn && !(await confirmDialog(warn.replace(/いない$/, 'いません') + '。\nこのまま出撃しますか？', '出撃する', 'やめる'))) return false;
   const seen = G.profile;
+  if (nextRaid(seen, map).mapDef === ATOLL && !(await mayCross(seen))) return false;
   safe(() => resolvePending(), 'sync');                   // another tab may have gone on in this very moment: no question comes up over the raid
   return !barred() && G.profile === seen && go();
+}
+/** The crossing takes a card, and nobody leaves the atoll before its four chiefs are dead: he has to say that he wants that. */
+function mayCross(p) {
+  if (!passage(p)) { toast(PASS_HINT, 'warn', 5600); return false; }
+  return confirmDialog('遠凪環礁へ渡りますか？\nカードキーを1枚使います。出撃後に中断しても戻りません。\n4人の頭目を倒すまで脱出できません。', '1枚使って出撃', 'やめる', true);
 }
 
 async function startRaid(opts = {}) {
@@ -210,15 +217,17 @@ function setOff() {
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
   const next = depart(prof);   // as forecast (intel.js)
+  if (!next) return false;
+  const real = next.mapDef === ATOLL && !G.dev;    // there a chosen seed must not hand out cards or treasure
   holdRaid(prof.inRaid.at);    // before other tabs hear of it
   save(prof);
   let raid;
   try {
     raid = new Raid({
       ...next, inv: prof.loadout, profile: prof,
-      ...(G.params.seed && { seed: Number(G.params.seed) }),
-      ...(['light', 'heavy', 'rain', 'night'].includes(G.params.fog) && { fog: G.params.fog }),
-      timeLimit: G.params.time ? Number(G.params.time) : undefined,
+      ...(!real && G.params.seed && { seed: Number(G.params.seed), cardSeed: G.dev ? Number(G.params.seed) : next.seed }),
+      ...(!real && ['light', 'heavy', 'rain', 'night'].includes(G.params.fog) && { fog: G.params.fog }),
+      timeLimit: !real && G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
       party: G.dev ? clamp(G.params.party | 0, 1, 4) : 1, seat: G.dev ? clamp(G.params.seat | 0, 0, clamp(G.params.party | 0, 1, 4) - 1) : 0,
@@ -226,21 +235,21 @@ function setOff() {
     // ?dev=1&party=2 (to 4): the others stand beside me in the gear of a rival, so that the picture can be looked at; &seat=1 (to 3): as somebody else than the first sees it
     for (const a of raid.party) if (a.remote) { Object.assign(a.inv, rollLoadout('rival', makeRng(raid.seed + a.seat))); a.syncFromInv(); }
   } catch (e) { return calledOff(prof, e); }
-  raid.aiSkill = gentle(prof);
+  raid.aiSkill = gentle(prof, next.mapDef);
   return enterRaid(raid);
 }
 /** He has set out, and the raid could not be built: it has cost nothing. */
 function calledOff(p, e) {
   reportError(e, 'raid');
-  recoverInterruptedRaid(p);
+  recoverInterruptedRaid(p, { card: true });
   save(p);
   freeRaid();
   safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
   toast('レイドの準備に失敗した', 'bad', 5000);
   return false;
 }
-/** A player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit. */
-const gentle = (p) => { const nth = (p.stats && p.stats.raids) | 0; return nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1; };
+/** A player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit. Not on the atoll. */
+const gentle = (p, map) => { const nth = (p.stats && p.stats.raids) | 0; return map === ATOLL ? 1 : nth <= 2 ? 0.8 : nth <= 5 ? 0.95 : 1; };
 
 /** The raid is built: its picture, its sound and its controls begin. */
 function enterRaid(raid) {
@@ -328,13 +337,13 @@ function startParty(go, over) {
     if (modalOpen()) makeWay();                             // a question of the hub: under it no other copy would be noticed
     safe(() => resolvePending(), 'sync');
     if (barred() || !hasTurn() || G.profile !== p) return false;
-    depart(p);                 // (where to, the room has settled)
+    depart(p, go.map);
     holdRaid(p.inRaid.at);     // before other tabs hear of it
     save(p);
   }
   try {
     raid = partyRaid(p, { ...go, trial, party: go.seats.length, seat: go.me }, { quiet: QUIET }, !trial);
-    raid.aiSkill = gentle(p);
+    raid.aiSkill = gentle(p, go.map);
     co = new CoRaid({ raid, go });
   } catch (e) { if (!trial) return calledOff(p, e); reportError(e, 'party'); return false; }
   party = { co, over, trial, quit: false, shut: -1e9, was: structuredClone(p.settings), back: false };
@@ -604,21 +613,21 @@ function raidFrame(raid, dt) {
 // hurt, an enemy fighting them, white tide). If the page dies (reload, app closed, crash), boot() reads it back: a quiet
 // moment gives the pre-raid kit back, danger counts as MIA. Kept apart from the profile so it never syncs or uploads.
 const MARK = 'fogline.raidmark.v1';
-let markDanger = null, markPouch = null, markT = 0, handedOver = -1e9;   // handedOver: when a newer version of the game took over what this page has: it is replaced now
+let markDanger = null, markNew = false, markPouch = null, markT = 0, handedOver = -1e9;   // handedOver: when a newer version of the game took over what this page has: it is replaced now
 function writeMark(raid, force) {
   const p = G.profile;
   if (!raid || raid !== G.raid || raid.state !== 'play' || ending || !p || !p.inRaid) return;
   const pouch = JSON.stringify(p.loadout.pouch);           // it stays the player's, whatever happens: so it is kept as soon as it changes
   if (pouch !== markPouch) { if (markPouch !== null) flush(); markPouch = pouch; }
-  const d = performance.now() - handedOver > 3000 && !!safe(() => raid.inDanger(), 'raid.danger');   // an update costs nothing, whichever tab settles the raid
-  if (!force && d === markDanger) return;
-  markDanger = d;
-  try { localStorage.setItem(MARK, JSON.stringify({ at: p.inRaid.at, d: d ? 1 : 0, t: Date.now() })); } catch (e) { /* storage blocked */ }
+  const u = performance.now() - handedOver <= 3000, d = !u && !!safe(() => raid.inDanger(), 'raid.danger');   // an update costs nothing, whichever tab settles the raid
+  if (!force && d === markDanger && u === markNew) return;
+  markDanger = d; markNew = u;
+  try { localStorage.setItem(MARK, JSON.stringify({ at: p.inRaid.at, d: d ? 1 : 0, t: Date.now(), ...(u && { u: 1 }) })); } catch (e) { /* storage blocked */ }
 }
 function clearMark() { markDanger = null; try { localStorage.removeItem(MARK); } catch (e) { /* storage blocked */ } }
-/** Was this profile's running raid last noted in danger on this device? */
-function markedDanger(p) {
-  try { const m = JSON.parse(localStorage.getItem(MARK) || 'null'); return !!(m && p && p.inRaid && m.at === p.inRaid.at && m.d); } catch (e) { return false; }
+/** What was last noted on this device of this profile's running raid, as recoverInterruptedRaid() wants to know it. */
+function marked(p) {
+  try { const m = JSON.parse(localStorage.getItem(MARK) || 'null'); return m && p && p.inRaid && m.at === p.inRaid.at ? { danger: !!m.d, card: !!m.u } : {}; } catch (e) { return {}; }
 }
 const RECOVER_MSG = {
   restored: ['前回のレイドは中断。出撃前の装備に戻した', 'warn', 4500],
@@ -655,7 +664,7 @@ async function raidElsewhere(at) {
 }
 /** The raid of this save is cut off. */
 function recoverHere() {
-  const p = G.profile, how = recoverInterruptedRaid(p, { danger: markedDanger(p) });
+  const p = G.profile, how = recoverInterruptedRaid(p, marked(p));
   clearMark();
   save(p);
   safe(() => Screens.refresh(), 'screens.refresh');
@@ -693,7 +702,7 @@ function sawCopy(p, other) { if (joinOuts(p, other)) safe(() => Screens.refresh(
 /** Install a save from the cloud or another tab. Returns true when it changed (and must be saved again). */
 function adoptProfile(prof, from) {
   const p = migrate(prof), joined = joinOuts(p, G.profile);   // nor do those of this device
-  const recovered = from === 'cloud' ? !!recoverInterruptedRaid(p, { danger: markedDanger(p) }) : false;
+  const recovered = from === 'cloud' ? !!recoverInterruptedRaid(p, marked(p)) : false;
   G.profile = p;
   applySettings();
   safe(() => Screens.refresh(), 'screens.refresh');
@@ -707,7 +716,9 @@ function adoptProfile(prof, from) {
  */
 function askConflict(local, other, tab, again) {
   if (modalOpen()) return Promise.resolve(null);
-  let remote = other();
+  // The line can refresh mid-tap. The choice only covers the version that opened this question.
+  const offered = other();
+  let remote = offered;
   const line = () => tx((tab ? '別のタブ' : 'クラウド') + '：' + saveLine(remote));
   const score = (p) => ((p.xp | 0) + ((p.stats && p.stats.raids) | 0) * 50);
   const preferRemote = score(remote) > score(local);
@@ -717,7 +728,7 @@ function askConflict(local, other, tab, again) {
     '<p class="dlg-sub" data-other>' + line() + '</p></div>';
   return new Promise((resolve) => {
     let done = false;
-    const end = (v) => { if (done) return; done = true; clearInterval(iv); if (v) guardTaps(); resolve(v ? { choice: v, of: remote } : null); };
+    const end = (v) => { if (done) return; done = true; clearInterval(iv); if (v) guardTaps(); resolve(v ? { choice: v, of: offered } : null); };
     const iv = setInterval(() => {
       const el = document.querySelector('#modal .dlg-sync'), o = other();
       if (!el || !o) { if (el) closeModal(); end(null); return; }
@@ -920,7 +931,7 @@ function begin(p, how, elsewhere) {
   let recovered = how === 'cut' ? 'updated' : '';
   attach(p);
   if (!elsewhere) {
-    const r = recoverInterruptedRaid(p, { danger: how !== 'own' && markedDanger(p) });
+    const r = recoverInterruptedRaid(p, how === 'own' ? { card: true } : marked(p));
     if (r) { recovered = how === 'own' ? 'updated' : r; save(p); }
     if (!storedRaid()) clearMark();                          // (with a question open the save on this device may be in the raid of another tab)
   }

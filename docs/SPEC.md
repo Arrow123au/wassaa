@@ -1,5 +1,7 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> 遠凪環礁 is a fifth destination that requires a consumable pass. See §20 and SYSTEMS §23.
+>
 > BETA 1.5 仲間と戦う: two to four people fight side by side in one real raid, each with his own kit: more enemies for more people, help for
 > whoever has fallen, everybody's own loot and way out, eight calls instead of a chat (§3.6, `docs/SYSTEMS.md` §18). A raid alone is the same.
 >
@@ -134,7 +136,7 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 `js/data/cat/*.js`, written as one line per item (docs/CATALOG.md). Common fields:
 ```
 id, name (JP), short (≤6 chars for grid labels), type, w, h (grid cells), weight (kg), value (CR, base),
-rarity (1 common … 5 legendary, 6 = 幻: one of a kind, never sold), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
+rarity (1 common … 5 legendary, 6 = 幻, 7 = 秘宝級, both absent from shop stock), icon (key from the icon vocabulary §6.1), tint (optional CSS color),
 desc (JP, one line)
 ```
 Type-specific:
@@ -282,9 +284,9 @@ anything: his own page decides what hits him. Enemy bullets end at him, those of
 false for whoever is dead, down, away or out: enemies and bullets ignore him, and what he was busy with (`doing`) has ended.
 Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops()` (main.js) says: alone behind a menu, a question or a hidden page, with others never.
 
-### 3.7 Maps (`js/world/map.js`, core) — ASCII format for all four raid destinations
+### 3.7 Maps (`js/world/map.js`, core) — ASCII format for the five raid destinations
 `export default { id, name, nameEn, rows: string[], zones: [], extracts: [], switches: [], playerSpawns: [], aiSpawns: [], boss: {} }`.
-All rows have equal length (width 90–224 tiles, height 64–168 tiles). Coordinates in metadata are TILE
+All rows have equal length (width 90–448 tiles, height 64–294 tiles). Coordinates in metadata are TILE
 coordinates. Legend (one char = one tile):
 
 | ch | meaning | move | sight | bullets |
@@ -325,6 +327,7 @@ Switches: `{ id, name, x, y }`. aiSpawns: `{ x, y, faction:'stray'|'warden'|'riv
 away from the headquarters (`tools/mapcheck.mjs` wants all others in or around the tier-3 zone).
 boss: `{ x, y, guards: n, name?, holds? }`. The default boss name is 鉄面. `holds: 1`: he keeps his ground instead of walking up and
 fires long bursts with every automatic gun (js/raid/ai.js).
+The atoll has `sectors` instead, each `{id, name, x, y, boss}`. Its only exit has `kind: 'seals'` (§20).
 
 A map may bring its own numbers; what it leaves out comes from `RAID`. `strayCap`: strays alive at once (the raid begins with 3 fewer).
 `decks: [[x, y, w, h], …]`: metal floor (`=`) in these rectangles lies in the open (a ship's deck, a turntable). It rains there and no wall
@@ -354,7 +357,7 @@ accepts either this id or a full definition. The result records the actual map i
 
 The refinery unlocks at Lv 3. Its fixed-seed generator `tools/mapgen_refinery.mjs` emits the collision
 grid and matching `tanks`, `racks`, `flare` and `pier` coordinates for the renderer. Run
-`node tools/mapcheck.mjs` to validate all four destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
+`node tools/mapcheck.mjs` to validate all five destinations. The shipyard is described in §14.2. 西放水路 is always open. 干潮の浅瀬 opens
 with probability 0.55. 北搬出門 costs 4,000 CR. The 非常電源 panel in the control block calls
 連絡曳船 to the east pier after 45 seconds.
 The original 100×80 block connects to the new districts through two fence openings, the pipe walk and the embankment.
@@ -849,7 +852,7 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
 - Save sync (`js/core/save.js`): every `save()` stamps a version `{rev, wid}` (wid = page session). The cloud doc is
   overwritten only while it still holds the version the profile descends from (`profile.sync.cloud`); the cloud
   listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
-  runs (also a raid still running elsewhere, < 25 min), and otherwise the player picks a copy in a dialog
+  runs (also a raid still running elsewhere, < 25 min on ordinary maps or < 30 min at the atoll), and otherwise the player picks a copy in a dialog
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. A cloud copy that another tab of this device put there is no other progress: the list of versions this one goes on from
   (`sync.past`, SYSTEMS §11.1) tells. Tabs: `flush()` only rewrites a version this page made itself; `storage` events keep idle tabs in sync; two tabs that both went on, and
@@ -1303,3 +1306,33 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
   `node tests/repack.e2e.mjs --shots` takes a 3×3 armor through the final stop of a refinery investigation,
   extraction and reload on five displays. `node tools/divecheck.mjs 40` compares the value of a 5×4 bag
   across paired seeds. The comparison excludes combat, time, costs and failure to extract.
+
+## 20. 遠凪環礁
+
+- `MAPS` in `js/data/maps.js` lists the four ordinary shores for level unlocks, jobs, radios and trials.
+  `DESTINATIONS` includes the atoll and feeds `mapById`. Selection and forecast do not grant passage.
+  `copy.js` accepts that choice in `flags.map`, keeps empty cards empty, and limits rumors to `MAPS`.
+  No transfer code can be made during a crossing.
+- `js/game/atoll.js` finds one usable `key_atoll` in a carried grid (including the pouch) or in storage, including
+  nested bags. `depart(profile)` returns `null` for an unfunded or repeated crossing. Remove the ticket before
+  `beginRaid` copies the loadout. Save the staged raid only after successful construction. The optional marker
+  `inRaid.map = 'atoll'` keeps a 25-minute raid live for the other device for 30 minutes. All four ordinary maps keep the 25-minute window of BETA 1.4.
+- `tools/mapgen_atoll.mjs` writes `js/data/map_atoll.js` deterministically. The four stations are connected by
+  two crossings on each side of the perimeter and by the central berth. Spawn at one of eight inlets.
+  `tools/mapcheck.mjs` checks the whole floor and paths from each entry to each station and the bell.
+- `Raid.stations` is null off the atoll. On it each entry knows its chart point, chief, rage state and any
+  outstanding warning. A warning stays where the target was. Its marks are used for the world drawing, HUD,
+  dodge checks and damage. A dead chief cancels any unspent strike. Each chief commands a separate guard detail.
+  There is no radio assignment, locked vault, supply drop or reinforcement wave. The sea closes in after 25 minutes.
+- All four chiefs must be dead for the central diving bell (`bell`) to accept a seven-second extraction.
+  `Raid.usable` checks the actual actors, and `Raid.end` rejects a premature extraction. The result adds
+  `chiefs: string[]`, the names of all fallen chiefs on this crossing, independent of personal kill credit.
+- `js/data/cat/atoll.js` contains the pass and four original pieces of equipment. The pass has no cut for a lock.
+  Each body offers a single independent roll for its own piece, fixed by seed, station and seat. The roll never
+  runs again on reopening. The equipment uses the existing four slots and rarity 7. Defeating a chief gives
+  access to its body. To keep a relic, take it and extract. It cannot be insured or put in the safe pouch.
+- In the stash, `GridView.moreRows` distinguishes off-screen items from empty rows. A held vertical direction
+  stops on the last item. A new press may move the ring out of the list. The right stick still scrolls freely.
+- `node --test tests/atoll.test.mjs` checks the contracts. `node tests/atoll.e2e.mjs --shots` follows a locker
+  find, a paid departure, the chart and ground warning, a staged four-chief clear, loot, extraction and reload.
+  See SYSTEMS §23 for the separate full combat benchmark.

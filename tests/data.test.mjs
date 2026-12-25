@@ -141,7 +141,10 @@ test('item common fields are valid', () => {
     assert.ok(isInt(d.w) && isInt(d.h) && d.w >= 1 && d.h >= 1 && d.w <= 6 && d.h <= 5, at + ': w/h');
     assert.ok(isNum(d.weight) && d.weight > 0 && d.weight <= 25, at + ': weight');
     assert.ok(isInt(d.value) && d.value > 0, at + ': value');
-    assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 6, at + ': rarity');
+    if (['relic_chain', 'relic_glass', 'relic_wire', 'relic_well'].includes(key)) {
+      assert.equal(d.rarity, 7, at + ': 秘宝級');
+      assert.equal(d.map, 'atoll');
+    } else assert.ok(isInt(d.rarity) && d.rarity >= 1 && d.rarity <= 6, at + ': rarity');
     // the first items use the drawings of §6.1, the catalogue has more than five hundred forms of its own
     assert.ok(ICONS.includes(d.icon) || ICONS_MOD.forms().includes(d.icon), at + ': no drawing "' + d.icon + '"');
     assert.ok(typeof d.desc === 'string' && d.desc.length >= 8 && d.desc.length <= 60 && !/[\n\r]/.test(d.desc), at + ': desc (one line)');

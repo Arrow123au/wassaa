@@ -15,6 +15,7 @@ import { DEED, mendRound, mendSkills, seedSkills, settle, skillOf, train } from 
 import { addTrust, mendShop, noteSold, shopState, traderBase, traderStock, trustLevel } from './shop.js';
 import { LOW, bodyAfterRaid, bodyReport, claimInsurance, mendCare, payInsurance, returnsArrive, settleBody } from './care.js';
 import { activeDive, mendDive, settleDive } from './dive.js';
+import { returnPass } from './atoll.js';
 import { dexAdd, dexCount, dexNote, mendDex, rollRumor, setPerk } from './dex.js';
 import { CAT_NAMES, ITEMS } from '../data/items.js';
 
@@ -635,6 +636,7 @@ export function joinOuts(p, other) {
  * The page died mid-raid (reload, app closed, crash). In a quiet moment the pre-raid kit comes back and the raid does
  * not count: 'restored'. With o.danger (the device noted Raid.inDanger() while the raid ran) it is an MIA like
  * abandoning the raid: 'mia', or 'protected' when first-raid protection gave the kit back. '' when no raid was running.
+ * o.card: it was none of his doing (the game was updated, the raid could not be built), so the card of a crossing comes back, too.
  */
 export function recoverInterruptedRaid(p, o = {}) {
   if (!p.inRaid) return '';
@@ -649,7 +651,9 @@ export function recoverInterruptedRaid(p, o = {}) {
   if (typeof p.inRaid.credits === 'number') p.credits = p.inRaid.credits;
   if (p.inRaid.fee > 0 && p.trust) p.trust.minato = Math.max(0, (p.trust.minato || 0) - p.inRaid.fee);   // the fee came back as well
   p.stats.raids = Math.max(0, p.stats.raids - 1);
+  const { card } = p.inRaid;
   p.inRaid = null;
+  if (card && o.card) returnPass(p);
   migrate(p);
   return 'restored';
 }

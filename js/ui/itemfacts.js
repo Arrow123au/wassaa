@@ -8,7 +8,8 @@
 import { CALIBER_NAMES, CAT_NAMES, ITEMS, TYPE_NAMES } from '../data/items.js';
 import { FAMILIES, PART_SLOTS, PART_STATS, WCLASS } from '../data/gunsys.js';
 import { LOCK_BY_ID } from '../data/locks.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS as MAPS } from '../data/maps.js';
+import { WARD } from '../game/atoll.js';
 import { TRADERS } from '../data/traders.js';
 import { ALL_TASKS } from '../data/tasks.js';
 import { LAMP, TILE } from '../config.js';
@@ -139,7 +140,7 @@ const ROWS = {
     ...(d.fix ? [row('手入れ', d.fix === 'gun' ? '銃' : '防具'), row('直る量', '+' + d.amt), ...(d.loss ? [pctRow('上限の減り', -d.loss)] : [])] : []),
     ...(d.pick ? [row('解錠', d.t + '秒'), row('音', (d.noi ?? 50) + '%')] : []), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : []),
   ],
-  key: (it, d) => [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
+  key: (it, d) => d.entry ? [row('行き先', MAPS[d.entry].name), row('出撃時', '1枚消費')] : [row('開く場所', lockPlace(d.lock || ''), { wide: true }), ...(d.uses > 1 ? [row('残り', (it.q ?? d.uses) + '/' + d.uses + '回')] : [])],
 };
 /** What reading a handbook brings this player: 「手当て Lv 6 → 9」, 「手当て +30」 where that is less than a level. */
 export function teachText(p, t) {
@@ -170,7 +171,11 @@ export function hands() {
 export function factRows(x, o = {}) {
   const it = typeof x === 'string' ? { id: x } : x.type ? { id: x.id } : x, d = def(it);
   if (d.missing) return [];
-  return [...(ROWS[d.type] ? ROWS[d.type](it, d, o) : goodsRows(it, d)), ...(d.stack ? [row('数量', (it.n || 1) + '/' + d.stack)] : [])];
+  const relic = d.rarity === 7 ? [
+    row('環礁の敵から受けるダメージ', it.d === 0 ? '破損中' : '−' + WARD + '%', { wide: true, tone: it.d === 0 ? 'bad' : 'good' }),
+    row('セーフポーチ・保険', '対象外', { wide: true }),
+  ] : [];
+  return [...relic, ...(ROWS[d.type] ? ROWS[d.type](it, d, o) : goodsRows(it, d)), ...(d.stack ? [row('数量', (it.n || 1) + '/' + d.stack)] : [])];
 }
 
 /** One line for an offer. */
@@ -196,7 +201,7 @@ export function factLine(x) {
     }
     case 'throw': return join(THROW[d.kind], d.kind === 'decoy' ? metres(decoyReach(d)) + ' m 先まで聞こえる' : d.rad ? '半径 ' + d.rad + ' m' : '');
     case 'tool': return join(d.fix ? (d.fix === 'gun' ? '銃の手入れ' : '防具の手入れ') : d.pick ? '解錠 ' + d.t + '秒' : TYPE_NAMES.tool, d.uses > 1 ? d.uses + '回' : '');
-    case 'key': return join(TYPE_NAMES.key, lockPlace(d.lock || ''));
+    case 'key': return join(TYPE_NAMES.key, d.entry ? MAPS[d.entry].name + 'への渡航' : lockPlace(d.lock || ''));
     default: return join(CAT_NAMES[d.cat] || TYPE_NAMES[d.type] || '', d.teach ? SKILLS[d.teach.id].n : '');
   }
 }

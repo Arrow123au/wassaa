@@ -64,12 +64,12 @@ const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip 
 const NEED_LOW = 25;          // water and energy (0..100) drawn red
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
-const POUCH_NO = 'メイン武器とアーマーはセーフポーチに入らない';   // inventory.js pouchRefuses
+const pouchReason = it => def(it).rarity === 7 ? '秘宝級はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
 /** Why `it` never goes into the grid g, whatever room there is ('' = only the room is missing). */
-const refusal = (g, it) => (!g || allowedIn(g, it) ? '' : g.k === 'pouch' && pouchRefuses(it) ? POUCH_NO : it.g && it.g.items.length ? FULL_BAG : it.g ? 'リグとバッグは、バックパックにだけ入る' : '');
+const refusal = (g, it) => (!g || allowedIn(g, it) ? '' : g.k === 'pouch' && pouchRefuses(it) ? pouchReason(it) : it.g && it.g.items.length ? FULL_BAG : it.g ? 'リグとバッグは、バックパックにだけ入る' : '');
 const gridOk = (g) => !!(g && typeof g === 'object' && (g.items || (g.items = [])) && Array.isArray(g.items));
 
 whenReady(() => { for (const s of [raidS, hubS]) if (s && s.root) s.repaint(); });
@@ -1066,7 +1066,7 @@ class Session {
     const shield = h('span', 'igw-ic');
     shield.innerHTML = svg('shield');
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
-    this.carried.pouch.el.title = '倒れても中身は残る。メイン武器とアーマーは入らない';
+    this.carried.pouch.el.title = '倒れても中身は残る。秘宝級・メイン武器・アーマーは入らない';
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
     root.addEventListener('pointerdown', (e) => {
@@ -1439,6 +1439,17 @@ class Session {
   /** Bind the loot pane to raid.looting (or hide it). */
   syncLoot() {
     const l = this.raid ? this.raid.looting : null;
+    // A push can put the open box out of reach mid-drag. Retire its targets immediately,
+    // but keep the player's own pockets where they were until the finger lifts.
+    const held = drag?.s === this && drag;
+    if (held && l !== this.loot) {
+      if (l || !this.loot || held.loc.grid === this.loot.grid) endDrag(false);
+      else {
+        held.lostLoot = true;
+        if (this.layout === 'port') this.selfEl.style.marginTop = (rectOf(this.selfEl).top - rectOf(this.lootCol).top) + 'px';
+        this.targets = this.targets.filter(t => t.view !== this.lootView);
+      }
+    }
     if (l !== this.loot) this.pile = null;
     this.loot = l;
     const g = l && gridOk(l.grid) ? l.grid : null;
@@ -1447,6 +1458,7 @@ class Session {
     if (this.root) this.root.classList.toggle('looting', !!g);
     this.lootHeadKey = null;
     this.renderLoot();
+    if (held && held === drag && held.lostLoot) { this.rectsDirty = true; hitTest(held); }
   }
 
   /** The loot grid, its best find and its head. A wide grid is shown packed: what is taken leaves a gap, nothing jumps. */
@@ -1473,7 +1485,7 @@ class Session {
     if (this.ins.on) this.freshCard();
     else if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
     const w = l && l.grid ? l.grid.w : -1;
-    if (w !== prevW) this.scheduleLayout();
+    if (w !== prevW && !(drag?.s === this && drag.lostLoot)) this.scheduleLayout();
   }
 
   renderLootHead() {
@@ -2582,6 +2594,7 @@ function endDrag(commit) {
   drag = null;
   if (d.raf) cancelAnimationFrame(d.raf);
   const s = d.s;
+  if (s.mode === 'raid' && s.loot !== s.raid.looting) commit = false;   // closed between the last frame and pointerup
   rotBtn.classList.remove('on');
   let ok = false;
   if (commit && d.target) {
@@ -2591,6 +2604,7 @@ function endDrag(commit) {
     if (!ok) refuse(d);
   } else if (commit) refuse(d);
   s.clearDropHints();
+  if (d.lostLoot) { s.selfEl.style.marginTop = ''; s.scheduleLayout(); }
   if (s.root) s.root.classList.remove('dragging');
   if (d.el) d.el.classList.remove('drag-src');
   if (!ok) snapBack(d);

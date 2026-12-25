@@ -10,8 +10,29 @@ import { usesOf } from '../js/ui/itemfacts.js';
 import {
   SORTS, better, bestFind, bulkSale, facets, filterName, findScore, finder, fold, groupKinds, isValuable, isWanted, keepCount, keeps, kindRank, layOut, packAs, perCell, rarOf, search, sortItems, sortKinds,
 } from '../js/ui/invlist.js';
-import { oneOf } from '../js/ui/invgrid.js';
+import { GridView, oneOf } from '../js/ui/invgrid.js';
 import { reads, unread } from '../js/ui/kana.js';
+
+test('a pad can follow a key and its relic through off-screen rows, but stops before empty shelves', () => {
+  const key = newItem('key_atoll'), helm = newItem('relic_glass'), sack = newItem('relic_well');
+  const view = Object.assign(Object.create(GridView.prototype), {
+    grid: makeGrid(10, 64, 'stash'), vis: Infinity, band: [18, 30], map: new Map([[helm, {}]]),
+  });
+  place(view.grid, key, 0, 2);
+  place(view.grid, helm, 0, 20);
+  place(view.grid, sack, 0, 40);
+  const more = () => [view.moreRows('up'), view.moreRows('down')];
+  assert.deepEqual(more(), [true, true]);
+  view.vis = 2;
+  assert.deepEqual(more(), [true, false]);
+  view.vis = Infinity;
+  view.band = [34, 48]; view.map = new Map([[sack, {}]]);
+  assert.deepEqual(more(), [true, false]);
+  view.band = [0, 14]; view.map = new Map([[key, {}]]);
+  assert.deepEqual(more(), [false, true]);
+  view.band = null;
+  assert.deepEqual(more(), [false, false]);
+});
 
 const KINDS = Object.keys(ITEMS);
 const everything = () => KINDS.map((id) => newItem(id));
@@ -55,7 +76,9 @@ test('order: every mode keeps every item, 種類 goes by the catalogue, the othe
   assert.ok(down(sortItems(all, 'value'), itemValue));
   assert.ok(down(sortItems(all, 'cell'), perCell));
   assert.ok(down(sortItems(all, 'rarity'), (it) => rarOf(def(it))));
-  assert.equal(rarOf(def(sortItems(all, 'rarity')[0])), 6, 'the 幻 items come first');
+  const sorted = sortItems(all, 'rarity').map(it => rarOf(def(it)));
+  assert.deepEqual(sorted.slice(0, 5), [7, 7, 7, 7, 6], 'the four 秘宝級 items come first, followed by 幻');
+  assert.equal(sorted.filter(r => r < 7)[0], 6);
 });
 
 test('a flat thing in a small cell shows its name or its number, never both over each other', () => {
@@ -111,6 +134,8 @@ test('search: by name, kind, caliber and effect; width, capitals and katakana do
   const mags = search(all, 'ケストレル 弾倉').map((it) => def(it));
   assert.ok(mags.length > 3 && mags.every((d) => d.name.includes('ケストレル') && d.slot === 'mag'), 'also the drum, which is a magazine without the word in its name');
   assert.equal(search(all, '幻').filter((it) => rarOf(def(it)) === 6).length, byKind(6));
+  assert.equal(search(all, '秘宝級').length, 4);
+  assert.equal(search(all, 'ひほうきゅう', reads).length, 4);
   assert.equal(find('').length, all.length);
   assert.equal(find('ない品物の名前').length, 0);
   // the name counts more than what the thing is good for

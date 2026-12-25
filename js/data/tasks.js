@@ -25,13 +25,14 @@ export const SWITCH_NAMES_BY_MAP = namesByMap('switches');
 export const EXTRACT_NAMES = EXTRACT_NAMES_BY_MAP.port;
 export const SWITCH_NAMES = SWITCH_NAMES_BY_MAP.port;
 /** Vehicle extracts read 「〜で脱出」, the rest 「〜から脱出」. */
-const BY_VEHICLE = { port: ['pier', 'train', 'power_barge', 'redlight_boat'], refinery: ['tug', 'lifeboat', 'railcar'], shipyard: ['crane_barge', 'timber_raft', 'carrier'], cape: ['gondola', 'cove_boat', 'pilot_boat', 'signal_boat'] };
+const BY_VEHICLE = { port: ['pier', 'train', 'power_barge', 'redlight_boat'], refinery: ['tug', 'lifeboat', 'railcar'], shipyard: ['crane_barge', 'timber_raft', 'carrier'], cape: ['gondola', 'cove_boat', 'pilot_boat', 'signal_boat'], atoll: ['bell'] };
 /** The particle after the name of a way out: 「渡し舟で」, 「給水塔から」. */
 export const exitParticle = (map, id) => ((BY_VEHICLE[map] || []).includes(id) ? 'で' : 'から');
 /** Faction display names. */
 export const FACTION_NAMES = { stray: 'ストレイ', warden: 'ウォーデン', rival: 'ライバル', boss: '鉄面' };
 /** Resolve a boss in the context of a raid. */
 export function factionName(faction, map) {
+  if (faction === 'boss' && map === 'atoll') return '環礁の頭目';
   return faction === 'boss' ? mapById(map).boss?.name || FACTION_NAMES.boss : FACTION_NAMES[faction];
 }
 /** How the runner died, in one line: by whom, and what gave out (raid.stats.how). Head or chest at 0 is death, however well the rest is. */

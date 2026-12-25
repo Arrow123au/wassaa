@@ -22,6 +22,7 @@
 // Budgets: perception at 8–12 Hz per AI (staggered by id, cached in between), ≤ 2 A* searches and ≤ 2 cover
 // searches per raid update across all AI (module-level queue keyed on raid.t), no per-frame allocations in the hot
 // path. Movement only through a.moveInput / a.faceTowards (positions are only written to un-stick in an emergency).
+import { WATCH } from './atoll.js';
 import { findPath, smoothPath, lineWalkable } from '../world/path.js';
 import { emit } from '../core/events.js';
 import { LAMP, TILE, NOISE, PLAYER, RAID, SUPPLY } from '../config.js';
@@ -646,6 +647,9 @@ function glow(raid, a, b, o, d2) {
   else if ((s === 'investigate' || s === 'search') && canInv(b, o.x, o.y)) { b.glowT = raid.t + 2; enterInvestigate(raid, a, b, o.x, o.y, 'light', false, true); }
 }
 
+// Maximum distance in metres to pick up gunfire through each kind of fog [station head, guards].
+const BEACON = { light: [18.25, 14], heavy: [20, 15], rain: [15.5, 13], night: [24, 17] };
+
 function perceive(raid, S, a, b) {
   if (a.blindT > 0) { b.seen = null; b.seenRate = 0; b.tVis = false; hear(raid, S, a, b); return; }
   const P = b.P;
@@ -654,14 +658,18 @@ function perceive(raid, S, a, b) {
   const cur = b.tgt && !b.tgt.dead ? b.tgt : null;
   let best = null, bestScore = -1e9, bestRate = 0, bestD = 0;
   let curVis = false, curD = 0, foes = 0;
-  const acts = raid.actors, dark = !!raid.cond && raid.cond.fog === 'night', X = raid.px, Y = raid.py, far = (R + STALE) * (R + STALE);
+  // From a station, a muzzle flash cuts through the fog, particularly at night. Breaking line of sight still works.
+  const dark = !!raid.cond && raid.cond.fog === 'night';
+  const flash = raid.stations && b.elite ? BEACON[raid.cond.fog][b.kind === 'boss' ? 0 : 1] * T : 0;
+  const flare = Math.max(0, flash - R);
+  const acts = raid.actors, X = raid.px, Y = raid.py, far = (R + flare + STALE) ** 2;
   for (let i = 0; i < acts.length; i++) {
     const nx = X[i] - a.x, ny = Y[i] - a.y;
     if (nx * nx + ny * ny > far && !(dark && acts[i].kind === 'player')) continue;
     const o = acts[i];
     if (o === a || o.dead) continue;
     const dx = o.x - a.x, dy = o.y - a.y, d2 = dx * dx + dy * dy;
-    if (d2 > R2) { if (dark && o.lamp && o.kind === 'player' && raid.hostile(a, o)) glow(raid, a, b, o, d2); continue; }
+    if (d2 > R2 && !(flare && o.kind === 'player' && d2 <= (R + flare) ** 2 && firing(raid, o))) { if (dark && o.lamp && o.kind === 'player' && raid.hostile(a, o)) glow(raid, a, b, o, d2); continue; }
     if (!raid.hostile(a, o)) continue;
     const prox = d2 < PROX2, runner = o.kind === 'player', d = Math.sqrt(d2);
     const lit = runner ? beam(a, o, d2) : 0;
@@ -996,8 +1004,9 @@ function skillVs(raid, b, tgt) {
  * chest and head. It grows with the settling, so the first second and a half of a fight is the same everywhere: time to get to cover.
  */
 function edge(raid, b, tgt) {
-  if (b.elite || !tgt || tgt.kind !== 'player' || tgt.aiSkill < 1) return 1;
+  if (!tgt || tgt.kind !== 'player' || tgt.aiSkill < 1) return 1;
   const k = (b.settle - 0.6) * 2.5;
+  if (b.elite) return raid.stations && b.kind === 'boss' && k > 0 ? 1 + .16 * k : 1;
   return k > 0 ? 1 + ((RAID.threat[raid.map.id] || 1) - 1) * k : 1;
 }
 
@@ -1899,7 +1908,7 @@ function decide(raid, S, a, b) {
   if (b.cs === CS_FLANK) return;
   // boss: slow, relentless advance; with a machine gun he first pins the runner down. One who holds his ground (map.boss.holds) lets the runner come
   if (b.kind === 'boss') {
-    const holds = raid.map.def.boss?.holds, near = (holds ? 14 : cls === 'lmg' ? 10 : cls === 'shotgun' ? 4 : 7) * T;
+    const holds = a.info?.post ? WATCH[a.info.post.id].holds : raid.map.def.boss?.holds, near = (holds ? 14 : cls === 'lmg' ? 10 : cls === 'shotgun' ? 4 : 7) * T;
     if (b.tVis ? d > near || d > maxR * 0.9 : (cls !== 'lmg' && !holds) || b.unseenT > (holds ? 8 : 3.5)) setAdvance(raid, S, a, b);
     else b.cs = CS_HOLD;
     return;
@@ -2391,7 +2400,7 @@ function suppress(raid, a, b, wd) {
 function burstLen(raid, a, b, wd) {
   if (!wd.auto) return wd.burst;
   let lo = b.P.burst[0], hi = b.P.burst[1];
-  if (wd.wclass === 'lmg' || (b.kind === 'boss' && raid.map.def.boss?.holds)) { lo = 7; hi = 14; } else if (b.tD < 5 * T) { lo += 2; hi += b.kind === 'stray' ? 7 : 4; } else if (b.tD > 13 * T) hi = Math.max(lo, hi - 1);
+  if (wd.wclass === 'lmg' || (b.kind === 'boss' && (a.info?.post ? WATCH[a.info.post.id].holds : raid.map.def.boss?.holds))) { lo = 7; hi = 14; } else if (b.tD < 5 * T) { lo += 2; hi += b.kind === 'stray' ? 7 : 4; } else if (b.tD > 13 * T) hi = Math.max(lo, hi - 1);
   return raid.rng.int(lo, hi);
 }
 

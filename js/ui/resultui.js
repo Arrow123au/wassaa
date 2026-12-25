@@ -121,6 +121,7 @@ function render(root, arg) {
 
   const list = agg(r), fresh = new Set(ap.fresh || []), rares = (r.rares || []).map(def);
   let news = '';
+  if (r.chiefs) news += note('rs-done', svg('eye'), ph('環礁の頭目　' + r.chiefs.length + '/4'), ph(r.chiefs.length ? r.chiefs.join('・') + 'を撃破' : '撃破なし'));
   // A find from a normal search or a rumour also unlocks the story, even with another file pinned.
   const reports = [...fresh].filter((id) => DIVE_BY_ID[id] && id !== ap.dive?.id).map((id) => ({ id, phase: 'found' }));
   if (ap.dive && DIVE_BY_ID[ap.dive.id]) reports.unshift(ap.dive);
@@ -134,11 +135,12 @@ function render(root, arg) {
   }
   if (rares.length) {
     const kept = new Set(r.rareKept || (r.found || []).map((i) => i.id));
-    for (const got of [true, false]) {
-      const group = rares.filter((d) => kept.has(d.id) === got);
+    for (const rar of [7, 6]) for (const got of [true, false]) {
+      const group = rares.filter((d) => d.rarity === rar && kept.has(d.id) === got);
       if (!group.length) continue;
-      const title = got ? (kind === 'ok' ? '幻の品を持ち帰った' : 'ポーチに残った幻の品') : '持ち帰れなかった幻の品';
-      news += note('rs-rare' + (got ? '' : ' off'), svg('eye'), ph(title), ph(group.map((d) => '「' + d.name + '」').join('|')), got ? ['records', { view: 'dex', rar: 6 }] : null);
+      const label = rar === 7 ? '秘宝級の装備' : '幻の品';
+      const title = got ? (kind === 'ok' ? label + 'を持ち帰った' : 'ポーチに残った' + label) : '持ち帰れなかった' + label;
+      news += note('rs-rare' + (rar === 7 ? ' r7' : '') + (got ? '' : ' off'), svg('eye'), ph(title), ph(group.map((d) => '「' + d.name + '」').join('|')), got ? ['records', { view: 'dex', rar }] : null);
     }
   }
   const done = (ap.tasksDone || []).map((id) => safe(() => taskDef(id))).filter(Boolean);

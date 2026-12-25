@@ -642,6 +642,24 @@ async function looks(check) {
     check(rows.every((x) => x === n), 'the destinations at ' + w + 'x' + h + ': no line is shorter than the others', rows);
   }
   await enter('b', code, { n: '霧の中の案内人八', d: 0, q: 15, r: 1, m: 'port' }); await enter('c', code, { n: 'WWWWWWWW', d: 1, q: 15 }); await enter('d', code, { n: '', d: 0, q: 1 }); await people(a, 4);
+  // The first frame after shrinking a tablet window: the new media queries, with the last scale still on the root.
+  await a.setViewportSize({ width: 568, height: 320 });
+  const visible = await a.evaluate(() => {
+    const root = document.documentElement, was = root.classList.contains('scaled'), z = root.style.getPropertyValue('--z');
+    try {
+      root.classList.add('scaled');
+      root.style.setProperty('--z', '1.15');
+      const view = document.querySelector('.co-b').getBoundingClientRect();
+      return [...document.querySelectorAll('.co-places li')].map((li) => {
+        const r = li.getBoundingClientRect();
+        return r.height > 0 && r.top >= view.top - 1 && r.bottom <= view.bottom + 1;
+      });
+    } finally {
+      root.classList.toggle('scaled', was);
+      if (z) root.style.setProperty('--z', z); else root.style.removeProperty('--z');
+    }
+  });
+  check(visible.length === 4 && visible.every(Boolean), 'all four places fit immediately on a phone, even before the tablet scale is reset', visible);
   await g.evaluate(() => { window.who.c.mute = true; });         // ten seconds from now he will be shown as silent
   await every(a, 'four in the room', ALL);
   await a.click(mode(0)); await a.waitForSelector('.co-sky'); await enter('b', code, { r: 2 }); await enter('c', code, { b: 1 }); await people(a, 4, 'home'); await every(a, 'four in the room, for real', ALL);

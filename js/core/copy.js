@@ -13,7 +13,7 @@ import { ITEMS } from '../data/items.js';
 import { DIVE_BY_ID } from '../data/dives.js';
 import { MODULES } from '../data/hideout.js';
 import { LOCK_BY_ID } from '../data/locks.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS, MAPS } from '../data/maps.js';
 import { SETS } from '../data/sets.js';
 import { RECORDINGS } from '../data/signals.js';
 import { TASK_BY_ID } from '../data/tasks.js';
@@ -75,7 +75,7 @@ const SETTINGS = {
   padMap: orNull((v) => (isObj(v) ? cleanMap(v) : undefined)), keyMap: orNull((v) => (isObj(v) ? cleanKeyMap(v) : undefined)),
 };
 const FLAGS = {
-  ...all(yes, 'tutorial', 'trackSignal', 'ins', 'insTold'), ...all(N, 'demand', 'outs'), freeKitAt: int(-1, 1e9), shop: int(0, 0x7fffffff), map: one(...Object.keys(MAPS)),
+  ...all(yes, 'tutorial', 'trackSignal', 'ins', 'insTold'), ...all(N, 'demand', 'outs'), freeKitAt: int(-1, 1e9), shop: int(0, 0x7fffffff), map: one(...Object.keys(DESTINATIONS)),
   recordings: each(RECORDINGS.map((r) => r.id), 100), callsign: (v) => (typeof v === 'string' ? cleanName(v) : undefined), news: text(/^[\w.-]{1,16}$/),
   tips: dict((k) => /^\w{1,16}$/.test(k), (v) => (v ? 1 : undefined), 200), dive: rec({ id: orNull(one(...Object.keys(DIVE_BY_ID))), pages: dict((k) => has(DIVE_BY_ID, k), int(0, 99)) }),
 };
@@ -122,7 +122,7 @@ export function clean(raw) {
     const gun = d.type === 'weapon', most = gun ? WEAR_MAX : durOf(d);
     const o = rec({
       u: (u) => { if (text(/^[a-z0-9]{1,24}$/i)(u) && !names.has(u)) { names.add(u); return u; } }, id: () => d.id, r: (r) => (r ? 1 : undefined), issued: (x) => (x === true ? true : undefined),
-      ...(d.stack && { n: int(1, 999) }), ...(d.uses > 1 && { q: int(0, d.uses) }), ...(most && all(num(0, most), 'd', 'm')),
+      ...(d.stack && { n: int(1, 999) }), ...((d.uses > 1 || d.entry) && { q: int(0, d.uses) }), ...(most && all(num(0, most), 'd', 'm')),
       ...(gun && {
         ld: (l) => { const a = l && has(ITEMS, l.a) && ITEMS[l.a], fits = a && a.type === 'ammo' && a.caliber === d.caliber; return rec({ a: () => (fits ? a.id : null), n: int(0, fits ? 250 : 0), i: int(0, 250) })(l); },
         p: (parts) => {

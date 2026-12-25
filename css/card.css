@@ -119,3 +119,31 @@ button.card-l:hover { background: rgba(159, 179, 171, 0.07); }
   .card-n { gap: 10px; }
   .card-do .btn { min-width: 96px; }
 }
+
+/* The four instruments recovered at the atoll. The spectrum is still and the name is printed too.
+   Use a separate rim so that dark silhouettes, drops, damage and the focus outline remain independent. */
+.r7 {
+  --rc: #abf7eb;
+  --rt: rgba(109,180,202,.24);
+  --prism: conic-gradient(from -46deg, #ff8e9b, #ffcc7c 13%, #f6ed95 21%, #77efae 35%, #68eef2 48%, #87b7ff 61%, #be9aff 75%, #fda2ed 89%, #ff8e9b);
+}
+:is(.lo-row, .rs-it, .rs-rare, .dx-r, .card-top, .ins-r, .lr-ic).r7, .rs-pics i.r7, .icard.r7 .icard-ic { position: relative; }
+:is(.lo-row,.ii,.lr,.il-best,.rs-it,.rs-rare,.dx-c,.dx-r,.card-top,.at-pic,.ins-r,#hover).r7::after, .icard.r7 .icard-ic::after, .rs-pics i.r7::after {
+  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; padding: 2px;
+  background: var(--prism);
+  -webkit-mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+  mask-composite: exclude;
+}
+:is(.lr,#hover).r7::after, .rs-pics i.r7::after { padding: 1px; }
+.ii.r7, .card-top.r7, .dx-c.r7, .lo-row.r7 { background: linear-gradient(135deg, #483843, #223c46 48%, #25253a); }
+.ii.r7 { box-shadow: inset 0 0 14px rgba(146,226,234,.15); }
+.r7 .icard-ic, .card-top.r7 .card-pic { background: radial-gradient(ellipse, #52757a, #12212a); }
+.r7 .hv-r, .r7 .icard-rar, .rar.r7, .rs-rare.r7 b { color: var(--rc); }
+@supports (background-clip: text) {
+  .r7 .hv-r, .r7 .icard-rar, .rar.r7 {
+    background: linear-gradient(100deg,#ffa6aa,#ffdd92,#84f8bb,#99ecff,#caaaff,#ffb8f1);
+    background-clip: text; -webkit-background-clip: text; color: transparent;
+  }
+}

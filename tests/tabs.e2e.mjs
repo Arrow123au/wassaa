@@ -277,6 +277,7 @@ const parts = {
       q.credits = credits; q.rev += 1; q.wid = 'late'; q.savedAt += 10; const raw = JSON.stringify(q);
       if (how === 'kept back') window.__late = raw; else localStorage.setItem(k, raw);
       if (how === 'with a save of this page') { f.G.profile.credits += 7; f.App.save(); }
+      if (how === 'with a card here') f.give('key_atoll');
     }, [KEY, credits, how]), says2 = (n) => says(a, n.toLocaleString('en-US') + ' CR'), own = (await now(a)).credits + 7;
     await other(a, 71000, 'with a save of this page'); const q1 = await says2(71000); await other(b, 72000);
     check(q1 && await says2(72000) && !(await text(a)).includes('71,000'), 'the question tells how the other tab stands now', [q1, await text(a)]);
@@ -284,6 +285,17 @@ const parts = {
     await b.evaluate((k) => localStorage.setItem(k, window.__late), KEY); await a.evaluate(() => window.__press.click());
     check(await says2(73000) && /もう一度選んで/.test(await text(a)) && (await now(a)).credits === own, 'an answer to what it was a moment ago is not taken: it is asked again', [own, await text(a), await now(a)]);
     await press(a, '別のタブのデータ'); await quiet(a); check((await now(a)).credits === 73000 && (await kept(a)).credits === 73000, 'and then the choice counts', [await now(a), await kept(a)]);
+    // With a one-use item at stake: let even the text refresh before pressing. The first answer must not discard it.
+    const cards = (p, disk) => p.evaluate(([k, saved]) => (saved ? JSON.parse(localStorage.getItem(k)) : window.__fog.G.profile)
+      .stash.items.filter(e => e.it.id === 'key_atoll').length, [KEY, disk]);
+    await other(a, 74000, 'with a card here');
+    check(await says2(74000) && await cards(a) === 1 && await cards(a, true) === 0, 'one save has a card and the other does not');
+    await other(b, 75000);
+    check(await says2(75000), 'the second update has reached the question, including the displayed amount');
+    await press(a, '別のタブのデータ');
+    check(await says(a, 'もう一度選んで') && await cards(a) === 1 && await cards(a, true) === 0, 'an update during the choice does not silently discard the card');
+    await press(a, 'この画面のデータ'); await quiet(a);
+    check(await cards(a, true) === 1 && await cards(a) === 1, 'the confirmed save keeps one card');
     await ctx.close();
   },
 };

@@ -5,6 +5,7 @@ import { fmt, fmtTime, makeRng } from '../core/util.js';
 import { mapById } from '../data/maps.js';
 import { beginRaid, emptyLoadout } from './profile.js';
 import { moduleLevel } from './hideout.js';
+import { ATOLL, takePass } from './atoll.js';
 import { Raid } from '../raid/raid.js';
 
 const WEATHER_KEYS = ['light', 'heavy', 'rain', 'night'];
@@ -37,10 +38,16 @@ export function nextRaid(p, mapId) {
   return { mapDef, seed: nextRaidSeed(p, mapDef), near: (p?.stats?.raids | 0) < 2, ...(p?.flags?.tutorial && { fog: 'light' }) };
 }
 
-/** Leave for that raid. It is looked up first: beginRaid() counts the departure, and after that the next one is another. */
-export function depart(p) {
-  const next = nextRaid(p);
+/**
+ * Leave for that raid: to `mapId`, else where the deploy screen goes. It is looked up first: beginRaid() counts the departure, and after that the
+ * next one is another. null: he has no card for the crossing
+ */
+export function depart(p, mapId) {
+  const next = nextRaid(p, mapId), crossing = next.mapDef === ATOLL;
+  // The card is gone before the backup of the kit is taken: neither giving up nor loading the page anew brings it back.
+  if (crossing && (p.inRaid || !takePass(p))) return null;
   beginRaid(p);
+  if (crossing) { p.inRaid.map = ATOLL; p.inRaid.card = 1; }   // map: this raid is live for longer (save.js); card: see recoverInterruptedRaid()
   return next;
 }
 
