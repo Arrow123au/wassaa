@@ -6,9 +6,9 @@
 .ca-box.on { opacity: 1; visibility: visible; transition: opacity .07s; }
 .ca-w {
   position: absolute; display: flex; align-items: center; justify-content: center; border: 1.5px solid rgba(232, 228, 216, .38); border-radius: 9px;
-  background: rgba(9, 15, 14, .92); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); color: var(--bone);
+  background: rgba(9, 15, 14, .95); box-shadow: 0 2px 8px rgba(0, 0, 0, .45); color: var(--bone);
 }
-.ca-w.bad { border-color: rgba(255, 107, 90, .7); background: rgba(50, 14, 10, .94); color: #ffd2ca; }
+.ca-w.bad { border-color: rgba(255, 107, 90, .7); background: rgba(50, 14, 10, .96); color: #ffd2ca; }
 .ca-w em { font: 700 14px/16px var(--f-jp); white-space: nowrap; }
 .ca-s { display: block; flex: none; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ca-w .num { display: none; }
@@ -33,6 +33,7 @@
 .ring > .ca-hub { display: block; }
 .ca-hub > i { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--bone); box-shadow: 0 0 0 1.5px rgba(4, 8, 8, .8); }
 #hud.calling :is(.hud-tap, .hd-out) { pointer-events: none; }                 /* a tap beside the words closes them and does nothing else */
+#hud.calling:not(.alarm) .hud-col { opacity: .3; }                            /* one thing to read at a time */
 
 /* ------------------------------------------------------------------ the sign in its ring: the colour of the seat says who, as everywhere */
 .ca-r {

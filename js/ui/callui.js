@@ -149,13 +149,15 @@ export function fieldAt(w, h, safe, btn, bad, cost) {
   return best;
 }
 
-const inRing = (b, x, y, hw, hh, m) => Math.hypot(Math.max(0, Math.abs(x - b.x) - hw), Math.max(0, Math.abs(y - b.y) - hh)) < b.r + m;
-/** The field: never over me, a stick, the clock, the ring of an exit or the card of whoever lies there; rather not close round me, nor over the button itself, the list of the others and the other buttons. */
+const apart = (x, y, hw, hh, px, py) => Math.hypot(Math.max(0, Math.abs(x - px) - hw), Math.max(0, Math.abs(y - py) - hh));      // px between a box and a point
+const inRing = (b, x, y, hw, hh, m) => apart(x, y, hw, hh, b.x, b.y) < b.r + m;
+/** The field: never over the middle of the picture, a stick, the clock, the ring of an exit or the card of whoever lies there; rather not close round me, nor over the button itself, the list of the others and the other buttons. */
 function layField() {
-  const L = Input.getLayout(), { w, h, buttons: B, hints } = L;
+  const L = Input.getLayout(), { w, h, buttons: B, hints } = L, cam = env.camera(raid), p = raid.player, px = (p.x - cam.x) * cam.zoom + cam.vw / 2, py = (p.y - cam.y) * cam.zoom + cam.vh / 2;
   const bad = (x, y, hw, hh) => (Math.abs(x - w / 2) < hw + MID && Math.abs(y - h / 2) < hh + MID ? 4 : 0) + (inRing(hints.move, x, y, hw, hh, 2) ? 3 : 0) + (inRing(hints.aim, x, y, hw, hh, 2) ? 3 : 0) + env.solid(x, y, hw, hh) * 2;
   const cost = (x, y, hw, hh) => {
-    let n = env.aside(x, y, hw, hh) * 24 + Math.max(0, ROUNDME - Math.hypot(Math.max(0, Math.abs(x - w / 2) - hw), Math.max(0, Math.abs(y - h / 2) - hh)));
+    const me = apart(x, y, hw, hh, px, py);
+    let n = env.aside(x, y, hw, hh) * 24 + Math.max(0, ROUNDME - me) + (me < MID ? 90 : 0);
     for (const k in B) if (B[k].visible && inRing(B[k], x, y, hw, hh, 2)) n += k === 'call' ? 400 : 12;
     return n;
   };
@@ -164,6 +166,8 @@ function layField() {
   Object.assign(area, { x: cells[7].x, y: cells[7].y, w: 2 * f.w + GAP, h: 4 * f.h + 3 * GAP });
 }
 
+/** Does a word lie over something that must stay free? */
+const blocks = (c) => env.solid(c.x + c.w / 2, c.y + c.h / 2, c.w / 2, c.h / 2) > 0;
 /** The ring: a circle where there is room between the clock and what stands at the foot of the picture, a flat one where there is not. */
 function layRing() {
   const { w, h, safe } = Input.getLayout(), cx = w / 2, cy = h / 2, side = cx - Math.max(safe.l, safe.r) - 6;
@@ -173,6 +177,7 @@ function layRing() {
   cells.forEach((c, i) => {
     const outer = i % 4 === 0 || i % 4 === 3, x = (outer ? x1 : x2) * (i < 4 ? 1 : -1), y = (outer ? y1 : y2) * (i < 2 || i > 5 ? -1 : 1);
     Object.assign(c, { x: Math.round(cx + x - cw / 2), y: Math.round(cy + y - ch / 2), w: Math.round(cw), h: ch });
+    for (const d = i < 4 ? 2 : -2; blocks(c) && Math.abs(c.x + c.w / 2 - cx) + c.w / 2 < side; c.x += d);      // the ring of an exit stands in there as well: they make way for it
   });
   el.hub.style.left = cx + 'px'; el.hub.style.top = cy + 'px';
 }
@@ -245,12 +250,12 @@ Object.assign(hands, {
   off() { held = 0; shut(); },
 });
 
-/** A word under which somebody stands who may shoot, or the crosshair, lets it through. */
+/** A word lets through what has come under it: somebody who may shoot, me, the crosshair, a countdown that has begun since. */
 function seeThrough() {
-  const m = Input.state.mouse, mx = lay(m.x), my = lay(m.y), foes = raid.actors.filter((a) => a.seenByPlayer && !a.dead && a.kind !== 'player');
+  const m = Input.state.mouse, mx = lay(m.x), my = lay(m.y), who = raid.actors.filter((a) => a === raid.player || (a.seenByPlayer && !a.dead && a.kind !== 'player'));
   cells.forEach((c, i) => {
     const x1 = c.x + c.w, y1 = c.y + c.h, more = c.thru ? 14 : 8;
-    const t = foes.some((a) => env.standsAt(a, c.x, c.y, x1, y1, more)) || (m.active && !Input.state.pad && mx > c.x - more && mx < x1 + more && my > c.y - more && my < y1 + more);
+    const t = who.some((a) => env.standsAt(a, c.x, c.y, x1, y1, more)) || (m.active && !Input.state.pad && mx > c.x - more && mx < x1 + more && my > c.y - more && my < y1 + more) || blocks(c);
     if (t !== c.thru) { c.thru = t; el.words[i].classList.toggle('thru', t); }
   });
 }

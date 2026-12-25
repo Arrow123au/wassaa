@@ -65,6 +65,7 @@ const KEY_ROW = 172, KEY_CALL = 58;               // px: the names of three keys
 const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 168, LYING_LOW = 560;     // px: width of the list of the others at most and at least, of the guide in two lines beside it; a lower window is a phone on its side
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
+const CALLS_W = 207;                             // px: from the edge of the picture to the far side of the field of 合図 (js/ui/callui.js), and a little more
 const TOAST_MAX = 3, TOAST_LIFE = 2.8, FEED_MAX = 3, FEED_LIFE = 4.6;
 const VERB = { container: '調べる', corpse: '漁る', ground: '拾う', switch: '起動', door: '開ける', pay: '支払う', receive: '受信', cache: '開ける', help: '助ける' };
 const STATUS_RANK = { open: 0, pending: 1, paid: 2, locked: 3, unknown: 4, closed: 5 };
@@ -626,9 +627,9 @@ function syncLayout(force) {
   LZ.colHome = colDx; LZ.tipDx = tipDx - colDx;   // the card stands in the column
   set('--tip-dx', LZ.tipDx);
   set('--ex-y', exY);
-  // the countdown and its words: in the middle, or as far aside as the buttons ask for
-  const [exL, exRt] = gap(about, exY - exR, exY + exR, 6);
-  const left = w / 2 - 72 - RING_WORDS, exX = !aside ? Math.min(w / 2, exRt - RING_WORDS) : left > exL + exR ? left : Math.min(w / 2 + 72 + exR, exRt - RING_WORDS);
+  // the countdown and its words: in the middle, or as far aside as the buttons ask for; upright the words of 合図 open beside it, not over it
+  const [exL, exRt] = gap(about, exY - exR, exY + exR, 6), calls = portrait && tm && B.call ? w - sf.r - CALLS_W - exR : 1e9;
+  const left = w / 2 - 72 - RING_WORDS, exX = !aside ? Math.min(w / 2, exRt - RING_WORDS, calls) : left > exL + exR ? left : Math.min(w / 2 + 72 + exR, exRt - RING_WORDS);
   LZ.exX = Math.max(exL + exR, exX); LZ.exR = exR;
   set('--ex-x', LZ.exX);
   set('--ex-w', Math.max(60, exRt - LZ.exX - exR - 10));   // what is left beside the ring for the name of the exit

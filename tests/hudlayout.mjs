@@ -3,6 +3,7 @@
 // the screen, everything that can be tapped is large enough. Every size, both hands, three sizes of the controls; and once more
 // with a controller, where the touch buttons are gone and tiles stand in the corner. All of it again with one, two and three others in the
 // raid (js/ui/matesui.js): their list, the pins at the edge, the state of the line; and with somebody who lies on the ground (js/ui/downui.js): he himself, whoever helps him, two of them.
+// In every one of these states the words of 合図 (js/ui/callui.js) are opened as well: the field under a finger, the ring of the key and of the controller.
 export const SIZES = [[667, 375], [640, 360], [568, 320], [844, 390], [932, 430], [390, 844], [360, 640], [320, 568],
   [802, 293], [844, 330], [375, 553], [360, 520]];   // these four: with the bars of a browser
 /** An iPad, both ways round; and a full window on a computer. */
@@ -110,6 +111,8 @@ export async function fill() {
     for (let i = 0; i < (many ? 20 : 3); i++) H.update(r, 0.016);   // (a tag looks for its place a few times a second)
     F.Render.draw(r, 0.016);
   };
+  // (a key is held for a while without anybody waiting for it)
+  const clock = performance.now.bind(performance); let ahead = 0; performance.now = () => clock() + ahead; window.__later = (ms) => { ahead = ms; };
   window.__clear = () => { if (!H.tipsOpen()) for (let i = 0; i < 80; i++) H.update(r, 0.25); };
 }
 
@@ -205,13 +208,57 @@ export function problems(touch) {
   return out;
 }
 
+/**
+ * Runs in the page: 合図 opened in the state that is shown, and shut again. What is wrong with its words: there are eight, each at its place, whole, large enough and in the picture, and what matters stays
+ * free: the middle, me, both sticks, clock and way out, the ring of an exit or of a lock, the card of whoever lies there. While nobody can hear me the button is pale and nothing opens.
+ */
+export function callWords(touch) {
+  const F = window.__fog, H = F.HUD, r = F.G.raid, now = () => H._dbg().calls, out = [];
+  if (!now()) return document.querySelector('[class*="ca-"], .tc-btn-call') ? ['something of 合図 is there, and he plays alone'] : out;
+  const z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1, W = innerWidth / z, H0 = innerHeight / z, L = F.Input.getLayout(), b = L.buttons.call, pad = F.Input.state.pad;
+  const box = (e) => { const q = e.getBoundingClientRect(); return new window.DOMRect(q.x / z, q.y / z, q.width / z, q.height / z); };
+  const finger = (type) => document.querySelector('.tc-layer').dispatchEvent(new window.PointerEvent(type, { pointerId: 9, pointerType: 'touch', clientX: b.x * z, clientY: b.y * z, bubbles: true, cancelable: true }));
+  const key = (type) => window.dispatchEvent(new window.KeyboardEvent(type, { code: 'KeyV', key: 'v', bubbles: true, cancelable: true }));
+  const frame = () => { F.Pad.poll(); F.Input.update(0.016); H.update(r, 0.016); };
+  const down = () => { if (touch) { finger('pointerdown'); finger('pointerup'); } else if (pad) window.__button(8, true); else key('keydown'); frame(); window.__later(240); frame(); };
+  const up = () => { if (touch) { if (now().open) { finger('pointerdown'); finger('pointerup'); } } else if (pad) window.__button(8, false); else key('keyup'); window.__later(0); frame(); };
+  down();
+  const C = now(), can = r.line.state === 'ok', name = touch ? 'field' : 'ring', words = C.words;
+  if (C.open !== (can ? name : '') || (touch && b.enabled !== can)) out.push('合図: ' + (C.open || 'nothing') + ' is open, the button is ' + (b.enabled ? 'bright' : 'pale'));
+  if (C.open) {
+    const small = Math.min(W, H0) < 375 || Math.max(W, H0) < 667, n = (q) => [q.x, q.y, q.x + q.w, q.y + q.h].map(Math.round).join(','), say = (q, s) => out.push(name + ': 「' + q.word + '」 ' + s + ' ' + n(q));
+    const gap = (q, x, y) => Math.hypot(x - Math.max(q.x, Math.min(x, q.x + q.w)), y - Math.max(q.y, Math.min(y, q.y + q.h))), over = (q, k) => Math.min(q.x + q.w, k.right) - Math.max(q.x, k.left) > 1 && Math.min(q.y + q.h, k.bottom) - Math.max(q.y, k.top) > 1;
+    const cam = r.cam, mx = ((r.player.x - cam.x) * cam.zoom + cam.vw / 2) / z, my = ((r.player.y - cam.y) * cam.zoom + cam.vh / 2) / z;
+    const keep = ['.ht-clock', '.ht-guide', '.hud-ex > .hx-ring', '.hud-lock > .hx-ring', '.hud-down', '.hd-out'].flatMap((s) => [...document.querySelectorAll('#hud ' + s)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => [s, box(e)]));
+    if (words.map((q) => q.word).join() !== '敵だ,助けて,ここへ,物資がある,ありがとう,了解,行こう,待て') out.push(name + ': other words, or in another order');
+    words.forEach((q, i) => {
+      const e = document.querySelectorAll('.ca-box.on .ca-w')[i], at = e && box(e), text = e && box(e.querySelector('em')), font = e && parseFloat(getComputedStyle(e.querySelector('em')).fontSize) * z;
+      if (!e || Math.hypot(at.x - q.x, at.y - q.y) > 1.5 || Math.abs(at.width - q.w) > 1.5 || Math.abs(at.height - q.h) > 1.5) say(q, 'is not where it says');
+      else if (text.left < at.left + 1 || text.right > at.right - 1 || text.top < at.top || text.bottom > at.bottom || font < 11) say(q, 'does not fit in, ' + Math.round(text.width) + ' px of ' + Math.round(at.width) + ', ' + font + ' px');
+      if (touch ? q.w < (small ? 62 : 88) || q.h < (small ? 38 : 48) : q.w < 80 || q.h < 30) say(q, 'is small');
+      if (q.x < L.safe.l || q.y < L.safe.t || q.x + q.w > W - L.safe.r || q.y + q.h > H0 - L.safe.b) say(q, 'leaves the screen');
+      if (gap(q, W / 2, H0 / 2) < (touch ? 27 : 31)) say(q, 'over the middle');
+      if (gap(q, mx, my) < 8 && !q.thru) say(q, 'over me');
+      for (const [s, k] of keep) if (over(q, k) && !(q.thru && W < 360)) say(q, 'over ' + s);      // (on the narrowest phones there is no room for ring and countdown side by side: the word lets it through)
+      if (touch) for (const k of ['move', 'aim']) if (gap(q, L.hints[k].x, L.hints[k].y) < L.hints[k].r) say(q, 'over the stick ' + k);
+      const o = words[7 - i];                              // the right half from above, the left half from below: the same places in both
+      if (i < 4 && (q.x <= o.x || Math.abs(q.y - o.y) > 1.5 || (i && words[i - 1].y >= q.y))) say(q, 'is not at its place');
+      for (const k of words.slice(i + 1)) if (over(q, { left: k.x, right: k.x + k.w, top: k.y, bottom: k.y + k.h })) say(q, 'over 「' + k.word + '」');
+    });
+  }
+  up();
+  if (now().open) out.push(name + ' stays open');
+  return out;
+}
+
 /** Put a controller into the player's hands: a made-up one, and its first press. */
 export async function takePad(page) {
   await page.evaluate(() => {
     const pad = { id: 'DualSense Wireless Controller (Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     pad.buttons[2] = { pressed: true, value: 1 };
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-    window.__letgo = () => { pad.buttons[2] = { pressed: false, value: 0 }; };
+    window.__button = (i, on) => { pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; };
+    window.__letgo = () => window.__button(2, false);
   });
   await page.waitForFunction(() => window.__fog.Input.state.pad);
   await page.evaluate(() => window.__letgo());
@@ -230,7 +277,7 @@ export async function sweep(page, { sizes = SIZES, touch = true, scales = SCALES
       await page.evaluate(([scale, left]) => { const F = window.__fog; F.G.profile.settings.leftHanded = left; F.G.profile.settings.ctlScale = scale; F.Input.setLayout({ scale, leftHanded: left }); window.__clear(); }, [scale, left]);
       for (const st of states) {
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-        const p = await page.evaluate(`(() => { window.__clear(); window.__state('${st}'); return (${problems})(${touch}); })()`);
+        const p = await page.evaluate(`(() => { window.__clear(); window.__state('${st}'); return (${problems})(${touch}).concat((${callWords})(${touch})); })()`);
         n++;
         const name = `${width}x${height}${left ? ' left' : ''} ${pad ? 'pad' : 's' + scale} ${st}`;
         if (p.length) bad.push(name + ': ' + [...new Set(p)].join('; '));
