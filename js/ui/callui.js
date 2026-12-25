@@ -106,6 +106,7 @@ let lineT = 0, glass = false;                             // s until the last li
 let menu = null;                                          // the dialog that was open last: has it been looked at
 const cells = ROUND.map(() => ({ x: 0, y: 0, w: 0, h: 0, thru: false }));   // the words as they lie now, in px of the page; thru: something that matters is under it
 const area = { x: 0, y: 0, w: 0, h: 0 };                  // … and all of the field
+let picW = 0, picH = 0;                                   // the size of the picture they were laid out for
 let marks = [];                                           // the oldest first
 const hands = { field: false, ring: false };              // what Input gets (lendCalls)
 
@@ -184,11 +185,15 @@ function layRing() {
   el.hub.style.left = cx + 'px'; el.hub.style.top = cy + 'px';
 }
 
-function open(as) {
-  hands.field = as === 'field'; hands.ring = as === 'ring';
+function layWords() {
+  ({ vw: picW, vh: picH } = env.camera(raid));
   if (hands.field) layField(); else layRing();
   cells.forEach((c, i) => Object.assign(el.words[i].style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }));
-  el.box.className = 'ca-box on ' + as + (cells[0].w < 88 || cells[0].h < 48 ? ' small' : '') + (cells[0].w < 70 ? ' tiny' : '') + (Input.state.pad ? ' pad' : '');
+  el.box.className = 'ca-box on ' + (hands.field ? 'field' : 'ring') + (cells[0].w < 88 || cells[0].h < 48 ? ' small' : '') + (cells[0].w < 70 ? ' tiny' : '') + (Input.state.pad ? ' pad' : '');
+}
+function open(as) {
+  hands.field = as === 'field'; hands.ring = as === 'ring';
+  layWords();
   env.root.classList.add('calling');
   choose(-1); lean(0, 0);
 }
@@ -422,7 +427,11 @@ export const Calls = {
     if (held && !hands.ring && t - held >= HOLD) open('ring');
     if (letT && t - letT > REST) choose(-1);
     if (hands.field && openT > 0 && (openT -= dt) <= 0) shut();
-    if (hands.field || hands.ring) { el.box.classList.toggle('wait', wait > 0); seeThrough(); }
+    if (hands.field || hands.ring) {
+      const { vw, vh } = env.camera(raid);
+      if (vw !== picW || vh !== picH) layWords();          // the phone has been turned, and the new picture has been drawn once: there they go where they belong, not over a stick nor out of it
+      el.box.classList.toggle('wait', wait > 0); seeThrough();
+    }
     Input.setButton('call', { enabled: can && wait <= 0, active: hands.field });
     age(dt);
     clearLines(dt);

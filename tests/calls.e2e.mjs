@@ -246,6 +246,26 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
   await ctx.close();
 }
 
+// ------------------------------------------------------------------ the phone is turned while the words are open
+{
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }), p = await ctx.newPage(), s = await ctx.newCDPSession(p), turned = []; listen(p, 'turned');
+  await intoRaid(p, ORIGIN + '/index.html?dev=1&seed=73&god&party=2');
+  const finger = async (type) => s.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [await p.evaluate(() => { const { x, y } = window.__fog.Input.getLayout().buttons.call; return { x, y }; })] });
+  const lie = () => p.evaluate(() => {
+    const { w, h, hints } = window.__fog.Input.getLayout(), { open, words } = window.__fog.HUD._dbg().calls, far = (c, o) => Math.hypot(Math.max(c.x - o.x, 0, o.x - c.x - c.w), Math.max(c.y - o.y, 0, o.y - c.y - c.h));
+    return { open, at: words.flatMap((c) => [c.x, c.y]), inside: words.every((c) => c.x >= 0 && c.y >= 0 && c.x + c.w <= w && c.y + c.h <= h), free: [hints.move, hints.aim].every((o) => words.every((c) => far(c, o) >= o.r)) };
+  });
+  const show = async (as) => { await wait(p, () => !window.__fog.HUD._dbg().calls.open); if (as === 'field') await finger('touchStart'); else await p.keyboard.down('KeyV'); await opened(p, as); };
+  for (const as of ['field', 'ring']) for (const [width, height] of [[390, 844], [844, 390]]) {
+    await show(as); await p.setViewportSize({ width, height }); await p.waitForFunction((w) => window.__fog.G.raid.cam.vw === w, width); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); const is = await lie();
+    if (as === 'field') { await finger('touchEnd'); await finger('touchStart'); await finger('touchEnd'); } else { await p.keyboard.press('Escape'); await p.keyboard.up('KeyV'); }
+    await show(as); const anew = await lie(); if (as === 'field') { await finger('touchEnd'); await finger('touchStart'); await finger('touchEnd'); } else { await p.keyboard.press('Escape'); await p.keyboard.up('KeyV'); }
+    turned.push([as, width, is.open === as && is.inside && is.free, Math.max(...is.at.map((v, i) => Math.abs(v - anew.at[i])))]);
+  }
+  check(turned.length === 4 && turned.every(([, , ok, off]) => ok && off <= 8), 'the phone is turned while the words are open: they lie in the new picture where they would if they were opened there, none outside it or over a stick', turned);
+  await ctx.close();
+}
+
 // ------------------------------------------------------------------ who plays alone has nothing of it
 const solo = await browser.newPage({ viewport: { width: 1280, height: 800 } }); listen(solo, 'alone');
 await intoRaid(solo, ORIGIN + '/index.html?dev=1&seed=73&god');
