@@ -16,7 +16,7 @@ let presses = 0, opened = false, word = null;                    // which press 
 /** The page stands by itself in the browser, on a web site of its own. */
 export const plainWeb = () => { try { return !lineThere() && window.top === window.self && /^https?:$/.test(location.protocol); } catch (e) { return false; } };
 
-/** When the hub is entered for the first time. The button is kept for as long as the page lives. */
+/** When the hub is entered for the first time. The button is kept for as long as the page lives. Not by useCap() (platform.js): what has not come after 15 s never comes there. */
 export async function readyInvite() {
   if (asked) return;
   asked = true;
