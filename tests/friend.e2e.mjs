@@ -74,7 +74,7 @@ async function open(ctx, settle = true) {
 }
 const booted = async (f, settle = true) => { await f.waitForFunction(() => window.__fogBooted === true, null, { timeout: 30000 }); if (settle) await until(f, () => window.__fog.G.cloud.status !== 'connecting'); await until(f, () => !document.body.classList.contains('scr-fresh')); };
 const until = (f, fn, a, ms = 15000) => f.waitForFunction(fn, a, { timeout: ms, polling: 60 }).then(() => true, () => false);
-const modal = (f) => f.evaluate(() => { const m = document.getElementById('modal'); return m.classList.contains('on') ? m.textContent : ''; });
+const modal = (f) => f.evaluate(() => { const m = document.getElementById('modal'); return m.classList.contains('on') ? m.textContent.replace(/\s/g, ' ') : ''; });
 const toasts = (f) => f.evaluate(() => [...document.querySelectorAll('#toasts > *')].map((t) => t.textContent).join(' / '));
 const tap = async (f, sel) => { await until(f, () => !document.body.classList.contains('scr-fresh')); await f.locator(sel).first().click({ timeout: 8000 }); };
 /** … that opens a sheet: it takes no taps in its first quarter of a second. */
@@ -120,7 +120,8 @@ const parts = {
       if (who === 'viewer') await until(f, () => window.__calls.includes('leave'));
       const said = (await f.evaluate(() => window.__said)).filter((t) => t !== WAIT), calls = await f.evaluate(() => window.__calls || []);
       check(said.length === 1 && said[0] === label, name + 'no other word about the save in between', said);
-      check(cloud ? ctx.w.sets > 0 && !!ctx.w.doc : !ctx.w.doc && calls.join() === (who === 'viewer' ? 'listen,get,set,leave' : ''), name + (cloud ? 'the progress lies in the cloud' : who === 'viewer' ? 'one try to write, then the cloud is left alone' : 'the cloud is not asked for anything'), calls);
+      // it looks a second time when something was saved while it looked: only one try to write counts
+      check(cloud ? ctx.w.sets > 0 && !!ctx.w.doc : !ctx.w.doc && (who === 'viewer' ? /^listen,(get,)+set,leave$/ : /^$/).test(calls.join()), name + (cloud ? 'the progress lies in the cloud' : who === 'viewer' ? 'one try to write, then the cloud is left alone' : 'the cloud is not asked for anything'), calls);
       const text = await line(f);
       check(text === (cloud ? 'クラウドに同期済み' : brief ? 'この端末に一時保存。ブラウザを終了すると進行が消える。下の引き継ぎコードで残せる' : 'この端末に保存（クラウド保存は使えない）'), name + 'the settings say the same', text);
       const p = await profile(f);
@@ -142,7 +143,7 @@ const parts = {
     const row = await look(a);
     check(row.row === 'copy' && row.chip === BRIEF && /ブラウザを終了すると進行が消える。/.test(row.text), 'Safari in a frame, a progress in no code: the row says so', row);
     await sheet(a, '.dp-copy .nw');
-    const made = await a.evaluate(() => ({ code: document.querySelector('.cy-f').value, ro: document.querySelector('.cy-f').readOnly, line: document.querySelector('.cy-p').textContent, file: !!document.querySelector('#modal [data-act="file"]') }));
+    const made = await a.evaluate(() => ({ code: document.querySelector('.cy-f').value, ro: document.querySelector('.cy-f').readOnly, line: document.querySelector('.cy-p').textContent.replace(/\s/g, ' '), file: !!document.querySelector('#modal [data-act="file"]') }));
     check(/^FOGLINE1\.[\w/-]{500,}\.$/.test(made.code) && made.ro && /^Lv 13（65,250 XP）・1,289,647 CR・出撃 40 回/.test(made.line) && !made.file, 'the sheet: what is in the code, the code, and no file where none can be stored', { ...made, code: made.code.slice(0, 40) });
     await tap(a, '#modal [data-act="copy"]'); await until(a, () => /写した/.test(document.querySelector('.cy-say').textContent));
     const copied = await a.evaluate(() => [document.querySelector('.cy-say').textContent, document.querySelector('#modal [data-act="copy"]').textContent, document.activeElement.dataset.act]);
@@ -157,7 +158,7 @@ const parts = {
     check((await look(b)).row === 'paste', 'another device, the plain web site, nothing here: 「続きから遊ぶ」', await look(b));
     await sheet(b, '.dp-copy .nw'); await b.locator('.cy-f').click(); await b.pg.keyboard.press('Control+V');
     check(await until(b, () => /この進行で続けますか？/.test(document.getElementById('modal').textContent)), 'the code is pasted: the question comes by itself', await modal(b));
-    const q = await b.evaluate(() => ({ lines: [...document.querySelectorAll('.cy-two dd')].map((e) => e.textContent), danger: !!document.querySelector('#modal .btn.danger'), on: document.activeElement.textContent }));
+    const q = await b.evaluate(() => ({ lines: [...document.querySelectorAll('.cy-two dd')].map((e) => e.textContent.replace(/\s/g, ' ')), danger: !!document.querySelector('#modal .btn.danger'), on: document.activeElement.textContent }));
     check(q.lines[0].startsWith('Lv 13（65,250 XP）・1,289,647 CR・出撃 40 回') && q.lines[1] === 'まだ進行がない' && !q.danger && q.on === 'この進行で続ける' && (await stored(b)) === empty, 'it shows both, and nothing is lost with it', q);
     await wait(420); await tap(b, '#modal [data-act="go"]'); await until(b, () => window.__fog.G.profile.stats.raids === 40);
     const B = await profile(b);
