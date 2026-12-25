@@ -1,5 +1,8 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.5 仲間と戦う: two to four people fight side by side in one real raid, each with his own kit: more enemies for more people, help for
+> whoever has fallen, everybody's own loot and way out, eight calls instead of a chat (§3.6, `docs/SYSTEMS.md` §18). A raid alone is the same.
+>
 > BETA 1.4 広がる三つの岸 widens the other three maps: refinery 184×152, shipyard 200×160, cape 208×160 tiles, 7 exits and 15 minutes each (§3.7).
 >
 > BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes.
@@ -81,8 +84,11 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
 | js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): rooms, what is said and when, who leads, the test of the line |
-| js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs, tests/together.e2e.mjs, tests/devices.e2e.mjs | core | meeting before a walk together: open rooms, my room, ready, the common start |
-| js/net/coraid.js, js/net/coworld.js, tests/coraid.test.mjs, tests/coworld.test.mjs, tests/walk.e2e.mjs | core | the people and the world of a raid that several pages share |
+| js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs, tests/together.e2e.mjs, tests/devices.e2e.mjs | core | meeting before a raid together: open rooms, my room, ready, the common start |
+| js/net/coraid.js, js/net/coworld.js, tests/coraid.test.mjs, tests/coworld.test.mjs, tests/cofight.test.mjs, tests/copages.mjs, tests/walk.e2e.mjs, tests/coraidend.e2e.mjs | core | the people and the world of a raid that several pages share; hits, losses and the way home |
+| js/raid/down.js, js/ui/downui.js, tests/down.test.mjs, tests/down.e2e.mjs | core | who has fallen, crawls and is helped up |
+| js/ui/callui.js, css/calls.css, tests/calls.test.mjs, tests/calls.e2e.mjs | core | 合図: eight words for the others |
+| tools/coplay.mjs, tests/coop.test.mjs, tests/coplay.test.mjs | core | how much harder a raid is for several people (`COOP`, js/config.js), and automatic players who raid together |
 | js/ui/matesui.js, tests/mates.e2e.mjs | core | how the others are shown in a raid: list, ring and name, pins, map, lines, the state of the line |
 | js/world/map.js | core | map parsing, tiles, collision, rays, segments |
 | js/raid/raid.js, actor.js, combat.js, player.js | core | raid simulation |
@@ -259,7 +265,8 @@ same map, seed and options are the same world on every page, whoever sits where 
 player, and what his bullets hit; with world 'own' also the enemies, what they suffer from each other and from grenades, who comes, the crate,
 the receiver. In a 'shown' world the clocks of the waves and of the callers run on without sending anybody, so whoever takes it over goes on in
 time; the crate is put on the tile the other page names (`land(raid, tx, ty)`, supply.js). Nothing here hurts or costs a remote person
-anything; enemy bullets end at him, those of the people pass through people, and his own are only seen and heard. `counts(a)` (party.js) is
+anything: his own page decides what hits him. Enemy bullets end at him, those of the people pass through people. In a real raid (`raid.co`; a
+試し歩き has `trial` and nothing at stake) `COOP` adds enemies by the number of people, and whoever is hit to the end goes down first (`down.js`). `counts(a)` (party.js) is
 false for whoever is dead, down, away or out: enemies and bullets ignore him, and what he was busy with (`doing`) has ended.
 Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops()` (main.js) says: alone behind a menu, a question or a hidden page, with others never.
 
