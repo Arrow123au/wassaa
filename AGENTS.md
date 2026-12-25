@@ -86,7 +86,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | `js/ui/` | レイド：hud.js、bodyview.js、coach.js。持ち物：invui.js と inv*.js、modui.js（改造）。拠点：screens.js（枠）、hubparts.js（共通の部品）、タブごとの *ui.js（deployui と kitui・careui・mapui、shopui、jobsui、hideoutui、recordsui と dexui・skillsui、settingsui）、広さの組（room.js）、メニューの枠（padnav.js）、resultui.js（結果）、signals.js（無線記録）、dialog.js、news.js（更新のお知らせ） |
 | `js/game/` | プロフィール（レイド結果、補充、特需）、腕前（skills.js）、持ち物の格子、銃の部品（gun.js）、店（shop.js）、治療・修理・保険（care.js）、図鑑と収集（dex.js、dexpack.js）、調査（dive.js）、予報と通信室（intel.js）、漂着物の交換（salvage.js）、「詰めて取る」（repack.js）、隠れ家の処理 |
 | `js/data/` | アイテム（items.js と cat/*.js）、銃の持ち味（traits.js）、図鑑の並び（dexpages.js。公開したページは並べ替えない・足さない。新しい品は新しいページに置く）、出る場所（loot.js、pools.js、wanted.js）、鍵のかかった箱（locks.js）、商人と物々交換（traders.js、barter.js）、依頼（tasks.js、jobs.js）、収集（sets.js）、音の表（sfx.js）、隠れ家、無線記録（signals.js）、調査（dives.js）、マップ（maps.js に登録） |
-| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、自動プレイによる難度と収支の測定（autoplay.mjs、career.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
+| `tools/` | 開発サーバー、マップ生成（mapgen.mjs、mapgen_refinery.mjs、mapgen_shipyard.mjs、mapgen_cape.mjs）、マップ検査、アイテム検査（catlint.mjs）、品物の釣り合い（balance.mjs）、自動プレイによる難度と収支の測定（autoplay.mjs、career.mjs、2〜4人は coplay.mjs）、交換表づくり（mkbarter.mjs）、読み込み一覧づくり（preload.mjs）、スモーク、フォント検査、音の検査、効果音の素材づくり（sfx/、sfxpack.py） |
 
 - マップを編集したら、生成スクリプトで作り直し、`node tools/mapcheck.mjs` で検査する。
 - アイテムの性能を決めるときは、`docs/SYSTEMS.md` §16 の決まりに従う。同じ種類の品どうしで、強さの違いが分からないものを作らない（`tests/variety.test.mjs`）。
