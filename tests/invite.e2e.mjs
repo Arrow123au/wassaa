@@ -363,7 +363,8 @@ async function partHome() {
   // ---- who does not need it
   for (const [name, o, forgets] of [['somebody who has begun', { raids: 1 }, true], ['opened from the home screen', { init: [alone(true)] }, false], ['no iPhone', { init: [], agent: undefined }, false], ['a Mac, should it have the same sign', { w: 1280, h: 800, touch: false }, false], ['on claude.ai', { init: [alone(false), ...claude({})] }, false]]) {
     const q = await come(o), is = await there(q), st = await store(q);
-    check(!is && /7日間/.test(st) === forgets, name + ': no such row' + (forgets ? ', but 保存先 says it' : ', and 保存先 as ever'), [is, st]); await q.context().close();
+    check(!is && /7日間/.test(st) === forgets, name + ': no such row' + (forgets ? ', but 保存先 says it' : ', and 保存先 as ever'), [is, st]);
+    check(/^この端末に保存/.test(st) && /クラウド/.test(st) === (name === 'on claude.ai'), name + ': of a cloud that cannot be used 保存先 speaks only where others have one', st); await q.context().close();
   }
   check(await (async () => { const q = await come(); await q.evaluate(() => { window.__fog.App.startRaid = () => new Promise(() => {}); document.querySelector('.dp-go').click(); }); await q.waitForTimeout(100); const off = await q.evaluate(() => document.querySelector('.dp-home').disabled); await q.context().close(); return off; })(), 'while a raid is being made the row takes no press');
 }
