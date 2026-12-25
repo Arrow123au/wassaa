@@ -164,6 +164,7 @@ let cur = null;               // raid the HUD was begun for
 let touchUI = false;          // coarse pointer device (phone / tablet)
 let touchCls = null;          // last value of the root 'touch' class (mirrors Input.state.touch)
 let mates = 0;                // how many others are in this raid; 0 = he plays alone, and matesui.js and callui.js are asked nothing
+let frameAt = 0;              // ms of the day at the last frame with others in the raid
 let downs = false;            // can one lie on the ground in this raid and be helped up? Only then is downui.js asked anything
 let hand = '';                // what the player holds: 'pad', 'touch' (a phone) or 'keys'; it decides which words and pictures stand here
 const E = {};                 // element refs
@@ -1687,6 +1688,13 @@ function tickLines(list, dt) {
 
 function clearLines(list) { for (const o of list) o.el.remove(); list.length = 0; }
 
+/** A page in the background has no frames, and a phone that sleeps stands still altogether; the others go on meanwhile. So what was called out before that is as old here as it is for them, and not as new as it was. */
+function catchUp() {
+  const day = Date.now(), s = (day - frameAt) / 1000;
+  frameAt = day;
+  if (s > 1) { tickLines(feeds, s); Calls.update(s); Mates.update(s); }
+}
+
 const introFoot = () => (hand === 'pad' ? 'ボタンを押すと閉じる' : hand === 'touch' ? 'タップで閉じる' : 'クリックかキーで閉じる');
 
 function showIntro(raid) {
@@ -2902,7 +2910,7 @@ const LENT_DOWN = {
 const handNow = () => (Input.state.pad ? 'pad' : Input.state.touch || (touchUI && !Keys.state.used) ? 'touch' : 'keys');
 
 function beginRaid(raid, intro) {
-  cur = raid;
+  cur = raid; frameAt = Date.now();
   resetCaches();
   kgTold = 0;
   resetDom();
@@ -2947,7 +2955,7 @@ export const HUD = {
     window.addEventListener('keydown', dismiss, { capture: true, passive: true });
     try { if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); ro.observe(root); } } catch (e) { ro = null; }
     window.addEventListener('resize', () => { if (!ro) onResize(null); if (mapOn) mapCompose = true; });
-    document.addEventListener('visibilitychange', () => { cueArtDpr = 0; mapImgRaid = null; mapCompose = true; });   // iOS may have thrown the canvases away
+    document.addEventListener('visibilitychange', () => { cueArtDpr = 0; mapImgRaid = null; mapCompose = true; if (mates && !document.hidden) catchUp(); });   // iOS may have thrown the canvases away; and what has come meanwhile is new, so it is not yet there
     onResize(null);
   },
 
@@ -2978,6 +2986,7 @@ export const HUD = {
   update(raid, dt) {
     if (!root || !raid || !raid.player) return;
     if (raid !== cur) beginRaid(raid, false);
+    if (mates) catchUp();
     if (!(dt >= 0)) dt = 0;
     if (dt > 0.1) dt = 0.1;
     const p = raid.player;

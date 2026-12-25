@@ -29,10 +29,16 @@ const listen = (p, name) => { p.setDefaultTimeout(15000); p.on('pageerror', (e) 
 /** The channel of the stand-in for the room goes through this process: each of them has a browser context, and with that a save, of his own. */
 const JOIN = `(() => { const l = [], B = window.BroadcastChannel; window.__hear = (m) => { for (const f of l) f({ data: m }); };
   window.BroadcastChannel = function (n) { return n === 'fakeroom' ? { postMessage: (m) => window.__post(m), addEventListener: (t, f) => l.push(f) } : new B(n); }; })();`;
+/** A phone that is put away: its page has no frames any more, and when it is back s seconds of the day have gone by which none of its other clocks knows of. */
+const SLEEP = `(() => {
+  const { now } = Date, raf = window.requestAnimationFrame.bind(window), hide = (v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }; let on = 0, held = null;
+  Date.now = () => now() + on; window.requestAnimationFrame = (f) => (held ? (held.push(f), 0) : raf(f));
+  window.__away = () => { hide(true); held = []; }; window.__back = (s) => { on += s * 1000; const l = held; held = null; hide(false); l.forEach(raf); };
+})();`;
 async function open(name, o) {
   const ctx = await browser.newContext(o), p = await ctx.newPage(); listen(p, name);
   await ctx.exposeBinding('__post', (from, m) => { for (const q of pages) if (q !== p) q.evaluate((m) => window.__hear?.(m), m).catch(() => {}); });
-  await ctx.addInitScript({ content: JOIN + inBrowser({ latency: 90, jitter: 15 }) });
+  await ctx.addInitScript({ content: SLEEP + JOIN + inBrowser({ latency: 90, jitter: 15 }) });
   await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
   await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub');
   pages.push(p);
@@ -220,6 +226,13 @@ await press(9); await wait(b, () => document.querySelector('#modal.on .ca-hush b
 await press(0); const back = await b.locator('.ca-hush button').getAttribute('aria-checked'); await shots('menu-pad'); await press(1); await wait(b, () => !document.querySelector('#modal.on'));
 await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['了解']); const [, again] = await said(0);
 check(back === 'true' && again.kind === 6, 'the controller reaches the switch as well, and from then on he is heard again', [back, ups, again]);
+
+// ------------------------------------------------------------------ the phone is put away for a quarter of a minute
+await ready(a); await P.tap(2, spot(A.button)); await opened(a, 'field'); F = await now(a); await P.tap(2, F.words['ここへ']); await said(0); await ready(b); await V(true); await opened(b, 'ring'); await b.keyboard.press('Digit1'); await V(false); await said(1); await rest(200); const before = await now(a);
+await a.evaluate(() => window.__away()); await ready(b); await V(true); await opened(b, 'ring'); await b.keyboard.press('Digit4'); await V(false); await rest(600); const asleep = await kinds(a, 1);
+await a.evaluate(() => window.__back(15)); const [late] = await said(1); await rest(200); A = await now(a); B = await now(b); await shots('back');
+check([before, B].every((s) => s.marks.some((m) => m.no === 1) && s.marks.some((m) => m.kind === 1)) && !A.marks.some((m) => m.no === 1 || m.kind === 1) && !A.lines.some((l) => l.startsWith('1')), 'what was called before it is as old there as it is for the others: neither mark nor line is left', [before.marks.length, before.lines, A.marks, A.lines, B.marks.length, B.lines]);
+check(late.kind === 5 && asleep.length < (await kinds(a, 1)).length && A.marks.some((m) => m.no === 2 && m.kind === 5 && m.left > 6) && A.lines.join() === '2ナギサ：物資がある', 'and what somebody has called just before it was back is new there: heard, and its line and its mark stand', [late, asleep, A.marks, A.lines]);
 
 // ------------------------------------------------------------------ nothing is left of it when the raid is over
 const left = () => [document.querySelectorAll('[class*="ca-"], .tc-btn-call').length, !!window.__fog.Input.getLayout().buttons.call, document.body.classList.contains('calling')].join();
