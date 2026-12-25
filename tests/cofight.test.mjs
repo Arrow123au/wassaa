@@ -179,13 +179,14 @@ test('what a guest throws at somebody who walks goes off in the moment that he h
 });
 
 test('everybody sees a throw fly and go off, and only then somebody die of it, whatever the lines are like; and he who threw it has the mark, the kill and what he learns from it', () => {
-  const LINES = [[[30, 8], [30, 8], [30, 8]], [[60, 60], [30, 8], [40, 20]], [[80, 80], [40, 10], [150, 40]], [[200, 50], [200, 50], [60, 10]]];      // ms to each of the three, and by so much uneven
-  for (const lines of LINES) for (const id of ['th_frag_cast', 'th_fire_bottle', 'th_t_cinder']) for (const seed of [40, 41, 42]) {      // (the last one goes off as it lands)
+  const LINES = [[[30, 8], [30, 8], [30, 8]], [[60, 60], [30, 8], [40, 20]], [[80, 80], [40, 10], [150, 40]], [[200, 50], [200, 50], [60, 10]],      // ms to each of the three, and by so much uneven
+    [[20, 5], [20, 5, 120, 60], [20, 5]], [[20, 40, 20, 40], [20, 40, 20, 40], [20, 40, 20, 40]]];                                                    // … and from him: he who throws sends something large at the same time; and all have a weak one
+  for (const lines of LINES) for (const id of ['th_frag_cast', 'th_fire_bottle', 'th_t_cinder']) for (const seed of [40, 41, 42]) {      // (the last one goes off as it lands; and each page has had the time to learn what its lines are like)
     const w = pages(3, { map: 'refinery', seed, calm: true }), i = target(w, { m: 8, hp: 8, armor: null }), [h, g] = w.pages, order = [[], [], []], say = `${lines.join(' | ')} ms, ${id}, ${seed}`, sight = []; let mark = 0;
-    w.pages.forEach((p, n) => { Object.assign(p.room.net, { latency: lines[n][0], jitter: lines[n][1] }); if (p !== g) p.raid.deeds.step = () => {}; });
+    w.pages.forEach((p, n) => { const [latency, jitter, up = 0, upJitter = 0] = lines[n]; Object.assign(p.room.net, { latency, jitter, up, upJitter }); if (p !== g) p.raid.deeds.step = () => {}; });
     on('boom', () => order[w.page.me].push('boom')); on('death', (e) => e.a === w.page.raid.enemies[i] && order[w.page.me].push('death'));
     for (const k of ['hit', 'burn']) on(k, (e) => { if (w.page === g && (e.target || e.a) === g.raid.enemies[i]) mark++; });
-    w.run(1.5); const p = g.raid.player, a = g.raid.enemies[i], it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, a.x, a.y));
+    w.run(5); const p = g.raid.player, a = g.raid.enemies[i], it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, a.x, a.y));
     w.run(7, (o) => { const [x] = o.raid.thrown; if (x) sight[o.me] ??= x.t / x.fly; });
     assert.deepEqual(order, Array(3).fill(['boom', 'death']), say); assert.ok(mark > 0, 'the mark: ' + say); assert.deepEqual(w.pages.map((o) => total(o.raid)), [0, 1, 0], say); assert.equal(g.raid.stats.log[0][1], 'throw'); assert.ok(g.raid.deeds.raw.throw >= DEED.throw, 'learned: ' + say);
     for (const n of [0, 2]) assert.ok(sight[n] < (n || def(id).kind === 'frag' ? 0.4 : 0.8), `page ${n} sees it from ${sight[n].toFixed(2)} of its way on: ${say}`);

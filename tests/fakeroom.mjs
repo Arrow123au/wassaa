@@ -12,12 +12,18 @@
  * entered only after as long again. deny: this person may not be connected: every listener hears not_granted once, and every call is refused with it.
  */
 export function makeRoom({ bus, clock, peer, name = '', guest = false, kind = 'viewer', rand = Math.random, net = {} }) {
-  const n = { latency: 80, jitter: 0, loss: 0, stall: 0, stallMs: 300, oneLine: false, named: true, late: 0, deny: false, ...net }, others = new Map(), subs = new Set(), cons = new Set(), fails = new Set(), rooms = new Map(), due = new Map();
+  const n = { latency: 80, jitter: 0, up: 0, upJitter: 0, loss: 0, stall: 0, stallMs: 300, oneLine: false, named: true, late: 0, deny: false, ...net }, others = new Map(), subs = new Set(), cons = new Set(), fails = new Set(), rooms = new Map(), due = new Map();
   const stats = { sent: 0, bytes: 0, max: 0, refused: 0, heard: 0, heardBytes: 0 };
   const err = (code) => Object.assign(new Error(code), { code });
   let mine = {}, dirty = false, waiting = false, online = !n.deny && !(n.late && !name), silent = false, alive = true, last = -1e9, me = null, over = n.deny ? 'not_granted' : '';
   let answered = online;                                         // has the platform ever told this page who is here
-  const post = (m) => { if (alive && online && !silent) bus.post({ room: name, peer, guest, kind, ...m }); };
+  let way = 0;                                                   // up: ms from this page to the platform, which latency (from there to it) does not hold; nothing overtakes here either
+  const post = (m) => {
+    if (!alive || !online || silent) return;
+    const x = { room: name, peer, guest, kind, ...m }, t = clock.now();
+    if (!n.up && t >= way) { bus.post(x); return; }
+    way = Math.max(way + 0.01, t + n.up - n.upJitter * Math.log(1 - rand() * 0.999)); clock.after(way - t, () => bus.post(x));
+  };
   const self = () => (me = me && me.presence === mine ? me : Object.freeze({ peer, by: null, isMe: true, sameTab: true, kind, guest, presence: mine, updatedAt: last }));
   const tell = () => { for (const f of [...subs]) f({ peers: api.peers(), joined: [], left: [], updated: [] }); };
   const size = (j) => new TextEncoder().encode(j).length;

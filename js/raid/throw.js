@@ -199,10 +199,11 @@ const meets = (raid, a, by) => raid.co && raid.world === 'shown' && by === raid.
 const ASTRAY = 8 * T;             // px
 /** Will something of mine go off near him that is still in the air here, or lies there? Where the enemies are thought for it may have gone off already. */
 export const nearing = (raid, a) => raid.thrown.some((g) => g.by === raid.player && dist2(g.tx, g.ty, a.x, a.y) < ((g.d.rad || 4) * T + ASTRAY) ** 2);
-const SOON = 0.4;                 // s
+const SOON = 0.4, LATER = 0.8;    // s: on the page of whoever has thrown it, and on the others, which have seen him throw it later still
 /** Somebody has died at (x, y) by the hand of `by`. If a throw of his is about to go off there, it has done so already where the enemies are thought for: now it does here, and he falls after it. */
 export function overdue(raid, by, x, y) {
-  for (const g of raid.thrown.slice()) if (g.by === by && DREAD[g.kind] && Math.max(g.fuse, g.fly) - g.t < SOON && dist2(g.tx, g.ty, x, y) < (((g.d.rad || 4) + 1) * T) ** 2) {
+  const soon = by === raid.player ? SOON : LATER;
+  for (const g of raid.thrown.slice()) if (g.by === by && DREAD[g.kind] && Math.max(g.fuse, g.fly) - g.t < soon && dist2(g.tx, g.ty, x, y) < (((g.d.rad || 4) + 1) * T) ** 2) {
     raid.thrown.splice(raid.thrown.indexOf(g), 1); g.x = g.tx; g.y = g.ty;
     goOff(raid, g);
   }
