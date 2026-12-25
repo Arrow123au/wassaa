@@ -20,6 +20,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 ## 必ず守ること
 - **独自性**：既存のゲームの名前・キャラクター・マップ・見た目・音楽を再現しない。固有名詞はすべてオリジナルにする。
 - **依存を増やさない**：npm パッケージ、package.json、ビルド工程、CDN や外部サーバーからの読み込みを足さない。アーティファクトでは外部への通信ができない（フォントも同梱している。下の「フォント」）。
+- **置くファイルの形式**：画像は PNG・JPEG・WebP、音は MP3、フォントは woff2 だけ。claude.ai は、外の人に見せる前にファイルを1つずつ検査する。検査できない形式が1つでも混ざると、招待した人も開けなくなる（`tests/served.test.mjs`）。
 - **セーブを壊さない**：`js/core/save.js`（クラウド同期と衝突の解決）は、必要なときだけ最小限に変え、`tests/sync.e2e.mjs` と `tests/tabs.e2e.mjs` を必ず通す。プロフィールの形を変えたら、`js/game/profile.js` の `migrate()` で古いセーブを読めるようにする。
 - **テストを消さない・条件を緩めない**。仕様を変えて期待値が変わるときだけ直し、理由をプルリクエストに書く。
 - **個人情報を入れない**：このリポジトリは公開されている。コミットの作者は `fogline-dev <dev@fogline.local>` にする（作業の最初に `git config user.name "fogline-dev"` と `git config user.email "dev@fogline.local"`）。名前・メールアドレス・トークン・鍵を、コード・コミット・ドキュメントに書かない。
@@ -59,6 +60,7 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 | セーブ同期 E2E、2つのタブで開いたときの E2E | `node tests/sync.e2e.mjs`、`node tests/tabs.e2e.mjs` |
 | 回線を確かめる画面 E2E（2つのページ。部屋は `tests/fakeroom.mjs` が代わりをする） | `node tests/line.e2e.mjs` |
 | 仲間と歩く E2E（3人が集まって歩いて部屋へ戻るまで、部屋、2つのページで同じマップを歩く、仲間の見え方） | `node tests/together.e2e.mjs`、`devices.e2e.mjs`、`coop.e2e.mjs`、`walk.e2e.mjs`、`mates.e2e.mjs`（どれも `tests/`） |
+| 招待された人のセーブと引き継ぎコード、友達を誘うボタンとふつうのウェブサイト（ホーム画面、1つ下のフォルダー）の E2E | `node tests/friend.e2e.mjs`、`node tests/invite.e2e.mjs` |
 | 隠れ家 E2E | `node tests/hideout.e2e.mjs` |
 | 更新案内・作業台・図鑑、調査、地域限定の幻、漂着物の交換、「詰めて取る」の E2E | `node tests/release.e2e.mjs`、`dive.e2e.mjs`、`tide.e2e.mjs`、`salvage.e2e.mjs`、`repack.e2e.mjs`（どれも `tests/`） |
 | 予報と通信室 E2E（出撃の画面が知らせたとおりのレイドが始まる。中断・マップの変更・始められなかった出撃のあとも） | `node tests/intel.e2e.mjs` |
@@ -96,6 +98,6 @@ Codex は作業の最初にこのファイルを自動で読みます。Claude �
 - `js/` に新しい `.js` を足したり消したりしたら `node tools/preload.mjs` を実行する。`index.html` の読み込み一覧（`modulepreload`）が作り直され、スマホでの起動が速いまま保たれる（`tests/hub.test.mjs` が古い一覧を見つける）。
 
 ## 版を上げるとき
-- 表示中の版は3か所にある：`js/main.js` と `js/ui/screens.js` の `VERSION`、`js/ui/settingsui.js` のクレジット行。まとめて変える。
+- 表示中の版は `js/config.js` の `VERSION` だけに書く（ほかの画面はそこから読む。`tests/news.test.mjs` が見る）。`index.html` のページの題名と説明文、`README.md` の見出しも新しい版に直す。
 - 大きな版では、更新のお知らせ `js/ui/news.js` の `NEWS` を書き直す（`id` を新しい版にすると、各プレイヤーに一度だけ出る）。
 - `docs/HANDOFF.md` に、その版で入れたものを書く。

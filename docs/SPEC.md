@@ -1,5 +1,8 @@
 # FOGLINE — spec (shared contract for all contributors)
 
+> BETA 1.4.1 友達を誘えるように: whoever is invited keeps his save on his device without being told of errors, the progress can be carried on as text
+> (引き継ぎコード), the game has a button of its own to invite people, and runs as an app on a plain web site (`docs/SYSTEMS.md` §22).
+>
 > BETA 1.4 広がる三つの岸 widens the other three maps: refinery 184×152, shipyard 200×160, cape 208×160 tiles, 7 exits and 15 minutes each (§3.7).
 >
 > BETA 1.3 広がる霧浜 widens the port to 224×168 tiles: 23 districts, 9 exits, 15 minutes.
