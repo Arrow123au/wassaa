@@ -733,5 +733,26 @@ for (const MAP of Object.values(MAPS)) {
   cost(MAP);
 }
 
+// ───────────────────── 15. one who waits for his leader in a corner one tile wide does not close it ─────────────────────
+{
+  // from the upper room into the lower one there is a single corner: in from the left, out below (as beside the towers of 穀物サイロ); the player sits in a sealed box
+  const md = arena(26, 15, (rect) => { rect(12, 1, 24, 5, '#'); rect(13, 6, 24, 7, '#'); rect(1, 7, 11, 7, 'c'); rect(1, 10, 5, 13, '#'); rect(2, 11, 4, 12, '.'); }, { playerSpawns: [[3, 11], [8, 2]] });
+  const took = [];
+  for (let seed = 1; seed <= 40; seed++) {
+    clearAll();
+    const raid = mkRaid(md, 6100 + seed * 7), sp = { x: 11, y: 6, n: 2, zone: 'arena' };
+    put(raid.player, 3, 11);
+    raid.start = [1e5, 1e5];
+    const lead = spawn(raid, 'stray', 11, 6, { spawn: sp }), mate = spawn(raid, 'stray', 12, 6, { spawn: sp }), b = lead.brain;
+    lead.x += (seed % 7 - 3) * 2; lead.y += (seed % 5 - 2) * 2; mate.x += (seed % 3) * 2; mate.y -= (seed >> 1) % 4 * 2;
+    b.hasGoal = true; b.goalX = wx(9 + seed % 8); b.goalY = wx(10 + seed % 3); b.waitT = 0;
+    let t = 99;
+    for (let i = 1; i <= 40 / DT && t === 99; i++) { raid.update(DT, null); if (lead.y > wx(8)) t = i * DT; }
+    if (mate.brain.sq !== b.sq) throw new Error('not one squad');
+    took.push(t);
+  }
+  check('15 one who waits for his leader in a corner one tile wide does not close it: the leader is through within 6 s', Math.max(...took) <= 6, 'after median ' + f2(median(took)) + ' max ' + f2(Math.max(...took)) + ' s, ' + took.filter((t) => t > 6).length + ' of ' + took.length + ' held up');
+}
+
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');
 process.exit(fails ? 1 : 0);

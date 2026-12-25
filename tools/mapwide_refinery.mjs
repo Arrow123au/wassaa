@@ -42,7 +42,7 @@ export function widen(base) {
   for (const x of [88,98]) decal('pipewalk',x,1,10,3);
   for (const x of [88,98]) decal('berm',x,68,10,4);
   prop('mooring',47,80,8,3);
-  for (const y of [40,53]) decal('rail',178,y,4,13);
+  for (const y of [40,53]) decal('rail',177.5,y,4,13);
 
   district('spheres','球形貯槽',[109,2,36,32],2,spheres);
   district('cracker','分解塔',[147,2,35,32],3,cracker);
@@ -63,7 +63,7 @@ export function widen(base) {
       ['hillpath','社宅の山道',[1,122,4,5],'chance',{ p:.5 }],
       ['railcar','構内軌道車',[178,60,4,5],'switch',{ switchId:'sw_turbine', delay:50, stands:1 }],
     ],
-    { id:'sw_turbine', name:'発電機の起動盤', x:126, y:54 },
+    { id:'sw_turbine', name:'発電機の起動盤', x:126, y:53 },
   );
 }
 
@@ -114,7 +114,7 @@ function cracker({ building, gaps, scatter, prop, decal, lamp, patrol }) {
     S:[[161,19],[164,29]], M:[[168,18],[159,9]], B:[[152,13],[178,27]],
   });
   lamp(160,16,'w'); lamp(169,15,'e'); lamp(163,20,'s');
-  patrol([],[[152,11,2],[173,9,2],[152,20,2]]);
+  patrol([],[[152,11],[173,9,2],[152,20]]);
 }
 
 // C. Generators leave an inspection loop. Each open cooling tower has two offset breaks.
@@ -145,7 +145,7 @@ function powerhouse({ building, gaps, scatter, disc, fill, prop, lamp, patrol })
 function sulfur({ scatter, prop, decal, lamp, building, gaps, patrol }) {
   for (const [x,y] of [[151,40],[166,44],[159,58],[150,60]]) {
     scatter({ '#': [[x+1,y+1,4,3],[x+2,y,2],[x+2,y+4,2]],
-      c: [[x,y+1,1,3],[x+5,y+1,1,3],[x+1,y+4],[x+4,y]] });
+      c: [[x,y+1,1,3],[x+5,y+1,1,3],[x+1,y+4],[x+4,y+4],[x+4,y]] });
     prop('heap',x,y,6,5);
   }
   building(164,38,10,5,'%','_');
@@ -204,7 +204,7 @@ function ponds({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
     B:[[61,101],[69,112]],
   });
   lamp(80,97,'w'); lamp(81,105,'s');
-  patrol([[54,105,2],[74,101,2]]);
+  patrol([[54,105,2],[74,101,2]],[[84,102]]);
 }
 
 // G. Sample stores, a constant-temperature lab and two parallel corridors around a glass garden.
@@ -236,7 +236,7 @@ function quality({ building, gaps, scatter, fill, prop, decal, lamp, patrol }) {
     X:[[106,94],[135,90],[121,109]], S:[[112,87]], W:[[132,95]], B:[[112,107]],
   });
   lamp(108,92,'w'); lamp(120,101,'s'); lamp(133,94,'e');
-  patrol([[130,107,2]],[[111,93]]);
+  patrol([[130,107,2]],[[111,93,2]]);
 }
 
 // H. Stoves survive the roofs. Alley gates, orchards and a communal well alternate on the grid.
@@ -263,7 +263,7 @@ function oldhomes({ building, gaps, scatter, prop, decal, fill, lamp, patrol }) 
     L:[[39,121],[13,132],[26,139]], F:[[8,124]], M:[[35,130],[24,142]], B:[[18,137],[32,125]],
   });
   lamp(14,121,'e'); lamp(29,137,'w'); lamp(33,142,'w');
-  patrol([[24,126,2],[37,132,2]]);
+  patrol([[24,126,2],[37,132,2]],[[28,134,2]]);
 }
 
 // I. Foam tenders face the drill yard. The charred practice house has a through-passage.
@@ -280,9 +280,9 @@ function foam({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
   scatter({
     c:[[61,125,1,4],[66,125,1,3],[78,128,5],[84,130,5],[73,134,1,3],[55,140,4],[61,142,5],[73,143,2]],
     H:[[75,121,2,4],[88,124,2,4],[53,132,2,5],[68,140,3,2],[80,145,4,2]],
-    T:[[52,146,3],[60,146,1,3],[73,147,3],[89,143,1,3]], v:[[58,136,3,2],[70,145,2,4],[83,128,4,2]],
+    T:[[52,146,3],[60,146,1,3],[73,147,3],[89,143,1,3]], v:[[58,138,3,2],[70,145,2,4],[83,128,4,2]],
     L:[[56,123],[57,128],[63,123],[67,124],[71,127],[77,135]], M:[[56,125],[69,123],[63,128]],
-    X:[[82,126],[86,139],[55,138]], W:[[71,123],[81,141]], K:[[74,129]], S:[[86,134]], B:[[74,139]],
+    X:[[82,126],[86,139],[55,138]], W:[[71,123],[81,141]], K:[[74,129]], S:[[86,134]], B:[[78,144]],
   });
   lamp(55,126,'w'); lamp(65,130,'s'); lamp(81,125,'s');
   patrol([[61,135,2]],[[82,131]]);
@@ -334,7 +334,7 @@ function sunken({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
   });
   prop('boat',175,129,5,2);
   lamp(155,89,'w'); lamp(166,97,'e'); lamp(155,112,'w');
-  patrol([[149,92,2],[156,117,2]],[[158,88]],[[165,95]]);
+  patrol([[149,92,2],[156,117,2]],[[156,104],[172,124]],[[165,95]]);
 }
 
 // K. Three fixed marine loading arms, with a meter cabin and two short service piers.
@@ -353,7 +353,7 @@ function intake({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
   scatter({
     c:[[104,123,1,4],[121,120,4],[135,128,1,4],[116,147,1,2],[131,124,4],[102,133,1,2]],
     H:[[123,134,1,3],[117,122,4,2],[127,119,2,5],[124,127,4,2],[112,131,2,4],[137,135,1,4]],
-    v:[[109,128,4,2],[116,138,5,2],[125,146,4,2],[131,121,5,2]],
+    v:[[109,128,4,2],[116,138,5,2],[125,147,4,2],[131,121,5,2]],
     X:[[107,143],[124,135],[136,137],[129,140]], K:[[111,121],[113,136],[120,127]],
     F:[[114,125]], B:[[109,136],[133,135]],
   });

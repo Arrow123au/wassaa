@@ -31,6 +31,9 @@ const EXTRACT_KINDS = ['always', 'chance', 'paid', 'switch'];
 const FACTIONS = ['stray', 'warden', 'rival'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // The original maps retain their limits until they receive a second shoreline (CODEX_MAPS §9).
+// A warden follows a noise for 28 tiles from his post and sees 17 further. The more of them have an entry within that reach, the fewer who begin there come home
+// (CODEX_MAPS §7: none 43 %, one 40 %, two 39 %, three 36 %, four 30 %, more 11 %).
+const REACH = 45, WARDENS_NEAR = 4;
 const original = (w, h) => ({
   size: [w, h], players: [8, 10], boxes: [80, 110], safes: [4, 6], bodies: [8, 12],
   zones: [8, 10], exits: [1, 1, 1, 1], stray: [9, 12], warden: [3, 4], rivals: 2,
@@ -43,20 +46,20 @@ const LIMITS = {
   },
   refinery: {
     size: [184, 152], core: [100, 80], players: [14, 16], boxes: [270, 300], safes: [8, 10], bodies: [25, 33],
-    zones: [19, 21], exits: [2, 2, 1, 2], stray: [24, 28], warden: [10, 12], rivals: 5, floor: [16500, 20000],
+    zones: [19, 21], exits: [2, 2, 1, 2], stray: [24, 28], warden: [11, 14], rivals: 5, floor: [16500, 20000],
     // Leave room for the tug, the mooring off the old shoal and the channel between the two bridges.
     water: [[96, 4, 5, 55], [35, 80, 65, 8], [100, 72, 20, 6], [126, 72, 46, 6], [178, 72, 6, 6]],
   },
   shipyard: {
     size: [200, 160], core: [110, 84], players: [16, 18], boxes: [295, 325], safes: [9, 11], bodies: [27, 35],
-    zones: [19, 21], exits: [2, 2, 1, 2], stray: [26, 30], warden: [11, 13], rivals: 5, floor: [17500, 21000],
+    zones: [19, 21], exits: [2, 2, 1, 2], stray: [26, 30], warden: [12, 15], rivals: 5, floor: [17500, 21000],
     // The crane barge and both channels. Only the bascule crosses the southern channel.
     water: [[104, 12, 5, 52], [110, 5, 4, 67], [114, 44, 8, 28], [23, 84, 27, 8],
       [57, 76, 65, 16], [113, 92, 9, 26], [113, 124, 9, 36]],
   },
   cape: {
     size: [208, 160], core: [114, 86], players: [11, 13], boxes: [280, 310], safes: [9, 11], bodies: [26, 34],
-    zones: [18, 20], exits: [2, 2, 1, 2], stray: [29, 33], warden: [10, 12], rivals: 5, floor: [18500, 22000],
+    zones: [18, 20], exits: [2, 2, 1, 2], stray: [29, 33], warden: [13, 16], rivals: 5, floor: [18500, 22000],
     // The eastern channel carries the cargo cage. Keep the tidal approach and floating bridge separate.
     water: [[103, 43, 23, 8], [114, 0, 12, 18], [114, 22, 12, 48], [114, 74, 12, 44],
       [0, 86, 40, 10], [46, 86, 68, 10], [110, 96, 4, 22], [110, 122, 16, 38]],
@@ -615,6 +618,13 @@ export function checkMap(map, opt = {}) {
         if (d <= 17.5 && visible(p.x, p.y, a.x, a.y)) err('new patrol visible from entry ' + [p.x, p.y]);
       }
     }
+    stats.entryWardens = [];
+    for (const { x, y } of ps) {
+      if (old(x, y)) continue;
+      const n = ai.reduce((sum, a) => sum + (a.faction === 'warden' && Math.hypot(a.x - x, a.y - y) <= REACH ? a.n : 0), 0);
+      stats.entryWardens.push(n);
+      if (n > WARDENS_NEAR) err('entry ' + [x, y] + ' has ' + n + ' wardens within ' + REACH + ' tiles');
+    }
     // Check all seats in the connected, visible patch around every entry, not just a 3x3 count.
     stats.entrySpace = [];
     for (const { x, y } of ps) {
@@ -673,7 +683,7 @@ export function checkMap(map, opt = {}) {
     goal('sightOpenPct', 0, map.id === 'cape' ? 45 : 30);
     goal('newCoverGap', 0, map.id === 'cape' ? 6 : 7);
     goal('newExitMin', 10, 110);
-    goal('newExitMedian', 25, 45);
+    goal('newExitMedian', 25, map.id === 'port' ? 50 : 45);   // the port's entry on the quay of the car yard lies in the middle, far from every exit
     goal('newExitMax', 10, 110);
     goal('alwaysMedian', 65, 110);
     goal('mapBytes', 1, 70000);
@@ -693,7 +703,7 @@ export function formatReport(res, map) {
     out.push(`  cover: max gap ${s.coverMaxGap}, outdoor tiles > 6 from cover ${s.coverFarPct}%`);
     out.push('  floor ' + s.floor + ', boxes/1000 ' + s.boxesPer1000 + ', steps to box ' + s.boxWalk + ' (>15: ' + s.boxFarPct + '%), sight ' + s.sightMean + ' (>13: ' + s.sightOpenPct + '%)');
     out.push('  nearest exit ' + s.exitSteps?.join('/') + ', always median ' + s.alwaysMedian + ', ' + s.mapBytes + ' bytes, ' + s.props + ' props');
-    if (s.entrySpace) out.push('  new entries ' + [s.newExitMin, s.newExitMedian, s.newExitMax].join('/') + ', always median ' + s.newAlwaysMedian + ', new cover gap ' + s.newCoverGap + ', min entry space ' + Math.min(...s.entrySpace));
+    if (s.entrySpace) out.push('  new entries ' + [s.newExitMin, s.newExitMedian, s.newExitMax].join('/') + ', always median ' + s.newAlwaysMedian + ', new cover gap ' + s.newCoverGap + ', min entry space ' + Math.min(...s.entrySpace) + ', wardens within reach ' + s.entryWardens.join(' '));
     out.push(`  extracts ${s.extractKinds}`);
     out.push(`  ai ${JSON.stringify(s.ai)}  boss->vault door ${s.bossToVaultDoor} steps  player spawns ${s.playerSpawns} nearest ${JSON.stringify(s.spawnNearest)}`);
     if (s.spawnTable) for (const l of s.spawnTable) out.push('    ' + l);

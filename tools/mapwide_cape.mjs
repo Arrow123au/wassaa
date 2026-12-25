@@ -319,7 +319,7 @@ function graves({ mark, building, gaps, scatter, prop, decal, lamp, patrol }) {
   for (const [x,y,w,h] of [[18,104,2,2],[18,116,1,4],[19,119,1,2],[12,107,2,1],
     [11,116,2,3],[18,112,3,1],[27,122,2,3]]) prop('revetment',x,y,w,h,'#');
   lamp(37,109,'w'); lamp(41,112,'s');
-  patrol([[25,105,2],[40,109,2],[25,118]]);
+  patrol([[25,105],[40,109,2],[25,118]]);
 }
 
 // H. Furnace doors open north. The pilot boat crosses the southern
@@ -356,7 +356,7 @@ function furnace({ fill, building, gaps, scatter, prop, decal, lamp, patrol }) {
   for (const [x,y,w,h] of [[24,134,2,2],[32,140,1,3],[25,146,2,2],[30,150,2,2],
     [13,142,1,3],[14,147,3,2],[21,136,2,2]]) prop('ashHopper',x,y,w,h,'#');
   lamp(36,135,'w'); lamp(42,146,'n'); lamp(47,151,'e');
-  patrol([[25,137,2],[42,151,2]],[[49,133]]);
+  patrol([[25,137],[42,151,2]],[[49,133]]);
 }
 
 // I. Exposed seabird colonies on pale rock. Cuts through the cliff leave
@@ -381,7 +381,7 @@ function gullrocks({ fill, building, gaps, scatter, prop, decal, lamp, patrol })
     c:[[62,109,3],[75,113,1,2],[83,107,3],[94,108,2],[90,116,3],[63,118,2],[67,120,3]],
   });
   lamp(78,112,'w'); lamp(85,117,'s');
-  patrol([[65,112,2],[95,118,2]],[],[[83,114]]);
+  patrol([[65,112,2],[95,118,2]],[[62,118,2],[80,114,2]],[[83,114]]);
 }
 
 // J. The instrument well is driven into the edge of the apron. The paper
@@ -410,7 +410,7 @@ function tidegauge({ fill, building, gaps, scatter, prop, decal, lamp, patrol })
     '#':[[60,145,3,1],[83,138,2,2],[89,132,1,2],[99,144,3]],
   });
   lamp(70,141,'s'); lamp(62,135,'w'); lamp(90,136,'w');
-  patrol([[67,138,2],[95,140,2]]);
+  patrol([[67,138,2],[95,140,2]],[[72,136],[95,134,2]]);
 }
 
 function roads({ scatter }) {
