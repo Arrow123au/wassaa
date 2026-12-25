@@ -144,9 +144,9 @@ await closeAll();
   const other = '別の端末で進めたデータを確認しました。', at = { rev: 3, wid: 'here', sync: { cloud: { rev: 3, wid: 'here' } } }, room = { hideout: { ...PROG.hideout, comms: 3 } };
   const away = await asks(variant({ flags: { ...PROG.flags, map: 'port' } }), variant({ credits: 61000, savedAt: Date.now(), flags: { ...PROG.flags, map: 'refinery' } }), [[other, '確かめる']]);
   check(away === '[1,"hub",true,8,"refinery",0,true]', 'the cloud copy goes somewhere else: asked first, and the screen shows it', away);
-  const live = variant({ ...room, rev: 4, wid: 'there', savedAt: Date.now(), inRaid: { at: Date.now(), backup: PROG.loadout }, stats: { ...PROG.stats, raids: 9 }, flags: { ...PROG.flags, outs: 1 } });
+  const live = variant({ ...room, rev: 4, wid: 'there', savedAt: Date.now(), inRaid: { at: Date.now() - 22 * 60e3, backup: PROG.loadout }, stats: { ...PROG.stats, raids: 9 }, flags: { ...PROG.flags, outs: 1 } });
   const used = await asks(variant({ ...room, ...at }), live, [['別の端末でレイドが進行中です。', '出撃する'], [other, '確かめる']]);
-  check(used === '[2,"hub",true,8,"port",1,true]', 'the raid that was forecast is being played on another device: asked first, and the screen shows the next one', used);
+  check(used === '[2,"hub",true,8,"port",1,true]', 'the raid that was forecast is being played on another device, begun 22 minutes ago and paused in between: asked first, and the screen shows the next one', used);
 }
 
 // 4. two devices with live listeners follow each other without dialogs
