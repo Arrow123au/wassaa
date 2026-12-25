@@ -61,7 +61,7 @@ const exitState = (ex) => (ex.kind === 'paid' ? (ex.paid ? 2 : 0) : ex.open ? 1 
 export function packWorld(raid) {
   const { signal: s, supplyDrop: d } = raid, foes = raid.enemies.slice(0, FOES);
   return {
-    t: raid.t, doors: raid.map.doors.map((x) => x.open), switches: raid.switches.map((x) => x.on), exits: raid.extracts.map(exitState), locks: raid.locks.map((c) => c.lock.open),
+    t: raid.t, precise: !!raid.stations, doors: raid.map.doors.map((x) => x.open), switches: raid.switches.map((x) => x.on), exits: raid.extracts.map(exitState), locks: raid.locks.map((c) => c.lock.open),
     supply: d ? Math.min(15, 1 + Math.floor(d.t / BURN)) : 0, sx: d?.tx, sy: d?.ty, tide: raid.tide ? 1 : 0,
     signal: Math.max(0, STAGES.indexOf(s?.stage)), signalT: s ? Math.round(127 * s.elapsed / s.need) : 0,
     foes: Array.from(foes, foeState), later: Array.from(foes.slice(raid.settled), sortOf),
@@ -148,6 +148,7 @@ export class World {
   ago(s) { const { raid, link } = this; return raid.t - (link?.raidTime ?? raid.t) + s; }
   /** More enemies there cannot be by now: a wave is a rival and some strays (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
   most() {
+    if (this.raid.stations) return this.raid.settled;
     const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, link?.raidTime ?? 0) + 30) / RAID.reinforceEvery[0]);
     return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1]);
   }
@@ -263,13 +264,18 @@ export class World {
     raid.spawned = i;
     const a = raid.spawnAI(faction, x, y, info) || raid.spawnAI(faction, ...raid.start, info);
     raid.spawned = raid.enemies.length;
-    if (a) { a.x = x; a.y = y; }
+    if (a) {
+      a.x = x; a.y = y;
+      const s = info.post && raid.stations?.find(s => s.id === info.post.id);
+      if (s) { s.chief = a; s.rage = s.wasDead = false; s.pulse = s.spent = null; }
+    }
     return a;
   }
 
   /** He is dead where the host is, or has left the map. Of one who has never been seen here only that is kept, and the place if it is known. */
   gone(i, a, f) {
     const { raid, w } = this, out = w ? !w.foes[i] : f.gone === 'out';                         // (the line keeps the word of the first host who said so)
+    if (a && out && a.info?.post) return;   // station heads cannot leave. A short enemy list does not clear the gate.
     if (a && out) { if (!a.left) this.leave(a); } else if (a) raid.kill(a, null, true); else if (f.kind !== null && i < this.most()) {
       const [x, y] = this.fell[i] || raid.start, who = newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
       if (body) raid.kill(body, null, true); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };

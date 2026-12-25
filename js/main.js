@@ -15,7 +15,7 @@ import { newItem, def } from './game/itemutil.js';
 import { rollLoadout } from './data/loot.js';
 import { Raid } from './raid/raid.js';
 import { worldHash } from './raid/party.js';
-import { CoRaid, canBegin, partyRaid } from './net/coraid.js';
+import { CoRaid, canBegin, crossingRaid, partyRaid } from './net/coraid.js';
 import { Input } from './core/input.js';
 import { Pad } from './core/pad.js';
 import { Keys } from './core/keys.js';
@@ -257,8 +257,8 @@ function enterRaid(raid) {
   return true;
 }
 
-// A raid with others in it. js/net/coraid.js plays it; here is how it begins and ends. A trial (試し歩き) costs nothing and brings nothing: it works on a
-// copy of the save, and nothing that startRaid() and onRaidEnd() do with the save happens here. No lock either: two tabs of one browser can walk together.
+// The ordinary districts offer a trial (試し歩き) on a copy of the save, without a lock or a result.
+// The paid crossing reserves the live save and settles each participant's inventory and result separately.
 let party = null;          // { co, over (App.startParty), quit: he has left through the menu, shut: when the page has said that it is being closed, was: his settings at the beginning }
 
 /** What he has set during a walk is saved when he is back, in whatever copy of the save counts then: saved at once it would be a second copy to choose from as soon as another device has gone on. */
@@ -271,9 +271,15 @@ function keepSettings() {
   App.save();
 }
 
-/** Which world would that be? The same number on every page that builds the same one; 0: it cannot be built. null: nothing can begin here just now (startParty). */
+/** The maker must still have the pass. Everybody must still own this save. */
+function crossingReady(seat) {
+  const p = G.profile;
+  return p && !p.inRaid && !p.flags.tutorial && !hidden && !hasPending() && !isParted() && G.cloud.status !== 'connecting' &&
+    (seat !== 0 || passage(p));
+}
+/** Same hash on every page that builds the same world. null: cannot begin just now. */
 function partyHash(g) {
-  if (!G.profile || G.raid || ending || away) return null;
+  if (!G.profile || G.raid || ending || away || (g.map === ATOLL && !crossingReady(g.seat))) return null;
   const raid = safe(() => partyRaid(G.profile, g), 'party.hash');
   return raid ? worldHash(raid) : 0;
 }
@@ -287,12 +293,23 @@ const lastWords = () => { if (party) { party.shut = performance.now(); partyAway
 function startParty(go, over) {
   const p = G.profile;
   if (!p || G.raid || ending || away || !canBegin(go)) return false;
+  const live = go.map === ATOLL;
+  if (live ? !crossingReady(go.me) : go.trial !== true) return false;
   let raid, co;
   try {
-    raid = partyRaid(p, { ...go, party: go.seats.length, seat: go.me }, { quiet: QUIET });
-    raid.aiSkill = gentle(p);
+    raid = live ? crossingRaid(p, go, QUIET) : partyRaid(p, { ...go, party: go.seats.length, seat: go.me }, { quiet: QUIET });
+    if (!raid) return false;
+    raid.aiSkill = live ? 1 : gentle(p);
     co = new CoRaid({ raid, go });
-  } catch (e) { reportError(e, 'party'); return false; }
+  } catch (e) { raid?.deeds.stop(); reportError(e, 'party'); return false; }
+  if (live) {
+    // The room exists. Publish the staged departure exactly once, before the first message to the other seats.
+    raid.profile.settings = p.settings;
+    Object.assign(p, raid.profile);
+    raid.profile = p;
+    holdRaid(p.inRaid.at);
+    save(p);
+  }
   party = { co, over, quit: false, shut: -1e9, was: structuredClone(p.settings) };
   if (hidden) partyAway(true);
   addEventListener('beforeunload', lastWords);
@@ -301,7 +318,7 @@ function startParty(go, over) {
   return enterRaid(raid);
 }
 
-/** There is no result. The line stays for a moment: everybody has to hear that he is out, and from a host who comes after him. */
+/** Give the other pages a moment to hear the last state and hand over. Only a paid crossing has a result. */
 function endParty(state, { exName, time }) {
   const { co, over, quit } = party, t0 = performance.now(), how = quit ? 'quit' : { extracted: 'out', dead: 'dead' }[state] || 'time';
   const iv = setInterval(() => {
@@ -312,6 +329,11 @@ function endParty(state, { exName, time }) {
     safe(() => co.stop(), 'party.stop');
     party = null;
     clearRaid();
+    if (!co.raid.trial) {
+      show('result', G.lastResult);
+      if (over) safe(() => over({ how, paid: true }), 'party.over');
+      return;
+    }
     show('hub', 'deploy');
     safe(() => { resolvePending(); keepSettings(); }, 'sync');       // what has happened to the save meanwhile comes first
     if (over) safe(() => over({ how, exit: exName || '', t: time, alone: co.alone, line: co.report() }), 'party.over');
@@ -339,7 +361,7 @@ async function abandonRaid() {
 function onRaidEnd({ state, result }) {
   if (ending) return;
   ending = true;
-  if (!party) bringHome(result);
+  if (!G.raid.trial) bringHome(result);
   safe(() => {
     if (state === 'extracted') { Audio.play('extract_done'); Audio.play('survive', { delay: 1.1 }); } else if (state === 'dead') Audio.play('kia');
     else if (!G.raid.trial) Audio.play('mia');             // after a trial nobody is missing
@@ -709,7 +731,7 @@ function wireApp() {
     startRaid: (o) => startRaid(o),
     startParty, partyHash,
     // what is done at home can finish a job too (trust, collections, finds of the catalogue): it shows at once, not after the next raid
-    save: () => { const p = G.profile; if (!p) return; if (party) { setOut ??= { was: party.was, now: p.settings }; keepHere(p); return; } if (!G.raid) refreshTasks(p); save(p); },
+    save: () => { const p = G.profile; if (!p) return; if (party && G.raid?.trial) { setOut ??= { was: party.was, now: p.settings }; keepHere(p); return; } if (!G.raid) refreshTasks(p); save(p); },
     show: (name, arg) => show(name, arg),
     toast: (msg, kind) => (G.screen === 'raid' && G.raid && HUD.toast ? safe(() => HUD.toast(msg, kind), 'hud.toast') : toast(msg, kind)),
     confirm: (msg, ok, cancel) => confirmDialog(msg, ok, cancel),

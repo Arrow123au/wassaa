@@ -942,3 +942,49 @@ const evenings = async (n, named, shut) => {
 };
 both('100 evenings at random: afterwards everybody has the same maker, nobody is in another raid than the others, nobody is stuck', ({ named }) => evenings(100, named));
 test('50 evenings on which every fourth attempt to get into a room of its own fails', () => evenings(50, true, 0.25));
+
+// A live crossing has to be agreed on separately, before anybody pays or risks a kit.
+const crossing = (o, tags) => together(tags.length, { ...o, page: tags.map((u, i) => ({
+  lobby: { maps: [...MAPS, 'atoll'], open: [...MAPS, 'atoll'], live: 'atoll', d: i === 0, tag: () => u },
+})) });
+
+both('atoll: a walk never means consent to fight and the phone paying for the crossing goes first', async o => {
+  const t = await crossing(o, ['abc', 'def', 'ghi', 'jkl']), [a] = t.pages;
+  await allReady(t);
+  a.lobby.pick('atoll'); await t.run(1400);
+  assert.ok(t.pages.every(p => p.view().map === 'atoll' && !p.view().ready));
+  assert.equal(a.lobby.go(), false);
+  await allReady(t);
+  assert.ok(a.lobby.go());
+  await t.run(4000);
+  for (const p of t.pages) {
+    assert.equal(p.raids.length, 1);
+    const [g] = p.raids;
+    assert.equal(g.map, 'atoll'); assert.equal(g.trial, false);
+    assert.equal(g.seats[0], a.id); assert.equal(g.seed, a.raids[0].seed);
+    assert.ok(g.at >= a.raids[0].at + (p === a ? 0 : STEP));
+  }
+});
+
+both('atoll: a sponsor who cannot depart never sends the others into combat', async o => {
+  const t = await crossing(o, ['abc', 'def']), [a] = t.pages;
+  a.lobby.pick('atoll'); await t.run(800);
+  await allReady(t); a.refuse = true;
+  assert.ok(a.lobby.go()); await t.run(4000);
+  assert.deepEqual(states(t.pages), ['room','room']);
+  assert.equal(a.view().note.what, 'busy');
+  assert.ok(t.pages.every(p => p.asked && !p.raids.length));
+});
+
+both('atoll: the same save on two devices cannot spend one ticket twice or overwrite the return', async o => {
+  for (const keys of [['abc', 'abc', 'def'], ['ghi', 'abc', 'abc']]) {
+    const t = await crossing(o, keys), [a] = t.pages;
+    a.lobby.pick('atoll'); await t.run(800);
+    await allReady(t); assert.ok(a.lobby.go()); await t.run(4000);
+    assert.equal(a.view().note.what, 'twice');
+    assert.ok(t.pages.every(p => p.asked && !p.raids.length));
+    a.lobby.pick('port'); await t.run(1200);
+    await allReady(t); assert.ok(a.lobby.go()); await t.run(4000);
+    assert.ok(t.pages.every(p => p.raids.length === 1 && p.raids[0].trial), 'walks still work on both devices');
+  }
+});

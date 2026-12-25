@@ -53,8 +53,8 @@ const SURF = { '#': 'wall', '%': 'wall', H: 'metal', T: 'wood', D: 'metal', v: '
   K: 'wood', W: 'metal', M: 'metal', F: 'metal', X: 'metal', S: 'metal', L: 'metal' };
 
 /**
- * Every page flies every bullet, but each hit is decided on one page only: what one of the people hits on his own, what hits one of them
- * on his (Actor.takeHit), and what enemies do to each other where they think. Elsewhere the round ends at the body, and that is all.
+ * Each page flies every bullet. A player's body resolves incoming hits on that player's page (Actor.takeHit).
+ * The host resolves hits on enemies, including a guest's verified contact report on a paid crossing (Squad.settle).
  * The people's rounds pass through people. In a trial nothing comes of a round that hits one of them or was fired by one.
  */
 export function updateBullets(raid, dt) {
@@ -89,11 +89,14 @@ export function updateBullets(raid, dt) {
     if (best) {
       const ix = b.x + (nx - b.x) * bestT, iy = b.y + (ny - b.y) * bestT;
       const ang = Math.atan2(b.vy, b.vx);
-      if (b.owner === player) raid.stats.hits++;
+      const remoteHit = b.owner === player && raid.world === 'shown' && raid.squad;
+      if (b.owner === player && !remoteHit) raid.stats.hits++;
       const far = Math.hypot(ix - b.ox, iy - b.oy), dmg = b.dmg * (b.falloff ? falloffMul(b.falloff, far, b.range / COMBAT.reach.shot) : b.slug ? 1 : reachMul(b.range, far));
       const h = { dmg, pen: b.pen, armorDmg: b.armorDmg, frag: b.frag, shot: b.shot, cls: b.wclass, m: far / PX_PER_M, from: b.owner, ang, x: ix, y: iy, own: b.strong ? 1 : 0 };
-      if (b.tr) meet(b, best, h);
-      const res = best.takeHit(raid, h);
+      // A guest can see contact here. Only the page that owns this enemy rolls damage and confirms hits.
+      if (remoteHit) remoteHit.contact(b, best, h);
+      else if (b.tr) meet(b, best, h);
+      const res = remoteHit ? null : best.takeHit(raid, h);
       if ((b.tr || b.lit || b.stop) && !best.dead) leave(raid, b, best);
       if (res && b.owner === player) raid.stats.dmgDealt += res.dmg;
       if (res && best === player) raid.stats.dmgTaken += res.dmg;

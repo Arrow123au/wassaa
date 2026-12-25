@@ -8,7 +8,7 @@
 import { TAU } from '../core/util.js';
 
 /** Goes up with every change of a table below. It stands in the name of the raid's room: pages that write differently never meet. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const roomName = (code) => 'fl' + PROTOCOL + '-' + code.toLowerCase();      // the platform allows ^[a-z0-9][a-z0-9_.-]{0,47}$
 /** A short sum over a list of texts. Items travel as their place in the catalogue, so both pages must have the same one in the same order. */
 export function fingerprint(list) {
@@ -81,7 +81,7 @@ const record = (fields) => {
   const rows = Object.entries(fields).map(([name, k]) => ({ name, ...k })), bits = rows.reduce((n, k) => n + k.bits * (k.times || 1), 0);
   return { rows, bits, chars: Math.ceil(bits / 6) };
 };
-export const PLACE = 13, FOES = 255, EXITS = 9, SEATS = 4;       // bits for a pixel of 256 tiles; enemies in a whole raid; exits; people
+export const PLACE = 14, FOES = 255, EXITS = 9, SEATS = 4;       // bits for a pixel of 512 tiles; enemies in a whole raid; exits; people
 const foe = nth(8, FOES), exit = nth(4, EXITS);
 
 /** `p`: where I am and what I do, on every message, with my own clock (18 bits: 43 minutes) to which everything else in it refers. */
@@ -125,6 +125,10 @@ const TYPES = Object.entries({
   help: { who: num(2) },                                                         // the seat he helps up
   call: { kind: num(4), ...place },
   out: { how: word(2, 'left', 'dead', 'exit'), exit },
+  // One contact, never a change in somebody's HP. Only the host settles it, sends the receipt and starts floor attacks.
+  round: { foe: must(foe), shot: num(16), gun: num(1), ammo: num(13), count: num(5), dmg: num(10, .25), flags: num(3), ...place, tx: num(PLACE), ty: num(PLACE) },
+  wound: { foe: must(foe), by: num(2), shot: num(16), dmg: num(12, .25), count: num(5), zone: num(2), flags: num(3) },
+  wave: { n: num(2), rage: flag, ...place },
 }).map(([type, fields]) => ({ type, ...record(fields) }));
 const TYPE = new Map(TYPES.map((r, i) => [r.type, i]));
 export const EVENT_TYPES = TYPES.map((r) => r.type);
@@ -132,19 +136,22 @@ export const EVENT_TYPES = TYPES.map((r) => r.type);
 /** `w`: the world, from its host only, and everything in it as it is, not as it changes: whoever missed something is right again. t is the clock of
  *  the raid. foes and later: see packWorld. The limits are those of the widest maps: 8 doors, 4 switches, 9 exits, 64 locks. */
 const WORLD = record({
-  t: clock(18), count: num(8), later: num(8), doors: row(8, flag), switches: row(4, flag), exits: row(EXITS, num(2)), locks: row(64, flag),
+  t: clock(18), count: num(8), later: num(8), precise: flag, doors: row(8, flag), switches: row(4, flag), exits: row(EXITS, num(2)), locks: row(64, flag),
   supply: num(4), sx: num(8), sy: num(8), tide: num(2), signal: num(3), signalT: num(7),
 });
-const FOE = record({
-  x: num(PLACE), y: num(PLACE), aim: turn(7), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), alert: num(2),
-  act: word(3, '', 'reload', 'heal', 'throw', 'search', 'radio', 'exit'), hp: share(5), target: nth(3, SEATS + 1), gun: num(1), lamp: flag, laser: flag,
+// Small worlds still pay for only 13 bits per coordinate. The extra two bits per person are needed in the eastern and southern sectors.
+// A five-bit health bar would give a head more than 150 HP back on a change of host.
+const figure = (bits, hp = 5) => record({
+  x: num(bits), y: num(bits), aim: turn(7), gait: word(2, 'stand', 'sneak', 'walk', 'sprint'), alert: num(2),
+  act: word(3, '', 'reload', 'heal', 'throw', 'search', 'radio', 'exit'), hp: share(hp), target: nth(3, SEATS + 1), gun: num(1), lamp: flag, laser: flag,
 });
+const FOE = figure(13), WIDE = figure(PLACE), FINE = figure(PLACE, 13), FINE_MAX = 96;
 const KIND = 3;                                                  // bits for what sort of enemy somebody is who came later
 
-/** The longest these can be. With everybody alive whom a raid can hold (255), the most shots and the longest call sign a message comes to 3,000 bytes:
- *  there is always room for a thousand bytes of events, and enemies need not take turns. */
+/** The longest these can be. With everybody alive whom a raid can hold (255), the most shots and the longest call sign even a wide map
+ *  leaves over 900 bytes for events, so enemies need not take turns. */
 const OWN = 31, OTHER = 63;                                      // so many shots at most, of my own and of enemies
-const WORLD_MOST = Math.ceil((WORLD.bits + FOES * (KIND + 1 + FOE.bits)) / 6), SHOTS_MOST = Math.ceil((SHOTS.bits + OWN * SHOT.bits + OTHER * FOE_SHOT.bits) / 6);
+const WORLD_MOST = Math.ceil((WORLD.bits + 1 + FOES * (KIND + 1 + WIDE.bits)) / 6), SHOTS_MOST = Math.ceil((SHOTS.bits + OWN * SHOT.bits + OTHER * FOE_SHOT.bits) / 6);
 
 // ------------------------------------------------------------------ writing
 const ABC = Uint8Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', (c) => c.charCodeAt(0));
@@ -189,10 +196,13 @@ const lives = (f) => f !== null && typeof f === 'object';
  *  later: of the last of them, who were not there at the start, what sort they are (0 … 7). */
 function packWorld(w) {
   const foes = (w.foes || []).slice(0, FOES), later = (w.later || []).slice(0, foes.length);
-  start(); putRecord(WORLD, { ...w, count: foes.length, later: later.length });
+  const precise = !!w.precise && foes.length <= FINE_MAX;
+  start(); putRecord(WORLD, { ...w, count: foes.length, later: later.length, precise });
+  const wide = precise || foes.some(f => lives(f) && (f.x >= 8191.5 || f.y >= 8191.5));
+  put(+wide, 1);
   for (const k of later) put(k & 7, KIND);
   for (const f of foes) if (lives(f)) put(1, 1); else put(f === 'dead' ? 1 : 0, 2);
-  for (const f of foes) if (lives(f)) putRecord(FOE, f);
+  for (const f of foes) if (lives(f)) putRecord(precise ? FINE : wide ? WIDE : FOE, f);
   return end();
 }
 
@@ -254,10 +264,11 @@ function readWorld(text) {
   const r = open(text, WORLD_MOST);
   if (!r) return null;
   const { count, later: n, ...w } = getRecord(r, WORLD), later = [], foes = [];
-  if (r.bad || n > count) return null;
+  const wide = r.get(1), rec = w.precise ? FINE : wide ? WIDE : FOE;
+  if (r.bad || n > count || (w.precise && (!wide || count > FINE_MAX))) return null;
   for (let i = 0; i < n; i++) later.push(r.get(KIND));
   for (let i = 0; i < count; i++) foes.push(r.get(1) ? undefined : r.get(1) ? 'dead' : null);
-  for (let i = 0; i < count && !r.bad; i++) if (foes[i] === undefined) foes[i] = getRecord(r, FOE);
+  for (let i = 0; i < count && !r.bad; i++) if (foes[i] === undefined) foes[i] = getRecord(r, rec);
   return r.done ? { ...w, later, foes } : null;
 }
 

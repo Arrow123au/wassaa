@@ -9,11 +9,12 @@ import { NOISE, TILE } from '../config.js';
 import { emit, on } from '../core/events.js';
 import { clamp } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS } from '../data/maps.js';
+import { ATOLL, takePass } from '../game/atoll.js';
 import { settleBody } from '../game/care.js';
 import { gunDef, partFits } from '../game/gun.js';
 import { def, newItem } from '../game/itemutil.js';
-import { slotAccepts } from '../game/profile.js';
+import { beginRaid, slotAccepts } from '../game/profile.js';
 import { FX_CAP } from '../raid/body.js';
 import { Raid } from '../raid/raid.js';
 import { inSignalRange } from '../raid/signal.js';
@@ -22,6 +23,7 @@ import { handTrait } from '../raid/traits.js';
 import { idOf, numberOf, throwNumber, throwOf } from './catalog.js';
 import { SEATS, cleanName, decode } from './codec.js';
 import { World, packWorld } from './coworld.js';
+import { Squad } from './squad.js';
 import { Link, TOP } from './link.js';
 
 /** px that a figure may be moved in a frame of dt s to where it should be: more than anybody can run, but not so many at once that it looks like a jump. */
@@ -43,9 +45,9 @@ const NOISES = [['loot', NOISE.search], ['force', NOISE.force], ['reload', NOISE
 const ARM = { arms: 0, toss: FX_CAP.toss[1] };                   // nobody throws farther than with this one
 
 // ------------------------------------------------------------------ the raid that a room has agreed on
-const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(MAPS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 31;
+const realPlace = (map, seed) => typeof map === 'string' && Object.hasOwn(DESTINATIONS, map) && Number.isInteger(seed) && seed > 0 && seed < 2 ** 31;
 /** Can this be begun? Map, seed and seats have come over the line. */
-export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room && Array.isArray(seats) && seats.length > 1 && seats.length <= SEATS && new Set(seats).size === seats.length
+export const canBegin = ({ room, seats, me, raid, map, seed, trial } = {}) => (map !== ATOLL || trial === false) && !!room && Array.isArray(seats) && seats.length > 1 && seats.length <= SEATS && new Set(seats).size === seats.length
   && seats.every((s) => !!s && typeof s === 'string') && Number.isInteger(me) && !!seats[me] && Number.isInteger(raid) && raid >= 0 && raid < 64 && realPlace(map, seed);
 
 /**
@@ -54,11 +56,22 @@ export const canBegin = ({ room, seats, me, raid, map, seed } = {}) => !!room &&
  * the raid asks them how to aim. Nobody has to limp through a trial, and no job counts there. more: what else Raid takes.
  */
 export function partyRaid(profile, { map, seed, party, seat = 0, trial = false }, more = {}) {
-  if (!realPlace(map, seed) || !(party > 1 && party <= SEATS)) return null;
+  if (!realPlace(map, seed) || !(party > 1 && party <= SEATS) || (map === ATOLL && trial)) return null;
   const p = structuredClone(profile);
   p.inRaid = p.rumor = null; delete p.flags.dive; p.settings = profile.settings;
   if (trial) { p.body = null; p.tasks = {}; } else settleBody(p);
-  return new Raid({ ...more, mapDef: MAPS[map], seed, inv: p.loadout, profile: p, party, seat, trial: !!trial });
+  return new Raid({ ...more, mapDef: DESTINATIONS[map], seed, inv: p.loadout, profile: p, party, seat, trial: !!trial });
+}
+
+/** Build a real departure on a staged copy. Publish only once the room and raid both exist.
+ * The maker is always in seat 0 for the crossing. The other seats launch only after seeing that seat playing. */
+export function crossingRaid(profile, go, quiet) {
+  if (go.map !== ATOLL || !canBegin(go) || profile.inRaid || profile.flags.tutorial) return null;
+  const p = structuredClone(profile);
+  if (go.me === 0 && !takePass(p)) return null;
+  beginRaid(p);
+  p.inRaid.map = ATOLL;
+  return new Raid({ mapDef: ATOLL, seed: go.seed, inv: p.loadout, profile: p, party: go.seats.length, seat: go.me, quiet });
 }
 
 // ------------------------------------------------------------------ what goes out
@@ -119,11 +132,13 @@ export class CoRaid {
     const { link } = this;
     this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me });
     if (raid.world === 'shown') this.world.follow();
+    if (raid.stations && !raid.trial) raid.squad = new Squad(raid, link);
   }
 
   // ---------------------------------------------------------------- speaking
   shot(ang) {
-    this.link.shoot(ang);
+    const no = this.link.shoot(ang);
+    this.raid.squad?.fired(no);
     if (this.fired) return;
     this.fired = true;
     if (this.raid.trial) emit('toast', { msg: '試し歩きでは、撃っても効かない', kind: 'tip' });
@@ -165,13 +180,14 @@ export class CoRaid {
     const { seat, others, now } = this.link, plays = ({ last: s, heard }) => !!s && (s.life === 'up' || s.life === 'down') && s.act !== 'away' && now - heard < SILENT;
     return !seat.leads || this.alone || !others.some(plays);
   }
-  stop() { this.link.stop(); this.world?.end(); for (const off of this.offs ?? []) off(); this.raid.overheard = null; }
+  stop() { this.raid.squad?.stop(); this.link.stop(); this.world?.end(); for (const off of this.offs ?? []) off(); this.raid.overheard = null; }
 
   // ---------------------------------------------------------------- once a frame, before the raid is updated
   frame(dt) {
     const { raid, link } = this;
     if (this.date() - this.day > NAP && !this.away) this.hide(false);
     for (const o of this.others) if (o.n < WARM) this.warm(o);
+    raid.squad?.flush();
     const news = link.frame(), now = link.now;
     if (now - this.before > 1) this.listen(now);
     for (const e of news) if (e.type === 'role') this.role(e.state);
@@ -292,6 +308,7 @@ export class CoRaid {
   /** Something that one of them has done. Each thing comes once, in the moment in which he is shown doing it; ago: s that it is late. */
   happened(e) {
     const { raid } = this, o = this.others.find((x) => x.a.seat === e.seat), can = !!o && inRaid(o) && !o.a.down && !o.a.away;
+    if (raid.squad && raid.squad.hear(e, can ? o.a : null)) return;
     if (e.type === 'shot') { if (can && e.ago < VOLLEY && o.a.showShot(raid, e.aim)) o.spent = o.m.state; }
     else if (e.type === 'noise') { const k = NOISES[e.kind]; if (can && k && e.ago < BYGONE) raid.emitNoise(o.a.x, o.a.y, Math.min(e.r, k[1]), k[0], o.a); }
     else if (e.type === 'toss' && e.foe === null) { if (can && e.ago < BYGONE) this.thrown(o, e); }

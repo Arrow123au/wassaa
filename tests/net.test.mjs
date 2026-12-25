@@ -21,11 +21,11 @@ import { simulate, fullest, bytes, cost, pct } from '../tools/netsim.mjs';
 // ------------------------------------------------------------------ the records
 const PI = Math.PI, T18 = 2 ** 18 - 1, GAITS = ['stand', 'sneak', 'walk', 'sprint'], bool = [false, true];
 const span = (from, to, step = 1, up = false) => ({ from, to, step, up }), or = (...o) => o;
-const place = { x: span(0, 8191), y: span(0, 8191) }, foe = span(0, 254), foeOrNone = or(null, foe), seatOrNone = or(null, 0, 1, 2, 3), target = or(null, 0, 1, 2, 3, 4), exit = span(0, 8);
+const place = { x: span(0, 16383), y: span(0, 16383) }, foe = span(0, 254), foeOrNone = or(null, foe), seatOrNone = or(null, 0, 1, 2, 3), target = or(null, 0, 1, 2, 3, 4), exit = span(0, 8);
 /** What may come out of every record, written down here once more and on purpose not taken from codec.js: a mistake there must not confirm itself. */
 const MAY = {
   me: {
-    at: span(0, T18), x: span(0, 8191.5, 0.5), y: span(0, 8191.5, 0.5), face: span(-PI, PI, PI / 128), aim: span(-PI, PI, PI / 256), gait: GAITS, hp: span(0, 1, 1 / 63, true),
+    at: span(0, T18), x: span(0, 16383.5, 0.5), y: span(0, 16383.5, 0.5), face: span(-PI, PI, PI / 128), aim: span(-PI, PI, PI / 256), gait: GAITS, hp: span(0, 1, 1 / 63, true),
     life: ['up', 'down', 'dead', 'out'], act: ['', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'], gun: span(0, 3), lamp: span(0, 3), laser: bool, bleed: bool, exit: or(null, exit),
   },
   look: { gun0: span(0, 8191), gun1: span(0, 8191), quiet0: bool, quiet1: bool, armor: span(0, 7), helmet: span(0, 7), pack: span(0, 3), skill: span(0, 3), loud: span(0, 1.55, 0.05), seen: span(0, 1.55, 0.05) },
@@ -36,11 +36,14 @@ const MAY = {
   hit: { foe, dmg: span(0, 255), part: span(0, 7), flags: span(0, 7) },
   door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3) }, pay: { exit }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
   died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), ...place },
-  toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 8191), ty: span(0, 8191), fuse: span(0, 12.75, 0.05) },
+  toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 16383), ty: span(0, 16383), fuse: span(0, 12.75, 0.05) },
   noise: { kind: span(0, 15), r: span(0, 2016, 32) }, voice: { foe, line: span(0, 15) }, help: { who: span(0, 3) }, call: { kind: span(0, 15), ...place },
   out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) },
+  round: { foe, shot: span(0, 65535), gun: span(0, 1), ammo: span(0, 8191), count: span(0, 31), dmg: span(0, 255.75, .25), flags: span(0, 7), ...place, tx: span(0, 16383), ty: span(0, 16383) },
+  wound: { foe, by: span(0, 3), shot: span(0, 65535), dmg: span(0, 1023.75, .25), count: span(0, 31), zone: span(0, 3), flags: span(0, 7) },
+  wave: { n: span(0, 3), rage: bool, ...place },
   world: {
-    t: span(0, T18), doors: Array(8).fill(bool), switches: Array(4).fill(bool), exits: Array(9).fill(span(0, 3)), locks: Array(64).fill(bool),
+    t: span(0, T18), precise: bool, doors: Array(8).fill(bool), switches: Array(4).fill(bool), exits: Array(9).fill(span(0, 3)), locks: Array(64).fill(bool),
     supply: span(0, 15), sx: span(0, 255), sy: span(0, 255), tide: span(0, 3), signal: span(0, 7), signalT: span(0, 127),
   },
   foe: {
@@ -51,6 +54,8 @@ const MAY = {
 const EVENT_AT = span(0, 4095);
 /** What a broken field may be besides: null, but only where nth or a word can miss. */
 const ORNULL = new Set(['exit', 'by', 'foe', 'target', 'act', 'how']);
+
+MAY.fine = { ...MAY.foe, hp: span(0, 1, 1 / 8191, true) };
 
 /** Is v something that `may` says? */
 function fits(may, v) {
@@ -88,7 +93,8 @@ function checkMessage(d) {
   if (d.world) {
     assert.ok(d.world.foes.length <= 255 && d.world.later.length <= d.world.foes.length);
     for (const k of d.world.later) assert.ok(fits(span(0, 7), k));
-    for (const f of d.world.foes) if (f !== null && f !== 'dead') checkRecord('foe', f, true);
+    if (d.world.precise) assert.ok(d.world.foes.length <= 96);
+    for (const f of d.world.foes) if (f !== null && f !== 'dead') checkRecord(d.world.precise ? 'fine' : 'foe', f, true);
   }
 }
 
@@ -136,7 +142,7 @@ test('what is written comes back: every field at its limits and in between', () 
     o.events.list.forEach((x, k) => { const y = d.events.list[k]; seen.add(x.type); assert.equal(y.type, x.type); assert.equal(y.at, x.at); same(x.type, x, y); });
     if (!o.world) { assert.equal(sent.w, null); assert.equal(d.world, null); continue; }
     same('world', o.world, d.world); assert.deepEqual(d.world.later, o.world.later); assert.equal(d.world.foes.length, o.world.foes.length);
-    o.world.foes.forEach((f, k) => { if (f && f !== 'dead') same('foe', f, d.world.foes[k]); else assert.equal(d.world.foes[k], f); });
+    o.world.foes.forEach((f, k) => { if (f && f !== 'dead') same(d.world.precise ? 'fine' : 'foe', f, d.world.foes[k]); else assert.equal(d.world.foes[k], f); });
   }
   assert.deepEqual([...seen].sort(), [...EVENT_TYPES].sort(), 'every kind of event was among them');
   for (const type of EVENT_TYPES) assert.ok(MAY[type], type + ' is known here');
@@ -147,7 +153,7 @@ test('what is out of range becomes the nearest that can be said, never something
     me: { at: 2 ** 18 + 5, x: -40, y: 1e9, face: 7, aim: -100, gait: 'flying', hp: 0.0001, life: undefined, act: 'dancing', gun: NaN, lamp: Infinity, exit: 9 }, look: null,
     shots: { own: Array.from({ length: 40 }, (_, i) => ({ age: 60 - i, aim: 0 })), foes: null }, events: { first: 7, list: [{ type: 'hit', at: 4096 + 3, foe: 255, dmg: 900 }, { type: 'switch', at: 1, n: 3 }] },
   }));
-  assert.deepEqual([d.me.at, d.me.x, d.me.y, d.me.gait, d.me.life, d.me.act, d.me.gun, d.me.lamp, d.me.exit], [5, 0, 8191.5, 'stand', 'up', '', 0, 3, null]);
+  assert.deepEqual([d.me.at, d.me.x, d.me.y, d.me.gait, d.me.life, d.me.act, d.me.gun, d.me.lamp, d.me.exit], [5, 0, 16383.5, 'stand', 'up', '', 0, 3, null]);
   assert.ok(d.me.hp > 0 && d.me.hp < 0.02, 'who has a little left is not shown with nothing');
   assert.ok(Math.abs(d.me.face - (7 - 2 * PI)) < 0.02 && Math.abs(Math.sin(d.me.aim - -100)) < 0.01, 'a direction goes round');
   assert.equal(d.look.gun0, 0); assert.equal(d.shots.own.length, 31); assert.equal(d.shots.own[30].age, 21, 'the newest shots stay');
@@ -197,6 +203,17 @@ test('the longest message a raid can need fits, and its size is counted right', 
   // The table of the design: 30 alive of 45, as it was measured there, and the busiest second.
   const usual = bytes(encode({ ...full, events: {}, shots: {}, world: { ...full.world, later: [], foes: full.world.foes.slice(0, 45).map((f, i) => (i < 30 ? f : 'dead')) } }));
   assert.ok(usual < 460, usual + ' bytes in an ordinary moment');
+  const wide = { ...full, world: { ...full.world, foes: full.world.foes.map(f => ({ ...f, x: 16383, y: 16382 })) } };
+  assert.ok(bytes(encode({ ...wide, events: {} })) < 3100);
+  assert.ok(bytes(encode(wide)) <= LIMIT);
+  wide.world.precise = true;
+  assert.equal(decode(encode(wide)).world.precise, false);
+  const watch = { ...wide, world: { ...wide.world, foes: wide.world.foes.slice(0, 96).map(f => ({ ...f, hp: 5900 / 6000 })) } };
+  const heads = decode(encode(watch)).world;
+  assert.equal(heads.precise, true);
+  assert.ok(heads.foes.every(f => f.hp * 6000 >= 5900 && f.hp * 6000 < 5901));
+  assert.ok(bytes(encode(watch)) <= LIMIT);
+  assert.ok(decode(encode(wide)).world.foes.every(f => f.x === 16383 && f.y === 16382));
 });
 
 test('the game of today fits into the records', () => {            // if not: widen the field in codec.js, raise PROTOCOL, and look what that makes of the longest message
