@@ -832,7 +832,7 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
 - Save sync (`js/core/save.js`): every `save()` stamps a version `{rev, wid}` (wid = page session). The cloud doc is
   overwritten only while it still holds the version the profile descends from (`profile.sync.cloud`); the cloud
   listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
-  runs (also a raid still running elsewhere, < 25 min), and otherwise the player picks a copy in a dialog
+  runs (also a raid still running elsewhere, < 25 min on ordinary maps or < 30 min at the atoll), and otherwise the player picks a copy in a dialog
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. A cloud copy that another tab of this device put there is no other progress: the list of versions this one goes on from
   (`sync.past`, SYSTEMS §11.1) tells. Tabs: `flush()` only rewrites a version this page made itself; `storage` events keep idle tabs in sync; two tabs that both went on, and
@@ -1294,7 +1294,7 @@ a hand-in, reloading and the chapter filters. The full gallery uses a separate f
 - `js/game/atoll.js` finds one usable `key_atoll` in a carried grid (including the pouch) or in storage, including
   nested bags. `depart(profile)` returns `null` for an unfunded or repeated crossing. Remove the ticket before
   `beginRaid` copies the loadout. Save the staged raid only after successful construction. The optional marker
-  `inRaid.map = 'atoll'` keeps a 25-minute raid live for the other device for 30 minutes. All other maps keep 20 minutes.
+  `inRaid.map = 'atoll'` keeps a 25-minute raid live for the other device for 30 minutes. All four ordinary maps keep the 25-minute window of BETA 1.4.
 - `tools/mapgen_atoll.mjs` writes `js/data/map_atoll.js` deterministically. The four stations are connected by
   two crossings on each side of the perimeter and by the central berth. Spawn at one of eight inlets.
   `tools/mapcheck.mjs` checks the whole floor and paths from each entry to each station and the bell.

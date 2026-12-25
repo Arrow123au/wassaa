@@ -84,9 +84,12 @@ const TWIN = 400, SPOT = 48;                                     // ms and px: s
  */
 export function noTwin(e) {
   if (!e.detail) return;                                         // a key or a script; the ring has a pause of its own (padnav.js)
+  // A busy browser can spend the whole interval before the first tap reaches us. Count from dismissal,
+  // and use the time of the next tap even if its own delivery is also late. Keep epoch-based stamps intact.
+  const closed = Math.max(performance.now(), e.timeStamp);
   const off = () => removeEventListener('click', eat, true), eat = (b) => {
     if (!b.detail) return;
-    if (b.timeStamp - e.timeStamp > TWIN || Math.hypot(b.clientX - e.clientX, b.clientY - e.clientY) > SPOT) { off(); return; }      // he has gone on to something else
+    if (b.timeStamp - closed > TWIN || Math.hypot(b.clientX - e.clientX, b.clientY - e.clientY) > SPOT) { off(); return; }      // he has gone on to something else
     b.preventDefault(); b.stopImmediatePropagation();
   };
   addEventListener('click', eat, true);

@@ -145,6 +145,24 @@ async function cross(width, height) {
     await choose(); await press(page.getByText('やめる', { exact: true }).last());
     assert.equal(await own('key_atoll'), 1);
     assert.equal(await ev(() => !!window.__fog.G.raid), false);
+    if (width === 390) {
+      stage = 'a delayed cancellation never taps through to deploy';
+      await choose();
+      assert.ok(await ev(() => {
+        const cancel = document.querySelector('#modal .dlg-row button'), go = document.querySelector('.dp-go');
+        const options = { detail: 1, bubbles: true, cancelable: true, clientX: 124, clientY: 422 };
+        const queued = new MouseEvent('click', options);
+        // The first tap waited a second to reach the dialog. The next lands where it was just closed.
+        Object.defineProperty(queued, 'timeStamp', { value: performance.now() - 1000 });
+        cancel.dispatchEvent(queued);
+        const again = new MouseEvent('click', options);
+        go.dispatchEvent(again);
+        return again.defaultPrevented && !document.querySelector('#modal.on');
+      }));
+      assert.equal(await own('key_atoll'), 1);
+      assert.equal(await ev(() => !!window.__fog.G.raid), false);
+    }
+    stage = 'confirmed crossing';
     await choose(); await press(page.getByText('1枚使って出撃', { exact: true }));
     await has(() => window.__fog.G.raid?.stations?.length === 4);
     assert.equal(await own('key_atoll'), 0);
@@ -222,6 +240,20 @@ async function cross(width, height) {
     });
     await press(page.getByText('1枚使って出撃', { exact: true }));
     await has(() => !!window.__fog.G.raid?.stations);
+    if (width === 390) {
+      stage = 'a second tab cannot repeat the crossing';
+      const peer = await page.context().newPage();
+      try {
+        await peer.goto(page.url());
+        await peer.waitForSelector('#modal .dlg-away', { timeout: 12000 });
+        assert.deepEqual(await peer.evaluate(async () => {
+          const { G, App } = window.__fog, { passCount } = await import('./js/game/atoll.js');
+          return [G.profile.inRaid?.map, passCount(G.profile), await App.startRaid({ skipChecks: true }), !!G.raid];
+        }), ['atoll', 0, false, false]);
+        assert.equal(await ev(() => window.__fog.G.raid?.map.id), 'atoll');
+      } finally { await peer.close(); }
+    }
+    stage = 'interrupted crossing';
     await page.reload(); await ready();
     assert.equal(await own('key_atoll'), 0); assert.equal(await own('relic_chain'), 1);
     assert.deepEqual(errors, []);
