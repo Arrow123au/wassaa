@@ -220,16 +220,25 @@ const parts = {
       check(r[0] && r[1] === false && r[2] === word && after[0] === before[0] && after[1] === before[1], name + ': 「' + word + '」, and nothing has changed', [r, after[0] === before[0], after[1] === before[1]]);
     };
     const own = await person('plain', { prof: PROG }), a = await open(own), b = await open(own);
-    await a.pg.bringToFront(); await a.evaluate(() => { window.__fog.App.startRaid({ skipChecks: true }); }); await until(a, () => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid', null, 30000); await a.evaluate(() => window.__fog.god(true));
-    await use(a, 'in a raid', 'レイド中は使えない');
-    await until(b, () => /別のタブでレイド中/.test(document.getElementById('modal').textContent)); await use(b, 'a raid in another tab', '別のタブでレイド中。終わってから、もう一度使う');
-    // that tab falls asleep, this one goes on (「ここで続ける」) and takes the progress of a code: the raid over there was cut off all the same, whatever has been saved since
-    await a.evaluate(() => { window.__asleep = true; });
-    await tap(b, '#modal .btn.primary'); await until(b, () => window.__fog.G.screen === 'hub' && !window.__fog.G.profile.inRaid && !document.querySelector('#modal.on')); await b.waitForTimeout(400);
-    const took = await b.evaluate(async (code) => { const { readCopy } = await import('./js/core/copy.js'); return window.__fog.App.restoreSave(readCopy(code).p); }, CODE);
-    const slept = await a.evaluate(() => window.__fog.G.raid?.state); await a.evaluate(() => { window.__asleep = false; document.dispatchEvent(new Event('visibilitychange')); });
-    const woke = await until(a, () => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && window.__fog.G.profile.stats.raids === 40, null, 6000); await wait(600);
-    check(took && slept === 'play' && woke && !(await modal(a)) && !(await modal(b)), 'a tab that slept in a raid while another one went on and used a code: its raid is over, it shows the same progress, and nobody is asked', [took, slept, woke, await now(a), await modal(a), await modal(b)]);
+    const sets = async () => {
+      await a.pg.bringToFront(); await a.evaluate(() => { window.__fog.App.startRaid({ skipChecks: true }); }); await until(a, () => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid', null, 30000); await a.evaluate(() => window.__fog.god(true));
+      await until(b, () => /別のタブでレイド中/.test(document.getElementById('modal').textContent));
+    };
+    await sets(); await use(a, 'in a raid', 'レイド中は使えない'); await use(b, 'a raid in another tab', '別のタブでレイド中。終わってから、もう一度使う');
+    // that tab falls asleep, this one goes on (「ここで続ける」) and takes the progress of a code, or begins anew: the raid over there was cut off all the same, whatever has been saved since
+    const over = async (name, does, raids) => {
+      await a.evaluate(() => { window.__asleep = true; });
+      await tap(b, '#modal .btn.primary'); await until(b, () => window.__fog.G.screen === 'hub' && !window.__fog.G.profile.inRaid && !document.querySelector('#modal.on')); await b.waitForTimeout(400);
+      const took = await does();
+      const slept = await a.evaluate(() => window.__fog.G.raid?.state); await a.evaluate(() => { window.__asleep = false; document.dispatchEvent(new Event('visibilitychange')); });
+      const woke = await until(a, (n) => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && window.__fog.G.profile.stats.raids === n, raids, 6000); await wait(600);
+      check(took && slept === 'play' && woke && !(await modal(a)) && !(await modal(b)), 'a tab that slept in a raid while another one went on and ' + name + ': its raid is over, it shows the same progress, and nobody is asked', [took, slept, woke, await now(a), await modal(a), await modal(b)]);
+    };
+    await over('used a code', () => b.evaluate(async (code) => { const { readCopy } = await import('./js/core/copy.js'); return window.__fog.App.restoreSave(readCopy(code).p); }, CODE), 40);
+    await sets(); await over('began anew', async () => {
+      b.evaluate(() => { window.__fog.App.resetSave(); }); await until(b, () => /初期化しますか/.test(document.getElementById('modal').textContent)); await wait(450);
+      await tap(b, '#modal button:text-is("初期化する")'); return until(b, () => window.__fog.G.profile.stats.raids === 0);
+    }, 0);
     await own.close();
 
     const slow = world(docOf(PROG)); slow.delay = 9000;

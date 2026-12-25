@@ -696,6 +696,7 @@ function wireApp() {
       // a deliberate reset is a new version of the same save: it replaces the cloud copy and other devices follow it
       np.rev = (old && old.rev) | 0;
       np.sync = old && old.sync;
+      if (old && old.cut) np.cut = old.cut;      // as in restoreSave: a tab that slept in a raid learns that it is over
       np.resetAt = Date.now();
       np.fresh = false;
       G.profile = np;
