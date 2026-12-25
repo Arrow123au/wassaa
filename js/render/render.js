@@ -44,8 +44,8 @@ import * as SP from './sprites.js';
 import { laserOf, muzzleOf, setFigureScale, forgetFigures, SEATS } from './folk.js';
 import { drawRailcar, drawTug } from './refinery.js';
 import { drawBarge, drawCarrier, drawRaft, paintCraneTop, craneClearance } from './shipyard.js';
-import { cageAloft, drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
-import { drawBoat } from './port.js';
+import { cageAloft, cageAt, drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
+import { drawBoat, drawTrain } from './port.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
@@ -1264,6 +1264,7 @@ function drawWorld(raid, map, p, t) {
     if (ex?.id === 'gondola' && map.def?.cable && !cageAloft(ex, t)) drawGondola(g, map.def.cable, ex, t, TILE, inView);
     if (ex?.id === 'cove_boat' || ex?.id === 'pilot_boat' || ex?.id === 'signal_boat') drawCapeBoat(g, ex, t, TILE, inView);
     if (ex?.id === 'power_barge' || ex?.id === 'redlight_boat') drawBoat(g, ex, t, TILE, inView);
+    if (ex?.id === 'train') drawTrain(g, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
     ex.active = ex === exing;
     if (ex.known === false) {
@@ -1326,7 +1327,7 @@ function drawWorld(raid, map, p, t) {
     else if (a.warm) HZ.drawWarm(g, a, t); else SP.drawActor(g, a, t);
   }
   if (!p.dead && typeof SP.drawActor === 'function') SP.drawActor(g, p, t);
-  if (map.def?.cable) for (let k = 0; k < exs.length; k++) if (exs[k]?.id === 'gondola' && cageAloft(exs[k], t)) drawGondola(g, map.def.cable, exs[k], t, TILE, inView);   // hangs above everybody
+  if (map.def?.cable) for (let k = 0; k < exs.length; k++) if (exs[k]?.id === 'gondola' && cageAloft(exs[k], t)) drawCage(g, map.def.cable, exs[k], t, acts, p);
   // hit flash on enemies (sprites also swap to a flash palette)
   let ring = false;
   for (let k = 0; k < acts.length; k++) {
@@ -1343,6 +1344,23 @@ function drawWorld(raid, map, p, t) {
   if (map.def?.crane) drawOverhead(g, map.def.crane, acts, p);
   if (pf) profMark(pf, 6);
   try { FX.drawAir(g); } catch (e) { /* visual only */ }
+}
+
+/** The cage on its way over the other shore hangs above everybody. With somebody right under it (whom the player sees) it is seen through, so that nobody is lost from sight. */
+let cageCv = null;
+function drawCage(g, cable, ex, t, acts, p) {
+  const c = cageAt(cable, ex, t, TILE), R = 76;
+  if (!inView(c.x, c.y, R)) return;
+  let d = 9;                                                                       // how near is the nearest: 1 = his middle is at its rim
+  for (let k = 0; k < acts.length; k++) { const a = acts[k]; if (a && !a.dead && (a === p || a.seenByPlayer)) d = Math.min(d, Math.max(Math.abs(a.x - c.x) / 27, Math.abs(a.y - c.y) / 35)); }
+  const thin = 1 - clamp((d - 1.3) / 0.6, 0, 1);
+  if (!thin) return drawGondola(g, cable, ex, t, TILE, inView);
+  const px = Math.ceil(2 * R * S);
+  if (!cageCv) cageCv = makeCanvas(px, px); else if (cageCv.width !== px) cageCv.width = cageCv.height = px;
+  const f = cageCv.getContext('2d');
+  f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, px, px); f.setTransform(S, 0, 0, S, (R - c.x) * S, (R - c.y) * S);
+  drawGondola(f, cable, ex, t, TILE, inView);
+  g.globalAlpha = 1 - 0.62 * thin; g.drawImage(cageCv, c.x - R, c.y - R, px / S, px / S); g.globalAlpha = 1;
 }
 
 const DOWN_R = 34;                                        // px of the world: that ring where somebody lies on the ground

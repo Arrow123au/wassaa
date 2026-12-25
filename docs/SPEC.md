@@ -331,7 +331,7 @@ of the original records with `tests/fixtures/core_<id>.json`. Each opening on it
 with the vault closed. Keep the original generator seed and use a separate stream per new district in `tools/mapwide.mjs`.
 The port keeps its original 120×90 area in the northwest. A full raid lasts 900 seconds, with 81–105 loose items, a cap of 38 strays
 (as many per floor tile at the start as before), 3–5 strays per wave and five rivals. 沖の渡し場 is always open. 赤灯台の舟 opens with probability 0.5. 東検問所 costs 4,000 CR.
-The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds. A vessel that is not always there is no `decal`: `drawBoat`
+The 給電盤 at 東変電所 calls 電動艀 to 東の荷揚げ場 after 60 seconds. The box car beside the platform of 最終貨物便 opens its door and puts out a plank when the train takes people along (`drawTrain`). A vessel that is not always there is no `decal`: `drawBoat`
 (js/render/port.js, called by render.js like `drawTug`, `drawBarge` and `drawGondola`) brings the barge in from the sea once `openAt` is
 set, and shows the boat of 赤灯台 only in the raids in which its exit is open.
 
