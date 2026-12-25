@@ -23,12 +23,14 @@ import { newsDue, showNews } from './news.js';
 import { hideoutBadge } from './hideoutui.js';
 import { signalTitle } from './signals.js';
 import { watchRoom } from './room.js';
+import { readyInvite } from './inviteui.js';
+import { keepStore } from './homeui.js';
 
 const TABS = [['deploy', '出撃'], ['stash', '倉庫'], ['hideout', '隠れ家'], ['trade', '取引'], ['tasks', '依頼'], ['records', '記録'], ['settings', '設定']];
 const TAB_IDS = TABS.map((t) => t[0]);
 const TAB_TITLE = { deploy: '出撃準備', stash: '倉庫と装備', hideout: '隠れ家', trade: '取引', tasks: '依頼', records: '記録', settings: '設定' };
 const TAB_KEY = 'fogline.hubTab';
-const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'], none: ['保存できない', 'err'] };
+const CLOUD = { off: ['この端末に保存', 'off'], connecting: ['クラウド接続中', 'wait'], ok: ['クラウド同期済み', 'ok'], error: ['同期エラー', 'err'], none: ['保存できない', 'err'], brief: ['一時保存', 'warn'] };
 
 const R = { title: null, hub: null, result: null };
 let hub = null;                 // cached hub elements
@@ -55,7 +57,7 @@ function updateCloud() {
   const [label, cls] = CLOUD[st] || CLOUD.off;
   document.querySelectorAll('[data-cloud]').forEach((el) => {
     el.dataset.st = cls;
-    el.classList.toggle('lost', st === 'none');
+    el.classList.toggle('lost', st === 'none' || st === 'brief');
     el.title = label;
     const tx = el.querySelector('.cloud-tx');
     if (tx) setText(tx, label);
@@ -411,7 +413,7 @@ export const Screens = {
     if (name !== 'hub') unmountStash();
     if (name !== 'result') Result.leave();
     if (name === 'title') updateCloud();
-    else if (name === 'hub') { updateCloud(); safe(() => showHub(arg)); offerNews(); }
+    else if (name === 'hub') { updateCloud(); readyInvite(); keepStore(G.profile); safe(() => showHub(arg)); offerNews(); }
     else if (name === 'result') safe(() => Result.render(R.result, arg));
   },
 

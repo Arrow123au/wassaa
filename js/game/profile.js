@@ -80,6 +80,22 @@ export function newProfile() {
   return p;
 }
 
+/** A profile worth keeping: raids played, XP, credits changed, or a deliberate reset. Settings alone are not. */
+export function hasProgress(p) {
+  if (!p || typeof p !== 'object') return false;
+  if (p.resetAt) return true;
+  const raids = (p.stats && p.stats.raids) | 0;
+  return raids > 0 || (p.xp | 0) > 0 || (p.credits != null && p.credits !== ECON.startCredits);
+}
+
+/** A save in one line, to tell it from another. */
+export function saveLine(p) {
+  const d = new Date(p.savedAt || 0);
+  const when = p.savedAt ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : '—';
+  return 'Lv ' + (p.level || 1) + '（' + fmt(p.xp || 0) + ' XP）・' + fmt(p.credits || 0) + ' CR・出撃 ' + ((p.stats && p.stats.raids) | 0) + ' 回' +
+    (p.inRaid ? '・レイド中' : '') + '（' + when + ' 保存）';
+}
+
 // ------------------------------------------------------------------ old saves
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 const kind = (x) => (x === null || (typeof x === 'number' && !Number.isFinite(x)) ? 'none' : Array.isArray(x) ? 'list' : typeof x);

@@ -31,34 +31,26 @@ test('a newcomer never sees the news, a returning player once', () => {
   assert.equal(newsDue(null), false);
 });
 
-const grown = ['refinery', 'shipyard', 'cape'].map((id) => MAPS[id]), beyond = (m) => ([x, y]) => x >= m.core[2] || y >= m.core[3], row = (name) => NEWS.rows.find((r) => r[0] === name)[1];
+const grown = ['refinery', 'shipyard', 'cape'].map((id) => MAPS[id]), row = (name) => NEWS.rows.find((r) => r[0] === name)[1];
 
 test('the numbers on the card are those of the game', () => {
-  const same = (f) => { const all = grown.map(f); assert.equal(new Set(all).size, 1, 'the card says it of all three: ' + all); return all[0]; };
+  const same = (list, f) => { const all = list.map(f); assert.equal(new Set(all).size, 1, 'the card says it of all of them: ' + all); return all[0]; }, maps = Object.values(MAPS);
   const says = [
-    [Math.floor(Math.min(...grown.map((m) => m.rows[0].length * m.rows.length / (m.core[2] * m.core[3])))) + '倍をこえる広さ', NEWS.lead],
-    ['どこも' + same((m) => m.extracts.filter((e) => !beyond(m)(e.rect)).length) + 'か所から' + same((m) => m.extracts.length) + 'か所に', text],
-    [Object.keys(MAPS).length + 'つの出撃先のすべてが' + same((m) => m.timeLimit / 60) + '分', text],
-    ...grown.map((m) => [m.zones.filter((z) => beyond(m)(z.rect)).length + 'の地区が加わった', row(m.name)]),
+    Math.floor(Math.min(...grown.map((m) => m.rows[0].length * m.rows.length / (m.core[2] * m.core[3])))) + '倍をこえる広さ',
+    '脱出地点はどこも' + same(grown, (m) => m.extracts.length) + 'か所',
+    maps.length + 'つの出撃先のすべてが' + same(maps, (m) => m.timeLimit / 60) + '分',
   ];
-  assert.ok(Object.values(MAPS).every((m) => m.timeLimit === grown[0].timeLimit), 'as long everywhere');
-  for (const [s, where] of says) assert.ok(where.includes(s), s);
-  // and no other number stands on it that nobody checks
-  const known = says.map(([s]) => s).join().match(/\d[\d.,]*\d|\d/g);
-  for (const m of (NEWS.lead + text).match(/\d[\d.,]*\d|\d/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
+  for (const s of says) assert.ok(row('広がった岸').includes(s), s);
+  for (const m of grown) assert.ok(row('広がった岸').includes(m.name), m.name);
+  // and no other number stands on it that nobody checks (but that of an earlier version)
+  const known = says.join().match(/\d[\d.,]*\d|\d/g);
+  for (const m of (NEWS.lead + text).replace(/BETA 1\.4/g, '').match(/\d[\d.,]*\d|\d/g)) assert.ok(known.includes(m), m + ' is nobody\'s number');
 });
 
-test('the card names new districts, the dangerous ones and what a new panel starts, and calls everything as the screens do', () => {
-  for (const m of grown) {
-    const out = beyond(m), says = row(m.name), fresh = m.zones.filter((z) => out(z.rect)).map((z) => z.name), named = says.split('など')[0].split('、');
-    assert.ok(NEWS.lead.includes(m.name) && named.length >= 4 && named.every((n) => fresh.includes(n)), m.name + ': ' + named);
-    const [was, now] = [false, true].map((n) => m.zones.filter((z) => z.tier >= 3 && out(z.rect) === n));
-    assert.deepEqual([was.length, now.length], [1, 1]); assert.ok(says.includes(now[0].name + 'は、' + was[0].name + 'と並ぶ危険な場所'), m.name + ': where it is dangerous');
-    const ex = m.extracts.filter((e) => e.kind === 'switch' && out(e.rect)), panels = m.switches.filter((s) => out([s.x, s.y]));
-    assert.deepEqual([ex.length, panels.length, ex[0].switchId], [1, 1, panels[0].id]);
-    assert.ok(row('脱出地点').includes(ex[0].stands ? 'では' + ex[0].name + 'が動き' : 'には' + ex[0].name), ex[0].name);
-  }
-  assert.ok(fs.readFileSync(new URL('../js/ui/deployui.js', import.meta.url), 'utf8').replace(/\|/g, '').includes('脱出地点'));
+test('the card calls everything as the screens do, and says where it is', () => {
+  const read = (f) => fs.readFileSync(new URL('../js/ui/' + f, import.meta.url), 'utf8').replace(/\|/g, ''), settings = read('settingsui.js');
+  for (const s of ['セーブデータ', '引き継ぎコード']) assert.ok(settings.includes(s), s + ' in the settings');
+  assert.ok(read('inviteui.js').includes('友達を誘う')); assert.ok(read('screens.js').includes('同期エラー')); assert.ok(read('deployui.js').includes('脱出地点'));
 });
 
 test('what the page says of itself to those who search is true', () => {

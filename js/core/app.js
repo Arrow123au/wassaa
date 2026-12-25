@@ -24,6 +24,8 @@ export const App = {
   haptic: (pattern) => {},
   /** Reset the save (after confirm). */
   resetSave: () => {},
+  /** Put this progress (out of a 引き継ぎコード, js/core/copy.js) in the place of the one here. Returns whether that was possible; when not, it has been said why. */
+  restoreSave: (p) => false,
   /** One step back, as Escape and the back gesture of a phone do it (screens.js). Returns whether there was one. */
   back: () => false,
   /** Open the settings panel (implemented by screens.js, wired by main). */

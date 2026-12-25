@@ -366,7 +366,7 @@ function slide(el, by) {
 }
 
 /** The text field that is being written in: ○ leaves it (and puts the keyboard of a phone away) before it leaves anything else. */
-const writing = () => { const a = document.activeElement; return a && a.tagName === 'INPUT' && typed(a) && rootEl && rootEl.contains(a) ? a : null; };
+const writing = () => { const a = document.activeElement; return a && a.tagName === 'INPUT' && typed(a) && !a.readOnly && rootEl && rootEl.contains(a) ? a : null; };
 
 /** Press the thing in the ring as a finger would. */
 function press(el) {
@@ -601,7 +601,7 @@ function look(t) {
     if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
     twinT = again && !back ? t + (asked ? TWIN : SURPRISE) : 0;   // under a dialog that came by itself lies something he has not chosen, and the ring goes there all the same
     if (!shown) showBar(true);
-    first(again);
+    first(again && p !== dialog);                                   // a dialog after another one is a new one: it says itself where the ring starts
     if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring
   } else if (!(p.holds && p.holds())) {
     const a = document.activeElement;
@@ -662,7 +662,7 @@ export const PadNav = {
   usual() {
     if (writing()) return [[Pad.back, '入力を終える']];
     const l = [], sub = place && place.sub ? place.sub() : '';
-    if (cur) l.push(cur.type === 'range' ? ['dpadx', '調整'] : [Pad.ok, typed(cur) ? '入力' : '決定']);
+    if (cur) l.push(cur.type === 'range' ? ['dpadx', '調整'] : [Pad.ok, typed(cur) && !cur.readOnly ? '入力' : '決定']);
     if (!(place && place.home && place.home())) l.push([Pad.back, '戻る']);
     if (place && place.tabs) l.push(['l1 r1', 'タブ']);
     const row = !sub && rootEl ? subs() : [], stick = rootEl && (rootEl.dataset.padstick || (scrollBox() ? 'スクロール' : ''));

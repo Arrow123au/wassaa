@@ -1,0 +1,16 @@
+{
+  "name": "FOGLINE",
+  "short_name": "FOGLINE",
+  "description": "霧の港から、生きて持ち帰れ。ブラウザで遊ぶ、見下ろし型の脱出シューター。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#0e1514",
+  "theme_color": "#0e1514",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.webp", "sizes": "512x512", "type": "image/webp" }
+  ]
+}

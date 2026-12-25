@@ -1,5 +1,5 @@
 // The game in WebKit, the engine family of Safari: title, sound, every tab, a drag in the stash, the touch controls and a
-// raid on each map. Driven through WebDriver, so no package is needed, only WebKitGTK with its driver and a virtual screen:
+// raid on each map, the 引き継ぎコード. Driven through WebDriver, so no package is needed, only WebKitGTK with its driver and a virtual screen:
 //   apt-get install -y --no-install-recommends webkit2gtk-driver xvfb        (Ubuntu 24.04 brings version 2.52)
 //   node tests/webkit.e2e.mjs [--port=8990] [--size=844x390,450x844,1180x820] [--shots=<dir>]
 // Where these are missing it says so and ends without an error. A desktop WebKit is not an iPhone: it has no touch screen
@@ -150,8 +150,33 @@ async function play(width, height, driverPort) {
     await w.go(base + '&scene=hub');
     await booted('hub');
     assert.equal(await w.js('return window.__fog.G.profile.stats.raids'), saved, 'the save survives a reload');
+    // 引き継ぎコード: this engine packs it, copies it, reads it again as a chat has cut it into lines, and goes on from it
+    const sheet = async (act, part) => {
+      await w.js('document.querySelector(\'.hub-pane [data-st="' + act + '"]\').scrollIntoView({ block: "center" });');
+      await w.click('.hub-pane [data-st="' + act + '"]');
+      await w.until('document.querySelector("#modal.on ' + part + '")');
+      await sleep(450);                                       // a sheet takes no press that was meant for what lay there before
+    };
+    await w.click('.hub-tab[data-tab="settings"]');
+    await sheet('copy', '.cy-f[readonly]');
+    const code = await w.js('return document.querySelector("#modal .cy-f").value;');
+    await w.click('#modal [data-act="copy"]');
+    await w.until('document.querySelector("#modal .cy-say").textContent');
+    assert.match(await w.js('return document.querySelector("#modal .cy-say").textContent;'), /^写した/, 'the code is in the clipboard');
+    await w.shot('code');
+    await w.click('#modal [data-close]');
+    await w.until('!document.querySelector("#modal.on")');
+    const held = await w.js('const p = window.__fog.G.profile, s = [p.xp, p.stats.raids, p.stash.items.length]; p.xp += 5; p.stats.raids += 1; window.__fog.App.save(); return s;');
+    await sheet('paste', '.cy-f');
+    await w.js('const f = document.querySelector("#modal .cy-f"); f.value = arguments[0]; f.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste" }));', '「' + code.replace(/.{60}/g, '$&\u200b ') + '」');
+    await w.until('document.querySelector("#modal.on .cy-two")');
+    await sleep(450);
+    await w.shot('code-sure');
+    await w.click('#modal [data-act="go"]');
+    await w.until('window.__fog.G.profile.stats.raids === ' + held[1]);
+    assert.deepEqual(await w.js('const p = window.__fog.G.profile; return [p.xp, p.stats.raids, p.stash.items.length];'), held, 'the progress of the code is there again');
     assert.deepEqual([...errs, ...await w.js('return window.__errs')], []);
-    console.log('PASS WebKit ' + w.version, width + '×' + height, 'title → sound → seven tabs → drag → four raids by touch → reload (' + Math.round((Date.now() - t0) / 1000) + ' s)');
+    console.log('PASS WebKit ' + w.version, width + '×' + height, 'title → sound → seven tabs → drag → four raids by touch → reload → 引き継ぎコード (' + Math.round((Date.now() - t0) / 1000) + ' s)');
   } finally { await w.close(); }
 }
 
