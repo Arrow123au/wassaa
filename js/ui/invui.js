@@ -1439,6 +1439,17 @@ class Session {
   /** Bind the loot pane to raid.looting (or hide it). */
   syncLoot() {
     const l = this.raid ? this.raid.looting : null;
+    // A push can put the open box out of reach mid-drag. Retire its targets immediately,
+    // but keep the player's own pockets where they were until the finger lifts.
+    const held = drag?.s === this && drag;
+    if (held && l !== this.loot) {
+      if (l || !this.loot || held.loc.grid === this.loot.grid) endDrag(false);
+      else {
+        held.lostLoot = true;
+        if (this.layout === 'port') this.selfEl.style.marginTop = (rectOf(this.selfEl).top - rectOf(this.lootCol).top) + 'px';
+        this.targets = this.targets.filter(t => t.view !== this.lootView);
+      }
+    }
     if (l !== this.loot) this.pile = null;
     this.loot = l;
     const g = l && gridOk(l.grid) ? l.grid : null;
@@ -1447,6 +1458,7 @@ class Session {
     if (this.root) this.root.classList.toggle('looting', !!g);
     this.lootHeadKey = null;
     this.renderLoot();
+    if (held && held === drag && held.lostLoot) { this.rectsDirty = true; hitTest(held); }
   }
 
   /** The loot grid, its best find and its head. A wide grid is shown packed: what is taken leaves a gap, nothing jumps. */
@@ -1473,7 +1485,7 @@ class Session {
     if (this.ins.on) this.freshCard();
     else if (this.cardEl && this.cardIt && !this.locate(this.cardIt)) this.closeCard();
     const w = l && l.grid ? l.grid.w : -1;
-    if (w !== prevW) this.scheduleLayout();
+    if (w !== prevW && !(drag?.s === this && drag.lostLoot)) this.scheduleLayout();
   }
 
   renderLootHead() {
@@ -2104,6 +2116,7 @@ class Session {
 
   /** Execute a drop. Returns true on success. */
   applyDrop(d) {
+    if (this.mode === 'raid' && this.loot !== this.raid.looting) return false;   // closed between the last frame and pointerup
     const it = d.it;
     const loc = this.locate(it);
     if (!loc || loc.kind !== d.loc.kind || (loc.kind === 'slot' ? loc.slot !== d.loc.slot : loc.grid !== d.loc.grid)) return false;
@@ -2591,6 +2604,7 @@ function endDrag(commit) {
     if (!ok) refuse(d);
   } else if (commit) refuse(d);
   s.clearDropHints();
+  if (d.lostLoot) { s.selfEl.style.marginTop = ''; s.scheduleLayout(); }
   if (s.root) s.root.classList.remove('dragging');
   if (d.el) d.el.classList.remove('drag-src');
   if (!ok) snapBack(d);

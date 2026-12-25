@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { expedition } from '../tools/atollplay.mjs';
 import { takePass } from '../js/game/atoll.js';
+import { dragLands, tools } from './screens.e2e.mjs';
 
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -125,7 +126,57 @@ async function cross(width, height) {
       [r.player.x, r.player.y] = r.map.nearestFree(c.x, c.y, 2);
       r.openContainer(c); f.step(800);
     });
-    await collect('key_atoll'); await back();
+    const locker = await ev(() => window.__fog.G.raid.looting.obj.id);
+    if (width === 390) {
+      stage = 'a key still in the locker when it moves out of reach';
+      const touch = await context.newCDPSession(page);
+      const point = await ev(() => {
+        const cell = [...document.querySelectorAll('#inv-overlay .inv-loot .ii')].find(el => el._it?.id === 'key_atoll');
+        cell.scrollIntoView({ block: 'center' });
+        const b = cell.getBoundingClientRect();
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await page.waitForSelector('.inv-ghost.on');
+      await ev(() => window.__fog.G.raid.closeLoot());
+      await has(() => !document.querySelector('.inv-ghost.on, #inv-overlay .looting'));
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await touch.detach();
+      assert.equal(await own('key_atoll'), 0);
+      assert.equal(await ev(id => {
+        const r = window.__fog.G.raid, c = r.containers.find(c => c.id === id);
+        r.openContainer(c);
+        return c.grid.items.filter(e => e.it.id === 'key_atoll').length;
+      }, locker), 1);
+    }
+    await collect('key_atoll');
+    if (width === 390) {
+      stage = 'carried key while the locker moves out of reach';
+      // The crate above the bags disappears during a drag. Nothing should jump into the place of the pockets.
+      await page.setViewportSize({ width: 744, height: 1133 });
+      await ev(tools);
+      await ev(async locker => {
+        const f = window.__fog, r = f.G.raid, { passage } = await import('./js/game/atoll.js');
+        const { removeItem, autoPlace } = await import('./js/game/inventory.js');
+        const { grid, entry } = passage(f.G.profile), pockets = r.player.inv.pockets;
+        if (grid !== pockets && !(removeItem(grid, entry.it) && autoPlace(pockets, entry.it))) throw Error('card to pockets');
+        r.onInventoryChanged();
+        r.openContainer(r.containers.find(c => c.id === locker));
+        const ghost = document.querySelector('.inv-ghost'), onLift = new MutationObserver(() => {
+          if (!ghost.classList.contains('on')) return;
+          onLift.disconnect();
+          r.closeLoot();
+        });
+        onLift.observe(ghost, { attributes: true, attributeFilter: ['class'] });
+      }, locker);
+      await has(() => document.querySelector('#inv-overlay .looting .igw-pockets .ii')?._it?.id === 'key_atoll');
+      assert.equal(await dragLands(page, true), '');
+      assert.equal(await ev(() => window.__fog.G.raid.looting), null);
+      assert.equal(await own('key_atoll'), 1);
+      await press('#inv-overlay .inv-x'); await has(() => !window.__fog.InvUI.isOpen());
+      await page.setViewportSize({ width, height });
+    }
+    await back();
     await page.reload(); await ready();
     assert.equal(await own('key_atoll'), 1);
     stage = 'preview, cancel and confirm';
