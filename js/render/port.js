@@ -439,6 +439,33 @@ export function drawBoat(g, ex, t, tile, inView) {
   g.restore();
 }
 
+/**
+ * 最終貨物便: the box car beside the loading platform has stood there all along (it is part of the map). Once the signal box is on, the lamp at
+ * the head of the platform blinks; in the last seconds the side door slides open, and a plank comes down as soon as the train takes people along.
+ */
+export function drawTrain(g, ex, t, tile, inView) {
+  if (ex.openAt == null) return;
+  const x = ex.x - tile, y = ex.y + ex.h / 2, left = Math.max(0, ex.openAt - t), k = Math.min(1, Math.max(0, 1 - left / 4)), H = 27;   // x: the side of the car; k: how far the door is open
+  if (!inView(x, y, 150)) return;
+  g.save(); g.translate(x, y);
+  if (k > 0) {
+    const glow = g.createLinearGradient(0, 0, 92, 0); glow.addColorStop(0, '#ffd98a8c'); glow.addColorStop(1, '#ffd98a00');
+    poly(g, glow, 0, -H, 92, -H - 24, 92, -H + 2 * H * k + 24 * k, 0, -H + 2 * H * k);
+  }
+  if (!left) {
+    rect(g, -2, -20, tile + 16, 48, shadow); rect(g, -6, -24, tile + 18, 48, ink);                       // the plank over the gap
+    for (let i = 0; i < 4; i++) { rect(g, -4, -22 + i * 11.2, tile + 14, 10.4, i % 2 ? '#7d6748' : '#8b7450'); rect(g, -4, -22 + i * 11.2, tile + 14, 1.4, light); }
+    for (const i of [2, tile + 3]) rect(g, i, -22, 4, 44, '#4f5d57');
+  }
+  if (k > 0) { rect(g, -13, -H, 14, 2 * H * k, '#0b0f0e'); rect(g, -11, -H + 2, 11, Math.max(0, 2 * H * k - 4), '#ffe3a0'); rect(g, -13, -H, 3, 2 * H * k, '#c08a45'); }
+  rect(g, -4, -H - 2 + 2 * H * k, 7, 2 * H + 4, ink); rect(g, -3, -H + 2 * H * k, 5, 2 * H, '#74827c'); rect(g, -3, -H + 2 * H * k, 1.4, 2 * H, light);   // the door on its rail
+  for (let i = 6; i < 2 * H; i += 14) rect(g, -3, -H + 2 * H * k + i, 5, 2, '#43524c');
+  const lx = tile - 13, ly = -ex.h / 2 - 24, on = !left || Math.sin(t * 5.2) > -0.2, c = left ? '#ffb347' : '#83e2a4';
+  disc(g, lx + 4, ly + 5, 8, shadow); disc(g, lx, ly, 8, ink); disc(g, lx, ly, 6, '#3c4a45');
+  if (on) { disc(g, lx, ly, 15, c + '3a'); disc(g, lx, ly, 4.6, c); disc(g, lx - 1.4, ly - 1.4, 1.5, '#fffbe6'); } else disc(g, lx, ly, 4.6, '#5b4526');
+  g.restore();
+}
+
 /** The ramp of the barge over the edge of the quay. */
 function ramp(g, x, y, h) {
   rect(g, x - 38, y + 4, 84, h, shadow); rect(g, x - 42, y, 84, h, ink); rect(g, x - 40, y + 2, 80, h - 4, '#5f716b');

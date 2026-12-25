@@ -44,7 +44,7 @@ import { laserOf, muzzleOf, setFigureScale, forgetFigures, SEATS } from './folk.
 import { drawRailcar, drawTug } from './refinery.js';
 import { drawBarge, drawCarrier, drawRaft, paintCraneTop, craneClearance } from './shipyard.js';
 import { cageAloft, cageAt, drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
-import { drawBoat } from './port.js';
+import { drawBoat, drawTrain } from './port.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
@@ -1261,6 +1261,7 @@ function drawWorld(raid, map, p, t) {
     if (ex?.id === 'gondola' && map.def?.cable && !cageAloft(ex, t)) drawGondola(g, map.def.cable, ex, t, TILE, inView);
     if (ex?.id === 'cove_boat' || ex?.id === 'pilot_boat' || ex?.id === 'signal_boat') drawCapeBoat(g, ex, t, TILE, inView);
     if (ex?.id === 'power_barge' || ex?.id === 'redlight_boat') drawBoat(g, ex, t, TILE, inView);
+    if (ex?.id === 'train') drawTrain(g, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
     ex.active = ex === exing;
     if (ex.known === false) {
