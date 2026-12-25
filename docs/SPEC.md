@@ -351,7 +351,7 @@ A raid lasts 900 seconds, with 83–109 loose items, up to 31 strays, 3–4 per 
 calls 構内軌道車 to the tracks at 硫黄置場 in 50 seconds. Each available exit requires a 7-second hold.
 
 The shipyard retains the original 110×84 berth, dock and barge route. Two piers to the east and two passages to the south
-connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 39 strays, 3–5 per wave and five rivals.
+connect it to the new workshops. A raid lasts 900 seconds, with 80–104 loose items, up to 42 strays, 3–5 per wave and five rivals.
 沖の係船杭 is always open. 丸太いかだ opens with probability 0.5. The 橋の信号盤 panel beside the bascule bridge calls
 資材運搬車 to the western gate in 55 seconds. It works independently of 水門制御盤 and the crane barge.
 
@@ -694,8 +694,8 @@ see `nextRaid` in js/game/intel.js) entries within 30 tiles of an exit that stan
 line to a goal and then the way that was found). Whoever stands closer may walk away.
 
 Reinforcements (`updateReinforcements`, raid.js) come in waves: the first after 105–140 s, then every 110–160 s, none in
-the last 90 s, always more than 28 tiles from each of the people. A wave is 1–2 strays up to the map's cap (14, refinery 11, cape 17) and,
-if no rival is alive, one new rival at an entry point: the two of the start rarely live longer than three minutes.
+the last 90 s, always more than 28 tiles from each of the people. A wave is `wave` strays of the map (3–5, refinery 3–4) up to its
+`strayCap` (port 38, refinery 31, shipyard 42, cape 45), and one new rival at an entry point while fewer than `rivals` (5) are alive.
 
 ### js/ui/hud.js, css/hud.css (hud agent)
 ```
@@ -836,7 +836,7 @@ Full list: `docs/QA-alpha02.md` ([1]–[29]); every finding is fixed (see the "Q
 - Save sync (`js/core/save.js`): every `save()` stamps a version `{rev, wid}` (wid = page session). The cloud doc is
   overwritten only while it still holds the version the profile descends from (`profile.sync.cloud`); the cloud
   listener stays alive. A copy from another device is adopted when this side has nothing unsaved, waits while a raid
-  runs (also a raid still running elsewhere, < 20 min), and otherwise the player picks a copy in a dialog
+  runs (also a raid still running elsewhere, < 25 min), and otherwise the player picks a copy in a dialog
   (「セーブデータが2つあります」). Starter profiles (no raids/XP/credit change, no deliberate reset) are never uploaded and
   never beat progress. A cloud copy that another tab of this device put there is no other progress: the list of versions this one goes on from
   (`sync.past`, SYSTEMS §11.1) tells. Tabs: `flush()` only rewrites a version this page made itself; `storage` events keep idle tabs in sync; two tabs that both went on, and
@@ -1158,7 +1158,7 @@ Tests: `tests/hub.test.mjs`, `tests/hub.e2e.mjs` (thirteen window sizes from 320
 
 ### 15.1 The cape, weather and night, the radio room, the bench
 
-- **4th Map (`cape`, 鴎崎検疫岬)**: `114×86`, `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`: the open cargo cage 荷揚げ籠). Boss `霧角`, once the man of the fog horn (`boss_cape`, `PAL_KEEPER`, `holds`), `strayCap` 17, warden posts at 測候・無線棟, 旧検疫病棟 and 断崖索道駅 (`post`), all starts of the player on the landward side in the west, 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 4 extracts (`seawall_stairs` always, `cove_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55s).
+- **4th Map (`cape`, 鴎崎検疫岬)**: `208×160` around the old headland of `114×86` (§3.7), `minLevel: 7`, generated deterministically by `tools/mapgen_cape.mjs` -> `js/data/map_cape.js`, rendered by `js/render/cape.js` (`ownedTiles`, `paintCapeGround`, `paintCape`, `lighthouseBeam`, `drawGondola`: the open cargo cage 荷揚げ籠). Boss `霧角`, once the man of the fog horn (`boss_cape`, `PAL_KEEPER`, `holds`), `strayCap` 45, warden posts at 測候・無線棟, 旧検疫病棟, 断崖索道駅 and in the new districts (`post`; table in docs/CODEX_MAPS.md §8), all starts of the player on the landward side in the west, 36 locks (`cape_01`..`cape_36`) + 36 keys (`key_cape_01`..`key_cape_36`), radio station `鴎崎灯台局` (`68.4 MHz`, 3 recordings, cargo `v_lens`, unlock weapon `ar_gannet`), 7 extracts (`seawall_stairs` and `gauge_pier` always, `cove_boat` and `pilot_boat` chance 0.45, `quarantine_gate` paid 6,000 CR, `gondola` switch `sw_winch` 55 s, `signal_boat` switch `sw_signallamp` 55 s).
 - **Weather & Time-of-Day (`WEATHER` in `js/config.js`)**: the only source of sight distances: `light` (薄霧, visRange 560), `heavy` (濃霧,
   visRange 400), `rain` (雨, visRange 470, noiseMul 0.72 on `step`/`shot`/`impact`/`loot`, rain in the picture outdoors only and in the
   ambience), `night` (夜, visRange 340, lampMul 1.45, heatMul 1.25, deep darkness memory tint).

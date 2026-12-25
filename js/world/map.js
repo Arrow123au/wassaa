@@ -121,6 +121,27 @@ export class GameMap {
   isIndoor(tx, ty) { return INDOOR[this.floor[ty * this.w + tx] || 0] === 1 && this.inBounds(tx, ty) && !(this.decks && this.onDeck(tx, ty)); }
   /** Metal under the open sky (def.decks: a ship's deck, a turntable): it rains there, and no wall answers a shot. */
   onDeck(tx, ty) { return this.floor[ty * this.w + tx] === DECK && this.decks.some(([x, y, w, h]) => tx >= x && tx < x + w && ty >= y && ty < y + h); }
+  /** Does a roof keep the rain off? Like isIndoor(), and besides for whatever has no floor of its own and stands wholly inside a hall: a basin, a big machine. */
+  roofed(tx, ty) { return this.isIndoor(tx, ty) || (this.inBounds(tx, ty) && (this._inside || (this._inside = this._insides()))[ty * this.w + tx] === 1); }
+  /** 1 for every tile of a connected piece without a floor of its own that touches floor under a roof and none under the sky. */
+  _insides() {
+    const w = this.w, h = this.h, out = new Uint8Array(w * h), seen = new Uint8Array(w * h);
+    for (let i = 0; i < seen.length; i++) {
+      if (seen[i] || FLOOR[this.tiles[i]]) continue;
+      const cells = [i]; let roof = 0, sky = 0;
+      seen[i] = 1;
+      for (let k = 0; k < cells.length; k++) {
+        const x = cells[k] % w, y = (cells[k] - x) / w;
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+          if (!this.inBounds(nx, ny)) continue;
+          const j = ny * w + nx;
+          if (FLOOR[this.tiles[j]]) { if (this.isIndoor(nx, ny)) roof++; else sky++; } else if (!seen[j]) { seen[j] = 1; cells.push(j); }
+        }
+      }
+      if (roof && !sky) for (const c of cells) out[c] = 1;
+    }
+    return out;
+  }
   isWater(tx, ty) { return this.code(tx, ty) === 126; }
   /** Footstep surface at world position. */
   surfaceAt(x, y) {

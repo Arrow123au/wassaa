@@ -69,8 +69,11 @@ function paintCistern(g, c) {
 }
 
 // The haul cables run RUN tiles out over the sea (farther than anybody on the platform sees) and sag SAG px per px on the way
-// out; the cage comes in on them at CAGE_V tiles per second.
-const RUN = 42, SAG = 0.0184, CAGE_V = 0.68;
+// out; the cage leaves the support at their far end and comes in on them at CAGE_V tiles per second. Farther than BEYOND tiles from
+// the platform it is over the land on the other side.
+const RUN = 42, SAG = 0.0184, CAGE_V = 0.745, BEYOND = 22;
+/** Is the cage still over the other shore, where people walk about under it? */
+export const cageAloft = (ex, t) => ex.openAt != null && (ex.openAt - t) * CAGE_V > BEYOND;
 const cableY = (h, k) => h * (k ? 0.68 : 0.32);
 
 /** Cliffside ropeway platform and steel suspension cables extending over the eastern sea cliff. */
@@ -311,7 +314,7 @@ const SHORE = {
     for (let j=0; j<=h/T; j++) {
       const x=(p.spine[j] ?? 0)*T+T/2, y=j*T;
       // The cap curves across each stepped block towards the common focus.
-      const t = p.foot ? j*T/h : 1-j*T/h;
+      const t = p.foot ? j && Math.min(1,(j+1)*T/h) : 1-j*T/h;      // the lower half steps aside one row earlier
       ridge.push(T/2+(w-T)*(1-t*t),y);
       if (j===h/T) break;
       const nx=(p.spine[j+1] ?? 0)*T+T/2;
@@ -481,7 +484,10 @@ const SHORE = {
     rect(g,6,6,14,h-13,'#c1bca5');
     for (let x=25;x<w-6;x+=6) rect(g,x,7,2,h-14,FADE);
   },
+  /** A rowing boat on its cradle; the cradle fills the whole blocked rectangle. */
   skiff(g,w,h) {
+    lip(g,1,1,w-3,h-3,WOOD[1]);
+    for (let i=6;i<Math.max(w,h)-4;i+=12) if (w>h) rect(g,i,5,3,h-10,SOOT); else rect(g,5,i,w-10,3,SOOT);
     cutter(g,w,h,w>h?'#887252':'#7b947e');
   },
   lookout(g,w,h) {
@@ -768,7 +774,7 @@ const GROUND = {
     }
   },
   stays(g,w,h) {
-    for (const y of [10,h-14]) {
+    for (const y of [28,h-16]) {
       rect(g,0,y,w,2,'rgba(197,166,85,.38)');
       for (let i=0;i<w;i+=14) rect(g,i,y,7,2,SOOT);
     }

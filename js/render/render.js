@@ -44,7 +44,7 @@ import * as SP from './sprites.js';
 import { laserOf, muzzleOf, setFigureScale, forgetFigures, SEATS } from './folk.js';
 import { drawRailcar, drawTug } from './refinery.js';
 import { drawBarge, drawCarrier, drawRaft, paintCraneTop, craneClearance } from './shipyard.js';
-import { drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
+import { cageAloft, drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
 import { drawBoat } from './port.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
@@ -1170,7 +1170,7 @@ export function rainSplash(map, i, t, x0, y0, w, h, out = drop) {
   out[2] = q - c;
   return out[2] < 0.55 && !roofed(map, x, y);
 }
-const roofed = (map, x, y) => map.isIndoor(Math.floor(x / T), Math.floor(y / T));
+const roofed = (map, x, y) => map.roofed(Math.floor(x / T), Math.floor(y / T));
 
 /** Rain on the open ground: slanting streaks, and small rings where drops land. Two strokes, no allocation. */
 function drawRain(g, map, t) {
@@ -1261,7 +1261,7 @@ function drawWorld(raid, map, p, t) {
     if (ex?.id === 'crane_barge' && map.def?.quay) drawBarge(g, map.def.quay, ex, t, TILE, inView);
     if (ex?.id === 'carrier') drawCarrier(g, ex, t, TILE, inView);
     if (ex?.id === 'timber_raft') drawRaft(g, ex, t, TILE, inView);
-    if (ex?.id === 'gondola' && map.def?.cable) drawGondola(g, map.def.cable, ex, t, TILE, inView);
+    if (ex?.id === 'gondola' && map.def?.cable && !cageAloft(ex, t)) drawGondola(g, map.def.cable, ex, t, TILE, inView);
     if (ex?.id === 'cove_boat' || ex?.id === 'pilot_boat' || ex?.id === 'signal_boat') drawCapeBoat(g, ex, t, TILE, inView);
     if (ex?.id === 'power_barge' || ex?.id === 'redlight_boat') drawBoat(g, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
@@ -1326,6 +1326,7 @@ function drawWorld(raid, map, p, t) {
     else if (a.warm) HZ.drawWarm(g, a, t); else SP.drawActor(g, a, t);
   }
   if (!p.dead && typeof SP.drawActor === 'function') SP.drawActor(g, p, t);
+  if (map.def?.cable) for (let k = 0; k < exs.length; k++) if (exs[k]?.id === 'gondola' && cageAloft(exs[k], t)) drawGondola(g, map.def.cable, exs[k], t, TILE, inView);   // hangs above everybody
   // hit flash on enemies (sprites also swap to a flash palette)
   let ring = false;
   for (let k = 0; k < acts.length; k++) {

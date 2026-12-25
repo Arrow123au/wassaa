@@ -18,8 +18,8 @@ export function widen(base) {
   // The old cable runs to this pier on the other shore. Keep its entire approach low.
   fill(126,41,39,11,'.');
   prop('anchorTower',145,44,3,6,'#');
-  for (const [x,y] of [[126,43],[131,48],[138,43],[141,48]]) prop('parapet',x,y,3,1,'c');
-  decal('stays',131,45,14,3);
+  for (const [x,y] of [[126,43],[131,49],[138,43],[141,49]]) prop('parapet',x,y,3,1,'c');
+  decal('stays',131,45,14,4);
   fill(164,1,4,93,'.'); fill(126,38,81,4,'.'); fill(126,94,81,4,'.');
   fill(126,126,81,4,'.'); fill(54,96,4,63,'.'); fill(4,126,106,4,'.');
   fill(126,68,8,7,':'); fill(126,118,9,4,'=');
@@ -36,7 +36,9 @@ export function widen(base) {
   ]) fill(...r,'~');
   // Low alternating shoulders. Leave at least the middle two lanes open.
   for (const [x,y] of [[101,18],[107,21],[113,18],[119,21],[125,18]]) prop('lashing',x,y,2,1,'c');
-  for (const [x,y] of [[104,73],[110,70],[115,73],[121,70],[126,73]]) prop('shingle',x,y,2,1,'c');
+  // Between the flat stepping stones a heap of stones cannot be told from them: low walls there.
+  for (const [x,y] of [[104,73],[110,70],[115,73],[121,70]]) prop('parapet',x,y,2,1,'c');
+  prop('shingle',126,73,2,1,'c');
   for (const [x,y] of [[40,81],[45,86],[40,92]]) prop('shingle',x,y,1,2,'c');
   for (const [x,y] of [[110,121],[116,118],[122,121]]) prop('lashing',x,y,2,1,'c');
   decal('suspension',99,18,15,4); decal('suspension',114,18,12,4);
@@ -280,7 +282,6 @@ function pilots({ fill, scatter, building, gaps, prop, decal, lamp, patrol }) {
     [162,144,1,3],[165,140,6,1],[174,142,1,3],[179,145,5,1],[183,136,1,5],[187,139,4,1],
     [134,147,1,4],[141,154,4,1],[155,152,1,4],[167,151,1,3],[175,154,5,1],[190,151,1,4],
     [194,149,4,1],[198,151,1,3],[202,148,3,1]]) prop('parapet',x,y,w,h,'c');
-  decal('pilot',205,149,2,6);
   scatter({
     K:[[136,137],[147,132],[156,138],[171,150],[194,145]],
     L:[[166,136],[179,137],[187,135],[140,150],[184,150]],

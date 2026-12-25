@@ -198,7 +198,7 @@ function cradle(g, w, h, k = 0) {
   }
 }
 
-const LONG = new Set(['pipes', 'bars', 'timber', 'shaft', 'jig', 'staging']);
+const LONG = new Set(['pipes', 'bars', 'timber', 'shaft', 'jig', 'staging', 'chain']);
 const TALL = new Set(['curved', 'engine', 'block', 'cabin', 'light', 'winch']);
 const PROP = {
   /** Steel plates on dunnage, chalked for the cutting bay. */
@@ -783,10 +783,10 @@ const WORKSHOP_FLOOR = {
   },
   launch,
   stakes(g,w,h) {
-    for (const [x,y] of [[12,18],[12,h-19],[w-24,h-19]]) {
+    for (const [x,y] of [[12,h-19],[168,h-19]]) {
       disc(g,x+3,y+5,12,INK); disc(g,x,y,12,'#786147'); disc(g,x,y,7,'#9c825e');
     }
-    line(g,'#b39c75',3,[w-24,h-19,w,h-55]);
+    line(g,'#b39c75',3,[168,h-19,204,h-105]);      // to the stern of the boat
   },
   stopbar(g,w,h) {
     for (let y=7;y<h-8;y+=18) line(g,CHALK+'0.6)',6,[w-24,y+11,w-16,y]);
@@ -1342,7 +1342,8 @@ export function drawCarrier(g, ex, t, tile, inView) {
   g.restore();
   for (const s of [-1, 1]) { rect(g, -2, s * 66 - 7, tile + 6, 14, INK); rect(g, 0, s * 66 - 5, tile + 2, 10, '#8d978c'); rect(g, 0, s * 66 - 5, tile + 2, 2, '#c3cab9'); }
   const lamp = left === Infinity ? '255,96,66,' : left > 0 ? '255,190,88,' : '131,226,164,', lit = left === Infinity || left <= 0 || t % 0.9 < 0.5;
-  disc(g, tile - 5, 66, 4.5, INK); disc(g, tile - 5, 66, 3, 'rgba(' + lamp + (lit ? '1)' : '0.25)')); if (lit) disc(g, tile - 5, 66, 11, 'rgba(' + lamp + '0.2)');
+  rect(g, tile, 64, 8, 4, INK);                                                     // on a bracket in front of the post: the wall itself lies in the dark
+  disc(g, tile + 9, 66, 5, INK); disc(g, tile + 9, 66, 3.4, 'rgba(' + lamp + (lit ? '1)' : '0.25)')); if (lit) disc(g, tile + 9, 66, 12, 'rgba(' + lamp + '0.2)');
   g.restore();
 }
 

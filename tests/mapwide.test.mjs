@@ -47,10 +47,11 @@ const plans = {
   },
   shipyard: {
     size: [200, 160], strayCap: 42, groundLoot: [80, 104], wave: [3, 5], water: [114, 92],
-    decks: [[130, 72, 24, 2], [113, 118, 28, 6]], sky: [[132, 72], [152, 73], [117, 120]], roof: [[140, 51], [132, 92], [164, 118], [186, 119]],
+    decks: [[130, 72, 24, 2], [113, 118, 28, 6]], sky: [[132, 72], [152, 73], [117, 120]], roof: [[140, 51], [132, 92], [164, 118], [186, 119], [150, 96], [175, 95]],
+    dry: [[140, 96], [160, 95], [185, 97], [171, 126], [170, 121], [170, 19]],
     openings: [[98, 1, 12, 4, '.'], [98, 72, 12, 4, '.'], [50, 83, 7, 1, '.'], [1, 83, 6, 1, ':']],
     bridgeCover: [[99, 1, 2, 1], [105, 4, 2, 1], [99, 75, 2, 1], [105, 72, 2, 1]],
-    totals: [20, 310, 68, 17, 7],
+    totals: [20, 310, 71, 17, 7],
     boxes: {
       mould: 20, propeller: 22, chainworks: 20, rafts: 12, towtank: 24, subshed: 34,
       bascule: 10, breakers: 20, crewhuts: 18, scrap: 12, boilers: 12,
@@ -162,7 +163,9 @@ for (const [id, spec] of Object.entries(plans)) {
   test(id + ': a deck lies under the open sky, a hall under its roof, and both are made of metal', () => {
     const map = new GameMap(m);
     for (const [x, y] of spec.sky) assert.ok(map.floorChar(x, y) === '=' && !map.isIndoor(x, y), 'open: ' + [x, y]);
-    for (const [x, y] of spec.roof) assert.ok(map.isIndoor(x, y), 'roofed: ' + [x, y]);
+    for (const [x, y] of spec.roof) assert.ok(map.isIndoor(x, y) && map.roofed(x, y), 'roofed: ' + [x, y]);
+    for (const [x, y] of spec.dry || []) assert.ok(!map.walkable(x, y) && map.roofed(x, y), 'a basin or a machine inside a hall: ' + [x, y]);
+    for (const [x, y] of spec.sky) assert.ok(!map.roofed(x, y), 'open: ' + [x, y]);
   });
 
   test(id + ': the new districts have the planned stock and the hidden room is stocked', () => {
