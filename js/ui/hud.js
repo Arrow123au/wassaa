@@ -61,7 +61,7 @@ const INTRO_LEAST = 5;                          // ways out it names at least, b
 const INTRO_TIME = 4.2, INTRO_ROW = 0.8;         // s the card of the beginning stays: so long at least, and so much for every way out it names
 const TIP_TIME = 7, TIP_REST = 5;                // s a tip stays; s of peace at least after its ×
 const TIP_LINE = 18.85, TIP_SLIM = 300;          // px: a line of its text; a narrower card has its number above the ×
-const KEY_ROW = 172;                              // px: the names of three keys, to the left of the weapon card
+const KEY_ROW = 172, KEY_CALL = 58;               // px: the names of three keys, to the left of the weapon card; and of a fourth in a raid with others
 const MATES_W = 168, MATES_LEAST = 74, GUIDE_SLIM = 168, LYING_LOW = 560;     // px: width of the list of the others at most and at least, of the guide in two lines beside it; a lower window is a phone on its side
 const PAD_TILES = 169, PAD_ROW = 83;             // px: width of the three tiles of the controller with the sign that hangs over; upright, from the card up to their top
 const FEED_ROWS = 92, RING_WORDS = 162;         // px: height of the kill feed in its band; from the middle of a countdown ring to the end of its words
@@ -499,6 +499,7 @@ function syncLayout(force) {
   const wpW = clamp(2 * halfFree(circ(portrait ? [] : THUMBS), wpTop - 14, h, 8), 186, 236);
   set('--wp-w', LZ.wpW = wpW);
   root.classList.toggle('no-keyrow', portrait || w / 2 - 118 - sf.l - 12 - 14 < KEY_ROW);
+  if (mates) root.classList.toggle('no-callkey', w / 2 - 118 - sf.l - 12 - 14 < KEY_ROW + KEY_CALL);
   root.classList.toggle('ha-slim', pad && !portrait && w / 2 - 118 - sf.r - 12 - 6 < PAD_TILES);
   set('--sb', sf.b);
   const A = LZ.inA, Bx = LZ.inB;
@@ -602,12 +603,14 @@ function syncLayout(force) {
   if (portrait && pad) LZ.bB -= PAD_ROW;
   if (portrait && pad && !mine) { LZ.tileT = LZ.bB; LZ.tileR = w / 2 + wpW / 2 + 6; LZ.tileL = LZ.tileR - PAD_TILES - 10; }
   const low = mine ? Math.min(wpTop, Down.layout(L, tm, large)) : wpTop;      // the card of whoever lies there stands in the place of the weapon card, and is higher
+  let linesT = colTop;                                    // where the messages begin
   if (mine) {
     LZ.bB = low;
     if (portrait || h / 2 - 34 - colTop >= 100) colMax = Math.min(colMax, h / 2 - 34);
     else {      // no room for a message and two lines between the clock and me: they stand beside me, on the side where the stick is not
       const m = tm && L.hints.move, k = m && m.x < w / 2 ? 1 : -1;
       colW = Math.min(colW, w / 2 - (k > 0 ? sf.r : sf.l) - 56); colDx = k * (44 + colW / 2);
+      if (tm && B.call && k > 0) linesT = Math.max(colTop, B.call.y + B.call.r + 6);
     }
   }
   // between the figure and the card there is no room for words, nor for a countdown and for what helps somebody who lies in the exit: they go under the clock,
@@ -639,7 +642,7 @@ function syncLayout(force) {
     { w: Math.min(380, w - sf.l - sf.r - 24), dx: 0, max: colMax };
   set('--ex-r', exR);
   set('--ex-n', exR < 46 ? exR : 46);
-  LZ.colTop = colTop; LZ.colMax = colMax; LZ.colShift = portrait && !mine ? 2 * exR + 10 : 2 * upTo; LZ.exY = exY; LZ.wpT = mine && portrait ? low - 20 : low; LZ.tipW = tipW;
+  LZ.colTop = linesT; LZ.colMax = colMax; LZ.colShift = portrait && !mine ? 2 * exR + 10 : Math.max(0, colTop + 2 * upTo - linesT); LZ.exY = exY; LZ.wpT = mine && portrait ? low - 20 : low; LZ.tipW = tipW;
   if (tips && tipIdx === 0) E.tipT.innerHTML = tipHTML();   // the hand may have changed: the first tip names it
   tipBand();
   // kill feed home

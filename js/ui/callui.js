@@ -14,6 +14,7 @@ import { clamp, esc } from '../core/util.js';
 import { TILE } from '../config.js';
 import { Mates, badge, callName, put, seatCol, seatNo } from './matesui.js';
 import { nm as nameHTML } from './dialog.js';
+import { sign } from './padglyph.js';
 
 /* ------------------------------------------------------------------------------------------------ words */
 /** Their places in this list are the numbers on the line (js/net/codec.js) and never change. at: it means a place and leaves a mark there; bad: danger, which sounds and feels like one. */
@@ -372,8 +373,10 @@ export const Calls = {
     raid = r; env = e;
     const box = div('ca-box', '<i class="ca-hub"><i></i></i>' + ROUND.map((k, i) => '<span class="ca-w' + (CALLS[k].bad ? ' bad' : '') + '"><b class="num">' + (i + 1) + '</b>' + signOf(k) + '<em>' + CALLS[k].word + '</em></span>').join(''));
     box.setAttribute('aria-hidden', 'true');
-    el = { box, hub: box.firstChild, dot: box.firstChild.firstChild, words: [...box.querySelectorAll('.ca-w')] };
+    el = { box, hub: box.firstChild, dot: box.firstChild.firstChild, words: [...box.querySelectorAll('.ca-w')], key: document.createElement('span') };
     env.root.append(box);
+    el.key.className = 'ca-key'; el.key.innerHTML = sign('do:call') + '<b>合図</b><b>' + CALLS[HELP].word + '</b>';      // with a keyboard, beside the other keys; whoever lies there reads what a short press says
+    env.root.querySelector('.hud-keys').append(el.key);
     wait = held = openT = letT = 0; choice = -1; over = true; menu = null; marks = [];
     for (const c of cells) c.thru = false;
     offs = [on('call', heard)];
@@ -387,7 +390,7 @@ export const Calls = {
     for (const m of [...marks]) drop(m);
     for (const f of offs) f();
     env.root.classList.remove('calling');
-    el.box.remove();
+    el.box.remove(); el.key.remove();
     raid = env = el = null; offs = [];
   },
 

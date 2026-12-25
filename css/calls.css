@@ -87,6 +87,11 @@
 .mt-tag.says q { display: block; }
 .mt-tag.says.low q { top: 100%; bottom: auto; }
 
+/* its key beside the others at the foot of the picture. Whoever lies there: what a short press says */
+.hud-keys .ca-key b { font-weight: inherit; }
+#hud:not(.is-down) .ca-key b:last-child, #hud.is-down .ca-key b:first-of-type, #hud.no-callkey:not(.is-down) .ca-key { display: none; }
+#hud.is-down .hud-keys > .ca-key { display: inline-flex; color: #ffd2ca; }
+
 /* the line in the feed */
 .ca-ln .ln-t > span { font-weight: 700; color: var(--seat); }
 

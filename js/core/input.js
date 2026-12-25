@@ -58,6 +58,7 @@ const SCALE_MIN = 0.66;          // small controls on a small screen: no smaller
 const EDGE = 12;                 // thumb-control margin from the safe-area edges
 const TOP_EDGE = 10;             // margin of the corner system buttons
 const GAP = 10;                  // min gap between neighbouring buttons in a cluster
+const NOOK = 5;                  // ... and round 合図, where there is little room for it
 const HUD_TOP_LEFT_H = 80;       // reserved HUD block (top-left, right of pause): controls stay below it
 const HUD_BOTTOM_W = 280;        // reserved bottom-centre HUD strip (weapon / ammo): idle hints keep out
 const HUD_BOTTOM_H = 64;
@@ -521,10 +522,18 @@ function layout() {
     let ys = Math.max(Ty + HUD_TOP_LEFT_H + 12 + BTN_SMALL * s / 2, Bt - 272 * s), pocket = !leftHanded;
     if (calls) {
       // under 所持品, on a phone a little further in: 持替 is near there. The pocket is its place then; mirrored, the pair for the legs keeps below it
-      const cy = my + BTN_TOP * s + 10, r = BTN_TOP * s / 2, far = BTN * s / 2 + r + 8, dy = ry - 2 * half - cy;
-      place('call', leftHanded ? mx - BTN_TOP * s - 10 : Math.min(mx - BTN_TOP * s - 10, rX - Math.sqrt(Math.max(0, far * far - dy * dy))), cy, s);
-      if (leftHanded) ys = Math.max(ys, cy + r + 8 + BTN_SMALL * s / 2);
-      else pocket = ry - half - BTN * s / 2 - 6 - 2 * rN >= cy + r + 8;
+      const bx = mx - BTN_TOP * s - 10, r = BTN_TOP * s / 2, far = BTN * s / 2 + r + 8, dy = ry - 2 * half - my - 2 * r - 10;
+      let x = leftHanded ? bx : Math.min(bx, rX - Math.sqrt(Math.max(0, far * far - dy * dy))), y = my + 2 * r + 10, q = r;
+      if (leftHanded) ys = Math.max(ys, y + r + 8 + BTN_SMALL * s / 2);
+      else if (Math.hypot(x - hx, y - ry + half) < BTN * s / 2 + r + NOOK) {      // large controls: 回復 is in its way. Between that, 所持品 and 投げる it is as large as they let it be
+        const kx = hx - bx, ky = ry - half - my, d2 = kx * kx + ky * ky;
+        do {
+          const a = r + q + NOOK, b = BTN * s / 2 + q + NOOK, k = (a * a - b * b + d2) / (2 * d2), o = Math.sqrt(Math.max(0, a * a / d2 - k * k));
+          x = bx + kx * k - ky * o; y = my + ky * k + kx * o;
+        } while (Math.hypot(x - xt, y - yth) < rT + q + NOOK && --q > r * SCALE_MIN);
+      }
+      place('call', x, y, s * q / r);
+      if (!leftHanded) pocket = ry - half - BTN * s / 2 - 6 - 2 * rN >= y + q + 8;
     }
     if (pocket) placeNext(hx - 6 * s, ry - half - BTN * s / 2 - 6 - rN, rN);
     else placeNext(xt - rT - 8 - rN, yth, rN);
@@ -1326,7 +1335,7 @@ export const Input = {
   /**
    * Partial update of a touch button; DOM is touched only when a value changes (safe to call every frame).
    * Buttons: reload, swap, heal, interact, throw, throwNext (these three hidden until visible:true), sprint, sneak,
-   * inventory, map, pause.
+   * inventory, map, pause; call only while lent (lendCalls).
    * @param {string} action
    * @param {{visible?:boolean, enabled?:boolean, label?:string|null, badge?:string|number|null,
    *          active?:boolean, progress?:number, highlight?:boolean, img?:string|null, tone?:string}} o
