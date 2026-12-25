@@ -220,7 +220,7 @@ check(foot[0] && /^2ナギサ：/.test(foot[1]) && foot[2] && foot[3] < 60, 'the
 // the bag hides them as well: its own line says it, and goes again; a card that is open there keeps its buttons
 await ready(a); await a.evaluate(async () => { const { InvUI } = await import('/js/ui/invui.js'); InvUI.openRaid(window.__fog.G.raid); }); await ready(b); await brief(); await said(1); await rest(300); await shots('bag');
 const bagLine = () => a.evaluate(() => { const e = document.querySelector('#inv-overlay .inv-msg'), r = e.getBoundingClientRect(); return [e.classList.contains('on') && +getComputedStyle(e).opacity > 0.5, e.textContent, r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, !!e.querySelector('.mt-n')]; }), inBag = await bagLine();
-await wait(a, () => !document.querySelector('#inv-overlay .inv-msg.on')); await a.evaluate(async () => { const { InvUI } = await import('/js/ui/invui.js'); InvUI.close(); });
+await wait(a, () => !document.querySelector('#inv-overlay .inv-msg.on')); await a.evaluate(async () => { const { InvUI } = await import('/js/ui/invui.js'); InvUI.close(); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });      // (as with the map)
 check(inBag[0] && /^2ナギサ：/.test(inBag[1]) && inBag[2] && inBag[3], 'with the bag open its own line says who has called what', inBag);
 
 // ------------------------------------------------------------------ whoever is switched off in the menu

@@ -353,6 +353,17 @@ test('whoever presses a panel in the very moment in which his page wakes up, bef
   }
 });
 
+test('he presses a panel, and his line hangs for longer than what he says is kept: he says it once more, and nobody counts from the beginning', () => {
+  for (const presser of [0, 1]) for (const s of [6, 14, 30]) {
+    const w = walk(3, { map: 'refinery', bots: false, net: { latency: 80, jitter: 15 } }), h = w.pages[presser], sw = (p) => p.raid.switches[0], ex = (p) => p.raid.extracts.find((e) => e.switchId === sw(p).id), left = (p) => ex(p).openAt - p.raid.t, opened = [], say = `${presser}, ${s} s`;
+    for (const p of w.pages) { p.raid.actors = p.raid.actors.filter((a) => a.kind === 'player'); p.raid.player.god = true; }
+    w.run(3); Object.assign(h.raid.player, { x: sw(h).x, y: sw(h).y + 20 }); w.run(1); const look = (p) => { if (ex(p).open) opened[p.me] ??= w.now() - from; };
+    h.room.cut(true, true); h.input.set.add('interact'); const from = w.now(), wait = ex(h).delay; w.run(s, look); assert.ok(sw(h).on && w.pages.every((p) => p === h || !sw(p).on), say); h.room.cut(false); w.run(5, look);
+    assert.ok(w.pages.every((p) => sw(p).on && Math.abs(left(p) - left(h)) < 1), `${say}: ${w.pages.map((p) => (ex(p).openAt === null ? 'none' : left(p).toFixed(1)))} s are left`);
+    w.run(wait + 3 - s - 5, look); assert.ok(w.pages.every((p) => Math.abs(opened[p.me] - wait) < 1), `${say}: open after ${opened.map((x) => x.toFixed(1))} of ${wait} s`);
+  }
+});
+
 test('a page that has slept without saying so throws nobody back into its old world', () => {
   const w = walk(2, { net: { latency: 90 } }), [a, b] = w.pages, clock = a.co.clock;
   w.run(5);

@@ -346,7 +346,7 @@ test('nobody opens from afar; who says it again after a while is believed, but n
   rest(2.1); g.hear('door', { n: 0, open: true }); assert.ok(door.open); assert.equal(g.count('mate'), 0);
   const money = raid.profile.credits; g.near(2, { x: raid.extracts[ex].x, y: raid.extracts[ex].y }); g.hear('pay', { seat: 2, exit: ex }); assert.ok(raid.extracts[ex].paid && raid.extracts[ex].open);
   assert.equal(raid.profile.credits, money, 'he has paid, not I'); assert.deepEqual(g.heard.filter((x) => x[0] === 'mate').map(([, e]) => [e.phase, e.a.seat, e.ex]), [['pay', 2, raid.extracts[ex]]]);
-  raid.flip(raid.switches[0], raid.player); assert.deepEqual(g.told, [{ type: 'switch', n: 0, open: true }], 'mine I tell at once');
+  raid.flip(raid.switches[0], raid.player); const route = raid.extracts.find((e) => e.switchId === raid.switches[0].id); assert.deepEqual(g.told, [{ type: 'switch', n: 0, open: true, left: route.delay }], 'mine I tell at once, and in how many seconds it is there');
   rest(2.5); assert.equal(g.told.length, 1); rest(0.7); assert.deepEqual(g.told.slice(1).map((e) => e.type).sort(), ['door', 'pay', 'switch'], 'and what is not open where the host is, once more after three seconds');
   rest(1); assert.equal(g.told.length, 4); assert.deepEqual(raid.stats.switches, [raid.switches[0].id]);
   // the exit that it calls is there after a minute. Did I sleep meanwhile, I do not know since when it is on; so I believe whoever insists, and then say so myself

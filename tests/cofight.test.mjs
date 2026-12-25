@@ -291,6 +291,17 @@ test('while I was cut off somebody else has come in here than there, under the s
   assert.ok(s.raid.enemies[n].dead); assert.deepEqual([s.raid.stats.kills.stray, s.raid.stats.kills.rival, s.raid.stats.log.length], [1, 1, 2]);
 });
 
+test('who has come and died while a page slept lies there for it too: in the same place, with the same things on him', () => {
+  for (const n of [2, 3]) for (const s of [3, 9, 20]) {
+    const w = pages(n, { calm: true, map: 'refinery' }), h = w.pages[0], q = w.pages[n - 1], say = `${n} people, ${s} s`; w.run(4); const had = h.raid.enemies.length, late = (p) => p.raid.enemies.slice(had), as = (p, f) => { w.page = p; f(); w.page = null; };
+    as(q, () => q.co.hide(true)); q.on = false; q.room.cut(true, true); w.run(1);
+    as(h, () => { for (let i = 0; i < 3; i++) h.raid.spawnAI('stray', ...h.raid.map.nearestFree(h.raid.start[0] + 60 * i, h.raid.start[1] + 40 * i, 9), { role: 'patrol', reinforcement: true }); }); w.run(1);
+    as(h, () => { for (const a of late(h)) h.raid.kill(a, null); }); w.run(s); q.on = true; q.room.cut(false); as(q, () => q.co.hide(false)); w.run(5);
+    const on = (a) => a.loot && a.loot.items.map((e) => e.it.id).sort().join(); assert.equal(late(h).length, 3); assert.ok(late(h).every((a) => a.dead && on(a)), say);
+    late(h).forEach((a, i) => { const b = late(q)[i]; assert.ok(b?.dead && b.loot, `${say}: number ${i} lies there`); near(a.x, b.x, 3, say); near(a.y, b.y, 3, say); assert.equal(on(b), on(a), say); });
+  }
+});
+
 test('a host who lies: under one number he can send one new man after the other, but no more than two of them are mine, one if I was only near by, and nobody who cannot come late', () => {
   const lie = (kinds, by, late = 1, said = 0) => {
     const w = pages(2, { map: 'port', calm: true }), [h, g] = w.pages, n = h.raid.settled, { say } = h.co.link; let turn = 0, most = 0;

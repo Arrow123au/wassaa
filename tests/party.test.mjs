@@ -210,7 +210,7 @@ test('grenades and fire: my own and those of the enemies are for me, a mate and 
   const any = (kind) => Object.values(ITEMS).find((d) => d.type === 'throw' && d.kind === kind).id;
   for (const kind of ['flash', 'gas']) {
     assert.deepEqual(['me', 'mate', 'foe'].map((who) => bang(who, any(kind))), [[true, false, true], [false, false, true], [true, false, true]], kind);
-    assert.deepEqual(['me', 'foe'].map((who) => bang(who, any(kind), 'shown')), [[true, false, false], [true, false, false]], kind);
+    const looks = kind === 'flash'; assert.deepEqual(['me', 'foe'].map((who) => bang(who, any(kind), 'shown')), [[true, false, looks], [true, false, looks]], kind + ': an enemy who is thought for elsewhere looks blinded by a flash here, and that is all');
   }
   for (const kind of ['frag', 'fire']) {
     const id = any(kind);

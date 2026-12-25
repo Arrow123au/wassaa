@@ -34,7 +34,7 @@ const MAY = {
   own: { age: span(0, 63), aim: span(-PI, PI, PI / 512) },
   foes: { age: span(0, 63), aim: span(-PI, PI, PI / 512), foe, target, error: span(-0.896, 0.8925, 0.0035), mark: span(0, 15) },
   hit: { foe, dmg: span(0, 2047.5, 0.5), part: span(0, 7), flags: span(0, 7) },
-  door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3) }, pay: { exit, own: bool }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
+  door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3), left: span(0, 63.5, 0.5) }, pay: { exit, own: bool }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
   died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), ...place },
   toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 8191), ty: span(0, 8191), fuse: span(0, 12.75, 0.05) },
   noise: { kind: span(0, 15), r: span(0, 2016, 32) }, voice: { foe, line: span(0, 15) }, help: { who: span(0, 3) }, call: { kind: span(0, 15), ...place },
@@ -145,13 +145,13 @@ test('what is written comes back: every field at its limits and in between', () 
 test('what is out of range becomes the nearest that can be said, never something else', () => {
   const d = decode(encode({
     me: { at: 2 ** 18 + 5, x: -40, y: 1e9, face: 7, aim: -100, gait: 'flying', hp: 0.0001, life: undefined, act: 'dancing', gun: NaN, lamp: Infinity, exit: 9 }, look: null,
-    shots: { own: Array.from({ length: 40 }, (_, i) => ({ age: 60 - i, aim: 0 })), foes: null }, events: { first: 7, list: [{ type: 'hit', at: 4096 + 3, foe: 255, dmg: 900 }, { type: 'switch', at: 1, n: 3 }] },
+    shots: { own: Array.from({ length: 40 }, (_, i) => ({ age: 60 - i, aim: 0 })), foes: null }, events: { first: 7, list: [{ type: 'hit', at: 4096 + 3, foe: 255, dmg: 900 }, { type: 'switch', at: 1, n: 3, left: 99 }] },
   }));
   assert.deepEqual([d.me.at, d.me.x, d.me.y, d.me.gait, d.me.life, d.me.act, d.me.gun, d.me.lamp, d.me.exit], [5, 0, 8191.5, 'stand', 'up', '', 0, 3, null]);
   assert.ok(d.me.hp > 0 && d.me.hp < 0.02, 'who has a little left is not shown with nothing');
   assert.ok(Math.abs(d.me.face - (7 - 2 * PI)) < 0.02 && Math.abs(Math.sin(d.me.aim - -100)) < 0.01, 'a direction goes round');
   assert.equal(d.look.gun0, 0); assert.equal(d.shots.own.length, 31); assert.equal(d.shots.own[30].age, 21, 'the newest shots stay');
-  assert.deepEqual(d.events, { first: 7, list: [null, { type: 'switch', at: 1, n: 3 }] }, 'an event about nobody is empty, and the next one keeps its number');
+  assert.deepEqual(d.events, { first: 7, list: [null, { type: 'switch', at: 1, n: 3, left: 63.5 }] }, 'an event about nobody is empty, and the next one keeps its number');
   assert.equal(d.world, null);
   const many = decode(encode({ world: { t: 1, foes: Array.from({ length: 300 }, (_, i) => ({ x: i })), later: Array(300).fill(9) } })).world;
   assert.equal(many.foes.length, 255); assert.equal(many.foes[254].x, 254); assert.deepEqual(new Set(many.later), new Set([1]));

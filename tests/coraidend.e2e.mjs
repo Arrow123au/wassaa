@@ -43,9 +43,14 @@ async function person(label, w, h) {
   await load(p);
   return p;
 }
-/** The page, open in the hub, and what the test wants to know of it: what has been said (over), and how the save lay there at the very moment in which a raid ended. */
+/**
+ * The page, open in the hub, and what the test wants to know of it: what has been said (over), and how the save lay there at the very moment in which a raid ended. Loaded anew
+ * it says nothing more to the others, and the room notices that the old one is gone. (Its last words would be 「離席中」, and whether they get out before it is gone is a race.)
+ */
 async function load(p) {
+  const old = await p.evaluate(() => { const r = window.__room; if (r) r.cut(true, true); return r ? r.peers().find((q) => q.isMe).peer : null; });
   await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
+  if (old) others(Object.keys(pages).find((k) => pages[k] === p), (q) => q.evaluate((s) => window.__hear(s), JSON.stringify({ room: '', peer: old, k: 'bye' })));
   await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub' && window.__fog.G.cloud.status === 'ok');
   await p.evaluate(async (KEY) => {
     const { on } = await import('/js/core/events.js'), { worldHash } = await import('/js/raid/party.js'), { App, G } = window.__fog;
@@ -173,9 +178,9 @@ await b.waitForFunction(() => window.__fog.G.raid.player.down); await b.waitForT
 await load(b); const back = await disk(b);
 check(back.stats.mia === before.stats.mia + 1 && !back.inRaid && !back.loadout.primary, 'loaded anew while he lay there: he is missing, and the kit is gone', [back.stats.mia, before.stats.mia]);
 await a.evaluate(() => window.__fog.extract()); await page(a); await shot(a, '8-a-waits');
-// (after 45 s, GONE in js/net/coraid.js: the wire of this test does not carry the last word of a page that is closed, so the room still knows him)
-await a.waitForFunction(() => /抜けた|切れた/.test(document.querySelector('.rs-mates em').innerText), null, { timeout: 60000 });
-check(/途中で抜けた|通信が切れた/.test((await fates(a))[0][2]), 'and gone for his friend, as soon as nothing has been heard of him for long enough', await fates(a));
+// (after 10 s, CLOSED in js/net/coraid.js: the room does not know him any more)
+await a.waitForFunction(() => /抜けた|切れた/.test(document.querySelector('.rs-mates em').innerText));
+check((await fates(a))[0][2] === '通信が切れた', 'and gone for his friend, as soon as nothing has been heard of him for long enough', await fates(a));
 await a.locator('.rs-base').tap(); await a.waitForFunction(() => window.__over.length === 4);
 
 // ------------------------------------------------------------------ it cannot be built

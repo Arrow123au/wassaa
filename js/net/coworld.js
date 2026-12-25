@@ -90,7 +90,8 @@ export function packWorld(raid) {
 /**
  * Every single thing that the people open for each other. type, n: what an event calls it; o: the thing; x, y, r: where one stands to open it;
  * mate: how the HUD is told whose work it was (core/events.js); paid: have I paid for it, and not had it back; is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
- * knows who; said(w): is it open where the host is? since(w): and since when, by the clock of the raid? null: that he does not say.
+ * knows who; said(w): is it open where the host is? since(w): and since when, by the clock of the raid? null: that he does not say. Of a panel: left() s until what it calls is there, and
+ * gone(left): how long ago it was pressed, then.
  */
 function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
@@ -104,6 +105,7 @@ function things(raid) {
   });
   switches.forEach((s, n) => add('switch', n, s, s.x, s.y, 0, { phase: 'switch', s }, {
     is: () => s.on, open: (by, ago) => raid.flip(s, by, ago), said: (w) => w.switches[n], since: (w) => (w.until[n] ? w.t + w.until[n] - (routeOf(raid, s)?.delay ?? 60) : null),
+    left: () => untilOf(raid, s), gone: (left) => Math.max(0, (routeOf(raid, s)?.delay ?? 60) - (left ?? 60)),
   }));
   locks.forEach((c, n) => add('lock', n, c, c.x, c.y, 0, { phase: 'lock', c }, { is: () => c.lock.open, open: (by) => unlockedBy(raid, c, by), said: (w) => w.locks[n] }));
   if (signal) {                                                  // codec.js has no word of its own for the receiver: it is one more panel, or one more lock
@@ -201,7 +203,11 @@ export class World {
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
   /** I have opened this; or I say once more that it is open. own: I have paid for it, and still have not got it back. */
-  tell(x) { this.co.tell(x.type, x.type === 'pay' ? { exit: x.n, own: x.paid } : { n: x.n, open: true }); }
+  tell(x) {
+    const o = x.type === 'pay' ? { exit: x.n, own: x.paid } : { n: x.n, open: true };
+    if (x.left) o.left = Math.max(0, x.left() + Math.min(0, this.ago(0)));                     // (by the clock of him who leads: mine may be behind)
+    this.co.tell(x.type, o);
+  }
   fallen(a, killer) {
     const foe = this.foe(a);
     if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), x: a.x, y: a.y });
@@ -375,7 +381,7 @@ export class World {
     const { t, party } = this.raid, n = e.type === 'pay' ? e.exit : e.n, x = this.things.find((k) => k.type === e.type && k.n === n), by = party[e.seat];
     if (!x || !by || e.open === false) return;
     const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
-    if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago));
+    if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago) + (x.gone?.(e.left) || 0));      // (a panel: he may say it once more long after he has pressed it)
     // Both of us have paid before either had heard of the other: the toll is his who sits lower, and I have mine back. (A line may hang for long, and by then he may be out.)
     if (e.own && x.paid && e.seat < this.raid.player.seat) {
       x.paid = false; this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' });

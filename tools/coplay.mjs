@@ -99,7 +99,7 @@ function page(w, me, { r, map, seed, n, seats, line: { rtt = 120, jitter = 30, l
       const times = sum(raid.stats.kills) + sum(raid.stats.assists) + sum(raid.stats.near) - any;
       if (times > 1 || (times && p.counted.has(e.n))) say('enemy ' + key(e) + ' is counted ' + (times > 1 ? times + ' times at once' : 'once more'), p); else if (times) p.counted.add(e.n);
       if (up && !p.felled.has(e.n)) p.felled.set(e.n, e.at);
-      if (own && up && a.dead) p.deaths.push({ ...e, apart: out(p, e.at) || w.now() - w.two > 1.5, by: a.slayer?.kind === 'player' ? a.slayer.seat : null, helpers: raid.party.map((x) => x.seat).filter((s) => partOf(a, s)) });
+      if (own && up && a.dead) p.deaths.push({ ...e, apart: out(p, e.at) || out(p, e.at, -1) || w.now() - w.two > 1.5, by: a.slayer?.kind === 'player' ? a.slayer.seat : null, helpers: raid.party.map((x) => x.seat).filter((s) => partOf(a, s)) });
     };
     raid.end = (...how) => { const had = sum(raid.stats.kills); Raid.prototype.end.call(raid, ...how); p.last += sum(raid.stats.kills) - had; };      // (shot down in the last moment, and nobody has said yet that they are dead)
     p.co = n > 1 ? new CoRaid({ raid, go: { room: p.room, seats, me, names: NAMES.slice(0, n), raid: 3 }, clock: p.clock, date: () => 1.7e12 + w.time.now() }) : null;
@@ -242,7 +242,7 @@ function reckon(w, say) {
   const { pages } = w, on_ = pages.filter((p) => p.raid), calm = pages.every((p) => p.shaky < 0 && !p.closed);
   if (new Set(on_.map((p) => p.hash)).size > 1) say('the pages have built different worlds', null);
   // Every enemy whom one of the people has killed is booked once, by the one who did it, and whoever has done his part finds that with him, as long as he is still in the raid and
-  // hears of it. Only while there are two worlds, because a page has heard nothing for too long, the same man may be killed in both of them; or if whoever has killed him had gone
+  // hears of it. Only while there are two worlds, because a page has heard nothing for too long (or has its line back this very moment), the same man may be killed in both of them; or if whoever has killed him had gone
   // before the other page was there again (never): nobody could tell it any more.
   const by = (l) => { const m = new Map(); for (const e of l) m.set(key(e), [...(m.get(key(e)) || []), e]); return m; }, text = (e) => 'P' + (e.me + 1) + ' t ' + e.at.toFixed(1);
   const booked = by(pages.flatMap((p) => p.booked)), told = by(pages.flatMap((p) => p.deaths)), said = (k) => (told.get(k) || []).map((d) => text(d) + ' by ' + (d.by === null ? 'nobody' : 'P' + (d.by + 1))).join(', ') || 'nowhere';

@@ -158,6 +158,16 @@ test('home with others: the share of the XP is in the result, the raid counts as
   for (const x of w.pages) clean(x, 3);
 });
 
+test('his line is cut as he gets out, dies or leaves, and for longer than he waits for it: when it is back the others hear of it, and who gets out after him is home with him', () => {
+  for (const how of ['out', 'dead', 'quit']) for (const seen of [true, false]) {
+    const w = together(2), [a, b] = w.pages, say = how + ', ' + (seen ? 'and he knows it' : 'and nobody notices'); w.run(1); beside(w); w.run(1);
+    const cut = () => b.room.cut(true, !seen), ex = b.raid.extracts.find((e) => e.open && e.kind === 'always');
+    if (how !== 'out') { cut(); w.run(3); ENDS[how](w, b); } else { w.put(1, ex.x + ex.w / 2, ex.y + ex.h / 2); assert.ok(w.until(() => b.raid.extracting?.t > 5, 9) !== null); cut(); assert.ok(w.until(() => b.raid.result, 4) !== null); }
+    w.run(9); if (seen) assert.equal(b.co.link.seat.state, 'alone'); assert.equal(a.co.fates()[0].how, 'in', say); b.room.cut(false); w.run(3); assert.equal(a.co.fates()[0].how, how, say);
+    ENDS.out(w, a); w.run(1); assert.equal(a.raid.result.home, how === 'out' ? 1 : 0, say);
+  }
+});
+
 // ------------------------------------------------------------------ cut off
 test('a page that is closed: lying on the ground is danger, a quiet moment costs nothing, and a start that fails neither', () => {
   const start = (set) => { const w = together(2, { kit: (p, me) => laden(p, 'port', { shop: 60 + me }) }), [x] = w.pages; w.run(1); beside(w); w.run(8); set?.(x, w); return x; };
