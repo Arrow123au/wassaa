@@ -332,7 +332,7 @@ async function partWeb() {
 
 // ------------------------------------------------------------------ home
 async function partHome() {
-  const check = checker('home'), IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', alone = (v) => `Object.defineProperty(Navigator.prototype, 'standalone', { get: () => ${v}, configurable: true });`;
+  const check = checker('home'), IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', alone = (v) => `Object.defineProperty(Navigator.prototype, 'standalone', { get: () => ${v}, configurable: true });`, MAC = `window.GestureEvent = class extends UIEvent {};`;
   const come = async (o = {}) => { const p = await open({ url: SITE, agent: IOS, raids: 0, ...o, init: o.init || [alone(false)] }); await p.evaluate(() => { window.__fog.G.dev = false; window.__fog.App.show('hub', 'deploy'); }); await p.waitForFunction(() => !document.body.classList.contains('scr-fresh')); return p; };
   const there = (p) => p.evaluate(() => { const e = document.querySelector('.dp-home'); return !!e && e.checkVisibility(); }), store = async (p) => { await settings(p); return p.evaluate(() => document.querySelector('[data-cloudtext]').innerText.replace(/\s+/g, '')); };
   for (const [w, h] of [[390, 844], [390, 664], [320, 568], [844, 390], [667, 375], [568, 320], [820, 1180], [1180, 820]]) {
@@ -353,8 +353,12 @@ async function partHome() {
   // ---- with the controller and the keyboard
   { const k = await come(); await k.evaluate(() => document.querySelector('.dp-home').focus()); await k.keyboard.press('Enter'); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(330); await k.keyboard.press('Escape'); await k.waitForTimeout(150); const back = await k.evaluate(() => !document.querySelector('#modal.on') && document.activeElement === document.querySelector('.dp-home'));
     await pad(k, 15); await k.evaluate(() => window.__fog.PadNav.focus(document.querySelector('.dp-home'))); await frames(k); await pad(k); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(400); await pad(k, 1); check(back && await k.waitForFunction(() => !document.querySelector('#modal.on'), null, { timeout: 2000 }).then(() => true, () => false), 'the keyboard and the controller get there and back', back); await k.context().close(); }
+  // ---- one thing at a time: a code goes into the place where he will play
+  { const q = await come(), rows = () => q.evaluate(() => [!!document.querySelector('.dp-home'), !!document.querySelector('.dp-copy')]), first = await rows(); await q.locator('.dp-home').tap(); await q.waitForSelector('.home-dlg'); await q.waitForTimeout(320); await q.locator('.home-dlg [data-act="stay"]').tap(); await q.waitForTimeout(200);
+    const then = await rows(); check(first.join() === 'true,false' && then.join() === 'false,true', 'the home screen first; 「続きから遊ぶ」 comes once he stays in the browser', [first, then]); await q.context().close(); }
+  { const q = await come({ init: [alone(true)] }), r = await q.evaluate(() => [!!document.querySelector('.dp-home'), !!document.querySelector('.dp-copy')]); check(r.join() === 'false,true', 'from the home screen: 「続きから遊ぶ」 at once', r); await q.context().close(); }
   // ---- who does not need it
-  for (const [name, o, forgets] of [['somebody who has begun', { raids: 1 }, true], ['opened from the home screen', { init: [alone(true)] }, false], ['no iPhone', { init: [], agent: undefined }, false], ['a Mac, should it have the same sign', { w: 1280, h: 800, touch: false }, false], ['on claude.ai', { init: [alone(false), ...claude({})] }, false]]) {
+  for (const [name, o, forgets] of [['somebody who has begun', { raids: 1 }, true], ['opened from the home screen', { init: [alone(true)] }, false], ['no iPhone', { init: [], agent: undefined }, false], ['a Mac, Safari', { w: 1280, h: 800, touch: false, init: [alone(false), MAC] }, true], ['a Mac, from the Dock', { w: 1280, h: 800, touch: false, init: [alone(true), MAC] }, false], ['a Mac, Chrome', { w: 1280, h: 800, touch: false, init: [], agent: undefined }, false], ['on claude.ai', { init: [alone(false), ...claude({})] }, false]]) {
     const q = await come(o), is = await there(q), st = await store(q);
     check(!is && /7日間/.test(st) === forgets, name + ': no such row' + (forgets ? ', but 保存先 says it' : ', and 保存先 as ever'), [is, st]); await q.context().close();
   }

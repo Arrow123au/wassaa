@@ -570,7 +570,7 @@ PS5 の DualSense を基準に作った。Xbox や Switch のコントローラ�
 - 下の操作の案内は、L2・R2 を「縮小・拡大」、右スティックを「動かす」（大きくしているときだけ）と書く。言葉は `data-padtabs` と `data-padstick` から取る（`padnav.js`）。ほかの画面でも使える。
 - 閉じると、輪もキーボードの位置も縮図に戻る。開いているあいだに画面の向きが変わり、縮図が描き直されていても同じ。
 
-**試し方**：`node tests/hub.e2e.mjs --part=deploy --size=844x390,667x375,390x844`（この欄と大きい地図だけ）。`node --test tests/hub.test.mjs`。
+**試し方**：`node tests/hub.e2e.mjs --part=deploy --size=844x390`（この欄と大きい地図だけ。大きさは1回に1つ）。`node --test tests/hub.test.mjs`。
 
 ### レイド中の地図（`js/ui/mapview.js`, `js/ui/hud.js` の `composeMap()`）
 

@@ -12,6 +12,8 @@ const begun = (p) => !!p && ((p.stats && p.stats.raids) > 0 || p.xp > 0);
 
 /** An iPhone or iPad shows the page in the browser, not from the home screen: nothing kept here outlives seven days without a visit. A Mac has no home screen: so there must be a touch screen as well. */
 export const forgets = () => { try { return navigator.standalone === false && navigator.maxTouchPoints > 0 && plainWeb(); } catch (e) { return false; } };
+/** The same seven days hold for Safari on a Mac, where the page is a web app only once it stands in the Dock. For the words in the settings; the row below is for a phone. */
+export const fades = () => { try { return forgets() || (typeof window.GestureEvent === 'function' && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && plainWeb()); } catch (e) { return false; } };
 
 /** The row on the 出撃 tab, in the place that 仲間と歩く has where there is a line to others; '' once he has begun, or does not want to hear of it. off: a raid is about to begin. */
 export function homeRow(p, off = false) {

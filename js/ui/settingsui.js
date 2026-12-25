@@ -16,7 +16,7 @@ import { PadNav } from './padnav.js';
 import { showLine } from './lineui.js';
 import { copyRows, showCopy, showPaste } from './copyui.js';
 import { inviteHTML, invitable, pressInvite } from './inviteui.js';
-import { forgets } from './homeui.js';
+import { fades } from './homeui.js';
 import { lineThere } from '../net/room.js';
 import { VERSION } from '../config.js';
 
@@ -188,7 +188,7 @@ on('pad', () => {
 
 const CLOUD_TEXT = { off: 'この端末に保存（クラウド保存は使えない）', connecting: 'クラウドに接続中…', ok: 'クラウドに同期済み', error: 'クラウド同期に失敗。この端末には保存済み', none: 'このブラウザには保存できない。ページを閉じると進行は消える',
   brief: 'この端末に一時保存。ブラウザを終了すると進行が消える。下の引き継ぎコードで残せる' };
-const cloudText = (st) => (st === 'off' && forgets() ? 'この端末に保存。このブラウザでは、7日間開かないと進行が消える。下の引き継ぎコードで残せる' : CLOUD_TEXT[st] || '');
+const cloudText = (st) => (st === 'off' && fades() ? 'この端末に保存。このブラウザでは、7日間開かないと進行が消える。下の引き継ぎコードで残せる' : CLOUD_TEXT[st] || '');
 
 /** 仲間と遊ぶ stands at the top: whoever wants to share the game looks for that one row and nothing else. Without a line to others, and nothing to invite with, it is not there. */
 function matesHTML() {
