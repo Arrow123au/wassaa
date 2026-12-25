@@ -600,7 +600,7 @@ function look(t) {
     if (p === dialog) { memory.delete(k); guardT = back ? 0 : t + (wary ? SURPRISE : SETTLE); }
     twinT = again && !back ? t + (asked ? TWIN : SURPRISE) : 0;   // under a dialog that came by itself lies something he has not chosen, and the ring goes there all the same
     if (!shown) showBar(true);
-    first(again);
+    first(again && p !== dialog);                                   // a dialog after another one is a new one: it says itself where the ring starts
     if (back && G.screen !== 'title') Pad.takeAll();             // taken up again after the finger or the mouse: the first press only shows the ring
   } else if (!(p.holds && p.holds())) {
     const a = document.activeElement;

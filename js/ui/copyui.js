@@ -116,6 +116,7 @@ function sure(p) {
   const s = sheet('<h3 class="dlg-title">' + ph('この進行で|続けますか？') + '</h3><dl class="cy-two"><div><dt>コード</dt><dd>' + holds(p) + '</dd></div><div><dt>この端末</dt><dd>' + (here ? holds(G.profile) : ph('まだ進行がない')) + '</dd></div></dl>' +
     (here ? '<p class="dlg-note dlg-danger">' + tx(where + 'の進行は消え、元に戻せません。残すなら、先に引き継ぎコードを作ります。') + '</p>' : '') +
     '<div class="dlg-row">' + button('', 'やめる', 'ghost') + button('go', 'この進行で続ける', here ? 'danger' : 'primary') + '</div>', { cls: 'cy', label: 'この進行で続けますか？', click: (b, sh) => sh.close(true) });
-  if (s.root) s.root.querySelector(here ? '[data-close]' : '[data-act]').focus({ preventScroll: true });      // as in every question that cannot be taken back (dialog.js)
+  const first = s.root && s.root.querySelector(here ? '[data-close]' : '[data-act]');
+  if (first) { first.dataset.padfirst = ''; first.focus({ preventScroll: true }); }      // as in every question that cannot be taken back (dialog.js), for the ring as well (padnav.js)
   return s.done;
 }
