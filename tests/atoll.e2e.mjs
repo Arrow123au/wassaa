@@ -18,7 +18,8 @@ let browser;
 
 async function cross(width, height) {
   const tag = width + 'x' + height, touch = width < 1000;
-  const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ ...(touch ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1 });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -242,7 +243,7 @@ async function cross(width, height) {
     await has(() => !!window.__fog.G.raid?.stations);
     if (width === 390) {
       stage = 'a second tab cannot repeat the crossing';
-      const peer = await page.context().newPage();
+      const peer = await context.newPage();
       try {
         await peer.goto(page.url());
         await peer.waitForSelector('#modal .dlg-away', { timeout: 12000 });
@@ -262,7 +263,7 @@ async function cross(width, height) {
     console.error('FAIL', tag, stage, errors);
     await shot('failed').catch(() => {});
     throw e;
-  } finally { await page.close(); }
+  } finally { await context.close(); }
 }
 
 try {
