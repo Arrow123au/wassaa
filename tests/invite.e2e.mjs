@@ -124,14 +124,15 @@ async function partShare() {
     await p.context().close();
   }
   // ---- what stands there, for every state
+  const WALK = '。一緒に歩く友達は、Commenter（コメント可）で招待する', HOW = 'メールで招待するか、リンクを公開すると、友達も遊べる' + WALK;      // with the lowest access nobody gets into a room
   const WANT = [
-    [{ access: 'owner' }, 'いまは自分だけが開ける', 'メールで招待するか、リンクを公開すると、友達も遊べる', '共有する', true],
-    [{ access: 'users' }, '招待した人が開ける', 'ほかの友達も、ここから招待する', '共有する'],
+    [{ access: 'owner' }, 'いまは自分だけが開ける', HOW, '共有する', true],
+    [{ access: 'users' }, '招待した人が開ける', 'ほかの友達も、ここから招待する' + WALK, '共有する'],
     [{ access: 'org' }, '同じ組織の人が開ける', 'ほかの友達は、ここから招待する', '共有する'],
-    [{ access: 'public' }, 'リンクがあれば誰でも開ける', '一緒に歩くには、メールでの招待が要る', '共有する'],
-    [{ access: null }, '', 'メールで招待するか、リンクを公開すると、友達も遊べる', '共有する'],
-    [{ access: 'somebody', description: 'Shared with 3 people' }, 'Sharedwith3people', 'メールで招待するか、リンクを公開すると、友達も遊べる', '共有する'],
-    [{ access: 'constructor', action: 'wave' }, '', 'メールで招待するか、リンクを公開すると、友達も遊べる', '共有する'],
+    [{ access: 'public' }, 'リンクがあれば誰でも開ける', '開けない友達には、Claudeにログインしてもらう。一緒に歩く友達は、Commenter（コメント可）で招待する', '共有する'],
+    [{ access: null }, '', HOW, '共有する'],
+    [{ access: 'somebody', description: 'Shared with 3 people' }, 'Sharedwith3people', HOW, '共有する'],
+    [{ access: 'constructor', action: 'wave' }, '', HOW, '共有する'],
     [{ action: 'copy', access: 'users' }, '招待された人だけが開ける', '友達の招待は、持ち主に頼む', 'リンクを写す'],
     [{ action: 'copy', access: 'org' }, '同じ組織の人が開ける', 'リンクを写して、友達に送る', 'リンクを写す'],
     [{ action: 'copy', access: 'public' }, 'リンクがあれば誰でも開ける', 'リンクを写して、友達に送る', 'リンクを写す'],
@@ -251,7 +252,7 @@ async function partMeeting() {
   for (const [w, h] of [[390, 844], [844, 390], [320, 568], [568, 320], [820, 1180], [1440, 900]]) {
     const p = await open({ w, h, touch: w < 1300, init: claude({}) }); await into(p);
     const said = await line(p), f = await p.evaluate(faults, '.dlg.coop'), sight = await p.evaluate(() => { const b = document.querySelector('.iv-line button').getBoundingClientRect(), v = document.querySelector('.co-b').getBoundingClientRect(); return b.top >= v.top && b.bottom <= v.bottom; });
-    check(said === 'いまは自分しか開けない。招待するまで仲間は入れない' && sight && !f.length, w + 'x' + h + ': above the rooms it says that nobody else can come yet', [said, sight, f]);
+    check(said === 'いまは自分しか開けない。Commenterで招待する' && sight && !f.length, w + 'x' + h + ': above the rooms it says that nobody else can come yet', [said, sight, f]);
     await shot(p, 'meeting_' + w + 'x' + h); await p.context().close();
   }
   const p = await open({ init: claude({}) }); await into(p);

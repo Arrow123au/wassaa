@@ -34,11 +34,13 @@ export async function readyInvite() {
 
 // ------------------------------------------------------------------ words
 // Who can open the game now, and what brings the others in. A | is where a line may end (ph() in dialog.js)
+// Whom claude.ai lets into a room: 'Commenter' was let in when it was tried, the lowest access, 'Viewer', was not. So the word that stands in its share sheet is named here
+const LEVEL = 'Commenter|（コメント可）';
 const HOST = {                                                   // whoever may invite
-  owner: ['lock', 'いまは自分だけが|開ける', 'メールで招待するか、|リンクを公開すると、|友達も遊べる'],
-  users: ['check', '招待した人が|開ける', 'ほかの友達も、|ここから招待する'],
+  owner: ['lock', 'いまは自分だけが|開ける', 'メールで招待するか、|リンクを公開すると、|友達も遊べる。|一緒に歩く友達は、|' + LEVEL + 'で|招待する'],
+  users: ['check', '招待した人が|開ける', 'ほかの友達も、|ここから招待する。|一緒に歩く友達は、|' + LEVEL + 'で|招待する'],
   org: ['check', '同じ組織の人が|開ける', 'ほかの友達は、|ここから招待する'],
-  public: ['check', 'リンクがあれば|誰でも開ける', '一緒に歩くには、|メールでの招待が要る'],
+  public: ['check', 'リンクがあれば|誰でも開ける', '開けない友達には、|Claude に|ログインしてもらう。|一緒に歩く友達は、|' + LEVEL + 'で|招待する'],
 }, GUEST = {                                                     // whoever can only pass the link on
   owner: ['lock', 'いまは自分だけが|開ける', 'リンクを送っても、|まだ誰も開けない'],
   users: ['lock', '招待された人だけが|開ける', '友達の招待は、|持ち主に頼む'],
@@ -95,7 +97,7 @@ function redraw() {
 export function inviteLine() {
   if (!share || !st || st.access !== 'owner') return '';
   const w = word && performance.now() < word.till ? word : null;
-  return '<p' + (w ? ' class="' + w.kind + '"' : '') + '>' + svg(!w ? 'lock' : w.kind === 'good' ? 'check' : 'warn') + ph(w ? w.text : 'いまは自分しか|開けない。|招待するまで|仲間は入れない') + '</p>' + (['copy', 'export'].includes(st.action) ? '' : '<button class="btn small" type="button" data-act="invite">友達を誘う</button>');      // those two invite nobody
+  return '<p' + (w ? ' class="' + w.kind + '"' : '') + '>' + svg(!w ? 'lock' : w.kind === 'good' ? 'check' : 'warn') + ph(w ? w.text : 'いまは自分しか|開けない。|Commenter\u00a0で|招待する') + '</p>' + (['copy', 'export'].includes(st.action) ? '' : '<button class="btn small" type="button" data-act="invite">友達を誘う</button>');      // those two invite nobody
 }
 
 // ------------------------------------------------------------------ a press

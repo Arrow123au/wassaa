@@ -263,7 +263,7 @@ const FRAME = {
   room: () => '<header class="co-h"></header><div class="co-top" role="status"></div><div class="co-b scroll" data-sk="co"><section class="co-walk"></section><ol class="co-places"></ol><section class="co-to"></section><p class="co-foot"></p></div><footer><div class="co-step" role="status"></div><div class="dlg-row"></div></footer>',
 };
 const PARTS = {
-  wait: { '.co-bar': () => (barred ? tx('この開き方では使えない。このゲームの持ち主に招待してもらい、claude.ai にログインして開く。') : ph('つないでいる…') + (late ? '<br>' + tx('時間がかかっている。claude.ai にログインしているか、招待されて開いたかを確かめる。') : '')) },
+  wait: { '.co-bar': () => (barred ? tx('この開き方では使えない。このゲームの持ち主に、Commenter（コメント可）で招待してもらい、claude.ai にログインして開く。') : ph('つないでいる…') + (late ? '<br>' + tx('時間がかかっている。claude.ai にログインしているか、招待されて開いたかを確かめる。') : '')) },
   list: { '.co-top': topHTML, '.iv-line': inviteLine, '.co-rooms': roomsHTML, '.dlg-row': listFoot },
   room: { '.co-h': headHTML, '.co-top': topHTML, '.co-walk': (v) => (v.walk ? walkHTML(v.walk) : ''), '.co-places': (v) => Array.from({ length: MOST }, (_, i) => placeHTML(v.places[i])).join(''), '.co-to': targetHTML, '.co-foot': footHTML, '.co-step': stepHTML, '.dlg-row': roomFoot },
 };

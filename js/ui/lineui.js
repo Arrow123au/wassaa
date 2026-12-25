@@ -23,7 +23,7 @@ export async function showLine() {
   const box = s.root.querySelector('.lnt');
   let test = null, room = null, named = false, beat = 0, draw = 0, over = false;
   const show = (html) => { if (box.innerHTML !== html) box.innerHTML = html; };
-  const barred = () => show('<p class="lnt-say" role="status">' + tx('この開き方では使えない。claude.ai にログインして、招待された人として開く。') + '</p>');
+  const barred = () => show('<p class="lnt-say" role="status">' + tx('この開き方では使えない。このゲームの持ち主に、Commenter（コメント可）で招待してもらい、claude.ai にログインして開く。') + '</p>');
   const paint = () => {
     if (test.dead === 'barred') { barred(); return; }
     const r = test.report(), all = r.others, most = Math.min(...all.map((o) => o.secs)), left = Math.ceil(GOOD.after - most);
