@@ -121,6 +121,8 @@ async function partShare() {
     await p.evaluate(() => { const { App } = window.__fog; App.show('title'); App.show('hub'); }); await p.waitForTimeout(200);
     const s = await share(p);
     check(at === 0 && s.asked === 1 && s.claimed === 1, 'the button is asked for when the hub is entered, not at the title, and only once', [at, s]);
+    const own = await p.evaluate(async () => { const N = await import('./js/ui/news.js'); N.showNews(window.__fog.G.profile); const l = [...document.querySelectorAll('.news dd')].map((d) => d.textContent); return [N.NEWS.rows.every((r) => l.includes(r[1])), l.includes(N.NEWS.web[1])]; });
+    check(own[0] && !own[1], 'the news say here how friends get in, and not that it cannot be done', own);
     await p.context().close();
   }
   // ---- what stands there, for every state

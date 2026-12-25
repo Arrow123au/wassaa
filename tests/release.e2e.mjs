@@ -96,7 +96,8 @@ async function play(width, height) {
     step = 'update';
     await page.waitForSelector('.news-dlg');
     const bare = (t) => t.replace(/[\s\u200b\u2060|]/g, ''), told = bare(await page.locator('.news-dlg').textContent());      // (its numbers: tests/news.test.mjs)
-    for (const t of [NEWS.title, NEWS.lead, ...NEWS.rows.flat()]) assert.ok(told.includes(bare(t)), 'the card tells: ' + t);
+    const rows = NEWS.rows.map((r) => (r[0] === NEWS.web[0] ? NEWS.web : r));      // this page stands on a plain web site (as it is told inside claude.ai: tests/invite.e2e.mjs)
+    for (const t of [NEWS.title, NEWS.lead, ...rows.flat()]) assert.ok(told.includes(bare(t)), 'the card tells: ' + t);
     await shot('news');
     await press('.news-dlg [data-close]');
     step = 'workbench';
