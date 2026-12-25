@@ -429,7 +429,8 @@ export const Calls = {
     if (hands.field && openT > 0 && (openT -= dt) <= 0) shut();
     if (hands.field || hands.ring) {
       const { vw, vh } = env.camera(raid);
-      if (vw !== picW || vh !== picH) layWords();          // the phone has been turned, and the new picture has been drawn once: there they go where they belong, not over a stick nor out of it
+      // the phone has been turned, and the new picture has been drawn once: there they go where they belong, not over a stick nor out of it; and under a finger that was on them may lie another word now
+      if (vw !== picW || vh !== picH) { if (hands.field && over && !openT) shut(); else layWords(); }
       el.box.classList.toggle('wait', wait > 0); seeThrough();
     }
     Input.setButton('call', { enabled: can && wait <= 0, active: hands.field });

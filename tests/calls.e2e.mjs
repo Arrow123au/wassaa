@@ -305,6 +305,11 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
     turned.push([as, width, is.open === as && is.inside && is.free, Math.max(...is.at.map((v, i) => Math.abs(v - anew.at[i])))]);
   }
   check(turned.length === 4 && turned.every(([, , ok, off]) => ok && off <= 8), 'the phone is turned while the words are open: they lie in the new picture where they would if they were opened there, none outside it or over a stick', turned);
+  await finger('touchStart'); await finger('touchEnd'); await rest(100); await show('field');      // (the first touch after the keys brings the buttons back)
+  const state = () => p.evaluate(() => { const { open, choice, marks } = window.__fog.HUD._dbg().calls; return [open, choice, marks.length].join(); }), foe = await p.evaluate(() => { const c = window.__fog.HUD._dbg().calls.words[0]; return { x: c.x + c.w / 2, y: c.y + c.h / 2 }; });
+  await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [foe] }); await rest(100); const on = await state(); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForFunction(() => window.__fog.G.raid.cam.vw === 390); await rest(100); const held = await state();
+  await finger('touchEnd'); await rest(100); const gone = await state(); await finger('touchStart'); const anew = await opened(p, 'field'); await finger('touchEnd');
+  check(on === 'field,敵だ,0' && held === ',,0' && gone === ',,0' && anew, 'turned with a finger on a word: they close and nothing is said, for another word may lie under it now; and the button opens them as ever', [on, held, gone, anew]);
   await ctx.close();
 }
 
