@@ -268,6 +268,7 @@
   .hub-xp { display: none; }
   .hub-cloud .cloud-tx { display: none; }
   .hub-head { gap: 14px; }
+  .hub-head:has(.hub-cloud.lost) .hub-xpbar { width: 64px; }   /* the words beside the cloud need the place of the title */
 }
 
 @media (orientation: portrait) {
@@ -398,7 +399,8 @@
 .cy-n { color: var(--mist); font-size: 13px; }
 .cy-say { display: flex; align-items: center; gap: 9px; color: var(--bone); font-size: 14px; line-height: 1.45; }
 .cy-say:empty { display: none; }
-.cy :is(.cy-say, .btn) .ic { flex: none; width: 20px; height: 20px; }
+.cy-say .ic { flex: none; width: 20px; height: 20px; }
+.cy .dlg-row .btn { min-width: 74px; padding: 0 10px; }   /* 写す is as wide as 写した, or the row would break under the finger */
 .cy-say .warn { color: var(--warn); }
 .cy-say .check { color: var(--good); }
 .cy-two { display: grid; gap: 6px; }

@@ -21,7 +21,7 @@ for (let i = 0; i < 50; i++) { try { if ((await fetch(ORIGIN + '/index.html')).o
 const browser = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] }), errors = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Runs in every page before the game: who opens it, what the platform answers him, and what is written down for the checks. */
-function setup({ who, brief, prof, key, origin }) {
+function setup({ who, brief, prof, key, origin, may, takes }) {
   if (location.origin !== origin) return;                                                // the page around the frame
   if (brief) window.GestureEvent = function GestureEvent() {};                          // Safari's own: in a frame of another site it keeps nothing after it is quit
   if (prof && !localStorage.getItem('__been')) { localStorage.setItem('__been', '1'); localStorage.setItem(key, prof); }
@@ -36,21 +36,23 @@ function setup({ who, brief, prof, key, origin }) {
   window.__push = async () => { const r = await window.__cloud('get'); for (const cb of subs) cb(snap(r)); };
   const db = { doc: () => ({
     async get() { calls.push('get'); return snap(await window.__cloud('get')); },
-    async set(d) { calls.push('set'); if (who !== 'owner' && who !== 'editor') throw Object.assign(new Error('Invalid request'), { code: 'invalid_argument' }); await window.__cloud('set', JSON.stringify(d)); },
+    async set(d) { calls.push('set'); if (!takes) throw Object.assign(new Error('Invalid request'), { code: 'invalid_argument' }); await window.__cloud('set', JSON.stringify(d)); },
     onSnapshot(cb) {
       calls.push('listen'); subs.push(cb);
       (async () => { cb(snap(await window.__cloud('get'), true)); await new Promise((r) => { window.__cloud('delay').then((ms) => setTimeout(r, ms)); }); if (subs.includes(cb)) cb(snap(await window.__cloud('get'))); })();
       return () => { calls.push('leave'); subs.splice(subs.indexOf(cb), 1); };
     },
   }) };
-  const user = { id: async () => (who === 'nobody' ? null : 'u1'), isOwner: async () => who === 'owner', canEdit: async () => who === 'owner' || who === 'editor', can: async () => (who === 'owner' || who === 'editor' ? true : null) };
+  const user = { id: async () => (who === 'nobody' ? null : 'u1'), isOwner: async () => who === 'owner', canEdit: async () => who === 'owner' || who === 'editor', can: async () => may };
   const caps = { signedout: {}, public: { db } }[who] || { db, user };
   window.claude = { use: async (n) => caps[n] || null };
 }
+/** What the platform says for `can('data.write')`, true or null (not told), and whether it takes what he writes. */
+const gives = (who) => { const own = who === 'owner' || who === 'editor'; return { may: own || null, takes: own }; };
 const world = (doc = null) => ({ doc, sets: 0, delay: 200, pages: [] });
 
 /** One person's browser. who: owner | editor | viewer (invited, may only look on) | nobody (a public link, signed in, no id) | public (no `user` at all) | signedout | plain (the web site); brief: Safari, in the frame of another site */
-async function person(who, { brief = false, prof = null, w = world(), size = [844, 390], init = null } = {}) {
+async function person(who, { brief = false, prof = null, w = world(), size = [844, 390], init = null, ...more } = {}) {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1, reducedMotion: 'reduce' });
   await ctx.route('**/around.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><style>body{margin:0}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style><iframe src="' + ORIGIN + '/index.html?dev=1&seed=74&scene=hub"></iframe>' }));
   await ctx.exposeBinding('__cloud', (src, op, data) => {
@@ -58,7 +60,7 @@ async function person(who, { brief = false, prof = null, w = world(), size = [84
     if (op === 'set') { w.doc = data; w.sets++; for (const f of w.pages) if (f !== src.frame && !f.isDetached()) setTimeout(() => f.evaluate(() => window.__push && window.__push()).catch(() => {}), 60); }
     return op === 'get' ? w.doc : null;
   });
-  await ctx.addInitScript(setup, { who, brief, prof: prof && JSON.stringify(prof), key: KEY, origin: ORIGIN });
+  await ctx.addInitScript(setup, { who, brief, prof: prof && JSON.stringify(prof), key: KEY, origin: ORIGIN, ...gives(who), ...more });
   if (init) await ctx.addInitScript(init);
   return Object.assign(ctx, { w, brief });
 }
@@ -103,7 +105,7 @@ await maker.pg.context().close();
 const pack = (o, head = 'FOGLINE1.') => head + gzipSync(typeof o === 'string' || Buffer.isBuffer(o) ? o : JSON.stringify(o)).toString('base64').replaceAll('+', '-').replace(/=+$/, '') + '.';
 const paste = (f, code) => f.evaluate((t) => { const e = document.querySelector('.cy-f'); e.focus(); e.select(); document.execCommand('insertText', false, t); }, code);     // letters that are typed: nothing is said before he asks
 
-const HERE = 'この端末に保存', WAIT = 'クラウド接続中', SYNC = 'クラウド同期済み', BRIEF = '一時保存';
+const HERE = 'この端末に保存', LOST = '同期エラー', WAIT = 'クラウド接続中', SYNC = 'クラウド同期済み', BRIEF = '一時保存';
 const parts = {
   /** Everybody plays his first raid: what is said at each moment, what is asked of the cloud, and that nothing stands before the raid. */
   async A() {
@@ -285,6 +287,23 @@ const parts = {
     await sheet(none, '.dp-copy .nw'); await tap(none, '#modal [data-act="copy"]'); await until(none, () => /写した/.test(document.querySelector('.cy-say').textContent)); await close(none);
     check((await look(none)).row === '', 'and is gone when there is one', await look(none)); await none.pg.context().close();
   },
+};
+
+parts.G = async () => {
+  const said = async (f) => (await f.evaluate(() => window.__said)).filter((t) => t !== WAIT).join(), play = async (f) => { await save(f, 'p.stats.raids++; p.xp += 150'); await f.evaluate(() => window.__fog.App.show('hub', 'deploy')); };
+  // a guest who is told that he may write, and one who is not told but may
+  const told = await open(await person('viewer', { may: true, takes: true })), a = await look(told); await play(told); await until(told, () => window.__calls.includes('set')); await wait(300);
+  check(a.chip === SYNC && !a.row && await said(told) === SYNC && told.pg.context().w.sets === 1, 'a guest who may write is synchronised like the owner', [a, await said(told), told.pg.context().w.sets]); await told.pg.context().close();
+  const ctx = await person('viewer', { takes: true }), quiet = await open(ctx), b = await look(quiet); await play(quiet);
+  check(b.chip === HERE && b.row === 'paste' && await until(quiet, () => window.__fog.G.cloud.status === 'ok') && ctx.w.sets === 1, 'one who is not told: the cloud is said to keep his save when it has taken one', [b, await look(quiet)]);
+  await wait(300); await quiet.pg.reload(); await booted(quiet); const c = await look(quiet);
+  check(await said(quiet) === SYNC && !c.row && (await now(quiet))[0] === 1, 'and from then on at once', [await said(quiet), c]); await ctx.close();
+  // one who may not write any more: his save lies in the cloud, and the next one does not get there
+  const was = await person('viewer', { prof: PROG, w: world(docOf(PROG)) }), d = await open(was), first = await look(d); await play(d); await until(d, () => window.__fog.G.cloud.status === 'off'); await wait(300);
+  check(first.chip === SYNC && await said(d) === SYNC + ',' + HERE && !(await d.evaluate(() => window.__asked)) && (await now(d))[0] === 9 && JSON.parse(await stored(d)).stats.raids === 9 && was.w.doc === docOf(PROG), 'one who may not write any more: no fault, no question, and his progress lies on the device', [await said(d), await now(d)]); await was.close();
+  // the owner: what is no answer for a guest is a fault for him, as ever
+  const own = await open(await person('owner', { prof: PROG, w: world(docOf(PROG)), takes: false })); await play(own); await until(own, () => window.__fog.G.cloud.status === 'error'); await wait(300); const e = await look(own);
+  check(e.chip === LOST && !e.row && await line(own) === 'クラウド同期に失敗。この端末には保存済み', 'the owner: a refused write is a fault, and he reads it', [e, await said(own)]); await own.pg.context().close();
 };
 
 const only = opt('only');

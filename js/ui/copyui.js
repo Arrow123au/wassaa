@@ -40,6 +40,8 @@ const field = (more) => '<input class="cy-f" type="text" aria-label="引き継�
 const button = (act, text, cls = '') => '<button class="btn' + (cls && ' ' + cls) + '" type="button" ' + (act ? 'data-act="' + act + '"' : 'data-close') + '>' + text + '</button>';
 const say = (s, icon, text) => { s.root.querySelector('.cy-say').innerHTML = text && svg(icon, icon) + '<span>' + tx(text) + '</span>'; };
 const SAY = '<p class="cy-say" role="status"></p>';
+/** What a save holds: the line of the question between two saves, in pieces that stay whole. */
+const holds = (p) => ph(saveLine(p).replace(/ /g, '\u00a0').replace(/（(?=\d+\/)/, '|（'));
 
 /** The progress as a code, to be taken along. */
 export async function showCopy() {
@@ -49,19 +51,19 @@ export async function showCopy() {
   // A file: not in a page inside another's, where nothing can be stored, nor from the home screen of an iPhone, where it would open over the game
   const file = !framed() && !navigator.standalone;
   const s = sheet(head('引き継ぎコード', 'いまの進行を文字にしたもの。写して、メモや自分あてのメッセージに貼り付けて残す。別の端末やブラウザで使うと、続きから遊べる。') +
-    '<p class="cy-p">' + tx(saveLine(p)) + '</p>' + field(' readonly value="' + code + '"') + '<p class="cy-n">' + tx('このあと遊んだ分は入らない。遊んだら、また作る。') + '</p>' + SAY +
+    '<p class="cy-p">' + holds(p) + '</p>' + field(' readonly value="' + code + '"') + '<p class="cy-n">' + tx('このあと遊んだ分は入らない。遊んだら、また作る。') + '</p>' + SAY +
     '<div class="dlg-row">' + button('', '閉じる', 'ghost') + (file ? button('file', 'ファイルに残す') : '') + button('copy', '写す', 'primary') + '</div>', { cls: 'cy', label: '引き継ぎコード', click: async (b) => {
     App.sfx('ui_click');
     if (b.dataset.act === 'file') { keep(code); carried(p); say(s, 'check', 'ファイルに残した。使うときは、ファイルの中の文字を貼り付ける'); return; }
     let ok = true;
     try { await navigator.clipboard.writeText(code); } catch (e) { ok = byHand(f); }
     if (!s.root.isConnected) return;
-    if (ok) b.focus({ preventScroll: true });
-    else { say(s, 'warn', '写せなかった。上の文字を長押しし、すべて選んで写す'); return; }
+    clearTimeout(t); b.textContent = ok ? '写した' : '写す';
+    if (!ok) { say(s, 'warn', '写せなかった。上の文字を長押しし、すべて選んで写す'); return; }
+    b.focus({ preventScroll: true });
     carried(p);
     say(s, 'check', '写した。メモなどに貼り付けて残す');
-    b.innerHTML = svg('check') + '写した';
-    clearTimeout(t); t = setTimeout(() => { b.textContent = '写す'; }, 2500);
+    t = setTimeout(() => { b.textContent = '写す'; }, 2500);
   } });
   if (!s.root) return;
   const f = s.root.querySelector('.cy-f');
@@ -111,7 +113,7 @@ function paste() {
 /** Both, before one takes the place of the other. */
 function sure(p) {
   const here = worthCopy(G.profile), where = G.cloud.status === 'off' ? 'この端末' : 'この端末とクラウド';
-  const s = sheet('<h3 class="dlg-title">' + ph('この進行で|続けますか？') + '</h3><dl class="cy-two"><div><dt>コード</dt><dd>' + tx(saveLine(p)) + '</dd></div><div><dt>この端末</dt><dd>' + (here ? tx(saveLine(G.profile)) : ph('まだ進行がない')) + '</dd></div></dl>' +
+  const s = sheet('<h3 class="dlg-title">' + ph('この進行で|続けますか？') + '</h3><dl class="cy-two"><div><dt>コード</dt><dd>' + holds(p) + '</dd></div><div><dt>この端末</dt><dd>' + (here ? holds(G.profile) : ph('まだ進行がない')) + '</dd></div></dl>' +
     (here ? '<p class="dlg-note dlg-danger">' + tx(where + 'の進行は消え、元に戻せません。残すなら、先に引き継ぎコードを作ります。') + '</p>' : '') +
     '<div class="dlg-row">' + button('', 'やめる', 'ghost') + button('go', 'この進行で続ける', here ? 'danger' : 'primary') + '</div>', { cls: 'cy', label: 'この進行で続けますか？', click: (b, sh) => sh.close(true) });
   if (s.root) s.root.querySelector(here ? '[data-close]' : '[data-act]').focus({ preventScroll: true });      // as in every question that cannot be taken back (dialog.js)
