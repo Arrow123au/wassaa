@@ -7,6 +7,7 @@ import { converting } from '../core/keys.js';
 import { readCopy, worthCopy, writeCopy } from '../core/copy.js';
 import { saveLine } from '../game/profile.js';
 import { ph, tx } from './dialog.js';
+import { fades, forgets } from './homeui.js';
 import { memo, sheet, svg } from './kitui.js';
 
 // Which progress lies in the last code that he has taken along, or has come with? Known by its raids and its XP; without a store of its own (`memo`) as long as the page is open.
@@ -14,14 +15,17 @@ let last = '';
 const mark = (p) => ((p.stats && p.stats.raids) | 0) + '/' + (p.xp | 0);
 const inCode = (p) => (last || memo.get('incode')) === mark(p);
 const carried = (p) => { last = mark(p); memo.set('incode', last); };
+const AGAIN = 5;
+/** How many raids are not in that code; without one, any number of them. */
+const since = (p) => { const m = last || memo.get('incode'); return m ? parseInt(mark(p), 10) - parseInt(m, 10) : Infinity; };
 
 // ------------------------------------------------------------------ the rows
-const GONE = { brief: 'ブラウザを終了すると|進行が消える。', none: 'ページを閉じると|進行が消える。' };
-/** On the 出撃 tab, '' for everybody who has a cloud. Nothing here yet: the way in. Progress in a place that forgets it: the way out, until it is in a code. */
+const GONE = { brief: 'ブラウザを終了すると|進行が消える。', none: 'ページを閉じると|進行が消える。' }, WEEK = '7日間開かないと|進行が消える。';
+/** On the 出撃 tab, '' for everybody who has a cloud. Nothing here yet: the way in. Progress in a place that forgets it: the way out, until it is in a code; where that takes a week without a visit, not after every raid. */
 export function copyRow(p) {
   if (G.cloud.status !== 'off') return '';
-  const some = worthCopy(p), gone = GONE[saveState()];
-  if (some && (!gone || inCode(p))) return '';
+  const some = worthCopy(p), soon = GONE[saveState()], gone = soon || (fades() ? WEEK : '');
+  if (some && (!gone || inCode(p) || (!soon && since(p) < AGAIN))) return '';
   const [act, icon, name, text] = some ? ['copy', 'warn', '引き継ぎコードを|作る', gone + 'その前に|文字にして残す'] : ['paste', 'key', '続きから遊ぶ', '前に遊んだ端末や|ブラウザの|引き継ぎコードを使う'];
   return '<section class="panel dp-news dp-back dp-copy"><button type="button" class="nw' + (some ? ' warn' : '') + '" data-act="' + act + '"><span class="nw-ic">' + svg(icon) + '</span><span class="nw-tx"><b>' + ph(name) + '</b><small>' + ph(text) + '</small></span>' + svg('chevron') + '</button></section>';
 }
@@ -50,7 +54,7 @@ export async function showCopy() {
   let t = 0;
   // A file: not in a page inside another's, where nothing can be stored, nor from the home screen of an iPhone, where it would open over the game
   const file = !framed() && !navigator.standalone;
-  const s = sheet(head('引き継ぎコード', 'いまの進行を文字にしたもの。写して、メモや自分あてのメッセージに貼り付けて残す。別の端末やブラウザで使うと、続きから遊べる。') +
+  const s = sheet(head('引き継ぎコード', 'いまの進行を文字にしたもの。写して、メモや自分あてのメッセージに貼り付けて残す。' + (forgets() ? 'ホーム画面に追加したアイコンや、別の端末' : '別の端末やブラウザ') + 'で使うと、続きから遊べる。') +
     '<p class="cy-p">' + holds(p) + '</p>' + field(' readonly value="' + code + '"') + '<p class="cy-n">' + tx('このあと遊んだ分は入らない。遊んだら、また作る。') + '</p>' + SAY +
     '<div class="dlg-row">' + button('', '閉じる', 'ghost') + (file ? button('file', 'ファイルに残す') : '') + button('copy', '写す', 'primary') + '</div>', { cls: 'cy', label: '引き継ぎコード', click: async (b) => {
     App.sfx('ui_click');
