@@ -776,5 +776,27 @@ for (const MAP of Object.values(MAPS)) {
   check('15 one who waits for his leader in a corner one tile wide does not close it: the leader is through within 6 s', Math.max(...took) <= 6, 'after median ' + f2(median(took)) + ' max ' + f2(Math.max(...took)) + ' s, ' + took.filter((t) => t > 6).length + ' of ' + took.length + ' held up');
 }
 
+// ───────────────────── 16. nor does whoever follows his leader take a way past the entry point at first ─────────────────────
+{
+  // a long wall between the two of one squad: the straight line keeps 24 tiles from where the runner came in, the only way round leads past him at 5
+  const md = arena(60, 40, (rect) => { rect(30, 1, 30, 26, '#'); }, { playerSpawns: [[30, 32]] }), rows = [];
+  for (const [i, kind] of ['warden', 'stray', 'warden', 'stray'].entries()) {
+    clearAll();
+    const raid = mkRaid(md, 6500 + i * 7), sp = { x: 50, y: 8, n: 2, zone: 'arena' }, [x, y] = raid.start;
+    raid.hostile = () => false;
+    const lead = spawn(raid, kind, 50, 8, { spawn: sp }), mate = spawn(raid, kind, 8, 8 + i, { spawn: sp }), b = lead.brain;
+    if (mate.brain.sq !== b.sq) throw new Error('not one squad');
+    let near = 1e9, back = 0;
+    while (raid.t < 90 && !back) {
+      b.waitT = 9; raid.update(DT, null);                                 // the leader holds his place
+      if (raid.t < 39) near = Math.min(near, dist(mate, x, y) / T);
+      if (dist(mate, lead.x, lead.y) < 5 * T) back = raid.t;
+    }
+    rows.push([near, back]);
+  }
+  check('16 whoever follows his leader keeps 18 tiles from the entry point at first, and comes after that', rows.every(([near, back]) => near >= 17.5 && back > 39),
+    rows.map(([near, back]) => 'nearest ' + f2(near) + ' tiles, beside him after ' + f2(back) + ' s').join(' | '));
+}
+
 console.log((fails ? 'FAILED ' + fails : 'ALL PASSED') + ' (' + ((Date.now() - t00) / 1000).toFixed(1) + ' s)');
 process.exit(fails ? 1 : 0);
