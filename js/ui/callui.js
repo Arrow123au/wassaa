@@ -365,14 +365,15 @@ function rows() {
   const dlg = env.modal.firstElementChild;
   if (dlg === menu) return;
   menu = dlg;
-  if (!dlg || !raid.line?.hears || dlg.querySelector('.dlg-title')?.textContent !== 'メニュー') return;
+  const line = raid.line;                        // (its own: the raid may end while the menu is still there)
+  if (!dlg || !line?.hears || dlg.querySelector('.dlg-title')?.textContent !== 'メニュー') return;
   const list = div('ca-hush');
   for (const a of raid.party) {
     if (!a.remote) continue;
     const id = 'ca-hush' + seatNo(a), row = div('st-row', '<span class="st-lab" id="' + id + '"><span>' + badge(a) + '<bdi>' + esc(callName(a)) + '</bdi><span>の合図</span></span></span>' +
       '<button class="st-tog" type="button" role="switch" aria-labelledby="' + id + '"><i></i></button>');
-    const sw = row.lastChild, show = () => sw.setAttribute('aria-checked', String(raid.line.hears(a)));
-    sw.addEventListener('click', () => { if (!raid.line.hears(a, !raid.line.hears(a))) for (const m of marks) if (m.a === a) drop(m); show(); });      // what stands there of him goes with it
+    const sw = row.lastChild, show = () => sw.setAttribute('aria-checked', String(line.hears(a)));
+    sw.addEventListener('click', () => { if (!line.hears(a, !line.hears(a))) for (const m of marks) if (m.a === a) drop(m); show(); });      // what stands there of him goes with it
     show();
     list.append(row);
   }
