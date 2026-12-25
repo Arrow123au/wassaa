@@ -208,6 +208,8 @@ async function partShare() {
   }
   { const d = await open({ init: claude({ slow: 800 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1600);
     check(await d.evaluate(() => window.__share.state.open) && !(await toasts(d)).length, 'a sheet that opens after 0.8 s: no word', await toasts(d)); await d.context().close(); }
+  { const d = await open({ init: claude({ slow: 100 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForFunction(() => window.__share.state.open); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1300);
+    const n = (await share(d)).sets.length; check(n === 2 && !(await toasts(d)).length, 'tapped twice: the sheet is open, so nobody says that it did not open', [n, await toasts(d)]); await d.context().close(); }
   // ---- a platform that opens its sheet and does not say so: the page has lost the focus to it. And one whose button is for something else
   { const d = await open({ init: [...claude({ decline: 'quiet' }), 'document.hasFocus = () => !window.__away;'] }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock'));
     await d.evaluate(() => { window.__share.say({ access: 'users' }); addEventListener('click', () => { window.__away = true; }); }); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1500); const quiet = await toasts(d);
@@ -218,6 +220,8 @@ async function partShare() {
     const ok = await told(d, COPIED), copies = (await share(d)).copies; await d.waitForTimeout(1200); check(ok && copies === 1 && (await toasts(d)).length === 1, 'a friend copies the link, and is told what to do with it', [copies, await toasts(d)]);
     await hush(d); await padOn(d, '[data-st="invite"]');
     check(await told(d, NO_COPY) && !(await toasts(d)).some((t) => COPIED.test(t)), 'with the controller it is not copied, and nothing claims that it was', await toasts(d)); await d.context().close(); }
+  for (const [access, want] of [['users', /^リンクを写した。開けるのは、招待された人だけ$/], ['owner', /^リンクを写した。送っても、まだ誰も開けない$/]]) { const d = await open({ init: claude({ state: { action: 'copy', access } }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap();
+    check(await told(d, want) && (await toasts(d)).length === 1, 'copy / ' + access + ': the word after it does not tell him to send the link to somebody who cannot open it', await toasts(d)); await d.context().close(); }
   // ---- late, never, not at all
   const never = await open({ init: claude({ never: true }) }), t0 = Date.now(); await settings(never);
   { const d = await open({ init: claude({ late: 3000 }) }); await settings(d); const w = await row(d); await d.locator('[data-st="invite"]').tap({ force: true });
@@ -257,6 +261,8 @@ async function partMeeting() {
   check(await waits(p, /^$/) && !(await line(p)), 'invited: the line is gone', await line(p));
   for (const a of ['public', 'org', 'friends', undefined]) { await p.evaluate((a) => window.__share.say({ access: a }), a); await p.waitForTimeout(320); if (await line(p)) check(false, String(a) + ': no line', await line(p)); }
   check(true, 'public, org, unknown: no line');
+  for (const action of ['copy', 'export']) { await p.evaluate((action) => window.__share.say({ action, access: 'owner' }), action); const said = await waits(p, /いまは自分しか/); check(said && !(await p.$('.iv-line button')), action + ': it still says that nobody else can come, but offers nothing that would invite nobody', await line(p)); }
+  await p.evaluate(() => window.__share.say({ action: 'share', access: 'users' })); await waits(p, /^$/);
   // a toast would lie under the dark of the sheet
   await p.evaluate(() => window.__share.say({ access: 'owner' })); await waits(p, /いまは自分しか/); await padOn(p, '.iv-line button');
   check(await waits(p, NO_SHEET) && !(await toasts(p)).length && await p.evaluate(() => document.activeElement === document.querySelector('.iv-line button') || window.__fog.PadNav.cur === document.querySelector('.iv-line button')), 'the controller: that it wants a finger stands in the line itself, and the ring stays on the button', [await line(p), await toasts(p)]);
@@ -282,7 +288,7 @@ async function partWeb() {
   missing.length = 0;
   const p = await open({ url: SITE + 'index.html', init: [sent], grant: CLIP, hub: false }); await p.locator('.ti-start').tap(); await p.waitForFunction(() => window.__fog.G.screen === 'hub' && !document.body.classList.contains('scr-fresh')); await settings(p);
   let r = await row(p);
-  check(r && r.who === '誰でも遊べる' && r.how === 'アカウントは要らない' && r.act === 'リンクを送る' && r.first && r.sight, 'everybody can play, and no account is needed', r);
+  check(r && r.who === '誰でも遊べる' && r.how === 'アカウントは要らない。このサイトでは一人で遊ぶ' && r.act === 'リンクを送る' && r.first && r.sight, 'everybody can play, no account is needed, and nobody expects to meet the others there', r);
   await p.locator('[data-st="invite"]').tap(); await p.waitForFunction(() => window.__sent.length);
   const [d, own] = (await p.evaluate(() => window.__sent))[0];
   check(d.url === SITE && own && d.title === 'FOGLINE' && d.text.length < 60 && !(await toasts(p)).length, 'under a finger: the sheet of the phone, with the link and nothing of this visit in it', [d, own]);
@@ -298,7 +304,9 @@ async function partWeb() {
   await m.evaluate(() => { document.execCommand = () => false; }); await m.locator('[data-st="invite"]').click(); await m.waitForSelector('.iv-dlg');
   const by = await m.evaluate(() => { const f = document.querySelector('.iv-url'); return [f.value, f.value.slice(f.selectionStart, f.selectionEnd), document.activeElement === f]; });
   check(by[0] === SITE && by[1] === SITE && by[2] && !(await m.evaluate(faults, '.iv-dlg')).length, 'and that refuses too: the link itself, marked, to be taken by hand', by); await shot(m, 'link_1280x800');
-  await m.keyboard.press('Escape'); await m.waitForFunction(() => !document.querySelector('#modal.on')); await m.context().close();
+  await m.keyboard.press('Escape'); await m.waitForFunction(() => !document.querySelector('#modal.on'));
+  await pad(m, 15); await m.evaluate(() => window.__fog.PadNav.focus(document.querySelector('[data-st="invite"]'))); await frames(m); await pad(m); await m.waitForSelector('.iv-dlg'); await m.waitForTimeout(400); const foot = await m.evaluate(() => document.getElementById('padbar').innerText); await pad(m, 1);
+  check(await m.waitForFunction(() => !document.querySelector('#modal.on'), null, { timeout: 1500 }).then(() => true, () => false) && !/入力/.test(foot), 'the controller: ○ shuts it at once, for there is nothing to write in it', foot); await m.context().close();
   { const e = await open({ url: SITE }); await settings(e); check((await row(e)).act === 'リンクを写す' || await e.evaluate(() => typeof navigator.share === 'function'), 'a phone without such a sheet: the link is copied', await row(e)); await e.context().close(); }
   check(!missing.length, 'below a folder no file is missing', missing.slice(0, 5));
 
@@ -350,6 +358,8 @@ async function partHome() {
   // ---- with the controller and the keyboard
   { const k = await come(); await k.evaluate(() => document.querySelector('.dp-home').focus()); await k.keyboard.press('Enter'); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(330); await k.keyboard.press('Escape'); await k.waitForTimeout(150); const back = await k.evaluate(() => !document.querySelector('#modal.on') && document.activeElement === document.querySelector('.dp-home'));
     await pad(k, 15); await k.evaluate(() => window.__fog.PadNav.focus(document.querySelector('.dp-home'))); await frames(k); await pad(k); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(400); await pad(k, 1); check(back && await k.waitForFunction(() => !document.querySelector('#modal.on'), null, { timeout: 2000 }).then(() => true, () => false), 'the keyboard and the controller get there and back', back); await k.context().close(); }
+  { const k = await come(); await pad(k, 15); await k.evaluate(() => window.__fog.PadNav.focus(document.querySelector('.dp-home'))); await frames(k); await pad(k); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(400); await pad(k); await k.waitForTimeout(250);
+    check(!(await k.evaluate(() => document.querySelector('#modal.on'))) && await there(k), 'the controller, × twice in a row: the sheet shuts, and the row has not been put away for good', await k.evaluate(() => !!document.querySelector('#modal.on'))); await k.context().close(); }
   // ---- who does not need it
   for (const [name, o, forgets] of [['somebody who has begun', { raids: 1 }, true], ['opened from the home screen', { init: [alone(true)] }, false], ['no iPhone', { init: [], agent: undefined }, false], ['a Mac, should it have the same sign', { w: 1280, h: 800, touch: false }, false], ['on claude.ai', { init: [alone(false), ...claude({})] }, false]]) {
     const q = await come(o), is = await there(q), st = await store(q);
