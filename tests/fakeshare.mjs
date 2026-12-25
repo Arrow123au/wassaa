@@ -25,7 +25,7 @@ function lend(o) {
       if (o.decline === 'reject' || (!own && !o.lax)) return Promise.reject(new Error('needs a click'));
       if (o.decline || !S.state) return undefined;                // it says nothing at all
       if (S.state.action === 'copy') { S.copies++; return undefined; }
-      setTimeout(() => S.say({ open: true }), o.slow ?? 150);
+      setTimeout(() => { if (S.state && !S.state.open) S.say({ open: true }); }, o.slow ?? 150);      // open already: nothing has changed, so there is nothing to tell
       return undefined;
     } };
   } };

@@ -29,7 +29,7 @@ export async function showHome() {
     step(SHARE, 'ブラウザの|共有ボタンを押す', '画面の上か下。|なければ「…」の中') + step(ADD, '「ホーム画面に追加」を|選ぶ', '一覧を下へ送ると|見つかる') +
     step('<img src="assets/icon-192.png" alt="" draggable="false">', 'できたアイコンから|開いて始める', '画面いっぱいで遊べて、|進行も消えない') + '</ol><div><p>' +
     tx('このブラウザで遊んだ進行は、アイコンから開いたほうには移らない。始める前に追加する。このブラウザの進行は、7日間開かないと消える。') + '</p><p>' + tx('ほかのアプリの中で開いているときは、先にSafariで開き直す。') + '</p></div></div>' +
-    '<div class="dlg-row"><button class="btn ghost" type="button" data-act="stay">' + ph('追加しないで|遊ぶ') + '</button><button class="btn" type="button" data-close>閉じる</button></div>', { cls: 'home-dlg', label: 'ホーム画面に追加する', click: (b, it) => { App.sfx('ui_click'); memo.set('home', 'no'); it.close(true); } });
+    '<div class="dlg-row"><button class="btn ghost" type="button" data-act="stay">' + ph('追加しないで|遊ぶ') + '</button><button class="btn" type="button" data-close data-padfirst>閉じる</button></div>', { cls: 'home-dlg', label: 'ホーム画面に追加する', click: (b, it) => { App.sfx('ui_click'); memo.set('home', 'no'); it.close(true); } });
   return (await s.done) === true;
 }
 

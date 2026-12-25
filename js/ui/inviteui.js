@@ -13,12 +13,12 @@ const SOON = 1000, LATE = 15000, READ = 7000;                    // ms: in which
 const OUTSIDE = '?openExternalBrowser=1';
 let asked = false, wait = false, link = '';                      // whether the platform has been asked, and has not answered yet; the address of a plain web site
 let share = null, st = null;                                     // the button of the platform, and what it says: null while it is not offered to this person
-let presses = 0, opened = false, word = null;                    // which press counts, whether the sheet has opened since, and what has been said in the line of the meeting
+let presses = 0, opened = false, word = null;                    // which press counts, whether the sheet is open or has opened since, and what has been said in the line of the meeting
 
 /** The page stands by itself in the browser, on a web site of its own. */
 export const plainWeb = () => { try { return !lineThere() && window.top === window.self && /^https?:$/.test(location.protocol); } catch (e) { return false; } };
 
-/** When the hub is entered for the first time. The button is kept for as long as the page lives. */
+/** When the hub is entered for the first time. The button is kept for as long as the page lives. Not by useCap() (platform.js): what has not come after 15 s never comes there. */
 export async function readyInvite() {
   if (asked) return;
   asked = true;
@@ -47,12 +47,13 @@ const HOST = {                                                   // whoever may 
 };
 const NOT_KNOWN = [HOST.owner[2], 'リンクを写して、|友達に送る。|開けない友達の招待は、|持ち主に頼む'];
 const AGAIN = '|もう一度、|指かマウスで押す', COPIED = 'リンクを写した。|友達とのトークに|貼り付けて送る', NO_COPY = 'リンクを|写せなかった。' + AGAIN, NO_SHEET = '共有の画面が|開かなかった。' + AGAIN, NO_MORE = '画面が|開かなかった。' + AGAIN;
+const COPIED_BUT = { owner: 'リンクを写した。|送っても、|まだ誰も開けない', users: 'リンクを写した。|開けるのは、|招待された人だけ' };      // to a friend who cannot open it the link is of no use
 const touchShare = () => isTouch() && typeof navigator.share === 'function';
 
 /** What stands in the row: { title, sign, who, how, act: the word on the button, main: nobody else can come yet, off: why it cannot be pressed }; null: nothing to invite with. */
 function row() {
   const title = ph('友達を誘う');
-  if (link) return { title, sign: 'check', who: ph('誰でも遊べる'), how: ph('アカウントは要らない'), act: touchShare() ? 'リンクを送る' : 'リンクを写す' };
+  if (link) return { title, sign: 'check', who: ph('誰でも遊べる'), how: ph('アカウントは要らない。|このサイトでは|一人で遊ぶ'), act: touchShare() ? 'リンクを送る' : 'リンクを写す' };
   if (wait && !(share && st)) return { title, sign: 'clock', who: ph('確かめている…'), how: '', act: '共有する', off: 'まだ確かめている。少し待って、もう一度押す' };
   if (!share || !st) return null;
   const copy = st.action === 'copy', out = st.action === 'export', known = !out && Object.hasOwn(HOST, st.access) && (copy ? GUEST : HOST)[st.access], says = typeof st.description === 'string' ? tx(st.description) : '';
@@ -94,7 +95,7 @@ function redraw() {
 export function inviteLine() {
   if (!share || !st || st.access !== 'owner') return '';
   const w = word && performance.now() < word.till ? word : null;
-  return '<p' + (w ? ' class="' + w.kind + '"' : '') + '>' + svg(!w ? 'lock' : w.kind === 'good' ? 'check' : 'warn') + ph(w ? w.text : 'いまは自分しか|開けない。|招待するまで|仲間は入れない') + '</p><button class="btn small" type="button" data-act="invite">友達を誘う</button>';
+  return '<p' + (w ? ' class="' + w.kind + '"' : '') + '>' + svg(!w ? 'lock' : w.kind === 'good' ? 'check' : 'warn') + ph(w ? w.text : 'いまは自分しか|開けない。|招待するまで|仲間は入れない') + '</p>' + (['copy', 'export'].includes(st.action) ? '' : '<button class="btn small" type="button" data-act="invite">友達を誘う</button>');      // those two invite nobody
 }
 
 // ------------------------------------------------------------------ a press
@@ -112,12 +113,12 @@ export function pressInvite() {
   App.sfx('ui_click');
   if (link) { sendLink(); return; }
   const mine = ++presses, copy = st.action === 'copy', out = st.action === 'export', own = navigator.userActivation?.isActive !== false, inLine = modalOpen(), here = document.hasFocus();
-  opened = false; word = null;
+  opened = !!st.open; word = null;                               // open already, from the first half of a double tap: then it says nothing more
   let done, told = false;
   try { done = share.set({ open: true }); } catch (e) { done = Promise.reject(e); }
   const tell = (text, kind) => { if (!told && mine === presses && st) { told = true; say(text, kind, inLine); } };
   const there = () => opened || (!copy && here && !document.hasFocus());                 // the platform says that its sheet is open, or something outside this page has taken the focus
-  const no = () => { if (!there()) tell(copy ? NO_COPY : out ? NO_MORE : NO_SHEET, 'warn'); }, yes = () => { if (copy && own) tell(COPIED, 'good'); else no(); };
+  const no = () => { if (!there()) tell(copy ? NO_COPY : out ? NO_MORE : NO_SHEET, 'warn'); }, yes = () => { if (copy && own) tell(Object.hasOwn(COPIED_BUT, st?.access) ? COPIED_BUT[st.access] : COPIED, 'good'); else no(); };
   Promise.resolve(done).then(() => { if (copy) yes(); }, no);
   setTimeout(yes, SOON);
 }
