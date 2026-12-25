@@ -104,7 +104,8 @@ const parts = {
       const cloud = { doc: null, sets: 0 }, ctx = await person(PROG, { cloud }), a = await open(ctx); await until(a, () => window.__fog.G.cloud.status === 'ok'); await a.waitForTimeout(1700); await deploy(a);
       const c = await ctx.newPage(); await c.goto(ORIGIN + '/css/game.css');
       await c.evaluate(([k, p]) => localStorage.setItem(k, JSON.stringify(Object.assign(p, { credits: 70000, rev: 60, wid: 'other', savedAt: Date.now() }))), [KEY, PROG]);
-      await a.waitForTimeout(400); check((await now(a)).raid && !(await text(a)), 'a raid goes on whatever another tab saves');
+      await until(a, (k) => JSON.parse(localStorage.getItem(k)).wid === 'other', KEY); await a.waitForTimeout(400);      // what one page writes reaches the other a moment later, on a busy machine half a second and more
+      check((await now(a)).raid && !(await text(a)), 'a raid goes on whatever another tab saves');
       await home(a); const s = await kept(a);
       check(s.credits === 70000 && await says(a, TWO) && /この画面/.test(await text(a)), 'its result does not overwrite what the other tab has saved: the player is asked, before leaving the result', [s, await text(a)]);
       const na = await now(a); await press(a, mine ? 'この画面のデータ' : '別のタブのデータ'); await quiet(a); await a.waitForTimeout(400);
