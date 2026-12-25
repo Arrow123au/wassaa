@@ -221,6 +221,7 @@ test('hostile codes do nothing, or leave a save that can be played', () => {
     'the wrong things in the slots': (p) => { const l = p.loadout; l.primary = newItem('bandage'); l.secondary = newItem('helm_cap'); l.armor = newItem(gun); l.helmet = newItem('bp_sling'); l.rig = newItem('a9_fmj'); l.backpack = newItem('pistol_hound'); l.aux = newItem('j_bolts'); },
     'a gun with rounds and parts of others': (p) => { p.loadout.primary = newItem(gun, { ld: { a: 'bandage', n: 1e9, i: -4 }, p: { mag: gun, st: 'bandage', brl: 'constructor' }, d: -5, m: 1e9 }); },
     'grids without end': (p) => { for (const g of [p.stash, p.loadout.pockets, p.loadout.pouch]) { g.w = 1e9; g.h = 1e9; g.k = XSS; } p.loadout.backpack = newItem('bp_sling'); p.loadout.backpack.g.w = 999; p.loadout.backpack.g.h = 999; },
+    'a stash of another width': (p) => { p.stash.w = 1; p.stash.items.push({ it: newItem('helm_cap'), x: 0, y: 30 }, { it: newItem(gun), x: 0, y: 32 }); },
     'grids of nothing': (p) => { for (const g of [p.stash, p.loadout.pockets, p.loadout.pouch]) { g.w = 0; g.h = -3; } },
     'places far away and one on another': (p) => { p.stash.items = Array.from({ length: 300 }, (_, i) => ({ it: newItem(i % 2 ? gun : 'bandage'), x: i % 3 ? 1e9 : -1e9, y: i % 5 ? 0 : 1e9 })); },
     'the same name for all': (p) => { p.stash.items = Array.from({ length: 30 }, (_, i) => ({ it: { ...newItem('bandage'), u: 'same' }, x: i % 10, y: Math.floor(i / 10) })); },
@@ -256,6 +257,10 @@ test('no code keeps the page waiting', () => {
   const many = (n, id = 'bandage') => Array.from({ length: n }, (_, i) => it(id, i % 10, Math.floor(i / 10)));
   assert.equal(took('more things than there can be', code({ xp: 5, stash: { w: 10, h: 400, items: many(6000) } })).why, 'bad');
   assert.equal(took('all in one place', code({ xp: 5, stash: { w: 10, h: 40, items: many(4000).map((e) => ({ ...e, x: 0, y: 0 })) } })).why, 'bad');
+  // … nor does one make a save that is written slowly for ever after, and that no cloud takes (256 KiB)
+  const words = Object.fromEntries(Array.from({ length: 4e4 }, (_, i) => ['k' + i.toString(36), 1])), sold = Object.fromEntries(TRADER_IDS.slice(0, 3).flatMap((t) => Object.keys(ITEMS).map((id) => [t + '/' + id, 9])));
+  const small = took('lists without end', code({ xp: 5, flags: { demand: 3, tips: { ...words, tap: 1 } }, shop: { round: 3, sold } }));
+  assert.ok(small.ok, small.why); assert.ok(JSON.stringify(small.p).length < 100e3, 'a save of ' + JSON.stringify(small.p).length + ' letters');
   const bags = (n) => '{"id":"bp_sling","g":{"w":5,"h":5,"items":[{"x":0,"y":0,"it":'.repeat(n) + '{"id":"bandage"}' + '}]}}'.repeat(n);
   for (const n of [13, 3000, 25000]) assert.equal(took('bags in bags in bags', seal('{"v":"' + VERSION + '","at":1,"p":{"xp":5,"stash":{"w":10,"h":40,"items":[{"x":0,"y":0,"it":' + bags(n) + '}]}}}')).why, 'bad');
   const r = took('as much as goes', code({ xp: 5, stash: { w: 10, h: 400, items: [...many(3900), ...many(900, 'helm_cap').map((e) => ({ ...e, x: 9, y: 399 }))] } }));
