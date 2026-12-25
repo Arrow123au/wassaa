@@ -646,7 +646,9 @@ function saveLine(p) {
  */
 function askConflict(local, other, tab, again) {
   if (modalOpen()) return Promise.resolve(null);
-  let remote = other();
+  // The line can refresh mid-tap. The choice only covers the version that opened this question.
+  const offered = other();
+  let remote = offered;
   const line = () => tx((tab ? '別のタブ' : 'クラウド') + '：' + saveLine(remote));
   const score = (p) => ((p.xp | 0) + ((p.stats && p.stats.raids) | 0) * 50);
   const preferRemote = score(remote) > score(local);
@@ -656,7 +658,7 @@ function askConflict(local, other, tab, again) {
     '<p class="dlg-sub" data-other>' + line() + '</p></div>';
   return new Promise((resolve) => {
     let done = false;
-    const end = (v) => { if (done) return; done = true; clearInterval(iv); if (v) guardTaps(); resolve(v ? { choice: v, of: remote } : null); };
+    const end = (v) => { if (done) return; done = true; clearInterval(iv); if (v) guardTaps(); resolve(v ? { choice: v, of: offered } : null); };
     const iv = setInterval(() => {
       const el = document.querySelector('#modal .dlg-sync'), o = other();
       if (!el || !o) { if (el) closeModal(); end(null); return; }
