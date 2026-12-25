@@ -5,7 +5,8 @@
 /** Runs in the page, after any other init script that makes window.claude (tests/fakeroom.mjs). See inShare. */
 function lend(o) {
   const c = window.claude = window.claude || { use: async () => null }, others = c.use, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  let change = null;
+  let change = null, press = false;                              // whether this is the person's own click or key press. Not by navigator.userActivation: every evaluate() of a test counts as one there
+  for (const ev of ['click', 'keydown']) addEventListener(ev, (e) => { if (e.isTrusted) { press = true; setTimeout(() => { press = false; }); } }, true);
   const S = window.__share = {
     asked: 0, claimed: 0, sets: [], copies: 0, state: o.state === undefined ? { access: 'owner' } : o.state,
     /** The platform says something else: null, or what is new of its state. */
@@ -18,7 +19,7 @@ function lend(o) {
     if (o.barred) throw Object.assign(new Error('not granted'), { code: 'not_granted' });
     change = f; S.say(S.state);
     return { set(v) {
-      const own = navigator.userActivation.isActive;
+      const own = press;
       S.sets.push({ open: v.open, own });
       if (o.decline === 'throw') throw new Error('declined');
       if (o.decline === 'reject' || (!own && !o.lax)) return Promise.reject(new Error('needs a click'));
