@@ -42,7 +42,8 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
   const W = m.rows[0].length * s, H = m.rows.length * s, r = clamp(Math.round(s * 1.9), 10, 14), d = clamp(Math.round(s * 1.3), 5, 9);
   const exits = (m.extracts || []).map((e, i) => ({ n: i + 1, kind: e.kind, name: e.name, x: clamp((e.rect[0] + e.rect[2] / 2) * s, r + 2, W - r - 2), y: clamp((e.rect[1] + e.rect[3] / 2) * s, r + 2, H - r - 2) }));
   const panels = (m.switches || []).map((q) => ({ n: (m.extracts || []).findIndex((e) => e.switchId === q.id) + 1, name: q.name, x: (q.x + 0.5) * s, y: (q.y + 0.5) * s }));
-  const full = [...taken, ...exits.map((e) => around(e.x, e.y, r + 1, r + 1)), ...panels.map((q) => around(q.x, q.y, d + 1, d + 1))], names = [];
+  const posts = (m.sectors || []).map(q => ({ text: q.boss, x: (q.x + .5) * s, y: (q.y + .5) * s, w: width(q.boss, px, true) + 14, h: px + 8 }));
+  const full = [...taken, ...posts.map(q => around(q.x, q.y, q.w / 2, q.h / 2)), ...exits.map((e) => around(e.x, e.y, r + 1, r + 1)), ...panels.map((q) => around(q.x, q.y, d + 1, d + 1))], names = [];
   const fits = (b) => b[0] >= 1 && b[1] >= 1 && b[2] <= W - 1 && b[3] <= H - 1 && !full.some((t) => hits(b, t));
   const put = (n) => { full.push(around(n.x, n.y, n.w / 2 + 1, n.h / 2 + 1)); names.push(n); };
   const h = Math.round(px * 1.5);
@@ -67,7 +68,7 @@ export function layNames(m, s, width, { px = 12, small = 11.5, taken = [] } = {}
   zones(3, 3);                                      // before the plates of the panels: one of those on a red district without a name would be taken for its name
   for (const q of panels) { const w = width(q.name, px, true) + (q.n ? h + 9 : 10), at = places(q, d, w)[0]; if (at) put({ of: 'panel', n: q.n, text: q.name, px, x: at[0], y: at[1], w, h }); }
   zones(2, 1);
-  return { r, d, exits, panels, names };
+  return { r, d, exits, panels, names, posts };
 }
 
 // ------------------------------------------------------------------ the picture
@@ -126,6 +127,12 @@ function drawChart(c, m, s, L) {
     c.beginPath(); c.moveTo(q.x, q.y - L.d); c.lineTo(q.x + L.d, q.y); c.lineTo(q.x, q.y + L.d); c.lineTo(q.x - L.d, q.y); c.closePath();
     c.fillStyle = '#e8e4d8'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = 'rgba(5,8,7,0.9)'; c.stroke();
   }
+  for (const q of L.posts) {
+    c.fillStyle = '#411915'; c.strokeStyle = '#ff8d78'; c.lineWidth = 1.5;
+    c.fillRect(q.x - q.w / 2, q.y - q.h / 2, q.w, q.h); c.strokeRect(q.x - q.w / 2, q.y - q.h / 2, q.w, q.h);
+    c.textAlign = 'center'; c.font = '700 ' + (q.h - 8) + JP;
+    c.fillStyle = '#ffe0c8'; c.fillText(q.text, q.x, q.y);
+  }
   for (const e of L.exits) ring(c, e.x, e.y, L.r, e.n, EX_COLOR[e.kind]);
   for (const n of L.names) {
     if (n.of === 'zone') continue;
@@ -174,6 +181,7 @@ export function openChart(m) {
     if (cv.width !== Math.round(bw * dpr) || cv.height !== Math.round(bh * dpr)) { cv.width = Math.round(bw * dpr); cv.height = Math.round(bh * dpr); }
     // the scale: over no exit and no plate. The names of the whole chart are laid around it
     const m30 = k * 30 > bw * 0.45 ? 10 : 30, long = Math.round(m30 * k), marks = (m.extracts || []).map(({ rect: [a, d, w, h] }) => around((a + w / 2) * k, (d + h / 2) * k, 16, 16));
+    for (const q of m.sectors || []) marks.push(around((q.x + .5) * k, (q.y + .5) * k, 30, 16));
     let spot = scaleSpot(view, bw, bh, long + 48, marks, corner);
     const top = clamp(Math.round(Math.min(k * 2.2, bw / 40)), 14, 19), px = clamp(Math.round(k * 3), 12, top), small = clamp(Math.round(k * 2.8), Math.min(UI.w, UI.h) < 600 ? 11.5 : 12, top - 1), key = [k, bw, bh, px].join();
     if (key !== laidFor) { laid = layNames(m, k, width, { px, small, taken: whole ? [spot.box] : [] }); laidFor = key; }

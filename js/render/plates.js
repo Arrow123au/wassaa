@@ -12,3 +12,4 @@ import './ico_trekguns.js';
 import './ico_trekparts.js';
 import './ico_tidetown.js';
 import './ico_tiderare.js';
+import './ico_atoll.js';

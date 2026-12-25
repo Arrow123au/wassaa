@@ -29,6 +29,7 @@ import { RARE, drawGun, FALLEN, fallen, medPack } from './folk.js';
 import { drawThrowable } from './thrown.js';
 import { alphaSprite, calm, fillCirc, hashInt, mix, mul, rgba, rr, strHash } from './soft.js';
 import { paintRefinery } from './refinery.js';
+import { paintAtoll, paintAtollGround, ownedTiles as ownedAtollTiles } from './atoll.js';
 import { paintPort, paintPortGround, ownedTiles as ownedPortTiles } from './port.js';
 import { paintShipyard, paintYardGround, ownedTiles } from './shipyard.js';
 import { paintCape, paintCapeGround, ownedTiles as ownedCapeTiles } from './cape.js';
@@ -1388,7 +1389,8 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
   const site = map.def?.id === 'refinery' ? map.def : null, yard = map.def?.id === 'shipyard' && map.def.shells ? map.def : null;
   const cape = map.def?.id === 'cape' && map.def.tower ? map.def : null;
   const port = map.def?.id === 'port' && map.def.core && map.def.props ? map.def : null;
-  X = ctx; M = map; OWN = yard ? ownedTiles(map) : cape ? ownedCapeTiles(map) : port ? ownedPortTiles(map) : null;
+  const atoll = map.def?.id === 'atoll' && map.def.props ? map.def : null;
+  X = ctx; M = map; OWN = atoll ? ownedAtollTiles(map) : yard ? ownedTiles(map) : cape ? ownedCapeTiles(map) : port ? ownedPortTiles(map) : null;
   ctx.save();
   try {
     if (scale !== 1) ctx.scale(scale, scale);
@@ -1416,6 +1418,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
         default: paintFloor(isContC(c) ? (fcOf(tx, ty) || majorityFloor(tx, ty, '.')) : '.', tx, ty, tx, ty);
       }
     }
+    if (atoll) paintAtollGround(ctx, atoll, TS, tx0, ty0, tx1, ty1);
     if (port) paintPortGround(ctx, port, TS, tx0, ty0, tx1, ty1);
     if (yard) paintYardGround(ctx, yard, TS, tx0, ty0, tx1, ty1);
     if (cape) paintCapeGround(ctx, cape, TS, tx0, ty0, tx1, ty1);
@@ -1445,6 +1448,7 @@ export function paintTiles(ctx, map, tx0, ty0, tw, th) {
       if (site?.racks.some(({ x, y, w, h }) => tx >= x && tx < x + w && ty >= y && ty < y + h)) continue;
       drawCover(tx, ty);
     }
+    if (atoll) paintAtoll(ctx, atoll, TS, mx0, my0, mx1, my1);
     if (port) paintPort(ctx, port, TS, mx0, my0, mx1, my1);
     if (site) paintRefinery(ctx, site, TS, mx0, my0, mx1, my1);
     if (yard) paintShipyard(ctx, yard, TS, mx0, my0, mx1, my1);
@@ -1745,7 +1749,7 @@ function rareSeen(c) {
   const l = c.grid.items;
   for (let i = 0; i < l.length; i++) {
     const it = l[i] && l[i].it, d = it && ITEMS[it.id];
-    if (d && d.rarity === 6 && (c.searched || (c.seen ? c.seen.has(it.u) || !c.orig.has(it.u) : i < (c.revealed | 0)))) return true;
+    if (d && d.rarity >= 6 && (c.searched || (c.seen ? c.seen.has(it.u) || !c.orig.has(it.u) : i < (c.revealed | 0)))) return true;
   }
   return false;
 }
@@ -1879,7 +1883,7 @@ export function drawGroundItem(ctx, gi, t) {
     const cat = itemCat(id);
     const g = ctx;
     g.translate(x, y);
-    if (ITEMS[id]?.rarity === 6) rareGlow(g, t, sd, 1);
+    if (ITEMS[id]?.rarity >= 6) rareGlow(g, t, sd, 1);
     g.rotate((((sd & 1023) / 1023) - 0.5) * 2.2);
     g.lineCap = 'butt';
     switch (cat) {
@@ -1981,7 +1985,7 @@ export function drawGroundItem(ctx, gi, t) {
     ctx.save();
     ctx.translate(x - 5, y - 5);
     ctx.globalAlpha = Math.min(1, base + k * 0.8);
-    ctx.fillStyle = gi.it && ITEMS[gi.it.id]?.rarity === 6 ? RARE : BONE;
+    ctx.fillStyle = gi.it && ITEMS[gi.it.id]?.rarity >= 6 ? RARE : BONE;
     const s = 1.6 + k * 2.6;
     ctx.beginPath();
     ctx.moveTo(0, -s); ctx.lineTo(0.55, -0.55); ctx.lineTo(s, 0); ctx.lineTo(0.55, 0.55);

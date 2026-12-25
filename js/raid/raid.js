@@ -25,13 +25,14 @@ import { scheduleSupply, updateSupply } from './supply.js';
 import { smoked, updateThrown } from './throw.js';
 import { Deeds } from './deeds.js';
 import { entryPlaces, stillIn } from './party.js';
+import { armChief, leaveCards, remaining, spoils, standWatch, updateStations } from './atoll.js';
 
 const T = TILE;
 const QUIET_LEAVE = 6 * T;   // px from the start that end the peace at the start of a raid
 const CALM_R = 860;          // px: nobody begins the raid in sight of the entry within this distance (more than the clearest fog lets see)
 const MARKED = 40 * T;       // px: as far as somebody who was hit by a tracer can be seen glowing
 const FAR = 30 * T;          // px from the entry to every exit that stands open: the way home leads through the map
-const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動' };
+const EX_KIND_LABEL = { always: '常時', chance: '不定期', paid: '有料', switch: '要起動', seals: '頭目全滅' };
 
 /** A ride that was called is on its way here, or stands here already and only waits for its power (`stands` of the exit). */
 const wait = (ex) => (ex.stands ? 'が動くまで ' : 'の到着まで ');
@@ -87,7 +88,7 @@ export class Raid {
       const ex = { ...e, x: e.rect[0] * T, y: e.rect[1] * T, w: e.rect[2] * T, h: e.rect[3] * T, open: true, known: true, paid: false, openAt: null };
       if (e.kind === 'chance') { ex.open = rng() < (e.p ?? 0.5); ex.known = moduleLevel(this.profile, 'comms') >= 3; }
       if (e.kind === 'switch') ex.open = false;
-      if (e.kind === 'paid') ex.open = false;
+      if (e.kind === 'paid' || e.kind === 'seals') ex.open = false;
       ex.kindLabel = EX_KIND_LABEL[e.kind] || '';
       return ex;
     });
@@ -143,6 +144,7 @@ export class Raid {
       this.spawnAI('boss', bx, by, { role: 'boss' });
       for (let i = 0; i < (md.boss.guards || 0); i++) this.spawnAI('warden', bx + rng.range(-70, 70), by + rng.range(-70, 70), { role: 'guard', leader: this.actors[this.actors.length - 1 - i] });
     }
+    this.stations = md.sectors ? standWatch(this, o.party || 1) : null;
     this.settled = this.spawned;   // these are here from the start on; whoever comes after them the other pages have to be told of
     this.nextReinforce = rng.range(RAID.reinforceFirst[0], RAID.reinforceFirst[1]);
 
@@ -199,7 +201,8 @@ export class Raid {
     this.quiet = o.quiet || 0;   // s; see updateQuiet
     this.signal = createSignal(this);
     this.dive = createDive(this);
-    scheduleSupply(this, o.supply !== false);
+    scheduleSupply(this, !this.stations && o.supply !== false);
+    leaveCards(this, o.cardSeed ?? this.seed);
   }
 
   // ---------------------------------------------------------------- helpers
@@ -308,14 +311,15 @@ export class Raid {
     let lo = null;
     try { lo = rollLoadout(info.role === 'guard' ? 'guard' : faction, own, { map: this.map.id }); } catch (e) { console.error(e); }
     lo = lo || {};
+    if (info.post && faction === 'boss') armChief(lo, info.post);
     const inv = { primary: lo.primary || null, secondary: lo.secondary || null, armor: lo.armor || null, helmet: lo.helmet || null, aux: lo.aux || null,
       rig: lo.rig || null, backpack: lo.backpack || null, pockets: makeGrid(4, 1, 'pockets'), pouch: null, carry: [] };
     for (const it of lo.carry || []) {
       if (def(it.id).type === 'key') { inv.carry.push(it); continue; } // keys stay on the corpse's top level
       if (!autoPlaceAny([inv.rig && inv.rig.g, inv.backpack && inv.backpack.g, inv.pockets].filter(Boolean), it)) inv.carry.push(it);
     }
-    const boss = faction === 'boss' && this.map.def.boss;
-    const a = new Actor({ kind: 'ai', faction, name: boss?.name, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
+    const boss = faction === 'boss' && (info.post || this.map.def.boss);
+    const a = new Actor({ kind: 'ai', faction, name: boss?.boss || boss?.name, hp: info.hp, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
     a.n = n; a.info = info;
     this.enemies[n - 1] = a;
     if (boss) a.bossMap = this.map.id;
@@ -374,6 +378,7 @@ export class Raid {
     this.updateVisibility();
     if (!this.trial) this.deeds.step(this, dt);
     if (world) updateSignal(this, dt);
+    if (this.stations) { updateStations(this); if (p.dead) return; }
     this.updateInteract();
     if (this.unlocking) updateUnlock(this, dt);
     this.updateLooting(dt);
@@ -695,12 +700,12 @@ export class Raid {
     if (this.dive) checkDive(this);
   }
 
-  /** A 幻 item came to light: once per raid and kind. */
+  /** A 幻 or 秘宝級 item came to light: once per raid and kind. */
   meet(id) {
-    if (def(id).rarity !== 6 || this.rares.has(id) || this.startUnits.has(id)) return;
+    if (def(id).rarity < 6 || this.rares.has(id) || this.startUnits.has(id)) return;
     this.rares.add(id);
     emit('rare', { id });
-    emit('toast', { msg: '幻の品：' + def(id).name, kind: 'rare' });
+    emit('toast', { msg: (def(id).rarity === 7 ? '秘宝級：' : '幻の品：') + def(id).name, kind: 'rare' });
   }
 
   /**
@@ -783,6 +788,7 @@ export class Raid {
     if (inEx && !this.usable(inEx) && this._closedWarned !== inEx) {
       this._closedWarned = inEx;
       let msg = inEx.name + '：今回は使えない';
+      if (inEx.kind === 'seals') msg = '潜水艇は封鎖中・頭目があと' + remaining(this) + '人';
       if (inEx.kind === 'paid') msg = '通過料 ' + fmt(inEx.cost) + ' CR が必要';
       if (inEx.kind === 'switch') {
         const sw = this.switches.find((s) => s.id === inEx.switchId);
@@ -794,6 +800,7 @@ export class Raid {
   }
 
   usable(ex) {
+    if (this.stations) return ex === this.extracts[0] && remaining(this) === 0;
     if (ex.kind === 'always') return true;
     if (ex.kind === 'chance') return ex.open;
     if (ex.kind === 'paid') return ex.paid;
@@ -821,7 +828,8 @@ export class Raid {
     renewWay(this.map, this.extracts);
     return this.extracts.map((ex) => {
       let status = 'open', label = '脱出可能';
-      if (ex.kind === 'chance') { if (!ex.known) { status = 'unknown'; label = '不明'; } else if (!ex.open) { status = 'closed'; label = '使用不可'; } }
+      if (ex.kind === 'seals' && !this.usable(ex)) { status = 'locked'; label = '頭目あと' + remaining(this) + '人'; }
+      else if (ex.kind === 'chance') { if (!ex.known) { status = 'unknown'; label = '不明'; } else if (!ex.open) { status = 'closed'; label = '使用不可'; } }
       else if (ex.kind === 'paid' && !ex.paid) { status = 'paid'; label = fmt(ex.cost) + ' CR'; }
       else if (ex.kind === 'switch') {
         if (ex.openAt == null) { status = 'locked'; label = '要起動'; }
@@ -891,11 +899,13 @@ export class Raid {
     for (const it of items) {
       if (!autoPlace(grid, it)) { grid.h += 2; if (!autoPlace(grid, it)) { grid.h += 4; autoPlace(grid, it); } }
     }
+    if (this.stations) spoils(this, a, grid);
     return grid;
   }
 
   /** End the raid and build the result summary. state: 'dead' | 'extracted' | 'mia' */
   end(state, ex = null) {
+    if (state === 'extracted' && this.stations && !this.usable(ex)) return;
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     this.closeLoot();
     this.deeds.stop();
@@ -917,6 +927,7 @@ export class Raid {
       cond: this.cond.label, shots: this.stats.shots, hits: this.stats.hits, dmgDealt: Math.round(this.stats.dmgDealt), dmgTaken: Math.round(this.stats.dmgTaken),
       switches: this.stats.switches.slice(), killer: this.stats.killer, how: this.stats.how || null, seed: this.seed,
       dive: diveReport(this),
+      ...(this.stations && { chiefs: this.stations.filter(s => s.chief.dead).map(s => s.boss) }),
       recordingId: this.signal?.phase === 'secured' ? this.signal.recording?.id ?? null : null,
       supplyOpened: (this.supplyDrop?.container.seen.size || 0) > 0,
       body: saveBody(this.player.body), unlocked: this.stats.unlocked || 0, keyed: this.stats.keyed || 0, rares: [...this.rares], rareKept,

@@ -5,6 +5,7 @@ import { fmt, fmtTime, makeRng } from '../core/util.js';
 import { mapById } from '../data/maps.js';
 import { beginRaid, emptyLoadout } from './profile.js';
 import { moduleLevel } from './hideout.js';
+import { ATOLL, takePass } from './atoll.js';
 import { Raid } from '../raid/raid.js';
 
 const WEATHER_KEYS = ['light', 'heavy', 'rain', 'night'];
@@ -40,7 +41,10 @@ export function nextRaid(p, mapId) {
 /** Leave for that raid. It is looked up first: beginRaid() counts the departure, and after that the next one is another. */
 export function depart(p) {
   const next = nextRaid(p);
+  // Remove it before taking the loadout backup. Abandoning or reloading a raid cannot copy the card.
+  if (next.mapDef === ATOLL && (p.inRaid || !takePass(p))) return null;
   beginRaid(p);
+  if (next.mapDef === ATOLL) p.inRaid.map = ATOLL;   // a 25 min crossing stays live longer on the other device
   return next;
 }
 

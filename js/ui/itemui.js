@@ -15,7 +15,8 @@ import { CALIBER_NAMES, CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/item
 import { WCLASS } from '../data/gunsys.js';
 import { CONTAINERS, LOOT_TABLES, TAG_TABLES } from '../data/loot.js';
 import { LOCK_BY_ID } from '../data/locks.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS } from '../data/maps.js';
+import { PASS_HINT } from '../game/atoll.js';
 import { parseTag, tagged } from '../data/pools.js';
 import { BROKER, TRADERS, TRADER_IDS, TRUST } from '../data/traders.js';
 import { BARTER } from '../data/barter.js';
@@ -78,13 +79,17 @@ export function sourcesOf(id, p = null) {
     ? '漂着網から回収' : '漂着物と交換（網 Lv ' + offer.level + '）' });
   const lock = d.type === 'key' && LOCK_BY_ID[d.lock], where = d.map || (lock && lock.map);
   if (DIVE_BY_ID[id]) out.push({ kind: 'dive', id, text: '調査「' + DIVE_BY_ID[id].title + '」' });
-  if (d.rarity >= 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
+  if (d.entry) return [{ kind: 'find', text: PASS_HINT }];
+  if (d.rarity === 7) {
+    const s = DESTINATIONS.atoll.sectors.find(s => 'relic_' + s.id === d.id);
+    out.push({ kind: 'find', text: s.name + 'の頭目「' + s.boss + '」がまれに持っている' });
+  } else if (d.rarity === 6) out.push({ kind: 'find', text: '施錠された箱の奥に、ごくまれに' }, { kind: 'shop', id: 'yura', view: 'service', text: 'ありかの噂はユラが聞いてくる' });
   else if (!d.issue && !d.story) {
     const l = placesOf(d);
     if (WORN.has(d.type) || (d.type === 'ammo' && d.rarity < 5)) l.push('倒した敵');
     if (l.length) out.push({ kind: 'find', text: l.join('・') });
   }
-  if (where && MAPS[where]) out.push({ kind: 'map', text: MAPS[where].name + 'だけで見つかる' });
+  if (where && DESTINATIONS[where]) out.push({ kind: 'map', text: DESTINATIONS[where].name + 'だけで見つかる' });
   for (const t of TRADER_IDS) {
     const T = TRADERS[t], name = T.name;
     const own = t === 'minato' ? BROKER.offers.find((o) => o.id === id) : null, base = T.base.find((o) => o.id === id);

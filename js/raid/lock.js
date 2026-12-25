@@ -24,7 +24,7 @@ export const isLocked = (c) => !!(c && c.lock && !c.lock.open);
 /** Does this key open that lock ('vault' for the vault doors)? A master key opens everything. */
 export function opens(it, lock) {
   const d = def(it);
-  return d.type === 'key' && (d.lock === 'any' || (lock === 'vault' ? !d.lock : d.lock === lock));
+  return d.type === 'key' && !d.entry && (d.lock === 'any' || (lock === 'vault' ? !d.lock : d.lock === lock));
 }
 /** The key in the player's bags for a lock: his own before a master key. */
 export function keyFor(raid, lock) {

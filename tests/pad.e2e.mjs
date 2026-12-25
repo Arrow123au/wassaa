@@ -491,6 +491,8 @@ const mode = (v) => '[data-act="mode"][data-v="' + v + '"]', view = (v) => '[dat
 const SCENES = [
   ['出撃', 'deploy'], ['出撃: 状態', 'deploy', '.dp-state'], ['出撃: 別の地図', 'deploy', { all: '[data-act="map"]', i: 2 }], ['出撃: 知らせ', 'deploy', '.nw:not(.dp-coop)'], ['出撃: 仲間と歩く', 'deploy', '.dp-coop'],
   ['出撃: 地図を広げる', 'deploy', '.dp-mapimg', { until: '.bigmap .bm-bar b:not(:empty)' }],
+  ['出撃: 遠凪環礁', 'deploy', '.dp-gate'], ['出撃: 秘宝級装備', 'deploy', '.dp-gate', '.at-reward'],
+  ['出撃: 遠凪の地図', 'deploy', '.dp-gate', '.at-brief .dp-mapimg', { until: '.bigmap .bm-bar b:not(:empty)' }],
   ['倉庫', 'stash'], ['倉庫: 銃の詳細', 'stash', { item: 0 }], ['倉庫: 品の詳細', 'stash', { item: 14 }], ['倉庫: 絞り込み', 'stash', '[data-a="filters"]'], ['倉庫: 並べ替え', 'stash', '[data-a="order"]'], ['倉庫: 重さ', 'stash', '[data-a="load"]'], ['倉庫: まとめて売る', 'stash', '[data-a="bulk"]'], ['倉庫: 体', 'stash', '[data-a="body"]'], ['倉庫: 改造', 'stash', '.inv-bench'], ['倉庫: 一覧', 'stash', '[data-a="view"]'], ['倉庫: 検索', 'stash', '[data-a="find"], [data-a="search"]'],
   ['隠れ家', 'hideout'], ['隠れ家: 設備2', 'hideout', mod(1)], ['隠れ家: 設備3', 'hideout', mod(2)], ['隠れ家: 設備4', 'hideout', mod(3)], ['隠れ家: 設備6', 'hideout', mod(5)], ['隠れ家: 品の詳細', 'hideout', mod(0), '[data-act="item"]'],
   ['取引: 買う', 'trade', mode('buy'), who(0)], ['取引: 品', 'trade', mode('buy'), who(2), '[data-act="offer"]'], ['取引: 交換', 'trade', who(2), view('barter')], ['取引: 交換の品', 'trade', who(2), view('barter'), '[data-act="swap"], [data-act="deal"]'], ['取引: 頼みごと', 'trade', view('service')], ['取引: 2人目', 'trade', view('goods'), who(1)], ['取引: 3人目', 'trade', who(2)], ['取引: 5人目', 'trade', who(4)],

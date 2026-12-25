@@ -14,7 +14,7 @@ export const RAID = {
   strayCap: 14,              // (map) max strays alive at once (initial + reinforcements)
   reinforceFirst: [105, 140],// seconds until the first wave of reinforcements: before the supply crate lands ...
   reinforceEvery: [110, 160],// ... and between the later ones: strays, and a new rival if none is left
-  threat: { port: 2.6, refinery: 1.4, shipyard: 3, cape: 3.2 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
+  threat: { port: 2.6, refinery: 1.4, shipyard: 3, cape: 3.2, atoll: 3.8 },   // how much surer and faster everybody but the boss and his guards shoots at the player once he has settled his aim, by map (ai.js edge)
   groundLoot: [26, 34],      // (map) loose items per raid
 };
 

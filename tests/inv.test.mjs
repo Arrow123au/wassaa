@@ -55,7 +55,9 @@ test('order: every mode keeps every item, 種類 goes by the catalogue, the othe
   assert.ok(down(sortItems(all, 'value'), itemValue));
   assert.ok(down(sortItems(all, 'cell'), perCell));
   assert.ok(down(sortItems(all, 'rarity'), (it) => rarOf(def(it))));
-  assert.equal(rarOf(def(sortItems(all, 'rarity')[0])), 6, 'the 幻 items come first');
+  const sorted = sortItems(all, 'rarity').map(it => rarOf(def(it)));
+  assert.deepEqual(sorted.slice(0, 5), [7, 7, 7, 7, 6], 'the four 秘宝級 items come first, followed by 幻');
+  assert.equal(sorted.filter(r => r < 7)[0], 6);
 });
 
 test('a flat thing in a small cell shows its name or its number, never both over each other', () => {
@@ -111,6 +113,8 @@ test('search: by name, kind, caliber and effect; width, capitals and katakana do
   const mags = search(all, 'ケストレル 弾倉').map((it) => def(it));
   assert.ok(mags.length > 3 && mags.every((d) => d.name.includes('ケストレル') && d.slot === 'mag'), 'also the drum, which is a magazine without the word in its name');
   assert.equal(search(all, '幻').filter((it) => rarOf(def(it)) === 6).length, byKind(6));
+  assert.equal(search(all, '秘宝級').length, 4);
+  assert.equal(search(all, 'ひほうきゅう', reads).length, 4);
   assert.equal(find('').length, all.length);
   assert.equal(find('ない品物の名前').length, 0);
   // the name counts more than what the thing is good for

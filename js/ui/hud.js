@@ -39,6 +39,7 @@ import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { drawSign, signNo } from './pingmarks.js';
+import { stationList, dangerHere, stationNames, drawStations } from './atollnav.js';
 import { Mates } from './matesui.js';
 
 /* ------------------------------------------------------------------------------------------------
@@ -187,7 +188,13 @@ let hurt = 0;                                   // red flash 0..1 (decays)
 
 // low-rate data
 let slowT = 0;
-let exInfo = null;
+let exInfo = null, posts = null, objectives = null;
+function listPosts(raid) {
+  posts = stationList(raid);
+  const alive = posts.filter(s => s.status === 'post');
+  if (objectives && alive.length !== objectives.length) { gManual = false; gSel = gIdx = -1; }
+  objectives = alive.length ? alive : null;
+}
 let nMeds = 0, nAmmo = 0, cntCal = null;
 
 // layout (from Input.getLayout)
@@ -1165,9 +1172,10 @@ function nextGuide() {
 
 function cycleGuide() {
   // from the best one on to the nearest that has not been shown in this round, those that stay shut last
-  if (!gManual) { gRound.length = 0; gRound.push(autoIndex(exInfo)); }
+  const guides = objectives || exInfo;
+  if (!gManual) { gRound.length = 0; gRound.push(autoIndex(guides)); }
   let next = -1, least = Infinity;
-  exInfo.forEach((e, i) => {
+  guides.forEach((e, i) => {
     const off = e.dist + (e.status === 'closed' ? 1e6 : 0);
     if (off < least && !gRound.includes(i)) { least = off; next = i; }
   });
@@ -1239,13 +1247,25 @@ function updateGuide(raid, p) {
   if (raid.signal?.tracking && signalTarget(raid.signal)) { updateSignalGuide(raid, p); return; }
   if (raid.dive?.tracking && diveTarget(raid.dive)) { updateDiveGuide(raid, p); return; }
   if (gStatus === 'signal' || gStatus === 'dive') { gNone = null; gDist = -1; gInside = null; gLabel = null; }
-  const none = !exInfo || !exInfo.length;
+  const guides = objectives || exInfo;
+  if (raid.stations) {
+    const alert = dangerHere(raid);
+    if (alert) {
+      if (gStatus !== 'danger') {
+        E.guide.className = 'ht-guide hud-tap st-danger';
+        gStatus = 'danger'; gDist = gIdx = -1; gEx = gLabel = null;
+      }
+      setText(E.gName, alert.skill); setText(E.gLbl, alert.hint); setText(E.gDist, alert.clock);
+      return;
+    }
+  }
+  const none = !guides || !guides.length;
   if (none !== gNone) { gNone = none; E.guide.classList.toggle('none', none); }
   if (none) return;
-  const n = exInfo.length;
+  const n = guides.length;
   if (gManual && (gSel < 0 || gSel >= n)) { gManual = false; gSel = -1; }
-  const idx = gManual ? gSel : autoIndex(exInfo);
-  const e = exInfo[idx];
+  const idx = gManual ? gSel : autoIndex(guides);
+  const e = guides[idx];
   const ex = e.ex;
   if (ex !== gEx) { gEx = ex; setText(E.gName, e.name); }
   if (e.status !== gStatus) { gStatus = e.status; E.guide.className = 'ht-guide hud-tap st-' + e.status + (gManual ? ' manual' : ''); gIdx = -1; }
@@ -1621,6 +1641,7 @@ function showIntro(raid) {
   const md = m.def || {};
   let list = [];
   try { list = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { list = []; }
+  if (posts) list = [...posts, ...list];
   list.sort((a, b) => a.dist - b.dist);
   const sure = list.find((e) => e.kind === 'always');
   let rows = '';
@@ -1637,7 +1658,7 @@ function showIntro(raid) {
     '<div class="hi-meta"><span>制限時間 <b class="num">' + esc(fmtTime(raid.timeLimit)) + '</b></span>' +
     '<span>天候 <b>' + esc(raid.cond.label || '') + '</b></span>' +
     '<span>視界 <b class="num">' + Math.round(((raid.view && raid.view.R) || raid.cond.visRange || 0) / TILE) + '</b>m</span></div>' +
-    '<div class="hi-sec">脱出地点</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
+    '<div class="hi-sec">' + (posts ? '頭目を4人倒し、中央潜水艇へ' : '脱出地点') + '</div><ul class="hi-list">' + rows + '</ul><div class="hi-more" hidden></div>' +
     '<div class="hi-foot">' + introFoot() + '</div><i class="hi-bar"></i>';
   E.intro.className = 'hud-intro';
   show(E.intro, true);
@@ -2449,6 +2470,7 @@ function chartWords(raid, c, s, cw, ch, bare) {
     const ex = e.ex, x = (ex.x + ex.w / 2) * k, y = (ex.y + ex.h / 2) * k, hw = Math.max(5, ex.w * k) / 2 + ef * 0.1, hh = Math.max(5, ex.h * k) / 2 + ef * 0.1;
     add('exit', (know.ex.has(ex.id) ? '依頼・' : '') + e.name + (bare || e.status === 'open' ? '' : '　' + e.label), ef, ST_COL[e.status] || C_MIST, { plate: true, must: true, id: ex.id, strike: bare && e.status === 'closed', mark: [x - hw, y - hh, x + hw, y + hh] });
   }
+  if (raid.stations) stationNames(raid, s, ef, add);
   // one panel: the legend has its name. Of several each says its own, until it has been started
   for (const sw of sws) {
     const job = know.sw.has(sw.id), x = sw.x * k, y = sw.y * k, r = Math.max(4, s * 1.4) + 1;
@@ -2543,6 +2565,7 @@ function composeMap(raid) {
   c.lineJoin = 'round';
   // switches
   mapBox.length = mapNames = 0;
+  if (raid.stations) drawStations(raid, c, s, gEx, keepClear);
   for (const sw of raid.switches || []) {
     const x = sw.x * k, y = sw.y * k, r = Math.max(4, s * 1.4);
     keepClear(x, y, r, r);
@@ -2633,6 +2656,7 @@ function mapSignature(raid) {
     if (raid.signal.tracking) sig += Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE);
   }
   if (diveTarget(raid.dive)) sig += raid.dive.tracking ? 'd' + Math.floor(raid.player.x / TILE) + ',' + Math.floor(raid.player.y / TILE) : 'd';
+  for (const e of posts || []) sig += e.status;
   for (const e of exInfo || []) sig += e.status + e.label + '|';
   for (const sw of raid.switches || []) sig += sw.on ? '1' : '0';
   if (raid.supplyDrop) sig += '|' + supplyState(raid.supplyDrop);
@@ -2682,6 +2706,11 @@ function updateMapList(raid) {
     const label = d.copied ? '記録を持って脱出' : d.held ? '品を忘れずに脱出' : d.left ? '置いた品を拾い直す' : d.site.zone + 'の|' + d.site.box + 'を|' + (d.final ? '開けて回収' : '最後まで調べる');
     h += '<h4 class="hm-h dive">調査・' + esc(d.title) + '</h4><p class="hm-p">' + phrase(label) + '</p>';
   }
+  if (posts) {
+    h += '<h4 class="hm-h">頭目・' + posts.filter(e => e.status === 'cleared').length + '/4 撃破</h4>';
+    for (const e of posts) h += '<div class="hm-row st-' + e.status + '"><span class="ml-n">' + esc(e.name) +
+      '</span><span class="ml-l">' + esc(e.status === 'cleared' ? '撃破' : e.ex.kindLabel) + '</span>' + metres(e.dist) + '</div>';
+  }
   if (mates) h += Mates.rows();
   if (know.keys.length || know.master || know.other) {
     h += '<h4 class="hm-h k">手持ちの鍵が合う箱</h4>';
@@ -2709,7 +2738,8 @@ function openMap(raid) {
   try { if (!exInfo) exInfo = raid.extractInfo(); } catch (e) { exInfo = []; }
   setText(E.mTitle, raid.map.name || '地図');
   setText(E.mEn, raid.map.def?.hint || raid.map.def?.nameEn || '');
-  setText(E.mSwitch, raid.switches?.length === 1 ? raid.switches[0].name : '制御盤');   // several: their names stand on the chart and in the rows of their exits
+  E.mSwitch.parentNode.classList.toggle('at-post', !!raid.stations);
+  setText(E.mSwitch, raid.stations ? '頭目' : raid.switches?.length === 1 ? raid.switches[0].name : '制御盤');   // several: their names stand on the chart and in the rows of their exits
   setText(E.mCond, raid.cond ? raid.cond.label : '');
   E.mBody.style.setProperty('--ar', raid.map.w + '/' + raid.map.h);
   E.mList._h = E.mMore._h = null; E.mTime._t = null; E.mScroll.scrollTop = 0;
@@ -2768,7 +2798,7 @@ function resetCaches() {
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
   endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null; promptAway = false;
   flOn = false; flX = flY = flRot = flDist = -1;
-  slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
+  slowT = 0; exInfo = posts = objectives = null; nMeds = 0; nAmmo = 0; cntCal = null;
   colH = 0; colN = 0; LZ.colTopCur = LY.w = -1;   // LY: lay out anew as soon as the screen has a size, even if it is that of the last raid
 }
 
@@ -2811,6 +2841,7 @@ function beginRaid(raid, intro) {
   root.classList.toggle('touch', touchCls);
   handChanged(handNow());
   try { exInfo = raid.extractInfo ? raid.extractInfo() : []; } catch (e) { exInfo = []; }
+  if (raid.stations) listPosts(raid);
   if (raid.player) recount(raid.player);
   if (raid.party && raid.party.length > 1) mates = Mates.begin(raid, LENT);
   if (intro) {
@@ -2888,10 +2919,11 @@ export const HUD = {
     if (!cvW) onResize(null);
     slowT -= dt;
     const slow = slowT <= 0;
-    if (slow || p.throwId !== thrId) {
+    if (slow || p.throwId !== thrId || (posts && raid.stations.some((s, i) => !!s.chief.dead !== (posts[i].status === 'cleared')))) {
       slowT = SLOW_STEP;
       recount(p);
       try { exInfo = raid.extractInfo ? raid.extractInfo() : exInfo; } catch (e) { /* keep the last list */ }
+      if (raid.stations) listPosts(raid);
     }
     updateStatus(p, dt);
     updateTimer(raid);

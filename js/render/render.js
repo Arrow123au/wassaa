@@ -45,6 +45,7 @@ import { drawRailcar, drawTug } from './refinery.js';
 import { drawBarge, drawCarrier, drawRaft, paintCraneTop, craneClearance } from './shipyard.js';
 import { cageAloft, cageAt, drawCapeBoat, drawGondola, lighthouseBeam } from './cape.js';
 import { drawBoat, drawTrain } from './port.js';
+import { chiefMark, drawLamps, drawWarnings } from './atollfx.js';
 import { drawSignal } from './signal.js';
 import { visibilityPolygon, pointInPolygon } from '../world/vis.js';
 import { Input } from '../core/input.js';
@@ -1264,6 +1265,7 @@ function drawWorld(raid, map, p, t) {
     if (ex?.id === 'train') drawTrain(g, ex, t, TILE, inView);
     if (!ex || !extractVisible(ex, p)) continue;
     ex.active = ex === exing;
+    if (ex.kind === 'seals' && raid.stations) drawLamps(g, raid, ex);
     if (ex.known === false) {
       g.globalAlpha = 0.32; g.strokeStyle = MIST; g.lineWidth = 1.5;
       g.setLineDash(DASH_UNKNOWN);
@@ -1315,6 +1317,7 @@ function drawWorld(raid, map, p, t) {
     if (a !== p && !sees(a.x, a.y)) continue;
     if (typeof SP.drawCorpse === 'function') SP.drawCorpse(g, a, t);
   }
+  if (raid.stations) drawWarnings(g, raid, inView);
   if (raid.party && raid.party.length > 1) drawRings(g, raid.party);
   // living actors: AI only when seen, the player last (on top)
   for (let k = 0; k < acts.length; k++) {
@@ -1561,6 +1564,7 @@ function drawMarks(raid, t) {
     const bs = a.brain ? a.brain.state : null;
     const al = typeof a.alert === 'number' && a.alert > 0 ? (a.alert > 1 ? 1 : a.alert) : 0;
     let m = bs === 'combat' ? 2 : (bs === 'suspicious' || bs === 'investigate' || bs === 'search') ? 1 : 0;
+    if (a.info?.post && !a.warm) m = 2;
     if (!m && al > 0.12) m = 1;
     if (a.toss) m = 4; else if (a.heal && a.seenByPlayer) m = 3;            // he throws; he is busy with himself
     const slot = (a.id | 0) & 255;
@@ -1568,6 +1572,10 @@ function drawMarks(raid, t) {
     if (!m || !a.seenByPlayer) continue;
     const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr - (a.r || 12) * zoom - 17;
     if (sx < side - 24 || sx > cssW - side + 24 || sy < -24 || sy > cssH + 24) continue;
+    if (a.info?.post && !a.warm) {
+      chiefMark(g, a, sx, sy - (m > 2 ? 25 : 1));
+      if (m === 2) continue;
+    }
     if (m > 2) { drawDoing(g, a, m, sx, sy, t); continue; }
     const age = t - markT[slot];
     const pop = age >= 0 && age < 0.24 ? 1 + 0.55 * (1 - age / 0.24) : 1, h = MARK_R * 1.4 * pop;

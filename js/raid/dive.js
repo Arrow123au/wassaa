@@ -13,7 +13,7 @@ const lockedBox = (raid, lock) => raid.containers.find((c) => c.lock?.id === loc
 export function placeFind(raid, r) {
   if (!r || r.map !== raid.map.id) return;
   const d = def(r.id);
-  if (d.rarity !== 6 || (d.map && d.map !== r.map)) return;
+  if (d.story || d.rarity !== 6 || (d.map && d.map !== r.map)) return;
   const c = lockedBox(raid, r.lock);
   if (!c || c.grid.items.some((e) => e.it.id === r.id)) return;
   let it;

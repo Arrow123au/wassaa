@@ -10,7 +10,7 @@ export const TILE_RGB = {
   '#': [150, 168, 160], '%': [140, 146, 135], H: [77, 106, 120], w: [116, 146, 150], f: [70, 88, 82],
   '~': [10, 22, 27], T: [32, 52, 40], v: [62, 72, 68], c: [72, 70, 56], D: [190, 80, 64],
 };
-export const EX_COLOR = { always: '#8cc49a', chance: '#d8c07a', paid: '#e8e4d8', switch: '#9fb3ab' };
+export const EX_COLOR = { always: '#8cc49a', chance: '#d8c07a', paid: '#e8e4d8', switch: '#9fb3ab', seals: '#82e3dd' };
 const mapURLs = new Map();
 
 /** Show new destinations before the usual broker stock notice, including multi-level jumps. */
@@ -28,7 +28,7 @@ export function minimapURL(m = MAPS.port) {
     const rows = m.rows || [];
     const H = rows.length, W = H ? rows[0].length : 0;
     if (!W) return '';
-    const S = 4 * fine;
+    const S = (m.sectors ? 2 : 4) * fine;
     const c = document.createElement('canvas');
     c.width = W * S; c.height = H * S;
     const ctx = c.getContext('2d');
@@ -47,7 +47,7 @@ export function minimapURL(m = MAPS.port) {
       }
     }
     ctx.putImageData(img, 0, 0);
-    ctx.scale(fine, fine);
+    ctx.scale(S / 4, S / 4);
     const T = 4, w4 = W * T, h4 = H * T;
     // danger zones (tier 3): dashed flare-red outline
     ctx.setLineDash([10 * k, 7 * k]);
@@ -66,6 +66,13 @@ export function minimapURL(m = MAPS.port) {
       ctx.beginPath(); ctx.moveTo(cx, cy - 9 * k); ctx.lineTo(cx + 9 * k, cy); ctx.lineTo(cx, cy + 9 * k); ctx.lineTo(cx - 9 * k, cy); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#0e1514';
       ctx.beginPath(); ctx.arc(cx, cy, 3 * k, 0, Math.PI * 2); ctx.fill();
+    }
+    // At this scale the four staff positions are red diamonds, the only disc is the bell.
+    for (const p of m.sectors || []) {
+      const x = (p.x + .5) * T, y = (p.y + .5) * T, r = 14 * k;
+      ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.closePath();
+      ctx.fillStyle = '#f77658'; ctx.fill();
+      ctx.fillStyle = '#371616'; ctx.fillRect(x - r / 4, y - r / 4, r / 2, r / 2);
     }
     // extracts: numbered discs
     (m.extracts || []).forEach((e, i) => {
@@ -96,7 +103,7 @@ export function freeCorner(m) {
 
 // ------------------------------------------------------------------ the exits by kind and the districts by danger
 /** The kinds of exits, the surest first. */
-export const KINDS = [['always', '常時'], ['chance', '不定期'], ['paid', '有料'], ['switch', '要起動']];
+export const KINDS = [['always', '常時'], ['chance', '不定期'], ['paid', '有料'], ['switch', '要起動'], ['seals', '全員撃破']];
 /** What sets an exit apart from the others of its kind: how likely it is open, what it costs, which panel starts it and how long it then takes to come
  *  (.brief: the same in fewer letters, for the narrowest lists). */
 function exitNote(m, e) {

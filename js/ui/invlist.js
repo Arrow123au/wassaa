@@ -4,7 +4,7 @@ import { CALIBERS, PART_SLOTS, WCLASS } from '../data/gunsys.js';
 import { traitOf } from '../data/traits.js';
 import { CAT_NAMES, RARITY_NAMES, TYPE_NAMES } from '../data/items.js';
 import { LOCK_BY_ID } from '../data/locks.js';
-import { MAPS } from '../data/maps.js';
+import { DESTINATIONS } from '../data/maps.js';
 import { def, itemSize, itemValue, wear } from '../game/itemutil.js';
 import { autoPlace } from '../game/inventory.js';
 import { hasIssued, sellPrice } from '../game/profile.js';
@@ -47,9 +47,9 @@ export function facets(items, p = null) {
 // ------------------------------------------------------------------ order
 export const SORTS = { kind: '種類', value: '価値', rarity: '希少度', cell: '1マスの価値' };
 const at = (o) => { const m = new Map(Object.keys(o).map((k, i) => [k, i])); return (k) => m.get(k) ?? 99; };
-const TYPE_AT = at(TYPE_NAMES), CLASS_AT = at(WCLASS), SLOT_AT = at(PART_SLOTS), CAL_AT = at(CALIBERS), CAT_AT = at(CAT_NAMES), MAP_AT = at(MAPS);
+const TYPE_AT = at(TYPE_NAMES), CLASS_AT = at(WCLASS), SLOT_AT = at(PART_SLOTS), CAL_AT = at(CALIBERS), CAT_AT = at(CAT_NAMES), MAP_AT = at(DESTINATIONS);
 const SUB = {
-  weapon: (d) => CLASS_AT(d.wclass), part: (d) => SLOT_AT(d.slot), ammo: (d) => CAL_AT(d.caliber), key: (d) => { const l = LOCK_BY_ID[d.lock]; return l ? MAP_AT(l.map) : 9; },
+  weapon: (d) => CLASS_AT(d.wclass), part: (d) => SLOT_AT(d.slot), ammo: (d) => CAL_AT(d.caliber), key: (d) => { const l = LOCK_BY_ID[d.lock]; return d.entry ? MAP_AT(d.entry) : l ? MAP_AT(l.map) : 9; },
   armor: (d) => 9 - d.tier, helmet: (d) => 9 - d.tier, rig: (d) => 9 - (d.tier || 0), throw: (d) => d.kind.charCodeAt(0) * 256 + d.kind.charCodeAt(1), tool: (d) => (d.fix === 'gun' ? 0 : d.fix ? 1 : 2),
 };
 const ranks = new Map();
@@ -117,7 +117,7 @@ function words(d) {
   let w = hay.get(d.id);
   if (!w) {
     const name = [d.name, d.short];
-    const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[6] : ''].filter(Boolean);
+    const kind = [TYPE_NAMES[d.type], CAT_NAMES[d.cat], WCLASS[d.wclass] && WCLASS[d.wclass].name, PART_SLOTS[d.slot] && PART_SLOTS[d.slot].name, traitOf(d) && traitOf(d).name, rarOf(d) >= 6 ? RARITY_NAMES[rarOf(d)] : ''].filter(Boolean);
     const more = fold(kind.concat(d.type === 'ammo' ? d.name : '', factLine(d), fitsText(d)).join(' '));
     hay.set(d.id, w = { name: fold(name[0]), short: fold(name[1]), more: more + SAID.filter(([n]) => more.includes(n)).map((c) => c[1]).join(' '), say: name[0] + '|' + (name[1] || ''), sayKind: kind.join('|') });
   }

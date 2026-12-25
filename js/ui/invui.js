@@ -64,7 +64,7 @@ const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip 
 const NEED_LOW = 25;          // water and energy (0..100) drawn red
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
-const POUCH_NO = 'メイン武器とアーマーはセーフポーチに入らない';   // inventory.js pouchRefuses
+const POUCH_NO = '秘宝級・メイン武器・アーマーはポーチに入らない';   // inventory.js pouchRefuses
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
@@ -1066,7 +1066,7 @@ class Session {
     const shield = h('span', 'igw-ic');
     shield.innerHTML = svg('shield');
     this.carried.pouch.head.insertBefore(shield, this.carried.pouch.lab);
-    this.carried.pouch.el.title = '倒れても中身は残る。メイン武器とアーマーは入らない';
+    this.carried.pouch.el.title = '倒れても中身は残る。秘宝級・メイン武器・アーマーは入らない';
     this.carriedBox = h('div', 'inv-grids');
     for (const k of ['rig', 'pockets', 'pouch', 'bp']) { this.carriedBox.appendChild(this.carried[k].el); this.views.push(this.carried[k]); }
     root.addEventListener('pointerdown', (e) => {

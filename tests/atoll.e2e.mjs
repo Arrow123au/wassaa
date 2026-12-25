@@ -1,0 +1,196 @@
+// A real draw, pickup and crossing on phone and desktop. Dev tools put the player in place and settle the fights;
+// the original inventory, chart, danger cue, extraction countdown, results and reload are exercised in the browser.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { expedition } from '../tools/atollplay.mjs';
+import { takePass } from '../js/game/atoll.js';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../', import.meta.url));
+const port = Number(process.argv.find(v => v.startsWith('--port='))?.split('=')[1] || 8983);
+const shots = process.argv.includes('--shots'), dir = root + '.shots/atoll/';
+if (shots) mkdirSync(dir, { recursive: true });
+const server = spawn(process.execPath, ['tools/serve.mjs', String(port)], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+let browser;
+
+async function cross(width, height) {
+  const tag = width + 'x' + height, touch = width < 1000;
+  const page = await browser.newPage({ ...(touch ? devices['iPhone 13'] : {}), viewport: { width, height }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.setDefaultTimeout(12000);
+  const ev = (f, a) => page.evaluate(f, a);
+  const has = (f, a) => page.waitForFunction(f, a);
+  const ready = () => has(() => window.__fogBooted && window.__fog?.G.screen === 'hub');
+  const press = target => {
+    const el = typeof target === 'string' ? page.locator(target) : target;
+    return touch ? el.tap() : el.click();
+  };
+  const shot = async name => {
+    if (!shots) return;
+    await ev(() => {
+      document.querySelector('#fps')?.style.setProperty('display', 'none');
+      return document.fonts.ready;
+    });
+    await page.waitForTimeout(220);
+    await page.screenshot({ animations: 'disabled', path: dir + tag + '-' + name + '.png' });
+  };
+  const own = id => ev(async id => {
+    const { ownedItems } = await import('./js/game/profile.js');
+    return ownedItems(window.__fog.G.profile).filter(it => it.id === id).length;
+  }, id);
+  const collect = async id => {
+    const cells = page.locator('#inv-overlay .ii');
+    await has(id => [...document.querySelectorAll('#inv-overlay .ii')].some(el => el._it?.id === id), id);
+    const at = await cells.evaluateAll((els, id) => els.findIndex(el => el._it?.id === id), id);
+    const cell = cells.nth(at);
+    if (id === 'relic_chain') {
+      assert.ok(await cell.evaluate(e => e.matches('.r7') && getComputedStyle(e, '::after').backgroundImage.includes('conic-gradient')));
+    }
+    await press(cell); await page.waitForSelector('.icard [data-a="c-quick"]');
+    assert.match(await page.locator('.icard').last().textContent(), id === 'key_atoll' ? /遠凪環礁/ : /秘宝級/);
+    await shot(id);
+    await press('.icard [data-a="c-quick"]');
+    await has(id => !window.__fog.G.raid.looting.grid.items.some(e => e.it.id === id), id);
+    await press('#inv-overlay .inv-x'); await has(() => !window.__fog.InvUI.isOpen());
+    assert.equal(await own(id), 1);
+  };
+  const back = async () => {
+    await ev(() => {
+      const f = window.__fog, r = f.G.raid, e = r.extracts.find(x => x.kind === 'always' || x.kind === 'seals');
+      r.player.x = e.x + e.w / 2; r.player.y = e.y + e.h / 2; f.step(480);
+    });
+    await has(() => window.__fog.G.screen === 'result');
+  };
+  let stage = 'sealed';
+  try {
+    await page.goto('http://localhost:' + port + '/?dev&scene=hub&seed=97&fog=light&god');
+    await ready();
+    const prof = expedition(); takePass(prof); prof.flags.map = 'port';
+    await ev(async p => {
+      const f = window.__fog, { NEWS } = await import('./js/ui/news.js');
+      p.flags.news = NEWS.id; p.settings.fullscreen = p.settings.tips = false;
+      f.G.profile = p;
+      f.App.save(); f.App.applySettings(); f.App.show('hub', 'deploy');
+    }, prof);
+    await press('.dp-gate'); await page.waitForSelector('.dp-go.sealed');
+    await shot('locked');
+    assert.equal(await ev(() => window.__fog.App.startRaid({ skipChecks: true })), false);
+    await press('.dp-go');
+    assert.deepEqual(await ev(() => [window.__fog.G.profile.stats.raids, !!window.__fog.G.raid]), [100, false]);
+    stage = 'real card from a locker';
+    await press('.dp-choice[data-map="port"]');
+    await ev(() => window.__fog.App.startRaid({ skipChecks: true }));
+    await has(() => window.__fog.G.raid?.map.id === 'port');
+    await ev(() => {
+      const f = window.__fog, r = f.G.raid;
+      r.actors = [r.player]; r.nextReinforce = Infinity;
+      const c = r.containers.find(c => !c.lock && c.grid.items.some(e => e.it.id === 'key_atoll'));
+      if (!c) throw Error('locker draw missing');
+      [r.player.x, r.player.y] = r.map.nearestFree(c.x, c.y, 2);
+      r.openContainer(c); f.step(800);
+    });
+    await collect('key_atoll'); await back();
+    await page.reload(); await ready();
+    assert.equal(await own('key_atoll'), 1);
+    stage = 'preview, cancel and confirm';
+    await press('.dp-gate.pass');
+    await shot('pass');
+    await press('.at-reward >> nth=0');
+    await page.waitForSelector('.card-top.r7');
+    await shot('prize');
+    await press('#modal button[data-close] >> nth=0');
+    await press('.at-brief .dp-mapimg');
+    await page.waitForSelector('.bigmap .bm-bar b:not(:empty)');
+    await shot('plan');
+    await press('button.bm-x');
+    const choose = async () => {
+      await press('.dp-go');
+      await has(() => document.querySelector('#modal.on')?.textContent.includes('1枚使って出撃'));
+    };
+    await choose(); await press(page.getByText('やめる', { exact: true }).last());
+    assert.equal(await own('key_atoll'), 1);
+    assert.equal(await ev(() => !!window.__fog.G.raid), false);
+    await choose(); await press(page.getByText('1枚使って出撃', { exact: true }));
+    await has(() => window.__fog.G.raid?.stations?.length === 4);
+    assert.equal(await own('key_atoll'), 0);
+    assert.equal(await ev(() => JSON.parse(localStorage.getItem('fogline.profile.v1')).inRaid.map), 'atoll');
+    stage = 'sealed extraction and guidance';
+    await shot('landing');
+    await ev(() => {
+      const f = window.__fog, r = f.G.raid;
+      r.actors = [r.player, ...r.stations.map(s => s.chief)];
+      f.extract();
+    });
+    await has(() => document.querySelector('.ht-guide.st-post'));
+    assert.equal(await ev(() => window.__fog.G.raid.state), 'play');
+    const before = await page.locator('.ht-name').textContent();
+    await ev(() => window.__fog.HUD.nextGuide());
+    await has(name => document.querySelector('.ht-name').textContent !== name, before);
+    await ev(() => window.__fog.HUD.toggleMap(window.__fog.G.raid));
+    await page.waitForSelector('.hm-row.st-post'); await shot('chart');
+    assert.equal(await page.locator('.hm-row.st-post').count(), 4);
+    assert.ok(await ev(() => [...document.querySelectorAll('.hm-row.st-post .ml-n')].every(e => e.clientWidth + 1 >= e.scrollWidth)));
+    await ev(() => window.__fog.HUD.toggleMap(window.__fog.G.raid));
+    stage = 'danger';
+    await ev(async () => {
+      const f = window.__fog, r = f.G.raid, s = r.stations[2], p = r.player;
+      const { warning } = await import('./js/raid/atoll.js');
+      p.x = s.chief.x; p.y = s.chief.y + 128; p.face = -Math.PI / 2;
+      f.step(4); s.pulse = warning(s, p.x, p.y, r.t, false);
+    });
+    await page.waitForSelector('.ht-guide.st-danger');
+    assert.match(await page.locator('.ht-lbl').textContent(), /斜めへ/); await shot('wire');
+    stage = 'four fights and a prize';
+    await ev(() => {
+      const f = window.__fog, r = f.G.raid, a = r.stations[0].chief;
+      for (const s of r.stations) r.kill(s.chief, r.player);
+      r.player.x = a.x + 15; r.player.y = a.y;
+      f.step(20); r.updateInteract();
+      if (r.interactTarget?.obj !== a) throw Error('cannot search 錨打');
+      r.interact();
+    });
+    await collect('relic_chain');
+    await page.waitForSelector('.ht-guide.st-open');
+    await back(); await page.waitForSelector('.rs-rare.r7');
+    assert.match(await page.locator('.rs-rare.r7').first().textContent(), /秘宝級/);
+    await has(() => {
+      const val = document.querySelector('.rs-t.big [data-count]');
+      return val && Number(val.textContent.replace(/\D/g, '')) === 860000 &&
+        [...document.querySelectorAll('.rs-t [data-count]')].every(e => Number(e.textContent.replace(/\D/g, '')) === +e.dataset.count);
+    });
+    await shot('result');
+    await page.reload(); await ready();
+    assert.equal(await own('relic_chain'), 1); assert.equal(await own('key_atoll'), 0);
+    stage = 'dex and interruption';
+    await press('.hub-tab[data-tab="records"]'); await press('.rc-tabs [data-act="dex"]');
+    await press('.dx-r.r7');
+    await has(() => document.querySelectorAll('.dx-c.r7').length === 4);
+    assert.equal(await page.locator('.dx-c.r7:not(.dark)').count(), 1);
+    await shot('dex');
+    await ev(() => {
+      const f = window.__fog;
+      f.give('key_atoll'); f.App.show('hub', 'deploy'); f.App.startRaid({ skipChecks: true });
+    });
+    await press(page.getByText('1枚使って出撃', { exact: true }));
+    await has(() => !!window.__fog.G.raid?.stations);
+    await page.reload(); await ready();
+    assert.equal(await own('key_atoll'), 0); assert.equal(await own('relic_chain'), 1);
+    assert.deepEqual(errors, []);
+    console.log('PASS ' + tag + ' • sealed crossing, locker, pickup, cancel, confirmation, 4 posts, cues, relic, extraction, dex, reload');
+  } catch (e) {
+    console.error('FAIL', tag, stage, errors);
+    await shot('failed').catch(() => {});
+    throw e;
+  } finally { await page.close(); }
+}
+
+try {
+  await new Promise((resolve, reject) => { server.stdout.once('data', resolve); server.once('error', reject); });
+  browser = await chromium.launch();
+  for (const [w, h] of [[844,390], [390,844], [1280,800], [320,568]]) await cross(w, h);
+} finally { await browser?.close(); server.kill(); }

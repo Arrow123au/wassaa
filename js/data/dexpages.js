@@ -266,4 +266,8 @@ export const PAGES = Object.freeze({
     309l 47tK V3kI uB92 NeqY FL60 Z4Xo bxJX wBoh ykKM R2Vv -qKR CuM5 H5_g w99p 3QAt xG8A 5SHl
     ypzM pmwQ qhue
   `),
+  // 遠凪環礁: 5 items
+  '!016': table(`
+    8v8p 0MBt eY8Q DCg1 6rY-
+  `),
 });

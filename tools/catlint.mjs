@@ -9,7 +9,7 @@ import { LOCK_BY_ID } from '../js/data/locks.js';
 import { TRAITS } from '../js/data/traits.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts'];
+export const MODULES = ['guns', 'parts_a', 'parts_b', 'armor', 'bags', 'meds', 'goods_a', 'goods_b', 'rare', 'tideguns', 'tideparts', 'tidegear', 'tidefield', 'tideworks', 'tidetown', 'tiderare', 'trekbook', 'trekfield', 'trekwear', 'trekguns', 'trekparts', 'atoll'];
 export const GOODS = ['elec', 'tool', 'hard', 'ind', 'chem', 'build', 'house', 'cloth', 'office', 'medsup', 'jewel', 'art', 'doc', 'coll', 'toy', 'sport', 'souv', 'sea', 'book'];
 export const BUFFS = ['stam', 'run', 'aim', 'carry', 'reg', 'res', 'hear', 'sight', 'nv', 'fog', 'search', 'quiet', 'thirst', 'hunger', 'med', 'blast', 'clot', 'swap', 'toss'];
 const MATS = ['aramid', 'poly', 'steel', 'alu', 'ceramic', 'titan', 'comp'];
@@ -137,7 +137,7 @@ const TYPE = {
     if (!within(d.rad, 1, d.kind === 'decoy' ? 13 : 9) || !within(d.thr, 4, 18) || !within(d.fuse, 0.2, 8)) bad('rad/thr/fuse');
   },
   tool(d, bad) { if (!d.fix && !d.pick) bad('a tool repairs (fix=armor|gun) or opens locks (pick=1)'); if (d.uses > 1 && !d.desc.includes(d.uses + '回使える')) bad('desc must say 「' + d.uses + '回使える」'); },
-  key(d, bad) { if (!LOCK_BY_ID[d.lock] && d.lock !== 'any') bad('lock ' + d.lock); if (!within(d.uses, 1, 40)) bad('n'); },
+  key(d, bad) { if (!LOCK_BY_ID[d.lock] && d.lock !== 'any' && !(d.entry === 'atoll' && !d.lock && d.story && d.id === 'key_atoll')) bad('lock ' + d.lock); if (!within(d.uses, 1, 40)) bad('n'); },
   valuable(d, bad) { if (!GOODS.includes(d.cat)) bad('cat ' + d.cat); },
   junk(d, bad) { if (!GOODS.includes(d.cat)) bad('cat ' + d.cat); },
 };
@@ -182,14 +182,15 @@ export async function lint(only) {
     }
     if (!isInt(d.w) || !isInt(d.h) || d.w < 1 || d.h < 1 || d.w > 6 || d.h > 5) bad('size');
     if (!within(d.weight, 0.001, 25)) bad('kg');
-    if (!isInt(d.rarity) || d.rarity < 1 || d.rarity > 6) { bad('rarity'); continue; }
+    const relic = m === 'atoll' && d.map === 'atoll' && ['armor', 'helmet', 'rig', 'backpack'].includes(d.type);
+    if (!isInt(d.rarity) || (relic ? d.rarity !== 7 : d.rarity < 1 || d.rarity > 6)) { bad('rarity'); continue; }
     if (!isInt(d.value) || d.value < 1) bad('value');
     else if (!['weapon', 'ammo', 'armor', 'helmet', 'rig', 'backpack', 'key', 'aux', 'part'].includes(d.type) && !within(d.value, ...PRICE[d.rarity])) bad(`value ${d.value} does not suit rarity ${d.rarity} (${PRICE[d.rarity]})`);
     if (d.desc.length < 8 || d.desc.length > 60 || !/[。！？」]$/.test(d.desc) || !/[\u3040-\u30ff\u4e00-\u9fff]/.test(d.desc)) bad('desc must be one Japanese line of 8-60 characters that ends with 。 (' + d.desc.length + ')');
     const text = (d.name + ' ' + d.short + ' ' + d.desc).toLowerCase();
     for (const b of BANNED) if (text.includes(b)) bad('names something real or forbidden: ' + b);
     for (const k of ['tint', 'tint2']) if (d[k] !== undefined && !isColor(d[k])) bad(k + ' ' + d[k]);
-    if (d.map && !['port', 'refinery', 'shipyard', 'cape'].includes(d.map)) bad('map ' + d.map);
+    if (d.map && !relic && !['port', 'refinery', 'shipyard', 'cape'].includes(d.map)) bad('map ' + d.map);
     TYPE[d.type](d, bad);
     if (!kit.D[d.icon]) { bad('no drawing for form ' + d.icon); continue; }
     if (d.iv && d.iv >= kit.formV(d.icon)) bad(`form ${d.icon} has ${kit.formV(d.icon)} variants, not .${d.iv}`);

@@ -7,6 +7,7 @@ import { applyScale, watchScale } from './core/scale.js';
 import { loadLocal, save, keepHere, flush, initCloud, resetLocal, attach, resolvePending, hasPending, pendingState, keepLocal, isCloudReady, isParted, goOnFrom, leftOpen, standing, storedRaid, takeLocal } from './core/save.js';
 import { holdRaid, freeRaid, raidRuns } from './core/oneraid.js';
 import { newProfile, migrate, recoverInterruptedRaid, joinOuts, applyRaidResult, deployWarning, giveItems, refreshTasks } from './game/profile.js';
+import { ATOLL, PASS_HINT, passage } from './game/atoll.js';
 import { depart, nextRaid } from './game/intel.js';
 import { SKILLS } from './game/skills.js';
 import { autoPlace } from './game/inventory.js';
@@ -193,18 +194,27 @@ async function startRaid(opts = {}) {
     safe(() => resolvePending(), 'sync');                   // another tab may have gone on in this very moment: no question comes up over the raid
     if (G.raid || ending || away || hasPending() || isParted() || G.profile !== seen) return false;
   }
+  const seen = G.profile, atoll = nextRaid(seen).mapDef === ATOLL;
+  if (atoll) {
+    if (!passage(seen)) { toast(PASS_HINT, 'warn', 5600); return false; }
+    if (!await confirmDialog('遠凪環礁へ渡りますか？\nカードキーを1枚使います。出撃後に中断しても戻りません。\n4人の頭目を倒すまで脱出できません。', '1枚使って出撃', 'やめる', true)) return false;
+    if (G.profile !== seen || G.raid || ending || away || hasPending() || isParted() || nextRaid(seen).mapDef !== ATOLL) return false;
+  }
   unlockAudio();
   const prof = G.profile; // may have been replaced by a cloud copy while waiting
-  const next = depart(prof);   // as forecast (intel.js)
-  holdRaid(prof.inRaid.at);    // before other tabs hear of it
-  save(prof);
+  const before = atoll && JSON.parse(JSON.stringify(prof));
   let raid;
+  const next = depart(prof);
+  if (!next) return false;
+  holdRaid(prof.inRaid.at);
+  if (!atoll) save(prof);
   try {
     raid = new Raid({
       ...next, inv: prof.loadout, profile: prof,
-      ...(G.params.seed && { seed: Number(G.params.seed) }),
-      ...(['light', 'heavy', 'rain', 'night'].includes(G.params.fog) && { fog: G.params.fog }),
-      timeLimit: G.params.time ? Number(G.params.time) : undefined,
+      // A replay seed must not mint passes or guaranteed treasure in a real save.
+      ...((!atoll || G.dev) && G.params.seed && { seed: Number(G.params.seed), cardSeed: G.dev ? Number(G.params.seed) : next.seed }),
+      ...((!atoll || G.dev) && ['light', 'heavy', 'rain', 'night'].includes(G.params.fog) && { fog: G.params.fog }),
+      timeLimit: (!atoll || G.dev) && G.params.time ? Number(G.params.time) : undefined,
       dev: G.dev ? { god: 'god' in G.params } : null,
       quiet: prof.flags?.tutorial ? FIRST_QUIET : QUIET,
       party: G.dev ? clamp(G.params.party | 0, 1, 4) : 1, seat: G.dev ? clamp(G.params.seat | 0, 0, clamp(G.params.party | 0, 1, 4) - 1) : 0,
@@ -213,14 +223,15 @@ async function startRaid(opts = {}) {
     for (const a of raid.party) if (a.remote) { Object.assign(a.inv, rollLoadout('rival', makeRng(raid.seed + a.seat))); a.syncFromInv(); }
   } catch (e) {
     reportError(e, 'raid');
-    recoverInterruptedRaid(prof);
-    save(prof);
+    if (before) Object.assign(prof, before);
+    else { recoverInterruptedRaid(prof); save(prof); }
     freeRaid();
     safe(() => Screens.refresh(), 'screens.refresh');   // the next try is another raid, with another forecast
     toast('レイドの準備に失敗した', 'bad', 5000);
     return false;
   }
-  raid.aiSkill = gentle(prof);
+  if (atoll) save(prof);
+  raid.aiSkill = atoll ? 1 : gentle(prof);
   return enterRaid(raid);
 }
 /** A player's first raids meet slower, less accurate enemies (ai.js reads raid.aiSkill; the boss ignores it) and may begin beside an exit. */

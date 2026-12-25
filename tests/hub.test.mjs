@@ -165,7 +165,8 @@ test('図鑑: the counters add up, and the search never names what the player ha
   assert.equal(rows({}).length, t.of);
   assert.deepEqual(rows({ own: 'yes' }).map((o) => o.d.id).sort(), ['ar_kestrel', 'v_drive', 'x_bell']);
   assert.equal(rows({ own: 'no' }).length, t.of - 3);
-  assert.equal(rows({ rar: 6 }).length, 84);
+  assert.equal(rows({ rar: 6 }).length, 85);  // the four shores can yield a crossing card
+  assert.equal(rows({ rar: 7 }).length, 4);   // one piece of gear from each sector of the atoll
   assert.ok(rows({ type: 'weapon', sub: 'smg' }).every((o) => o.d.wclass === 'smg'));
   assert.equal(rows({ q: 'ケストレル' })[0].d.id, 'ar_kestrel');
   assert.deepEqual(rows({ q: 'ワスプ SMG' }), []);

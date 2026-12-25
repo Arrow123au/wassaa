@@ -13,12 +13,12 @@ export function sizeFor(it, rot) {
 }
 
 /**
- * Gear the safe pouch never takes: main weapons (slot 'primary') and body armor. The pouch keeps a few valuables,
+ * Gear the safe pouch never takes: atoll relics, main weapons (slot 'primary') and body armor. The pouch keeps a few valuables,
  * meds, ammo or a sidearm through a death; a bigger pouch (隠れ家 金庫) must not make a whole kit death-proof.
  */
 export function pouchRefuses(it) {
   const d = def(it);
-  return d.type === 'armor' || (d.type === 'rig' && d.tier > 0) || (d.type === 'weapon' && d.slot === 'primary');
+  return d.rarity === 7 || d.type === 'armor' || (d.type === 'rig' && d.tier > 0) || (d.type === 'weapon' && d.slot === 'primary');
 }
 
 /**

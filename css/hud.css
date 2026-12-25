@@ -1032,3 +1032,14 @@
 @keyframes bodyhit1 { from { fill: #fff3e6; stroke: #fff; } }
 @keyframes bodyhit2 { from { fill: #fff3e6; stroke: #fff; } }
 @media (prefers-reduced-motion: reduce) { .bodyfig :is(.heavy, .hit1, .hit2), .bodyfig .heavy ~ .bm-d { animation: none; } }
+
+/* The fixed installations of the atoll. The same guide gives way to a short evade cue while the player stands on a mark. */
+.ht-guide.st-post, .hi-list li.st-post .hi-arr, .hm-row.st-post { color: #ffab97; }
+.ht-guide.st-post { background: #231c1bea; border-color: #de7f628f; }
+.hm-row.st-cleared { color: #88cdb8; }
+.ht-guide.st-danger { background: #621f17f5; color: #ffefc9; border-color: #ff9673; }
+.ht-guide.st-danger :is(.ht-arr,.ht-dots) { display: none; }
+.ht-guide.st-danger::before { content: "!"; line-height: 1; font-size: 18px; font-weight: 900; }
+.ht-guide.st-danger .ht-lbl { font-weight: 700; color: #ffefc9; }
+.hm-row:is(.st-cleared, .st-post) { grid-template-columns: auto minmax(0, 1fr) 36px; }
+.at-post .lg-sw { background: #ff7354; }

@@ -102,6 +102,17 @@ const PAL_KEEPER = pal({
   helm: '#41604f', cap: '#304a3f', pack: '#2c3a33', pack2: '#1d2823', band: '#e9b95e', stripe: '#e9b95e',
   horn: '#c3934a', horn2: '#5f431f', cups: '#8a5a34',
 });
+// The four helms take their enamel from the nearby machinery.
+const WATCH_COLORS = {
+  chain: pal({ cloth: '#854728', cloth2: '#643c2e', vest: '#475157', helm: '#966239', cap: '#c58440',
+    vestHi: '#ffd395', stripe: '#ffdf97', band: '#f3b064', mask: '#d29f63' }),
+  glass: pal({ cloth: '#849d96', cloth2: '#577277', vest: '#465861', helm: '#d8ddc3', cap: '#abd8d2',
+    vestHi: '#dde5cf', stripe: '#68e3ef', band: '#c5f1e8', mask: '#518e9a' }),
+  wire: pal({ cloth: '#654960', cloth2: '#493851', vest: '#554957', helm: '#78617b', cap: '#9e779c',
+    vestHi: '#f6c290', stripe: '#f7c6ed', band: '#dda9ee', cups: '#e19455' }),
+  well: pal({ cloth: '#286276', cloth2: '#20505c', vest: '#355055', helm: '#307482', cap: '#388a8a',
+    vestHi: '#80c8ba', stripe: '#f0c47c', band: '#7ae8ee', mask: '#e1a15b' }),
+};
 const PAL_CIV = pal({
   cloth: '#4b5661', cloth2: '#434d57', pants: '#2f3438', vest: '#4a4f4c', vest2: '#3a3f3d', vestHi: '#5d6360', pouch: '#444947',
   helm: '#4a4a40', cap: '#3e4a52', pack: '#46443b', pack2: '#38362f', hair: '#2a2520', skin: '#b39883',
@@ -154,7 +165,7 @@ function palOf(a) {
     case 'stray': return PAL_STRAY[strHash(a.id) % PAL_STRAY.length];
     case 'warden': return PAL_WARDEN;
     case 'rival': return PAL_RIVAL;
-    case 'boss': return a.bossMap === 'cape' ? PAL_KEEPER : a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
+    case 'boss': return a.info?.post ? WATCH_COLORS[a.info.post.id] : a.bossMap === 'cape' ? PAL_KEEPER : a.bossMap === 'shipyard' ? PAL_KEEL : a.bossMap === 'refinery' ? PAL_EMBER : PAL_BOSS;
     case 'civ': case 'civilian': return PAL_CIV;
     default: return runnerPal(a.armor, a.helmet, a.inv && a.inv.backpack, a.remote ? SEATS[a.seat & 3] : '');
   }
