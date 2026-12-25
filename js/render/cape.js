@@ -75,6 +75,11 @@ const RUN = 42, SAG = 0.0184, CAGE_V = 0.745, BEYOND = 22;
 /** Is the cage still over the other shore, where people walk about under it? */
 export const cageAloft = (ex, t) => ex.openAt != null && (ex.openAt - t) * CAGE_V > BEYOND;
 const cableY = (h, k) => h * (k ? 0.68 : 0.32);
+/** Where the cage hangs at the moment t: its middle, in px. */
+export function cageAt(cable, ex, t, tile) {
+  const x = (cable.x + cable.w + 0.9 + CAGE_V * Math.max(0, ex.openAt - t)) * tile;
+  return { x, y: (cable.y + cable.h / 2) * tile + (x - cable.x * tile - 8) * SAG };
+}
 
 /** Cliffside ropeway platform and steel suspension cables extending over the eastern sea cliff. */
 function paintCablePlatform(g, cb) {
@@ -1048,11 +1053,9 @@ export function ownedTiles(map) {
 /** The cargo cage (荷揚げ籠, exit id 'gondola') on its way in from the sea: an open crate of steel and planks slung under the two haul cables. */
 export function drawGondola(g, cable, ex, t, tile, inView) {
   if (ex.openAt == null || !cable) return;
-  const left = Math.max(0, ex.openAt - t);
-  const x = (cable.x + cable.w + 0.9 + CAGE_V * left) * tile;
-  const y = (cable.y + cable.h / 2) * tile + (x - cable.x * tile - 8) * SAG;
+  const { x, y } = cageAt(cable, ex, t, tile);
   if (!inView(x, y, 160)) return;
-  const away = left > 0;
+  const away = ex.openAt > t;
   g.save();
   g.translate(x, y);
   const span = (cableY(cable.h, 1) - cableY(cable.h, 0)) / 2 * tile;
