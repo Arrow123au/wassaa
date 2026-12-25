@@ -1,6 +1,6 @@
-# FOGLINE カタログ — how the 4,279 items are written and drawn
+# FOGLINE カタログ — how the 4,284 items are written and drawn
 
-The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶 and the 渡りの支度 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
+The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記憶, the 1,000 of 渡りの支度 and the five of 遠凪環礁 live in `js/data/cat/*.js` (one line of text per item) and `js/render/ico_*.js` (their drawings).
 `js/data/items.js` holds the 70 older ones and the other three of the cape (`ar_gannet`, `v_lens`, `v_logbook`), and merges everything into `ITEMS`.
 
 | module | items | id prefixes | drawings (form prefix) |
@@ -42,6 +42,19 @@ The 1,670 additions of BETA 0.8, the 36 keys of the cape, the 1,500 of 潮の記
 | `trekparts` | 255 | 190 parts for the other six sockets, 40 throwables, 25 tools | `kp_` |
 
 The ids of the last four contain `_tk_`.
+
+### 遠凪環礁 (5)
+
+`js/data/cat/atoll.js` and `js/render/ico_atoll.js` add five entries on page `!016`. The forms begin with `oa_`.
+The card (`key_atoll`) has `entry: 'atoll'` and one use. Its `story` flag keeps it out of random stock, rumours
+and ordinary loot. `leaveCards` in `js/raid/atoll.js` rolls separately in the four ordinary regions.
+A door or container cannot use this card.
+
+The four `relic_*` entries must match their station ids, have `map=atoll`, and use rarity 7.
+`spoils` puts each one exclusively on its own chief. `ward` checks the corresponding slot and remaining durability.
+Keep the tier of armour (1–6) independent of rarity. The rainbow rim and 秘宝級 label are in `css/card.css`.
+
+### Registration
 
 - Import icons from `js/render/plates.js` to register every drawing. It re-exports the original API. Some variants use existing forms. Shared details live in `tidepaint.js`. [All 48 new rarities](qa/tide-rare.webp).
 - Each release has a fixed page of four-character discovery codes in `js/data/dexpages.js`. Never reorder codes, reassign an id or reuse a page. Use a new page for a future collection. Tests verify the published codes and reject collisions.
@@ -88,7 +101,7 @@ export default [
 - **extras** `2x1` = size in cells (default 1x1; a long thing lies: width first), `kg=` weight (required), then the keys of the type.
 - Only characters of 常用漢字 and common ones; the fonts are subsets that are rebuilt from two Japanese fonts.
 
-**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 (only in `rare`). In every group about 25 / 30 / 25 / 14 / 6 %.
+**Rarity** 1 ありふれた · 2 やや希少 · 3 希少 · 4 貴重 · 5 伝説級 · 6 幻 · 7 秘宝級 (reserved for the four relics). The five ordinary rarities make up about 25 / 30 / 25 / 14 / 6 %.
 Value in CR; traders sell at ×1.2–1.3 (rarity 3, 4, 5: ×1.05, ×1.25, ×1.7 on top) and pay ×0.5 at most (+35 % for a 特需). For goods and medicine the range is fixed:
 r1 20–3,000 · r2 80–9,000 · r3 300–24,000 · r4 1,200–60,000 · r5 6,000–180,000 · r6 90,000–1,200,000.
 Usual finds: r1 ~400, r2 ~1,900, r3 ~7,000, r4 ~19,000, r5 ~48,000. Value per cell matters: a big thing has to be worth its room.
@@ -210,7 +223,7 @@ The `rad` of a decoy is its loudness: 8 is heard as far as a rifle shot, 5.5 to 
 40 % as far as breaking it open (without a tool: 9 s, 100 %).
 
 ### key — `lock=port_01 n=10`
-One key per site of `js/data/locks.js` (36 per map; place and container are the last two values of each row). The name says the place 「第二倉庫 三番棚の鍵」, the description helps to
+The crossing pass above is separate. One key per site of `js/data/locks.js` (36 per map; place and container are the last two values of each row). The name says the place 「第二倉庫 三番棚の鍵」, the description helps to
 find it. `n` = number of uses 4–40. CR: tier 1 1,200–5,000 · tier 2 4,000–14,000 · tier 3 12,000–45,000, safes and weapon cases dearer.
 
 ### goods — type `valuable` (somebody pays for it) or `junk` (scrap and consumables, r1–2, mostly below 1,500)

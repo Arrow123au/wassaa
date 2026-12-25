@@ -36,6 +36,7 @@ export function atollBrief(p, m, tabs, wider) {
       '<div><dt>危険</dt><dd class="at-risk">最高難度</dd></div>' +
       '<div><dt>制限</dt><dd><b class="num">' + fmtTime(m.timeLimit) + '</b></dd></div>' +
       '<div><dt>天候</dt><dd>' + ph(ci.forecast.replace(/か(?=.+の見込み$)|の(?=見込み$)/g, '$&|')) + '</dd></div>' +
+      (ci.commsLv ? '<div><dt>通信室</dt><dd>' + ph(ci.commsLv >= 2 ? '信号なし・|投下なし' : '信号なし') + '</dd></div>' : '') +
     '</dl></div>' +
     '<div class="dp-ex-wrap"><div class="dp-sub">脱出地点</div>' + exitsHTML(m) + '</div>' +
     '<div class="at-goal">' + tx('4人の頭目を好きな順で倒し、中央の潜水艇へ。床の予告から離れて攻撃をかわす。') + '</div>' +

@@ -646,6 +646,9 @@ function glow(raid, a, b, o, d2) {
   else if ((s === 'investigate' || s === 'search') && canInv(b, o.x, o.y)) { b.glowT = raid.t + 2; enterInvestigate(raid, a, b, o.x, o.y, 'light', false, true); }
 }
 
+// Maximum distance in metres to pick up gunfire through each kind of fog [station head, guards].
+const BEACON = { light: [18.5, 14], heavy: [20, 15], rain: [16, 13], night: [24, 17] };
+
 function perceive(raid, S, a, b) {
   if (a.blindT > 0) { b.seen = null; b.seenRate = 0; b.tVis = false; hear(raid, S, a, b); return; }
   const P = b.P;
@@ -656,7 +659,7 @@ function perceive(raid, S, a, b) {
   let curVis = false, curD = 0, foes = 0;
   // From a station, a muzzle flash cuts through the fog, particularly at night. Breaking line of sight still works.
   const dark = !!raid.cond && raid.cond.fog === 'night';
-  const flash = raid.stations && b.elite ? (b.kind === 'boss' ? (dark ? 26 : 20) : (dark ? 18 : 14)) * T : 0;
+  const flash = raid.stations && b.elite ? BEACON[raid.cond.fog][b.kind === 'boss' ? 0 : 1] * T : 0;
   const flare = Math.max(0, flash - R);
   const acts = raid.actors, X = raid.px, Y = raid.py, far = (R + flare + STALE) ** 2;
   for (let i = 0; i < acts.length; i++) {
@@ -1002,7 +1005,7 @@ function skillVs(raid, b, tgt) {
 function edge(raid, b, tgt) {
   if (!tgt || tgt.kind !== 'player' || tgt.aiSkill < 1) return 1;
   const k = (b.settle - 0.6) * 2.5;
-  if (b.elite) return raid.stations && b.kind === 'boss' && k > 0 ? 1 + .23 * k : 1;
+  if (b.elite) return raid.stations && b.kind === 'boss' && k > 0 ? 1 + .16 * k : 1;
   return k > 0 ? 1 + ((RAID.threat[raid.map.id] || 1) - 1) * k : 1;
 }
 

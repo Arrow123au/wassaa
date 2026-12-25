@@ -1573,7 +1573,7 @@ function drawMarks(raid, t) {
     const sx = (a.x * S + ox) / dpr, sy = (a.y * S + oy) / dpr - (a.r || 12) * zoom - 17;
     if (sx < side - 24 || sx > cssW - side + 24 || sy < -24 || sy > cssH + 24) continue;
     if (a.info?.post && !a.warm) {
-      chiefMark(g, a, sx, sy - (m > 2 ? 25 : 1));
+      chiefMark(g, a, sx, sy - (m > 2 ? 25 : 1), side, cssW - side, bandT, bandB || cssH, sy + (a.r || 12) * zoom + 17);
       if (m === 2) continue;
     }
     if (m > 2) { drawDoing(g, a, m, sx, sy, t); continue; }

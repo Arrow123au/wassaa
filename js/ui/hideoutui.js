@@ -9,6 +9,7 @@ import {
   MODULES, MODULE_IDS, RECIPES, HIDEOUT_MAX, moduleLevel, levelData, upgradeCheck, upgrade, craftCheck, craft,
   unlockedRecipes, collect, collectAll, trayCap, readyUpgrades,
 } from '../game/hideout.js';
+import { ATOLL } from '../game/atoll.js';
 import { commsIntel } from '../game/intel.js';
 import { itemSoundOf } from '../core/samples.js';
 import { svg, itemImg, itemName, setHTML, safe, reveal, hintHTML, hintRead } from './kitui.js';
@@ -113,12 +114,14 @@ function commsHTML(p, lv) {
   if (lv <= 0) return '';
   const info = safe(() => commsIntel(p, p.flags?.map), null);
   if (!info) return '';
-  const rows = [['対象地域', ph(info.mapName)], ['霧中通信', tx(info.radioZone + '付近で電波')]];
+  const crossing = info.mapId === ATOLL;
+  const rows = [['対象地域', ph(info.mapName)], ['霧中通信', crossing ? '信号なし' : tx(info.radioZone + '付近で電波')]];
   if (lv >= 2) {
     rows.push(['現地天候', tx(info.cond.label + 'で確定。' + info.note)]);
     rows.push(['封鎖物資箱', info.dropAt != null ? ph('残り' + info.dropLeftText + '頃に|投下予定') : '投下なし']);
   }
   if (lv >= 3) {
+    if (crossing) rows.push(['中央潜水艇', ph('頭目を4人倒すと|脱出できる')]);
     for (const ex of info.chanceExtracts) rows.push([esc(ex.name), ph(ex.open ? '開放を確認。|脱出に使える' : '閉鎖中。|使えない')]);
     if (info.paidSummary) rows.push(['有料通過', ph(info.paidSummary)]);
   }

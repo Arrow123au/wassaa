@@ -1,6 +1,6 @@
 // The markings belong to the machinery under the floor, independent of enemy visibility.
 // Paint the simulation's actual footprint, including the safe annulus at the intake.
-import { TAU } from '../core/util.js';
+import { clamp, TAU } from '../core/util.js';
 
 const ARC = -Math.PI / 2;
 
@@ -65,11 +65,28 @@ export function drawLamps(g, raid, ex) {
   g.restore();
 }
 
+/** On approach from below the usual place for the name lies behind the clock, or even outside the view.
+ * Use the HUD's safe band (CSS pixels). Step to one side there, leaving the target and sightline clear. */
+export function platePoint(x, y, left, right, top, bottom) {
+  let dx = x;
+  if (y < top + 18) dx += x - left >= 110 ? -70 : 70;
+  return [clamp(dx, left + 39, right - 39), clamp(y, top + 18, bottom - 11)];
+}
+
 /** Only on the same visible frame as the person. Ten equal divisions and a fixed mark where the second phase begins. */
-export function chiefMark(g, a, x, y) {
-  g.save(); g.translate(Math.round(x), Math.round(y));
+export function chiefMark(g, a, x, y, left, right, top, bottom, actorY) {
+  const [px, py] = platePoint(x, y, left, right, top, bottom);
+  g.save(); g.translate(Math.round(px), Math.round(py));
   const fraction = Math.min(1, Math.max(0, a.hp / a.maxHp)), second = fraction <= .5;
   const color = second ? '#ff7151' : '#ffc382';
+  if (Math.abs(x - px) > 38) {
+    const dx = x - px, dy = actorY - py, r = Math.hypot(dx, dy);
+    // A short leader on the side nearest the operator. Do not cross his figure.
+    g.beginPath(); g.moveTo(Math.sign(dx) * 32, 0);
+    g.lineTo(dx * (1 - 19 / r), dy * (1 - 19 / r));
+    g.strokeStyle = '#151e20'; g.lineWidth = 3; g.stroke();
+    g.strokeStyle = color; g.lineWidth = 1; g.stroke();
+  }
   g.fillStyle = 'rgba(8,17,19,.93)'; g.fillRect(-36, -16, 72, 25);
   g.strokeStyle = color; g.lineWidth = 1; g.strokeRect(-35.5, -15.5, 71, 24);
   g.fillStyle = '#633736'; g.fillRect(-31, 0, 62, 5);

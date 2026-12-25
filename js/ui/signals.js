@@ -4,6 +4,7 @@ import { SIGNAL, TILE } from '../config.js';
 import { STATIONS, RECORDINGS, archived, recordingsFor } from '../data/signals.js';
 import { MAPS } from '../data/maps.js';
 import { ITEMS } from '../data/items.js';
+import { ATOLL } from '../game/atoll.js';
 import { skillOf } from '../game/skills.js';
 import { ph, tx } from './dialog.js';
 
@@ -12,6 +13,7 @@ const wave = '<svg class="sg-wave" viewBox="0 0 38 20" fill="none" stroke="curre
 const art = '<img src="assets/signal.webp" class="sg-art" alt="" draggable="false" decoding="async">';
 
 export function signalTitle(profile) {
+  if (profile?.flags?.map === ATOLL) return '<div class="ti-band">' + wave + '<span>遠凪環礁</span><b>信号なし</b><i aria-hidden="true"></i></div>';
   const st = STATIONS[profile?.flags?.map] || STATIONS.port;
   return '<div class="ti-band">' + wave + '<span>霧中通信</span>' +
     '<b class="num">' + st.frequency + ' MHz</b><i aria-hidden="true"></i></div>';

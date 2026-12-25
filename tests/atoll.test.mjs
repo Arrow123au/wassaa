@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { platePoint } from '../js/render/atollfx.js';
 import { RAID, TILE as T } from '../js/config.js';
 import { MAPS, DESTINATIONS, mapById } from '../js/data/maps.js';
 import { PASS, RELICS } from '../js/data/cat/atoll.js';
@@ -233,7 +234,7 @@ test('each guard has his own chief. All four guns take their actual rounds, with
     for (const s of r.stations) {
       const w = WATCH[s.id], a = s.chief, gun = a.inv.primary;
       assert.equal(a.name, s.boss); assert.equal(a.brain.zone.id, s.id);
-      assert.equal(a.hp, Math.round(w.hp * (1 + .76 * (party - 1))));
+      assert.equal(a.hp, Math.round(w.hp * (1 + .96 * (party - 1))));
       assert.equal(gun.id, w.gun); assert.equal(gun.ld.a, w.ammo);
       assert.equal(def(gun).caliber, def(w.ammo).caliber); assert.equal(gun.ld.n, magOf(gun));
       assert.equal(a.brain.guards.length, w.guards + Math.floor(party / 2));
@@ -345,4 +346,17 @@ test('no waiting through the lock. Any order, all four, then one uninterrupted s
   r.updateExtract(6.9); assert.ok(!r.result);
   r.updateExtract(.11); assert.equal(r.result.state, 'extracted'); assert.equal(r.result.exId, 'bell');
   assert.equal(r.result.map, ATOLL); assert.equal(r.result.chiefs.length, 4); assert.equal(r.result.kills.boss, 4);
+});
+
+test('a visible chief keeps his remaining HP in the HUD band, clear of the clock, even under the edge of a wide screen', () => {
+  for (const [width, side, top, bottom] of [[320, 0, 195, 460], [844, 0, 130, 300], [1280, 0, 155, 702], [2840, 530, 184, 793]]) {
+    for (const x of [side - 18, side + 1, width / 2, width - side - 5, width - side + 20]) {
+      for (const y of [-20, top - 10, top + 99, bottom + 30]) {
+        const [px, py] = platePoint(x, y, side, width - side, top, bottom);
+        assert.ok(px - 36 >= side && px + 36 <= width - side && py - 16 >= top && py + 9 <= bottom);
+        if (y < top) assert.ok(Math.abs(px - x) >= 65);
+        if (y === top + 99 && x === width / 2) assert.deepEqual([px, py], [x, y]);
+      }
+    }
+  }
 });

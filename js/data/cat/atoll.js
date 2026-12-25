@@ -13,7 +13,7 @@ export const RELICS = [
     relic_chain | 錨打の環鎖胴 | 環鎖胴 | oa_chain #646e70 | 860000 | 7 | 沈んだ鎖を編み直した胸当て。肩で鳴る輪の一つに、かつての母港の名が残る。 | 3x3 map=atoll kg=14.8 tier=6 dur=156 spd=-13 mat=comp cov=belly,arms,legs,neck fx=aim:5,blast:22
   `),
   ...table('helmet', `
-    relic_glass | 塩鏡の薄明兜 | 薄明兜 | oa_glass #839f99 | 810000 | 7 | 製塩炉で焼いた暗視用の曲面鏡。外からは、かぶった者の目に映る朝焼けしか見えない。 | 2x2 map=atoll kg=3.4 tier=6 dur=82 spd=-3 mat=titan face=1 hear=-8 nv=32 fx=clot:35,med:20
+    relic_glass | 塩鏡の薄明兜 | 薄明兜 | oa_glass #839f99 | 810000 | 7 | 製塩炉で焼いた暗視用の曲面鏡。外からは、かぶった者の目に映る朝焼けしか見えない。 | 2x2 map=atoll kg=3.4 tier=6 dur=82 spd=-3 mat=titan face=1 hear=-8 sight=-5 nv=16 fx=clot:35,med:20
   `),
   ...table('rig', `
     relic_wire | 鳴線の織波帯 | 織波帯 | oa_wire #6d717d | 750000 | 7 | 拾った海鳴りを織り込んだ弾帯。指を掛けると次の弾倉が手のひらに滑り出す。 | 3x2 map=atoll kg=1.4 grid=6x4 spd=-1 rld=28 fx=quiet:16,swap:22

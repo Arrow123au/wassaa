@@ -82,6 +82,20 @@ async function cross(width, height) {
     assert.equal(await ev(() => window.__fog.App.startRaid({ skipChecks: true })), false);
     await press('.dp-go');
     assert.deepEqual(await ev(() => [window.__fog.G.profile.stats.raids, !!window.__fog.G.raid]), [100, false]);
+    const report = await ev(async () => {
+      const f = window.__fog, { signalTitle } = await import('./js/ui/signals.js');
+      const p = f.G.profile, lv = p.hideout.comms;
+      p.hideout.comms = 3;
+      f.App.show('hub', { tab: 'hideout', id: 'comms' });
+      const facts = document.querySelector('.ho-card[data-mod="comms"] .dp-facts').textContent;
+      f.App.show('hub', 'deploy');
+      const forecast = document.querySelector('.at-brief .dp-facts').textContent;
+      p.hideout.comms = lv;
+      return [facts, forecast, signalTitle(p)];
+    });
+    for (const word of report) { assert.match(word, /信号なし/); assert.doesNotMatch(word, /付近で電波|MHz/); }
+    assert.match(report[0], /投下なし.*中央潜水艇/);
+    assert.match(report[1], /投下なし/);
     stage = 'real card from a locker';
     await press('.dp-choice[data-map="port"]');
     await ev(() => window.__fog.App.startRaid({ skipChecks: true }));
@@ -135,6 +149,20 @@ async function cross(width, height) {
     await page.waitForSelector('.hm-row.st-post'); await shot('chart');
     assert.equal(await page.locator('.hm-row.st-post').count(), 4);
     assert.ok(await ev(() => [...document.querySelectorAll('.hm-row.st-post .ml-n')].every(e => e.clientWidth + 1 >= e.scrollWidth)));
+    assert.doesNotMatch(await page.locator('.hm-scroll').innerText(), /鍵のかかった箱/);
+    const read = () => ev(() => window.__fog.HUD._chart());
+    const first = await read();
+    assert.equal(first.names.filter(n => n.kind === 'post' && n.at).length, 4);
+    assert.ok(first.names.some(n => n.kind === 'exit' && n.at));
+    if (first.s < 1.25) assert.ok(first.names.length <= 10);
+    let large = first;
+    for (let step = 0; step < 4 && large.s < Math.max(first.s + .01, 1.25); step++) {
+      await press('.hm-in');
+      await has(s => window.__fog.HUD._chart()?.s > s, large.s);
+      large = await read();
+    }
+    assert.ok(large.names.filter(n => n.kind === 'area' && n.at).length >= 24);
+    await shot('detail');
     await ev(() => window.__fog.HUD.toggleMap(window.__fog.G.raid));
     stage = 'danger';
     await ev(async () => {

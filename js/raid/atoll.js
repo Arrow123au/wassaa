@@ -42,7 +42,7 @@ export function standWatch(raid, people) {
   const team = Math.max(1, Math.min(4, people));
   return raid.map.def.sectors.map((site, i) => {
     const w = WATCH[site.id], x = (site.x + .5) * T, y = (site.y + .5) * T;
-    const hp = Math.round(w.hp * (1 + .76 * (team - 1)));
+    const hp = Math.round(w.hp * (1 + .96 * (team - 1)));
     const chief = raid.spawnAI('boss', x, y, { role: 'boss', zone: site.id, post: site, hp });
     const n = w.guards + Math.floor(team / 2);
     for (let j = 0; j < n; j++) {

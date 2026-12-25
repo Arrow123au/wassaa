@@ -2400,7 +2400,7 @@ function learn(raid) {
   const add = (it, name, box, x, y) => know.keys.push({ n: know.keys.length + 1, name, box, x, y, dist: Math.hypot(x - p.x, y - p.y) });
   for (const it of allItems(raid.playerGrids())) {
     const d = def(it);
-    if (d.type !== 'key' || seen.has(d.id)) continue;
+    if (raid.stations || d.type !== 'key' || d.entry || seen.has(d.id)) continue;
     seen.add(d.id);
     if (d.lock === 'any') { know.master = true; continue; }
     if (!d.lock) {   // the card of the vault doors
@@ -2421,6 +2421,7 @@ function learn(raid) {
     for (const t of ALL_TASKS) {
       const st = prof.tasks[t.id], g = t.goal;
       if (!st || st.state !== 'active' || !RAID_GOALS.includes(g.type) || (g.map !== 'any' && (g.map || 'port') !== id)) continue;
+      if (raid.stations && g.type === 'unlock') continue;   // no locked boxes here
       let now = st.progress || 0;
       const of = g.n || 1, s = raid.stats;
       if (g.type === 'kill') now += killsFor(g, s.kills, s.log);
@@ -2486,6 +2487,9 @@ function chartWords(raid, c, s, cw, ch, bare) {
   for (const z of raid.map.zones || []) {
     if (!z.rect || !z.name) continue;
     const [x, y, w, h] = z.rect, told = !!know.rumor && z.name === know.rumor.zone;
+    // On a phone the whole atoll fits into less than one pixel per metre. Show the signs at the four heads
+    // and the current district, then the other buildings as soon as the chart is enlarged.
+    if (raid.stations && s < 1.25 && z !== zone && !told && !raid.stations.some(q => q.id === z.id)) continue;
     areas.push({ z, told, rank: z === zone ? 9 : told ? 8 : z.tier || 1, off: Math.hypot((x + w / 2) * s - fx, (y + h / 2) * s - fy) });
   }
   areas.sort((a, b) => b.rank - a.rank || a.off - b.off);
@@ -2496,7 +2500,7 @@ function chartWords(raid, c, s, cw, ch, bare) {
 /** Gives every name on the chart its place; mapBox holds the marks. */
 function nameChart(raid, c, s, cw, ch) {
   const p = raid.player, k = s / TILE, here = raid.map.zoneAt(Math.floor(p.x / TILE), Math.floor(p.y / TILE));
-  if (!chart || chart.raid !== raid || chart.s !== s || (here && chart.lost.includes(here.name))) chart = { raid, s, key: '', from: { x: p.x * k, y: p.y * k, zone: here }, bare: false, names: [], at: [], lost: [] };
+  if (!chart || chart.raid !== raid || chart.s !== s || (here && chart.lost.includes(here.name)) || (raid.stations && s < 1.25 && here !== chart.from.zone)) chart = { raid, s, key: '', from: { x: p.x * k, y: p.y * k, zone: here }, bare: false, names: [], at: [], lost: [] };
   keepClear(chart.from.x, chart.from.y, 10, 10, 1);              // his arrow: it will move on
   const words = (bare) => chartWords(raid, c, s, cw, ch, bare), full = words(false);
   const key = [cw, ch, mapBox.map((b) => b.map(Math.round)), full.map((n) => n.text.replace(/\d/g, '0'))].join('|');
