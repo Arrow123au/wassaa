@@ -128,7 +128,7 @@ export async function dragLands(page, touch) {
   if (touch) { await finger('touchMove', x + 0.5, y); await wait(120); }                        // a browser may keep back the last move of a finger
   const g1 = await ghost();
   if (touch) await finger('touchEnd'); else await page.mouse.up();
-  await wait(250);
+  await page.waitForFunction(() => !document.querySelector('.inv-ghost.on'), null, { timeout: 4000 }).catch(() => {}); await wait(100);      // a busy computer hears late that he has let go
   const now = await page.evaluate(() => { const e = window.__fog.G.raid.player.inv.pockets.items.find((i) => i.it.u === window.__held); return e ? e.x : -1; });
   if (!g1 || Math.hypot(g1.x - at.to[0], g1.y - at.to[1]) > at.c * 0.4) return 'the picture in the hand is off by ' + (g1 ? Math.round(g1.x - at.to[0]) + ',' + Math.round(g1.y - at.to[1]) : '?') + ' px';
   return now === at.x ? '' : 'it lies in column ' + now + ' instead of ' + at.x;

@@ -571,7 +571,7 @@ async function reach(P) {
     await hit('circle', 60);
   }
   // the large map of 出撃: L2, R2 and the right stick do what they do on the map of a raid, ○ closes it and the ring is on the picture again
-  await ev(() => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await wait(120); await P.quiet();
+  await ev(() => { const m = document.getElementById('modal'); m.classList.remove('on'); m.innerHTML = ''; window.__fog.Screens.show('hub', {}); document.querySelector('.hub-tab[data-tab="deploy"]').click(); }); await P.frames(3); await wait(340); await P.quiet();      // (what has just come up takes no press for 280 ms: padnav.js)
   const chart = () => ev(async () => { const { BigMap } = await import('/js/ui/bigmap.js'), n = BigMap.now(); return n && { s: n.s, whole: n.whole, x: n.ox, y: n.oy }; });
   const there = await P.press('.dp-mapimg') && await P.until(() => !!document.querySelector('.bigmap .bm-bar b:not(:empty)')); await wait(340);
   const m0 = await chart(), start = await P.at(), said = await P.legend(); await P.shot('map');

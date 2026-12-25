@@ -84,7 +84,8 @@ const way = await a.evaluate(() => {
 });
 const note = (p, seat) => p.evaluate((s) => {
   const q = window.__fog.G.raid.party[s], l = window.__way = []; window.__noting = true;
-  const step = () => { if (!window.__noting) return; l.push([performance.timeOrigin + performance.now(), q.x, q.y, q.moving ? 1 : 0]); requestAnimationFrame(step); }; step();
+  // (the frame's own time, by which the game moves everybody: on a busy computer this comes 10 ms or more after it, now sooner, now later)
+  const step = (now) => { if (!window.__noting) return; l.push([performance.timeOrigin + now, q.x, q.y, q.moving ? 1 : 0]); requestAnimationFrame(step); }; requestAnimationFrame(step);
 }, seat), noted = (p) => p.evaluate(() => { window.__noting = false; return window.__way; });
 const middle = (l, q = 0.5) => l.sort((x, y) => x - y)[Math.floor(l.length * q)], here = ([, x, y]) => ({ x, y });
 /** now: px from where he is at that moment; then: from where he was so many ms (late) before; hops: frames with a jump; far: how far he has gone */
