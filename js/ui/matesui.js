@@ -552,6 +552,9 @@ export const Mates = {
   /** A pin of a call, which points at a.x, a.y as those of the mates do at them. They choose their places first. */
   addPin(a, face, col, cls) { const q = pinOf(a, face, col, cls); env.root.append(q.pin); turnOf.push(q); return q; },
   dropPin(q) { const i = turnOf.indexOf(q); if (i >= 0) turnOf.splice(i, 1); q.pin.remove(); },
+  /** Is his own pin there? */
+  pinned(a) { return mates.some((m) => m.a === a && m.pinOn); },
+  lists: onList,
   /** Would a box of half size hw × hh at (x, y) cover somebody in sight, what is written at one of them, a pin or the list? */
   covers(x, y, hw, hh) {
     if (onSomebody(x, y, hw, hh, seenN) || onList(x, y, hw, hh)) return true;

@@ -9,6 +9,7 @@
 // Where there is no line at all (the scenes of the tests) everything here works by itself. Names are what other people typed: text, never markup.
 import { emit, on } from '../core/events.js';
 import { Input } from '../core/input.js';
+import { lay } from '../core/scale.js';
 import { clamp, esc } from '../core/util.js';
 import { TILE } from '../config.js';
 import { Mates, badge, callName, put, seatCol, seatNo } from './matesui.js';
@@ -119,38 +120,45 @@ function say(kind) {
 }
 
 /* ------------------------------------------------------------------------------------------------ hands: where the words lie */
-const SIZES = [[104, 54], [96, 50], [88, 48]], SMALL = [[80, 46], [72, 44], [66, 44]];      // px of a word in the field; the small ones only where a side of the window has 320
-const GAP = 4, GRID = 4, MID = 34;                        // px between two of them; between two places that are tried; half the size of the middle of the picture, where I stand
+const SIZES = [[104, 54], [96, 50], [88, 48]];            // px of a word in the field: the largest that is not much farther from the button …
+const SMALL = [[88, 46], [80, 46], [72, 48], [72, 44], [88, 42], [88, 40], [62, 44], [62, 38]];      // … and where none of them has room between clock, runner and sticks (a phone 360 px across or 320 high), the first of these that has
+const GAP = 4, EDGE = 4;                                  // px between two words; from the edge of the picture
+const MID = 28, ROUNDME = 60, BESIDE = 100;               // half the middle of the picture, where I stand; round that, where it is better not to lie; how far from the button is still beside it
 /**
- * Where the field lies, → { x, y, w, h } of its first word: beside the button, as near and as large as it goes. off(x, y, hw, hh): would a box there cover what must not be covered;
- * cost(x, y, hw, hh): px of a longer way that it is worth not to cover the rest. null: nowhere.
+ * Where the field lies, → { x, y, w, h } of its first word: as near to the button as it goes. bad(x, y, hw, hh): what a box there would cover that must stay free (0: nothing);
+ * cost(x, y, hw, hh): px of a longer way that it is worth to cover nothing else.
  */
-export function fieldAt(w, h, safe, btn, off, cost) {
+export function fieldAt(w, h, safe, btn, bad, cost) {
+  const step = Math.min(w, h) < 400 ? 2 : 4;              // px between two places that are tried: where it is narrow every one counts
   let best = null, least = Infinity;
-  const low = Math.min(w, h) <= 330;
-  for (const [i, [cw, ch]] of (low ? [...SIZES, ...SMALL] : SIZES).entries()) {
-    const hw = cw + GAP / 2, hh = 2 * ch + GAP * 1.5;
-    for (let y = safe.t + 4 + hh; y <= h - safe.b - 4 - hh; y += GRID) for (let x = safe.l + 6 + hw; x <= w - safe.r - 6 - hw; x += GRID) {
-      const way = Math.hypot(Math.max(0, Math.abs(x - btn.x) - hw), Math.max(0, Math.abs(y - btn.y) - hh)) + i * 14;
-      if (way >= least || off(x, y, hw, hh)) continue;
-      const sum = way + cost(x, y, hw, hh);
+  const look = ([cw, ch], more, reach, weigh = false) => {
+    const hw = cw + GAP / 2, hh = 2 * ch + GAP * 1.5, y1 = Math.min(h - safe.b - EDGE - hh, btn.y + reach + hh), x1 = Math.max(safe.l + EDGE + hw, btn.x - reach - hw);
+    for (let y = safe.t + EDGE + hh; y <= y1; y += step) for (let x = w - safe.r - EDGE - hw; x >= x1; x -= step) {
+      const way = Math.hypot(x - btn.x, y - btn.y);
+      if (way + more >= least) continue;
+      const b = bad(x, y, hw, hh);
+      if (b && !weigh) continue;
+      const sum = way + more + b * 1000 + cost(x, y, hw, hh);
       if (sum < least) { least = sum; best = { x: x - hw, y: y - hh, w: cw, h: ch }; }
     }
-  }
+  };
+  SIZES.forEach((s, i) => look(s, i * 22, BESIDE));
+  for (const s of [...SMALL, ...SIZES]) if (!best) look(s, 0, SMALL.includes(s) ? BESIDE : Infinity);
+  if (!best) for (const s of SMALL) look(s, 0, BESIDE, true);      // nowhere at all: where it covers the least of what matters
   return best;
 }
 
-const round = (b, x, y, hw, hh, m) => Math.hypot(Math.max(0, Math.abs(x - b.x) - hw), Math.max(0, Math.abs(y - b.y) - hh)) < b.r + m;
-/** The field: never over me, the clock, a stick, a countdown or the card of whoever lies there; rather not over the button itself, the list of the others and the other buttons. */
+const inRing = (b, x, y, hw, hh, m) => Math.hypot(Math.max(0, Math.abs(x - b.x) - hw), Math.max(0, Math.abs(y - b.y) - hh)) < b.r + m;
+/** The field: never over me, a stick, the clock, the ring of an exit or the card of whoever lies there; rather not close round me, nor over the button itself, the list of the others and the other buttons. */
 function layField() {
   const L = Input.getLayout(), { w, h, buttons: B, hints } = L;
-  const off = (x, y, hw, hh) => (Math.abs(x - w / 2) < hw + MID && Math.abs(y - h / 2) < hh + MID) || round(hints.move, x, y, hw, hh, 2) || round(hints.aim, x, y, hw, hh, 2) || env.solid(x, y, hw, hh);
+  const bad = (x, y, hw, hh) => (Math.abs(x - w / 2) < hw + MID && Math.abs(y - h / 2) < hh + MID ? 4 : 0) + (inRing(hints.move, x, y, hw, hh, 2) ? 3 : 0) + (inRing(hints.aim, x, y, hw, hh, 2) ? 3 : 0) + env.solid(x, y, hw, hh) * 2;
   const cost = (x, y, hw, hh) => {
-    let n = env.listed(x, y, hw, hh) ? 24 : 0;
-    for (const k in B) if (B[k].visible && round(B[k], x, y, hw, hh, 2)) n += k === 'call' ? 60 : 8;
+    let n = env.aside(x, y, hw, hh) * 24 + Math.max(0, ROUNDME - Math.hypot(Math.max(0, Math.abs(x - w / 2) - hw), Math.max(0, Math.abs(y - h / 2) - hh)));
+    for (const k in B) if (B[k].visible && inRing(B[k], x, y, hw, hh, 2)) n += k === 'call' ? 400 : 12;
     return n;
   };
-  const f = fieldAt(w, h, L.safe, B.call, off, cost) || fieldAt(w, h, L.safe, B.call, () => false, off);      // (if nothing else is left it lies where it covers the least)
+  const f = fieldAt(w, h, L.safe, B.call, bad, cost);
   cells.forEach((c, i) => { const row = i < 4 ? i : 7 - i; c.w = f.w; c.h = f.h; c.x = Math.round(f.x) + (i < 4 ? f.w + GAP : 0); c.y = Math.round(f.y) + row * (f.h + GAP); });
   Object.assign(area, { x: cells[7].x, y: cells[7].y, w: 2 * f.w + GAP, h: 4 * f.h + 3 * GAP });
 }
@@ -172,7 +180,7 @@ function open(as) {
   hands.field = as === 'field'; hands.ring = as === 'ring';
   if (hands.field) layField(); else layRing();
   cells.forEach((c, i) => Object.assign(el.words[i].style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }));
-  el.box.className = 'ca-box on ' + as + (cells[0].w < 88 ? ' small' : '') + (Input.state.pad ? ' pad' : '');
+  el.box.className = 'ca-box on ' + as + (cells[0].w < 88 || cells[0].h < 48 ? ' small' : '') + (cells[0].w < 70 ? ' tiny' : '') + (Input.state.pad ? ' pad' : '');
   env.root.classList.add('calling');
   thru = false; choose(-1); lean(0, 0);
 }
@@ -292,7 +300,7 @@ function costAt(m, x, y, cam) {
   if (x < R || y < R || x > cam.vw - R || y > cam.vh - R) return 9;
   if (env.control(x, y, R, R) || env.words(x, y, R, R)) return 6;
   if (Mates.covers(x, y, R, R)) return 5;
-  if (mouse.active && Math.abs(env.lay(mouse.x) - x) < R + 18 && Math.abs(env.lay(mouse.y) - y) < R + 18) return 4;
+  if (mouse.active && Math.abs(lay(mouse.x) - x) < R + 18 && Math.abs(lay(mouse.y) - y) < R + 18) return 4;
   if (Math.hypot((p.x - cam.x) * z + cam.vw / 2 - x, (p.y - cam.y) * z + cam.vh / 2 - y) < R + 15 * z) return 3;
   for (const o of marks) { if (o === m) break; if (o.on && Math.abs(o.sx - x) < 2 * R + 2 && Math.abs(o.sy - y) < 2 * R + 2) return 3; }
   return 0;
@@ -350,8 +358,8 @@ function rows() {
 /* ------------------------------------------------------------------------------------------------ what hud.js calls */
 export const Calls = {
   /**
-   * A raid with others in it begins, after Mates. e: what the HUD lends, as there, and { modal (the element of the dialogs), solid(x, y, hw, hh): is there something the field must not cover,
-   * listed(x, y, hw, hh): … or the list of the others, lay(v): px of the window in px of the page }.
+   * A raid with others in it begins, after Mates. e: what the HUD lends, as there, and { modal (the element of the dialogs), solid(x, y, hw, hh): how much is there that the field must not cover,
+   * aside(x, y, hw, hh): … and what it rather should not: how many of these }.
    */
   begin(r, e) {
     this.end();

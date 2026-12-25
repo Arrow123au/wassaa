@@ -85,12 +85,12 @@
   color: #e8e4d8;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .85), 0 0 3px rgba(0, 0, 0, .6);
 }
-/* small buttons (sprint / sneak, inventory / map) and the 4-glyph リロード: 11 px keeps the caption inside the circle */
+/* small buttons (sprint / sneak, inventory / map / call) and the 4-glyph リロード: 11 px keeps the caption inside the circle */
 .tc-btn-reload .tc-cap, .tc-btn-sprint .tc-cap, .tc-btn-sneak .tc-cap,
-.tc-btn-inventory .tc-cap, .tc-btn-map .tc-cap { font-size: 11px; line-height: 12px; }
+.tc-btn-inventory .tc-cap, .tc-btn-map .tc-cap, .tc-btn-call .tc-cap { font-size: 11px; line-height: 12px; }
 .tc-btn-throw .tc-cap, .tc-btn-heal .tc-cap { font-size: 11px; line-height: 12px; }
 .tc-btn-pause .tc-ico { width: 46%; height: 46%; }
-.tc-btn-inventory .tc-ico, .tc-btn-map .tc-ico { width: 42%; height: 42%; }
+.tc-btn-inventory .tc-ico, .tc-btn-map .tc-ico, .tc-btn-call .tc-ico { width: 42%; height: 42%; }
 .tc-btn-sprint .tc-ico, .tc-btn-sneak .tc-ico { width: 42%; height: 42%; }
 
 /* contextual interact: bigger label, stronger rim, pops in */
