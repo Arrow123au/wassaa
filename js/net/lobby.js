@@ -56,12 +56,21 @@ const TOP = 9999, LAP = 1 << 16;                                 // the highest 
 const SEEDS = 2 ** 32 - 1;                                       // the seed of the next real raid has 32 bits (nextRaidSeed in js/game/intel.js), and the forecast is true for no other
 const EVER = -1e12, BEFORE = 5000;                               // here since before I came; ms after which a walker whom I have not seen until then was not
 /** Everything that I or the raid (codec.js) may have left in my presence: it goes with the next thing I say. */
-const NOTHING = Object.fromEntries('v h n c m t s o j d q r b mk u i g k x y p l f a e w'.split(' ').map((k) => [k, null]));
+const NOTHING = Object.fromEntries('v h n c m t s o j d q r b mk u i g k x y p l f a e w solo'.split(' ').map((k) => [k, null]));
 export const NAMELESS = '同業者';
 /** By the room of everybody: who has closed the sheet and has not been heard with his last word yet, which is that nothing of him is left there. */
 const going = new WeakMap();
 
 export const isCode = (s) => typeof s === 'string' && /^[A-HJKMNP-Z2-9]{4}$/.test(s);
+/**
+ * What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it: its last words are 「コード」 and the code. The link to the game may
+ * stand beside it, and an address is full of what looks like one. Of several invitations the last one counts.
+ */
+export function codeIn(text) {
+  const t = text.normalize('NFKC').toUpperCase(), last = (s, re) => [...s.matchAll(re)].at(-1);
+  const said = last(t, /コード[\s:「]*([A-Z])\s*(\d)\s*([A-Z])\s*([A-Z])/g) || last(t.replace(/HTTPS?:\/\/[!-~]+|[A-Z\d.-]+\.[A-Z]{2,}\/[!-~]*/g, ' '), /([A-Z])(\d)([A-Z])([A-Z])/g);
+  return said ? said.slice(1).join('') : t.replace(/[\s-]/g, '');
+}
 const int = (v, from, to) => (Number.isInteger(v) && v >= from && v <= to ? v : null);
 /** Numbers go round: is a after b? And is it b itself, or one of those shortly before it? */
 const newer = (a, b) => { const d = (a - b) & (LAP - 1); return d > 0 && d < LAP / 2; }, stale = (a, b) => ((b - a) & (LAP - 1)) < 8;
@@ -115,7 +124,7 @@ export class Lobby {
       g: no(g.i) !== null && map(g.m) && int(g.s, 1, SEEDS) && (g.t === 0 ? g.n === undefined || g.n === 1 : g.t === 1 && g.n === undefined) && list(g.p, 2, (p) => typeof p === 'string') ? g : null,
       k: no(k.i) !== null && int(k.h, 0, 2 ** 32 - 1) !== null ? k : null, x: no(o.x),
       y: no(y.i) !== null && ['deaf', 'world', 'busy'].includes(y.w) && list(y.p, 1, (s) => int(s, 0, MOST - 1) !== null) ? y : null,
-      raid: typeof o.p === 'string',
+      raid: typeof o.p === 'string' || o.solo === 1, solo: typeof o.p !== 'string' && o.solo === 1,
     };
   }
   /** Everybody else who is behind this door, as far as I can tell. */
@@ -133,6 +142,7 @@ export class Lobby {
       if (!p) this.people.set(peer, p = { ...d, id: peer, born: d.raid && t - me.born < BEFORE ? EVER : t, word: null, heard: t, idle: t, ...(d.raid && { mk: null }) });       // mk null: a walker of whom I do not know whether he is the maker
       else if (!d.raid) { if (p.raid || (this.set(p) && !this.set(d)) || (p.mk && !d.mk)) p.idle = t; Object.assign(p, d); }        // idle: since when he is here and not ready
       p.here = true; p.raid = d.raid; p.no = d.raid ? (decode({ f: presence.f }).follow || {}).raid : null;     // no: the raid he walks in
+      if (d.solo) { p.heard = t; p.mk = 0; }                       // his line was gone for too long, and he plays on alone (link.js): he will be back, but he says nothing until then, and as the maker nobody waits for him
       const word = d.raid ? presence.p : d.j;
       if (word !== p.word) {
         p.word = word; p.heard = t;

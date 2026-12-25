@@ -376,7 +376,8 @@ export class Link {
     // Whoever is dead where the last host was is dead here at once (Foe.turn). So what that host has still said of them comes at once as well, and before anybody goes on with his world.
     if (news) this.due = this.due.filter((x) => x.type !== 'died' || x.seat !== this.former || !out.push({ ...x, ago: Math.max(0, this.mates[x.seat].play.t - x.t) }));
     if (news) { this.role = role; out.push({ type: 'role', seat: seat.host, state: seat.state, ago: 0 }); }
-    if (seat.state === 'alone') { this.stop(); this.put(SILENCE); return out; }                 // for good: when the line is back, what I said last must not sound like a new word
+    // For good: when the line is back, what I said last must not sound like a new word. Only that I am still in the raid, for those who are back in the room (lobby.js).
+    if (seat.state === 'alone') { this.stop(); this.put(this.alive ? { ...SILENCE, solo: 1 } : SILENCE); return out; }
     for (const m of this.others) if (m.at !== null) m.show(m.play.time(now));
     if (seat.host !== this.me && this.mates[seat.host].at !== null) for (const f of this.foes) f.show(this.mates[seat.host].play.t);
     this.showTime();

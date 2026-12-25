@@ -17,7 +17,7 @@ import { listPrint } from '../net/catalog.js';
 import { cleanName } from '../net/codec.js';
 import { GOOD, deviceKind } from '../net/linetest.js';
 import { CALM, RATE } from '../net/link.js';
-import { Lobby, MOST, NAMELESS } from '../net/lobby.js';
+import { Lobby, MOST, NAMELESS, codeIn } from '../net/lobby.js';
 import { joinNamed, lineThere, openLobby } from '../net/room.js';
 import { modalOpen, noTwin, ph, tx } from './dialog.js';
 import { inviteLine, pressInvite } from './inviteui.js';
@@ -207,11 +207,6 @@ function press(b, sheet, e) {
   if (leaving) s.root.querySelector('[data-act="stay"]').focus({ preventScroll: true });     // as in every question that cannot be taken back (dialog.js): the ring would lie on the red one
 }
 
-/** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it: its last words are 「コード」 and the code. The link to the game may stand beside it, and an address is full of what looks like one. */
-function codeIn(text) {
-  const t = text.normalize('NFKC').toUpperCase(), l = t.replace(/HTTPS?:\/\/[!-~]+/g, ' ').match(/[A-Z]\d[A-Z]{2}/g);
-  return /コード\s*([A-Z]\d[A-Z]{2})/.exec(t)?.[1] || (l ? l.at(-1) : t.replace(/[\s-]/g, ''));
-}
 /**
  * The call sign is what the player types here and nothing else: never the name of an account. It belongs to this device; where nothing is kept, the one
  * that came with the save counts. It makes no save of its own but goes along with the next one: with a name on each of his two devices, both open at

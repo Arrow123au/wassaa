@@ -2,7 +2,7 @@
 // written about themselves, late, unevenly and not all of it.   node --test tests/lobby.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Lobby, isCode, MOST } from '../js/net/lobby.js';
+import { Lobby, codeIn, isCode, MOST } from '../js/net/lobby.js';
 import { Link } from '../js/net/link.js';
 import { joinNamed } from '../js/net/room.js';
 import { roomName, PROTOCOL } from '../js/net/codec.js';
@@ -87,6 +87,14 @@ const lead = (pages) => pages.map((p) => p.view().maker);
 const cut = (t, p, yes) => { for (const r of p.rooms) { r.cut(yes); if (yes) t.wire.post({ room: r.name, peer: p.id, k: 'bye' }); } };
 /** Both kinds of platform: with rooms of their own, and with the lobby for everything. */
 const both = (name, fn) => { for (const named of [true, false]) test(name + (named ? '' : ' (without rooms of their own)'), () => fn({ named })); };
+
+test('the code is found in whatever is pasted, with an address beside it, and of several it is the last one', () => {
+  const say = (code) => 'FOGLINEの部屋で待っている。招待のリンクからゲームを開き、claude.ai にログインする。初めてなら、先に1回出撃する。出撃の画面の「仲間と出撃」で、コード ' + code;
+  const url = 'https://claude.ai/public/artifacts/3f2a1c9e-b7de-4a1b-9c3d-a1bcd2ef0099', bare = url.slice(8);
+  for (const s of ['K7QM', 'k7qm', 'Ｋ７ＱＭ', ' K7 QM ', 'K-7-Q-M', 'コード：k7qm', 'コード「K7QM」', 'コード K 7 Q M', 'コードは K7QM だよ', say('K7QM'), url + ' ' + say('K7QM'), say('K7QM') + url, say('K7QM') + ' ' + bare, 'K7QM ' + url, 'K7QM ' + bare, bare + ' K7QM', 'コード：K7QM ' + bare,
+    say('A2BC') + ' ' + say('K7QM'), 'コード A2BC じゃなくて コード K7QM', 'A2BC → K7QM', 'https://example.com/join?code=B4CD コード K7QM']) assert.equal(codeIn(s), 'K7QM', s);
+  for (const s of ['', 'まだ', url, bare, 'K7Q']) assert.ok(!isCode(codeIn(s)), s);
+});
 
 // ------------------------------------------------------------------ rooms
 both('somebody makes a room, the others see it in the list and go in by its code', async (o) => {
@@ -1002,6 +1010,21 @@ both('a word that was refused before the walk throws nobody out after it', async
   assert.deepEqual([a.lobby.state, a.view().note], ['list', { what: 'line' }]);
 });
 
+both('his line was gone for too long, and he plays on alone: for the room he is still in the raid, nobody waits for him, and he comes back into it', async (o) => {
+  for (const who of [0, 2]) {
+    const t = await together(3, o), x = t.pages[who], rest = t.pages.filter((p) => p !== x), seen = (p) => p.view().places.map((l) => l.name + ' ' + l.state).sort();
+    for (const p of t.pages.slice(1)) agree(p);
+    await t.run(1500); agree(t.pages[0]); await t.run(3000); assert.deepEqual(states(t.pages), ['raid', 'raid', 'raid']);
+    cut(t, x, true); await t.run(12000); assert.equal(x.link.seat.state, 'alone'); cut(t, x, false); await t.run(60000);
+    for (const p of rest) p.home();
+    await t.run(70000); for (const p of rest) assert.ok(seen(p).includes('N' + x.id + ' raid'), seen(p).join());
+    const m = rest.find((p) => p.view().lead), other = rest.find((p) => p !== m); assert.ok(m, 'one of those who are there has the say'); agree(other); await t.run(1500);
+    assert.deepEqual([m.view().step.what, m.view().step.who], ['go', ['N' + x.id]]); agree(m); await t.run(4000); assert.deepEqual([rest.map((p) => p.raids.length), x.raids.length], [[2, 2], 1]);
+    for (const p of t.pages) p.home();
+    await t.run(5000); assert.deepEqual([states(t.pages), new Set(lead(t.pages)).size], [['room', 'room', 'room'], 1]); for (const p of t.pages) assert.ok(seen(p).length === 3 && !seen(p).join().includes('raid'), seen(p).join());
+    const { presence } = x.raids[0].room.peers().find((p) => p.sameTab); assert.ok(presence.j >= 0 && !('solo' in presence), 'nothing of it is left: ' + Object.keys(presence));
+  }
+});
 both('a fifth in a full room keeps nobody from starting, and only four are asked', async (o) => {
   const t = await together(4, o), z = liar(t, t.code, o.named), [a] = t.pages; let j = 0;
   const say = () => z.say({ ...HONEST, c: t.code, j: j += 0.5, r: 1 }), run = async (ms) => { for (let n = 0; n < ms; n += 500) { say(); await t.run(500); } };
