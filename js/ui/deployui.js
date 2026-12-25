@@ -251,29 +251,40 @@ function openCheck(ctx) {
 const column = (dp) => [dp.querySelector('.dp-right'), dp.querySelector('.dp-scroll')].find((b) => getComputedStyle(b).display !== 'contents');
 /**
  * The picture is the only way to the large map. Where it would lie below the edge (phones lying down, the smallest upright ones) it stands, smaller, in the room that the
- * lines of the exits leave at their right end (.tuck): as large as fits there, never on a word, never smaller than a finger. It is decided by how the list lies before
- * anybody scrolls, so that nothing jumps under a finger.
+ * lines of the exits leave at their right end (.tuck): as large as fits there, never on a word, never smaller than a finger. On a phone lying down there is always room:
+ * where the lines leave none, those that open by chance or cost something stand one below the other (.fold-c, .fold-p), or the whole list is slimmer (.slim). First in a
+ * way that pushes no exit out of sight, and if there is none, in any: a list shows that it goes on, a picture out of sight shows nothing. It is decided by how the list
+ * lies before anybody scrolls, so that nothing jumps under a finger.
  */
-const SMALL = [100, 88, 75, 62, 52, 44];
+const SMALL = [...[100, 88, 75, 62, 52, 44].map((h) => [h, h * 4 / 3]), [44, 50]];      // height and width; the last one is a little narrower than a picture is
+const FORMS = [[], ['fold-c'], ['fold-p'], ['fold-c', 'fold-p'], ['slim']], EVERY = ['fold-c', 'fold-p', 'slim'];
 function tuck(dp) {
   const pic = dp.querySelector('.dp-mapimg'), list = dp.querySelector('.dp-ex'), box = column(dp), r = (e) => e.getBoundingClientRect();
-  dp.classList.remove('tuck');
+  dp.classList.remove('tuck', ...EVERY);
   if (!pic || !pic.offsetParent) return;
-  const by = onScreen(box.scrollTop), end = r(box).bottom, cut = r(list).bottom + by > end + 1, body = r(list.closest('.dp-map-body'));
+  const by = onScreen(box.scrollTop), end = r(box).bottom, body = r(list.closest('.dp-map-body')), cut = () => r(list).bottom + by > end + 1, whole = !cut();
   if (end - r(pic).top - by >= onScreen(44)) return;
-  const words = [...list.querySelectorAll('dt, .ex-name, .ex-k')].flatMap((e) => [...e.getClientRects()]);
-  const first = r(list).top, from = first - onScreen(4), to = Math.min(r(list).bottom, end - by - (cut ? onScreen(10) : 0));      // from the gap below the map buttons on; the end of a list that goes on is soft
-  for (const small of SMALL) {
-    const h = onScreen(small), left = body.right - h * 4 / 3 - onScreen(small > 44 ? 8 : 4), free = (y) => words.every((q) => q.right <= left || q.bottom + 1 <= y || q.top - 1 >= y + h);
-    let y = from, last;
-    while (y + h <= to && !free(y)) y++;
-    if (y + h > to) continue;
-    for (last = y; last + 1 + h <= to && free(last + 1);) last++;
-    if (y <= first) y = Math.min(first, last); else y += Math.min(last - y, 16) / 2;      // level with the first line; between two long lines in the middle
-    pic.style.setProperty('--small', small + 'px'); pic.style.setProperty('--at', lay(y - body.top) + 'px');
-    dp.classList.add('tuck');
-    return;
+  const place = () => {
+    const words = [...list.querySelectorAll('dt, .ex-name, .ex-k')].flatMap((e) => [...e.getClientRects()]);
+    const first = r(list).top, from = first - onScreen(4), to = Math.min(r(list).bottom, end - by - (cut() ? onScreen(10) : 0));      // from the gap below the map buttons on; the end of a list that goes on is soft
+    for (const [small, wide] of SMALL) {
+      const h = onScreen(small), left = body.right - onScreen(wide + (small > 44 ? 8 : 4)), free = (y) => words.every((q) => q.right <= left || q.bottom + 1 <= y || q.top - 1 >= y + h);
+      let y = from, last;
+      while (y + h <= to && !free(y)) y++;
+      if (y + h > to) continue;
+      for (last = y; last + 1 + h <= to && free(last + 1);) last++;
+      if (y <= first) y = Math.min(first, last); else y += Math.min(last - y, 16) / 2;      // level with the first line; between two long lines in the middle
+      pic.style.setProperty('--small', small + 'px'); pic.style.setProperty('--wide', wide + 'px'); pic.style.setProperty('--at', lay(y - body.top) + 'px');
+      dp.classList.add('tuck');
+      return true;
+    }
+    return false;
+  };
+  for (const any of whole ? [false, true] : [true]) for (const form of box.matches('.dp-right') ? FORMS : [[]]) {
+    dp.classList.remove(...EVERY); dp.classList.add(...form);
+    if ((any || !cut()) && place()) return;
   }
+  dp.classList.remove(...EVERY);
 }
 
 /**
@@ -294,8 +305,10 @@ function softEnd(dp) {
     dp.classList.toggle('more', more);
     dp.classList.toggle('cut', cut || (!more && rest.some((e) => lines(e).some(on))));
   };
-  watch = [new ResizeObserver(() => { tuck(dp); look(); }), new IntersectionObserver(look, { threshold: [0, 0.25, 0.5, 0.75, 1] })];
-  for (const s of ['.dp-ex-wrap', '.dp-right', '.dp-scroll']) watch[0].observe(dp.querySelector(s));   // before anybody sees it, and whenever a line wraps anew or the window changes
+  const lie = () => { tuck(dp); look(); };
+  watch = [new ResizeObserver(lie), new IntersectionObserver(look, { threshold: [0, 0.25, 0.5, 0.75, 1] })];
+  for (const s of ['.dp-right', '.dp-scroll']) watch[0].observe(dp.querySelector(s));             // before anybody sees it, and whenever the window changes; not the list, which `tuck` changes itself
+  if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (dp.isConnected) lie(); });      // a line wraps anew in the right letters
   for (const e of [last, ...rest]) watch[1].observe(e);                                            // while it scrolls
   // a finger that begins to swipe on the arrow moves the list as well
   let from = null;

@@ -88,7 +88,9 @@
 .dp-look { display: flow-root; }
 .dp-mapimg { position: relative; float: left; width: calc(var(--pic) * 4 / 3); height: var(--pic); margin: 0 12px 2px 0; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #0a1519; cursor: pointer; touch-action: manipulation; }
 .dp-mapimg img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.dp.tuck .dp-mapimg { --pic: var(--small); position: absolute; top: var(--at); right: 0; float: none; margin: 0; }   /* beside the lines of the exits that end early: deployui.js looks for the place */
+.dp.tuck .dp-mapimg { --pic: var(--small); width: var(--wide); position: absolute; top: var(--at); right: 0; float: none; margin: 0; }   /* beside the lines of the exits that end early: deployui.js looks for the place */
+.dp.fold-c .k-chance ul, .dp.fold-p .k-paid ul { flex-direction: column; }                      /* and makes it, where there is none */
+.dp.slim .dp-ex { padding-right: 58px; }
 .dp-wider { position: absolute; inset: auto 3px 3px auto; display: grid; place-items: center; width: min(22px, var(--pic) * .32); aspect-ratio: 1; border-radius: 5px; background: rgba(8, 13, 12, 0.82); color: var(--bone); }
 .dp-wider.at-tr { inset: 3px 3px auto auto; } .dp-wider.at-bl { inset: auto auto 3px 3px; } .dp-wider.at-tl { inset: 3px auto auto 3px; }
 #scr-hub .dp-wider .ic { width: 73%; height: 73%; }
