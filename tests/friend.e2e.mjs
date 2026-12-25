@@ -231,6 +231,14 @@ const parts = {
     const woke = await until(a, () => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && window.__fog.G.profile.stats.raids === 40, null, 6000); await wait(600);
     check(took && slept === 'play' && woke && !(await modal(a)) && !(await modal(b)), 'a tab that slept in a raid while another one went on and used a code: its raid is over, it shows the same progress, and nobody is asked', [took, slept, woke, await now(a), await modal(a), await modal(b)]);
     await own.close();
+    // the same with a reset
+    { const two = await person('plain', { prof: PROG }), e = await open(two), g = await open(two);
+      await e.pg.bringToFront(); await e.evaluate(() => { window.__fog.App.startRaid({ skipChecks: true }); }); await until(e, () => window.__fog.G.raid?.state === 'play' && window.__fog.G.screen === 'raid', null, 30000); await e.evaluate(() => { window.__fog.god(true); window.__asleep = true; });
+      await until(g, () => /別のタブでレイド中/.test(document.getElementById('modal').textContent)); await tap(g, '#modal .btn.primary'); await until(g, () => window.__fog.G.screen === 'hub' && !window.__fog.G.profile.inRaid && !document.querySelector('#modal.on')); await g.waitForTimeout(400);
+      g.evaluate(() => { window.__fog.App.resetSave(); }); await until(g, () => /初期化しますか/.test(document.getElementById('modal').textContent)); await wait(450); await tap(g, '#modal button:text-is("初期化する")'); await until(g, () => window.__fog.G.profile.stats.raids === 0);
+      const lay = await e.evaluate(() => window.__fog.G.raid?.state); await e.evaluate(() => { window.__asleep = false; document.dispatchEvent(new Event('visibilitychange')); });
+      const up = await until(e, () => window.__fog.G.screen === 'hub' && !window.__fog.G.raid && window.__fog.G.profile.stats.raids === 0, null, 6000); await wait(600);
+      check(lay === 'play' && up && !(await modal(e)) && !(await modal(g)), 'and when the other tab has begun anew instead: over as well, and the new beginning stays', [lay, up, await now(e), await modal(e), await modal(g)]); await two.close(); }
 
     const slow = world(docOf(PROG)); slow.delay = 9000;
     const c = await open(await person('owner', { w: slow, prof: PROG }), false); await use(c, 'the cloud has not answered yet', 'クラウドを確認中。少し待って、もう一度使う'); await c.pg.context().close();

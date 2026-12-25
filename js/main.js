@@ -697,6 +697,7 @@ function wireApp() {
       np.rev = (old && old.rev) | 0;
       np.sync = old && old.sync;
       np.resetAt = Date.now();
+      if (old && old.cut) np.cut = old.cut;      // a tab that slept in that raid is still told that it is over (otherSaved)
       np.fresh = false;
       G.profile = np;
       save(np);
@@ -713,7 +714,7 @@ function wireApp() {
       // as with a reset, a new version of the same save. The old one is not taken off the device first: it is still there if the new one finds no room
       np.rev = (old && old.rev) | 0;
       np.sync = old && old.sync;
-      if (old && old.cut) np.cut = old.cut;      // a tab that slept in that raid is still told that it is over (otherSaved)
+      if (old && old.cut) np.cut = old.cut;      // as with a reset
       np.fresh = false;
       joinOuts(np, old);
       G.profile = np;
