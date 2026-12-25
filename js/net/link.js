@@ -23,7 +23,7 @@ const AHEAD = 0.15;                                              // s: so far a 
 const FADE = 0.09, FAR = 96;                                     // s in which a wrong place fades; px from which on it is set at once
 const SHOTS = 50, OLD = 15, GONE = 10, CLAIM = 3;                // ticks for which a shot is repeated; s: nobody waits any more for an older event to be heard,
                                                                  // for a page that has been silent so long, for the one who says such a thing to become the host
-/** More often than this in a second nobody can. Counted by the times he gives himself: what the line had held up is not lost. */
+/** More often than this in a second nobody can. Counted by the times he gives himself: what the line had held up is not lost. And by my own clock (tooOften). */
 export const OFTEN = { shot: 40, hit: 40, toss: 2, call: 1, noise: 6, died: FOES };           // the fastest guns fire 30: tests/net.test.mjs works it out from the data; and whoever
                                                                  // comes back is told at once where all of the dead lie
 const OTHERS = 50, WAIT = 600, STALE = 1;                        // of every other event; how many things may wait to be given out; s: so old, a shot is neither heard nor seen any more
@@ -262,7 +262,7 @@ export class Link {
     if (d.look) m.look = d.look;
     if (d.name !== null) m.name = d.name;
     if (d.ack) this.acked(m, d.ack, now);
-    if (d.shots) this.shotsOf(m, d.shots, at);
+    if (d.shots) this.shotsOf(m, d.shots, at, now);
     if (d.events) this.eventsOf(m, d.events, at, now);
     if (d.world) { m.world = { w: d.world, t, term: follow.term, need: d.ack?.need }; if (m.seat === this.seat.host) this.see(m.world, m.seat, now); }
   }
@@ -279,12 +279,12 @@ export class Link {
   }
 
   /** A shot stands in about six messages. Its time is its number, so only what is newer than the last one of that gun is news. */
-  shotsOf(m, { own, foes }, at) {
+  shotsOf(m, { own, foes }, at, now) {
     for (const { age, aim } of own) {
       const a = at - age, t = a / TICKS;
       if (a <= m.shot) continue;
       m.shot = a;
-      if (!this.tooOften(m, 'shot', t)) this.queue({ type: 'shot', seat: m.seat, aim, no: a & 0x3ffff, t });
+      if (!this.tooOften(m, 'shot', t, now)) this.queue({ type: 'shot', seat: m.seat, aim, no: a & 0x3ffff, t });
     }
     if (m.seat === this.seat.host) for (const { age, ...x } of foes) {
       const a = at - age;
@@ -316,12 +316,14 @@ export class Link {
    */
   accept(m, e, t, now) {
     const sense = (e.type === 'call' || this.inside(e.x, e.y)) && this.inside(e.tx, e.ty) && this.taken(e.by) && this.taken(e.who) && e.who !== m.seat;
-    if (!sense) this.stats.broken++; else if (!this.tooOften(m, e.type === 'toss' && e.foe !== null ? 'volley' : e.type, t)) this.queue({ ...e, seat: m.seat, t, came: now });   // (his enemies throw as well, and they are many)
+    if (!sense) this.stats.broken++; else if (!this.tooOften(m, e.type === 'toss' && e.foe !== null ? 'volley' : e.type, t, now)) this.queue({ ...e, seat: m.seat, t, came: now });   // (his enemies throw as well, and they are many)
   }
-  tooOften(m, type, t) {
-    const l = m.often[type] ??= [], most = OFTEN[type] || OTHERS;
-    if (l.length === most && t - l[0] < 1) { this.stats.dropped++; return true; }
-    l.push(t); if (l.length > most) l.shift();
+  /** By the times he gives himself; and by my clock, for he could put his forward with every message: at once never more than an honest line can hold up (OLD). */
+  tooOften(m, type, t, now) {
+    const l = m.often[type] ??= { at: [], left: 0, now: -Infinity }, most = OFTEN[type] || OTHERS;
+    l.left = Math.min(OLD * most, l.left + (now - l.now) * most); l.now = now;
+    if (l.left < 1 || (l.at.length === most && t - l.at[0] < 1)) { this.stats.dropped++; return true; }
+    l.left--; l.at.push(t); if (l.at.length > most) l.at.shift();
     return false;
   }
   /** So many wait only where no frame has run for long: a tab in the background of a PC still hears everything. */

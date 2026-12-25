@@ -793,6 +793,25 @@ test('what cannot be is left out: places off the map, seats that nobody has, mor
   const shots = s.out.filter((e) => e.type === 'shot').length; assert.ok(shots > 70 && shots <= OFTEN.shot * 4.6, 'shots: ' + shots + ' of 360');
 });
 
+test('who puts his clock forward with every message may not say more for it than a line can hold up; and what it has held up is all heard', () => {
+  for (const [type, most, each] of [['call', 1, 1], ['noise', 6, 6], ['toss', 2, 2]]) {
+    const c = court(2), h = liar({ room: c.rooms[0], me: 0 }), list = []; let clock = 0;
+    for (let i = 0; i < 60; i++) {
+      clock += 200;                                              // two seconds forward in each: by his own times he keeps to what is allowed
+      for (let k = 0; k < each; k++) list.push({ type, at: clock, kind: 1, foe: null, x: 1, y: 1, tx: 1, ty: 1, fuse: 1 });
+      const first = Math.max(0, list.length - 60);
+      h((o) => { o.me.at = clock; o.world = WORLD(100); o.events = { first, list: list.slice(first) }; }); c.run(0.09);
+    }
+    const secs = 60 * 0.09, got = c.out.filter((e) => e.type === type).length;
+    assert.ok(got >= most * 15 && got <= most * (15 + secs + 1), `${type}: ${got} of ${60 * each} in ${secs} s`);
+  }
+  const d = court(2), h = liar({ room: d.rooms[0], me: 0 }), first = [1, 2, 3].map((k) => ({ type: 'call', at: k * 100, kind: k, x: 1, y: 1 }));
+  h((o) => { o.me.at = 310; o.world = WORLD(100); o.events = { first: 0, list: first }; }); d.run(14);        // then nothing for 14 s; he goes on speaking once a second
+  const late = Array.from({ length: 14 }, (_, k) => ({ type: 'call', at: 400 + k * 100, kind: k % 8, x: 1, y: 1 }));
+  h((o) => { o.me.at = 1720; o.world = WORLD(100); o.events = { first: 3, list: late }; }); d.run(1);
+  assert.equal(d.out.filter((e) => e.type === 'call').length, 17);
+});
+
 test('an event waits 15 s for a mate who speaks but never says that he has it, and no longer', () => {
   const c = court(2), host = liar({ room: c.rooms[0], me: 0 });
   for (let i = 0; i < 270; i++) { if (i % 10 === 0) c.link.tell('door', { n: 1, open: true }); host(); c.run(0.09); }
