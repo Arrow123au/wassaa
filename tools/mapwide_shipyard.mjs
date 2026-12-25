@@ -113,7 +113,7 @@ function propeller({ building, gaps, fill, scatter, prop, decal, lamp, patrol })
     v:[[159,27,2,4],[189,4,4,2],[166,35,4,2]], T:[[161,3,3],[188,1,2],[197,13]],
   });
   lamp(161,13,'w'); lamp(181,16,'e'); lamp(194,20,'w');
-  patrol([[166,22,2],[178,21,2]],[[174,30]]);
+  patrol([[166,22,2],[178,21,2]],[[163,28]]);
 }
 
 // C. Forge bays on one side of a low chain maze. The test bed is a straight 24-tile slot.
@@ -159,7 +159,7 @@ function rafts({ building, gaps, fill, scatter, prop, decal, lamp, patrol }) {
     B:[[175,59],[187,70]],
   });
   lamp(164,66,'w'); lamp(170,62,'n'); lamp(173,68,'e');
-  patrol([[168,55,2],[189,63,2]],[],[[178,45]]);
+  patrol([[168,55,2],[189,63,2]],[[174,47]],[[178,45]]);
 }
 
 // E. The south edge is an open colonnade; there are four walking tiles on both banks.
@@ -271,7 +271,7 @@ function breakers({ building, gaps, scatter, prop, decal, lamp, patrol }) {
   });
   decal('sawcuts',22,122,11,5);
   lamp(34,119,'w'); lamp(46,120,'e'); lamp(41,116,'n');
-  patrol([[23,110,3],[40,101,2]],[[42,119,2]],[[25,101]]);
+  patrol([[24,110,2],[40,101,2]],[[42,119]],[[25,101]]);
 }
 
 // I. Staggered bunks face a common gravel yard. The delivery gate is in the west wall.
@@ -296,7 +296,7 @@ function crewhuts({ building, gaps, scatter, prop, decal, lamp, patrol }) {
   });
   decal('carrierGate',1,140,4,5);
   lamp(9,139,'s'); lamp(42,142,'s');
-  patrol([[11,136,2],[39,140,2]],[[18,133]]);
+  patrol([[8,134,2],[39,140,2]],[[34,134]]);
 }
 
 // J. Separate bays for bar, pipe and plate. A pile has a tall centre and a low apron.
@@ -318,7 +318,7 @@ function scrap({ fill, block, building, gaps, scatter, prop, decal, lamp, patrol
     v:[[86,102,4,2],[81,106,4,2],[92,113,4,2],[58,111,2,4]],
   });
   lamp(99,122,'w'); lamp(102,118,'n');
-  patrol([[66,104,2],[92,107,2]],[[78,115,2],[108,120]]);
+  patrol([[66,104,3],[92,107,2]],[[78,115,2]]);
 }
 
 // K. Eight intact boilers and four split shells. Their dark centres are open at both ends.
