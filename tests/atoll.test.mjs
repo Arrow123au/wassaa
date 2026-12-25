@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { platePoint } from '../js/render/atollfx.js';
-import { RAID, TILE as T } from '../js/config.js';
+import { RAID, TILE as T, WEATHER } from '../js/config.js';
 import { MAPS, DESTINATIONS, mapById } from '../js/data/maps.js';
 import { PASS, RELICS } from '../js/data/cat/atoll.js';
 import { ITEMS, RARITY_NAMES } from '../js/data/items.js';
@@ -19,6 +19,7 @@ import { applyRaidResult, emptyLoadout, migrate, newProfile, noteOwned, recoverI
 import { WATCH, leaveCards, inside, warning, spoils, remaining, updateStations } from '../js/raid/atoll.js';
 import { searchable } from '../js/raid/container.js';
 import { opens } from '../js/raid/lock.js';
+import { AI_DEBUG, aiUpdate } from '../js/raid/ai.js';
 import { Raid } from '../js/raid/raid.js';
 import { dangerHere, stationList } from '../js/ui/atollnav.js';
 import { factRows, factLine } from '../js/ui/itemfacts.js';
@@ -250,6 +251,35 @@ test('each guard has his own chief. All four guns take their actual rounds, with
     assert.ok(!r.signal && !r.dive && !Number.isFinite(r.supplyDropAt));
     assert.equal(r.locks.length, 0);
     assert.ok(!r.containers.some(c => allItems([c.grid]).some(it => all.includes(it.id))));
+  }
+});
+
+test('only a fresh muzzle flash reveals a player beyond normal sight in all four weathers, and smoke still hides it', () => {
+  const r = make(), a = r.stations[0].chief, p = r.player, b = a.brain;
+  const { x, y } = a; // the clear stretch of road east of the chain drum
+  const errors = AI_DEBUG.errors;
+  const sees = (distance, age, smoke = false) => {
+    a.x = x; a.y = y; a.face = 0;
+    p.x = x + distance * T; p.y = y;
+    r.noises.length = 0; r.clouds.length = 0;
+    assert.ok(r.los(x, y, p.x, p.y));
+    if (smoke) r.clouds.push({ kind: 'smoke', x: (x + p.x) / 2, y, r: 2 * T });
+    if (age != null) {
+      r.emitNoise(p.x, y, 30 * T, 'shot', p);
+      r.noises.at(-1).t = age;
+    }
+    r.t += .1; r.readPlaces(); b.percIn = 0;
+    aiUpdate(r, a, 1 / 60);
+    assert.equal(AI_DEBUG.errors, errors, AI_DEBUG.lastError);
+    return b.seen === p;
+  };
+  for (const [fog, limit] of Object.entries({ light: 18.25, heavy: 20, rain: 15.5, night: 24 })) {
+    r.cond = { ...WEATHER[fog], fog };
+    assert.equal(sees(limit), false, fog);
+    assert.equal(sees(limit, .5), false, fog);
+    assert.equal(sees(limit, 0, true), false, fog);
+    assert.equal(sees(limit, .1), true, fog);
+    assert.equal(sees(limit + .1, 0), false, fog);
   }
 });
 

@@ -647,7 +647,7 @@ function glow(raid, a, b, o, d2) {
 }
 
 // Maximum distance in metres to pick up gunfire through each kind of fog [station head, guards].
-const BEACON = { light: [18.5, 14], heavy: [20, 15], rain: [16, 13], night: [24, 17] };
+const BEACON = { light: [18.25, 14], heavy: [20, 15], rain: [15.5, 13], night: [24, 17] };
 
 function perceive(raid, S, a, b) {
   if (a.blindT > 0) { b.seen = null; b.seenRate = 0; b.tVis = false; hear(raid, S, a, b); return; }
