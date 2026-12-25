@@ -83,6 +83,8 @@ write a "PATCH REQUEST" section in your final report (file, exact change, reason
 | js/config.js | core | tuning constants |
 | js/core/util.js, js/core/state.js, js/core/events.js | core | helpers, global state G, event bus |
 | js/core/save.js, js/core/platform.js | core | persistence, claude.ai capabilities |
+| js/core/copy.js, js/ui/copyui.js, tests/copy.test.mjs, tests/friend.e2e.mjs | core | 引き継ぎコード: the whole progress as one text, carried by hand to another device (docs/SYSTEMS.md §22.3) |
+| js/ui/inviteui.js, js/ui/homeui.js, css/invite.css, manifest.webmanifest, tests/fakeshare.mjs, tests/invite.e2e.mjs | core | bringing friends in: the share button of claude.ai, the link of a plain web site, the home screen of a phone (§22.1, §22.4) |
 | js/net/*.js, js/ui/lineui.js, tests/fakeroom.mjs | core | the line to other people's pages (docs/SYSTEMS.md §18): rooms, what is said and when, who leads, the test of the line |
 | js/net/lobby.js, js/ui/coopui.js, css/coop.css, tests/lobby.test.mjs, tests/coop.e2e.mjs, tests/together.e2e.mjs, tests/devices.e2e.mjs | core | meeting before a walk together: open rooms, my room, ready, the common start |
 | js/net/coraid.js, js/net/coworld.js, tests/coraid.test.mjs, tests/coworld.test.mjs, tests/walk.e2e.mjs | core | the people and the world of a raid that several pages share |
