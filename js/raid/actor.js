@@ -1,7 +1,7 @@
 // Actor: shared body/weapon/health logic for the player and AI (core). No DOM access.
 import { COOP, PLAYER, COMBAT, NOISE, FACTION } from '../config.js';
 import { def, gearEffects, itemWeight, WEAR_MAX } from '../game/itemutil.js';
-import { gunDef, jamChance, shotWear } from '../game/gun.js';
+import { gunDef, jamChance, shotReach, shotWear } from '../game/gun.js';
 import { allItems, findItem, removeItem, countItem, autoPlaceAny, loadRounds, unloadRounds } from '../game/inventory.js';
 import { clamp, DEG, turnToward } from '../core/util.js';
 import { emit } from '../core/events.js';
@@ -60,6 +60,7 @@ export class Actor {
     this.doing = '';           // what one of the others is busy with: '' or a word of ME.act (js/net/codec.js), 'search', 'exit', 'away' …
     this.silent = 0;           // s since his page was last heard, 0 as long as that is not worth a word (js/net/coraid.js)
     this.loud = 1;             // how loud his steps are, ×, where it cannot be worked out here: one of the others
+    this.reach = null;         // … and from how many px a shot of each of his guns is heard: nobody here knows its parts, nor the round in it
     this.lag = 0;              // s until his page knows what an enemy does here, and as many again until this one knows how he takes it: the enemies wait for him less long (js/net/coraid.js)
     this.aiSkill = 1;          // how practised one of the people is: below 1 the enemies are gentler to him (ai.js skillVs)
     this.faction = o.faction || 'stray';
@@ -402,7 +403,7 @@ export class Actor {
     else if (bl && bl[n0] && d.wclass === 'shotgun' && pellets === 1) bl[n0].slug = true;       // one heavy ball is worth as much at the end of its way
     const recoil = (1 + (ammo.rec || 0) / 100) * (1 + skill.kick);
     this.bloom = Math.min(d.bloomMax || 8, this.bloom + (d.bloom || 1) * recoil * tr.bloom);
-    raid.emitNoise(this.x, this.y, (d.noise || NOISE.shot[d.wclass] || 900) * (1 + (ammo.noi || 0) / 100), 'shot', this);
+    raid.emitNoise(this.x, this.y, this.reach ? this.reach[this.wi] : shotReach(d, ammo), 'shot', this);
     if (this.me) {
       if (raid.stats) {
         raid.stats.shots++;

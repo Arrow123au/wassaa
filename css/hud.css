@@ -612,6 +612,7 @@
   text-align: center;
 }
 
+#hud .hud-prompt.note .hp-key { display: none; }      /* nothing to press: it only says why (whyNot in matesui.js) */
 #hud.pad .hp-key { min-width: 0; padding: 0; border: 0; line-height: 0; }
 #hud.pad .hp-key .pg { height: 24px; vertical-align: 0; }
 

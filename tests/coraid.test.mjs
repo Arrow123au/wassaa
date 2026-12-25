@@ -322,6 +322,27 @@ test('and when it stays away he goes on alone, for good', () => {
   assert.ok(b.raid.state === 'play' && a.raid.state === 'play' && Math.hypot(b.raid.player.x - x, b.raid.player.y - y) > 30, 'he walks on: ' + Math.hypot(b.raid.player.x - x, b.raid.player.y - y));
 });
 
+test('whoever has gone on alone is not found again by the others when his line is back: he is in another raid by now', () => {
+  for (const s of [10.5, 14, 25]) {
+    const w = walk(3, { net: { latency: 90 }, bots: false }), [a, b] = w.pages; w.run(5); b.room.cut(true); w.run(s); assert.ok(b.co.alone); b.room.cut(false); w.run(6);
+    assert.deepEqual([w.told(0), w.told(2)], [['lost 1'], ['lost 1']], s + ' s'); assert.ok(a.raid.party[1].silent > 0, 'and he is not shown as if he were here');
+    w.run(46 - s); assert.ok(a.raid.party[1].left); assert.deepEqual(w.told(0), ['lost 1']);
+  }
+});
+
+test('a panel has been pressed while somebody slept: when he is back his countdown is the right one, and nothing has opened too early for anybody', () => {
+  for (const sleeper of [0, 2]) for (const how of ['no line', 'the room keeps it for him', 'all at once']) for (const after of [2, 12]) {
+    const w = walk(3, { bots: false, net: { latency: 80, jitter: 15 } }), h = w.pages[sleeper], x = w.pages[1], sw = (p) => p.raid.switches[0], ex = (p) => p.raid.extracts.find((e) => e.switchId === sw(p).id), left = (p) => ex(p).openAt - p.raid.t, say = `${sleeper}, ${how}, ${after} s`;
+    const all = (f) => w.pages.forEach(f), { hear } = h.co.link, held = [];
+    w.run(3); all((p) => { p.raid.actors = p.raid.actors.filter((a) => a.kind === 'player'); p.raid.player.god = true; }); Object.assign(x.raid.player, { x: sw(x).x, y: sw(x).y + 20 }); w.run(1);
+    h.co.hide(true); h.on = false; if (how === 'no line') h.room.cut(true, true); if (how === 'all at once') h.co.link.hear = (p) => held.push(p);
+    w.run(after); x.input.set.add('interact'); w.run(0.2); assert.ok(sw(x).on, say); const from = w.now(), total = left(x); w.run(18 - after);
+    h.on = true; if (how === 'no line') h.room.cut(false); if (how === 'all at once') { h.co.link.hear = hear; for (const p of held) hear.call(h.co.link, p); } h.co.hide(false); w.run(3);
+    assert.ok(w.pages.every((p) => sw(p).on && Math.abs(left(p) - left(x)) < 1), `${say}: ${w.pages.map((p) => left(p).toFixed(2))} s are left`); let open = null;
+    w.run(total + 3 - (w.now() - from), () => { if (open === null && w.pages.some((p) => ex(p).open)) open = w.now(); }); assert.ok(Math.abs(open - from - total) < 1, `${say}: open after ${open - from} of ${total} s`); assert.ok(w.pages.every((p) => ex(p).open), say);
+  }
+});
+
 test('a page that has slept without saying so throws nobody back into its old world', () => {
   const w = walk(2, { net: { latency: 90 } }), [a, b] = w.pages, clock = a.co.clock;
   w.run(5);

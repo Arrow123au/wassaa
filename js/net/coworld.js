@@ -21,7 +21,7 @@ import { unlockedBy } from '../raid/lock.js';
 import { counts, partOf } from '../raid/party.js';
 import { showSignal, tuneIn } from '../raid/signal.js';
 import { callOn, land, lift } from '../raid/supply.js';
-import { carriedThrows, showThrow, throwRange } from '../raid/throw.js';
+import { carriedThrows, nearing, showThrow, throwRange } from '../raid/throw.js';
 import { leave } from '../raid/traits.js';
 import { throwNumber, throwOf } from './catalog.js';
 import { EXITS, FOES, SEATS } from './codec.js';
@@ -45,6 +45,7 @@ const SORTS = [
   ['stray', { role: 'patrol', reinforcement: true }], ['rival', { role: 'rival' }], ['warden', { role: 'patrol' }], ['warden', { role: 'guard' }],
   ['boss', { role: 'boss' }], ['stray', { role: 'patrol' }], ['warden', { role: 'sentry' }], ['stray', { role: 'sentry' }],
 ];
+const BOSS = 4;                                                  // he is there from the start, or not at all
 function sortOf(a) {
   const role = a?.info.role, same = SORTS.findIndex(([f, i]) => f === a?.faction && i.role === role && !i.reinforcement === !a.info.reinforcement);
   return same < 0 ? Math.max(0, SORTS.findIndex(([f]) => f === a?.faction)) : same;
@@ -68,12 +69,17 @@ function foeState(a) {
 }
 /** 0 closed, 1 open, 2 paid, 3 on its way */
 const exitState = (ex) => (ex.kind === 'paid' ? (ex.paid ? 2 : 0) : ex.open ? 1 : ex.openAt === null ? 0 : 3);
+/** What a panel calls. */
+const routeOf = (raid, s) => raid.extracts.find((ex) => ex.kind === 'switch' && ex.switchId === s.id);
+/** s until it is there; 0: it has not been called, or it has come. */
+const untilOf = (raid, s) => { const ex = routeOf(raid, s); return ex && !ex.open && ex.openAt !== null ? Math.max(0.5, ex.openAt - raid.t) : 0; };
 
 /** The world as codec.js writes it, for every message of the host. */
 export function packWorld(raid) {
   const { signal: s, supplyDrop: d } = raid, foes = raid.enemies.slice(0, FOES);
   return {
     t: raid.t, doors: raid.map.doors.map((x) => x.open), switches: raid.switches.map((x) => x.on), exits: raid.extracts.map(exitState), locks: raid.locks.map((c) => c.lock.open),
+    until: raid.switches.map((s) => untilOf(raid, s)),
     supply: d ? Math.min(15, 1 + Math.floor(d.t / BURN)) : 0, sx: d?.tx, sy: d?.ty, tide: raid.tide ? 1 : 0,
     signal: Math.max(0, STAGES.indexOf(s?.stage)), signalT: s ? Math.round(127 * s.elapsed / s.need) : 0,
     foes: Array.from(foes, foeState), later: Array.from(foes.slice(raid.settled), sortOf), wave: raid.nextReinforce - raid.t,
@@ -83,20 +89,22 @@ export function packWorld(raid) {
 // ------------------------------------------------------------------ what is opened for all
 /**
  * Every single thing that the people open for each other. type, n: what an event calls it; o: the thing; x, y, r: where one stands to open it;
- * mate: how the HUD is told whose work it was (core/events.js); paid: when I have paid for it; is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
- * knows who; said(w): is it open where the host is?
+ * mate: how the HUD is told whose work it was (core/events.js); paid: have I paid for it, and not had it back; is(): is it open? open(by, ago): the same as if he had done it here, null: nobody
+ * knows who; said(w): is it open where the host is? since(w): and since when, by the clock of the raid? null: that he does not say.
  */
 function things(raid) {
   const { map, switches, extracts, locks, signal } = raid, out = [];
-  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null, paid: null }); };
+  const add = (type, n, o, x, y, r, mate, does) => { if (n < ROOM[type]) out.push({ type, n, o, x, y, r, mate, ...does, known: false, odd: null, claim: null, paid: false }); };
   map.doors.forEach((d, n) => add('door', n, d, (d.tx + 0.5) * T, (d.ty + 0.5) * T, 0, { phase: 'vault' }, { is: () => d.open, open: (by) => raid.openVault(d, by), said: (w) => w.doors[n] }));
   extracts.forEach((ex, n) => {
     if (ex.kind === 'paid') add('pay', n, ex, ex.x + ex.w / 2, ex.y + ex.h / 2, Math.hypot(ex.w, ex.h) / 2, { phase: 'pay', ex }, { is: () => ex.paid, open: (by) => raid.payFor(ex, by), said: (w) => w.exits[n] === 2 });
-    // Which a panel has called, and it is there. Whoever has slept meanwhile does not know since when the panel is on, and he may lead by now: he believes those who
-    // insist, wherever they stand. If he did not even know of the panel, that was long ago, and he hears no siren.
+    // Which a panel has called, and it is there. Whoever leads may have slept, and then he does not know it: he believes those who insist, wherever they stand.
+    // If he did not even know of the panel, that was long ago, and he hears no siren.
     if (ex.kind === 'switch') add('pay', n, ex, 0, 0, -Infinity, null, { is: () => ex.open, open: () => { ex.open = ex.openAt === null; ex.openAt = Math.min(ex.openAt ?? raid.t, raid.t); }, said: (w) => w.exits[n] === 1 });
   });
-  switches.forEach((s, n) => add('switch', n, s, s.x, s.y, 0, { phase: 'switch', s }, { is: () => s.on, open: (by, ago) => raid.flip(s, by, ago), said: (w) => w.switches[n] }));
+  switches.forEach((s, n) => add('switch', n, s, s.x, s.y, 0, { phase: 'switch', s }, {
+    is: () => s.on, open: (by, ago) => raid.flip(s, by, ago), said: (w) => w.switches[n], since: (w) => (w.until[n] ? w.t + w.until[n] - (routeOf(raid, s)?.delay ?? 60) : null),
+  }));
   locks.forEach((c, n) => add('lock', n, c, c.x, c.y, 0, { phase: 'lock', c }, { is: () => c.lock.open, open: (by) => unlockedBy(raid, c, by), said: (w) => w.locks[n] }));
   if (signal) {                                                  // codec.js has no word of its own for the receiver: it is one more panel, or one more lock
     const [type, n] = switches.length < ROOM.switch ? ['switch', switches.length] : ['lock', locks.length], { x, y } = signal.radio;
@@ -128,7 +136,7 @@ const NOBODY = [], AT = { x: 0, y: 0, aim: 0, face: 0, gait: 'stand' };         
 const place = (x, y, aim, face, how) => { AT.x = x; AT.y = y; AT.aim = aim; AT.face = face; AT.gait = how; return AT; };
 
 export class World {
-  /** One for each raid, made before its first step. co: { tell(type, fields), foeShoot(shot), leads() } of js/net/coraid.js. */
+  /** One for each raid, made before its first step. co: { tell(type, fields), foeShoot(shot), leads(), late() } of js/net/coraid.js. */
   constructor(raid, co) {
     Object.assign(this, { raid, co, things: things(raid) });
     this.link = null; this.w = null;                             // the line; the last world I have looked at
@@ -145,7 +153,7 @@ export class World {
     this.offs = [
       on('door', (e) => { if (me(e.a)) did(raid.map.doors.find((d) => d.tx === e.tx && d.ty === e.ty)); }),
       on('switch', (e) => { if (me(e.a)) did(e.s); }),
-      on('ui_buy', (e) => { const x = did(e?.ex); if (x) x.paid = raid.t; }),
+      on('ui_buy', (e) => { const x = this.things.find((k) => k.o === e?.ex); if (x) { x.paid = true; did(x.o); } }),
       on('unlock', (e) => { if (me(e.a) && e.phase === 'done') did(e.c); }),
       on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
       on('shot', (e) => this.shot(e.a)),
@@ -170,17 +178,23 @@ export class World {
   }
   end() { for (const off of this.offs) off(); }
 
-  /** What was s seconds ago for the host, by the clock of the raid here: after a pause that has still to be set (link.raidTime), and then it has to be right. */
-  ago(s) { const { raid, link } = this; return raid.t - (link?.raidTime ?? raid.t) + s; }
-  /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own. */
+  /**
+   * What was s seconds ago for the host, by the clock of the raid here: after a pause that has still to be set, and then it has to be right. How late it is there CoRaid
+   * knows (late), for whoever has slept hears of what has happened before he knows it, and a host may just have fallen silent.
+   */
+  ago(s) { const { raid, link } = this; return raid.t - (this.co.late?.() ?? link?.raidTime ?? raid.t) + s; }
+  /** More enemies there cannot be by now: a wave is a rival, some strays and a patrol (Raid.updateReinforcements), and where hosts take turns each of them has a clock of his own.
+   *  How late it is the host says, but only a little beyond my own clock: that is set to his in the same frame, unless he names a time that cannot be (coraid.js follow). */
   most() {
-    const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, link?.raidTime ?? 0) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
+    const { raid, link } = this, waves = Math.ceil((Math.max(raid.t, Math.min(link?.raidTime ?? 0, raid.t + 20)) + 30) / (RAID.reinforceEvery[0] * raid.more.wave));
     return raid.settled + raid.party.length * waves * (1 + (raid.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[raid.map.id][raid.party.length]));
   }
+  /** Can somebody like that have come in under this number? */
+  may(i, kind) { return i < this.most() && kind !== BOSS; }
   /** The index of an enemy for whom I speak, −1: of nobody, somebody else's, or of another raid that runs on this page. */
   foe(a) { const { raid } = this, i = a?.kind === 'ai' ? a.n - 1 : -1; return i >= 0 && i < FOES && raid.enemies[i] === a && raid.world === 'own' && this.co.leads() ? i : -1; }
-  /** I have opened this. */
-  tell(x) { this.co.tell(x.type, x.type === 'pay' ? { exit: x.n } : { n: x.n, open: true }); }
+  /** I have opened this; or I say once more that it is open. own: I have paid for it, and still have not got it back. */
+  tell(x) { this.co.tell(x.type, x.type === 'pay' ? { exit: x.n, own: x.paid } : { n: x.n, open: true }); }
   fallen(a, killer) {
     const foe = this.foe(a);
     if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), x: a.x, y: a.y });
@@ -217,7 +231,7 @@ export class World {
   apply(w) {
     const { raid } = this;
     for (const x of this.things) {
-      if (x.said(w)) { x.odd = null; if (!x.is()) x.open(null, this.ago(0)); } else if (x.is() && this.now - (x.odd ??= this.now) > AGAIN) { x.odd = this.now; this.tell(x); }
+      if (x.said(w)) { x.odd = null; if (!x.is()) { const at = x.since?.(w) ?? null; x.open(null, at === null ? this.ago(0) : raid.t - at); } } else if (x.is() && this.now - (x.odd ??= this.now) > AGAIN) { x.odd = this.now; this.tell(x); }
     }
     if (raid.signal && w.signal) showSignal(raid, STAGES[w.signal] === 'located' ? 1 : Math.min(0.99, w.signalT / 127));
     this.crate(w);
@@ -249,7 +263,7 @@ export class World {
       this.risen[i] = null; this.gone(i, a, f); return;
     }
     if (!s) { if (a && !a.dead) a.showAt(raid, place(a.x, a.y, a.aim, a.face, 'stand'), dt); return; }
-    if (!a && i >= this.most()) return;
+    if (!a && !this.may(i, f.kind)) return;
     const fresh = s !== this.news[i];
     this.news[i] = s;
     if (a?.fallen) {                                             // by a hit of mine, as I see it. Has the host had it, and he is still alive there? Then it was not to be
@@ -305,14 +319,16 @@ export class World {
     return a;
   }
 
-  /** He is dead where the host is, or has left the map. Of one who has never been seen here only that is kept, and the place if it is known. */
+  /** He is dead where the host is, or has left the map. Of one who has never been seen here only that is kept, and the place if it is known. And he may have gone home here
+   *  while I had no line, but died there: then he lies there after all. */
   gone(i, a, f) {
     const { raid, w } = this, out = w ? !w.foes[i] : f.gone === 'out';                         // (the line keeps the word of the first host who said so)
-    if (a && out) { if (!a.left) this.leave(a); } else if (a) raid.kill(a, null, true); else if (f.kind !== null && i < this.most()) {
-      const [x, y] = this.fell[i] || raid.start, who = newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
-      if (body) raid.kill(body, null, true); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
-      raid.spawned = raid.enemies.length;
-    }
+    if (a && out) { if (!a.left) this.leave(a); return; }
+    if (a && !a.left) { raid.kill(a, null, true); return; }
+    if (!a && (f.kind === null || !this.may(i, f.kind))) return;
+    const [x, y] = this.fell[i] || raid.start, who = a ? [a.faction, a.info] : newcomer(raid, f.kind, x, y), body = !out && this.fell[i] && this.bring(i, who, x, y);
+    if (body) raid.kill(body, null, true); else raid.enemies[i] = { n: i + 1, faction: who[0], info: who[1], dead: true, left: out, loot: null };
+    raid.spawned = raid.enemies.length;
   }
 
   /** He is not in the raid any more, and no body stays. */
@@ -353,9 +369,9 @@ export class World {
     if (!x || !by || e.open === false) return;
     const his = Math.hypot(by.x - x.x, by.y - x.y) < x.r + RAID.interactRange + T + TOP * (0.5 + Math.min(2, e.ago));
     if (!x.is() && (his || t - (x.claim ??= t) >= INSIST)) x.open(his ? by : null, this.ago(e.ago));
-    // Both of us have paid before either had heard of the other: the toll is his who sits lower, and I have mine back. (Whoever only says once more that it is open does so later: AGAIN.)
-    if (his && x.paid !== null && e.seat < this.raid.player.seat && Math.abs(t - e.ago - x.paid) < AGAIN - 0.5) {
-      x.paid = null; this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `同時に仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' });
+    // Both of us have paid before either had heard of the other: the toll is his who sits lower, and I have mine back. (A line may hang for long, and by then he may be out.)
+    if (e.own && x.paid && e.seat < this.raid.player.seat) {
+      x.paid = false; this.raid.profile.credits += x.o.cost || 0; emit('toast', { msg: `仲間も払っていた。${fmt(x.o.cost || 0)} CR が戻った`, kind: 'info' });
     }
     if (!his || x.known) return;
     x.known = true;
@@ -371,11 +387,11 @@ export class World {
     if (w?.seat !== e.seat && this.late.push([e, this.now]) > FOES) this.late.shift();
     if (own ? !a?.inv || e.foe >= (this.had?.length || 0) : w?.seat !== e.seat) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
-    if (!a?.inv) { delete raid.enemies[e.foe]; return; }                                       // (gone lays him there)
+    if (!a?.inv) { if (a) a.left = true; return; }                                             // (nobody has seen him here yet: now that the place is known, gone lays him there)
     const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
     if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
     const quiet = e.ago > 1, fell = !a.dead || a.fallen;
-    if (a.thrownAt && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
+    if ((a.thrownAt || nearing(raid, a)) && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)
     if (quiet && fell) this.fallen(a, by);                       // I lead, and there may be somebody for whom the one who says so has never been the host
   }
@@ -427,7 +443,7 @@ export class World {
 
   thrown(a, e) {
     const id = throwOf(e.kind), d = id && def(id), own = carriedThrows(a).find((x) => x.id === id);
-    if (!d || e.ago > (d.fuse || 0) + 1 || dist2(e.x, e.y, a.x, a.y) > (2 * T) ** 2 || Math.hypot(e.tx - e.x, e.ty - e.y) > throwRange(a, d) + T) return;
+    if (!d || e.ago > (d.fuse || 0) + 1 || dist2(e.x, e.y, a.x, a.y) > (4 * T) ** 2 || Math.hypot(e.tx - e.x, e.ty - e.y) > throwRange(a, d) + T) return;
     if (own) { if (own.it.n > 1) own.it.n--; else a.removeCarried(own.it); }
     showThrow(this.raid, a, { id, x: e.x, y: e.y, tx: e.tx, ty: e.ty, fuse: d.fuse || 0.1 }, e.ago);
   }

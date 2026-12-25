@@ -28,19 +28,19 @@ const MAY = {
     at: span(0, T18), x: span(0, 8191.5, 0.5), y: span(0, 8191.5, 0.5), face: span(-PI, PI, PI / 128), aim: span(-PI, PI, PI / 256), gait: GAITS, hp: span(0, 1, 1 / 63, true),
     life: ['up', 'down', 'dead', 'out'], act: ['', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'], gun: span(0, 3), lamp: span(0, 3), laser: bool, bleed: bool, exit: or(null, exit), rest: span(0, 63),
   },
-  look: { gun0: span(0, 8191), gun1: span(0, 8191), quiet0: bool, quiet1: bool, armor: span(0, 7), helmet: span(0, 7), pack: span(0, 3), skill: span(0, 3), loud: span(0, 1.55, 0.05), seen: span(0, 1.55, 0.05) },
+  look: { gun0: span(0, 8191), gun1: span(0, 8191), quiet0: bool, quiet1: bool, reach0: span(0, 3048, 24), reach1: span(0, 3048, 24), armor: span(0, 7), helmet: span(0, 7), pack: span(0, 3), skill: span(0, 3), loud: span(0, 1.55, 0.05) },
   follow: { host: span(0, 3), term: span(0, 1023), raid: span(0, 63) },
   ack: { need: Array(4).fill(span(0, 65535)), to: span(0, 3), heard: span(0, T18), held: span(0, 255) },
   own: { age: span(0, 63), aim: span(-PI, PI, PI / 512) },
   foes: { age: span(0, 63), aim: span(-PI, PI, PI / 512), foe, target, error: span(-0.896, 0.8925, 0.0035), mark: span(0, 15) },
   hit: { foe, dmg: span(0, 2047.5, 0.5), part: span(0, 7), flags: span(0, 7) },
-  door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3) }, pay: { exit }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
+  door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3) }, pay: { exit, own: bool }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
   died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), ...place },
   toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 8191), ty: span(0, 8191), fuse: span(0, 12.75, 0.05) },
   noise: { kind: span(0, 15), r: span(0, 2016, 32) }, voice: { foe, line: span(0, 15) }, help: { who: span(0, 3) }, call: { kind: span(0, 15), ...place },
   out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) },
   world: {
-    t: span(0, T18), doors: Array(8).fill(bool), switches: Array(4).fill(bool), exits: Array(9).fill(span(0, 3)), locks: Array(64).fill(bool),
+    t: span(0, T18), doors: Array(8).fill(bool), switches: Array(4).fill(bool), exits: Array(9).fill(span(0, 3)), locks: Array(64).fill(bool), until: Array(4).fill(span(0, 63.5, 0.5)),
     supply: span(0, 15), sx: span(0, 255), sy: span(0, 255), tide: span(0, 3), signal: span(0, 7), signalT: span(0, 127), wave: span(0, 255),
   },
   foe: {
@@ -201,6 +201,11 @@ test('the longest message a raid can need fits, and its size is counted right', 
 
 test('the game of today fits into the records', () => {            // if not: widen the field in codec.js, raise PROTOCOL, and look what that makes of the longest message
   const items = Object.values(ITEMS), upTo = (k) => k.to + 1;
+  const noi = (l) => Math.max(0, ...l), loudest = Math.max(...items.filter((d) => d.type === 'weapon').map((g) => {      // … and from how far a shot of the loudest gun is heard, with the loudest part in every place and the loudest round
+    const parts = {}; for (const d of items) if (d.type === 'part' && d.mod?.noi > 0 && partFits(g, d)) parts[d.slot] = noi([parts[d.slot] || 0, d.mod.noi]);
+    return g.noise * Object.values(parts).reduce((k, n) => k * (1 + n / 100), 1) * (1 + noi(items.filter((d) => d.type === 'ammo' && d.caliber === g.caliber).map((d) => d.noi || 0)) / 100);
+  }));
+  assert.ok(loudest > 2000 && loudest <= MAY.look.reach0.to, Math.round(loudest) + ' px');
   assert.ok(items.length <= MAY.look.gun0.to, items.length + ' items; 0 is none'); assert.ok(items.filter((d) => d.type === 'throw').length <= upTo(MAY.toss.kind));
   for (const [id, mapDef] of Object.entries(MAPS)) {
     const p = newProfile(), r = new Raid({ mapDef, inv: beginRaid(p), profile: p, seed: 1 }), m = r.map;

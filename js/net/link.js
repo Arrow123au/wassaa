@@ -12,7 +12,7 @@
 //   link.hide(true), hide(false)          the page goes to the background, and is back (or has slept): a host hands over in time
 //   link.stop()                           nothing is heard any more; what I said last stays in the room until the game leaves it
 import { clamp, angleDiff, wrapAngle } from '../core/util.js';
-import { encode, decode, near, before, TICKS, EVENT_TYPES, FOES } from './codec.js';
+import { encode, decode, near, before, TICKS, EVENT_TYPES, FOES, SILENCE } from './codec.js';
 import { Seat, LISTEN } from './seat.js';
 
 export const RATE = 12, CALM = 6, NEAR = 800;                    // messages a second; and where nobody is within 25 m (px) of each other
@@ -165,6 +165,7 @@ export class Link {
     this.due = [];                                               // what is here, but not given out yet
     this.alive = true; this.away = this.dead = false;            // am I in the raid; is my page in the background; has the room given up
     this.sent = this.said = -Infinity; this.next = now; this.echoTo = me;       // when I spoke last, and the time that stood in it
+    this.mute = null;                                            // since when the platform has refused every word of mine, though the others may still be heard
     this.stats = { sent: 0, refused: 0, broken: 0, dropped: 0, missed: 0 };
     this.off = room.onPeers((c) => this.hear(c.peers), () => { this.dead = true; });
   }
@@ -217,8 +218,10 @@ export class Link {
     if (this.sent === -Infinity) for (const k in (this.room.peers().find((p) => p.sameTab) || {}).presence) if (!(k in d)) d[k] = null;
     this.stats.sent++; this.sent = now;
     this.next = Math.max(this.next + 1 / (this.busy(o, lead) ? RATE : CALM), now + APART);
-    Promise.resolve(this.room.presence(d)).catch(() => { this.stats.refused++; });
+    this.put(d);
   }
+  /** … and since when has every word been refused (mute)? */
+  put(d) { Promise.resolve(this.room.presence(d)).then(() => { this.mute = null; }, () => { this.stats.refused++; this.mute ??= this.now; }); }
 
   /** Is anybody near enough to see exactly where I am? Or, if I move the enemies: any of us near one of them? */
   busy({ me, world }, lead) {
@@ -370,7 +373,7 @@ export class Link {
     // Whoever is dead where the last host was is dead here at once (Foe.turn). So what that host has still said of them comes at once as well, and before anybody goes on with his world.
     if (news) this.due = this.due.filter((x) => x.type !== 'died' || x.seat !== this.former || !out.push({ ...x, ago: Math.max(0, this.mates[x.seat].play.t - x.t) }));
     if (news) { this.role = role; out.push({ type: 'role', seat: seat.host, state: seat.state, ago: 0 }); }
-    if (seat.state === 'alone') { this.stop(); return out; }
+    if (seat.state === 'alone') { this.stop(); this.put(SILENCE); return out; }                 // for good: when the line is back, what I said last must not sound like a new word
     for (const m of this.others) if (m.at !== null) m.show(m.play.time(now));
     if (seat.host !== this.me && this.mates[seat.host].at !== null) for (const f of this.foes) f.show(this.mates[seat.host].play.t);
     this.showTime();

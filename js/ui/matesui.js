@@ -34,6 +34,7 @@ const table = (o) => Object.assign(Object.create(null), o);
 const FINE = { k: '', w: '' };
 const DEAD = { k: 'gone dead', w: '力尽きた' }, OUT = { k: 'gone', w: '脱出した' }, QUIT = { k: 'gone', w: '抜けた' };
 const DOWN = { k: 'down', w: '倒れた' }, SILENT = { k: 'far', w: '通信待ち' }, AWAY = { k: 'far', w: '離席中' }, PARTED = { k: 'gone', w: '通信切れ' };
+const ASIDE = { k: 'down', w: AWAY.w };                   // he lies there and has put his page away: his seconds stand still, and nobody can help him until he is back (down.js)
 const busy = (w) => ({ k: 'busy', w });
 const DOING = table({ heal: busy('手当て中'), search: busy('漁り中'), unlock: busy('解錠中'), help: busy('救助中'), radio: busy('受信中'), exit: busy('脱出中'), away: AWAY });
 /** The most important thing there is to say about him. What cannot change any more comes first. */
@@ -42,8 +43,11 @@ function stateOf(m) {
   if (a.dead) return DEAD;
   if (a.left) return a.gone === 'lost' ? PARTED : m.quit ? QUIT : OUT;
   if (aloneT) return PARTED;
-  return a.down ? DOWN : a.silent > 0 ? SILENT : a.away ? AWAY : DOING[a.doing] || FINE;
+  if (a.down) return a.away && !(a.silent > 0) ? ASIDE : DOWN;
+  return a.silent > 0 ? SILENT : a.away ? AWAY : DOING[a.doing] || FINE;
 }
+/** Why somebody who lies there cannot be helped just now: in the place of the prompt (hud.js). */
+export const whyNot = (a) => callName(a) + 'は' + (a.silent > 0 ? SILENT : AWAY).w;
 /** Nothing more is to be known of him: he is dead or out, or this page goes on alone and what it knows of the others is old. */
 const gone = (a) => aloneT > 0 || a.dead || a.left;
 const pale = (a) => !!(a.away || a.silent > 0);
@@ -53,10 +57,10 @@ const shareOf = (a) => (a.down ? downShare(a) : clamp(a.hp / (a.maxHp || 300), 0
 const restOf = (a) => clamp(Math.ceil(a.rest || 0), 0, 99);
 
 /* ------------------------------------------------------------------------------------------------ styles without garbage */
-const PX = [-300, 4200], TX = [], TY = [], METRES = [], SECS = [], LIES = [];
+const PX = [-300, 4200], TX = [], TY = [], METRES = [], SECS = [], LIES = { [DOWN.w]: [], [ASIDE.w]: [] };
 const tr = (list, axis, n) => { const i = clamp(Math.round(n), PX[0], PX[1]) - PX[0]; return list[i] || (list[i] = 'translate' + axis + '(' + (i + PX[0]) + 'px)'); };
 export const metres = (n) => METRES[n] || (METRES[n] = n + 'm');
-const secs = (n) => SECS[n] || (SECS[n] = n + '秒'), lies = (n) => LIES[n] || (LIES[n] = '<span>' + DOWN.w + '</span> <span>' + n + '秒</span>');
+const secs = (n) => SECS[n] || (SECS[n] = n + '秒'), lies = (n, { w }) => LIES[w][n] || (LIES[w][n] = '<span>' + w + '</span> <span>' + n + '秒</span>');
 const far = (p, a) => { const dx = a.x - p.x, dy = a.y - p.y; return Math.min(999, Math.round(Math.sqrt(dx * dx + dy * dy) / TILE)) || 0; };
 /** Index into the table of turns of hud.js (2° each). */
 const turn = (y, x) => (Math.round(Math.atan2(y, x) * 90 / Math.PI) + 180) % 180;
@@ -203,7 +207,7 @@ function updateRow(m, p) {
   const s = a.down ? restOf(a) : -1, late = a.down && s <= LATE && raid.helping?.to !== a;      // (while I help him his seconds stand still)
   if (s !== m.rest) {
     m.rest = s;
-    if (a.down) { m.say.innerHTML = lies(s); m.tagS.textContent = m.pinS.textContent = secs(s); m.clock.style.strokeDashoffset = (CLOCK * (1 - downShare(a))).toFixed(1); }
+    if (a.down) { m.say.innerHTML = lies(s, st); m.tagS.textContent = m.pinS.textContent = secs(s); m.clock.style.strokeDashoffset = (CLOCK * (1 - downShare(a))).toFixed(1); }
   }
   if (late !== m.late) { m.late = late; for (const e of [m.row, m.tag, m.pin]) e.classList.toggle('late', late); }
   const f = shareOf(a), q = Math.round(f * 200), low = f < LOW;
@@ -643,7 +647,7 @@ export const Mates = {
     let h = '<h4 class="hm-h mt-h"><span>仲間</span><span' + (l ? ' class="' + (l.by ? 'help' : 'down') + '"' : '') + '>' + (!l ? '自分は' + seatNo(raid.player) + '番' : l.by ? '自分は助けられている…' : '自分は倒れた　残り' + Math.ceil(l.left) + '秒') + '</span></h4>';
     for (const m of mates) {
       const st = stateOf(m);
-      h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + (st === DOWN ? lies(restOf(m.a)) : st.w) + '</span>' +
+      h += '<div class="hm-row mt-r ' + st.k + '">' + badge(m.a) + '<span class="ml-n">' + esc(callName(m.a)) + '</span><span class="ml-l">' + (st.k === 'down' ? lies(restOf(m.a), st) : st.w) + '</span>' +
         '<span class="ml-d num">' + (gone(m.a) ? '' : far(raid.player, m.a) + 'm') + '</span></div>';
     }
     return h;

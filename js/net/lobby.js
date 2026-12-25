@@ -478,7 +478,7 @@ export class Lobby {
     if (lead === me) {
       if (!others.length) { const out = crew.filter((p) => p.raid); return say(out.length ? 'back' : 'alone', out); }
       const rest = this.rest(t, crew), here = others.filter((p) => !rest.includes(p)), shut = here.filter((p) => !this.opens(p, this.map));
-      return shut.length ? say('shut', shut) : quiet(here).length ? say('quiet', quiet(here)) : idle(here).length ? say('busy', idle(here)) : rest.length ? say('rest', rest) : say('go');
+      return shut.length ? say('shut', shut) : quiet(here).length ? say('quiet', quiet(here)) : idle(here).length ? say('busy', idle(here)) : rest.length ? say('rest', rest) : say('go', crew.filter((p) => p.raid));
     }
     if (lead.m && !lead.raid && !this.opens(me, lead.m)) return say('closed', [lead]);
     if (!me.r) return say('ready');

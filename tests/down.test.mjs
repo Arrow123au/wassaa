@@ -99,6 +99,16 @@ test('when nobody can come any more', () => {
   const g = one(3); strike(g.r); Object.assign(g.mates[0], { dead: true }); Object.assign(g.mates[1], { away: true }); g.run(5); Object.assign(g.mates[1], { away: false }); g.run(1); assert.ok(g.p.down); near(g.r.lying.left, D.s - 1, 0.1);
 });
 
+test('whoever had left before I fell has not been taken away from me: when all who are still here lie there it is over, as if he had died', () => {
+  const falls = (a, b) => { const g = one(3), [x, y] = g.mates; Object.assign(x, a); strike(g.r); g.run(1); assert.ok(g.p.down); Object.assign(y, { down: true, rest: 40 }); b?.(g, x); return g; };
+  for (const a of [{ dead: true }, { left: true, gone: 'out' }, { left: true, gone: 'quit' }, { left: true, gone: 'lost' }]) { const g = falls(a); g.run(2.8); assert.ok(g.p.down, JSON.stringify(a)); g.run(0.4); assert.ok(g.p.dead, JSON.stringify(a)); g.run(3); assert.equal(g.r.result.left, true); }
+  // but if it happens while I lie there I get up, also when he had been away before and had come back
+  for (const gone of ['quit', 'lost']) {
+    const g = falls({}, (_, x) => Object.assign(x, { left: true, gone })); g.run(0.1); assert.ok(!g.p.down && !g.p.dead, gone);
+    const h = falls({ left: true, gone: 'lost' }, (o, x) => { x.left = false; o.run(0.5); Object.assign(x, { left: true, gone }); }); h.run(0.1); assert.ok(!h.p.down && !h.p.dead, gone + ', once more');
+  }
+});
+
 test('up again: what he is like then', () => {
   const { r, p, mates: [a], heard } = one(2), b = p.body;
   Object.assign(b.hp, { head: 4, belly: 0, legL: 10 }); b.frac.armL = 1; b.heavy.legL = 1; b.light.armR = 50; p.bleed = 2; p.bledBy = a;
@@ -186,6 +196,26 @@ test('over the line: trouble with it costs nobody his kit', () => {
   { const w = pages(2, { calm: true }); beside(w); fall(w, 1); w.run(1); w.pages[0].raid.end('mia'); assert.ok(w.until(() => up(w, 1), 20) !== null, 'he leaves through the menu'); }
   { const w = pages(3, { calm: true }); beside(w); fall(w, 1); w.run(2); w.pages[0].co.hide(true); w.pages[0].on = false; w.run(6); assert.ok(w.pages[1].raid.player.down, 'the third is still there'); near(downLeft(w.pages[1].raid), D.s - 8, 1);
     assert.notEqual(w.pages[1].raid.world === 'own', w.pages[2].raid.world === 'own', 'and one of the two leads'); w.pages[2].input.press('interact'); assert.ok(w.until(() => up(w, 1), 8) !== null); }
+});
+
+test('over the line: the room takes none of my words, so nobody sees me lie there: the time stands still, and I get up by myself. Nobody goes on alone for it, nor stays lost', async () => {
+  for (const n of [2, 3]) {
+    const w = pages(n, { calm: true }), b = w.pages[1], { presence } = b.room, slowly = async (s) => { for (let i = 0; i < s * 2; i++) { w.run(0.5); await new Promise((r) => { setTimeout(r, 0); }); } };      // (what a room answers comes between two frames)
+    beside(w); b.room.presence = () => Promise.reject(new Error('a test: not now')); await slowly(4); assert.equal(b.raid.line.mute, true); fall(w, 1); assert.ok(b.raid.player.down); await slowly(6);
+    assert.ok(b.raid.player.down); assert.ok(downLeft(b.raid) > D.s - 2, 'nobody can come: ' + downLeft(b.raid)); await slowly(8); assert.ok(!b.raid.player.down && !b.raid.player.dead, n + ' people');
+    assert.ok(w.told(0).includes('lost 1') && !w.told(0).includes('down 1') && b.raid.line.state === 'ok' && !b.co.alone);
+    b.room.presence = presence; await slowly(3); assert.equal(b.raid.line.mute, false); assert.ok(w.told(0).includes('found 1') && !w.mate(0, 1).left && !w.mate(0, 1).silent); assert.ok(w.pages.every((p) => !p.co.alone));
+    fall(w, 1); await slowly(4); assert.ok(b.raid.player.down && downLeft(b.raid) < D.s - 3 && w.mate(0, 1).down, 'and now it runs');
+  }
+});
+
+test('over the line: one of three has gone long before, by the menu or because he has closed his page: when the last of the others falls both of them are dead', () => {
+  for (const how of ['menu', 'closed']) {
+    const w = pages(3, { calm: true }), [a, b, c] = w.pages; w.run(1.5);
+    if (how === 'menu') { w.page = c; c.raid.end('mia'); w.page = null; w.run(3); } else { c.co.hide(true); c.room.leave(); c.on = false; w.run(125); }
+    assert.ok(a.raid.party[2].left && b.raid.party[2].left, how); fall(w, 0); w.run(4); assert.ok(a.raid.player.down); fall(w, 1); w.run(1); assert.ok(b.raid.player.down, 'the other one may have been helped up a moment ago'); w.run(3.2);
+    assert.deepEqual([a.raid.player.dead, b.raid.player.dead, ...[a, b].map((p) => p.raid.stats.downs)], [true, true, 1, 1], how);
+  }
 });
 
 test('over the line: when all of them are down, dead or out', () => {

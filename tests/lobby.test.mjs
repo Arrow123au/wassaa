@@ -469,6 +469,7 @@ both('two go on while the third still walks', async (o) => {
   await allReady(t); a.lobby.go(); await t.run(3000);
   a.home(); b.home(); await t.run(2500);
   b.lobby.ready(true); await t.run(500);
+  assert.deepEqual(a.view().step, { what: 'go', who: ['Np2'] }, 'they may go, and he who gives the word hears who is not back yet');
   assert.equal(a.lobby.go(), true); await t.run(1500);
   assert.deepEqual([states(t.pages), sameRaid([a, b], 1).seats, c.raids.length], [['raid', 'raid', 'raid'], ['p0', 'p1'], 1]);
   c.home(); await t.run(2500);
@@ -477,6 +478,7 @@ both('two go on while the third still walks', async (o) => {
   assert.deepEqual([c.lobby.state, c.raids.length], ['room', 1], 'whoever was not asked does not run after them');
   a.home(); b.home(); await t.run(2500);
   assert.deepEqual(lead(t.pages), Array(3).fill('Np0'));
+  b.lobby.ready(true); c.lobby.ready(true); await t.run(500); assert.deepEqual(a.view().step, { what: 'go', who: [] }, 'now all of them are here');
 });
 
 both('another world on one page: nobody starts, and all are told whose it is', async (o) => {

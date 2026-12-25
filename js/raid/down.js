@@ -3,7 +3,7 @@
 // page, as everything that is done to him; the others know from his state (ME.life 'down', ME.rest) that he lies there and for how long.
 //   raid.lying     null, or while I lie there { left: s, lain: s so far, by: who is helping me now, near: who is at work beside me, whomever he helps,
 //                  work: [s that the one in this seat has been at it], mine: [is it me whom he helps, as far as can be told: 2 surely, 1 probably, 0 no], seen: s in which my time
-//                  has stood still because of that, none: s without anybody who could come, lost: s in which all of them lie there, killer,
+//                  has stood still because of that, here: [has the one in this seat been in the raid while I lay there], none: s without anybody who could come, lost: s in which all of them lie there, killer,
 //                  over: it is, for good }
 //   raid.helping   null, or while I help { to: whom, t, total }
 //   mate.raised    s that I still wait for him to stand up: my part is done, but his page has the last word
@@ -56,7 +56,7 @@ export function goDown(raid, killer) {
   stopHelp(raid); stopUnlock(raid); raid.closeLoot();
   p.down = true; p.mercy = 0;
   raid.stats.downs++;
-  raid.lying = { left: D.s, lain: 0, by: null, near: null, work: raid.party.map(() => 0), mine: [], seen: 0, none: 0, lost: 0, killer };
+  raid.lying = { left: D.s, lain: 0, by: null, near: null, work: raid.party.map(() => 0), mine: [], here: raid.party.map((a) => !a.left), seen: 0, none: 0, lost: 0, killer };
   emit('down', { a: p, killer });
   return true;
 }
@@ -115,6 +115,7 @@ function lie(raid, dt) {
   l.lain += dt; l.by = l.near = null;
   for (const a of raid.party) {
     const n = a.seat;
+    if (!a.left) l.here[n] = true;
     if (busy(a, 'help') && !a.silent && dist2(a.x, a.y, p.x, p.y) < BESIDE * BESIDE) {
       l.near ||= a;                                                                   // (whomever he helps: I may be wrong, and it is about seconds)
       if (!work[n] || !mine[n]) mine[n] = whose(raid, a);
@@ -126,13 +127,13 @@ function lie(raid, dt) {
     }
   }
   if (l.near) { l.seen += dt; l.none = l.lost = 0; return; }                            // as long as somebody works on me it does not end
-  if (raid.party.some(canCome)) {
+  if (!raid.line?.mute && raid.party.some(canCome)) {                                 // (none of my words gets out: they do not know that I lie here)
     l.none = l.lost = 0; l.left -= dt;
     if (l.left <= 0) die(raid);
     return;
   }
-  // Nobody can come now. Is it the line, or are they all dead, down or out?
-  if (!raid.party.some(gone)) {
+  // Nobody can come now. Is it the line, or are they all dead, down or out? (Whoever had left before I fell is out: nothing has taken him away from me while I lay here.)
+  if (!raid.party.some((a) => gone(a) && l.here[a.seat])) {
     l.lost += dt;
     if (l.lost > LATE || !perhaps(raid)) die(raid, true);
     return;
@@ -154,6 +155,13 @@ export function helpTarget(raid) {
     if (d < RAID.interactRange && (!best || d < best.d) && raid.los(p.x, p.y, a.x, a.y)) best = { type: 'help', obj: a, d, label: a.name + 'を助け起こす' };
   }
   return best;
+}
+
+/** … or does somebody lie here whom nobody can help just now, because he has put his page away or nothing is heard of him? The HUD says so where the button would be. */
+export function asleepHere(raid) {
+  const p = raid.player;
+  if (!raid.helping) for (const a of raid.party) if (a.remote && lying(a) && !a.dead && !a.left && !lies(a) && reach(p, a) < RAID.interactRange && raid.los(p.x, p.y, a.x, a.y)) return a;
+  return null;
 }
 
 /** I begin to help him, or stop. */

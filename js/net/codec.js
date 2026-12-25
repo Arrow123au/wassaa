@@ -90,9 +90,10 @@ export const ME = record({
   life: word(2, 'up', 'down', 'dead', 'out'), act: word(4, '', 'reload', 'heal', 'throw', 'search', 'unlock', 'help', 'radio', 'exit', 'away'),
   gun: num(2), lamp: num(2), laser: flag, bleed: flag, exit, rest: num(6),       // lamp: 0 off, else its strength; rest: s that he can still lie there (life 'down')
 });
-/** `l`: what I look like, and how well others hear and see me. Items are numbers up to 8,191; 0 is none, so the caller counts from 1. */
+/** `l`: what I look like, and how well others hear me. Items are numbers up to 8,191; 0 is none, so the caller counts from 1.
+ *  reach: px from which a shot of this gun is heard, with its parts and the round that is in it (the loudest there is: 2,822). */
 export const LOOK = record({
-  gun0: num(13), gun1: num(13), quiet0: flag, quiet1: flag, armor: num(3), helmet: num(3), pack: num(2), skill: num(2), loud: num(5, 0.05), seen: num(5, 0.05),
+  gun0: num(13), gun1: num(13), quiet0: flag, quiet1: flag, reach0: num(7, 24), reach1: num(7, 24), armor: num(3), helmet: num(3), pack: num(2), skill: num(2), loud: num(5, 0.05),
 });
 /** `f`: whose world I follow, and its term (seat.js). A host who leaves names the next one here. raid: which one of this room's, so that nothing
  *  of the last raid gets into the next. */
@@ -117,7 +118,7 @@ const TYPES = Object.entries({
   hit: { foe: must(foe), dmg: num(12, 0.5), part: num(3), flags: num(3) },
   door: { n: num(3), open: flag },
   switch: { n: num(2) },
-  pay: { exit: must(exit) },
+  pay: { exit: must(exit), own: flag },                                          // own: he has paid for it himself, and does not only say once more that it is open
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes
   box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
   died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), ...place },   // with the place, so that he lies at the same spot on every page
@@ -135,6 +136,7 @@ export const EVENT_TYPES = TYPES.map((r) => r.type);
  *  the raid. foes and later: see packWorld. The limits are those of the widest maps: 8 doors, 4 switches, 9 exits, 64 locks. */
 const WORLD = record({
   t: clock(18), count: num(8), later: num(8), doors: row(8, flag), switches: row(4, flag), exits: row(EXITS, num(2)), locks: row(64, flag),
+  until: row(4, num(7, 0.5)),                                    // s until that is there which each of the panels has called, 0: nothing is on its way
   supply: num(4), sx: num(8), sy: num(8), tide: num(2), signal: num(3), signalT: num(7), wave: num(8),        // wave: s until the next ones come in
 });
 const FOE = record({
@@ -287,6 +289,8 @@ export function encode(o) {
   d.e = packEvents(o.events, left);
   return d;
 }
+/** Nothing of all that any more: the last word of a page that nobody shall hear from again. */
+export const SILENCE = { p: null, l: null, f: null, n: null, a: null, s: null, e: null, w: null };
 /** And back. Whatever is missing or broken is null. */
 export function decode(d) {
   const { p, l, f, n, a, s, e, w } = d && typeof d === 'object' ? d : {};

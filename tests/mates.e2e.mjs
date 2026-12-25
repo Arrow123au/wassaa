@@ -96,7 +96,7 @@ async function all(page, size) {
     && Math.abs(q[0].bar - 0.5) < 0.01 && !q[0].low && Math.abs(q[1].bar - 0.2) < 0.01 && q[1].low && q.every((e) => !e.says), q);
   // every state, for every seat; the gravest counts, and a word nobody knows says nothing
   const STATES = [[{ doing: 'heal' }, '手当て中'], [{ doing: 'search' }, '漁り中'], [{ doing: 'unlock' }, '解錠中'], [{ doing: 'help' }, '救助中'], [{ doing: 'radio' }, '受信中'], [{ doing: 'exit' }, '脱出中'], [{ doing: 'away' }, '離席中'], [{ away: true }, '離席中'], [{ silent: 3 }, '通信待ち'],
-    [{ down: true, hp: 0, rest: 26 }, '倒れた 26秒'], [{ doing: 'reload' }, ''], [{ doing: 'throw' }, ''], [{ doing: 'constructor' }, ''], [{ doing: 7 }, ''], [{ away: true, silent: 5, doing: 'heal' }, '通信待ち'], [{ down: true, silent: 5, away: true, doing: 'heal', rest: 6.2 }, '倒れた 7秒'], [{ left: true, down: true }, '脱出した'], [{ dead: true, left: true, silent: 9 }, '力尽きた']];
+    [{ down: true, hp: 0, rest: 26 }, '倒れた 26秒'], [{ down: true, away: true, hp: 0, rest: 44 }, '離席中 44秒'], [{ doing: 'reload' }, ''], [{ doing: 'throw' }, ''], [{ doing: 'constructor' }, ''], [{ doing: 7 }, ''], [{ away: true, silent: 5, doing: 'heal' }, '通信待ち'], [{ down: true, silent: 5, away: true, doing: 'heal', rest: 6.2 }, '倒れた 7秒'], [{ left: true, down: true }, '脱出した'], [{ dead: true, left: true, silent: 9 }, '力尽きた']];
   const wrong = await run((STATES) => {
     const T = window.__t, out = [];
     for (let i = 0; i < 3; i++) for (const [set, word] of STATES) {

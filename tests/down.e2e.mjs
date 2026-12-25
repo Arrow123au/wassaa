@@ -28,11 +28,16 @@ const browser = await chromium.launch(), errors = [], pages = [];
 /** The channel of the stand-in for the room goes through this process: each of them has a browser context, and with that a save, of his own. */
 const JOIN = `(() => { const l = [], B = window.BroadcastChannel; window.__hear = (m) => { for (const f of l) f({ data: m }); };
   window.BroadcastChannel = function (n) { return n === 'fakeroom' ? { postMessage: (m) => window.__post(m), addEventListener: (t, f) => l.push(f) } : new B(n); }; })();`;
+/** A phone that is put away: its page has no frames any more until it is back. */
+const SLEEP = `(() => {
+  const raf = window.requestAnimationFrame.bind(window), hide = (v) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); }; let held = null;
+  window.requestAnimationFrame = (f) => (held ? (held.push(f), 0) : raf(f)); window.__away = () => { hide(true); held = []; }; window.__back = () => { const l = held; held = null; hide(false); l.forEach(raf); };
+})();`;
 async function open(name, o) {
   const ctx = await browser.newContext(o), p = await ctx.newPage(); p.setDefaultTimeout(15000);
   p.on('pageerror', (e) => errors.push(name + ': ' + e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(name + ': ' + m.text()); });
   await ctx.exposeBinding('__post', (from, m) => { for (const q of pages) if (q !== p) q.evaluate((m) => window.__hear?.(m), m).catch(() => {}); });
-  await ctx.addInitScript({ content: JOIN + inBrowser({ latency: 90, jitter: 15 }) });
+  await ctx.addInitScript({ content: SLEEP + JOIN + inBrowser({ latency: 90, jitter: 15 }) });
   await p.goto(ORIGIN + '/index.html?dev=1&scene=hub', { waitUntil: 'load' });
   await p.waitForFunction(() => window.__fogBooted === true && window.__fog.G.screen === 'hub');
   pages.push(p);
@@ -126,7 +131,13 @@ await stick(0.5); await wait(b, () => window.__fog.Input.state.pad); await stick
 await fall(a); await sees(b); if (!(await reach(b, true))) await stick(-1); await reach(b); await stick(0); await rest(300); B = await now(b); const sign = await b.evaluate(() => !!document.querySelector('.hud-prompt .pg, .hud-prompt .pgs svg')); await shots('pad');
 await key(0); const started = await helped(a); A = await now(a); await stick(1); const off = await helped(a, false); await rest(500); await stick(0); const A3 = await now(a); B = await now(b);
 check(sign && started && off && !B.helping && B.told.includes('help cancel') && A3.left < A.left && /仲間を待つ/.test(A3.card), 'with the controller: ✕ begins, walking away ends it, and his time goes on', [sign, started, off, A.left, A3.left, A3.card]);
-await stick(-1); await reach(b); await stick(0); await rest(200); await key(0); const twice = await lies(a, false); await line(a, '次に倒れたら、もう助からない'); A = await now(a);
+// his phone rings: it goes away while he is being helped. Nobody can do anything for him then, and that is said where the button was; his time stands still
+await stick(-1); await reach(b); await stick(0); await rest(200); await key(0); const again = await helped(a); await a.evaluate(() => window.__away()); const parted = await wait(b, () => !window.__fog.G.raid.helping && /離席中/.test(document.querySelector('.mt-row').innerText)); await rest(400);
+const C = await now(b), note = await b.evaluate(() => [document.querySelector('.hud-prompt').classList.contains('note'), getComputedStyle(document.querySelector('.hp-key')).display]); await shots('put-away'); await key(0); await rest(1400); const C2 = await now(b);
+check(again && parted && C.prompt === 'ミナトは離席中' && note.join() === 'true,none' && !C.target && /^1 ミナト 離席中 \d+秒 \dm$/.test(C.row) && C2.row === C.row && !C2.helping && C2.told.length === C.told.length, 'his phone is put away while he is being helped: the help ends, and beside him stands why it cannot go on; a press does nothing, and his time stands still', [again, parted, C.prompt, note, C.row, C2.row]);
+await a.evaluate(() => window.__back()); const back = await reach(b) && await wait(b, () => /倒れた/.test(document.querySelector('.mt-row').innerText)); await rest(200); B = await now(b); A = await now(a); await shots('taken-up-again');
+check(back && B.prompt === 'ミナトを助け起こす' && !(await b.evaluate(() => document.querySelector('.hud-prompt').classList.contains('note'))) && A.down && A.left > A3.left - 6, 'he is back: he can be helped again', [back, B.prompt, A3.left, A.left]);
+await key(0); const twice = await lies(a, false); await line(a, '次に倒れたら、もう助からない'); A = await now(a);
 check(twice && !A.dead && A.lines.includes('次に倒れたら、もう助からない'), 'the second time he is told that it was the last one', [twice, A.lines]);
 await sees(b, false);
 

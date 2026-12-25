@@ -194,6 +194,8 @@ const touches = (raid, a, by) => counts(a) && !(raid.trial && (a.kind === 'playe
  */
 const meets = (raid, a, by) => raid.co && raid.world === 'shown' && by === raid.player && a.kind === 'ai' && counts(a);
 const ASTRAY = 8 * T;             // px
+/** Will something of mine go off near him that is still in the air here, or lies there? Where the enemies are thought for it may have gone off already. */
+export const nearing = (raid, a) => raid.thrown.some((g) => g.by === raid.player && dist2(g.tx, g.ty, a.x, a.y) < ((g.d.rad || 4) * T + ASTRAY) ** 2);
 function met(raid, a, n) { a.lastHit = { zone: 'torso', cls: 'throw', m: 0 }; raid.stats.dmgDealt += Math.min(n, a.hp); }
 
 /** Splinters: the nearer, the more of them, and the harder they hit. */

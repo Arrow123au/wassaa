@@ -11,7 +11,7 @@ import { clamp } from '../core/util.js';
 import { ITEMS } from '../data/items.js';
 import { MAPS } from '../data/maps.js';
 import { settleBody } from '../game/care.js';
-import { gunDef, partFits } from '../game/gun.js';
+import { gunDef, partFits, shotReach } from '../game/gun.js';
 import { def, newItem } from '../game/itemutil.js';
 import { slotAccepts } from '../game/profile.js';
 import { FX_CAP } from '../raid/body.js';
@@ -35,6 +35,8 @@ const DRIFT = 0.1, APART = 2, BEHIND = 0.5;                      // a clock runs
 const STALE = 0.6;                                               // s without news of the host: where his clock stands nobody knows
 const VOLLEY = 0.5, BYGONE = 2;                                  // s: so long ago, a shot is not played any more; a throw or a noise neither
 const REACH = 64;                                                // px: a throw begins at most 2 m from the one who throws
+const HASTE = 0.8, HOLD = 0.1;                                   // s that a throw of his is farther on its way at most, where the enemies are thought for: something of its flight is always to be seen. And s that it is held back there: that it has
+                                                                 // killed somebody he shall not hear before it goes off where he is, or that kill has no mark (raid/throw.js blast)
 const AHEAD = 20, BACK = 60;                                     // s that a host's clock may be ahead of what the watch says, for his page may have begun before mine; and by which it may set mine back, all in all
 const NAP = 2000;                                                // ms of the day between two frames: the page has slept, even if nobody has said so
 const WARM = 24;                                                 // messages, two seconds: the first pictures of a raid take long to draw, on his page and on mine, and what he says meanwhile comes late
@@ -78,6 +80,7 @@ function actOf(raid) {
 }
 const lifeOf = (raid) => (raid.player.dead ? 'dead' : raid.result ? 'out' : raid.player.down ? 'down' : 'up');
 const silenced = (w) => !!w && !!gunDef(w).sup;
+const reachOf = (w) => (w ? shotReach(gunDef(w), w.ld?.a ? def(w.ld.a) : null) : 0);
 
 // ------------------------------------------------------------------ what comes in
 const SILENCERS = Object.values(ITEMS).filter((d) => d.type === 'part' && d.sup);
@@ -115,7 +118,7 @@ export class CoRaid {
     this.back = 0; this.fired = false;                           // s by which my clock has been set back; have I shot yet
     this.cuts = 0; this.torn = false; this.rtts = []; this.timed = -Infinity;                 // how often my own line was gone, and has it cost me the others; ms there and back, once a second
     raid.world = me === 0 ? 'own' : 'shown';
-    raid.line = { state: 'ok', rtt: 0, trial: raid.trial, hears: (a, on) => this.hears(a, on) };
+    raid.line = { state: 'ok', mute: false, rtt: 0, trial: raid.trial, hears: (a, on) => this.hears(a, on) };
     this.link = new Link({ room, clock, seats, me, raid: go.raid, size: [raid.map.pxW, raid.map.pxH], say: (lead) => this.say(lead) });
     try { this.begin({ seats, me, names, now }); } catch (e) { this.stop(); throw e; }       // else what listens would go on for ever
   }
@@ -129,7 +132,7 @@ export class CoRaid {
       on('help', (e) => { if (e.phase === 'done' && raid.party[e.to?.seat] === e.to) this.link.tell('help', { who: e.to.seat }); }),
       on('call', (e) => { if (e.a === raid.player) this.link.tell('call', { kind: e.kind, x: e.x, y: e.y }); })];
     const { link } = this;
-    this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, me });
+    this.world = new World(raid, { tell: (type, o) => link.tell(type, o), foeShoot: (o) => link.foeShoot(o), leads: () => link.seat.leads, late: () => this.late(), me });
     if (raid.world === 'shown') this.world.follow();
   }
 
@@ -149,8 +152,8 @@ export class CoRaid {
         gun: p.wi, lamp: p.lamp, laser: p.laser, bleed: p.bleed > 0, exit: ex ? raid.extracts.indexOf(ex) : null, rest: Math.ceil(downLeft(raid)),
       },
       look: {
-        gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
-        skill: Math.max(0, SKILL.indexOf(p.aiSkill)), loud: p.footfall(handTrait(p, p.weaponDef())), seen: 1,
+        gun0: numberOf(one), gun1: numberOf(two), quiet0: silenced(one), quiet1: silenced(two), reach0: reachOf(one), reach1: reachOf(two), armor: p.armorTier, helmet: p.helmetTier, pack: p.packSize,
+        skill: Math.max(0, SKILL.indexOf(p.aiSkill)), loud: p.footfall(handTrait(p, p.weaponDef())),
       },
       name: this.name, world: lead ? packWorld(raid) : null,
     };
@@ -168,6 +171,14 @@ export class CoRaid {
     const now = this.clock(), day = this.date(), { was } = this;
     this.was = { now, day };
     return this.due += Math.max(0, now - was.now, slept ? (day - was.day) / 1000 : 0);
+  }
+
+  /** How late it is for him who leads: as he says, if I hear him. Is he silent, or is what I hear of him old because my page has slept, then as I have counted it myself since;
+   *  and that is what counts while I lead. The clock of my own raid is set only after this (follow), so it may still be wrong. */
+  late() {
+    const { raid, link } = this, { seat, raidTime: t } = link, due = this.time();
+    if (seat.leads || t === null) return due - raid.t > BEHIND ? due : raid.t;
+    return t > due || (seat.state === 'follow' && due - t < APART && link.now - link.mates[seat.host].heard < STALE) ? t : due;
   }
 
   /** Am I the only one left, whether the others are gone or my line is? */
@@ -197,6 +208,7 @@ export class CoRaid {
       this.world.show(link, dt);
     }
     this.follow(now);
+    raid.line.mute = link.mute !== null && now - link.mute > SILENT;
     this.measure(now);
     this.before = now; this.day = this.date();
   }
@@ -316,7 +328,7 @@ export class CoRaid {
   /** What he wears: guns are real ones, of the rest only what can be seen of it is known. */
   dress(o) {
     const { a } = o, l = o.look = o.m.look, guns = [l.gun0, l.gun1, l.quiet0, l.quiet1].join();
-    a.loud = l.loud; a.aiSkill = SKILL[l.skill] || 1;
+    a.loud = l.loud; a.reach = [l.reach0, l.reach1]; a.aiSkill = SKILL[l.skill] || 1;
     if (guns === o.guns) return;
     o.guns = guns;
     a.inv.primary = gunFrom('primary', l.gun0, l.quiet0); a.inv.secondary = gunFrom('secondary', l.gun1, l.quiet1);
@@ -339,7 +351,10 @@ export class CoRaid {
     // Places cross the line in whole px, so what just passes a corner on his page may meet it on mine: a way one px beside it will do as well.
     const l = Math.hypot(tx - x, ty - y) || 1, u = (y - ty) / l, v = (tx - x) / l, [to, ...beside] = [0, 1, -1].map((k) => landing(this.raid, { x: x + u * k, y: y + v * k, fit: ARM }, d, tx + u * k, ty + v * k)), far = (p) => Math.hypot(p.x - x, p.y - y);
     for (const p of beside) if (far(p) > far(to) + 2) Object.assign(to, p);
-    if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago)) o.spent = o.m.state;
+    // He has aimed at what he saw, and that was late already; and I see him throw later still. Where the enemies are thought for it makes up for both, or it would come down
+    // behind whoever walks. So it goes off in the moment that he has seen, and among those whom he has seen there: as with his shots, which only his own page decides.
+    const ahead = this.raid.world === 'own' ? Math.max(0, Math.min(HASTE, 2 * (o.m.delay || 0) - HOLD)) : 0;
+    if (showThrow(this.raid, a, { id, x, y, tx: to.x, ty: to.y, fuse: Math.min(fuse, d.fuse || 0.1) }, ago + ahead)) o.spent = o.m.state;
   }
 
   /** What he calls out, also from the ground. link.js counts by the times he gives himself; here one a second is all that anybody gets to hear of him, and what the line had held up follows in turn. */

@@ -129,6 +129,7 @@ function beat() {
   lobby.allow(openMaps());
   lobby.tick();
   if (lobby.state !== 'raid') {
+    if (!G.profile.stats.raids) { aside(); stop(); return; }    // the save begins anew (初期化): his first raid is one of his own (coopRow)
     // While he reads the page of the result the room waits for him. Anywhere else but in the hub he is in a raid of his own, and nothing may lie over that
     if (!hub && G.screen !== 'result' && t - landed > LAND) { aside(); stop(); return; }
     if (hub && !s && !put && !held && !modalOpen()) raise();
@@ -206,8 +207,11 @@ function press(b, sheet, e) {
   if (leaving) s.root.querySelector('[data-act="stay"]').focus({ preventScroll: true });     // as in every question that cannot be taken back (dialog.js): the ring would lie on the red one
 }
 
-/** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it. */
-function codeIn(text) { const t = text.normalize('NFKC').toUpperCase(), l = t.match(/[A-Z]\d[A-Z]{2}/g); return l ? l.at(-1) : t.replace(/[\s-]/g, ''); }
+/** What was typed, in wide letters or small ones; or the whole invitation, as a phone pastes it: its last words are 「コード」 and the code. The link to the game may stand beside it, and an address is full of what looks like one. */
+function codeIn(text) {
+  const t = text.normalize('NFKC').toUpperCase(), l = t.replace(/HTTPS?:\/\/[!-~]+/g, ' ').match(/[A-Z]\d[A-Z]{2}/g);
+  return /コード\s*([A-Z]\d[A-Z]{2})/.exec(t)?.[1] || (l ? l.at(-1) : t.replace(/[\s-]/g, ''));
+}
 /**
  * The call sign is what the player types here and nothing else: never the name of an account. It belongs to this device; where nothing is kept, the one
  * that came with the save counts. It makes no save of its own but goes along with the next one: with a name on each of his two devices, both open at
@@ -253,7 +257,7 @@ const STEP = {
   line: ['clock', () => 'つなぎ直している…'], maker: ['clock', () => 'まとめ役を|決めている…'], asking: ['clock', () => '全員の地図を|合わせている…'], check: ['clock', () => '出撃できるか|確かめている…'],
   alone: ['clock', () => '仲間を待っている。|コードを伝えて、|入ってもらう'], back: ['clock', (w) => w + 'が|戻るのを|待っている'], quiet: ['clock', (w) => w + 'の|返事を|待っている'],
   busy: ['clock', (w) => w + 'の|準備を|待っている'], signal: ['clock', (w) => w + 'の|合図を|待っている'], ready: ['deploy', () => '用意ができたら|「準備よし」を押す'],
-  go: ['check', () => '全員の準備ができた。|出撃できる'], rest: ['clock', (w) => w + 'を|待っている。|待たずに出撃もできる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
+  go: ['check', (w) => (w ? w + 'は|まだレイド中。|待たずに出撃もできる' : '全員の準備ができた。|出撃できる')], rest: ['clock', (w) => w + 'を|待っている。|待たずに出撃もできる'], shut: ['warn', (w) => 'この行き先には、|' + w + 'が|まだ行けない。|行き先を変える'], closed: ['warn', (w) => 'この行き先には|まだ行けない。|' + w + 'に|変えてもらう'],
 };
 /** What has gone wrong last. lead: only the maker can give the signal once more, all the others wait for it; v: what the room is for now */
 const NOTE = {

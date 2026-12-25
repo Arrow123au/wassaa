@@ -23,6 +23,7 @@ import { CALIBER_NAMES } from '../data/items.js';
 import { BODY, PARTS, FX_NAMES } from '../raid/body.js';
 import { healPick } from '../raid/player.js';
 import { carriedThrows, throwPick } from '../raid/throw.js';
+import { asleepHere } from '../raid/down.js';
 import { isLocked, lockWay, opens } from '../raid/lock.js';
 import { earshot } from '../raid/deeds.js';
 import { LOCK_BY_ID } from '../data/locks.js';
@@ -39,7 +40,7 @@ import { tx as textHTML, ph as phrase, nm as nameHTML } from './dialog.js';
 import { sign, signed } from './padglyph.js';
 import { Keys } from '../core/keys.js';
 import { drawSign, signNo } from './pingmarks.js';
-import { callName, Mates, NOBODY } from './matesui.js';
+import { callName, Mates, NOBODY, whyNot } from './matesui.js';
 import { Down } from './downui.js';
 import { Calls } from './callui.js';
 
@@ -245,6 +246,7 @@ let exOn = false, exN = -1, exProg = -1, exName = null;
 let msgT = 0, msgOn = false;
 let endKind = null;
 let dVig = -1, dSup = -1, dTideV = -1, dHurt = -1, dHaz = -1;
+let napper = null;                                   // who lies beside me and cannot be helped just now, and why: there is no button, and that has to be said
 let promptTxt = null, promptOn = null, promptLow = null, promptOne = null, promptThru = null, promptAway = false, promptHush = false;
 const FL_W = 31, FL_H = 12;                     // half size of the flare marker (matches the CSS)
 let flOn = false, flX = -1, flY = -1, flRot = -1, flDist = -1, flSide = 1;
@@ -1444,7 +1446,8 @@ function updateButtons(raid, p) {
   const playing = raid.state === 'play' && !p.dead && !p.down;
   const t = playing ? raid.interactTarget : null, work = playing ? raid.unlocking || raid.helping : null, help = !!t && t.type === 'help';
   if ((t ? t.obj : null) !== iObj) lookAtTarget();
-  if (downs) roomFor(help ? t.obj : null, p);
+  napper = downs && playing && !t && !work ? asleepHere(raid) : null;
+  if (downs) roomFor(help ? t.obj : napper, p);
   B_INT.visible = !!t || !!work;
   let label = null;
   if (work) label = '中止';
@@ -1457,9 +1460,9 @@ function updateButtons(raid, p) {
   B_INT.highlight = help && !work;
   // full contextual label beside the button (or above the weapon card without touch controls)
   if (t && introOn && introT > 0.6 && raid.movedFromStart(24)) endIntro(false);   // walked up to something; a start beside a crate is no reason
-  const txt = t && !work ? t.label : null;
+  const txt = t && !work ? t.label : napper ? whyNot(napper) : null;
   if (txt !== promptTxt) {
-    promptTxt = txt; promptAway = promptHush = false;
+    promptTxt = txt; promptAway = promptHush = false; E.prompt.classList.toggle('note', !!napper);
     if (txt) { promptWords(txt); setText(E.promptT, PW.what); setText(E.promptC, PW.cost); E.prompt.classList.toggle('loud', !!iWay && iWay.way === 'force'); E.prompt.classList.toggle('care', help); }
   }
   let pOn = !!txt && !promptBlocked(txt);
@@ -1475,7 +1478,7 @@ function updateButtons(raid, p) {
   if (help && msgOn && !pOn) msgT = 0;
   if ((help && exOn) !== helpUp) { helpUp = !helpUp; LY.w = -1; }
   // upright, and without touch controls, there is no other place for them: while he stands there they let him through
-  const thru = pOn && standsAt(raid.player, PR.x0, PR.y0, PR.x1, PR.y1, promptThru ? 16 : 12);
+  const m = promptThru ? 16 : 12, thru = pOn && (standsAt(raid.player, PR.x0, PR.y0, PR.x1, PR.y1, m) || (!!napper && standsAt(napper, PR.x0, PR.y0, PR.x1, PR.y1, m)));
   if (thru !== promptThru) { promptThru = thru; E.prompt.classList.toggle('thru', thru); }
 
   // treatment: what would be used, how many are left, why, and how urgent it is
@@ -2856,7 +2859,7 @@ function resetCaches() {
   pick = pickImg = thr = thrNext = thrImg = thrNextImg = thrId = iObj = iWay = iImg = null; pickUses = 0; B_SWAP.img = null; B_SWAP.tone = '';
   lkOn = helpUp = false; careY = 1e9; lkProg = lkSec = -1; lkWay = '';
   exOn = false; exN = -1; exProg = -1; exName = null; msgT = 0; msgOn = false;
-  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = null; promptOn = promptLow = promptOne = promptThru = null; promptAway = promptHush = false;
+  endKind = null; dVig = dSup = dTideV = dHurt = dHaz = -1; promptTxt = napper = null; promptOn = promptLow = promptOne = promptThru = null; promptAway = promptHush = false;
   flOn = false; flX = flY = flRot = flDist = -1;
   slowT = 0; exInfo = null; nMeds = 0; nAmmo = 0; cntCal = null;
   colH = 0; colN = 0; LZ.colTopCur = LY.w = -1;   // LY: lay out anew as soon as the screen has a size, even if it is that of the last raid

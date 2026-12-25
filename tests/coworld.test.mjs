@@ -98,6 +98,7 @@ function apart(h, q, loot = true) {
   const [a, b] = [packWorld(h.raid), packWorld(q.raid)], out = [], eq = (what, x, y, ok = JSON.stringify(x) === JSON.stringify(y)) => { if (!ok) out.push(`${what}: ${JSON.stringify(x)} / ${JSON.stringify(y)}`); };
   for (const w of [a, b]) w.later = w.later.map((k, i) => w.foes[w.foes.length - w.later.length + i] && k);        // (who has left has been anybody)
   for (const k of ['doors', 'switches', 'exits', 'locks', 'sx', 'sy', 'signal', 'later']) eq(k, a[k], b[k]);
+  eq('until', a.until, b.until, a.until.every((s, i) => !s === !b.until[i] && Math.abs(s - b.until[i]) < 2));      // (he has stood still for a moment, halt)
   eq('supply', a.supply, b.supply, !a.supply === !b.supply && Math.abs(a.supply - b.supply) < 2); eq('signalT', a.signalT, b.signalT, Math.abs(a.signalT - b.signalT) < 4);
   eq('foes', a.foes.length, b.foes.length);
   a.foes.forEach((x, i) => {
@@ -322,15 +323,20 @@ test('whoever has slept hears where all of them lie, however many have died mean
 });
 
 test('two pay the same toll before either has heard of the other: whoever sits higher has his back, once, and nobody else anything', () => {
-  const left = ({ seat = 1, from = 0, ago = 0, after = 0, mine = true, near = true, twice = false } = {}) => {
+  const left = ({ seat = 1, from = 0, ago = 0, after = 0, mine = true, near = true, twice = false, own = true } = {}) => {
     const g = guest('port', { seat }), { raid } = g, n = raid.extracts.findIndex((e) => e.kind === 'paid'), ex = raid.extracts[n], said = []; on('toast', (e) => said.push(e.msg));
     raid.profile.credits = 50000; Object.assign(raid.player, { x: ex.x + 10, y: ex.y + 10 }); g.near(from, { x: ex.x - (near ? 0 : 900), y: ex.y }); g.say();
     if (mine) { raid.updateInteract(); assert.equal(raid.interactTarget.type, 'pay'); assert.ok(raid.interact()); }
-    raid.t += after; for (let i = twice ? 2 : 1; i > 0; i--) g.hear('pay', { seat: from, exit: n, ago }); assert.ok(ex.paid);
+    raid.t += after; for (let i = twice ? 2 : 1; i > 0; i--) g.hear('pay', { seat: from, exit: n, ago, own }); assert.ok(ex.paid);
     return [(50000 - raid.profile.credits) / ex.cost, said.filter((s) => s.includes('戻った')).length];
   };
   assert.deepEqual([left(), left({ twice: true }), left({ ago: 0.6, after: 0.4 })], [[0, 1], [0, 1], [0, 1]], 'he sits lower: mine comes back, once');
-  assert.deepEqual([left({ from: 2 }), left({ after: 3.1 }), left({ near: false })], [[1, 0], [1, 0], [1, 0]], 'he sits higher; he only says once more that it is open; he does not stand there'); assert.deepEqual(left({ mine: false }), [0, 0], 'I have not paid');
+  assert.deepEqual([left({ ago: 5, after: 5.5 }), left({ ago: 0.2, after: 9, near: false })], [[0, 1], [0, 1]], 'also when the line has hung for long, and he has gone out by now');
+  assert.deepEqual([left({ from: 2 }), left({ after: 3.1, own: false }), left({ own: false })], [[1, 0], [1, 0], [1, 0]], 'he sits higher; he only says once more that it is open'); assert.deepEqual(left({ mine: false }), [0, 0], 'I have not paid');
+  // whose money it was goes with the word, also when it is said once more: not when he has his back, nor when only the exit is open where he is
+  const g = guest('port'), { raid } = g, n = raid.extracts.findIndex((e) => e.kind === 'paid'), ex = raid.extracts[n], words = () => g.told.splice(0).filter((e) => e.type === 'pay').map((e) => e.own), wait = (s) => { for (let i = 0; i < s / DT; i++) { g.say(); raid.update(DT, IDLE); } };
+  raid.profile.credits = 50000; Object.assign(raid.player, { x: ex.x + 10, y: ex.y + 10 }); g.near(0, { x: ex.x - 40, y: ex.y }); g.say(); raid.updateInteract(); assert.ok(raid.interact()); assert.deepEqual(words(), [true]);
+  wait(3.2); assert.deepEqual(words(), [true], 'the host has not heard it'); g.hear('pay', { seat: 0, exit: n, own: true }); wait(3.2); assert.deepEqual(words(), [false]); assert.equal(raid.profile.credits, 50000);
 });
 
 test('nobody opens from afar; who says it again after a while is believed, but nobody is named for it; and I say again what the host has missed', () => {
@@ -397,7 +403,7 @@ test('an enemy throws what he carries, once; a rival takes the same piece here; 
   a.inv.pockets.items.length = 0; a.inv.pockets.items.push({ it: frag, x: 0, y: 0, rot: 0 });
   const bombs = () => allItems([a.inv.pockets]).length, toss = (e) => g.hear('toss', { foe, kind, x: a.x, y: a.y, tx: a.x + 60, ty: a.y, fuse: 60, ...e });
   assert.equal(toss({ foe: null }), false, 'one of the people: that is not the world\'s'); for (const e of [{ kind: 9999 }, { x: a.x + 200 }, { tx: a.x + 4000 }, { ago: 30 }]) assert.equal(toss(e), true); assert.deepEqual([raid.thrown.length, bombs()], [0, 1]);
-  assert.ok(toss({ ago: 0.2 })); assert.deepEqual([raid.thrown.length, bombs(), raid.thrown[0].by === a], [1, 0, true]); assert.ok(raid.thrown[0].fuse < 10, 'how long it burns is a matter of the thing, not of the message');
+  assert.ok(toss({ ago: 0.2, x: a.x + 100 }), 'after a stall he may be shown some steps from there'); assert.deepEqual([raid.thrown.length, bombs(), raid.thrown[0].by === a], [1, 0, true]); assert.ok(raid.thrown[0].fuse < 10, 'how long it burns is a matter of the thing, not of the message');
   // the crate and a body: always the most valuable piece, and only once for one word
   const spot = raid.map.nearestFree(a.x + 40, a.y, 3); land(raid, Math.floor(spot[0] / T), Math.floor(spot[1] / T)); const c = raid.supplyDrop.container, had = ids(c.grid), full = c.grid.items.length;
   const host = build('port', 5, { seat: 0, party: 3 }); land(host, c.tx, c.ty); assert.equal(ids(host.supplyDrop.container.grid), had);
@@ -433,7 +439,7 @@ test('a host who sends nothing but nonsense breaks nothing, gives nothing, and l
   for (const [map, seed] of [['shipyard', 3], ['cape', 4]]) {
     const g = party(3, map, { seed, t: 170 }), [liar, q, r] = g.pages, rng = makeRng(seed), int = (a, b) => rng.int(a, b), bits = (n) => Array.from({ length: n }, () => rng() < 0.3), t0 = g.now, { pxW, pxH } = q.raid.map;
     const foe = () => (rng() < 0.2 ? rng.pick([null, 'dead']) : { x: rng() * pxW * 1.1, y: rng() * pxH * 1.1, aim: rng.range(-9, 9), gait: rng.pick(['stand', 'sneak', 'walk', 'sprint']), alert: int(0, 3), act: rng.pick(['', 'reload', 'heal', 'throw', 'search', 'radio', 'exit']), hp: rng(), target: rng.pick([null, 0, 1, 2, 4]), gun: int(0, 1), lamp: rng() < 0.5, laser: rng() < 0.5 });
-    const world = () => { const foes = Array.from({ length: rng() < 0.1 ? int(0, 200) : 40 }, foe); return { t: 170 + g.now - t0, doors: bits(8), switches: bits(4), exits: Array.from({ length: 9 }, () => int(0, 3)), locks: bits(64), supply: int(0, 15), sx: int(0, 255), sy: int(0, 255), tide: int(0, 3), signal: int(0, 7), signalT: int(0, 127), foes, later: Array.from({ length: Math.min(foes.length, int(0, 60)) }, () => int(0, 7)) }; };
+    const world = () => { const foes = Array.from({ length: rng() < 0.1 ? int(0, 200) : 40 }, foe); return { t: 170 + g.now - t0, doors: bits(8), switches: bits(4), exits: Array.from({ length: 9 }, () => int(0, 3)), locks: bits(64), until: Array.from({ length: 4 }, () => int(0, 63)), supply: int(0, 15), sx: int(0, 255), sy: int(0, 255), tide: int(0, 3), signal: int(0, 7), signalT: int(0, 127), foes, later: Array.from({ length: Math.min(foes.length, int(0, 60)) }, () => int(0, 7)) }; };
     const say = liar.link.say; liar.link.say = (lead) => ({ ...say(lead), world: lead ? world() : null }); liar.world.end();
     const me = () => { const p = q.raid.player; return JSON.stringify([p.hp, p.body.hp, things(allItems(p.carriedGrids())), q.raid.profile.credits, q.raid.profile.xp, q.raid.stats.kills, q.raid.stats.unlocked, q.raid.state]); }, was = me();
     g.run(12, () => {

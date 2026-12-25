@@ -83,6 +83,7 @@ export class Raid {
     this.cam = { x: 0, y: 0, zoom: 1, vw: 800, vh: 450 };
     this.deeds = new Deeds(this.profile?.skills);   // what the runner of this screen learns (deeds.js)
     this.stats = { kills: { stray: 0, warden: 0, rival: 0, boss: 0 }, assists: {}, near: {}, helps: 0, downs: 0, left: false, shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, switches: [], killer: null, unlocked: 0, keyed: 0, log: [] };   // log: the player's kills, [faction, class of the gun, head, metres]
+    this.counted = [];                           // by the number of an enemy: how many men under it have counted for the player (once)
     this._pileId = 1;
 
     // --- extracts & switches
@@ -864,11 +865,13 @@ export class Raid {
   /** The clock runs on every page: whoever takes the world over must not send in his first step what was due long ago. */
   updateReinforcements() {
     if (this.t < this.nextReinforce || !this.strayPoints.length) return;
-    this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]) * this.more.wave;
+    // How many come goes by how many are still here: whoever is left does not have to fight for those who are gone.
+    const people = stillIn(this), n = this.co ? Math.max(1, people.length) : 1, cap = this.strayCap - this.more.strays + COOP.strays[n];
+    this.nextReinforce = this.t + this.rng.range(RAID.reinforceEvery[0], RAID.reinforceEvery[1]) * COOP.wave[n];
     if (this.world !== 'own' || this.timeLeft < 90) return;
-    const md = this.map.def, people = stillIn(this), away = (sp) => people.every((p) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900);
+    const md = this.map.def, away = (sp) => people.every((p) => dist2(sp.x * T, sp.y * T, p.x, p.y) > 900 * 900);
     // The rivals of the first minutes rarely live long. Another one comes in at an entry of his own. A wide map says how many it keeps up.
-    const entries = this.countAlive('rival') >= (md.rivals || 1) + this.more.rivals ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
+    const entries = this.countAlive('rival') >= (md.rivals || 1) + COOP.rivals[n] ? [] : this.map.spawnTiles.map(([x, y]) => ({ x, y })).filter(away);
     if (entries.length) {
       const at = this.rng.pick(entries);
       this.spawnAI('rival', at.x * T + T / 2, at.y * T + T / 2, { role: 'rival' });
@@ -878,13 +881,13 @@ export class Raid {
       const near = far.filter((s) => people.some((p) => dist2(s.x * T, s.y * T, p.x, p.y) < 2200 * 2200));
       if (near.length) far = near;
     }
-    const patrol = this.co ? COOP.patrol[this.map.id][people.length] : 0;     // (by how many are still here: whoever is left does not have to fight for those who are gone)
+    const patrol = this.co ? COOP.patrol[this.map.id][n] : 0;
     if (patrol && far.length && this.countAlive('warden') < this.posted + 3 * patrol) this.sendPatrol(this.rng.pick(people), far, patrol);
     const alive = this.countAlive('stray');
-    if (alive >= this.strayCap || !far.length) return;
+    if (alive >= cap || !far.length) return;
     const sp = this.rng.pick(far);
-    const n = Math.min(this.strayCap - alive, this.rng.int(...(md.wave || [1, 2])));
-    for (let i = 0; i < n; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
+    const come = Math.min(cap - alive, this.rng.int(...(md.wave || [1, 2])));
+    for (let i = 0; i < come; i++) this.spawnAI('stray', sp.x * T + T / 2 + this.rng.range(-30, 30), sp.y * T + T / 2 + this.rng.range(-30, 30), { role: 'patrol', zone: sp.zone, spawn: sp, reinforcement: true });
   }
 
   /** Several people are looked for: with every wave comes a patrol of n wardens, from the next of these places, and makes its round where one of them has been. 2.5: two or three. */
@@ -915,7 +918,10 @@ export class Raid {
    * still help him (down.js).
    */
   kill(a, killer, quiet = false, helped = null) {
-    if (a.dead && !a.fallen) return;
+    if (a.dead && !a.fallen) {                                                // (whose work it was may be heard later than that he is dead: js/net/coworld.js)
+      if (this.co && a.kind === 'ai' && !a.slayer && killer?.kind === 'player') this.credit(a, killer, helped, true);
+      return;
+    }
     if (this.co && this.isMe(a) && goDown(this, killer)) return;
     const fell = a.fallen;                                                    // the picture and the sound of it have been there already
     a.fallen = false;
@@ -925,15 +931,7 @@ export class Raid {
     if (a.kind === 'ai') a.loot = a.info?.remains || this.buildCorpseLoot(a);   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
     // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
     if (a.faction === 'boss' && killer?.kind !== 'player' && this.world === 'own' && a.dealt.reduce((s, n) => s + n) >= a.maxHp / 2) killer = this.party[a.dealt.indexOf(Math.max(...a.dealt))];
-    a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
-    if (this.isMe(killer) && a.kind !== 'player') {
-      const h = a.lastHit || {};
-      if (this.once(a)) {
-        this.stats.kills[a.faction] = (this.stats.kills[a.faction] || 0) + 1;
-        this.stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
-      }
-      if (killer.sk.rifle.top && GUN_SKILL[h.cls] === 'rifle') killer.bloom = 0;
-    } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
+    this.credit(a, killer, helped, quiet);
     if (!quiet) emit('death', { a, killer, fell });
     if (this.isMe(a)) {
       this.stats.killer = killer ? killer.faction : this.tideKilled ? 'tide' : null;
@@ -946,15 +944,40 @@ export class Raid {
     }
   }
 
+  /** Whose work was it: mine, or somebody else's, and I have done my part or was near by? */
+  credit(a, killer, helped, quiet) {
+    a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
+    if (this.isMe(killer) && a.kind !== 'player') {
+      this.score(a);
+      if (killer.sk.rifle.top && GUN_SKILL[a.lastHit?.cls] === 'rifle') killer.bloom = 0;
+    } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
+  }
+
+  /** He is mine: written down once, and with what it was done. */
+  score(a) {
+    const { stats } = this, h = a.lastHit || {};
+    if (!this.once(a)) return;
+    stats.kills[a.faction] = (stats.kills[a.faction] || 0) + 1;
+    stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+  }
   /** One of the others has finished him. I have done my part if he has a wound of mine (a.lastHit) and it was enough of the work; or I was at least near by. */
   share(a, helped, quiet) {
     const p = this.player, { stats } = this, f = a.faction;
     if (this.state !== 'play') return;
     if (helped && a.lastHit) { if (this.once(a)) stats.assists[f] = (stats.assists[f] || 0) + 1; }
-    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2 && this.once(a)) stats.near[f] = (stats.near[f] || 0) + 1;
+    else if (!quiet && counts(p) && dist2(p.x, p.y, a.x, a.y) < (COOP.metres * T) ** 2 && this.once(a, 1)) stats.near[f] = (stats.near[f] || 0) + 1;
   }
-  /** Nobody counts twice for me. After a break of the line he may stand up again, because he still lives where the host is (js/net/coworld.js), and die once more. */
-  once({ info }) { return !info?.had && (!info || (info.had = true)); }
+  /**
+   * Nobody counts twice for me. After a break of the line he may stand up again, because he still lives where the host is (js/net/coworld.js), and die once more.
+   * Or another man stands under his number, for each of us had let somebody in; he counts as well. But a page that lies could send a new one all the time: so no
+   * more than two of a number, and for somebody who was only near by the first of them.
+   */
+  once({ info, n }, most = 2) {
+    const had = this.counted[n] || 0;
+    if (info?.had || had >= most) return false;
+    if (info) { info.had = true; this.counted[n] = had + 1; }
+    return true;
+  }
 
   buildCorpseLoot(a) {
     const inv = a.inv;
@@ -970,6 +993,7 @@ export class Raid {
   end(state, ex = null) {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     this.closeLoot();
+    for (const a of this.enemies) if (a?.fallen) this.score(a);                  // shot down in the last moment: the word that he is dead would come too late (fell)
     this.deeds.stop();
     this.state = state;
     const found = this.foundLoot();

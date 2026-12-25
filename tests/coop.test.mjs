@@ -96,6 +96,21 @@ test('who is gone is not looked for any more: the patrols are as large as for th
   assert.deepEqual(sizes, [4, 3, 2, 1].map((n) => COOP.patrol.shipyard[n]));
 });
 
+test('… and so are the waves: as far apart, as many strays at most and as many rivals as for those who are left, for the last one as for one who has set out alone', () => {
+  for (const map of PLACES) {
+    const alike = (r, gone) => {
+      for (const p of r.party.slice(r.party.length - gone)) p.left = true;
+      for (const a of r.enemies) if (a) a.dead = true;
+      r.rng.range = (a, b) => (a + b) / 2; const at = r.strayPoints[0], gaps = new Set(); r.party.forEach((p, k) => put(p, (at.x + k) * T, at.y * T));
+      for (let i = 0; i < 60; i++) { r.t = r.nextReinforce; r.timeLeft = 500; r.updateReinforcements(); gaps.add(Math.round((r.nextReinforce - r.t) * 100) / 100); }
+      return [...gaps, r.countAlive('stray'), r.countAlive('rival')];
+    };
+    const one = alike(start(map, 31, { supply: false }), 0), [gap, strays, rivals] = one;
+    assert.deepEqual([strays, rivals], [MAPS[map].strayCap, MAPS[map].rivals || 1], map);
+    assert.deepEqual([3, 2, 1, 0].map((gone) => alike(start(map, 31, { party: 4, supply: false }), gone)), [1, 2, 3, 4].map((n) => [Math.round(gap * COOP.wave[n] * 100) / 100, strays + COOP.strays[n], rivals + COOP.rivals[n]]), map);
+  }
+});
+
 test('the longest raid of four does not bring more enemies than the line has numbers for', () => {
   for (const map of PLACES) {
     const r = start(map, 11, { party: 4 }), waves = 1 + Math.floor((r.timeLimit - 90 - RAID.reinforceFirst[0]) / (RAID.reinforceEvery[0] * COOP.wave[4])), most = r.settled + waves * (1 + (r.map.def.wave || [1, 2])[1] + Math.ceil(COOP.patrol[map][4]));

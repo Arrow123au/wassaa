@@ -2,6 +2,7 @@
 // js/data/gunsys.js, the parts in js/data/cat/parts_*.js. Combat, AI and the item card ask gunDef(it) instead of def(it).
 import { def, newItem, magOf, WEAR_MAX } from './itemutil.js';
 import { PART_SLOTS, socketsOf } from '../data/gunsys.js';
+import { NOISE } from '../config.js';
 import { autoPlaceAny, place, removeItem } from './inventory.js';
 
 const cache = new Map();
@@ -59,6 +60,9 @@ export function gunDef(it) {
   cache.set(key, Object.freeze(g));
   return g;
 }
+
+/** From how far a shot is heard (px), the weather aside. d: the gun with its parts (gunDef), ammo: the definition of the round. */
+export const shotReach = (d, ammo) => (d.noise || NOISE.shot[d.wclass] || 900) * (1 + (ammo?.noi || 0) / 100);
 
 /** Put a part on a gun. Returns the part instance that sat there before (or null). The caller removes `part` from its grid. */
 export function attach(it, part) {

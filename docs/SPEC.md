@@ -244,13 +244,20 @@ raid = { map: GameMap, rng, seed, t (elapsed s), timeLimit, timeLeft, paused,
   ground: GroundItem[], extracts: Extract[], switches: Switch[], noises: Noise[],
   cond: { fog:'light'|'heavy'|'rain'|'night', label, visRange, noiseMul, lampMul, heatMul } (the row of `WEATHER` in js/config.js),
   stats: { kills:{...}, shots, hits, dmgDealt, dmgTaken, switches: [ids], killer, how (what gave out: head, chest, bleed, thirst, hunger, gas, fire) }, startValue (CR at stake), start: [x, y] (the entry, the same for all), begun: [x, y] (my own place at it),
-  quiet (s of peace left at the start, §10), strayCap (`map.def.strayCap`, else `RAID.strayCap`),
+  quiet (s of peace left at the start, §10), strayCap (`map.def.strayCap`, else `RAID.strayCap`; in a real raid with others + `more.strays`),
   state: 'play'|'dying' (2.4 s)|'dead'|'extracted'|'mia', result: null|summary,
-  extracting: null|{ ex, t },
+  extracting: null|{ ex, t, last (the second the HUD has counted) },
   signal: null|the radio encounter (§13), supplyDrop: null|the supply crate (§14.1),
   view: { R, R2, half, heat, zoom, amp } (how far the player sees, with a scope raised), thrown, clouds, fires, rares,
   luck: a random stream for the skills only (never draw from `rng` for them),
-  deeds: Deeds (js/raid/deeds.js: what the runner of this screen learns; result.skills = { [id]: raw points }) }   // the lasting bonuses are on the Actor: `player.perks`, `player.sk`
+  deeds: Deeds (js/raid/deeds.js: what the player of this screen learns; result.skills = { [id]: raw points }),   // the lasting bonuses are on the Actor: `player.perks`, `player.sk`
+  // with others (js/raid/down.js, js/net/coraid.js, coworld.js)
+  co: is something at stake with others? (party > 1 and not `trial`), trial: walked for nothing,
+  more: { strays, rivals, wave, boss, guard } (what `COOP` of js/config.js has for the number who set out), settled (how many enemies had come before `addMore`), posted (how many wardens stood at their posts at the start: the limit for patrols),
+  enemies: Actor[] (by number: `a.n` - 1; also who has left or was never seen here, `{ n, faction, info, dead, left, loot }`), counted: [how many under this number have counted for me (`once`)],
+  lying: null|{ left, lain, by, near, work, mine, here, seen, none, lost, killer } (I lie on the ground), helping: null|{ to, t, total } (I help somebody up),
+  line: null|{ state, mute, rtt, trial, hears(actor, on) } (how the line is), overheard: null|(kind, r) => … (told of every noise I make: the others have to hear it as well), pace (a guest's clock runs a little faster or slower than time does, until it goes with the host's),
+  stats.assists, stats.near: { [faction]: n }, stats.helps, stats.downs, stats.left (nobody was left who could have come) }
 Bullet  = { x, y, px, py, vx, vy, dmg, pen, armorDmg, owner, life, color, wclass }
 Container = { id, kind, name, x, y (world center), tx, ty, grid, searched:false, revealed:0, total, opened:false }
 GroundItem = { id, x, y, it }
@@ -271,7 +278,7 @@ player, and what his bullets hit; with world 'own' also the enemies, what they s
 the receiver. In a 'shown' world the clocks of the waves and of the callers run on without sending anybody, so whoever takes it over goes on in
 time; the crate is put on the tile the other page names (`land(raid, tx, ty)`, supply.js). Nothing here hurts or costs a remote person
 anything: his own page decides what hits him. Enemy bullets end at him, those of the people pass through people. In a real raid (`raid.co`; a
-試し歩き has `trial` and nothing at stake) `COOP` adds enemies by the number of people, and whoever is hit to the end goes down first (`down.js`). `counts(a)` (party.js) is
+試し歩き has `trial` and nothing at stake) `COOP` adds enemies by the number of people (at the start by how many set out, with every wave by how many are still in it), and whoever is hit to the end goes down first (`down.js`). `counts(a)` (party.js) is
 false for whoever is dead, down, away or out: enemies and bullets ignore him, and what he was busy with (`doing`) has ended.
 Never ask `kind === 'player'` for "me". The raid stands still only as `raidStops()` (main.js) says: alone behind a menu, a question or a hidden page, with others never.
 

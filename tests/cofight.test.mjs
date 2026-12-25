@@ -11,8 +11,9 @@ import { autoPlace } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
 import { throwNumber } from '../js/net/catalog.js';
 import { hardest } from '../js/net/coworld.js';
+import { defaultAmmo } from '../js/raid/actor.js';
 import { AI_DEBUG } from '../js/raid/ai.js';
-import { landing, startThrow } from '../js/raid/throw.js';
+import { landing, showThrow, startThrow } from '../js/raid/throw.js';
 import { pages } from './copages.mjs';
 
 const T = TILE, sum = (l) => l.reduce((a, b) => a + b, 0), near = (a, b, e = 0.02, say = '') => assert.ok(Math.abs(a - b) <= e, `${say} ${a} is not ${b}`);
@@ -150,6 +151,28 @@ test('over a slow line he sees the man a few steps from where he is: whom his th
   }
 });
 
+test('what a guest throws at somebody who walks goes off in the moment that he has seen, and among those whom he has seen there, however slow the line is', () => {
+  const WALK = 110, id = 'th_frag_cast', { fuse } = def(id);
+  for (const latency of [30, 100, 200]) for (const by of [0, 1]) {
+    const w = pages(2, { map: 'refinery', calm: true, net: { latency, jitter: 10 } }), i = target(w, { by, m: 14, hp: 20, armor: null }), see = watch(w, i), me = w.pages[by].raid, p = me.player, off = [];
+    const a = w.pages[0].raid.enemies[i], from = a.x, begun = w.now(), it = newItem(id); Object.defineProperty(a, 'x', { get: () => from - WALK * (w.now() - begun), set() {}, configurable: true, enumerable: true });
+    on('boom', (e) => { off[w.page.me] = w.page.raid.enemies[i].x - e.x; });
+    w.run(1); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(me, p, it, me.enemies[i].x - WALK * (0.38 + fuse), a.y)); w.run(5);
+    near(off[by], 0, 14, 'where he saw him,'); near(off[0], off[by], 20, `${latency} ms, seat ${by}: where the enemies are thought for,`);
+    assert.deepEqual([see('death', 0).map((l) => l.by), total(me), me.stats.log.map((l) => l[1])], [[by], 1, ['throw']], `${latency} ms, seat ${by}`);
+    if (by) assert.ok(see('hit', by).length === 1 && see('hit', by)[0].at <= Math.min(...['fall', 'death'].flatMap((k) => see(k, by)).map((l) => l.at)), 'he sees the mark, and only then that he has killed him');
+  }
+});
+
+test('the word that a throw of mine has killed him may be here before it goes off here: then it counts as mine, if it will go off near him', () => {
+  for (const [far, his] of [[3, true], [30, false]]) {
+    const w = pages(2, { map: 'refinery', calm: true }), i = target(w, { m: 8, armor: null }), [, g] = w.pages, a = g.raid.enemies[i], p = g.raid.player; w.run(1);
+    w.page = g; showThrow(g.raid, p, { id: 'th_frag_cast', x: p.x, y: p.y, tx: a.x + far * T, ty: a.y, fuse: 3 }); assert.ok(!a.thrownAt);
+    g.co.world.hear({ type: 'died', seat: 0, ago: 0, foe: i, by: 1, head: false, helpers: [false, true, false, false], x: a.x, y: a.y }); w.page = null;
+    assert.ok(a.dead); assert.deepEqual([total(g.raid), g.raid.stats.log.map((l) => l[1])], his ? [1, ['throw']] : [0, []]);
+  }
+});
+
 test('what somebody throws in the moment before he falls, dies or puts his page away flies on for everybody, also if the line brings both at once', () => {
   for (const end of ['down', 'dead', 'asleep']) for (const late of [0.05, 0.3, 0.6]) {
     const w = pages(3, { map: 'refinery', calm: true, net: { latency: 100, jitter: 0, stallMs: 900 } }), i = target(w, { m: 8, hp: 20, armor: null }), see = watch(w, i), [h, g, o] = w.pages, p = g.raid.player, foe = h.raid.enemies[i], it = newItem('th_frag_cast'), seen = [];
@@ -206,6 +229,17 @@ test('if the host is lost between a hit and the death, whoever takes over keeps 
   }
 });
 
+test('that he is dead may be known here before whose work it was: it counts all the same, and once', () => {
+  for (const [what, e, mine, want] of [['I have helped', { by: 2, helpers: [false, true, true, false] }, true, [0, 1]], ['it was I', { by: 1, helpers: [false, true, false, false] }, true, [1, 0]], ['I have not touched him', { by: 2, helpers: [false, true, true, false] }, false, [0, 0]], ['one of his own kind', { by: null, helpers: [false, true, false, false] }, true, [0, 0]]]) {
+    const w = pages(3, { map: 'refinery', calm: true }), i = target(w, { armor: null }), [, g] = w.pages, a = g.raid.enemies[i]; w.run(1); const { stats } = g.raid, had = () => [total(g.raid), sum(Object.values(stats.assists))];
+    if (mine) a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 };
+    w.page = g; g.co.world.gone(i, a, { gone: 'dead', kind: null }); assert.ok(a.dead && a.loot); assert.deepEqual(had(), [0, 0], what);
+    const word = { type: 'died', seat: 0, ago: 2, foe: i, head: false, x: a.x, y: a.y, ...e }; g.co.world.hear(word); assert.deepEqual(had(), want, what); assert.equal(a.slayer, e.by === null ? null : g.raid.party[e.by]);
+    g.co.world.hear(word); g.co.world.hear({ ...word, by: 1 }); assert.deepEqual(had(), what === 'one of his own kind' ? [1, 0] : want, what + ', said once more'); w.page = null;
+    assert.equal(sum(Object.values(stats.near)), 0, 'and nobody was near by when he heard of it so late');
+  }
+});
+
 test('whom I have killed while I was cut off stands up again, for he still lives where the host is; but he counts only once for me', () => {
   for (const again of ['by me', 'by a mate']) {
     const w = pages(3, { map: 'refinery', calm: true, net: { latency: 60 } }), i = target(w, { by: 2, hp: 100, armor: null }), [h, , s] = w.pages, foe = () => s.raid.enemies[i];
@@ -219,6 +253,46 @@ test('whom I have killed while I was cut off stands up again, for he still lives
   on((r) => { for (const f of ['warden', 'warden', 'rival', 'rival']) r.spawnAI(f, x + 60, y, { role: f === 'rival' ? f : 'patrol' }); }); assert.equal(g.raid.enemies.length, n + 4);
   for (const a of g.raid.enemies.slice(n)) a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 };
   on((r) => { for (const a of r.enemies.slice(n)) r.kill(a, r.party[1]); }); assert.deepEqual([g.raid.stats.kills.warden, g.raid.stats.kills.rival, sum(Object.values(h.raid.stats.near))], [2, 2, 4]);
+});
+
+test('while I was cut off somebody else has come in here than there, under the same number: each of the two is a kill of mine', () => {
+  const w = pages(3, { map: 'refinery', calm: true, net: { latency: 60 } }), [h, , s] = w.pages, n = h.raid.enemies.length, let_in = (p, f) => { w.page = p; const { x, y } = p.raid.player; p.raid.spawnAI(f, x + 60, y, { role: f === 'rival' ? f : 'patrol' }); w.page = null; };
+  const die = (p, by) => { const a = p.raid.enemies[n]; w.page = p; a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; p.raid.kill(a, p.raid.party[by]); w.page = null; };
+  w.run(1); s.room.cut(true, true); w.run(3.4); assert.equal(s.raid.world, 'own'); let_in(s, 'stray'); die(s, 2); let_in(h, 'rival'); w.run(1); s.room.cut(false, true);
+  assert.notEqual(w.until(() => s.raid.world === 'shown' && s.raid.enemies[n]?.faction === 'rival' && !s.raid.enemies[n].dead, 8), null); s.raid.enemies[n].lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; die(h, 2); w.run(1.5);
+  assert.ok(s.raid.enemies[n].dead); assert.deepEqual([s.raid.stats.kills.stray, s.raid.stats.kills.rival, s.raid.stats.log.length], [1, 1, 2]);
+});
+
+test('a host who lies: under one number he can send one new man after the other, but no more than two of them are mine, one if I was only near by, and nobody who cannot come late', () => {
+  const lie = (kinds, by, late = 1, said = 0) => {
+    const w = pages(2, { map: 'port', calm: true }), [h, g] = w.pages, n = h.raid.settled, { say } = h.co.link; let turn = 0, most = 0;
+    w.run(3); w.put(1, ...h.raid.start); w.put(0, h.raid.start[0] + 30, h.raid.start[1]); w.run(1.5);
+    const at = (k) => ({ x: g.raid.player.x + 40 + (k % 16) * 12, y: g.raid.player.y + 40 });
+    h.co.link.say = (lead) => {
+      const o = say(lead), v = o.world, t = turn++; if (!v) return o;
+      while (v.foes.length < n) v.foes.push(null);
+      if (said) v.t = said;
+      v.foes.length = n; v.later = Array(late).fill(kinds[(t >> 1) % kinds.length]);
+      for (let k = 0; k < late; k++) {
+        v.foes.push(t % 2 ? 'dead' : { ...at(k), aim: 0, gait: 'stand', alert: 0, act: '', hp: 1, target: null, gun: 0, lamp: false, laser: false });
+        if (t % 2) h.co.link.tell('died', { foe: n + k, by, head: false, helpers: [true, true, false, false], ...at(k) });
+      }
+      return o;
+    };
+    w.run(10, (p) => { if (p !== g) return; most = Math.max(most, g.raid.enemies.length); const a = g.raid.enemies[n]; if (by && a && !a.dead) a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; }); return { stats: g.raid.stats, more: most - n, may: g.co.world.most() - n };
+  };
+  const mine = lie([1, 2], 1).stats, his = lie([1, 2], 0).stats; assert.deepEqual([sum(Object.values(mine.kills)), mine.log.length, mine.near], [2, 2, {}]); assert.deepEqual([sum(Object.values(his.kills)), sum(Object.values(his.near)), his.assists], [0, 1, {}]);
+  const chief = lie([4], 1); assert.deepEqual([sum(Object.values(chief.stats.kills)), chief.more], [0, 0], 'a boss is there from the start');
+  const crowd = lie([1], 0, 120, 1300); assert.ok(crowd.more > 0 && crowd.more <= crowd.may && crowd.may < 20, `${crowd.more} have come, of ${crowd.may} who can: that he says it is late does not make it late`); assert.equal(crowd.stats.near.rival, crowd.more);
+});
+
+test('whom I shoot down in the moment in which I am out counts, though the word that he is dead comes too late; and what somebody else has shot does not', () => {
+  for (const latency of [60, 300]) {
+    const w = pages(2, { map: 'refinery', calm: true, net: { latency } }), i = target(w, { hp: 60, armor: null }), see = watch(w, i), [h, g] = w.pages;
+    w.run(1); g.bot = shoots((r) => r.enemies[i], (p, a) => !a.dead); assert.notEqual(w.until(() => see('fall').length, 3), null); g.bot = null; assert.equal(total(g.raid), 0);
+    w.page = g; g.raid.end('extracted', g.raid.extracts[0]); w.page = null; assert.deepEqual([g.raid.result.kills.stray, g.raid.stats.log.length], [1, 1], latency + ' ms'); w.run(2);
+    assert.equal(see('death', 0)[0].by, 1); assert.deepEqual([total(g.raid), total(h.raid), h.raid.stats.near.stray], [1, 0, 1]);
+  }
 });
 
 test('the host goes right after he has said whose kill it was, and the one whose it was has no line for some seconds: whoever takes over says it again', () => {
@@ -245,6 +319,17 @@ test('whoever takes over knows how much everybody has done, and when the next on
 });
 
 // ---------------------------------------------------------------- how the enemies take it
+test('a quiet gun is as quiet in the hands of a guest as in those of the host: how far its shot is heard goes over the line, with its parts and its round', () => {
+  const hush = { mz: 'x_t_hush' }, loud = { mz: 'mz_l_souka', grp: 'grp_b_pod', brl: 'brl_owl_octa' }, reach = [];
+  for (const [id, parts, a] of [['ar_kestrel', {}, 'a556_fmj'], ['ar_kestrel', {}, 'a556_sub'], ['ar_kestrel', hush, 'a556_fmj'], ['ar_kestrel', hush, 'a556_sub'], ['sr_torafu', loud, defaultAmmo(def('sr_torafu').caliber)]]) {
+    const w = pages(3, { map: 'refinery', calm: true, kit: (p, seat) => { if (seat === 1) p.loadout.primary = newItem(id, { p: parts, ld: { a, n: 5 } }); } }), [, g] = w.pages, heard = [0, 0, 0];
+    for (const p of w.pages) { const { raid } = p, { emitNoise } = raid; raid.emitNoise = (x, y, r, kind, src) => { if (kind === 'shot' && src === raid.party[1]) heard[p.me] = r; emitNoise.call(raid, x, y, r, kind, src); }; }
+    w.run(1); Object.assign(g.input.state, { aim: { x: 1, y: 0 }, aimActive: true, aimMag: 1, fire: true }); w.run(1.5);
+    near(heard[0], heard[1], 12.1, id + ' where the enemies are thought for:'); near(heard[2], heard[1], 12.1, id + ' on the page of the third:'); reach.push(heard[1]);
+  }
+  assert.ok(reach[0] > 2 * reach[1] && reach[1] > reach[2] && reach[2] > 2 * reach[3] && reach[3] > 60 && reach[4] > reach[0], reach.join(' '));
+});
+
 test('an enemy turns on a mate who hits him as on me, and a round that staggers, slows or only passes does so over there', () => {
   const w = pages(2, { map: 'refinery', net: { latency: 100 } }), i = target(w, { hp: 900, armor: null, tame: false }), [h, g] = w.pages, a = h.raid.enemies[i];
   stay(a); h.raid.actors = h.raid.actors.filter((x) => x.kind === 'player' || x === a); w.run(0.6); a.aim = a.face = 0; a.brain.state = 'patrol'; a.brain.tgt = null;

@@ -173,7 +173,8 @@ await b.waitForFunction(() => window.__fog.G.raid.player.down); await b.waitForT
 await load(b); const back = await disk(b);
 check(back.stats.mia === before.stats.mia + 1 && !back.inRaid && !back.loadout.primary, 'loaded anew while he lay there: he is missing, and the kit is gone', [back.stats.mia, before.stats.mia]);
 await a.evaluate(() => window.__fog.extract()); await page(a); await shot(a, '8-a-waits');
-await a.waitForFunction(() => /抜けた|切れた/.test(document.querySelector('.rs-mates em').innerText), null, { timeout: 40000 });
+// (after 45 s, GONE in js/net/coraid.js: the wire of this test does not carry the last word of a page that is closed, so the room still knows him)
+await a.waitForFunction(() => /抜けた|切れた/.test(document.querySelector('.rs-mates em').innerText), null, { timeout: 60000 });
 check(/途中で抜けた|通信が切れた/.test((await fates(a))[0][2]), 'and gone for his friend, as soon as nothing has been heard of him for long enough', await fates(a));
 await a.locator('.rs-base').tap(); await a.waitForFunction(() => window.__over.length === 4);
 
