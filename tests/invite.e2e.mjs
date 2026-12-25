@@ -265,6 +265,9 @@ async function partMeeting() {
     const d = await open({ w: 1280, h: 800, touch: false, init: claude({}) }); await into(d); if (key) { await d.keyboard.press('ArrowDown'); await frames(d); } else await pad(d, 13);
     const n = await walk(d, '.iv-line button', 'up', { key }); check(n >= 0, (key ? 'the arrow keys' : 'the ring') + ' of its own accord gets to the button', n); await d.context().close();
   }
+  { const d = await open({ w: 568, h: 320, init: claude({ decline: 'quiet' }) }); await into(d); await d.locator('.iv-line button').tap(); const said = await waits(d, NO_SHEET);
+    const lines = await d.evaluate(() => { const e = document.querySelector('.iv-line p'), out = [], r = document.createRange(), t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let y = -99; for (let n; (n = t.nextNode());) for (let i = 0; i < n.length; i++) { r.setStart(n, i); r.setEnd(n, i + 1); const q = r.getClientRects()[0]; if (!q) continue; if (Math.abs(q.top - y) > 6) { out.push(''); y = q.top; } out[out.length - 1] += n.data[i]; } return out; });
+    check(said && ['開かなかった', 'もう一度', 'マウスで', '共有の'].every((s) => lines.some((l) => l.includes(s))) && !(await d.evaluate(faults, '.dlg.coop')).length, 'the word breaks between its phrases on the narrowest phone, too', lines); await shot(d, 'meeting_word_568x320'); await d.context().close(); }
   // in a room, and where the platform lends no button
   await p.locator('[data-act="make"]').tap(); await p.waitForSelector('.co-room', { timeout: 9000 });
   check(!(await p.evaluate(() => document.querySelector('.coop .iv-line'))), 'in a room there is no such line'); await p.context().close();

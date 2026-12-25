@@ -44,7 +44,7 @@ const HOST = {                                                   // whoever may 
   public: ['check', 'リンクがあれば|誰でも開ける', 'リンクを写して、|友達に送る'],
 };
 const NOT_KNOWN = [HOST.owner[2], 'リンクを写して、|友達に送る。|開けない友達の招待は、|持ち主に頼む'];
-const COPIED = 'リンクを写した。友達とのトークに貼り付けて送る', NO_COPY = 'リンクを写せなかった。もう一度、指かマウスで押す', NO_SHEET = '共有の画面が開かなかった。もう一度、指かマウスで押す', NO_MORE = '画面が開かなかった。もう一度、指かマウスで押す';
+const AGAIN = '|もう一度、|指かマウスで押す', COPIED = 'リンクを写した。|友達とのトークに|貼り付けて送る', NO_COPY = 'リンクを|写せなかった。' + AGAIN, NO_SHEET = '共有の画面が|開かなかった。' + AGAIN, NO_MORE = '画面が|開かなかった。' + AGAIN;
 const touchShare = () => isTouch() && typeof navigator.share === 'function';
 
 /** What stands in the row: { title, sign, who, how, act: the word on the button, main: nobody else can come yet, off: why it cannot be pressed }; null: nothing to invite with. */
@@ -99,7 +99,7 @@ export function inviteLine() {
 /** Every press ends in something one can see. A toast lies under the dark of the meeting: what was pressed there is answered in its line. */
 function say(text, kind, inLine = modalOpen()) {
   if (kind === 'warn') App.sfx('ui_error');
-  if (inLine && modalOpen()) word = { text, kind, till: performance.now() + READ }; else App.toast(text, kind);
+  if (inLine && modalOpen()) word = { text, kind, till: performance.now() + READ }; else App.toast(text.replaceAll('|', ''), kind);
 }
 
 /** To be called in the handler of the press itself: the platform and the browser want the person's own click for it. A press of the controller is none. */
