@@ -8,7 +8,7 @@ import { lineThere } from '../net/room.js';
 import { modalOpen, ph, tx } from './dialog.js';
 import { isTouch, sheet, svg } from './kitui.js';
 
-const SOON = 1000, LATE = 15000, READ = 7000;                    // ms: in which the sheet of the platform opens, or does not; after which an answer is no longer waited for; to read a word
+const SOON = 1000, SHEET = 2500, LATE = 15000, READ = 7000;      // ms: in which a link is copied, or not; the sheet of the platform is open, or not (over a slow line it may take its time); after which an answer is no longer waited for; to read a word
 // LINE opens a link in a browser of its own, without a home screen and with a store apart. This at the end of the address tells it to use the phone's own browser instead; everybody else takes no notice of it
 const OUTSIDE = '?openExternalBrowser=1';
 let asked = false, wait = false, link = '';                      // whether the platform has been asked, and has not answered yet; the address of a plain web site
@@ -120,7 +120,7 @@ export function pressInvite() {
   const there = () => opened || (!copy && here && !document.hasFocus());                 // the platform says that its sheet is open, or something outside this page has taken the focus
   const no = () => { if (!there()) tell(copy ? NO_COPY : out ? NO_MORE : NO_SHEET, 'warn'); }, yes = () => { if (copy && own) tell(Object.hasOwn(COPIED_BUT, st?.access) ? COPIED_BUT[st.access] : COPIED, 'good'); else no(); };
   Promise.resolve(done).then(() => { if (copy) yes(); }, no);
-  setTimeout(yes, SOON);
+  setTimeout(yes, copy ? SOON : SHEET);
 }
 
 /** The link of a plain web site: under a finger the phone's own sheet, else the clipboard, and if both refuse, the link itself to be taken by hand. */

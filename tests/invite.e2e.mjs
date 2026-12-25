@@ -62,7 +62,7 @@ const row = (p) => p.evaluate(() => {
   return { title: t(r.querySelector('.iv-t')), who: t(r.querySelector('.iv-who')), how: t(r.querySelector('.iv-how')), act: t(b), off: b.getAttribute('aria-disabled') === 'true', main: b.classList.contains('primary'), first: r.closest('.st-sec').previousElementSibling === null, sight: q.top >= pane.top && q.bottom <= pane.bottom };
 });
 const toasts = (p) => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((e) => e.innerText.replace(/\s+/g, '')));
-const told = (p, re, ms = 2500) => p.waitForFunction((r) => [...document.querySelectorAll('#toasts .toast')].some((e) => new RegExp(r).test(e.innerText.replace(/\s+/g, ''))), re.source, { timeout: ms }).then(() => true, () => false);
+const told = (p, re, ms = 4500) => p.waitForFunction((r) => [...document.querySelectorAll('#toasts .toast')].some((e) => new RegExp(r).test(e.innerText.replace(/\s+/g, ''))), re.source, { timeout: ms }).then(() => true, () => false);
 const hush = (p) => p.evaluate(() => { document.getElementById('toasts').textContent = ''; });
 const share = (p) => p.evaluate(() => { const { asked, claimed, sets, copies } = window.__share; return { asked, claimed, sets, copies }; });
 const frames = (p, n = 3) => p.evaluate((n) => new Promise((r) => { const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }), n);
@@ -155,7 +155,7 @@ async function partShare() {
   // ---- a finger: the sheet opens by his own click, and what he has done there changes the row in its place
   await p.evaluate(() => { window.__share.say({ access: 'owner' }); window.__share.sets.length = 0; });
   await p.evaluate(() => { const pane = document.querySelector('[data-pane="settings"]'), b = pane.querySelector('[data-st="invite"]'); pane.scrollTop = 30; b.focus({ preventScroll: true }); window.__it = [b, pane.scrollTop]; });
-  await hush(p); await p.locator('[data-st="invite"]').tap(); await p.waitForTimeout(1300);
+  await hush(p); await p.locator('[data-st="invite"]').tap(); await p.waitForTimeout(2900);
   let s = await share(p);
   check(s.sets.length === 1 && s.sets[0].open === true && s.sets[0].own && !(await toasts(p)).length, 'a tap opens the sheet of the platform, with his own click, and nothing more needs saying', [s, await toasts(p)]);
   await p.evaluate(() => window.__share.close({ access: 'public' }));
@@ -167,7 +167,7 @@ async function partShare() {
 
   // ---- the keyboard is his own press as well; the controller is not
   await p.evaluate(() => { const pane = document.querySelector('[data-pane="settings"]'); pane.scrollTop = 0; window.__share.sets.length = 0; pane.querySelector('[data-st="invite"]').focus(); });
-  await hush(p); await p.keyboard.press('Enter'); await p.waitForTimeout(1300);
+  await hush(p); await p.keyboard.press('Enter'); await p.waitForTimeout(2900);
   s = await share(p); check(s.sets.length === 1 && s.sets[0].own && !(await toasts(p)).length, 'Enter opens it as well, once', [s.sets, await toasts(p)]);
   await p.evaluate(() => { window.__share.close({}); window.__share.sets.length = 0; });
   await padOn(p, '[data-st="invite"]'); s = await share(p);
@@ -202,17 +202,17 @@ async function partShare() {
   // ---- a sheet that does not open, whichever way; one that takes its time
   for (const decline of ['quiet', 'throw', 'reject']) {
     const d = await open({ init: claude({ decline }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock'));
-    await d.locator('[data-st="invite"]').tap(); const first = await told(d, NO_SHEET, 1800); await d.waitForTimeout(1200);
+    await d.locator('[data-st="invite"]').tap(); const first = await told(d, NO_SHEET, 3600); await d.waitForTimeout(2900);
     check(first && (await toasts(d)).length === 1, 'the platform declines (' + decline + '): said once', await toasts(d));
     await d.context().close();
   }
-  { const d = await open({ init: claude({ slow: 800 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1600);
-    check(await d.evaluate(() => window.__share.state.open) && !(await toasts(d)).length, 'a sheet that opens after 0.8 s: no word', await toasts(d)); await d.context().close(); }
-  { const d = await open({ init: claude({ slow: 100 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForFunction(() => window.__share.state.open); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1300);
+  { const d = await open({ init: claude({ slow: 2000 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(3200);
+    check(await d.evaluate(() => window.__share.state.open) && !(await toasts(d)).length, 'a sheet that opens after two seconds, over a slow line: no word', await toasts(d)); await d.context().close(); }
+  { const d = await open({ init: claude({ slow: 100 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForFunction(() => window.__share.state.open); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(2900);
     const n = (await share(d)).sets.length; check(n === 2 && !(await toasts(d)).length, 'tapped twice: the sheet is open, so nobody says that it did not open', [n, await toasts(d)]); await d.context().close(); }
   // ---- a platform that opens its sheet and does not say so: the page has lost the focus to it. And one whose button is for something else
   { const d = await open({ init: [...claude({ decline: 'quiet' }), 'document.hasFocus = () => !window.__away;'] }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock'));
-    await d.evaluate(() => { window.__share.say({ access: 'users' }); addEventListener('click', () => { window.__away = true; }); }); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1500); const quiet = await toasts(d);
+    await d.evaluate(() => { window.__share.say({ access: 'users' }); addEventListener('click', () => { window.__away = true; }); }); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(2900); const quiet = await toasts(d);
     await d.evaluate(() => { window.__away = false; document.hasFocus = () => true; window.__share.say({ action: 'export', label: 'Export' }); }); await d.locator('[data-st="invite"]').tap();
     check(!quiet.length && await told(d, /^画面が開かなかった。もう一度、指かマウスで押す/), 'a sheet that takes the focus is there, whether the platform says so or not; one for something else is not called 共有', [quiet, await toasts(d)]); await d.context().close(); }
   // ---- a friend's page: the link is copied, and nothing opens
@@ -247,7 +247,7 @@ async function partShare() {
 // ------------------------------------------------------------------ meeting
 async function partMeeting() {
   const check = checker('meeting'), into = async (p) => { await p.locator('[data-act="coop"]').click(); await p.waitForFunction(() => document.querySelector('.co-list .co-none, .co-list .co-entry')); await p.waitForTimeout(300); };
-  const line = (p) => p.evaluate(() => { const e = document.querySelector('.coop .iv-line'); return e && e.checkVisibility() ? e.querySelector('p').innerText.replace(/\s+/g, '') : ''; }), waits = (p, re, ms = 2500) => p.waitForFunction((r) => { const e = document.querySelector('.coop .iv-line'); return new RegExp(r).test(e ? e.innerText.replace(/\s+/g, '') : ''); }, re.source, { timeout: ms }).then(() => true, () => false);
+  const line = (p) => p.evaluate(() => { const e = document.querySelector('.coop .iv-line'); return e && e.checkVisibility() ? e.querySelector('p').innerText.replace(/\s+/g, '') : ''; }), waits = (p, re, ms = 4500) => p.waitForFunction((r) => { const e = document.querySelector('.coop .iv-line'); return new RegExp(r).test(e ? e.innerText.replace(/\s+/g, '') : ''); }, re.source, { timeout: ms }).then(() => true, () => false);
   for (const [w, h] of [[390, 844], [844, 390], [320, 568], [568, 320], [820, 1180], [1440, 900]]) {
     const p = await open({ w, h, touch: w < 1300, init: claude({}) }); await into(p);
     const said = await line(p), f = await p.evaluate(faults, '.dlg.coop'), sight = await p.evaluate(() => { const b = document.querySelector('.iv-line button').getBoundingClientRect(), v = document.querySelector('.co-b').getBoundingClientRect(); return b.top >= v.top && b.bottom <= v.bottom; });
