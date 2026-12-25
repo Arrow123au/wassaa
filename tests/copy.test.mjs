@@ -130,6 +130,8 @@ test('a code is found in whatever is pasted, and what is wrong with it is told',
   ok(text.slice(0, -1) + '。', 'a Japanese full stop');
   ok(await writeCopy(FIXTURE) + '\n次の日\n' + text, 'two of them: the last one');
   ok(text + '\nFOGLINE1. で始まる文字', 'and the word for it afterwards');
+  const other = await writeCopy(FIXTURE);
+  ok(other.slice(0, 900) + '\n' + text, 'one that is cut, and a whole one right below it'); ok(other.slice(0, -1) + '\n' + text, 'one without its dot, and a whole one'); ok('FOGLINE1.\n' + text, 'the word for it right before');
 
   const why = (s) => readCopy(s).why;
   for (const s of ['', '   ', 'こんにちは', 'FOGLINE', 'fogline.example', 'https://example.org/FOGLINE/index.html', null, undefined, 7, {}]) assert.equal(why(s), 'none', String(s));
