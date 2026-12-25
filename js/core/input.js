@@ -86,6 +86,8 @@ const WHEEL_REST = 160;          // ms without the wheel after which it begins a
 const WHEEL_FLOW = 60;           // ms between the steps of a swipe on a trackpad, which come with every frame: at most; the notches of a wheel lie further apart
 const FIRE_HAPTIC_GAP = 60;      // ms min between 'fire' vibrations
 const ENABLE_GRACE = 300;        // ms after re-enabling (an overlay closed): no tap-shot, no fire start
+const TWIN = 400;                // ms: so soon after a finger has opened the words of the calls or said one, another tap there is the second half of that one (as in dialog.js) ...
+const SPOT = 48;                 // ... there: so near (px) to the word it has said; or on their button, whatever lies over it by then
 const HAPTIC_NAMED = { fire: 8, hit: 15, hurt: 40, pickup: 10, extract: [30, 50, 30], error: [20, 40, 20], tick: 6 };
 
 /** Every action pressed() knows. */
@@ -241,6 +243,8 @@ let caller = null;
 let callBy = '';                        // who holds the ring: 'key' | 'pad', '' nobody
 let ringX = 0, ringY = 0, ringOn = false;   // the middle of the mouse as a stick, once it has moved while the ring is open ...
 let backX = 0, backY = 0;               // ... and where it really is: the aim goes there when the ring closes
+let openT = -1e9, saidT = -1e9, saidX = 0, saidY = 0;   // when a finger has opened the words, and when and where it has said one
+const isTwin = (t, x, y) => t - saidT < TWIN && Math.hypot(x - saidX, y - saidY) < SPOT;
 let leanX = 0, leanY = 0, leanOn = false, padShut = false;   // the right stick when the button went down, then when the ring opened (NaN: it chooses); it does not steer until it has come to rest
 let wasX = 0, wasY = 0, wasRest = 1e9;  // ... and where he aimed when the button went down, and for how long no more
 
@@ -614,7 +618,7 @@ function stickStart(st, id, x, y, t) {
   st.sx = st.ox = x; st.sy = st.oy = y;
   st.kx = st.ky = 0; st.vx = st.vy = st.mag = 0; st.maxD = 0; st.wasAim = false; st.fire = false;
   st.beside = caller !== null && caller.field;
-  st.grace = t < graceUntil || st.beside;   // a tap that starts in the grace window, or that only closes the words, never becomes a tap-shot
+  st.grace = t < graceUntil || st.beside || isTwin(t, x, y);   // a tap that starts in the grace window, or that only closes the words, never becomes a tap-shot
   if (st.beside && (st === mv ? am : mv).active) caller.off();   // both thumbs steer: nobody is left to choose
   clampBase(st);
   if (st === am) aimLinger = 0;
@@ -814,14 +818,19 @@ function capture(id) { try { layer.setPointerCapture(id); } catch (e) { /* not c
 
 const xOf = (e) => lay(e.clientX - rect.left), yOf = (e) => lay(e.clientY - rect.top);
 
-/** Has it come down on something: a word of the calls while they are open, or a button? Beside the words it closes them and does nothing else. */
-function onControl(id, x, y) {
-  const words = caller !== null && caller.field;
-  if (words && caller.at(x, y)) { owners.set(id, btnBy.call); capture(id); caller.slide(x, y); return true; }
-  const b = hitButton(x, y);
+/**
+ * Has it come down on something: a word of the calls while they are open, or a button? Beside the words it closes them and does nothing else.
+ * An impatient second tap on their button shuts them again, also where a word lies over it by then; on a word it does not press what lay under it.
+ */
+function onControl(id, x, y, t) {
+  const words = caller !== null && caller.field, call = btnBy.call;
+  const again = words && t - openT < TWIN && Math.hypot(x - call.x, y - call.y) <= call.r + 4;
+  if (words && !again && caller.at(x, y)) { owners.set(id, call); capture(id); caller.slide(x, y); return true; }
+  const b = isTwin(t, x, y) ? null : hitButton(x, y);
   if (!b) return false;
-  if (words && b !== btnBy.call) { caller.off(); return true; }
+  if (words && b !== call) { caller.off(); return true; }
   owners.set(id, b); capture(id); buttonDown(b);
+  if (b === call && !words) openT = t;
   return true;
 }
 
@@ -830,14 +839,14 @@ function onPointerDown(e) {
   const id = e.pointerId;
   if (owners.has(id)) return;
   if (e.timeStamp > 0 && e.timeStamp < enableT) return;     // began while an overlay was still up
-  const x = xOf(e), y = yOf(e);
+  const x = xOf(e), y = yOf(e), t = e.timeStamp || nowMs();
   const ae = document.activeElement;
   if (ae && isTypingTarget(ae)) { try { ae.blur(); } catch (err) { /* ignore */ } }
   if (e.pointerType === 'mouse' || !e.pointerType) {
     useMouse();
     mouseAt(e);
     if (e.cancelable) e.preventDefault();
-    if (controlsVisible() && onControl(id, x, y)) return;
+    if (controlsVisible() && onControl(id, x, y, t)) return;
     owners.set(id, OWN_MOUSE); capture(id);                 // also for the wheel or a thumb button: while one is held, the others come as moves
     mouseButtons(e.buttons || [1, 4, 2][e.button] || 0);
     return;
@@ -846,8 +855,7 @@ function onPointerDown(e) {
   if (e.cancelable) e.preventDefault();
   const wasVisible = controlsVisible();
   setTouchMode(true);
-  if (wasVisible && onControl(id, x, y)) return;
-  const t = e.timeStamp || nowMs();
+  if (wasVisible && onControl(id, x, y, t)) return;
   if (!mv.active && inZone(layoutInfo.moveZone, x, y)) { owners.set(id, mv); capture(id); stickStart(mv, id, x, y, t); return; }
   if (!am.active && inZone(layoutInfo.aimZone, x, y)) { owners.set(id, am); capture(id); stickStart(am, id, x, y, t); return; }
   // anything else: ignored (centre / top strip)
@@ -892,7 +900,9 @@ function onPointerEnd(e) {
   if (o === mv || o === am) stickEnd(o, e.timeStamp || nowMs(), cancelled);
   else if (o === OWN_MOUSE) mouseFire = mouseAim = mouseLeft = mouseShut = false;
   else {
-    if (o === btnBy.call) { if (cancelled) caller.off(); else caller.drop(xOf(e), yOf(e)); }
+    if (o === btnBy.call) {
+      if (cancelled) caller.off(); else if (caller.drop(xOf(e), yOf(e))) { saidT = e.timeStamp || nowMs(); saidX = xOf(e); saidY = yOf(e); }
+    }
     buttonUp(o, cancelled);
   }
 }
@@ -1434,9 +1444,9 @@ export const Input = {
 
   /**
    * The calls (合図) of a raid with others in it. As long as they are lent there is a button and a key for them; null: neither.
-   * @param {null|{field: boolean, ring: boolean, press: () => boolean, at: (x: number, y: number) => boolean, slide: (x: number, y: number) => void, drop: (x: number, y: number) => void,
+   * @param {null|{field: boolean, ring: boolean, press: () => boolean, at: (x: number, y: number) => boolean, slide: (x: number, y: number) => void, drop: (x: number, y: number) => boolean,
    *   hold: () => void, release: () => void, lean: (x: number, y: number) => void, pick: (n: number) => void, off: () => void}} o  js/ui/callui.js.
-   *   A finger: press() on the button opens the field (false: not now), at() is there a word, slide() it moves, drop() it is up (px of the page). Key and button of the controller: hold() down, release() up,
+   *   A finger: press() on the button opens the field (false: not now), at() is there a word, slide() it moves, drop() it is up: has it said a word? (px of the page) Key and button of the controller: hold() down, release() up,
    *   lean() the way that mouse or right stick show (0, 0 the middle, 1 the rim), pick() the n-th word round the ring. off(): nothing of it, whatever is open or held
    */
   lendCalls(o) {

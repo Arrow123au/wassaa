@@ -262,9 +262,24 @@ check(helped && lies && ground.kind === 7 && rose === 0, 'on the phone the butto
     return null;
   });
   const q = await p.evaluate(() => { const { x, y } = window.__fog.Input.getLayout().buttons.call; return [x, y]; });
-  await tap(...q); await opened(p, 'field'); const at = await both(), s0 = await state(); await tap(at?.x ?? 0, at?.y ?? 0); const s1 = await state(); await rest(1700);
+  await tap(...q); await opened(p, 'field'); const at = await both(), s0 = await state(); await rest(450); await tap(at?.x ?? 0, at?.y ?? 0); const s1 = await state(); await rest(1700);
   await tap(at?.x ?? 0, at?.y ?? 0); await opened(p, 'field'); const s2 = await state();
   check(!!at && s0 === '/field' && s1 === [1, 4, 0, 5, 7, 6, 3, 2][at.no] + '/' && s2 === s1 + 'field', 'where the picture is so low that a word lies over the button: let go on it, the words stay; a tap on that word says it; and shut, it is the button again', [at, s0, s1, s2]);
+  // two taps in a hurry are one: nobody has read a word by then; and once a word has been said, what lay under it is not meant
+  const lower = await p.evaluate(() => { const F = window.__fog, B = F.Input.getLayout().buttons; return F.HUD._dbg().calls.words.map((c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2, word: c.word })).find((w) => ['map', 'inventory'].some((k) => Math.hypot(B[k].x - w.x, B[k].y - w.y) < B[k].r)); });
+  await p.evaluate(() => { window.__downs = []; addEventListener('pointerdown', (e) => window.__downs.push(e.timeStamp), true); });
+  const twice = async (o, before = async () => {}) => {
+    for (let i = 0; i < 8; i++) {
+      await tap(30, 200); await wait(p, () => { const C = window.__fog.HUD._dbg().calls; return !C.open && C.wait <= 0; }); await before(); await p.evaluate(() => { window.__downs = []; window.__kinds = []; });
+      const down = { type: 'touchStart', touchPoints: [{ x: o.x, y: o.y }] }, up = { type: 'touchEnd', touchPoints: [] }; for (const e of [down, up, down, { type: 'touchMove', touchPoints: [{ x: o.x - 3, y: o.y + 2 }] }, up]) await s.send('Input.dispatchTouchEvent', e);
+      await rest(250); const [t0, t1] = await p.evaluate(() => window.__downs); if (t1 - t0 < 300) return [Math.round(t1 - t0), await state(), await p.evaluate(() => window.__fog.HUD.mapOpen() || window.__fog.InvUI.isOpen())];       // (a busy machine takes longer: then once more)
+    }
+    return null;
+  };
+  const hasty = at && await twice(at);
+  check(hasty && hasty[1] === '/' && !hasty[2], 'two taps on the button in a hurry open the words and shut them, also where a word lies over it: nothing is said', hasty);
+  const hurried = lower && await twice(lower, async () => { await tap(...q); await opened(p, 'field'); await rest(450); });
+  check(hurried && /^\d\/$/.test(hurried[1]) && !hurried[2], 'and two on a word say it once and do not press the button that lay under it', [lower, hurried]);
   await inTheOpen(p); await p.evaluate(async () => {
     const F = window.__fog, r = F.G.raid, { emit } = await import('/js/core/events.js'), m = r.party.find((o) => o.remote), foe = r.actors.find((o) => o.kind !== 'player' && !o.dead); r.actors = r.actors.filter((o) => o.kind === 'player' || o === foe); r.quiet = 1e9;
     window.__call = () => emit('call', { a: m, kind: 2, x: m.x, y: m.y }); window.__call(); Object.assign(m, { x: r.player.x + 200, y: r.player.y + 100 }); for (let i = 0; i < 100 && F.HUD._dbg().introOn; i++) F.HUD.update(r, 0.1);
