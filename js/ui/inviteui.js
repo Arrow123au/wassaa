@@ -44,7 +44,7 @@ const HOST = {                                                   // whoever may 
   public: ['check', 'リンクがあれば|誰でも開ける', 'リンクを写して、|友達に送る'],
 };
 const NOT_KNOWN = [HOST.owner[2], 'リンクを写して、|友達に送る。|開けない友達の招待は、|持ち主に頼む'];
-const COPIED = 'リンクを写した。友達とのトークに貼り付けて送る', NO_COPY = 'リンクを写せなかった。もう一度、指かマウスで押す', NO_SHEET = '共有の画面が開かなかった。もう一度、指かマウスで押す';
+const COPIED = 'リンクを写した。友達とのトークに貼り付けて送る', NO_COPY = 'リンクを写せなかった。もう一度、指かマウスで押す', NO_SHEET = '共有の画面が開かなかった。もう一度、指かマウスで押す', NO_MORE = '画面が開かなかった。もう一度、指かマウスで押す';
 const touchShare = () => isTouch() && typeof navigator.share === 'function';
 
 /** What stands in the row: { title, sign, who, how, act: the word on the button, main: nobody else can come yet, off: why it cannot be pressed }; null: nothing to invite with. */
@@ -56,7 +56,7 @@ function row() {
   const copy = st.action === 'copy', out = st.action === 'export', known = !out && Object.hasOwn(HOST, st.access) && (copy ? GUEST : HOST)[st.access], says = typeof st.description === 'string' ? tx(st.description) : '';
   const off = st.disabled ? (typeof st.disabled === 'string' ? st.disabled : 'いまは共有できない') : '';
   return { title: out && st.label ? esc(st.label) : title, sign: known ? known[0] : '', who: known ? ph(known[1]) : says, how: off ? tx(off) : out ? '' : ph(known ? known[2] : NOT_KNOWN[+copy]), act: copy ? 'リンクを写す' : out ? '開く' : '共有する',
-    main: !copy && !off && st.access === 'owner', off, badge: ['string', 'number'].includes(typeof st.badge) && String(st.badge).length < 4 ? esc(st.badge) : '' };
+    main: !copy && !off && st.access === 'owner', off, badge: ['string', 'number'].includes(typeof st.badge) && +st.badge !== 0 && String(st.badge).length < 4 ? esc(st.badge) : '' };
 }
 const whoHTML = (r) => (r.who ? (r.sign ? svg(r.sign) : '') + '<span>' + r.who + '</span>' : ''), actHTML = (r) => r.act + (r.badge ? '<b class="iv-n num">' + r.badge + '</b>' : '');
 const whoClass = (r) => 'st-note iv-who ' + (r.sign === 'check' ? 'good' : r.sign), btnClass = (r) => 'btn small' + (r.main ? ' primary' : '');
@@ -109,12 +109,13 @@ export function pressInvite() {
   if (r.off) { say(r.off, 'warn'); return; }
   App.sfx('ui_click');
   if (link) { sendLink(); return; }
-  const mine = ++presses, copy = st.action === 'copy', own = navigator.userActivation?.isActive !== false, inLine = modalOpen();
+  const mine = ++presses, copy = st.action === 'copy', out = st.action === 'export', own = navigator.userActivation?.isActive !== false, inLine = modalOpen(), here = document.hasFocus();
   opened = false; word = null;
   let done, told = false;
   try { done = share.set({ open: true }); } catch (e) { done = Promise.reject(e); }
   const tell = (text, kind) => { if (!told && mine === presses && st) { told = true; say(text, kind, inLine); } };
-  const no = () => { if (!opened) tell(copy ? NO_COPY : NO_SHEET, 'warn'); }, yes = () => { if (copy && own) tell(COPIED, 'good'); else no(); };
+  const there = () => opened || (!copy && here && !document.hasFocus());                 // the platform says that its sheet is open, or something outside this page has taken the focus
+  const no = () => { if (!there()) tell(copy ? NO_COPY : out ? NO_MORE : NO_SHEET, 'warn'); }, yes = () => { if (copy && own) tell(COPIED, 'good'); else no(); };
   Promise.resolve(done).then(() => { if (copy) yes(); }, no);
   setTimeout(yes, SOON);
 }

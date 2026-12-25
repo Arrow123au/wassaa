@@ -74,6 +74,12 @@ const padOn = async (p, sel) => {
   await p.evaluate(() => { const b = window.__pad.buttons[0], set = (v) => Object.assign(b, { value: v, pressed: v > 0 }), go = () => { if (navigator.userActivation.isActive) { setTimeout(go, 40); return; } set(1); setTimeout(() => set(0), 60); }; go(); });
   await p.waitForTimeout(5400);
 };
+/** The ring gets there from where it stands: the presses it took, or -1. key: with the arrow keys instead of the controller. */
+const walk = async (p, sel, dir, { key = false, most = 12 } = {}) => {
+  const there = () => p.evaluate((sel) => { const c = window.__fog.PadNav.cur; return !!c && c.matches(sel) && c.checkVisibility(); }, sel);
+  for (let n = 0; n <= most; n++) { if (await there()) return n; if (key) { await p.keyboard.press({ up: 'ArrowUp', down: 'ArrowDown' }[dir]); await frames(p, 2); } else await pad(p, { up: 12, down: 13 }[dir]); }
+  return -1;
+};
 const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, name + '.png') }); };
 const NO_SHEET = /共有の画面が開かなかった。もう一度、指かマウスで押す/, NO_COPY = /リンクを写せなかった。もう一度、指かマウスで押す/, COPIED = /リンクを写した。友達とのトークに貼り付けて送る/;
 const claude = (o, net) => [inBrowser({ latency: 30, ...net }), inShare(o)];
@@ -143,7 +149,8 @@ async function partShare() {
   { const r = await row(p); check(r.title === 'Export' && r.who === 'Saveacopy' && r.how === '' && r.act === '開く', 'export: that invites nobody, so it is called what the platform calls it', r); }
   await p.evaluate(() => window.__share.say({ action: 'share', access: 'users', label: '共有', description: undefined, badge: 3 }));
   { const r = await row(p); check(r.act === '共有する3', 'what is waiting for the owner is counted on the button', r); }
-  await p.evaluate(() => window.__share.say({ badge: undefined }));
+  for (const none of [0, '0', '', true, null, 12345]) { await p.evaluate((b) => window.__share.say({ badge: b }), none); const r = await row(p); if (r.act !== '共有する') check(false, 'badge ' + JSON.stringify(none) + ': nothing to count', r); }
+  check(true, 'nothing waiting: no number'); await p.evaluate(() => window.__share.say({ badge: undefined }));
 
   // ---- a finger: the sheet opens by his own click, and what he has done there changes the row in its place
   await p.evaluate(() => { window.__share.say({ access: 'owner' }); window.__share.sets.length = 0; });
@@ -166,6 +173,16 @@ async function partShare() {
   await padOn(p, '[data-st="invite"]'); s = await share(p);
   check(s.sets.length === 1 && !s.sets[0].own && await told(p, NO_SHEET), 'the controller: the platform declines, and the game says that it wants a finger or the mouse', [s.sets, await toasts(p)]);
   check(!(await p.evaluate(() => window.__share.state.open)), 'the controller: the sheet has not opened', '');
+  // ---- found with nothing but the controller, and with nothing but the keyboard: 設定 is the last tab, and the row the first thing in it
+  for (const key of [false, true]) {
+    const d = await open({ w: 1280, h: 800, touch: false, init: claude({}) });
+    if (key) { await d.keyboard.press('ArrowDown'); await frames(d); } else await pad(d, 13);
+    for (let i = 0; i < 8 && await d.evaluate(() => window.__fog.Screens.tab !== 'settings'); i++) { if (key) await d.keyboard.press('e'); else await pad(d, 5); await frames(d); await d.waitForTimeout(120); }
+    await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock'), null, { timeout: 4000 }).catch(() => {});
+    const n = await walk(d, '[data-st="invite"]', 'up', { key }); let own = true;
+    if (key) { await d.keyboard.press('Enter'); await d.waitForTimeout(300); own = (await share(d)).sets.some((s) => s.own) && await d.evaluate(() => window.__share.state.open); }
+    check(n >= 0 && n <= 2 && own, (key ? 'the keyboard' : 'the controller') + ' finds it: the last tab, and there the first thing', [n, own]); await d.context().close();
+  }
 
   // ---- off, with the reason; and what the platform says is text
   await hush(p); await p.evaluate(() => { window.__share.sets.length = 0; window.__share.say({ disabled: 'いまは<img src=x onerror="window.__bad=1">止められている', description: '<b>x</b>', access: null }); });
@@ -191,6 +208,11 @@ async function partShare() {
   }
   { const d = await open({ init: claude({ slow: 800 }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock')); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1600);
     check(await d.evaluate(() => window.__share.state.open) && !(await toasts(d)).length, 'a sheet that opens after 0.8 s: no word', await toasts(d)); await d.context().close(); }
+  // ---- a platform that opens its sheet and does not say so: the page has lost the focus to it. And one whose button is for something else
+  { const d = await open({ init: [...claude({ decline: 'quiet' }), 'document.hasFocus = () => !window.__away;'] }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.lock'));
+    await d.evaluate(() => { window.__share.say({ access: 'users' }); addEventListener('click', () => { window.__away = true; }); }); await d.locator('[data-st="invite"]').tap(); await d.waitForTimeout(1500); const quiet = await toasts(d);
+    await d.evaluate(() => { window.__away = false; document.hasFocus = () => true; window.__share.say({ action: 'export', label: 'Export' }); }); await d.locator('[data-st="invite"]').tap();
+    check(!quiet.length && await told(d, /^画面が開かなかった。もう一度、指かマウスで押す/), 'a sheet that takes the focus is there, whether the platform says so or not; one for something else is not called 共有', [quiet, await toasts(d)]); await d.context().close(); }
   // ---- a friend's page: the link is copied, and nothing opens
   { const d = await open({ init: claude({ state: { action: 'copy', access: 'public' } }) }); await settings(d); await d.waitForFunction(() => document.querySelector('[data-invite] .iv-who.good')); await d.locator('[data-st="invite"]').tap();
     const ok = await told(d, COPIED), copies = (await share(d)).copies; await d.waitForTimeout(1200); check(ok && copies === 1 && (await toasts(d)).length === 1, 'a friend copies the link, and is told what to do with it', [copies, await toasts(d)]);
@@ -239,6 +261,10 @@ async function partMeeting() {
   await p.evaluate(() => window.__share.say({ access: 'owner' })); await waits(p, /いまは自分しか/); await padOn(p, '.iv-line button');
   check(await waits(p, NO_SHEET) && !(await toasts(p)).length && await p.evaluate(() => document.activeElement === document.querySelector('.iv-line button') || window.__fog.PadNav.cur === document.querySelector('.iv-line button')), 'the controller: that it wants a finger stands in the line itself, and the ring stays on the button', [await line(p), await toasts(p)]);
   check(await waits(p, /いまは自分しか/, 9000), '… and after a while the line says again what it is about', await line(p));
+  for (const key of [false, true]) {
+    const d = await open({ w: 1280, h: 800, touch: false, init: claude({}) }); await into(d); if (key) { await d.keyboard.press('ArrowDown'); await frames(d); } else await pad(d, 13);
+    const n = await walk(d, '.iv-line button', 'up', { key }); check(n >= 0, (key ? 'the arrow keys' : 'the ring') + ' of its own accord gets to the button', n); await d.context().close();
+  }
   // in a room, and where the platform lends no button
   await p.locator('[data-act="make"]').tap(); await p.waitForSelector('.co-room', { timeout: 9000 });
   check(!(await p.evaluate(() => document.querySelector('.coop .iv-line'))), 'in a room there is no such line'); await p.context().close();
@@ -322,7 +348,7 @@ async function partHome() {
   { const k = await come(); await k.evaluate(() => document.querySelector('.dp-home').focus()); await k.keyboard.press('Enter'); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(330); await k.keyboard.press('Escape'); await k.waitForTimeout(150); const back = await k.evaluate(() => !document.querySelector('#modal.on') && document.activeElement === document.querySelector('.dp-home'));
     await pad(k, 15); await k.evaluate(() => window.__fog.PadNav.focus(document.querySelector('.dp-home'))); await frames(k); await pad(k); await k.waitForSelector('.home-dlg'); await k.waitForTimeout(400); await pad(k, 1); check(back && await k.waitForFunction(() => !document.querySelector('#modal.on'), null, { timeout: 2000 }).then(() => true, () => false), 'the keyboard and the controller get there and back', back); await k.context().close(); }
   // ---- who does not need it
-  for (const [name, o, forgets] of [['somebody who has begun', { raids: 1 }, true], ['opened from the home screen', { init: [alone(true)] }, false], ['no iPhone', { init: [], agent: undefined }, false], ['on claude.ai', { init: [alone(false), ...claude({})] }, false]]) {
+  for (const [name, o, forgets] of [['somebody who has begun', { raids: 1 }, true], ['opened from the home screen', { init: [alone(true)] }, false], ['no iPhone', { init: [], agent: undefined }, false], ['a Mac, should it have the same sign', { w: 1280, h: 800, touch: false }, false], ['on claude.ai', { init: [alone(false), ...claude({})] }, false]]) {
     const q = await come(o), is = await there(q), st = await store(q);
     check(!is && /7日間/.test(st) === forgets, name + ': no such row' + (forgets ? ', but 保存先 says it' : ', and 保存先 as ever'), [is, st]); await q.context().close();
   }

@@ -10,8 +10,8 @@ const icon = (paths) => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" 
 const SHARE = icon('<path d="M12 14.6V3.6M8.5 6.9L12 3.4l3.5 3.5"/><path d="M8.6 10H6.2v10.6h11.6V10h-2.4"/>'), ADD = icon('<rect x="4.2" y="4.2" width="15.6" height="15.6" rx="3.6"/><path d="M12 8.6v6.8M8.6 12h6.8"/>');
 const begun = (p) => !!p && ((p.stats && p.stats.raids) > 0 || p.xp > 0);
 
-/** An iPhone or iPad shows the page in the browser, not from the home screen: nothing kept here outlives seven days without a visit. */
-export const forgets = () => { try { return navigator.standalone === false && plainWeb(); } catch (e) { return false; } };
+/** An iPhone or iPad shows the page in the browser, not from the home screen: nothing kept here outlives seven days without a visit. A Mac has no home screen: so there must be a touch screen as well. */
+export const forgets = () => { try { return navigator.standalone === false && navigator.maxTouchPoints > 0 && plainWeb(); } catch (e) { return false; } };
 
 /** The row on the 出撃 tab, in the place that 仲間と歩く has where there is a line to others; '' once he has begun, or does not want to hear of it. off: a raid is about to begin. */
 export function homeRow(p, off = false) {
