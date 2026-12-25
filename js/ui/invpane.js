@@ -116,7 +116,7 @@ export function salePane(s, items, name) {
   const box = h('div', 'sp-s'), none = h('p', 'sp-none', '売る物は残っていない');
   box.append(list.el, none);
   const stay = h('p', 'fp-n'), kept = all.keep.reduce((n, it) => n + (it.n || 1), 0);
-  stay.innerHTML = tx('依頼・収集・強化で使う物、支給品、中身の入ったバッグ、幻の品はいつも残る' + (kept ? '（いま' + kept + '点）' : ''));
+  stay.innerHTML = tx('依頼・収集・強化で使う物、支給品、中身の入ったバッグ、幻・秘宝級の品はいつも残る' + (kept ? '（いま' + kept + '点）' : ''));
   el.append(intro, opts, box);
   const foot = h('div', 'sp-f'), go = button('btn primary', '', 'p-go');
   foot.append(stay, go);

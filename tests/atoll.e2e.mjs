@@ -106,6 +106,12 @@ async function cross(width, height) {
     assert.match(report[0], /投下なし.*中央潜水艇/);
     assert.match(report[1], /投下なし/);
     assert.ok(await surveyFits(), tag + ' leaves room for the radio forecast');
+    const terms = await ev(async p => {
+      const { serviceHTML } = await import('./js/ui/careui.js'), root = document.createElement('div');
+      root.innerHTML = serviceHTML(p, 'minato');
+      return [...root.querySelectorAll('.ins-r.r7 .ins-x')].map(el => el.textContent);
+    }, expedition('relic'));
+    assert.deepEqual(terms, Array(4).fill('秘宝級は対象外'));
     stage = 'real card from a locker';
     await press('.dp-choice[data-map="port"]');
     await ev(() => window.__fog.App.startRaid({ skipChecks: true }));

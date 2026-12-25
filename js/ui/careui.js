@@ -97,7 +97,7 @@ function insuranceHTML(p) {
   const rows = LOADOUT.filter(([k]) => p.loadout[k]).map(([k, name]) => {
     const it = p.loadout[k], d = def(it), e = by.get(k);
     return '<div class="ins-r r' + d.rarity + (e ? '' : ' off') + '"><span class="of-ic">' + itemImg(d, false, '', 40) + '</span><span class="ins-n"><small>' + name + '</small>' + itemName(d) + '</span>' +
-      (e ? '<span class="ins-c">見込み<b class="num">' + Math.round(e.chance * 100) + '%</b></span><b class="num ins-p">' + fmt(e.cr) + '</b>' : '<span class="ins-x">' + (it.issued ? '支給品は対象外' : '幻の品は対象外') + '</span>') + '</div>';
+      (e ? '<span class="ins-c">見込み<b class="num">' + Math.round(e.chance * 100) + '%</b></span><b class="num ins-p">' + fmt(e.cr) + '</b>' : '<span class="ins-x">' + (it.issued ? '支給品は対象外' : d.rarity === 7 ? '秘宝級は対象外' : '幻の品は対象外') + '</span>') + '</div>';
   });
   return got + wait + '<button class="sv-sw' + (on ? ' on' : '') + '" type="button" role="switch" aria-checked="' + on + '" data-act="ins"><span class="sw-tx"><b>出撃のたびに保険をかける</b><small>' + ph(on ? '次の出撃で ' + fmt(cr) + ' CR を払う' : '倒れて失くした装備を|手下が探して持ち帰る') + '</small></span><i class="sw" aria-hidden="true"></i></button>' +
     (on && cr > p.credits ? '<p class="sv-note bad">' + ph('クレジットが足りない。|このままだと保険なしで出る') + '</p>' : '') +

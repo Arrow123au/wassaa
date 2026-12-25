@@ -23,6 +23,7 @@ import { Raid } from '../js/raid/raid.js';
 import { dangerHere, stationList } from '../js/ui/atollnav.js';
 import { factRows, factLine } from '../js/ui/itemfacts.js';
 import { sourcesOf } from '../js/ui/itemui.js';
+import { bestFind, bulkSale } from '../js/ui/invlist.js';
 import { source } from '../tools/mapgen_atoll.mjs';
 import { expedition } from '../tools/atollplay.mjs';
 
@@ -188,6 +189,11 @@ test('exclusive finds use distinct catalogue codes outside every ordinary loot, 
   const loaded = migrate(JSON.parse(JSON.stringify(p)));
   for (const id of all) { assert.equal(inDex(loaded, id), true); assert.equal(countItem([loaded.stash], id), 1); }
   assert.ok(!insurable(expedition('relic')).some(e => id7.includes(e.it.id)));
+  const card = newItem(PASS), prizes = id7.map(id => newItem(id));
+  for (const it of prizes) assert.equal(bestFind([card, it], p), it);
+  const basket = bulkSale(loaded, [card, ...prizes]);
+  assert.equal(basket.sell.length, 0);
+  assert.equal(basket.keep.length, 5);
 });
 
 test('the two survey kits differ in precisely the four worn pieces and have legal ammunition and sockets', () => {

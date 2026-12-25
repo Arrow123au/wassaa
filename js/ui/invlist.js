@@ -157,7 +157,7 @@ export function keepCount(p, id) {
   return sum + most;
 }
 /**
- * Split items into what a bulk sale takes and what stays: free-issue goods, filled bags, 幻 things and goods of a newer version always stay, and of every
+ * Split items into what a bulk sale takes and what stays: free-issue goods, filled bags, 幻 and 秘宝級 things and goods of a newer version always stay, and of every
  * kind as many units as somebody wants (whole stacks, the best ones). Returns { sell: [items], keep: [items], cr, n (units), top (the dearest item sold) }.
  */
 export function bulkSale(p, items) {
@@ -176,10 +176,10 @@ export function bulkSale(p, items) {
 }
 
 // ------------------------------------------------------------------ what is worth taking
-/** How good a find is: CR per cell, more for rare things and for what somebody wants; 幻 above everything. */
+/** How good a find is: CR per cell, more for rare things and for what somebody wants; 秘宝級 above 幻, then everything else. */
 export function findScore(it, p = null) {
   const r = rarOf(def(it));
-  return r >= 6 ? 1e9 : perCell(it) * (1 + 0.12 * (r - 1)) * (p && isWanted(p, it.id) ? 1.4 : 1);
+  return r >= 6 ? (r - 5) * 1e9 : perCell(it) * (1 + 0.12 * (r - 1)) * (p && isWanted(p, it.id) ? 1.4 : 1);
 }
 /** The best thing of a container or a corpse, or null when nothing in it is worth a word. */
 export function bestFind(items, p = null) {
