@@ -1,0 +1,25 @@
+/* 友達を誘う (js/ui/inviteui.js): the row at the top of the settings, and the line of the meeting. Variables from game.css, the rows of the settings from screens.css. */
+.st-sec[hidden], .st-row[hidden] { display: none; }
+.st-row[hidden] + .st-row { border-top: 0; }
+.iv { align-items: center; padding: 8px 0 10px; }
+.iv-t { font-size: 15px; font-weight: 700; }
+.iv .st-lab { gap: 3px; }
+.iv-who { display: flex; align-items: flex-start; gap: 5px; color: var(--mist); font-size: 12.5px; font-weight: 700; line-height: 1.4; }
+.iv-who .ic { width: 15px; height: 15px; margin-top: 1px; }
+.iv-who.lock { color: var(--warn); }
+.iv-who.good { color: var(--good); }
+.iv-how { color: var(--mist); line-height: 1.45; }
+:is(.iv-who, .iv-how):empty { display: none; }
+.iv .btn { flex: none; justify-content: center; min-width: 96px; }
+.iv-n { min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--bone); color: var(--slate-0); font-size: 12px; line-height: 18px; }
+
+/* the meeting: nobody else can open the game yet */
+.iv-line { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-left: 3px solid var(--warn); background: rgba(216, 192, 122, 0.1); }
+.iv-line:empty { display: none; }
+.iv-line p { flex: 1 1 auto; display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--bone); font-size: 13.5px; line-height: 1.45; }
+.iv-line .ic { flex: none; width: 20px; height: 20px; color: var(--warn); }
+.iv-line .good .ic { color: var(--good); }
+.iv-line .btn { flex: none; min-height: 44px; }
+
+/* the link itself, to be taken by hand */
+.iv-url { width: 100%; height: 46px; margin: 4px 0 14px; padding: 0 12px; border: 1px solid var(--slate-4); border-radius: 8px; background: var(--slate-0); color: var(--bone); font: 500 16px/1.2 var(--f-jp); -webkit-user-select: text; user-select: text; }
