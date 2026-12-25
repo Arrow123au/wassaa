@@ -124,7 +124,7 @@ const parts = {
       // it looks a second time when something was saved while it looked: only one try to write counts
       check(cloud ? ctx.w.sets > 0 && !!ctx.w.doc : !ctx.w.doc && (who === 'viewer' ? /^listen,(get,)+set,leave$/ : /^$/).test(calls.join()), name + (cloud ? 'the progress lies in the cloud' : who === 'viewer' ? 'one try to write, then the cloud is left alone' : 'the cloud is not asked for anything'), calls);
       const text = await line(f);
-      check(text === (cloud ? 'クラウドに同期済み' : brief ? 'この端末に一時保存。ブラウザを終了すると進行が消える。下の引き継ぎコードで残せる' : 'この端末に保存（クラウド保存は使えない）'), name + 'the settings say the same', text);
+      check(text === (cloud ? 'クラウドに同期済み' : brief ? 'この端末に一時保存。ブラウザを終了すると進行が消える。下の引き継ぎコードで残せる' : who === 'plain' ? 'この端末に保存' : 'この端末に保存（クラウド保存は使えない）'), name + 'the settings say the same', text);
       const p = await profile(f);
       await f.pg.reload(); const g = brief ? await (await f.pg.waitForSelector('iframe')).contentFrame() : f; await booted(g);
       check((await profile(g)).stats.raids === 1 && (await profile(g)).xp === p.xp && (await look(g)).chip === label, name + 'loaded again: it is still there', [await now(g), await look(g)]);
