@@ -13,6 +13,8 @@ import { traderStock } from '../js/game/shop.js';
 import { MOST, isCode } from '../js/net/lobby.js';
 import { PARTS } from '../js/raid/body.js';
 import { DIVES } from '../js/data/dives.js';
+import { CALLS } from '../js/ui/callui.js';
+import { KEY_MAP } from '../js/core/keys.js';
 
 const text = NEWS.rows.map((r) => r.join('：')).join('\n');
 
@@ -34,9 +36,10 @@ test('the numbers on the card are those of the game', () => {
   assert.ok(text.includes('最大' + MOST + '人') && NEWS.lead.startsWith('2人から' + MOST + '人で'), MOST + ' people');
   assert.ok(text.includes('4文字のコード') && isCode('K7RM') && !isCode('K7R') && !isCode('K7RMA'), 'a code has four characters');
   assert.ok(text.includes(COOP.down.s + '秒のうちなら、仲間が助け起こせる。レイド中に' + COOP.down.times + '回まで'), 'down: ' + JSON.stringify(COOP.down));
+  assert.ok(text.includes('（キーボードはV）で、' + CALLS.length + 'つの言葉を仲間に送れる') && KEY_MAP.call === 'KeyV', 'the calls');
   assert.ok(COOP.strays.every((n, i, l) => i < 2 || n > l[i - 1]), 'more people, more enemies');
   // and no other number stands on it that nobody checks
-  for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(['2', String(MOST), String(COOP.down.s)].includes(m), m + ' is nobody\'s number');
+  for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(['2', String(MOST), String(COOP.down.s), String(CALLS.length)].includes(m), m + ' is nobody\'s number');
 });
 
 test('the card tells how to set out together, and calls everything as the screens do', () => {
