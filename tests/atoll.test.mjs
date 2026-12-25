@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readCopy, writeCopy } from '../js/core/copy.js';
 import { platePoint } from '../js/render/atollfx.js';
 import { RAID, TILE as T, WEATHER } from '../js/config.js';
 import { MAPS, DESTINATIONS, mapById } from '../js/data/maps.js';
@@ -61,6 +62,47 @@ test('the chart can be reproduced byte for byte, has four sectors and exactly 3.
     const key = [a.x + i, a.y + j].join();
     assert.ok(!tiles.has(key)); tiles.add(key);
   }
+});
+
+test('a transfer keeps the selected destination, valid cards, contents, wear and the four discoveries', async () => {
+  const p = expedition('relic');
+  p.loadout.armor.d -= 17;
+  p.loadout.helmet.d = 0;
+  assert.ok(autoPlace(p.stash, newItem(PASS)));
+  noteOwned(p);
+  const copy = readCopy(await writeCopy(p));
+  assert.ok(copy.ok);
+  const q = copy.p;
+  assert.equal(nextRaid(q).mapDef, ATOLL);
+  assert.equal(passCount(q), 2);
+  assert.equal(q.loadout.armor.d, p.loadout.armor.d);
+  assert.equal(q.loadout.helmet.d, 0);
+  assert.equal(ward(q.loadout), 3 * WARD);
+  for (const d of RELICS) {
+    assert.equal(q.loadout[d.type].id, d.id);
+    assert.equal(inDex(q, d.id), true);
+  }
+  assert.equal(countItem([q.loadout.backpack.g], 'a68_ap2'), countItem([p.loadout.backpack.g], 'a68_ap2'));
+  assert.equal(depart(q).mapDef, ATOLL);
+  assert.equal(passCount(q), 1);
+  assert.equal(depart(q), null);
+  assert.equal(await writeCopy(q), '', 'the live crossing cannot be copied');
+  assert.equal(recoverInterruptedRaid(q), 'restored');
+  const again = readCopy(await writeCopy(q));
+  assert.ok(again.ok);
+  assert.equal(passCount(again.p), 1);
+});
+
+test('reading a transfer never reactivates an empty or issued card', async () => {
+  const p = expedition();
+  assert.ok(takePass(p));
+  for (const state of [{ issued: true }, { q: 0 }]) assert.ok(autoPlace(p.stash, Object.assign(newItem(PASS), state)));
+  assert.equal(passCount(p), 0);
+  const copy = readCopy(await writeCopy(p));
+  assert.ok(copy.ok);
+  assert.equal(nextRaid(copy.p).mapDef, ATOLL);
+  assert.equal(passCount(copy.p), 0);
+  assert.equal(depart(copy.p), null);
 });
 
 test('no other key, forecast, old flag or second departure can substitute for a card', () => {

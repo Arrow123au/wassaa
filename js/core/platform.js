@@ -20,6 +20,17 @@ export function useCap(name, timeoutMs = 15000) {
   return p;
 }
 
+let around = null, brief = null;
+/** Does a page of another origin (claude.ai) lie around this one? */
+export function framed() {
+  if (around === null) {
+    try { around = typeof window !== 'undefined' && window.parent !== window && typeof window.parent.location.href !== 'string'; } catch (e) { around = true; }
+  }
+  return around;
+}
+/** Is what this page keeps on the device gone when the browser is quit? WebKit (Safari, every browser of an iPhone or iPad) does so with a page inside another's. */
+export const shortLived = () => (brief ??= framed() && typeof window.GestureEvent === 'function');
+
 /** Hot-reload snapshot support (republish keeps the profile). */
 export const Hot = {
   get api() { try { return (typeof window !== 'undefined' && window.claude && window.claude.hot) || null; } catch (e) { return null; } },

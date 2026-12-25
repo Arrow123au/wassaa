@@ -346,6 +346,7 @@
 #scr-hub .nw > .ic { flex: none; width: 18px; height: 18px; color: var(--mist); }
 .nw.good { box-shadow: inset 0 0 0 1px rgba(140, 196, 154, 0.45); }
 #scr-hub .nw.good .nw-ic .ic { color: var(--good); }
+#scr-hub .nw.warn .nw-ic .ic { color: var(--warn); }
 .nw-go { flex: none; padding: 7px 10px; border: 1px solid var(--good); border-radius: 6px; font-size: 12.5px; font-weight: 700; }
 
 /* ---------------------------------------------------------------- what is not in order: one line, a sheet with the way out */

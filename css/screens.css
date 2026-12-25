@@ -41,6 +41,7 @@
 .cloud[data-st="wait"] .ic { color: var(--mist); animation: sc-blink 1.3s ease-in-out infinite; }
 .cloud[data-st="err"] .ic { color: var(--red); }
 .cloud[data-st="err"] { color: #ffb3a8; }
+.cloud[data-st="warn"], .cloud[data-st="warn"] .ic { color: var(--warn); }
 
 /* Minato portrait */
 .tr-emb { flex: none; width: 72px; height: 72px; }
@@ -204,7 +205,7 @@
 .hub-cr b { color: var(--bone); font-size: 24px; font-weight: 800; line-height: 1; }
 .hub-cr small { color: var(--mist); font: 700 13px/1 var(--f-num); }
 .hub-cloud .cloud-tx { color: var(--mist-2); }
-.hub-head .hub-cloud.lost .cloud-tx { display: inline; color: #ffb3a8; }   /* nothing is kept: said in words, however small the window is */
+.hub-head .hub-cloud.lost .cloud-tx { display: inline; color: inherit; }   /* nothing is kept, or not for long: said in words, however small the window is */
 
 .hub-tabs {
   grid-area: tabs; display: flex; flex-direction: column; gap: 0; overflow-y: auto; overflow-x: hidden;
@@ -267,6 +268,7 @@
   .hub-xp { display: none; }
   .hub-cloud .cloud-tx { display: none; }
   .hub-head { gap: 14px; }
+  .hub-head:has(.hub-cloud.lost) .hub-xpbar { width: 64px; }   /* the words beside the cloud need the place of the title */
 }
 
 @media (orientation: portrait) {
@@ -386,6 +388,26 @@
 .lnt-row.good .lnt-who i, .lnt-end.good { color: var(--good); }
 .lnt-row.slow .lnt-who i, .lnt-end.slow { color: var(--warn); }
 :is(.lnt-row.shaky, .lnt-row.bad) .lnt-who i, .lnt-end.shaky, .lnt-end.bad { color: #ffb3a8; }
+
+/* 引き継ぎコード (js/ui/copyui.js): the progress as text, the field for such a text, and the question before it takes the place of the one here */
+.dlg.cy { display: flex; flex-direction: column; gap: 10px; width: min(100%, 500px); }
+.cy > * { flex: none; margin: 0; }
+.cy-f { width: 100%; height: 46px; padding: 0 12px; border: 1px solid var(--slate-4); border-radius: 8px; background: var(--slate-0); color: var(--bone); font: 500 16px/1.2 var(--f-jp); text-overflow: ellipsis; -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; }
+.cy-f:focus { border-color: var(--bone); outline: 0; }
+.cy-f::placeholder { color: var(--mist-2); }
+.cy-p { color: var(--bone); font-size: 14px; }
+.cy-n { color: var(--mist); font-size: 13px; }
+.cy-say { display: flex; align-items: center; gap: 9px; color: var(--bone); font-size: 14px; line-height: 1.45; }
+.cy-say:empty { display: none; }
+.cy-say .ic { flex: none; width: 20px; height: 20px; }
+.cy .dlg-row .btn { min-width: 74px; padding: 0 10px; }   /* 写す is as wide as 写した, or the row would break under the finger */
+.cy-say .warn { color: var(--warn); }
+.cy-say .check { color: var(--good); }
+.cy-two { display: grid; gap: 6px; }
+.cy-two > div { padding: 7px 12px 8px; border: 1px solid var(--line); border-radius: 8px; background: rgba(8, 13, 12, 0.4); }
+.cy-two dt { color: var(--mist); font-size: 12px; font-weight: 700; }
+.cy-two dd { margin: 0; color: var(--bone); font-size: 14px; }
+@media (orientation: landscape) and (max-height: 440px) { .dlg.cy { gap: 8px; width: min(100%, 620px); padding: 12px 16px; } .cy-f { height: 44px; } }
 
 /* settings dialog (#modal) */
 .dlg.st-dlg { display: flex; flex-direction: column; width: min(100%, 560px); max-height: 100%; padding: 0; overflow: hidden; }

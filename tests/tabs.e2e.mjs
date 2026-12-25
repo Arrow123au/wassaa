@@ -27,7 +27,7 @@ async function person(prof, { cloud = null, locks = true } = {}) {
   }, !!cloud);
   return ctx;
 }
-const booted = (p) => p.waitForFunction(() => window.__fogBooted === true, null, { timeout: 15000 });
+const booted = (p) => p.waitForFunction(() => window.__fogBooted === true, null, { timeout: 45000 });      // a cold browser on a busy machine
 async function open(ctx, scene = 'hub') {
   const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(ORIGIN + '/index.html?dev=1&seed=74' + (scene ? '&scene=' + scene : ''), { waitUntil: 'load' }); await booted(p); return p;
@@ -104,7 +104,8 @@ const parts = {
       const cloud = { doc: null, sets: 0 }, ctx = await person(PROG, { cloud }), a = await open(ctx); await until(a, () => window.__fog.G.cloud.status === 'ok'); await a.waitForTimeout(1700); await deploy(a);
       const c = await ctx.newPage(); await c.goto(ORIGIN + '/css/game.css');
       await c.evaluate(([k, p]) => localStorage.setItem(k, JSON.stringify(Object.assign(p, { credits: 70000, rev: 60, wid: 'other', savedAt: Date.now() }))), [KEY, PROG]);
-      await a.waitForTimeout(400); check((await now(a)).raid && !(await text(a)), 'a raid goes on whatever another tab saves');
+      await until(a, (k) => JSON.parse(localStorage.getItem(k)).wid === 'other', KEY); await a.waitForTimeout(400);      // what one page writes reaches the other a moment later, on a busy machine half a second and more
+      check((await now(a)).raid && !(await text(a)), 'a raid goes on whatever another tab saves');
       await home(a); const s = await kept(a);
       check(s.credits === 70000 && await says(a, TWO) && /この画面/.test(await text(a)), 'its result does not overwrite what the other tab has saved: the player is asked, before leaving the result', [s, await text(a)]);
       const na = await now(a); await press(a, mine ? 'この画面のデータ' : '別のタブのデータ'); await quiet(a); await a.waitForTimeout(400);
@@ -223,6 +224,7 @@ const parts = {
       const c0 = (await now(b)).credits;
       const c1 = await b.evaluate(([k, rev, past]) => { const f = window.__fog, q = JSON.parse(localStorage.getItem(k)); q.sync = past ? { ...q.sync, past: [q.rev + '/' + q.wid, ...q.sync.past] } : { cloud: q.sync.cloud }; q.credits += 1000; q.rev += rev; q.wid = 'elsewhere' + past; localStorage.setItem(k, JSON.stringify(q)); f.G.profile.credits += 7; f.App.save(); return JSON.parse(localStorage.getItem(k)).credits; }, [KEY, rev, past]);
       check(c1 === c0 + 1000 && await says(b, TWO), 'a save that has not been seen is not overwritten: ' + choice, [c0, c1, await text(b)]);
+      await b.waitForTimeout(450);   // the answer before was given at the same place: within 0.4 s the game takes this one for the second half of a double tap (noTwin in js/ui/dialog.js)
       await press(b, choice); await quiet(b); await b.waitForTimeout(200);
       if (rev < 0) { check(await says(a, TWO), 'a version that is older than what this page shows is not taken over silently', await text(a)); await press(a, choice); await quiet(a); }
       check((await kept(b)).credits === c0 + more && (await now(b)).credits === c0 + more && await until(a, (c) => window.__fog.G.profile.credits === c, c0 + more, 4000) && !(await text(a)), 'and the choice counts in both tabs: ' + choice, [c0, await kept(b), await now(b), await now(a), await text(a)]);
