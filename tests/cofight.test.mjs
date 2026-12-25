@@ -284,6 +284,35 @@ test('whom I have killed while I was cut off stands up again, for he still lives
   on((r) => { for (const a of r.enemies.slice(n)) r.kill(a, r.party[1]); }); assert.deepEqual([g.raid.stats.kills.warden, g.raid.stats.kills.rival, sum(Object.values(h.raid.stats.near))], [2, 2, 4]);
 });
 
+/** Two phones in turn: a goes to sleep, b leads on and does f(b), then sleeps too, and the room lets go of both. a is back first, with the raid as he knew it, and does g(a); then b is back. */
+function inTurn({ n = 2, first = 0, net = { latency: 60 }, away: [s1, s2, s3] = [14, 6, 15] }, f, g = () => {}) {
+  const w = pages(n, { map: 'refinery', calm: true, net }), a = w.pages[first], b = w.pages[1 - first], as = (p, does) => { w.page = p; does(p); w.page = null; w.run(1.5); };
+  const sleep = (p) => { w.page = p; p.co.hide(true); w.page = null; w.run(0.1); p.on = false; p.room.cut(true, true); w.bus.post({ room: '', peer: 'peer' + p.me, guest: false, kind: 'viewer', k: 'bye' }); };
+  const wake = (p) => { p.room.cut(false); p.on = true; w.page = p; p.co.hide(false); w.page = null; };
+  w.run(2); if (n > 2) { w.pages[2].on = false; w.pages[2].room.leave(); w.run(1); }
+  sleep(a); w.run(s1); assert.equal(b.raid.world, 'own'); as(b, f); sleep(b); w.run(s2); wake(a); w.run(s3); assert.equal(a.raid.world, 'own'); as(a, g); wake(b);
+  return { w, a, b };
+}
+
+test('two put their phones away in turn: whoever has died meanwhile is dead for both of them, whichever comes back first; nobody stands up, and each kill counts once', () => {
+  const bad = { latency: 400, jitter: 120, loss: 0.2 }, mark = { zone: 'torso', cls: 'rifle', m: 6 }, some = (p) => p.raid.enemies.filter((e) => !e.dead && ['stray', 'warden'].includes(e.faction));
+  const fell = (from, lie) => (p) => some(p).slice(from, from + 3).forEach((e) => { e.lastHit = { ...mark }; p.raid.kill(e, p.raid.player); lie.push([p, e.n - 1, e]); });
+  for (const o of [{}, { first: 1 }, { net: bad }, { first: 1, net: bad }, { n: 3, first: 1, away: [30, 40, 70] }, { n: 3, away: [30, 40, 70] }]) {
+    const say = JSON.stringify(o), lie = [], { w, a, b } = inTurn(o, fell(0, lie), fell(3, lie)); let up = 0; assert.equal(new Set(lie.map((l) => l[1])).size, 6, say);
+    w.run(12, (p) => { for (const [q, i, e] of lie) if (p === q && (p.raid.enemies[i] !== e || !e.dead)) up++; }); assert.equal(up, 0, say + ': nobody stands up where he has died');
+    for (const p of [a, b]) for (const [, i] of lie) assert.ok(p.raid.enemies[i].dead && p.raid.enemies[i].loot, `${say}: number ${i} lies there on page ${p.me}`);
+    for (const p of [a, b]) assert.deepEqual([total(p.raid), p.raid.stats.log.length, sum(Object.values(p.raid.stats.assists)), sum(Object.values(p.raid.stats.near))], [3, 3, 0, 0], say);
+  }
+  // he says so at once, for he may have no time for it: he falls for good right after he has come back
+  for (const first of [0, 1]) {
+    const lie = [], { w, a, b } = inTurn({ first }, fell(0, lie)); assert.ok(!lie.some(([, i]) => a.raid.enemies[i].dead)); w.run(2); w.page = b; b.raid.end('dead'); w.page = null; w.run(3);
+    assert.deepEqual([a.raid.world, ...lie.map(([, i]) => a.raid.enemies[i].dead)], ['own', true, true, true], 'first ' + first);
+  }
+  // but a man who has come in since is not the one who has died there under his number, even if he looks like him
+  const come = (does) => (p) => { const { x, y } = p.raid.player; p.raid.spawnAI('warden', x + 60, y, { role: 'patrol' }); does?.(p); }, { w, a, b } = inTurn({ first: 1 }, come((p) => { const e = p.raid.enemies.at(-1); e.lastHit = { ...mark }; p.raid.kill(e, p.raid.player); }), come());
+  const i = a.raid.enemies.length - 1; assert.equal(b.raid.enemies.length - 1, i); w.run(12); assert.deepEqual([a, b].map((p) => [p.raid.enemies[i].dead, p.raid.enemies.length]), [[false, i + 1], [false, i + 1]]);
+});
+
 test('while I was cut off somebody else has come in here than there, under the same number: each of the two is a kill of mine', () => {
   const w = pages(3, { map: 'refinery', calm: true, net: { latency: 60 } }), [h, , s] = w.pages, n = h.raid.enemies.length, let_in = (p, f) => { w.page = p; const { x, y } = p.raid.player; p.raid.spawnAI(f, x + 60, y, { role: f === 'rival' ? f : 'patrol' }); w.page = null; };
   const die = (p, by) => { const a = p.raid.enemies[n]; w.page = p; a.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; p.raid.kill(a, p.raid.party[by]); w.page = null; };

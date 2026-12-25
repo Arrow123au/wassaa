@@ -95,6 +95,7 @@ export class Actor {
     this.half = null; this.guarded = false;   // special effects of skills: a reload that was broken off { w, share, at }; the first round was caught by the armour
     this.fireCd = 0; this.dryCd = 0; this.bloom = 0;
     this.dead = false; this.deathT = 0; this.loot = null;
+    this.cameAt = this.diedAt = 0;   // how late it was in the raid when he came in and when he died, for several pages that do not think for him at the same time (js/net/coworld.js)
     this.fallen = false;       // dead only as this page sees it (Raid.fell)
     this.seenByPlayer = false;
     this.hurtT = 99; this.warnT = -99; this.lastAttacker = null; this.bledBy = null; this.alert = 0; this.brain = null;

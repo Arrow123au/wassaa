@@ -201,7 +201,7 @@ test('two pages that have led apart for a while agree again: the dead, the newco
     land(hr, ...spots[0]); land(qr, ...spots[1]); const gone = hr.supplyDrop.container.grid.items.pop().it.id;
     hr.spawnAI('rival', hr.enemies[a].x, hr.enemies[a].y, { role: 'rival' }); brawl(hr, 1); hr.spawnAI('stray', 600, 600, { role: 'patrol' });
     qr.spawnAI('stray', 700, 700, { role: 'patrol', reinforcement: true }); qr.spawnAI('rival', 800, 800, { role: 'rival' });
-    const late = kit(qr.enemies[qr.settled]); g.run(0.5); h.room.cut(false); g.run(4);
+    const late = kit(qr.enemies[qr.settled]); g.run(0.5); h.room.cut(false); g.run(7);       // (he says so first, and waits whether the other one knows)
     assert.deepEqual([h.link.seat.host, q.link.seat.host], [1, 1], 'most of them follow the other one');
     const x = hr.enemies[a], d = hr.supplyDrop;
     assert.ok(!x.dead && !qr.enemies[a].dead && !hr.looting, 'where he leads this one lives'); assert.ok(hr.enemies[b].dead);
@@ -291,7 +291,9 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
   const frames = (s) => { for (let t = 0; t < s; t += DT) { g.say(); raid.update(DT, IDLE); } }, dead = (...l) => l.map((i) => foe(i).dead);
   // the word of his death comes before the world without him, and just then the clock is set
   frames(0.2); died(x, near(x, 40)); assert.deepEqual(dead(x), [true]); raid.t += 12; frames(1.2); assert.deepEqual(dead(x), [true], 'nobody stands up because the clock has jumped');
-  frames(0.6); assert.deepEqual(dead(x), [false], 'only when the host insists on it');
+  const word = () => told.splice(0).map((e) => [e.type, e.foe, Math.round(e.when), e.x, e.y]); assert.deepEqual(word(), []);
+  frames(0.6); assert.deepEqual([...dead(x), word()], [true, [['died', x, 60, ...where(x)]]], 'then I say so: the host may have slept'); frames(2); assert.deepEqual([...dead(x), word()], [true, []], 'once');
+  frames(1.2); assert.deepEqual([...dead(x), word()], [false, []], 'only when the host insists on it all the same');
   died(y, near(y, 40), { seat: 2 }); assert.deepEqual(dead(y), [false], 'who is not my host does not say who dies');
   // I have led for a while and let ten rivals in; there ten strays have come, and my clock says that there cannot be so many yet
   raid.t = 60; link.raidTime = 240; for (let i = 0; i < 10; i++) { raid.spawnAI('rival', raid.start[0] + 900, raid.start[1], { role: 'rival' }); host.spawnAI('stray', 700, 700, { role: 'patrol', reinforcement: true }); }
@@ -301,12 +303,15 @@ test('the dead lie where the host says, also when clocks jump, hosts change, and
   host.kill(host.enemies[z], null); frames(0.2); assert.deepEqual([...dead(z), told.length], [true, 0]); world.lead(link);
   assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', z, ...where(z)]]);
   // his last words still count, and I pass them on; but not of a man whom I have let in myself, and where somebody lies already he stays
-  const to = near(u, 40), lay = where(z), other = near(z, 60); died(u, to, { ago: 2 }); assert.deepEqual([...dead(u), ...where(u)], [true, ...to]); assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.x, e.y]), [['died', u, ...to]]);
-  raid.spawnAI('rival', 700, 700, { role: 'rival' }); died(last + 1, [700, 700]); assert.deepEqual(dead(last + 1), [false]); died(z, other); assert.deepEqual(where(z), lay);
+  const to = near(u, 40), lay = where(z), other = near(z, 60); died(u, to, { ago: 2, when: 41 }); assert.deepEqual([...dead(u), ...where(u)], [true, ...to]); assert.deepEqual(told.splice(0).map((e) => [e.type, e.foe, e.when, e.x, e.y]), [['died', u, 41, ...to]], 'and since when, as he has said it');
+  raid.spawnAI('rival', 700, 700, { role: 'rival' }); died(last + 1, [700, 700], { when: raid.t - 5 }); assert.deepEqual(dead(last + 1), [false]); died(z, other); assert.deepEqual(where(z), lay);
   world.follow(); g.say(); assert.deepEqual(where(z), other, 'unless it was I who had not heard of the others');
   // one who is not my host yet, and becomes it a moment later; my clock is set by his meanwhile, for I have slept
   const next = (lies, s, jump) => { world.lead(link); world.follow(); g.say(); died(z, lies, { seat: 2 }); for (let t = 0; t < s; t += DT) g.say(); assert.notDeepEqual(where(z), lies); raid.t += jump; world.follow(); g.say({ ...packWorld(host), seat: 2 }); return where(z); };
   const lies = near(z, 60); assert.deepEqual(next(lies, 0.2, 96), lies); assert.deepEqual(next(near(z, 60), 3.2, 0), lies, 'but not what he said long before that');
+  // … or nobody leads yet, and then I do: who has died before that has died; nothing else is said of my own time
+  const [v, q] = alive(raid, 'stray').map((a) => a.n - 1), mine = (i, o) => { world.follow(); died(i, where(i), { seat: 2, ...o }); assert.deepEqual(dead(i), [false]); world.lead(link); return dead(i)[0]; };
+  assert.deepEqual([mine(v, { when: link.raidTime - 40 }), mine(q, { when: link.raidTime + 5 })], [true, false]);
   // somebody comes back while nobody leads: then he hears of all of them from me, as soon as I do; and later only who takes over says once more who has died lately
   world.follow(); for (const i of [x, y]) host.kill(host.enemies[i], null); g.say();
   const lie = raid.enemies.filter((a) => a.dead && a.loot), says = () => { world.follow(); g.say(); told.length = 0; world.lead(link); return told.map((e) => e.foe).sort((m, n) => m - n); }; for (const a of lie) a.deathT = 90;

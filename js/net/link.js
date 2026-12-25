@@ -31,7 +31,7 @@ const OTHERS = 50, WAIT = 600, STALE = 1;                        // of every oth
 const SHOWN = new Set(['shot', 'foeShot', 'died', 'voice', 'noise', 'toss']);
 /** Of these there are many, and soon they are nothing any more. Of what lasts (who has died, whose kill it was, a call) nothing gets lost for them. */
 const PASSING = new Set(['shot', 'foeShot', 'hit', 'voice', 'noise', 'toss']);
-/** Only the host can know these. */
+/** Only the host can know these. (But who has died before I became that, anybody may tell me: frame.) */
 const hostsWord = (e) => e.type === 'died' || e.type === 'voice' || e.type === 'box' || (e.type === 'toss' && e.foe !== null);
 const ticks = (s) => Math.round(s * TICKS), living = (f) => f !== null && typeof f === 'object';
 const inRaid = (me) => !!me && (me.life === 'up' || me.life === 'down');
@@ -151,6 +151,7 @@ export class Link {
     const now = this.now = clock();
     this.seat = new Seat(me, seats.length, now); this.role = '';
     this.former = -1; this.changed = -Infinity;                  // who was the host before, and since when he is not
+    this.since = -Infinity;                                      // how late it was in the raid when I began to lead: the game says so (coworld.js lead)
     this.met = null;                                             // when I heard the first word of anybody
     this.mates = seats.map((peer, s) => new Mate(s, now));       // by seat; my own stays empty
     this.others = this.mates.filter((m) => m.seat !== me);
@@ -316,7 +317,8 @@ export class Link {
    *   noise   how far it reaches comes from the table of its kind, never more than is said here
    *   help    I am the one on the ground, and he is beside me
    *   call    it is one of our words, and I want to hear him; a place off the map is moved into it, for it is nothing but a place on a picture
-   *   died    once for every enemy, and only for one I know; it is my kill only if I have hit him myself, or something I have thrown went off near him
+   *   died    once for every enemy, and only for one I know; it is my kill only if I have hit him myself, or something I have thrown went off near him. Do I lead, then
+   *           also from somebody who is not the last host, but only that he had died before I began: my page has slept, and hears it now
    *   door, switch, pay, lock, box, foe     there is such a one, and whoever opens or pays stands at it
    * And of a mate's look: the items exist and are what they should be, else he is a bare figure. His name only as textContent.
    */
@@ -386,8 +388,9 @@ export class Link {
       const t = this.mates[x.seat].play.t, ago = Math.max(0, t - x.t);
       if (SHOWN.has(x.type) && t < x.t) return true;
       if (ago > STALE && (x.type === 'shot' || x.type === 'foeShot')) return false;
-      // Who leads is known here a moment later than there, so the word of a new host may have to wait. And what the last one said still counts.
-      const host = x.seat === seat.host || (x.seat === this.former && now - this.changed < GONE);
+      // Who leads is known here a moment later than there, so the word of a new host may have to wait. And what the last one said still counts; and of what was before I began to lead
+      // (a second more, for two clocks and whole seconds) every word: who led then may have slept since, and comes back only now.
+      const host = x.seat === seat.host || (x.seat === this.former && now - this.changed < GONE) || (x.type === 'died' && seat.leads && x.when <= this.since + 1);
       if (hostsWord(x) && !host) return now - x.came < CLAIM;
       out.push({ ...x, ago });
       return false;

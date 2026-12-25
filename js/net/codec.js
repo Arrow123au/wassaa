@@ -121,7 +121,8 @@ const TYPES = Object.entries({
   pay: { exit: must(exit), own: flag },                                          // own: he has paid for it himself, and does not only say once more that it is open
   lock: { n: num(6) },                                                           // counted like the locks of the world, not like the boxes
   box: { n: must(nth(9, 511)) },                                                 // a rival takes something. In pairs: 255 + his number, then 0 for the crate or the number of the body (coworld.js)
-  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), ...place },   // with the place, so that he lies at the same spot on every page
+  // when: how late it was in the raid, in s, for a host who slept then (coworld.js died). With the place, so that he lies at the same spot on every page
+  died: { foe: must(foe), by: nth(3, SEATS), head: flag, helpers: row(SEATS, flag), when: num(10), ...place },
   toss: { kind: num(7), foe, ...place, tx: num(PLACE), ty: num(PLACE), fuse: num(8, 0.05) },      // foe: null = he himself has thrown it
   noise: { kind: num(4), r: num(6, 32) },
   voice: { foe: must(foe), line: num(4) },

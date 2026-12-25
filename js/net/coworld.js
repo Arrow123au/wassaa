@@ -3,6 +3,7 @@
 // js/net/coraid.js calls it.
 //   What the host says is how the world IS, and that wins. Events only make a thing quicker and give it its sound, its line and the one who has
 // done it. So whatever was missed, came twice or came in the wrong order is right again with the next message.
+//   Only a host whose page has slept can be wrong: he goes on from how it was before. Whom he has alive though he has died meanwhile, whoever knows it tells him.
 //   In a real raid (raid.co) everybody works out on his own page what his rounds do to an enemy: he aims at what he sees. He tells it as `hit`, the host looks
 // whether it can be and books it, and the enemy dies there. Until the host's word contains it, every page takes such a hit off his HP itself: the state of an
 // enemy says up to which event of every seat it goes (link.js), so nothing is taken off twice and nothing is forgotten, however slow the line is.
@@ -31,9 +32,10 @@ const T = TILE, BURN = SUPPLY.burn / 14;                         // the flare of
 const ROOM = { door: 8, switch: 4, pay: EXITS, lock: 64 };       // so many of each have a place in a message (codec.js WORLD)
 const LOOKS = ['patrol', 'suspicious', 'search', 'combat'], ALERT = [0, 0.4, 0.6, 1];       // what an enemy has in mind, as far as one can see it, and the ring round his mark
 const STAGES = ['idle', 'receiving', 'located'];
-const RISE = 1.5, AGAIN = 3, INSIST = 2, LATELY = 30;            // s: so long the host has to say that somebody lives before he stands up from the dead here; until I tell once
-                                                                 // more what is open here only; until I believe somebody who by my picture does not stand at it; whoever takes over
-                                                                 // tells where those lie who have died in this time, or all of them if somebody has come back in it
+const RISE = 1.5, DOUBT = 3, AGAIN = 3, INSIST = 2, LATELY = 30;  // s: so long the host has to say that somebody lives before he stands up from the dead here; and so much longer if his body
+                                                                 // lies here, for that I have to tell the host first; until I tell once more what is open here only; until I believe
+                                                                 // somebody who by my picture does not stand at it; whoever takes over tells where those lie who have died in this time,
+                                                                 // or all of them if somebody has come back in it
 
 const ZONES = ['head', 'torso', 'limbs'], HP_STEP = 1 / 31;       // hit.part; the HP of an enemy travel in 31 steps, rounded up (codec.js FOE)
 const KEPT = 10, LATE = 3, AFTER = 1;                            // s: so long a hit is remembered, for the word of a host who has not had it yet; so old, it is not booked any more: whoever has no
@@ -144,7 +146,7 @@ export class World {
     this.link = null; this.w = null;                             // the line; the last world I have looked at
     this.now = 0;                                                // s for which this page has been running: the clock of the raid may jump (coraid.js)
     this.had = null;                                             // the enemies I took over: where nobody else has led since then, mine go on
-    this.news = []; this.risen = [];                             // by enemy: the last word of the host; since when he has somebody alive who is dead here
+    this.news = []; this.risen = []; this.sworn = [];            // by enemy: the last word of the host; since when he has somebody alive who is dead here; and for which such time I have told him
     this.fell = []; this.late = [];                              // where a body lies, by enemy; words of deaths from somebody who was not my host, and when they came (this.now)
     this.taker = null; this.picks = [];                          // who takes something; when something was taken out of the crate (0) and from every body, so that it counts once
     this.back = -Infinity;                                       // when the last one came back of whom nothing had been heard, or whose page had slept (this.now)
@@ -208,9 +210,10 @@ export class World {
     if (x.left) o.left = Math.max(0, x.left() + Math.min(0, this.ago(0)));                     // (by the clock of him who leads: mine may be behind)
     this.co.tell(x.type, o);
   }
-  fallen(a, killer) {
-    const foe = this.foe(a);
-    if (foe >= 0) this.co.tell('died', { foe, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), x: a.x, y: a.y });
+  fallen(a, killer) { if (this.foe(a) >= 0) this.report(a, killer); }
+  /** That he is dead, since when, where he lies and whose work it was. */
+  report(a, killer) {
+    this.co.tell('died', { foe: a.n - 1, by: killer?.kind === 'player' ? killer.seat : null, head: a.lastHit?.zone === 'head', helpers: a.dealt.map((n, seat) => partOf(a, seat)), when: a.diedAt, x: a.x, y: a.y });
   }
   /** Where those lie who have died in the last s seconds, and whose work it was. That they are dead is in every message, but not that; and who was away, or had another host, may not know. */
   bodies(s) { for (const a of this.raid.enemies) if (a?.loot && a.dead && a.deathT < s) this.fallen(a, a.slayer); }
@@ -284,7 +287,7 @@ export class World {
       this.risen[i] = null; raid.rise(a, s.hp * a.maxHp - this.open(i, s));
     }
     if (a?.dead) {
-      if (!a.left && (!fresh || this.now - (this.risen[i] ??= this.now) < RISE)) return;         // (his death may have been told a moment before the world without him)
+      if (!a.left && (!fresh || this.lies(i, a))) return;
       who = [a.faction, a.loot ? { ...a.info, remains: a.loot } : a.info]; this.leave(a); a = null;      // (what has been taken from him is gone)
     }
     if (!a) {
@@ -296,6 +299,17 @@ export class World {
     if (fresh) this.look(a, s);
     a.showAt(raid, place(f.x, f.y, f.aim, f.face, s.gait), dt);
     this.hands(a, s.act || '', dt);
+  }
+
+  /**
+   * He is dead here, and the host has him alive. Does he still lie there? His death may have been told a moment before the world without him. If by the clock of the host it was
+   * longer ago than that, he does not know it: his page may have slept then. So I tell him, once; and if he does not take my word (died), he is right.
+   */
+  lies(i, a) {
+    const since = this.risen[i] ??= this.now, s = this.now - since;
+    if (!a.loot) return s < RISE;
+    if (this.sworn[i] !== since && Math.max(s, (this.link?.raidTime ?? 0) - a.diedAt) > RISE) { this.sworn[i] = since; this.report(a, a.slayer); }
+    return s < RISE + DOUBT;
   }
 
   /** What is new of him: what he has in mind, what he holds (his lamp and his laser go with it), how he is. */
@@ -393,20 +407,22 @@ export class World {
 
   /**
    * Once for everybody, and he lies where he lies on the other pages. What counts is the word of my host; whoever becomes that a moment later has it
-   * counted then (show). Do I lead, then the last one's still counts, but only of those whom I have from him: who has come in since then is another man.
+   * counted then (show). Do I lead, then the last one's still counts, and what anybody says of the time before I began (link.js frame): my page has slept, as may have
+   * his since. But whoever has come in here only after that is another man under the same number.
    */
   died(e, a) {
     const { raid, w } = this, own = raid.world === 'own', by = e.by === null ? null : raid.party[e.by] || null, here = raid.map.walkable(Math.floor(e.x / T), Math.floor(e.y / T));
     if (w?.seat !== e.seat && this.late.push([e, this.now]) > FOES) this.late.shift();
-    if (own ? !a?.inv || e.foe >= (this.had?.length || 0) : w?.seat !== e.seat) return;
+    if (own ? !a?.inv || e.when < a.cameAt - 1 : w?.seat !== e.seat) return;
     if (!own) this.fell[e.foe] = here ? [e.x, e.y] : null;
     if (!a?.inv) { if (a) a.left = true; return; }                                             // (nobody has seen him here yet: now that the place is known, gone lays him there)
     const seen = a.fallen && dist2(a.x, a.y, e.x, e.y) < (2 * T) ** 2;                         // (I have seen him fall, a step from there: nobody shifts him now)
     if (here && !seen && !(own && a.dead && !a.fallen)) { a.x = e.x; a.y = e.y; }
     if (!own && by) overdue(raid, by, e.x, e.y);
-    const quiet = e.ago > 1, fell = !a.dead || a.fallen;
+    const quiet = e.ago > 1 || (own && raid.t - this.ago(0) - e.when > LATE), fell = !a.dead || a.fallen;
     if ((a.thrownAt || nearing(raid, a)) && (raid.isMe(by) || e.helpers?.[raid.seat])) a.lastHit ??= { zone: 'torso', cls: 'throw', m: 0 };      // (a throw of mine has met him over there, though not as I see it: raid/throw.js)
     raid.kill(a, raid.isMe(by) && !a.lastHit ? null : by, quiet, !!e.helpers?.[raid.seat] || partOf(a, raid.seat));      // (mine only if I have hit him; and a hit that came too late over there was one)
+    if (e.when < a.diedAt) a.diedAt = e.when;
     if (quiet && fell) this.fallen(a, by);                       // I lead, and there may be somebody for whom the one who says so has never been the host
   }
 
@@ -489,7 +505,9 @@ export class World {
       }
       if (raid.supplyDrop) callOn(raid.supplyDrop);
     }
-    this.had = foes; raid.world = 'own'; this.anew(); this.bodies(this.now - this.back < LATELY ? Infinity : LATELY); this.settle(foes);
+    this.had = foes; link.since = raid.t - this.ago(0); raid.world = 'own'; this.anew();
+    for (const [e, t] of this.late.splice(0)) if (this.now - t < AGAIN && e.when <= link.since + 1) this.died({ ...e, ago: e.ago + this.now - t }, raid.enemies[e.foe]);        // said a moment before I was it
+    this.bodies(this.now - this.back < LATELY ? Infinity : LATELY); this.settle(foes);
   }
   /** What the last host may not have booked any more counts now: it is my word. Who has fallen here is dead, and so is he for whom the others' hits have been enough. */
   settle(foes) {

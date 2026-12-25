@@ -35,7 +35,7 @@ const MAY = {
   foes: { age: span(0, 63), aim: span(-PI, PI, PI / 512), foe, target, error: span(-0.896, 0.8925, 0.0035), mark: span(0, 15) },
   hit: { foe, dmg: span(0, 2047.5, 0.5), part: span(0, 7), flags: span(0, 7) },
   door: { n: span(0, 7), open: bool }, switch: { n: span(0, 3), left: span(0, 63.5, 0.5) }, pay: { exit, own: bool }, lock: { n: span(0, 63) }, box: { n: span(0, 510) },
-  died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), ...place },
+  died: { foe, by: seatOrNone, head: bool, helpers: Array(4).fill(bool), when: span(0, 1023), ...place },
   toss: { kind: span(0, 127), foe: foeOrNone, ...place, tx: span(0, 8191), ty: span(0, 8191), fuse: span(0, 12.75, 0.05) },
   noise: { kind: span(0, 15), r: span(0, 2016, 32) }, voice: { foe, line: span(0, 15) }, help: { who: span(0, 3) }, call: { kind: span(0, 15), ...place },
   out: { how: ['left', 'dead', 'exit'], exit: or(null, exit) },

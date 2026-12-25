@@ -340,7 +340,7 @@ export class Raid {
     }
     const boss = faction === 'boss' && this.map.def.boss;
     const a = new Actor({ kind: 'ai', faction, name: boss?.name, x: p[0], y: p[1], inv, face: own() * Math.PI * 2 });
-    a.n = n; a.info = info;
+    a.n = n; a.info = info; a.cameAt = this.t;
     this.enemies[n - 1] = a;
     if (boss) a.bossMap = this.map.id;
     a.infiniteAmmo = true;
@@ -926,7 +926,7 @@ export class Raid {
     const fell = a.fallen;                                                    // the picture and the sound of it have been there already
     a.fallen = false;
     const vital = a.body && a.body.hp.head <= 0 ? 'head' : 'chest';   // which of the two gave out: hp = 0 empties them all
-    a.dead = true; a.down = false; a.hp = 0; a.deathT = 0; a.bleed = 0;
+    a.dead = true; a.down = false; a.hp = 0; a.deathT = 0; a.diedAt = this.t; a.bleed = 0;
     a.reload = null; a.heal = null; a.swap = null; a.vx = a.vy = 0;
     if (a.kind === 'ai') a.loot = a.info?.remains || this.buildCorpseLoot(a);   // (remains: he has died here before, but not where the enemies think: js/net/coworld.js)
     // his guards or a rival may fire the last bullet: he belongs to whoever of the people did most, if half of the work was theirs
