@@ -308,10 +308,11 @@ function inTurn({ n = 2, first = 0, net = { latency: 60 }, away: [s1, s2, s3] = 
 
 test('two put their phones away in turn: whoever has died meanwhile is dead for both of them, whichever comes back first; nobody stands up, and each kill counts once', () => {
   const bad = { latency: 400, jitter: 120, loss: 0.2 }, mark = { zone: 'torso', cls: 'rifle', m: 6 }, some = (p) => p.raid.enemies.filter((e) => !e.dead && ['stray', 'warden'].includes(e.faction));
-  const fell = (from, lie) => (p) => some(p).slice(from, from + 3).forEach((e) => { e.lastHit = { ...mark }; p.raid.kill(e, p.raid.player); lie.push([p, e.n - 1, e]); });
+  const fell = (from, lie) => (p) => some(p).slice(from, from + 3).forEach((e) => { e.lastHit = { ...mark }; p.raid.kill(e, p.raid.player); lie.push([p, e.n - 1, e, p.raid.t]); });
   for (const o of [{}, { first: 1 }, { net: bad }, { first: 1, net: bad }, { n: 3, first: 1, away: [30, 40, 70] }, { n: 3, away: [30, 40, 70] }]) {
-    const say = JSON.stringify(o), lie = [], { w, a, b } = inTurn(o, fell(0, lie), fell(3, lie)); let up = 0; assert.equal(new Set(lie.map((l) => l[1])).size, 6, say);
+    const say = JSON.stringify(o), lie = [], { w, a, b } = inTurn(o, fell(0, lie), fell(3, lie)), before = w.log.length; let up = 0; assert.equal(new Set(lie.map((l) => l[1])).size, 6, say);
     w.run(12, (p) => { for (const [q, i, e] of lie) if (p === q && (p.raid.enemies[i] !== e || !e.dead)) up++; }); assert.equal(up, 0, say + ': nobody stands up where he has died');
+    assert.ok(!w.log.slice(before).some((e) => e.k === 'death' && w.pages[e.me].raid.t - (w.now() - e.at) - lie.find((l) => l[1] === e.a.n - 1)[3] > 5), say + ': and nobody is heard or seen falling who has been dead for so long');
     for (const p of [a, b]) for (const [, i] of lie) assert.ok(p.raid.enemies[i].dead && p.raid.enemies[i].loot, `${say}: number ${i} lies there on page ${p.me}`);
     for (const p of [a, b]) assert.deepEqual([total(p.raid), p.raid.stats.log.length, sum(Object.values(p.raid.stats.assists)), sum(Object.values(p.raid.stats.near))], [3, 3, 0, 0], say);
   }
@@ -323,6 +324,30 @@ test('two put their phones away in turn: whoever has died meanwhile is dead for 
   // but a man who has come in since is not the one who has died there under his number, even if he looks like him
   const come = (does) => (p) => { const { x, y } = p.raid.player; p.raid.spawnAI('warden', x + 60, y, { role: 'patrol' }); does?.(p); }, { w, a, b } = inTurn({ first: 1 }, come((p) => { const e = p.raid.enemies.at(-1); e.lastHit = { ...mark }; p.raid.kill(e, p.raid.player); }), come());
   const i = a.raid.enemies.length - 1; assert.equal(b.raid.enemies.length - 1, i); w.run(12); assert.deepEqual([a, b].map((p) => [p.raid.enemies[i].dead, p.raid.enemies.length]), [[false, i + 1], [false, i + 1]]);
+});
+
+test('a new man comes in at both of two hosts under the same number: that the one of the former host has died is no word about mine', () => {
+  for (const latency of [60, 200]) for (const wait of [1, 2.5]) {
+    const w = pages(3, { map: 'refinery', calm: true, net: { latency } }), [a, h, s] = w.pages, say = `${latency} ms, ${wait} s`, come = (p, far) => { w.page = p; const { x, y } = p.raid.player, q = p.raid.spawnAI('rival', x + far, y, { role: 'rival' }); w.page = null; return q.n - 1; };
+    w.run(4); a.room.cut(true, true); w.run(3.5); assert.deepEqual([a.raid.world, h.raid.world], ['own', 'own'], say); const i = come(a, 60); assert.equal(come(h, 90), i); w.run(wait);
+    w.page = a; a.raid.enemies[i].lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; a.raid.kill(a.raid.enemies[i], a.raid.player); w.page = null; w.run(0.3); a.room.cut(false, true); let fell = 0;
+    w.run(10, (p) => { if (p !== a && p.raid.enemies[i].dead) fell++; }); assert.deepEqual([fell, h.raid.world, a.raid.enemies[i].dead], [0, 'own', false], say);
+  }
+});
+
+test('whoever has slept says of the men who came and died meanwhile only what is so by the clock of the raid, not by his own that has stood still', () => {
+  const sleep = (w, p) => { w.page = p; p.co.hide(true); w.page = null; w.run(0.1); p.on = false; p.room.cut(true, true); w.bus.post({ room: '', peer: 'peer' + p.me, guest: false, kind: 'viewer', k: 'bye' }); }, wake = (w, p) => { p.room.cut(false); p.on = true; w.page = p; p.co.hide(false); w.page = null; };
+  const come = (w, p) => { w.page = p; const { x, y } = p.raid.player, q = p.raid.spawnAI('stray', x + 90, y, { role: 'patrol', reinforcement: true }); w.page = null; return q; }, kill = (w, p, i) => { w.page = p; const e = p.raid.enemies[i]; e.lastHit = { zone: 'torso', cls: 'rifle', m: 6 }; p.raid.kill(e, p.raid.player); w.page = null; };
+  for (const latency of [40, 100]) {
+    // a man comes in and dies at a; at b, who has slept since before that, another one under the same number; c sees that one when he wakes up, and it is he who hears of the first
+    let w = pages(3, { map: 'refinery', calm: true, net: { latency } }), [a, b, c] = w.pages; w.run(3); sleep(w, b); w.run(1); sleep(w, c); w.run(6); const i = come(w, a).n - 1; w.run(5); kill(w, a, i); w.run(2); sleep(w, a); w.run(8);
+    wake(w, b); w.run(6); const y = come(w, b); assert.equal(y.n - 1, i); w.run(4); wake(w, c); w.run(6); assert.ok(c.raid.enemies[i].cameAt > y.cameAt - 0.1, `${latency} ms: ${c.raid.enemies[i].cameAt}`);
+    sleep(w, b); w.run(6); assert.equal(c.raid.world, 'own'); wake(w, a); let fell = 0; w.run(12, (p) => { if (p === c && c.raid.enemies[i].dead) fell++; }); assert.deepEqual([fell, a.raid.enemies[i].dead], [0, false], latency + ' ms');
+    // he has died while c slept, and b, who has slept since then, leads on with him alive: c knows it, and says it as it was
+    w = pages(3, { map: 'refinery', calm: true, net: { latency } }); [a, b, c] = w.pages; w.run(3); sleep(w, c); w.run(17); const x = come(w, a), k = x.n - 1; w.run(3); sleep(w, b); w.run(10); kill(w, a, k); const { diedAt } = x; w.run(15); wake(w, c); w.run(8);
+    const lies = c.raid.enemies[k]; assert.ok(lies.dead && lies.diedAt > diedAt - 1, `${latency} ms: ${lies.diedAt}, not ${diedAt}`); sleep(w, a); w.run(5); sleep(w, c); w.run(4); wake(w, b); w.run(6); assert.deepEqual([b.raid.world, b.raid.enemies[k].dead], ['own', false]);
+    wake(w, c); let up = 0; w.run(14, (p) => { if (p === c && c.raid.enemies[k] !== lies) up++; }); assert.deepEqual([up, b.raid.enemies[k].dead], [0, true], latency + ' ms');
+  }
 });
 
 test('while I was cut off somebody else has come in here than there, under the same number: each of the two is a kill of mine', () => {
@@ -356,7 +381,7 @@ test('a host who lies: under one number he can send one new man after the other,
       v.foes.length = n; v.later = Array(late).fill(kinds[(t >> 1) % kinds.length]);
       for (let k = 0; k < late; k++) {
         v.foes.push(t % 2 ? 'dead' : { ...at(k), aim: 0, gait: 'stand', alert: 0, act: '', hp: 1, target: null, gun: 0, lamp: false, laser: false });
-        if (t % 2) h.co.link.tell('died', { foe: n + k, by, head: false, helpers: [true, true, false, false], ...at(k) });
+        if (t % 2) h.co.link.tell('died', { foe: n + k, by, head: false, helpers: [true, true, false, false], when: said || h.raid.t, ...at(k) });
       }
       return o;
     };
@@ -364,7 +389,7 @@ test('a host who lies: under one number he can send one new man after the other,
   };
   const mine = lie([1, 2], 1).stats, his = lie([1, 2], 0).stats; assert.deepEqual([sum(Object.values(mine.kills)), mine.log.length, mine.near], [2, 2, {}]); assert.deepEqual([sum(Object.values(his.kills)), sum(Object.values(his.near)), his.assists], [0, 1, {}]);
   const chief = lie([4], 1); assert.deepEqual([sum(Object.values(chief.stats.kills)), chief.more], [0, 0], 'a boss is there from the start');
-  const crowd = lie([1], 0, 120, 1300); assert.ok(crowd.more > 0 && crowd.more <= crowd.may && crowd.may < 20, `${crowd.more} have come, of ${crowd.may} who can: that he says it is late does not make it late`); assert.equal(crowd.stats.near.rival, crowd.more);
+  const crowd = lie([1], 0, 120, 1000); assert.ok(crowd.more > 0 && crowd.more <= crowd.may && crowd.may < 20, `${crowd.more} have come, of ${crowd.may} who can: that he says it is late does not make it late`); assert.equal(crowd.stats.near.rival, crowd.more);
 });
 
 test('whom I shoot down in the moment in which I am out counts, though the word that he is dead comes too late; and what somebody else has shot does not', () => {

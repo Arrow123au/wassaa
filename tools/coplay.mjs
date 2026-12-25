@@ -67,7 +67,7 @@ export function together(map, seed, { n = 2, line = LINES[1], trouble = 0, kit =
 }
 
 /** An enemy, as every page has him: his number and what he is. */
-const key = (e) => e.n + e.man;
+const key = (e) => e.n + e.man, TELL = 8;      // s: so long it takes at most until somebody who has just come back has heard from the others who is dead
 
 // ------------------------------------------------------------------------------------------------ a page
 /**
@@ -243,11 +243,13 @@ function reckon(w, say) {
   if (new Set(on_.map((p) => p.hash)).size > 1) say('the pages have built different worlds', null);
   // Every enemy whom one of the people has killed is booked once, by the one who did it, and whoever has done his part finds that with him, as long as he is still in the raid and
   // hears of it. Only while there are two worlds, because a page has heard nothing for too long (or has its line back this very moment), the same man may be killed in both of them; or if whoever has killed him had gone
-  // before the other page was there again (never): nobody could tell it any more. The same if he had put his own page away before that, and then had no 3 s to tell it.
+  // before the other page was there again (never): nobody could tell it any more. The same if he had put his own page away before that, and then had no 3 s to tell it. But only if nobody else
+  // was there meanwhile who knew it as well (knew), and had time enough for it.
   const by = (l) => { const m = new Map(); for (const e of l) m.set(key(e), [...(m.get(key(e)) || []), e]); return m; }, text = (e) => 'P' + (e.me + 1) + ' t ' + e.at.toFixed(1);
   const booked = by(pages.flatMap((p) => p.booked)), told = by(pages.flatMap((p) => p.deaths)), said = (k) => (told.get(k) || []).map((d) => text(d) + ' by ' + (d.by === null ? 'nobody' : 'P' + (d.by + 1))).join(', ') || 'nowhere';
   const odd = (fine, what) => (fine ? w.notes : w.bad).push(what), hears = (me, at) => { const p = pages[me]; return !p.closed && !out(p, at, 10) && Math.min(p.died ?? Infinity, p.ended ?? Infinity) > at + 1 && w.now() > at + 3; };
-  const never = (d, e) => { const { out: l, goneAt, ended = Infinity } = pages[d.me]; return pages[e.me].out.some(([from, to]) => from <= d.at && (to > Math.min(goneAt, e.at) || (to > d.at && l.some(([away, back]) => away > d.at && away < to && Math.min(ended, goneAt, e.at) < back + 3)))); };
+  const knew = (d, e, to) => e.at > to + TELL && pages.some((q) => q.me !== d.me && q.me !== e.me && q.felled.get(e.n) < to && Math.min(q.goneAt, q.ended ?? Infinity, q.died ?? Infinity) > to + TELL && !q.out.some(([from, back]) => from < to + TELL && back > to));
+  const never = (d, e) => { const { out: l, goneAt, ended = Infinity } = pages[d.me]; return pages[e.me].out.some(([from, to]) => from <= d.at && (to > e.at || (!knew(d, e, to) && (to > goneAt || (to > d.at && l.some(([away, back]) => away > d.at && away < to && Math.min(ended, goneAt, e.at) < back + 3)))))); };
   for (const [k, l] of booked) if (l.length > 1 || !told.has(k)) odd((told.get(k) || []).some((d) => d.apart) || l.some((d) => l.some((e) => d.at < e.at && never(d, e))), 'enemy ' + k + ' is the kill of ' + l.map(text).join(' and ') + '; he has died: ' + said(k));
   for (const [k, l] of told) for (const d of l) {
     if (d.by !== null && !booked.has(k) && hears(d.by, d.at)) odd(d.apart, 'enemy ' + k + ' is booked by nobody; he has died: ' + said(k));
