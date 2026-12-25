@@ -2270,6 +2270,9 @@ function flarePlace(sx, sy, ang, x0, y0, x1, y1) {
   return false;
 }
 
+/** The countdown, or what I work at (a lock), and the words beside it. */
+const ringHit = (x, y, hw, hh) => (exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6;
+
 /**
  * Would a pin of the others (half size hw × hh) at (x, y) cover a control, words, a countdown, the flare, the cross of the mouse, or anything that tells of
  * danger: a mark round the runner, an enemy's arrow or a noise at the edge, a wedge? The mates are the first to make room.
@@ -2284,7 +2287,7 @@ function pinHit(x, y, hw, hh) {
   if (flOn && Math.abs(x - flX) < hw + FL_W + 4 && Math.abs(y - flY) < hh + FL_H + 4) return true;
   const dx = x - LZ.prW / 2;
   for (let i = 0; i < colN; i++) if (dx + hw > colL[i] - 4 && dx - hw < colR[i] + 4 && y - hh < LZ.colTopCur + colB[i] + 4) return true;
-  if ((exOn || lkOn) && x + hw > LZ.exX - LZ.exR - 6 && x - hw < LZ.exX + RING_WORDS && Math.abs(y - LZ.exY) < hh + LZ.exR + 6) return true;
+  if (ringHit(x, y, hw, hh)) return true;
   if (msgOn && Math.abs(dx) < hw + 130 && Math.abs(y - LZ.exY) < hh + 28) return true;
   const mouse = Input.state.mouse;
   return !!(mouse && mouse.active && Math.abs(x - lay(mouse.x)) < hw + 30 && Math.abs(y - lay(mouse.y)) < hh + 30);
@@ -2788,7 +2791,7 @@ function resetDom() {
 
 /** What matesui.js uses of this module. */
 const LENT = {
-  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh), fit: fitColumn,
+  svg, SX, ROT, OPA, free: LZ, camera: camOf, standsAt, taken: pinHit, control: (x, y, hw, hh) => ctlHit(x, y, 0, hw, hh) || introHit(x, y, hw, hh) || ringHit(x, y, hw, hh), fit: fitColumn,
   get root() { return root; }, get under() { return under; }, get column() { return E.col; }, get clock() { return E.clock; }, get view() { return E.mView; },
   toast: (text, kind) => HUD.toast(text, kind),
   /** A line about one of them; hard: under the clock, where the eye goes first. key: what makes it the same line as another. */
