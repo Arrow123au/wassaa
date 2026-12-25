@@ -383,10 +383,16 @@ async function keep(P) {
   const dragged = () => ev(() => !!window.__fog.Bags.drag);
 
   // ---- what has just come up
-  await ev(() => window.__fog.App.show('title')); await P.quiet(); await hit('cross'); await until(() => window.__fog.G.screen === 'hub');
-  for (let i = 0; i < 3 && await ev(() => document.body.classList.contains('scr-fresh')); i++) await hit('cross');      // on a slow machine the third press would come after the pause, and be one that is meant
+  // Pressed again and again from within the page, as each frame looks at the pad, and only while the pause lasts: from out here a press would come after it on a busy machine, and be one that is meant.
+  await ev(() => window.__fog.App.show('title')); await P.quiet();
+  const more = await ev(async () => {
+    const { Pad, G } = window.__fog, { poll } = Pad, b = window.__pad.buttons[0], fresh = () => document.body.classList.contains('scr-fresh'); let k = 0, n = 0;
+    Pad.poll = (...a) => { const on = (G.screen === 'title' ? !fresh() : fresh()) && k++ % 4 < 2; if (on && !b.pressed && G.screen === 'hub') n++; b.value = +on; b.pressed = on; return poll.apply(Pad, a); };
+    try { for (let i = 0; i < 900 && (G.screen === 'title' || fresh()); i++) await new Promise(requestAnimationFrame); } finally { Pad.poll = poll; b.value = 0; b.pressed = false; }
+    return n;
+  });
   await wait(500);
-  check('a second × on the title goes to nothing of the hub', await ev(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid) && !(await modal()));
+  check('a second × on the title goes to nothing of the hub', more > 0 && await ev(() => window.__fog.G.screen === 'hub' && !window.__fog.G.raid) && !(await modal()), { more });
   if (await modal()) await hit('circle'); await until(() => !document.body.classList.contains('scr-fresh')); await wait(600);
   // By a clock that is held in the hand: on a busy machine the presses would come so late that they are ones he means.
   const said = await ev(async () => {
