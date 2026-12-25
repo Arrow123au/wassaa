@@ -595,6 +595,7 @@ function setState(raid, a, b, s) {
   b.waitT = 0;
   b.hasGoal = false;
   b.hiding = false;
+  if (s !== 'patrol' && b.kind === 'rival' && b.rphase !== 'roam' && b.rphase !== 'loot') { b.ex = null; b.rphase = 'extract'; }   // called off on his way out: the goal is another one from here on, so he looks for the exit anew
   a.speedMul = b.P.speed * (s === 'patrol' || s === 'return' ? b.P.patrol : 1);
   navReset(b);
 }

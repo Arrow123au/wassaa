@@ -440,6 +440,28 @@ noStuck(MAPS.port, 20);
   }
   check('7 rivals rummage containers, then extract and leave (a.left, no corpse)', leftN === total && looted === total && deathEvents === 0, rows.join('; '));
 
+  // one who is called off on his way out (a panel hums behind him) goes on to the exit afterwards, and nowhere else is he taken off the map
+  const lane = arena(70, 14, (rect) => { rect(1, 1, 6, 3, '#'); rect(2, 2, 4, 2, '.'); }, { playerSpawns: [[2, 2], [12, 7]], extracts: [{ id: 'gate', name: 'gate', kind: 'always', rect: [64, 5, 4, 4] }] });
+  const went = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    clearAll();
+    const raid = mkRaid(lane, 6900 + seed * 5);
+    raid.hostile = () => false;
+    raid.start = [1e5, 1e5];
+    put(raid.player, 2, 2);
+    const r = spawn(raid, 'rival', 26, 7), b = r.brain;
+    b.leaveAt = 0; b.watched = seed % 3 > 0;                    // every third one may lie in wait first
+    let called = 0, off = 0, out = '';
+    for (let i = 0; i < 260 / DT && !out; i++) {
+      raid.update(DT, null);
+      if (!called && r.x > wx(38)) { called = 1; raid.emitNoise(wx(28), wx(7), NOISE.switch, 'switch', null); }
+      if (b.state === 'investigate') off = 1;
+      if (r.left) out = tileOf(r).join();
+    }
+    went.push({ off, out, at: !!out && +out.split(',')[0] >= 63 });
+  }
+  check('7 a rival who is called off on his way out leaves by the exit all the same', went.every((q) => q.off && q.at), went.map((q) => (q.off ? '' : 'not called off ') + (q.out || 'still here')).join(' | '));
+
   if (!QUICK) rivalsLeave(MAPS.port, 7);
 }
 /** On a real map with the player parked out of reach the rivals of the start have left after some minutes (then a wave brings a new one). */
