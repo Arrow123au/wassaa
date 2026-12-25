@@ -226,10 +226,10 @@ function blast(raid, g, R) {
   }
 }
 
-/** Light and bang: whoever looks at it is blind for a while, everybody near is dazed. */
+/** Light and bang: whoever looks at it is blind for a while, everybody near is dazed. (An enemy whom another page thinks for only looks like it here: he is blind where he thinks.) */
 function flash(raid, g, R) {
   for (const a of raid.actors) {
-    if (!touches(raid, a, g.by)) continue;
+    if (!touches(raid, a, g.by) && !(raid.co && a.kind === 'ai' && counts(a))) continue;
     const l = Math.hypot(a.x - g.x, a.y - g.y);
     if (l > R || !raid.los(g.x, g.y, a.x, a.y)) continue;
     const off = Math.abs(angleDiff(a.face, Math.atan2(g.y - a.y, g.x - a.x)));

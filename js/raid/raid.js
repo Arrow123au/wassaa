@@ -948,17 +948,18 @@ export class Raid {
   credit(a, killer, helped, quiet) {
     a.slayer = killer;                                        // (said once more where a mate may not have heard it: js/net/coworld.js bodies)
     if (this.isMe(killer) && a.kind !== 'player') {
-      this.score(a);
+      if (this.score(a) && quiet) this.deeds.killed(this, a);        // (there is no 'death' to hear when it is told late)
       if (killer.sk.rifle.top && GUN_SKILL[a.lastHit?.cls] === 'rifle') killer.bloom = 0;
     } else if (this.co && a.kind !== 'player' && killer?.kind === 'player') this.share(a, helped ?? partOf(a, this.seat), quiet);
   }
 
-  /** He is mine: written down once, and with what it was done. */
+  /** He is mine: written down once, and with what it was done. Says whether it was new. */
   score(a) {
     const { stats } = this, h = a.lastHit || {};
-    if (!this.once(a)) return;
+    if (!this.once(a)) return false;
     stats.kills[a.faction] = (stats.kills[a.faction] || 0) + 1;
     stats.log.push([a.faction, h.cls || '', h.zone === 'head' ? 1 : 0, Math.round(h.m || 0)]);
+    return true;
   }
   /** One of the others has finished him. I have done my part if he has a wound of mine (a.lastHit) and it was enough of the work; or I was at least near by. */
   share(a, helped, quiet) {
@@ -993,7 +994,7 @@ export class Raid {
   end(state, ex = null) {
     if (this.state === 'dead' || this.state === 'extracted' || this.state === 'mia') return;
     this.closeLoot();
-    for (const a of this.enemies) if (a?.fallen) this.score(a);                  // shot down in the last moment: the word that he is dead would come too late (fell)
+    for (const a of this.enemies) if (a?.fallen && this.score(a)) this.deeds.killed(this, a);      // shot down in the last moment: the word that he is dead would come too late (fell)
     this.deeds.stop();
     this.state = state;
     const found = this.foundLoot();

@@ -9,6 +9,7 @@ import { makeRng } from '../js/core/util.js';
 import { ITEMS } from '../js/data/items.js';
 import { autoPlace } from '../js/game/inventory.js';
 import { def, newItem } from '../js/game/itemutil.js';
+import { DEED } from '../js/game/skills.js';
 import { throwNumber } from '../js/net/catalog.js';
 import { hardest } from '../js/net/coworld.js';
 import { defaultAmmo } from '../js/raid/actor.js';
@@ -135,11 +136,24 @@ test('what a guest throws does to the enemies what it does where they think, and
     on('burn', (e) => e.a === foe[w.page?.me] && burns[w.page.me].push(e.dmg)); const { tell } = g.co.link; g.co.link.tell = (type, o) => { told.push(type); return tell.call(g.co.link, type, o); };
     w.run(1); const p = g.raid.player, it = newItem(id); assert.ok(autoPlace(p.inv.backpack.g, it)); assert.ok(startThrow(g.raid, p, it, foe[1].x, foe[1].y)); w.run(secs);
     assert.ok(!told.includes('hit') && told.includes('toss'), id + ': nothing is told but the throw');
-    if (kind === 'flash') { assert.ok(foe[0].blindT > 0 || foe[0].blinded || see('hit').length === 0, 'blind'); continue; }
+    if (kind === 'flash') { assert.deepEqual([see('hit').length, see('fall').length, see('death').length], [0, 0, 0]); continue; }      // (whom it blinds: below)
     if (kind === 'frag') assert.ok(see('hit', 0).length && see('hit', 1, (l) => l.seen && l.by === 1).length, 'the mark is on his page as well'); else assert.ok(burns[0].length > 1 && burns[1].length > 1, `${id}: ${burns.map((b) => b.length)}`);
     assert.deepEqual([see('death', 0).map((l) => l.by), see('death', 1).map((l) => [l.by, l.fell]), see('fall').length], [[1], [[1, false]], 0], id);
     assert.deepEqual([total(h.raid), g.raid.stats.log.map((l) => l.slice(0, 3))], [0, [['stray', 'throw', 0]]], id); assert.ok(g.raid.stats.dmgDealt > 5, id + ': ' + g.raid.stats.dmgDealt);
   }
+});
+
+test('whoever is blinded by a flash looks like it on every page; and a guest learns from what he does as if he were alone, also from a kill that he hears of late or that nobody can tell him any more', () => {
+  const w = pages(3, { map: 'refinery', calm: true, net: { latency: 130 } }), i = target(w, { m: 8, hp: 400, armor: null }), [, g] = w.pages, { deeds, player: p } = g.raid, blind = [0, 0, 0], it = newItem('th_flash_std');
+  for (const o of w.pages) if (o !== g) o.raid.deeds.step = () => {};                          // (one page of a process can learn at a time)
+  w.run(1); assert.ok(autoPlace(p.inv.backpack.g, it)); const at = g.raid.enemies[i]; assert.ok(startThrow(g.raid, p, it, at.x, at.y));
+  w.until(() => { w.pages.forEach((o, n) => { blind[n] = Math.max(blind[n], o.raid.enemies[i].blindT); }); return false; }, 5);
+  assert.ok(blind[0] > 1, 'blind: ' + blind); for (const n of [1, 2]) near(blind[n], blind[0], 0.7, 'and page ' + n + ' sees it:'); assert.equal(deeds.raw.throw, DEED.throw);
+  w.run(8); assert.ok(w.pages.every((o) => o.raid.enemies[i].blindT <= 0), 'not for ever');
+
+  const [k, l] = g.raid.enemies.flatMap((a, n) => (a.faction === 'stray' && n !== i && !a.dead ? [n] : [])), had = () => [total(g.raid), deeds.raw.rifle || 0], mark = { zone: 'torso', cls: 'rifle', m: 9 }, late = { type: 'died', seat: 0, ago: 5, foe: k, by: 1, head: false, helpers: [false, true, false, false], x: g.raid.enemies[k].x, y: g.raid.enemies[k].y };
+  w.page = g; g.raid.enemies[k].lastHit = mark; for (let n = 0; n < 2; n++) { g.co.world.hear(late); assert.deepEqual(had(), [1, DEED.kill], 'told late, and once'); }
+  g.raid.enemies[l].lastHit = mark; g.raid.fell(g.raid.enemies[l], p); assert.deepEqual(had(), [1, DEED.kill]); g.raid.end('extracted'); w.page = null; assert.deepEqual(had(), [2, 2 * DEED.kill], 'shot down in the last moment');
 });
 
 test('over a slow line he sees the man a few steps from where he is: whom his throw kills over there is his all the same, but not one who was nowhere near it', () => {
