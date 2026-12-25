@@ -152,7 +152,12 @@ export class World {
     const me = (a) => a === raid.player, voice = (a, line) => { const foe = this.foe(a); if (foe >= 0) co.tell('voice', { foe, line }); };
     this.offs = [
       on('door', (e) => { if (me(e.a)) did(raid.map.doors.find((d) => d.tx === e.tx && d.ty === e.ty)); }),
-      on('switch', (e) => { if (me(e.a)) did(e.s); }),
+      on('switch', (e) => {
+        if (!me(e.a)) return;
+        // My page may have slept until just now, and my clock is set only in a moment (coraid.js follow): what I have called comes so long after the press all the same.
+        for (const ex of raid.extracts) if (ex.switchId === e.s.id && ex.openAt !== null && !ex.open) ex.openAt += Math.max(0, -this.ago(0));
+        did(e.s);
+      }),
       on('ui_buy', (e) => { const x = this.things.find((k) => k.o === e?.ex); if (x) { x.paid = true; did(x.o); } }),
       on('unlock', (e) => { if (me(e.a) && e.phase === 'done') did(e.c); }),
       on('signal', (e) => { if (e.a && me(e.a)) did(raid.signal); }),
@@ -163,7 +168,9 @@ export class World {
         if (!a || a !== raid.party[a.seat]) return;
         if (['down', 'dead', 'out', 'quit', 'away'].includes(phase)) this.ended[a.seat] = this.now;
         // How long he has heard nothing only he knows. If nobody leads just now (two who come back look who goes on), lead() says it.
-        if (phase === 'back' || phase === 'found') { this.back = this.now; this.bodies(Infinity); }
+        if (phase !== 'back' && phase !== 'found') return;
+        this.back = this.now; this.bodies(Infinity);
+        for (const x of this.things) if (x.paid) this.tell(x);    // nor does he know that I have paid: what is said is not kept for somebody who is gone (link.js GONE)
       }),
       on('toss', ({ a, phase, it }) => {
         const foe = phase === 'out' && it ? this.foe(a) : -1, g = raid.thrown[raid.thrown.length - 1];

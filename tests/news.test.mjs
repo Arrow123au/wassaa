@@ -42,6 +42,14 @@ test('the numbers on the card are those of the game', () => {
   for (const m of (NEWS.lead + text).match(/\d[\d,]*/g)) assert.ok(['2', String(MOST), String(COOP.down.s), String(CALLS.length)].includes(m), m + ' is nobody\'s number');
 });
 
+test('a web site without claude.ai has a row of its own, which does not send anybody to a button that is not there', () => {
+  const old = NEWS.rows.filter((r) => r[0] === NEWS.web[0]);
+  assert.equal(old.length, 1, 'it stands in the place of exactly one row');
+  assert.ok(NEWS.web[1].includes('最大' + MOST + '人') && NEWS.web[1].includes('このサイトでは使えない') && !NEWS.web[1].includes('友達を誘う'), NEWS.web[1]);
+  // tests/hub.e2e.mjs measures the card as it stands on a web site: the other one must not be longer
+  assert.ok(NEWS.web[1].length >= old[0][1].length, NEWS.web[1].length + ' letters for ' + old[0][1].length);
+});
+
 test('the card tells how to set out together, and calls everything as the screens do', () => {
   const read = (f) => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8').replace(/\|/g, ''), coop = read('js/ui/coopui.js');
   for (const s of ['仲間と出撃', '部屋を作る', 'まとめ役', '最初のレイドを終えると', '拠点に戻る']) assert.ok(coop.includes(s), s);

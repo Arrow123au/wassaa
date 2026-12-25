@@ -311,6 +311,8 @@ async function partWeb() {
   { const e = await open({ url: PASSED, hub: false, init: [sent] }); await e.locator('.ti-start').tap(); await e.waitForFunction(() => window.__fog.G.screen === 'hub' && !document.body.classList.contains('scr-fresh')); await settings(e); await e.locator('[data-st="invite"]').tap(); await e.waitForFunction(() => window.__sent.length);
     check((await e.evaluate(() => window.__sent[0][0].url)) === PASSED, 'whoever came by that link starts as everybody does, and passes on the same one', await e.evaluate(() => window.__sent)); await e.context().close(); }
   { const e = await open({ url: SITE }); await settings(e); check((await row(e)).act === 'リンクを写す' || await e.evaluate(() => typeof navigator.share === 'function'), 'a phone without such a sheet: the link is copied', await row(e)); await e.context().close(); }
+  { const e = await open({ url: SITE }), own = await e.evaluate(async () => { const N = await import('./js/ui/news.js'); N.showNews(window.__fog.G.profile); const l = [...document.querySelectorAll('.news dd')].map((d) => d.textContent); return [l.length === N.NEWS.rows.length, l.filter((x) => x === N.NEWS.web[1]).length, l.some((x) => /友達を誘う/.test(x))]; });
+    check(own[0] && own[1] === 1 && !own[2], 'the news say that nobody can be met on this site', own); await e.context().close(); }
   check(!missing.length, 'below a folder no file is missing', missing.slice(0, 5));
 
   // ---- the manifest

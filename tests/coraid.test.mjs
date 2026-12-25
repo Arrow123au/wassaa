@@ -343,6 +343,16 @@ test('a panel has been pressed while somebody slept: when he is back his countdo
   }
 });
 
+test('whoever presses a panel in the very moment in which his page wakes up, before his clock is set, waits as long as everybody else', () => {
+  for (const sleeper of [0, 1]) for (const [s, d] of [[30, 0.1], [90, 0.1], [90, 0.5]]) {
+    const w = walk(2, { bots: false, net: { latency: 80, jitter: 15 } }), h = w.pages[sleeper], sw = (p) => p.raid.switches[0], ex = (p) => p.raid.extracts.find((e) => e.switchId === sw(p).id), opened = [], say = `${sleeper}, ${s} s, ${d} s`;
+    for (const p of w.pages) { p.raid.actors = p.raid.actors.filter((a) => a.kind === 'player'); p.raid.player.god = true; }
+    w.run(3); Object.assign(h.raid.player, { x: sw(h).x, y: sw(h).y + 20 }); w.run(1); h.co.hide(true); h.on = false; h.room.cut(true, true); w.run(s); h.on = true; h.room.cut(false); h.co.hide(false);
+    w.run(d); const from = w.now(), wait = ex(h).delay; h.input.set.add('interact'); w.run(wait + 8, (p) => { if (ex(p).open) opened[p.me] ??= w.now() - from; });
+    assert.ok(Math.abs(opened[sleeper] - wait) < 1.5, `${say}: for him after ${opened[sleeper]} of ${wait} s`); assert.ok(opened[1 - sleeper] > wait - 1 && opened[1 - sleeper] < wait + 6, `${say}: for the other after ${opened[1 - sleeper]} s`);
+  }
+});
+
 test('a page that has slept without saying so throws nobody back into its old world', () => {
   const w = walk(2, { net: { latency: 90 } }), [a, b] = w.pages, clock = a.co.clock;
   w.run(5);

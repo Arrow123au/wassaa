@@ -372,3 +372,14 @@ test('an enemy shoots at a mate behind a slow line as at somebody alone: as earl
   assert.ok(alone.fights >= 12 && far.fights >= 12, say); assert.ok(Math.abs(alone.first - far.first) < 0.15, 'as long until the first shot: ' + say); assert.ok(Math.abs(alone.share - far.share) < 0.12, 'as many hits: ' + say);
   assert.ok(far.early.length >= 12 && !far.early.includes('head') && !far.early.includes('chest'), 'the first ones are a warning: ' + far.early); assert.equal(AI_DEBUG.errors, 0, AI_DEBUG.lastError || '');
 });
+
+test('two pay the same toll while they do not hear each other: once they do again one of them has his money back, however long that was', () => {
+  for (const [n, cut, s] of [[2, 1, 3], [2, 1, 14], [3, 0, 20]]) {
+    const w = pages(n, { map: 'port', seed: 7, calm: true, kit: (p) => { p.credits = 50000; } }), all = w.pages, ex = all[0].raid.extracts.find((e) => e.kind === 'paid');
+    w.run(5); for (const p of all) w.put(p.me, ex.x + ex.w / 2 + 12 * p.me, ex.y + ex.h / 2); w.run(2);
+    all[cut].room.cut(true, true); w.run(0.5); for (const p of all.slice(0, 2)) { p.input.press('interact'); w.run(0.2); }
+    const spent = () => all.map((p) => 50000 - p.raid.profile.credits); assert.deepEqual(spent().slice(0, 2), [ex.cost, ex.cost], 'both have paid');
+    for (const p of all) w.put(p.me, ...p.raid.start); w.run(s); all[cut].room.cut(false); w.run(8);
+    assert.deepEqual(spent(), all.map((p) => (p.me ? 0 : ex.cost)), n + ' people, ' + s + ' s without a line');
+  }
+});
