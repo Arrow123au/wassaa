@@ -87,8 +87,10 @@ const WRONG = {
 };
 /** Goes on from the progress in a code. */
 export async function showPaste() {
-  const got = await paste();
-  if (got && await sure(got.p) && App.restoreSave(got.p)) carried(got.p);
+  const got = await paste(), was = last;
+  if (!got || !await sure(got.p)) return;
+  last = mark(got.p);                                  // before the 出撃 tab is drawn with it: it is in a code
+  if (App.restoreSave(got.p)) carried(got.p); else last = was;
 }
 /** → what readCopy() makes of it, or null when he closes the sheet */
 function paste() {
