@@ -319,6 +319,19 @@ for (const [width, height] of [[390, 844], [844, 390]]) {
     return out;
   });
   check(heap.every((l) => l.length === 1) && heap.every((l) => l[0] > 0), `${width}x${height}: they stand side by side and all of them call: no word at a name lies on another, nor on a name or a number`, heap);
+  if (width > height) {      // the same phone with a camera in its glass: at one side it takes 48 of the 59 px that the browser asks to leave free at both
+    await p.evaluate(() => { for (const [k, v] of [['l', 59], ['r', 59], ['b', 21]]) document.documentElement.style.setProperty('--safe-' + k, v + 'px'); document.head.appendChild(document.createElement('style')).textContent = '.tc-probe { padding: 0 59px 21px !important; }'; dispatchEvent(new Event('resize')); }); await rest(400);
+    const lost = await p.evaluate(async () => {
+      const { emit } = await import('/js/core/events.js'), F = window.__fog, r = F.G.raid, a = r.party.find((o) => o.remote), out = []; let n = 0; for (const o of r.party) if (o.remote) Object.assign(o, { x: r.player.x + 3000, y: r.player.y });
+      for (const x of [62, 70, 78, 86, innerWidth - 62, innerWidth - 70, innerWidth - 78, innerWidth - 86]) for (let y = 104; y < 300; y += 13) {
+        const c = r.cam; emit('call', { a, kind: 0, x: c.x + (x - c.vw / 2) / c.zoom, y: c.y + (y - c.vh / 2) / c.zoom }); for (let i = 0; i < 2; i++) await new Promise((q) => requestAnimationFrame(q));
+        const o = F.HUD._dbg().calls.marks.find((m) => m.on); if (o) n++;
+        if (o && Math.abs(o.at[1] - innerHeight / 2) < 63 + 14 && Math.min(o.at[0], innerWidth - o.at[0]) < 48 + 14) out.push([x, y, ...o.at]);
+      }
+      return { n, out };
+    });
+    check(lost.n > 60 && !lost.out.length, 'and none of their signs in the world lies under the camera of the phone, at whichever side it is', [lost.n, lost.out.length, lost.out.slice(0, 6)]);
+  }
   await ctx.close();
 }
 

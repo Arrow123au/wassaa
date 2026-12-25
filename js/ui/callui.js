@@ -317,8 +317,8 @@ function age(dt) {
 
 /** How much a sign at (x, y) would cover of what matters more, 0: nothing. */
 function costAt(m, x, y, cam) {
-  const p = raid.player, mouse = Input.state.mouse, z = cam.zoom;
-  if (x < R || y < R || x > cam.vw - R || y > cam.vh - R) return 9;
+  const p = raid.player, mouse = Input.state.mouse, z = cam.zoom, { sL, sR } = env.free;
+  if (x < Math.max(0, sL) + R || y < R || x > Math.min(cam.vw, sR) - R || y > cam.vh - R) return 9;      // (nor under the camera of a phone on its side)
   if (env.control(x, y, R, R) || env.words(x, y, R, R) || env.hidden(x, y, R, R)) return 6;
   if (Mates.covers(x, y, R, R)) return 5;
   if (mouse.active && Math.abs(lay(mouse.x) - x) < R + 18 && Math.abs(lay(mouse.y) - y) < R + 18) return 4;
