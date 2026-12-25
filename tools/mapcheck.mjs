@@ -32,7 +32,7 @@ const FACTIONS = ['stray', 'warden', 'rival'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // The original maps retain their limits until they receive a second shoreline (CODEX_MAPS §9).
 // A warden follows a noise for 28 tiles from his post and sees 17 further. The more of them have an entry within that reach, the fewer who begin there come home
-// (CODEX_MAPS §7: none 46 %, one 40 %, two or three 41 %, four 25 %, more 11 %).
+// (CODEX_MAPS §7: none 43 %, one 40 %, two 39 %, three 36 %, four 30 %, more 11 %).
 const REACH = 45, WARDENS_NEAR = 4;
 const original = (w, h) => ({
   size: [w, h], players: [8, 10], boxes: [80, 110], safes: [4, 6], bodies: [8, 12],
