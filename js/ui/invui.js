@@ -64,12 +64,12 @@ const HP_LOW = 0.35;          // HP fraction drawn red in the overlay's HP chip 
 const NEED_LOW = 25;          // water and energy (0..100) drawn red
 const HIT_BANNER = 1.6;       // s the 被弾中 banner stays up
 const DIR_8 = ['右', '右下', '下', '左下', '左', '左上', '上', '右上'];   // screen angle sectors (y down)
-const POUCH_NO = '秘宝級・メイン武器・アーマーはポーチに入らない';   // inventory.js pouchRefuses
+const pouchReason = it => def(it).rarity === 7 ? '秘宝級はセーフポーチに入らない' : 'メイン武器とアーマーはセーフポーチに入らない';
 const ISSUED_NO = '支給品とはまとめられない';   // inventory.js stacksWith
 const PILE_NO = '絞り込みを外すと、好きな場所に置ける';
 const FULL_BAG = '中身の入ったバッグは、ほかの入れ物に入らない。先に中身を出す';
 /** Why `it` never goes into the grid g, whatever room there is ('' = only the room is missing). */
-const refusal = (g, it) => (!g || allowedIn(g, it) ? '' : g.k === 'pouch' && pouchRefuses(it) ? POUCH_NO : it.g && it.g.items.length ? FULL_BAG : it.g ? 'リグとバッグは、バックパックにだけ入る' : '');
+const refusal = (g, it) => (!g || allowedIn(g, it) ? '' : g.k === 'pouch' && pouchRefuses(it) ? pouchReason(it) : it.g && it.g.items.length ? FULL_BAG : it.g ? 'リグとバッグは、バックパックにだけ入る' : '');
 const gridOk = (g) => !!(g && typeof g === 'object' && (g.items || (g.items = [])) && Array.isArray(g.items));
 
 whenReady(() => { for (const s of [raidS, hubS]) if (s && s.root) s.repaint(); });
